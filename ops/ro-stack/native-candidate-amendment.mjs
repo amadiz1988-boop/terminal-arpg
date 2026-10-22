@@ -180,7 +180,7 @@ export function prepareAmendedNativeCandidate({ buildRoot, prod, authority, remo
     shutdown_source_contract: { result: 'PASS', files: ['src/map/map.cpp', 'src/map/persistent_agent.cpp', 'src/map/persistent_agent_state.cpp']
       .map(p => ({ path: p, sha256: digest(boundedPath(src, p)) })) }, additional_suites: [handoff] });
   write('capability-comparison.json', comparison);
-  const lifecycle = ['ro-stack.ps1', 'stack.config.psd1', 'runtime-guard.ps1', 'runtime-guard.lib.ps1', 'graceful-console-signal.ps1']
+  const lifecycle = ['ro-stack.ps1', 'stack.config.psd1', 'runtime-guard.ps1', 'runtime-guard.lib.ps1', 'runtime-identity.cs', 'graceful-console-signal.ps1']
     .map(n => ({ path: 'ops/ro-stack/' + n, sha256: digest(boundedPath(prod, 'ops/ro-stack/' + n)) }));
   write('candidate-manifest.json', { schema_version: 'native-candidate-v1', candidate_id: 'native-' + randomUUID(), native_git_sha: b.native_git_sha,
     binary_sha256: b.binary_sha256, build_receipt: pin('build-receipt.json'), regression: pin('native-regression.json'),

@@ -49,8 +49,8 @@ try {
   # D21: only the production path is acted on; other-path map-server.exe is reported, never touched.
   $info.foreign_map_processes=@(Get-MapForeignProcess -ExpectedPath $mapExe)
   $live=@(Get-MapProcessByPath -ExpectedPath $mapExe)
-  if($maps.Count -ne 1 -or $live.Count -ne 1 -or $maps[0].path -ine $mapExe -or
-      $live[0].ProcessId -ne $maps[0].id -or $live[0].ExecutablePath -ine $mapExe){throw 'MAP_IDENTITY_MISMATCH'}
+  if($maps.Count -ne 1 -or $live.Count -ne 1 -or -not (Test-RuntimeSamePath $maps[0].path $mapExe) -or
+      $live[0].ProcessId -ne $maps[0].id -or -not (Test-RuntimeSamePath $live[0].ExecutablePath $mapExe)){throw 'MAP_IDENTITY_MISMATCH'}
   $old=$live[0]
   if($old.SessionId -ne 0 -or -not $old.CreationDate){throw 'MAP_SESSION_OR_GENERATION_MISSING'}
   $oldTicks=([datetime]$old.CreationDate).ToUniversalTime().Ticks

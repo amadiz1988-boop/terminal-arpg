@@ -48,8 +48,8 @@ function DenyUnauthorized([string]$reason) { Write-Host "$unauthorizedToken slot
 function Ok([string]$reason = 'ok') { Write-Host "RUNTIME_GUARD_OK slot=$Slot $reason"; exit 0 }
 
 function Get-ServersWithPorts {
-  $listen = @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue)
-  $servers = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $serverNames -contains $_.Name })
+  $listen = @(Get-NetTCPConnection -State Listen -ErrorAction Stop)
+  $servers = @(Get-CimInstance Win32_Process -ErrorAction Stop | Where-Object { $serverNames -contains $_.Name })
   foreach ($s in $servers) {
     [pscustomobject]@{
       pid = [int]$s.ProcessId; ppid = [int]$s.ParentProcessId; name = [string]$s.Name
@@ -70,7 +70,7 @@ function Get-RuntimeViolations([array]$Servers, [array]$Listeners) {
 
 function Assert-SingleRuntime {
   $servers = @(Get-ServersWithPorts)
-  $listeners = @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue)
+  $listeners = @(Get-NetTCPConnection -State Listen -ErrorAction Stop)
   foreach ($f in @(Get-RAthenaForeignRuntimes -Servers $servers -Listeners $listeners -CanonicalRoot $canonicalRoot -RetiredPorts $retiredPorts)) {
     Write-Host "FOREIGN_RATHENA_RUNTIME_REPORTED pid=$($f.pid) name=$($f.name) path=$($f.path) retired_ports=$($f.retiredPorts -join ',')"
   }
@@ -84,7 +84,7 @@ if ($Slot -ne 'Production') { DenyUnauthorized 'retired_or_unknown_slot canonica
 
 if ($Action -eq 'Inventory') {
   $servers = @(Get-ServersWithPorts)
-  $listeners = @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue)
+  $listeners = @(Get-NetTCPConnection -State Listen -ErrorAction Stop)
   $violations = @(Get-RuntimeViolations $servers $listeners)
   $foreign = @(Get-RAthenaForeignRuntimes -Servers $servers -Listeners $listeners -CanonicalRoot $canonicalRoot -RetiredPorts $retiredPorts)
   $status = if ($violations.Count -gt 0) { $unauthorizedToken } else { 'SINGLE_RUNTIME_OK' }
@@ -126,11 +126,11 @@ if ($callerRoot -and -not (Test-RuntimePathCanonical -Path $callerRoot -Canonica
 Assert-SingleRuntime
 
 # --- port availability (no foreign process on the canonical ports) ---
-$listen = @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue)
+$listen = @(Get-NetTCPConnection -State Listen -ErrorAction Stop)
 foreach ($p in @($callerLogin, $callerChar, $callerMap, $callerDash)) {
   $owners = @($listen | Where-Object { $_.LocalPort -eq $p } | ForEach-Object { $_.OwningProcess } | Select-Object -Unique)
   foreach ($o in $owners) {
-    $proc = Get-CimInstance Win32_Process -Filter "ProcessId=$o" -ErrorAction SilentlyContinue
+    $proc = Get-CimInstance Win32_Process -Filter "ProcessId=$o" -ErrorAction Stop
     if ($proc -and -not (Test-RuntimePathCanonical -Path ([string]$proc.ExecutablePath) -CanonicalRoot $canonicalRoot)) {
       Deny "port_in_use_by_foreign_process port=$p pid=$o path=$($proc.ExecutablePath)"
     }

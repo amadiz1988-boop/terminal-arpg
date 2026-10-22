@@ -9,6 +9,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $scriptRoot = $PSScriptRoot
+. (Join-Path $scriptRoot 'runtime-guard.lib.ps1')
 $projectRoot = (Resolve-Path (Join-Path $scriptRoot '..\..')).Path
 $config = Invoke-Expression (Get-Content (Join-Path $scriptRoot 'stack.config.psd1') -Raw)
 $runtimeRoot = Join-Path $projectRoot '.local\ro-stack'
@@ -130,14 +131,16 @@ function Test-TcpPort {
 
 function Get-TrackedProcess {
   param([object]$Entry, [long]$StartedAt = 0)
-  if (-not ([string]$Entry.path).StartsWith($runtimeRoot, [StringComparison]::OrdinalIgnoreCase)) { return $null }
+  if ($Entry.name -notin @('login','char','map')) { throw 'TRACKED_RUNTIME_NAME_INVALID' }
+  $expectedPath = Join-Path $rathenaRoot ($Entry.name + '-server.exe')
+  if (-not (Test-RuntimePathCanonical $Entry.path $runtimeRoot) -or -not (Test-RuntimeSamePath $Entry.path $expectedPath)) { return $null }
   if (-not (Test-Path -LiteralPath ([string]$Entry.path))) { return $null }
   $process = Get-Process -Id ([int]$Entry.id) -ErrorAction SilentlyContinue
   if (-not $process) { return $null }
   $expectedName = [IO.Path]::GetFileNameWithoutExtension([string]$Entry.path)
   if ($process.ProcessName -ne $expectedName) { return $null }
   # D21: a reused PID now owned by a same-named exe at another path is not ours.
-  if ($process.Path -and $process.Path -ine [string]$Entry.path) { return $null }
+  if (-not (Test-RuntimeSamePath $process.Path $expectedPath)) { return $null }
   if ($StartedAt -gt 0) {
     $processStartedAt = ([DateTimeOffset]$process.StartTime).ToUnixTimeMilliseconds()
     if ($processStartedAt -lt ($StartedAt - 10000)) { return $null }
@@ -159,6 +162,11 @@ function Stop-TrackedProcesses {
   }
   $ordered += @($entries | Where-Object { $_.name -notin $shutdownOrder })
   foreach ($entry in $ordered) {
+    if ($entry.name -notin $shutdownOrder -or -not (Test-RuntimeSamePath $entry.path (Join-Path $rathenaRoot ($entry.name+'-server.exe')))) { throw 'TRACKED_RUNTIME_PATH_INVALID' }
+    $live = Get-Process -Id ([int]$entry.id) -ErrorAction SilentlyContinue
+    if ($live -and -not (Get-TrackedProcess $entry ([long]$state.startedAt))) { throw 'TRACKED_RUNTIME_IDENTITY_CHANGED' }
+  }
+  foreach ($entry in $ordered) {
     $process = Get-TrackedProcess $entry ([long]$state.startedAt)
     if ($process) {
       $helper = Join-Path $scriptRoot 'graceful-console-signal.ps1'
@@ -169,7 +177,8 @@ function Stop-TrackedProcesses {
         FilePath = (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe')
         ArgumentList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
           ('"{0}"' -f $helper), '-TargetPid', [string]$process.Id,
-          '-ExpectedPath', ('"{0}"' -f [string]$entry.path))
+          '-ExpectedPath', ('"{0}"' -f (Join-Path $rathenaRoot ($entry.name + '-server.exe'))),
+          '-ExpectedCreationTicks', [string]$process.StartTime.ToUniversalTime().Ticks)
         WindowStyle = 'Hidden'
         RedirectStandardOutput = $signalOut
         RedirectStandardError = $signalErr
@@ -194,7 +203,7 @@ function Stop-TrackedProcesses {
         'char' { $config.CharacterPort }
         'login' { $config.LoginPort }
       }
-      if ($port -and @(Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue).Count -ne 0) {
+      if ($port -and @(Get-NetTCPConnection -State Listen -ErrorAction Stop | Where-Object LocalPort -eq $port).Count -ne 0) {
         throw ('GRACEFUL_SHUTDOWN_PORT_OCCUPIED name={0} port={1}' -f $entry.name, $port)
       }
       Write-Host ('GRACEFUL_SHUTDOWN_CONFIRMED name={0} pid={1} port={2}' -f $entry.name, $process.Id, $port)
@@ -209,15 +218,15 @@ function Stop-TrackedProcesses {
 # exact canonical ExecutablePath, then stop. Any ambiguity aborts (fail-closed).
 function Get-CanonicalPortHolder {
   param([int]$Port, [string]$FileName)
-  $conns = @(Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyContinue)
+  $conns = @(Get-NetTCPConnection -State Listen -ErrorAction Stop | Where-Object LocalPort -eq $Port)
   if ($conns.Count -eq 0) { return [pscustomobject]@{ ok = $false; reason = 'listener_count_0' } }
   if ($conns.Count -gt 1) { return [pscustomobject]@{ ok = $false; reason = "listener_count_$($conns.Count)" } }
-  $proc = Get-CimInstance Win32_Process -Filter "ProcessId=$($conns[0].OwningProcess)" -ErrorAction SilentlyContinue
+  $proc = Get-CimInstance Win32_Process -Filter "ProcessId=$($conns[0].OwningProcess)" -ErrorAction Stop
   if (-not $proc) { return [pscustomobject]@{ ok = $false; reason = 'process_missing' } }
   $expected = Join-Path $rathenaRoot $FileName
   if ($proc.Name -ne $FileName) { return [pscustomobject]@{ ok = $false; reason = 'name_mismatch' } }
-  if ([string]$proc.ExecutablePath -ine $expected) { return [pscustomobject]@{ ok = $false; reason = 'path_mismatch' } }
-  return [pscustomobject]@{ ok = $true; pid = [int]$proc.ProcessId; name = $FileName; path = $proc.ExecutablePath; port = $Port }
+  if (-not (Test-RuntimeSamePath $proc.ExecutablePath $expected)) { return [pscustomobject]@{ ok = $false; reason = 'path_mismatch' } }
+  return [pscustomobject]@{ ok = $true; pid = [int]$proc.ProcessId; name = $FileName; path = $expected; creation_ticks = ([datetime]$proc.CreationDate).ToUniversalTime().Ticks; port = $Port }
 }
 
 function Stop-CanonicalPortHolders {
@@ -233,15 +242,17 @@ function Stop-CanonicalPortHolders {
     elseif ($holder.reason -ne 'listener_count_0') { throw "STATELESS_STOP_ABORT $($s.file) port=$($s.port) reason=$($holder.reason)" }
   }
   if ($targets.Count -eq 0) { Write-Host 'STATELESS_STOP_NO_TARGETS'; return }
-  foreach ($t in $targets) {
-    Write-Host "STATELESS_STOP pid=$($t.pid) name=$($t.name) port=$($t.port) path=$($t.path)"
-    Stop-Process -Id $t.pid -Force
-    $deadline = [DateTime]::UtcNow.AddSeconds(10)
-    while ([DateTime]::UtcNow -lt $deadline) {
-      if (-not (Get-Process -Id $t.pid -ErrorAction SilentlyContinue)) { break }
-      Start-Sleep -Milliseconds 200
+  $leases = @()
+  try {
+    # Bind every generation before stopping the first service.
+    foreach ($t in $targets) { $leases += Open-RuntimeProcess $t.pid $t.path $t.creation_ticks }
+    for ($i = 0; $i -lt $targets.Count; $i++) {
+      $t = $targets[$i]; $lease = $leases[$i]
+      Write-Host "STATELESS_STOP pid=$($t.pid) name=$($t.name) port=$($t.port) path=$($t.path)"
+      $lease.Terminate()
+      if (-not $lease.WaitForExit(10000)) { throw 'STATELESS_STOP_TIMEOUT' }
     }
-  }
+  } finally { foreach ($lease in $leases) { $lease.Dispose() } }
 }
 
 # Lifecycle safety primitives (C3 / SERVER OPS CONTROL PLANE).

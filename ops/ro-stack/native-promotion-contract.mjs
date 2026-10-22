@@ -320,7 +320,7 @@ export function inspectNativeCandidate({ file, sha256, root, state, authority, m
       nativeArtifacts.includes(x.path) && equalHash(digest(boundedPath(root, `${rb.root}/${x.path}`)), x.sha256));
   // Pin all existing lifecycle inputs. No launcher/config reconstruction at deploy time.
   check(m.lifecycle_files?.length >= 5 && ['ops/ro-stack/ro-stack.ps1','ops/ro-stack/stack.config.psd1',
-    'ops/ro-stack/runtime-guard.ps1','ops/ro-stack/runtime-guard.lib.ps1','ops/ro-stack/graceful-console-signal.ps1'].every(p => m.lifecycle_files.some(x => x.path === p)), 'LIFECYCLE_PINS_REQUIRED');
+    'ops/ro-stack/runtime-guard.ps1','ops/ro-stack/runtime-guard.lib.ps1','ops/ro-stack/runtime-identity.cs','ops/ro-stack/graceful-console-signal.ps1'].every(p => m.lifecycle_files.some(x => x.path === p)), 'LIFECYCLE_PINS_REQUIRED');
   // After a verified Web stage, the next complete manifest pins current Web
   // preimages. Initial Native admission still uses its original lifecycle pins.
   verifyLifecyclePins(root, m.lifecycle_files, stagedWebManifest, runtimeConfigPin);

@@ -74,7 +74,7 @@ function Assert-Preflight{
   $out=[ordered]@{}
   foreach($n in 'map','char'){
     $o=Get-One $n
-    if($o.tracked.Count -ne 1 -or $o.live.Count -ne 1 -or $o.live[0].ProcessId -ne $o.tracked[0].id -or $o.tracked[0].path -ine $exe[$n]){throw "IDENTITY_MISMATCH_$n"}
+    if($o.tracked.Count -ne 1 -or $o.live.Count -ne 1 -or $o.live[0].ProcessId -ne $o.tracked[0].id -or -not (Test-RuntimeSamePath $o.tracked[0].path $exe[$n])){throw "IDENTITY_MISMATCH_$n"}
     $out["${n}_pid"]=[int]$o.live[0].ProcessId;$out["${n}_session"]=[int]$o.live[0].SessionId;$out["${n}_stdout"]=$o.tracked[0].stdout
     $l=Listening $ports[$n]
     if(-not $l.Count -or @($l|Where-Object OwningProcess -ne $o.live[0].ProcessId).Count){throw "PORT_OWNER_MISMATCH_$($ports[$n])"}

@@ -30,6 +30,7 @@ param(
   [string]$RunRoot='E:\codex-task-data\g211-tools\i3-runbooks\runs'
 )
 $ErrorActionPreference='Stop'
+. (Join-Path $PSScriptRoot '..\runtime-guard.lib.ps1')
 if($DryRun -and $Execute){throw 'Use either -DryRun or -Execute, not both.'}
 if($Worker -and -not $Execute){throw 'WORKER_REQUIRES_EXECUTE'}
 if([bool]$BackupExe -ne [bool]$BackupSha256){throw 'BACKUP_EXE_AND_SHA_GO_TOGETHER'}
@@ -70,8 +71,8 @@ function Get-Plan{
   elseif($prevSha -and $prodSha -eq $prevSha){$blockers+='PROD_ALREADY_PREVIOUS_VERSION_NOTHING_TO_ROLL_BACK'}
   elseif($newSha -and $prodSha -ne $newSha){$blockers+="PROD_IS_NEITHER_DEPLOYED_NOR_PREVIOUS($prodSha) - another change happened; stop and report"}
   $all=@(Get-CimInstance Win32_Process -Filter "Name='map-server.exe'")
-  $live=@($all|Where-Object{$_.ExecutablePath -ieq $target})
-  $other=@($all|Where-Object{$_.ExecutablePath -ine $target})
+  $live=@($all|Where-Object{Test-RuntimeSamePath $_.ExecutablePath $target})
+  $other=@($all|Where-Object{-not (Test-RuntimeSamePath $_.ExecutablePath $target)})
   if($other.Count){$uncertain+="non-PROD map-server.exe running (pid/session/path: $(($other|ForEach-Object{"$($_.ProcessId)/$($_.SessionId)/$($_.ExecutablePath)"}) -join '; ')). reported only (D21): restart-map.ps1 acts only on the PROD path and never touches it; it blocks only if it holds port 5122."}
   if($live.Count -gt 1){$blockers+="MAP_PROCESS_COUNT_$($live.Count)"}
   if($live.Count -eq 0){$uncertain+='map-server is not running; restart-map.ps1 requires a running canonical map (MAP_IDENTITY_MISMATCH). If the map is down, restore by hand: copy the backup over the exe, then Start-ScheduledTask GhostIslandRO-CanonicalMap (see RUNBOOK.md).'}

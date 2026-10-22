@@ -7,8 +7,19 @@
 # still blocks.
 
 function Get-RuntimeNormalizedPath([string]$Path) {
-  if ([string]::IsNullOrWhiteSpace($Path)) { return $null }
-  try { return [IO.Path]::GetFullPath($Path).TrimEnd('\') } catch { return $null }
+  if (-not ('RuntimeProcessLease' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'runtime-identity.cs') }
+  return [RuntimeProcessLease]::ResolvePath($Path)
+}
+
+function Test-RuntimeSamePath([string]$Path, [string]$ExpectedPath) {
+  $actual = Get-RuntimeNormalizedPath $Path
+  $expected = Get-RuntimeNormalizedPath $ExpectedPath
+  return $actual -and $expected -and [string]::Equals($actual, $expected, [StringComparison]::OrdinalIgnoreCase)
+}
+
+function Open-RuntimeProcess([int]$ProcessId, [string]$ExpectedPath, [long]$ExpectedCreationTicks) {
+  if (-not ('RuntimeProcessLease' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'runtime-identity.cs') }
+  return [RuntimeProcessLease]::Open($ProcessId, $ExpectedPath, $ExpectedCreationTicks)
 }
 
 # Runtime root check with a directory boundary: '...\rathena-iso' is not '...\rathena'.
@@ -17,16 +28,14 @@ function Test-RuntimePathCanonical {
   $p = Get-RuntimeNormalizedPath $Path
   $root = Get-RuntimeNormalizedPath $CanonicalRoot
   if (-not $p -or -not $root) { return $false }
-  return ($p -ieq $root) -or $p.StartsWith($root + '\', [StringComparison]::OrdinalIgnoreCase)
+  return [string]::Equals($p, $root, [StringComparison]::OrdinalIgnoreCase) -or $p.StartsWith($root + '\', [StringComparison]::OrdinalIgnoreCase)
 }
 
 # A process belongs to production only when its exe is exactly <CanonicalRoot>\<Name>.
 function Test-RuntimeExeCanonical {
   param([string]$Path, [string]$CanonicalRoot, [string]$Name)
-  $p = Get-RuntimeNormalizedPath $Path
-  $root = Get-RuntimeNormalizedPath $CanonicalRoot
-  if (-not $p -or -not $root -or -not $Name) { return $false }
-  return $p -ieq (Join-Path $root $Name)
+  if ($Name -notin @('login-server.exe', 'char-server.exe', 'map-server.exe')) { return $false }
+  return Test-RuntimeSamePath $Path (Join-Path $CanonicalRoot $Name)
 }
 
 function Get-RAthenaRuntimeViolations {
@@ -40,6 +49,11 @@ function Get-RAthenaRuntimeViolations {
     [Parameter(Mandatory = $true)][hashtable]$ProductionPorts
   )
   $violations = @()
+  foreach ($server in $Servers) {
+    if (-not (Get-RuntimeNormalizedPath ([string]$server.path))) {
+      $violations += "runtime_path_unknown pid=$($server.pid) name=$($server.name)"
+    }
+  }
   foreach ($name in $ServerNames) {
     $count = @($Servers | Where-Object { $_.name -eq $name -and (Test-RuntimeExeCanonical -Path ([string]$_.path) -CanonicalRoot $CanonicalRoot -Name $name) }).Count
     if ($count -gt 1) { $violations += "duplicate_${name}_count=$count" }

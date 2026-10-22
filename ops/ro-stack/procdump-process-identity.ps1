@@ -5,6 +5,7 @@
 # the full 100 ns value, so the same process can read 0-9 ticks later. That
 # case matches only when the receipt is microsecond aligned and the current
 # start lies inside that same microsecond.
+. (Join-Path $PSScriptRoot 'runtime-guard.lib.ps1')
 $script:procdumpMaxStartTimeDeltaTicks = 1
 $script:procdumpCimResolutionTicks = 10
 function Get-ProcDumpStartDelta($ReceiptStart, $CurrentStart) {
@@ -93,10 +94,10 @@ function Compare-ProcDumpProcessIdentity($Capture, [int]$TargetPid, $CurrentMap,
     elseif ([int]$Capture.mapPid -ne $TargetPid -or [int]$Capture.procdumpAttachedPid -ne $TargetPid) { 'TARGET_PID_MISMATCH' }
     elseif (-not $alive) { 'PROCESS_NOT_ALIVE' }
     elseif ([string]$CurrentMap.Name -ine 'map-server.exe') { 'RUNTIME_ROLE_MISMATCH' }
-    elseif ([string]$CurrentMap.ExecutablePath -ine $ExpectedMapPath -or
-        [string]$Capture.mapBinaryPath -ine $ExpectedMapPath) { 'EXECUTABLE_MISMATCH' }
+    elseif (-not (Test-RuntimeSamePath $CurrentMap.ExecutablePath $ExpectedMapPath) -or
+        -not (Test-RuntimeSamePath $Capture.mapBinaryPath $ExpectedMapPath)) { 'EXECUTABLE_MISMATCH' }
     elseif ([int]$Capture.procdumpProcessId -ne [int]$sidecar.ProcessId) { 'PROCDUMP_PID_MISMATCH' }
-    elseif ([string]$sidecar.ExecutablePath -ine $ExpectedProcDumpPath) { 'PROCDUMP_EXECUTABLE_MISMATCH' }
+    elseif (-not [string]::Equals([string]$sidecar.ExecutablePath,$ExpectedProcDumpPath,[StringComparison]::OrdinalIgnoreCase)) { 'PROCDUMP_EXECUTABLE_MISMATCH' }
     elseif ($null -eq $commandTarget -or $commandTarget -ne $TargetPid) { 'PROCDUMP_TARGET_MISMATCH' }
     elseif (-not $times.valid) { 'START_TIME_INVALID' }
     elseif (-not (Test-ProcDumpStartMatch $times)) { 'START_TIME_DELTA_EXCEEDED' }

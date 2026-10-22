@@ -15,6 +15,7 @@ param(
   [string]$OutFile
 )
 $ErrorActionPreference='Stop'
+. (Join-Path $PSScriptRoot '..\runtime-guard.lib.ps1')
 $runtime=Join-Path $ProductionRoot '.local\ro-stack'
 $checks=[ordered]@{}
 function Set-Check([string]$n,[string]$status,$detail){ $checks[$n]=[ordered]@{status=$status;detail=$detail} }
@@ -38,7 +39,7 @@ foreach($port in 3307,5122,6122,6901,8788){
       $owners=@($l|ForEach-Object{[int]$_.OwningProcess}|Select-Object -Unique)
       $paths=@($owners|ForEach-Object{[string](Get-CimInstance Win32_Process -Filter "ProcessId=$_" -ErrorAction SilentlyContinue).ExecutablePath})
       $detail.owner_path=($paths -join ';')
-      if($owners.Count -ne 1 -or $paths[0] -ine $portExe[$port]){$status='FAIL';$detail.reason='owner_not_production_exe'}
+      if($owners.Count -ne 1 -or -not (Test-RuntimeSamePath $paths[0] $portExe[$port])){$status='FAIL';$detail.reason='owner_not_production_exe'}
     }
     Set-Check "tcp_$port" $status $detail
   }else{Set-Check "tcp_$port" 'FAIL' 'not listening'}

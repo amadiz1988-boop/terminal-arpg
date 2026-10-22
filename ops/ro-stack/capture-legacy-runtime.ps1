@@ -1,5 +1,6 @@
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'governance-json.ps1')
+. (Join-Path $PSScriptRoot 'runtime-guard.lib.ps1')
 $root = 'C:\Users\Administrator\ghost-island-production\ro-stack'
 $all = @(Get-CimInstance Win32_Process)
 $services = @{}
@@ -12,7 +13,7 @@ foreach ($pair in @(@('login',6901),@('char',6122),@('map',5122),@('dashboard',8
     if ($process[0].Name -ne 'node.exe' -or $process[0].CommandLine -notlike "*$root*ops*ro-stack*dashboard.mjs*") { throw 'DASHBOARD_IDENTITY_MISMATCH' }
   } else {
     $expected = Join-Path $root ".local\ro-stack\rathena\$($pair[0])-server.exe"
-    if ($process[0].ExecutablePath -ine $expected -or @($all | Where-Object Name -eq "$($pair[0])-server.exe").Count -ne 1) { throw 'NATIVE_IDENTITY_MISMATCH' }
+    if (-not (Test-RuntimeSamePath $process[0].ExecutablePath $expected) -or @($all | Where-Object { $_.Name -eq "$($pair[0])-server.exe" -and ((Test-RuntimeSamePath $_.ExecutablePath $expected) -or -not (Get-RuntimeNormalizedPath $_.ExecutablePath)) }).Count -ne 1) { throw 'NATIVE_IDENTITY_MISMATCH' }
   }
   $services[$pair[0]] = @{ pid=[int]$process[0].ProcessId; port=[int]$pair[1]; executable=$process[0].ExecutablePath; started_at=$process[0].CreationDate.ToUniversalTime().ToString('o') }
 }

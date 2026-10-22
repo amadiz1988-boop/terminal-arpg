@@ -78,7 +78,7 @@ function Get-RuntimeProcess {
   $full=[IO.Path]::GetFullPath($ExePath)
   $leaf=[IO.Path]::GetFileName($full).Replace("'","''")
   @(Get-CimInstance Win32_Process -Filter "Name='$leaf'"|Where-Object {
-    $_.ExecutablePath -and [IO.Path]::GetFullPath([string]$_.ExecutablePath) -ieq $full
+    Test-RuntimeSamePath $_.ExecutablePath $full
   })
 }
 
@@ -86,7 +86,9 @@ function Test-CharCommandLine {
   # Only the canonical form (ro-stack.ps1 Start-Stack / Start-Process): the quoted exe path, no arguments.
   param([AllowNull()][string]$CommandLine,[Parameter(Mandatory=$true)][string]$ExePath)
   if([string]::IsNullOrWhiteSpace($CommandLine)){return $false}
-  return ($CommandLine.Trim() -ieq ('"'+[IO.Path]::GetFullPath($ExePath)+'"'))
+  $text=$CommandLine.Trim()
+  if($text.Length -lt 2 -or $text[0] -ne '"' -or $text[$text.Length-1] -ne '"'){return $false}
+  return Test-RuntimeSamePath $text.Substring(1,$text.Length-2) $ExePath
 }
 
 function Write-CharLaunchFile([string]$Path,[object]$Value){
@@ -216,7 +218,7 @@ function Stop-CharGraceful {
     [Parameter(Mandatory=$true)]$Process,[Parameter(Mandatory=$true)][string]$ExePath,[Parameter(Mandatory=$true)][string]$HelperPath,
     [Parameter(Mandatory=$true)][string]$ResultPath,[Parameter(Mandatory=$true)][int]$CharPort,[ValidateRange(1,600000)][int]$TimeoutMilliseconds=60000
   )
-  if(-not $Process.ExecutablePath -or [IO.Path]::GetFullPath([string]$Process.ExecutablePath) -ine [IO.Path]::GetFullPath($ExePath)){throw 'CHAR_STOP_TARGET_PATH_MISMATCH'}
+  if(-not $Process.ExecutablePath -or -not (Test-RuntimeSamePath $Process.ExecutablePath $ExePath)){throw 'CHAR_STOP_TARGET_PATH_MISMATCH'}
   $id=[int]$Process.ProcessId
   $ticks=([datetime]$Process.CreationDate).ToUniversalTime().Ticks
   $shell=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
@@ -248,7 +250,7 @@ function Get-MapReplacementByPath {
   if($all.Count -ne 1){return $false}
   $process=$all[0]
   $identity=Compare-MapProcessIdentity -Process $process -ExpectedPath $ExePath
-  if($process.ProcessId -ne $entry[0].id -or $entry[0].path -ine $ExePath -or $identity -eq 'Different' -or
+  if($process.ProcessId -ne $entry[0].id -or -not (Test-RuntimeSamePath $entry[0].path $ExePath) -or $identity -eq 'Different' -or
       $process.SessionId -ne 0){throw 'REPLACEMENT_MAP_IDENTITY_MISMATCH'}
   if($identity -eq 'Indeterminate'){return $false}
   if(([datetime]$process.CreationDate).ToUniversalTime().Ticks -lt ($LaunchTime.Ticks-[TimeSpan]::TicksPerSecond)){throw 'REPLACEMENT_MAP_IDENTITY_MISMATCH'}

@@ -53,8 +53,8 @@ function Write-Audit([hashtable]$entry) {
 }
 
 function Get-LiveServers {
-  $listeners = @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue)
-  $procs = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $serverNames -contains $_.Name })
+  $listeners = @(Get-NetTCPConnection -State Listen -ErrorAction Stop)
+  $procs = @(Get-CimInstance Win32_Process -ErrorAction Stop | Where-Object { $serverNames -contains $_.Name })
   foreach ($p in $procs) {
     [pscustomobject]@{
       pid = [int]$p.ProcessId; ppid = [int]$p.ParentProcessId; name = [string]$p.Name
@@ -78,11 +78,11 @@ function Invoke-SentinelTick {
   $survivors = @($decision.survivors)
   $unauthorized = @($decision.unauthorized)
 
-  $listeners = @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue)
+  $listeners = @(Get-NetTCPConnection -State Listen -ErrorAction Stop)
   $retiredListeners = @()
   foreach ($retiredPort in $retiredPorts) {
     $owner = @($listeners | Where-Object { $_.LocalPort -eq $retiredPort } | Select-Object -First 1 -ExpandProperty OwningProcess)
-    if ($owner) { $retiredListeners += [pscustomobject]@{ port = $retiredPort; pid = [int]$owner } }
+    foreach ($ownerPid in $owner) { $retiredListeners += [pscustomobject]@{ port = $retiredPort; pid = [int]$ownerPid } }
   }
 
   $killed = @()
@@ -106,7 +106,13 @@ function Invoke-SentinelTick {
       parentChain = (@($chain | ForEach-Object { $_.name }) -join '<')
     }
     if ($Mode -eq 'Enforce' -and -not $DryRun) {
-      try { Stop-Process -Id $targetPid -Force -ErrorAction Stop; $killed += $targetPid } catch { $failed += $targetPid }
+      $lease = $null
+      try {
+        $lease = Open-RuntimeProcess -ProcessId $targetPid -ExpectedPath (Join-Path $canonicalRoot ([string]$proc[0].name)) -ExpectedCreationTicks ([DateTimeOffset]::Parse($proc[0].start).UtcTicks)
+        $lease.Terminate()
+        $killed += $targetPid
+      } catch { $failed += $targetPid }
+      finally { if ($lease) { $lease.Dispose() } }
     }
   }
 
@@ -153,7 +159,7 @@ function Invoke-SentinelTick {
   $charProtected = Test-CanonicalProtected $liveAfter 'char-server.exe' 6122
   $mapProtected = Test-CanonicalProtected $liveAfter 'map-server.exe' 5122
 
-  $cloudflared = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq 'cloudflared.exe' })
+  $cloudflared = @(Get-CimInstance Win32_Process -ErrorAction Stop | Where-Object { $_.Name -eq 'cloudflared.exe' })
   $cloudflaredLines = @()
   $terminalAttached = $false
   foreach ($cf in $cloudflared) {
@@ -165,7 +171,9 @@ function Invoke-SentinelTick {
   $cloudflaredTask = Get-ScheduledTask -TaskName 'GhostIslandRO-CloudflaredTunnels' -ErrorAction SilentlyContinue
   $cloudflaredMode = if ($cloudflaredTask) { 'SCHEDULED_TASK_HIDDEN' } elseif ($cloudflared.Count -gt 0) { 'UNMANAGED_PROCESS' } else { 'OFFLINE' }
 
-  $detected = ($unauthorized.Count -gt 0) -or ($retiredListeners.Count -gt 0)
+  $violations = @(Get-RAthenaRuntimeViolations -Servers $liveAfter -Listeners @(Get-NetTCPConnection -State Listen -ErrorAction Stop) -CanonicalRoot $canonicalRoot -RetiredPorts $retiredPorts -ServerNames $serverNames -ProductionPorts $canonicalPorts)
+  foreach ($violation in $violations) { Write-Host "RUNTIME_VIOLATION $violation" }
+  $detected = ($unauthorized.Count -gt 0) -or ($violations.Count -gt 0)
   $blocked = ($killed.Count -gt 0)
   $status = if ($detected) { $unauthorizedToken } else { 'SINGLE_RUNTIME_OK' }
 

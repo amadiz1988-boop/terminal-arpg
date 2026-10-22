@@ -12,11 +12,14 @@ $guardPath = Join-Path $repoRoot 'ops\ro-stack\runtime-guard.ps1'
 . (Join-Path $repoRoot 'ops\ro-stack\runtime-sentinel.lib.ps1')
 
 # Same production root the guard reads (runtime-guard.ps1 $canonicalRoot).
-$canonicalRoot = 'C:\Users\Administrator\ghost-island-production\ro-stack\.local\ro-stack\rathena'
+. (Join-Path $PSScriptRoot 'runtime-path-fixture.ps1')
+$fixture = New-RuntimePathFixture
+$guardPath = New-FixtureGuard $fixture
+$canonicalRoot = Join-Path $fixture 'rathena'
 $productionPorts = @{ login = 6901; char = 6122; map = 5122 }
 $retiredPorts = @(6902, 6123, 5123, 8792, 6904, 6124, 5124, 6905, 6125, 5125)
 $serverNames = @('login-server.exe', 'char-server.exe', 'map-server.exe')
-$testRoot = 'E:\codex-task-data\g211-iso-test\rathena'
+$testRoot = Join-Path $fixture 'foreign'
 $siblingRoot = $canonicalRoot + '-iso'
 
 $tests = @()
@@ -137,4 +140,5 @@ $json = [pscustomobject]@{
 } | ConvertTo-Json -Depth 5
 if ($EvidencePath) { [IO.File]::WriteAllText([IO.Path]::GetFullPath($EvidencePath), $json, [Text.UTF8Encoding]::new($false)) }
 $json
+Remove-Item -LiteralPath $fixture -Recurse -Force
 if ($failed.Count) { exit 1 }

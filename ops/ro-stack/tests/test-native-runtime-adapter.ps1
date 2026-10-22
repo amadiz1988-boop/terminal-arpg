@@ -7,8 +7,13 @@ if($errors.Count){throw 'ADAPTER_PARSE_FAILED'}
 $function=$ast.Find({param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Get-Snapshot'},$true)
 Invoke-Expression $function.Extent.Text
 . (Join-Path $PSScriptRoot '..\procdump-process-identity.ps1')
+. (Join-Path $PSScriptRoot '..\runtime-guard.lib.ps1')
+. (Join-Path $PSScriptRoot 'runtime-path-fixture.ps1')
+$fixture=New-RuntimePathFixture
+$helper=$ast.Find({param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Get-NativeProcesses'},$true)
+Invoke-Expression $helper.Extent.Text
 . (Join-Path $PSScriptRoot '..\governance-json.ps1')
-$runtime=Join-Path $env:TEMP 'native-adapter-fixture'
+$runtime=$fixture
 $native=Join-Path $runtime 'rathena'
 $script:fixtureCount=1
 $script:wrongMap=$false
@@ -61,3 +66,4 @@ $script:fixtureCount=1;$script:wrongMap=$true
 if((Get-Snapshot).procdump_receipt){throw 'WRONG_MAP_CAPTURE_ACCEPTED'}
 Write-Output 'PASS fixture stale ProcDump map is rejected'
 Write-Output 'NATIVE_RUNTIME_ADAPTER_TEST_COUNT=6'
+Remove-Item -LiteralPath $fixture -Recurse -Force

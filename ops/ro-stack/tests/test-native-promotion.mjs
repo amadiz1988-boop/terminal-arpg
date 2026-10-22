@@ -41,7 +41,7 @@ function fixture(){
   write('rollback-web.json',{files:webFiles});for(const e of [...webFiles,...old])write('rollback/'+e.path,fs.readFileSync(path.join(root,e.path),'utf8'));
   write('.local/ro-stack/production-deployment-state.json',state);
   const comparison={native_git_sha:sha,baseline_sha256:state.accepted_capability_manifest_sha256,capabilities:ids.map(id=>({id,classification:'PRESERVED',source_paths:registry.find(x=>x.id===id).source_paths}))};write('build/capability-comparison.json',comparison);
-  const m={schema_version:'native-candidate-v1',candidate_id:'fixture',native_git_sha:sha,binary_sha256:build.binary_sha256,build_receipt:pin('build-receipt.json'),regression:pin('native-regression.json'),canonical_repository:NATIVE_REPOSITORY,canonical_branch:'main',required_database:'ragnarok',required_runtime_ports:[6901,6122,5122,8788],required_openkore_count:0,required_capability_baseline:{path:state.accepted_capability_manifest,sha256:state.accepted_capability_manifest_sha256},capability_comparison:pin('capability-comparison.json'),rollback_reference:{root:'rollback',current_native_binary_sha256:state.current_native_binary_sha256},lifecycle_files:['ro-stack.ps1','stack.config.psd1','runtime-guard.ps1','runtime-guard.lib.ps1','graceful-console-signal.ps1'].map(n=>{const p='ops/ro-stack/'+n;return {path:p,sha256:digest(write(p,'fixture lifecycle'))};})};
+  const m={schema_version:'native-candidate-v1',candidate_id:'fixture',native_git_sha:sha,binary_sha256:build.binary_sha256,build_receipt:pin('build-receipt.json'),regression:pin('native-regression.json'),canonical_repository:NATIVE_REPOSITORY,canonical_branch:'main',required_database:'ragnarok',required_runtime_ports:[6901,6122,5122,8788],required_openkore_count:0,required_capability_baseline:{path:state.accepted_capability_manifest,sha256:state.accepted_capability_manifest_sha256},capability_comparison:pin('capability-comparison.json'),rollback_reference:{root:'rollback',current_native_binary_sha256:state.current_native_binary_sha256},lifecycle_files:['ro-stack.ps1','stack.config.psd1','runtime-guard.ps1','runtime-guard.lib.ps1','runtime-identity.cs','graceful-console-signal.ps1'].map(n=>{const p='ops/ro-stack/'+n;return {path:p,sha256:digest(write(p,'fixture lifecycle'))};})};
   const file=write('build/candidate.json',m);let hash=digest(file);
   const lease={lease_id:'fixture-lease',owner_task_id:'F',status:'ACTIVE',promotion_mode:FIRST_PROMOTION,native_deploy_git_sha:sha,web_deploy_git_sha:web,native_candidate_manifest_sha256:hash,candidate_capabilities:ids,admission_manifest:write('web.json',{candidate_root:source,candidate_commit:web,native_candidate_manifest:{path:'build/candidate.json',sha256:hash}})};lease.admission_manifest_sha256=digest(lease.admission_manifest);
   write('.local/ro-stack/production-deployment-lease/lease.json',lease);
@@ -65,6 +65,11 @@ try {
    git('checkout','--detach','-q',f.sha);
  });
  await test('1 canonical source and clean receipt valid',()=>assert.equal(f.inspect().eligible,true));
+ await test('physical identity code must be lifecycle-pinned',()=>{
+   const saved=f.m.lifecycle_files;
+   try{f.m.lifecycle_files=saved.filter(x=>x.path!=='ops/ro-stack/runtime-identity.cs');f.rewrite();rejected(f,{},/LIFECYCLE_PINS_REQUIRED/);}
+   finally{f.m.lifecycle_files=saved;f.rewrite();}
+ });
  await test('2 noncanonical remote SHA blocked',()=>rejected(f,{remoteVerifier:()=>false},/NOT_CANONICAL/));
  await test('3 changed candidate binary blocked',()=>{f.write('build/source/map-server.exe','tampered');rejected(f,{},/BINARY_MISMATCH/);f.write('build/source/map-server.exe','candidate-map');});
  await test('4 dirty source receipt blocked',()=>{const b={...f.build,source_tree_state:'DIRTY'};f.write('build/build-receipt.json',b);f.m.build_receipt=f.pin('build-receipt.json');f.rewrite();rejected(f,{},/SOURCE_DIRTY/);f.write('build/build-receipt.json',f.build);f.m.build_receipt=f.pin('build-receipt.json');f.rewrite();});

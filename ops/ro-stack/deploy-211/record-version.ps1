@@ -16,6 +16,7 @@ param(
   [string]$OutFile
 )
 $ErrorActionPreference='Stop'
+. (Join-Path $PSScriptRoot '..\runtime-guard.lib.ps1')
 $runtime=Join-Path $ProductionRoot '.local\ro-stack'
 $rathena=Join-Path $runtime 'rathena'
 $webRoot=Join-Path $ProductionRoot 'ops\ro-stack\dashboard'
@@ -66,8 +67,8 @@ try{$state=Get-Content -LiteralPath (Join-Path $runtime 'state.json') -Raw -Enco
 foreach($name in 'login','char','map'){
   $exe=Join-Path $rathena "$name-server.exe"
   $all=@(Get-CimInstance Win32_Process -Filter "Name='$name-server.exe'")
-  $procs=@($all|Where-Object{$_.ExecutablePath -ieq $exe})   # PROD copy only; test copies listed separately
-  $others=@($all|Where-Object{$_.ExecutablePath -ine $exe}|ForEach-Object{[ordered]@{pid=[int]$_.ProcessId;session=[int]$_.SessionId;path=$_.ExecutablePath}})
+  $procs=@($all|Where-Object{Test-RuntimeSamePath $_.ExecutablePath $exe})   # PROD copy only; test copies listed separately
+  $others=@($all|Where-Object{-not (Test-RuntimeSamePath $_.ExecutablePath $exe)}|ForEach-Object{[ordered]@{pid=[int]$_.ProcessId;session=[int]$_.SessionId;path=$_.ExecutablePath}})
   $exeInfo=if(Test-Path -LiteralPath $exe){Get-Item -LiteralPath $exe}else{$null}
   $list=@()
   foreach($p in $procs){

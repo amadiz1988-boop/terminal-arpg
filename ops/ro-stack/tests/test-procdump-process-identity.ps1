@@ -1,6 +1,8 @@
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '..\procdump-process-identity.ps1')
-$mapPath = 'C:\fixture\rathena\map-server.exe'
+. (Join-Path $PSScriptRoot 'runtime-path-fixture.ps1')
+$fixture=New-RuntimePathFixture
+$mapPath = Join-Path $fixture 'rathena\map-server.exe'
 $dumpPath = 'C:\fixture\crash-capture\canonical-map-13'
 $procPath = 'C:\fixture\procdump64.exe'
 $filter = '*C0000005*,*C000008D*'
@@ -47,3 +49,4 @@ Check 'ProcDump PID mismatch' (Invoke-IdentityFixture -r ([pscustomobject]@{mapP
 Check 'ProcDump executable mismatch' (Invoke-IdentityFixture -s ([pscustomobject]@{Name='procdump64.exe';ProcessId=20;ExecutablePath='C:\other\procdump64.exe';CommandLine=$sidecar.CommandLine})) NO PROCDUMP_EXECUTABLE_MISMATCH 0
 Check 'ProcDump flags mismatch' (Invoke-IdentityFixture -s ([pscustomobject]@{Name='procdump64.exe';ProcessId=20;ExecutablePath=$procPath;CommandLine=('"{0}" -ma -n 3 -e 1 -f {1} 13 {2}' -f $procPath,$filter,$dumpPath)})) NO PROCDUMP_TARGET_MISMATCH 0
 Write-Output ('PROCDUMP_IDENTITY_TEST_COUNT={0}' -f $count)
+[IO.Directory]::Delete($fixture,$true)

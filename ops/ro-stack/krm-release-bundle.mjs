@@ -71,6 +71,7 @@ export function verifyKrmSqlSuperset(bundle,previous,contract=historicalKrm) {
 }
 const executorFiles=['job-breakaway-launch.ps1','krm-launch-ownership.mjs','krm-release-executor.mjs','krm-executor-contract.mjs','krm-release-bundle.mjs',
   'krm-authority-adapter.mjs','krm-dashboard-phase.ps1','deploy-dashboard-manifest.ps1','native-runtime-adapter.ps1',
+  'runtime-guard.lib.ps1','runtime-identity.cs',
   'deploy-native-candidate.mjs','krm-successor-contract.mjs','krm-release-identity.mjs',
   'legacy-production-baseline.mjs','local-ingest-policy.mjs','governance-json.ps1','procdump-process-identity.ps1',
   'krm-rollover-admission.mjs','krm-release-precheck.mjs','krm-rollover.mjs']

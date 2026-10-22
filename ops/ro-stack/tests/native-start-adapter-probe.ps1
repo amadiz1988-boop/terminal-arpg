@@ -4,6 +4,7 @@
 param([string]$Action, [string]$ProductionRoot, [string]$Owner, [string]$LeaseId)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '..\governance-json.ps1')
+. (Join-Path $PSScriptRoot '..\job-breakaway-launch.ps1')
 if (-not (Get-Command Get-FileHash -ErrorAction SilentlyContinue)) { throw 'POWERSHELL_MODULE_PATH_INVALID' }
 $lease = Read-GovernanceJson (Join-Path $ProductionRoot 'lease.json')
 if (-not [string]::Equals([string]$lease.owner_task_id, $Owner, [StringComparison]::Ordinal) -or

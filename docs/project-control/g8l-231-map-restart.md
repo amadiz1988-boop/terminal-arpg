@@ -2,7 +2,7 @@
 
 不確定事項：真實 Administrator／S4U session 0 console 投遞、正式排程延遲、Native 載入及正式停機秒數均為 NOT_RUN／NOT_MEASURED。本批只交付來源及 mock 證據。
 
-本工具配合 [單項部署 v2](single-item-deploy-v2.md)，相依檔為 restart-map.ps1、restart-map.lib.ps1、map-launcher.ps1、map-console.lib.ps1、graceful-console-signal.ps1。正式採用、實機測量與重啟另需授權。本 run 沒有執行任何服務操作。
+本工具配合 [單項部署 v2](single-item-deploy-v2.md)，相依檔為 restart-map.ps1、restart-map.lib.ps1、map-launcher.ps1、map-console.lib.ps1、map-tcp-table.cs、graceful-console-signal.ps1、runtime-guard.lib.ps1、runtime-identity.cs；必須一起採用及還原。正式採用、實機測量與重啟另需授權。本 run 沒有執行任何服務操作。
 
 ## 操作契約
 
@@ -27,7 +27,7 @@
 powershell -NoProfile -File ops/ro-stack/restart-map.ps1 -Action preflight
 ~~~
 
-另獲正式採用及重啟授權，五個相依來源檔已採用後：
+另獲正式採用及重啟授權，上述完整相依來源檔已採用後：
 
 ~~~powershell
 powershell -NoProfile -File ops/ro-stack/restart-map.ps1 -Action restart -CandidatePath '<本項候選map-server.exe>' -CandidateSha256 '<SHA256>'
@@ -85,7 +85,8 @@ restart preflight 與 launcher 建立子程序前載入 helper，冷編譯仍計
 | 正式換 exe、停止指令至 ready、舊 PID 結束至 MAP_READY | 本批 NOT_MEASURED，待合併後單次正式驗收 |
 
 部署相依組合為 `restart-map.ps1`、`restart-map.lib.ps1`、`map-launcher.ps1`、
-`map-tcp-table.cs` 四檔；C# 來源由 PowerShell Add-Type 編譯，沒有修改 rAthena Native。
+`map-console.lib.ps1`、`map-tcp-table.cs`、`graceful-console-signal.ps1`、
+`runtime-guard.lib.ps1`、`runtime-identity.cs`；C# 來源由 PowerShell Add-Type 編譯，沒有修改 rAthena Native。
 合併後遵循 `single-item-deploy-v2.md`，Native 驗收建置使用 production base
 `7fa090c9` 加已接受增量並排 `E:/codex-task-data/native-build.lock`。
 僅記錄超過 30 秒的效能失敗，服務起不來才恢復。

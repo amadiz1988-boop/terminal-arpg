@@ -8,13 +8,17 @@ param(
   [long]$DeadlineUtcTicks
 )
 $ErrorActionPreference='Stop'
+. (Join-Path $PSScriptRoot 'runtime-guard.lib.ps1')
+$lease=$null
 $result=[ordered]@{status='GRACEFUL_SIGNAL_FAILED';pid=$TargetPid;creation_ticks=$ExpectedCreationTicks}
 try {
+  $lease=Open-RuntimeProcess $TargetPid $ExpectedPath $ExpectedCreationTicks
   $target=Get-CimInstance Win32_Process -Filter "ProcessId=$TargetPid"
   if(-not $target -or -not $target.ExecutablePath -or
-      [IO.Path]::GetFullPath([string]$target.ExecutablePath) -ine [IO.Path]::GetFullPath($ExpectedPath)){throw 'GRACEFUL_SIGNAL_TARGET_IDENTITY_MISMATCH'}
-  if($ExpectedCreationTicks -and (([datetime]$target.CreationDate).ToUniversalTime().Ticks -ne $ExpectedCreationTicks -or
-      $target.SessionId -ne [Diagnostics.Process]::GetCurrentProcess().SessionId)){throw 'GRACEFUL_SIGNAL_TARGET_GENERATION_OR_SESSION_MISMATCH'}
+      -not (Test-RuntimeSamePath $target.ExecutablePath $ExpectedPath)){throw 'GRACEFUL_SIGNAL_TARGET_IDENTITY_MISMATCH'}
+  $creationDelta=$lease.CreationTicks-([datetime]$target.CreationDate).ToUniversalTime().Ticks
+  if($creationDelta -lt 0 -or $creationDelta -gt 9 -or
+      $target.SessionId -ne [Diagnostics.Process]::GetCurrentProcess().SessionId){throw 'GRACEFUL_SIGNAL_TARGET_GENERATION_OR_SESSION_MISMATCH'}
   if(-not ('GracefulConsoleSignal' -as [type])){
     Add-Type -TypeDefinition @'
 using System;
@@ -39,8 +43,10 @@ public static class GracefulConsoleSignal {
         @($members|Select-Object -First $count|Where-Object {$_ -notin @($TargetPid,$PID)}).Count -or
         $TargetPid -notin $members -or $PID -notin $members){throw 'GRACEFUL_SIGNAL_CONSOLE_SHARED'}
     $current=Get-CimInstance Win32_Process -Filter "ProcessId=$TargetPid"
-    if(-not $current -or $current.ExecutablePath -ine $ExpectedPath -or
-        ($ExpectedCreationTicks -and ([datetime]$current.CreationDate).ToUniversalTime().Ticks -ne $ExpectedCreationTicks)){throw 'GRACEFUL_SIGNAL_TARGET_IDENTITY_MISMATCH'}
+    if(-not $current -or -not (Test-RuntimeSamePath $current.ExecutablePath $ExpectedPath) -or
+        ($lease.CreationTicks-([datetime]$current.CreationDate).ToUniversalTime().Ticks) -lt 0 -or
+        ($lease.CreationTicks-([datetime]$current.CreationDate).ToUniversalTime().Ticks) -gt 9){throw 'GRACEFUL_SIGNAL_TARGET_IDENTITY_MISMATCH'}
+    if($lease.HasExited){throw 'GRACEFUL_SIGNAL_TARGET_EXITED'}
     if($DeadlineUtcTicks -and [datetime]::UtcNow.Ticks -ge $DeadlineUtcTicks){throw 'GRACEFUL_SIGNAL_DEADLINE_EXCEEDED'}
     $result.console_members=@($TargetPid,$PID)
     $result.checked_utc=[datetime]::UtcNow.ToString('o')
@@ -55,6 +61,7 @@ public static class GracefulConsoleSignal {
   $result.error=$_.Exception.Message
   throw
 }finally{
+  if($lease){$lease.Dispose()}
   if($ResultPath){
     $pending=$ResultPath+'.pending'
     try{

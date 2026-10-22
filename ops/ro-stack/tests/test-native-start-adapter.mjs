@@ -42,7 +42,8 @@ async function start(f, { owner = OWNER, timeout } = {}) {
 function pollutedModuleRoot() {
   const dir = path.join(tmp, 'ps7-modules', 'Microsoft.PowerShell.Utility');
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, 'Microsoft.PowerShell.Utility.psd1'), "@{ ModuleVersion = '99.0'; FunctionsToExport = @(); CmdletsToExport = @() }");
+  // Declare the incompatible PS7 requirement and shadowed command explicitly.
+  fs.writeFileSync(path.join(dir, 'Microsoft.PowerShell.Utility.psd1'), "@{ ModuleVersion = '99.0'; PowerShellVersion = '7.0'; FunctionsToExport = @('Get-FileHash'); CmdletsToExport = @() }");
   return path.dirname(dir);
 }
 

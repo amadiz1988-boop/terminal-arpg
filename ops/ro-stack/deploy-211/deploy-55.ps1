@@ -30,6 +30,7 @@ param(
   [string]$RunRoot='E:\codex-task-data\g211-tools\i3-runbooks\runs'
 )
 $ErrorActionPreference='Stop'
+. (Join-Path $PSScriptRoot '..\runtime-guard.lib.ps1')
 if($DryRun -and $Execute){throw 'Use either -DryRun or -Execute, not both.'}
 if($Worker -and -not $Execute){throw 'WORKER_REQUIRES_EXECUTE'}
 $mode=if($Execute){'EXECUTE'}else{'DRY_RUN'}
@@ -69,8 +70,8 @@ function Get-Plan{
   elseif($candRev -like '*_dirty1_*'){$uncertain+="candidate built from a dirty tree ($candRev)"}
   if(-not $ExpectedCommit){$uncertain+='no -ExpectedCommit given; source commit not pinned'}
   $all=@(Get-CimInstance Win32_Process -Filter "Name='map-server.exe'")
-  $live=@($all|Where-Object{$_.ExecutablePath -ieq $target})
-  $other=@($all|Where-Object{$_.ExecutablePath -ine $target})
+  $live=@($all|Where-Object{Test-RuntimeSamePath $_.ExecutablePath $target})
+  $other=@($all|Where-Object{-not (Test-RuntimeSamePath $_.ExecutablePath $target)})
   if($other.Count){$uncertain+="non-PROD map-server.exe running (pid/session/path: $(($other|ForEach-Object{"$($_.ProcessId)/$($_.SessionId)/$($_.ExecutablePath)"}) -join '; ')). reported only (D21): restart-map.ps1 acts only on the PROD path and never touches it; it blocks only if it holds port 5122."}
   if($live.Count -ne 1){$blockers+="MAP_PROCESS_COUNT_$($live.Count)"}
   if(-not (Test-Path -LiteralPath $restartMap)){$blockers+='RESTART_MAP_PS1_MISSING'}

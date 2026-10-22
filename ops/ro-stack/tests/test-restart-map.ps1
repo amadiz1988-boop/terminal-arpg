@@ -46,7 +46,7 @@ function Get-FixtureTcpTable {
   if($mock.portOwner){[pscustomobject]@{OwningProcess=$mock.portOwner;State='Listen';LocalPort=5122}}
 }
 function Reset-Scenario {
-  $mock.mapProcess=[pscustomobject]@{ProcessId=9002;Name='map-server.exe';ExecutablePath='fixture-map.exe';CreationDate=[datetime]::UtcNow.AddMinutes(-1)}
+  $mock.mapProcess=[pscustomobject]@{ProcessId=9002;Name='map-server.exe';ExecutablePath=(Join-Path $root 'fixture-map.exe');CreationDate=[datetime]::UtcNow.AddMinutes(-1)}
   $mock.gone=$false;$mock.vanishAfterProbe=$false;$mock.probeCalls=0
   $mock.portOwner=9002
   $mock.expectedCharPort=6122
@@ -57,10 +57,11 @@ function Reset-Scenario {
 }
 function Wait-Fixture {
   param([int]$TimeoutMilliseconds=60)
-  Wait-MapReady -NewMapId 9002 -OldMapId 9001 -ExpectedPath 'fixture-map.exe' -LogPath $log -MapPort 5122 -TimeoutMilliseconds $TimeoutMilliseconds -PollMilliseconds 5
+  Wait-MapReady -NewMapId 9002 -OldMapId 9001 -ExpectedPath (Join-Path $root 'fixture-map.exe') -LogPath $log -MapPort 5122 -TimeoutMilliseconds $TimeoutMilliseconds -PollMilliseconds 5
 }
 try{
   [IO.Directory]::CreateDirectory($root)|Out-Null
+  [IO.File]::WriteAllText((Join-Path $root 'fixture-map.exe'),'fixture')
   $log=Join-Path $root 'map.log'
   $items="[Status]: Done reading '6415' entries in 'db/re/item_db_usable.yml'`n[Status]: Done reading '12982' entries in 'db/re/item_db_equip.yml'`n[Status]: Done reading '9959' entries in 'db/re/item_db_etc.yml'`n[Status]: Done reading '63' entries in 'db/import/item_db.yml'`n"
 $ready=$items+"Successfully logged on to Char Server`nServer is 'ready' and listening`n"
@@ -99,21 +100,21 @@ $ready=$items+"Successfully logged on to Char Server`nServer is 'ready' and list
   [IO.File]::WriteAllText($log,$ready)
   Assert-Case 'identity-exact-generation-is-same' {
     $ticks=$mock.mapProcess.CreationDate.ToUniversalTime().Ticks
-    Require ((Compare-MapProcessIdentity $mock.mapProcess 'fixture-map.exe' $ticks) -eq 'Same') 'EXACT_IDENTITY_REJECTED'
-    Require ((Compare-MapProcessIdentity $mock.mapProcess 'fixture-map.exe' $ticks -Exiting) -eq 'Same') 'EXACT_EXITING_IDENTITY_REJECTED'
+    Require ((Compare-MapProcessIdentity $mock.mapProcess (Join-Path $root 'fixture-map.exe') $ticks) -eq 'Same') 'EXACT_IDENTITY_REJECTED'
+    Require ((Compare-MapProcessIdentity $mock.mapProcess (Join-Path $root 'fixture-map.exe') $ticks -Exiting) -eq 'Same') 'EXACT_EXITING_IDENTITY_REJECTED'
   }
   Assert-Case 'identity-readable-500ms-generation-is-different-in-both-modes' {
     $process=$mock.mapProcess.PSObject.Copy();$ticks=$process.CreationDate.ToUniversalTime().Ticks
     $process.CreationDate=$process.CreationDate.AddMilliseconds(500)
-    Require ((Compare-MapProcessIdentity $process 'fixture-map.exe' $ticks) -eq 'Different') 'NEW_GENERATION_ACCEPTED'
-    Require ((Compare-MapProcessIdentity $process 'fixture-map.exe' $ticks -Exiting) -eq 'Different') 'EXITING_NEW_GENERATION_ACCEPTED'
+    Require ((Compare-MapProcessIdentity $process (Join-Path $root 'fixture-map.exe') $ticks) -eq 'Different') 'NEW_GENERATION_ACCEPTED'
+    Require ((Compare-MapProcessIdentity $process (Join-Path $root 'fixture-map.exe') $ticks -Exiting) -eq 'Different') 'EXITING_NEW_GENERATION_ACCEPTED'
   }
   Assert-Case 'identity-unreadable-path-tolerance-is-exiting-only-and-indeterminate' {
     foreach($delta in @(-10000000,-1,1,10000000)){
       $process=$mock.mapProcess.PSObject.Copy();$ticks=$process.CreationDate.ToUniversalTime().Ticks
       $process.ExecutablePath=$null;$process.CreationDate=$process.CreationDate.AddTicks($delta)
-      Require ((Compare-MapProcessIdentity $process 'fixture-map.exe' $ticks) -eq 'Different') 'READY_TOLERATED_GENERATION_CONFLICT'
-      Require ((Compare-MapProcessIdentity $process 'fixture-map.exe' $ticks -Exiting) -eq 'Indeterminate') 'EXITING_UNCERTAINTY_NOT_INDETERMINATE'
+      Require ((Compare-MapProcessIdentity $process (Join-Path $root 'fixture-map.exe') $ticks) -eq 'Different') 'READY_TOLERATED_GENERATION_CONFLICT'
+      Require ((Compare-MapProcessIdentity $process (Join-Path $root 'fixture-map.exe') $ticks -Exiting) -eq 'Indeterminate') 'EXITING_UNCERTAINTY_NOT_INDETERMINATE'
     }
   }
   Assert-Case 'new-pid-log-owned-listener-ready' {Require ((Wait-Fixture -TimeoutMilliseconds 1000).pid -eq 9002) 'WRONG_READY_PID'}
@@ -133,7 +134,7 @@ $ready=$items+"Successfully logged on to Char Server`nServer is 'ready' and list
   }
   Assert-Case 'success-log-with-disconnected-char-never-ready' {
     $mock.charConnections=@();$milestones=[ordered]@{}
-    Expect-Error 'MAP_READY_TIMEOUT' {Wait-MapReady -NewMapId 9002 -OldMapId 9001 -ExpectedPath 'fixture-map.exe' -LogPath $log -MapPort 5122 -TimeoutMilliseconds 60 -PollMilliseconds 5 -Milestones $milestones}
+    Expect-Error 'MAP_READY_TIMEOUT' {Wait-MapReady -NewMapId 9002 -OldMapId 9001 -ExpectedPath (Join-Path $root 'fixture-map.exe') -LogPath $log -MapPort 5122 -TimeoutMilliseconds 60 -PollMilliseconds 5 -Milestones $milestones}
     Require (-not $milestones.Contains('char_connected')) 'FALSE_CHAR_CONNECTED_MILESTONE'
     Reset-Scenario
   }
@@ -148,7 +149,7 @@ $ready=$items+"Successfully logged on to Char Server`nServer is 'ready' and list
   }
   Assert-Case 'configured-char-port-accepted' {
     $mock.expectedCharPort=6188;$mock.charConnections[0].RemotePort=6188
-    Require ((Wait-MapReady -NewMapId 9002 -OldMapId 9001 -ExpectedPath 'fixture-map.exe' -LogPath $log -MapPort 5122 -CharPort 6188 -TimeoutMilliseconds 1000).char_connected) 'CONFIGURED_CHAR_PORT_REJECTED'
+    Require ((Wait-MapReady -NewMapId 9002 -OldMapId 9001 -ExpectedPath (Join-Path $root 'fixture-map.exe') -LogPath $log -MapPort 5122 -CharPort 6188 -TimeoutMilliseconds 1000).char_connected) 'CONFIGURED_CHAR_PORT_REJECTED'
     Reset-Scenario
   }
   Assert-Case 'same-pid-rejected' {Expect-Error 'MAP_PID_NOT_NEW' {Wait-MapReady -NewMapId 9001 -OldMapId 9001 -ExpectedPath x -LogPath $log -MapPort 5122}}
@@ -167,11 +168,11 @@ $ready=$items+"Successfully logged on to Char Server`nServer is 'ready' and list
   Assert-Case 'stale-other-log-timeout' {[IO.File]::WriteAllText((Join-Path $root 'old.log'),$ready);[IO.File]::WriteAllText($log,'');Expect-Error 'MAP_READY_TIMEOUT' {Wait-Fixture}}
   Assert-Case 'exit-between-probes-rejected' {[IO.File]::WriteAllText($log,$ready);$mock.vanishAfterProbe=$true;Expect-Error 'REPLACEMENT_MAP_EXITED' {Wait-Fixture};Reset-Scenario}
   Assert-Case 'pid-generation-change-between-ready-probes-rejected' {$mock.reuseAfterProbe=$true;Expect-Error 'REPLACEMENT_MAP_IDENTITY_MISMATCH' {Wait-Fixture};Reset-Scenario}
-  Assert-Case 'expected-generation-mismatch-rejected' {Expect-Error 'REPLACEMENT_MAP_IDENTITY_MISMATCH' {Wait-MapReady -NewMapId 9002 -OldMapId 9001 -ExpectedPath 'fixture-map.exe' -LogPath $log -MapPort 5122 -ExpectedCreationTicks ([datetime]::UtcNow.Ticks)}}
+  Assert-Case 'expected-generation-mismatch-rejected' {Expect-Error 'REPLACEMENT_MAP_IDENTITY_MISMATCH' {Wait-MapReady -NewMapId 9002 -OldMapId 9001 -ExpectedPath (Join-Path $root 'fixture-map.exe') -LogPath $log -MapPort 5122 -ExpectedCreationTicks ([datetime]::UtcNow.Ticks)}}
   Assert-Case 'ready-same-pid-path-500ms-new-generation-before-probes-rejected' {
     Reset-Scenario;$ticks=$mock.mapProcess.CreationDate.ToUniversalTime().Ticks
     $mock.mapProcess.CreationDate=$mock.mapProcess.CreationDate.AddMilliseconds(500)
-    Expect-Error 'REPLACEMENT_MAP_IDENTITY_MISMATCH' {Wait-MapReady -NewMapId 9002 -OldMapId 9001 -ExpectedPath 'fixture-map.exe' -LogPath $log -MapPort 5122 -ExpectedCreationTicks $ticks}
+    Expect-Error 'REPLACEMENT_MAP_IDENTITY_MISMATCH' {Wait-MapReady -NewMapId 9002 -OldMapId 9001 -ExpectedPath (Join-Path $root 'fixture-map.exe') -LogPath $log -MapPort 5122 -ExpectedCreationTicks $ticks}
     Require ($mock.probeCalls -eq 1 -and $mock.tcpCalls -eq 0) 'GENERATION_CHANGE_NOT_REJECTED_BEFORE_PROBES'
   }
   Assert-Case 'ready-same-pid-path-500ms-new-generation-after-probes-rejected' {
@@ -398,7 +399,7 @@ $ready=$items+"Successfully logged on to Char Server`nServer is 'ready' and list
   }
   function Last-Receipt {Get-ChildItem -LiteralPath $logs -Filter 'map-restart-*.json'|Sort-Object LastWriteTimeUtc -Descending|Select-Object -First 1|ForEach-Object {Get-Content -LiteralPath $_.FullName -Raw|ConvertFrom-Json}}
   Assert-Case 'entry-preflight-read-only' {Reset-Entry;$receipt=Invoke-Entry -Action preflight|ConvertFrom-Json;Require (-not $mock.registered -and -not $mock.startCount -and -not $receipt.ready) 'PREFLIGHT_MUTATED'}
-  function Set-ForeignMap {$mock.foreignMap=[pscustomobject]@{ProcessId=7001;Name='map-server.exe';ExecutablePath=(Join-Path $root 'iso-test\rathena\map-server.exe');SessionId=1;CreationDate=[datetime]::UtcNow.AddMinutes(-2)}}
+  function Set-ForeignMap {[IO.Directory]::CreateDirectory((Join-Path $root 'iso-test\rathena'))|Out-Null;[IO.File]::WriteAllText((Join-Path $root 'iso-test\rathena\map-server.exe'),'foreign');$mock.foreignMap=[pscustomobject]@{ProcessId=7001;Name='map-server.exe';ExecutablePath=(Join-Path $root 'iso-test\rathena\map-server.exe');SessionId=1;CreationDate=[datetime]::UtcNow.AddMinutes(-2)}}
   function Require-ForeignUntouched {foreach($t in $mock.tasks.Values){Require ($t.target -ne 7001) 'FOREIGN_MAP_SIGNALED'}}
   Assert-Case 'entry-preflight-foreign-path-map-passes-and-is-reported' {
     Reset-Entry;Set-ForeignMap
@@ -571,6 +572,7 @@ $ready=$items+"Successfully logged on to Char Server`nServer is 'ready' and list
   $fixtureLauncher=Join-Path $root 'ops\ro-stack\map-launcher.ps1'
   Copy-Item -LiteralPath $launcherEntry -Destination $fixtureLauncher
   Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\restart-map.lib.ps1') -Destination (Join-Path $root 'ops\ro-stack\restart-map.lib.ps1')
+  foreach($dependency in @('runtime-guard.lib.ps1','runtime-identity.cs')){Copy-Item -LiteralPath (Join-Path $PSScriptRoot ('..\'+$dependency)) -Destination (Join-Path $root ('ops\ro-stack\'+$dependency))}
   [IO.File]::WriteAllText((Join-Path $root 'ops\ro-stack\stack.config.psd1'),'@{MapPort=5122;CharacterPort=6122;PersistentAgentEnabled=$true}')
   [IO.File]::WriteAllText((Join-Path $root 'ops\ro-stack\map-console.lib.ps1'),'# mock-only wrapper supplied by test scope')
   function Start-Process {throw 'FORBIDDEN_PROCESS_START'}

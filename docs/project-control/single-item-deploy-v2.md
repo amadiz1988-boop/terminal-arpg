@@ -12,7 +12,7 @@ G8L-231 來源候選已補上排程安全重啟工具，操作與離線證據界
 | 用途 | 唯一工具（不另寫部署腳本） |
 | --- | --- |
 | Web 檔（後端／靜態） | `ops\ro-stack\deploy-211\deploy-211.ps1` 系列（dry run → `-Execute`；含 `verify.ps1`、`record-version.ps1`、`rollback-211.ps1`；map 專用 `deploy-55.ps1`／`rollback-55.ps1`）；run 紀錄寫 `-RunRoot`（預設 `E:\codex-task-data\g211-tools\i3-runbooks\runs`，在 repo 外；dry run 與 `-Execute` 要用同一個）；用法見 [RUNBOOK](../../ops/ro-stack/deploy-211/RUNBOOK.md) |
-| map-server.exe | PROD `ops\ro-stack\restart-map.ps1 -Action preflight`，再 `-Action restart -CandidatePath -CandidateSha256`；成功後只留最新 2 份 `map-server.exe.<guid>.bak`（失敗不清）。**修剪待部署後生效**：PROD 的 restart-map.ps1／restart-map.lib.ps1 目前沒有 `Remove-OldMapBackups`，須另開一項把兩支一起換上（.ps1 走手動最小流程）；在那之前 .bak 不會自動修剪（只換 ps1、沒換 lib 也安全，僅記 `bak_cleanup_error`） |
+| map-server.exe | PROD `ops\ro-stack\restart-map.ps1 -Action preflight`，再 `-Action restart -CandidatePath -CandidateSha256`；成功後只留最新 2 份 `map-server.exe.<guid>.bak`（失敗不清）。**修剪待部署後生效**：PROD 的 restart-map.ps1／restart-map.lib.ps1 目前沒有 `Remove-OldMapBackups`，須另開一項把兩支一起換上（.ps1 走手動最小流程）；在那之前 .bak 不會自動修剪。G8L-211 實體身分修正後，須一併採用及還原 `restart-map.ps1`、`restart-map.lib.ps1`、`map-launcher.ps1`、`map-console.lib.ps1`、`map-tcp-table.cs`、`graceful-console-signal.ps1`、`runtime-guard.lib.ps1`、`runtime-identity.cs`；不再允許只換 ps1 |
 | char／login exe | 停 map → 停 char → 換 → 起 char → 上游閘門 → 起 map（沿用 d1-group 順序，使用前移入 repo） |
 | DB 表、單一 runtime、環境名稱 | `backup-tables.ps1 … -AllowTargetOverride`；`runtime-guard.ps1 -Action Inventory`（唯讀）；PROD `check-dashboard-environment.ps1`（僅正式機） |
 

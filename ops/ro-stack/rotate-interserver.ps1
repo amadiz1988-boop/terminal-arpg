@@ -34,6 +34,7 @@ param(
   [string[]]$ExtraPolicyRegistryRoot = @()
 )
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'runtime-guard.lib.ps1')
 Set-StrictMode -Version Latest
 
 $utf8 = New-Object Text.UTF8Encoding($false)
@@ -158,8 +159,8 @@ function Assert-ServersStopped {
     $exe = [IO.Path]::Combine($RuntimeRoot, "rathena\$name-server.exe")
     $s = 'STOPPED'
     foreach ($p in @(Get-CimInstance Win32_Process -Filter "Name='$name-server.exe'")) {
-      if (-not $p.ExecutablePath) { if ($s -eq 'STOPPED') { $s = 'UNKNOWN' } }
-      elseif ([IO.Path]::GetFullPath([string]$p.ExecutablePath) -ieq $exe) { $s = 'RUNNING' }
+      if (-not (Get-RuntimeNormalizedPath $p.ExecutablePath)) { if ($s -eq 'STOPPED') { $s = 'UNKNOWN' } }
+      elseif (Test-RuntimeSamePath $p.ExecutablePath $exe) { $s = 'RUNNING' }
     }
     $result.checks["$($name.ToUpperInvariant())_SERVER_STOPPED"] = ($s -eq 'STOPPED')
     $state[$name] = $s

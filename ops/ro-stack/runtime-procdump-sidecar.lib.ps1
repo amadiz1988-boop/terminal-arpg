@@ -4,6 +4,7 @@ $script:approvedProcDumpHash = 'D1FC99AE304BD1D2BF28ABEB62531DA959E2431916194981
 $script:approvedProcDumpFilter = '*C0000005*,*C000008D*,*C000008E*,*C000008F*,*C0000090*,*C0000091*,*C0000092*,*C0000093*,*C0000094*,*C0000095*'
 
 . (Join-Path $PSScriptRoot 'procdump-process-identity.ps1')
+. (Join-Path $PSScriptRoot 'runtime-guard.lib.ps1')
 
 function Test-ApprovedMapProcDump($sidecar, [int]$mapPid, [string]$captureRoot) {
   $line = [string]$sidecar.CommandLine
@@ -50,10 +51,10 @@ function Get-MapProcDumpDecision($state, $servers, $guard, $sidecars, [string]$c
   $map = @($state.processes | Where-Object name -eq 'map')
   $expected = Join-Path $canonicalRoot 'map-server.exe'
   # D21: only the production-path map counts; a test runtime's map-server.exe elsewhere is ignored.
-  $liveMaps = @($servers | Where-Object { $_.name -eq 'map-server.exe' -and (-not $_.path -or [string]$_.path -ieq $expected) })
+  $liveMaps = @($servers | Where-Object { $_.name -eq 'map-server.exe' -and (-not (Get-RuntimeNormalizedPath $_.path) -or (Test-RuntimeSamePath $_.path $expected)) })
   if ($map.Count -ne 1 -or $liveMaps.Count -ne 1) { return [pscustomobject]@{ status = 'MAP_PROCDUMP_REATTACH_BLOCKED'; reason = 'MAP_COUNT'; map = $null; sidecar = $null } }
   $candidate = $liveMaps[0]
-  if ([int]$candidate.pid -ne [int]$map[0].id -or [string]$candidate.path -ine [string]$map[0].path -or [string]$candidate.path -ine $expected -or -not $candidate.start -or @($candidate.ports) -notcontains 5122) {
+  if ([int]$candidate.pid -ne [int]$map[0].id -or -not (Test-RuntimeSamePath $candidate.path $map[0].path) -or -not (Test-RuntimeSamePath $candidate.path $expected) -or -not $candidate.start -or @($candidate.ports) -notcontains 5122) {
     return [pscustomobject]@{ status = 'MAP_PROCDUMP_REATTACH_BLOCKED'; reason = 'MAP_IDENTITY'; map = $null; sidecar = $null }
   }
   if (@($guard.unauthorized).Count -ne 0 -or @($guard.survivors) -notcontains [int]$candidate.pid) {
@@ -149,7 +150,7 @@ function Invoke-MapProcDumpTick([string]$runtimeRoot, [string]$canonicalRoot, $s
     }
     if (-not $outputVerified) { throw 'PROCDUMP_OUTPUT_UNVERIFIED' }
     $currentMap = Get-CimInstance Win32_Process -Filter "ProcessId=$([int]$map.pid)" -ErrorAction Stop
-    if (-not $currentMap -or [string]$currentMap.ExecutablePath -ine [string]$map.path) { throw 'MAP_POST_ATTACH_IDENTITY_CHANGED' }
+    if (-not $currentMap -or -not (Test-RuntimeSamePath $currentMap.ExecutablePath $map.path)) { throw 'MAP_POST_ATTACH_IDENTITY_CHANGED' }
     foreach ($service in @('login', 'char', 'map')) {
       $owners = @(Get-NetTCPConnection -State Listen -LocalPort $expectedPorts[$service] -ErrorAction Stop | ForEach-Object { [int]$_.OwningProcess } | Select-Object -Unique)
       if ($owners.Count -ne 1 -or $owners[0] -ne $preOwners[$service]) { throw ('PORT_CHANGED_AFTER_ATTACH:{0}' -f $service) }

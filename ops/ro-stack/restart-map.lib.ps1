@@ -1,4 +1,5 @@
 # Side-effect-free on import. Production probes run only when explicitly called.
+. (Join-Path $PSScriptRoot 'runtime-guard.lib.ps1')
 function Get-MapTcpConnection {
   param([string]$State,[int]$LocalPort)
   if(-not ('MapTcpTable' -as [type])){Add-Type -Path (Join-Path $PSScriptRoot 'map-tcp-table.cs')}
@@ -37,8 +38,8 @@ function Get-MapProcessByPath {
   $full=[IO.Path]::GetFullPath($ExpectedPath)
   $leaf=[IO.Path]::GetFileName($full).Replace("'","''")
   @(Get-CimInstance Win32_Process -Filter "Name='$leaf'"|Where-Object {
-    if([string]::IsNullOrWhiteSpace([string]$_.ExecutablePath)){return [bool]$IncludeUnknownPath}
-    [IO.Path]::GetFullPath([string]$_.ExecutablePath) -ieq $full
+    if(-not (Get-RuntimeNormalizedPath ([string]$_.ExecutablePath))){return [bool]$IncludeUnknownPath}
+    Test-RuntimeSamePath ([string]$_.ExecutablePath) $full
   })
 }
 
@@ -48,7 +49,7 @@ function Get-MapForeignProcess {
   $full=[IO.Path]::GetFullPath($ExpectedPath)
   $leaf=[IO.Path]::GetFileName($full).Replace("'","''")
   @(Get-CimInstance Win32_Process -Filter "Name='$leaf'"|Where-Object {
-    -not [string]::IsNullOrWhiteSpace([string]$_.ExecutablePath) -and [IO.Path]::GetFullPath([string]$_.ExecutablePath) -ine $full
+    (Get-RuntimeNormalizedPath ([string]$_.ExecutablePath)) -and -not (Test-RuntimeSamePath ([string]$_.ExecutablePath) $full)
   }|ForEach-Object {[ordered]@{pid=[int]$_.ProcessId;path=[string]$_.ExecutablePath;session=[int]$_.SessionId}})
 }
 
@@ -57,7 +58,7 @@ function Compare-MapProcessIdentity {
   # Same requires an exact generation match. A partially unreadable exiting CIM
   # row may remain indeterminate within the tolerance, never positively Same.
   $hasPath=-not [string]::IsNullOrWhiteSpace([string]$Process.ExecutablePath)
-  if($hasPath -and $Process.ExecutablePath -ine $ExpectedPath){return 'Different'}
+  if($hasPath -and -not (Test-RuntimeSamePath $Process.ExecutablePath $ExpectedPath)){return 'Different'}
   if($ExpectedCreationTicks -and $Process.CreationDate){
     $ticks=([datetime]$Process.CreationDate).ToUniversalTime().Ticks
     if($ticks -ne $ExpectedCreationTicks){
@@ -220,7 +221,7 @@ function Get-MapReplacement {
   if($all.Count -ne 1){return $false}
   $process=$all[0]
   $identity=Compare-MapProcessIdentity -Process $process -ExpectedPath $ExpectedPath
-  if($process.ProcessId -ne $entry[0].id -or $entry[0].path -ine $ExpectedPath -or $identity -eq 'Different' -or
+  if($process.ProcessId -ne $entry[0].id -or -not (Test-RuntimeSamePath $entry[0].path $ExpectedPath) -or $identity -eq 'Different' -or
       $process.SessionId -ne 0){throw 'REPLACEMENT_MAP_IDENTITY_MISMATCH'}
   if($identity -eq 'Indeterminate'){return $false}
   if(([datetime]$process.CreationDate).ToUniversalTime().Ticks -lt ($LaunchTime.Ticks-[TimeSpan]::TicksPerSecond)){throw 'REPLACEMENT_MAP_IDENTITY_MISMATCH'}

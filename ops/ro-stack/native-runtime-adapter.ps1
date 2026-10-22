@@ -7,8 +7,9 @@ param(
   [int]$TargetPid = 0, [string]$ExpectedSha256, [string]$ExpectedStartUtc
 )
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'runtime-guard.lib.ps1')
 $expectedRoot = 'C:\Users\Administrator\ghost-island-production\ro-stack'
-if ([IO.Path]::GetFullPath($ProductionRoot).TrimEnd('\') -ine $expectedRoot) { throw 'CANONICAL_ROOT_REQUIRED' }
+if (-not (Test-RuntimeSamePath $ProductionRoot $expectedRoot)) { throw 'CANONICAL_ROOT_REQUIRED' }
 $runtime = Join-Path $ProductionRoot '.local\ro-stack'
 $native = Join-Path $runtime 'rathena'
 $launcher = Join-Path $ProductionRoot 'ops\ro-stack\ro-stack.ps1'
@@ -46,17 +47,25 @@ function Invoke-BoundedLauncher([string]$Launcher, [string]$LauncherAction, [str
   try { return [pscustomobject]@{ exit_code = $process.ExitCode; stdout = $out; stderr = $err; job_independence=$(if($independent){$process.Evidence}else{$null}) } } finally { $process.Close() }
 }
 
+function Get-NativeProcesses([array]$All, [switch]$IncludeUnknownPath) {
+  @($All | Where-Object {
+    $_.Name -in @('login-server.exe','char-server.exe','map-server.exe') -and
+    ((Test-RuntimeExeCanonical $_.ExecutablePath $native $_.Name) -or
+      ($IncludeUnknownPath -and -not (Get-RuntimeNormalizedPath $_.ExecutablePath)))
+  })
+}
+
 function Get-Snapshot {
-  $all = @(Get-CimInstance Win32_Process)
-  $listeners = @(Get-NetTCPConnection -State Listen)
+  $all = @(Get-CimInstance Win32_Process -ErrorAction Stop)
+  $listeners = @(Get-NetTCPConnection -State Listen -ErrorAction Stop)
   $counts = [ordered]@{}
   $pids = [ordered]@{}
   $processes = [ordered]@{}
   $nativePortOwners = [ordered]@{}
-  $pass = $true
+  $pass = @($all | Where-Object { $_.Name -in @('login-server.exe','char-server.exe','map-server.exe') -and -not (Get-RuntimeNormalizedPath $_.ExecutablePath) }).Count -eq 0
   foreach ($entry in @(@('login',6901),@('char',6122),@('map',5122))) {
     $name = [string]$entry[0]; $port = [int]$entry[1]
-    $matches = @($all | Where-Object Name -eq ($name + '-server.exe'))
+    $matches = @(Get-NativeProcesses $all | Where-Object Name -eq ($name + '-server.exe'))
     $counts[$name] = $matches.Count
     $holders = @($listeners | Where-Object LocalPort -eq $port | Select-Object -ExpandProperty OwningProcess -Unique)
     $nativePortOwners[$name] = @($holders | ForEach-Object { [int]$_ })
@@ -65,7 +74,7 @@ function Get-Snapshot {
     $processes[$name] = [ordered]@{ pid = [int]$matches[0].ProcessId; executable_path = [string]$matches[0].ExecutablePath;
       started_at = $(if ($matches[0].CreationDate) { ([DateTime]$matches[0].CreationDate).ToUniversalTime().ToString('o') } else { $null });
       in_any_job = $(try { Test-ProcessInAnyJob ([int]$matches[0].ProcessId) } catch { $null }) }
-    if ([string]$matches[0].ExecutablePath -ine (Join-Path $native ($name + '-server.exe')) -or
+    if (-not (Test-RuntimeExeCanonical $matches[0].ExecutablePath $native ($name + '-server.exe')) -or
         $holders[0] -ne $matches[0].ProcessId) { $pass = $false }
   }
   $openkore = @($all | Where-Object { $_.Name -match '^(openkore|start)\.exe$' -or
@@ -107,7 +116,7 @@ function Get-Snapshot {
   if (Test-Path -LiteralPath $captureFile) {
     $capture = Read-GovernanceJson $captureFile
     $sidecars = @($all | Where-Object Name -match '^procdump(64|64a)?\.exe$')
-    $mapEntry = @($all | Where-Object Name -eq 'map-server.exe')
+    $mapEntry = @(Get-NativeProcesses $all | Where-Object Name -eq 'map-server.exe')
     $mapProcess = if ($pids.map) { Get-Process -Id $pids.map -ErrorAction SilentlyContinue } else { $null }
     $approved = 'C:\Users\Administrator\AppData\Local\Microsoft\Sysinternals\ProcDump-12.01\procdump64.exe'
     $filter = '*C0000005*,*C000008D*,*C000008E*,*C000008F*,*C0000090*,*C0000091*,*C0000092*,*C0000093*,*C0000094*,*C0000095*'
@@ -228,19 +237,17 @@ Assert-NativeLeaseOwned $runtime $Owner $LeaseId
 if ($Action -eq 'retire-known-buggy-map') {
   $mapPath = Join-Path $native 'map-server.exe'
   # D21: only the production-path map is a candidate; a test runtime's map-server.exe elsewhere is never a target.
-  $maps = @(Get-CimInstance Win32_Process -Filter "Name='map-server.exe'" | Where-Object { [string]$_.ExecutablePath -ieq $mapPath })
+  $maps = @(Get-CimInstance Win32_Process -Filter "Name='map-server.exe'" | Where-Object { Test-RuntimeSamePath $_.ExecutablePath $mapPath })
   if ($TargetPid -le 0 -or $maps.Count -ne 1 -or [int]$maps[0].ProcessId -ne $TargetPid) { throw 'RETIRE_TARGET_PID_MISMATCH' }
-  if ([string]$maps[0].ExecutablePath -ine $mapPath) { throw 'RETIRE_TARGET_PATH_MISMATCH' }
+  if (-not (Test-RuntimeSamePath $maps[0].ExecutablePath $mapPath)) { throw 'RETIRE_TARGET_PATH_MISMATCH' }
   $started = ([DateTime]$maps[0].CreationDate).ToUniversalTime()
   if (-not $ExpectedStartUtc -or [Math]::Abs(($started - ([DateTime]::Parse($ExpectedStartUtc)).ToUniversalTime()).TotalMilliseconds) -gt 1) { throw 'RETIRE_TARGET_START_MISMATCH' }
   if (-not $ExpectedSha256 -or (Get-FileHash -LiteralPath $mapPath -Algorithm SHA256).Hash -ne $ExpectedSha256.ToUpperInvariant()) { throw 'RETIRE_TARGET_HASH_MISMATCH' }
-  Stop-Process -Id $TargetPid -Force -ErrorAction Stop
+  $processLease = Open-RuntimeProcess $TargetPid $mapPath $started.Ticks
+  try { $processLease.Terminate(); if (-not $processLease.WaitForExit(15000)) { throw 'RETIRE_TARGET_STILL_ALIVE' } } finally { $processLease.Dispose() }
   $deadline = [DateTime]::UtcNow.AddSeconds(15)
-  while ([DateTime]::UtcNow -lt $deadline -and (Get-Process -Id $TargetPid -ErrorAction SilentlyContinue)) { Start-Sleep -Milliseconds 200 }
-  if (Get-Process -Id $TargetPid -ErrorAction SilentlyContinue) { throw 'RETIRE_TARGET_STILL_ALIVE' }
-  $deadline = [DateTime]::UtcNow.AddSeconds(15)
-  while ([DateTime]::UtcNow -lt $deadline -and @(Get-NetTCPConnection -State Listen -LocalPort 5122 -ErrorAction SilentlyContinue).Count) { Start-Sleep -Milliseconds 200 }
-  if (@(Get-NetTCPConnection -State Listen -LocalPort 5122 -ErrorAction SilentlyContinue).Count) { throw 'RETIRE_MAP_PORT_OCCUPIED' }
+  while ([DateTime]::UtcNow -lt $deadline -and @(Get-NetTCPConnection -State Listen -ErrorAction Stop | Where-Object LocalPort -eq 5122).Count) { Start-Sleep -Milliseconds 200 }
+  if (@(Get-NetTCPConnection -State Listen -ErrorAction Stop | Where-Object LocalPort -eq 5122).Count) { throw 'RETIRE_MAP_PORT_OCCUPIED' }
   Write-GovernanceJsonStdout ([pscustomobject]@{ retired_pid = $TargetPid; retired_start_utc = $started.ToString('o'); terminated = $true })
   exit 0
 }
@@ -248,14 +255,16 @@ if ($Action -eq 'stop-remaining') {
   # After a retired map: login/char are stopped by the existing launcher's
   # graceful path. The tracked map entry resolves to no process and is skipped.
   # Unreadable paths stay fail-closed (may be the exiting production map).
-  $maps = @(Get-CimInstance Win32_Process -Filter "Name='map-server.exe'" | Where-Object { -not $_.ExecutablePath -or [string]$_.ExecutablePath -ieq (Join-Path $native 'map-server.exe') })
-  if ($maps.Count -ne 0 -or @(Get-NetTCPConnection -State Listen -LocalPort 5122 -ErrorAction SilentlyContinue).Count) { throw 'MAP_STILL_RUNNING' }
+  $maps = @(Get-NativeProcesses @(Get-CimInstance Win32_Process -ErrorAction Stop) -IncludeUnknownPath | Where-Object Name -eq 'map-server.exe')
+  if ($maps.Count -ne 0 -or @(Get-NetTCPConnection -State Listen -ErrorAction Stop | Where-Object LocalPort -eq 5122).Count) { throw 'MAP_STILL_RUNNING' }
   $tracked = Read-GovernanceJson (Join-Path $runtime 'state.json')
+  $allBefore = @(Get-CimInstance Win32_Process -ErrorAction Stop)
+  if (@($allBefore | Where-Object { $_.Name -in @('login-server.exe','char-server.exe','map-server.exe') -and -not (Get-RuntimeNormalizedPath $_.ExecutablePath) }).Count) { throw 'TRACKED_IDENTITY_CHANGED' }
   foreach ($name in @('login','char')) {
     $entry = @($tracked.processes | Where-Object name -eq $name)
-    $live = @(Get-CimInstance Win32_Process -Filter "Name='$name-server.exe'" | Where-Object { [string]$_.ExecutablePath -ieq (Join-Path $native ($name + '-server.exe')) })
+    $live = @(Get-NativeProcesses @(Get-CimInstance Win32_Process -ErrorAction Stop) -IncludeUnknownPath | Where-Object Name -eq ($name+'-server.exe'))
     if ($entry.Count -ne 1 -or $live.Count -ne 1 -or [int]$live[0].ProcessId -ne [int]$entry[0].id -or
-        [string]$live[0].ExecutablePath -ine (Join-Path $native ($name + '-server.exe'))) { throw 'TRACKED_IDENTITY_CHANGED' }
+        -not (Test-RuntimeExeCanonical $live[0].ExecutablePath $native ($name + '-server.exe'))) { throw 'TRACKED_IDENTITY_CHANGED' }
   }
   $Action = 'stop'
 } elseif ($Action -eq 'stop') {
@@ -267,11 +276,11 @@ if ($Action -eq 'stop-remaining') {
   foreach ($name in @('login','char','map')) {
     $entry = @($tracked.processes | Where-Object name -eq $name)
     if ($entry.Count -ne 1 -or $entry[0].id -ne $before.pids[$name] -or
-        [string]$entry[0].path -ine (Join-Path $native ($name+'-server.exe'))) { throw 'TRACKED_IDENTITY_CHANGED' }
+        -not (Test-RuntimeExeCanonical $entry[0].path $native ($name+'-server.exe'))) { throw 'TRACKED_IDENTITY_CHANGED' }
   }
 } else {
-  $all = @(Get-CimInstance Win32_Process | Where-Object Name -in @('login-server.exe','char-server.exe','map-server.exe'))
-  $ports = @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object LocalPort -in @(6901,6122,5122))
+  $all = @(Get-NativeProcesses @(Get-CimInstance Win32_Process -ErrorAction Stop) -IncludeUnknownPath)
+  $ports = @(Get-NetTCPConnection -State Listen -ErrorAction Stop | Where-Object LocalPort -in @(6901,6122,5122))
   if ($all.Count -ne 0 -or $ports.Count -ne 0 -or (Test-Path -LiteralPath (Join-Path $runtime 'state.json'))) { throw 'SECOND_STACK_FORBIDDEN' }
   $snapshot=Get-Snapshot
   if ($snapshot.openkore_runtime_count -ne 0 -or $snapshot.dashboard_pid -le 0 -or $snapshot.database_pid -le 0) { throw 'PRESTART_DEPENDENCY_CHANGED' }
@@ -301,7 +310,7 @@ if ($Action -ceq 'start' -and $script:krmGovernedSuccessor) {
   Write-LaunchEvidence (Join-Path $proofRoot 'native-start-ownership.json') $startProof
 }
 if ($Action -eq 'stop') {
-  $left = @(Get-CimInstance Win32_Process | Where-Object Name -in @('login-server.exe','char-server.exe','map-server.exe'))
-  $ports = @(Get-NetTCPConnection -State Listen | Where-Object LocalPort -in @(6901,6122,5122))
+  $left = @(Get-NativeProcesses @(Get-CimInstance Win32_Process -ErrorAction Stop) -IncludeUnknownPath)
+  $ports = @(Get-NetTCPConnection -State Listen -ErrorAction Stop | Where-Object LocalPort -in @(6901,6122,5122))
   if ($left.Count -or $ports.Count) { throw 'OLD_RUNTIME_NOT_STOPPED' }
 }

@@ -35,7 +35,7 @@ function Row([int]$Id,[string]$Name,[string]$Path,[int[]]$Ports=@()) {
 function Reset-Fixture {
   $script:servers=@((Row 101 'login-server.exe' (Join-Path $canonicalRoot 'login-server.exe') @(6901)),(Row 102 'char-server.exe' (Join-Path $canonicalRoot 'char-server.exe') @(6122)),(Row 103 'map-server.exe' (Join-Path $canonicalRoot 'map-server.exe') @(5122)))
   $script:listeners=@([pscustomobject]@{LocalPort=6901;OwningProcess=101},[pscustomobject]@{LocalPort=6122;OwningProcess=102},[pscustomobject]@{LocalPort=5122;OwningProcess=103})
-  $script:stopped=@();$script:swapped=$false;$script:swapOnAudit=$false;$script:launchCount=0
+  $script:stopped=@();$script:swapped=$false;$script:swapOnAudit=$false;$script:launchCount=0;$script:rejectPid=0
 }
 # Deny real OS mutation. Every executable file above is inert text.
 function Stop-Process { param($Id) $script:stopped += [int]$Id }
@@ -46,9 +46,10 @@ function Get-ParentChain { @() }
 function Write-Audit { param($entry) if($entry.action -eq 'TERMINATE' -and $script:swapOnAudit){$script:swapped=$true} }
 function Open-RuntimeProcess {
   param([int]$ProcessId,[string]$ExpectedPath,[long]$ExpectedCreationTicks)
-  if($script:swapped){throw 'RUNTIME_PROCESS_GENERATION_CHANGED'}
+  if($script:swapped -or $ProcessId -eq $script:rejectPid){throw 'RUNTIME_PROCESS_GENERATION_CHANGED'}
   $lease=[pscustomobject]@{Id=$ProcessId;HasExited=$false}
   $lease|Add-Member ScriptMethod Terminate {$script:stopped += $this.Id}
+  $lease|Add-Member ScriptMethod WaitForExit {param($Milliseconds) return $true}
   $lease|Add-Member ScriptMethod Dispose {}
   return $lease
 }
@@ -82,6 +83,29 @@ try {
     $code=Invoke-SentinelTick
     Require ($script:stopped.Count -eq 0 -and $code -ne 0) 'REUSED_PID_STOPPED'
   }
+  Case 'F2-other-stop-boundaries' {
+    Reset-Fixture
+    Load-Functions 'ro-stack.ps1' @('Stop-CanonicalPortHolders')
+    $config=@{MapPort=5122;CharacterPort=6122;LoginPort=6901}
+    function Get-CanonicalPortHolder {param($Port,$FileName) [pscustomobject]@{ok=$true;pid=@{5122=103;6122=102;6901=101}[$Port];name=$FileName;port=$Port;path=(Join-Path $canonicalRoot $FileName);creation_ticks=$started.Ticks}}
+    $script:swapped=$true;$denied=$false
+    try{Stop-CanonicalPortHolders}catch{$denied=$_.Exception.Message -match 'GENERATION_CHANGED'}
+    Require ($denied -and $script:stopped.Count -eq 0) 'STATELESS_REUSED_PID_STOPPED'
+    $script:swapped=$false;$script:rejectPid=102;$denied=$false
+    try{Stop-CanonicalPortHolders}catch{$denied=$_.Exception.Message -match 'GENERATION_CHANGED'}
+    Require ($denied -and $script:stopped.Count -eq 0) 'STATELESS_STOPPED_BEFORE_ALL_GENERATIONS_BOUND'
+    $script:swapped=$true
+    $source=[IO.File]::ReadAllText((Join-Path $ops 'native-runtime-adapter.ps1'))
+    $begin=$source.IndexOf("if (`$Action -eq 'retire-known-buggy-map')")
+    $end=$source.IndexOf("if (`$Action -eq 'stop-remaining')")
+    $retire=[scriptblock]::Create($source.Substring($begin,$end-$begin))
+    $Action='retire-known-buggy-map';$native=$canonicalRoot;$TargetPid=103;$ExpectedStartUtc=$started.ToString('o');$ExpectedSha256='A'*64
+    function Get-FileHash {param($LiteralPath,$Algorithm) [pscustomobject]@{Hash=('A'*64)}}
+    $denied=$false
+    $retireError=''
+    try{. $retire}catch{$retireError=$_.Exception.Message;$denied=$retireError -match 'GENERATION_CHANGED'}
+    Require ($denied -and $script:stopped.Count -eq 0) ('RETIRE_REUSED_PID_STOPPED '+$retireError)
+  }
   Case 'F3-adapter-coexistence' {
     Reset-Fixture;$script:servers+=Row 7001 'map-server.exe' (Join-Path $foreignRoot 'map-server.exe')
     $script:listeners+=@([pscustomobject]@{LocalPort=8788;OwningProcess=201},[pscustomobject]@{LocalPort=3307;OwningProcess=202})
@@ -89,6 +113,44 @@ try {
     $native=$canonicalRoot;$runtime=Join-Path $FixtureRoot 'runtime'
     $s=Get-Snapshot
     Require ($s.pass -and $s.counts.map -eq 1) 'FOREIGN_COUNTS_AS_PRODUCTION'
+  }
+  Case 'F3-adapter-start-and-stop-remaining' {
+    $source=[IO.File]::ReadAllText((Join-Path $ops 'native-runtime-adapter.ps1'))
+    $begin=$source.IndexOf("if (`$Action -eq 'stop-remaining')")
+    $end=$source.IndexOf('# Existing Production procedure')
+    $preflight=[scriptblock]::Create($source.Substring($begin,$end-$begin))
+    $postflight=[scriptblock]::Create($source.Substring($source.LastIndexOf("if (`$Action -eq 'stop') {")))
+    $native=$canonicalRoot;$runtime=Join-Path $FixtureRoot 'adapter-runtime'
+    $foreign=Row 7001 'map-server.exe' (Join-Path $foreignRoot 'map-server.exe')
+    function Read-GovernanceJson { param($Path) [pscustomobject]@{processes=@([pscustomobject]@{name='login';id=101;path=(Join-Path $native 'login-server.exe')},[pscustomobject]@{name='char';id=102;path=(Join-Path $native 'char-server.exe')})} }
+    function Invoke-BoundedLauncher {param($Launcher,$LauncherAction,$LogRoot) $script:launchCount++;$script:servers=@($foreign);$script:listeners=@();[pscustomobject]@{exit_code=0}}
+    Reset-Fixture
+    $script:servers=@($foreign)
+    $script:listeners=@([pscustomobject]@{LocalPort=8788;OwningProcess=201},[pscustomobject]@{LocalPort=3307;OwningProcess=202})
+    $Action='start'
+    . $preflight
+    Require ($script:launchCount -eq 0) 'PREFLIGHT_MUTATED_RUNTIME'
+    Reset-Fixture;$script:servers=@($script:servers|Where-Object name -ne 'map-server.exe')+$foreign
+    $script:listeners=@($script:listeners|Where-Object LocalPort -ne 5122)
+    $Action='stop-remaining'
+    . $preflight
+    Require ($Action -eq 'stop' -and $script:launchCount -eq 0) 'STOP_REMAINING_PREFLIGHT_FAILED'
+    $null=Invoke-BoundedLauncher '' $Action ''
+    . $postflight
+    Require ($script:launchCount -eq 1 -and $script:servers[0].pid -eq 7001) 'FOREIGN_POSTSTOP_BLOCKED'
+    Reset-Fixture;$script:servers=@($script:servers|Where-Object name -ne 'map-server.exe')+(Row 7001 'map-server.exe' '')
+    $script:listeners=@($script:listeners|Where-Object LocalPort -ne 5122)
+    $Action='stop-remaining';$denied=$false
+    try{. $preflight}catch{$denied=$true}
+    Require ($denied -and $script:launchCount -eq 0) 'UNKNOWN_PATH_CHECKED_AFTER_STOP'
+  }
+  Case 'F3-service-status-coexistence' {
+    Reset-Fixture;$script:servers+=Row 7001 'map-server.exe' (Join-Path $foreignRoot 'map-server.exe')
+    Load-Functions 'deploy/service-status.ps1' @('Get-One')
+    Require (@(Get-One 'map-server.exe').Count -eq 1) 'STATUS_COUNTS_FOREIGN_MAP'
+    $script:servers+=Row 7002 'map-server.exe' '';$denied=$false
+    try{$null=Get-One 'map-server.exe'}catch{$denied=$_.Exception.Message -eq 'RUNTIME_PATH_UNKNOWN'}
+    Require $denied 'STATUS_ACCEPTS_UNKNOWN_PATH'
   }
   Case 'F4-retired-listener' {
     Reset-Fixture;$script:listeners += [pscustomobject]@{LocalPort=6124;OwningProcess=7001}
@@ -114,6 +176,10 @@ try {
       Require $denied ('PROVIDER_FAILURE_ACCEPTED_'+$provider)
     }
     $script:providerFail=$false;$script:tcpFail=$false
+    $script:tcpFail=$true;$denied=$false
+    try{$null=Invoke-SentinelTick}catch{$denied=$true}
+    Require $denied 'SENTINEL_PROVIDER_FAILURE_ACCEPTED'
+    $script:tcpFail=$false
   }
   Case 'F8-tracked-sibling-state' {
     $script:providerFail=$false;$script:tcpFail=$false
@@ -123,6 +189,18 @@ try {
     [IO.Directory]::CreateDirectory((Split-Path $path))|Out-Null;[IO.File]::WriteAllText($path,'foreign')
     function Get-Process { param($Id,$ErrorAction) [pscustomobject]@{Id=$Id;ProcessName='map-server';Path=$path;StartTime=$started} }
     Require ($null -eq (Get-TrackedProcess ([pscustomobject]@{name='map';id=7001;path=$path}) 0)) 'SIBLING_STATE_AUTHORIZED'
+  }
+  Case 'F8-stop-preflights-every-entry' {
+    Load-Functions 'ro-stack.ps1' @('Stop-TrackedProcesses')
+    $runtimeRoot=Join-Path $FixtureRoot 'tracked-stack';$rathenaRoot=Join-Path $runtimeRoot 'rathena'
+    [IO.Directory]::CreateDirectory($rathenaRoot)|Out-Null
+    $mapPath=Join-Path $rathenaRoot 'map-server.exe';[IO.File]::WriteAllText($mapPath,'fixture')
+    $statePath=Join-Path $runtimeRoot 'state.json'
+    @{startedAt=0;processes=@(@{name='map';id=103;path=$mapPath},@{name='char';id=7001;path=(Join-Path $foreignRoot 'char-server.exe')})}|ConvertTo-Json -Depth 4|Set-Content -LiteralPath $statePath
+    function Get-Process {param($Id,$ErrorAction) [pscustomobject]@{Id=$Id;ProcessName='map-server';Path=$mapPath;StartTime=$started}}
+    $denied=$false
+    try{Stop-TrackedProcesses}catch{$denied=$_.Exception.Message -eq 'TRACKED_RUNTIME_PATH_INVALID'}
+    Require $denied 'MALFORMED_SIBLING_CHECKED_AFTER_FIRST_STOP'
   }
   Case 'F9-aliases-and-UNC' {
     $path=Join-Path $canonicalRoot 'map-server.exe'

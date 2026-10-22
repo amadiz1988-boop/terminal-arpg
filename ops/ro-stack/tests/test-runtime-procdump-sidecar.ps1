@@ -5,7 +5,9 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '..\runtime-procdump-sidecar.lib.ps1')
 $root = Join-Path ([IO.Path]::GetTempPath()) ('ro-procdump-test-' + [guid]::NewGuid().ToString('N'))
 $runtimeRoot = Join-Path $root 'runtime'
-$canonicalRoot = 'C:\canonical\rathena'
+$canonicalRoot = Join-Path $root 'rathena'
+[IO.Directory]::CreateDirectory($canonicalRoot)|Out-Null
+foreach($name in @('login-server.exe','char-server.exe','map-server.exe')){[IO.File]::WriteAllText((Join-Path $canonicalRoot $name),'fixture')}
 $script:sidecars = @()
 $script:attachCount = 0
 $script:failAttach = $false
@@ -91,7 +93,10 @@ try {
   $duplicate = Get-MapProcDumpDecision (State 105 1002) @((Server 105 $mapPath), (Server 106 $mapPath)) $guard @() $canonicalRoot $runtimeRoot
   Check ($duplicate.status -eq 'MAP_PROCDUMP_REATTACH_BLOCKED') 'second map denied'
   # D21: an isolated test map-server.exe at another path does not block attaching to production.
-  $beside = Get-MapProcDumpDecision (State 105 1002) @((Server 105 $mapPath), (Server 7001 'E:\iso-test\rathena\map-server.exe')) $guard @() $canonicalRoot $runtimeRoot
+  $foreignPath=Join-Path $root 'foreign\map-server.exe'
+  [IO.Directory]::CreateDirectory((Split-Path $foreignPath))|Out-Null
+  [IO.File]::WriteAllText($foreignPath,'foreign fixture')
+  $beside = Get-MapProcDumpDecision (State 105 1002) @((Server 105 $mapPath), (Server 7001 $foreignPath)) $guard @() $canonicalRoot $runtimeRoot
   Check ($beside.status -eq 'ATTACH' -and [int]$beside.map.pid -eq 105) 'foreign-path map ignored, production map attached'
   Write-IncidentJson (Join-Path $runtimeRoot 'state.json') (State 105 1002)
   $script:failAttach = $true

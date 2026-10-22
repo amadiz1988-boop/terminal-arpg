@@ -5,7 +5,9 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
 $sentinelPath = Join-Path $repoRoot 'ops\ro-stack\runtime-sentinel.ps1'
 $libPath = Join-Path $repoRoot 'ops\ro-stack\runtime-sentinel.lib.ps1'
-$canonicalRoot = 'C:\canonical\rathena'
+. (Join-Path $PSScriptRoot 'runtime-path-fixture.ps1')
+$fixture = New-RuntimePathFixture
+$canonicalRoot = Join-Path $fixture 'rathena'
 $canonicalPorts = @{ login = 6901; char = 6122; map = 5122 }
 $serverNames = @('login-server.exe', 'char-server.exe', 'map-server.exe')
 
@@ -37,13 +39,13 @@ $dupUnauth = @($dupDecision.unauthorized)
 Add-Result 'second canonical map is unauthorized UNAUTHORIZED_SECOND_MAP' ([bool]($dupUnauth | Where-Object { $_.reason -eq 'UNAUTHORIZED_SECOND_MAP' -and $_.pid -eq 4 })) ($dupUnauth | ConvertTo-Json -Compress)
 Add-Result 'port-holding canonical map is the survivor' ($dupDecision.survivors -contains 3 -and -not ($dupDecision.survivors -contains 4)) "survivors=$($dupDecision.survivors -join ',')"
 
-$nonCanonicalOnly = @((Server 9 'map-server.exe' 'C:\tmp\.tmp-retired-runtime\rathena\map-server.exe' @()))
+$nonCanonicalOnly = @((Server 9 'map-server.exe' (Join-Path $fixture 'foreign\map-server.exe') @()))
 $nonCanonDecision = Decide $nonCanonicalOnly
 $ncUnauth = @($nonCanonDecision.unauthorized)
 # D21: a non-production path is reported only; it is never a termination target.
 Add-Result 'non-canonical path is reported, never unauthorized or survivor' ($ncUnauth.Count -eq 0 -and [bool](@($nonCanonDecision.foreign) | Where-Object { $_.reason -eq 'FOREIGN_RUNTIME_PATH_REPORTED' -and $_.pid -eq 9 }) -and -not ($nonCanonDecision.survivors -contains 9)) "unauth=$($ncUnauth | ConvertTo-Json -Compress)"
 
-$mixed = $clean + (Server 10 'map-server.exe' 'C:\tmp\.tmp-x\rathena\map-server.exe' @())
+$mixed = $clean + (Server 10 'map-server.exe' (Join-Path $fixture 'foreign\map-server.exe') @())
 $mixedDecision = Decide $mixed
 Add-Result 'canonical survives while non-canonical same-name is only reported' (($mixedDecision.survivors -contains 3) -and @($mixedDecision.unauthorized).Count -eq 0 -and [bool](@($mixedDecision.foreign) | Where-Object { $_.pid -eq 10 })) "survivors=$($mixedDecision.survivors -join ',')"
 
@@ -69,4 +71,5 @@ $failed = @($tests | Where-Object { $_.status -eq 'FAIL' })
   tests = $tests
 } | ConvertTo-Json -Depth 5
 
+Remove-Item -LiteralPath $fixture -Recurse -Force
 if ($failed.Count) { exit 1 }

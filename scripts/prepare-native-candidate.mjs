@@ -56,7 +56,7 @@ try {
   write('native-regression.json',{schema_version:'native-regression-v1',native_git_sha:b.native_git_sha,result:'PASS',
     groups:rows,shutdown_source_contract:{result:'PASS',files:['src/map/map.cpp','src/map/persistent_agent.cpp','src/map/persistent_agent_state.cpp'].map(p=>({path:p,sha256:digest(boundedPath(b.source_root,p))}))}});
   write('capability-comparison.json',comparison);
-  const lifecycle=['ro-stack.ps1','stack.config.psd1','runtime-guard.ps1','runtime-guard.lib.ps1','graceful-console-signal.ps1'].map(n=>{
+  const lifecycle=['ro-stack.ps1','stack.config.psd1','runtime-guard.ps1','runtime-guard.lib.ps1','runtime-identity.cs','graceful-console-signal.ps1'].map(n=>{
     const p='ops/ro-stack/'+n;return {path:p,sha256:digest(boundedPath(prod,p))};
   });
   const m={schema_version:'native-candidate-v1',candidate_id:'native-'+randomUUID(),native_git_sha:b.native_git_sha,binary_sha256:b.binary_sha256,

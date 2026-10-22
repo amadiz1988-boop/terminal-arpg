@@ -204,7 +204,7 @@ export function prepareNextNativeCandidate({ buildRoot, prod, authority,
         .map(p => ({ path: p, sha256: digest(boundedPath(src, p)) })) }, additional_suites: [m1Suite] });
   write('capability-comparison.json', comparison);
   const lifecycle = ['ro-stack.ps1', 'stack.config.psd1', 'runtime-guard.ps1',
-    'runtime-guard.lib.ps1', 'graceful-console-signal.ps1'].map(name => {
+    'runtime-guard.lib.ps1', 'runtime-identity.cs', 'graceful-console-signal.ps1'].map(name => {
     const p = `ops/ro-stack/${name}`;
     return { path: p, sha256: digest(boundedPath(prod, p)) };
   });
