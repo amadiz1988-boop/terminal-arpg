@@ -87,7 +87,9 @@ import assert from 'node:assert/strict';
 // G8L-211 review-realign: close watermarked historical success without replaying arrival; ordinary route receipts still wait for current position. Previous identity: 111544dd8c2099f09878351206865140e756e1a8d34e0d7f20de3bf81504c4c1.
 // G8L-211 W-HUNT-a: the rainbow-bridge farm press plays the travel film only on Native's pushed stage 'travel' frame (worldMapFarmRoute),
 // not on the 202; NEXT_DESTINATION_UNCHANGED answers the page wait (I-75). Previous identity: 9224786db47b34f00225fecc3dbb273310b3c75872696ecc10283370bce855ea.
-export const G95_APP_SHA256 = '169976bb5e0d6a93bde151a33da35451f45f8db8e4af6182b06c49873b0605a6';
+// G8L-211 W-HUNT-a fix1: journey progress/refusal sentences now come from the single ReasonText table.
+// Previous identity: 169976bb5e0d6a93bde151a33da35451f45f8db8e4af6182b06c49873b0605a6.
+export const G95_APP_SHA256 = 'c0805b0515f6912d7432a7050bbd030d6434932a0afe1beda4010802ce8ae777';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

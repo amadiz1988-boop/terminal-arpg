@@ -1,5 +1,5 @@
 // G8L-211 W-HUNT-a mutation run: each key line is broken on its own and the W-HUNT-a tests must fail (0 survivors).
-// It edits the checkout in place and restores every file, so run it only in a scratch worktree:
+// It edits the checkout in place and restores every file, so run it only in an isolated scratch source copy:
 //   node --max-old-space-size=2048 scripts/w-hunt-a-mutations.mjs
 // Not part of any npm test list (a test run must never edit sources).
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -48,22 +48,43 @@ export const MUTANTS = [
   m('F1', APP, "if (row?.stage === 'travel' && !film)", 'if (!film)', 'film on any pushed row'),
   m('F2', APP, 'if (bus.isTerminal(row)) return;', '', 'film after the command is final'),
   m('F3', APP, "unchanged(row) || row?.status === 'CONFIRMED' && Number.isSafeInteger(row.closedThrough)", "row?.status === 'CONFIRMED' && Number.isSafeInteger(row.closedThrough)", 'UNCHANGED never ends the page wait'),
-  m('F4', APP, "return routed?.routeReason === 'NEXT_DESTINATION_SET' ? `補給完成後會前往 ${name}`", 'return false ? ``', 'next destination text lost'),
+  m('F4', APP, "const key = routed?.routeReason === 'NEXT_DESTINATION_SET'", 'const key = false', 'next destination text lost'),
   m('F5', APP, "if (row?.routed && !routed) { routed = true; onRoute(row); }", '', 'route text never shown'),
+  m('RV1', DASH, '  farmRules.supplyNpcName = services.shopNpcName;', '  farmRules.supplyNpcNameX = services.shopNpcName;', 'review: unknown start_farm key in the real builder'),
+  m('RV2', CACHE, '        if (event.f.own !== undefined) patch.ownershipState = text(event.f.own);', '', 'review: ownership patch lost'),
+  m('RV3', DASH, "      if (body.action === 'start' && controllerStatus.controller === SERVER_AGENT_OWNER)\n        throw new HttpError(503, 'PLAYER_STATE_UNAVAILABLE', 0, 'PLAYER_STATE_UNAVAILABLE', 'refused');", '', 'review: stale OPENKORE takes the legacy wait path'),
+  m('N1', DASH, 'farmRules.supplyServiceRoute = services.shopServiceRoute;', "farmRules.supplyServiceRoute = 'g8l_hub';", 'real builder emits the wrong Native route type'),
+  m('N2', ADMIT, "row.id === 'travel.town' ? currentRevision(account) : UNCOMPARED_REVISION", 'UNCOMPARED_REVISION', 'town fixed revision zero'),
+  m('N3', ADMIT, 'if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0)', 'if (false)', 'missing town revision admitted'),
+  m('N4', DASH, 'stateSseBroker.relay?.healthy ? stateSseBroker.relay.mirror(Number(account.characterId))?.f?.rev : null', '0', 'dashboard town revision wiring is constant'),
+  m('N5', DASH, 'stateSseBroker.relay?.healthy ? stateSseBroker.relay.mirror(Number(account.characterId))?.f?.rev : null', 'stateSseBroker.relay.mirror(Number(account.characterId))?.f?.rev', 'down relay donates stale revision'),
+  m('N6', 'scripts/lib/w2-refused-codes.mjs', '...commandAdmissionSites()', '', 'new module disappears from refusal scan'),
+  m('N7', 'ops/ro-stack/dashboard/reason-text.json', '"invalid_destination":', '"fix1_removed_destination":', 'new refusal has no single-table sentence'),
 ];
 
+const runTests = () => spawnSync(process.execPath, ['--max-old-space-size=2048', '--test', '--test-concurrency=1', '--test-timeout=60000', ...TESTS], { encoding: 'utf8', timeout: 300000 });
+const control = runTests();
+if (control.error || control.status !== 0 || !/ℹ fail 0/.test(control.stdout)) {
+  console.error(`CONTROL_FAILED ${control.error ?? ''}\n${control.stdout}\n${control.stderr}`);
+  process.exit(2);
+}
+console.log('CONTROL PASS ' + (control.stdout.match(/ℹ (tests|pass|fail) \d+/g) ?? []).join(' '));
 const only = process.argv.slice(2);
+const selected = MUTANTS.filter(entry => !only.length || only.includes(entry.id));
+if (!selected.length || only.some(id => !selected.some(entry => entry.id === id))) throw new Error('UNKNOWN_MUTANT');
 const survivors = [];
-for (const mutant of MUTANTS.filter(entry => !only.length || only.includes(entry.id))) {
+for (const mutant of selected) {
   const original = readFileSync(mutant.file, 'utf8');
   const from = original.includes(mutant.from) ? mutant.from : mutant.from.replace(/\n/g, '\r\n');
   if (original.split(from).length !== 2) { console.log(`${mutant.id} NOT_APPLICABLE (${original.split(from).length - 1} matches) ${mutant.file}`); survivors.push(mutant.id); continue; }
   writeFileSync(mutant.file, original.replace(from, from.includes('\r\n') ? mutant.to.replace(/\n/g, '\r\n') : mutant.to));
   try {
-    const run = spawnSync(process.execPath, ['--max-old-space-size=2048', '--test', '--test-concurrency=1', '--test-timeout=60000', ...TESTS], { encoding: 'utf8', timeout: 300000 });
-    const failed = /ℹ fail [1-9]/.test(run.stdout) || run.status !== 0;
-    console.log(`${mutant.id} ${failed ? 'KILLED' : 'SURVIVED'} ${mutant.why}`);
-    if (!failed) survivors.push(mutant.id);
+    const run = runTests();
+    const failed = !run.error && run.status === 1 && /ℹ fail [1-9]/.test(run.stdout) &&
+      /ERR_ASSERTION|AssertionError/.test(run.stdout) && !/testTimeoutFailure|SyntaxError|ERR_MODULE_NOT_FOUND/.test(run.stdout);
+    console.log(`${mutant.id} ${failed ? 'KILLED' : run.error || run.status ? 'INVALID' : 'SURVIVED'} ${mutant.why}`);
+    for (const line of run.stdout.split('\n').filter(line => /^✖/.test(line))) console.log('  ' + line);
+    if (!failed) { survivors.push(mutant.id); console.log(`${run.error ?? ''}\n${run.stdout}\n${run.stderr}`); }
   } finally { writeFileSync(mutant.file, original); }
 }
 console.log(`mutants ${only.length || MUTANTS.length}, survivors ${survivors.length}${survivors.length ? ': ' + survivors.join(',') : ''}`);

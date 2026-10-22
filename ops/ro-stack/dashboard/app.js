@@ -8601,9 +8601,9 @@ function worldMapFarmRoute(commandId, charId, signal, onFilm, onRoute) {
 }
 function worldMapFarmRouteText(routed, name) { // a supply journey's next destination (#90) or the hunt route (P-ASYNC-5 §2.3)
   const route = routed?.receipt?.route;
-  return routed?.routeReason === 'NEXT_DESTINATION_SET' ? `補給完成後會前往 ${name}`
-    : route === 'SUPPLY' ? `已保留 ${name}，正在完成補給並等待返程掛機`
-      : route === 'START' ? `已在 ${name}，正在開始掛機` : `正在前往 ${name}，抵達後自動開始掛機`;
+  const words = globalThis.ReasonText.scope('worldMapFarm');
+  const key = routed?.routeReason === 'NEXT_DESTINATION_SET' ? 'NEXT_DESTINATION_SET' : route === 'SUPPLY' ? 'SUPPLY' : route === 'START' ? 'START' : 'TRAVEL';
+  return words[key].replace('{name}', () => name);
 }
 async function waitForWorldMapAuthority(predicate, _timeoutMs = 30000, command = null, signal = worldMapTravelLifetime.signal) {
   const charId = Number(command?.charId ?? lastState?.character?.charId), owner = appCommandScope(charId),
@@ -8628,11 +8628,11 @@ async function waitForWorldMapAuthority(predicate, _timeoutMs = 30000, command =
     const unchanged = (row) => row?.status === 'CONFIRMED' && row.reasonCode === 'NEXT_DESTINATION_UNCHANGED';
     const terminal = (row) => (['REJECTED', 'FAILED', 'CANCELLED'].includes(row?.status) || unchanged(row) || row?.status === 'CONFIRMED' && Number.isSafeInteger(row.closedThrough) && row.closedThrough > 0) && row.reasonCode !== 'SUPPLY_RESTART_RETRY_REQUIRED';
     const finishCommand = (row) => {
-      if (unchanged(row)) settle(reject, new Error('補給完成後會前往原本選擇的掛機地圖'));
+      if (unchanged(row)) settle(reject, new Error(globalThis.ReasonText.text('NEXT_DESTINATION_UNCHANGED', 'base')));
       else if (row?.status === 'CONFIRMED') {
         // A retained arv closes the command, not the current position. Never leave an old arrival ready to play later.
         if (current() && predicate({player: pushedPlayerView()})) settle(resolve, pushedPlayerView());
-        else settle(reject, new Error('這次傳送已結束，請以角色目前位置為準'));
+        else settle(reject, new Error(globalThis.ReasonText.scope('worldMapFarm').FINISHED));
       } else if (row) settle(reject, new Error(row.reasonCode || 'WORLD_MAP_TELEPORT_REJECTED'));
       else settle(reject, new Error('畫面已切換，停止等待傳送結果'));
     };

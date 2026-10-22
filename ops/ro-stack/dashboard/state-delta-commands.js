@@ -173,8 +173,7 @@
   // press draw and hold nothing. `standby` counts the changes between standby and away (running / task / offline) the redraws saw.
   let press = null, held = null, standby = 0, away = null;
   // The routed hunt receipt's route (Native P-ASYNC-5 §2.3), as the player reads it; never an English code.
-  const HUNT_ROUTE_TEXT = Object.freeze({START: '遊戲伺服器已受理，正在開始掛機', TRAVEL: '遊戲伺服器已受理，正在前往掛機地圖',
-    SUPPLY: '遊戲伺服器已受理，先補給，完成後會自動前往掛機地圖'});
+  const HUNT_ROUTE_TEXT = root.ReasonText.scope('huntRoute');
   function pressLocked(state) { return press?.locked === true && Number(state?.character?.charId) === press.charId; }
   function heldPressNotice(state, leaving) {
     const now = Boolean(leaving || state?.running);

@@ -27,8 +27,8 @@ const ID = '123e4567-e89b-42d3-a456-000000000001';
 const PROFILE = { lootEnabled: true, skillEnabled: false, skillId: 0, survivalEnabled: true, deathRecoveryEnabled: true,
   supplyPolicy: { hp: 0 }, supplyServiceRoute: [{ map: 'g8l_hub', x: 14, y: 19 }] };
 
-// Native persistent_agent.cpp :9131-9133 validates farmProfile + targetMap as start_farm.
-// The header's validate_field / validate_object (:421-484) also checks array items and rejects unknown keys.
+// Native 56a1c3622 persistent_agent.cpp:13961-13970 adds targetMap, then :9110-9124 validates as start_farm.
+// persistent_agent_command_contract.hpp:421-484 checks array items and unknown keys (identical to pinned 8f498e9).
 function nativeAccepts(action, payload) {
   const spec = contract.commands.find(entry => entry.action === action);
   assert.ok(spec?.enqueueAdmitted === true, `${action} is enqueue-admitted in the pinned contract`);
@@ -275,6 +275,37 @@ test('fix1 town cannot silently substitute zero when the current revision is una
   }
 });
 
+test('fix1 dashboard town revision wiring copies only a healthy accepted mirror field; missing/gapped/down fails closed', async () => {
+  const begin = dashboard.indexOf('const commandAdmission = createCommandAdmission(');
+  const end = dashboard.indexOf('\nconst commandRow =', begin);
+  let deps, mirrorReads = 0, snapshotReads = 0;
+  const relay = { healthy: true, mirror: cid => { assert.equal(cid, CID); mirrorReads += 1; return mirror; } };
+  let mirror = { f: { rev: 81 } };
+  vm.runInNewContext(dashboard.slice(begin, end), {
+    createCommandAdmission: value => { deps = value; return {}; }, sessionCapabilities: {},
+    stateSseBroker: { relay }, Number,
+    pushReadModel: { snapshot() { snapshotReads += 1; throw new Error('no world snapshot'); } },
+  });
+  assert.equal(deps.currentRevision(ACCOUNT), 81);
+  mirror.f.rev = 82;
+  assert.equal(deps.currentRevision(ACCOUNT), 82);
+  for (const unavailable of [null, { f: {} }]) {
+    mirror = unavailable; // mirror() returns null while awaiting a full / after a gap.
+    const r = await rig();
+    const admission = createCommandAdmission({ capabilities: r.cache, currentRevision: deps.currentRevision,
+      mapRow: () => ({ landing: { x: 1, y: 2 } }), enqueue: () => assert.fail('must not enqueue'),
+      refuse: (statusCode, code, mark) => Object.assign(new Error(code), { statusCode, code, mark }) });
+    await refused(admission.admitCommandRow(row('travel.town'), ACCOUNT, { mapId: 'prontera', commandId: ID }),
+      503, 'PLAYER_STATE_UNAVAILABLE', 'refused');
+  }
+  relay.healthy = false;
+  mirror = { f: { rev: 83 } };
+  const before = mirrorReads;
+  assert.equal(deps.currentRevision(ACCOUNT), null);
+  assert.equal(mirrorReads, before, 'a disconnected relay cannot donate an old revision');
+  assert.equal(snapshotReads, 0);
+});
+
 test('fix1 Native start_farm rejects unknown keys, wrong route type and malformed route items', () => {
   const rules = { ...PROFILE, targetMap: 'pay_fild01' };
   assert.equal(nativePayloadShape('start_farm', rules).ok, true);
@@ -338,7 +369,7 @@ test('fix1 refusal scan and the single reason table cover the new admission modu
   const codes = refusedCodes().map(entry => entry.code);
   for (const code of ['invalid_destination', 'command_not_registered', 'CHARACTER_REQUIRED']) {
     assert.ok(codes.includes(code), `scanner misses ${code}`);
-    assert.ok(text.text.base[code], `single table misses ${code}`);
+    assert.ok(text.text[code], `single table misses ${code}`);
   }
   assert.ok(refusedSites().filter(site => site.marker === 'command-admission').length >= 11);
 });

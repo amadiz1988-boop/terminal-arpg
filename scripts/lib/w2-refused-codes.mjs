@@ -21,6 +21,7 @@ export const dashboardSource = process.env.DASH ? readFileSync(process.env.DASH,
 const cjk = /[一-鿿]/;
 const gachaSource = () => readSource('ops/ro-stack/gacha-transaction.mjs', 'GACHA_SRC');
 const itemActionSource = () => readSource('ops/ro-stack/item-action-admission.mjs', 'ITEM_ACTION_SRC');
+export const commandAdmissionSource = () => readSource('ops/ro-stack/command-admission.mjs', 'COMMAND_ADMISSION_SRC');
 
 // Arguments of every `<head>…)` call in `source`, split at top-level commas (quotes and brackets respected).
 export function constructorCalls(source, head = 'new HttpError(') {
@@ -77,6 +78,7 @@ export const KNOWN_DYNAMIC = Object.freeze({
   'SUPPLY_TRAVEL_BLOCKED_TEXT': 'publicCode SUPPLY_IN_PROGRESS',
   'executionProfile.reason': 'profileReasons',
   'gate.reason': 'rolloutReasons',
+  "capability.rolloutReason ?? 'rollout_disabled'": 'rolloutReasons',
   // gacha-transaction.mjs admitGachaIntent(): the entry's reason (gacha-media readGachaEntry) and the Native quote's reason
   "entry.reason || 'GACHA_NATIVE_CONTRACT_PENDING'": 'gachaEntryReasons',
   "(count === 10 ? quote?.tenReason : quote?.reason) || 'GACHA_NATIVE_CONTRACT_PENDING'": 'gachaNativeReasons',
@@ -113,7 +115,7 @@ export function refusedSites() {
         marker: `manual path (${name})` });
     }
   }
-  sites.push(...itemActionSites(), ...jsonBodySites(), ...gachaSites());
+  sites.push(...itemActionSites(), ...jsonBodySites(), ...gachaSites(), ...commandAdmissionSites());
   return sites;
 }
 
@@ -132,6 +134,14 @@ function gachaSites() {
   return [...constructorCalls(source, 'fail(')
     .filter((call) => /^\d{3}$/.test(call.args[0]) && isLiteralMarker(call.args[2]))
     .map((call) => siteOf(call, 'gacha-transaction', { publicAt: 99 })), ...strayMarkSites(source, 'gacha-transaction')];
+}
+
+// command-admission's refuse(status, code, mark) is wired to HttpError(status, code, 0, code, mark).
+function commandAdmissionSites() {
+  const source = withoutComments(commandAdmissionSource());
+  return [...constructorCalls(source, 'refuse(')
+    .filter(call => /^\d{3}$/.test(call.args[0]) && isLiteralMarker(call.args[2]))
+    .map(call => siteOf(call, 'command-admission', { publicAt: 1 })), ...strayMarkSites(source, 'command-admission')];
 }
 
 // item-action-admission.mjs: a constructor with a mark, or an attribute mark (`full.admission = 'refused'`) that belongs to the HttpError

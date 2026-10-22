@@ -530,6 +530,7 @@ for (const [path, kind] of [['/api/grind-target', 'farm'], ['/api/world-map-tele
       OPENKORE_OWNER: 'OPENKORE', sessionCapabilities: { read: () => ({ controller: 'SERVER_AGENT', rolloutAllowed: true }) },
       commandRow: id => ({ id }),
       commandAdmission: createCommandAdmission({ capabilities: { read: () => ({ controller: 'SERVER_AGENT', rolloutAllowed: true }) },
+        currentRevision: () => 41,
         mapRow: () => ({ landing: { x: 19, y: 16 } }), farmProfile: async () => ({}),
         enqueue: async (_account, _charId, command) => { captured = command.commandId; return { commandId: captured }; },
         refuse: (status, code) => Object.assign(new Error(code), { statusCode: status }) }),

@@ -11,7 +11,7 @@ import { mkdtempSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { dashboardSource, refusedCodes, refusedSentences, refusedSites, unaccountedDynamicSites, MANUAL_PATH_FUNCTIONS, edgeBody, constructorCalls } from './lib/w2-refused-codes.mjs';
+import { commandAdmissionSource, dashboardSource, refusedCodes, refusedSentences, refusedSites, unaccountedDynamicSites, MANUAL_PATH_FUNCTIONS, edgeBody, constructorCalls } from './lib/w2-refused-codes.mjs';
 
 class HttpError extends Error { constructor(statusCode, message, retryAfter = 0, publicCode = '') { super(message); Object.assign(this, { statusCode, retryAfter, publicCode }); } }
 const { body, publicErrorMessage } = edgeBody(HttpError, codedErrorBody);
@@ -59,7 +59,7 @@ test('M1：原本不送 code 的規則不變：沒列入、前綴相像、非 Ht
 // reasons, the gacha and auction validators; there is no coverage discount any more (it was `scanned >= marked * 0.9`).
 test('fix22 M-c：來源裡每個有標記的 refused 建構式都被掃到（100%，不是 0.9）— 獨立的 regex 對照', () => {
   const marked = [...dashboardSource.matchAll(/new HttpError\([^;]*?,\s*(?:'(?:refused|invalid)'|refusal|[^;,]*\?\s*'refused'\s*:\s*'')\s*\)/g)].length;
-  const scanned = refusedSites().filter((site) => !site.marker.startsWith('manual path') && !['item-action-admission', 'json body', 'gacha-transaction'].includes(site.marker)).length;
+  const scanned = refusedSites().filter((site) => !site.marker.startsWith('manual path') && !['item-action-admission', 'json body', 'gacha-transaction', 'command-admission'].includes(site.marker)).length;
   assert.equal(scanned, marked, `scanner saw ${scanned} of ${marked} marked HttpError constructors`);
 });
 
@@ -99,6 +99,12 @@ const sourceOf = (path) => readFileSync(overrides[path] ?? new URL(`../${path}`,
 const withoutComments = (text) => text.split('\n').map((line) => line.replace(/(^|\s)\/\/.*$/, '$1')).join('\n');
 const sitesOf = (marker) => refusedSites().filter((site) => site.marker === marker);
 
+test('fix1 command-admission public codes must also have a specific sentence, not just pass through the HTTP edge', () => {
+  const table = JSON.parse(readFileSync(new URL('../ops/ro-stack/dashboard/reason-text.json', import.meta.url), 'utf8'));
+  for (const site of sitesOf('command-admission')) for (const code of site.literals)
+    assert.ok(table.text[code], `command-admission has no single-table sentence: ${code}`);
+});
+
 test('fix23 M-2：gacha 以變數傳入的 refused 碼被掃到（Native 報價原因、入口原因）— GACHA_NATIVE_CONTRACT_PENDING 等', () => {
   const codes = refusedCodes().map((entry) => entry.code);
   for (const code of ['GACHA_NATIVE_CONTRACT_PENDING', 'GACHA_CHARACTER_UNAVAILABLE', 'GACHA_WORLD_TREE_REQUIRED', 'GACHA_DISABLED',
@@ -126,20 +132,26 @@ test('fix23 M-2：item-action-admission 每個有標記的拒絕（建構式或�
 
 test("fix23 M-2：dashboard.mjs 的 JSON 本體標記（{ error, admission: 'refused' }）每一個都被掃到（100%），不論 error 是字面或變數", () => {
   const marked = [...withoutComments(dashboardSource).matchAll(/admission:\s*'(?:refused|invalid)'/g)].length;
-  // W-HUNT-a: the grind-target / world-map-teleport controller branches (two json marks) became the one admission (command-admission.mjs).
-  assert.ok(marked >= 4, `regex saw ${marked}`);
+  // fix1: retain the >=6 floor across both representations; each class must also match its independent count exactly.
+  const admitted = [...withoutComments(commandAdmissionSource()).matchAll(/\brefuse\(\s*\d{3}\s*,[^;]*?,\s*'(?:refused|invalid)'\s*\)/g)].length;
+  assert.ok(marked + admitted >= 6, `regex saw ${marked} JSON + ${admitted} admission sites`);
+  assert.ok(admitted >= 11, 'the new module must not disappear from the scan');
   assert.equal(sitesOf('json body').length, marked);
+  assert.equal(sitesOf('command-admission').length, admitted);
 });
 
 test('fix23 M-2：掃描自測（變異）— 新增沒登記的碼、手動傳送路徑新增沒標記的 4xx、gacha 變數碼、屬性標記、JSON 本體變數，掃描測試都要變紅', { skip: process.env.W2_SCAN_SELFTEST === '1' }, () => {
-  const dir = mkdtempSync(join(tmpdir(), 'w2-scan-'));
+  const dir = mkdtempSync(join(process.env.W_HUNT_TEST_TMP ?? tmpdir(), 'w2-scan-'));
   const targets = {
     DASH: ['dashboard.mjs', dashboardSource],
     GACHA_SRC: ['gacha-transaction.mjs', sourceOf('ops/ro-stack/gacha-transaction.mjs')],
     ITEM_ACTION_SRC: ['item-action-admission.mjs', sourceOf('ops/ro-stack/item-action-admission.mjs')],
+    COMMAND_ADMISSION_SRC: ['command-admission.mjs', commandAdmissionSource()],
   };
   try {
     const mutants = {
+      'command-admission 新字面碼': ['COMMAND_ADMISSION_SRC', /(throw refuse\(422, 'invalid_destination', 'invalid'\);)/, "$1\n    throw refuse(422, 'FIX1_UNKNOWN_CODE', 'invalid');"],
+      'command-admission 新變數來源': ['COMMAND_ADMISSION_SRC', /(throw refuse\(422, 'invalid_destination', 'invalid'\);)/, "$1\n    throw refuse(422, body.newReason, 'invalid');"],
       '標 refused 但訊息是變數 refusal 的新碼': ['DASH', /(throw new HttpError\(409, 'WORLD_MAP_BUSY', 0, '', refusal\);)/, "$1\n    if (mode === 'X') throw new HttpError(409, 'FIX22_NEW_CODE_A', 0, '', refusal);"],
       '手動傳送路徑上沒標記的新 4xx（由 claimManualRefusal 補標）': ['DASH', /(    if \(!currentMap\) throw new HttpError\(503, 'agent_position_unavailable', 0, '', refusal\);)/, "$1\n    if (mode === 'Y') throw new HttpError(409, 'FIX22_NEW_CODE_B');"],
       '直接標 refused 的新碼': ['DASH', /(throw new HttpError\(409, 'WORLD_MAP_DESTINATION_UNAVAILABLE', 0, '', 'refused'\);)/, "$1\n  throw new HttpError(409, 'FIX22_NEW_CODE_C', 0, '', 'refused');"],
@@ -159,7 +171,7 @@ test('fix23 M-2：掃描自測（變異）— 新增沒登記的碼、手動傳�
     // control: the unmutated sources pass the same child run, so a red child below is caused by the mutation alone
     const control = join(dir, 'control.mjs');
     writeFileSync(control, dashboardSource);
-    const child = (envFile) => spawnSync(process.execPath, ['--test', fileURLToPath(import.meta.url)], {
+    const child = (envFile) => spawnSync(process.execPath, ['--max-old-space-size=2048', '--test', '--test-timeout=60000', fileURLToPath(import.meta.url)], {
       env: { ...process.env, NODE_TEST_CONTEXT: undefined, W2_SCAN_SELFTEST: '1', ...envFile }, encoding: 'utf8', timeout: 90_000 });
     const clean = child({ DASH: control });
     assert.equal(clean.status, 0, 'control run must be green' + String.fromCharCode(10) + clean.stdout.slice(-600));
@@ -169,8 +181,10 @@ test('fix23 M-2：掃描自測（變異）— 新增沒登記的碼、手動傳�
       const file = join(dir, name);
       writeFileSync(file, text.replace(pattern, replacement));
       const result = child({ [target]: file });
-      assert.notEqual(result.status, 0, `scan stayed green for: ${label}
-${result.stdout.slice(-600)}`);
+      assert.equal(result.error, undefined, `scan child must finish, not time out: ${label}`);
+      assert.equal(result.status, 1, `scan stayed green for: ${label}\n${result.stdout.slice(-600)}`);
+      assert.match(result.stdout, /ℹ fail [1-9]/, `a failed assertion must kill: ${label}`);
+      console.log(`SCAN_MUTATION KILLED ${label}`);
     }
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

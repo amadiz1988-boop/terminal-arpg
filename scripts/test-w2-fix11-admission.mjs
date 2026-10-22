@@ -358,9 +358,11 @@ test('the fail-closed "system state unreadable" 503 is a refusal at every site t
   // G8L-211 P-ASYNC-Q adds two pre-write sites in queueOwnershipCommand (mirror missing, relay generation changed).
   assert.equal(count(`HttpError(503, '${text}', 0, '', 'refused')`), 6, 'quest dispatch / quest commit follow store.save / claimCommit: no mark (m1)');
   assert.equal(count(`HttpError(503, '${text}')`), 2);
-  // W-HUNT-a: grind-target no longer reads the controller status; its 503 is the shared admission's PLAYER_STATE_UNAVAILABLE (memory, 0 SQL).
-  assert.equal(count(`error: '${text}', admission: 'refused',`), 4);
-  assert.match(readFileSync(new URL('../ops/ro-stack/command-admission.mjs', import.meta.url), 'utf8'), /if \(!capability\) throw refuse\(503, 'PLAYER_STATE_UNAVAILABLE', 'refused'\);/);
+  // fix1: the same five pre-write refusals, including the one moved into shared admission; no lower coverage floor.
+  const admission = readFileSync(new URL('../ops/ro-stack/command-admission.mjs', import.meta.url), 'utf8');
+  const moved = [...admission.matchAll(/if \(!capability\) throw refuse\(503, 'PLAYER_STATE_UNAVAILABLE', 'refused'\);/g)].length;
+  assert.equal(moved, 1);
+  assert.equal(count(`error: '${text}', admission: 'refused',`) + moved, 5);
 });
 
 test('a reply that carries the field itself keeps it on a first attempt; a marked resend verdict outranks it', async () => {

@@ -136,6 +136,7 @@ function world({ mode = 'PERSISTENT_IDLE', phase = 'IDLE', map = HUB, supply = f
   Object.assign(context, { OPENKORE_OWNER: 'OPENKORE', commandRow: id => ({ id }), sessionCapabilities: { read: () => capability },
     commandAdmission: createCommandAdmission({ capabilities: { read: () => capability },
       mapRow: (kind, mapId) => (kind === 'farm' ? context.playerWorldMapProjection.farmRows : context.playerWorldMapProjection.townRows).get(mapId) ?? null,
+      currentRevision: () => revision,
       farmProfile: async () => ({}), enqueue: (a, c, command, payload) => context.queueOwnershipCommand(a, c, command, payload),
       refuse: (status, code, mark) => new HttpError(status, code, 0, code, mark) }) });
   const code = [
