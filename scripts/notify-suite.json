@@ -86,6 +86,7 @@
     "scripts/test-w2-f-abandon-integration.mjs",
     "scripts/test-w2-f-command-recovery.mjs",
     "scripts/test-w2-f-command-recovery-lifecycle.mjs",
+    "scripts/test-w2-f-fix32-recovery-events.mjs",
     "scripts/test-w2-f-command-recovery-crash.mjs",
     "scripts/test-w2-f-command-owner.mjs",
     "scripts/test-w2-f-abandon-race.mjs",

@@ -172,7 +172,7 @@
     };
     const replay = (reconnect = false, fresh = false) => {
       if (lifecycle.signal.aborted) return 0;
-      const active = lifecycle, ids = bus.pending(Number.MAX_SAFE_INTEGER, charId());
+      const active = lifecycle, ids = bus.pending(8, charId());
       let recovery;
       try {recovery = root.CommandTracking.captureRecovery(charId());}
       catch {root.console?.warn('COMMAND_RECOVERY_READ_UNKNOWN'); return 0;}
@@ -184,7 +184,8 @@
       void recovery.journal.pending(recovery.owner, {signal: active.signal, isCurrent: recovery.isCurrent}).then(rows => {
         if (active !== lifecycle || active.signal.aborted || !recovery.isCurrent() || !rows) return;
         const merged = new Map(rows.map(row => [row.commandId, reconnect || fresh && row.restored]));
-        for (const id of bus.pending(Number.MAX_SAFE_INTEGER, charId())) if (!merged.has(id)) merged.set(id, reconnect);
+        // Observer recovery retains its eight-ID total cap; durable journal identities keep their own bounded drain.
+        for (const id of bus.pending(8, charId())) if (!merged.has(id)) merged.set(id, reconnect);
         for (const [id, job] of jobs) if (!job.running && !merged.has(id)) jobs.delete(id);
         const claimed = new Set(rows.filter(row => row.claimed).map(row => row.commandId));
         for (const [id, eligible] of merged) if (!jobs.has(id)) jobs.set(id, {active, recovery: {...recovery, claimed: claimed.has(id)}, reconnect: eligible, running: false});
