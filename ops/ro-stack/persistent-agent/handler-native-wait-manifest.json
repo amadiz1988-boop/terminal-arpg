@@ -330,7 +330,7 @@
     },
     {
       "path": "ops/ro-stack/dashboard/admin-rescue.mjs",
-      "sha256": "78b3358949590d775c2e578baaf3fc160e8cd2266648cd00552feda251a4ca97",
+      "sha256": "ea42b3e3204959906dc80a33c1ae37cfa9ff221c060bebcbb59169941b05e5e5",
       "entries": [
         {
           "site": "ops/ro-stack/dashboard/admin-rescue.mjs::createAdminRescueTransport>submit::call:farm.waitCommand",
