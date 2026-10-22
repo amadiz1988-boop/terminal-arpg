@@ -15,23 +15,44 @@ const dashboard = read('ops/ro-stack/dashboard/app.js');
 const hub = read('ops/ro-stack/dashboard/world-tree-return.mjs');
 
 describe('G8L-257 gacha result X', () => {
-  it('uses the normal return URL during results and keeps pending transactions guarded', () => {
+  it('uses the normal return URL during results and hands off pending transactions before leaving', async () => {
     const handler = app.match(/^\$\('#closeBtn'\)\.onclick = .*$/m)![0];
     for (const resultVisible of [false, true]) {
       const button: { onclick?: () => void } = {};
       const destinations: string[] = [];
+      const liveScope = new AbortController();
+      const stored = new Map<string, string>();
+      const storage = { get length() { return stored.size; }, clear: () => stored.clear(),
+        key: (index: number) => [...stored.keys()][index] ?? null,
+        getItem: (key: string) => stored.get(key) ?? null,
+        setItem: (key: string, value: string) => { stored.set(key, value); },
+        removeItem: (key: string) => { stored.delete(key); } };
+      const client = createGachaClient({ storage, newId: () => 'g257-draw',
+        request: async () => new Response(JSON.stringify({ command: { status: 'ACCEPTED' } }), { status: 202 }) });
+      await client.submit('draw', { available: true, charId: 150111,
+        native: { admission: { service_gacha_draw: true }, revision: 7, inventory: [] } },
+      { machineId: 'refine', drawCount: 1, poolVersion: 'g8l125-pools-v1', inventoryGeneration: 3 });
+      const key = 'ghost-island.gacha.pending.v1';
+      const pending = JSON.parse(storage.getItem(key)!);
+      expect(pending.body.commandId).toBe('g257-draw');
+      expect(pending.expired).toBeUndefined();
       let pauses = 0;
       runInNewContext(app.match(/^function abortLiveScope\(.*$/m)![0] + '\n' + handler, {
-        liveScope: new AbortController(), AbortController, servicePush: null,
-        client: createGachaClient({ storage: { length: 0, clear() {}, key: () => null,
-          getItem: () => null, setItem() {}, removeItem() {} } }),
+        liveScope, AbortController, servicePush: null, client,
         $: (selector: string) => selector === '#closeBtn' ? button : resultVisible ? {} : null,
         busy: true, LIVE: true, bgm: { pause: () => pauses++ },
-        location: { assign: (url: string) => destinations.push(url) },
+        location: { assign: (url: string) => {
+          if (!resultVisible) {
+            expect(liveScope.signal.aborted).toBe(true);
+            expect(JSON.parse(storage.getItem(key)!)).toEqual({ ...pending, expired: true });
+            expect(createGachaClient({ storage }).pending).toEqual({ ...pending, expired: true });
+          }
+          destinations.push(url);
+        } },
       });
       button.onclick!();
-      expect(destinations).toEqual(resultVisible ? ['/?return=world-tree'] : []);
-      expect(pauses).toBe(resultVisible ? 1 : 0);
+      expect(destinations).toEqual(['/?return=world-tree']);
+      expect(pauses).toBe(1);
     }
   });
 
@@ -66,7 +87,7 @@ describe('G8L-257 gacha result X', () => {
         request: async (path: string, options: { body?: string } = {}) => {
           if (path === '/api/world-map-teleport') {
             posts++;
-            expect(JSON.parse(options.body!)).toEqual({ mapId: 'g8l_hub', requestId: 'g257-return', preservePendingTeleport: true });
+            expect(JSON.parse(options.body!)).toEqual({ mapId: 'g8l_hub', requestId: 'g257-return', commandId: 'g257-return', preservePendingTeleport: true });
             await gate;
             return { command: { commandId: 'g257-return', charId: 150111, status: 'CONFIRMED',
               controller: { liveStatus: { fresh: true, map: 'g8l_hub' }, agentMode: 'PERSISTENT_IDLE' } } };

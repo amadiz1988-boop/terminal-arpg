@@ -495,7 +495,7 @@
    "src/config/renewal.hpp": "22b15dfb9151bf59f52ea5f319b9d34e66ced204c441d320c8cd2c14fccb61b7",
    "src/config/secure.hpp": "acceb77a295fb4c01eda5feb12f33ac82ad0226753364786b19c470c920f9938",
    "tools/pa-command-contract/test-tt-field-size.cpp": "edc8e949d3a46fd5eab9814e884dfab1aab73fe462aa007c6040d772bb96a2d1",
-   "tools/pa-command-contract/test-tt-field-size.py": "e75a4acf37c800b040ec67733c6b5932a06b17d38006c23e1922c8824ac62c25"
+   "tools/pa-command-contract/test-tt-field-size.py": "11b41f5da8f9e04cad5a9384650778f743fabe58b3bd7affd71a9276fce65f27"
   },
   "boundKind": "conservative-native-wire-cap; rawBytes are stress-fixture observations, not exact maxima",
   "fullUpperBoundBytes": 45922
