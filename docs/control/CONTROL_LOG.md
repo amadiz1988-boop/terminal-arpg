@@ -1,3 +1,19 @@
+## 2026-10-22 10:00:50 (UTC+8) G8L-211 DEPLOY START 正式機 Native 4b896bab＋Web 7ca23779
+
+部署 ID G8L211-1022-native4b896bab-web7ca23779。
+- Native：#100 N-HUNT-a（hunt v2／world_map_teleport v2）、#101 README。對正式機 b7ef86d5 的差異：conf 2 檔、npc 12 檔、src/char 1 行，所以 map 和 char 都要換。
+- Web：#296 W-RESULT-a（closedThrough）、#301 倉庫免費、#302 合成免費、#303 notice、#304 卡普拉拒絕畫面、#305 W3 熱修。基準＝正式機 2701a959，沒有 DB 遷移。
+
+每個 PR 都已審查 PASS，合併前在乾淨環境跑本機 CI 是綠的。隔離驗收 preverify 1–3 都 PASS（measure p95 47.5／26 ms）。
+
+必過項目：
+- Native gate、Web drift 0。
+- 真 Native 重連。
+- g211-measure 雙向。
+- smoke：掛機換圖自動續掛、補給存檔、倉庫和合成免費、拒絕畫面。
+
+回退：map／char 換回 .bak 並還原 conf／npc；Web 用 rollback-211。執行者 model=claude-opus-5-5 effort=medium。
+
 ## 2026-10-22 06:35:05 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #305 MERGED → 7ca237791e175caafea27107993ab445c18c9972
 
 head 4d76fff655ed99a6b3d4d2ff60399103124d30ef（--match-head-commit）。
