@@ -10,5 +10,12 @@
  },
  "pending": [
   "result-sites.json"
- ]
+ ],
+ "derived": {
+  "standby-reasons.json": {
+   "sha256": "24fc8250640ee0e2b22155f4d9ed23bf55428635179d1bbae59a9f65466d3040",
+   "nativeSha": "9204e37d81ecf36818f31b26a2a494730863ad3b",
+   "by": "scripts/g211-tt/extract-standby-reasons.mjs"
+  }
+ }
 }
