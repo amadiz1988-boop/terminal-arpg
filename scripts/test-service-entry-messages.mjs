@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Every service-entry reasonCode reachable from Native and Web must map to Traditional Chinese player text.
 //   node scripts/test-service-entry-messages.mjs --native-root <ghost-island-rathena checkout>
+import { expandNativeSource } from './lib/pa-source.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -35,7 +36,7 @@ function body(source, signature, label) {
 }
 
 // Native: every literal reason in the service-entry admission, travel and restore paths.
-const pa = nativeRoot ? read(nativeRoot, 'src/map/persistent_agent.cpp') : null;
+const pa = nativeRoot ? expandNativeSource(read(nativeRoot, 'src/map/persistent_agent.cpp'), nativeRoot) : null;
 const state = nativeRoot ? read(nativeRoot, 'src/map/persistent_agent_state.cpp') : null;
 const nativeFunctions = [
   'void process_service_enter(const PersistentAgentCommand& command)',

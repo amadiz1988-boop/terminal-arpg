@@ -6,6 +6,7 @@
 // How: every return of live_standby_reason is resolved back to string literals through fields, parameters (all call sites), locals,
 // lambdas, out-parameters, functions that return a code, and the two persisted markers (_farmRestore, _pendingFarmSwitch). Anything it
 // cannot resolve is an error, never a silent skip: a new Native site either resolves to literals or stops the run.
+import { normalizePaSources } from '../lib/pa-source.mjs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -538,11 +539,13 @@ export function readNativeSources({ repo = null, ref = 'origin/main', root = nul
   if (root) {
     const dir = join(root, 'src/map');
     for (const name of readdirSync(dir)) { const path = `src/map/${name}`; if (SCANNED.test(path)) files.set(path, readFileSync(join(dir, name), 'utf8')); }
+    normalizePaSources(files);
     return { files, sha: null };
   }
   const git = args => execFileSync('git', ['-C', repo, ...args], { maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] }).toString('utf8');
   const sha = git(['rev-parse', ref]).trim();
   for (const path of git(['ls-tree', '--name-only', sha, 'src/map/']).split('\n').filter(path => SCANNED.test(path))) files.set(path, git(['show', `${sha}:${path}`]));
+  normalizePaSources(files);
   return { files, sha };
 }
 

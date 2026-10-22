@@ -1,3 +1,4 @@
+import { expandNativeSource } from '../../../scripts/lib/pa-source.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -87,7 +88,7 @@ test('FarmRestore actual import, source/test binding and rejection matrix',{skip
   ];
   for(const [name,mutate,error] of cases)await t.test(name,()=>{const i=structuredClone(original);mutate(i);assert.throws(()=>run(i),error);});
   await t.test('changed tested function or restart guard cannot reuse accepted tests',()=>{
-    const get=(root,sha)=>execFileSync('git',['show',sha+':src/map/persistent_agent.cpp'],{cwd:root,encoding:'utf8',maxBuffer:8*2**20}).replace(/\r\n/g,'\n');
+    const get=(root,sha)=>expandNativeSource(execFileSync('git',['show',sha+':src/map/persistent_agent.cpp'],{cwd:root,encoding:'utf8',maxBuffer:8*2**20}),root,'src/map/persistent_agent.cpp',sha).replace(/\r\n/g,'\n');
     const current=get(original.roots.native,options.sha),tested=get(original.roots.test_source,FARM_RESTORE_PINS.test_source),parent=get(original.roots.native,FARM_RESTORE_PINS.parent);
     assert.ok(verifyFarmRestoreTestSources(current,tested,parent));
     assert.throws(()=>verifyFarmRestoreTestSources(current,tested.replace('void process_stop_farm(', 'void changed_stop('),parent),/FARM_TEST_REGION/);
