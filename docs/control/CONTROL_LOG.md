@@ -1,3 +1,11 @@
+## 2026-10-22 23:28:24 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #308 @ ab99e5b6c7d184853d91995881ea9234c64d6a92
+
+W2-F HTTP 生命週期與指令恢復收尾
+
+本機 CI（乾淨 worktree：origin/main 1549157e + 鎖定 head 合併結果）：綠，1245 秒，log E:\codex-task-data\g211-merge-gate\runs\logs\terminal-arpg-pr308-ab99e5b-20261022-232827
+
+測試改動：57 個既有測試檔，中控逐行核准。理由：D31：依 DECISIONS「W2-F 收尾裁定」R1-R11（ACCEPT/RESTORE）、「W2-F fix32 fixture 補相依」、「W2-F fix33 與 #310 整合」及其補裁定（notify-runner 凍結 baseline＋超集證明）；KRM 第二輪紅依「KRM cleanup.browser 不穩定」裁定，最終以本合併閘全套為準（diff E:\codex-task-data\g211-tools\merge-log\pr308-test-changes.diff）
+
 ## 2026-10-22 22:54:45 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #104 MERGED → 8daf7c5f7ea56b7326aa5031265b8968f2be69e1
 
 head b394cb087d8d177e6202bf352a6e06174549716e（--match-head-commit）。
