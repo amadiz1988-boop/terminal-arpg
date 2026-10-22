@@ -354,7 +354,11 @@ test('gacha: body validation and the admission reads refuse before the INSERT', 
 // ---- 7. the other routes that name a plain reason --------------------------------------------------------------------
 test('world-map-teleport / saved-town: the refusals decided from the controller read are claimed', () => {
   const teleportRoute = section("if (url.pathname === '/api/world-map-teleport' && request.method === 'POST') {", "if (url.pathname === '/api/saved-town'");
-  assert.match(teleportRoute, /json\(response, 409, \{ error: 'SERVER_AGENT_REQUIRED', admission: 'refused' \}\)/);
+  // W-HUNT-a: the route is the one admission; its refusals carry the mark through refuse() into HttpError (dashboard wiring).
+  assert.match(teleportRoute, /commandAdmission\.admitCommandRow\(commandRow\('travel\.town'\), account, body\)/);
+  const admission = readFileSync(new URL('../ops/ro-stack/command-admission.mjs', import.meta.url), 'utf8');
+  assert.match(admission, /refuse\(409, 'SERVER_AGENT_REQUIRED', 'refused'\)/);
+  assert.match(source, /refuse: \(status, code, mark\) => new HttpError\(status, code, 0, code, mark\)/);
   const saved = section("if (url.pathname === '/api/saved-town' && request.method === 'POST') {", "if (url.pathname === '/api/job-change'");
   for (const code of ['HUB_SAVE_REQUIRED', 'SERVER_AGENT_IDLE_REQUIRED', 'SAVED_TOWN_REQUIRES_PRESENCE'])
     assert.match(saved, new RegExp(`HttpError\\(409, '${code}', 0, '', 'refused'\\)`), code);

@@ -151,6 +151,10 @@ function harness() {
       readCharacterControllerStatus: async () => ({ available: true, controller: 'SERVER_AGENT' }),
       // Resolver boundary only: test resolved v2 intents without pretending this checkout's old resolver produces them.
       queueCanaryAutomation: resolve, queueManualRainbowIntent: resolve,
+      // W-HUNT-a: the SERVER_AGENT branch is the one admission now; the same resolver boundary stands behind it.
+      OPENKORE_OWNER: 'OPENKORE', sessionCapabilities: { read: () => ({ controller: 'SERVER_AGENT' }) }, commandRow: id => ({ id }),
+      commandAdmission: { admitCommandRow: (row, viewer, body) => row.id === 'farm.start'
+        ? resolve(viewer, null, body) : resolve(viewer, body.mapId, 'farm', body.commandId) },
       // Do not grant a legacy Native-wait permit: any wait beneath this seam still fails the real test-mode guard.
       withLegacyHandlerNativeWaitPermit: (_site, _args, _target, execute) => execute(),
       json: (_response, status, data) => ({ status, data }),

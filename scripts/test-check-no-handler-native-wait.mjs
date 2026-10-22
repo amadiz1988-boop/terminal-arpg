@@ -654,14 +654,15 @@ test('the real tree passes: every wait reached from a handler is on the allowlis
   assert.ok(!batches.has('P-STAT'), 'no P-STAT row left');
 });
 
-test('review MINOR-1: the town entry is its own row (batch 4), apart from the farm entry (batch 5)', () => {
+test('review MINOR-1 / W-HUNT-a: the town and farm route edges were separate rows and both are gone (one admission, no wait)', () => {
   assert.ok(guard);
   const rows = new Map(allowlist().entries.map(row => [row.site, row.removeIn]));
   const route = path => `${DASH}::handleDashboardRequest>dispatch>route[${path}]::call:queueManualRainbowIntent`;
-  assert.equal(rows.get(route('/api/world-map-teleport')), 'P-ASYNC-4', 'town: P-ASYNC-4 ends this edge');
-  assert.equal(rows.get(route('/api/grind-target')), 'P-ASYNC-5', 'farm: P-ASYNC-5');
   const sites = analyze(tree()).sites.map(site => site.site);
-  assert.ok(sites.includes(route('/api/world-map-teleport')) && sites.includes(route('/api/grind-target')), 'both are found as separate sites');
+  for (const path of ['/api/world-map-teleport', '/api/grind-target']) {
+    assert.equal(rows.has(route(path)), false, `${path}: the allowlist row is deleted (only decrease)`);
+    assert.equal(sites.includes(route(path)), false, `${path}: the edge is no longer in the code`);
+  }
 });
 
 test('the CLI exits 0 on the real tree and prints the per-batch count', () => {
