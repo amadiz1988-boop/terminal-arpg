@@ -53,11 +53,21 @@ export function analyzeProgram(program, root) {
   const checker = program.getTypeChecker();
   const files = program.getSourceFiles().filter((sf) => !sf.isDeclarationFile && /\.[cm]?js$/i.test(sf.fileName) && !/[\\/]node_modules[\\/]/.test(sf.fileName)
     && !relative(root, sf.fileName).startsWith('..'));
-  const relOf = (sf) => relative(root, sf.fileName).replace(/\\/g, '/');
-
+  // Checker answers are shared only within this Program, never across source edits or fixed-point value caches.
+  const paths = new Map(), rawSymbols = new Map(), symbols = new Map();
+  const relOf = (sf) => {
+    if (!paths.has(sf)) paths.set(sf, relative(root, sf.fileName).replace(/\\/g, '/'));
+    return paths.get(sf);
+  };
+  const rawSymbolOf = (node) => {
+    if (!rawSymbols.has(node)) rawSymbols.set(node, checker.getSymbolAtLocation(node));
+    return rawSymbols.get(node);
+  };
   const symbolOf = (node) => {
-    let s = checker.getSymbolAtLocation(node);
-    if (s && s.flags & ts.SymbolFlags.Alias) { try { s = checker.getAliasedSymbol(s); } catch { return null; } }
+    if (symbols.has(node)) return symbols.get(node);
+    let s = rawSymbolOf(node);
+    if (s && s.flags & ts.SymbolFlags.Alias) { try { s = checker.getAliasedSymbol(s); } catch { s = null; } }
+    symbols.set(node, s ?? null);
     return s ?? null;
   };
   const assigns = new Map(); // symbol -> right-hand sides of `name = …`
@@ -106,7 +116,7 @@ export function analyzeProgram(program, root) {
   const keyOf = (name) => (name && ts.isComputedPropertyName(name) ? constKey(name.expression) ?? ANY_KEY : nameText(name));
   // `import x from 'vm'`, `import { createRequire } from 'node:module'`, `import * as m from 'module'`: what the binding is.
   function importedValue(id) {
-    const raw = checker.getSymbolAtLocation(id);
+    const raw = rawSymbolOf(id);
     if (!raw || !(raw.flags & ts.SymbolFlags.Alias)) return null;
     for (const d of raw.declarations ?? []) {
       const decl = ts.isImportSpecifier(d) ? d.parent.parent.parent : ts.isImportClause(d) ? d.parent : ts.isNamespaceImport(d) ? d.parent.parent : null;
@@ -134,7 +144,7 @@ export function analyzeProgram(program, root) {
       if (e.text === 'undefined') return EMPTY;
       const imported = importedValue(e);
       if (imported) return new Set([imported]);
-      const s = symbolOf(e), declarations = checker.getSymbolAtLocation(e)?.declarations ?? [];
+      const s = symbolOf(e), declarations = rawSymbolOf(e)?.declarations ?? [];
       // JS member assignments can give the global symbol inferred declarations; only a lexical binding shadows it.
       if (GLOBAL_NAMES.has(e.text) && !declarations.some(d => d.name && nameText(d.name) === e.text)) return new Set([GLOBAL]);
       if (!s?.declarations?.length && CODE_GLOBALS.has(e.text)) return new Set([CODE]);
@@ -177,7 +187,7 @@ export function analyzeProgram(program, root) {
     if (!spec || literal(spec) === null) return new Set([UNKNOWN]);
     if (CODE_MODULES.includes(literal(spec))) return new Set([CODE]);
     if (REQUIRE_MODULES.includes(literal(spec))) return new Set([MODULE_NS]);
-    const s = checker.getSymbolAtLocation(unwrap(spec));
+    const s = rawSymbolOf(unwrap(spec));
     const decl = s?.valueDeclaration ?? s?.declarations?.[0];
     return decl && ts.isSourceFile(decl) ? new Set([decl]) : new Set([UNKNOWN]);
   }
@@ -281,7 +291,7 @@ export function analyzeProgram(program, root) {
         if (!found && base) add(out, propValues(valuesOf(base), name));
         else if (!found) out.add(UNKNOWN);
       } else if (ts.isSourceFile(v)) {
-        const mod = checker.getSymbolAtLocation(v) ?? v.symbol;
+        const mod = rawSymbolOf(v) ?? v.symbol;
         const exp = mod ? checker.getExportsOfModule(mod).find((s) => s.escapedName === name) : null;
         if (exp) { let s = exp; if (s.flags & ts.SymbolFlags.Alias) { try { s = checker.getAliasedSymbol(s); } catch { s = null; } } add(out, s ? symValues(s) : [UNKNOWN]); }
       } else { out.add(UNKNOWN); if (name === 'constructor') out.add(CODE); }
@@ -350,7 +360,11 @@ export function analyzeProgram(program, root) {
     return found;
   }
   const { nameOf, scopeOf, fnPath, branchPath, calleeText } = createIdentityTools(calleeOf);
-  const isSeed = fn => WAIT_SEEDS.includes(`${relOf(fn.getSourceFile())}#${fnPath(fn)}`);
+  const seeds = new Map();
+  const isSeed = fn => {
+    if (!seeds.has(fn)) seeds.set(fn, WAIT_SEEDS.includes(`${relOf(fn.getSourceFile())}#${fnPath(fn)}`));
+    return seeds.get(fn);
+  };
 
   // Resolve argument edges and receiver stores to a fixed point before recording events. Adding a value-flow edge
   // invalidates memoized answers; the edge sets are finite (AST arguments / stores), so aliases and nested factories
@@ -605,7 +619,7 @@ export function analyzeProgram(program, root) {
   function memberNames(v) {
     if (!isHolder(v)) return [];
     return [...memo(memoNames, v, () => {
-      if (ts.isSourceFile(v)) { const mod = checker.getSymbolAtLocation(v) ?? v.symbol; return mod ? checker.getExportsOfModule(mod).map((s) => String(s.escapedName)) : []; }
+      if (ts.isSourceFile(v)) { const mod = rawSymbolOf(v) ?? v.symbol; return mod ? checker.getExportsOfModule(mod).map((s) => String(s.escapedName)) : []; }
       const names = new Set();
       if (ts.isNewExpression(v)) {
         for (const { target } of invocationEdges(v)) if (typeof target !== 'string' && ts.isClassLike(target)) add(names, memberNames(target));
@@ -691,6 +705,16 @@ export function analyzeProgram(program, root) {
   }
   const relevantPass = ev => reachable.has(ev.owner) || (ts.isSourceFile(ev.owner)
     && [...callTargets(ev.call)].some(target => activeFactories.has(target)));
+  // Index syntax once; keep the original event order and lazy receiver resolution for each exact key.
+  const reachableMemberCalls = new Map();
+  for (const call of events) {
+    if (call.type !== 'call' || !reachable.has(call.owner)) continue;
+    const callee = calleeOf(call.node);
+    if (!ts.isPropertyAccessExpression(callee) && !ts.isElementAccessExpression(callee)) continue;
+    const key = ts.isPropertyAccessExpression(callee) ? callee.name.text : constKey(callee.argumentExpression);
+    if (!reachableMemberCalls.has(key)) reachableMemberCalls.set(key, []);
+    reachableMemberCalls.get(key).push(callee.expression);
+  }
   function relevantStore(ev) {
     if (ev.text === '[]' || ev.text === '[...]') return reachable.has(ev.owner);
     if (ev.prop === null || ev.text === 'throw') return false;
@@ -702,13 +726,8 @@ export function analyzeProgram(program, root) {
     const left = unwrap(assignment.left);
     if (!ts.isPropertyAccessExpression(left) && !ts.isElementAccessExpression(left)) return false;
     const receivers = valuesOf(left.expression);
-    return events.some(call => {
-      if (call.type !== 'call' || !reachable.has(call.owner)) return false;
-      const callee = calleeOf(call.node);
-      if (!ts.isPropertyAccessExpression(callee) && !ts.isElementAccessExpression(callee)) return false;
-      const key = ts.isPropertyAccessExpression(callee) ? callee.name.text : constKey(callee.argumentExpression);
-      return key === ev.prop && [...valuesOf(callee.expression)].some(receiver => receiver !== UNKNOWN && receivers.has(receiver));
-    });
+    return (reachableMemberCalls.get(ev.prop) ?? []).some(expression =>
+      [...valuesOf(expression)].some(receiver => receiver !== UNKNOWN && receivers.has(receiver)));
   }
 
   // A HOLDER injected into a factory is a row only when the factory can reach one of its waiting members (handler-native-wait-holder.mjs).
