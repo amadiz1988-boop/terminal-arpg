@@ -99,7 +99,12 @@ import assert from 'node:assert/strict';
 // Durable delivery recovery takes account/character identity from the authenticated entry, not a remembered login name.
 // Classic HTTP attempts share the import/headers/decode deadline; command resends keep separate later-attempt deadlines.
 // G8L-211 W2-F restored Hunt mount scope over main 605c8c0d9; exact LF-normalized identity.
-export const G95_APP_SHA256 = '0767b93b79ffd6b9b9098836e61a4489120d3b25efdd58c8f18a659324bc85ec';
+// G8L-211 W-HUNT-a: the rainbow-bridge farm press plays the travel film only on Native's pushed stage 'travel' frame (worldMapFarmRoute),
+// not on the 202; NEXT_DESTINATION_UNCHANGED answers the page wait (I-75). Previous identity: 9224786db47b34f00225fecc3dbb273310b3c75872696ecc10283370bce855ea.
+// G8L-211 W-HUNT-a fix1: journey progress/refusal sentences now come from the single ReasonText table.
+// Previous identity: 169976bb5e0d6a93bde151a33da35451f45f8db8e4af6182b06c49873b0605a6.
+// G8L-211 W2-F merge main 662f73589: shared HTTP lifecycle, abandon and W-HUNT-a pushed journey settlement.
+export const G95_APP_SHA256 = 'd99f085d097f3ae5c0d109aaff893882bbdab1a7bca1a0c75d3ffeb5eb3f841d';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

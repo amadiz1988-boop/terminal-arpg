@@ -77,6 +77,11 @@
   "HUB_SAVE_REQUIRED": "儲存據點只能設在世界樹",
   "LEGACY_OPENKORE_MIGRATION_REQUIRED": "此角色尚未切換到伺服器代理，暫時無法操作",
   "character_required": "請先選擇角色",
+  "CHARACTER_REQUIRED": "請先選擇角色",
+  "invalid_destination": "目的地內容無效，請重新選擇地圖",
+  "command_not_registered": "這項操作目前無法使用，請重新整理頁面",
+  "NEXT_DESTINATION_SET": "補給完成後會前往所選的掛機地圖",
+  "NEXT_DESTINATION_UNCHANGED": "補給完成後會前往原本選擇的掛機地圖",
   "invalid_command_id": "這次操作的識別碼無效，請重新整理頁面後再試",
   "SERVICE_ENTRY_INTENT_INVALID": "服務請求內容無效，請重新整理頁面後再重試。",
   "SERVICE_ENTRY_ADMISSION_UNAVAILABLE": "服務入口暫時無法使用，請稍後再試",
@@ -672,6 +677,18 @@
   "WORLD_MAP_TELEPORT_STALE_BEFORE_EFFECT": "傳送前角色狀態或位置已改變，沒有傳送，也沒有扣費，請重新操作。"
  },
  "scopes": {
+  "huntRoute": {
+   "START": "遊戲伺服器已受理，正在開始掛機",
+   "TRAVEL": "遊戲伺服器已受理，正在前往掛機地圖",
+   "SUPPLY": "遊戲伺服器已受理，先補給，完成後會自動前往掛機地圖"
+  },
+  "worldMapFarm": {
+   "NEXT_DESTINATION_SET": "補給完成後會前往 {name}",
+   "START": "已在 {name}，正在開始掛機",
+   "SUPPLY": "已保留 {name}，正在完成補給並等待返程掛機",
+   "TRAVEL": "正在前往 {name}，抵達後自動開始掛機",
+   "FINISHED": "這次傳送已結束，請以角色目前位置為準"
+  },
   "standby": {
    "STORAGE_FULL": "倉庫已滿，請整理倉庫",
    "INVENTORY_FULL_NO_STORAGE": "負重已滿，請整理背包或開啟自動存倉",

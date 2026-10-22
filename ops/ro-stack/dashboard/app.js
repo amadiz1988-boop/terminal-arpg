@@ -6969,6 +6969,15 @@ async function selectWorldMap(mapId) {
       try {
         const commandId = crypto.randomUUID(), charId = Number(lastState?.character?.charId), scope = appCommandScope(charId);
         const arrivalPromise = waitForWorldMapAuthority(state => state.player?.currentMap === mapId && state.player?.phase === 'AUTO_FARM', 30000, {commandId, charId}, travelSignal);
+        // W-HUNT-a (control ruling 2): the film starts only on Native's pushed frame carrying stage 'travel' (route TRAVEL), never on
+        // the 202; START (already there) and SUPPLY (supply first) have no film. The final result is the arv under closedThrough.
+        const filmed = worldMapFarmRoute(commandId, charId, travelSignal, () => {
+          if (travelSignal.aborted || !travelOwner.isCurrent()) return;
+          confirm.classList.add('hidden');
+          worldMapTravelPresentation.preflightAccepted({ mapId, name: map.name });
+        }, (routed) => {
+          if (!travelSignal.aborted && travelOwner.isCurrent()) $('#worldMapStatus').textContent = worldMapFarmRouteText(routed, map.name);
+        });
         const posted = api('/api/grind-target', {
           method: 'POST', command: true, signal: travelSignal, isCurrent: scope.isCurrent,
           headers: { 'content-type': 'application/json' },
@@ -6983,27 +6992,16 @@ async function selectWorldMap(mapId) {
         });
         const result = await Promise.race([posted, arrivalPromise.then(arrival => ({arrival}))]);
         if (travelSignal.aborted || !travelOwner.isCurrent()) return;
-        if (result.reason === 'ALREADY_ON_TARGET_MAP') {
-          worldMapTravelPresentation.preflightRejected();
-          confirm.classList.add('hidden');
-          showWorldMapNotice('已在該地圖掛機');
-          return;
-        }
-        confirm.classList.add('hidden');
-        if (result.reason !== 'WORLD_MAP_FARM_START_QUEUED')
-          worldMapTravelPresentation.preflightAccepted({ mapId, name: map.name });
-        $('#worldMapStatus').textContent = result.message ??
-          (result.reason === 'WORLD_MAP_SUPPLY_QUEUED'
-            ? `已保留 ${map.name}，正在完成補給並等待返程掛機`
-            : `已送出 ${map.name} 傳送，等待伺服器確認抵達並啟動掛機`);
+        if (!filmed()) $('#worldMapStatus').textContent = `已送出 ${map.name}，等待遊戲伺服器決定路線`;
         const arrival = result.arrival ?? await arrivalPromise;
         if (travelSignal.aborted || !travelOwner.isCurrent()) return;
-        if (result.reason === 'WORLD_MAP_FARM_START_QUEUED') {
+        confirm.classList.add('hidden');
+        if (!filmed()) { // no film was announced (START / SUPPLY): nothing to land, close the map on the result
           worldMapTravelPresentation.preflightRejected();
           closeWorldMap();
           renderWorldMapNodes();
+          showWorldMapArrival(map.name);
         } else {
-          if (travelSignal.aborted || !travelOwner.isCurrent()) return;
           worldMapTravelPresentation.authoritativeArrival(arrival.player.currentMap,
         arrival.maps?.find(row => row.map === arrival.player.currentMap)?.name ||
         arrival.towns?.find(town => town.map === arrival.player.currentMap)?.name || arrival.player.currentMap);
@@ -8583,6 +8581,24 @@ function pushedPlayerView() {
   const derived = lastState?.derived ?? {}, character = lastState?.character ?? {};
   return { currentMap: derived.map ?? character.map ?? null, phase: derived.runtimePhase ?? derived.phase ?? null };
 }
+// W-HUNT-a: watch one go-farm command's pushed rows (memory only, no read, no timer). onFilm runs once, on the first row carrying
+// stage 'travel' before the command is final; onRoute gets the routed receipt row once. Returns whether the film was started.
+function worldMapFarmRoute(commandId, charId, signal, onFilm, onRoute) {
+  const bus = globalThis.StateDelta.commands;
+  let film = false, routed = false;
+  void globalThis.StateDelta.followResult(commandId, {bus, charId, deadlineMs: null, signal, until: row => film || bus.isTerminal(row), onUpdate: row => {
+    if (bus.isTerminal(row)) return;
+    if (row?.routed && !routed) { routed = true; onRoute(row); }
+    if (row?.stage === 'travel' && !film) { film = true; onFilm(); }
+  }});
+  return () => film;
+}
+function worldMapFarmRouteText(routed, name) { // a supply journey's next destination (#90) or the hunt route (P-ASYNC-5 §2.3)
+  const route = routed?.receipt?.route;
+  const words = globalThis.ReasonText.scope('worldMapFarm');
+  const key = routed?.routeReason === 'NEXT_DESTINATION_SET' ? 'NEXT_DESTINATION_SET' : route === 'SUPPLY' ? 'SUPPLY' : route === 'START' ? 'START' : 'TRAVEL';
+  return words[key].replace('{name}', () => name);
+}
 async function waitForWorldMapAuthority(predicate, _timeoutMs = 30000, command = null, signal = worldMapTravelLifetime.signal) {
   const charId = Number(command?.charId ?? lastState?.character?.charId), owner = appCommandScope(charId),
     current = () => !signal.aborted && owner.isCurrent();
@@ -8603,12 +8619,16 @@ async function waitForWorldMapAuthority(predicate, _timeoutMs = 30000, command =
     signal.addEventListener('abort', cancel, { once: true });
     owner.signal?.addEventListener('abort', cancel, { once: true });
     pushedStateWaiters.add(check);
-    const terminal = (row) => (['ABANDONED', 'REJECTED', 'FAILED', 'CANCELLED'].includes(row?.status) || row?.status === 'CONFIRMED' && Number.isSafeInteger(row.closedThrough) && row.closedThrough > 0) && row.reasonCode !== 'SUPPLY_RESTART_RETRY_REQUIRED';
+    // W-HUNT-a: NEXT_DESTINATION_UNCHANGED (#90) is final on its receipt: Native keeps the journey's own command and this one never
+    // enters closedThrough, so it is answered here (the journey goes on to the destination already chosen).
+    const unchanged = (row) => row?.status === 'CONFIRMED' && row.reasonCode === 'NEXT_DESTINATION_UNCHANGED';
+    const terminal = (row) => (['ABANDONED', 'REJECTED', 'FAILED', 'CANCELLED'].includes(row?.status) || unchanged(row) || row?.status === 'CONFIRMED' && Number.isSafeInteger(row.closedThrough) && row.closedThrough > 0) && row.reasonCode !== 'SUPPLY_RESTART_RETRY_REQUIRED';
     const finishCommand = (row) => {
-      if (row?.status === 'CONFIRMED') {
+      if (unchanged(row)) settle(reject, new Error(globalThis.ReasonText.text('NEXT_DESTINATION_UNCHANGED', 'base')));
+      else if (row?.status === 'CONFIRMED') {
         // A retained arv closes the command, not the current position. Never leave an old arrival ready to play later.
         if (current() && predicate({player: pushedPlayerView()})) settle(resolve, pushedPlayerView());
-        else settle(reject, new Error('這次傳送已結束，請以角色目前位置為準'));
+        else settle(reject, new Error(globalThis.ReasonText.scope('worldMapFarm').FINISHED));
       } else if (row) settle(reject, new Error(row.reasonCode || 'WORLD_MAP_TELEPORT_REJECTED'));
       else settle(reject, new Error('畫面已切換，停止等待傳送結果'));
     };

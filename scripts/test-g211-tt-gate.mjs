@@ -308,7 +308,9 @@ for (const action of ['next', 'close']) test('GATE_FANOUT: real first-job ' + ac
   await run(gate(), 'POST', '/api/job-change', {}, () => handler({ characterId: 7 }, { action }));
   assert.equal(db.queries.length, 1);
 });
-for (const path of ['/api/grind-target', '/api/automation', '/api/admin/characters/7/grind-target', '/api/admin/characters/7/agent/farm'])
+// W-HUNT-a: the player routes /api/grind-target and /api/automation no longer reach the rainbow coordinator (one admission,
+// test-w-hunt-a-admission.mjs); only the admin transports still do (W-HUNT-b).
+for (const path of ['/api/admin/characters/7/grind-target', '/api/admin/characters/7/agent/farm'])
   for (const branch of ['teleport', 'supply', 'arrived']) test('GATE_FANOUT: real farm ' + branch + ' via ' + path, async () => {
     const db = sqlRig();
     const bindings = {

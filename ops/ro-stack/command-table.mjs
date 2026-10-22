@@ -55,7 +55,10 @@ export const REASON_OWNER = Object.freeze({
 });
 const RETIRE_WHY = 'the route is deleted by RETIRE (Q6): every reason disappears with it';
 const HUNT_WHY = 'Native farm_go/town_interrupt stops first in the same transaction (P-ASYNC-5 2.1 F5, 4.3) and W-HUNT-a admits with 0 SQL world reads (3.3): S and R go with W-HUNT; G stays W-GATE, N stays N-RESULT';
-const HUNT = { reasonOwner: { 'reads-world': 'W-HUNT', 'stop-first-in-web': 'W-HUNT' }, why: HUNT_WHY, film: 'travel', filmFollow: 'phase' };
+// W-HUNT-a: grind-target and world-map-teleport lost W, R and S; farm.start keeps R (the legacy OPENKORE start still reads the controller)
+// and W (the stop branch of the shared route), so only it still names a W-HUNT reason.
+const HUNT = { film: 'travel', filmFollow: 'phase' };
+const HUNT_READS = { ...HUNT, reasonOwner: { 'reads-world': 'W-HUNT' }, why: HUNT_WHY };
 // social.chat is the five chat channels the dashboard builds (CHAT_ACTIONS, dashboard/public-chat-contract.mjs); there is no Native action called social_chat.
 const CHAT = Object.freeze(['social_public', 'social_whisper', 'social_party', 'social_global', 'social_guild']);
 const RETIRE = { retire: true };
@@ -88,14 +91,14 @@ export const COMMAND_TABLE = Object.freeze([
   row('skill.allocate', 'POST', '/api/skill-point', null, 'native', 'allocate_skill_point', 'F050', 'J1', '11-17', [G, N], { cells: ['skillPoints', 'skills'] }),
   row('skill.automation', 'POST', '/api/skill-automation', null, 'web', null, 'F052', 'N-SKILLCFG', '11-06', [R, G]),
   row('supply.cycle', 'POST', '/api/supply-cycle', null, 'native', 'configure_supply_policy', 'F108', 'J3', '11-17', [G, N], { cells: ['supplyRules', 'supplyForm'] }),
-  row('hunt.target', 'POST', '/api/grind-target', null, 'native', 'prepare_farm_switch', 'F102', 'W-HUNT', '11-06', [W, R, G, N, S], { ...HUNT, stopFarm: true, cells: ['grind'] }),
-  row('travel.town', 'POST', '/api/world-map-teleport', null, 'native', 'world_map_teleport', 'F101', 'W-HUNT', '11-06', [W, R, G, N, S], { ...HUNT, stopFarm: true, cells: ['location', 'minimap'] }),
+  row('hunt.target', 'POST', '/api/grind-target', null, 'native', 'world_map_teleport', 'F102', 'W-HUNT', '11-06', [G, N], { ...HUNT, cells: ['grind'] }),
+  row('travel.town', 'POST', '/api/world-map-teleport', null, 'native', 'world_map_teleport', 'F101', 'W-HUNT', '11-06', [G, N], { ...HUNT, cells: ['location', 'minimap'] }),
   row('savepoint.set', 'POST', '/api/saved-town', null, 'native', 'set_saved_town', 'F106', 'RETIRE', '11-03', [R, G, N], RETIRE),
   row('job.first', 'POST', '/api/job-change', null, 'native', 'talk_to_npc', 'F090', 'J3', '11-17', [G, N], { cells: ['jobChange'] }),
   row('job.target', 'POST', '/api/job-target', null, 'web', null, 'F091', 'RETIRE', '11-03', [G], RETIRE),
   row('npc.dialog', 'POST', '/api/npc-dialog', null, 'native', 'talk_to_npc', 'F099', 'J3', '11-17', [G, N]),
   row('char.reset', 'POST', '/api/character-reset', null, 'native', 'reset_character_stat', 'F043', 'J1', '11-17', [W, G, N, S], { stopFarm: true, cells: ['stat', 'statusPoint', 'skills'] }),
-  row('farm.start', 'POST', '/api/automation', { action: 'start' }, 'native', 'start_farm', 'F110', 'W-HUNT', '11-06', [W, R, G, N, S], { ...HUNT, stopFarm: true, cells: ['automation', 'afk'] }),
+  row('farm.start', 'POST', '/api/automation', { action: 'start' }, 'native', 'hunt', 'F110', 'W-HUNT', '11-06', [W, R, G, N], { ...HUNT_READS, cells: ['automation', 'afk'] }),
   row('farm.stop', 'POST', '/api/automation', { action: 'stop' }, 'native', 'stop_farm', 'F110', 'J3', '11-17', [W, R, G, N], { cells: ['automation', 'afk'] }),
   // F159: the route answers 409 onboarding_retired for every character (dashboard.mjs "novice onboarding retired"), i.e. a
   // quest-only entry: Q6 -> RETIRE (not J3).

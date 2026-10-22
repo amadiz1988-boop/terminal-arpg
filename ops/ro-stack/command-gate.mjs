@@ -23,9 +23,6 @@ export const SERVER_SOURCES = Object.freeze([
 // Source: dashboard.mjs@39efee1e9 queueCanaryAutomation, queueItemAction, queueJobChange, queueNpcDialog, queueCharacterReset,
 // queueEdenEnrollment/Task, sendQuestCommitCommand, prepareCanaryFarmTransition, queueCharacterRelease.
 const FANOUT = Object.freeze({
-  'hunt.target': ['stop_farm', 'start_farm', 'configure_supply_policy', 'resume_paid_farm_switch', 'world_map_teleport'],
-  'travel.town': ['stop_farm', 'start_farm', 'configure_supply_policy', 'resume_paid_farm_switch'],
-  'farm.start': ['stop_farm', 'prepare_farm_switch', 'configure_supply_policy', 'resume_paid_farm_switch', 'world_map_teleport'],
   'farm.stop': ['configure_supply_policy'], 'item.use': ['stop_farm'],
   'job.first': ['start_navigation', 'dialog_select', 'dialog_next', 'dialog_close'],
   'npc.dialog': ['dialog_next', 'dialog_select', 'dialog_input', 'dialog_close'],

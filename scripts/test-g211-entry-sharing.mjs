@@ -7,6 +7,7 @@ import {createWebAuthSession} from '../ops/ro-stack/web-auth-session.mjs';
 import {PaNotifyRelay} from '../ops/ro-stack/pa-notify-relay.mjs';
 import {createPushReadModel, createConnectionChatCache, createConnectionObservationCache,
   restrictChatCapability} from '../ops/ro-stack/dashboard-push-read-model.mjs';
+import {createSessionCapabilityCache} from '../ops/ro-stack/session-capability-cache.mjs';
 
 const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
 function slice(start, end) {
@@ -33,7 +34,13 @@ function rig() {
   const model = createPushReadModel({mirror: id => mirrors.get(id), now: () => now});
   const auth = createWebAuthSession({cookie: request => request.token, tokenHash: token => token,
     sessionCache, sql, clock: () => now, noteWebActivity() {}, closeSession() {}});
-  const context = vm.createContext({createConnectionChatCache, createConnectionObservationCache,
+  // W-HUNT-a: the session capability cache is one more connect-time loader; its reads are counted apart (capLoads).
+  const capLoads = [];
+  const sessionCapabilities = createSessionCapabilityCache({load: async account => {
+    capLoads.push(account.characterId);
+    return {controlOwner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT', resident: true, rolloutAllowed: true};
+  }});
+  const context = vm.createContext({createConnectionChatCache, createConnectionObservationCache, sessionCapabilities,
     restrictChatCapability, pushReadModel: model, webAuthSession: auth,
     stateSseBroker: {relay: {onEvent(fn) {listener = fn;}}}, combatSseBroker: {publish() {}},
     discordAccountAuth: {requiresAccessCheck: false},
@@ -52,7 +59,7 @@ function rig() {
   const connect = vm.runInContext(slice('async function sessionAccount(request, connect = false)', '// C6:') + '; sessionAccount', context);
   const chat = vm.runInContext('connectionChatCache', context);
   const observation = vm.runInContext('connectionObservationCache', context);
-  return {pool, calls, auth, chat, observation, listener: event => listener(event), connect: id => connect({token: String(id)}, true),
+  return {pool, calls, auth, chat, observation, capLoads, sessionCapabilities, listener: event => listener(event), connect: id => connect({token: String(id)}, true),
     claim(account) {chat.claim(account); observation.claim(account);},
     domainCalls: () => calls.filter(c => !c.statement.includes('FROM web_sessions')).length,
     authCalls: () => calls.filter(c => c.statement.includes('FROM web_sessions')).length,
@@ -84,6 +91,20 @@ for (const concurrent of [false, true]) test(`round7 same character: 1 vs 4 view
     t.diagnostic(JSON.stringify({viewers: n, domainMysql: h.domainCalls(), authMysql: h.authCalls(), total: h.calls.length}));
   }
   assert.equal(counts[0], counts[1]);
+});
+
+test('W-HUNT-a: the session capability cache loads once per character at connect, shared by 1 or 4 viewers; pushes add no load', async () => {
+  for (const n of [1, 4]) {
+    const h = rig();
+    const accounts = await Promise.all(Array.from({length: n}, () => h.connect(7)));
+    await h.connect(8);
+    assert.deepEqual(h.capLoads, [7, 8]);
+    h.emit({type: 'full', cid: 7, epoch: 'e1', f: {owner: 'SERVER_AGENT', own: 'SERVER_AGENT', resident: true}});
+    h.emit({type: 'delta', cid: 7, epoch: 'e1', seq: 2, f: {own: 'RELEASING'}});
+    assert.notEqual(h.sessionCapabilities.read(accounts[0]).controller, 'SERVER_AGENT', 'the relay push reached the cache');
+    for (const a of accounts) await h.connect(7);
+    assert.deepEqual(h.capLoads, [7, 8], 'a reconnect of a known character reads nothing');
+  }
 });
 
 test('round7 different characters: one baseline per identity, repeated viewers add no domain SQL', async () => {

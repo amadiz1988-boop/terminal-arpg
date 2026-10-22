@@ -3,7 +3,7 @@
 // - 讀取只由 PA_RESULT wake 觸發：V2 每次 wake、每個角色最多 1 次 PK 查詢；V1 只讀 30 秒內的在途、每次 ≤256 列；
 //   查詢中又來的 wake 合併成最多再跑 1 次。0 人看、沒有在途就 0 讀取。沒有任何計時器、不輪詢。
 // - (status, reasonCode) 每變一次推一次，且同一指令的 outcomeRank 不下降才推（V1／V2 並行時舊狀態晚到不倒退）；QUEUED／ACCEPTED(NULL) 不推；分類只用 commandOutcome（規則 A1）。
-// - 收據白名單：只有「GET 本來就回收據」的 action 才帶；world_map_teleport 一律 null（TP fence marker）；
+// - 收據白名單：只有「GET 本來就回收據」的 action 才帶；world_map_teleport v1／town 一律 null（TP fence marker）；hunt 與 v2 farm 只帶路線鍵（W-HUNT-a）；
 //   Kafra 的 4 個陣列與 reconciliation 在 SQL 端用 JSON_REMOVE 拿掉，frame 用 rx 標明。
 // 前提：只有一個 dashboard process（PA_RESULT 是單埠 UDP，名單在記憶體）。
 import { commandOutcome, isTerminalOutcome, outcomeRank } from './dashboard/command-outcome.mjs';
@@ -23,6 +23,15 @@ export const STATIC_RECEIPT_ACTIONS = Object.freeze(['allocate_stat_point', 'all
   'service_job_change', 'service_shop_buy', 'service_shop_sell',
   'service_refine_item', 'service_card_synthesis', 'service_enter', ...Object.keys(RECEIPT_OMIT_KEYS), ...GACHA_ACTIONS,
   ...Object.keys(AUCTION_ACTIONS)]);
+// G8L-211 W-HUNT-a (P-ASYNC-5 §2.3, §6; control ruling 2): the go-farm route receipt. Key = action + kind + version: `hunt`, and
+// `world_map_teleport` intentVersion 2 kind 'farm' (v1 and town keep NULL: their result_json holds the TP fence marker). Only these
+// keys leave the DB; `stage` is not a receipt key, it is the command frame's own field (command.stage, the one film signal).
+export const JOURNEY_RECEIPT_KEYS = Object.freeze(['route', 'map', 'prevMap', 'cooldownUntil', 'nextMap']);
+const JOURNEY_RECEIPT_SQL = `(c.action='hunt' OR c.action='world_map_teleport' AND JSON_EXTRACT(c.payload,'$.intentVersion')=2 AND ` +
+  `JSON_UNQUOTE(JSON_EXTRACT(c.payload,'$.kind'))='farm')`;
+const JOURNEY_RECEIPT_OBJECT = `JSON_OBJECT(${[...JOURNEY_RECEIPT_KEYS, 'stage'].map((key) => `'${key}',JSON_EXTRACT(c.result_json,'$.${key}')`).join(',')})`;
+export const isJourneyReceiptRow = (row) => row?.action === 'hunt' || row?.action === 'world_map_teleport' &&
+  row.payload?.intentVersion === 2 && row.payload?.kind === 'farm';
 const COMMAND_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const ACTION_NAME = /^[a-z][a-z0-9_]{0,47}$/;
 const bytes = (value) => Buffer.byteLength(JSON.stringify(value));
@@ -36,7 +45,7 @@ export function commandViewSql({ ids, charId = null, accountId = null, receiptAc
   const omitted = Object.keys(RECEIPT_OMIT_KEYS);
   const plain = [...receiptActions].filter((action) => ACTION_NAME.test(action) && !omitted.includes(action));
   const receipt = `CASE WHEN c.action IN (${quoted(omitted)}) THEN JSON_REMOVE(c.result_json,${quoted(STORAGE_OMIT_KEYS.map((key) => `$.${key}`))})` +
-    ` WHEN c.action IN (${quoted(plain)}) THEN c.result_json ELSE NULL END`;
+    ` WHEN c.action IN (${quoted(plain)}) THEN c.result_json WHEN ${JOURNEY_RECEIPT_SQL} THEN ${JOURNEY_RECEIPT_OBJECT} ELSE NULL END`;
   const where = [`c.command_id IN (${quoted(safeIds)})`, charId !== null && `c.char_id=${Number(charId)}`,
     accountId !== null && `s.account_id=${Number(accountId)}`].filter(Boolean).join(' AND ');
   return `SELECT c.command_id,c.char_id,c.action,c.expected_revision,c.command_status,COALESCE(c.reason_code,''),` +
@@ -65,10 +74,17 @@ export function parseCommandViewRows(text) {
 // The `command` object of a t:"command" frame (§2.1); HTTP responses use the same object (§2.2). The receipt is the raw
 // result_json (no parser), null outside the whitelist or when it is not a JSON object. The JS omit repeats the SQL one.
 export function buildCommandView(row, rawResultJson, receiptActions = STATIC_RECEIPT_ACTIONS) {
-  const allowed = receiptActions instanceof Set ? receiptActions.has(row.action) : receiptActions.includes(row.action);
-  let receipt = null;
+  const journey = isJourneyReceiptRow(row);
+  const allowed = journey || (receiptActions instanceof Set ? receiptActions.has(row.action) : receiptActions.includes(row.action));
+  let receipt = null, stage = null;
   if (allowed && rawResultJson) {
     try { const value = JSON.parse(rawResultJson); if (value && typeof value === 'object' && !Array.isArray(value)) receipt = value; } catch {}
+  }
+  if (journey && receipt) { // the JS boundary repeats the SQL one (the first-acceptance view has no SELECT)
+    stage = receipt.stage === 'travel' ? 'travel' : null;
+    const kept = Object.fromEntries(JOURNEY_RECEIPT_KEYS.filter((key) => receipt[key] !== undefined && receipt[key] !== null)
+      .map((key) => [key, receipt[key]]));
+    receipt = Object.keys(kept).length ? kept : null;
   }
   const omit = receipt ? RECEIPT_OMIT_KEYS[row.action] : null;
   if (omit) for (const key of omit) delete receipt[key];
@@ -83,7 +99,7 @@ export function buildCommandView(row, rawResultJson, receiptActions = STATIC_REC
   }
   return { commandId: row.commandId, charId: row.charId, action: row.action, status: row.status, reasonCode: row.reasonCode,
     expectedRevision: row.expectedRevision, resultingRevision: row.resultingRevision, confirmedAt: row.confirmedAt, receipt,
-    ...(Number.isSafeInteger(row.seq) && row.seq > 0 ? { seq: row.seq } : {}),
+    ...(stage ? { stage } : {}), ...(Number.isSafeInteger(row.seq) && row.seq > 0 ? { seq: row.seq } : {}),
     ...(payload ? { payload } : {}), ...(omit ? { rx: [...omit] } : {}) };
 }
 
