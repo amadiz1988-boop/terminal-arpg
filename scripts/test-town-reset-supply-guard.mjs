@@ -86,6 +86,9 @@ function townHarness({ mapId = TOWN, phase = 'SUPPLY', supplyPhase, frames = sup
     ...recorders(['readCharacterControllerStatus', 'queueManualRainbowIntent'], log, {
       readCharacterControllerStatus: { available: true, controller: 'SERVER_AGENT', agentMode: 'AUTO_FARM', revision: 8 },
       queueManualRainbowIntent: { command: { commandId: 'teleport', status: 'QUEUED' } } }),
+    // W-HUNT-a: the route's SERVER_AGENT branch is the one admission (P-ASYNC-5 §4.3); recorded like the old coordinator.
+    commandRow: id => ({ id }),
+    commandAdmission: { admitCommandRow: async row => { log.push(`admitCommandRow:${row.id}`); return { command: { commandId: 'teleport', status: 'QUEUED' } }; } },
   });
   vm.runInContext(`${fn('refuseWhileSupplying')}
     async function route(url, request, response, account) { ${routeBlock}\n return null; }`, context);
@@ -143,7 +146,7 @@ test('World Tree hub return while supplying is not refused (user 12:05: it may i
     const h = townHarness({ mapId: HUB, phase, supplyPhase });
     const result = await h.run();
     assert.equal(result?.status, 202, `${phase}/${supplyPhase}`);
-    assert.deepEqual(h.log, ['readCharacterControllerStatus', 'queueManualRainbowIntent'], 'hub keeps its existing path');
+    assert.deepEqual(h.log, ['admitCommandRow:travel.town'], 'hub goes to the one admission (Native decides the interruption)');
   }
 });
 
@@ -151,7 +154,7 @@ test('regression: town outside supply, death supply and farm selection keep thei
   for (const [phase, supplyPhase] of [['AUTO_FARM'], ['IDLE'], ['AUTO_FARM', null], ['AUTO_FARM', 'DEATH_RETURN'], ['DEATH_TOWN_MAINTENANCE']]) {
     const h = townHarness({ phase, supplyPhase });
     assert.equal((await h.run())?.status, 202, `${phase}/${supplyPhase}`);
-    assert.deepEqual(h.log, ['readCharacterControllerStatus', 'queueManualRainbowIntent']);
+    assert.deepEqual(h.log, ['admitCommandRow:travel.town']);
   }
   // Farm selection (F102, P-ASYNC-5) and the shared queueManualRainbowIntent are untouched by this batch.
   assert.doesNotMatch(fn('queueManualRainbowIntent'), /refuseWhileSupplying/);
@@ -182,7 +185,8 @@ test('regression: reset outside supply keeps the existing path; input validation
 
 test('the server guard runs before any await, SQL or Stop in both entries', () => {
   const at = routeBlock.indexOf('refuseWhileSupplying(account, body.mapId)');
-  assert.ok(at > 0 && at < routeBlock.indexOf('readCharacterControllerStatus'), 'route: before the controller read');
+  assert.ok(at > 0 && at < routeBlock.indexOf('commandAdmission.admitCommandRow'), 'route: before the one admission');
+  assert.equal(routeBlock.includes('readCharacterControllerStatus'), false, 'W-HUNT-a: the route reads no controller');
   const reset = fn('queueCharacterReset');
   const guardAt = reset.indexOf('refuseWhileSupplying(account)');
   assert.ok(guardAt > 0 && guardAt < reset.indexOf('withStatCommandLock') && guardAt < reset.indexOf('await'), 'reset: before the lock');
