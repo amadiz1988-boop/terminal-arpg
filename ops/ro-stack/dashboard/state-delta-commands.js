@@ -180,9 +180,14 @@
         });
       }
     };
+    const observerIds = () => {
+      // Each event budgets eight IDs. Prefer unqueued originals; an overlapping event coalesces running IDs instead of rereading them.
+      const pending = bus.pending(8 + jobs.size, charId());
+      return pending.filter(id => !jobs.has(id)).concat(pending.filter(id => jobs.has(id))).slice(0, 8);
+    };
     const replay = (reconnect = false, fresh = false) => {
       if (lifecycle.signal.aborted) return 0;
-      const active = lifecycle, ids = bus.pending(8, charId());
+      const active = lifecycle, ids = observerIds();
       let recovery;
       try {recovery = root.CommandTracking.captureRecovery(charId());}
       catch {root.console?.warn('COMMAND_RECOVERY_READ_UNKNOWN'); return 0;}
@@ -195,7 +200,7 @@
         if (active !== lifecycle || active.signal.aborted || !recovery.isCurrent() || !rows) return;
         const merged = new Map(rows.map(row => [row.commandId, reconnect || fresh && row.restored]));
         // Observer recovery retains its eight-ID total cap; durable journal identities keep their own bounded drain.
-        for (const id of bus.pending(8, charId())) if (!merged.has(id)) merged.set(id, reconnect);
+        for (const id of observerIds()) if (!merged.has(id)) merged.set(id, reconnect);
         for (const [id, job] of jobs) if (!job.running && !merged.has(id)) jobs.delete(id);
         const claimed = new Set(rows.filter(row => row.claimed).map(row => row.commandId));
         for (const [id, eligible] of merged) if (!jobs.has(id)) jobs.set(id, {active, recovery: {...recovery, claimed: claimed.has(id)}, reconnect: eligible, running: false});
