@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
 import test from 'node:test';
 import vm from 'node:vm';
+import {expandNotifyCommand} from './lib/notify-command-fixture.mjs';
 import { PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { StateSseBroker } from '../ops/ro-stack/state-sse.mjs';
 import { FakeTransport, full, delta } from './g211-notify-fixtures.mjs';
@@ -184,5 +185,6 @@ test('r8 B-F3 gone then flag-off closes the stream without an API load', async (
 });
 test('r8 CI notify entry lists review8', () => {
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  pkg.scripts['test:g211-notify'] = expandNotifyCommand(pkg.scripts['test:g211-notify']);
   assert.ok(pkg.scripts['test:g211-notify'].split(/\s+/).includes('scripts/test-g211-review8.mjs'));
 });

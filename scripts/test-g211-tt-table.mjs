@@ -67,6 +67,17 @@ test('table: unique ids, frozen, every row complete, every row has examples (the
   assert.deepEqual(failures, [], lines(failures));
 });
 
+test('F052 handoff changes ownership only and keeps the skill setting fail closed', () => {
+  const row = COMMAND_TABLE.find(row => row.id === 'skill.automation');
+  assert.equal(row.owner, 'N-SKILLCFG');
+  assert.ok(OWNERS.includes(row.owner));
+  assert.equal(PACKAGE_DUE[row.owner].due, '2026-10-30');
+  assert.equal(row.until, '2026-11-06');
+  assert.equal(row.native, null);
+  assert.equal(row.status, 'legacy');
+  assert.equal(row.path, '/api/skill-automation');
+});
+
 test('table: rows of one route do not overlap (same method+path => distinct match values)', () => {
   const byRoute = Map.groupBy(COMMAND_TABLE, row => `${row.method} ${row.path}`);
   for (const [route, rows] of byRoute) {

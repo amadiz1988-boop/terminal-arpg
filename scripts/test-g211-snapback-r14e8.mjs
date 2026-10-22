@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import vm from 'node:vm';
+import {runClassicAppInContext} from './lib/classic-app-fixture.mjs';
 import {readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import * as observation from '../ops/ro-stack/web-observation.mjs';
@@ -47,11 +48,12 @@ test('A110 actual login/entry 503 starts zero retry timers or resends', async ()
       fetch: async () => {calls++; return new Response(JSON.stringify({code: 'DB_QUEUE_FULL'}),
         {status: 503, headers: {'content-type': 'application/json', 'retry-after': '1'}});}};
     context.connectionLock = D.createConnectionLock({...time});
-    const api = vm.runInNewContext(app.slice(app.indexOf('const api = async'),
-      app.indexOf('const characterBaseStatKeys')) + '; api', context);
+    const api = runClassicAppInContext(app.slice(app.indexOf('const api = async'),
+      app.indexOf('const characterBaseStatKeys')) + '; api', context, app);
     const result = api(url, {method}).catch(e => e.status);
     await settle();
-    assert.equal(calls, 1); assert.equal(time.pending.size, 0); assert.equal(time.armed.length, 0);
+    assert.equal(calls, 1); assert.equal(time.pending.size, 0, 'the completed HTTP deadline is released');
+    assert.deepEqual(time.armed, [12000], 'exactly the required HTTP deadline, never a retry timer');
     assert.equal(await result, 503);
     await time.tick(120000); assert.equal(calls, 1);
   }

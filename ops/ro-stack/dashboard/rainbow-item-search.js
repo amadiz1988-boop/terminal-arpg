@@ -66,17 +66,23 @@
   }
   // One fetch per page; api.index holds the loaded index so redraws stay synchronous.
   let loading = null;
-  const fetchJson = (fetcher, url) => fetcher(url).then(response => {
+  const fetchJson = async (fetcher, url, signal) => {
+    const response = await fetcher(url, {signal});
+    signal.throwIfAborted();
     if (!response.ok) throw Error(`RAINBOW_ITEM_INDEX_${response.status}`);
     return url === GZIP_URL
       ? new Response(response.body.pipeThrough(new root.DecompressionStream('gzip'))).json()
       : response.json();
-  });
-  const load = (fetcher = root.fetch?.bind(root)) => loading ||= (typeof root.DecompressionStream === 'function'
-    ? fetchJson(fetcher, GZIP_URL).catch(() => fetchJson(fetcher, INDEX_URL))
-    : fetchJson(fetcher, INDEX_URL))
-    .then(index => (api.index = index))
-    .catch(error => { loading = null; throw error; });
+  };
+  const load = (fetcher = root.fetch?.bind(root)) => loading ||= root.CommandTracking.boundedAsset(async signal => {
+    let index;
+    if (typeof root.DecompressionStream === 'function') {
+      try {index = await fetchJson(fetcher, GZIP_URL, signal);}
+      catch (error) {signal.throwIfAborted(); index = await fetchJson(fetcher, INDEX_URL, signal);}
+    } else index = await fetchJson(fetcher, INDEX_URL, signal);
+    signal.throwIfAborted();
+    return api.index = index;
+  }).catch(error => { loading = null; throw error; });
   // Open maps = farm destinations the Rainbow Bridge offers (server projection destinationList
   // wild = NORMAL_FIELD, caves = NORMAL_DUNGEON, incl. MVP maps) minus RainbowWorldMap.hidden;
   // closed maps are not shown.
@@ -131,20 +137,23 @@
     if (hits.length > shown.length)
       list.append(el('p', `另有 ${hits.length - shown.length} 項道具符合，請輸入更精確的關鍵字`, 'rainbow-item-note'));
   }
-  // current() returns the live query so a late index load never draws a stale search.
+  // A query may return to the same text after its original window has departed.
+  const mounts = new WeakMap();
   function mount({list, query, data, current = () => query, select}) {
+    const ticket = {}; mounts.set(list, ticket);
+    const active = () => mounts.get(list) === ticket && list.isConnected !== false && list.dataset.mode === 'items' && current() === query;
     list.dataset.mode = 'items';
     if (api.index) { draw(list, api.index, query, data, select); return; }
     list.replaceChildren(el('p', '正在載入掉落資料…', 'rainbow-item-note'));
-    load().then(index => { if (current() === query) draw(list, index, query, data, select); },
-      () => { if (current() === query) list.replaceChildren(el('p', '掉落資料載入失敗，請稍後再試', 'rainbow-item-note')); });
+    load().then(index => { if (active()) draw(list, index, query, data, select); },
+      () => { if (active()) list.replaceChildren(el('p', '掉落資料載入失敗，請稍後再試', 'rainbow-item-note')); });
   }
   // app.js renderWorldMapDestinationList hook: a non-empty search box shows item results
   // (true) and the tab list stays the map browser otherwise (false). An item result keeps
   // its results behind the map detail, since selectWorldMap only redraws an empty box.
   function mountQuery(list, input, data, select) {
     input.onfocus = () => { void load().catch(() => {}); };
-    if (!input.value.trim()) { delete list.dataset.mode; return false; }
+    if (!input.value.trim()) { mounts.delete(list); delete list.dataset.mode; return false; }
     mount({list, query: input.value, data, current: () => input.value, select});
     return true;
   }

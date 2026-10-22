@@ -11,6 +11,10 @@ import { KafraController, itemLabel, reasons } from '../ops/ro-stack/dashboard/k
 import * as kafraUI from '../ops/ro-stack/dashboard/kafra-ui.mjs';
 import { snapshot, commandId, syntheticTransfer } from './kafra-test-data.mjs';
 import { isKafraAction } from '../ops/ro-stack/dashboard/kafra-contract.mjs';
+import { createCommandGate, commandWriteGrant } from '../ops/ro-stack/command-gate.mjs';
+import { enqueueCommand } from '../ops/ro-stack/command-queue-writer.mjs';
+import { activeRequestIntent } from '../ops/ro-stack/command-request-intent.mjs';
+import { buildCommandView, createCommandResultPush, commandViewSql } from '../ops/ro-stack/command-result-push.mjs';
 const store = () => { const m = new Map(); return { getItem: k => m.get(k), setItem: (k,v) => m.set(k,v), removeItem: k => m.delete(k) }; };
 function intent(s, op = 'DEPOSIT') { return kafraCommandPayload(s, (op === 'DEPOSIT' ? s.inventory : s.storage)[1], op, 2, commandId); }
 test('Kafra surface preserves terminal transaction details over snapshot availability reasons', () => {
@@ -117,29 +121,32 @@ test('pending commands skip redundant projections with equal virtual request cos
         update: state => events.push({ state, atMs: virtualMs }),
         request: async (path, options) => {
           virtualMs += requestCostMs;
-          if (options?.method === 'POST') { posts++; requests.push('POST'); return {}; }
+          if (options?.method === 'POST') {
+            posts++; requests.push('POST');
+            setImmediate(()=>{
+              requests.push('ACCEPTED');results.deliver({command:{commandId,charId:s.charId,action:p.action,status:'ACCEPTED'}});
+              setImmediate(()=>{requests.push('CONFIRMED');results.deliver({command:{commandId,charId:s.charId,action:p.action,status:'CONFIRMED',resultingRevision:receipt.resultingRevision,receipt}});});
+            });
+            return {command:{commandId,charId:s.charId,action:p.action,status:'QUEUED'}};
+          }
           if (path === '/api/kafra') {
             projectionReads++; requests.push('READBACK');
-            assert.equal(commandReads, 1, 'projection follows pushed confirmation, not more GETs');
+            assert.equal(commandReads, 0, 'projection follows pushed confirmation without a command GET');
             return after;
           }
-          commandReads++;assert.equal(commandReads,1,'only one explicit command read');requests.push('QUEUED');
-          setImmediate(()=>{
-            requests.push('ACCEPTED');results.deliver({command:{commandId,charId:s.charId,action:p.action,status:'ACCEPTED'}});
-            setImmediate(()=>{requests.push('CONFIRMED');results.deliver({command:{commandId,charId:s.charId,action:p.action,status:'CONFIRMED',resultingRevision:receipt.resultingRevision,receipt}});});
-          });
-          return {command:{commandId,charId:s.charId,action:p.action,status:'QUEUED'}};
+          commandReads++;
+          assert.fail(`unexpected command read: ${path}`);
         } });
       c.snapshot = s;
       const row = (operation === 'DEPOSIT' ? s.inventory : s.storage)[1];
       const calls = await Promise.all(Array.from({ length: rapidClicks }, () => c.submit(row, operation, 2)));
       assert.equal(calls.filter(Boolean).length, 1);
-      assert.equal(posts, 1); assert.equal(commandReads, 1); assert.equal(projectionReads, 1);
-      assert.deepEqual(requests, ['POST', 'QUEUED', 'ACCEPTED', 'CONFIRMED', 'READBACK']);
+      assert.equal(posts, 1); assert.equal(commandReads, 0); assert.equal(projectionReads, 1);
+      assert.deepEqual(requests, ['POST', 'ACCEPTED', 'CONFIRMED', 'READBACK']);
       assert.deepEqual(waits, []); // v0.4.1/connection rules: push only, no timed reads
       assert.equal(events.find(e => e.state === 'SUBMITTING').atMs, 0);
-      assert.equal(virtualMs, 600);
-      assert.equal(baselineRequests * requestCostMs + baselineWaitMs - virtualMs, 2800);
+      assert.equal(virtualMs, 400);
+      assert.equal(baselineRequests * requestCostMs + baselineWaitMs - virtualMs, 3000);
       assert.equal(c.state, 'CONFIRMED'); assert.equal(c.pending, null); assert.equal(c.snapshot, after);
     });
   }
@@ -217,31 +224,49 @@ test('actual enqueue function binds owner, deduplicates before stale-readback ch
   const core = source.slice(coreStart, source.indexOf('\n}', coreStart) + 2);
   assert.ok(coreStart >= 0);
   const s = snapshot(), p = intent(s); let row = null, reads = 0, inserts = 0;
-  class HttpError extends Error { constructor(status, message) { super(message); this.status = status; } }
+  const errorStart = source.indexOf('class HttpError extends Error {');
+  const errorClass = source.slice(errorStart, source.indexOf('\nconst serviceEntryAdmission', errorStart));
   const insertStart=source.indexOf('function buildAgentCommandInsertSql(');
   const insert=source.slice(insertStart,source.indexOf('\n}',insertStart)+2);
-  const enqueue = runInNewContext(`${core}\n${insert}\n(${body})`, { Number, String, JSON, Set, HttpError,
+  const viewStart = source.indexOf('async function getOwnershipCommandView(');
+  const view = source.slice(viewStart, insertStart);
+  const sql = async query => {
+    if (query.startsWith('SELECT c.command_id,c.char_id')) {
+      assert.ok(query.includes(`c.command_id IN ('${commandId}')`));
+      const privateView = query.includes('c.payload_hash,s.account_id');
+      assert.equal(query, privateView ? commandViewSql({ids: [commandId], admission: true}) : commandViewSql({ids: [commandId], charId: 7, accountId: 8}));
+      if (privateView) assert.match(query, /LIMIT 1;/);
+      else assert.match(query, /c.char_id=7 AND s.account_id=8;/);
+      return row ? [commandId, 7, p.action, 20, row.command.status, '', '', '', '', 17, '', ...(privateView ? [row.hash, 8] : [])].join('\t') : '';
+    }
+    if (query.startsWith('INSERT IGNORE')) {
+      assert.match(query, /'QUEUED',CURRENT_TIMESTAMP\(3\)\); SELECT ROW_COUNT\(\), LAST_INSERT_ID\(\);$/);
+      const hash = query.match(/','([0-9a-f]{64})',20,'QUEUED'/)?.[1]; assert.ok(hash);
+      if (row) return '0\t17';
+      inserts++;
+      row = { hash, command: { commandId, action: p.action, expectedRevision: 20, status: 'QUEUED' } }; return '1\t17';
+    }
+    throw new Error(query);
+  };
+  const broker = {expectWake(){}};
+  const push = createCommandResultPush({sql, broker});
+  const rawEnqueue = runInNewContext(`${errorClass}\n${core}\n${view}\n${insert}\nconst STATE_REVISION = Symbol('push-mirror.revision');\n(${body})`, {
+    Number, String, JSON, Set, activeRequestIntent, commandWriteGrant, enqueueCommand, buildCommandView,
     isGachaAction:()=>false,AUCTION_ACTIONS:{},CHAT_ACTIONS:new Set(),EMOTION_ACTIONS:new Set(),VOICE_ACTION:'voice_message',
-    commandResultPush:{register(){},unregister(){}},stateSseBroker:{expectWake(){}},notifyPersistentAgentCommand(){},
+    commandResultPush:push,stateSseBroker:broker,notifyPersistentAgentCommand(){},
     farmOperations: { assertCurrent() {}, recordActivation() { throw new Error('unexpected farm activation'); } },
     ownershipActions: new Set(['service_storage_deposit','service_storage_withdraw']), rolloutGatedActions: new Set(),
     runtimeMode: 'isolated-test', isKafraAction, normalizeKafraPayload, validateKafraSelection, createHash, randomUUID,
     commandIdPattern: /^[0-9a-f-]{36}$/i, escapeSql: v => v.replaceAll("'", "''"),
-    recordRolloutEvent: async () => {}, readKafraSnapshot: async () => { reads++; return s; },
-    getOwnershipCommandView: async () => row.command,
-    sql: async query => {
-      if (query.startsWith('SELECT c.payload_hash')) return row?.hash || '';
-      if (query.startsWith('INSERT IGNORE')) {
-        inserts++; const hash = query.match(/','([0-9a-f]{64})',20,'QUEUED'/)?.[1]; assert.ok(hash);
-        row = { hash, command: { commandId, action: p.action, expectedRevision: 20, status: 'QUEUED' } }; return '';
-      }
-      if (query.startsWith('SELECT payload_hash')) return row.hash;
-      throw new Error(query);
-    } });
+    recordRolloutEvent: async () => {}, readKafraSnapshot: async () => { reads++; return s; }, sql,
+  });
+  const gate = createCommandGate({mode: 'enforce'});
+  const enqueue = (actor, charId, payload) => gate.dispatch({method: 'POST', path: `/api/ro/agents/${charId}/ownership/commands`, body: payload},
+    () => rawEnqueue(actor, charId, payload));
   const owner = { characterId: 7, accountId: 8 };
   await assert.rejects(enqueue({ ...owner, characterId: 9 }, 7, p), /ownership_conflict/);
   await assert.rejects(enqueue(owner, 7, { ...p, commandId: undefined }), /invalid_command_id/);
-  await enqueue(owner, 7, p); assert.equal(inserts, 1); assert.equal(reads, 1);
+  const queued = await enqueue(owner, 7, p); assert.equal(queued.seq, 17); assert.equal(inserts, 1); assert.equal(reads, 1);
   s.storageGeneration++; row.command.status = 'CONFIRMED';
   assert.equal((await enqueue(owner, 7, p)).status, 'CONFIRMED');
   assert.equal((await enqueue(owner, 7, { ...p,

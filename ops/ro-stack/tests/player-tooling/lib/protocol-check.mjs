@@ -101,7 +101,7 @@ export async function runProtocolDefinition({ action, definition, sourceText, ad
       } });
     };
     const client = createHeadlessClient(sourceText, { fetch, bindings: definition.bindings,
-      declarations: definition.declarations });
+      declarations: definition.declarations, settleFunctions: definition.settleFunctions });
     const execute = async () => {
       mark('client_send');
       let result;
@@ -133,6 +133,7 @@ export async function runProtocolDefinition({ action, definition, sourceText, ad
         result = await client.event(action.callbackSource, definition.inputEvent ?? {});
         if (definition.expectedRequest && !received) throw new Error('SERVER_DID_NOT_RECEIVE');
       } else throw new Error('INTERACTION_REQUIRES_CLIENT_LOGIC_SCENARIO');
+      await client.settle();
       stage = 'client_parse';
       for (const response of responses) {
         if (response.expected == null) throw new Error('RESPONSE_ASSERTION_REQUIRED');

@@ -8,7 +8,14 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {runInNewContext} from 'node:vm';
 
-assert.ok(freemem() >= 6.4 * 2 ** 30, 'STOP: available memory below 6.4 GiB');
+function assertMemoryFloor() {
+  const hour = Number(new Intl.DateTimeFormat('en-GB', {timeZone: 'Asia/Taipei', hour: 'numeric', hourCycle: 'h23'}).format(new Date()));
+  let away = false;
+  try {away = Number(readFileSync('E:/codex-task-data/USER-AWAY.txt', 'utf8').split(/\r?\n/)[0]) > Date.now() / 1000;} catch {}
+  const floor = hour >= 18 && !away ? 6.4 : 3;
+  assert.ok(freemem() >= floor * 2 ** 30, `STOP: available memory below ${floor} GiB`);
+}
+assertMemoryFloor();
 const dashboard = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const previewURL = new URL('poc/gacha-v1/preview-server.mjs', dashboard);
 const commandId = '423e4567-e89b-42d3-a456-426614174000';
@@ -26,7 +33,7 @@ const {connectServicePush} = await import(new URL('service-push.mjs', dashboard)
 hook.deregister();
 
 function harness(t, {readCommand = async () => null} = {}) {
-  assert.ok(freemem() >= 6.4 * 2 ** 30, 'STOP: available memory below 6.4 GiB');
+  assertMemoryFloor();
   const timers = new Map(), reads = [], streams = [], bus = globalThis.StateDelta.createCommandBus();
   globalThis.StateDelta.commands = bus;
   const abort = new AbortController();

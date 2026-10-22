@@ -7,6 +7,9 @@ import * as kafra from '../ops/ro-stack/dashboard/kafra-ui.mjs';
 import {serviceEntryMessage} from '../ops/ro-stack/dashboard/service-entry-messages.mjs';
 import {kafraCommandPayload, validateKafraSelection, kafraSnapshot, normalizeKafraPayload, isKafraAction} from '../ops/ro-stack/dashboard/kafra-contract.mjs';
 import {snapshot, commandId} from './kafra-test-data.mjs';
+import {createCommandResultPush, commandViewSql} from '../ops/ro-stack/command-result-push.mjs';
+import {createCommandGate} from '../ops/ro-stack/command-gate.mjs';
+import {activeRequestIntent, requestIntent, withRequestIntent} from '../ops/ro-stack/command-request-intent.mjs';
 
 const context = {setTimeout, clearTimeout}; context.globalThis = context;
 runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), context);
@@ -255,7 +258,7 @@ test('fix2 R2 stale rows cannot leak into another character after an unavailable
     const submitted = h.c.submit(h.before.inventory[1], 'DEPOSIT'); await flush(); await h.push('REJECTED', 'STALE_STORAGE_GENERATION'); await submitted;
     const other = {accountId: 9, charId: 99, consistent: false, available: false, reason: 'KAFRA_READBACK_STALE'};
     h.c.request = async (path, options) => { h.calls.push([path, options?.method || 'GET']); return other; };
-    manualCheck(ui).handlers.click(); await flush();
+    assertNeedsCheck(ui).handlers.click(); await flush();
     assert.equal(h.c.snapshot, other); assert.equal(h.c.staleSnapshot, null);
     assert.equal(transfers(ui).length, 0); assertNeedsCheck(ui);
     assert.deepEqual(h.calls.map(([, method]) => method), ['POST', 'GET']);
@@ -428,19 +431,29 @@ for (const mode of ['live-not-fresh', 'read-error']) {
       const recovered = kafraSnapshot(input), unavailable = kafraSnapshot({...input, live: {...input.live, fresh: false}});
       assert.equal(recovered.available, true); assert.equal(recovered.consistent, true); assert.equal(unavailable.consistent, false);
       let reads = 0, duplicates = 0;
+      const sql = async text => {
+        assert.equal(text, commandViewSql({ids: [commandId], admission: true}));
+        duplicates++; return '';
+      };
+      const commandResultPush = createCommandResultPush({sql, broker: {expectWake() {}}});
+      const gate = createCommandGate({mode: 'enforce'});
       const admission = runInNewContext(admissionSource + ';queueOwnershipCommand', {
         farmOperations: {assertCurrent() {}}, ownershipActions: new Set(['service_storage_deposit', 'service_storage_withdraw']),
         rolloutGatedActions: new Set(), STATE_REVISION: Symbol('fixture'), commandIdPattern: /^[0-9a-f-]{36}$/,
         isGachaAction: () => false, AUCTION_ACTIONS: {}, CHAT_ACTIONS: new Set(), EMOTION_ACTIONS: new Set(), VOICE_ACTION: 'voice_message',
         isKafraAction, normalizeKafraPayload, validateKafraSelection, HttpError: FixtureHttpError,
-        activeRequestIntent: () => ({hash: 'fixture-idempotent-hash', resend: false}), escapeSql: value => value,
-        sql: async text => { assert.match(text, /^SELECT c\.payload_hash/); duplicates++; return ''; },
+        activeRequestIntent, commandResultPush, escapeSql: value => value, sql,
         readKafraSnapshot: async () => { reads++; if (mode === 'read-error') throw Error('temporary projection read failure'); return unavailable; },
       });
       h.c.request = async (path, options) => {
         h.calls.push([path, options?.method || 'GET']);
         if (options?.method !== 'POST') return structuredClone(recovered);
-        try { await admission({accountId: 8, characterId: 7}, 7, JSON.parse(options.body)); }
+        try {
+          const body = JSON.parse(options.body);
+          const actor = {accountId: 8, characterId: 7};
+          await withRequestIntent(requestIntent(actor, body, 'ownership'), () =>
+            gate.dispatch({method: 'POST', path, body}, () => admission(actor, 7, body)));
+        }
         catch (error) { assert.equal(error.status, 409); assert.equal(error.code, 'KAFRA_SELECTION_STALE'); throw error; }
         assert.fail('the production admission must refuse before enqueue');
       };

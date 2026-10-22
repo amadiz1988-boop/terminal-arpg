@@ -302,7 +302,7 @@ async function refreshEntry(scope = captureLiveScope(), {fresh = false} = {}) {
     readbackFailed = false;
     if (!olderEntry(next)) liveEntry = next;
     gachaHub.adopt(liveEntry);
-    if (!servicePush) servicePush = connectServicePush({characterId: liveEntry.charId,
+    if (!servicePush) servicePush = connectServicePush({characterId: liveEntry.charId, accountId: liveEntry.accountId,
       onLock: ({locked}) => {$('#win').inert = locked;},
       onTaken: () => abortLiveScope(),
       onPosition: ({map}) => gachaHub.pushed(map),
@@ -344,7 +344,7 @@ async function settleLive(command, {scope = captureLiveScope(), late = false} = 
   if (client.closeUnknown(command)) { wallet(); return COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED; }
   const draw = command?.receipt?.operation === 'GACHA_DRAW';
   if (!client.settle(command, liveEntry.accountId, draw ? liveEntry.native : redeemSnapshot, {terminalOnly: late})) return '原指令仍待收據與權威資料確認，可按「查詢原指令」';
-  if (command.status !== 'CONFIRMED') return '伺服器拒絕交易：' + globalThis.StateDelta.automationReasonText(command.reasonCode || command.receipt.reason);
+  if (command.status !== 'CONFIRMED') return '伺服器拒絕交易：' + globalThis.StateDelta.automationReasonText(command.reasonCode || command.receipt?.reason);
   if (!draw) return '兌換完成，轉蛋貨幣 +' + command.receipt.currencyDelta;
   wallet();
   if (late) return '抽卡完成，請以目前背包與餘額為準';

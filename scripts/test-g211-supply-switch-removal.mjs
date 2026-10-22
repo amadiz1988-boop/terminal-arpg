@@ -278,11 +278,14 @@ test('舊補給循環表單設定 applySupplyCycleSettings 不再寫 supply.enab
 
 // ---- Hunt Settings UI: the real module in a fake DOM ----
 async function mountHuntSettings(config, capabilities, execution = {}) {
-  const sheetHost = { className: '', innerHTML: '', addEventListener() {}, querySelectorAll: () => [] };
+  const sheetHost = { className: '', innerHTML: '', addEventListener() {}, remove() {}, querySelectorAll: () => [] };
+  const windowEvents = new EventTarget();
   globalThis.window = globalThis;
+  globalThis.addEventListener = windowEvents.addEventListener.bind(windowEvents);
+  globalThis.removeEventListener = windowEvents.removeEventListener.bind(windowEvents);
   globalThis.document = { createElement: () => sheetHost, body: { append() {} } };
   globalThis.fetch = async () => ({ ok: false });
-  globalThis.dispatchEvent = () => true;
+  globalThis.dispatchEvent = windowEvents.dispatchEvent.bind(windowEvents);
   const handlers = {};
   const root = { innerHTML: '', dataset: {}, addEventListener: (type, handler) => { handlers[type] = handler; },
     querySelectorAll: () => [], querySelector: () => null };
@@ -293,6 +296,7 @@ async function mountHuntSettings(config, capabilities, execution = {}) {
   });
   // The player opens the supply tab (a real click on the tab button, routed through the module's own handler).
   handlers.click({ target: { matches: () => false, closest: () => ({ dataset: { tab: 'supply' }, disabled: false }) } });
+  globalThis.dispatchEvent(new Event('pagehide'));
   return root.innerHTML;
 }
 

@@ -6,6 +6,8 @@ import { readFileSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
 import test from 'node:test';
 import vm from 'node:vm';
+import {runClassicAppInContext} from './lib/classic-app-fixture.mjs';
+import {expandNotifyCommand} from './lib/notify-command-fixture.mjs';
 import { PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { StateSseBroker } from '../ops/ro-stack/state-sse.mjs';
 import { FakeTransport, full, delta } from './g211-notify-fixtures.mjs';
@@ -52,7 +54,7 @@ function appFixture() {
 }
 
 const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
-function load(c, start, end) { vm.runInContext(app.slice(app.indexOf(start), app.indexOf(end, app.indexOf(start) + start.length)), c); }
+function load(c, start, end) { runClassicAppInContext(app.slice(app.indexOf(start), app.indexOf(end, app.indexOf(start) + start.length)), c, app); }
 function controlFixture() {
   const h = appFixture(), c = h.c, timers = new Set(), streams = [];
   const element = () => ({classList:{contains:()=>false,toggle(){}},focus(){},addEventListener(){}});
@@ -143,7 +145,7 @@ for(const competitor of [true,false])test('r7 B-F1 Native full resume preserves 
 });
 test('r7 B-F2 notify CI entry includes review6 and review7 and preserves polling guard',()=>{
   const pkg=JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8'));
-  const command=pkg.scripts['test:g211-notify'];
+  const command=expandNotifyCommand(pkg.scripts['test:g211-notify']);
   for(const file of ['scripts/test-g211-review6.mjs','scripts/test-g211-review7.mjs'])assert.ok(command.split(/\s+/).includes(file),file);
   assert.match(command,/&& node scripts\/check-no-state-polling\.mjs/);
   const ci=readFileSync(new URL('../.github/workflows/ci.yml',import.meta.url),'utf8');

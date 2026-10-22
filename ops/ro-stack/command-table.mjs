@@ -29,6 +29,9 @@
 //   a route shared by several actions; the row's own `flow` stays the action's F (the table is where per-action F lives).
 // The Native action names of a row: [] for a web row (or a dead route with none), else the one name or the family list.
 export const nativeActionsOf = row => (Array.isArray(row.native) ? [...row.native] : row.native ? [row.native] : []);
+// I-54 closes delivery, not gameplay: its only write is an already-terminal tombstone, never a Native queue entry.
+export const writeActionsOf = row => row.protocol === 'abandon' ? ['abandon'] : nativeActionsOf(row);
+export const isAbandonIntent = (path, body) => body?.action === 'abandon' && /^\/api\/ro\/agents\/\d+\/ownership\/commands$/.test(path);
 
 export const LEGACY_REASONS = Object.freeze(['waits-native', 'reads-world', 'not-gated', 'no-native-result', 'stop-first-in-web',
   'no-reason-text', 'not-in-commandRoutes']);
@@ -41,7 +44,7 @@ const OWNERSHIP = '/api/ro/agents/:id/ownership/commands';
 // Pack due dates: MASTER-PLAN §5.2 (B) column, 2026 (D13=C makes them an order, CI needs a date). Only moves earlier; a delay is
 // `{ due, extendedBy: '<DECISIONS card>' }`, once per pack.
 export const PACKAGE_DUE = Object.freeze(Object.fromEntries(Object.entries({
-  'TT-N': '2026-10-29', 'W2-F': '2026-10-30', 'W-ADMIT': '2026-10-30', 'N-RESULT': '2026-11-02', 'W-HUNT': '2026-11-03', RETIRE: '2026-11-03',
+  'TT-N': '2026-10-29', 'W2-F': '2026-10-30', 'N-SKILLCFG': '2026-10-30', 'W-ADMIT': '2026-10-30', 'N-RESULT': '2026-11-02', 'W-HUNT': '2026-11-03', RETIRE: '2026-11-03',
   'W-GATE': '2026-11-06', J2: '2026-11-10', 'W-RESULT': '2026-11-10', 'W-RESULT-a': '2026-11-10', 'N-PREFIX': '2026-11-12', 'W6-B': '2026-11-13',
   J1: '2026-11-17', J3: '2026-11-17', J4: '2026-11-27',
 }).map(([pack, due]) => [pack, Object.freeze({ due })])));
@@ -74,6 +77,10 @@ const row = (id, method, path, match, kind, native, flow, owner, until, legacy, 
 };
 
 export const COMMAND_TABLE = Object.freeze([
+  Object.freeze({id: 'command.abandon', method: 'POST', path: OWNERSHIP, match: Object.freeze({action: 'abandon'}),
+    kind: 'web', native: null, protocol: 'abandon', entry: Object.freeze({gate: true}), stopFarm: false,
+    cells: Object.freeze([]), reasons: Object.freeze([]), replaces: Object.freeze([]), routeSet: false,
+    flow: 'F179', registryFlow: 'F105', owner: 'W2-F', status: 'wired', film: null, filmFollow: null}),
   row('item.use', 'POST', '/api/item-action', { action: 'use' }, 'native', 'use_item', 'F030', 'J1', '11-17', [W, G, N, S], { stopFarm: 'only-602', cells: ['inv', 'invTotal', 'weight'] }),
   row('item.equip', 'POST', '/api/item-action', { action: 'equip' }, 'native', 'equip_item', 'F031', 'J1', '11-17', [G, N], { cells: ['inv', 'equip', 'derivedStats'], registryFlow: 'F030' }),
   row('item.unequip', 'POST', '/api/item-action', { action: 'unequip' }, 'native', 'unequip_item', 'F032', 'J1', '11-17', [G, N], { cells: ['inv', 'equip', 'derivedStats'], registryFlow: 'F030' }),
@@ -82,7 +89,7 @@ export const COMMAND_TABLE = Object.freeze([
   row('social.emotion', 'POST', '/api/social', { action: 'emotion' }, 'native', 'social_emotion', 'F063', 'J3', '11-17', [G, N], { registryFlow: 'F061' }),
   row('stat.allocate', 'POST', '/api/status-point', null, 'native', 'allocate_stat_point', 'F040', 'J1', '11-17', [G, N], { cells: ['stat', 'statusPoint'] }),
   row('skill.allocate', 'POST', '/api/skill-point', null, 'native', 'allocate_skill_point', 'F050', 'J1', '11-17', [G, N], { cells: ['skillPoints', 'skills'] }),
-  row('skill.automation', 'POST', '/api/skill-automation', null, 'web', null, 'F052', 'W2-F', '11-06', [R, G]),
+  row('skill.automation', 'POST', '/api/skill-automation', null, 'web', null, 'F052', 'N-SKILLCFG', '11-06', [R, G]),
   row('supply.cycle', 'POST', '/api/supply-cycle', null, 'native', 'configure_supply_policy', 'F108', 'J3', '11-17', [G, N], { cells: ['supplyRules', 'supplyForm'] }),
   row('hunt.target', 'POST', '/api/grind-target', null, 'native', 'world_map_teleport', 'F102', 'W-HUNT', '11-06', [G, N], { ...HUNT, cells: ['grind'] }),
   row('travel.town', 'POST', '/api/world-map-teleport', null, 'native', 'world_map_teleport', 'F101', 'W-HUNT', '11-06', [G, N], { ...HUNT, cells: ['location', 'minimap'] }),
@@ -142,6 +149,7 @@ export const commandRoutePatterns = Object.freeze([/^\/api\/ro\/agents\/\d+\/own
 export function ownershipActionsFrom({ AUCTION_ACTIONS, CHAT_ACTIONS, VOICE_ACTION }) {
   return Object.freeze([
     ...Object.keys(AUCTION_ACTIONS),
+    'abandon', // Web transport terminal; queueOwnershipCommand handles it before Native admission.
     'claim_agent', 'release_agent', 'start_farm', 'start_navigation', 'prepare_farm_switch', 'configure_supply_policy',
     'resume_paid_farm_switch', 'world_map_teleport', 'set_saved_town', 'equip_item', 'unequip_item', 'allocate_stat_point',
     'allocate_skill_point', 'reset_character_stat', 'reset_character_skill', 'use_item', 'card_insert', 'talk_to_npc',

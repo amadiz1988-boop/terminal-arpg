@@ -1,6 +1,8 @@
 // IDs and request encoders come from discovery; scenarios describe the expected
 // authority and client state. No Web version or fixed character slots are used.
 import { randomUUID } from 'node:crypto';
+export const classicCommandDeclarations = ['appCommandScope', 'resetAppCommandScope', 'statCommandQueue',
+  'skillCommandProjections', 'itemCommandObservers', 'pendingItemCommands', 'optimisticItemActions', 'settleStatIntent'];
 export function commonActionDefinitions(inventory, { mutation, stateBindings, stateDeclarations, stateAfter }) {
   const definitions = [];
   const syntheticPassword = randomUUID();
@@ -12,6 +14,7 @@ export function commonActionDefinitions(inventory, { mutation, stateBindings, st
   const entry = (action, callback = null) => ({ actionId: action.id, sourceHash: action.sourceHash,
     status: 'READY', name: callback ? '登入表單及session角色讀回' : 'session與健康讀回及角色選擇', group: 'login',
     declarations: ['enter', 'readLoginHealth', 'show', 'hydrateCharacterSelectionEquipment', 'paintLoginServerStatus'],
+    settleFunctions: ['hydrateCharacterSelectionEquipment'],
     bindings: { authenticated: false, accountCredentials: {}, characterAutonomyEligible: false, characterReleaseUsed: false,
       gameEntryBootstrap: null, characterShowcase: { equipment: [] }, jobNames: { 0: '初心者' }, releaseReauthVerified: false,
       window: {}, sessionStorage: { getItem: () => null }, latencyTrace: null,
@@ -147,8 +150,9 @@ export function commonActionDefinitions(inventory, { mutation, stateBindings, st
       }
     }
     if (action.owner === 'refreshOnce') definitions.push(fullStateRequest(action, '角色完整狀態讀回'));
-    if (action.owner === 'loadGameEntryLeanState') definitions.push(stateRequest(action, '進入遊戲狀態讀回',
-      { ObservationInterest: { COMBAT_PAGE: 'COMBAT_PAGE' }, latencyTrace: null }));
+    if (action.owner === 'loadGameEntryLeanState') definitions.push({
+      ...stateRequest(action, '進入遊戲狀態讀回', { ObservationInterest: { COMBAT_PAGE: 'COMBAT_PAGE' }, latencyTrace: null }),
+      initialize: 'const intent = captureClassicAccountScope()' });
     if (['/api/world-map-teleport', '/api/grind-target'].includes(action.endpoint)) {
       const mapId = action.endpoint === '/api/grind-target' ? 'prt_fild08' : 'prontera';
       const requestId = stateBindings().fixedReturns['crypto.randomUUID'];
@@ -175,6 +179,8 @@ export function commonActionDefinitions(inventory, { mutation, stateBindings, st
       const d = mutation(action, '隊伍頻道聊天訊號及讀回',
         { action: 'chat', channel: 'party', message: 'fixture', commandId: '12345678-1234-4123-8123-123456789012' },
         { channel: 'party', message: 'fixture', commandId: '12345678-1234-4123-8123-123456789012', definition: {} });
+      d.declarations = [...d.declarations, ...classicCommandDeclarations];
+      d.initialize = 'const scope = appCommandScope(Number(lastState.character.charId))';
       definitions.push(d);
     }
     if (action.owner === 'waitForWorldMapAuthority') {
@@ -196,8 +202,9 @@ export function commonActionDefinitions(inventory, { mutation, stateBindings, st
       const response = { maps: [{ map: 'prt_fild08', farmSelectionAvailable: true }], towns: [],
         worldMap: { regions: [], maps: { prt_fild08: { normalMonsterCount: 10 } } } };
       definitions.push({ actionId: action.id, sourceHash: action.sourceHash, status: 'READY', name: '小地圖開放資料原始fetch解析',
-        executeFunction: 'loadFarmMapAvailability', declarations: ['loadFarmMapAvailability'],
-        bindings: { farmMapAvailabilityData: null, farmMapAvailabilityPromise: null, farmMapAvailabilityLoadedAt: 0 },
+        executeFunction: 'loadFarmMapAvailability', declarations: ['loadFarmMapAvailability', ...classicCommandDeclarations],
+        bindings: { lastState: {character: {charId: 1}},
+          farmMapAvailabilityData: null, farmMapAvailabilityPromise: null, farmMapAvailabilityLoadedAt: 0 },
         expectedRequest: { url: '/api/farm-map-availability', method: 'GET', body: null }, expectedResponse: response,
         stateChecks: [{ expression: 'farmMapAvailabilityData.maps[0].farmSelectionAvailable', equals: true },
           { expression: 'farmMapAvailabilityLoadedAt > 0', equals: true }] });

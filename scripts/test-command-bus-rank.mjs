@@ -113,8 +113,14 @@ test('C8: first full after open, a new epoch and cr:1 each read every pending co
   replay.opened();
   assert.equal(replay.full({ epoch: 'e1' }), 1);
   assert.equal(replay.full({ epoch: 'e1' }), 0, 'teleport/map fulls do not trigger');
+  await flush();
+  assert.deepEqual(reads, [[7, id]]);
   assert.equal(replay.full({ epoch: 'e2' }), 1, 'Native restart (new epoch)');
+  await flush();
+  assert.deepEqual(reads, [[7, id], [7, id]]);
   assert.equal(replay.full({ epoch: 'e2', cr: 1 }), 1, 'congestion drained with dropped command frames');
+  await flush();
+  assert.deepEqual(reads, [[7, id], [7, id], [7, id]]);
   assert.equal(replay.full({ epoch: 'e2' }), 0);
   replay.opened();
   assert.equal(replay.full({ epoch: 'e2' }), 1, 'a reconnect reads again');

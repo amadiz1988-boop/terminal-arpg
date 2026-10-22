@@ -6,6 +6,7 @@ function masterGain() { return Math.max(0, Math.min(1, (audioPrefs.masterVolume 
 let configEditorCharacterId = null;
 // Hunt Settings V3 replaces the generic config form; same /api/config contract.
 const huntSettingsContext = () => ({
+  characterId: Number(lastState?.character?.charId),
   classId: Number(lastState?.derived?.jobId ?? lastState?.character?.classId ?? 0),
   skills: lastState?.derived?.skills ?? [],
   inventory: lastState?.inventory ?? [],
@@ -17,7 +18,11 @@ function mountCharacterConfigEditor(characterId) {
   configEditorCharacterId = id;
   root.dataset.configEditorMounted = '';
   root.replaceChildren();
-  const mount = () => void window.GhostIslandHuntSettings.mount(root, { getContext: huntSettingsContext });
+  const scope = captureClassicAccountScope();
+  const mount = () => {
+    if (scope.isCurrent() && configEditorCharacterId === id)
+      void window.GhostIslandHuntSettings.mount(root, { getContext: huntSettingsContext, scope });
+  };
   if (window.GhostIslandHuntSettings?.mount) mount();
   else window.addEventListener('ghost-island-hunt-settings-ready', mount, { once: true });
 }
@@ -53,24 +58,7 @@ function persistRememberedAccount(username) {
     else localStorage.removeItem(rememberedAccountStorageKey);
   } catch {}
 }
-const deferredScriptPromises = new Map();
-function loadDeferredScript(source) {
-  if (!deferredScriptPromises.has(source)) {
-    deferredScriptPromises.set(
-      source,
-      new Promise((resolve, reject) => {
-        const script = document.createElement('script');
-        script.src = source;
-        script.async = true;
-        script.onload = resolve;
-        script.onerror = () =>
-          reject(new Error(`延後載入失敗：${source.split('?')[0]}`));
-        document.head.append(script);
-      }),
-    );
-  }
-  return deferredScriptPromises.get(source);
-}
+function loadDeferredScript(source) { return globalThis.CommandTracking.loadDeferredScript(source); }
 async function loadCharacterSelectionAssets() {
   await loadDeferredScript('/ro-asset-resolver.js?v=r007-g211-item-name-index');
   await window.roAssetResolver?.load();
@@ -771,12 +759,12 @@ const show = (el, on = true) => {
   if (el.id === 'game' && on) void ensureHeimdallMedia().then(media =>
     media.scheduleLogin(navigator.connection, () => !el.classList.contains('hidden')));
 };
+async function readClassicAsset(url, options = {}) { return globalThis.CommandTracking.readClassicAsset(url, options); }
 async function loadItemIconManifest() {
   if (!itemIconManifestPromise) {
-    itemIconManifestPromise = fetch('/ro/client/manifest.json', {
+    itemIconManifestPromise = readClassicAsset('/ro/client/manifest.json', {
       cache: 'no-store',
     })
-      .then((response) => response.json())
       .then((manifest) => {
         availableItemIcons = new Set(
           (manifest.derived ?? [])
@@ -791,17 +779,7 @@ async function loadItemIconManifest() {
   }
   await itemIconManifestPromise;
 }
-function preloadImage(source) {
-  return new Promise((resolve, reject) => {
-    const image = new Image();
-    image.onload = () =>
-      image.naturalWidth && image.naturalHeight
-        ? resolve(image)
-        : reject(new Error(`空白圖片：${source}`));
-    image.onerror = () => reject(new Error(`無法載入：${source}`));
-    image.src = source;
-  });
-}
+function preloadImage(source) { return globalThis.CommandTracking.preloadImage(source); }
 function decorateOfficialDamage(node) {
   const text = node.dataset.damageText ?? node.textContent?.trim() ?? '';
   node.dataset.damageText = text;
@@ -1142,6 +1120,11 @@ const WEB_EXPERIENCE_FLUSH_MS = 1500;
 const WEB_EXPERIENCE_BATCH_BYTES = 6000;
 let webExperienceTelemetryQueuedBytes = 0;
 let webExperienceTelemetryFlushTimer = null;
+async function sendClassicTelemetry(url, options) {
+  try {await globalThis.CommandTracking.httpModule(() => import('/http-read.mjs?v=g211-w2-f-http'),
+    ({requestResponseJson}, deadline) => requestResponseJson(fetch, url, {...options, deadline, decode: null}), options);
+  } catch {}
+}
 function flushWebExperienceTelemetry() {
   if (webExperienceTelemetryFlushTimer !== null) {
     clearTimeout(webExperienceTelemetryFlushTimer);
@@ -1160,7 +1143,7 @@ function flushWebExperienceTelemetry() {
   webExperienceTelemetryQueuedBytes = 0;
   try {
     if (stateStreamSession?.isTaken()) return;
-    void fetch('/api/web-experience/telemetry', {
+    void sendClassicTelemetry('/api/web-experience/telemetry', {
       method: 'POST',
       cache: 'no-store',
       keepalive: true,
@@ -1175,7 +1158,7 @@ function reportPushApplyFailure(errorCode, error) {
   if (Date.now() - pushApplyFailureReportedAt < 5_000) return; // console keeps every one; the report is throttled
   pushApplyFailureReportedAt = Date.now();
   try {
-    void fetch('/api/web-experience/telemetry', { method: 'POST', cache: 'no-store', keepalive: true,
+    void sendClassicTelemetry('/api/web-experience/telemetry', { method: 'POST', cache: 'no-store', keepalive: true,
       headers: { 'content-type': 'application/json', 'x-state-token': stateStreamSession?.connect?.().token ?? '' }, body: JSON.stringify({ events: [{ actionId: 'state_push_apply_failed',
         success: false, errorCode, authoritySource: 'STATE_STREAM', detail: String(error?.message ?? error).slice(0, 200) }] }) }).catch(() => {});
   } catch {}
@@ -1351,9 +1334,7 @@ async function settleExperienceTrace(trace, options = {}) {
   } catch {}
 }
 
-// Bounded MutationObserver "visible update" probe. Used where a later state
-// render (not the fetch resolution) is the real visible success signal.
-// No full-page polling.
+// Bounded MutationObserver probe: only a visible render, not a fetch resolution, signals success; no polling.
 function observeVisibleChange(node, timeoutMs = 3000) {
   return new Promise((resolve) => {
     if (!node || typeof MutationObserver !== 'function') {
@@ -1489,12 +1470,29 @@ let stateStreamSession = null;
 // character (refresh, duplicated tab): the write fails as retryable and this tab's own subscription takes over.
 const stateStreamHeld = () => stateStreamSession?.connect?.().resume === true;
 // G8L-211: module writes outside api() (state-write.mjs) send this tab's stream token and lock on a 409 takeover.
-globalThis.stateWriter = { token: () => stateStreamSession?.connect?.().token ?? '', takenOver: () => { if (stateStreamHeld()) stateStreamTakenOver(); } };
+globalThis.stateWriter = { token: () => stateStreamSession?.connect?.().token ?? '', recoveryScope: () => ({accountId: Number(gameEntryBootstrap?.character?.accountId), charId: Number(gameEntryBootstrap?.character?.charId)}), takenOver: () => { if (stateStreamHeld()) stateStreamTakenOver(); } };
 let connectionLock = null; // assigned in the state stream section (StateDelta.createConnectionLock)
 const LOGIN_DOWN_MESSAGE = '無法連上伺服器，請稍後再試';
 const LOGIN_REQUEST_TIMEOUT_MS = 8_000;
 const GAME_ENTRY_TIMEOUT_MS = 8_000;
 const OAUTH_BEGIN_TIMEOUT_MS = 8_000;
+let classicAuthEpoch = 0, classicAuthLifetime = new AbortController();
+function captureClassicAccountScope() {
+  const epoch = classicAuthEpoch, signal = classicAuthLifetime.signal,
+    generation = stateStreamSession?.generation?.(), writer = globalThis.stateWriter, token = writer?.token();
+  return {signal, isCurrent: () => epoch === classicAuthEpoch && !signal.aborted &&
+    stateStreamSession?.generation?.() === generation && !stateStreamSession?.isTaken() &&
+    globalThis.stateWriter === writer && (!writer || writer.token() === token && writer.isCurrent?.() !== false)};
+}
+function beginClassicAuthIntent() {
+  classicAuthLifetime.abort();
+  classicAuthLifetime = new AbortController();
+  classicAuthEpoch += 1;
+  clearTimeout(audioSaveTimer);
+  clearTimeout(petSettingsSaveTimer);
+  characterCreatePending = characterReleasePending = false;
+  return captureClassicAccountScope();
+}
 const api = async (url, options = {}) => {
   // While the push stream is down the screen is locked: no state-changing request leaves the page, whatever the UI does.
   if (connectionLock?.isLocked() && String(options.method ?? 'GET').toUpperCase() !== 'GET')
@@ -1511,15 +1509,15 @@ const api = async (url, options = {}) => {
   if (stateStreamSession?.isTaken()) throw new Error('連線已由其他視窗接管');
   const requestOptions = { cache: 'no-store', ...options },
     trace = requestOptions.latencyTrace ?? null,
-    timeoutMs = requestOptions.timeoutMs ?? 0,
+    timeoutMs = requestOptions.timeoutMs ?? 12000,
     requestStartedAt = performance.now();
   delete requestOptions.latencyTrace;
   delete requestOptions.timeoutMs;
   delete requestOptions.entryHydrate;
   const commandRequest = requestOptions.command === true, callerCurrent = requestOptions.isCurrent ?? (() => true),
-    requestCharId = Number(lastState?.character?.charId), requestWriter = globalThis.stateWriter, requestToken = requestWriter?.token();
+    requestCharId = Number(lastState?.character?.charId ?? 0), requestWriter = globalThis.stateWriter, requestToken = requestWriter?.token();
   const commandCurrent = () => callerCurrent() && !requestOptions.signal?.aborted && !stateStreamSession?.isTaken() &&
-    stateStreamSession?.generation?.() === ownershipGeneration && Number(lastState?.character?.charId) === requestCharId &&
+    stateStreamSession?.generation?.() === ownershipGeneration && Number(lastState?.character?.charId ?? 0) === requestCharId &&
     globalThis.stateWriter === requestWriter && requestWriter?.token() === requestToken;
   delete requestOptions.command;
   delete requestOptions.isCurrent;
@@ -1535,34 +1533,32 @@ const api = async (url, options = {}) => {
       options.body = requestOptions.body;
     }
   }
-  let abortTimer = null;
-  if (!commandRequest && timeoutMs > 0) {
-    // Login-side requests must never hang: abort after timeoutMs and report the same down message as a failed request.
-    const controller = new AbortController();
-    requestOptions.signal = controller.signal;
-    abortTimer = setTimeout(() => controller.abort(), timeoutMs);
-  }
   if (trace) {
     const headers = new Headers(requestOptions.headers ?? {});
     headers.set('x-interaction-id', trace.interactionId);
     requestOptions.headers = headers;
   }
   let r, commandResponseText, commandAcceptanceUnknown = false;
+  const deadline = globalThis.CommandTracking.httpDeadline({...requestOptions, timeoutMs: commandRequest ? timeoutMs || 12000 : timeoutMs, isCurrent: commandCurrent});
   try {
     if (commandRequest) {
-      const {requestCommandResponseJson} = await import('/command-post.mjs?v=g211-w2-fix21');
-      const received = await requestCommandResponseJson(fetch, url, {...requestOptions,
-        timeoutMs: timeoutMs || 12000, decode: 'text', isCurrent: commandCurrent});
+      const {requestCommandResponseJson} = await deadline.load(() => import('/command-post.mjs?v=g211-w2-fix21'));
+      const received = await requestCommandResponseJson(fetch, url, {...requestOptions, firstDeadline: deadline,
+        timeoutMs: timeoutMs || 12000, decode: 'text', charId: requestCharId, isCurrent: commandCurrent});
       r = received.response; commandResponseText = received.data; commandAcceptanceUnknown = received.acceptanceUnknown === true;
-    } else r = await fetch(url, requestOptions);
+    } else {
+      const {requestResponseJson} = await deadline.load(() => import('/http-read.mjs?v=g211-w2-f-http'));
+      const received = await requestResponseJson(fetch, url, {...requestOptions, deadline,
+        timeoutMs, decode: 'text', isCurrent: commandCurrent});
+      r = received.response; commandResponseText = received.data;
+    }
   } catch (cause) {
-    clearTimeout(abortTimer);
-    if (commandRequest || !timeoutMs) throw cause;
+    if (commandRequest || cause?.name === 'AbortError' || !commandCurrent() || options.timeoutMs === undefined) throw cause;
     const error = new Error(LOGIN_DOWN_MESSAGE);
     error.code = 'SERVER_UNREACHABLE';
     error.cause = cause;
     throw error;
-  }
+  } finally {deadline.close();}
   const responseReceivedAt = performance.now(),
     traceEnabled = r.headers.get('x-web-latency-trace') === 'on';
   try {
@@ -1576,14 +1572,8 @@ const api = async (url, options = {}) => {
   } catch {}
   if (traceEnabled) webLatencyTrace.enabled = true;
   const responseContentType = r.headers.get('content-type') ?? '',
-    responseText = commandRequest ? commandResponseText : await r.text().catch((cause) => {
-      if (!timeoutMs) throw cause;
-      const error = new Error(LOGIN_DOWN_MESSAGE);
-      error.code = 'SERVER_UNREACHABLE';
-      error.cause = cause;
-      throw error;
-    }).finally(() => clearTimeout(abortTimer));
-  if ((commandRequest && !commandCurrent()) || stateStreamSession?.isTaken() || stateStreamSession?.generation?.() !== ownershipGeneration)
+    responseText = commandResponseText;
+  if (!commandCurrent() || stateStreamSession?.isTaken() || stateStreamSession?.generation?.() !== ownershipGeneration)
     throw new Error('連線已由其他視窗接管');
   let data = null;
   if (
@@ -2423,12 +2413,7 @@ function preloadShowcaseSource(source) {
   if (!showcasePreloads.has(source)) {
     showcasePreloads.set(
       source,
-      new Promise((resolve, reject) => {
-        const image = new Image();
-        image.onload = () => resolve(image);
-        image.onerror = (error) => { showcasePreloads.delete(source); reject(error); };
-        image.src = source;
-      }),
+      preloadImage(source).catch(error => { showcasePreloads.delete(source); throw error; }),
     );
   }
   return showcasePreloads.get(source);
@@ -2678,13 +2663,9 @@ function rotateShowcase(step) {
 
 async function loadCharacterShowcase({ preload = true } = {}) {
   if (!characterShowcase.loading && !characterShowcase.manifest) {
-    characterShowcase.loading = fetch('/ro/client/showcase/manifest.json', {
+    characterShowcase.loading = readClassicAsset('/ro/client/showcase/manifest.json', {
       cache: 'no-store',
     })
-      .then((response) => {
-        if (!response.ok) throw new Error('角色展示素材讀取失敗');
-        return response.json();
-      })
       .then((manifest) => {
         characterShowcase.manifest = manifest;
         return manifest;
@@ -2724,18 +2705,22 @@ function setAuthLoading(visible, message = '登入中，請稍候……') {
   $('#authLoadingMessage').textContent = message;
 }
 
-async function prepareCharacterSelectionCore(character) {
+async function prepareCharacterSelectionCore(character, isCurrent = captureClassicAccountScope().isCurrent) {
   characterShowcase.character = character;
   characterShowcase.equipment = character.equipment ?? [];
   let paperdollReady = false;
   try {
     await loadCharacterSelectionAssets();
+    if (!isCurrent()) return;
     await loadCharacterShowcase({ preload: false });
+    if (!isCurrent()) return;
     paperdollReady = await preloadCharacterSelectionFrame(character);
   } catch {
     paperdollReady = false;
   }
+  if (!isCurrent()) return;
   if (!paperdollReady) await preloadShowcaseSource(bodyAsset(character));
+  if (!isCurrent()) return;
   const selectPaperdoll = $('#selectPaperdoll');
   selectPaperdoll.style.backgroundImage = paperdollReady
     ? ''
@@ -3200,25 +3185,30 @@ function renderRanking() {
 }
 
 async function loadRanking() {
-  if (rankingState.loading) return;
-  const classId = Number($('#rankingJob').value);
+  const requestId = rankingState.requestId = (rankingState.requestId ?? 0) + 1;
+  const classId = Number($('#rankingJob').value), scope = captureClassicAccountScope();
+  const current = () => scope.isCurrent() && rankingState.requestId === requestId && Number($('#rankingJob').value) === classId;
   rankingState.loading = true;
   $('#rankingRefresh').disabled = true;
   $('#rankingStatus').textContent = '正在讀取排行榜';
   try {
     await loadCharacterShowcase();
+    if (!current()) return;
     const query = new URLSearchParams({ classId: String(classId) });
-    const data = await api(`/api/rankings?${query}`);
+    const data = await api(`/api/rankings?${query}`, {isCurrent: current});
+    if (!current()) return;
     rankingState.classId = classId;
     rankingState.loaded = true;
     rankingState.entries = data.ranking.entries;
     rankingState.generatedAt = data.ranking.generatedAt;
     renderRanking();
   } catch (error) {
-    $('#rankingStatus').textContent = error.message;
+    if (current()) $('#rankingStatus').textContent = error.message;
   } finally {
-    rankingState.loading = false;
-    $('#rankingRefresh').disabled = false;
+    if (current()) {
+      rankingState.loading = false;
+      $('#rankingRefresh').disabled = false;
+    }
   }
 }
 
@@ -3560,12 +3550,10 @@ function prepareCombatAudio(key) {
   if (!combatAudioContext || !combatSounds[key] || combatAudioBuffers.has(key))
     return Promise.resolve();
   if (combatAudioBufferLoads.has(key)) return combatAudioBufferLoads.get(key);
-  const loading = fetch(combatSounds[key], { cache: 'force-cache' })
-    .then((response) => {
-      if (!response.ok) throw new Error(`音效讀取失敗：${key}`);
-      return response.arrayBuffer();
-    })
-    .then((bytes) => combatAudioContext.decodeAudioData(bytes))
+  const context = combatAudioContext;
+  const loading = readClassicAsset(combatSounds[key], { cache: 'force-cache',
+    decode: async response => context.decodeAudioData(await response.arrayBuffer()),
+  })
     .then((buffer) => combatAudioBuffers.set(key, buffer))
     .catch((error) => console.warn('戰鬥音效解碼失敗，改用媒體播放', error))
     .finally(() => combatAudioBufferLoads.delete(key));
@@ -3801,23 +3789,23 @@ function playCombatSound(
   if (delay > 0) setTimeout(start, delay);
   else start();
 }
+let accountAudioReadSerial = 0, audioPreferencesVersion = 0;
 function persistAudio() {
+  audioPreferencesVersion += 1;
   try {
     localStorage.setItem('ro-audio', JSON.stringify(audioPrefs));
   } catch {}
   syncAudioControls();
   unlockAudio();
   if (!authenticated) return;
+  const scope = captureClassicAccountScope(), body = JSON.stringify(audioPrefs);
   clearTimeout(audioSaveTimer);
-  audioSaveTimer = setTimeout(
-    () =>
-      api('/api/preferences', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(audioPrefs),
-      }).catch(() => {}),
-    250,
-  );
+  audioSaveTimer = setTimeout(() => {
+    if (!scope.isCurrent()) return;
+    void api('/api/preferences', {
+      ...scope, method: 'POST', headers: { 'content-type': 'application/json' }, body,
+    }).catch(() => {});
+  }, 250);
 }
 function setAudio(patch) {
   audioPrefs = { ...audioPrefs, ...patch };
@@ -3826,8 +3814,11 @@ function setAudio(patch) {
 window.roAudio = { get: () => ({ ...audioPrefs }), set: (patch) => setAudio(patch) };
 window.setServiceMusicActive = (active) => { serviceMusicActive = Boolean(active); syncAudioControls(); };
 async function loadAccountAudio() {
+  const scope = captureClassicAccountScope(), serial = ++accountAudioReadSerial, version = audioPreferencesVersion;
+  const current = () => scope.isCurrent() && serial === accountAudioReadSerial && version === audioPreferencesVersion;
   try {
-    const data = await api('/api/preferences');
+    const data = await api('/api/preferences', {...scope, isCurrent: current});
+    if (!current()) return;
     accountPreferences = data.preferences;
     const localPrefs = (() => {
       try {
@@ -3846,6 +3837,7 @@ async function loadAccountAudio() {
     window.PetCompanionSettings?.hydrateFromApi(data.preferences);
     localStorage.setItem('ro-audio', JSON.stringify(audioPrefs));
   } catch {}
+  if (!current()) return;
   syncAudioControls();
   unlockAudio();
 }
@@ -3854,16 +3846,15 @@ addEventListener(
   window.PetCompanionSettings?.changeEvent ?? 'petcompanion:settingschange',
   (event) => {
     if (!petsEnabled || event.detail?.source !== 'user' || !authenticated) return;
+    audioPreferencesVersion += 1;
+    const scope = captureClassicAccountScope(), body = JSON.stringify(event.detail.api);
     clearTimeout(petSettingsSaveTimer);
-    petSettingsSaveTimer = setTimeout(
-      () =>
-        api('/api/preferences', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify(event.detail.api),
-        }).catch(() => {}),
-      250,
-    );
+    petSettingsSaveTimer = setTimeout(() => {
+      if (!scope.isCurrent()) return;
+      void api('/api/preferences', {
+        ...scope, method: 'POST', headers: { 'content-type': 'application/json' }, body,
+      }).catch(() => {});
+    }, 250);
   },
 );
 
@@ -3899,8 +3890,7 @@ function mapDisplayLabel(mapId, englishName) {
 let mapInfoPrefetch = null;
 function prefetchMapInfo() {
   if (mapInfoData?.maps || mapInfoPrefetch) return mapInfoPrefetch;
-  mapInfoPrefetch = fetch('/ro/data/map-info.json', { cache: 'no-store' })
-    .then((response) => (response.ok ? response.json() : null))
+  mapInfoPrefetch = readClassicAsset('/ro/data/map-info.json', { cache: 'no-store' })
     .then((data) => {
       if (data?.maps) mapInfoData = data;
       return data;
@@ -4460,12 +4450,14 @@ async function loadSocialOnce() {
     applyChatReadiness(false, '對話尚未連線');
     return;
   }
-  if (socialLoadActive) return;
-  socialLoadActive = true;
+  if (socialLoadActive?.isCurrent?.()) return;
+  const scope = captureClassicAccountScope();
+  const current = () => socialLoadActive === scope && scope.isCurrent();
+  socialLoadActive = scope;
   try {
     const query = socialCursor === null ? '' : `?cursor=${socialCursor}`,
-      data = await api(`/api/social${query}`);
-    if (stateStreamSession?.isTaken()) return;
+      data = await api(`/api/social${query}`, {...scope, isCurrent: current});
+    if (!current()) return;
     socialCursor = data.cursor;
     renderSocialDelta(data.events, data.reset);
     // Outbound capability can change while the inbound feed stays readable (for example, the character goes offline).
@@ -4475,12 +4467,13 @@ async function loadSocialOnce() {
     // Keep send/receipt feedback while readiness is unchanged.
     if (previousReady && chatReady) $('#chatStatus').textContent = previousStatus;
   } catch (error) {
+    if (!current()) return;
     applyChatReadiness(
       false,
       /登入/.test(error.message) ? '請重新登入後使用對話' : '對話暫時無法讀取',
     );
   } finally {
-    socialLoadActive = false;
+    if (socialLoadActive === scope) socialLoadActive = false;
   }
 }
 function parseFld2(bytes) {
@@ -4528,6 +4521,7 @@ function ensureOriginalMinimapManager() {
   }
   return minimapOriginalManager;
 }
+let mapFieldRequestId = 0;
 async function ensureMap(name) {
   if (!name) return;
   if (globalThis.roWorldTreeMinimap?.appliesTo(name)) {
@@ -4539,19 +4533,20 @@ async function ensureMap(name) {
   const originalManager = ensureOriginalMinimapManager();
   void originalManager?.load(name);
   if (mapFieldName === name) return;
+  const requestId = ++mapFieldRequestId;
+  const current = () => requestId === mapFieldRequestId && mapFieldName === name;
   mapFieldName = name;
   mapField = null;
   mapFieldError = '';
   try {
-    const response = await fetch(
-      '/ro/maps/' + encodeURIComponent(name) + '.fld2.bin?v=2',
-      { cache: 'default' },
-    );
-    if (!response.ok) throw new Error();
-    mapField = parseFld2(new Uint8Array(await response.arrayBuffer()));
+    const bytes = await readClassicAsset('/ro/maps/' + encodeURIComponent(name) + '.fld2.bin?v=2',
+      { cache: 'default', decode: 'arrayBuffer', isCurrent: current });
+    if (!current()) return;
+    mapField = parseFld2(new Uint8Array(bytes));
     minimapTerrain = null;
     minimapTerrainKey = '';
   } catch {
+    if (!current()) return;
     mapFieldError = '地形檔讀取失敗';
     mapFieldName = '';
   }
@@ -4649,10 +4644,7 @@ function updateMinimapTargets(live, options = {}) {
     playerStale = combatObserved && !pushLive;
   minimapCombatObserved = combatObserved;
   minimapPlayerStale = playerStale;
-  // MONOTONIC POSITION: the position hot path, the event poll and the state poll
-  // can land out of order. An older authoritative frame must never move the
-  // marker backwards on the same map, so the displayed position only advances in
-  // authoritative time. Interpolation still only smooths received samples.
+  // Position advances only in authoritative time on the same map; interpolation smooths received samples.
   const incomingAuthoritativeAt = Number(live?.freshness?.authoritativeAt),
     displayedAuthoritativeAt = Number(
       minimapLive?.freshness?.authoritativeAt ?? minimapLive?.updatedAt,
@@ -5041,27 +5033,17 @@ function policyForInterest(interest = currentWebInterest()) {
   return observationPolicy[interest] ?? observationPolicy.IDLE_PAGE;
 }
 
-function reportWebPresence(interest = currentWebInterest(), keepalive = false, timeoutMs = 0) {
-  if (!authenticated || stateStreamSession?.isTaken()) return Promise.resolve();
-  const controller = timeoutMs > 0 ? new AbortController() : null;
-  const abortTimer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
-  return fetch('/api/web-presence', {
-    method: 'POST',
-    cache: 'no-store',
-    keepalive,
-    ...(controller ? { signal: controller.signal } : {}),
-    headers: { 'content-type': 'application/json', 'x-state-token': stateStreamSession?.connect?.().token ?? '' },
-    body: JSON.stringify({
-      viewerId: webViewerId,
-      interest,
-      mode: currentWebViewMode(interest),
-    }),
-  })
-    .then((response) => {
-      if (!response.ok) throw new Error('Web presence update failed');
-    })
-    .catch(() => {})
-    .finally(() => clearTimeout(abortTimer));
+async function reportWebPresence(interest = currentWebInterest(), keepalive = false, timeoutMs = 12000) {
+  if (!authenticated || stateStreamSession?.isTaken()) return;
+  const deadline = globalThis.CommandTracking.httpDeadline({timeoutMs}), token = stateStreamSession?.connect?.().token ?? '';
+  try {
+    const {requestResponseJson} = await deadline.load(() => import('/http-read.mjs?v=g211-w2-f-http'));
+    await requestResponseJson(fetch, '/api/web-presence', {
+      method: 'POST', cache: 'no-store', keepalive, timeoutMs, deadline, decode: null,
+      headers: { 'content-type': 'application/json', 'x-state-token': token },
+      body: JSON.stringify({viewerId: webViewerId, interest, mode: currentWebViewMode(interest)}),
+    });
+  } catch {} finally {deadline.close();}
 }
 
 // G8L-211: no web-activity heartbeat. The presence lease is renewed by the state stream itself on the server (its own 15 s stream
@@ -5101,6 +5083,7 @@ function stateStreamTakenOver() {
   showStateStreamTaken(true);
 }
 function continueHere() {
+  if (!stateStreamSession.isTaken()) return;
   stateStreamSession.takeOver();
   stateDeltaClient?.suspend();
   showStateStreamTaken(false);
@@ -5241,12 +5224,13 @@ function commandReplayClient() {
   if (!delta?.createCommandReplay) return null;
   return (commandReplayClient.value ??= delta.createCommandReplay({
     bus: delta.commands, charId: () => Number(lastState?.character?.charId),
-    read: async (charId, commandId, {signal} = {}) => {
-      const {readResponseJson} = await import('/http-read.mjs?v=g211-w2-fix11');
-      const {response, data} = await readResponseJson(fetch, `/api/ro/agents/${charId}/ownership/commands/${commandId}`, {signal, cache: 'no-store', credentials: 'same-origin'});
+    abandon: (charId, commandId, options) => globalThis.CommandTracking.httpModule(() => import('/command-post.mjs?v=g211-w2-fix21'),
+      ({abandonCommand}, deadline) => abandonCommand(charId, commandId, {...options, deadline}), options),
+    read: (charId, commandId, options = {}) => globalThis.CommandTracking.httpModule(() => import('/http-read.mjs?v=g211-w2-fix11'), async ({readResponseJson}, deadline) => {
+      const {response, data} = await readResponseJson(fetch, `/api/ro/agents/${charId}/ownership/commands/${commandId}`, {...options, deadline, cache: 'no-store', credentials: 'same-origin'});
       if (!response.ok) throw Object.assign(new Error('COMMAND_READ_FAILED'), {status: response.status, retryAfterMs: globalThis.StateDelta.retryAfterMs(response.headers.get('retry-after'))});
       return data.command ?? null;
-    },
+    }, options),
   }));
 }
 function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
@@ -6192,16 +6176,10 @@ function renderSkillTree(character, derived) {
 
 async function loadSkillTrees() {
   if (!skillTreeData || !skillTreeLayouts || !skillUiAssets) {
-    const [treeResponse, layoutResponse, assetResponse] = await Promise.all([
-      fetch('/ro/data/skill-trees.json', { cache: 'no-store' }),
-      fetch('/skill-tree-layouts.json', { cache: 'no-store' }),
-      fetch('/skill-ui-assets.json', { cache: 'no-store' }),
-    ]);
-    if (!treeResponse.ok) throw new Error('技能資料讀取失敗');
-    if (!layoutResponse.ok) throw new Error('原廠技能樹座標讀取失敗');
-    if (!assetResponse.ok) throw new Error('原廠技能格圖檔讀取失敗');
     [skillTreeData, skillTreeLayouts, skillUiAssets] = await Promise.all([
-      treeResponse.json(), layoutResponse.json(), assetResponse.json(),
+      readClassicAsset('/ro/data/skill-trees.json', { cache: 'no-store' }),
+      readClassicAsset('/skill-tree-layouts.json', { cache: 'no-store' }),
+      readClassicAsset('/skill-ui-assets.json', { cache: 'no-store' }),
     ]);
     lastSkillTreeSignature = '';
   }
@@ -6500,21 +6478,28 @@ function currentMapInfoId() {
     ''
   );
 }
+let farmMapAvailabilityScope = null;
 async function loadFarmMapAvailability() {
+  if (!farmMapAvailabilityScope?.isCurrent()) {
+    const account = captureClassicAccountScope(), command = appCommandScope(Number(lastState?.character?.charId));
+    farmMapAvailabilityScope = {isCurrent: () => account.isCurrent() && command.isCurrent()};
+    farmMapAvailabilityData = null;
+    farmMapAvailabilityPromise = null;
+  }
   if (farmMapAvailabilityData) return farmMapAvailabilityData;
   if (!farmMapAvailabilityPromise) {
-    farmMapAvailabilityPromise = fetch('/api/farm-map-availability', {
-      cache: 'no-store',
-    }).then(async (response) => {
-      if (!response.ok) throw new Error('掛機地圖開放資料讀取失敗');
-      const data = await response.json();
+    const scope = appCommandScope(Number(lastState?.character?.charId)), owner = farmMapAvailabilityScope;
+    const loading = api('/api/farm-map-availability', {signal: scope.signal, isCurrent: owner.isCurrent}).then(data => {
       if (!Array.isArray(data?.maps) || !Array.isArray(data?.towns) ||
           !Array.isArray(data?.worldMap?.regions) || !data?.worldMap?.maps)
         throw new Error('掛機地圖開放資料格式錯誤');
-      farmMapAvailabilityData = data;
-      farmMapAvailabilityLoadedAt = Date.now();
+      if (farmMapAvailabilityPromise === loading && owner.isCurrent()) {
+        farmMapAvailabilityData = data;
+        farmMapAvailabilityLoadedAt = Date.now();
+      }
       return data;
-    });
+    }).finally(() => { if (farmMapAvailabilityPromise === loading) farmMapAvailabilityPromise = null; });
+    farmMapAvailabilityPromise = loading;
   }
   return farmMapAvailabilityPromise;
 }
@@ -6734,15 +6719,16 @@ function renderMapInfo(mapId, map = mapInfoCache.get(mapId)) {
   );
 }
 async function loadMapInfo(mapId = currentMapInfoId()) {
+  const targetMap = mapId || currentMapInfoId(), requestId = ++mapInfoRequestId,
+    scope = captureClassicAccountScope(), view = $('#mapInfo'), active = view.classList.contains('active');
+  const current = () => scope.isCurrent() && requestId === mapInfoRequestId &&
+    view.classList.contains('active') === active && targetMap === currentMapInfoId();
+  try {
   if (!mapInfoData) {
-    const response = await fetch('/ro/data/map-info.json', {
-      cache: 'no-store',
-    });
-    if (!response.ok) throw new Error('地圖情報讀取失敗');
-    mapInfoData = await response.json();
+    const data = await readClassicAsset('/ro/data/map-info.json', {cache: 'no-store'});
+    mapInfoData ??= data;
   }
-  const targetMap = mapId || currentMapInfoId();
-  const requestId = ++mapInfoRequestId;
+  if (!current()) return;
   const summary = mapInfoData?.maps?.[targetMap];
   if (!summary) {
     mapInfoLoadingId = '';
@@ -6759,18 +6745,19 @@ async function loadMapInfo(mapId = currentMapInfoId()) {
   $('#mapInfoTotal').textContent = '讀取中';
   $('#mapInfoSource').textContent = `正在讀取 ${targetMap} 地圖資料`;
   try {
-    const response = await fetch(summary.detail, { cache: 'no-store' });
-    if (!response.ok) throw new Error('地圖詳細情報讀取失敗');
-    const map = await response.json();
+    const map = await readClassicAsset(summary.detail, { cache: 'no-store' });
     mapInfoCache.set(targetMap, map);
-    if (requestId === mapInfoRequestId) renderMapInfo(targetMap, map);
+    if (current()) renderMapInfo(targetMap, map);
   } finally {
-    if (mapInfoLoadingId === targetMap) mapInfoLoadingId = '';
+    if (current() && mapInfoLoadingId === targetMap) mapInfoLoadingId = '';
   }
-  if (minimapLive)
+  if (current() && minimapLive)
     updateMinimapTargets(minimapLive, {
       combatObserved: minimapCombatObserved,
     });
+  } catch (error) {
+    if (current()) throw error;
+  }
 }
 function levelRangeText(range) {
   return range ? `Lv. ${range.min}～${range.max}` : '無一般怪物等級資料';
@@ -6798,9 +6785,7 @@ function syncGrindTargetSummary(target = lastState?.grindTarget) {
     ? `目標：${summary?.name ?? target.name ?? target.mapId}`
     : '目標：尚未設定';
 }
-// The persisted grind target is the player's last selection and is the only
-// farm target: there is no silent fallback or normalization. Always render the
-// authoritative resolved target map so the UI never advertises another map.
+// Render only the authoritative resolved farm target; never silently fall back to another map.
 function syncAuthoritativeFarmTarget(status) {
   const targetMap = String(status?.farmTarget?.targetMap ?? '');
   if (!/^[a-z0-9_]{1,31}$/.test(targetMap)) return;
@@ -7253,7 +7238,10 @@ function showWorldMapNotice(message) {
   notice.classList.remove('hidden');
 }
 async function openWorldMap() {
+  const generation = ++worldMapOpenGeneration, scope = captureClassicAccountScope();
+  const current = () => generation === worldMapOpenGeneration && scope.isCurrent();
   const presentation = await ensureWorldMapTravelPresentation();
+  if (!current()) return;
   // G8L-211 W-UI: close only hides a waiting travel (the pushed arrival still completes it). Opening again is the
   // player leaving that wait: end its presentation and its UI observers, send nothing, cancel nothing in Native.
   if (worldMapTravelWaiting && presentation.isTransitionActive()) {
@@ -7263,7 +7251,6 @@ async function openWorldMap() {
     setMusicContext(farmMapAvailabilityData?.player?.currentMap || lastState?.derived?.map);
   }
   if (!presentation.open()) return;
-  const generation = ++worldMapOpenGeneration;
   $('#worldMapNotice').classList.add('hidden');
   selectedWorldMapCategory = 'towns';
   RainbowWorldMap.cancelPendingTap();
@@ -7278,11 +7265,11 @@ async function openWorldMap() {
   try {
     await loadFarmMapAvailability();
   } catch (error) {
+    if (!current()) return;
     closeWorldMap();
     throw error;
   }
-  if (generation !== worldMapOpenGeneration ||
-      presentation.state !== 'MAP_PORTAL_OPEN') return;
+  if (!current() || presentation.state !== 'MAP_PORTAL_OPEN') return;
   renderWorldMapNodes();
   syncGrindTargetSummary();
   void reportWebPresence();
@@ -8616,17 +8603,19 @@ async function waitForWorldMapAuthority(predicate, _timeoutMs = 30000, command =
       settled = true;
       pushedStateWaiters.delete(check);
       signal.removeEventListener('abort', cancel);
+      owner.signal?.removeEventListener('abort', cancel);
       commandObserver.abort();
       fn(value);
     };
     const cancel = () => settle(reject, signal.reason ?? new Error('畫面已切換，停止等待傳送結果'));
     const check = () => { if (!current()) { settle(reject, new Error('COMMAND_SCOPE_STALE')); return; } if (predicate({ player: pushedPlayerView() })) settle(resolve, pushedPlayerView()); };
     signal.addEventListener('abort', cancel, { once: true });
+    owner.signal?.addEventListener('abort', cancel, { once: true });
     pushedStateWaiters.add(check);
     // W-HUNT-a: NEXT_DESTINATION_UNCHANGED (#90) is final on its receipt: Native keeps the journey's own command and this one never
     // enters closedThrough, so it is answered here (the journey goes on to the destination already chosen).
     const unchanged = (row) => row?.status === 'CONFIRMED' && row.reasonCode === 'NEXT_DESTINATION_UNCHANGED';
-    const terminal = (row) => (['REJECTED', 'FAILED', 'CANCELLED'].includes(row?.status) || unchanged(row) || row?.status === 'CONFIRMED' && Number.isSafeInteger(row.closedThrough) && row.closedThrough > 0) && row.reasonCode !== 'SUPPLY_RESTART_RETRY_REQUIRED';
+    const terminal = (row) => (['ABANDONED', 'REJECTED', 'FAILED', 'CANCELLED'].includes(row?.status) || unchanged(row) || row?.status === 'CONFIRMED' && Number.isSafeInteger(row.closedThrough) && row.closedThrough > 0) && row.reasonCode !== 'SUPPLY_RESTART_RETRY_REQUIRED';
     const finishCommand = (row) => {
       if (unchanged(row)) settle(reject, new Error(globalThis.ReasonText.text('NEXT_DESTINATION_UNCHANGED', 'base')));
       else if (row?.status === 'CONFIRMED') {
@@ -8908,33 +8897,36 @@ function oauthReturnNotice() {
 // Starting OAuth must not hang: the begin call aborts after OAUTH_BEGIN_TIMEOUT_MS and reports the server-down message; the
 // buttons that started it are disabled meanwhile and always re-enabled.
 async function guardedOAuthBegin(buttons, begin, showError) {
+  const intent = beginClassicAuthIntent();
   const controls = buttons.map((id) => $(id)).filter(Boolean);
   for (const control of controls) control.disabled = true;
   try {
-    await begin();
+    await begin(intent);
   } catch (error) {
-    showError(entryErrorMessage(error));
+    if (intent.isCurrent()) showError(entryErrorMessage(error));
   } finally {
-    for (const control of controls) control.disabled = false;
+    if (intent.isCurrent()) for (const control of controls) control.disabled = false;
   }
 }
-async function beginOAuthAccountAction(provider, action) {
+async function beginOAuthAccountAction(provider, action, intent = beginClassicAuthIntent()) {
   const result = await api(`/api/account/${provider}/${action}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: '{}',
-    timeoutMs: OAUTH_BEGIN_TIMEOUT_MS,
+    timeoutMs: OAUTH_BEGIN_TIMEOUT_MS, ...intent,
   });
+  if (!intent.isCurrent()) return;
   if (!result.authorizationUrl) throw new Error('驗證尚未就緒');
   location.assign(result.authorizationUrl);
 }
-async function beginDiscordLink() {
+async function beginDiscordLink(intent = beginClassicAuthIntent()) {
   const result = await api('/api/account/discord/link', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: '{}',
-    timeoutMs: OAUTH_BEGIN_TIMEOUT_MS,
+    timeoutMs: OAUTH_BEGIN_TIMEOUT_MS, ...intent,
   });
+  if (!intent.isCurrent()) return;
   if (!result.authorizationUrl) throw new Error('Discord 綁定尚未就緒');
   location.assign(result.authorizationUrl);
 }
@@ -9163,11 +9155,12 @@ function applyGameEntryBootstrap(bootstrap) {
   $('#game').dataset.hydratedDomains = 'identity,vitals,map';
 }
 
-async function loadGameEntryLeanState(latencyTrace) {
+async function loadGameEntryLeanState(latencyTrace, intent = captureClassicAccountScope()) {
   const incoming = await api(
     `/api/state?view=entry&interest=${encodeURIComponent(ObservationInterest.COMBAT_PAGE)}`,
-    { latencyTrace, timeoutMs: GAME_ENTRY_TIMEOUT_MS },
+    { ...intent, latencyTrace, timeoutMs: GAME_ENTRY_TIMEOUT_MS },
   );
+  if (!intent.isCurrent()) return;
   return applyGameEntryLeanState(normalizeGameEntryState(incoming));
 }
 
@@ -9191,9 +9184,11 @@ async function readLoginHealth(latencyTrace = null) {
   return health;
 }
 async function hydrateCharacterSelectionEquipment(charId) {
+  const intent = captureClassicAccountScope();
   try {
-    const session = await api('/api/session?view=equipment');
-    if (Number(session.account?.characterId) !== Number(charId)) return;
+    const session = await api('/api/session?view=equipment', intent);
+    if (!intent.isCurrent() || Number(session.account?.characterId) !== Number(charId) ||
+        Number(gameEntryBootstrap?.character?.charId) !== Number(charId)) return;
     characterShowcase.equipment = session.equipment ?? [];
     paintRankingCharacter(
       $('#selectPaperdoll'),
@@ -9226,8 +9221,9 @@ function syncSupportDebugBanner(supportSession) {
 }
 
 $('#supportDebugEnd')?.addEventListener('click', async () => {
-  await api('/api/support-session/revoke', { method: 'POST' });
-  window.location.reload();
+  const intent = beginClassicAuthIntent();
+  await api('/api/support-session/revoke', { ...intent, method: 'POST' });
+  if (intent.isCurrent()) window.location.reload();
 });
 
 // The light follows the health check result itself; a redirect (?disconnected=1) never sets it.
@@ -9252,11 +9248,12 @@ function showLoginPage(resume, message) {
   $('#loginSubmit').disabled = false;
   $('#authError').textContent = message;
 }
-async function enter(latencyTrace = null, autoEnter = false) {
+async function enter(latencyTrace = null, autoEnter = false, intent = beginClassicAuthIntent(), propagateEntryError = false) {
   const [session, health] = await Promise.all([
-    api('/api/session?view=entry', { latencyTrace, timeoutMs: LOGIN_REQUEST_TIMEOUT_MS }),
+    api('/api/session?view=entry', { ...intent, latencyTrace, timeoutMs: LOGIN_REQUEST_TIMEOUT_MS }),
     readLoginHealth(latencyTrace),
   ]);
+  if (!intent.isCurrent()) return;
   paintLoginServerStatus(health.ok === true);
   applyObservationPolicy(session.observationPolicy);
   authenticated = Boolean(session.account);
@@ -9356,9 +9353,10 @@ async function enter(latencyTrace = null, autoEnter = false) {
   renderCharacterSelectionSummary(character);
   setMusicContext('title');
   // Paperdoll PNGs and title audio are decoration: never gate the select button on them.
-  const selectionCore = prepareCharacterSelectionCore(character).catch(() => false);
+  const selectionCore = prepareCharacterSelectionCore(character, intent.isCurrent).catch(() => false);
   // Auto-entry keeps the old ordering so the form is never enterable twice.
   if (autoEnter) await selectionCore;
+  if (!intent.isCurrent()) return;
   setCharacterSelectState('ready');
   $('#characterSelectError').textContent = returnNotice ?? '';
   show($('#auth'));
@@ -9372,11 +9370,13 @@ async function enter(latencyTrace = null, autoEnter = false) {
   void loadAccountAudio();
   if (autoEnter) {
     try {
-      await enterGame(latencyTrace);
+      await enterGame(latencyTrace, intent);
     } catch (error) {
+      if (!intent.isCurrent()) return;
       // enterGame already put the entry screen back; show the character select with the error so it can be retried.
       show($('#characterSelectForm'));
       $('#characterSelectError').textContent = entryErrorMessage(error);
+      if (propagateEntryError) throw error;
     }
   } else scheduleGameplayModuleWarmup();
 }
@@ -9534,17 +9534,19 @@ function entryErrorMessage(error) {
   const serverDown = error?.code === 'SERVER_UNREACHABLE' || error?.name === 'TypeError' || error?.name === 'AbortError';
   return serverDown ? LOGIN_DOWN_MESSAGE : (error?.message || LOGIN_DOWN_MESSAGE);
 }
-async function enterGame(latencyTrace = null) {
+async function enterGame(latencyTrace = null, intent = captureClassicAccountScope()) {
   try {
-    await enterGameUnguarded(latencyTrace);
+    await enterGameUnguarded(latencyTrace, intent);
   } catch (error) {
+    if (!intent.isCurrent()) return;
     // Failed (timeout/unreachable/...): back to the entry screen so the player is not left on an empty game view.
     show($('#game'), false);
     show($('#auth'));
     throw error;
   }
 }
-async function enterGameUnguarded(latencyTrace = null) {
+async function enterGameUnguarded(latencyTrace = null, intent = captureClassicAccountScope()) {
+  if (!intent.isCurrent()) return;
   resetNativeLog(gameEntryBootstrap?.character?.charId);
   resetCompletedQuestSection();
   show($('#auth'), false);
@@ -9553,7 +9555,7 @@ async function enterGameUnguarded(latencyTrace = null) {
   activateDeferredGameImages({ includeWorldMap: false });
   void loadGameplayModules()
     .then(() => {
-      if (accountPreferences)
+      if (intent.isCurrent() && accountPreferences)
         window.PetCompanionSettings?.hydrateFromApi(accountPreferences);
     })
     .catch((error) => console.error('DEFERRED_GAME_MODULE_LOAD_FAILED', error));
@@ -9563,9 +9565,10 @@ async function enterGameUnguarded(latencyTrace = null) {
   selectChatSendChannel(currentChatSendChannel);
   await Promise.all([
     reportWebPresence(ObservationInterest.COMBAT_PAGE, false, GAME_ENTRY_TIMEOUT_MS),
-    loadGameEntryLeanState(latencyTrace),
+    loadGameEntryLeanState(latencyTrace, intent),
   ]);
-  void refreshPersistentLife(gameEntryBootstrap?.character?.charId);
+  if (!intent.isCurrent()) return;
+  // RETIRE: persistent-life has no mounted player window; do not resurrect its automatic HTTP read.
   characterResetCharId = Number(gameEntryBootstrap?.character?.charId ?? lastState?.character?.charId ?? 0);
   void refreshCharacterResetInfo().catch(() => {});
   clearInterval(streamWatchdog);
@@ -9737,20 +9740,20 @@ $('#googleLoginButton')?.addEventListener('click', () => {
   location.assign('/auth/google');
 });
 $('#googleLinkButton')?.addEventListener('click', () => {
-  void guardedOAuthBegin(['#googleLinkButton'], () => beginOAuthAccountAction('google', 'link'), (message) => {
+  void guardedOAuthBegin(['#googleLinkButton'], intent => beginOAuthAccountAction('google', 'link', intent), (message) => {
     $('#googleSettingsNotice').textContent = message;
   });
 });
 $('#googleUnlinkButton')?.addEventListener('click', async () => {
-  const button = $('#googleUnlinkButton');
+  const button = $('#googleUnlinkButton'), intent = beginClassicAuthIntent();
   button.disabled = true;
   try {
-    const result = await api('/api/account/google', { method: 'DELETE' });
-    syncGoogleUi(result.google);
+    const result = await api('/api/account/google', { ...intent, method: 'DELETE' });
+    if (intent.isCurrent()) syncGoogleUi(result.google);
   } catch (error) {
-    $('#googleSettingsNotice').textContent = error.message;
+    if (intent.isCurrent()) $('#googleSettingsNotice').textContent = error.message;
   } finally {
-    button.disabled = false;
+    if (intent.isCurrent()) button.disabled = false;
   }
 });
 $('#discordRequiredLink')?.addEventListener('click', () => {
@@ -9764,21 +9767,23 @@ $('#discordLinkButton')?.addEventListener('click', () => {
   });
 });
 $('#discordUnlinkButton')?.addEventListener('click', async () => {
-  const button = $('#discordUnlinkButton');
+  const button = $('#discordUnlinkButton'), intent = beginClassicAuthIntent();
   button.disabled = true;
   try {
-    const result = await api('/api/account/discord', { method: 'DELETE' });
+    const result = await api('/api/account/discord', { ...intent, method: 'DELETE' });
+    if (!intent.isCurrent()) return;
     syncDiscordUi(result.discord);
-    if (result.discord?.accessGate) await enter();
+    if (result.discord?.accessGate) await enter(null, false, intent);
   } catch (error) {
-    $('#discordSettingsNotice').textContent = error.message;
+    if (intent.isCurrent()) $('#discordSettingsNotice').textContent = error.message;
   } finally {
-    button.disabled = false;
+    if (intent.isCurrent()) button.disabled = false;
   }
 });
 // Login button after the 30 s redirect with a still-valid session: no password, no character select. enter() checks the health
 // first; a server that is still down keeps this page (and the resume state) with the down message.
 async function submitLoginResume() {
+  const intent = beginClassicAuthIntent();
   const latencyTrace = beginLatencyInteraction('login');
   const submit = $('#loginSubmit');
   submit.disabled = true;
@@ -9786,13 +9791,14 @@ async function submitLoginResume() {
   $('#authError').textContent = '正在連線';
   try {
     $('#authError').textContent = '';
-    await enter(latencyTrace, true);
+    await enter(latencyTrace, true, intent);
   } catch (error) {
+    if (!intent.isCurrent()) return;
     setAuthLoading(false);
     paintLoginServerStatus(false);
     $('#authError').textContent = entryErrorMessage(error);
   } finally {
-    submit.disabled = false;
+    if (intent.isCurrent()) submit.disabled = false;
     void completeLatencyInteraction(latencyTrace, { visibleTarget: 'auth' });
   }
 }
@@ -9803,6 +9809,7 @@ $('#loginForm').onsubmit = async (event) => {
   const loginRegister = window.GhostIslandLoginRegister;
   const body = loginRegister ? loginRegister.plan() : { username: $('#username').value, password: $('#password').value };
   if (!body) return;
+  const intent = beginClassicAuthIntent();
   const latencyTrace = beginLatencyInteraction('login');
   const submit = $('#loginSubmit');
   submit.disabled = true;
@@ -9810,13 +9817,15 @@ $('#loginForm').onsubmit = async (event) => {
   $('#authError').textContent = '正在連線';
   try {
     const result = await api('/api/account', {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), latencyTrace, timeoutMs: LOGIN_REQUEST_TIMEOUT_MS,
+      ...intent, method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), latencyTrace, timeoutMs: LOGIN_REQUEST_TIMEOUT_MS,
     });
+    if (!intent.isCurrent()) return;
     persistRememberedAccount($('#username').value);
     $('#authError').textContent = '';
-    await enter(latencyTrace);
-    if (result?.registered) showCharacterCreate();
+    await enter(latencyTrace, false, intent);
+    if (intent.isCurrent() && result?.registered) showCharacterCreate();
   } catch (error) {
+    if (!intent.isCurrent()) return;
     setAuthLoading(false);
     const serverDown = error?.code === 'SERVER_UNREACHABLE' || error?.status >= 500 || error?.name === 'TypeError';
     if (serverDown) {
@@ -9824,7 +9833,7 @@ $('#loginForm').onsubmit = async (event) => {
       $('#authError').textContent = LOGIN_DOWN_MESSAGE;
     } else if (!loginRegister?.handleError(error)) $('#authError').textContent = error.message;
   } finally {
-    submit.disabled = false;
+    if (intent.isCurrent()) submit.disabled = false;
     void completeLatencyInteraction(latencyTrace, {
       visibleTarget: 'auth',
     });
@@ -9890,6 +9899,7 @@ $('#characterForm').onsubmit = async (event) => {
     $('#characterName').focus();
     return;
   }
+  const intent = beginClassicAuthIntent();
   characterCreatePending = true;
   $('#createSubmit').disabled = true;
   $('#createBack').disabled = true;
@@ -9898,7 +9908,7 @@ $('#characterForm').onsubmit = async (event) => {
   let created = false;
   try {
     await api('/api/characters', {
-      method: 'POST',
+      ...intent, method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         name,
@@ -9907,10 +9917,12 @@ $('#characterForm').onsubmit = async (event) => {
         sex: document.querySelector('[name=createSex]:checked').value,
       }),
     });
+    if (!intent.isCurrent()) return;
     created = true;
     clearCharacterCreateDraft();
-    await enter(null, true);
+    await enter(null, true, intent, true);
   } catch (error) {
+    if (!intent.isCurrent()) return;
     characterCreateError(
       created
         ? '角色已建立，載入角色時連線中斷，請重新整理'
@@ -9919,6 +9931,7 @@ $('#characterForm').onsubmit = async (event) => {
           : error.message,
     );
   } finally {
+    if (!intent.isCurrent()) return;
     characterCreatePending = false;
     $('#createSubmit').disabled = false;
     $('#createBack').disabled = false;
@@ -10016,7 +10029,7 @@ $('#selectRelease').onclick = openCharacterRelease;
 for (const [id, provider] of [['#characterReleaseGoogle', 'google'], ['#characterReleaseDiscord', 'discord']])
   $(id).onclick = () => {
     sessionStorage.setItem(releaseReauthPendingKey, '1');
-    void guardedOAuthBegin(['#characterReleaseGoogle', '#characterReleaseDiscord'], () => beginOAuthAccountAction(provider, 'reauth'), (message) => {
+    void guardedOAuthBegin(['#characterReleaseGoogle', '#characterReleaseDiscord'], intent => beginOAuthAccountAction(provider, 'reauth', intent), (message) => {
       sessionStorage.removeItem(releaseReauthPendingKey);
       $('#characterReleaseError').textContent = message;
     });
@@ -10040,31 +10053,35 @@ $('#characterReleaseForm').onsubmit = async (event) => {
     $('#characterReleasePassword').focus();
     return;
   }
+  const intent = beginClassicAuthIntent();
   characterReleasePending = true;
   $('#characterReleaseConfirm').disabled = true;
   $('#characterReleaseCancel').disabled = true;
   $('#characterReleaseError').textContent = '處理中';
   try {
     const result = await api('/api/characters/release', {
-      method: 'POST',
+      ...intent, method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ password }),
     });
+    if (!intent.isCurrent()) return;
     characterReleasePending = false;
     releaseReauthVerified = false;
     sessionStorage.removeItem(releaseReauthPendingKey);
     $('#characterReleasePassword').value = '';
     show($('#characterReleaseDialog'), false);
     clearCharacterCreateDraft();
-    await enter();
-    if ($('#characterSelectForm').dataset.state === 'empty')
+    await enter(null, false, intent);
+    if (intent.isCurrent() && $('#characterSelectForm').dataset.state === 'empty')
       $('#characterSelectError').textContent =
         `${result?.characterName ?? '角色'} 已成為自由居民`;
   } catch (error) {
+    if (!intent.isCurrent()) return;
     $('#characterReleaseError').textContent =
       error instanceof TypeError ? '連線中斷，請確認網路後再試' : error.message;
     $('#characterReleasePassword').select();
   } finally {
+    if (!intent.isCurrent()) return;
     characterReleasePending = false;
     $('#characterReleaseConfirm').disabled = false;
     $('#characterReleaseCancel').disabled = false;
@@ -10092,8 +10109,9 @@ $('#characterSelectForm').onsubmit = async (event) => {
 $('#selectLogout').onclick = async () => {
   applyWebExperienceTelemetry({});
   flushWebExperienceTelemetry();
-  await api('/api/account', { method: 'DELETE' });
-  location.reload();
+  const intent = beginClassicAuthIntent();
+  await api('/api/account', { ...intent, method: 'DELETE' });
+  if (intent.isCurrent()) location.reload();
 };
 // G8L-108 hair picker. All 42 styles are shown at once in their default colour; the colour row
 // recolours only the preview and the selected style (one image per change, user decision). Assets come from the private
@@ -10109,16 +10127,17 @@ const hairColorAsset = (style, color) =>
     ? `${hairColorRoot}/novice-${createSexKey()}-hair-${style}-c${color}.png`
     : paperdollAsset(currentCreateSex, style);
 function loadHairColorIndex() {
-  hairColorIndexLoad ??= fetch(`${hairColorRoot}/index.json`, { cache: 'force-cache' })
-    .then((response) => (response.ok ? response.json() : null))
+  const scope = captureClassicAccountScope();
+  hairColorIndexLoad ??= readClassicAsset(`${hairColorRoot}/index.json`, { cache: 'force-cache' })
     .then((index) => {
-      if (index?.swatch?.male?.length === 42 && index?.swatch?.female?.length === 42) {
+      if (index?.swatch?.male?.length === 42 && index?.swatch?.female?.length === 42)
         hairColorIndex = index;
-        renderCreateAppearance();
-      }
     })
     .catch(() => {});
-  return hairColorIndexLoad;
+  return hairColorIndexLoad.then(() => {
+    if (scope.isCurrent() && !$('#characterForm').classList.contains('hidden') && hairColorIndex)
+      renderCreateAppearance();
+  });
 }
 const hairColorZeroAlias = (style) =>
   hairColorIndex?.colorZeroAlias?.[createSexKey()]?.[style - 1] ?? 0;
@@ -10279,8 +10298,11 @@ $('#chatChannels').onclick = (event) => {
   const button = event.target.closest('[data-chat-channel]');
   if (button) selectChatChannel(button.dataset.chatChannel);
 };
-$('#chatSendChannel').onchange = (event) =>
+$('#chatSendChannel').onchange = (event) => {
+  stopVoiceRecording(true);
+  resetVoiceRecordButton();
   selectChatSendChannel(event.target.value);
+};
 $('#chatForm').onsubmit = async (event) => {
   event.preventDefault();
   if (!chatReady || !chatPrerequisitesMet() || !chatCapabilityReady()) {
@@ -10304,7 +10326,7 @@ $('#chatForm').onsubmit = async (event) => {
     $('#chatStatus').textContent = chatErrorText('CHAT_MESSAGE_TOO_LONG');
     return;
   }
-  const commandId = crypto.randomUUID();
+  const commandId = crypto.randomUUID(), scope = appCommandScope(Number(lastState?.character?.charId));
   input.value = '';
   input.focus();
   $('#chatSend').disabled = true;
@@ -10322,38 +10344,47 @@ $('#chatForm').onsubmit = async (event) => {
   $('#chatFeed').querySelector('.chat-empty')?.remove();
   $('#chatFeed').append(pending);
   $('#chatFeed').scrollTop = $('#chatFeed').scrollHeight;
+  const current = () => scope.isCurrent() && pendingChatRows.get(commandId) === pending;
   const failPending = (code) => {
+    if (!current()) return;
     pending.classList.remove('pending');
     pending.classList.add('error');
     pending.querySelector('span').textContent = `${message}（${chatErrorText(code)}）`;
     pendingChatRows.delete(commandId);
     $('#chatStatus').textContent = chatErrorText(code);
   };
+  void trackChatCommand(commandId, failPending, scope);
   try {
     const accepted = await api('/api/social', {
-      method: 'POST',
+      ...scope, command: true, method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ action: 'chat', channel, ...(definition?.target ? { target } : {}), message, commandId }),
     });
-    if (accepted.commandId !== commandId) throw new Error('CHAT_COMMAND_IDENTITY_CHANGED');
+    if (!current()) return;
+    if (accepted.commandId !== commandId) throw Object.assign(new Error('CHAT_COMMAND_IDENTITY_CHANGED'), {acceptanceUnknown: true});
     $('#chatStatus').textContent = '已送出，等待遊戲伺服器確認';
-    void trackChatCommand(commandId, failPending);
   } catch (error) {
-    failPending(error.message);
-    if (/登入/.test(error.message)) applyChatReadiness(false, '請重新登入後使用對話');
+    if (!current()) return;
+    if (error.acceptanceUnknown === true || !error.status || error.status >= 500)
+      $('#chatStatus').textContent = '結果確認中';
+    else {
+      failPending(error.message);
+      if (/登入/.test(error.message)) applyChatReadiness(false, '請重新登入後使用對話');
+    }
   } finally {
-    $('#chatSend').disabled = !chatReady;
-    input.focus();
+    if (scope.isCurrent()) { $('#chatSend').disabled = !chatReady; input.focus(); }
   }
 };
-async function trackChatCommand(commandId, failPending) {
+async function trackChatCommand(commandId, failPending, scope = appCommandScope(Number(lastState?.character?.charId))) {
   const charId = Number(lastState?.character?.charId);
   if (!Number.isSafeInteger(charId) || charId <= 0) return;
+  const pending = pendingChatRows.get(commandId), current = () => scope.isCurrent() && pendingChatRows.get(commandId) === pending;
   const text = globalThis.StateDelta.COMMAND_OUTCOME_TEXT;
-  const command = await globalThis.StateDelta.followResult(commandId, { charId, deadlineMs: 15_000,
-    isCurrent: () => pendingChatRows.has(commandId), onDeadline: () => { $('#chatStatus').textContent = text.CHECKING; } });
-  if (!pendingChatRows.has(commandId)) return;
-  const outcome = globalThis.StateDelta.commandOutcome(command);
+  const command = await globalThis.StateDelta.followResult(commandId, { ...scope, charId, deadlineMs: 15_000,
+    isCurrent: current, onDeadline: () => { if (current()) $('#chatStatus').textContent = text.CHECKING; } });
+  if (!current()) return;
+  const outcome = command?.status === 'ABANDONED' ? 'UNCERTAIN' : globalThis.StateDelta.commandOutcome(command);
+  if (globalThis.StateDelta.isNotDelivered(command, {commandId, charId})) return failPending(text.ABANDONED);
   if (outcome === 'REJECTED') return failPending(command.reasonCode || 'MESSAGE_REJECTED_BY_NATIVE_POLICY');
   if (outcome === 'CONFIRMED') {
     $('#chatStatus').textContent = '遊戲伺服器已接受，正在同步對話';
@@ -10378,9 +10409,16 @@ function voiceByteBudget(recorder) {
   const maxBytes = Number(recorder?.maxBytes);
   return Number.isSafeInteger(maxBytes) && maxBytes > 0 ? Math.floor(maxBytes * 0.9) : 0;
 }
-function stopVoiceRecording() {
-  clearTimeout(voiceStopTimer);
-  if (mediaRecorder?.state === 'recording') mediaRecorder.stop();
+let voiceRecordingIntent = null;
+function resetVoiceRecordButton() {
+  $('#voiceRecord').classList.remove('recording');
+  $('#voiceRecord').setAttribute('aria-pressed', 'false');
+  $('#voiceRecord').textContent = '錄音';
+}
+function stopVoiceRecording(cancel = false) {
+  const intent = voiceRecordingIntent;
+  if (cancel) voiceRecordingIntent = null;
+  intent?.stop?.();
 }
 async function startVoiceRecording() {
   if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder)
@@ -10391,35 +10429,68 @@ async function startVoiceRecording() {
   voiceLimitMs = Number(chatCapabilities?.voiceMaxDurationMs);
   const recorder = chatCapabilities?.voiceRecorder;
   if (!(voiceLimitMs > 0) || !(recorder?.audioBitsPerSecond > 0)) throw new Error('語音長度上限尚未載入');
-  voiceStream = await navigator.mediaDevices.getUserMedia({
-    audio: { echoCancellation: true, noiseSuppression: true },
-  });
-  voiceChunks = [];
+  if (voiceRecordingIntent?.isCurrent()) return;
+  const account = captureClassicAccountScope(), scope = appCommandScope(Number(lastState?.character?.charId)),
+    channel = currentChatSendChannel, limitMs = voiceLimitMs;
+  const intent = {isCurrent: () => voiceRecordingIntent === intent && account.isCurrent() && scope.isCurrent() && channel === currentChatSendChannel};
+  voiceRecordingIntent = intent;
+  const active = globalThis.CommandTracking.scope(account.signal);
+  intent.stop = active.abort;
+  scope.signal.addEventListener('abort', active.abort, {once: true});
+  let stream, bindRecording, createRecorder;
+  try {
+    ({stream, bindRecording, createRecorder} = await globalThis.CommandTracking.httpModule(() => import('/voice-recording.mjs?v=g211-w2-f'),
+      async (module, deadline) => ({bindRecording: module.bindRecording, createRecorder: module.createRecorder,
+        stream: await module.acquireMicrophone(() => navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true}}), deadline)}),
+      {signal: active.signal, isCurrent: intent.isCurrent}));
+  } catch (error) {
+    if (!intent.isCurrent()) return;
+    voiceRecordingIntent = null;
+    throw error.code === 'REQUEST_TIMEOUT' ? new Error('麥克風授權等候逾時，請重新錄音') : error;
+  } finally {scope.signal.removeEventListener('abort', active.abort); active.abort();}
+  if (!intent.isCurrent()) {stream.getTracks().forEach(track => track.stop()); return;}
+  let recording;
+  try {recording = createRecorder(MediaRecorder, stream, {mimeType, audioBitsPerSecond: recorder.audioBitsPerSecond});}
+  catch (error) {
+    if (voiceRecordingIntent === intent) voiceRecordingIntent = null;
+    throw error;
+  }
+  const chunks = [], startedAt = Date.now();
+  voiceStream = stream; voiceChunks = chunks; mediaRecorder = recording;
   let voiceBytes = 0;
   const byteBudget = voiceByteBudget(recorder),
     maxBytes = Number(recorder.maxBytes) > 0 ? Number(recorder.maxBytes) : 0;
-  mediaRecorder = new MediaRecorder(voiceStream, { mimeType, audioBitsPerSecond: recorder.audioBitsPerSecond });
-  mediaRecorder.ondataavailable = (event) => {
+  let stopTimer;
+  const lifetime = bindRecording(recording, stream, {signals: [account.signal, scope.signal], onRelease: () => {
+    clearTimeout(stopTimer);
+    if (mediaRecorder === recording) {voiceStream = null; mediaRecorder = null;}
+  }, onMissingStop: () => {
+    if (!intent.isCurrent()) return;
+    resetVoiceRecordButton();
+    $('#chatStatus').textContent = '錄音未完成，請重新錄音';
+    voiceRecordingIntent = null;
+  }}), stop = lifetime.stop;
+  intent.stop = stop;
+  recording.ondataavailable = (event) => {
     if (!event.data.size) return;
-    voiceChunks.push(event.data);
+    chunks.push(event.data);
     voiceBytes += event.data.size;
-    if (byteBudget && voiceBytes >= byteBudget) stopVoiceRecording();
+    if (byteBudget && voiceBytes >= byteBudget) stop();
   };
-  mediaRecorder.onstop = async () => {
-    const durationMs = Math.max(250, Date.now() - voiceStartedAt),
-      recorderMime = mediaRecorder.mimeType || mimeType,
-      blob = new Blob(voiceChunks, { type: recorderMime });
-    voiceStream?.getTracks().forEach((track) => track.stop());
-    voiceStream = null;
-    mediaRecorder = null;
-    $('#voiceRecord').classList.remove('recording');
-    $('#voiceRecord').setAttribute('aria-pressed', 'false');
-    $('#voiceRecord').textContent = '錄音';
+  recording.onstop = async () => {
+    if (!lifetime.finish()) return;
+    const durationMs = Math.max(250, Date.now() - startedAt),
+      recorderMime = recording.mimeType || mimeType,
+      blob = new Blob(chunks, {type: recorderMime});
+    if (!intent.isCurrent()) return;
+    resetVoiceRecordButton();
     if (blob.size < 128) {
+      voiceRecordingIntent = null;
       $('#chatStatus').textContent = '沒有錄到聲音';
       return;
     }
     if (maxBytes && blob.size > maxBytes) {
+      voiceRecordingIntent = null;
       $('#chatStatus').textContent = '語音檔案太大';
       return;
     }
@@ -10429,41 +10500,51 @@ async function startVoiceRecording() {
     let outcome = '';
     try {
       const result = await api('/api/social/voice', {
-        method: 'POST',
+        signal: account.signal, isCurrent: intent.isCurrent, method: 'POST',
         headers: {
           'content-type': recorderMime, 'x-command-id': crypto.randomUUID(),
-          'x-ro-voice-duration': String(Math.min(voiceLimitMs, durationMs)),
+          'x-ro-voice-duration': String(Math.min(limitMs, durationMs)),
         },
         body: blob,
       });
+      if (!intent.isCurrent()) return;
       $('#voiceRecord').dataset.lastVoiceId = result.voiceId;
-      outcome = '語音已送出';
+      outcome = '語音已送出，等待遊戲伺服器確認';
     } catch (error) {
-      outcome = error.message;
+      if (!intent.isCurrent()) return;
+      outcome = !error.status || error.status >= 500 ? '語音送達結果未定，請勿重複上傳' : error.message;
     } finally {
-      selectChatSendChannel(currentChatSendChannel);
-      if (outcome) $('#chatStatus').textContent = outcome;
+      if (intent.isCurrent()) {
+        selectChatSendChannel(channel);
+        if (outcome) $('#chatStatus').textContent = outcome;
+        voiceRecordingIntent = null;
+      }
     }
   };
-  voiceStartedAt = Date.now();
-  mediaRecorder.start(250);
+  voiceStartedAt = startedAt;
+  try {recording.start(250);} catch (error) {
+    lifetime.finish();
+    if (voiceRecordingIntent === intent) voiceRecordingIntent = null;
+    throw error;
+  }
+  if (!intent.isCurrent()) {stop(); return;}
   $('#voiceRecord').classList.add('recording');
   $('#voiceRecord').setAttribute('aria-pressed', 'true');
   $('#voiceRecord').textContent = '停止';
   $('#chatStatus').textContent = `錄音中，最長 ${Math.round(voiceLimitMs / 1000)} 秒`;
-  voiceStopTimer = setTimeout(stopVoiceRecording, Math.max(0, voiceLimitMs - recorder.stopLeadMs));
+  stopTimer = setTimeout(stop, Math.max(0, limitMs - recorder.stopLeadMs));
+  voiceStopTimer = stopTimer;
 }
 $('#voiceRecord').onclick = async () => {
   if (mediaRecorder?.state === 'recording') {
     stopVoiceRecording();
     return;
   }
+  const scope = captureClassicAccountScope(), channel = currentChatSendChannel;
   try {
     await startVoiceRecording();
   } catch (error) {
-    voiceStream?.getTracks().forEach((track) => track.stop());
-    voiceStream = null;
-    mediaRecorder = null;
+    if (!scope.isCurrent() || channel !== currentChatSendChannel || voiceRecordingIntent?.isCurrent()) return;
     $('#chatStatus').textContent = error.message;
   }
 };
@@ -10475,9 +10556,11 @@ $('#logout').onclick = async () => {
   closeCombatStream();
   stateStreamSession.takeOver();
   showStateStreamTaken(false);
+  const intent = beginClassicAuthIntent();
   await reportWebPresence(ObservationInterest.NO_WEB);
-  await api('/api/account', { method: 'DELETE' });
-  location.reload();
+  if (!intent.isCurrent()) return;
+  await api('/api/account', { ...intent, method: 'DELETE' });
+  if (intent.isCurrent()) location.reload();
 };
 document.querySelectorAll('[data-tab]').forEach((button) =>
   button.addEventListener('click', async () => {
@@ -10559,12 +10642,15 @@ document.addEventListener('visibilitychange', async () => {
     });
 });
 window.addEventListener('pagehide', () => {
+  classicAuthLifetime.abort(); classicAuthEpoch += 1;
+  clearTimeout(audioSaveTimer); clearTimeout(petSettingsSaveTimer);
   void reportWebPresence(ObservationInterest.NO_WEB, true);
   closeCombatStream();
   clearInterval(streamWatchdog);
   closeStateStream();
 });
 window.addEventListener('pageshow', () => {
+  if (classicAuthLifetime.signal.aborted) classicAuthLifetime = new AbortController();
   void reportWebPresence();
   restartCombatDelivery();
   restartStatePolling();
@@ -11122,16 +11208,21 @@ function renderCharacterResetState() {
     $(`#${buttonId}`).disabled = characterResetBusy || pending || remaining === null || remaining > 0;
   }
 }
+let characterResetReadSerial = 0;
 async function refreshCharacterResetInfo() {
   if (!authenticated || $('#game').classList.contains('hidden')) return;
   const charId = Number(lastState?.character?.charId ?? 0);
   if (!Number.isSafeInteger(charId) || charId <= 0) return;
-  const info = await api('/api/status-reset-info');
-  if (charId !== Number(lastState?.character?.charId ?? 0)) return;
-  applyCharacterResetInfo(info, charId);
+  const scope = appCommandScope(charId), serial = ++characterResetReadSerial,
+    pending = characterResetPendingCommandId;
+  const current = () => scope.isCurrent() && serial === characterResetReadSerial &&
+    pending === characterResetPendingCommandId && !$('#game').classList.contains('hidden');
+  const info = await api('/api/status-reset-info', {...scope, isCurrent: current});
+  if (current()) applyCharacterResetInfo(info, charId);
 }
 function applyCharacterResetInfo(info, charId) {
   if (charId !== Number(lastState?.character?.charId)) return;
+  characterResetReadSerial += 1;
   characterResetInfo = info;
   characterResetFetchedAt = performance.now();
   characterResetCharId = charId;
@@ -11141,8 +11232,14 @@ function applyCharacterResetInfo(info, charId) {
 }
 // A still-pending reset: its Native result arrives as a pushed `command` row (no status polling, no GET loop).
 function settleResetCommand(row) {
-  if (!row || row.commandId !== characterResetPendingCommandId) return;
-  if (row.status === 'REJECTED' || row.status === 'CANCELLED') {
+  if (!row || row.commandId !== characterResetPendingCommandId ||
+      Number(lastState?.character?.charId) !== Number(characterResetCharId)) return;
+  if (row.status === 'ABANDONED') {
+    if (!globalThis.StateDelta.isNotDelivered(row, {commandId: characterResetPendingCommandId, charId: Number(characterResetCharId)})) return;
+    const notice = characterResetPending === 'stat' ? $('#statNotice') : $('#skillNotice');
+    notice.textContent = globalThis.StateDelta.COMMAND_OUTCOME_TEXT.ABANDONED;
+    characterResetPending = characterResetPendingCommandId = null;
+  } else if (row.status === 'REJECTED' || row.status === 'CANCELLED') {
     const notice = characterResetPending === 'stat' ? $('#statNotice') : $('#skillNotice');
     const closed = globalThis.StateDelta.commandOutcome(row) === 'UNKNOWN_CLOSED';
     notice.textContent = closed ? globalThis.StateDelta.COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED : `重置未完成：${row.reasonCode ? globalThis.ReasonText.text(row.reasonCode, 'base') : '伺服器拒絕'}`;
@@ -11161,10 +11258,11 @@ async function submitCharacterReset(type) {
   const notice = stat ? $('#statNotice') : $('#skillNotice');
   const supplyRefused = () => supplyTravelRefused() && (notice.textContent = globalThis.SupplyTravelGuard.SUPPLY_TRAVEL_BLOCKED_TEXT, true); // P-ASYNC-1: checked before the confirm dialog and again at send time (supply can start while it is open)
   if (supplyRefused()) return;
-  const charId = characterResetCharId;
-  if (!await confirmCharacterReset(type) ||
+  const charId = characterResetCharId, scope = appCommandScope(Number(charId));
+  if (!await confirmCharacterReset(type) || !scope.isCurrent() ||
       charId !== characterResetCharId || resetRemainingSeconds(type) !== 0 || supplyRefused()) return;
-  const scope = appCommandScope(Number(charId)), commandId = crypto.randomUUID();
+  const commandId = crypto.randomUUID();
+  characterResetReadSerial += 1;
   const current = () => scope.isCurrent() && characterResetPendingCommandId === commandId;
   characterResetBusy = true; characterResetPending = type; characterResetPendingCommandId = commandId;
   renderCharacterResetState();

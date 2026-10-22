@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { EventEmitter } from 'node:events';
 import vm from 'node:vm';
+import {runClassicAppInContext} from './lib/classic-app-fixture.mjs';
 import { PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { StateSseBroker } from '../ops/ro-stack/state-sse.mjs';
 import { resolveItemAsset } from '../ops/ro-stack/ro-asset-resolver.mjs';
@@ -142,7 +143,8 @@ function page(broker) {
   for (const file of ['state-delta.js', 'state-delta-view.js', 'command-tracking.js', 'state-delta-commands.js']) // index.html order (W2-B splits)
     vm.runInContext(read('ops/ro-stack/dashboard/' + file), context);
   known.StateDelta.StateEventSource = Source;
-  vm.runInContext(`
+  runClassicAppInContext(`
+    ${slice(app, 'let classicAuthEpoch', '\nconst api = async')}
     let lastState = null, inventoryLoading = true, inventoryItems = [], optimisticItemActions = new Map(), inventoryItemClickTimer = null;
     let stateStream = null, stateStreamInterest = null, stateStreamSeenAt = 0, streamWatchdog = null, connectionLock = null;
     let stateRefreshInFlight = null, stateRefreshInFlightFull = false, stateRefreshInFlightEntry = false, sessionStartedAt, sessionEndedAt, currentRunning = false;
@@ -165,7 +167,7 @@ function page(broker) {
       restartStatePolling();
       return hydrateGameEntryBackground();
     };
-  `, context);
+  `, context, app);
   // The real inventory tab click handler (the anonymous listener of every [data-tab] button).
   const clickBody = slice(app, "  button.addEventListener('click', async () => {", "\n  }),\n);");
   const click = vm.runInContext(`(button) => { const target = { addEventListener: (_type, listener) => listener() };

@@ -1,7 +1,7 @@
 // Functional transaction controller; rendering is intentionally a later UI step.
 import {jobChangePayload, jobChangeReadback, parseJobChangeReceipt} from './job-change-contract.mjs?v=g108-v2';
 import {followCommand, commandResults, commandOutcome} from './command-wait.mjs';
-import {COMMAND_OUTCOME_TEXT} from './command-outcome.mjs';
+import {COMMAND_OUTCOME_TEXT, isNotDelivered} from './command-outcome.mjs';
 import {postServiceCommand, serviceCommandScope} from './service-entry-session.mjs';
 import {commandAdmissionRefused} from './command-post.mjs';
 export class JobChangeSession {
@@ -58,7 +58,11 @@ export class JobChangeSession {
         results: this.results, commandId: intent.commandId, timeoutMs: this.timeoutMs, signal: lifecycle.signal, isCurrent: current,
         onDeadline: () => notify('CHECKING', intent), // W2 fix4: 結果確認中, the pushed result is still awaited
         decide: async command => {
-          if (!command || command.commandId !== intent.commandId || command.charId !== charId ||
+          if (isNotDelivered(command, intent)) {
+            this.storage.removeItem(key);
+            notify('REJECTED', {reason: '沒有送達，請再試一次'}); done = false; return 'stop';
+          }
+          if (!command || command.status === 'ABANDONED' || command.commandId !== intent.commandId || command.charId !== charId ||
               command.action !== 'service_job_change') throw Error('JOB_CHANGE_COMMAND_MISMATCH');
           const outcome = commandOutcome(command);
           if (outcome === 'CONFIRMED') {

@@ -158,7 +158,13 @@ export function mountKafra(){
   const tab=document.querySelector('[data-tab="kafra"]');if(!tab)return;let scene;
   const controller=new KafraController({update:(state,snapshot,detail)=>{if(scene?.isConnected)scene.render(state,snapshot,detail);}});
   // Fetch only presentation metadata; all transactional data comes from /api/kafra.
-  const manifest=fetch('/kafra-themes-manifest.json').then(r=>{if(!r.ok)throw Error('卡普拉素材清單讀取失敗');return r.json();});
+  const manifest=globalThis.CommandTracking.boundedAsset(async signal=>{
+    const response=await fetch('/kafra-themes-manifest.json',{signal});signal.throwIfAborted();
+    if(!response.ok)throw Error('卡普拉素材清單讀取失敗');
+    const data=await response.json();signal.throwIfAborted();return data;
+  });
+  // Metadata may finish before a window opens; retain the failure for mount without an unhandled rejection.
+  void manifest.catch(()=>{});
   registerServiceEntry('KAFRA', {preview:true,close:()=>{controller.detach();closeSurface();scene=null;}, mount:async({host,snapshot,isCurrent,pending=false})=>{
     const data=await manifest;
     if(!isCurrent())return;

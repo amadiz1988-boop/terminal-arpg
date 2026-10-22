@@ -7,6 +7,10 @@ runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js',
 const flush=async()=>{for(let n=0;n<10;n++)await new Promise(r=>setImmediate(r));};
 import {parseRefineCatalog,refineSnapshot,refinePayload,validateRefineIntent,parseRefineReceipt,refineReadbackReady} from '../ops/ro-stack/dashboard/refine-contract.mjs';
 import {RefineController} from '../ops/ro-stack/dashboard/refine-session.mjs';
+import {ownershipActionsFrom} from '../ops/ro-stack/command-table.mjs';
+import {AUCTION_ACTIONS} from '../ops/ro-stack/dashboard/auction-contract.mjs';
+import {CHAT_ACTIONS} from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
+import {VOICE_ACTION} from '../ops/ro-stack/dashboard/voice-message-contract.mjs';
 import {readRefineSnapshot} from '../ops/ro-stack/persistent-agent/refine-read-model.mjs';
 import {input,receipt,afterInput,commandId} from './fixtures/refine.mjs';
 const snapshot=()=>refineSnapshot(input());
@@ -60,11 +64,12 @@ test('Hub Refine service must be present in the current Native projection',async
 });
 function harness(mode='SUCCESS',store=storage()) {
  let posts=0,polled=0,done=false;const states=[],results=busContext.StateDelta.createCommandBus();
+ const confirm=()=>setImmediate(()=>{if(mode!=='UNKNOWN'){done=true;results.deliver({command:{commandId,charId:7,action:'service_refine_item',status:'CONFIRMED',resultingRevision:23,receipt:receipt(mode)}});}});
  const c=new RefineController({storage:store,results,newId:()=>commandId,update:s=>states.push(s),request:async(path,options)=>{
   if(path==='/api/refine')return done?refineSnapshot(afterInput(receipt(mode))):snapshot();
-  if(options?.method==='POST'){posts++;return {command:{status:'QUEUED'}};}
+  if(options?.method==='POST'){posts++;confirm();return {command:{commandId,charId:7,action:'service_refine_item',status:'QUEUED'}};}
   polled++;assert.equal(polled,1,'resume reads the command only once, then waits for push');
-  setImmediate(()=>{if(mode!=='UNKNOWN'){done=true;results.deliver({command:{commandId,charId:7,action:'service_refine_item',status:'CONFIRMED',resultingRevision:23,receipt:receipt(mode)}});}});
+  confirm();
   return {command:{commandId,charId:7,action:'service_refine_item',status:'ACCEPTED',...(mode==='UNKNOWN'?{reasonCode:'REFINE_RESULT_UNKNOWN'}:{})}};
  }});return {c,store,states,results,posts:()=>posts};
 }
@@ -114,7 +119,10 @@ test('malformed or mismatched receipt cannot confirm',()=>{
 });
 test('API auth, rollout and receipt wiring remain scoped',()=>{
  const source=readFileSync(new URL('../ops/ro-stack/dashboard.mjs',import.meta.url),'utf8');
- assert.equal((source.match(/'service_refine_item',/g)||[]).length,2);
+ assert.match(source,/const ownershipActions = new Set\(ownershipActionsFrom\(/);
+ const rollout=source.slice(source.indexOf('const rolloutGatedActions = new Set(['),source.indexOf('// CI-824-TW World Tree generated services'));
+ assert.equal([...ownershipActionsFrom({AUCTION_ACTIONS,CHAT_ACTIONS,VOICE_ACTION})].filter(action=>action==='service_refine_item').length,1);
+ assert.equal((rollout.match(/'service_refine_item',/g)||[]).length,1);
  assert.match(source,/url.pathname === '\/api\/refine'[\s\S]{0,130}login_required/);
  assert.match(source,/c.char_id=\$\{charId\} AND s.account_id=\$\{Number\(account.accountId\)\}/);
 });

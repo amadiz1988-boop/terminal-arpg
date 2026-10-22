@@ -1,14 +1,40 @@
-// G8L-211 TT-W: how the A checks reach a row's entry. entryFactory({db, native}) -> { submit({account, method, path, body, resend}) }
-// must call the REAL entry code (never a re-implementation): a row whose entry cannot be reached is ENTRY_MISSING, a red line, not a skip.
-//   entry.gate      -> ops/ro-stack/command-gate.mjs (W-GATE; not in main yet). Its adapter is added by the W-GATE pack in this file.
-//   entry.dashboardFn -> legacy route blocks inside handleDashboardRequest: only measured statically (table-model.mjs), never run.
-import { existsSync } from 'node:fs';
+// TT-W entries execute production validation, admission, gate and route code. Only DB/Native are fixtures.
+import vm from 'node:vm';
+import {createCommandGate} from '../../ops/ro-stack/command-gate.mjs';
+import {createCommandAbandon} from '../../ops/ro-stack/command-abandon.mjs';
+import {createCommandResultPush} from '../../ops/ro-stack/command-result-push.mjs';
+import {createItemActionAdmission, hasClientPath} from '../../ops/ro-stack/item-action-admission.mjs';
+import {readRepo, between, loadFunctions} from '../lib/g211-tt/dashboard-slice.mjs';
 
-const GATE_MODULE = new URL('../../ops/ro-stack/command-gate.mjs', import.meta.url);
+const source = readRepo('ops/ro-stack/dashboard.mjs');
+const HttpError = vm.runInNewContext(between(source, 'class HttpError extends Error {', '\nconst serviceEntryAdmission') + '\nHttpError', {Error});
+function abandonEntry({db}) {
+  const gate = createCommandGate({mode: 'enforce'}), admission = createItemActionAdmission({HttpError});
+  const push = createCommandResultPush({sql: db.sql, broker: {publish() {}, clearWake() {}}});
+  const abandonOwnershipCommand = createCommandAbandon({sql: db.sql, push, HttpError, clock: () => 42});
+  const {queueOwnershipCommand} = loadFunctions(source, ['queueOwnershipCommand'], {
+    farmOperations: {assertCurrent() {}}, abandonOwnershipCommand, HttpError,
+  });
+  // Authenticated request is the fixture boundary; run the actual ownership route, including its character-id check.
+  const routeSource = between(source, '    const ownershipCommandsMatch = url.pathname.match(', '\n    const ownershipCommandMatch =');
+  return {
+    async submit({account, method, path, body, resend}) {
+      try {
+        const reply = await gate.dispatch({method, path, body}, () => admission(account, body, async (_account, input) => {
+          const route = vm.runInNewContext(`(async () => {${routeSource}})`, {
+            url: {pathname: path}, request: {method}, response: {}, account: _account,
+            requestBody: async () => input, queueOwnershipCommand, hasClientPath, HttpError,
+            json: (_response, status, data) => ({status, data}),
+          });
+          return route();
+        }, path, {resend}));
+        return {status: reply.status, data: reply.data?.command ?? reply.body};
+      } catch (error) {
+        return {status: error.statusCode, data: {code: error.publicCode || error.message}, mark: error.admission};
+      }
+    },
+  };
+}
 export function entryFactoryFor(row) {
-  if (row.entry?.gate === true && existsSync(GATE_MODULE)) {
-    // W-GATE wires its adapter here (import the real gate, route `submit` through it). Until that code exists this stays null.
-    return null;
-  }
-  return null;
+  return row.id === 'command.abandon' && row.protocol === 'abandon' && row.entry?.gate === true ? abandonEntry : null;
 }
