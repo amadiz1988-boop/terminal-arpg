@@ -1,3 +1,9 @@
+## 2026-10-23 01:49:57 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #311 MERGED → f87272471479137de694b24a2defdde9b3a554d0
+
+head e33fcb1f2efaae16e66e2dc4dd6b2960fee05465（--match-head-commit）。
+
+本機 CI（乾淨 worktree：origin/main 628f74b3 + 鎖定 head 合併結果）：綠，1249 秒，log E:\codex-task-data\g211-merge-gate\runs\logs\terminal-arpg-pr311-e33fcb1-20261023-012853
+
 ## 2026-10-23 01:28:50 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #311 @ e33fcb1f2efaae16e66e2dc4dd6b2960fee05465
 
 Stage 0 PR-B：Web 讀 PA 的腳本改走共用展開器（純包裝）
