@@ -25,11 +25,22 @@ if($u.Count){
   $op=[int]$u[0].OwningProcess
   Set-Check 'udp_39110' 'PASS' ([ordered]@{owner_pid=$op;owner=(Get-Process -Id $op -ErrorAction SilentlyContinue).ProcessName;address=$u[0].LocalAddress})
 }else{Set-Check 'udp_39110' 'FAIL' 'not bound'}
+# D21: rAthena ports must be owned by the production exe path; a test runtime on them is a FAIL.
+$rathena=Join-Path $runtime 'rathena'
+$portExe=@{5122=(Join-Path $rathena 'map-server.exe');6122=(Join-Path $rathena 'char-server.exe');6901=(Join-Path $rathena 'login-server.exe')}
 foreach($port in 3307,5122,6122,6901,8788){
   $l=@(Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue)
   if($l.Count){
     $op=[int]$l[0].OwningProcess
-    Set-Check "tcp_$port" 'PASS' ([ordered]@{owner_pid=$op;owner=(Get-Process -Id $op -ErrorAction SilentlyContinue).ProcessName;listeners=$l.Count})
+    $detail=[ordered]@{owner_pid=$op;owner=(Get-Process -Id $op -ErrorAction SilentlyContinue).ProcessName;listeners=$l.Count}
+    $status='PASS'
+    if($portExe.ContainsKey($port)){
+      $owners=@($l|ForEach-Object{[int]$_.OwningProcess}|Select-Object -Unique)
+      $paths=@($owners|ForEach-Object{[string](Get-CimInstance Win32_Process -Filter "ProcessId=$_" -ErrorAction SilentlyContinue).ExecutablePath})
+      $detail.owner_path=($paths -join ';')
+      if($owners.Count -ne 1 -or $paths[0] -ine $portExe[$port]){$status='FAIL';$detail.reason='owner_not_production_exe'}
+    }
+    Set-Check "tcp_$port" $status $detail
   }else{Set-Check "tcp_$port" 'FAIL' 'not listening'}
 }
 

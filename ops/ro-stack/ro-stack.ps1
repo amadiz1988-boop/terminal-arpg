@@ -136,6 +136,8 @@ function Get-TrackedProcess {
   if (-not $process) { return $null }
   $expectedName = [IO.Path]::GetFileNameWithoutExtension([string]$Entry.path)
   if ($process.ProcessName -ne $expectedName) { return $null }
+  # D21: a reused PID now owned by a same-named exe at another path is not ours.
+  if ($process.Path -and $process.Path -ine [string]$Entry.path) { return $null }
   if ($StartedAt -gt 0) {
     $processStartedAt = ([DateTimeOffset]$process.StartTime).ToUnixTimeMilliseconds()
     if ($processStartedAt -lt ($StartedAt - 10000)) { return $null }

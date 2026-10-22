@@ -406,18 +406,6 @@ $ready=$items+"Successfully logged on to Char Server`nServer is 'ready' and list
     Require (-not $mock.registered -and -not $mock.startCount -and $receipt.old_map_pid -eq 9001) 'FOREIGN_MAP_BLOCKED_PREFLIGHT'
     Require (@($receipt.foreign_map_processes|Where-Object {$_.pid -eq 7001 -and $_.path -eq $mock.foreignMap.ExecutablePath}).Count -eq 1) 'FOREIGN_MAP_NOT_REPORTED'
   }
-  Assert-Case 'entry-restart-with-foreign-path-map-never-touches-it' {
-    Reset-Entry;Set-ForeignMap
-    $receipt=Invoke-Entry -WithCandidate|ConvertFrom-Json;Check-Cleanup;Require-ForeignUntouched
-    Require ($receipt.ready -and $receipt.new_map_pid -eq 9002 -and $receipt.recovery -eq 'NOT_NEEDED') 'FOREIGN_MAP_BLOCKED_RESTART'
-    Require (@($receipt.foreign_map_processes|Where-Object {$_.pid -eq 7001}).Count -eq 1) 'FOREIGN_MAP_NOT_REPORTED'
-  }
-  Assert-Case 'entry-recovery-with-foreign-path-map-never-touches-it' {
-    Reset-Entry;Set-ForeignMap;$mock.candidateNotReady=$true
-    Expect-Error 'MAP_READY_TIMEOUT' {Invoke-Entry -WithCandidate};Check-Cleanup;Require-ForeignUntouched
-    $r=Last-Receipt
-    Require ($r.recovery -eq 'OLD_VERSION_READY') ('FOREIGN_MAP_BROKE_RECOVERY:'+$r.recovery+':'+$r.recovery_error)
-  }
   Assert-Case 'entry-production-path-duplicate-still-rejected' {
     Reset-Entry;$mock.foreignMap=[pscustomobject]@{ProcessId=7001;Name='map-server.exe';ExecutablePath=$mapExe;SessionId=0;CreationDate=[datetime]::UtcNow}
     Expect-Error 'MAP_IDENTITY_MISMATCH' {Invoke-Entry};Require (-not $mock.registered) 'DUPLICATE_PRODUCTION_MAP_SIGNALED'
@@ -446,6 +434,18 @@ $ready=$items+"Successfully logged on to Char Server`nServer is 'ready' and list
     }
   }
   $candidate=Join-Path $root 'candidate.exe';[IO.File]::WriteAllText($candidate,'new-fixture-exe');$candidateHash=(Get-FileHash -LiteralPath $candidate).Hash
+  Assert-Case 'entry-restart-with-foreign-path-map-never-touches-it' {
+    Reset-Entry;Set-ForeignMap
+    $receipt=Invoke-Entry -WithCandidate|ConvertFrom-Json;Check-Cleanup;Require-ForeignUntouched
+    Require ($receipt.ready -and $receipt.new_map_pid -eq 9002 -and $receipt.recovery -eq 'NOT_NEEDED') 'FOREIGN_MAP_BLOCKED_RESTART'
+    Require (@($receipt.foreign_map_processes|Where-Object {$_.pid -eq 7001}).Count -eq 1) 'FOREIGN_MAP_NOT_REPORTED'
+  }
+  Assert-Case 'entry-recovery-with-foreign-path-map-never-touches-it' {
+    Reset-Entry;Set-ForeignMap;$mock.candidateNotReady=$true
+    Expect-Error 'MAP_READY_TIMEOUT' {Invoke-Entry -WithCandidate};Check-Cleanup;Require-ForeignUntouched
+    $r=Last-Receipt
+    Require ($r.recovery -eq 'OLD_VERSION_READY') ('FOREIGN_MAP_BROKE_RECOVERY:'+$r.recovery+':'+$r.recovery_error)
+  }
   foreach($case in @(@{name='null';path=$null},@{name='empty';path=''},@{name='whitespace';path='   '})){
     Assert-Case ('entry-exiting-path-'+$case.name+'-waits-for-exit') {
       Reset-Entry;$mock.oldPathAfterSignal=$case.path;$mock.oldExitMs=250

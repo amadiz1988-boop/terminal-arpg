@@ -72,7 +72,7 @@ function Get-Plan{
   $all=@(Get-CimInstance Win32_Process -Filter "Name='map-server.exe'")
   $live=@($all|Where-Object{$_.ExecutablePath -ieq $target})
   $other=@($all|Where-Object{$_.ExecutablePath -ine $target})
-  if($other.Count){$uncertain+="non-PROD map-server.exe running (pid/session/path: $(($other|ForEach-Object{"$($_.ProcessId)/$($_.SessionId)/$($_.ExecutablePath)"}) -join '; ')). restart-map.ps1 counts map-server.exe by name and refuses (MAP_IDENTITY_MISMATCH) while it runs: wait for that test to end."}
+  if($other.Count){$uncertain+="non-PROD map-server.exe running (pid/session/path: $(($other|ForEach-Object{"$($_.ProcessId)/$($_.SessionId)/$($_.ExecutablePath)"}) -join '; ')). reported only (D21): restart-map.ps1 acts only on the PROD path and never touches it; it blocks only if it holds port 5122."}
   if($live.Count -gt 1){$blockers+="MAP_PROCESS_COUNT_$($live.Count)"}
   if($live.Count -eq 0){$uncertain+='map-server is not running; restart-map.ps1 requires a running canonical map (MAP_IDENTITY_MISMATCH). If the map is down, restore by hand: copy the backup over the exe, then Start-ScheduledTask GhostIslandRO-CanonicalMap (see RUNBOOK.md).'}
   if(-not (Test-Path -LiteralPath $restartMap)){$blockers+='RESTART_MAP_PS1_MISSING'}

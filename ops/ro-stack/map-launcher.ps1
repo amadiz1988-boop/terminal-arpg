@@ -21,7 +21,8 @@ function Write-MapTelemetry([string]$Message){
 $state=Get-Content -LiteralPath $statePath -Encoding UTF8 -Raw|ConvertFrom-Json
 $old=@($state.processes|Where-Object name -eq 'map')
 $oldId=0;if($old.Count -eq 1){$oldId=[int]$old[0].id}
-$live=@(Get-CimInstance Win32_Process -Filter "Name='map-server.exe'")
+# D21: a test runtime's map-server.exe at another path does not block; the production port still does.
+$live=@(Get-MapProcessByPath -ExpectedPath $mapExe -IncludeUnknownPath)
 $ports=@(Get-MapTcpConnection -State Listen -LocalPort ([int]$config.MapPort))
 if($live.Count -or $ports.Count){throw 'MAP_ALREADY_RUNNING_OR_PORT_BUSY'}
 # Preserve the production launcher's PA projection, without reading server conf.

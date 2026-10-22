@@ -21,9 +21,12 @@ param(
 # Only the canonical Production slot is authorized:
 #   login 6901 / char 6122 / map 5122 / dashboard 8788, DB ragnarok.
 # Every retired test runtime (A/B/C: 6902-6123-5123-8792, 6904-6124-5124,
-# 6905-6125-5125) is denied. Extra login/char/map processes, non-canonical
-# runtime roots and retired-port listeners are reported as
-# UNAUTHORIZED_RATHENA_RUNTIME. Fail-closed: anything unrecognized is denied.
+# 6905-6125-5125) slot request is denied. A second production-path
+# login/char/map process, or any other process holding a production port, is
+# reported as UNAUTHORIZED_RATHENA_RUNTIME.
+# D21 (2026-10-22): production processes are identified by full ExecutablePath
+# (<canonicalRoot>\<name>). Same-named processes from other paths (isolated test
+# runtimes) and retired-port listeners are listed (path, PID) but never block.
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'runtime-guard.lib.ps1')
 
@@ -51,21 +54,27 @@ function Get-ServersWithPorts {
     [pscustomobject]@{
       pid = [int]$s.ProcessId; ppid = [int]$s.ParentProcessId; name = [string]$s.Name
       path = [string]$s.ExecutablePath; start = [string]$s.CreationDate
-      canonical = (Test-RuntimePathCanonical -Path ([string]$s.ExecutablePath) -CanonicalRoot $canonicalRoot)
+      canonical = (Test-RuntimeExeCanonical -Path ([string]$s.ExecutablePath) -CanonicalRoot $canonicalRoot -Name ([string]$s.Name))
       ports = @($listen | Where-Object { $_.OwningProcess -eq $s.ProcessId } | ForEach-Object { [int]$_.LocalPort })
     }
   }
 }
 
-# Global single-runtime violations. Empty array means the canonical runtime is
-# the only rAthena runtime alive.
-function Get-RuntimeViolations {
-  $listeners = @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue)
-  return Get-RAthenaRuntimeViolations -Servers @(Get-ServersWithPorts) -Listeners $listeners -CanonicalRoot $canonicalRoot -RetiredPorts $retiredPorts -ServerNames $serverNames
+$productionPorts = @{ login = $canonical.login; char = $canonical.char; map = $canonical.map }
+
+# Production-group violations. Empty array means the production group is single
+# and owns its ports; runtimes on other paths are not counted.
+function Get-RuntimeViolations([array]$Servers, [array]$Listeners) {
+  return Get-RAthenaRuntimeViolations -Servers $Servers -Listeners $Listeners -CanonicalRoot $canonicalRoot -RetiredPorts $retiredPorts -ServerNames $serverNames -ProductionPorts $productionPorts
 }
 
 function Assert-SingleRuntime {
-  $violations = @(Get-RuntimeViolations)
+  $servers = @(Get-ServersWithPorts)
+  $listeners = @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue)
+  foreach ($f in @(Get-RAthenaForeignRuntimes -Servers $servers -Listeners $listeners -CanonicalRoot $canonicalRoot -RetiredPorts $retiredPorts)) {
+    Write-Host "FOREIGN_RATHENA_RUNTIME_REPORTED pid=$($f.pid) name=$($f.name) path=$($f.path) retired_ports=$($f.retiredPorts -join ',')"
+  }
+  $violations = @(Get-RuntimeViolations $servers $listeners)
   if ($violations.Count -gt 0) { Write-Host "$unauthorizedToken slot=$Slot violations=$($violations -join '; ')"; exit 4 }
 }
 
@@ -75,14 +84,18 @@ if ($Slot -ne 'Production') { DenyUnauthorized 'retired_or_unknown_slot canonica
 
 if ($Action -eq 'Inventory') {
   $servers = @(Get-ServersWithPorts)
-  $violations = @(Get-RuntimeViolations)
+  $listeners = @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue)
+  $violations = @(Get-RuntimeViolations $servers $listeners)
+  $foreign = @(Get-RAthenaForeignRuntimes -Servers $servers -Listeners $listeners -CanonicalRoot $canonicalRoot -RetiredPorts $retiredPorts)
   $status = if ($violations.Count -gt 0) { $unauthorizedToken } else { 'SINGLE_RUNTIME_OK' }
   [pscustomobject]@{
     status = $status
     canonicalRoot = $canonicalRoot
     canonicalPorts = @{ login = $canonical.login; char = $canonical.char; map = $canonical.map; dashboard = $canonical.dashboard }
     retiredPorts = $retiredPorts
-    servers = @($servers | ForEach-Object { [pscustomobject]@{ pid = $_.pid; ppid = $_.ppid; name = $_.name; canonical = $_.canonical; ports = ($_.ports -join ','); path = $_.path; start = $_.start } })
+    servers = @($servers | Where-Object { $_.canonical } | ForEach-Object { [pscustomobject]@{ pid = $_.pid; ppid = $_.ppid; name = $_.name; canonical = $_.canonical; ports = ($_.ports -join ','); path = $_.path; start = $_.start } })
+    # Report only (D21): never blocks, never stopped or restarted by any tool.
+    foreignServers = @($foreign | ForEach-Object { [pscustomobject]@{ pid = $_.pid; name = $_.name; path = $_.path; ports = (@($_.ports) -join ','); retiredPorts = (@($_.retiredPorts) -join ',') } })
     violations = $violations
   } | ConvertTo-Json -Depth 5
   if ($violations.Count -gt 0) { exit 4 }

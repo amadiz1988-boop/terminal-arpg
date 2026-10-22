@@ -36,8 +36,9 @@ function Wait-MapVacant([Diagnostics.Stopwatch]$PhaseWatch){
   Wait-MapCondition -Watch $PhaseWatch -TimeoutMilliseconds $budget -ErrorCode 'MAP_RECOVERY_VACANCY_TIMEOUT' -Probe {
     $task=Get-ScheduledTask -TaskName $taskName -ErrorAction Stop
     Assert-MapTask -Task $task -LauncherPath $launcher
+    # Vacant = no production-path map and nobody (any path) on the production port.
     return ($task.State -eq 'Ready' -and
-      @(Get-CimInstance Win32_Process -Filter "Name='map-server.exe'").Count -eq 0 -and
+      @(Get-MapProcessByPath -ExpectedPath $mapExe -IncludeUnknownPath).Count -eq 0 -and
       @(Get-MapTcpConnection -State Listen -LocalPort 5122).Count -eq 0)
   }|Out-Null
 }
@@ -45,7 +46,9 @@ try {
   if($Action -eq 'restart'){$lock=[IO.File]::Open((Join-Path $runtime 'lifecycle.lock'),'OpenOrCreate','ReadWrite','None')}
   $state=Get-Content -LiteralPath $statePath -Encoding UTF8 -Raw|ConvertFrom-Json
   $maps=@($state.processes|Where-Object name -eq 'map')
-  $live=@(Get-CimInstance Win32_Process -Filter "Name='map-server.exe'")
+  # D21: only the production path is acted on; other-path map-server.exe is reported, never touched.
+  $info.foreign_map_processes=@(Get-MapForeignProcess -ExpectedPath $mapExe)
+  $live=@(Get-MapProcessByPath -ExpectedPath $mapExe)
   if($maps.Count -ne 1 -or $live.Count -ne 1 -or $maps[0].path -ine $mapExe -or
       $live[0].ProcessId -ne $maps[0].id -or $live[0].ExecutablePath -ine $mapExe){throw 'MAP_IDENTITY_MISMATCH'}
   $old=$live[0]
@@ -162,7 +165,7 @@ try {
           return $true
         }|Out-Null
       }|Out-Null
-      $live=@(Get-CimInstance Win32_Process -Filter "Name='map-server.exe'")
+      $live=@(Get-MapProcessByPath -ExpectedPath $mapExe -IncludeUnknownPath)
       if($live.Count -gt 1){throw 'RECOVERY_DUPLICATE_MAP'}
       if($live.Count -eq 1){
         $process=$live[0]

@@ -227,7 +227,8 @@ Assert-NativeLeaseOwned $runtime $Owner $LeaseId
 # login/char and never starts anything.
 if ($Action -eq 'retire-known-buggy-map') {
   $mapPath = Join-Path $native 'map-server.exe'
-  $maps = @(Get-CimInstance Win32_Process -Filter "Name='map-server.exe'")
+  # D21: only the production-path map is a candidate; a test runtime's map-server.exe elsewhere is never a target.
+  $maps = @(Get-CimInstance Win32_Process -Filter "Name='map-server.exe'" | Where-Object { [string]$_.ExecutablePath -ieq $mapPath })
   if ($TargetPid -le 0 -or $maps.Count -ne 1 -or [int]$maps[0].ProcessId -ne $TargetPid) { throw 'RETIRE_TARGET_PID_MISMATCH' }
   if ([string]$maps[0].ExecutablePath -ine $mapPath) { throw 'RETIRE_TARGET_PATH_MISMATCH' }
   $started = ([DateTime]$maps[0].CreationDate).ToUniversalTime()
@@ -246,12 +247,13 @@ if ($Action -eq 'retire-known-buggy-map') {
 if ($Action -eq 'stop-remaining') {
   # After a retired map: login/char are stopped by the existing launcher's
   # graceful path. The tracked map entry resolves to no process and is skipped.
-  $maps = @(Get-CimInstance Win32_Process -Filter "Name='map-server.exe'")
+  # Unreadable paths stay fail-closed (may be the exiting production map).
+  $maps = @(Get-CimInstance Win32_Process -Filter "Name='map-server.exe'" | Where-Object { -not $_.ExecutablePath -or [string]$_.ExecutablePath -ieq (Join-Path $native 'map-server.exe') })
   if ($maps.Count -ne 0 -or @(Get-NetTCPConnection -State Listen -LocalPort 5122 -ErrorAction SilentlyContinue).Count) { throw 'MAP_STILL_RUNNING' }
   $tracked = Read-GovernanceJson (Join-Path $runtime 'state.json')
   foreach ($name in @('login','char')) {
     $entry = @($tracked.processes | Where-Object name -eq $name)
-    $live = @(Get-CimInstance Win32_Process -Filter "Name='$name-server.exe'")
+    $live = @(Get-CimInstance Win32_Process -Filter "Name='$name-server.exe'" | Where-Object { [string]$_.ExecutablePath -ieq (Join-Path $native ($name + '-server.exe')) })
     if ($entry.Count -ne 1 -or $live.Count -ne 1 -or [int]$live[0].ProcessId -ne [int]$entry[0].id -or
         [string]$live[0].ExecutablePath -ine (Join-Path $native ($name + '-server.exe'))) { throw 'TRACKED_IDENTITY_CHANGED' }
   }

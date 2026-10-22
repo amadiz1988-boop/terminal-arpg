@@ -10,9 +10,11 @@ param(
 # PRODUCTION RUNTIME SENTINEL — single-runtime hard enforcement.
 #
 # Live process + TCP listener inspection only. Never scans disk for binaries.
-# Terminates a second / non-canonical rAthena process, but is fail-safe: the
+# Terminates a second production-path rAthena process, but is fail-safe: the
 # process that is canonical path AND holds the canonical port is never killed,
 # and a server type with no canonical instance is never killed (only reported).
+# D21 (2026-10-22): same-named processes from other paths (isolated test
+# runtimes) are audited as FOREIGN_RUNTIME_PATH_REPORTED and never killed.
 # Cloudflared is audited, never killed.
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'runtime-sentinel.lib.ps1')
@@ -108,6 +110,14 @@ function Invoke-SentinelTick {
     }
   }
 
+  $foreign = @($decision.foreign)
+  foreach ($target in $foreign) {
+    Write-Audit @{
+      timestamp = [DateTimeOffset]::UtcNow.ToString('o'); action = 'DETECT'
+      reason = [string]$target.reason; pid = [int]$target.pid; name = [string]$target.name; path = [string]$target.path
+    }
+  }
+
   foreach ($listener in $retiredListeners) {
     Write-Audit @{
       timestamp = [DateTimeOffset]::UtcNow.ToString('o'); action = 'DETECT'
@@ -130,13 +140,14 @@ function Invoke-SentinelTick {
   } catch {
     Write-Audit @{ timestamp = [DateTimeOffset]::UtcNow.ToString('o'); action = 'PROCDUMP_ATTACH_ERROR'; reason = (Protect-IncidentText ([string]$_.Exception.Message)) }
   }
-  function Count-Name($all, $name) { return @($all | Where-Object { $_.name -eq $name }).Count }
+  # Production-path processes only; other paths are counted in FOREIGN_COUNT.
+  function Count-Name($all, $name) { return @($all | Where-Object { $_.name -eq $name -and (Test-RuntimeExeCanonical -Path $_.path -CanonicalRoot $canonicalRoot -Name $name) }).Count }
   $loginCount = Count-Name $liveAfter 'login-server.exe'
   $charCount = Count-Name $liveAfter 'char-server.exe'
   $mapCount = Count-Name $liveAfter 'map-server.exe'
 
   function Test-CanonicalProtected($all, $name, $port) {
-    return @($all | Where-Object { $_.name -eq $name -and (Test-RuntimePathCanonical -Path $_.path -CanonicalRoot $canonicalRoot) -and (@($_.ports) -contains $port) }).Count -gt 0
+    return @($all | Where-Object { $_.name -eq $name -and (Test-RuntimeExeCanonical -Path $_.path -CanonicalRoot $canonicalRoot -Name $name) -and (@($_.ports) -contains $port) }).Count -gt 0
   }
   $loginProtected = Test-CanonicalProtected $liveAfter 'login-server.exe' 6901
   $charProtected = Test-CanonicalProtected $liveAfter 'char-server.exe' 6122
@@ -164,7 +175,8 @@ function Invoke-SentinelTick {
   Write-Host "CANONICAL_LOGIN_PROTECTED=$(if ($loginProtected) { 'YES' } else { 'NO' })"
   Write-Host "CANONICAL_CHAR_PROTECTED=$(if ($charProtected) { 'YES' } else { 'NO' })"
   Write-Host "CANONICAL_MAP_PROTECTED=$(if ($mapProtected) { 'YES' } else { 'NO' })"
-  Write-Host "LOGIN_COUNT=$loginCount CHAR_COUNT=$charCount MAP_COUNT=$mapCount"
+  Write-Host "LOGIN_COUNT=$loginCount CHAR_COUNT=$charCount MAP_COUNT=$mapCount FOREIGN_COUNT=$($foreign.Count)"
+  foreach ($f in $foreign) { Write-Host "FOREIGN_RATHENA_RUNTIME_REPORTED pid=$($f.pid) name=$($f.name) path=$($f.path)" }
   Write-Host "CLOUDFLARED_MANAGEMENT_MODE=$cloudflaredMode"
   Write-Host "CLOUDFLARED_TERMINAL_ATTACHED=$(if ($terminalAttached) { 'YES' } else { 'NO' })"
   if ($cloudflaredLines.Count -eq 0) { Write-Host 'CLOUDFLARED_PID=none' }

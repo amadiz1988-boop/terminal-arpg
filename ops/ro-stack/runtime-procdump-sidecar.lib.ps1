@@ -48,10 +48,11 @@ function Get-MapProcDumpFolder($sidecar, [string]$captureRoot) {
 
 function Get-MapProcDumpDecision($state, $servers, $guard, $sidecars, [string]$canonicalRoot, [string]$runtimeRoot) {
   $map = @($state.processes | Where-Object name -eq 'map')
-  $liveMaps = @($servers | Where-Object name -eq 'map-server.exe')
+  $expected = Join-Path $canonicalRoot 'map-server.exe'
+  # D21: only the production-path map counts; a test runtime's map-server.exe elsewhere is ignored.
+  $liveMaps = @($servers | Where-Object { $_.name -eq 'map-server.exe' -and (-not $_.path -or [string]$_.path -ieq $expected) })
   if ($map.Count -ne 1 -or $liveMaps.Count -ne 1) { return [pscustomobject]@{ status = 'MAP_PROCDUMP_REATTACH_BLOCKED'; reason = 'MAP_COUNT'; map = $null; sidecar = $null } }
   $candidate = $liveMaps[0]
-  $expected = Join-Path $canonicalRoot 'map-server.exe'
   if ([int]$candidate.pid -ne [int]$map[0].id -or [string]$candidate.path -ine [string]$map[0].path -or [string]$candidate.path -ine $expected -or -not $candidate.start -or @($candidate.ports) -notcontains 5122) {
     return [pscustomobject]@{ status = 'MAP_PROCDUMP_REATTACH_BLOCKED'; reason = 'MAP_IDENTITY'; map = $null; sidecar = $null }
   }

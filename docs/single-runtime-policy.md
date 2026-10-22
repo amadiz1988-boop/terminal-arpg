@@ -110,8 +110,13 @@ STOP
 
 - 只有 `-Slot Production` 被授權；任何其他 slot 立即回報
   `UNAUTHORIZED_RATHENA_RUNTIME`（token 大小寫固定）並以非零狀態結束。
-- 全域偵測 login／char／map 是否超過一個、是否有非 canonical runtime path、是否有
-  retired port listener。
+- 只保護正式機那一組程序（D21，2026-10-22）：以完整 ExecutablePath
+  `<canonicalRoot>\<login|char|map>-server.exe` 認正式機程序。違規只有兩種：
+  正式機路徑的同名程序超過一個；正式機 port（6901／6122／5122）被不是對應
+  正式機 exe 的程序佔用（測試伺服器佔正式 port 照樣擋）。
+- 其他路徑的同名程序（隔離測試 runtime）與 retired port listener：不擋、絕不停止或
+  重啟，只在 `inventory` 的 `foreignServers` 與 `FOREIGN_RATHENA_RUNTIME_REPORTED`
+  行列出路徑與 PID。
 - `ops/ro-stack/ro-stack.ps1 start` 與 `restart` 在啟動前會先執行 guard；違規時以
   `SINGLE_RUNTIME_GUARD_BLOCKED` 中止，不會啟動 replacement。
 - 操作指令：
@@ -121,7 +126,8 @@ ops\ro-stack\ro-stack.ps1 guard        # 單一 runtime 檢查，違規 exit 4
 ops\ro-stack\ro-stack.ps1 inventory    # 目前 runtime JSON inventory
 ```
 
-若偵測 login-server > 1、char-server > 1 或 map-server > 1：
+若偵測正式機路徑的 login-server > 1、char-server > 1 或 map-server > 1，或正式機
+port 被其他程序佔用：
 
 ```text
 UNAUTHORIZED_RATHENA_RUNTIME
@@ -142,11 +148,12 @@ UNAUTHORIZED_RATHENA_RUNTIME
 - 每個 runtime 記錄 PID／PPID／ExecutablePath／CommandLine／ListeningPort 並追
   parent chain；parent 含 `Code.exe`／`kilo.exe`／`cmd.exe`／`powershell.exe`
   不構成合法理由，只看是否為 canonical PID／path／port。
-- 對第二個或非 canonical path 的 rAthena process 允許自動終止，且 fail-safe：
+- 只對第二個正式機路徑的 rAthena process 允許自動終止（D21：其他路徑的同名程序
+  只寫 audit `FOREIGN_RUNTIME_PATH_REPORTED`，永不 kill），且 fail-safe：
   canonical path 且持有 canonical port 的 process 永不被 kill；某類型沒有
   canonical instance 時只回報、不 kill。
 - 終止前寫入 audit（`.local/ro-stack/sentinel-audit.log`）：timestamp、pid、ppid、
-  path、command、reason（`UNAUTHORIZED_SECOND_MAP`／`NON_CANONICAL_RUNTIME_PATH`／
+  path、command、reason（`UNAUTHORIZED_SECOND_MAP`／`FOREIGN_RUNTIME_PATH_REPORTED`／
   `RETIRED_TEST_RUNTIME`）。
 - cloudflared 只稽核、不 kill，輸出 `CLOUDFLARED_MANAGEMENT_MODE`、PID、PPID 與
   parent chain；若為 terminal-owned 先回報，再轉交 Windows Service／hidden
@@ -166,7 +173,8 @@ SENTINEL_VISIBLE_WINDOW = NO
 LOGIN_COUNT / CHAR_COUNT / MAP_COUNT
 ```
 
-回歸測試：`ops/ro-stack/tests/test-runtime-sentinel.ps1`。
+回歸測試：`ops/ro-stack/tests/test-runtime-sentinel.ps1`、
+`ops/ro-stack/tests/test-runtime-guard-path.ps1`（D21 路徑辨識）。
 
 ## Production failure evidence
 

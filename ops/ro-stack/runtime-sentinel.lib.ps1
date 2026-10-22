@@ -7,7 +7,8 @@ $ErrorActionPreference = 'Stop'
 # Decide which canonical-path process per server type survives, and which
 # processes are unauthorized. Fail-safe: the process holding the canonical port
 # on the canonical path is always the survivor; canonical-path-less groups are
-# never killed (only non-canonical paths are always unauthorized).
+# never killed. D21 (2026-10-22): a same-named process from any other path (an
+# isolated test runtime) is only reported in `foreign`, never unauthorized.
 function Get-RAthenaProcessDecision {
   param(
     [Parameter(Mandatory = $true)][AllowEmptyCollection()][array]$Servers = @(),
@@ -19,6 +20,7 @@ function Get-RAthenaProcessDecision {
 
   $survivors = @()
   $unauthorized = @()
+  $foreign = @()
 
   foreach ($name in $ServerNames) {
     $type = $name -replace '-server\.exe$', ''
@@ -26,10 +28,10 @@ function Get-RAthenaProcessDecision {
     $group = @($Servers | Where-Object { $_.name -eq $name })
     if ($group.Count -eq 0) { continue }
 
-    $canonicalPath = @($group | Where-Object { Test-RuntimePathCanonical -Path ([string]$_.path) -CanonicalRoot $CanonicalRoot })
-    $nonCanonical = @($group | Where-Object { -not (Test-RuntimePathCanonical -Path ([string]$_.path) -CanonicalRoot $CanonicalRoot) })
+    $canonicalPath = @($group | Where-Object { Test-RuntimeExeCanonical -Path ([string]$_.path) -CanonicalRoot $CanonicalRoot -Name $name })
+    $nonCanonical = @($group | Where-Object { -not (Test-RuntimeExeCanonical -Path ([string]$_.path) -CanonicalRoot $CanonicalRoot -Name $name) })
     foreach ($proc in $nonCanonical) {
-      $unauthorized += [pscustomobject]@{ pid = [int]$proc.pid; name = [string]$proc.name; reason = 'NON_CANONICAL_RUNTIME_PATH' }
+      $foreign += [pscustomobject]@{ pid = [int]$proc.pid; name = [string]$proc.name; path = [string]$proc.path; reason = 'FOREIGN_RUNTIME_PATH_REPORTED' }
     }
     if ($canonicalPath.Count -eq 0) { continue }
 
@@ -46,7 +48,7 @@ function Get-RAthenaProcessDecision {
     }
   }
 
-  return [pscustomobject]@{ survivors = $survivors; unauthorized = $unauthorized }
+  return [pscustomobject]@{ survivors = $survivors; unauthorized = $unauthorized; foreign = $foreign }
 }
 
 # Classify a live parent chain (nearest ancestor first) without treating a

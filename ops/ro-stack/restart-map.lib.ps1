@@ -28,6 +28,30 @@ function Read-MapSharedLog {
   }
 }
 
+function Get-MapProcessByPath {
+  # D21: live processes whose ExecutablePath is exactly $ExpectedPath. A same-named
+  # exe from another path (isolated test runtime) never matches. -IncludeUnknownPath
+  # also returns same-named rows whose path is unreadable (e.g. exiting), so vacancy
+  # checks stay fail-closed; identity lookups leave it off and stop on a mismatch.
+  param([Parameter(Mandatory=$true)][string]$ExpectedPath,[switch]$IncludeUnknownPath)
+  $full=[IO.Path]::GetFullPath($ExpectedPath)
+  $leaf=[IO.Path]::GetFileName($full).Replace("'","''")
+  @(Get-CimInstance Win32_Process -Filter "Name='$leaf'"|Where-Object {
+    if([string]::IsNullOrWhiteSpace([string]$_.ExecutablePath)){return [bool]$IncludeUnknownPath}
+    [IO.Path]::GetFullPath([string]$_.ExecutablePath) -ieq $full
+  })
+}
+
+function Get-MapForeignProcess {
+  # Report only: same-named processes at another path. Never signalled, stopped or restarted.
+  param([Parameter(Mandatory=$true)][string]$ExpectedPath)
+  $full=[IO.Path]::GetFullPath($ExpectedPath)
+  $leaf=[IO.Path]::GetFileName($full).Replace("'","''")
+  @(Get-CimInstance Win32_Process -Filter "Name='$leaf'"|Where-Object {
+    -not [string]::IsNullOrWhiteSpace([string]$_.ExecutablePath) -and [IO.Path]::GetFullPath([string]$_.ExecutablePath) -ine $full
+  }|ForEach-Object {[ordered]@{pid=[int]$_.ProcessId;path=[string]$_.ExecutablePath;session=[int]$_.SessionId}})
+}
+
 function Compare-MapProcessIdentity {
   param($Process,[string]$ExpectedPath,[long]$ExpectedCreationTicks,[switch]$Exiting)
   # Same requires an exact generation match. A partially unreadable exiting CIM
@@ -191,7 +215,7 @@ function Get-MapReplacement {
   $current=Get-Content -LiteralPath $StatePath -Encoding UTF8 -Raw|ConvertFrom-Json
   $entry=@($current.processes|Where-Object name -eq 'map')
   if($entry.Count -ne 1 -or $entry[0].id -eq $OldMapId){return $false}
-  $all=@(Get-CimInstance Win32_Process -Filter "Name='map-server.exe'")
+  $all=@(Get-MapProcessByPath -ExpectedPath $ExpectedPath -IncludeUnknownPath)
   if($all.Count -gt 1){throw 'DUPLICATE_MAP_PROCESS'}
   if($all.Count -ne 1){return $false}
   $process=$all[0]
