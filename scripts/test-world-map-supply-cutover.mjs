@@ -1,3 +1,4 @@
+import { expandNativeSource } from './lib/pa-source.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -36,7 +37,7 @@ assert.equal(decision('farm', false).cost, 0); // G8L-197 15:26: only a World Tr
 assert.equal(worldMapTeleportDecision({ kind: 'farm', currentMap: 'g8l_hub', currentIsTown: true,
   targetMap: 'mjolnir_07', baseLevel: 67, minLevel: 55, zeny: 550, availableAt: 0, nowSeconds: 1000 }).cost, 550);
 assert.equal(decision('farm', false, 1001).reason, 'WORLD_MAP_TELEPORT_COOLDOWN');
-const nativeSource = await readFile(join(native, 'src/map/persistent_agent.cpp'), 'utf8');
+const nativeSource = expandNativeSource(await readFile(join(native, 'src/map/persistent_agent.cpp'), 'utf8'), native);
 assert.match(nativeSource, /void process_set_saved_town\(/);
 assert.match(nativeSource, /target_map != mapindex_id2name\(sd->mapindex\)/);
 assert.match(nativeSource, /pc_setsavepoint\(sd, sd->mapindex, save_x, save_y\)/);

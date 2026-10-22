@@ -1,6 +1,7 @@
 // G8L-258 South Gate random spawn contract against canonical rAthena source and map data. Read-only.
 // Source evidence only; live landing coordinates and Auto Farm require postdeploy Browser acceptance.
 // Usage: node scripts/test-south-gate-spawn-source.mjs --native-root <ghost-island-rathena> [--json]
+import { expandNativeSource } from './lib/pa-source.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -16,7 +17,7 @@ const {map, x, y} = SOUTH_GATE_SPAWN, evidence = {scope: 'SOURCE_CONTRACT_ONLY',
   spawn: SOUTH_GATE_SPAWN, checks: [], nativeSources: []};
 let n = 0; const check = (name, fn) => { fn(); n++; evidence.checks.push(name); console.log('PASS', name); };
 const functionSource = (file, signature) => {
-  const source = read(file).replace(/\r\n/g, '\n'), start = source.indexOf(signature);
+  const source = expandNativeSource(read(file), native, file).replace(/\r\n/g, '\n'), start = source.indexOf(signature);
   const end = source.indexOf('\n}', start);
   assert.ok(start >= 0 && end > start, `${file}: ${signature} not found`);
   evidence.nativeSources.push({file, line: source.slice(0, start).split('\n').length, signature});

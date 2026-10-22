@@ -1,3 +1,4 @@
+import { expandNativeSource } from '../../../scripts/lib/pa-source.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -27,7 +28,7 @@ test('exact canonical source hash', () => {
 test('only set_saved_town delta', () => {
   assert.deepEqual(inspectSavedTownDelta(old, next).changed_actions, ['set_saved_town']);
 });
-const handler = fs.readFileSync(path.join(nativeRoot, 'src/map/persistent_agent.cpp'), 'utf8');
+const handler = expandNativeSource(fs.readFileSync(path.join(nativeRoot, 'src/map/persistent_agent.cpp'), 'utf8'), nativeRoot);
 test('partial coordinates reach handler and fail closed', () => {
   const section = handler.slice(handler.indexOf('void process_set_saved_town('),
     handler.indexOf('struct M1TownServices'));
