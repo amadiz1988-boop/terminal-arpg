@@ -1,3 +1,11 @@
+## 2026-10-23 04:46:17 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #317 @ 2a8de071191f4145042c20f233adef1d110cd807
+
+notify 側門 5 檔併入正式清單
+
+本機 CI（乾淨 worktree：origin/main d6993bed + 鎖定 head 合併結果）：綠，829 秒，log E:\codex-task-data\g211-merge-gate\runs\logs\terminal-arpg-pr317-2a8de07-20261023-044620
+
+測試改動：1 個既有測試檔，中控逐行核准。理由：中控 10/23：test-w2-f-notify-runner.mjs 只新增 5 個檔名到新增檔確切清單（DECISIONS 常設裁定），中控親自加入並跑兩種變異皆紅（diff E:\codex-task-data\g211-tools\merge-log\pr317-test-changes.diff）
+
 ## 2026-10-23 03:51:21 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #105 MERGED → 9d3cf713e7f4cb75a61adeae5d079bfa91cf51c2
 
 head 341cb7d481372e2310410ce660778b3eda5b50ee（--match-head-commit）。
