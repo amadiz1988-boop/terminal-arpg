@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
 import test from 'node:test';
 import vm from 'node:vm';
+import {runClassicAppInContext} from './lib/classic-app-fixture.mjs';
 import { TcpHubTransport, PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { StateSseBroker, mirrorFingerprint } from '../ops/ro-stack/state-sse.mjs';
 import { FakeTransport, full, delta } from './g211-notify-fixtures.mjs';
@@ -63,7 +64,7 @@ function appFixture() {
 }
 
 const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
-function load(c, start, end) { vm.runInContext(app.slice(app.indexOf(start), app.indexOf(end, app.indexOf(start) + start.length)), c); }
+function load(c, start, end) { runClassicAppInContext(app.slice(app.indexOf(start), app.indexOf(end, app.indexOf(start) + start.length)), c, app); }
 // G8L-285 removes both legacy events reads and combat-live merges. Real
 // combat frames now render rows independently of all authoritative state fields.
 for (const suspend of [false, true]) test('A-R1 combat push cannot roll back hot fields, suspend=' + suspend, () => {
@@ -101,13 +102,21 @@ function controlFixture() {
   return {...h,timers,streams};
 }
 for(const inFlight of [false,true]) test('A-R2 actual continueHere starts one social read and no timer, inFlight=' + inFlight,async()=>{
-  const h=controlFixture(); const c=h.c; let calls=0, resolve;
-  c.api=()=>{calls++; return new Promise(r=>{resolve=r;});};
+  const h=controlFixture(); const c=h.c; const reads=[];
+  c.api=()=>new Promise(resolve=>reads.push(resolve));
   c.restartStatePolling=()=>{};
   if(inFlight) void vm.runInContext('loadSocialOnce()',c);
-
-  vm.runInContext('stateStreamTakenOver(); continueHere(); continueHere()',c);
-  assert.equal(calls,1); resolve({cursor:1,events:[]}); await settle();
+  vm.runInContext('stateStreamTakenOver()',c);
+  const before=reads.length;
+  vm.runInContext('continueHere(); continueHere()',c);
+  assert.equal(reads.length-before,1, 'one read for the new owner, even on a duplicate press');
+  if(inFlight) {
+    reads[0]({cursor:99,events:[]}); await settle();
+    assert.equal(c.socialCursor,null, 'the old owner cannot adopt its late result');
+    assert.ok(c.socialLoadActive, 'the old finally cannot release the new read');
+  }
+  reads.at(-1)({cursor:1,events:[]}); await settle();
+  assert.equal(c.socialCursor,1);
   assert.equal(h.timers.size,0); assert.equal(c.socialLoadActive,false);
 });
 test('A-R4 actual page restart carries last id through broker and sends Native-compatible SUB',()=>{

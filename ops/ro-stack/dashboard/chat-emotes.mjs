@@ -6,6 +6,7 @@
 // emotion capability in both directions the picker opens with a notice and
 // queues nothing.
 import { EMOTION_CATALOG, emotionById } from './emotion-contract.mjs';
+import {commandAdmissionRefused} from './command-post.mjs';
 
 const legacyBySource = new Map(EMOTION_CATALOG.map((entry) => [entry.source, entry]));
 export const emoteErrorTexts = Object.freeze({
@@ -65,15 +66,15 @@ export function mountEmotePicker(host) {
   palette.setAttribute('role', 'group');
   palette.setAttribute('aria-label', 'RO 表情');
   palette.replaceChildren(head, notice, grid);
-  let sending = false;
+  let sending = null;
 
   function refresh() {
     const { ready, code } = emoteReadiness(host.state());
     notice.textContent = ready ? '點選表情，角色會在遊戲中做出動作。' : emoteErrorText(code, host.errorText);
     notice.classList.toggle('closed', !ready);
     grid.querySelectorAll('[data-emotion-id]').forEach((button) => {
-      button.disabled = !ready || sending;
-      button.setAttribute('aria-disabled', String(!ready || sending));
+      button.disabled = !ready || Boolean(sending?.isCurrent());
+      button.setAttribute('aria-disabled', String(!ready || Boolean(sending?.isCurrent())));
     });
     return ready;
   }
@@ -85,8 +86,12 @@ export function mountEmotePicker(host) {
   }
   async function send(emote) {
     // Re-check at tap time; any doubt fails closed and nothing is queued.
-    if (sending || !refresh()) return;
-    sending = true;
+    if (sending?.isCurrent()) return;
+    sending = null;
+    if (!refresh()) return;
+    const scope = host.scope?.() ?? {isCurrent: () => true};
+    if (!scope.isCurrent()) return;
+    sending = scope;
     refresh();
     const commandId = host.randomUUID(), feed = $('#chatFeed');
     const pending = host.socialNode({ at: Date.now(), type: 'emotion pending', channel: 'public',
@@ -96,7 +101,9 @@ export function mountEmotePicker(host) {
     feed.querySelector('.chat-empty')?.remove();
     feed.append(pending);
     feed.scrollTop = feed.scrollHeight;
+    const current = () => scope.isCurrent() && host.pendingChatRows.get(commandId) === pending;
     const failPending = (code) => {
+      if (!current()) return;
       const text = emoteErrorText(code, host.errorText);
       pending.classList.remove('pending');
       pending.classList.add('error');
@@ -105,21 +112,24 @@ export function mountEmotePicker(host) {
       $('#chatStatus').textContent = text;
     };
     $('#chatStatus').textContent = '表情傳送中';
+    void host.trackChatCommand(commandId, failPending, scope);
     try {
       const accepted = await host.api('/api/social', {
-        method: 'POST',
+        ...scope, command: true, method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ action: 'emotion', emotionId: emote.id, commandId }),
       });
-      if (accepted?.commandId !== commandId) throw new Error('CHAT_COMMAND_IDENTITY_CHANGED');
+      if (!current()) return;
+      if (accepted?.commandId !== commandId) throw Object.assign(new Error('CHAT_COMMAND_IDENTITY_CHANGED'), {acceptanceUnknown: true});
       $('#chatStatus').textContent = '已送出表情，等待遊戲伺服器確認';
       setOpen(false);
-      void host.trackChatCommand(commandId, failPending);
     } catch (error) {
-      failPending(error.message);
+      if (!current()) return;
+      if (commandAdmissionRefused(error)) failPending(error.code ?? error.message);
+      else $('#chatStatus').textContent = '結果確認中';
     } finally {
-      sending = false;
-      if (!palette.classList.contains('hidden')) refresh();
+      if (sending === scope) sending = null;
+      if (scope.isCurrent() && !palette.classList.contains('hidden')) refresh();
     }
   }
 
@@ -147,6 +157,7 @@ if (typeof document !== 'undefined' && document.getElementById('emotionPalette')
   globalThis.ChatEmotes = { text: emoteText };
   globalThis.ChatEmotes.picker = mountEmotePicker({
     $, doc: document, show, api, socialNode, pendingChatRows, trackChatCommand, errorText: chatErrorText,
+    scope: () => appCommandScope(Number(lastState?.character?.charId)),
     randomUUID: () => crypto.randomUUID(),
     state: () => ({ capabilities: chatCapabilities, transportReady: chatTransportReady,
       prerequisites: chatPrerequisitesMet(), characterName: currentCharacterName }),

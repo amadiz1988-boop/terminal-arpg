@@ -2,6 +2,7 @@
 // after a confirmed, read-back Native receipt; every target comes from that receipt.
 // Skipping or finishing the animation never changes or decides the transaction.
 import {BBCardEffects} from './card-synthesis-effects.mjs';
+import {readResponseJson} from './http-read.mjs';
 const el = (tag, cls = '', text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
 const pick = (list, random = Math.random) => list[Math.floor(random() * list.length)];
 const jitter = (value, amount, random) => value + (random() * 2 - 1) * amount;
@@ -59,16 +60,34 @@ function pump() {
     if (!entry || entry.state !== 'queued') continue;
     entry.state = 'loading'; active++;
     const img = new Image(); img.decoding = 'async';
-    const done = ok => { active--; entry.state = ok ? 'ready' : 'failed'; for (const w of entry.waiters.splice(0)) w(ok); pump(); };
-    img.onload = () => (img.decode ? img.decode().catch(() => {}) : Promise.resolve()).then(() => done(true));
-    img.onerror = () => done(false);
-    // Keep the bytes already downloaded by this slot for every display, including no-store responses.
-    // Assigning the original URL to fallback/result <img>s would start extra HTTP downloads.
-    fetch(url).then(r => { if (!r.ok) throw Error('CARD_ART_UNAVAILABLE'); return r.blob(); }).then(blob => {
-      // The existing Dashboard img-src explicitly admits data:, without expanding its policy.
-      const reader = new FileReader(); reader.onerror = () => done(false);
-      reader.onload = () => { entry.src = reader.result; img.src = entry.src; }; reader.readAsDataURL(blob);
-    }).catch(() => done(false));
+    let finished = false, reader, cleanup = () => {};
+    const done = ok => {
+      if (finished) return;
+      finished = true; cleanup(); img.onload = img.onerror = null;
+      if (reader) {reader.onload = reader.onerror = null; if (reader.readyState === 1) reader.abort();}
+      active--; entry.state = ok ? 'ready' : 'failed';
+      try {for (const w of entry.waiters.splice(0)) {try {w(ok);} catch {}}} finally {pump();}
+    };
+    // One deadline includes bytes, FileReader and image decode. A timed-out slot releases once;
+    // late callbacks cannot revive it or start a second download for a displayed illustration.
+    void readResponseJson(fetch, url, {decode: async (response, signal) => {
+      if (!response.ok) throw Error('CARD_ART_UNAVAILABLE');
+      const blob = await response.blob();
+      if (signal.aborted || finished) return;
+      return new Promise((resolve, reject) => {
+        const cancel = () => {cleanup(); reject(Error('CARD_ART_CANCELLED'));};
+        cleanup = () => signal.removeEventListener('abort', cancel);
+        signal.addEventListener('abort', cancel, {once: true});
+        img.onload = () => Promise.resolve().then(() => img.decode?.()).then(() => {
+          if (signal.aborted || finished) return;
+          cleanup(); resolve(reader.result);
+        }, reject);
+        img.onerror = () => reject(Error('CARD_ART_UNAVAILABLE'));
+        reader = new FileReader(); reader.onerror = () => reject(Error('CARD_ART_UNAVAILABLE'));
+        reader.onload = () => {if (!signal.aborted && !finished) img.src = reader.result;};
+        reader.readAsDataURL(blob);
+      });
+    }}).then(({data}) => {if (!finished) {entry.src = data; done(true);}}, () => done(false));
   }
 }
 function request(url, urgent) {

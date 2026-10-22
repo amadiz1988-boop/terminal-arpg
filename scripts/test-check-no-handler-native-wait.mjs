@@ -9,6 +9,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import nodeTest from 'node:test';
+import {expandNotifyCommand} from './lib/notify-command-fixture.mjs';
 
 // Only an explicit fixtures-only import opts out; normal imports and every test-runner entry register the suite.
 const fixturesOnly = new URL(import.meta.url).searchParams.has('fixtures-only');
@@ -22,12 +23,19 @@ const allowlist = () => JSON.parse(readFileSync(new URL('./handler-native-wait-a
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 
 // A build without analyze() (the regex guard) still runs, and fails on what it finds rather than on a crash.
-const analyze = files => (guard.analyze ? guard.analyze(files, { root }) : { sites: guard.scanFiles(files), missingSeeds: [] });
+const analyses = new WeakMap();
+const analyze = files => {
+  if (!analyses.has(files)) analyses.set(files,
+    guard.analyze ? guard.analyze(files, { root }) : { sites: guard.scanFiles(files), missingSeeds: [] });
+  return structuredClone(analyses.get(files));
+};
 const checkWith = (analysis, list, options = {}) => guard.check(guard.analyze ? analysis : analysis.sites, list, options);
 const result = (files, list = allowlist(), base) => checkWith(analyze(files), list, { base });
 const NONE = { unexpected: [], stale: [], invalid: [], loosened: [], expired: [], missingSeeds: [] };
 const clean = outcome => Object.fromEntries(Object.keys(NONE).map(key => [key, outcome[key] ?? []]));
-const tree = () => guard.loadTree(root);
+// All cases share one immutable disk snapshot; edit() still gives every mutation its own analysis key.
+let realTree;
+const tree = () => realTree ??= Object.freeze(guard.loadTree(root).map(file => Object.freeze(file)));
 const edit = (files, path, change) => files.map(file => file.path === path ? { ...file, text: change(file.text) } : file);
 const DASH = 'ops/ro-stack/dashboard.mjs';
 const RESCUE = 'ops/ro-stack/dashboard/admin-rescue.mjs';
@@ -761,6 +769,7 @@ test('pins: wait names, seeds, scan roots, skipped directories, handler events a
 
 test('review MINOR-3: a local entry, test:g211-notify runs the guard and its test, CI compares with the base on push too', () => {
   const pkg = JSON.parse(read('../package.json'));
+  pkg.scripts['test:g211-notify'] = expandNotifyCommand(pkg.scripts['test:g211-notify']);
   assert.match(pkg.scripts['check:no-handler-native-wait'] ?? '', /node --max-old-space-size=2048 scripts\/check-no-handler-native-wait\.mjs --base origin\/main/);
   assert.match(pkg.scripts['test:g211-notify'], /scripts\/test-check-no-handler-native-wait\.mjs/);
   assert.match(pkg.scripts['test:g211-notify'], /node --max-old-space-size=2048 scripts\/check-no-handler-native-wait\.mjs(?:\s|$)/);

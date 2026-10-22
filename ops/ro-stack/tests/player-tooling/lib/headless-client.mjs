@@ -75,8 +75,8 @@ export function literalGlobalsUsedBy(sourceText, text, skip = new Set()) {
 // Execute the checked-out client's real request builder and JSON parser in a DOM-free VM.
 // Injected bindings are scenario setup, never an alternative implementation of the function under test.
 /** @param {string} sourceText
- * @param {{fetch?: Function, bindings?: Record<string, any>, declarations?: string[]}} options */
-export function createHeadlessClient(sourceText, { fetch, bindings = {}, declarations = [] } = {}) {
+ * @param {{fetch?: Function, bindings?: Record<string, any>, declarations?: string[], settleFunctions?: string[]}} options */
+export function createHeadlessClient(sourceText, { fetch, bindings = {}, declarations = [], settleFunctions = [] } = {}) {
   const setup = copyFixture(bindings);
   if (setup.window) {
     const events = new EventTarget();
@@ -123,8 +123,10 @@ export function createHeadlessClient(sourceText, { fetch, bindings = {}, declara
   const hasApi = sourceText.includes('const api =');
   // inventoryLoading starts true in the source (waiting for Native); a scenario that sends a request is past that.
   if (hasApi && !('inventoryLoading' in context)) context.inventoryLoading = false;
-  const names = hasApi ? ['api', ...declarations] : declarations;
-  const initialised = new Set(declarations);
+  const lifecycle = sourceText.includes('function captureClassicAccountScope(')
+    ? ['classicAuthEpoch', 'classicAuthLifetime', 'captureClassicAccountScope', 'beginClassicAuthIntent'] : [];
+  const names = [...lifecycle, ...(hasApi ? ['api', ...declarations] : declarations)];
+  const initialised = new Set(names);
   // Module-level state with a plain-literal initial value that the loaded code or a replayed callback reads:
   // taken from the source (as `let`, the client reassigns some of it) unless the scenario binds it.
   const loadLiteralGlobals = (text) => {
@@ -137,11 +139,31 @@ export function createHeadlessClient(sourceText, { fetch, bindings = {}, declara
   for (const name of new Set(names)) {
     const text = clientDeclaration(sourceText, name);
     loadLiteralGlobals(text);
-    run(text);
+    // AST variable extraction uses const; the account epoch/controller are reassigned by the real auth transition.
+    run(lifecycle.includes(name) ? text.replace(/^const /, 'let ') : text);
   }
+  // Observe detached scenario work without making the real UI entry wait for decoration.
+  // Return values and the actual function/transport implementations remain unchanged.
+  const observed = [];
+  context.__observeClient = fn => function (...args) {
+    const result = Reflect.apply(fn, this, args), work = Promise.resolve(result);
+    work.catch(() => {});
+    observed.push(work);
+    return result;
+  };
+  for (const name of new Set(settleFunctions)) {
+    if (!declarations.includes(name) || !/^[A-Za-z_$][\w$]*$/.test(name) ||
+        !/^(?:async )?function\b/.test(clientDeclaration(sourceText, name)))
+      throw new Error(`CLIENT_OBSERVER_SCENARIO_REQUIRED:${name}`);
+    run(`${name} = __observeClient(${name})`);
+  }
+  delete context.__observeClient;
   return {
     context,
     diagnostics,
+    async settle() {
+      while (observed.length) await Promise.all(observed.splice(0));
+    },
     request(args) {
       // Argument text comes from the current source AST, not a duplicated request encoder.
       loadLiteralGlobals(args.join(','));

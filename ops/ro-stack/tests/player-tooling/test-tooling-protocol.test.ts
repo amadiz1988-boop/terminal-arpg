@@ -105,6 +105,15 @@ describe('G8L-184 dynamic bidirectional protocol', () => {
     expect((await runProtocolDefinition({ action: position, definition: { ...definition, sourceHash: 'old' }, sourceText: clientText })).result).toBe('UNCOVERED');
     expect((await runProtocolDefinition({ action: position, definition: generateDefinitions({ actions: [position] })[0], sourceText: clientText })).result).toBe('UNCOVERED');
   });
+  it('loads the real account lifecycle and invalidates scopes on auth changes', () => {
+    const client = createHeadlessClient(clientText);
+    client.evaluate('globalThis.oldAccount = captureClassicAccountScope()');
+    expect(client.evaluate('oldAccount.isCurrent()')).toBe(true);
+    client.evaluate('beginClassicAuthIntent()');
+    expect(client.evaluate('oldAccount.isCurrent()')).toBe(false);
+    expect(client.evaluate('oldAccount.signal.aborted')).toBe(true);
+    expect(client.evaluate('captureClassicAccountScope().isCurrent()')).toBe(true);
+  });
   it('uses current client parsing for HTTP error and non-JSON payloads', async () => {
     const client = createHeadlessClient(clientText, { fetch: async () => sourceResponse({ error: 'denied' }, { status: 403 }) });
     await expect(client.request(["'/api/state'"])).rejects.toMatchObject({ status: 403 });

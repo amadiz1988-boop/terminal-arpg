@@ -1,5 +1,5 @@
 import {commandResults, waitPastDeadline, commandOutcome, isTerminalCommand} from './command-wait.mjs';
-import {COMMAND_OUTCOME_TEXT} from './command-outcome.mjs';
+import {COMMAND_OUTCOME_TEXT, isNotDelivered} from './command-outcome.mjs';
 import { auctionCommandRequest, parseAuctionReceipt, auctionCompletion, auctionMailText } from './auction-contract.mjs';
 import {stateFetch} from './state-write.mjs';
 import {readResponseJson, requestResponseJson} from './http-read.mjs';
@@ -92,11 +92,13 @@ export function createAuctionClient({ fetcher = stateFetch, storage = sessionSto
     const current = () => active === scope && !scope.signal.aborted && scope.owner();
     const pendingKey = key();
     let result = { state: 'PENDING', commandId: p.commandId, ops: [] };
-    const matches = row => row?.commandId === p.commandId && row.charId === raw.charId && row.action === p.action;
+    const notDelivered = row => isNotDelivered(row, {commandId: p.commandId, charId: raw.charId});
+    const matches = row => notDelivered(row) || row?.status !== 'ABANDONED' && row?.commandId === p.commandId && row.charId === raw.charId && row.action === p.action;
     // G8L-211 W2-B C5 (指令結果推送合約 v0.4 §1.5): classify by commandOutcome only. PENDING (AUCTION_SAVE_PENDING included)
     // waits for the push; a settled result reads the auction snapshot once (pushed rows carry no snapshot).
     const project = command => {
       if (!matches(command)) return result;
+      if (notDelivered(command)) { onTerminal(); return {state: 'REJECTED', commandId: p.commandId, reason: '沒有送達，請再試一次', ops: []}; }
       const outcome = commandOutcome(command);
       if (['CONFIRMED', 'REJECTED', 'UNKNOWN_CLOSED'].includes(outcome)) onTerminal();
       if (outcome === 'PENDING') return { state: 'PENDING', commandId: p.commandId, reason: command.reasonCode || undefined, ops: [] };

@@ -33,6 +33,12 @@ test('client calls: optional call, global object (also through an alias and `?.`
   lacks('obj.api(1); this.request(2);', 'client-call', 'api(');
 });
 
+test('bounded HTTP helpers remain registered network callers', () => {
+  has("requestResponseJson(stateFetch, '/api/config', options);", 'client-call', 'requestResponseJson(stateFetch');
+  has("readResponseJson(fetch, '/api/state', options);", 'client-call', 'readResponseJson(fetch');
+  has("readJson(fetch, '/ro/data/skill-trees.json');", 'client-call', 'readJson(fetch');
+});
+
 test('timers: optional call, aliases (const, destructuring, parameter default), global element access, member timers, string code', () => {
   has('setTimeout?.(f, 1);', 'client-timer', 'timeout::');
   has('(setTimeout)(f, 1);', 'client-timer', 'timeout::');

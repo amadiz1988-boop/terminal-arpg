@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
 import test from 'node:test';
 import vm from 'node:vm';
+import {runClassicAppInContext} from './lib/classic-app-fixture.mjs';
 import { TcpHubTransport, PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { StateSseBroker, mirrorFingerprint } from '../ops/ro-stack/state-sse.mjs';
 import { FakeHub, FakeTransport, fakeHubConnector, full, delta } from './g211-notify-fixtures.mjs';
@@ -250,14 +251,24 @@ test('A-F5/B-F3: API -> TAKEN -> resolve and API -> TAKEN -> takeBack -> resolve
 
 test('A-F5/B-F3: real app API blocks POST after TAKEN and direct presence/telemetry writers have gates', async () => {
   const source = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8'); let fetches = 0;
-  const c = vm.createContext({ inventoryLoading: false, webViewerId: "fixture-viewer", settlePushedStateWaiters(){}, performance, fetch() { fetches++; }, Error });
-  vm.runInContext(source.slice(source.indexOf('let stateStreamSession = null;'), source.indexOf('const characterBaseStatKeys')), c);
+  const c = vm.createContext({ inventoryLoading: false, webViewerId: "fixture-viewer", settlePushedStateWaiters(){}, performance,
+    authenticated: true, webExperienceTelemetry: {enabled: true, eligible: true},
+    currentWebInterest: () => 'COMBAT_PAGE', currentWebViewMode: () => 'game',
+    fetch: async () => { fetches++; return {status: 202, ok: true}; }, Error });
+  runClassicAppInContext(source.slice(source.indexOf('let stateStreamSession = null;'), source.indexOf('const characterBaseStatKeys')), c, source);
   c.session = createStreamSession(() => 'page.a'); c.session.markTaken(); vm.runInContext('stateStreamSession = session', c);
   await assert.rejects(vm.runInContext("api('/api/automation', {method:'POST'})", c), /接管/); assert.equal(fetches, 0);
-  for (const name of ['reportWebPresence']) {
-    const body = source.slice(source.indexOf('function ' + name), source.indexOf('function ' + name) + 240); assert.ok(body.includes('stateStreamSession?.isTaken'));
-  }
-  assert.ok(source.includes("if (stateStreamSession?.isTaken()) return;\n    void fetch('/api/web-experience/telemetry'"));
+  runClassicAppInContext(source.slice(source.indexOf('const webExperienceTelemetryQueue ='),
+    source.indexOf('// G8L-211: a frame that failed to render')), c, source);
+  runClassicAppInContext(source.slice(source.indexOf('async function reportWebPresence('),
+    source.indexOf('// G8L-211: no web-activity heartbeat')), c, source);
+  await vm.runInContext('reportWebPresence()', c);
+  vm.runInContext('webExperienceTelemetryQueue.push({actionId:"fixture"}); flushWebExperienceTelemetry()', c);
+  await settle(); assert.equal(fetches, 0, 'taken owner sends neither presence nor telemetry');
+  c.session.takeOver();
+  await vm.runInContext('reportWebPresence()', c);
+  vm.runInContext('webExperienceTelemetryQueue.push({actionId:"fixture"}); flushWebExperienceTelemetry()', c);
+  await settle(); assert.equal(fetches, 2, 'current owner sends each explicit event once');
 });
 
 // In-memory sockets to the shared FakeHub Native model (line parser, owner = connection + token).

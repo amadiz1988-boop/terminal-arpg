@@ -2,6 +2,7 @@
 // Previews swap in their own transport through mount({ adapter }).
 import {stateFetch} from './state-write.mjs';
 import {ReasonText} from './reason-text.generated.mjs';
+import {requestResponseJson} from './http-read.mjs';
 
 const CODE_MESSAGES = ReasonText.scope('supplyWeight'); // reason-text.json scope supplyWeight
 
@@ -19,12 +20,11 @@ export class ConfigApiError extends Error {
   get conflict() { return this.status === 409 && this.code === 'CONFIG_REVISION_CONFLICT'; }
 }
 
-async function request(method, body) {
-  const response = await stateFetch('/api/config', { method, credentials: 'same-origin',
+async function request(method, body, scope = {}) {
+  const {response, data} = await requestResponseJson(stateFetch, '/api/config', {...scope, method, credentials: 'same-origin',
     ...(body ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}) });
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new ConfigApiError(response.status, payload);
-  return payload;
+  if (!response.ok) throw new ConfigApiError(response.status, data);
+  return data;
 }
 
 // GET /api/config display fields (API_SPEC): carriedWeight, maxWeight, zeny and
@@ -44,7 +44,7 @@ export function supplyFacts(payload) {
 
 export function createFetchAdapter() {
   return {
-    getConfig: () => request('GET'),
-    putConfig: ({ expectedRevision, config }) => request('PUT', { expectedRevision, config }),
+    getConfig: (scope) => request('GET', undefined, scope),
+    putConfig: ({ expectedRevision, config }, scope) => request('PUT', { expectedRevision, config }, scope),
   };
 }

@@ -90,6 +90,7 @@ for (const [code, text] of Object.entries(SERVICE_ENTRY_MESSAGES)) {
   assert.ok(!simplified.test(text), `MESSAGE_SIMPLIFIED ${code}: ${text}`);
   assert.equal(serviceEntryMessage(code), text);
 }
+assert.equal(serviceEntryMessage('COMMAND_NOT_DELIVERED'), '沒有送達，請再試一次', 'verified transport terminal has exact player text');
 const combat = serviceEntryMessage('SERVICE_ENTRY_COMBAT_RESTRICTED');
 // G8L-227 user rule: AUTO_FARM combat never refuses; this code now means duel/PK only.
 for (const word of ['決鬥', 'PK']) assert.ok(combat.includes(word), `COMBAT_MESSAGE_MISSING ${word}`);

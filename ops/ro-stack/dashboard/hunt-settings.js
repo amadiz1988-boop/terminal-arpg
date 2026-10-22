@@ -6,14 +6,15 @@ import { ATTACK_STYLES, BUFF_POTIONS, DEATH_GUARD_WINDOWS, HEAL_POTIONS, LIMITS,
 import { allocate, budgetBp, carriedBpFrom, fitToBudget, migrationSeed, potionWeightsBlock, purchasePlan, toBp, weightsFromConfig } from './supply-weight-alloc.mjs';
 import { createFetchAdapter, supplyFacts } from './supply-weight-api.mjs';
 import { syncWeightDom, weightSection } from './supply-weight-ui.mjs';
+import {readJson} from './http-read.mjs';
 
 const ITEM = (name) => '/ro/client/items/' + name + '.png';
 const SKILL = (handle) => '/ro/client/skills/' + handle + '.png';
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const B = 'ro-ui-primitive'; // Opts out of the generic glass button skin; hs-* supplies the look.
 let skillTreePromise;
-const loadSkillTree = () => (skillTreePromise ??= fetch('/ro/data/skill-trees.json', { cache: 'force-cache' })
-  .then((response) => (response.ok ? response.json() : null)).catch(() => null));
+const loadSkillTree = () => (skillTreePromise ??= readJson(fetch, '/ro/data/skill-trees.json', { cache: 'force-cache' }).catch(() => null));
+const mounts = new WeakMap();
 
 function itemIconPath(itemId) {
   const indexed = window.roAssetResolver?.resolveItemAsset?.({ itemId: Number(itemId) });
@@ -30,7 +31,15 @@ const ico = (src, sym) => src
 
 const POTION_TONES = { 501: 1, 502: 2, 503: 3, 504: 4 };
 
-function create(root, getContext, api = createFetchAdapter()) {
+function create(root, getContext, api = createFetchAdapter(), account = {}) {
+  const lifetime = new AbortController(), writer = globalThis.stateWriter, token = writer?.token();
+  const ctx = () => { try { return getContext?.() ?? {}; } catch { return {}; } };
+  const characterId = ctx().characterId;
+  let serial = 0, pendingSave = null;
+  const current = () => !lifetime.signal.aborted && root.isConnected !== false && !account.signal?.aborted &&
+    account.isCurrent?.() !== false && ctx().characterId === characterId && globalThis.stateWriter === writer &&
+    (!writer || writer.token() === token && writer.isCurrent?.() !== false);
+  const requestScope = () => { const at = serial; return {signal: lifetime.signal, isCurrent: () => current() && serial === at}; };
   const ui = { tab: 'combat', open: { combat: false, supply: false }, sheet: null };
   let config = null; let execution = null; let view = null; let saved = null; let facts = supplyFacts(null);
   let status = '正在讀取角色設定…'; let tone = ''; let busy = true; let tree = null;
@@ -39,8 +48,15 @@ function create(root, getContext, api = createFetchAdapter()) {
   const sheetHost = document.createElement('div');
   sheetHost.className = 'hunt-settings hs-sheet-host';
   document.body.append(sheetHost);
+  const dispose = () => {
+    if (lifetime.signal.aborted) return;
+    lifetime.abort();
+    account.signal?.removeEventListener('abort', dispose);
+    sheetHost.remove();
+  };
+  account.signal?.addEventListener('abort', dispose, {once: true});
+  window.addEventListener('pagehide', dispose, {once: true, signal: lifetime.signal});
 
-  const ctx = () => { try { return getContext?.() ?? {}; } catch { return {}; } };
   // Mirrors configCapability(): config-capabilities.mjs reaches node:fs through
   // attack-skill-profile.mjs and cannot load in the browser. The server re-checks.
   const editable = () => execution?.capabilities?.['supply.weightTriggerPercent'] === 'SUPPORTED' &&
@@ -250,6 +266,7 @@ function create(root, getContext, api = createFetchAdapter()) {
   }
 
   function render() {
+    if (!current()) return;
     if (!view) { root.innerHTML = '<div class="hunt-settings"><p class="hs-status ' + tone + '">' + esc(status) + '</p></div>'; return; }
     const dirty = changedSettingCount(saved, view);
     const locked = !editable();
@@ -270,9 +287,13 @@ function create(root, getContext, api = createFetchAdapter()) {
   }
 
   async function load() {
+    if (!current() || pendingSave) return;
+    serial++;
+    const scope = requestScope();
     busy = true; render();
     try {
-      const [payload, skillTree] = await Promise.all([api.getConfig(), loadSkillTree()]);
+      const [payload, skillTree] = await Promise.all([api.getConfig(scope), loadSkillTree()]);
+      if (!scope.isCurrent()) return;
       tree = skillTree;
       config = payload.config; execution = payload.execution; facts = supplyFacts(payload);
       view = withWeights(viewFromConfig(config), weightsFromConfig(config)); saved = clone(view);
@@ -289,19 +310,28 @@ function create(root, getContext, api = createFetchAdapter()) {
         status = '舊瓶數暫時無法換算為百分比，請手動設定'; tone = 'is-warn';
       }
     } catch (error) {
-      status = '設定讀取失敗：' + error.message; tone = 'is-error';
+      if (!scope.isCurrent()) return;
+      status = '設定讀取失敗，請稍後再開啟'; tone = 'is-error';
     }
-    busy = false; render();
+    if (scope.isCurrent()) { busy = false; render(); }
   }
 
   async function save() {
+    if (!current() || busy || pendingSave || !config || !editable()) return;
+    serial++;
+    const scope = requestScope();
     const { config: next, notices } = applyViewToConfig(config, view, { huntSafety: safety() });
     // Legacy bottle-count settings stay as stored until the player sets a percentage.
     const writeWeights = weightsEnabled() && (Boolean(config.supply?.potionWeights) || JSON.stringify(view.supplyWeights) !== JSON.stringify(saved.supplyWeights));
     if (writeWeights) next.supply.potionWeights = potionWeightsBlock(view.supplyWeights);
+    pendingSave = {config: next, expectedRevision: config.revision};
     busy = true; status = '正在儲存…'; tone = ''; render();
     try {
-      const body = await api.putConfig({ config: next, expectedRevision: config.revision });
+      const body = await api.putConfig(pendingSave, scope);
+      if (!scope.isCurrent()) return;
+      if (!body?.config || body.accepted === true || body.status === 'PENDING')
+        throw new Error('CONFIG_RESULT_UNKNOWN');
+      pendingSave = null;
       config = body.config; execution = body.execution ?? execution;
       view = withWeights(viewFromConfig(config), weightsFromConfig(config)); saved = clone(view);
       // Only execution.applied === true is a Native confirmation.
@@ -309,19 +339,25 @@ function create(root, getContext, api = createFetchAdapter()) {
       if (notices.includes('NO_ATTACK_SKILL_FALLBACK_MELEE')) status += '；沒有啟用的攻擊技能，已改為只用普攻';
       tone = 'is-ok';
     } catch (error) {
-      status = '設定未儲存：' + error.message; tone = 'is-error';
+      if (!scope.isCurrent()) return;
+      const unknown = !error.status || error.status >= 500;
+      if (!unknown) pendingSave = null;
+      status = unknown ? '設定結果未定，請勿重複送出' : '設定未儲存：' + error.message; tone = unknown ? 'is-warn' : 'is-error';
       // 409 revision conflict: rebase onto the server's current config, keep the player's edits for another save.
       if (error.conflict) {
         try {
-          config = Number.isSafeInteger(error.body?.config?.revision) ? error.body.config : (await api.getConfig()).config;
+          const latest = Number.isSafeInteger(error.body?.config?.revision) ? error.body.config : (await api.getConfig(scope)).config;
+          if (!scope.isCurrent()) return;
+          config = latest;
           saved = withWeights(viewFromConfig(config), weightsFromConfig(config)); tone = 'is-warn';
         } catch { /* keep the error status */ }
       }
     }
-    busy = false; render();
+    if (scope.isCurrent()) { busy = Boolean(pendingSave); render(); }
   }
 
   root.addEventListener('input', (event) => {
+    if (!current()) return;
     const target = event.target;
     if (target.type !== 'range' || !view) return;
     if (target.dataset.sw) {
@@ -337,8 +373,9 @@ function create(root, getContext, api = createFetchAdapter()) {
     }
     paintRange(target);
     target.nextElementSibling.textContent = value + target.dataset.unit;
-  });
+  }, {signal: lifetime.signal});
   root.addEventListener('change', (event) => {
+    if (!current()) return;
     const target = event.target;
     if (target.type === 'range') { render(); return; }
     if (target.dataset.swn && view) {
@@ -346,9 +383,10 @@ function create(root, getContext, api = createFetchAdapter()) {
       view.supplyWeights = allocate(view.supplyWeights, target.dataset.swn, toBp(target.value), weightState().budget); render(); return;
     }
     if (target.type === 'checkbox' && target.dataset.k) { set(target.dataset.k, target.checked); render(); }
-  });
-  root.addEventListener('toggle', (event) => { const node = event.target; if (node.dataset?.adv) ui.open[node.dataset.adv] = node.open; }, true);
+  }, {signal: lifetime.signal});
+  root.addEventListener('toggle', (event) => { const node = event.target; if (current() && node.dataset?.adv) ui.open[node.dataset.adv] = node.open; }, {capture: true, signal: lifetime.signal});
   const onClick = (event) => {
+    if (!current()) return;
     if (event.target.matches?.('[data-sheet-backdrop]')) { ui.sheet = null; render(); return; }
     const button = event.target.closest('button'); if (!button || !view || button.disabled) return;
     const d = button.dataset;
@@ -367,23 +405,27 @@ function create(root, getContext, api = createFetchAdapter()) {
     else return;
     render();
   };
-  root.addEventListener('click', onClick);
+  root.addEventListener('click', onClick, {signal: lifetime.signal});
   // CSP forbids inline handlers; image errors do not bubble, so listen in capture.
   const onIconError = (event) => {
+    if (!current()) return;
     const img = event.target;
     if (!(img instanceof HTMLImageElement) || !img.hasAttribute('data-hs-ico')) return;
     img.parentNode?.classList.add('is-empty');
     img.remove();
   };
-  root.addEventListener('error', onIconError, true);
-  sheetHost.addEventListener('error', onIconError, true);
-  sheetHost.addEventListener('click', onClick);
-  return { load };
+  root.addEventListener('error', onIconError, {capture: true, signal: lifetime.signal});
+  sheetHost.addEventListener('error', onIconError, {capture: true, signal: lifetime.signal});
+  sheetHost.addEventListener('click', onClick, {signal: lifetime.signal});
+  if (account.signal?.aborted) dispose();
+  return { load, dispose };
 }
 
 async function mount(root, options = {}) {
-  if (!root) return;
-  const instance = create(root, options.getContext, options.adapter);
+  if (!root || options.scope?.isCurrent?.() === false) return;
+  mounts.get(root)?.dispose();
+  const instance = create(root, options.getContext, options.adapter, options.scope);
+  mounts.set(root, instance);
   root.dataset.huntSettingsMounted = 'true';
   await instance.load();
 }

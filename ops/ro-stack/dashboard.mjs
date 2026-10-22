@@ -45,6 +45,7 @@ installUnhandledRejectionLogging();
 import { createCommandWakeNotifier, createCommandResultWakeReceiver } from './persistent-agent/command-wakeup.mjs';
 import { createServerAgentStatQueue, waitForCommandResult } from './persistent-agent/stat-command-queue.mjs';
 import { buildCommandView, createCommandResultPush, STATIC_RECEIPT_ACTIONS } from './command-result-push.mjs';
+import { createCommandAbandon } from './command-abandon.mjs';
 import { awaitLiveRevision as awaitLiveRevisionOnRelay } from './persistent-agent/await-live-revision.mjs';
 const notifyPersistentAgentCommand = createCommandWakeNotifier(), persistentAgentResultWake = createCommandResultWakeReceiver();
 if (!notifyPersistentAgentCommand.enabled) console.warn('COMMAND_WAKE_DISABLED');
@@ -1680,6 +1681,7 @@ const commandResultPush = createCommandResultPush({ sql, broker: stateSseBroker,
   // W2 fix16/fix20: a start_farm that reached a terminal result is no longer "accepted but not yet effective": manual travel's
   // "previous trip" and 停止掛機's snapshot (startSnapshot / settledBefore) both read this.
   onSettled: (row) => { if (row.action === 'start_farm') farmOperations.settleActivation(row.charId, row.commandId); } });
+const abandonOwnershipCommand = createCommandAbandon({sql, push: commandResultPush, HttpError});
 persistentAgentResultWake.listen((hint) => void commandResultPush.wake(hint));
 const commandIdPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -3836,7 +3838,7 @@ async function readOwnershipCommand(account, charId, commandId) {
     if (command.receipt?.schema === 'g8l-auction-close-v1')
       command.recordReadback = await auctionService.closeReadback(account, command.receipt);
   }
-  if (['CONFIRMED', 'REJECTED', 'CANCELLED'].includes(command.status)) stateSseBroker.clearWake(charId, commandId); // G8L-211: the command ended, so its wake hint ends
+  if (['CONFIRMED', 'REJECTED', 'CANCELLED', 'ABANDONED'].includes(command.status)) stateSseBroker.clearWake(charId, commandId); // G8L-211: the command ended, so its wake hint ends
   return command;
 }
 // TODO(G8L-211): the manual-travel block (W-SETTLE scope) still uses the old name; rename it there after W-SETTLE merges.
@@ -3880,6 +3882,7 @@ async function queueOwnershipCommand(
   if (Number(account.characterId) !== charId)
     throw new HttpError(403, 'ownership_conflict', 0, '', 'refused');
   const action = String(body.action ?? '');
+  if (action === 'abandon') return abandonOwnershipCommand(account, charId, body);
   // W-HUNT-a: `hunt` is built only by admitCommandRow (server-resolved payload); the browser's ownership route cannot name it.
   if (!ownershipActions.has(action) && !(action === 'hunt' && serverResolvedPayload))
     throw new HttpError(422, 'invalid_transition', 0, '', 'refused');
@@ -4226,10 +4229,7 @@ async function queueOwnershipCommand(
   if (isKafraAction(action) || isGachaAction(action)) {
     // A copy of a stored command must get its stored result, never be judged against a world it already changed.
     const storedCopy = async () => {
-      const existingHash = await sql(`SELECT c.payload_hash FROM persistent_agent_command c JOIN persistent_agent_state s ON s.char_id=c.char_id WHERE c.command_id='${escapeSql(commandId)}' AND c.char_id=${charId} AND s.account_id=${Number(account.accountId)} LIMIT 1;`);
-      if (!existingHash) return null;
-      if (existingHash !== payloadHash) throw new HttpError(409, 'idempotency_conflict');
-      return getOwnershipCommandView(account, charId, commandId);
+      return commandResultPush.readAdmission(account, charId, commandId, payloadHash);
     };
     // G8L-211 P-ASYNC-Q (DECISIONS「W2 fix10 首次受理 2 句」: 移出熱路徑): a marked resend (or a trusted server caller outside
     // an HTTP request intent) looks first. An unmarked request looks only before a refusal: the gacha page retries its
@@ -4642,29 +4642,34 @@ function registrationClientHash(client) {
     .digest('hex');
 }
 async function assertRegistrationAllowed(client) {
-  const now = Date.now();
-  const clientHash = registrationClientHash(client);
-  const output = await sql(`START TRANSACTION;
-SELECT touched_at INTO @registration_gate_lock
-FROM web_rate_limit_locks
-WHERE limit_name='registration'
-FOR UPDATE;
-DELETE FROM web_registration_events WHERE created_at<${now - 86400000};
-INSERT INTO web_registration_events (client_hash,created_at)
-SELECT '${clientHash}',${now}
-WHERE
-  (SELECT COUNT(*) FROM web_registration_events WHERE client_hash='${clientHash}' AND created_at>=${now - 3600000})<5
-  AND
-  (SELECT COUNT(*) FROM web_registration_events WHERE created_at>=${now - 600000})<600;
-SET @registration_accepted=ROW_COUNT();
-UPDATE web_rate_limit_locks SET touched_at=${now} WHERE limit_name='registration';
-SELECT @registration_accepted,
-  (SELECT COUNT(*) FROM web_registration_events WHERE client_hash='${clientHash}' AND created_at>=${now - 3600000}),
-  (SELECT COUNT(*) FROM web_registration_events WHERE created_at>=${now - 600000});
-COMMIT;`);
-  const [accepted, clientCount] = output.trim().split('\n').pop().split(/[\t,]/).map(Number); // G8L-254: retain numeric-only legacy comma compatibility; the shared formatter now emits tabs.
-  if (accepted === 1) return;
-  throw new HttpError(429, '新帳號建立過於頻繁，請稍後再試', clientCount >= 5 ? 3600 : 600, 'REGISTRATION_RATE_LIMITED');
+  try {
+    const now = Date.now();
+    const clientHash = registrationClientHash(client);
+    const output = await sql(`START TRANSACTION;
+  SELECT touched_at INTO @registration_gate_lock
+  FROM web_rate_limit_locks
+  WHERE limit_name='registration'
+  FOR UPDATE;
+  DELETE FROM web_registration_events WHERE created_at<${now - 86400000};
+  INSERT INTO web_registration_events (client_hash,created_at)
+  SELECT '${clientHash}',${now}
+  WHERE
+    (SELECT COUNT(*) FROM web_registration_events WHERE client_hash='${clientHash}' AND created_at>=${now - 3600000})<5
+    AND
+    (SELECT COUNT(*) FROM web_registration_events WHERE created_at>=${now - 600000})<600;
+  SET @registration_accepted=ROW_COUNT();
+  UPDATE web_rate_limit_locks SET touched_at=${now} WHERE limit_name='registration';
+  SELECT @registration_accepted,
+    (SELECT COUNT(*) FROM web_registration_events WHERE client_hash='${clientHash}' AND created_at>=${now - 3600000}),
+    (SELECT COUNT(*) FROM web_registration_events WHERE created_at>=${now - 600000});
+  COMMIT;`);
+    const [accepted, clientCount] = output.trim().split('\n').pop().split(/[\t,]/).map(Number); // G8L-254: retain numeric-only legacy comma compatibility; the shared formatter now emits tabs.
+    if (accepted === 1) return;
+    throw new HttpError(429, '新帳號建立過於頻繁，請稍後再試', clientCount >= 5 ? 3600 : 600, 'REGISTRATION_RATE_LIMITED');
+  } catch (error) {
+    if (!(error instanceof HttpError)) console.error('REGISTRATION_GATE_UNAVAILABLE');
+    throw error;
+  }
 }
 function instanceId(accountId) {
   return `player_${accountId}`;
@@ -5246,8 +5251,7 @@ async function loginOrRegister(username, password, sex, registrationClient, deve
     if (!developerRegistration) {
       try {
         await assertRegistrationAllowed(registrationClient);
-      } catch (error) {
-        if (!(error instanceof HttpError)) console.error('registration_gate_error', error?.code ?? error?.message);
+      } catch {
         throw new HttpError(429, '註冊過於頻繁，請稍後再試', 3600, 'REGISTRATION_RATE_LIMITED');
       }
     }
@@ -12177,10 +12181,10 @@ async function handleDashboardRequest(request, response) {
       return reply;
     };
     const reply = account && isPlayerCommandRoute(url.pathname, request.method)
-      ? await submitPlayerCommand(account, await requestBody(request), () => {
-          playerCommandCap(account, url.pathname);
-          return dispatch();
-        }, url.pathname, { resend: request.headers?.['x-command-resend'] === '1' })
+      ? await submitPlayerCommand(account, await requestBody(request), () => dispatch(), url.pathname, {
+          resend: request.headers?.['x-command-resend'] === '1',
+          admit: () => playerCommandCap(account, url.pathname),
+        })
       : await dispatch();
     if (reply) {
       response.admissionVerdict = admissionVerdict(reply);
