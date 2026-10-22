@@ -28,6 +28,9 @@ const row = (action, status, reasonCode) => ({ commandId: id, charId: 7, action,
 const OUTCOMES = [['REJECTED', 'STALE_INVENTORY_GENERATION', 'REJECTED'], ['CANCELLED', 'AGENT_QUARANTINED_RESULT_UNKNOWN', 'CLOSED']];
 const CLOSED_TEXT = '結果未定（已結案），請以目前的背包、倉庫與金錢為準';
 const GENERIC_TEXT = '這次操作沒有完成，請稍後再試'; // an unregistered reason code never reaches the player text
+// G8L-211 standby-text fix1: STALE_INVENTORY_GENERATION is a standbyReason Native pushes (standby-reasons.json), so it has a base sentence now;
+// the hunt notice shares that table (StateDelta.knownReasonText). An unregistered code still gets GENERIC_TEXT (the next tests).
+const HUNT_REJECTED_TEXT = '背包剛更新，這次操作沒有完成，請核對後再試';
 
 // One counting request: the POST answers the given row (C12: the consumer must use it), a GET of the command is counted.
 function counter(first, extra = {}) {
@@ -115,7 +118,7 @@ for (const [status, reason, expected] of OUTCOMES) {
       query: () => notice });
     await flush();
     vmContext.StateDelta.commands.deliver({ command: row('start_farm', status, reason) });
-    await assert.rejects(settled, (error) => error.message === (expected === 'CLOSED' ? CLOSED_TEXT : GENERIC_TEXT) && (expected === 'CLOSED' || error.reasonCode === reason));
+    await assert.rejects(settled, (error) => error.message === (expected === 'CLOSED' ? CLOSED_TEXT : HUNT_REJECTED_TEXT) && (expected === 'CLOSED' || error.reasonCode === reason));
   });
 }
 
