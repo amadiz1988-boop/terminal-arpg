@@ -114,6 +114,7 @@
     };
     let lifecycle = nextScope();
     const closed = () => {
+      firstFull = false;
       lifecycle.abort();
       for (const timer of timers) clearTimer(timer);
       timers.clear();
@@ -215,7 +216,8 @@
         const epoch = typeof data?.epoch === 'string' ? data.epoch : null, key = `${generation}:${epoch}`;
         const epochChanged = lastEpoch !== null && epoch !== null && epoch !== lastEpoch, first = firstFull;
         firstFull = false;
-        if (epochChanged) {closed(); lifecycle = nextScope();}
+        // Initial character adoption cancels opened()'s scope before this accepted full.
+        if (epochChanged || first && lifecycle.signal.aborted) {closed(); lifecycle = nextScope();}
         if (epoch !== null) lastEpoch = epoch;
         if ((first || epochChanged) && replayedFor !== key) { replayedFor = key; return replay(first && generation > 1, first && generation === 1); }
         if (data?.cr === 1) return replay();
