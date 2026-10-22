@@ -7145,8 +7145,7 @@ async function ensureWorldMapTravelPresentation() {
         PREFLIGHT_PENDING: '正在確認傳送資格',
         TELEPORT_CONFIRMED: '傳送之陣正在啟動',
         FINAL_TELEPORT: '正在傳送',
-        WAIT_FOR_ARRIVAL: '等待伺服器確認抵達',
-        ARRIVED: '',
+        WAIT_FOR_ARRIVAL: '等待伺服器確認抵達', ARRIVED: '',
       }[stage];
       if (stage === 'PREFLIGHT_PENDING') $('#worldMapNotice').classList.add('hidden');
       if (stage === 'WAIT_FOR_ARRIVAL' && !$('#worldMapTravelCinematic').classList.contains('hidden')) {
