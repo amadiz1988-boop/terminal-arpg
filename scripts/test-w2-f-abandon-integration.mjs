@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {createCommandAbandon} from '../ops/ro-stack/command-abandon.mjs';
+import {COMMAND_TABLE} from '../ops/ro-stack/command-table.mjs';
 import {createCommandGate, commandWriteGrant} from '../ops/ro-stack/command-gate.mjs';
 import {enqueueCommand} from '../ops/ro-stack/command-queue-writer.mjs';
 import {createCommandResultPush, commandViewSql} from '../ops/ro-stack/command-result-push.mjs';
@@ -52,6 +53,15 @@ function server() {
       payload: '{}', payloadHash: 'original-hash', expectedRevision: 4}, {sql}));
   return {rows, queries, frames, cleared, push, submit, original, sql};
 }
+
+test('I-54 abandon keeps its command-tracking flow and names the shared ownership route flow', () => {
+  const row = COMMAND_TABLE.find(row => row.id === 'command.abandon');
+  assert.equal(row.flow, 'F179');
+  assert.equal(row.registryFlow, 'F105');
+  const registry = JSON.parse(readFileSync(new URL('../docs/g211/flow-registry.json', import.meta.url), 'utf8'));
+  const shared = registry.entries.find(entry => entry.kind === 'route' && entry.key.includes('ownership') && entry.flow === row.registryFlow);
+  assert.ok(shared, 'registryFlow must name the real registered ownership route');
+});
 
 test('I-54 same PK: abandon wins, late original INSERT cannot enqueue gameplay; one committed push even with Native source', async () => {
   const s = server();
