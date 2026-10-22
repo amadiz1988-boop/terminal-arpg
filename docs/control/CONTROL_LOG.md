@@ -1,3 +1,11 @@
+## 2026-10-22 19:24:46 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #309 @ a2cc29a6f19ba0b9eb416bf89b4f00bbb3d10f31
+
+W-HUNT-a 狩獵受理（Web）
+
+本機 CI（乾淨 worktree：origin/main d38aba71 + 鎖定 head 合併結果）：綠，1486 秒，log E:\codex-task-data\g211-merge-gate\runs\logs\terminal-arpg-pr309-a2cc29a-20261022-192450
+
+測試改動：15 個既有測試檔，中控逐行核准。理由：中控 10/22：15 檔都在 W-HUNT-a REPORT 的 17 項期望值變更內，已於 DECISIONS:810-815 核准（town 入口帶 commandId 條件經 rr1 確認）（diff E:\codex-task-data\g211-tools\merge-log\pr309-test-changes.diff）
+
 ## 2026-10-22 15:56:59 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #306 MERGED → d38aba71ad18e9b22be677fcc72c1dd46db4eb25
 
 head be440120cd55fb230eed490345b2737839341a54（--match-head-commit）。
