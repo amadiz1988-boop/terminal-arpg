@@ -1,3 +1,11 @@
+## 2026-10-23 03:06:32 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #315 @ d187eda61f32ae9e67bbfad62df4f86938bf3617
+
+main-reds：舊期望修正＋sourceHashes 70→72
+
+本機 CI（乾淨 worktree：origin/main f8727247 + 鎖定 head 合併結果）：綠，1553 秒，log E:\codex-task-data\g211-merge-gate\runs\logs\terminal-arpg-pr315-d187eda-20261023-030635
+
+測試改動：5 個既有測試檔，中控逐行核准。理由：中控 10/23：D31 main-reds 裁定（commandId exact、leave-page 斷言只加強、NON_JSON 移恢復路徑）＋ tt-reasons sourceHashes 70→72 並斷言 Native #102 兩新檔；中控逐行看過（diff E:\codex-task-data\g211-tools\merge-log\pr315-test-changes.diff）
+
 ## 2026-10-23 03:18:01 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #316 MERGED → 59b60bf66f8d34605eae42df02f1acde058b1241
 
 head 9118cda9a9cfecc11af3b81eafbb6a2bf364fa82（--match-head-commit）。
