@@ -1,3 +1,18 @@
+## 2026-10-22 10:43 (UTC+8) G8L-211 DEPLOY RESULT 正式機 Native 4b896bab＋Web 7ca23779 FAIL
+
+部署 ID G8L211-1022-native4b896bab-web7ca23779。部署本身健康、沒有回退；FAIL 是因為 smoke 沒全過。
+- Native：restart-group 照原廠 char→map 順序換 map＋char＋conf／npc 13 檔。map 離線 10.4 s、char 2.1 s。gate 全過：SVN 4b896bab、item 29419、NPC 20201／Warps 422、67 actions、AUTH_REJECTED 0、QUARANTINED 0。
+- Web：drift 0、DEPLOYED_VERIFIED、中斷 5.5 s、靜態 30/30＝候選、health ok、app.js pin 一致。
+- 真 Native 重連 PASS（頁面不關、ready 後 14.9 s full、強制 96 ms）。measure 換後 10/10×2，p95 59.5／32.5 ms。
+- smoke PASS：a 掛機換圖到站自動續掛（106 ms）、b 補給存檔 CONFIRMED 沒 422、d 合成不扣 zeny、e 卡普拉拒絕中文不卡、f 狩獵被拒可再按、g 重啟自動回掛機。
+- 沒過：c 倉庫存／領做不到（is_test 只准 150105，沒有它的憑證；被拒不扣錢、隔離 0）；h FREQUENT_DEATH／FARM_CHASE 兩個待機原因沒有中文文字（既有缺口）；i closedThrough 不前進（Web 不送 hunt／v2）；j 4 項沒驗。
+- 10 分鐘觀察乾淨。回退指令已備好（REPORT.md）。
+
+中控判定：保留上線、不回退。三個沒過的都不是這次退步：
+- h：既有缺口，Web 補兩個待機原因的中文。
+- i：等 W-HUNT-a 上線後才會前進。
+- c：正式機缺一組能登入的經濟測試身分，要補測試工具。
+
 ## 2026-10-22 10:00:50 (UTC+8) G8L-211 DEPLOY START 正式機 Native 4b896bab＋Web 7ca23779
 
 部署 ID G8L211-1022-native4b896bab-web7ca23779。
