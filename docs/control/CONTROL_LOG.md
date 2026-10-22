@@ -1,3 +1,11 @@
+## 2026-10-22 23:20:53 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #312 @ 23a7ebc8e3c33447f961feef9b4353eac0dd81e2
+
+Web native-wait 守門測試共用分析（572→271 秒）
+
+本機 CI（乾淨 worktree：origin/main d143aef0 + 鎖定 head 合併結果）：綠，2647 秒，log E:\codex-task-data\g211-merge-gate\runs\logs\terminal-arpg-pr312-23a7ebc-20261022-232058
+
+測試改動：1 個既有測試檔，中控逐行核准。理由：D31：test-check-no-handler-native-wait.mjs 只把同一檔案集合的分析結果做快取（WeakMap＋structuredClone）、磁碟樹凍結共用；斷言、期望、案例數未動。中控逐行審過；3 變異全擋、4 組輸出等價（diff E:\codex-task-data\g211-tools\merge-log\pr312-test-changes.diff）
+
 ## 2026-10-22 23:49:24 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #308 MERGED → d143aef024479e580fc3b475a0856f363be38a26
 
 head ab99e5b6c7d184853d91995881ea9234c64d6a92（--match-head-commit）。
