@@ -25,7 +25,7 @@ function fixture() {
   };
   write(fields);
   git('update-ref', 'refs/remotes/origin/main', commit());
-  write([...fields, 'deliberately_uncovered']);
+  write([...fields, 'deliberatelyuncovered']);
   git('update-ref', 'refs/heads/contract-v2', commit());
   // HEAD and the on-disk source deliberately disagree with origin/main.
   return repo;
@@ -34,6 +34,7 @@ function fixture() {
 function run(repo, ref) {
   const env = {...process.env, NATIVE_REPO: repo};
   delete env.NATIVE_REF;
+  delete env.NODE_TEST_CONTEXT;
   if (ref) env.NATIVE_REF = ref;
   return spawnSync(process.execPath, ['--max-old-space-size=2048', '--test', '--test-name-pattern=^W6-D gate: Native glue fields', gate],
     {env, encoding: 'utf8', timeout: 20000, windowsHide: true});
@@ -54,6 +55,6 @@ test('W6-D honors NATIVE_REF and still rejects an uncovered field', () => {
     const result = run(repo, 'contract-v2');
     assert.equal(result.error, undefined);
     assert.notEqual(result.status, 0, result.stdout + result.stderr);
-    assert.match(result.stdout + result.stderr, /UNCOVERED_FIELD:deliberately_uncovered/);
+    assert.match(result.stdout + result.stderr, /UNCOVERED_FIELD:deliberatelyuncovered/);
   } finally { rmSync(repo, {recursive: true, force: true}); }
 });
