@@ -26,9 +26,10 @@ function fixture(t, files) {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), text);
   }
+  let commitNumber = 0;
   function commit() {
     git(root, 'add', '--all');
-    git(root, '-c', 'commit.gpgsign=false', 'commit', '--allow-empty', '-m', 'fixture');
+    git(root, '-c', 'commit.gpgsign=false', 'commit', '--allow-empty', '-m', `fixture ${++commitNumber}`);
     return git(root, 'rev-parse', 'HEAD');
   }
   put(approvalPath, JSON.stringify({ version: 1, entries: [] }));
@@ -122,6 +123,26 @@ test('whole file rename without content change passes', t => {
   const f = fixture(t, { 'scripts/test-a.mjs': webBefore });
   f.remove('scripts/test-a.mjs'); f.put('scripts/test-renamed.mjs', webBefore); f.commit();
   assert.equal(f.scan().ok, true);
+});
+
+test('moving an already skipped case without introducing a new skip passes', t => {
+  const skipped = "test.skip('existing skipped case', () => { assert.equal(a, 9); });\n";
+  const f = fixture(t, { 'scripts/test-a.mjs': skipped, 'scripts/test-b.mjs': webBefore });
+  f.put('scripts/test-a.mjs', ''); f.put('scripts/test-b.mjs', webBefore + skipped); f.commit();
+  assert.equal(f.scan().ok, true);
+});
+
+test('W2-F historical ten-plus-one cap block cannot replace eleven all-202 replays', t => {
+  // Bad block is the pre-fix content shown by 08bdcf7c3 for this same service-entry case.
+  const f = fixture(t, { 'scripts/test-service-entry-admission.mjs': webBefore });
+  f.put('scripts/test-service-entry-admission.mjs', `test('all 429 paths are pre-insert, including bounded same-ID receipt rate', async () => {
+    const g = dashboard(); for (let i = 0; i < 10; i++) assert.equal((await g.post(intent())).statusCode, 202);
+    const queries = g.db.queries.length;
+    const capped = await g.post(intent());
+    assert.equal(capped.statusCode, 429); assert.ok(Number(capped.headers['retry-after']) > 0);
+    assert.equal(g.db.queries.length, queries); assert.equal(g.db.inserts, 1);
+  });\n`);
+  f.commit(); rejected(f.scan());
 });
 
 test('unchanged duplicate assertion cannot masquerade as a move', t => {

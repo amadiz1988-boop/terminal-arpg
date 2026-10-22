@@ -1,0 +1,45 @@
+# D23 既有測試斷言守門
+
+入口：`npm run test:assertion-changes`（自測、變異、實際 PR 掃描），已由 `test:g211-notify` 納入 localci。單跑：
+
+```sh
+node --max-old-space-size=512 scripts/check-assertion-changes.mjs --base origin/main --head HEAD
+```
+
+## 比對範圍
+
+- 使用 `git merge-base <base> <head>`，比較該共同祖先到 HEAD 的 Git 物件；不採用未提交工作目錄的核准列。
+- 既有測試：`test-*`／`test_*`、`*.test.*`／`*.spec.*`／`*-harness.*`，或 test／tests／__tests__／harness 目錄下的 JS/TS、Python、C/C++、shell、PowerShell 程式。test 目錄內 fixture/helper 亦保守保護。
+- 保守策略：刪改任一可執行單元都列項，不只搜尋 assert 字樣。因此期望常數、測試案例標頭、harness check、setup 的刪改也需中控確認。這不是完整語意或等價性證明。
+- 忽略程式字串外的空白、換行和註解；保留字串內容、運算子、數量與 token 邊界。括號內多行斷言合併為單元。
+- 新檔與新案例的新增內容不需要核准；既有案例新增 skip／todo／only、Python skip decorator 等會列項。
+- 正規化相同單元先抵銷各檔未變部分，再以真正新增的單元抵銷搬移，次數一對一；原本就存在的相同斷言不能抵銷刪除。只接受移入測試檔，不接受移入一般程式冒充搬移。
+- package.json 測試／check／CI scripts 逐執行 token 比對（保留所屬 script）；CI workflow、ci/ 清單及 localci 腳本的刪改亦保守列項。僅加執行項目會放行。
+- 整檔刪除的可執行單元若未完整搬移即攔下；空測試檔刪除也需核准。
+
+## 核准格式
+
+核准清單為 `docs/g211/assertion-changes.json`。目前空白，沒有代替中控自行核准任何修改。
+
+```json
+{
+  "version": 1,
+  "entries": [
+    {
+      "file": "scripts/test-example.mjs",
+      "hash": "填入守門輸出的完整 64 位小寫 SHA-256",
+      "reason": "逐項說明為何合約必須改變",
+      "decision": "DECISIONS.md#D23-裁定段落",
+      "approver": "中控"
+    }
+  ]
+}
+```
+
+`hash` 可替換為 `test`（完整測試名稱），不支援萬用字元。hash 包含規則、檔案、正規化改前與改後，不使用行號，單純換行不影響。每一列只核准一個偵測項目；同一案例若有三項變更，需三列。理由不得空白，裁定出處必須指向 DECISIONS 的段落，核准者只接受「中控」。工具只驗格式，不驗人員身分或裁定內容；中控必須審核清單 diff，不能把這份 JSON 當成簽章。
+
+輸出逐項列 `file:line`、改前、改後、測試名與 hash。任何格式錯誤、無法取得 merge-base、缺核准清單或未核准項目都 exit 1。CI 全歷史 checkout，使用 PR base/head，GitHub 自動產生的 merge commit 不作為 PR head。此步驟在 docs 分類之前執行，不能靠 docs-only 分類略過格式驗證。GitHub Actions 啟用政策維持原樣；本機合併前仍由 localci 把關。
+
+## 限制與審查責任
+
+本工具是 fail-closed 的文字／詞法守門，不是任意測試框架的語意分析器。修改 setup、imports、或 CI 非測試敘述也可能保守列項；需中控逐項核對，不可加廣泛例外。完全以新增程式繞過既有斷言、把測試搬到不執行的 suite、或修改守門本身，仍須程式審查；CI 自測／變異測試用於避免無意間刪掉偵測規則。Native repo 的 tools/ci 接線由 Native 工作另行交付。

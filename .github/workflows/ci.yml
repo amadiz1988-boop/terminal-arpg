@@ -21,6 +21,14 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Existing assertion changes require control approval (D23)
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: node --max-old-space-size=512 scripts/check-assertion-changes.mjs --base "$BASE_SHA" --head "$HEAD_SHA"
 
       - name: Classify changes (gate; the required check always reports)
         # docs-only PRs run only the structure budget; push to main, unknown paths,
