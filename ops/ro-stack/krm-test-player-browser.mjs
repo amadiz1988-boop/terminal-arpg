@@ -70,11 +70,13 @@ export async function launchChrome(executable,onEvent){
       if(process.platform==='win32'){
         let killer;
         const killed=new Promise(resolve=>{
-          killer=spawn('taskkill.exe',['/PID',String(child.pid),'/T','/F'],{windowsHide:true,stdio:'ignore'});
-          killer.once('error',()=>resolve(false));killer.once('exit',code=>resolve(code===0));
-        });
-        treeClosed=await within(Promise.all([killed,exited]).then(([ok])=>ok),5000);
-        if(killer.exitCode===null&&killer.signalCode===null)killer.kill();
+          try{killer=spawn('taskkill.exe',['/PID',String(child.pid),'/T','/F'],{windowsHide:true,stdio:'ignore'});
+            killer.once('error',()=>resolve(false));killer.once('exit',code=>resolve(code===0));}
+          catch{resolve(false);}
+        }).then(ok=>{if(!ok&&!hasExited()){try{child.kill();}catch{}}});
+        // Like Puppeteer, taskkill failure falls back to Node kill; actual exit determines completion.
+        treeClosed=await within(Promise.all([killed,exited]).then(()=>true),5000);
+        if(killer?.exitCode===null&&killer.signalCode===null)killer.kill();
       }else{child.kill('SIGKILL');treeClosed=await within(exited,5000);}
     }
     cdp?.close();const browser=hasExited()&&treeClosed;let listener=false;
