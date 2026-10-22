@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { createHubReturn } from '../ops/ro-stack/dashboard/world-tree-return.mjs';
+import { createGachaClient } from '../ops/ro-stack/dashboard/poc/gacha-v1/gacha-client.mjs';
 
 const read = (file: string) => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
 const app = read('ops/ro-stack/dashboard/poc/gacha-v1/app.js');
@@ -20,7 +21,10 @@ describe('G8L-257 gacha result X', () => {
       const button: { onclick?: () => void } = {};
       const destinations: string[] = [];
       let pauses = 0;
-      runInNewContext(handler, {
+      runInNewContext(app.match(/^function abortLiveScope\(.*$/m)![0] + '\n' + handler, {
+        liveScope: new AbortController(), AbortController, servicePush: null,
+        client: createGachaClient({ storage: { length: 0, clear() {}, key: () => null,
+          getItem: () => null, setItem() {}, removeItem() {} } }),
         $: (selector: string) => selector === '#closeBtn' ? button : resultVisible ? {} : null,
         busy: true, LIVE: true, bgm: { pause: () => pauses++ },
         location: { assign: (url: string) => destinations.push(url) },
@@ -53,7 +57,7 @@ describe('G8L-257 gacha result X', () => {
       enterGame: async () => {}, CustomEvent,
       document: { querySelector: (selector: string) => selector === '#returnWorldTree' ? null : entry,
         querySelectorAll: () => [entry] },
-      window: { getServiceEntryIdentity: () => 150111 },
+      window: Object.assign(new EventTarget(), { getServiceEntryIdentity: () => 150111 }),
       teleportLock: { held: false, claim: () => ({}), owns: () => true, release() {} },
       domOverlay: () => ({ show: () => { shows++; }, hide: () => { hides++; } }), toast() {}, setInterval() {},
       createHubReturn: (options: object) => (flow = createHubReturn({
