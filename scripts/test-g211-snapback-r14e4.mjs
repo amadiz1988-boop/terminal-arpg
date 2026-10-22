@@ -4,6 +4,7 @@ import {execFileSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
+import {runClassicAppInContext} from './lib/classic-app-fixture.mjs';
 
 const app = process.env.G211_APP_REF
   ? execFileSync('git', ['show', `${process.env.G211_APP_REF}:ops/ro-stack/dashboard/app.js`], {encoding: 'utf8', windowsHide: true})
@@ -172,7 +173,7 @@ test('r14e4: direct API callers cannot read the bag or mutate items while waitin
     fetch: async (url) => {fetches.push(url); return {ok: true, status: 200,
       headers: {get: () => 'application/json'}, text: async () => '{"ok":true}'};},
   });
-  vm.runInContext(slice('const api = async', 'const characterBaseStatKeys'), c);
+  runClassicAppInContext(slice('const api = async', 'const characterBaseStatKeys'), c, app);
   for (const url of ['/api/state?view=full', '/api/state?view=lean', '/api/state', '/api/item-action']) {
     await assert.rejects(vm.runInContext(`api(${JSON.stringify(url)})`, c), /背包載入中/);
   }

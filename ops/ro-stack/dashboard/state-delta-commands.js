@@ -100,10 +100,10 @@
   // C8 (§9.2): one read of every pending command when results may have been lost: (1) the first accepted full after each open(),
   // (2) an accepted full with a new epoch (once per connection generation and epoch), (3) a full marked cr:1 (an older server's
   // mark for command frames it dropped while congested; since G8L-211 P0 it closes that viewer instead, so this is case (1)), and a command frame with lost>0 (C9). read(charId, commandId) is one GET whose row
-  // goes to deliver. A 503 waits its Retry-After once, and only if the id still has an observer (inside the waiter's deadline).
-  function createCommandReplay({ bus, read, charId, setTimer = setTimeout, clearTimer = clearTimeout, maxRetryMs = 10_000 }) {
+  // goes to deliver. A 503 waits its Retry-After once while its durable identity or observer is current; no periodic reads.
+  function createCommandReplay({ bus, read, abandon = null, charId, setTimer = setTimeout, clearTimer = clearTimeout, maxRetryMs = 10_000 }) {
     let generation = 0, firstFull = false, lastEpoch = null, replayedFor = null;
-    const timers = new Set();
+    const timers = new Set(), jobs = new Map();
     const nextScope = () => {
       const active = root.CommandTracking.scope();
       active.signal.addEventListener('abort', () => {
@@ -117,38 +117,107 @@
       lifecycle.abort();
       for (const timer of timers) clearTimer(timer);
       timers.clear();
+      jobs.clear();
     };
-    async function readOne(id, retried = false, active = lifecycle) {
+    async function readOne(id, retried = false, active = lifecycle, reconnect = false, recovery = null) {
       if (active.signal.aborted) return;
-      const cid = bus.charOf(id), writer = root.stateWriter, token = writer?.token();
-      const current = () => active === lifecycle && !active.signal.aborted && cid === charId() && (!writer ||
+      const cid = bus.charOf(id) ?? charId(), writer = root.stateWriter, token = writer?.token();
+      const current = () => active === lifecycle && !active.signal.aborted && cid === charId() && (!recovery || recovery.isCurrent()) && (!writer ||
         root.stateWriter === writer && writer.token() === token && writer.isCurrent?.() !== false);
-      if (!Number.isSafeInteger(cid) || cid <= 0 || !current()) return;
+      if (!Number.isSafeInteger(cid) || cid <= 0 || recovery && recovery.owner.charId !== cid || !current()) return;
+      const matches = command => command?.commandId === id && Number(command.charId) === cid &&
+        (!recovery || command.accountId === undefined || Number(command.accountId) === recovery.owner.accountId);
+      const cached = bus.latest?.(id);
+      if (bus.isTerminal?.(cached) && matches(cached)) {root.CommandTracking.completeRecovery(cached); return;}
+      const deliver = command => {if (current() && matches(command)) bus.deliver({command});};
+      let canAbandon = reconnect;
       try {
+        if (recovery && reconnect) canAbandon = await recovery.journal.recover(recovery.owner, id, {signal: active.signal, isCurrent: current});
+        if (!current()) return;
         const command = await read(cid, id, {signal: active.signal});
-        if (current() && command) bus.deliver({ command });
+        deliver(command);
       } catch (error) {
+        if (current() && canAbandon && error?.status === 404 && typeof abandon === 'function') {
+          try {
+            // Snapshot predates this re-entry: never retire a claim made by this very recovery pass.
+            if (recovery?.claimed) {
+              if (await recovery.journal.forgetClaimed(recovery.owner, id, {signal: active.signal, isCurrent: current}))
+                root.console?.warn('COMMAND_RECOVERY_RESULT_UNKNOWN', {lost: 1});
+              return; // Keep UI uncertainty; a missing row is not a Native terminal.
+            }
+            const claimed = recovery ? await recovery.journal.claim(recovery.owner, id, {signal: active.signal, isCurrent: current})
+              : bus.pending(Number.MAX_SAFE_INTEGER, charId()).includes(id) && root.CommandTracking.takeAbandon(id, cid);
+            if (!claimed || !current()) return;
+            const command = await abandon(cid, id, {signal: active.signal});
+            deliver(command);
+          } catch {} // A lost abandon reply is still unknown: only another real re-entry may read this ID again.
+          return;
+        }
         const wait = Number(error?.retryAfterMs);
         if (!current() || retried || error?.status !== 503 || !Number.isFinite(wait) || wait < 0 || wait > maxRetryMs) return;
-        let timer, fired = false;
-        timer = setTimer(() => {
-          fired = true; timers.delete(timer);
-          if (current() && bus.pending(8, charId()).includes(id)) void readOne(id, true, active);
-        }, Math.max(1, wait));
-        if (!fired) timers.add(timer);
+        await new Promise(resolve => {
+          let timer, done = false;
+          const finish = () => {
+            done = true; clearTimer(timer); timers.delete(timer);
+            active.signal.removeEventListener('abort', finish); resolve();
+          };
+          active.signal.addEventListener('abort', finish, {once: true});
+          timer = setTimer(finish, Math.max(1, wait));
+          if (!done) timers.add(timer);
+        });
+        if (current() && (recovery || bus.pending(Number.MAX_SAFE_INTEGER, charId()).includes(id))) await readOne(id, true, active, reconnect, recovery);
       }
     }
-    const replay = () => { if (lifecycle.signal.aborted) return 0; const ids = bus.pending(8, charId()); for (const id of ids) void readOne(id); return ids.length; };
+    const pump = () => {
+      let running = [...jobs.values()].filter(job => job.running).length;
+      for (const [id, job] of jobs) {
+        if (running >= 8) break;
+        if (job.running) continue;
+        job.running = true; running++;
+        void readOne(id, false, job.active, job.reconnect, job.recovery).finally(() => {
+          if (jobs.get(id) !== job) return;
+          jobs.delete(id); pump();
+        });
+      }
+    };
+    const observerIds = () => {
+      // Each event budgets eight IDs. Prefer unqueued originals; an overlapping event coalesces running IDs instead of rereading them.
+      const pending = bus.pending(8 + jobs.size, charId());
+      return pending.filter(id => !jobs.has(id)).concat(pending.filter(id => jobs.has(id))).slice(0, 8);
+    };
+    const replay = (reconnect = false, fresh = false) => {
+      if (lifecycle.signal.aborted) return 0;
+      const active = lifecycle, ids = observerIds();
+      let recovery;
+      try {recovery = root.CommandTracking.captureRecovery(charId());}
+      catch {root.console?.warn('COMMAND_RECOVERY_READ_UNKNOWN'); return 0;}
+      if (!recovery) {
+        for (const [id, job] of jobs) if (!job.running && !ids.includes(id)) jobs.delete(id);
+        for (const id of ids) if (!jobs.has(id)) jobs.set(id, {active, recovery: null, reconnect, running: false});
+        pump(); return ids.length;
+      }
+      void recovery.journal.pending(recovery.owner, {signal: active.signal, isCurrent: recovery.isCurrent}).then(rows => {
+        if (active !== lifecycle || active.signal.aborted || !recovery.isCurrent() || !rows) return;
+        const merged = new Map(rows.map(row => [row.commandId, reconnect || fresh && row.restored]));
+        // Observer recovery retains its eight-ID total cap; durable journal identities keep their own bounded drain.
+        for (const id of observerIds()) if (!merged.has(id)) merged.set(id, reconnect);
+        for (const [id, job] of jobs) if (!job.running && !merged.has(id)) jobs.delete(id);
+        const claimed = new Set(rows.filter(row => row.claimed).map(row => row.commandId));
+        for (const [id, eligible] of merged) if (!jobs.has(id)) jobs.set(id, {active, recovery: {...recovery, claimed: claimed.has(id)}, reconnect: eligible, running: false});
+        pump();
+      }).catch(() => root.console?.warn('COMMAND_RECOVERY_READ_UNKNOWN'));
+      return ids.length;
+    };
     return {
       closed,
       opened() { closed(); lifecycle = nextScope(); generation += 1; firstFull = true; },
-      full(data) { // an accepted full; returns the number of reads started
+      full(data) { // accepted full; returns the synchronous observer count (durable IDs are loaded asynchronously)
         const epoch = typeof data?.epoch === 'string' ? data.epoch : null, key = `${generation}:${epoch}`;
         const epochChanged = lastEpoch !== null && epoch !== null && epoch !== lastEpoch, first = firstFull;
         firstFull = false;
         if (epochChanged) {closed(); lifecycle = nextScope();}
         if (epoch !== null) lastEpoch = epoch;
-        if ((first || epochChanged) && replayedFor !== key) { replayedFor = key; return replay(); }
+        if ((first || epochChanged) && replayedFor !== key) { replayedFor = key; return replay(first && generation > 1, first && generation === 1); }
         if (data?.cr === 1) return replay();
         return 0;
       },

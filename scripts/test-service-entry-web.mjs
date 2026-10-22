@@ -46,7 +46,14 @@ function fixture(overrides={}) {
   const events=[],requests=[];
   const bus=stateDelta.StateDelta.createCommandBus({setTimer:(fn,ms)=>{const t=setTimeout(fn,instantTimeout?0:ms);t.unref();return t;},clearTimer:clearTimeout});
   if(channel)globalThis.StateDelta={commands:bus};else delete globalThis.StateDelta;
-  const pushed=()=>typeof push==='function'?push():push;
+  let requestedId=commandId,serial=0;
+  const nextId=()=>`123e4567-e89b-42d3-a456-${String(426614174000+serial++)}`;
+  const pushed=()=>{
+    const value=typeof push==='function'?push():push;
+    if(!value?.command||value.command.commandId!==commandId)return value;
+    return {...value,command:{...value.command,commandId:requestedId,
+      ...(value.command.receipt?{receipt:{...value.command.receipt,commandId:requestedId}}:{})}};
+  };
   let serviceSnapshot=null;
   const deliver=data=>{
     const value=data??pushed();if(!value)return false;
@@ -56,17 +63,20 @@ function fixture(overrides={}) {
   };
   const request=async(path,options)=>{
     requests.push({path,options});
+    if(options?.method==='POST'&&path.endsWith('/commands'))requestedId=JSON.parse(options.body).commandId;
+    else if(path.includes('/commands/'))requestedId=path.split('/').at(-1);
     if(requestOverride){const r=await requestOverride(path,options);if(r!==undefined)return r;}
     if(path.endsWith('/ownership'))return {ownership:{charId:7,owner:'SERVER_AGENT',ownershipState:'SERVER_AGENT',agentEnabled:true,revision:20}};
-    if(options?.method==='POST'||path.includes('/commands/')){const data=pushed();if(data)deliver(data);return {command:{...command,status:'QUEUED',receipt:null}};}
+    if(options?.method==='POST'||path.includes('/commands/')){const data=pushed();if(data)deliver(data);
+      return {command:path.includes('/commands/')&&data?.command?data.command:{...command,commandId:requestedId,status:'QUEUED',receipt:null}};}
     if(servicePath(path)&&serviceSnapshot)return serviceSnapshot;
     throw Error(`unexpected read ${path}: the push model never polls`);
   };
-  const session=new ServiceEntrySession({request,storage,newId:()=>commandId,update:(state,detail)=>events.push({state,detail}),...sessionOptions});
+  const session=new ServiceEntrySession({request,storage,newId:nextId,update:(state,detail)=>events.push({state,detail}),...sessionOptions});
   // The page hands the already-rendered controller to enter(); a fresh controller means the full transition film.
   const enter=session.enter.bind(session);
   session.enter=(kind,charId,play,options={})=>enter(kind,charId,play,{controllerHint:controller,...options});
-  return {session,events,requests,storage,bus,deliver,posts:()=>requests.filter(r=>r.options?.method==='POST'),
+  return {session,events,requests,storage,bus,deliver,connect:()=>{globalThis.StateDelta={commands:bus};},posts:()=>requests.filter(r=>r.options?.method==='POST'),
     readbacks:()=>requests.filter(r=>readbackPath(r.path)),serviceReads:()=>requests.filter(r=>servicePath(r.path))};
 }
 
@@ -182,10 +192,12 @@ test('early authoritative rejection still waits for the started film and does no
   assert.equal(f.posts().length,1);
 });
 test('429 keeps identity because an identical request may already be queued',async()=>{
-  const media=deferred(),f=fixture({request:(_p,o)=>{if(o?.method==='POST')throw Object.assign(Error('SERVICE_ENTRY_RATE_LIMITED'),{status:429});}});
+  // Offline has no result channel to await; reconnection enables the same-ID receipt check below.
+  const media=deferred(),f=fixture({channel:false,request:(_p,o)=>{if(o?.method==='POST')throw Object.assign(Error('SERVICE_ENTRY_RATE_LIMITED'),{status:429});}});
   const run=f.session.enter('MERCHANT',7,()=>media.promise);await flush();
   assert.equal(f.session.busy,true);assert.equal(JSON.parse(f.storage.getItem('service-entry-pending-7')).commandId,commandId);
   media.resolve('ended');await run;assert.equal(f.session.state,'ERROR');assert.equal(f.posts().length,1);
+  f.connect();
   await f.session.enter('MERCHANT',7,async()=>'ended');assert.equal(f.session.state,'READY');assert.equal(f.posts().length,1);
 });
 test('failed arrival produces service error; explicit retry is a new intent after rejection',async()=>{
@@ -195,9 +207,20 @@ test('failed arrival produces service error; explicit retry is a new intent afte
   reject=false;await f.session.enter('MERCHANT',7,async()=>'ended');assert.equal(f.session.state,'READY');
 });
 test('lost POST response retains command ID; retry GET resolves without another POST',async()=>{
-  let fail=true;const f=fixture({request:(_p,o)=>{if(fail&&o?.method==='POST'){fail=false;throw Error('network');}}});
+  let fail=true;const f=fixture({channel:false,request:(_p,o)=>{if(fail&&o?.method==='POST'){fail=false;throw Error('network');}}});
   await f.session.enter('MERCHANT',7,async()=>'ended');assert.equal(f.session.state,'ERROR');
+  f.connect();
   await f.session.enter('MERCHANT',7,async()=>'ended');assert.equal(f.session.state,'READY');assert.equal(f.posts().length,1);
+});
+for(const status of [429,null])test(`online ${status??'lost'} POST reply retains the live observer until the original terminal is pushed`,async()=>{
+  const f=fixture({request:(_path,options)=>{if(options?.method==='POST')throw Object.assign(Error('reply_lost'),status?{status}:{});}});
+  const work=f.session.enter('MERCHANT',7,async()=>'ended');await flush();
+  assert.equal(f.session.state,'CHECKING');assert.equal(f.session.busy,true);
+  assert.equal(f.events.some(event=>event.state==='ERROR'),false);
+  assert.equal(JSON.parse(f.storage.getItem('service-entry-pending-7')).commandId,commandId);
+  assert.equal(f.requests.filter(row=>row.path.includes('/commands/')).length,0);
+  f.deliver(pushedResult);assert.equal(await work,true);assert.equal(f.session.state,'READY');
+  assert.equal(f.posts().length,1);assert.equal(f.storage.getItem('service-entry-pending-7'),null);
 });
 test('lost pre-admission POST replays same persisted ID and body once on 404',async()=>{
   const storage=store();storage.setItem('service-entry-pending-7',JSON.stringify(intent));let missing=true;
@@ -216,7 +239,7 @@ test('detached session never mounts or sends cancellation; restored session read
 test('storage failure prevents POST, while stale admission permits refreshed retry',async()=>{
   const f=fixture({storage:{getItem:()=>null,setItem:()=>{throw Error('denied');}}});
   await f.session.enter('MERCHANT',7,async()=>'ended');assert.equal(f.posts().length,0);assert.equal(f.session.state,'ERROR');
-  const g=fixture({request:(_p,o)=>{if(o?.method==='POST')throw Object.assign(Error('stale_revision'),{status:409});}});
+  const g=fixture({request:(_p,o)=>{if(o?.method==='POST')throw Object.assign(Error('stale_revision'),{status:409,data:{error:'stale_revision',admission:'refused'}});}});
   await g.session.enter('MERCHANT',7,async()=>'ended');assert.equal(g.storage.getItem('service-entry-pending-7'),null);
 });
 test('pending identity cannot be replaced by another service or corrupted stored request',async()=>{
@@ -420,6 +443,8 @@ test('frozen CSS, media compositions, Task/Farm IA and combat presentation prese
       .replace(":state==='CHECKING'?'結果確認中':state==='REJECTED'", ":state==='REJECTED'")
       .replace(",CLOSED:'結果未定（已結案），請以目前的背包、倉庫與金錢為準'};", '};')
       .replace("['REJECTED','UNCERTAIN','RECONCILING','WAITING_CONFIRMATION','CLOSED']", "['REJECTED','UNCERTAIN','RECONCILING','WAITING_CONFIRMATION']")
+      // G8L-211 fix7 (96a1bf8f9) adds only the bounded-read refusal text; fold it before the CLOSED prefix.
+      .replace("state==='REJECTED'&&detail==='讀取逾時，請手動重新讀取'?detail:", '')
       .replace("notice.textContent=state==='CLOSED'?String(detail||''):state==='REJECTED'", "notice.textContent=state==='REJECTED'")
       .replace("if(state==='REJECTED'||state==='CLOSED')setPhase", "if(state==='REJECTED')setPhase")
       // G8L-211 W2-B r1 (b2): an unknown refusal code shows a generic Chinese line; folded back here.

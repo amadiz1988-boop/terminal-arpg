@@ -6,6 +6,7 @@ import path from 'node:path';
 import {gunzipSync} from 'node:zlib';
 import {auditMapInfo, buildRainbowItemDropIndex, CARD_DROP_RATE, gzipIndex, parseSpawnCounts}
   from './lib/rainbow-item-drop-index.mjs';
+import '../ops/ro-stack/dashboard/command-tracking.js';
 import '../ops/ro-stack/dashboard/world-map-grid.js';
 import '../ops/ro-stack/dashboard/rainbow-item-search.js';
 const search = globalThis.RainbowItemSearch;

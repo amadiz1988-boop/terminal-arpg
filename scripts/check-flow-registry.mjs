@@ -351,16 +351,15 @@ function htmlPages(root, readText) {
   }
   return { roots: roots.filter(Boolean), inline };
 }
-// Tokens and AST per (file, text), kept across scans in one process (a mutation test re-scans the repo many times).
+// Keep only the current source per file across repeated mutation scans.
 const PARSED = new Map();
 function parsed(rel, text) {
-  const key = `${rel}\n${text}`;
-  let hit = PARSED.get(key);
-  if (!hit) {
-    if (PARSED.size > 4000) PARSED.clear();
+  let hit = PARSED.get(rel);
+  if (!hit || hit.text !== text) {
+    if (!hit && PARSED.size >= 4000) PARSED.clear();
     const t = tokenize(text); let sf = null;
-    hit = { t, sf: () => (sf ??= parseScript(t.code, rel)), rows: new Map() };
-    PARSED.set(key, hit);
+    hit = { text, t, sf: () => (sf ??= parseScript(t.code, rel)), rows: new Map() };
+    PARSED.set(rel, hit);
   }
   return hit;
 }

@@ -17,6 +17,17 @@
   ],
   "tools": [
     {
+      "id": "g211-w2-f-telemetry-lifecycle",
+      "status": "READY",
+      "path": "scripts/test-w2-f-telemetry-module.mjs",
+      "layers": ["BROWSER", "API"],
+      "covers": ["One deadline includes the real telemetry module import and headers", "Cancelled or superseded writer/token cannot start deferred transport", "Abort-ignoring headers settle without body decode, resend or deadline leaks"],
+      "command": "node --max-old-space-size=1024 --test --test-concurrency=1 --test-timeout=15000 scripts/test-w2-f-telemetry-module.mjs scripts/test-g211-telemetry-413.mjs scripts/test-g211-snapback-r14e.mjs",
+      "test": "node --max-old-space-size=1024 --test --test-concurrency=1 --test-timeout=15000 scripts/test-w2-f-telemetry-module.mjs scripts/test-g211-telemetry-413.mjs scripts/test-g211-snapback-r14e.mjs",
+      "limits": "Offline real sources and HTTP module with external clock, module-resolution and fetch fixtures; no Browser, DB, runtime or player latency evidence.",
+      "gapIds": ["GAP-G211-W2-F-TELEMETRY-LIFECYCLE"]
+    },
+    {
       "id": "g211-fix7-single-get-deadline",
       "status": "READY",
       "path": "scripts/test-g211-fix7-gacha-get.mjs",
@@ -32,10 +43,10 @@
       "status": "READY",
       "path": "scripts/test-g211-fix6-tracking.mjs",
       "layers": ["BROWSER", "RECONCILE"],
-      "covers": ["Original command deadline and UNCERTAIN continuation through the real command bus", "Abort after deadline without a later push; stale HTTP response after scope exit", "Auction terminal pending cleanup, stat C8 observation, skill refusal feedback, service and gacha lifecycle"],
-      "command": "node --max-old-space-size=3072 --test --test-concurrency=1 --test-timeout=15000 scripts/test-g211-fix6-tracking.mjs scripts/test-g211-fix6-app.mjs scripts/test-g211-fix6-services.mjs scripts/test-g211-fix6-services-review.mjs scripts/test-g211-fix6-hub-lifecycle.mjs scripts/test-g211-fix6-gacha.mjs scripts/test-g211-fix6-standalone.mjs",
+      "covers": ["Original command deadline and UNCERTAIN continuation through the real command bus", "Abort after deadline without a later push; stale HTTP response after scope exit", "Auction terminal pending cleanup, stat C8 observation, skill refusal feedback, service and gacha lifecycle", "Durable cross-viewer in-flight identities, per-command delivery lease and simulated process-death recovery", "Atomic once-only abandon claim, eight C8 slots, late lock cancellation and exact authenticated owner fallback"],
+      "command": "node --max-old-space-size=1024 --test --test-concurrency=1 --test-timeout=15000 scripts/test-g211-fix6-tracking.mjs scripts/test-g211-fix6-app.mjs scripts/test-g211-fix6-services.mjs scripts/test-g211-fix6-services-review.mjs scripts/test-g211-fix6-hub-lifecycle.mjs scripts/test-g211-fix6-gacha.mjs scripts/test-g211-fix6-standalone.mjs scripts/test-w2-f-command-recovery.mjs scripts/test-w2-f-command-recovery-lifecycle.mjs scripts/test-w2-f-command-recovery-crash.mjs scripts/test-w2-f-command-owner.mjs scripts/test-w2-f-abandon-race.mjs",
       "test": "node --max-old-space-size=2048 scripts/test-g211-fix6-tracking-mutations.mjs && node --max-old-space-size=2048 scripts/test-g211-fix6-app-mutations.mjs && node --max-old-space-size=2048 scripts/test-g211-fix6-services-review-mutations.mjs && node --max-old-space-size=2048 scripts/test-g211-fix6-gacha-mutations.mjs && node --max-old-space-size=2048 scripts/test-g211-fix6-standalone-mutations.mjs",
-      "limits": "Offline actual frontend modules, deterministic timers and in-memory command bus only. No Browser rendering, SQL execution, Native runtime or player p95 proof. Mutations run sequentially in bounded children without source writes.",
+      "limits": "Offline actual frontend modules, external timers, storage and Web Locks fixtures. Process death is simulated lock release, not an OS/browser crash. No Browser rendering, SQL execution, Native runtime or player p95 proof. Mutations run sequentially in bounded children without source writes.",
       "gapIds": ["GAP-G211-FIX6-CONTINUATION"]
     },
     {
@@ -1103,6 +1114,15 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-G211-W2-F-TELEMETRY-LIFECYCLE",
+      "status": "CLOSED",
+      "closedBy": ["g211-w2-f-telemetry-lifecycle"],
+      "owner": "G8L-211 W2-F",
+      "layers": ["BROWSER", "API"],
+      "capability": "Event-only telemetry module-inclusive deadline, writer isolation and resource cleanup",
+      "requiredTool": "Extend real-source component coverage with deferred import and abort-ignoring headers"
+    },
     {
       "id": "GAP-G211-FIX7-SINGLE-GET",
       "status": "CLOSED",

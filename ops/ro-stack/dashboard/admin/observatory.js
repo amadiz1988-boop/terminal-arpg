@@ -1,4 +1,4 @@
-'use strict';
+import {readResponseJson} from '../http-read.mjs';
 
 const BASE = '/api/admin/web-experience';
 let mode   = 'live';        // 'live' | 'synthetic'
@@ -6,6 +6,9 @@ let window_ = '1h';
 let liveData = null;
 let synthData = null;
 let observatoryData = null;
+let activeLoad, pageActive = true;
+window.addEventListener('pagehide', () => {pageActive = false; activeLoad?.abort();});
+window.addEventListener('pageshow', event => {if (event.persisted) pageActive = true;});
 
 const categoryLabels = {
   CHARACTER: '角色', AUTOMATION: '自動化', MAP: '地圖',
@@ -83,48 +86,47 @@ function setWindow(w) {
   window_ = w;
   document.getElementById('btn1h').classList.toggle('active', w === '1h');
   document.getElementById('btn24h').classList.toggle('active', w === '24h');
-  liveData = null; synthData = null;
+  liveData = null; synthData = null; observatoryData = null;
   void loadAndRender();
 }
 
 /* ── Data loading ── */
-async function fetchSummary(source) {
-  const url = `${BASE}/summary?window=${window_}&source=${source}`;
-  const res = await fetch(url, { credentials: 'same-origin' });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.json();
+async function fetchSummary(range, source, options) {
+  const url = `${BASE}/summary?window=${range}${source ? `&source=${source}` : ''}`;
+  const {response, data} = await readResponseJson(fetch, url, options);
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return data;
 }
 
 async function loadAndRender() {
+  if (!pageActive) return;
+  activeLoad?.abort(); const controller = activeLoad = new AbortController(), range = window_;
+  const isCurrent = () => pageActive && activeLoad === controller && !controller.signal.aborted && window_ === range;
+  const options = {credentials: 'same-origin', signal: controller.signal, isCurrent};
   const content = document.getElementById('obsContent');
   content.innerHTML = '<div class="obs-loading">載入中…</div>';
   try {
-    const observatoryResponse = await fetch(`${BASE}/observatory`, { credentials: 'same-origin' });
-    observatoryData = observatoryResponse.ok ? await observatoryResponse.json() : null;
-    // Always try live first to check availability
-    try {
-      liveData = await fetchSummary('live');
-    } catch {
-      // Server may not support source param — fallback to no source param
-      try {
-        const res = await fetch(`${BASE}/summary?window=${window_}`, { credentials: 'same-origin' });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        liveData = await res.json();
-      } catch {
-        liveData = null;
-      }
+    const {response, data} = await readResponseJson(fetch, `${BASE}/observatory`, options);
+    if (!isCurrent()) return;
+    const nextObservatory = response.ok ? data : null;
+    let nextLive = null, nextSynth = null;
+    // Older servers support one plain-summary fallback, never timed reconciliation.
+    try {nextLive = await fetchSummary(range, 'live', options);}
+    catch {
+      if (!isCurrent()) return;
+      try {nextLive = await fetchSummary(range, null, options);} catch {if (!isCurrent()) return;}
     }
-    if (mode === 'synthetic' && !synthData) {
-      try {
-        const res = await fetch(`${BASE}/summary?window=${window_}&source=synthetic`, { credentials: 'same-origin' });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        synthData = await res.json();
-      } catch { synthData = liveData; }
+    if (!isCurrent()) return;
+    if (mode === 'synthetic') {
+      try {nextSynth = await fetchSummary(range, 'synthetic', options);}
+      catch {if (!isCurrent()) return; nextSynth = nextLive;}
     }
+    if (!isCurrent()) return;
+    observatoryData = nextObservatory; liveData = nextLive; synthData = nextSynth;
     render();
   } catch (err) {
-    content.innerHTML = `<div class="obs-error">載入失敗：${esc(err.message)}（需要管理後台存取權限）</div>`;
-  }
+    if (isCurrent()) content.innerHTML = `<div class="obs-error">載入失敗：${esc(err.message)}（需要管理後台存取權限）</div>`;
+  } finally {if (activeLoad === controller) activeLoad = null; controller.abort();}
 }
 
 /* ── Rendering ── */

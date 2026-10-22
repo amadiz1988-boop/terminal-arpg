@@ -6,6 +6,7 @@ import {runInNewContext} from 'node:vm';
 import {ServiceEntrySession} from '../ops/ro-stack/dashboard/service-entry-session.mjs';
 import {createServiceMedia} from '../ops/ro-stack/dashboard/service-entry-heimdall.mjs';
 import {serviceEntryMessage} from '../ops/ro-stack/dashboard/service-entry-messages.mjs';
+import {COMMAND_OUTCOME_TEXT} from '../ops/ro-stack/dashboard/command-outcome.mjs';
 import {WORLD_TREE_SERVICES, WORLD_TREE_ENTRY_KINDS} from '../ops/ro-stack/dashboard/world-tree/registry.generated.mjs';
 // G8L-211 push model: the command row Dashboard returns carries no snapshot/controller; the Native result arrives on StateDelta.commands.
 const stateDelta={setTimeout,clearTimeout};runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js',import.meta.url),'utf8'),stateDelta);
@@ -29,7 +30,7 @@ const tick=()=>new Promise(r=>setImmediate(r));
 const source=readFileSync(process.env.SERVICE_ENTRY_CONTEXT_SOURCE??new URL('../ops/ro-stack/dashboard/service-entry.mjs',import.meta.url),'utf8')
   .replace(/^import .*;\r?\n/gm,'').replace('export function registerServiceEntry','function registerServiceEntry');
 const prtController={charId:7,available:true,controller:'SERVER_AGENT',ownershipState:'SERVER_AGENT',agentEnabled:true,revision:21,liveStatus:{fresh:true,resident:true,revision:21,map:'prt_in',x:126,y:76}};
-function setup({identity=7,view=null,pending=null,ready=null,timers={setTimeout,clearTimeout},requestOverride=null,data=new Map(),push=null,controllerHint=null}={}){
+function setup({identity=7,view=null,pending=null,ready=null,timers={setTimeout,clearTimeout},requestOverride=null,data=new Map(),push=null,controllerHint=null,channel=true}={}){
   const document=new Element('document'),window=new EventTarget(),posts=[];
   document.body=document;
   const storage={getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
@@ -47,11 +48,11 @@ function setup({identity=7,view=null,pending=null,ready=null,timers={setTimeout,
   if(ready)storage.setItem('service-entry-ready-7',JSON.stringify(ready));
   const snapshot={charId:7,revision:21,map:'prt_in',consistent:true,available:true,shops:[{npcName:'Tool Dealer',targetMap:'prt_in'}],
     services:[{npcName:'Tool Dealer',targetMap:'prt_in'}],service:{npc:'Tool Dealer',map:'prt_in'}};
-  let entryBody;
+  let entryBody, nextId=0;
   // Same shape as the controller the page renders: the pushed result vouches for the live arrival.
   const controller=prtController;
   const raw=stateDelta.StateDelta.createCommandBus({setTimer:(fn,ms)=>{const t=setTimeout(fn,ms);t.unref();return t;},clearTimer:clearTimeout});
-  globalThis.StateDelta={commands:raw};
+  if(channel)globalThis.StateDelta={commands:raw};else delete globalThis.StateDelta;
   // G8L-211 W2-B (指令結果推送合約 v0.4 §6): a test "push" {command, snapshot, controller} becomes what is really sent: the
   // controller's live fields on the state stream, a command frame, and the snapshot as the ONE service read after READY.
   let serviceSnapshot=null;
@@ -70,7 +71,7 @@ function setup({identity=7,view=null,pending=null,ready=null,timers={setTimeout,
     // service-entry.mjs passes no controllerHint (see the KNOWN GAP test below); tests that exercise the preview or a fresh
     // restore must hand one over explicitly, the way the page is meant to.
     enter(kind,charId,play,options={}){return super.enter(kind,charId,play,{...(controllerHint?{controllerHint}:{}),...options});}
-    constructor({update}){super({update,storage,newId:()=> '123e4567-e89b-42d3-a456-426614174000',request:async(p,o)=>{
+    constructor({update}){super({update,storage,newId:()=> `123e4567-e89b-42d3-a456-${String(426614174000+nextId++)}`,request:async(p,o)=>{
       if(requestOverride){const value=await requestOverride(p,o);if(value!==undefined)return value;}
       // Dashboard answers POST and GET /commands/:id with the bare command row; the result is pushed.
       if(o){entryBody=JSON.parse(o.body);posts.push(entryBody);pushResult(entryBody);return {command:queued(entryBody)};}
@@ -81,7 +82,7 @@ function setup({identity=7,view=null,pending=null,ready=null,timers={setTimeout,
       throw Error(`unexpected read ${p}: the push model never polls`);
     }});}
   }
-  const register=runInNewContext(`${source}\nregisterServiceEntry`,{document,window,sessionStorage:storage,ServiceEntrySession:Session,createServiceMedia,serviceEntryMessage,teleportLock,queueMicrotask,Number,Promise,Map,Error,Object,...timers,WORLD_TREE_SERVICES,WORLD_TREE_ENTRY_KINDS});
+  const register=runInNewContext(`${source}\nregisterServiceEntry`,{document,window,sessionStorage:storage,ServiceEntrySession:Session,createServiceMedia,serviceEntryMessage,COMMAND_OUTCOME_TEXT,teleportLock,queueMicrotask,Number,Promise,Map,Error,Object,...timers,WORLD_TREE_SERVICES,WORLD_TREE_ENTRY_KINDS});
   let mounts=0,closed=0;
   register('MERCHANT',{close:()=>closed++,mount:({host,isCurrent})=>{assert.equal(isCurrent(),true);const scene=new Element('scene');host.append(scene);mounts++;}});
   return {document,window,farm,log,panels,tabs,storage,posts,bus,confirmed,register,setIdentity:id=>{identity=id;},get mounts(){return mounts;},get closed(){return closed;}};
@@ -92,7 +93,8 @@ test('G8L-227 F2 Medium: three failed receipt checks survive navigation but relo
   // (the command id is kept); the next attempts are the one explicit receipt read each (GET /commands/:id).
   const data=new Map();let checks=0,sent=0;
   const requestOverride=(path,options)=>{if(options||path.includes('/commands/')){checks++;if(options)sent++;throw Error('NETWORK_DOWN');}};
-  const f=setup({data,requestOverride});
+  // No result stream while offline: explicit receipt checks consume the failure budget.
+  const f=setup({data,requestOverride,channel:false});
   f.tabs.quests.click();f.tabs.merchant.click();await tick();
   f.document.querySelector('video').dispatchEvent(new Event('ended'));await tick();
   for(let i=0;i<2;i++){
@@ -106,7 +108,7 @@ test('G8L-227 F2 Medium: three failed receipt checks survive navigation but relo
   assert.equal(checks,3);assert.equal(sent,1);
   assert.equal(f.document.querySelector('.service-entry-retry').hidden,true);
   f.document.querySelector('.service-entry-retry').click();await tick();assert.equal(checks,3);
-  const reloaded=setup({data,requestOverride});reloaded.tabs.merchant.click();await tick();
+  const reloaded=setup({data,requestOverride,channel:false});reloaded.tabs.merchant.click();await tick();
   reloaded.document.querySelector('video').dispatchEvent(new Event('ended'));await tick();
   assert.equal(checks,4);assert.equal(sent,1);
   assert.equal(reloaded.document.querySelector('.service-entry-retry').hidden,false);

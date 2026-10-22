@@ -1,3 +1,11 @@
+import {registerAdmissionCacheCases} from './lib/server-command-admission-cache-cases.mjs';
+import * as httpTransport from '../ops/ro-stack/dashboard/http-read.mjs';
+import * as commandTransport from '../ops/ro-stack/dashboard/command-post.mjs';
+import {browserRecoveryFixture} from './lib/browser-recovery-fixture.mjs';
+const browserRecovery = browserRecoveryFixture(); // One origin for the real module-level CommandTracking journal.
+const appImports = text => text.replace(/import\('\/http-read\.mjs[^']*'\)/g, 'Promise.resolve(__httpTransport)')
+  .replace(/import\('\/command-post\.mjs[^']*'\)/g, 'Promise.resolve(__commandTransport)');
+const trackingSource = readFileSync(new URL('../ops/ro-stack/dashboard/command-tracking.js', import.meta.url), 'utf8');
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -9,8 +17,20 @@ import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } fro
 const guardApi = { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit };
 import { createItemActionAdmission, isPlayerCommandRoute, hasClientPath } from '../ops/ro-stack/item-action-admission.mjs';
 import { admissionVerdict, withAdmission } from '../ops/ro-stack/command-admission-mark.mjs';
+import { queueFullResponse, databaseQueueFull } from '../ops/ro-stack/dashboard-query-monitor.mjs';
+import { createCommandGate } from '../ops/ro-stack/command-gate.mjs';
+import { codedErrorBody } from '../ops/ro-stack/password-account-gate.mjs';
+import { httpErrorStatus } from '../ops/ro-stack/http-error-status.mjs';
+import { petPreferenceRequest, petsDisabledBody } from '../ops/ro-stack/pet-feature.mjs';
+import { createVoiceMessageService } from '../ops/ro-stack/voice-message-service.mjs';
+import { createSessionCapabilityCache } from '../ops/ro-stack/session-capability-cache.mjs';
+import { createCommandAdmission, HUNT_FARM_BASE } from '../ops/ro-stack/command-admission.mjs';
+import { COMMAND_TABLE } from '../ops/ro-stack/command-table.mjs';
+import { OPENKORE_OWNER } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 
-class HttpError extends Error { constructor(status, message) { super(message); this.status = status; } }
+const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
+const DashboardHttpError = vm.runInNewContext(source.slice(source.indexOf('class HttpError extends Error {'), source.indexOf('\nconst serviceEntryAdmission')) + '\nHttpError', { Error });
+class HttpError extends DashboardHttpError { get status() { return this.statusCode; } }
 const account = { accountId: 20, characterId: 30 };
 const input = () => ({ action: 'use', inventoryIndex: 2, inventoryGeneration: 7, commandId: randomUUID() });
 const setup = (options = {}) => {
@@ -21,80 +41,12 @@ const setup = (options = {}) => {
   return { submit, calls: () => calls };
 };
 
-test('same UUID/payload, including simultaneous duplicates, executes once and returns original result', async () => {
-  const f = setup(), body = input();
-  const replies = await Promise.all(Array.from({ length: 20 }, () => f.submit(account, body)));
-  assert.equal(f.calls(), 1);
-  for (const reply of replies) assert.equal(reply, replies[0]);
-  assert.equal(await f.submit(account, body), replies[0]);
-});
-test('same UUID with a different payload conflicts before any second execution', async () => {
-  const f = setup(), body = input();
-  const first = f.submit(account, body);
-  await assert.rejects(f.submit(account, { ...body, inventoryIndex: 3 }), { status: 409, message: 'idempotency_conflict' });
-  await first;
-  await assert.rejects(f.submit(account, { ...body, expectedRevision: 8 }), { status: 409 });
-  assert.equal(f.calls(), 1);
-});
-test('object key order and UUID case do not change identity', async () => {
-  const f = setup(), body = input();
-  const first = await f.submit(account, body);
-  assert.equal(await f.submit(account, { commandId: body.commandId.toUpperCase(), inventoryGeneration: 7,
-    inventoryIndex: 2, action: 'use' }), first);
-});
-test('missing commandId is rejected without executing', async () => {
-  const f = setup(), { commandId, ...body } = input();
-  await assert.rejects(f.submit(account, body), { status: 422, message: 'invalid_command_id' });
-  assert.equal(f.calls(), 0);
-});
+registerAdmissionCacheCases({test, assert, setup, input, account, HttpError});
 
-test('malformed explicit UUID is rejected without executing', async () => {
-  const f = setup();
-  for (const commandId of ['', 'not-uuid', 1, {}])
-    await assert.rejects(f.submit(account, { ...input(), commandId }), { status: 422 });
-  assert.equal(f.calls(), 0);
-});
-test('duplicate result is resolved before inventory changes can invalidate the original action', async () => {
-  let present = true, calls = 0;
-  const f = setup({ queueItemAction: async () => { calls++; if (!present) throw Error('gone'); present = false; return { used: true }; } });
-  const body = input(), first = await f.submit(account, body);
-  assert.equal(await f.submit(account, body), first); assert.equal(calls, 1);
-});
-test('ambiguous operation failure is retained, never repeated', async () => {
-  let calls = 0;
-  const f = setup({ queueItemAction: async () => { calls++; throw new HttpError(503, 'confirmation_unknown'); } });
-  const body = input();
-  await assert.rejects(f.submit(account, body), { status: 503 });
-  await assert.rejects(f.submit(account, body), { status: 503 });
-  assert.equal(calls, 1);
-});
-test('account and character identities isolate cached replies', async () => {
-  const f = setup(), body = input();
-  await f.submit(account, body);
-  await f.submit({ ...account, characterId: 31 }, body);
-  await f.submit({ ...account, accountId: 21 }, body);
-  assert.equal(f.calls(), 3);
-});
-test('bounded store retains active and unexpired requests, then reclaims expired entries', async () => {
-  let now = 0, release;
-  const f = setup({ maxEntries: 1, now: () => now, retentionMs: 100,
-    queueItemAction: () => new Promise(resolve => { release = resolve; }) });
-  const body = input(), first = f.submit(account, body);
-  await Promise.resolve(); now = 1000;
-  await assert.rejects(f.submit(account, input()), { status: 503 });
-  release({ accepted: true }); await first;
-  await assert.rejects(f.submit(account, input()), { status: 503 });
-  now += 100;
-  assert.deepEqual(await f.submit(account, input(), async () => ({ next: true })), { next: true });
-});
-test('all command endpoint namespaces share payload-conflict semantics', async () => {
-  const f = setup(), body = input();
-  const result = await f.submit(account, body, async (_a, b) => ({ status: 202, data: b }), '/api/skill-point');
-  assert.equal(await f.submit(account, body, () => { throw Error('duplicate'); }, '/api/skill-point'), result);
-  await assert.rejects(f.submit(account, body, async () => ({}), '/api/npc-dialog'), { status: 409 });
-});
-
-const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
+const refusalSource = source.slice(source.indexOf('const PLAYER_REFUSAL_CODES'), source.indexOf('// END PLAYER_REFUSAL_CODES'));
+const playerRefusalCode = vm.runInNewContext(refusalSource + '\nplayerRefusalCode');
+const publicErrorMessage = vm.runInNewContext(source.slice(source.indexOf('function publicErrorMessage('), source.indexOf('\nconst requestBodyCache')) + '\npublicErrorMessage', { Error });
+const errorApi = { queueFullResponse, databaseQueueFull, playerRefusalCode, publicErrorMessage, httpErrorStatus, codedErrorBody };
 test('real item route uses admission and returns cached HTTP reply on duplicate requests', async () => {
   const start = source.indexOf("    if (url.pathname === '/api/item-action' && request.method === 'POST') {");
   const block = source.slice(start, source.indexOf('\n    }', start) + 6);
@@ -199,7 +151,8 @@ test('complete HTTP handler checks auth, replay and takeover before item dispatc
   const start = normalized.indexOf('async function handleDashboardRequest(');
   const handler = normalized.slice(start, normalized.indexOf('\n}\n', start) + 2);
   const f = setup(); let currentAccount = account, allowWrite = true, mutations = 0;
-  const c = { ...guardApi, URL, performance, HttpError, console: { error: (...args) => { throw args.at(-1); } },
+  const c = { ...guardApi, ...errorApi, URL, performance, HttpError,
+    console: { error: (...args) => { throw args.at(-1); } },
     mutationMethods: new Set(['POST', 'PUT', 'DELETE', 'PATCH']), petRouteDisabled: () => false,
     discordRouteHandler: async () => false, googleRouteHandler: async () => false,
     mutationOriginAllowed: () => true, sessionAccount: async () => currentAccount,
@@ -208,17 +161,17 @@ test('complete HTTP handler checks auth, replay and takeover before item dispatc
     handleAdminFixtureNavigationRequest: async () => false,
     stateSseBroker: { canWrite: () => allowWrite }, handleGachaRequest: async () => false,
     queueOwnershipCommand: async () => { throw Error('unexpected native queue'); },
-    getOwnershipCommand: async () => null, getOwnershipCommandView: async () => null, readGachaNativeModel: async () => null, jobChangeReaders: { readLive: async () => null },
+    getOwnershipCommand: async () => null, getOwnershipCommandView: async () => null, readGachaNativeModel: async () => null, gachaLive: async () => null, jobChangeReaders: { readLive: async () => null },
     worldTree: { serviceForRoute: () => null }, discordAccountAuth: { requiresAccessCheck: false },
     playerCommandCap: () => {},
     submitPlayerCommand: f.submit, isPlayerCommandRoute, admissionVerdict,
     requestBody: async request => request.body,
     queueItemAction: async () => { mutations++; return { commandId: 'original', status: 'QUEUED' }; },
     json: (_r, status, data) => ({ status, data }),
-    httpErrorStatus: e => e.status ?? e.statusCode ?? 500,
-    codedErrorBody: e => ({ error: e.message }), publicErrorMessage: e => e.message,
   };
-  const run = vm.runInNewContext(handler + '\nhandleDashboardRequest', c);
+  const handle = vm.runInNewContext(handler + '\nhandleDashboardRequest', c);
+  const gate = createCommandGate({ mode: 'log' });
+  const run = (request, response) => gate.request(request, response, c.requestBody, c.json, () => handle(request, response));
   const request = { method: 'POST', url: '/api/item-action', headers: {}, body: input() };
   const response = { once() {} };
   assert.equal((await run(request, response)).status, 202);
@@ -235,7 +188,7 @@ test('real browser transport retains UUID on retry and opens the existing takeov
   const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
   const code = app.slice(app.indexOf('let stateStreamSession = null;'), app.indexOf('const characterBaseStatKeys'));
   const sent = []; let denied = false, locked = 0;
-  const c = vm.createContext({ performance, Headers, URL, crypto: { randomUUID }, inventoryLoading: false, connectionLock: null, setTimeout, clearTimeout,
+  const c = vm.createContext({ __httpTransport: httpTransport, __commandTransport: commandTransport, performance, Headers, URL, AbortController, crypto: { randomUUID }, inventoryLoading: false, connectionLock: null, setTimeout, clearTimeout,
     lastState: null, // app.js api() reads the current character from it (declared at app.js:588)
     location: { href: 'https://example.test/' }, stateStreamTakenOver: () => { locked++; },
     fetch: async (_url, options) => {
@@ -245,7 +198,8 @@ test('real browser transport retains UUID on retry and opens the existing takeov
         text: async () => JSON.stringify(denied ? { code: 'state_session_taken' } : { ok: true }) };
     }, session: { isTaken: () => false, generation: () => 0, connect: () => ({ token: 'page-token-1234', resume: true }) }, // stream accepted
   });
-  vm.runInContext(code + '\nstateStreamSession = session;', c);
+  vm.runInContext(trackingSource, c);
+  vm.runInContext(appImports(code) + '\nstateStreamSession = session;', c);
   c.options = { method: 'POST', body: JSON.stringify({ action: 'start' }) };
   await vm.runInContext("api('/api/automation', options)", c);
   await vm.runInContext("api('/api/automation', options)", c);
@@ -296,15 +250,36 @@ function liveHandler(broker, gets = {}, extra = {}) {
   const start = normalized.indexOf('async function handleDashboardRequest(');
   const handler = normalized.slice(start, normalized.indexOf('\n}\n', start) + 2);
   const command = body => ({ commandId: body.commandId ?? body.requestId, charId: 30, status: 'REJECTED', reasonCode: 'TEST_STOP' });
-  const run = vm.runInNewContext(handler + '\nhandleDashboardRequest', {
-    ...guardApi, URL, performance, HttpError, console: { error() {} }, queueFullResponse: () => null,
+  const sessionCapabilities = createSessionCapabilityCache({ load: async () => ({
+    controlOwner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT', resident: true, rolloutAllowed: true,
+  }) });
+  const connected = sessionCapabilities.connect(account);
+  const commandAdmission = createCommandAdmission({ capabilities: sessionCapabilities,
+    mapRow: (kind, mapId) => kind === 'town' && mapId === 'g8l_hub' ? { landing: { x: 0, y: 0 } } : null,
+    farmProfile: async () => ({ ...HUNT_FARM_BASE }), currentRevision: () => 3,
+    enqueue: (...args) => ctx.queueOwnershipCommand(...args),
+    refuse: (status, code, mark) => new HttpError(status, code, 0, code, mark) });
+  const preferences = vm.runInNewContext(source.slice(source.indexOf('const defaultPreferences ='),
+    source.indexOf('\nfunction safeTarget(')) + '\n({savePreferences})', {
+    preferenceCache: new Map(), Date,
+    sql: async query => {
+      if (query.startsWith('SELECT music_enabled,') && query.includes('FROM web_preferences WHERE account_id=20 LIMIT 1;')) return '';
+      assert.match(query, /^INSERT INTO web_preferences \(account_id,music_enabled,/);
+      assert.match(query, /ON DUPLICATE KEY UPDATE music_enabled=VALUES\(music_enabled\)/);
+      return '';
+    },
+  });
+  const ctx = {
+    ...guardApi, ...errorApi, URL, performance, HttpError,
+    sessionCapabilities, commandAdmission, commandRow: id => COMMAND_TABLE.find(row => row.id === id), OPENKORE_OWNER,
+    console: { error: (...args) => { if (args.at(-1)?.name === 'ReferenceError') throw args.at(-1); } },
     mutationMethods: new Set(['POST', 'PUT', 'DELETE', 'PATCH']), petRouteDisabled: () => false,
     discordRouteHandler: async () => false, googleRouteHandler: async () => false,
     mutationOriginAllowed: () => true, sessionAccount: async () => account,
     supportContextFromAccount: () => null, handleAdminRescueRequest: async () => false,
     handleAdminTestFixtureCommand: async () => false, handleCrSupplyConfigTest: async () => false,
     handleAdminFixtureNavigationRequest: async () => false, handleGachaRequest: async () => false,
-    getOwnershipCommand: async () => null, getOwnershipCommandView: async () => null, readGachaNativeModel: async () => null, jobChangeReaders: { readLive: async () => null },
+    getOwnershipCommand: async () => null, getOwnershipCommandView: async () => null, readGachaNativeModel: async () => null, gachaLive: async () => null, jobChangeReaders: { readLive: async () => null },
     worldTree: { serviceForRoute: () => null }, discordAccountAuth: { requiresAccessCheck: false },
     stateSseBroker: broker, playerCommandCap: () => {}, isPlayerCommandRoute, hasClientPath, admissionVerdict,
     submitPlayerCommand: createItemActionAdmission({ HttpError }), SERVER_AGENT_OWNER: 'SERVER_AGENT',
@@ -315,14 +290,21 @@ function liveHandler(broker, gets = {}, extra = {}) {
     refuseWhileSupplying: () => {},
     queueOwnershipCommand: async (_a, _c, body) => command(body),
     savePlayerConfig: async (_a, body) => ({ revision: body.expectedRevision + 1 }),
+    petPreferenceRequest, petsDisabledBody,
+    savePreferences: preferences.savePreferences,
+    voiceMessages: createVoiceMessageService({ sql: async () => '', voiceRoot: '.', runtimeMode: 'isolated-test', env: {},
+      requestBody: async request => request.body, json: (...args) => ctx.json(...args), now: () => 0 }),
     requestBody: async request => request.body,
     // The production json() states a definite refusal on a command route (W2 fix11); the fake server must say the same.
     json: (r, status, data) => ({ status, data: r?.playerCommandRoute ? withAdmission(status, data, r.admissionVerdict) : data }),
-    httpErrorStatus: e => e.status ?? e.statusCode ?? 500,
-    codedErrorBody: e => ({ error: e.message }), publicErrorMessage: e => e.message, ...extra,
-  });
+    ...extra,
+  };
+  const handle = vm.runInNewContext(handler + '\nhandleDashboardRequest', ctx);
+  const gate = createCommandGate({ mode: 'log' });
+  const run = (request, response) => gate.request(request, response, ctx.requestBody, ctx.json, () => handle(request, response));
   const replies = [];
   const fetch = async (path, options = {}) => {
+    await connected;
     const method = String(options.method ?? 'GET').toUpperCase();
     // Routes without a stub here may fail after the guard; only the guard decision is read from those.
     const reply = (method === 'GET' ? { status: 200, data: gets[path] ?? {} } : await run({ method, url: path,
@@ -332,14 +314,47 @@ function liveHandler(broker, gets = {}, extra = {}) {
       token: new Headers(options.headers).get('x-state-token'), body: JSON.parse(options.body ?? '{}') });
     return new Response(JSON.stringify(reply.data), { status: reply.status, headers: { 'content-type': 'application/json' } });
   };
-  return { fetch, replies };
+  return { fetch, replies, recovery: browserRecovery };
 }
+test('preferences fixture executes production normalization, persistence and cached readback', async () => {
+  const server = liveHandler(new StateSseBroker({ loadState: async () => ({ status: 200, body: {} }) }));
+  const response = await server.fetch('/api/preferences', { method: 'POST', body: JSON.stringify({
+    musicVolume: 999, soundVolume: -8, masterVolume: '23.6', musicEnabled: 'false',
+    damageFloatSize: 900, damageFloatScale: -4, damageFloatOpacity: 999,
+    damageFloatWeight: 123, damageFloatFont: 'untrusted', damageFloatPositionX: -3,
+    damageFloatPositionY: 104, damageFloatArc: 400,
+  }) });
+  assert.equal(response.status, 200);
+  const { preferences: value } = await response.json();
+  assert.equal(value.musicVolume, 100);
+  assert.equal(value.soundVolume, 0);
+  assert.equal(value.masterVolume, 24);
+  assert.equal(value.musicEnabled, true, 'non-boolean input retains the stored/default boolean');
+  assert.equal(value.damageFloatSize, 28);
+  assert.equal(value.damageFloatScale, 10);
+  assert.equal(value.damageFloatOpacity, 100);
+  assert.equal(value.damageFloatWeight, 800);
+  assert.equal(value.damageFloatFont, 'classic');
+  assert.equal(value.damageFloatPositionX, 0);
+  assert.equal(value.damageFloatPositionY, 100);
+  assert.equal(value.damageFloatArc, 200);
+  const later = await server.fetch('/api/preferences', { method: 'POST', body: '{}' });
+  assert.deepEqual((await later.json()).preferences, value, 'a later empty update retains the saved normalized values');
+});
+
 // `page` is a token (a writer that counts every takeover signal) or an appTab() (the actual app.js writer).
 async function withPage(server, page, body) {
-  const saved = globalThis.fetch; let takeovers = 0;
+  const saved = globalThis.fetch, savedStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage'),
+    savedLocks = Object.getOwnPropertyDescriptor(globalThis.navigator, 'locks'); let takeovers = 0;
+  Object.defineProperty(globalThis, 'localStorage', {value: server.recovery.storage, configurable: true});
+  Object.defineProperty(globalThis.navigator, 'locks', {value: server.recovery.locks, configurable: true});
   globalThis.fetch = server.fetch;
   globalThis.stateWriter = typeof page === 'string' ? { token: () => page, takenOver: () => { takeovers++; } } : page.writer;
-  try { await body(); } finally { globalThis.fetch = saved; delete globalThis.stateWriter; }
+  try { await body(); } finally {
+    globalThis.fetch = saved; delete globalThis.stateWriter;
+    if (savedStorage) Object.defineProperty(globalThis, 'localStorage', savedStorage); else delete globalThis.localStorage;
+    if (savedLocks) Object.defineProperty(globalThis.navigator, 'locks', savedLocks); else delete globalThis.navigator.locks;
+  }
   return typeof page === 'string' ? takeovers : page.locked();
 }
 // #216 r3 MINOR-1: the actual app.js writer and api() (source text) over a real StateDelta stream session.
@@ -349,10 +364,13 @@ async function appTab(server, token) {
   const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
   const session = globalThis.StateDelta.createStreamSession(() => token);
   let locked = 0;
-  const c = vm.createContext({ performance, Headers, URL, crypto: { randomUUID }, inventoryLoading: false, connectionLock: null,
-    setTimeout, clearTimeout, location: { href: 'https://example.test/' }, fetch: (...args) => server.fetch(...args), session,
+  const c = vm.createContext({ __httpTransport: httpTransport, __commandTransport: commandTransport, performance, Headers, URL, AbortController, crypto: { randomUUID }, inventoryLoading: false, connectionLock: null,
+    setTimeout, clearTimeout, gameEntryBootstrap: {character: {accountId: account.accountId, charId: account.characterId}},
+    lastState: { character: { charId: account.characterId } },
+    location: { href: 'https://example.test/' }, fetch: (...args) => server.fetch(...args), session,
     stateStreamTakenOver: () => { locked++; session.markTaken(); } });
-  vm.runInContext(app.slice(app.indexOf('let stateStreamSession = null;'), app.indexOf('const characterBaseStatKeys')) + '\nstateStreamSession = session;', c);
+  vm.runInContext(trackingSource, c);
+  vm.runInContext(appImports(app.slice(app.indexOf('let stateStreamSession = null;'), app.indexOf('const characterBaseStatKeys'))) + '\nstateStreamSession = session;', c);
   return { session, writer: c.stateWriter, locked: () => locked,
     api: (url, options) => { c.args = [url, options]; return vm.runInContext('api(...args)', c); } };
 }
@@ -404,7 +422,7 @@ test('every page write transport outside app.js api() sends the stream token', (
   const read = path => readFileSync(new URL(`../ops/ro-stack/dashboard/${path}`, import.meta.url), 'utf8');
   // #216 r2 MINOR-2: these modules pass `method` through options, so any bare fetch( may be a write. The only
   // raw fetch allowed is listed per file and must be a GET (no options spread, no method).
-  const rawGets = { 'poc/auction-v1/live-bootstrap.mjs': ["fetch('/api/preferences', { credentials: 'same-origin', cache: 'no-store' })"] };
+  const rawGets = {}; // Preferences now uses the bounded GET helper; no direct fetch exemption remains.
   for (const file of ['service-entry-session.mjs', 'kafra-ui.mjs', 'merchant-ui.mjs', 'refine-session.mjs',
     'card-synthesis-session.mjs', 'world-tree/core.mjs', 'supply-weight-api.mjs', 'voice-message-ui.mjs',
     'auction-client.mjs', 'poc/gacha-v1/gacha-client.mjs', 'poc/auction-v1/live-bootstrap.mjs']) {
@@ -416,7 +434,56 @@ test('every page write transport outside app.js api() sends the stream token', (
   assert.match(read('auction-client.mjs'), /createAuctionClient\(\{ fetcher = stateFetch,/);
   assert.match(read('poc/gacha-v1/gacha-client.mjs'), /createGachaClient\(\{ request = stateFetch,/);
   assert.match(read('player-web-observability.js'), /'x-state-token': globalThis\.stateWriter\?\.token\(\) \?\? ''/);
-  assert.match(read('service-push.mjs'), /globalThis\.stateWriter = \{token: \(\) => session\.connect\(\)\.token, takenOver: \(\) => \{if \(session\.connect\(\)\.resume\) taken\(\);\}\}/);
+  assert.match(read('service-push.mjs'), /const writer = globalThis\.stateWriter = \{token: \(\) => session\.connect\(\)\.token, isCurrent: \(\) => !stopped && !session\.isTaken\(\),\s*\.\.\.\(accountId === null \? \{\} : \{recoveryScope: \(\) => \(\{accountId, charId: characterId\}\)\}\),\s*takenOver: \(\) => \{if \(session\.connect\(\)\.resume\) taken\(\);\}\}/);
+});
+
+test('standalone writer keeps the stream token, ignores early takeover, and invalidates after accepted takeover or stop', async t => {
+  const { connectServicePush } = await import(dashboardModule('service-push.mjs'));
+  const timers = new Map(), streams = [];
+  const state = vm.runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8') + '\nStateDelta', {
+    setTimeout: (fn, ms) => { const key = {}; timers.set(key, { fn, ms }); return key; },
+    clearTimeout: key => timers.delete(key),
+  });
+  class Stream {
+    constructor(url) { this.url = url; this.listeners = new Map(); streams.push(this); }
+    addEventListener(type, listener) { this.listeners.set(type, listener); }
+    emit(type, data) { this.listeners.get(type)?.({ data: JSON.stringify(data) }); }
+    close() { this.closed = true; }
+  }
+  const events = () => ({ hidden: false, addEventListener() {}, removeEventListener() {} });
+  const previous = globalThis.stateWriter;
+  let taken = 0;
+  const connect = (accountId = null) => connectServicePush({ characterId: 30, accountId, stateDelta: state,
+    EventSourceImpl: Stream, documentImpl: events(), windowImpl: events(),
+    newToken: () => 'standalone-token-1234', onTaken: () => { taken++; },
+    setTimer: (fn, ms) => { const key = {}; timers.set(key, { fn, ms }); return key; },
+    clearTimer: key => timers.delete(key) });
+  const connection = connect();
+  t.after(() => { connection.stop(); if (previous === undefined) delete globalThis.stateWriter; else globalThis.stateWriter = previous; });
+  const writer = globalThis.stateWriter;
+  assert.equal(writer.token(), new URL(streams[0].url, 'https://example.test').searchParams.get('token'));
+  assert.equal(writer.isCurrent(), true);
+  assert.equal(Object.hasOwn(writer, 'recoveryScope'), false, 'without authenticated account identity there is no durable owner');
+  writer.takenOver();
+  assert.equal(taken, 0, 'before acceptance this tab never held the character');
+  assert.equal(writer.isCurrent(), true);
+  streams[0].emit('full', { cid: 30, epoch: 'native-a', seq: 1, f: { map: 'g8l_hub' } });
+  writer.takenOver();
+  assert.equal(taken, 1);
+  assert.equal(writer.isCurrent(), false);
+  assert.equal(streams[0].closed, true);
+  writer.takenOver();
+  assert.equal(taken, 1, 'takeover is idempotent');
+  const replacement = { token: () => 'new-owner' };
+  globalThis.stateWriter = replacement;
+  connection.stop();
+  assert.equal(globalThis.stateWriter, replacement, 'old stop cannot delete the new writer');
+  const next = connect(20), nextWriter = globalThis.stateWriter;
+  assert.deepEqual(nextWriter.recoveryScope(), {accountId: 20, charId: 30}, 'authenticated standalone owner keeps exact account and character identity');
+  next.stop();
+  assert.equal(nextWriter.isCurrent(), false);
+  assert.equal(globalThis.stateWriter, undefined, 'stop releases its own writer');
+  assert.equal(timers.size, 0, 'all connection timers are released');
 });
 
 test('one character filling its replay store cannot refuse another character (M1)', async () => {

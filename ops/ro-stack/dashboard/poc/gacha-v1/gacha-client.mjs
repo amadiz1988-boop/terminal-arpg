@@ -2,7 +2,7 @@
 // HTTP 202 is queue acknowledgement; only Native final status is displayed.
 import { validItemIdentity, sameIdentity } from '../../kafra-contract.mjs';
 import {stateFetch} from '../../state-write.mjs';
-import { commandOutcome } from '../../command-outcome.mjs';
+import { commandOutcome, isNotDelivered } from '../../command-outcome.mjs';
 import { readJson } from '../../http-read.mjs';
 import { requestCommandJson } from '../../command-post.mjs';
 
@@ -175,6 +175,9 @@ export function createGachaClient({ request = stateFetch, storage = sessionStora
     },
     expirePending() { if (pending) keep({ ...pending, expired: true }); },
     settle(command, accountId, snapshot = null, {terminalOnly = false} = {}) {
+      if (pending && isNotDelivered(command, {commandId: pending.body.commandId, charId: pending.charId})) {
+        storage.removeItem(key); pending = null; return true;
+      }
       const r = command?.receipt;
       if (!pending || command.commandId !== pending.body.commandId || command.charId !== pending.charId ||
           command.expectedRevision !== pending.body.expectedRevision || r?.commandId !== command.commandId ||

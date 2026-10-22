@@ -4,6 +4,16 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import vm from 'node:vm';
 import { createWorldTreeServer } from '../ops/ro-stack/dashboard/world-tree/server.mjs';
+import { createRolloutGate } from '../ops/ro-stack/persistent-agent/rollout-gate.mjs';
+import { createCommandGate, commandWriteGrant } from '../ops/ro-stack/command-gate.mjs';
+import { enqueueCommand } from '../ops/ro-stack/command-queue-writer.mjs';
+import { activeRequestIntent } from '../ops/ro-stack/command-request-intent.mjs';
+import { buildCommandView } from '../ops/ro-stack/command-result-push.mjs';
+import { AUCTION_ACTIONS } from '../ops/ro-stack/dashboard/auction-contract.mjs';
+import { CHAT_ACTIONS } from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
+import { EMOTION_ACTIONS } from '../ops/ro-stack/dashboard/emotion-contract.mjs';
+import { VOICE_ACTION } from '../ops/ro-stack/dashboard/voice-message-contract.mjs';
+import { isGachaAction } from '../ops/ro-stack/gacha-transaction.mjs';
 
 // Execute the actual controller function only. Never import dashboard.mjs:
 // its top level opens runtime services and performs schema operations.
@@ -42,24 +52,35 @@ function harness(snapshot = fixture()) {
   class HttpError extends Error {
     constructor(status, message) { super(message); this.status = status; }
   }
+  const gate = createCommandGate({mode: 'enforce'});
+  const rolloutGate = createRolloutGate({sql: async query => {
+    if (query === 'SELECT global_enabled,eden_course_a_enabled,emergency_disabled,revision,updated_at FROM persistent_agent_rollout_policy WHERE policy_id=1 LIMIT 1;') return '1\t1\t0\t1\t0';
+    assert.equal(query, 'SELECT COUNT(*) FROM persistent_agent_rollout_allowlist WHERE enabled=1 AND course_key=\'eden_course_a_v1\' AND (account_id=2000163 OR char_id=150105);');
+    return '1';
+  }});
   const context = vm.createContext({
     HttpError, createHash, farmOperations: { assertCurrent() {} },
+    rolloutGate, commandWriteGrant, enqueueCommand, activeRequestIntent, buildCommandView,
+    AUCTION_ACTIONS, CHAT_ACTIONS, EMOTION_ACTIONS, VOICE_ACTION, isGachaAction,
+    stateSseBroker: {expectWake: cid => assert.equal(cid, account.characterId)}, notifyPersistentAgentCommand() {},
+    commandResultPush: {has: () => false, register: (cid, id, action) => {
+      assert.equal(cid, account.characterId); assert.equal(id, commandId); assert.ok(['service_shop_buy', 'service_shop_sell', 'service_heal'].includes(action));
+    }, unregister: () => assert.fail('a valid fixture INSERT must not fail'), readAdmission: () => assert.fail('first insert needs no admission read')},
     ownershipActions: new Set(['service_shop_buy', 'service_shop_sell', 'service_heal']),
     worldTree: createWorldTreeServer({ HttpError }),
     rolloutGatedActions: new Set(['service_shop_buy', 'service_shop_sell']),
-    readPersistentAgentRollout: async () => ({ allowed: true }),
-    recordRolloutEvent: async () => {}, runtimeMode: 'offline-test',
+    recordRolloutEvent: async () => assert.fail('the fixture is allowlisted'), runtimeMode: 'offline-test',
     isKafraAction: () => false,
     commandIdPattern: /^[0-9a-f-]{36}$/i,
     readMerchantSnapshot: async () => { reads++; return snapshot; },
     escapeSql: (value) => String(value).replaceAll("'", "''"),
     sql: async (query) => {
       if (query.startsWith('INSERT IGNORE INTO persistent_agent_command ')) {
-        const match = query.match(/VALUES \('([^']+)',150105,'([^']+)','(.*)','([a-f0-9]{64})',660,'QUEUED',CURRENT_TIMESTAMP\(3\)\);$/);
+        const match = query.match(/VALUES \('([^']+)',150105,'([^']+)','(.*)','([a-f0-9]{64})',660,'QUEUED',CURRENT_TIMESTAMP\(3\)\); SELECT ROW_COUNT\(\);$/);
         assert.ok(match, 'mock accepts only the expected single command INSERT');
         stored = { commandId: match[1], action: match[2], payload: JSON.parse(match[3]), hash: match[4] };
         inserts.push(stored);
-        return '';
+        return '1';
       }
       assert.match(query, /^SELECT payload_hash FROM persistent_agent_command WHERE command_id=/);
       return stored?.hash ?? '';
@@ -69,8 +90,12 @@ function harness(snapshot = fixture()) {
       return { commandId: stored.commandId, action: stored.action, expectedRevision: 660, status: 'QUEUED' };
     },
   });
-  vm.runInContext(controller, context, { timeout: 1000 });
-  return { submit: (body) => context.queueOwnershipCommand(account, 150105, body),
+  const helpers = source.slice(source.indexOf('function buildAgentCommandInsertSql('), begin);
+  vm.runInContext(helpers + '\n' + controller, context, { timeout: 1000 });
+  return { submit: (body) => gate.dispatch({method: 'POST', path: '/api/ro/agents/150105/ownership/commands', body},
+      () => context.queueOwnershipCommand(account, 150105, body)),
+    // The unregistered legacy action is tested at the controller boundary; it must reject before requesting a write grant.
+    submitController: body => context.queueOwnershipCommand(account, 150105, body),
     inserts, reads: () => reads };
 }
 async function rejects(body, snapshot = fixture(), error = /MERCHANT_SELECTION_STALE|invalid_transition|invalid_payload/) {
@@ -177,7 +202,7 @@ test('SELL catalog row and request cannot agree on a generation older than the s
 
 test('non-Merchant generic service keeps its original restricted NPC syntax', async () => {
   const h = harness();
-  await assert.rejects(h.submit(intent({ action: 'service_heal' })), /invalid_transition/);
+  await assert.rejects(h.submitController(intent({ action: 'service_heal' })), /invalid_transition/);
   assert.equal(h.inserts.length, 0);
   assert.equal(h.reads(), 0);
 });

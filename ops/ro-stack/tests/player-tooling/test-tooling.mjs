@@ -8,7 +8,7 @@ import { readNativeReference, fixtureCommands } from './lib/native-reference.mjs
 import { createAccountLeases, FilePool, MemoryPool, memoryFixtureAdapter, activeTestLease } from './lib/account-pool.mjs';
 import { productionWriteGate, sqlFixtureAdapter, assertDatabaseTarget } from './lib/sql-fixture.mjs';
 import { latencyReport, latencyTrend, plainSummary } from './lib/latency.mjs';
-import { commonActionDefinitions } from './lib/common-actions.mjs';
+import { commonActionDefinitions, classicCommandDeclarations } from './lib/common-actions.mjs';
 import { serviceActionDefinitions } from './lib/service-actions.mjs';
 import { priorityGate } from './lib/priority-gate.mjs';
 
@@ -88,9 +88,13 @@ export function defaultProtocolDefinitions(inventory) {
         { expression: 'lastState.inventory[0].amount', equals: operation === 'use' ? 1 : 2 });
       definitions.push(definition);
     }
-    if (action.endpoint === '/api/social' && action.argumentSource?.join('').includes("action: 'chat'"))
-      definitions.push(mutation(action, '聊天 command identity', { action: 'chat', channel: 'public', message: 'fixture', commandId: id },
-        { channel: 'public', message: 'fixture', commandId: id, definition: {} }));
+    if (action.endpoint === '/api/social' && action.argumentSource?.join('').includes("action: 'chat'")) {
+      const definition = mutation(action, '聊天 command identity', { action: 'chat', channel: 'public', message: 'fixture', commandId: id },
+        { channel: 'public', message: 'fixture', commandId: id, definition: {} });
+      definition.declarations = [...definition.declarations, ...classicCommandDeclarations];
+      definition.initialize = 'const scope = appCommandScope(Number(lastState.character.charId))';
+      definitions.push(definition);
+    }
   }
   return [...definitions, ...commonActionDefinitions(inventory, { mutation, stateBindings, stateDeclarations, stateAfter }),
     ...serviceActionDefinitions(inventory)];

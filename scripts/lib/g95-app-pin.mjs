@@ -80,16 +80,32 @@ import assert from 'node:assert/strict';
 // G8L-211 W1 hotfix v2: act() tells settleAutomationCommand whether the wait is a bfcache restore (resumed: late) so a restored older press never takes the notice or the press lock back (app.js +1/-1); cache version w1-hf2; previous identity: e491c46e5897812d26abff360ac2ebbc7e98cf3cfd4ca4577bd55f5afc253ecf.
 // G8L-211 R10 narrow fixes: merge main #294 with P-ASYNC-1; previous identities b58565ecf5855bba63c75f240ec8013c097d3bb5022ddb5008bdcbd57527072a / e491c46e5897812d26abff360ac2ebbc7e98cf3cfd4ca4577bd55f5afc253ecf.
 // G8L-211 R10 narrow fixes: merge main #294 and #292 with P-ASYNC-Q; previous identities a81f2be0ac68337e9d924f139d173bda46b3bf0671d86c424ce75400bd1c70e4 / d058567c80def4a92c12a880543dc9bc8aca7002f4526cd22addb6d0253c516b.
+// G8L-211 W2-F: shared classic asset deadline covers module loading, headers, body and decoding.
+// Classic HTTP import/headers/decode share one attempt deadline; later command attempts keep their own.
+// Classic account/read adoption and bounded local microphone lifetime; Hunt mount remains separate.
 // G8L-211 W-RESULT-a realign: merge main 3989d9c33 (W1 / P-ASYNC-1 / P-ASYNC-Q / G6), preserving W-RESULT-a reason text and stat acceptance fixes.
 // G8L-211 cardsyn-free fix1: dispatch the accepted inventory projection to the open synthesis surface (no new transport/read).
 // Previous identity: 5c20f8b6deb210e95da73819989455ea2edeed52c0598d5a39819bc78ad4bd5d.
 // G8L-211 W-RESULT-a merge main 0eccd2d4b (#302 cardsyn-free): the branch's app.js plus main's inventory-state dispatch in applyStateBody (app.js +2, no other change); previous identities: 55fece6e0af36131cd5071d1ea9ad998392528dc2715ca7449325405450e70cb (W-RESULT-a), b3272fb944c03472866790401deae8b65c571d39e89681875eaa45f8a92597e9 (main).
 // G8L-211 review-realign: close watermarked historical success without replaying arrival; ordinary route receipts still wait for current position. Previous identity: 111544dd8c2099f09878351206865140e756e1a8d34e0d7f20de3bf81504c4c1.
+// G8L-211 W2-F main integration: retain shared deadline/owner isolation and watermarked historical settlement.
+// G8L-211 W2-F I-54: command transport carries charId and C8 uses the existing ownership control for abandon;
+// previous identity: 5c20f8b6deb210e95da73819989455ea2edeed52c0598d5a39819bc78ad4bd5d.
+// G8L-211 W2-F: bounded classic headers/body, composed cancellation and command-current guard.
+// Scoped recording resources, reset read/action intents and map/ranking account adoption.
+// Hunt mount identity, ABANDONED arrival termination and immediate command-owner cancellation cleanup.
+// Exact classic non-delivery identity/text and one-shot deferred script deadline/cleanup.
+// The classic asset deadline now includes loading its HTTP module, with cancellation before transport.
+// Durable delivery recovery takes account/character identity from the authenticated entry, not a remembered login name.
+// Classic HTTP attempts share the import/headers/decode deadline; command resends keep separate later-attempt deadlines.
+// G8L-211 W2-F restored Hunt mount scope over main 605c8c0d9; exact LF-normalized identity.
 // G8L-211 W-HUNT-a: the rainbow-bridge farm press plays the travel film only on Native's pushed stage 'travel' frame (worldMapFarmRoute),
 // not on the 202; NEXT_DESTINATION_UNCHANGED answers the page wait (I-75). Previous identity: 9224786db47b34f00225fecc3dbb273310b3c75872696ecc10283370bce855ea.
 // G8L-211 W-HUNT-a fix1: journey progress/refusal sentences now come from the single ReasonText table.
 // Previous identity: 169976bb5e0d6a93bde151a33da35451f45f8db8e4af6182b06c49873b0605a6.
-export const G95_APP_SHA256 = 'c0805b0515f6912d7432a7050bbd030d6434932a0afe1beda4010802ce8ae777';
+// G8L-211 W2-F merge main 662f73589: shared HTTP lifecycle, abandon and W-HUNT-a pushed journey settlement.
+// G8L-211 W2-F fix33: shorten comments only; Acorn AST unchanged.
+export const G95_APP_SHA256 = 'c429879ae7782b85a0a6272b4610f171ecdaede688c3c29fc4120026e4ae5f43';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }
