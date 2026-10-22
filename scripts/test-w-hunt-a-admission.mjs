@@ -14,6 +14,10 @@ import { buildCommandView } from '../ops/ro-stack/command-result-push.mjs';
 import { createSessionCapabilityCache, SERVER_AGENT } from '../ops/ro-stack/session-capability-cache.mjs';
 import { createCommandAdmission, HUNT_FARM_BASE, withoutMap } from '../ops/ro-stack/command-admission.mjs';
 import { createRolloutGate } from '../ops/ro-stack/persistent-agent/rollout-gate.mjs';
+import { defaultCanonicalConfig, defaultConfigRow } from '../ops/ro-stack/dashboard/config-schema.mjs';
+import { resolveFarmExecutionProfile } from '../ops/ro-stack/dashboard/farm-execution-profile.mjs';
+import { nativePayloadShape } from './lib/w-hunt-native-validator.mjs';
+import { refusedCodes, refusedSites } from './lib/w2-refused-codes.mjs';
 
 const dashboard = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const contract = JSON.parse(readFileSync(new URL('../docs/g211/native-contract/persistent_agent_commands.json', import.meta.url), 'utf8'));
@@ -21,22 +25,18 @@ const row = id => COMMAND_TABLE.find(entry => entry.id === id);
 const CID = 7, AID = 1, ACCOUNT = { characterId: CID, accountId: AID };
 const ID = '123e4567-e89b-42d3-a456-000000000001';
 const PROFILE = { lootEnabled: true, skillEnabled: false, skillId: 0, survivalEnabled: true, deathRecoveryEnabled: true,
-  supplyPolicy: { hp: 0 }, supplyServiceRoute: 'g8l_hub' };
+  supplyPolicy: { hp: 0 }, supplyServiceRoute: [{ map: 'g8l_hub', x: 14, y: 19 }] };
 
-// Native's strict shape check, data-driven from the pinned contract (required present and typed, nothing unknown).
-const TYPES = { integer: Number.isSafeInteger, string: v => typeof v === 'string', boolean: v => typeof v === 'boolean',
-  object: v => v !== null && typeof v === 'object' && !Array.isArray(v) };
+// Native persistent_agent.cpp :9131-9133 validates farmProfile + targetMap as start_farm.
+// The header's validate_field / validate_object (:421-484) also checks array items and rejects unknown keys.
 function nativeAccepts(action, payload) {
   const spec = contract.commands.find(entry => entry.action === action);
   assert.ok(spec?.enqueueAdmitted === true, `${action} is enqueue-admitted in the pinned contract`);
-  const { required = {}, optional = {} } = spec.payload;
-  for (const [key, type] of Object.entries(required)) assert.ok(TYPES[type](payload[key]), `${action}.${key} must be ${type}`);
-  for (const [key, value] of Object.entries(payload)) {
-    const type = required[key] ?? optional[key];
-    assert.ok(type, `${action}.${key} is not in the contract (strictUnknownFields)`);
-    assert.ok(TYPES[type](value), `${action}.${key} must be ${type}`);
+  assert.deepEqual(nativePayloadShape(action, payload), { ok: true, class: 'none', detail: 'detail=unspecified' });
+  if (payload.farmProfile) {
+    const shape = nativePayloadShape('start_farm', { ...payload.farmProfile, targetMap: payload.targetMap ?? 'pay_fild01' });
+    assert.equal(shape.ok, true, `Native start_farm: ${JSON.stringify(shape)}`);
   }
-  // v2 + farmRules = FARM_INTENT_INVALID (pinned statePrecondition)
   assert.equal(payload.intentVersion, 2, `${action} must be intentVersion 2`);
   assert.equal(payload.farmRules, undefined, 'v2 never carries farmRules');
 }
@@ -88,7 +88,10 @@ async function rig({ capability = { controlOwner: SERVER_AGENT, ownershipState: 
   const queue = realQueue(state);
   const cache = createSessionCapabilityCache({ load: async () => { state.loads += 1; return capability; } });
   if (connect) await cache.connect(ACCOUNT);
+  state.revision = 41;
+  state.revisionReads = 0;
   const admission = createCommandAdmission({ capabilities: cache,
+    currentRevision: () => { state.revisionReads += 1; return state.revision; },
     mapRow: (kind, mapId) => ({ farm: new Map([['pay_fild01', { kind: 'farm' }]]),
       town: new Map([['prontera', { landing: { x: 156, y: 191 } }], ['g8l_hub', { landing: { x: 19, y: 16 } }], ['closed', { townTeleportAvailable: false }]]) })[kind].get(mapId) ?? null,
     farmProfile: async () => { state.profiles += 1; return withoutMap({ ...PROFILE, targetMap: 'should_go' }); },
@@ -223,7 +226,9 @@ test('gate: the three player routes may write only their row action; the old coo
 const routeBlock = path => {
   const start = dashboard.indexOf(`if (url.pathname === '${path}' && request.method === 'POST')`);
   assert.ok(start > 0, path);
-  return dashboard.slice(start, dashboard.indexOf('\n    if (url.pathname ===', start + 10));
+  const end = dashboard.indexOf('\n    }', start) + '\n    }'.length;
+  assert.ok(end > start, `${path} closes its handler block`);
+  return dashboard.slice(start, end);
 };
 for (const [path, id] of [['/api/grind-target', 'hunt.target'], ['/api/world-map-teleport', 'travel.town'], ['/api/automation', 'farm.start']]) {
   test(`handler ${path}: SERVER_AGENT (or unknown) goes to admitCommandRow('${id}') first; no rainbow coordinator, wait or file write before it`, () => {
@@ -245,4 +250,95 @@ test('connect loads the cache and the relay pushes update it (dashboard wiring)'
   assert.match(dashboard, /enqueue: \(account, charId, body, payload\) => queueOwnershipCommand\(account, charId, body, payload\),/);
   assert.match(dashboard, /farmProfile: async \(account\) => withoutMap\(await buildCanonicalFarmRules\(account, HUNT_FARM_BASE\)\)/);
   assert.deepEqual({ ...HUNT_FARM_BASE }, { lootEnabled: true, skillEnabled: undefined, skillId: 0, survivalEnabled: true, deathRecoveryEnabled: true });
+});
+
+test('fix1 town uses the current Native revision; hunt/farm never read it', async () => {
+  const r = await rig();
+  await r.press('travel.town', '/api/world-map-teleport', { mapId: 'prontera', commandId: ID });
+  assert.equal(r.state.inserts[0].expectedRevision, 41, 'Native replace_blocked requires command.expected_revision == record.revision');
+  r.state.revision = 42;
+  await r.press('travel.town', '/api/world-map-teleport', { mapId: 'g8l_hub', commandId: randomUUID(), preservePendingTeleport: true });
+  assert.equal(r.state.inserts[1].expectedRevision, 42, 'no saved or constant revision');
+  assert.equal(r.state.revisionReads, 2);
+  await r.press('farm.start', '/api/automation', { action: 'start', commandId: randomUUID() });
+  await r.press('hunt.target', '/api/grind-target', { mapId: 'pay_fild01', commandId: randomUUID() });
+  assert.equal(r.state.revisionReads, 2, 'hunt/farm use M5 only, not the world mirror');
+  assert.deepEqual(r.state.sql, ['policy', 'allowlist', 'INSERT', 'INSERT', 'INSERT', 'INSERT']);
+});
+
+test('fix1 town cannot silently substitute zero when the current revision is unavailable', async () => {
+  for (const revision of [null, undefined, NaN, -1, '41']) {
+    const r = await rig();
+    r.state.revision = revision;
+    await refused(r.press('travel.town', '/api/world-map-teleport', { mapId: 'prontera', commandId: ID }), 503, 'PLAYER_STATE_UNAVAILABLE', 'refused');
+    assert.deepEqual(r.state.inserts, []);
+  }
+});
+
+test('fix1 Native start_farm rejects unknown keys, wrong route type and malformed route items', () => {
+  const rules = { ...PROFILE, targetMap: 'pay_fild01' };
+  assert.equal(nativePayloadShape('start_farm', rules).ok, true);
+  for (const [patch, klass] of [
+    [{ supplyNpcNameX: 'G8L_HubMerchant' }, 'unknown_field'],
+    [{ supplyServiceRoute: 'g8l_hub' }, 'invalid_field_type'],
+    [{ supplyServiceRoute: [] }, 'invalid_field_type'],
+    [{ supplyServiceRoute: [{ map: 'g8l_hub', x: '14', y: 19 }] }, 'invalid_field_type'],
+    [{ supplyServiceRoute: [{ map: 'g8l_hub', x: 14, y: 19, extra: true }] }, 'unknown_field'],
+  ]) {
+    const result = nativePayloadShape('start_farm', { ...rules, ...patch });
+    assert.equal(result.ok, false);
+    assert.equal(result.class, klass, JSON.stringify(result));
+  }
+});
+
+test('fix1 RV1: real buildCanonicalFarmRules and real execution profile pass Native strict shape for every combat profile', async () => {
+  const start = dashboard.indexOf('async function buildCanonicalFarmRules(');
+  const end = dashboard.indexOf('\nasync function nativeSupplyServicePlan(', start);
+  for (const profile of ['MELEE_DAMAGE', 'SKILL_CAST', 'HYBRID_DAMAGE']) {
+    const config = defaultCanonicalConfig();
+    config.combat.profile = profile;
+    if (profile !== 'MELEE_DAMAGE') {
+      const skill = defaultConfigRow('attackSkill');
+      skill.skill = '5';
+      config.combat.skills.attackSlots = [skill];
+      config.combat.attack.useWeapon = profile === 'HYBRID_DAMAGE';
+    }
+    const context = { Number, HttpError: Error, instancesRoot: 'unused',
+      loadCanonicalConfig: async () => ({ config }), resolveFarmExecutionProfile,
+      nativeSupplyPolicyCommandEnabled: true, nativeSupplyPolicy: () => ({}),
+      nativeSupplyServicePlan: async () => ({ shopServiceRoute: [{ map: 'g8l_hub', x: 14, y: 19 }], shopNpcName: 'G8L_HubMerchant' }),
+      nativeDeathSupplyServicePlan: async () => ({}) };
+    const build = vm.runInNewContext(`(${dashboard.slice(start, end)})`, context);
+    const farmProfile = withoutMap(await build(ACCOUNT, HUNT_FARM_BASE));
+    for (const [action, payload] of [
+      ['hunt', { intentVersion: 2, farmProfile }],
+      ['world_map_teleport', { intentVersion: 2, targetMap: 'pay_fild01', kind: 'farm', anchorX: 0, anchorY: 0, farmProfile }],
+    ]) nativeAccepts(action, payload);
+  }
+});
+
+test('fix1 RV3: a stale OPENKORE cache followed by a SERVER_AGENT controller returns 503 without legacy enqueue/wait', async () => {
+  let queued = 0, waited = 0, reads = 0;
+  class HttpError extends Error { constructor(statusCode, code, _retry, publicCode, admission) { super(code); Object.assign(this, { statusCode, code, publicCode, admission }); } }
+  const context = { request: { method: 'POST' }, response: {}, url: { pathname: '/api/automation' }, account: ACCOUNT,
+    requestBody: async () => ({ action: 'start', commandId: ID }), sessionCapabilities: { read: () => ({ controller: 'OPENKORE' }) },
+    OPENKORE_OWNER: 'OPENKORE', SERVER_AGENT_OWNER: SERVER_AGENT, HttpError, Number,
+    readCharacterControllerStatus: async () => { reads += 1; return { available: true, controller: SERVER_AGENT }; },
+    withLegacyHandlerNativeWaitPermit: async (_a, _b, fn) => { waited += 1; return fn(); },
+    queueCanaryAutomation: async () => { queued += 1; return {}; }, json: (_res, status, body) => ({ status, body }) };
+  const handler = vm.runInNewContext(`(async () => { ${routeBlock('/api/automation')} })`, context);
+  await assert.rejects(handler(), error => error.statusCode === 503 && error.code === 'PLAYER_STATE_UNAVAILABLE' && error.admission === 'refused');
+  assert.equal(reads, 1);
+  assert.equal(queued, 0);
+  assert.equal(waited, 0);
+});
+
+test('fix1 refusal scan and the single reason table cover the new admission module', () => {
+  const text = JSON.parse(readFileSync(new URL('../ops/ro-stack/dashboard/reason-text.json', import.meta.url), 'utf8'));
+  const codes = refusedCodes().map(entry => entry.code);
+  for (const code of ['invalid_destination', 'command_not_registered', 'CHARACTER_REQUIRED']) {
+    assert.ok(codes.includes(code), `scanner misses ${code}`);
+    assert.ok(text.text.base[code], `single table misses ${code}`);
+  }
+  assert.ok(refusedSites().filter(site => site.marker === 'command-admission').length >= 11);
 });
