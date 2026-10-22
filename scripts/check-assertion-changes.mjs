@@ -52,6 +52,23 @@ export function sourceUnits(text, file) {
       }
       i += 2; continue;
     }
+    if (c === '/' && /\.[cm]?[jt]sx?$/i.test(file)) {
+      const previous = tokens.findLast(t => t.value !== '\n')?.value;
+      if (previous === undefined || /^(?:[(:,=\[{:;!?]|return|=>|&&|\|\|)$/.test(previous)) {
+        let end = i + 1, inClass = false;
+        for (; end < text.length && text[end] !== '\n'; end++) {
+          if (text[end] === '\\') { end++; continue; }
+          if (text[end] === '[') inClass = true;
+          if (text[end] === ']') inClass = false;
+          if (text[end] === '/' && !inClass) break;
+        }
+        if (text[end] === '/') {
+          end++;
+          while (/[a-z]/i.test(text[end] || '') && end < text.length) end++;
+          push(text.slice(i, end)); i = end; continue;
+        }
+      }
+    }
     if (c === '"' || c === "'" || c === '`') {
       const start = i, at = line;
       const quote = python && text.slice(i, i + 3) === c.repeat(3) ? c.repeat(3) : c;
@@ -101,7 +118,8 @@ export function sourceUnits(text, file) {
 function packageUnits(text) {
   const pkg = JSON.parse(text), units = [];
   for (const [name, command] of Object.entries(pkg.scripts || {})) {
-    if (!/^(?:pretest|posttest|test|check|ci|localci)(?::|$)/.test(name)) continue;
+    if (!/^(?:pretest|posttest|test|check|ci|localci)(?::|$)/.test(name)
+      && !/(?:\b(?:test|tests|check)[-_/.:]|--test\b|\.(?:test|spec)\.)/.test(String(command))) continue;
     if (typeof command !== 'string') throw Error(`Invalid package script ${name}`);
     // Keep the owning script in the key: leaving a file elsewhere in package.json must not hide
     // removing it from the suite CI actually invokes. Keep npm-run edges as well as file paths.

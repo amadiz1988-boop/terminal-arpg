@@ -92,6 +92,8 @@ for (const [label, before, after] of [
   ['Python skip decorator', 'def test_case():\n  assert value == 9\n', '@pytest.mark.skip\ndef test_case():\n  assert value == 9\n'],
   ['only excludes other cases', "test('case', () => {});\n", "test.only('case', () => {});\n"],
   ['commenting assertion out', 'assert.equal(actual, 9);\n', '// assert.equal(actual, 9);\n'],
+  ['regex literal whitespace expectation', 'assert.match(actual, /a +b/);\n', 'assert.match(actual, /a+b/);\n'],
+  ['regex literal slash in character class', 'assert.match(actual, /[a/ b]+/);\n', 'assert.match(actual, /[a/b]+/);\n'],
 ]) test(label, t => {
   const path = label.startsWith('Python') ? 'tests/test_case.py' : 'scripts/test-case.mjs';
   const f = fixture(t, { [path]: before });
@@ -161,6 +163,7 @@ for (const [path, before, after] of [
   ['package.json', '{"scripts":{"test:ci":"npm run test:unit && npm run test:guard","test:guard":"node scripts/check.mjs"}}', '{"scripts":{"test:ci":"npm run test:unit","test:guard":"node scripts/check.mjs"}}'],
   ['.github/workflows/ci.yml', 'steps:\n  - run: node --test scripts/test-a.mjs\n', 'steps:\n'],
   ['tools/ci/gate.sh', 'node --test scripts/test-a.mjs\n', ''],
+  ['package.json', '{"scripts":{"qa":"node scripts/test-a.mjs"}}', '{"scripts":{"qa":"node scripts/other.mjs"}}'],
 ]) test(`execution list removal ${path}: ${before.slice(0, 45)}`, t => {
   const f = fixture(t, { [path]: before }); f.put(path, after); f.commit(); rejected(f.scan());
 });

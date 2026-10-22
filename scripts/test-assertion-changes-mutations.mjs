@@ -11,7 +11,7 @@ const root = mkdtempSync(join(process.env.ASSERTION_GUARD_TMP_ROOT || tmpdir(), 
 const mutants = [
   { name: 'removed-content detection removed', from: 'for (const unit of removed) {', to: 'for (const unit of []) {', pattern: 'W2-F:|Native C14:', failures: 2 },
   { name: 'skip/todo detection removed', from: 'if (unit.disabled &&', to: 'if (false && unit.disabled &&', pattern: '^inserted skip$|^Python skip decorator$', failures: 2 },
-  { name: 'execution list detection removed', from: "addFinding('execution-list', file, minus[i], plus[i]);", to: 'void minus[i];', pattern: '^execution list removal', failures: 4 },
+  { name: 'execution list detection removed', from: "addFinding('execution-list', file, minus[i], plus[i]);", to: 'void minus[i];', pattern: '^execution list removal', failures: 5 },
   { name: 'move accounting removed', from: 'if (consume(moveBudget, unit.key)) continue;', to: 'if (false) continue;', pattern: '^split file with|^whole file rename', failures: 2 },
 ];
 let killed = 0;
@@ -33,6 +33,7 @@ try {
     assert.match(output, /AssertionError|ERR_ASSERTION/, output);
     assert.doesNotMatch(output, /ERR_MODULE_NOT_FOUND|SyntaxError|testTimeoutFailure/);
     console.log(`KILLED ${mutant.name}; failing tests=${mutant.failures}`);
+    if (i === 0) console.log(output);
     killed++;
   }
   console.log(`assertion-changes mutations: ${killed}/${mutants.length} killed; survivors=${mutants.length - killed}`);
