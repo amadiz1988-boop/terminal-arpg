@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {readFileSync} from 'node:fs';
+import {mkdtempSync, readFileSync, rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {stages, runNotifySuite} from './run-notify-suite.mjs';
 import {expandNotifyCommand} from './lib/notify-command-fixture.mjs';
 
@@ -27,4 +29,14 @@ test('CI wiring fixture expands only the connected real runner, preserving all a
 test('notify runner propagates child failure and does not continue later stages', () => {
   assert.equal(runNotifySuite([['node', '-e', 'process.exit(23)'], ['node', '-e', 'process.exit(24)']]), 23);
   assert.equal(runNotifySuite([['node', '-e', 'process.exit(0)']]), 0);
+});
+
+test('notify runner runs every exit-0 stage in order', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'notify-runner-'));
+  const file = join(dir, 'marks.txt');
+  const mark = label => ['node', '-e', `require('fs').appendFileSync(process.argv[1], process.argv[2])`, file, label];
+  try {
+    assert.equal(runNotifySuite([mark('A\n'), mark('B\n'), mark('C\n')]), 0);
+    assert.equal(readFileSync(file, 'utf8'), 'A\nB\nC\n');
+  } finally {rmSync(dir, {recursive: true, force: true});}
 });

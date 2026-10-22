@@ -45,8 +45,8 @@ function browser(external) {
   c.stateWriter = {token: () => 'a', isCurrent: () => true, recoveryScope: () => owner};
   return c;
 }
-function replay(c, read, abandon) {
-  const r = c.StateDelta.createCommandReplay({bus: c.StateDelta.commands, charId: () => 7, read, abandon});
+function replay(c, read, abandon, options = {}) {
+  const r = c.StateDelta.createCommandReplay({bus: c.StateDelta.commands, charId: () => 7, read, abandon, ...options});
   r.opened(); r.full({epoch: 'a'}); return r;
 }
 
@@ -103,6 +103,57 @@ for (const count of [1, 256]) test(`lost abandon reply: ${count} claimed unknown
       assert.equal(sent, 1, 'a fresh command can reach transport after recovery from the 256 cap');
     } finally {second.closed(); restored.CommandTracking.cancelAll();}
   } finally {first.closed(); next.CommandTracking.cancelAll(); c.CommandTracking.cancelAll();}
+});
+
+// A claimed row leaves the journal only after a later reconnect's C8 returns 404.
+// 503 (even with a legal Retry-After) and a network error are not proof the original is gone.
+test('claimed rows survive C8 503 and a network error, then leave only on the next reconnect 404', async () => {
+  const shared = origin(), c = browser(shared.viewer());
+  const journal = c.CommandTracking.captureRecovery().journal;
+  await journal.begin(owner, id);
+  const read404 = async () => {throw Object.assign(Error('missing'), {status: 404});};
+  const lose = async () => {throw Error('lost control acknowledgement');};
+  // A different viewer is the reconnect that can prove the original delivery chain is gone.
+  const claimer = browser(shared.viewer()), first = replay(claimer, read404, lose);
+  try {
+    await flush();
+    assert.equal(JSON.parse(shared.data.get(key)).entries.length, 1);
+    assert.equal(JSON.parse(shared.data.get(key)).entries[0].claimed, true);
+    first.closed(); claimer.CommandTracking.cancelAll(); c.CommandTracking.cancelAll();
+    for (const failure of [
+      () => {throw Object.assign(Error('busy'), {status: 503, retryAfterMs: 1});},
+      () => {throw Error('network');},
+    ]) {
+      const timers = [];
+      const restored = browser(shared.viewer());
+      let reads = 0, controls = 0;
+      const again = replay(restored, async () => {reads++; return failure();}, async () => {controls++; return terminal;},
+        {setTimer: callback => {timers.push(callback); return callback;}, clearTimer() {}});
+      try {
+        await flush();
+        for (const callback of timers.splice(0)) callback();
+        await flush();
+        assert.equal(controls, 0, 'a non-404 C8 never abandons or forgets a claimed row');
+        assert.ok(reads >= 1);
+        const rows = JSON.parse(shared.data.get(key)).entries;
+        assert.equal(rows.length, 1, 'claimed row stays in the journal');
+        assert.equal(rows[0].commandId, id);
+        assert.equal(rows[0].claimed, true);
+        assert.equal(restored.StateDelta.commands.latest(id), null, 'uncertainty is not a gameplay terminal');
+      } finally {again.closed(); restored.CommandTracking.cancelAll();}
+    }
+    const last = browser(shared.viewer());
+    let reads = 0, controls = 0;
+    const done = replay(last, async () => {reads++; throw Object.assign(Error('missing'), {status: 404});},
+      async () => {controls++; return terminal;});
+    try {
+      await flush();
+      assert.equal(reads, 1);
+      assert.equal(controls, 0, 'a later 404 forgets the claimed row and does not resend abandon');
+      assert.equal(JSON.parse(shared.data.get(key)).entries.length, 0);
+      assert.equal(last.StateDelta.commands.latest(id), null);
+    } finally {done.closed(); last.CommandTracking.cancelAll();}
+  } finally {first.closed(); c.CommandTracking.cancelAll();}
 });
 
 test('delivery lease precedes durable begin and never holds the metadata lock across transport', async () => {
