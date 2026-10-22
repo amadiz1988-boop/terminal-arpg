@@ -1,5 +1,5 @@
 // PR-W1 fix2：世界樹待機仍滿時，玩家按彩虹橋去掛機圖 → Native（fix3）在 world_map_teleport 入口拒絕，reason＝D7 三碼之一。
-// Web 只做「碼→中文」：拒絕時畫面回到可再按（按鈕恢復）、提示是白話中文、不外露英文碼；過場影片只在 202 之後才會開始，
+// Web 只做「碼→中文」：拒絕時畫面回到可再按（按鈕恢復）、提示是白話中文、不外露英文碼；過場影片只在 Native 推送 stage:'travel' 後才會開始（W-HUNT-a，裁定 2；202 不播），
 // 推送的 REJECTED 一到就停（Web 不自己判斷規則，也不等 Native）。跑的是 app.js 真的 submit 處理函式（掛機地圖那一支）、
 // 真的 waitForWorldMapAuthority、真的指令匯流排（state-delta）與真的過場狀態機（world-map-teleport-presentation）。
 // 變異測試用 W1_D7_DASH 指到被改過的 dashboard 目錄副本。
@@ -106,10 +106,11 @@ for (const [code, text] of Object.entries(NATIVE_CAPACITY_BLOCK)) {
     await pressAgain(p);
     assert.ok(!/[A-Z]{2,}_[A-Z_]+/.test(p.notices[0]));
   });
-  test(`${code}：202 先到、之後才推送拒絕 → 影片最多只開始一次且立刻停止；提示白話、按鈕恢復、不卡在等待抵達`, async () => {
+  // W-HUNT-a（中控裁定 2）：過場只認 Native 推送的 stage:'travel'，202 不播；拒絕的收尾照舊（stop 冪等，可能被呼叫一次）。
+  test(`${code}：202 先到、之後才推送拒絕 → 影片不開始；提示白話、按鈕恢復、不卡在等待抵達`, async () => {
     const p = await press(code, 'accepted-first');
-    assert.ok(p.media.play <= 1, '影片只會由 202 啟動一次');
-    assert.equal(p.media.stop, p.media.play, '啟動過的影片隨拒絕停止');
+    assert.equal(p.media.play, 0, '202 不是過場訊號');
+    assert.ok(p.media.stop <= 1, '收尾最多停一次');
     assert.equal(p.media.fallback, 0);
     assert.deepEqual(p.notices, [text]);
     assert.equal(p.submit.disabled, false);

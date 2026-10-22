@@ -196,7 +196,9 @@ test('P2-3 a current-character 503 retry keeps its slot despite eight foreign pe
   replay.opened(); replay.full({epoch: 'b'}); await flush();
   assert.equal(f.timers.size, 1);
   for (const [id, timer] of [...f.timers]) {f.timers.delete(id); timer.fn();}
-  await flush(); assert.equal(calls, 2); assert.equal(f.bus.latest('current-b').status, 'CONFIRMED');
+  // W-HUNT-a: a read-back hunt CONFIRMED is the route receipt (progress); the full's closedThrough closes it.
+  await flush(); assert.equal(calls, 2); assert.equal(f.bus.latest('current-b').status, 'ACCEPTED');
+  assert.equal(f.bus.latest('current-b').routed, true);
   replay.closed();
 });
 async function retained(f, id, charId) {
