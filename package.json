@@ -34,7 +34,7 @@
     "test:item-localization": "node scripts/test-item-localization.mjs",
     "test:multiplayer": "node scripts/test-multiplayer-demo.mjs",
     "test:realtime": "node scripts/test-dashboard-realtime.mjs",
-    "test:g211-notify": "node scripts/run-notify-suite.mjs && node --max-old-space-size=2048 --test --test-concurrency=1 scripts/test-w2-f-admin-result-identity.mjs scripts/test-w2-f-social-lifecycle.mjs scripts/test-w2-f-notify-runner.mjs",
+    "test:g211-notify": "node scripts/run-notify-suite.mjs && node --max-old-space-size=2048 --test --test-concurrency=1 scripts/test-w2-f-admin-result-identity.mjs scripts/test-w2-f-social-lifecycle.mjs scripts/test-w2-f-notify-runner.mjs scripts/test-g211-standby-reason-text.mjs",
     "test:g211-result-watermark-mutations": "node --max-old-space-size=1024 scripts/test-command-seq-response-mutations.mjs && node --max-old-space-size=1024 scripts/test-w-result-a-closed-through-mutations.mjs",
     "test:g211-tt-consumer-mutations": "node --max-old-space-size=512 scripts/test-g211-tt-consumer-mutations.mjs",
     "test:handler-native-wait": "node --max-old-space-size=2048 --test --test-concurrency=1 scripts/test-check-no-handler-native-wait.mjs scripts/test-check-no-handler-native-wait-dated.mjs scripts/test-handler-native-wait-review.mjs scripts/test-handler-native-wait-runtime.mjs scripts/test-handler-native-wait-release.mjs scripts/test-handler-native-wait-wiring.mjs",
