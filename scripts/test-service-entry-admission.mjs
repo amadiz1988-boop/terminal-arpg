@@ -364,20 +364,16 @@ test('all 429 paths are pre-insert, including bounded same-ID receipt rate', asy
   const before = f.db.queries.length;
   await assert.rejects(f.queueOwnershipCommand(account, 7, intent()), { statusCode: 429, message: 'SERVICE_ENTRY_RATE_LIMIT' });
   assert.equal(f.db.queries.length, before); assert.equal(f.db.inserts, 1);
-  // Cached replies retain their original identity, but every HTTP request spends the 10/s cap.
+  // DECISIONS 2026-10-21: the same UUID returns its original receipt without spending the cap.
   const cached = dashboard();
   const original = await cached.post(intent());
   assert.equal(original.statusCode, 202);
   const queries = cached.db.queries.length;
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 11; i++) {
     const replay = await cached.post(intent());
     assert.equal(replay.statusCode, 202);
     assert.deepEqual(replay.body, original.body);
   }
-  const replayCap = await cached.post(intent());
-  assert.equal(replayCap.statusCode, 429);
-  assert.equal(replayCap.body.code, 'PLAYER_COMMAND_RATE_LIMITED');
-  assert.ok(Number(replayCap.headers['retry-after']) > 0);
   assert.equal(cached.db.queries.length, queries); assert.equal(cached.db.inserts, 1);
   cached.db.time += 1000;
   const laterReplay = await cached.post(intent());

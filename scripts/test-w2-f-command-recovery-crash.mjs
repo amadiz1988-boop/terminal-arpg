@@ -74,6 +74,36 @@ for (const at of [1, 2]) test(`process death after attempt ${at} durably exhaust
   } finally {r.closed(); next.CommandTracking.cancelAll(); c.CommandTracking.cancelAll(); await posted;}
 });
 
+for (const count of [1, 256]) test(`lost abandon reply: ${count} claimed unknown IDs leave the journal after the next reconnect 404`, async () => {
+  const shared = origin(), c = browser(shared.viewer());
+  const journal = c.CommandTracking.captureRecovery().journal;
+  const ids = Array.from({length: count}, (_, i) => `10000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`);
+  for (const commandId of ids) await journal.begin(owner, commandId);
+  if (count === 256) await assert.rejects(journal.begin(owner, id), {code: 'COMMAND_RECOVERY_FULL'});
+  let controls = 0, reads = 0;
+  const read = async () => {reads++; throw Object.assign(Error('missing'), {status: 404});};
+  const abandon = async () => {controls++; throw Error('lost control acknowledgement');};
+  const next = browser(shared.viewer()), first = replay(next, read, abandon);
+  try {
+    await flush();
+    assert.equal(controls, count);
+    assert.equal(JSON.parse(shared.data.get(key)).entries.length, count, 'the first lost reply does not discard unknown IDs');
+    assert.ok(JSON.parse(shared.data.get(key)).entries.every(row => row.exhausted && row.claimed));
+    first.closed(); next.CommandTracking.cancelAll();
+    const restored = browser(shared.viewer()), second = replay(restored, read, abandon);
+    try {
+      await flush();
+      assert.equal(reads, count * 2, 'one C8 per ID per real re-entry');
+      assert.equal(controls, count, 'never resend abandon');
+      assert.equal(JSON.parse(shared.data.get(key)).entries.length, 0, 'claimed 404 rows cannot permanently fill the journal');
+      for (const commandId of ids) assert.equal(restored.StateDelta.commands.latest(commandId), null, '404 is not a gameplay terminal');
+      let sent = 0;
+      await restored.CommandTracking.post(async () => {sent++; return {data: {accepted: true}};}, {commandId: id, charId: 7});
+      assert.equal(sent, 1, 'a fresh command can reach transport after recovery from the 256 cap');
+    } finally {second.closed(); restored.CommandTracking.cancelAll();}
+  } finally {first.closed(); next.CommandTracking.cancelAll(); c.CommandTracking.cancelAll();}
+});
+
 test('delivery lease precedes durable begin and never holds the metadata lock across transport', async () => {
   const shared = origin(), external = shared.viewer(), c = browser(external), deadlines = new Map(); let n = 0, deadlinesAtSend;
   c.setTimeout = (callback, ms) => {assert.ok(ms > 0 && ms <= 12000); deadlines.set(++n, callback); return n;};

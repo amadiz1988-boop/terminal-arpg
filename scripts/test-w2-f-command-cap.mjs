@@ -23,29 +23,33 @@ function fixture() {
     send: (options = {}, value = body) => submit(account, value, operation, path, { ...options, admit }) };
 }
 
-test('cached identical command replies still pass the per-character 10/s cap without executing again', async () => {
+test('cached identical command replies do not spend the per-character 10/s cap or execute again', async () => {
   const f = fixture();
   const first = await f.send();
-  for (let i = 1; i < 10; i++) assert.equal(await f.send(), first);
-  await assert.rejects(f.send(), { statusCode: 429, publicCode: 'PLAYER_COMMAND_RATE_LIMITED' });
-  assert.equal(f.writes(), 1);
+  for (let i = 0; i < 11; i++) assert.equal(await f.send(), first);
+  for (let i = 2; i <= 10; i++) await f.send({}, {...body, commandId: `123e4567-e89b-42d3-a456-${String(i).padStart(12, '0')}`});
+  await assert.rejects(f.send({}, {...body, commandId: '123e4567-e89b-42d3-a456-000000000011'}),
+    { statusCode: 429, publicCode: 'PLAYER_COMMAND_RATE_LIMITED' });
+  assert.equal(f.writes(), 10);
   f.advance();
   assert.equal(await f.send(), first);
-  assert.equal(f.writes(), 1, 'the cap cannot evict or replace the accepted identity');
+  assert.equal(f.writes(), 10, 'the cap cannot evict or replace the accepted identity');
 });
 
-test('rate refusal on a marked resend is unknown, never proof that the first copy was not accepted', async () => {
+test('cached marked resend returns the original reply even after ten distinct UUIDs spent the cap', async () => {
   const f = fixture();
-  for (let i = 0; i < 10; i++) await f.send();
-  await assert.rejects(f.send({ resend: true }), error => {
+  const first = await f.send();
+  for (let i = 2; i <= 10; i++) await f.send({}, {...body, commandId: `123e4567-e89b-42d3-a456-${String(i).padStart(12, '0')}`});
+  assert.equal(await f.send({resend: true}), first);
+  await assert.rejects(f.send({ resend: true }, {...body, commandId: '123e4567-e89b-42d3-a456-000000000011'}), error => {
     assert.equal(error.statusCode, 429);
     assert.equal(admissionVerdict(error), 'unknown');
     return true;
   });
-  assert.equal(f.writes(), 1);
+  assert.equal(f.writes(), 10);
   f.advance();
   assert.equal((await f.send({ resend: true })).status, 202);
-  assert.equal(f.writes(), 1);
+  assert.equal(f.writes(), 10);
 });
 
 test('invalid UUID and conflicting payload retain their original checks before the request cap', async () => {
