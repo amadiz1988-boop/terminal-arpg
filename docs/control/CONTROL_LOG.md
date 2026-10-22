@@ -1,3 +1,11 @@
+## 2026-10-23 01:14:42 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #314 @ 369da916e8508a5f1f48fc2c8d23271d5f2387f6
+
+世界地圖傳送測試對齊 W2-F 恢復路徑
+
+本機 CI（乾淨 worktree：origin/main 0fd5537c + 鎖定 head 合併結果）：綠，1223 秒，log E:\codex-task-data\g211-merge-gate\runs\logs\terminal-arpg-pr314-369da91-20261023-011445
+
+測試改動：1 個既有測試檔，中控逐行核准。理由：D31：DECISIONS「main-reds2」裁定；NON_JSON 斷言換成恢復路徑具體斷言（rejectAppCommand＋等權威抵達、不呼叫 preflightRejected），中控逐行審過；213 變異全擋（diff E:\codex-task-data\g211-tools\merge-log\pr314-test-changes.diff）
+
 ## 2026-10-23 01:19:39 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #313 MERGED → 628f74b3f2ba10c29865acf51c7d97a23f01932c
 
 head 7b5cc570dedaecdf437293d9914765ece5c2ef60（--match-head-commit）。
