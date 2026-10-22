@@ -285,7 +285,7 @@ export function createAdminRescueTransport(deps) {
 }
 
 export function createAdminRescueRoute({ resolveContext, originAllowed, requestBody, json,
-  sql, escapeSql, instancesRoot, outputRoot, issueGrant, maxLiveAgeMs, wake, ...deps }) {
+  sql, escapeSql, instancesRoot, outputRoot, issueGrant, maxLiveAgeMs, wake = () => {}, ...deps }) {
   const lifecycle = createTestCharacterLifecycleRoute({ sql, escapeSql, resolveContext,
     originAllowed, requestBody, json, issueGrant, wake });
   const audit = deps.audit ?? createRescueAudit({ sql, escapeSql });

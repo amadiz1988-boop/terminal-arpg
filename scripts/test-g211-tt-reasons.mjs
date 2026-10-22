@@ -51,7 +51,8 @@ test('pinned reason-codes.json Native56a1 newshape: exact sections and measured 
   assert.equal(Object.keys(file.codes).length, 404);
   assert.equal(Object.keys(file.admission).length, 309);
   assert.equal(Object.keys(file.pushOnly).length, 15);
-  assert.equal(Object.keys(file.sourceHashes).length, 70);
+  assert.equal(Object.keys(file.sourceHashes).length, 72);
+  for (const added of ['src/map/persistent_agent_command_exit.inc', 'src/map/persistent_agent_command_result.hpp']) assert.ok(Object.hasOwn(file.sourceHashes, added), `sourceHashes missing ${added} (Native #102)`);
   for (const section of ['codes', 'admission', 'pushOnly']) for (const [code, entry] of Object.entries(file[section])) {
     assert.ok(['player', 'test'].includes(entry.audience), `C1_TEXT:${section}.${code} has no Native audience`);
     assert.ok(['REJECT', 'UNCERTAIN', 'PROGRESS'].includes(entry.kind), `C4_KIND:${section}.${code}`);

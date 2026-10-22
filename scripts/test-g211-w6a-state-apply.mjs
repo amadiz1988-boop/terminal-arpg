@@ -7,7 +7,8 @@
 // G211_STATE_APPLY_FILE=<path> loads another state-apply.js (mutation runs only; the repo file is never touched).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync, existsSync} from 'node:fs';
+import {readFileSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
 import vm from 'node:vm';
 
 const root = new URL('../', import.meta.url);
@@ -507,9 +508,10 @@ test('W6-D gate: wire protocol and design Native fields are all in the table or 
 });
 
 test('W6-D gate: Native glue fields (needs NATIVE_REPO)', {skip: process.env.NATIVE_REPO ? false : 'NATIVE_REPO not set: glue not compared'}, () => {
-  const file = `${process.env.NATIVE_REPO}/src/map/persistent_agent_notify_glue.inc`;
-  assert.ok(existsSync(file), `ANCHOR:${file}`);
-  const names = [...readFileSync(file, 'utf8').matchAll(/\bf\["([a-z]+)"\]/g)].map(match => match[1]);
+  const file = 'src/map/persistent_agent_notify_glue.inc';
+  const source = execFileSync('git', ['-C', process.env.NATIVE_REPO, 'show', `${process.env.NATIVE_REF || 'origin/main'}:${file}`],
+    {encoding: 'utf8', maxBuffer: 8 * 1024 * 1024});
+  const names = [...source.matchAll(/\bf\["([a-z]+)"\]/g)].map(match => match[1]);
   assert.ok(names.length >= 20, `ANCHOR:glue fields ${names.length}`);
   for (const name of StateApply.uncoveredNativeFields(names)) assert.fail(`UNCOVERED_FIELD:${name}`);
 });
