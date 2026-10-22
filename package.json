@@ -34,6 +34,7 @@
     "test:item-localization": "node scripts/test-item-localization.mjs",
     "test:multiplayer": "node scripts/test-multiplayer-demo.mjs",
     "test:realtime": "node scripts/test-dashboard-realtime.mjs",
+    "pretest:g211-notify": "node --max-old-space-size=2048 --test --test-concurrency=1 scripts/test-pa-readers.mjs scripts/test-pa-readers-integration.mjs scripts/test-pa-reader-origins.mjs",
     "test:g211-notify": "node scripts/run-notify-suite.mjs",
     "test:g211-result-watermark-mutations": "node --max-old-space-size=1024 scripts/test-command-seq-response-mutations.mjs && node --max-old-space-size=1024 scripts/test-w-result-a-closed-through-mutations.mjs",
     "test:g211-tt-consumer-mutations": "node --max-old-space-size=512 scripts/test-g211-tt-consumer-mutations.mjs",

@@ -224,10 +224,7 @@
     "scripts/test-w-hunt-a-mutation-reporter.mjs",
     "scripts/test-w2-f-fix32-recovery-events.mjs",
     "scripts/test-w2-f-fix32-overlap-cap.mjs",
-    "scripts/test-ci-notify-scheduling.mjs",
-    "scripts/test-pa-readers.mjs",
-    "scripts/test-pa-readers-integration.mjs",
-    "scripts/test-pa-reader-origins.mjs"
+    "scripts/test-ci-notify-scheduling.mjs"
   ],
   [
     "node",
