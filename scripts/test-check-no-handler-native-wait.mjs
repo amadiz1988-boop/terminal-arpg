@@ -8,7 +8,8 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import nodeTest from 'node:test';
+import nodeTest, { before } from 'node:test';
+import { analyzeAll, treeKey } from './handler-native-wait-analysis-pool.mjs';
 
 // Only an explicit fixtures-only import opts out; normal imports and every test-runner entry register the suite.
 const fixturesOnly = new URL(import.meta.url).searchParams.has('fixtures-only');
@@ -22,7 +23,10 @@ const allowlist = () => JSON.parse(readFileSync(new URL('./handler-native-wait-a
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 
 // A build without analyze() (the regex guard) still runs, and fails on what it finds rather than on a crash.
-const analyze = files => (guard.analyze ? guard.analyze(files, { root }) : { sites: guard.scanFiles(files), missingSeeds: [] });
+// Real-tree file sets listed in the before() hook at the end are analyzed up front in parallel (same answer, see the pool).
+let prefetched = new Map();
+const analyze = files => (prefetched.has(treeKey(files)) ? structuredClone(prefetched.get(treeKey(files)))
+  : guard.analyze ? guard.analyze(files, { root }) : { sites: guard.scanFiles(files), missingSeeds: [] });
 const checkWith = (analysis, list, options = {}) => guard.check(guard.analyze ? analysis : analysis.sites, list, options);
 const result = (files, list = allowlist(), base) => checkWith(analyze(files), list, { base });
 const NONE = { unexpected: [], stale: [], invalid: [], loosened: [], expired: [], missingSeeds: [] };
@@ -768,4 +772,21 @@ test('review MINOR-3: a local entry, test:g211-notify runs the guard and its tes
   assert.match(step, /github\.event\.pull_request\.base\.sha \|\| github\.event\.before/, 'push to main compares with the previous head');
   assert.match(step, /git fetch --no-tags --depth=1 origin "\$BASE_SHA"/, 'the base commit is fetched in this step');
   assert.match(step, /--base "\$BASE_SHA"/);
+});
+
+// CI speed only: the real-tree sets the tests above analyze; one that drifts from its test is just analyzed in-process.
+if (!fixturesOnly && guard?.analyze) before(async () => {
+  const kafra = statement => edit(tree(), DASH, intoKafra(statement));
+  const release = () => edit(tree(), DASH, text => withoutTargetPermits(text, 'stopCharacterActivityForRelease').replace(W_IN_RELEASE, NO_W_IN_RELEASE));
+  prefetched = await analyzeAll([tree(), ...[...REAL, ...REAL_RESOLVABLE].map(([, statement]) => kafra(statement)),
+    kafra('await queueServerAgentStatPoint(account, "str", {});'), kafra(RUNTIME_NATIVE_WAIT_CASES.find(row => row.kind === 'real').statement),
+    edit(tree(), RESCUE, text => text.replace('const fresh = await readState(charId);',
+      'await farm.waitCommand(account, charId, requestId);\n          const fresh = await readState(charId);')),
+    edit(tree(), DASH, text => editReset(text, reset => replaceOnce(replaceOnce(reset, RESET_STOP_WAIT, "      const stopped = { status: 'CONFIRMED' };\n"),
+      RESET_COMMAND, `    await waitForResetCommand(account, charId, state.revision);\n${RESET_COMMAND}`))),
+    edit(tree(), DASH, text => editReset(text, reset => replaceOnce(replaceOnce(reset, RESET_PRIOR_WAIT, '      return { command: prior,\n'),
+      RESET_COMMAND, `    if (state.revision) await waitForResetCommand(account, charId, commandId);\n${RESET_COMMAND}`))),
+    release(), edit(tree(), 'ops/ro-stack/persistent-agent/stat-command-queue.mjs',
+      text => text.replace('export async function waitForCommandResult(', 'export async function waitForCommandOutcome('))],
+  { guardUrl: new URL('./check-no-handler-native-wait.mjs', import.meta.url).href, root });
 });
