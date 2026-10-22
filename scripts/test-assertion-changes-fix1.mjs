@@ -95,6 +95,13 @@ test('fix1 repeated assertion uses diff position and actual test name', t => {
   assert.match(result.findings[0].after, /429/);
 });
 
+test('fix1 option object does not erase the actual test name', t => {
+  const before = "test('with options', { timeout: 1000 }, () => {\n  assert.equal(status, 409);\n});\n";
+  const f = fixture(t, { [path]: before }); f.put(path, before.replace('409', '429')); f.commit();
+  const result = f.scan(); assert.equal(result.findings.length, 1);
+  assert.equal(result.findings[0].test, 'with options'); assert.equal(result.findings[0].line, 2);
+});
+
 test('fix1 same-case repeated assertion uses diff hunk instead of multiset order', t => {
   const repeated = "test('same', () => {\n  assert.equal(status, 409);\n  act();\n  assert.equal(status, 409);\n  act();\n  assert.equal(status, 409);\n});\n";
   const f = fixture(t, { [path]: repeated });
@@ -124,6 +131,12 @@ test('fix1 moved case cannot hide inside a newly added file-level if', t => {
   f.put('package.json', command(['scripts/test-b.mjs'])); f.commit(); assert.equal(f.scan().ok, false);
 });
 
+test('fix1 moved case cannot add a skip in its new file', t => {
+  const f = fixture(t, { [path]: a, 'package.json': command([path]) });
+  f.remove(path); f.put('scripts/test-b.mjs', a.replace('  assert.', '  t.skip();\n  assert.'));
+  f.put('package.json', command(['scripts/test-b.mjs'])); f.commit(); assert.equal(f.scan().ok, false);
+});
+
 test('fix1 historical approval rows do not poison unrelated PRs', t => {
   const row = { file: path, test: 'past', reason: '裁定', decision: 'DECISIONS.md#D23', approver: '中控' };
   const f = fixture(t, { [approvalPath]: JSON.stringify({ version: 1, entries: [row] }), [path]: a });
@@ -136,6 +149,20 @@ test('fix1 unused approval is visible and fails closed', t => {
   const result = f.scan(); assert.equal(result.ok, false); assert.ok(result.errors.some(x => /unused/i.test(x)));
   const run = spawnSync(process.execPath, ['--max-old-space-size=512', fileURLToPath(moduleUrl), '--root', f.root, '--base', f.base], { encoding: 'utf8', timeout: 10000 });
   assert.equal(run.status, 1); assert.match(run.stdout, /APPROVAL-LIST-CHANGED/); assert.match(run.stdout, /unused/);
+});
+
+test('fix1 workflow expression fallback is not a shell bypass', t => {
+  const before = 'steps:\n  - run: node --test scripts/test-a.mjs\n';
+  const f = fixture(t, { '.github/workflows/ci.yml': before });
+  f.put('.github/workflows/ci.yml', 'env:\n  HEAD: ${{ github.event.pull_request.head.sha || github.sha }}\n' + before);
+  f.commit(); assert.equal(f.scan().ok, true);
+});
+
+test('fix1 workflow shell bypass remains rejected', t => {
+  const before = 'steps:\n  - run: node --test scripts/test-a.mjs\n';
+  const f = fixture(t, { '.github/workflows/ci.yml': before });
+  f.put('.github/workflows/ci.yml', before.trimEnd() + ' || true\n'); f.commit();
+  assert.equal(f.scan().ok, false);
 });
 
 test('fix1 approval deletion is visible even when remaining document is valid', t => {
