@@ -236,7 +236,15 @@ $ready=$items+"Successfully logged on to Char Server`nServer is 'ready' and list
     [IO.File]::WriteAllText((Join-Path $logs 'old.log'),$ready)
   }
   function Old-Alive {return (-not $mock.signaled -or $mock.neverExit -or $mock.signalWatch.ElapsedMilliseconds -lt $mock.oldExitMs)}
+  # D21: an isolated test runtime's same-named map-server.exe (other path) rides
+  # along in every name query; only the production ExecutablePath may be used.
   function Get-CimInstance {
+    param($ClassName,$Filter)
+    @(Get-EntryCimFixture -ClassName $ClassName -Filter $Filter)
+    if($mock.foreignMap -and $Filter -like 'Name=*'){$mock.foreignMap}
+    elseif($mock.foreignMap -and $Filter -eq ('ProcessId='+$mock.foreignMap.ProcessId)){$mock.foreignMap}
+  }
+  function Get-EntryCimFixture {
     param($ClassName,$Filter)
     Require ($ClassName -eq 'Win32_Process') 'UNEXPECTED_CIM_CLASS'
     if($mock.mode -eq 'launcher'){
@@ -265,6 +273,7 @@ $ready=$items+"Successfully logged on to Char Server`nServer is 'ready' and list
       [pscustomobject]@{OwningProcess=$mock.mapProcess.ProcessId;State='Established';RemotePort=6122;RemoteAddress='127.0.0.1'}
     }
     if($mock.mode -eq 'launcher'){
+      if($mock.foreignOnPort){[pscustomobject]@{OwningProcess=7001;State='Listen';LocalPort=5122}}
       if($mock.started -and -not $mock.noListener){[pscustomobject]@{OwningProcess=9002;State='Listen';LocalPort=5122}};return
     }
     if(Old-Alive){[pscustomobject]@{OwningProcess=9001;State='Listen';LocalPort=5122};return}
@@ -389,6 +398,30 @@ $ready=$items+"Successfully logged on to Char Server`nServer is 'ready' and list
   }
   function Last-Receipt {Get-ChildItem -LiteralPath $logs -Filter 'map-restart-*.json'|Sort-Object LastWriteTimeUtc -Descending|Select-Object -First 1|ForEach-Object {Get-Content -LiteralPath $_.FullName -Raw|ConvertFrom-Json}}
   Assert-Case 'entry-preflight-read-only' {Reset-Entry;$receipt=Invoke-Entry -Action preflight|ConvertFrom-Json;Require (-not $mock.registered -and -not $mock.startCount -and -not $receipt.ready) 'PREFLIGHT_MUTATED'}
+  function Set-ForeignMap {$mock.foreignMap=[pscustomobject]@{ProcessId=7001;Name='map-server.exe';ExecutablePath=(Join-Path $root 'iso-test\rathena\map-server.exe');SessionId=1;CreationDate=[datetime]::UtcNow.AddMinutes(-2)}}
+  function Require-ForeignUntouched {foreach($t in $mock.tasks.Values){Require ($t.target -ne 7001) 'FOREIGN_MAP_SIGNALED'}}
+  Assert-Case 'entry-preflight-foreign-path-map-passes-and-is-reported' {
+    Reset-Entry;Set-ForeignMap
+    $receipt=Invoke-Entry -Action preflight|ConvertFrom-Json
+    Require (-not $mock.registered -and -not $mock.startCount -and $receipt.old_map_pid -eq 9001) 'FOREIGN_MAP_BLOCKED_PREFLIGHT'
+    Require (@($receipt.foreign_map_processes|Where-Object {$_.pid -eq 7001 -and $_.path -eq $mock.foreignMap.ExecutablePath}).Count -eq 1) 'FOREIGN_MAP_NOT_REPORTED'
+  }
+  Assert-Case 'entry-restart-with-foreign-path-map-never-touches-it' {
+    Reset-Entry;Set-ForeignMap
+    $receipt=Invoke-Entry -WithCandidate|ConvertFrom-Json;Check-Cleanup;Require-ForeignUntouched
+    Require ($receipt.ready -and $receipt.new_map_pid -eq 9002 -and $receipt.recovery -eq 'NOT_NEEDED') 'FOREIGN_MAP_BLOCKED_RESTART'
+    Require (@($receipt.foreign_map_processes|Where-Object {$_.pid -eq 7001}).Count -eq 1) 'FOREIGN_MAP_NOT_REPORTED'
+  }
+  Assert-Case 'entry-recovery-with-foreign-path-map-never-touches-it' {
+    Reset-Entry;Set-ForeignMap;$mock.candidateNotReady=$true
+    Expect-Error 'MAP_READY_TIMEOUT' {Invoke-Entry -WithCandidate};Check-Cleanup;Require-ForeignUntouched
+    $r=Last-Receipt
+    Require ($r.recovery -eq 'OLD_VERSION_READY') ('FOREIGN_MAP_BROKE_RECOVERY:'+$r.recovery+':'+$r.recovery_error)
+  }
+  Assert-Case 'entry-production-path-duplicate-still-rejected' {
+    Reset-Entry;$mock.foreignMap=[pscustomobject]@{ProcessId=7001;Name='map-server.exe';ExecutablePath=$mapExe;SessionId=0;CreationDate=[datetime]::UtcNow}
+    Expect-Error 'MAP_IDENTITY_MISMATCH' {Invoke-Entry};Require (-not $mock.registered) 'DUPLICATE_PRODUCTION_MAP_SIGNALED'
+  }
   Assert-Case 'entry-preflight-missing-path-never-signals' {Reset-Entry;$mock.oldProcess.ExecutablePath=$null;Expect-Error 'MAP_IDENTITY_MISMATCH' {Invoke-Entry -Action preflight};Require (-not $mock.registered) 'INDETERMINATE_PID_SIGNALED'}
   Assert-Case 'entry-stale-state-pid-rejected' {Reset-Entry;$mock.stalePid=$true;Expect-Error 'MAP_IDENTITY_MISMATCH' {Invoke-Entry};Require (-not $mock.registered) 'STALE_PID_SIGNALED'}
   Assert-Case 'entry-requires-ignore-new' {Reset-Entry;$mock.policy='Parallel';Expect-Error 'MAP_TASK_REQUIRES_IGNORE_NEW' {Invoke-Entry};Require (-not $mock.registered) 'WRONG_POLICY_SIGNALED'}
@@ -581,6 +614,15 @@ $ready=$items+"Successfully logged on to Char Server`nServer is 'ready' and list
   Assert-Case 'actual-launcher-existing-process-no-kill-or-sleep-loop' {
     Reset-Entry;$mock.mode='launcher';$mock.started=$true
     $mock.mapProcess=[pscustomobject]@{ProcessId=9001;Name='map-server.exe';ExecutablePath=$mapExe}
+    Expect-Error 'MAP_ALREADY_RUNNING_OR_PORT_BUSY' {& $fixtureLauncher -ReadyTimeoutMilliseconds 60}
+  }
+  Assert-Case 'actual-launcher-starts-beside-foreign-path-map' {
+    Reset-Entry;$mock.mode='launcher';Set-ForeignMap
+    $output=& $fixtureLauncher -ReadyTimeoutMilliseconds 1000
+    Require (($output -join '') -like '*MAP_READY*') 'FOREIGN_MAP_BLOCKED_LAUNCHER'
+  }
+  Assert-Case 'actual-launcher-foreign-map-on-production-port-blocks' {
+    Reset-Entry;$mock.mode='launcher';Set-ForeignMap;$mock.foreignOnPort=$true
     Expect-Error 'MAP_ALREADY_RUNNING_OR_PORT_BUSY' {& $fixtureLauncher -ReadyTimeoutMilliseconds 60}
   }
   # .bak retention: only the newest 2 `map-server.exe.<32hex>.bak` stay; other files and failed runs are untouched.

@@ -40,11 +40,12 @@ Add-Result 'port-holding canonical map is the survivor' ($dupDecision.survivors 
 $nonCanonicalOnly = @((Server 9 'map-server.exe' 'C:\tmp\.tmp-retired-runtime\rathena\map-server.exe' @()))
 $nonCanonDecision = Decide $nonCanonicalOnly
 $ncUnauth = @($nonCanonDecision.unauthorized)
-Add-Result 'non-canonical path is unauthorized and never a survivor' ([bool]($ncUnauth | Where-Object { $_.reason -eq 'NON_CANONICAL_RUNTIME_PATH' -and $_.pid -eq 9 }) -and -not ($nonCanonDecision.survivors -contains 9)) "unauth=$($ncUnauth | ConvertTo-Json -Compress)"
+# D21: a non-production path is reported only; it is never a termination target.
+Add-Result 'non-canonical path is reported, never unauthorized or survivor' ($ncUnauth.Count -eq 0 -and [bool](@($nonCanonDecision.foreign) | Where-Object { $_.reason -eq 'FOREIGN_RUNTIME_PATH_REPORTED' -and $_.pid -eq 9 }) -and -not ($nonCanonDecision.survivors -contains 9)) "unauth=$($ncUnauth | ConvertTo-Json -Compress)"
 
 $mixed = $clean + (Server 10 'map-server.exe' 'C:\tmp\.tmp-x\rathena\map-server.exe' @())
 $mixedDecision = Decide $mixed
-Add-Result 'canonical survives while non-canonical duplicate is unauthorized' (($mixedDecision.survivors -contains 3) -and [bool](@($mixedDecision.unauthorized) | Where-Object { $_.pid -eq 10 -and $_.reason -eq 'NON_CANONICAL_RUNTIME_PATH' })) "survivors=$($mixedDecision.survivors -join ',')"
+Add-Result 'canonical survives while non-canonical same-name is only reported' (($mixedDecision.survivors -contains 3) -and @($mixedDecision.unauthorized).Count -eq 0 -and [bool](@($mixedDecision.foreign) | Where-Object { $_.pid -eq 10 })) "survivors=$($mixedDecision.survivors -join ',')"
 
 $designatedDecision = Decide ($clean + (Server 5 'login-server.exe' (PortPath 'login-server.exe') @())) @(1)
 Add-Result 'designated canonical PID wins over newer canonical-path duplicate' ([bool](($designatedDecision.survivors -contains 1) -and (@($designatedDecision.unauthorized) | Where-Object { $_.pid -eq 5 -and $_.reason -eq 'UNAUTHORIZED_SECOND_LOGIN' }))) "survivors=$($designatedDecision.survivors -join ',')"

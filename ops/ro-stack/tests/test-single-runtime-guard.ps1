@@ -28,7 +28,7 @@ function Listener([int]$port, [int]$processId) {
   return [pscustomobject]@{ LocalPort = $port; OwningProcess = $processId }
 }
 function Violations($servers, $listeners) {
-  return @(Get-RAthenaRuntimeViolations -Servers $servers -Listeners $listeners -CanonicalRoot $canonicalRoot -RetiredPorts $retiredPorts -ServerNames $serverNames)
+  return @(Get-RAthenaRuntimeViolations -Servers $servers -Listeners $listeners -CanonicalRoot $canonicalRoot -RetiredPorts $retiredPorts -ServerNames $serverNames -ProductionPorts @{ login = 6901; char = 6122; map = 5122 })
 }
 
 $cleanServers = @(
@@ -45,10 +45,14 @@ $duplicate = Violations ($cleanServers + (Server 4 'map-server.exe' (Join-Path $
 Add-Result 'duplicate map-server.exe is flagged' ([bool]($duplicate -match 'duplicate_map-server\.exe_count=2')) ($duplicate -join '; ')
 
 $foreign = Violations @((Server 1 'login-server.exe' (Join-Path $canonicalRoot 'login-server.exe')), (Server 9 'map-server.exe' 'C:\tmp\.tmp-retired-runtime\rathena\map-server.exe')) @((Listener 6901 1), (Listener 5122 9))
-Add-Result 'non-canonical runtime path is flagged' ([bool]($foreign -match 'non_canonical_runtime')) ($foreign -join '; ')
+# D21: a non-production path is flagged only because it holds production port 5122.
+Add-Result 'non-canonical runtime on a production port is flagged' ([bool]($foreign -match 'production_port_foreign_owner port=5122 pid=9')) ($foreign -join '; ')
+$sideBySide = Violations ($cleanServers + (Server 9 'map-server.exe' 'C:	mp\.tmp-isolated-runtimeathena\map-server.exe')) $cleanListeners
+Add-Result 'non-canonical runtime on its own ports is not flagged (D21)' ($sideBySide.Count -eq 0) ($sideBySide -join '; ')
 
 $retiredPort = Violations $cleanServers ($cleanListeners + (Listener 6124 77))
-Add-Result 'retired port listener is flagged' ([bool]($retiredPort -match 'retired_port_listener port=6124 pid=77')) ($retiredPort -join '; ')
+# D21: a retired port is not a production port; it is reported (Get-RAthenaForeignRuntimes), not blocking.
+Add-Result 'retired port listener is reported, not flagged' ($retiredPort.Count -eq 0 -and [bool](@(Get-RAthenaForeignRuntimes -Servers $cleanServers -Listeners ($cleanListeners + (Listener 6124 77)) -CanonicalRoot $canonicalRoot -RetiredPorts $retiredPorts) | Where-Object { $_.pid -eq 77 })) ($retiredPort -join '; ')
 
 foreach ($slot in @('A', 'B', 'B2', 'C', 'Retired-B')) {
   $probe = Invoke-Guard $slot 'Validate'
