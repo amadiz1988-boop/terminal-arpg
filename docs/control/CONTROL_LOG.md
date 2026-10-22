@@ -1,3 +1,9 @@
+## 2026-10-22 23:49:24 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #308 MERGED → d143aef024479e580fc3b475a0856f363be38a26
+
+head ab99e5b6c7d184853d91995881ea9234c64d6a92（--match-head-commit）。
+
+本機 CI（乾淨 worktree：origin/main 1549157e + 鎖定 head 合併結果）：綠，1245 秒，log E:\codex-task-data\g211-merge-gate\runs\logs\terminal-arpg-pr308-ab99e5b-20261022-232827
+
 ## 2026-10-22 23:28:24 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #308 @ ab99e5b6c7d184853d91995881ea9234c64d6a92
 
 W2-F HTTP 生命週期與指令恢復收尾
