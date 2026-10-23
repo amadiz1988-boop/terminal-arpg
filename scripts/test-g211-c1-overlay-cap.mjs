@@ -4,13 +4,28 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 import { createWorldMapTeleportPresentation } from '../ops/ro-stack/dashboard/world-map-teleport-presentation.mjs';
+import { runClassicAppInContext } from './lib/classic-app-fixture.mjs';
 const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../ops/ro-stack/dashboard/styles.css', import.meta.url), 'utf8');
 const delta = readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8');
-const section = (start, end) => app.slice(app.indexOf(start), app.indexOf(end, app.indexOf(start)));
+const deltaCommands = readFileSync(new URL('../ops/ro-stack/dashboard/state-delta-commands.js', import.meta.url), 'utf8');
+const section = (start, end) => {
+  const from = app.indexOf(start), to = app.indexOf(end, from);
+  assert.ok(from >= 0 && to > from, `${start} .. ${end}`);
+  return app.slice(from, to);
+};
+// B2 (D31): the travel wait follows the pushed command row through the real followResult / CommandTracking and the real app
+// command scope (rAthena clif.cpp packet_db dispatch owns the result; roBrowser NetworkManager hookPacket reacts to the push).
+const CHAR_ID = 7;
+const scopeSource = 'const pendingItemCommands = new Map(), optimisticItemActions = new Map();\n'
+  + section('const statCommandQueue = [];', '\nfunction trackStatIntent(') + '\n'
+  + section('const farmTargetRouteBlockerMessages =', '\nfunction farmTargetBlockedMessage(') + '\n'
+  + section('function teleportBlockedMessage(', '\n// G8L-211: a refused World Map press.') + '\n';
 const turn = () => new Promise(resolve => setImmediate(resolve));
 async function fixture() {
-  const nodes = new Map(), timers = new Map(), events = new Map();
+  const nodes = new Map(), timers = new Map(), listeners = new Map();
+  // every registered listener runs, in registration order (command-tracking.js before app.js, as index.html loads them)
+  const events = { get: type => () => { for (const fn of listeners.get(type) ?? []) fn(); } };
   let now = 0, next = 0, endFilm, completed = 0, requests = 0, commandUpdates = 0;
   const node = () => ({ dataset: {}, attrs: {}, inert: false, disabled: false, textContent: '',
     classList: { values: new Set(), add(v) { this.values.add(v); }, remove(v) { this.values.delete(v); },
@@ -26,24 +41,29 @@ async function fixture() {
   const context = { $, document: { body: node() }, createWorldMapTeleportPresentation, AbortController,
     worldMapTravelPresentation: null, worldMapTravelModulePromise: null, worldMapTravelFilmTarget: '',
     ensureHeimdallMedia: async () => media, heimdallMedia: media, setMusicContext: noop,
-    primeWorldMapTravelFilm: noop, farmMapAvailabilityData: null, lastState: { derived: { map: 'field' } },
+    primeWorldMapTravelFilm: noop, farmMapAvailabilityData: null,
+    lastState: { character: { charId: CHAR_ID }, derived: { map: 'field' } },
+    stateStreamSession: { isTaken: () => false, generation: () => 1 }, console,
     showWorldMapArrival() { completed++; }, refresh: noop, worldMapOpenGeneration: 0,
     RainbowWorldMap: { cancelPendingTap: noop }, closeWorldMapDetail: noop, worldMapZoom: null,
     reportWebPresence: noop, combatStreamAvailable: () => false, restartCombatDelivery: noop,
     restartStatePolling: noop, farmTargetBlockedMessage: v => v,
     fetch: async () => { requests++; return { ok: true, json: async () => ({}) }; },
     setTimeout(fn, ms) { const id = ++next; timers.set(id, { fn, at: now + ms }); return id; },
-    clearTimeout(id) { timers.delete(id); }, addEventListener: (type, fn) => events.set(type, fn) };
+    clearTimeout(id) { timers.delete(id); },
+    addEventListener: (type, fn) => { if (!listeners.has(type)) listeners.set(type, []); listeners.get(type).push(fn); } };
   vm.createContext(context);
+  context.globalThis = context;
   vm.runInContext(delta, context);
+  vm.runInContext(deltaCommands, context);
   const bus = context.StateDelta.commands, wait = bus.wait.bind(bus);
   bus.wait = (id, options) => wait(id, { ...options, onUpdate(row) { commandUpdates++; options?.onUpdate?.(row); } });
-  vm.runInContext(section('async function ensureWorldMapTravelPresentation()', '// The retained media controller')
+  runClassicAppInContext(scopeSource + section('async function ensureWorldMapTravelPresentation()', '// The retained media controller')
     .replace("import('/world-map-teleport-presentation.mjs')", 'Promise.resolve({ createWorldMapTeleportPresentation: globalThis.createWorldMapTeleportPresentation })')
     + section('function showWorldMapTravelFilm(visible)', 'async function openWorldMap()')
     + section('function closeWorldMap()', 'function syncMapInfoToLive(')
     + section('const pushedStateWaiters = new Set();', 'function showWorldMapArrival(')
-    + app.match(/addEventListener\('pagehide', \(\) => \{ clearWorldMapTravelBlockTimer\(\);[^\n]+/)[0], context);
+    + app.match(/addEventListener\('pagehide', \(\) => \{ clearWorldMapTravelBlockTimer\(\);[^\n]+/)[0], context, app);
   const presentation = await vm.runInContext('ensureWorldMapTravelPresentation()', context);
   presentation.open(); presentation.beginSubmission();
   context.document.body.classList.add('world-map-open');
@@ -65,10 +85,10 @@ function travel(f, id = 'supply') {
     })`, f.context);
 }
 const command = (f, status, reasonCode = 'DENIED', commandId = 'supply') =>
-  f.context.StateDelta.commands.deliver({ command: { commandId, status, reasonCode } });
+  f.context.StateDelta.commands.deliver({ command: { commandId, charId: CHAR_ID, status, reasonCode } });
 const waiters = f => vm.runInContext('pushedStateWaiters.size', f.context);
 async function arrive(f) {
-  f.context.lastState = { derived: { map: 'g8l_hub', runtimePhase: 'AUTO_FARM' } };
+  f.context.lastState = { character: { charId: CHAR_ID }, derived: { map: 'g8l_hub', runtimePhase: 'AUTO_FARM' } };
   vm.runInContext('settlePushedStateWaiters()', f.context);
   await turn();
 }
@@ -123,7 +143,7 @@ test('C-1: arrival still resolves from push after seven minutes; cap makes no ne
   const f = await fixture(); f.accept();
   const arrival = vm.runInContext("waitForWorldMapAuthority(s => s.player.currentMap === 'g8l_hub')", f.context);
   await f.advance(420000); assertWaiting(f); assert.equal(f.requests(), 0);
-  f.context.lastState = { derived: { map: 'g8l_hub' } };
+  f.context.lastState = { character: { charId: CHAR_ID }, derived: { map: 'g8l_hub' } };
   vm.runInContext('settlePushedStateWaiters()', f.context);
   assert.equal((await arrival).player.currentMap, 'g8l_hub');
   assert.equal(f.requests(), 1, 'only the existing availability read after pushed arrival');
@@ -151,19 +171,26 @@ test('C-1: actual command bus stays pending through retry-required and close; la
   command(f, 'FAILED', 'SUPPLY_RESTART_RETRY_REQUIRED'); await turn();
   await f.advance(420000); vm.runInContext('closeWorldMap()', f.context);
   assert.equal(waiters(f), 1); assert.equal(f.presentation.isTransitionActive(), true);
-  f.context.lastState = { derived: { map: 'wrong', runtimePhase: 'AUTO_FARM' } };
+  f.context.lastState = { character: { charId: CHAR_ID }, derived: { map: 'wrong', runtimePhase: 'AUTO_FARM' } };
   vm.runInContext('settlePushedStateWaiters()', f.context); assert.equal(waiters(f), 1);
   await arrive(f); assert.equal(await pending, 'arrived');
   assert.equal(waiters(f), 0); assert.equal(f.completed(), 1); assert.equal(f.timers.size, 0);
   const updates = f.commandUpdates(); command(f, 'REJECTED'); await turn();
   assert.equal(f.commandUpdates(), updates); assert.equal(f.requests(), 1);
 });
-test('C-1: retry-required keeps listening for a later authoritative rejection', async () => {
+// B2 (D31): state-delta.js K1 "the first terminal wins; terminal against a different terminal is a conflict". A retry-required
+// terminal keeps the travel waiting for the pushed arrival; a later different terminal for the same id is a recorded conflict, not a result.
+test('C-1: retry-required keeps waiting; a later different terminal for the same id is a K1 conflict, arrival still ends it', async () => {
   const f = await fixture(); f.accept(); let result = 'pending';
   const pending = travel(f).then(value => { result = value; });
   command(f, 'REJECTED', 'SUPPLY_RESTART_RETRY_REQUIRED'); await turn();
+  const conflicts = f.context.StateDelta.commands.stats().conflicts;
   command(f, 'FAILED'); await turn();
-  assert.equal(result, 'DENIED'); await pending; assert.equal(waiters(f), 0);
+  assert.equal(f.context.StateDelta.commands.stats().conflicts, conflicts + 1);
+  assert.equal(result, 'pending'); assert.equal(waiters(f), 1);
+  assert.equal(f.presentation.isTransitionActive(), true);
+  await arrive(f); await pending;
+  assert.equal(result, 'arrived'); assert.equal(waiters(f), 0); assert.equal(f.completed(), 1);
 });
 test('C-1: pagehide cancels pending observers without stale commands affecting a new presentation', async () => {
   const f = await fixture(); f.accept(); let result = 'pending';
@@ -199,10 +226,52 @@ test('C-1: arrival before command deadline removes its listener; cached rejectio
   const cached = await fixture(); cached.accept(); command(cached, 'REJECTED');
   assert.equal(await travel(cached), 'DENIED'); assert.equal(waiters(cached), 0);
 });
-for (const kind of ['farm', 'town']) for (const stage of ['post', 'authority', 'availability', 'refresh']) {
+// r2 M1: observe the real race promise without changing its settlement. A browser pagehide queued at that
+// boundary runs before the async handler resumes; earlier abort-only cases cannot reach the post-race guard.
+for (const kind of ['farm', 'town']) test(`C-1: ${kind} post-race pagehide cannot overwrite the next travel status`, async () => {
+  const f = await fixture(); f.presentation.dispose(); f.presentation.open();
+  let races = 0, posts = 0;
+  Object.assign(f.context, { submit: f.$('#worldMapConfirmSubmit'), apply: f.$('#apply'),
+    confirm: f.$('#worldMapConfirm'), mapId: 'g8l_hub', map: { name: '世界樹' }, town: { name: '世界樹' },
+    crypto: { randomUUID: () => 'once' },
+    api: async () => { posts++; return {command: {commandId: 'supply', charId: CHAR_ID, status: 'QUEUED'}}; },
+    raceResolved: () => {
+      races++;
+      f.events.get('pagehide')();
+      f.presentation.open(); f.presentation.beginSubmission(); f.accept();
+      f.context.submit.disabled = true; f.context.apply.disabled = true;
+      f.context.confirm.classList.remove('hidden');
+      f.$('#worldMapStatus').textContent = 'next travel status';
+    } });
+  vm.runInContext(`const platformRace = Promise.race;
+    Promise.race = function(values) {
+      const raced = platformRace.call(this, values);
+      raced.then(raceResolved, () => {});
+      return raced;
+    };`, f.context);
+  const source = kind === 'farm' ? section('async function selectWorldMap(', 'async function ensureWorldMapTravelPresentation()')
+    : section('function selectTownWorldMap(', 'function syncDiscordUi(');
+  const start = source.indexOf('submit.onclick = async () => {');
+  const end = source.indexOf(kind === 'farm' ? '\n    submit.focus();' : '\n  submit.focus();', start);
+  assert.ok(start >= 0 && end > start);
+  if (kind === 'town') vm.runInContext(section('function supplyTravelRefused(', 'function syncDiscordUi('), f.context);
+  vm.runInContext(source.slice(start, end), f.context);
+  await f.context.submit.onclick(); await turn();
+  assert.equal(races, 1, 'the real POST/arrival race resolved before pagehide');
+  assert.equal(posts, 1);
+  assert.equal(f.$('#worldMapStatus').textContent, 'next travel status', `${kind}: stale post-race continuation`);
+  assert.equal(f.context.confirm.classList.contains('hidden'), false, `${kind}: stale continuation cannot hide the next confirmation`);
+  assert.equal(f.context.submit.disabled, true); assert.equal(f.context.apply.disabled, true);
+  assert.equal(f.presentation.isTransitionActive(), true); assert.equal(f.completed(), 0);
+  assert.equal(waiters(f), 0);
+  f.events.get('pagehide')();
+});
+// B2 (D31): the post-arrival refresh() stage is retired (push, no reread): the handlers never call refresh, asserted below.
+for (const kind of ['farm', 'town']) for (const stage of ['post', 'authority', 'availability']) {
   test(`C-1: actual ${kind} handler survives pagehide during ${stage} without changing new travel`, async () => {
     const f = await fixture(); f.presentation.dispose(); f.presentation.open();
-    let release, posts = 0;
+    let release, posts = 0, refreshes = 0;
+    f.context.refresh = () => { refreshes++; };
     const gate = new Promise(resolve => { release = resolve; });
     const result = { reason: 'WORLD_MAP_SUPPLY_QUEUED', command: { commandId: 'supply' } };
     Object.assign(f.context, { submit: f.$('#worldMapConfirmSubmit'), apply: f.$('#apply'),
@@ -210,7 +279,6 @@ for (const kind of ['farm', 'town']) for (const stage of ['post', 'authority', '
       crypto: { randomUUID: () => 'once' },
       api: () => { posts++; return stage === 'post' ? gate : Promise.resolve(result); } });
     if (stage === 'availability') f.context.fetch = () => gate;
-    if (stage === 'refresh') f.context.refresh = () => gate;
     const source = kind === 'farm' ? section('async function selectWorldMap(', 'async function ensureWorldMapTravelPresentation()')
       : section('function selectTownWorldMap(', 'function syncDiscordUi(');
     const start = source.indexOf('submit.onclick = async () => {');
@@ -220,17 +288,19 @@ for (const kind of ['farm', 'town']) for (const stage of ['post', 'authority', '
     if (kind === 'town') vm.runInContext(section('function supplyTravelRefused(', 'function syncDiscordUi('), f.context);
     vm.runInContext(source.slice(start, end), f.context);
     const old = f.context.submit.onclick(); await turn();
-    if (['availability', 'refresh'].includes(stage)) await arrive(f);
+    if (stage === 'availability') await arrive(f);
     f.events.get('pagehide')();
     f.presentation.open(); f.presentation.beginSubmission(); f.accept();
     f.context.submit.disabled = true; f.context.apply.disabled = true;
     f.$('#worldMapNotice').textContent = 'new travel';
+    f.$('#worldMapStatus').textContent = 'new travel status';
     release(stage === 'post' ? result : { ok: true, json: async () => ({}) });
     await old; await turn();
     assert.equal(f.presentation.isTransitionActive(), true); assert.equal(f.completed(), 0);
     assert.equal(f.$('#worldMapNotice').textContent, 'new travel');
+    assert.equal(f.$('#worldMapStatus').textContent, 'new travel status');
     assert.equal(f.context.submit.disabled, true); assert.equal(f.context.apply.disabled, true);
-    assert.equal(waiters(f), 0); assert.equal(posts, 1);
+    assert.equal(waiters(f), 0); assert.equal(posts, 1); assert.equal(refreshes, 0, 'no state reread');
     f.events.get('pagehide')();
   });
 }

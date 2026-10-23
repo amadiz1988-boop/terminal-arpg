@@ -7,7 +7,10 @@ const source = fs.readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.m
 const migration = fs.readFileSync(new URL('../sql-files/upgrades/2026-10-07-web-master-volume.sql', import.meta.url), 'utf8').replaceAll('\r\n','\n').trim();
 assert.ok(source.replaceAll('\r\n','\n').includes('await sql(`'+migration+'`);'), 'startup uses the same bounded instant DDL as the governed migration');
 const app = fs.readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8').replaceAll('\r\n','\n');
-const code = source.slice(source.indexOf('const defaultPreferences ='), source.indexOf('const automationRecoveryFailures ='));
+const start = source.indexOf('const defaultPreferences =');
+const end = source.indexOf('\nfunction safeTarget(', start);
+assert.ok(start > 0 && end > start, 'exact preference section boundaries');
+const code = source.slice(start, end);
 const rows = new Map(), queries = [], cache = new Map();
 const sql = async query => {
   queries.push(query);
@@ -64,10 +67,16 @@ await check('app reload uses account master volume and does not inherit previous
   assert.ok(match);
   const stored = new Map([['ro-audio', JSON.stringify({masterVolume:89, muted:false})]]);
   let account = {masterVolume:0,musicVolume:21};
-  const client = vm.createContext({api:async()=>({preferences:account}), defaultAudio:{masterVolume:100},
+  const scopeStart = app.indexOf('function captureClassicAccountScope(');
+  const scopeEnd = app.indexOf('\nfunction beginClassicAuthIntent(', scopeStart);
+  assert.ok(scopeStart > 0 && scopeEnd > scopeStart);
+  const client = vm.createContext({AbortController, api:async()=>({preferences:account}), defaultAudio:{masterVolume:100},
     window:{}, localStorage:{getItem:k=>stored.get(k), setItem:(k,v)=>stored.set(k,v)}, syncAudioControls(){},unlockAudio(){}});
-  vm.runInContext('let accountPreferences, audioPrefs;'+match[0]+';this.reload=async()=>{await loadAccountAudio();return audioPrefs;};',client);
+  vm.runInContext('let accountPreferences, audioPrefs, stateStreamSession=null; let classicAuthEpoch=0, classicAuthLifetime=new AbortController(); let accountAudioReadSerial=0, audioPreferencesVersion=0;'+app.slice(scopeStart,scopeEnd)+match[0]+';this.reload=async()=>{await loadAccountAudio();return audioPrefs;};this.endScope=()=>classicAuthLifetime.abort();',client);
   assert.equal((await client.reload()).masterVolume,0); account={};
   assert.equal((await client.reload()).masterVolume,100); assert.equal(JSON.parse(stored.get('ro-audio')).masterVolume,100);
+  account={masterVolume:77}; client.endScope();
+  assert.equal((await client.reload()).masterVolume,100, 'retired account scope cannot overwrite audio');
+  assert.equal(JSON.parse(stored.get('ro-audio')).masterVolume,100);
 });
 console.log(JSON.stringify({result:'PASS',firstBrokenLayer:null,scope:'SOURCE_AND_ISOLATED_SQL_ADAPTER_ONLY',checks,queryCount:queries.length}));
