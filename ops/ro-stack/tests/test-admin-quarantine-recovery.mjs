@@ -14,6 +14,8 @@ import { createAdminTestFixtureContext } from '../cr-supply-config-test.mjs';
 import { createAdminTokenGate } from '../web-auth-throttle.mjs';
 import { normalizeSupportActor } from '../support-session.mjs';
 import { directLoopbackRequest } from '../dashboard-query-monitor.mjs';
+import { ACCESS_EDGE, createAdminAuth } from '../admin-access-auth.mjs';
+import { localAdminPlayerActor } from '../local-admin-player-session.mjs';
 
 const actor = { actorAdminId: 'CLOUDFLARE_ACCESS_EDGE', authMethod: 'CLOUDFLARE_ACCESS_EDGE' };
 const quarantined = '2000021\t7\tSERVER_AGENT\tQUARANTINED\tQUARANTINED\t1\t0\t0\tprontera\t100\tPERSISTENT_IDLE\t\t\tlast_error\t0\t0\t7\t0';
@@ -242,19 +244,22 @@ test('Dashboard recovery route and Fleet action preserve the Access host boundar
   const contextFor = runInNewContext(
     dashboard.slice(hostStart, hostEnd) + dashboard.slice(loopbackStart, loopbackEnd) +
       dashboard.slice(actorStart, actorEnd) +
-      '\nconst adminTestFixtureTransportContext = createAdminTestFixtureContext({ adminActorFromRequest, loopbackRequest, isAdminSurfaceHost });\n' +
+      '\nconst adminTestFixtureTransportContext = createAdminTestFixtureContext({ adminActorFromRequest, loopbackRequest,\n' +
+      '  isAdminSurfaceHost: accessVerifiedRequest });\n' +
       dashboard.slice(contextStart, contextEnd) +
       '\nadminRecoveryTransportContext',
     { process: { env: { RO_ADMIN_HOSTS: 'admin.g8land.com',
       RO_LOCAL_ADMIN_ACTOR_ID: 'developer-admin', RO_LOCAL_ADMIN_TOKEN: 'fixture-token' } },
     normalizeSupportActor, createAdminTestFixtureContext, directLoopbackRequest, adminTokenGate: createAdminTokenGate(),
+    ACCESS_EDGE, adminAuth: createAdminAuth({ localActor: (request) => localAdminPlayerActor(request,
+      normalizeSupportActor('developer-admin'), 'fixture-token', request.socket.remoteAddress) }),
     clientAddress: (request) => request.socket.remoteAddress },
   );
   const request = (host, token = null, address = '127.0.0.1') => ({
     headers: { host, ...(token ? { 'x-ro-local-admin-token': token } : {}) },
     socket: { remoteAddress: address },
   });
-  assert.equal(contextFor(request('admin.g8land.com'))?.actorAdminId, 'CLOUDFLARE_ACCESS_EDGE');
+  assert.equal(contextFor(request('admin.g8land.com')), null);
   assert.equal(contextFor(request('play.g8land.com')), null);
   assert.equal(contextFor(request('localhost:8788')), null);
   assert.equal(contextFor(request('localhost:8788', 'fixture-token'))?.authMethod, 'LOCAL_ADMIN_TOKEN');
