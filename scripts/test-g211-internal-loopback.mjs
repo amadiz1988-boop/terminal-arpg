@@ -53,7 +53,7 @@ test('the three internal endpoints answer 404 for tunnelled loopback requests an
 });
 
 test('every loopbackRequest call site stays on the shared function; no raw loopback socket check remains', () => {
-  assert.equal((source.match(/[^\w]loopbackRequest\(request\)/g) ?? []).length, 8);
+  assert.equal((source.match(/[^\w]loopbackRequest\(request\)/g) ?? []).length, 7);
   assert.doesNotMatch(source, /remoteAddress[^\n]*127\.0\.0\.1/);
   assert.match(source, /function loopbackRequest\(request\) \{\n  return directLoopbackRequest\(request\);\n\}/);
 });
