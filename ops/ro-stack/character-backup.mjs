@@ -24,6 +24,7 @@ const CHAR_COLUMNS = {
   web_support_session_action_events: ['effective_char_id'],
 };
 const EXCLUDED_CHAR = new Set(('guild guild_member guild_expulsion guild_storage_log buyingstores vendings merchant_configs char_configs character_meta_audit web_admin_quarantine_recovery_events web_voice_messages g8l_boundary_intent web_auction_player web_auction_watch web_auction_text_request').split(' '));
+const VALUE_TABLES = new Set(('inventory cart_inventory storage vip_storage guild_storage mail_attachments auction g8l_auction_listing g8l_mail_attachment g8l_auction_item_hold').split(' '));
 const RELATIONS = ['party_id', 'guild_id', 'clan_id', 'partner_id', 'father', 'mother', 'child'];
 const fail = code => { throw new Error(code); };
 const enc = value => Buffer.from(String(value)).toString('hex').toUpperCase();
@@ -120,6 +121,10 @@ export function scopes(catalog, data, charId, accountId, includeAccount = false)
     if ('account_id' in r && r.account_id !== aid && !(name === 'pet' && r.account_id === enc(0))) fail('SCOPE_ACCOUNT');
   return plan;
 }
+function attachedMail(data) {
+  return Object.fromEntries([['mail', 'id', 'mail_attachments', 'id'], ['g8l_mail', 'mail_id', 'g8l_mail_attachment', 'mail_id']].map(([name, key, child, foreign]) =>
+    [name, (data[name] ?? []).filter(r => (r.zeny && text(r.zeny) !== '0') || (data[child] ?? []).some(c => c[foreign] === r[key])).map(r => r[key]).sort()]));
+}
 function snapshot(catalog, rows, target, charId, accountId, includeAccount, guards) {
   return { format: 'offline-character-rows-v3', target, charId, accountId, includeAccount,
     schemaVersion: sha(json(catalog)), catalog, rows, tables: statistics(rows), guards };
@@ -197,9 +202,14 @@ export async function runCharacterBackup(options) {
     if (!equal(saved.tables, statistics(saved.rows))) fail('TABLE_HASH_MISMATCH');
     if (RELATIONS.some(key => saved.rows.char[0][key] !== currentChar[key])) fail('RELATION_CHANGED');
     if (!includeAccount && !equal(saved.guards?.storage, guards.storage)) fail('STORAGE_CHANGED');
+    if (!equal(attachedMail(saved.rows), attachedMail(data))) fail('MAIL_ATTACHMENTS_CHANGED');
     // Only CURRENT owned indirect IDs may be deleted. Old IDs now owned by another character
     // are left alone; INSERT constraints detect collisions and roll back the entire transaction.
     const plan = scopes(catalog, data, charId, accountId, includeAccount);
+    const uniqueIds = [...new Set(Object.values(saved.rows).flatMap(rows => rows.map(r => r.unique_id)).filter(id => id && text(id) !== '0'))];
+    const locations = await db.findUnique(catalog, uniqueIds);
+    for (const [name, rows] of Object.entries(locations))
+      if (rows.some(r => !selected(r, plan[name]))) fail('VALUE_MOVED_OUTSIDE_SCOPE');
     const preimageSha256 = await durable(options.preimage, current);
     await db.replace(plan, saved.rows);
     const after = await db.readScope(catalog, charId, accountId, includeAccount);
@@ -285,6 +295,19 @@ export function mysqlAdapter(connection) {
       Object.assign(data, await adapter.scan(catalog, children, true));
       validateRows(catalog, data);
       scopes(catalog, data, charId, accountId, includeAccount);
+      return data;
+    },
+    async findUnique(catalog, ids) {
+      if (!ids.length) return {};
+      const data = {};
+      for (const t of catalog.tables.filter(t => VALUE_TABLES.has(t.name) && has(t, 'unique_id'))) {
+        if (t.engine !== 'InnoDB') fail('TRANSACTIONAL_ENGINE_REQUIRED');
+        const predicate = where([{ unique_id: ids }]);
+        // Read-only external evidence: source DDL lacks unique_id indexes. Never lock a full scan.
+        const rows = await query(`SELECT ${t.columns.map(c => `HEX(CAST(${ident(c.name)} AS BINARY))`).join(',')} FROM ${ident(t.name)} WHERE ${predicate.sql} LIMIT 20001`, predicate.args);
+        if (rows.length > 20000 || Buffer.byteLength(json(rows)) > MAX_BYTES) fail('SCOPE_LIMIT');
+        data[t.name] = rows.map(r => Object.fromEntries(t.columns.map((c, i) => [c.name, r[i]])));
+      }
       return data;
     },
     async replace(plan, rows) {
