@@ -12,7 +12,6 @@ import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } fro
 import { dashboardAssetUrl, dashboardModuleScriptUrl } from './lib/dashboard-asset-version-test.mjs';
 import { createTeleportRequestDedupe, manualTravelIntent, teleportRequestId, teleportStepCommandId }
   from '../ops/ro-stack/persistent-agent/teleport-request-dedupe.mjs';
-
 const stack = resolve(process.env.G197_STACK_ROOT ?? join(import.meta.dirname, '../ops/ro-stack'));
 const { buildPlayerWorldMapProjection } = await import(pathToFileURL(join(stack, 'persistent-agent/player-world-map-projection.mjs')));
 const { worldMapTeleportDecision, worldMapTeleportCost } = await import(pathToFileURL(join(stack, 'persistent-agent/world-map-teleport-policy.mjs')));
@@ -31,7 +30,6 @@ const queue = between('const teleportRequests = createTeleportRequestDedupe();',
 const route = between("    if (url.pathname === '/api/world-map-teleport' && request.method === 'POST') {",
   "    if (url.pathname === '/api/saved-town'");
 class HttpError extends Error { constructor(statusCode, message) { super(message); this.statusCode = statusCode; } }
-
 async function post({ mode = 'PERSISTENT_IDLE', phase = 'IDLE', currentMap = 'prontera', mapId = 'g8l_hub', expose = false } = {}) {
   const commands = [], commandRows = new Map(), account = { accountId: 1, characterId: 2 };
   let marker = null, revision = 7, waits = 0;
@@ -78,7 +76,6 @@ async function post({ mode = 'PERSISTENT_IDLE', phase = 'IDLE', currentMap = 'pr
     return { ...await handler({ method: 'POST' }, {}, { pathname: '/api/world-map-teleport' }, account), commands };
   } catch (error) { return { statusCode: error.statusCode, body: { error: error.message }, commands }; }
 }
-
 // Run the actual POST before assertions so the old missing-row regression records its 409.
 const idle = await post();
 console.log(JSON.stringify({ endpoint: '/api/world-map-teleport', mapId: 'g8l_hub',
