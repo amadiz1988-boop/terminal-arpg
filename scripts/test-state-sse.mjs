@@ -163,19 +163,20 @@ test('M1: wake bursts are coalesced to one load per viewer per interval (trailin
 
 test('M1: concurrent explicit result loads are capped globally', async () => {
   let active = 0, peak = 0, done = 0;
+  const allDone = Promise.withResolvers(); // 10/23 D31: wait for completion, not wall clock (PR321 gate 9 !== 10 under CPU load)
   const broker = new StateSseBroker({ relay: nativeTestRelay(),
     minimumLoadIntervalMs: 0, maximumConcurrentWakeLoads: 3, maximumViewersPerAccount: 99, refreshMs: 60_000, heartbeatMs: 60_000,
     loadState: async (viewer) => {
       active += 1; peak = Math.max(peak, active);
       await sleep(40);
       active -= 1; done += 1;
+      if (done === 10) allDone.resolve();
       return { status: 200, body: { character: { charId: viewer.characterId } } };
     },
   });
   for (let i = 0; i < 10; i += 1) { sub(broker, i + 1, i); wakeForAction(broker, i + 1); }
-  await sleep(100);
+  await allDone.promise;
   assert.ok(peak <= 3, `peak ${peak}`);
-  await sleep(500);
   assert.equal(done, 10, 'deferred viewers still get loaded');
   for (const viewer of [...broker.viewers]) broker.close(viewer);
 });

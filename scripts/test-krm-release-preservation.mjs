@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {dashboardAssetUrl} from './lib/dashboard-asset-version-test.mjs';
 import {readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {runInNewContext} from 'node:vm';
@@ -58,5 +59,5 @@ test('all three panels coexist with baseline scripts and separate service styles
   assert.equal(html.match(new RegExp(`id="${service}"`,'g')).length,1);
   assert.ok(html.includes(`/${service}-ui.mjs`));assert.ok(html.includes(`/${service}-ui.css`));
  }
- for(const asset of ['minimap-presence.js?v=ui5-1','app.js?v=r108-m1-full-superset','ui-theme.js?v=ui-theme-v1'])assert.ok(html.includes(asset));
+ for(const asset of ['minimap-presence.js','app.js','ui-theme.js'])assert.ok(html.includes(dashboardAssetUrl(asset)+'"'));
 });
