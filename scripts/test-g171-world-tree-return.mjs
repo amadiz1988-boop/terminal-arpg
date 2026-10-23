@@ -22,7 +22,7 @@ test('gacha pages load versioned app.js, styles and gacha-client.mjs', () => {
     const html = read('ops/ro-stack/dashboard/poc/gacha-v1/' + p);
     assert.equal(dashboardModuleScriptUrl(html, 'poc/gacha-v1/app.js', `/poc/gacha-v1/${p}`), dashboardAssetUrl('poc/gacha-v1/app.js')); assert.ok(html.includes(`href="${dashboardAssetUrl('poc/gacha-v1/styles.css').replace('/poc/gacha-v1/', '')}"`));
   }
-  assert.match(read('ops/ro-stack/dashboard/poc/gacha-v1/app.js'), /from '\.\/gacha-client\.mjs\?v=g211-w2-fix3'/);
+  assert.match(read('ops/ro-stack/dashboard/poc/gacha-v1/app.js'), /from '\.\/gacha-client\.mjs\?v=g211-gacha-push'/);
 });
 test('gacha reveal reuses card synthesis sound and light-orb effects', () => {
   const app = read('ops/ro-stack/dashboard/poc/gacha-v1/app.js');

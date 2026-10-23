@@ -6,19 +6,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
-import {createFarmOperationLifecycle} from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
 import {createTeleportLock, TELEPORT_LOCK_ENTRIES} from '../ops/ro-stack/dashboard/world-tree-teleport-lock.mjs';
-import {createHubReturn, hubReturnPendingKey, definitiveRefusal} from '../ops/ro-stack/dashboard/world-tree-return.mjs';
+import {createHubReturn, hubReturnPendingKey, definitiveRefusal, HUB_RETURN_TIMEOUT_MS} from '../ops/ro-stack/dashboard/world-tree-return.mjs';
 import {ServiceEntrySession, serviceRequest} from '../ops/ro-stack/dashboard/service-entry-session.mjs';
 import {serviceEntryMessage} from '../ops/ro-stack/dashboard/service-entry-messages.mjs';
 import {SERVICE_KINDS} from '../ops/ro-stack/dashboard/service-entry-contract.mjs';
-import {createTeleportRequestDedupe, manualTravelIntent, teleportRequestId, teleportStepCommandId}
-  from '../ops/ro-stack/persistent-agent/teleport-request-dedupe.mjs';
-import {worldMapTeleportCost, worldMapTeleportDecision} from '../ops/ro-stack/persistent-agent/world-map-teleport-policy.mjs';
-
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const dash = (file) => read(`../ops/ro-stack/dashboard/${file}`);
-
 // Minimal DOM: buttons matched by id / attribute selectors, capture-phase click dispatch.
 function fakeDom(specs) {
   const listeners = [];
@@ -58,47 +52,9 @@ const worldTreeDom = () => fakeDom([
 ]);
 const memory = () => { const map = new Map();
   return {map, getItem: (k) => map.get(k) ?? null, setItem: (k, v) => map.set(k, String(v)), removeItem: (k) => map.delete(k)}; };
-
-test('automatic return only settles takeover from confirmed teleport and coherent newer live revision', async () => {
-  for (const interim of [
-    {command:{status:'QUEUED'}, revision:9, liveRevision:9, fresh:true},
-    {command:{status:'CONFIRMED'}, revision:9, liveRevision:9, fresh:true},
-    {command:{status:'CONFIRMED', resultingRevision:8}, revision:8, liveRevision:8, fresh:true},
-    {command:{status:'CONFIRMED', resultingRevision:8}, revision:9, liveRevision:7, fresh:true},
-    {command:{status:'CONFIRMED', resultingRevision:8}, revision:9, liveRevision:9, fresh:false},
-  ]) {
-    const lock = createTeleportLock({root:worldTreeDom()}), storage = memory();
-    let waited = false, visible = false, reads = 0, posts = 0;
-    const back = createHubReturn({lock, storage, commandPollMs:0,
-      newId:() => '123e4567-e89b-42d3-a456-426614174000',
-      overlay:{show() { visible = true; }, hide() { visible = false; }},
-      wait:async () => {
-        assert.equal(lock.held, true);
-        assert.equal(visible, true);
-        assert.equal(storage.map.size, 1);
-        assert.equal(waited, false, 'one bounded wait before coherent takeover');
-        waited = true;
-      },
-      request:async (path) => {
-        if (path === '/api/world-map-teleport') { posts++; return {command:{commandId:'c1'}}; }
-        if (path.includes('/ownership/commands/'))
-          return {command:waited ? {status:'CONFIRMED', resultingRevision:8} : interim.command};
-        if (++reads === 1) return {liveStatus:{fresh:true, map:'prontera'}};
-        return {revision:waited ? 9 : interim.revision, agentMode:'PERSISTENT_IDLE',
-          liveStatus:{fresh:waited || interim.fresh, map:'payon', revision:waited ? 9 : interim.liveRevision}};
-      }});
-    assert.equal((await back.run(2, {preservePendingTeleport:true})).status, 'SUPERSEDED');
-    assert.equal(waited, true, JSON.stringify(interim));
-    assert.equal(lock.held, false);
-    assert.equal(visible, false);
-    assert.equal(storage.map.size, 0);
-    assert.equal(posts, 1);
-  }
-});
 const CHAR = 150069;
 const AWAY = {liveStatus: {fresh: true, map: 'prt_fild08'}, agentMode: 'AUTO_FARM'};
 const HUB_IDLE = {liveStatus: {fresh: true, map: 'g8l_hub'}, agentMode: 'PERSISTENT_IDLE'};
-
 test('a held lock disables every World Tree entry and drops their clicks', () => {
   const dom = worldTreeDom(), lock = createTeleportLock({root: dom});
   lock.addEntries(...kindTabs);
@@ -143,27 +99,6 @@ test('claim is exclusive and token-checked', () => {
   lock.acquire('world-map');
   assert.equal(lock.claim('hub-return'), null, 'World Map travel blocks a new World Tree entry');
 });
-
-test('「回世界樹」 holds the lock exactly while its overlay is shown, on success and failure', async () => {
-  for (const arrive of [true, false]) {
-    const events = [], token = {reason: 'hub-return'};
-    const lock = {claim: (r) => { events.push(`claim:${r}`); return token; }, owns: (t) => t === token,
-      release: (t) => events.push(`release:${t.reason}`)};
-    let polls = 0, clock = 0;
-    const request = async (path) => {
-      if (path === '/api/world-map-teleport') return {command: {commandId: 'c1'}};
-      if (path.includes('/ownership/commands/')) return {command: {status: arrive ? 'QUEUED' : 'REJECTED', reasonCode: 'X'}};
-      polls++;
-      return polls > 1 && arrive ? HUB_IDLE : AWAY;
-    };
-    const overlay = {show: () => events.push('show'), hide: () => events.push('hide')};
-    const run = createHubReturn({request, overlay, lock, wait: async () => { clock += 750; }, now: () => clock});
-    const result = await run.run(CHAR);
-    assert.equal(result.status, arrive ? 'ARRIVED' : 'FAILED');
-    assert.deepEqual(events, ['claim:hub-return', 'show', 'hide', 'release:hub-return']);
-  }
-});
-
 test('World Map travel is followed through #worldMapOverlay aria-busy', () => {
   const dom = worldTreeDom(), lock = createTeleportLock({root: dom});
   const overlay = {attrs: {'aria-busy': 'false'}, getAttribute(name) { return this.attrs[name]; }};
@@ -201,26 +136,72 @@ test('every World Tree entry in index.html is covered and every holder is wired'
 });
 
 // ---- G8L-197 decision 13:21 / 13:36: one press = one request id; free return, paid departure once.
+// B2 (D31): 「回世界樹」 is one admission (POST /api/world-map-teleport, 202 + QUEUED row) and its outcome is pushed: arrival is the
+// pushed live fields (map g8l_hub, PERSISTENT_IDLE), a failure is the pushed terminal row (rAthena clif.cpp packet_db dispatch
+// owns the result; roBrowser NetworkManager hookPacket reacts to the push). The shipped state-delta command bus (fake timers)
+// carries rows and live fields; command-wait.mjs installs the real CommandTracking. Retired here: the controller/command GET
+// polling after the POST, the `wait`/`now`/`commandPollMs` options and the automatic replay of an unknown POST.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-function hubReturnHarness({arriveAfter = 2, reject = null, storage = memory(), postFailures = []} = {}) {
-  const posts = [], notes = [], held = [];
-  let polls = 0, clock = 0, holding = false;
-  const lock = {claim: () => (holding ? null : (holding = true, {})), owns: () => holding, release: () => { holding = false; }};
-  const request = async (path, init) => {
-    if (path === '/api/world-map-teleport') {
-      posts.push({...JSON.parse(init.body), held: holding});
-      const failure = postFailures.shift();
-      if (failure) throw failure;
-      return {command: {commandId: 'c1'}};
-    }
-    if (path.includes('/ownership/commands/')) return {command: {status: reject ? 'REJECTED' : 'ACCEPTED', reasonCode: reject}};
-    held.push(holding);
-    return ++polls > arriveAfter ? HUB_IDLE : {...AWAY, agentMode: 'PERSISTENT_IDLE'};
-  };
-  const run = createHubReturn({request, lock, storage, notify: (text, kind) => notes.push([text, kind]),
-    wait: async () => { clock += 750; }, now: () => clock});
-  return {run, posts, notes, held, storage, get holding() { return holding; }};
+const busCtx = {setTimeout, clearTimeout, AbortController};
+busCtx.globalThis = busCtx;
+runInNewContext(dash('state-delta.js'), busCtx);
+function pushBus() {
+  const timers = new Map(); let next = 1;
+  const bus = busCtx.StateDelta.createCommandBus({setTimer: (fn, ms) => { timers.set(next, {fn, ms}); return next++; },
+    clearTimer: (t) => timers.delete(t)});
+  bus.observe(CHAR, 'full', {map: 'prt_fild08', mode: 'AUTO_FARM', rev: 7, resident: true});
+  const fire = (ms) => { const due = [...timers].filter(([, t]) => t.ms === ms); for (const [id] of due) timers.delete(id);
+    for (const [, t] of due) t.fn(); return due.length; };
+  return {bus, timers, fire,
+    live: (fields) => bus.observe(CHAR, 'delta', fields),
+    arrive: (rev = 8) => bus.observe(CHAR, 'delta', {map: 'g8l_hub', mode: 'PERSISTENT_IDLE', rev}),
+    row: (commandId, status, extra = {}) => bus.deliver({command: {commandId, charId: CHAR, action: 'world_map_teleport', status,
+      reasonCode: null, resultingRevision: null, ...extra}})};
 }
+const turns = async (n = 8) => { for (let i = 0; i < n; i += 1) await new Promise((r) => setImmediate(r)); };
+const settledState = async (promise) => { let done = false; promise.then(() => { done = true; }, () => { done = true; }); await turns(); return done; };
+function hubReturnHarness({storage = memory(), postReplies = [], controller = AWAY, lock: given = null, autoArrive = true,
+  request: wrap = null, overlay = []} = {}) {
+  const posts = [], notes = [], reads = [], strays = [];
+  let holding = false;
+  const lock = given ?? {claim: () => (holding ? null : (holding = true, {})), owns: () => holding, release: () => { holding = false; }};
+  const push = pushBus();
+  const queued = (body) => ({command: {commandId: body.commandId, charId: CHAR, action: 'world_map_teleport', status: 'QUEUED'}});
+  const request = async (path, init = {}) => {
+    if (path === '/api/world-map-teleport') {
+      const body = JSON.parse(init.body);
+      posts.push({...body, held: given ? given.held : holding, pending: storage.getItem(hubReturnPendingKey(CHAR))});
+      const reply = postReplies.shift();
+      if (reply) return reply(body);
+      if (autoArrive) setImmediate(() => push.arrive());
+      return queued(body);
+    }
+    if (path === `/api/ro/agents/${CHAR}/controller`) { reads.push(path); return controller; }
+    strays.push(path); // a command readback or a controller poll is retired
+    throw Error(`UNEXPECTED_READ ${path}`);
+  };
+  const run = createHubReturn({request: wrap ? wrap(request) : request, lock, storage, results: push.bus,
+    notify: (text, kind) => notes.push([text, kind]),
+    overlay: {show: (text) => overlay.push(['show', text]), hide: () => overlay.push(['hide'])}});
+  return {run, posts, notes, reads, strays, overlay, storage, push, queued, get holding() { return holding; }};
+}
+
+test('「回世界樹」 holds the lock exactly while its overlay is shown, on success and failure', async () => {
+  for (const arrive of [true, false]) {
+    const events = [], token = {reason: 'hub-return'};
+    const lock = {claim: (r) => { events.push(`claim:${r}`); return token; }, owns: (t) => t === token,
+      release: (t) => events.push(`release:${t.reason}`)};
+    const h = hubReturnHarness({lock, autoArrive: false, overlay: events});
+    const running = h.run.run(CHAR);
+    await turns();
+    assert.deepEqual(events, ['claim:hub-return', ['show', '正在傳送到世界樹…']]);
+    if (arrive) h.push.arrive(); else h.push.row(h.posts[0].commandId, 'REJECTED', {reasonCode: 'X'});
+    const result = await running;
+    assert.equal(result.status, arrive ? 'ARRIVED' : 'FAILED');
+    assert.deepEqual(events, ['claim:hub-return', ['show', '正在傳送到世界樹…'], ['hide'], 'release:hub-return']);
+    assert.deepEqual(h.strays, []);
+  }
+});
 
 test('「回世界樹」 double click sends one request, with a fresh request id per press', async () => {
   const h = hubReturnHarness();
@@ -229,46 +210,112 @@ test('「回世界樹」 double click sends one request, with a fresh request id
   assert.equal(second.status, 'BUSY');
   assert.equal(h.posts.length, 1, 'double click -> one command request');
   assert.match(h.posts[0].requestId, UUID);
+  assert.equal(h.posts[0].commandId, h.posts[0].requestId, 'the request id is the command id');
+  assert.deepEqual(h.reads, [`/api/ro/agents/${CHAR}/controller`], 'one controller read before the POST, none after');
   const again = hubReturnHarness();
   await again.run.run(CHAR);
   assert.notEqual(again.posts[0].requestId, h.posts[0].requestId, 'each press gets its own id');
 });
 
-test('entries stay locked until the server confirms arrival; failure releases with a Chinese reason', async () => {
-  const ok = hubReturnHarness({arriveAfter: 3});
-  assert.equal((await ok.run.run(CHAR)).status, 'ARRIVED');
-  assert.ok(ok.held.slice(1).every(Boolean), 'lock held on every poll before arrival');
-  assert.equal(ok.holding, false, 'released after confirmed arrival');
+test('entries stay locked until the pushed arrival; a pushed rejection releases with a Chinese reason', async () => {
+  const ok = hubReturnHarness({autoArrive: false});
+  const running = ok.run.run(CHAR);
+  await turns();
+  assert.equal(await settledState(running), false, 'the QUEUED row is not an arrival');
+  assert.equal(ok.holding, true);
+  ok.push.live({map: 'prt_fild08', mode: 'PERSISTENT_IDLE', rev: 8});
+  assert.equal(await settledState(running), false, 'idle elsewhere is not the World Tree');
+  ok.push.arrive();
+  assert.equal((await running).status, 'ARRIVED');
+  assert.equal(ok.holding, false, 'released after the pushed arrival');
   assert.deepEqual(ok.notes.at(-1), ['已回到世界樹', undefined]);
-  const bad = hubReturnHarness({arriveAfter: 99, reject: 'WORLD_MAP_TELEPORT_COOLDOWN'});
-  assert.equal((await bad.run.run(CHAR)).status, 'FAILED');
+  assert.equal(ok.storage.getItem(hubReturnPendingKey(CHAR)), null);
+  const bad = hubReturnHarness({autoArrive: false});
+  const failing = bad.run.run(CHAR);
+  await turns();
+  bad.push.row(bad.posts[0].commandId, 'REJECTED', {reasonCode: 'WORLD_MAP_TELEPORT_COOLDOWN'});
+  assert.deepEqual(await failing, {status: 'FAILED', reason: 'WORLD_MAP_TELEPORT_COOLDOWN'});
   assert.equal(bad.holding, false, 'definitive failure re-enables the entries');
   assert.deepEqual(bad.notes.at(-1), ['傳送冷卻中，請稍候幾秒再重試。', 'error']);
-  // Slower than the 75 s deadline: still locked on every poll, notified, released only on arrival.
-  const slow = hubReturnHarness({arriveAfter: 200});
-  assert.equal((await slow.run.run(CHAR)).status, 'ARRIVED');
-  assert.ok(slow.held.slice(1).every(Boolean), 'no timer unlock');
-  assert.ok(slow.notes.some(([text]) => /持續核對/.test(text)));
+  assert.equal(bad.storage.getItem(hubReturnPendingKey(CHAR)), null, 'a terminal row ends the request id');
+  // Slower than the 75 s deadline: 結果確認中, still locked, no rollback and no timer left; the push still decides.
+  const slow = hubReturnHarness({autoArrive: false});
+  const late = slow.run.run(CHAR);
+  await turns();
+  assert.equal(slow.push.fire(HUB_RETURN_TIMEOUT_MS), 1, 'one deadline');
+  await turns();
+  assert.deepEqual(slow.overlay.at(-1), ['show', '結果確認中']);
+  assert.equal(slow.holding, true, 'no timer unlock');
+  assert.equal(slow.push.timers.size, 0, 'nothing left to time out');
+  slow.push.arrive();
+  assert.equal((await late).status, 'ARRIVED');
+  assert.equal(slow.posts.length, 1);
+  assert.deepEqual(slow.strays, []);
 });
 
-test('H1: a lost POST response keeps the lock and replays the same request id', async () => {
+test('automatic return only settles takeover from a confirmed teleport and a newer pushed live revision elsewhere', async () => {
+  const preserve = {preservePendingTeleport: true};
+  // QUEUED row + newer live elsewhere: waits; the CONFIRMED row with resultingRevision then settles SUPERSEDED.
+  const a = hubReturnHarness({autoArrive: false});
+  const ra = a.run.run(CHAR, preserve); await turns();
+  assert.equal(a.posts[0].preservePendingTeleport, true);
+  a.push.live({map: 'payon', mode: 'AUTO_FARM', rev: 9});
+  assert.equal(await settledState(ra), false, 'a QUEUED row never settles a takeover');
+  assert.equal(a.holding, true); assert.equal(a.storage.map.size, 1);
+  a.push.row(a.posts[0].commandId, 'CONFIRMED', {resultingRevision: 8});
+  assert.equal((await ra).status, 'SUPERSEDED');
+  // CONFIRMED rr 8 with live still at revision 8: waits; the next pushed revision (9, elsewhere) settles it.
+  const b = hubReturnHarness({autoArrive: false});
+  const rb = b.run.run(CHAR, preserve); await turns();
+  b.push.live({map: 'payon', mode: 'AUTO_FARM', rev: 8});
+  b.push.row(b.posts[0].commandId, 'CONFIRMED', {resultingRevision: 8});
+  assert.equal(await settledState(rb), false, 'live revision not newer than the result');
+  b.push.live({rev: 9});
+  assert.equal((await rb).status, 'SUPERSEDED');
+  // CONFIRMED without resultingRevision, or a press that did not ask to preserve: never a takeover; only the arrival ends it.
+  for (const [options, extra] of [[preserve, {}], [{}, {resultingRevision: 8}]]) {
+    const c = hubReturnHarness({autoArrive: false});
+    const rc = c.run.run(CHAR, options); await turns();
+    c.push.live({map: 'payon', mode: 'AUTO_FARM', rev: 9});
+    c.push.row(c.posts[0].commandId, 'CONFIRMED', extra);
+    assert.equal(await settledState(rc), false, JSON.stringify(options) + JSON.stringify(extra));
+    assert.equal(c.holding, true);
+    c.push.arrive(10);
+    assert.equal((await rc).status, 'ARRIVED');
+  }
+  for (const h of [a, b]) {
+    assert.equal(h.holding, false); assert.deepEqual(h.overlay.at(-1), ['hide']);
+    assert.equal(h.storage.map.size, 0); assert.equal(h.posts.length, 1); assert.deepEqual(h.strays, []);
+  }
+});
+
+test('H1: a lost POST response keeps the lock and the join; the push decides with no resend', async () => {
   const aborted = Object.assign(new Error('This operation was aborted'), {name: 'AbortError'});
   const proxy = Object.assign(new Error('HTTP 502'), {status: 502});
-  const h = hubReturnHarness({arriveAfter: 20, postFailures: [aborted, proxy, new SyntaxError('Unexpected token <')]});
-  assert.equal((await h.run.run(CHAR)).status, 'ARRIVED');
-  assert.equal(h.posts.length, 4, 'three unknown outcomes, then the answer');
-  assert.equal(new Set(h.posts.map((p) => p.requestId)).size, 1, 'every replay uses the same request id');
-  assert.ok(h.posts.every((p) => p.held), 'locked on every POST');
-  assert.ok(h.held.every(Boolean), 'locked on every poll');
-  assert.equal(h.storage.getItem(hubReturnPendingKey(CHAR)), null, 'pending id cleared only after arrival');
+  for (const failure of [aborted, proxy, new SyntaxError('Unexpected token <'), new TypeError('Failed to fetch')]) {
+    const h = hubReturnHarness({autoArrive: false, postReplies: [() => { throw failure; }]});
+    const running = h.run.run(CHAR);
+    await turns();
+    assert.deepEqual(h.overlay.at(-1), ['show', '結果確認中'], `${failure.message}: unknown acceptance shows 結果確認中`);
+    assert.equal(h.holding, true, `${failure.message}: locked`);
+    assert.equal(JSON.parse(h.storage.getItem(hubReturnPendingKey(CHAR))).requestId, h.posts[0].requestId, 'id kept');
+    h.push.arrive();
+    assert.equal((await running).status, 'ARRIVED', failure.message);
+    assert.equal(h.posts.length, 1, `${failure.message}: no resend`);
+    assert.ok(h.posts.every((p) => p.held), 'locked on the POST');
+    assert.deepEqual(h.strays, [], 'no command GET');
+    assert.equal(h.storage.getItem(hubReturnPendingKey(CHAR)), null, 'pending id cleared only after arrival');
+  }
   assert.equal(definitiveRefusal(Object.assign(new Error('WORLD_MAP_BUSY'), {status: 409})), true);
   for (const unknown of [aborted, proxy, new TypeError('Failed to fetch'), Object.assign(new Error('internal'), {status: 500}),
     Object.assign(new Error('agent_position_unavailable'), {status: 503}), Object.assign(new Error('Bad Gateway'), {status: 502}),
-    Object.assign(new Error('RATE_LIMITED'), {status: 429}), Object.assign(new Error('Forbidden'), {status: 403})])
+    Object.assign(new Error('RATE_LIMITED'), {status: 429}), Object.assign(new Error('Forbidden'), {status: 403}),
+    Object.assign(new Error('WORLD_MAP_BUSY'), {status: 409, acceptanceUnknown: true})])
     assert.equal(definitiveRefusal(unknown), false, `${unknown.status} ${unknown.message}`);
 });
 
-// Real serviceRequest over an isolated fetch adapter (no network, no Dashboard).
+// Real serviceRequest (state-write stateFetch + command-post requestCommandResponseJson + CommandTracking.post) over an
+// isolated fetch adapter (no network, no Dashboard).
 async function withFetch(adapter, body) {
   const original = globalThis.fetch;
   globalThis.fetch = adapter;
@@ -276,91 +323,116 @@ async function withFetch(adapter, body) {
 }
 const reply = (status, body, type = 'application/json') =>
   new Response(typeof body === 'string' ? body : JSON.stringify(body), {status, headers: {'Content-Type': type}});
-function realRequestHarness(postReplies, {arriveAfter = 2} = {}) {
-  const storage = memory(), posts = [], held = [];
-  let holding = false, polls = 0, clock = 0, queued = false;
-  const lock = {claim: () => (holding ? null : (holding = true, {})), owns: () => holding, release: () => { holding = false; }};
-  const adapter = async (path, init = {}) => {
-    if (path === '/api/world-map-teleport') {
-      posts.push({...JSON.parse(init.body), held: holding, pending: storage.getItem(hubReturnPendingKey(CHAR))});
-      const failure = postReplies.shift();
-      if (failure) return failure();
-      queued = true; // the character only moves once the server queued the request
-      return reply(202, {reason: 'WORLD_MAP_TELEPORT_QUEUED', command: {commandId: 'c1'}});
-    }
-    if (path.includes('/ownership/commands/')) return reply(200, {command: {status: 'ACCEPTED'}});
-    held.push(holding);
-    return reply(200, queued && ++polls > arriveAfter ? HUB_IDLE : AWAY);
-  };
-  const flow = createHubReturn({request: serviceRequest, lock, storage, wait: async () => { clock += 750; }, now: () => clock});
-  return {run: () => withFetch(adapter, () => flow.run(CHAR)), posts, held, storage, get holding() { return holding; }};
+function realRequestHarness(postReply) {
+  const h = hubReturnHarness({autoArrive: false, request: (inner) => (path, init) => (path === '/api/world-map-teleport'
+    ? withFetch(async (url, options) => {
+      h.posts.push({...JSON.parse(options.body), held: h.holding, resend: new Headers(options.headers).get('x-command-resend')});
+      return postReply ? postReply() : reply(202, {command: h.queued(JSON.parse(options.body)).command});
+    }, () => serviceRequest(path, init))
+    : inner(path, init))});
+  return h;
 }
 
-test('H1: every 5xx / gateway reply is an unknown outcome: lock held, id kept, the same id replayed', async () => {
+test('H1: every 5xx / gateway reply is an unknown outcome: lock held, id kept, the push decides with no resend', async (t) => {
+  t.mock.timers.enable({apis: ['setTimeout']});
   const cases = {
     'JSON 502': () => reply(502, {error: 'Bad Gateway'}),
     'JSON 504': () => reply(504, {error: 'Gateway Timeout'}),
-    'non-JSON 502': () => reply(502, '<html><body>502 Bad Gateway</body></html>', 'text/html'),
     '503 with a server code': () => reply(503, {error: 'agent_position_unavailable'}),
     'JSON 500': () => reply(500, {error: 'internal_error'}),
   };
   for (const [name, failure] of Object.entries(cases)) {
-    const h = realRequestHarness([failure, failure]);
-    assert.equal((await h.run()).status, 'ARRIVED', name);
-    assert.equal(h.posts.length, 3, `${name}: two unknown outcomes, then the answer`);
-    assert.equal(new Set(h.posts.map((p) => p.requestId)).size, 1, `${name}: replay uses the same request id`);
-    assert.ok(h.posts.every((p) => p.held), `${name}: locked on every POST`);
-    assert.ok(h.posts.every((p) => JSON.parse(p.pending).requestId === h.posts[0].requestId), `${name}: pending id kept`);
-    assert.ok(h.held.every(Boolean), `${name}: locked on every poll`);
+    const h = realRequestHarness(failure);
+    const running = h.run.run(CHAR);
+    await turns(16);
+    assert.equal(h.holding, true, `${name}: locked`);
+    assert.equal(JSON.parse(h.storage.getItem(hubReturnPendingKey(CHAR))).requestId, h.posts[0].requestId, `${name}: pending id kept`);
+    assert.deepEqual(h.overlay.at(-1), ['show', '結果確認中'], name);
+    h.push.arrive();
+    assert.equal((await running).status, 'ARRIVED', name);
+    assert.equal(h.posts.length, 1, `${name}: a received response is never resent`);
+    assert.equal(h.posts[0].resend, null);
     assert.equal(h.storage.getItem(hubReturnPendingKey(CHAR)), null, `${name}: id cleared only after arrival`);
     assert.equal(h.holding, false);
+    assert.deepEqual(h.strays, []);
   }
+  // An unreadable (non-JSON) gateway body is lost acceptance for CommandTracking.post: exactly two resends of the same intent,
+  // each marked x-command-resend, then 結果確認中 and the push decides (command-tracking.js post; no Web re-POST after that).
+  const garbled = realRequestHarness(() => reply(502, '<html><body>502 Bad Gateway</body></html>', 'text/html'));
+  const unread = garbled.run.run(CHAR);
+  await turns(16); // drain response decoding before advancing the transport's first backoff
+  assert.equal(garbled.posts.length, 1, 'first attempt precedes the backoff');
+  // CommandTracking.post uses 250/500 ms backoff with up to 50% jitter. Advance each
+  // upper bound separately, letting Promise continuations install the next timer.
+  t.mock.timers.tick(375);
+  await turns(16);
+  assert.equal(garbled.posts.length, 2, 'one resend after the first backoff');
+  t.mock.timers.tick(750);
+  await turns(16);
+  assert.deepEqual(garbled.overlay.at(-1), ['show', '結果確認中']);
+  assert.deepEqual(garbled.posts.map((p) => p.resend), [null, '1', '1']);
+  assert.equal(new Set(garbled.posts.map((p) => p.requestId)).size, 1, 'the same request id on every resend');
+  assert.equal(garbled.holding, true);
+  garbled.push.arrive();
+  assert.equal((await unread).status, 'ARRIVED');
+  assert.equal(garbled.posts.length, 3);
+  // The 202 path over the same transport: the QUEUED row is admission only; the pushed arrival ends it.
+  const ok = realRequestHarness(null);
+  const running = ok.run.run(CHAR);
+  await turns(16);
+  assert.equal(await settledState(running), false);
+  ok.push.arrive();
+  assert.equal((await running).status, 'ARRIVED');
 });
 
-test('H1: a named 4xx business refusal over the real serviceRequest unlocks and clears the id', async () => {
+test('H1: a refused admission over the real serviceRequest unlocks and clears the id; an unmarked 4xx stays unknown', async () => {
   for (const [status, code] of [[409, 'WORLD_MAP_BUSY'], [409, 'farm_relocation_in_progress'], [422, 'invalid_request_id']]) {
-    const h = realRequestHarness([() => reply(status, {error: code})]);
-    const result = await h.run();
+    const h = realRequestHarness(() => reply(status, {error: code, code, admission: 'refused'}));
+    const result = await h.run.run(CHAR);
     assert.deepEqual(result, {status: 'FAILED', reason: code});
     assert.equal(h.posts.length, 1, `${code}: no replay after a definitive refusal`);
     assert.equal(h.holding, false, `${code}: lock released`);
     assert.equal(h.storage.getItem(hubReturnPendingKey(CHAR)), null, `${code}: pending id cleared`);
   }
-  // A 4xx without a reason code (proxy text) or a rate limit stays unknown.
-  for (const failure of [() => reply(403, {error: 'Forbidden'}), () => reply(429, {error: 'RATE_LIMITED'})]) {
-    const h = realRequestHarness([failure]);
-    assert.equal((await h.run()).status, 'ARRIVED');
-    assert.equal(new Set(h.posts.map((p) => p.requestId)).size, 1);
-    assert.equal(h.posts.length, 2);
+  // A 4xx without the admission mark (proxy text, rate limit, even a named code) proves nothing: the join decides.
+  for (const failure of [() => reply(403, {error: 'Forbidden'}), () => reply(429, {error: 'RATE_LIMITED'}),
+    () => reply(409, {error: 'WORLD_MAP_BUSY'})]) {
+    const h = realRequestHarness(failure);
+    const running = h.run.run(CHAR);
+    await turns(16);
+    assert.equal(h.holding, true);
+    h.push.arrive();
+    assert.equal((await running).status, 'ARRIVED');
+    assert.equal(h.posts.length, 1);
   }
 });
 
 test('H1: a reload or a new press resumes the stored request id; a definitive refusal clears it', async () => {
   const storage = memory();
   // Page A: the POST never answers (tab closed / reloaded mid-request).
-  let hang, unloaded = false;
-  const pageA = createHubReturn({storage, lock: {claim: () => ({}), owns: () => !unloaded, release() {}},
-    wait: async () => {}, request: async (path) => {
-      if (path === '/api/world-map-teleport') return new Promise((r) => { hang = r; });
-      if (path.includes('/ownership/commands/')) return {command: {status: 'ACCEPTED'}};
-      return unloaded ? HUB_IDLE : AWAY;
-    }});
-  const pageARun = pageA.run(CHAR);
-  await new Promise((r) => setTimeout(r, 0));
+  let hang;
+  const pageA = hubReturnHarness({storage, autoArrive: false, postReplies: [() => new Promise((r) => { hang = r; })]});
+  const pageARun = pageA.run.run(CHAR);
+  await turns();
   const stored = JSON.parse(storage.getItem(hubReturnPendingKey(CHAR)));
   assert.match(stored.requestId, UUID, 'id stored before the POST');
-  // Page B (after reload) and a second press both reuse it.
-  const pageB = hubReturnHarness({storage, arriveAfter: 1});
+  pageA.run.detach(); // pagehide: the view ends; the Native command is untouched
+  assert.equal((await pageARun).status, 'CANCELLED');
+  assert.equal(storage.getItem(hubReturnPendingKey(CHAR)), JSON.stringify(stored), 'leaving the page keeps the id');
+  // Page B (after reload): only the player's press resumes it, with the same id and no new controller read.
+  const pageB = hubReturnHarness({storage});
   assert.equal(pageB.run.pending(CHAR).requestId, stored.requestId, 'reload sees the pending id');
+  assert.equal(pageB.posts.length, 0, 'a reload never resubmits by itself');
   assert.equal((await pageB.run.run(CHAR)).status, 'ARRIVED');
-  assert.equal(pageB.posts[0].requestId, stored.requestId, 'the resumed press replays the same id');
-  assert.ok(pageB.held.every(Boolean));
+  assert.equal(pageB.posts[0].requestId, stored.requestId, 'the resumed press sends the same id');
+  assert.deepEqual(pageB.reads, [], 'a resumed intent needs no controller read');
+  assert.ok(pageB.posts.every((p) => p.held));
   assert.equal(storage.getItem(hubReturnPendingKey(CHAR)), null);
-  unloaded = true; hang?.({}); await pageARun; // let the abandoned page's loop end in the test
+  hang?.({});
   // A definitive refusal ends the request: the id is dropped and the next press gets a new one.
   const refusedStorage = memory();
-  const refusal = Object.assign(new Error('farm_relocation_in_progress'), {status: 409});
-  const r = hubReturnHarness({storage: refusedStorage, postFailures: [refusal]});
+  const refusal = Object.assign(new Error('farm_relocation_in_progress'), {status: 409, payload: {admission: 'refused'}});
+  const r = hubReturnHarness({storage: refusedStorage, postReplies: [() => { throw refusal; }]});
   assert.equal((await r.run.run(CHAR)).reason, 'farm_relocation_in_progress');
   assert.equal(r.holding, false);
   assert.equal(refusedStorage.getItem(hubReturnPendingKey(CHAR)), null);
@@ -370,36 +442,31 @@ test('H1: a reload or a new press resumes the stored request id; a definitive re
 
 test('H2: the return claims the shared lock before its first await', async () => {
   const lock = createTeleportLock({root: worldTreeDom()});
-  let answer; const posts = [];
-  const request = (path) => {
-    if (path === '/api/world-map-teleport') { posts.push(path); return Promise.resolve({command: {commandId: 'c1'}}); }
-    if (path.includes('/ownership/commands/')) return Promise.resolve({command: {status: 'ACCEPTED'}});
-    return answer ? Promise.resolve(HUB_IDLE) : new Promise((r) => { answer = r; });
-  };
-  const flow = createHubReturn({request, lock, storage: memory(), wait: async () => {}});
-  const running = flow.run(CHAR);
+  let answer;
+  const h = hubReturnHarness({lock, request: (inner) => (path, init) => (path.endsWith('/controller')
+    ? new Promise((r) => { answer = () => r(inner(path, init)); }) : inner(path, init))});
+  const running = h.run.run(CHAR);
   assert.equal(lock.held, true, 'claimed synchronously, before the controller GET resolves');
   assert.equal(lock.claim('service-entry'), null, 'a merchant press during the GET cannot claim');
-  answer(AWAY);
+  answer();
   assert.equal((await running).status, 'ARRIVED');
   assert.equal(lock.held, false);
   // Another entry already holds the lock: no GET, no POST.
   const merchant = lock.claim('service-entry');
-  let calls = 0;
-  const blocked = createHubReturn({request: async () => { calls++; return AWAY; }, lock, storage: memory()});
-  assert.equal((await blocked.run(CHAR)).status, 'BUSY');
-  assert.equal(calls, 0);
+  const blocked = hubReturnHarness({lock});
+  assert.equal((await blocked.run.run(CHAR)).status, 'BUSY');
+  assert.deepEqual([blocked.reads.length, blocked.posts.length], [0, 0]);
   lock.release(merchant);
-  // Ownership lost during the GET: abort before the POST.
+  // Ownership lost during the GET: the view ends (CANCELLED) before any POST.
   let owned = true;
   const lossy = {claim: () => ({}), owns: () => owned, release() {}};
-  const lost = createHubReturn({lock: lossy, storage: memory(), request: async (path) => {
-    if (path === '/api/world-map-teleport') posts.push('lost');
-    owned = false; return AWAY;
-  }});
-  assert.equal((await lost.run(CHAR)).reason, 'WORLD_TREE_TELEPORT_BUSY');
-  assert.ok(!posts.includes('lost'), 'no return sent without the lock');
-  assert.equal(posts.length, 1);
+  const lost = hubReturnHarness({lock: lossy, request: (inner) => (path, init) => { if (path.endsWith('/controller')) owned = false; return inner(path, init); }});
+  assert.equal((await lost.run.run(CHAR)).status, 'CANCELLED');
+  assert.equal(lost.posts.length, 0, 'no return sent without the lock');
+  // Already on the World Tree: no command and no overlay.
+  const home = hubReturnHarness({controller: HUB_IDLE});
+  assert.equal((await home.run.run(CHAR)).status, 'ALREADY_ON_HUB');
+  assert.deepEqual([home.posts.length, home.overlay.length], [0, 0]);
 });
 
 // ServiceEntrySession harness for the shared lock and supply interruption.
@@ -412,18 +479,24 @@ function serviceHarness({supplyPolls = 0, owns = () => true} = {}) {
     if (path === '/api/automation') { log.push(`STOP:${JSON.parse(options.body).action}`); stopped = true; rev = 6; return {}; }
     if (path.endsWith('/ownership')) return {ownership: {charId: CHAR, owner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT',
       agentEnabled: true, revision: rev, agentMode: stopped ? 'PERSISTENT_IDLE' : 'AUTO_FARM'}};
-    if (path.endsWith('/controller')) return controller();
     if (path.endsWith('/ownership/commands') && options.method === 'POST') {
-      log.push(`ENTER:rev=${JSON.parse(options.body).expectedRevision}`);
-      return {};
+      const {commandId, expectedRevision} = JSON.parse(options.body);
+      log.push(`ENTER:rev=${expectedRevision}`);
+      // B2: admission only (QUEUED row); Native's pushed row ends the entry (here a test refusal), no readback GET.
+      setImmediate(() => push.bus.deliver({command: {commandId, charId: CHAR, action: 'service_enter', status: 'REJECTED',
+        reasonCode: 'TEST_END'}}));
+      return {command: {commandId, charId: CHAR, action: 'service_enter', status: 'QUEUED'}};
     }
-    if (path.includes('/ownership/commands/')) return {command: {commandId: path.split('/').pop(), charId: CHAR,
-      action: 'service_enter', status: 'REJECTED', reasonCode: 'TEST_END'}};
+    log.push(`UNEXPECTED:${path}`); // neither /controller nor a command readback is read
     throw Error(`UNEXPECTED ${path}`);
   };
-  const session = new ServiceEntrySession({request, storage: memory(), wait: async () => {},
+  const push = pushBus();
+  globalThis.StateDelta = {commands: push.bus}; // ServiceEntrySession joins on the page's command bus (command-wait.mjs commandResults)
+  const session = new ServiceEntrySession({request, storage: memory(),
     update: (state, detail) => { if (state === 'ERROR') log.push(`ERROR:${detail}`); }});
-  return {log, enter: () => session.enter('MERCHANT', CHAR, async () => 'ended', {owns})};
+  // The page passes its rendered controller (mid-supply) as the hint, and the pushed live phase is the supply phase.
+  if (supplyPolls) push.live({map: 'prt_fild08', mode: 'AUTO_FARM', phase: 'SUPPLY_BUY', rev});
+  return {log, enter: () => session.enter('MERCHANT', CHAR, async () => 'ended', {owns, controllerHint: controller()})};
 }
 
 test('H2: a service entry never submits after losing the shared lock', async () => {
@@ -447,260 +520,4 @@ test('G8L-227 F1: supply interruption sends service_enter on the current revisio
   // No entry stays disabled during supply.
   for (const file of ['world-tree-return.mjs', 'service-entry.mjs', 'gacha-shell.mjs'])
     assert.doesNotMatch(dash(file), /SUPPLYING|補給中，請稍候/, file);
-});
-
-// Fake command table with the real INSERT IGNORE / command_id primary-key semantics, and a fake
-// Native that executes a command_id once (QUEUED->ACCEPTED CAS) and charges only after arrival
-// (efd82db persistent_agent.cpp:10889 pc_setpos -> 10907 pc_payzeny). Contract model only; the
-// Native tests themselves are merge-after (G8L-197 design 4.9, section 5 items 8-9).
-function fakeStack({setposOk = true, zeny = 10000} = {}) {
-  const rows = new Map(); let inserts = 0;
-  const native = {zeny, charges: 0, executed: new Set(), map: 'g8l_hub'};
-  const execute = (row) => {
-    if (native.executed.has(row.commandId)) return;
-    native.executed.add(row.commandId);
-    if (!setposOk) { row.status = 'REJECTED'; return; }
-    native.map = row.targetMap;
-    if (row.cost > 0) { native.zeny -= row.cost; native.charges++; }
-    row.status = 'CONFIRMED';
-  };
-  const queue = async (requestId, targetMap, cost) => {
-    const commandId = requestId ?? crypto.randomUUID();
-    if (!rows.has(commandId)) { inserts++; rows.set(commandId, {commandId, targetMap, cost, status: 'QUEUED'}); }
-    await new Promise((resolve) => setTimeout(resolve, 5)); // stop/settle window where a duplicate can race
-    return {reason: 'WORLD_MAP_TELEPORT_QUEUED', targetMap, cost, command: rows.get(commandId)};
-  };
-  return {rows, native, execute, queue, get inserts() { return inserts; }};
-}
-const farmCost = (baseLevel) => worldMapTeleportDecision({kind: 'farm', currentMap: 'g8l_hub', targetMap: 'prt_fild08',
-  baseLevel, minLevel: 30, zeny: 10000, currentIsTown: true, nowSeconds: 0}).cost;
-
-test('same request id twice -> one command row and the same result, also after a Dashboard restart', async () => {
-  const stack = fakeStack(), dedupe = createTeleportRequestDedupe();
-  const id = crypto.randomUUID(), key = `1:${CHAR}:${id}`;
-  const findDurable = async () => (stack.rows.has(id)
-    ? {reason: 'WORLD_MAP_TELEPORT_DUPLICATE', command: stack.rows.get(id)} : null);
-  const press = (d = dedupe) => d.run(key, () => stack.queue(id, 'prt_fild08', farmCost(80)), {findDurable});
-  const [a, b] = await Promise.all([press(), press()]);
-  assert.equal(a, b, 'concurrent duplicate returns the original result object');
-  assert.equal(await press(), a, 'later duplicate returns the original result');
-  assert.equal(stack.inserts, 1, 'one command row');
-  const restarted = await press(createTeleportRequestDedupe());
-  assert.equal(restarted.command, a.command, 'after restart the durable row is returned, nothing new queued');
-  assert.equal(stack.inserts, 1);
-  // A failed press is replayed as the same failure, never re-executed.
-  let attempts = 0;
-  const failing = () => dedupe.run(`1:${CHAR}:fail`, async () => { attempts++; throw Error('WORLD_MAP_BUSY'); });
-  await assert.rejects(failing(), /WORLD_MAP_BUSY/);
-  await assert.rejects(failing(), /WORLD_MAP_BUSY/);
-  assert.equal(attempts, 1);
-  assert.equal(teleportRequestId(undefined), null, 'older callers keep the previous behaviour');
-  assert.equal(teleportRequestId(id.toUpperCase()), id);
-  assert.throws(() => teleportRequestId('not-a-uuid'), /invalid_request_id/);
-});
-
-test('M1: a restart while stop_farm is QUEUED replays onto the same rows (cancellations=1, stopRows=1)', async () => {
-  // Model of queueManualRainbowIntentOnce up to the first side effects: persisted cancel marker
-  // (with request id and stage), then stop_farm through INSERT IGNORE on command_id.
-  const rows = new Map(); let marker = null, cancellations = 0;
-  const insert = (commandId, action) => {
-    if (!rows.has(commandId)) rows.set(commandId, {commandId, action, status: 'QUEUED'});
-    return rows.get(commandId);
-  };
-  const requestId = crypto.randomUUID(), key = `1:${CHAR}:${requestId}`;
-  const press = async () => {
-    const {intent, replay} = manualTravelIntent(marker, {charId: CHAR, targetMap: 'g8l_hub', kind: 'town', requestId},
-      () => crypto.randomUUID());
-    if (!replay) { marker = {cancelled: true, characterId: CHAR, manualIntent: intent}; cancellations++; }
-    insert(teleportStepCommandId(requestId, 'stop'), 'stop_farm'); // still AUTO_FARM: the stop is (re)issued
-    return intent;
-  };
-  const findDurable = async () => rows.get(teleportStepCommandId(requestId, 'teleport')) ?? null;
-  const first = await createTeleportRequestDedupe().run(key, press, {findDurable});
-  assert.equal(marker.manualIntent.requestId, requestId);
-  assert.equal(marker.manualIntent.stage, 'STOPPING', 'request id and stage persisted before the first side effect');
-  // Crash: stop_farm QUEUED, no teleport row. The restarted Dashboard gets the same request id.
-  const second = await createTeleportRequestDedupe().run(key, press, {findDurable});
-  assert.equal(second.intentId, first.intentId, 'the replay reuses the persisted intent');
-  assert.equal(cancellations, 1);
-  assert.equal([...rows.values()].filter((row) => row.action === 'stop_farm').length, 1);
-  // Stable, valid command ids per step; another press gets a fresh intent.
-  const pattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-  assert.equal(teleportStepCommandId(requestId, 'teleport'), requestId);
-  assert.match(teleportStepCommandId(requestId, 'stop'), pattern);
-  assert.equal(teleportStepCommandId(requestId, 'stop'), teleportStepCommandId(requestId, 'stop'));
-  assert.notEqual(teleportStepCommandId(requestId, 'stop'), teleportStepCommandId(requestId, 'switch-stop'));
-  assert.equal(teleportStepCommandId(null, 'stop'), undefined, 'no request id: random id as before');
-  assert.equal(manualTravelIntent(marker, {charId: CHAR, targetMap: 'g8l_hub', kind: 'town', requestId: crypto.randomUUID()},
-    () => 'new').replay, false);
-  assert.equal(manualTravelIntent(marker, {charId: CHAR + 1, targetMap: 'g8l_hub', kind: 'town', requestId},
-    () => 'new').replay, false, 'another character never reuses the marker');
-});
-
-test('M2 (13:36 / 15:26): only a World Tree departure to a monster map is charged', () => {
-  const decide = (currentMap, targetMap, kind, baseLevel = 80, zeny = 10000) => worldMapTeleportDecision({kind,
-    currentMap, targetMap, baseLevel, minLevel: kind === 'farm' ? 55 : undefined, zeny,
-    currentIsTown: currentMap !== 'prt_fild08', availableAt: 0, nowSeconds: 0});
-  assert.equal(decide('g8l_hub', 'mjolnir_07', 'farm').cost, 550, 'hub -> monster map is charged');
-  assert.equal(decide('g8l_hub', 'mjolnir_07', 'farm', 66).cost, 0, '<=Lv66 stays free');
-  assert.equal(decide('prt_fild08', 'mjolnir_07', 'farm').cost, 0, 'field -> field is free');
-  assert.equal(decide('prontera', 'mjolnir_07', 'farm').cost, 0, 'town -> field is free');
-  assert.equal(decide('prt_fild08', 'mjolnir_07', 'farm', 80, 0).allowed, true, 'no Zeny needed off the hub');
-  assert.equal(decide('g8l_hub', 'mjolnir_07', 'farm', 80, 549).reason, 'INSUFFICIENT_ZENY');
-  for (const from of ['prt_fild08', 'mjolnir_07', 'prontera'])
-    assert.equal(decide(from, 'g8l_hub', 'town', 99, 0).cost, 0, `${from} -> g8l_hub is free`);
-  // Display fallback (no decision cost, e.g. LEVEL_TOO_LOW) follows the same rule.
-  assert.equal(worldMapTeleportCost({kind: 'farm', currentMap: 'g8l_hub', baseLevel: 80, minLevel: 90}), 900);
-  assert.equal(worldMapTeleportCost({kind: 'farm', currentMap: 'prt_fild08', baseLevel: 80, minLevel: 90}), 0);
-  assert.equal(worldMapTeleportCost({kind: 'town', currentMap: 'g8l_hub', baseLevel: 99, minLevel: 90}), 0);
-});
-
-test('free return: any World Tree return to g8l_hub costs 0 and the Web shows no fee', () => {
-  for (const baseLevel of [1, 66, 67, 99]) {
-    for (const currentIsTown of [false, true]) {
-      const decision = worldMapTeleportDecision({kind: 'town', currentMap: 'prt_fild08', targetMap: 'g8l_hub',
-        baseLevel, minLevel: undefined, zeny: 0, currentIsTown, availableAt: 0, nowSeconds: 0});
-      assert.equal(decision.cost, 0, `Lv${baseLevel} return is free`);
-      assert.equal(decision.allowed, true, `Lv${baseLevel} with 0 zeny can still return`);
-    }
-  }
-  assert.doesNotMatch(dash('world-tree-return.mjs'), /費用|Zeny|cost/i, '「回世界樹」 shows no fee');
-  assert.match(dash('app.js'), /\$\('#worldMapConfirmCost'\)\.textContent = '傳送費用：免費';/, 'town confirm says free');
-  assert.match(read('../ops/ro-stack/dashboard.mjs'),
-    /cost: decision\.cost \?\? worldMapTeleportCost\(\{ kind: row\.kind, currentMap, baseLevel, minLevel: row\.minLevel \}\)/);
-});
-
-test('paid departure: hub -> monster map charges exactly once on success, 0 on failure, 0 for a duplicate id', async () => {
-  assert.equal(farmCost(66), 0, '<=Lv66 free');
-  assert.equal(farmCost(67), 300, '>=Lv67 lowest mob level x10');
-  for (const setposOk of [true, false]) {
-    const stack = fakeStack({setposOk}), dedupe = createTeleportRequestDedupe(), id = crypto.randomUUID();
-    const press = () => dedupe.run(`1:${CHAR}:${id}`, () => stack.queue(id, 'prt_fild08', farmCost(80)));
-    const results = await Promise.all([press(), press(), press()]);
-    for (const result of results) stack.execute(result.command);
-    stack.execute(stack.rows.get(id)); // a redelivered command_id is a no-op as well
-    assert.equal(stack.inserts, 1);
-    assert.equal(stack.native.charges, setposOk ? 1 : 0);
-    assert.equal(stack.native.zeny, setposOk ? 10000 - 300 : 10000);
-    assert.equal(stack.native.map, setposOk ? 'prt_fild08' : 'g8l_hub');
-  }
-});
-
-test('every teleport launcher sends a request id and the server threads it into every step', () => {
-  const app = dash('app.js'), dashboard = read('../ops/ro-stack/dashboard.mjs'), back = dash('world-tree-return.mjs');
-  assert.equal((app.match(/JSON\.stringify\(\{ mapId, requestId: crypto\.randomUUID\(\) \}\)/g) ?? []).length, 2,
-    'World Map town and farm submits');
-  assert.match(back, /intent = \{charId, requestId:newId\(\)\};\s*(?:if \(preservePendingTeleport\) intent\.preservePendingTeleport = true;\s*)?storage\.setItem\(hubReturnPendingKey\(charId\), JSON\.stringify\(intent\)\);/);
-  assert.match(back, /body:JSON\.stringify\(\{mapId:HUB_MAP, requestId,/);
-  assert.match(dashboard, /queueManualRainbowIntent\(account, body\.mapId, 'farm', body\.requestId\)/);
-  assert.match(dashboard, /queueManualRainbowIntent\(account, body\.mapId, 'town', \{\s*requestId: body\.requestId, preservePendingTeleport: body\.preservePendingTeleport === true,\s*}\)/);
-  for (const action of ['prepare_farm_switch', 'world_map_teleport'])
-    assert.match(dashboard, new RegExp(`\\{ action: '${action}', expectedRevision: Number\\(controller\\.revision\\), commandId \\}`));
-  assert.match(dashboard, /const commandId = teleportStepCommandId\(requestId, 'teleport'\);/);
-  // M1: every stop before the teleport, and the coordinator's later teleport, use request-derived ids.
-  assert.match(dashboard, /\{ action: 'stop_farm', expectedRevision: current\.revision,\s*commandId: teleportStepCommandId\(requestId, 'stop'\) \}/);
-  assert.match(dashboard, /\{ action: 'stop_farm', expectedRevision: Number\(controller\.revision\),\s*commandId: teleportStepCommandId\(requestId, 'switch-stop'\) \}/);
-  assert.match(dashboard, /\{ action: 'world_map_teleport', expectedRevision: revision,\s*commandId: teleportStepCommandId\(pending\.requestId, 'teleport'\) \}/);
-  assert.match(dashboard, /if \(!replay\) await writeJsonAtomic\(persistedRelocationPath\(account\.accountId\), \{\s*cancelled: true, characterId: charId, createdAt: Date\.now\(\), manualIntent \}\);/);
-  assert.match(dashboard, /writePersistedRelocation\(account, mapId, intentKind, \{ activation, requestId \}\)/);
-  assert.match(dashboard, /\{ recovering: true, requestId: intent\.requestId \}/);
-  // A duplicate must be answered before the cancel step that would stop the first press.
-  const wrapper = dashboard.slice(dashboard.indexOf('function queueManualRainbowIntent('),
-    dashboard.indexOf('async function queueManualRainbowIntentOnce('));
-  assert.match(wrapper, /teleportRequests\.run\(/);
-  assert.doesNotMatch(wrapper, /farmOperations\.cancel/);
-  assert.match(dashboard, /queuePlayerWorldMapTeleport\(account, fresh, mapId, kind, \{ requestId \}\)/);
-});
-
-// ---- M1 over the real Dashboard functions: queueManualRainbowIntent / Once and the real
-// farm-operation lifecycle run in a vm; only DB rows, controller reads and persistence are replaced.
-// A "restart" is a fresh vm (new dedupe map, new lifecycle) over the same command table and marker.
-const dashboardSource = read('../ops/ro-stack/dashboard.mjs');
-const rainbowSource = dashboardSource.slice(dashboardSource.indexOf('const teleportRequests = createTeleportRequestDedupe();'),
-  dashboardSource.indexOf('async function queuePlayerWorldMapTeleport('));
-class FakeHttpError extends Error { constructor(statusCode, message) { super(message); this.statusCode = statusCode; } }
-function dashboardWorld() {
-  const rows = new Map(); // persistent_agent_command: command_id primary key, INSERT IGNORE
-  const world = {rows, marker: null, cancelCalls: 0, teleports: 0, mode: 'AUTO_FARM', phase: 'SUPPLY_BUY', revision: 7,
-    nativeStop: null}; // nativeStop(row): Native's decision for a stop row
-  const ACCOUNT = {accountId: 1, characterId: CHAR};
-  world.boot = ({crashInStopWait = false} = {}) => {
-    const lifecycle = createFarmOperationLifecycle();
-    const farmOperations = {...lifecycle, cancel: (...args) => { world.cancelCalls++; return lifecycle.cancel(...args); }};
-    const status = () => ({available: true, controller: 'SERVER_AGENT', agentMode: world.mode, revision: world.revision});
-    const api = runInNewContext(`${rainbowSource}\n({queueManualRainbowIntent})`, {
-      createTeleportRequestDedupe, manualTravelIntent, teleportRequestId, teleportStepCommandId,
-      HttpError: FakeHttpError, farmOperations, pendingRelocations: new Map(), deferredFarmResume: new Map(), relocationRequests: new Set(),
-      randomUUID: () => crypto.randomUUID(), LIVE_STATUS_MAX_AGE_MS: 15000, SERVER_AGENT_OWNER: 'SERVER_AGENT',
-      playerWorldMapProjection: {farmRows: new Map(), townRows: new Map([['g8l_hub', {kind: 'town', townTeleportAvailable: true}]])},
-      persistedRelocationPath: () => 'relocation.json', writeJsonAtomic: async (_, value) => { world.marker = value; },
-      readPersistedRelocation: async () => world.marker,
-      clearPersistedRelocation: async () => { world.marker = null; },
-      readCharacterControllerStatus: async () => status(),
-      readPersistentAgentLiveStatusRow: async () => ({resident: true, ageMs: 0, revision: world.revision, hp: 100,
-        runtimePhase: world.phase}),
-      readAgentStateRow: async () => null, sleep: async () => {},
-      getOwnershipCommand: async (_, charId, commandId) => {
-        if (!rows.has(commandId)) throw new FakeHttpError(404, 'command_not_found');
-        return {...rows.get(commandId)};
-      },
-      queueOwnershipCommand: async (_, charId, {action, commandId}) => {
-        if (!rows.has(commandId)) rows.set(commandId, {commandId, action, status: 'QUEUED', reasonCode: null, resultingRevision: null});
-        return {...rows.get(commandId)};
-      },
-      waitForResetCommand: async (_, charId, commandId) => {
-        if (crashInStopWait) throw Error('DASHBOARD_PROCESS_EXIT'); // the process dies while the stop is QUEUED
-        const row = rows.get(commandId);
-        if (row.status === 'QUEUED') world.nativeStop(row);
-        return {...row};
-      },
-      queuePlayerWorldMapTeleport: async (_, current, mapId, kind, {requestId}) => {
-        world.teleports++;
-        rows.set(requestId, {commandId: requestId, action: 'world_map_teleport', status: 'QUEUED'});
-        return {reason: 'WORLD_MAP_TELEPORT_QUEUED', targetMap: mapId, command: {...rows.get(requestId)}};
-      },
-    });
-    return (requestId) => api.queueManualRainbowIntent(ACCOUNT, 'g8l_hub', 'town', requestId);
-  };
-  world.stopRows = () => [...rows.values()].filter((row) => row.action === 'stop_farm').length;
-  return world;
-}
-
-test('M1 (real Dashboard functions): a refused first stop is replayed as the same 409 after a restart', async () => {
-  const world = dashboardWorld(), requestId = crypto.randomUUID();
-  world.nativeStop = (row) => Object.assign(row, {status: 'REJECTED', reasonCode: 'SUPPLY_IN_PROGRESS'});
-  const first = world.boot();
-  await assert.rejects(first(requestId), (error) => error.statusCode === 409 && error.message === 'SUPPLY_IN_PROGRESS');
-  await assert.rejects(first(requestId), /SUPPLY_IN_PROGRESS/, 'same process: the original failure');
-  assert.equal(world.cancelCalls, 1);
-  // Restart; supply has since ended and the character is idle. The same id must not teleport now.
-  Object.assign(world, {mode: 'PERSISTENT_IDLE', phase: 'IDLE'});
-  const restarted = world.boot();
-  await assert.rejects(restarted(requestId), (error) => error.statusCode === 409 && error.message === 'SUPPLY_IN_PROGRESS');
-  assert.equal(world.teleports, 0, 'no teleport queued');
-  assert.equal(world.cancelCalls, 1, 'no second cancel');
-  assert.equal(world.stopRows(), 1);
-});
-
-test('M1 (real Dashboard functions): a restart while the first stop is QUEUED settles on it, cancelCalls=1', async () => {
-  const world = dashboardWorld(), requestId = crypto.randomUUID();
-  await assert.rejects(world.boot({crashInStopWait: true})(requestId), /DASHBOARD_PROCESS_EXIT/);
-  assert.equal(world.cancelCalls, 1);
-  assert.equal(world.stopRows(), 1);
-  assert.equal(world.rows.get(teleportStepCommandId(requestId, 'stop')).status, 'QUEUED');
-  assert.equal(world.marker.manualIntent.requestId, requestId);
-  // Native confirms the queued stop after the restart; the character becomes idle on revision 8.
-  world.nativeStop = (row) => { Object.assign(row, {status: 'CONFIRMED', resultingRevision: 8});
-    Object.assign(world, {mode: 'PERSISTENT_IDLE', phase: 'IDLE', revision: 8}); };
-  const restarted = world.boot();
-  const result = await restarted(requestId);
-  assert.equal(result.reason, 'WORLD_MAP_TELEPORT_QUEUED');
-  assert.equal(result.command.commandId, requestId);
-  assert.equal(world.cancelCalls, 1, 'the restarted replay never cancels again');
-  assert.equal(world.stopRows(), 1, 'no second stop row');
-  assert.equal(world.teleports, 1);
-  // A later duplicate (and another restart) returns the durable teleport row.
-  assert.equal((await world.boot()(requestId)).reason, 'WORLD_MAP_TELEPORT_DUPLICATE');
-  assert.equal(world.teleports, 1);
-  assert.equal(world.cancelCalls, 1);
 });

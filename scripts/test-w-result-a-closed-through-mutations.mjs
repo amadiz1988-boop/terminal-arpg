@@ -10,7 +10,7 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const file = fileURLToPath(new URL('../ops/ro-stack/dashboard/state-delta-commands.js', import.meta.url));
 const appFile = fileURLToPath(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url));
 const tests = ['scripts/test-w-result-a-closed-through.mjs', 'scripts/test-w-result-a-closed-through-edge.mjs',
-  'scripts/test-command-bus-rank.mjs', 'scripts/test-w-result-a-realign.mjs'];
+  'scripts/test-command-bus-rank.mjs', 'scripts/test-w-result-a-realign.mjs', 'scripts/test-w-result-a-abandon-reconnect.mjs'];
 const mutants = [
   ['existing singleton is decorated', '  decorateCommands(root.StateDelta.commands);', ''],
   ['new factory buses are decorated', 'decorateCommands(create(options), options)', 'create(options)'],
@@ -24,7 +24,7 @@ const mutants = [
   ['intentVersion two only', 'row?.payload?.intentVersion === 2 &&', 'row?.payload &&'],
   ['world-map farm kind only', "row.payload.kind === 'farm'", 'true'],
   ['nonempty next destination only', "typeof row.payload.nextFarmMap === 'string' && row.payload.nextFarmMap.trim().length > 0", 'true'],
-  ['current accepted identity owns scope', 'const incoming = identify(data?.command, bus.latest(data?.command?.commandId));', 'const incoming = data?.command;'],
+  ['current accepted identity owns scope', 'const identified = identify(data?.command, bus.latest(data?.command?.commandId));', 'const identified = data?.command;'],
   ['known durable seq is immutable', 'seq: positive(prior?.seq) ? prior.seq : positive(current.seq) ? current.seq : identity.seq', 'seq: positive(prior?.seq) ? prior.seq + 1 : positive(current.seq) ? current.seq : identity.seq'],
   ['nested arv watermark is consumed', 'positive(value?.closedThrough) ? value.closedThrough : 0', '0'],
   ['greatest watermark survives epoch/full', 'Math.max(prior?.closedThrough ?? 0,', 'Math.max(0,'],
@@ -44,10 +44,10 @@ const mutants = [
   ['retained cid survives seen eviction', 'charOf(commandId) ?? [...inflight.values()].reverse()\n      .find(row => row.commandId === commandId)?.charId ?? null', 'charOf(commandId)'],
   ['C8 filters retained identity before cap', '.filter(row => charId === null || row.charId === charId)', '.filter(() => true)'],
   ['C8 filters watched identity before cap', 'pending(Number.MAX_SAFE_INTEGER).filter', 'pending(limit).filter'],
-  ['C8 replay is scoped to current character', 'const ids = bus.pending(8, charId());', 'const ids = bus.pending(8);'],
+  ['C8 replay is scoped to current character', 'const pending = bus.pending(8 + jobs.size, charId());', 'const pending = bus.pending(8 + jobs.size);'],
   ['C8 ignores a late response after switching character', 'cid === charId() &&', ''],
   ['C8 ignores a late response after writer replacement', 'writer.token() === token &&', ''],
-  ['C8 Retry-After filters character before cap', 'bus.pending(8, charId()).includes(id)', 'bus.pending().includes(id)'],
+  ['C8 Retry-After filters character before cap', ': bus.pending(Number.MAX_SAFE_INTEGER, charId()).includes(id) && root.CommandTracking.takeAbandon(id, cid);', ': bus.pending().includes(id) && root.CommandTracking.takeAbandon(id, cid);'],
   ['watermark closure reaches app', '...row, closedThrough: state.closedThrough,', '...row,'],
   ['app ends historical confirmed wait', "row?.status === 'CONFIRMED' && Number.isSafeInteger(row.closedThrough) && row.closedThrough > 0", 'false', appFile],
   ['app preserves non-arrival route receipt', "row?.status === 'CONFIRMED' && Number.isSafeInteger(row.closedThrough) && row.closedThrough > 0", "row?.status === 'CONFIRMED'", appFile],
@@ -57,17 +57,14 @@ const mutants = [
   ['bounds keep newest not oldest', 'map.delete(map.keys().next().value); lost += 1;', 'map.delete(key); lost += 1;'],
   ['eviction loss is observable', 'lost += 1;', 'lost += 0;'],
   ['normal terminal removes identity', '      inflight.delete(key);', ''],
-  ['original deliver is the sole terminal pipe', '      deliver({command: {...(current?.charId', '      void ({command: {...(current?.charId'],
+  ['original deliver is the sole terminal pipe', '      deliver({command: {...known, ...row, closedThrough: state.closedThrough,', '      void ({command: {...known, ...row, closedThrough: state.closedThrough,'],
   ['original stats conflicts are preserved', '({...stats(), lost})', '({lost})'],
 ];
 function memoryGate() {
-  const awayFile = 'E:/codex-task-data/USER-AWAY.txt';
-  const away = existsSync(awayFile) && Number(readFileSync(awayFile, 'utf8').split(/\r?\n/)[0]) > Date.now() / 1000;
-  const hour = Number(new Intl.DateTimeFormat('en-US', {timeZone: 'Asia/Taipei', hour: '2-digit', hourCycle: 'h23'}).format(new Date()));
-  const minimumGiB = !away && hour >= 18 ? 6.4 : 3;
+  const minimumGiB = 4; // COMMON-RULES: start >= 4 GiB, stop below 3 GiB; no obsolete night-time threshold.
   const freeGiB = freemem() / 2 ** 30;
   if (freeGiB < minimumGiB) throw new Error(`STOP memory: ${freeGiB.toFixed(2)} GiB < ${minimumGiB} GiB`);
-  return {freeGiB, minimumGiB, away: Boolean(away)};
+  return {freeGiB, minimumGiB};
 }
 function run(hook = null) {
   memoryGate();
@@ -79,6 +76,8 @@ function run(hook = null) {
 console.log('memory', JSON.stringify(memoryGate()));
 const baseline = run();
 console.log(`baseline ${baseline.status === 0 && !baseline.error ? 'PASS' : 'FAIL'}`);
+console.log('CHILD_RESULT', JSON.stringify({status:baseline.status, signal:baseline.signal, error:baseline.error?.message ?? ''}));
+console.log(baseline.stdout ?? '', baseline.stderr ?? '', baseline.error?.message ?? '');
 if (baseline.status !== 0 || baseline.error) {
   console.log(baseline.stdout, baseline.stderr, baseline.error ?? ''); process.exit(1);
 }
@@ -104,7 +103,9 @@ for (const [name, from, to, target = file] of mutants) {
   const dead = !bad && child.status !== 0 && /AssertionError/.test(output);
   if (bad) invalid += 1; else if (dead) killed += 1; else survived += 1;
   console.log(`${bad ? 'INVALID' : dead ? 'KILLED' : 'SURVIVED'} ${name}`);
-  if (!dead) console.log(output.slice(-3000), child.error?.message ?? '');
+  // Preserve the original node:test result, including assertion/infra details; no additional verdict rules.
+  console.log('CHILD_RESULT', JSON.stringify({status:child.status, signal:child.signal, error:child.error?.message ?? ''}));
+  console.log(output, child.error?.message ?? '');
 }
 console.log(`mutants ${mutants.length}, killed ${killed}, survived ${survived}, invalid ${invalid}`);
 process.exit(survived || invalid ? 1 : 0);

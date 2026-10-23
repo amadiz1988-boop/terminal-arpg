@@ -67,26 +67,26 @@ assert.equal(paidDecision({ live: { ...paidLive, fresh: false } }).allowed, fals
 assert.equal(paidDecision({ live: { ...paidLive, map: 'pay_fild04' } }).allowed, false);
 assert.equal(paidDecision({ live: { ...paidLive, revision: 30 } }).allowed, false);
 const dashboard = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
-const switchSource = dashboard.slice(dashboard.indexOf('async function queuePlayerWorldMapTeleport('),
-  dashboard.indexOf('async function queueServerAgentRelocation('));
+const switchStart = dashboard.indexOf('async function queuePlayerWorldMapTeleport(');
+const switchSource = dashboard.slice(switchStart,
+  dashboard.indexOf('\nasync function adoptWorldMapFarmTarget(', switchStart));
 assert.ok(switchSource.indexOf("action: 'prepare_farm_switch'") <
   switchSource.indexOf("action: 'stop_farm'"));
 assert.match(switchSource, /parentFarmMap: controller\.targetMap/);
-assert.match(switchSource, /stage: 'WAIT_PREPARED_FARM'/);
+assert.doesNotMatch(switchSource, /WAIT_PREPARED_FARM|pendingRelocations/);
+assert.match(switchSource, /return \{ reason: 'WORLD_MAP_SUPPLY_QUEUED', targetMap: mapId,\s+command, supplyReason: preflight.supplyReason \}/);
 assert.match(switchSource, /nativeSupplyPolicyCommandEnabled && kind === 'farm'\s*\? \{ nextFarmMap: mapId \} : null/);
 assert.match(switchSource, /const farmRules = mode === 'PERSISTENT_IDLE'[\s\S]*?buildCanonicalFarmRules\(account[\s\S]*?\{ farmRules \}/);
 assert.match(switchSource, /kind === 'farm' && currentMap === mapId[\s\S]*?cost: 0, cooldownSeconds: 0/);
-const admittedSelection = switchSource.slice(switchSource.indexOf('relocationRequests.add(charId)'));
-assert.ok(admittedSelection.indexOf("kind === 'farm' && currentMap === mapId") <
-  admittedSelection.indexOf('readFarmMapSupplyPreflight(account, controller)'));
-assert.match(switchSource, /if \(nativeSupplyPolicyCommandEnabled && kind === 'farm'\) \{\s*controller = await ensureIdleFarmSupplyPolicy\(account, controller\);\s*const preflight/);
+assert.ok(switchSource.indexOf("kind === 'farm' && currentMap === mapId") <
+  switchSource.indexOf('readFarmMapSupplyPreflight(account, controller)'));
+assert.match(switchSource, /if \(nativeSupplyPolicyCommandEnabled && kind === 'farm'\) \{\s*const ensured = await withLegacyHandlerNativeWaitPermit\(/);
+assert.match(switchSource, /controller = ensured;\s*const preflight = await readFarmMapSupplyPreflight\(account, controller\)/);
 assert.match(switchSource, /nativeSupplyPolicyCommandEnabled && kind === 'farm'\s*\? \{ nextFarmMap: mapId \} : null/);
 assert.match(dashboard, /const services = await nativeSupplyServicePlan\(account\);\s*Object\.assign\(farmRules, services\)/);
 assert.match(dashboard, /farmRules\.supplyServiceRoute = services\.shopServiceRoute/);
-assert.ok(dashboard.includes("pending.stage === 'WAIT_PREPARED_FARM'"));
-assert.ok(dashboard.includes("'SUPPLY_SERVICE_UNAVAILABLE'"));
-assert.ok(dashboard.includes('attempts: Math.min(3'));
-assert.ok(dashboard.includes("action: 'resume_paid_farm_switch'"));
-assert.ok(dashboard.includes("stage: 'WAIT_PAID_FARM_RESUME'"));
-assert.ok(dashboard.includes('paidResumeAttempted: true'));
+// Native owns supply arrival/retry; no Web timer or follow-up paid-resume command.
+assert.doesNotMatch(dashboard, /pending\.stage === 'WAIT_PREPARED_FARM'|stage: 'WAIT_PAID_FARM_RESUME'|action: 'resume_paid_farm_switch'/);
+assert.match(switchSource, /if \(!row\.landing\)\s*throw new HttpError\(409, 'WORLD_MAP_SUPPLY_LANDING_UNAVAILABLE'\)/);
+assert.match(switchSource, /if \(preflight\.reason !== 'SUPPLY_REQUIRED'\)\s*throw new HttpError\(503, preflight.reason\)/);
 console.log('FARM_MAP_SUPPLY_SYNTHETIC_PASS cases=44 authority=simulated');

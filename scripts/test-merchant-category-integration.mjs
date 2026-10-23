@@ -13,6 +13,8 @@ const source = path => process.env.G90_TEST_SOURCE_REF
 const storage=()=>{const values=new Map();return {getItem:k=>values.get(k)??null,
   setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};};
 const commandId='123e4567-e89b-42d3-a456-426614174000';
+const createCommandBus=vm.runInNewContext(source('ops/ro-stack/dashboard/state-delta.js')
+  + '; StateDelta.createCommandBus',{setTimeout,clearTimeout,AbortController});
 function entryFixture(kind='MERCHANT') {
   const calls=[],events=[],saved=storage(),charId=7,map='g8l_hub';
   const receipt={operation:'SERVICE_ENTER',status:'CONFIRMED',commandId,serviceKind:kind,
@@ -24,12 +26,16 @@ function entryFixture(kind='MERCHANT') {
   const controller={charId,revision:21,available:true,controller:'SERVER_AGENT',ownershipState:'SERVER_AGENT',agentEnabled:true,
     liveStatus:{fresh:true,resident:true,revision:21,map,x:100,y:100}};
   let plays=0;
-  const session=new ServiceEntrySession({storage:saved,newId:()=>commandId,wait:async()=>{},attempts:1,
+  const bus=createCommandBus();globalThis.StateDelta={commands:bus};
+  const session=new ServiceEntrySession({storage:saved,newId:()=>commandId,
     update:(state,detail)=>events.push({state,detail}),request:async(path,options)=>{
       calls.push({path,method:options?.method??'GET'});
       if(path.endsWith('/controller'))return controller;
       if(path.endsWith('/ownership'))return {ownership:{charId,owner:'SERVER_AGENT',ownershipState:'SERVER_AGENT',agentEnabled:true,revision:20}};
-      if(options?.method==='POST')return {command:{status:'QUEUED'}};
+      if(options?.method==='POST'){
+        bus.observe(charId,'full',{rev:21,map,mode:'PERSISTENT_IDLE'});bus.deliver({command});
+        return {command:{charId,commandId,action:'service_enter',status:'QUEUED'}};
+      }
       if(path.includes('/commands/'))return {command};
       return snapshot;
     }});
@@ -42,7 +48,8 @@ test('merchant entry uses state-only reads and accepted READY receipt gating',as
   assert.equal(h.events.at(-1).detail.snapshot.consistent,true);
   assert.equal(h.events.at(-1).state,'READY');
   assert.deepEqual(h.calls.filter(c=>c.path.startsWith('/api/merchant')).map(c=>c.path),
-    ['/api/merchant?view=state','/api/merchant?view=state']);
+    ['/api/merchant?view=state']);
+  assert.equal(h.calls.filter(c=>c.path.includes('/commands/')).length,0,'new intent waits for push, not command GET');
   assert.equal(h.calls.filter(c=>c.method==='POST').length,1);
   assert.equal(h.saved.getItem('service-entry-pending-7'),null);
   assert.ok(h.saved.getItem('service-entry-ready-7'));
@@ -56,7 +63,7 @@ test('settled merchant restore revalidates the same command without POST or film
 });
 test('refine entry endpoint is unchanged by merchant state projection',async()=>{
   const h=entryFixture('REFINE');assert.equal(await h.session.enter('REFINE',7,h.play),true);
-  assert.deepEqual(h.calls.filter(c=>c.path.startsWith('/api/refine')).map(c=>c.path),['/api/refine','/api/refine']);
+  assert.deepEqual(h.calls.filter(c=>c.path.startsWith('/api/refine')).map(c=>c.path),['/api/refine']);
 });
 test('accepted READY mount resumes verified state and ignores stale callbacks',async()=>{
   let registered,instance,current=true,opened=0,closed=0;

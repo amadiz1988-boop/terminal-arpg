@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {runInNewContext} from 'node:vm';
+import {createContext, runInContext, runInNewContext} from 'node:vm';
 import {createControllerStatus, W1_ACTION} from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 import {assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit} from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 
@@ -82,25 +82,39 @@ const extract = name => {
   assert.ok(start >= 0);
   return app.slice(start, app.indexOf('\n}', start) + 2);
 };
+const between = (from, to) => {
+  const start = app.indexOf(from), end = app.indexOf(to, start);
+  assert.ok(start > 0 && end > start, `${from} .. ${to}`);
+  return app.slice(start, end);
+};
+const flush = async (n = 8) => {for (let i = 0; i < n; i += 1) await new Promise(resolve => setImmediate(resolve));};
+const within = (promise, ms = 2000) => Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error(`act did not settle within ${ms} ms`)), ms).unref())]);
+// B2 (D31): the act() path is admission (HTTP) + pushed command row (rAthena clif.cpp packet_db dispatch owns the result; roBrowser
+// NetworkManager hookPacket reacts to the pushed packet). One context runs the real bus, CommandTracking and app command scope.
 function uiFixture(post) {
-  const nodes = new Map();
+  const nodes = new Map(), timers = new Map(); let next = 1;
   const $ = key => {if (!nodes.has(key)) nodes.set(key, {}); return nodes.get(key);};
-  const c = { $, taskInProgress: () => false, stateStreamSession: {},
-    farmTargetBlockedMessage: reason => reason, setAfkStatus() {}, afkStatusLabel() {},
+  const c = createContext({ $, console, crypto, setTimeout, clearTimeout, AbortController, taskInProgress: () => false,
+    stateStreamSession: {isTaken: () => false, generation: () => 1, isRejected: () => false},
+    farmTargetBlockedMessage: reason => reason, renderAfkStatus() {},
     beginLatencyInteraction: () => ({}), completeLatencyInteraction() {}, api: post,
     refresh: () => assert.fail('automation must use its response or push, not reread state'),
-  };
-  c.StateDelta = runInNewContext(['state-delta.js', 'state-delta-view.js', 'command-tracking.js', 'state-delta-commands.js'] // index.html order
-    .map(file => readFileSync(new URL('../ops/ro-stack/dashboard/' + file, import.meta.url), 'utf8')).join('\n') + '; StateDelta', {setTimeout, clearTimeout, AbortController});
-  const ui = runInNewContext(`let lastState = {character:{charId:7}, running:false, ownership:null};
+  });
+  c.globalThis = c;
+  for (const file of ['state-delta.js', 'state-delta-view.js', 'command-tracking.js', 'state-delta-commands.js']) // index.html order
+    runInContext(readFileSync(new URL('../ops/ro-stack/dashboard/' + file, import.meta.url), 'utf8'), c);
+  c.StateDelta.commands = c.StateDelta.createCommandBus({setTimer: (cb, ms) => {timers.set(next, {cb, ms}); return next++;}, clearTimer: id => timers.delete(id)});
+  const ui = runInContext(`let lastState = {character:{charId:7}, running:false, ownership:null};
     const stateDeltaClient = StateDelta.createDeltaClient({getState:()=>lastState,
       apply:partial=>{lastState={...lastState,...partial,character:{...lastState.character,...partial.character},derived:{...lastState.derived,...partial.derived}};},
       fullState(){}, reconnect(){throw Error('unexpected reconnect');}});
     stateDeltaClient.handle('full',{v:1,t:'full',cid:7,epoch:'native.idle',seq:1,f:{phase:'IDLE'}});
+    const pendingItemCommands = new Map(), optimisticItemActions = new Map();
+    ${between('const statCommandQueue = [];', '\nfunction trackStatIntent(')}
     ${extract('syncAutomationControls')}; ${extract('applyAutomationController')};
     async ${extract('act')};
-    ({sync:syncAutomationControls, apply:applyAutomationController, act, state:()=>lastState})`, c);
-  return {ui, $};
+    ({sync:syncAutomationControls, apply:applyAutomationController, act, state:()=>lastState, observers:itemCommandObservers})`, c);
+  return {ui, $, c, timers};
 }
 test('I-08 entry and pushed state use one controller action/blocker pair, even when running disagrees', () => {
   const {ui, $} = uiFixture();
@@ -116,24 +130,46 @@ test('I-08 entry and pushed state use one controller action/blocker pair, even w
   for (const name of ['applyGameEntryLeanState', 'applyStateBody'])
     assert.match(extract(name), /syncAutomationControls\(state\)/);
 });
-test('I-08 automation 409 applies the exact response controller without another read', async () => {
-  const blocked = controller('PERSISTENT_IDLE', true);
-  const {ui, $} = uiFixture(async () => {throw Object.assign(Error('task_already_active'),
-    {status:409, payload:{controller:blocked}});});
-  await ui.act('start');
-  assert.equal(ui.state().ownership, blocked);
-  assert.equal($('#start').disabled, true);
-  assert.equal($('#stop').disabled, !blocked.actions.stopFarm);
-  assert.equal($('#start').title, blocked.actionBlockers.startFarm);
+// W3-HF2: the HTTP refusal carries no controller (test above, server side). A 409 admission refusal is one REJECTED row on the
+// command bus; the controls are redrawn from the pushed controller and the player reads the reason, with no other read.
+test('I-08 automation 409 admission refusal settles as REJECTED, keeps the pushed controller and reads nothing', async () => {
+  const pushed = controller('PERSISTENT_IDLE', false), stale = controller('PERSISTENT_IDLE', true, false);
+  const posted = [];
+  const {ui, $} = uiFixture(async (url, options) => {posted.push([url, JSON.parse(options.body)]);
+    throw Object.assign(Error('task_already_active'), {status:409, code:'task_already_active',
+      payload:{admission:'refused', code:'task_already_active', controller:stale}});});
+  ui.apply(pushed);
+  await within(ui.act('start'));
+  assert.equal(posted.length, 1);
+  assert.equal(posted[0][0], '/api/automation');
+  assert.equal(posted[0][1].action, 'start');
+  assert.equal(ui.state().ownership, pushed, 'an HTTP body controller is never applied');
+  assert.equal($('#start').disabled, false);
+  assert.equal($('#stop').disabled, !pushed.actions.stopFarm);
+  assert.equal($('#automationNotice').textContent, '角色已在掛機中或正在進行其他動作');
+  assert.equal(ui.observers.size, 0);
 });
 test('I-08 successful result uses its controller; queued response waits for push', async () => {
   const allowed = controller('PERSISTENT_IDLE', false);
-  const {ui, $} = uiFixture(async () => ({controller:allowed}));
-  await ui.act('start');
-  assert.equal(ui.state().ownership, allowed);
-  assert.equal($('#start').disabled, false);
-  const queued = uiFixture(async () => ({command:{status:'QUEUED'}}));
-  await queued.ui.act('start');
-  assert.equal(queued.$('#start').disabled, true);
+  const direct = uiFixture(async () => ({controller:allowed}));
+  void direct.ui.act('start');
+  await flush();
+  assert.equal(direct.ui.state().ownership, allowed);
+  let commandId = null;
+  const queued = uiFixture(async (_url, options) => {commandId = JSON.parse(options.body).commandId;
+    return {command:{commandId, charId:7, action:'start_farm', status:'QUEUED', reasonCode:null}};});
+  queued.ui.apply(allowed);
+  let done = false;
+  const acting = queued.ui.act('start').then(() => {done = true;});
+  await flush();
+  assert.match(commandId, /^[0-9a-f-]{36}$/);
+  assert.equal(queued.$('#start').disabled, true, 'QUEUED admission is not a result');
   assert.equal(queued.$('#stop').disabled, true);
+  assert.equal(queued.$('#automationNotice').textContent, '已送出，等待遊戲伺服器確認');
+  assert.equal(done, false);
+  queued.c.StateDelta.commands.deliver({command:{commandId, charId:7, action:'start_farm', status:'CONFIRMED', reasonCode:null}});
+  await within(acting);
+  assert.equal(queued.$('#automationNotice').textContent, '遊戲伺服器已確認掛機指令');
+  assert.equal(queued.$('#start').disabled, false);
+  assert.equal(queued.ui.observers.size, 0);
 });

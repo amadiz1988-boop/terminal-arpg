@@ -9,7 +9,7 @@ const mutations=[
  ['kafra-reentry','kafra-ui.mjs','this.pending = null;\n      const raw','const raw'],
  ['tree-reentry','world-tree/core.mjs','this.pending = null; this.result = null;','this.result = null;'],
  ['merchant-reentry','merchant-ui.mjs','this.pending = null;\n    const raw','const raw'],
- ['refine-refresh','refine-session.mjs',"await this.read();if(generation!==this.generation)return;this.selection=null;this.emit('IDLE');","await this.read();this.selection=null;this.emit('IDLE');"],
+ ['refine-refresh','refine-session.mjs',"await this.read();if(generation!==this.generation||!owner())return;this.selection=null;this.emit('IDLE');","await this.read();this.selection=null;this.emit('IDLE');"],
  ['refine-late-catch','refine-frozen-ui.mjs',"if(generation===controller.generation&&isCurrent())controller.emit('UNCERTAIN',e.message);","controller.emit('UNCERTAIN',e.message);"],
  ['card-late-catch','card-synthesis-ui.mjs',"if(generation===controller.generation&&isCurrent())controller.emit('UNCERTAIN', e.message);","controller.emit('UNCERTAIN', e.message);"],
  ['tree-late-catch','world-tree/loader.mjs',"if(generation===controller.generation&&isCurrent())controller.pendingVerification(error.message);","controller.pendingVerification(error.message);"],

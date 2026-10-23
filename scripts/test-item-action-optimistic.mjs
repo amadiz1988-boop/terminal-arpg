@@ -1,5 +1,6 @@
 // G8L-201: item popup action label + optimistic use/equip/unequip with rollback.
 // Offline only: runs the real app.js item handler in a vm with a simulated server.
+// B2: admission + push; the simulated server only pushes (no event poll, no timeout rollback, no readback).
 // node scripts/test-item-action-optimistic.mjs [--samples N] [--baseline <git-ref>]
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -27,34 +28,53 @@ function blockAfter(source, marker) {
 const optionalFn = (source, name) =>
   source.includes(`function ${name}(`) ? blockAfter(source, `function ${name}(`) : '';
 
-// Simulated server: POST RTT, native apply delay after the POST returns, event poll RTT.
+// B2 (D31): the item action is admitted over HTTP (202 + QUEUED row) and settled by Native's push: the pushed slot or the pushed
+// command row (rAthena clif.cpp packet_db dispatch owns the result; roBrowser NetworkManager hookPacket reacts to the pushed
+// packet). The retired event poll, timeout rollback and refresh readback are gone: the simulated server below only pushes.
+// One context runs the real state-delta bus, CommandTracking, app command scope, awaitPushed and the real dblclick handler.
 function createHarness(app, { seed = 7 } = {}) {
   let state = seed;
   const random = () => ((state = (state * 1103515245 + 12345) % 2147483648) / 2147483648);
   const between = (min, max) => min + random() * (max - min);
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const handler = blockAfter(app, "document.addEventListener('dblclick', async (event) =>");
-  const context = vm.createContext({ setTimeout, clearTimeout, performance, console, globalThis: null });
+  const scopeStart = app.indexOf('const statCommandQueue = [];'), scopeEnd = app.indexOf('\nfunction trackStatIntent(', scopeStart);
+  assert.ok(scopeStart > 0 && scopeEnd > scopeStart);
+  // The page's own 7 s item deadline (raceItemCommand -> awaitPushed) is fired by the test; every other timer is real.
+  const deadlines = new Set();
+  const pageSetTimeout = (fn, ms) => { if (ms === 7000) { const timer = { fn }; deadlines.add(timer); return timer; } return setTimeout(fn, ms); };
+  const pageClearTimeout = (timer) => { if (!deadlines.delete(timer)) clearTimeout(timer); };
+  const fireDeadlines = () => { const due = [...deadlines]; deadlines.clear(); for (const timer of due) timer.fn(); return due.length; };
+  const context = vm.createContext({ setTimeout: pageSetTimeout, clearTimeout: pageClearTimeout, performance, console, crypto,
+    AbortController, structuredClone, globalThis: null });
   context.globalThis = context;
+  for (const file of ['state-delta.js', 'state-delta-view.js', 'command-tracking.js', 'state-delta-commands.js']) // index.html order
+    vm.runInContext(read(`ops/ro-stack/dashboard/${file}`), context);
   vm.runInContext(optimisticSource, context);
   vm.runInContext(`
     var inventoryLoading = false;
     var inventoryItems = [], pendingItemCommands = new Set(), optimisticItemActions = new Map();
-    var lastState = { character: {}, equipment: [] }, inventoryItemClickTimer = null, selectedCardBinId = null,
-      selectedCardItemKey = null, selectedCardInventoryIndex = null;
+    var lastState = { character: { charId: 7 }, derived: {}, inventory: [], equipment: [] }, inventoryItemClickTimer = null,
+      selectedCardBinId = null, selectedCardItemKey = null, selectedCardInventoryIndex = null;
+    var stateStreamSession = { isTaken: () => false, generation: () => 1 };
+    var pushedStateWaiters = new Set();
     var nonConsumableTravelItemIds = new Set([601, 602]);
     var $ = () => ({ textContent: '' });
     var listeners = {};
     var document = { addEventListener: (type, fn) => { listeners[type] = fn; } };
     var closeCardArtPreview = () => {}, playCombatSound = () => {}, equipSoundKey = () => '';
-    var openCardMergeDialog = () => {}, setEquipment = () => {}, characterCommandMeta = () => ({});
+    var openCardMergeDialog = () => {}, setEquipment = () => {};
     var selectedCardIdentity = () => ({ itemKey: '', binId: null, inventoryIndex: null });
     var authoritativePositionOf = () => null, authoritativePositionChanged = () => false;
-    var eventApiUrl = () => '/api/events', refresh = async () => {}, itemEquipmentEntry = (item) => item;
+    var itemEquipmentEntry = (item) => item;
     var beginExperienceTrace = () => ({ visibleAt: null }), markExperienceRequest = () => {};
     var markExperienceAuthoritative = () => {}, settleExperienceTrace = async () => {};
     var renderInventory = () => onRender(inventoryItems);
     var onRender = () => {}, api = async () => ({});
+    ${app.slice(scopeStart, scopeEnd)}
+    var observerCount = () => itemCommandObservers.size;
+    ${blockAfter(app, 'function characterCommandMeta(')}
+    ${blockAfter(app, 'function awaitPushed(')}
     ${blockAfter(app, 'function inventoryMatchesIdentity(')}
     ${blockAfter(app, 'function hasInventoryIdentity(')}
     ${blockAfter(app, 'function inventoryIdentityKey(')}
@@ -67,49 +87,53 @@ function createHarness(app, { seed = 7 } = {}) {
     ${handler});
   `, context);
 
-  async function run({ action, item, fail = false, server = {} }) {
+  // outcome: 'confirm' (pushed slot), 'confirmRow' (pushed CONFIRMED row, then the limit), 'refused' (HTTP admission refusal),
+  // 'error' (HTTP 500: not a refusal; a later pushed REJECTED row), 'deadline' (7 s passes, then the pushed slot).
+  async function run({ action, item, outcome = 'confirm', server = {} }) {
     const before = { itemKey: 'k1', category: action === 'use' ? 'consumable' : 'equipment', ...item };
-    context.inventoryItems = [before, { itemKey: 'other', category: 'consumable', amount: 3 }];
-    let serverItem = { ...before };
-    let visibleAt = null;
+    const other = { itemKey: 'other', category: 'consumable', amount: 3 };
+    context.lastState = { ...context.lastState, inventory: [before, other] };
+    context.inventoryItems = [before, other];
+    let visibleAt = null, midway = null;
+    const calls = [];
     const t0 = performance.now();
     const changed = (items) => {
       const now = items.find((entry) => entry.itemKey === 'k1');
       return !now || Number(now.amount) !== Number(before.amount) || Boolean(now.equipped) !== Boolean(before.equipped);
     };
+    const view = () => ({ notice: context.lastNotice, pending: context.optimisticItemActions.size,
+      shown: context.inventoryItems.find((entry) => entry.itemKey === 'k1') ?? null });
+    const pushSlot = () => {
+      const after = action === 'use' ? { ...before, amount: before.amount - 1 } : { ...before, equipped: action === 'equip' };
+      context.lastState = { ...context.lastState, inventory: [...(after.amount > 0 ? [after] : []), other] };
+      context.setInventory(context.lastState.inventory);
+      for (const waiter of [...context.pushedStateWaiters]) waiter();
+    };
+    const pushRow = (commandId, status, reasonCode = null) =>
+      context.StateDelta.commands.deliver({ command: { commandId, charId: 7, action: 'item_action', status, reasonCode } });
     context.onRender = (items) => { if (visibleAt === null && changed(items)) visibleAt = performance.now() - t0; };
     context.api = async (url, options = {}) => {
-      if (url === '/api/item-action') {
-        await sleep(between(...(server.postMs ?? [40, 160])));
-        if (fail) throw Object.assign(Error('伺服器拒絕操作'), { status: 500 });
-        setTimeout(() => {
-          serverItem = action === 'use'
-            ? { ...serverItem, amount: serverItem.amount - 1 }
-            : { ...serverItem, equipped: action === 'equip' };
-        }, between(...(server.applyMs ?? [20, 120])));
-        return {};
+      calls.push(url);
+      assert.equal(url, '/api/item-action', 'the item action reads nothing');
+      const { commandId } = JSON.parse(options.body);
+      await sleep(between(...(server.postMs ?? [40, 160])));
+      const later = (fn) => setTimeout(fn, between(...(server.applyMs ?? [20, 120])));
+      if (outcome === 'refused')
+        throw Object.assign(Error('伺服器拒絕操作'), { status: 409, payload: { admission: 'refused', code: 'ITEM_ACTION_REFUSED' } });
+      if (outcome === 'error') {
+        later(() => { midway = view(); pushRow(commandId, 'REJECTED', 'item_not_usable'); });
+        throw Object.assign(Error('伺服器暫時無法回應'), { status: 500 });
       }
-      await sleep(between(...(server.pollMs ?? [30, 90])));
-      return { live: { inventory: serverItem.amount > 0 ? [serverItem] : [], domainRevisions: {} } };
+      if (outcome === 'deadline') later(() => { assert.equal(fireDeadlines(), 1); setTimeout(() => { midway = view(); pushSlot(); }, 5); });
+      // raceItemCommand: a CONFIRMED row before the limit waits for the pushed slot; at the limit the row itself settles.
+      else if (outcome === 'confirmRow') later(() => { pushRow(commandId, 'CONFIRMED'); setTimeout(() => { midway = view(); assert.equal(fireDeadlines(), 1); }, 5); });
+      else later(pushSlot);
+      return { command: { commandId, charId: 7, action: 'item_action', status: 'QUEUED', reasonCode: null } };
     };
-    let pendingAtRefresh = null, lateApplied = false;
-    context.refresh = async () => {};
-    context.settleExperienceTrace = async () => {};
-    if (server.lateRefresh) {
-      context.refresh = () => {
-        pendingAtRefresh = context.optimisticItemActions.size;
-        return new Promise((resolve) => setTimeout(() => {
-          context.setInventory([{ ...serverItem }]);
-          lateApplied = true;
-          resolve();
-        }, 5));
-      };
-      context.settleExperienceTrace = () => sleep(20);
-    }
     const node = { dataset: { action, itemKey: 'k1', name: '紅色藥水' }, classList: { add() {}, remove() {} }, textContent: '' };
     await context.listeners.dblclick({ target: { closest: () => node } });
     return { visibleAt, totalMs: performance.now() - t0, final: context.inventoryItems.map((entry) => ({ ...entry })),
-      notice: context.lastNotice, pending: context.optimisticItemActions.size, pendingAtRefresh, lateApplied };
+      ...view(), midway, calls, observers: context.observerCount(), deadlines: deadlines.size };
   }
   return { run };
 }
@@ -131,7 +155,7 @@ async function measure(app, label) {
     for (let i = 0; i < samples; i += 1) visible.push((await harness.run(spec)).visibleAt);
     rows[name] = { samples, visibleP50Ms: percentile(visible, 50), visibleP95Ms: percentile(visible, 95) };
   }
-  console.log(JSON.stringify({ label, model: 'post 40-160ms, apply 20-120ms, poll 30-90ms', ...rows }));
+  console.log(JSON.stringify({ label, model: 'post 40-160ms, push 20-120ms (no poll)', ...rows }));
   return rows;
 }
 
@@ -173,33 +197,53 @@ async function measure(app, label) {
   assert.ok(html.indexOf('/item-optimistic.js') < html.indexOf('/app.js?v='), 'helper loads before app.js');
 }
 
-// 3. Real handler: optimistic feedback before the server, rollback on failure.
+// 3. Real handler: optimistic feedback before the server; only a refusal rolls back; a deadline is not a failure.
 const current = read('ops/ro-stack/dashboard/app.js');
 {
   const harness = createHarness(current, { seed: 11 });
+  const confirmedText = { use: '伺服器已確認使用道具', equip: '伺服器已確認穿上裝備', unequip: '伺服器已確認卸下裝備' };
   for (const spec of Object.values(cases)) {
     const ok = await harness.run(spec);
     assert.ok(ok.visibleAt !== null && ok.visibleAt < 30, `${spec.action} optimistic visible ${ok.visibleAt}`);
     assert.equal(ok.pending, 0);
-    assert.match(ok.notice, /伺服器已確認/);
-    const failed = await harness.run({ ...spec, fail: true });
-    assert.ok(failed.visibleAt !== null, `${spec.action} shows optimistic state before failure`);
-    const restored = failed.final.find((entry) => entry.itemKey === 'k1');
+    assert.equal(ok.notice, confirmedText[spec.action]);
+    assert.deepEqual(ok.calls, ['/api/item-action']);
+    assert.equal(ok.observers, 0);
+    const confirmedRow = await harness.run({ ...spec, outcome: 'confirmRow' });
+    assert.equal(confirmedRow.midway.pending, 1, 'before the limit the CONFIRMED row waits for the pushed slot');
+    assert.notEqual(confirmedRow.midway.notice, confirmedText[spec.action]);
+    assert.equal(confirmedRow.notice, confirmedText[spec.action], `${spec.action} a pushed CONFIRMED row settles at the limit`);
+    assert.equal(confirmedRow.pending, 0);
+
+    const refused = await harness.run({ ...spec, outcome: 'refused' });
+    assert.ok(refused.visibleAt !== null, `${spec.action} shows optimistic state before the refusal`);
+    const restored = refused.final.find((entry) => entry.itemKey === 'k1');
     assert.equal(restored.amount, spec.item.amount, `${spec.action} rollback amount`);
     assert.equal(Boolean(restored.equipped), Boolean(spec.item.equipped), `${spec.action} rollback equipped`);
-    assert.equal(failed.notice, '伺服器拒絕操作');
+    assert.equal(refused.notice, '伺服器拒絕操作', 'the server sentence of an admission refusal');
+    assert.equal(refused.pending, 0);
+
+    // A 500 is not a refusal: the projection stays (結果未定) until Native's pushed REJECTED row withdraws it.
+    const failed = await harness.run({ ...spec, outcome: 'error' });
+    assert.equal(failed.midway.notice, '結果未定，繼續等候伺服器推送');
+    assert.equal(failed.midway.pending, 1, `${spec.action} projection kept while the result is unknown`);
+    assert.ok(spec.action === 'use' ? failed.midway.shown.amount === spec.item.amount - 1 : failed.midway.shown.equipped === (spec.action === 'equip'),
+      `${spec.action} still projected`);
+    const back = failed.final.find((entry) => entry.itemKey === 'k1');
+    assert.equal(back.amount, spec.item.amount); assert.equal(Boolean(back.equipped), Boolean(spec.item.equipped));
+    assert.equal(failed.notice, '角色目前無法使用這個道具');
     assert.equal(failed.pending, 0);
+    assert.deepEqual(failed.calls, ['/api/item-action'], 'no resend and no readback');
   }
-  // Server never confirms within the window: rollback to the snapshot.
-  const stuck = await harness.run({ ...cases.equip, server: { applyMs: [9000, 9000], pollMs: [1000, 1000] } });
-  assert.equal(stuck.final.find((entry) => entry.itemKey === 'k1').equipped, false);
-  assert.match(stuck.notice, /伺服器尚未確認/);
-  // Unconfirmed: the projection is gone before confirmItemAction's refresh(), so a late
-  // setInventory (landing after rollback, during settle) shows server state, not the projection.
-  const late = await harness.run({ ...cases.equip, server: { applyMs: [9000, 9000], pollMs: [1000, 1000], lateRefresh: true } });
-  assert.equal(late.pendingAtRefresh, 0, 'optimistic entry deleted before refresh()');
-  assert.equal(late.lateApplied, true, 'late setInventory ran after rollback');
-  assert.equal(late.final.find((entry) => entry.itemKey === 'k1').equipped, false);
+  // The 7 s deadline passes: 結果確認中, no rollback, no timer; the later pushed slot still confirms.
+  const late = await harness.run({ ...cases.equip, outcome: 'deadline' });
+  assert.equal(late.midway.notice, '結果確認中');
+  assert.equal(late.midway.pending, 1, 'deadline is not a rollback');
+  assert.equal(late.midway.shown.equipped, true, 'the projection is still shown after the deadline');
+  assert.equal(late.notice, '伺服器已確認穿上裝備');
+  assert.equal(late.final.find((entry) => entry.itemKey === 'k1').equipped, true);
+  assert.equal(late.pending, 0); assert.equal(late.deadlines, 0);
+  assert.deepEqual(late.calls, ['/api/item-action']);
 }
 
 // 4. Scripted p50/p95 click->visible measurement (current vs optional baseline).

@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 import { createWorldMapTeleportPresentation } from '../ops/ro-stack/dashboard/world-map-teleport-presentation.mjs';
+import { runClassicAppInContext } from './lib/classic-app-fixture.mjs';
 
 const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
 const section = (start, end) => {
@@ -15,9 +16,18 @@ const section = (start, end) => {
   return app.slice(a, b);
 };
 const turn = () => new Promise(resolve => setImmediate(resolve));
+// B2 (D31): the real account lifecycle (classic-app-fixture), state-delta bus, followResult / CommandTracking and app command
+// scope run in the same context; the travel waits for the pushed arrival (rAthena clif.cpp packet_db dispatch owns the result;
+// roBrowser NetworkManager hookPacket reacts to the push). Closing the card only ends the UI lifetime, never the Native command.
+const dashboardFile = name => readFileSync(new URL(`../ops/ro-stack/dashboard/${name}`, import.meta.url), 'utf8');
+const CHAR_ID = 7;
+const scopeSource = 'const pendingItemCommands = new Map(), optimisticItemActions = new Map();\n'
+  + section('const statCommandQueue = [];', '\nfunction trackStatIntent(') + '\n'
+  + section('const farmTargetRouteBlockerMessages =', '\nfunction farmTargetBlockedMessage(') + '\n'
+  + section('function teleportBlockedMessage(', '\n// G8L-211: a refused World Map press.') + '\n';
 
 async function fixture() {
-  const nodes = new Map(), timers = new Map(), events = new Map();
+  const nodes = new Map(), timers = new Map(), listeners = new Map();
   let now = 0, next = 0, endFilm, completed = 0, requests = 0, loads = 0;
   const node = () => ({ dataset: {}, attrs: {}, inert: false, disabled: false, textContent: '',
     classList: { values: new Set(), add(v) { this.values.add(v); }, remove(v) { this.values.delete(v); },
@@ -36,7 +46,8 @@ async function fixture() {
     worldMapTravelPresentation: null, worldMapTravelModulePromise: null, worldMapTravelFilmTarget: '',
     ensureHeimdallMedia: async () => media, heimdallMedia: media, setMusicContext: c => musicContexts.push(c),
     primeWorldMapTravelFilm: noop, farmMapAvailabilityData: null, farmMapAvailabilityPromise: null,
-    lastState: { derived: { map: 'field' } },
+    lastState: { character: { charId: CHAR_ID }, derived: { map: 'field' } }, console,
+    stateStreamSession: { isTaken: () => false, generation: () => 1 },
     showWorldMapArrival() { completed++; }, refresh: noop, worldMapOpenGeneration: 0,
     RainbowWorldMap: { cancelPendingTap: noop }, closeWorldMapDetail: noop, worldMapZoom: null,
     reportWebPresence: noop, restartCombatDelivery: noop, restartStatePolling: noop, farmTargetBlockedMessage: v => v,
@@ -46,15 +57,19 @@ async function fixture() {
     api: async () => { requests++; return {}; },
     fetch: async () => { requests++; return { ok: true, json: async () => ({}) }; },
     setTimeout(fn, ms) { const id = ++next; timers.set(id, { fn, at: now + ms }); return id; },
-    clearTimeout(id) { timers.delete(id); }, addEventListener: (type, fn) => events.set(type, fn) };
+    clearTimeout(id) { timers.delete(id); },
+    addEventListener: (type, fn) => { if (!listeners.has(type)) listeners.set(type, []); listeners.get(type).push(fn); } };
   vm.createContext(context);
-  vm.runInContext(section('async function ensureWorldMapTravelPresentation()', '// The retained media controller')
+  context.globalThis = context;
+  vm.runInContext(dashboardFile('state-delta.js'), context);
+  vm.runInContext(dashboardFile('state-delta-commands.js'), context);
+  runClassicAppInContext(scopeSource + section('async function ensureWorldMapTravelPresentation()', '// The retained media controller')
     .replace("import('/world-map-teleport-presentation.mjs')",
       'Promise.resolve({ createWorldMapTeleportPresentation: globalThis.createWorldMapTeleportPresentation })')
     + section('function showWorldMapTravelFilm(visible)', 'function showWorldMapNotice(')
     + section('function showWorldMapNotice(', 'function syncMapInfoToLive(')
     + section('const pushedStateWaiters = new Set();', 'function showWorldMapArrival(')
-    + app.match(/addEventListener\('pagehide', \(\) => \{ clearWorldMapTravelBlockTimer\(\);[^\n]+/)[0], context);
+    + app.match(/addEventListener\('pagehide', \(\) => \{ clearWorldMapTravelBlockTimer\(\);[^\n]+/)[0], context, app);
   const presentation = await vm.runInContext('ensureWorldMapTravelPresentation()', context);
   const open = () => vm.runInContext('openWorldMap()', context);
   const close = () => vm.runInContext('closeWorldMap()', context);
@@ -109,7 +124,7 @@ test('the abandoned waiting travel cannot touch the reopened bridge', { timeout:
   assert.equal(await stale, 'AbortError', 'its UI observer is gone');
   f.presentation.beginSubmission();
   f.presentation.preflightAccepted({ mapId: 'prontera', name: '普隆德拉' });
-  f.context.lastState = { derived: { map: 'g8l_hub', runtimePhase: 'PERSISTENT_IDLE' } };
+  f.context.lastState = { character: { charId: CHAR_ID }, derived: { map: 'g8l_hub', runtimePhase: 'PERSISTENT_IDLE' } };
   vm.runInContext('settlePushedStateWaiters()', f.context); await turn();
   assert.equal(f.presentation.isTransitionActive(), true, 'new travel is untouched by the old arrival');
   assert.equal(f.completed(), 0);

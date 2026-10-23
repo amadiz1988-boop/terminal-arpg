@@ -18,11 +18,20 @@ function between(source, start, end) {
   assert.ok(a >= 0 && b > a, start);
   return source.slice(a, b);
 }
+// B2 (D31): the stat press is admitted over HTTP and settled by the pushed row / pushed stat values (rAthena clif.cpp packet_db
+// dispatch owns the result; roBrowser NetworkManager hookPacket reacts to the push). The real state-delta bus (fake timers),
+// CommandTracking and app command scope run in the same context; only the browser platform is supplied. Retired here: the
+// command readback GET, the M1 absence replay and the in-queue transport retry (lost acceptance belongs to CommandTracking.post).
+const dashboardFile = name => readFileSync(new URL(`../ops/ro-stack/dashboard/${name}`, import.meta.url), 'utf8');
+const classic = ['state-delta.js', 'state-delta-view.js', 'command-tracking.js', 'state-delta-commands.js'].map(dashboardFile).join('\n;\n');
 function frontend(character = { charId: 7 }) {
-  const requests = [], notice = { textContent: '' };
-  let displayed, display, fixtureNow = Date.now();
+  const requests = [], notice = { textContent: '' }, timers = new Map();
+  let displayed, display, fixtureNow = Date.now(), nextTimer = 1;
   const context = {
-    crypto: { randomUUID }, performance, setTimeout, clearTimeout,
+    crypto: { randomUUID }, performance, setTimeout, clearTimeout, AbortController, console,
+    stateStreamSession: { isTaken: () => false, generation: () => 1 },
+    fixtureSetTimer: (fn, ms) => { timers.set(nextTimer, { fn, ms }); return nextTimer++; },
+    fixtureClearTimer: id => timers.delete(id),
     Date: { now: () => fixtureNow },
     $: () => notice,
     api: (path, options = {}) => new Promise((resolve, reject) => {
@@ -36,8 +45,11 @@ function frontend(character = { charId: 7 }) {
     },
     stopStatHold() {},
   };
-  const api = runInNewContext(`
+  context.globalThis = context;
+  const api = runInNewContext(`${classic}
+    ;globalThis.StateDelta.commands = globalThis.StateDelta.createCommandBus({ setTimer: fixtureSetTimer, clearTimer: fixtureClearTimer });
     let lastState = { character: ${JSON.stringify(character)}, derived: ${JSON.stringify(stats())} };
+    const pendingItemCommands = new Map(), optimisticItemActions = new Map();
     ${between(app, 'let statHoldDelay =', '\nfunction stopStatHold()')}
     ({ addStatusPoint, renderStatQueueProjection, statDisplayDerived, reconcilePendingStatCommands,
       observe: value => {
@@ -46,20 +58,25 @@ function frontend(character = { charId: 7 }) {
       },
       pending: () => statCommandQueue.length,
       raw: () => lastState.derived,
+      push: command => globalThis.StateDelta.commands.deliver({ command }),
       changeCharacter: () => { lastState = { character: { charId: 8 }, derived: ${JSON.stringify(stats())} }; renderStatQueueProjection(); }
     })`, context);
   display = api.statDisplayDerived;
-  return { ...api, requests, notice, displayed: () => displayed, advance: ms => { fixtureNow += ms; } };
+  const fire = ms => { const due = [...timers].filter(([, t]) => t.ms === ms); for (const [id] of due) timers.delete(id); for (const [, t] of due) t.fn(); return due.length; };
+  return { ...api, requests, notice, timers, fire, displayed: () => displayed, advance: ms => { fixtureNow += ms; } };
 }
-const flush = () => new Promise(resolve => setImmediate(resolve));
+const flush = async (n = 4) => { for (let i = 0; i < n; i += 1) await new Promise(resolve => setImmediate(resolve)); };
+const row = (request, status, extra = {}) => ({ commandId: request.body.commandId, charId: 7, action: 'stat_point', status, reasonCode: null, ...extra });
 function confirm(request, snapshot) {
   request.resolve({ commandId: request.body.commandId, accepted: true,
-    command: { commandId: request.body.commandId, status: 'CONFIRMED' },
+    command: row(request, 'CONFIRMED'),
     ...(snapshot ? { statState: { ...snapshot, remainingStatPoints: snapshot.statusPoint,
       statRevision: snapshot.domainRevisions.stat }, statRevision: snapshot.domainRevisions.stat,
       newValue: snapshot[request.body.stat], remainingStatPoints: snapshot.statusPoint } : {}),
   });
 }
+const lost = () => Object.assign(new Error('這筆指令仍在確認中，繼續等候伺服器推送'), { acceptanceUnknown: true });
+const refused = (reason, status = 409) => Object.assign(new Error('能力配點遭拒絕'), { status, payload: { admission: 'refused', reason } });
 
 test('rapid presses send immediately and background refresh preserves every projection', async () => {
   const f = frontend();
@@ -73,7 +90,7 @@ test('rapid presses send immediately and background refresh preserves every proj
   assert.equal(f.raw().str, 1, 'projection must not become the authoritative base');
   for (const request of f.requests) confirm(request);
   await flush();
-  assert.equal(f.pending(), 8);
+  assert.equal(f.pending(), 8, 'a CONFIRMED row still waits for the pushed values');
   f.observe(stats(9, 84, 2));
   assert.equal(f.pending(), 0);
   assert.equal(f.displayed().str, 9);
@@ -105,38 +122,65 @@ test('SSE before HTTP is reflected once and rejection removes only the rejected 
   f.observe(stats(2, 98, 2));
   assert.equal(f.displayed().str, 3);
   f.requests[0].resolve({ accepted: false, rejected: true, reason: 'stat_cap_reached',
-    command: { commandId: f.requests[0].body.commandId, status: 'REJECTED' } });
+    command: row(f.requests[0], 'REJECTED', { reasonCode: 'stat_cap_reached' }) });
   await flush();
   assert.equal(f.displayed().str, 2);
+  assert.equal(f.notice.textContent, '伺服器已拒絕能力配點');
   confirm(f.requests[1]);
   await flush();
   assert.equal(f.pending(), 0);
   assert.equal(f.displayed().str, 2);
 });
 
-test('unknown HTTP outcome retains the projection; explicit rejection rolls it back', async () => {
+test('unknown HTTP outcome retains the projection; the pushed row decides; an admission refusal rolls it back', async () => {
   const f = frontend();
   void f.addStatusPoint('str');
-  f.requests[0].reject(Object.assign(new Error('unavailable'), { status: 503 }));
+  f.requests[0].reject(Object.assign(new Error('伺服器暫時無法回應'), { status: 503 }));
   await flush();
   assert.equal(f.pending(), 1);
   assert.equal(f.displayed().str, 2);
   f.observe(stats());
   assert.equal(f.displayed().str, 2);
   f.observe(stats(2, 98, 2));
-  assert.equal(f.pending(), 1, 'an unknown command needs its exact terminal ACK');
-  const unknownReadback = f.reconcilePendingStatCommands();
-  f.requests[1].resolve({ command: { commandId: f.requests[0].body.commandId, status: 'CONFIRMED' } });
-  await unknownReadback;
+  assert.equal(f.pending(), 1, 'an unknown command needs its exact terminal row');
+  f.push(row(f.requests[0], 'CONFIRMED'));
+  await flush();
   assert.equal(f.pending(), 0);
+  assert.equal(f.requests.length, 1, 'no readback GET');
   const rejected = frontend();
   void rejected.addStatusPoint('str');
-  rejected.requests[0].reject(Object.assign(new Error('能力點數不足'), {
-    status: 409, payload: { reason: 'insufficient_points' },
-  }));
+  rejected.requests[0].reject(refused('insufficient_points'));
   await flush();
   assert.equal(rejected.pending(), 0);
   assert.equal(rejected.displayed().str, 1);
+  assert.equal(rejected.notice.textContent, '伺服器已拒絕能力配點');
+});
+
+test('UNKNOWN_CLOSED reconciliation resolves uncertainty without rollback until a newer Native stat revision', async () => {
+  const f = frontend();
+  const completion = f.addStatusPoint('str');
+  const request = f.requests[0];
+  request.resolve({ accepted: true, command: row(request, 'QUEUED') });
+  await flush();
+  f.push(row(request, 'FAILED', { reasonCode: 'RUNTIME_RESTARTED_RESULT_UNKNOWN' }));
+  // Run the shipped synchronous reconciliation before the bus waiter's async continuation.
+  f.reconcilePendingStatCommands();
+  assert.equal(f.notice.textContent, '結果未定（已結案），請以目前的背包、倉庫與金錢為準');
+  assert.equal(f.pending(), 1, 'closed uncertainty retains its projection until Native updates the stat domain');
+  assert.equal(f.displayed().str, 2);
+  assert.equal(f.displayed().statusPoint, 98);
+  const result = await completion;
+  assert.equal(result.accepted, false);
+  assert.equal(result.reason, 'RUNTIME_RESTARTED_RESULT_UNKNOWN');
+  f.observe(stats());
+  assert.equal(f.pending(), 1, 'an unchanged revision cannot settle a closed intent');
+  f.observe(stats(1, 100, 2));
+  assert.equal(f.pending(), 0);
+  assert.equal(f.displayed().str, 1, 'the newer Native values, not uncertainty, remove the projection');
+  assert.equal(f.displayed().statusPoint, 100);
+  await flush();
+  assert.equal(f.requests.length, 1, 'no readback GET or replacement POST');
+  assert.equal(f.timers.size, 0);
 });
 
 test('already sent intents remain projected when a newer snapshot has insufficient points', () => {
@@ -147,18 +191,16 @@ test('already sent intents remain projected when a newer snapshot has insufficie
   assert.equal(f.displayed().str, 3);
 });
 
-test('a queued 202 needs a live revision ACK, and character changes ignore late responses', async () => {
+test('a queued 202 needs the pushed row and values, and character changes ignore late responses', async () => {
   const f = frontend();
   void f.addStatusPoint('str');
-  f.requests[0].resolve({ accepted: true, commandId: f.requests[0].body.commandId,
-    command: { status: 'QUEUED' } });
+  f.requests[0].resolve({ accepted: true, commandId: f.requests[0].body.commandId, command: row(f.requests[0], 'QUEUED') });
   await flush();
   assert.equal(f.pending(), 1);
   f.observe(stats(2, 98, 2));
-  assert.equal(f.pending(), 1);
-  const queuedReadback = f.reconcilePendingStatCommands();
-  f.requests[1].resolve({ command: { commandId: f.requests[0].body.commandId, status: 'CONFIRMED' } });
-  await queuedReadback;
+  assert.equal(f.pending(), 1, 'reflected values without a CONFIRMED row do not settle');
+  f.push(row(f.requests[0], 'CONFIRMED'));
+  await flush();
   assert.equal(f.pending(), 0);
   void f.addStatusPoint('str');
   const lateRequest = f.requests.at(-1);
@@ -167,186 +209,105 @@ test('a queued 202 needs a live revision ACK, and character changes ignore late 
   await flush();
   assert.equal(f.pending(), 0);
   assert.equal(f.displayed().str, 1);
+  assert.equal(f.requests.length, 2, 'no readback and no resend');
 });
 
-test('network retry preserves the commandId and scalar ACK fields work without statState', async () => {
+test('lost acceptance keeps the projection without a Web re-POST; scalar ACK values project but do not confirm', async () => {
   const f = frontend();
   void f.addStatusPoint('str');
-  f.requests[0].reject(new Error('connection lost'));
-  await new Promise(resolve => setTimeout(resolve, 200));
-  assert.equal(f.requests.length, 2);
-  assert.deepEqual(f.requests[1].body, f.requests[0].body);
-  f.requests[1].resolve({ accepted: true, commandId: f.requests[1].body.commandId,
+  f.requests[0].reject(lost());
+  await flush();
+  assert.equal(f.notice.textContent, '結果確認中');
+  assert.equal(f.requests.length, 1, 'the stat queue itself never re-POSTs');
+  assert.equal(f.pending(), 1);
+  assert.equal(f.displayed().str, 2);
+  const g = frontend();
+  void g.addStatusPoint('str');
+  g.requests[0].resolve({ accepted: true, commandId: g.requests[0].body.commandId,
     statRevision: 2, newValue: 2, remainingStatPoints: 98 });
   await flush();
-  assert.equal(f.pending(), 0);
-  assert.equal(f.displayed().str, 2);
-  assert.equal(f.displayed().statusPoint, 98);
+  assert.equal(g.displayed().str, 2);
+  assert.equal(g.displayed().statusPoint, 98);
+  assert.equal(g.pending(), 1, 'K2: an accept is not a confirmation');
+  g.push(row(g.requests[0], 'CONFIRMED'));
+  await flush();
+  assert.equal(g.pending(), 0);
+  assert.equal(g.displayed().str, 2);
 });
 
-test('background command readback rolls back a late rejection after a queued response', async () => {
+test('a late pushed rejection after a queued response rolls back', async () => {
   const f = frontend();
   void f.addStatusPoint('str');
   const commandId = f.requests[0].body.commandId;
-  f.requests[0].resolve({ accepted: true, commandId, command: { commandId, status: 'QUEUED' } });
+  f.requests[0].resolve({ accepted: true, commandId, command: row(f.requests[0], 'QUEUED') });
   await flush();
-  const readback = f.reconcilePendingStatCommands();
-  assert.equal(f.requests[1].path, `/api/ro/agents/7/ownership/commands/${commandId}`);
-  f.requests[1].resolve({ command: { commandId, status: 'REJECTED', reasonCode: 'insufficient_points' } });
-  await readback;
+  f.push(row(f.requests[0], 'REJECTED', { reasonCode: 'insufficient_points' }));
+  await flush();
   assert.equal(f.pending(), 0);
   assert.equal(f.displayed().str, 1);
   assert.equal(f.notice.textContent, '伺服器已拒絕能力配點');
+  assert.equal(f.requests.length, 1);
 });
 
 test('an unknown earlier intent cannot consume another confirmed press and hide its late rejection', async () => {
   const f = frontend();
   void f.addStatusPoint('str'); void f.addStatusPoint('str');
   const commandId = f.requests[0].body.commandId;
-  f.requests[0].resolve({ accepted: true, commandId, command: { commandId, status: 'QUEUED' } });
+  f.requests[0].resolve({ accepted: true, commandId, command: row(f.requests[0], 'QUEUED') });
   confirm(f.requests[1]);
   await flush();
   f.observe(stats(2, 98, 2));
-  const readback = f.reconcilePendingStatCommands();
-  assert.equal(f.requests[2]?.path, `/api/ro/agents/7/ownership/commands/${commandId}`);
-  f.requests[2].resolve({ command: { commandId, status: 'REJECTED' } });
-  await readback;
+  f.push(row(f.requests[0], 'REJECTED'));
+  await flush();
   assert.equal(f.pending(), 0);
   assert.equal(f.displayed().str, 2);
   assert.equal(f.displayed().statusPoint, 98);
 });
 
-test('unknown outcome readback is throttled and a nonterminal result keeps its projection', async () => {
+test('time alone is not a rejection: a nonterminal row and the 15 s deadline keep the projection', async () => {
   const f = frontend();
   void f.addStatusPoint('str');
-  const commandId = f.requests[0].body.commandId;
-  f.requests[0].reject(Object.assign(new Error('unavailable'), { status: 503 }));
+  f.requests[0].reject(Object.assign(new Error('伺服器暫時無法回應'), { status: 503 }));
   await flush();
-  const readback = f.reconcilePendingStatCommands();
-  await f.reconcilePendingStatCommands();
-  assert.equal(f.requests.length, 2, 'one command probe per ordinary background interval');
-  f.requests[1].resolve({ command: { commandId, status: 'ACCEPTED' } });
-  await readback;
-  assert.equal(f.pending(), 1, 'time alone is not a server rejection');
+  f.push(row(f.requests[0], 'ACCEPTED'));
+  await flush();
+  assert.equal(f.pending(), 1, 'ACCEPTED is not a result');
+  assert.equal(f.fire(15_000), 1, 'one 15 s deadline');
+  await flush();
+  assert.equal(f.notice.textContent, '結果確認中');
+  assert.equal(f.pending(), 1, 'the deadline is not a rollback');
   assert.equal(f.displayed().str, 2);
+  assert.equal(f.timers.size, 0, 'no timer after the deadline');
   f.observe(stats(2, 98, 2));
-  assert.equal(f.pending(), 1);
-  f.advance(1001);
-  const confirmedReadback = f.reconcilePendingStatCommands();
-  f.requests[2].resolve({ command: { commandId, status: 'CONFIRMED' } });
-  await confirmedReadback;
+  f.push(row(f.requests[0], 'CONFIRMED'));
+  await flush();
   assert.equal(f.pending(), 0);
+  assert.equal(f.requests.length, 1, 'no readback and no replay');
 });
 
-const missingCommand = () => Object.assign(new Error('command_not_found'), {
-  status: 404, payload: { error: 'command_not_found' },
-});
-async function probe(f, response) {
-  const before = f.requests.length;
-  const readback = f.reconcilePendingStatCommands();
-  assert.equal(f.requests.length, before + 1);
-  if (response instanceof Error) f.requests[before].reject(response);
-  else f.requests[before].resolve(response);
-  await flush();
-  return { readback };
-}
-
-test('M1 repeated absence replays once after 12s plus margin, then frees the slot if still absent', async () => {
-  const f = frontend();
-  const completion = f.addStatusPoint('str');
-  const original = f.requests[0];
-  original.reject(Object.assign(new Error('unavailable'), { status: 503 }));
-  await flush();
-  await probe(f, missingCommand());
-  f.advance(14999);
-  await probe(f, missingCommand());
-  assert.equal(f.requests.filter(r => r.body).length, 1, 'wait through the server window and margin');
-  f.advance(1001);
-  const replayProbe = await probe(f, missingCommand());
-  const replay = f.requests.at(-1);
-  assert.equal(f.requests.filter(r => r.body).length, 2, 're-POST exactly once');
-  assert.deepEqual(replay.body, original.body, 'reuse the original idempotency key and payload');
-  replay.reject(new Error('connection lost'));
-  await replayProbe.readback;
-  await new Promise(resolve => setTimeout(resolve, 200));
-  assert.equal(f.requests.filter(r => r.body).length, 2, 'the absence replay has no transport retry');
-  f.advance(1001);
-  await probe(f, missingCommand());
-  assert.equal(f.pending(), 1, 'allow the replay its own server wait window');
-  assert.equal(f.displayed().str, 2);
-  f.advance(15000);
-  const finalProbe = await probe(f, missingCommand());
-  await finalProbe.readback;
-  assert.equal(f.pending(), 0);
-  assert.equal(f.displayed().str, 1);
-  assert.equal(f.displayed().statusPoint, 100);
-  assert.equal((await completion).reason, 'command_not_found');
-  void f.addStatusPoint('agi');
-  assert.equal(f.requests.filter(r => r.body).length, 3, 'the next press can use the released slot');
-});
-
-test('M1 absence replay consumes a confirmed result without another allocation or projection', async () => {
-  const f = frontend();
-  const completion = f.addStatusPoint('str');
-  f.requests[0].reject(Object.assign(new Error('unavailable'), { status: 503 }));
-  await flush();
-  await probe(f, missingCommand());
-  f.advance(15001);
-  const replayProbe = await probe(f, missingCommand());
-  const replay = f.requests.at(-1);
-  assert.equal(replay.body?.commandId, f.requests[0].body.commandId);
-  confirm(replay, stats(2, 98, 2));
-  await replayProbe.readback;
-  assert.equal((await completion).accepted, true);
-  assert.equal(f.pending(), 0);
-  assert.equal(f.displayed().str, 2);
-  assert.equal(f.displayed().statusPoint, 98);
-  assert.equal(f.requests.filter(r => r.body).length, 2);
-});
-
-test('M1 unreadable results remain visible as errors and never count as confirmed absence', async () => {
-  const f = frontend();
-  void f.addStatusPoint('str');
-  f.requests[0].reject(Object.assign(new Error('unavailable'), { status: 503 }));
-  await flush();
-  f.advance(30000);
-  for (const error of [Object.assign(new Error('proxy not found'), { status: 404 }),
-    Object.assign(new Error('readback unavailable'), { status: 503 }), new Error('readback offline')]) {
-    const check = await probe(f, error);
-    await check.readback;
-    assert.match(f.notice.textContent, /確認.*失敗/);
-    assert.ok(f.notice.textContent.includes(error.message));
-    f.advance(1001);
-  }
-  assert.equal(f.pending(), 1);
-  assert.equal(f.displayed().str, 2);
-  assert.equal(f.requests.filter(r => r.body).length, 1);
-});
-
-test('M2 non-explicit 4xx outcomes await exact terminal readback', async () => {
+test('M2 non-explicit 4xx outcomes await the exact pushed terminal row', async () => {
   for (const status of [401, 403, 404, 408, 429]) {
     const f = frontend();
     void f.addStatusPoint('str');
-    const commandId = f.requests[0].body.commandId;
-    f.requests[0].reject(Object.assign(new Error('edge failure'), {
+    f.requests[0].reject(Object.assign(new Error('邊緣錯誤'), {
       status, ...(status === 403 ? { payload: { error: 'access_denied' } } : {}),
     }));
     await flush();
     assert.equal(f.pending(), 1, `HTTP ${status} alone does not reject a command`);
     assert.equal(f.displayed().str, 2);
-    const check = await probe(f, { command: { commandId, status: 'CANCELLED' } });
-    await check.readback;
+    f.push(row(f.requests[0], 'CANCELLED'));
+    await flush();
     assert.equal(f.pending(), 0);
     assert.equal(f.displayed().str, 1);
   }
 });
 
-test('M2 explicit rejection bodies roll back independently of the HTTP status', async () => {
-  for (const payload of [{ rejected: true }, { reason: 'insufficient_points' },
-    { accepted: false }, { command: { status: 'REJECTED', reasonCode: 'stat_cap_reached' } }]) {
+test('M2 an explicit admission refusal or terminal row rolls back independently of the HTTP status', async () => {
+  for (const make of [request => ({ admission: 'refused', rejected: true }), request => ({ admission: 'refused', reason: 'insufficient_points' }),
+    request => ({ admission: 'refused', accepted: false }), request => ({ command: row(request, 'REJECTED', { reasonCode: 'stat_cap_reached' }) })]) {
     const f = frontend();
     const completion = f.addStatusPoint('str');
-    f.requests[0].reject(Object.assign(new Error('stat rejected'), { status: 503, payload }));
+    f.requests[0].reject(Object.assign(new Error('能力配點遭拒絕'), { status: 503, payload: make(f.requests[0]) }));
     await flush();
     assert.equal(f.pending(), 0);
     assert.equal((await completion).accepted, false);
@@ -354,13 +315,13 @@ test('M2 explicit rejection bodies roll back independently of the HTTP status', 
   }
 });
 
-test('L3 switching characters during the network retry delay cancels the retry', async () => {
+test('L3 switching characters while the result is unknown settles the intent as character_changed without a POST', async () => {
   const f = frontend();
   const completion = f.addStatusPoint('str');
-  f.requests[0].reject(new Error('connection lost'));
+  f.requests[0].reject(lost());
   await flush();
   f.changeCharacter();
-  await new Promise(resolve => setTimeout(resolve, 200));
+  await flush();
   assert.equal(f.requests.length, 1, 'do not POST an intent removed by character change');
   assert.equal((await completion).reason, 'character_changed');
   assert.equal(f.pending(), 0);
@@ -393,13 +354,12 @@ test('L5 a press without a valid loaded character returns character_required', a
   }
 });
 
-test('stat allocation does not call waitForLive and all background stat renders use the projection', () => {
+test('stat allocation does not call waitForLive and every stat render goes through the projection', () => {
   const allocation = between(app, 'async function processStatCommandQueue(', '\nfunction stopStatHold()');
   assert.doesNotMatch(allocation, /waitForLive\(/);
+  assert.doesNotMatch(allocation, /ownership\/commands\//, 'no command readback');
   const render = between(app, 'function setCharacter(c, derived)', '\nfunction ');
   assert.match(render, /statDisplayDerived\(/);
-  for (const marker of ["'combat-stream'", "'event-poll'"])
-    assert.match(app.slice(app.indexOf(marker), app.indexOf(marker) + 400), /renderStatQueueProjection/);
 });
 
 class HttpError extends Error {

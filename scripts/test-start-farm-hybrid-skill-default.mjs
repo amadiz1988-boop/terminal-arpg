@@ -9,6 +9,13 @@ import { loadCanonicalConfig } from '../ops/ro-stack/dashboard/config-storage.mj
 import { resolveFarmExecutionProfile } from '../ops/ro-stack/dashboard/farm-execution-profile.mjs';
 import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
 import { isKafraAction } from '../ops/ro-stack/dashboard/kafra-contract.mjs';
+import { isGachaAction } from '../ops/ro-stack/gacha-transaction.mjs';
+import { AUCTION_ACTIONS } from '../ops/ro-stack/dashboard/auction-contract.mjs';
+import { activeRequestIntent } from '../ops/ro-stack/command-request-intent.mjs';
+import { commandWriteGrant, createCommandGate } from '../ops/ro-stack/command-gate.mjs';
+import { enqueueCommand } from '../ops/ro-stack/command-queue-writer.mjs';
+import { buildCommandView } from '../ops/ro-stack/command-result-push.mjs';
+import { databaseQueueFull } from '../ops/ro-stack/dashboard-query-monitor.mjs';
 
 const source = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
 const buildStart = source.indexOf('async function buildCanonicalFarmRules(');
@@ -16,7 +23,7 @@ const buildEnd = source.indexOf('async function nativeSupplyServicePlan(', build
 const queueStart = source.indexOf('async function queueOwnershipCommand(');
 const queueEnd = source.indexOf('// P2I canonical job-commit transport.', queueStart);
 assert.ok(buildStart >= 0 && buildEnd > buildStart && queueStart >= 0 && queueEnd > queueStart);
-assert.match(source.slice(queueEnd), /return json\(response, 202, \{\s*command: await queueOwnershipCommand\(account, charId, body\)/);
+assert.match(source.slice(queueEnd), /return json\(response, 202, \{\s*command: await queueOwnershipCommand\(account, charId, body, resolved\)/);
 
 const root = await mkdtemp(join(tmpdir(), 'hybrid-start-farm-'));
 const account = { accountId: 2000139, characterId: 150095 };
@@ -37,15 +44,23 @@ const context = {
   nativeDeathSupplyServicePlan: async () => null,
   readCharacterSavePoint: async () => null, SUPPLY_TOWN_SERVICES: {},
   HttpError, ownershipActions: new Set(['start_farm']), rolloutGatedActions: new Set(['start_farm']),
-  readPersistentAgentRollout: async () => ({ allowed: true }), recordRolloutEvent: async () => {},
+  rolloutGate: { read: async (accountId, charId) => {
+    assert.equal(accountId, account.accountId); assert.equal(charId, account.characterId);
+    return { allowed: true }; // isolated seeded rollout observation, not a Native wait permit
+  } }, recordRolloutEvent: async () => {},
+  STATE_REVISION: Symbol('fixture revision'), isGachaAction, AUCTION_ACTIONS, activeRequestIntent, databaseQueueFull,
+  commandWriteGrant, enqueueCommand, CHAT_ACTIONS: new Set(), EMOTION_ACTIONS: new Set(), buildCommandView,
+  commandResultPush: {has: () => false, register() {}, unregister() {},
+    readAdmission: () => assert.fail('fresh INSERT must not GET its own command')},
+  stateSseBroker: {expectWake() {}}, notifyPersistentAgentCommand() {},
   sql: async (query) => {
     if (query.startsWith('INSERT IGNORE')) {
       inserted = query;
       storedHash = query.match(/,'([0-9a-f]{64})',41,'QUEUED'/)?.[1];
       assert.ok(storedHash, 'queued command has a payload hash');
-      return '';
+      return '1\t1';
     }
-    if (query.startsWith('SELECT payload_hash')) return storedHash;
+    if (query.startsWith('SELECT payload_hash')) assert.fail('fresh command has no SQL readback');
     throw new Error(`unexpected SQL: ${query.slice(0, 40)}`);
   },
   getOwnershipCommand: async (_account, _charId, commandId) => ({
@@ -59,7 +74,15 @@ context.buildCanonicalFarmRules = async (...args) => {
   queuedPayload = await buildFarmRules(...args);
   return queuedPayload;
 };
-const queue = runInNewContext(`(${source.slice(queueStart, queueEnd)})`, context);
+const writerStart = source.indexOf('function buildAgentCommandInsertSql(');
+const writerEnd = source.indexOf('const STATE_REVISION =', writerStart);
+assert.ok(writerStart > 0 && writerEnd > writerStart);
+context.buildAgentCommandInsertSql = runInNewContext(`(${source.slice(writerStart, writerEnd)})`, context);
+const rawQueue = runInNewContext(`(${source.slice(queueStart, queueEnd)})`, context);
+// This canonical builder remains a server-bootstrap surface. Use its registered
+// request scope and the real writer grant, never an always-allow grant mock.
+const gate = createCommandGate({mode: 'enforce'});
+const queue = (...args) => gate.dispatch({method: 'POST', path: '/api/characters', body: {}}, () => rawQueue(...args));
 
 async function start(config, overrides = {}) {
   await mkdir(join(root, 'player_2000139', 'config'), { recursive: true });
@@ -71,7 +94,7 @@ async function start(config, overrides = {}) {
   const request = { ...body, ...overrides, commandId };
   const command = await queue(account, account.characterId, request);
   assert.ok(inserted, 'command row created');
-  assert.equal(command.commandStatus, 'QUEUED');
+  assert.equal(command.status, 'QUEUED');
   return queuedPayload;
 }
 
@@ -115,11 +138,13 @@ try {
   assert.equal(hybridPayload.skillEnabled, true);
   assert.equal(hybridPayload.skillId, 5);
   assert.equal(hybridPayload.attackUseWeapon, true);
+  assert.equal(hybridPayload.deathSupplyServicePlan, null, 'preserves the server-resolved death service plan boundary');
+  assert.deepEqual(JSON.parse(JSON.stringify(hybridPayload.hpPotionRules)),[501,502,503,504].map(itemId=>({itemId,belowPercent:50,timeoutMs:0})));
   assert.deepEqual(Object.keys(hybridPayload).sort(), [
     'targetMap', 'lootEnabled', 'skillEnabled', 'skillId', 'survivalEnabled',
     'deathRecoveryEnabled', 'combatProfile', 'attackMode', 'attackUseWeapon',
-    'huntRelocationEnabled', 'attackDistance', 'attackMaxDistance', 'attackSkillSlots',
-    'shopNpcName', 'shopServiceRoute', 'supplyNpcName', 'supplyServiceRoute',
+    'huntRelocationEnabled', 'attackDistance', 'attackMaxDistance', 'attackSkillSlots', 'hpPotionRules',
+    'shopNpcName', 'shopServiceRoute', 'supplyNpcName', 'supplyServiceRoute', 'deathSupplyServicePlan',
   ].sort());
   await rejects(hybrid, { skillEnabled: false }, 409, 'PROFILE_HYBRID_REQUIRES_BOTH');
   assert.equal((await start(hybrid, { skillEnabled: true })).skillEnabled, true);
@@ -151,7 +176,7 @@ try {
   queuedPayload = undefined;
   const command = await queue(account, account.characterId, body);
   const migratedPayload = queuedPayload;
-  assert.equal(command.commandStatus, 'QUEUED');
+  assert.equal(command.status, 'QUEUED');
   assert.ok(inserted, 'migrated fixture creates command');
   assert.equal(migratedPayload.skillEnabled, true);
   assert.equal(migratedPayload.skillId, 5);

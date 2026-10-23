@@ -5,6 +5,7 @@ import {EventEmitter} from 'node:events';
 import {runInNewContext} from 'node:vm';
 import {waitForCommandResult} from '../ops/ro-stack/persistent-agent/stat-command-queue.mjs';
 import {createCommandResultWakeReceiver} from '../ops/ro-stack/persistent-agent/command-wakeup.mjs';
+import {assertHandlerNativeWaitAllowed} from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 
 const account = {accountId: 2, characterId: 7};
 const id = 'supply-policy-command';
@@ -12,9 +13,11 @@ function memoryReceiver() {
   const socket = new EventEmitter();
   socket.bind = socket.unref = socket.close = () => {};
   const source = readFileSync(new URL('../ops/ro-stack/persistent-agent/command-wakeup.mjs', import.meta.url), 'utf8')
-    .replace("import { createSocket } from 'node:dgram';", '').replaceAll('export function', 'function');
+    .replace("import { createSocket } from 'node:dgram';", '')
+    .replace("import { assertHandlerNativeWaitAllowed } from './handler-native-wait-context.mjs';", '')
+    .replaceAll('export function', 'function');
   const receiver = runInNewContext(`${source}; createCommandResultWakeReceiver(12345)`,
-    {createSocket: () => socket, setTimeout, clearTimeout});
+    {createSocket: () => socket, assertHandlerNativeWaitAllowed, setTimeout, clearTimeout});
   let subscriptions = 0;
   const subscribe = receiver.subscribe;
   receiver.subscribe = (...args) => {
