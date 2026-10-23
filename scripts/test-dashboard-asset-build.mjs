@@ -101,6 +101,22 @@ test('candidate deletions cannot silently retain a page referencing removed code
   assert.throws(() => versions.checkDashboardCandidateVersions(base, candidate, [code('leaf.mjs')]), /removed by candidate/);
 }));
 
+test('removed paths obey host filesystem case rules before dependency checks', () => fixture(({ base, candidate, code }) => {
+  versions.buildDashboardAssetVersions({ repoRoot: base, outputDir: candidate });
+  if (process.platform === 'win32') {
+    assert.throws(() => versions.checkDashboardCandidateVersions(base, candidate, [code('LEAF.MJS').toUpperCase()]), /removed by candidate/);
+  } else {
+    assert.equal(versions.checkDashboardCandidateVersions(base, candidate, [code('LEAF.MJS').toUpperCase()]).changed, false);
+  }
+}));
+
+test('source guard preserves author query bytes when no version is present', () => fixture(({ base, page, put }) => {
+  const source = '<script src="/app.js?lang=zh&mode=light"></script>';
+  put(base, page, source);
+  assert.equal(versions.dashboardAssetSource(source), source);
+  assert.equal(versions.checkDashboardAssetSources(join(base, 'ops/ro-stack/dashboard'), { repoRoot: base }).changed, false);
+}));
+
 test('CLI source/build/sealed modes are separate and all checks are read-only', () => fixture(({ base, candidate, page, code, put, read }) => {
   const cli = (...args) => spawnSync(process.execPath, ['--max-old-space-size=256', fileURLToPath(new URL('./gen-dashboard-asset-versions.mjs', import.meta.url)), ...args],
     { encoding: 'utf8', timeout: 15000, windowsHide: true });
