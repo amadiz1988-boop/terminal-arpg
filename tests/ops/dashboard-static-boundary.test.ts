@@ -98,13 +98,13 @@ afterAll(async () => {
 });
 
 function call(path: string, method = 'GET', admin = false, extra: Record<string, string> = {}) {
-  return new Promise<{status: number; body: Buffer}>((done, fail) => {
+  return new Promise<{status: number; body: Buffer; headers: import('node:http').IncomingHttpHeaders}>((done, fail) => {
     const req = request({host: '127.0.0.1', port, path, method,
       headers: {host: admin ? 'localhost' : 'play.g8land.com',
         ...(admin ? {'x-ro-local-admin-token': TOKEN} : {}), ...extra}}, res => {
       const chunks: Buffer[] = [];
       res.on('data', chunk => chunks.push(chunk));
-      res.on('end', () => done({status: res.statusCode ?? 0, body: Buffer.concat(chunks)}));
+      res.on('end', () => done({status: res.statusCode ?? 0, body: Buffer.concat(chunks), headers: res.headers}));
     });
     req.on('error', fail);
     req.end();
@@ -192,6 +192,26 @@ describe('dashboard static publication boundary', () => {
     }
     expect(unexpected).toEqual([]);
     expect((await call('/admin/server-ops.html', 'GET', true)).status).toBe(200);
+  });
+
+  it('never caches authenticated Admin files through aliases or conditional requests', async () => {
+    const aliases = ['/admin/server-ops.js', '//admin/server-ops.js', '/\\admin/server-ops.js',
+      '/x/..//admin/server-ops.js', ...(process.platform === 'win32' ? ['/ADMIN/server-ops.js'] : [])];
+    for (const path of aliases) {
+      for (const method of ['GET', 'HEAD']) {
+        for (const extra of [{}, {'if-none-match': '*'}]) {
+          const result = await call(path, method, true, extra);
+          expect([result.status, result.headers['cache-control'], result.headers.etag], path)
+            .toEqual([200, 'no-store', undefined]);
+        }
+      }
+      expect((await call(path)).status, path).toBe(404);
+    }
+    const player = await call('/command-outcome.mjs');
+    expect(player.headers['cache-control']).toBe('public, max-age=300, must-revalidate');
+    expect(typeof player.headers.etag).toBe('string');
+    const conditional = await call('/command-outcome.mjs', 'GET', false, {'if-none-match': player.headers.etag!});
+    expect(conditional.status).toBe(304);
   });
 
   it('keeps repeated serial player asset requests available', async () => {
