@@ -199,6 +199,18 @@ test('journal cap, record bounds, single reader limit and link rejection fail cl
   assert.throws(() => new AdminAudit(h.dir), /AUDIT_UNSAFE/);
 });
 
+test('CLI parser preserves spaces inside command JSON string values', async t => {
+  const dir = mkdtempSync(base + 'audit-parser-'); t.after(() => rmSync(dir, {recursive: true, force: true}));
+  let actual;
+  // Parser-only unit boundary; route/Native-result tests above exercise the real command method.
+  t.mock.method(AdminGameClient.prototype, 'login', async () => {});
+  t.mock.method(AdminGameClient.prototype, 'command', async (id, args) => {actual = {id, args};});
+  const output = new Writable({write(chunk, encoding, callback) {callback();}});
+  await runAdminGameCli({input: Readable.from(['login 190009\ncmd social.chat {"message":"a  b   c"}\nquit\n']), output,
+    env: {G211_ADMIN_AUDIT: dir, G211_ADMIN_JOB: 'G8L-211 parser', G211_GAME_ORIGIN: 'http://127.0.0.1:8788'}});
+  assert.deepEqual(actual, {id: 'social.chat', args: {message: 'a  b   c'}});
+});
+
 test('offline CLI audit works without origin or token; input and output are bounded', async t => {
   const dir = mkdtempSync(base + 'audit-cli-'); t.after(() => rmSync(dir, {recursive: true, force: true}));
   mkdirSync(dir + '/private', {mode: 0o700});

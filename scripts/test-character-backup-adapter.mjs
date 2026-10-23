@@ -53,6 +53,16 @@ test('real adapter bounds scan and rejects excess per-table rows', async () => {
   } });
   await assert.rejects(db.scan({ tables: [{ name: 'char', columns: [{ name: 'char_id' }] }] }), /LIMIT/);
 });
+test('adapter hex encodes numeric text bytes, binary, dates and NULL rather than numeric base16', async () => {
+  const raw = [0, 10, Buffer.from([0, 255]), '2026-10-23 12:34:56', null];
+  const names = ['online', 'char_id', 'data', 'created_at', 'optional'];
+  const db = mysqlAdapter({ async query(sql) {
+    assert.equal(sql, 'SELECT ' + names.map(name => `HEX(CAST(\`${name}\` AS BINARY))`).join(',') + ' FROM `char` LIMIT 20001');
+    return [[raw.map(value => value === null ? null : Buffer.from(Buffer.isBuffer(value) ? value : String(value)).toString('hex').toUpperCase())]];
+  }});
+  const data = await db.scan({tables: [{name: 'char', columns: names.map(name => ({name}))}]});
+  assert.deepEqual(data.char[0], {online: '30', char_id: '3130', data: '00FF', created_at: hex(raw[3]), optional: null});
+});
 test('positive CLI parse explicitly pins every target/identity; no credential flag', () => {
   const args = ['backup', '--host=fixture.invalid', '--port=3307', '--database=fixture', '--user=fixture',
     '--char-id=101', '--account-id=10', '--file=fixture.json', '--confirm-writers-stopped=true'];
