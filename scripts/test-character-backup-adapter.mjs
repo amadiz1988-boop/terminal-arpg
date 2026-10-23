@@ -3,6 +3,20 @@ import { test } from 'node:test';
 import { mysqlAdapter } from '../ops/ro-stack/character-backup.mjs';
 import { fixture, hex, row } from './lib/character-backup-fixture.mjs';
 
+test('real inspect accepts mysql2 string NON_UNIQUE and rejects prefix unique indexes', async () => {
+  let prefix = null;
+  const db = mysqlAdapter({ async query(sql) {
+    if (sql.includes('information_schema.TABLES')) return [[['char', 'InnoDB', 'BASE TABLE']]];
+    if (sql.includes('information_schema.COLUMNS')) return [[['char', 'char_id', 'int unsigned', '', null, 'NO', null]]];
+    if (sql.includes('information_schema.STATISTICS')) return [[['char', 'PRIMARY', 'char_id', prefix, '0'], ['char', 'ordinary', 'char_id', null, '1']]];
+    return [[]];
+  } });
+  const catalog = await db.inspect();
+  assert.deepEqual(catalog.tables[0].unique, [['char_id']]);
+  prefix = '4';
+  await assert.rejects(db.inspect(), /SCHEMA_PREFIX_UNIQUE/);
+});
+
 test('real transaction uses repeatable read, UTC, strict mode, commit and rollback without table locks', async () => {
   const queries = [];
   const db = mysqlAdapter({ async query(sql) { queries.push(sql); return [[]]; } });
