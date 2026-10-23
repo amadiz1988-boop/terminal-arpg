@@ -8,6 +8,7 @@ import { pathToFileURL } from 'node:url';
 import { createHubReturn } from '../ops/ro-stack/dashboard/world-tree-return.mjs';
 import { createTeleportLock } from '../ops/ro-stack/dashboard/world-tree-teleport-lock.mjs';
 import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
+import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 import { createTeleportRequestDedupe, manualTravelIntent, teleportRequestId, teleportStepCommandId }
   from '../ops/ro-stack/persistent-agent/teleport-request-dedupe.mjs';
 
@@ -25,7 +26,7 @@ const projection = buildPlayerWorldMapProjection({ mapInfo: { maps: {},
   mapCache: new Map(), townFlagMaps: new Set(), sourceIndex: { maps: [] }, savedPointSources: [] });
 const hub = projection.townRows.get('g8l_hub');
 const availability = between('async function playerWorldMapAvailability(', 'const webExperienceRegistry =');
-const queue = between('const teleportRequests = createTeleportRequestDedupe();', 'async function queueServerAgentRelocation(');
+const queue = between('const teleportRequests = createTeleportRequestDedupe();', '\nasync function adoptWorldMapFarmTarget(');
 const route = between("    if (url.pathname === '/api/world-map-teleport' && request.method === 'POST') {",
   "    if (url.pathname === '/api/saved-town'");
 class HttpError extends Error { constructor(statusCode, message) { super(message); this.statusCode = statusCode; } }
@@ -35,7 +36,8 @@ async function post({ mode = 'PERSISTENT_IDLE', phase = 'IDLE', currentMap = 'pr
   let marker = null, revision = 7, waits = 0;
   const controller = () => ({ available: true, controller: 'SERVER_AGENT', agentMode: mode, revision,
     liveStatus: { fresh: true, map: currentMap, revision } });
-  const context = { HttpError, createTeleportRequestDedupe, manualTravelIntent, teleportRequestId,
+  const context = { HttpError, assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
+    createTeleportRequestDedupe, manualTravelIntent, teleportRequestId,
     teleportStepCommandId, randomUUID, worldMapTeleportDecision, worldMapTeleportCost,
     farmOperations: createFarmOperationLifecycle(), playerWorldMapProjection: projection,
     pendingRelocations: new Map(), deferredFarmResume: new Map(), relocationRequests: new Set(),

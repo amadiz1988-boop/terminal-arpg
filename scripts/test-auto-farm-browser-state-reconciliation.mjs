@@ -53,8 +53,8 @@ const stopped = createControllerStatus({
 });
 assert.equal(stopped.farmRunning, false);
 assert.equal(stopped.actions.startFarm, true);
-assert.equal(stopped.actions.stopFarm, false);
-assert.equal(stopped.actionBlockers.stopFarm, 'nothing_to_stop');
+assert.equal(stopped.actions.stopFarm, true, 'idempotent stop is admitted; Native judges the result');
+assert.equal(stopped.actionBlockers.stopFarm, undefined);
 
 const running = createControllerStatus({
   charId: 150094,
@@ -64,7 +64,7 @@ const running = createControllerStatus({
   farmRunning: true,
 });
 assert.equal(running.farmRunning, true);
-assert.equal(running.actions.startFarm, false);
+assert.equal(running.actions.startFarm, true, 'statistics never gate Native admission');
 assert.equal(running.actions.stopFarm, true);
 
 // Quarantined, non-resident historical AUTO_FARM intent is never actionable.
@@ -142,18 +142,20 @@ assert.doesNotMatch(appSource, /\$\('#status'\)\.textContent = [^;]*(已停止|�
   assert.equal(afkStatusLabel(st(false, 'AUTO_FARM')), '待機中');
   assert.equal(afkStatusLabel(st(true, 'IDLE', 'mapRoute'), true), '待機中');
   assert.equal(afkStatusLabel(st(true, 'AUTO_FARM')), '掛機中');
-  assert.equal(afkStatusLabel({ running: true }), '掛機中');
+  assert.equal(afkStatusLabel({ running: true }), '待機中', 'statistics without an authoritative phase cannot claim farming');
   for (const phase of ['SUPPLY', 'INVENTORY_MAINTENANCE', 'RETURN_TO_FARM'])
     assert.equal(afkStatusLabel(st(true, phase)), '補給中');
   for (const stage of ['storageAuto', 'sellAuto', 'buyAuto', 'mapRoute'])
-    assert.equal(afkStatusLabel(st(true, undefined, stage)), '補給中');
+    assert.equal(afkStatusLabel(st(true, 'IDLE', stage)), '補給中');
   assert.equal(afkStatusLabel(st(true, 'AUTO_FARM', 'mapRoute')), '掛機中');
-  assert.equal(afkStatusLabel(st(true, undefined, 'route')), '掛機中');
+  assert.equal(afkStatusLabel(st(true, undefined, 'route')), '待機中');
   // supplyPhase (projected by /api/state derived) wins over the collapsed IDLE runtimePhase.
   const sp = (supplyPhase, extra = {}) => ({ running: true, derived: { runtimePhase: 'IDLE', supplyPhase, ...extra } });
-  for (const p of ['INVENTORY_MAINTENANCE', 'SUPPLY_HOME_REQUIRED', 'DEATH_TOWN_MAINTENANCE', 'SUPPLY'])
+  for (const p of ['INVENTORY_MAINTENANCE', 'SUPPLY_HOME_REQUIRED', 'SUPPLY'])
     assert.equal(afkStatusLabel(sp(p)), '補給中');
-  assert.equal(afkStatusLabel(sp(null)), '掛機中');
+  for (const p of ['DEATH_TOWN_MAINTENANCE', 'STUCK', 'RESPAWNING', 'DEAD'])
+    assert.equal(afkStatusLabel(sp(p)), '待機中', 'death/recovery cannot claim active supply');
+  assert.equal(afkStatusLabel(sp(null)), '待機中');
   // Town fly / 回世界樹 / butterfly wing: the server stops the farm first (stop_farm, then
   // world_map_teleport), so running=false and the character idles in town/hub -> standby.
   for (const map of ['g8l_hub', 'prontera', 'payon'])
@@ -162,25 +164,25 @@ assert.doesNotMatch(appSource, /\$\('#status'\)\.textContent = [^;]*(已停止|�
   assert.equal(afkStatusLabel(sp('SUPPLY', { map: 'g8l_hub' })), '補給中');
   // Rainbow-bridge AFK map pick: running + AUTO_FARM -> 掛機中.
   assert.equal(afkStatusLabel({ running: true, derived: { runtimePhase: 'AUTO_FARM', supplyPhase: null, map: 'prt_fild08' } }), '掛機中');
-  // 玩家狩獵 (#start): enabled whenever the farm is stopped and no task runs, disabled while farming.
-  assert.match(appSource, /\$\('#start'\)\.disabled = activeTask \|\| state\.running;/);
-  assert.match(appSource, /\$\('#start'\)\.disabled = Boolean\(state\.running\);/);
-  const startDisabled = (state, activeTask = false) => activeTask || state.running;
-  for (const map of ['g8l_hub', 'prontera'])
-    assert.equal(startDisabled({ running: false, derived: { map } }), false);
-  assert.equal(startDisabled({ running: true, derived: { runtimePhase: 'AUTO_FARM' } }), true);
-  // Server flow: a town-kind teleport from AUTO_FARM issues stop_farm first and never restarts the farm.
+  // Current controls use the shared pushed controller, not a local statistics gate.
+  assert.match(appSource, /StateDelta\.syncAutomationControls\(state, \{query: \$, taskInProgress,/);
   assert.match(dashboardSource, /mode === 'AUTO_FARM'\s+\? await queueOwnershipCommand\(account, charId,\s+\{ action: 'stop_farm'/);
-  assert.match(dashboardSource, /if \(pending\.kind === 'town'\) \{\s+pendingRelocations\.delete\(charId\);/);
+  // Retired Web arrival/restart loop must not be restored for town returns.
+  assert.doesNotMatch(dashboardSource, /async function reconcileRelocations\(/);
   // Server: the live view carries the real supplyPhase and /api/state derived copies it.
   const view = (runtimePhase) => createLiveStatusView({ resident: true, ageMs: 100, runtimePhase });
   assert.equal(view('INVENTORY_MAINTENANCE').phase, 'IDLE');
   assert.equal(view('INVENTORY_MAINTENANCE').supplyPhase, 'INVENTORY_MAINTENANCE');
   assert.equal(view('AUTO_FARM').supplyPhase, null);
-  assert.match(
-    dashboardSource,
-    /runtimePhase: live\.phase,\s+supplyPhase: live\.supplyPhase \?\? null,\s+supplyItemId: live\.supplyItemId,\s+supplyItemAmount: live\.supplyItemAmount,\s+\};\s+\}\s+\/\/ -{10}/,
-  );
+  // Supply labels now come from the pushed frame overlay, not a DB controller projection.
+  const delta = await readFile(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8');
+  const overlayStart = delta.indexOf('function supplyOverlay(');
+  const overlayEnd = delta.indexOf('\n  // Native fields', overlayStart);
+  assert.ok(overlayStart > 0 && overlayEnd > overlayStart);
+  const overlay = new Function(`${delta.slice(overlayStart, overlayEnd)}; return supplyOverlay;`)();
+  assert.deepEqual(overlay({supply: {stage: 'buyAuto'}}, false), {supplyCycle: {stage: 'buyAuto'}, supplyPhase: 'SUPPLY'});
+  assert.deepEqual(overlay({phase: 'IDLE'}, false), {supplyCycle: null, supplyPhase: null});
+  assert.deepEqual(overlay({}, true), undefined);
 }
 // G8L-270: the player Web never polls the controller route; status comes from /api/state only.
 assert.doesNotMatch(appSource, /syncControllerStatus|applyControllerUi|\/controller\b|canaryPanel|canaryClaim/);

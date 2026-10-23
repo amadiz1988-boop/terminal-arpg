@@ -177,7 +177,7 @@ test('Dashboard passes raw cursor and exposes missing-schema status without Life
   assert.doesNotMatch(block,/persistentLifeEventSchemaUnavailable|persistent_life_event/);assert.match(block,/COMBAT_OUTLET_UNAVAILABLE/);
 });
 
-test('real caller + Browser URL/poll/render upgrade old Life cursor then reconnect above 2^53',async()=>{
+test('explicit legacy read adapter upgrades old Life cursors without rounding above 2^53',async()=>{
   const dashboard=readFileSync(new URL('../ops/ro-stack/dashboard.mjs',import.meta.url),'utf8');
   let data=[hit(7)];const statements=[];
   const server={...gameplay,logProjectionInitialLines:100,nativeCombatEventLineForRow:nativeLifeEventLine,
@@ -186,25 +186,16 @@ test('real caller + Browser URL/poll/render upgrade old Life cursor then reconne
       const after=BigInt(q.match(/e.cursor > (\d+)/)[1]);return data.filter(e=>BigInt(e.cursor)>after).map(row).join('\n');
     }};
   vm.createContext(server);vm.runInContext('async '+extract('readNativeCombatLog',dashboard),server);
-  const {rows,context}=renderer(),requests=[],responses=[];
-  Object.assign(context,{URLSearchParams,eventCursor:932120,nativeCombatEventId:'932120',gameplayLogCursor:null,
-    authenticated:true,eventPollActive:false,eventPollRestartRequested:false,eventPollFailures:0,
-    currentWebInterest:()=> 'COMBAT_PAGE',ObservationInterest:{COMBAT_PAGE:'COMBAT_PAGE',NO_WEB:'NO_WEB'},
-    webViewerId:'fixture',currentWebViewMode:()=> 'high',renderGameplayLogDelta:()=>{},renderMinimap:()=>{},
-    lastState:null,combatStreamActive:false,eventPollInterval:()=>1000,POLL_RETRY_MAX_MS:10000,setTimeout:()=>1,
-    api:async path=>{
-      requests.push(path);const url=new URL(path,'http://fixture');
-      const result=await server.readNativeCombatLog(account,url.searchParams.get('cursor'));
-      responses.push(result);return {...result,combatEvents:result.events,interest:'COMBAT_PAGE'};
-    }});
-  vm.runInContext(app.slice(app.indexOf('function eventApiUrl('),app.indexOf('function reportWebPresence('))+'\nasync '+extract('pollEvents'),context);
-  await context.pollEvents();assert.equal(context.eventPollFailures,0);
-  assert.equal(context.eventCursor,'combat:v1:7');assert.equal(responses[0].reset,true);assert.equal(rows.length,1);
+  // This cold/explicit adapter is still shipped; the retired Browser pollEvents
+  // loop is not. Test its cursor contract directly, keeping all authority checks.
+  const first=await server.readNativeCombatLog(account,'932120');
+  assert.equal(first.cursor,'combat:v1:7');assert.equal(first.reset,true);assert.equal(first.events.length,1);
   assert.match(statements[1],/e.cursor > 0 /);
-  data=[hit('9007199254740993'),hit('9007199254740994')];await context.pollEvents();
-  assert.equal(context.eventCursor,'combat:v1:9007199254740994');assert.equal(rows.length,3);
-  await context.pollEvents();assert.equal(rows.length,3);assert.equal(responses[2].reset,false);
-  assert.equal(new URL(requests[2],'http://fixture').searchParams.get('cursor'),'combat:v1:9007199254740994');
+  data=[hit('9007199254740993'),hit('9007199254740994')];
+  const next=await server.readNativeCombatLog(account,first.cursor);
+  assert.equal(next.cursor,'combat:v1:9007199254740994');assert.equal(next.events.length,2);
+  const repeated=await server.readNativeCombatLog(account,next.cursor);
+  assert.equal(repeated.events.length,0);assert.equal(repeated.reset,false);
   assert.match(statements.at(-1),/e.cursor > 9007199254740994 /);
   for(const old of ['932120','life:v1:932120','combat:v0:932120','combat:v2:932120']){
     const result=await server.readNativeCombatLog(account,old);assert.equal(result.reset,true);
@@ -250,25 +241,25 @@ test('idle synchronizations do not present event age as network latency',()=>{
  context.nativeLogSyncedAt=172523;context.renderNativeLogFreshness(172523);assert.equal(label.textContent,'已同步');
  context.resetNativeLog(150106);assert.equal(context.nativeCombatEventIds.size,0);assert.equal(context.nativeCombatEventId,'0');assert.equal(context.eventCursor,null);assert.equal(context.nativeLogCharacterId,150106);assert.equal(context.nativeLogGeneration,1);
 });
-test('tab switch preserves cursor; noncombat responses and stale character responses cannot rewind log',async()=>{
- const handler=app.slice(app.indexOf('const previousInterest = currentWebInterest();'),app.indexOf('void reportWebPresence();',app.indexOf('const previousInterest = currentWebInterest();')));
+test('tab switch preserves cursors and Browser combat delivery has no GET poll loop',()=>{
+ const start=app.indexOf("document.querySelectorAll('[data-tab]').forEach((button) =>");
+ const end=app.indexOf('void reportWebPresence();',start);
+ assert.ok(start>0&&end>start);
+ const handler=app.slice(start,end);
  assert.doesNotMatch(handler,/eventCursor = null|gameplayLogCursor = null/);
- const {context}=renderer();Object.assign(context,{authenticated:true,eventPollActive:false,eventPollFailures:0,eventPollRestartRequested:false,
- currentWebInterest:()=> 'INVENTORY_PAGE',ObservationInterest:{COMBAT_PAGE:'COMBAT_PAGE',NO_WEB:'NO_WEB'},
- eventCursor:'combat:v1:50',eventApiUrl:()=>'/fixture',lastState:null,combatStreamActive:false,eventPollInterval:()=>300,POLL_RETRY_MAX_MS:10000,setTimeout:()=>1,
- renderGameplayLogDelta:()=>{throw Error('noncombat must not render');},api:async()=>({cursor:0,lines:[],interest:'INVENTORY_PAGE'})});
- vm.runInContext('async '+extract('pollEvents'),context);await context.pollEvents();assert.equal(context.eventCursor,'combat:v1:50');
- context.currentWebInterest=()=> 'COMBAT_PAGE';context.api=async()=>{context.resetNativeLog(150106);return {cursor:'combat:v1:999',combatEvents:[project(hit(999))],interest:'COMBAT_PAGE'};};
- await context.pollEvents();assert.equal(context.eventCursor,null);assert.equal(context.nativeCombatEventId,'0');
+ assert.doesNotMatch(app,/function pollEvents\(|function startCombatStream\(/);
+ const callback=app.slice(app.indexOf("stream.addEventListener('combat',"),app.indexOf('  // Item facts',app.indexOf("stream.addEventListener('combat',")));
+ assert.match(callback,/generation !== nativeLogGeneration/);
+ assert.match(callback,/stateStream !== stream \|\| stateStreamSession.isTaken\(\)/);
+ assert.doesNotMatch(callback,/\bapi\(|\bfetch\(|setInterval|setTimeout/);
 });
 
-test('unavailable outlet and reconnect failure never claim synchronized log',async()=>{
- const {context}=renderer(),label={};context.$=()=>label;
- Object.assign(context,{authenticated:true,eventPollActive:false,eventPollFailures:2,eventPollRestartRequested:false,
- currentWebInterest:()=> 'COMBAT_PAGE',ObservationInterest:{COMBAT_PAGE:'COMBAT_PAGE',NO_WEB:'NO_WEB'},
- eventApiUrl:()=>'/fixture',lastState:null,combatStreamActive:false,eventPollInterval:()=>300,POLL_RETRY_MAX_MS:10000,setTimeout:()=>1,
- renderGameplayLogDelta:()=>{},api:async()=>({cursor:'combat:v1:50',combatEvents:[],combatOutlet:{available:false}})});
- vm.runInContext('async '+extract('pollEvents'),context);await context.pollEvents();assert.equal(label.textContent,'紀錄暫時無法讀取');assert.equal(context.nativeLogSyncedAt,0);
- context.api=async()=>({cursor:'combat:v1:50',combatEvents:[],combatOutlet:{available:true}});await context.pollEvents();assert.equal(label.textContent,'已同步');
- context.api=async()=>{throw Error('offline');};await context.pollEvents();context.renderNativeLogFreshness();assert.equal(label.textContent,'重新連線中');
+test('explicit combat base request uses the shared stream only for a visible authenticated owner',()=>{
+ for(const [authenticated,hidden,taken,expected] of [[true,false,false,1],[false,false,false,0],[true,true,false,0],[true,false,true,0]]){
+  let closes=0,opens=0;
+  const context={authenticated,document:{hidden},stateStreamSession:{isTaken:()=>taken},
+   closeStateStream:()=>closes++,openStateStream:()=>opens++,api:()=>assert.fail('no combat GET')};
+  vm.runInNewContext(extract('requestCombatBase')+';requestCombatBase()',context);
+  assert.equal(closes,expected);assert.equal(opens,expected);
+ }
 });

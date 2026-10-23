@@ -28,7 +28,7 @@ const MUTANTS = [
   ['m6: a reset reads the any chain again', 'app.js', K3, "globalThis.ReasonText.text(row.reasonCode, 'base')", 'globalThis.ReasonText.text(row.reasonCode)'],
   ['m1: the hunt button message falls back to the raw code', 'app.js', MINOR, "return !text || /^[A-Za-z0-9_.:= -]+$/.test(text) ? '這次操作沒有完成，請稍後再試' : reason;", 'return reason;'],
   ['m5: a different Native file passes the pin check', '../../../scripts/gen-reason-text.mjs', MINOR, 'return native === pinned ? [] :', 'return true ? [] :'],
-  ['m7: the generator --check step is dropped from notify', '../../../package.json', MINOR, 'node scripts/gen-reason-text.mjs --check && ', ''],
+  ['m7: the generator --check step is dropped from notify', '../../../scripts/notify-suite.json', MINOR, '"scripts/gen-reason-text.mjs"', '"scripts/check-no-state-polling.mjs"'],
   ['K3: an uncertain closed reset says "failed"', 'app.js', K3, "const closed = globalThis.StateDelta.commandOutcome(row) === 'UNKNOWN_CLOSED';", 'const closed = false;'],
   ['K4: the generated UNCERTAIN list loses WORLD_MAP_TELEPORT_RESULT_UNKNOWN', 'reason-text.generated.mjs', TEXT, sortedTail[0], `"${sortedTail[1]}"]`],
   ['K4: command-outcome.mjs keeps a hand list again', 'command-outcome.mjs', TEXT, 'export const UNCERTAIN_REASONS = ReasonText.UNCERTAIN;', "export const UNCERTAIN_REASONS = Object.freeze(new Set(['SERVICE_ENTRY_RESULT_UNKNOWN']));"],
@@ -41,7 +41,7 @@ const MUTANTS = [
   ['K5: mail shows the code', 'mail-panel.mjs', TABLE, "ReasonText.display(code, 'mail', ReasonText.GENERIC) || ReasonText.GENERIC", 'code'],
 ];
 const run = (tests, hook = null) => {
-  if (freemem() < 6.4 * 2 ** 30) throw new Error('STOP: available memory below 6.4 GiB');
+  if (freemem() < 4 * 2 ** 30) throw new Error('STOP: available memory below 4 GiB');
   return spawnSync(process.execPath, ['--max-old-space-size=2048',
     ...(hook ? ['--import=data:text/javascript;base64,' + Buffer.from(hook).toString('base64')] : []),
     '--test', '--test-concurrency=1', '--test-timeout=30000', ...tests],
@@ -64,8 +64,8 @@ for (const [name, rel, tests, find, replace] of MUTANTS) {
     syncBuiltinESMExports();
     registerHooks({load(url,context,next){const result=next(url,context);return own(new URL(url))?{...result,source:mutate(result.source)}:result;}});`;
   const child = run(tests, hook), output = (child.stdout ?? '') + (child.stderr ?? '');
-  const killed = !child.error && !/SyntaxError|ReferenceError|mutation anchor drift|test timed out|testTimeoutFailure|ERR_TEST_TIMEOUT/.test(output)
-    && child.status !== 0 && /AssertionError/.test(output);
+  const killed = !child.error && !child.signal && !/SyntaxError|ReferenceError|TypeError|RangeError|mutation anchor drift|test timed out|testTimeoutFailure|ERR_TEST_TIMEOUT|cancelledByParent/.test(output)
+    && child.status === 1 && /AssertionError|ERR_ASSERTION/.test(output);
   if (!killed) { survived += 1; console.log(output.slice(-2000)); }
   console.log(`${killed ? 'KILLED  ' : 'SURVIVED'} ${name} (${rel}) <- ${tests.join(' ')}`);
 }

@@ -1,72 +1,82 @@
-// Actual Browser handlers with an isolated in-memory coordinator transport.
-// This is bounded UI wiring coverage, not Player/Native live acceptance.
+// Actual Browser authority waiter, real command bus/session/scope, isolated pushed fixtures.
+// No Web coordinator or repeated authority GET is reconstructed; not live Native acceptance.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
-import { scenario } from './test-player-farm-coordinator-classification.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const source = await readFile(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
-const selection = source.slice(source.indexOf('async function selectWorldMap(mapId)'), source.indexOf('function renderWorldMapDestinationList()', source.indexOf('async function selectWorldMap(mapId)')));
-const stopHandler = source.slice(source.indexOf('async function act(action)'), source.indexOf('async function resumeOnboarding(', source.indexOf('async function act(action)')));
+const slice = (a, b) => {
+  const start = source.indexOf(a), end = source.indexOf(b, start);
+  assert.ok(start > 0 && end > start); return source.slice(start, end);
+};
+const waiter = slice('async function waitForWorldMapAuthority(', '\nfunction showWorldMapArrival(');
+const scope = slice('function appCommandScope(', '\nfunction deliverAppCommand(');
+const player = slice('function pushedPlayerView(', '\n// W-HUNT-a:');
+const scripts = await Promise.all(['state-delta.js', 'state-delta-commands.js', 'command-tracking.js'].map(name => readFile(new URL('../ops/ro-stack/dashboard/' + name, import.meta.url), 'utf8')));
+const httpRead = await readFile(new URL('../ops/ro-stack/dashboard/http-read.mjs', import.meta.url), 'utf8');
+assert.doesNotMatch(waiter, /setInterval|\bsleep\(|readAuthority|\/api\/state/);
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 try {
   for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
-    const f = scenario(), requests = [];
+    const requests = [], errors = [];
     const context = await browser.newContext({ viewport, isMobile: viewport.width < 500, hasTouch: viewport.width < 500 });
-    const page = await context.newPage();
-    await page.exposeFunction('readAuthority', () => ({ player: { currentMap: f.observation.map, phase: f.observation.mode } }));
-    await page.exposeFunction('requestAction', async (path, options) => {
-      requests.push({ path, body: JSON.parse(options.body) });
-      if (path === '/api/grind-target') return f.select();
-      if (path === '/api/automation') {
-        const result = await f.api.stop({ accountId: 1, characterId: 2 }, {}, { action: 'stop' });
-        f.observation.mode = 'PERSISTENT_IDLE'; return result;
-      }
-      throw new Error('unexpected request');
+    await context.route('**/*', async route => {
+      const path = new URL(route.request().url()).pathname;
+      if (path === '/') return route.fulfill({contentType: 'text/html', body: '<div id="worldMapStatus"></div>'});
+      if (path === '/http-read.mjs') return route.fulfill({contentType: 'text/javascript', body: httpRead});
+      requests.push({path, method: route.request().method()});
+      if (path === '/api/farm-map-availability') return route.fulfill({json: {player: {currentMap: 'old_export', phase: 'IDLE'}}});
+      errors.push(path); return route.abort();
     });
-    await page.setContent(`<style>.hidden{display:none}button{min-height:40px}</style>
-      <div id="worldMapNotice"></div><input id="worldMapRegionSearch"><div id="worldMapDetail" class="hidden"></div>
-      <div id="worldMapConfirm" class="hidden"><h3 id="worldMapConfirmTitle"></h3><p id="worldMapConfirmCost"></p>
-      <button id="worldMapConfirmSubmit"></button><button id="worldMapConfirmCancel">取消</button></div>
-      <div id="worldMapStatus"></div><div id="status"></div><div id="automationNotice"></div>
-      <button id="start">開始</button><button id="stop">停止</button>`);
-    await page.addScriptTag({ content: `
-      const $=s=>document.querySelector(s);
-      const farmMapAvailabilityData={worldMap:{maps:{pay_fild04:{id:'pay_fild04',name:'斐揚原野',primaryMonsters:[]}},regions:[]},maps:[{map:'pay_fild04',farmSelectionAvailable:true}],destinationList:{wild:[{map:'pay_fild04'}]}};
-      let selectedWorldMapCategory='wild',selectedWorldMapId,worldMapDetailTrigger;
-      const setSelectedWorldMap=id=>selectedWorldMapId=id;
-      const farmMapAvailabilityFor=()=>({buttonState:'AVAILABLE',minLevel:1,cost:0,cooldownSeconds:60});
-      const farmMapSelectionAvailable=()=>true;
-      const closeWorldMapDetail=()=>{};
-      const showWorldMapDetail=()=>$('#worldMapDetail').classList.remove('hidden');
-      const renderWorldMapDestinationList=()=>{},renderWorldMapNodes=()=>{},closeWorldMap=()=>{};
-      const worldMapTravelPresentation={state:'MAP_PORTAL_OPEN',beginSubmission(){if(this.pending)return false;this.pending=true;return true},preflightAccepted(){},preflightRejected(){},authoritativeArrival(){window.arrived=true},failed(){return false}};
-      const api=(...args)=>window.requestAction(...args);
-      const waitForWorldMapAuthority=async predicate=>{for(let i=0;i<300;i++){if(predicate(await window.readAuthority()))return;await new Promise(r=>setTimeout(r,10));}throw Error('synthetic observation timeout')};
-      const refresh=async()=>{$('#status').textContent=(await window.readAuthority()).player.phase};
-      const beginLatencyInteraction=()=>null,completeLatencyInteraction=async()=>{},taskInProgress=()=>false;
-      const showWorldMapNotice=text=>$('#worldMapNotice').textContent=text,farmTargetBlockedMessage=x=>x;
-      ${selection}\n${stopHandler}
-      $('#stop').onclick=()=>act('stop');
-      void selectWorldMap('pay_fild04');
-    ` });
-    await page.getByRole('button', { name: '更換該地圖掛機', exact: true }).click();
-    await page.getByRole('button', { name: '確定更換', exact: true }).click();
-    await page.waitForFunction(() => document.querySelector('#worldMapStatus').textContent.includes('等待'));
-    assert.equal(requests.length, 1);
-    assert.deepEqual(requests[0], { path: '/api/grind-target', body: { mapId: 'pay_fild04' } });
-    assert.equal(f.calls.filter(c => c.action === 'start_farm').length, 0);
-    Object.assign(f.observation, { map: 'pay_fild04', revision: 8 });
-    await f.api.reconcile();
-    assert.equal(f.calls.filter(c => c.action === 'start_farm').length, 1);
-    f.observation.mode = 'AUTO_FARM';
-    await page.waitForFunction(() => window.arrived === true);
-    await page.getByRole('button', { name: '停止', exact: true }).click();
-    await page.waitForFunction(() => document.querySelector('#status').textContent === 'PERSISTENT_IDLE');
-    await f.api.reconcile();
-    assert.equal(requests.length, 2);
-    assert.equal(f.calls.filter(c => c.action === 'start_farm').length, 1);
-    console.log(`BOUNDED_FARM_BROWSER_PASS viewport=${viewport.width}x${viewport.height} selectionRequest=1 playerSecondStart=0 activation=1 stop=1`);
+    const page = await context.newPage();
+    page.on('pageerror', error => errors.push(error.message));
+    await page.goto('http://farm-fixture.test/');
+    for (const content of scripts) await page.addScriptTag({content});
+    await page.addScriptTag({content: `
+      const $=s=>document.querySelector(s), pushedStateWaiters=new Set();
+      const stateStreamSession=StateDelta.createStreamSession(()=> 'fixture-token');
+      const worldMapTravelLifetime=new AbortController();
+      let lastState={character:{charId:2,map:'prontera'},derived:{runtimePhase:'IDLE'}};
+      let appCommandCharId=null,appCommandController=null,farmMapAvailabilityData,farmMapAvailabilityLoadedAt;
+      ${scope}\n${player}\n${waiter}
+      window.startWait=(id)=>{
+        window.settled=false;window.outcome=null;
+        window.result=waitForWorldMapAuthority(s=>s.player.currentMap==='pay_fild04'&&s.player.phase==='AUTO_FARM',30000,{commandId:id,charId:2})
+          .then(value=>{window.settled=true;window.outcome={ok:true,player:value.player};},error=>{window.settled=true;window.outcome={ok:false,error:error.message};});
+      };
+      window.pushState=(map,phase)=>{
+        lastState={...lastState,character:{...lastState.character,map},derived:{map,runtimePhase:phase}};
+        for(const check of [...pushedStateWaiters])check();
+      };
+      window.pushCommand=row=>StateDelta.commands.deliver({command:row});
+      window.waiterCount=()=>pushedStateWaiters.size;
+      window.takeOver=()=>{stateStreamSession.markTaken();appCommandController.abort(new Error('COMMAND_SCOPE_STALE'));};
+    `});
+    // HTTP admission and a routed Native receipt are progress, not arrival.
+    await page.evaluate(()=>{
+      startWait('journey-1');
+      pushCommand({commandId:'journey-1',charId:2,action:'world_map_teleport',seq:4,status:'QUEUED',payload:{intentVersion:2,kind:'farm'}});
+      pushCommand({commandId:'journey-1',charId:2,action:'world_map_teleport',seq:4,status:'CONFIRMED',payload:{intentVersion:2,kind:'farm'},receipt:{route:'TRAVEL'}});
+    });
+    assert.equal(await page.evaluate(()=>window.settled), false);
+    assert.deepEqual(requests, [], 'admission/progress must not read authority');
+    await page.evaluate(()=>pushState('pay_fild04','IDLE'));
+    assert.equal(await page.evaluate(()=>window.settled), false, 'target map without farming is not arrival');
+    await page.evaluate(()=>pushState('pay_fild04','AUTO_FARM'));
+    await page.evaluate(()=>window.result);
+    assert.deepEqual(await page.evaluate(()=>window.outcome), {ok:true,player:{currentMap:'pay_fild04',phase:'AUTO_FARM'}});
+    assert.deepEqual(requests, [{path:'/api/farm-map-availability',method:'GET'}], 'one cold availability read after push, never authority polling');
+    assert.equal(await page.evaluate(()=>waiterCount()),0);
+    await page.evaluate(()=>{pushState('prontera','IDLE');startWait('journey-2');pushCommand({commandId:'journey-2',charId:2,seq:5,action:'world_map_teleport',status:'REJECTED',reasonCode:'WORLD_MAP_BUSY'});});
+    await page.evaluate(()=>window.result);
+    assert.deepEqual(await page.evaluate(()=>window.outcome),{ok:false,error:'WORLD_MAP_BUSY'});
+    await page.evaluate(()=>{startWait('journey-3');takeOver();});
+    await page.evaluate(()=>window.result);
+    assert.equal((await page.evaluate(()=>window.outcome)).ok,false);
+    assert.equal(await page.evaluate(()=>waiterCount()),0);
+    assert.equal(requests.length,1,'rejection/takeover cannot trigger a cold read or resend');
+    assert.deepEqual(errors,[]);
+    console.log(`BOUNDED_FARM_BROWSER_PASS viewport=${viewport.width}x${viewport.height} admission-not-arrival=1 push-arrival=1 refusal=1 takeover=1 cold-read=1`);
     await context.close();
   }
 } finally { await browser.close(); }

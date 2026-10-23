@@ -14,14 +14,14 @@ const KAFRA = ['scripts/test-kafra-ui-outcome.mjs'], BUS = ['scripts/test-comman
   HUB = ['scripts/test-world-tree-return-join.mjs'], ENTRY = ['scripts/test-service-entry-push.mjs'],
   CONSUMER = ['scripts/test-consumer-rejected.mjs'];
 const MUTANTS = [
-  ['kafra: PENDING reads nothing', 'kafra-ui.mjs', KAFRA, "if (outcome === 'PENDING') { this.emit('WAITING_CONFIRMATION'); return 'wait'; }\n    if (['CONFIRMED', 'REJECTED', 'UNKNOWN_CLOSED'].includes(outcome)) onTerminal();\n    await this.readback();", "await this.readback();\n    if (outcome === 'PENDING') { this.emit('WAITING_CONFIRMATION'); return 'wait'; }\n    if (['CONFIRMED', 'REJECTED', 'UNKNOWN_CLOSED'].includes(outcome)) onTerminal();"],
+  ['kafra: PENDING reads nothing', 'kafra-ui.mjs', KAFRA, "if (outcome === 'PENDING') { this.emit('WAITING_CONFIRMATION'); return 'wait'; }", "if (outcome === 'PENDING') { await this.readback(); this.emit('WAITING_CONFIRMATION'); return 'wait'; }"],
   ['kafra: UNKNOWN_CLOSED clears (F18)', 'kafra-ui.mjs', KAFRA, "if (outcome === 'UNKNOWN_CLOSED') { this.clear(); this.emit('CLOSED', COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED); return 'stop'; }", "if (outcome === 'UNKNOWN_CLOSED') { this.emit('UNCERTAIN', COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED); return 'stop'; }"],
   ['kafra: UNCERTAIN keeps an observer', 'kafra-ui.mjs', KAFRA, '    this.observe(intent);\n', ''],
   ['kafra: stripped receipt compares the two slots', 'kafra-contract.mjs', KAFRA, "if (arrays.length === 0) return r;", "if (arrays.length === 0) return null;"],
   ['followCommand uses the POST response (C12)', 'command-wait.mjs', [...KAFRA, ...CONSUMER], 'let row = first?.commandId === commandId ? first : await read(), late = false;', 'let row = await read(), late = false;'],
   ['bus B6 rank', 'state-delta.js', BUS, '        if (prior && rankOf(command) < rankOf(prior)) return false;\n', ''],
   ['bus B2 dedupe', 'state-delta.js', BUS, "        if (prior && prior.status === command.status && (prior.reasonCode ?? null) === (command.reasonCode ?? null) &&\n          (rankOf(command) === 2 || (prior.stage ?? null) === (command.stage ?? null))) {", '        if (false) {'],
-  ['bus B3 pending keeps UNCERTAIN', 'state-delta.js', BUS, '.filter(([id]) => !isTerminal(seenEntry(id)?.command))', '.filter(([id]) => !isSettled(seenEntry(id)?.command))'],
+  ['bus B3 pending keeps UNCERTAIN', 'state-delta.js', BUS, '&& !isTerminal(seenEntry(id)?.command))', '&& !isSettled(seenEntry(id)?.command))'],
   ['waitJoin re-evaluates on live updates', 'state-delta.js', [...BUS, ...HUB], 'live.set(cid, next); evaluate((join) => join.charId === cid);', 'live.set(cid, next);'],
   ['C8 cr:1 replays', 'state-delta-commands.js', BUS, '        if (data?.cr === 1) return replay();\n', ''],
   ['player hunt stops at UNCERTAIN (B4)', 'state-delta-commands.js', CONSUMER, ': await followResult(command.commandId, {bus, until: bus.isSettled, charId: command.charId,', ': await followResult(command.commandId, {bus, charId: command.charId,'],
@@ -39,7 +39,7 @@ const MUTANTS = [
   ['gacha: rule A1 (receipt outcome is not a class)', 'poc/gacha-v1/gacha-client.mjs', CONSUMER, "const uncertain = !!pending && commandOutcome(command) === 'UNCERTAIN' && command.commandId === pending.body.commandId;", "const r = command?.receipt;\n      const uncertain = !!pending && command?.status === 'ACCEPTED' && r?.outcome === 'UNCERTAIN' && command.commandId === pending.body.commandId;"],
 ];
 const run = (tests, hook = null) => {
-  if (freemem() < 6.4 * 2 ** 30) throw new Error('STOP: available memory below 6.4 GiB');
+  if (freemem() < 4 * 2 ** 30) throw new Error('STOP: available memory below 6.4 GiB');
   return spawnSync(process.execPath, ['--max-old-space-size=2048',
     ...(hook ? ['--import=data:text/javascript;base64,' + Buffer.from(hook).toString('base64')] : []),
     '--test', '--test-concurrency=1', '--test-timeout=15000', ...tests],
