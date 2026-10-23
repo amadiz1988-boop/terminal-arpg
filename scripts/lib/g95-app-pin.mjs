@@ -111,7 +111,7 @@ import assert from 'node:assert/strict';
 // Previous identity: a1c092dad0e34e6a39b45a183746367f0e7ace531acbfb773874e3e8f2435121.
 // G8L-211 D08: cold availability keeps loading outside the three-state title; Native behavior unlocks presentation.
 // Previous identity: 4535ea3c2e5020df0c17f953698b23bd1929dd039b604a6735b2ddb7bb0eee12.
-export const G95_APP_SHA256 = 'd538053a03e5c99887144a275bb86b65887b7134dd8dfe1bdbcd7e8ad9de3641';
+export const G95_APP_SHA256 = 'd133620a93ce8ca6bd26b20fdced4c9a43cecb49592def46f2121ad2d16b43f4';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

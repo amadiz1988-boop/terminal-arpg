@@ -178,6 +178,30 @@ test('D08 direct cold Eden action does not claim standby', async () => {
   assert.equal(b.node('#status').textContent, '');
 });
 
+test('D08 Native idle keeps automation usable and updates only the pushed current reason', () => {
+  const b = browser(); b.emit('full', full(1, {phase: 'IDLE', standbyReason: 'STORAGE_FULL'}));
+  assert.equal(b.node('#start').disabled, false);
+  assert.equal(b.node('#stop').disabled, true);
+  const reason = b.node('#automationNotice').textContent;
+  assert.ok(reason.length > 0);
+  b.emit('gone', gone(2));
+  assert.equal(b.node('#automationNotice').textContent, reason);
+  b.emit('full', full(3, {phase: 'IDLE', standbyReason: null}));
+  assert.equal(b.node('#automationNotice').textContent, '');
+  assert.equal(b.node('#status').textContent, '待機中');
+  assert.equal(b.node('#start').disabled, false);
+});
+
+test('D08 direct cold automation action is locked without sending an HTTP command', async () => {
+  const b = browser(); b.emit('gone', gone(1));
+  vm.runInContext(slice(app, 'async function act(', 'async function runEdenTask('), b.c);
+  let posts = 0;
+  b.c.api = async () => {posts += 1;};
+  await b.c.act('start');
+  assert.equal(posts, 0);
+  assertCold(b);
+});
+
 test('D08 mutations: restoring old cold synthesis and app standby call are caught', () => {
   const needle = 'remember(unavailable); apply(unavailable, { type, seq: last });';
   assert.ok(source.includes(needle));

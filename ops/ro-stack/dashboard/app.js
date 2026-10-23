@@ -6447,12 +6447,12 @@ function afkStatusLabel(state, activeTask = false) {
 }
 // Cold reads are not Native behavior; keep their loading hint outside the three-state title.
 function renderAfkStatus(state, activeTask = false) {
-  if (!stateDeltaClient?.hasBehavior(state?.character?.charId)) {
+  const behavior = stateDeltaClient?.behavior(state?.character?.charId);
+  if (!behavior) {
     afkLabelHold?.reset();
     writeAfkStatus(null);
     return;
   }
-  const behavior = stateDeltaClient.behavior(state?.character?.charId);
   setAfkStatus(afkStatusLabel(behavior, activeTask));
 }
 // G8L-211: the only writer of the title-bar #status accepts the three AFK labels.
@@ -9100,7 +9100,7 @@ function syncAutomationControls(state) {
   const observed = behavior ? {...state, ...behavior, derived: {...state?.derived, ...behavior.derived}} : state;
   StateDelta.syncAutomationControls(observed, {query: $, taskInProgress,
     message: farmTargetBlockedMessage, rejected: stateStreamSession.isRejected?.(),
-    unavailable: !stateDeltaClient?.hasBehavior(state?.character?.charId)});
+    unavailable: !behavior});
 }
 function applyAutomationController(controller, scope = lastState?.automationNative) {
   if (controller) syncAutomationControls(lastState = StateDelta.withAutomationController(lastState, controller, scope));
@@ -9604,7 +9604,7 @@ async function enterGameUnguarded(latencyTrace = null, intent = captureClassicAc
   scheduleWorldMapWarmup();
 }
 async function act(action) {
-  if (!stateDeltaClient?.hasBehavior(lastState?.character?.charId)) { syncAutomationControls(lastState); return; }
+  if (!stateDeltaClient?.behavior(lastState?.character?.charId)) { syncAutomationControls(lastState); return; }
   if (itemCommandObservers.size >= 24) { $('#automationNotice').textContent = '指令確認中，請稍候'; return; }
   const scope = lastState?.automationNative, characterId = lastState?.character?.charId, generation = stateStreamSession.generation?.();
   const isCurrent = () => !stateStreamSession.isTaken?.() && generation === stateStreamSession.generation?.() && characterId === lastState?.character?.charId && scope?.epoch === lastState?.automationNative?.epoch;

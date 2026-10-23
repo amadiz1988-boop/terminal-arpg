@@ -3,7 +3,6 @@
 (function (root) {
   const farmRunningPhases = new Set(['AUTO_FARM', 'RECOVERING', 'RESPAWNING', 'DEAD', 'SUPPLY', 'RETURN_TO_FARM']);
   const SUPPLY_LABEL = '補給中';
-
   // G8L-211 P-EQUIP: Native inventory slots and the worn list in the /api/state item shapes (the server read model imports the
   // same two functions). Native slot (persistent_agent_notify.hpp item_json): i index, id nameid, n amount, eq worn mask (always,
   // since Native #67); rf refine, at broken flag, b bound, c cards, o options only when non-zero. Absent means 0 and a slot
@@ -49,7 +48,6 @@
         inventoryGeneration: slot?.inventoryGeneration ?? null, aegisName: slot?.aegisName ?? null, name: slot?.name};
     });
   }
-
   // G8L-211 P-IR-0: the supply overlay of one frame (supplyCycle, supplyPhase), or undefined when the frame leaves it. The title bar
   // (project) and the server wing check apply it per frame in push order: a supply stage while the phase stays AUTO_FARM counts;
   // an AUTO_FARM/IDLE phase, or a full without supply, ends it.
@@ -61,7 +59,6 @@
       out = {supplyCycle: null, supplyPhase: null};
     return out;
   }
-
   // Native fields (DESIGN 3.1) -> the partial /api/state shape mergeDashboardState accepts.
   function project(f, cid, previous, full = false, epoch = previous?.automationNative?.epoch) {
     const character = { charId: cid };
@@ -301,7 +298,6 @@
       // True once a full gave this client its baseline; a healthy connection alone does not mean the hot data is current.
       hasFull: () => epoch !== null,
       // Only pushed behavior counts, never a cold HTTP read model or a gone epoch.
-      hasBehavior: (characterId = cid) => Number(characterId) === Number(cid) && hot?.running !== undefined,
       behavior(characterId = cid) {
         if (Number(characterId) !== Number(cid) || hot?.running === undefined) return null;
         const {runtimePhase, supplyPhase, supplyCycle, standbyReason} = hot.derived;
@@ -367,8 +363,7 @@
           epoch = data.epoch; last = data.seq; cid = data.cid; gone = true; trusted = true;
           goneReason = typeof data.r === 'string' && data.r ? data.r : 'NOT_RESIDENT';
           // Availability is not behavior, even before the first Native behavior arrives.
-          const unavailable = { character: { charId: cid }, derived: {}, partial: true,
-            removed: [['ownership'], ['automationControllerEpoch']] };
+          const unavailable = { character: { charId: cid }, derived: {}, partial: true, removed: [['ownership'], ['automationControllerEpoch']] };
           remember(unavailable); apply(unavailable, { type, seq: last });
           observeLive('gone', {});
           return 'gone';
@@ -560,7 +555,6 @@
       takeOver() { taken = false; token = null; opened = false; rejection = false; generation += 1; },
     };
   }
-
   // Command results pushed on the state stream (`command` events); controllers wait here, never poll: wait() resolves with the first
   // row satisfying `until` (default terminal; an earlier row counts) or null at timeoutMs (one-shot timer; null: none). No reads.
   // W2-B (合約 v0.4 §1.1, §1.4, §9.1): only status + reasonCode classify (rule A1); the classification below is a copy of the logic in
@@ -784,8 +778,7 @@
   }
   function syncAutomationControls(state, {query, taskInProgress, message, rejected, unavailable = false}) {
     if (unavailable) {
-      query('#start').disabled = query('#stop').disabled = true;
-      query('#start').title = query('#stop').title = '';
+      for (const selector of ['#start', '#stop']) Object.assign(query(selector), {disabled: true, title: ''});
       query('#automationNotice').textContent = rejected ? '連線名額已滿，稍後自動重試' : '正在讀取角色即時狀態';
       return;
     }
