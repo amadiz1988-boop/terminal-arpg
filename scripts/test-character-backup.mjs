@@ -275,6 +275,26 @@ test('guild stackable count or hash changes refuse restore before any writes', a
   await assert.rejects(readFile(restore.preimage), { code: 'ENOENT' });
 }));
 
+for (const includeAccount of [false, true])
+  test(`VIP stackable count or hash changes refuse restore with IncludeAccount=${includeAccount}`, async () => setup(async f => {
+    f.sql.exec("UPDATE `char` SET online='0'; UPDATE persistent_agent_state SET agent_enabled='0',control_owner='OPENKORE',ownership_state='OPENKORE',runtime_state='INACTIVE',runtime_instance_id=NULL; UPDATE persistent_agent_command SET command_status='CONFIRMED'");
+    f.add('vip_storage', [{ id: '50', account_id: '10', amount: '1', unique_id: '0' },
+      { id: '60', account_id: '11', amount: '1', unique_id: '0' }], ['id']);
+    const options = { ...f.options, includeAccount };
+    const result = await runCharacterBackup({ ...options, action: 'backup' });
+    const restore = { ...options, action: 'restore', expectedSha256: result.sha256, preimage: join(f.dir, 'preimage.json') };
+    f.sql.exec("UPDATE vip_storage SET amount='2' WHERE account_id='11'");
+    await assert.doesNotReject(runCharacterBackup({ ...restore, preimage: join(f.dir, 'unchanged-preimage.json') }));
+    f.queries.length = 0;
+    f.sql.exec("UPDATE vip_storage SET amount='100' WHERE account_id='10'");
+    await assert.rejects(runCharacterBackup(restore), /SHARED_STORAGE_CHANGED/);
+    f.sql.exec("UPDATE vip_storage SET amount='1' WHERE account_id='10'; INSERT INTO vip_storage VALUES ('51','10','100','0')");
+    await assert.rejects(runCharacterBackup(restore), /SHARED_STORAGE_CHANGED/);
+    assert.equal(f.all('vip_storage').find(r => r.id === '51').amount, '100');
+    assert.equal(f.queries.some(q => q.sql.startsWith('DELETE')), false);
+    await assert.rejects(readFile(restore.preimage), { code: 'ENOENT' });
+  }));
+
 test('storage count or hash changes refuse restore without IncludeAccount', async () => setup(async f => {
   const result = await runCharacterBackup({ ...f.options, action: 'backup' });
   const restore = { ...f.options, action: 'restore', expectedSha256: result.sha256, preimage: join(f.dir, 'preimage.json') };
