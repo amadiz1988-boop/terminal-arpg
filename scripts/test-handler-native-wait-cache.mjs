@@ -1,7 +1,8 @@
 // G8L-211: share stable analysis work, never receiver identities or answers across source edits.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as ast from './handler-native-wait-ast.mjs';
@@ -71,6 +72,32 @@ test('analysis results are isolated and in-place source edits invalidate the ans
   assert.deepEqual(analyzeFiles(root, files).sites, []);
   file.text = file.text.replace('handle() {', 'handle() { await waitForCommandResult();');
   assert.deepEqual(analyzeFiles(root, files), expected);
+});
+
+test('a notify-scoped content cache shares isolated process results and misses after source changes', () => {
+  const directory = mkdtempSync(join(root, '..', 'shared-cache-'));
+  const module = new URL('./handler-native-wait-graph.mjs', import.meta.url).href;
+  const invoke = text => {
+    const script = `import {analyzeFiles} from ${JSON.stringify(module)}; console.log(JSON.stringify(analyzeFiles(${JSON.stringify(root)}, ${JSON.stringify([...seeds, server(text)])})));`;
+    const child = spawnSync(process.execPath, ['--max-old-space-size=1024', '--input-type=module', '-e', script], {
+      env: { ...process.env, HANDLER_NATIVE_WAIT_CACHE_DIR: directory }, encoding: 'utf8', timeout: 30000,
+    });
+    assert.equal(child.status, 0, child.stderr);
+    return JSON.parse(child.stdout);
+  };
+  try {
+    const text = 'createServer(async function handleDisk() { await waitForCommandResult(); });';
+    const first = invoke(text);
+    assert.ok(first.sites.length);
+    const files = readdirSync(directory);
+    assert.ok(files.length > 0, 'first process must publish the immutable result');
+    const before = files.map(file => [file, statSync(join(directory, file)).mtimeMs, readFileSync(join(directory, file), 'utf8')]);
+    assert.deepEqual(invoke(text), first);
+    assert.deepEqual(files.map(file => [file, statSync(join(directory, file)).mtimeMs, readFileSync(join(directory, file), 'utf8')]), before, 'cache hit must not rerun and rewrite analysis');
+    assert.deepEqual(invoke(text.replace('await waitForCommandResult();', '')), { ...first, sites: [], waiting: first.waiting - 1 });
+    for (const file of readdirSync(directory)) writeFileSync(join(directory, file), '{broken');
+    assert.deepEqual(invoke(text), first, 'corrupt cache falls back to real analysis');
+  } finally { rmSync(directory, { recursive: true, force: true }); }
 });
 
 test('disk-only imported dependency changes invalidate a repeated overlay snapshot', () => {
