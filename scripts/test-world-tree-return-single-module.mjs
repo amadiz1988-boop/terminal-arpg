@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { dashboardModuleUrl, dashboardModuleScriptUrl } from './lib/dashboard-asset-version-test.mjs';
 
 const dashboard = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const specifier = /(?:\bfrom\s+|\bimport\s*\(\s*|\bsrc\s*=\s*|\bimport\s+)(['"])([^'"]*world-tree-return\.mjs[^'"]*)\1/g;
@@ -20,8 +21,12 @@ for (const file of ['gacha-shell.mjs', 'index.html', 'app.js'])
   assert.ok(found.some(row => row.file === file), `${file} loads world-tree-return.mjs`);
 
 // 2. Every loader resolves to the same module URL: same path, same version string, and a version string at all.
-const resolved = new Set(found.map(row => new URL(row.url, 'https://dashboard.invalid/app.js').href));
+const html = readFileSync(new URL('index.html', dashboard), 'utf8');
+const resolveModule = row => row.file === 'index.html'
+  ? dashboardModuleScriptUrl(html, 'world-tree-return.mjs')
+  : dashboardModuleUrl(row.url, html, `/${row.file}`);
+const resolved = new Set(found.map(resolveModule));
 assert.equal(resolved.size, 1, `world-tree-return.mjs is loaded as ${resolved.size} different modules: ${JSON.stringify(found)}`);
-for (const row of found) assert.match(row.url, /world-tree-return\.mjs\?v=[A-Za-z0-9._-]+$/, `${row.file} pins a version`);
+for (const row of found) assert.match(resolveModule(row), /world-tree-return\.mjs\?v=[a-f0-9]{16}$/, `${row.file} pins a content version`);
 
 console.log(`W_UI_SINGLE_MODULE_PASS loaders=${found.length} urls=${resolved.size}`);
