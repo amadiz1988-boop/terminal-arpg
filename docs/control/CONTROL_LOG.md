@@ -1,3 +1,11 @@
+## 2026-10-23 16:18:37 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #325 @ 474893f8b98698e9b8e621f108d18f6b5d9c1129
+
+test-state-sse M1 改等完成事件，不靠牆鐘
+
+本機 CI（乾淨 worktree：origin/main 83ac0936 + 鎖定 head 合併結果）：綠，2711 秒，log E:\codex-task-data\g211-merge-gate\runs\logs\terminal-arpg-pr325-474893f-20261023-161840
+
+測試改動：1 個既有測試檔，中控逐行核准。理由：中控 10/23 D31：test-state-sse.mjs M1 sleep→等第 10 個完成，斷言不變（diff E:\codex-task-data\g211-tools\merge-log\pr325-test-changes.diff）
+
 ## 2026-10-23 16:51:40 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #109 MERGED → 2eea43d9e241ffeaad668a9af609e073590c8fcc
 
 head ab9bfc8cb9bba2329264a1d8508f979eade5cbde（--match-head-commit）。
