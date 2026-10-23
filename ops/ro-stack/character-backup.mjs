@@ -215,9 +215,20 @@ export async function runCharacterBackup(options) {
     for (const [name, rows] of Object.entries(locations))
       if (rows.some(r => !selected(r, plan[name]))) fail('VALUE_MOVED_OUTSIDE_SCOPE');
     const preimageSha256 = await durable(options.preimage, current);
-    await db.replace(restorable(plan), restorable(saved.rows));
+    const replacement = structuredClone(restorable(saved.rows));
+    for (const r of replacement.persistent_agent_state ?? []) if ('revision' in r) {
+      const before = (data.persistent_agent_state ?? []).find(c => c.char_id === r.char_id);
+      const revisions = [r.revision, before?.revision ?? enc(0)].map(v => {
+        if (!/^(0|[1-9][0-9]*)$/.test(text(v))) fail('REVISION_RANGE');
+        return BigInt(text(v));
+      });
+      const next = (revisions[0] > revisions[1] ? revisions[0] : revisions[1]) + 1n;
+      if (next > 18446744073709551615n) fail('REVISION_RANGE');
+      r.revision = enc(next);
+    }
+    await db.replace(restorable(plan), replacement);
     const after = await db.readScope(catalog, charId, accountId, includeAccount);
-    if (!equal(statistics(restorable(after)), statistics(restorable(saved.rows)))) fail('READBACK_MISMATCH');
+    if (!equal(statistics(restorable(after)), statistics(replacement))) fail('READBACK_MISMATCH');
     // Check metadata again before commit; all accessed tables hold transaction metadata locks.
     if (!equal(catalog, await db.inspect())) fail('SCHEMA_MISMATCH');
     return { status: 'RESTORED', sha256: options.expectedSha256, preimage: resolve(options.preimage), preimageSha256 };
