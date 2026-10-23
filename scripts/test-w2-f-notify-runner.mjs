@@ -48,6 +48,8 @@ test('scheduled notify retains every frozen file and names every added file exac
     'scripts/test-w2-f-fix32-recovery-events.mjs',
     'scripts/test-w2-f-fix32-overlap-cap.mjs',
     'scripts/test-ci-notify-scheduling.mjs',
+    'scripts/test-g211-game-cli.mjs',
+    'scripts/test-g211-game-cli-mutations.mjs',
   ]);
   const serial = stages.filter(args => args.includes('--test-concurrency=1'));
   const parallel = stages.filter(args => args.includes('--test-concurrency=2'));
