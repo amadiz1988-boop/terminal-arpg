@@ -1,3 +1,12 @@
+## 2026-10-24 06:51:15 (UTC+8) G8L-211 START — PR346 第 2 輪 D31 核准修補
+
+- 任務：PR #346；分支 fix/G8L-211-webroot-allowlist；開工 head=460a2b68dcc5592ef90f82e0c7f3026b1b86f46b；model=ocx-claude-native--gpt-6.1-sol，effort=UNKNOWN（本輪環境未提供值，不沿用舊 run 的 high）。
+- 範圍：依 prompt.txt D31-1 補 VM 的 dashboardStaticTarget 相依、不動斷言；D31-2 三個有效身分 NTFS 別名 200→404；N1 canonical 快取 ≤30 行＋真 HTTP 測試。
+- PR271 目前 OPEN，依中控裁定 merge bc4102f7a5ea77c6d98fa1a94f8b0aea2dd5aa22；main=e4d502f9fc08660229399a52f376f599a34398f8，已 merge main（Already up to date）。
+- 本輪專用 worktree E:/codex-work/g211-webroot-leak-wt；不動原始 checkout、不部署、不開 rAthena、不接 DB／正式機、不讀正式 conf。
+- 測試尚未執行；計畫真 HTTP、受影響測試、變異、lint、npm test，全綁最終 head；完整 notify／localci 留合併閘。
+- Linear 無連接器，START 同文未同步，交中控補登；本工作沒有部署／合併 PR 等需雙同步的動作。
+
 ## 2026-10-24 06:45:15 (UTC+8) G8L-211 STOPPED — 靜態前端允許清單已推，待 D31 測試架構裁定
 
 - 產品草稿 PR：https://github.com/amadiz1988-boop/terminal-arpg/pull/346 ；head=460a2b68dcc5592ef90f82e0c7f3026b1b86f46b；分支 fix/G8L-211-webroot-allowlist。
