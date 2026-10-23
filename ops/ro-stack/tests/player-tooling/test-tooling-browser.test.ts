@@ -92,6 +92,7 @@ describe('G8L-184 browser last', () => {
       bindings: { visible: false }, stateChecks: [{ expression: 'visible', equals: true }] };
     const records = [await runProtocolDefinition({ action, definition, sourceText: source, adapter: mockProtocolAdapter(definition) })];
     expect(records[0].result).toBe('SOURCE_PROTOCOL_PASS');
+    expect(records[0].marks).toEqual({ client_send: 0, client_parse: 1, state_update: 2 });
     const sourceDigest = action.sourceHash;
     const verified = { result: 'PROTOCOL_PASS', sourceDigest, results: records,
       coverage: coverageReport({ actions: [action], missing: [] }, [definition], records) };
