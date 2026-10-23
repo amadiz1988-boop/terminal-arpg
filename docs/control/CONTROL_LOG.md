@@ -1,3 +1,9 @@
+## 2026-10-23 11:07:13 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #318 MERGED → 632bf66ddf679ec32dba5ea31745da05a1debcfd
+
+head bb14d51c136248588a46914ffc86bd4448288570（--match-head-commit）。
+
+本機 CI（乾淨 worktree：origin/main 6caebaba + 鎖定 head 合併結果）：綠，845 秒，log E:\codex-task-data\g211-merge-gate\runs\logs\terminal-arpg-pr318-bb14d51-20261023-105257
+
 ## 2026-10-23 10:52:53 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #318 @ bb14d51c136248588a46914ffc86bd4448288570
 
 debug registry 9 個失效外部路徑改指 repo 內來源
