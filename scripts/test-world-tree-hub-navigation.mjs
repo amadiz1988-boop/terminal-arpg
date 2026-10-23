@@ -85,4 +85,3 @@ for (const options of [{}, {mode: 'AUTO_FARM', phase: 'COMBAT'}, {mode: 'AUTO_FA
   {entry: 'return'}, {onHub: true}]) await buttonCase(options);
 console.log(JSON.stringify({result: 'PASS', buttonCases: 5, panel: 'IMMEDIATE', rapidClickPosts: 1,
   authority: 'SOURCE_WITH_FAKE_DOM_AND_MOCK_TRANSPORT_ONLY', browserAcceptance: 'NOT_RUN'}));
-
