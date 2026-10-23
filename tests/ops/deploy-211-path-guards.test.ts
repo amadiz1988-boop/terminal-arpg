@@ -128,7 +128,7 @@ describe.runIf(process.platform === 'win32')('deploy-211 public path admission',
     const f = fixture();
     const mappings = spawnSync('subst.exe', [], { encoding: 'utf8', timeout: 10000, windowsHide: true });
     ok(mappings);
-    const drive = [...'ZYXWVUTSRQPONMLKJIHGF'].find(letter => !fs.existsSync(`${letter}:/`) && !mappings.stdout.includes(`${letter}:`));
+    const drive = 'ZYXWVUTSRQPONMLKJIHGF'.split('').find(letter => !fs.existsSync(`${letter}:/`) && !mappings.stdout.includes(`${letter}:`));
     expect(drive).toBeDefined();
     const mapped = `${drive}:`;
     ok(spawnSync('subst.exe', [mapped, f.root], { encoding: 'utf8', timeout: 10000, windowsHide: true }));
