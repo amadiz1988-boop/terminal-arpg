@@ -22,6 +22,16 @@ async function setup(fn) {
   finally { f.close(); await rm(dir, { recursive: true, force: true }); }
 }
 
+test('storage count or hash changes refuse restore without IncludeAccount', async () => setup(async f => {
+  const result = await runCharacterBackup({ ...f.options, action: 'backup' });
+  const restore = { ...f.options, action: 'restore', expectedSha256: result.sha256, preimage: join(f.dir, 'preimage.json') };
+  f.sql.exec("UPDATE storage SET value='deposit without unique_id'");
+  await assert.rejects(runCharacterBackup(restore), /STORAGE_CHANGED/);
+  f.sql.exec("UPDATE storage SET value='shared'; INSERT INTO storage VALUES ('5','10','new stack')");
+  await assert.rejects(runCharacterBackup(restore), /STORAGE_CHANGED/);
+  assert.equal(f.queries.some(q => q.sql.startsWith('DELETE')), false);
+}));
+
 test('backup A, change A and online B, restore A only through real adapter SQL', async () => setup(async f => {
   const a = f.all('char')[0], inventory = f.all('inventory')[0];
   const result = await runCharacterBackup({ ...f.options, action: 'backup' });
