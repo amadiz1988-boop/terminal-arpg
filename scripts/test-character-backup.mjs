@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { runCharacterBackup } from '../ops/ro-stack/character-backup.mjs';
@@ -33,4 +34,152 @@ test('backup A, change A and online B, restore A only through real adapter SQL',
   const before = JSON.parse(await readFile(preimage));
   assert.equal(before.rows.char[0].zeny, '3939');
   assert.equal(f.queries.some(q => q.sql.startsWith('LOCK TABLES')), false);
+}));
+
+for (const [name, sql, code] of [
+  ['online target', "UPDATE `char` SET online='1' WHERE char_id='101'", /ONLINE_NOT_OFFLINE/],
+  ['PA enabled', "UPDATE persistent_agent_state SET agent_enabled='1' WHERE char_id='101'", /PA_RESIDENT/],
+  ['PA runtime', "UPDATE persistent_agent_state SET runtime_state='ACTIVE' WHERE char_id='101'", /PA_RESIDENT/],
+  ['PA owner', "UPDATE persistent_agent_state SET control_owner='SERVER_AGENT' WHERE char_id='101'", /PA_RESIDENT/],
+  ['PA pending', "UPDATE persistent_agent_command SET command_status='ACCEPTED' WHERE char_id='101'", /PENDING_COMMAND/],
+]) test(`fail closed: ${name} before any file or DELETE`, async () => setup(async f => {
+  f.sql.exec(sql);
+  await assert.rejects(runCharacterBackup({ ...f.options, action: 'backup' }), code);
+  await assert.rejects(readFile(f.options.file), { code: 'ENOENT' });
+  assert.equal(f.queries.some(q => q.sql.startsWith('DELETE')), false);
+}));
+
+test('schema mismatch is rejected before preimage or DELETE', async () => setup(async f => {
+  const result = await runCharacterBackup({ ...f.options, action: 'backup' });
+  f.catalog.tables[0].columns[0].type = 'bigint';
+  const preimage = join(f.dir, 'preimage.json');
+  await assert.rejects(runCharacterBackup({ ...f.options, action: 'restore', expectedSha256: result.sha256, preimage }), /SCHEMA_MISMATCH/);
+  assert.equal(f.queries.some(q => q.sql.startsWith('DELETE')), false);
+  await assert.rejects(readFile(preimage), { code: 'ENOENT' });
+}));
+
+test('backup contains schema fingerprint and independent literal row count/hash', async () => setup(async f => {
+  const result = await runCharacterBackup({ ...f.options, action: 'backup' });
+  const saved = JSON.parse(await readFile(f.options.file));
+  assert.match(saved.schemaVersion, /^[a-f0-9]{64}$/);
+  assert.equal(result.schemaVersion, saved.schemaVersion);
+  assert.deepEqual(saved.tables.skill, { count: 1, sha256: '9f72ef87317789632548ddbef169e29c95d78bf8c852785673eb91edb48c3617' });
+  assert.equal(saved.rows.persistent_agent_command.length, 1);
+  assert.equal(saved.rows.persistent_agent_command[0].command_id, '61');
+}));
+
+test('IncludeAccount explicitly restores only storage and account registries; all siblings must be offline', async () => setup(async f => {
+  await assert.rejects(runCharacterBackup({ ...f.options, action: 'backup', includeAccount: true }), /ONLINE|PA_RESIDENT/);
+  f.sql.exec("UPDATE `char` SET online='0'; UPDATE persistent_agent_state SET agent_enabled='0',control_owner='OPENKORE',ownership_state='OPENKORE',runtime_state='INACTIVE',runtime_instance_id=NULL");
+  await assert.rejects(runCharacterBackup({ ...f.options, action: 'backup', includeAccount: true }), /PENDING_COMMAND/);
+  f.sql.exec("UPDATE persistent_agent_command SET command_status='CONFIRMED'");
+  const result = await runCharacterBackup({ ...f.options, action: 'backup', includeAccount: true });
+  const saved = JSON.parse(await readFile(f.options.file));
+  assert.equal(saved.rows.storage.length, 1);
+  assert.equal(saved.rows.acc_reg_num.length, 1);
+  assert.equal(saved.rows.login, undefined);
+  f.sql.exec("UPDATE storage SET value='new'; UPDATE acc_reg_num SET value='9'");
+  const restore = { ...f.options, action: 'restore', expectedSha256: result.sha256, preimage: join(f.dir, 'preimage.json') };
+  await assert.rejects(runCharacterBackup(restore), /ACCOUNT_OPT_IN/);
+  await runCharacterBackup({ ...restore, includeAccount: true });
+  assert.equal(f.all('storage')[0].value, 'shared');
+  assert.equal(f.all('acc_reg_num')[0].value, '7');
+}));
+
+test('insert failure rolls back earlier scoped DELETEs and leaves durable current preimage', async () => setup(async f => {
+  const result = await runCharacterBackup({ ...f.options, action: 'backup' });
+  f.sql.exec("UPDATE inventory SET id='9' WHERE char_id='101'; UPDATE inventory SET id='1' WHERE char_id='102'; UPDATE `char` SET zeny='66' WHERE char_id='101'");
+  const before = f.all('inventory'), chars = f.all('char');
+  const preimage = join(f.dir, 'preimage.json');
+  await assert.rejects(runCharacterBackup({ ...f.options, action: 'restore', expectedSha256: result.sha256, preimage }), /UNIQUE constraint failed/);
+  assert.deepEqual(f.all('inventory'), before);
+  assert.deepEqual(f.all('char'), chars);
+  assert.equal(f.queries.at(-1).sql, 'ROLLBACK');
+  assert.equal(JSON.parse(await readFile(preimage)).rows.char[0].zeny, '3636');
+}));
+
+test('preimage is a usable rollback backup for the changed A state', async () => setup(async f => {
+  const first = await runCharacterBackup({ ...f.options, action: 'backup' });
+  f.sql.exec("UPDATE `char` SET zeny='42' WHERE char_id='101'");
+  const restored = await runCharacterBackup({ ...f.options, action: 'restore', expectedSha256: first.sha256, preimage: join(f.dir, 'preimage.json') });
+  await runCharacterBackup({ ...f.options, action: 'restore', file: restored.preimage, expectedSha256: restored.preimageSha256, preimage: join(f.dir, 'second-preimage.json') });
+  assert.equal(f.all('char')[0].zeny, '42');
+}));
+
+for (const [name, change, code] of [
+  ['hash', f => { f.restore.expectedSha256 = '0'.repeat(64); }, /HASH_MISMATCH/],
+  ['target', f => { f.restore.target = { ...target, database: 'other' }; }, /TARGET_MISMATCH/],
+  ['identity', f => { f.restore.charId = 102; }, /IDENTITY_MISMATCH/],
+  ['relations', f => { f.sql.exec("UPDATE `char` SET party_id='7' WHERE char_id='101'"); }, /RELATION_CHANGED/],
+  ['online restore', f => { f.sql.exec("UPDATE `char` SET online='1' WHERE char_id='101'"); }, /ONLINE_NOT_OFFLINE/],
+]) test(`restore fail closed: ${name}`, async () => setup(async f => {
+  const result = await runCharacterBackup({ ...f.options, action: 'backup' });
+  f.restore = { ...f.options, action: 'restore', expectedSha256: result.sha256, preimage: join(f.dir, 'preimage.json') };
+  change(f);
+  await assert.rejects(runCharacterBackup(f.restore), code);
+  assert.equal(f.queries.some(q => q.sql.startsWith('DELETE')), false);
+}));
+
+for (const variant of ['neighbor', 'missing', 'account', 'sql', 'online', 'statistics'])
+  test(`rehashed malicious file rejected: ${variant}`, async () => setup(async f => {
+    await runCharacterBackup({ ...f.options, action: 'backup' });
+    const saved = JSON.parse(await readFile(f.options.file));
+    if (variant === 'neighbor') saved.rows.inventory[0].char_id = '313032';
+    if (variant === 'missing') delete saved.rows.skill;
+    if (variant === 'account') saved.rows.storage = [];
+    if (variant === 'sql') saved.rows.inventory[0].value = "');DELETE FROM char;--";
+    if (variant === 'online') saved.rows.char[0].online = '31';
+    if (variant === 'statistics') saved.tables.skill.count = 3;
+    const bytes = JSON.stringify(saved); await writeFile(f.options.file, bytes);
+    await assert.rejects(runCharacterBackup({ ...f.options, action: 'restore', expectedSha256: createHash('sha256').update(bytes).digest('hex'), preimage: join(f.dir, 'preimage.json') }), /SCOPE|HEX|ONLINE|TABLE_HASH/);
+    assert.equal(f.queries.some(q => q.sql.startsWith('DELETE')), false);
+  }));
+
+test('unknown character table, nontransactional scope, missing index and triggers fail closed', async () => setup(async f => {
+  f.catalog.tables[0].engine = 'MyISAM';
+  await assert.rejects(runCharacterBackup({ ...f.options, action: 'backup' }), /TRANSACTIONAL_ENGINE_REQUIRED/);
+  f.catalog.tables[0].engine = 'InnoDB';
+  f.catalog.tables[0].indexes = [];
+  await assert.rejects(runCharacterBackup({ ...f.options, action: 'backup' }), /SCOPE_INDEX_REQUIRED/);
+  f.catalog.tables[0].indexes = [['char_id']];
+  f.add('unmapped', [{ char_id: '101', value: 'x' }]);
+  await assert.rejects(runCharacterBackup({ ...f.options, action: 'backup' }), /UNKNOWN_SCOPE/);
+  f.catalog.tables.pop(); f.catalog.triggers.push(['unsafe']);
+  await assert.rejects(runCharacterBackup({ ...f.options, action: 'backup' }), /TRIGGER/);
+}));
+
+test('IncludeAccount refuses incubating pet eggs in shared storage', async () => setup(async f => {
+  f.sql.exec("UPDATE `char` SET online='0'; UPDATE persistent_agent_state SET agent_enabled='0',control_owner='OPENKORE',ownership_state='OPENKORE',runtime_state='INACTIVE',runtime_instance_id=NULL; UPDATE persistent_agent_command SET command_status='CONFIRMED'; ALTER TABLE storage ADD card0 TEXT DEFAULT '256'");
+  f.catalog.tables.find(t => t.name === 'storage').columns.push({ name: 'card0', type: 'text', extra: '', nullable: 'YES' });
+  await assert.rejects(runCharacterBackup({ ...f.options, action: 'backup', includeAccount: true }), /PET_EGG_ACCOUNT_SCOPE_UNSUPPORTED/);
+}));
+
+test('character-keyed PA gacha rows restore without touching online neighbor rows', async () => setup(async f => {
+  f.add('persistent_agent_live_gacha', [{ char_id: '101', account_id: '10', snapshot_json: 'before A' }, { char_id: '102', account_id: '10', snapshot_json: 'before B' }]);
+  let result;
+  await assert.doesNotReject(async () => { result = await runCharacterBackup({ ...f.options, action: 'backup' }); });
+  f.sql.exec("UPDATE persistent_agent_live_gacha SET snapshot_json='changed'");
+  await runCharacterBackup({ ...f.options, action: 'restore', expectedSha256: result.sha256, preimage: join(f.dir, 'preimage.json') });
+  assert.equal(f.all('persistent_agent_live_gacha')[0].snapshot_json, 'before A');
+  assert.equal(f.all('persistent_agent_live_gacha')[1].snapshot_json, 'changed');
+}));
+
+test('upstream bonus_script without a primary key preserves duplicate target rows', async () => setup(async f => {
+  f.sql.exec("CREATE TABLE bonus_script (char_id TEXT,script TEXT); CREATE INDEX bonus_char ON bonus_script(char_id); INSERT INTO bonus_script VALUES ('101','same'),('101','same'),('102','other')");
+  f.catalog.tables.push({ name: 'bonus_script', engine: 'InnoDB', columns: ['char_id', 'script'].map(name => ({ name, type: 'text', extra: '', nullable: 'YES' })), unique: [], indexes: [['char_id']] });
+  let result;
+  await assert.doesNotReject(async () => { result = await runCharacterBackup({ ...f.options, action: 'backup' }); });
+  f.sql.exec("UPDATE bonus_script SET script='changed'");
+  await runCharacterBackup({ ...f.options, action: 'restore', expectedSha256: result.sha256, preimage: join(f.dir, 'preimage.json') });
+  const rows = f.sql.prepare('SELECT char_id,script FROM bonus_script ORDER BY char_id').all().map(r => ({ ...r }));
+  assert.deepEqual(rows, [{ char_id: '101', script: 'same' }, { char_id: '101', script: 'same' }, { char_id: '102', script: 'changed' }]);
+}));
+
+test('backup and preimage never overwrite existing artifacts', async () => setup(async f => {
+  const result = await runCharacterBackup({ ...f.options, action: 'backup' });
+  await assert.rejects(runCharacterBackup({ ...f.options, action: 'backup' }), { code: 'EEXIST' });
+  const preimage = join(f.dir, 'preimage.json'); await writeFile(preimage, 'keep');
+  await assert.rejects(runCharacterBackup({ ...f.options, action: 'restore', expectedSha256: result.sha256, preimage }), { code: 'EEXIST' });
+  assert.equal(await readFile(preimage, 'utf8'), 'keep');
+  assert.equal(f.queries.some(q => q.sql.startsWith('DELETE')), false);
 }));
