@@ -300,6 +300,13 @@
       suspend() { trusted = false; },
       // True once a full gave this client its baseline; a healthy connection alone does not mean the hot data is current.
       hasFull: () => epoch !== null,
+      // Only pushed behavior counts, never a cold HTTP read model or a gone epoch.
+      hasBehavior: (characterId = cid) => Number(characterId) === Number(cid) && hot?.running !== undefined,
+      behavior(characterId = cid) {
+        if (Number(characterId) !== Number(cid) || hot?.running === undefined) return null;
+        const {runtimePhase, supplyPhase, supplyCycle, standbyReason} = hot.derived;
+        return {running: hot.running, derived: {runtimePhase, supplyPhase, supplyCycle, standbyReason}};
+      },
       // Why the character is not resident since the last gone (Native r: NOT_RESIDENT / FORGET), null once a full arrived.
       goneReason: () => (gone ? goneReason : null),
       version: () => version,
@@ -359,10 +366,9 @@
           if (epoch === data.epoch && data.seq <= last) return 'dup';
           epoch = data.epoch; last = data.seq; cid = data.cid; gone = true; trusted = true;
           goneReason = typeof data.r === 'string' && data.r ? data.r : 'NOT_RESIDENT';
-          // Availability is not behavior: keep Native's last phase/supply; only a cold page defaults to standby.
+          // Availability is not behavior, even before the first Native behavior arrives.
           const unavailable = { character: { charId: cid }, derived: {}, partial: true,
             removed: [['ownership'], ['automationControllerEpoch']] };
-          if (hot?.running === undefined) Object.assign(unavailable, { derived: { runtimePhase: 'OFFLINE', supplyPhase: null, supplyCycle: null }, running: false });
           remember(unavailable); apply(unavailable, { type, seq: last });
           observeLive('gone', {});
           return 'gone';
@@ -776,7 +782,13 @@
     if (!currentAutomationController(state, controller, scope?.epoch)) return state;
     return {...state, ownership: controller, automationControllerEpoch: scope?.epoch};
   }
-  function syncAutomationControls(state, {query, taskInProgress, message, rejected}) {
+  function syncAutomationControls(state, {query, taskInProgress, message, rejected, unavailable = false}) {
+    if (unavailable) {
+      query('#start').disabled = query('#stop').disabled = true;
+      query('#start').title = query('#stop').title = '';
+      query('#automationNotice').textContent = rejected ? '連線名額已滿，稍後自動重試' : '正在讀取角色即時狀態';
+      return;
+    }
     const controller = currentAutomationController(state);
     const actions = controller?.actions, blockers = controller?.actionBlockers ?? {};
     const activeTask = taskInProgress(state?.derived);

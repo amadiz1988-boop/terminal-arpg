@@ -44,9 +44,8 @@ function browser(appSource = app, deltaSource = source) {
     'renderMinimap', 'renderOnboarding', 'renderJobQuest', 'renderEden', 'setMusicContext', 'setInventory',
     'setEquipment', 'setServices', 'setLoot', 'setSupplyCycle', 'syncGrindTargetSummary', 'resetAppCommandScope']) c[name] = () => {};
   c.duration = () => '';
-  c.mergeDashboardState = (previous, incoming) => ({...previous, ...incoming,
-    character: {...previous?.character, ...incoming.character}, derived: {...previous?.derived, ...incoming.derived}});
   vm.runInContext(deltaSource + '\n' + view, c);
+  vm.runInContext(slice(appSource, 'const characterBaseStatKeys', 'function characterCommandMeta('), c);
   vm.runInContext(slice(appSource, 'const afkStatusSupplyPhases', '// G8L-211: supply is a fixed part'), c);
   vm.runInContext(slice(appSource, 'function syncAutomationControls(', 'function applyAutomationController('), c);
   vm.runInContext(slice(appSource, 'function applyStateBody(', '// A pushed frame is applied synchronously'), c);
@@ -119,9 +118,10 @@ test('D08 cold HTTP behavior/controller cannot unlock automation or become a Nat
 for (const [phase, label] of [['AUTO_FARM', '掛機中'], ['SUPPLY', '補給中'], ['IDLE', '待機中']])
   test(`D08 cold gone -> Native ${phase} -> warm gone preserves ${label}`, () => {
     const b = browser(); b.emit('gone', gone(1)); assertCold(b);
-    b.emit('full', full(2, {phase, standbyReason: phase === 'IDLE' ? {code: 'STORAGE_FULL'} : null, inv: {gen: 1, d: []}}));
+    b.emit('full', full(2, {phase, standbyReason: phase === 'IDLE' ? 'STORAGE_FULL' : null, inv: {gen: 1, d: []}}));
     assert.equal(b.node('#status').hidden, false);
     assert.equal(b.node('#status').textContent, label);
+    if (phase === 'IDLE') assert.equal(b.c.lastState.derived.standbyReason.code, 'STORAGE_FULL');
     const before = JSON.stringify(b.c.lastState.derived);
     b.emit('gone', gone(3));
     assert.equal(b.node('#status').textContent, label);
@@ -137,6 +137,45 @@ test('D08 only explicit Native release may stop behavior after gone', () => {
   assert.equal(b.c.lastState.running, false);
   assert.equal(b.c.lastState.derived.runtimePhase, 'OFFLINE');
   assert.equal(b.node('#status').textContent, '待機中');
+});
+
+test('D08 switching characters clears the hold cache before the same Native label returns', () => {
+  const b = browser(); b.emit('full', full(1, {phase: 'AUTO_FARM'}));
+  b.c.applyGameEntryLeanState({contract: 'GAME_ENTRY_LEAN_STATE', uiReady: true, hydratedDomains: [], character: {charId: 8}, derived: {}});
+  assert.equal(b.node('#status').textContent, '');
+  b.emit('full', {...full(1, {phase: 'AUTO_FARM'}), cid: 8});
+  assert.equal(b.node('#status').textContent, '掛機中');
+  assert.equal(b.node('#status').hidden, false);
+});
+
+test('D08 a cold HTTP body cannot replace retained Native behavior while suspended', () => {
+  const b = browser(); b.emit('full', full(1, {phase: 'AUTO_FARM'}));
+  b.c.stateDeltaClient.suspend();
+  b.c.applyStateBody({character: {charId: 7}, running: false, derived: {runtimePhase: 'IDLE'}});
+  assert.equal(b.node('#status').textContent, '掛機中');
+  assert.equal(b.node('#start').disabled, true);
+  b.emit('gone', gone(2));
+  assert.equal(b.node('#status').textContent, '掛機中');
+});
+
+test('D08 unavailable automation preserves the explicit subscription rejection notice', () => {
+  const b = browser(); b.c.stateStreamSession.isRejected = () => true;
+  b.emit('gone', gone(1));
+  assert.equal(b.node('#automationNotice').textContent, '連線名額已滿，稍後自動重試');
+  assert.equal(b.node('#start').disabled, true);
+  assert.equal(b.node('#stop').disabled, true);
+});
+
+test('D08 direct cold Eden action does not claim standby', async () => {
+  const b = browser(); b.emit('gone', gone(1));
+  vm.runInContext(slice(app, 'async function runEdenTask(', "$('#discordLoginButton')"), b.c);
+  b.c.beginLatencyInteraction = () => null;
+  b.c.pendingTaskEvents = [];
+  b.c.renderTaskActionLog = () => {};
+  b.c.api = async () => {throw new Error('refused');};
+  b.c.completeLatencyInteraction = async () => {};
+  b.c.runEdenTask('member').catch(() => {});
+  assert.equal(b.node('#status').textContent, '');
 });
 
 test('D08 mutations: restoring old cold synthesis and app standby call are caught', () => {

@@ -27,6 +27,7 @@
         arm();
       },
       cancel() { clearTimer(timer); timer = null; holdUntil = 0; },
+      reset() { clearTimer(timer); timer = null; holdUntil = 0; shown = latest = null; },
       pending: () => timer !== null,
     };
   }
