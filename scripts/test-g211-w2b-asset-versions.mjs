@@ -1,7 +1,7 @@
 // G8L-211 W2-B r1 (b1/b3): every page that loads world-tree-return.mjs uses the same ?v= string, so one module instance
 // serves the page; the job-change page handles CLOSED (b3) and no player text shows an unknown service code (b2).
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readDashboardTestFile as readFileSync } from './lib/dashboard-asset-version-test.mjs';
 import test from 'node:test';
 import { dashboardModuleUrl, dashboardModuleScriptUrl } from './lib/dashboard-asset-version-test.mjs';
 

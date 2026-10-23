@@ -1,54 +1,54 @@
-# Dashboard classic script／CSS／ES module 內容版本
+# Dashboard 資產版本：來源與建置產物分離
 
-`index.html` 的本機 classic `<script src>` 與 stylesheet `<link href>` 使用實際檔案 bytes 的 SHA256 前 16 hex 作為 `?v=`。同內容永遠同版本，不看時間、git commit 或檔案 mtime。
+Git 只保存作者 HTML（本機 JS/CSS URL 不帶 `v`，不放生成 import map）。**不要再執行預設 `--write` 或提交生成 HTML**；source guard 會拒絕生成內容。採方案 **(b) 建置／發布前產生**，不在請求或正式機 swap 時重算。
 
-雜湊的對象是 `serveFile` 實際送出的那份檔案。`production-item-drop-files.mjs` 把少數 URL（目前只有 `/rainbow-item-search.js`）映射到 `archive/G8L-236-production-payload` 的凍結檔；產生器沿用同一張對照表取那些 bytes，不另列清單。沒有映射的 URL 仍對 dashboard 目錄取 hash。`--dashboard-dir` 給的目錄必須是 repo 根底下的 `ops/ro-stack/dashboard`（映射檔用 repo 根解析）；孤立的 dashboard 副本沒有 archive，映射檔會缺檔失敗，這是故意的。
-
-```sh
-# 修改 classic JS／CSS 後，產生並提交 index.html；不用手改 token。
-node scripts/gen-dashboard-asset-versions.mjs --write
-# 預設／--check 只檢查，過期或缺檔 exit 1，絕不偷偷修檔。
-node scripts/gen-dashboard-asset-versions.mjs --check
-node --max-old-space-size=512 --test --test-timeout=30000 scripts/test-dashboard-asset-versions.mjs
-```
-
-`check-dashboard-syntax.mjs`（既有 notify 前置）一併執行唯讀版本檢查，因此漏產生 index 會使完整 notify 失敗。新測試加入 notify 的精確清單依中控裁定另行整合；不放寬既有測試。
-
-產生器只改 URL 的版本值，保留載入順序、defer、fetchpriority、其他 query 與 fragment。每次執行每個資源只讀取／計算一次，缺檔時不寫出部分 index。`.gitattributes` 固定相關 JS／CSS／index 為 LF，跨平台 checkout 可重現相同 bytes。
-
-## 範圍
-
-2026-10-23 ES module 後續工作擴充同一產生器／檢查，涵蓋 dashboard 下所有 HTML 的本機 module entry（含 `.js`）、classic script 的動態 import、inline import、static import／export-from。TypeScript AST 只解析 literal URL；非 literal dynamic import、缺檔、既有未受管理 import map 均 fail closed，不靜默漏掉版本。
-
-每頁在任何 script 之前生成一個原生 import map，將該頁可達模組的無版本與歷史 query specifier 映射到該檔內容 SHA256 前 16 hex URL。**import map 不作用於 script src**，所以 HTML module src 也同步生成相同內容 URL。module 檔與 app.js bytes 不改，不需重 pin；原始碼中的舊 token 只是可解析的歷史別名，不再是實際載入版本的權威。
-
-leaf 變更只更新 map 裡的目標；parent 的內容與 URL 不用變，新頁載入時由最新 map 解析 parent 裡的 import。循環相依按 pathname visited 終止；同一次產生每檔只 read/hash/parse 一次，整批來源／相依都驗完才寫 HTML，check 全程唯讀。保留其他 query 與 fragment（不同的非 v 參數仍保有其 URL 語意）。
-
-既有 `script-src 'self'` 不允許 inline map，`static-content.mjs` 為生成 map 的精確 text 加 CSP SHA256 hash-source；不加 unsafe-inline，也不授權任意 inline JS。這是 Node import 變更，部署時須由中控安排 Dashboard 重啟。驗證命令：`npm run test:dashboard-asset-versions`。新增測試由 npm test 的 pretest 執行，不動既有 notify 凍結清單；工作者不跑完整 notify。
-
-## 原廠與既有工具
-
-- [roBrowser api.js:223–227](https://github.com/vthibault/roBrowser/blob/e4b5b53aa1f8b7e429bfa987ab321c96502ba1da/api.js#L223-L227) 說明 version 避免載入舊快取；[270–296](https://github.com/vthibault/roBrowser/blob/e4b5b53aa1f8b7e429bfa987ab321c96502ba1da/api.js#L270-L296) 將版本放入 query（iframe 另用 random，不是內容 hash）。本案沿用 URL 版本，不新增 reload／輪詢。
-- [維護版 roBrowserLegacy vite.config.js:85–94](https://github.com/MrAntares/roBrowserLegacy/blob/cf2b573f9afd83c70db26f5418f990b7c300f2e6/vite.config.js#L85-L94) 使用標準 Vite/Rollup HTML 建置；[Vite](https://vite.dev/guide/build.html) 產生 hashed assets。本 repo 是既有 classic/global scripts，不引進重新打包流程。
-- 雜湊沿用本 repo `scripts/lib/ro-showcase-versioning.mjs` 的 Node crypto／16 hex query 慣例，但不使用 buildEpoch，因為未改內容必須維持版本。
-- 產物流程沿用 `gen-reason-text.mjs` 的 `--write`／唯讀 `--check`。無新依賴；使用既有 TypeScript、Node crypto／node:test，無自製 lexer／hash／測試框架。
-- [MDN import map](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/script/type/importmap)：原生集中 specifier 解析，解決 queryless／舊 token／循環的單例一致性，不發明 runtime loader。[webpack contenthash](https://webpack.js.org/guides/caching/) 的集中 runtime 引用與內容定位是同類方向。
-- rAthena `src/web/web.cpp:479–498`（本次親查 Native `41a000578`，亦查官方 `d4b8e7b8`）只註冊設定／徽章等 POST，沒有瀏覽器 ESM 建置；官方客戶端 PACKETVER 是封包版本，不是內容版本。PE 為 Native AI，也不適用 ESM 交付。roBrowserLegacy 的整套 Vite bundling 無法直接接上本 repo classic/global scripts 與停用的 legacy build，因此保留原廠 URL 版本方向，採 HTML 標準 import map 作本題要求的集中內容索引，而不是自創通訊協定。
-
-## 單項部署／可驗來源
-
-**不在部署時或正式機產生版本。** 先在來源 worktree 產生並提交 index，dry-run 前核對完整來源／候選樹：
+## 開發／CI
 
 ```sh
+# 唯讀：來源不得帶產生物，所有本機相依必須可以完整產生。
 node scripts/gen-dashboard-asset-versions.mjs --check
-# 可用於有完整資源的候選 dashboard 目錄（不適用只有差異檔的部署資料夾）
-node scripts/gen-dashboard-asset-versions.mjs --check --dashboard-dir <complete-dashboard-dir>
+node scripts/check-dashboard-syntax.mjs
+node --max-old-space-size=512 --test --test-timeout=60000 scripts/test-dashboard-asset-build.mjs scripts/test-dashboard-asset-versions.mjs scripts/test-dashboard-module-versions.mjs scripts/test-dashboard-module-csp.mjs scripts/test-rainbow-served-asset-version.mjs
 ```
 
-deploy-211 不帶入版本也不改寫 HTML，它直接複製已封版的 candidate，並在 `record.json` 記錄 source commit、candidate SHA256，swap 核對 target SHA256，最後比對 served bytes。應沿用該三方 hash 證據；本 PR 沒有修改部署工具或正式機檔案。
+只修改 JS/CSS 不再需要動 HTML；merge 完才產生本次候選。原始碼內既有 import 的舊 token 保留為歷史 specifier 別名，由生成 map 解析，不改 module bytes、不重 pin app.js。
 
-交付生成的所有 HTML 與本項 `static-content.mjs`（Node 端 CSP 接線）；若 JS／CSS bytes 與來源不同，需先依單項部署原則核對來源並連同對應資源交付，不得為了湊 hash 用 main 整檔覆蓋正式機專有差異。HTML 現行 no-store、code 現行 300 秒政策不變。候選必須包含完整相依與生成 HTML，一起交付／還原。已開啟頁面不熱換 map 或強制刷新。
+## 建置／單項部署
 
-## 負擔
+既有 single-item-deploy-v2 的來源仍是「正式現況＋本項增量」，不是拿 main 覆蓋正式機。產生器不複製遊戲資產、不建立另一套 runtime；輸出只有需要更新的 HTML，資產本身由既有候選組裝流程準備。
 
-N=1000：新增 SQL 0、計時器 0、推送事件 0、遊戲熱路徑 bytes/CPU 0。主頁 inline map 約 5.8KB；每次 HTML 回應多做一次此 map 的 SHA256 以授權 CSP（不隨每秒狀態推送執行）。INFERENCE：1000 次主頁載入額外約 5.8MB HTML 與約 5.8MB hash input，無額外 HTTP 請求；只有內容改變的資源 URL 失效。首次切換會冷載入變更 token 的資源，已開啟頁面於下次載入取得新版。
+```sh
+# BASE：完整、已確認 provenance 的發布基底／staging（repo 相對結構，含 archive）。
+# ITEM：獨立於 BASE 的 sparse candidate，已放入本項修改的 JS/CSS/作者 HTML。
+# 第一次切換須放入本 PR 的無版本 HTML；不可只升級 generator 而沿用舊提交契約。
+node scripts/gen-dashboard-asset-versions.mjs --repo-root <BASE> --overlay-root <ITEM> --output-dir <ITEM>
+# 封版：按 BASE + ITEM 解析部署後實際 bytes，絕不偷偷修檔。
+node scripts/gen-dashboard-asset-versions.mjs --repo-root <BASE> --check-candidate <ITEM>
+# 有刪除時，建置和檢查都傳同一份刪除清單；每個 path 一個旗標。
+node scripts/gen-dashboard-asset-versions.mjs --repo-root <BASE> --check-candidate <ITEM> --removed-path ops/ro-stack/dashboard/retired.mjs
+```
+
+若由純 source tree 建完整發行版，省略 overlay、將 `--repo-root` 指向該完整來源，輸出到另一個候選根；再由原有候選流程帶齊對應資產。原始 source checkout 不是可以直接發布的 HTML 產物。建置輸出不可與來源根互相包含；不把產生目錄寫進 repo，也不額外建立第二條 runtime 啟動路徑。
+
+`deploy-211.ps1` 的 `Get-Plan`（dry-run、execute、worker 共用）已接唯讀封版檢查，按 `ProductionRoot + CandidateDir + RemovePaths` 重算；漏帶／過期 HTML、缺相依、刪除仍被引用的資產，一律 `ASSET_VERSIONS_NOT_SEALED`。部署工具須從**含本版 generator 與既有 TypeScript 相依的完整工具 checkout**執行；缺工具 fail closed。它不產生正式機檔案，也不讀 conf。candidate 仍受既有 scope、drift、hash、備份和 served-bytes 守門。
+
+生成完成後再做 dry-run、封存 source revision／候選 hash；HTML 與其修改資產是同一發布／還原單位。失敗回滾恢復備份的**原始 HTML 和資產 bytes**，不拿舊 HTML 對新資產重產。無需 git merge driver。
+
+## 內容契約／快取
+
+- 本機 classic JS、CSS、module entry、ESM 相依，使用實際送出 bytes 的 SHA256 前 16 hex。保留載入順序、屬性、非 v query 與 fragment；nested HTML 以所在 URL 為 base。
+- 透過 `production-item-drop-files.mjs` 的同一映射解析 archive 檔，overlay 也作用在映射後路徑；不能 hash 同名 dashboard 副本。換行也屬 bytes。
+- 各 HTML 前置生成原生 import map；script src 不吃 import map，所以 module entry 也生成內容 URL。TypeScript AST 走可達 static import/export、literal dynamic import；循環終止，缺檔／非 literal import／未受管理 map fail closed。
+- 每次建置每資產 read/hash/parse 一次，所有頁面的 dependency plan 成功後才開始輸出。每個測試 process 的共用 HTML helper 也只 render 一次；fixture 的 sealed `STALE` 檢查繼續保留。
+- CSP 沿用 `static-content.mjs` 對生成 map 精確 bytes 的 hash-source，不加 unsafe-inline。HTML no-store、code 300 秒策略不變；query hash 不是永久 immutable 檔案儲存。已開啟舊頁不熱換 map、不強制刷新；本題不新增跨發布舊資產保留服務。
+
+## 原廠對照／業界工具
+
+- rAthena `src/web/web.cpp:479–504` 親查只註冊設定／徽章等 API，沒有 dashboard HTML build：[官方固定來源](https://github.com/rathena/rathena/blob/d4b8e7b8f16061cc2496d377ac8f777ce72a4f39/src/web/web.cpp#L479-L504)。官方 RO 客戶端是安裝／patch 成品：[官方說明](https://renewal.playragnarok.com/news/updatedetail.aspx?id=173)。PE 是 Native AI：[population_engine.cpp:1–58](https://github.com/YlenXWalker/Population-Engine/blob/a191b70c828ca05fe555dd512d77892f65d3f678/src/map/population_engine.cpp#L1-L58)。這三者沒有可直接套用的 HTML/import map 產生器。
+- **直接照 roBrowserLegacy 的來源→建置成品→發布方向**：[.gitignore:6–18](https://github.com/MrAntares/roBrowserLegacy/blob/cf2b573f9afd83c70db26f5418f990b7c300f2e6/.gitignore#L6-L18) 排除 dist／生成 index；[builder-web.mjs:105–156,431–443](https://github.com/MrAntares/roBrowserLegacy/blob/cf2b573f9afd83c70db26f5418f990b7c300f2e6/applications/tools/builder-web.mjs#L105-L156) 呼叫 Vite API、生成 HTML；[發布文件:253–265](https://github.com/MrAntares/roBrowserLegacy/blob/cf2b573f9afd83c70db26f5418f990b7c300f2e6/docs/README.md#L253-L265) 複製 dist 成品。該 production builder 使用 configFile:false、固定 Online.js，不能誤稱所有 entry 都 contenthash。
+- 本專案 classic/global scripts、原生 ESM 及 archive bytes 映射須保留，不能把整套 bundling 直接替換進來；**原廠建置方向可行而且已採用**。沿用已經存在的 Node crypto／TypeScript AST/import map 僅是最薄專案銜接，沒有自創另一套通訊或自稱工具唯一解。
+- [Vite build](https://vite.dev/guide/build)、[backend integration](https://vite.dev/guide/backend-integration)、[webpack contenthash](https://webpack.js.org/guides/caching/)、[MDN importmap](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/script/type/importmap)：產生引用後發布，不提交衍生版本。Vite manifest、webpack runtime、browser importmap 不同，不混稱。本次不引進新依賴。
+
+## N=1000
+
+方案 (b) 資產 hash／AST 僅在 build/check 執行，玩家請求不跑此產生器。新增 SQL／輪詢／計時器／推送／遊戲熱路徑 bytes 均 0。既有 runtime CSP 每次 HTML 回應仍 hash map bytes（非本次新增），不改遊戲通訊。靜態唯讀資源屬 COMMON-RULES 例外 2。
