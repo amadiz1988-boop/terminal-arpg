@@ -55,7 +55,7 @@ function checkCatalog(catalog, includeAccount = false) {
     if (!DIRECT.has(t.name) && !PA.has(t.name) && !ACCOUNT.has(t.name) && !INDIRECT.has(t.name) && !EXCLUDED.has(t.name) && !GLOBAL.has(t.name)) fail('UNKNOWN_SCOPE');
     const declared = CHAR_COLUMNS[t.name] ?? (direct(t) || t.name === 'pet' || EXCLUDED_CHAR.has(t.name) ? ['char_id'] : []);
     if (t.columns.some(c => /char/i.test(c.name) && !declared.includes(c.name))) fail('UNKNOWN_SCOPE');
-    if (!(direct(t) || INDIRECT.has(t.name) || (includeAccount && ACCOUNT.has(t.name)))) continue;
+    if (!(direct(t) || INDIRECT.has(t.name) || t.name === 'storage' || (includeAccount && ACCOUNT.has(t.name)))) continue;
     if (t.engine !== 'InnoDB') fail('TRANSACTIONAL_ENGINE_REQUIRED');
     if (t.columns.some(c => /GENERATED/i.test(c.extra))) fail('SCHEMA_GENERATED');
   }
@@ -120,9 +120,9 @@ export function scopes(catalog, data, charId, accountId, includeAccount = false)
     if ('account_id' in r && r.account_id !== aid && !(name === 'pet' && r.account_id === enc(0))) fail('SCOPE_ACCOUNT');
   return plan;
 }
-function snapshot(catalog, rows, target, charId, accountId, includeAccount) {
-  return { format: 'offline-character-rows-v2', target, charId, accountId, includeAccount,
-    schemaVersion: sha(json(catalog)), catalog, rows, tables: statistics(rows) };
+function snapshot(catalog, rows, target, charId, accountId, includeAccount, guards) {
+  return { format: 'offline-character-rows-v3', target, charId, accountId, includeAccount,
+    schemaVersion: sha(json(catalog)), catalog, rows, tables: statistics(rows), guards };
 }
 async function safePath(file, existing = false) {
   if (typeof file !== 'string' || !file) fail('INPUT_PATH');
@@ -164,7 +164,7 @@ export async function runCharacterBackup(options) {
     const bytes = await readFile(path);
     if (sha(bytes) !== options.expectedSha256) fail('HASH_MISMATCH');
     saved = JSON.parse(bytes);
-    if (saved.format !== 'offline-character-rows-v2') fail('SCOPE_FORMAT');
+    if (saved.format !== 'offline-character-rows-v3') fail('SCOPE_FORMAT');
     if (!equal(saved.target, target)) fail('TARGET_MISMATCH');
     if (saved.charId !== charId || saved.accountId !== accountId) fail('IDENTITY_MISMATCH');
     if (saved.includeAccount !== includeAccount) fail('ACCOUNT_OPT_IN_MISMATCH');
@@ -183,7 +183,10 @@ export async function runCharacterBackup(options) {
     const data = await db.readScope(catalog, charId, accountId, includeAccount);
     validateRows(catalog, data);
     const currentChar = identity(data, charId, accountId);
-    const current = snapshot(catalog, data, target, charId, accountId, includeAccount);
+    const storage = catalog.tables.some(t => t.name === 'storage')
+      ? await db.scan(catalog, { storage: [{ account_id: [enc(accountId)] }] }, true) : {};
+    const guards = { storage: statistics(storage) };
+    const current = snapshot(catalog, data, target, charId, accountId, includeAccount, guards);
     if (action === 'backup') return { status: 'BACKED_UP', sha256: await durable(file, current), schemaVersion: current.schemaVersion, tables: current.tables };
     validateRows(catalog, saved.rows);
     const savedPlan = scopes(catalog, saved.rows, charId, accountId, includeAccount);
@@ -193,6 +196,7 @@ export async function runCharacterBackup(options) {
     identity(saved.rows, charId, accountId);
     if (!equal(saved.tables, statistics(saved.rows))) fail('TABLE_HASH_MISMATCH');
     if (RELATIONS.some(key => saved.rows.char[0][key] !== currentChar[key])) fail('RELATION_CHANGED');
+    if (!includeAccount && !equal(saved.guards?.storage, guards.storage)) fail('STORAGE_CHANGED');
     // Only CURRENT owned indirect IDs may be deleted. Old IDs now owned by another character
     // are left alone; INSERT constraints detect collisions and roll back the entire transaction.
     const plan = scopes(catalog, data, charId, accountId, includeAccount);
