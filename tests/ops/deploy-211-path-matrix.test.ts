@@ -17,7 +17,7 @@ describe.runIf(process.platform === 'win32')('deploy path form matrix', () => {
     fs.cpSync('ops/ro-stack/deploy-211', tool, { recursive: true });
     const paths = path.join(tool, 'paths.ps1');
     const source = fs.readFileSync(paths, 'utf8');
-    fs.writeFileSync(paths, source.replace(/\$DefaultProductionRoot='[^']*'/, `$DefaultProductionRoot='${root}\\fake-live\\ro-stack'`));
+    fs.writeFileSync(paths, source.replace(/\$DefaultProductionRoot='[^']*'/, `$DefaultProductionRoot='${root}-fake-live\\ro-stack'`));
     put(path.join(target, 'ops/ro-stack/offline.txt'), 'offline');
     put(path.join(candidate, 'public/ro/path.txt'), 'payload');
     return { root, tool, target, candidate, runRoot: path.join(root, 'runs') };
