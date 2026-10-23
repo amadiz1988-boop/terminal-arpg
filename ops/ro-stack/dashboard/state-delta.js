@@ -776,24 +776,24 @@
     if (!currentAutomationController(state, controller, scope?.epoch)) return state;
     return {...state, ownership: controller, automationControllerEpoch: scope?.epoch};
   }
-  function syncAutomationControls(state, {query, taskInProgress, message, rejected, unavailable = false}) {
-    if (unavailable) {
-      for (const selector of ['#start', '#stop']) Object.assign(query(selector), {disabled: true, title: ''});
-      query('#automationNotice').textContent = rejected ? '連線名額已滿，稍後自動重試' : '正在讀取角色即時狀態';
-      return;
-    }
-    const controller = currentAutomationController(state);
+  // Cold reads are not Native behavior; keep their loading hint outside the three-state title.
+  const renderNativeBehavior = (behavior, show, unavailable) => behavior ? show(behavior) : unavailable();
+  function syncAutomationControls(state, {query, taskInProgress, message, rejected, unavailable = false, nativeClient}) {
+    const behavior = nativeClient?.behavior(state?.character?.charId);
+    if (nativeClient) { unavailable = !behavior; state = behavior ? {...state, ...behavior, derived: {...state?.derived, ...behavior.derived}} : state; }
+    const controller = unavailable ? null : currentAutomationController(state);
     const actions = controller?.actions, blockers = controller?.actionBlockers ?? {};
-    const activeTask = taskInProgress(state?.derived);
-    const offline = state?.derived?.runtimePhase === 'OFFLINE', held = root.StateDelta.heldPressNotice?.(state, offline || activeTask), locked = root.StateDelta.pressLocked?.(state) === true; // W1 hotfix: the held refusal of the last hunt press; a press waits for its own result (state-delta-commands.js)
+    const activeTask = !unavailable && taskInProgress(state?.derived);
+    const offline = state?.derived?.runtimePhase === 'OFFLINE', held = !unavailable && root.StateDelta.heldPressNotice?.(state, offline || activeTask), locked = unavailable || root.StateDelta.pressLocked?.(state) === true; // W1 hotfix: the held refusal of the last hunt press; a press waits for its own result (state-delta-commands.js)
     query('#start').disabled = locked || offline || (actions ? actions.startFarm !== true : activeTask || Boolean(state?.running));
     query('#stop').disabled = locked || offline || (actions ? actions.stopFarm !== true : activeTask || !state?.running);
     query('#start').title = blockers.startFarm ? message(blockers.startFarm) : '';
     query('#stop').title = blockers.stopFarm ? message(blockers.stopFarm) : '';
     query('#automationNotice').textContent = rejected
       ? '連線名額已滿，稍後自動重試'
+      : unavailable ? '正在讀取角色即時狀態'
       : blockers.startFarm && !state?.running ? message(blockers.startFarm)
       : activeTask ? '目前正在執行任務，完成後會自動恢復掛機。' : state?.running || offline ? '' : held ?? knownReasonText(state?.derived?.standbyReason?.code) ?? '';
   }
-  root.StateDelta = { automationReasonText, knownReasonText, withAutomationController, syncAutomationControls, project, supplyOverlay, nativeSlot, nativeEquipment, pushedValueOmitted, withoutOmittedFields, retryAfterMs, StateEventSource, patchPartial, removePaths, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createCommandBus, commandOutcome, outcomeRank, isSettled, isNotDelivered, COMMAND_OUTCOME_TEXT, commands: createCommandBus(), SUPPLY_LABEL };
+  root.StateDelta = { renderNativeBehavior, automationReasonText, knownReasonText, withAutomationController, syncAutomationControls, project, supplyOverlay, nativeSlot, nativeEquipment, pushedValueOmitted, withoutOmittedFields, retryAfterMs, StateEventSource, patchPartial, removePaths, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createCommandBus, commandOutcome, outcomeRank, isSettled, isNotDelivered, COMMAND_OUTCOME_TEXT, commands: createCommandBus(), SUPPLY_LABEL };
 })(globalThis);

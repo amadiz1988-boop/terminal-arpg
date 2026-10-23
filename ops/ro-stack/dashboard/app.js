@@ -6445,16 +6445,7 @@ function afkStatusLabel(state, activeTask = false) {
   if (phase === 'AUTO_FARM') return '掛機中';
   return afkStatusSupplyStages.includes(derived?.supplyCycle?.stage) ? '補給中' : '待機中';
 }
-// Cold reads are not Native behavior; keep their loading hint outside the three-state title.
-function renderAfkStatus(state, activeTask = false) {
-  const behavior = stateDeltaClient?.behavior(state?.character?.charId);
-  if (!behavior) {
-    afkLabelHold?.reset();
-    writeAfkStatus(null);
-    return;
-  }
-  setAfkStatus(afkStatusLabel(behavior, activeTask));
-}
+function renderAfkStatus(state, activeTask = false) { StateDelta.renderNativeBehavior(stateDeltaClient?.behavior(state?.character?.charId), behavior => setAfkStatus(afkStatusLabel(behavior, activeTask)), () => { afkLabelHold?.reset(); writeAfkStatus(null); }); }
 // G8L-211: the only writer of the title-bar #status accepts the three AFK labels.
 const afkStatusLabels = Object.freeze(['掛機中', '補給中', '待機中']);
 function setAfkStatus(label) {
@@ -6466,13 +6457,10 @@ function writeAfkStatus(label) {
   const element = $('#status');
   const text = label ?? '';
   if (document.title !== text) document.title = text;
-  if (element) {
-    element.hidden = label === null;
-    if (element.textContent !== text) element.textContent = text;
-  }
+  if (element) element.hidden = label === null;
+  if (element && element.textContent !== text) element.textContent = text;
 }
-// 補給中 is shown at least 1.5 s so a short supply is never skipped (G8L-211, single helper).
-const afkLabelHold = globalThis.StateDelta?.createLabelHold({ write: writeAfkStatus });
+const afkLabelHold = globalThis.StateDelta?.createLabelHold({ write: writeAfkStatus }); // 補給中 is shown at least 1.5 s so a short supply is never skipped (G8L-211, single helper).
 // G8L-211: supply is a fixed part of the farm loop (no player switch), so the summary cell always shows the
 // authoritative phase / stage text, or the neutral loop label.
 function setSupplyCycle(live) {
@@ -9095,13 +9083,7 @@ async function refresh(options = {}) {
     stateRefreshInFlightEntry = false;
   }
 }
-function syncAutomationControls(state) {
-  const behavior = stateDeltaClient?.behavior(state?.character?.charId);
-  const observed = behavior ? {...state, ...behavior, derived: {...state?.derived, ...behavior.derived}} : state;
-  StateDelta.syncAutomationControls(observed, {query: $, taskInProgress,
-    message: farmTargetBlockedMessage, rejected: stateStreamSession.isRejected?.(),
-    unavailable: !behavior});
-}
+function syncAutomationControls(state) { StateDelta.syncAutomationControls(state, {query: $, taskInProgress, message: farmTargetBlockedMessage, rejected: stateStreamSession.isRejected?.(), nativeClient: stateDeltaClient, unavailable: true}); }
 function applyAutomationController(controller, scope = lastState?.automationNative) {
   if (controller) syncAutomationControls(lastState = StateDelta.withAutomationController(lastState, controller, scope));
 }
