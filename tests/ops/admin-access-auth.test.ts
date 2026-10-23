@@ -16,26 +16,27 @@ const jwkFor = (kid: string, extra: Record<string, unknown> = {}) =>
 const b64 = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
 function jwt(claims: Record<string, unknown>, kid = 'k1') {
   const head = `${b64({ alg: 'RS256', kid })}.${b64(claims)}`;
-  return `${head}.${sign('RSA-SHA256', Buffer.from(head), signer.privateKey).toString('base64url')}`;
+  return `${head}.${Buffer.from(sign('RSA-SHA256', Buffer.from(head), signer.privateKey)).toString('base64url')}`;
 }
 
-function fakeFetch(bodies: Array<unknown | Error>) {
-  const calls: Array<{ url: string; options: any }> = [];
-  const fetchImpl = async (url: string, options: any) => {
-    calls.push({ url, options });
+function fakeFetch(bodies: unknown[]) {
+  const calls: Array<{ url: string; options: RequestInit | undefined }> = [];
+  const fetchImpl = (async (url: RequestInfo | URL, options?: RequestInit) => {
+    calls.push({ url: url instanceof Request ? url.url : url.toString(), options });
     const next = bodies.length > 1 ? bodies.shift() : bodies[0];
     if (next instanceof Error) throw next;
     if (typeof next === 'number') return new Response(JSON.stringify({ keys: [jwkFor('k1')] }), { status: next });
     return new Response(typeof next === 'string' ? next : JSON.stringify(next), { status: 200 });
-  };
+  }) as typeof fetch;
   return { fetchImpl, calls };
 }
+const reasonOf = (result: object) => (result as { reason?: string }).reason;
 const clockAt = (start = 1_000_000) => { const c = { t: start, now: () => c.t }; return c; };
 
 describe('cloudflareAccessConfig: deploy settings fail closed', () => {
   it('accepts a team domain and AUD tag and derives issuer and certs URL', () => {
     const config = cloudflareAccessConfig({ RO_CF_ACCESS_TEAM_DOMAIN: ` https://${TEAM.toUpperCase()}/ `,
-      RO_CF_ACCESS_AUD: ` ${AUD.toUpperCase()} , ${'d'.repeat(64)}` });
+      RO_CF_ACCESS_AUD: ` ${AUD.toUpperCase()} , ${'d'.repeat(64)}` } as unknown as NodeJS.ProcessEnv);
     expect(config).toEqual({ enabled: true, issuer: `https://${TEAM}`,
       certsUrl: `https://${TEAM}/cdn-cgi/access/certs`, audiences: [AUD, 'd'.repeat(64)] });
   });
@@ -49,13 +50,13 @@ describe('cloudflareAccessConfig: deploy settings fail closed', () => {
     [{ RO_CF_ACCESS_TEAM_DOMAIN: TEAM, RO_CF_ACCESS_AUD: `${AUD},zz` }, 'aud_missing_or_invalid'],
     [{ RO_CF_ACCESS_TEAM_DOMAIN: TEAM, RO_CF_ACCESS_AUD: Array(5).fill(AUD).join(',') }, 'aud_missing_or_invalid'],
   ])('disabled for %j', (env, reason) => {
-    expect(cloudflareAccessConfig(env)).toEqual({ enabled: false, reason });
-    const verifier = createCloudflareAccessVerifier({ env });
+    expect(cloudflareAccessConfig(env as unknown as NodeJS.ProcessEnv)).toEqual({ enabled: false, reason });
+    const verifier = createCloudflareAccessVerifier({ env: env as unknown as NodeJS.ProcessEnv });
     expect(verifier.enabled).toBe(false);
     expect(verifier.verify).toBe(null);
   });
   it('four audiences are still accepted', () => {
-    expect(cloudflareAccessConfig({ RO_CF_ACCESS_TEAM_DOMAIN: TEAM, RO_CF_ACCESS_AUD: Array(4).fill(AUD).join(',') }).enabled)
+    expect(cloudflareAccessConfig({ RO_CF_ACCESS_TEAM_DOMAIN: TEAM, RO_CF_ACCESS_AUD: Array(4).fill(AUD).join(',') } as unknown as NodeJS.ProcessEnv).enabled)
       .toBe(true);
   });
 });
@@ -69,8 +70,8 @@ describe('createAccessKeyCache: bounded, single-flight, fail closed', () => {
     for (let i = 0; i < 5; i++) await cache.key('k1');
     expect(calls).toHaveLength(1);
     expect(calls[0].url).toBe('https://t/certs');
-    expect(calls[0].options.redirect).toBe('error');
-    expect(calls[0].options.signal).toBeInstanceOf(AbortSignal);
+    expect(calls[0].options?.redirect).toBe('error');
+    expect(calls[0].options?.signal).toBeInstanceOf(AbortSignal);
   });
   it('first fetch failing refuses every key; no refetch inside the minimum interval', async () => {
     const { fetchImpl, calls } = fakeFetch([new Error('down'), { keys: [jwkFor('k1')] }]);
@@ -174,18 +175,18 @@ describe('createAccessJwtVerifier', () => {
     ['header not JSON', `${Buffer.from('x').toString('base64url')}.${b64({})}.sig`, 'malformed'],
   ])('%s → %s, and no key fetch', async (_name, token, reason) => {
     const { verify, calls } = setup();
-    expect(await verify(token as any)).toEqual({ ok: false, reason });
+    expect(await verify(token as unknown as string)).toEqual({ ok: false, reason });
     expect(calls).toHaveLength(0);
   });
   it('claims are refused before any key fetch', async () => {
     const { verify, calls, good, now } = setup();
-    expect((await verify(jwt({ ...good, iss: 'https://evil.cloudflareaccess.com' }))).reason).toBe('issuer');
-    expect((await verify(jwt({ ...good, aud: 'f'.repeat(64) }))).reason).toBe('audience');
-    expect((await verify(jwt({ ...good, aud: [7] }))).reason).toBe('audience');
-    expect((await verify(jwt({ ...good, exp: now }))).reason).toBe('expired');
-    expect((await verify(jwt({ ...good, exp: String(now + 60) }))).reason).toBe('expired');
-    expect((await verify(jwt({ ...good, nbf: now + 61 }))).reason).toBe('not_yet_valid');
-    expect((await verify(jwt({ ...good, iat: 'soon' }))).reason).toBe('not_yet_valid');
+    expect(reasonOf(await verify(jwt({ ...good, iss: 'https://evil.cloudflareaccess.com' })))).toBe('issuer');
+    expect(reasonOf(await verify(jwt({ ...good, aud: 'f'.repeat(64) })))).toBe('audience');
+    expect(reasonOf(await verify(jwt({ ...good, aud: [7] })))).toBe('audience');
+    expect(reasonOf(await verify(jwt({ ...good, exp: now })))).toBe('expired');
+    expect(reasonOf(await verify(jwt({ ...good, exp: String(now + 60) })))).toBe('expired');
+    expect(reasonOf(await verify(jwt({ ...good, nbf: now + 61 })))).toBe('not_yet_valid');
+    expect(reasonOf(await verify(jwt({ ...good, iat: 'soon' })))).toBe('not_yet_valid');
     expect(calls).toHaveLength(0);
   });
   it('nbf/iat within the 60 s leeway are accepted', async () => {
@@ -195,18 +196,18 @@ describe('createAccessJwtVerifier', () => {
   it('compact serialization only: extra parts, padding or a missing kid are refused (RFC 7515 §2, §7.1)', async () => {
     const { verify, good } = setup();
     const token = jwt(good);
-    expect((await verify(`${token}.extra`)).reason).toBe('malformed');
-    expect((await verify(`${token}=`)).reason).toBe('malformed');
+    expect(reasonOf(await verify(`${token}.extra`))).toBe('malformed');
+    expect(reasonOf(await verify(`${token}=`))).toBe('malformed');
     const head = `${b64({ alg: 'RS256' })}.${b64(good)}`;
-    const noKid = `${head}.${sign('RSA-SHA256', Buffer.from(head), signer.privateKey).toString('base64url')}`;
-    expect((await verify(noKid)).reason).toBe('algorithm');
+    const noKid = `${head}.${Buffer.from(sign('RSA-SHA256', Buffer.from(head), signer.privateKey)).toString('base64url')}`;
+    expect(reasonOf(await verify(noKid))).toBe('algorithm');
   });
   it('an unknown kid or a tampered payload is refused', async () => {
     const { verify, good } = setup();
-    expect((await verify(jwt(good, 'k2'))).reason).toBe('unknown_key');
+    expect(reasonOf(await verify(jwt(good, 'k2')))).toBe('unknown_key');
     const [h, , s] = jwt(good).split('.');
-    expect((await verify(`${h}.${b64({ ...good, email: 'x' })}.${s}`)).reason).toBe('signature');
-    expect((await verify(`${h}.${b64(good)}.${'A'.repeat(10)}`)).reason).toBe('signature');
+    expect(reasonOf(await verify(`${h}.${b64({ ...good, email: 'x' })}.${s}`))).toBe('signature');
+    expect(reasonOf(await verify(`${h}.${b64(good)}.${'A'.repeat(10)}`))).toBe('signature');
   });
 });
 

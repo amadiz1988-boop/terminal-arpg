@@ -29,7 +29,7 @@ const jwk = { ...signer.publicKey.export({ format: 'jwk' }), kid: KID, alg: 'RS2
 const b64 = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
 function jwt(claims: Record<string, unknown>, key: KeyObject = signer.privateKey, alg = 'RS256') {
   const head = `${b64({ alg, kid: KID, typ: 'JWT' })}.${b64(claims)}`;
-  return `${head}.${sign('RSA-SHA256', Buffer.from(head), key).toString('base64url')}`;
+  return `${head}.${Buffer.from(sign('RSA-SHA256', Buffer.from(head), key)).toString('base64url')}`;
 }
 const now = () => Math.floor(Date.now() / 1000);
 const goodClaims = () => ({ iss: ISSUER, aud: [AUD], exp: now() + 600, iat: now(), email: 'ops@example.invalid' });

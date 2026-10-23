@@ -143,6 +143,8 @@ export function createCloudflareAccessVerifier({ env = process.env, fetchImpl, c
 // assertion header is present; identity() is the synchronous answer every admin gate
 // reads. The answer is computed once per request and every gate reads that same value,
 // so one wrong-token request records exactly one failure against the local lockout.
+/** @param {{ verify?: ((token: string) => Promise<{ ok: boolean }>) | null,
+ *   localActor: (request: object) => string | null }} options */
 export function createAdminAuth({ verify = null, localActor }) {
   const resolved = new WeakMap();
   function identity(request) {
