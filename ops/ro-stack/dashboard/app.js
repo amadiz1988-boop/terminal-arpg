@@ -5275,7 +5275,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   // lock, no resubscribe, no timer and no read; Native sends the full by itself once the character is resident, and that
   // full ends the state. No deadline (only the character is waited on); the player can log the character in, pick another
   // or leave. Only the stream closing (onerror) or a takeover is a disconnect. The player sees no extra status text: the
-  // character status stays one of the three AFK labels (gone shows 待機中), the next Native full updates it as usual.
+  // character status keeps Native's last behavior (cold entry defaults to 待機中); the next full updates it as usual.
   // A reconnect gets the relay's copy of that gone ('dup') only while the hub is up, so it lifts the lock; hub down: 30 s rule.
   for (const type of ['full', 'delta', 'resync', 'gone'])
     stream.addEventListener(type, (event) => {
@@ -5304,7 +5304,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       if (validFull) { connectionLock?.restored(); if (finishedWaiting) restartStatePolling({ loadQuest: false }); }
       else if (type === 'gone' && (result === 'gone' || (result === 'dup' && stateDeltaClient?.goneReason())) && stateStream === stream) {
         stateStreamWaiting.cancel(); stateStreamResubscribe?.reset(); connectionLock?.restored();
-        setAfkStatus('待機中');
+        if (!lastState?.running) setAfkStatus('待機中');
       }
     });
   stream.addEventListener('patch', (event) => {

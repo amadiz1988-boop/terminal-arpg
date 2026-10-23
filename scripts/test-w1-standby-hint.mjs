@@ -160,13 +160,17 @@ test('離開待機由 Native null 清除；回到待機不得用舊 arv 復活',
   }
 });
 
-test('supply-only 進行中不畫原因；gone 不畫原因', () => {
-  for (const leave of [h => h.delta({ supply: { stage: 'storageAuto' } }), h => h.gone()]) {
+// 10/23 D31: gone keeps Native's last reason until the next full (Web only observes).
+test('supply-only 進行中不畫原因；gone 沿用 Native 原因', () => {
+  for (const [leave, expected] of [
+    [h => h.delta({ supply: { stage: 'storageAuto' } }), ''],
+    [h => h.gone(), NATIVE_CAPACITY_BLOCK.STORAGE_FULL],
+  ]) {
     const h = fixture();
     h.full('RECOVERY_BLOCKED', { standbyReason: 'STORAGE_FULL' });
     assert.equal(h.notice(), NATIVE_CAPACITY_BLOCK.STORAGE_FULL);
     leave(h);
-    assert.equal(h.notice(), '');
+    assert.equal(h.notice(), expected);
   }
 });
 

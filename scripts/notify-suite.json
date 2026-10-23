@@ -64,6 +64,7 @@
     "scripts/test-g211-reconnect-flap.mjs",
     "scripts/test-g211-t0-protocol-parity.mjs",
     "scripts/test-g211-gone-not-disconnect.mjs",
+    "scripts/test-g211-gone-preserves-behavior.mjs",
     "scripts/test-g211-i43-minimap-freshness.mjs",
     "scripts/test-g211-internal-loopback.mjs",
     "scripts/test-g211-view-no-game-write.mjs",

@@ -28,6 +28,7 @@ test('scheduled notify retains every frozen file and names every added file exac
     'scripts/test-pa-readers.mjs',
     'scripts/test-pa-readers-integration.mjs',
     'scripts/test-pa-reader-origins.mjs',
+    'scripts/test-g211-gone-preserves-behavior.mjs',
     'scripts/test-w2-f-reload-bootstrap.mjs',
     'scripts/test-w2-f-arrival-status.mjs',
     'scripts/test-w2-f-admin-result-identity.mjs',

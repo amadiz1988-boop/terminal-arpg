@@ -359,9 +359,11 @@
           if (epoch === data.epoch && data.seq <= last) return 'dup';
           epoch = data.epoch; last = data.seq; cid = data.cid; gone = true; trusted = true;
           goneReason = typeof data.r === 'string' && data.r ? data.r : 'NOT_RESIDENT';
-          const offline = { character: { charId: cid }, derived: { runtimePhase: 'OFFLINE', supplyPhase: null, supplyCycle: null }, running: false, partial: true,
+          // Availability is not behavior: keep Native's last phase/supply; only a cold page defaults to standby.
+          const unavailable = { character: { charId: cid }, derived: {}, partial: true,
             removed: [['ownership'], ['automationControllerEpoch']] };
-          remember(offline); apply(offline, { type, seq: last });
+          if (hot?.running === undefined) Object.assign(unavailable, { derived: { runtimePhase: 'OFFLINE', supplyPhase: null, supplyCycle: null }, running: false });
+          remember(unavailable); apply(unavailable, { type, seq: last });
           observeLive('gone', {});
           return 'gone';
         }
