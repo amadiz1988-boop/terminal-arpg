@@ -8,6 +8,7 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import {parseScript} from './flow-ast.mjs';
 import {serveStaticContent} from '../ops/ro-stack/dashboard/static-content.mjs';
+import {readResponseJson} from '../ops/ro-stack/dashboard/http-read.mjs';
 
 const root = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const source = name => readFileSync(new URL(name, root), 'utf8');
@@ -19,9 +20,11 @@ function appParts(names) {
     .map(node => node.getText(ast)).join('\n');
 }
 function tracking(fetch) {
-  const c = vm.createContext({fetch, console, AbortController, setTimeout, clearTimeout});
+  const c = vm.createContext({fetch, console, AbortController, setTimeout, clearTimeout, __readResponseJson: readResponseJson});
   c.window = c;
-  vm.runInContext(source('command-tracking.js'), c);
+  // Bind the actual transport at its browser-only import boundary.
+  const text = source('command-tracking.js').replace("const {readResponseJson} = await import('/http-read.mjs?v=g211-w2-f-http');", 'const readResponseJson = __readResponseJson;');
+  vm.runInContext(text, c);
   return c;
 }
 const catalogs = ['/ro/client/showcase/manifest.json', '/ro/data/skill-trees.json', '/ro/data/map-info.json', '/skill-tree-layouts.json', '/skill-ui-assets.json'];
@@ -67,13 +70,6 @@ test('resolver permits browser HTTP cache across documents and keeps private ETa
 test('app and Hunt share the same bounded catalog promise, failures are not cached forever', async () => {
   const calls = [], body = deferred(); let fail = false;
   const c = tracking(async (url, options) => {calls.push({url, options}); if (fail) throw Error('network'); return {ok: true, json: () => body.promise};});
-  // Stub only the existing module transport boundary; boundedAsset itself is real.
-  c.__read = async (url, options) => {
-    const res = await c.fetch(url, options); return res.json();
-  };
-  // Node VM does not resolve browser absolute imports. Replace that single import with the real-shaped adapter.
-  const text = source('command-tracking.js').replace("const {readResponseJson} = await import('/http-read.mjs?v=g211-w2-f-http');", 'const readResponseJson = async (fetcher, url, options) => ({data: await __read(url, options)});');
-  vm.runInContext(text, c);
   const a = c.CommandTracking.readClassicAsset('/ro/data/skill-trees.json');
   const b = c.CommandTracking.readClassicAsset('/ro/data/skill-trees.json');
   assert.equal(a, b, 'one promise, not only equal payloads');
@@ -127,9 +123,9 @@ test('SFX Web Audio concurrent first plays share one decode and do not start a m
 });
 
 async function serverFixture(t) {
-  const {compressReadonly} = await import('../ops/ro-stack/dashboard/http-compression.mjs');
+  const {compressReadonly} = await import('../ops/ro-stack/http-compression.mjs');
   const server = createServer((req, res) => compressReadonly(req, res, () => {
-    if (req.url === '/events') {res.writeHead(200, {'content-type': 'text/event-stream'}); res.write('data: first\n\n'); return;}
+    if (['/events', '/stream.json'].includes(req.url)) {res.writeHead(200, {'content-type': 'text/event-stream'}); res.write('data: first\n\n'); return;}
     const json = req.url === '/api/ro-assets';
     res.writeHead(200, {'content-type': json ? 'application/json' : 'text/javascript',
       'cache-control': req.url === '/no-transform.js' ? 'public, no-transform' : 'private, max-age=60',
@@ -140,7 +136,7 @@ async function serverFixture(t) {
   return (path, encoding) => new Promise((resolve, reject) => {
     const req = httpRequest({host: '127.0.0.1', port: server.address().port, path, headers: {'accept-encoding': encoding}}, res => {
       const chunks = [];
-      if (path === '/events') {res.once('data', chunk => {resolve({headers: res.headers, body: chunk}); res.destroy();}); return;}
+      if (['/events', '/stream.json'].includes(path)) {res.once('data', chunk => {resolve({headers: res.headers, body: chunk}); res.destroy();}); return;}
       res.on('data', chunk => chunks.push(chunk)); res.on('end', () => resolve({headers: res.headers, body: Buffer.concat(chunks)}));
     }); req.on('error', reject); req.end();
   });
@@ -157,8 +153,10 @@ for (const [encoding, decode] of [['gzip', gunzipSync], ['br', brotliDecompressS
 });
 test('SSE delivers its first event before end, and API/no-transform/identity remain uncompressed', {timeout: 5000}, async t => {
   const get = await serverFixture(t);
-  const sse = await get('/events', 'gzip, br');
-  assert.equal(sse.headers['content-encoding'], undefined); assert.equal(sse.body.toString(), 'data: first\n\n');
+  for (const path of ['/events', '/stream.json']) {
+    const sse = await get(path, 'gzip, br');
+    assert.equal(sse.headers['content-encoding'], undefined); assert.equal(sse.body.toString(), 'data: first\n\n');
+  }
   for (const [path, enc] of [['/api/state', 'gzip, br'], ['/no-transform.js', 'gzip'], ['/app.js', 'identity']]) {
     const r = await get(path, enc); assert.equal(r.headers['content-encoding'], undefined); assert.equal(r.body.length, 20000);
   }
