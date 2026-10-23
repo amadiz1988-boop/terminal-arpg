@@ -156,7 +156,7 @@ for (const [name, removed, reason] of [
 function plan(base, candidate, removed = []) {
   const deploy = fileURLToPath(new URL('../ops/ro-stack/deploy-211/deploy-211.ps1', import.meta.url));
   const quote = text => `'${text.replaceAll("'", "''")}'`;
-    const script = `$ErrorActionPreference='Stop';
+  const script = `$ErrorActionPreference='Stop';
       $tokens=$null;$errors=$null;
       $ast=[Management.Automation.Language.Parser]::ParseFile(${quote(deploy)},[ref]$tokens,[ref]$errors);
       if($errors.Count){throw 'POWERSHELL_PARSE_FAILED'};
@@ -175,10 +175,10 @@ function plan(base, candidate, removed = []) {
       $DeployId='fixture';$service='fixture-no-service';$taskName='fixture-no-task';
       function Now8{return 'fixture-time'};
       $result=Get-Plan;ConvertTo-Json -Depth 10 -Compress -InputObject $result;`;
-    const result = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')],
-      { encoding: 'utf8', timeout: 30000, windowsHide: true });
-    assert.equal(result.status, 0, result.stdout + result.stderr);
-    return JSON.parse(result.stdout.trim());
+  const result = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')],
+    { encoding: 'utf8', timeout: 30000, windowsHide: true });
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  return JSON.parse(result.stdout.trim());
 }
 
 test('real PowerShell Get-Plan blocks unsealed candidates and accepts sealed bytes without runtime probes', () => fixture(({ base, candidate, code, put }) => {
