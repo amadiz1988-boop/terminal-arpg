@@ -244,7 +244,7 @@ export function mysqlAdapter(connection) {
       const data = {};
       let bytes = 0, count = 0;
       for (const t of catalog.tables) {
-        const rows = await query(`SELECT ${t.columns.map(c => `HEX(${ident(c.name)})`).join(',')} FROM ${ident(t.name)} LIMIT 20001`);
+        const rows = await query(`SELECT ${t.columns.map(c => `HEX(CAST(${ident(c.name)} AS BINARY))`).join(',')} FROM ${ident(t.name)} LIMIT 20001`);
         count += rows.length; bytes += Buffer.byteLength(JSON.stringify(rows));
         if (rows.length > 20000 || count > 100000 || bytes > MAX_BYTES) fail('SCOPE_LIMIT');
         data[t.name] = rows.map(r => Object.fromEntries(t.columns.map((c, i) => [c.name, r[i]])));

@@ -52,11 +52,13 @@ node --max-old-space-size=2048 ops/ro-stack/character-backup.mjs restore \
 - `ops/ro-stack/restore-tables.ps1:37-75,86-90`：writer 確認、外部 hash、安全 scope、失敗 marker。
 - `ops/ro-stack/migrations/supply-switch-removal.mjs:198-233,269-278` 與 `dashboard-db.mjs:70-90`：既有 mysql2 MariaDB 做法。C 用同一成熟 driver 的 bound query，不自造 dump SQL tokenizer。原廠刪角的跨角色副作用不適用單角色離線 rollback，因此共享資料採拒絕 drift 而不是模仿刪角。
 
-## 新增測試入口（由中控登記）
+## 新增測試入口（已登記 notify）
 
 - `test-character-backup.mjs`
 - `test-character-backup-adapter.mjs`
 - `test-character-backup-cli.mjs`
 - `test-character-backup-mutations.mjs <派工證據目錄>` 是手動關鍵變異驗證，不加入每次完整 notify 重跑。
 
-不修改現有 notify manifest/runner，也不建立第二套 npm pretest 入口。
+三支常規測試已同順序登記 notify manifest／runner 精確清單，不建立第二套 npm pretest 入口。
+
+型別編碼：scan 使用 `HEX(CAST(column AS BINARY))`，先固定成原欄位的文字／二進位 bytes 再編碼；不可改回 `HEX(column)`，MariaDB 對數值會輸出數值的 base16（例如 10→A），與 `UNHEX(?)` 的文字 bytes 還原不對稱。NULL 維持 NULL、binary 不經文字解碼。依據：[MariaDB HEX](https://mariadb.com/docs/server/reference/sql-functions/string-functions/hex)、[CAST](https://mariadb.com/docs/server/reference/sql-functions/string-functions/cast)。

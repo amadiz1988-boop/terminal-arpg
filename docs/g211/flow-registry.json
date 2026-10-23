@@ -37,7 +37,7 @@
  },
  "allow": [],
  "flows": [
-  {"id":"F001","domain":"狀態/連線","name":"主畫面推送串流","mechanism":"推送（每分頁一條長連線）","owner":"保留 SSE；連線只做 1 句查 session；切頁籤不重開。G8L-211 外部 Node 消費端 ops/ro-stack/tests/player-tooling/lib/game-client.mjs 共用此串流；F010/F019/F021/F103/F110 的請求與單次計時器逐項登記於 docs/testing/G211_GAME_CLI.md〈流程登記〉。CLI 非 dashboard 掃描根，沒有新增或豁免 entries；守門範圍不變"},
+  {"id":"F001","domain":"狀態/連線","name":"主畫面推送串流","mechanism":"推送（每分頁一條長連線）","owner":"保留 SSE；連線只做 1 句查 session；切頁籤不重開。G8L-211 外部 Node 消費端 ops/ro-stack/tests/player-tooling/lib/game-client.mjs 共用此串流；F010/F019/F021/F103/F110 的請求與單次計時器逐項登記於 docs/testing/G211_GAME_CLI.md〈流程登記〉。管理登入外部消費端 ops/ro-stack/tests/player-tooling/admin-game-cli.mjs 的 F126、指令表 flows 與 timer 登記於 docs/testing/G211_ADMIN_GAME_CLI.md〈外部消費端流程登記〉。CLI 非 dashboard 掃描根，沒有新增或豁免 entries；守門範圍不變"},
   {"id":"F002","domain":"狀態/連線","name":"Native 送出 frame","mechanism":"推送（只送變的欄位、100 ms 一輪、合併 300 ms）","owner":"保留；新增 t=command frame（N3）；指令完成那一輪立即送（不等下一個 100 ms tick）"},
   {"id":"F003","domain":"狀態/連線","name":"轉接層 mirror 拼 full","mechanism":"伺服器自己存一份、自己拼全量","owner":"只轉送、不存不拼；full 一律向 Native 要（SNAP／SUB）"},
   {"id":"F004","domain":"狀態/連線","name":"指令結果 wake 後整份重算","mechanism":"伺服器內整份重算（0 SQL 但要組整份狀態，CPU 量 UNKNOWN）","owner":"拿掉；結果走 command frame（W2→N3），欄位走 delta"},

@@ -64,16 +64,16 @@ for (const admin of [false, true]) test(`${admin ? 'admin' : 'TEST_PLAYER'} CLI 
     `ops/ro-stack/tests/player-tooling/${admin ? 'admin-game-cli' : 'game-cli'}.mjs`, root))], {
     cwd: fileURLToPath(root), windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'],
     env: {...process.env, G211_GAME_ORIGIN: `http://127.0.0.1:${server.address().port}`, G211_TEST_PASSWORD: 'fixture',
-      RO_LOCAL_ADMIN_TOKEN: 'fixture', G211_ADMIN_JOB: 'G8L-211 shutdown fixture', G211_ADMIN_AUDIT: dir}});
+      RO_LOCAL_ADMIN_TOKEN: 'synthetic-admin-credential-unique', G211_ADMIN_JOB: 'G8L-211 shutdown fixture', G211_ADMIN_AUDIT: dir}});
   t.after(async () => {
     if (child.exitCode === null) child.kill();
     server.closeAllConnections(); await new Promise(resolve => server.close(resolve));
     rmSync(dir, {recursive: true, force: true});
   });
-  let pending = '', stderr = '', results = 0, quit = false;
+  let pending = '', stderr = '', transcript = '', results = 0, quit = false;
   child.stderr.setEncoding('utf8'); child.stderr.on('data', text => {stderr += text;});
   child.stdout.setEncoding('utf8'); child.stdout.on('data', text => {
-    pending += text;
+    pending += text; transcript += text;
     let at;
     while ((at = pending.indexOf('\n')) >= 0) {
       const row = JSON.parse(pending.slice(0, at)); pending = pending.slice(at + 1);
@@ -90,7 +90,7 @@ for (const admin of [false, true]) test(`${admin ? 'admin' : 'TEST_PLAYER'} CLI 
     const timer = setTimeout(() => resolve(false), 5000);
     child.once('exit', () => {clearTimeout(timer); resolve(true);});
   });
-  assert.equal(results, 2, stderr);
+  assert.equal(results, 2, stderr + transcript);
   assert.equal(quit, true);
   assert.equal(exited, true, 'quit must release input/network handles without EOF or forced process.exit');
   assert.equal(child.exitCode, 0, stderr);

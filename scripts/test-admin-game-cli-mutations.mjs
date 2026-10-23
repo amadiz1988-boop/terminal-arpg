@@ -7,7 +7,12 @@ import {fileURLToPath} from 'node:url';
 import {mutationResult} from './lib/g211-tt/mutation-results.mjs';
 const root = new URL('../', import.meta.url), cli = 'ops/ro-stack/tests/player-tooling/admin-game-cli.mjs';
 const audit = 'ops/ro-stack/tests/player-tooling/lib/admin-audit.mjs';
+const client = 'ops/ro-stack/tests/player-tooling/lib/game-client.mjs';
 const specs = [
+  {file: cli, from: 'JSON.parse(parts[2] ||', to: "JSON.parse(parts[2]?.split(/\\s+/).join(' ') ||", expect: 'CLI parser preserves spaces'},
+  {file: client, from: "if (url.origin !== this.origin || url.username || url.password)", to: 'if (false)', expect: 'arbitrary character uses server actor'},
+  {file: client, from: "if (!['GET', 'HEAD', 'OPTIONS'].includes(method))", to: "if (method === 'POST')", expect: 'every table id'},
+  {file: client, from: '}), {signal});', to: '}));', expect: 'close cancels the parser body'},
   {file: cli, from: "if (!['127.0.0.1', '[::1]'].includes(url.hostname))", to: 'if (false)', expect: 'admin numeric loopback only'},
   {file: audit, from: 'fsyncSync(this.fd);', to: '', expect: 'journal fsync precedes sends'},
   {file: audit, from: 'if (size + this.reserved + 8 * RECORD > CAP)', to: 'if (false)', expect: 'journal cap, record bounds'},
@@ -38,12 +43,12 @@ function run(spec) {
   const env = {...process.env}; delete env.NODE_TEST_CONTEXT; delete env.G211_ADMIN_MUTATION;
   if (spec) env.G211_ADMIN_MUTATION = JSON.stringify({...spec, url: new URL(spec.file, root).href});
   const result = spawnSync(process.execPath, ['--max-old-space-size=512', ...(spec ? ['--import', hook] : []),
-    '--test', '--test-concurrency=1', '--test-timeout=5000', '--test-reporter=' + reporter, 'scripts/test-admin-game-cli.mjs'],
+    '--test', '--test-concurrency=1', '--test-timeout=5000', '--test-reporter=' + reporter, 'scripts/test-admin-game-cli.mjs', 'scripts/test-g211-cli-shutdown.mjs'],
   {cwd: fileURLToPath(root), env, windowsHide: true, encoding: 'utf8', timeout: 30_000, maxBuffer: 1024 * 1024});
   assert.ok(freemem() >= 3 * 2 ** 30, '3 GiB free floor');
   return mutationResult(result, spec?.expect);
 }
-test('admin CLI control passes and six boundary mutations die by matching assertions', {timeout: 180_000}, t => {
+test('admin CLI control passes and ten boundary mutations die by matching assertions', {timeout: 180_000}, t => {
   const control = run(); assert.equal(control.green, true, JSON.stringify(control));
   for (const spec of specs) {
     assert.equal(readFileSync(new URL(spec.file, root), 'utf8').split(spec.from).length, 2);

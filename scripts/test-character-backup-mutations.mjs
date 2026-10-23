@@ -11,6 +11,7 @@ const sourcePath = join(root, 'ops/ro-stack/character-backup.mjs');
 const source = await readFile(sourcePath, 'utf8');
 const tests = await Promise.all(['test-character-backup.mjs', 'test-character-backup-adapter.mjs', 'test-character-backup-cli.mjs'].map(async name => ({ name, text: await readFile(join(root, 'scripts', name), 'utf8') })));
 const mutants = [
+  ['numeric-as-text', 'HEX(CAST(${ident(c.name)} AS BINARY))', 'HEX(${ident(c.name)})'],
   ['writers', 'if (options.confirmWritersStopped !== true)', 'if (false)'],
   ['hash', 'if (sha(bytes) !== options.expectedSha256)', 'if (false)'],
   ['target', 'if (!equal(saved.target, target))', 'if (false)'],
