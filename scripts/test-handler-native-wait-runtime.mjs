@@ -527,6 +527,7 @@ test('real dashboard HTTP callback marks its work even with latency tracing disa
     runWithHandlerNativeWaitContext: (_options, callback) => run(callback),
     createServer(callback) { handler = callback; return {}; },
     runWithWebLatencyTrace: (_request, _response, callback) => callback(),
+    compressReadonly: (_request, _response, callback) => callback(),
     commandGate: createCommandGate({ mode: 'enforce' }),
     requestBody: async () => assert.fail('GET must not read a command body'),
     json: () => assert.fail('registered GET must reach the real handler'),

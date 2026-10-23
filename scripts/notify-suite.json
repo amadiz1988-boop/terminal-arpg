@@ -152,6 +152,7 @@
     "scripts/test-dashboard-asset-versions.mjs",
     "scripts/test-dashboard-module-versions.mjs",
     "scripts/test-dashboard-module-csp.mjs",
+    "scripts/test-web-readonly-performance.mjs",
     "scripts/test-g211-fix6-tracking.mjs",
     "scripts/test-g211-fix6-app.mjs",
     "scripts/test-g211-fix6-services.mjs",
@@ -241,16 +242,12 @@
   [
     "node",
     "--max-old-space-size=2048",
-    "scripts/test-south-gate-spawn-source.mjs",
-    "--native-root",
-    "C:/Users/Administrator/source/ghost-island-rathena"
+    "scripts/test-south-gate-spawn-source.mjs"
   ],
   [
     "node",
     "--max-old-space-size=2048",
-    "scripts/test-world-tree-merchant-chain.mjs",
-    "--native-root",
-    "C:/Users/Administrator/source/ghost-island-rathena"
+    "scripts/test-world-tree-merchant-chain.mjs"
   ],
   [
     "node",
