@@ -131,9 +131,26 @@ test('shared script helper checks the actual module entry without applying impor
   assert.throws(() => assetVersions.dashboardModuleScriptUrl('', 'poc/gacha-v1/app.js'), /module script/);
 });
 
-test('committed main page maps world-tree imports and script entry to one content URL', () => {
+test('shared HTML reader returns generated real pages and leaves source/assets/fixtures untouched', () => {
+  const page = new URL('../ops/ro-stack/dashboard/index.html', import.meta.url);
+  const source = readFileSync(page, 'utf8');
+  const html = assetVersions.generatedDashboardHtml();
+  assert.notEqual(html, source, 'source contains no generated map or cache tokens');
+  assert.equal(assetVersions.readDashboardTestFile(page, 'utf8'), html);
+  assert.deepEqual(assetVersions.readDashboardTestFile(page), Buffer.from(html));
+  assert.equal(assetVersions.readDashboardTestFile(page, { encoding: 'utf8' }), html);
+  assert.equal(assetVersions.readDashboardTestFile(new URL('../ops/ro-stack/dashboard/admin/observatory.html', import.meta.url), 'utf8'), assetVersions.generatedDashboardHtml('admin/observatory.html'));
+  const asset = new URL('../ops/ro-stack/dashboard/app.js', import.meta.url);
+  assert.deepEqual(assetVersions.readDashboardTestFile(asset), readFileSync(asset));
+  assert.equal(readFileSync(page, 'utf8'), source, 'rendering must never rewrite source HTML');
+  fixture(({ root, read }) => {
+    assert.equal(assetVersions.readDashboardTestFile(join(root, 'index.html'), 'utf8'), read('index.html'));
+  });
+});
+
+test('build-generated main page maps world-tree imports and script entry to one content URL', () => {
   const dash = new URL('../ops/ro-stack/dashboard/', import.meta.url);
-  const html = readFileSync(new URL('index.html', dash), 'utf8');
+  const html = assetVersions.generatedDashboardHtml();
   const imports = mapped(html);
   assert.ok(imports, 'real page has a generated map');
   const url = `/world-tree-return.mjs?v=${hash(readFileSync(new URL('world-tree-return.mjs', dash)))}`;

@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { serveStaticContent } from '../ops/ro-stack/dashboard/static-content.mjs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import test from 'node:test';
@@ -8,7 +11,7 @@ import * as versions from './gen-dashboard-asset-versions.mjs';
 
 const hash = text => createHash('sha256').update(text).digest('hex').slice(0, 16);
 function fixture(run) {
-  const root = mkdtempSync(join(tmpdir(), 'dashboard-asset-build-'));
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'dashboard-asset-build-')));
   const base = join(root, 'base'), candidate = join(root, 'candidate');
   const page = 'ops/ro-stack/dashboard/index.html';
   const put = (tree, name, value) => { const path = join(tree, name); mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, value); };
@@ -86,6 +89,81 @@ test('mapped archive bytes, including candidate override, win over same-named da
   versions.buildDashboardAssetVersions({ repoRoot: base, overlayRoot: candidate, outputDir: candidate });
   assert.ok(read(candidate, page).includes(`v=${hash('globalThis.frozen=2;')}`));
   assert.equal(versions.checkDashboardCandidateVersions(base, candidate).changed, false);
+  let responseBytes;
+  serveStaticContent('/rainbow-item-search.js', join(base, archive), Buffer.from(read(candidate, archive)),
+    { writeHead(status) { assert.equal(status, 200); }, end(value) { responseBytes = value; } },
+    { method: 'GET', headers: {} }, { '.js': 'text/javascript' }, {});
+  assert.ok(read(candidate, page).includes(`v=${hash(responseBytes)}`), 'token hashes actual response bytes');
+}));
+
+test('candidate deletions cannot silently retain a page referencing removed code', () => fixture(({ base, candidate, code }) => {
+  versions.buildDashboardAssetVersions({ repoRoot: base, outputDir: candidate });
+  assert.throws(() => versions.checkDashboardCandidateVersions(base, candidate, [code('leaf.mjs')]), /removed by candidate/);
+}));
+
+test('CLI source/build/sealed modes are separate and all checks are read-only', () => fixture(({ base, candidate, page, code, put, read }) => {
+  const cli = (...args) => spawnSync(process.execPath, ['--max-old-space-size=256', fileURLToPath(new URL('./gen-dashboard-asset-versions.mjs', import.meta.url)), ...args],
+    { encoding: 'utf8', timeout: 15000, windowsHide: true });
+  const source = read(base, page);
+  assert.equal(cli('--repo-root', base, '--check').status, 0);
+  assert.equal(cli('--repo-root', base, '--output-dir', candidate).status, 0);
+  assert.equal(cli('--repo-root', base, '--check-candidate', candidate).status, 0);
+  const saved = read(candidate, page);
+  put(candidate, code('leaf.mjs'), 'export const n=2;');
+  const stale = cli('--repo-root', base, '--check-candidate', candidate);
+  assert.equal(stale.status, 1);
+  assert.match(stale.stderr, /STALE/);
+  assert.equal(read(candidate, page), saved);
+  assert.equal(read(base, page), source);
+  const forbidden = cli('--write');
+  assert.equal(forbidden.status, 1);
+  assert.match(forbidden.stderr, /source/);
+}));
+
+test('deploy preflight invokes the real sealed-candidate guard in both plan modes', () => {
+  const script = readFileSync(new URL('../ops/ro-stack/deploy-211/deploy-211.ps1', import.meta.url), 'utf8');
+  const plan = script.slice(script.indexOf('function Get-Plan{'), script.indexOf('if(-not $Worker){'));
+  assert.match(plan, /ASSET_VERSIONS_NOT_SEALED/);
+  assert.match(plan, /\$assetArgs=@\('--repo-root',\$ProductionRoot,'--check-candidate',\$cand\)/);
+  assert.match(plan, /--removed-path/);
+  assert.match(plan, /& node \$generator @assetArgs/);
+  assert.ok(script.slice(script.indexOf('if(-not $Worker){')).match(/\$plan=Get-Plan/g).length >= 2);
+});
+
+test('real PowerShell Get-Plan blocks unsealed/removal candidates and accepts sealed bytes without runtime probes', () => fixture(({ base, candidate, code, put }) => {
+  const deploy = fileURLToPath(new URL('../ops/ro-stack/deploy-211/deploy-211.ps1', import.meta.url));
+  const quote = text => `'${text.replaceAll("'", "''")}'`;
+  const plan = (removed = []) => {
+    const script = `$ErrorActionPreference='Stop';
+      $tokens=$null;$errors=$null;
+      $ast=[Management.Automation.Language.Parser]::ParseFile(${quote(deploy)},[ref]$tokens,[ref]$errors);
+      if($errors.Count){throw 'POWERSHELL_PARSE_FAILED'};
+      $allowed=$ast.Find({param($n) $n -is [Management.Automation.Language.AssignmentStatementAst] -and $n.Left.Extent.Text -eq '$allowedExt'},$true);
+      . ([scriptblock]::Create($allowed.Extent.Text));
+      foreach($name in @('Get-Plan','Sha','Get-Url')){
+        $fn=$ast.Find({param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $name},$true);
+        . ([scriptblock]::Create($fn.Extent.Text));
+      };
+      function Get-BackendLoaded{return ,([Collections.Generic.HashSet[string]]::new())};
+      function Get-NetTCPConnection{};
+      $here=${quote(dirname(deploy))};$ProductionRoot=${quote(base)};$CandidateDir=${quote(candidate)};
+      $SourceCommit='aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';$BaseManifest=$null;
+      $RemovePaths=@(${removed.map(quote).join(',')});$RestartDashboard=$false;
+      $backupRoot=Join-Path $ProductionRoot 'fixture-no-backup';$mode='DRY_RUN';
+      $DeployId='fixture';$service='fixture-no-service';$taskName='fixture-no-task';
+      function Now8{return 'fixture-time'};
+      $result=Get-Plan;ConvertTo-Json -Compress -InputObject @($result.blockers);`;
+    const result = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')],
+      { encoding: 'utf8', timeout: 30000, windowsHide: true });
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    return JSON.parse(result.stdout.trim());
+  };
+  put(candidate, code('app.js'), 'globalThis.a=2;');
+  const unsealed = plan();
+  assert.ok(unsealed.some(value => value.startsWith('ASSET_VERSIONS_NOT_SEALED(')), JSON.stringify(unsealed));
+  versions.buildDashboardAssetVersions({ repoRoot: base, overlayRoot: candidate, outputDir: candidate });
+  assert.deepEqual(plan(), []);
+  assert.ok(plan([code('leaf.mjs')]).some(value => value.includes('removed by candidate')));
 }));
 
 test('failed dependency planning never writes a partial build', () => fixture(({ base, candidate, page, code, put, read }) => {

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readDashboardTestFile as readFile } from './lib/dashboard-asset-version-test.mjs';
 import {
   VOICE_ACTION, VOICE_BLOCK_LIST_MAX, VOICE_MAX_BYTES, VOICE_MAX_DURATION_MS, VOICE_RETENTION_DEFAULT_MS,
   resolveVoiceMaxDurationMs, resolveVoiceRetentionMs, VOICE_NATIVE_LIVE_VERIFIED, VOICE_RETENTION_MS, VoiceError,

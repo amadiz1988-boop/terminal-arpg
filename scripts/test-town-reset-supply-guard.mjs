@@ -4,7 +4,7 @@
 // Offline: the real route / queueManualRainbowIntent / queueCharacterReset source and the real app.js button code run
 // under node:vm; the server snapshot comes from the real relay mirror + push read model. No Dashboard, SQL or runtime.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readDashboardTestFile as readFileSync } from './lib/dashboard-asset-version-test.mjs';
 import vm from 'node:vm';
 import test from 'node:test';
 import { codedErrorBody } from '../ops/ro-stack/password-account-gate.mjs';

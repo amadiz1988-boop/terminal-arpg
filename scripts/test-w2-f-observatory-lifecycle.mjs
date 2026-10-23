@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readDashboardTestFile as readFileSync} from './lib/dashboard-asset-version-test.mjs';
 import vm from 'node:vm';
 import * as http from '../ops/ro-stack/dashboard/http-read.mjs';
 const flush = async () => {for (let i = 0; i < 10; i++) await new Promise(setImmediate);};
