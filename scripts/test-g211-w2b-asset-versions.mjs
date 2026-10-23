@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { dashboardModuleUrl, dashboardModuleScriptUrl } from './lib/dashboard-asset-version-test.mjs';
 
 const dash = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const read = (name) => readFileSync(new URL(name, dash), 'utf8');
@@ -15,7 +16,8 @@ test('b1: index.html, app.js and gacha-shell load world-tree-return.mjs with one
     assert.ok(found.length >= 1, `${file} loads world-tree-return.mjs with a version`);
     found.forEach((v) => versions.add(v));
   }
-  assert.deepEqual([...versions], ['g197-v5']);
+  assert.deepEqual([...new Set([...versions].map(v => dashboardModuleUrl(`/world-tree-return.mjs?v=${v}`)))],
+    [dashboardModuleScriptUrl(read('index.html'), 'world-tree-return.mjs')]);
 });
 
 test('b3: the job-change page renders CLOSED with the closed text, never as a rejection', () => {

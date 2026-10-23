@@ -8,6 +8,7 @@ import { pathToFileURL } from 'node:url';
 import { createHubReturn } from '../ops/ro-stack/dashboard/world-tree-return.mjs';
 import { createTeleportLock } from '../ops/ro-stack/dashboard/world-tree-teleport-lock.mjs';
 import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
+import { dashboardAssetUrl, dashboardModuleScriptUrl } from './lib/dashboard-asset-version-test.mjs';
 import { createTeleportRequestDedupe, manualTravelIntent, teleportRequestId, teleportStepCommandId }
   from '../ops/ro-stack/persistent-agent/teleport-request-dedupe.mjs';
 
@@ -101,7 +102,7 @@ console.log(JSON.stringify({ result: 'PASS', layers: ['DATA_INDEX', 'API', 'COMM
 const returnSource = await readFile(join(stack, 'dashboard/world-tree-return.mjs'), 'utf8');
 const appSource = await readFile(process.env.G197_APP_SOURCE ?? join(stack, 'dashboard/app.js'), 'utf8');
 const html = await readFile(join(stack, 'dashboard/index.html'), 'utf8');
-assert.match(html, /data-tab\s*=\s*["']quests["'][\s\S]{0,40}>世界樹<\/button\b/); assert.match(html, /id="returnWorldTree"/); assert.match(html, /src="\/world-tree-return\.mjs\?v=g197-v5"/);
+assert.match(html, /data-tab\s*=\s*["']quests["'][\s\S]{0,40}>世界樹<\/button\b/); assert.match(html, /id="returnWorldTree"/); assert.equal(dashboardModuleScriptUrl(html, 'world-tree-return.mjs'), dashboardAssetUrl('world-tree-return.mjs'));
 const navStart = appSource.indexOf("document.querySelectorAll('[data-tab]').forEach((button) =>");
 const navEnd = appSource.indexOf("document.addEventListener('visibilitychange'", navStart);
 assert.ok(navStart >= 0 && navEnd > navStart, 'actual navigation handler found');
