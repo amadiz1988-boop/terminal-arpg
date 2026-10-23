@@ -89,15 +89,18 @@ const editable = visible.filter((descriptor) => !descriptor.fixed && !descriptor
 const disabled = visible.filter((descriptor) => !descriptor.fixed && !descriptor.readOnly &&
   configCapability(m1Execution, descriptor.path) !== 'SUPPORTED');
 assert.equal(all.length, 45); // G8L-211: supply.enabled removed from the schema (was 46)
-assert.equal(visible.length, 44);
+assert.deepEqual(all.filter((descriptor) => !configControlVisible(descriptor.path)).map((descriptor) => descriptor.path).sort(),
+  ['combat.attack.routeToLock', 'supply.services.storage.minZeny']);
+assert.equal(configControlVisible('supply.services.storage.minZeny'), false);
+assert.equal(visible.length, 43);
 assert.equal(visible.filter((descriptor) => descriptor.fixed).length, 3);
 assert.deepEqual(configCapabilityCounts(m1Execution),
-  { SUPPORTED: 15, PARTIAL: 20, UNAVAILABLE: 5 });
+  { SUPPORTED: 15, PARTIAL: 19, UNAVAILABLE: 5 });
 assert.equal(editable.length, 15); // G8L-211: was 16 with supply.enabled
 assert.equal(visible.filter((descriptor) => descriptor.fixed || descriptor.readOnly).length, 4);
 assert.deepEqual(new Set(editable.map((descriptor) => descriptor.path)),
   new Set(M1_EXECUTOR_PATHS.filter((path) => path !== 'combat.attack.mode')));
-assert.equal(disabled.length, 25);
+assert.equal(disabled.length, 24);
 for (const descriptor of disabled) {
   const path = descriptor.path;
   const current = getConfigPath(before, path);

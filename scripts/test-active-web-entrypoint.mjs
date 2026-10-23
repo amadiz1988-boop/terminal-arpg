@@ -17,12 +17,14 @@ for (const command of ['build', 'qa:ui', 'test:release'])
 assert(!existsSync('.openai/hosting.json'));
 assert(existsSync('archive/legacy-vinext-demo/hosting.json'));
 assert.match(vite, /ALLOW_ARCHIVED_VINEXT_WEB/);
-assert.match(readme, /127\.0\.0\.1:8788/);
+assert.match(readme, /\[docs\/ARCHITECTURE\.md\]\(docs\/ARCHITECTURE\.md\)/);
+assert.match(architecture, /127\.0\.0\.1:8788/);
 assert.doesNotMatch(readme, /http:\/\/localhost:3000/);
 assert.match(agents, /8788 Dashboard 為唯一玩家入口/);
 assert.match(architecture, /rAthena 與 MariaDB 是角色、物品、任務與世界狀態的權威來源/);
 assert.match(architecture, /封存的 Vinext／D1 原型/);
-assert.match(currentStatus, /recovery\/2026-09-13-working-tree/);
+assert.match(readme, /\[docs\/CURRENT_STATUS\.md\]\(docs\/CURRENT_STATUS\.md\)/);
+assert.match(currentStatus, /^# /m);
 assert.match(todo, /Dashboard 發布閘門/);
 assert.doesNotMatch(legacyQa, /127\.0\.0\.1:3000/);
 

@@ -43,6 +43,7 @@ const dollFixture = `<!doctype html><html><head><meta charset="utf-8">
 <link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/ro-ui-kit.css">
 <link rel="stylesheet" href="/game-glass.css"></head>
 <body><main id="game" class="desktop">${equipmentSection}</main>
+<script src="/command-tracking.js"></script>
 <script src="/paperdoll-fit.js"></script>
 <script>
 window.fixtureLongTasks=[];
@@ -51,7 +52,7 @@ const $ = (selector) => document.querySelector(selector);
 const showcaseActionLabels = { stand: '', walk: '', sit: '', attack: '' };
 const showcasePreloads = new Map();
 const characterShowcase = { manifest: { frameWidth: 96, frameHeight: 160, originX: 48, originY: 108 }, equipment: [], fitBounds: null };
-${['preloadShowcaseSource', 'preloadCharacterShowcase', 'layerAnchorOffset', 'showcaseAsset'].map(extractFunction).join('\n')}
+${['preloadImage', 'preloadShowcaseSource', 'preloadCharacterShowcase', 'layerAnchorOffset', 'showcaseAsset'].map(extractFunction).join('\n')}
 ${app.match(/^const applyShowcaseFit = .*$/m)[0]}
 let fixtureLayers;
 const currentShowcaseLayers = () => fixtureLayers;

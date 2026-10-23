@@ -36,8 +36,17 @@ test('I-07 actual entry renderer applies incoming world once and keeps the lamp 
   const start = app.indexOf('function applyGameEntryLeanState(');
   const body = app.slice(start, app.indexOf('\n}', start) + 2);
   const nodes = new Map(), worlds = [];
+  const resetStart = app.indexOf('function resetAppCommandScope(');
+  const resetEnd = app.indexOf('\nfunction appCommandScope(', resetStart);
+  assert.ok(resetStart > 0 && resetEnd > resetStart);
+  const retired = new AbortController();
   const apply = runInNewContext(`let lastState = null, sessionStartedAt, sessionEndedAt, currentRunning;
+    let appCommandController = retired, appCommandCharId = 8, statAuthoritativeState = null, statCharacterId = null;
+    const statCommandQueue = [], skillCommandProjections = new Map(), itemCommandObservers = new Map();
+    const pendingItemCommands = new Set(), optimisticItemActions = new Map();
+    ${app.slice(resetStart, resetEnd)}
     ${body}; applyGameEntryLeanState`, {
+    retired,
     $: key => {if (!nodes.has(key)) nodes.set(key, {dataset:{}}); return nodes.get(key);},
     window:{dispatchEvent() {}}, Event:class {}, mergeDashboardState:(previous, incoming)=>({...previous,...incoming}),
     applyCombatStreamState() {}, setAfkStatus() {}, afkStatusLabel() {}, taskInProgress() {},
@@ -50,5 +59,6 @@ test('I-07 actual entry renderer applies incoming world once and keeps the lamp 
     assert.equal(worlds.at(-1), world);
   }
   apply(entry);
+  assert.equal(retired.signal.aborted, true, 'entry replacement retires the previous command scope');
   assert.equal(worlds.length, 2, 'no stale merged world replay or invented health');
 });

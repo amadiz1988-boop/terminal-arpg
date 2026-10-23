@@ -1,5 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+const createCommandBus = runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8')
+  + '; StateDelta.createCommandBus', {setTimeout, clearTimeout, AbortController});
 import { MerchantController } from '../ops/ro-stack/dashboard/merchant-ui.mjs';
 import { merchantCatalogIdentity } from '../ops/ro-stack/dashboard/merchant-contract.mjs';
 import { projectMerchantCategory } from '../ops/ro-stack/merchant-category-projection.mjs';
@@ -10,25 +14,31 @@ const defer = () => { let resolve; const promise = new Promise(r => { resolve = 
 function harness() {
   const h = { native: categoryFixture(), accountId: 2000163, sessionScope: 'session-a', calls: [], gates: new Map(), fail: null };
   const values = new Map();
+  h.bus = createCommandBus();
   h.project = params => projectMerchantCategory(structuredClone(h.native), {
     accountId: h.accountId, sessionScope: h.sessionScope, params,
   });
   h.controller = new MerchantController({ storage: { getItem: k => values.get(k) ?? null,
-    setItem: (k,v) => values.set(k,v), removeItem: k => values.delete(k) }, newId: () => commandId, wait: async () => {},
+    setItem: (k,v) => values.set(k,v), removeItem: k => values.delete(k) }, newId: () => commandId, results: h.bus,
     request: async (path, options) => {
       h.calls.push(path);
       if (options?.method === 'POST') {
         const payload = JSON.parse(options.body), row = h.native.shops[0][payload.action.endsWith('buy') ? 'buy' : 'sell'].find(r => r.itemId === payload.itemId);
         h.payload = payload;
-        h.receipt = { commandId, operation: payload.action.endsWith('buy') ? 'BUY' : 'SELL',
+        h.receipt = { commandId, status: 'CONFIRMED', operation: payload.action.endsWith('buy') ? 'BUY' : 'SELL',
+          npcName: payload.npcName, targetMap: payload.targetMap, itemId: payload.itemId, quantity: payload.quantity,
+          inventoryIndex: payload.inventoryIndex ?? -1, unitPrice: row.unitPrice, totalAmount: row.unitPrice * payload.quantity,
+          zenyBefore: h.native.zeny, inventoryGenerationBefore: h.native.inventoryGeneration,
           resultingRevision: ++h.native.revision, inventoryGenerationAfter: ++h.native.inventoryGeneration,
-          zenyAfter: h.native.zeny + (payload.action.endsWith('buy') ? -1 : 1) * row.unitPrice };
+          zenyAfter: h.native.zeny + (payload.action.endsWith('buy') ? -1 : 1) * row.unitPrice * payload.quantity };
         h.native.zeny = h.receipt.zenyAfter;
         for (const item of h.native.inventory) item.inventoryGeneration = h.native.inventoryGeneration;
         for (const item of h.native.shops[0].sell) item.inventoryGeneration = h.native.inventoryGeneration;
-        return { command: { status: 'QUEUED' } };
+        h.bus.deliver({command: {...payload, charId: h.native.charId, status: 'CONFIRMED',
+          resultingRevision: h.receipt.resultingRevision, receipt: h.receipt}});
+        return { command: {...payload, charId: h.native.charId, status: 'QUEUED'} };
       }
-      if (path.includes('/commands/')) return { command: { status: 'CONFIRMED', receipt: h.receipt } };
+      if (path.includes('/commands/')) assert.fail('submitted trades must consume pushed results, not GET commands');
       const params = new URL(path, 'http://fixture').searchParams, category = params.get('category');
       if (h.fail && h.fail === category) { h.fail = null; throw Error('fixture_failure'); }
       const result = h.project(params);
@@ -129,6 +139,7 @@ for (const operation of ['BUY','SELL']) test(`${operation} receipt updates Zeny/
   assert.equal(h.payload.expectedRevision, 20); assert.equal('unitPrice' in h.payload, false);
   assert.equal(h.controller.snapshot.zeny, h.receipt.zenyAfter);
   assert.equal(h.controller.snapshot.inventoryGeneration, 11);
+  assert.equal(h.calls.filter(p => p.includes('/commands/')).length, 0);
   if (operation === 'SELL') assert.equal(h.payload.inventoryGeneration, 10);
 });
 test('pending transaction finishing after logout cannot replace new identity state', async () => {
