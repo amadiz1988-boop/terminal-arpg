@@ -1,3 +1,9 @@
+## 2026-10-24 06:57:04 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #112 MERGED -> 01e4ca9b56f95197ec539fbaf55307e57f6a977f
+
+head 32d812d5701acc4a7a69d13a8844187879804f1f, --match-head-commit
+
+CI GREEN, batch baseline 2eea43d9e241ffeaad668a9af609e073590c8fcc, heads 32d812d5701acc4a7a69d13a8844187879804f1f, logs E:\codex-task-data\g211-merge-gate\runs\logs\native-batch-30cb99932c3d48379f84f9cd67365b05, 3805s
+
 ## 2026-10-24 06:55:44 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #112 @ 32d812d5701acc4a7a69d13a8844187879804f1f
 
 拆檔 M1a：pa-move 搬移工具與 L0 types catalog（不搬產品型別）
