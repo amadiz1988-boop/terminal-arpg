@@ -45,6 +45,7 @@
     "check:flow-registry": "node scripts/check-flow-registry.mjs",
     "check:no-handler-native-wait": "node --max-old-space-size=2048 scripts/check-no-handler-native-wait.mjs --base origin/main",
     "test:state-latency": "node scripts/test-dashboard-state-latency.mjs",
+    "test:state-sse-load-completion": "node --max-old-space-size=256 --test --test-timeout=10000 scripts/test-state-sse-load-completion.mjs",
     "test:job-route": "node scripts/test-job-route.mjs",
     "test:first-job": "node scripts/test-first-job-change.mjs",
     "test:first-job-ui": "node scripts/test-first-job-change.mjs --ui",

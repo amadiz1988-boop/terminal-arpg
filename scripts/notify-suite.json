@@ -18,7 +18,6 @@
     "scripts/test-g211-stream-waiting.mjs",
     "scripts/test-g211-entry-sharing.mjs",
     "scripts/test-state-sse.mjs",
-    "scripts/test-state-sse-load-completion.mjs",
     "scripts/test-state-sse-delta.mjs",
     "scripts/test-state-sse-takeover.mjs",
     "scripts/test-pa-notify-relay.mjs",
