@@ -1,3 +1,9 @@
+## 2026-10-23 12:23:53 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #320 @ dafbad6c0602c5b8b57229de81d830cd10d82b83
+
+notify 加速：handler-native-wait 分析結果單次私有快取（706→479 s）
+
+本機 CI（乾淨 worktree：origin/main 632bf66d + 鎖定 head 合併結果）：綠，869 秒，log E:\codex-task-data\g211-merge-gate\runs\logs\terminal-arpg-pr320-dafbad6-20261023-122357
+
 ## 2026-10-23 11:45:40 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #107 MERGED → 8b99ab8c2705d76218b739de46a81b8c58835ea1
 
 head 7bbdf0dfbdc2cf3522ea95a479283dbf05aa6084（--match-head-commit）。
