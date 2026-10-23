@@ -96,7 +96,7 @@ function uiFixture(post) {
   const $ = key => {if (!nodes.has(key)) nodes.set(key, {}); return nodes.get(key);};
   const c = createContext({ $, console, crypto, setTimeout, clearTimeout, AbortController, taskInProgress: () => false,
     stateStreamSession: {isTaken: () => false, generation: () => 1, isRejected: () => false},
-    farmTargetBlockedMessage: reason => reason, setAfkStatus() {}, afkStatusLabel() {},
+    farmTargetBlockedMessage: reason => reason, renderAfkStatus() {},
     beginLatencyInteraction: () => ({}), completeLatencyInteraction() {}, api: post,
     refresh: () => assert.fail('automation must use its response or push, not reread state'),
   });

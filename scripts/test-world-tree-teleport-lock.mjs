@@ -18,10 +18,8 @@ import {worldMapTeleportCost, worldMapTeleportDecision} from '../ops/ro-stack/pe
 import {assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit} from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 import {createLiveStatusView, stoppableAgentModes} from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 import {join} from 'node:path';
-
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const dash = (file) => read(`../ops/ro-stack/dashboard/${file}`);
-
 // Minimal DOM: buttons matched by id / attribute selectors, capture-phase click dispatch.
 function fakeDom(specs) {
   const listeners = [];
@@ -61,11 +59,9 @@ const worldTreeDom = () => fakeDom([
 ]);
 const memory = () => { const map = new Map();
   return {map, getItem: (k) => map.get(k) ?? null, setItem: (k, v) => map.set(k, String(v)), removeItem: (k) => map.delete(k)}; };
-
 const CHAR = 150069;
 const AWAY = {liveStatus: {fresh: true, map: 'prt_fild08'}, agentMode: 'AUTO_FARM'};
 const HUB_IDLE = {liveStatus: {fresh: true, map: 'g8l_hub'}, agentMode: 'PERSISTENT_IDLE'};
-
 test('a held lock disables every World Tree entry and drops their clicks', () => {
   const dom = worldTreeDom(), lock = createTeleportLock({root: dom});
   lock.addEntries(...kindTabs);
@@ -110,8 +106,6 @@ test('claim is exclusive and token-checked', () => {
   lock.acquire('world-map');
   assert.equal(lock.claim('hub-return'), null, 'World Map travel blocks a new World Tree entry');
 });
-
-
 test('World Map travel is followed through #worldMapOverlay aria-busy', () => {
   const dom = worldTreeDom(), lock = createTeleportLock({root: dom});
   const overlay = {attrs: {'aria-busy': 'false'}, getAttribute(name) { return this.attrs[name]; }};
