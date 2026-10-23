@@ -1,0 +1,165 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createServer, request as httpRequest} from 'node:http';
+import {once} from 'node:events';
+import {gunzipSync, brotliDecompressSync} from 'node:zlib';
+import vm from 'node:vm';
+import ts from 'typescript';
+import {parseScript} from './flow-ast.mjs';
+import {serveStaticContent} from '../ops/ro-stack/dashboard/static-content.mjs';
+
+const root = new URL('../ops/ro-stack/dashboard/', import.meta.url);
+const source = name => readFileSync(new URL(name, root), 'utf8');
+const app = source('app.js'), ast = parseScript(app);
+const deferred = () => {let resolve; const promise = new Promise(r => {resolve = r;}); return {promise, resolve};};
+function appParts(names) {
+  return ast.statements.filter(node => ts.isFunctionDeclaration(node) ? names.includes(node.name?.text) :
+    ts.isVariableStatement(node) && node.declarationList.declarations.some(d => names.includes(d.name.getText(ast))))
+    .map(node => node.getText(ast)).join('\n');
+}
+function tracking(fetch) {
+  const c = vm.createContext({fetch, console, AbortController, setTimeout, clearTimeout});
+  c.window = c;
+  vm.runInContext(source('command-tracking.js'), c);
+  return c;
+}
+const catalogs = ['/ro/client/showcase/manifest.json', '/ro/data/skill-trees.json', '/ro/data/map-info.json', '/skill-tree-layouts.json', '/skill-ui-assets.json'];
+
+for (const url of catalogs) test(`readonly ${url} supports ETag validation without immutable stale data`, () => {
+  const send = (body, tag, method = 'GET') => {
+    const res = {writeHead(status, headers) {this.status = status; this.headers = headers;}, end(value) {this.body = value;}};
+    serveStaticContent(url, url, Buffer.from(body), res, {method, headers: {'if-none-match': tag}}, {'.json': 'application/json'}, {});
+    return res;
+  };
+  const first = send('{"v":1}');
+  assert.equal(first.status, 200);
+  assert.equal(first.headers['cache-control'], 'public, max-age=0, must-revalidate');
+  assert.match(first.headers.etag, /^W\/"[a-f0-9]{64}"$/);
+  const next = send('{"v":1}', first.headers.etag);
+  assert.equal(next.status, 304); assert.equal(next.body, undefined);
+  assert.equal(send('{"v":2}', first.headers.etag).status, 200);
+  assert.equal(send('{"v":1}', first.headers.etag, 'HEAD').status, 304);
+});
+
+test('ordinary map/state paths do not inherit catalog cache policy', () => {
+  const res = {writeHead(status, headers) {this.headers = headers;}, end() {}};
+  serveStaticContent('/ro/maps/instance.json', 'instance.json', Buffer.from('{}'), res, {method: 'GET', headers: {}}, {'.json': 'application/json'}, {});
+  assert.equal(res.headers['cache-control'], 'no-store'); assert.equal(res.headers.etag, undefined);
+});
+
+test('resolver permits browser HTTP cache across documents and keeps private ETag route', async () => {
+  const calls = [];
+  const c = tracking(async (url, options) => {calls.push({url, options}); return {ok: true, json: async () => ({version: 'v1', indexes: {}})};});
+  vm.runInContext(source('ro-asset-resolver.js'), c);
+  await c.roAssetResolver.load();
+  assert.equal(calls[0].options.cache, 'default');
+  const server = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
+  const route = server.slice(server.indexOf("if (url.pathname === '/api/ro-assets'"), server.indexOf("if (url.pathname === '/api/internal/probe'"));
+  const run = new Function('url', 'request', 'response', 'getRoAssetPublicSnapshot', 'securityHeaders', 'json', route);
+  const assets = {version: 'v1', indexes: {}};
+  const response = {writeHead(status, headers) {this.status = status; this.headers = headers;}, end() {}};
+  run({pathname: '/api/ro-assets'}, {method: 'GET', headers: {'if-none-match': '"v1"'}}, response, () => assets, {}, () => assert.fail('304 must not serialize body'));
+  assert.equal(response.status, 304); assert.equal(response.headers.etag, '"v1"');
+  assert.equal(response.headers['cache-control'], 'private, max-age=60, must-revalidate');
+});
+
+test('app and Hunt share the same bounded catalog promise, failures are not cached forever', async () => {
+  const calls = [], body = deferred(); let fail = false;
+  const c = tracking(async (url, options) => {calls.push({url, options}); if (fail) throw Error('network'); return {ok: true, json: () => body.promise};});
+  // Stub only the existing module transport boundary; boundedAsset itself is real.
+  c.__read = async (url, options) => {
+    const res = await c.fetch(url, options); return res.json();
+  };
+  // Node VM does not resolve browser absolute imports. Replace that single import with the real-shaped adapter.
+  const text = source('command-tracking.js').replace("const {readResponseJson} = await import('/http-read.mjs?v=g211-w2-f-http');", 'const readResponseJson = async (fetcher, url, options) => ({data: await __read(url, options)});');
+  vm.runInContext(text, c);
+  const a = c.CommandTracking.readClassicAsset('/ro/data/skill-trees.json');
+  const b = c.CommandTracking.readClassicAsset('/ro/data/skill-trees.json');
+  assert.equal(a, b, 'one promise, not only equal payloads');
+  body.resolve({jobs: {}}); await Promise.all([a, b]);
+  assert.equal(calls.length, 1); assert.equal(calls[0].options.cache, 'default');
+  assert.equal(await c.CommandTracking.readClassicAsset('/ro/data/skill-trees.json'), await a);
+  fail = true;
+  await assert.rejects(c.CommandTracking.readClassicAsset('/ro/data/map-info.json'), /network/);
+  fail = false; await c.CommandTracking.readClassicAsset('/ro/data/map-info.json');
+  assert.equal(calls.length, 3);
+  const hunt = parseScript(source('hunt-settings.js'));
+  const loader = hunt.statements.find(node => ts.isVariableStatement(node) && node.declarationList.declarations.some(d => d.name.getText(hunt) === 'loadSkillTree'));
+  const h = vm.createContext({globalThis: c});
+  vm.runInContext('let skillTreePromise; ' + loader.getText(hunt) + ';globalThis.huntLoad = loadSkillTree;', h);
+  await c.huntLoad(); assert.equal(calls.length, 3, 'Hunt must reuse the same document catalog');
+});
+
+function sounds() {
+  const requests = [], audios = [], starts = [], blob = new Blob(['wave']);
+  const c = vm.createContext({console, Map, Set, Promise, URL, setTimeout,
+    combatSounds: {warp: '/warp.wav'}, travelCueKeys: new Set(['warp']), uiSoundKeys: new Set(['warp']),
+    audioPrefs: {soundEnabled: true, muted: false, soundVolume: 100}, masterGain: () => 1,
+    reportCombatSound() {}, readClassicAsset: async (url, options) => {requests.push({url, options}); return typeof options.decode === 'function' ? options.decode({blob: async () => blob, arrayBuffer: async () => blob.arrayBuffer()}) : blob;},
+    Audio: class {constructor(src) {this.src = src ?? ''; this.preload = ''; audios.push(this);} setAttribute() {} load() {requests.push({media: this.src});} play() {starts.push(this); return Promise.resolve();} pause() {}},
+  });
+  const parts = appParts(['combatAudio', 'combatAudioCursor', 'combatAudioContext', 'combatAudioBuffers', 'combatAudioBufferLoads', 'combatAudioAssetLoads', 'prepareCombatAudio', 'mediaCombatAudio', 'playCombatSound']);
+  vm.runInContext(parts + ';globalThis.play = playCombatSound;globalThis.prepare = prepareCombatAudio;', c);
+  return {c, requests, audios, starts};
+}
+
+test('SFX starts with no downloads and overlapping fallback voices share a single loaded asset', async () => {
+  const f = sounds();
+  assert.equal(f.requests.length, 0, 'login must not preload four copies');
+  assert.ok(f.audios.every(a => a.preload === 'none' && !a.src));
+  await Promise.all([f.c.prepare('warp'), f.c.prepare('warp')]);
+  await Promise.all([f.c.play('warp'), f.c.play('warp'), f.c.play('warp')]);
+  assert.equal(f.requests.length, 1);
+  assert.equal(f.starts.length, 3); assert.equal(new Set(f.starts).size, 3);
+  assert.equal(new Set(f.starts.map(a => a.src)).size, 1);
+  assert.ok(f.starts[0].src.startsWith('blob:'));
+});
+
+test('SFX Web Audio concurrent first plays share one decode and do not start a media download', async () => {
+  const f = sounds(); let decodes = 0, starts = 0;
+  f.c.context = {state: 'running', destination: {}, decodeAudioData: async () => {decodes++; return {};},
+    createBufferSource: () => ({connect() {}, start() {starts++;}}), createGain: () => ({gain: {}, connect() {}})};
+  vm.runInContext('combatAudioContext = context;', f.c);
+  await Promise.all([f.c.play('warp'), f.c.play('warp'), f.c.play('warp')]);
+  assert.equal(f.requests.length, 1); assert.equal(decodes, 1); assert.equal(starts, 3);
+  assert.equal(f.starts.length, 0);
+});
+
+async function serverFixture(t) {
+  const {compressReadonly} = await import('../ops/ro-stack/dashboard/http-compression.mjs');
+  const server = createServer((req, res) => compressReadonly(req, res, () => {
+    if (req.url === '/events') {res.writeHead(200, {'content-type': 'text/event-stream'}); res.write('data: first\n\n'); return;}
+    const json = req.url === '/api/ro-assets';
+    res.writeHead(200, {'content-type': json ? 'application/json' : 'text/javascript',
+      'cache-control': req.url === '/no-transform.js' ? 'public, no-transform' : 'private, max-age=60',
+      vary: 'Origin', 'content-length': 20000}); res.end('x'.repeat(20000));
+  }));
+  server.listen(0, '127.0.0.1'); await once(server, 'listening');
+  t.after(() => {server.closeAllConnections(); return new Promise(r => server.close(r));});
+  return (path, encoding) => new Promise((resolve, reject) => {
+    const req = httpRequest({host: '127.0.0.1', port: server.address().port, path, headers: {'accept-encoding': encoding}}, res => {
+      const chunks = [];
+      if (path === '/events') {res.once('data', chunk => {resolve({headers: res.headers, body: chunk}); res.destroy();}); return;}
+      res.on('data', chunk => chunks.push(chunk)); res.on('end', () => resolve({headers: res.headers, body: Buffer.concat(chunks)}));
+    }); req.on('error', reject); req.end();
+  });
+}
+for (const [encoding, decode] of [['gzip', gunzipSync], ['br', brotliDecompressSync]]) test(`standard ${encoding} compression negotiates encoding and preserves Vary`, async t => {
+  const get = await serverFixture(t);
+  for (const path of ['/app.js', '/api/ro-assets']) {
+    const r = await get(path, encoding);
+    assert.equal(r.headers['content-encoding'], encoding);
+    assert.match(r.headers.vary, /Origin/); assert.match(r.headers.vary, /Accept-Encoding/i);
+    assert.equal(r.headers['content-length'], undefined);
+    assert.equal(decode(r.body).toString(), 'x'.repeat(20000)); assert.ok(r.body.length < 20000);
+  }
+});
+test('SSE delivers its first event before end, and API/no-transform/identity remain uncompressed', {timeout: 5000}, async t => {
+  const get = await serverFixture(t);
+  const sse = await get('/events', 'gzip, br');
+  assert.equal(sse.headers['content-encoding'], undefined); assert.equal(sse.body.toString(), 'data: first\n\n');
+  for (const [path, enc] of [['/api/state', 'gzip, br'], ['/no-transform.js', 'gzip'], ['/app.js', 'identity']]) {
+    const r = await get(path, enc); assert.equal(r.headers['content-encoding'], undefined); assert.equal(r.body.length, 20000);
+  }
+});
