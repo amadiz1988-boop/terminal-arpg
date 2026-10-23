@@ -168,6 +168,74 @@ test('auction seller and buyer escrow changes are evidence, never silently ignor
   assert.equal(f.queries.some(q => q.sql.startsWith('DELETE')), false);
 }));
 
+for (const name of ['cart_inventory', 'storage', 'vip_storage', 'guild_storage', 'mail_attachments', 'auction', 'g8l_auction_listing', 'g8l_mail_attachment', 'g8l_auction_item_hold'])
+  test(`saved unique_id outside scope in ${name} refuses restore`, async () => setup(async f => {
+    addColumn(f, 'inventory', 'unique_id'); f.sql.exec("UPDATE inventory SET unique_id='777' WHERE char_id='101'");
+    if (['cart_inventory', 'storage'].includes(name)) {
+      addColumn(f, name, 'unique_id');
+      if (name === 'cart_inventory') f.sql.exec("INSERT INTO cart_inventory VALUES ('99','102',NULL,'0')");
+    } else {
+      const owner = name === 'g8l_auction_listing' ? { listing_id: '99', seller_char_id: '102', buyer_char_id: '102' } : name === 'auction' ? { auction_id: '99', seller_id: '102', buyer_id: '102' } : name === 'g8l_auction_item_hold' ? {} : name === 'g8l_mail_attachment' ? { mail_id: '99' } : name === 'mail_attachments' ? { id: '99' } : { id: '99', account_id: '11' };
+      f.add(name, [{ ...owner, unique_id: '0' }], [Object.keys(owner)[0] ?? 'unique_id']);
+      for (const key of Object.keys(owner).filter(k => /seller|buyer/.test(k))) index(f, name, key);
+    }
+    const result = await runCharacterBackup({ ...f.options, action: 'backup' });
+    f.sql.exec(`UPDATE inventory SET unique_id='0' WHERE char_id='101'; UPDATE \`${name}\` SET unique_id='777'${name === 'cart_inventory' ? " WHERE char_id='102'" : ''}`);
+    await assert.rejects(runCharacterBackup({ ...f.options, action: 'restore', expectedSha256: result.sha256, preimage: join(f.dir, 'preimage.json') }), /VALUE_MOVED_OUTSIDE_SCOPE/);
+    assert.equal(f.queries.some(q => q.sql.startsWith('DELETE')), false);
+  }));
+
+for (const name of ['mail', 'g8l_mail']) for (const direction of ['added', 'removed'])
+  test(`attached inbox ${name} ${direction} refuses restore`, async () => setup(async f => {
+    const g8l = name === 'g8l_mail', key = g8l ? 'mail_id' : 'id', dest = g8l ? 'dest_char_id' : 'dest_id', child = g8l ? 'g8l_mail_attachment' : 'mail_attachments';
+    f.add(name, [{ [key]: '20', [dest]: direction === 'added' ? '102' : '101' }], [key]); index(f, name, dest);
+    f.add(child, [{ [key]: '20', index: '0', unique_id: '0', amount: '1' }], [key, 'index']);
+    const result = await runCharacterBackup({ ...f.options, action: 'backup' });
+    f.sql.exec(`UPDATE \`${name}\` SET \`${dest}\`='${direction === 'added' ? '101' : '102'}'`);
+    await assert.rejects(runCharacterBackup({ ...f.options, action: 'restore', expectedSha256: result.sha256, preimage: join(f.dir, 'preimage.json') }), /MAIL_ATTACHMENTS_CHANGED/);
+    assert.equal(f.queries.some(q => q.sql.startsWith('DELETE')), false);
+  }));
+
+test('g8l received mail and attachment restore A while retaining B mail', async () => setup(async f => {
+  f.add('g8l_mail', [{ mail_id: '20', dest_char_id: '101', title: 'before' }, { mail_id: '21', dest_char_id: '102', title: 'B' }], ['mail_id']); index(f, 'g8l_mail', 'dest_char_id');
+  f.add('g8l_mail_attachment', [{ mail_id: '20', kind: 'ZENY', zeny: '1000', state: 'PENDING' }, { mail_id: '21', kind: 'ZENY', zeny: '2000', state: 'PENDING' }], ['mail_id', 'kind']);
+  const result = await runCharacterBackup({ ...f.options, action: 'backup' });
+  f.sql.exec("UPDATE g8l_mail_attachment SET state='CLAIMED'; UPDATE `char` SET zeny='9007199254741993' WHERE char_id='101'");
+  await runCharacterBackup({ ...f.options, action: 'restore', expectedSha256: result.sha256, preimage: join(f.dir, 'preimage.json') });
+  assert.equal(f.all('g8l_mail_attachment')[0].state, 'PENDING');
+  assert.equal(f.all('g8l_mail_attachment')[1].state, 'CLAIMED');
+  assert.equal(f.all('char')[0].zeny, '9007199254740993');
+}));
+
+for (const [name, fields] of [['g8l_auction_listing', ['seller_char_id', 'buyer_char_id']], ['g8l_auction_order', ['buyer_char_id']], ['g8l_auction_order_fill', ['seller_char_id']]])
+  test(`declared ${name} role columns require scoped indexes or explicit refusal`, async () => setup(async f => {
+    f.add(name, [{ id: '1', ...Object.fromEntries(fields.map(key => [key, '101'])) }], ['id']);
+    await assert.rejects(runCharacterBackup({ ...f.options, action: 'backup' }), /SCOPE_INDEX_REQUIRED/);
+    for (const key of fields) index(f, name, key);
+    const result = await runCharacterBackup({ ...f.options, action: 'backup' });
+    const saved = JSON.parse(await readFile(f.options.file));
+    assert.equal(saved.guards.boundary[name].count, 1);
+    assert.equal(saved.rows[name], undefined);
+    f.sql.exec(`UPDATE \`${name}\` SET id='2'`);
+    await assert.rejects(runCharacterBackup({ ...f.options, action: 'restore', expectedSha256: result.sha256, preimage: join(f.dir, 'preimage.json') }), /VALUE_BOUNDARY_CHANGED/);
+  }));
+
+for (const key of ['seller_char_id', 'buyer_char_id', 'character_id', 'effective_char_id'])
+  test(`unclassified ${key} is UNKNOWN_SCOPE even on a known table`, async () => setup(async f => {
+    addColumn(f, 'inventory', key, '101');
+    await assert.rejects(runCharacterBackup({ ...f.options, action: 'backup' }), /UNKNOWN_SCOPE/);
+  }));
+
+test('unregistered table without a char column is also UNKNOWN_SCOPE', async () => setup(async f => {
+  f.add('not_registered', [{ id: '1', value: 'x' }], ['id']);
+  await assert.rejects(runCharacterBackup({ ...f.options, action: 'backup' }), /UNKNOWN_SCOPE/);
+}));
+
+test('registered g8l attachment without its declared parent fails closed', async () => setup(async f => {
+  f.add('g8l_mail_attachment', [{ mail_id: '20', kind: 'ITEM', unique_id: '0' }], ['mail_id', 'kind']);
+  await assert.rejects(runCharacterBackup({ ...f.options, action: 'backup' }), /SCHEMA_REQUIRED/);
+}));
+
 // Per-test cleanup, no runtime or network database.
 async function setup(fn) {
   const dir = await mkdtemp(join(tmpdir(), 'character-backup-'));
