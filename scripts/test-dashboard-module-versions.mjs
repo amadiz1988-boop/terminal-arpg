@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { syncDashboardAssetVersions } from './gen-dashboard-asset-versions.mjs';
+import * as assetVersions from './lib/dashboard-asset-version-test.mjs';
 
 const hash = text => createHash('sha256').update(text).digest('hex').slice(0, 16);
 const mapped = html => JSON.parse(html.match(/<script type="importmap"[^>]*>([\s\S]*?)<\/script>/)?.[1] ?? '{}').imports;
@@ -112,6 +113,23 @@ test('CLI readonly check rejects stale modules and never repairs the document', 
   assert.match(child.stderr, /STALE/);
   assert.equal(read('index.html'), saved);
 }));
+
+test('shared module URL helper resolves relative aliases and rejects stale map content', () => {
+  const target = assetVersions.dashboardAssetUrl('world-tree-return.mjs');
+  const html = `<script type="importmap">${JSON.stringify({ imports: { '/world-tree-return.mjs?v=old': target } })}</script>`;
+  assert.equal(assetVersions.dashboardModuleUrl('../../world-tree-return.mjs?v=old', html, '/poc/gacha-v1/app.js'), target);
+  assert.equal(assetVersions.dashboardModuleUrl(target, html), target);
+  assert.throws(() => assetVersions.dashboardModuleUrl('/world-tree-return.mjs?v=old', html.replace(target, '/world-tree-return.mjs?v=0000000000000000')), /content URL/);
+  assert.throws(() => assetVersions.dashboardModuleUrl('/world-tree-return.mjs?v=missing', html), /content URL/);
+});
+
+test('shared script helper checks the actual module entry without applying import maps to src', () => {
+  const target = assetVersions.dashboardAssetUrl('poc/gacha-v1/app.js');
+  const html = `<script type="importmap">${JSON.stringify({ imports: { '/poc/gacha-v1/app.js?v=old': target } })}</script><script type="module" src="app.js?v=old"></script>`;
+  assert.throws(() => assetVersions.dashboardModuleScriptUrl(html, 'poc/gacha-v1/app.js', '/poc/gacha-v1/live.html'), /content URL/);
+  assert.equal(assetVersions.dashboardModuleScriptUrl(html.replace('src="app.js?v=old"', `src="${target}"`), 'poc/gacha-v1/app.js', '/poc/gacha-v1/live.html'), target);
+  assert.throws(() => assetVersions.dashboardModuleScriptUrl('', 'poc/gacha-v1/app.js'), /module script/);
+});
 
 test('committed main page maps world-tree imports and script entry to one content URL', () => {
   const dash = new URL('../ops/ro-stack/dashboard/', import.meta.url);
