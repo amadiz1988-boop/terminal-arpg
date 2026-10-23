@@ -90,9 +90,9 @@ function identity(data, charId, accountId) {
   if (chars.length !== 1 || chars[0].account_id !== enc(accountId)) fail('IDENTITY_MISMATCH');
   if (chars[0].online !== enc(0)) fail('ONLINE_NOT_OFFLINE');
   for (const state of data.persistent_agent_state ?? []) {
-    if (state.agent_enabled !== enc(0) || !['INACTIVE', 'CLEAN_SHUTDOWN'].includes(text(state.runtime_state)) ||
-      text(state.runtime_instance_id) || ['SERVER_AGENT', 'CLIENT'].includes(text(state.control_owner)) ||
-      !['OPENKORE', 'NONE'].includes(text(state.ownership_state))) fail('PA_RESIDENT_NOT_OFFLINE');
+    if (state.agent_enabled !== enc(0) || text(state.runtime_state) !== 'INACTIVE' ||
+      state.runtime_instance_id !== null || !['OPENKORE', 'SERVER_AGENT'].includes(text(state.control_owner)) ||
+      !['OPENKORE', 'SERVER_AGENT'].includes(text(state.ownership_state))) fail('PA_RESIDENT_NOT_OFFLINE');
   }
   if ((data.persistent_agent_live_status ?? []).some(r => r.resident !== enc(0)) ||
       (data.persistent_agent_resident ?? []).length) fail('PA_RESIDENT_NOT_OFFLINE');

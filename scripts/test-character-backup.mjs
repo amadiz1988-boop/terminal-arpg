@@ -106,7 +106,7 @@ for (const [name, sql, code] of [
   ['online target', "UPDATE `char` SET online='1' WHERE char_id='101'", /ONLINE_NOT_OFFLINE/],
   ['PA enabled', "UPDATE persistent_agent_state SET agent_enabled='1' WHERE char_id='101'", /PA_RESIDENT/],
   ['PA runtime', "UPDATE persistent_agent_state SET runtime_state='ACTIVE' WHERE char_id='101'", /PA_RESIDENT/],
-  ['PA owner', "UPDATE persistent_agent_state SET control_owner='SERVER_AGENT' WHERE char_id='101'", /PA_RESIDENT/],
+  ['PA owner', "UPDATE persistent_agent_state SET control_owner='CLIENT' WHERE char_id='101'", /PA_RESIDENT/],
   ['PA pending', "UPDATE persistent_agent_command SET command_status='ACCEPTED' WHERE char_id='101'", /PENDING_COMMAND/],
 ]) test(`fail closed: ${name} before any file or DELETE`, async () => setup(async f => {
   f.sql.exec(sql);

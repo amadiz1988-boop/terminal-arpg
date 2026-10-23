@@ -8,6 +8,8 @@ export const row = value => Object.fromEntries(Object.entries(value).map(([k, v]
 export function fixture() {
   const sql = new DatabaseSync(':memory:');
   sql.function('UNHEX', value => value === null ? null : Buffer.from(value, 'hex').toString());
+  // MariaDB HEX(NULL) is NULL; SQLite's builtin returns an empty string instead.
+  sql.function('HEX', value => value === null ? null : Buffer.from(value).toString('hex').toUpperCase());
   const initial = {
     char: [{ char_id: '101', account_id: '10', online: '0', name: '角色A', zeny: '9007199254740993', homun_id: '0', party_id: '0' },
       { char_id: '102', account_id: '10', online: '1', name: '角色B', zeny: '5', homun_id: '0', party_id: '0' }],
