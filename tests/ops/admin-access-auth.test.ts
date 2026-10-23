@@ -25,7 +25,7 @@ function fakeFetch(bodies: Array<unknown | Error>) {
     calls.push({ url, options });
     const next = bodies.length > 1 ? bodies.shift() : bodies[0];
     if (next instanceof Error) throw next;
-    if (typeof next === 'number') return new Response('no', { status: next });
+    if (typeof next === 'number') return new Response(JSON.stringify({ keys: [jwkFor('k1')] }), { status: next });
     return new Response(typeof next === 'string' ? next : JSON.stringify(next), { status: 200 });
   };
   return { fetchImpl, calls };
@@ -43,6 +43,7 @@ describe('cloudflareAccessConfig: deploy settings fail closed', () => {
     [{}, 'team_domain_missing_or_invalid'],
     [{ RO_CF_ACCESS_TEAM_DOMAIN: 'evil.example.com', RO_CF_ACCESS_AUD: AUD }, 'team_domain_missing_or_invalid'],
     [{ RO_CF_ACCESS_TEAM_DOMAIN: `x.${TEAM}.evil.com`, RO_CF_ACCESS_AUD: AUD }, 'team_domain_missing_or_invalid'],
+    [{ RO_CF_ACCESS_TEAM_DOMAIN: `${TEAM}.evil.com`, RO_CF_ACCESS_AUD: AUD }, 'team_domain_missing_or_invalid'],
     [{ RO_CF_ACCESS_TEAM_DOMAIN: TEAM }, 'aud_missing_or_invalid'],
     [{ RO_CF_ACCESS_TEAM_DOMAIN: TEAM, RO_CF_ACCESS_AUD: 'short' }, 'aud_missing_or_invalid'],
     [{ RO_CF_ACCESS_TEAM_DOMAIN: TEAM, RO_CF_ACCESS_AUD: `${AUD},zz` }, 'aud_missing_or_invalid'],
@@ -130,10 +131,10 @@ describe('createAccessKeyCache: bounded, single-flight, fail closed', () => {
     expect(await cache.key('k1')).toBe(null);
   });
   it.each([
-    ['HTTP error', 500],
+    ['HTTP error even with a key set in the body', 500],
     ['body over the size limit', JSON.stringify({ keys: [jwkFor('k1')], pad: 'x'.repeat(70_000) })],
     ['not JSON keys', { nope: [] }],
-    ['no usable key', { keys: [{ kty: 'EC', kid: 'k1' }, jwkFor('k1', { alg: 'RS512' }), jwkFor('k1', { use: 'enc' }),
+    ['no usable key', { keys: [jwkFor('k1', { kty: 'EC' }), jwkFor('k1', { alg: 'RS512' }), jwkFor('k1', { use: 'enc' }),
       jwkFor(''), jwkFor('x'.repeat(129)), { kty: 'RSA', kid: 'k1', e: 'AQAB' }] }],
   ])('%s: refused', async (_name, body) => {
     const { fetchImpl } = fakeFetch([body]);
@@ -167,6 +168,7 @@ describe('createAccessJwtVerifier', () => {
   it.each([
     ['not a string', 42, 'malformed'],
     ['too long', 'a'.repeat(8_193), 'malformed'],
+    ['well-formed but over 8 KB', jwt({ iss: `https://${TEAM}`, aud: AUD, exp: 2e9, pad: 'p'.repeat(8_200) }), 'malformed'],
     ['two parts', 'a.b', 'malformed'],
     ['non base64url part', 'a.b.c=', 'malformed'],
     ['header not JSON', `${Buffer.from('x').toString('base64url')}.${b64({})}.sig`, 'malformed'],

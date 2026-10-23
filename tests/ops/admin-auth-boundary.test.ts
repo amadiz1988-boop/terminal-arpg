@@ -185,6 +185,13 @@ describe('admin boundary: Host never grants; local token or verified Access JWT 
     }
   });
 
+  it('an unauthenticated admin request is refused for its identity first, even when it is also cross-site', async () => {
+    for (const headers of [{ host: ADMIN, origin: 'https://evil.example' }, local({ origin: 'https://evil.example' })]) {
+      const { status, body } = await call('POST', '/api/admin/support-sessions', headers);
+      expect([status, JSON.parse(body).error]).toEqual([403, 'admin_auth_required']);
+    }
+  });
+
   it('db-query-counts: direct loopback only, and the local token decides', async () => {
     const path = '/api/internal/db-query-counts';
     expect((await call('GET', path, local())).status).toBe(403);
