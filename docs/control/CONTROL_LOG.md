@@ -1,3 +1,11 @@
+## 2026-10-23 16:12:30 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #109 @ ab9bfc8cb9bba2329264a1d8508f979eade5cbde
+
+M0a-3：pa-move 骨架／linkage、呼叫多重集合、符號比較；verify 降輔助
+
+本機 CI（乾淨 worktree：origin/main f09ebe4b + 鎖定 head 合併結果）：綠，2335 秒，log E:\codex-task-data\g211-merge-gate\runs\logs\ghost-island-rathena-pr109-ab9bfc8-20261023-161233
+
+測試改動：1 個既有測試檔，中控逐行核准。理由：中控 10/23 D31：test-pa-arch.py relocation／多重集合（授權）（diff E:\codex-task-data\g211-tools\merge-log\pr109-test-changes.diff）
+
 ## 2026-10-23 15:53:26 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #108 MERGED → f09ebe4b433f0eb18dc6cb6f8aa5b1b3192f1b9d
 
 head f7839e1386aa14d888797449a8b47da5aa9ca2e4（--match-head-commit）。
