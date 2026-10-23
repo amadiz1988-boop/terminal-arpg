@@ -63,6 +63,17 @@ test('disabled SERVER_AGENT fixture_unload endpoint is safe to backup and restor
   await assert.doesNotReject(runCharacterBackup({ ...f.options, action: 'restore', expectedSha256: result.sha256, preimage: join(f.dir, 'preimage.json') }));
 }));
 
+test('restored PA revision exceeds both saved and current revisions exactly', async () => setup(async f => {
+  addColumn(f, 'persistent_agent_state', 'revision', '9007199254740993');
+  const result = await runCharacterBackup({ ...f.options, action: 'backup' });
+  f.sql.exec("UPDATE persistent_agent_state SET revision='9007199254740999' WHERE char_id='101'");
+  const restored = await runCharacterBackup({ ...f.options, action: 'restore', expectedSha256: result.sha256, preimage: join(f.dir, 'preimage.json') });
+  assert.equal(f.all('persistent_agent_state')[0].revision, '9007199254741000');
+  await runCharacterBackup({ ...f.options, action: 'restore', file: restored.preimage, expectedSha256: restored.preimageSha256, preimage: join(f.dir, 'second-preimage.json') });
+  assert.equal(f.all('persistent_agent_state')[0].revision, '9007199254741001');
+  assert.equal(f.all('persistent_agent_state')[1].revision, '9007199254740993');
+}));
+
 // Per-test cleanup, no runtime or network database.
 async function setup(fn) {
   const dir = await mkdtemp(join(tmpdir(), 'character-backup-'));
