@@ -14,6 +14,24 @@ test('unregistered dest_char_id table fails closed instead of disappearing', asy
   assert.equal(f.queries.some(q => q.sql.startsWith('DELETE')), false);
 }));
 
+function addColumn(f, name, key, value = '0') {
+  f.sql.exec(`ALTER TABLE \`${name}\` ADD \`${key}\` TEXT DEFAULT '${value}'`);
+  f.catalog.tables.find(t => t.name === name).columns.push({ name: key, type: 'text', extra: '', nullable: 'YES' });
+}
+function index(f, name, key) {
+  f.sql.exec(`CREATE INDEX \`review_${name}_${key}\` ON \`${name}\` (\`${key}\`)`);
+  f.catalog.tables.find(t => t.name === name).indexes.push([key]);
+}
+
+test('saved unique_id in another character inventory refuses restore', async () => setup(async f => {
+  addColumn(f, 'inventory', 'unique_id');
+  f.sql.exec("UPDATE inventory SET unique_id='777' WHERE char_id='101'");
+  const result = await runCharacterBackup({ ...f.options, action: 'backup' });
+  f.sql.exec("UPDATE inventory SET unique_id='0' WHERE char_id='101'; UPDATE inventory SET unique_id='777' WHERE char_id='102'");
+  await assert.rejects(runCharacterBackup({ ...f.options, action: 'restore', expectedSha256: result.sha256, preimage: join(f.dir, 'preimage.json') }), /VALUE_MOVED_OUTSIDE_SCOPE/);
+  assert.equal(f.queries.some(q => q.sql.startsWith('DELETE')), false);
+}));
+
 // Per-test cleanup, no runtime or network database.
 async function setup(fn) {
   const dir = await mkdtemp(join(tmpdir(), 'character-backup-'));
