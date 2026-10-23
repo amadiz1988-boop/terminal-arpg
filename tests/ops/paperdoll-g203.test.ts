@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
+import { dashboardAssetUrl } from '../../scripts/lib/dashboard-asset-version-test.mjs';
 
 // G8L-203: equipment-window paper doll (job body, integer fit) and pet display setting.
 const dashboard = new URL('../../ops/ro-stack/dashboard/', import.meta.url);
@@ -74,7 +75,8 @@ describe('G8L-203 paper doll job body', () => {
     expect(extractFunction(app, 'setCharacterHeader')).toContain(
       'if (window.RoPaperdollFit?.jobChanged(characterShowcase.character, c, derived)) setEquipment(c, characterShowcase.equipment, derived);',
     );
-    expect(read('index.html')).toContain('<script src="/paperdoll-fit.js?v=g203-v6" defer></script>');
+    // G8L-211 controller D31: the cache key follows the actual asset bytes.
+    expect(read('index.html')).toContain(`<script src="${dashboardAssetUrl('paperdoll-fit.js')}" defer></script>`);
   });
 
   it('a missing optional sheet does not block the body+hair rig', () => {
