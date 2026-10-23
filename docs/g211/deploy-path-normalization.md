@@ -63,7 +63,7 @@ G8L-211；2026-10-24 r2 裁定：結尾點／空白接受，先正規化，再�
 
 PS 在每個測試自己的 disposable 工具副本變異；Node 用 registerHooks 記憶體變異。不得寫 checkout 產品檔。每項必須確認已載入、AssertionError、exit 1，語法／載入／timeout 不算殺死。
 
-涵蓋：namespace、無磁碟、reparse、候選子目錄、候選 equality、item scope、target containment 單獨拿掉、target 改回原字串重算、禁止元件、副檔名、既存備份、rollback target、backend 首層與遞迴 import 邊界、fixture 內部掃描／根外／正式重疊／pair、dependency pair。每道 source 守門分開拿掉，不用刪整個複合條件冒充子條件都測過。
+涵蓋：namespace、無磁碟、reparse、候選子目錄、候選 equality、item scope、target containment 單獨拿掉、target 改回原字串重算、禁止元件、副檔名、既存備份、rollback target、backend 首層與遞迴 import 邊界、fixture 內部掃描／根外／正式重疊／pair、dependency pair。共 19 個變異；deploy 的複合 scope 條件另有獨立 target-containment 變異。dependency adapter 的 overlap 變異是整個拒絕動作移除，不宣稱其 equality／雙向 containment 子條件皆被單獨變異；既有 tree 完整性等非本輪路徑守門不在這 19 項涵蓋聲明內。
 
 ## 原廠／業界對照
 
