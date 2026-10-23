@@ -51,6 +51,14 @@ test('scheduled notify retains every frozen file and names every added file exac
     'scripts/test-ci-notify-scheduling.mjs',
     'scripts/test-g211-game-cli.mjs',
     'scripts/test-g211-game-cli-mutations.mjs',
+    'scripts/test-character-backup.mjs',
+    'scripts/test-character-backup-adapter.mjs',
+    'scripts/test-character-backup-cli.mjs',
+    'scripts/test-character-backup-mutations.mjs',
+    'scripts/test-local-admin-player-session.mjs',
+    'scripts/test-admin-game-cli.mjs',
+    'scripts/test-admin-game-cli-mutations.mjs',
+    'scripts/test-g211-cli-shutdown.mjs',
   ]);
   const serial = stages.filter(args => args.includes('--test-concurrency=1'));
   const parallel = stages.filter(args => args.includes('--test-concurrency=2'));
