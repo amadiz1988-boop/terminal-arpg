@@ -462,29 +462,16 @@ const monsterSoundProfiles = Object.freeze({
   },
 });
 const travelCueKeys = new Set(['readyPortal', 'portal', 'warp', 'flyWing']);
-const uiSoundKeys = new Set([
-  'uiConfirm', 'uiCancel', 'uiOriginalButton', 'uiOriginalCancel',
-  'uiOpen', 'uiClose', ...travelCueKeys,
-]);
-const combatAudio = Object.fromEntries(
-  Object.entries(combatSounds).map(([key, source]) => [
-    key,
-    Array.from({ length: 4 }, () => {
-      const audio = new Audio(source);
-      audio.preload = uiSoundKeys.has(key) ? 'auto' : 'none';
-      audio.setAttribute('playsinline', '');
-      if (uiSoundKeys.has(key)) audio.load();
-      return audio;
-    }),
-  ]),
-);
-const combatAudioCursor = Object.fromEntries(
-  Object.keys(combatSounds).map((key) => [key, 0]),
-);
+const combatAudio = Object.fromEntries(Object.keys(combatSounds).map(key => [
+  key, Array.from({ length: 4 }, () => {
+    const audio = Object.assign(new Audio(), {preload: 'none'});
+    audio.setAttribute('playsinline', '');
+    return audio;
+  }),
+]));
+const combatAudioCursor = Object.fromEntries(Object.keys(combatSounds).map(key => [key, 0]));
 let combatAudioContext = null;
-const combatAudioBuffers = new Map();
-const combatAudioBufferLoads = new Map();
-const travelCueSessions = new Map();
+const combatAudioBuffers = new Map(), combatAudioBufferLoads = new Map(), combatAudioAssetLoads = new Map(), travelCueSessions = new Map();
 function createWebViewerId() {
   try {
     return crypto.randomUUID
@@ -2663,9 +2650,7 @@ function rotateShowcase(step) {
 
 async function loadCharacterShowcase({ preload = true } = {}) {
   if (!characterShowcase.loading && !characterShowcase.manifest) {
-    characterShowcase.loading = readClassicAsset('/ro/client/showcase/manifest.json', {
-      cache: 'no-store',
-    })
+    characterShowcase.loading = readClassicAsset('/ro/client/showcase/manifest.json')
       .then((manifest) => {
         characterShowcase.manifest = manifest;
         return manifest;
@@ -3547,18 +3532,35 @@ $('#damagePreviewResizeHandle').addEventListener('keydown', (event) => {
   });
 });
 function prepareCombatAudio(key) {
-  if (!combatAudioContext || !combatSounds[key] || combatAudioBuffers.has(key))
-    return Promise.resolve();
-  if (combatAudioBufferLoads.has(key)) return combatAudioBufferLoads.get(key);
-  const context = combatAudioContext;
-  const loading = readClassicAsset(combatSounds[key], { cache: 'force-cache',
-    decode: async response => context.decodeAudioData(await response.arrayBuffer()),
-  })
-    .then((buffer) => combatAudioBuffers.set(key, buffer))
-    .catch((error) => console.warn('戰鬥音效解碼失敗，改用媒體播放', error))
-    .finally(() => combatAudioBufferLoads.delete(key));
-  combatAudioBufferLoads.set(key, loading);
-  return loading;
+  const source = combatSounds[key];
+  if (!source) return Promise.resolve();
+  if (!combatAudioAssetLoads.has(source)) {
+    const loading = readClassicAsset(source, { cache: 'default', decode: 'blob' })
+      .then(blob => ({blob, url: null}))
+      .catch(error => { combatAudioAssetLoads.delete(source); throw error; });
+    combatAudioAssetLoads.set(source, loading);
+  }
+  return combatAudioAssetLoads.get(source).then(async asset => {
+    const context = combatAudioContext;
+    if (context && !combatAudioBuffers.has(key)) {
+      if (!combatAudioBufferLoads.has(key)) {
+        const loading = asset.blob.arrayBuffer().then(bytes => context.decodeAudioData(bytes))
+          .then(buffer => combatAudioBuffers.set(key, buffer))
+          .catch(error => console.warn('戰鬥音效解碼失敗，改用媒體播放', error))
+          .finally(() => combatAudioBufferLoads.delete(key));
+        combatAudioBufferLoads.set(key, loading);
+      }
+      await combatAudioBufferLoads.get(key);
+    }
+    return asset;
+  });
+}
+function mediaCombatAudio(key, asset, index) {
+  const audio = combatAudio[key]?.[index];
+  if (!audio || !asset) return null;
+  asset.url ||= URL.createObjectURL(asset.blob);
+  if (audio.src !== asset.url) audio.src = asset.url;
+  return audio;
 }
 function unlockAudio(fromUserGesture = false) {
   if (!worldMapTravelPresentation?.isTransitionActive() &&
@@ -3572,7 +3574,6 @@ function unlockAudio(fromUserGesture = false) {
     combatAudioContext ||= new AudioContextClass();
     if (combatAudioContext.state === 'suspended')
       void combatAudioContext.resume().catch(() => {});
-    for (const key of uiSoundKeys) void prepareCombatAudio(key);
   }
 }
 const userMapMusic = Object.freeze({
@@ -3678,7 +3679,7 @@ function playTravelCue(key, { loop = false } = {}) {
       settle('cancelled');
     };
     travelCueSessions.set(key, session);
-    void prepareCombatAudio(key).then(() => {
+    void prepareCombatAudio(key).then((asset) => {
       if (session.settled) return;
       const buffer = combatAudioBuffers.get(key);
       if (combatAudioContext?.state === 'running' && buffer) {
@@ -3695,7 +3696,7 @@ function playTravelCue(key, { loop = false } = {}) {
           loop, volume: audible() ? volume() : 0 });
         return;
       }
-      session.audio = combatAudio[key]?.at(-1);
+      session.audio = mediaCombatAudio(key, asset, combatAudio[key]?.length - 1);
       if (!session.audio) throw new Error(`音效不存在：${key}`);
       session.audio.pause();
       session.audio.currentTime = 0;
@@ -3724,14 +3725,13 @@ function playCombatSound(
     audioPrefs.soundVolume <= 0
   )
     return;
-  const start = () => {
+  const start = () => prepareCombatAudio(key).then(asset => {
+    if (!audioPrefs.soundEnabled || audioPrefs.muted || audioPrefs.soundVolume <= 0) return;
     const volume = Math.max(
         0,
         Math.min(1, (audioPrefs.soundVolume / 100) * gainScale * masterGain()),
       ),
       buffer = combatAudioBuffers.get(key);
-    if (combatAudioContext?.state === 'running' && !buffer)
-      void prepareCombatAudio(key);
     if (
       combatAudioContext &&
       combatAudioContext.state === 'running' &&
@@ -3758,7 +3758,7 @@ function playCombatSound(
     if (!pool?.length) return;
     const available = travelCueKeys.has(key) ? pool.length - 1 : pool.length,
       cursor = combatAudioCursor[key]++ % available,
-      sound = pool[cursor];
+      sound = mediaCombatAudio(key, asset, cursor);
     sound.currentTime = 0;
     sound.muted = false;
     sound.volume = volume;
@@ -3785,9 +3785,9 @@ function playCombatSound(
         });
         console.warn('戰鬥音效播放失敗', key, error);
       });
-  };
+  }).catch(error => console.warn('戰鬥音效讀取失敗', key, error));
   if (delay > 0) setTimeout(start, delay);
-  else start();
+  else return start();
 }
 let accountAudioReadSerial = 0, audioPreferencesVersion = 0;
 function persistAudio() {
@@ -3890,7 +3890,7 @@ function mapDisplayLabel(mapId, englishName) {
 let mapInfoPrefetch = null;
 function prefetchMapInfo() {
   if (mapInfoData?.maps || mapInfoPrefetch) return mapInfoPrefetch;
-  mapInfoPrefetch = readClassicAsset('/ro/data/map-info.json', { cache: 'no-store' })
+  mapInfoPrefetch = readClassicAsset('/ro/data/map-info.json')
     .then((data) => {
       if (data?.maps) mapInfoData = data;
       return data;
@@ -6177,9 +6177,9 @@ function renderSkillTree(character, derived) {
 async function loadSkillTrees() {
   if (!skillTreeData || !skillTreeLayouts || !skillUiAssets) {
     [skillTreeData, skillTreeLayouts, skillUiAssets] = await Promise.all([
-      readClassicAsset('/ro/data/skill-trees.json', { cache: 'no-store' }),
-      readClassicAsset('/skill-tree-layouts.json', { cache: 'no-store' }),
-      readClassicAsset('/skill-ui-assets.json', { cache: 'no-store' }),
+      readClassicAsset('/ro/data/skill-trees.json'),
+      readClassicAsset('/skill-tree-layouts.json'),
+      readClassicAsset('/skill-ui-assets.json'),
     ]);
     lastSkillTreeSignature = '';
   }
@@ -6727,7 +6727,7 @@ async function loadMapInfo(mapId = currentMapInfoId()) {
     view.classList.contains('active') === active && targetMap === currentMapInfoId();
   try {
   if (!mapInfoData) {
-    const data = await readClassicAsset('/ro/data/map-info.json', {cache: 'no-store'});
+    const data = await readClassicAsset('/ro/data/map-info.json');
     mapInfoData ??= data;
   }
   if (!current()) return;

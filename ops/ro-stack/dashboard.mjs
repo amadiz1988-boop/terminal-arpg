@@ -24,6 +24,7 @@ import {createServiceEntryAdmission, ENTRY_COOLDOWN_MS} from './service-entry-ad
 import {passwordLoginEnabledFrom, passwordAccountRejection, codedErrorBody} from './password-account-gate.mjs';
 import {serveServiceEntryMedia} from './dashboard/service-entry-media-http.mjs';
 import {serveStaticContent} from './dashboard/static-content.mjs';
+import {compressReadonly} from './http-compression.mjs';
 import {petRouteDisabled, petPreferenceRequest, petsDisabledBody} from './pet-feature.mjs';
 import {productionItemDropFile} from './production-item-drop-files.mjs';
 import {validFld2, parseRathenaMapCache} from './dashboard/map-field-format.mjs';
@@ -541,7 +542,7 @@ const webPresenceMetrics = {
 };
 const securityHeaders = Object.freeze({
   'content-security-policy':
-    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
   'cross-origin-resource-policy': 'same-origin',
   'permissions-policy': 'camera=(), microphone=(self), geolocation=()',
   'referrer-policy': 'no-referrer',
@@ -12234,9 +12235,11 @@ async function handleDashboardRequest(request, response) {
 }
 
 const dashboardServer = createServer((request, response) =>
-  runWithHandlerNativeWaitContext({ mode: 'production' }, () => runWithWebLatencyTrace(request, response, () =>
-    commandGate.request(request, response, requestBody, json, () => handleDashboardRequest(request, response)),
-  )),
+  compressReadonly(request, response, () =>
+    runWithHandlerNativeWaitContext({ mode: 'production' }, () => runWithWebLatencyTrace(request, response, () =>
+      commandGate.request(request, response, requestBody, json, () => handleDashboardRequest(request, response)),
+    )),
+  ),
 );
 let dashboardShuttingDown = false;
 async function shutdownDashboard() {

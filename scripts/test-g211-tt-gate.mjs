@@ -161,6 +161,7 @@ test('GATE_ORDER: actual dashboard entry rejects before OAuth, account resolutio
   const context = { URL, performance, commandGate: door, runWithHandlerNativeWaitContext, requestBody: async () => ({}),
     json: (_response, status, body) => ({ status, body }),
     runWithWebLatencyTrace: (_request, _response, run) => run(),
+    compressReadonly: (_request, _response, run) => run(),
     createServer: handler => ({ listen() {}, handler }),
     handleDashboardRequest: () => calls.push('handler') };
   assert.equal(context.runWithHandlerNativeWaitContext, runWithHandlerNativeWaitContext, 'entry fixture uses the real Native wait scope');

@@ -35,6 +35,7 @@ test('scheduled notify retains every frozen file and names every added file exac
     'scripts/test-dashboard-asset-versions.mjs',
     'scripts/test-dashboard-module-versions.mjs',
     'scripts/test-dashboard-module-csp.mjs',
+    'scripts/test-web-readonly-performance.mjs',
     'scripts/test-w2-f-admin-result-identity.mjs',
     'scripts/test-w2-f-social-lifecycle.mjs',
     'scripts/test-w2-f-notify-runner.mjs',
