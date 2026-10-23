@@ -193,6 +193,27 @@ test('W3a client: gone keeps r; the RELEASED delta applies (still offline); a ga
   assert.equal(reconnects, 0);
 });
 
+function assertColdLoading(a) {
+  assert.equal(a.status(), '');
+  assert.deepEqual(a.statuses, [], 'the stream does not write a three-state title');
+  // Drive the real presentation separately; leave the stream/transport fixture unchanged.
+  const nodes = new Map();
+  const query = key => { if (!nodes.has(key)) nodes.set(key, { textContent: '', disabled: false }); return nodes.get(key); };
+  const c = vm.createContext({ StateDelta: D, stateDeltaClient: a.c.stateDeltaClient, lastState: a.c.lastState,
+    stateStreamSession: a.c.stateStreamSession, document: { title: '' }, $: query,
+    taskInProgress: () => false, farmTargetBlockedMessage: value => value });
+  load(c, 'const afkStatusSupplyPhases', '// G8L-211: supply is a fixed part');
+  load(c, 'function syncAutomationControls(', 'function applyAutomationController(');
+  vm.runInContext('renderAfkStatus(lastState); syncAutomationControls(lastState)', c);
+  assert.equal(c.document.title, '');
+  assert.equal(query('#status').textContent, '');
+  assert.equal(query('#status').hidden, true);
+  assert.equal(query('#automationNotice').textContent, '正在讀取角色即時狀態');
+  assert.equal(query('#start').disabled, true);
+  assert.equal(query('#stop').disabled, true);
+  assert.deepEqual(a.extraText().filter(selector => !selector.startsWith('#connectionLock')), [], 'no new player-visible status text');
+}
+
 test('W3a page: opening a character that is not resident shows waiting, never locks, never reconnects, never returns to login', async () => {
   const h = hubRig({ nonResident: [7] }), a = appRig();
   try {
@@ -203,9 +224,7 @@ test('W3a page: opening a character that is not resident shows waiting, never lo
     a.pump(r);
     assert.equal(a.locked(), false, 'no connection lock');
     assert.equal(first.closed, undefined, 'the stream is kept open');
-    assert.equal(a.status(), '待機中', 'gone shows one of the three AFK statuses');
-    assert.ok(a.statuses.length > 0 && a.statuses.every((x) => x === '待機中'), 'only 待機中 is written');
-    assert.deepEqual(a.extraText(), [], 'no new player-visible status text');
+    assertColdLoading(a);
     a.time.tick(120_000);
     assert.equal(a.streams.length, 1, 'no resubscribe and no timed reopen');
     assert.deepEqual(a.pages, [], 'no return to the login page');
@@ -297,9 +316,12 @@ for (const scenario of ['nonResident', 'logout'])
       assert.equal(replay[0].data.epoch + ':' + replay[0].data.seq, lastId, 'with the id the page already has');
       a.pump(r2);
       assert.equal(a.locked(), false, 'the transport is back: the lock lifts');
-      assert.equal(a.status(), '待機中');
-      // The lock overlay's own countdown is the existing connection notice (not a character status).
-      assert.deepEqual(a.extraText().filter((selector) => !selector.startsWith('#connectionLock')), [], 'no new player-visible status text');
+      if (scenario === 'nonResident') assertColdLoading(a);
+      else {
+        assert.equal(a.status(), '待機中');
+        // The lock overlay's own countdown is the existing connection notice (not a character status).
+        assert.deepEqual(a.extraText().filter((selector) => !selector.startsWith('#connectionLock')), [], 'no new player-visible status text');
+      }
       a.time.tick(31_000);
       assert.deepEqual(a.pages, [], 'no return to the login page');
       assert.equal(a.locked(), false);
@@ -385,7 +407,8 @@ async function hubDownPage(scenario) {
   vm.runInContext('openStateStream()', a.c);
   await attach();
   if (scenario === 'logout') { h.hub.unload(7); await settle(); pumpAll(); }
-  assert.equal(a.status(), '待機中');
+  if (scenario === 'nonResident') assertColdLoading(a);
+  else assert.equal(a.status(), '待機中');
   assert.equal(a.locked(), false);
   h.transport.disconnect();
   skew = 200_000;
@@ -433,9 +456,12 @@ for (const [scenario, after] of [['nonResident', 'gone'], ['logout', 'gone'], ['
       await settle();
       pumpAll();
       assert.equal(a.locked(), false, 'Native answered the re-SUB: the lock lifts');
-      if (after === 'gone') assert.equal(a.status(), '待機中');
-      else assert.equal(a.c.lastState.derived.runtimePhase, 'AUTO_FARM');
-      assert.deepEqual(a.extraText().filter((selector) => !selector.startsWith('#connectionLock')), [], 'no new player-visible status text');
+      if (after === 'gone' && scenario === 'nonResident') assertColdLoading(a);
+      else {
+        if (after === 'gone') assert.equal(a.status(), '待機中');
+        else assert.equal(a.c.lastState.derived.runtimePhase, 'AUTO_FARM');
+        assert.deepEqual(a.extraText().filter((selector) => !selector.startsWith('#connectionLock')), [], 'no new player-visible status text');
+      }
       await sleep(70);
       pumpAll();
       await advance(31_000);
