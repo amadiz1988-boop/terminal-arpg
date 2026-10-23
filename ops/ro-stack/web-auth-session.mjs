@@ -1,4 +1,6 @@
 import { ACTIVE_ACCOUNT_SQL } from './web-auth-throttle.mjs';
+import {directLoopbackRequest} from './dashboard-query-monitor.mjs';
+import {LOCAL_ADMIN_CLI} from './local-admin-player-session.mjs';
 import {
   SUPPORT_SESSION_CREATED_FROM,
   SUPPORT_SESSION_MODE,
@@ -19,6 +21,7 @@ export function createWebAuthSession(deps) {
     const hash = deps.tokenHash(token), cached = deps.sessionCache.get(hash);
     if (!cached) return null;
     if (cached.expiresAt <= clock()) { invalidate(hash); return null; }
+    if (cached.account?.supportCreatedFrom === LOCAL_ADMIN_CLI && !directLoopbackRequest(request)) return null;
     if (cached.account?.supportSessionId)
       await deps.recordSupportUsed(deps.supportContextFromAccount(cached.account), request);
     return cached.account;
@@ -48,6 +51,7 @@ export function createWebAuthSession(deps) {
     const expiresAt = Number(row[8]);
     const supportSessionId = row[13] && row[13] !== 'NULL' ? row[13] : null;
     const supportRevokedAt = row[20] && row[20] !== 'NULL' ? Number(row[20]) : null;
+    if (supportSessionId && row[18] === LOCAL_ADMIN_CLI && !directLoopbackRequest(request)) return null;
     if (supportRevokedAt || expiresAt <= now) {
       if (supportSessionId && !supportRevokedAt && expiresAt <= now) {
         const expired = {
