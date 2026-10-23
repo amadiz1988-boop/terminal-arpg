@@ -27,8 +27,8 @@ const stranger = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const jwk = { ...signer.publicKey.export({ format: 'jwk' }), kid: KID, alg: 'RS256', use: 'sig' };
 
 const b64 = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
-function jwt(claims: Record<string, unknown>, key: KeyObject = signer.privateKey) {
-  const head = `${b64({ alg: 'RS256', kid: KID, typ: 'JWT' })}.${b64(claims)}`;
+function jwt(claims: Record<string, unknown>, key: KeyObject = signer.privateKey, alg = 'RS256') {
+  const head = `${b64({ alg, kid: KID, typ: 'JWT' })}.${b64(claims)}`;
   return `${head}.${sign('RSA-SHA256', Buffer.from(head), key).toString('base64url')}`;
 }
 const now = () => Math.floor(Date.now() / 1000);
@@ -146,6 +146,9 @@ const CASES: Array<[string, () => Record<string, string>, Who]> = [
   ['JWT iss 不符', () => ({ ...EDGE, 'cf-access-jwt-assertion': jwt({ ...goodClaims(), iss: 'https://other.cloudflareaccess.com' }) }), null],
   ['JWT 過期', () => ({ ...EDGE, 'cf-access-jwt-assertion': jwt({ ...goodClaims(), exp: now() - 120 }) }), null],
   ['JWT 亂碼', () => ({ ...EDGE, 'cf-access-jwt-assertion': 'a.b.c' }), null],
+  // RFC 8725 §3.1: only the expected algorithm is accepted, whatever the header claims.
+  ['JWT 宣告 alg 非 RS256', () => ({ ...EDGE, 'cf-access-jwt-assertion': jwt(goodClaims(), signer.privateKey, 'HS256') }), null],
+  ['JWT nbf 在未來', () => ({ ...EDGE, 'cf-access-jwt-assertion': jwt({ ...goodClaims(), nbf: now() + 600 }) }), null],
   ['JWT 正確（cloudflared 進來）', () => ({ ...EDGE, 'cf-access-jwt-assertion': jwt(goodClaims()) }), 'edge'],
   // Wrong-token rows last: each failure counts toward the local lockout (10 per 5 min).
   ['本機錯 token', () => local({ 'x-ro-local-admin-token': 'wrong-token' }), null],
@@ -164,6 +167,33 @@ describe('admin boundary: Host never grants; local token or verified Access JWT 
     });
   }
 
+  // Test-fixture routes keep their stricter policy on top of the same identity: the local
+  // token also needs a localhost Host, and M1 acceptance takes the local token only. With
+  // fixtures switched off (no RO_TEST_FIXTURE_COMMANDS_ENABLED) a passed gate answers 503.
+  it('fixture routes read the same identity: local token + localhost Host or verified JWT; M1 local only', async () => {
+    const id = '00000000-0000-4000-8000-000000000000';
+    const rows: Array<[string, Record<string, string>, number, number]> = [
+      ['本機正確 token', local({ 'x-ro-local-admin-token': TOKEN }), 503, 503],
+      ['直連＋正確 token，Host 寫 admin', { host: ADMIN, 'x-ro-local-admin-token': TOKEN }, 403, 403],
+      ['JWT 正確', { ...EDGE, 'cf-access-jwt-assertion': jwt(goodClaims()) }, 503, 403],
+      ['JWT 簽章是別把金鑰', { ...EDGE, 'cf-access-jwt-assertion': jwt(goodClaims(), stranger.privateKey) }, 403, 403],
+      ['Host 偽造', { host: ADMIN }, 403, 403],
+    ];
+    for (const [name, headers, generic, m1] of rows) {
+      expect((await call('GET', `/api/admin/test-fixture/command/${id}`, headers)).status, `${name} GENERIC`).toBe(generic);
+      expect((await call('GET', `/api/admin/test-fixture/m1-acceptance/${id}`, headers)).status, `${name} M1`).toBe(m1);
+    }
+  });
+
+  it('db-query-counts: direct loopback only, and the local token decides', async () => {
+    const path = '/api/internal/db-query-counts';
+    expect((await call('GET', path, local())).status).toBe(403);
+    expect((await call('GET', path, local({ 'x-ro-local-admin-token': TOKEN }))).status).toBe(200);
+    expect((await call('GET', path, { host: ADMIN, 'x-ro-local-admin-token': TOKEN })).status).toBe(200);
+    expect((await call('GET', path, local({ 'x-ro-local-admin-token': TOKEN, 'cf-ray': 'x' }))).status).toBe(404);
+    expect((await call('GET', path, { host: ADMIN })).status).toBe(403);
+  });
+
   it('one wrong-token request counts one failure toward the local lockout', async () => {
     // 10 failures per 5 minutes lock the client. The wrong-token row above sent one request
     // per route (6); three more make 9 (still open), the tenth locks the correct token out.
@@ -174,5 +204,7 @@ describe('admin boundary: Host never grants; local token or verified Access JWT 
     expect((await call('GET', '/api/admin/characters', wrong)).status).toBe(403);
     expect((await call('GET', '/api/admin/characters', local({ 'x-ro-local-admin-token': TOKEN }))).status,
       'ten failures: locked').toBe(429);
+    expect((await call('GET', '/api/admin/characters', { host: ADMIN, 'x-ro-local-admin-token': TOKEN })).status,
+      'a Host naming the admin surface does not skip the lockout').toBe(429);
   });
 });
