@@ -64,6 +64,24 @@ assert.equal(starts(uncertain).length, 0, 'uncertain admission never auto-resend
 const source = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
 assert.doesNotMatch(source, /async function (?:reconcilePersistedRelocations|reconcileDeferredFarmRestores|reconcileRelocations)\(/);
 assert.match(source, /farmOperations\.assertCurrent\(\);\s*if \(action === 'start_farm'\) farmOperations\.recordActivation\(charId, commandId\);/);
+// TypeScript parses the real write call: no suspension may intervene between the final fence and SQL invocation.
+const ts = (await import('typescript')).default;
+const ast = ts.createSourceFile('dashboard.mjs', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+const queue = ast.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'queueOwnershipCommand');
+assert.ok(queue?.body, 'actual queueOwnershipCommand must exist');
+const awaits = [], fences = [];
+function visit(node) {
+  if (ts.isAwaitExpression(node)) awaits.push(node);
+  if (ts.isCallExpression(node) && node.expression.getText(ast) === 'farmOperations.assertCurrent') fences.push(node);
+  ts.forEachChild(node, visit);
+}
+visit(queue.body);
+const write = awaits.find(node => ts.isCallExpression(node.expression) && node.expression.expression.getText(ast) === 'sql' && node.expression.arguments[0]?.getText(ast).startsWith('buildAgentCommandInsertSql('));
+assert.ok(write, 'find the real SQL command INSERT');
+const fence = fences.filter(node => node.end < write.pos).at(-1);
+assert.ok(fence, 'the final operation fence precedes INSERT');
+assert.equal(awaits.filter(node => node.pos > fence.end && node.pos < write.pos).length, 0, 'assertCurrent to write invocation has no intervening await');
+assert.ok(source.slice(fence.end, write.pos).includes('commandResultPush.register(charId, commandId, action)'), 'result registration remains inside the synchronous fence/write interval');
 const gate = createFarmOperationLifecycle();
 const policyEntered = deferred(), policyRelease = deferred();
 let inserts = 0;

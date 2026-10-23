@@ -35,14 +35,14 @@ const hook = join(directory, 'hook.mjs');
 writeFileSync(hook, `import {registerHooks} from 'node:module';
 registerHooks({load(url, context, next) { const result = next(url, context); if (url.split('?')[0] !== process.env.MUTATION_URL) return result; const source = String(result.source).replaceAll('\\r\\n', '\\n'), from = process.env.MUTATION_FROM; if (source.split(from).length !== 2) throw new Error('anchor not unique'); return {...result, source: source.replace(from, () => process.env.MUTATION_TO)}; }});\n`);
 function run(mutant) {
-  if (freemem() < 4 * 2 ** 30) throw new Error('STOP: available memory below 6.4 GiB');
+  if (freemem() < 4 * 2 ** 30) throw new Error('STOP: available memory below 4 GiB');
   const env = {...process.env, NODE_OPTIONS: '--max-old-space-size=2048'};
   if (mutant) Object.assign(env, {MUTATION_URL: mutant[1], MUTATION_FROM: mutant[2], MUTATION_TO: mutant[3]});
   const result = spawnSync(process.execPath, ['--max-old-space-size=2048', ...(mutant ? ['--import', pathToFileURL(hook).href] : []), '--test', '--test-concurrency=1', '--test-timeout=10000', 'scripts/test-g211-fix7-auction-get.mjs', 'scripts/test-g211-fix7-auction-bootstrap.mjs'], {cwd: root, env, encoding: 'utf8', timeout: 20000, maxBuffer: 1024 * 1024, windowsHide: true});
   const text = result.stdout + result.stderr;
   if (evidence) writeFileSync(join(evidence, `auction-followup-mutation-${mutant?.[0] ?? 'baseline'}.log`), text);
   if (result.error || result.signal) throw new Error('child infrastructure failure: ' + (result.error?.message ?? result.signal));
-  if (freemem() < 4 * 2 ** 30) throw new Error('STOP: available memory below 6.4 GiB');
+  if (freemem() < 4 * 2 ** 30) throw new Error('STOP: available memory below 4 GiB');
   return {...result, text};
 }
 try {

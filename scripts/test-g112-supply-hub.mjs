@@ -125,6 +125,8 @@ function admission({ stored = null, applied = true, receipt = 'CONFIRMED',
   });
   return { ...api, calls, pending, reads: () => reads, sleeps: () => sleeps };
 }
+// dashboard.mjs ensureIdleFarmSupplyPolicy: confirmed Native revision push, then exactly one
+// read at that revision; stale:1 must now refuse, not retry until it happens to become fresh.
 const missingPolicy = admission();
 const accepted = await missingPolicy.queuePlayerWorldMapTeleport(farmAccount, initial, 'prt_fild10');
 assert.equal(accepted.reason, 'WORLD_MAP_SUPPLY_QUEUED');
@@ -141,7 +143,7 @@ assert.equal(missingPolicy.sleeps(), 0, 'no timed readback loop');
 const configured = admission({ stored: { supplyPolicy: { enabled: true } } });
 await configured.queuePlayerWorldMapTeleport(farmAccount, initial, 'prt_fild10');
 assert.equal(configured.calls[0], 'preflight:664', 'confirmed Native policy is not overwritten');
-for (const options of [{ applied: false }, { receipt: 'QUEUED' }, { busy: true }, { ownershipRevision: 665 }, { stale: 10 }, {pushed: false}]) {
+for (const options of [{ applied: false }, { receipt: 'QUEUED' }, { busy: true }, { ownershipRevision: 665 }, { stale: 1 }, { stale: 10 }, {pushed: false}]) {
   const denied = admission(options);
   await assert.rejects(denied.queuePlayerWorldMapTeleport(farmAccount, initial, 'prt_fild10'));
   assert.equal(denied.calls.some(call => typeof call === 'object'), false, 'denial cannot enqueue teleport/prepare');

@@ -39,7 +39,7 @@ const MUTANTS = [
   ['gacha: rule A1 (receipt outcome is not a class)', 'poc/gacha-v1/gacha-client.mjs', CONSUMER, "const uncertain = !!pending && commandOutcome(command) === 'UNCERTAIN' && command.commandId === pending.body.commandId;", "const r = command?.receipt;\n      const uncertain = !!pending && command?.status === 'ACCEPTED' && r?.outcome === 'UNCERTAIN' && command.commandId === pending.body.commandId;"],
 ];
 const run = (tests, hook = null) => {
-  if (freemem() < 4 * 2 ** 30) throw new Error('STOP: available memory below 6.4 GiB');
+  if (freemem() < 4 * 2 ** 30) throw new Error('STOP: available memory below 4 GiB');
   return spawnSync(process.execPath, ['--max-old-space-size=2048',
     ...(hook ? ['--import=data:text/javascript;base64,' + Buffer.from(hook).toString('base64')] : []),
     '--test', '--test-concurrency=1', '--test-timeout=15000', ...tests],
@@ -48,7 +48,9 @@ const run = (tests, hook = null) => {
 const all = [...new Set(MUTANTS.flatMap(([, , tests]) => tests))];
 const baseline = run(all);
 console.log(`baseline (unmutated) ${baseline.status === 0 ? 'PASS' : 'FAIL'}`);
-if (baseline.status !== 0) { console.log((baseline.stdout ?? '').slice(-3000)); process.exit(1); }
+console.log('CHILD_RESULT', JSON.stringify({status:baseline.status, signal:baseline.signal, error:baseline.error?.message ?? ''}));
+console.log(baseline.stdout ?? '', baseline.stderr ?? '', baseline.error?.message ?? '');
+if (baseline.status !== 0) process.exit(1);
 let survived = 0;
 for (const [name, rel, tests, find, replace] of MUTANTS) {
   const file = dash(rel), text = readFileSync(file, 'utf8');
@@ -65,8 +67,11 @@ for (const [name, rel, tests, find, replace] of MUTANTS) {
   const child = run(tests, hook), output = (child.stdout ?? '') + (child.stderr ?? '');
   const killed = !child.error && !/SyntaxError|ReferenceError|mutation anchor drift|test timed out|testTimeoutFailure|ERR_TEST_TIMEOUT/.test(output)
     && child.status !== 0 && /AssertionError/.test(output);
-  if (!killed) { survived += 1; console.log(output.slice(-2000)); }
+  if (!killed) survived += 1;
   console.log(`${killed ? 'KILLED  ' : 'SURVIVED'} ${name} (${rel}) ← ${tests.join(' ')}`);
+  // Raw node:test output is evidence, not an extra custom quality classifier.
+  console.log('CHILD_RESULT', JSON.stringify({status:child.status, signal:child.signal, error:child.error?.message ?? ''}));
+  console.log(output, child.error?.message ?? '');
 }
 console.log(`mutants ${MUTANTS.length}, survived ${survived}`);
 process.exit(survived ? 1 : 0);

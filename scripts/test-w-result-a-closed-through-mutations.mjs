@@ -10,7 +10,7 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const file = fileURLToPath(new URL('../ops/ro-stack/dashboard/state-delta-commands.js', import.meta.url));
 const appFile = fileURLToPath(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url));
 const tests = ['scripts/test-w-result-a-closed-through.mjs', 'scripts/test-w-result-a-closed-through-edge.mjs',
-  'scripts/test-command-bus-rank.mjs', 'scripts/test-w-result-a-realign.mjs'];
+  'scripts/test-command-bus-rank.mjs', 'scripts/test-w-result-a-realign.mjs', 'scripts/test-w-result-a-abandon-reconnect.mjs'];
 const mutants = [
   ['existing singleton is decorated', '  decorateCommands(root.StateDelta.commands);', ''],
   ['new factory buses are decorated', 'decorateCommands(create(options), options)', 'create(options)'],
@@ -76,6 +76,8 @@ function run(hook = null) {
 console.log('memory', JSON.stringify(memoryGate()));
 const baseline = run();
 console.log(`baseline ${baseline.status === 0 && !baseline.error ? 'PASS' : 'FAIL'}`);
+console.log('CHILD_RESULT', JSON.stringify({status:baseline.status, signal:baseline.signal, error:baseline.error?.message ?? ''}));
+console.log(baseline.stdout ?? '', baseline.stderr ?? '', baseline.error?.message ?? '');
 if (baseline.status !== 0 || baseline.error) {
   console.log(baseline.stdout, baseline.stderr, baseline.error ?? ''); process.exit(1);
 }
@@ -101,7 +103,9 @@ for (const [name, from, to, target = file] of mutants) {
   const dead = !bad && child.status !== 0 && /AssertionError/.test(output);
   if (bad) invalid += 1; else if (dead) killed += 1; else survived += 1;
   console.log(`${bad ? 'INVALID' : dead ? 'KILLED' : 'SURVIVED'} ${name}`);
-  if (!dead) console.log(output.slice(-3000), child.error?.message ?? '');
+  // Preserve the original node:test result, including assertion/infra details; no additional verdict rules.
+  console.log('CHILD_RESULT', JSON.stringify({status:child.status, signal:child.signal, error:child.error?.message ?? ''}));
+  console.log(output, child.error?.message ?? '');
 }
 console.log(`mutants ${mutants.length}, killed ${killed}, survived ${survived}, invalid ${invalid}`);
 process.exit(survived || invalid ? 1 : 0);
