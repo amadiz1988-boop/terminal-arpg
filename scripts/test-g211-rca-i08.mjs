@@ -92,7 +92,11 @@ function uiFixture(post) {
   };
   c.StateDelta = runInNewContext(['state-delta.js', 'state-delta-view.js', 'command-tracking.js', 'state-delta-commands.js'] // index.html order
     .map(file => readFileSync(new URL('../ops/ro-stack/dashboard/' + file, import.meta.url), 'utf8')).join('\n') + '; StateDelta', {setTimeout, clearTimeout, AbortController});
-  const ui = runInNewContext(`let lastState = {running:false, ownership:null};
+  const ui = runInNewContext(`let lastState = {character:{charId:7}, running:false, ownership:null};
+    const stateDeltaClient = StateDelta.createDeltaClient({getState:()=>lastState,
+      apply:partial=>{lastState={...lastState,...partial,character:{...lastState.character,...partial.character},derived:{...lastState.derived,...partial.derived}};},
+      fullState(){}, reconnect(){throw Error('unexpected reconnect');}});
+    stateDeltaClient.handle('full',{v:1,t:'full',cid:7,epoch:'native.idle',seq:1,f:{phase:'IDLE'}});
     ${extract('syncAutomationControls')}; ${extract('applyAutomationController')};
     async ${extract('act')};
     ({sync:syncAutomationControls, apply:applyAutomationController, act, state:()=>lastState})`, c);

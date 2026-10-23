@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve, dirname, relative } from 'node:path';
+import { dashboardAssetUrl, dashboardModuleScriptUrl } from './lib/dashboard-asset-version-test.mjs';
 
 const read = (path) => readFileSync(path, 'utf8');
 const hash = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');
@@ -28,7 +29,7 @@ for (const id of [
   'configEditor', 'discordLoginButton', 'discordRequiredGate',
   'discordRequiredLink', 'discordRequiredMessage',
 ]) check(ids.includes(id), `missing UI control ${id}`);
-check(html.includes('src="/hunt-settings.js?v=hunt-settings-v3"'),
+check(dashboardModuleScriptUrl(html, 'hunt-settings.js') === dashboardAssetUrl('hunt-settings.js'),
   'Hunt Settings V3 character configuration module');
 check(!ids.includes('supplyForm') && !ids.includes('supplyWeight'),
   'superseded Supply fields are unavailable in the Player UI');

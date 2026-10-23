@@ -14,6 +14,7 @@ import { ServiceEntrySession } from '../ops/ro-stack/dashboard/service-entry-ses
 import { serviceEntryMessage } from '../ops/ro-stack/dashboard/service-entry-messages.mjs';
 import { createHubReturn, HUB_RETURN_MESSAGES, HUB_MAP } from '../ops/ro-stack/dashboard/world-tree-return.mjs';
 import { createLiveStatusView } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
+import { dashboardModuleUrl, dashboardModuleScriptUrl } from './lib/dashboard-asset-version-test.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const argIndex = process.argv.indexOf('--native-root');
@@ -72,7 +73,8 @@ assert.ok(!SERVICE_KINDS.includes('GACHA') && !nativeKinds.includes('GACHA'));
 const returnScript = html.match(/<script type="module" src="\/world-tree-return\.mjs(\?v=[^"]+)"><\/script>/);
 assert.ok(returnScript, 'RETURN_SCRIPT_MISSING');
 const gacha = read(dash, 'gacha-shell.mjs');
-assert.ok(gacha.includes(`from './world-tree-return.mjs${returnScript[1]}'`), 'GACHA_RETURN_MODULE_VERSION_MISMATCH');
+assert.equal(dashboardModuleUrl(gacha.match(/from '([^']*world-tree-return\.mjs[^']*)'/)[1], html, '/gacha-shell.mjs'),
+  dashboardModuleScriptUrl(html, 'world-tree-return.mjs'), 'GACHA_RETURN_MODULE_VERSION_MISMATCH');
 assert.ok(/if \(entry\?\.onHub\) \{ location\.assign\('\/poc\/gacha-v1\/live\.html'\); return; \}/.test(gacha));
 assert.ok(/worldTreeReturn\.run\(currentCharId\(\)\)[\s\S]*entry = await readEntry\(\);\s*if \(entry\?\.onHub\)/.test(gacha),
   'GACHA_OPENS_ONLY_AFTER_SERVER_ONHUB');

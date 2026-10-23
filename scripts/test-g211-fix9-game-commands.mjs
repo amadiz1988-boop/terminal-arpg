@@ -30,8 +30,11 @@ function harness(){
   resetRemainingSeconds:()=>0,confirmCharacterReset:async()=>true,renderCharacterResetState(){},applyCharacterResetInfo(){},
   refresh:()=>refreshes.push('full'),taskInProgress:()=>false,beginLatencyInteraction:()=>null,completeLatencyInteraction(){},setAfkStatus(){},afkStatusLabel:()=>'',applyAutomationController(){},syncAutomationControls(){},
  };
- c.globalThis=c;runInNewContext(read('item-optimistic.js'),c);runInNewContext(read('state-delta.js'),c);runInNewContext(read('command-tracking.js'),c);runInNewContext(read('state-delta-commands.js'),c);
+ c.globalThis=c;runInNewContext(read('item-optimistic.js'),c);runInNewContext(read('state-delta.js'),c);runInNewContext(read('state-delta-view.js'),c);runInNewContext(read('command-tracking.js'),c);runInNewContext(read('state-delta-commands.js'),c);
  runInNewContext(`let lastState={character:{charId:7},inventory:[{binId:1,itemId:501,amount:3}],equipment:[],derived:{}};
+ const stateDeltaClient=StateDelta.createDeltaClient({getState:()=>lastState,apply:p=>{lastState={...lastState,...p,character:{...lastState.character,...p.character},derived:{...lastState.derived,...p.derived}};},fullState(){},reconnect(){throw Error('unexpected reconnect');}});
+ stateDeltaClient.handle('full',{v:1,t:'full',cid:7,epoch:'native.idle',seq:1,f:{phase:'IDLE'}});
+ ${between('const afkStatusSupplyPhases','// G8L-211: supply is a fixed part')}
  let appCommandController=null, appCommandCharId=null, appCommandPageHidden=false;
  const statCommandQueue=[];const skillCommandProjections=new Map(),itemCommandObservers=new Map();let statAuthoritativeState=null,statCharacterId=null;
  ${fn('resetAppCommandScope')} ${fn('appCommandScope')}

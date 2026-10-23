@@ -41,11 +41,17 @@ export function defaultProtocolDefinitions(inventory) {
   const stateDeclarations = ['normalizeGameEntryState', 'applyGameEntryLeanState', 'mergeDashboardState',
     'mergeProjectedDerived', 'mergePartialCharacter', 'stateDomainIsFresh', 'mergeDomainRevisions',
     'reportInvalidCharacterStatPayload', 'finiteNumber', 'characterBaseStatKeys', 'liveFieldsByStateDomain',
-    'stateDomainForLiveField', 'characterCommandMeta', 'pushedValueOmitted', 'withoutOmittedFields'];
+    'stateDomainForLiveField', 'characterCommandMeta', 'pushedValueOmitted', 'withoutOmittedFields',
+    'renderAfkStatus', 'setAfkStatus', 'afkStatusLabel', 'afkStatusSupplyPhases', 'afkStatusSupplyStages',
+    'afkStatusLabels', 'writeAfkStatus', 'afkLabelHold'];
+  const requireDashboard = process.getBuiltinModule('node:module').createRequire(import.meta.url);
+  requireDashboard('../../dashboard/state-delta.js');
+  requireDashboard('../../dashboard/state-delta-view.js');
   const stateBindings = () => ({ lastState: { character: { charId: 1 }, derived: { domainRevisions: { inventory: 10 } } },
+    StateDelta: globalThis.StateDelta, stateDeltaClient: null, document: { title: '' },
     sessionStartedAt: 0, sessionEndedAt: null, currentRunning: false,
     lastInvalidCharacterStatSignature: '',
-    noops: ['renderMinimap', 'setCharacterHeader', 'setMusicContext', 'setAfkStatus', 'afkStatusLabel', 'taskInProgress',
+    noops: ['renderMinimap', 'setCharacterHeader', 'setMusicContext', 'taskInProgress',
       'syncAutomationControls', 'setServices'], fixedReturns: { 'crypto.randomUUID': id },
     selectors: { '#status': {}, '#start': {}, '#stop': {}, '#automationNotice': {}, '#game': { dataset: {} } } });
   const stateAfter = extra => ({ account: { accountId: 1 }, character: { charId: 1, str: 2, agi: 1, vit: 1, int: 1, dex: 1, luk: 1, statusPoint: 0 },

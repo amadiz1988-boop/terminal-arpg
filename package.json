@@ -9,7 +9,7 @@
     "dev": "powershell -NoProfile -ExecutionPolicy Bypass -File ops/ro-stack/dashboard-service.ps1 start",
     "build": "node scripts/legacy-web-disabled.mjs build",
     "start": "powershell -NoProfile -ExecutionPolicy Bypass -File ops/ro-stack/dashboard-service.ps1 start",
-    "pretest": "node scripts/check-structure-budget.mjs",
+    "pretest": "node scripts/check-structure-budget.mjs && node --max-old-space-size=512 --test --test-timeout=60000 scripts/test-rainbow-served-asset-version.mjs",
     "test": "vitest run",
     "test:structure-budget": "node scripts/test-check-structure-budget.mjs",
     "qa:ui": "node scripts/legacy-web-disabled.mjs qa:ui",

@@ -5275,7 +5275,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   // lock, no resubscribe, no timer and no read; Native sends the full by itself once the character is resident, and that
   // full ends the state. No deadline (only the character is waited on); the player can log the character in, pick another
   // or leave. Only the stream closing (onerror) or a takeover is a disconnect. The player sees no extra status text: the
-  // character status keeps Native's last behavior (cold entry defaults to 待機中); the next full updates it as usual.
+  // character status keeps Native's last behavior; cold entry keeps the existing loading UI until Native sends behavior.
   // A reconnect gets the relay's copy of that gone ('dup') only while the hub is up, so it lifts the lock; hub down: 30 s rule.
   for (const type of ['full', 'delta', 'resync', 'gone'])
     stream.addEventListener(type, (event) => {
@@ -5304,7 +5304,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       if (validFull) { connectionLock?.restored(); if (finishedWaiting) restartStatePolling({ loadQuest: false }); }
       else if (type === 'gone' && (result === 'gone' || (result === 'dup' && stateDeltaClient?.goneReason())) && stateStream === stream) {
         stateStreamWaiting.cancel(); stateStreamResubscribe?.reset(); connectionLock?.restored();
-        if (!lastState?.running) setAfkStatus('待機中');
+        if (stateDeltaClient?.behavior(lastState?.character?.charId)?.running === false) setAfkStatus('待機中');
       }
     });
   stream.addEventListener('patch', (event) => {
@@ -6445,6 +6445,7 @@ function afkStatusLabel(state, activeTask = false) {
   if (phase === 'AUTO_FARM') return '掛機中';
   return afkStatusSupplyStages.includes(derived?.supplyCycle?.stage) ? '補給中' : '待機中';
 }
+function renderAfkStatus(state, activeTask = false) { StateDelta.renderNativeBehavior(stateDeltaClient?.behavior(state?.character?.charId), behavior => setAfkStatus(afkStatusLabel(behavior, activeTask)), () => { afkLabelHold?.reset(); writeAfkStatus(null); }); }
 // G8L-211: the only writer of the title-bar #status accepts the three AFK labels.
 const afkStatusLabels = Object.freeze(['掛機中', '補給中', '待機中']);
 function setAfkStatus(label) {
@@ -6454,11 +6455,12 @@ function setAfkStatus(label) {
 }
 function writeAfkStatus(label) {
   const element = $('#status');
-  if (document.title !== label) document.title = label;
-  if (element && element.textContent !== label) element.textContent = label;
+  const text = label ?? '';
+  if (document.title !== text) document.title = text;
+  if (element) element.hidden = label === null;
+  if (element && element.textContent !== text) element.textContent = text;
 }
-// 補給中 is shown at least 1.5 s so a short supply is never skipped (G8L-211, single helper).
-const afkLabelHold = globalThis.StateDelta?.createLabelHold({ write: writeAfkStatus });
+const afkLabelHold = globalThis.StateDelta?.createLabelHold({ write: writeAfkStatus }); // 補給中 is shown at least 1.5 s so a short supply is never skipped (G8L-211, single helper).
 // G8L-211: supply is a fixed part of the farm loop (no player switch), so the summary cell always shows the
 // authoritative phase / stage text, or the neutral loop label.
 function setSupplyCycle(live) {
@@ -8997,7 +8999,7 @@ function applyStateBody(incoming) {
   mountCharacterConfigEditor(state.character?.charId ?? state.account?.characterId);
   syncAdminSurfaceLink(state.account?.adminSurface === true);
   const activeTask = taskInProgress(state.derived);
-  setAfkStatus(afkStatusLabel(state, activeTask));
+  renderAfkStatus(state, activeTask);
   syncAutomationControls(state);
   // A counter the body does not carry keeps what the screen shows.
   for (const [selector, value] of [['#kills', state.kills],
@@ -9081,10 +9083,7 @@ async function refresh(options = {}) {
     stateRefreshInFlightEntry = false;
   }
 }
-function syncAutomationControls(state) {
-  StateDelta.syncAutomationControls(state, {query: $, taskInProgress,
-    message: farmTargetBlockedMessage, rejected: stateStreamSession.isRejected?.()});
-}
+function syncAutomationControls(state) { StateDelta.syncAutomationControls(state, {query: $, taskInProgress, message: farmTargetBlockedMessage, rejected: stateStreamSession.isRejected?.(), nativeClient: stateDeltaClient, unavailable: true}); }
 function applyAutomationController(controller, scope = lastState?.automationNative) {
   if (controller) syncAutomationControls(lastState = StateDelta.withAutomationController(lastState, controller, scope));
 }
@@ -9101,7 +9100,7 @@ function applyGameEntryLeanState(incoming) {
   sessionEndedAt = state.endedAt ?? null;
   currentRunning = Boolean(state.running);
 
-  setAfkStatus(afkStatusLabel(state, taskInProgress(state.derived)));
+  renderAfkStatus(state, taskInProgress(state.derived));
   syncAutomationControls(state);
   if (incoming.world) setServices(incoming.world);
   setCharacterHeader(state.character, state.derived);
@@ -9146,7 +9145,7 @@ function normalizeGameEntryState(incoming) {
 function applyGameEntryBootstrap(bootstrap) {
   if (!bootstrap?.account || !bootstrap?.character) return;
 
-  setAfkStatus('待機中');
+  renderAfkStatus({character: bootstrap.character});
   $('#start').disabled = true;
   $('#stop').disabled = true;
   $('#automationNotice').textContent = '正在讀取角色即時狀態';
@@ -9587,6 +9586,7 @@ async function enterGameUnguarded(latencyTrace = null, intent = captureClassicAc
   scheduleWorldMapWarmup();
 }
 async function act(action) {
+  if (!stateDeltaClient?.behavior(lastState?.character?.charId)) { syncAutomationControls(lastState); return; }
   if (itemCommandObservers.size >= 24) { $('#automationNotice').textContent = '指令確認中，請稍候'; return; }
   const scope = lastState?.automationNative, characterId = lastState?.character?.charId, generation = stateStreamSession.generation?.();
   const isCurrent = () => !stateStreamSession.isTaken?.() && generation === stateStreamSession.generation?.() && characterId === lastState?.character?.charId && scope?.epoch === lastState?.automationNative?.epoch;
@@ -9594,7 +9594,7 @@ async function act(action) {
     action === 'start' ? 'automation_start' : 'automation_stop',
   );
   if (taskInProgress()) {
-    setAfkStatus('待機中');
+    renderAfkStatus(lastState, true);
     $('#automationNotice').textContent =
       '目前正在執行任務，完成後會自動恢復掛機。';
     void completeLatencyInteraction(latencyTrace, {
@@ -9629,7 +9629,7 @@ async function act(action) {
     if (!isCurrent()) return;
     if (error.payload?.controller) applyAutomationController(error.payload.controller, scope);
     else syncAutomationControls(lastState);
-    setAfkStatus(afkStatusLabel(lastState, taskInProgress()));
+    renderAfkStatus(lastState, taskInProgress());
     $('#automationNotice').textContent = StateDelta.automationReasonText(error.code, error.message);
     void completeLatencyInteraction(latencyTrace, {
       success: false,
@@ -9676,7 +9676,7 @@ async function runEdenTask(taskId) {
     map: lastState?.character?.map ?? '',
   });
   renderTaskActionLog(lastState?.derived);
-  setAfkStatus('待機中');
+  renderAfkStatus(lastState, true);
   $('#start').disabled = $('#stop').disabled = true;
   $('#automationNotice').textContent = '任務指令已送出，正在開始執行。';
   $('#edenNotice').textContent = '正在核對伊甸園原生任務狀態';

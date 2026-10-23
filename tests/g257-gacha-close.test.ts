@@ -6,6 +6,7 @@ import { once } from 'node:events';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
+import { dashboardModuleUrl, dashboardModuleScriptUrl } from '../scripts/lib/dashboard-asset-version-test.mjs';
 import { createHubReturn } from '../ops/ro-stack/dashboard/world-tree-return.mjs';
 import { createGachaClient } from '../ops/ro-stack/dashboard/poc/gacha-v1/gacha-client.mjs';
 
@@ -59,7 +60,8 @@ describe('G8L-257 gacha result X', () => {
   it.each(['prt_fild08', 'g8l_hub'])('waits for a delayed module listener before returning from %s', async (map) => {
     const returnPage = dashboard.match(/^async function returnToWorldTreePage\(\) \{[^]*?^}/m)![0];
     const moduleUrl = returnPage.match(/await import\('([^']+)'\)/)![1];
-    expect(read('ops/ro-stack/dashboard/index.html')).toContain(`src="/${moduleUrl.slice(2)}"`);
+    const html = read('ops/ro-stack/dashboard/index.html');
+    expect(dashboardModuleScriptUrl(html, 'world-tree-return.mjs')).toBe(dashboardModuleUrl(moduleUrl, html));
     let opens = 0, posts = 0, reads = 0, shows = 0, hides = 0;
     let release!: () => void, load!: () => void;
     const gate = new Promise<void>(resolve => { release = resolve; });
