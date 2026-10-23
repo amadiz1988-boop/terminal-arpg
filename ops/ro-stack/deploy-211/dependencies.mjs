@@ -41,7 +41,7 @@ const read = (file) => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF
 const save = (file, value) => fs.writeFileSync(file, JSON.stringify(value, null, 2));
 const inside = (root, file) => { const rel = path.relative(root, file); return rel && !rel.startsWith('..') && !path.isAbsolute(rel); };
 
-functionfixtureRoot(root, target, run, candidate) {
+function fixtureRoot(root, target, run, candidate) {
   const canonical = path.resolve('C:/Users/Administrator/ghost-island-production');
   noLinks(root);
   if (path.relative(root, canonical) === '' || inside(root, canonical) || inside(canonical, root)) throw Error('FIXTURE_OVERLAPS_PRODUCTION');
@@ -137,7 +137,7 @@ function replaceTree(source, target, expected, phase = 'swap') {
     fs.rmSync(next, { recursive: true, force: true });
   }
 }
-functioncommand(mode, target, run, candidate, storagePlan) {
+function command(mode, target, run, candidate, storagePlan) {
   noLinks(target); noLinks(run);
   if (mode === 'plan') return plan(target, run, candidate, storagePlan);
   const record = mode === 'backup' ? read(path.join(run, 'plan.json')) : getRecord(run);

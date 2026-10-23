@@ -9,7 +9,7 @@ function snapshot(root: string): string {
   const visit = (dir: string) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
       const file = path.join(dir, entry.name), rel = path.relative(root, file);
-      entries.push(entry.isDirectory() ? `${rel}/` : `${rel}:${fs.readFileSync(file).toString('base64')}`);
+      entries.push(entry.isDirectory() ? `${rel}/` : `${rel}:${Buffer.from(fs.readFileSync(file)).toString('base64')}`);
       if (entry.isDirectory()) visit(file);
     }
   };
