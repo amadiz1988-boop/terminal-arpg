@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {runInNewContext} from 'node:vm';
 
 const app = fs.readFileSync('ops/ro-stack/dashboard/app.js', 'utf8');
 const css = fs.readFileSync('ops/ro-stack/dashboard/styles.css', 'utf8');
@@ -12,11 +13,25 @@ const registry = JSON.parse(
 );
 
 assert.match(app, /const farmSelectionAvailable = farmMapSelectionAvailable\(mapId, summary\)/);
-assert.match(app, /hitArea\.className = `world-map-region selectable \$\{selectable \? 'farmable' : 'inspection-only'\}`/);
-assert.match(app, /hitArea\.dataset\.mapSelectable = 'true'/);
-assert.match(app, /\$\('#worldMapCanvas'\)\.onclick = \(event\) =>/);
-assert.match(app, /worldMapRegionsAtPoint\(event, regions\)/);
-assert.match(app, /world-map-overlap-picker/);
+const renderStart = app.indexOf('function renderWorldMapNodes(');
+const renderEnd = app.indexOf('\nfunction setSelectedWorldMap(', renderStart);
+assert.ok(renderStart > 0 && renderEnd > renderStart);
+const renderer = app.slice(renderStart, renderEnd);
+assert.match(renderer, /const view = farmMapAvailabilityData\?\.worldMap/);
+assert.match(renderer, /\$\('#worldMapCanvas'\)\.onclick = null/);
+assert.match(renderer, /RainbowWorldMap\.mount\(\{view, config: RainbowWorldMapConfig/);
+assert.match(renderer, /select: id => view\.maps\[id\]\?\.category === 'TOWN'\s+\? selectTownWorldMap\(id\) : selectWorldMap\(id\)/);
+// Execute the shipped grid: absent/hidden maps cannot become selectable cells.
+const grid = runInNewContext(fs.readFileSync('ops/ro-stack/dashboard/world-map-grid.js', 'utf8')
+  + '; RainbowWorldMap.grid');
+const model = grid({maps: {prt_fild07: {}, prontera: {}, jor_back1: {}}, regions: [
+  {regionId: 'field', mapId: 'prt_fild07', name: 'Field', mapIds: ['prt_fild07', 'missing', 'jor_back1']},
+  {regionId: 'town', mapId: 'prontera', name: 'Town', mapIds: ['prontera']},
+]}, {placements: {west: {col: 0, row: 0}}, rootByRegion: {},
+  membership: {prt_fild07: 'west', prontera: 'west'}, parents: {}});
+assert.deepEqual(Array.from(model.cells[0].mapIds), ['prt_fild07', 'prontera']);
+assert.equal(model.cells.length, 1);
+assert.equal(model.unmapped.length, 0);
 assert.doesNotMatch(app, /PRODUCT RULE: every known map is visible and selectable/);
 assert.match(css, /\.world-map-region\.fogged[\s\S]*filter: grayscale\(1\) brightness\(0\.42\)/);
 

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+import { runInNewContext } from 'node:vm';
+import { ReasonText } from '../ops/ro-stack/dashboard/reason-text.generated.mjs';
 import { buildPlayerWorldMapProjection, parseKafraSavedPoints } from
   '../ops/ro-stack/persistent-agent/player-world-map-projection.mjs';
 import { buildWorldMapDestinationList, surroundingOutdoorLevel, weightedMonsterLevel } from
@@ -136,13 +138,25 @@ assert.doesNotMatch(html, /id="worldMapSaveCurrentTown"/);
 assert.match(html, /id="worldMapDetail"[^>]*role="dialog"/);
 assert.doesNotMatch(app, /儲存點：\$\{town\.savedPoint/);
 assert.doesNotMatch(app, /平均 Lv\. \$\{\(Math\.round\(row\.averageLevel/);
-assert.match(app, /showWorldMapNotice\(farmTargetBlockedMessage\(error\.message\)\)/);
+assert.match(app, /showWorldMapNotice\(worldMapRefusalText\(error\)\)/);
+const reasonStart = app.indexOf('const farmTargetRouteBlockerMessages =');
+const reasonEnd = app.indexOf('\nfunction settleWorldMapPressFailure(', reasonStart);
+assert.ok(reasonStart > 0 && reasonEnd > reasonStart);
+const StateDelta = runInNewContext(await readFile(join(root,
+  'ops/ro-stack/dashboard/state-delta.js'), 'utf8') + '; StateDelta', {ReasonText, setTimeout, clearTimeout, AbortController});
+const refusalText = runInNewContext(app.slice(reasonStart, reasonEnd) + '\nworldMapRefusalText',
+  {ReasonText, StateDelta});
+assert.equal(refusalText({code: 'farm_route_unavailable', message: 'GENERIC_ERROR'}), '目前無法自動前往此掛機地圖');
+assert.equal(refusalText({message: 'stale_revision'}), '角色狀態剛更新，請再按一次');
+assert.equal(refusalText({code: 'UNRECOGNIZED_CODE', message: 'UNRECOGNIZED_CODE'}), '伺服器操作失敗');
+assert.equal(refusalText({message: '角色位置尚未確認'}), '角色位置尚未確認');
+assert.equal(refusalText({}), '伺服器操作失敗');
 assert.match(app, /api\('\/api\/world-map-teleport'/);
 assert.doesNotMatch(app, /api\('\/api\/saved-town'/);
 const dashboard = await readFile(join(root, 'ops/ro-stack/dashboard.mjs'), 'utf8');
 assert.match(dashboard, /playerWorldMapProjection\.townRows\.get\(mapId\)/);
 assert.match(dashboard, /playerWorldMapProjection\.farmRows\.get\(mapId\)/);
-assert.match(dashboard, /if \(mapId !== 'g8l_hub'\) throw new HttpError\(409, 'HUB_SAVE_REQUIRED'\)/);
+assert.match(dashboard, /if \(mapId !== 'g8l_hub'\) throw new HttpError\(409, 'HUB_SAVE_REQUIRED', 0, '', 'refused'\)/);
 assert.match(dashboard, /targetMap: mapId, saveX: 19, saveY: 16/);
 console.log(JSON.stringify({ result: 'PASS', nativeKafraMaps: 26,
   nativeSaveDestinations: 39, playerFarmMaps: projection.farmRows.size,

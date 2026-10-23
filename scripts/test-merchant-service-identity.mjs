@@ -76,11 +76,11 @@ function harness(snapshot = fixture()) {
     escapeSql: (value) => String(value).replaceAll("'", "''"),
     sql: async (query) => {
       if (query.startsWith('INSERT IGNORE INTO persistent_agent_command ')) {
-        const match = query.match(/VALUES \('([^']+)',150105,'([^']+)','(.*)','([a-f0-9]{64})',660,'QUEUED',CURRENT_TIMESTAMP\(3\)\); SELECT ROW_COUNT\(\);$/);
+        const match = query.match(/VALUES \('([^']+)',150105,'([^']+)','(.*)','([a-f0-9]{64})',660,'QUEUED',CURRENT_TIMESTAMP\(3\)\); SELECT ROW_COUNT\(\), LAST_INSERT_ID\(\);$/);
         assert.ok(match, 'mock accepts only the expected single command INSERT');
         stored = { commandId: match[1], action: match[2], payload: JSON.parse(match[3]), hash: match[4] };
         inserts.push(stored);
-        return '1';
+        return '1\t42';
       }
       assert.match(query, /^SELECT payload_hash FROM persistent_agent_command WHERE command_id=/);
       return stored?.hash ?? '';
