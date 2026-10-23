@@ -119,7 +119,7 @@ export function renderDashboardAssetVersions(dashboardDir = DASHBOARD, { repoRoo
   // Require the primary artifact, even for an accidentally empty candidate directory.
   read('index.html');
   const outputs = [];
-  for (const document of [...documents].sort()) {
+  for (const document of [...documents].sort((a, b) => a < b ? -1 : a > b ? 1 : 0)) {
     if (removed.has(pathKey(resolve(root, document)))) continue;
     const source = read(document).toString('utf8');
     let html = source.replace(generatedMap, '');
@@ -209,7 +209,7 @@ export function dashboardAssetSource(source) {
     const [path, query] = base.split('?');
     if (query === undefined) return element;
     const queryParts = query.replaceAll('&amp;', '&').split('&');
-    const parts = queryParts.filter(part => !/^v=/.test(part));
+    const parts = queryParts.filter(part => !part.startsWith('v='));
     if (parts.length === queryParts.length) return element;
     const next = path + (parts.length ? '?' + parts.join('&amp;') : '') + (fragment === undefined ? '' : '#' + fragment);
     const offset = tag.indexOf(ref, tag.search(new RegExp(`\\s${name}\\s*=`, 'i')));
