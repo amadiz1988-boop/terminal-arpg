@@ -237,7 +237,15 @@
     "scripts/test-w2-f-fix32-overlap-cap.mjs",
     "scripts/test-ci-notify-scheduling.mjs",
     "scripts/test-g211-game-cli.mjs",
-    "scripts/test-g211-game-cli-mutations.mjs"
+    "scripts/test-g211-game-cli-mutations.mjs",
+    "scripts/test-character-backup.mjs",
+    "scripts/test-character-backup-adapter.mjs",
+    "scripts/test-character-backup-cli.mjs",
+    "scripts/test-character-backup-mutations.mjs",
+    "scripts/test-local-admin-player-session.mjs",
+    "scripts/test-admin-game-cli.mjs",
+    "scripts/test-admin-game-cli-mutations.mjs",
+    "scripts/test-g211-cli-shutdown.mjs"
   ],
   [
     "node",
