@@ -5,6 +5,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as ast from './handler-native-wait-ast.mjs';
+import ts from 'typescript';
 import { analyzeFiles } from './handler-native-wait-graph.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -40,6 +41,21 @@ test('failed context resolution is not cached as a successful answer', () => {
   assert.throws(() => edges(call), /resolution failed/);
   assert.deepEqual(edges(call), []);
   assert.equal(calls, 2);
+});
+
+test('receiver classification is shared but a newly waiting target is never cached as false', () => {
+  const fn = ts.createSourceFile('fixture.mjs', 'function work() {}', ts.ScriptTarget.Latest, true).statements[0];
+  const edge = { target: fn, receivers: new Set([fn]), arguments_: [], bindings: [] };
+  let classifications = 0, waiting = false;
+  const { eventWaits } = ast.createReceiverWaitTools({
+    contextEdges: () => [edge], instance: () => { classifications++; return false; },
+    waits: () => waiting, terminalWait: () => false,
+  });
+  const event = {};
+  assert.equal(eventWaits(event), false);
+  waiting = true;
+  assert.equal(eventWaits(event), true);
+  assert.equal(classifications, 1);
 });
 
 test('analysis results are isolated and in-place source edits invalidate the answer', () => {
