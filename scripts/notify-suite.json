@@ -247,34 +247,6 @@
   ],
   [
     "node",
-    "scripts/check-no-state-polling.mjs"
-  ],
-  [
-    "node",
-    "scripts/gen-reason-text.mjs",
-    "--check"
-  ],
-  [
-    "node",
-    "scripts/check-flow-registry.mjs"
-  ],
-  [
-    "node",
-    "--max-old-space-size=2048",
-    "scripts/check-no-handler-native-wait.mjs"
-  ],
-  [
-    "npm",
-    "run",
-    "test:g211-async-q"
-  ],
-  [
-    "npm",
-    "run",
-    "test:g211-tt"
-  ],
-  [
-    "node",
     "--max-old-space-size=2048",
     "scripts/test-account-admission.mjs"
   ],
@@ -806,5 +778,33 @@
     "node",
     "--max-old-space-size=2048",
     "scripts/test-g211-orphan-gates.mjs"
+  ],
+  [
+    "node",
+    "scripts/check-no-state-polling.mjs"
+  ],
+  [
+    "node",
+    "scripts/gen-reason-text.mjs",
+    "--check"
+  ],
+  [
+    "node",
+    "scripts/check-flow-registry.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/check-no-handler-native-wait.mjs"
+  ],
+  [
+    "npm",
+    "run",
+    "test:g211-async-q"
+  ],
+  [
+    "npm",
+    "run",
+    "test:g211-tt"
   ]
 ]
