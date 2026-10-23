@@ -4,7 +4,15 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from '../ops/ro-stack/character-backup.mjs';
 const args = ['backup', '--host=fixture.invalid', '--port=3307', '--database=fixture', '--user=fixture',
-  '--char-id=101', '--account-id=10', '--file=fixture.json', '--confirm-writers-stopped=true'];
+  '--char-id=101', '--account-id=10', '--file=fixture.json'];
+test('CLI has explicit account opt-in, no writer-stop requirement, no secret or duplicate flags', () => {
+  assert.equal(parseArgs(args).includeAccount, false);
+  assert.equal(parseArgs([...args, '-IncludeAccount']).includeAccount, true);
+  assert.equal(parseArgs([...args, '--include-account=true']).includeAccount, true);
+  for (const extra of ['--confirm-writers-stopped=true', '--password=secret', '--host=other', '--include-account=maybe'])
+    assert.throws(() => parseArgs([...args, extra]), /INPUT/);
+  assert.throws(() => parseArgs(['restore', ...args.slice(1)]), /INPUT_RESTORE/);
+});
 for (const key of ['host', 'database', 'user']) test(`CLI never falls back to client defaults when ${key} missing`, () => {
   assert.throws(() => parseArgs(args.filter(arg => !arg.startsWith(`--${key}=`))), /INPUT_TARGET/);
 });
