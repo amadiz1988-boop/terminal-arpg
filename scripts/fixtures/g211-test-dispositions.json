@@ -1,0 +1,221 @@
+[
+  {
+    "disposition": "STALE",
+    "reason": "First-phase reviewed STALE_TEST set; B1/B2/B3 own strict fixture/expectation repair. Not accepted as passing by A.",
+    "files": [
+      "scripts/test-active-web-entrypoint.mjs",
+      "scripts/test-admin-fixture-navigation-producer.mjs",
+      "scripts/test-auto-farm-browser-state-reconciliation.mjs",
+      "scripts/test-auto-farm-same-map-start.mjs",
+      "scripts/test-character-admin-data-source.mjs",
+      "scripts/test-character-showcase.mjs",
+      "scripts/test-costume-equipment.mjs",
+      "scripts/test-dashboard-crash.mjs",
+      "scripts/test-farm-map-supply-synthetic.mjs",
+      "scripts/test-g112-manual-rainbow-intent.mjs",
+      "scripts/test-g112-supply-hub.mjs",
+      "scripts/test-g171-world-tree-return.mjs",
+      "scripts/test-g203-paperdoll-pet-browser.mjs",
+      "scripts/test-g211-automation-review.mjs",
+      "scripts/test-g211-c1-overlay-cap.mjs",
+      "scripts/test-g211-fix6-services-review-mutations.mjs",
+      "scripts/test-g211-fix7-auction-get-mutations.mjs",
+      "scripts/test-g211-fix7-service-get-mutations.mjs",
+      "scripts/test-g211-p0a-mutations.mjs",
+      "scripts/test-g211-rca-i05.mjs",
+      "scripts/test-g211-rca-i07.mjs",
+      "scripts/test-g211-rca-i08.mjs",
+      "scripts/test-g211-rca-i09.mjs",
+      "scripts/test-g211-rca-i10.mjs",
+      "scripts/test-g211-tt-consumer-mutations.mjs",
+      "scripts/test-g211-w2a-mutations.mjs",
+      "scripts/test-g211-w2b-mutations.mjs",
+      "scripts/test-g274-standby-supply.mjs",
+      "scripts/test-g285-skill-confirmation.mjs",
+      "scripts/test-g95-duplicate-browser.mjs",
+      "scripts/test-g95-rejection-diagnosis.mjs",
+      "scripts/test-g95-telemetry-session.mjs",
+      "scripts/test-item-action-optimistic.mjs",
+      "scripts/test-krm-release-preservation.mjs",
+      "scripts/test-m1-config-capability-gate.mjs",
+      "scripts/test-mail-panel.mjs",
+      "scripts/test-manual-travel-stop-settle.mjs",
+      "scripts/test-master-volume-preferences.mjs",
+      "scripts/test-merchant-category-cache.mjs",
+      "scripts/test-merchant-category-integration.mjs",
+      "scripts/test-merchant-service-identity.mjs",
+      "scripts/test-pet-feature.mjs",
+      "scripts/test-player-chat-ready.mjs",
+      "scripts/test-player-combat-authority.mjs",
+      "scripts/test-player-farm-coordinator-classification.mjs",
+      "scripts/test-player-farm-direct-teleport-browser.mjs",
+      "scripts/test-player-farm-direct-teleport.mjs",
+      "scripts/test-player-world-map-projection.mjs",
+      "scripts/test-public-chat-contract.mjs",
+      "scripts/test-rainbow-close-reopen.mjs",
+      "scripts/test-service-entry-error-frame.mjs",
+      "scripts/test-start-farm-hybrid-skill-default.mjs",
+      "scripts/test-stat-command-reconciliation.mjs",
+      "scripts/test-supply-interruption-recovery.mjs",
+      "scripts/test-w-result-a-closed-through-mutations.mjs",
+      "scripts/test-w-result-a-mutations.mjs",
+      "scripts/test-world-map-fog-eligibility.mjs",
+      "scripts/test-world-map-map-only-intent.mjs",
+      "scripts/test-world-tree-entry.mjs",
+      "scripts/test-world-tree-hub-destination.mjs",
+      "scripts/test-world-tree-service-core.mjs",
+      "scripts/test-world-tree-teleport-lock.mjs"
+    ]
+  },
+  {
+    "disposition": "manual",
+    "reason": "First-phase ENVIRONMENT set: needs external Native/assets/browser fixtures. See per-file preconditions in docs/g211/manual-tests.md when B1 is merged; no runtime authority is granted here.",
+    "files": [
+      "scripts/test-auto-farm-monitor-settings-browser.mjs",
+      "scripts/test-combat-attack-mode-readonly.mjs",
+      "scripts/test-g106-presentation-browser.mjs",
+      "scripts/test-g108-job-audio-browser.mjs",
+      "scripts/test-g108-new-character-browser.mjs",
+      "scripts/test-g211-fix6-app-mutations.mjs",
+      "scripts/test-g211-fix6-gacha-mutations.mjs",
+      "scripts/test-g211-fix6-tracking-mutations.mjs",
+      "scripts/test-gacha-web.mjs",
+      "scripts/test-item-localization.mjs",
+      "scripts/test-job-quest-skill-autogrant.mjs",
+      "scripts/test-kafra-browser.mjs",
+      "scripts/test-kafra-film-browser.mjs",
+      "scripts/test-krm-frozen-browser.mjs",
+      "scripts/test-krm-release-browser.mjs",
+      "scripts/test-map-bgm.mjs",
+      "scripts/test-merchant-category-browser.mjs",
+      "scripts/test-openkore-mature-capability-census.mjs",
+      "scripts/test-original-minimap.mjs",
+      "scripts/test-rainbow-item-search-browser.mjs",
+      "scripts/test-rathena-debug-reference.mjs",
+      "scripts/test-ro-pad-pets.mjs",
+      "scripts/test-ro-skill-icons.mjs",
+      "scripts/test-ro-skill-tree-layouts.mjs",
+      "scripts/test-web-full-production-superset.mjs",
+      "scripts/test-world-tree-browser.mjs",
+      "scripts/test-world-tree-g108-browser.mjs",
+      "scripts/test-world-tree-real-app-browser.mjs"
+    ]
+  },
+  {
+    "disposition": "manual",
+    "reason": "First-phase SAFETY_BLOCKED set: runtime/DB/production-sensitive inputs require operator authorization, test-role preparation and exact manual invocation. Do not schedule automatically.",
+    "files": [
+      "scripts/test-chat-channels-ui.mjs",
+      "scripts/test-class-attack-skills-ui.mjs",
+      "scripts/test-class-rankings.mjs",
+      "scripts/test-combat-equipment-ui.mjs",
+      "scripts/test-command-queued-index.mjs",
+      "scripts/test-command-seq-migration.mjs",
+      "scripts/test-damage-floats-ui.mjs",
+      "scripts/test-dashboard-app-icon.mjs",
+      "scripts/test-dashboard-db-live.mjs",
+      "scripts/test-dashboard-realtime.mjs",
+      "scripts/test-dashboard-state-latency.mjs",
+      "scripts/test-eden-enrollment-ui.mjs",
+      "scripts/test-eden-equipment.mjs",
+      "scripts/test-farm-map-availability-route.mjs",
+      "scripts/test-first-job-change.mjs",
+      "scripts/test-foldable-windows-ui.mjs",
+      "scripts/test-item-command.mjs",
+      "scripts/test-job-route.mjs",
+      "scripts/test-login-ui.mjs",
+      "scripts/test-m1-map-info-canonical.mjs",
+      "scripts/test-map-info-sync.mjs",
+      "scripts/test-minimap-terrain.mjs",
+      "scripts/test-monster-display-names.mjs",
+      "scripts/test-multiplayer-demo.mjs",
+      "scripts/test-onboarding-recovery-ui.mjs",
+      "scripts/test-onboarding-task-ui.mjs",
+      "scripts/test-pet-companion-ui.mjs",
+      "scripts/test-player-security.mjs",
+      "scripts/test-registration-abuse.mjs",
+      "scripts/test-renewal-onboarding.mjs",
+      "scripts/test-ro-item-detail-mobile.mjs",
+      "scripts/test-showcase-versioning-ui.mjs",
+      "scripts/test-skill-automation-modes-ui.mjs",
+      "scripts/test-skill-automation-ui.mjs",
+      "scripts/test-social-chat.mjs",
+      "scripts/test-social-ui.mjs",
+      "scripts/test-status-command.mjs",
+      "scripts/test-world-map-supply-cutover.mjs"
+    ]
+  },
+  {
+    "disposition": "manual",
+    "reason": "First-phase INVOCATION set: explicit fixture/root/output arguments are required. B1 owns safe invocations and any promotion into notify; absent B1 docs these remain manual, never silently accepted as automatic.",
+    "files": [
+      "scripts/test-card-art-index-candidate.mjs",
+      "scripts/test-card-synthesis-effects.mjs",
+      "scripts/test-g126-log-browser.mjs",
+      "scripts/test-game-glass-browser.mjs",
+      "scripts/test-rainbow-world-map-browser.mjs",
+      "scripts/test-south-gate-spawn-source.mjs",
+      "scripts/test-supply-return-safe-endpoint.mjs",
+      "scripts/test-world-tree-entry-points.mjs",
+      "scripts/test-world-tree-merchant-chain.mjs"
+    ]
+  },
+  {
+    "disposition": "HOLD",
+    "reason": "First-phase UNRESOLVED set: disposition needs control review; A must not repair or claim passing.",
+    "files": [
+      "scripts/test-canonical-web-offline.mjs",
+      "scripts/test-costume-equipment-browser.mjs",
+      "scripts/test-emotion-contract.mjs",
+      "scripts/test-g211-fix7-gacha-get-mutations.mjs",
+      "scripts/test-project-schema-reproducible.mjs",
+      "scripts/test-ro-item-detail.mjs",
+      "scripts/test-standard-farm-map-ui-projection.mjs"
+    ]
+  },
+  {
+    "disposition": "HOLD",
+    "reason": "First-phase effectiveness gap remains unresolved; not accepted as useful automatic coverage.",
+    "files": [
+      "scripts/test-g211-cardsyn-fix2-mutations.mjs"
+    ]
+  },
+  {
+    "disposition": "HOLD",
+    "reason": "First-phase dead candidate requires control review before retirement; not deleted by A.",
+    "files": [
+      "scripts/test-hunt-deferred-restore.mjs"
+    ]
+  },
+  {
+    "source": ".github/workflows/ci.yml",
+    "disposition": "manual",
+    "reason": "Existing CI run commands; GitHub CI is disabled by project policy, so these remain explicit manual commands outside notify. Their original source reference must remain present.",
+    "files": [
+      "scripts/test-auction-result-messages.mjs",
+      "scripts/test-g108-direct-autofarm.mjs",
+      "scripts/test-g273-status-authority.mjs",
+      "scripts/test-gacha-adapter.mjs",
+      "scripts/test-gacha-exchange-ui.mjs",
+      "scripts/test-gacha-preview.mjs",
+      "scripts/test-gacha-transaction.mjs",
+      "scripts/test-hunt-live-weight-projection.mjs",
+      "scripts/test-live-exp-next-projection.mjs"
+    ]
+  },
+  {
+    "disposition": "HOLD",
+    "reason": "The explicit gate-proposals HOLD: p0b writes product files in place. Never register or run it in notify; a safe isolated invocation requires control review.",
+    "files": [
+      "scripts/test-g211-p0b-mutations.mjs"
+    ]
+  },
+  {
+    "source": "scripts/test-state-load-mutation-verdict.mjs",
+    "disposition": "manual",
+    "reason": "Mutation helper with explicit scratch-directory argument; also imported by the scheduled verdict test. Do not invoke the mutating entry without its isolated scratch argument.",
+    "files": [
+      "scripts/test-state-load-mutations.mjs"
+    ]
+  }
+]

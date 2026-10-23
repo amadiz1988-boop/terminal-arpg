@@ -787,6 +787,11 @@
   ],
   [
     "node",
+    "--max-old-space-size=2048",
+    "scripts/test-g211-test-dispositions.mjs"
+  ],
+  [
+    "node",
     "scripts/check-no-state-polling.mjs"
   ],
   [

@@ -42,6 +42,11 @@ export function validateDispositions(files, scheduled, groups) {
 
 test('every discovered scripts/test-*.mjs has exactly one explicit disposition', () => {
   const groups = JSON.parse(read('scripts/fixtures/g211-test-dispositions.json'));
+  for (const group of groups) if (group.source) {
+    const source = read(group.source);
+    for (const file of group.files)
+      assert.ok(source.includes(file) || source.includes("'./" + file.slice('scripts/'.length) + "'"), `${group.source} lost its existing entry for ${file}`);
+  }
   validateDispositions(discovered, automatic, groups);
 });
 
@@ -54,5 +59,6 @@ test('discovery rejects a new orphan, a lost registration and duplicate ownershi
   assert.throws(() => validateDispositions([file], [], []), /test-example.*UNREGISTERED/);
   assert.throws(() => validateDispositions([file], [file], manual), /test-example.*notify\/npm-test,manual/);
   assert.throws(() => validateDispositions([file], [], [...manual, ...manual]), /test-example.*manual,manual/);
+  assert.throws(() => validateDispositions([file], [file, file], []), /test-example.*notify\/npm-test,notify\/npm-test/);
   assert.throws(() => validateDispositions([], [], manual), /obsolete disposition/);
 });
