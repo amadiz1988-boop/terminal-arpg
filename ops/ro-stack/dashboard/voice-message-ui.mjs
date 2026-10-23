@@ -5,6 +5,7 @@
 // the feature closed (VOICE_NATIVE_UNVERIFIED) it
 // renders nothing until an explicit load or Native push.
 import {stateFetch} from './state-write.mjs';
+import {requestResponseJson} from './http-read.mjs';
 const FEATURE_CLOSED = new Set(['VOICE_NATIVE_UNVERIFIED']);
 const VOICE_ROWS_KEPT = 60;
 const REPORT_REASONS = [
@@ -16,6 +17,8 @@ const REPORT_REASONS = [
 
 const rows = new Map();
 let cursor = null, open = false, pendingVoiceId = null, active = false, inFlight = false, generation = 0;
+let feedVersion = 0, suspended = false, blockRead = 0;
+const writes = new WeakMap();
 
 const $ = (selector) => document.querySelector(selector);
 const status = (text) => {
@@ -24,9 +27,9 @@ const status = (text) => {
 };
 
 async function request(url, options = {}) {
-  const response = await stateFetch(url, { cache: 'no-store', credentials: 'same-origin', ...options });
-  let data = null;
-  try { data = await response.json(); } catch { data = null; }
+  const {response, data} = await requestResponseJson(stateFetch, url, {
+    ...options, decode: response => response.json().catch(() => null),
+  });
   if (!response.ok || !data || typeof data !== 'object') {
     const error = new Error(String(data?.error || '語音訊息操作失敗'));
     error.status = response.status;
@@ -38,6 +41,29 @@ async function request(url, options = {}) {
 const post = (url, body) => request(url, {
   method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
 });
+
+async function writeOnce(node, kind, send, apply, retry = () => {}) {
+  const prior = writes.get(node);
+  const pending = prior?.generation === generation ? prior.pending : new Set();
+  if (pending.has(kind)) return;
+  pending.add(kind);
+  writes.set(node, {generation, pending});
+  const entryGeneration = generation;
+  const current = () => entryGeneration === generation && !suspended && node.isConnected !== false;
+  // An older list read must not undo a newer block/unblock action.
+  blockRead++;
+  try {
+    const data = await send();
+    if (current()) apply(data);
+  } catch (error) {
+    if (!current() || error.name === 'AbortError') return;
+    if (error.status >= 400 && error.status < 500 && error.status !== 408) {
+      pending.delete(kind);
+      status(error.message);
+      retry();
+    } else status('結果未定，請勿重複送出。');
+  }
+}
 
 function rowTime(row) {
   return Number(row.dataset.voiceAt) || Date.parse(row.querySelector('time')?.dateTime ?? '') || 0;
@@ -110,14 +136,12 @@ function showReport(row, actions) {
     select,
     actionButton('送出', async () => {
       if (!select.value) return status('請選擇檢舉原因');
-      try {
-        await post(`/api/social/voice/${encodeURIComponent(row.dataset.voiceId)}/report`, { reason: select.value });
-        actions.replaceChildren(Object.assign(document.createElement('small'), { textContent: '已檢舉' }));
-        status('已送出檢舉，感謝回報');
-      } catch (error) {
-        status(error.message);
-        restore();
-      }
+      await writeOnce(row, 'report',
+        () => post(`/api/social/voice/${encodeURIComponent(row.dataset.voiceId)}/report`, { reason: select.value }),
+        () => {
+          actions.replaceChildren(Object.assign(document.createElement('small'), { textContent: '已檢舉' }));
+          status('已送出檢舉，感謝回報');
+        }, restore);
     }),
     actionButton('取消', restore),
   );
@@ -127,8 +151,7 @@ function showReport(row, actions) {
 async function blockSender(row) {
   const name = row.dataset.voiceSender;
   if (!window.confirm(`封鎖 ${name}？封鎖後不會再收到對方的語音訊息。`)) return;
-  try {
-    const result = await post('/api/social/blocks', { voiceId: row.dataset.voiceId });
+  await writeOnce(row, 'block', () => post('/api/social/blocks', { voiceId: row.dataset.voiceId }), result => {
     for (const [voiceId, node] of rows)
       if (node.dataset.voiceSender === name && !node.classList.contains('own')) {
         node.remove();
@@ -136,9 +159,7 @@ async function blockSender(row) {
       }
     renderBlocks(result.blocks);
     status(`已封鎖 ${name}`);
-  } catch (error) {
-    status(error.message);
-  }
+  });
 }
 
 // Insert in time order among the chat rows. Rows app.js pruned (older than
@@ -190,12 +211,10 @@ function renderBlocks(blocks = []) {
     const label = document.createElement('span');
     label.textContent = name;
     item.append(label, actionButton('解除', async () => {
-      try {
-        renderBlocks((await post('/api/social/blocks/remove', { name })).blocks);
+      await writeOnce(item, 'unblock', () => post('/api/social/blocks/remove', { name }), result => {
+        renderBlocks(result.blocks);
         status(`已解除封鎖 ${name}`);
-      } catch (error) {
-        status(error.message);
-      }
+      });
     }));
     return item;
   }) : [Object.assign(document.createElement('li'), { className: 'voice-block-empty', textContent: '沒有封鎖的角色' })]));
@@ -212,8 +231,12 @@ function ensureBlockPanel() {
   panel.append(summary, document.createElement('ul'));
   panel.ontoggle = async () => {
     if (!panel.open) return;
-    try { renderBlocks((await request('/api/social/blocks')).blocks); }
-    catch (error) { status(error.message); }
+    const entryGeneration = generation, ticket = ++blockRead;
+    const current = () => panel.open && !panel.hidden && !suspended && entryGeneration === generation && ticket === blockRead;
+    try {
+      const data = await request('/api/social/blocks');
+      if (current()) renderBlocks(data.blocks);
+    } catch (error) { if (current() && error.name !== 'AbortError') status(error.message); }
   };
   $('#chatFeed').before(panel);
   return panel;
@@ -227,18 +250,15 @@ function setOpen(next) {
 }
 
 async function poll() {
-  if (inFlight || $('#game')?.classList.contains('hidden') !== false) return;
-  if (document.hidden) {
-    active = false;
-    return;
-  }
+  if (suspended || inFlight || $('#game')?.classList.contains('hidden') !== false) return;
   active = true;
+  if (document.hidden) return;
   inFlight = true;
-  const entryGeneration = generation;
+  const entryGeneration = generation, version = feedVersion;
   try {
     const query = cursor === null ? '' : `?cursor=${encodeURIComponent(cursor)}`;
     const data = await request(`/api/social/voice-feed${query}`);
-    if (entryGeneration !== generation || $('#game')?.classList.contains('hidden') !== false) return;
+    if (suspended || entryGeneration !== generation || version !== feedVersion || $('#game')?.classList.contains('hidden') !== false) return;
     const reason = data.capability?.reason ?? null;
     if (FEATURE_CLOSED.has(reason)) {
       setOpen(false);
@@ -254,14 +274,14 @@ async function poll() {
       }
     }
   } catch (error) {
-    if (entryGeneration !== generation) return;
+    if (suspended || entryGeneration !== generation || version !== feedVersion) return;
     // Logged out, no character or offline server: keep the closed state.
     if (error.status === 401 || error.status === 409) setOpen(false);
     cursor = null;
   } finally {
     if (entryGeneration === generation) inFlight = false;
   }
-  // Native #55 voice push pending. Next user open/resume reads once.
+  // Only authenticated entry reads once; later results arrive by Native push.
 }
 
 function start() {
@@ -274,9 +294,10 @@ function start() {
       active = false; cursor = null; pendingVoiceId = null; setOpen(false);
     } else if (!active) void poll();
   }).observe(game, {attributes: true, attributeFilter: ['class']});
-  // TODO(#55): reserved authoritative voice-feed body; never refetch on push.
   window.addEventListener('native:voice', ({detail: data}) => {
-    if (FEATURE_CLOSED.has(data?.capability?.reason)) { setOpen(false); return; }
+    if (suspended || $('#game')?.classList.contains('hidden') !== false || !data || typeof data !== 'object') return;
+    feedVersion++;
+    if (FEATURE_CLOSED.has(data.capability?.reason)) { cursor = null; setOpen(false); return; }
     setOpen(true);
     cursor = data.cursor ?? cursor;
     render(Array.isArray(data.events) ? data.events : [], data.reset === true);
@@ -287,7 +308,7 @@ function start() {
   if (record)
     new MutationObserver(() => {
       pendingVoiceId = record.dataset.lastVoiceId || null;
-      if (open) void poll();
+      // Upload acceptance is not a feed result; await Native push.
     }).observe(record, { attributes: true, attributeFilter: ['data-last-voice-id'] });
   // Re-apply the channel filter to voice rows when the player changes it.
   $('#chatChannels')?.addEventListener('click', () => queueMicrotask(() => {
@@ -296,9 +317,13 @@ function start() {
   $('#chatChannelSettings')?.addEventListener('change', () => {
     for (const row of rows.values()) row.hidden = rowHidden();
   });
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && !active) void poll();
+  window.addEventListener('pagehide', () => {
+    suspended = true;
+    generation++; inFlight = false; blockRead++;
+    active = false; cursor = null; pendingVoiceId = null; setOpen(false);
   });
+  // A bfcache resume can adopt new pushes, never replay a read from the old page.
+  window.addEventListener('pageshow', () => { suspended = false; });
   void poll();
 }
 
