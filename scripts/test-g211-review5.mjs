@@ -94,8 +94,12 @@ test('A-F4: stale gone dedupes; effective gone terminates without SNAP/reconnect
     h.transport.emit(gone(11)); client.handle('gone', gone(11));
     const snaps = h.transport.snapshots.length;
     h.transport.emit(delta(12)); client.handle('delta', delta(12)); await settle(); await h.broker.tick();
-    assert.equal(h.transport.snapshots.length, snaps); assert.equal(reconnects, 0); assert.equal(state.running, false);
-    assert.equal(state.derived.runtimePhase, 'OFFLINE'); assert.equal(frames(r, 'gone').length, 1); assert.equal(frames(r, 'resync').length, 0);
+    assert.equal(h.transport.snapshots.length, snaps); assert.equal(reconnects, 0);
+    // 10/23 D31: gone is availability, not behavior; the partial writes no behavior and hot keeps Native's last value.
+    assert.equal(Object.hasOwn(state, 'running'), false);
+    assert.equal(client.authoritative(state).running, true);
+    assert.equal(Object.hasOwn(state.derived, 'runtimePhase'), false);
+    assert.equal(client.authoritative(state).derived.runtimePhase, 'AUTO_FARM'); assert.equal(frames(r, 'gone').length, 1); assert.equal(frames(r, 'resync').length, 0);
     h.transport.emit(full(13)); assert.equal(h.relay.mirror(7).seq, 13); assert.equal(client.handle('full', full(13)), 'full');
   } finally { h.close(); }
 });
