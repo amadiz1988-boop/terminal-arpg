@@ -60,7 +60,7 @@
     return out;
   }
   // Native fields (DESIGN 3.1) -> the partial /api/state shape mergeDashboardState accepts.
-  function project(f, cid, previous, full = false, epoch = previous?.automationNative?.epoch) {
+  function project(f, cid, previous, full = false, epoch = previous?.automationNative?.epoch, closeController = false) {
     const character = { charId: cid };
     const derived = {};
     // setCharacter reads derived.* before character.*, so a value from a previous full would
@@ -79,11 +79,10 @@
     if (f.y !== undefined) { character.y = f.y; derived.playerY = f.y; }
     const out = { character, derived, partial: true };
     if (epoch !== undefined) {
-      const prior = previous?.automationNative;
-      const sameLifetime = prior?.epoch === epoch && Number(prior.charId) === Number(cid);
-      out.automationNative = {charId: cid, epoch, lifecycle: sameLifetime ? prior.lifecycle ?? 0 : 0,
-        revision: f.rev ?? (sameLifetime ? prior.revision : null)};
-      if (!prior) out.automationControllerEpoch = epoch;
+      const prior = previous?.automationNative?.epoch === epoch && Number(previous.automationNative.charId) === Number(cid) ? previous.automationNative : null;
+      out.automationNative = {charId: cid, epoch, lifecycle: (prior?.lifecycle ?? 0) + Number(closeController),
+        revision: f.rev ?? prior?.revision ?? null};
+      if (!previous?.automationNative) out.automationControllerEpoch = epoch;
     }
     if (f.kills !== undefined) out.kills = f.kills;
     // G8L-211 first-packet completeness: identity, level and exp fields of a full reach the screen fields.
@@ -363,14 +362,8 @@
           if (epoch === data.epoch && data.seq <= last) return 'dup';
           epoch = data.epoch; last = data.seq; cid = data.cid; gone = true; trusted = true;
           goneReason = typeof data.r === 'string' && data.r ? data.r : 'NOT_RESIDENT';
-          // Availability is not behavior. Close the controller lifetime without discarding Native's last phase/revision.
-          // HTTP continuations captured before gone must stay closed even after a same-epoch full returns.
-          const prior = getState()?.automationNative;
-          const unavailable = { character: { charId: cid }, derived: {}, partial: true,
-            automationNative: {charId: cid, epoch,
-              revision: prior?.epoch === epoch && Number(prior.charId) === Number(cid) ? prior.revision ?? null : null,
-              lifecycle: (prior?.lifecycle ?? 0) + 1},
-            removed: [['ownership'], ['automationControllerEpoch']] };
+          // Availability is not behavior: close the press lifetime while retaining Native's last phase/revision.
+          const unavailable = {...project({}, cid, getState(), false, epoch, true), removed: [['ownership'], ['automationControllerEpoch']]};
           remember(unavailable); apply(unavailable, { type, seq: last });
           observeLive('gone', {});
           return 'gone';
@@ -780,8 +773,7 @@
     return controller;
   }
   function withAutomationController(state, controller, scope = state?.automationNative) {
-    const native = state?.automationNative;
-    if (native && (Number(scope?.charId) !== Number(native.charId) || scope?.lifecycle !== native.lifecycle)) return state;
+    if (state?.automationNative && (Number(scope?.charId) !== Number(state.automationNative.charId) || scope?.lifecycle !== state.automationNative.lifecycle)) return state;
     if (!currentAutomationController(state, controller, scope?.epoch)) return state;
     return {...state, ownership: controller, automationControllerEpoch: scope?.epoch};
   }
