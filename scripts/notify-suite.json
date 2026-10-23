@@ -232,7 +232,9 @@
     "scripts/test-w-hunt-a-mutation-reporter.mjs",
     "scripts/test-w2-f-fix32-recovery-events.mjs",
     "scripts/test-w2-f-fix32-overlap-cap.mjs",
-    "scripts/test-ci-notify-scheduling.mjs"
+    "scripts/test-ci-notify-scheduling.mjs",
+    "scripts/test-g211-game-cli.mjs",
+    "scripts/test-g211-game-cli-mutations.mjs"
   ],
   [
     "node",
