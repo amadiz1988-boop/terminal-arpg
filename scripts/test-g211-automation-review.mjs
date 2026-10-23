@@ -25,7 +25,7 @@ function fixture(post = async () => ({})) {
   });
   vm.runInContext(delta, c);
   c.stateStreamSession = c.StateDelta.createStreamSession(() => 'page.a');
-  for (const name of ['applyCombatStreamState', 'mountCharacterConfigEditor', 'syncAdminSurfaceLink', 'setAfkStatus',
+  for (const name of ['applyCombatStreamState', 'mountCharacterConfigEditor', 'syncAdminSurfaceLink', 'renderAfkStatus',
     'setCharacter', 'renderMinimap', 'renderOnboarding', 'renderJobQuest', 'renderEden', 'setMusicContext',
     'setInventory', 'setEquipment', 'setServices', 'setLoot', 'setSupplyCycle', 'syncGrindTargetSummary']) c[name] = () => {};
   vm.runInContext(app.slice(app.indexOf('const characterBaseStatKeys'), app.indexOf('function characterCommandMeta')), c);
@@ -36,6 +36,7 @@ function fixture(post = async () => ({})) {
     '\nasync ' + extract('act'), c);
   const client = c.StateDelta.createDeltaClient({getState: () => c.lastState, apply: c.applyStateBody,
     fullState: c.applyStateBody, reconnect: () => assert.fail('no reconnect')});
+  c.stateDeltaClient = client;
   const start = app.indexOf("  stream.addEventListener('command', (event) => {");
   const end = app.indexOf("\n  for (const type", start);
   const stream = {addEventListener: (_name, fn) => {c.commandEvent = fn;}};

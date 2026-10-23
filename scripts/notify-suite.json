@@ -65,6 +65,7 @@
     "scripts/test-g211-t0-protocol-parity.mjs",
     "scripts/test-g211-gone-not-disconnect.mjs",
     "scripts/test-g211-gone-preserves-behavior.mjs",
+    "scripts/test-g211-cold-gone.mjs",
     "scripts/test-g211-i43-minimap-freshness.mjs",
     "scripts/test-g211-internal-loopback.mjs",
     "scripts/test-g211-view-no-game-write.mjs",
@@ -149,6 +150,8 @@
     "scripts/test-consumer-rejected.mjs",
     "scripts/test-g211-w2b-asset-versions.mjs",
     "scripts/test-dashboard-asset-versions.mjs",
+    "scripts/test-dashboard-module-versions.mjs",
+    "scripts/test-dashboard-module-csp.mjs",
     "scripts/test-g211-fix6-tracking.mjs",
     "scripts/test-g211-fix6-app.mjs",
     "scripts/test-g211-fix6-services.mjs",
@@ -231,7 +234,9 @@
     "scripts/test-w-hunt-a-mutation-reporter.mjs",
     "scripts/test-w2-f-fix32-recovery-events.mjs",
     "scripts/test-w2-f-fix32-overlap-cap.mjs",
-    "scripts/test-ci-notify-scheduling.mjs"
+    "scripts/test-ci-notify-scheduling.mjs",
+    "scripts/test-g211-game-cli.mjs",
+    "scripts/test-g211-game-cli-mutations.mjs"
   ],
   [
     "node",

@@ -297,3 +297,7 @@ docs/g211/native-contract/* -text
 ops/ro-stack/dashboard/*.js text eol=lf
 ops/ro-stack/dashboard/*.css text eol=lf
 ops/ro-stack/dashboard/index.html text eol=lf
+# Module maps use exact bytes, including nested entrypoints and their dependencies.
+ops/ro-stack/dashboard/**/*.mjs text eol=lf
+ops/ro-stack/dashboard/**/*.js text eol=lf
+ops/ro-stack/dashboard/**/*.html text eol=lf

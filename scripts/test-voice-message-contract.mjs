@@ -9,6 +9,7 @@ import {
 import { VOICE_LIMITS, resolveVoiceLimits } from '../ops/ro-stack/config/voice-limits.mjs';
 import { measureVoiceDurationMs } from '../ops/ro-stack/dashboard/voice-duration.mjs';
 import { createVoiceMessageService } from '../ops/ro-stack/voice-message-service.mjs';
+import { dashboardAssetUrl, dashboardModuleScriptUrl } from './lib/dashboard-asset-version-test.mjs';
 
 // G8L-244 voice messages: pure contract + service with injected doubles (no server, no DB).
 let checks = 0;
@@ -408,7 +409,7 @@ await check('dashboard_wiring_source_contract', async () => {
   assert.match(source, /action === VOICE_ACTION\) \{\s*throw new HttpError\(422, 'invalid_transition'\)/);
   assert.doesNotMatch(source, /async function queueVoiceMessage|async function serveVoice|web_voice_messages/);
   const html = await readFile(new URL('../ops/ro-stack/dashboard/index.html', import.meta.url), 'utf8');
-  assert.match(html, /<script type="module" src="\/voice-message-ui\.mjs\?v=g244-v1"><\/script>/);
+  assert.equal(dashboardModuleScriptUrl(html, 'voice-message-ui.mjs'), dashboardAssetUrl('voice-message-ui.mjs'));
   const ui = await readFile(new URL('../ops/ro-stack/dashboard/voice-message-ui.mjs', import.meta.url), 'utf8');
   assert.doesNotMatch(ui, /innerHTML|insertAdjacentHTML|outerHTML/);
 });

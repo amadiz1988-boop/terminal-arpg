@@ -96,7 +96,7 @@ function uiFixture(post) {
   const $ = key => {if (!nodes.has(key)) nodes.set(key, {}); return nodes.get(key);};
   const c = createContext({ $, console, crypto, setTimeout, clearTimeout, AbortController, taskInProgress: () => false,
     stateStreamSession: {isTaken: () => false, generation: () => 1, isRejected: () => false},
-    farmTargetBlockedMessage: reason => reason, setAfkStatus() {}, afkStatusLabel() {},
+    farmTargetBlockedMessage: reason => reason, renderAfkStatus() {},
     beginLatencyInteraction: () => ({}), completeLatencyInteraction() {}, api: post,
     refresh: () => assert.fail('automation must use its response or push, not reread state'),
   });
@@ -104,7 +104,11 @@ function uiFixture(post) {
   for (const file of ['state-delta.js', 'state-delta-view.js', 'command-tracking.js', 'state-delta-commands.js']) // index.html order
     runInContext(readFileSync(new URL('../ops/ro-stack/dashboard/' + file, import.meta.url), 'utf8'), c);
   c.StateDelta.commands = c.StateDelta.createCommandBus({setTimer: (cb, ms) => {timers.set(next, {cb, ms}); return next++;}, clearTimer: id => timers.delete(id)});
-  const ui = runInContext(`let lastState = {running:false, ownership:null, character:{charId:7}, automationNative:{epoch:1}};
+  const ui = runInContext(`let lastState = {character:{charId:7}, running:false, ownership:null};
+    const stateDeltaClient = StateDelta.createDeltaClient({getState:()=>lastState,
+      apply:partial=>{lastState={...lastState,...partial,character:{...lastState.character,...partial.character},derived:{...lastState.derived,...partial.derived}};},
+      fullState(){}, reconnect(){throw Error('unexpected reconnect');}});
+    stateDeltaClient.handle('full',{v:1,t:'full',cid:7,epoch:'native.idle',seq:1,f:{phase:'IDLE'}});
     const pendingItemCommands = new Map(), optimisticItemActions = new Map();
     ${between('const statCommandQueue = [];', '\nfunction trackStatIntent(')}
     ${extract('syncAutomationControls')}; ${extract('applyAutomationController')};
