@@ -226,7 +226,24 @@
       image.src = source;
     });
   }
-  async function readClassicAsset(url, {decode = 'json', ...options} = {}) {
+  const readonlyCatalogs = new Set([
+    '/ro/client/showcase/manifest.json', '/ro/data/skill-trees.json', '/ro/data/map-info.json',
+    '/skill-tree-layouts.json', '/skill-ui-assets.json',
+  ]);
+  const readonlyCatalogLoads = new Map();
+  function readClassicAsset(url, options = {}) {
+    if (!readonlyCatalogs.has(url) || options.signal || options.decode && options.decode !== 'json')
+      return fetchClassicAsset(url, options);
+    if (!readonlyCatalogLoads.has(url)) {
+      const loading = fetchClassicAsset(url, {...options, cache: 'default'}).catch(error => {
+        readonlyCatalogLoads.delete(url);
+        throw error;
+      });
+      readonlyCatalogLoads.set(url, loading);
+    }
+    return readonlyCatalogLoads.get(url);
+  }
+  async function fetchClassicAsset(url, {decode = 'json', ...options} = {}) {
     return boundedAsset(async signal => {
       const {readResponseJson} = await import('/http-read.mjs?v=g211-w2-f-http');
       signal.throwIfAborted();
