@@ -74,17 +74,17 @@ test('restored PA revision exceeds both saved and current revisions exactly', as
   assert.equal(f.all('persistent_agent_state')[1].revision, '9007199254740993');
 }));
 
-for (const [name, prepare, code] of [
-  ['foreign key', f => f.catalog.foreign.push({ table: 'inventory', column: 'char_id', parent: 'char', parentColumn: 'char_id' }), /SCHEMA_FOREIGN_KEY/],
-  ['account column', f => { addColumn(f, 'inventory', 'account_id', '11'); }, /SCOPE_ACCOUNT/],
-  ['companion link', f => f.sql.exec("UPDATE `char` SET homun_id='8' WHERE char_id='101'"), /SCOPE_COMPANION/],
-  ['pet owner', f => f.add('pet', [{ pet_id: '8', char_id: '101', account_id: '11' }], ['pet_id']), /SCOPE_PET_OWNER/],
-  ['generated column', f => { f.catalog.tables.find(t => t.name === 'inventory').columns[0].extra = 'STORED GENERATED'; }, /SCHEMA_GENERATED/],
-  ['live resident', f => f.add('persistent_agent_live_status', [{ char_id: '101', resident: '1' }]), /PA_RESIDENT/],
-  ['PA instance', f => f.sql.exec("UPDATE persistent_agent_state SET runtime_instance_id='live' WHERE char_id='101'"), /PA_RESIDENT/],
-  ['PA empty not NULL', f => f.sql.exec("UPDATE persistent_agent_state SET runtime_instance_id='' WHERE char_id='101'"), /PA_RESIDENT/],
-  ['PA queued', f => f.sql.exec("UPDATE persistent_agent_command SET command_status='QUEUED' WHERE char_id='101'"), /PENDING_COMMAND/],
-  ['PA running', f => f.sql.exec("UPDATE persistent_agent_command SET command_status='RUNNING' WHERE char_id='101'"), /PENDING_COMMAND/],
+for (const { name, prepare, code } of [
+  { name: 'foreign key', prepare: f => f.catalog.foreign.push({ table: 'inventory', column: 'char_id', parent: 'char', parentColumn: 'char_id' }), code: /SCHEMA_FOREIGN_KEY/ },
+  { name: 'account column', prepare: f => { addColumn(f, 'inventory', 'account_id', '11'); }, code: /SCOPE_ACCOUNT/ },
+  { name: 'companion link', prepare: f => f.sql.exec("UPDATE `char` SET homun_id='8' WHERE char_id='101'"), code: /SCOPE_COMPANION/ },
+  { name: 'pet owner', prepare: f => f.add('pet', [{ pet_id: '8', char_id: '101', account_id: '11' }], ['pet_id']), code: /SCOPE_PET_OWNER/ },
+  { name: 'generated column', prepare: f => { f.catalog.tables.find(t => t.name === 'inventory').columns[0].extra = 'STORED GENERATED'; }, code: /SCHEMA_GENERATED/ },
+  { name: 'live resident', prepare: f => f.add('persistent_agent_live_status', [{ char_id: '101', resident: '1' }]), code: /PA_RESIDENT/ },
+  { name: 'PA instance', prepare: f => f.sql.exec("UPDATE persistent_agent_state SET runtime_instance_id='live' WHERE char_id='101'"), code: /PA_RESIDENT/ },
+  { name: 'PA empty not NULL', prepare: f => f.sql.exec("UPDATE persistent_agent_state SET runtime_instance_id='' WHERE char_id='101'"), code: /PA_RESIDENT/ },
+  { name: 'PA queued', prepare: f => f.sql.exec("UPDATE persistent_agent_command SET command_status='QUEUED' WHERE char_id='101'"), code: /PENDING_COMMAND/ },
+  { name: 'PA running', prepare: f => f.sql.exec("UPDATE persistent_agent_command SET command_status='RUNNING' WHERE char_id='101'"), code: /PENDING_COMMAND/ },
 ]) test(`review guard refuses ${name}`, async () => setup(async f => {
   prepare(f);
   await assert.rejects(runCharacterBackup({ ...f.options, action: 'backup' }), code);
@@ -213,7 +213,11 @@ test('g8l received mail and attachment restore A while retaining B mail', async 
   assert.equal(f.all('char')[0].zeny, '9007199254740993');
 }));
 
-for (const [name, fields] of [['g8l_auction_listing', ['seller_char_id', 'buyer_char_id']], ['g8l_auction_order', ['buyer_char_id']], ['g8l_auction_order_fill', ['seller_char_id']]])
+for (const { name, fields } of [
+  { name: 'g8l_auction_listing', fields: ['seller_char_id', 'buyer_char_id'] },
+  { name: 'g8l_auction_order', fields: ['buyer_char_id'] },
+  { name: 'g8l_auction_order_fill', fields: ['seller_char_id'] },
+])
   test(`declared ${name} role columns require scoped indexes or explicit refusal`, async () => setup(async f => {
     f.add(name, [{ id: '1', ...Object.fromEntries(fields.map(key => [key, '101'])) }], ['id']);
     await assert.rejects(runCharacterBackup({ ...f.options, action: 'backup' }), /SCOPE_INDEX_REQUIRED/);
