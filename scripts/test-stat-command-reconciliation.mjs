@@ -156,6 +156,33 @@ test('unknown HTTP outcome retains the projection; the pushed row decides; an ad
   assert.equal(rejected.notice.textContent, '伺服器已拒絕能力配點');
 });
 
+test('UNKNOWN_CLOSED reconciliation resolves uncertainty without rollback until a newer Native stat revision', async () => {
+  const f = frontend();
+  const completion = f.addStatusPoint('str');
+  const request = f.requests[0];
+  request.resolve({ accepted: true, command: row(request, 'QUEUED') });
+  await flush();
+  f.push(row(request, 'FAILED', { reasonCode: 'RUNTIME_RESTARTED_RESULT_UNKNOWN' }));
+  // Run the shipped synchronous reconciliation before the bus waiter's async continuation.
+  f.reconcilePendingStatCommands();
+  assert.equal(f.notice.textContent, '結果未定（已結案），請以目前的背包、倉庫與金錢為準');
+  assert.equal(f.pending(), 1, 'closed uncertainty retains its projection until Native updates the stat domain');
+  assert.equal(f.displayed().str, 2);
+  assert.equal(f.displayed().statusPoint, 98);
+  const result = await completion;
+  assert.equal(result.accepted, false);
+  assert.equal(result.reason, 'RUNTIME_RESTARTED_RESULT_UNKNOWN');
+  f.observe(stats());
+  assert.equal(f.pending(), 1, 'an unchanged revision cannot settle a closed intent');
+  f.observe(stats(1, 100, 2));
+  assert.equal(f.pending(), 0);
+  assert.equal(f.displayed().str, 1, 'the newer Native values, not uncertainty, remove the projection');
+  assert.equal(f.displayed().statusPoint, 100);
+  await flush();
+  assert.equal(f.requests.length, 1, 'no readback GET or replacement POST');
+  assert.equal(f.timers.size, 0);
+});
+
 test('already sent intents remain projected when a newer snapshot has insufficient points', () => {
   const f = frontend();
   void f.addStatusPoint('str'); void f.addStatusPoint('str');

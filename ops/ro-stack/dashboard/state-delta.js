@@ -80,8 +80,9 @@
     const out = { character, derived, partial: true };
     if (epoch !== undefined) {
       const prior = previous?.automationNative;
-      out.automationNative = {charId: cid, epoch,
-        revision: f.rev ?? (prior?.epoch === epoch && Number(prior.charId) === Number(cid) ? prior.revision : null)};
+      const sameLifetime = prior?.epoch === epoch && Number(prior.charId) === Number(cid);
+      out.automationNative = {charId: cid, epoch, lifecycle: sameLifetime ? prior.lifecycle ?? 0 : 0,
+        revision: f.rev ?? (sameLifetime ? prior.revision : null)};
       if (!prior) out.automationControllerEpoch = epoch;
     }
     if (f.kills !== undefined) out.kills = f.kills;
@@ -362,8 +363,14 @@
           if (epoch === data.epoch && data.seq <= last) return 'dup';
           epoch = data.epoch; last = data.seq; cid = data.cid; gone = true; trusted = true;
           goneReason = typeof data.r === 'string' && data.r ? data.r : 'NOT_RESIDENT';
-          // Availability is not behavior, even before the first Native behavior arrives.
-          const unavailable = { character: { charId: cid }, derived: {}, partial: true, removed: [['ownership'], ['automationControllerEpoch']] };
+          // Availability is not behavior. Close the controller lifetime without discarding Native's last phase/revision.
+          // HTTP continuations captured before gone must stay closed even after a same-epoch full returns.
+          const prior = getState()?.automationNative;
+          const unavailable = { character: { charId: cid }, derived: {}, partial: true,
+            automationNative: {charId: cid, epoch,
+              revision: prior?.epoch === epoch && Number(prior.charId) === Number(cid) ? prior.revision ?? null : null,
+              lifecycle: (prior?.lifecycle ?? 0) + 1},
+            removed: [['ownership'], ['automationControllerEpoch']] };
           remember(unavailable); apply(unavailable, { type, seq: last });
           observeLive('gone', {});
           return 'gone';
@@ -773,6 +780,8 @@
     return controller;
   }
   function withAutomationController(state, controller, scope = state?.automationNative) {
+    const native = state?.automationNative;
+    if (native && (Number(scope?.charId) !== Number(native.charId) || scope?.lifecycle !== native.lifecycle)) return state;
     if (!currentAutomationController(state, controller, scope?.epoch)) return state;
     return {...state, ownership: controller, automationControllerEpoch: scope?.epoch};
   }

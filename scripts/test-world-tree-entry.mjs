@@ -64,6 +64,28 @@ for(const kind of Object.keys(endpoints))test(`${kind} outside Hub waits for ful
   assert.equal(await f.enter('KAFRA',f.play),false);
   end('ended');assert.equal(await run,true);assert.equal(f.session.state,'READY');
 });
+for(const kind of Object.keys(endpoints))test(`${kind} authoritative receipt starts deferred playback before service data mounts`,async()=>{
+  // A stale local first-frame hint cannot decide the server's CROSS_MAP obligation.
+  const f=fixture({kind,origin:'alberta',initialMap:'g8l_hub',autoPush:false});let end,plays=0;
+  const run=f.enter(kind,()=>{plays++;return new Promise(resolve=>{end=resolve;});});
+  await flush();
+  // service-entry-session.mjs serviceSnapshotPath: only MERCHANT has ?view=state.
+  const snapshotPath=`/api/${kind.toLowerCase()}${kind==='MERCHANT'?'?view=state':''}`;
+  const serviceReads=()=>f.requests.filter(r=>r.path===snapshotPath).length;
+  assert.equal(plays,0,'the local hint and QUEUED admission cannot start playback');
+  assert.equal(serviceReads(),0);assert.equal(f.posts,1);
+  f.push();await flush();
+  assert.equal(plays,1,'the matching pushed receipt was consumed and started CROSS_MAP playback');
+  assert.equal(typeof end,'function');
+  assert.equal(serviceReads(),0,'receipt consumption cannot mount service data before playback ends');
+  assert.equal(f.session.busy,true);assert.ok(f.events.every(e=>e.state!=='READY'));
+  assert.equal(await f.enter('KAFRA',f.play),false);
+  end('ended');assert.equal(await run,true);assert.equal(f.session.state,'READY');
+  assert.equal(serviceReads(),1);
+  assert.deepEqual(f.events.at(-1).detail.receipt,f.receipt);
+  assert.equal(f.events.at(-1).detail.mediaResult,'ended');
+  assert.equal(plays,1);assert.equal(f.posts,1);
+});
 test('stale local hint cannot waive authoritative CROSS_MAP playback',async()=>{
   const f=fixture({initialMap:'g8l_hub',origin:'alberta'});
   assert.equal(await f.enter('MERCHANT',f.play),true);assert.equal(f.films,1);

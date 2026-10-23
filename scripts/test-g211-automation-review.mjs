@@ -160,6 +160,22 @@ test('X3 same-revision opposite controller from a pre-gone press cannot flip Nat
   }
 });
 
+test('gone in a new Native epoch never labels the previous epoch revision as current', () => {
+  const h = fixture();
+  h.frame('full', 1, 10, 'IDLE');
+  const pressScope = h.c.lastState.automationNative;
+  assert.equal(h.gone(1, 'native.b'), 'gone');
+  assert.equal(h.c.lastState.automationNative.revision, null, 'revisions from different Native epochs are incomparable');
+  assert.equal(h.c.lastState.derived.runtimePhase, 'IDLE', 'availability does not invent new behavior');
+  h.c.applyAutomationController(controller(10, true), pressScope);
+  assert.equal(h.c.lastState.ownership, undefined);
+  h.frame('full', 2, 1, 'IDLE', 'native.b');
+  const gated = controller(1, false); gated.actions = {startFarm: false, stopFarm: false};
+  h.c.applyAutomationController(gated, h.c.lastState.automationNative);
+  assert.equal(h.query('#start').disabled, true, 'the new epoch may restart its revision counter');
+  assert.equal(h.query('#stop').disabled, true);
+});
+
 test('F2 QUEUED automation follows the original pushed terminal even before POST, without another state push', async () => {
   for (const status of ['REJECTED', 'FAILED', 'CANCELLED', 'CONFIRMED'])
     for (const early of [false, true]) for (const withController of [false, true]) {

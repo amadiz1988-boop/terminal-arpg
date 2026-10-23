@@ -53,6 +53,7 @@ test('scheduled notify retains every frozen file and names every added file exac
     'scripts/test-g211-game-cli-mutations.mjs',
     'scripts/test-south-gate-spawn-source.mjs',
     'scripts/test-world-tree-merchant-chain.mjs',
+    'scripts/test-world-tree-teleport-intent.mjs',
   ]);
   const serial = stages.filter(args => args.includes('--test-concurrency=1'));
   const parallel = stages.filter(args => args.includes('--test-concurrency=2'));
