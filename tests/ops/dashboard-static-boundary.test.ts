@@ -115,7 +115,7 @@ function call(path: string, method = 'GET', admin = false, extra: Record<string,
 // http.request does not pre-normalize them as fetch/new URL on the client would.
 const spellings = (file: string) => [
   '/' + file, '/' + file.toUpperCase(), '/' + file.replace(/[a-z]/, c => c.toUpperCase()),
-  '/' + [...file].map(c => c === '/' ? '/' : '%' + c.charCodeAt(0).toString(16)).join(''),
+  '/' + file.split('').map(c => c === '/' ? '/' : '%' + c.charCodeAt(0).toString(16)).join(''),
   '/%2e/' + file, '/x/%2e%2e/' + file, '/x/../' + file, '/./' + file,
   '/.//' + file, '/x/..//' + file, '//' + file, '/ro/../' + file,
   '/' + file + '/', '/' + file + '.', '/' + file + '%20', '/' + file + '::$DATA',
@@ -162,7 +162,7 @@ describe('dashboard static publication boundary', () => {
     expect(result.status).toBe(200);
     // HTML may contain a generated import map / deployment-owned pet attribute.
     if (!path.endsWith('.html') && path !== 'rainbow-item-search.js')
-      expect(result.body.equals(readFileSync(join(webRoot, path)))).toBe(true);
+      expect(result.body).toEqual(readFileSync(join(webRoot, path)));
     expect((await call('/' + path, 'HEAD', path.startsWith('admin/'))).status).toBe(200);
   });
 
