@@ -9,9 +9,10 @@
 // escape = reachable known-key store or array transfer. Each row is file::scope[route]::kind:text + at (arguments,
 // branch path, equal-call rank), never line numbers. Trusted runtime permits preserve that original identity.
 import ts from 'typescript';
-import { relative } from 'node:path';
+import { relative, resolve } from 'node:path';
+import { analysisKey, readAnalysis, writeAnalysis } from './lib/handler-native-wait-cache.mjs';
 import { createInertHolderCheck } from './handler-native-wait-holder.mjs';
-import { createOverlayProgram, createIdentityTools, createInvocationTools, createUseTools, createReceiverTools, createReceiverWaitTools, unwrap, literal, nameText, isFn, isHolder, isAssignOp, squash }
+import { createOverlayProgram, createIdentityTools, createInvocationTools, createUseTools, createReceiverTools, createReceiverWaitTools, memoizeContextEdges, unwrap, literal, nameText, isFn, isHolder, isAssignOp, squash }
   from './handler-native-wait-ast.mjs';
 
 export const WAIT_NAMES = Object.freeze(['waitForResetCommand', 'awaitLiveRevision', 'waitForCommandResult']);
@@ -370,8 +371,9 @@ export function analyzeProgram(program, root) {
   // invalidates memoized answers; the edge sets are finite (AST arguments / stores), so aliases and nested factories
   // can reveal further targets without a global property-name approximation.
   const { isBound, bindingTargets, bindingInvocations, invocationEdges, isFunctionMethod } = createInvocationTools({ valuesOf, propValues, isReflectCall });
-  const { instance, constructorOf, contextValues, contextEdges } = createReceiverTools({
+  const receiverTools = createReceiverTools({
     valuesOf, propValues, anyMember, symbolOf, assigns, constKey, invocationEdges, isReflectCall });
+  const { instance, constructorOf, contextValues } = receiverTools;
   const clearValues = () => { memoExpr.clear(); memoSym.clear(); memoRet.clear(); memoProp.clear(); memoNames.clear(); };
   for (let changed = true; changed;) {
     changed = false;
@@ -423,6 +425,9 @@ export function analyzeProgram(program, root) {
     }
     if (changed) clearValues();
   }
+
+  const stableEdges = memoizeContextEdges(receiverTools.contextEdges);
+  const contextEdges = (call, receiver) => stableEdges(call, instance(receiver) ? receiver : null);
 
   // ---- one walk per file: calls, value uses (pass / escape / inline), roots ----
   const ownerEvents = new Map(); // owner (fn node or SourceFile) -> events
@@ -760,9 +765,18 @@ export function analyzeProgram(program, root) {
   for (const s of sites) delete s.pos;
   return { sites, missingSeeds, roots: roots.size, reachable: reachable.size, waiting: waiting.size, waitingProps: [...waitingProps].sort() };
 }
-let lastProgram;
+let lastProgram, lastAnalysis;
 export function analyzeFiles(root, files) {
+  // Still rebuild the overlay to observe disk-only imports and module format changes before reusing any answer.
   const program = buildProgram(root, files, lastProgram);
   lastProgram = program;
-  return analyzeProgram(program, root);
+  const key = analysisKey(program, resolve(root));
+  if (lastAnalysis?.key === key) return structuredClone(lastAnalysis.result);
+  const directory = process.env.HANDLER_NATIVE_WAIT_CACHE_DIR;
+  const cached = readAnalysis(directory, key);
+  const result = cached ?? analyzeProgram(program, root);
+  if (!cached) writeAnalysis(directory, key, result);
+  // One entry bounds retention; callers can edit their result without poisoning the next analysis.
+  lastAnalysis = { key, result: structuredClone(result) };
+  return result;
 }
