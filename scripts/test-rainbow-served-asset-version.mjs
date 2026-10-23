@@ -1,0 +1,49 @@
+// The cache token must name the bytes serveFile actually returns.
+// production-item-drop-files.mjs redirects some URLs to the frozen archive;
+// hashing the same-named dashboard file would publish a token for bytes nobody receives.
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import test from 'node:test';
+import { productionItemDropFile } from '../ops/ro-stack/production-item-drop-files.mjs';
+import { syncDashboardAssetVersions } from './gen-dashboard-asset-versions.mjs';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const dash = new URL('../ops/ro-stack/dashboard/', import.meta.url);
+const hash = bytes => createHash('sha256').update(bytes).digest('hex').slice(0, 16);
+
+const MAPPED = '/rainbow-item-search.js';
+
+test('mapped classic URL version equals the frozen file the server sends, not the dashboard copy', () => {
+  const html = readFileSync(new URL('index.html', dash), 'utf8');
+  const token = html.match(/src="\/rainbow-item-search\.js\?v=([^"&]+)/)?.[1];
+  const served = productionItemDropFile(root, MAPPED);
+  assert.ok(served, 'mapping must name the file serveFile returns');
+  assert.notEqual(resolve(served), resolve(root, 'ops/ro-stack/dashboard/rainbow-item-search.js'));
+  assert.equal(token, hash(readFileSync(served)), MAPPED);
+});
+
+// Temp repo whose dashboard copy differs from the frozen archive. The generator
+// must stamp the archive bytes, because that is what serveFile returns.
+test('generator hashes the mapped file: a dashboard-only hash leaves the served token stale', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'rainbow-served-version-'));
+  const dashboard = join(dir, 'ops/ro-stack/dashboard');
+  const index = join(dashboard, 'index.html');
+  const dashboardCopy = 'dashboard copy, not served\n';
+  try {
+    mkdirSync(dashboard, { recursive: true });
+    symlinkSync(join(root, 'archive'), join(dir, 'archive'), 'junction');
+    writeFileSync(index, '<script src="/rainbow-item-search.js?v=old" defer></script>');
+    writeFileSync(join(dashboard, 'rainbow-item-search.js'), dashboardCopy);
+    const result = syncDashboardAssetVersions(dashboard, { write: true, repoRoot: dir });
+    assert.equal(result.changed, true);
+    const served = productionItemDropFile(dir, MAPPED);
+    assert.ok(served.startsWith(join(dir, 'archive')));
+    const written = readFileSync(index, 'utf8');
+    assert.match(written, new RegExp(`src="/rainbow-item-search\\.js\\?v=${hash(readFileSync(served))}"`));
+    assert.doesNotMatch(written, new RegExp(`v=${hash(dashboardCopy)}`));
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
