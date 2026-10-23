@@ -1,3 +1,9 @@
+## 2026-10-23 19:36:35 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #326 MERGED -> 47ea3f6a38f524f93b3a2223bd7df1c86fbb242f
+
+head ec5612b37d43ecac9528a3e25a7ee9e440cbf7a6, --match-head-commit
+
+CI GREEN, batch baseline badd62742903c8e63dd55b69f51d11421dc6caf6, heads ec5612b37d43ecac9528a3e25a7ee9e440cbf7a6, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-7e72e6c79d46466da158378c94b14387, 747s
+
 ## 2026-10-23 19:35:19 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #326 @ ec5612b37d43ecac9528a3e25a7ee9e440cbf7a6
 
 ES module URL 版本改用 import map 依內容雜湊
