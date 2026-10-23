@@ -5,8 +5,12 @@ import { resolve, dirname, parse } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const MAX_BYTES = 64 * 1024 * 1024;
-const DIRECT = new Set(('char inventory cart_inventory memo skill hotkey char_reg_num char_reg_str global_reg_value sc_data bonus_script quest achievement skillcooldown mercenary_owner mercenary homunculus elemental friends character_meta web_character_grants web_quest_runtime web_quest_commit').split(' '));
-const PA = new Set(('persistent_agent_state persistent_agent_save_ledger persistent_agent_command persistent_agent_combat_event persistent_agent_live_character persistent_agent_live_dialog persistent_agent_live_entity persistent_agent_live_gacha persistent_agent_live_inventory persistent_agent_live_quest persistent_agent_live_quest_sequence persistent_agent_live_refine persistent_agent_live_shop persistent_agent_live_skill persistent_agent_live_status persistent_agent_quest_checkpoint persistent_agent_rollout_allowlist persistent_agent_rollout_event persistent_agent_resident persistent_life_event persistent_life_session').split(' '));
+const DIRECT = new Set(('char inventory cart_inventory memo skill hotkey char_reg_num char_reg_str global_reg_value sc_data bonus_script quest achievement skillcooldown mercenary_owner mercenary homunculus elemental friends web_character_grants web_quest_runtime web_quest_commit').split(' '));
+const PA = new Set(('persistent_agent_state persistent_agent_save_ledger persistent_agent_live_character persistent_agent_live_dialog persistent_agent_live_entity persistent_agent_live_gacha persistent_agent_live_inventory persistent_agent_live_quest persistent_agent_live_quest_sequence persistent_agent_live_refine persistent_agent_live_shop persistent_agent_live_skill persistent_agent_live_status persistent_agent_quest_checkpoint persistent_agent_resident').split(' '));
+// rAthena char_delete appends charlog; saving character state never rewinds logs or admin policy.
+const AUDIT = new Set(('persistent_agent_command persistent_agent_combat_event persistent_agent_rollout_event persistent_life_event persistent_life_session').split(' '));
+const ADMIN = new Set(['persistent_agent_rollout_allowlist', 'character_meta']);
+const restorable = rows => Object.fromEntries(Object.entries(rows).filter(([name]) => !AUDIT.has(name) && !ADMIN.has(name)));
 const ACCOUNT = new Set(('storage acc_reg_num acc_reg_str global_acc_reg_num global_acc_reg_str').split(' '));
 const INDIRECT = new Set(['pet', 'mail', 'mail_attachments', 'g8l_mail', 'g8l_mail_attachment', 'skill_homunculus', 'skillcooldown_homunculus', 'skillcooldown_mercenary']);
 // Explicit schema registration (rAthena main/upgrades + project reference/015 DDL).
@@ -37,7 +41,7 @@ const equal = (a, b) => json(a) === json(b);
 const rowHash = rows => sha(json(rows.map(json).sort()));
 const ident = name => /^[a-zA-Z0-9_]+$/.test(name) ? `\`${name}\`` : fail('SCHEMA_IDENTIFIER');
 const has = (table, name) => table.columns.some(c => c.name === name);
-const direct = t => DIRECT.has(t.name) || (PA.has(t.name) && has(t, 'char_id'));
+const direct = t => DIRECT.has(t.name) || ((PA.has(t.name) || AUDIT.has(t.name)) && has(t, 'char_id'));
 const statistics = rows => Object.fromEntries(Object.entries(rows).map(([name, values]) => [name, { count: values.length, sha256: rowHash(values) }]));
 export const selected = (row, conditions = []) => conditions.some(condition =>
   Object.entries(condition).every(([key, values]) => values.includes(row[key])));
@@ -53,8 +57,8 @@ function checkCatalog(catalog, includeAccount = false) {
   for (const t of catalog.tables) {
     ident(t.name);
     for (const c of t.columns) ident(c.name);
-    if (!DIRECT.has(t.name) && !PA.has(t.name) && !ACCOUNT.has(t.name) && !INDIRECT.has(t.name) && !EXCLUDED.has(t.name) && !GLOBAL.has(t.name)) fail('UNKNOWN_SCOPE');
-    const declared = CHAR_COLUMNS[t.name] ?? (direct(t) || t.name === 'pet' || EXCLUDED_CHAR.has(t.name) ? ['char_id'] : []);
+    if (!DIRECT.has(t.name) && !PA.has(t.name) && !AUDIT.has(t.name) && !ADMIN.has(t.name) && !ACCOUNT.has(t.name) && !INDIRECT.has(t.name) && !EXCLUDED.has(t.name) && !GLOBAL.has(t.name)) fail('UNKNOWN_SCOPE');
+    const declared = CHAR_COLUMNS[t.name] ?? (direct(t) || ADMIN.has(t.name) || t.name === 'pet' || EXCLUDED_CHAR.has(t.name) ? ['char_id'] : []);
     if (t.columns.some(c => /char/i.test(c.name) && !declared.includes(c.name))) fail('UNKNOWN_SCOPE');
     if (!(direct(t) || INDIRECT.has(t.name) || t.name === 'storage' || (includeAccount && ACCOUNT.has(t.name)))) continue;
     if (t.engine !== 'InnoDB') fail('TRANSACTIONAL_ENGINE_REQUIRED');
@@ -211,9 +215,9 @@ export async function runCharacterBackup(options) {
     for (const [name, rows] of Object.entries(locations))
       if (rows.some(r => !selected(r, plan[name]))) fail('VALUE_MOVED_OUTSIDE_SCOPE');
     const preimageSha256 = await durable(options.preimage, current);
-    await db.replace(plan, saved.rows);
+    await db.replace(restorable(plan), restorable(saved.rows));
     const after = await db.readScope(catalog, charId, accountId, includeAccount);
-    if (!equal(statistics(after), saved.tables)) fail('READBACK_MISMATCH');
+    if (!equal(statistics(restorable(after)), statistics(restorable(saved.rows)))) fail('READBACK_MISMATCH');
     // Check metadata again before commit; all accessed tables hold transaction metadata locks.
     if (!equal(catalog, await db.inspect())) fail('SCHEMA_MISMATCH');
     return { status: 'RESTORED', sha256: options.expectedSha256, preimage: resolve(options.preimage), preimageSha256 };
