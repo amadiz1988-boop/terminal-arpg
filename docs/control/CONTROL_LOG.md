@@ -1,3 +1,12 @@
+## 2026-10-23 21:59:05 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #329 @ 177a8e921a4f0189cdab5b459c25056f4e8f26eb
+
+Web 唯讀效能：靜態壓縮、共享音效、快取
+
+CI GREEN, batch baseline 70ecbcc46d05859e93c6436dddc98b0b790e8979, heads 177a8e921a4f0189cdab5b459c25056f4e8f26eb, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-f4c409d10fcb4992a6af3ce6d34bc9b4, 1044s
+
+Tests approval: 中控 10/23 D31：notify 清單登記 test-web-readonly-performance；兩個 dashboardServer harness（native-wait-runtime、tt-gate）加 compressReadonly 直通
+SkipCi: False
+
 ## 2026-10-23 21:12:41 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #330 MERGED -> 70ecbcc46d05859e93c6436dddc98b0b790e8979
 
 head 113705e10117e3104fe9c36418e1303fe1379185, --match-head-commit
