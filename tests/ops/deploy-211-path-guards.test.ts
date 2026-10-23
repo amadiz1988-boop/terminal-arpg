@@ -12,8 +12,8 @@ describe.runIf(process.platform === 'win32')('deploy-211 public path admission',
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, typeof value === 'string' ? value : JSON.stringify(value));
   }
-  function fixture() {
-    const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'g211-path-guards-')));
+  function fixture(label = '') {
+    const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), `g211-path-guards-${label}`)));
     roots.push(root);
     const target = path.join(root, 'target'), run = path.join(root, 'runs/fixture'), candidate = path.join(root, 'candidate');
     for (const dir of [target, run, candidate]) fs.mkdirSync(dir, { recursive: true });
@@ -80,6 +80,63 @@ describe.runIf(process.platform === 'win32')('deploy-211 public path admission',
     const r = cli('fixture', f.root, f.target, f.run, form(f.target));
     expect(r.stderr + r.stdout).toMatch(/FIXTURE_PATHS_OVERLAP|PATH_NOT_LOCAL/);
     expect(r.status).not.toBe(0);
+  });
+
+  test.each(forms)('deploy and rollback consume the admitted action paths: %s', (_name, form) => {
+    const f = fixture();
+    for (const name of ['package.json', 'package-lock.json']) fs.rmSync(path.join(f.candidate, name));
+    put(path.join(f.candidate, 'public/ro/path.txt'), 'canonical payload');
+    const aliased = { ...f, root: form(f.root), target: form(f.target), candidate: form(f.candidate) };
+    const dry = ps('deploy', aliased);
+    if (_name === 'UNC' || _name === 'extended prefix') {
+      refused(dry, 'PATH_NOT_LOCAL');
+      expect(fs.existsSync(path.join(f.run, 'plan.json'))).toBe(false);
+      return;
+    }
+    ok(dry);
+    const plan = JSON.parse(fs.readFileSync(path.join(f.run, 'plan.json'), 'utf8'));
+    expect(plan.files[0].rel).toBe('public\\ro\\path.txt');
+    expect(plan.files[0].target.toLowerCase()).toBe(path.join(f.target, 'public/ro/path.txt').toLowerCase());
+    ok(ps('deploy', aliased, ['-Execute']));
+    expect(fs.readFileSync(path.join(f.target, 'public/ro/path.txt'), 'utf8')).toBe('canonical payload');
+    ok(ps('rollback', aliased));
+    ok(ps('rollback', aliased, ['-Execute']));
+    expect(fs.existsSync(path.join(f.target, 'public/ro/path.txt'))).toBe(false);
+    expect(fs.readFileSync(path.join(f.target, 'node_modules/old.txt'), 'utf8')).toBe('previous bytes');
+  }, 120000);
+
+  test('canonical admission and staging preserve Unicode path bytes across PowerShell and Node', () => {
+    const f = fixture('中文-');
+    ok(cli('fixture', f.root, f.target, f.run, f.candidate));
+    ok(cli('plan', f.target, f.run, f.candidate, f.storage));
+    expect(fs.existsSync(path.join(f.run, 'npm-stage.json'))).toBe(true);
+  });
+
+  test('single-file scope rejects a short-name alias of a forbidden target directory', () => {
+    const f = fixture();
+    for (const name of ['package.json', 'package-lock.json']) fs.rmSync(path.join(f.candidate, name));
+    const protectedDir = path.join(f.target, 'ops/ro-stack/node_modules');
+    fs.mkdirSync(protectedDir, { recursive: true });
+    const shortName = path.basename(forms[1][1](protectedDir));
+    expect(shortName.toLowerCase()).not.toBe('node_modules');
+    put(path.join(f.candidate, `ops/ro-stack/${shortName}/pkg/index.js`), 'must not deploy');
+    refused(ps('deploy', f), 'FORBIDDEN_PATH');
+    expect(fs.existsSync(path.join(protectedDir, 'pkg/index.js'))).toBe(false);
+  });
+
+  test('mapped DOS drive aliases are resolved before containment admission', () => {
+    const f = fixture();
+    const mappings = spawnSync('subst.exe', [], { encoding: 'utf8', timeout: 10000, windowsHide: true });
+    ok(mappings);
+    const drive = [...'ZYXWVUTSRQPONMLKJIHGF'].find(letter => !fs.existsSync(`${letter}:/`) && !mappings.stdout.includes(`${letter}:`));
+    expect(drive).toBeDefined();
+    const mapped = `${drive}:`;
+    ok(spawnSync('subst.exe', [mapped, f.root], { encoding: 'utf8', timeout: 10000, windowsHide: true }));
+    try {
+      ok(cli('fixture', f.root, `${mapped}\\target`, f.run, f.candidate));
+    } finally {
+      ok(spawnSync('subst.exe', [mapped, '/d'], { encoding: 'utf8', timeout: 10000, windowsHide: true }));
+    }
   });
 
   test('dependency plan rejects candidate equal to target outside fixture admission', () => {

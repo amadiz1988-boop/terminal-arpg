@@ -161,6 +161,7 @@ test('a failed dependency swap automatically restores package files and preserve
   expect(JSON.parse(fs.readFileSync(path.join(f.runs, 'fixture/result.json'), 'utf8')).status).toBe('FAILED_SWAP_RESTORED');
   expect(snapshot(path.join(f.target, 'node_modules'))).toBe(before);
   expect(['package.json', 'package-lock.json'].map(name => fs.readFileSync(path.join(f.target, name)))).toEqual(packagesBefore);
+  expect(fs.existsSync(path.join(f.target, 'node_modules.g211-swap-next/unrelated.txt'))).toBe(true);
   expect(fs.readFileSync(path.join(f.target, 'node_modules.g211-swap-next/unrelated.txt'), 'utf8')).toBe('must not overwrite an existing temporary tree');
 }, 120000);
 
