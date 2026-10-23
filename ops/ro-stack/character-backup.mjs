@@ -29,7 +29,7 @@ const CHAR_COLUMNS = {
 };
 const EXCLUDED_CHAR = new Set(('guild guild_member guild_expulsion guild_storage_log buyingstores vendings merchant_configs char_configs character_meta_audit web_admin_quarantine_recovery_events web_voice_messages g8l_boundary_intent web_auction_player web_auction_watch web_auction_text_request').split(' '));
 const BOUNDARY = { auction: ['seller_id', 'buyer_id'], g8l_auction_listing: ['seller_char_id', 'buyer_char_id'],
-  g8l_auction_order: ['buyer_char_id'], g8l_auction_order_fill: ['seller_char_id'], g8l_boundary_intent: ['char_id'] };
+  g8l_auction_order: ['buyer_char_id'], g8l_auction_order_fill: ['seller_char_id'], g8l_boundary_intent: ['char_id'], mail: ['send_id'] };
 const VALUE_TABLES = new Set(('inventory cart_inventory storage vip_storage guild_storage mail_attachments auction g8l_auction_listing g8l_mail_attachment g8l_auction_item_hold').split(' '));
 const RELATIONS = ['party_id', 'guild_id', 'clan_id', 'partner_id', 'father', 'mother', 'child'];
 const fail = code => { throw new Error(code); };
