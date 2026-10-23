@@ -27,11 +27,11 @@ const plain = value => JSON.parse(JSON.stringify(value));
 const history = (rc, at = 1000) => ({ cmd: null, src: 'FARM', st: 'STANDBY', rc, at });
 
 function fixture() {
-  const nodes = new Map();
+  const nodes = new Map(), titles = [];
   const query = key => { if (!nodes.has(key)) nodes.set(key, { textContent: '', disabled: false, title: '' }); return nodes.get(key); };
   const c = vm.createContext({ console, AbortController, $: query, lastState: { character: { charId: 7 }, running: false, derived: {} },
     setTimeout() { return {}; }, clearTimeout() {}, statCommandQueue: [], optimisticItemActions: new Map(), window: { dispatchEvent() {} },
-    Event: class {}, document: { activeElement: null }, duration: () => '', taskInProgress: () => false,
+    Event: class {}, document: { activeElement: null, get title() { return titles.at(-1); }, set title(label) { titles.push(label); } }, duration: () => '', taskInProgress: () => false,
     farmTargetBlockedMessage: value => `BLOCKER:${value}`, beginLatencyInteraction: () => ({}), completeLatencyInteraction() {},
     api: async () => assert.fail('不得重讀 API'), reconcilePendingStatCommands() {},
     appCommandController: null, appCommandCharId: null, statAuthoritativeState: null, statCharacterId: null,
@@ -42,13 +42,12 @@ function fixture() {
   for (const name of ['applyCombatStreamState', 'mountCharacterConfigEditor', 'syncAdminSurfaceLink', 'setCharacter', 'renderMinimap', 'renderOnboarding',
     'renderJobQuest', 'renderEden', 'setMusicContext', 'setInventory', 'setEquipment', 'setServices', 'setLoot', 'setSupplyCycle', 'syncGrindTargetSummary'])
     c[name] = () => {};
-  const titles = [];
-  c.setAfkStatus = label => titles.push(label);
   vm.runInContext(app.slice(app.indexOf('const characterBaseStatKeys'), app.indexOf('function characterCommandMeta')), c);
-  vm.runInContext(app.slice(app.indexOf('const afkStatusSupplyPhases'), app.indexOf('// G8L-211: the only writer of the title-bar #status')), c);
+  vm.runInContext(app.slice(app.indexOf('const afkStatusSupplyPhases'), app.indexOf('// G8L-211: supply is a fixed part')), c);
   vm.runInContext(['syncAutomationControls', 'applyAutomationController', 'resetAppCommandScope', 'applyStateBody'].map(extract).join('\n'), c);
   const client = c.StateDelta.createDeltaClient({ getState: () => c.lastState, apply: c.applyStateBody, fullState: c.applyStateBody,
     reconnect: () => assert.fail('no reconnect') });
+  c.stateDeltaClient = client;
   let seq = 0, epoch = 0;
   const send = (type, f, cid = 7) => { seq += 1; return client.handle(type, { cid, seq, epoch: `native.${epoch}`, f }); };
   return {

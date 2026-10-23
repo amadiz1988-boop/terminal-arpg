@@ -50,14 +50,14 @@ function page({ timers = null } = {}) {
   for (const name of ['applyCombatStreamState', 'mountCharacterConfigEditor', 'syncAdminSurfaceLink', 'setCharacter', 'renderMinimap', 'renderOnboarding',
     'renderJobQuest', 'renderEden', 'setMusicContext', 'setInventory', 'setEquipment', 'setServices', 'setLoot', 'setSupplyCycle', 'syncGrindTargetSummary'])
     c[name] = () => {};
-  c.setAfkStatus = () => {};
   vm.runInContext(app.slice(app.indexOf('const characterBaseStatKeys'), app.indexOf('function characterCommandMeta')), c);
-  vm.runInContext(app.slice(app.indexOf('const afkStatusSupplyPhases'), app.indexOf('// G8L-211: the only writer of the title-bar #status')), c);
+  vm.runInContext(app.slice(app.indexOf('const afkStatusSupplyPhases'), app.indexOf('// G8L-211: supply is a fixed part')), c);
   vm.runInContext('let appCommandController = null, appCommandCharId = null, appCommandPageHidden = false;\n' +
     ['syncAutomationControls', 'applyAutomationController', 'resetAppCommandScope', 'appCommandScope', 'applyStateBody', 'act',
       'deliverAppCommand', 'settleNoopAppCommand', 'rejectAppCommand', 'waitAppCommandAcrossPages'].map(extract).join('\n'), c);
   const client = c.StateDelta.createDeltaClient({ getState: () => c.lastState, apply: c.applyStateBody, fullState: c.applyStateBody,
     reconnect: () => assert.fail('no reconnect') });
+  c.stateDeltaClient = client;
   let seq = 0, epoch = 0;
   const send = (type, f) => { seq += 1; return client.handle(type, { cid: CHAR, seq, epoch: `native.${epoch}`, f }); };
   const h = {

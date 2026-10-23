@@ -3,7 +3,6 @@
 (function (root) {
   const farmRunningPhases = new Set(['AUTO_FARM', 'RECOVERING', 'RESPAWNING', 'DEAD', 'SUPPLY', 'RETURN_TO_FARM']);
   const SUPPLY_LABEL = '補給中';
-
   // G8L-211 P-EQUIP: Native inventory slots and the worn list in the /api/state item shapes (the server read model imports the
   // same two functions). Native slot (persistent_agent_notify.hpp item_json): i index, id nameid, n amount, eq worn mask (always,
   // since Native #67); rf refine, at broken flag, b bound, c cards, o options only when non-zero. Absent means 0 and a slot
@@ -49,7 +48,6 @@
         inventoryGeneration: slot?.inventoryGeneration ?? null, aegisName: slot?.aegisName ?? null, name: slot?.name};
     });
   }
-
   // G8L-211 P-IR-0: the supply overlay of one frame (supplyCycle, supplyPhase), or undefined when the frame leaves it. The title bar
   // (project) and the server wing check apply it per frame in push order: a supply stage while the phase stays AUTO_FARM counts;
   // an AUTO_FARM/IDLE phase, or a full without supply, ends it.
@@ -61,7 +59,6 @@
       out = {supplyCycle: null, supplyPhase: null};
     return out;
   }
-
   // Native fields (DESIGN 3.1) -> the partial /api/state shape mergeDashboardState accepts.
   function project(f, cid, previous, full = false, epoch = previous?.automationNative?.epoch) {
     const character = { charId: cid };
@@ -300,6 +297,12 @@
       suspend() { trusted = false; },
       // True once a full gave this client its baseline; a healthy connection alone does not mean the hot data is current.
       hasFull: () => epoch !== null,
+      // Only pushed behavior counts, never a cold HTTP read model or a gone epoch.
+      behavior(characterId = cid) {
+        if (Number(characterId) !== Number(cid) || hot?.running === undefined) return null;
+        const {runtimePhase, supplyPhase, supplyCycle, standbyReason} = hot.derived;
+        return {running: hot.running, derived: {runtimePhase, supplyPhase, supplyCycle, standbyReason}};
+      },
       // Why the character is not resident since the last gone (Native r: NOT_RESIDENT / FORGET), null once a full arrived.
       goneReason: () => (gone ? goneReason : null),
       version: () => version,
@@ -359,10 +362,8 @@
           if (epoch === data.epoch && data.seq <= last) return 'dup';
           epoch = data.epoch; last = data.seq; cid = data.cid; gone = true; trusted = true;
           goneReason = typeof data.r === 'string' && data.r ? data.r : 'NOT_RESIDENT';
-          // Availability is not behavior: keep Native's last phase/supply; only a cold page defaults to standby.
-          const unavailable = { character: { charId: cid }, derived: {}, partial: true,
-            removed: [['ownership'], ['automationControllerEpoch']] };
-          if (hot?.running === undefined) Object.assign(unavailable, { derived: { runtimePhase: 'OFFLINE', supplyPhase: null, supplyCycle: null }, running: false });
+          // Availability is not behavior, even before the first Native behavior arrives.
+          const unavailable = { character: { charId: cid }, derived: {}, partial: true, removed: [['ownership'], ['automationControllerEpoch']] };
           remember(unavailable); apply(unavailable, { type, seq: last });
           observeLive('gone', {});
           return 'gone';
@@ -554,7 +555,6 @@
       takeOver() { taken = false; token = null; opened = false; rejection = false; generation += 1; },
     };
   }
-
   // Command results pushed on the state stream (`command` events); controllers wait here, never poll: wait() resolves with the first
   // row satisfying `until` (default terminal; an earlier row counts) or null at timeoutMs (one-shot timer; null: none). No reads.
   // W2-B (合約 v0.4 §1.1, §1.4, §9.1): only status + reasonCode classify (rule A1); the classification below is a copy of the logic in
@@ -776,19 +776,24 @@
     if (!currentAutomationController(state, controller, scope?.epoch)) return state;
     return {...state, ownership: controller, automationControllerEpoch: scope?.epoch};
   }
-  function syncAutomationControls(state, {query, taskInProgress, message, rejected}) {
-    const controller = currentAutomationController(state);
+  // Cold reads are not Native behavior; keep their loading hint outside the three-state title.
+  const renderNativeBehavior = (behavior, show, unavailable) => behavior ? show(behavior) : unavailable();
+  function syncAutomationControls(state, {query, taskInProgress, message, rejected, unavailable = false, nativeClient}) {
+    const behavior = nativeClient?.behavior(state?.character?.charId);
+    if (nativeClient) { unavailable = !behavior; state = behavior ? {...state, ...behavior, derived: {...state?.derived, ...behavior.derived}} : state; }
+    const controller = unavailable ? null : currentAutomationController(state);
     const actions = controller?.actions, blockers = controller?.actionBlockers ?? {};
-    const activeTask = taskInProgress(state?.derived);
-    const offline = state?.derived?.runtimePhase === 'OFFLINE', held = root.StateDelta.heldPressNotice?.(state, offline || activeTask), locked = root.StateDelta.pressLocked?.(state) === true; // W1 hotfix: the held refusal of the last hunt press; a press waits for its own result (state-delta-commands.js)
+    const activeTask = !unavailable && taskInProgress(state?.derived);
+    const offline = state?.derived?.runtimePhase === 'OFFLINE', held = !unavailable && root.StateDelta.heldPressNotice?.(state, offline || activeTask), locked = unavailable || root.StateDelta.pressLocked?.(state) === true; // W1 hotfix: the held refusal of the last hunt press; a press waits for its own result (state-delta-commands.js)
     query('#start').disabled = locked || offline || (actions ? actions.startFarm !== true : activeTask || Boolean(state?.running));
     query('#stop').disabled = locked || offline || (actions ? actions.stopFarm !== true : activeTask || !state?.running);
     query('#start').title = blockers.startFarm ? message(blockers.startFarm) : '';
     query('#stop').title = blockers.stopFarm ? message(blockers.stopFarm) : '';
     query('#automationNotice').textContent = rejected
       ? '連線名額已滿，稍後自動重試'
+      : unavailable ? '正在讀取角色即時狀態'
       : blockers.startFarm && !state?.running ? message(blockers.startFarm)
       : activeTask ? '目前正在執行任務，完成後會自動恢復掛機。' : state?.running || offline ? '' : held ?? knownReasonText(state?.derived?.standbyReason?.code) ?? '';
   }
-  root.StateDelta = { automationReasonText, knownReasonText, withAutomationController, syncAutomationControls, project, supplyOverlay, nativeSlot, nativeEquipment, pushedValueOmitted, withoutOmittedFields, retryAfterMs, StateEventSource, patchPartial, removePaths, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createCommandBus, commandOutcome, outcomeRank, isSettled, isNotDelivered, COMMAND_OUTCOME_TEXT, commands: createCommandBus(), SUPPLY_LABEL };
+  root.StateDelta = { renderNativeBehavior, automationReasonText, knownReasonText, withAutomationController, syncAutomationControls, project, supplyOverlay, nativeSlot, nativeEquipment, pushedValueOmitted, withoutOmittedFields, retryAfterMs, StateEventSource, patchPartial, removePaths, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createCommandBus, commandOutcome, outcomeRank, isSettled, isNotDelivered, COMMAND_OUTCOME_TEXT, commands: createCommandBus(), SUPPLY_LABEL };
 })(globalThis);
