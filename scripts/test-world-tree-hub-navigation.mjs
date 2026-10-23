@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
 import { resolve, join } from 'node:path';
 import { createHubReturn } from '../ops/ro-stack/dashboard/world-tree-return.mjs';
 import { createTeleportLock } from '../ops/ro-stack/dashboard/world-tree-teleport-lock.mjs';
 import '../ops/ro-stack/dashboard/state-delta.js';
-import { dashboardAssetUrl, dashboardModuleScriptUrl } from './lib/dashboard-asset-version-test.mjs';
+import { dashboardAssetUrl, dashboardModuleScriptUrl, readDashboardTestFile as readFile } from './lib/dashboard-asset-version-test.mjs';
 
 const stack = resolve(process.env.G197_STACK_ROOT ?? join(import.meta.dirname, '../ops/ro-stack'));
 
