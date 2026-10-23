@@ -1,3 +1,12 @@
+## 2026-10-24 07:54:18 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #271 @ bc4102f7a5ea77c6d98fa1a94f8b0aea2dd5aa22
+
+Admin 身分邊界：只認本機 token 或驗過的 Cloudflare Access JWT，Host 不授權
+
+CI GREEN, batch baseline 107cb70afed4a833639bfb4d46b29d3506675e47, heads bc4102f7a5ea77c6d98fa1a94f8b0aea2dd5aa22, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-8af7a24cf8554d48835d4703a89d8e5f, 1576s
+
+Tests approval: 中控 10/24 核准（依安全審查 g211-review-pr271 approve_expectations）：test-admin-quarantine-recovery.mjs:257 期望改 null、test-admin-fixture-navigation-producer.mjs:32 刪除已退休原始碼斷言、test-g211-internal-loopback.mjs:56 8→7；複審 r2 PASS head bc4102f7
+SkipCi: False
+
 ## 2026-10-24 07:28:27 (UTC+8) G8L-211 STOPPED — PR346 第2輪核准修補已推，仍待D31與測試環境裁定
 
 - PR https://github.com/amadiz1988-boop/terminal-arpg/pull/346 ；分支 fix/G8L-211-webroot-allowlist；最終已推送 head=001c405a0c072d39f103844f64d5c5b4016dfd3b，遠端已核對；仍草稿，沒有轉 ready、合併或部署。
