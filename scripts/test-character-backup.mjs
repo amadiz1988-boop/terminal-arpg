@@ -56,6 +56,13 @@ test('PA append-only records and administrator settings survive restore', async 
   assert.equal(f.queries.some(q => /^DELETE FROM `(persistent_agent_command|persistent_agent_rollout_event|persistent_life_event|persistent_agent_rollout_allowlist|character_meta)`/.test(q.sql)), false);
 }));
 
+test('disabled SERVER_AGENT fixture_unload endpoint is safe to backup and restore', async () => setup(async f => {
+  f.sql.exec("UPDATE persistent_agent_state SET control_owner='SERVER_AGENT',ownership_state='SERVER_AGENT' WHERE char_id='101'");
+  let result;
+  await assert.doesNotReject(async () => { result = await runCharacterBackup({ ...f.options, action: 'backup' }); });
+  await assert.doesNotReject(runCharacterBackup({ ...f.options, action: 'restore', expectedSha256: result.sha256, preimage: join(f.dir, 'preimage.json') }));
+}));
+
 // Per-test cleanup, no runtime or network database.
 async function setup(fn) {
   const dir = await mkdtemp(join(tmpdir(), 'character-backup-'));
