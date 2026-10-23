@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync, existsSync } from 'node:fs';
+import { existsSync } from 'node:fs';
+import { readDashboardTestFile as readFileSync } from './lib/dashboard-asset-version-test.mjs';
 import { resolve, dirname, relative } from 'node:path';
 import { dashboardAssetUrl, dashboardModuleScriptUrl } from './lib/dashboard-asset-version-test.mjs';
 

@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { generatedDashboardHtml } from './lib/dashboard-asset-version-test.mjs';
 
 const generator = new URL('./gen-dashboard-asset-versions.mjs', import.meta.url);
 const dash = new URL('../ops/ro-stack/dashboard/', import.meta.url);
@@ -22,9 +23,9 @@ const fixture = '<link rel="stylesheet" href="/styles.css?v=old">\n' +
   '<script src="/state-delta.js?v=old" defer></script>\n<script\n src="/app.js?v=old" defer></script>';
 const files = { 'styles.css': 'body { color: red; }', 'state-delta.js': 'globalThis.delta = 1;', 'app.js': 'globalThis.app = 1;' };
 
-// This assertion also runs before the generator exists: it reproduces the stale URL defect on real source.
-test('committed classic app/state URLs already match actual file content hashes', () => {
-  const html = readFileSync(new URL('index.html', dash), 'utf8');
+// Check real build output without committing generated cache tokens to source.
+test('build-generated classic app/state URLs match actual file content hashes', () => {
+  const html = generatedDashboardHtml();
   for (const name of ['app.js', 'state-delta.js', 'state-delta-commands.js']) {
     const token = html.match(new RegExp(`src="/${name.replaceAll('.', '\\.')}\\?v=([^"&]+)`))?.[1];
     assert.equal(token, hash(readFileSync(new URL(name, dash))), name);
@@ -121,10 +122,10 @@ test('CLI defaults to readonly check, rejects stale assets, writes deterministic
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('whole committed index is up to date and notify setup runs the readonly version guard', () => {
-  const result = api.syncDashboardAssetVersions();
+test('whole dashboard source is unstamped and notify setup runs the readonly source guard', () => {
+  const result = api.checkDashboardAssetSources();
   assert.equal(result.changed, false);
   assert.ok(result.assets > 40);
   const check = readFileSync(new URL('./check-dashboard-syntax.mjs', import.meta.url), 'utf8');
-  assert.match(check, /syncDashboardAssetVersions\(\)/);
+  assert.match(check, /checkDashboardAssetSources\(\)/);
 });
