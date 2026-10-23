@@ -1,3 +1,9 @@
+## 2026-10-24 04:55:13 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #334 MERGED -> e4d502f9fc08660229399a52f376f599a34398f8
+
+head 9e836686e1d3110d70a0f606c1959b335c7c211a, --match-head-commit
+
+CI GREEN, batch baseline a17480164c162076a317cbc46ae78a9d4456b1e0, heads 9e836686e1d3110d70a0f606c1959b335c7c211a, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-0f5e03be7b48415983eee0e03ab9c029, 1087s
+
 ## 2026-10-24 04:53:23 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #334 @ 9e836686e1d3110d70a0f606c1959b335c7c211a
 
 孤兒測試 B3：過時測試處置與 hub navigation
