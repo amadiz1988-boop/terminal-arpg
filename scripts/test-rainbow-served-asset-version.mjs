@@ -18,12 +18,18 @@ const hash = bytes => createHash('sha256').update(bytes).digest('hex').slice(0, 
 const MAPPED = '/rainbow-item-search.js';
 
 test('mapped classic URL version equals the frozen file the server sends, not the dashboard copy', () => {
-  const html = readFileSync(new URL('index.html', dash), 'utf8');
-  const token = html.match(/src="\/rainbow-item-search\.js\?v=([^"&]+)/)?.[1];
   const served = productionItemDropFile(root, MAPPED);
   assert.ok(served, 'mapping must name the file serveFile returns');
   assert.notEqual(resolve(served), resolve(root, 'ops/ro-stack/dashboard/rainbow-item-search.js'));
-  assert.equal(token, hash(readFileSync(served)), MAPPED);
+  const frozen = hash(readFileSync(served));
+  const dashboardCopy = hash(readFileSync(new URL('rainbow-item-search.js', dash)));
+  assert.notEqual(frozen, dashboardCopy, 'the two copies must differ or this test proves nothing');
+  // Read-only sync recomputes every token from the bytes it would hash. Hashing the
+  // dashboard copy instead of the mapped file makes this throw STALE.
+  assert.equal(syncDashboardAssetVersions().changed, false);
+  const token = readFileSync(new URL('index.html', dash), 'utf8')
+    .match(/src="\/rainbow-item-search\.js\?v=([^"&]+)/)?.[1];
+  assert.equal(token, frozen, MAPPED);
 });
 
 // Temp repo whose dashboard copy differs from the frozen archive. The generator
