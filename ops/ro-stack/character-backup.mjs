@@ -199,9 +199,15 @@ export async function runCharacterBackup(options) {
     const currentChar = identity(data, charId, accountId);
     const storage = catalog.tables.some(t => t.name === 'storage')
       ? await db.scan(catalog, { storage: [{ account_id: [enc(accountId)] }] }, true) : {};
+    const sharedPlan = {};
+    if (catalog.tables.some(t => t.name === 'guild_storage')) {
+      if (!currentChar.guild_id) fail('SCHEMA_REQUIRED');
+      sharedPlan.guild_storage = [{ guild_id: [currentChar.guild_id] }];
+    }
     const boundaryPlan = Object.fromEntries(catalog.tables.filter(t => BOUNDARY[t.name]).map(t =>
       [t.name, BOUNDARY[t.name].map(key => ({ [key]: [enc(charId)] }))]));
-    const guards = { storage: statistics(storage), boundary: statistics(await db.scan(catalog, boundaryPlan, true)) };
+    const guards = { storage: statistics(storage), sharedStorage: statistics(await db.scan(catalog, sharedPlan, true)),
+      boundary: statistics(await db.scan(catalog, boundaryPlan, true)) };
     const current = snapshot(catalog, data, target, charId, accountId, includeAccount, guards);
     if (action === 'backup') return { status: 'BACKED_UP', sha256: await durable(file, current), schemaVersion: current.schemaVersion, tables: current.tables };
     validateRows(catalog, saved.rows);
@@ -220,6 +226,7 @@ export async function runCharacterBackup(options) {
     for (const [name, rows] of Object.entries(locations))
       if (rows.some(r => !selected(r, plan[name]))) fail('VALUE_MOVED_OUTSIDE_SCOPE');
     if (!includeAccount && !equal(saved.guards?.storage, guards.storage)) fail('STORAGE_CHANGED');
+    if (!equal(saved.guards?.sharedStorage, guards.sharedStorage)) fail('SHARED_STORAGE_CHANGED');
     if (!equal(attachedMail(saved.rows), attachedMail(data))) fail('MAIL_ATTACHMENTS_CHANGED');
     if (!equal(saved.guards?.boundary, guards.boundary)) fail('VALUE_BOUNDARY_CHANGED');
     const preimageSha256 = await durable(options.preimage, current);
