@@ -1,3 +1,9 @@
+## 2026-10-24 07:27:25 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #344 MERGED -> 107cb70afed4a833639bfb4d46b29d3506675e47
+
+head c8a6a0b4b0b44a2adcad82d2b2408adebfc7aee2, --match-head-commit
+
+CI GREEN, batch baseline 25ca9322c28fb993aed13c2a010858c3d2ad599c, heads c8a6a0b4b0b44a2adcad82d2b2408adebfc7aee2, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-ac124051510b4ec6920ded5b898af001, 1446s
+
 ## 2026-10-24 07:26:06 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #344 @ c8a6a0b4b0b44a2adcad82d2b2408adebfc7aee2
 
 角色備份範圍：*_char_id 全收、稽核列保留、寄信／公會倉庫等跨範圍移出一律拒絕還原
