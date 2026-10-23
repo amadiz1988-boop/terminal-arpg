@@ -8,7 +8,8 @@
 2. 全部 `char.online` 必須是 0，目標帳號 `web_account_flags.is_test=1`。這是專案既有帳號級 is_test 邊界，不冒稱另有角色級 is_test 欄位。
 3. 使用已安裝專案依賴的 Node 環境與既有 `mysql2`。明給 host/port/database/user/char-id/account-id；密碼只透過 `RO_DB_PASSWORD`，不接受密碼旗標，不讀 conf、預設秘密檔或環境 target fallback。
 4. 備份目錄先由操作者建立並設為私人 ACL（Windows 的 POSIX mode 不代替 ACL）；路徑任一層若是 symlink/junction 即拒絕。輸出以 wx 建立並 fsync，不覆寫既有檔。
-5. DB 身分需要完整 catalog 可見性、目標 schema 全表 SELECT/LOCK TABLES，以及 scope 表 DELETE/INSERT 權限。無法證明此權限與停機狀態就不要操作。停機旗標是明示的操作確認，不是自動程序探測。
+5. 正式 DB 使用前先查各表列數：由中控在授權窗口以 `information_schema.TABLES` 列出目標 schema 的 BASE TABLE 與 `TABLE_ROWS` 作初篩（InnoDB 為估值），再逐表 `SELECT COUNT(*)` 確認精確列數及加總。先確認不超過 256 表、每表 20,000 列、總 100,000 列；超限就不排本工具的備份／還原，改由中控使用成熟 MariaDB 備份工具另排。這是人工單次前置查詢，不新增在線計時器或輪詢；列數合格也不代表通過 bytes／schema／scope 等其餘檢查。
+6. DB 身分需要完整 catalog 可見性、目標 schema 全表 SELECT/LOCK TABLES，以及 scope 表 DELETE/INSERT 權限。無法證明此權限與停機狀態就不要操作。停機旗標是明示的操作確認，不是自動程序探測。
 
 以下只是語法示例，地址為 `.invalid`；不會也不應直接執行。
 
@@ -57,8 +58,8 @@ node --max-old-space-size=2048 ops/ro-stack/character-backup.mjs restore \
 - `test-character-backup.mjs`
 - `test-character-backup-adapter.mjs`
 - `test-character-backup-cli.mjs`
-- `test-character-backup-mutations.mjs <派工證據目錄>` 是手動關鍵變異驗證，不加入每次完整 notify 重跑。
+- `test-character-backup-mutations.mjs`：Node `registerHooks` 在記憶體載入變異，先驗 control，再確認 15 個關鍵變異被對應測試抓到；不寫變異檔到產品目錄，不需證據目錄參數。
 
-三支常規測試已同順序登記 notify manifest／runner 精確清單，不建立第二套 npm pretest 入口。
+四支測試已同順序登記 notify manifest／runner 精確清單，不建立第二套 npm pretest 入口。單獨執行變異：`node --max-old-space-size=512 --test scripts/test-character-backup-mutations.mjs`。
 
 型別編碼：scan 使用 `HEX(CAST(column AS BINARY))`，先固定成原欄位的文字／二進位 bytes 再編碼；不可改回 `HEX(column)`，MariaDB 對數值會輸出數值的 base16（例如 10→A），與 `UNHEX(?)` 的文字 bytes 還原不對稱。NULL 維持 NULL、binary 不經文字解碼。依據：[MariaDB HEX](https://mariadb.com/docs/server/reference/sql-functions/string-functions/hex)、[CAST](https://mariadb.com/docs/server/reference/sql-functions/string-functions/cast)。

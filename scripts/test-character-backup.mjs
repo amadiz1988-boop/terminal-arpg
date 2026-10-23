@@ -3,14 +3,13 @@ import { test } from 'node:test';
 import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { tmpdir } from 'node:os';
 import { runCharacterBackup, scopes, selected, mysqlAdapter, parseArgs } from '../ops/ro-stack/character-backup.mjs';
 
 const hex = value => value === null ? null : Buffer.from(String(value)).toString('hex').toUpperCase();
 const row = value => Object.fromEntries(Object.entries(value).map(([k, v]) => [k, hex(v)]));
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const target = { host: 'fixture.invalid', port: 3307, database: 'fixture', user: 'fixture' };
-const root = fileURLToPath(new URL('../../', import.meta.url));
 function fixture() {
   const data = {
     char: [row({ char_id: 101, account_id: 10, online: 0, name: '測試', zeny: '9007199254740993', homun_id: 8, party_id: 0 }),
@@ -49,7 +48,7 @@ function fixture() {
   return db;
 }
 async function setup(fn) {
-  const dir = await mkdtemp(join(root, 'c-fixture-'));
+  const dir = await mkdtemp(join(tmpdir(), 'c-fixture-'));
   try {
     const db = fixture();
     const options = { db, target, charId: 101, accountId: 10, confirmWritersStopped: true, file: join(dir, 'backup.json') };

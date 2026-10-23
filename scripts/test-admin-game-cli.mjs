@@ -4,7 +4,8 @@ import {mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync} from 'node:
 import {Readable, Writable} from 'node:stream';
 import fs from 'node:fs';
 import {syncBuiltinESMExports} from 'node:module';
-import {fileURLToPath} from 'node:url';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import ts from 'typescript';
 import vm from 'node:vm';
 import {AdminGameClient, runAdminGameCli} from '../ops/ro-stack/tests/player-tooling/admin-game-cli.mjs';
@@ -12,11 +13,11 @@ import {AdminAudit} from '../ops/ro-stack/tests/player-tooling/lib/admin-audit.m
 import {COMMAND_TABLE} from '../ops/ro-stack/command-table.mjs';
 import {resolvePlayerCommand} from '../ops/ro-stack/local-admin-player-session.mjs';
 import {hasClientPath} from '../ops/ro-stack/item-action-admission.mjs';
-const base = fileURLToPath(new URL('../../', import.meta.url));
+const base = tmpdir();
 const target = {accountId: 900009, charId: 190009, username: 'other_slot', isTest: false};
 const deferred = () => {let resolve; const promise = new Promise(r => {resolve = r;}); return {promise, resolve};};
 function harness(t, onPost) {
-  const dir = mkdtempSync(base + 'audit-'), journal = new AdminAudit(dir), output = [], requests = [];
+  const dir = mkdtempSync(join(base, 'audit-')), journal = new AdminAudit(dir), output = [], requests = [];
   let controller;
   const stream = new ReadableStream({start(c) {controller = c;}});
   const push = (type, data) => controller.enqueue(new TextEncoder().encode(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`));
@@ -200,7 +201,7 @@ test('journal cap, record bounds, single reader limit and link rejection fail cl
 });
 
 test('CLI parser preserves spaces inside command JSON string values', async t => {
-  const dir = mkdtempSync(base + 'audit-parser-'); t.after(() => rmSync(dir, {recursive: true, force: true}));
+  const dir = mkdtempSync(join(base, 'audit-parser-')); t.after(() => rmSync(dir, {recursive: true, force: true}));
   let actual;
   // Parser-only unit boundary; route/Native-result tests above exercise the real command method.
   t.mock.method(AdminGameClient.prototype, 'login', async () => {});
@@ -212,7 +213,7 @@ test('CLI parser preserves spaces inside command JSON string values', async t =>
 });
 
 test('offline CLI audit works without origin or token; input and output are bounded', async t => {
-  const dir = mkdtempSync(base + 'audit-cli-'); t.after(() => rmSync(dir, {recursive: true, force: true}));
+  const dir = mkdtempSync(join(base, 'audit-cli-')); t.after(() => rmSync(dir, {recursive: true, force: true}));
   mkdirSync(dir + '/private', {mode: 0o700});
   const journal = new AdminAudit(dir + '/private');
   journal.start({command: 'login', commandId: 'interrupted', charId: target.charId}); journal.close();
