@@ -103,7 +103,8 @@ globalThis.fetch = (url, options) => String(url) === certs
   const waiting: Array<[RegExp, () => void]> = [];
   const onData = (chunk: Buffer) => {
     output += chunk;
-    for (const entry of [...waiting]) if (entry[0].test(output)) { waiting.splice(waiting.indexOf(entry), 1); entry[1](); }
+    const due = waiting.filter(([pattern]) => pattern.test(output));
+    for (const entry of due) { waiting.splice(waiting.indexOf(entry), 1); entry[1](); }
   };
   child.stdout!.on('data', onData); child.stderr!.on('data', onData);
   const seen = (pattern: RegExp) => new Promise<void>((done, fail) => {
