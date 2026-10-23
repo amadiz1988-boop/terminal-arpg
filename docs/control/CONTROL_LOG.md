@@ -1,3 +1,9 @@
+## 2026-10-23 11:45:40 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #107 MERGED → 8b99ab8c2705d76218b739de46a81b8c58835ea1
+
+head 7bbdf0dfbdc2cf3522ea95a479283dbf05aa6084（--match-head-commit）。
+
+本機 CI（乾淨 worktree：origin/main 0a8a809c + 鎖定 head 合併結果）：綠，1276 秒，log E:\codex-task-data\g211-merge-gate\runs\logs\ghost-island-rathena-pr107-7bbdf0d-20261023-112412
+
 ## 2026-10-23 11:24:08 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #107 @ 7bbdf0dfbdc2cf3522ea95a479283dbf05aa6084
 
 M0a-2：layers.json＋test-pa-arch 文字規則＋棘輪＋連結層（link UNPUBLISHED）
