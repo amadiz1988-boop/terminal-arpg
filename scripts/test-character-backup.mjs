@@ -40,6 +40,28 @@ test('incoming mail with attached zeny cannot disappear on restore', async () =>
   assert.equal(f.queries.some(q => q.sql.startsWith('DELETE')), false);
 }));
 
+test('outgoing mail with 500 zeny to B refuses restore without changing either side', async () => setup(async f => {
+  f.add('mail', [{ id: '9', send_id: '0', dest_id: '102', zeny: '0' }], ['id']);
+  index(f, 'mail', 'dest_id'); index(f, 'mail', 'send_id');
+  const result = await runCharacterBackup({ ...f.options, action: 'backup' });
+  f.sql.exec("INSERT INTO mail VALUES ('10','101','102','500'); UPDATE `char` SET zeny='9007199254740493' WHERE char_id='101'");
+  const before = f.all('char'), mail = f.all('mail');
+  const preimage = join(f.dir, 'preimage.json');
+  await assert.rejects(runCharacterBackup({ ...f.options, action: 'restore', expectedSha256: result.sha256, preimage }), /VALUE_BOUNDARY_CHANGED/);
+  assert.deepEqual(f.all('char'), before);
+  assert.deepEqual(f.all('mail'), mail);
+  assert.equal(f.queries.some(q => q.sql.startsWith('DELETE')), false);
+  await assert.rejects(readFile(preimage), { code: 'ENOENT' });
+}));
+
+test('outgoing mail sender key requires its own leading index', async () => setup(async f => {
+  f.add('mail', [{ id: '9', send_id: '101', dest_id: '102', zeny: '500' }], ['id']);
+  index(f, 'mail', 'dest_id');
+  await assert.rejects(runCharacterBackup({ ...f.options, action: 'backup' }), /SCOPE_INDEX_REQUIRED/);
+  await assert.rejects(readFile(f.options.file), { code: 'ENOENT' });
+  assert.equal(f.queries.some(q => q.sql.startsWith('DELETE')), false);
+}));
+
 test('PA append-only records and administrator settings survive restore', async () => setup(async f => {
   f.add('persistent_agent_rollout_event', [{ event_id: '1', char_id: '101', reason: 'before' }], ['event_id']);
   f.add('persistent_life_event', [{ event_id: '1', char_id: '101', reason: 'before' }], ['event_id']);
