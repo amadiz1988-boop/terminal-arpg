@@ -22,7 +22,7 @@ const summary = (row, sd) => row ? {commandId: row.commandId, status: row.status
   reason: sd.knownReasonText(row.reasonCode) ?? (sd.commands.isTerminal(row) ? '指令已結案' : '結果確認中')} : null;
 
 // Bound the existing browser SSE parser's input; do not implement another parser.
-function boundedBody(body, maxBytes = 128 * 1024) {
+function boundedBody(body, signal, maxBytes = 128 * 1024) {
   let bytes = 0, newline = false;
   return body.pipeThrough(new TransformStream({transform(chunk, controller) {
     for (const byte of chunk) {
@@ -33,7 +33,7 @@ function boundedBody(body, maxBytes = 128 * 1024) {
       } else if (byte !== 13) newline = false;
     }
     controller.enqueue(chunk);
-  }}));
+  }}), {signal});
 }
 
 export class GameClient {
@@ -53,19 +53,55 @@ export class GameClient {
     this.sd = client.context.StateDelta;
   }
   async request(path, options = {}) {
-    const headers = new Headers(options.headers);
+    const url = new URL(path, this.origin);
+    if (url.origin !== this.origin || url.username || url.password) throw Error('ORIGIN_REQUIRED');
+    const headers = new Headers(options.headers), method = (options.method ?? 'GET').toUpperCase();
     if (this.cookie) headers.set('cookie', this.cookie);
-    if (options.method === 'POST') {
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
       headers.set('origin', this.origin);
       headers.set('content-type', 'application/json');
       if (this.token) headers.set('x-state-token', this.token);
     }
-    return this.fetcher(new URL(path, this.origin).href, {...options, headers, redirect: 'error',
-      signal: options.signal ?? AbortSignal.any([this.life.signal, AbortSignal.timeout(15_000)])});
+    return this.fetcher(url.href, {...options, method, headers, redirect: 'error',
+      signal: AbortSignal.any([this.life.signal, options.signal ?? AbortSignal.timeout(15_000)])});
   }
+  async readJson(response) {
+    const reader = response.body.getReader(), chunks = []; let size = 0;
+    try {
+      for (;;) {
+        const {value, done} = await reader.read(); if (done) break;
+        size += value.length; if (size > 64 * 1024) throw Error('RESPONSE_TOO_LARGE');
+        chunks.push(value);
+      }
+      return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    } finally {await reader.cancel().catch(() => {}); reader.releaseLock();}
+  }
+  acceptSession(response, identity) {
+    const cookie = response.headers.getSetCookie?.().find(value => value.startsWith('ro_session='));
+    if (!cookie || !/^ro_session=[A-Za-z0-9_-]+;/.test(cookie)) throw Error('SESSION_REQUIRED');
+    this.cookie = cookie.split(';')[0];
+    this.identity = identity;
+  }
+  verifySession(account) {
+    if (account?.accountId !== this.identity.accountId || account?.characterId !== this.identity.charId || account?.username !== this.identity.username)
+      throw Error('TEST_PLAYER_REQUIRED');
+  }
+  loginEvent() {return {event: 'login', accountId: this.identity.accountId, charId: this.identity.charId, isTest: true};}
   async login(username, password) {
     if (!this.closed || this.loginBusy) throw Error('ALREADY_CONNECTED');
     if (!/^[A-Za-z0-9_]{4,23}$/.test(username) || !password) throw Error('CREDENTIALS_REQUIRED');
+    return this.connect(async requireCurrent => {
+      const response = await this.request('/api/account', {method: 'POST', body: JSON.stringify({username, password, testOnly: true})});
+      if (!response.ok) throw Error('LOGIN_REFUSED');
+      const data = await this.readJson(response);
+      requireCurrent();
+      if (!testPlayerIdentity(data.testIdentity, username) || data.account?.accountId !== data.testIdentity.accountId)
+        throw Error('TEST_PLAYER_REQUIRED');
+      this.acceptSession(response, data.testIdentity);
+    });
+  }
+  async connect(authenticate) {
+    if (!this.closed || this.loginBusy) throw Error('ALREADY_CONNECTED');
     this.closed = false;
     this.loginBusy = true;
     this.commandBusy = false;
@@ -80,22 +116,13 @@ export class GameClient {
     const requireCurrent = () => {if (!current()) throw Error('NOT_CONNECTED');};
     this.whenClosed = new Promise(resolve => { this.didClose = resolve; });
     try {
-      const response = await this.request('/api/account', {method: 'POST', body: JSON.stringify({username, password, testOnly: true})});
-      if (!response.ok) throw Error('LOGIN_REFUSED');
-      const data = await response.json();
+      await authenticate(requireCurrent);
       requireCurrent();
-      if (!testPlayerIdentity(data.testIdentity, username) || data.account?.accountId !== data.testIdentity.accountId)
-        throw Error('TEST_PLAYER_REQUIRED');
-      const cookie = response.headers.getSetCookie?.().find(value => value.startsWith('ro_session='));
-      if (!cookie || !/^ro_session=[A-Za-z0-9_-]+;/.test(cookie)) throw Error('SESSION_REQUIRED');
-      this.cookie = cookie.split(';')[0];
-      this.identity = data.testIdentity;
       const session = await this.request('/api/session?view=entry');
       if (!session.ok) throw Error('SESSION_REQUIRED');
-      const account = (await session.json()).account;
+      const account = (await this.readJson(session)).account;
       requireCurrent();
-      if (account?.accountId !== this.identity.accountId || account?.characterId !== this.identity.charId || account?.username !== username)
-        throw Error('TEST_PLAYER_REQUIRED');
+      this.verifySession(account);
       this.token = randomUUID();
       const baseline = new Promise((resolve, reject) => {this.baseline = {resolve, reject};});
       const initialTimer = setTimeout(() => {if (current()) this.close('NATIVE_BASELINE_UNAVAILABLE');}, 15_000);
@@ -109,14 +136,14 @@ export class GameClient {
         requireCurrent();
         const response = await this.request(path, {...options, signal: life.signal});
         requireCurrent();
-        return response.ok ? new Response(boundedBody(response.body), {status: response.status, headers: response.headers}) : response;
+        return response.ok ? new Response(boundedBody(response.body, life.signal), {status: response.status, headers: response.headers}) : response;
       }});
       for (const type of ['full', 'delta', 'gone', 'heartbeat', 'resync', 'command', 'position', 'taken', 'reject', 'degraded'])
         this.stream.addEventListener(type, event => {if (current()) this.receive(type, event);});
       this.stream.addEventListener('error', () => {if (current()) this.close('PUSH_CLOSED', 1);});
       try { await baseline; } finally { clearTimeout(initialTimer); this.baseline = null; }
       requireCurrent();
-      this.emit({event: 'login', accountId: this.identity.accountId, charId: this.identity.charId, isTest: true});
+      this.emit(this.loginEvent());
       return this.status();
     } catch (error) {if (this.life === life) this.close(); throw error;}
     finally {this.loginBusy = false;}
