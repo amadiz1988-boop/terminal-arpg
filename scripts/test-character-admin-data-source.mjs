@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolveJobName, JOB_MAPPING_SOURCE } from '../ops/ro-stack/job-name-resolver.mjs';
+import {freshnessLabel, labelStatus} from '../ops/ro-stack/dashboard/admin/server-ops-display.mjs';
 
 const dashboard = readFileSync('ops/ro-stack/dashboard.mjs', 'utf8');
 const admin = readFileSync('ops/ro-stack/dashboard/admin/server-ops.js', 'utf8');
@@ -26,7 +27,13 @@ assert.match(admin, /c\.freshness === 'STALE'/);
 
 for (const marker of ['data-filter="job"', 'data-filter="freshness"', 'data-filter="farmSource"', 'data-filter="activity"', 'data-clear-character-filters', "'lastMovement'", "'lastCombat'", "'updatedAt'"])
   assert.match(admin, new RegExp(marker.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
-for (const translated of ['資料過期', '目前離線', '自動掛機', '最近恢復', '角色來源', 'PA 事件紀錄'])
+assert.match(admin, /import \{[^\n]*freshnessLabel[^\n]*\} from '\.\/server-ops-display\.mjs'/);
+assert.match(admin, /freshnessLabel\(c\.freshness\)/);
+assert.equal(freshnessLabel('STALE'), '資料過期');
+assert.equal(freshnessLabel('OFFLINE'), '目前離線');
+assert.equal(freshnessLabel('UNKNOWN'), '新鮮度未知');
+assert.equal(labelStatus('AUTO_FARM'), '自動掛機');
+for (const translated of ['最近恢復', '角色來源', 'PA 事件紀錄'])
   assert.match(admin, new RegExp(translated));
 
 for (const field of ['角色 ID', '職業', 'Last Movement', 'Last Combat', 'Last Recovery', 'Quest summary', 'Inventory state', 'Equipment state'])

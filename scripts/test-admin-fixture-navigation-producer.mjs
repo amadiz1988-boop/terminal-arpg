@@ -11,6 +11,10 @@ import {
 
 const here = dirname(fileURLToPath(import.meta.url));
 const dashboard = await readFile(join(here, '..', 'ops', 'ro-stack', 'dashboard.mjs'), 'utf8');
+const producerStart = dashboard.indexOf('// PHASE_4B_ADMIN_FIXTURE_NAVIGATION_PRODUCER');
+const producerEnd = dashboard.indexOf('\nasync function readCharacterBaseLevel(', producerStart);
+assert.ok(producerStart > 0 && producerEnd > producerStart, 'exact navigation producer boundary');
+const producer = dashboard.slice(producerStart, producerEnd);
 const tests = [];
 function test(name, callback) {
   try {
@@ -78,7 +82,8 @@ test('in-flight navigation statuses block competing movement', () => {
   assert.equal(navigationCommandIsPending('ACCEPTED'), true);
   assert.equal(navigationCommandIsPending('CONFIRMED'), false);
   assert.equal(navigationCommandIsPending('REJECTED'), false);
-  assert.ok(dashboard.includes("pendingRelocations.has(id)"));
+  assert.doesNotMatch(producer, /pendingRelocations|reconcileRelocations/);
+  assert.ok(dashboard.includes('adminAgentOperationLocks.has(requestedCharId)'));
   assert.ok(dashboard.includes("navigationCommandIsPending(latestNavigation?.status)"));
 });
 
@@ -98,9 +103,7 @@ test('a previous confirmed command permits a second navigation request once othe
 });
 
 test('producer emits the existing persistent_agent_command start_navigation contract', () => {
-  const start = dashboard.indexOf('// PHASE_4B_ADMIN_FIXTURE_NAVIGATION_PRODUCER');
-  const end = dashboard.indexOf('async function handleDashboardRequest', start);
-  const region = dashboard.slice(start, end);
+  const region = producer;
   assert.ok(region.includes("action: 'start_navigation'"));
   assert.ok(region.includes('expectedRevision: Number(stateRow.revision)'));
   assert.ok(region.includes('{ route }'));
@@ -108,9 +111,7 @@ test('producer emits the existing persistent_agent_command start_navigation cont
 });
 
 test('producer requires existing rollout authorization and native resident ownership', () => {
-  const start = dashboard.indexOf('// PHASE_4B_ADMIN_FIXTURE_NAVIGATION_PRODUCER');
-  const end = dashboard.indexOf('async function handleDashboardRequest', start);
-  const region = dashboard.slice(start, end);
+  const region = producer;
   assert.ok(region.includes('readPersistentAgentRollout('));
   assert.ok(region.includes('if (!rollout.allowed)'));
   assert.ok(region.includes("stateRow.controlOwner !== SERVER_AGENT_OWNER"));
@@ -119,26 +120,20 @@ test('producer requires existing rollout authorization and native resident owner
 });
 
 test('non-authorized fixture character fails closed without a permanent hardcoded list', () => {
-  const start = dashboard.indexOf('// PHASE_4B_ADMIN_FIXTURE_NAVIGATION_PRODUCER');
-  const end = dashboard.indexOf('async function handleDashboardRequest', start);
-  const region = dashboard.slice(start, end);
+  const region = producer;
   assert.ok(region.includes("throw new HttpError(403, rollout.reason)"));
   assert.ok(!region.includes('150098') && !region.includes('150099'));
 });
 
 test('producer does not create Player sessions or dispatch Social intents', () => {
-  const start = dashboard.indexOf('// PHASE_4B_ADMIN_FIXTURE_NAVIGATION_PRODUCER');
-  const end = dashboard.indexOf('async function handleDashboardRequest', start);
-  const region = dashboard.slice(start, end);
+  const region = producer;
   assert.ok(!region.includes('sessionAccount('));
   assert.ok(!region.includes('sessionCache.set'));
   assert.ok(!/social|SOCIAL|dispatchSocial|Social Director/.test(region));
 });
 
 test('producer contains no direct position or projection mutation', () => {
-  const start = dashboard.indexOf('// PHASE_4B_ADMIN_FIXTURE_NAVIGATION_PRODUCER');
-  const end = dashboard.indexOf('async function handleDashboardRequest', start);
-  const region = dashboard.slice(start, end);
+  const region = producer;
   assert.ok(!/UPDATE [`']?char|INSERT INTO [`']?char|persistent_agent_live_|persistent_life_event/.test(region));
   assert.ok(region.includes('recordRolloutEvent('));
 });

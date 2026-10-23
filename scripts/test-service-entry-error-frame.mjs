@@ -15,7 +15,7 @@ test('G8L-228: error page is scoped to the service panel, not a fixed full viewp
   assert.match(overlay, /position: absolute;/);
   assert.doesNotMatch(overlay, /position: fixed/);
   assert.match(entryCss, /\[data-service-state\] \{ position: relative; \}/);
-  assert.ok(read('index.html').includes(dashboardAssetUrl('service-entry.css')));
+  assert.ok(read('index.html').includes(`href="${dashboardAssetUrl('service-entry.css')}"`));
 });
 
 test('G8L-228: ERROR/CLOSED content is top-aligned so retry is on the first screen', () => {
