@@ -69,10 +69,11 @@ export function renderDashboardAssetVersions(dashboardDir = DASHBOARD, { repoRoo
   const root = resolve(dashboardDir);
   const repo = resolve(repoRoot);
   const overlay = overlayRoot && resolve(overlayRoot);
-  const removed = new Set(removedPaths.map(path => resolve(repo, path)));
+  const pathKey = path => process.platform === 'win32' ? path.toLowerCase() : path;
+  const removed = new Set(removedPaths.map(path => pathKey(resolve(repo, path))));
   const bytes = new Map(), hashes = new Map(), references = new Map();
   const selected = target => {
-    if (removed.has(target)) throw new Error(`Asset removed by candidate: ${relative(repo, target)}`);
+    if (removed.has(pathKey(target))) throw new Error(`Asset removed by candidate: ${relative(repo, target)}`);
     if (!overlay) return target;
     const path = relative(repo, target);
     if (path === '..' || path.startsWith('..' + sep) || resolve(repo, path) !== target)
@@ -119,7 +120,7 @@ export function renderDashboardAssetVersions(dashboardDir = DASHBOARD, { repoRoo
   read('index.html');
   const outputs = [];
   for (const document of [...documents].sort()) {
-    if (removed.has(resolve(root, document))) continue;
+    if (removed.has(pathKey(resolve(root, document)))) continue;
     const source = read(document).toString('utf8');
     let html = source.replace(generatedMap, '');
     const base = `${origin}/${document}`;
@@ -207,7 +208,9 @@ export function dashboardAssetSource(source) {
     const [base, fragment] = ref.split(/#(.*)/s);
     const [path, query] = base.split('?');
     if (query === undefined) return element;
-    const parts = query.replaceAll('&amp;', '&').split('&').filter(part => !/^v=/.test(part));
+    const queryParts = query.replaceAll('&amp;', '&').split('&');
+    const parts = queryParts.filter(part => !/^v=/.test(part));
+    if (parts.length === queryParts.length) return element;
     const next = path + (parts.length ? '?' + parts.join('&amp;') : '') + (fragment === undefined ? '' : '#' + fragment);
     const offset = tag.indexOf(ref, tag.search(new RegExp(`\\s${name}\\s*=`, 'i')));
     return element.slice(0, offset) + next + element.slice(offset + ref.length);
