@@ -43,6 +43,7 @@ test('build emits versioned HTML/importmap outside source; leaf edits need no so
 
 test('source check rejects committed tokens/maps, not changed asset bytes', () => fixture(({ base, page, put }) => {
   const dashboard = join(base, 'ops/ro-stack/dashboard');
+  assert.equal(typeof versions.checkDashboardAssetSources, 'function');
   for (const html of ['<script src="/app.js?v=1234567890abcdef"></script>', '<script type="importmap" data-dashboard-asset-versions>{"imports":{}}</script><script src="/app.js"></script>']) {
     put(base, page, html);
     assert.throws(() => versions.checkDashboardAssetSources(dashboard, { repoRoot: base }), /generated|source/i);
