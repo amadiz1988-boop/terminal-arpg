@@ -32,6 +32,14 @@ test('saved unique_id in another character inventory refuses restore', async () 
   assert.equal(f.queries.some(q => q.sql.startsWith('DELETE')), false);
 }));
 
+test('incoming mail with attached zeny cannot disappear on restore', async () => setup(async f => {
+  f.add('mail', [{ id: '20', dest_id: '102', send_id: '102', zeny: '1000' }], ['id']); index(f, 'mail', 'dest_id');
+  const result = await runCharacterBackup({ ...f.options, action: 'backup' });
+  f.sql.exec("UPDATE mail SET dest_id='101'");
+  await assert.rejects(runCharacterBackup({ ...f.options, action: 'restore', expectedSha256: result.sha256, preimage: join(f.dir, 'preimage.json') }), /MAIL_ATTACHMENTS_CHANGED/);
+  assert.equal(f.queries.some(q => q.sql.startsWith('DELETE')), false);
+}));
+
 // Per-test cleanup, no runtime or network database.
 async function setup(fn) {
   const dir = await mkdtemp(join(tmpdir(), 'character-backup-'));
