@@ -49,7 +49,7 @@ test('I-07 actual entry renderer applies incoming world once and keeps the lamp 
     retired,
     $: key => {if (!nodes.has(key)) nodes.set(key, {dataset:{}}); return nodes.get(key);},
     window:{dispatchEvent() {}}, Event:class {}, mergeDashboardState:(previous, incoming)=>({...previous,...incoming}),
-    applyCombatStreamState() {}, setAfkStatus() {}, afkStatusLabel() {}, taskInProgress() {},
+    applyCombatStreamState() {}, renderAfkStatus() {}, taskInProgress() {},
     syncAutomationControls() {}, setServices: world => worlds.push(world),
     setCharacterHeader() {}, renderMinimap() {}, setMusicContext() {},
   });

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {dashboardAssetUrl} from './lib/dashboard-asset-version-test.mjs';
+import { dashboardAssetUrl, dashboardModuleScriptUrl } from './lib/dashboard-asset-version-test.mjs';
 const root = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const read = f => fs.readFileSync(new URL(f, root), 'utf8');
 // Import the production modules by file URL so new relative dependencies stay real.
@@ -42,7 +42,7 @@ test('Mail tab is not bound to the auction page any more', () => {
   assert.ok(!/\[data-tab="mail"\][^\n]*openAuction/.test(shell)); assert.ok(!shell.includes('#mailOpen'));
   assert.ok(!html.includes('id="mailOpen"'));
   assert.match(html, /<section id="mail" class="panel">[\s\S]*?<div id="mailPanel" class="mail-panel"/);
-  assert.match(html, /src="\/mail-panel\.mjs\?v=g112-mail-v2"/); assert.ok(html.includes(`href="${dashboardAssetUrl('mail-panel.css')}"`));
+  assert.equal(dashboardModuleScriptUrl(html, 'mail-panel.mjs'), dashboardAssetUrl('mail-panel.mjs')); assert.ok(html.includes(`href="${dashboardAssetUrl('mail-panel.css')}"`));
 });
 
 // G8L-257: replay the actual Dashboard tab handler and independent mail module.

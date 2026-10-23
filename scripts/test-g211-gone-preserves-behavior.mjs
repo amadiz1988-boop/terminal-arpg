@@ -31,6 +31,7 @@ function browser(app = appSource, source = deltaSource) {
     document: { hidden: false, visibilityState: 'visible', body: { children: [] }, addEventListener() {} },
     location: { assign: url => pages.push(url) }, $: node,
     authenticated: true, inventoryLoading: false, webViewerId: 'fixture',
+    taskInProgress: () => false, farmTargetBlockedMessage: value => value,
     ObservationInterest: { NO_WEB: 'none' }, currentWebInterest: () => 'combat',
     setInventoryLoading() {}, restartStatePolling() {},
     lastState: { character: { charId: 7 }, derived: {} },
@@ -42,6 +43,7 @@ function browser(app = appSource, source = deltaSource) {
   });
   vm.runInContext(source + '\n' + viewSource, c);
   vm.runInContext(slice(app, 'const afkStatusSupplyPhases', '// G8L-211: supply is a fixed part'), c);
+  vm.runInContext(slice(app, 'function syncAutomationControls(', 'function applyAutomationController('), c);
   c.stateStreamSession = c.StateDelta.createStreamSession(() => 'gone.behavior');
   c.stateStream = null;
   c.stateStreamInterest = null;
@@ -55,7 +57,7 @@ function browser(app = appSource, source = deltaSource) {
       character: { ...c.lastState.character, ...partial.character },
       derived: { ...c.lastState.derived, ...partial.derived } };
     c.StateDelta.removePaths(c.lastState, partial.removed);
-    vm.runInContext('setAfkStatus(afkStatusLabel(lastState))', c);
+    vm.runInContext('renderAfkStatus(lastState); syncAutomationControls(lastState)', c);
     statuses.push(node('#status').textContent);
   };
   c.stateDeltaClient = c.StateDelta.createDeltaClient({ getState: () => c.lastState,
@@ -132,17 +134,25 @@ test('Native phase supply -> gone preserves supply including overlay -> full/pha
   b.emit('delta', delta(5, { phase: 'IDLE' }));
   assert.equal(b.status(), '待機中');
 });
-test('cold gone without any Native behavior keeps standby and no new words', () => {
+function assertColdLoading(b) {
+  assert.equal(b.status(), '');
+  assert.equal(b.c.document.title, '');
+  assert.equal(b.c.$('#status').hidden, true);
+  assert.equal(b.c.$('#automationNotice').textContent, '正在讀取角色即時狀態');
+  assert.equal(b.c.$('#start').disabled, true);
+  assert.equal(b.c.$('#stop').disabled, true);
+  assert.deepEqual(b.extraText().map(([key]) => key), ['#automationNotice']);
+}
+test('cold gone without any Native behavior keeps loading outside the three-state title', () => {
   const b = browser();
   b.emit('gone', gone(1));
-  assert.equal(b.status(), '待機中');
-  assert.deepEqual(b.extraText(), []);
+  assertColdLoading(b);
 });
 test('cold gone does not mistake a cold read model for Native behavior', () => {
   const b = browser();
   b.c.render({ running: true, derived: { runtimePhase: 'AUTO_FARM' } });
   b.emit('gone', gone(1));
-  assert.equal(b.status(), '待機中');
+  assertColdLoading(b);
 });
 test('Native idle remains idle through gone; ownership fields are still removed', () => {
   const b = browser();
