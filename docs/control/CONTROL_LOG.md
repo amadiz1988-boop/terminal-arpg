@@ -1,3 +1,12 @@
+## 2026-10-24 07:26:06 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #344 @ c8a6a0b4b0b44a2adcad82d2b2408adebfc7aee2
+
+角色備份範圍：*_char_id 全收、稽核列保留、寄信／公會倉庫等跨範圍移出一律拒絕還原
+
+CI GREEN, batch baseline 25ca9322c28fb993aed13c2a010858c3d2ad599c, heads c8a6a0b4b0b44a2adcad82d2b2408adebfc7aee2, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-ac124051510b4ec6920ded5b898af001, 1446s
+
+Tests approval: 中控 10/24 授權：既有 test-character-backup*.mjs 只改與 F1–F8／R2-F2 直接相關案例（D31 授權 r2/r3）；審查 g211-review-pr344 r2 其餘 PASS，R2-F2 由中控以審查者 repro-r2.mjs 在 c8a6a0b4 重跑：寄信因缺索引、公會倉庫因缺結構皆在備份即拒絕，不再還原成功
+SkipCi: False
+
 ## 2026-10-24 07:01:31 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #343 MERGED -> 25ca9322c28fb993aed13c2a010858c3d2ad599c
 
 head a847c989da348ca899d1947ae831b06ae776d2bc, --match-head-commit
