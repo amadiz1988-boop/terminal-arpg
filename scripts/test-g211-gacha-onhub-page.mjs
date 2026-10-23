@@ -4,7 +4,7 @@
 // 修正：轉蛋頁的 onHub 由它自己的推送決定（full／delta／position 帶的 map），收到就即時更新；載入時只讀一次 /api/gacha；
 // 推送說已在世界樹、手上的 entry 卻是在野外讀的（沒有 Native 報價）時，這次抵達只補讀一次（不計時、不重複、不輪詢）。
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readDashboardTestFile as readFileSync } from './lib/dashboard-asset-version-test.mjs';
 import test from 'node:test';
 import { connectServicePush } from '../ops/ro-stack/dashboard/service-push.mjs';
 

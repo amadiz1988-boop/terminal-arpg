@@ -1,11 +1,36 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { productionItemDropFile } from '../../ops/ro-stack/production-item-drop-files.mjs';
+import { renderDashboardAssetVersions } from '../gen-dashboard-asset-versions.mjs';
 
 const dashboard = new URL('../../ops/ro-stack/dashboard/', import.meta.url);
+const dashboardPath = fileURLToPath(dashboard);
+const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
+let generatedDocuments;
+
+export function generatedDashboardHtml(name = 'index.html') {
+  generatedDocuments ??= new Map(renderDashboardAssetVersions().documents.map(row => [row.document, row.html]));
+  const html = generatedDocuments.get(name);
+  assert.equal(typeof html, 'string', `${name} is a dashboard HTML document`);
+  return html;
+}
+
+export function readDashboardTestFile(url, encoding) {
+  const path = url instanceof URL ? fileURLToPath(url) : typeof url === 'string' ? resolve(url) : null;
+  if (path?.startsWith(dashboardPath) && path.endsWith('.html') && existsSync(path)) {
+    const html = generatedDashboardHtml(relative(dashboardPath, path).split(sep).join('/'));
+    const bytes = Buffer.from(html);
+    const format = typeof encoding === 'string' ? encoding : encoding?.encoding;
+    return format ? bytes.toString(format) : bytes;
+  }
+  return readFileSync(url, encoding);
+}
 
 export function dashboardAssetUrl(name) {
-  const bytes = readFileSync(new URL(name, dashboard));
+  const bytes = readFileSync(productionItemDropFile(repoRoot, `/${name}`) ?? new URL(name, dashboard));
   const token = createHash('sha256').update(bytes).digest('hex').slice(0, 16);
   return `/${name}?v=${token}`;
 }
@@ -21,7 +46,7 @@ function importsFor(html) {
   return importMaps.get(html);
 }
 
-export function dashboardModuleUrl(specifier, html = readFileSync(new URL('index.html', dashboard), 'utf8'), importer = '/app.js') {
+export function dashboardModuleUrl(specifier, html = generatedDashboardHtml(), importer = '/app.js') {
   const source = new URL(specifier, new URL(importer, origin));
   const key = source.pathname + source.search + source.hash;
   const target = new URL(importsFor(html)[key] ?? source.href, origin);

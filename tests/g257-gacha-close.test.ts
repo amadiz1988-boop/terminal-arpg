@@ -6,7 +6,7 @@ import { once } from 'node:events';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
-import { dashboardModuleUrl, dashboardModuleScriptUrl } from '../scripts/lib/dashboard-asset-version-test.mjs';
+import { dashboardModuleUrl, dashboardModuleScriptUrl, generatedDashboardHtml } from '../scripts/lib/dashboard-asset-version-test.mjs';
 import { createHubReturn } from '../ops/ro-stack/dashboard/world-tree-return.mjs';
 import { createGachaClient } from '../ops/ro-stack/dashboard/poc/gacha-v1/gacha-client.mjs';
 
@@ -60,7 +60,7 @@ describe('G8L-257 gacha result X', () => {
   it.each(['prt_fild08', 'g8l_hub'])('waits for a delayed module listener before returning from %s', async (map) => {
     const returnPage = dashboard.match(/^async function returnToWorldTreePage\(\) \{[^]*?^}/m)![0];
     const moduleUrl = returnPage.match(/await import\('([^']+)'\)/)![1];
-    const html = read('ops/ro-stack/dashboard/index.html');
+    const html = generatedDashboardHtml();
     expect(dashboardModuleScriptUrl(html, 'world-tree-return.mjs')).toBe(dashboardModuleUrl(moduleUrl, html));
     let opens = 0, posts = 0, reads = 0, shows = 0, hides = 0;
     let release!: () => void, load!: () => void;
@@ -162,7 +162,7 @@ describe('G8L-257 gacha result X', () => {
       });
       const css = read('ops/ro-stack/dashboard/poc/gacha-v1/styles.css');
       const baseline = css.replace(/\/\* Finished, transparent particles[^]*?\.gr-show \.gr-jet \{ pointer-events: none; }\n/, '');
-      const markup = read('ops/ro-stack/dashboard/poc/gacha-v1/live.html')
+      const markup = generatedDashboardHtml('poc/gacha-v1/live.html')
         .replace(/<link[^>]+>/g, '').replace(/<script[^]*?<\/script>/g, '')
         .replace('<div id="page"></div>', '<div id="page"><button class="pull">抽 1 次</button></div>')
         .replace('<div class="stage-host" id="stageHost"></div>',

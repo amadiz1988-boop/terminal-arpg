@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readDashboardTestFile as readFile } from './lib/dashboard-asset-version-test.mjs';
 import {
   SYSTEM_MESSAGE_FEED_LIMIT, SYSTEM_MESSAGE_WINDOW_MINUTES, joinSocialCursor, parseSystemMessageRow,
   SYSTEM_MIRROR_HOLD_MS, SYSTEM_MIRROR_WINDOW_MS, selectSystemMessageFeed, splitSocialCursor,

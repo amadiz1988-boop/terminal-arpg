@@ -2,7 +2,7 @@
 // its retry button sits on the first screen, and full-window cinematics/overlays are untouched.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {dashboardAssetUrl, readDashboardTestFile as readFileSync} from './lib/dashboard-asset-version-test.mjs';
 const read = file => readFileSync(new URL(`../ops/ro-stack/dashboard/${file}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const rule = (css, selector) => {
   const at = css.indexOf(`${selector} {`); assert.notEqual(at, -1, `missing rule ${selector}`);
@@ -15,7 +15,7 @@ test('G8L-228: error page is scoped to the service panel, not a fixed full viewp
   assert.match(overlay, /position: absolute;/);
   assert.doesNotMatch(overlay, /position: fixed/);
   assert.match(entryCss, /\[data-service-state\] \{ position: relative; \}/);
-  assert.match(read('index.html'), /service-entry\.css\?v=service-entry-v3/);
+  assert.ok(read('index.html').includes(dashboardAssetUrl('service-entry.css')));
 });
 
 test('G8L-228: ERROR/CLOSED content is top-aligned so retry is on the first screen', () => {

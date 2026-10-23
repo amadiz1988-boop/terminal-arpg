@@ -4,10 +4,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { dashboardAssetUrl, dashboardModuleScriptUrl } from './lib/dashboard-asset-version-test.mjs';
+import { dashboardAssetUrl, dashboardModuleScriptUrl, readDashboardTestFile } from './lib/dashboard-asset-version-test.mjs';
 import { serveGachaMedia, readGachaEntry, mediaRange } from '../ops/ro-stack/gacha-media.mjs';
 
-const read = (p) => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+const read = (p) => readDashboardTestFile(new URL('../' + p, import.meta.url), 'utf8');
 let passed = 0; const ok = (name) => { passed++; console.log('PASS ' + name); };
 
 // 1. World Tree menu: exactly one 轉蛋 button, outside the [data-tab] panel router, with its shell script.
