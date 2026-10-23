@@ -2,11 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync} from 'node:fs';
 import {Readable, Writable} from 'node:stream';
+import fs from 'node:fs';
+import {syncBuiltinESMExports} from 'node:module';
+import {fileURLToPath} from 'node:url';
+import ts from 'typescript';
+import vm from 'node:vm';
 import {AdminGameClient, runAdminGameCli} from '../ops/ro-stack/tests/player-tooling/admin-game-cli.mjs';
 import {AdminAudit} from '../ops/ro-stack/tests/player-tooling/lib/admin-audit.mjs';
 import {COMMAND_TABLE} from '../ops/ro-stack/command-table.mjs';
 import {resolvePlayerCommand} from '../ops/ro-stack/local-admin-player-session.mjs';
-const base = 'E:/codex-task-data/g211-cli-real-a/';
+import {hasClientPath} from '../ops/ro-stack/item-action-admission.mjs';
+const base = fileURLToPath(new URL('../../', import.meta.url));
 const target = {accountId: 900009, charId: 190009, username: 'other_slot', isTest: false};
 const deferred = () => {let resolve; const promise = new Promise(r => {resolve = r;}); return {promise, resolve};};
 function harness(t, onPost) {
@@ -84,6 +90,33 @@ test('every table id uses its actual method/path/match, including PUT and web-on
   }
 });
 
+test('actual player route dispatch uses original item/ownership handlers and preserves real supply refusal', async t => {
+  const ast = ts.createSourceFile('dashboard.mjs', readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  const statements = new Map(); let ownership;
+  const visit = node => {
+    if (ts.isIfStatement(node)) statements.set(node.expression.getText(ast), node.getText(ast));
+    if (ts.isVariableStatement(node) && node.declarationList.declarations.some(d => d.name.getText(ast) === 'ownershipCommandsMatch')) ownership = node.getText(ast);
+    ts.forEachChild(node, visit);
+  }; visit(ast);
+  const h = harness(t, async ({path, options, payload, terminal}) => {
+    let response;
+    const key = path === '/api/item-action' ? "url.pathname === '/api/item-action' && request.method === 'POST'" :
+      path === '/api/supply-cycle' ? "url.pathname === '/api/supply-cycle' && request.method === 'POST'" : "ownershipCommandsMatch && request.method === 'POST'";
+    const bindings = {url: new URL('http://127.0.0.1' + path), request: {method: options.method}, response: {},
+      account: {accountId: target.accountId, characterId: target.charId}, requestBody: async () => payload, runtimeMode: 'production',
+      hasClientPath, withLegacyHandlerNativeWaitPermit: (a, b, c, run) => run(),
+      queueItemAction: async (account, body) => {assert.equal(body.action, 'use'); terminal(body.commandId, {status: 'CONFIRMED', receipt: {newAmount: 4}}); return {commandId: body.commandId};},
+      queueOwnershipCommand: async (account, charId, body) => {assert.equal(charId, target.charId); assert.equal(body.action, 'service_storage_deposit'); terminal(body.commandId); return {commandId: body.commandId};},
+      json: (unused, status, data) => {response = Response.json(data, {status});}};
+    await vm.runInNewContext(`(async () => {${ownership}\n${statements.get(key)}})()`, bindings, {timeout: 1000});
+    assert.ok(response, 'actual route answered'); return response;
+  });
+  await h.client.login(target.charId, 'private-admin-token');
+  assert.equal((await h.client.command('item.use', {index: 8})).receipt.newAmount, 4); await h.client.admissionTask;
+  assert.equal((await h.client.command('storage.deposit', {payload: {index: 8, amount: 2}})).reasonCode, 'REAL_PLAYER_NOT_ALLOWED'); await h.client.admissionTask;
+  assert.equal((await h.client.command('supply.cycle', {})).reasonCode, 'LEGACY_OPENKORE_MIGRATION_REQUIRED');
+});
+
 test('202 is nonterminal; checking never polls or resends; late raw receipt and values survive', async t => {
   t.mock.timers.enable({apis: ['setTimeout']});
   const admitted = deferred();
@@ -138,6 +171,21 @@ test('backend and local refusals audited; disconnect retains UNKNOWN and restart
   assert.doesNotMatch(JSON.stringify(rows), /not-recordable/);
 });
 
+test('journal fsync precedes sends and exclusive writer prevents concurrent cap races', async t => {
+  let syncs = 0; const realSync = fs.fsyncSync;
+  const mock = t.mock.method(fs, 'fsyncSync', fd => {syncs++; return realSync(fd);}); syncBuiltinESMExports();
+  t.after(() => {mock.mock.restore(); syncBuiltinESMExports();});
+  const h = harness(t, ({payload, terminal}) => {
+    assert.ok(syncs >= 6, 'intent and SENT must both fsync before any send');
+    terminal(payload.commandId); return Response.json({}, {status: 202});
+  });
+  await h.client.login(target.charId, 'private-admin-token');
+  assert.ok(syncs >= 4, 'login intent, SENT, admission and result are durable');
+  await h.client.command('item.use', {});
+  const second = new AdminAudit(h.dir);
+  assert.throws(() => second.start({command: 'login'}), /AUDIT_WRITER_LOCKED/); second.close();
+});
+
 test('journal cap, record bounds, single reader limit and link rejection fail closed', t => {
   const h = harness(t);
   assert.throws(() => h.journal.query(101), /AUDIT_LIMIT/);
@@ -153,7 +201,7 @@ test('journal cap, record bounds, single reader limit and link rejection fail cl
 
 test('offline CLI audit works without origin or token; input and output are bounded', async t => {
   const dir = mkdtempSync(base + 'audit-cli-'); t.after(() => rmSync(dir, {recursive: true, force: true}));
-  mkdirSync(dir + '/private');
+  mkdirSync(dir + '/private', {mode: 0o700});
   const journal = new AdminAudit(dir + '/private');
   journal.start({command: 'login', commandId: 'interrupted', charId: target.charId}); journal.close();
   let text = '';
