@@ -8,6 +8,7 @@ import {fileURLToPath} from 'node:url';
 import vm from 'node:vm';
 import {test} from 'node:test';
 import {productionItemDropFile} from '../ops/ro-stack/production-item-drop-files.mjs';
+import {createDashboardStaticTarget} from '../ops/ro-stack/dashboard-static-files.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const manifest = JSON.parse(readFileSync(join(root, 'docs/control/G8L-236-production-payload.json')));
@@ -17,6 +18,7 @@ const safeTarget = source.match(/function safeTarget\(base, pathname\) \{[\s\S]*
 const serveFile = source.slice(source.indexOf('async function serveFile('), source.indexOf('async function serveMediaRange('));
 const context = vm.createContext({root, webRoot: join(root, 'ops/ro-stack/dashboard'),
   publicRoot: join(root, 'public'), productionItemDropFile, readFile,
+  dashboardStaticTarget: createDashboardStaticTarget(join(root, 'ops/ro-stack/dashboard')),
   normalize, join, relative, isAbsolute, extname, securityHeaders: {},
   isAdminSurfaceHost: request => request?.admin === true, adminActorFromRequest: () => null,
   mime: {'.js': 'text/javascript; charset=utf-8', '.html': 'text/html; charset=utf-8',

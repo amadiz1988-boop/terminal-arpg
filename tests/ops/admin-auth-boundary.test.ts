@@ -156,7 +156,7 @@ const ROUTES: Array<[string, string, number | 'local']> = [
   // WHATWG URL keeps '//admin' while path.join folds it to admin\ on every platform.
   ['GET', '/.//admin/server-ops.html', 200],
   ['GET', '/ADMIN/server-ops.html', NTFS ? 200 : 404],
-  ['GET', '/admin::$INDEX_ALLOCATION/server-ops.html', NTFS ? 200 : 404],
+  ['GET', '/admin::$INDEX_ALLOCATION/server-ops.html', 404],
   ['POST', '/api/admin/local-player-sessions', 'local'],
 ];
 const refused = (status: number) => status === 403 || status === 404;

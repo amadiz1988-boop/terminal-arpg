@@ -9629,7 +9629,8 @@ async function serveFile(pathname, response, request) {
     if (extname(target).toLowerCase() === '.mp4') return await serveMediaRange(target, response, request);
     const content = await readFile(target);
     if (serveServiceEntryMedia(pathname, content, response, request, securityHeaders)) return true;
-    return serveStaticContent(pathname, target, content, response, request, mime, securityHeaders);
+    const cachePathname = underWebRoot ? underWebRoot.replaceAll('\\', '/') : pathname;
+    return serveStaticContent(cachePathname, target, content, response, request, mime, securityHeaders);
   } catch {
     return await serveRuntimeMapField(pathname, response);
   }
