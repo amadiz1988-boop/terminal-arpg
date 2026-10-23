@@ -256,10 +256,10 @@ export function mysqlAdapter(connection) {
       if (ts.some(t => t[2] !== 'BASE TABLE')) fail('SCHEMA_VIEW');
       const cols = await query('SELECT TABLE_NAME,COLUMN_NAME,COLUMN_TYPE,EXTRA,COLUMN_DEFAULT,IS_NULLABLE,COLLATION_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() ORDER BY TABLE_NAME,ORDINAL_POSITION');
       const idx = await query('SELECT TABLE_NAME,INDEX_NAME,COLUMN_NAME,SUB_PART,NON_UNIQUE FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() ORDER BY TABLE_NAME,INDEX_NAME,SEQ_IN_INDEX');
-      if (idx.some(i => i[3] !== null && i[4] === 0)) fail('SCHEMA_PREFIX_UNIQUE');
+      if (idx.some(i => i[3] !== null && Number(i[4]) === 0)) fail('SCHEMA_PREFIX_UNIQUE');
       const tables = ts.map(([name, engine]) => ({ name, engine,
         columns: cols.filter(c => c[0] === name).map(c => ({ name: c[1], type: c[2], extra: c[3], default: c[4], nullable: c[5], collation: c[6] })),
-        unique: [...new Set(idx.filter(i => i[0] === name && i[4] === 0).map(i => i[1]))].map(key => idx.filter(i => i[0] === name && i[1] === key).map(i => i[2])),
+        unique: [...new Set(idx.filter(i => i[0] === name && Number(i[4]) === 0).map(i => i[1]))].map(key => idx.filter(i => i[0] === name && i[1] === key).map(i => i[2])),
         indexes: [...new Set(idx.filter(i => i[0] === name && i[3] === null).map(i => i[1]))].map(key => idx.filter(i => i[0] === name && i[1] === key).map(i => i[2])) }));
       const triggers = await query('SELECT TRIGGER_NAME FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA=DATABASE() ORDER BY TRIGGER_NAME');
       const foreign = (await query('SELECT TABLE_SCHEMA,TABLE_NAME,COLUMN_NAME,REFERENCED_TABLE_SCHEMA,REFERENCED_TABLE_NAME,REFERENCED_COLUMN_NAME FROM information_schema.KEY_COLUMN_USAGE WHERE REFERENCED_TABLE_NAME IS NOT NULL AND (TABLE_SCHEMA=DATABASE() OR REFERENCED_TABLE_SCHEMA=DATABASE()) ORDER BY TABLE_SCHEMA,TABLE_NAME,CONSTRAINT_NAME,ORDINAL_POSITION'))
