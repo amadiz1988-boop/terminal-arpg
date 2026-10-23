@@ -32,11 +32,14 @@ namespace Deploy211 {
 }
 '@
 }
+function Assert-DeployLocalPath([string]$Path){
+  if([IO.Path]::GetPathRoot($Path) -notmatch '^[A-Za-z]:\\$'){throw 'PATH_NOT_LOCAL'}
+}
 function Normalize-DeployPath([string]$Path){
   if(-not $Path){return ''}
   $full=[IO.Path]::GetFullPath($Path)
   # Validate the normalized namespace, not a blacklist of user spellings.
-  if([IO.Path]::GetPathRoot($full) -notmatch '^[A-Za-z]:\\$'){throw 'PATH_NOT_LOCAL'}
+  Assert-DeployLocalPath $full
   $tail=[Collections.Generic.List[string]]::new()
   $ancestor=$full
   while(-not (Test-Path -LiteralPath $ancestor)){
@@ -55,13 +58,18 @@ function Normalize-DeployPath([string]$Path){
   # The OS resolves 8.3 and DOS drive mappings; VOLUME_NAME_DOS returns a \\?\ prefix.
   $native=[Deploy211.NativePath]::Resolve($ancestor)
   $full=$native.Substring(4)
-  if([IO.Path]::GetPathRoot($full) -notmatch '^[A-Za-z]:\\$'){throw 'PATH_NOT_LOCAL'}
+  Assert-DeployLocalPath $full
   # Preserve API pathname casing only when the OS confirms the same long DOS path.
   if($full.Equals($ancestor,[StringComparison]::OrdinalIgnoreCase)){$full=$ancestor}
   $full=[IO.Path]::GetFullPath($full)
   foreach($part in $tail){$full=Join-Path $full $part}
   if($full.Length -gt 3){return $full.TrimEnd('\')}
   return $full
+}
+# Operands must be results of Normalize-DeployPath, never user spellings.
+function Test-DeployPathWithin([string]$Root,[string]$Path,[switch]$AllowSame){
+  if($AllowSame -and $Path.Equals($Root,[StringComparison]::OrdinalIgnoreCase)){return $true}
+  return $Path.StartsWith($Root.TrimEnd('\')+'\',[StringComparison]::OrdinalIgnoreCase)
 }
 if($EncodedPaths){
   [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
