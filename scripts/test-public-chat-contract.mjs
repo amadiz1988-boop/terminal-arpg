@@ -9,6 +9,7 @@ import {
   publicChatVisible, selectPublicChatFeed, decodePublicChatCursor, whisperChatCapability,
 } from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
 import { readSocialFeed } from '../ops/ro-stack/persistent-agent/system-message-read-model.mjs';
+import { createPushReadModel, createConnectionChatCache, restrictChatCapability } from '../ops/ro-stack/dashboard-push-read-model.mjs';
 import { EMOTION_ACTIONS, emotionCapability } from '../ops/ro-stack/dashboard/emotion-contract.mjs';
 
 // G8L-71 authoritative Player public chat (+ G8L-241 whisper): pure contract + extracted route code.
@@ -308,6 +309,8 @@ await check('party_receipt_bound_to_action_and_members_only', () => {
 
 // Extracted current dashboard.mjs route code with doubles.
 const source = (await readFile('ops/ro-stack/dashboard.mjs', 'utf8')).replace(/\r\n/g, '\n');
+const commandTableSource = (await readFile('ops/ro-stack/command-table.mjs', 'utf8')).replace(/\r\n/g, '\n');
+const writerSource = await readFile('ops/ro-stack/command-queue-writer.mjs', 'utf8');
 function balanced(text, open) {
   let depth = 0;
   for (let i = open; i < text.length; i += 1) {
@@ -322,9 +325,22 @@ function fn(name, isAsync = true) {
   return source.slice(start, balanced(source, source.indexOf('{', source.indexOf(')', start))));
 }
 class HttpError extends Error { constructor(statusCode, message) { super(message); this.statusCode = statusCode; } }
+// B2 (D31): the capability comes from the real per-connection chat cache (dashboard-push-read-model.mjs
+// createConnectionChatCache, loaded once at stream admission, dashboard.mjs:5218) joined with the Native push mirror
+// (createPushReadModel.chatInput: residency and revision come from the pushed live fields; a pushed social capability revokes
+// at once). The extracted `const connectionChatCache = ...` statement is the shipped wiring; the relay double only holds the mirror
+// and fans each event out in the shipped order (dashboard.mjs:516-517).
+function connectionChatCacheSource() {
+  const start = source.indexOf('const connectionChatCache = createConnectionChatCache({');
+  assert.ok(start >= 0, 'missing connectionChatCache');
+  const end = source.indexOf('\n});\n', start);
+  return source.slice(start, end + 4);
+}
 function routes(env) {
-  const code = [fn('readPublicChatCapability'), fn('submitPublicChat'), fn('readPublicChatFeed'),
-    'return {submitPublicChat,readPublicChatFeed,readPublicChatCapability};'].join('\n');
+  const code = [connectionChatCacheSource(), fn('readPublicChatCapability'), fn('submitPublicChat'), fn('readPublicChatFeed'),
+    'return {submitPublicChat,readPublicChatFeed,readPublicChatCapability,connectionChatCache};'].join('\n');
+  const mirror = (charId) => env.live && charId === account.characterId ? { epoch: 1, f: { rev: env.rev ?? 41, resident: env.live.resident, ...env.f } } : null;
+  const pushReadModel = createPushReadModel({ mirror });
   // env.global stands in for PA_NATIVE_GLOBAL_CHAT_ENABLED=1; party keeps its contract default (closed).
   const on = env.global === true, guildOn = env.guild === true; // env.guild: PA_NATIVE_GUILD_CHAT_ENABLED=1
   const deps = { HttpError, SERVER_AGENT_OWNER: 'SERVER_AGENT', randomUUID: fixedId,
@@ -338,8 +354,14 @@ function routes(env) {
     enforceSocialRateLimit: (a, k) => { env.rate.push([a, k]); if (env.rateFail) throw new Error('訊息發送過快'); },
     queueOwnershipCommand: async (...a) => { env.queued.push(a); return { commandId: a[2].commandId, status: 'QUEUED' }; },
     sql: async (q) => { env.sql.push(q); return env.rows; },
-    decodeHexText: (h) => Buffer.from(h, 'hex').toString('utf8') };
-  return new Function(...Object.keys(deps), code)(...Object.values(deps));
+    decodeHexText: (h) => Buffer.from(h, 'hex').toString('utf8'),
+    createConnectionChatCache, restrictChatCapability, pushReadModel };
+  const r = new Function(...Object.keys(deps), code)(...Object.values(deps));
+  // Every route call here comes from a viewer whose stream was admitted (connect is idempotent per account+character).
+  const connected = (route) => async (a, ...rest) => { await r.connectionChatCache.connect(a); return route(a, ...rest); };
+  return { submitPublicChat: connected(r.submitPublicChat), readPublicChatFeed: r.readPublicChatFeed,
+    readPublicChatCapability: connected(r.readPublicChatCapability), raw: r,
+    emit: (event) => { pushReadModel.accept(event); r.connectionChatCache.accept(event); } };
 }
 const baseEnv = () => ({ queued: [], rate: [], sql: [], live: { fresh: true, resident: true }, rows: '',
   state: (c) => ({ charId: c, accountId: 2000163, controlOwner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT', agentEnabled: true, revision: 41 }) });
@@ -373,7 +395,8 @@ await check('submit_rejects_spoof_offline_legacy_ratelimit_before_queue', async 
     [{}, 422, 'CHAT_IDENTITY_FIELD_FORBIDDEN'],
     [{ live: { fresh: true, resident: false } }, 409, 'CHAT_CHARACTER_OFFLINE'],
     [{ state: (c) => ({ charId: c, accountId: 2000163, controlOwner: 'OPENKORE', ownershipState: 'OPENKORE', agentEnabled: false, revision: 1 }) }, 409, 'LEGACY_OPENKORE_MIGRATION_REQUIRED'],
-    [{ state: () => null }, 409, 'CHAT_ACTOR_UNAVAILABLE'],
+    // No agent state row and no Native mirror: nothing vouches for the actor (chatInput keeps the null baseline).
+    [{ state: () => null, live: null }, 409, 'CHAT_ACTOR_UNAVAILABLE'],
     [{ party: true }, 501, 'CAPABILITY_NOT_NATIVE'],
     [{ channel: 'global' }, 501, 'CAPABILITY_NOT_NATIVE'],
     [{ channel: 'global', global: true, live: null }, 409, 'CHAT_CHARACTER_OFFLINE'],
@@ -416,6 +439,37 @@ await check('submit_guild_queues_social_guild_with_own_rate_key', async () => {
   assert.deepEqual((await routes(genv).readPublicChatFeed(account, null)).events.map((e) => [e.commandId, e.channel]), [[id(3), 'guild']]);
   assert.match(genv.sql[0], /c\.action IN \('social_public','social_whisper','social_guild'\)/);
   assert.deepEqual((await routes({ ...baseEnv(), rows: genv.rows }).readPublicChatFeed(account, null)).events, []);
+});
+await check('capability_revision_and_residency_follow_the_native_push_mirror', async () => {
+  // The cached state row says revision 41; the pushed live fields say 57: the admission carries the pushed revision.
+  const env = { ...baseEnv(), rev: 57 }, r = routes(env);
+  await r.submitPublicChat(account, { action: 'chat', channel: 'public', message: 'hi' });
+  assert.equal(env.queued[0][2].expectedRevision, 57);
+  // No mirror (no Native live push for this character): offline, nothing queued.
+  const cold = { ...baseEnv(), live: null };
+  await assert.rejects(routes(cold).submitPublicChat(account, { action: 'chat', message: 'x' }),
+    (e) => e.statusCode === 409 && e.message === 'CHAT_CHARACTER_OFFLINE');
+  assert.equal(cold.queued.length, 0);
+  // The baseline is loaded once per admitted connection, not per request.
+  let loads = 0;
+  const counted = { ...baseEnv(), state: (c) => { loads += 1; return baseEnv().state(c); } }, rc = routes(counted);
+  await rc.submitPublicChat(account, { action: 'chat', message: 'a' });
+  await rc.submitPublicChat(account, { action: 'chat', message: 'b' });
+  assert.equal(loads, 1);
+  // Without an admitted connection there is no baseline: the actor is not vouched for.
+  assert.equal((await rc.raw.readPublicChatCapability({ accountId: 2000163, characterId: 150999 })).reason, 'CHAT_ACTOR_UNAVAILABLE');
+});
+await check('pushed_social_capability_revokes_outbound_at_once', async () => {
+  const env = baseEnv(), r = routes(env);
+  r.emit({ type: 'full', cid: 150105, epoch: 1, f: { rev: 41, resident: true } });
+  r.emit({ type: 'social', cid: 150105, epoch: 1, capabilities: { publicText: { outbound: false, reason: 'CHAT_MUTED' } } });
+  await assert.rejects(r.submitPublicChat(account, { action: 'chat', message: 'x' }),
+    (e) => e.statusCode === 409 && e.message === 'CHAT_MUTED');
+  assert.equal(env.queued.length, 0);
+  // A later live delta that moves the revision drops the pushed capability overlay (dashboard-push-read-model.mjs accept).
+  r.emit({ type: 'delta', cid: 150105, epoch: 1, f: { rev: 42 } });
+  await r.submitPublicChat(account, { action: 'chat', message: 'y' });
+  assert.equal(env.queued.length, 1);
 });
 await check('feed_query_bounded_indexed_and_viewer_scoped', async () => {
   const hex = (t) => Buffer.from(t, 'utf8').toString('hex').toUpperCase();
@@ -465,7 +519,9 @@ await check('social_public_insert_sql_escapes_hostile_payload', async () => {
 const queueGuard = (over = {}) => {
   const deps = { serviceEntryAdmission: {}, farmOperations: { assertCurrent() {} }, HttpError, runtimeMode: 'production',
     ownershipActions: new Set(['resume_paid_farm_switch', ...CHAT_ACTIONS, ...EMOTION_ACTIONS]), rolloutGatedActions: new Set(), commandIdPattern: /^[0-9a-f-]{36}$/,
-    isKafraAction: () => false, isGachaAction: () => false, AUCTION_ACTIONS: {}, CHAT_ACTIONS, EMOTION_ACTIONS, randomUUID: fixedId, ...over };
+    isKafraAction: () => false, isGachaAction: () => false, AUCTION_ACTIONS: {}, CHAT_ACTIONS, EMOTION_ACTIONS, randomUUID: fixedId,
+    STATE_REVISION: Symbol('push-mirror.revision'), // dashboard.mjs:3868, module-private; a numeric expectedRevision never equals it
+    ...over };
   return new Function(...Object.keys(deps), fn('queueOwnershipCommand') + '\nreturn queueOwnershipCommand;')(...Object.values(deps));
 };
 await check('browser_cannot_queue_server_only_actions_invalid_transition_422', async () => {
@@ -544,8 +600,14 @@ await check('route_and_queue_source_contract', () => {
   assert.doesNotMatch(get, /readSocialEvents|social\.jsonl|productionLegacyOrCapabilityRefusal/);
   assert.match(get, /\? submitEmotion : submitPublicChat\)\(account, body\)/);
   assert.match(source, /action === 'resume_paid_farm_switch' \|\| CHAT_ACTIONS\.has\(action\) \|\| EMOTION_ACTIONS\.has\(action\)\) \{[^}]*throw new HttpError\(422, 'invalid_transition'\)/s);
-  assert.match(source, /CHAT_ACTIONS\.has\(action\) \|\| EMOTION_ACTIONS\.has\(action\) \|\| Object\.hasOwn\(AUCTION_ACTIONS, action\) \? escapeSql\(payload\) : payload/);
-  assert.match(source, /\/\/ G8L-71 \/ G8L-239 \/ G8L-240 \/ G8L-241 \/ G8L-251: server-constructed only; see submitPublicChat\.\n\s*\.\.\.CHAT_ACTIONS,/);
+  // B2: the INSERT text now comes from the one writer (command-queue-writer.mjs) with escapePayload chosen by the builder;
+  // the behaviour is pinned by social_public_insert_sql_escapes_hostile_payload above.
+  assert.match(fn('buildAgentCommandInsertSql', false), /escapePayload: isKafraAction\(action\) \|\| isGachaAction\(action\) \|\| CHAT_ACTIONS\.has\(action\) \|\| EMOTION_ACTIONS\.has\(action\) \|\| Object\.hasOwn\(AUCTION_ACTIONS, action\)/);
+  assert.match(writerSource, /escapePayload \? escapeSql\(payload\) : payload/);
+  // The ownership action list moved from dashboard.mjs to command-table.mjs (ownershipActionsFrom, dashboard.mjs:1623).
+  assert.match(commandTableSource,
+    /\/\/ G8L-71 \/ G8L-239 \/ G8L-240 \/ G8L-241 \/ G8L-251: server-constructed only; see submitPublicChat\.\n\s*\.\.\.CHAT_ACTIONS,/);
+  assert.match(source, /const ownershipActions = new Set\(ownershipActionsFrom\(\{ AUCTION_ACTIONS, CHAT_ACTIONS, VOICE_ACTION \}\)\);/);
   assert.equal(PUBLIC_CHAT_ACTION, 'social_public');
   assert.deepEqual([...CHAT_ACTIONS].sort(), ['social_global', 'social_guild', 'social_party', 'social_public', 'social_whisper']);
 });

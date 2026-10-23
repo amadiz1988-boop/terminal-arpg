@@ -10,6 +10,13 @@ import { generate, generateEntries, appendMissing, readPool, costumeLocations } 
 import { resolveItemAsset, resolveEquipmentAsset } from '../ops/ro-stack/ro-asset-resolver.mjs';
 import { handleGachaRequest } from '../ops/ro-stack/gacha-transaction.mjs';
 import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
+import { randomUUID } from 'node:crypto';
+import { activeRequestIntent } from '../ops/ro-stack/command-request-intent.mjs';
+import { databaseQueueFull } from '../ops/ro-stack/dashboard-query-monitor.mjs';
+import { buildCommandView, createCommandResultPush } from '../ops/ro-stack/command-result-push.mjs';
+import { enqueueCommand } from '../ops/ro-stack/command-queue-writer.mjs';
+import { commandWriteGrant, createCommandGate } from '../ops/ro-stack/command-gate.mjs';
+const gate = createCommandGate({ mode: 'enforce' });
 
 const read = (file) => fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8');
 const source = read('ops/ro-stack/dashboard.mjs');
@@ -30,29 +37,46 @@ function constant(text, name, shape = '\\[') {
 class HttpError extends Error {
   constructor(status, code) { super(code); this.status = status; }
 }
-function dashboard() {
+// B2 (D31): the equipment command is admitted with the push-mirror revision (STATE_REVISION, dashboard.mjs:3868), written by
+// the one production writer (command-queue-writer.mjs enqueueCommand behind command-gate.mjs commandWriteGrant) and its first
+// view is the QUEUED row built by command-result-push.mjs buildCommandView; Native's pushed row moves it on (rAthena clif.cpp
+// packet_db dispatch). getOwnershipCommand is the const alias of readOwnershipCommand (dashboard.mjs:3795, 3845).
+// Only the SQL text channel and the push-mirror state are fixture inputs.
+function dashboard({ mirror = { epoch: 'e1', f: { rev: 100 } } } = {}) {
+  const wakes = [];
+  const broker = { settings: { commandSource: 'web' }, byCharacter: new Map(), // pa-notify-relay.mjs:350 default
+    relay: { get healthy() { return mirror !== null; }, mirror: () => mirror },
+    expectWake: (charId, commandId) => wakes.push(['expect', charId, commandId]),
+    clearWake: (charId, commandId) => wakes.push(['clear', charId, commandId]) };
   const context = vm.createContext({
     // Real guard API (no HTTP scope here, so legal): the extracted Dashboard source calls it at wait entries.
     assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
     resolveItemAsset, localizedItemName: (_id, name) => name,
-    createHash, HttpError, runtimeMode: 'production',
+    createHash, randomUUID, HttpError, runtimeMode: 'production',
     instanceId: () => 'isolated-costume',
-    farmOperations: { assertCurrent() {} }, notifyPersistentAgentCommand() {},
+    farmOperations: { assertCurrent() {} }, notifyPersistentAgentCommand() { wakes.push(['notify']); },
     ownershipActions: new Set(['equip_item', 'unequip_item']), rolloutGatedActions: new Set(),
     nativeSupplyPolicyCommandEnabled: false, isKafraAction: () => false, isGachaAction: () => false,
     CHAT_ACTIONS: new Set(), EMOTION_ACTIONS: new Set(), AUCTION_ACTIONS: {},
     worldTree: { ownsAction: () => false }, escapeSql: (value) => String(value).replaceAll("'", "''"),
     commandIdPattern: /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/,
+    stateSseBroker: broker, serviceEntryAdmission: Symbol('service-entry-admission'),
+    activeRequestIntent, databaseQueueFull, buildCommandView, enqueueCommand, commandWriteGrant,
+    wakes,
   });
+  context.commandResultPush = createCommandResultPush({ sql: (...args) => context.sql(...args), broker, log() {} });
   vm.runInContext([
     constant(source, 'equipmentCatalog', '\\{'), constant(source, 'inventoryCatalog', '\\{'),
     constant(source, 'equipSlots'),
     'const noviceOnlyEquipmentIds = new Set([1243,2112,2352,2414,2510,5055]);',
     'const noviceEquipmentJobIds = new Set([0,23,4190]);',
-    ...['indexedCatalogEntry', 'catalogEntry', 'equipmentRestriction', 'equipmentSlot',
+    source.match(/^const STATE_REVISION = Symbol\('push-mirror\.revision'\);$/m)[0],
+    ...['indexedCatalogEntry', 'catalogEntry', 'inventoryItemFacts', 'equipmentRestriction', 'equipmentSlot',
       'serverAgentInventoryItems', 'liveEquipment', 'findInventoryEntry', 'queueItemAction',
-      'parseOwnershipCommandRow', 'getOwnershipCommand', 'buildAgentCommandInsertSql',
+      'parseOwnershipCommandRow', 'readOwnershipCommand', 'buildAgentCommandInsertSql',
       'queueOwnershipCommand'].map((name) => actual(source, name)),
+    source.match(/^const getOwnershipCommand = readOwnershipCommand;$/m)[0],
+    'globalThis.getOwnershipCommand = getOwnershipCommand;', // a script const is not a context property
   ].join('\n'), context, { timeout: 2000 });
   return context;
 }
@@ -108,30 +132,37 @@ test('actual equip/unequip queue retains identity and Native-confirmed costume s
   const account = { accountId: 2000102, characterId: 150069 };
   const commandId = '17100000-0000-4000-8000-000000000001';
   let row, stored, status = 'QUEUED', writes = 0;
-  context.readAgentStateRow = async () => ({ revision: 100 });
+  context.readAgentStateRow = async () => assert.fail('the equipment revision comes from the push mirror, not a state SELECT');
   context.currentCharacterLiveSnapshot = async () => ({ serverAgentReadModel: true, jobId: 0,
     inventory: context.serverAgentInventoryItems({ inventory: [row] }, 0) });
   context.sql = async (query) => {
     if (query.startsWith('INSERT IGNORE INTO persistent_agent_command ')) {
-      const m = query.match(/VALUES \('([^']+)',(\d+),'([^']+)','([^']+)','([^']+)',(\d+),'QUEUED',/);
-      assert.ok(m); writes++;
+      const m = query.match(/VALUES \('([^']+)',(\d+),'([^']+)','([^']+)','([^']+)',(\d+),'QUEUED',CURRENT_TIMESTAMP\(3\)\); SELECT ROW_COUNT\(\), LAST_INSERT_ID\(\);$/);
+      assert.ok(m, 'one INSERT with its row count in the same call'); writes++;
       stored = { id: m[1], charId: Number(m[2]), action: m[3], payload: JSON.parse(m[4]), hash: m[5], revision: Number(m[6]) };
-      return '';
+      return `1\t${50 + writes}`;
     }
     if (query.startsWith('SELECT c.command_id,'))
       return [stored.id, stored.charId, stored.action, stored.revision, status, '', status === 'CONFIRMED' ? 101 : '', '', ''].join('\t');
-    if (query.startsWith('SELECT payload_hash FROM ')) return stored.hash;
     assert.fail('unexpected SQL double query');
   };
   for (const [location, [bit, slot]] of Object.entries(costumeLocations)) {
     const itemId = resolveItemAsset(pool.find(([id]) => resolveItemAsset(id).equipLocations.includes(location))[0]).itemId;
     row = { itemId, inventoryIndex: 7, inventoryGeneration: 40, amount: 1, equipMask: 0, identified: true };
-    const request = (action, changes = {}) => context.queueItemAction(account,
-      { action, inventoryIndex: 7, inventoryGeneration: 39, commandId, itemId: 909, equipMask: 16, ...changes });
+    // The real front door (command-gate.mjs, enforce): POST /api/item-action {action} grants only its registered write.
+    const request = (action, changes = {}) => gate.dispatch({ method: 'POST', path: '/api/item-action', body: { action } },
+      () => context.queueItemAction(account,
+        { action, inventoryIndex: 7, inventoryGeneration: 39, commandId, itemId: 909, equipMask: 16, ...changes }));
+    const wakesBefore = context.wakes.length;
     const queued = await request('equip');
     assert.equal(queued.status, 'QUEUED');
+    assert.equal(queued.commandId, commandId);
+    assert.equal(queued.resultingRevision, null, 'admission is not a result');
     assert.equal(stored.action, 'equip_item');
+    assert.equal(stored.revision, 100, 'expected revision is the push-mirror revision');
     assert.deepEqual(stored.payload, { itemId, inventoryIndex: 7, inventoryGeneration: 39 });
+    assert.deepEqual(context.wakes.slice(wakesBefore), [['expect', 150069, commandId], ['notify']], 'the storing request wakes Native once');
+    assert.equal(context.commandResultPush.has(150069, commandId), true, 'registered for the pushed row');
     assert.equal(row.equipMask, 0, 'queue acceptance does not equip');
     status = 'CONFIRMED';
     assert.equal((await context.getOwnershipCommand(account, account.characterId, commandId)).resultingRevision, 101);
@@ -148,6 +179,24 @@ test('actual equip/unequip queue retains identity and Native-confirmed costume s
     await assert.rejects(request('equip', { inventoryIndex: 99 }), /尚未同步/);
     assert.equal(writes, before);
   }
+  // Outside the registered route no grant exists: the writer refuses before SQL.
+  row.equipMask = 0;
+  const before = writes;
+  await assert.rejects(context.queueItemAction(account, { action: 'equip', inventoryIndex: 7, inventoryGeneration: 39, commandId }),
+    /COMMAND_WRITE_UNGRANTED/);
+  assert.equal(writes, before);
+});
+
+test('equipment admission without a push-mirror revision is refused before any write', async () => {
+  const context = dashboard({ mirror: null });
+  const row = { itemId: 20516, inventoryIndex: 7, inventoryGeneration: 40, amount: 1, equipMask: 0, identified: true };
+  context.currentCharacterLiveSnapshot = async () => ({ serverAgentReadModel: true, jobId: 0,
+    inventory: context.serverAgentInventoryItems({ inventory: [row] }, 0) });
+  context.sql = async () => assert.fail('no SQL before the mirror revision exists');
+  await assert.rejects(context.queueItemAction({ accountId: 2000102, characterId: 150069 },
+    { action: 'equip', inventoryIndex: 7, inventoryGeneration: 40, commandId: '17100000-0000-4000-8000-000000000002' }),
+  (error) => error.status === 503);
+  assert.deepEqual(context.wakes, []);
 });
 
 test('shared detail attachment carries costume image, facts and unequip action', () => {
