@@ -26,7 +26,7 @@ const specs = [
   ['engine', "if (t.engine !== 'InnoDB')", 'if (false)', 'unknown character table, nontransactional scope'],
   ['statistics', 'if (!equal(saved.tables, statistics(saved.rows)))', 'if (false)', 'rehashed malicious file rejected: statistics'],
   ['rollback', "await query('ROLLBACK');", "await query('COMMIT');", 'insert failure rolls back'],
-  ['scope-lock', 'const data = await adapter.scan(catalog, plan, true);\n      const children', 'const data = await adapter.scan(catalog, plan, false);\n      const children', 'scoped PA reads ignore'],
+  ['scope-lock', "${lock ? ' FOR UPDATE' : ''}", '', 'scoped PA reads ignore'],
   ['sibling-pending', 'identity(await adapter.readScope(catalog, cid, accountId, false), cid, accountId);', 'identity(data, cid, accountId);', 'IncludeAccount explicitly restores'],
   ['storage-egg', '...(includeAccount ? data.storage ?? [] : [])', '...[]', 'IncludeAccount refuses incubating pet eggs'],
   ['gacha-scope', 'persistent_agent_live_gacha ', '', 'character-keyed PA gacha rows restore'],
