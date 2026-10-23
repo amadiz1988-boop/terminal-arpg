@@ -9,6 +9,7 @@ import {createServer} from 'node:net';
 import {tmpdir} from 'node:os';
 import {dirname, join} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
+import {performance} from 'node:perf_hooks';
 import inventory from './dashboard-file-inventory.json';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -44,6 +45,10 @@ registerHooks({resolve(specifier, context, next) {
     [join(root, '.local/ro-stack/secrets.json'), '{"databasePassword":"fixture"}'],
     [join(root, '.local/ro-stack/openkore/tables/portals.txt'), ''],
     [join(webRoot, unknown), 'export const privateMarker = "not-published";'],
+    [join(webRoot, 'assets/ui-themes/merchant-trump/merchant-loop.mp4'), '0123456789abcdef'],
+    [join(webRoot, 'assets/ui-themes/merchant-trump/merchant-poster.jpg'), 'fixture-poster'],
+    [join(webRoot, 'skill-ui-assets.json'), '{"fixture":true}'],
+    [join(webRoot, 'assets/ui-themes/unlisted.css'), 'private fixture even with a frontend extension'],
   ]) {
     // Never overwrite or inspect an existing private runtime fixture.
     if (existsSync(path)) throw new Error(`Fixture already exists: ${path}`);
@@ -92,11 +97,11 @@ afterAll(async () => {
   if (work) rmSync(work, {recursive: true, force: true});
 });
 
-function call(path: string, method = 'GET', admin = false) {
+function call(path: string, method = 'GET', admin = false, extra: Record<string, string> = {}) {
   return new Promise<{status: number; body: Buffer}>((done, fail) => {
     const req = request({host: '127.0.0.1', port, path, method,
       headers: {host: admin ? 'localhost' : 'play.g8land.com',
-        ...(admin ? {'x-ro-local-admin-token': TOKEN} : {})}}, res => {
+        ...(admin ? {'x-ro-local-admin-token': TOKEN} : {}), ...extra}}, res => {
       const chunks: Buffer[] = [];
       res.on('data', chunk => chunks.push(chunk));
       res.on('end', () => done({status: res.statusCode ?? 0, body: Buffer.concat(chunks)}));
@@ -127,7 +132,7 @@ describe('dashboard static publication boundary', () => {
       for (const entry of readdirSync(dir, {withFileTypes: true})) {
         const name = prefix + entry.name;
         if (entry.isDirectory()) visit(join(dir, entry.name), name + '/');
-        else if (name !== unknown) files.push(name);
+        else if (!created.includes(join(webRoot, name))) files.push(name);
       }
     };
     visit(webRoot);
@@ -159,6 +164,46 @@ describe('dashboard static publication boundary', () => {
     if (!path.endsWith('.html') && path !== 'rainbow-item-search.js')
       expect(result.body.equals(readFileSync(join(webRoot, path)))).toBe(true);
     expect((await call('/' + path, 'HEAD', path.startsWith('admin/'))).status).toBe(200);
+  });
+
+  it('serves exact private-media names, range bytes and the generated catalog but not arbitrary assets', async () => {
+    const path = '/assets/ui-themes/merchant-trump/merchant-loop.mp4';
+    expect((await call(path)).body.toString()).toBe('0123456789abcdef');
+    const range = await call(path, 'GET', false, {range: 'bytes=2-5'});
+    expect(range.status).toBe(206);
+    expect(range.body.toString()).toBe('2345');
+    expect((await call('/assets/ui-themes/merchant-trump/merchant-poster.jpg')).status).toBe(200);
+    expect((await call('/skill-ui-assets.json')).body.toString()).toBe('{"fixture":true}');
+    expect((await call('/assets/ui-themes/unlisted.css')).status).toBe(404);
+  });
+
+  it('keeps canonical case aliases on Windows and rejects stream aliases', async () => {
+    expect((await call('/APP.JS')).status).toBe(process.platform === 'win32' ? 200 : 404);
+    expect((await call('/app.js::$DATA')).status).toBe(404);
+    expect((await call('/admin/server-ops.html::$DATA', 'GET', true)).status).toBe(404);
+  });
+
+  it('applies the existing Admin boundary to canonical files, not client path spellings', async () => {
+    const unexpected: Array<[string, number]> = [];
+    for (const url of ['/admin/server-ops.html', '//admin/server-ops.html', '/\\admin/server-ops.html',
+      '///admin/server-ops.js', '/x/..//admin/server-ops.html', '/ADMIN/server-ops.html']) {
+      const {status} = await call(url);
+      if (status !== 404) unexpected.push([url, status]);
+    }
+    expect(unexpected).toEqual([]);
+    expect((await call('/admin/server-ops.html', 'GET', true)).status).toBe(200);
+  });
+
+  it('keeps repeated serial player asset requests available', async () => {
+    const elapsed: number[] = [];
+    for (let index = 0; index < 300; index++) {
+      const started = performance.now();
+      expect((await call('/command-outcome.mjs')).status).toBe(200);
+      elapsed.push(performance.now() - started);
+    }
+    elapsed.sort((a, b) => a - b);
+    console.log('STATIC_HTTP_BENCHMARK', JSON.stringify({requests: elapsed.length,
+      p50Ms: elapsed[Math.floor(elapsed.length * 0.5)], p95Ms: elapsed[Math.floor(elapsed.length * 0.95)]}));
   });
 
   it('keeps the player root, versioned modules and public RO assets working', async () => {

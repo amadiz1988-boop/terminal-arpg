@@ -24,6 +24,7 @@ import {createServiceEntryAdmission, ENTRY_COOLDOWN_MS} from './service-entry-ad
 import {passwordLoginEnabledFrom, passwordAccountRejection, codedErrorBody} from './password-account-gate.mjs';
 import {serveServiceEntryMedia} from './dashboard/service-entry-media-http.mjs';
 import {serveStaticContent} from './dashboard/static-content.mjs';
+import {createDashboardStaticTarget} from './dashboard-static-files.mjs';
 import {compressReadonly} from './http-compression.mjs';
 import {petRouteDisabled, petPreferenceRequest, petsDisabledBody} from './pet-feature.mjs';
 import {productionItemDropFile} from './production-item-drop-files.mjs';
@@ -336,6 +337,7 @@ const combatSseRolloutPath = join(
 const stateSseRolloutPath = join(runtime, 'dashboard', 'state-sse-rollout.json');
 const voiceRoot = join(runtime, 'social-voice');
 const webRoot = join(dirname(fileURLToPath(import.meta.url)), 'dashboard');
+const dashboardStaticTarget = createDashboardStaticTarget(webRoot);
 const publicRoot = join(root, 'public');
 const skillTreePath = join(publicRoot, 'ro', 'data', 'skill-trees.json');
 const mapInfoIndexPath = join(publicRoot, 'ro', 'data', 'map-info.json');
@@ -9488,7 +9490,8 @@ async function savePreferences(accountId, input) {
 function safeTarget(base, pathname) {
   const target = normalize(join(base, pathname));
   const rel = relative(base, target);
-  return !rel.startsWith('..') && !isAbsolute(rel) ? target : null;
+  if (rel.startsWith('..') || isAbsolute(rel)) return null;
+  return base === webRoot ? dashboardStaticTarget(target) : target;
 }
 
 async function loadRathenaMapCache() {
@@ -9597,9 +9600,6 @@ function isAdminSurfaceHost(request) {
 }
 async function serveFile(pathname, response, request) {
   const isPublic = pathname.startsWith('/ro/');
-  if (pathname.startsWith('/admin/') &&
-      !isAdminSurfaceHost(request) && !adminActorFromRequest(request))
-    return false;
   // Admin host root must redirect to the Server Ops document at its REAL url so
   // that the document's relative assets (./server-ops.js, styles) resolve under
   // /admin/ instead of / (which 404s and leaves the page stuck at 載入中).
@@ -9616,6 +9616,10 @@ async function serveFile(pathname, response, request) {
         : pathname.slice(1),
     target = productionItemDropFile(root, pathname) ?? safeTarget(base, requested);
   if (!target) return false;
+  // Apply the existing Admin surface policy to the canonical file we will read.
+  const underWebRoot = target.startsWith(webRoot) ? target.slice(webRoot.length) : '';
+  if (/^[\\/]admin[\\/:]/i.test(underWebRoot) &&
+      !isAdminSurfaceHost(request) && !adminActorFromRequest(request)) return false;
   try {
     // Theme films are streamed in byte ranges; iOS Safari requires 206 for video.
     if (extname(target).toLowerCase() === '.mp4') return await serveMediaRange(target, response, request);
@@ -10186,7 +10190,7 @@ async function handleDashboardRequest(request, response) {
   });
   try {
     const url = new URL(
-      request.url ?? '/',
+      request.url?.startsWith('/') ? '.' + request.url : request.url ?? '/',
       `http://${request.headers.host ?? 'localhost'}`,
     );
     requestMetricUrl = url;
