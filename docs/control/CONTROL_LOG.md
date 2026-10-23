@@ -1,3 +1,9 @@
+## 2026-10-24 07:55:34 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #271 MERGED -> 95e7a28d3c677c4d5859b26b4c2f7127fb701ea0
+
+head bc4102f7a5ea77c6d98fa1a94f8b0aea2dd5aa22, --match-head-commit
+
+CI GREEN, batch baseline 107cb70afed4a833639bfb4d46b29d3506675e47, heads bc4102f7a5ea77c6d98fa1a94f8b0aea2dd5aa22, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-8af7a24cf8554d48835d4703a89d8e5f, 1576s
+
 ## 2026-10-24 07:54:18 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #271 @ bc4102f7a5ea77c6d98fa1a94f8b0aea2dd5aa22
 
 Admin 身分邊界：只認本機 token 或驗過的 Cloudflare Access JWT，Host 不授權
