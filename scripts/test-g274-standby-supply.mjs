@@ -158,7 +158,10 @@ function startHarness({ delay = 2500, conflict = false, startMap = 'g8l_hub', ca
   // Real guard API (no HTTP scope here, so legal): the extracted Dashboard source calls it at wait entries.
   const context = vm.createContext({ HttpError, Number, Object, Date: { now: () => clock }, assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
     SERVER_AGENT_OWNER: 'SERVER_AGENT', W1_ACTION: { START_FARM: 'start_farm', STOP_FARM: 'stop_farm' },
-    farmOperations,
+    farmOperations, grindTargetCommits: new Map(),
+    readFile: async () => { throw Object.assign(Error('fixture target absent'), {code: 'ENOENT'}); },
+    normalizeGrindTarget: vm.runInNewContext('(' + fn('normalizeGrindTarget') + ')', {FARM_MAP_SOURCE: {PLAYER_OVERRIDE: 'PLAYER_OVERRIDE'}}),
+    unlink: async () => {},
     buildW1CommandPayload,
     manualRainbowAdmissions: new Map(), nativeSupplyPolicyCommandEnabled: true,
     playerWorldMapProjection: { farmRows: new Map([['prt_fild08', row]]) },
@@ -198,7 +201,8 @@ function startHarness({ delay = 2500, conflict = false, startMap = 'g8l_hub', ca
     },
   });
   vm.runInContext(['ensureIdleFarmSupplyPolicy', 'queueCanaryAutomation', 'queuePlayerWorldMapTeleport',
-    'farmSelectionActivation', 'queueArrivedFarmActivation', 'worldMapSelectionRefusal'].map(fn).join('\n'), context);
+    'farmSelectionActivation', 'queueArrivedFarmActivation', 'worldMapSelectionRefusal',
+    'adoptWorldMapFarmTarget', 'commitGrindTarget', 'commandMayBeStored'].map(fn).join('\n'), context);
   return { run: () => context.queueCanaryAutomation(account, controller(), { action: 'start' }), commands,
     clock: () => clock, cancelled: () => cancellation };
 }

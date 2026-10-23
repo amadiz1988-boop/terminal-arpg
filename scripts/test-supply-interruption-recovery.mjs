@@ -1,4 +1,6 @@
 import { readFile } from 'node:fs/promises';
+import assert from 'node:assert/strict';
+import { defaultCanonicalConfig } from '../ops/ro-stack/dashboard/config-schema.mjs';
 
 const plugin = await readFile(
   'ops/ro-stack/openkore-plugins/status-export/status-export.pl',
@@ -27,8 +29,11 @@ requireText('sub finish_supply_storage_cycle {', 'failed supply backoff');
 requireText('$supply_retry_after = time + 300;', 'five minute retry delay');
 if (!dashboard.includes('returnWeight: 75,'))
   throw new Error('default return weight must be 75 percent');
-if (!/id="supplyWeight"[\s\S]*?value="75"/.test(dashboardHtml))
-  throw new Error('supply form default must be 75 percent');
+// The legacy OpenKore adapter above remains characterized at 75. The active
+// Native settings UI uses the canonical schema, not the retired supplyWeight form.
+assert.equal(defaultCanonicalConfig().supply.weightTriggerPercent, 80);
+assert.match(dashboardHtml, /hunt-settings/);
+assert.doesNotMatch(dashboardHtml, /id="supplyWeight"/);
 
 const guardWrite = plugin.indexOf('if (!write_supply_guard()) {');
 const attackDisable = plugin.indexOf("configModify('attackAuto', 0, 1)", guardWrite);
@@ -53,7 +58,8 @@ console.log(
       taskSupplyIsolation: true,
       storageFeeReserved: true,
       failedCycleBackoff: true,
-      defaultReturnWeight: 75,
+      legacyAdapterReturnWeight: 75,
+      nativeCanonicalWeightTriggerPercent: 80,
     },
     null,
     2,

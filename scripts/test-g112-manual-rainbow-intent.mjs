@@ -3,13 +3,15 @@ import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
 import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
 import * as teleportDedupe from '../ops/ro-stack/persistent-agent/teleport-request-dedupe.mjs';
+import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
+import { stoppableAgentModes, createLiveStatusView } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 const source = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
 const slice = (a, b) => source.slice(source.indexOf(a), source.indexOf(b, source.indexOf(a)));
 const body = slice('const teleportRequests = createTeleportRequestDedupe();', 'async function queuePlayerWorldMapTeleport(');
 const account = { accountId: 1, characterId: 2 };
 const state = (phase, revision = 7, hp = 10) => ({ available: true, controller: 'SERVER_AGENT',
   agentMode: phase === 'AUTO_FARM' ? 'AUTO_FARM' : 'PERSISTENT_IDLE', revision,
-  liveStatus: { fresh: true, resident: true, hp, revision, phase: 'IDLE', runtimePhase: phase, ageMs: 0 } });
+  liveStatus: { fresh: true, resident: true, hp, revision, map: 'old', phase: 'IDLE', runtimePhase: phase, ageMs: 0 } });
 function setup({ states = [state('DEATH_TOWN_MAINTENANCE'), state('IDLE', 8)],
   receipt = { status: 'CONFIRMED', resultingRevision: 8 }, hook,
   nativeState = null, lastCommand = { status: 'CONFIRMED' } } = {}) {
@@ -18,8 +20,11 @@ function setup({ states = [state('DEATH_TOWN_MAINTENANCE'), state('IDLE', 8)],
   const calls = [], farmOperations = createFarmOperationLifecycle();
   const pendingRelocations = new Map([[2, { targetMap: 'old' }]]), deferredFarmResume = new Map([[2, {}]]);
   const api = runInNewContext(body + '\nqueueManualRainbowIntent', {
-    ...teleportDedupe, Map, Number, Date, farmOperations, pendingRelocations, deferredFarmResume, LIVE_STATUS_MAX_AGE_MS: 15000,
-    SERVER_AGENT_OWNER: 'SERVER_AGENT', randomUUID: () => 'manual-1',
+    ...teleportDedupe, assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
+    Map, Number, Date, farmOperations, pendingRelocations, deferredFarmResume, LIVE_STATUS_MAX_AGE_MS: 15000,
+    SERVER_AGENT_OWNER: 'SERVER_AGENT', randomUUID: () => 'manual-1', stoppableAgentModes,
+    nativeSupplyPolicyCommandEnabled: false,
+    playerWorldMapAvailability: async () => ({maps: [{map: 'field', buttonState: 'AVAILABLE'}], towns: [{map: 'town', buttonState: 'AVAILABLE'}]}),
     HttpError: class extends Error { constructor(status, message) { super(message); this.status = status; } },
     playerWorldMapProjection: { farmRows: new Map([['field', { kind: 'farm', farmSelectionAvailable: true }]]),
       townRows: new Map([['town', { kind: 'town', townTeleportAvailable: true }]]) },
@@ -27,6 +32,7 @@ function setup({ states = [state('DEATH_TOWN_MAINTENANCE'), state('IDLE', 8)],
     readPersistedRelocation: async () => marker,
     readCharacterControllerStatus: async () => { selected = states[Math.min(reads++, states.length - 1)]; return selected; },
     readPersistentAgentLiveStatusRow: async () => selected.liveStatus,
+    liveStatusViewOf: (_charId,row) => createLiveStatusView(row,{maxAgeMs:15000}),
     readAgentStateRow: async () => nativeState,
     getOwnershipCommand: async () => lastCommand,
     queueOwnershipCommand: async (...args) => { calls.push(args); return { commandId: 'stop-1' }; },

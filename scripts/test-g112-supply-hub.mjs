@@ -3,6 +3,9 @@ import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
 import { buildTerminalRoute, buildWarpGraph } from '../ops/ro-stack/persistent-agent/map-route.mjs';
 import { SUPPLY_TOWN_SERVICES, SUPPLY_TOWN_STORAGE } from '../ops/ro-stack/persistent-agent/supply-town-services.mjs';
+import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
+import { teleportStepCommandId } from '../ops/ro-stack/persistent-agent/teleport-request-dedupe.mjs';
+import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 
 // Execute the actual Dashboard functions without starting services or writing fixtures.
 const source = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
@@ -65,14 +68,20 @@ console.log(`G112_SUPPLY_HUB_PASS scenarios=${checks + 1}`);
 // Actual idle-policy admission and world-map coordinator, with bounded Native
 // command/readback doubles. These do not establish a live purchase or return.
 const admissionStart = source.indexOf('async function ensureIdleFarmSupplyPolicy(');
-const admissionEnd = source.indexOf('async function queueServerAgentRelocation(', admissionStart);
+const admissionEnd = source.indexOf('\n// ---------------------------------------------------------------------------', source.indexOf('async function queuePlayerWorldMapTeleport(', admissionStart));
 assert.ok(admissionStart > 0 && admissionEnd > admissionStart);
-const admissionBody = source.slice(admissionStart, admissionEnd);
+const ensureEnd = source.indexOf('const teleportRequests =', admissionStart);
+const queueStart = source.indexOf('async function queuePlayerWorldMapTeleport(', ensureEnd);
+assert.ok(ensureEnd > admissionStart && queueStart > ensureEnd);
+const refusalStart = source.indexOf('function worldMapSelectionRefusal(');
+const refusalEnd = source.indexOf('\n// W2 fix17', refusalStart);
+assert.ok(refusalStart > 0 && refusalEnd > refusalStart);
+const admissionBody = source.slice(admissionStart, ensureEnd) + '\n' + source.slice(refusalStart, refusalEnd) + '\n' + source.slice(queueStart, admissionEnd);
 const initial = { available: true, controller: 'SERVER_AGENT', agentMode: 'PERSISTENT_IDLE',
   revision: 664, liveStatus: { fresh: true, revision: 664, map: 'g8l_hub' } };
 const farmAccount = { accountId: 2000102, characterId: 150069 };
 function admission({ stored = null, applied = true, receipt = 'CONFIRMED',
-  stale = 0, busy = false, ownershipRevision = 664, controller = initial } = {}) {
+  stale = 0, busy = false, pushed = true, ownershipRevision = 664, controller = initial } = {}) {
   const calls = [], pending = new Map();
   let reads = 0, sleeps = 0;
   const hubApi = setup();
@@ -80,7 +89,16 @@ function admission({ stored = null, applied = true, receipt = 'CONFIRMED',
     Map, Set, Number, Object, SERVER_AGENT_OWNER: 'SERVER_AGENT',
     HttpError: class extends Error { constructor(status, message) { super(message); this.status = status; } },
     nativeSupplyPolicyCommandEnabled: true,
-    farmOperations: { owns: () => true }, pendingRelocations: pending, relocationRequests: new Set(),
+    farmOperations: createFarmOperationLifecycle(), pendingRelocations: pending,
+    assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit, teleportStepCommandId,
+    grindTargetCommits: new Map(), observationConfigCache: new Map(),
+    readFile: async () => { throw Object.assign(Error('fixture absent'), {code: 'ENOENT'}); },
+    unlink: async () => {}, writeJsonAtomic: async () => {},
+    join: (...parts) => parts.join('/'), instancesRoot: '/fixture', instanceId: String,
+    normalizeGrindTarget: runInNewContext('(' + source.slice(source.indexOf('function normalizeGrindTarget('), source.indexOf('\nasync function readCharacterSavePoint(')) + ')', {FARM_MAP_SOURCE: {PLAYER_OVERRIDE: 'PLAYER_OVERRIDE'}}), FARM_MAP_SOURCE: {PLAYER_OVERRIDE: 'PLAYER_OVERRIDE'}, mapRoutingIndex: {maps: {}},
+    awaitLiveRevision: async (charId, revision) => {
+      assert.equal(charId, farmAccount.characterId); assert.equal(revision, 665); return pushed;
+    },
     playerWorldMapProjection: { farmRows: new Map([['prt_fild10', {
       kind: 'farm', farmSelectionAvailable: true, landing: { x: 23, y: 122 },
     }]]), townRows: new Map([['prontera', { kind: 'town', townTeleportAvailable: true }]]) },
@@ -107,7 +125,9 @@ function admission({ stored = null, applied = true, receipt = 'CONFIRMED',
   });
   return { ...api, calls, pending, reads: () => reads, sleeps: () => sleeps };
 }
-const missingPolicy = admission({ stale: 1 });
+// dashboard.mjs ensureIdleFarmSupplyPolicy: confirmed Native revision push, then exactly one
+// read at that revision; stale:1 must now refuse, not retry until it happens to become fresh.
+const missingPolicy = admission();
 const accepted = await missingPolicy.queuePlayerWorldMapTeleport(farmAccount, initial, 'prt_fild10');
 assert.equal(accepted.reason, 'WORLD_MAP_SUPPLY_QUEUED');
 assert.equal(missingPolicy.calls[0], 'configure_supply_policy');
@@ -116,18 +136,19 @@ assert.equal(missingPolicy.calls[2].action, 'prepare_farm_switch');
 assert.equal(missingPolicy.calls[2].expectedRevision, 665);
 assert.equal(missingPolicy.calls[2].payload.shopNpcName, 'G8L_HubMerchant');
 assert.equal(missingPolicy.calls[2].payload.farmRules.targetMap, 'prt_fild10');
-assert.equal(missingPolicy.pending.get(150069).stage, 'WAIT_PREPARED_FARM');
-assert.equal(missingPolicy.sleeps(), 1);
-await assert.rejects(missingPolicy.queuePlayerWorldMapTeleport(farmAccount, initial, 'prt_fild10'), /farm_relocation_in_progress/);
-assert.equal(missingPolicy.calls.filter(call => call === 'configure_supply_policy').length, 1);
+assert.equal(accepted.command.commandId, 'prepare-once');
+assert.equal(missingPolicy.pending.size, 0, 'Native owns supply arrival; no Web trip record');
+assert.equal(missingPolicy.reads(), 1, 'one read only after the pushed policy revision');
+assert.equal(missingPolicy.sleeps(), 0, 'no timed readback loop');
 const configured = admission({ stored: { supplyPolicy: { enabled: true } } });
 await configured.queuePlayerWorldMapTeleport(farmAccount, initial, 'prt_fild10');
 assert.equal(configured.calls[0], 'preflight:664', 'confirmed Native policy is not overwritten');
-for (const options of [{ applied: false }, { receipt: 'QUEUED' }, { busy: true }, { ownershipRevision: 665 }, { stale: 10 }]) {
+for (const options of [{ applied: false }, { receipt: 'QUEUED' }, { busy: true }, { ownershipRevision: 665 }, { stale: 1 }, { stale: 10 }, {pushed: false}]) {
   const denied = admission(options);
   await assert.rejects(denied.queuePlayerWorldMapTeleport(farmAccount, initial, 'prt_fild10'));
   assert.equal(denied.calls.some(call => typeof call === 'object'), false, 'denial cannot enqueue teleport/prepare');
-  assert.ok(denied.reads() <= 5 && denied.sleeps() <= 4);
+  assert.equal(denied.reads(), options.busy || options.stale ? 1 : 0, 'only a confirmed push permits one read');
+  assert.equal(denied.sleeps(), 0, 'no retry or timer readback');
 }
 const town = admission();
 await town.queuePlayerWorldMapTeleport(farmAccount, initial, 'prontera', 'town');

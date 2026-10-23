@@ -1,8 +1,9 @@
-// G8L-211 P0 W-P0a mutation run (not part of CI, like test-g211-w2a-mutations.mjs): each mutant edits one key line of the
-// W-P0a change in place, runs the tests that must catch it, and restores the file byte for byte (also on error). A mutant
-// that leaves its tests green SURVIVES and fails this run. Memory guard: every run is --max-old-space-size=2048 with a timeout.
+// G8L-211 P0 W-P0a: each child mutates one source in memory through registerHooks / readFileSync.
+// Shared product files are never written. Only assertion failures count as kills;
+// anchor drift, syntax/runtime errors, signals and timeouts leave the runner red.
 // usage: node scripts/test-g211-p0a-mutations.mjs [name-filter]
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
+import { freemem } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -27,7 +28,7 @@ const MUTANTS = [
   ['m13 only 503 carries Retry-After', APP, `connectionDropped(error?.retryAfterMs ?? 0);`, `connectionDropped(error?.status === 503 ? error.retryAfterMs : 0);`, ['scripts/test-g211-stream-waiting.mjs']],
   ['m14 drain does not clear the wait', SSE, `        viewer.stalledAt = null;\n`, ``, ['scripts/test-state-sse-takeover.mjs']],
   ['m15 no keepalive', SSE, `response.socket?.setKeepAlive?.(true, 15_000); `, ``, ['scripts/test-state-sse.mjs']],
-  ['m16 service page reconnects after giving up', PUSH, `if (!lock.isExpired()) retry.start();`, `retry.start();`, [CONVERGE]],
+  ['m16 service page reconnects after giving up', PUSH, `if (!lock.isExpired()) retry.start(retryMs);`, `retry.start(retryMs);`, [CONVERGE]],
   ['m17 hidden drops counted', DELTA, `if (everUp && !locked && isVisible() && ++drops > maxDrops)`, `if (everUp && !locked && ++drops > maxDrops)`, [CONVERGE]],
   ['m18 drops counted before the first full', DELTA, `if (everUp && !locked && isVisible() && ++drops > maxDrops)`, `if (!locked && isVisible() && ++drops > maxDrops)`, [CONVERGE]],
   ['m19 a stable connection does not restart the count', DELTA, `        if (stable) drops = 0;\n`, ``, [CONVERGE]],
@@ -46,9 +47,15 @@ const MUTANTS = [
   ['m28 hotFull sends no itemfacts ahead of the full', SSE, `this.write(viewer, this.facts.frames(viewer, position.f) + encodeSseEvent({ event: 'full'`, `this.write(viewer, encodeSseEvent({ event: 'full'`, [FACTS]],
 ];
 const filter = process.argv[2] ?? '';
-const run = (tests) => spawnSync(process.execPath, ['--max-old-space-size=2048', '--test', '--test-concurrency=1', ...tests],
-  { cwd: root, env: { ...process.env, NODE_OPTIONS: '--max-old-space-size=2048' }, encoding: 'utf8', timeout: 300_000 });
-const originals = new Map();
+const run = (tests, hook = null) => {
+  if (freemem() < 4 * 2 ** 30) throw Error('STOP RAM below 4 GiB');
+  const result = spawnSync(process.execPath, ['--max-old-space-size=2048',
+    ...(hook ? ['--import=data:text/javascript;base64,' + Buffer.from(hook).toString('base64')] : []),
+    '--test', '--test-concurrency=1', ...tests],
+    { cwd: root, env: { ...process.env, NODE_OPTIONS: '--max-old-space-size=2048' }, encoding: 'utf8', timeout: 300_000 });
+  if (freemem() < 3 * 2 ** 30) throw Error('STOP RAM below 3 GiB');
+  return result;
+};
 let survived = 0, ran = 0;
 for (const [name, rel, find] of MUTANTS) // every anchor must still match exactly once before anything is mutated
   if (readFileSync(join(root, rel), 'utf8').split(find).length !== 2) throw new Error(`mutation anchor not unique: ${name}`);
@@ -56,24 +63,29 @@ const all = [...new Set(MUTANTS.flatMap((m) => m[4]))];
 const baseline = run(all);
 console.log(`baseline (unmutated, ${all.length} files) ${baseline.status === 0 ? 'PASS' : 'FAIL'}`);
 if (baseline.status !== 0) { console.log((baseline.stdout ?? '').slice(-3000)); process.exit(1); }
-try {
   for (const [name, rel, find, replace, tests] of MUTANTS) {
     if (filter && !name.includes(filter)) continue;
     const file = join(root, rel);
-    const text = originals.get(file) ?? readFileSync(file, 'utf8');
-    originals.set(file, text);
+    const text = readFileSync(file, 'utf8');
     if (text.split(find).length !== 2) throw new Error(`mutation anchor not unique: ${name}`);
-    writeFileSync(file, text.replace(find, () => replace));
-    let result;
-    try { result = run(tests); } finally { writeFileSync(file, text); }
+    const hook = `import fs from 'node:fs';
+      import {registerHooks,syncBuiltinESMExports} from 'node:module';
+      import {fileURLToPath} from 'node:url'; import {resolve} from 'node:path';
+      const file=${JSON.stringify(file)},from=${JSON.stringify(find)},to=${JSON.stringify(replace)};
+      const own=path=>{try{return resolve(path instanceof URL?fileURLToPath(path):path)===file;}catch{return false;}};
+      const mutate=source=>{const text=String(source);if(text.split(from).length!==2)throw Error('mutation anchor drift');return text.replace(from,()=>to);};
+      const read=fs.readFileSync;fs.readFileSync=function(path,...args){const value=read.call(this,path,...args);if(!own(path))return value;const changed=mutate(value);return Buffer.isBuffer(value)?Buffer.from(changed):changed;};
+      syncBuiltinESMExports();
+      registerHooks({load(url,context,next){const result=next(url,context);return own(new URL(url))?{...result,source:mutate(result.source)}:result;}});`;
+    const result = run(tests, hook);
     ran += 1;
-    const killed = result.status !== 0;
+    const output = (result.stdout ?? '') + (result.stderr ?? '');
+    const killed = result.status === 1 && !result.error && !result.signal && /AssertionError|ERR_ASSERTION/.test(output)
+      && !/SyntaxError|ReferenceError|TypeError|RangeError|mutation anchor drift|testTimeoutFailure|cancelledByParent|ERR_TEST_TIMEOUT/.test(output);
+    if (!killed) console.log(output.slice(-3000), result.error?.message ?? '');
     if (!killed) survived += 1;
     const caught = [...new Set([...(result.stdout ?? '').matchAll(/^✖ (.+?) \(\d/gm)].map((m) => m[1]))].slice(0, 3);
     console.log(`${killed ? 'KILLED  ' : 'SURVIVED'} ${name} (${rel})${killed ? ` <- ${caught.join(' | ') || `exit ${result.status}${result.signal ? ' ' + result.signal : ''}`}` : ''}`);
   }
-} finally {
-  for (const [file, text] of originals) writeFileSync(file, text);
-}
 console.log(`${ran} mutants, ${survived} survived`);
 process.exit(survived ? 1 : 0);
