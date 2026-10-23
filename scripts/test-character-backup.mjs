@@ -40,6 +40,22 @@ test('incoming mail with attached zeny cannot disappear on restore', async () =>
   assert.equal(f.queries.some(q => q.sql.startsWith('DELETE')), false);
 }));
 
+test('PA append-only records and administrator settings survive restore', async () => setup(async f => {
+  f.add('persistent_agent_rollout_event', [{ event_id: '1', char_id: '101', reason: 'before' }], ['event_id']);
+  f.add('persistent_life_event', [{ event_id: '1', char_id: '101', reason: 'before' }], ['event_id']);
+  f.add('persistent_agent_rollout_allowlist', [{ id: '1', char_id: '101', enabled: '1' }], ['id']);
+  f.add('character_meta', [{ char_id: '101', character_role: 'TEST' }]);
+  const result = await runCharacterBackup({ ...f.options, action: 'backup' });
+  f.sql.exec("INSERT INTO persistent_agent_rollout_event VALUES ('2','101','after'); INSERT INTO persistent_life_event VALUES ('2','101','after'); INSERT INTO persistent_agent_command VALUES ('c','101','CONFIRMED'); UPDATE persistent_agent_rollout_allowlist SET enabled='0'; UPDATE character_meta SET character_role='PRODUCTION'");
+  await runCharacterBackup({ ...f.options, action: 'restore', expectedSha256: result.sha256, preimage: join(f.dir, 'preimage.json') });
+  assert.equal(f.all('persistent_agent_rollout_event').length, 2);
+  assert.equal(f.all('persistent_life_event').length, 2);
+  assert.equal(f.all('persistent_agent_command').length, 3);
+  assert.equal(f.all('persistent_agent_rollout_allowlist')[0].enabled, '0');
+  assert.equal(f.all('character_meta')[0].character_role, 'PRODUCTION');
+  assert.equal(f.queries.some(q => /^DELETE FROM `(persistent_agent_command|persistent_agent_rollout_event|persistent_life_event|persistent_agent_rollout_allowlist|character_meta)`/.test(q.sql)), false);
+}));
+
 // Per-test cleanup, no runtime or network database.
 async function setup(fn) {
   const dir = await mkdtemp(join(tmpdir(), 'character-backup-'));
