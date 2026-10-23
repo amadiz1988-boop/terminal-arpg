@@ -1,3 +1,9 @@
+## 2026-10-23 18:37:54 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #323 MERGED -> badd62742903c8e63dd55b69f51d11421dc6caf6
+
+head db8c0e007ab2f9782b3408eaf0694015071f3214, --match-head-commit
+
+CI GREEN, batch baseline ed54012211adc37de80a2922c87dfeea0ab6ab58, heads db8c0e007ab2f9782b3408eaf0694015071f3214, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-8df4f3e08ebd411a968dcc2785a1368f, 727s
+
 ## 2026-10-23 18:36:38 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #323 @ db8c0e007ab2f9782b3408eaf0694015071f3214
 
 Web gone 不合成停止：只改可觀測性（D08）
