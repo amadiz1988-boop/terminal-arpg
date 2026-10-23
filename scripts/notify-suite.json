@@ -242,16 +242,12 @@
   [
     "node",
     "--max-old-space-size=2048",
-    "scripts/test-south-gate-spawn-source.mjs",
-    "--native-root",
-    "C:/Users/Administrator/source/ghost-island-rathena"
+    "scripts/test-south-gate-spawn-source.mjs"
   ],
   [
     "node",
     "--max-old-space-size=2048",
-    "scripts/test-world-tree-merchant-chain.mjs",
-    "--native-root",
-    "C:/Users/Administrator/source/ghost-island-rathena"
+    "scripts/test-world-tree-merchant-chain.mjs"
   ],
   [
     "node",
