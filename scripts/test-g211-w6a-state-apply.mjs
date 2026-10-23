@@ -416,7 +416,7 @@ test('row: removed paths (gone frame, patch del) dirty the cells of the deleted 
   client.handle('gone', {seq: 2, epoch: 'e1', cid: 7, r: 'NOT_RESIDENT'});
   assert.ok(Array.isArray(gone?.removed), 'ANCHOR:gone removed');
   const unknown = [], onUnknown = paths => unknown.push(...paths);
-  expectCells(body(state, gone, {onUnknown}).dirty, ['afk', 'automation', 'supplyStage'], 'gone');
+  expectCells(body(state, gone, {onUnknown}).dirty, ['automation'], 'gone');
   assert.deepEqual(unknown, [], `EXTRA_CELL:unknown ${unknown.join(',')} (gone)`);
   // Patch del through the real patchPartial: only the deleted path's cells.
   const del = paths => StateDelta.patchPartial({}, null, paths);

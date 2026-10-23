@@ -6,8 +6,10 @@ import vm from 'node:vm';
 import { full, delta } from './g211-notify-fixtures.mjs';
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
-const appSource = read('ops/ro-stack/dashboard/app.js');
-const deltaSource = read('ops/ro-stack/dashboard/state-delta.js');
+const appSource = process.env.G211_GONE_APP_SOURCE
+  ? readFileSync(process.env.G211_GONE_APP_SOURCE, 'utf8') : read('ops/ro-stack/dashboard/app.js');
+const deltaSource = process.env.G211_GONE_DELTA_SOURCE
+  ? readFileSync(process.env.G211_GONE_DELTA_SOURCE, 'utf8') : read('ops/ro-stack/dashboard/state-delta.js');
 const viewSource = read('ops/ro-stack/dashboard/state-delta-view.js');
 function slice(source, start, end) {
   const at = source.indexOf(start), to = source.indexOf(end, at + start.length);
@@ -135,6 +137,23 @@ test('cold gone without any Native behavior keeps standby and no new words', () 
   b.emit('gone', gone(1));
   assert.equal(b.status(), '待機中');
   assert.deepEqual(b.extraText(), []);
+});
+test('cold gone does not mistake a cold read model for Native behavior', () => {
+  const b = browser();
+  b.c.render({ running: true, derived: { runtimePhase: 'AUTO_FARM' } });
+  b.emit('gone', gone(1));
+  assert.equal(b.status(), '待機中');
+});
+test('Native idle remains idle through gone; ownership fields are still removed', () => {
+  const b = browser();
+  b.emit('full', full(1, { phase: 'IDLE' }));
+  b.c.lastState.ownership = { controller: 'old' };
+  b.c.lastState.automationControllerEpoch = 'old';
+  b.emit('gone', gone(2));
+  assert.equal(b.c.lastState.derived.runtimePhase, 'IDLE');
+  assert.equal(b.status(), '待機中');
+  assert.equal(b.c.lastState.ownership, undefined);
+  assert.equal(b.c.lastState.automationControllerEpoch, undefined);
 });
 test('gone with known farming then degraded keeps the original 30s expiry', () => {
   const b = browser(); farming(b);
