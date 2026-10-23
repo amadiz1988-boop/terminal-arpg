@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { syncDashboardAssetVersions } from './gen-dashboard-asset-versions.mjs';
 
@@ -105,7 +106,7 @@ test('CLI readonly check rejects stale modules and never repairs the document', 
   sync();
   const saved = read('index.html');
   put('leaf.mjs', sources['leaf.mjs'].replace('1', '2'));
-  const child = spawnSync(process.execPath, ['--max-old-space-size=512', new URL('./gen-dashboard-asset-versions.mjs', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'), '--dashboard-dir', root],
+  const child = spawnSync(process.execPath, ['--max-old-space-size=512', fileURLToPath(new URL('./gen-dashboard-asset-versions.mjs', import.meta.url)), '--dashboard-dir', root],
     { encoding: 'utf8', timeout: 15000, windowsHide: true });
   assert.equal(child.status, 1, child.stdout + child.stderr);
   assert.match(child.stderr, /STALE/);

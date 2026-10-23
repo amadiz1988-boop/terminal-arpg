@@ -16,6 +16,14 @@ export function serveStaticContent(pathname, target, content, response, request,
         pathname.startsWith('/assets/ui-themes/') ? 'public, max-age=86400' : 'no-store',
     ...securityHeaders,
   };
+  // Import maps are inline by HTML specification. Authorize only the generated map's exact bytes.
+  if (extension === '.html' && headers['content-security-policy']) {
+    const map = content.toString().match(/<script type="importmap" data-dashboard-asset-versions>([\s\S]*?)<\/script>/);
+    if (map) {
+      const hash = createHash('sha256').update(map[1]).digest('base64');
+      headers['content-security-policy'] = headers['content-security-policy'].replace(/(\bscript-src\s+[^;]*)/, `$1 'sha256-${hash}'`);
+    }
+  }
   if (cacheableCode) {
     headers.etag = 'W/"' + createHash('sha256').update(content).digest('hex') + '"';
     const matches = String(request.headers['if-none-match'] ?? '').split(',')
