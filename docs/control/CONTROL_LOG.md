@@ -1,3 +1,11 @@
+## 2026-10-23 12:44:10 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #319 @ 5c42843564b23a13f9f635b02566fb5b89e8e6b1
+
+gone 不覆蓋已知行為三態與原因（Web 只觀察）
+
+本機 CI（乾淨 worktree：origin/main 75081210 + 鎖定 head 合併結果）：綠，741 秒，log E:\codex-task-data\g211-merge-gate\runs\logs\terminal-arpg-pr319-5c42843-20261023-124413
+
+測試改動：4 個既有測試檔，中控逐行核准。理由：中控 10/23 D31：w6a-state-apply:419、notify-runner 加檔、review5:97、w1-standby-hint gone 期望；皆依使用者原則 Web 只觀察，中控親改（diff E:\codex-task-data\g211-tools\merge-log\pr319-test-changes.diff）
+
 ## 2026-10-23 12:38:38 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #320 MERGED → 75081210609b113f3c85af4a412a2ab6d08289e8
 
 head dafbad6c0602c5b8b57229de81d830cd10d82b83（--match-head-commit）。
