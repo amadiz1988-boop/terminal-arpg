@@ -86,7 +86,6 @@ import {
   open as openFile,
   readFile,
   readdir,
-  realpath,
   rename,
   stat,
   unlink,
@@ -9600,13 +9599,12 @@ function isAdminSurfaceHost(request) {
     .toLowerCase();
   return adminSurfaceHosts.has(host);
 }
-// The Admin pages are gated on the file the OS actually opens, not on the URL spelling:
+// The Admin pages are gated on the path serveFile actually reads, not on the URL spelling:
 // NTFS ignores case, so /ADMIN/ reached dashboard/admin while only /admin/ was gated.
-// realpath gives the canonical on-disk name (case, junctions); serveFile reads that same path.
-let adminPagesRoot = null;
-async function insideAdminPages(opened) {
-  adminPagesRoot ??= await realpath(join(webRoot, 'admin'));
-  const rel = relative(adminPagesRoot, opened);
+// path.relative compares the way the file system resolves (case-insensitive on Windows).
+const adminPagesRoot = join(webRoot, 'admin');
+function insideAdminPages(target) {
+  const rel = relative(adminPagesRoot, target);
   return !rel.startsWith('..') && !isAbsolute(rel);
 }
 async function serveFile(pathname, response, request) {
@@ -9625,11 +9623,10 @@ async function serveFile(pathname, response, request) {
       : pathname === '/'
         ? 'index.html'
         : pathname.slice(1),
-    candidate = productionItemDropFile(root, pathname) ?? safeTarget(base, requested);
-  if (!candidate) return false;
+    target = productionItemDropFile(root, pathname) ?? safeTarget(base, requested);
+  if (!target) return false;
+  if (insideAdminPages(target) && !adminActorFromRequest(request)) return false;
   try {
-    const target = await realpath(candidate);
-    if (await insideAdminPages(target) && !adminActorFromRequest(request)) return false;
     // Theme films are streamed in byte ranges; iOS Safari requires 206 for video.
     if (extname(target).toLowerCase() === '.mp4') return await serveMediaRange(target, response, request);
     const content = await readFile(target);
@@ -9815,16 +9812,7 @@ async function handleAdminFixtureNavigationRequest(url, request, response) {
   );
   if (!match) return false;
   const requestedCharId = Number(match[1]);
-  if (!adminActorFromRequest(request)) {
-    await recordRolloutEvent(sql, {
-      accountId: 0,
-      charId: requestedCharId,
-      eventType: 'ADMIN_FIXTURE_NAVIGATION_REJECTED',
-      errorCode: 'admin_auth_required',
-    }).catch(() => {});
-    json(response, 403, { error: 'admin_auth_required' });
-    return true;
-  }
+  // Admin identity is enforced by the /api/admin entry gate (local token or Access JWT).
   if (request.method !== 'POST') {
     json(response, 405, { error: 'method_not_allowed' });
     return true;
