@@ -2,6 +2,8 @@
 
 `index.html` 的本機 classic `<script src>` 與 stylesheet `<link href>` 使用實際檔案 bytes 的 SHA256 前 16 hex 作為 `?v=`。同內容永遠同版本，不看時間、git commit 或檔案 mtime。
 
+雜湊的對象是 `serveFile` 實際送出的那份檔案。`production-item-drop-files.mjs` 把少數 URL（目前只有 `/rainbow-item-search.js`）映射到 `archive/G8L-236-production-payload` 的凍結檔；產生器沿用同一張對照表取那些 bytes，不另列清單。沒有映射的 URL 仍對 dashboard 目錄取 hash。`--dashboard-dir` 給的目錄必須是 repo 根底下的 `ops/ro-stack/dashboard`（映射檔用 repo 根解析）；孤立的 dashboard 副本沒有 archive，映射檔會缺檔失敗，這是故意的。
+
 ```sh
 # 修改 classic JS／CSS 後，產生並提交 index.html；不用手改 token。
 node scripts/gen-dashboard-asset-versions.mjs --write

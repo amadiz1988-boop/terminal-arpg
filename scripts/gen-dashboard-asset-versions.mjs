@@ -7,8 +7,10 @@ import ts from 'typescript';
 import { join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { productionItemDropFile } from '../ops/ro-stack/production-item-drop-files.mjs';
 
 const DASHBOARD = fileURLToPath(new URL('../ops/ro-stack/dashboard/', import.meta.url));
+const REPO = fileURLToPath(new URL('..', import.meta.url));
 const attribute = (tag, name) => tag.match(new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i'))?.slice(1).find(value => value !== undefined);
 
 export function dashboardAssetVersions(source, readAsset, hashes = new Map()) {
@@ -63,12 +65,16 @@ function moduleReferences(code, path) {
   return refs;
 }
 
-export function syncDashboardAssetVersions(dashboardDir = DASHBOARD, { write = false } = {}) {
+export function syncDashboardAssetVersions(dashboardDir = DASHBOARD, { write = false, repoRoot = REPO } = {}) {
   const root = resolve(dashboardDir);
+  const repo = resolve(repoRoot);
   const bytes = new Map(), hashes = new Map(), references = new Map();
+  // Hash the bytes serveFile returns. production-item-drop-files.mjs redirects a few
+  // URLs to the frozen archive; the same-named dashboard file is not what is sent.
   const read = path => {
-    const target = resolve(root, path);
-    if (!target.startsWith(root + sep)) throw new Error(`Asset outside dashboard: ${path}`);
+    const served = productionItemDropFile(repo, `/${path}`);
+    const target = served ?? resolve(root, path);
+    if (!served && !target.startsWith(root + sep)) throw new Error(`Asset outside dashboard: ${path}`);
     if (!bytes.has(path)) bytes.set(path, readFileSync(target));
     return bytes.get(path);
   };
