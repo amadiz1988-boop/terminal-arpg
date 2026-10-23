@@ -1,19 +1,19 @@
 # 單角色離線備份／還原
 
-這是遊戲外管理 CLI，沒有 dashboard route、推送、輪詢或常駐程序。預設只處理指定 `char_id`；其他角色可以在線，不要求停全部 DB writers，不使用 `LOCK TABLES`。不是整庫 dump、完整帳號備份、刪角復活或交易／經濟系統的跨角色回捲工具。
+遊戲外管理 CLI（CONNECTION 第三類例外），沒有 dashboard route、SSE、輪詢或常駐程序；不參與 Native 即時真相。預設只還原指定角色狀態，不是整庫 dump、刪角復活或跨角色經濟回捲工具。
 
-**目前不是正式可操作驗收通過。** 本輪沒有接觸正式機，也沒有啟動 rAthena 或 MariaDB。正式 PA 停常駐路徑與實際 schema 相容性仍有下列卡點；程序內 SQLite fixture 不代表 MariaDB 的鎖定／型別／崩潰恢復已驗收。
+**離線測試通過不代表正式可操作驗收通過。** 本 PR 不碰正式機、不啟動 rAthena／MariaDB、不改 Native／Web gate。真人 release 鏈、schema readiness 由中控另案裁定。
 
 ## 前提與 CLI
 
-1. 目標 `char` 存在、`account_id` 相符、`online=0`。不再限定 `is_test`；真人操作仍須符合中控授權與既有 audit 規則。
-2. PA 必須 disabled，runtime 為 `INACTIVE`／`CLEAN_SHUTDOWN`、無 instance，owner 非 `SERVER_AGENT`／`CLIENT`，ownership 為 `OPENKORE`／`NONE`。live status 不能 resident，不能有 `ACCEPTED`／`QUEUED`／`RUNNING` 指令。任一不符即拒絕，不會代替操作者登出。
-3. 所有納入範圍的表都必須 **InnoDB**，且查詢範圍鍵為索引首欄。原廠 MyISAM 或缺索引的 schema 會安全拒絕；本工具不自動 ALTER、不停服務、不改正式 schema。間接表即使目標零列也會檢查 engine。`bonus_script` 原廠沒有 PK，仍可按有索引的 `char_id` 備份／恢復重複列。
-4. 使用可執行本專案的 Node 環境及既有 `mysql2`；本工具測試另需提供 `node:sqlite` 的 Node 版本（本輪 24.12.0）。明給 host/port/database/user/char-id/account-id，不讀 conf 或 client 預設 target。密碼只從 `RO_DB_PASSWORD` 讀取，不接受 password 旗標。
-5. 操作者先建私人證據目錄並設定 ACL；Windows 的 mode 0600 不代替 ACL。檔案任一層 symlink／junction 拒絕，備份與 preimage 均以 `wx` 建立、fsync，不覆寫。目錄須可信且在操作中不得被其他程序替換。
-6. DB 身分需完整 catalog 可見性，以及範圍表 SELECT／INSERT／DELETE 與該 MariaDB 版本 locking read 所需權限；**不需要 LOCK TABLES 權限**。不要用本輪未驗的正式權限猜測作授權依據。
+1. 目標 char 存在、account_id 相符、online=0。真人操作仍須中控授權及 audit；本 PR 不授權真人操作。
+2. PA 必須 agent_enabled=0、runtime_state=INACTIVE、runtime_instance_id **IS NULL**；control_owner 與 ownership_state 皆為 OPENKORE／SERVER_AGENT。已 disable 的 SERVER_AGENT 是合法 fixture_unload 終態；CLIENT、QUARANTINED、空字串 instance、CLEAN_SHUTDOWN、enabled=1 一律拒絕。live_status.resident 必須 0、不能有 resident 列或 QUEUED／ACCEPTED／RUNNING 指令。
+3. 讀取的狀態／證據／價值位置表必須 InnoDB。範圍鎖查詢的每個條件鍵都須是完整索引首欄；缺索引即 SCOPE_INDEX_REQUIRED，不自動 ALTER。未知 catalog 表或已知表未宣告的含 char 欄一律 UNKNOWN_SCOPE。缺少已宣告間接父表即 SCHEMA_REQUIRED。
+4. 使用專案既有 Node／mysql2，測試需 node:sqlite（非 DB 服務）。明給 target，不讀 conf／client defaults；密碼只取 RO_DB_PASSWORD，不接受 password 旗標。
+5. 操作者先建私人證據目錄與 ACL；Windows mode 0600 不代替 ACL。任一層 symlink／junction 拒絕。檔案使用 wx 建立、fsync，不覆寫；preimage 不可等於輸入檔。目錄操作中不得被別的程序替換。
+6. DB 使用者需完整 catalog 可見性、範圍表 SELECT／INSERT／DELETE 與 locking read 權限；不需要 LOCK TABLES。不能用未驗證的正式權限猜測作授權。
 
-以下僅語法示例，地址是 `.invalid`，不能直接當正式操作指令：
+僅語法示例，`.invalid` 不是正式地址：
 
 ```sh
 node --max-old-space-size=2048 ops/ro-stack/character-backup.mjs backup \
@@ -27,126 +27,97 @@ node --max-old-space-size=2048 ops/ro-stack/character-backup.mjs restore \
   --preimage=E:/evidence/character-pre-restore.json
 ```
 
-`--confirm-writers-stopped` 已退休，會被拒絕。SHA256 必須保存在備份檔之外；它提供完整性核對，不是簽章。還原只對同一次讀入的 bytes 驗 hash 再解析，不執行檔案內 SQL／WHERE。
+SHA256 必須存於檔外；是完整性核對，不是簽章。對同次讀入 bytes 驗 hash 再解析，不執行備份內 SQL／WHERE。`--confirm-writers-stopped` 已退休，會拒絕。
 
-## PA：停常駐 → 備份 → 恢復的守門流程
+## 停常駐 → 備份 → 恢復
 
-1. 暫停對**目標角色**送新指令，要求其既有受支援登出／停常駐操作真正完成；一般玩家也須完成 client 登出。不能只看 Web 已斷線。
-2. **現有正式 PA 路徑卡住時就在這裡停止。** `ops/ro-stack/dashboard.mjs:3892–3896` 對非 `isolated-test` 的 `release_agent` 回 `OPENKORE_HANDOFF_RETIRED`。`farm.stop` 只停掛機動作，CLI `quit` 只結束 CLI；都不是停常駐／登出。不能用手寫 UPDATE、清 online、解除 production gate 或啟動另一套 runtime 假裝完成。
-3. 只有中控提供且驗證合法的停常駐／登出路徑後，才能執行備份。CLI 在同一交易內鎖定目標身分與範圍，重新檢查 online、PA 狀態及待處理指令，拒絕不等於已替角色停常駐。
-4. 保存 `BACKED_UP` 回傳的外部 hash／schemaVersion／各表 count/hash，再做已授權的 CLI 修改；修改及可能的還原期間維持目標離線。
-5. 若需還原，使用原 hash 及**新的** preimage 路徑。取得 `RESTORED` 後保存 preimageSha256；要回退此次還原，將 preimage 當作下一次 restore 的 file，使用其 hash，另指定第三個全新 preimage 路徑。
-6. 只有中控核對結果且授權後，才用既有正常登入／接管程序恢復目標。沒有合法停常駐路徑時，整個 PA 操作鏈標為 **BLOCKED**，不宣稱本文件已提供可用的正式停止命令。
+- **is_test**：有管理員授權且既有 fixture gate 已啟用時，送 `fixture_unload`，等 Native 推送 CONFIRMED（不輪詢），以 SELECT 核對上述全部離線條件才 backup。要恢復時送既有 `fixture_reload`，等推送確認。工具只接受已完成終態，不替操作者 disable／清 online。
+- **真人**：release_agent 的正式 Web gate 仍回 OPENKORE_HANDOFF_RETIRED。Native release 鏈雖已存在，本 PR 不加 admin.backup、不解除 gate。中控未提供合法停常駐鏈就停止；farm.stop、abandon、CLI quit 都不是停常駐，GM kick 也不能代替。
+- 修改與還原期間暫停對目標送指令，維持離線。保存 BACKED_UP 的 hash／schemaVersion／每表 count/hash。restore 使用全新 preimage；回退時將 preimage 當下一次 file、使用其外部 SHA，再指定第三個新 preimage。
+- 沒收到 RESTORED 就保持目標離線。preimage 存在不代表 COMMIT 成功；連線中斷／COMMIT 回覆遺失交中控查 outcome，不能盲目 retry 或手寫 UPDATE。
 
-## 原廠範圍與表鍵
+## 原廠對照與明確 schema 登記
 
-親查 rAthena `b2448676ca51128d76627d74c71cdfaeeeb6ab03`：`src/char/char.cpp:601–865` 的 save、`:1372` 起的 load、`:1991–2087` 的刪角關聯；這個 revision 的行號與舊部署報告不同。原廠 `memo/skill/friends` 先按 char_id 刪再存，不能照搬刪角對家族、guild、反向朋友的跨角色副作用。
+親查 rAthena `b2448676ca51128d76627d74c71cdfaeeeb6ab03`：`src/char/char.cpp:601–865` save、`:1372` 起 load、`:1991–2087` 刪角關聯，及 `sql-files/main.sql`。沿用原廠角色存讀鍵，不照搬刪角對家族／guild／反向 friends／寄件者的跨角色副作用。
 
-以下是來源 DDL 的 PK，不假稱正式 DB 已一致。實際欄位／型別／索引會寫入 catalog 並驗 schema fingerprint。缺表不會自動建立；`char/inventory/cart_inventory` 為必需表，其餘已映射表存在才納入。預設 scope 一律 `char_id=目標`，但下方間接表除外。
+- 原廠角色保存只回寫**狀態**；char_delete 反而 INSERT charlog（`:2074–2076`），行為 log 在 logs.sql。本專案沒有特性要求背離此形狀：PA 紀錄只讀存證、管理設定不回捲。
+- 原廠用 mail.dest_id 定義收件人（`:2049`）。專案 `015-g8l-auction-mail.sql:88–118` 的 dest_char_id／mail_id 採相同父子對照，不再以欄名字面猜範圍。
+- 原廠蛋以 `card1 | card2<<16` 連 pet（`:1995–1997`）。本版尚未實作蛋所有權／移轉邊界證明，故仍安全拒絕；不是原廠沒有映射，亦不聲稱已支援。
+- 經濟鏈不是角色存檔的一部分；依審查 F2 新規格只讀證據並 fail-closed，絕不為單角回捲 DELETE 他角物品或全庫資料。使用既有 mysql2／MariaDB 交易，不另造 dump parser／runtime 通道。
 
-### 原廠直接表及專案角色表
+### 可還原的狀態（DIRECT／INDIRECT／ACCOUNT）
 
-| 表 | PK（來源 DDL） | 範圍鍵 |
+| 類別 | 表 | 範圍鍵 |
 |---|---|---|
-| char | char_id | char_id |
-| inventory / cart_inventory | id | char_id |
-| memo | memo_id | char_id |
-| skill / achievement | (char_id,id) | char_id |
-| hotkey | (char_id,hotkey) | char_id |
-| quest | (char_id,quest_id) | char_id |
-| char_reg_num / char_reg_str | (char_id,key,index) | char_id |
-| sc_data | (char_id,type) | char_id，另驗 account_id |
-| bonus_script | 無 PK／unique | char_id |
-| skillcooldown | (char_id,skill) | char_id，另驗 account_id |
-| mercenary_owner | char_id | char_id |
-| mercenary / homunculus / elemental | mer_id / homun_id / ele_id | char_id |
-| friends | (char_id,friend_id) | char_id，只此方向 |
-| character_meta | char_id | char_id |
-| web_character_grants | (char_id,grant_key) | char_id |
-| web_quest_runtime | char_id（account_id 另 UNIQUE） | char_id |
-| web_quest_commit | (idempotency_key,char_id) | char_id |
+| 原廠直接 | char, inventory, cart_inventory, memo, skill, hotkey, char_reg_num/str, global_reg_value（舊名稱相容）, sc_data, bonus_script, quest, achievement, skillcooldown, mercenary_owner, mercenary, homunculus, elemental, friends | char_id；有 account_id 同時驗證。friends 只取本方向 |
+| 專案角色狀態 | web_character_grants, web_quest_runtime, web_quest_commit | char_id；commit 隨 quest 狀態一併還原 |
+| PA 狀態 | persistent_agent_state, persistent_agent_save_ledger, persistent_agent_live_character/dialog/entity/gacha/inventory/quest/quest_sequence/refine/shop/skill/status, persistent_agent_quest_checkpoint | char_id |
+| 相容守門 | persistent_agent_resident | 有目標列就拒絕；指定上游沒有其 DDL，不冒稱已驗過正式表 |
+| 寵物 | pet | char_id；account_id 只能 0 或指定帳號。背包／車／opt-in storage 的 card0=256 蛋仍拒絕 |
+| companion 子列 | skill_homunculus, skillcooldown_homunculus, skillcooldown_mercenary | 目前 owned homun_id／mer_id |
+| 原廠收件匣 | mail, mail_attachments | dest_id=角色；附件 id 屬於收到的 mail.id |
+| 專案收件匣 | g8l_mail, g8l_mail_attachment | dest_char_id=角色；附件 mail_id 屬於收到的 mail_id |
+| 帳號 opt-in | storage, acc_reg_num/str, global_acc_reg_num/str | account_id；備份與還原雙方皆須 -IncludeAccount |
 
-原廠 DDL：`sql-files/main.sql:31–47,121–129,169–202,209–321,399–427,659–751,889–967,1030–1083`；專案 DDL：`ops/ro-stack/sql/reference/production-project-schema-20260929.sql:32–40,533–537,588–615`。舊版 `global_reg_value` 名稱保留角色映射，但指定 revision 沒有其 DDL，不能宣稱已驗過其 PK；現行角色 registry 是 `char_reg_num/str`。不接受任意未知 char_id 表而默默略過。
+來源：原廠 `main.sql:5–24,31–47,121–129,169–321,399–453,659–751,805–858,889–1083,1090–1123`；專案 reference SQL `:59–280,301–342,374–439,533–537,588–615`；Native `2026-10-14-pa-atomic-save.sql:3–12`、`upgrade_20261015_gacha_draw.sql:16–25`。其餘已登記表存在才納入；char／inventory／cart_inventory 必需。bonus_script 無 PK，保留重複列數。
 
-### 專案 PA／life 角色表
+### PA 三分類及其他不回捲項目
 
-只有實際含 `char_id` 的已列表才套用角色範圍；有 `account_id` 欄位時也驗其身分。
-
-| 表（共用字首 persistent_agent_，life 另列） | PK | 範圍鍵 |
+| 類別 | 表／理由 | 行為 |
 |---|---|---|
-| state / save_ledger | char_id | char_id |
-| command | command_id | char_id |
-| combat_event | cursor（event_id 另 UNIQUE） | char_id |
-| live_character / live_dialog / live_gacha | char_id | char_id |
-| live_entity | (char_id,entity_kind,entity_id) | char_id |
-| live_inventory | (char_id,inventory_index) | char_id |
-| live_quest | (char_id,quest_id) | char_id |
-| live_quest_sequence / live_refine / live_shop / live_status | char_id | char_id |
-| live_skill | (char_id,skill_id) | char_id |
-| quest_checkpoint | char_id | char_id |
-| rollout_allowlist | allowlist_id | char_id；不帶 account-only 列 |
-| rollout_event | event_id | char_id；不帶 char_id=0 列 |
-| persistent_life_event | event_id（session_id,sequence 另 UNIQUE） | char_id |
-| persistent_life_session | session_id | char_id |
+| 紀錄／稽核 | persistent_agent_command, persistent_agent_combat_event, persistent_agent_rollout_event, persistent_life_event, persistent_life_session | 只讀指定角色並存證；**永不 DELETE／INSERT 還原**；備份後新增列保留，pending command 仍拒絕 |
+| 管理設定 | persistent_agent_rollout_allowlist, character_meta | 不備份成可還原狀態、不還原；管理員停用／角色別不能回捲 |
+| 經濟邊界 | auction.seller_id/buyer_id；g8l_auction_listing.seller_char_id/buyer_char_id；g8l_auction_order.buyer_char_id；g8l_auction_order_fill.seller_char_id；g8l_boundary_intent.char_id | 只讀相關列 count/hash，變動拒絕，不回捲。任一鍵缺首欄索引明確拒絕（現行部分來源 DDL 確有此限制） |
+| 共享社交／商店 | guild/guild_member/guild_expulsion、party/party_bookings、guild_storage_log、buyingstores/items、vendings/items、merchant_configs、char_configs | 跨角色／帳號／world 設定，不還原 |
+| 稽核／安全 hold | charlog/interlog、character_meta_audit、web_admin_quarantine_recovery_events、web_support_session_events/action_events、g8l_ledger、g8l_auction_item_hold、其他明確登記 log | 不回捲；hold 可作物品外移的只讀拒絕證據 |
+| 帳號／Web 管理 | login、user_configs、Web 登入／帳號／偏好／權限／限流／OAuth、web_voice_messages、web_auction_player/watch/text_request、persistent_agent_live_storage、persistent_agent_gacha_week | 不屬角色存檔；精確表名登記，不採 prefix 豁免；effective_char_id 也有明確欄對照 |
+| GLOBAL | 世界／guild/clan 定義、market/mapreg、item/mob DB、PA service config／rollout policy／system message | 僅 catalog 分類，不讀資料／還原 |
 
-來源：專案 reference SQL `:59–280,301–342,374–439`；Native `sql-files/upgrades/2026-10-14-pa-atomic-save.sql:3–12`、`upgrade_20261015_gacha_draw.sql:16–25`。相容性映射另保留 `persistent_agent_resident`，若存在則按 char_id 讀且有任何目標列就拒絕，但指定來源沒有其 DDL／PK，不把它冒稱已查證的正式表。
+完整精確名稱集中於工具的 DIRECT／PA／AUDIT／ADMIN／ACCOUNT／INDIRECT／EXCLUDED／GLOBAL、CHAR_COLUMNS、BOUNDARY 宣告。**每張 catalog 表都須登記**，已知表新增任何未宣告含 char 欄也拒絕；不是只攔 char_id／character_id。EXCLUDED 不代表價值可忽略：下面的外移查詢仍會檢查指定價值位置。
 
-### 間接表
+## 三道價值守門與 v3 格式
 
-| 表 | PK | 範圍鍵 |
-|---|---|---|
-| pet | pet_id | char_id；account_id 只能為 0 或目標帳號 |
-| skill_homunculus | (homun_id,id) | 目標 homunculus.homun_id |
-| skillcooldown_homunculus | (homun_id,skill) | 同上 |
-| skillcooldown_mercenary | (mer_id,skill) | 目標 mercenary.mer_id |
-| mail | id | dest_id=目標；不含寄給別人的信 |
-| mail_attachments | (id,index) | id 屬於目標收件 mail.id |
+在同一 restore 交易、任何 DELETE 及 preimage 寫入前：
 
-來源：原廠 `main.sql:805–858,1009–1023,1057–1083`。角色指向其他角色的 companion 會拒絕。**inventory/cart 中 card0=256 的寵物蛋目前拒絕**，因孵化 pet 可能只有 account ownership，無法安全做單角色回捲；opt-in storage 同樣拒絕，不假裝已支援寵物蛋轉移回復。
+1. 備份中的非 0 unique_id 現在出現在目前可還原範圍外，拒絕 VALUE_MOVED_OUTSIDE_SCOPE。只讀查 inventory／cart_inventory／storage／vip_storage／guild_storage／mail_attachments／auction／g8l_auction_listing／g8l_mail_attachment／g8l_auction_item_hold；不刪外部資料。IncludeAccount 時只有該帳號 storage 才算範圍內。
+2. 預設備份也只讀保存該帳號 storage count/hash（不輸出 storage rows、不還原）。沒有雙方 opt-in，任何 count 或 hash 變更都拒絕 STORAGE_CHANGED，包含沒有 unique_id 的可疊物。
+3. mail／g8l_mail 的**帶附件信件集合**有新增／消失，拒絕 MAIL_ATTACHMENTS_CHANGED；原廠 mail 的非零 zeny 也算附件。不能把別人新寄來的物品默默 DELETE。拍賣／boundary 證據變動另拒絕 VALUE_BOUNDARY_CHANGED。
 
-## Account 級：預設不備份、不還原
+`offline-character-rows-v3` 包含 target、char/account、includeAccount、完整 catalog/schemaVersion、HEX／NULL rows、每表 count/SHA256，以及 guards.storage／guards.boundary。**舊 v1/v2 缺 F2 證據，不接受**。列 hash 依 canonical 欄名與排序列字串計算，保留重複列。
 
-只在 backup 與 restore **兩邊都**帶 `-IncludeAccount`（等同 `--include-account=true`）時，加入以下 `account_id=指定帳號` 列；備份內 opt-in 與 CLI 不同就拒絕。
+IncludeAccount 不是完整帳號還原；僅上述五表，且要求該帳號**所有角色**都離線、PA 不常駐、無 pending，鎖各自範圍。預設不要求其他角色離線，但同帳號 storage 有變會拒絕，而不是忽略。
 
-| 表 | PK | 範圍鍵 |
-|---|---|---|
-| storage | id | account_id |
-| acc_reg_num / acc_reg_str | (account_id,key,index) | account_id |
-| global_acc_reg_num / global_acc_reg_str | (account_id,key,index) | account_id |
+## 交易、成本與失敗處理
 
-來源：原廠 `main.sql:5–24,434–453,1090–1123`。因為是共用資料，opt-in 要求**同帳號全部角色**離線、PA 不常駐且無待處理指令，並鎖其範圍。這是明確 opt-in 的額外限制，不是預設要求所有玩家離線。
+- UTC、strict mode、REPEATABLE READ；**第一筆資料鎖定讀先鎖目標 char 列**，再鎖 PA、狀態與相關範圍。使用 indexed WHERE／LIMIT 20001 FOR UPDATE，不鎖全庫。不把 SQLite 去掉 FOR UPDATE 的 fixture 當 MariaDB 鎖定證據。
+- 外部 unique_id 查詢為 WHERE／LIMIT 的**非鎖定唯讀查詢**；原廠多數價值表沒有 unique_id 索引，所以可能掃描整張來源表。不能宣稱全部查詢都走索引或承諾固定成本；不藉此加全表鎖／改 schema。大型表成本與同時寫入語意仍須真 MariaDB 驗收。
+- 驗 hash、身分、schema、表／欄集合、HEX、範圍、統計、離線與社會關係及上述價值邊界；durable preimage 完成才 DELETE。DELETE 只用**目前 owned** indirect IDs，避免留下新 companion 孤兒；不刪已屬別角的舊 ID。unique 衝突 rollback。
+- 只回寫狀態。PA state.revision 使用十進位 BigInt：**max(目前,備份)+1**，超過 uint64 拒絕；preimage 保存原值。readback 對比預期狀態（含新 revision），不要求只增不刪紀錄回到舊 hash。再重查 catalog 才 COMMIT。
+- 保留 FK，原廠 mail 附件先刪、mail 先插，不用 REPLACE／IGNORE。失敗 ROLLBACK；rollback 連線失敗報 TRANSACTION_OUTCOME_UNKNOWN。DB COMMIT 回覆遺失不能盲目假定成功或回滾。
+- 每批範圍讀取上限為每表 20,000 列、該批合計 100,000 列／64MiB；外部 unique_id 證據為每表 20,000 列／64MiB，並非所有外部表合計上限。檔案 64MiB、catalog 256 表；超限拒絕，不靜默截斷。長期角色的 audit 超限仍可能拒絕，不宣稱無界歷史可用。lock wait 5 秒，CLI 120 秒銷毀自己的 connection，不 retry。
+- N=1000 在線而未執行 CLI 時，新增 runtime SQL／bytes=0；操作時有 catalog、狀態／storage／boundary 範圍讀與 restore 外部物品查詢。沒有千人真機延遲量測，不承諾零鎖競爭；next-key/gap locks 可能短暫影響鄰居。
+- 不保證任意跨角色交易／無 unique_id 交易的全域副作用可回復；這三道拒絕不是全域經濟歷史證明。不能以備份檔存在推論所有真人操作都可安全回捲。
 
-此旗標不是「完整帳號還原」：`login`、Web 帳號權限／偏好、`persistent_agent_live_storage`（PK account_id,stor_id 的 account read-model）、`persistent_agent_gacha_week`（PK account_id 的每週計數）不納入。全域 service config／rollout policy／system message 也不納入。guild／party、反向 friends、auction／audit／outbox 等共享或未分類資料不回捲。未知 char_id／character_id 表會 `UNKNOWN_SCOPE` 拒絕，不能用改名或萬用豁免跳過。
+## 驗收與已知限制
 
-## 交易、格式、成本與失敗處理
-
-- 固定 UTC、strict mode、`REPEATABLE READ`，在一筆 transaction 中以 indexed `WHERE ... LIMIT 20001 FOR UPDATE` 讀取目標身分、直接表、owned 父子表。這是**範圍鎖定讀**，不是宣稱混用不同時間的非鎖快照也一致。InnoDB next-key/gap locks 可能短暫阻擋相鄰範圍插入；沒有全庫資料掃描或全表 WRITE LOCK。無關表只讀 catalog，不讀資料/hash guard。
-- v2 檔案含 target、char/account、includeAccount、catalog、schemaVersion（canonical catalog SHA256）、HEX／NULL rows、每表 count／SHA256。列 hash 將各列按欄名 canonical、再排序列字串，保留重複列數量，不依 SELECT 順序。舊 v1 全庫檔不接受。
-- restore 在第一個 DELETE 前驗 hash、target／身分、schema、表／欄集合、HEX、範圍、每表統計、online／PA 與社會關係欄不變；先 durable 備份目前狀態，再按**目前 owned** scope DELETE／INSERT。舊 companion/mail ID 若已屬別角，不能納入 DELETE；INSERT unique 衝突由 DB 拒絕並 rollback。
-- 同一交易內 readback 比對 count/hash 並再比 catalog，成功才 COMMIT。保留 FK、mail 附件先刪、mail 先插，不用 REPLACE／IGNORE。任何 SQL、readback、schema 驗證失敗都 ROLLBACK；回滾連線本身失敗則 `TRANSACTION_OUTCOME_UNKNOWN`，不可盲目重試。
-- 婚姻／家庭／party／guild／clan 欄位已變會拒絕，避免單邊還原。這不保證回捲跨角色交易或物品經濟的外部副作用；本工具不是移轉物品後的全域修復。
-- 上限只計**選中範圍**：每表 20,000 列、合計 100,000 列、rows／檔案 64MiB，catalog 最多 256 表；無關表有百萬列不會觸發 rows 上限。lock wait 5 秒、CLI 全操作 120 秒斷開自己的 connection、不重試。超限拒絕而不是靜默截斷。
-- N=1000 在線玩家時，未執行 CLI 的新增 runtime SQL／bytes 為 0。一次預設備份成本由目標列／相關索引決定，另有全 schema metadata 檢視；opt-in 會讀同帳其他角色範圍。不是 1000 人真機延遲實測，不能承諾零鎖競爭。
-- 有 preimage、但沒有 `RESTORED` 成功結果時，保持**目標**離線，交中控查交易 outcome。preimage 存在不代表 COMMIT 成功；連線中斷或 COMMIT 回覆遺失不能據此判定一定回滾。不要為這個工具停全服，也不要手寫清除其他玩家資料。
-
-## 已知卡點與驗收邊界
-
-- 正式 release_agent gate 尚未解決：本任務不改 Native、不解除 gate。
-- 原廠 MyISAM 不能符合原子回滾，需中控另案核對／授權 schema readiness。部分原廠 `homunculus/elemental/mercenary` 沒 char_id 索引，mail 沒 dest_id 索引；專案 combat_event 的 (account_id,char_id,cursor) 也不是 char_id 前綴。本版會拒絕，不偷偷全表掃描持鎖。
-- 已存在但未分類的 `g8l_boundary_intent`、`web_auction_player/watch/text_request` 會 UNKNOWN_SCOPE。`g8l_mail` 使用 dest_char_id、不屬原廠 mail 映射，並未承諾涵蓋該替代郵件系統。需中控先裁定這些跨角色系統的回捲界線，不能宣稱任意現行 schema 都可用。
-- 真 MariaDB 的 row/gap locking、與 Native 登入／save 的競爭、binary／數值／日期 roundtrip、權限、斷線 outcome 與 Windows junction 仍待中控在明示授權環境驗收。沒有 runtime 授權時，到此停止。
-
-## 測試與成熟工具對照
-
-四支本工具測試已在 notify manifest／runner 登記，本輪未另造第二個 npm pretest 入口：
+四支本工具測試沿用既有 notify 自動入口，沒有新增孤兒或 npm pretest：
 
 ```sh
-node --max-old-space-size=512 --test --test-concurrency=1 --test-timeout=15000 scripts/test-character-backup.mjs scripts/test-character-backup-adapter.mjs scripts/test-character-backup-cli.mjs
-node --max-old-space-size=512 --test --test-timeout=180000 scripts/test-character-backup-mutations.mjs
+node --max-old-space-size=512 --test --test-concurrency=1 --test-timeout=180000 \
+  scripts/test-character-backup.mjs scripts/test-character-backup-adapter.mjs \
+  scripts/test-character-backup-cli.mjs scripts/test-character-backup-mutations.mjs
 ```
 
-公開行為經真正 `runCharacterBackup`／`mysqlAdapter` SQL 路徑送入 Node SQLite `:memory:` fixture：備份 A、改 A/B、還原 A，驗 A 復原而在線 B／預設 storage 不變；驗在線／PA／pending／schema 拒絕、preimage 可回退、INSERT 衝突交易回滾。fixture 會翻譯 MariaDB SQL 語法並移除 FOR UPDATE，**不模擬 MariaDB 鎖定語意**；索引／locking SQL 另驗契約。
+公開 runCharacterBackup 經真 mysqlAdapter SQL 路徑、Node SQLite :memory: 驗 A/B 隔離、價值邊界、紀錄保留、rollback、revision。fixture 只翻譯 MariaDB 語法；HEX(NULL) 明確保留 MariaDB NULL 語意。另對**真實 inspect** 餵 mysql2 字串 NON_UNIQUE 列，驗 unique／prefix 防線，未用 inspect 替身掩蓋型別差異。
 
-變異使用 Node registerHooks 在記憶體載入 20 個刻意改壞版本；全表 DELETE 變異連 WHERE 與 bind args 一起移除，必須由 A/B 的資料不變 assertion 抓到，不能拿 SQL 綁參數錯誤當測試成功。
+變異用 registerHooks 在記憶體改壞、不寫產品目錄；原作者 20＋審查 specs.json **18**（含兩個 CRLF 錨點）＋8 個新增守門，共 46，必須全部匹配 assertion、0 存活／0 未執行。先鎖 char 的 SQL 呼叫契約有測試，但真實鎖定驗收仍獨立列以下項。
 
-沿用專案 mysql2 driver 與 bound queries，不自造 SQL dump tokenizer。編碼使用 `HEX(CAST(column AS BINARY))`／`UNHEX(?)`；不能改成 `HEX(column)`，因 MariaDB 數值 10 的 HEX 是 A，與文字 bytes 還原不對稱。參考：[MariaDB HEX](https://mariadb.com/docs/server/reference/sql-functions/string-functions/hex)、[CAST](https://mariadb.com/docs/server/reference/sql-functions/string-functions/cast)、[FOR UPDATE](https://mariadb.com/docs/server/reference/sql-statements/data-manipulation/selecting-data/for-update)。
+由中控另排，未執行的真 MariaDB／Native 驗收：
+
+- S0 schema readiness：MyISAM、缺索引、未分類表；本 PR 不遷移。auction buyer／fill seller 及部分 companion、mail、combat_event 的來源索引不足時正確拒絕。
+- S7 **先鎖 char 列**：競爭連線測 login/save、列鎖順序／next-key／gap locks／鄰居不被改；不得以 SQL 字串測試代替。
+- S8/S9 fixture_reload 的 Native 快取清除、save_ledger 圍欄、revision CAS、推送完整數值；還原後 revision 不應倒退，但真恢復鏈未驗。
+- 真 driver binary/date/decimal roundtrip、catalog 型別／權限、external unique_id 大表掃描與併發、COMMIT outcome、Windows junction／可信目錄競爭。
+- 真人 admin.backup release 來源、寵物蛋映射支援另案；不解除現有 gate、不碰正式機。
+
+成熟工具：沿用 Node test／registerHooks／SQLite 與 mysql2 bound SQL，不新造 SQL parser。編碼使用 HEX(CAST(column AS BINARY))／UNHEX(?)，不是數值 HEX(column)。參考 [HEX](https://mariadb.com/docs/server/reference/sql-functions/string-functions/hex)、[CAST](https://mariadb.com/docs/server/reference/sql-functions/string-functions/cast)、[FOR UPDATE](https://mariadb.com/docs/server/reference/sql-statements/data-manipulation/selecting-data/for-update)。

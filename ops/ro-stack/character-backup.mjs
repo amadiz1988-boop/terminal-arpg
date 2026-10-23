@@ -28,6 +28,8 @@ const CHAR_COLUMNS = {
   web_support_session_action_events: ['effective_char_id'],
 };
 const EXCLUDED_CHAR = new Set(('guild guild_member guild_expulsion guild_storage_log buyingstores vendings merchant_configs char_configs character_meta_audit web_admin_quarantine_recovery_events web_voice_messages g8l_boundary_intent web_auction_player web_auction_watch web_auction_text_request').split(' '));
+const BOUNDARY = { auction: ['seller_id', 'buyer_id'], g8l_auction_listing: ['seller_char_id', 'buyer_char_id'],
+  g8l_auction_order: ['buyer_char_id'], g8l_auction_order_fill: ['seller_char_id'], g8l_boundary_intent: ['char_id'] };
 const VALUE_TABLES = new Set(('inventory cart_inventory storage vip_storage guild_storage mail_attachments auction g8l_auction_listing g8l_mail_attachment g8l_auction_item_hold').split(' '));
 const RELATIONS = ['party_id', 'guild_id', 'clan_id', 'partner_id', 'father', 'mother', 'child'];
 const fail = code => { throw new Error(code); };
@@ -41,7 +43,7 @@ const equal = (a, b) => json(a) === json(b);
 const rowHash = rows => sha(json(rows.map(json).sort()));
 const ident = name => /^[a-zA-Z0-9_]+$/.test(name) ? `\`${name}\`` : fail('SCHEMA_IDENTIFIER');
 const has = (table, name) => table.columns.some(c => c.name === name);
-const direct = t => DIRECT.has(t.name) || ((PA.has(t.name) || AUDIT.has(t.name)) && has(t, 'char_id'));
+const direct = t => DIRECT.has(t.name) || PA.has(t.name) || AUDIT.has(t.name);
 const statistics = rows => Object.fromEntries(Object.entries(rows).map(([name, values]) => [name, { count: values.length, sha256: rowHash(values) }]));
 export const selected = (row, conditions = []) => conditions.some(condition =>
   Object.entries(condition).every(([key, values]) => values.includes(row[key])));
@@ -54,13 +56,16 @@ function checkCatalog(catalog, includeAccount = false) {
   if (!catalog?.tables?.length || catalog.tables.length > 256) fail('SCHEMA_LIMIT');
   for (const required of ['char', 'inventory', 'cart_inventory'])
     if (!catalog.tables.some(t => t.name === required)) fail('SCHEMA_REQUIRED');
+  for (const [child, parent] of [['mail_attachments', 'mail'], ['g8l_mail_attachment', 'g8l_mail'], ['skill_homunculus', 'homunculus'], ['skillcooldown_homunculus', 'homunculus'], ['skillcooldown_mercenary', 'mercenary']])
+    if (catalog.tables.some(t => t.name === child) && !catalog.tables.some(t => t.name === parent)) fail('SCHEMA_REQUIRED');
   for (const t of catalog.tables) {
     ident(t.name);
     for (const c of t.columns) ident(c.name);
     if (!DIRECT.has(t.name) && !PA.has(t.name) && !AUDIT.has(t.name) && !ADMIN.has(t.name) && !ACCOUNT.has(t.name) && !INDIRECT.has(t.name) && !EXCLUDED.has(t.name) && !GLOBAL.has(t.name)) fail('UNKNOWN_SCOPE');
     const declared = CHAR_COLUMNS[t.name] ?? (direct(t) || ADMIN.has(t.name) || t.name === 'pet' || EXCLUDED_CHAR.has(t.name) ? ['char_id'] : []);
     if (t.columns.some(c => /char/i.test(c.name) && !declared.includes(c.name))) fail('UNKNOWN_SCOPE');
-    if (!(direct(t) || INDIRECT.has(t.name) || t.name === 'storage' || (includeAccount && ACCOUNT.has(t.name)))) continue;
+    if (direct(t) && !has(t, 'char_id')) fail('UNKNOWN_SCOPE');
+    if (!(direct(t) || INDIRECT.has(t.name) || BOUNDARY[t.name] || VALUE_TABLES.has(t.name) || (includeAccount && ACCOUNT.has(t.name)))) continue;
     if (t.engine !== 'InnoDB') fail('TRANSACTIONAL_ENGINE_REQUIRED');
     if (t.columns.some(c => /GENERATED/i.test(c.extra))) fail('SCHEMA_GENERATED');
   }
@@ -194,7 +199,9 @@ export async function runCharacterBackup(options) {
     const currentChar = identity(data, charId, accountId);
     const storage = catalog.tables.some(t => t.name === 'storage')
       ? await db.scan(catalog, { storage: [{ account_id: [enc(accountId)] }] }, true) : {};
-    const guards = { storage: statistics(storage) };
+    const boundaryPlan = Object.fromEntries(catalog.tables.filter(t => BOUNDARY[t.name]).map(t =>
+      [t.name, BOUNDARY[t.name].map(key => ({ [key]: [enc(charId)] }))]));
+    const guards = { storage: statistics(storage), boundary: statistics(await db.scan(catalog, boundaryPlan, true)) };
     const current = snapshot(catalog, data, target, charId, accountId, includeAccount, guards);
     if (action === 'backup') return { status: 'BACKED_UP', sha256: await durable(file, current), schemaVersion: current.schemaVersion, tables: current.tables };
     validateRows(catalog, saved.rows);
@@ -205,8 +212,6 @@ export async function runCharacterBackup(options) {
     identity(saved.rows, charId, accountId);
     if (!equal(saved.tables, statistics(saved.rows))) fail('TABLE_HASH_MISMATCH');
     if (RELATIONS.some(key => saved.rows.char[0][key] !== currentChar[key])) fail('RELATION_CHANGED');
-    if (!includeAccount && !equal(saved.guards?.storage, guards.storage)) fail('STORAGE_CHANGED');
-    if (!equal(attachedMail(saved.rows), attachedMail(data))) fail('MAIL_ATTACHMENTS_CHANGED');
     // Only CURRENT owned indirect IDs may be deleted. Old IDs now owned by another character
     // are left alone; INSERT constraints detect collisions and roll back the entire transaction.
     const plan = scopes(catalog, data, charId, accountId, includeAccount);
@@ -214,6 +219,9 @@ export async function runCharacterBackup(options) {
     const locations = await db.findUnique(catalog, uniqueIds);
     for (const [name, rows] of Object.entries(locations))
       if (rows.some(r => !selected(r, plan[name]))) fail('VALUE_MOVED_OUTSIDE_SCOPE');
+    if (!includeAccount && !equal(saved.guards?.storage, guards.storage)) fail('STORAGE_CHANGED');
+    if (!equal(attachedMail(saved.rows), attachedMail(data))) fail('MAIL_ATTACHMENTS_CHANGED');
+    if (!equal(saved.guards?.boundary, guards.boundary)) fail('VALUE_BOUNDARY_CHANGED');
     const preimageSha256 = await durable(options.preimage, current);
     const replacement = structuredClone(restorable(saved.rows));
     for (const r of replacement.persistent_agent_state ?? []) if ('revision' in r) {
@@ -309,6 +317,7 @@ export function mysqlAdapter(connection) {
         if (catalog.tables.some(t => t.name === name)) children[name] = [{ [key]: (data[parent] ?? []).map(r => r[key]) }];
       Object.assign(data, await adapter.scan(catalog, children, true));
       validateRows(catalog, data);
+      identity(data, charId, accountId);
       scopes(catalog, data, charId, accountId, includeAccount);
       return data;
     },

@@ -179,6 +179,12 @@ for (const name of ['cart_inventory', 'storage', 'vip_storage', 'guild_storage',
       f.add(name, [{ ...owner, unique_id: '0' }], [Object.keys(owner)[0] ?? 'unique_id']);
       for (const key of Object.keys(owner).filter(k => /seller|buyer/.test(k))) index(f, name, key);
     }
+    if (name === 'mail_attachments') {
+      f.add('mail', [{ id: '99', dest_id: '102' }], ['id']); index(f, 'mail', 'dest_id');
+    }
+    if (name === 'g8l_mail_attachment') {
+      f.add('g8l_mail', [{ mail_id: '99', dest_char_id: '102' }], ['mail_id']); index(f, 'g8l_mail', 'dest_char_id');
+    }
     const result = await runCharacterBackup({ ...f.options, action: 'backup' });
     f.sql.exec(`UPDATE inventory SET unique_id='0' WHERE char_id='101'; UPDATE \`${name}\` SET unique_id='777'${name === 'cart_inventory' ? " WHERE char_id='102'" : ''}`);
     await assert.rejects(runCharacterBackup({ ...f.options, action: 'restore', expectedSha256: result.sha256, preimage: join(f.dir, 'preimage.json') }), /VALUE_MOVED_OUTSIDE_SCOPE/);
