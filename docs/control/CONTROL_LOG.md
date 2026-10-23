@@ -1,3 +1,12 @@
+## 2026-10-24 01:24:32 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #340 @ 5e4ccaff1725a928f0379011c562e9d73ffca983
+
+資產版本號改為建置時產生（不再提交 ?v=），部署刪檔路徑單一正規值
+
+CI GREEN, batch baseline ae42498dfb60def4fda8b829802a9439e33974a1, heads 5e4ccaff1725a928f0379011c562e9d73ffca983, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-cc1df993a21f4278956f2a12bffe90f7, 863s
+
+Tests approval: 中控 10/23 r1 授權：既有測試只改「版本號從提交改成產生」直接相關斷言（27 支，清單 g211-assetver-build/changed-tests.json）；test-dashboard-asset-build.mjs 為本 PR 新增；審查 g211-review-pr340 r1 核對範圍，r3 由中控親讀 deploy-211.ps1:115-120 與表格測試裁定 PASS
+SkipCi: False
+
 ## 2026-10-24 00:41:47 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #341 MERGED -> ae42498dfb60def4fda8b829802a9439e33974a1
 
 head b7b64b498371463af3d6ecb5bae6b34b91a44176, --match-head-commit
