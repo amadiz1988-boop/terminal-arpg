@@ -19,9 +19,9 @@ const request = (remoteAddress = '127.0.0.1', headers = {}) => ({socket: {remote
 const body = {effectiveCharId: 22, effectiveAccountId: 7, reason: 'local operation', mode: 'OBSERVE_ONLY', createdFrom: 'LOCAL_ADMIN_CLI'};
 const moduleUrl = new URL('../ops/ro-stack/local-admin-player-session.mjs', import.meta.url);
 class HttpError extends Error { constructor(status, message) { super(message); this.status = status; } }
-async function creation(req, input = body, profile) {
+async function creation(req, input = body, profile, overrides = {}) {
   const helpers = await import(moduleUrl), queries = [], events = [];
-  const env = {RO_LOCAL_ADMIN_ACTOR_ID: 'operator', RO_LOCAL_ADMIN_TOKEN: 'private-token'};
+  const env = {RO_LOCAL_ADMIN_ACTOR_ID: 'operator', RO_LOCAL_ADMIN_TOKEN: 'private-token', ...overrides};
   const bindings = {...support, ...helpers, HttpError, process: {env},
     adminActorFromRequest: () => 'CLOUDFLARE_ACCESS_EDGE', clientAddress: r => r.socket.remoteAddress,
     randomUUID: () => 'synthetic-session', randomBytes: () => Buffer.from('synthetic-cookie'),
@@ -32,12 +32,18 @@ async function creation(req, input = body, profile) {
 }
 
 test('local session creation requires direct socket, token and configured actor even on admin host', async () => {
-  for (const req of [request('192.0.2.4'), request('127.0.0.1', {'forwarded': 'for=local'}),
-    request('127.0.0.1', {'cf-connecting-ip': '127.0.0.1'}), request(),
+  const credentials = {'x-ro-local-admin-token': 'private-token'};
+  for (const req of [request('192.0.2.4', credentials),
+    ...['forwarded', 'x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'x-real-ip', 'true-client-ip', 'cf-connecting-ip']
+      .map(name => request('127.0.0.1', {...credentials, [name]: 'loopback'})), request(),
     request('127.0.0.1', {'x-ro-local-admin-token': 'wrong'})]) {
     await assert.rejects(creation(req, body, 'LOCAL_ADMIN_CLI'), e => e.status === 403);
   }
-  const h = await creation(request('::1', {'x-ro-local-admin-token': 'private-token'}), body, 'LOCAL_ADMIN_CLI');
+  const authorized = request('::1', {'x-ro-local-admin-token': 'private-token'});
+  for (const overrides of [{RO_LOCAL_ADMIN_ACTOR_ID: ''}, {RO_LOCAL_ADMIN_ACTOR_ID: 'bad actor'}, {RO_LOCAL_ADMIN_TOKEN: ''}])
+    await assert.rejects(creation(authorized, body, 'LOCAL_ADMIN_CLI', overrides), e => e.status === 403);
+  await assert.rejects(creation(authorized, {...body, effectiveAccountId: 8}, 'LOCAL_ADMIN_CLI'), e => e.status === 403);
+  const h = await creation(authorized, body, 'LOCAL_ADMIN_CLI');
   assert.equal(h.result.supportSession.actorAdminId, 'operator');
   assert.equal(h.result.supportSession.createdFrom, 'LOCAL_ADMIN_CLI');
   assert.equal(h.result.supportSession.mode, 'PLAYER_ACTIONS');
@@ -133,11 +139,32 @@ test('actual queryCharacter supports an effective character while preserving def
   await vm.runInNewContext(`(async () => {${entry}})()`, {
     url: new URL('http://localhost/api/session?view=entry'), account: {accountId: 7, characterId: 22, supportSessionId: 'session'},
     discordAccountAuth: {view: async () => ({})}, googleAccountAuth: {view: async () => ({})},
-    queryCharacter: async (...args) => {selected = args; return null;}, response: {}, json() {},
+    queryCharacter: async (...args) => {selected = args; return null;}, request: request(), response: {}, json() {},
     supportRequestContext: null, isAdminSurfaceHost: () => false, accountCharacterReleaseUsed: async () => false,
     characterAutonomyEligibility: () => ({}), publicObservationPolicy: () => ({}), webExperienceTelemetry: {publicConfig: () => ({})},
   });
   assert.deepEqual(selected, [7, 22]);
+});
+
+test('actual support admission reads table match fields from request body before dispatch', async () => {
+  const handler = nodes.find(n => ts.isFunctionDeclaration(n) && n.name?.text === 'handleDashboardRequest');
+  const statements = [...handler.body.statements.find(ts.isTryStatement).tryBlock.statements];
+  const start = statements.findIndex(n => n.getText(ast) === 'let supportRequestContext = null;');
+  const end = statements.findIndex(n => ts.isIfStatement(n) && n.expression.getText(ast).includes("'/api/admin/local-player-sessions'"));
+  const prelude = statements.slice(start, end).map(n => n.getText(ast)).join('\n');
+  for (const [path, action, allowed] of [['/api/social', 'chat', true], ['/api/social', 'unknown', false],
+    ['/api/ro/agents/22/ownership/commands', 'service_enter', true], ['/api/ro/agents/23/ownership/commands', 'service_enter', false]]) {
+    let read = 0, status;
+    const result = await vm.runInNewContext(`(async () => {${prelude}; return supportMutationDecision;})()`, {
+      ...support, LOCAL_ADMIN_CLI: 'LOCAL_ADMIN_CLI', request: {method: 'POST', headers: {}}, response: {},
+      url: new URL('http://localhost' + path), mutationMethods: new Set(['POST']),
+      resolveRequestAccount: async () => local, supportContextFromAccount: c => c,
+      requestBody: async () => {read++; return {action};}, recordSupportActionEvent: async () => {},
+      json: (r, code) => {status = code;},
+    });
+    assert.equal(read, 1);
+    if (allowed) assert.equal(result.allowed, true); else assert.equal(status, 403);
+  }
 });
 
 test('actual delegated gacha runs only after active support validation and audit installation', async () => {

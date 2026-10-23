@@ -2,6 +2,7 @@
 const route = (key, why, extra = {}) => Object.freeze({ key, why, ...extra });
 const DEBT = { queues: true, owner: 'W-GATE', until: '2026-11-06' }; // the row appears when the gate does (a G reason): W-GATE due 11-06
 export const NOT_COMMAND_ROUTES = Object.freeze([
+  route('POST /api/admin/local-player-sessions', 'local admin login: opens a loopback-only player session; changes no game state'),
   route('POST /api/admin/support-sessions', 'admin surface: opens a support session; changes no game state'),
   route(String.raw`POST regex:^\/api\/admin\/support-sessions\/([0-9a-f-]{36})\/revoke$`, 'admin surface: ends a support session'),
   route('POST /api/support-session/revoke', 'the support holder ends their own session; changes no game state'),

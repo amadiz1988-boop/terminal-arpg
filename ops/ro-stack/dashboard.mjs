@@ -177,6 +177,7 @@ import {
   indexFarmMapAvailability,
 } from './persistent-agent/standard-farm-map-availability.mjs';
 import { buildPlayerWorldMapProjection } from './persistent-agent/player-world-map-projection.mjs';
+import {LOCAL_ADMIN_CLI, localAdminPlayerActor} from './local-admin-player-session.mjs';
 import {
   SUPPORT_SESSION_CREATED_FROM,
   SUPPORT_SESSION_MODE,
@@ -6334,9 +6335,9 @@ function parseStackLifecycleState(output) {
   return null;
 }
 
-async function queryCharacter(accountId) {
+async function queryCharacter(accountId, charId = null) {
   const output = await sql(
-    `SELECT c.char_id,c.name,c.class,c.sex,c.hair,c.hair_color,c.base_level,c.job_level,c.base_exp,c.job_exp,c.zeny,c.str,c.agi,c.vit,c.\`int\`,c.dex,c.luk,c.hp,c.max_hp,c.sp,c.max_sp,c.status_point,c.skill_point,c.last_map,c.last_x,c.last_y,c.online,j.value FROM \`char\` c LEFT JOIN char_reg_str j ON j.char_id=c.char_id AND j.\`key\`='terminal_target_job$' AND j.\`index\`=0 WHERE c.account_id=${Number(accountId)} AND c.char_num=0 LIMIT 1;`,
+    `SELECT c.char_id,c.name,c.class,c.sex,c.hair,c.hair_color,c.base_level,c.job_level,c.base_exp,c.job_exp,c.zeny,c.str,c.agi,c.vit,c.\`int\`,c.dex,c.luk,c.hp,c.max_hp,c.sp,c.max_sp,c.status_point,c.skill_point,c.last_map,c.last_x,c.last_y,c.online,j.value FROM \`char\` c LEFT JOIN char_reg_str j ON j.char_id=c.char_id AND j.\`key\`='terminal_target_job$' AND j.\`index\`=0 WHERE c.account_id=${Number(accountId)} AND ${charId == null ? 'c.char_num=0' : `c.char_id=${Number(charId)}`} LIMIT 1;`,
   );
   if (!output) return null;
   const row = output.split('\t'),
@@ -9939,10 +9940,14 @@ async function handleAdminTestFixtureCommand(url, request, response) {
   return true;
 }
 
-async function createSupportSession(request, body) {
-  const actorAdminId = adminActorFromRequest(request);
+async function createSupportSession(request, body, createdFrom = SUPPORT_SESSION_CREATED_FROM) {
+  const local = createdFrom === LOCAL_ADMIN_CLI;
+  const actorAdminId = local
+    ? localAdminPlayerActor(request, normalizeSupportActor(process.env.RO_LOCAL_ADMIN_ACTOR_ID),
+      process.env.RO_LOCAL_ADMIN_TOKEN, clientAddress(request))
+    : adminActorFromRequest(request);
   if (!actorAdminId) throw new HttpError(403, 'admin_auth_required');
-  const normalized = normalizeSupportSessionInput(body);
+  const normalized = normalizeSupportSessionInput(local ? {...body, mode: SUPPORT_SESSION_MODE.PLAYER_ACTIONS} : body);
   if (!normalized.ok) throw new HttpError(422, normalized.error);
   const charOutput = await sql(`SELECT c.char_id,c.account_id,l.userid,c.name
     FROM \`char\` c JOIN login l ON l.account_id=c.account_id
@@ -9956,10 +9961,10 @@ async function createSupportSession(request, body) {
   const now = normalized.createdAt;
   await sql(`DELETE FROM web_sessions WHERE expires_at<=${now};
     INSERT INTO web_sessions (token_hash,account_id,created_at,expires_at,support_session_id,actor_admin_id,effective_char_id,support_reason,support_mode,created_from,support_revoked_at)
-    VALUES ('${tokenHash(token)}',${Number(accountId)},${now},${normalized.expiresAt},'${supportSessionId}','${escapeSql(actorAdminId)}',${Number(charId)},'${escapeSql(normalized.reason)}','${normalized.mode}','${SUPPORT_SESSION_CREATED_FROM}',NULL);`);
+    VALUES ('${tokenHash(token)}',${Number(accountId)},${now},${normalized.expiresAt},'${supportSessionId}','${escapeSql(actorAdminId)}',${Number(charId)},'${escapeSql(normalized.reason)}','${normalized.mode}','${createdFrom}',NULL);`);
   const context = {
     supportSessionId, actorAdminId, accountId: Number(accountId), characterId: Number(charId),
-    reason: normalized.reason, mode: normalized.mode, createdFrom: SUPPORT_SESSION_CREATED_FROM,
+    reason: normalized.reason, mode: normalized.mode, createdFrom,
     createdAt: now, expiresAt: normalized.expiresAt,
   };
   await recordSupportSessionEvent({
@@ -10227,7 +10232,8 @@ async function handleDashboardRequest(request, response) {
       return json(response, 403, { error: 'support_admin_boundary' });
     let supportMutationDecision = null;
     if (supportRequestContext && mutationMethods.has(request.method ?? 'GET')) {
-      const needsBody = url.pathname === '/api/automation' || url.pathname === '/api/item-action' ||
+      const needsBody = supportRequestContext.createdFrom === LOCAL_ADMIN_CLI ||
+        url.pathname === '/api/automation' || url.pathname === '/api/item-action' ||
         (url.pathname === '/api/config' && request.method === 'PUT');
       const body = needsBody ? await requestBody(request,
         url.pathname === '/api/config' ? 262144 : 8192) : {};
@@ -10250,6 +10256,13 @@ async function handleDashboardRequest(request, response) {
         }).catch(() => {});
         return json(response, 403, { error: supportMutationDecision.errorCode });
       }
+    }
+    if (url.pathname === '/api/admin/local-player-sessions' && request.method === 'POST') {
+      const result = await createSupportSession(request, await requestBody(request), LOCAL_ADMIN_CLI);
+      return json(response, 201, { supportSession: result.supportSession }, {
+        'set-cookie': sessionCookie(result.token, request,
+          Math.ceil((result.supportSession.expiresAt - Date.now()) / 1000)),
+      });
     }
     if (url.pathname === '/api/admin/support-sessions' && request.method === 'POST') {
       const result = await createSupportSession(request, await requestBody(request));
@@ -10576,6 +10589,10 @@ async function handleDashboardRequest(request, response) {
       let reply;
       const json = (_response, status, data, headers = {}) => (reply = { status, data, headers });
       const route = async () => {
+    if (supportMutationDecision && supportMutationDecision.actionKey !== 'support_session_revoke') {
+      await assertSupportSessionDispatchActive(request, supportRequestContext);
+      supportActionAuditForResponse(response, request, supportRequestContext, supportMutationDecision);
+    }
     if (url.pathname === '/api/kafra' && request.method === 'GET') {
       if (!account) throw new HttpError(401, 'login_required');
       return json(response, 200, await readKafraSnapshot(account));
@@ -10621,7 +10638,7 @@ async function handleDashboardRequest(request, response) {
       const sessionView = String(url.searchParams.get('view') ?? 'full');
       const entryView = sessionView === 'entry';
       const character = entryView && account?.characterId
-        ? await queryCharacter(account.accountId)
+        ? await queryCharacter(account.accountId, account.characterId)
         : null;
       const equipment = !entryView && account?.characterId
         ? await queryEquipment(account.characterId)
@@ -10678,10 +10695,6 @@ async function handleDashboardRequest(request, response) {
         error: discord.accessGate,
         code: discord.accessGate,
       });
-    if (supportMutationDecision && supportMutationDecision.actionKey !== 'support_session_revoke') {
-      await assertSupportSessionDispatchActive(request, supportRequestContext);
-      supportActionAuditForResponse(response, request, supportRequestContext, supportMutationDecision);
-    }
     if (url.pathname === '/api/farm-map-availability' && request.method === 'GET') {
       return json(response, 200, await playerWorldMapAvailability(account), {
         'cache-control': 'private, no-store',

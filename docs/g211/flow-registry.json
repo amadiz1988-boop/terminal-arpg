@@ -422,6 +422,7 @@
   {"kind":"route","file":"ops/ro-stack/dashboard.mjs","key":"GET /api/status-reset-info","flow":"F042"},
   {"kind":"route","file":"ops/ro-stack/dashboard.mjs","key":"GET|HEAD /api/auction/assets/","flow":"F094"},
   {"kind":"route","file":"ops/ro-stack/dashboard.mjs","key":"POST /api/account","flow":"F021"},
+  {"kind":"route","file":"ops/ro-stack/dashboard.mjs","key":"POST /api/admin/local-player-sessions","flow":"F126"},
   {"kind":"route","file":"ops/ro-stack/dashboard.mjs","key":"POST /api/admin/support-sessions","flow":"F126"},
   {"kind":"route","file":"ops/ro-stack/dashboard.mjs","key":"POST /api/assassin-quest/action","flow":"F096"},
   {"kind":"route","file":"ops/ro-stack/dashboard.mjs","key":"POST /api/assassin-quest/commit","flow":"F096"},
