@@ -1,3 +1,10 @@
+## 2026-10-24 06:18:17 (UTC+8) G8L-211 START — dashboard 靜態原始碼外洩修正
+
+- model=ocx-claude-native--gpt-6.1-sol effort=high（本任務 run.cmd:6）；分支 fix/G8L-211-webroot-allowlist，base e4d502f9fc08660229399a52f376f599a34398f8。
+- 範圍：建立逐檔分類 HTTP 回饋迴圈、靜態前端允許清單、同正規化目標守門與讀檔、變異與每請求成本量測；先核 PR271 f105c7e8b0146821bca4486d827c5a77ef4290c9。
+- 推送：產品尚未提交／推送；部署：禁止且未做；測試：尚未執行。
+- 下一步：新增測試取得 base FAIL 後才實作。Linear START：本 session 無 Linear 連接器，尚未同步，交中控補登；不冒稱成功。
+
 ## 2026-10-24 04:55:13 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #334 MERGED -> e4d502f9fc08660229399a52f376f599a34398f8
 
 head 9e836686e1d3110d70a0f606c1959b335c7c211a, --match-head-commit
