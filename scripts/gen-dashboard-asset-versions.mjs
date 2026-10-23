@@ -4,7 +4,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import ts from 'typescript';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { productionItemDropFile } from '../ops/ro-stack/production-item-drop-files.mjs';
@@ -70,7 +70,15 @@ export function renderDashboardAssetVersions(dashboardDir = DASHBOARD, { repoRoo
   const repo = resolve(repoRoot);
   const overlay = overlayRoot && resolve(overlayRoot);
   const pathKey = path => process.platform === 'win32' ? path.toLowerCase() : path;
-  const removed = new Set(removedPaths.map(path => pathKey(resolve(repo, path))));
+  const removed = new Set(removedPaths.map(path => {
+    // Match deploy's repo-relative deletion paths, including either leading separator.
+    const normalized = path.replaceAll('\\', '/').replace(/^\/+/, '');
+    const target = resolve(repo, normalized);
+    const rel = relative(repo, target);
+    if (/^[a-z]:/i.test(normalized) || !rel || rel === '..' || rel.startsWith('..' + sep) || isAbsolute(rel))
+      throw new Error(`Removed path outside repo: ${path}`);
+    return pathKey(target);
+  }));
   const bytes = new Map(), hashes = new Map(), references = new Map();
   const selected = target => {
     if (removed.has(pathKey(target))) throw new Error(`Asset removed by candidate: ${relative(repo, target)}`);

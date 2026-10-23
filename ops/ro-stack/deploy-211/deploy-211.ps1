@@ -121,7 +121,7 @@ function Get-Plan{
     if(-not (Test-Path -LiteralPath $generator -PathType Leaf)){$blockers+='ASSET_VERSION_GENERATOR_MISSING'}
     else{
       $assetArgs=@('--repo-root',$ProductionRoot,'--check-candidate',$cand)
-      foreach($r in $RemovePaths){$assetArgs+=@('--removed-path',$r.Replace('\','/'))}
+      foreach($e in $entries){if($e.action -eq 'delete'){$assetArgs+=@('--removed-path',$e.rel.Replace('\','/'))}}
       $previousErrorAction=$ErrorActionPreference
       try{
         $ErrorActionPreference='Continue' # Windows PowerShell treats native stderr as an error record.
