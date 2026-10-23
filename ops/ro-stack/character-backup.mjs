@@ -200,6 +200,7 @@ export async function runCharacterBackup(options) {
     const storage = catalog.tables.some(t => t.name === 'storage')
       ? await db.scan(catalog, { storage: [{ account_id: [enc(accountId)] }] }, true) : {};
     const sharedPlan = {};
+    if (catalog.tables.some(t => t.name === 'vip_storage')) sharedPlan.vip_storage = [{ account_id: [enc(accountId)] }];
     if (catalog.tables.some(t => t.name === 'guild_storage')) {
       if (!currentChar.guild_id) fail('SCHEMA_REQUIRED');
       sharedPlan.guild_storage = [{ guild_id: [currentChar.guild_id] }];
