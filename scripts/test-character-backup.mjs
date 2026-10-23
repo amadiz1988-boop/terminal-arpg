@@ -254,6 +254,27 @@ async function setup(fn) {
   finally { f.close(); await rm(dir, { recursive: true, force: true }); }
 }
 
+test('guild stackable count or hash changes refuse restore before any writes', async () => setup(async f => {
+  addColumn(f, 'char', 'guild_id', '7');
+  f.add('guild_storage', [{ id: '50', guild_id: '7', nameid: '501', amount: '1', unique_id: '0' },
+    { id: '60', guild_id: '8', nameid: '501', amount: '1', unique_id: '0' }], ['id']);
+  index(f, 'guild_storage', 'guild_id');
+  const result = await runCharacterBackup({ ...f.options, action: 'backup' });
+  const restore = { ...f.options, action: 'restore', expectedSha256: result.sha256, preimage: join(f.dir, 'preimage.json') };
+  f.sql.exec("UPDATE guild_storage SET amount='2' WHERE guild_id='8'");
+  await assert.doesNotReject(runCharacterBackup({ ...restore, preimage: join(f.dir, 'unchanged-preimage.json') }));
+  f.sql.exec("UPDATE guild_storage SET amount='100' WHERE guild_id='7'; UPDATE inventory SET value='potions-gone' WHERE char_id='101'");
+  f.queries.length = 0;
+  const before = f.all('inventory');
+  await assert.rejects(runCharacterBackup(restore), /SHARED_STORAGE_CHANGED/);
+  f.sql.exec("UPDATE guild_storage SET amount='1' WHERE guild_id='7'; INSERT INTO guild_storage VALUES ('51','7','501','100','0')");
+  await assert.rejects(runCharacterBackup(restore), /SHARED_STORAGE_CHANGED/);
+  assert.deepEqual(f.all('inventory'), before);
+  assert.equal(f.all('guild_storage').find(r => r.id === '51').amount, '100');
+  assert.equal(f.queries.some(q => q.sql.startsWith('DELETE')), false);
+  await assert.rejects(readFile(restore.preimage), { code: 'ENOENT' });
+}));
+
 test('storage count or hash changes refuse restore without IncludeAccount', async () => setup(async f => {
   const result = await runCharacterBackup({ ...f.options, action: 'backup' });
   const restore = { ...f.options, action: 'restore', expectedSha256: result.sha256, preimage: join(f.dir, 'preimage.json') };
