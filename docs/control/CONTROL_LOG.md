@@ -1,3 +1,14 @@
+## 2026-10-24 06:45:15 (UTC+8) G8L-211 STOPPED — 靜態前端允許清單已推，待 D31 測試架構裁定
+
+- 產品草稿 PR：https://github.com/amadiz1988-boop/terminal-arpg/pull/346 ；head=460a2b68dcc5592ef90f82e0c7f3026b1b86f46b；分支 fix/G8L-211-webroot-allowlist。
+- 修正：明列 358 前端出版路徑；232 檔分類；守門與 readFile 同一 canonical target；Admin 既有 surface 政策也移至同值，未代作 PR271 完整身分驗證。
+- 最終 head 實測：npm test 24 files／565 tests PASS（含新增 239 HTTP）；lint PASS；9/9 記憶體變異 killed；flow registry 963 flows match。三段微基準平均差合計 +1.3083 µs／請求；300 serial HTTP p50=.5720 ms／p95=.7309 ms。
+- 未全綠：12 個受影響測試檔中 11 PASS、test-production-item-drop-files.mjs 2 案因 VM 未注入 dashboardStaticTarget 拋 ReferenceError。D31 禁止修改既有測試，沒有特判繞過；草稿不可合併。完整 notify／localci 未跑，留合併閘。
+- PR271 最新 bc4102f7a 同段 Admin gate 需整合；其 Windows authenticated INDEX_ALLOCATION 別名期望 200 與本次精確清單 404 衝突，交中控裁定，不擅改既有測試。
+- 第2輪獨立審查：F1已修，無新阻擋級產品問題；N1為raw pathname快取分類的潛在Admin別名public-cache風險（未測CDN），N3為既有Admin host政策覆蓋缺口，均明列未結案，見REVIEW-ROUND2.md。
+- 無部署、無 rAthena、無正式機／正式 conf。證據與全部失敗：E:/codex-task-data/g211-webroot-leak/REPORT.md、affected-results.json、mutations.json、final-npm-test.log。
+- 下一步：中控核准最小 VM harness 相依更新（不改斷言），裁定 PR271 別名期望，綁新 head 重跑後才能解除草稿；正式媒體清單比對只由中控做。Linear 無連接器，START／結束未同步，需補登。
+
 ## 2026-10-24 06:18:17 (UTC+8) G8L-211 START — dashboard 靜態原始碼外洩修正
 
 - model=ocx-claude-native--gpt-6.1-sol effort=high（本任務 run.cmd:6）；分支 fix/G8L-211-webroot-allowlist，base e4d502f9fc08660229399a52f376f599a34398f8。
