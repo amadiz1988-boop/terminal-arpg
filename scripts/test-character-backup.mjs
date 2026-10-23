@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile, rm, symlink, unlink } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -72,6 +72,91 @@ test('restored PA revision exceeds both saved and current revisions exactly', as
   await runCharacterBackup({ ...f.options, action: 'restore', file: restored.preimage, expectedSha256: restored.preimageSha256, preimage: join(f.dir, 'second-preimage.json') });
   assert.equal(f.all('persistent_agent_state')[0].revision, '9007199254741001');
   assert.equal(f.all('persistent_agent_state')[1].revision, '9007199254740993');
+}));
+
+for (const [name, prepare, code] of [
+  ['foreign key', f => f.catalog.foreign.push({ table: 'inventory', column: 'char_id', parent: 'char', parentColumn: 'char_id' }), /SCHEMA_FOREIGN_KEY/],
+  ['account column', f => { addColumn(f, 'inventory', 'account_id', '11'); }, /SCOPE_ACCOUNT/],
+  ['companion link', f => f.sql.exec("UPDATE `char` SET homun_id='8' WHERE char_id='101'"), /SCOPE_COMPANION/],
+  ['pet owner', f => f.add('pet', [{ pet_id: '8', char_id: '101', account_id: '11' }], ['pet_id']), /SCOPE_PET_OWNER/],
+  ['generated column', f => { f.catalog.tables.find(t => t.name === 'inventory').columns[0].extra = 'STORED GENERATED'; }, /SCHEMA_GENERATED/],
+  ['live resident', f => f.add('persistent_agent_live_status', [{ char_id: '101', resident: '1' }]), /PA_RESIDENT/],
+  ['PA instance', f => f.sql.exec("UPDATE persistent_agent_state SET runtime_instance_id='live' WHERE char_id='101'"), /PA_RESIDENT/],
+  ['PA empty not NULL', f => f.sql.exec("UPDATE persistent_agent_state SET runtime_instance_id='' WHERE char_id='101'"), /PA_RESIDENT/],
+  ['PA queued', f => f.sql.exec("UPDATE persistent_agent_command SET command_status='QUEUED' WHERE char_id='101'"), /PENDING_COMMAND/],
+  ['PA running', f => f.sql.exec("UPDATE persistent_agent_command SET command_status='RUNNING' WHERE char_id='101'"), /PENDING_COMMAND/],
+]) test(`review guard refuses ${name}`, async () => setup(async f => {
+  prepare(f);
+  await assert.rejects(runCharacterBackup({ ...f.options, action: 'backup' }), code);
+  assert.equal(f.queries.some(q => q.sql.startsWith('DELETE')), false);
+}));
+
+test('review identity account mismatch has an explicit identity rejection', async () => setup(async f => {
+  await assert.rejects(runCharacterBackup({ ...f.options, accountId: 11, action: 'backup' }), /IDENTITY_MISMATCH/);
+}));
+
+test('review first locking read is the target char before PA or snapshot reads', async () => setup(async f => {
+  await runCharacterBackup({ ...f.options, action: 'backup' });
+  const first = f.queries.find(q => q.sql.startsWith('SELECT '));
+  assert.match(first.sql, /FROM `char` WHERE \(`char_id` IN \(UNHEX\(\?\)\)\) LIMIT 20001 FOR UPDATE$/);
+  assert.deepEqual(first.args, ['313031']);
+}));
+
+test('review preimage equal to input rejects INPUT_PATH before durable file I/O', async () => setup(async f => {
+  const result = await runCharacterBackup({ ...f.options, action: 'backup' });
+  await assert.rejects(runCharacterBackup({ ...f.options, action: 'restore', expectedSha256: result.sha256, preimage: f.options.file }), /INPUT_PATH/);
+}));
+
+test('review symbolic input link is rejected without following it', async () => setup(async f => {
+  const result = await runCharacterBackup({ ...f.options, action: 'backup' });
+  const link = join(f.dir, 'linked.json');
+  await symlink(f.options.file, link, 'file');
+  try {
+    await assert.rejects(runCharacterBackup({ ...f.options, file: link, action: 'restore', expectedSha256: result.sha256, preimage: join(f.dir, 'preimage.json') }), /LINK_FORBIDDEN/);
+  } finally { await unlink(link); }
+}));
+
+async function rewriteBackup(f, change) {
+  const saved = JSON.parse(await readFile(f.options.file)); change(saved);
+  const bytes = JSON.stringify(saved); await writeFile(f.options.file, bytes);
+  return { ...f.options, action: 'restore', expectedSha256: createHash('sha256').update(bytes).digest('hex'), preimage: join(f.dir, 'preimage.json') };
+}
+test('review saved rows are validated before scope and statistics', async () => setup(async f => {
+  await runCharacterBackup({ ...f.options, action: 'backup' });
+  const restore = await rewriteBackup(f, saved => { saved.rows.inventory[0].value = 'ZZ'; });
+  await assert.rejects(runCharacterBackup(restore), /HEX_INVALID/);
+}));
+test('review saved table set is complete before any DELETE', async () => setup(async f => {
+  await runCharacterBackup({ ...f.options, action: 'backup' });
+  const restore = await rewriteBackup(f, saved => { delete saved.rows.skill; });
+  await assert.rejects(runCharacterBackup(restore), /SCOPE_TABLE/);
+  assert.equal(f.queries.some(q => q.sql.startsWith('DELETE')), false);
+}));
+
+for (const guard of ['readback', 'precommit schema']) test(`review ${guard} failure rolls back writes`, async () => setup(async f => {
+  const result = await runCharacterBackup({ ...f.options, action: 'backup' });
+  f.sql.exec("UPDATE inventory SET value='current' WHERE char_id='101'");
+  const before = f.all('inventory');
+  if (guard === 'readback') {
+    const replace = f.db.replace;
+    f.db.replace = async (...args) => { await replace(...args); f.sql.exec("UPDATE inventory SET value='corrupt' WHERE char_id='101'"); };
+  } else {
+    const inspect = f.db.inspect; let count = 0;
+    f.db.inspect = async () => { const catalog = await inspect(); if (++count === 2) catalog.tables[0].columns[0].type = 'bigint'; return catalog; };
+  }
+  await assert.rejects(runCharacterBackup({ ...f.options, action: 'restore', expectedSha256: result.sha256, preimage: join(f.dir, 'preimage.json') }), guard === 'readback' ? /READBACK_MISMATCH/ : /SCHEMA_MISMATCH/);
+  assert.deepEqual(f.all('inventory'), before);
+  assert.equal(f.queries.at(-1).sql, 'ROLLBACK');
+}));
+
+test('review indirect DELETE uses current companion IDs, not saved IDs', async () => setup(async f => {
+  f.add('homunculus', [{ homun_id: '8', char_id: '101' }, { homun_id: '10', char_id: '102' }], ['homun_id']);
+  f.add('skill_homunculus', [{ homun_id: '8', id: '1', lv: '1' }, { homun_id: '10', id: '1', lv: '2' }], ['homun_id', 'id']);
+  f.sql.exec("UPDATE `char` SET homun_id='8' WHERE char_id='101'");
+  const result = await runCharacterBackup({ ...f.options, action: 'backup' });
+  f.sql.exec("UPDATE homunculus SET homun_id='9' WHERE char_id='101'; UPDATE skill_homunculus SET homun_id='9' WHERE homun_id='8'; UPDATE `char` SET homun_id='9' WHERE char_id='101'");
+  await runCharacterBackup({ ...f.options, action: 'restore', expectedSha256: result.sha256, preimage: join(f.dir, 'preimage.json') });
+  assert.deepEqual(f.all('skill_homunculus'), [{ homun_id: '10', id: '1', lv: '2' }, { homun_id: '8', id: '1', lv: '1' }]);
 }));
 
 // Per-test cleanup, no runtime or network database.
