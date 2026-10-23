@@ -62,7 +62,7 @@ test('disk-only imported dependency changes invalidate a repeated overlay snapsh
   try {
     const path = 'ops/ro-stack/cache-server.mjs';
     const helperPath = join(temporary, 'ops/ro-stack/cache-helper.mjs');
-    mkdirSync(join(temporary, 'ops/ro-stack'), { recursive: true });
+    mkdirSync(join(temporary, 'ops/ro-stack/persistent-agent'), { recursive: true });
     const files = [...seeds, { path, text: "import { createServer } from 'node:http';\nimport { work } from './cache-helper.mjs';\ncreateServer(async function handle() { await work(); });" }];
     writeFileSync(helperPath, 'export function work() { return 1; }');
     assert.deepEqual(analyzeFiles(temporary, files).sites, []);
