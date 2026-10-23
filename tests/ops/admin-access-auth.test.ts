@@ -190,6 +190,15 @@ describe('createAccessJwtVerifier', () => {
     const { verify, good, now } = setup();
     expect((await verify(jwt({ ...good, nbf: now + 60, iat: now + 60 }))).ok).toBe(true);
   });
+  it('compact serialization only: extra parts, padding or a missing kid are refused (RFC 7515 §2, §7.1)', async () => {
+    const { verify, good } = setup();
+    const token = jwt(good);
+    expect((await verify(`${token}.extra`)).reason).toBe('malformed');
+    expect((await verify(`${token}=`)).reason).toBe('malformed');
+    const head = `${b64({ alg: 'RS256' })}.${b64(good)}`;
+    const noKid = `${head}.${sign('RSA-SHA256', Buffer.from(head), signer.privateKey).toString('base64url')}`;
+    expect((await verify(noKid)).reason).toBe('algorithm');
+  });
   it('an unknown kid or a tampered payload is refused', async () => {
     const { verify, good } = setup();
     expect((await verify(jwt(good, 'k2'))).reason).toBe('unknown_key');

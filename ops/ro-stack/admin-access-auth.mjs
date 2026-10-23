@@ -47,7 +47,7 @@ export function createAccessKeyCache({ certsUrl, fetchImpl = globalThis.fetch, c
     counters.fetches++;
     const response = await fetchImpl(certsUrl, { redirect: 'error', signal: AbortSignal.timeout(timeoutMs),
       headers: { accept: 'application/json' } });
-    if (!response.ok || !response.body) throw new Error('access_certs_http');
+    if (!response.ok) throw new Error('access_certs_http');
     const reader = response.body.getReader();
     const chunks = [];
     let size = 0;
@@ -59,7 +59,6 @@ export function createAccessKeyCache({ certsUrl, fetchImpl = globalThis.fetch, c
       chunks.push(value);
     }
     const list = JSON.parse(Buffer.concat(chunks).toString('utf8'))?.keys;
-    if (!Array.isArray(list)) throw new Error('access_certs_shape');
     const next = new Map();
     for (const jwk of list) {
       if (next.size >= maxKeys) { counters.rejectedKeys++; continue; }
@@ -106,11 +105,11 @@ export function createAccessJwtVerifier({ issuer, audiences, keys, clock = Date.
   maxTokenBytes = 8_192, leewaySeconds = 60 }) {
   return async function verifyAccessJwt(token) {
     const reject = reason => ({ ok: false, reason });
-    if (typeof token !== 'string' || !token || token.length > maxTokenBytes) return reject('malformed');
+    if (typeof token !== 'string' || token.length > maxTokenBytes) return reject('malformed');
     const parts = token.split('.');
     if (parts.length !== 3 || !parts.every(part => BASE64URL.test(part))) return reject('malformed');
     const header = decodeJson(parts[0]), claims = decodeJson(parts[1]);
-    if (!header || !claims || typeof claims !== 'object') return reject('malformed');
+    if (!header || !claims) return reject('malformed');
     if (header.alg !== 'RS256' || typeof header.kid !== 'string') return reject('algorithm');
     if (claims.iss !== issuer) return reject('issuer');
     const aud = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
