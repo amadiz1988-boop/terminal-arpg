@@ -1,3 +1,12 @@
+## 2026-10-24 04:15:15 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #332 @ b2d9705b68f41e48f1ac20a3c710a3a0ec8bedbb
+
+孤兒測試 B1：過時 fixture 處置與 teleport 拆檔
+
+CI GREEN, batch baseline 73318ec262f75d068d70a5fd00ee2b45eefbca04, heads b2d9705b68f41e48f1ac20a3c710a3a0ec8bedbb, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-8eeba8e881d24392b26c2b8d7718df48, 1329s
+
+Tests approval: 中控 10/23-24 D31 授權：孤兒 P2 62 檔處置（g211-orphan-p2/REPORT.md §3）＋整合 r2-r4（w2 名單聯集、dispositions 兩筆、兩支 HTML 改讀建置後頁面）；審查 g211-review-orphan2：#327/#333/#334 PASS，#332 F1 已由中控補閘機 Native root 並實跑 PASS
+SkipCi: False
+
 ## 2026-10-24 01:25:50 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #340 MERGED -> 73318ec262f75d068d70a5fd00ee2b45eefbca04
 
 head 5e4ccaff1725a928f0379011c562e9d73ffca983, --match-head-commit
