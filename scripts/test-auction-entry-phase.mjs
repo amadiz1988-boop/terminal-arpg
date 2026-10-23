@@ -5,11 +5,11 @@ import path from 'node:path';
 import vm from 'node:vm';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import * as http from '../ops/ro-stack/dashboard/http-read.mjs';
-import {dashboardModuleScriptUrl, dashboardModuleUrl} from './lib/dashboard-asset-version-test.mjs';
+import {dashboardModuleScriptUrl, dashboardModuleUrl, readDashboardTestFile} from './lib/dashboard-asset-version-test.mjs';
 
 const root = process.env.AUCTION_ENTRY_TEST_ROOT || fileURLToPath(new URL('../ops/ro-stack',import.meta.url));
 const fallback = process.env.AUCTION_ENTRY_TEST_FALLBACK || root;
-const read = relative => fs.readFileSync(path.join(fs.existsSync(path.join(root,relative))?root:fallback,relative),'utf8');
+const read = relative => readDashboardTestFile(path.join(fs.existsSync(path.join(root,relative))?root:fallback,relative),'utf8');
 const shell = read('dashboard/auction-shell.mjs');
 const bootstrap = read('dashboard/poc/auction-v1/live-bootstrap.mjs');
 const app = read('dashboard/poc/auction-v1/app.js');
