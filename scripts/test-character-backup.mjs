@@ -7,6 +7,13 @@ import { tmpdir } from 'node:os';
 import { runCharacterBackup } from '../ops/ro-stack/character-backup.mjs';
 import { fixture, target } from './lib/character-backup-fixture.mjs';
 
+// REVIEW F1: catalog registration, not a guessed char_id spelling, defines scope.
+test('unregistered dest_char_id table fails closed instead of disappearing', async () => setup(async f => {
+  f.add('unknown_mail', [{ id: '1', dest_char_id: '101' }], ['id']);
+  await assert.rejects(runCharacterBackup({ ...f.options, action: 'backup' }), /UNKNOWN_SCOPE/);
+  assert.equal(f.queries.some(q => q.sql.startsWith('DELETE')), false);
+}));
+
 // Per-test cleanup, no runtime or network database.
 async function setup(fn) {
   const dir = await mkdtemp(join(tmpdir(), 'character-backup-'));
