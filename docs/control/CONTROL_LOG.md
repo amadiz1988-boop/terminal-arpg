@@ -1,3 +1,12 @@
+## 2026-10-23 21:11:24 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #330 @ 113705e10117e3104fe9c36418e1303fe1379185
+
+rainbow-item-search 版本 hash 改取凍結檔
+
+CI GREEN, batch baseline 924c50949d45524745bec7e42c8f27cb5c586fc8, heads 113705e10117e3104fe9c36418e1303fe1379185, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-03aa3d89304d4a9c8ec84df67f16df80, 732s
+
+Tests approval: 
+SkipCi: False
+
 ## 2026-10-23 20:40:54 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #328 MERGED -> 924c50949d45524745bec7e42c8f27cb5c586fc8
 
 head ade11dda4f59df4908456b79b88e11036f0f82d5, --match-head-commit
