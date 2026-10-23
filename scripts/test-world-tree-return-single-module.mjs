@@ -2,7 +2,8 @@
 // A different ?v= string is a different module URL, so two copies run and their teleport locks block each other
 // ("另一個世界樹傳送正在進行（hub-return）" on every return). Static check over every dashboard source.
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
+import { readDashboardTestFile as readFileSync } from './lib/dashboard-asset-version-test.mjs';
 import { join } from 'node:path';
 import { dashboardModuleUrl, dashboardModuleScriptUrl } from './lib/dashboard-asset-version-test.mjs';
 

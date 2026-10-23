@@ -1,6 +1,6 @@
 // Source/API regression only: SQL, persistence and Native transport are in memory.
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readDashboardTestFile as readFile } from './lib/dashboard-asset-version-test.mjs';
 import { runInNewContext } from 'node:vm';
 import { randomUUID } from 'node:crypto';
 import { resolve, join } from 'node:path';

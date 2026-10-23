@@ -2,8 +2,7 @@
 // its retry button sits on the first screen, and full-window cinematics/overlays are untouched.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-import {dashboardAssetUrl} from './lib/dashboard-asset-version-test.mjs';
+import {dashboardAssetUrl, readDashboardTestFile as readFileSync} from './lib/dashboard-asset-version-test.mjs';
 const read = file => readFileSync(new URL(`../ops/ro-stack/dashboard/${file}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const rule = (css, selector) => {
   const at = css.indexOf(`${selector} {`); assert.notEqual(at, -1, `missing rule ${selector}`);

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {dashboardAssetUrl} from './lib/dashboard-asset-version-test.mjs';
-import {readFileSync} from 'node:fs';
+import {readDashboardTestFile as readFileSync} from './lib/dashboard-asset-version-test.mjs';
 import {execFileSync} from 'node:child_process';
 import {runInNewContext} from 'node:vm';
 import test from 'node:test';
