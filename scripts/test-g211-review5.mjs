@@ -331,7 +331,8 @@ test('A-F5: fallback suspends relay authority so ordinary API data can advance w
 
 test('A-F7: actual refresh renderer shows standby and enables start for an IDLE full after supply', async () => {
   const h = appFixture(); h.c.lastState.derived.supplyPhase = 'SUPPLY';
-  h.c.partial = project({ phase: 'IDLE' }, 7, h.c.lastState, true);
+  h.client.handle('full', full(1, { phase: 'IDLE' }));
+  h.c.partial = h.c.lastState;
   await vm.runInContext('refreshOnce(false, null, partial)', h.c);
   assert.equal(h.c.currentRunning, false); assert.equal(h.c.label, '待機中');
   assert.equal(h.c.nodes.get('#start').disabled, false); assert.equal(h.c.nodes.get('#stop').disabled, true);
