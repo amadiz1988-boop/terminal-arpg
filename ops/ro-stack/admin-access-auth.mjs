@@ -8,7 +8,6 @@
 // Host still routes the Admin surface (root redirect, UI link) but grants nothing.
 import { createPublicKey, verify as verifySignature } from 'node:crypto';
 
-export const ACCESS_JWT_HEADER = 'cf-access-jwt-assertion';
 export const ACCESS_EDGE = 'CLOUDFLARE_ACCESS_EDGE';
 export const LOCAL_ADMIN_TOKEN = 'LOCAL_ADMIN_TOKEN';
 const TEAM_DOMAIN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.cloudflareaccess\.com$/;
@@ -139,8 +138,8 @@ export function createCloudflareAccessVerifier({ env = process.env, fetchImpl, c
     verify: createAccessJwtVerifier({ issuer: config.issuer, audiences: config.audiences, keys, clock }) };
 }
 
-// resolve() runs once per request at the HTTP entry and only does work when the Access
-// assertion header is present; identity() is the synchronous answer every admin gate
+// resolve() runs once per request at the HTTP entry, only for a request that carries the Access
+// assertion header (the caller passes that header value); identity() is the synchronous answer every admin gate
 // reads. The answer is computed once per request and every gate reads that same value,
 // so one wrong-token request records exactly one failure against the local lockout.
 /** @param {{ verify?: ((token: string) => Promise<{ ok: boolean }>) | null,
@@ -156,9 +155,7 @@ export function createAdminAuth({ verify = null, localActor }) {
     return found;
   }
   return {
-    async resolve(request) {
-      const assertion = request?.headers?.[ACCESS_JWT_HEADER];
-      if (assertion === undefined) return null;
+    async resolve(request, assertion) {
       const result = verify ? await verify(String(assertion)) : { ok: false, reason: 'access_jwt_disabled' };
       const found = result.ok ? Object.freeze({ actorAdminId: ACCESS_EDGE, authMethod: ACCESS_EDGE }) : null;
       resolved.set(request, found);

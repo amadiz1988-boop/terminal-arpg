@@ -9599,14 +9599,6 @@ function isAdminSurfaceHost(request) {
     .toLowerCase();
   return adminSurfaceHosts.has(host);
 }
-// The Admin pages are gated on the path serveFile actually reads, not on the URL spelling:
-// NTFS ignores case, so /ADMIN/ reached dashboard/admin while only /admin/ was gated.
-// path.relative compares the way the file system resolves (case-insensitive on Windows).
-const adminPagesRoot = join(webRoot, 'admin');
-function insideAdminPages(target) {
-  const rel = relative(adminPagesRoot, target);
-  return !rel.startsWith('..') && !isAbsolute(rel);
-}
 async function serveFile(pathname, response, request) {
   const isPublic = pathname.startsWith('/ro/');
   // Admin host root must redirect to the Server Ops document at its REAL url so
@@ -9625,7 +9617,10 @@ async function serveFile(pathname, response, request) {
         : pathname.slice(1),
     target = productionItemDropFile(root, pathname) ?? safeTarget(base, requested);
   if (!target) return false;
-  if (insideAdminPages(target) && !adminActorFromRequest(request)) return false;
+  // Gate the file readFile opens, not the URL spelling: NTFS ignores case (/ADMIN/) and also opens the
+  // folder through its stream name (/admin::$INDEX_ALLOCATION/), so ':' ends the folder name as well.
+  const underWebRoot = target.startsWith(webRoot) ? target.slice(webRoot.length) : '';
+  if (/^[\\/]admin[\\/:]/i.test(underWebRoot) && !adminActorFromRequest(request)) return false;
   try {
     // Theme films are streamed in byte ranges; iOS Safari requires 206 for video.
     if (extname(target).toLowerCase() === '.mp4') return await serveMediaRange(target, response, request);
@@ -10193,7 +10188,9 @@ async function handleDashboardRequest(request, response) {
       `http://${request.headers.host ?? 'localhost'}`,
     );
     requestMetricUrl = url;
-    await adminAuth.resolve(request);
+    // Only a request carrying a Cloudflare Access assertion pays for verifying it.
+    const accessAssertion = request.headers['cf-access-jwt-assertion'];
+    if (accessAssertion !== undefined) await adminAuth.resolve(request, accessAssertion);
     if (petRouteDisabled(url.pathname)) return json(response, 403, petsDisabledBody);
     if (await discordRouteHandler(url, request, response)) return;
     if (await googleRouteHandler(url, request, response)) return;

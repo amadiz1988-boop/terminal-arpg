@@ -227,16 +227,15 @@ describe('createAdminAuth: one answer per request', () => {
     const auth = createAdminAuth({ verify: async (t: string) => ({ ok: t === 'good' }), localActor: () => 'operator' });
     const good = { headers: { 'cf-access-jwt-assertion': 'good' } };
     const bad = { headers: { 'cf-access-jwt-assertion': 'bad' } };
-    expect(await auth.resolve(good)).toEqual({ actorAdminId: ACCESS_EDGE, authMethod: ACCESS_EDGE });
+    expect(await auth.resolve(good, 'good')).toEqual({ actorAdminId: ACCESS_EDGE, authMethod: ACCESS_EDGE });
     expect(auth.identity(good)?.authMethod).toBe(ACCESS_EDGE);
-    expect(await auth.resolve(bad)).toBe(null);
+    expect(await auth.resolve(bad, 'bad')).toBe(null);
     expect(auth.identity(bad)).toBe(null);
-    expect(await auth.resolve({ headers: {} })).toBe(null);
   });
   it('without a verifier (Access settings missing) the assertion is refused', async () => {
     const auth = createAdminAuth({ verify: null, localActor: () => null });
     const request = { headers: { 'cf-access-jwt-assertion': 'anything' } };
-    expect(await auth.resolve(request)).toBe(null);
+    expect(await auth.resolve(request, 'anything')).toBe(null);
     expect(auth.identity(request)).toBe(null);
   });
 });
