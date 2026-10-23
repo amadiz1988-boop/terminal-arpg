@@ -17,6 +17,9 @@ function scenario(agentMode) {
     assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit, // the real guard API (transparent outside an HTTP scope)
     farmOperations: createFarmOperationLifecycle(),
     teleportStepCommandId,
+    grindTargetCommits: new Map(),
+    normalizeGrindTarget: runInNewContext('(' + source.slice(source.indexOf('function normalizeGrindTarget('), source.indexOf('\nasync function readCharacterSavePoint(')) + ')', {FARM_MAP_SOURCE:{PLAYER_OVERRIDE:'PLAYER_OVERRIDE'}}),
+    readFile: async () => { throw Object.assign(new Error('fixture target absent'), {code:'ENOENT'}); },
     farmSelectionActivation: async () => ({ commandId: 'same-map-command' }),
     queueArrivedFarmActivation: async () => { calls.push('start_farm'); return { commandId: 'same-map-command' }; },
     playerWorldMapProjection: { farmRows: new Map([['pay_fild04', {
@@ -61,7 +64,7 @@ const started = await idle.run();
 assert.equal(started.reason, 'WORLD_MAP_FARM_START_QUEUED');
 assert.equal(started.cost, 0);
 assert.equal(started.cooldownSeconds, 0);
-assert.deepEqual(idle.calls, ['persist_intent', 'write_target', 'start_farm']);
+assert.deepEqual(idle.calls, ['write_target', 'persist_intent', 'start_farm']); // commit must precede the marker/Native wake
 // W1 hotfix v2: the start_farm result comes back through the command push; the Web keeps no in-memory relocation
 
 const sameMapPolicy = worldMapTeleportDecision({

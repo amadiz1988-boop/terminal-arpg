@@ -12,12 +12,6 @@ import {
 
 const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const config = { host: '127.0.0.1', port: 1, user: 'fixture', password: 'fixture', database: 'test_g271' };
-function body(name) {
-  const start = source.indexOf(`async function ${name}(`);
-  assert.ok(start >= 0);
-  return source.slice(start, source.indexOf('\n}', start) + 2);
-}
-
 test('baseline timer dies on an unhandled full-pool rejection', () => {
   const result = spawnSync(process.execPath, ['--unhandled-rejections=throw', '-e',
     "setInterval(() => { void Promise.reject(new Error('Queue limit reached.')); }, 5);"], { timeout: 3000, encoding: 'utf8', windowsHide: true });
@@ -128,46 +122,26 @@ test('lease release, read retry and single-attempt mutation on actual queryText'
   } finally { await db.close(); }
 });
 
-test('all startup intervals use non-overlap catches, including failed initial restore', async () => {
-  const timers = [];
-  const logs = [];
-  let failDiscovery = true;
-  const registered = [];
+test('startup leaves reconciliation to Native and performs zero background reads or timers', () => {
+  assert.equal((source.match(/\bsetInterval\(/g) ?? []).length, 1);
+  assert.ok(!/setTimeout\(\s*async/.test(source));
+  const forbidden = () => assert.fail('startup must not schedule reconciliation or query world state');
+  let listens = 0, messages = 0;
   const context = {
-    console: { log() {}, warn() {}, error: (message) => logs.push(message) },
-    port: 18771, host: '127.0.0.1', isolatedTestMode: false, isolatedLatencyTrace: false,
-    dashboardServer: { listen(port, host, ready) { ready(); } },
-    startBackgroundInterval(operation, ms, event) { timers.push({ operation: nonOverlappingTask(operation, event), ms }); registered.push(event); },
-    nonOverlappingTask,
-    reconcilePersistedRelocations: async () => {}, reconcileRelocations: async () => {},
-    reconcileNoviceOnboarding: async () => {}, reconcileDirectAutoFarm: async () => {},
-    reconcileDeferredFarmRestores: async () => { throw new Error('Queue limit reached.'); },
-    reconcileAutomationWorkers: async () => { failDiscovery = false; },
-    restoreAutomationWorkers: async () => { throw new Error('Queue limit reached.'); },
+    console: {log() { messages++; }}, port:18771, host:'127.0.0.1',
+    dashboardServer: {listen(port, host, ready) {
+      assert.equal(port,18771); assert.equal(host,'127.0.0.1'); listens++; ready();
+    }},
+    sql:forbidden, setInterval:forbidden, setTimeout:forbidden,
+    startBackgroundInterval:forbidden, nonOverlappingTask:forbidden,
+    reconcilePersistedRelocations:forbidden, reconcileRelocations:forbidden,
+    reconcileNoviceOnboarding:forbidden, reconcileDirectAutoFarm:forbidden,
+    reconcileDeferredFarmRestores:forbidden, reconcileAutomationWorkers:forbidden,
+    restoreAutomationWorkers:forbidden,
   };
-  const original = console.error;
-  console.error = (message) => logs.push(message);
-  try {
-    runInNewContext(source.slice(source.indexOf('dashboardServer.listen(port, host,')), context);
-    await delay(0);
-    assert.equal(timers.length, 5);
-    assert.ok(registered.includes('DEFERRED_FARM_RESTORE_FAILED'));
-    await timers.find((entry) => entry.ms === 5000).operation();
-    await timers.find((entry) => entry.ms === 30000).operation();
-    assert.equal(failDiscovery, false);
-    assert.match(logs.join('\n'), /AUTOMATION_RESTORE_FAILED/);
-    assert.match(logs.join('\n'), /DEFERRED_FARM_RESTORE_FAILED/);
-    // Only remaining raw interval is synchronous in-memory presence cleanup.
-    assert.equal((source.match(/\bsetInterval\(/g) ?? []).length, 1);
-    assert.match(source, /startBackgroundInterval\(consumeQuestRuntimeCallbacks/);
-    assert.ok(!/setTimeout\(\s*async/.test(source));
-  } finally { console.error = original; }
-});
-
-test('actual deferred restore propagates pool error to its guarded caller', async () => {
-  const restore = runInNewContext(`(${body('reconcileDeferredFarmRestores')})`, {
-    isolatedTestMode: false, sql: async () => { throw new Error('Queue limit reached.'); },
-    agentStateSchemaUnavailable: () => false,
-  });
-  await assert.rejects(restore(), /Queue limit reached/);
+  const start = source.indexOf('dashboardServer.listen(port, host,');
+  assert.ok(start > 0);
+  runInNewContext(source.slice(start), context);
+  assert.equal(listens,1); assert.equal(messages,1);
+  assert.doesNotMatch(source, /(?:async )?function reconcile(?:Relocations|DeferredFarmRestores|DirectAutoFarm)\(/);
 });

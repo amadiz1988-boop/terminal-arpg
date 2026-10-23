@@ -1,4 +1,4 @@
-// Isolated coordinator regression; mock authority is not Production acceptance.
+// Isolated admission regression. Native owns remote arrival; no Web coordinator is reconstructed.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
@@ -8,6 +8,8 @@ import { defaultCanonicalConfig, defaultConfigRow } from '../ops/ro-stack/dashbo
 import { resolveFarmExecutionProfile } from '../ops/ro-stack/dashboard/farm-execution-profile.mjs';
 import { nativeSupplyPolicy } from '../ops/ro-stack/persistent-agent/native-supply-policy.mjs';
 import { configWriteAdmission, m1ConfigExecutionCapabilities } from '../ops/ro-stack/dashboard/config-capabilities.mjs';
+import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
+import { teleportStepCommandId } from '../ops/ro-stack/persistent-agent/teleport-request-dedupe.mjs';
 
 const source = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
 const browser = await readFile(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
@@ -16,11 +18,13 @@ function between(start, end) {
   assert.ok(a >= 0 && b > a, `source boundary: ${start}`);
   return source.slice(a, b);
 }
-const selectSource = between('async function queuePlayerWorldMapTeleport(', 'async function queueServerAgentRelocation(');
-const activationSource = between('async function farmSelectionActivation(', 'async function queuePlayerWorldMapTeleport(');
-const reconcileSource = between('async function reconcileRelocations(', 'const relocationRequests =');
+const selectSource = between('async function queuePlayerWorldMapTeleport(', '\nasync function adoptWorldMapFarmTarget(');
+const activationSource = between('async function farmSelectionActivation(', 'async function ensureIdleFarmSupplyPolicy(');
+const commitSource = between('async function adoptWorldMapFarmTarget(', '\n// ---------------------------------------------------------------------------');
+const refusalSource = between('function worldMapSelectionRefusal(', '\n// W2 fix17');
 const stopSource = between('async function queueCanaryAutomation(', 'function parseNoviceCommandRow(');
-const clearSource = between('async function clearPersistedRelocation(', 'const persistedRelocationRecoveryRunning =');
+const clearSource = between('async function clearPersistedRelocation(', 'async function farmSelectionActivation(');
+assert.doesNotMatch(source, /async function (?:reconcileRelocations|queueServerAgentRelocation)\(/);
 const account = { accountId: 1, characterId: 2 };
 export function scenario() {
   const calls = [], pendingRelocations = new Map();
@@ -30,6 +34,10 @@ export function scenario() {
   let serial = 0;
   const context = {
     console, pendingRelocations, relocationRequests: new Set(), farmOperations,
+    assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit, teleportStepCommandId,
+    grindTargetCommits: new Map(),
+    readFile: async () => { throw Object.assign(new Error('memory-only absence'), {code: 'ENOENT'}); },
+    normalizeGrindTarget: runInNewContext('(' + between('function normalizeGrindTarget(', '\nasync function readCharacterSavePoint(') + ')', {FARM_MAP_SOURCE: {PLAYER_OVERRIDE: 'PLAYER_OVERRIDE'}}),
     deferredFarmResume: new Map(), randomUUID: () => `activation-${++serial}`,
     commandIdPattern: /^activation-\d+$/,
     buildCanonicalFarmRules: async (_account, rules) => ({ ...rules, combatProfile: 'MELEE_DAMAGE' }),
@@ -38,7 +46,7 @@ export function scenario() {
       actions: { stopFarm: observation.mode !== 'PERSISTENT_IDLE' }, actionBlockers: { stopFarm: 'nothing_to_stop' } }),
     waitForResetCommand: async () => ({ status: 'CONFIRMED' }),
     SERVER_AGENT_OWNER: 'SERVER_AGENT', W1_ACTION, buildW1CommandPayload,
-    nativeSupplyPolicyCommandEnabled: true,
+    nativeSupplyPolicyCommandEnabled: false, // supply admission is exercised by test-g112-supply-hub
     HttpError: class extends Error { constructor(status, message) { super(message); this.status = status; } },
     playerWorldMapProjection: { farmRows: new Map([['pay_fild04', {
       kind: 'farm', farmSelectionAvailable: true, name: 'Field', landing: { x: 10, y: 10 },
@@ -74,49 +82,29 @@ export function scenario() {
     coordinatorDeadlineMsForRouteSteps: () => 60000,
     readGrindTarget: async () => ({ mapId: observation.map }),
   };
-  const api = runInNewContext(`${clearSource}\n${activationSource}\n${selectSource}\n${reconcileSource}\n${stopSource}\n({ select: queuePlayerWorldMapTeleport, reconcile: reconcileRelocations, stop: queueCanaryAutomation })`, context);
+  const api = runInNewContext(`${clearSource}\n${activationSource}\n${refusalSource}\n${selectSource}\n${commitSource}\n${stopSource}\n({ select: queuePlayerWorldMapTeleport, stop: queueCanaryAutomation })`, context);
   return { calls, pendingRelocations, observation, api, context, farmOperations, durable: () => durable,
     select: () => api.select(account, { liveStatus: { fresh: true, map: observation.map }, agentMode: observation.mode, revision: observation.revision }, 'pay_fild04') };
 }
 
+// Importers get the fixture without running unrelated classification assertions.
+if (process.argv[1] && new URL(import.meta.url).pathname.endsWith('/' + process.argv[1].replaceAll('\\', '/').split('/').at(-1))) {
 const normal = scenario();
 await normal.select();
 assert.deepEqual(normal.calls.map(x => x.action), ['world_map_teleport']);
-assert.equal(normal.pendingRelocations.get(2).stage, 'WAIT_WORLD_MAP_ARRIVAL');
-await normal.api.reconcile();
-assert.equal(normal.calls.length, 1, 'no start before authoritative arrival');
-Object.assign(normal.observation, { map: 'pay_fild04', revision: 8 });
-await normal.api.reconcile();
-assert.deepEqual(normal.calls.map(x => x.action), ['world_map_teleport', 'start_farm']);
-assert.equal(normal.pendingRelocations.get(2).stage, 'WAIT_FARM');
+assert.equal(normal.pendingRelocations.size, 0, 'Native owns arrival; no Web arrival record');
+assert.equal(normal.calls[0].payload.farmRules.targetMap, 'pay_fild04');
+assert.equal(normal.calls[0].payload.farmRules.combatProfile, 'MELEE_DAMAGE');
+assert.equal(normal.api.reconcile, undefined, 'no fixture may reconstruct the retired arrival loop');
 assert.ok(normal.calls.every(x => !('parentId' in x) && !('parentIntentId' in (x.payload ?? {}))));
-await normal.api.reconcile();
-assert.equal(normal.calls.length, 2, 'ordinary repeated poll does not duplicate start');
-normal.observation.mode = 'AUTO_FARM';
-await normal.api.reconcile();
-assert.equal(normal.pendingRelocations.size, 0);
-assert.equal(normal.durable(), null);
-
-// Nearest source state: an existing navigation pending arrival and a legal
-// NAVIGATING Stop admission. Native responses are mocked, not live evidence.
-const stopped = scenario();
-await stopped.select();
-stopped.observation.mode = 'NAVIGATING';
-await stopped.api.stop(account, { actions: { stopFarm: true }, actionBlockers: {},
-  agentMode: 'NAVIGATING', revision: 8 }, { action: 'stop' });
-assert.equal(stopped.durable().cancelled, true, 'durable cancellation replaces pending intent');
-assert.equal(stopped.pendingRelocations.size, 0, 'memory intent cancelled');
-Object.assign(stopped.observation, { map: 'pay_fild04', mode: 'PERSISTENT_IDLE', revision: 9 });
-await stopped.api.reconcile();
-assert.deepEqual(stopped.calls.map(x => x.action), ['world_map_teleport', 'stop_farm'],
-  'late authoritative arrival cannot emit a start after Stop');
 
 const worldMapBrowser = browser.slice(browser.indexOf('async function selectWorldMap(mapId)'), browser.indexOf('async function selectWorldMap(mapId)') + 15000);
 assert.match(worldMapBrowser, /api\('\/api\/grind-target'/);
-assert.match(worldMapBrowser, /JSON\.stringify\(\{ mapId \}\)/);
+assert.match(worldMapBrowser, /JSON\.stringify\(\{mapId, requestId: commandId, commandId\}\)/);
+assert.match(worldMapBrowser, /waitForWorldMapAuthority\(state => state\.player\?\.currentMap === mapId && state\.player\?\.phase === 'AUTO_FARM'/);
 assert.match(browser, /\$\('#stop'\)\.onclick = \(\) => act\('stop'\)/);
-assert.match(stopSource, /clearPersistedRelocation\(account\)/);
-assert.match(stopSource, /pendingRelocations.delete\(charId\)/);
+assert.match(stopSource, /farmOperations\.cancel\(charId/);
+assert.match(stopSource, /cancelled: true, characterId: charId/);
 
 const config = defaultCanonicalConfig();
 const row = defaultConfigRow('itemUse');
@@ -143,6 +131,6 @@ assert.equal(policy.sellEnabled, true);
 assert.equal(policy.buyEnabled, config.supply.services.buy.enabled);
 
 console.log(JSON.stringify({ regression: 'PASS', authority: 'SOURCE_VM_MOCK_ONLY',
-  coordinator: 'TRAVEL_THEN_SEPARATE_START_FARM', travelCommands: 1, startCommands: 1,
-  repeatedPollExtraStart: 0, stopMemoryCancellation: 'PASS',
-  postStopStartCommands: 0, settingsProjection: 'PASS', liveAcceptance: 'NOT_RUN' }, null, 2));
+  coordinator: 'RETIRED_NATIVE_OWNS_ARRIVAL', travelCommands: 1, webArrivalStartCommands: 0,
+  settingsProjection: 'PASS', liveAcceptance: 'NOT_RUN' }, null, 2));
+}
