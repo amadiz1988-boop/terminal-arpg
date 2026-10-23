@@ -2,7 +2,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {randomUUID} from 'node:crypto';
 import {clientDeclaration, createHeadlessClient} from './headless-client.mjs';
-import {testPlayerIdentity} from '../../../test-player-login.mjs';
+import {testPlayerIdentity} from '../../../account-is-test-login.mjs';
 import {settledTravelRow} from '../../../dashboard/manual-travel-settled.mjs';
 
 const dashboard = new URL('../../../dashboard/', import.meta.url);

@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url';
 import {mutationResult} from './lib/g211-tt/mutation-results.mjs';
 
 const root = new URL('../', import.meta.url);
-const gate = 'ops/ro-stack/test-player-login.mjs';
+const gate = 'ops/ro-stack/account-is-test-login.mjs';
 const client = 'ops/ro-stack/tests/player-tooling/lib/game-client.mjs';
 const specs = [
   {id: 'test-flag', file: gate, from: 'value?.isTest === true &&', to: 'true &&', expect: 'server test login refuses before password/session work'},

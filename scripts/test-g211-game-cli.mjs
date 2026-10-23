@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import {Readable, Writable} from 'node:stream';
 import {runGameCli} from '../ops/ro-stack/tests/player-tooling/game-cli.mjs';
-import {loginTestPlayer} from '../ops/ro-stack/test-player-login.mjs';
+import {loginTestPlayer} from '../ops/ro-stack/account-is-test-login.mjs';
 import {createWebAuthSession} from '../ops/ro-stack/web-auth-session.mjs';
 import {GameClient} from '../ops/ro-stack/tests/player-tooling/lib/game-client.mjs';
 
