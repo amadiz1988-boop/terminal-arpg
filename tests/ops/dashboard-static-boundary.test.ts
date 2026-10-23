@@ -199,7 +199,7 @@ describe('dashboard static publication boundary', () => {
       '/x/..//admin/server-ops.js', ...(process.platform === 'win32' ? ['/ADMIN/server-ops.js'] : [])];
     for (const path of aliases) {
       for (const method of ['GET', 'HEAD']) {
-        for (const extra of [{}, {'if-none-match': '*'}]) {
+        for (const extra of [{}, {'if-none-match': '*'}] as Array<Record<string, string>>) {
           const result = await call(path, method, true, extra);
           expect([result.status, result.headers['cache-control'], result.headers.etag], path)
             .toEqual([200, 'no-store', undefined]);
