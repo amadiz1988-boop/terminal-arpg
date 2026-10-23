@@ -8,8 +8,22 @@ const MAX_BYTES = 64 * 1024 * 1024;
 const DIRECT = new Set(('char inventory cart_inventory memo skill hotkey char_reg_num char_reg_str global_reg_value sc_data bonus_script quest achievement skillcooldown mercenary_owner mercenary homunculus elemental friends character_meta web_character_grants web_quest_runtime web_quest_commit').split(' '));
 const PA = new Set(('persistent_agent_state persistent_agent_save_ledger persistent_agent_command persistent_agent_combat_event persistent_agent_live_character persistent_agent_live_dialog persistent_agent_live_entity persistent_agent_live_gacha persistent_agent_live_inventory persistent_agent_live_quest persistent_agent_live_quest_sequence persistent_agent_live_refine persistent_agent_live_shop persistent_agent_live_skill persistent_agent_live_status persistent_agent_quest_checkpoint persistent_agent_rollout_allowlist persistent_agent_rollout_event persistent_agent_resident persistent_life_event persistent_life_session').split(' '));
 const ACCOUNT = new Set(('storage acc_reg_num acc_reg_str global_acc_reg_num global_acc_reg_str').split(' '));
-const INDIRECT = new Set(['pet', 'mail', 'mail_attachments', 'skill_homunculus', 'skillcooldown_homunculus', 'skillcooldown_mercenary']);
-const EXCLUDED = new Set(('guild guild_member guild_expulsion guild_storage_log buyingstores vendings party_bookings character_meta_audit web_admin_quarantine_recovery_events web_voice_messages').split(' '));
+const INDIRECT = new Set(['pet', 'mail', 'mail_attachments', 'g8l_mail', 'g8l_mail_attachment', 'skill_homunculus', 'skillcooldown_homunculus', 'skillcooldown_mercenary']);
+// Explicit schema registration (rAthena main/upgrades + project reference/015 DDL).
+// Excluded: shared ownership, authentication, administration or append-only evidence; never restore.
+const EXCLUDED = new Set(('guild guild_member guild_expulsion guild_storage_log buyingstores buyingstore_items vendings vending_items party party_bookings character_meta_audit web_admin_quarantine_recovery_events web_voice_messages auction guild_storage vip_storage login user_configs merchant_configs char_configs charlog interlog feedinglog mvplog picklog zenylog persistent_agent_live_storage persistent_agent_gacha_week account_external_identity web_accounts web_account_activity web_account_flags web_account_roles web_admin_sessions web_automation web_oauth_state web_preferences web_rate_limit_locks web_registration_events web_sessions web_support_session_events web_support_session_action_events g8l_auction_listing g8l_auction_order g8l_auction_order_fill g8l_auction_item_hold g8l_ledger g8l_boundary_intent web_auction_player web_auction_watch web_auction_text_request').split(' '));
+// Global world/service definitions, not character state. No prefix/wildcard exemptions.
+const GLOBAL = new Set(('barter db_roulette clan clan_alliance guild_alliance guild_castle guild_position guild_skill guild_emblems mapreg market sales ipbanlist item_cash_db item_cash_db2 item_db item_db2 item_db_re item_db2_re mob_db mob_db2 mob_db_re mob_db2_re persistent_agent_rollout_policy persistent_agent_service_config persistent_agent_system_message').split(' '));
+const CHAR_COLUMNS = {
+  char: ['char_id', 'char_num'], login: ['character_slots'], charlog: ['char_num', 'char_msg'],
+  character_meta: ['char_id', 'character_origin', 'character_role'],
+  party: ['leader_char'], party_bookings: ['char_id', 'char_name'],
+  g8l_mail: ['dest_char_id'], g8l_auction_listing: ['seller_char_id', 'buyer_char_id'],
+  g8l_auction_order: ['buyer_char_id'], g8l_auction_order_fill: ['seller_char_id'],
+  web_sessions: ['effective_char_id'], web_support_session_events: ['effective_char_id'],
+  web_support_session_action_events: ['effective_char_id'],
+};
+const EXCLUDED_CHAR = new Set(('guild guild_member guild_expulsion guild_storage_log buyingstores vendings merchant_configs char_configs character_meta_audit web_admin_quarantine_recovery_events web_voice_messages g8l_boundary_intent web_auction_player web_auction_watch web_auction_text_request').split(' '));
 const RELATIONS = ['party_id', 'guild_id', 'clan_id', 'partner_id', 'father', 'mother', 'child'];
 const fail = code => { throw new Error(code); };
 const enc = value => Buffer.from(String(value)).toString('hex').toUpperCase();
@@ -38,8 +52,9 @@ function checkCatalog(catalog, includeAccount = false) {
   for (const t of catalog.tables) {
     ident(t.name);
     for (const c of t.columns) ident(c.name);
-    if (t.columns.some(c => ['char_id', 'character_id'].includes(c.name)) &&
-      !direct(t) && !EXCLUDED.has(t.name) && !INDIRECT.has(t.name)) fail('UNKNOWN_SCOPE');
+    if (!DIRECT.has(t.name) && !PA.has(t.name) && !ACCOUNT.has(t.name) && !INDIRECT.has(t.name) && !EXCLUDED.has(t.name) && !GLOBAL.has(t.name)) fail('UNKNOWN_SCOPE');
+    const declared = CHAR_COLUMNS[t.name] ?? (direct(t) || t.name === 'pet' || EXCLUDED_CHAR.has(t.name) ? ['char_id'] : []);
+    if (t.columns.some(c => /char/i.test(c.name) && !declared.includes(c.name))) fail('UNKNOWN_SCOPE');
     if (!(direct(t) || INDIRECT.has(t.name) || (includeAccount && ACCOUNT.has(t.name)))) continue;
     if (t.engine !== 'InnoDB') fail('TRANSACTIONAL_ENGINE_REQUIRED');
     if (t.columns.some(c => /GENERATED/i.test(c.extra))) fail('SCHEMA_GENERATED');
@@ -99,6 +114,8 @@ export function scopes(catalog, data, charId, accountId, includeAccount = false)
   if (data.skillcooldown_mercenary) plan.skillcooldown_mercenary = [{ mer_id: ids('mercenary', 'mer_id') }];
   if (data.mail) plan.mail = [{ dest_id: [cid] }];
   if (data.mail_attachments) plan.mail_attachments = [{ id: (data.mail ?? []).filter(r => r.dest_id === cid).map(r => r.id) }];
+  if (data.g8l_mail) plan.g8l_mail = [{ dest_char_id: [cid] }];
+  if (data.g8l_mail_attachment) plan.g8l_mail_attachment = [{ mail_id: (data.g8l_mail ?? []).filter(r => r.dest_char_id === cid).map(r => r.mail_id) }];
   for (const [name, conditions] of Object.entries(plan)) for (const r of (data[name] ?? []).filter(r => selected(r, conditions)))
     if ('account_id' in r && r.account_id !== aid && !(name === 'pet' && r.account_id === enc(0))) fail('SCOPE_ACCOUNT');
   return plan;
@@ -255,11 +272,11 @@ export function mysqlAdapter(connection) {
     },
     async readScope(catalog, charId, accountId, includeAccount) {
       const plan = basePlan(catalog, charId, accountId, includeAccount);
-      for (const [name, key] of [['pet', 'char_id'], ['mail', 'dest_id']])
+      for (const [name, key] of [['pet', 'char_id'], ['mail', 'dest_id'], ['g8l_mail', 'dest_char_id']])
         if (catalog.tables.some(t => t.name === name)) plan[name] = [{ [key]: [enc(charId)] }];
       const data = await adapter.scan(catalog, plan, true);
       const children = {};
-      for (const [name, parent, key] of [['skill_homunculus', 'homunculus', 'homun_id'], ['skillcooldown_homunculus', 'homunculus', 'homun_id'], ['skillcooldown_mercenary', 'mercenary', 'mer_id'], ['mail_attachments', 'mail', 'id']])
+      for (const [name, parent, key] of [['skill_homunculus', 'homunculus', 'homun_id'], ['skillcooldown_homunculus', 'homunculus', 'homun_id'], ['skillcooldown_mercenary', 'mercenary', 'mer_id'], ['mail_attachments', 'mail', 'id'], ['g8l_mail_attachment', 'g8l_mail', 'mail_id']])
         if (catalog.tables.some(t => t.name === name)) children[name] = [{ [key]: (data[parent] ?? []).map(r => r[key]) }];
       Object.assign(data, await adapter.scan(catalog, children, true));
       validateRows(catalog, data);
