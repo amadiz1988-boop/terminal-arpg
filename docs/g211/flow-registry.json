@@ -1,7 +1,7 @@
 {
  "version": 1,
  "mergeRule": "合併時順手登記：任何新增路由、前端 fetch／EventSource／計時器、SSE 事件、relay／Native frame、UDP 的 PR，須在同一個 PR 於 entries 加一列（flow 填 F### 或 P-xxx 或 UI）；未合併的 W2、C1、E3、#254、#256 合併 main 後依此補登。UNTRIAGED 只減不增（上限在 scripts/check-flow-registry.mjs 的 LIMITS）。",
- "native": {"ref":"origin/main","sha":"8f498e928f61a6eee6c47667ec8517a71be51484"},
+ "native": {"ref":"origin/main","sha":"8b99ab8c2705d76218b739de46a81b8c58835ea1"},
  "rules": {
   "networkPrimitives": ["fetch","sendBeacon","EventSourceImpl","StateEventSource","EventSource","WebSocket","XMLHttpRequest"],
   "wrappers": ["api","request","post","stateFetch","serviceRequest","requestJson","requestResponseJson","readJson","readResponseJson","readClassicAsset","sendClassicTelemetry"],
@@ -1108,7 +1108,6 @@
   {"kind":"native-frame","file":"native:src/char/char.cpp","key":"notify_result:if(committed_command)pa_wake::notify_result(cid);","flow":"F145"},
   {"kind":"native-frame","file":"native:src/char/char.cpp","key":"notify_result:if(!closed.empty())pa_wake::notify_result(cid);","flow":"F145"},
   {"kind":"native-frame","file":"native:src/char/char.cpp","key":"notify_result:pa_wake::notify_result(cid);","flow":"F145"},
-  {"kind":"native-frame","file":"native:src/map/persistent_agent_gacha_draw.inc","key":"notify_result:pa_wake::notify_result(cid);","n":2,"flow":"F145"},
   {"kind":"native-frame","file":"native:src/map/persistent_agent_notify_tcp.hpp","key":"line:PONG","flow":"F002"},
   {"kind":"native-frame","file":"native:src/map/persistent_agent_notify_tcp.hpp","key":"line:REJECT","flow":"F002"},
   {"kind":"native-frame","file":"native:src/map/persistent_agent_notify_tcp.hpp","key":"line:TAKEN","flow":"F002"},
@@ -1123,8 +1122,8 @@
   {"kind":"native-frame","file":"native:src/map/persistent_agent_notify.hpp","key":"frame:delta","flow":"F002"},
   {"kind":"native-frame","file":"native:src/map/persistent_agent_notify.hpp","key":"frame:full","flow":"F002"},
   {"kind":"native-frame","file":"native:src/map/persistent_agent_notify.hpp","key":"frame:gone","flow":"F002"},
-  {"kind":"native-frame","file":"native:src/map/persistent_agent.cpp","key":"notify_result:} else pa_wake::notify_result(command.char_id);","flow":"F135"},
-  {"kind":"native-frame","file":"native:src/map/persistent_agent.cpp","key":"notify_result:pa_wake::notify_result(runtime.record.char_id); // m8: the service lists are exported now","flow":"F135"},
+  {"kind":"native-frame","file":"native:src/map/persistent_agent_part_commands_lifecycle_service.inc","key":"notify_result:pa_wake::notify_result(command.char_id);","flow":"F135"},
+  {"kind":"native-frame","file":"native:src/map/persistent_agent_part_service_auction_tick.inc","key":"notify_result:pa_wake::notify_result(runtime.record.char_id); // m8: the service lists are exported now","flow":"F135"},
   {"kind":"udp","file":"native:src/common/pa_result_wake.hpp","key":"PA_RESULT_V1","flow":"F135"},
   {"kind":"udp","file":"native:src/common/pa_result_wake.hpp","key":"PA_RESULT_V2","flow":"F135"},
   {"kind":"udp","file":"native:src/map/persistent_agent_wake.hpp","key":"PA_WAKE_V1","flow":"F132"},
