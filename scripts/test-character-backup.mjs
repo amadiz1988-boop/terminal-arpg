@@ -159,6 +159,15 @@ test('review indirect DELETE uses current companion IDs, not saved IDs', async (
   assert.deepEqual(f.all('skill_homunculus'), [{ homun_id: '10', id: '1', lv: '2' }, { homun_id: '8', id: '1', lv: '1' }]);
 }));
 
+test('auction seller and buyer escrow changes are evidence, never silently ignored', async () => setup(async f => {
+  f.add('g8l_auction_listing', [{ listing_id: '1', seller_char_id: '101', buyer_char_id: '102', unique_id: '0', amount: '1' }], ['listing_id']);
+  index(f, 'g8l_auction_listing', 'seller_char_id'); index(f, 'g8l_auction_listing', 'buyer_char_id');
+  const result = await runCharacterBackup({ ...f.options, action: 'backup' });
+  f.sql.exec("UPDATE g8l_auction_listing SET amount='2'");
+  await assert.rejects(runCharacterBackup({ ...f.options, action: 'restore', expectedSha256: result.sha256, preimage: join(f.dir, 'preimage.json') }), /VALUE_BOUNDARY_CHANGED/);
+  assert.equal(f.queries.some(q => q.sql.startsWith('DELETE')), false);
+}));
+
 // Per-test cleanup, no runtime or network database.
 async function setup(fn) {
   const dir = await mkdtemp(join(tmpdir(), 'character-backup-'));
