@@ -93,7 +93,7 @@ for (const [name, change, error] of [
   ['social relation drift', x => { x.db.data.char[0].party_id = hex(7); }, /RELATION/],
   ['schema drift', x => { x.db.catalog.tables[0].columns.push({ name: 'new', type: 'int', extra: '' }); }, /SCHEMA/],
   ['unique neighbor collision', x => { x.db.data.inventory[0].id = hex(2); }, /UNIQUE/],
-]) test(`fail closed: ${name}`, async () => setup(async x => {
+]) test(`fail closed: ${String(name)}`, async () => setup(async x => {
   change(x);
   await assert.rejects(runCharacterBackup(x.restore), error);
   assert.equal(x.db.writes, 0);
