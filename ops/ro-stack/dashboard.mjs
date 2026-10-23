@@ -141,6 +141,7 @@ import { CommitType } from './quest-runtime/contracts.mjs';
 import { JOB_MAPPING_SOURCE, resolveJobName } from './job-name-resolver.mjs';
 import { createLoginFailureGate, adminTokenGate } from './web-auth-throttle.mjs';
 import { createWebAuthSession } from './web-auth-session.mjs';
+import { loginTestPlayer } from './account-is-test-login.mjs';
 import { createSerializedAccountGate } from './account-admission.mjs';
 import { httpErrorStatus } from './http-error-status.mjs';
 import { buildEdenCourseAQuestJournal } from './persistent-agent/quest-journal-contract.mjs';
@@ -10277,14 +10278,17 @@ async function handleDashboardRequest(request, response) {
     if (url.pathname === '/api/account' && request.method === 'POST') {
       const body = await requestBody(request),
         username = String(body.username ?? '').trim(),
-        outcome = await webAuthSession.attemptLogin(request, username, () => serializedLoginOrRegister(
+        login = () => serializedLoginOrRegister(
           username,
           String(body.password ?? ''),
           body.sex,
           clientAddress(request),
           developerRegistrationAllowed(request),
           typeof body.passwordConfirm === 'string' ? body.passwordConfirm : undefined,
-        ));
+        ),
+        outcome = await webAuthSession.attemptLogin(request, username, () => body.testOnly === true
+          ? loginTestPlayer({sql, escapeSql}, username, login)
+          : login());
       if (outcome.limited)
         return json(
           response,
@@ -10296,7 +10300,7 @@ async function handleDashboardRequest(request, response) {
       return json(
         response,
         200,
-        { account: result.account, registered: result.registered },
+        { account: result.account, registered: result.registered, ...(body.testOnly === true ? {testIdentity: result.testIdentity} : {}) },
         { 'set-cookie': sessionCookie(result.token, request) },
       );
     }
