@@ -2,8 +2,11 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import ts from 'typescript';
+import { createRequire } from 'node:module';
 import { performance } from 'node:perf_hooks';
+
+const require = createRequire(import.meta.url);
+let ts;
 
 const declarationCache = new Map();
 // W2-B: api() loads command-post.mjs / http-read.mjs with a dynamic import('/x.mjs?v=..'). A vm script has no module loader, so the
@@ -21,6 +24,7 @@ function copyFixture(value) {
 }
 
 export function clientDeclaration(sourceText, name) {
+  ts ??= require('typescript');
   let entries = declarationCache.get(sourceText);
   if (!entries) {
     const source = ts.createSourceFile('app.js', sourceText, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
@@ -49,6 +53,7 @@ export function clientDeclaration(sourceText, name) {
 // new module-level guard in api() does not need a hand-copied fixture; names the scenario binds win.
 const literalCache = new Map();
 function literalGlobalNames(sourceText) {
+  ts ??= require('typescript');
   let names = literalCache.get(sourceText);
   if (!names) {
     const source = ts.createSourceFile('app.js', sourceText, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
@@ -116,10 +121,8 @@ export function createHeadlessClient(sourceText, { fetch, bindings = {}, declara
     location: { href: 'http://127.0.0.1:8788/' }, webLatencyTrace: { enabled: false },
     parseServerTiming: () => [], ...setup, fetch,
     __importDashboard: specifier => import(pathToFileURL(path.join(dashboardRoot, specifier)).href) });
-  const run = (text) => vm.runInContext(routeImports(text), context, { timeout: 1000 });
-  // The dashboard loads command-tracking.js as a classic script before any module; controllers read globalThis.CommandTracking.
-  if (sourceText.includes('CommandTracking') && !context.CommandTracking)
-    vm.runInContext(fs.readFileSync(path.join(dashboardRoot, 'command-tracking.js'), 'utf8'), context, { timeout: 1000 });
+  let initialising = false;
+  const run = (text) => vm.runInContext(routeImports(text), context, initialising ? undefined : { timeout: 1000 });
   const hasApi = sourceText.includes('const api =');
   // inventoryLoading starts true in the source (waiting for Native); a scenario that sends a request is past that.
   if (hasApi && !('inventoryLoading' in context)) context.inventoryLoading = false;
@@ -136,28 +139,45 @@ export function createHeadlessClient(sourceText, { fetch, bindings = {}, declara
       run(declaration);
     }
   };
-  for (const name of new Set(names)) {
-    const text = clientDeclaration(sourceText, name);
-    loadLiteralGlobals(text);
-    // AST variable extraction uses const; the account epoch/controller are reassigned by the real auth transition.
-    run(lifecycle.includes(name) ? text.replace(/^const /, 'let ') : text);
-  }
-  // Observe detached scenario work without making the real UI entry wait for decoration.
-  // Return values and the actual function/transport implementations remain unchanged.
+  // Parse outside the execution watchdog, just as compilation precedes a normal vm run.
+  const texts = new Map([...new Set(names)].map(name => [name, clientDeclaration(sourceText, name)]));
+  if (texts.size) literalGlobalNames(sourceText);
+  const tracking = sourceText.includes('CommandTracking') && !context.CommandTracking
+    ? fs.readFileSync(path.join(dashboardRoot, 'command-tracking.js'), 'utf8') : null;
   const observed = [];
-  context.__observeClient = fn => function (...args) {
-    const result = Reflect.apply(fn, this, args), work = Promise.resolve(result);
-    work.catch(() => {});
-    observed.push(work);
-    return result;
+  const initialise = () => {
+    // Keep separate scripts: joining declarations changes hoisting, TDZ and global bindings.
+    if (tracking) vm.runInContext(tracking, context);
+    for (const [name, text] of texts) {
+      loadLiteralGlobals(text);
+      // AST variable extraction uses const; the account epoch/controller are reassigned by the real auth transition.
+      run(lifecycle.includes(name) ? text.replace(/^const /, 'let ') : text);
+    }
+    // Observe detached scenario work without changing the real entry's return value.
+    context.__observeClient = fn => function (...args) {
+      const result = Reflect.apply(fn, this, args), work = Promise.resolve(result);
+      work.catch(() => {});
+      observed.push(work);
+      return result;
+    };
+    for (const name of new Set(settleFunctions)) {
+      if (!declarations.includes(name) || !/^[A-Za-z_$][\w$]*$/.test(name) ||
+          !/^(?:async )?function\b/.test(clientDeclaration(sourceText, name)))
+        throw new Error(`CLIENT_OBSERVER_SCENARIO_REQUIRED:${name}`);
+      run(`${name} = __observeClient(${name})`);
+    }
   };
-  for (const name of new Set(settleFunctions)) {
-    if (!declarations.includes(name) || !/^[A-Za-z_$][\w$]*$/.test(name) ||
-        !/^(?:async )?function\b/.test(clientDeclaration(sourceText, name)))
-      throw new Error(`CLIENT_OBSERVER_SCENARIO_REQUIRED:${name}`);
-    run(`${name} = __observeClient(${name})`);
+  const previous = Object.getOwnPropertyDescriptor(context, '__initialiseClient');
+  context.__initialiseClient = initialise;
+  try {
+    initialising = true;
+    vm.runInContext('__initialiseClient()', context, { timeout: 1000 });
+  } finally {
+    initialising = false;
+    if (previous) Object.defineProperty(context, '__initialiseClient', previous);
+    else delete context.__initialiseClient;
+    delete context.__observeClient;
   }
-  delete context.__observeClient;
   return {
     context,
     diagnostics,

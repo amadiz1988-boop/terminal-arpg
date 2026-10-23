@@ -1,7 +1,10 @@
-import ts from 'typescript';
+import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
+
+const require = createRequire(import.meta.url);
+let ts;
 
 const hash = value => createHash('sha256').update(value).digest('hex');
 const normalize = value => value.replaceAll('\\', '/');
@@ -33,6 +36,7 @@ const leftmost = node => node && ts.isBinaryExpression(node) && node.operatorTok
   ? leftmost(node.left) : node;
 
 export function scanClientSource(text, file) {
+  ts ??= require('typescript');
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
   if (source.parseDiagnostics.length) throw new Error(`CLIENT_PARSE_FAILED:${file}`);
   const actions = [], dependencies = [], counters = new Map();
