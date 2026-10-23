@@ -1,3 +1,15 @@
+## 2026-10-24 07:28:27 (UTC+8) G8L-211 STOPPED — PR346 第2輪核准修補已推，仍待D31與測試環境裁定
+
+- PR https://github.com/amadiz1988-boop/terminal-arpg/pull/346 ；分支 fix/G8L-211-webroot-allowlist；最終已推送 head=001c405a0c072d39f103844f64d5c5b4016dfd3b，遠端已核對；仍草稿，沒有轉 ready、合併或部署。
+- D31-1 真 dashboardStaticTarget 相依注入、D31-2 三個有效身分 NTFS 別名200→404、N1 canonical cache +2/-1行均完成；真HTTP240/240、VM3/3 PASS，前輪12個受影響檔全綠；10/10記憶體變異killed、0存活；lint／pin／flow963／syntax PASS。
+- PR271仍OPEN，依裁定merge bc4102f7a5ea77c6d98fa1a94f8b0aea2dd5aa22；再merge main=25ca9322c28fb993aed13c2a010858c3d2ad599c，最新head全部重跑。
+- 完整npm test（最終head）：26files PASS／2FAIL；688tests PASS／5FAIL，349.13s。1案lockout計數測試仍把一律404、未驗token的route算一次錯token，需補D31改:237計數起點（九次仍開／十次鎖／Host斷言不動）。4案是main新加8.3fixture：E卷停用短名，新fixture無~，未改磁碟／skip／偷改測試。
+- 另受影響quarantine測試2案紅：乾淨origin/main與PR271逐項失敗訊息相同；latest main相關檔零差異，為既有regex切片前提。未擅改，全部列REPORT。
+- N1快取選路微基準平均新增0.2764µs（非HTTP p95）；300serial HTTP p50 .5174ms／p95 .9470ms；新增0 SQL／Native／response bytes。
+- 獨立唯讀審查確認N1與原廠對照正確，lockout是測試前提不符而非新產品安全回歸；不為亮綠燈在產品對404硬記失敗。
+- 不部署、不開rAthena、不碰DB／正式機／正式conf；完整notify/localci未跑交合併閘。REPORT第2輪／r2-validation.json／r2-mutations.json／完整npm log均在E:/codex-task-data/g211-webroot-leak。
+- 下一步：中控補D31計數裁定、安排既有切片測試與E卷短名前置，再綁新head重跑，才可ready。Linear無連接器，START/STOPPED未同步，交中控補登。僅清理本輪自開兩個worktree，不清其他工作。
+
 ## 2026-10-24 07:27:25 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #344 MERGED -> 107cb70afed4a833639bfb4d46b29d3506675e47
 
 head c8a6a0b4b0b44a2adcad82d2b2408adebfc7aee2, --match-head-commit
