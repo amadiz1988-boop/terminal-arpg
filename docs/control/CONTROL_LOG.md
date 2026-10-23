@@ -1,3 +1,12 @@
+## 2026-10-24 06:55:44 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #112 @ 32d812d5701acc4a7a69d13a8844187879804f1f
+
+拆檔 M1a：pa-move 搬移工具與 L0 types catalog（不搬產品型別）
+
+CI GREEN, batch baseline 2eea43d9e241ffeaad668a9af609e073590c8fcc, heads 32d812d5701acc4a7a69d13a8844187879804f1f, logs E:\codex-task-data\g211-merge-gate\runs\logs\native-batch-30cb99932c3d48379f84f9cd67365b05, 3805s
+
+Tests approval: 中控 10/24 授權：既有 test-pa-arch.py 只改 canonical_policy／validate_policy／migrate_catalog／validate_narrowing（D31 授權 r2），其餘 tools/pa-arch 測試為本 PR 新增；審查 g211-review-pr112 r2 PASS（head 32d812d5）
+SkipCi: False
+
 ## 2026-10-24 06:51:15 (UTC+8) G8L-211 START — PR346 第 2 輪 D31 核准修補
 
 - 任務：PR #346；分支 fix/G8L-211-webroot-allowlist；開工 head=460a2b68dcc5592ef90f82e0c7f3026b1b86f46b；model=ocx-claude-native--gpt-6.1-sol，effort=UNKNOWN（本輪環境未提供值，不沿用舊 run 的 high）。
