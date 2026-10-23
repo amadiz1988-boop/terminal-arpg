@@ -206,6 +206,10 @@
   {"id":"F182","domain":"Web 內部","name":"DB 連線池取得逾時","mechanism":"取連線逾時就拒絕（不執行逾時的寫入）","owner":"保留；熱路徑 0 SQL 後此計時器只剩冷路徑"}
  ],
  "entries": [
+  {"kind":"client-call","file":"ops/ro-stack/dashboard/hunt-settings.js","key":"readJson(fetch","flow":"F053"},
+  {"kind":"client-call","file":"ops/ro-stack/dashboard/hunt-settings.js","key":"alias::readJson(fetch, '/ro/data/skill-trees.json', {cache: 'default'})).catch(() => null));","flow":"F053"},
+  {"kind":"route","file":"ops/ro-stack/http-compression.mjs","key":"ANY /api/","flow":"F128"},
+  {"kind":"route","file":"ops/ro-stack/http-compression.mjs","key":"ANY /api/ro-assets","flow":"F130"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/command-tracking.js","key":"request(await deadline.load(load)","flow":"F181"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/command-tracking.js","key":"alias::function httpDeadline({signal, timeoutMs = 12000, isCurrent = () => true, setTimer = setTimeout, clearTimer = clearTimeout} = {}) {","flow":"F181"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/command-tracking.js","key":"timeout::else timer = setTimer(() => stop(Object.assign(Error('結果確認中，請勿重複送出'), {name: 'TimeoutError', code: 'REQUEST_TIMEOUT'})), timeoutMs);","flow":"F181"},
@@ -226,8 +230,6 @@
   {"kind":"client-call","file":"ops/ro-stack/dashboard/config-storage.mjs","key":"readJson(paths.supply","flow":"F109"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/http-read.mjs","key":"readResponseJson(fetchImpl","flow":"F181"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/http-read.mjs","key":"requestResponseJson(fetchImpl","flow":"F181"},
-  {"kind":"client-call","file":"ops/ro-stack/dashboard/hunt-settings.js","key":"alias::const loadSkillTree = () => (skillTreePromise ??= readJson(fetch, '/ro/data/skill-trees.json', { cache: 'force-cache' }).catch(() => null));","flow":"F053"},
-  {"kind":"client-call","file":"ops/ro-stack/dashboard/hunt-settings.js","key":"readJson(fetch","flow":"F053"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/kafra-ui.mjs","key":"readResponseJson(stateFetch","flow":"F082"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/login-register.mjs","key":"requestResponseJson(fetch","flow":"F021"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/merchant-ui.mjs","key":"readResponseJson(async (url, init) => { const response = await stateFetch(url, init); r","flow":"F080"},
@@ -269,7 +271,7 @@
   {"kind":"client-call","file":"ops/ro-stack/dashboard/app.js","key":"readClassicAsset('/skill-tree-layouts.json'","flow":"F053"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/app.js","key":"readClassicAsset('/skill-ui-assets.json'","flow":"F053"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/app.js","key":"readClassicAsset(`:param/index.json`","flow":"F128"},
-  {"kind":"client-call","file":"ops/ro-stack/dashboard/app.js","key":"readClassicAsset(combatSounds[key]","flow":"F128"},
+  {"kind":"client-call","file":"ops/ro-stack/dashboard/app.js","key":"readClassicAsset(source","flow":"F128"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/app.js","key":"readClassicAsset(summary.detail","flow":"F118"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/app.js","key":"sendClassicTelemetry('/api/web-experience/telemetry'","n":2,"flow":"F025"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/app.js","key":"alias::await requestResponseJson(fetch, '/api/web-presence', {","flow":"F018"},

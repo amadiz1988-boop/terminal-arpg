@@ -61,7 +61,7 @@
     if (loading) return loading;
     loading = globalThis.CommandTracking.boundedAsset(async signal => {
       const response = await fetch('/api/ro-assets', {
-        cache: 'no-store', signal,
+        cache: 'default', signal,
         headers: state.version ? { 'if-none-match': `"${state.version}"` } : {},
       });
       signal.throwIfAborted();
