@@ -6,6 +6,7 @@ import {
 } from '../ops/ro-stack/dashboard/emotion-contract.mjs';
 import { PublicChatError, parsePublicChatReceipt, selectPublicChatFeed } from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
 import { emoteErrorText, emoteReadiness, emoteText, mountEmotePicker } from '../ops/ro-stack/dashboard/chat-emotes.mjs';
+import { dashboardModuleScriptUrl } from './lib/dashboard-asset-version-test.mjs';
 
 // G8L-239 emotes: pure contract, Dashboard wiring and the picker with DOM doubles.
 let checks = 0;
@@ -307,7 +308,7 @@ await check('ui_assets_load_order_and_single_catalog_owner', async () => {
   const app = await read('ops/ro-stack/dashboard/app.js');
   const channels = await read('ops/ro-stack/dashboard/chat-channels.js');
   const css = await read('ops/ro-stack/dashboard/chat-emotes.css');
-  assert.ok(html.indexOf('<script type="module" src="/chat-emotes.mjs?v=g239-v1"></script>') > html.indexOf('/app.js?v='));
+  assert.ok(html.indexOf(`<script type="module" src="${dashboardModuleScriptUrl(html, 'chat-emotes.mjs')}"></script>`) > html.indexOf('/app.js?v='));
   assert.ok(html.indexOf('/chat-emotes.css?v=g239-v1') > html.indexOf('/game-glass.css?v='));
   assert.match(html, /id="emotionToggle"[\s\S]*aria-controls="emotionPalette"/);
   assert.doesNotMatch(app, /const emotions = \[|emotionBySource|#emotionPalette/);

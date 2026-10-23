@@ -29,9 +29,12 @@ test('scheduled notify retains every frozen file and names every added file exac
     'scripts/test-pa-readers-integration.mjs',
     'scripts/test-pa-reader-origins.mjs',
     'scripts/test-g211-gone-preserves-behavior.mjs',
+    'scripts/test-g211-cold-gone.mjs',
     'scripts/test-w2-f-reload-bootstrap.mjs',
     'scripts/test-w2-f-arrival-status.mjs',
     'scripts/test-dashboard-asset-versions.mjs',
+    'scripts/test-dashboard-module-versions.mjs',
+    'scripts/test-dashboard-module-csp.mjs',
     'scripts/test-w2-f-admin-result-identity.mjs',
     'scripts/test-w2-f-social-lifecycle.mjs',
     'scripts/test-w2-f-notify-runner.mjs',
@@ -45,6 +48,8 @@ test('scheduled notify retains every frozen file and names every added file exac
     'scripts/test-w2-f-fix32-recovery-events.mjs',
     'scripts/test-w2-f-fix32-overlap-cap.mjs',
     'scripts/test-ci-notify-scheduling.mjs',
+    'scripts/test-g211-game-cli.mjs',
+    'scripts/test-g211-game-cli-mutations.mjs',
   ]);
   const serial = stages.filter(args => args.includes('--test-concurrency=1'));
   const parallel = stages.filter(args => args.includes('--test-concurrency=2'));

@@ -57,5 +57,6 @@ test('Observatory uses one finite plain-summary fallback for the captured window
 
 test('Observatory HTML loads its bounded transport import as a module', () => {
   const html = readFileSync(new URL('../ops/ro-stack/dashboard/admin/observatory.html', import.meta.url), 'utf8');
-  assert.match(html, /<script\s+type="module"\s+src="\/admin\/observatory\.js"/);
+  // G8L-211 controller D31: the module URL carries its content-hash version (PR326 import map).
+  assert.match(html, /<script\s+type="module"\s+src="\/admin\/observatory\.js\?v=[0-9a-f]{16}"/);
 });
