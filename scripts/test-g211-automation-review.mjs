@@ -106,30 +106,57 @@ test('R1 full with controller actions -> gone removes old permissions; keys foll
     // W3-HF2: without a controller the keys follow Native's last phase; Native judges residency at the command (not_resident).
     assert.equal(h.query('#start').disabled, running, 'no controller: keys follow the last pushed phase');
     assert.equal(h.query('#stop').disabled, !running);
-    // Same epoch/revision still needs a new controller after the offline lifecycle.
-    h.frame('full', 3, 10, running ? 'IDLE' : 'AUTO_FARM');
+    // The next full advances Native's revision and needs a fresh lifecycle controller.
+    h.frame('full', 3, 11, running ? 'IDLE' : 'AUTO_FARM');
     assert.equal(h.query('#start').disabled, !running);
     assert.equal(h.query('#stop').disabled, running);
-    const gated = controller(10, !running);
+    const gated = controller(11, !running);
     gated.actions = {startFarm: false, stopFarm: false};
     h.c.applyAutomationController(gated);
     assert.equal(h.query('#start').disabled, true, 'fresh server gate retained');
     assert.equal(h.query('#stop').disabled, true);
   }
 });
-// Kept strict (original R1 claim): a controller answered for the pre-gone lifecycle must not be adopted after gone, and must
-// not survive the next full. B2 run: the current product adopts it (same epoch, revision 999 >= 10) and keeps it after the full.
-test('R1b a late online controller after gone is ignored and cannot outlive the next full', () => {
+// r2 M4: HTTP continuations carry the scope captured at the press (act does this), never the response-time scope.
+// Native revisions are monotonic: rev 10 before gone, rev 11 on return. No artificial revision 999.
+test('R1b a pre-gone revision cannot restore permissions or outlive the next monotonic full', () => {
   for (const running of [false, true]) {
     const h = fixture();
     h.frame('full', 1, 10, running ? 'AUTO_FARM' : 'IDLE');
     h.c.applyAutomationController(controller(10, running));
+    const pressScope = h.c.lastState.automationNative;
     assert.equal(h.gone(2), 'gone');
-    h.c.applyAutomationController(controller(999, true));
-    assert.equal(h.c.lastState.ownership, undefined, `late online response ignored running=${running}`);
-    h.frame('full', 3, 10, running ? 'IDLE' : 'AUTO_FARM');
+    h.c.applyAutomationController(controller(9, !running), pressScope);
+    assert.equal(h.c.lastState.ownership, undefined, `older response ignored running=${running}`);
+    assert.equal(h.query('#start').disabled, running);
+    assert.equal(h.query('#stop').disabled, !running);
+    h.frame('full', 3, 11, running ? 'IDLE' : 'AUTO_FARM');
+    h.c.applyAutomationController(controller(10, running), pressScope);
+    assert.equal(h.c.lastState.ownership, undefined, 'old lifecycle cannot return after the new full');
     assert.equal(h.query('#start').disabled, !running);
     assert.equal(h.query('#stop').disabled, running);
+  }
+});
+test('X3 same-revision opposite controller from a pre-gone press cannot flip Native controls', () => {
+  for (const running of [false, true]) {
+    const h = fixture();
+    h.frame('full', 1, 10, running ? 'AUTO_FARM' : 'IDLE');
+    const pressScope = h.c.lastState.automationNative;
+    assert.equal(h.gone(2), 'gone');
+    h.c.applyAutomationController(controller(10, !running), pressScope);
+    assert.equal(h.query('#start').disabled, running, `X3 start running=${running}`);
+    assert.equal(h.query('#stop').disabled, !running, `X3 stop running=${running}`);
+    assert.equal(h.c.lastState.ownership, undefined, 'gone invalidates pre-gone permissions, not Native behavior');
+    h.frame('full', 3, 11, running ? 'AUTO_FARM' : 'IDLE');
+    h.c.applyAutomationController(controller(11, !running), pressScope);
+    assert.equal(h.query('#start').disabled, running, 'even a current revision cannot revive a closed scope');
+    assert.equal(h.query('#stop').disabled, !running);
+    // A fresh current-lifecycle server gate is still allowed at the same revision.
+    const gated = controller(11, running);
+    gated.actions = {startFarm: false, stopFarm: false};
+    h.c.applyAutomationController(gated, h.c.lastState.automationNative);
+    assert.equal(h.query('#start').disabled, true);
+    assert.equal(h.query('#stop').disabled, true);
   }
 });
 
