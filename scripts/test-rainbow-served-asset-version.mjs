@@ -3,9 +3,9 @@
 // hashing the same-named dashboard file would publish a token for bytes nobody receives.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, copyFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { productionItemDropFile } from '../ops/ro-stack/production-item-drop-files.mjs';
@@ -41,7 +41,11 @@ test('generator hashes the mapped file: a dashboard-only hash leaves the served 
   const dashboardCopy = 'dashboard copy, not served\n';
   try {
     mkdirSync(dashboard, { recursive: true });
-    symlinkSync(join(root, 'archive'), join(dir, 'archive'), 'junction');
+    // Copy only the one frozen file: a junction to the real archive/ could be walked by the cleanup rm,
+    // and cross-volume junctions under the Windows temp dir cannot be removed at all.
+    const frozen = join(dir, relative(root, productionItemDropFile(root, MAPPED)));
+    mkdirSync(dirname(frozen), { recursive: true });
+    copyFileSync(productionItemDropFile(root, MAPPED), frozen);
     writeFileSync(index, '<script src="/rainbow-item-search.js?v=old" defer></script>');
     writeFileSync(join(dashboard, 'rainbow-item-search.js'), dashboardCopy);
     const result = syncDashboardAssetVersions(dashboard, { write: true, repoRoot: dir });
