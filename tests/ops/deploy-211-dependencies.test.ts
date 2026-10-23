@@ -47,7 +47,7 @@ function fixture(nestedCandidate = false) {
   const candidate = nestedCandidate ? path.join(runs, 'fixture/candidate') : path.join(root, 'candidate');
   fs.mkdirSync(path.join(target, 'ops/ro-stack'), { recursive: true });
   for (const [dir, version] of [[target, '1.0.0'], [candidate, '2.0.0']]) {
-    put(path.join(dir, 'package.json'), { name: 'deploy-fixture', version, scripts: { postinstall: 'node -e "require(\'fs\').mkdirSync(\'node_modules\',{recursive:true});require(\'fs\').writeFileSync(\'node_modules/built.txt\',process.env.npm_package_version)"' } });
+    put(path.join(dir, 'package.json'), { name: 'deploy-fixture', version, scripts: { postinstall: 'node -e "require(\'fs\').mkdirSync(\'node_modules\',{recursive:true});require(\'fs\').writeFileSync(\'node_modules/built.txt\',require(\'./package.json\').version)"' } });
     put(path.join(dir, 'package-lock.json'), { name: 'deploy-fixture', version, lockfileVersion: 3, packages: { '': { name: 'deploy-fixture', version, hasInstallScript: true } } });
   }
   const manifest = JSON.parse(fs.readFileSync(path.join(candidate, 'package.json'), 'utf8'));
