@@ -47,6 +47,7 @@ login／char／map 的 PROD 路徑程序：PID、啟動時間、session、exe SH
 
 ### 離線 fixture 預演（不是 runtime 驗收）
 使用獨立容器，例如 `E:/codex-task-data/<task>/fixture`，內含互不涵蓋的 `target`、`candidate`、`runs`；target 至少建立空的 `ops/ro-stack`。三者均不能含任何連結，fixture 根不能是正式目錄或其祖先／後代。
+所有入口（含 Node helper CLI）與動作共用 `paths.ps1` 的 `Normalize-DeployPath`：先 GetFullPath，再拒絕最近存在祖先鏈上的 reparse point，以 metadata-only handle／GetFinalPathNameByHandleW 展開 8.3 與 DOS 磁碟別名，補回尚未建立的尾端；只有 OS 確認同一長路徑、僅大小寫相異時保留輸入大小寫，身分比較仍不分大小寫。之後才做 root／重疊／正式路徑守門，單檔 scope 也由正規 target 回推相對路徑；PS→Node 批次結果明訂 UTF-8，保留非 ASCII 路徑。只支援正規化後的本機 DOS 磁碟路徑；UNC／device namespace（含 extended prefix）以 `PATH_NOT_LOCAL` 拒絕，不把它們交給另一個檔案 API 解讀。正式預設位置只定義在同檔，兩支 PowerShell 與 Node 的保護邊界由此取得。
 ```
 $common=@('-DeployId','fixture','-ProductionRoot',"$root/target",'-RunRoot',"$root/runs",'-FixtureRoot',$root)
 $deploy=@('-CandidateDir',"$root/candidate",'-SourceCommit',$sha,'-StoragePlan',"$root/storage-plan.json")
@@ -55,7 +56,7 @@ $deploy=@('-CandidateDir',"$root/candidate",'-SourceCommit',$sha,'-StoragePlan',
 .\rollback-211.ps1 @common -CheckRollback
 .\rollback-211.ps1 @common -Execute
 ```
-fixture Execute 同步走原 worker 的備份／換上／還原，不碰服務、排程、HTTP 或 DB；結果只標 `DEPLOYED_FILESYSTEM_VERIFIED`／`ROLLED_BACK_FILESYSTEM_VERIFIED`，失敗回非零，不標 runtime 健康。正式模式不採用此分支，照原健康驗證與隱藏 worker。自動測試由 Windows 的 `npm test` 收錄 `tests/ops/deploy-211-dependencies.test.ts`；非 Windows 沒有 Windows PowerShell/CIM，明確不執行此平台專用 suite。手動變異：`node --max-old-space-size=1024 scripts/mutate-deploy-211-dependencies.mjs`（registerHooks 記憶體變異，0 存活才通過）。
+fixture Execute 同步走原 worker 的備份／換上／還原，不碰服務、排程、HTTP 或 DB；結果只標 `DEPLOYED_FILESYSTEM_VERIFIED`／`ROLLED_BACK_FILESYSTEM_VERIFIED`，失敗回非零，不標 runtime 健康。正式模式不採用此分支，照原健康驗證與隱藏 worker。自動測試由 Windows 的 `npm test` 收錄 `tests/ops/deploy-211-dependencies.test.ts` 及 `tests/ops/deploy-211-path-guards.test.ts`；非 Windows 沒有 Windows PowerShell/CIM，明確不執行此平台專用 suite。手動變異：`node --max-old-space-size=1024 scripts/mutate-deploy-211-dependencies.mjs`（registerHooks 記憶體變異，0 存活才通過）。
 
 ## 隨時可跑的唯讀命令
 `verify.ps1 [-BaselineFile <json>] [-OutFile <json>]` · `record-version.ps1 [-OutFile <json>]`

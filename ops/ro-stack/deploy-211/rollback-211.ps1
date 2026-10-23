@@ -25,7 +25,7 @@ param(
   [int]$ExpectedActive=41,
   [ValidateRange(10,600)][int]$VerifyTimeoutSeconds=120,
   [string]$Origin='http://127.0.0.1:8788',
-  [string]$ProductionRoot='C:\Users\Administrator\ghost-island-production\ro-stack',
+  [string]$ProductionRoot,
   [string]$RunRoot='E:\codex-task-data\g211-tools\i3-runbooks\runs'
 )
 $ErrorActionPreference='Stop'
@@ -33,7 +33,13 @@ if($DryRun -and $Execute){throw 'Use either -DryRun or -Execute, not both.'}
 if($Worker -and -not $Execute){throw 'WORKER_REQUIRES_EXECUTE'}
 $mode=if($Execute){'EXECUTE'}else{'DRY_RUN'}
 $here=$PSScriptRoot
+. (Join-Path $here 'dependencies.ps1')
+if(-not $ProductionRoot){$ProductionRoot=$DefaultProductionRoot}
+$ProductionRoot=Normalize-DeployPath $ProductionRoot
+$RunRoot=Normalize-DeployPath $RunRoot
+$FixtureRoot=Normalize-DeployPath $FixtureRoot
 $run=Join-Path $RunRoot $DeployId
+$run=Normalize-DeployPath $run
 $planPath=Join-Path $run 'rollback-plan.json'
 $recordPath=Join-Path $run 'record.json'
 $opsRoot=Join-Path $ProductionRoot 'ops\ro-stack'
@@ -42,7 +48,6 @@ $envCheck=Join-Path $opsRoot 'check-dashboard-environment.ps1'
 $taskName='GhostIslandRO-CanonicalDashboard'
 $ps=(Get-Command powershell.exe).Source
 if($Check -and $Execute){throw 'CHECK_ROLLBACK_IS_READ_ONLY'}
-. (Join-Path $here 'dependencies.ps1')
 Assert-FixtureRoot
 New-Item -ItemType Directory -Force -Path $run|Out-Null
 $logPath=Join-Path $run $(if($Worker){'rollback.log'}else{"rollback-$($mode.ToLower()).log"})
@@ -58,12 +63,12 @@ function Invoke-Child([string]$file,[string[]]$arguments,[string]$stdout,[string
 
 function Get-Plan{
   $blockers=@();$uncertain=@();$files=@()
-  $prodFull=[IO.Path]::GetFullPath($ProductionRoot)
+  $prodFull=(Normalize-DeployPath $ProductionRoot)
   $rec=$null
   if(Test-Path -LiteralPath $recordPath){$rec=Get-Content -LiteralPath $recordPath -Raw|ConvertFrom-Json}else{$blockers+='NO_DEPLOY_RECORD(runs\<id>\record.json missing)'}
   $already=0
   foreach($f in @(if($rec){$rec.files})){
-    $target=[IO.Path]::GetFullPath($f.target)
+    $target=(Normalize-DeployPath $f.target)
     if(-not $target.StartsWith($prodFull+'\',[StringComparison]::OrdinalIgnoreCase)){$blockers+="TARGET_OUTSIDE_PROD($($f.rel))";continue}
     $now=Sha $target
     $bk=if($f.prev_sha256 -ne 'ABSENT'){Sha $f.backup}else{'ABSENT'}

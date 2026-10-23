@@ -1,4 +1,5 @@
 # Shared adapter; the existing deploy/rollback plans remain the authority.
+. (Join-Path $PSScriptRoot 'paths.ps1')
 function Invoke-Dependencies([string]$action){
   $out=& node --max-old-space-size=512 (Join-Path $here 'dependencies.mjs') $action $ProductionRoot $run $CandidateDir $StoragePlan
   if($LASTEXITCODE -ne 0){throw "DEPENDENCY_$($action.ToUpper())_FAILED"}

@@ -41,8 +41,15 @@ const read = (file) => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF
 const save = (file, value) => fs.writeFileSync(file, JSON.stringify(value, null, 2));
 const inside = (root, file) => { const rel = path.relative(root, file); return rel && !rel.startsWith('..') && !path.isAbsolute(rel); };
 
-function fixtureRoot(root, target, run, candidate) {
-  const canonical = path.resolve('C:/Users/Administrator/ghost-island-production');
+function normalizePaths(paths) {
+  const encoded = Buffer.from(JSON.stringify(paths)).toString('base64');
+  const result = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', fileURLToPath(new URL('paths.ps1', import.meta.url)), '-EncodedPaths', encoded], {
+    encoding: 'utf8', timeout: 30000, windowsHide: true,
+  });
+  if (result.error || result.status !== 0) throw Error((result.stderr || result.error?.message || 'PATH_NORMALIZATION_FAILED').trim());
+  return JSON.parse(result.stdout);
+}
+function fixtureRoot(root, target, run, candidate, canonical) {
   noLinks(root);
   if (path.relative(root, canonical) === '' || inside(root, canonical) || inside(canonical, root)) throw Error('FIXTURE_OVERLAPS_PRODUCTION');
   const scan = (dir) => {
@@ -51,11 +58,11 @@ function fixtureRoot(root, target, run, candidate) {
     for (const name of fs.readdirSync(dir)) scan(path.join(dir, name));
   };
   for (const file of [target, run, candidate].filter(Boolean)) {
-    if (!inside(path.resolve(root), path.resolve(file))) throw Error('FIXTURE_PATH_OUTSIDE_ROOT');
+    if (!inside(root, file)) throw Error('FIXTURE_PATH_OUTSIDE_ROOT');
     scan(file);
   }
   for (const [a, b] of [[target, run], [target, candidate]].filter((pair) => pair.every(Boolean))) {
-    if (path.resolve(a) === path.resolve(b) || inside(a, b) || inside(b, a)) throw Error('FIXTURE_PATHS_OVERLAP');
+    if (path.relative(a, b) === '' || inside(a, b) || inside(b, a)) throw Error('FIXTURE_PATHS_OVERLAP');
   }
   return { filesystem_only: true };
 }
@@ -85,7 +92,7 @@ function plan(target, run, candidate, storagePlan) {
     if (fs.existsSync(stage)) throw Error('INCOMPLETE_NPM_STAGE(use a new DeployId)');
     if (!storagePlan) throw Error('NPM_STORAGE_PLAN_REQUIRED');
     const capacity = read(storagePlan);
-    if (path.relative(capacity.outputRoot, stage) !== '' || capacity.operation !== 'build') throw Error('NPM_STORAGE_PLAN_WRONG_OUTPUT');
+    if (path.relative(normalizePaths([capacity.outputRoot]).paths[0], stage) !== '' || capacity.operation !== 'build') throw Error('NPM_STORAGE_PLAN_WRONG_OUTPUT');
     const guard = spawnSync(process.execPath, ['--max-old-space-size=512', fileURLToPath(new URL('../../../scripts/storage-budget-guard.mjs', import.meta.url)), '--plan', storagePlan], { encoding: 'utf8', timeout: 30000, windowsHide: true });
     fs.writeFileSync(path.join(run, 'npm-capacity.json'), (guard.stdout || '') + (guard.stderr || ''));
     if (guard.status !== 0) throw Error('NPM_STORAGE_PREFLIGHT_FAILED');
@@ -143,6 +150,7 @@ function command(mode, target, run, candidate, storagePlan) {
   const record = mode === 'backup' ? read(path.join(run, 'plan.json')) : getRecord(run);
   const deps = record.dependencies;
   if (!deps?.changed) return null;
+  deps.stage = normalizePaths([deps.stage]).paths[0];
   const dir = backupDir(record, target);
   if (mode === 'backup') {
     requireEqual(bundle(target), deps.pre, 'DEPENDENCIES_CHANGED_BEFORE_BACKUP');
@@ -175,6 +183,9 @@ function command(mode, target, run, candidate, storagePlan) {
 }
 try {
   const [mode, ...args] = process.argv.slice(2);
-  const result = mode === 'fixture' ? fixtureRoot(...args) : command(mode, ...args);
+  const normalized = normalizePaths(args);
+  const result = mode === 'fixture'
+    ? fixtureRoot(normalized.paths[0], normalized.paths[1], normalized.paths[2], normalized.paths[3], normalized.production_parent)
+    : command(mode, ...normalized.paths);
   console.log(JSON.stringify(result));
 } catch (error) { console.error(error.message); process.exitCode = 2; }

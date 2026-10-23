@@ -44,7 +44,7 @@ param(
   [int]$ExpectedActive=41,
   [ValidateRange(10,600)][int]$VerifyTimeoutSeconds=120,
   [string]$Origin='http://127.0.0.1:8788',
-  [string]$ProductionRoot='C:\Users\Administrator\ghost-island-production\ro-stack',
+  [string]$ProductionRoot,
   [string]$RunRoot='E:\codex-task-data\g211-tools\i3-runbooks\runs'
 )
 $ErrorActionPreference='Stop'
@@ -53,7 +53,16 @@ if($Worker -and -not $Execute){throw 'WORKER_REQUIRES_EXECUTE'}
 $mode=if($Execute){'EXECUTE'}else{'DRY_RUN'}
 $RemovePaths=@($RemovePaths|ForEach-Object{$_ -split ','}|ForEach-Object{$_.Trim().Trim('"')}|Where-Object{$_})   # -File passes one string
 $here=$PSScriptRoot
+. (Join-Path $here 'dependencies.ps1')
+if(-not $ProductionRoot){$ProductionRoot=$DefaultProductionRoot}
+$ProductionRoot=Normalize-DeployPath $ProductionRoot
+$RunRoot=Normalize-DeployPath $RunRoot
+$CandidateDir=Normalize-DeployPath $CandidateDir
+$FixtureRoot=Normalize-DeployPath $FixtureRoot
+$StoragePlan=Normalize-DeployPath $StoragePlan
+$BaseManifest=Normalize-DeployPath $BaseManifest
 $run=Join-Path $RunRoot $DeployId
+$run=Normalize-DeployPath $run
 $planPath=Join-Path $run 'plan.json'
 $backupRoot=Join-Path $ProductionRoot "deploy-backups\$DeployId"
 $opsRoot=Join-Path $ProductionRoot 'ops\ro-stack'
@@ -62,7 +71,6 @@ $envCheck=Join-Path $opsRoot 'check-dashboard-environment.ps1'
 $taskName='GhostIslandRO-CanonicalDashboard'
 $allowedExt='.mjs','.js','.css','.html','.json','.gz','.svg','.png','.webp','.jpg','.woff2','.txt'
 $ps=(Get-Command powershell.exe).Source
-. (Join-Path $here 'dependencies.ps1')
 Assert-FixtureRoot
 New-Item -ItemType Directory -Force -Path $run|Out-Null
 $logPath=Join-Path $run $(if($Worker){'deploy.log'}else{"$($mode.ToLower()).log"})
@@ -95,7 +103,7 @@ function Get-BackendLoaded{
     if(-not (Test-Path -LiteralPath $p -PathType Leaf) -or $p -notlike '*.mjs'){continue}
     $base=Split-Path -Parent $p
     foreach($m in [regex]::Matches([IO.File]::ReadAllText($p),'[''"](\.{1,2}/[\w./-]+\.(?:mjs|js|json))[''"]')){
-      $full=[IO.Path]::GetFullPath((Join-Path $base $m.Groups[1].Value))
+      $full=(Normalize-DeployPath (Join-Path $base $m.Groups[1].Value))
       if($full.StartsWith($dash+'\',[StringComparison]::OrdinalIgnoreCase)){$r=$full.Substring($dash.Length+1);if($loaded.Add($r)){$queue.Enqueue($r)}}
     }
   }
@@ -104,9 +112,10 @@ function Get-BackendLoaded{
 
 # ------------------------------------------------------------------ plan (both modes)
 function Get-Plan{
+  . (Join-Path $here 'paths.ps1')
   $blockers=@();$uncertain=@();$files=@()
-  $prodFull=[IO.Path]::GetFullPath($ProductionRoot)
-  $cand=if(Test-Path -LiteralPath $CandidateDir -PathType Container){(Resolve-Path -LiteralPath $CandidateDir).Path.TrimEnd('\')}else{$null}
+  $prodFull=(Normalize-DeployPath $ProductionRoot)
+  $cand=if(Test-Path -LiteralPath $CandidateDir -PathType Container){Normalize-DeployPath $CandidateDir}else{$null}
   if(-not $cand){$blockers+='CANDIDATE_DIR_MISSING'}
   elseif($cand.StartsWith($prodFull,[StringComparison]::OrdinalIgnoreCase)){$blockers+='CANDIDATE_MUST_NOT_LIVE_UNDER_PROD'}
   if(-not $SourceCommit){$blockers+='NO_SOURCE_COMMIT(-SourceCommit <full 40-hex commit> is required; record.json must name the source)'}
@@ -114,13 +123,21 @@ function Get-Plan{
   if($BaseManifest){try{$base=Get-Content -LiteralPath $BaseManifest -Raw|ConvertFrom-Json}catch{$blockers+='BASE_MANIFEST_UNREADABLE'}}
   else{$uncertain+='no -BaseManifest: cannot prove each candidate was made from PROD''s current copy (PROD + only this item); compare the dry-run prod_sha256 values with the hashes the patch was applied to before executing'}
   $dependencies=$null
-  if($cand){try{$dependencies=Invoke-Dependencies 'plan'}catch{$blockers+="DEPENDENCY_PLAN_FAILED($($_.Exception.Message))"}}
+  if($cand -and ((Test-Path -LiteralPath (Join-Path $cand 'package.json')) -or (Test-Path -LiteralPath (Join-Path $cand 'package-lock.json')))){
+    try{$dependencies=Invoke-Dependencies 'plan'}catch{$blockers+="DEPENDENCY_PLAN_FAILED($($_.Exception.Message))"}
+  }
   $loaded=Get-BackendLoaded
   $entries=@()
-  if($cand){foreach($f in Get-ChildItem -LiteralPath $cand -Recurse -File){$entries+=[ordered]@{rel=$f.FullName.Substring($cand.Length+1);src=$f.FullName;action='put'}}}
+  if($cand){foreach($f in Get-ChildItem -LiteralPath $cand -Recurse -File){
+    $src=Normalize-DeployPath $f.FullName
+    $rel=$src.Substring($cand.Length+1)
+    $full=Normalize-DeployPath (Join-Path $ProductionRoot $rel)
+    if($full.StartsWith($prodFull+'\',[StringComparison]::OrdinalIgnoreCase)){$rel=$full.Substring($prodFull.Length+1)}
+    $entries+=[ordered]@{rel=$rel;src=$src;action='put'}
+  }}
   foreach($r in $RemovePaths){
     $rel=$r.Replace('/','\').TrimStart('\')
-    $full=[IO.Path]::GetFullPath((Join-Path $ProductionRoot $rel))
+    $full=(Normalize-DeployPath (Join-Path $ProductionRoot $rel))
     if($full.StartsWith($prodFull+'\',[StringComparison]::OrdinalIgnoreCase)){$rel=$full.Substring($prodFull.Length+1)}
     $entries+=[ordered]@{rel=$rel;src=$null;action='delete'}
   }
@@ -145,7 +162,7 @@ function Get-Plan{
   $restart=[bool]($RestartDashboard -or $dependencies.changed)
   foreach($e in $entries){
     $rel=$e.rel
-    $target=[IO.Path]::GetFullPath((Join-Path $ProductionRoot $rel))
+    $target=(Normalize-DeployPath (Join-Path $ProductionRoot $rel))
     $ok=$target.StartsWith($prodFull+'\',[StringComparison]::OrdinalIgnoreCase)
     $scope=if($rel -in @('package.json','package-lock.json')){'dependency_manifest'}elseif($rel -like 'ops\ro-stack\dashboard\*'){'static_or_module'}elseif($rel -like 'public\*'){'static'}elseif($rel -like 'ops\ro-stack\*'){'backend'}else{'out_of_scope'}
     if(-not $ok -or $scope -eq 'out_of_scope'){$blockers+="OUT_OF_ITEM_SCOPE($rel) - only ops\ro-stack\** (dashboard backend/static) and public\** belong to #211";continue}
