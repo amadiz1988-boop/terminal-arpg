@@ -1,3 +1,11 @@
+## 2026-10-23 15:14:39 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #108 @ f7839e1386aa14d888797449a8b47da5aa9ca2e4
+
+Native link gate：MSBuild audit objects＋dumpbin baseline
+
+本機 CI（乾淨 worktree：origin/main 8b99ab8c + 鎖定 head 合併結果）：綠，2285 秒，log E:\codex-task-data\g211-merge-gate\runs\logs\ghost-island-rathena-pr108-f7839e1-20261023-151508
+
+測試改動：2 個既有測試檔，中控逐行核准。理由：中控 10/23 D31：test-pa-arch.py WeakExternal 解析（授權）＋test-pa-arch-publication 未發布→已發布（diff E:\codex-task-data\g211-tools\merge-log\pr108-test-changes.diff）
+
 ## 2026-10-23 14:48:37 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #321 MERGED → 83ac0936192153f18b554f2ffd598e16d1200d09
 
 head b2f4f85d164ccdd2bc34c50576e40df182551663（--match-head-commit）。
