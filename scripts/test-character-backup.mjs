@@ -112,7 +112,7 @@ for (const [name, change, code] of [
   ['identity', f => { f.restore.charId = 102; }, /IDENTITY_MISMATCH/],
   ['relations', f => { f.sql.exec("UPDATE `char` SET party_id='7' WHERE char_id='101'"); }, /RELATION_CHANGED/],
   ['online restore', f => { f.sql.exec("UPDATE `char` SET online='1' WHERE char_id='101'"); }, /ONLINE_NOT_OFFLINE/],
-]) test(`restore fail closed: ${name}`, async () => setup(async f => {
+]) test(`restore fail closed: ${String(name)}`, async () => setup(async f => {
   const result = await runCharacterBackup({ ...f.options, action: 'backup' });
   f.restore = { ...f.options, action: 'restore', expectedSha256: result.sha256, preimage: join(f.dir, 'preimage.json') };
   change(f);
