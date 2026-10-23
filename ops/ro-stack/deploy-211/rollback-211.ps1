@@ -20,6 +20,8 @@ param(
   [switch]$DryRun,
   [switch]$Execute,
   [switch]$Worker,
+  [string]$FixtureRoot,
+  [Alias('CheckRollback')][switch]$Check,
   [int]$ExpectedActive=41,
   [ValidateRange(10,600)][int]$VerifyTimeoutSeconds=120,
   [string]$Origin='http://127.0.0.1:8788',
@@ -39,6 +41,9 @@ $service=Join-Path $opsRoot 'dashboard-service.ps1'
 $envCheck=Join-Path $opsRoot 'check-dashboard-environment.ps1'
 $taskName='GhostIslandRO-CanonicalDashboard'
 $ps=(Get-Command powershell.exe).Source
+if($Check -and $Execute){throw 'CHECK_ROLLBACK_IS_READ_ONLY'}
+. (Join-Path $here 'dependencies.ps1')
+Assert-FixtureRoot
 New-Item -ItemType Directory -Force -Path $run|Out-Null
 $logPath=Join-Path $run $(if($Worker){'rollback.log'}else{"rollback-$($mode.ToLower()).log"})
 function L([string]$m){$line="$([DateTimeOffset]::UtcNow.ToOffset([TimeSpan]::FromHours(8)).ToString('yyyy-MM-ddTHH:mm:ss.fffzzz')) [ROLLBACK $mode] $m";Add-Content -LiteralPath $logPath -Encoding utf8 -Value $line;Write-Host $line}
@@ -66,17 +71,22 @@ function Get-Plan{
     $act=if($now -eq $f.prev_sha256){$already++;'none(already previous)'}elseif($now -eq $f.new_sha256){if($f.prev_sha256 -eq 'ABSENT'){'delete'}else{'restore'}}else{$blockers+="PROD_IS_NEITHER_DEPLOYED_NOR_PREVIOUS($($f.rel) $now) - another change happened; stop and report";'?'}
     $files+=[ordered]@{rel=$f.rel;target=$target;action=$act;prod_sha256=$now;deployed_sha256=$f.new_sha256;restore_sha256=$f.prev_sha256;backup=$f.backup;url=$f.url}
   }
-  if($rec -and $already -eq @($rec.files).Count){$blockers+='PROD_ALREADY_PREVIOUS_VERSION_NOTHING_TO_ROLL_BACK'}
+  $dependencies=$null
+  if($rec){
+    if([string]$rec.fixture_root -ne $FixtureRoot){$blockers+='TARGET_KIND_DIFFERS_FROM_DEPLOY_RECORD'}
+    try{$dependencies=Invoke-Dependencies 'check-rollback'}catch{$blockers+="DEPENDENCY_CHECK_ROLLBACK_FAILED($($_.Exception.Message))"}
+  }
+  if($rec -and $already -eq @($rec.files).Count -and (-not $dependencies -or $dependencies.tree -eq $dependencies.previous_tree)){$blockers+='PROD_ALREADY_PREVIOUS_VERSION_NOTHING_TO_ROLL_BACK'}
   elseif($already){$uncertain+="$already file(s) already at the previous bytes (partial earlier restore?); only the others are changed"}
   $restart=[bool]($rec -and $rec.restart_dashboard)
-  if($restart){
+  if($restart -and -not $FixtureRoot){
     if(-not (Test-Path -LiteralPath $service)){$blockers+='DASHBOARD_SERVICE_PS1_MISSING'}
     try{$null=Get-ScheduledTask -TaskName $taskName -ErrorAction Stop}catch{$blockers+='DASHBOARD_TASK_MISSING'}
   }
   return [ordered]@{
     item='ROLLBACK Web PR #211 dashboard';deploy_id=$DeployId;mode=$mode;time_taiwan=Now8
     uncertain=$uncertain;blockers=$blockers;source_commit=if($rec){$rec.source_commit}else{$null}
-    restart_dashboard=$restart;files=$files
+    restart_dashboard=$restart;files=$files;dependencies=$dependencies;fixture_root=$FixtureRoot
     restart_command=if($restart){"powershell -NoProfile -File `"$service`" stop ; (wait task Ready) ; Start-ScheduledTask -TaskName $taskName"}else{'none (static only)'}
   }
 }
@@ -84,9 +94,11 @@ function Get-Plan{
 if(-not $Worker){
   $plan=Get-Plan
   if($mode -eq 'DRY_RUN'){
+    if($FixtureRoot){$plan.dryrun_verify='FILESYSTEM_ONLY_RUNTIME_NOT_CHECKED'}else{
     & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'record-version.ps1') -Label "$DeployId-rollback-dryrun" -OutFile (Join-Path $run 'rollback-dryrun-version.json')|Out-Null
     & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'verify.ps1') -Label "$DeployId-rollback-dryrun" -ExpectedActive $ExpectedActive -OutFile (Join-Path $run 'rollback-dryrun-verify.json')|Out-Null
     $plan.dryrun_verify=(Get-Content -LiteralPath (Join-Path $run 'rollback-dryrun-verify.json') -Raw|ConvertFrom-Json).result
+    }
     Save 'rollback-plan.json' $plan
     L "DRY RUN ONLY - nothing written to PROD, nothing restarted. plan=$planPath"
     foreach($f in $plan.files){L "$($f.action) $($f.rel)  prod=$($f.prod_sha256) -> $($f.restore_sha256)"}
@@ -105,7 +117,14 @@ if(-not $Worker){
   $a=(@($old.files)|ForEach-Object{"$($_.rel)|$($_.prod_sha256)"}|Sort-Object) -join ';'
   $b=(@($plan.files)|ForEach-Object{"$($_.rel)|$($_.prod_sha256)"}|Sort-Object) -join ';'
   if($a -ne $b){L 'REFUSED: PROD hashes changed since the rollback dry run.';exit 3}
+  Assert-DependencyPlan $old $plan
+  if($old.fixture_root -ne $FixtureRoot){throw 'TARGET_KIND_CHANGED_SINCE_DRY_RUN'}
   $args2=@('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',"`"$PSCommandPath`"",'-DeployId',$DeployId,'-Execute','-Worker','-ExpectedActive',$ExpectedActive,'-VerifyTimeoutSeconds',$VerifyTimeoutSeconds,'-Origin',$Origin,'-ProductionRoot',"`"$ProductionRoot`"",'-RunRoot',"`"$RunRoot`"")
+  if($FixtureRoot){
+    $args2+=@('-FixtureRoot',('"'+$FixtureRoot+'"'))
+    & $ps @($args2|ForEach-Object{([string]$_).Trim('"')})
+    exit $LASTEXITCODE
+  }
   $si=New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ShowWindow=[uint16]0}
   $r=Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{CommandLine=("`"$ps`" "+($args2 -join ' '));CurrentDirectory=$here;ProcessStartupInformation=$si}
   if($r.ReturnValue -ne 0){L "DETACH_FAILED rv=$($r.ReturnValue)";exit 4}
@@ -115,9 +134,10 @@ if(-not $Worker){
 }
 
 # ------------------------------------------------------------------ worker (detached, -Execute)
-function Restart-DashboardViaService([string]$tag){
+function Stop-DashboardViaService([string]$tag){
   $old=@(Get-NetTCPConnection -State Listen -LocalPort 8788 -ErrorAction SilentlyContinue)|Select-Object -First 1 -ExpandProperty OwningProcess
   $info=[ordered]@{old_pid=$old;stop_at=Now8}
+  if($plan.dependencies.changed){$script:stopped=$info} # Preserve stop-attempt ownership even if confirmation throws.
   $code=Invoke-Child $service @('stop') (Join-Path $run "$tag-stop.out.txt") (Join-Path $run "$tag-stop.err.txt")
   $info.stop_exit=$code
   if($code -ne 0){throw "DASHBOARD_STOP_FAILED(exit $code)"}
@@ -126,6 +146,11 @@ function Restart-DashboardViaService([string]$tag){
   if(@(Get-NetTCPConnection -State Listen -LocalPort 8788 -ErrorAction SilentlyContinue).Count){throw 'DASHBOARD_PORT_NOT_RELEASED'}
   while((Get-ScheduledTask -TaskName $taskName).State -ne 'Ready' -and (Get-Date) -lt $deadline){Start-Sleep -Milliseconds 500}
   if((Get-ScheduledTask -TaskName $taskName).State -ne 'Ready'){throw 'DASHBOARD_TASK_NOT_READY(IgnoreNew would drop the start)'}
+  return $info
+}
+function Restart-DashboardViaService([string]$tag,$stopped=$null){
+  $info=if($stopped){$stopped}else{Stop-DashboardViaService $tag}
+  $old=$info.old_pid
   Start-ScheduledTask -TaskName $taskName
   $info.start_at=Now8
   $deadline=(Get-Date).AddSeconds(60);$new=$null
@@ -142,10 +167,18 @@ function Restart-DashboardViaService([string]$tag){
 
 $lock=[IO.File]::Open((Join-Path $run 'rollback-worker.lock'),'CreateNew','Write','None')
 $result=[ordered]@{deploy_id=$DeployId;item='ROLLBACK Web PR #211 dashboard';status='STARTED';uncertain=@();stages=[ordered]@{}}
+$stopped=$null;$restoreStarted=$false
 try{
   $plan=Get-Plan
   $result.uncertain=$plan.uncertain
   if($plan.blockers.Count){throw "BLOCKED: $($plan.blockers -join '; ')"}
+  $dry=Get-Content -LiteralPath $planPath -Raw|ConvertFrom-Json
+  if($dry.mode -ne 'DRY_RUN' -or @($dry.blockers).Count){throw 'ROLLBACK_DRY_RUN_REQUIRED'}
+  Assert-DependencyPlan $dry $plan
+  $a=(@($dry.files)|ForEach-Object{"$($_.rel)|$($_.prod_sha256)"}|Sort-Object) -join ';'
+  $b=(@($plan.files)|ForEach-Object{"$($_.rel)|$($_.prod_sha256)"}|Sort-Object) -join ';'
+  if($a -ne $b){throw 'HASH_CHANGED_SINCE_ROLLBACK_DRY_RUN'}
+  if(-not $FixtureRoot){
   L 'record-version before'
   & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'record-version.ps1') -Label "$DeployId-rollback-before" -OutFile (Join-Path $run 'rollback-version-before.json')|Out-Null
   L 'verify before (recorded only; a rollback runs because something is already wrong)'
@@ -154,6 +187,9 @@ try{
   $baseline=Join-Path $run 'verify-before.json'
   if(-not (Test-Path -LiteralPath $baseline)){$baseline=Join-Path $run 'rollback-verify-before.json'}
 
+  }
+  if($plan.dependencies.changed -and -not $FixtureRoot){$stopped=Stop-DashboardViaService 'dependency-rollback-stop';$result.stages.dependency_stop=$stopped}
+  $restoreStarted=$true
   $out=@()
   foreach($f in $plan.files){
     if($f.action -like 'none*'){$out+="$($f.rel)=already";continue}
@@ -166,13 +202,18 @@ try{
       $out+="$($f.rel)=restored"
     }catch{$out+="$($f.rel)=RESTORE_FAILED($($_.Exception.Message))"}
   }
+  $result.stages.dependency_restore=Invoke-Dependencies 'restore'
   $result.stages.restore=$out
   L "restore: $($out -join ', ')"
   if(@($out|Where-Object{$_ -like '*RESTORE_FAILED*'}).Count){$result.status='ROLLBACK_PARTIAL (backup kept; finish by hand per RUNBOOK.md)'}
 
+  if($FixtureRoot){
+    if($result.status -eq 'STARTED'){$result.status='ROLLED_BACK_FILESYSTEM_VERIFIED'}
+    return
+  }
   if($plan.restart_dashboard){
     L 'dashboard restart (dashboard-service.ps1 stop -> Start-ScheduledTask)'
-    $rs=$null;try{$rs=Restart-DashboardViaService 'rollback'}catch{$rs=[ordered]@{error=$_.Exception.Message}}
+    $rs=$null;try{$rs=Restart-DashboardViaService 'rollback' $stopped;$stopped=$null}catch{$rs=[ordered]@{error=$_.Exception.Message}}
     $result.stages.restart=$rs
     L "restart: old=$($rs.old_pid) new=$($rs.new_pid) error=$($rs.error)"
     if($rs.new_pid){
@@ -204,8 +245,18 @@ try{
 }catch{
   $result.status=if($result.status -eq 'STARTED'){'STOPPED'}else{$result.status};$result.error=$_.Exception.Message;L "ERROR $($_.Exception.Message)"
 }finally{
+  if($stopped){
+    if($restoreStarted){$result.status='ROLLBACK_PARTIAL_SERVICE_STOPPED';$result.recovery_error='Inspect verified backup and finish rollback before starting Dashboard.'}
+    else{
+      try{
+        if(@(Get-NetTCPConnection -State Listen -LocalPort 8788 -ErrorAction SilentlyContinue).Count -or (Get-ScheduledTask -TaskName $taskName).State -ne 'Ready'){throw 'STOP_FAILED_RESTART_NOT_SAFE'}
+        $result.stages.failure_restart=Restart-DashboardViaService 'failure' $stopped
+      }catch{$result.status='FAILED_RESTART';$result.recovery_error=$_.Exception.Message}
+    }
+  }
   $result.finished=Now8
   Save 'rollback-result.json' $result
   L "RESULT $($result.status)"
   $lock.Dispose()
 }
+if($FixtureRoot -and $result.status -ne 'ROLLED_BACK_FILESYSTEM_VERIFIED'){exit 2}

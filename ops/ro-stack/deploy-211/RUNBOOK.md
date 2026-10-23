@@ -35,5 +35,27 @@ login／char／map 的 PROD 路徑程序：PID、啟動時間、session、exe SH
 - #211：`rollback-211.ps1 -DeployId <id>`（dry run）→ `-Execute`；還原列明檔案、刪除新增檔，部署有重啟就經 dashboard-service／排程重啟，並重查環境變數名稱。
 - PROD 的 bytes 既不是部署後也不是部署前（有人改過）時回滾拒絕：停報。
 
+## npm 相依（同一份 Web item）
+- 候選根目錄可放成對 `package.json`、`package-lock.json`；仍禁止直接放 `node_modules`。lock 有變才在 `<RunRoot>/<id>/npm-stage` 執行真正 `npm ci --omit=dev --no-audit --no-fund`，安裝腳本照 npm 原規則執行。
+- changed-lock 第一次 dry-run 另給 `-StoragePlan <json>`：先用既有 `scripts/storage-budget-guard.mjs --plan` 准入，保存 `npm-capacity.json`／`npm-storage-plan.json`。計畫的 `outputRoot` 必須是該 stage 絕對路徑，`operation=build`；其餘欄位依 storage-plan-v1（容量要含完整新樹、產物與安裝暫存，不是只有 lock 大小）。未提供或容量不足就擋，不在正式目錄跑 npm。
+- dry-run 的 `dependencies.actions` 列 ci → 備份整組 → 整樹換上 → 驗樹；`npm-stage.json` 固定前樹、後樹及兩份 package hash。Execute、worker 都重查原計畫，候選／stage／目標 drift 任一不同就停。
+- lock 未變時不建 stage、不備份或寫入 node_modules；其餘一般 item 照原流程。package 檔保留原始位元組，不改換行或相依版本。
+- 相依有變時，先經原 dashboard-service 停 Dashboard／等埠釋放，再備份整組並驗 hash；以驗證過的暫存樹 rename 換上（不先遞迴刪舊樹），成功後才重啟。node_modules 包含隱藏檔與空目錄，全部精確比對；連結拒絕，沒有檔案例外。
+- `rollback-211.ps1 -DeployId <id> -CheckRollback` 等同 rollback dry-run：驗完整備份、目前樹只准前／後狀態；之後 `-Execute` 還原整組再驗前樹。未知改動拒絕，不覆蓋後續部署。
+- 若換樹時 worker／機器中斷，目標可能暫時不存在；只有保存的 `node_modules.g211-swap-previous` 精確等於 record 前樹時，check-rollback 才准從已驗證備份回復。中斷留下的 `g211-*-next/previous` 保留作診斷，後續部署遇到同名路徑會擋；中控比對 record 後清理，工具不盲刪未知殘留。
+- 備份與 package 檔沿用 `<ProductionRoot>/deploy-backups/<id>/prev`，record.json 同時記 `dependencies`。普通舊 record 沒這個欄位也照原檔案回退。
+
+### 離線 fixture 預演（不是 runtime 驗收）
+使用獨立容器，例如 `E:/codex-task-data/<task>/fixture`，內含互不涵蓋的 `target`、`candidate`、`runs`；target 至少建立空的 `ops/ro-stack`。三者均不能含任何連結，fixture 根不能是正式目錄或其祖先／後代。
+```
+$common=@('-DeployId','fixture','-ProductionRoot',"$root/target",'-RunRoot',"$root/runs",'-FixtureRoot',$root)
+$deploy=@('-CandidateDir',"$root/candidate",'-SourceCommit',$sha,'-StoragePlan',"$root/storage-plan.json")
+.\deploy-211.ps1 @common @deploy
+.\deploy-211.ps1 @common @deploy -Execute
+.\rollback-211.ps1 @common -CheckRollback
+.\rollback-211.ps1 @common -Execute
+```
+fixture Execute 同步走原 worker 的備份／換上／還原，不碰服務、排程、HTTP 或 DB；結果只標 `DEPLOYED_FILESYSTEM_VERIFIED`／`ROLLED_BACK_FILESYSTEM_VERIFIED`，失敗回非零，不標 runtime 健康。正式模式不採用此分支，照原健康驗證與隱藏 worker。自動測試由 Windows 的 `npm test` 收錄 `tests/ops/deploy-211-dependencies.test.ts`；非 Windows 沒有 Windows PowerShell/CIM，明確不執行此平台專用 suite。手動變異：`node --max-old-space-size=1024 scripts/mutate-deploy-211-dependencies.mjs`（registerHooks 記憶體變異，0 存活才通過）。
+
 ## 隨時可跑的唯讀命令
 `verify.ps1 [-BaselineFile <json>] [-OutFile <json>]` · `record-version.ps1 [-OutFile <json>]`
