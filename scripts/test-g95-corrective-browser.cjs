@@ -35,7 +35,7 @@ const traces=[];
   page.on('response',r=>{const u=new URL(r.url());if(u.pathname.startsWith('/api/'))e.apiResults.push({width,phase,path:u.pathname,status:r.status(),method:r.request().method(),at:new Date().toISOString()});});
   const sceneRequests=[];page.on('request',r=>{if(/login-background-lofi-\d\d/.test(r.url()))sceneRequests.push(r.url())});
   await page.goto(base);await page.locator('#loginSubmit:not([disabled])').waitFor();await screenshot('login');
-  assert.equal(await page.locator('link[href*="r017-select-shadow"]').count(),1);
+  const uiKit=page.locator('link[href^="/ro-ui-kit.css?"]');assert.equal(await uiKit.count(),1);assert.equal(await uiKit.getAttribute('href'),(await import('./lib/dashboard-asset-version-test.mjs')).dashboardAssetUrl('ro-ui-kit.css'));
   const authAudioBefore=await page.locator('#authAudio').getAttribute('aria-pressed');
   await click('#authAudio');assert.notEqual(await page.locator('#authAudio').getAttribute('aria-pressed'),authAudioBefore);await click('#authAudio');assert.equal(await page.locator('#authAudio').getAttribute('aria-pressed'),authAudioBefore);
   await page.locator('#username').fill(creds.username);await page.locator('#password').fill(creds.password);await click('#loginSubmit');

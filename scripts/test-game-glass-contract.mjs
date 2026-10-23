@@ -1,4 +1,5 @@
 import {assertG95AppIdentity} from './lib/g95-app-pin.mjs';
+import {dashboardAssetUrl} from './lib/dashboard-asset-version-test.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -27,12 +28,12 @@ test('protected login, character select, r017 shadow and shared styles are uncha
   // #worldMapOverlay[data-travel-waiting] pending-travel layout). login-ambient.js is unchanged since eb3d476d.
   const laterBaseline=p=>baseline(p,'715af323b');
   for(const f of ['styles.css','login-ambient.js'])assert.equal(read(web+f),laterBaseline(web+f),f);
-  assert.match(html,/ro-ui-kit.css\?v=r017-select-shadow/);
+  assert.ok(html.includes(dashboardAssetUrl('ro-ui-kit.css')+'"'));
 });
 test('character creation uses the approved glass card without a first-job aspiration (G8L-108)',()=>{
   const form=html.slice(html.indexOf('<form id="characterForm"'),html.indexOf('</form>',html.indexOf('<form id="characterForm"')));
   assert.match(form,/class="auth-card ro-create-card hidden"/);
-  assert.match(html,/character-create-glass\.css\?v=g108-hair-v1/);
+  assert.ok(html.includes(dashboardAssetUrl('character-create-glass.css')+'"'));
   assert.equal((form.match(/name="targetJob"/g)??[]).length,0);
   assert.match(form,/id="createBack"/);
   assert.match(form,/id="createSubmit"/);
@@ -68,12 +69,10 @@ test('floor loader and obsolete top markup are replaced structurally',()=>{
   assert.doesNotMatch(html,/ro-floor-theme|roFloorTheme|id="accountName"/);
   assert.match(html,/class="game-status-cluster"/);
   assert.match(html,/class="game-background-settings"/);
-  for(const f of ['game-background.css','compact-bar.css','game-background.js'])assert.ok(html.includes('/'+f+'?v=glass-v1'));
-  // G8L-268: game-glass.css cache identity moves with its bytes: G8L-201 #119 (glass-g201-popup-v1), G8L-236 #117 (-g236-v3),
-  // G8L-203 #138 (-g203m), G8L-117 #151/#153 (-g117r38); earlier glass-g111-mobile-v2 came from G8L-111 integration b0a79383.
-  assert.ok(html.includes('/game-glass.css?v=glass-g201-popup-v1-g236-v3-g203m-g117r38-g269a-g269b-g269c'));
-  // G8L-108 changed only the mobile nav assets; their cache identities move with their bytes.
-  assert.ok(html.includes('/mobile-nav.js?v=g243-v1')); assert.ok(html.includes('/mobile-nav.css?v=g243-v1'));
+  for(const f of ['game-background.css','compact-bar.css','game-background.js'])assert.ok(html.includes(dashboardAssetUrl(f)+'"'));
+  // G8L-211 controller D31: cache identities follow the actual asset bytes.
+  assert.ok(html.includes(dashboardAssetUrl('game-glass.css')+'"'));
+  assert.ok(html.includes(dashboardAssetUrl('mobile-nav.js')+'"')); assert.ok(html.includes(dashboardAssetUrl('mobile-nav.css')+'"'));
   assert.ok(!/mobile-nav\.(js|css)\?v=glass-v1/.test(html));
   assert.ok(html.indexOf('/game-glass.css')>html.indexOf('/service-entry.css'));
 });
