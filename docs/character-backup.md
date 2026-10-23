@@ -43,7 +43,9 @@ SHA256 必須存於檔外；是完整性核對，不是簽章。對同次讀入 
 - 原廠角色保存只回寫**狀態**；char_delete 反而 INSERT charlog（`:2074–2076`），行為 log 在 logs.sql。本專案沒有特性要求背離此形狀：PA 紀錄只讀存證、管理設定不回捲。
 - 原廠用 mail.dest_id 定義收件人（`:2049`）。專案 `015-g8l-auction-mail.sql:88–118` 的 dest_char_id／mail_id 採相同父子對照，不再以欄名字面猜範圍。
 - 原廠蛋以 `card1 | card2<<16` 連 pet（`:1995–1997`）。本版尚未實作蛋所有權／移轉邊界證明，故仍安全拒絕；不是原廠沒有映射，亦不聲稱已支援。
-- 經濟鏈不是角色存檔的一部分；依審查 F2 新規格只讀證據並 fail-closed，絕不為單角回捲 DELETE 他角物品或全庫資料。使用既有 mysql2／MariaDB 交易，不另造 dump parser／runtime 通道。
+- 原廠 `src/map/storage.cpp:913–945,955–981` 以目前角色 guild_id 找公會容器，加入成功才扣背包；`src/char/int_storage.cpp:39–41,84–109` 依 account_id／guild_id 存讀一般／公會倉庫。`src/char/int_mail.cpp:89–109` 保存 send_id、dest_id、zeny，寄出的價值仍屬另一角色收件匣。沿用這些所有權鍵；本工具限單角色回復，不能連共享倉庫／他角一起回捲，故在既有只讀 count/hash 機制中有變就拒絕，不自創另一套經濟補償。
+- roBrowser [Storage.js](https://github.com/MrAntares/roBrowserLegacy/blob/master/src/Engine/MapEngine/Storage.js) 以 reqAddItem／reqRemoveItem 送封包、依 ADD_ITEM_TO_STORE／DELETE_ITEM_FROM_STORE 更新；[Mail.js](https://github.com/MrAntares/roBrowserLegacy/blob/master/src/Engine/MapEngine/Mail.js) 依 MAIL_REQ_SEND 回覆呈現結果，沒有客戶端 DB 回捲。遊戲中的跨容器移轉仍照伺服器權威，本工具不新增 runtime 結果通道。
+- 經濟鏈不是角色存檔的一部分；只讀證據並 fail-closed，絕不為單角回捲 DELETE 他角物品或全庫資料。限本次不建全域經濟歷史、只加守門的範圍，差異即拒絕是唯一不會回捲共享價值的處理；使用既有 mysql2／MariaDB 交易，不另造 dump parser。
 
 ### 可還原的狀態（DIRECT／INDIRECT／ACCOUNT）
 
@@ -67,7 +69,7 @@ SHA256 必須存於檔外；是完整性核對，不是簽章。對同次讀入 
 |---|---|---|
 | 紀錄／稽核 | persistent_agent_command, persistent_agent_combat_event, persistent_agent_rollout_event, persistent_life_event, persistent_life_session | 只讀指定角色並存證；**永不 DELETE／INSERT 還原**；備份後新增列保留，pending command 仍拒絕 |
 | 管理設定 | persistent_agent_rollout_allowlist, character_meta | 不備份成可還原狀態、不還原；管理員停用／角色別不能回捲 |
-| 經濟邊界 | auction.seller_id/buyer_id；g8l_auction_listing.seller_char_id/buyer_char_id；g8l_auction_order.buyer_char_id；g8l_auction_order_fill.seller_char_id；g8l_boundary_intent.char_id | 只讀相關列 count/hash，變動拒絕，不回捲。任一鍵缺首欄索引明確拒絕（現行部分來源 DDL 確有此限制） |
+| 經濟邊界 | mail.send_id；auction.seller_id/buyer_id；g8l_auction_listing.seller_char_id/buyer_char_id；g8l_auction_order.buyer_char_id；g8l_auction_order_fill.seller_char_id；g8l_boundary_intent.char_id | 只讀相關列 count/hash，變動拒絕，不回捲。任一鍵缺首欄索引明確拒絕（現行部分來源 DDL 確有此限制） |
 | 共享社交／商店 | guild/guild_member/guild_expulsion、party/party_bookings、guild_storage_log、buyingstores/items、vendings/items、merchant_configs、char_configs | 跨角色／帳號／world 設定，不還原 |
 | 稽核／安全 hold | charlog/interlog、character_meta_audit、web_admin_quarantine_recovery_events、web_support_session_events/action_events、g8l_ledger、g8l_auction_item_hold、其他明確登記 log | 不回捲；hold 可作物品外移的只讀拒絕證據 |
 | 帳號／Web 管理 | login、user_configs、Web 登入／帳號／偏好／權限／限流／OAuth、web_voice_messages、web_auction_player/watch/text_request、persistent_agent_live_storage、persistent_agent_gacha_week | 不屬角色存檔；精確表名登記，不採 prefix 豁免；effective_char_id 也有明確欄對照 |
@@ -80,10 +82,10 @@ SHA256 必須存於檔外；是完整性核對，不是簽章。對同次讀入 
 在同一 restore 交易、任何 DELETE 及 preimage 寫入前：
 
 1. 備份中的非 0 unique_id 現在出現在目前可還原範圍外，拒絕 VALUE_MOVED_OUTSIDE_SCOPE。只讀查 inventory／cart_inventory／storage／vip_storage／guild_storage／mail_attachments／auction／g8l_auction_listing／g8l_mail_attachment／g8l_auction_item_hold；不刪外部資料。IncludeAccount 時只有該帳號 storage 才算範圍內。
-2. 預設備份也只讀保存該帳號 storage count/hash（不輸出 storage rows、不還原）。沒有雙方 opt-in，任何 count 或 hash 變更都拒絕 STORAGE_CHANGED，包含沒有 unique_id 的可疊物。
-3. mail／g8l_mail 的**帶附件信件集合**有新增／消失，拒絕 MAIL_ATTACHMENTS_CHANGED；原廠 mail 的非零 zeny 也算附件。不能把別人新寄來的物品默默 DELETE。拍賣／boundary 證據變動另拒絕 VALUE_BOUNDARY_CHANGED。
+2. 預設備份也只讀保存該帳號 storage count/hash（不輸出 storage rows、不還原）。沒有雙方 opt-in，任何 count 或 hash 變更都拒絕 STORAGE_CHANGED。另以目前 char.guild_id 讀 guild_storage、account_id 讀 vip_storage，保存 guards.sharedStorage；任一 count/hash 變更都拒絕 SHARED_STORAGE_CHANGED，包含沒有 unique_id 的可疊物。guild_storage 存在卻缺 char.guild_id 即 SCHEMA_REQUIRED；RELATIONS 仍禁止還原前後換公會。其他公會／帳號的容器不納入。VIP／公會倉庫不在 opt-in 還原範圍，IncludeAccount 也不能略過這道拒絕；缺所有權鍵首欄索引仍 SCOPE_INDEX_REQUIRED。
+3. mail／g8l_mail 的**帶附件信件集合**有新增／消失，拒絕 MAIL_ATTACHMENTS_CHANGED；原廠 mail 的非零 zeny 也算附件。不能把別人新寄來的物品默默 DELETE。拍賣／boundary 證據變動另拒絕 VALUE_BOUNDARY_CHANGED；mail.send_id=目標角色的寄出信件 count/hash 也在 boundary，寄給 B 的 500z 不再被略過。mail.send_id 缺首欄索引就拒絕，不自動補索引。
 
-`offline-character-rows-v3` 包含 target、char/account、includeAccount、完整 catalog/schemaVersion、HEX／NULL rows、每表 count/SHA256，以及 guards.storage／guards.boundary。**舊 v1/v2 缺 F2 證據，不接受**。列 hash 依 canonical 欄名與排序列字串計算，保留重複列。
+`offline-character-rows-v3` 包含 target、char/account、includeAccount、完整 catalog/schemaVersion、HEX／NULL rows、每表 count/SHA256，以及 guards.storage／guards.sharedStorage／guards.boundary。**舊 v1/v2 及缺 sharedStorage 證據的早期 v3 都不接受還原**，不補造舊證據。列 hash 依 canonical 欄名與排序列字串計算，保留重複列。
 
 IncludeAccount 不是完整帳號還原；僅上述五表，且要求該帳號**所有角色**都離線、PA 不常駐、無 pending，鎖各自範圍。預設不要求其他角色離線，但同帳號 storage 有變會拒絕，而不是忽略。
 
@@ -96,7 +98,7 @@ IncludeAccount 不是完整帳號還原；僅上述五表，且要求該帳號**
 - 保留 FK，原廠 mail 附件先刪、mail 先插，不用 REPLACE／IGNORE。失敗 ROLLBACK；rollback 連線失敗報 TRANSACTION_OUTCOME_UNKNOWN。DB COMMIT 回覆遺失不能盲目假定成功或回滾。
 - 每批範圍讀取上限為每表 20,000 列、該批合計 100,000 列／64MiB；外部 unique_id 證據為每表 20,000 列／64MiB，並非所有外部表合計上限。檔案 64MiB、catalog 256 表；超限拒絕，不靜默截斷。長期角色的 audit 超限仍可能拒絕，不宣稱無界歷史可用。lock wait 5 秒，CLI 120 秒銷毀自己的 connection，不 retry。
 - N=1000 在線而未執行 CLI 時，新增 runtime SQL／bytes=0；操作時有 catalog、狀態／storage／boundary 範圍讀與 restore 外部物品查詢。沒有千人真機延遲量測，不承諾零鎖競爭；next-key/gap locks 可能短暫影響鄰居。
-- 不保證任意跨角色交易／無 unique_id 交易的全域副作用可回復；這三道拒絕不是全域經濟歷史證明。不能以備份檔存在推論所有真人操作都可安全回捲。
+- 帳號／VIP／目前公會倉庫、寄出信件、拍賣的可觀測變動會拒絕，即使沒有 unique_id，不能再概括為「跨角色經濟副作用不處理」。仍不保證交易、擺攤等沒有留在上述邊界的 DB 痕跡、或完成後痕跡已消失的全域經濟歷史可偵測／回復；這三道拒絕不是完整歷史證明。不能以備份檔存在推論所有真人操作都可安全回捲。
 
 ## 驗收與已知限制
 
@@ -110,7 +112,7 @@ node --max-old-space-size=512 --test --test-concurrency=1 --test-timeout=180000 
 
 公開 runCharacterBackup 經真 mysqlAdapter SQL 路徑、Node SQLite :memory: 驗 A/B 隔離、價值邊界、紀錄保留、rollback、revision。fixture 只翻譯 MariaDB 語法；HEX(NULL) 明確保留 MariaDB NULL 語意。另對**真實 inspect** 餵 mysql2 字串 NON_UNIQUE 列，驗 unique／prefix 防線，未用 inspect 替身掩蓋型別差異。
 
-變異用 registerHooks 在記憶體改壞、不寫產品目錄；原作者 20＋審查 specs.json **18**（含兩個 CRLF 錨點）＋8 個新增守門，共 46，必須全部匹配 assertion、0 存活／0 未執行。先鎖 char 的 SQL 呼叫契約有測試，但真實鎖定驗收仍獨立列以下項。
+變異用 registerHooks 在記憶體改壞、不寫產品目錄；原作者 20＋審查 specs.json **18**（含兩個 CRLF 錨點）＋8 個新增守門，共 46；本輪再加 11 筆寄件／共享倉庫／獨立拍賣鍵變異，合計 57，必須全部匹配 assertion、0 存活／0 未執行。先鎖 char 的 SQL 呼叫契約有測試，但真實鎖定驗收仍獨立列以下項。
 
 由中控另排，未執行的真 MariaDB／Native 驗收：
 

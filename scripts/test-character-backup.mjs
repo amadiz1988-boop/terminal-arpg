@@ -33,7 +33,7 @@ test('saved unique_id in another character inventory refuses restore', async () 
 }));
 
 test('incoming mail with attached zeny cannot disappear on restore', async () => setup(async f => {
-  f.add('mail', [{ id: '20', dest_id: '102', send_id: '102', zeny: '1000' }], ['id']); index(f, 'mail', 'dest_id');
+  f.add('mail', [{ id: '20', dest_id: '102', send_id: '102', zeny: '1000' }], ['id']); index(f, 'mail', 'dest_id'); index(f, 'mail', 'send_id');
   const result = await runCharacterBackup({ ...f.options, action: 'backup' });
   f.sql.exec("UPDATE mail SET dest_id='101'");
   await assert.rejects(runCharacterBackup({ ...f.options, action: 'restore', expectedSha256: result.sha256, preimage: join(f.dir, 'preimage.json') }), /MAIL_ATTACHMENTS_CHANGED/);
@@ -181,14 +181,21 @@ test('review indirect DELETE uses current companion IDs, not saved IDs', async (
   assert.deepEqual(f.all('skill_homunculus'), [{ homun_id: '10', id: '1', lv: '2' }, { homun_id: '8', id: '1', lv: '1' }]);
 }));
 
-test('auction seller and buyer escrow changes are evidence, never silently ignored', async () => setup(async f => {
-  f.add('g8l_auction_listing', [{ listing_id: '1', seller_char_id: '101', buyer_char_id: '102', unique_id: '0', amount: '1' }], ['listing_id']);
-  index(f, 'g8l_auction_listing', 'seller_char_id'); index(f, 'g8l_auction_listing', 'buyer_char_id');
-  const result = await runCharacterBackup({ ...f.options, action: 'backup' });
-  f.sql.exec("UPDATE g8l_auction_listing SET amount='2'");
-  await assert.rejects(runCharacterBackup({ ...f.options, action: 'restore', expectedSha256: result.sha256, preimage: join(f.dir, 'preimage.json') }), /VALUE_BOUNDARY_CHANGED/);
-  assert.equal(f.queries.some(q => q.sql.startsWith('DELETE')), false);
-}));
+for (const { name, fields } of [
+  { name: 'auction', fields: ['seller_id', 'buyer_id'] },
+  { name: 'g8l_auction_listing', fields: ['seller_char_id', 'buyer_char_id'] },
+  { name: 'g8l_boundary_intent', fields: ['char_id'] },
+]) for (const key of fields)
+  test(`auction seller and buyer escrow changes through ${name}.${key} refuse restore`, async () => setup(async f => {
+    f.add(name, [{ id: '1', ...Object.fromEntries(fields.map(field => [field, field === key ? '101' : '102'])), amount: '1' }], ['id']);
+    for (const field of fields) index(f, name, field);
+    const result = await runCharacterBackup({ ...f.options, action: 'backup' });
+    f.sql.exec(`UPDATE \`${name}\` SET amount='2'`);
+    const before = f.all(name);
+    await assert.rejects(runCharacterBackup({ ...f.options, action: 'restore', expectedSha256: result.sha256, preimage: join(f.dir, 'preimage.json') }), /VALUE_BOUNDARY_CHANGED/);
+    assert.deepEqual(f.all(name), before);
+    assert.equal(f.queries.some(q => q.sql.startsWith('DELETE')), false);
+  }));
 
 for (const name of ['cart_inventory', 'storage', 'vip_storage', 'guild_storage', 'mail_attachments', 'auction', 'g8l_auction_listing', 'g8l_mail_attachment', 'g8l_auction_item_hold'])
   test(`saved unique_id outside scope in ${name} refuses restore`, async () => setup(async f => {
@@ -197,12 +204,13 @@ for (const name of ['cart_inventory', 'storage', 'vip_storage', 'guild_storage',
       addColumn(f, name, 'unique_id');
       if (name === 'cart_inventory') f.sql.exec("INSERT INTO cart_inventory VALUES ('99','102',NULL,'0')");
     } else {
-      const owner = name === 'g8l_auction_listing' ? { listing_id: '99', seller_char_id: '102', buyer_char_id: '102' } : name === 'auction' ? { auction_id: '99', seller_id: '102', buyer_id: '102' } : name === 'g8l_auction_item_hold' ? {} : name === 'g8l_mail_attachment' ? { mail_id: '99' } : name === 'mail_attachments' ? { id: '99' } : { id: '99', account_id: '11' };
+      const owner = name === 'g8l_auction_listing' ? { listing_id: '99', seller_char_id: '102', buyer_char_id: '102' } : name === 'auction' ? { auction_id: '99', seller_id: '102', buyer_id: '102' } : name === 'g8l_auction_item_hold' ? {} : name === 'g8l_mail_attachment' ? { mail_id: '99' } : name === 'mail_attachments' ? { id: '99' } : name === 'guild_storage' ? { id: '99', guild_id: '8' } : { id: '99', account_id: '11' };
       f.add(name, [{ ...owner, unique_id: '0' }], [Object.keys(owner)[0] ?? 'unique_id']);
       for (const key of Object.keys(owner).filter(k => /seller|buyer/.test(k))) index(f, name, key);
+      if (name === 'guild_storage') { addColumn(f, 'char', 'guild_id', '7'); index(f, name, 'guild_id'); }
     }
     if (name === 'mail_attachments') {
-      f.add('mail', [{ id: '99', dest_id: '102' }], ['id']); index(f, 'mail', 'dest_id');
+      f.add('mail', [{ id: '99', dest_id: '102', send_id: '102' }], ['id']); index(f, 'mail', 'dest_id'); index(f, 'mail', 'send_id');
     }
     if (name === 'g8l_mail_attachment') {
       f.add('g8l_mail', [{ mail_id: '99', dest_char_id: '102' }], ['mail_id']); index(f, 'g8l_mail', 'dest_char_id');
@@ -216,7 +224,8 @@ for (const name of ['cart_inventory', 'storage', 'vip_storage', 'guild_storage',
 for (const name of ['mail', 'g8l_mail']) for (const direction of ['added', 'removed'])
   test(`attached inbox ${name} ${direction} refuses restore`, async () => setup(async f => {
     const g8l = name === 'g8l_mail', key = g8l ? 'mail_id' : 'id', dest = g8l ? 'dest_char_id' : 'dest_id', child = g8l ? 'g8l_mail_attachment' : 'mail_attachments';
-    f.add(name, [{ [key]: '20', [dest]: direction === 'added' ? '102' : '101' }], [key]); index(f, name, dest);
+    f.add(name, [{ [key]: '20', [dest]: direction === 'added' ? '102' : '101', ...(!g8l ? { send_id: '102' } : {}) }], [key]); index(f, name, dest);
+    if (!g8l) index(f, name, 'send_id');
     f.add(child, [{ [key]: '20', index: '0', unique_id: '0', amount: '1' }], [key, 'index']);
     const result = await runCharacterBackup({ ...f.options, action: 'backup' });
     f.sql.exec(`UPDATE \`${name}\` SET \`${dest}\`='${direction === 'added' ? '101' : '102'}'`);
@@ -240,8 +249,8 @@ for (const { name, fields } of [
   { name: 'g8l_auction_order', fields: ['buyer_char_id'] },
   { name: 'g8l_auction_order_fill', fields: ['seller_char_id'] },
 ])
-  test(`declared ${name} role columns require scoped indexes or explicit refusal`, async () => setup(async f => {
-    f.add(name, [{ id: '1', ...Object.fromEntries(fields.map(key => [key, '101'])) }], ['id']);
+  for (const role of fields) test(`declared ${name}.${role} requires scoped indexes or explicit refusal`, async () => setup(async f => {
+    f.add(name, [{ id: '1', ...Object.fromEntries(fields.map(key => [key, key === role ? '101' : '102'])) }], ['id']);
     await assert.rejects(runCharacterBackup({ ...f.options, action: 'backup' }), /SCOPE_INDEX_REQUIRED/);
     for (const key of fields) index(f, name, key);
     const result = await runCharacterBackup({ ...f.options, action: 'backup' });
@@ -316,6 +325,29 @@ for (const includeAccount of [false, true])
     assert.equal(f.queries.some(q => q.sql.startsWith('DELETE')), false);
     await assert.rejects(readFile(restore.preimage), { code: 'ENOENT' });
   }));
+
+test('guild storage cannot be backed up without the character guild ownership key', async () => setup(async f => {
+  f.add('guild_storage', [{ id: '50', guild_id: '7', amount: '1' }], ['id']); index(f, 'guild_storage', 'guild_id');
+  await assert.rejects(runCharacterBackup({ ...f.options, action: 'backup' }), /SCHEMA_REQUIRED/);
+  await assert.rejects(readFile(f.options.file), { code: 'ENOENT' });
+}));
+
+for (const name of ['guild_storage', 'vip_storage'])
+  test(`shared storage ${name} requires an indexed ownership key`, async () => setup(async f => {
+    addColumn(f, 'char', 'guild_id', '7');
+    const key = name === 'guild_storage' ? 'guild_id' : 'account_id';
+    f.add(name, [{ id: '50', [key]: '7', amount: '1' }], ['id']);
+    f.catalog.tables.find(t => t.name === name).indexes = [['id']];
+    await assert.rejects(runCharacterBackup({ ...f.options, action: 'backup' }), /SCOPE_INDEX_REQUIRED/);
+    await assert.rejects(readFile(f.options.file), { code: 'ENOENT' });
+  }));
+
+test('restore refuses an older v3 file without shared storage evidence', async () => setup(async f => {
+  await runCharacterBackup({ ...f.options, action: 'backup' });
+  const restore = await rewriteBackup(f, saved => { delete saved.guards.sharedStorage; });
+  await assert.rejects(runCharacterBackup(restore), /SHARED_STORAGE_CHANGED/);
+  assert.equal(f.queries.some(q => q.sql.startsWith('DELETE')), false);
+}));
 
 test('storage count or hash changes refuse restore without IncludeAccount', async () => setup(async f => {
   const result = await runCharacterBackup({ ...f.options, action: 'backup' });

@@ -58,6 +58,17 @@ const specs = [
   ['revision-monotonic', 'r.revision = enc(next);', 'void 0;', 'restored PA revision exceeds'],
   ['char-column-registry', "if (t.columns.some(c => /char/i.test(c.name) && !declared.includes(c.name))) fail('UNKNOWN_SCOPE');", '', 'unclassified seller_char_id'],
   ['driver-nonunique', 'idx.filter(i => i[0] === name && Number(i[4]) === 0)', 'idx.filter(i => i[0] === name && i[4] === 0)', 'real inspect accepts mysql2'],
+  ['auction-buyer-key', "BOUNDARY = { auction: ['seller_id', 'buyer_id'],", "BOUNDARY = { auction: ['seller_id'],", 'escrow changes through auction.buyer_id'],
+  ['listing-buyer-key', "const BOUNDARY = { auction: ['seller_id', 'buyer_id'], g8l_auction_listing: ['seller_char_id', 'buyer_char_id'],", "const BOUNDARY = { auction: ['seller_id', 'buyer_id'], g8l_auction_listing: ['seller_char_id'],", 'escrow changes through g8l_auction_listing.buyer_char_id'],
+  ['intent-key', "g8l_boundary_intent: ['char_id'], mail: ['send_id']", "mail: ['send_id']", 'escrow changes through g8l_boundary_intent.char_id'],
+  ['outgoing-mail-key', ", mail: ['send_id'] };", ' };', 'outgoing mail with 500 zeny'],
+  ['guild-storage-evidence', 'sharedPlan.guild_storage = [{ guild_id: [currentChar.guild_id] }];', '', 'guild stackable count'],
+  ['vip-storage-evidence', 'sharedPlan.vip_storage = [{ account_id: [enc(accountId)] }];', 'void 0;', 'VIP stackable count'],
+  ['shared-storage-guard', "fail('SHARED_STORAGE_CHANGED');", 'void 0;', 'guild stackable count'],
+  ['guild-ownership-key', 'sharedPlan.guild_storage = [{ guild_id: [currentChar.guild_id] }];', 'sharedPlan.guild_storage = [{ guild_id: [enc(accountId)] }];', 'guild stackable count'],
+  ['vip-ownership-key', 'sharedPlan.vip_storage = [{ account_id: [enc(accountId)] }];', 'sharedPlan.vip_storage = [{ account_id: [enc(charId)] }];', 'VIP stackable count'],
+  ['shared-storage-account-bypass', "if (!equal(saved.guards?.sharedStorage, guards.sharedStorage))", "if (!includeAccount && !equal(saved.guards?.sharedStorage, guards.sharedStorage))", 'VIP stackable count or hash changes refuse restore with IncludeAccount=true'],
+  ['guild-missing-ownership', "if (!currentChar.guild_id) fail('SCHEMA_REQUIRED');", '', 'guild storage cannot be backed up'],
 ];
 const data = source => 'data:text/javascript;base64,' + Buffer.from(source).toString('base64');
 const hook = data(`import {registerHooks} from 'node:module';
