@@ -2,22 +2,16 @@
 // eligibility and the job change itself come from Native receipts and readback.
 import {registerServiceEntry} from './service-entry.mjs';
 import {serviceRequest} from './service-entry-session.mjs';
-import {JobChangeSession} from './job-change-session.mjs?v=g108-v2';
+import {JobChangeSession} from './job-change-session.mjs?v=g108-v3';
 import {create, openSurface, closeSurface, roWindow} from './krm-frozen-shared.mjs';
 import {valkyrieStage} from './valkyrie-film.mjs';
+import {ReasonText} from './reason-text.generated.mjs';
 
 export const JOB_NAMES = Object.freeze({0: '初心者', 1: '劍士', 2: '魔法師', 3: '弓箭手', 4: '服事', 5: '商人', 6: '盜賊',
   7: '騎士', 8: '祭司', 9: '巫師', 10: '鐵匠', 11: '獵人', 12: '刺客', 14: '十字軍', 15: '武道家', 16: '賢者',
   17: '流氓', 18: '鍊金術師', 19: '吟遊詩人', 20: '舞孃'});
 export const jobName = id => id == null ? '讀取中' : JOB_NAMES[id] ?? `職業 ${id}`;
-const REASONS = {
-  JOB_CHANGE_SKILL_POINTS_UNSPENT: '請先使用剩餘技能點數，再進行轉職',
-  JOB_CHANGE_BASE_LEVEL_REQUIRED: 'Base Lv 未達轉職等級', JOB_CHANGE_JOB_LEVEL_REQUIRED: 'Job Lv 未達轉職等級',
-  JOB_CHANGE_CURRENT_JOB_CHANGED: '角色職業已變更，請重新開啟轉職服務', JOB_CHANGE_BRANCH_INVALID: '目前職業不能轉為此職業',
-  JOB_CHANGE_SELECTION_STALE: '資料已更新，請重新開啟轉職服務', JOB_CHANGE_SERVICE_UNAVAILABLE: '轉職服務目前無法使用',
-  JOB_CHANGE_RULES_UNCONFIRMED: '轉職服務尚未開放', JOB_CHANGE_READBACK_UNAVAILABLE: '角色資料同步中，請稍後再試',
-};
-const reasonText = r => REASONS[r] || '轉職未完成，職業沒有變更';
+const reasonText = r => ReasonText.known(r, 'jobChange') ?? '轉職未完成，職業沒有變更';
 
 // Level gaps and the remaining point blocker come from Native.
 export function levelGaps(snapshot) {
@@ -94,10 +88,12 @@ export function jobChangeSurface(snapshot, session) {
       body.replaceChildren(create('p', 'job-change-success', `轉職成功：${jobName(detail.receipt.resultingJobId)}`)); footer.hidden = true;
       notice.textContent = '伺服器已確認轉職，角色職業已核對。'; return;
     }
-    if (state === 'SUBMITTING' || state === 'PENDING_VERIFICATION') {
-      confirm.disabled = true; notice.textContent = state === 'SUBMITTING' ? '正在送出轉職' : '等待伺服器確認轉職結果；不會重複送出。';
+    if (state === 'SUBMITTING' || state === 'PENDING_VERIFICATION' || state === 'CHECKING') {
+      confirm.disabled = true; notice.textContent = state === 'SUBMITTING' ? '正在送出轉職' : state === 'CHECKING' ? '結果確認中'
+        : '等待伺服器確認轉職結果；不會重複送出。';
       body.querySelectorAll('button').forEach(b => { b.disabled = true; }); return;
     }
+    if (state === 'CLOSED') { notice.textContent = String(detail || ''); chosen = null; paintChoices(); return; }
     if (state === 'REJECTED') { notice.textContent = `轉職未完成：${reasonText(detail?.reasonCode ?? detail?.reason)}`; chosen = null; paintChoices(); return; }
     paintChoices();
   };
@@ -112,7 +108,7 @@ export function mountJobChange({storage = globalThis.localStorage} = {}) {
     if (state === 'CONFIRMED' && detail.freshTransition)
       document.dispatchEvent(new CustomEvent('ro-job-change-readback', {detail}));
   }});
-  registerServiceEntry('JOB_CHANGE', {preview:true,close: () => { scene?.dispose(); closeSurface(); }, mount: ({host, snapshot, isCurrent,pending=false}) => {
+  registerServiceEntry('JOB_CHANGE', {preview:true,close: () => { session.detach(); scene?.dispose(); closeSurface(); scene = null; }, mount: ({host, snapshot, isCurrent,pending=false}) => {
     if (!isCurrent()) return;
     scene = jobChangeSurface(snapshot, session); openSurface(scene, host);
     // A persisted intent (reload, lost response) is re-read by its original command id only.

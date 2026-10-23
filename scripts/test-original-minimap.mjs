@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
-import { readFile, readdir } from 'node:fs/promises';
+import { readdir } from 'node:fs/promises';
+import { dashboardAssetUrl, readDashboardTestFile as readFile } from './lib/dashboard-asset-version-test.mjs';
 import vm from 'node:vm';
 
-const context = vm.createContext({ globalThis: {} });
+const context = vm.createContext({ globalThis: {}, AbortController, setTimeout, clearTimeout });
+vm.runInContext(await readFile('ops/ro-stack/dashboard/command-tracking.js', 'utf8'), context);
 vm.runInContext(
   await readFile('ops/ro-stack/dashboard/original-minimap.js', 'utf8'),
   context,
@@ -19,7 +21,7 @@ const minimapFiles = await readdir('public/ro/client/minimaps');
 assert.equal(manifest.coverage.standardFarmRelease.count, 136);
 assert.equal(manifest.coverage.specialTransportHold.count, 24);
 assert.equal(minimapFiles.filter((file) => file.endsWith('.png')).length, 158);
-assert.match(dashboardDocument, /original-minimap\.js\?v=ro-original-minimap-v1/);
+assert.ok(dashboardDocument.includes(dashboardAssetUrl('original-minimap.js')));
 assert.match(dashboardSource, /background\.image/);
 assert.match(dashboardSource, /worldMapCoordinate/);
 assert.match(dashboardSource, /live\.portals/);

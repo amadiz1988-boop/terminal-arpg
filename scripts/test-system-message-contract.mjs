@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readDashboardTestFile as readFile } from './lib/dashboard-asset-version-test.mjs';
 import {
   SYSTEM_MESSAGE_FEED_LIMIT, SYSTEM_MESSAGE_WINDOW_MINUTES, joinSocialCursor, parseSystemMessageRow,
   SYSTEM_MIRROR_HOLD_MS, SYSTEM_MIRROR_WINDOW_MS, selectSystemMessageFeed, splitSocialCursor,
@@ -210,7 +210,7 @@ await check('frontend_renders_system_rows_as_text', async () => {
   assert.match(node, /message\.textContent = entry\.message;/);
   assert.doesNotMatch(node, /innerHTML/);
   const html = await readFile('ops/ro-stack/dashboard/index.html', 'utf8');
-  assert.ok(html.indexOf('/chat-unread.js?v=g245-v1') > html.indexOf('/app.js?v='));
+  assert.ok(html.indexOf((await import('./lib/dashboard-asset-version-test.mjs')).dashboardAssetUrl('chat-unread.js')+'"') > html.indexOf('/app.js?v='));
   assert.match(html, /data-chat-channel="system"/);
 });
 

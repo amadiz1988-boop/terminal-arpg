@@ -1,5 +1,6 @@
 /** Configuration contract only. rAthena remains execution authority. */
 import { validatePotionWeights } from './supply-weight-policy.mjs';
+import { zeroSupplyPurchases } from './supply-switch-migration.mjs';
 export const CONFIG_VERSION = 1;
 export const clone = (value) => JSON.parse(JSON.stringify(value));
 export const SUPPLY_RULE_ACTIONS = Object.freeze(['default', 'ignore', 'discard', 'sell', 'store', 'keep']);
@@ -87,12 +88,12 @@ const serviceFields = (name,label,key) => [flag(`supply.services.${name}.enabled
   num(`supply.services.${name}.distance`,`${label} 距離`,3,{group:'NPC 進階',advanced:true,matureKey:`${key}_distance`})];
 export const GHOST_ISLAND_SUPPLY_CONFIG_SCHEMA = Object.freeze({
   title:'補給設定', fields:[
-    flag('supply.enabled','啟用自動補給',true,{group:'基本'}),
     num('supply.weightTriggerPercent','負重觸發',80,{min:40,max:88,group:'基本',matureKey:'itemsMaxWeight_sellOrStore'}),
     num('supply.inventorySlotTrigger','背包格數觸發',95,{max:1000,group:'基本',matureKey:'itemsMaxNum_sellOrStore'}),
     ...serviceFields('storage','存倉','storageAuto'),...serviceFields('sell','販售','sellAuto'),
     flag('supply.services.buy.enabled','採購',true,{group:'服務'}),flag('supply.services.withdraw.enabled','提領',false,{group:'服務'}),
-    num('supply.services.storage.minZeny','存倉最低 Zeny',50,{max:2000000000,group:'NPC 進階',advanced:true,matureKey:'minStorageZeny'}),
+    // Disabled compatibility data only: W1 rollback needs the key; no UI or gameplay mapping. Remove with W2 by 2026-11-15.
+    num('supply.services.storage.minZeny','存倉最低 Zeny',0,{max:2000000000,readOnly:true}),
     flag('supply.services.storage.keepOpen','保持倉庫開啟',false,{group:'NPC 進階',advanced:true,matureKey:'storageAuto_keepOpen'}),
     flag('supply.tools.butterflyWing.required','蝴蝶翅膀需存在',true,{group:'固定政策',fixed:true}),
     flag('supply.loot.autoLoot','自動拾取',true,{group:'固定政策',fixed:true}),flag('supply.loot.autoStore','自動存放拾取物',false,{group:'固定政策',fixed:true}),
@@ -158,7 +159,6 @@ export function defaultCanonicalConfig(revision=0) {
 // Preserve combat and unrelated item rules; Native receives only numeric IDs.
 export function applySupplyCycleSettings(config, settings) {
   const next=clone(config), supply=next.supply;
-  supply.enabled=settings.enabled;
   supply.weightTriggerPercent=settings.returnWeight;
   supply.services.storage.enabled=settings.store;
   supply.services.sell.enabled=settings.sell;
@@ -240,7 +240,7 @@ function parseConfig(configText) {
   return {scalars,blocks};
 }
 const decode = (descriptor,value) => descriptor.type==='checkbox' ? Number(value)!==0 : descriptor.type==='number' ? value==='' && descriptor.nullable ? null : Number(value) : descriptor.type==='select' && typeof descriptor.default==='number' ? Number(value) : String(value);
-const gameplayKey = key => /^(?:attack|useSelf_|partySkill|buyAuto|sellAuto|storageAuto|getAuto|items(?:Take|Gather|Max)|teleportAuto|follow|minStorageZeny|relogAfterStorage)/.test(key) && !/password|encrypt|token|secret/i.test(key);
+const gameplayKey = key => /^(?:attack|useSelf_|partySkill|buyAuto|sellAuto|storageAuto|getAuto|items(?:Take|Gather|Max)|teleportAuto|follow|relogAfterStorage)/.test(key) && !/password|encrypt|token|secret/i.test(key);
 // M1 does not execute per-item OpenKore disposition (storage, sell, granular
 // pickup). Legacy items_control/pickupitems templates hold ~1666 rows; only the
 // identities owned by the canonical contract are projected. Every source line
@@ -260,9 +260,11 @@ export function migrateLegacyConfig({supplyCycle={},configText='',skillAutomatio
     retained.scalars[key]=value;
     if(!knownKeys.has(key) && !/^(attackSkillSlot|useSelf_skill|partySkill|buyAuto|getAuto|useSelf_item)_\d+(?:_|$)/.test(key)) unmapped.push(`config.txt ${key} 已保留，尚未提供欄位映射`);
   }
-  for(const [legacy,path] of Object.entries({enabled:'supply.enabled',returnWeight:'supply.weightTriggerPercent',store:'supply.services.storage.enabled',sell:'supply.services.sell.enabled',buy:'supply.services.buy.enabled'})) {
+  for(const [legacy,path] of Object.entries({returnWeight:'supply.weightTriggerPercent',store:'supply.services.storage.enabled',sell:'supply.services.sell.enabled',buy:'supply.services.buy.enabled'})) {
     if(supplyCycle[legacy]!==undefined) { setConfigPath(config,path,supplyCycle[legacy]); add(`supply-cycle.json.${legacy}`,path); }
   }
+  // G8L-211: the supply switch is gone; an old OFF means every purchase at 0% (see supply-switch-migration.mjs).
+  if(supplyCycle.enabled!==undefined) add('supply-cycle.json.enabled','supply.services.buy.rules','ADAPT',supplyCycle.enabled===false?'舊補給關閉轉成所有採購停用（藥水 0%）':'補給開關已移除，補給是掛機固定流程');
   const arrayByMature=new Map(allArrays.filter(x=>x.matureKey).map(x=>[x.matureKey,x]));
   const blocks=[...parsed.blocks]; const flattened=new Map();
   for(const [key,value] of Object.entries(parsed.scalars)) {
@@ -371,6 +373,7 @@ export function migrateLegacyConfig({supplyCycle={},configText='',skillAutomatio
   if(config.combat.attack.mode===-1) config.combat.profile=config.combat.skills.selfSkills.some(row=>/heal/i.test(row.skill))?'HEAL_SUPPORT':config.combat.skills.partySkills.length?'COMBAT_SUPPORT':'PASSIVE_FOLLOW';
   else config.combat.profile=!config.combat.attack.useWeapon?'SKILL_CAST':config.combat.skills.attackSlots.length?'HYBRID_DAMAGE':config.combat.attack.maxDistance>2?'RANGED_DAMAGE':'MELEE_DAMAGE';
   add('GLOBAL_AUTOLOOT/GLOBAL_AUTOSTORE','supply.loot','KEEP','專案固定政策');
+  if(supplyCycle.enabled===false) zeroSupplyPurchases(config.supply);
   const migration={source,sourceVersion:'legacy-openkore-web-v1',mappings,unmapped:[...new Set(unmapped)],retained,itemRuleProjection:projection,policy:{fixedOverlays:['GLOBAL_AUTOLOOT=YES','GLOBAL_AUTOSTORE=NO','Butterfly presence/non-consumable/weight=0','Fly default=ON']}};
   assertCanonicalConfig(config); return {config,migration};
 }
@@ -379,7 +382,6 @@ export function canonicalToOpenKorePreview(config) {
   assertCanonicalConfig(config);
   const lines=allFields.filter(field=>field.matureKey).map(field=>`${field.matureKey} ${encode(getConfigPath(config,field.path))}`);
   lines.push('itemsTakeAuto 2');
-  for(const service of ['storage','sell']) if(!config.supply.enabled) lines.push(`${service==='storage'?'storageAuto':'sellAuto'} 0`);
   for(const descriptor of allArrays.filter(array=>array.matureKey)) {
     for(const row of getConfigPath(config,descriptor.path)) {
       const identity=row.skill??row.item; lines.push(`${descriptor.matureKey} ${identity} {`);
@@ -387,7 +389,7 @@ export function canonicalToOpenKorePreview(config) {
         if(['skill','item'].includes(field.path))continue;
         const key=field.matureKey??field.path.replace(/^conditions\./,'');
         let value=getConfigPath(row,field.path);
-        if(key==='disabled' && descriptor.path.startsWith('supply.')) value=value || !config.supply.enabled || !getConfigPath(config,descriptor.path.replace(/\.rules$/,'.enabled'));
+        if(key==='disabled' && descriptor.path.startsWith('supply.')) value=value || !getConfigPath(config,descriptor.path.replace(/\.rules$/,'.enabled'));
         lines.push(`\t${key} ${encode(value)}`);
       }
       lines.push('}');

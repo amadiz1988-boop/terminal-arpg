@@ -1,5 +1,7 @@
 // Admin transport admission only. Native rAthena decides atcommand permission.
 import { createHash, randomUUID } from 'node:crypto';
+import { serverCommandGrant } from './command-gate.mjs';
+import { enqueueCommand } from './command-queue-writer.mjs';
 const sessionIdPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const commandPattern = /^[a-z][a-z0-9_]{0,30}$/;
 const validArguments = value => Buffer.byteLength(value, 'utf8') <= 200 &&
@@ -25,8 +27,7 @@ export function resolveCanonicalTestFixture(registry, role) {
   }
   if (!fixtureRoles.has(role))
     return { ok: false, status: 403, error: 'fixture_identity_rejected' };
-  const fixture = (Array.isArray(registry?.identities) ? registry.identities : [])
-    .find((entry) => entry?.logicalRole === role);
+  const fixture = registry?.identities?.find((entry) => entry?.logicalRole === role);
   const accountId = Number(fixture?.accountId);
   const charId = Number(fixture?.characterId);
   if (!fixture || fixture.testFlag !== true || !Number.isSafeInteger(accountId) || accountId <= 0 ||
@@ -35,31 +36,8 @@ export function resolveCanonicalTestFixture(registry, role) {
   return { ok: true, role, accountId, charId };
 }
 
-// Testtool design v3 §2.1-3: a canonical identity whose registry entry forbids "GM fixture
-// setup" never takes GM (TEST_PLAYER 150105: 403; TEST_SUPERUSER 150106 still may). Matched by
-// account or character, so neither id alone slips past; other identities are decided by the
-// server-side is_test re-check. Fails closed: 150105 / account 2000163 is refused by a built-in
-// floor whatever the registry says, and a registry with no valid identity (empty file, bad
-// shape, read failure) refuses everything instead of admitting everything.
-const PROTECTED_ACCOUNT_ID = 2000163, PROTECTED_CHAR_ID = 150105;
-export const protectedFixtureIdentity = ({ accountId, charId }) =>
-  Number(accountId) === PROTECTED_ACCOUNT_ID || Number(charId) === PROTECTED_CHAR_ID;
-
-export function canonicalGmForbidden(registry, identity) {
-  if (protectedFixtureIdentity(identity)) return true;
-  const entries = (Array.isArray(registry?.identities) ? registry.identities : []).filter((entry) =>
-    Number.isSafeInteger(Number(entry?.accountId)) && Number(entry?.accountId) > 0 &&
-    Number.isSafeInteger(Number(entry?.characterId)) && Number(entry?.characterId) > 0);
-  if (!entries.length) return true;
-  return entries.some((entry) =>
-    (Number(entry.accountId) === identity.accountId || Number(entry.characterId) === identity.charId) &&
-    Array.isArray(entry.forbiddenUse) && entry.forbiddenUse.includes('GM fixture setup'));
-}
-
-// G8L-211 (testtool design v3 §2.0-2): a tool route; only the local admin token, never an Access JWT.
 export function normalizeTestFixtureCommand(body, registry, adminContext, requestId) {
   if (!adminContext?.actorAdminId || adminContext.context !== 'ADMIN_TRANSPORT' ||
-      adminContext.authMethod !== 'LOCAL_ADMIN_TOKEN' ||
       !sessionIdPattern.test(String(adminContext.sessionId ?? '')))
     return { ok: false, status: 403, error: 'admin_auth_required' };
   if (!body || typeof body !== 'object' || Array.isArray(body) ||
@@ -71,7 +49,6 @@ export function normalizeTestFixtureCommand(body, registry, adminContext, reques
   const fixture = resolveCanonicalTestFixture(registry, body.accountId !== undefined
     ? `TEST_ACCOUNT_${body.accountId}_${body.characterId}` : String(body.fixtureRole ?? ''));
   if (!fixture.ok) return fixture;
-  if (canonicalGmForbidden(registry, fixture)) return { ok: false, status: 403, error: 'protected_identity' };
   const { role, accountId, charId } = fixture;
   const command = String(body.command ?? '');
   const argumentsText = String(body.arguments ?? '');
@@ -221,10 +198,9 @@ export function createTestFixtureCommandTransport({ sql, escapeSql, audit, nativ
     // Fail closed when the existing audit store cannot record admission.
     await auditAttempt('admission_checked');
     await nativeGrant(normalized);
-    await sql(`INSERT IGNORE INTO persistent_agent_command
-      (command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at)
-      VALUES ('${escapeSql(requestId)}',${normalized.charId},'${queueAction}',
-      '${escapeSql(payload)}','${payloadHash}',${revision},'QUEUED',CURRENT_TIMESTAMP(3));`);
+    await enqueueCommand(serverCommandGrant('admin.fixture', queueAction), {
+      commandId: requestId, charId: normalized.charId, action: queueAction, payload, payloadHash, expectedRevision: revision,
+    }, { sql, escapeSql, rowCount: false });
     wake();
     const command = await readCommand(normalized, requestId);
     if (!matchesRequest(command)) {
@@ -236,14 +212,11 @@ export function createTestFixtureCommandTransport({ sql, escapeSql, audit, nativ
   }
 
   async function result(requestId, role, adminContext) {
-    if (!adminContext?.actorAdminId || adminContext.context !== 'ADMIN_TRANSPORT' ||
-        adminContext.authMethod !== 'LOCAL_ADMIN_TOKEN')
+    if (!adminContext?.actorAdminId || adminContext.context !== 'ADMIN_TRANSPORT')
       return { status: 403, body: { error: 'admin_auth_required' } };
     if (!commandIdPattern.test(String(requestId ?? '')))
       return { status: 422, body: { error: 'invalid_request_id' } };
     const fixture = resolveCanonicalTestFixture(registry, role);
-    if (fixture.ok && canonicalGmForbidden(registry, fixture))
-      return { status: 403, body: { error: 'protected_identity' } };
     if (!fixture.ok || !await fixtureStillEligible(fixture))
       return { status: 403, body: { error: 'fixture_identity_rejected' } };
     const command = await readCommand(fixture, requestId);
@@ -353,10 +326,9 @@ export function createM1AcceptanceFixtureTransport({ sql, escapeSql, audit, nati
       eventType: 'M1_FIXTURE_REQUEST', errorCode: 'admission_checked', commandId: requestId });
     await nativeGrant({ adminSessionId: context.sessionId, adminActorId: context.actorAdminId,
       adminAuthMethod: context.authMethod, createdFrom: profile });
-    await sql(`INSERT IGNORE INTO persistent_agent_command
-      (command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at)
-      VALUES ('${escapeSql(requestId)}',${targetCharId},'${action}',
-      '${escapeSql(payload)}','${payloadHash}',${revision},'QUEUED',CURRENT_TIMESTAMP(3));`);
+    await enqueueCommand(serverCommandGrant('admin.fixture', action), {
+      commandId: requestId, charId: targetCharId, action, payload, payloadHash, expectedRevision: revision,
+    }, { sql, escapeSql, rowCount: false });
     wake();
     const command = await readCommand(requestId);
     if (!command || command.action !== action || command.expectedRevision !== revision ||

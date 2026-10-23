@@ -1,9 +1,13 @@
+import { commandWriteGrant, enqueueCommand, registeredQueue } from './fixtures/command-gate-runtime.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {createHash} from 'node:crypto';
 import {createPushReadModel} from '../ops/ro-stack/dashboard-push-read-model.mjs';
 import {projectLiveSnapshot} from '../ops/ro-stack/web-observation.mjs';
+import {assertHandlerNativeWaitAllowed,withLegacyHandlerNativeWaitPermit} from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
+import {activeRequestIntent} from '../ops/ro-stack/command-request-intent.mjs';
+import {buildCommandView, createCommandResultPush} from '../ops/ro-stack/command-result-push.mjs';
 
 // Live weight: the real push read model projects an accepted Native frame. --ammo: the real
 // Dashboard command functions run against SQL / broker doubles; neither starts a service.
@@ -13,6 +17,7 @@ function actualFunction(name) {
   assert.ok(match, `missing Dashboard function ${name}`);
   return match[0];
 }
+const actualLine = (prefix) => source.split(/\r?\n/).find((line) => line.startsWith(prefix)) ?? assert.fail(`missing Dashboard line ${prefix}`);
 if (process.argv.includes('--ammo')) {
   await ammoRegression();
 } else {
@@ -78,24 +83,39 @@ async function ammoRegression() {
       if (query.startsWith('INSERT IGNORE INTO persistent_agent_command ')) {
         const m = query.match(/VALUES \('([^']+)',(\d+),'([^']+)','([^']+)','([^']+)',(\d+),'QUEUED',/);
         assert.ok(m, 'unexpected enqueue shape'); writes++;
-        stored={commandId:m[1],charId:Number(m[2]),action:m[3],payload:JSON.parse(m[4]),hash:m[5],revision:Number(m[6])};
-        return '';
+        assert.ok(query.trimEnd().endsWith('SELECT ROW_COUNT(), LAST_INSERT_ID();'), 'one write that reports the affected rows and the new command_seq');
+        stored={commandId:m[1],charId:Number(m[2]),action:m[3],payload:JSON.parse(m[4]),hash:m[5],revision:Number(m[6]),seq:writes};
+        return '1	'+stored.seq;
       }
       if (query.startsWith('SELECT c.command_id,')) {
-        assert.ok(stored); assert.match(query, /c.char_id=150069 AND s.account_id=2000102/);
-        return [stored.commandId,stored.charId,stored.action,stored.revision,status,'',resultRevision,'',''].join('\t');
+        assert.ok(stored);
+        if (query.includes(',c.payload_hash,s.account_id')) {
+          assert.ok(query.includes(`c.command_id IN ('${stored.commandId}')`), 'admission reads the stored id once, owner checked in code');
+          return [stored.commandId,stored.charId,stored.action,stored.revision,status,'',resultRevision,'','',stored.seq,'',stored.hash,2000102].join('\t');
+        }
+        assert.match(query, /c.char_id=150069 AND s.account_id=2000102/);
+        return [stored.commandId,stored.charId,stored.action,stored.revision,status,'',resultRevision,'','',stored.seq,''].join('\t');
       }
-      if (query.startsWith('SELECT payload_hash FROM persistent_agent_command ')) return stored.hash;
       assert.fail('unexpected query in source double');
     };
     const context = vm.createContext({
-      createHash, sql, runtimeMode:'production', nativeSupplyPolicyCommandEnabled:false,
+      // Real guard API (no HTTP scope here, so legal): the extracted Dashboard source calls it at wait entries.
+      assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
+      createHash, sql, commandWriteGrant, enqueueCommand, runtimeMode:'production', nativeSupplyPolicyCommandEnabled:false,
       farmOperations:{assertCurrent(){}}, ownershipActions:new Set(['equip_item','unequip_item']),
       rolloutGatedActions:new Set(), isKafraAction:()=>false, isGachaAction:()=>false,
       CHAT_ACTIONS:new Set(), EMOTION_ACTIONS:new Set(), AUCTION_ACTIONS:{},
       notifyPersistentAgentCommand(){}, worldTree:{ownsAction:()=>false},
       // G8L-211: command wake hints go to the push broker; the double only records that they are legal calls.
-      stateSseBroker:{expectWake(){},clearWake(){}},
+      // G8L-211 P-ASYNC-Q: the authoritative revision is the Native one on the relay mirror (null = no mirror).
+      stateSseBroker:{expectWake(){},clearWake(){},
+        relay:{healthy:true,mirror:()=>revision===null?null:{epoch:'e1',f:{owner:'SERVER_AGENT',rev:revision}}}},
+      buildCommandView,
+      // W2-A: the real in-flight registry and admission read, over the same SQL double and a broker without viewers.
+      commandResultPush:createCommandResultPush({sql, broker:{settings:{commandSource:'web'}, byCharacter:new Map()},
+        conflictError:() => Object.assign(new Error('idempotency_conflict'), {statusCode:409})}),
+      // W2-A: queueOwnershipCommand asks the real request-intent registry for a held payload hash (none here, so the hash is computed).
+      activeRequestIntent,
       commandIdPattern:/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/,
       escapeSql:value=>String(value).replaceAll("'", "''"),
       HttpError:class extends Error {constructor(status,code){super(code);this.status=status;}},
@@ -106,9 +126,10 @@ async function ammoRegression() {
       currentCharacterLiveSnapshot:async()=>({serverAgentReadModel:true,jobId:24,
         inventory:context.serverAgentInventoryItems({inventory:[row]},24)}),
     });
-    vm.runInContext(catalog[0]+'\n'+['catalogEntry','serverAgentInventoryItems','findInventoryEntry',
-      'parseOwnershipCommandRow','getOwnershipCommand','buildAgentCommandInsertSql','queueOwnershipCommand','queueItemAction']
+    vm.runInContext(catalog[0]+'\n'+actualLine('const STATE_REVISION = ')+'\n'+['catalogEntry','inventoryItemFacts','serverAgentInventoryItems','findInventoryEntry',
+      'parseOwnershipCommandRow','readOwnershipCommand','ownershipCommandReadback','buildAgentCommandInsertSql','queueOwnershipCommand','queueItemAction']
       .map(actualFunction).join('\n'),context,{timeout:1000});
+    context.queueOwnershipCommand = registeredQueue(context.queueOwnershipCommand);
     const projection = () => context.serverAgentInventoryItems({inventory:[row]},24)[0];
     const equip = (input={}) => context.queueItemAction(account,{action:'equip',
       inventoryIndex:row.inventoryIndex,inventoryGeneration:row.inventoryGeneration,commandId,...input});
@@ -142,13 +163,13 @@ async function ammoRegression() {
       assert.equal(writes,0);
     });
     await test('missing or invalid authoritative state cannot enqueue',async()=>{
-      revision=null;await assert.rejects(equip(),/SERVER_AGENT 狀態不可用/);
+      revision=null;await assert.rejects(equip(),/系統狀態暫時無法讀取/);
       revision=-1;await assert.rejects(equip(),/stale_revision/);assert.equal(writes,0);
     });
     await test('queued and final command projection stay separate',async()=>{
       const queued=await equip();assert.equal(queued.status,'QUEUED');
       status='CONFIRMED';resultRevision=102;
-      const final=await context.getOwnershipCommand(account,150069,commandId);
+      const final=await context.readOwnershipCommand(account,150069,commandId);
       assert.equal(final.status,'CONFIRMED');assert.equal(final.resultingRevision,102);
       assert.equal(projection().equipMask,0); // The receipt double is not a Native equip proof.
     });

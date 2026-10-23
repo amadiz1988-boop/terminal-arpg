@@ -3,7 +3,7 @@
 // errors. Handlers supply only their own content area and result view.
 import {create, roWindow, zeny} from '../krm-frozen-shared.mjs';
 import {audioControl} from '../service-audio.mjs';
-import {COMMON_REASONS} from './core.mjs';
+import {ReasonText} from '../reason-text.generated.mjs';
 
 // The result node is built from the confirmed receipt BEFORE the animation starts.
 // Skipping only ends the animation; it can never change or re-request the result.
@@ -26,8 +26,8 @@ export function revealResult(host, resultNode, {durationMs = 1800, animate = tru
 }
 
 export function serviceSurface(controller, ui, service) {
-  const reasons = {...COMMON_REASONS, ...(ui.REASONS ?? {})};
-  const reasonText = r => reasons[r] || r || '';
+  // Wording: the handler's own REASONS (if any), else the worldTree scope of reason-text.json; prose stays, a code never shows.
+  const reasonText = r => ui.REASONS?.[r] ?? ReasonText.display(r, 'worldTree');
   const scene = create('div', 'town-service-scene world-tree-scene');
   scene.dataset.serviceId = service.serviceId;
   const frame = roWindow(service.title, service.displayName); frame.classList.add('world-tree-window');
@@ -90,8 +90,10 @@ export function serviceSurface(controller, ui, service) {
     if (!active) return;
     scene.dataset.state = state;
     if (state === 'CONFIRMED') { showResult(detail); notice.textContent = '伺服器已確認結果，背包與 Zeny 已核對。'; }
-    else if (state === 'REJECTED') notice.textContent = `服務遭拒絕：${reasonText(detail)}；物品與 Zeny 未變動。`;
+    else if (state === 'REJECTED') notice.textContent = detail === '讀取逾時，請手動重新讀取' ? detail : `服務遭拒絕：${reasonText(detail)}；物品與 Zeny 未變動。`;
+    else if (state === 'CLOSED') notice.textContent = String(detail || '');
     else if (state === 'PENDING_VERIFICATION') notice.textContent = '結果待確認，點此核對原請求；不會重新送出。';
+    else if (state === 'CHECKING') notice.textContent = '結果確認中';
     else if (['SUBMITTING', 'WAITING_CONFIRMATION', 'RECONCILING'].includes(state)) notice.textContent = '等待伺服器確認與資料核對';
     else if (snapshot && !snapshot.available) notice.textContent = reasonText(snapshot.reason);
     else if (state === 'IDLE') notice.textContent = '';

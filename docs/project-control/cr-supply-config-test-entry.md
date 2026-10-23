@@ -1,16 +1,12 @@
-# 補給測試設定入口（TEST_PLAYER）
-
-> G8L-211（2026-10-18）：原 CR1（150069）是真人角色，CR1／CR2 已從目標移除。現在唯一目標是 canonical TEST_PLAYER（2000163／150105），每次請求先確認 is_test=1，否則 403 `cr_supply_target_not_test`。下方 CR 文字保留為 G106 歷史紀錄，role 一律改用 `TEST_PLAYER`。Admin 身分見 `admin-access-boundary.md` 的 G8L-211 節（Host 標頭不授權）。這是工具路由：只收直連 loopback＋`x-ro-local-admin-token`＋localhost Host，Cloudflare Access JWT 一律 403。
-> 複審 MINOR（PR #271 fix3）：目標 150105 一律回 403 `protected_identity`（內建底線，不依登記檔、也不依開關），這條路由在 P0 墓碑改版前實際上沒有可用目標；測試改用替身 is_test 角色（`targets` 注入，不得指向 2000163／150105）。
->
-> 登記檔 TEST_PLAYER 的 forbiddenUse 含 "admin bypass"（三審 n-3）：本 PR 合併後到 P0 改成墓碑之前，這條路由維持關閉（和 GM 共用 `RO_TEST_FIXTURE_COMMANDS_ENABLED`，不是 1 就固定回 503；D1 本來就要等 P0 與 G1～G9 才開），不得對 150105 實際使用。
+# CR1／CR2 補給測試設定入口
 
 G106 Web／Test 來源交件。PC 與 HUNT 合併正式發布；本窗不部署、不操作 CR 角色。
 用途限本次低藥水補給前置，snapshot／apply／restore 沿用正常設定與 Native authority。
 
-| role | accountId | characterId |
-| --- | --- | --- |
-| TEST_PLAYER | 2000163 | 150105 |
+| role | 名稱 | accountId | characterId |
+| --- | --- | --- | --- |
+| CR1 | 賴清德 | 2000102 | 150069 |
+| CR2 | 蕭美琴 | 2000111 | 150075 |
 
 ## API 與執行順序
 
@@ -45,7 +41,7 @@ CR2 持有紅水 300 的合法前置範例：
 
 expectedRevision 使用最新 GET 值；原 `potionBelow` 名稱不再接受，避免與 HP 百分比混用。
 實際補給是否觸發取決於 Native 的持有量、現行狀態、資金與合法交易；本入口不修改這些資料。
-設定只改 supply.enabled、buy.enabled 及指定藥水 row 的 disabled/minAmount/maxAmount。
+設定只改 buy.enabled 及指定藥水 row（G8L-211：補給開關 supply.enabled 已移除，不再寫入） 的 disabled/minAmount/maxAmount。
 其他補給項目、combat、角色身分與權限保持原值。
 啟用合計藥水判定時，Native 使用現有 healing rows 的最大 minAmount；未指定的 row 保留原門檻，GET 的 Native policy 可核對合計值。
 

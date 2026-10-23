@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {EventEmitter} from 'node:events';
 import vm from 'node:vm';
 import test from 'node:test';
+import {runClassicAppInContext} from './lib/classic-app-fixture.mjs';
 import {PaNotifyRelay} from '../ops/ro-stack/pa-notify-relay.mjs';
 import {FakeTransport, full} from './g211-notify-fixtures.mjs';
 import {findRemovedReads, checkAll, scanAll} from './check-no-state-polling.mjs';
@@ -48,14 +49,14 @@ test('r14e: result overtakes POST, one command read and one readback only',async
  assert.equal(readbacks,1);
 });
 test('r14e: command push crosses relay and broker with zero DB reads; unrelated character ignored',async()=>{
- const h=await rig();try{const before=h.reads();const command={commandId:'id',charId:7,status:'CONFIRMED',resultingRevision:3,receipt:{commandId:'id'}};
+ const h=await rig();try{h.relay.setCommandSource('native');const id='00000000-0000-4000-8000-000000000001';const before=h.reads();const command={commandId:id,charId:7,status:'CONFIRMED',resultingRevision:3,receipt:{commandId:id}}; // W2-A: Native command frames pass once commandSource is both/native
  h.transport.emit({v:1,t:'command',cid:7,epoch:'e1',command});
  h.transport.emit({v:1,t:'position',cid:7,epoch:'e1',map:'field',x:4,y:5,sentAt:2000});
  h.transport.emit({v:1,t:'command',cid:8,epoch:'e1',command});await sleep(10);
  assert.equal(h.response.writes.filter(x=>x.includes('event: command')).length,1);
  assert.equal(h.response.writes.filter(x=>x.includes('event: position')).length,1);assert.equal(h.reads(),before);
  const pushed = h.response.writes.find(x=>x.includes('event: command'));
- assert.equal(JSON.parse(pushed.split('\n').find(x=>x.startsWith('data: ')).slice(6)).command.commandId, 'id');
+ assert.equal(JSON.parse(pushed.split('\n').find(x=>x.startsWith('data: ')).slice(6)).command.commandId, id);
  }finally{h.close();}
 });
 test('r14e: strict guard rejects removed reads independently of timer allowlists',()=>{
@@ -96,17 +97,21 @@ test('r14e: hub return preserves uncertain intent and clears definitive refusal 
   assert.equal(Boolean(storage.getItem(hubReturnPendingKey(7))),status===503);
  }
 });
-test('r14e: telemetry aggregation never sends a timer/background session request',()=>{
+test('r14e: telemetry aggregation never sends a timer/background session request',async()=>{
  const listeners=new Map();let requests=0;const bodies=[];const intervals=[];
- const c={setTimeout(){throw Error('telemetry must not schedule authenticated uploads');},setInterval:fn=>intervals.push(fn),clearTimeout(){},requestAnimationFrame(){},
+ const deadlines=new Map();let deadlineId=0;
+ const c={AbortController,setTimeout(fn,ms){assert.ok(ms>0 && ms<=12000,'only finite request cleanup deadlines');deadlines.set(++deadlineId,fn);return deadlineId;},setInterval:fn=>intervals.push(fn),clearTimeout:id=>deadlines.delete(id),requestAnimationFrame(){},clearInterval(){},
   sessionStorage:{getItem:()=>null,setItem(){}},location:{pathname:'/',hash:''},document:{visibilityState:'visible'},performance:{getEntriesByType:()=>[]},
   addEventListener:(name,fn)=>{const list=listeners.get(name)??[];list.push(fn);listeners.set(name,list);},fetch:async(url,init)=>{requests++;bodies.push(init.body);},
   __webExperienceTelemetryConfig:{enabled:true,eligible:true}};
- vm.runInNewContext(readFileSync(new URL(process.env.G211_OBSERVABILITY ?? '../ops/ro-stack/dashboard/player-web-observability.js',import.meta.url),'utf8'),c);
+ const source=readFileSync(new URL(process.env.G211_OBSERVABILITY ?? '../ops/ro-stack/dashboard/player-web-observability.js',import.meta.url),'utf8');
+ vm.runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/command-tracking.js',import.meta.url),'utf8'),c);
+ runClassicAppInContext(source,c,source);
  for(let i=0;i<100;i++)c.playerWebObservability.record('SSE','received',1);
  for(const tick of intervals)for(let i=0;i<100;i++)tick();
  assert.equal(requests,0,'Native events, queue pressure and timer ticks only buffer locally');
- listeners.get('click')[0]();assert.ok(requests>0,'explicit input uploads bounded batches');
+ listeners.get('click')[0]();await new Promise(resolve=>setImmediate(resolve));
+ assert.ok(requests>0,'explicit input uploads bounded batches');
  assert.ok(bodies.every(body=>Buffer.byteLength(body)<=8192),'every batch fits the server byte limit');
  assert.equal(bodies.reduce((n,body)=>n+JSON.parse(body).events.length,0),64,'all queued events are handed off once');
 });

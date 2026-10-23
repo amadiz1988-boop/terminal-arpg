@@ -32,7 +32,7 @@ function* walk(dir) {
 }
 
 // Text of the call from the opening paren to its matching close (string/comment naive but sufficient here).
-function callBody(text, open) {
+export function callBody(text, open) {
   let depth = 0;
   for (let i = open; i < text.length; i += 1) {
     if (text[i] === '(') depth += 1;
@@ -93,8 +93,8 @@ export function findTimerPolls(text, file) {
 }
 export const TIMER_ALLOWLIST = Object.freeze([
   "interval::ops/ro-stack/dashboard/app.js::worldMapCooldownTimer = setInterval(() => void tick(), 1000);",
-  "timeout-poll::ops/ro-stack/dashboard/app.js::audioSaveTimer = setTimeout(",
-  "timeout-poll::ops/ro-stack/dashboard/app.js::petSettingsSaveTimer = setTimeout(",
+  "timeout-poll::ops/ro-stack/dashboard/app.js::audioSaveTimer = setTimeout(() => {",
+  "timeout-poll::ops/ro-stack/dashboard/app.js::petSettingsSaveTimer = setTimeout(() => {",
   "interval::ops/ro-stack/dashboard/app.js::minimapFreshnessTimer = setInterval(renderMinimapFreshness, 250);",
   "interval::ops/ro-stack/dashboard/app.js::streamWatchdog = setInterval(() => {",
   "interval::ops/ro-stack/dashboard/app.js::setInterval(() => {",
@@ -105,7 +105,7 @@ export const TIMER_ALLOWLIST = Object.freeze([
   "interval::ops/ro-stack/dashboard/pet-companion.js::setInterval(updateInactivity, 1000);",
   "interval::ops/ro-stack/dashboard/player-web-observability.js::frameRunning = true; requestAnimationFrame(frame); setInterval(flushFrames, FLUSH_MS); installPerformanceObservers();",
   "timeout-poll::ops/ro-stack/dashboard/poc/auction-v1/app.js::clearTimeout(liveTimer); liveTimer = setTimeout(() => liveWork(null, () => LIVE.client.refresh(liveFilter())), 300);",
-  "timeout-poll::ops/ro-stack/dashboard/poc/auction-v1/live-bootstrap.mjs::saveTimer = setTimeout(() => stateFetch('/api/preferences', { method: 'POST', credentials: 'same-origin', keepalive: true,",
+  "timeout-poll::ops/ro-stack/dashboard/poc/auction-v1/live-bootstrap.mjs::saveTimer = setTimeout(() => {",
 ]);
 
 // ---- (3) server side: per-viewer timer rereads in state-sse.mjs ----
@@ -172,7 +172,11 @@ export const PANEL_FETCH_BASELINE = Object.freeze({
   "ops/ro-stack/dashboard/refine-session.mjs": 3,
   "ops/ro-stack/dashboard/ro-asset-resolver.js": 1,
   "ops/ro-stack/dashboard/service-entry-session.mjs": 10,
+  // +1 G8L-211 W2-B C8 (指令結果推送合約 v0.4 §9.2): one GET of each pending command per reconnect / new epoch / cr:1 full;
+  // triggered by the stream lifecycle, never by a timer (the panel-refresh pattern this count guards against).
+  // W2-F moves C8's existing ownership-command literal into its shared transport; total remains two.
   "ops/ro-stack/dashboard/service-push.mjs": 1,
+  "ops/ro-stack/dashboard/command-post.mjs": 1,
   "ops/ro-stack/dashboard/supply-weight-api.mjs": 1,
   "ops/ro-stack/dashboard/voice-message-ui.mjs": 6,
   "ops/ro-stack/dashboard/world-tree/core.mjs": 3,

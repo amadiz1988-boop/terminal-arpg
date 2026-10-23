@@ -61,12 +61,15 @@ export function scanClientSource(text, file) {
         dependencies.push(node.arguments[0].text);
       if (callee === 'loadDeferredScript' && ts.isStringLiteralLike(node.arguments[0]))
         dependencies.push(node.arguments[0].text);
-      if (requestCallee.test(callee) || aliases.has(callee) ||
+      // W2-B: reads and command posts go through the http-read.mjs / command-post.mjs wrappers, called as wrapper(fetch, url, options).
+      const wrapped = /^(?:readResponseJson|requestResponseJson|requestCommandResponseJson)$/.test(callee) &&
+        node.arguments[0]?.getText(source) === 'fetch';
+      if (requestCallee.test(callee) || aliases.has(callee) || wrapped ||
           /\.(?:api|requestJson)$/.test(callee)) {
-        const endpoint = literalEndpoint(node.arguments[0], source);
+        const endpoint = literalEndpoint(node.arguments[wrapped ? 1 : 0], source);
         // Non-API assets are presentation resources, not player protocol actions.
         if (!endpoint || endpoint.includes('/api/')) {
-          const options = node.arguments[1];
+          const options = node.arguments[wrapped ? 2 : 1];
           let method = options ? 'UNKNOWN' : 'GET';
           if (options && ts.isObjectLiteralExpression(options)) {
             const field = options.properties.find(p => p.name?.getText(source).replaceAll(/["']/g, '') === 'method');
@@ -110,8 +113,11 @@ export async function discoverPlayerActions(root, entry = 'ops/ro-stack/dashboar
     .filter(p => !/^(?:https?:|\/ro\/)/.test(p)).map(p => path.resolve(dashboard, p.replace(/^\//, '')));
   const files = [{ file: normalize(entry), sha256: hash(html) }], actions = [], missing = [], visited = new Set();
   // Inline client scripts are included. No fixed version, slots or action inventory.
-  for (const [index, match] of [...html.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)].entries()) {
-    actions.push(...scanClientSource(match[1], `${entry}#inline${index}`).actions);
+  for (const [index, match] of [...html.matchAll(/<script\b(?![^>]*\bsrc=)([^>]*)>([\s\S]*?)<\/script>/gi)].entries()) {
+    // Import maps and other data blocks are not JavaScript, just as in the browser.
+    const type = match[1].match(/\stype\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i)?.slice(1).find(value => value !== undefined)?.toLowerCase();
+    if (type && type !== 'module' && !/^(?:(?:application|text)\/(?:x-)?(?:java|ecma)script|text\/(?:javascript1\.[0-5]|jscript|livescript))$/.test(type.trim())) continue;
+    actions.push(...scanClientSource(match[2], `${entry}#inline${index}`).actions);
   }
   for (const [index, match] of [...html.matchAll(/\bon([a-z]+)=["']([^"']+)["']/gi)].entries()) {
     const scanned = scanClientSource(`element.on${match[1]} = event => { ${match[2]} };`, `${entry}#handler${index}`);

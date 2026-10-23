@@ -1,6 +1,7 @@
 import {ServiceEntrySession} from './service-entry-session.mjs';
 import {createServiceMedia} from './service-entry-heimdall.mjs';
 import {serviceEntryMessage} from './service-entry-messages.mjs';
+import {COMMAND_OUTCOME_TEXT} from './command-outcome.mjs';
 import {teleportLock} from './world-tree-teleport-lock.mjs';
 import {WORLD_TREE_SERVICES, WORLD_TREE_ENTRY_KINDS} from './world-tree/registry.generated.mjs';
 const titles = {MERCHANT:'商人', REFINE:'精煉', KAFRA:'倉庫', CARD_SYNTHESIS:'卡片合成', JOB_CHANGE:'轉職', AUCTION:'拍賣場',
@@ -72,7 +73,7 @@ function paint(state, detail, {countFailure = true} = {}) {
   }
   if(state==='TRANSITION')view.transition.hidden=false;
   view.status.textContent = state === 'ERROR' ? '服務尚未就緒，請重試核對。' :
-    state === 'WAITING_MEDIA' ? '角色已抵達，正在完成傳送。' : `正在前往${titles[view.kind]}，等待伺服器確認。`;
+    state === 'WAITING_MEDIA' ? '角色已抵達，正在完成傳送。' : state === 'CHECKING' ? COMMAND_OUTCOME_TEXT.CHECKING : `正在前往${titles[view.kind]}，等待伺服器確認。`;
   if (state === 'ERROR') {
     stopMedia(); view.transition.hidden=false; view.panel.dataset.serviceError = String(detail || '');
     view.status.textContent = serviceEntryMessage(detail);
@@ -142,7 +143,7 @@ function enter(kind, {restore = false, identityFailure = null, returnTab = sourc
     if(Number(window.getServiceEntryIdentity?.())!==charId){paint('ERROR',identityFailure?.error ?? 'SERVICE_CHARACTER_UNAVAILABLE');return;}
     if(!serviceLock&&!(serviceLock=teleportLock.claim('service-entry'))){paint('ERROR','WORLD_TREE_TELEPORT_BUSY');return;}
     transition.hidden=false; retry.hidden=true; void session.enter(kind,charId,playMedia,
-      {restore:restoring,owns:()=>teleportLock.owns(serviceLock)});};
+      {restore:restoring,owns:()=>teleportLock.owns(serviceLock),signal:serviceLock?.signal});};
   active.run=run;
   retry.addEventListener('pointerdown',()=>{if(!session.busy)media.unlock();});
   retry.addEventListener('click',()=>run(Boolean(identityFailure)));

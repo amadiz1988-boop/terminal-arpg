@@ -1,0 +1,73 @@
+// G8L-211 TT-W: examples for every row of ops/ro-stack/command-table.mjs - at least 1 valid body and 2 invalid ones (missing
+// commandId, wrong type). They are INPUTS, not a second description of the format: the format is decided by the real validation
+// functions (A1 asks the real admission wrapper for the verdict). Test-only: never imported by production code.
+// `push` (wired rows): what Native sends back and which cells it dirties; added by the pack that wires the row.
+const uuid = n => `10000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+let serial = 0;
+// pass `code: null` for a route that does not go through the commandId admission wrapper (its invalid answer is its own).
+const example = (body, { code = 'invalid_command_id' } = {}) => {
+  const commandId = uuid(++serial);
+  return Object.freeze({
+    valid: Object.freeze([Object.freeze({ commandId, ...body })]),
+    invalid: Object.freeze([
+      Object.freeze({ body: Object.freeze({ ...body }), ...(code && { code }) }), // no commandId
+      Object.freeze({ body: Object.freeze({ commandId: 12345, ...body }), ...(code && { code }) }), // wrong type
+    ]),
+  });
+};
+const SERVICE = { npcName: 'Tool Dealer', targetMap: 'g8l_hub' };
+const AUCTION = { listingId: 4, listingVersion: 2, expectedTotal: 20 };
+export const COMMAND_EXAMPLES = Object.freeze({
+  'command.abandon': Object.freeze({...example({action: 'abandon'}), push: Object.freeze({confirmed: Object.freeze({})})}),
+  'item.use': example({ action: 'use', inventoryIndex: 2, itemId: 501, inventoryGeneration: 9 }),
+  'item.equip': example({ action: 'equip', inventoryIndex: 3, itemId: 1201, inventoryGeneration: 9 }),
+  'item.unequip': example({ action: 'unequip', inventoryIndex: 3, itemId: 1201, inventoryGeneration: 9 }),
+  'item.card': example({ action: 'card', inventoryIndex: 3, cardInventoryIndex: 4, itemId: 1201, inventoryGeneration: 9 }),
+  'social.chat': example({ action: 'chat', channel: 'local', text: 'hello' }),
+  'social.emotion': example({ action: 'emotion', emotionId: 1 }),
+  'stat.allocate': example({ stat: 'str' }),
+  'skill.allocate': example({ skillId: 1 }),
+  'skill.automation': example({ skillId: 1, enabled: true }),
+  'supply.cycle': example({ cycle: 'town' }),
+  'hunt.target': example({ mapId: 'prt_fild08' }),
+  'travel.town': example({ mapId: 'prontera' }),
+  'savepoint.set': example({ mapId: 'prontera' }),
+  'job.first': example({ jobId: 1 }),
+  'job.target': example({ jobId: 1 }),
+  'npc.dialog': example({ action: 'dialog_next' }),
+  'char.reset': example({ type: 'stat' }),
+  'farm.start': example({ action: 'start' }),
+  'farm.stop': example({ action: 'stop' }),
+  'onboarding.resume': example({ questId: 1 }),
+  'onboarding.advance': example({}),
+  'onboarding.graduate': example({}),
+  'eden.enroll': example({}),
+  'eden.task': example({ taskId: 1 }),
+  'gacha.draw': example({ machineId: 'refine', drawCount: 1, poolVersion: 'g8l125-pools-v1', inventoryGeneration: 9 }),
+  'gacha.redeem': example({ inventoryGeneration: 9 }),
+  'quest.jobCommit': example({ adapterId: 'ASSASSIN' }),
+  'quest.dispatch': example({ questId: 1 }),
+  'quest.careerTarget': example({ adapterId: 'ASSASSIN' }),
+  'quest.jobAction': example({ adapterId: 'ASSASSIN', action: 'next' }),
+  'assassin.commit': example({}),
+  'assassin.action': example({ action: 'next' }),
+  'svc.enter': example({ action: 'service_enter', expectedRevision: 20, serviceKind: 'MERCHANT' }),
+  'svc.savePoint': example({ action: 'service_save_point', ...SERVICE }),
+  'svc.transport': example({ action: 'service_transport', ...SERVICE }),
+  'shop.buy': example({ action: 'service_shop_buy', ...SERVICE, itemId: 501, quantity: 1 }),
+  'shop.sell': example({ action: 'service_shop_sell', ...SERVICE, itemId: 501, quantity: 1 }),
+  'storage.deposit': example({ action: 'service_storage_deposit', itemId: 501, quantity: 1, inventoryIndex: 2, inventoryGeneration: 9 }),
+  'storage.withdraw': example({ action: 'service_storage_withdraw', itemId: 501, quantity: 1, inventoryGeneration: 9 }),
+  'refine.item': example({ action: 'service_refine_item', inventoryIndex: 3, inventoryGeneration: 9, itemId: 1201 }),
+  'card.synth': example({ action: 'service_card_synthesis', inventoryIndex: 4, inventoryGeneration: 9, itemId: 4001 }),
+  'job.second': example({ action: 'service_job_change', jobId: 7 }),
+  'auction.list': example({ action: 'service_auction_list', inventoryIndex: 2, price: 100 }),
+  'auction.buy': example({ action: 'service_auction_buy', ...AUCTION }),
+  'auction.orderCreate': example({ action: 'service_auction_order_create', itemId: 501, price: 100, quantity: 1 }),
+  'auction.orderFill': example({ action: 'service_auction_order_fill', orderId: 3, orderVersion: 1 }),
+  'auction.cancel': example({ action: 'auction_cancel', listingId: 4 }),
+  'auction.orderCancel': example({ action: 'auction_order_cancel', orderId: 3 }),
+  'mail.claim': example({ action: 'service_mail_claim', attachments: [{ attachmentId: 4, version: 2, claimId: '123e4567-e89b-42d3-a456-000000000004' }] }),
+  'config.save': example({ config: { revision: 1 } }, { code: null }),
+  'char.release': example({ password: 'x' }, { code: null }),
+});

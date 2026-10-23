@@ -10,9 +10,11 @@ import { createItemActionAdmission, createPlayerCommandCap } from '../ops/ro-sta
 import { codedErrorBody } from '../ops/ro-stack/password-account-gate.mjs';
 import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
 import '../ops/ro-stack/dashboard/state-delta.js';
+import '../ops/ro-stack/dashboard/state-delta-view.js';
 import { PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { createPushReadModel } from '../ops/ro-stack/dashboard-push-read-model.mjs';
 import { FakeTransport } from './g211-notify-fixtures.mjs';
+import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 
 // Loaded dynamically so a missing module is a behavioural FAIL per case, not a crash of the whole file.
 await import('../ops/ro-stack/dashboard/supply-travel-guard.js').catch(() => {});
@@ -26,10 +28,11 @@ function fn(name) {
   assert.ok(start >= 0, name);
   return source.slice(start, source.indexOf('\n}', start) + 2);
 }
-// Same signature as dashboard.mjs HttpError.
+// Same signature as dashboard.mjs HttpError (the fifth argument is the W2 admission verdict).
 class HttpError extends Error {
-  constructor(statusCode, message, retryAfter = 0, publicCode = '') {
+  constructor(statusCode, message, retryAfter = 0, publicCode = '', admission = '') {
     super(message); this.statusCode = statusCode; this.retryAfter = retryAfter; this.publicCode = publicCode;
+    if (admission) this.admission = admission;
   }
 }
 const publicErrorMessage = vm.runInNewContext(`${fn('publicErrorMessage')}; publicErrorMessage`, { Error });
@@ -61,13 +64,18 @@ const supplyFrames = (phase, supplyPhase) =>
   [{ phase }, ...(supplyPhase === undefined ? [] : [{ supply: supplyPhase === null ? null : { phase: supplyPhase } }])];
 
 // queueItemAction reading the real push read model; records every queued command.
+// P-ASYNC-Q: use_item asks queueOwnershipCommand for the push mirror revision (no state-row read in queueItemAction).
+const STATE_REVISION = Symbol('push-mirror.revision');
 function itemHarness({ itemId = 602, phase = 'SUPPLY', supplyPhase, frames = supplyFrames(phase, supplyPhase),
   mode = 'AUTO_FARM', inventoryIndex = 3 } = {}) {
   const commands = [];
   let revision = 8;
   const slot = inventoryIndex === null ? { id: itemId, n: 1 } : { i: inventoryIndex, id: itemId, n: 1 };
   const model = serverReadModel([{ ...frames[0], inv: { gen: 44, d: [slot] } }, ...frames.slice(1)]);
-  const context = vm.createContext({ HttpError, Number, Set, Map, Date,
+  // G8L-211 P-ASYNC-Q: names the sliced code now uses (mirror revision symbol, W2 view builder).
+  // Real guard API (no HTTP scope here, so legal): the extracted Dashboard source calls it at wait entries.
+  const context = vm.createContext({ HttpError, Number, Set, Map, Date, STATE_REVISION,
+    assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
     ...(guard ? { isSupplyTravelBlocked: guard.isSupplyTravelBlocked, isSupplyTravelItemBlocked: guard.isSupplyTravelItemBlocked,
       SUPPLY_TRAVEL_BLOCKED_TEXT: guard.SUPPLY_TRAVEL_BLOCKED_TEXT } : {}),
     SERVER_AGENT_OWNER: 'SERVER_AGENT', runtimeMode: 'production', instanceId: () => 'test',
@@ -117,7 +125,7 @@ test('(b) 601 while supplying: same 409', async () => {
 test('(c) regression: an ordinary potion while supplying is queued unchanged', async () => {
   const h = itemHarness({ itemId: 501, phase: 'SUPPLY' });
   await h.run();
-  assert.deepEqual(h.commands.map(c => [c.action, c.itemId, c.inventoryIndex, c.expectedRevision]), [['use_item', 501, 3, 8]]);
+  assert.deepEqual(h.commands.map(c => [c.action, c.itemId, c.inventoryIndex, c.expectedRevision]), [['use_item', 501, 3, STATE_REVISION]]);
 });
 
 test('(c) regression: wings outside supply keep their existing paths', async () => {
@@ -165,9 +173,10 @@ test('(m3) a missing inventory index is a coded 503 with a Chinese sentence, not
   assert.equal(error?.statusCode, 503);
   assert.deepEqual(body(error), { error: '背包資料尚未就緒，請稍後再試', code: 'INVENTORY_INDEX_UNAVAILABLE' });
   assert.deepEqual(h.commands, []);
+  assert.equal(error.admission, 'refused', 'nothing was stored: the browser may close the wait');
   // Card insert and equip/unequip name the same failure with the same code.
   assert.equal(source.match(/new Error\('SERVER_AGENT (?:背包|卡片或裝備)索引不可用'\)/g), null);
-  assert.equal(source.match(/HttpError\(503, '背包資料尚未就緒，請稍後再試', 0, 'INVENTORY_INDEX_UNAVAILABLE'\)/g)?.length, 3);
+  assert.equal(source.match(/HttpError\(503, '背包資料尚未就緒，請稍後再試', 0, 'INVENTORY_INDEX_UNAVAILABLE', 'refused'\)/g)?.length, 3);
 });
 
 // (e): the title bar decides 補給中 first from afkStatusSupplyPhases (app.js); the shared check is that condition.
@@ -193,7 +202,7 @@ test('(e) button check and server check give the same answer for every phase, eq
   }
   // The server reads the raw pushed phase through the shared function, never the title text.
   const serverUse = fn('queueItemAction');
-  assert.match(serverUse, /isSupplyTravelItemBlocked\(item\.itemId, snapshot\?\.runtimePhase, snapshot\?\.supplyPhase\)/);
+  assert.match(serverUse, /isSupplyTravelItemBlocked\(item\.itemId, snapshot\?\.runtimePhase, snapshot\?\.supplyPhase, snapshot\?\.supplyFlowOwns\)/);
   assert.doesNotMatch(serverUse, /afkStatusLabel|補給中'/);
 });
 
@@ -308,7 +317,7 @@ test('the guard is checked before the 602 Stop and is the only owner of the wing
   const serverUse = fn('queueItemAction');
   const guardAt = serverUse.indexOf('isSupplyTravelItemBlocked(');
   assert.ok(guardAt > 0 && guardAt < serverUse.indexOf("queueCanaryAutomation(account, controller, { action: 'stop' })"));
-  assert.match(serverUse, /new HttpError\(409, SUPPLY_TRAVEL_BLOCKED_TEXT, 0, 'SUPPLY_IN_PROGRESS'\)/);
+  assert.match(serverUse, /new HttpError\(409, SUPPLY_TRAVEL_BLOCKED_TEXT, 0, 'SUPPLY_IN_PROGRESS', 'refused'\)/);
   assert.match(source, /import '\.\/dashboard\/supply-travel-guard\.js';/);
   assert.equal(source.match(/補給中，完成後再操作/g), null, 'the sentence lives only in the shared module');
 });

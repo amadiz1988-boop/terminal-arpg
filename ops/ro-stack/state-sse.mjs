@@ -8,12 +8,12 @@
 // A frame is written only when the payload hash changes.
 import { randomUUID } from 'node:crypto';
 import { encodeSseEvent } from './combat-sse.mjs';
-import { holdCombat, heldCombatFrames } from './combat-backpressure.mjs';
+import { hasStateLoadSlot, loadStateWithDeadline, stateLoadInterval } from './state-load-context.mjs';
 import {
   stateHash, heartbeatFrame, validToken, freshestPosition, parseEventId,
   WAKE_HINT_TTL_MS, WAKE_HINT_GRACE_MS, MAXIMUM_WAKE_LOADS, writeFull, diffBody, patchFrame,
   holderOf, isTaken, rememberTaken, takenFrame, takeFrom, canWrite,
-  rejectTaken, markTaken, checkSafetyNet,
+  rejectTaken, markTaken, checkSafetyNet, confirmSafetyPending, syncCommandSource, createItemFacts,
 } from './state-sse-helpers.mjs';
 export { StateSseRollout } from './state-sse-rollout.mjs';
 export {
@@ -33,7 +33,8 @@ export class StateSseBroker {
     refreshMs = 5_000,
     maximumViewersPerAccount = 4,
     maximumViewers = 512,
-    congestedCloseMs = 30_000,
+    maximumViewerBufferBytes = 512 * 1024, // P0 (rule 7, rA WFIFO_MAX): cap of a viewer's unsent bytes, see write()
+    congestedCloseMs = 30_000, // a viewer still waiting for drain this long is closed (rA stall_time)
     takenTtlMs = 30 * 60_000,
     minimumLoadIntervalMs = 1_000,
     wakeLoadIntervalMs = 200,
@@ -43,19 +44,19 @@ export class StateSseBroker {
     loadTimeoutMs = 10_000,
     maximumFailures = 3,
     clock = Date.now,
-    relay = null,
+    relay = null, itemFacts = null, itemFactsVersion = null, // itemId -> item facts for every pushed bag slot (cached per version()); none: the bare Native slot
     settingsProvider = null,
     fullWaitMs = 1_500,
     safetyGraceMs = 2_000,
     safetyBudget = 25,
     log = (line) => console.warn(line),
   }) {
-    this.relay = relay;
-    this.congestedCloseMs = congestedCloseMs;
+    this.relay = relay; this.facts = createItemFacts(itemFacts, itemFactsVersion);
+    this.congestedCloseMs = congestedCloseMs; this.maximumViewerBufferBytes = maximumViewerBufferBytes;
     this.takenTtlMs = takenTtlMs;
     this.taken = new Map(); // characterId -> Map(token -> expiresAt): connections that lost the character
     this.settingsProvider = settingsProvider;
-    this.settings = { enabled: true, delta: false, safetyNetMs: 5_000 };
+    this.settings = { enabled: true, delta: false, safetyNetMs: 5_000, commandSource: 'web' };
     this.fullWaitMs = fullWaitMs;
     this.safetyGraceMs = safetyGraceMs;
     this.log = log;
@@ -63,6 +64,8 @@ export class StateSseBroker {
     this.bodyGen = new Map();
     this.lastCheckAt = 0;
     this.reportedMisses = new Map();
+    this.safetyPending = new Map(); // characterId -> mismatch against a just-written DB row, confirmed next tick (0 SQL)
+    this.safetySuspect = new Map(); // characterId -> held mismatch whose mirror never moved, decided by the next regular safety read (<= 1 per pushed character)
     this.safetyBudget = Math.max(1, Math.floor(Number(safetyBudget) || 25)); // characters compared per safety tick
     this.safetyCursor = 0;
     relay?.onEvent((event) => this.publish(event));
@@ -80,8 +83,8 @@ export class StateSseBroker {
     // A command-result wake is a real change signal: its load may follow the previous one after this short gap.
     this.wakeLoadIntervalMs = wakeLoadIntervalMs;
     this.expectedWakes = new Map();
-    // A command-result wake reads a pushed character once (not once per viewer) in its own bounded pool, so a burst of
-    // commands on many characters does not queue behind the global cap. characterId -> { at, lastAt, running, again, timer }.
+    // A command-result wake reads a pushed character once (not once per viewer),
+    // with a wake sublimit inside the shared cap. characterId -> { at, lastAt, running, again, timer }.
     this.wakeReads = new Map();
     this.wakeQueue = new Set();
     this.activeWakeLoads = 0;
@@ -97,11 +100,12 @@ export class StateSseBroker {
     this.viewers = new Set();
     this.byCharacter = new Map();
     this.pendingLoads = new Set();
+    this.preferWakeLoad = true;
     this.fingerprints = new Map();
     this.timer = null;
     this.heartbeatTimer = null;
     this.checking = false;
-    this.metrics = { accepted: 0, rejected: 0, wakes: 0, checks: 0, frames: 0, unchanged: 0, errors: 0, timeouts: 0, deferred: 0, mismatches: 0, published: 0, replayed: 0, fulls: 0, safetyMisses: 0, taken: 0, takenRejected: 0, congested: 0, congestedClosed: 0, staleClosed: 0, droppedWrites: 0, safetyChecks: 0, safetyCompared: 0, wakeReads: 0, staleWakeReads: 0, staleReads: 0, patches: 0, degraded: 0 };
+    this.metrics = { accepted: 0, rejected: 0, wakes: 0, checks: 0, frames: 0, unchanged: 0, errors: 0, timeouts: 0, deferred: 0, mismatches: 0, published: 0, replayed: 0, fulls: 0, safetyMisses: 0, taken: 0, takenRejected: 0, stalled: 0, stalledClosed: 0, overLimitClosed: 0, staleClosed: 0, safetyChecks: 0, safetyCompared: 0, wakeReads: 0, staleWakeReads: 0, staleReads: 0, patches: 0, degraded: 0 };
   }
 
   // Only Native full/delta clients are admitted. One connection holds the character;
@@ -149,6 +153,7 @@ export class StateSseBroker {
       'x-accel-buffering': 'no',
       ...headers,
     });
+    response.socket?.setKeepAlive?.(true, 15_000); response.socket?.setNoDelay?.(true); // X06: probe a half-open peer; no Nagle delay
     response.write(`retry: 5000\n: connected\n\n`);
     const viewer = {
       response, request, query,
@@ -156,7 +161,7 @@ export class StateSseBroker {
       characterId,
       optIn, token, resume, forceFull, sessionHash, presenceId,
       dirty: false, body: {character: {charId: characterId}}, computing: false, hash: null, lastLoadAt: 0, lastSuccessAt: 0, failures: 0, trailing: null, closed: false,
-      delta, wantFull: null, fullDeadline: 0, congested: false, congestedAt: 0, relayAttached: false,
+      delta, wantFull: null, fullDeadline: 0, stalledAt: null /* a write returned false (writableNeedDrain) until drain */, relayAttached: false,
     };
     this.viewers.add(viewer);
     if (!this.byCharacter.has(characterId)) this.byCharacter.set(characterId, new Set());
@@ -216,7 +221,7 @@ export class StateSseBroker {
     const mirror = this.relay.mirror(viewer.characterId);
     const events = last && mirror && last.epoch === mirror.epoch ? this.relay.replay(viewer.characterId, last.epoch, last.seq) : null;
     if (events) {
-      for (const event of events) this.write(viewer, this.deltaFrame(event));
+      for (const event of events) this.write(viewer, this.deltaFrame(event, viewer));
       // Also acknowledge an empty replay so the client can restore hot authority immediately.
       this.write(viewer, heartbeatFrame(this.clock(), mirror));
       this.metrics.replayed += events.length;
@@ -244,52 +249,43 @@ export class StateSseBroker {
     viewer.fullExpired = viewer.waitingAt !== undefined;
     viewer.fullDeadline = this.clock() + this.fullWaitMs;
   }
-  deltaFrame(event) {
-    const { type, cid, epoch, seq, ts, u, r, f, expected, got, reason, retryMs } = event;
+  // With the viewer: the itemfacts events of the bag slots in the frame go ahead of it (write() registers them once written).
+  deltaFrame(event, viewer = null) {
+    const { type, cid, epoch, seq, ts, u, r, expected, got, reason, retryMs, f } = event;
     const data = type === 'resync' ? { v: 1, t: type, cid, epoch, expected, got, reason } : { v: 1, t: type, cid, epoch, seq, ts, u, r, f, retryMs };
-    return encodeSseEvent({ event: type, id: ['resync', 'reject'].includes(type) ? undefined : `${epoch}:${seq}`, data });
+    return this.facts.frames(viewer, f) + encodeSseEvent({ event: type, id: ['resync', 'reject'].includes(type) ? undefined : `${epoch}:${seq}`, data });
   }
 
-  // Backpressure: a slow reader gets no further pushes; once drained it receives one full.
+  // Backpressure (P0, rule 7; rA WFIFO_MAX): a frame is written in order, never dropped, unless it would take the unsent bytes past
+  // maximumViewerBufferBytes: then that viewer alone is cut off and its page's gated reconnect gets one snapshot. A false from
+  // response.write only means "wait for drain": no heartbeat or avoidable patch meanwhile; the drain flushes a dirty viewer, nothing else.
   write(viewer, frame) {
     if (viewer.closed) return false;
-    if (viewer.congested) { this.metrics.droppedWrites += 1; return false; }
+    const response = viewer.response;
+    const pending = response.writableLength ?? 0, bytes = Buffer.byteLength(frame);
+    if (pending + bytes > this.maximumViewerBufferBytes) {
+      this.metrics.overLimitClosed += 1;
+      this.log(`STATE_SSE_OVER_LIMIT cid=${viewer.characterId} pending=${pending} frame=${bytes}`);
+      this.close(viewer);
+      return false;
+    }
     let accepted;
-    try { accepted = viewer.response.write(frame); } catch { this.metrics.staleClosed += 1; this.close(viewer); return false; }
-    if (accepted === false) {
-      viewer.congested = true;
-      viewer.congestedAt = this.clock();
-      this.metrics.congested += 1;
-      viewer.response.once?.('drain', () => {
-        viewer.congested = false;
-        if (viewer.closed) return;
-        const mirror = this.relay.mirror(viewer.characterId);
-        const terminal = viewer.gone && this.replayableGone(viewer.characterId);
-        if (mirror) this.hotFull(viewer, mirror, 'drain');
-        else if (terminal) this.write(viewer, this.deltaFrame(terminal));
-        else {
-          this.requireFull(viewer, 'drain');
-        }
-        // Held combat goes out in order, past the limit as one gap, never as a Native re-SUB (I-21 SUB storm);
-        // congested again = held again until the next drain.
-        const held = heldCombatFrames(viewer.combatHold); viewer.combatHold = null;
-        for (const frame of held) this.pushCombat(viewer, frame);
+    try { accepted = response.write(frame); } catch { this.metrics.staleClosed += 1; this.close(viewer); return false; }
+    this.facts.commit(viewer);
+    if (accepted === false && viewer.stalledAt === null) {
+      viewer.stalledAt = this.clock();
+      this.metrics.stalled += 1;
+      response.once?.('drain', () => {
+        viewer.stalledAt = null;
+        if (!viewer.closed && viewer.dirty) void this.flush([viewer]);
       });
     }
     return true;
   }
 
-  // Like rAthena to its clients: a congested reader keeps one replay's worth and is told what it skipped past
-  // that; Native is not asked to replay it (I-21).
-  pushCombat(viewer, event) {
-    const frame = encodeSseEvent({event: 'combat', data: {...event, characterId: event.cid}});
-    if (viewer.congested) { this.metrics.droppedWrites += 1; viewer.combatHold = holdCombat(viewer.combatHold, event, Buffer.byteLength(frame)); }
-    else this.write(viewer, frame);
-  }
-
   // Hot-field baselines bypass API admission and its load throttle.
   hotFull(viewer, mirror, reason) {
-    if (viewer.closed || viewer.congested) return;
+    if (viewer.closed) return;
     if (viewer.waitingAt !== undefined) this.finishWaiting(viewer, 'full');
     viewer.wantFull = null;
     viewer.degraded = false;
@@ -302,7 +298,7 @@ export class StateSseBroker {
     if (viewer.body) viewer.hash = stateHash(viewer.body);
     this.metrics.fulls += 1;
     const position = freshestPosition(mirror, viewer.body);
-    this.write(viewer, encodeSseEvent({ event: 'full', id: viewer.fullId, data: { v: 1, t: 'full', cid: viewer.characterId, epoch: mirror.epoch, seq: mirror.seq, pt: position.pt, f: position.f, reason } }));
+    this.write(viewer, this.facts.frames(viewer, position.f) + encodeSseEvent({ event: 'full', id: viewer.fullId, data: { v: 1, t: 'full', cid: viewer.characterId, epoch: mirror.epoch, seq: mirror.seq, pt: position.pt, f: position.f, reason } }));
   }
 
   // Cheap when `trace` is off: one property test.
@@ -325,8 +321,8 @@ export class StateSseBroker {
       if (!viewer.delta || viewer.closed) continue;
       if (['full', 'delta', 'gone'].includes(event.type)) viewer.hotRevision = (viewer.hotRevision ?? 0) + 1;
       if (['combat','position','command','social','voice','gameplay','service','mail','diary','reset'].includes(event.type)) {
-        if (event.type === 'combat') this.pushCombat(viewer, event);
-        else this.write(viewer, encodeSseEvent({event: event.type, data: {...event, characterId: event.cid}}));
+        // Combat included: written as it comes like every frame (no hold or skip for a slow reader; past the cap it is closed).
+        this.write(viewer, encodeSseEvent({event: event.type, data: {...event, characterId: event.cid}}));
       } else if (event.type === 'full') {
         if (viewer.attaching) { viewer.attachingFull = event; continue; }
         const id = event.epoch + ':' + event.seq;
@@ -340,12 +336,14 @@ export class StateSseBroker {
         viewer.degraded = false; viewer.fullExpired = false;
         this.write(viewer, this.deltaFrame(event));
       } else if (event.type === 'reject') {
-        this.requireFull(viewer, 'reject');
+        // Native refused the SUB (owner table full): tell the page when to come back (retryMs, like a 503 Retry-After) and end this
+        // stream. The retry is the page's gated reconnect, not an open stream waiting for one (G8L-211 P0 F167).
         this.write(viewer, this.deltaFrame(event));
+        this.close(viewer);
       } else {
         if (event.type === 'resync') this.requireFull(viewer, 'resync');
         if (event.type === 'resync' || !viewer.wantFull) {
-          this.write(viewer, this.deltaFrame(event));
+          this.write(viewer, this.deltaFrame(event, viewer));
           if (this.trace && event.ts) this.sample('hub-to-write', this.clock() - Number(event.ts));
         }
       }
@@ -355,7 +353,7 @@ export class StateSseBroker {
   applySettings(settings) {
     this.settings = {
       enabled: settings?.enabled !== false && settings?.delta !== false,
-      delta: settings?.delta !== false,
+      delta: settings?.delta !== false, commandSource: syncCommandSource(this.relay, settings),
       safetyNetMs: Math.min(10_000, Math.max(5_000, Number(settings?.safetyNetMs) || 5_000)),
     };
     // Existing streams stop too. No load or alternative transport is started.
@@ -372,6 +370,7 @@ export class StateSseBroker {
     if (viewer.waitingAt !== undefined) this.finishWaiting(viewer, 'closed');
     if (viewer.closed) return;
     viewer.closed = true;
+    viewer.loadController?.abort(new Error('state_load_closed'));
     clearTimeout(viewer.trailing);
     this.viewers.delete(viewer);
     this.pendingLoads.delete(viewer);
@@ -380,19 +379,25 @@ export class StateSseBroker {
     if (!siblings?.size) {
       this.byCharacter.delete(viewer.characterId);
       this.reportedMisses.delete(viewer.characterId);
+      this.safetyPending.delete(viewer.characterId); this.safetySuspect.delete(viewer.characterId);
       this.fingerprints.delete(viewer.characterId);
       const wakeState = this.wakeReads.get(viewer.characterId);
+      wakeState?.loadController?.abort(new Error('state_load_closed'));
       if (wakeState && !wakeState.running) { clearTimeout(wakeState.timer); this.wakeReads.delete(viewer.characterId); }
       this.wakeQueue.delete(viewer.characterId);
     }
     this.detach(viewer);
     if (!viewer.response.writableEnded) viewer.response.end();
+    // A reader still waiting for drain (byte cap, 30 s stall, takeover, logout ...) is cut off like rA set_eof: its queued bytes go with
+    // the socket instead of staying in an ended, undrained response outside every viewer limit.
+    if (viewer.stalledAt !== null) viewer.response.destroy?.();
     if (this.viewers.size) return;
     clearInterval(this.timer);
     clearInterval(this.heartbeatTimer);
     this.timer = this.heartbeatTimer = null;
     this.fingerprints.clear();
     this.reportedMisses.clear();
+    this.safetyPending.clear(); this.safetySuspect.clear();
   }
 
   // Runs only while at least one stream is connected.
@@ -418,7 +423,7 @@ export class StateSseBroker {
           // So is a viewer whose character is not resident (gone): Native answered and sends the full itself later.
           const pushed = viewer.delta && this.relay?.healthy && (mirror || viewer.gone);
           const vouched = pushed || now - viewer.lastSuccessAt < 3 * Math.max(this.refreshMs, this.settings.safetyNetMs);
-          if (vouched && !viewer.congested && !viewer.degraded) {
+          if (vouched && viewer.stalledAt === null && !viewer.degraded) {
             try { this.write(viewer, heartbeatFrame(now, mirror)); } catch { this.metrics.staleClosed += 1; this.close(viewer); }
           }
         }
@@ -428,15 +433,17 @@ export class StateSseBroker {
   }
 
   // Viewers that cannot be reached any more are released (the refcount and UNSUB follow from close): a
-  // socket that is gone, or a reader that has not drained for congestedCloseMs.
+  // socket that is gone, or a reader still waiting for drain after congestedCloseMs (rA stall_time).
+  // Runs on the existing heartbeat / change-check timers; no timer of its own.
   sweepStale(now = this.clock()) {
     for (const viewer of [...this.viewers]) {
       const socket = viewer.response.socket;
       if (viewer.response.destroyed || viewer.response.writableEnded || socket?.destroyed) {
         this.metrics.staleClosed += 1;
         this.close(viewer);
-      } else if (viewer.congested && now - viewer.congestedAt >= this.congestedCloseMs) {
-        this.metrics.congestedClosed += 1;
+      } else if (viewer.stalledAt !== null && now - viewer.stalledAt >= this.congestedCloseMs) {
+        this.metrics.stalledClosed += 1;
+        this.log(`STATE_SSE_STALLED cid=${viewer.characterId} pending=${viewer.response.writableLength ?? 0} ms=${now - viewer.stalledAt}`);
         this.close(viewer);
       }
     }
@@ -486,7 +493,7 @@ export class StateSseBroker {
 
   // A viewer that already holds a full and a body takes a wake as a changed-fields patch from one read per character.
   wakeReadable(viewer) {
-    return viewer.delta && !viewer.closed && !viewer.gone && !viewer.congested && !viewer.wantFull && Boolean(viewer.fullId) && Boolean(viewer.body);
+    return viewer.delta && !viewer.closed && !viewer.gone && viewer.stalledAt === null && !viewer.wantFull && Boolean(viewer.fullId) && Boolean(viewer.body);
   }
 
   // PA_RESULT_V1 carries no character id (see docs/pa-command-wakeup-local.md), so a bare wake reaches only the characters
@@ -539,8 +546,16 @@ export class StateSseBroker {
     const state = this.wakeReads.get(characterId);
     if (!state || state.running) return;
     const readers = [...(this.byCharacter.get(characterId) ?? [])].filter((viewer) => this.wakeReadable(viewer));
-    if (!readers.length) { this.wakeReads.delete(characterId); return; }
-    if (this.activeWakeLoads >= this.maximumConcurrentWakeLoads) { this.wakeQueue.add(characterId); return; }
+    if (!readers.length) {
+      this.wakeQueue.delete(characterId);
+      this.wakeReads.delete(characterId);
+      // An already-admitted action still owes one read after backpressure clears.
+      for (const viewer of this.byCharacter.get(characterId) ?? []) {
+        if (viewer.stalledAt !== null && !viewer.closed) viewer.dirty = true;
+      }
+      return;
+    }
+    if (!hasStateLoadSlot(this) || this.activeWakeLoads >= this.maximumConcurrentWakeLoads) { this.wakeQueue.add(characterId); return; }
     this.wakeQueue.delete(characterId);
     state.running = true;
     state.again = false;
@@ -551,15 +566,8 @@ export class StateSseBroker {
     this.activeWakeLoads += 1;
     this.metrics.wakeReads += 1;
     const gen = this.bodyGen.get(characterId) ?? 0;
-    let timer;
     try {
-      const result = await Promise.race([
-        this.loadState(readers[0]),
-        new Promise((_, reject) => {
-          timer = setTimeout(() => reject(Object.assign(new Error('state_load_timeout'), { timeout: true })), this.loadTimeoutMs);
-          timer.unref?.();
-        }),
-      ]);
+      const result = await loadStateWithDeadline(this, readers[0], state);
       this.sample('wake-load', this.clock() - state.lastAt);
       if (readers[0].closed) return;
       if (result.status !== 200) return this.close(readers[0]);
@@ -569,7 +577,7 @@ export class StateSseBroker {
       this.bumpBodyGen(characterId);
       let sent = false;
       for (const viewer of [...(this.byCharacter.get(characterId) ?? [])]) {
-        if (!this.wakeReadable(viewer)) continue;
+        if (!this.wakeReadable(viewer)) { if (viewer.stalledAt !== null && !viewer.closed) viewer.dirty = true; continue; } // read on drain
         const previous = viewer.body;
         viewer.body = viewer === readers[0] ? result.body : structuredClone(result.body);
         viewer.failures = 0;
@@ -587,18 +595,13 @@ export class StateSseBroker {
       if (sent) { this.sample('wake-to-frame', this.clock() - wakeAt); this.spendWake(characterId); }
     } catch (error) {
       this.metrics.errors += 1;
-      if (error?.timeout) this.metrics.timeouts += 1;
       readers[0].failures += 1;
       if (readers[0].failures >= this.maximumFailures) this.close(readers[0]);
     } finally {
-      clearTimeout(timer);
       this.activeWakeLoads -= 1;
       state.running = false;
       if (!this.byCharacter.has(characterId)) this.wakeReads.delete(characterId);
-      for (const queued of this.wakeQueue) {
-        if (this.activeWakeLoads >= this.maximumConcurrentWakeLoads) break;
-        void this.runWakeRead(queued);
-      }
+      this.pumpLoads();
       if (this.byCharacter.has(characterId) && state.again) this.scheduleWakeRead(characterId);
     }
   }
@@ -610,6 +613,7 @@ export class StateSseBroker {
     this.checking = true;
     try {
       const startedAt = this.clock();
+      confirmSafetyPending.call(this);
       // The rollout file is read once per subscribe (dashboard.mjs route) and on the safety-net cadence, not every tick.
       if (this.settingsProvider && startedAt - this.lastSettingsAt >= Math.max(this.settings.safetyNetMs, 5_000)) {
         this.lastSettingsAt = startedAt;
@@ -648,7 +652,7 @@ export class StateSseBroker {
     for (const viewer of this.viewers) {
       if (viewer.gone) continue;
       // No viewer is ever re-read on a timer, pushed or not (G8L-211 E1: the 5 s full reread is gone, it is not a fallback either).
-      // Only a command-result wake, a pending connect full or a drain re-reads; a lost hub ends in the client's lock / login redirect.
+      // Only a command-result wake (also one deferred until drain) or a pending connect full re-reads; a lost hub ends in the client's lock / login redirect.
       if (viewer.wantFull && !viewer.fullExpired && now >= viewer.fullDeadline && !viewer.computing) {
         viewer.fullExpired = true;
         viewer.degraded = true;
@@ -690,8 +694,8 @@ export class StateSseBroker {
   async flush(targets = this.viewers) {
     const jobs = [];
     for (const viewer of targets) {
-      if (!viewer.dirty || viewer.computing || viewer.closed || viewer.congested || viewer.gone) continue;
-      if (this.activeLoads >= this.maximumConcurrentLoads) { this.pendingLoads.add(viewer); continue; }
+      if (!viewer.dirty || viewer.computing || viewer.closed || viewer.stalledAt !== null || viewer.gone) continue;
+      if (!hasStateLoadSlot(this)) { this.pendingLoads.add(viewer); continue; }
       this.pendingLoads.delete(viewer);
       jobs.push(this.recompute(viewer));
     }
@@ -699,23 +703,31 @@ export class StateSseBroker {
   }
 
   pumpLoads() {
-    while (this.pendingLoads.size && this.activeLoads < this.maximumConcurrentLoads) {
-      const viewer = this.pendingLoads.values().next().value;
-      this.pendingLoads.delete(viewer);
-      void this.recompute(viewer);
+    // Alternate eligible pools so a continuous stream of ordinary actions cannot
+    // starve wake reads (or vice versa). Each Set retains FIFO order within a pool.
+    while (hasStateLoadSlot(this)) {
+      const wakeReady = this.wakeQueue.size && this.activeWakeLoads < this.maximumConcurrentWakeLoads;
+      if (wakeReady && (this.preferWakeLoad || !this.pendingLoads.size)) {
+        const queued = this.wakeQueue.values().next().value;
+        this.wakeQueue.delete(queued);
+        this.preferWakeLoad = false;
+        void this.runWakeRead(queued);
+      } else if (this.pendingLoads.size) {
+        const viewer = this.pendingLoads.values().next().value;
+        this.pendingLoads.delete(viewer);
+        this.preferWakeLoad = true;
+        void this.recompute(viewer);
+      } else break;
     }
-  }
-
-  loadIntervalFor(viewer) {
-    return viewer.wakeHint ? Math.min(this.wakeLoadIntervalMs, this.minimumLoadIntervalMs) : this.minimumLoadIntervalMs;
   }
 
   // Wake-driven dirties are coalesced: at most one load per viewer per
   // minimumLoadIntervalMs (trailing timer) and maximumConcurrentLoads overall.
   async recompute(viewer) {
-    if (!viewer.dirty || viewer.computing || viewer.closed || viewer.congested || viewer.gone) return;
-    const wait = viewer.lastLoadAt + this.loadIntervalFor(viewer) - this.clock();
-    if (wait > 0 || this.activeLoads >= this.maximumConcurrentLoads) {
+    if (!viewer.dirty || viewer.computing || viewer.closed || viewer.stalledAt !== null || viewer.gone) return;
+    const wait = viewer.lastLoadAt + stateLoadInterval(this, viewer) - this.clock();
+    if (!hasStateLoadSlot(this)) { this.pendingLoads.add(viewer); return; }
+    if (wait > 0) {
       this.metrics.deferred += 1;
       if (!viewer.trailing) {
         viewer.trailing = setTimeout(() => {
@@ -736,15 +748,8 @@ export class StateSseBroker {
     this.activeLoads += 1;
     const hotRevision = viewer.hotRevision ?? 0;
     const gen = this.bodyGen.get(viewer.characterId) ?? 0;
-    let timer;
     try {
-      const result = await Promise.race([
-        this.loadState(viewer),
-        new Promise((_, reject) => {
-          timer = setTimeout(() => reject(Object.assign(new Error('state_load_timeout'), { timeout: true })), this.loadTimeoutMs);
-          timer.unref?.();
-        }),
-      ]);
+      const result = await loadStateWithDeadline(this, viewer);
       if (viewer.closed || viewer.gone) return;
       if (wakeAt) this.sample('wake-load', this.clock() - viewer.lastLoadAt);
       // An unauthorized connect/action response ends the stream.
@@ -779,11 +784,9 @@ export class StateSseBroker {
       if (wakeAt && this.metrics.frames !== frames) { this.sample('wake-to-frame', this.clock() - wakeAt); this.spendWake(viewer.characterId); }
     } catch (error) {
       this.metrics.errors += 1;
-      if (error?.timeout) this.metrics.timeouts += 1;
       viewer.failures += 1;
       if (viewer.failures >= this.maximumFailures) this.close(viewer);
     } finally {
-      clearTimeout(timer);
       this.activeLoads -= 1;
       viewer.computing = false;
       // Waiting viewers first, so a viewer that reloads quickly cannot keep the queue starved.

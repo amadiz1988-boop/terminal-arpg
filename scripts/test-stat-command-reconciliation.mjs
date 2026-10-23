@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { randomUUID } from 'node:crypto';
-import { createServerAgentStatQueue } from '../ops/ro-stack/persistent-agent/stat-command-queue.mjs';
+import * as statQueue from '../ops/ro-stack/persistent-agent/stat-command-queue.mjs';
+const { createServerAgentStatQueue, parseStatPointReceipt } = statQueue;
 
 const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
 const dashboard = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
@@ -404,40 +405,26 @@ test('stat allocation does not call waitForLive and all background stat renders 
 class HttpError extends Error {
   constructor(statusCode, message) { super(message); this.statusCode = statusCode; }
 }
-function server({ status = 'CONFIRMED', readConfirmedStatState } = {}) {
-  const commandId = randomUUID();
+// G8L-211 P-ASYNC-Q: the stat handler returns at the INSERT and never holds a CONFIRMED row, so it has no snapshot to add:
+// the value arrives in the pushed CONFIRMED receipt (scripts/test-g211-p-stat-0.mjs, test-qoc-stat-admission-rejection.mjs).
+// These replace the old "CONFIRMED API enriches from the reader" tests, whose reader no longer exists.
+function server(status = 'QUEUED') {
+  const commandId = randomUUID(), STATE = Symbol('push-mirror.revision');
   const queue = createServerAgentStatQueue({
-    HttpError, baseStats: new Set(keys), commandIdPattern: /^[a-f0-9-]{36}$/,
-    withStatCommandLock: (_id, fn) => fn(),
-    getOwnershipCommand: async () => { throw new HttpError(404, 'not found'); },
-    sql: async () => '', readAgentStateRow: async () => ({ revision: 1 }),
-    queueOwnershipCommand: async () => ({ commandId }),
-    waitForResetCommand: async () => ({ commandId, status, resultingRevision: 2, reasonCode: 'NATIVE_REJECTED' }),
-    readConfirmedStatState,
+    HttpError, baseStats: new Set(keys), commandIdPattern: /^[a-f0-9-]{36}$/, STATE_REVISION: STATE,
+    queueOwnershipCommand: async (_a, _c, body) => {
+      assert.equal(body.expectedRevision, STATE);
+      return { commandId, status, resultingRevision: null, reasonCode: status === 'QUEUED' ? null : 'NATIVE_REJECTED' };
+    },
   });
   return () => queue({ characterId: 7, accountId: 1 }, 'str', { commandId });
 }
-test('CONFIRMED API enriches from the character-scoped reader and preserves absent-state compatibility', async () => {
-  const state = { ...stats(2, 98), remainingStatPoints: 98, statRevision: 9 };
-  const result = await server({ readConfirmedStatState: async (account, charId, command) => {
-    assert.equal(account.accountId, 1); assert.equal(charId, 7);
-    assert.equal(command.status, 'CONFIRMED'); return state;
-  } })();
-  assert.equal(result.statState, state);
-  assert.equal(result.statRevision, 9);
-  assert.equal(result.newValue, 2);
-  assert.equal(result.remainingStatPoints, 98);
-  assert.equal((await server()()).statState, undefined);
-  assert.equal((await server({ readConfirmedStatState: async () => { throw new Error('export not ready'); } })()).statState, undefined);
-});
-test('queued and rejected commands never expose a success snapshot', async () => {
-  for (const status of ['QUEUED', 'REJECTED', 'CANCELLED']) {
-    let reads = 0;
-    const result = await server({ status, readConfirmedStatState: async () => { reads++; } })();
-    assert.equal(reads, 0);
-    assert.equal(result.statState, undefined);
-    assert.equal(result.rejected, status !== 'QUEUED');
-    assert.equal(result.accepted, status === 'QUEUED');
+test('the stat 202 never carries a stat snapshot; the value comes on the push', async () => {
+  for (const status of ['QUEUED', 'CONFIRMED', 'REJECTED', 'CANCELLED']) {
+    const result = await server(status)();
+    for (const key of ['statState', 'statRevision', 'newValue', 'remainingStatPoints']) assert.equal(result[key], undefined, `${status} ${key}`);
+    assert.equal(result.rejected, status === 'REJECTED' || status === 'CANCELLED');
+    assert.equal(result.accepted, status === 'QUEUED' || status === 'CONFIRMED');
   }
 });
 
@@ -453,20 +440,4 @@ test('L3 stat queue rejects a mismatched body character before any command or st
     commandId: randomUUID(), characterId: 7,
   }), error => error.statusCode === 409 && error.message === 'character_mismatch');
   assert.equal(accesses, 0);
-});
-
-test('dashboard reader requires a live export covering the command revision and exact character', async () => {
-  const config = between(dashboard, 'const queueServerAgentStatPoint = createServerAgentStatQueue({', '\n// SERVER_AGENT skill');
-  let row = '1\t1\t1\t1\t1\t1\t100\t1700000000000';
-  const reader = runInNewContext(`${config}\nqueueServerAgentStatPoint`, {
-    createServerAgentStatQueue: deps => deps.readConfirmedStatState,
-    HttpError, baseStats: new Set(keys), commandIdPattern: /./,
-    withStatCommandLock() {}, getOwnershipCommand() {}, readAgentStateRow() {},
-    queueOwnershipCommand() {}, waitForResetCommand() {},
-    sql: async query => { assert.match(query, /char_id=7/); assert.match(query, /account_id=1/); return row; },
-    statDomainState: (_id, value) => value,
-  });
-  assert.equal(await reader({ accountId: 1 }, 7, { resultingRevision: 2 }), null);
-  row = '2\t2\t1\t1\t1\t1\t1\t98\t1700000000001';
-  assert.equal((await reader({ accountId: 1 }, 7, { resultingRevision: 2 })).str, 2);
 });

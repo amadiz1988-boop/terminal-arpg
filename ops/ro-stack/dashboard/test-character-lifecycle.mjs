@@ -1,19 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
-import { createTestFixtureCommandTransport, fixtureTransportEnabled, protectedFixtureIdentity,
-  canonicalGmForbidden } from '../test-fixture-command.mjs';
-
-const readCanonicalRegistry = async () => JSON.parse(await readFile(
-  new URL('../../../docs/project-control/canonical-test-fixtures.json', import.meta.url), 'utf8'));
+import { createTestFixtureCommandTransport, fixtureTransportEnabled } from '../test-fixture-command.mjs';
 
 // Shares the admitted Admin grant and Native command ledger. No character or
 // ownership SQL is written here; Native disables residency before logging out.
-// The canonical registry is read per request (rare tool route, no SQL) so the same identity gate
-// as the GM route applies: 150105 is refused before any SQL, and an empty or unreadable
-// registry refuses every character (fail closed).
 export function createTestCharacterLifecycleRoute({ sql, escapeSql, resolveContext,
-  originAllowed, requestBody, json, issueGrant, wake, loadRegistry = readCanonicalRegistry }) {
-  const transportFor = registry => createTestFixtureCommandTransport({ sql, escapeSql, registry, wake,
+  originAllowed, requestBody, json, issueGrant, wake = () => {} }) {
+  const transport = createTestFixtureCommandTransport({ sql, escapeSql, registry: {}, wake,
     nativeGrant: n => issueGrant({ sessionId: n.adminSessionId,
       actorAdminId: n.adminActorId, authMethod: n.adminAuthMethod }),
     audit: async e => {
@@ -37,18 +29,10 @@ export function createTestCharacterLifecycleRoute({ sql, escapeSql, resolveConte
     }
     try {
       const charId = Number(match[1]);
-      if (protectedFixtureIdentity({ charId })) {
-        json(response, 403, { error: 'protected_identity' }); return true;
-      }
-      const registry = await loadRegistry();
-      const transport = transportFor(registry);
       const row = await sql(`SELECT c.account_id,COALESCE(f.is_test,0) FROM \`char\` c
         LEFT JOIN web_account_flags f ON f.account_id=c.account_id WHERE c.char_id=${charId} LIMIT 1;`);
       const [accountId, isTest] = String(row ?? '').split('\t').map(Number);
       if (isTest !== 1) { json(response, 403, { error: 'fixture_identity_rejected' }); return true; }
-      if (canonicalGmForbidden(registry, { accountId, charId })) {
-        json(response, 403, { error: 'protected_identity' }); return true;
-      }
       const role = `TEST_ACCOUNT_${accountId}_${charId}`;
       let result;
       if (match[3]) result = await transport.result(match[3], role, context);

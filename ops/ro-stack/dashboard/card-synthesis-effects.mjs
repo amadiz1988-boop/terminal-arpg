@@ -1,10 +1,19 @@
 // BBOnline extracted geometry/UV/material playback. Private payloads stay outside source Git.
 import {applySoundVolume} from './audio-prefs.mjs';
+import {readResponseJson} from './http-read.mjs';
 export const BB_ASSET_ROOT = '/ro/client/effects/bbonline-card-synthesis/';
 export const BB_LOOP = '100035_Sta_UI_Gamble';
 export const BB_END = '100036_Sta_UI_Gamble_End';
 export const BB_FPS = 30; // Extractor-preview setting; original game speed remains unverified.
 let assetsPromise, sound, endSound, audioPrime = Promise.resolve();
+const soundOwners = new WeakMap();
+const ownsSound = (audio, owner) => soundOwners.get(audio)?.owner === owner;
+function claimSound(audio, owner) {
+  const previous = soundOwners.get(audio);
+  if (previous?.owner === owner) return;
+  previous?.release?.();
+  soundOwners.set(audio, {owner});
+}
 // Trigger when an outgoing card first crosses the fixed frame's edge, in either direction.
 // Comparing both samples with the movement direction avoids a false tick merely on reversal.
 export function cardExitCrossed(previous, current) {
@@ -36,8 +45,23 @@ function getEndSound() {
 // Called during the existing confirmation click so subsequent playback can use the same element.
 export function primeCardSynthesisSound() {
   audioPrime = Promise.all([getSound(), getEndSound()].map(a => {
+    const owner = {}; claimSound(a, owner);
     const volume = a.volume; a.volume = 0;
-    return a.play().then(() => { a.pause(); a.currentTime = 0; }).catch(() => {}).finally(() => { a.volume = volume; });
+    return new Promise(resolve => {
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true; clearTimeout(timer);
+        if (ownsSound(a, owner)) {a.pause(); a.currentTime = 0; a.volume = volume;}
+        resolve();
+      };
+      const timer = setTimeout(finish, 12000);
+      soundOwners.get(a).release = finish;
+      Promise.resolve().then(() => {if (!settled && ownsSound(a, owner)) return a.play();}).then(() => {
+        if (settled) {if (ownsSound(a, owner)) a.pause(); return;}
+        finish();
+      }, finish);
+    });
   }));
 }
 export function selectBBEffects(data) {
@@ -62,16 +86,21 @@ export function selectBBEffects(data) {
   return {effects, resources, materials, textures};
 }
 export function prepareCardSynthesisEffects() {
-  if (!assetsPromise) assetsPromise = (async () => {
-    const response = await fetch(BB_ASSET_ROOT + 'assets.json');
-    if (!response.ok) throw Error('BB_CARD_EFFECT_ASSETS_UNAVAILABLE');
-    const data = selectBBEffects(await response.json()), images = {};
-    await Promise.all(Object.entries(data.textures).map(async ([id, t]) => {
-      const img = new Image(); img.decoding = 'async'; img.src = BB_ASSET_ROOT + t.url;
-      await img.decode(); images[id] = img;
-    }));
-    return {data, images};
-  })().catch(error => { assetsPromise = null; throw error; });
+  if (!assetsPromise) assetsPromise = readResponseJson(fetch, BB_ASSET_ROOT + 'assets.json', {
+    decode: async (response, signal) => {
+      if (!response.ok) throw Error('BB_CARD_EFFECT_ASSETS_UNAVAILABLE');
+      const data = selectBBEffects(await response.json()), images = {};
+      if (signal.aborted) throw Error('BB_CARD_EFFECT_CANCELLED');
+      await Promise.all(Object.entries(data.textures).map(async ([id, t]) => {
+        const img = new Image(), cancel = () => { img.src = ''; };
+        img.decoding = 'async'; img.src = BB_ASSET_ROOT + t.url;
+        signal.addEventListener('abort', cancel, {once: true});
+        try { await img.decode(); if (!signal.aborted) images[id] = img; }
+        finally { signal.removeEventListener('abort', cancel); }
+      }));
+      return {data, images};
+    },
+  }).then(({data}) => data).catch(error => { assetsPromise = null; throw error; });
   return assetsPromise;
 }
 
@@ -133,28 +162,40 @@ export class BBCardEffects {
     if (this.disposed) return;
     const now = performance.now();
     this.lanes = markers.map(target => ({target, motion: target.readCardMotion(), timeline: new EffectTimeline(this.data.effects[0], now)}));
-    this.audio = getSound(); this.audio.hidden = true; this.audio.dataset.triggers = '0'; this.host.append(this.audio);
+    this.audio = getSound(); claimSound(this.audio, this);
+    this.audio.hidden = true; this.audio.dataset.triggers = '0'; this.host.append(this.audio);
     this.tick(now);
   }
   resetLane(index) { const lane = this.lanes[index]; if (lane) lane.motion = lane.target.readCardMotion(); }
   playSound() {
     if (this.endingAudio && !this.endFinished && !this.disposed) {
-      this.endingAudio.play().catch(() => { if (!this.disposed) this.onAudioBlocked(); }); return;
+      if (ownsSound(this.endingAudio, this)) this.endingAudio.play().catch(() => { if (!this.disposed && ownsSound(this.endingAudio, this)) this.onAudioBlocked(); });
+      return;
     }
-    if (this.disposed || !this.lanes.some(l => l.timeline.effect.loop)) return;
-    this.audio = getSound(); this.audio.pause(); this.audio.loop = false; applySoundVolume(this.audio, 0.65); this.audio.currentTime = 0;
+    if (this.disposed || !this.lanes.some(l => l.timeline.effect.loop) || this.audio && !ownsSound(this.audio, this)) return;
+    this.audio = getSound(); claimSound(this.audio, this);
+    this.audio.pause(); this.audio.loop = false; applySoundVolume(this.audio, 0.65); this.audio.currentTime = 0;
     this.audio.dataset.triggers = String(Number(this.audio.dataset.triggers || 0) + 1);
     this.audio.hidden = true; this.host.append(this.audio);
     this.audio.play().then(() => { if (this.disposed || !this.lanes.some(l => l.timeline.effect.loop)) this.stopSound(); })
-      .catch(() => { if (!this.disposed && this.lanes.some(l => l.timeline.effect.loop)) this.onAudioBlocked(); });
+      .catch(() => { if (!this.disposed && ownsSound(this.audio, this) && this.lanes.some(l => l.timeline.effect.loop)) this.onAudioBlocked(); });
   }
-  stopSound() { if (this.audio) { this.audio.pause(); this.audio.currentTime = 0; } }
+  stopSound() { if (this.audio && ownsSound(this.audio, this)) { this.audio.pause(); this.audio.currentTime = 0; } }
   playEnding() {
-    this.endingAudio = getEndSound(); this.endingAudio.currentTime = 0;
+    this.endingAudio = getEndSound(); claimSound(this.endingAudio, this); this.endingAudio.currentTime = 0;
     this.endingAudio.hidden = true; this.host.append(this.endingAudio);
     const completed = new Promise(resolve => { this.resolveEnd = resolve; });
-    this.endingAudio.onended = () => { this.endFinished = true; this.resolveEnd?.(); this.resolveEnd = null; };
-    this.endingAudio.onerror = () => { if (!this.disposed) this.onAudioBlocked(); };
+    const finish = () => {
+      if (this.endFinished) return;
+      this.endFinished = true; clearTimeout(this.endTimer);
+      if (ownsSound(this.endingAudio, this)) {
+        this.endingAudio.pause(); this.endingAudio.onended = null; this.endingAudio.onerror = null;
+      }
+      this.resolveEnd?.(); this.resolveEnd = null;
+    };
+    this.endTimer = setTimeout(finish, 12000);
+    this.endingAudio.onended = finish;
+    this.endingAudio.onerror = () => { if (!this.disposed && ownsSound(this.endingAudio, this)) this.onAudioBlocked(); finish(); };
     this.playSound(); return completed;
   }
   land(index, target) {
@@ -208,8 +249,8 @@ export class BBCardEffects {
   }
   dispose() {
     if (this.disposed) return;
-    this.disposed = true; cancelAnimationFrame(this.raf); this.stopSound();
-    if (this.endingAudio) { this.endingAudio.pause(); this.endingAudio.onended = null; this.endingAudio.onerror = null; }
+    this.disposed = true; cancelAnimationFrame(this.raf); clearTimeout(this.endTimer); this.stopSound();
+    if (this.endingAudio && ownsSound(this.endingAudio, this)) { this.endingAudio.pause(); this.endingAudio.onended = null; this.endingAudio.onerror = null; }
     this.resolveEnd?.(); this.resolveEnd = null;
     for (const lane of this.lanes) { lane.resolve?.(); lane.resolve = null; }
     if (this.gl) {

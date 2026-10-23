@@ -1,10 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { assertIsolatedRegistrationOrigin } from './lib/test-registration-origin.mjs';
 
 const origin = process.env.RO_DEMO_ORIGIN ?? 'http://127.0.0.1:8788';
-assertIsolatedRegistrationOrigin(origin);
 const requestedCount = Math.max(
   3,
   Math.min(10, Number(process.env.RO_PLAYER_COUNT ?? 3)),

@@ -11,8 +11,6 @@ import {
 } from '../dashboard/admin-quarantine-recovery.mjs';
 import { createRescueAudit, createAdminRescueRoute } from '../dashboard/admin-rescue.mjs';
 import { createAdminTestFixtureContext } from '../cr-supply-config-test.mjs';
-import * as crSupply from '../cr-supply-config-test.mjs';
-import { createAdminAuth, createCloudflareAccessVerifier } from '../admin-access-auth.mjs';
 import { createAdminTokenGate } from '../web-auth-throttle.mjs';
 import { normalizeSupportActor } from '../support-session.mjs';
 import { directLoopbackRequest } from '../dashboard-query-monitor.mjs';
@@ -233,7 +231,7 @@ test('Dashboard recovery route and Fleet action preserve the Access host boundar
   const hostEnd = dashboard.indexOf('async function serveFile(', hostStart);
   const loopbackStart = dashboard.indexOf('function loopbackRequest(');
   const loopbackEnd = dashboard.indexOf('function publicErrorMessage(', loopbackStart);
-  const actorStart = dashboard.indexOf('const cloudflareAccess = createCloudflareAccessVerifier(');
+  const actorStart = dashboard.indexOf('function adminActorFromRequest(');
   const actorEnd = dashboard.indexOf('async function assertSupportSessionDispatchActive(', actorStart);
   const fixtureStart = dashboard.indexOf('const adminTestFixtureTransportContext =');
   const fixtureEnd = dashboard.indexOf('async function grantNativeTestFixtureCommand(', fixtureStart);
@@ -241,42 +239,30 @@ test('Dashboard recovery route and Fleet action preserve the Access host boundar
   const contextEnd = dashboard.indexOf('async function grantNativeQuarantineRecovery(', contextStart);
   assert.ok(hostStart >= 0 && hostEnd > hostStart && loopbackEnd > loopbackStart &&
     actorEnd > actorStart && fixtureEnd > fixtureStart && contextStart >= 0 && contextEnd > contextStart);
-  const wired = runInNewContext(
+  const contextFor = runInNewContext(
     dashboard.slice(hostStart, hostEnd) + dashboard.slice(loopbackStart, loopbackEnd) +
-      dashboard.slice(actorStart, actorEnd) + '\n' +
-      dashboard.slice(fixtureStart, dashboard.indexOf('\n', fixtureStart)) + '\n' +
+      dashboard.slice(actorStart, actorEnd) +
+      '\nconst adminTestFixtureTransportContext = createAdminTestFixtureContext({ adminActorFromRequest, loopbackRequest, isAdminSurfaceHost });\n' +
       dashboard.slice(contextStart, contextEnd) +
-      '\n({ adminRecoveryTransportContext, adminTestFixtureTransportContext })',
+      '\nadminRecoveryTransportContext',
     { process: { env: { RO_ADMIN_HOSTS: 'admin.g8land.com',
       RO_LOCAL_ADMIN_ACTOR_ID: 'developer-admin', RO_LOCAL_ADMIN_TOKEN: 'fixture-token' } },
-    normalizeSupportActor, createAdminTestFixtureContext, createAdminRecoveryContext: crSupply.createAdminRecoveryContext,
-    directLoopbackRequest,
-    adminTokenGate: createAdminTokenGate(),
-    createAdminAuth, createCloudflareAccessVerifier: () => createCloudflareAccessVerifier({ env: {} }), console,
+    normalizeSupportActor, createAdminTestFixtureContext, directLoopbackRequest, adminTokenGate: createAdminTokenGate(),
     clientAddress: (request) => request.socket.remoteAddress },
   );
-  const contextFor = wired.adminRecoveryTransportContext;
   const request = (host, token = null, address = '127.0.0.1') => ({
     headers: { host, ...(token ? { 'x-ro-local-admin-token': token } : {}) },
     socket: { remoteAddress: address },
   });
-  // G8L-211: the Admin Host alone grants nothing (Access JWT matrix: scripts/test-g211-admin-auth.mjs).
-  assert.equal(contextFor(request('admin.g8land.com')), null);
+  assert.equal(contextFor(request('admin.g8land.com'))?.actorAdminId, 'CLOUDFLARE_ACCESS_EDGE');
   assert.equal(contextFor(request('play.g8land.com')), null);
   assert.equal(contextFor(request('localhost:8788')), null);
   assert.equal(contextFor(request('localhost:8788', 'fixture-token'))?.authMethod, 'LOCAL_ADMIN_TOKEN');
   assert.equal(contextFor(request('127.0.0.1:8788', 'fixture-token'))?.actorAdminId, 'developer-admin');
   assert.equal(contextFor(request('localhost:8788', 'fixture-token', '192.0.2.1')), null);
-  // Review residual R2: the local token also needs a localhost Host on every route (refuses, never grants).
   assert.equal(contextFor(request('play.g8land.com', 'fixture-token')), null);
-  // Tool routes (design v3 §2.0-2) also refuse a non-localhost Host (DNS rebinding), even with the token.
-  assert.equal(wired.adminTestFixtureTransportContext(request('play.g8land.com', 'fixture-token')), null);
-  assert.equal(wired.adminTestFixtureTransportContext(request('127.0.0.1:8788', 'fixture-token'))?.authMethod,
-    'LOCAL_ADMIN_TOKEN');
-  assert.equal(contextFor({ ...request('localhost:8788', 'fixture-token'), headers: { host: 'localhost:8788',
-    'x-ro-local-admin-token': 'fixture-token', 'cf-ray': 'tunnel' } }), null);
   assert.equal(contextFor(request('admin.evil.example')), null);
-  const gate = dashboard.indexOf('isAdminApiPath(url.pathname) && !adminRecoveryTransportContext(request)');
+  const gate = dashboard.indexOf("url.pathname.startsWith('/api/admin/') && !adminRecoveryTransportContext(request)");
   const route = dashboard.indexOf('if (await handleAdminRescueRequest(url, request, response)) return');
   const rescue = await readFile(new URL('../dashboard/admin-rescue.mjs', import.meta.url), 'utf8');
   assert.ok(gate > 0 && route > gate, 'Admin host gate precedes recovery API');

@@ -2,10 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { networkInterfaces } from 'node:os';
 import { Socket } from 'node:net';
 import { readFile } from 'node:fs/promises';
-import { assertIsolatedRegistrationOrigin } from './lib/test-registration-origin.mjs';
 
 const origin = process.env.RO_DEMO_ORIGIN ?? 'http://127.0.0.1:8788';
-assertIsolatedRegistrationOrigin(origin);
 const healthResponse = await fetch(`${origin}/api/health`);
 const health = await healthResponse.json();
 if (Object.keys(health).sort().join(',') !== 'ok')

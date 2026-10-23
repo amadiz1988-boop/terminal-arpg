@@ -6,10 +6,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
+import {runClassicAppInContext} from './lib/classic-app-fixture.mjs';
+const runClassic = (source, context) => runClassicAppInContext(source, context, appSource);
 
 const deltaContext = { setTimeout, clearTimeout };
 deltaContext.globalThis = deltaContext;
 vm.runInNewContext(readFileSync(new URL(process.env.G211_STATE_DELTA ?? '../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), deltaContext);
+vm.runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta-view.js', import.meta.url), 'utf8'), deltaContext);
 const appSource = readFileSync(new URL(process.env.G211_APP_JS ?? '../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
 const css = readFileSync(new URL(process.env.G211_STYLES ?? '../ops/ro-stack/dashboard/styles.css', import.meta.url), 'utf8');
 const html = readFileSync(new URL(process.env.G211_INDEX ?? '../ops/ro-stack/dashboard/index.html', import.meta.url), 'utf8');
@@ -43,7 +46,7 @@ function fixture() {
     visibilityState: 'visible', hidden: false, body: { children: bodyChildren },
     addEventListener(type, fn) { (handlers[type] ??= []).push(fn); },
   };
-  const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, setAfkStatus: (label) => { if (['掛機中', '補給中', '待機中'].includes(label)) el('#status').textContent = label; }, webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
+  const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, setAfkStatus: (label) => { if (['掛機中', '補給中', '待機中'].includes(label)) el('#status').textContent = label; }, webViewerId: "fixture-viewer", lastState: null /* api() reads lastState for the request owner */, settlePushedStateWaiters(){},
     Date: { now: () => clock.now }, authenticated: true, ObservationInterest: { NO_WEB: 'NO_WEB', QUEST_PAGE: 'QUEST_PAGE' }, currentWebInterest: () => 'COMBAT_PAGE', document,
     location: { assign: (url) => assigned.push(url) },
     setTimeout: (fn, ms) => { timers.push({ fn, ms, live: true }); return timers.length; }, clearTimeout: (id) => { if (timers[id - 1]) timers[id - 1].live = false; },
@@ -57,13 +60,13 @@ function fixture() {
   });
   const record = () => c.applied.push(el('#connectionLock').classes.has('hidden') ? 'unlocked' : 'locked');
   c.stateDeltaClient = deltaContext.StateDelta.createDeltaClient({ getState: () => c.lastState, apply: record, fullState: record, reconnect() {}, flashSupply() {} });
-  vm.runInContext(slice('// Belt for the inert root', 'function stateStreamHealthy()'), c);
-  vm.runInContext(slice('function stateStreamHealthy()', '// G8L-211: pushed full'), c);
-  vm.runInContext(slice('function openStateStream(', 'function setCharacterHeader'), c);
-  vm.runInContext('openStateStream()', c);
+  runClassic(slice('// Belt for the inert root', 'function stateStreamHealthy()'), c);
+  runClassic(slice('function stateStreamHealthy()', '// G8L-211: pushed full'), c);
+  runClassic(slice('function openStateStream(', 'function setCharacterHeader'), c);
+  runClassic('openStateStream()', c);
   const fire = (type, data) => streams.at(-1).listeners[type]?.({ data: JSON.stringify(data), lastEventId: '' });
   const live = () => timers.filter((t) => t.live);
-  return { c, el, streams, timers, refreshes, clock, fire, handlers, assigned, bodyChildren, live, startPolling: () => vm.runInContext('restartStatePolling()', c) };
+  return { c, el, streams, timers, refreshes, clock, fire, handlers, assigned, bodyChildren, live, startPolling: () => runClassic('restartStatePolling()', c) };
 }
 const FULL = { v: 1, t: 'full', cid: 7, epoch: 'e1', seq: 1, f: { phase: 'AUTO_FARM' } };
 const DEGRADED = { v: 1, t: 'degraded', cid: 7, reason: 'no_mirror' };
@@ -225,55 +228,55 @@ test('lock: a full before 30 s cancels the redirect; the unlock happens only aft
 
 test('lock: a mutating api() call is refused while locked, GET is not', async () => {
   const calls = [];
-  const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
+  const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", lastState: null /* api() reads lastState for the request owner */, settlePushedStateWaiters(){},
     stateStreamSession: { isTaken: () => false, generation: () => 0 }, performance: { now: () => 1 }, URL, Headers, location: { href: 'http://x/' }, globalThis: {},
     setTimeout, clearTimeout, AbortController, webLatencyTrace: { enabled: false },
     fetch: async (url, o) => { calls.push([url, o?.method ?? 'GET']); return { ok: true, status: 200, headers: { get: (k) => (k === 'content-type' ? 'application/json' : null) }, text: async () => '{"ok":true}' }; },
     parseServerTiming: () => [],
   });
-  vm.runInContext(slice('let connectionLock = null;', 'const characterBaseStatKeys'), c);
-  vm.runInContext('connectionLock = { isLocked: () => true }', c);
-  await assert.rejects(() => vm.runInContext("api('/api/item-action', { method: 'POST' })", c), /連線中斷/);
+  runClassic(slice('let connectionLock = null;', 'const characterBaseStatKeys'), c);
+  runClassic('connectionLock = { isLocked: () => true }', c);
+  await assert.rejects(() => runClassic("api('/api/item-action', { method: 'POST' })", c), /連線中斷/);
   assert.deepEqual(calls, []);
-  assert.equal((await vm.runInContext("api('/api/session')", c)).ok, true);
+  assert.equal((await runClassic("api('/api/session')", c)).ok, true);
 });
 
 test('login: a request that never answers aborts at the timeout with the down message', async () => {
-  const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
+  const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", lastState: null /* api() reads lastState for the request owner */, settlePushedStateWaiters(){},
     stateStreamSession: { isTaken: () => false, generation: () => 0 }, performance: { now: () => 1 }, URL, Headers, location: { href: 'http://x/' }, globalThis: {},
     setTimeout, clearTimeout, AbortController, webLatencyTrace: { enabled: false }, parseServerTiming: () => [],
     fetch: (url, o) => new Promise((_, reject) => o.signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })))),
   });
-  vm.runInContext(slice('let connectionLock = null;', 'const characterBaseStatKeys'), c);
+  runClassic(slice('let connectionLock = null;', 'const characterBaseStatKeys'), c);
   const started = Date.now();
-  await assert.rejects(() => vm.runInContext("api('/api/account', { method: 'POST', timeoutMs: 30 })", c), (e) => e.message === vm.runInContext('LOGIN_DOWN_MESSAGE', c) && e.code === 'SERVER_UNREACHABLE');
+  await assert.rejects(() => runClassic("api('/api/account', { method: 'POST', timeoutMs: 30 })", c), (e) => e.message === runClassic('LOGIN_DOWN_MESSAGE', c) && e.code === 'SERVER_UNREACHABLE');
   assert.ok(Date.now() - started < 1000);
 });
 
 function loginContext({ health, sessionError = null }) {
   const els = new Map();
   const $ = (s) => els.get(s) ?? els.set(s, { textContent: '', dataset: {}, disabled: false, value: '', classList: { add() {}, remove() {}, toggle() {} } }).get(s);
-  const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
+  const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", lastState: null /* api() reads lastState for the request owner */, settlePushedStateWaiters(){},
     $, URLSearchParams, location: { search: '' }, history: { replaceState() {} }, document: { title: '' }, sessionStorage: { removeItem() {} }, releaseReauthPendingKey: 'k',
     api: async (url) => { if (url.startsWith('/api/health')) { if (health instanceof Error) throw health; return health; } if (sessionError) throw sessionError; return { account: null }; },
     setTimeout, applyObservationPolicy() {}, applyWebExperienceTelemetry() {}, syncSupportDebugBanner() {}, syncDiscordUi() {}, syncGoogleUi() {},
     restartWebActivityHeartbeat() {}, applyCombatStreamState() {}, setAuthLoading() {}, setMusicContext() {}, show() {}, syncAudioControls() {}, accountCredentials: null,
     LOGIN_REQUEST_TIMEOUT_MS: 8000,
   });
-  vm.runInContext(`const LOGIN_DOWN_MESSAGE = 'DOWN'; ${slice('async function readLoginHealth(', 'async function hydrateCharacterSelectionEquipment')}`, c);
-  vm.runInContext('let disconnectedReturn = false;' + slice('function oauthReturnNotice()', 'async function beginOAuthAccountAction'), c);
-  vm.runInContext(slice('// The light follows the health check result', "  if (session.discord?.accessGate) {") + '}', c);
+  runClassic(`const LOGIN_DOWN_MESSAGE = 'DOWN'; ${slice('async function readLoginHealth(', 'async function hydrateCharacterSelectionEquipment')}`, c);
+  runClassic('let disconnectedReturn = false;' + slice('function oauthReturnNotice()', 'async function beginOAuthAccountAction'), c);
+  runClassic(slice('// The light follows the health check result', "  if (session.discord?.accessGate) {") + '}', c);
   return { c, $ };
 }
 
 test('login page: the server light is red when the health check says down, green when it says ok', async () => {
   const down = loginContext({ health: { ok: false } });
-  await vm.runInContext('enter()', down.c);
+  await runClassic('enter()', down.c);
   assert.equal(down.$('#loginServerStatus').dataset.state, 'down');
   assert.equal(down.$('#authError').textContent, 'DOWN');
   assert.equal(down.$('#loginSubmit').disabled, false);
   const ok = loginContext({ health: { ok: true } });
-  await vm.runInContext('enter()', ok.c);
+  await runClassic('enter()', ok.c);
   assert.equal(ok.$('#loginServerStatus').dataset.state, 'ok');
   assert.equal(ok.$('#authError').textContent, '');
 });
@@ -281,27 +284,27 @@ test('login page: the server light is red when the health check says down, green
 test('login page: the redirect param adds no message of its own; the light and message follow the health check', async () => {
   const healthy = loginContext({ health: { ok: true } });
   healthy.c.location.search = '?disconnected=1';
-  await vm.runInContext('enter()', healthy.c);
+  await runClassic('enter()', healthy.c);
   assert.equal(healthy.$('#authError').textContent, '', 'r14: healthy and no session: the normal login form, no message');
   assert.equal(healthy.$('#loginServerStatus').dataset.state, 'ok', 'a healthy server is not painted red just because of the param');
   const broken = loginContext({ health: { ok: false } });
   broken.c.location.search = '?disconnected=1';
-  await vm.runInContext('enter()', broken.c);
+  await runClassic('enter()', broken.c);
   assert.equal(broken.$('#loginServerStatus').dataset.state, 'down');
   const dead = loginContext({ health: Object.assign(new Error('x'), { code: 'SERVER_UNREACHABLE' }) });
-  await assert.rejects(() => vm.runInContext('enter()', dead.c));
+  await assert.rejects(() => runClassic('enter()', dead.c));
 });
 
 test('login page: a failed or timed-out login shows the message and re-enables the button', async () => {
   for (const error of [Object.assign(new Error('x'), { code: 'SERVER_UNREACHABLE' }), Object.assign(new Error('boom'), { status: 502 }), new TypeError('Failed to fetch')]) {
     const els = new Map();
     const $ = (s) => els.get(s) ?? els.set(s, { textContent: '', dataset: {}, disabled: false, value: 'a' }).get(s);
-    const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
+    const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", lastState: null /* api() reads lastState for the request owner */, settlePushedStateWaiters(){},
       $, window: {}, event: null, beginLatencyInteraction: () => ({}), completeLatencyInteraction: async () => {}, setAuthLoading() {}, persistRememberedAccount() {},
       api: async () => { throw error; }, enter: async () => {}, showCharacterCreate() {}, LOGIN_REQUEST_TIMEOUT_MS: 8000,
     });
-    vm.runInContext(`const LOGIN_DOWN_MESSAGE = 'DOWN'; ${slice('// The light follows the health check result', 'async function enter(')}`, c);
-    vm.runInContext(slice("$('#loginForm').onsubmit = async", '// Character creation (CI-824'), c);
+    runClassic(`const LOGIN_DOWN_MESSAGE = 'DOWN'; ${slice('// The light follows the health check result', 'async function enter(')}`, c);
+    runClassic(slice("$('#loginForm').onsubmit = async", '// Character creation (CI-824'), c);
     await $('#loginForm').onsubmit({ preventDefault() {} });
     assert.equal($('#authError').textContent, 'DOWN', String(error));
     assert.equal($('#loginServerStatus').dataset.state, 'down');
@@ -310,9 +313,9 @@ test('login page: a failed or timed-out login shows the message and re-enables t
   const wrong = Object.assign(new Error('密碼錯誤'), { status: 401 });
   const els = new Map();
   const $ = (s) => els.get(s) ?? els.set(s, { textContent: '', dataset: {}, disabled: false, value: 'a' }).get(s);
-  const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", settlePushedStateWaiters(){}, $, window: {}, beginLatencyInteraction: () => ({}), completeLatencyInteraction: async () => {}, setAuthLoading() {}, persistRememberedAccount() {}, api: async () => { throw wrong; }, enter: async () => {}, LOGIN_REQUEST_TIMEOUT_MS: 8000 });
-  vm.runInContext(`const LOGIN_DOWN_MESSAGE = 'DOWN'; ${slice('// The light follows the health check result', 'async function enter(')}`, c);
-  vm.runInContext(slice("$('#loginForm').onsubmit = async", '// Character creation (CI-824'), c);
+  const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", lastState: null /* api() reads lastState for the request owner */, settlePushedStateWaiters(){}, $, window: {}, beginLatencyInteraction: () => ({}), completeLatencyInteraction: async () => {}, setAuthLoading() {}, persistRememberedAccount() {}, api: async () => { throw wrong; }, enter: async () => {}, LOGIN_REQUEST_TIMEOUT_MS: 8000 });
+  runClassic(`const LOGIN_DOWN_MESSAGE = 'DOWN'; ${slice('// The light follows the health check result', 'async function enter(')}`, c);
+  runClassic(slice("$('#loginForm').onsubmit = async", '// Character creation (CI-824'), c);
   await $('#loginForm').onsubmit({ preventDefault() {} });
   assert.equal($('#authError').textContent, '密碼錯誤', 'a normal rejection keeps its own message');
 });
@@ -349,7 +352,7 @@ test('layout: overlay is full-viewport with wrapping text and no horizontal scro
 function lockedReaders() {
   const urls = [], handlers = [];
   const state = { locked: true };
-  const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
+  const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", lastState: null /* api() reads lastState for the request owner */, settlePushedStateWaiters(){},
     connectionLock: { isLocked: () => state.locked }, stateRefreshInFlight: null, stateRefreshInFlightFull: false,
     stateStreamSession: { isTaken: () => false, generation: () => 0, isRejected: () => false },
     stateStreamWaiting: { expireIfDue: () => false, waiting: () => false },
@@ -364,22 +367,22 @@ function lockedReaders() {
     reportWebActivityPresence() {}, reportWebPresence: async () => {}, beginLatencyInteraction: () => null, completeLatencyInteraction() {},
     webLatencyTrace: {}, restartCombatDelivery() {}, combatStreamAvailable: () => false, recoverCombatStream: async () => {},
   });
-  vm.runInContext(slice('function restartStatePolling(', 'function setCharacterHeader'), c);
-  vm.runInContext(slice('async function refreshOnce(', 'function applyGameEntryLeanState'), c);
-  vm.runInContext(slice('async function reconcileFarmTargetAfterNonJsonResponse(', 'function '), c);
+  runClassic(slice('function restartStatePolling(', 'function setCharacterHeader'), c);
+  runClassic(slice('async function refreshOnce(', 'function applyGameEntryLeanState'), c);
+  runClassic(slice('async function reconcileFarmTargetAfterNonJsonResponse(', 'function '), c);
 
-  vm.runInContext(slice("document.addEventListener('visibilitychange', async () => {", "window.addEventListener('pagehide'"), c);
+  runClassic(slice("document.addEventListener('visibilitychange', async () => {", "window.addEventListener('pagehide'"), c);
   return { c, urls, state, handlers };
 }
 
 test('lock: restartStatePolling immediate / refresh / refreshOnce while locked request no /api/state', async () => {
   const h = lockedReaders();
-  vm.runInContext('restartStatePolling({ immediate: true })', h.c);
-  await vm.runInContext('refresh({ full: false })', h.c);
-  await vm.runInContext('refreshOnce(false)', h.c);
+  runClassic('restartStatePolling({ immediate: true })', h.c);
+  await runClassic('refresh({ full: false })', h.c);
+  await runClassic('refreshOnce(false)', h.c);
   assert.deepEqual(h.urls, [], 'zero /api/state while locked');
   h.state.locked = false;
-  await vm.runInContext('refresh({ full: false })', h.c);
+  await runClassic('refresh({ full: false })', h.c);
   assert.equal(h.urls.length, 1, 'control: an unlocked refresh does read /api/state');
 });
 
@@ -395,27 +398,27 @@ test('lock: the real visibilitychange (resume) handler reads no /api/state while
 
 test('lock: an action finally refresh() / waitForState / reconcile loop request no /api/state while locked', async () => {
   const h = lockedReaders();
-  await vm.runInContext('(async () => { try { throw new Error("x"); } catch {} finally { await refresh({ full: false }); } })()', h.c);
-  assert.equal(vm.runInContext('typeof waitForState', h.c), 'undefined');
-  assert.equal(await vm.runInContext("reconcileFarmTargetAfterNonJsonResponse('m', 300)", h.c), null);
+  await runClassic('(async () => { try { throw new Error("x"); } catch {} finally { await refresh({ full: false }); } })()', h.c);
+  assert.equal(runClassic('typeof waitForState', h.c), 'undefined');
+  assert.equal(await runClassic("reconcileFarmTargetAfterNonJsonResponse('m', 300)", h.c), null);
   assert.deepEqual(h.urls, [], 'zero /api/state while locked');
   h.state.locked = false;
-  await vm.runInContext('refresh({full:false})', h.c);
+  await runClassic('refresh({full:false})', h.c);
   assert.equal(h.urls.length, 1, 'control: an explicit unlocked refresh reads once');
 });
 
 test('lock: api() refuses a GET /api/state while locked (belt for any other reader)', async () => {
   const calls = [];
-  const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
+  const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", lastState: null /* api() reads lastState for the request owner */, settlePushedStateWaiters(){},
     stateStreamSession: { isTaken: () => false, generation: () => 0 }, performance: { now: () => 1 }, URL, Headers, location: { href: 'http://x/' }, globalThis: {},
     setTimeout, clearTimeout, AbortController, webLatencyTrace: { enabled: false }, parseServerTiming: () => [],
     fetch: async (url) => { calls.push(url); return { ok: true, status: 200, headers: { get: () => 'application/json' }, text: async () => '{}' }; },
   });
-  vm.runInContext(slice('let connectionLock = null;', 'const characterBaseStatKeys'), c);
-  vm.runInContext('connectionLock = { isLocked: () => true }', c);
-  await assert.rejects(() => vm.runInContext("api('/api/state?view=lean')", c), /連線中斷/);
+  runClassic(slice('let connectionLock = null;', 'const characterBaseStatKeys'), c);
+  runClassic('connectionLock = { isLocked: () => true }', c);
+  await assert.rejects(() => runClassic("api('/api/state?view=lean')", c), /連線中斷/);
   assert.deepEqual(calls, []);
-  await vm.runInContext("api('/api/session')", c);
+  await runClassic("api('/api/session')", c);
   assert.deepEqual(calls, ['/api/session']);
 });
 
@@ -426,8 +429,8 @@ test('login: a non-network initial-entry error keeps its own message; network/ti
     const els = new Map();
     const $ = (s) => els.get(s) ?? els.set(s, { textContent: '', disabled: true }).get(s);
     const lights = [];
-    const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", settlePushedStateWaiters(){}, $, setAuthLoading() {}, paintLoginServerStatus: (v) => lights.push(v), LOGIN_DOWN_MESSAGE: 'DOWN', Promise, failure: error });
-    await vm.runInContext(`Promise.reject(failure)${m}`, c);
+    const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", lastState: null /* api() reads lastState for the request owner */, settlePushedStateWaiters(){}, $, setAuthLoading() {}, paintLoginServerStatus: (v) => lights.push(v), LOGIN_DOWN_MESSAGE: 'DOWN', Promise, failure: error });
+    await runClassic(`Promise.reject(failure)${m}`, c);
     assert.equal($('#authError').textContent, down ? 'DOWN' : error.message);
     assert.deepEqual(lights, down ? [false] : []);
   }

@@ -163,19 +163,20 @@ test('M1: wake bursts are coalesced to one load per viewer per interval (trailin
 
 test('M1: concurrent explicit result loads are capped globally', async () => {
   let active = 0, peak = 0, done = 0;
+  const allDone = Promise.withResolvers(); // 10/23 D31: wait for completion, not wall clock (PR321 gate 9 !== 10 under CPU load)
   const broker = new StateSseBroker({ relay: nativeTestRelay(),
     minimumLoadIntervalMs: 0, maximumConcurrentWakeLoads: 3, maximumViewersPerAccount: 99, refreshMs: 60_000, heartbeatMs: 60_000,
     loadState: async (viewer) => {
       active += 1; peak = Math.max(peak, active);
       await sleep(40);
       active -= 1; done += 1;
+      if (done === 10) allDone.resolve();
       return { status: 200, body: { character: { charId: viewer.characterId } } };
     },
   });
   for (let i = 0; i < 10; i += 1) { sub(broker, i + 1, i); wakeForAction(broker, i + 1); }
-  await sleep(100);
+  await allDone.promise;
   assert.ok(peak <= 3, `peak ${peak}`);
-  await sleep(500);
   assert.equal(done, 10, 'deferred viewers still get loaded');
   for (const viewer of [...broker.viewers]) broker.close(viewer);
 });
@@ -201,10 +202,12 @@ test('M2: a healthy Native mirror keeps heartbeats without a periodic read', asy
   broker.close([...broker.viewers][0]);
 });
 
-test('M2: a hung load times out, clears computing, and 3 failures close the viewer', async () => {
+test('M2: an abortable hung load times out, clears computing, and 3 failures close the viewer', async () => {
   const broker = new StateSseBroker({ relay: nativeTestRelay(),
     minimumLoadIntervalMs: 0, loadTimeoutMs: 30, refreshMs: 20, heartbeatMs: 60_000, changeCheckMs: 10, checkChanges: changing(),
-    loadState: () => new Promise(() => {}),
+    loadState: (_viewer, { signal }) => new Promise((_, reject) => {
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+    }),
   });
   const response = sub(broker);
   const viewer = [...broker.viewers][0];
@@ -286,4 +289,20 @@ test('#status is written only through setAfkStatus with the three AFK labels', (
   assert.equal(element.textContent, '掛機中');
   assert.equal(document.title, '掛機中');
   assert.equal(afkStatusLabel(null), '待機中');
+});
+
+// G8L-211 P0 W-P0a X06 (T-X06-1): an accepted stream turns on TCP keepalive (15 s) and no-delay on its socket; a refused one does not.
+test('an accepted stream sets keepalive 15 s and no-delay on its socket', () => {
+  const broker = new StateSseBroker({ relay: nativeTestRelay(), heartbeatMs: 60_000, changeCheckMs: 60_000, loadState: async () => ({ status: 200, body: { character: { charId: 7 } } }) });
+  broker.applySettings({ delta: true });
+  const socket = { keepAlive: [], noDelay: [], setKeepAlive(...args) { this.keepAlive.push(args); }, setNoDelay(...args) { this.noDelay.push(args); } };
+  const response = { socket, writeHead() {}, write() { return true; }, end() { this.writableEnded = true; }, once() {} };
+  try {
+    assert.equal(broker.subscribe({ response, accountId: 1, characterId: 7, optIn: true, token: 'tok-keepalive' }), true);
+    assert.deepEqual(socket.keepAlive, [[true, 15_000]]);
+    assert.deepEqual(socket.noDelay, [[true]]);
+    const refused = { socket: { ...socket, keepAlive: [], noDelay: [] }, writeHead() {}, write() { return true; }, end() {}, once() {} };
+    assert.equal(broker.subscribe({ response: refused, accountId: 1, characterId: 7, optIn: false }), false);
+    assert.deepEqual(refused.socket.keepAlive, []);
+  } finally { for (const v of [...broker.viewers]) broker.close(v); }
 });

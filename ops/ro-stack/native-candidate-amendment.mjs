@@ -3,6 +3,7 @@
 // Same promotion, same lease, same Web candidate: replace the reconciled Native
 // stage candidate with a descendant SHA that carries one bounded source fix.
 // Actions: plan (read-only), amend, deploy (owner), graceful-cycle (owner).
+import { expandNativeSource } from '../../scripts/lib/pa-source.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID, createHash } from 'node:crypto';
@@ -74,7 +75,7 @@ export function auditShutdownFixDiff(src, oldSha, newSha) {
 export function explicitPreservation(src, oldSha, newSha, configBytes) {
   const show = p => git(src, 'show', newSha + ':' + p);
   const sameBlob = p => git(src, 'rev-parse', oldSha + ':' + p) === git(src, 'rev-parse', newSha + ':' + p);
-  const pa = show('src/map/persistent_agent.cpp'), skill = show('src/map/persistent_agent_attack_skill_condition.hpp');
+  const pa = expandNativeSource(show('src/map/persistent_agent.cpp'), src, 'src/map/persistent_agent.cpp', newSha), skill = show('src/map/persistent_agent_attack_skill_condition.hpp');
   const configText = new TextDecoder('utf-8', { fatal: true }).decode(configBytes);
   const value = key => { const m = configText.match(new RegExp('^\\s*' + key + '\\s*=\\s*(\\d+)\\s*$', 'gm')) || [];
     check(m.length === 1, 'CONFIG_KEY_CARDINALITY_INVALID'); return Number(m[0].split('=')[1]); };

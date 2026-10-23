@@ -62,7 +62,7 @@ test('flap: a server that sends a full and drops at once is retried at the old 1
   }
 });
 
-test('flap: the lock counts the 1 s try after a short-lived connection (no immediate try to hide)', () => {
+test('flap: the lock counts the backoff try after a short-lived connection (no immediate try to hide)', () => {
   const time = clock(), shown = [];
   const lock = D.createConnectionLock({...time, onChange: s => shown.push(s.attempts)});
   const retry = D.createResubscriber({...time, random: () => 0.5, isVisible: () => true, reopen() {}});
@@ -71,8 +71,8 @@ test('flap: the lock counts the 1 s try after a short-lived connection (no immed
   dropped(); dropped(); // drop, the immediate try failed (not counted)
   retry.reset(); lock.restored(); // full
   time.tick(2_000);
-  dropped(); // dropped after 2 s: the next try is the 1 s backoff
-  assert.equal(time.runRetry(), 1250);
+  dropped(); // dropped after 2 s: the backoff goes on (G8L-211 P0 F011: the full in between does not reset it): the 2 s step
+  assert.equal(time.runRetry(), 2500);
   dropped(); // that try failed: attempt 2
   assert.deepEqual(shown, [1, 0, 1, 2]);
   retry.reset(); lock.restored();

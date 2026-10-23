@@ -1,7 +1,8 @@
 // G8L-171: World Tree service pages (轉蛋, 拍賣場) close back to the World Tree page, not character select.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readDashboardTestFile as readFileSync } from './lib/dashboard-asset-version-test.mjs';
+import { dashboardAssetUrl, dashboardModuleScriptUrl } from './lib/dashboard-asset-version-test.mjs';
 const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 test('gacha and auction close to /?return=world-tree', () => {
   assert.match(read('ops/ro-stack/dashboard/poc/gacha-v1/app.js'), /location\.assign\('\/\?return=world-tree'\)/);
@@ -19,9 +20,9 @@ test('dashboard consumes ?return=world-tree and opens the 世界樹 (quests) tab
 test('gacha pages load versioned app.js, styles and gacha-client.mjs', () => {
   for (const p of ['index.html', 'live.html']) {
     const html = read('ops/ro-stack/dashboard/poc/gacha-v1/' + p);
-    assert.match(html, /src="app\.js\?v=g171-v2"/); assert.match(html, /href="styles\.css\?v=g171-v2"/);
+    assert.equal(dashboardModuleScriptUrl(html, 'poc/gacha-v1/app.js', `/poc/gacha-v1/${p}`), dashboardAssetUrl('poc/gacha-v1/app.js')); assert.ok(html.includes(`href="${dashboardAssetUrl('poc/gacha-v1/styles.css').replace('/poc/gacha-v1/', '')}"`));
   }
-  assert.match(read('ops/ro-stack/dashboard/poc/gacha-v1/app.js'), /from '\.\/gacha-client\.mjs\?v=g171-v2'/);
+  assert.match(read('ops/ro-stack/dashboard/poc/gacha-v1/app.js'), /from '\.\/gacha-client\.mjs\?v=g211-w2-fix3'/);
 });
 test('gacha reveal reuses card synthesis sound and light-orb effects', () => {
   const app = read('ops/ro-stack/dashboard/poc/gacha-v1/app.js');

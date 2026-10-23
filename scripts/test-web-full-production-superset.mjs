@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync, existsSync } from 'node:fs';
+import { existsSync } from 'node:fs';
+import { readDashboardTestFile as readFileSync } from './lib/dashboard-asset-version-test.mjs';
 import { resolve, dirname, relative } from 'node:path';
+import { dashboardAssetUrl, dashboardModuleScriptUrl } from './lib/dashboard-asset-version-test.mjs';
 
 const read = (path) => readFileSync(path, 'utf8');
 const hash = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');
@@ -28,16 +30,15 @@ for (const id of [
   'configEditor', 'discordLoginButton', 'discordRequiredGate',
   'discordRequiredLink', 'discordRequiredMessage',
 ]) check(ids.includes(id), `missing UI control ${id}`);
-check(html.includes('src="/hunt-settings.js?v=hunt-settings-v3"'),
+check(dashboardModuleScriptUrl(html, 'hunt-settings.js') === dashboardAssetUrl('hunt-settings.js'),
   'Hunt Settings V3 character configuration module');
 check(!ids.includes('supplyForm') && !ids.includes('supplyWeight'),
   'superseded Supply fields are unavailable in the Player UI');
 check(app.includes('mountCharacterConfigEditor(state.character?.charId ?? state.account?.characterId)'),
   'character configuration editor mounts for the current character');
-check(app.includes("if (!$('#supplyForm')) return"),
-  'Supply projection handles the canonical editor surface');
-check(app.includes("if ($('#supplyForm')) $('#supplyForm').onsubmit"),
-  'legacy Supply form binding is optional');
+// G8L-211: the dead legacy Supply form code (projection branch and submit binding) is removed from app.js.
+check(!app.includes('#supplyForm') && !app.includes('/api/supply-cycle'),
+  'legacy Supply form code is gone from the Player UI script');
 check(server.includes("url.pathname === '/api/config' && request.method === 'GET'") &&
   server.includes("url.pathname === '/api/config' && request.method === 'PUT'"),
   'M1 character configuration API is routed');
@@ -147,7 +148,7 @@ visitImports('ops/ro-stack/dashboard.mjs');
 check(server.includes("'/api/admin/support-sessions'"), 'accepted support session route');
 check(server.includes('adminQuarantineRecoveryTransport.submit(context)'),
   'M1 Admin quarantine recovery route');
-check(server.includes('isAdminApiPath(url.pathname) && !adminRecoveryTransportContext(request)'),
+check(server.includes("url.pathname.startsWith('/api/admin/') && !adminRecoveryTransportContext(request)"),
   'Cloudflare Admin host boundary');
 
 console.log(`WEB_FULL_PRODUCTION_SUPERSET_SOURCE_PASS checks=${checks} staticAssets=${staticPaths.size} importFiles=${visited.size} themes=${themeIds.size}`);

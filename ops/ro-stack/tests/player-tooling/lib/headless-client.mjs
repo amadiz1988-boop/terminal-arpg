@@ -1,8 +1,16 @@
+import fs from 'node:fs';
 import vm from 'node:vm';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
 import { performance } from 'node:perf_hooks';
 
 const declarationCache = new Map();
+// W2-B: api() loads command-post.mjs / http-read.mjs with a dynamic import('/x.mjs?v=..'). A vm script has no module loader, so the
+// specifier is routed to the real dashboard file (same bytes the browser gets) imported by the host; nothing is re-implemented.
+const dashboardRoot = path.resolve(import.meta.dirname, '../../../dashboard');
+const dynamicImport = /\bimport\(\s*(['"])(\/[\w.-]+\.mjs)(?:\?[^'"]*)?\1\s*\)/g;
+const routeImports = text => text.replace(dynamicImport, (_, quote, specifier) => `__importDashboard(${quote}${specifier}${quote})`);
 
 function copyFixture(value) {
   if (value == null || typeof value !== 'object') return value;
@@ -67,9 +75,14 @@ export function literalGlobalsUsedBy(sourceText, text, skip = new Set()) {
 // Execute the checked-out client's real request builder and JSON parser in a DOM-free VM.
 // Injected bindings are scenario setup, never an alternative implementation of the function under test.
 /** @param {string} sourceText
- * @param {{fetch?: Function, bindings?: Record<string, any>, declarations?: string[]}} options */
-export function createHeadlessClient(sourceText, { fetch, bindings = {}, declarations = [] } = {}) {
+ * @param {{fetch?: Function, bindings?: Record<string, any>, declarations?: string[], settleFunctions?: string[]}} options */
+export function createHeadlessClient(sourceText, { fetch, bindings = {}, declarations = [], settleFunctions = [] } = {}) {
   const setup = copyFixture(bindings);
+  if (setup.window) {
+    const events = new EventTarget();
+    for (const method of ['addEventListener', 'removeEventListener', 'dispatchEvent'])
+      setup.window[method] ??= events[method].bind(events);
+  }
   for (const [name, value] of Object.entries(setup.fixedReturns ?? {})) {
     const parts = name.split('.'); let target = setup;
     for (const part of parts.slice(0, -1)) target = target[part] ??= {};
@@ -98,47 +111,74 @@ export function createHeadlessClient(sourceText, { fetch, bindings = {}, declara
   }
   const diagnostics = [];
   const context = vm.createContext({ performance, Headers, URL, URLSearchParams, JSON, Math,
-    Number, String, Boolean, Date, Set, Map, structuredClone, setTimeout, clearTimeout, AbortController, crypto: globalThis.crypto,
+    Number, String, Boolean, Date, Set, Map, Event, CustomEvent, EventTarget, structuredClone, setTimeout, clearTimeout, AbortController, crypto: globalThis.crypto,
     console: { log() {}, warn() {}, error: (...args) => diagnostics.push(args.map(String).join(' ')) },
     location: { href: 'http://127.0.0.1:8788/' }, webLatencyTrace: { enabled: false },
-    parseServerTiming: () => [], ...setup, fetch });
+    parseServerTiming: () => [], ...setup, fetch,
+    __importDashboard: specifier => import(pathToFileURL(path.join(dashboardRoot, specifier)).href) });
+  const run = (text) => vm.runInContext(routeImports(text), context, { timeout: 1000 });
+  // The dashboard loads command-tracking.js as a classic script before any module; controllers read globalThis.CommandTracking.
+  if (sourceText.includes('CommandTracking') && !context.CommandTracking)
+    vm.runInContext(fs.readFileSync(path.join(dashboardRoot, 'command-tracking.js'), 'utf8'), context, { timeout: 1000 });
   const hasApi = sourceText.includes('const api =');
   // inventoryLoading starts true in the source (waiting for Native); a scenario that sends a request is past that.
   if (hasApi && !('inventoryLoading' in context)) context.inventoryLoading = false;
-  const names = hasApi ? ['api', ...declarations] : declarations;
-  const initialised = new Set(declarations);
+  const lifecycle = sourceText.includes('function captureClassicAccountScope(')
+    ? ['classicAuthEpoch', 'classicAuthLifetime', 'captureClassicAccountScope', 'beginClassicAuthIntent'] : [];
+  const names = [...lifecycle, ...(hasApi ? ['api', ...declarations] : declarations)];
+  const initialised = new Set(names);
   // Module-level state with a plain-literal initial value that the loaded code or a replayed callback reads:
   // taken from the source (as `let`, the client reassigns some of it) unless the scenario binds it.
   const loadLiteralGlobals = (text) => {
     for (const id of literalGlobalsUsedBy(sourceText, text, new Set([...Object.keys(context), ...initialised]))) {
       initialised.add(id);
       const declaration = clientDeclaration(sourceText, id).replace(/^const /, 'let ');
-      vm.runInContext(declaration, context, { timeout: 1000 });
+      run(declaration);
     }
   };
   for (const name of new Set(names)) {
     const text = clientDeclaration(sourceText, name);
     loadLiteralGlobals(text);
-    vm.runInContext(text, context, { timeout: 1000 });
+    // AST variable extraction uses const; the account epoch/controller are reassigned by the real auth transition.
+    run(lifecycle.includes(name) ? text.replace(/^const /, 'let ') : text);
   }
+  // Observe detached scenario work without making the real UI entry wait for decoration.
+  // Return values and the actual function/transport implementations remain unchanged.
+  const observed = [];
+  context.__observeClient = fn => function (...args) {
+    const result = Reflect.apply(fn, this, args), work = Promise.resolve(result);
+    work.catch(() => {});
+    observed.push(work);
+    return result;
+  };
+  for (const name of new Set(settleFunctions)) {
+    if (!declarations.includes(name) || !/^[A-Za-z_$][\w$]*$/.test(name) ||
+        !/^(?:async )?function\b/.test(clientDeclaration(sourceText, name)))
+      throw new Error(`CLIENT_OBSERVER_SCENARIO_REQUIRED:${name}`);
+    run(`${name} = __observeClient(${name})`);
+  }
+  delete context.__observeClient;
   return {
     context,
     diagnostics,
+    async settle() {
+      while (observed.length) await Promise.all(observed.splice(0));
+    },
     request(args) {
       // Argument text comes from the current source AST, not a duplicated request encoder.
       loadLiteralGlobals(args.join(','));
-      return vm.runInContext(`api(${args.join(',')})`, context, { timeout: 1000 });
+      return run(`api(${args.join(',')})`);
     },
     event(callbackSource, event) {
       loadLiteralGlobals(callbackSource);
       context.__incomingEvent = event;
-      return vm.runInContext(`(${callbackSource})(__incomingEvent)`, context, { timeout: 1000 });
+      return run(`(${callbackSource})(__incomingEvent)`);
     },
     call(name, ...args) {
       context.__callArguments = args;
-      return vm.runInContext(`${name}(...__callArguments)`, context, { timeout: 1000 });
+      return run(`${name}(...__callArguments)`);
     },
-    evaluate(expression) { return vm.runInContext(expression, context, { timeout: 1000 }); },
+    evaluate(expression) { return run(expression); },
   };
 }
 

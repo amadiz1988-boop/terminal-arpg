@@ -12,7 +12,7 @@ import { StateSseBroker } from '../ops/ro-stack/state-sse.mjs';
 import { connectServicePush } from '../ops/ro-stack/dashboard/service-push.mjs';
 import { FakeHub, FakeTransport, full, delta } from './g211-notify-fixtures.mjs';
 
-const D = vm.runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8') + '; StateDelta',
+const D = vm.runInNewContext(['state-delta.js', 'state-delta-view.js'].map(file => readFileSync(new URL('../ops/ro-stack/dashboard/' + file, import.meta.url), 'utf8')).join('\n') + '; StateDelta',
   { setTimeout, clearTimeout, AbortController, TextDecoder });
 const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
 const load = (c, start, end) => vm.runInContext(app.slice(app.indexOf(start), app.indexOf(end, app.indexOf(start) + start.length)), c);
@@ -193,6 +193,27 @@ test('W3a client: gone keeps r; the RELEASED delta applies (still offline); a ga
   assert.equal(reconnects, 0);
 });
 
+function assertColdLoading(a) {
+  assert.equal(a.status(), '');
+  assert.deepEqual(a.statuses, [], 'the stream does not write a three-state title');
+  // Drive the real presentation separately; leave the stream/transport fixture unchanged.
+  const nodes = new Map();
+  const query = key => { if (!nodes.has(key)) nodes.set(key, { textContent: '', disabled: false }); return nodes.get(key); };
+  const c = vm.createContext({ StateDelta: D, stateDeltaClient: a.c.stateDeltaClient, lastState: a.c.lastState,
+    stateStreamSession: a.c.stateStreamSession, document: { title: '' }, $: query,
+    taskInProgress: () => false, farmTargetBlockedMessage: value => value });
+  load(c, 'const afkStatusSupplyPhases', '// G8L-211: supply is a fixed part');
+  load(c, 'function syncAutomationControls(', 'function applyAutomationController(');
+  vm.runInContext('renderAfkStatus(lastState); syncAutomationControls(lastState)', c);
+  assert.equal(c.document.title, '');
+  assert.equal(query('#status').textContent, '');
+  assert.equal(query('#status').hidden, true);
+  assert.equal(query('#automationNotice').textContent, '正在讀取角色即時狀態');
+  assert.equal(query('#start').disabled, true);
+  assert.equal(query('#stop').disabled, true);
+  assert.deepEqual(a.extraText().filter(selector => !selector.startsWith('#connectionLock')), [], 'no new player-visible status text');
+}
+
 test('W3a page: opening a character that is not resident shows waiting, never locks, never reconnects, never returns to login', async () => {
   const h = hubRig({ nonResident: [7] }), a = appRig();
   try {
@@ -203,9 +224,7 @@ test('W3a page: opening a character that is not resident shows waiting, never lo
     a.pump(r);
     assert.equal(a.locked(), false, 'no connection lock');
     assert.equal(first.closed, undefined, 'the stream is kept open');
-    assert.equal(a.status(), '待機中', 'gone shows one of the three AFK statuses');
-    assert.ok(a.statuses.length > 0 && a.statuses.every((x) => x === '待機中'), 'only 待機中 is written');
-    assert.deepEqual(a.extraText(), [], 'no new player-visible status text');
+    assertColdLoading(a);
     a.time.tick(120_000);
     assert.equal(a.streams.length, 1, 'no resubscribe and no timed reopen');
     assert.deepEqual(a.pages, [], 'no return to the login page');
@@ -297,9 +316,12 @@ for (const scenario of ['nonResident', 'logout'])
       assert.equal(replay[0].data.epoch + ':' + replay[0].data.seq, lastId, 'with the id the page already has');
       a.pump(r2);
       assert.equal(a.locked(), false, 'the transport is back: the lock lifts');
-      assert.equal(a.status(), '待機中');
-      // The lock overlay's own countdown is the existing connection notice (not a character status).
-      assert.deepEqual(a.extraText().filter((selector) => !selector.startsWith('#connectionLock')), [], 'no new player-visible status text');
+      if (scenario === 'nonResident') assertColdLoading(a);
+      else {
+        assert.equal(a.status(), '待機中');
+        // The lock overlay's own countdown is the existing connection notice (not a character status).
+        assert.deepEqual(a.extraText().filter((selector) => !selector.startsWith('#connectionLock')), [], 'no new player-visible status text');
+      }
       a.time.tick(31_000);
       assert.deepEqual(a.pages, [], 'no return to the login page');
       assert.equal(a.locked(), false);
@@ -385,7 +407,8 @@ async function hubDownPage(scenario) {
   vm.runInContext('openStateStream()', a.c);
   await attach();
   if (scenario === 'logout') { h.hub.unload(7); await settle(); pumpAll(); }
-  assert.equal(a.status(), '待機中');
+  if (scenario === 'nonResident') assertColdLoading(a);
+  else assert.equal(a.status(), '待機中');
   assert.equal(a.locked(), false);
   h.transport.disconnect();
   skew = 200_000;
@@ -433,9 +456,12 @@ for (const [scenario, after] of [['nonResident', 'gone'], ['logout', 'gone'], ['
       await settle();
       pumpAll();
       assert.equal(a.locked(), false, 'Native answered the re-SUB: the lock lifts');
-      if (after === 'gone') assert.equal(a.status(), '待機中');
-      else assert.equal(a.c.lastState.derived.runtimePhase, 'AUTO_FARM');
-      assert.deepEqual(a.extraText().filter((selector) => !selector.startsWith('#connectionLock')), [], 'no new player-visible status text');
+      if (after === 'gone' && scenario === 'nonResident') assertColdLoading(a);
+      else {
+        if (after === 'gone') assert.equal(a.status(), '待機中');
+        else assert.equal(a.c.lastState.derived.runtimePhase, 'AUTO_FARM');
+        assert.deepEqual(a.extraText().filter((selector) => !selector.startsWith('#connectionLock')), [], 'no new player-visible status text');
+      }
       await sleep(70);
       pumpAll();
       await advance(31_000);
@@ -513,7 +539,9 @@ test('W3a service page: gone and the hub down: locks once (45 s silence), no unl
   }
 });
 
-test('W3a broker: a congested gone viewer that drains while the hub is down waits for the re-SUB answer, no cached gone', async () => {
+// P0 W-P0a: was "a congested gone viewer that drains while the hub is down waits for the re-SUB answer, no cached gone". A drain
+// re-sends nothing now (nothing is dropped below the per-viewer cap); a viewer that waits for drain still gets the re-SUB answer.
+test('W3a broker: a gone viewer that waits for drain gets nothing re-sent on drain (hub up or down); the re-SUB answer still reaches it', async () => {
   for (const hubUp of [true, false]) {
     const h = hubRig({ nonResident: [7] });
     try {
@@ -523,14 +551,15 @@ test('W3a broker: a congested gone viewer that drains while the hub is down wait
       assert.equal(viewer.gone, true);
       r.write = function (x) { this.writes.push(x); return false; };
       h.broker.write(viewer, ': probe\n\n');
+      h.broker.write(viewer, ': written while waiting\n\n');
+      assert.equal(r.writes.at(-1), ': written while waiting\n\n', 'written, not dropped');
       r.write = function (x) { this.writes.push(x); return true; };
       if (!hubUp) { h.transport.disconnect(); await settle(); }
       const before = r.writes.length;
       r.emit('drain');
-      const gones = sse(r.writes.slice(before)).filter((x) => x.type === 'gone').length;
-      if (hubUp) { assert.equal(gones, 1, 'hub up: the drained viewer gets the gone again'); continue; }
-      assert.equal(gones, 0, 'hub down: the cached gone is not replayed');
-      assert.equal(viewer.wantFull, 'drain');
+      assert.equal(r.writes.length, before, 'the drain re-sends nothing (no cached gone, no full)');
+      assert.equal(viewer.wantFull, null);
+      if (hubUp) continue;
       h.transport.reconnect();
       await settle();
       assert.equal(sse(r.writes.slice(before)).filter((x) => x.type === 'gone').length, 1, 'Native answers the re-SUB with gone');
@@ -542,7 +571,9 @@ test('W3a broker: a congested gone viewer that drains while the hub is down wait
 // Review r3 MAJOR-1: a viewer reopened while the hub is down waits for a full and is marked degraded by the change-check tick.
 // Native's gone ends that wait like a full does; otherwise the stream never heartbeats again and the page watchdog locks once more.
 for (const after of ['gone', 'full'])
-  test(`W3a broker: a viewer degraded while the hub is down gets heartbeats again after Native ${after} (no second lock)`, async () => {
+  test(`W3a broker: a viewer degraded while the hub is down gets heartbeats again after Native ${after} (no second lock)`, async (t) => {
+    // Count real broker interval callbacks on a test clock, not CPU time granted during a 150 ms sleep.
+    t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: 1_000_000 });
     let skew = 0; // as in hubDownPage: only the hub vouches for health once it drops
     const h = hubRig({ nonResident: [7] }, { heartbeatMs: 20, changeCheckMs: 30, fullWaitMs: 10, clock: () => Date.now() + skew });
     try {
@@ -554,7 +585,8 @@ for (const after of ['gone', 'full'])
       const r = h.open({ resume: true }); // the page reconnects while the hub is down
       await settle();
       const viewer = [...h.broker.viewers].at(-1);
-      for (let i = 0; i < 40 && !viewer.degraded; i++) await sleep(10);
+      t.mock.timers.tick(30);
+      await settle();
       assert.equal(viewer.degraded, true, 'waiting for the answer longer than fullWaitMs: degraded');
       assert.ok(!viewer.gone, 'not replayed from the cache');
       if (after === 'full') h.hub.load(7);
@@ -565,7 +597,7 @@ for (const after of ['gone', 'full'])
       assert.equal(viewer.degraded, false, 'the answer ends the degraded state');
       assert.equal(viewer.waitingAt, undefined, 'the full wait is finished');
       const hbFrom = r.writes.length;
-      await sleep(150);
+      t.mock.timers.tick(150);
       assert.ok(heartbeats(r, hbFrom) >= 3, 'the stream heartbeats, so the page watchdog never fires');
       assert.ok(first.writes.length > 0);
     } finally { h.close(); }

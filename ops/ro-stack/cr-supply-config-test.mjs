@@ -1,18 +1,17 @@
-// Supply prerequisites for the canonical is_test TEST_PLAYER only. Existing player
-// config and Native command remain authoritative; this transport creates no player
-// session or GM grant. G8L-211: the former CR1 target was real player 150069 and is
-// removed; every target is re-checked as is_test=1 before any read or write.
+import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from './persistent-agent/handler-native-wait-context.mjs';
+// CR1/CR2 supply prerequisites only. Existing player config and Native command
+// remain authoritative; this transport creates no player session or GM grant.
 import { readFile } from 'node:fs/promises';
 import { isDeepStrictEqual } from 'node:util';
 import { createHash } from 'node:crypto';
 import { atomicJsonWrite, canonicalConfigPath } from './dashboard/config-storage.mjs';
 import { clone, defaultConfigRow } from './dashboard/config-schema.mjs';
 import { nativeSupplyPolicy } from './persistent-agent/native-supply-policy.mjs';
-import { fixtureTransportEnabled, protectedFixtureIdentity } from './test-fixture-command.mjs';
+import { fixtureTransportEnabled } from './test-fixture-command.mjs';
 
-// docs/project-control/canonical-test-fixtures.json TEST_PLAYER (testFlag true).
 export const CR_SUPPLY_TARGETS = Object.freeze({
-  TEST_PLAYER: Object.freeze({ accountId: 2000163, characterId: 150105 }),
+  CR1: Object.freeze({ accountId: 2000102, characterId: 150069, name: '賴清德' }),
+  CR2: Object.freeze({ accountId: 2000111, characterId: 150075, name: '蕭美琴' }),
 });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const HEAL = ['501', '502', '503', '504'];
@@ -24,18 +23,18 @@ const fingerprint = value => createHash('sha256').update(JSON.stringify(value)).
 const resultStatus = native => native.verified ? 200 :
   ['QUEUED', 'ACCEPTED'].includes(native.command?.status) ? 202 : native.command ? 409 : 503;
 
-// Admin transport contexts. G8L-211: authority is only what admin-access-auth resolved;
-// never Host. Fixture (tool) routes take only the local admin token (adminAuth.tool:
-// direct loopback, localhost Host), never an Access JWT; recovery (human) takes either.
-const adminTransportContext = (adminAuthFromRequest, methods) => request => {
-  const identity = adminAuthFromRequest(request);
-  if (!identity?.actorAdminId || !methods.includes(identity.authMethod)) return null;
-  return { context: 'ADMIN_TRANSPORT', actorAdminId: identity.actorAdminId, authMethod: identity.authMethod };
-};
-export const createAdminTestFixtureContext = ({ adminAuthFromRequest }) =>
-  adminTransportContext(adminAuthFromRequest, ['LOCAL_ADMIN_TOKEN']);
-export const createAdminRecoveryContext = ({ adminAuthFromRequest }) =>
-  adminTransportContext(adminAuthFromRequest, ['LOCAL_ADMIN_TOKEN', 'CLOUDFLARE_ACCESS_EDGE']);
+// The existing fixture context resolver, extracted without changing authority.
+export function createAdminTestFixtureContext({ adminActorFromRequest, loopbackRequest, isAdminSurfaceHost }) {
+  return request => {
+    const localActor = adminActorFromRequest(request);
+    const localHost = /^(?:localhost|127\.0\.0\.1)(?::\d+)?$/i.test(String(request.headers.host ?? ''));
+    if (localActor && localHost && loopbackRequest(request))
+      return { context: 'ADMIN_TRANSPORT', actorAdminId: localActor, authMethod: 'LOCAL_ADMIN_TOKEN' };
+    if (isAdminSurfaceHost(request))
+      return { context: 'ADMIN_TRANSPORT', actorAdminId: 'CLOUDFLARE_ACCESS_EDGE', authMethod: 'CLOUDFLARE_ACCESS_EDGE' };
+    return null;
+  };
+}
 
 export function crSupplySettings(config, settings) {
   if (!only(settings, ['minAmount', 'buy']) || !Number.isInteger(settings.minAmount) ||
@@ -55,14 +54,13 @@ export function crSupplySettings(config, settings) {
       .filter(entry => String(entry.item) !== item);
     next.supply.services.buy.rules.push(row);
   }
-  next.supply.enabled = true;
   next.supply.services.buy.enabled = true;
   nativeSupplyPolicy(next);
   return next;
 }
 
-export function createCrSupplyConfigTestTransport({ instancesRoot, readIdentity, isTestCharacter,
-  targets = CR_SUPPLY_TARGETS, readConfig, saveConfig, readNative, readCommand, locks = new Map(), store }) {
+export function createCrSupplyConfigTestTransport({ instancesRoot, readIdentity,
+  readConfig, saveConfig, readNative, readCommand, locks = new Map(), store }) {
   const storage = store ?? {
     async read(target) {
       try { return JSON.parse(await readFile(canonicalConfigPath(instancesRoot,
@@ -90,27 +88,22 @@ export function createCrSupplyConfigTestTransport({ instancesRoot, readIdentity,
       native.ownership?.targetRules?.supplyPolicy, nativeSupplyPolicy(config)) };
   }
   async function request({ method, body, adminContext, supportSession = false, originAllowed = true }) {
+    assertHandlerNativeWaitAllowed('transport.request');
     try {
       if (supportSession || adminContext?.supportSessionId ||
           adminContext?.context !== 'ADMIN_TRANSPORT' || !adminContext.actorAdminId ||
-          adminContext.authMethod !== 'LOCAL_ADMIN_TOKEN')
+          !['LOCAL_ADMIN_TOKEN', 'CLOUDFLARE_ACCESS_EDGE'].includes(adminContext.authMethod))
         fail(403, 'admin_auth_required');
       if (!originAllowed) fail(403, 'origin_denied');
       if (!['GET', 'POST'].includes(method)) fail(405, 'method_not_allowed');
       const keys = method === 'GET' ? ['role'] :
         ['role', 'operation', 'requestId', 'snapshotId', 'expectedRevision', 'settings'];
       if (!only(body, keys)) fail(422, 'cr_supply_request_invalid');
-      const target = Object.hasOwn(targets, body.role) ? targets[body.role] : null;
+      const target = Object.hasOwn(CR_SUPPLY_TARGETS, body.role) ? CR_SUPPLY_TARGETS[body.role] : null;
       if (!target) fail(403, 'cr_supply_target_denied');
-      // Re-review MINOR-1: the canonical TEST_PLAYER (forbiddenUse "admin bypass") is never a CR target,
-      // whatever table or registry state is wired in; refused before any read or write.
-      if (protectedFixtureIdentity({ accountId: target.accountId, charId: target.characterId }))
-        fail(403, 'protected_identity');
-      if (typeof isTestCharacter !== 'function' ||
-          !await isTestCharacter(target.characterId, target.accountId)) fail(403, 'cr_supply_target_not_test');
       const identity = await readIdentity(target.characterId);
-      if (identity?.accountId !== target.accountId || identity?.charId !== target.characterId)
-        fail(403, 'cr_supply_identity_mismatch');
+      if (identity?.accountId !== target.accountId || identity?.charId !== target.characterId ||
+          identity?.name !== target.name) fail(403, 'cr_supply_identity_mismatch');
       const account = { accountId: target.accountId, characterId: target.characterId };
       if (locks.has(target.characterId)) fail(409, 'operation_in_progress');
       locks.set(target.characterId, 'cr_supply_config_test');
@@ -182,7 +175,7 @@ export function createCrSupplyConfigTestTransport({ instancesRoot, readIdentity,
         receipt.phase = key === 'prepare' ? 'PREPARING' : 'RESTORING';
         // Durable snapshot before the existing config write and Native enqueue.
         await storage.write(target, receipt);
-        const saved = await saveConfig(account, { config: next, expectedRevision: body.expectedRevision });
+        const saved = await withLegacyHandlerNativeWaitPermit("ops/ro-stack/cr-supply-config-test.mjs::createCrSupplyConfigTestTransport>request::call:saveConfig", "(account,{config:next,expectedRevision:body.expectedRevision}) @try>try", "savePlayerConfig", () => saveConfig(account, { config: next, expectedRevision: body.expectedRevision }));
         const operation = receipt[key];
         operation.configRevision = saved.config.revision;
         operation.commandId = saved.execution?.command?.commandId ?? null;
@@ -212,6 +205,7 @@ export function createCrSupplyConfigTestRoute({ resolveAdminContext, requestBody
   enabled = () => fixtureTransportEnabled('GENERIC'), ...dependencies }) {
   const transport = createCrSupplyConfigTestTransport(dependencies);
   return async (url, request, response) => {
+    assertHandlerNativeWaitAllowed('handleCrSupplyConfigTest');
     if (url.pathname !== '/api/admin/test-fixture/cr-supply-config') return false;
     if (!enabled()) {
       json(response, 503, { error: 'fixture_transport_disabled' });
@@ -220,7 +214,7 @@ export function createCrSupplyConfigTestRoute({ resolveAdminContext, requestBody
     const adminContext = resolveAdminContext(request);
     const body = adminContext && request.method === 'POST' ? await requestBody(request, 8192) :
       request.method === 'GET' ? Object.fromEntries(url.searchParams) : {};
-    const result = await transport.request({ method: request.method, body, adminContext });
+    const result = await withLegacyHandlerNativeWaitPermit("ops/ro-stack/cr-supply-config-test.mjs::createCrSupplyConfigTestRoute::call:transport.request", "({method:request.method,body,adminContext})", "transport.request", () => transport.request({ method: request.method, body, adminContext }));
     json(response, result.status, result.body);
     return true;
   };

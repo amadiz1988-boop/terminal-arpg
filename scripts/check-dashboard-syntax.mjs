@@ -1,5 +1,8 @@
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { checkDashboardAssetSources } from './gen-dashboard-asset-versions.mjs';
+
+checkDashboardAssetSources();
 
 const target = fileURLToPath(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url));
 const result = spawnSync(process.execPath, ['--check', target], { encoding: 'utf8' });

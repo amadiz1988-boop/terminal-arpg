@@ -1,3 +1,4 @@
+import { commandWriteGrant, enqueueCommand, registeredQueue } from './fixtures/command-gate-runtime.mjs';
 // G8L-211 P-EQUIP: Native inventory slots (eq/rf/c) and the worn list reach the /api/state item shapes, on the
 // server read model (queueItemAction equip/unequip rules, /api/state equipment) and in the browser project().
 // One table drives both sides. Real dashboard.mjs / app.js functions, isolated from startup SQL and services.
@@ -7,8 +8,11 @@ import vm from 'node:vm';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { createPushReadModel } from '../ops/ro-stack/dashboard-push-read-model.mjs';
+import { activeRequestIntent } from '../ops/ro-stack/command-request-intent.mjs';
+import { buildCommandView } from '../ops/ro-stack/command-result-push.mjs';
 import { mergeFields } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { resolveItemAsset, resolveEquipmentAsset } from '../ops/ro-stack/ro-asset-resolver.mjs';
+import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 
 const read = (file) => fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8');
 const source = read('ops/ro-stack/dashboard.mjs');
@@ -55,10 +59,13 @@ class HttpError extends Error {
 }
 // Server side: the real pushReadModel wiring line of dashboard.mjs over a relay mirror holding one frame.
 function dashboard(frame) {
-  const context = vm.createContext({
+  const context = vm.createContext({ commandWriteGrant, enqueueCommand,
+    // Real guard API (no HTTP scope here, so legal): the extracted Dashboard source calls it at wait entries.
+    assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
     resolveItemAsset, localizedItemName: (_id, name) => name, createHash, HttpError, runtimeMode: 'production',
-    instanceId: () => 'isolated-p-equip', createPushReadModel,
-    stateSseBroker: { relay: { mirror: (id) => (id === CID ? frame : null) }, expectWake() {} },
+    instanceId: () => 'isolated-p-equip', createPushReadModel, activeRequestIntent, buildCommandView,
+    // G8L-211 P-ASYNC-Q: names the sliced code now uses (mirror revision symbol, W2 view builder).
+    stateSseBroker: { relay: { healthy: true, mirror: (id) => (id === CID ? frame : null) }, expectWake() {} },
     farmOperations: { assertCurrent() {} }, notifyPersistentAgentCommand() {},
     ownershipActions: new Set(['equip_item', 'unequip_item']), rolloutGatedActions: new Set(),
     nativeSupplyPolicyCommandEnabled: false, isKafraAction: () => false, isGachaAction: () => false,
@@ -66,18 +73,24 @@ function dashboard(frame) {
     worldTree: { ownsAction: () => false }, escapeSql: (value) => String(value).replaceAll("'", "''"),
     commandIdPattern: /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/,
   });
+  // G8L-211 W2-A: queue registers the command with the result push; the browser view reads it through readView.
+  context.commandResultPush = { register() {}, unregister() {}, has: () => false,
+    readView: (viewer, charId, commandId) => context.readOwnershipCommand(viewer, charId, commandId) };
   vm.runInContext([
     constant(source, 'equipmentCatalog', '\\{'), constant(source, 'inventoryCatalog', '\\{'),
     constant(source, 'equipSlots'),
     'const noviceOnlyEquipmentIds = new Set([1243,2112,2352,2414,2510,5055]);',
     'const noviceEquipmentJobIds = new Set([0,23,4190]);',
-    actual(source, 'pushedItemCatalog', true),
+    actual(source, 'inventoryItemFacts'),
     ...['indexedCatalogEntry', 'catalogEntry', 'equipmentRestriction', 'serverAgentInventoryItems', 'equipmentSlot', 'mergeLiveInventory',
       'liveEquipment', 'findInventoryEntry', 'currentCharacterLiveSnapshot', 'queueItemAction',
-      'parseOwnershipCommandRow', 'getOwnershipCommand', 'buildAgentCommandInsertSql',
+      'parseOwnershipCommandRow', 'readOwnershipCommand', 'getOwnershipCommandView', 'ownershipCommandReadback', 'buildAgentCommandInsertSql',
       'queueOwnershipCommand'].map((name) => actual(source, name)),
+    line(source, 'const getOwnershipCommand = readOwnershipCommand;'),
+    line(source, 'const STATE_REVISION = '),
     line(source, 'const pushReadModel = createPushReadModel('),
   ].join('\n'), context, { timeout: 2000 });
+  context.queueOwnershipCommand = registeredQueue(context.queueOwnershipCommand);
   return context;
 }
 const nativeFrame = (slots, equip = WORN) => ({ epoch: 'e1', seq: 9, updatedAt: 1, sentAt: {},
@@ -115,12 +128,18 @@ function commandQueue(context) {
   const commandId = '17100000-0000-4000-8000-000000000002';
   const seen = { stored: null, writes: 0 };
   context.readAgentStateRow = async () => ({ revision: 100 });
+  context.commandResultPush.readAdmission = async (_account, charId, commandId, hash) => {
+    const { stored } = seen;
+    assert.equal(stored.hash, hash);
+    return { commandId: stored.id, charId: stored.charId, action: stored.action, expectedRevision: stored.revision, status: 'QUEUED' };
+  };
   context.sql = async (query) => {
     if (query.startsWith('INSERT IGNORE INTO persistent_agent_command ')) {
       const m = query.match(/VALUES \('([^']+)',(\d+),'([^']+)','([^']+)','([^']+)',(\d+),'QUEUED',/);
       assert.ok(m); seen.writes++;
       seen.stored = { id: m[1], charId: Number(m[2]), action: m[3], payload: JSON.parse(m[4]), hash: m[5], revision: Number(m[6]) };
-      return '';
+      assert.ok(query.trimEnd().endsWith('SELECT ROW_COUNT(), LAST_INSERT_ID();'), 'one write that reports the affected rows and the new command_seq');
+      return '1	' + seen.writes;
     }
     const { stored } = seen;
     if (query.startsWith('SELECT c.command_id,'))
@@ -257,15 +276,21 @@ test('a confirmed equip keeps the pushed inventory generation, so the next unequ
   // Live run 2026-10-17: equip CONFIRMED, then unequip REJECTED stale_inventory with the pre-equip generation 15.
   const context = vm.createContext({
     awaitPushed: async (check) => check(), markExperienceAuthoritative() {}, playCombatSound() {}, renderInventory() {},
-    setEquipment() {}, setItemActionNotice() {}, refresh() {}, optimisticItemActions: new Map(),
+    setEquipment() {}, setItemActionNotice() {}, refresh() {}, optimisticItemActions: new Map(), setTimeout, clearTimeout, AbortController,
+    $: () => ({}), inventoryLoading: false, stateStreamSession: { isTaken: () => false },
+    statCommandQueue: [], skillCommandProjections: new Map(),
   });
+  // W2 fix3: confirmItemAction also follows the pushed command row (StateDelta.raceItemCommand, index.html load order). W2 fix5: the
+  // confirmed slot goes into the pushed base through GhostIslandItemOptimistic.confirmSlot and is shown through setInventory.
+  for (const file of ['item-optimistic.js', 'state-delta.js', 'command-tracking.js', 'state-delta-commands.js']) vm.runInContext(read('ops/ro-stack/dashboard/' + file), context);
   vm.runInContext(['var inventoryItems, lastState, selectedCardBinId, selectedCardItemKey, selectedCardInventoryIndex;',
+    'let appCommandController = null, appCommandCharId = null, statAuthoritativeState = null, statCharacterId = null;',
     'const nonConsumableTravelItemIds = new Set([601, 602]);', constant(client, 'equipmentSlotBits'),
-    ...['inventoryMatchesIdentity', 'authoritativePositionOf', 'authoritativePositionChanged', 'itemEquipmentEntry',
-      'equippedItemEntries', 'confirmItemAction'].map((name) => actual(client, name))].join('\n'), context);
+    ...['resetAppCommandScope', 'appCommandScope', 'inventoryMatchesIdentity', 'authoritativePositionOf', 'authoritativePositionChanged', 'itemEquipmentEntry',
+      'equippedItemEntries', 'setInventory', 'confirmItemAction'].map((name) => actual(client, name))].join('\n'), context);
   const pushed = [{ inventoryIndex: 0, itemId: 501, amount: 12, category: 'consumable', inventoryGeneration: 16 },
     { inventoryIndex: 1, itemId: 1201, amount: 1, category: 'equipment', equipped: true, equipMask: 2, inventoryGeneration: 16 }];
-  context.lastState = { inventory: pushed, derived: { inventoryGeneration: 16 }, character: {} };
+  context.lastState = { inventory: pushed, derived: { inventoryGeneration: 16 }, character: { charId: CID } };
   context.inventoryItems = pushed.map((item) => ({ ...item, equipped: false, equipMask: 0, inventoryGeneration: 15 }));
   const identity = { itemKey: '', binId: null, inventoryIndex: 1 };
   assert.equal(await context.confirmItemAction('equip', identity, context.inventoryItems[1]), true);

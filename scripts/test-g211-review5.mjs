@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
 import test from 'node:test';
 import vm from 'node:vm';
+import {runClassicAppInContext} from './lib/classic-app-fixture.mjs';
 import { TcpHubTransport, PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { StateSseBroker, mirrorFingerprint } from '../ops/ro-stack/state-sse.mjs';
 import { FakeHub, FakeTransport, fakeHubConnector, full, delta } from './g211-notify-fixtures.mjs';
@@ -93,8 +94,12 @@ test('A-F4: stale gone dedupes; effective gone terminates without SNAP/reconnect
     h.transport.emit(gone(11)); client.handle('gone', gone(11));
     const snaps = h.transport.snapshots.length;
     h.transport.emit(delta(12)); client.handle('delta', delta(12)); await settle(); await h.broker.tick();
-    assert.equal(h.transport.snapshots.length, snaps); assert.equal(reconnects, 0); assert.equal(state.running, false);
-    assert.equal(state.derived.runtimePhase, 'OFFLINE'); assert.equal(frames(r, 'gone').length, 1); assert.equal(frames(r, 'resync').length, 0);
+    assert.equal(h.transport.snapshots.length, snaps); assert.equal(reconnects, 0);
+    // 10/23 D31: gone is availability, not behavior; the partial writes no behavior and hot keeps Native's last value.
+    assert.equal(Object.hasOwn(state, 'running'), false);
+    assert.equal(client.authoritative(state).running, true);
+    assert.equal(Object.hasOwn(state.derived, 'runtimePhase'), false);
+    assert.equal(client.authoritative(state).derived.runtimePhase, 'AUTO_FARM'); assert.equal(frames(r, 'gone').length, 1); assert.equal(frames(r, 'resync').length, 0);
     h.transport.emit(full(13)); assert.equal(h.relay.mirror(7).seq, 13); assert.equal(client.handle('full', full(13)), 'full');
   } finally { h.close(); }
 });
@@ -121,16 +126,20 @@ test('A-F7: IDLE full and stop clear a stale supply overlay; neutral IDLE does n
   assert.equal(project({ phase: 'SUPPLY' }, 7, null).running, true);
 });
 
-test('A-F8: REJECT is surfaced and retried as SUB, never establishes RESUME; close cancels retry', () => {
+// G8L-211 P0 W-P0b (F167). Was: 'REJECT is surfaced and retried as SUB ... close cancels retry' (timers[0].ms === 5000, timers[0].fn()
+// re-sent `SUB 7 page.a`, a second REJECT then a broker close cancelled that retry timer). Now: the relay never retries; the reject
+// frame carries retryMs, the broker closes the stream, and nothing is scheduled or re-sent by the relay.
+test('A-F8: REJECT is surfaced once with retryMs, never establishes RESUME; the relay schedules no retry and the stream is closed', () => {
   const { transport, sockets } = transportFixture(); const timers = [];
-  const relay = new PaNotifyRelay({ transport, setTimer: (fn, ms) => { const t = { fn, ms }; timers.push(t); return t; }, clearTimer: t => { t.cleared = true; } });
+  const relay = new PaNotifyRelay({ transport, random: () => 0, setTimer: (fn, ms) => { const t = { fn, ms }; timers.push(t); return t; }, clearTimer: t => { t.cleared = true; } });
   const broker = new StateSseBroker({ relay, loadState: async () => ({ status: 200, body: { character: { charId: 7 } } }) }); broker.applySettings({ delta: true });
   try {
     const r = response(); broker.subscribe({ response: r, accountId: 7, characterId: 7, token: 'page.a', optIn: true }); sockets[0].emit('connect');
     sockets[0].emit('data', 'REJECT 7 page.a\n');
-    assert.equal(frames(r, 'reject').length, 1); assert.equal(frames(r, 'full').length, 0); assert.equal(transport.subscriptions.get(7).established, false);
-    assert.equal(timers[0].ms, 5000); timers[0].fn(); assert.equal(sockets[0].writes.at(-1), 'SUB 7 page.a\n');
-    sockets[0].emit('data', 'REJECT 7 page.a\n'); broker.close([...broker.viewers][0]); assert.equal(timers.at(-1).cleared, true);
+    assert.equal(frames(r, 'reject').length, 1); assert.equal(frames(r, 'full').length, 0); assert.equal(frames(r, 'reject')[0].retryMs, 5000);
+    assert.equal(r.writableEnded, true); assert.equal(broker.viewers.size, 0);
+    assert.equal(transport.subscriptions.has(7), false); assert.equal(timers.length, 0);
+    assert.deepEqual(sockets[0].writes, ['SUB 7 page.a\n'], 'one SUB, no retry and no UNSUB');
   } finally { for (const v of [...broker.viewers]) broker.close(v); relay.stop(); }
 });
 
@@ -170,15 +179,17 @@ test('B-F5: 1000 online characters, zero subscribers has zero upstream events/AP
   assert.equal(transport.subscriptions.size, 0); assert.equal(transport.ticker, null); assert.equal(transport.timer, null); assert.equal(sockets[0].destroyed, true); assert.equal(timers.length, 0); transport.stop();
 });
 
+// P0 W-P0a: `v.congested` is now `v.stalledAt` (the time the socket asked to wait; null after drain), and a frame that arrives
+// while waiting is written instead of dropped. Reads and heartbeats still wait for drain; the 30 s rule still closes.
 test('B-F6: Native full and heartbeat honour false/drain and 30s timeout', async () => {
   let now = 100000;
   const h = brokerFixture({ clock: () => now, fullWaitMs: 0, minimumLoadIntervalMs: 0, heartbeatMs: 5 });
   try {
     const r = h.open(); await settle(); const v = [...h.broker.viewers][0]; r.blocked = true; h.transport.emit(full(1));
     const size = r.writes.length; for (let i = 0; i < 100; i++) { v.dirty = true; await h.broker.flush(); }
-    assert.equal(r.writes.length, size); assert.equal(v.congested, true);
-    r.blocked = false; r.emit('drain'); await settle(); assert.equal(v.congested, false);
-    r.blocked = true; await new Promise(resolve => setTimeout(resolve, 15)); assert.equal(v.congested, true, 'heartbeat also tracks false');
+    assert.equal(r.writes.length, size, 'no read / patch while waiting for drain'); assert.notEqual(v.stalledAt, null);
+    r.blocked = false; r.emit('drain'); await settle(); assert.equal(v.stalledAt, null);
+    r.blocked = true; await new Promise(resolve => setTimeout(resolve, 15)); assert.notEqual(v.stalledAt, null, 'heartbeat also tracks false');
     now += 30001; h.broker.sweepStale(); assert.equal(h.broker.viewers.size, 0); assert.equal(h.transport.subs.size, 0);
   } finally { h.close(); }
 });
@@ -210,7 +221,7 @@ function appFixture() {
     currentWebInterest: () => 'COMBAT_PAGE', window: { dispatchEvent() {} }, Event: class {},
     $: element, nodes, statCommandQueue: [], optimisticItemActions: new Map(), taskInProgress: () => false, afkStatusLabel: () => '掛機中', document: { activeElement: null }, duration: () => '',
   });
-  for (const name of ['applyCombatStreamState', 'mountCharacterConfigEditor', 'syncAdminSurfaceLink', 'setAfkStatus', 'setCharacter', 'renderMinimap', 'renderOnboarding', 'renderJobQuest', 'renderEden', 'setMusicContext', 'setInventory', 'setEquipment', 'setServices', 'setLoot', 'setSupplyCycle', 'syncGrindTargetSummary']) c[name] = () => {};
+  for (const name of ['resetAppCommandScope', 'applyCombatStreamState', 'mountCharacterConfigEditor', 'syncAdminSurfaceLink', 'setAfkStatus', 'setCharacter', 'renderMinimap', 'renderOnboarding', 'renderJobQuest', 'renderEden', 'setMusicContext', 'setInventory', 'setEquipment', 'setServices', 'setLoot', 'setSupplyCycle', 'syncGrindTargetSummary']) c[name] = () => {};
   vm.runInContext(source.slice(source.indexOf('const characterBaseStatKeys'), source.indexOf('function characterCommandMeta')), c);
   vm.runInContext(source.slice(source.indexOf('const afkStatusSupplyPhases'), source.indexOf('// G8L-211: the only writer')), c);
   c.setAfkStatus = label => { c.label = label; };
@@ -244,14 +255,24 @@ test('A-F5/B-F3: API -> TAKEN -> resolve and API -> TAKEN -> takeBack -> resolve
 
 test('A-F5/B-F3: real app API blocks POST after TAKEN and direct presence/telemetry writers have gates', async () => {
   const source = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8'); let fetches = 0;
-  const c = vm.createContext({ inventoryLoading: false, webViewerId: "fixture-viewer", settlePushedStateWaiters(){}, performance, fetch() { fetches++; }, Error });
-  vm.runInContext(source.slice(source.indexOf('let stateStreamSession = null;'), source.indexOf('const characterBaseStatKeys')), c);
+  const c = vm.createContext({ inventoryLoading: false, webViewerId: "fixture-viewer", settlePushedStateWaiters(){}, performance,
+    authenticated: true, webExperienceTelemetry: {enabled: true, eligible: true},
+    currentWebInterest: () => 'COMBAT_PAGE', currentWebViewMode: () => 'game',
+    fetch: async () => { fetches++; return {status: 202, ok: true}; }, Error });
+  runClassicAppInContext(source.slice(source.indexOf('let stateStreamSession = null;'), source.indexOf('const characterBaseStatKeys')), c, source);
   c.session = createStreamSession(() => 'page.a'); c.session.markTaken(); vm.runInContext('stateStreamSession = session', c);
   await assert.rejects(vm.runInContext("api('/api/automation', {method:'POST'})", c), /接管/); assert.equal(fetches, 0);
-  for (const name of ['reportWebPresence']) {
-    const body = source.slice(source.indexOf('function ' + name), source.indexOf('function ' + name) + 240); assert.ok(body.includes('stateStreamSession?.isTaken'));
-  }
-  assert.ok(source.includes("if (stateStreamSession?.isTaken()) return;\n    void fetch('/api/web-experience/telemetry'"));
+  runClassicAppInContext(source.slice(source.indexOf('const webExperienceTelemetryQueue ='),
+    source.indexOf('// G8L-211: a frame that failed to render')), c, source);
+  runClassicAppInContext(source.slice(source.indexOf('async function reportWebPresence('),
+    source.indexOf('// G8L-211: no web-activity heartbeat')), c, source);
+  await vm.runInContext('reportWebPresence()', c);
+  vm.runInContext('webExperienceTelemetryQueue.push({actionId:"fixture"}); flushWebExperienceTelemetry()', c);
+  await settle(); assert.equal(fetches, 0, 'taken owner sends neither presence nor telemetry');
+  c.session.takeOver();
+  await vm.runInContext('reportWebPresence()', c);
+  vm.runInContext('webExperienceTelemetryQueue.push({actionId:"fixture"}); flushWebExperienceTelemetry()', c);
+  await settle(); assert.equal(fetches, 2, 'current owner sends each explicit event once');
 });
 
 // In-memory sockets to the shared FakeHub Native model (line parser, owner = connection + token).
@@ -310,7 +331,8 @@ test('A-F5: fallback suspends relay authority so ordinary API data can advance w
 
 test('A-F7: actual refresh renderer shows standby and enables start for an IDLE full after supply', async () => {
   const h = appFixture(); h.c.lastState.derived.supplyPhase = 'SUPPLY';
-  h.c.partial = project({ phase: 'IDLE' }, 7, h.c.lastState, true);
+  h.client.handle('full', full(1, { phase: 'IDLE' }));
+  h.c.partial = h.c.lastState;
   await vm.runInContext('refreshOnce(false, null, partial)', h.c);
   assert.equal(h.c.currentRunning, false); assert.equal(h.c.label, '待機中');
   assert.equal(h.c.nodes.get('#start').disabled, false); assert.equal(h.c.nodes.get('#stop').disabled, true);

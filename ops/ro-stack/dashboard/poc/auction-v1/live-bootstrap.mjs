@@ -1,8 +1,11 @@
 import { createAuctionClient, auctionProjection, auctionResultLines } from '../../auction-client.mjs';
 import { connectServicePush } from '../../service-push.mjs';
 import {stateFetch} from '../../state-write.mjs';
-const client = createAuctionClient();
+import {readResponseJson, requestResponseJson} from '../../http-read.mjs';
+const client = createAuctionClient({update: showResult});
 const messages = {
+  READ_TIMEOUT: '讀取逾時，請按「重新整理」手動再讀一次。',
+  READ_CANCELLED: '已停止讀取。',
   MAIL_TEXT_PENDING: '上次寄信結果待確認，請重新開啟寫信以確認同一封信。',
   AUCTION_COMMAND_PENDING: '有一筆待確認的交易，請先重新整理查詢結果。',
   AUCTION_READ_MODEL_STALE: '角色資料尚未同步，請重新整理。',
@@ -15,9 +18,21 @@ const messages = {
 };
 const message = (code) => messages[code] || `操作未完成：${code}`;
 // G8L-171: dashboard app.js reopens the World Tree page for ?return=world-tree (plain / showed character select).
-const close = () => location.assign('/?return=world-tree');
+let opening = false, closed = false, retryButton = null, push = null, mounted = false, saveTimer;
+let lifetime = globalThis.CommandTracking.scope(), taken = false, resumeOnPageshow = false;
+const current = () => !closed && !lifetime.signal.aborted;
+function suspend(reason = 'closed') { resumeOnPageshow = reason === 'pagehide' && !closed && !taken; closed = true; lifetime.abort(); client.detach(); push?.stop(); push = null; clearTimeout(saveTimer); }
+const close = () => { suspend(); location.assign('/?return=world-tree'); };
+window.addEventListener('pagehide', () => suspend('pagehide'));
+window.addEventListener('g211-command-scope-end', () => suspend('scope-end'));
+window.addEventListener('pageshow', event => {
+  if (!event.persisted || !closed || !resumeOnPageshow || taken) return;
+  resumeOnPageshow = false;
+  closed = false; opening = false; lifetime = globalThis.CommandTracking.scope(); void open();
+});
 function showResult(result) {
-  const states = { CONFIRMED: '交易已確認', REJECTED: '交易已拒絕', UNCERTAIN: '交易待人工確認，請勿重送', PENDING: '交易仍待確認', AWAITING_READBACK: '交易收據已收到，等待角色資料同步', AWAITING_RECORD_READBACK: '等待原單與退款紀錄確認' };
+  if (!current()) return;
+  const states = { CONFIRMED: '交易已確認', REJECTED: '交易已拒絕', UNCERTAIN: '交易結果未定，持續確認中，請勿重送', CHECKING: '結果確認中', PENDING: '交易仍待確認', AWAITING_READBACK: '交易收據已收到，等待角色資料同步', AWAITING_RECORD_READBACK: '等待原單與退款紀錄確認', CLOSED: '交易已結案' };
   const area = document.querySelector('#sheetBody'); area.replaceChildren();
   document.querySelector('#sheetTitle').textContent = states[result.state] || result.state;
   for (const text of auctionResultLines(result, message)) {
@@ -25,29 +40,45 @@ function showResult(result) {
   }
   document.querySelector('#sheet').hidden = false;
 }
-try {
-  await client.refresh();
-  connectServicePush({characterId: client.raw.charId,
-    onMail: data => {if (data.snapshot && client.acceptPush(data.snapshot)) window.dispatchEvent(new Event('auction:native-update'));},
-    onService: data => {if (data.snapshot && client.acceptPush(data.snapshot)) window.dispatchEvent(new Event('auction:native-update'));},
-    onLock: ({locked}) => {document.querySelector('#auction').inert = locked;}});
+async function open() {
+  if (opening || !current()) return;
+  const origin = lifetime, owns = () => current() && lifetime === origin;
+  opening = true;
+  if (retryButton) retryButton.disabled = true;
+  try {
+  await client.refresh(undefined, {signal: origin.signal});
+  if (!owns()) return;
+  push?.stop();
+  push = connectServicePush({characterId: client.raw.charId, accountId: client.raw.accountId,
+    onMail: data => {if (owns() && data.snapshot && client.acceptPush(data.snapshot)) window.dispatchEvent(new Event('auction:native-update'));},
+    onService: data => {if (owns() && data.snapshot && client.acceptPush(data.snapshot)) window.dispatchEvent(new Event('auction:native-update'));},
+    onTaken: () => { taken = true; suspend('taken'); document.querySelector('#auction').inert = true; },
+    onLock: ({locked}) => {if (owns()) document.querySelector('#auction').inert = locked;}});
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem('ro-audio') || '{}'); } catch {}
-  try { const response = await fetch('/api/preferences', { credentials: 'same-origin', cache: 'no-store' });
-    if (response.ok) saved = { ...saved, ...(await response.json()).preferences, ...(typeof saved.muted === 'boolean' ? { muted: saved.muted } : {}) };
+  try {
+    const {response, data} = await readResponseJson(fetch, '/api/preferences', {signal: origin.signal, isCurrent: owns});
+    if (response.ok && owns()) saved = { ...saved, ...data.preferences, ...(typeof saved.muted === 'boolean' ? { muted: saved.muted } : {}) };
   } catch {}
-  let audio = { volume: saved.musicVolume ?? 40, muted: !!saved.muted || saved.musicEnabled === false }, saveTimer;
+  if (!owns()) return;
+  let audio = { volume: saved.musicVolume ?? 40, muted: !!saved.muted || saved.musicEnabled === false };
   function saveAudio(value) {
+    if (!owns()) return;
     if (audio.volume === value.volume && audio.muted === value.muted) return;
     const patch = { musicVolume: value.volume, musicEnabled: !value.muted, muted: value.muted };
     saved = { ...saved, ...patch }; audio = { ...value };
     try { localStorage.setItem('ro-audio', JSON.stringify(saved)); } catch {}
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => stateFetch('/api/preferences', { method: 'POST', credentials: 'same-origin', keepalive: true,
-      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) }).catch(() => {}), 250);
+    saveTimer = setTimeout(() => {
+      if (!owns()) return;
+      void requestResponseJson(stateFetch, '/api/preferences', {method: 'POST', keepalive: true,
+        signal: origin.signal, isCurrent: owns, decode: null,
+        headers: {'Content-Type': 'application/json'}, body: JSON.stringify(patch)}).catch(() => {});
+    }, 250);
   }
-  window.AUCTION_LIVE = {
+  Object.assign(window.AUCTION_LIVE ??= {}, {
     client, initial: auctionProjection(client.raw), project: () => auctionProjection(client.raw), close, message, showResult,
+    isCurrent: current, scope: () => globalThis.CommandTracking.scope(lifetime.signal),
     audio: { get: () => ({ ...audio }), set: saveAudio },
     claimAdmission(atts) {
       const s = client.raw;
@@ -62,12 +93,26 @@ try {
       // pretend matching item IDs alone imply compatible stacks.
       return { ok: !reason, reason };
     },
-  };
-  const script = document.createElement('script'); script.src = './app.js';
-  script.onload = () => { if (client.pending) client.reconcile().then((r) => r && showResult(r)); };
-  document.body.append(script);
-} catch (error) {
-  document.querySelector('.preview-note').textContent = message(error.message);
-  document.querySelector('#panel').textContent = '服務未就緒。此頁沒有示範商品或模擬扣款。';
-  document.querySelector('#closeBtn').onclick = close;
+  });
+  if (!mounted) {
+    const script = document.createElement('script'); script.src = './app.js';
+    script.onload = () => { if (owns() && client.pending) void client.reconcile().then(r => {if (r && owns()) showResult(r);}); };
+    document.body.append(script); mounted = true;
+  } else {
+    window.dispatchEvent(new Event('auction:native-update'));
+    if (client.pending && !client.following) void client.reconcile().then(r => {if (r && owns()) showResult(r);});
+  }
+  } catch (error) {
+    if (!owns()) return;
+    document.querySelector('.preview-note').textContent = message(error.message);
+    const panel = document.querySelector('#panel'); panel.replaceChildren();
+    panel.textContent = '服務未就緒。此頁沒有示範商品或模擬扣款。';
+    document.querySelector('#closeBtn').onclick = close;
+    if (error.code === 'READ_TIMEOUT') {
+      retryButton = document.createElement('button'); retryButton.type = 'button';
+      retryButton.className = 'pill'; retryButton.textContent = '重新讀取';
+      retryButton.onclick = () => open(); panel.append(retryButton);
+    }
+  } finally { if (lifetime === origin) opening = false; }
 }
+await open();

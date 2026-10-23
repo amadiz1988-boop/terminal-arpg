@@ -6,6 +6,7 @@ import {
 } from '../ops/ro-stack/dashboard/emotion-contract.mjs';
 import { PublicChatError, parsePublicChatReceipt, selectPublicChatFeed } from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
 import { emoteErrorText, emoteReadiness, emoteText, mountEmotePicker } from '../ops/ro-stack/dashboard/chat-emotes.mjs';
+import { dashboardAssetUrl, dashboardModuleScriptUrl, readDashboardTestFile } from './lib/dashboard-asset-version-test.mjs';
 
 // G8L-239 emotes: pure contract, Dashboard wiring and the picker with DOM doubles.
 let checks = 0;
@@ -13,7 +14,7 @@ const check = async (name, fn) => { await fn(); checks += 1; console.log('PASS '
 const id = (n) => n.toString(16).padStart(8, '0') + '-0000-4000-8000-000000000000';
 const fixedId = () => id(9);
 const rejects = (fn, status, code) => assert.throws(fn, (e) => e instanceof PublicChatError && e.statusCode === status && e.code === code);
-const read = async (file) => (await readFile(file, 'utf8')).replace(/\r\n/g, '\n');
+const read = async (file) => readDashboardTestFile(file, 'utf8').replace(/\r\n/g, '\n');
 
 // rAthena enum emotion_type, ET_SURPRISE = 0 .. ET_CONGRATULATION = 46 (src/map/clif.hpp).
 const RATHENA_ET = ['ET_SURPRISE', 'ET_QUESTION', 'ET_DELIGHT', 'ET_THROB', 'ET_SWEAT', 'ET_AHA', 'ET_FRET', 'ET_ANGER',
@@ -274,13 +275,25 @@ await check('picker_ready_posts_session_bound_emotion_and_tracks_receipt', async
   assert.equal(h.pending.has(id(7)), false);
   assert.equal(h.els['#chatStatus'].textContent, '表情使用過快，請稍候再送');
 });
-await check('picker_server_errors_and_identity_mismatch_fail_row', async () => {
+await check('picker_foreign_acceptance_stays_pending_and_proven_refusal_fails_its_row', async () => {
   const h = picker({ capabilities: OPEN, apiImpl: async () => ({ commandId: id(1) }) });
   await h.tap(3);
-  assert.equal(h.els['#chatFeed'].children[0].classes.has('error'), true);
-  assert.equal(h.tracked.length, 0);
-  const h2 = picker({ capabilities: OPEN, apiImpl: async () => { throw new Error('CAPABILITY_NOT_NATIVE'); } });
+  assert.equal(h.els['#chatFeed'].children[0].classes.has('error'), false);
+  assert.equal(h.pending.has(id(7)), true);
+  assert.equal(h.tracked.length, 1);
+  assert.equal(h.tracked[0][0], id(7));
+  assert.match(h.els['#chatStatus'].textContent, /確認|未定/);
+  assert.equal(h.calls.length, 1);
+  const h2 = picker({ capabilities: OPEN, apiImpl: async () => {
+    throw Object.assign(new Error('CAPABILITY_NOT_NATIVE'), {status: 501});
+  } });
   await h2.tap(3);
+  assert.equal(h2.pending.has(id(7)), true);
+  assert.equal(h2.els['#chatFeed'].children[0].classes.has('error'), false);
+  assert.match(h2.els['#chatStatus'].textContent, /確認|未定/);
+  h2.tracked[0][1]('CAPABILITY_NOT_NATIVE');
+  assert.equal(h2.pending.has(id(7)), false);
+  assert.equal(h2.els['#chatFeed'].children[0].classes.has('error'), true);
   assert.equal(h2.els['#chatStatus'].textContent, '此功能尚未開放');
   assert.equal(emoteErrorText('EMOTION_SKILL_REQUIRED'), '需要基本技能 Lv.2 才能使用表情');
   assert.equal(emoteErrorText('CHAT_CHARACTER_OFFLINE', (c) => 'chat:' + c), 'chat:CHAT_CHARACTER_OFFLINE');
@@ -295,8 +308,8 @@ await check('ui_assets_load_order_and_single_catalog_owner', async () => {
   const app = await read('ops/ro-stack/dashboard/app.js');
   const channels = await read('ops/ro-stack/dashboard/chat-channels.js');
   const css = await read('ops/ro-stack/dashboard/chat-emotes.css');
-  assert.ok(html.indexOf('<script type="module" src="/chat-emotes.mjs?v=g239-v1"></script>') > html.indexOf('/app.js?v='));
-  assert.ok(html.indexOf('/chat-emotes.css?v=g239-v1') > html.indexOf('/game-glass.css?v='));
+  assert.ok(html.indexOf(`<script type="module" src="${dashboardModuleScriptUrl(html, 'chat-emotes.mjs')}"></script>`) > html.indexOf('/app.js?v='));
+  assert.ok(html.indexOf(dashboardAssetUrl('chat-emotes.css')) > html.indexOf('/game-glass.css?v='));
   assert.match(html, /id="emotionToggle"[\s\S]*aria-controls="emotionPalette"/);
   assert.doesNotMatch(app, /const emotions = \[|emotionBySource|#emotionPalette/);
   assert.match(app, /message\.textContent = window\.ChatEmotes\?\.text\(entry\) \?\? entry\.message;/);

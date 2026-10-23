@@ -1,15 +1,10 @@
 // G8L-222 supply weight API layer: GET/PUT /api/config per API_SPEC.
 // Previews swap in their own transport through mount({ adapter }).
 import {stateFetch} from './state-write.mjs';
+import {ReasonText} from './reason-text.generated.mjs';
+import {requestResponseJson} from './http-read.mjs';
 
-const CODE_MESSAGES = Object.freeze({
-  CONFIG_REVISION_CONFLICT: '設定已在其他地方更新，已載入最新版本並保留你的修改，請再按一次儲存',
-  SUPPLY_WEIGHT_SUM_EXCEEDED: '藥水百分比加身上物品必須低於回城負重，請調低後再儲存',
-  SUPPLY_WEIGHT_INVALID: '藥水百分比格式有誤（範圍、小數位數、重複或不支援的藥水）',
-  CONFIG_EXECUTOR_UNAVAILABLE: '伺服器尚未支援百分比補給，設定未啟用',
-  SUPPLY_WEIGHT_NATIVE_UNAVAILABLE: '遊戲伺服器尚未支援百分比補給，為避免改用瓶數採購已拒絕儲存',
-  SUPPLY_WEIGHT_MIGRATION_UNAVAILABLE: '無法取得角色負重或藥水重量，舊的瓶數設定維持原狀',
-});
+const CODE_MESSAGES = ReasonText.scope('supplyWeight'); // reason-text.json scope supplyWeight
 
 export class ConfigApiError extends Error {
   constructor(status, body) {
@@ -25,12 +20,11 @@ export class ConfigApiError extends Error {
   get conflict() { return this.status === 409 && this.code === 'CONFIG_REVISION_CONFLICT'; }
 }
 
-async function request(method, body) {
-  const response = await stateFetch('/api/config', { method, credentials: 'same-origin',
+async function request(method, body, scope = {}) {
+  const {response, data} = await requestResponseJson(stateFetch, '/api/config', {...scope, method, credentials: 'same-origin',
     ...(body ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}) });
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new ConfigApiError(response.status, payload);
-  return payload;
+  if (!response.ok) throw new ConfigApiError(response.status, data);
+  return data;
 }
 
 // GET /api/config display fields (API_SPEC): carriedWeight, maxWeight, zeny and
@@ -50,7 +44,7 @@ export function supplyFacts(payload) {
 
 export function createFetchAdapter() {
   return {
-    getConfig: () => request('GET'),
-    putConfig: ({ expectedRevision, config }) => request('PUT', { expectedRevision, config }),
+    getConfig: (scope) => request('GET', undefined, scope),
+    putConfig: ({ expectedRevision, config }, scope) => request('PUT', { expectedRevision, config }, scope),
   };
 }

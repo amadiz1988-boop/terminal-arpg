@@ -167,7 +167,9 @@ test('a last id for another character is ignored and the connect gets a full', a
   closeAll(n.broker);
 });
 
-test('a viewer congested for more than congestedCloseMs is closed and its subscription released', async () => {
+// P0 W-P0a X06 (T-X06-2): was "congested for more than congestedCloseMs". A write that returned false starts the wait (stalledAt);
+// still waiting for drain after 30 s closes the viewer (stalledClosed, rA stall_time); a drain clears it, so a later wait starts afresh.
+test('a viewer still waiting for drain after congestedCloseMs is closed and its subscription released; a drain restarts the wait', async () => {
   let now = 1_000_000;
   const n = node({ clock: () => now, congestedCloseMs: 30_000 });
   const response = n.open();
@@ -175,15 +177,23 @@ test('a viewer congested for more than congestedCloseMs is closed and its subscr
   await sleep(10);
   response.backpressure = true;
   n.transport.emit(delta(2, { zeny: 1 }));
-  assert.equal(n.broker.metrics.congested, 1);
-  now += 29_000;
+  assert.equal(n.broker.metrics.stalled, 1);
+  now += 20_000;
+  response.backpressure = false;
+  response.handlers.drain(); // drained after 20 s: the wait is over
+  now += 5_000;
+  response.backpressure = true;
+  n.transport.emit(delta(3, { zeny: 2 })); // a new wait from here
+  assert.equal(frames(response, 'delta').length, 2, 'both deltas written, none dropped');
+  now += 29_900;
   await n.broker.tick();
-  assert.equal(n.broker.viewers.size, 1, 'still inside the window');
-  now += 2_000;
+  assert.equal(n.broker.viewers.size, 1, '29.9 s into the second wait: still open (the first wait does not count)');
+  now += 100;
   await n.broker.tick();
-  assert.equal(n.broker.viewers.size, 0);
+  assert.equal(n.broker.viewers.size, 0, '30 s waiting for drain: closed');
   assert.equal(response.writableEnded, true);
-  assert.equal(n.broker.metrics.congestedClosed, 1);
+  assert.equal(n.broker.metrics.stalledClosed, 1);
+  assert.ok(n.logs.some((line) => line.startsWith('STATE_SSE_STALLED cid=7 ')), 'traced');
   assert.equal(n.relay.channels.has(7), false, 'subscription released immediately');
   n.relay.stop();
 });

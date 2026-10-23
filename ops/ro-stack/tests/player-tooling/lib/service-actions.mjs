@@ -1,14 +1,20 @@
 // Scenario data only. Payload construction, receipt validation and projection
 // run the actual Merchant/Kafra controllers from the current discovered source.
 const commandId = '12345678-1234-4123-8123-123456789012';
+// W2-B: the POST and the command read now sit in anonymous callbacks (callback@N) inside submit()/checkResult()/poll(); the POST is the one
+// aimed at the ownership command collection, so it keeps the role name 'submit' and every other request is driven as the follow-up.
+const ownerRole = action => /\/ownership\/commands$/.test(action.endpoint ?? '') ? 'submit' : action.owner;
 const request = (url, body) => ({ url, method: body ? 'POST' : 'GET', body: body ?? null });
 const storageSetup = `const storage = new Map(); const localStorageAdapter = {
   getItem: k => storage.get(k) ?? null, setItem: (k,v) => storage.set(k,v), removeItem: k => storage.delete(k) };`;
 
-// Controllers read the Native command through command-wait.mjs and send writes through state-write.mjs (G8L-211).
-const commandSources = ['ops/ro-stack/dashboard/command-wait.mjs', 'ops/ro-stack/dashboard/state-write.mjs'];
-const commandDeclarations = ['TERMINAL_STATUSES', 'isTerminalCommand', 'commandResults', 'waitForCommand', 'followCommand',
-  'mutation', 'stateWriteOptions', 'stateFetch'];
+// Controllers read the Native command through command-wait.mjs, classify it with command-outcome.mjs and send writes
+// through state-write.mjs (G8L-211).
+const commandSources = ['ops/ro-stack/dashboard/reason-text.generated.mjs', 'ops/ro-stack/dashboard/command-outcome.mjs', 'ops/ro-stack/dashboard/command-wait.mjs', 'ops/ro-stack/dashboard/state-write.mjs',
+  'ops/ro-stack/dashboard/http-read.mjs', 'ops/ro-stack/dashboard/command-post.mjs'];
+const commandDeclarations = ['DATA', 'ReasonText', 'PROGRESS_REASONS', 'UNCERTAIN_REASONS', 'TERMINAL', 'commandOutcome', 'isNotDelivered', 'isSettled', 'COMMAND_OUTCOME_TEXT', 'TERMINAL_STATUSES', 'isTerminalCommand', 'commandResults', 'waitForCommand', 'followCommand',
+  'mutation', 'stateWriteOptions', 'stateFetch', 'responseJson', 'requestResponseJson', 'readResponseJson', 'requestCommandResponseJson',
+  'GENERIC_REFUSAL', 'refusalReason', 'commandAdmissionRefused'];
 
 function definition(action, name, group, declarations, files, before, expression, exchanges, checks, extra = {}) {
   return { actionId: action.id, sourceHash: action.sourceHash, status: 'READY', name, group,
@@ -21,7 +27,7 @@ function definition(action, name, group, declarations, files, before, expression
 
 function merchantDefinitions(actions) {
   const files = ['ops/ro-stack/dashboard/merchant-contract.mjs', ...commandSources, 'ops/ro-stack/dashboard/merchant-ui.mjs'];
-  const declarations = [...commandDeclarations, 'integer', 'merchantCatalogIdentity', 'merchantCommandPayload', 'merchantReadbackReady', 'pendingKey', 'requestJson', 'MerchantController'];
+  const declarations = [...commandDeclarations, 'integer', 'merchantCatalogIdentity', 'merchantCommandPayload', 'merchantReadbackReady', 'parseMerchantReceipt', 'captureOwner', 'pendingKey', 'requestJson', 'MerchantController'];
   const row = { itemId: 501, inventoryIndex: 2, inventoryGeneration: 8, amount: 2, unitPrice: 10, maxQuantityPerCommand: 100, category: 'popular' };
   const shop = { npcName: '#G8L_HubShop', targetMap: 'g8l_hub', shopType: 'NORMAL_ZENY', buy: [row], sell: [row] };
   const before = { charId: 1, revision: 10, inventoryGeneration: 8, zeny: 100, consistent: true, available: true,
@@ -41,6 +47,7 @@ function merchantDefinitions(actions) {
       result.push(d);
       continue;
     }
+    const role = ownerRole(action);
     for (const operation of ['BUY', 'SELL']) {
       const after = { ...before, revision: 11, inventoryGeneration: 9, zeny: operation === 'BUY' ? 90 : 110,
         inventory: [{ ...row, inventoryGeneration: 9, amount: operation === 'BUY' ? 3 : 1 }],
@@ -51,19 +58,19 @@ function merchantDefinitions(actions) {
       const payload = { action: operation === 'BUY' ? 'service_shop_buy' : 'service_shop_sell', commandId,
         expectedRevision: 10, npcName: shop.npcName, targetMap: shop.targetMap, itemId: 501, quantity: 1,
         ...(operation === 'SELL' ? { inventoryIndex: 2, inventoryGeneration: 8 } : {}) };
-      const command = { commandId, status: 'CONFIRMED', resultingRevision: 11, receipt };
+      const command = { commandId, action: payload.action, status: 'CONFIRMED', resultingRevision: 11, receipt };
       const exchanges = [{ request: request(`/api/ro/agents/1/ownership/commands/${commandId}`), response: { command } },
         { request: request('/api/merchant?view=state'), response: state(after) }];
-      if (action.owner === 'submit') exchanges.unshift({ request: request('/api/ro/agents/1/ownership/commands', payload),
+      if (role === 'submit') exchanges.unshift({ request: request('/api/ro/agents/1/ownership/commands', payload),
         response: { commandId, status: 'QUEUED' }, status: 202 });
-      const d = definition(action, `商店${operation === 'BUY' ? '購買' : '販售'} ${action.owner}`, 'merchant', declarations, files, before,
-        action.owner === 'submit' ? `subject.submit(subject.snapshot.shops[0],subject.snapshot.shops[0].${operation === 'BUY' ? 'buy' : 'sell'}[0],'${operation}',1)`
+      const d = definition(action, `商店${operation === 'BUY' ? '購買' : '販售'} ${role}`, 'merchant', declarations, files, before,
+        role === 'submit' ? `subject.submit(subject.snapshot.shops[0],subject.snapshot.shops[0].${operation === 'BUY' ? 'buy' : 'sell'}[0],'${operation}',1)`
           : 'subject.checkResult()', exchanges,
         [['subject.state', 'CONFIRMED'], ['subject.pending', null], ['subject.busy', false], ['subject.snapshot.zeny', after.zeny],
           ['subject.snapshot.inventory[0].amount', after.inventory[0].amount], ['subject.snapshot.inventoryGeneration', 9]],
         { terminal: { commandId, beforeRevision: 10, receiptRequired: true, receipt, readback: after }, commandResult: command });
       d.initialize += "subject.applyState(before); subject.cache.set(subject.scopeKey + ':popular', before.shops[0].buy); subject.applyState(before);";
-      if (action.owner !== 'submit') d.initialize += `subject.pending=${JSON.stringify({ charId: 1, commandId, operation })};`;
+      if (role !== 'submit') d.initialize += `subject.pending=${JSON.stringify({ charId: 1, commandId, operation })};`;
       result.push(d);
     }
   }
@@ -73,7 +80,7 @@ function merchantDefinitions(actions) {
 function kafraDefinitions(actions) {
   const files = ['ops/ro-stack/dashboard/kafra-contract.mjs', ...commandSources, 'ops/ro-stack/dashboard/kafra-ui.mjs'];
   const declarations = [...commandDeclarations, 'int', 'uuid', 'canonical', 'isKafraAction', 'sameIdentity', 'validItemIdentity', 'normalizeKafraPayload',
-    'kafraCommandPayload', 'parseKafraReceipt', 'receiptMatchesIntent', 'rowsMatch', 'kafraReadbackReady', 'key', 'requestJson', 'KafraController'];
+    'kafraCommandPayload', 'SLOT_ARRAYS', 'transferable', 'parseKafraReceipt', 'receiptMatchesIntent', 'rowsMatch', 'slotMatches', 'sideMatches', 'kafraReadbackReady', 'captureOwner', 'key', 'requestJson', 'KafraController'];
   const identity = { internalId: 1, itemId: 501, equip: 0, identify: 1, refine: 0, attribute: 0, expireTime: 0,
     favorite: 0, bound: 0, equipSwitch: 0, enchantGrade: 0, uniqueId: '0', cards: [0, 0, 0, 0],
     options: Array.from({ length: 5 }, () => ({ id: 0, value: 0, param: 0 })) };
@@ -89,6 +96,7 @@ function kafraDefinitions(actions) {
         [['subject.snapshot.storage[0].amount', 2], ['subject.snapshot.capacity', 600], ['subject.snapshot.storageGeneration', 4]]));
       continue;
     }
+    const role = ownerRole(action);
     for (const operation of ['DEPOSIT', 'WITHDRAW']) {
       const deposit = operation === 'DEPOSIT';
       const source = { amount: 2, itemIdentity: identity };
@@ -112,15 +120,15 @@ function kafraDefinitions(actions) {
       const command = { commandId, action: payload.action, status: 'CONFIRMED', resultingRevision: 11, receipt };
       const exchanges = [{ request: request(`/api/ro/agents/1/ownership/commands/${commandId}`), response: { command } },
         { request: request('/api/kafra'), response: after }];
-      if (action.owner === 'submit') exchanges.unshift({ request: request('/api/ro/agents/1/ownership/commands', payload),
+      if (role === 'submit') exchanges.unshift({ request: request('/api/ro/agents/1/ownership/commands', payload),
         response: { commandId, status: 'QUEUED' }, status: 202 });
-      const d = definition(action, `倉庫${deposit ? '存入' : '領取'} ${action.owner}`, 'kafra', declarations, files, before,
-        action.owner === 'submit' ? `subject.submit(subject.snapshot.${deposit ? 'inventory' : 'storage'}[0],'${operation}',1)` : 'subject.poll()',
+      const d = definition(action, `倉庫${deposit ? '存入' : '領取'} ${role}`, 'kafra', declarations, files, before,
+        role === 'submit' ? `subject.submit(subject.snapshot.${deposit ? 'inventory' : 'storage'}[0],'${operation}',1)` : 'subject.poll()',
         exchanges, [['subject.state', 'CONFIRMED'], ['subject.pending', null], ['subject.busy', false],
           ['subject.snapshot.inventory[0].amount', after.inventory[0].amount], ['subject.snapshot.storage[0].amount', after.storage[0].amount],
           ['subject.snapshot.inventoryGeneration', 9], ['subject.snapshot.storageGeneration', 5]],
         { terminal: { commandId, beforeRevision: 10, receiptRequired: true, receipt, readback: after }, commandResult: command });
-      if (action.owner !== 'submit') d.initialize += `subject.pending=${JSON.stringify(payload)};`;
+      if (role !== 'submit') d.initialize += `subject.pending=${JSON.stringify(payload)};`;
       result.push(d);
     }
   }

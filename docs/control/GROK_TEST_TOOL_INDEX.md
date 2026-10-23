@@ -64,7 +64,7 @@ G8L-184 手冊 blob：`6a9197db3af5e2b0c3197721e882def848d314f5`；CLI blob：`0
 | 桌面／手機按鈕與畫面 | 同 CLI `browser-last` | 有效 TEST_PLAYER lease、同來源 A/B 報告與已定義操作；execute 啟 Chrome/CDP | 同手冊 D 節；`lib/browser-last.mjs` |
 | 掛機、換圖、翅膀、補給、戰鬥 | P5／H `scripts/player-scenario-runner.mjs` | default dry-run；已授 live 情境走既有認證，觀察 FIRST_BROKEN_TRANSITION | H `docs/player-scenario-harness.md` |
 | 哪一層先斷掉 | P5／H `scripts/lib/player-scenario/trace-*.mjs` | 分層 checkpoint、分析、bounded store；目前不是全鏈持久化 trace | H `docs/player-action-trace-foundation.md` |
-| TEST_PLAYER 快速觸發補給（原 CR1／CR2，G8L-211 移除真人目標） | P5／H `ops/ro-stack/cr-supply-config-test.mjs` | Admin-only PREPARE／RESTORE 補給設定，會改資料；不產生被測補給結果 | H `docs/project-control/cr-supply-config-test-entry.md` |
+| CR1／CR2 快速觸發補給 | P5／H `ops/ro-stack/cr-supply-config-test.mjs` | Admin-only PREPARE／RESTORE 補給設定，會改資料；不產生被測補給結果 | H `docs/project-control/cr-supply-config-test-entry.md` |
 | Native fixture 指令合法入口 | P5／H `ops/ro-stack/test-fixture-command.mjs` | Admin→command ledger→Native 權限／終態；會改測試角色 | [Native fixture 手冊](https://github.com/amadiz1988-boop/ghost-island-rathena/blob/main/docs/test-fixture-atcommand-adapter.md)；P5 `docs/project-control/canonical-test-fixtures.json` |
 | 經濟專用玩家情境 | P5／H `scripts/economy-test-player.mjs` | default read-only preflight；execute 會 setup、設定、掛機與 cleanup | P5 `docs/project-control/m1-v15-normal-player-economy-preflight-2026-09-26.md`、`scripts/lib/economy-test-player.mjs` |
 | runtime／PA／命令／事件 | P5／H `ops/ro-stack/ghost-island-dev.mjs` | 查詢多為唯讀；recover 的 execute 會改狀態 | H `docs/project-control/developer-diagnostics-console.md` |
@@ -139,7 +139,7 @@ Trace analyzer 找第一個 FAIL／TIMEOUT／BLOCKED，之後 NOT_RUN 不算新 
 
 檔案：`H/ops/ro-stack/cr-supply-config-test.mjs`；手冊：`H/docs/project-control/cr-supply-config-test-entry.md`；source regression：`scripts/test-cr-supply-config-test.mjs`。
 
-（G8L-211 2026-10-18：CR1 150069 是真人，CR1／CR2 已移除；現在 role 只有 TEST_PLAYER 2000163／150105，且每次確認 is_test=1。以下為歷史紀錄）CR1 賴清德 account 2000102／char 150069，CR2 蕭美琴 account 2000111／char 150075，是這份契約限定的測試身分。Admin API `/api/admin/test-fixture/cr-supply-config` 透過 requestId、expectedRevision、snapshotId 與 Native 終態／CAS readback 做 PREPARE／RESTORE；開關 `RO_TEST_FIXTURE_COMMANDS_ENABLED=1` 是否已在正式載入，本次未查。
+CR1 賴清德 account 2000102／char 150069，CR2 蕭美琴 account 2000111／char 150075，是這份契約限定的測試身分。Admin API `/api/admin/test-fixture/cr-supply-config` 透過 requestId、expectedRevision、snapshotId 與 Native 終態／CAS readback 做 PREPARE／RESTORE；開關 `RO_TEST_FIXTURE_COMMANDS_ENABLED=1` 是否已在正式載入，本次未查。
 
 前置只調受限 supply config，HP60 行為保留。直接建立低庫存觸發條件，保留 preimage 與 restore；無須等待紅水自然用完。PLAYER_ACTIONS support 身分沒有 Admin fixture 權限，不能繞過認證。PREPARE 成功後仍由正常 TEST_PLAYER 觸發、購買、返程與 Browser 證明結果。
 

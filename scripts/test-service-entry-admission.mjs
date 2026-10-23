@@ -6,7 +6,13 @@ import { runInNewContext } from 'node:vm';
 import { createHash, randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { Readable } from 'node:stream';
-import { queueFullResponse } from '../ops/ro-stack/dashboard-query-monitor.mjs';
+import { queueFullResponse, databaseQueueFull } from '../ops/ro-stack/dashboard-query-monitor.mjs';
+import { admissionVerdict } from '../ops/ro-stack/command-admission-mark.mjs';
+import { createCommandGate, commandWriteGrant } from '../ops/ro-stack/command-gate.mjs';
+import { enqueueCommand } from '../ops/ro-stack/command-queue-writer.mjs';
+import { registeredQueue } from './fixtures/command-gate-runtime.mjs';
+import { commandGate } from '../ops/ro-stack/command-gate.mjs';
+import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 import { httpErrorStatus } from '../ops/ro-stack/http-error-status.mjs';
 import { createItemActionAdmission, createPlayerCommandCap, isPlayerCommandRoute, hasClientPath } from '../ops/ro-stack/item-action-admission.mjs';
 import { createServiceEntryAdmission, ENTRY_COOLDOWN_MS } from '../ops/ro-stack/service-entry-admission.mjs';
@@ -18,6 +24,8 @@ import { isGachaAction } from '../ops/ro-stack/gacha-transaction.mjs';
 import { CHAT_ACTIONS } from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
 import { EMOTION_ACTIONS } from '../ops/ro-stack/dashboard/emotion-contract.mjs';
 import { VOICE_ACTION } from '../ops/ro-stack/dashboard/voice-message-contract.mjs';
+import { buildCommandView, commandViewSql, createCommandResultPush } from '../ops/ro-stack/command-result-push.mjs';
+import { activeRequestIntent, requestIntent, withRequestIntent } from '../ops/ro-stack/command-request-intent.mjs';
 
 // Execute the actual Dashboard HTTP handler and command functions. Only external
 // auth/rollout/SQL/I/O dependencies are injected; no Dashboard/runtime is started.
@@ -31,6 +39,7 @@ const extracted = [
   between('class HttpError extends Error {', '\nconst serviceEntryAdmission'),
   between('function parseOwnershipCommandRow(', '\nasync function getOwnershipStatusOrNull('),
   between('async function queueServiceEntryCommand(', '\n// P2I canonical job-commit'),
+  between('const PLAYER_REFUSAL_CODES', '// END PLAYER_REFUSAL_CODES'),
   between('function publicErrorMessage(', '\nconst requestBodyCache'),
   'const requestBodyCache = new WeakMap();',
   between('function requestBody(', '\n}') + '\n}',
@@ -55,7 +64,7 @@ function database() {
     if (db.fail?.(query)) throw Error('fixture_transport_failure');
     const charId = Number(query.match(/(?:c\.)?char_id=(\d+)/)?.[1]);
     const accountId = Number(query.match(/(?:s\.)?account_id=(\d+)/)?.[1]);
-    const commandId = query.match(/(?:c\.)?command_id='([^']+)'/)?.[1];
+    const commandId = query.match(/(?:c\.)?command_id(?:='| IN \(')([^']+)'/)?.[1]; // G8L-211 W2-A view: command_id IN ('<id>')
     const row = db.rows.get(commandId);
     const owned = row && row.charId === charId && db.owners.get(charId)?.accountId === accountId;
     if (query.startsWith('SELECT c.payload_hash')) return owned ? row.hash : '';
@@ -82,18 +91,30 @@ function database() {
       return latest + ENTRY_COOLDOWN_MS > db.time ? String(Math.ceil((latest + ENTRY_COOLDOWN_MS - db.time) / 1000)) : '';
     }
     if (query.startsWith('INSERT IGNORE INTO persistent_agent_command')) {
-      assert.match(query, /'QUEUED',CURRENT_TIMESTAMP\(3\)\);$/);
+      assert.match(query, /'QUEUED',CURRENT_TIMESTAMP\(3\)\); SELECT ROW_COUNT\(\), LAST_INSERT_ID\(\);$/);
       const m = query.match(/VALUES \('([^']+)',(\d+),'([^']+)','([^']*)','([^']+)',(\d+),'QUEUED'/);
       assert.ok(m, query);
       if (!db.rows.has(m[1])) {
         db.inserts++;
         db.rows.set(m[1], { commandId: m[1], charId: Number(m[2]), action: m[3], payload: JSON.parse(m[4]),
-          hash: m[5], revision: Number(m[6]), status: 'QUEUED', requestedAt: db.time });
+          hash: m[5], revision: Number(m[6]), status: 'QUEUED', requestedAt: db.time, seq: db.inserts });
+        return `1\t${db.inserts}`;
       }
-      return '';
+      return `0\t${db.inserts}`;
     }
-    if (query.startsWith('SELECT c.command_id,c.char_id'))
-      return owned ? [row.commandId, row.charId, row.action, row.revision, row.status, '', row.resultingRevision ?? '', '', ''].join('\t') : '';
+    // The private admission view carries payload_hash and the owning account; it is keyed by the global UUID.
+    if (query.startsWith('SELECT c.command_id,c.char_id') && query.includes('c.payload_hash,s.account_id')) {
+      assert.equal(query, commandViewSql({ ids: [commandId], admission: true }));
+      return row ? [row.commandId, row.charId, row.action, row.revision, row.status, '', row.resultingRevision ?? '', '',
+        row.receipt ? Buffer.from(JSON.stringify(row.receipt)).toString('hex') : '', row.seq, '',
+        row.hash, db.owners.get(row.charId)?.accountId].join('\t') : '';
+    }
+    if (query.startsWith('SELECT c.command_id,c.char_id')) {
+      assert.equal(query, commandViewSql({ ids: [commandId], charId, accountId }));
+      return owned ? [row.commandId, row.charId, row.action, row.revision, row.status, '', row.resultingRevision ?? '', '',
+        // Shared view: receipt at 8, seq at 9, safe intent at 10 (none for these service/stop commands).
+        row.receipt ? Buffer.from(JSON.stringify(row.receipt)).toString('hex') : '', row.seq, ''].join('\t') : '';
+    }
     if (query.startsWith('SELECT HEX(')) return owned && row.receipt ? Buffer.from(JSON.stringify(row.receipt)).toString('hex') : '';
     if (query.startsWith('SELECT payload_hash')) return row?.hash ?? '';
     throw Error(`Unexpected SQL: ${query}`);
@@ -108,10 +129,11 @@ function database() {
   return db;
 }
 
-function dashboard(db = database(), limits = {}) {
-  const errors = [];
+function dashboard(db = database(), { gateMode = 'log', ...limits } = {}) {
+  const errors = [], gate = createCommandGate({ mode: gateMode });
   const ctx = {
     Error, Number, Buffer, URL, httpErrorStatus, codedErrorBody, handleCrSupplyConfigTest: async () => false, performance, createHash, randomUUID, ENTRY_COOLDOWN_MS,
+    activeRequestIntent, commandWriteGrant, enqueueCommand, admissionVerdict, assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
     createServiceEntryAdmission: options => createServiceEntryAdmission({ ...options, now: () => db.time, ...limits }),
     AUCTION_ACTIONS, serviceEntryPayload, parseServiceEntryReceipt, sql: db.sql,
     escapeSql: s => String(s).replaceAll("'", "''"), decodeHexText: hex => Buffer.from(hex, 'hex').toString('utf8'),
@@ -123,6 +145,8 @@ function dashboard(db = database(), limits = {}) {
     commandIdPattern: /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
     SERVER_AGENT_OWNER: 'SERVER_AGENT', runtimeMode: 'production', isKafraAction: () => false, isGachaAction, petRouteDisabled, petsDisabledBody, CHAT_ACTIONS, EMOTION_ACTIONS, VOICE_ACTION,
     readPersistentAgentRollout: async () => db.rollout ?? { allowed: true },
+    // G8L-211 P-ASYNC-Q: queueOwnershipCommand reads the shared rollout gate and builds the fresh view with W2's builder.
+    rolloutGate: { read: async () => db.rollout ?? { allowed: true }, allow() {} }, buildCommandView,
     recordRolloutEvent: async () => {},
     console: { error: (...args) => errors.push(args) },
     recordRequestMetric() {}, metricDomain: () => 'test',
@@ -130,12 +154,12 @@ function dashboard(db = database(), limits = {}) {
     mutationMethods: new Set(['POST', 'PUT', 'DELETE']),
     sessionAccount: async r => r.account, supportContextFromAccount: () => null,
     handleAdminFixtureNavigationRequest: async () => false, handleAdminRescueRequest: async () => false,
-    handleGachaRequest: async () => false, jobChangeReaders: { readLive: async () => null },
+    handleGachaRequest: async () => false, gachaLive: async () => null, jobChangeReaders: { readLive: async () => null },
     // G8L-211: command completion hints go to the push broker, not a polling loop.
     // G8L-211: ownership commands now pass the generic player-command cap and per-character
     // replay admission before service-entry admission; both run on the fixture clock.
     isPlayerCommandRoute, hasClientPath, createItemActionAdmission, createPlayerCommandCap, playerCommandNow: () => db.time, log: () => {},
-    queueFullResponse, stateSseBroker: { canWrite: () => true, expectWake: (...args) => (db.expectedWakes ??= []).push(args), clearWake: (...args) => (db.clearedWakes ??= []).push(args) },
+    queueFullResponse, databaseQueueFull, stateSseBroker: { canWrite: () => true, expectWake: (...args) => (db.expectedWakes ??= []).push(args), clearWake: (...args) => (db.clearedWakes ??= []).push(args) },
     notifyPersistentAgentCommand: () => { db.wakes = (db.wakes || 0) + 1; }, handleAdminTestFixtureCommand: async () => false,
     discordAccountAuth: { requiresAccessCheck: false },
     json: (response, status, body, headers = {}) => {
@@ -144,24 +168,53 @@ function dashboard(db = database(), limits = {}) {
       return response;
     },
   };
+  ctx.commandResultPush = createCommandResultPush({ sql: db.sql, broker: ctx.stateSseBroker });
   const api = runInNewContext(`${extracted}\nconst serviceEntryAdmission = createServiceEntryAdmission({HttpError});
     const submitPlayerCommand = createItemActionAdmission({ HttpError, now: playerCommandNow });
     const playerCommandCap = createPlayerCommandCap({ consume: (store, key, windowMs, maximum) => consumeRateLimit(store, key, windowMs, maximum, playerCommandNow()), HttpError, log });
-    ({queueOwnershipCommand, handleDashboardRequest, HttpError});`, ctx);
+    ({queueOwnershipCommand, handleDashboardRequest, requestBody, HttpError});`, ctx);
+  const queue = registeredQueue(api.queueOwnershipCommand);
+  api.queueOwnershipCommand = (actor, charId, body, ...rest) => withRequestIntent(
+    requestIntent(actor, body, `/api/ro/agents/${charId}/ownership/commands`),
+    () => queue(actor, charId, body, ...rest));
+  const handler = api.handleDashboardRequest;
+  api.handleDashboardRequest = (request, response) => (gateMode === 'enforce' ? gate : commandGate).request(
+    request, response, api.requestBody, ctx.json,
+    () => handler(request, response));
+  const handleDashboardRequest = api.handleDashboardRequest;
   return {
-    db, errors, ...api,
+    db, errors, ...api, handleDashboardRequest,
     async post(body, identity = account, charId = identity?.characterId ?? 7, extra = {}) {
       const request = Readable.from([Buffer.from(typeof body === 'string' ? body : JSON.stringify(body))]);
       Object.assign(request, { url: `/api/ro/agents/${charId}/ownership/commands`, method: 'POST',
         headers: { host: 'fixture.test' }, account: identity, ...extra });
       const response = new EventEmitter();
-      await api.handleDashboardRequest(request, response);
+      await handleDashboardRequest(request, response);
       if (errors.at(-1)?.[1]?.name === 'ReferenceError') throw errors.at(-1)[1];
       assert.ok(response.body, errors.at(-1)?.[1]?.stack);
       return response;
     },
   };
 }
+
+test('G0 HTTP fixture rejects an unregistered command before SQL or service admission', async () => {
+  const f = dashboard(database(), { gateMode: 'enforce' });
+  const reply = await f.post({ ...intent(), action: 'unregistered_test_action' });
+  assert.equal(reply.statusCode, 404);
+  assert.equal(reply.body.error, 'command_not_registered');
+  assert.equal(f.db.queries.length, 0);
+  assert.equal(f.db.inserts, 0);
+  assert.equal((await f.post(intent())).statusCode, 202);
+  assert.equal(f.db.inserts, 1, 'an unknown action cannot poison the legitimate command ID');
+});
+
+test('G0 HTTP fixture rejects an unregistered route before SQL', async () => {
+  const f = dashboard(database(), { gateMode: 'enforce' });
+  const reply = await f.post(intent(), account, 7, { url: '/api/unregistered-test-route' });
+  assert.equal(reply.statusCode, 404);
+  assert.equal(reply.body.error, 'route_not_registered');
+  assert.equal(f.db.queries.length, 0);
+});
 
 test('actual POST route: concurrent distinct IDs and alternating services enqueue once; 429 JSON + Retry-After', async () => {
   const f = dashboard();
@@ -315,12 +368,34 @@ test('all 429 paths are pre-insert, including bounded same-ID receipt rate', asy
   const before = f.db.queries.length;
   await assert.rejects(f.queueOwnershipCommand(account, 7, intent()), { statusCode: 429, message: 'SERVICE_ENTRY_RATE_LIMIT' });
   assert.equal(f.db.queries.length, before); assert.equal(f.db.inserts, 1);
-  // G8L-211: over HTTP, same-ID replays are served by the replay layer and bounded by the 10/s player cap.
-  const g = dashboard(); for (let i = 0; i < 10; i++) assert.equal((await g.post(intent())).statusCode, 202);
-  const queries = g.db.queries.length;
-  const capped = await g.post(intent());
-  assert.equal(capped.statusCode, 429); assert.ok(Number(capped.headers['retry-after']) > 0);
-  assert.equal(g.db.queries.length, queries); assert.equal(g.db.inserts, 1);
+  // DECISIONS 2026-10-21: the same UUID returns its original receipt without spending the cap.
+  const cached = dashboard();
+  const original = await cached.post(intent());
+  assert.equal(original.statusCode, 202);
+  const queries = cached.db.queries.length;
+  for (let i = 0; i < 11; i++) {
+    const replay = await cached.post(intent());
+    assert.equal(replay.statusCode, 202);
+    assert.deepEqual(replay.body, original.body);
+  }
+  assert.equal(cached.db.queries.length, queries); assert.equal(cached.db.inserts, 1);
+  cached.db.time += 1000;
+  const laterReplay = await cached.post(intent());
+  assert.equal(laterReplay.statusCode, 202); assert.deepEqual(laterReplay.body, original.body);
+  assert.equal(cached.db.queries.length, queries); assert.equal(cached.db.inserts, 1);
+  // Keep the independent distinct-ID cap coverage too: only the first ten reach service admission.
+  const g = dashboard();
+  assert.equal((await g.post(intent())).statusCode, 202);
+  for (let n = 2; n <= 10; n++) {
+    const denied = await g.post(intent(n));
+    assert.equal(denied.statusCode, 429);
+    assert.match(denied.body.error, /^SERVICE_ENTRY_(BUSY|RATE_LIMIT)$/);
+  }
+  const beforeCap = g.db.queries.length;
+  const capped = await g.post(intent(11));
+  assert.equal(capped.statusCode, 429); assert.equal(capped.body.code, 'PLAYER_COMMAND_RATE_LIMITED');
+  assert.ok(Number(capped.headers['retry-after']) > 0);
+  assert.equal(g.db.queries.length, beforeCap); assert.equal(g.db.inserts, 1);
 });
 
 test('state capacity is bounded, expires safely, and never evicts an active operation', async () => {

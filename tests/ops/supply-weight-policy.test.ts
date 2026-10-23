@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import vm from 'node:vm';
+import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 import { defaultCanonicalConfig as typedDefaultConfig, defaultConfigRow, validateCanonicalConfig } from '../../ops/ro-stack/dashboard/config-schema.mjs';
 import { canonicalConfigPath, loadCanonicalConfig as typedLoadConfig, saveCanonicalConfig } from '../../ops/ro-stack/dashboard/config-storage.mjs';
 import { configWriteAdmission, m1ConfigExecutionCapabilities } from '../../ops/ro-stack/dashboard/config-capabilities.mjs';
@@ -122,7 +123,8 @@ describe('G8L-222 percent policy', () => {
     const root = await mkdtemp(join(tmpdir(), 'g222-api-'));
     class HttpError extends Error { constructor(public status: number, message: string) { super(message); } }
     let ready = false;
-    const context = vm.createContext({ HttpError, validateCanonicalConfig, loadCanonicalConfig, saveCanonicalConfig,
+    const context = vm.createContext({ HttpError, assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
+      validateCanonicalConfig, loadCanonicalConfig, saveCanonicalConfig,
       configWriteAdmission, nativeSupplyPolicy, nativeSupplyPolicyCommandEnabled: true, instancesRoot: root,
       supplyWeightCommandEnabled: () => true, validatePotionWeights, carriedBasisPoints,
       nativeSupplyConfigExecution: async () => ({ editable: true, capabilities: m1ConfigExecutionCapabilities(true, true, false, ready), weightFacts: facts }),

@@ -1,3 +1,4 @@
+import { expandNativeSource } from '../../scripts/lib/pa-source.mjs';
 import fs from 'node:fs';
 import {importScopedNativeBuild} from './krm-scoped-native-build.mjs';
 import path from 'node:path';
@@ -650,7 +651,7 @@ export function importExistingNativeBuild(inputFile,inputHash,{owner,sha,metadat
       eq(proof.current_inputs,files.map(f=>sourceMap.get(f))) &&
       !git(roots.NATIVE_SOURCE,'ls-tree','-r','--name-only',sha,'--',...testPaths) &&
       files.every(f=>!/(storage_fixture_protected_slot|process_storage_test_fixture|m1_storage_fixture_profile)/
-        .test(fs.readFileSync(nativeInput(sourceMap.get(f)),'utf8'))),'KRM_EXISTING_STORAGE_EVIDENCE');
+        .test(expandNativeSource(fs.readFileSync(nativeInput(sourceMap.get(f)),'utf8'),roots.NATIVE_SOURCE,f))),'KRM_EXISTING_STORAGE_EVIDENCE');
   }
   const mandatory=[...offline.filter(x=>x!=='C++ M1 supply policy'),...domains,
     'tools/canonical-source-validation/run-offline.ps1','tools/pa-command-contract/test-m1-supply-policy.cpp',

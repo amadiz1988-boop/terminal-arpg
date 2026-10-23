@@ -1,0 +1,21 @@
+{
+ "_comment": "Pinned copies of Native tools/pa-command-contract/*.json and conf/persistent_agent_commands.json. Written by scripts/g211-tt/sync-native-contract.mjs; never edit by hand.",
+ "nativeSha": "8daf7c5f7ea56b7326aa5031265b8968f2be69e1",
+ "files": {
+  "command-actions.json": "097cde38f912b4755c409224c906b351dc00c8446efdf07e16c0591b603b80c0",
+  "notify-fields.json": "ba87db84617db17b5fceb9fc609425251c4abec80e01328be9daadd2bab8041e",
+  "persistent_agent_commands.json": "60151efa619dcf700f6e9708fe8ace49d506b534786a0fb72c57a8777a9b9f44",
+  "reason-codes.json": "bef027b2e0ded9396cb8df1eb2bd1f14464450b9a470cf772c75d43d7db3167c",
+  "reject-sites.json": "caaefb8fe5b44ed8697cf6026101f2e5ad27155077d7960d5339b7725650134d"
+ },
+ "pending": [
+  "result-sites.json"
+ ],
+ "derived": {
+  "standby-reasons.json": {
+   "sha256": "24fc8250640ee0e2b22155f4d9ed23bf55428635179d1bbae59a9f65466d3040",
+   "nativeSha": "9204e37d81ecf36818f31b26a2a494730863ad3b",
+   "by": "scripts/g211-tt/extract-standby-reasons.mjs"
+  }
+ }
+}

@@ -30,7 +30,7 @@ const baseInventory = [item(1, 501, 10), item(2, 502, 5)];
 const stateBody = () => ({
   ok: true, running: true, startedAt: Date.now() - 60_000, endedAt: null, kills: 3, deaths: 0, baseExpGained: 0, jobExpGained: 0, items: [],
   account, character: { ...character }, inventory: baseInventory.map((entry) => ({ ...entry })), equipment: [], world: { ok: true },
-  onboarding: { complete: true, graduated: true, stage: 3 }, supplyCycle: { enabled: false }, grindTarget: null,
+  onboarding: { complete: true, graduated: true, stage: 3 }, grindTarget: null,
   derived: { str: 10, agi: 10, vit: 10, int: 10, dex: 10, luk: 10, statusPoint: 5, runtimePhase: 'AUTO_FARM', map: 'prt_fild08', playerX: 100, playerY: 100, hp: 90, maxHp: 100, sp: 50, maxSp: 60, zeny: 1000, updatedAt: Date.now(), inventory: baseInventory.map((entry) => ({ ...entry })), domainRevisions: { quest: 1, inventory: 1, vitals: 1, live: 1 }, players: [], freshness: { authoritativeAt: Date.now() } },
 });
 

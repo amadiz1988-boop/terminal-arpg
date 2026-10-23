@@ -10,10 +10,13 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
+import {runClassicAppInContext} from './lib/classic-app-fixture.mjs';
+const runClassic = (source, context) => runClassicAppInContext(source, context, appSource);
 
 const deltaContext = { setTimeout, clearTimeout };
 deltaContext.globalThis = deltaContext;
 vm.runInNewContext(readFileSync(new URL(process.env.G211_STATE_DELTA ?? '../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), deltaContext);
+vm.runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta-view.js', import.meta.url), 'utf8'), deltaContext);
 const appSource = readFileSync(new URL(process.env.G211_APP_JS ?? '../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL(process.env.G211_INDEX ?? '../ops/ro-stack/dashboard/index.html', import.meta.url), 'utf8');
 const slice = (from, to) => {
@@ -42,7 +45,7 @@ function fixture() {
   el('#game').classes.clear();
   const streams = [], timers = [], refreshes = [], handlers = {}, assigned = [];
   const document = { visibilityState: 'visible', hidden: false, body: { children: [node('SECTION'), el('#connectionLock')] }, addEventListener(type, fn) { (handlers[type] ??= []).push(fn); } };
-  const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
+  const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", lastState: null /* api() reads lastState for the request owner */, settlePushedStateWaiters(){},
     Date, authenticated: true, ObservationInterest: { NO_WEB: 'NO_WEB', QUEST_PAGE: 'QUEST_PAGE' }, currentWebInterest: () => 'COMBAT_PAGE', document,
     location: { assign: (url) => assigned.push(url) },
     setTimeout: (fn, ms) => { timers.push({ fn, ms, live: true }); return timers.length; }, clearTimeout: (id) => { if (timers[id - 1]) timers[id - 1].live = false; },
@@ -53,11 +56,11 @@ function fixture() {
     stateStreamSession: deltaContext.StateDelta.createStreamSession(() => 'tok'), lastState: { character: { charId: 7 } }, connectionLock: null,
   });
   c.stateDeltaClient = deltaContext.StateDelta.createDeltaClient({ getState: () => c.lastState, apply() {}, fullState() {}, reconnect() {}, flashSupply() {} });
-  vm.runInContext(slice('// Belt for the inert root', 'function stateStreamHealthy()'), c);
-  vm.runInContext(slice('function stateStreamHealthy()', '// G8L-211: pushed full'), c);
-  vm.runInContext(slice('function reopenStateStream(', '// Opt-in per-hop trace'), c);
-  vm.runInContext(slice('function openStateStream(', 'function setCharacterHeader'), c);
-  vm.runInContext('openStateStream()', c);
+  runClassic(slice('// Belt for the inert root', 'function stateStreamHealthy()'), c);
+  runClassic(slice('function stateStreamHealthy()', '// G8L-211: pushed full'), c);
+  runClassic(slice('function reopenStateStream(', '// Opt-in per-hop trace'), c);
+  runClassic(slice('function openStateStream(', 'function setCharacterHeader'), c);
+  runClassic('openStateStream()', c);
   const setVisible = (visible) => {
     document.hidden = !visible; document.visibilityState = visible ? 'visible' : 'hidden';
     for (const fn of handlers.visibilitychange ?? []) fn();
@@ -148,7 +151,7 @@ function entryContext({ health, session, enterError = null, search = '?disconnec
   const entered = [], calls = [];
   const state = { health, session };
   const location = { search }; // replaceState drops the marker, as in a browser
-  const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
+  const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", lastState: null /* api() reads lastState for the request owner */, settlePushedStateWaiters(){},
     $, URLSearchParams, location, history: { replaceState() { location.search = ''; } }, document: { title: '', querySelector: () => ({}) }, sessionStorage: { removeItem() {}, getItem: () => null }, releaseReauthPendingKey: 'k', window: {},
     api: async (url, options) => {
       calls.push([url, options?.method ?? 'GET']);
@@ -165,11 +168,11 @@ function entryContext({ health, session, enterError = null, search = '?disconnec
     characterAutonomyEligible: false, characterReleaseUsed: false, currentCreateSex: 'M', gameEntryBootstrap: null,
     enterGame: async () => { if (enterError) throw enterError; entered.push('game'); },
   });
-  vm.runInContext(`const LOGIN_DOWN_MESSAGE = 'DOWN'; ${slice('async function readLoginHealth(', 'async function hydrateCharacterSelectionEquipment')}`, c);
-  vm.runInContext(`let releaseReauthVerified = false; let disconnectedReturn = false; function discordReturnNotice() { return null; } const googleMessages = {};
+  runClassic(`const LOGIN_DOWN_MESSAGE = 'DOWN'; ${slice('async function readLoginHealth(', 'async function hydrateCharacterSelectionEquipment')}`, c);
+  runClassic(`let releaseReauthVerified = false; let disconnectedReturn = false; function discordReturnNotice() { return null; } const googleMessages = {};
     function entryErrorMessage(e) { return e?.code === 'SERVER_UNREACHABLE' ? LOGIN_DOWN_MESSAGE : (e?.message || LOGIN_DOWN_MESSAGE); } ${slice('function oauthReturnNotice()', 'async function beginOAuthAccountAction').replace(/^[\s\S]*?(?=function oauthReturnNotice)/, '')}`, c);
-  vm.runInContext(slice('// The light follows the health check result', 'const persistentLifeState'), c);
-  vm.runInContext(slice('// Login button after the 30 s redirect', '// Character creation (CI-824'), c);
+  runClassic(slice('// The light follows the health check result', 'const persistentLifeState'), c);
+  runClassic(slice('// Login button after the 30 s redirect', '// Character creation (CI-824'), c);
   const press = () => $('#loginForm').onsubmit({ preventDefault() {} });
   return { c, $, shows, entered, calls, state, press, selectShown: () => shows.filter(([t, on]) => t === $('#characterSelectForm') && on).length, loginShown: () => shows.filter(([t, on]) => t === $('#loginForm') && on).length };
 }
@@ -178,7 +181,7 @@ const posts = (h) => h.calls.filter(([url, method]) => url === '/api/account' &&
 
 test('redirect + healthy + valid session: the login page is shown (no auto-entry, no character select, no message)', async () => {
   const h = entryContext({ health: { ok: true }, session: ACCOUNT });
-  await vm.runInContext('enter()', h.c);
+  await runClassic('enter()', h.c);
   assert.deepEqual(h.entered, [], 'nothing entered on load');
   assert.equal(h.selectShown(), 0, 'character select never shown');
   assert.equal(h.loginShown(), 1, 'login form shown');
@@ -188,7 +191,7 @@ test('redirect + healthy + valid session: the login page is shown (no auto-entry
 
 test('pressing login after the redirect with a healthy server and a valid session enters the character: no password, no character select', async () => {
   const h = entryContext({ health: { ok: true }, session: ACCOUNT });
-  await vm.runInContext('enter()', h.c);
+  await runClassic('enter()', h.c);
   await h.press();
   assert.deepEqual(h.entered, ['game'], 'entered');
   assert.equal(h.selectShown(), 0, 'character select never shown');
@@ -199,7 +202,7 @@ test('pressing login after the redirect with a healthy server and a valid sessio
 
 test('pressing login while the server is still down: stays on the login page with the down message, then a later press enters', async () => {
   const h = entryContext({ health: { ok: false }, session: ACCOUNT });
-  await vm.runInContext('enter()', h.c);
+  await runClassic('enter()', h.c);
   assert.equal(h.$('#authError').textContent, 'DOWN', 'the message shows while the server is unhealthy');
   await h.press();
   assert.deepEqual(h.entered, []);
@@ -214,7 +217,7 @@ test('pressing login while the server is still down: stays on the login page wit
 
 test('pressing login while the health call itself fails keeps the login page with the down message and a working button', async () => {
   const h = entryContext({ health: { ok: true }, session: ACCOUNT });
-  await vm.runInContext('enter()', h.c);
+  await runClassic('enter()', h.c);
   h.state.health = Object.assign(new Error('x'), { code: 'SERVER_UNREACHABLE' });
   await h.press();
   assert.equal(h.$('#authError').textContent, 'DOWN');
@@ -227,7 +230,7 @@ test('pressing login while the health call itself fails keeps the login page wit
 
 test('pressing login with a session that has become invalid falls back to the normal login page (password login)', async () => {
   const h = entryContext({ health: { ok: true }, session: ACCOUNT });
-  await vm.runInContext('enter()', h.c);
+  await runClassic('enter()', h.c);
   h.state.session = { account: null };
   await h.press();
   assert.deepEqual(h.entered, []);
@@ -241,14 +244,14 @@ test('pressing login with a session that has become invalid falls back to the no
 
 test('no redirect marker + valid session: the normal flow still stops at character select', async () => {
   const h = entryContext({ health: { ok: true }, session: ACCOUNT, search: '' });
-  await vm.runInContext('enter()', h.c);
+  await runClassic('enter()', h.c);
   assert.deepEqual(h.entered, []);
   assert.equal(h.selectShown(), 1);
 });
 
 test('press-to-enter that fails inside the game entry shows the character select with the down message', async () => {
   const h = entryContext({ health: { ok: true }, session: ACCOUNT, enterError: Object.assign(new Error('x'), { code: 'SERVER_UNREACHABLE' }) });
-  await vm.runInContext('enter()', h.c);
+  await runClassic('enter()', h.c);
   await h.press();
   assert.equal(h.selectShown(), 1);
   assert.equal(h.$('#characterSelectError').textContent, 'DOWN');
@@ -257,7 +260,7 @@ test('press-to-enter that fails inside the game entry shows the character select
 test('redirect + unhealthy: the down message is on the login page (with or without a session), nothing enters', async () => {
   for (const session of [{ account: null }, ACCOUNT]) {
     const h = entryContext({ health: { ok: false }, session });
-    await vm.runInContext('enter()', h.c);
+    await runClassic('enter()', h.c);
     assert.equal(h.$('#authError').textContent, 'DOWN');
     assert.deepEqual(h.entered, []);
     assert.equal(h.selectShown(), 0);
@@ -266,7 +269,7 @@ test('redirect + unhealthy: the down message is on the login page (with or witho
 
 test('redirect + healthy + no session: the normal login form, no message', async () => {
   const h = entryContext({ health: { ok: true }, session: { account: null } });
-  await vm.runInContext('enter()', h.c);
+  await runClassic('enter()', h.c);
   assert.equal(h.$('#authError').textContent, '');
   assert.equal(h.$('#loginForm').noValidate, false);
   assert.deepEqual(h.entered, []);
@@ -279,7 +282,7 @@ function entryTimeoutContext() {
   const urls = [];
   const shows = [];
   const hang = (url, o) => { urls.push(url); return new Promise((_, reject) => o.signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })))); };
-  const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
+  const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", lastState: null /* api() reads lastState for the request owner */, settlePushedStateWaiters(){},
     $, urls, shows, stateStreamSession: { isTaken: () => false, generation: () => 0 }, performance: { now: () => 1 }, URL, Headers, location: { href: 'http://x/', assign() {} }, globalThis: {},
     setTimeout, clearTimeout, AbortController, webLatencyTrace: { enabled: false }, parseServerTiming: () => [], fetch: hang, authenticated: true, webViewerId: 'v', currentWebViewMode: () => 'm',
     ObservationInterest: { COMBAT_PAGE: 'COMBAT_PAGE' }, show: (t, on = true) => shows.push([t, on]), resetNativeLog() {}, resetCompletedQuestSection() {}, applyGameEntryBootstrap() {}, activateDeferredGameImages() {},
@@ -288,11 +291,11 @@ function entryTimeoutContext() {
     refreshPersistentLife() {}, clearInterval() {}, closeCombatStream() {}, restartStatePolling() {}, loadSocialOnce() {}, hydrateGameEntryBackground: async () => {}, scheduleWorldMapWarmup() {},
     accountPreferences: null, window: {}, streamWatchdog: null, eventTimer: null, socialTimer: null, eventCursor: null, gameplayLogCursor: null, gameplayStatusKey: null, socialCursor: null, eventPollFailures: 0, socialPollFailures: 0,
   });
-  vm.runInContext(FAST(slice('let connectionLock = null;', 'const characterBaseStatKeys')), c);
-  vm.runInContext(FAST(slice('function reportWebPresence(', '// G8L-211: no web-activity heartbeat')), c);
-  vm.runInContext(FAST(slice('async function loadGameEntryLeanState(', 'async function hydrateGameEntryBackground')), c);
-  vm.runInContext(slice('// A network failure or timeout while entering', 'async function act('), c);
-  vm.runInContext(slice("$('#characterSelectForm').onsubmit = async", "$('#selectLogout').onclick"), c);
+  runClassic(FAST(slice('let connectionLock = null;', 'const characterBaseStatKeys')), c);
+  runClassic(FAST(slice('async function reportWebPresence(', '// G8L-211: no web-activity heartbeat')), c);
+  runClassic(FAST(slice('async function loadGameEntryLeanState(', 'async function hydrateGameEntryBackground')), c);
+  runClassic(slice('// A network failure or timeout while entering', 'async function act('), c);
+  runClassic(slice("$('#characterSelectForm').onsubmit = async", "$('#selectLogout').onclick"), c);
   return { c, $, urls, shows };
 }
 
@@ -301,7 +304,7 @@ test('enterGame: an entry that never answers times out with the down message, ba
   const started = Date.now();
   await h.$('#characterSelectForm').onsubmit({ preventDefault() {} });
   assert.ok(Date.now() - started < 2000, 'bounded');
-  assert.equal(h.$('#characterSelectError').textContent, vm.runInContext('LOGIN_DOWN_MESSAGE', h.c));
+  assert.equal(h.$('#characterSelectError').textContent, runClassic('LOGIN_DOWN_MESSAGE', h.c));
   assert.equal(h.$('#selectEnter').disabled, false, 'enter button enabled again');
   assert.ok(h.urls.includes('/api/web-presence') && h.urls.some((u) => u.startsWith('/api/state?view=entry')), 'both entry fetches carry the timeout');
   const lastGame = h.shows.filter(([t]) => t === h.$('#game')).at(-1);
@@ -311,11 +314,11 @@ test('enterGame: an entry that never answers times out with the down message, ba
 
 test('OAuth begin: a begin call that never answers times out with the down message and the buttons are enabled again', async () => {
   const h = entryTimeoutContext();
-  vm.runInContext(FAST(slice('// Starting OAuth must not hang', 'async function refreshOnce')), h.c);
-  vm.runInContext(slice("$('#googleLinkButton')?.addEventListener", "$('#googleUnlinkButton')"), h.c);
-  vm.runInContext(slice("$('#discordRequiredLink')?.addEventListener", "$('#discordUnlinkButton')"), h.c);
-  vm.runInContext(slice("for (const [id, provider] of [['#characterReleaseGoogle'", "$('#characterReleaseCancel').onclick"), h.c);
-  const down = vm.runInContext('LOGIN_DOWN_MESSAGE', h.c);
+  runClassic(FAST(slice('// Starting OAuth must not hang', 'async function refreshOnce')), h.c);
+  runClassic(slice("$('#googleLinkButton')?.addEventListener", "$('#googleUnlinkButton')"), h.c);
+  runClassic(slice("$('#discordRequiredLink')?.addEventListener", "$('#discordUnlinkButton')"), h.c);
+  runClassic(slice("for (const [id, provider] of [['#characterReleaseGoogle'", "$('#characterReleaseCancel').onclick"), h.c);
+  const down = runClassic('LOGIN_DOWN_MESSAGE', h.c);
   const cases = [
     ['#googleLinkButton', 'on_click', '#googleSettingsNotice'],
     ['#discordRequiredLink', 'on_click', '#discordRequiredMessage'],

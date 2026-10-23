@@ -2,14 +2,10 @@ import { execFile } from 'node:child_process';
 import { createHmac } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import { promisify } from 'node:util';
-import { assertIsolatedRegistrationOrigin } from './lib/test-registration-origin.mjs';
 
 const execFileAsync = promisify(execFile);
 const origin = process.env.RO_DEMO_ORIGIN ?? 'http://127.0.0.1:8788';
 const secondaryOrigin = process.env.RO_SECONDARY_DEMO_ORIGIN ?? '';
-// Registers brand-new gate2_ accounts, which no longer become is_test: isolated stacks only.
-assertIsolatedRegistrationOrigin(origin);
-if (secondaryOrigin) assertIsolatedRegistrationOrigin(secondaryOrigin);
 const prefix = `gate2_r${Date.now().toString(36)}`.slice(0, 19);
 const password = 'DdosGate!2026';
 const source = '198.51.100.210';

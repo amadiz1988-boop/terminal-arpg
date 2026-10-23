@@ -3,19 +3,11 @@ import {CardSynthesisController} from './card-synthesis-session.mjs';
 import {CardSynthesisReveal, warmArt, cardIcon as itemIcon} from './card-synthesis-reveal.mjs';
 import {primeCardSynthesisSound, prepareCardSynthesisEffects} from './card-synthesis-effects.mjs';
 import {MAX_BATCH_GROUPS, MAX_LINES, tier1BulkSelection} from './card-synthesis-contract.mjs';
-import {create, openSurface, closeSurface, roWindow, displayItem, zeny} from './krm-frozen-shared.mjs';
+import {create, openSurface, closeSurface, roWindow, displayItem} from './krm-frozen-shared.mjs';
 import {cardAlchemistStage} from './card-alchemist-film.mjs';
 import {mountParticlePreview as mountReelParticles} from './card-synthesis-particle-preview.mjs';
-const REASONS = {
-  ZENY_INSUFFICIENT: 'Zeny 不足', INVENTORY_FULL: '背包沒有空格', WEIGHT_LIMIT: '負重不足',
-  CARD_SYNTHESIS_INPUT_BOUND: '含綁定卡片', CARD_SYNTHESIS_INPUT_RENTAL: '含租賃卡片', CARD_SYNTHESIS_CROSS_POOL: '含其他卡池的卡片',
-  CARD_SYNTHESIS_INPUT_UNTRADEABLE: '含交易限制的卡片',
-  CARD_SYNTHESIS_CARD_NOT_OPEN: '含未開放合成的卡片', CARD_SYNTHESIS_INPUT_COUNT_INVALID: '卡片數量不符',
-  STALE_INVENTORY_GENERATION: '背包已變動，請重新選擇', CARD_SYNTHESIS_SELECTION_STALE: '資料已更新，請重新選擇',
-  CARD_SYNTHESIS_IDENTITY_UNAVAILABLE: '道具資料不足，暫不可合成', CARD_SYNTHESIS_INPUT_INELIGIBLE: '此卡不可作為材料',
-  CARD_SYNTHESIS_BATCH_INVALID: '合成次數不符',
-};
-const reasonText = r => REASONS[r] || r || '';
+import {serviceEntryMessage} from './service-entry-messages.mjs';
+const reasonText = serviceEntryMessage;
 const pct = x => { const v = x * 100; return `${v >= 1 ? +v.toFixed(2) : +v.toFixed(4)}%`; };
 const catalogOf = snapshot => ({pools: Object.fromEntries((snapshot?.pools ?? []).map(p => [p.name, p]))});
 // Per-result odds shown to the player; Native applies the same configured numbers.
@@ -35,7 +27,7 @@ export function cardSynthesisSurface(controller) {
   const batchBox = create('div', 'card-synthesis-batch'), batchMinus = create('button', 'card-synthesis-step', '−'), batchValue = create('span', 'card-synthesis-batch-value'), batchPlus = create('button', 'card-synthesis-step', '＋');
   const autofill = create('button', 'card-synthesis-autofill', '自動放入');
   batchMinus.type = batchPlus.type = autofill.type = 'button'; batchMinus.setAttribute('aria-label', '減少合成次數'); batchPlus.setAttribute('aria-label', '增加合成次數');
-  const most = create('button', 'card-synthesis-most', '最多'); most.type = 'button'; most.setAttribute('aria-label', '以可用卡片與 Zeny 設定最多次數並放入');
+  const most = create('button', 'card-synthesis-most', '最多'); most.type = 'button'; most.setAttribute('aria-label', '以可用卡片設定最多次數並放入');
   batchBox.append(create('span', 'card-synthesis-label', '次數'), batchMinus, batchValue, batchPlus);
   const fillBox = create('div', 'card-synthesis-fill'); fillBox.append(most, autofill);
   const rowA = create('div', 'card-synthesis-foot-row'); rowA.append(batchBox, fillBox);
@@ -53,12 +45,14 @@ export function cardSynthesisSurface(controller) {
   const film = cardAlchemistStage(scene);
   const stopParticles = mountReelParticles(scene);
   let poolName = controller.pending?.pool || 'NORMAL', chosen = new Map(), active = true, batch = 1, reveal = null, revealed = null, loading = null;
-  let identity = null;
+  let identity = null, materialGeneration = controller.snapshot?.inventoryGeneration;
+  const inventoryChanged = event => { if (active) controller.applyInventory(event.detail); };
+  window.addEventListener?.('inventory-state', inventoryChanged);
   const validIdentity = snapshot => snapshot?.consistent === true && snapshot.expiresInMs > 0 &&
     Number.isSafeInteger(snapshot.charId) && snapshot.charId > 0 && Number.isSafeInteger(snapshot.accountId) && snapshot.accountId > 0;
   const currentCharacter = () => Boolean(identity) && controller.snapshot?.charId === identity.charId && controller.snapshot?.accountId === identity.accountId;
   const pool = () => controller.snapshot?.pools?.find(p => p.name === poolName);
-  const locked = () => !active || !currentCharacter() || controller.busy || controller.checking || Boolean(controller.pending) || Boolean(reveal);
+  const locked = () => !active || !currentCharacter() || controller.busy || controller.checking || controller.inventoryBlocked || Boolean(controller.pending) || Boolean(reveal);
   const maxBatch = () => pool()?.batch ? MAX_BATCH_GROUPS : 1;
   const total = () => [...chosen.values()].reduce((n, q) => n + q, 0);
   const need = () => (pool()?.inputCount ?? 0) * batch;
@@ -114,7 +108,7 @@ export function cardSynthesisSurface(controller) {
     const consumed = create('ul', 'card-synthesis-consumed');
     for (const l of lines()) { const view = displayItem({itemId: l.itemId}); const li = create('li'); li.append(itemIcon(view), create('span', '', `${view.name} × ${l.quantity}`)); consumed.append(li); }
     const o = oddsOf(snapshot, p);
-    body.append(consumed, create('p', '', `費用 ${zeny(p.zenyCost * batch)}`),
+    body.append(consumed,
       create('p', 'card-synthesis-confirm-note', o.target ? `產出本池卡片，每張 ${pct(o.upgrade)} 機率升階為${o.target.label.replace('卡池', '卡片')}` : '產出本池卡片'));
     const warn = create('p', 'refine-option-warning'); warn.setAttribute('role', 'status');
     const actions = create('div', 'town-service-quantity-actions'), cancel = create('button', '', '返回'), ok = create('button', 'primary', '確定合成'); cancel.type = 'button'; ok.type = 'submit';
@@ -154,7 +148,7 @@ export function cardSynthesisSurface(controller) {
   most.addEventListener('click', () => {
     const p = pool(), snapshot = controller.snapshot; if (!p?.batch || locked()) return;
     const n = tier1BulkSelection(snapshot).groups;
-    if (n < 1) { notice.textContent = '可用卡片或 Zeny 不足一次合成'; paint(); return; }
+    if (n < 1) { notice.textContent = '可用卡片不足一次合成'; paint(); return; }
     batch = n; fill();
   });
   const setBatch = n => { if (locked()) return; batch = Math.max(1, Math.min(maxBatch(), n)); if (total() > need()) chosen = new Map(); paint(); };
@@ -185,15 +179,13 @@ export function cardSynthesisSurface(controller) {
       row.append(itemIcon(view), name, minus, amount, plus); return row;
     }));
     if (!own.length) list.append(create('span', 'town-service-empty', snapshot?.consistent ? '背包中沒有此卡池可用的卡片' : '等待卡片資料'));
-    const cost = p ? p.zenyCost * batch : 0, poor = p && snapshot && snapshot.zeny < cost;
-    counter.replaceChildren(create('span', '', p ? `已選 ${total()} / ${need()}${p.batch ? '' : '｜每次手動確認'}` : ''), create('span', poor ? 'card-synthesis-cost card-synthesis-poor' : 'card-synthesis-cost', p ? zeny(cost) : ''));
+    counter.replaceChildren(create('span', '', p ? `已選 ${total()} / ${need()}${p.batch ? '' : '｜每次手動確認'}` : ''));
     rowA.hidden = !p?.batch;
     batchValue.textContent = String(batch); batchMinus.disabled = busy || batch <= 1; batchPlus.disabled = busy || batch >= maxBatch(); autofill.disabled = most.disabled = busy || !p?.batch;
     const o = p && oddsOf(snapshot, p);
     upgradeLabel.textContent = p ? (o.target ? `升階 ${pct(o.upgrade)}` : '無升階') : '';
     submit.textContent = batch > 1 ? `合成 ×${batch}` : '合成';
-    submit.disabled = busy || !p || !snapshot?.available || total() !== need() || poor;
-    submit.title = poor ? 'Zeny 不足' : '';
+    submit.disabled = busy || !p || !snapshot?.available || total() !== need();
     notice.hidden = !notice.textContent;
   };
   scene.render = (state, snapshot, detail) => {
@@ -209,8 +201,10 @@ export function cardSynthesisSurface(controller) {
       closeLoading(); reveal?.close(); scene.querySelector('.town-service-quantity')?.remove(); chosen = new Map();
       scene.dataset.state = 'STALE_CHARACTER'; notice.textContent = '角色已切換，請重新開啟卡片合成。'; paint(); return;
     }
+    if (controller.inventoryBlocked && state !== 'REJECTED') chosen = new Map();
+    if (materialGeneration !== snapshot?.inventoryGeneration) { chosen = new Map(); materialGeneration = snapshot?.inventoryGeneration; }
     if (state === 'CONFIRMED' && detail) {
-      chosen = new Map(); notice.textContent = '伺服器已確認合成結果，背包與 Zeny 已核對。';
+      chosen = new Map(); notice.textContent = '伺服器已確認合成結果，背包已核對。';
       if (revealed !== detail.commandId) {
         revealed = detail.commandId;
         reveal = new CardSynthesisReveal({host: scene, catalog: catalogOf(snapshot), sourcePool: detail.pool,
@@ -218,27 +212,34 @@ export function cardSynthesisSurface(controller) {
         closeLoading();
         reveal.land(detail.results);
       }
-    } else if (state === 'REJECTED') { closeLoading(); notice.textContent = `合成未完成：${reasonText(detail)}；卡片與 Zeny 未變動。`; reveal?.fail(`${reasonText(detail)}；卡片與 Zeny 未變動。`); }
+    } else if (state === 'REJECTED') { chosen = new Map(); closeLoading(); notice.textContent = `合成未完成：${reasonText(detail)}。`; reveal?.fail(`${reasonText(detail)}。`); }
+    else if (state === 'CLOSED') { closeLoading(); notice.textContent = String(detail || ''); reveal?.fail(String(detail || '')); }
     else if (state === 'UNCERTAIN') { notice.textContent = '結果待確認，點此核對原合成。'; reveal?.uncertain('結果尚未核對完成，不會重新送出或重新抽取。', check); }
-    else if (state === 'VALIDATING') { showLoading(); notice.textContent = '正在核對卡片與 Zeny'; }
+    else if (state === 'CHECKING') notice.textContent = '結果確認中';
+    else if (state === 'VALIDATING') { showLoading(); notice.textContent = '正在核對卡片'; }
     else if (['SUBMITTING', 'WAITING_CONFIRMATION', 'RECONCILING'].includes(state)) notice.textContent = '等待伺服器確認與資料核對';
+    else if (controller.inventoryBlocked) notice.textContent = '背包資料已變動，請點此核對材料。';
     else if (snapshot && !snapshot.available) notice.textContent = '請先前往卡片合成服務。';
+    else notice.textContent = '';
+    if (controller.inventoryOverflow) notice.textContent = '待核對角色資料已達上限，請重新整理頁面後核對材料。';
+    else if (controller.inventoryBlocked && ['REJECTED', 'CLOSED', 'CONFIRMED'].includes(state)) notice.textContent += ' 背包資料待確認，請點此核對材料。';
     paintLoading(state); paint();
   };
-  const check = () => { if (controller.pending) void controller.checkResult(); };
+  const check = () => { if (controller.pending) void controller.checkResult(); else void controller.checkInventory().catch(() => { if (active) { notice.textContent = '背包核對失敗，請再點此核對。'; paint(); } }); };
   notice.addEventListener('click', check); notice.addEventListener('keydown', e => { if (e.key === 'Enter') check(); });
   submit.addEventListener('click', () => { if (!submit.disabled) confirmDialog(); });
-  scene.dispose = () => { active = false; closeLoading(); reveal?.close(); stopParticles(); film.dispose(); };
+  scene.dispose = () => { active = false; window.removeEventListener?.('inventory-state', inventoryChanged); closeLoading(); reveal?.close(); stopParticles(); film.dispose(); };
   scene.render(controller.state, controller.snapshot, controller.detail); return scene;
 }
 export function mountCardSynthesis() {
   let scene;
   const controller = new CardSynthesisController({update: (state, snapshot, detail) => { if (scene?.isConnected) scene.render(state, snapshot, detail); }});
-  registerServiceEntry('CARD_SYNTHESIS', {preview:true,close: closeSurface, mount: ({host, snapshot, isCurrent,pending=false}) => {
+  registerServiceEntry('CARD_SYNTHESIS', {preview:true,close: () => {controller.detach();closeSurface();scene=null;}, mount: ({host, snapshot, isCurrent,pending=false}) => {
     if (!isCurrent()) return;
     controller.snapshot = snapshot; scene = cardSynthesisSurface(controller); openSurface(scene, host);
     const activate=fresh=>{controller.snapshot=fresh;scene.render(controller.state,fresh,controller.detail);
-      void controller.resume().catch(e => controller.emit('UNCERTAIN', e.message));};
+      const generation=controller.generation;
+      void controller.resume().catch(e => {if(generation===controller.generation&&isCurrent())controller.emit('UNCERTAIN', e.message);});};
     if(pending)return activate;activate(snapshot);
   }});
 }

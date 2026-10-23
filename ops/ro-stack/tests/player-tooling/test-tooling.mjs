@@ -8,7 +8,7 @@ import { readNativeReference, fixtureCommands } from './lib/native-reference.mjs
 import { createAccountLeases, FilePool, MemoryPool, memoryFixtureAdapter, activeTestLease } from './lib/account-pool.mjs';
 import { productionWriteGate, sqlFixtureAdapter, assertDatabaseTarget } from './lib/sql-fixture.mjs';
 import { latencyReport, latencyTrend, plainSummary } from './lib/latency.mjs';
-import { commonActionDefinitions } from './lib/common-actions.mjs';
+import { commonActionDefinitions, classicCommandDeclarations } from './lib/common-actions.mjs';
 import { serviceActionDefinitions } from './lib/service-actions.mjs';
 import { priorityGate } from './lib/priority-gate.mjs';
 
@@ -41,11 +41,17 @@ export function defaultProtocolDefinitions(inventory) {
   const stateDeclarations = ['normalizeGameEntryState', 'applyGameEntryLeanState', 'mergeDashboardState',
     'mergeProjectedDerived', 'mergePartialCharacter', 'stateDomainIsFresh', 'mergeDomainRevisions',
     'reportInvalidCharacterStatPayload', 'finiteNumber', 'characterBaseStatKeys', 'liveFieldsByStateDomain',
-    'stateDomainForLiveField', 'characterCommandMeta', 'pushedValueOmitted', 'withoutOmittedFields'];
+    'stateDomainForLiveField', 'characterCommandMeta', 'pushedValueOmitted', 'withoutOmittedFields',
+    'renderAfkStatus', 'setAfkStatus', 'afkStatusLabel', 'afkStatusSupplyPhases', 'afkStatusSupplyStages',
+    'afkStatusLabels', 'writeAfkStatus', 'afkLabelHold'];
+  const requireDashboard = process.getBuiltinModule('node:module').createRequire(import.meta.url);
+  requireDashboard('../../dashboard/state-delta.js');
+  requireDashboard('../../dashboard/state-delta-view.js');
   const stateBindings = () => ({ lastState: { character: { charId: 1 }, derived: { domainRevisions: { inventory: 10 } } },
+    StateDelta: globalThis.StateDelta, stateDeltaClient: null, document: { title: '' },
     sessionStartedAt: 0, sessionEndedAt: null, currentRunning: false,
     lastInvalidCharacterStatSignature: '',
-    noops: ['renderMinimap', 'setCharacterHeader', 'setMusicContext', 'setAfkStatus', 'afkStatusLabel', 'taskInProgress',
+    noops: ['renderMinimap', 'setCharacterHeader', 'setMusicContext', 'taskInProgress',
       'syncAutomationControls', 'setServices'], fixedReturns: { 'crypto.randomUUID': id },
     selectors: { '#status': {}, '#start': {}, '#stop': {}, '#automationNotice': {}, '#game': { dataset: {} } } });
   const stateAfter = extra => ({ account: { accountId: 1 }, character: { charId: 1, str: 2, agi: 1, vit: 1, int: 1, dex: 1, luk: 1, statusPoint: 0 },
@@ -67,17 +73,20 @@ export function defaultProtocolDefinitions(inventory) {
     if (action.kind !== 'request') continue;
     if (action.endpoint === '/api/status-point') {
       const payload = { commandId: id, characterId: 1, stat: 'str', expectedRevision: 10 };
-      const definition = mutation(action, '能力加點訊號及狀態投影', payload, { payload, latencyTrace: null });
+      // W2-B: sendStatIntent builds the body from the queued intent and the authoritative stat revision, and passes the command scope.
+      const definition = mutation(action, '能力加點訊號及狀態投影', payload, { intent: { commandId: id, characterId: 1, stat: 'str' },
+        statAuthoritativeState: { hasStatRevision: true, statRevision: 10 }, scope: {}, latencyTrace: null });
       definition.stateChecks.push({ expression: 'lastState.derived.str', equals: 2 }); definitions.push(definition);
     }
     if (action.endpoint === '/api/skill-point') {
-      const definition = mutation(action, '技能加點訊號及狀態投影', { skillId: 1, commandId: id, characterId: 1, expectedRevision: 10 }, { skillId: 1 });
+      const definition = mutation(action, '技能加點訊號及狀態投影', { skillId: 1, commandId: id, characterId: 1, expectedRevision: 10 },
+        { skillId: 1, meta: { characterId: 1, expectedRevision: 10 }, commandId: id, scope: {} });
       definition.stateChecks.push({ expression: 'lastState.derived.skills[0].level', equals: 2 }); definitions.push(definition);
     }
     if (action.endpoint === '/api/item-action') for (const operation of ['use', 'equip', 'unequip']) {
       const definition = mutation(action, `道具 ${operation} exact identity`, { action: operation, binId: 3,
         itemKey: 'fixture-item', inventoryIndex: 2, inventoryGeneration: 8, commandId: id, characterId: 1, expectedRevision: 10 },
-      { action: operation, trackedIdentity: { binId: 3, itemKey: 'fixture-item', inventoryIndex: 2 },
+      { action: operation, scope: {}, itemCommand: { commandId: id, characterId: 1, expectedRevision: 10 }, trackedIdentity: { binId: 3, itemKey: 'fixture-item', inventoryIndex: 2 },
         before: { inventoryGeneration: 8 }, identity: {}, experience: null },
       { inventory: [{ itemId: 501, inventoryIndex: 2, inventoryGeneration: 8,
         amount: operation === 'use' ? 1 : 2, equipped: operation === 'equip' }] });
@@ -85,9 +94,13 @@ export function defaultProtocolDefinitions(inventory) {
         { expression: 'lastState.inventory[0].amount', equals: operation === 'use' ? 1 : 2 });
       definitions.push(definition);
     }
-    if (action.endpoint === '/api/social' && action.argumentSource?.join('').includes("action: 'chat'"))
-      definitions.push(mutation(action, '聊天 command identity', { action: 'chat', channel: 'public', message: 'fixture', commandId: id },
-        { channel: 'public', message: 'fixture', commandId: id, definition: {} }));
+    if (action.endpoint === '/api/social' && action.argumentSource?.join('').includes("action: 'chat'")) {
+      const definition = mutation(action, '聊天 command identity', { action: 'chat', channel: 'public', message: 'fixture', commandId: id },
+        { channel: 'public', message: 'fixture', commandId: id, definition: {} });
+      definition.declarations = [...definition.declarations, ...classicCommandDeclarations];
+      definition.initialize = 'const scope = appCommandScope(Number(lastState.character.charId))';
+      definitions.push(definition);
+    }
   }
   return [...definitions, ...commonActionDefinitions(inventory, { mutation, stateBindings, stateDeclarations, stateAfter }),
     ...serviceActionDefinitions(inventory)];

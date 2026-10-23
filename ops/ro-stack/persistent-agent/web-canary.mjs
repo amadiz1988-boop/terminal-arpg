@@ -39,7 +39,7 @@ const serverAgentOwnershipStates = new Set([
 
 // Mirrors the authoritative persistent_agent_state_stop_farm CAS modes. This
 // read-only action gate is distinct from the Farm Statistics running flag.
-const stoppableAgentModes = new Set([
+export const stoppableAgentModes = new Set([
   'AUTO_FARM', 'NAVIGATING', 'ROUTE_FAILED', 'NPC_INTERACTION', 'NPC_FAILED',
   'SERVICE_INTERACTION', 'SERVICE_FAILED', 'AUTO_QUEST', 'QUEST_FAILED',
 ]);
@@ -90,17 +90,6 @@ function m1SupplyInProgress(row) {
   const pending = rules?._pendingFarmSwitch;
   return !rules?._farmContinuationCancelled && ['farm', 'death'].includes(pending?.kind) &&
     m1SupplyTripStages.has(pending?.stage);
-}
-
-// Dashboard-owned supply admission. A supply started from the Hub finishes in a
-// few Native revisions, so the Native-projected stages alone can be missed by
-// polling. While the Dashboard waits for the prepare_farm_switch / paid-resume
-// command it keeps supply visible until Native confirms arrival or rejects it.
-const dashboardSupplyWaitStages = new Set(['WAIT_PREPARED_FARM', 'WAIT_PAID_FARM_RESUME']);
-
-export function withDashboardSupplyPhase(view, relocationStage) {
-  if (!view?.fresh || view.supplyPhase || !dashboardSupplyWaitStages.has(relocationStage)) return view;
-  return { ...view, supplyPhase: 'SUPPLY' };
 }
 
 function parseTimestampMs(value) {
@@ -247,17 +236,16 @@ export function createControllerStatus({
   // an available non-resident snapshot is authoritative for this gate.
   const nonResidentSnapshot =
     liveStatus?.available === true && liveStatus.resident !== true;
+  // Display only (farm statistics). W3-HF2 (DECISIONS 2026-10-21「W3 熱修加做
+  // 第二段」): busy is judged by Native at the moment of the command, like the
+  // original server's MSI_BUSY; neither the statistics (a START without STOP
+  // from days ago) nor the Web's copy of agent_mode gate start or stop here.
   const farmActive =
     nonResidentSnapshot
       ? false
       : farmRunning === null
       ? Boolean(agentMode) && agentMode !== 'PERSISTENT_IDLE'
       : farmRunning === true;
-  // Native persistent_agent_state_start_farm accepts only PERSISTENT_IDLE.
-  // Farm statistics describe the farm session, not command eligibility: a
-  // navigation, service or quest mode cannot start a second farm even when
-  // farmRunning is false.
-  const farmStartIdle = agentMode === 'PERSISTENT_IDLE';
 
   const blockers = {};
   let claim = false;
@@ -274,22 +262,21 @@ export function createControllerStatus({
       blockers.claim = 'agent_already_enabled';
 
     startFarm =
-      commandOwner && !nonResidentSnapshot && agentEnabled && farmStartIdle && !farmActive && Boolean(farmTarget);
+      commandOwner && !nonResidentSnapshot && agentEnabled && Boolean(farmTarget);
     if (isServerAgent && ownershipState === 'QUARANTINED')
       blockers.startFarm = 'agent_quarantined';
     else if (isServerAgent && nonResidentSnapshot)
       blockers.startFarm = 'not_resident';
-    else if (isServerAgent && agentEnabled && (!farmStartIdle || farmActive))
-      blockers.startFarm = 'task_already_active';
     else if (isServerAgent && !farmTarget)
       blockers.startFarm = 'farm_target_unresolved';
 
-    stopFarm = commandOwner && !nonResidentSnapshot && agentEnabled && stoppableAgentModes.has(agentMode);
+    // Stop is idempotent ("make sure nothing farms"); Native confirms it or
+    // refuses it with its own reason (invalid_transition when nothing runs).
+    stopFarm = commandOwner && !nonResidentSnapshot && agentEnabled;
     if (isServerAgent && ownershipState === 'QUARANTINED')
       blockers.stopFarm = 'agent_quarantined';
     else if (isServerAgent && nonResidentSnapshot)
       blockers.stopFarm = 'not_resident';
-    else if (isServerAgent && !stoppableAgentModes.has(agentMode)) blockers.stopFarm = 'nothing_to_stop';
 
     release = isServerAgent;
     if (owner && !isServerAgent) blockers.release = 'agent_not_owner';

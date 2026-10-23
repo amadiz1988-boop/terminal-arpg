@@ -59,16 +59,20 @@
   async function load(force = false) {
     if (!force && state.version && Date.now() - state.checkedAt < refreshAfterMs) return state.version;
     if (loading) return loading;
-    loading = fetch('/api/ro-assets', {
-      cache: 'no-store',
-      headers: state.version ? { 'if-none-match': `"${state.version}"` } : {},
-    }).then(async (response) => {
+    loading = globalThis.CommandTracking.boundedAsset(async signal => {
+      const response = await fetch('/api/ro-assets', {
+        cache: 'default', signal,
+        headers: state.version ? { 'if-none-match': `"${state.version}"` } : {},
+      });
+      signal.throwIfAborted();
       if (response.status === 304) {
         state.checkedAt = Date.now();
         return state.version;
       }
       if (!response.ok) throw new Error('RO 原廠資產索引讀取失敗');
-      rebuild(await response.json());
+      const payload = await response.json();
+      signal.throwIfAborted();
+      rebuild(payload);
       return state.version;
     }).finally(() => { loading = null; });
     return loading;

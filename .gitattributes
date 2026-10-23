@@ -291,3 +291,13 @@ archive/G8L-236-production-payload/ops/ro-stack/dashboard/game-glass.css -text w
 archive/G8L-236-production-payload/ops/ro-stack/dashboard/rainbow-item-search.js -text whitespace=cr-at-eol
 archive/G8L-236-production-payload/public/ro/data/rainbow-item-drops.json -text whitespace=cr-at-eol
 archive/G8L-236-production-payload/public/ro/data/rainbow-item-drops.json.gz -text whitespace=cr-at-eol
+docs/g211/native-contract/* -text
+
+# Content-addressed classic script/CSS URLs must hash identical bytes on every checkout.
+ops/ro-stack/dashboard/*.js text eol=lf
+ops/ro-stack/dashboard/*.css text eol=lf
+ops/ro-stack/dashboard/index.html text eol=lf
+# Module maps use exact bytes, including nested entrypoints and their dependencies.
+ops/ro-stack/dashboard/**/*.mjs text eol=lf
+ops/ro-stack/dashboard/**/*.js text eol=lf
+ops/ro-stack/dashboard/**/*.html text eol=lf

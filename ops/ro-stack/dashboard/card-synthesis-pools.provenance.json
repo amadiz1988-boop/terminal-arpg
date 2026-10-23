@@ -1,9 +1,9 @@
 {
- "schema": "card-synthesis-pools-provenance/1",
- "nativeRepository": "https://github.com/amadiz1988-boop/ghost-island-rathena.git",
- "nativeBranch": "codex/g8l108-job-direct-integration-native",
- "nativeCommit": "57a505e5df6ea8ad85b2fc92c14cb066fd3533e9",
- "nativePath": "conf/card_synthesis_pools.json",
- "sha256": "90ef61e3f991e3dcb5865c54bcc5893801bc4b1dbd45b050683e677a347accf8",
- "generator": "tools/card-economy/card_economy.py export-pools"
+  "schema": "card-synthesis-pools-provenance/1",
+  "nativeRepository": "https://github.com/amadiz1988-boop/ghost-island-rathena.git",
+  "nativeBranch": "feat/G8L-211-cardsyn-free",
+  "nativeCommit": "5c8324207c386f0766ac361565f94615c443000c",
+  "nativePath": "conf/card_synthesis_pools.json",
+  "sha256": "a2c6d68c72eb45402939ab7579b6f8963638705a94d44a1ac1e93332355009a4",
+  "generator": "tools/card-economy/card_economy.py export-pools"
 }

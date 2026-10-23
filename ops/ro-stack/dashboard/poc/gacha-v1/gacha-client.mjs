@@ -2,6 +2,9 @@
 // HTTP 202 is queue acknowledgement; only Native final status is displayed.
 import { validItemIdentity, sameIdentity } from '../../kafra-contract.mjs';
 import {stateFetch} from '../../state-write.mjs';
+import { commandOutcome, isNotDelivered } from '../../command-outcome.mjs';
+import { readJson } from '../../http-read.mjs';
+import { requestCommandJson } from '../../command-post.mjs';
 
 // Final spec 2026-10-15 00:04 / 00:12 Taipei. These are presentation rules;
 // Native still validates eligibility, price, capacity and every value movement.
@@ -28,17 +31,26 @@ export function previewGachaWeek(now = Date.now()) {
   return local.toISOString().slice(0, 10);
 }
 
-export function gachaRedeemChoices(snapshot, catalog) {
-  if (!snapshot?.consistent || catalog?.schema !== 'ghost-island-card-synthesis-pools/2') return [];
+function gachaCardTiers(catalog) {
+  if (catalog?.schema !== 'ghost-island-card-synthesis-pools/2') return null;
   const tiers = new Map();
   for (const [tier, count] of Object.entries(GACHA_POLICY.confirmedCounts)) {
     const cards = catalog.pools?.[tier]?.cards;
-    if (!Array.isArray(cards) || cards.length !== count) return [];
+    if (!Array.isArray(cards) || cards.length !== count) return null;
     for (const id of cards) {
-      if (!Number.isSafeInteger(id) || id <= 0 || tiers.has(id)) return [];
+      if (!Number.isSafeInteger(id) || id <= 0 || tiers.has(id)) return null;
       tiers.set(id, tier);
     }
   }
+  return tiers;
+}
+export function gachaRedeemRate(catalog, itemId) {
+  const tier = gachaCardTiers(catalog)?.get(itemId);
+  return tier ? GACHA_POLICY.rates[tier] : null;
+}
+export function gachaRedeemChoices(snapshot, catalog) {
+  const tiers = snapshot?.consistent ? gachaCardTiers(catalog) : null;
+  if (!tiers) return [];
   return GACHA_POLICY.sources.flatMap(source => (snapshot[source === 'inventory' ? 'inventory' : 'storage'] || [])
     .filter(row => tiers.has(row.itemId) && validItemIdentity(row.itemIdentity) && row.itemIdentity.itemId === row.itemId &&
       row.itemIdentity.equip === 0 && row.itemIdentity.bound === 0 && row.itemIdentity.expireTime === 0 &&
@@ -118,20 +130,14 @@ export function gachaDrawReadback(r, before, snapshot) {
   for (const v of r.rewards) rewards.set(v.itemId, (rewards.get(v.itemId) || 0) + v.amount);
   return added.size === rewards.size && [...rewards].every(([id, amount]) => added.get(id) === amount);
 }
-export function createGachaClient({ request = stateFetch, storage = sessionStorage, newId = () => crypto.randomUUID() } = {}) {
+export function createGachaClient({ request = stateFetch, storage = sessionStorage, newId = () => crypto.randomUUID(), redeemRate = () => null } = {}) {
   const key = 'ghost-island.gacha.pending.v1';
   const read = () => { try { return JSON.parse(storage.getItem(key) || 'null'); } catch { return null; } };
   let pending = read();
-  async function json(url, options) {
-    const response = await request(url, { credentials: 'same-origin', cache: 'no-store', ...options });
-    const value = await response.json();
-    if (!response.ok) throw Object.assign(new Error(value.error || 'GACHA_UNAVAILABLE'), { status: response.status });
-    return value;
-  }
   const keep = (value) => { pending = value; storage.setItem(key, JSON.stringify(value)); };
   return {
     get pending() { return pending; },
-    async submit(operation, entry, payload) {
+    async submit(operation, entry, payload, options = {}) {
       if (pending?.uncertain) throw Error('GACHA_RESULT_UNKNOWN');
       if (pending && (pending.charId !== entry?.charId || pending.operation !== operation)) throw Error('GACHA_COMMAND_PENDING');
       if (pending && !stable(payload, Object.fromEntries(Object.entries(pending.body)
@@ -145,39 +151,46 @@ export function createGachaClient({ request = stateFetch, storage = sessionStora
         } });
       }
       // Retrying always sends the stored body, including its original revision.
-      return json('/api/gacha/' + pending.operation, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(pending.body) });
+      return requestCommandJson(request, '/api/gacha/' + pending.operation, { ...options, method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(pending.body) });
     },
-    async readback(charId) {
+    async readback(charId, options = {}) {
       if (!pending) return null;
       if (pending.charId !== charId) throw Error('GACHA_COMMAND_PENDING');
-      try { return await json('/api/gacha/commands/' + pending.body.commandId); }
-      catch (error) {
-        // Only an authoritative not-found unlocks an unacknowledged request.
-        // UNCERTAIN remains locked even if a later lookup cannot find its row.
-        if (error.status === 404 && error.message === 'command_not_found' && !pending.uncertain) {
-          storage.removeItem(key); pending = null;
-        }
-        throw error;
-      }
+      const intent = pending;
+      // A single not-found cannot prove that the original POST will never arrive.
+      return readJson(request, '/api/gacha/commands/' + intent.body.commandId, options);
     },
+    // G8L-211 W2-B (rule A1): only status + reasonCode classify; a draw intent's receipt says outcome UNCERTAIN while it is
+    // still GACHA_EXECUTING (PROGRESS), which is not an unknown result.
     isUncertain(command) {
-      const r = command?.receipt;
-      const uncertain = !!pending && command?.status === 'ACCEPTED' && r?.status === 'ACCEPTED' && r.outcome === 'UNCERTAIN' &&
-        command.commandId === pending.body.commandId && r.commandId === command.commandId;
+      const uncertain = !!pending && commandOutcome(command) === 'UNCERTAIN' && command.commandId === pending.body.commandId;
       if (uncertain) keep({ ...pending, uncertain: true });
       return uncertain;
     },
-    settle(command, accountId, snapshot = null) {
+    // UNKNOWN_CLOSED (指令結果推送合約 v0.4 §1.1): the original command is closed with an unknown result; nothing is resent
+    // and the page reads the current balance. The pending id is released so the player can act again.
+    closeUnknown(command) {
+      if (!pending || command?.commandId !== pending.body.commandId || commandOutcome(command) !== 'UNKNOWN_CLOSED') return false;
+      storage.removeItem(key); pending = null; return true;
+    },
+    expirePending() { if (pending) keep({ ...pending, expired: true }); },
+    settle(command, accountId, snapshot = null, {terminalOnly = false} = {}) {
+      if (pending && isNotDelivered(command, {commandId: pending.body.commandId, charId: pending.charId})) {
+        storage.removeItem(key); pending = null; return true;
+      }
       const r = command?.receipt;
       if (!pending || command.commandId !== pending.body.commandId || command.charId !== pending.charId ||
           command.expectedRevision !== pending.body.expectedRevision || r?.commandId !== command.commandId ||
           r.charId !== command.charId || r.accountId !== accountId || r.resultingRevision !== command.resultingRevision ||
           r.operation !== 'GACHA_' + pending.operation.toUpperCase() || !stable(r.request, Object.fromEntries(
             Object.entries(pending.body).filter(([k]) => !['commandId', 'expectedRevision'].includes(k))))) return false;
-      const cancelledDraw = pending.operation === 'draw' && r.reason === 'GACHA_CHAR_TIMEOUT' && r.requestId === command.commandId &&
-        r.currencyBefore === null && r.currencyAfter === null && r.inventoryGenerationAfter === null &&
-        Array.isArray(r.prices) && r.prices.length === 0 && Array.isArray(r.rewards) && r.rewards.length === 0;
-      if (pending.uncertain && command.status === 'REJECTED' && !cancelledDraw) return false;
+      // UNCERTAIN ranks below either terminal outcome, including a valid refusal.
+      // Timeout cancellation still has an exact zero-effect receipt shape; removing
+      // the old uncertainty guard must not weaken that validation.
+      if (pending.operation === 'draw' && r.reason === 'GACHA_CHAR_TIMEOUT' &&
+          (r.requestId !== command.commandId || r.currencyBefore !== null || r.currencyAfter !== null ||
+           r.inventoryGenerationAfter !== null || !Array.isArray(r.prices) || r.prices.length !== 0 ||
+           !Array.isArray(r.rewards) || r.rewards.length !== 0)) return false;
       // REJECTED and CONFIRMED are terminal. ACCEPTED/UNCERTAIN stays pending (see isUncertain);
       // never retry or refund it from the browser.
       const x = r.redeem, body = pending.body;
@@ -185,15 +198,94 @@ export function createGachaClient({ request = stateFetch, storage = sessionStora
         x.sourceIndex === body[body.source === 'storage' ? 'storageIndex' : 'inventoryIndex'] &&
         stable(x.itemIdentity, body.itemIdentity) && x.inventoryGenerationBefore === body.inventoryGeneration &&
         (body.source !== 'storage' || x.storageGenerationBefore === body.storageGeneration);
+      // Late settlement closes only the original intent from its validated Native receipt.
+      // It does not synthesize a wallet/inventory projection or require an obsolete exact snapshot.
+      const redeemReceipt = r.outcome === 'CONFIRMED' && r.reason === 'OK' && r.mutated === true && exactSource &&
+        uint(body.amount, 1) && body.amount <= GACHA_POLICY.maxCards && validItemIdentity(body.itemIdentity) &&
+        body.itemIdentity.itemId === body.itemId && uint(r.currencyBefore) && uint(r.currencyAfter) &&
+        uint(r.currencyDelta, 1) && r.currencyAfter - r.currencyBefore === r.currencyDelta &&
+        redeemRate(body.itemId) * body.amount === r.currencyDelta &&
+        uint(x.sourceAmountBefore, body.amount) && x.sourceAmountAfter === x.sourceAmountBefore - body.amount &&
+        uint(r.inventoryGenerationAfter, 1) && r.inventoryGenerationAfter !== body.inventoryGeneration &&
+        (body.source === 'storage' ? uint(x.storageGenerationAfter, 1) && x.storageGenerationAfter === body.storageGeneration + 1
+          : x.storageGenerationBefore === null && x.storageGenerationAfter === null) &&
+        Array.isArray(r.picklog) && r.picklog.length === 2 && r.picklog[0]?.itemId === body.itemId &&
+        r.picklog[0].amount === -body.amount && r.picklog[0].type === 'N' &&
+        r.picklog[1]?.itemId === GACHA_POLICY.currencyItemId && r.picklog[1].amount === r.currencyDelta && r.picklog[1].type === 'N';
       const ok = command.status === 'REJECTED'
         ? r.status === 'REJECTED' && r.outcome === 'REJECTED' && r.mutated === false && r.currencyDelta === 0
         : command.status === 'CONFIRMED' && r.status === 'CONFIRMED' && (pending.operation === 'draw'
-          ? gachaDrawReadback(r, pending.inventoryBefore, snapshot)
-          : r.outcome === 'CONFIRMED' && r.mutated === true && r.currencyDelta > 0 && exactSource && gachaRedeemReadback(r, snapshot));
+          ? terminalOnly ? validGachaDrawReceipt(r) : gachaDrawReadback(r, pending.inventoryBefore, snapshot)
+          : terminalOnly ? redeemReceipt : r.outcome === 'CONFIRMED' && r.mutated === true && r.currencyDelta > 0 && exactSource && gachaRedeemReadback(r, snapshot));
       const reasonMatches = command.status === 'CONFIRMED' && r.reason === 'OK'
         ? command.reasonCode === null || command.reasonCode === 'OK' : command.reasonCode === r.reason;
-      if (!ok || r.schema !== 'g8l125-gacha-receipt/1' || !reasonMatches || !command.confirmedAt) return false;
+      if (!ok || r.schema !== 'g8l125-gacha-receipt/1' || !reasonMatches || !command.confirmedAt ||
+          terminalOnly && (r.requestId !== command.commandId || !uint(r.accountId, 1) || !uint(r.charId, 1) || !uint(r.resultingRevision) ||
+            r.currencyItemId !== GACHA_POLICY.currencyItemId || !Array.isArray(r.prices) || !Array.isArray(r.rewards) ||
+            (pending.operation !== 'draw' || command.status === 'REJECTED') && (r.prices.length !== 0 || r.rewards.length !== 0))) return false;
       storage.removeItem(key); pending = null; return true;
+    },
+  };
+}
+
+// G8L-211 W2 fix3 (整合預演 r2 §1): the gacha page's World Tree gate follows this page's own push (SUB full, map delta,
+// position). The /api/gacha entry (read once on load, or after the player's own action) carries the Native quote; whether the
+// character is on the World Tree is the pushed map once one arrived, so a pushed arrival opens the page at once. When the entry
+// in hand was read off the World Tree (it has no quote), that arrival triggers one entry read: no timer, no retry, no repeat.
+export const GACHA_HUB_MAP = 'g8l_hub';
+
+export function createGachaHub({ read, changed = () => {} }) {
+  let pushedMap = null, entry = null, arrival = 0, readFor = 0, recovery = null, inflight = null, again = false;
+  // null: nothing known yet (the load read is still on its way).
+  const onHub = () => pushedMap !== null ? pushedMap === GACHA_HUB_MAP : entry ? entry.onHub === true : null;
+  const readEntry = (fresh = false) => {
+    if (inflight) return inflight;
+    const generation = arrival;
+    recovery = 'reading';
+    inflight = Promise.resolve().then(() => read({ fresh })).then(() => {
+      if (generation === arrival && onHub() === true) recovery = entry?.onHub === true ? null : 'error';
+    }, () => { if (generation === arrival && onHub() === true) recovery = 'error'; }).finally(() => {
+      // A later arrival may have shared this old read. Do not retry it automatically,
+      // but always give that unserved arrival an explicit manual recovery exit.
+      if (generation !== arrival && onHub() === true && entry?.onHub !== true) recovery = 'error';
+      inflight = null; changed();
+      // Hints that came in while this read was on its way may postdate it: they share exactly one follow-up read (no timer).
+      if (again) { again = false; if (onHub() === true) void readEntry(true); }
+    });
+    changed();
+    return inflight;
+  };
+  const sync = () => {
+    if (onHub() !== true || !entry || entry.onHub === true || readFor === arrival) return;
+    readFor = arrival;
+    void readEntry();
+  };
+  return {
+    onHub,
+    entry: () => entry,
+    recovery: () => onHub() !== false ? recovery : null,
+    // Initial/tab entry reads share the same manual error exit as the arrival read.
+    readFailed() { recovery = 'error'; changed(); },
+    // P-GACHA-PUSH: Native says a newer gacha snapshot was written (service/GACHA hint, or this page's push had to re-enter). One
+    // entry read while the page is on the World Tree; off the World Tree the arrival read covers it. Hints during a read share one
+    // follow-up read. Nothing is scheduled by time and a failed read is not retried (manual button).
+    hinted() {
+      if (onHub() !== true) return;
+      if (inflight) { again = true; return; }
+      void readEntry(true);
+    },
+    // One read per deliberate click, never an automatic retry; concurrent clicks share the in-flight request.
+    retryEntry: () => recovery === 'error' && onHub() !== false ? readEntry() : inflight ?? Promise.resolve(),
+    // Every /api/gacha entry the page takes (its caller renders); a pushed map that flips the gate renders through changed.
+    adopt(next) { entry = next ?? null; if (entry?.onHub === true) recovery = null; sync(); },
+    pushed(map) {
+      if (typeof map !== 'string' || !map) return;
+      const was = onHub();
+      if (map === GACHA_HUB_MAP && pushedMap !== GACHA_HUB_MAP) arrival += 1;
+      pushedMap = map;
+      if (onHub() === false) recovery = null;
+      sync();
+      if (was !== onHub()) changed();
     },
   };
 }

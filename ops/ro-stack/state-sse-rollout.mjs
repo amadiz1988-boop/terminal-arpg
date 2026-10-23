@@ -22,7 +22,7 @@ export class StateSseRollout {
       const file = JSON.parse(await readFile(this.configPath, 'utf8'));
       const delta = file.delta !== false;
       value = {
-        enabled: file.enabled !== false, delta,
+        enabled: file.enabled !== false, delta, ...(file.commandSource !== undefined ? { commandSource: file.commandSource } : {}),
         safetyNetMs: Math.min(10_000, Math.max(5_000, Number(file.safetyNetMs) || 5_000)),
       };
     } catch (error) {

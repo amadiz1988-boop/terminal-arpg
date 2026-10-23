@@ -74,9 +74,25 @@ jobs:
           --test-skip-pattern="PowerShell stderr isolation"
           ops/ro-stack/tests/test-krm*.mjs
 
+      - name: Fetch origin/main for the P-GUARD pins (KNOWN_GAPS / rules / runtime only tighten)
+        if: steps.classify.outputs.mode != 'docs'
+        run: git fetch --no-tags --depth=1 origin +refs/heads/main:refs/remotes/origin/main
+
       - name: Active notify stream and state-polling guard (offline)
         if: steps.classify.outputs.mode != 'docs'
         run: npm run test:g211-notify
+
+      - name: Handler Native-wait guard (G8L-211 F136, offline)
+        if: steps.classify.outputs.mode != 'docs'
+        # No new place may wait for Native inside a request (connection rule 2). The allowlist is compared with the
+        # base commit (pull request: its base; push to main: the previous head): it may only shrink. The guard's own
+        # test and the run without a base are part of test:g211-notify above.
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          node --max-old-space-size=2048 scripts/check-no-handler-native-wait.mjs --base "$BASE_SHA"
+          node --max-old-space-size=2048 --test --test-concurrency=1 scripts/test-handler-native-wait-runtime.mjs scripts/test-handler-native-wait-release.mjs
 
       - name: Debug tool registry paths
         run: node scripts/check-debug-tool-evidence.mjs --registry-only --repository-paths-only
@@ -102,4 +118,5 @@ jobs:
           node --test scripts/test-g273-status-authority.mjs &&
           node scripts/test-hunt-live-weight-projection.mjs &&
           node scripts/test-hunt-live-weight-projection.mjs --ammo &&
-          node scripts/test-g108-direct-autofarm.mjs
+          node scripts/test-g108-direct-autofarm.mjs &&
+          node scripts/test-teleport-reason-messages.mjs

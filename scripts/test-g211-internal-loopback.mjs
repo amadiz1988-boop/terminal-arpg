@@ -53,11 +53,7 @@ test('the three internal endpoints answer 404 for tunnelled loopback requests an
 });
 
 test('every loopbackRequest call site stays on the shared function; no raw loopback socket check remains', () => {
-  // G8L-211: admin identity moved to admin-access-auth.mjs (same directLoopbackRequest) and the
-  // observatory gate reads that identity, so two direct call sites left dashboard.mjs. The
-  // developer registration exemption uses directLocalRequest (same check + localhost Host).
-  assert.equal((source.match(/[^\w]loopbackRequest\(request\)/g) ?? []).length, 5);
-  assert.match(source, /return directLocalRequest\(request\);/);
+  assert.equal((source.match(/[^\w]loopbackRequest\(request\)/g) ?? []).length, 8);
   assert.doesNotMatch(source, /remoteAddress[^\n]*127\.0\.0\.1/);
   assert.match(source, /function loopbackRequest\(request\) \{\n  return directLoopbackRequest\(request\);\n\}/);
 });

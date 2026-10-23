@@ -6,14 +6,17 @@ import { ATTACK_STYLES, BUFF_POTIONS, DEATH_GUARD_WINDOWS, HEAL_POTIONS, LIMITS,
 import { allocate, budgetBp, carriedBpFrom, fitToBudget, migrationSeed, potionWeightsBlock, purchasePlan, toBp, weightsFromConfig } from './supply-weight-alloc.mjs';
 import { createFetchAdapter, supplyFacts } from './supply-weight-api.mjs';
 import { syncWeightDom, weightSection } from './supply-weight-ui.mjs';
+import {readJson} from './http-read.mjs';
 
 const ITEM = (name) => '/ro/client/items/' + name + '.png';
 const SKILL = (handle) => '/ro/client/skills/' + handle + '.png';
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const B = 'ro-ui-primitive'; // Opts out of the generic glass button skin; hs-* supplies the look.
 let skillTreePromise;
-const loadSkillTree = () => (skillTreePromise ??= fetch('/ro/data/skill-trees.json', { cache: 'force-cache' })
-  .then((response) => (response.ok ? response.json() : null)).catch(() => null));
+// Standalone Hunt previews do not have the classic shell; the player page shares its catalog loader.
+const loadSkillTree = () => (skillTreePromise ??= (globalThis.CommandTracking?.readClassicAsset('/ro/data/skill-trees.json') ??
+  readJson(fetch, '/ro/data/skill-trees.json', {cache: 'default'})).catch(() => null));
+const mounts = new WeakMap();
 
 function itemIconPath(itemId) {
   const indexed = window.roAssetResolver?.resolveItemAsset?.({ itemId: Number(itemId) });
@@ -30,7 +33,15 @@ const ico = (src, sym) => src
 
 const POTION_TONES = { 501: 1, 502: 2, 503: 3, 504: 4 };
 
-function create(root, getContext, api = createFetchAdapter()) {
+function create(root, getContext, api = createFetchAdapter(), account = {}) {
+  const lifetime = new AbortController(), writer = globalThis.stateWriter, token = writer?.token();
+  const ctx = () => { try { return getContext?.() ?? {}; } catch { return {}; } };
+  const characterId = ctx().characterId;
+  let serial = 0, pendingSave = null;
+  const current = () => !lifetime.signal.aborted && root.isConnected !== false && !account.signal?.aborted &&
+    account.isCurrent?.() !== false && ctx().characterId === characterId && globalThis.stateWriter === writer &&
+    (!writer || writer.token() === token && writer.isCurrent?.() !== false);
+  const requestScope = () => { const at = serial; return {signal: lifetime.signal, isCurrent: () => current() && serial === at}; };
   const ui = { tab: 'combat', open: { combat: false, supply: false }, sheet: null };
   let config = null; let execution = null; let view = null; let saved = null; let facts = supplyFacts(null);
   let status = '正在讀取角色設定…'; let tone = ''; let busy = true; let tree = null;
@@ -39,14 +50,22 @@ function create(root, getContext, api = createFetchAdapter()) {
   const sheetHost = document.createElement('div');
   sheetHost.className = 'hunt-settings hs-sheet-host';
   document.body.append(sheetHost);
+  const dispose = () => {
+    if (lifetime.signal.aborted) return;
+    lifetime.abort();
+    account.signal?.removeEventListener('abort', dispose);
+    sheetHost.remove();
+  };
+  account.signal?.addEventListener('abort', dispose, {once: true});
+  window.addEventListener('pagehide', dispose, {once: true, signal: lifetime.signal});
 
-  const ctx = () => { try { return getContext?.() ?? {}; } catch { return {}; } };
   // Mirrors configCapability(): config-capabilities.mjs reaches node:fs through
   // attack-skill-profile.mjs and cannot load in the browser. The server re-checks.
-  const editable = () => execution?.capabilities?.['supply.enabled'] === 'SUPPORTED' &&
+  const editable = () => execution?.capabilities?.['supply.weightTriggerPercent'] === 'SUPPORTED' &&
     (execution?.applied === true || execution?.editable === true);
   // HUNT_SETTINGS_V3 Native safety is attested separately by the server.
   const safety = () => editable() && execution?.capabilities?.['combat.huntSafety'] === 'SUPPORTED';
+  const weightsEnabled = () => editable() && execution?.capabilities?.['supply.potionWeights'] === 'SUPPORTED';
   const get = (path) => path.split('.').reduce((node, key) => node?.[key], view);
   const set = (path, value) => { const keys = path.split('.'); const last = keys.pop(); keys.reduce((node, key) => node[key], view)[last] = value; };
   const jobSkills = () => {
@@ -176,18 +195,21 @@ function create(root, getContext, api = createFetchAdapter()) {
 
   function supplyPanel() {
     const s = view.supply; const ammo = ammoForClass(ctx().classId);
-    const buyRows = weightSection(weightState(), weightPotions(), { ico, esc });
+    const buyRows = weightsEnabled() ? weightSection(weightState(), weightPotions(), { ico, esc })
+      : [...HEAL_POTIONS, ...(safety() ? BUFF_POTIONS : [])].map((potion) => row({
+        icon: itemIconPath(potion.id), title: potion.name,
+        below: stepper('supply.buy.' + potion.id, LIMITS.buy, ' 瓶'),
+      })).join('');
     const extra = s.keepExtra.map((id) => '<button type="button" class="hs-chip ' + B + '" data-unkeep="' + id + '" aria-pressed="true">' +
       (itemIconPath(id) ? '<img src="' + esc(itemIconPath(id)) + '" alt="">' : '') + esc(inventoryName(id)) + ' ✕</button>').join('');
     const general = [
-      row({ sym: '⟳', title: '自動回世界樹補給', sub: '條件達成就補給，完成後回到掛機地圖', ctl: sw('supply.enabled') }),
       group('何時補給'),
       row({ icon: ITEM('Red_Potion'), title: '回復藥水少於', below: stepper('supply.potionBelow', LIMITS.potionBelow, ' 瓶'),
         sub: safety() ? '紅、橙、黃、白等所有回復藥水合計' : '有購買的回復藥水任一種低於此數量' }),
       row({ sym: '⚖', title: '負重達到', sub: '70% 以上 HP／SP 不會自然回復・90% 以上無法攻擊', below: slider('supply.weight', LIMITS.weight, '%') }),
-      group('補給清單 · 佔最大負重 %'),
+      group(weightsEnabled() ? '補給清單 · 佔最大負重 %' : '補給清單 · 瓶數'),
       buyRows,
-      '<p class="hs-note">每種藥水照設定的 % 購買，不會自動補滿。往右拉超過上限時其他項按比例縮減；藥水加身上物品必須低於回城負重，最多到回城負重減 1%。價格與 Zeny 以商店結算為準。</p>',
+      '<p class="hs-note">' + (weightsEnabled() ? '每種藥水照設定的 % 購買，不會自動補滿。往右拉超過上限時其他項按比例縮減；藥水加身上物品必須低於回城負重，最多到回城負重減 1%。價格與 Zeny 以商店結算為準。' : '依瓶數補給；百分比補給尚未啟用，不會自動換算。') + '</p>',
       safety() ? row({ sym: 'Z', title: 'Zeny 不足時', sub: '買不起補給品就停止掛機，留在世界樹待機', cls: 'is-locked', ctl: '待機' }) : '',
       group('固定持有 · 不需購買'),
       row({ icon: ITEM('Wing_Of_Fly'), title: '蒼蠅翅膀', sub: '伺服器配發・不消耗・0 重量', cls: 'is-locked', ctl: '持有 ✓' }),
@@ -211,7 +233,7 @@ function create(root, getContext, api = createFetchAdapter()) {
   function summary() {
     const c = view.combat; const s = view.supply;
     const parts = ['HP&lt;<b>' + c.potionHp + '%</b> 喝水'];
-    parts.push(s.enabled ? '藥水&lt;<b>' + s.potionBelow + '</b> 瓶或負重 <b>' + s.weight + '%</b> 回世界樹補給' : '<b>不自動補給</b>');
+    parts.push('藥水&lt;<b>' + s.potionBelow + '</b> 瓶或負重 <b>' + s.weight + '%</b> 回世界樹補給');
     return parts.join('・');
   }
 
@@ -246,6 +268,7 @@ function create(root, getContext, api = createFetchAdapter()) {
   }
 
   function render() {
+    if (!current()) return;
     if (!view) { root.innerHTML = '<div class="hunt-settings"><p class="hs-status ' + tone + '">' + esc(status) + '</p></div>'; return; }
     const dirty = changedSettingCount(saved, view);
     const locked = !editable();
@@ -266,18 +289,22 @@ function create(root, getContext, api = createFetchAdapter()) {
   }
 
   async function load() {
+    if (!current() || pendingSave) return;
+    serial++;
+    const scope = requestScope();
     busy = true; render();
     try {
-      const [payload, skillTree] = await Promise.all([api.getConfig(), loadSkillTree()]);
+      const [payload, skillTree] = await Promise.all([api.getConfig(scope), loadSkillTree()]);
+      if (!scope.isCurrent()) return;
       tree = skillTree;
       config = payload.config; execution = payload.execution; facts = supplyFacts(payload);
       view = withWeights(viewFromConfig(config), weightsFromConfig(config)); saved = clone(view);
-      const seed = migrationSeed(config, execution);
+      const seed = weightsEnabled() ? migrationSeed(config, execution) : null;
       if (seed?.weights) view = withWeights(view, seed.weights); // unsaved, so the panel is dirty until the player saves
       status = editable() ? '設定在下次開始掛機時生效' : '角色由伺服器代理控制時才能修改設定'; tone = editable() ? '' : 'is-warn';
       // Carried items heavier than at the last save: shrink proportionally so the total stays below the threshold.
       const fitted = fitToBudget(view.supplyWeights, weightState().budget);
-      if (JSON.stringify(fitted) !== JSON.stringify(view.supplyWeights)) {
+      if (weightsEnabled() && JSON.stringify(fitted) !== JSON.stringify(view.supplyWeights)) {
         view.supplyWeights = fitted; status = '身上物品目前較重，藥水百分比已按比例縮減，請確認後儲存'; tone = 'is-warn';
       } else if (seed?.weights) {
         status = seed.reduced ? '已由舊瓶數換算為百分比，總量超過上限已按比例縮減，請確認後儲存' : '已由舊瓶數換算為百分比，請確認後儲存'; tone = 'is-warn';
@@ -285,19 +312,28 @@ function create(root, getContext, api = createFetchAdapter()) {
         status = '舊瓶數暫時無法換算為百分比，請手動設定'; tone = 'is-warn';
       }
     } catch (error) {
-      status = '設定讀取失敗：' + error.message; tone = 'is-error';
+      if (!scope.isCurrent()) return;
+      status = '設定讀取失敗，請稍後再開啟'; tone = 'is-error';
     }
-    busy = false; render();
+    if (scope.isCurrent()) { busy = false; render(); }
   }
 
   async function save() {
+    if (!current() || busy || pendingSave || !config || !editable()) return;
+    serial++;
+    const scope = requestScope();
     const { config: next, notices } = applyViewToConfig(config, view, { huntSafety: safety() });
     // Legacy bottle-count settings stay as stored until the player sets a percentage.
-    const writeWeights = Boolean(config.supply?.potionWeights) || JSON.stringify(view.supplyWeights) !== JSON.stringify(saved.supplyWeights);
+    const writeWeights = weightsEnabled() && (Boolean(config.supply?.potionWeights) || JSON.stringify(view.supplyWeights) !== JSON.stringify(saved.supplyWeights));
     if (writeWeights) next.supply.potionWeights = potionWeightsBlock(view.supplyWeights);
+    pendingSave = {config: next, expectedRevision: config.revision};
     busy = true; status = '正在儲存…'; tone = ''; render();
     try {
-      const body = await api.putConfig({ config: next, expectedRevision: config.revision });
+      const body = await api.putConfig(pendingSave, scope);
+      if (!scope.isCurrent()) return;
+      if (!body?.config || body.accepted === true || body.status === 'PENDING')
+        throw new Error('CONFIG_RESULT_UNKNOWN');
+      pendingSave = null;
       config = body.config; execution = body.execution ?? execution;
       view = withWeights(viewFromConfig(config), weightsFromConfig(config)); saved = clone(view);
       // Only execution.applied === true is a Native confirmation.
@@ -305,44 +341,54 @@ function create(root, getContext, api = createFetchAdapter()) {
       if (notices.includes('NO_ATTACK_SKILL_FALLBACK_MELEE')) status += '；沒有啟用的攻擊技能，已改為只用普攻';
       tone = 'is-ok';
     } catch (error) {
-      status = '設定未儲存：' + error.message; tone = 'is-error';
+      if (!scope.isCurrent()) return;
+      const unknown = !error.status || error.status >= 500;
+      if (!unknown) pendingSave = null;
+      status = unknown ? '設定結果未定，請勿重複送出' : '設定未儲存：' + error.message; tone = unknown ? 'is-warn' : 'is-error';
       // 409 revision conflict: rebase onto the server's current config, keep the player's edits for another save.
       if (error.conflict) {
         try {
-          config = Number.isSafeInteger(error.body?.config?.revision) ? error.body.config : (await api.getConfig()).config;
+          const latest = Number.isSafeInteger(error.body?.config?.revision) ? error.body.config : (await api.getConfig(scope)).config;
+          if (!scope.isCurrent()) return;
+          config = latest;
           saved = withWeights(viewFromConfig(config), weightsFromConfig(config)); tone = 'is-warn';
         } catch { /* keep the error status */ }
       }
     }
-    busy = false; render();
+    if (scope.isCurrent()) { busy = Boolean(pendingSave); render(); }
   }
 
   root.addEventListener('input', (event) => {
+    if (!current()) return;
     const target = event.target;
     if (target.type !== 'range' || !view) return;
     if (target.dataset.sw) {
+      if (!weightsEnabled()) return;
       // G8L-222 (22:08): step from the current weights so other sliders only stay or shrink within a gesture.
       view.supplyWeights = allocate(view.supplyWeights, target.dataset.sw, toBp(target.value), weightState().budget);
       syncWeightDom(root, weightState()); return;
     }
     const value = Number(target.value); set(target.dataset.k, value);
-    if (target.dataset.k === 'supply.weight') {
+    if (target.dataset.k === 'supply.weight' && weightsEnabled()) {
       view.supplyWeights = fitToBudget(view.supplyWeights, weightState().budget);
       syncWeightDom(root, weightState());
     }
     paintRange(target);
     target.nextElementSibling.textContent = value + target.dataset.unit;
-  });
+  }, {signal: lifetime.signal});
   root.addEventListener('change', (event) => {
+    if (!current()) return;
     const target = event.target;
     if (target.type === 'range') { render(); return; }
     if (target.dataset.swn && view) {
+      if (!weightsEnabled()) return;
       view.supplyWeights = allocate(view.supplyWeights, target.dataset.swn, toBp(target.value), weightState().budget); render(); return;
     }
     if (target.type === 'checkbox' && target.dataset.k) { set(target.dataset.k, target.checked); render(); }
-  });
-  root.addEventListener('toggle', (event) => { const node = event.target; if (node.dataset?.adv) ui.open[node.dataset.adv] = node.open; }, true);
+  }, {signal: lifetime.signal});
+  root.addEventListener('toggle', (event) => { const node = event.target; if (current() && node.dataset?.adv) ui.open[node.dataset.adv] = node.open; }, {capture: true, signal: lifetime.signal});
   const onClick = (event) => {
+    if (!current()) return;
     if (event.target.matches?.('[data-sheet-backdrop]')) { ui.sheet = null; render(); return; }
     const button = event.target.closest('button'); if (!button || !view || button.disabled) return;
     const d = button.dataset;
@@ -361,23 +407,27 @@ function create(root, getContext, api = createFetchAdapter()) {
     else return;
     render();
   };
-  root.addEventListener('click', onClick);
+  root.addEventListener('click', onClick, {signal: lifetime.signal});
   // CSP forbids inline handlers; image errors do not bubble, so listen in capture.
   const onIconError = (event) => {
+    if (!current()) return;
     const img = event.target;
     if (!(img instanceof HTMLImageElement) || !img.hasAttribute('data-hs-ico')) return;
     img.parentNode?.classList.add('is-empty');
     img.remove();
   };
-  root.addEventListener('error', onIconError, true);
-  sheetHost.addEventListener('error', onIconError, true);
-  sheetHost.addEventListener('click', onClick);
-  return { load };
+  root.addEventListener('error', onIconError, {capture: true, signal: lifetime.signal});
+  sheetHost.addEventListener('error', onIconError, {capture: true, signal: lifetime.signal});
+  sheetHost.addEventListener('click', onClick, {signal: lifetime.signal});
+  if (account.signal?.aborted) dispose();
+  return { load, dispose };
 }
 
 async function mount(root, options = {}) {
-  if (!root) return;
-  const instance = create(root, options.getContext, options.adapter);
+  if (!root || options.scope?.isCurrent?.() === false) return;
+  mounts.get(root)?.dispose();
+  const instance = create(root, options.getContext, options.adapter, options.scope);
+  mounts.set(root, instance);
   root.dataset.huntSettingsMounted = 'true';
   await instance.load();
 }

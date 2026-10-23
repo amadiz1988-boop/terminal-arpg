@@ -2,7 +2,7 @@
 // No server, DB, timers, credentials or Native mutation. Native farming stays server-owned.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { runInNewContext } from 'node:vm';
+import {runClassicAppInContext} from './lib/classic-app-fixture.mjs';
 
 const source = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
 function between(start, end) {
@@ -10,8 +10,9 @@ function between(start, end) {
   assert.ok(i >= 0 && j > i, `source block missing: ${start}`);
   return source.slice(i, j);
 }
-const entry = between('async function enter(', '\nconst persistentLifeState');
-const game = between('async function enterGame(', '\nasync function act(');
+const entry = between('// The light follows the health check result', '\nconst persistentLifeState');
+const game = between('function entryErrorMessage(', '\nasync function act(');
+const entryLimits = between('const LOGIN_DOWN_MESSAGE', '\nlet classicAuthEpoch');
 const submit = between("$('#characterForm').onsubmit =", '\n// Character select states');
 const validate = between('function validateCharacterCreate(', "\n$('#characterForm').addEventListener");
 const character = { charId: 7, name: 'NewHero', classId: 0, baseLevel: 1, jobLevel: 1,
@@ -70,7 +71,7 @@ function harness({ session = validSession(), postError, sessionError, leanError,
     ObservationInterest: { COMBAT_PAGE: 'COMBAT_PAGE' },
     clearInterval: noop, clearTimeout: noop,
     characterNameLetters: /^[\w\u4e00-\u9fff]{2,24}$/u, characterNameMaxBytes: 23,
-    characterCreatePending: false, authenticated: false, accountCredentials: {},
+    characterCreatePending: false, authenticated: false, disconnectedReturn: false, accountCredentials: {},
     characterAutonomyEligible: false, characterReleaseUsed: false, currentCreateSex: 'M',
     gameEntryBootstrap: { character: { charId: 999 } }, // stale prior bootstrap must not bypass gates
     releaseReauthVerified: false, releaseReauthPendingKey: 'release', jobNames: {},
@@ -84,12 +85,13 @@ function harness({ session = validSession(), postError, sessionError, leanError,
     'setAuthLoading', 'setMusicContext', 'syncAudioControls', 'renderCharacterSelectionSummary',
     'openCharacterRelease', 'scheduleGameplayModuleWarmup', 'resetNativeLog',
     'resetCompletedQuestSection', 'activateDeferredGameImages', 'applyChatReadiness',
-    'selectChatChannel', 'selectChatSendChannel', 'refreshPersistentLife', 'closeCombatStream',
-    'restartStatePolling', 'pollSocial', 'restartCombatDelivery', 'scheduleWorldMapWarmup']) context[name] = noop;
+    'selectChatChannel', 'selectChatSendChannel', 'refreshCharacterResetInfo', 'closeCombatStream',
+    'restartStatePolling', 'loadSocialOnce', 'restartCombatDelivery', 'scheduleWorldMapWarmup']) context[name] = noop;
+  context.refreshCharacterResetInfo = async () => {};
   context.clearCharacterCreateDraft = () => { visible.push('draft-cleared'); };
   context.console = { ...console, error: (...args) => errors.push(args) };
-  const entrypoints = runInNewContext(`${validate}\n${entry}\n${game}\n${submit}\n({ enter, submit: $('#characterForm').onsubmit });`,
-    context, { timeout: 1000 });
+  const entrypoints = runClassicAppInContext(`${entryLimits}\n${validate}\n${entry}\n${game}\n${submit}\n({ enter, submit: $('#characterForm').onsubmit });`,
+    context, source, { timeout: 1000 });
   return { $, calls, visible, errors, context, ...entrypoints,
     create: () => entrypoints.submit({ preventDefault() {} }) };
 }
@@ -106,7 +108,7 @@ async function test(name, run) {
 
 await test('creation enters the real game path once after authoritative session hydration', async () => {
   const h = harness(); await h.create();
-  assert.equal(h.$('#game').hidden, false);
+  assert.equal(h.$('#game').hidden, false, h.$('#characterError').textContent);
   assert.equal(h.$('#auth').hidden, true);
   assert.deepEqual(h.calls.map(c => c.path), ['/api/characters', '/api/session?view=entry']);
   assert.deepEqual(h.visible, ['draft-cleared', 7, 'COMBAT_PAGE', 'lean-state']);

@@ -535,7 +535,7 @@ await test('result classification follows the backend state field', () => {
   assert.equal(classifyRescueResult('command', { ok: false, status: 404, body: { ok: false, error: 'command_not_found' } }).code, 'command_not_found');
 });
 
-// Fake clock + scripted server for the polling state machine.
+// Fake clock + scripted server for one initial read and explicit same-ID continuation.
 const RID = '12345678-1234-4234-8234-123456789abc';
 function harness(script) {
   let t = 0;
@@ -552,57 +552,68 @@ function harness(script) {
 const accepted = (charId, action, command, extra = {}) => [202, { ok: true, charId, action, state: 'QUEUED', requestId: RID,
   command, operation: null, backupId: RID, configRevision: null, resultUrl: `/api/admin/characters/${charId}/rescue-commands/${RID}`, ...extra }];
 
-await test('polling: 202 QUEUED → PENDING → CONFIRMED, polled by requestId via resultUrl', async () => {
-  let polls = 0;
+await test('same-ID continuation: QUEUED → PENDING → CONFIRMED needs one explicit action per result read', async () => {
+  let reads = 0;
   const h = harness((path, method) => {
-    if (method === 'POST') return accepted(150002, 'stop', { commandId: RID, action: 'stop_farm', status: 'QUEUED', expectedRevision: 106 });
-    polls += 1;
-    return [200, polls < 3
-      ? { ok: false, state: 'PENDING', requestId: RID, charId: 150002, command: { commandId: RID, status: polls === 1 ? 'QUEUED' : 'ACCEPTED' }, backupId: RID }
-      : { ok: true, state: 'CONFIRMED', requestId: RID, charId: 150002, command: { commandId: RID, status: 'CONFIRMED', resultingRevision: 107 }, backupId: RID }];
+    if (method === 'POST') return accepted(150002, 'stop', { commandId: RID, charId: 150002, action: 'stop_farm', status: 'QUEUED', expectedRevision: 106 });
+    reads += 1;
+    return [200, reads < 3
+      ? { ok: false, state: 'PENDING', requestId: RID, charId: 150002, command: { commandId: RID, charId: 150002, status: reads === 1 ? 'QUEUED' : 'ACCEPTED' }, backupId: RID }
+      : { ok: true, state: 'CONFIRMED', requestId: RID, charId: 150002, command: { commandId: RID, charId: 150002, status: 'CONFIRMED', resultingRevision: 107 }, backupId: RID }];
   });
   const progress = [];
-  const final = await h.api.run('stopAfk', 150002, { state: RS, onProgress: (p) => progress.push(p.phase) });
-  assert.equal(final.phase, 'confirmed');
-  assert.equal(final.polls, 3);
-  assert.deepEqual(progress, ['submitting', 'queued', 'pending', 'pending']);
+  const first = await h.api.run('stopAfk', 150002, { state: RS, onProgress: (p) => progress.push(p.phase) });
+  assert.equal(first.phase, 'pending'); assert.equal(first.status, 'QUEUED'); assert.equal(reads, 1);
+  const second = await h.api.readResult('stopAfk', 150002, first);
+  assert.equal(second.phase, 'pending'); assert.equal(second.status, 'ACCEPTED'); assert.equal(reads, 2);
+  const final = await h.api.readResult('stopAfk', 150002, second);
+  assert.equal(final.phase, 'confirmed'); assert.equal(final.resultingRevision, 107); assert.equal(reads, 3);
+  assert.equal(final.polls, 1);
+  assert.deepEqual(progress, ['submitting', 'queued']);
+  assert.equal(h.elapsed(), 0, 'no scheduled polling or fake completion delay');
   assert.equal(h.calls[0].path, '/api/admin/characters/150002/agent/stop');
   assert.deepEqual(h.calls[0].body, { requestId: RID, expectedRevision: 106 });
-  assert.equal(h.calls[1].path, `/api/admin/characters/150002/rescue-commands/${RID}`);
+  assert.equal(h.calls.length, 4); assert.equal(h.calls.filter(c => c.method === 'POST').length, 1);
+  for (const call of h.calls.slice(1)) {
+    assert.equal(call.method, 'GET'); assert.equal(call.path, `/api/admin/characters/150002/rescue-commands/${RID}`);
+  }
 });
 
-await test('polling: grind-target with command=null still polls; FAILED / UNKNOWN are final, no retry', async () => {
+await test('single read: grind-target with command=null still reads its receipt; FAILED / UNKNOWN never re-submit', async () => {
   const h = harness((path, method) => (method === 'POST'
     ? accepted(150011, 'grind-target', null, { operation: { reason: 'WORLD_MAP_TELEPORT_QUEUED', targetMap: 'prt_fild08' } })
-    : [200, { ok: false, state: 'FAILED', requestId: RID, charId: 150011, command: { commandId: 'c-2', status: 'REJECTED', reasonCode: 'invalid_transition' } }]));
+    : [200, { ok: false, state: 'FAILED', requestId: RID, charId: 150011, command: { commandId: 'c-2', charId: 150011, status: 'REJECTED', reasonCode: 'invalid_transition' } }]));
   const final = await h.api.run('setGrindTarget', 150011, { state: RS, values: { mapId: 'prt_fild08' } });
   assert.deepEqual([final.phase, final.code, final.commandId], ['failed', 'invalid_transition', null]);
   assert.equal(h.calls[0].path, '/api/admin/characters/150011/grind-target');
   assert.equal(h.calls[1].path, `/api/admin/characters/150011/rescue-commands/${RID}`);
   assert.equal(h.calls.filter((c) => c.method === 'POST').length, 1, 'never re-submits');
-  const u = harness((path, method) => (method === 'POST' ? accepted(150002, 'stop', { commandId: RID, status: 'QUEUED' })
+  const u = harness((path, method) => (method === 'POST' ? accepted(150002, 'stop', { commandId: RID, charId: 150002, status: 'QUEUED' })
     : [200, { ok: false, state: 'UNKNOWN', requestId: RID, charId: 150002, command: null }]));
   const unknown = await u.api.run('stopAfk', 150002, { state: RS });
   assert.deepEqual([unknown.phase, unknown.code], ['unknown', 'RESCUE_RESULT_UNKNOWN']);
   assert.equal(u.calls.filter((c) => c.method === 'POST').length, 1);
 });
 
-await test('polling: never-confirmed supply-rules times out; saved configRevision reported separately', async () => {
+await test('single read: unconfirmed supply stays pending; saved configRevision is not Native confirmation', async () => {
   const h = harness((path, method) => (method === 'POST'
-    ? accepted(150013, 'supply-rules', { commandId: RID, action: 'configure_supply_policy', status: 'QUEUED' }, { configRevision: 5 })
-    : [200, { ok: false, state: 'PENDING', requestId: RID, charId: 150013, command: { commandId: RID, status: 'ACCEPTED' } }]));
+    ? accepted(150013, 'supply-rules', { commandId: RID, charId: 150013, action: 'configure_supply_policy', status: 'QUEUED' }, { configRevision: 5 })
+    : [200, { ok: false, state: 'PENDING', requestId: RID, charId: 150013, command: { commandId: RID, charId: 150013, status: 'ACCEPTED' } }]));
   const progress = [];
   const supply = applySupplyEdits(RS.supply, { fields: {}, rules: [{ item: '501', minAmount: '10', maxAmount: '100', disabled: false }] });
   const final = await h.api.run('setSupplyRules', 150013, { state: RS, values: { supply }, onProgress: (p) => progress.push(p) });
-  assert.equal(final.phase, 'timeout');
-  assert.equal(final.code, 'confirmation_timeout');
+  assert.equal(final.phase, 'pending'); assert.equal(final.status, 'ACCEPTED');
+  assert.equal(final.code, undefined, 'a pending receipt is not confirmation_timeout');
   assert.equal(final.configRevision, 5);
-  assert.equal(progress[1].phase, 'saved');
-  assert.ok(h.elapsed() >= RESCUE_ACTIONS.setSupplyRules.timeoutMs);
+  assert.equal(progress[1].phase, 'saved'); assert.equal(progress[1].configRevision, 5);
+  assert.equal(h.elapsed(), 0); assert.equal(h.calls.length, 2);
   assert.equal(h.calls.filter((c) => c.method === 'POST').length, 1);
+  const continued = await h.api.readResult('setSupplyRules', 150013, final);
+  assert.equal(continued.phase, 'pending'); assert.equal(continued.configRevision, 5);
+  assert.equal(h.calls.length, 3); assert.equal(h.calls[2].method, 'GET'); assert.equal(h.calls[2].path, final.resultUrl);
 });
 
-await test('polling: quarantine recovery (fresh 202 and idempotent replay), errors fail fast, foreign resultUrl ignored', async () => {
+await test('manual quarantine continuation and idempotent replay keep one original ID; errors fail fast and foreign resultUrl is ignored', async () => {
   let n = 0;
   const h = harness((path, method) => {
     if (method === 'POST') return [202, { ok: true, charId: 150003, commandId: RID, requestId: RID, state: 'QUEUED', backupId: RID }];
@@ -610,23 +621,27 @@ await test('polling: quarantine recovery (fresh 202 and idempotent replay), erro
     return [200, n < 2 ? { ok: false, charId: 150003, commandId: RID, requestId: RID, state: 'PENDING', commandStatus: 'ACCEPTED' }
       : { ok: true, charId: 150003, commandId: RID, requestId: RID, state: 'RECOVERED', commandStatus: 'CONFIRMED', expectedRevision: 106, resultingRevision: 107 }];
   });
-  const final = await h.api.run('liftQuarantine', 150003, { state: RS });
+  const first = await h.api.run('liftQuarantine', 150003, { state: RS });
+  assert.equal(first.phase, 'pending'); assert.equal(n, 1); assert.equal(h.calls.length, 2);
+  const final = await h.api.readResult('liftQuarantine', 150003, first);
   assert.deepEqual([final.phase, final.state], ['confirmed', 'RECOVERED']);
+  assert.equal(n, 2); assert.equal(h.calls.length, 3); assert.equal(h.calls[2].method, 'GET');
+  assert.equal(h.calls[2].path, first.resultUrl); assert.equal(h.calls.filter(c => c.method === 'POST').length, 1);
   assert.deepEqual(h.calls[0].body, { requestId: RID, expectedRevision: 106 });
   assert.equal(h.calls[1].path, `/api/admin/characters/150003/quarantine-recovery/${RID}`);
   // admin-quarantine-recovery.mjs:97-99 replay: { ok:false, state:'PENDING', commandId, resultUrl }.
   const replay = harness((path, method) => (method === 'POST'
     ? [202, { ok: false, charId: 150003, commandId: RID, requestId: RID, state: 'PENDING', commandStatus: 'ACCEPTED', resultUrl: `/api/admin/characters/150003/quarantine-recovery/${RID}` }]
-    : [200, { ok: true, state: 'RECOVERED', commandStatus: 'CONFIRMED' }]));
+    : [200, { ok: true, charId: 150003, commandId: RID, state: 'RECOVERED', commandStatus: 'CONFIRMED' }]));
   assert.equal((await replay.api.run('liftQuarantine', 150003, { state: RS })).phase, 'confirmed');
   const stale = harness(() => [409, { ok: false, error: 'stale_revision', requestId: RID }]);
   const s = await stale.api.run('stopAfk', 150002, { state: RS });
   assert.deepEqual([s.phase, s.code], ['failed', 'stale_revision']);
   assert.equal(stale.calls.length, 1);
   const foreign = harness((path, method) => (method === 'POST'
-    ? accepted(150002, 'stop', { commandId: RID, status: 'QUEUED' }, { resultUrl: 'https://evil.example/x' })
-    : [200, { ok: true, state: 'CONFIRMED', command: { status: 'CONFIRMED' } }]));
-  await foreign.api.run('stopAfk', 150002, { state: RS });
+    ? accepted(150002, 'stop', { commandId: RID, charId: 150002, status: 'QUEUED' }, { resultUrl: 'https://evil.example/x' })
+    : [200, { ok: true, state: 'CONFIRMED', charId: 150002, requestId: RID, command: { commandId: RID, charId: 150002, status: 'CONFIRMED' } }]));
+  assert.equal((await foreign.api.run('stopAfk', 150002, { state: RS })).phase, 'confirmed');
   assert.equal(foreign.calls[1].path, `/api/admin/characters/150002/rescue-commands/${RID}`);
 });
 
@@ -641,15 +656,17 @@ await test('rescue-state: missing route means backend not deployed', async () =>
   assert.equal(live.calls[0].path, '/api/admin/characters/150002/rescue-state');
 });
 
-await test('rescue errors are translated and the UI wires confirm → API layer → polled result', () => {
+await test('rescue errors are translated and the UI wires scoped confirm → API layer → manual result continuation', () => {
   for (const code of ['stale_revision', 'CONFIG_REVISION_CONFLICT', 'KAFRA_SELECTION_STALE', 'RECOVERY_NATIVE_COMMAND_PENDING', 'CAPABILITY_NOT_NATIVE', 'BACKUP_FAILED', 'invalid_transition', 'confirmation_timeout', 'RESCUE_RESULT_UNKNOWN', 'SUPPLY_REQUIRES_SAFE_STOP', 'farm_activation_settling', 'KAFRA_READBACK_STALE'])
     assert.ok(RESCUE_ERROR_TEXT[code], code);
   assert.equal(rescueErrorText('weird_code'), 'weird_code');
   assert.ok(serverOpsJs.includes("from './server-ops-rescue-api.mjs'"));
   assert.ok(serverOpsJs.includes('async function confirmRescue(charId'));
-  assert.ok(serverOpsJs.includes('rescueApi.readState(charId)'));
+  assert.ok(serverOpsJs.includes('rescueApi.readState(charId, scope)'));
   assert.ok(serverOpsJs.includes('確定執行'));
-  assert.ok(serverOpsJs.includes('救援成功') && serverOpsJs.includes('救援失敗') && serverOpsJs.includes('救援逾時') && serverOpsJs.includes('救援結果未知'));
+  assert.ok(serverOpsJs.includes('救援成功') && serverOpsJs.includes('救援失敗') && serverOpsJs.includes('救援結果確認中'));
+  assert.ok(serverOpsJs.includes("['pending', 'timeout', 'unknown'].includes(final.phase)"));
+  assert.ok(serverOpsJs.includes('請核對原單，勿重新送出') && serverOpsJs.includes('rescueApi.readResult(actionId, charId, continuation,'));
   assert.ok(serverOpsJs.includes('rescueStateBlocker(a.id, rs)'));
   assert.ok(serverOpsJs.includes("final.state === 'RECOVERED'"));
   assert.ok(!/\/api\/admin\/characters\/\$\{charId\}\/(quarantine-recovery|agent\/stop|grind-target|supply-rules|storage-deposit|rescue-)/.test(serverOpsJs), 'rescue paths come only from the API layer');

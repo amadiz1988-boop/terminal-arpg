@@ -9,6 +9,7 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const context = { setTimeout, clearTimeout };
 context.globalThis = context;
 vm.runInNewContext(read('../ops/ro-stack/dashboard/state-delta.js'), context);
+vm.runInNewContext(read('../ops/ro-stack/dashboard/state-delta-view.js'), context);
 const { createLabelHold, createDeltaClient, createStreamSession } = context.StateDelta;
 const plain = (value) => JSON.parse(JSON.stringify(value));
 

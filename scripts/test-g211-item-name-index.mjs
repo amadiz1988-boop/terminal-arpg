@@ -17,9 +17,10 @@ const baselineSource = read('./fixtures/ro-asset-resolver.linear-baseline.js');
 async function load(source, data = payload) {
   let current = data;
   const context = vm.createContext({
-    window: {}, console: { debug() {} },
+    window: {}, console: { debug() {} }, AbortController, setTimeout, clearTimeout,
     fetch: async () => ({ ok: true, status: 200, json: async () => structuredClone(current) }),
   });
+  vm.runInContext(read('../ops/ro-stack/dashboard/command-tracking.js'), context);
   vm.runInContext(source, context);
   const stringProto = vm.runInContext('String.prototype', context); // the page's own realm
   const original = stringProto.toLocaleLowerCase;
@@ -104,7 +105,7 @@ test('the bound fails on the linear scan (before) and on an index-less mutation 
 
 test('setLoot never looks up the empty-list placeholder as an item name', () => {
   const app = read('../ops/ro-stack/dashboard/app.js');
-  const body = app.slice(app.indexOf('const lootEmptyPlaceholder'), app.indexOf('const supplyRuleLabels'));
+  const body = app.slice(app.indexOf('const lootEmptyPlaceholder'), app.indexOf('const supplyStageLabels'));
   assert.ok(body.includes('function setLoot'), 'setLoot source slice');
   const run = (source, items) => {
     const lookups = [];

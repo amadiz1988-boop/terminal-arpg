@@ -1,3 +1,4 @@
+import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from './handler-native-wait-context.mjs';
 // G8L-211 W-SETTLE: wait for this character's next Native live push to reach a confirmed revision.
 // Event-driven on the relay mirror only: it never reads the DB, never re-reads on a timer and never
 // subscribes (a SUB would take the viewer's hub token). Native exports the live-status row before it
@@ -8,6 +9,7 @@ export const LIVE_REVISION_WAIT_MS = 3000;
 
 export function awaitLiveRevision(relay, charId, revision, timeoutMs = LIVE_REVISION_WAIT_MS,
   { setTimer = setTimeout, clearTimer = clearTimeout, onAbort = null } = {}) {
+  assertHandlerNativeWaitAllowed("awaitLiveRevisionOnRelay");
   const id = Number(charId), target = Number(revision);
   if (!relay || !Number.isSafeInteger(id) || !Number.isSafeInteger(target)) return Promise.resolve(false);
   const reached = () => {
@@ -28,11 +30,11 @@ export function awaitLiveRevision(relay, charId, revision, timeoutMs = LIVE_REVI
     };
     offAbort = onAbort?.(() => finish(false)) ?? null;
     if (done) { offAbort?.(); return; }
-    off = relay.onEvent((event) => {
+    off = withLegacyHandlerNativeWaitPermit("runtime-internal:awaitLiveRevision->PaNotifyRelay.onEvent", "", "PaNotifyRelay.onEvent", () => relay.onEvent((event) => {
       if (Number(event?.cid) !== id) return;
       if (event.type === 'gone' || event.type === 'released') finish(false);
       else if (reached()) finish(true);
-    });
+    }));
     timer = setTimer(() => finish(false), Math.max(0, Number(timeoutMs) || 0));
     timer?.unref?.();
     // The cap holds even if the transport's onEvent returned no unsubscribe: `done` alone ends the wait.

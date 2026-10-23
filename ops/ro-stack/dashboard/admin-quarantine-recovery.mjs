@@ -1,4 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { serverCommandGrant } from '../command-gate.mjs';
+import { enqueueCommand } from '../command-queue-writer.mjs';
 
 export const ADMIN_RECOVERY_ACTION = 'recover_quarantined_to_idle';
 const COMMAND_PATTERN = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
@@ -132,22 +134,10 @@ export function createAdminQuarantineRecoveryTransport({ sql, audit, issueGrant,
       const payloadHash = createHash('sha256')
         .update(`${ADMIN_RECOVERY_ACTION}\0${charId}\0${beforeState.revision}\0${payload}`)
         .digest('hex');
-      const inserted = await sql(`INSERT IGNORE INTO persistent_agent_command
-        (command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at)
-        SELECT '${commandId}',s.char_id,'${ADMIN_RECOVERY_ACTION}','${payload}',
-        '${payloadHash}',s.revision,'QUEUED',CURRENT_TIMESTAMP(3)
-        FROM persistent_agent_state s JOIN \`char\` c ON c.char_id=s.char_id
-        JOIN web_admin_sessions a ON a.session_id='${sessionId}'
-        WHERE s.char_id=${charId} AND s.account_id=${beforeState.accountId}
-          AND s.revision=${beforeState.revision} AND s.agent_enabled=1
-          AND s.control_owner='SERVER_AGENT' AND s.ownership_state='QUARANTINED'
-          AND s.runtime_state='QUARANTINED' AND c.online=0
-          AND a.revoked_at IS NULL AND a.expires_at>UNIX_TIMESTAMP(CURRENT_TIMESTAMP(3))*1000
-          AND a.actor_admin_id<>''
-          AND NOT EXISTS (SELECT 1 FROM persistent_agent_command p
-            WHERE p.char_id=s.char_id AND p.action='recover_quarantined_to_idle'
-              AND p.command_status IN ('QUEUED','ACCEPTED'));
-        SELECT ROW_COUNT();`);
+      const inserted = await enqueueCommand(serverCommandGrant('admin.rescue', ADMIN_RECOVERY_ACTION), {
+        commandId, charId, action: ADMIN_RECOVERY_ACTION, payload, payloadHash, expectedRevision: beforeState.revision,
+        recovery: { sessionId, accountId: beforeState.accountId },
+      }, { sql });
       if (inserted !== '1') throw new AdminRecoveryError(409, 'COMMAND_ADMISSION_FAILED');
       wake();
       await audit({ adminIdentity: actor, source, requestId, charId, commandId,

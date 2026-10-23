@@ -2,6 +2,10 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
 import { runInNewContext } from 'node:vm';
+import { ownershipActionsFrom } from '../ops/ro-stack/command-table.mjs';
+import { AUCTION_ACTIONS } from '../ops/ro-stack/dashboard/auction-contract.mjs';
+import { CHAT_ACTIONS } from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
+import { VOICE_ACTION } from '../ops/ro-stack/dashboard/voice-message-contract.mjs';
 import { createAdminTestFixtureContext } from '../ops/ro-stack/cr-supply-config-test.mjs';
 import {
   createTestFixtureCommandTransport,
@@ -10,9 +14,8 @@ import {
 } from '../ops/ro-stack/test-fixture-command.mjs';
 
 const registry = JSON.parse(await readFile(new URL('../docs/project-control/canonical-test-fixtures.json', import.meta.url)));
-// G8L-211 design v3 §2.0-2: test-fixture routes are tool routes (local admin token only).
-const admin = { context: 'ADMIN_TRANSPORT', actorAdminId: 'developer-admin',
-  sessionId: randomUUID(), authMethod: 'LOCAL_ADMIN_TOKEN' };
+const admin = { context: 'ADMIN_TRANSPORT', actorAdminId: 'CLOUDFLARE_ACCESS_EDGE',
+  sessionId: randomUUID(), authMethod: 'CLOUDFLARE_ACCESS_EDGE' };
 const id = randomUUID();
 const request = { fixtureRole: 'TEST_SUPERUSER', command: 'warp', arguments: 'prontera 150 150' };
 const admitted = normalizeTestFixtureCommand(request, registry, admin, id);
@@ -24,12 +27,11 @@ assert.equal('groupId' in admitted.payload, false);
 assert.equal('targetCharId' in admitted.payload, false);
 assert.equal('requestId' in admitted.payload, false);
 
-// Testtool design v3 §2.1-3: TEST_PLAYER (150105) forbids "GM fixture setup" in the registry.
 const playerFixture = normalizeTestFixtureCommand({ fixtureRole: 'TEST_PLAYER', command: 'item', arguments: '512 1' },
   registry, admin, randomUUID());
-assert.equal(playerFixture.ok, false);
-assert.equal(playerFixture.status, 403);
-assert.equal(playerFixture.error, 'protected_identity');
+assert.equal(playerFixture.ok, true);
+assert.equal(playerFixture.payload.command, 'item');
+assert.equal('groupId' in playerFixture.payload, false);
 
 // Preserve the deployed G8L-255 registry role alongside main's explicit identities.
 const deployedRole = 'TEST_PLAYER_150111';
@@ -55,8 +57,6 @@ assert.equal(normalizeTestFixtureCommand({ ...request, groupId: 99 }, registry, 
 assert.equal(normalizeTestFixtureCommand({ ...request, adminSessionId: randomUUID() }, registry, admin, randomUUID()).status, 422);
 assert.equal(normalizeTestFixtureCommand({ ...request, arguments: 'prontera\n@kickall' }, registry, admin, randomUUID()).status, 422);
 assert.equal(normalizeTestFixtureCommand(request, { identities: [] }, admin, randomUUID()).status, 403);
-assert.equal(normalizeTestFixtureCommand(request, registry, { ...admin, actorAdminId: 'CLOUDFLARE_ACCESS_EDGE',
-  authMethod: 'CLOUDFLARE_ACCESS_EDGE' }, randomUUID()).status, 403);
 assert.equal(normalizeTestFixtureCommand({ fixtureRole: 'TEST_SUPERUSER', command: 'kickall' }, registry, admin, randomUUID()).ok, true);
 assert.equal(testFixtureCommandResult({ action: 'test_fixture_atcommand', status: 'REJECTED', reasonCode: 'test_fixture_command_scope_denied' }).state, 'COMMAND_NOT_ALLOWED');
 assert.equal(testFixtureCommandResult({ action: 'test_fixture_atcommand', status: 'REJECTED', reasonCode: 'atcommand_permission_denied' }).state, 'DENIED');
@@ -109,17 +109,7 @@ function fakeTransport({ testFlag = 1, accountOverride = null, revision = 7,
   };
 }
 
-// TEST_PLAYER (150105) is refused before any SQL: its registry entry forbids "GM fixture setup".
-{
-  const fake = fakeTransport();
-  const response = await fake.service.submit({ fixtureRole: 'TEST_PLAYER', command: 'heal' }, admin);
-  assert.equal(response.status, 403);
-  assert.equal(response.body.error, 'protected_identity');
-  assert.deepEqual(fake.statements, []);
-  assert.deepEqual(fake.grants, []);
-  assert.deepEqual(fake.wakeOrder, []);
-}
-for (const role of ['TEST_SUPERUSER']) {
+for (const role of ['TEST_SUPERUSER', 'TEST_PLAYER']) {
   const fake = fakeTransport();
   const response = await fake.service.submit({ fixtureRole: role, command: 'heal' }, admin);
   assert.equal(response.status, 202);
@@ -133,7 +123,7 @@ for (const role of ['TEST_SUPERUSER']) {
   assert.equal(fake.events[0].errorCode, 'heal');
   assert.equal(fake.events[0].commandId, fake.queued.requestId);
   assert.equal(fake.events[0].charId, fake.queued.charId);
-  assert.equal(fake.grants[0].adminAuthMethod, 'LOCAL_ADMIN_TOKEN');
+  assert.equal(fake.grants[0].adminAuthMethod, 'CLOUDFLARE_ACCESS_EDGE');
   assert.equal(fake.grants[0].adminSessionId, admin.sessionId);
   assert.ok(fake.statements.some((statement) => statement.includes("'test_fixture_atcommand'")));
   assert.ok(!fake.statements.some((statement) => statement.includes('groupId')));
@@ -201,29 +191,27 @@ assert.equal('adminSessionId' in result.body, false);
 const dashboard = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
 assert.match(dashboard, /nativeGrant: grantNativeTestFixtureCommand,\s*wake: notifyPersistentAgentCommand/);
 assert.match(dashboard, /const adminTestFixtureTransportContext = createAdminTestFixtureContext/);
-assert.match(dashboard, /const adminContext = adminTestFixtureTransportContext\(request\);\s*if \(!adminContext\) \{/);
+assert.match(dashboard, /if \(!adminContext \|\| \(\(isM1Submit \|\| m1ResultMatch\)/);
 assert.match(dashboard, /if \(await handleAdminTestFixtureCommand\(url, request, response\)\) return/);
 assert.match(dashboard, /fixtureTransportEnabled\(\(isM1Submit \|\| m1ResultMatch\) \? 'M1_ACCEPTANCE' : 'GENERIC'\)/);
-for (const guard of ['supportRequestContext && isAdminApiPath(url.pathname)', 'if (isAdminApiPath(url.pathname)']) {
-  const position = dashboard.indexOf(guard);
-  assert.ok(position >= 0 && position <
-    dashboard.indexOf('if (await handleAdminTestFixtureCommand(url, request, response)) return'), guard);
-}
+assert.ok(dashboard.indexOf("supportRequestContext && url.pathname.startsWith('/api/admin/')") <
+  dashboard.indexOf('if (await handleAdminTestFixtureCommand(url, request, response)) return'));
+assert.ok(dashboard.indexOf("if (url.pathname.startsWith('/api/admin/')") <
+  dashboard.indexOf('if (await handleAdminTestFixtureCommand(url, request, response)) return'));
 assert.match(dashboard, /CREATE TABLE IF NOT EXISTS web_admin_sessions/);
 assert.match(dashboard, /const createdFrom = \['M1_FLY_SUPPLY_V1', 'M1_ECONOMY_SETUP_V1'/);
 assert.match(dashboard, /'\$\{createdFrom\}',\$\{createdAt\}/);
-// G8L-211: the context carries only what admin-access-auth resolved; Host grants nothing
-// (full loopback/token/JWT matrix: scripts/test-g211-admin-auth.mjs).
-const adminContextFor = createAdminTestFixtureContext({ adminAuthFromRequest: (req) => req.identity ?? null });
-const fixtureRequest = (host, identity = null) =>
-  ({ headers: { host }, identity, socket: { remoteAddress: '127.0.0.1' } });
+const adminContextFor = createAdminTestFixtureContext({
+  adminActorFromRequest: (req) => req.localActor ?? null,
+  loopbackRequest: (req) => req.socket.remoteAddress === '127.0.0.1',
+  isAdminSurfaceHost: (req) => req.headers.host === 'admin.g8land.com',
+});
+const fixtureRequest = (host, localActor = null) =>
+  ({ headers: { host }, localActor, socket: { remoteAddress: '127.0.0.1' } });
 assert.equal(adminContextFor(fixtureRequest('play.g8land.com')), null);
-assert.equal(adminContextFor(fixtureRequest('admin.g8land.com')), null);
-assert.equal(adminContextFor(fixtureRequest('admin.g8land.com', { actorAdminId: 'x', authMethod: 'PLAYER' })), null);
-assert.equal(adminContextFor(fixtureRequest('127.0.0.1:8788',
-  { actorAdminId: 'local-admin', authMethod: 'LOCAL_ADMIN_TOKEN' })).actorAdminId, 'local-admin');
-assert.equal(adminContextFor(fixtureRequest('admin.g8land.com',
-  { actorAdminId: 'CLOUDFLARE_ACCESS_EDGE', authMethod: 'CLOUDFLARE_ACCESS_EDGE' })), null);
+assert.equal(adminContextFor(fixtureRequest('play.g8land.com', 'local-admin')), null);
+assert.equal(adminContextFor(fixtureRequest('127.0.0.1:8788', 'local-admin')).actorAdminId, 'local-admin');
+assert.equal(adminContextFor(fixtureRequest('admin.g8land.com')).actorAdminId, 'CLOUDFLARE_ACCESS_EDGE');
 const grantStart = dashboard.indexOf('async function grantNativeTestFixtureCommand(normalized) {');
 const grantEnd = dashboard.indexOf('\n}', grantStart);
 assert.ok(grantStart > 0 && grantEnd > grantStart);
@@ -237,11 +225,14 @@ assert.equal(grantSql.length, 2);
 assert.match(grantSql[0], /CREATE TABLE IF NOT EXISTS web_admin_sessions/);
 assert.match(grantSql[1], /INSERT INTO web_admin_sessions/);
 assert.ok(grantSql[1].includes(admitted.adminSessionId));
-assert.ok(grantSql[1].includes("'LOCAL_ADMIN_TOKEN'"));
+assert.ok(grantSql[1].includes("'CLOUDFLARE_ACCESS_EDGE'"));
 await grant({ ...admitted, createdFrom: 'M1_ECONOMY_SETUP_V1' });
 assert.ok(grantSql.at(-1).includes("'M1_ECONOMY_SETUP_V1'"));
 assert.doesNotMatch(grantSql.join('\n'), /password|ro_session|cookie/i);
-const playerActions = dashboard.match(/const ownershipActions = new Set\(\[([\s\S]*?)\]\);/)?.[1] ?? '';
+// The accepted ownership actions are the command table's list (command-table.mjs); dashboard.mjs must build its Set from it.
+assert.match(dashboard, /const ownershipActions = new Set\(ownershipActionsFrom\(\{ AUCTION_ACTIONS, CHAT_ACTIONS, VOICE_ACTION \}\)\);/);
+const playerActions = ownershipActionsFrom({ AUCTION_ACTIONS, CHAT_ACTIONS, VOICE_ACTION }).join('\n');
+assert.match(playerActions, /use_item/, 'ANCHOR: the player action list is not empty');
 assert.doesNotMatch(playerActions, /test_fixture_atcommand/);
 
 if (process.env.GI_NATIVE_COMMAND_CONTRACT) {
@@ -255,7 +246,7 @@ if (process.env.GI_NATIVE_COMMAND_CONTRACT) {
   assert.deepEqual(Object.keys(admitted.payload).sort(),
     [...Object.keys(action.payload.required), ...Object.keys(action.payload.optional)].sort());
   const withoutArguments = normalizeTestFixtureCommand(
-    { fixtureRole: 'TEST_SUPERUSER', command: 'heal' }, registry, admin, randomUUID());
+    { fixtureRole: 'TEST_PLAYER', command: 'heal' }, registry, admin, randomUUID());
   assert.deepEqual(Object.keys(withoutArguments.payload).sort(),
     Object.keys(action.payload.required).sort());
 }

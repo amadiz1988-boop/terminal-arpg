@@ -12,7 +12,7 @@ const context = {
   localizedItemName: (_id: number, name: string) => name,
 };
 const project = runInNewContext(
-  ['indexedCatalogEntry', 'catalogEntry', 'serverAgentInventoryItems'].map(fn).join('\n') + '\nserverAgentInventoryItems', context,
+  ['indexedCatalogEntry', 'catalogEntry', 'inventoryItemFacts', 'serverAgentInventoryItems'].map(fn).join('\n') + '\nserverAgentInventoryItems', context,
 );
 
 describe('G8L-257 costume metadata projection', () => {

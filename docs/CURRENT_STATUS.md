@@ -1,3 +1,134 @@
+# 現況快照（2026-10-23）
+
+本節是現況，不是歷史條目。下面日期標題仍是各輪交付紀錄，有被後來決定取代的段落時，以本節與功能地圖為準。
+
+## 架構現況
+
+遊戲邏輯在 Native（rAthena fork，`ghost-island-rathena`）的常駐角色（PA，程式內稱 persistent agent／SERVER_AGENT）。角色由 Native 24 小時掛著；Web 只觀察並下指令，等同原廠客戶端；網頁斷線或關掉不影響角色。結果由 Native 主動推送（211 轉接站，不輪詢）。OpenKore 已退場且不恢復。
+
+使用者原則：角色照原廠存；PA 是不登出的常駐角色，意圖照 autotrade 形狀（一份意圖小表，進入寫、停止刪）；其餘只在記憶體由意圖推導；Web 是觀察加上指令的客戶端。
+
+211 之後，推送斷線會鎖整個畫面並自動重連，不回到輪詢。
+
+## 玩家看到的狀態
+
+玩家只看到三種狀態：掛機中、補給中、待機中。內部狀態（隔離、服務中、不常駐等）不外露；連線問題是連線提示，不是角色狀態。Web 登入的角色至少是待機中。
+
+收攏設計要讓 Web 標題只翻譯 Native 三態和原因：沿用既有 `phase`／`standbyReason`，外部 phase 限既有 `AUTO_FARM`／`SUPPLY`／`IDLE`；內部旅程、死亡、NPC 的細相位不砍成三值。gone 只表示目前不可觀察，不表示角色停止。這是設計交付，不是已實作。
+
+## 目前進行中
+
+### PA 拆分重構（M 系列／C 系列）
+
+對象是 Native `src/map/persistent_agent*`。
+
+已完成：設計 D1～D7c；小型驗證 V1、V3、V5、V6；CI-ACC；Stage 0 的 PR-A／PR-B／PR-C／PR-D（只搬、逐位元組）；M0 搬移工具（M0a-1、M0a-2）。V2、V4 未開始；V7 延後到 M4 之後用真建置量。
+
+進行中：M1（具名 namespace 與 runtime 型別）。未開始：M2～M11，以及整併段 C1～C13、刪除段 R1～R3、行為改變段 B1～B9。Web `dashboard.mjs` 的架構設計（W2）與 `app.js` 的架構設計（A2）都未開始。
+
+Stage 0 完成後，下一步依 ARCH 進 M0～M11，PA 功能凍結持續到 M11。同日決定已調整：狀態盤點結果一起收攏，不延後回頭改；各模組純搬移合併後緊接該模組收攏 PR，不混進純搬移；不觸及該凍結的 Web 項可先做。D30 調整為：模組純搬移合併後，該模組的收攏 PR 不受 M11 凍結限制。
+
+M 系列搬移驗收改為：本體逐 byte、官方建置、dumpbin 符號、全套測試，加上棘輪搬後重產基準（以「函式、被呼叫」多重集合前後相同為條件）。停止擴充自寫掃描器。
+
+### 角色狀態收攏
+
+設計與排程已審過，性質是設計交付，不是已實作、也不是已驗收。增量 13–25 人日（INFERENCE），不是日曆天承諾，也不含既有 M／C／R／統推前置包本體。
+
+要收成的方向：
+
+1. 角色資料只留原廠那一份存檔。線上的血量、背包、技能等從 Native 推送讀；離線／選角讀 char 的最後存檔，不拿離線資料冒充現況。`live_character`／`live_inventory`／`live_skill` 等不再永久複製角色內容。
+2. 一個角色最多一份有效意圖，照 autotrade：進入寫、替換覆寫、停止刪、開機依意圖經正常 char 認證叫回角色。建議最小新增一張 `persistent_agent_intent`（角色鍵、工作種類、目的地、必要參數、待機約束原因、來源指令鍵）。這是本計畫的 schema 建議，不是已獲准執行的 migration；DDL 待部署前核准。
+3. 待機原因只由 Native runtime 核心管理。各模組只回報原因或要求轉換；新活動確實受理成功後才清舊原因並推送；拒絕不能把原狀清掉。deathGuard、交易隔離不能跟著清。
+4. Web 標題只翻譯 Native 三態和原因（見上一節）。
+5. Web 不再重演彩虹橋。一般玩家入口已走既有指令受理；仍可達的是管理救援注入的舊 rainbow，改成送一次既有意圖，由 Native 決定怎麼跑。
+
+排程：現在可做的是 Web gone（D08）與管理 rainbow（M05）；Native 依「M 純搬移合併 → 該模組收攏 PR → 下一個 M」。先開工 Web-gone、Web-rainbow。管理救援的 rainbow 其後延到 M02 單一意圖表上線後再做（救援改為寫意圖，Native 照意圖執行），現在不另設計；只影響管理工具，不影響玩家。
+
+最大風險不是畫面少幾欄，而是轉蛋跨 char 的 generation 鎖、倉庫 claim／CAS、save ACK 仍使用部分 live 表。順序是先把顯示的讀取端改掉，再停角色內容的寫入，最後清資料。
+
+## 正式機
+
+遊戲尚未公開。正式機上的玩家都當測試人員；不顯示「維護中」，也不顯示「伺服器更新中」（後者先不做）。
+
+## 功能總覽（功能地圖，快照 2026-10-18）
+
+功能地圖寫明：上線與否多數靠文件與旗標推定，標 INFERENCE 者未實機核對；其後進度以上面各節為準。專案不做任何任務。世界接管（FREE_AGENT 自主行動）還沒有，211 不實作，只留接口。「刪除角色」是放棄主控權，不是刪資料。
+
+## 最近合併（`git log --first-parent origin/main -30`，本快照取到 `83ac09361`）
+
+只列主線合併，時間為紀錄上的日期。細節以各 PR 為準，這裡不重述 diff。（git log）
+
+| 日期 | 合併 | 主旨 |
+| --- | --- | --- |
+| 2026-10-23 | #321 `83ac09361` | fix/G8L-211-main-reds2 |
+| 2026-10-23 | #319 `e6a12b38a` | fix/G8L-211-gone-display |
+| 2026-10-23 | #320 `750812106` | chore/G8L-211-notify-speed |
+| 2026-10-23 | #318 `632bf66dd` | fix/G8L-211-debugreg-stale-paths |
+| 2026-10-23 | #317 `6caebaba3` | fix/G8L-211-notify-manifest-fold |
+| 2026-10-23 | #315 `d6993beda` | fix/G8L-211-main-baseline-reds |
+| 2026-10-23 | #316 `59b60bf66` | fix/G8L-211-w2-f-reload-recovery |
+| 2026-10-23 | #311 `f87272471` | refactor/G8L-211-s0-pr-b |
+| 2026-10-23 | #314 `cd643f386` | fix/G8L-211-main-reds2 |
+| 2026-10-23 | #313 `628f74b3f` | fix/G8L-211-krm-browser-cleanup |
+| 2026-10-23 | #312 `0fd5537c3` | perf/G8L-211-ci-native-wait |
+| 2026-10-22 | #308 `d143aef02` | feat/G8L-211-w2-f |
+| 2026-10-22 | #310 `1549157ed` | perf/G8L-211-ci-web-suite |
+| 2026-10-22 | #309 `662f73589` | feat/G8L-211-w-hunt-a |
+| 2026-10-22 | #306 `d38aba71a` | fix/G8L-211-standby-text |
+| 2026-10-22 | #305 `7ca237791` | fix/G8L-211-w3-hotfix |
+| 2026-10-22 | #304 `a65e50f90` | fix/G8L-211-kafra-ui-minor |
+| 2026-10-22 | #296 `2f1dcaf40` | feat/G8L-211-w-result-a |
+| 2026-10-22 | #303 `6d9b5b0a0` | docs/G8L-211-robrowser-credit |
+| 2026-10-21 | #302 `0eccd2d4b` | feat/G8L-211-cardsyn-free |
+| 2026-10-21 | #301 `3989d9c33` | feat/G8L-211-storage-free |
+| 2026-10-21 | #300 `2701a9594` | fix/G8L-211-w1-hotfix-v2 |
+| 2026-10-21 | #295 `fa771624a` | feat/G8L-211-p-async-q |
+| 2026-10-21 | #292 `364c237e5` | fix/G8L-211-g6-return-hub-closure |
+| 2026-10-21 | #276 `7dcc0358b` | feat/G8L-211-p-async-1 |
+| 2026-10-21 | #299 `4a0a48e52` | feat/G8L-211-wgate-g0 |
+| 2026-10-21 | #298 `91d52ad30` | fix/G8L-211-w5-0 |
+| 2026-10-21 | #297 `39efee1e9` | feat/G8L-211-tt-w |
+| 2026-10-20 | #294 `0fff1438b` | feat/G8L-211-supply-switch-w1 |
+| 2026-10-20 | #260 `b3d7f9cfa` | feat/G8L-211-flow-guard |
+
+與上面進行中項目直接相關、且來源寫明的幾筆：#311 是 Stage 0 PR-B，已合併。#319 是 gone 顯示修正，已合併；同日裁定依「Web 只觀察」，gone 不寫 running／runtimePhase。#320 是 notify 加速，已合併，純測試工具、不需部署。#321 含 flow registry 過時 6 筆同步（拆檔搬家與轉蛋改帶值推送）。（REFACTOR-TRACKER.csv、DECISIONS.md、QUEUE.md、git log）
+
+---
+
+## 2026-10-22 G8L-211 卡普拉拒絕畫面 fix4 候選
+
+依中控裁定，拒絕後手動核對取得同角色、consistent 且 available、未低於最新顯示 watermark 的權威快照，即解除唯讀；同 revision／兩世代也可恢復，不要求做無關操作推進版本。409 KAFRA_SELECTION_STALE 可能是暫時讀取失敗，不能當成「版本必須前進」的證明。核對失敗、不 consistent、不可用或任一版本回退時仍保留最新可信唯讀列，不退回舊快照。伺服器選取驗證與 commandId 冪等不變；沒有新增自動 GET、輪詢、重送、計時器或通訊流程。
+
+先行紅測試 `e23e14b0a`：45 項／12 FAIL（包括完整真准入函式的兩種暫時故障×存領）。後續驗證與交付見 `E:/codex-task-data/g211-kafra-ui-minor/fix4/REPORT.md`；本輪限 source／隔離合成 transport，不代表正式玩家 E2E 或 Native 驗收。
+
+## 2026-10-22 G8L-211 卡普拉拒絕畫面 fix2 候選
+
+R1 改依可顯示快照與實際單次讀取判斷畫面；核對回 inconsistent 或中文讀取失敗後保留待核對提示與手動入口，不再假 loading／假空背包。R2 過期背包／倉庫世代拒絕後，保留兩側列與數量但停止交易；HTTP 准入與結果推送一致。手動核對失敗或仍是被拒世代不解鎖，可用且跨過過期世代的新快照才恢復；唯讀快照不跨角色沿用。無新增自動 GET／POST、重試、計時器或通訊管線。
+
+先行紅測試 `eaffe6f08`（18 項／10 FAIL），另補角色邊界紅測試 `45a601c1a`、恢復舊交易誤鎖新快照紅測試 `95dc315d9`（2 FAIL）。合併主線統一 ReasonText 後，拒絕門檻取自原 intent 而非顯示快照；改後定向含單表 176/176、相鄰舊 Web 選定 10/10 PASS，變異 14 killed／0 survived。隔離 headless Edge 真實掛載 DOM（1440／390 寬）對原基準回播 16 FAIL，候選 16 PASS。完整 localci、分支交付與界線以 `E:/codex-task-data/g211-kafra-ui-minor/fix2/REPORT.md` 為準；僅 source／合成 transport 呈現證據，未碰正式機、DB 或 Native，不宣稱正式玩家 E2E。
+
+## 2026-10-22 G8L-211 卡普拉拒絕畫面小修候選
+
+倉庫拒絕原因統一安全中文查表（共用 service-entry-messages，未知碼使用中文 fallback）。REJECTED 在任何 projection readback 前結案，清 pending、解除 busy 並保留手上權威快照；沒有 consistent 快照時顯示中文拒絕與「核對」，沿用既有手動單次讀取，不新增輪詢、自動重送或其他結果管線。CONFIRMED／UNCERTAIN／UNKNOWN_CLOSED 的既有讀回語意不變。
+
+先行紅測試 commit `3607c667e`（13 項，9 FAIL）；修正後定向與相鄰 64/64 PASS，變異 8 killed／0 survived。完整 localci 與隔離瀏覽器證據以 `E:/codex-task-data/g211-kafra-ui-minor/REPORT.md` 為準。本輪僅 Web source/component 候選；未碰正式機、DB 或 Native runtime，不代表正式玩家流程／Native 延遲驗收通過。
+
+## 2026-10-21 G8L-211 卡片合成 review3 窄修候選
+
+preflight 的單次完整權威讀取返回後，建立 pending 前再次檢查當前材料鎖與原選擇是否仍有效；GET 在途收到 compact 推送而失效時不 POST、不保存 pending、不自動重讀／重送，僅保留手動核對。一般材料核對結案後清掉過期提示，真正終態拒絕與結果文字仍保留。
+
+先行紅測試提交 `d2e6e85af` 實跑 3 FAIL；改後定向 19/19 PASS（另含 Web 34 checks）、相鄰 32/32 PASS；材料核對變異 23 killed／0 survived。證據見 `E:/codex-task-data/g211-cardsyn-free/web-fix3/REPORT.md`。本輪僅 source/component，未碰正式機、DB、Native runtime 或瀏覽器；不 push，完整 localci 由中控在 00:05 後另跑，不宣稱產品／發布驗收通過。
+
+## 2026-10-21 G8L-211 卡片合成 review2 修正候選
+
+材料視窗拒收缺完整身份的 compact 背包投影，保留快照僅供呈現並鎖住提交，等玩家單次核對，不沿用同格舊身份或新增輪詢。材料鎖綁帳號＋角色並跨換角往返保留，各自核對各自結案（最多 64 筆，不淘汰；超限鎖住操作並明示手動重新整理後核對）；compact 投影不沿用已變格或未變格的舊完整身份。拒絕時保存終態 resultingRevision，完整、未過期且跨過該終態的權威快照可用同 inventory generation 證明未變更並結案，部分扣卡則照實保留消耗。合成拒絕改接 service-entry-messages 安全中文查表，並修正存倉准入與補給流程保存兩條文案。
+
+新增 `scripts/test-g211-cardsyn-fix2.mjs`／`test-g211-cardsyn-fix2-messages.mjs` 覆蓋真投影、mount/preview/activate、拒絕 revision 門檻與 production consumer。證據見 `E:/codex-task-data/g211-cardsyn-free/web-fix2/REPORT.md`；僅 source/component 候選，不代表 Native／Browser／Production 驗收或實際操作延遲通過。未部署、未重啟、未寫遊戲 DB。
+
+## 2026-10-20 G8L-211 PR-W1 補給開關已移除（Web）
+
+玩家設定的 `supply.enabled` 已拿掉：補給是掛機固定流程（負重到設定 % 回城存倉；藥水 0% 只代表不買）。補給頁沒有「自動回世界樹補給」開關，設定檔／能力清單／API 不再有該欄位，舊分頁送來會被 422 擋下並提示重新整理；`nativeSupplyPolicy` 固定送 `enabled:true` 相容舊 Native（PR-W2 不再送，期限 2026-11-15）。舊「關閉」資料轉成所有消耗品 0%（`ops/ro-stack/migrations/supply-switch-removal.mjs`，先備份、可回退；讀取時還有記憶體內轉換守門，同樣 2026-11-15 前移除）。部署與回退（含 W1 單獨回退的 `--restore-enabled`）見 `docs/project-control/g211-supply-switch-w1-runbook.md`。
+
 ## 2026-10-16 G8L-257 Auction service-entry allowlist 候選
 
 `stack.config.psd1` 僅在 service NPC 清單尾端追加 `G8L_HubAuction`。精煉 launcher 測試更新已在 main 的 Hub／精煉清單，Merchant chain 直接查目前已收編的 repo 設定，保留 348 項道具覆蓋驗證。

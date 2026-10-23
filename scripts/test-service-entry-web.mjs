@@ -1,4 +1,7 @@
 import {AUCTION_ACTIONS} from '../ops/ro-stack/dashboard/auction-contract.mjs';
+import {ownershipActionsFrom} from '../ops/ro-stack/command-table.mjs';
+import {CHAT_ACTIONS} from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
+import {VOICE_ACTION} from '../ops/ro-stack/dashboard/voice-message-contract.mjs';
 import {isGachaAction} from '../ops/ro-stack/gacha-transaction.mjs';
 import {assertG95AppIdentity} from './lib/g95-app-pin.mjs';
 import test from 'node:test';
@@ -24,35 +27,57 @@ const controller={charId:7,available:true,controller:'SERVER_AGENT',ownershipSta
 const store=()=>{const m=new Map();return {getItem:k=>m.get(k)||null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};};
 const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve};};
 const flush=()=>new Promise(r=>setImmediate(r));
-// G8L-211 push model. Dashboard answers POST and GET /commands/:id with the bare command row (no snapshot, no controller);
-// the Native result (receipt + snapshot + controller) only arrives as a pushed `command` event, delivered through
-// StateDelta.commands. The fixture mirrors that: every POST / GET of the command row makes `push` available on the bus
-// (a result may overtake the POST response), and nothing else is ever read. Unexpected reads (/controller, /snapshot,
-// view=state) fail the test. `push: null` withholds the push until f.deliver(); `instantTimeout` lets the 90 s / 12 s
+// G8L-211 push model (W2-B, 指令結果推送合約 v0.4 §6): Dashboard answers POST and GET /commands/:id with the bare command row;
+// the Native result arrives as a pushed `command` frame (raw receipt, no snapshot/controller) and the Native live fields
+// (map/mode/rev/owner/resident) arrive on the state stream. The fixture's `push` keeps the old {command, snapshot, controller}
+// shape as test data and turns it into what is really sent: the controller becomes pushed live fields (bus.observe), the
+// command becomes a command frame, and the snapshot is what the ONE service read after READY returns (/api/<service>).
+// Every POST / GET of the command row makes `push` available (a result may overtake the POST response). Unexpected reads
+// (/controller, /snapshot) fail the test; serviceReads() counts the one allowed service read. `push: null` withholds the push until f.deliver(); `instantTimeout` lets the 90 s / 12 s
 // wait for a push expire at once so "no push arrives" paths finish; `channel: false` removes StateDelta altogether.
 const stateDelta={setTimeout,clearTimeout};runInNewContext(readFileSync('ops/ro-stack/dashboard/state-delta.js','utf8'),stateDelta);
 const pushedResult={command,snapshot,controller};
-const readbackPath=path=>/\/controller$|\/snapshot$|\?view=state/.test(path);
+const readbackPath=path=>/\/controller$|\/snapshot$/.test(path);
+const servicePath=path=>/^\/api\/(?:merchant\?view=state|refine|kafra|card_synthesis|job_change|auction)$/.test(path);
+const liveOf=c=>c?{map:c.liveStatus?.map,mode:c.agentMode??'PERSISTENT_IDLE',rev:c.liveStatus?.revision??c.revision,
+  owner:c.controller,own:c.ownershipState,resident:c.liveStatus?.resident}:null;
 function fixture(overrides={}) {
   const {request:requestOverride,push=pushedResult,instantTimeout=false,channel=true,storage=store(),...sessionOptions}=overrides;
   const events=[],requests=[];
   const bus=stateDelta.StateDelta.createCommandBus({setTimer:(fn,ms)=>{const t=setTimeout(fn,instantTimeout?0:ms);t.unref();return t;},clearTimer:clearTimeout});
   if(channel)globalThis.StateDelta={commands:bus};else delete globalThis.StateDelta;
-  const pushed=()=>typeof push==='function'?push():push;
-  const deliver=data=>bus.deliver(data??pushed());
+  let requestedId=commandId,serial=0;
+  const nextId=()=>`123e4567-e89b-42d3-a456-${String(426614174000+serial++)}`;
+  const pushed=()=>{
+    const value=typeof push==='function'?push():push;
+    if(!value?.command||value.command.commandId!==commandId)return value;
+    return {...value,command:{...value.command,commandId:requestedId,
+      ...(value.command.receipt?{receipt:{...value.command.receipt,commandId:requestedId}}:{})}};
+  };
+  let serviceSnapshot=null;
+  const deliver=data=>{
+    const value=data??pushed();if(!value)return false;
+    if(value.controller)bus.observe(7,'full',liveOf(value.controller));
+    if(value.snapshot)serviceSnapshot=value.snapshot;
+    return bus.deliver({command:value.command});
+  };
   const request=async(path,options)=>{
     requests.push({path,options});
+    if(options?.method==='POST'&&path.endsWith('/commands'))requestedId=JSON.parse(options.body).commandId;
+    else if(path.includes('/commands/'))requestedId=path.split('/').at(-1);
     if(requestOverride){const r=await requestOverride(path,options);if(r!==undefined)return r;}
     if(path.endsWith('/ownership'))return {ownership:{charId:7,owner:'SERVER_AGENT',ownershipState:'SERVER_AGENT',agentEnabled:true,revision:20}};
-    if(options?.method==='POST'||path.includes('/commands/')){const data=pushed();if(data)bus.deliver(data);return {command:{...command,status:'QUEUED',receipt:null}};}
+    if(options?.method==='POST'||path.includes('/commands/')){const data=pushed();if(data)deliver(data);
+      return {command:path.includes('/commands/')&&data?.command?data.command:{...command,commandId:requestedId,status:'QUEUED',receipt:null}};}
+    if(servicePath(path)&&serviceSnapshot)return serviceSnapshot;
     throw Error(`unexpected read ${path}: the push model never polls`);
   };
-  const session=new ServiceEntrySession({request,storage,newId:()=>commandId,update:(state,detail)=>events.push({state,detail}),...sessionOptions});
+  const session=new ServiceEntrySession({request,storage,newId:nextId,update:(state,detail)=>events.push({state,detail}),...sessionOptions});
   // The page hands the already-rendered controller to enter(); a fresh controller means the full transition film.
   const enter=session.enter.bind(session);
   session.enter=(kind,charId,play,options={})=>enter(kind,charId,play,{controllerHint:controller,...options});
-  return {session,events,requests,storage,bus,deliver,posts:()=>requests.filter(r=>r.options?.method==='POST'),
-    readbacks:()=>requests.filter(r=>readbackPath(r.path))};
+  return {session,events,requests,storage,bus,deliver,connect:()=>{globalThis.StateDelta={commands:bus};},posts:()=>requests.filter(r=>r.options?.method==='POST'),
+    readbacks:()=>requests.filter(r=>readbackPath(r.path)),serviceReads:()=>requests.filter(r=>servicePath(r.path))};
 }
 
 for(const kind of ['MERCHANT','REFINE','KAFRA','CARD_SYNTHESIS','JOB_CHANGE','AUCTION']){
@@ -138,10 +163,11 @@ test('media first stays loading until authoritative arrival; 202 is never ready'
   f.deliver(pushedResult);await run;assert.equal(f.session.state,'READY');assert.equal(f.readbacks().length,0);
 });
 test('stale arrival after film does not mount',async()=>{
-  // The pushed projection names another map: it never satisfies the receipt, so the wait ends in a timeout, not READY.
+  // W2-B: the one service read after the film names another map: it never satisfies the receipt, so the entry ends with the
+  // explicit "service data syncing, press retry" error (contract §6.2), not READY.
   const f=fixture({instantTimeout:true,push:{command,snapshot:{...snapshot,map:'wrong'},controller}});
   await f.session.enter('MERCHANT',7,async()=>'ended');assert.equal(f.session.state,'ERROR');
-  assert.equal(f.events.at(-1).detail,'SERVICE_ENTRY_WAIT_TIMEOUT');
+  assert.equal(f.events.at(-1).detail,'SERVICE_SNAPSHOT_PENDING');assert.equal(f.serviceReads().length,1);
   assert.equal(f.events.some(e=>e.state==='READY'),false);assert.equal(f.readbacks().length,0);
 });
 test('media failure never opens service and retry reuses the confirmed command',async()=>{
@@ -166,10 +192,12 @@ test('early authoritative rejection still waits for the started film and does no
   assert.equal(f.posts().length,1);
 });
 test('429 keeps identity because an identical request may already be queued',async()=>{
-  const media=deferred(),f=fixture({request:(_p,o)=>{if(o?.method==='POST')throw Object.assign(Error('SERVICE_ENTRY_RATE_LIMITED'),{status:429});}});
+  // Offline has no result channel to await; reconnection enables the same-ID receipt check below.
+  const media=deferred(),f=fixture({channel:false,request:(_p,o)=>{if(o?.method==='POST')throw Object.assign(Error('SERVICE_ENTRY_RATE_LIMITED'),{status:429});}});
   const run=f.session.enter('MERCHANT',7,()=>media.promise);await flush();
   assert.equal(f.session.busy,true);assert.equal(JSON.parse(f.storage.getItem('service-entry-pending-7')).commandId,commandId);
   media.resolve('ended');await run;assert.equal(f.session.state,'ERROR');assert.equal(f.posts().length,1);
+  f.connect();
   await f.session.enter('MERCHANT',7,async()=>'ended');assert.equal(f.session.state,'READY');assert.equal(f.posts().length,1);
 });
 test('failed arrival produces service error; explicit retry is a new intent after rejection',async()=>{
@@ -179,9 +207,20 @@ test('failed arrival produces service error; explicit retry is a new intent afte
   reject=false;await f.session.enter('MERCHANT',7,async()=>'ended');assert.equal(f.session.state,'READY');
 });
 test('lost POST response retains command ID; retry GET resolves without another POST',async()=>{
-  let fail=true;const f=fixture({request:(_p,o)=>{if(fail&&o?.method==='POST'){fail=false;throw Error('network');}}});
+  let fail=true;const f=fixture({channel:false,request:(_p,o)=>{if(fail&&o?.method==='POST'){fail=false;throw Error('network');}}});
   await f.session.enter('MERCHANT',7,async()=>'ended');assert.equal(f.session.state,'ERROR');
+  f.connect();
   await f.session.enter('MERCHANT',7,async()=>'ended');assert.equal(f.session.state,'READY');assert.equal(f.posts().length,1);
+});
+for(const status of [429,null])test(`online ${status??'lost'} POST reply retains the live observer until the original terminal is pushed`,async()=>{
+  const f=fixture({request:(_path,options)=>{if(options?.method==='POST')throw Object.assign(Error('reply_lost'),status?{status}:{});}});
+  const work=f.session.enter('MERCHANT',7,async()=>'ended');await flush();
+  assert.equal(f.session.state,'CHECKING');assert.equal(f.session.busy,true);
+  assert.equal(f.events.some(event=>event.state==='ERROR'),false);
+  assert.equal(JSON.parse(f.storage.getItem('service-entry-pending-7')).commandId,commandId);
+  assert.equal(f.requests.filter(row=>row.path.includes('/commands/')).length,0);
+  f.deliver(pushedResult);assert.equal(await work,true);assert.equal(f.session.state,'READY');
+  assert.equal(f.posts().length,1);assert.equal(f.storage.getItem('service-entry-pending-7'),null);
 });
 test('lost pre-admission POST replays same persisted ID and body once on 404',async()=>{
   const storage=store();storage.setItem('service-entry-pending-7',JSON.stringify(intent));let missing=true;
@@ -200,7 +239,7 @@ test('detached session never mounts or sends cancellation; restored session read
 test('storage failure prevents POST, while stale admission permits refreshed retry',async()=>{
   const f=fixture({storage:{getItem:()=>null,setItem:()=>{throw Error('denied');}}});
   await f.session.enter('MERCHANT',7,async()=>'ended');assert.equal(f.posts().length,0);assert.equal(f.session.state,'ERROR');
-  const g=fixture({request:(_p,o)=>{if(o?.method==='POST')throw Object.assign(Error('stale_revision'),{status:409});}});
+  const g=fixture({request:(_p,o)=>{if(o?.method==='POST')throw Object.assign(Error('stale_revision'),{status:409,data:{error:'stale_revision',admission:'refused'}});}});
   await g.session.enter('MERCHANT',7,async()=>'ended');assert.equal(g.storage.getItem('service-entry-pending-7'),null);
 });
 test('pending identity cannot be replaced by another service or corrupted stored request',async()=>{
@@ -275,23 +314,38 @@ test('SERVICE_FAILED is released by the player stop command before a fresh entry
   const entry=JSON.parse(posts[1].options.body);assert.equal(entry.action,'service_enter');assert.equal(entry.expectedRevision,31);
   assert.equal(f.requests.filter(r=>r.path.endsWith('/ownership')).length,1);assert.equal(f.readbacks().length,0);
 });
+// W2 fix5 (連線鐵律 8): with a push channel the stop deadline shows 結果確認中 and keeps waiting (no entry is sent meanwhile);
+// only without a channel is there nothing to await, and the stop that did not release ends with a service error.
 test('SERVICE_FAILED that does not release stops with a service error and no entry',async()=>{
-  const ids=[stopId,commandId];
-  const f=fixture({newId:()=>ids.shift(),instantTimeout:true,push:null,request:path=>{
-    if(path.endsWith('/ownership'))return {ownership:{charId:7,owner:'SERVER_AGENT',ownershipState:'SERVER_AGENT',agentEnabled:true,revision:30,agentMode:'SERVICE_FAILED'}};
-    if(path==='/api/automation')return {command:stopQueued};
-  }});
-  await f.session.enter('MERCHANT',7,async()=>'ended');assert.equal(f.session.state,'ERROR');
-  assert.equal(f.events.at(-1).detail,'SERVICE_PREVIOUS_FAILURE_UNRESOLVED');
-  assert.equal(f.posts().filter(p=>p.path.includes('/ownership/commands')).length,0);
+  for(const channel of [false,true]){
+    const ids=[stopId,commandId];
+    const f=fixture({newId:()=>ids.shift(),instantTimeout:true,push:null,channel,request:path=>{
+      if(path.endsWith('/ownership'))return {ownership:{charId:7,owner:'SERVER_AGENT',ownershipState:'SERVER_AGENT',agentEnabled:true,revision:30,agentMode:'SERVICE_FAILED'}};
+      if(path==='/api/automation')return {command:stopQueued};
+    }});
+    if(channel){
+      void f.session.enter('MERCHANT',7,async()=>'ended');await new Promise(r=>setTimeout(r,20));
+      assert.equal(f.session.state,'CHECKING');assert.equal(f.events.some(e=>e.state==='ERROR'),false);
+    }else{
+      await f.session.enter('MERCHANT',7,async()=>'ended');assert.equal(f.session.state,'ERROR');
+      assert.equal(f.events.at(-1).detail,'SERVICE_PREVIOUS_FAILURE_UNRESOLVED');
+    }
+    assert.equal(f.posts().filter(p=>p.path.includes('/ownership/commands')).length,0);
+  }
 });
 // G8L-211: without a pushed result nothing can complete the entry. It must say so, keep the identity and never poll.
-test('no pushed result: explicit SERVICE_ENTRY_WAIT_TIMEOUT, identity kept, never READY, no readback requests',async()=>{
+// W2 fix5 (連線鐵律 8): with a push channel the deadline is not a failure: 結果確認中 (CHECKING), the same command keeps waiting.
+test('no pushed result: CHECKING with a channel, explicit SERVICE_ENTRY_WAIT_TIMEOUT without; identity kept, never READY, no readback requests',async()=>{
   for(const channel of [true,false]){
     const f=fixture({push:null,channel,instantTimeout:true});
-    assert.equal(await f.session.enter('MERCHANT',7,async()=>'ended'),false);
-    assert.equal(f.events.some(e=>e.state==='READY'),false);assert.ok(f.events.some(e=>e.state==='WAITING_ARRIVAL'));
-    assert.equal(f.session.state,'ERROR');assert.equal(f.events.at(-1).detail,'SERVICE_ENTRY_WAIT_TIMEOUT');
+    if(channel){
+      void f.session.enter('MERCHANT',7,async()=>'ended');await new Promise(r=>setTimeout(r,20));
+      assert.equal(f.session.state,'CHECKING');assert.equal(f.events.some(e=>e.state==='ERROR'),false);
+    }else{
+      assert.equal(await f.session.enter('MERCHANT',7,async()=>'ended'),false);assert.ok(f.events.some(e=>e.state==='WAITING_ARRIVAL'));
+      assert.equal(f.session.state,'ERROR');assert.equal(f.events.at(-1).detail,'SERVICE_ENTRY_WAIT_TIMEOUT');
+    }
+    assert.equal(f.events.some(e=>e.state==='READY'),false);
     assert.equal(JSON.parse(f.storage.getItem('service-entry-pending-7')).commandId,commandId);
     assert.equal(f.posts().length,1);assert.equal(f.readbacks().length,0);
   }
@@ -380,8 +434,21 @@ test('frozen CSS, media compositions, Task/Farm IA and combat presentation prese
   for(const [f,start,end] of [['merchant-frozen-ui.mjs','export function merchantSurface','export function mountMerchant'],['refine-frozen-ui.mjs','export function refineSurface','export function mountRefine']]){
     const p=`ops/ro-stack/dashboard/${f}`,b=old(p,f==='merchant-frozen-ui.mjs'?merchantBase:base);
     // G8L-86 applies the Project Control Refine display name in the existing title slot only.
+    // G8L-211 W2-B C13 (指令結果推送合約 v0.4 §1.1) adds only the CLOSED (UNKNOWN_CLOSED) notice; it is folded back here.
     const a=read(p).replaceAll('\r\n','\n')
-      .replace("roWindow('精煉','Sindri and Brok')", "roWindow('精煉','辛德里與布羅克')");
+      .replace("roWindow('精煉','Sindri and Brok')", "roWindow('精煉','辛德里與布羅克')")
+      // G8L-211 W2 fix4 (連線鐵律 8) adds only the CHECKING (結果確認中) notice; it is folded back here.
+      .replace(",CHECKING:'結果確認中'", '')
+      .replace("['REJECTED','UNCERTAIN','CHECKING','RECONCILING'", "['REJECTED','UNCERTAIN','RECONCILING'")
+      .replace(":state==='CHECKING'?'結果確認中':state==='REJECTED'", ":state==='REJECTED'")
+      .replace(",CLOSED:'結果未定（已結案），請以目前的背包、倉庫與金錢為準'};", '};')
+      .replace("['REJECTED','UNCERTAIN','RECONCILING','WAITING_CONFIRMATION','CLOSED']", "['REJECTED','UNCERTAIN','RECONCILING','WAITING_CONFIRMATION']")
+      // G8L-211 fix7 (96a1bf8f9) adds only the bounded-read refusal text; fold it before the CLOSED prefix.
+      .replace("state==='REJECTED'&&detail==='讀取逾時，請手動重新讀取'?detail:", '')
+      .replace("notice.textContent=state==='CLOSED'?String(detail||''):state==='REJECTED'", "notice.textContent=state==='REJECTED'")
+      .replace("if(state==='REJECTED'||state==='CLOSED')setPhase", "if(state==='REJECTED')setPhase")
+      // G8L-211 W2-B r1 (b2): an unknown refusal code shows a generic Chinese line; folded back here.
+      .replace("`精煉遭拒絕：${/[一-鿿]/.test(String(detail||''))?detail:'請重新選擇後再試'}`", "`精煉遭拒絕：${detail||''}`");
     assert.equal(a.slice(a.indexOf(start),a.indexOf(end)),b.slice(b.indexOf(start),b.indexOf(end)),f);
   }
   // Full reviewed app identity replaces the obsolete pre-G95 whole-app pin.
@@ -391,8 +458,11 @@ test('existing API admission handles service_enter before generic NPC payload pa
   const source=read('ops/ro-stack/dashboard.mjs');
   assert.ok(source.indexOf("} else if (action === 'service_enter')")<source.indexOf("} else if (action.startsWith('service_')"));
   assert.match(source,/command\.receipt = parseServiceEntryReceipt/);
-  for(const name of ['ownershipActions','rolloutGatedActions'])assert.match(source.slice(source.indexOf(`const ${name}`),source.indexOf(']);',source.indexOf(`const ${name}`))),/'service_enter'/);
-  const a=source.indexOf('async function getOwnershipCommand('),b=source.indexOf('\nfunction buildAgentCommandInsertSql',a);// G8L-242 (PR #126, 79ad7b27) inserted buildAgentCommandInsertSql between getOwnershipCommand and queueOwnershipCommand; end the slice there so only getOwnershipCommand is evaluated
+  // ownershipActions is built from the command table (command-table.mjs); rolloutGatedActions is still a literal in dashboard.mjs.
+  assert.match(source,/const ownershipActions = new Set\(ownershipActionsFrom\(/);
+  assert.ok(ownershipActionsFrom({AUCTION_ACTIONS,CHAT_ACTIONS,VOICE_ACTION}).includes('service_enter'));
+  assert.match(source.slice(source.indexOf('const rolloutGatedActions'),source.indexOf(']);',source.indexOf('const rolloutGatedActions'))),/'service_enter'/);
+  const a=source.indexOf('async function readOwnershipCommand('),b=source.indexOf('\n// TODO(G8L-211): the manual-travel block',a);// G8L-211 W2-A renamed the server-internal reader (getOwnershipCommand is now its alias, followed by the browser view); end the slice before the alias so only the reader is evaluated
   const fn=runInNewContext(`(${source.slice(a,b).trim()})`,{Number,commandIdPattern:/^[0-9a-f-]{36}$/,HttpError:Error,escapeSql:s=>s,parseOwnershipCommandRow:()=>({...command}),
     sql:async s=>s.includes('HEX(')?JSON.stringify(receipt):'row',decodeHexText:s=>s,parseServiceEntryReceipt,isKafraAction:()=>false,
     AUCTION_ACTIONS,isGachaAction,worldTree:createWorldTreeServer({HttpError:Error}),

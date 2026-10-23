@@ -4,12 +4,13 @@
 // route ops/ro-stack/dashboard/admin-rescue.mjs (G8L-220 rescue API) exactly.
 // Contract: a POST answers 202 = QUEUED only. Success is shown ONLY after the
 // result GET says state=CONFIRMED with ok=true (quarantine: state=RECOVERED with
-// ok=true). FAILED / UNKNOWN / timeout are shown as such; the page never retries
-// automatically with a new requestId.
+// ok=true). A request deadline leaves the result pending or unknown, not failed.
+// The page never retries automatically with a new requestId.
 //
-// Pure helpers (classify / poll / body building) take injected fetch, sleep and
-// clock so the node tests drive the state machine without a network.
+// Classification and body building are pure; transport is injected so the node
+// tests drive the state machine without a network.
 import { defaultConfigRow, validateCanonicalConfig } from '../config-schema.mjs';
+import {requestResponseJson} from '../http-read.mjs';
 
 // Results of the four PA actions are keyed by the POST requestId (the 202 also
 // returns the same path as resultUrl); quarantine results by commandId.
@@ -18,8 +19,8 @@ export const RESCUE_PATHS = Object.freeze({
   commandResult: '/api/admin/characters/:charId/rescue-commands/:requestId',
 });
 
-// result: 'command'    → poll RESCUE_PATHS.commandResult (by requestId)
-//         'quarantine' → poll the action's own resultPath (by commandId)
+// result: 'command'    → read RESCUE_PATHS.commandResult once (by requestId)
+//         'quarantine' → read the action's own resultPath once (by commandId)
 //         'sync'       → existing synchronous route, the POST response is final
 export const RESCUE_ACTIONS = Object.freeze({
   liftQuarantine: Object.freeze({
@@ -182,9 +183,8 @@ export function classifyRescueResult(kind, response) {
   const r = response ?? {};
   const body = r.body ?? {};
   if (!r.ok) {
-    // 5xx / network: transient, keep polling until timeout. 4xx: final.
-    if (!r.status || r.status >= 500) return { phase: 'pending', status: `HTTP ${r.status || 'network'}`, code: body.error ?? null };
-    return { phase: 'failed', code: body.error ?? `HTTP ${r.status}` };
+    // Failure to read a receipt says nothing about the submitted mutation.
+    return { phase: 'pending', status: `HTTP ${r.status || 'network'}`, code: body.error ?? `HTTP ${r.status || 'network'}` };
   }
   const st = String(body.state ?? '');
   if (kind === 'quarantine') {
@@ -200,7 +200,7 @@ export function classifyRescueResult(kind, response) {
   return { phase: 'pending', status: cmd?.status || st || 'PENDING' };
 }
 
-// Poll until a final phase or the deadline passes. → { phase, code?, status?, polls }
+// Legacy export name and options retained; one read only. → { phase, code?, status?, polls }
 export async function pollRescueResult({ fetchResult, kind, intervalMs = 1500, timeoutMs = 60_000, sleep, now = () => Date.now(), onProgress = () => {} }) {
   // One read for this Admin action. Pending remains explicit; no timed reconciliation.
   const result = classifyRescueResult(kind, await fetchResult());
@@ -210,67 +210,99 @@ export async function pollRescueResult({ fetchResult, kind, intervalMs = 1500, t
 export function createRescueApi({ fetchImpl = globalThis.fetch, actions = RESCUE_ACTIONS, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = () => Date.now(), intervalMs = 1500, requestId = () => newRequestId() } = {}) {
   const action = (id) => actions[id] ?? null;
   const isAvailable = (id) => Boolean(action(id)?.available);
-  async function request(method, path, body) {
+  async function request(method, path, body, options = {}) {
     try {
-      const response = await fetchImpl(path, {
-        method,
+      const {response, data} = await requestResponseJson(fetchImpl, path, {
+        ...options, method, decode: async response => {
+          const text = await response.text();
+          try { return JSON.parse(text); } catch { return null; }
+        },
         headers: { 'content-type': 'application/json' },
         ...(body ? { body: JSON.stringify(body) } : {}),
       });
-      const text = await response.text();
-      let json = null; try { json = JSON.parse(text); } catch { json = null; }
-      return { ok: response.ok, status: response.status, body: json };
+      return { ok: response.ok, status: response.status, body: data };
     } catch (error) {
-      return { ok: false, status: 0, body: { error: 'network_error' }, networkError: String(error?.message ?? error) };
+      return { ok: false, status: 0, body: { error: 'network_error' }, cancelled: error?.name === 'AbortError', networkError: String(error?.message ?? error) };
     }
   }
   // GET rescue-state; `deployed=false` when the route does not exist (Dashboard's generic 404 not_found).
-  async function readState(charId) {
-    const r = await request('GET', resolveRescuePath(RESCUE_PATHS.rescueState, { charId }));
+  async function readState(charId, options = {}) {
+    const r = await request('GET', resolveRescuePath(RESCUE_PATHS.rescueState, { charId }), null, options);
     return { ...r, deployed: !(r.status === 404 && (r.body?.error === 'not_found' || !r.body)) && r.status !== 405, state: r.ok ? normalizeRescueState(r.body) : null };
   }
   // Only follow a resultUrl that points at this character's result route.
-  const resultUrlFor = (charId, url, fallback) =>
-    (typeof url === 'string' && url.startsWith(`/api/admin/characters/${charId}/`) ? url : fallback);
-  // Full run: build body → POST → (202) poll → final phase.
-  // onProgress({ phase:'submitting'|'queued'|'saved'|'pending', status, commandId, configRevision })
-  async function run(id, charId, { state = null, values = {}, onProgress = () => {} } = {}) {
+  const resultUrlFor = (charId, url, fallback) => url === fallback ? url : fallback;
+  async function readResult(id, charId, pending, options = {}) {
+    const a = action(id);
+    const path = a?.result === 'quarantine' && pending.commandId
+      ? resolveRescuePath(a.resultPath, {charId, commandId: pending.commandId})
+      : a?.result === 'command' && pending.requestId
+        ? resolveRescuePath(RESCUE_PATHS.commandResult, {charId, requestId: pending.requestId}) : null;
+    if (!path || pending.resultUrl && pending.resultUrl !== path)
+      return {...pending, phase: 'unknown', code: 'RESCUE_RESULT_UNKNOWN'};
+    const response = await request('GET', path, null, options);
+    const body = response.body;
+    // Quarantine requestId identifies this GET's audit event, not the POST.
+    const exact = body?.charId === Number(charId) && (a.result === 'quarantine'
+      ? body.commandId === pending.commandId
+      : body.requestId === pending.requestId && (!body.command || body.command.charId === Number(charId))
+        && (!pending.commandId || body.command?.commandId === pending.commandId));
+    if (response.ok && !exact) return {...pending, phase: 'unknown', code: 'RESCUE_RESULT_UNKNOWN', resultUrl: path};
+    const result = classifyRescueResult(a.result, response);
+    return {...pending, ...result, polls: 1, resultUrl: path};
+  }
+  // One submit followed by one result read. Only an explicit operator action reads the same ID again.
+  async function run(id, charId, { state = null, values = {}, onProgress = () => {}, signal, isCurrent = () => true } = {}) {
+    const owns = () => !signal?.aborted && isCurrent();
+    const transport = {signal, isCurrent: owns};
+    const progress = value => {if (owns()) onProgress(value);};
     const a = action(id);
     if (!a || !a.available) return { phase: 'failed', code: 'rescue_api_not_deployed' };
     const rid = requestId();
     const built = buildRescueBody(id, { requestId: rid, state, values });
     if (built.error) return { phase: 'failed', code: built.error, detail: built.detail, requestId: rid };
-    onProgress({ phase: 'submitting' });
-    const submitted = await request(a.method, resolveRescuePath(a.path, { charId }), built.body);
+    if (!owns()) return {phase: 'cancelled', requestId: rid};
+    // The quarantine backend uses the submitted requestId as commandId, even if acceptance is lost.
+    const identity = {requestId: rid, commandId: a.result === 'quarantine' ? rid : null,
+      resultUrl: a.result === 'quarantine' ? resolveRescuePath(a.resultPath, {charId, commandId: rid})
+        : a.result === 'command' ? resolveRescuePath(RESCUE_PATHS.commandResult, {charId, requestId: rid}) : null};
+    const unknown = () => ({...identity, phase: 'unknown', code: 'RESCUE_RESULT_UNKNOWN'});
+    progress({phase: 'submitting', ...identity});
+    const submitted = await request(a.method, resolveRescuePath(a.path, { charId }), built.body, transport);
     const body = submitted.body ?? {};
-    if (a.result === 'sync') {
-      return submitted.ok && body.ok
-        ? { phase: 'confirmed', requestId: rid, commandId: body.command?.commandId ?? null }
-        : { phase: 'failed', code: body.blocker ?? body.error ?? `HTTP ${submitted.status}`, requestId: rid };
+    if (!owns() || submitted.cancelled) return {...identity, phase: 'cancelled'};
+    if (!submitted.status || submitted.status >= 500) return unknown();
+    if (!submitted.ok) {
+      // Match the rescue backend: auth/rate-limit responses do not prove non-admission.
+      if (![400, 404, 409, 410, 412, 422].includes(submitted.status) || body.ok !== false ||
+          !(body.blocker || body.error) || body.requestId != null && body.requestId !== rid) return unknown();
+      return {...identity, phase: 'failed', code: body.blocker ?? body.error ?? `HTTP ${submitted.status}`};
     }
+    if (a.result === 'sync') {
+      if (typeof body.ok !== 'boolean') return unknown();
+      return body.ok
+        ? { ...identity, phase: 'confirmed', commandId: body.command?.commandId ?? null }
+        : { ...identity, phase: 'failed', code: body.blocker ?? body.error ?? `HTTP ${submitted.status}` };
+    }
+    if (body.requestId !== rid || body.charId !== Number(charId)) return unknown();
     let resultUrl, commandId, configRevision = null;
     if (a.result === 'quarantine') {
-      // Fresh submit: 202 { ok:true, commandId, state:'QUEUED' }; idempotent replay: { ok:false, state:'PENDING', commandId, resultUrl }.
-      commandId = body.commandId ?? null;
-      if (!submitted.ok || !(body.ok === true || body.state === 'PENDING') || !commandId)
-        return { phase: 'failed', code: body.error ?? (commandId ? `HTTP ${submitted.status}` : 'missing_command_id'), requestId: rid };
-      resultUrl = resultUrlFor(charId, body.resultUrl, resolveRescuePath(a.resultPath, { charId, commandId }));
+      // Fresh 202 and idempotent replay both refer to this original command.
+      if (!(body.ok === true && body.state === 'QUEUED' || body.ok === false && body.state === 'PENDING') || body.commandId !== rid) return unknown();
+      commandId = rid;
+      resultUrl = resultUrlFor(charId, body.resultUrl, identity.resultUrl);
     } else {
-      // 202 { ok:true, state:'QUEUED', requestId, command|null, operation, backupId, configRevision, resultUrl }
-      if (!submitted.ok || body.ok !== true) return { phase: 'failed', code: body.error ?? `HTTP ${submitted.status}`, requestId: rid };
-      commandId = body.command?.commandId ?? null; // grind-target may legitimately have no command
+      // grind-target may legitimately have no command, or a different commandId.
+      if (body.ok !== true || body.state !== 'QUEUED' || body.command && body.command.charId !== Number(charId)) return unknown();
+      commandId = body.command?.commandId ?? null;
       configRevision = id === 'setSupplyRules' ? int(body.configRevision) : null;
-      resultUrl = resultUrlFor(charId, body.resultUrl, resolveRescuePath(RESCUE_PATHS.commandResult, { charId, requestId: body.requestId ?? rid }));
+      resultUrl = resultUrlFor(charId, body.resultUrl, identity.resultUrl);
     }
-    onProgress({ phase: configRevision !== null ? 'saved' : 'queued', status: body.command?.status ?? body.state ?? 'QUEUED', commandId, configRevision });
-    const final = await pollRescueResult({
-      kind: a.result, intervalMs, timeoutMs: a.timeoutMs, sleep, now,
-      fetchResult: () => request('GET', resultUrl),
-      onProgress: (p) => onProgress({ phase: 'pending', status: p.status, commandId, configRevision }),
-    });
-    return { ...final, requestId: rid, commandId, configRevision, resultUrl };
+    progress({phase: configRevision !== null ? 'saved' : 'queued', status: body.command?.status ?? body.state ?? 'QUEUED', requestId: rid, resultUrl, commandId, configRevision});
+    const final = await readResult(id, charId, {requestId: rid, commandId, configRevision, resultUrl}, transport);
+    return owns() ? final : {...final, phase: 'cancelled'};
   }
-  return { actions, action, isAvailable, readState, run };
+  return { actions, action, isAvailable, readState, readResult, run };
 }
 
 // ---------------------------------------------------------------------------

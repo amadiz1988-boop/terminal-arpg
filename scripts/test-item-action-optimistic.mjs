@@ -3,7 +3,7 @@
 // node scripts/test-item-action-optimistic.mjs [--samples N] [--baseline <git-ref>]
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readDashboardTestFile as readFileSync } from './lib/dashboard-asset-version-test.mjs';
 import vm from 'node:vm';
 
 const root = new URL('../', import.meta.url);
@@ -169,7 +169,7 @@ async function measure(app, label) {
   for (const prop of ['width', 'min-width', 'height', 'padding', 'border', 'background', 'font:'])
     assert.ok(!new RegExp(`^\s*${prop}`, 'm').test(rule.replace(/\/\*[\s\S]*?\*\//g, '')), `skin ${prop} overridden`);
   const html = read('ops/ro-stack/dashboard/index.html');
-  assert.ok(html.indexOf('/item-optimistic.js?v=g201-v1') > 0);
+  assert.ok(html.indexOf((await import('./lib/dashboard-asset-version-test.mjs')).dashboardAssetUrl('item-optimistic.js')+'"') > 0);
   assert.ok(html.indexOf('/item-optimistic.js') < html.indexOf('/app.js?v='), 'helper loads before app.js');
 }
 

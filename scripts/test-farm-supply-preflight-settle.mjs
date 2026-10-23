@@ -11,6 +11,7 @@ import { runInNewContext } from 'node:vm';
 import { resolve, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
+import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 
 const stack = resolve(process.env.W_SETTLE_STACK_ROOT ?? join(import.meta.dirname, '../ops/ro-stack'));
 const { awaitLiveRevision } = await import(pathToFileURL(join(stack, 'persistent-agent/await-live-revision.mjs')))
@@ -39,7 +40,7 @@ function setup({ relay = new FakeRelay(), exportDelayMs = 20, push = true, expor
   // The state row holds the confirmed revision at once; only the live-status export lags.
   const view = () => ({ available: true, controller: 'SERVER_AGENT', agentMode: 'PERSISTENT_IDLE', revision: Math.max(8, db.revision),
     liveStatus: { fresh: true, revision: db.revision, map: 'g8l_hub' } });
-  const context = { HttpError, Number, Object, SERVER_AGENT_OWNER: 'SERVER_AGENT', farmOperations: createFarmOperationLifecycle(),
+  const context = { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit, HttpError, Number, Object, SERVER_AGENT_OWNER: 'SERVER_AGENT', farmOperations: createFarmOperationLifecycle(),
     getOwnershipStatus: async () => ({ revision: 7, targetRules: policy ? { supplyPolicy: {} } : {} }),
     configureSavedNativeSupplyPolicy: async () => {
       configured.push(1);

@@ -35,7 +35,7 @@ const view = defaultHuntView();
 Object.assign(view.combat, { style: 'HYBRID_DAMAGE', potionHp: 35, potionOrder: 'strong', flySearch: false,
   attackSkills: [{ skillId: 5, level: 7, enabled: true, sp: 50 }],
   recoverySkills: [{ skillId: 28, level: 3, enabled: true, hp: 40 }] });
-Object.assign(view.supply, { enabled: true, potionBelow: 20, weight: 70, storeLoot: true, keepExtra: [909, 4001],
+Object.assign(view.supply, { potionBelow: 20, weight: 70, storeLoot: true, keepExtra: [909, 4001],
   slotOn: false, buy: { 501: 200, 502: 0, 503: 0, 504: 50, 645: 0, 656: 0, 657: 0 } });
 const edited = applyViewToConfig(base, view).config;
 ok(() => assert.deepEqual(validateCanonicalConfig(edited), []));

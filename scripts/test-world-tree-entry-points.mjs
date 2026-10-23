@@ -3,8 +3,10 @@
 // travel presentation is correct at the hub (no film/overlay) and away (overlay first, UI after
 // confirmation, bounded failure). Also covers 轉蛋 and 「回世界樹」 (Web only; no Production, no DB).
 //   node scripts/test-world-tree-entry-points.mjs --native-root <ghost-island-rathena checkout>
+import { expandNativeSource } from './lib/pa-source.mjs';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
+import { readDashboardTestFile as readFileSync } from './lib/dashboard-asset-version-test.mjs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SERVICE_KINDS, SERVICE_HUB_MAP } from '../ops/ro-stack/dashboard/service-entry-contract.mjs';
@@ -13,6 +15,7 @@ import { ServiceEntrySession } from '../ops/ro-stack/dashboard/service-entry-ses
 import { serviceEntryMessage } from '../ops/ro-stack/dashboard/service-entry-messages.mjs';
 import { createHubReturn, HUB_RETURN_MESSAGES, HUB_MAP } from '../ops/ro-stack/dashboard/world-tree-return.mjs';
 import { createLiveStatusView } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
+import { dashboardModuleUrl, dashboardModuleScriptUrl } from './lib/dashboard-asset-version-test.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const argIndex = process.argv.indexOf('--native-root');
@@ -23,7 +26,7 @@ const read = (...parts) => readFileSync(join(...parts), 'utf8');
 let checks = 0; const ok = (name) => { checks++; console.log(`PASS ${name}`); };
 
 // 1. Native accepted kinds == Web SERVICE_KINDS.
-const pa = read(nativeRoot, 'src/map/persistent_agent.cpp');
+const pa = expandNativeSource(read(nativeRoot, 'src/map/persistent_agent.cpp'), nativeRoot);
 const validStart = pa.indexOf('bool service_entry_kind_valid(const std::string& kind) {');
 assert.ok(validStart >= 0, 'NATIVE_KIND_VALIDATOR_NOT_FOUND');
 const validator = pa.slice(validStart, pa.indexOf('\n}', validStart));
@@ -71,7 +74,8 @@ assert.ok(!SERVICE_KINDS.includes('GACHA') && !nativeKinds.includes('GACHA'));
 const returnScript = html.match(/<script type="module" src="\/world-tree-return\.mjs(\?v=[^"]+)"><\/script>/);
 assert.ok(returnScript, 'RETURN_SCRIPT_MISSING');
 const gacha = read(dash, 'gacha-shell.mjs');
-assert.ok(gacha.includes(`from './world-tree-return.mjs${returnScript[1]}'`), 'GACHA_RETURN_MODULE_VERSION_MISMATCH');
+assert.equal(dashboardModuleUrl(gacha.match(/from '([^']*world-tree-return\.mjs[^']*)'/)[1], html, '/gacha-shell.mjs'),
+  dashboardModuleScriptUrl(html, 'world-tree-return.mjs'), 'GACHA_RETURN_MODULE_VERSION_MISMATCH');
 assert.ok(/if \(entry\?\.onHub\) \{ location\.assign\('\/poc\/gacha-v1\/live\.html'\); return; \}/.test(gacha));
 assert.ok(/worldTreeReturn\.run\(currentCharId\(\)\)[\s\S]*entry = await readEntry\(\);\s*if \(entry\?\.onHub\)/.test(gacha),
   'GACHA_OPENS_ONLY_AFTER_SERVER_ONHUB');

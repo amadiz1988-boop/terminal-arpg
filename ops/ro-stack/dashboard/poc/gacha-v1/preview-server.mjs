@@ -21,7 +21,7 @@ const BGM = ['Let It Out_320k.mp3', 'HIORIYITAI.mp3', 'LiSA - 炎 _ THE FIRST TA
 const types = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.mp4': 'video/mp4', '.jpg': 'image/jpeg', '.png': 'image/png', '.mp3': 'audio/mpeg', '.wav': 'audio/wav'};
 function resolve(urlPath) {
-  if (['/ro-asset-resolver.js', '/kafra-contract.mjs', '/card-synthesis-effects.mjs', '/audio-prefs.mjs', '/service-push.mjs', '/state-delta.js', '/state-write.mjs'].includes(urlPath))
+  if (['/ro-asset-resolver.js', '/kafra-contract.mjs', '/card-synthesis-effects.mjs', '/audio-prefs.mjs', '/service-push.mjs', '/state-delta.js', '/command-tracking.js', '/state-delta-commands.js', '/state-write.mjs', '/command-outcome.mjs', '/reason-text.generated.mjs', '/command-wait.mjs', '/http-read.mjs', '/command-post.mjs'].includes(urlPath))
     return [path.resolve(here, '../..'), path.resolve(here, '../..', urlPath.slice(1))];
   const bgm = /^\/bgm\/(\d)\.mp3$/.exec(urlPath);
   if (bgm && BGM[Number(bgm[1])]) return [assetRoot, path.join(assetRoot, BGM[Number(bgm[1])])];

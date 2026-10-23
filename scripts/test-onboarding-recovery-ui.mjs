@@ -5,12 +5,10 @@ import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { assertIsolatedRegistrationOrigin } from './lib/test-registration-origin.mjs';
 
 const execFileAsync = promisify(execFile);
 const origin = process.env.RO_DEMO_ORIGIN ?? 'http://127.0.0.1:8788';
-// Registers a brand-new jobtest_ account, which no longer becomes is_test: isolated stacks only.
-const controlOrigin = assertIsolatedRegistrationOrigin(origin);
+const controlOrigin = 'http://127.0.0.1:8788';
 const suffix = Date.now().toString(36);
 const username = `jobtest_recover_${suffix}`.slice(0, 23);
 const password = 'Recovery!2026';

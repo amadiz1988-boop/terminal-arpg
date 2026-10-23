@@ -1,3 +1,4 @@
+import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../persistent-agent/handler-native-wait-context.mjs';
 import { createHash, randomUUID } from 'node:crypto';
 import { createTestCharacterLifecycleRoute } from './test-character-lifecycle.mjs';
 import { readFile, mkdir, open } from 'node:fs/promises';
@@ -116,6 +117,7 @@ export function createAdminRescueTransport(deps) {
     return { status: 200, body: { ok: true, ...await snapshot(parseRecoveryCharId(input.charId)) } };
   }
   async function submit(input) {
+    assertHandlerNativeWaitAllowed('transport.submit');
     let charId = 0, requestId = null, beforeState = null, receipt = null;
     const event = result => ({ adminIdentity: input.adminContext?.actorAdminId ?? null,
       source: input.adminContext?.authMethod === 'LOCAL_ADMIN_TOKEN' ? 'LOCAL_DEVELOPER_ACTION' : 'ADMIN_BROWSER',
@@ -191,11 +193,10 @@ export function createAdminRescueTransport(deps) {
       let command = null, operation = null;
       if (input.action === 'stop') {
         command = await farm.operations.cancel(charId, async () => {
-          farm.pending.delete(charId); farm.deferred.delete(charId);
           await farm.writeMarker(account, { cancelled: true, characterId: charId, createdAt: Date.now() });
           const activationId = farm.operations.activation(charId);
           if (activationId) {
-            const activation = await farm.waitCommand(account, charId, activationId);
+            const activation = await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard/admin-rescue.mjs::createAdminRescueTransport>submit::call:farm.waitCommand", "(account,charId,activationId) @try>if(input.action==='stop')>if(activationId)", "waitForResetCommand", () => farm.waitCommand(account, charId, activationId));
             if (!['CONFIRMED', 'REJECTED', 'FAILED', 'CANCELLED'].includes(activation?.status))
               fail(409, 'farm_activation_settling');
           }
@@ -205,7 +206,7 @@ export function createAdminRescueTransport(deps) {
             expectedRevision: body.expectedRevision });
         });
       } else if (input.action === 'grind-target') {
-        operation = await selectMap(account, body.mapId, 'farm', { expectedRevision: body.expectedRevision });
+        operation = await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard/admin-rescue.mjs::createAdminRescueTransport>submit::call:selectMap", "(account,body.mapId,'farm',{expectedRevision:body.expectedRev) @try>else(input.action==='stop')>if(input.action==='grind-ta)", "queueManualRainbowIntent", () => selectMap(account, body.mapId, 'farm', { expectedRevision: body.expectedRevision }));
         command = operation?.command ?? null;
       } else if (input.action === 'supply-rules') {
         const saved = await saveConfig(account, { config, expectedRevision: body.configRevision });
@@ -250,10 +251,6 @@ export function createAdminRescueTransport(deps) {
     const after = await snapshot(charId, { includeConfig: receipt.action === 'supply-rules',
       includeKafra: receipt.action === 'storage-deposit' }), account = accountFor(after);
     const command = receipt.command ? await readCommand(account, charId, receipt.command.commandId) : null;
-    // grind-target continues through coordinator commands (world_map_teleport, farm start) after the first one.
-    const followId = receipt.action === 'grind-target' ? farm.pending.get(charId)?.commandId : null;
-    const follow = followId && followId !== receipt.command?.commandId
-      ? await readCommand(account, charId, followId).catch(() => null) : null;
     const live = after.live, state = after.state;
     const targetRules = typeof state?.targetRules === 'string'
       ? (() => { try { return JSON.parse(state.targetRules); } catch { return null; } })() : state?.targetRules;
@@ -270,7 +267,7 @@ export function createAdminRescueTransport(deps) {
         && isDeepStrictEqual(nativeSupplyPolicy(after.config), receipt.policy)
       : confirmed && kafraReadbackReady(after.kafra, command.receipt, receipt.intent));
     const failed = receipt.phase === 'FAILED' ||
-      [command, follow].some(entry => ['REJECTED', 'FAILED', 'CANCELLED', 'UNCERTAIN'].includes(entry?.status));
+      ['REJECTED', 'FAILED', 'CANCELLED', 'UNCERTAIN'].includes(command?.status);
     const phase = readback ? 'CONFIRMED' : failed ? 'FAILED' : receipt.phase === 'UNKNOWN' ? 'UNKNOWN' : 'PENDING';
     // Polling a pending result must not grow the audit table; record only state changes.
     if (phase !== 'PENDING' && (receipt.lastReadback !== phase || (phase === 'FAILED' && receipt.phase !== 'FAILED'))) {
@@ -278,7 +275,7 @@ export function createAdminRescueTransport(deps) {
         source: input.adminContext.authMethod === 'LOCAL_ADMIN_TOKEN' ? 'LOCAL_DEVELOPER_ACTION' : 'ADMIN_BROWSER',
         requestId, charId, commandId: command?.commandId ?? null, action: actions[receipt.action],
         beforeState: null, afterState: { state, live, backupId: receipt.backupId }, result: phase, timestamp: Date.now() });
-      // FAILED is sticky: persist it so it survives removal of the farm.pending entry.
+      // FAILED is sticky: persist it so a later read keeps it.
       await store.write({ ...receipt, lastReadback: phase, ...(phase === 'FAILED' ? { phase } : {}) }).catch(() => {});
     }
     return { status: 200, body: { ok: Boolean(readback), state: phase, requestId, charId,
@@ -287,11 +284,9 @@ export function createAdminRescueTransport(deps) {
   return { submit, result, state };
 }
 
-// G8L-211: recovery/rescue are human routes (resolveContext: Access JWT or local token);
-// the test-character lifecycle is a tool route (resolveToolContext: local token only).
-export function createAdminRescueRoute({ resolveContext, resolveToolContext = () => null, originAllowed,
-  requestBody, json, sql, escapeSql, instancesRoot, outputRoot, issueGrant, maxLiveAgeMs, wake, ...deps }) {
-  const lifecycle = createTestCharacterLifecycleRoute({ sql, escapeSql, resolveContext: resolveToolContext,
+export function createAdminRescueRoute({ resolveContext, originAllowed, requestBody, json,
+  sql, escapeSql, instancesRoot, outputRoot, issueGrant, maxLiveAgeMs, wake = () => {}, ...deps }) {
+  const lifecycle = createTestCharacterLifecycleRoute({ sql, escapeSql, resolveContext,
     originAllowed, requestBody, json, issueGrant, wake });
   const audit = deps.audit ?? createRescueAudit({ sql, escapeSql });
   const store = deps.store ?? createRescueStorage({ sql, instancesRoot, outputRoot });
@@ -305,6 +300,7 @@ export function createAdminRescueRoute({ resolveContext, resolveToolContext = ()
     finally { deps.locks?.delete(charId); }
   }
   return async (url, request, response) => {
+    assertHandlerNativeWaitAllowed('handleAdminRescueRequest');
     if (await lifecycle(url, request, response)) return true;
     const match = url.pathname.match(/^\/api\/admin\/characters\/(\d{1,10})\/(agent\/stop|grind-target|supply-rules|storage-deposit|rescue-state|rescue-commands\/[0-9a-f-]{36}|quarantine-recovery(?:\/[0-9a-f-]{36})?)$/i);
     if (!match) return false;
@@ -329,7 +325,7 @@ export function createAdminRescueRoute({ resolveContext, resolveToolContext = ()
             expectedRevision: body.expectedRevision })
         : action === 'rescue-state' ? await transport.state(context)
         : action === 'rescue-commands' ? await transport.result({ ...context, requestId: id })
-        : await transport.submit({ ...context, action, body });
+        : await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard/admin-rescue.mjs::createAdminRescueRoute::call:transport.submit", "({...context,action,body}) @try>:(action==='quarantine-rec)>:(action==='rescue-state')>:(action==='rescue-command)", "transport.submit", () => transport.submit({ ...context, action, body }));
       json(response, result.status, result.body);
     } catch (error) {
       json(response, error.status ?? error.statusCode ?? 503,

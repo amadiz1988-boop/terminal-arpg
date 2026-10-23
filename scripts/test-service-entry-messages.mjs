@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Every service-entry reasonCode reachable from Native and Web must map to Traditional Chinese player text.
 //   node scripts/test-service-entry-messages.mjs --native-root <ghost-island-rathena checkout>
+import { expandNativeSource } from './lib/pa-source.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -35,7 +36,7 @@ function body(source, signature, label) {
 }
 
 // Native: every literal reason in the service-entry admission, travel and restore paths.
-const pa = nativeRoot ? read(nativeRoot, 'src/map/persistent_agent.cpp') : null;
+const pa = nativeRoot ? expandNativeSource(read(nativeRoot, 'src/map/persistent_agent.cpp'), nativeRoot) : null;
 const state = nativeRoot ? read(nativeRoot, 'src/map/persistent_agent_state.cpp') : null;
 const nativeFunctions = [
   'void process_service_enter(const PersistentAgentCommand& command)',
@@ -73,7 +74,7 @@ for (const file of ['service-entry-session.mjs', 'service-entry-contract.mjs', '
 const admission = read(dashboard, 'service-entry-admission.mjs');
 for (const code of [...all(admission, /busy\('([A-Za-z_]+)'/g), ...all(admission, /HttpError\(\d+, '([A-Za-z_]+)'/g)]) webCodes.add(code);
 const server = read(dashboard, 'dashboard.mjs');
-for (const signature of ['async function queueServiceEntryCommand(', 'async function getOwnershipStatus(', 'async function getOwnershipCommand('])
+for (const signature of ['async function queueServiceEntryCommand(', 'async function getOwnershipStatus(', 'async function readOwnershipCommand(', 'async function getOwnershipCommandView('])
   for (const code of all(body(server, signature, 'dashboard'), /HttpError\(\d+, '([A-Za-z_]+)'/g)) webCodes.add(code);
 for (const required of ['SERVICE_ENTRY_INTENT_INVALID', 'SERVICE_ENTRY_REJECTED', 'SERVICE_ENTRY_WAIT_TIMEOUT', 'idempotency_conflict', 'stale_revision'])
   assert.ok(webCodes.has(required), `WEB_EXTRACTION_INCOMPLETE ${required}`);
@@ -90,6 +91,7 @@ for (const [code, text] of Object.entries(SERVICE_ENTRY_MESSAGES)) {
   assert.ok(!simplified.test(text), `MESSAGE_SIMPLIFIED ${code}: ${text}`);
   assert.equal(serviceEntryMessage(code), text);
 }
+assert.equal(serviceEntryMessage('COMMAND_NOT_DELIVERED'), '沒有送達，請再試一次', 'verified transport terminal has exact player text');
 const combat = serviceEntryMessage('SERVICE_ENTRY_COMBAT_RESTRICTED');
 // G8L-227 user rule: AUTO_FARM combat never refuses; this code now means duel/PK only.
 for (const word of ['決鬥', 'PK']) assert.ok(combat.includes(word), `COMBAT_MESSAGE_MISSING ${word}`);
@@ -116,7 +118,7 @@ for (const [code, text] of Object.entries(HUB_RETURN_MESSAGES)) {
   assert.equal(hubReturnMessage(code), text);
 }
 assert.equal(hubReturnMessage('SERVICE_ENTRY_COMBAT_RESTRICTED'), combat);
-assert.match(serviceEntryMessage('SOME_NEW_CODE'), /SOME_NEW_CODE/);
+assert.doesNotMatch(serviceEntryMessage('SOME_NEW_CODE'), /SOME_NEW_CODE|[A-Za-z]{4,}/, 'an unknown code never reaches the player text');
 assert.ok(/[一-鿿]/.test(serviceEntryMessage('SOME_NEW_CODE')));
 assert.ok(serviceEntryMessage(undefined).length > 0);
 assert.equal(serviceEntryMessage('伺服器操作失敗'), '伺服器操作失敗');
