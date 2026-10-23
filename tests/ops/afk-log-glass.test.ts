@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { dashboardAssetUrl } from '../../scripts/lib/dashboard-asset-version-test.mjs';
 
 // G8L-117: the AFK log is one semi-transparent smoke layer and its text stays readable.
 const dashboard = new URL('../../ops/ro-stack/dashboard/', import.meta.url);
@@ -43,7 +44,8 @@ describe('G8L-117 AFK log glass', () => {
   });
 
   it('bumps the game-glass cache key', () => {
-    expect(read('index.html')).toContain('/game-glass.css?v=glass-g201-popup-v1-g236-v3-g203m-g117r38-g269a-g269b-g269c');
+    // G8L-211 controller D31: the cache key follows the actual asset bytes.
+    expect(read('index.html')).toContain(dashboardAssetUrl('game-glass.css') + '"');
   });
 });
 
