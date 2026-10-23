@@ -153,10 +153,9 @@ for (const [name, removed, reason] of [
   }));
 }
 
-test('real PowerShell Get-Plan blocks unsealed/removal candidates and accepts sealed bytes without runtime probes', () => fixture(({ base, candidate, code, put }) => {
+function plan(base, candidate, removed = []) {
   const deploy = fileURLToPath(new URL('../ops/ro-stack/deploy-211/deploy-211.ps1', import.meta.url));
   const quote = text => `'${text.replaceAll("'", "''")}'`;
-  const plan = (removed = []) => {
     const script = `$ErrorActionPreference='Stop';
       $tokens=$null;$errors=$null;
       $ast=[Management.Automation.Language.Parser]::ParseFile(${quote(deploy)},[ref]$tokens,[ref]$errors);
@@ -180,24 +179,57 @@ test('real PowerShell Get-Plan blocks unsealed/removal candidates and accepts se
       { encoding: 'utf8', timeout: 30000, windowsHide: true });
     assert.equal(result.status, 0, result.stdout + result.stderr);
     return JSON.parse(result.stdout.trim());
-  };
+}
+
+test('real PowerShell Get-Plan blocks unsealed candidates and accepts sealed bytes without runtime probes', () => fixture(({ base, candidate, code, put }) => {
   put(candidate, code('app.js'), 'globalThis.a=2;');
-  const unsealed = plan();
+  const unsealed = plan(base, candidate);
   assert.ok(unsealed.blockers.some(value => value.startsWith('ASSET_VERSIONS_NOT_SEALED(')), JSON.stringify(unsealed));
   versions.buildDashboardAssetVersions({ repoRoot: base, overlayRoot: candidate, outputDir: candidate });
-  assert.deepEqual(plan().blockers, []);
-  const results = [code('leaf.mjs'), '/' + code('leaf.mjs'), String.fromCharCode(92) + code('leaf.mjs').replaceAll('/', String.fromCharCode(92)), '../outside.mjs']
-    .map(removed => {
-      const result = plan([removed]);
-      return { removed, blockers: result.blockers, deletes: result.files.filter(row => row.action === 'delete').map(row => row.rel) };
-    });
-  for (const result of results) console.log('Get-Plan removal proof:', JSON.stringify(result));
-  for (const result of results.slice(0, 3)) {
-    assert.ok(result.blockers.some(value => value.includes('removed by candidate')), JSON.stringify(result));
-    assert.deepEqual(result.deletes, [code('leaf.mjs').replaceAll('/', String.fromCharCode(92))]);
-  }
-  assert.ok(results[3].blockers.some(value => value.startsWith('OUT_OF_ITEM_SCOPE(')), JSON.stringify(results[3]));
+  assert.deepEqual(plan(base, candidate).blockers, []);
 }));
+
+for (const [name, removed, scopedOut = false] of [
+  ['relative', 'ops/ro-stack/dashboard/leaf.mjs'],
+  ['leading slash', '/ops/ro-stack/dashboard/leaf.mjs'],
+  ['backslashes', String.raw`\ops\ro-stack\dashboard\leaf.mjs`],
+  ['leading dot', './ops/ro-stack/dashboard/leaf.mjs'],
+  ['internal parent', 'ops/ro-stack/dashboard/../dashboard/leaf.mjs'],
+  ['double slash', 'ops//ro-stack//dashboard//leaf.mjs'],
+  ['trailing dot', 'ops/ro-stack/dashboard/leaf.mjs.'],
+  ['trailing space', 'ops/ro-stack/dashboard/leaf.mjs '],
+  ['trailing dot and space', 'ops/ro-stack/dashboard/leaf.mjs. '],
+  ['different case', 'OPS/RO-STACK/DASHBOARD/LEAF.MJS'],
+  ['leave and reenter base', '../base/ops/ro-stack/dashboard/leaf.mjs'],
+  ['outside repo', '../outside.mjs', true],
+  ['same-prefix sibling', '../base-sibling/ops/ro-stack/dashboard/leaf.mjs', true],
+]) {
+  test(`real PowerShell Get-Plan seals or scope-blocks deletion: ${name}`, () => fixture(({ base, candidate, page, code, read }) => {
+    versions.buildDashboardAssetVersions({ repoRoot: base, outputDir: candidate });
+    const beforeBase = read(base, page), beforeCandidate = read(candidate, page);
+    const result = plan(base, candidate, [removed]);
+    const deletes = result.files.filter(row => row.action === 'delete');
+    const scopeBlocked = result.blockers.some(value => value.startsWith('OUT_OF_ITEM_SCOPE('));
+    const sealBlocked = result.blockers.some(value => value.startsWith('ASSET_VERSIONS_NOT_SEALED(') && value.includes('removed by candidate'));
+    console.log('Get-Plan removal proof:', JSON.stringify({ name, removed, blockers: result.blockers, deletes }));
+    assert.ok(scopeBlocked || (deletes.length > 0 && sealBlocked), JSON.stringify(result));
+    if (scopedOut) {
+      assert.equal(scopeBlocked, true);
+      assert.deepEqual(deletes, []);
+    } else {
+      assert.equal(scopeBlocked, false);
+      assert.equal(sealBlocked, true);
+      assert.equal(deletes.length, 1);
+      const expectedRel = (name === 'different case' ? code('leaf.mjs').toUpperCase() : code('leaf.mjs')).replaceAll('/', String.fromCharCode(92));
+      assert.equal(deletes[0].rel, expectedRel);
+      assert.equal(deletes[0].target, join(base, expectedRel));
+      assert.equal(deletes[0].backup, join(base, 'fixture-no-backup', 'prev', expectedRel));
+      assert.notEqual(deletes[0].prod_sha256, 'ABSENT');
+    }
+    assert.equal(read(base, page), beforeBase);
+    assert.equal(read(candidate, page), beforeCandidate);
+  }));
+}
 
 test('failed dependency planning never writes a partial build', () => fixture(({ base, candidate, page, code, put, read }) => {
   put(candidate, page, 'previous sealed output');
