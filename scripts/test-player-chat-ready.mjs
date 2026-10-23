@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import {runInNewContext} from 'node:vm';
+const busScripts = (await Promise.all(['state-delta.js','state-delta-commands.js','command-tracking.js'].map(name =>
+  readFile(new URL('../ops/ro-stack/dashboard/' + name, import.meta.url), 'utf8')))).join('\n');
 
 // G8L-70/G8L-71 Player chat readiness: controls open only when the inbound
 // Native-confirmed feed AND the outbound capability for the channel are proven.
@@ -26,6 +29,10 @@ function constSource(name) {
   assert.ok(start >= 0, 'missing const ' + name);
   return app.slice(start, balanced(app, app.indexOf('{', start))) + ';';
 }
+const auxiliaryStart=app.indexOf("  for (const type of ['social','gameplay','voice','service','mail','diary','reset'])");
+const auxiliaryEnd=app.indexOf('  // Native has not supplied a full yet.',auxiliaryStart);
+assert.ok(auxiliaryStart>0&&auxiliaryEnd>auxiliaryStart);
+const auxiliary=app.slice(auxiliaryStart,auxiliaryEnd);
 function submitSource() {
   const marker = "$('#chatForm').onsubmit = ";
   const start = app.indexOf(marker);
@@ -53,19 +60,28 @@ function harness({ authenticated = true, name = 'Tester', gameHidden = false } =
   els['#game'].isHidden = gameHidden;
   const calls = [], timers = [], rows = [];
   const state = { apiImpl: async () => ({ cursor: 'c1', events: [], reset: false, capabilities: READY }) };
+  const runtime = {AbortController,DOMException,TextEncoder,URL,console,queueMicrotask,
+    setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length;},clearTimeout(){}};
+  runInNewContext(busScripts,runtime);
+  const session=runtime.StateDelta.createStreamSession(()=> 'fixture-token');
   const code = [
     'let authenticated=env.authenticated,currentCharacterName=env.name,chatReady=false,chatTransportReady=false,chatCapabilities=null,',
-    "currentChatSendChannel='public',socialTimer=null,socialPollActive=false,socialPollFailures=0,socialCursor=null,lastState={character:{charId:150105}};",
+    "currentChatSendChannel='public',socialLoadActive=false,socialCursor=null,lastState={character:{charId:150105}},classicAuthEpoch=1,classicAuthLifetime=new AbortController(),appCommandCharId=null,appCommandController=null;",
+    functionSource('captureClassicAccountScope'),functionSource('appCommandScope'),
     "function currentWebInterest(){return authenticated===false||els['#game'].isHidden?'NO_WEB':'COMBAT';}",
     constSource('chatErrorTexts'), functionSource('chatErrorText'), functionSource('chatCapabilityReady'), functionSource('chatChannelUnwired'),
     functionSource('chatPrerequisitesMet'), functionSource('chatChannelHint'),
     functionSource('applyChatReadiness'), functionSource('selectChatSendChannel'),
-    functionSource('pollSocial'), functionSource('trackChatCommand'), 'const submit=' + submitSource() + ';',
-    'return {submit,pollSocial,applyChatReadiness,selectChatSendChannel,trackChatCommand,',
-    'get chatReady(){return chatReady},get failures(){return socialPollFailures}};',
+    functionSource('loadSocialOnce'), functionSource('trackChatCommand'), 'const submit=' + submitSource() + ';',
+    'const stream={addEventListener:(type,fn)=>streamListeners.set(type,fn)},stateStream=stream;',auxiliary,
+    'return {submit,loadSocialOnce,applyChatReadiness,selectChatSendChannel,trackChatCommand,',
+    'pushSocial:data=>streamListeners.get("social")({data:JSON.stringify(data)}),',
+    'get chatReady(){return chatReady},close(){classicAuthLifetime.abort();appCommandController?.abort();}};',
   ].join('\n');
   const stubs = {
-    els, env: { authenticated, name },
+    els, env: { authenticated, name }, globalThis:runtime,stateStreamSession:session,
+    streamListeners:new Map(),seen(){},window:{dispatchEvent(){}},CustomEvent:class {constructor(type,init){this.type=type;this.detail=init.detail;}},
+    console:{error:(...args)=>assert.fail(args.map(String).join(' '))},
     $: (selector) => els[selector], show() {},
     chatChannelDefs: { all: { label: '全部', readonly: true }, public: { label: '一般', capability: 'publicText' },
       private: { label: '密語', capability: 'privateText', target: true }, party: { label: '隊伍', capability: 'partyText' },
@@ -79,7 +95,8 @@ function harness({ authenticated = true, name = 'Tester', gameHidden = false } =
     pendingChatKey: (...parts) => parts.join('|'), pendingChatRows: new Map(), currentChatChannel: 'all',
   };
   const run = new Function(...Object.keys(stubs), code)(...Object.values(stubs));
-  return { run, els, calls, timers, state, rows, pending: stubs.pendingChatRows };
+  return { run, els, calls, timers, state, rows, pending: stubs.pendingChatRows,
+    push: row=>runtime.StateDelta.commands.deliver({command:row}),session };
 }
 const enabled = (h) => !h.els['#chatInput'].disabled && !h.els['#chatSend'].disabled;
 const settle = async () => { for (let i = 0; i < 80; i += 1) await Promise.resolve(); };
@@ -88,22 +105,33 @@ const check = async (name, fn) => { await fn(); checks += 1; console.log('PASS '
 
 await check('ready_transition_centralized', () => {
   assert.equal((app.match(/chatReady\s*=[^=]/g) || []).length, 2);
-  assert.match(functionSource('enterGame'), /void pollSocial\(\);/);
-  assert.match(functionSource('enterGame'), /applyChatReadiness\(false,/);
+  assert.match(functionSource('enterGameUnguarded'), /void loadSocialOnce\(\);/);
+  assert.doesNotMatch(app,/function pollSocial\(/);
+  assert.doesNotMatch(functionSource('loadSocialOnce'),/setTimeout|setInterval/);
+  assert.match(functionSource('enterGameUnguarded'), /applyChatReadiness\(false,/);
 });
 await check('ready_only_when_inbound_and_outbound_proven', async () => {
   const h = harness();
   h.run.applyChatReadiness(false, '同步');
   assert.equal(enabled(h), false);
-  await h.run.pollSocial();
+  await h.run.loadSocialOnce();
   assert.equal(h.run.chatReady, true);
   assert.equal(enabled(h), true);
   assert.equal(h.calls[0].url, '/api/social');
 });
+await check('pushed_capabilities_are_character_and_takeover_scoped_without_GET',()=>{
+  const h=harness();h.run.applyChatReadiness(false,'同步');
+  h.run.pushSocial({characterId:999,cursor:'wrong',capabilities:READY});assert.equal(enabled(h),false);
+  h.run.pushSocial({characterId:150105,cursor:'push-1',capabilities:READY});assert.equal(enabled(h),true);
+  h.run.pushSocial({characterId:150105,capabilities:{publicText:{outbound:false,inbound:true,reason:'CHAT_CHARACTER_OFFLINE'}}});
+  assert.equal(enabled(h),false);assert.match(h.els['#chatStatus'].textContent,/不在線上/);
+  h.session.markTaken();h.run.pushSocial({characterId:150105,capabilities:READY});assert.equal(enabled(h),false);
+  assert.equal(h.calls.length,0,'capability pushes never trigger a read');h.run.close();
+});
 await check('outbound_unavailable_fails_closed_with_reason', async () => {
   const h = harness();
   h.state.apiImpl = async () => ({ cursor: 'c1', events: [], capabilities: { publicText: { outbound: false, inbound: true, reason: 'CHAT_CHARACTER_OFFLINE' } } });
-  await h.run.pollSocial();
+  await h.run.loadSocialOnce();
   assert.equal(h.run.chatReady, false);
   assert.equal(enabled(h), false);
   assert.match(h.els['#chatStatus'].textContent, /不在線上/);
@@ -111,53 +139,54 @@ await check('outbound_unavailable_fails_closed_with_reason', async () => {
 await check('missing_capabilities_fail_closed', async () => {
   const h = harness();
   h.state.apiImpl = async () => ({ cursor: 'c1', events: [] });
-  await h.run.pollSocial();
+  await h.run.loadSocialOnce();
   assert.equal(h.run.chatReady, false);
   assert.equal(enabled(h), false);
 });
 await check('unauth_hidden_or_no_character_fail_closed', async () => {
   for (const options of [{ authenticated: false }, { gameHidden: true }]) {
     const h = harness(options);
-    await h.run.pollSocial();
+    await h.run.loadSocialOnce();
     assert.equal(h.run.chatReady, false);
     assert.equal(enabled(h), false);
     assert.equal(h.calls.length, 0);
   }
   const h = harness({ name: '' });
-  await h.run.pollSocial();
+  await h.run.loadSocialOnce();
   assert.equal(h.run.chatReady, false);
 });
 await check('inbound_failure_closes_then_reconnect_recovers', async () => {
   const h = harness();
-  await h.run.pollSocial();
+  await h.run.loadSocialOnce();
   h.state.apiImpl = async () => { throw new Error('network down'); };
-  await h.run.pollSocial();
+  await h.run.loadSocialOnce();
   assert.equal(h.run.chatReady, false);
-  assert.equal(h.els['#chatStatus'].textContent, '對話重新連線中');
+  assert.equal(h.els['#chatStatus'].textContent, '對話暫時無法讀取');
   h.state.apiImpl = async () => ({ cursor: 'c2', events: [], capabilities: READY });
-  await h.run.pollSocial();
+  await h.run.loadSocialOnce();
   assert.equal(h.run.chatReady, true);
   h.state.apiImpl = async () => { throw new Error('請先登入'); };
-  await h.run.pollSocial();
+  await h.run.loadSocialOnce();
   assert.equal(h.els['#chatStatus'].textContent, '請重新登入後使用對話');
 });
-await check('single_flight_poll', async () => {
+await check('single_flight_explicit_read_without_periodic_reload', async () => {
   const h = harness();
   let release;
   h.state.apiImpl = () => new Promise((resolve) => { release = () => resolve({ cursor: 'c1', events: [], capabilities: READY }); });
-  const first = h.run.pollSocial();
-  await h.run.pollSocial();
+  const first = h.run.loadSocialOnce();
+  await h.run.loadSocialOnce();
   release();
   await first;
   assert.equal(h.calls.length, 1);
   assert.equal(h.run.chatReady, true);
+  assert.equal(h.timers.length,0,'an explicit social read cannot schedule another read');
 });
 await check('non_public_channel_emotion_voice_closed', async () => {
   const h = harness();
   h.run.applyChatReadiness(false, '同步');
   // G8L-239: the emote picker toggle follows the chat connection only.
   assert.equal(h.els['#emotionToggle'].disabled, true);
-  await h.run.pollSocial();
+  await h.run.loadSocialOnce();
   assert.equal(h.els['#emotionToggle'].disabled, false);
   h.run.selectChatSendChannel('clan'); // G8L-251: guild is wired; clan is still unwired.
   assert.equal(enabled(h), false);
@@ -177,17 +206,17 @@ await check('global_channel_follows_global_capability', async () => {
   const h = harness();
   h.state.apiImpl = async () => ({ cursor: 'c1', events: [], reset: false,
     capabilities: { ...READY, globalText: { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' } } });
-  await h.run.pollSocial();
+  await h.run.loadSocialOnce();
   h.run.selectChatSendChannel('global');
   assert.equal(enabled(h), false);
   assert.match(h.els['#chatStatus'].textContent, /尚未開放/);
   h.state.apiImpl = async () => ({ cursor: 'c1', events: [], reset: false, capabilities: READY });
-  await h.run.pollSocial();
+  await h.run.loadSocialOnce();
   assert.equal(enabled(h), false);
   h.state.apiImpl = async (url, options) => url === '/api/social' && options
     ? { commandId: JSON.parse(options.body).commandId, status: 'QUEUED' }
     : { cursor: 'c1', events: [], reset: false, capabilities: { ...READY, globalText: { outbound: true, inbound: true, reason: null } } };
-  await h.run.pollSocial();
+  await h.run.loadSocialOnce();
   assert.equal(enabled(h), true);
   assert.match(h.els['#chatStatus'].textContent, /所有在線玩家/);
   h.calls.length = 0;
@@ -196,7 +225,7 @@ await check('global_channel_follows_global_capability', async () => {
   assert.equal(JSON.parse(h.calls[0].options.body).channel, 'global');
   h.state.apiImpl = async () => ({ cursor: 'c1', events: [], reset: false,
     capabilities: { ...READY, globalText: { outbound: false, inbound: true, reason: 'CHAT_CHARACTER_OFFLINE' } } });
-  await h.run.pollSocial();
+  await h.run.loadSocialOnce();
   assert.equal(enabled(h), false);
   assert.match(h.els['#chatStatus'].textContent, /不在線上/);
   assert.equal(constSource('chatErrorTexts').includes("CHAT_MUTED_BY_NATIVE_POLICY: '角色目前被禁言"), true);
@@ -206,17 +235,17 @@ await check('guild_channel_follows_guild_capability', async () => {
   const h = harness();
   h.state.apiImpl = async () => ({ cursor: 'c1', events: [], reset: false,
     capabilities: { ...READY, guildText: { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' } } });
-  await h.run.pollSocial();
+  await h.run.loadSocialOnce();
   h.run.selectChatSendChannel('guild');
   assert.equal(enabled(h), false);
   assert.match(h.els['#chatStatus'].textContent, /尚未開放/);
   h.state.apiImpl = async () => ({ cursor: 'c1', events: [], reset: false, capabilities: READY });
-  await h.run.pollSocial();
+  await h.run.loadSocialOnce();
   assert.equal(enabled(h), false, 'missing guildText fails closed');
   h.state.apiImpl = async (url, options) => url === '/api/social' && options
     ? { commandId: JSON.parse(options.body).commandId, status: 'QUEUED' }
     : { cursor: 'c1', events: [], reset: false, capabilities: { ...READY, guildText: { outbound: true, inbound: true, reason: null } } };
-  await h.run.pollSocial();
+  await h.run.loadSocialOnce();
   assert.equal(enabled(h), true);
   assert.match(h.els['#chatStatus'].textContent, /公會成員/);
   h.calls.length = 0;
@@ -242,14 +271,14 @@ await check('party_channel_follows_party_capability', async () => {
   const h = harness();
   h.state.apiImpl = async () => ({ cursor: 'c1', events: [], reset: false,
     capabilities: { ...READY, partyText: { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' } } });
-  await h.run.pollSocial();
+  await h.run.loadSocialOnce();
   h.run.selectChatSendChannel('party');
   assert.equal(enabled(h), false);
   assert.match(h.els['#chatStatus'].textContent, /尚未開放/);
   h.state.apiImpl = async (url, options) => url === '/api/social' && options
     ? { commandId: JSON.parse(options.body).commandId, status: 'QUEUED' }
     : { cursor: 'c1', events: [], reset: false, capabilities: { ...READY, partyText: { outbound: true, inbound: true, reason: null } } };
-  await h.run.pollSocial();
+  await h.run.loadSocialOnce();
   assert.equal(enabled(h), true);
   assert.match(h.els['#chatStatus'].textContent, /同隊/);
   h.calls.length = 0;
@@ -259,7 +288,7 @@ await check('party_channel_follows_party_capability', async () => {
 });
 await check('send_posts_session_bound_command_without_identity', async () => {
   const h = harness();
-  await h.run.pollSocial();
+  await h.run.loadSocialOnce();
   h.calls.length = 0;
   h.els['#chatInput'].value = ' hello hub ';
   h.state.apiImpl = async (url, options) => url === '/api/social' ? { commandId: JSON.parse(options.body).commandId, status: 'QUEUED' } : new Promise(() => {});
@@ -274,19 +303,19 @@ await check('send_posts_session_bound_command_without_identity', async () => {
 await check('whisper_opens_only_with_private_capability', async () => {
   const h = harness();
   h.state.apiImpl = async () => ({ cursor: 'c1', events: [], capabilities: { ...READY, privateText: { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' } } });
-  await h.run.pollSocial();
+  await h.run.loadSocialOnce();
   h.run.selectChatSendChannel('private');
   assert.equal(enabled(h), false);
   assert.match(h.els['#chatStatus'].textContent, /尚未開放/);
   h.state.apiImpl = async () => ({ cursor: 'c1', events: [], capabilities: READY });
-  await h.run.pollSocial();
+  await h.run.loadSocialOnce();
   assert.equal(enabled(h), true);
   assert.equal(h.els['#chatInput'].placeholder, '輸入密語內容');
   assert.match(h.els['#chatStatus'].textContent, /密語/);
 });
 await check('whisper_send_requires_and_posts_target', async () => {
   const h = harness();
-  await h.run.pollSocial();
+  await h.run.loadSocialOnce();
   h.run.selectChatSendChannel('private');
   h.calls.length = 0;
   h.els['#chatInput'].value = 'psst';
@@ -304,15 +333,18 @@ await check('whisper_send_requires_and_posts_target', async () => {
 await check('whisper_native_reject_reason_shown', async () => {
   for (const [reasonCode, text] of [['WHISPER_TARGET_OFFLINE', /不在線上/], ['WHISPER_BLOCKED', /拒收/], ['WHISPER_SENDER_MUTED', /禁言/]]) {
     const h = harness();
-    await h.run.pollSocial();
+    await h.run.loadSocialOnce();
     h.run.selectChatSendChannel('private');
     h.els['#chatRecipient'].value = 'Alice';
     h.els['#chatInput'].value = 'psst';
     let id;
     h.state.apiImpl = async (url, options) => {
-      if (url === '/api/social' && options) { id = JSON.parse(options.body).commandId; return { commandId: id }; }
-      if (url.endsWith(id)) return { command: { status: 'REJECTED', reasonCode } };
-      return { cursor: 'c1', events: [], capabilities: READY };
+      if (url === '/api/social' && options.method === 'POST') {
+        id = JSON.parse(options.body).commandId;
+        queueMicrotask(()=>h.push({commandId:id,charId:150105,action:'social_whisper',status:'REJECTED',reasonCode}));
+        return { commandId: id };
+      }
+      assert.fail('a pushed rejection must not trigger command GET');
     };
     await h.run.submit({ preventDefault() {} });
     await settle();
@@ -322,7 +354,7 @@ await check('whisper_native_reject_reason_shown', async () => {
 });
 await check('native_byte_limit_checked_before_send', async () => {
   const h = harness();
-  await h.run.pollSocial();
+  await h.run.loadSocialOnce();
   h.calls.length = 0;
   h.els['#chatInput'].value = '字'.repeat(27);
   await h.run.submit({ preventDefault() {} });
@@ -332,29 +364,36 @@ await check('native_byte_limit_checked_before_send', async () => {
 });
 await check('native_reject_marks_row_failed', async () => {
   const h = harness();
-  await h.run.pollSocial();
+  await h.run.loadSocialOnce();
   h.els['#chatInput'].value = 'blocked';
   let id;
   h.state.apiImpl = async (url, options) => {
-    if (url === '/api/social') { id = JSON.parse(options.body).commandId; return { commandId: id }; }
-    if (url.endsWith(id)) return { command: { status: 'REJECTED', reasonCode: 'MESSAGE_REJECTED_BY_NATIVE_POLICY' } };
-    return { cursor: 'c1', events: [], capabilities: READY };
+    if (url === '/api/social' && options.method === 'POST') {
+      id = JSON.parse(options.body).commandId;
+      queueMicrotask(()=>h.push({commandId:id,charId:150105,action:'social_public',status:'REJECTED',reasonCode:'MESSAGE_REJECTED_BY_NATIVE_POLICY'}));
+      return { commandId: id };
+    }
+    assert.fail('rejection must arrive through the shared bus, not GET');
   };
   await h.run.submit({ preventDefault() {} });
   await settle();
-  assert.ok(h.calls.some((c) => c.url === '/api/ro/agents/150105/ownership/commands/' + id));
+  assert.equal(h.calls.some((c) => c.url.includes('/ownership/commands/')),false,'command results are pushed, never polled');
   assert.equal(h.rows[0].classes.has('error'), true);
   assert.equal(h.pending.has(id), false);
   assert.match(h.els['#chatStatus'].textContent, /拒絕/);
 });
 await check('native_confirm_requests_authoritative_feed_row_stays_pending', async () => {
   const h = harness();
-  await h.run.pollSocial();
+  await h.run.loadSocialOnce();
   h.els['#chatInput'].value = 'ok';
   let id, feedReads = 0;
   h.state.apiImpl = async (url, options) => {
-    if (url === '/api/social' && options) { id = JSON.parse(options.body).commandId; return { commandId: id }; }
-    if (url.includes('/ownership/commands/')) return { command: { status: 'CONFIRMED' } };
+    if (url === '/api/social' && options.method === 'POST') {
+      id = JSON.parse(options.body).commandId;
+      queueMicrotask(()=>h.push({commandId:id,charId:150105,action:'social_public',status:'CONFIRMED'}));
+      return { commandId: id };
+    }
+    assert.match(url,/^\/api\/social\?cursor=/);
     feedReads += 1;
     return { cursor: 'c2', events: [], capabilities: READY };
   };
@@ -365,19 +404,21 @@ await check('native_confirm_requests_authoritative_feed_row_stays_pending', asyn
   assert.equal(h.pending.has(id), true);
   assert.equal(h.rows[0].classes.has('error'), false);
 });
-await check('server_command_identity_mismatch_fails', async () => {
+await check('server_command_identity_mismatch_stays_uncertain_until_push', async () => {
   const h = harness();
-  await h.run.pollSocial();
+  await h.run.loadSocialOnce();
   h.els['#chatInput'].value = 'x';
   h.state.apiImpl = async () => ({ commandId: '00000000-0000-0000-0000-000000000001' });
   await h.run.submit({ preventDefault() {} });
-  assert.equal(h.rows[0].classes.has('error'), true);
+  assert.equal(h.rows[0].classes.has('error'), false,'an unknown acceptance cannot invent a Native rejection');
+  assert.equal(h.pending.size,1);assert.equal(h.els['#chatStatus'].textContent,'結果確認中');
+  h.run.close();
 });
 await check('login_expiry_closes_controls', async () => {
   const h = harness();
-  await h.run.pollSocial();
+  await h.run.loadSocialOnce();
   h.els['#chatInput'].value = 'again';
-  h.state.apiImpl = async () => { throw new Error('登入已過期'); };
+  h.state.apiImpl = async () => { throw Object.assign(new Error('登入已過期'),{status:401}); };
   await h.run.submit({ preventDefault() {} });
   assert.equal(h.run.chatReady, false);
   assert.equal(h.els['#chatSend'].disabled, true);

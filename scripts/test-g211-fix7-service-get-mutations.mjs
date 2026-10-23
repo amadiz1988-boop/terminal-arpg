@@ -49,8 +49,8 @@ if (chosen) {
     const count = source.split(signal).length - 1;
     for (let index = 0; index < count; index++) add(file, `scope-signal-${index + 1}`, signal, '', index);
   }
-  add('kafra-ui.mjs', 'submit-automatic-timeout-fallback', "if (error.code !== 'READ_TIMEOUT') await this.readback()", 'await this.readback()', 0);
-  add('kafra-ui.mjs', 'check-automatic-timeout-fallback', "if (error.code !== 'READ_TIMEOUT') await this.readback()", 'await this.readback()', 1);
+  add('kafra-ui.mjs', 'submit-automatic-timeout-fallback', "else this.emit('UNCERTAIN', error.message);", "else { await this.readback(); this.emit('UNCERTAIN', error.message); }");
+  add('kafra-ui.mjs', 'check-automatic-timeout-fallback', "if (!['READ_TIMEOUT', 'REQUEST_TIMEOUT', 'CANCELLED'].includes(error.code)) await this.readback().catch(() => {});", 'await this.readback().catch(() => {});');
   add('merchant-ui.mjs', 'legacy-json-envelope-lost', 'response.json().catch(() => ({}))', 'response.json()', 0);
   add('refine-frozen-ui.mjs', 'preflight-native-rejection-label', "detail==='讀取逾時，請手動重新讀取'", 'false');
   add('world-tree/ui.mjs', 'preflight-native-rejection-label', "detail === '讀取逾時，請手動重新讀取'", 'false');
@@ -58,7 +58,7 @@ if (chosen) {
   for (const mutation of mutations) {
     const memory = spawnSync('powershell.exe', ['-NoProfile', '-Command', '(Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory'], {encoding: 'utf8', timeout: 15000, windowsHide: true});
     const freeGiB = Number(memory.stdout.trim()) / 1024 / 1024;
-    if (memory.status !== 0 || !Number.isFinite(freeGiB) || freeGiB < 6.4) throw Error(`STOP low/unknown RAM: ${freeGiB} GiB`);
+    if (memory.status !== 0 || !Number.isFinite(freeGiB) || freeGiB < 4) throw Error(`STOP low/unknown RAM: ${freeGiB} GiB`);
     const start = performance.now();
     const run = spawnSync(process.execPath, ['--max-old-space-size=2048', '--import', import.meta.url, '--test', fileURLToPath(new URL('test-g211-fix7-service-get.mjs', here)), fileURLToPath(new URL('test-g211-fix7-service-read-ui.mjs', here))], {
       env: {...process.env, G211_SERVICE_MUTATION: JSON.stringify(mutation)}, encoding: 'utf8', timeout: 15000, maxBuffer: 1024 * 1024, windowsHide: true,

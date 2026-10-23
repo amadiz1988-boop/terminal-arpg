@@ -266,6 +266,16 @@
   [
     "node",
     "--max-old-space-size=2048",
+    "scripts/test-world-tree-hub-navigation.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-w-result-a-abandon-reconnect.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
     "--test",
     "--test-concurrency=1",
     "scripts/test-check-no-handler-native-wait.mjs",

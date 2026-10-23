@@ -4,6 +4,7 @@ import {readDashboardTestFile as readFileSync} from './lib/dashboard-asset-versi
 import {execFileSync} from 'node:child_process';
 import {runInNewContext} from 'node:vm';
 import test from 'node:test';
+import {projectMerchantCategory, merchantSessionScope} from '../ops/ro-stack/merchant-category-projection.mjs';
 const base='3b9a02c97befd301b72ecbbe48eb603106181ed6';
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',windowsHide:true});
 const read=p=>readFileSync(p,'utf8').replaceAll('\r\n','\n');
@@ -45,12 +46,17 @@ for(const service of ['merchant','refine','kafra']){
   let reads=0;
   const reader=`read${service[0].toUpperCase()+service.slice(1)}Snapshot`;
   class HttpError extends Error{constructor(status,message){super(message);this.status=status;}}
-  const context={url:{pathname:`/api/${service}`},request:{method:'GET'},response:{},HttpError,
+  const context={url:{pathname:`/api/${service}`,searchParams:new URLSearchParams()},
+   request:{method:'GET',headers:{cookie:'fixture-session'}},response:{},HttpError,
+   projectMerchantCategory,merchantSessionScope,cookie:request=>request.headers.cookie,resolveItemAsset:()=>null,
    json:(_r,status,value)=>({status,value}),[reader]:async a=>{reads++;return a;}};
   const run=account=>runInNewContext(`(async()=>{${code}})()`,{...context,account});
   await assert.rejects(run(null),e=>e.status===401);assert.equal(reads,0);
   const account={accountId:8,characterId:7};const result=await run(account);
-  assert.equal(result.status,200);assert.equal(result.value,account);assert.equal(reads,1);
+  assert.equal(result.status,200);assert.equal(reads,1);
+  if(service==='merchant')assert.deepEqual(JSON.parse(JSON.stringify(result.value)),
+   projectMerchantCategory(account,{accountId:8,sessionScope:merchantSessionScope('fixture-session')}));
+  else assert.equal(result.value,account);
  });
 }
 test('all three panels coexist with baseline scripts and separate service styles',()=>{

@@ -26,7 +26,7 @@ const MUTANTS = [
   ['m4 V2 read limited to its character', 'command-result-push.mjs', 'G211_CMD_PUSH', PUSH, 'charId !== null && `c.char_id=${Number(charId)}`', 'false'],
   ['0 viewers → 0 reads', 'command-result-push.mjs', 'G211_CMD_PUSH', PUSH, 'const viewers = (cid) => [...(broker.byCharacter?.get(cid) ?? [])].filter((viewer) => viewer.delta && !viewer.closed);', 'const viewers = () => [{ accountId: 0 }];'],
   ['wakes during a query fold into one', 'command-result-push.mjs', 'G211_CMD_PUSH', PUSH, 'if (state) { state.again = true; return state.running; }', 'if (state) return query([...(prune(cid)?.keys() ?? [])], cid);'],
-  ['receipt whitelist (TP null)', 'command-result-push.mjs', 'G211_CMD_PUSH', PUSH, 'const allowed = receiptActions instanceof Set ? receiptActions.has(row.action) : receiptActions.includes(row.action);', 'const allowed = true;'],
+  ['receipt whitelist (TP null)', 'command-result-push.mjs', 'G211_CMD_PUSH', PUSH, 'const allowed = journey || (receiptActions instanceof Set ? receiptActions.has(row.action) : receiptActions.includes(row.action));', 'const allowed = true;'],
   ['Kafra arrays omitted + rx', 'command-result-push.mjs', 'G211_CMD_PUSH', PUSH, 'if (omit) for (const key of omit) delete receipt[key];', ''],
   ['TTL expiry', 'command-result-push.mjs', 'G211_CMD_PUSH', PUSH, 'if (now - entry.since >= ttlMs)', 'if (false)'],
   ['V1 30 s window', 'command-result-push.mjs', 'G211_CMD_PUSH', PUSH, 'if (now - entry.since <= v1WindowMs) picked.push', 'picked.push'],
@@ -35,7 +35,7 @@ const MUTANTS = [
   ['commandSource=native stops W2', 'command-result-push.mjs', 'G211_CMD_PUSH', PUSH, "!== 'native';", "!== 'never';"],
   ['relay R1 ignores awaitingFull/gone', 'pa-notify-relay.mjs', 'G211_RELAY', PUSH, "if (this.commandSource === 'web' || !validCommandFrame(event, channel.cid))", "if (channel.awaitingFull || channel.gone || this.commandSource === 'web' || !validCommandFrame(event, channel.cid))"],
   ['relay R1 shape check', 'pa-notify-relay.mjs', 'G211_RELAY', PUSH, 'COMMAND_STATUSES.has(event.command.status) && Buffer.byteLength(JSON.stringify(event)) <= 4096', 'true'],
-  ['relay default web drops Native', 'pa-notify-relay.mjs', 'G211_RELAY', PUSH, "commandSource = 'web' })", "commandSource = 'both' })"],
+  ['relay default web drops Native', 'pa-notify-relay.mjs', 'G211_RELAY', PUSH, "commandSource = 'web', random = Math.random })", "commandSource = 'both', random = Math.random })"],
   // P0 W-P0a removed the congestion drop / hold / cr-mark paths these mutants targeted (#248 hold, F9 cr:1); the per-viewer cap and
   // its close are mutated by scripts/test-g211-p0a-mutations.mjs instead.
   // A state-sse-helpers.mjs mutant is spliced into a state-sse copy (see below).
@@ -47,8 +47,8 @@ const MUTANTS = [
 // Relative imports become absolute file URLs, so a copy works from any folder.
 const absolutize = (text, file) => text.replace(/(from\s+|import\(\s*)(['"])(\.\.?\/[^'"]+)\2/g,
   (_m, head, q, spec) => `${head}${q}${pathToFileURL(join(dirname(file), spec)).href}${q}`);
-const run = (tests, env = {}) => spawnSync(process.execPath, ['--test', '--test-concurrency=1', ...tests],
-  { cwd: root, env: { ...process.env, ...env }, encoding: 'utf8', timeout: 120_000 });
+const run = (tests, env = {}) => spawnSync(process.execPath, ['--max-old-space-size=2048', '--test', '--test-concurrency=1', ...tests],
+  { cwd: root, env: { ...process.env, ...env, NODE_OPTIONS: '--max-old-space-size=2048' }, encoding: 'utf8', timeout: 120_000 });
 
 const dir = mkdtempSync(join(tmpdir(), 'g211-w2a-mutants-'));
 let survived = 0;
@@ -67,7 +67,10 @@ try {
       copy = host;
     }
     const result = run(tests, { [env]: pathToFileURL(copy).href });
-    const killed = result.status !== 0;
+    const output = (result.stdout ?? '') + (result.stderr ?? '');
+    const killed = result.status === 1 && !result.error && !result.signal && /AssertionError|ERR_ASSERTION/.test(output)
+      && !/SyntaxError|ReferenceError|TypeError|RangeError|mutation anchor|testTimeoutFailure|cancelledByParent|ERR_TEST_TIMEOUT/.test(output);
+    if (!killed) console.log(output.slice(-3000), result.error?.message ?? '');
     if (!killed) survived += 1;
     console.log(`${killed ? 'KILLED  ' : 'SURVIVED'} ${name} (${rel})`);
   });

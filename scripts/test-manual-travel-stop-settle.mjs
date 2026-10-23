@@ -3,12 +3,14 @@
 // in the SAME request. Before the fix the first press answered 409 MANUAL_TRAVEL_SETTLEMENT_TIMEOUT.
 // Source/API regression only: the actual dashboard route and queue run in a VM; SQL, Native and the hub are fakes.
 import assert from 'node:assert/strict';
+import test from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
 import { randomUUID } from 'node:crypto';
 import { resolve, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
+import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 import { createTeleportRequestDedupe, manualTravelIntent, teleportRequestId, teleportStepCommandId }
   from '../ops/ro-stack/persistent-agent/teleport-request-dedupe.mjs';
 
@@ -24,10 +26,10 @@ function between(start, end) {
   return source.slice(a, b);
 }
 const availability = between('async function playerWorldMapAvailability(', 'const webExperienceRegistry =');
-const queue = between('const teleportRequests = createTeleportRequestDedupe();', 'async function queueServerAgentRelocation(');
+const queue = between('const teleportRequests = createTeleportRequestDedupe();', '\nasync function adoptWorldMapFarmTarget(');
 const route = between("    if (url.pathname === '/api/world-map-teleport' && request.method === 'POST') {",
   "    if (url.pathname === '/api/saved-town'");
-const settle = between('    let confirmedRevision = null, stopped = false;', "    throw new HttpError(409, 'MANUAL_TRAVEL_SETTLEMENT_TIMEOUT');");
+const settle = between('    let confirmedRevision = null, stopped = false, deadKnown = false;', '    throw stopConfirmed && !deadKnown ? stoppedOnly()');
 class HttpError extends Error { constructor(statusCode, message) { super(message); this.statusCode = statusCode; } }
 const base = buildPlayerWorldMapProjection({ mapInfo: { maps: {}, worldMap: { regions: [], width: 1, height: 1 } },
   catalog: new Map(), mapCache: new Map(), townFlagMaps: new Set(), sourceIndex: { maps: [] }, savedPointSources: [] });
@@ -55,7 +57,8 @@ function server({ relay = new FakeRelay(), exportDelayMs = 20, push = true, afte
   const reads = { controller: 0, live: 0 }, waits = [];
   const controller = () => ({ available: true, controller: 'SERVER_AGENT', agentMode: db.mode, revision: db.revision,
     liveStatus: { fresh: true, map: db.map, revision: db.revision, zeny: 1_000_000 } });
-  const context = { HttpError, createTeleportRequestDedupe, manualTravelIntent, teleportRequestId,
+  const context = { HttpError, assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
+    createTeleportRequestDedupe, manualTravelIntent, teleportRequestId,
     teleportStepCommandId, randomUUID, worldMapTeleportDecision, worldMapTeleportCost,
     farmOperations: createFarmOperationLifecycle(), playerWorldMapProjection: projection,
     pendingRelocations: new Map(), deferredFarmResume: new Map(), relocationRequests: new Set(),
@@ -104,6 +107,8 @@ function server({ relay = new FakeRelay(), exportDelayMs = 20, push = true, afte
 }
 let checks = 0;
 
+// Keep unresolved route migration red, but do not let it prevent valid pushed-wait helper cases from executing.
+test('manual travel route contract (migration incomplete)', async () => {
 // 1. P7 (flow-verify 3a, 3c): rainbow town and "return to World Tree" while farming succeed on the FIRST press.
 for (const mapId of ['g8l_hub', 'prontera']) {
   const s = server(), started = Date.now();
@@ -174,9 +179,10 @@ assert.match(settle, /round < 2/);
 assert.equal((settle.match(/awaitLiveRevision\(/g) ?? []).length, 1);
 assert.match(source, /function awaitLiveRevision\(charId, revision, timeoutMs\) \{\s*return awaitLiveRevisionOnRelay\(stateSseBroker\.relay, charId, revision, timeoutMs,\s*\{ onAbort: wake => farmOperations\.onSuperseded\(wake\) \}\);/);
 checks++;
+});
 
 // 7. awaitLiveRevision unit: event-driven, one listener, no DB, ends on reach/gone/released/cap.
-{
+test('pushed live-revision helper cleans listeners on reach, loss, cap and supersession', async () => {
   const helperSource = await readFile(join(stack, 'persistent-agent/await-live-revision.mjs'), 'utf8');
   assert.doesNotMatch(helperSource, /\bsql\(|readPersistent|readCharacter|setInterval|\.subscribe\(|requestSnapshot/);
   const never = () => ({ unref() {} });
@@ -233,7 +239,5 @@ checks++;
   transport.fn({ v: 1, t: 'gone', cid: 2, epoch: 'e', seq: 2 });
   assert.equal(await p6, false); assert.equal(relay.watching(2), false);
   relay.unsubscribe(2); assert.equal(relay.watching(2), false);
-  checks++;
-}
-
-console.log(`W_SETTLE_MANUAL_TRAVEL_PASS scenarios=${checks} live=NOT_RUN`);
+  console.log('W_SETTLE_LIVE_REVISION_HELPER_PASS live=NOT_RUN route=SEE_NODE_TEST_RESULT');
+});

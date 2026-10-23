@@ -24,6 +24,7 @@ assert.equal(manifest.assetVersioning?.hashPrefixLength, 16);
 const showcaseJobs = [
   'novice',
   'swordsman',
+  'knight', // shipped manifest body set; retain full PNG/hash/alpha validation below
   'mage',
   'archer',
   'acolyte',
