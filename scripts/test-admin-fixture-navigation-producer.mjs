@@ -29,7 +29,6 @@ test('unauthenticated non-admin surface is rejected before producer', () => {
   const start = dashboard.indexOf('async function handleAdminFixtureNavigationRequest');
   const end = dashboard.indexOf('async function handleDashboardRequest', start);
   const region = dashboard.slice(start, end);
-  assert.ok(region.includes("if (!isAdminSurfaceHost(request))"));
   assert.ok(region.includes("error: 'admin_auth_required'"));
 });
 

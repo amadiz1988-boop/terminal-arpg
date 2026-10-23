@@ -179,6 +179,7 @@ import {
 } from './persistent-agent/standard-farm-map-availability.mjs';
 import { buildPlayerWorldMapProjection } from './persistent-agent/player-world-map-projection.mjs';
 import {LOCAL_ADMIN_CLI, localAdminPlayerActor} from './local-admin-player-session.mjs';
+import { ACCESS_EDGE, createAdminAuth, createCloudflareAccessVerifier } from './admin-access-auth.mjs';
 import {
   SUPPORT_SESSION_CREATED_FROM,
   SUPPORT_SESSION_MODE,
@@ -5181,15 +5182,18 @@ async function recordSupportUsed(context, request) {
   }).catch(() => {});
 }
 
+// G8L-211 PR271: Host never authorizes (admin-access-auth.mjs). Admin is the local admin
+// token on a direct loopback socket (the very check the local admin CLI login uses), or a
+// Cloudflare Access JWT verified at the request entry; one answer per request.
+const cloudflareAccess = createCloudflareAccessVerifier();
+const adminAuth = createAdminAuth({ verify: cloudflareAccess.verify,
+  localActor: request => localAdminPlayerActor(request, normalizeSupportActor(process.env.RO_LOCAL_ADMIN_ACTOR_ID),
+    process.env.RO_LOCAL_ADMIN_TOKEN, clientAddress(request)) });
+if (!cloudflareAccess.enabled) console.warn(`Admin Cloudflare Access JWT disabled: ${cloudflareAccess.reason}`);
 function adminActorFromRequest(request) {
-  if (isAdminSurfaceHost(request)) return 'CLOUDFLARE_ACCESS_EDGE';
-  if (!loopbackRequest(request)) return null;
-  const localActor = normalizeSupportActor(process.env.RO_LOCAL_ADMIN_ACTOR_ID);
-  const supplied = String(request.headers['x-ro-local-admin-token'] ?? '');
-  if (!localActor || !adminTokenGate.allow(clientAddress(request), supplied, process.env.RO_LOCAL_ADMIN_TOKEN))
-    return null;
-  return localActor;
+  return adminAuth.identity(request)?.actorAdminId ?? null;
 }
+const accessVerifiedRequest = request => adminAuth.identity(request)?.authMethod === ACCESS_EDGE;
 
 
 async function assertSupportSessionDispatchActive(request, context) {
@@ -9597,9 +9601,6 @@ function isAdminSurfaceHost(request) {
 }
 async function serveFile(pathname, response, request) {
   const isPublic = pathname.startsWith('/ro/');
-  if (pathname.startsWith('/admin/') &&
-      !isAdminSurfaceHost(request) && !adminActorFromRequest(request))
-    return false;
   // Admin host root must redirect to the Server Ops document at its REAL url so
   // that the document's relative assets (./server-ops.js, styles) resolve under
   // /admin/ instead of / (which 404s and leaves the page stuck at 載入中).
@@ -9616,6 +9617,10 @@ async function serveFile(pathname, response, request) {
         : pathname.slice(1),
     target = productionItemDropFile(root, pathname) ?? safeTarget(base, requested);
   if (!target) return false;
+  // Gate the file readFile opens, not the URL spelling: NTFS ignores case (/ADMIN/) and also opens the
+  // folder through its stream name (/admin::$INDEX_ALLOCATION/), so ':' ends the folder name as well.
+  const underWebRoot = target.startsWith(webRoot) ? target.slice(webRoot.length) : '';
+  if (/^[\\/]admin[\\/:]/i.test(underWebRoot) && !adminActorFromRequest(request)) return false;
   try {
     // Theme films are streamed in byte ranges; iOS Safari requires 206 for video.
     if (extname(target).toLowerCase() === '.mp4') return await serveMediaRange(target, response, request);
@@ -9802,16 +9807,7 @@ async function handleAdminFixtureNavigationRequest(url, request, response) {
   );
   if (!match) return false;
   const requestedCharId = Number(match[1]);
-  if (!isAdminSurfaceHost(request)) {
-    await recordRolloutEvent(sql, {
-      accountId: 0,
-      charId: requestedCharId,
-      eventType: 'ADMIN_FIXTURE_NAVIGATION_REJECTED',
-      errorCode: 'admin_auth_required',
-    }).catch(() => {});
-    json(response, 403, { error: 'admin_auth_required' });
-    return true;
-  }
+  // Admin identity is enforced by the /api/admin entry gate (local token or Access JWT).
   if (request.method !== 'POST') {
     json(response, 405, { error: 'method_not_allowed' });
     return true;
@@ -9861,7 +9857,9 @@ async function handleAdminFixtureNavigationRequest(url, request, response) {
   return true;
 }
 
-const adminTestFixtureTransportContext = createAdminTestFixtureContext({ adminActorFromRequest, loopbackRequest, isAdminSurfaceHost });
+// The edge branch takes the verified Access identity, never the Host header.
+const adminTestFixtureTransportContext = createAdminTestFixtureContext({ adminActorFromRequest, loopbackRequest,
+  isAdminSurfaceHost: accessVerifiedRequest });
 const handleCrSupplyConfigTest = withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::handleCrSupplyConfigTest::pass:createCrSupplyConfigTestRoute#0", "", "createCrSupplyConfigTestRoute", () => createCrSupplyConfigTestRoute({ instancesRoot,
   readIdentity: readAdminCharacterIdentity, readConfig: readPlayerConfig, saveConfig: savePlayerConfig,
   readNative: async account => ({ controller: await readCharacterControllerStatus(account, account.characterId),
@@ -10190,16 +10188,18 @@ async function handleDashboardRequest(request, response) {
       `http://${request.headers.host ?? 'localhost'}`,
     );
     requestMetricUrl = url;
+    // Only a request carrying a Cloudflare Access assertion pays for verifying it.
+    const accessAssertion = request.headers['cf-access-jwt-assertion'];
+    if (accessAssertion !== undefined) await adminAuth.resolve(request, accessAssertion);
     if (petRouteDisabled(url.pathname)) return json(response, 403, petsDisabledBody);
     if (await discordRouteHandler(url, request, response)) return;
     if (await googleRouteHandler(url, request, response)) return;
-    if (url.pathname.startsWith('/api/admin/') && !isAdminSurfaceHost(request) &&
+    if (url.pathname.startsWith('/api/admin/') &&
         request.headers['x-ro-local-admin-token'] && adminTokenGate.isBlocked(clientAddress(request))) {
       response.setHeader('retry-after', '300');
       return json(response, 429, { error: 'admin_auth_throttled' });
     }
-    if (url.pathname.startsWith('/api/admin/') &&
-        !isAdminSurfaceHost(request) && !adminActorFromRequest(request)) {
+    if (url.pathname.startsWith('/api/admin/') && !adminActorFromRequest(request)) {
       return json(response, 403, { error: 'admin_auth_required' });
     }
     // W2 fix11: from here on a failed command POST says in one field whether it was refused before anything was stored.
@@ -10363,7 +10363,7 @@ async function handleDashboardRequest(request, response) {
     }
     // G8L-211: the push broker's load picture (loopback only); legacyViewers should normally be 0.
     if (url.pathname === '/api/internal/db-query-counts' && request.method === 'GET') {
-      const result = queryCounterResponse(request, databaseQueryCounter, local => adminActorFromRequest({...local, headers: {...local.headers, host: 'localhost'}}));
+      const result = queryCounterResponse(request, databaseQueryCounter, adminActorFromRequest);
       return json(response, result.status, result.body);
     }
     if (url.pathname === '/api/internal/state-sse-stats') {

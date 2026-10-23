@@ -3,251 +3,251 @@
   "files": [
     {
       "path": "ops/ro-stack/dashboard.mjs",
-      "sha256": "a56133450980c3f7917d387e6309c35e605e08046d8eeb12d7468c267ff8e44b",
+      "sha256": "17ac956565d23a9235f40839eb077f7d87a84ba5a667bdd7a78407c4dd1eee61",
       "entries": [
         {
           "site": "ops/ro-stack/dashboard.mjs::awaitLiveRevision::call:awaitLiveRevisionOnRelay",
           "at": "(stateSseBroker.relay,charId,revision,timeoutMs,{onAbort:wake)",
           "targetKind": "awaitLiveRevisionOnRelay",
-          "line": 513,
+          "line": 514,
           "column": 10
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::commandResultPush::call:persistentAgentResultWake.listen",
           "at": "",
           "targetKind": "commandResultWake.listen",
-          "line": 1681,
+          "line": 1682,
           "column": 39
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueCanaryAutomation::call:waitForResetCommand",
           "at": "(account,charId,activationId) @if(!farmOperations.owns(cha)>if(body.action==='stop')>if(activationId&&!farmOpera)",
           "targetKind": "waitForResetCommand",
-          "line": 2819,
+          "line": 2820,
           "column": 33
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueCanaryAutomation::call:queueCanaryAutomation",
           "at": "(account,current,body) @if(!farmOperations.owns(cha)>if(body.action==='stop')",
           "targetKind": "queueCanaryAutomation",
-          "line": 2830,
+          "line": 2831,
           "column": 16
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueCanaryAutomation::call:queueCanaryAutomation",
           "at": "(account,controller,body) @if(!farmOperations.owns(cha)",
           "targetKind": "queueCanaryAutomation",
-          "line": 2834,
+          "line": 2835,
           "column": 13
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueCanaryAutomation::call:queuePlayerWorldMapTeleport",
           "at": "(account,controller,targetMap,'farm',{requestId}) @if(action===W1_ACTION.START)>if(currentMap!==targetMap)",
           "targetKind": "queuePlayerWorldMapTeleport",
-          "line": 2876,
+          "line": 2877,
           "column": 20
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::ensureIdleFarmSupplyPolicy::call:configureSavedNativeSupplyPolicy",
           "at": "(account,{editable:true}) @try",
           "targetKind": "configureSavedNativeSupplyPolicy",
-          "line": 3124,
+          "line": 3125,
           "column": 27
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::ensureIdleFarmSupplyPolicy::call:awaitLiveRevision",
           "at": "(charId,confirmedRevision) @try",
           "targetKind": "awaitLiveRevision",
-          "line": 3133,
+          "line": 3134,
           "column": 26
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueManualRainbowIntent::call:queueManualRainbowIntentOnce",
           "at": "(account,mapId,kind,null,expectedRevision,preservePendingTele) @if(!requestId)",
           "targetKind": "queueManualRainbowIntentOnce",
-          "line": 3162,
+          "line": 3163,
           "column": 26
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueManualRainbowIntent::call:queueManualRainbowIntentOnce",
           "at": "(account,mapId,kind,requestId,expectedRevision,preservePendin)",
           "targetKind": "queueManualRainbowIntentOnce",
-          "line": 3164,
+          "line": 3165,
           "column": 11
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueManualRainbowIntentOnce::call:queueManualRainbowIntentPrepared",
           "at": "(account,mapId,kind,requestId,expectedRevision,refusePending,) @try",
           "targetKind": "queueManualRainbowIntentPrepared",
-          "line": 3307,
+          "line": 3308,
           "column": 18
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared>settleStop::call:waitForResetCommand",
           "at": "(account,charId,commandId)",
           "targetKind": "waitForResetCommand",
-          "line": 3348,
+          "line": 3349,
           "column": 27
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared::call:waitForResetCommand",
           "at": "(account,charId,activationId) @if(activationId)",
           "targetKind": "waitForResetCommand",
-          "line": 3419,
+          "line": 3420,
           "column": 32
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared::call:settleStop",
           "at": "(priorStop.commandId) @if(priorStop)",
           "targetKind": "settleStop",
-          "line": 3425,
+          "line": 3426,
           "column": 48
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared::call:awaitLiveRevision",
           "at": "(charId,confirmedRevision) @loop>if(confirmedRevision!==null)",
           "targetKind": "awaitLiveRevision",
-          "line": 3429,
+          "line": 3430,
           "column": 45
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared::call:awaitLiveRevision",
           "at": "(charId,current.revision) @loop>if(confirmedRevision!==null)",
           "targetKind": "awaitLiveRevision",
-          "line": 3444,
+          "line": 3445,
           "column": 15
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared::call:settleStop",
           "at": "(command.commandId) @loop>if(liveUsable&&(!liveSame||)>if(!stopped)",
           "targetKind": "settleStop",
-          "line": 3519,
+          "line": 3520,
           "column": 37
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared::call:queuePlayerWorldMapTeleport",
           "at": "(account,fresh,mapId,kind,{requestId}) @try",
           "targetKind": "queuePlayerWorldMapTeleport",
-          "line": 3534,
+          "line": 3535,
           "column": 28
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queuePlayerWorldMapTeleport::call:queuePlayerWorldMapTeleport",
           "at": "(account,controller,requestedMapId,kind,{recovering,requestId) @if(!farmOperations.owns(cha)",
           "targetKind": "queuePlayerWorldMapTeleport",
-          "line": 3554,
+          "line": 3555,
           "column": 13
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queuePlayerWorldMapTeleport::call:ensureIdleFarmSupplyPolicy",
           "at": "(account,controller) @try>if(nativeSupplyPolicyComman)",
           "targetKind": "ensureIdleFarmSupplyPolicy",
-          "line": 3605,
+          "line": 3606,
           "column": 29
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::stopCharacterActivityForRelease::call:waitForResetCommand",
           "at": "(account,charId,stop.commandId)",
           "targetKind": "waitForResetCommand",
-          "line": 5365,
+          "line": 5369,
           "column": 25
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::releaseCharacter::call:stopCharacterActivityForRelease",
           "at": "(account,charId) @try",
           "targetKind": "stopCharacterActivityForRelease",
-          "line": 5435,
+          "line": 5439,
           "column": 11
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::runAdminAgentFarm::call:queueCanaryAutomation",
           "at": "(activation.account,controller,{action:'start',})",
           "targetKind": "queueCanaryAutomation",
-          "line": 6270,
+          "line": 6274,
           "column": 28
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::runAdminAgentAction::call:runAdminAgentFarm",
           "at": "(charId) @:(action==='autonomy')",
           "targetKind": "runAdminAgentFarm",
-          "line": 6290,
+          "line": 6294,
           "column": 7
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueItemAction::call:queueCanaryAutomation",
           "at": "(account,controller,{action:'stop'}) @if(serverAgent&&action==='u)>if(Number(item.itemId)===60)>if(controller.agentMode!==')",
           "targetKind": "queueCanaryAutomation",
-          "line": 7400,
+          "line": 7404,
           "column": 30
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueItemAction::call:waitForResetCommand",
           "at": "(account,charId,result.command.commandId) @if(serverAgent&&action==='u)>if(Number(item.itemId)===60)>if(controller.agentMode!==')>if(result.command)",
           "targetKind": "waitForResetCommand",
-          "line": 7402,
+          "line": 7406,
           "column": 33
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueItemAction::call:queueItemAction",
           "at": "(account,input) @if(serverAgent&&action==='u)>if(Number(item.itemId)===60)",
           "targetKind": "queueItemAction",
-          "line": 7409,
+          "line": 7413,
           "column": 47
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::configureSavedNativeSupplyPolicy::call:waitForResetCommand",
           "at": "(account,charId,command.commandId) @try",
           "targetKind": "waitForResetCommand",
-          "line": 8773,
+          "line": 8777,
           "column": 27
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::savePlayerConfig::call:configureSavedNativeSupplyPolicy",
           "at": "(account,awaitnativeSupplyConfigExecution(account,result.conf)",
           "targetKind": "configureSavedNativeSupplyPolicy",
-          "line": 8870,
+          "line": 8874,
           "column": 27
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::waitForResetCommand::call:waitForCommandResult",
           "at": "({getOwnershipCommand:readOwnershipCommand,sleep,resultWake:p)",
           "targetKind": "waitForCommandResult",
-          "line": 9029,
+          "line": 9033,
           "column": 10
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueCharacterReset::call:waitForResetCommand",
           "at": "(account,charId,commandId) @if(prior)",
           "targetKind": "waitForResetCommand",
-          "line": 9062,
+          "line": 9066,
           "column": 31
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueCharacterReset::call:waitForResetCommand",
           "at": "(account,charId,stop.commandId) @if(state.agentMode!=='PERSI)",
           "targetKind": "waitForResetCommand",
-          "line": 9079,
+          "line": 9083,
           "column": 29
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueCharacterReset::call:waitForResetCommand",
           "at": "(account,charId,command.commandId)",
           "targetKind": "waitForResetCommand",
-          "line": 9089,
+          "line": 9093,
           "column": 29
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::handleCrSupplyConfigTest::pass:createCrSupplyConfigTestRoute#0",
           "at": "",
           "targetKind": "createCrSupplyConfigTestRoute",
-          "line": 9865,
+          "line": 9863,
           "column": 34
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::handleAdminRescueRequest::pass:createAdminRescueRoute#0",
           "at": "",
           "targetKind": "createAdminRescueRoute",
-          "line": 10082,
+          "line": 10080,
           "column": 34
         },
         {
@@ -310,20 +310,20 @@
     },
     {
       "path": "ops/ro-stack/cr-supply-config-test.mjs",
-      "sha256": "f1c5770d38724a4e4bb3ecbad3cc6e1933831c3554a3ea4ced69697721e54b5d",
+      "sha256": "fdf0f4874640baaf758c2c6c94ecdd9fb3ff0965da11e9c5eaa7b860918f55c5",
       "entries": [
         {
           "site": "ops/ro-stack/cr-supply-config-test.mjs::createCrSupplyConfigTestTransport>request::call:saveConfig",
           "at": "(account,{config:next,expectedRevision:body.expectedRevision}) @try>try",
           "targetKind": "savePlayerConfig",
-          "line": 178,
+          "line": 180,
           "column": 29
         },
         {
           "site": "ops/ro-stack/cr-supply-config-test.mjs::createCrSupplyConfigTestRoute::call:transport.request",
           "at": "({method:request.method,body,adminContext})",
           "targetKind": "transport.request",
-          "line": 217,
+          "line": 219,
           "column": 26
         }
       ]
