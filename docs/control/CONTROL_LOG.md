@@ -1,3 +1,12 @@
+## 2026-10-24 07:00:14 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #343 @ a847c989da348ca899d1947ae831b06ae776d2bc
+
+deploy-211 納入 npm 相依整樹部署與回退，路徑守門用單一正規值
+
+CI GREEN, batch baseline e4d502f9fc08660229399a52f376f599a34398f8, heads a847c989da348ca899d1947ae831b06ae776d2bc, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-4591e2c97e294891bbfc9978dccc51b2, 1391s
+
+Tests approval: 中控 10/24 授權：deploy-211-dependencies／path-guards 測試為本 PR 新增或直接對應路徑守門改動；審查 g211-review-pr343 r2 PASS（head a847c989）。前次閘門 KRM 單案超時經 g211-nm-deploy 兩側各 17 次未重現，判暫態重跑
+SkipCi: False
+
 ## 2026-10-24 06:57:04 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #112 MERGED -> 01e4ca9b56f95197ec539fbaf55307e57f6a977f
 
 head 32d812d5701acc4a7a69d13a8844187879804f1f, --match-head-commit
