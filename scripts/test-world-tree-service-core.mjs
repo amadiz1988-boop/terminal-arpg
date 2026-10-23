@@ -7,7 +7,7 @@ import {availability, serviceSnapshot, servicePayload, validateServiceIntent, pa
   readbackReady, WorldTreeServiceController} from '../ops/ro-stack/dashboard/world-tree/core.mjs';
 import {createWorldTreeServer} from '../ops/ro-stack/dashboard/world-tree/server.mjs';
 import {WORLD_TREE_SERVICES, WORLD_TREE_ENTRY_KINDS} from '../ops/ro-stack/dashboard/world-tree/registry.generated.mjs';
-import {SERVICE_KINDS} from '../ops/ro-stack/dashboard/service-entry-contract.mjs';
+import {SERVICE_KINDS, parseServiceEntryReceipt} from '../ops/ro-stack/dashboard/service-entry-contract.mjs';
 let checks = 0;
 const results = [];
 const t = async (name, fn) => {
@@ -224,7 +224,14 @@ await t('Dashboard hook: only OPEN services become actions; pending is refused; 
 });
 await t('canonical production registry adds nothing to existing service entry', () => {
   assert.equal(WORLD_TREE_SERVICES.length, 0); assert.equal(WORLD_TREE_ENTRY_KINDS.length, 0);
-  assert.deepEqual([...SERVICE_KINDS], ['MERCHANT', 'REFINE', 'KAFRA', 'CARD_SYNTHESIS', 'JOB_CHANGE']);
+  // B2 (D31): AUCTION is a static service-entry kind (auction feature, service-entry-contract.mjs:4), not a generated World Tree
+  // kind; the generated list stays empty. Exact list, and AUCTION keeps its fixed Hub NPC identity (service-entry-contract.mjs:32).
+  assert.deepEqual([...SERVICE_KINDS], ['MERCHANT', 'REFINE', 'KAFRA', 'CARD_SYNTHESIS', 'JOB_CHANGE', 'AUCTION']);
+  const auction = {operation: 'SERVICE_ENTER', status: 'CONFIRMED', commandId: id, serviceKind: 'AUCTION', npcName: 'G8L_HubAuction',
+    targetMap: 'g8l_hub', originMap: 'g8l_hub', entryMode: 'SAME_MAP', travelMode: 'HUB_DIRECT', x: 1, y: 1, ready: true, resultingRevision: 2};
+  assert.ok(parseServiceEntryReceipt(auction));
+  for (const change of [{npcName: 'G8L_WtExchangeA'}, {targetMap: 'prontera', originMap: 'prontera', entryMode: 'CROSS_MAP', travelMode: 'TELEPORT'}])
+    assert.equal(parseServiceEntryReceipt({...auction, ...change}), null);
   const server = createWorldTreeServer({...reads(world())});
   assert.equal(server.actions.size, 0); assert.equal(server.ownsAction('service_card_synthesis'), false);
   assert.equal(server.serviceForRoute('/api/card_synthesis'), null);

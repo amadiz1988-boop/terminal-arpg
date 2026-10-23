@@ -11,6 +11,12 @@
 - `OUT=<任務資料夾>/<名稱>`（證據輸出一律放任務資料夾，不放 repo、不放正式機路徑）
 - 每支都加 `node --max-old-space-size=2048`，外層 `timeout 300`；開跑前可用記憶體 ≥ 4 GiB、低於 3 GiB 立刻停。
 
+## B2 r2 補充：costume-equipment 私有素材驗收（manual／HOLD）
+
+`scripts/test-costume-equipment.mjs:284-299` 的私有 icon route 必須驗證授權後的實際 PNG bytes 與既有 pinned SHA256，不能以 mock、skip、空素材或修改 hash 代替。必要環境為 `GACHA_PRIVATE_ASSET_ROOT=<授權私有素材根>`，內含既有 private asset record 的 `gods/item-icons/20516.png`、`20521.png` 及其路由所需 manifest。素材不得提交公開 Git。
+
+安全手動指令（repo 根目錄，套用上述 heap／RAM／外層 timeout）：`GACHA_PRIVATE_ASSET_ROOT=<授權私有素材根> node --max-old-space-size=2048 scripts/test-costume-equipment.mjs`。缺環境變數、檔案或 pinned hash 不符時，該入口維持非零退出並登記 **HOLD／ENVIRONMENT**，不是 PASS；其他可執行驗收仍須完成。本登記不變更既有 C 類歷史 77 支統計。
+
 ## 1. ENVIRONMENT（28）：缺本機依賴、私有素材或記憶體門檻
 
 不能自動跑：CI 機器沒有 `playwright` 裸套件名、私有解包素材（`.gitignore` 排除）或 `.local` reference checkout；腳本自身的資源 guard。補齊環境後可手動跑；不得用假素材或改 hash 頂替。
