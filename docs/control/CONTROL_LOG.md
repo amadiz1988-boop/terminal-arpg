@@ -1,3 +1,12 @@
+## 2026-10-23 20:39:37 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #328 @ ade11dda4f59df4908456b79b88e11036f0f82d5
+
+背景遊戲指令 CLI（is_test，走真實 API／推送）＋登入 testOnly 選擇性檢查
+
+CI GREEN, batch baseline 47ea3f6a38f524f93b3a2223bd7df1c86fbb242f, heads ade11dda4f59df4908456b79b88e11036f0f82d5, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-5034f1e4cd534eedbb0d584672374e24, 801s
+
+Tests approval: 中控 10/23 D31 常設：notify 精確清單加 2 名
+SkipCi: False
+
 ## 2026-10-23 19:36:35 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #326 MERGED -> 47ea3f6a38f524f93b3a2223bd7df1c86fbb242f
 
 head ec5612b37d43ecac9528a3e25a7ee9e440cbf7a6, --match-head-commit
