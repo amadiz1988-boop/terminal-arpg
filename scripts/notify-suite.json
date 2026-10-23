@@ -277,6 +277,13 @@
     "node",
     "--max-old-space-size=2048",
     "--test",
+    "--test-timeout=30000",
+    "scripts/test-player-tooling-performance.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "--test",
     "--test-concurrency=1",
     "scripts/test-check-no-handler-native-wait.mjs",
     "scripts/test-check-no-handler-native-wait-dated.mjs",

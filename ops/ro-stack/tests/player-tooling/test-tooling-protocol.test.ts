@@ -120,16 +120,16 @@ describe('G8L-184 dynamic bidirectional protocol', () => {
     const malformed = createHeadlessClient(clientText, { fetch: async () => sourceResponse('<html>unavailable</html>') });
     await expect(malformed.request(["'/api/state'"])).rejects.toMatchObject({ code: 'NON_JSON_RESPONSE' });
   });
-  it('runs representative chat, log, minimap, item, equipment, stat and skill definitions against the actual Web', async () => {
-    const definitions = defaultProtocolDefinitions(inventory);
-    for (const definition of definitions) {
-      const action = inventory.actions.find(a => a.id === definition.actionId);
-      const sourceText = await protocolSource(inventory, action, definition);
-      for (let repeat = 0; repeat < 2; repeat++) {
-        const result = await runProtocolDefinition({ action, definition, sourceText, adapter: mockProtocolAdapter(definition) });
-        expect(result.result, `${definition.name}: ${result.reason}`).toBe('SOURCE_PROTOCOL_PASS');
-      }
+  it.each(defaultProtocolDefinitions(inventory))('runs representative $name against the actual Web', async definition => {
+    const action = inventory.actions.find(a => a.id === definition.actionId);
+    const sourceText = await protocolSource(inventory, action, definition);
+    for (let repeat = 0; repeat < 2; repeat++) {
+      const result = await runProtocolDefinition({ action, definition, sourceText, adapter: mockProtocolAdapter(definition) });
+      expect(result.result, `${definition.name}: ${result.reason}`).toBe('SOURCE_PROTOCOL_PASS');
     }
+  });
+  it('keeps representative chat, log and skill coverage and reports the remaining gaps', () => {
+    const definitions = defaultProtocolDefinitions(inventory);
     expect(definitions.some(d => d.name.includes('聊天'))).toBe(true);
     expect(definitions.some(d => d.name.includes('log'))).toBe(true);
     expect(definitions.some(d => d.name.includes('技能'))).toBe(true);

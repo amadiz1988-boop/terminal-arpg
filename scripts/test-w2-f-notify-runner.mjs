@@ -65,6 +65,7 @@ test('scheduled notify retains every frozen file and names every added file exac
     'scripts/test-world-tree-teleport-intent.mjs',
     'scripts/test-world-tree-hub-navigation.mjs',
     'scripts/test-w-result-a-abandon-reconnect.mjs',
+    'scripts/test-player-tooling-performance.mjs',
   ]);
   const serial = stages.filter(args => args.includes('--test-concurrency=1'));
   const parallel = stages.filter(args => args.includes('--test-concurrency=2'));
