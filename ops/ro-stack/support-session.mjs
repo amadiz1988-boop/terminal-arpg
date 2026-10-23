@@ -1,3 +1,5 @@
+import {LOCAL_ADMIN_CLI, resolvePlayerCommand} from './local-admin-player-session.mjs';
+
 export const SUPPORT_SESSION_MODE = Object.freeze({
   OBSERVE_ONLY: 'OBSERVE_ONLY',
   PLAYER_ACTIONS: 'PLAYER_ACTIONS',
@@ -75,6 +77,11 @@ export function classifySupportMutation(context, input = {}) {
     return { allowed: true, actionKey: 'support_session_revoke', resource: path, errorCode: null };
   if ((context.mode ?? context.supportMode) !== SUPPORT_SESSION_MODE.PLAYER_ACTIONS)
     return { allowed: false, actionKey: 'mutation', resource: path, errorCode: 'support_observe_only' };
+  if (context.createdFrom === LOCAL_ADMIN_CLI) {
+    const row = resolvePlayerCommand(context, {method, path, body});
+    return {allowed: Boolean(row), actionKey: row?.id ?? 'unknown_mutation', resource: path,
+      errorCode: row ? null : 'support_mutation_denied'};
+  }
   if (path === '/api/config' && method === 'PUT') {
     const fixtureAllowed = Number(context.accountId) === 2000163 &&
       Number(context.characterId) === 150105 &&

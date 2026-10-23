@@ -2,6 +2,8 @@
 
 不開瀏覽器，使用玩家現行 `/api/account`、`/api/session?view=entry`、`/api/state-stream` 與玩家指令 API。不是 GM、管理通道或第二套遊戲協定。**只支援 is_test=1 主角色**；150069、150075 固定拒絕。真人範圍另案。
 
+管理者指定任意角色且不使用玩家密碼的獨立工具見 [本機管理玩家 CLI](G211_ADMIN_GAME_CLI.md)；本 TEST_PLAYER CLI 的限制不變。
+
 ## 啟動
 
 在 Web repo 執行 `npm ci` 安裝既有 TypeScript AST 依賴；Node 22.13+（本次使用 24.12）。由既有安全測試環境預先注入：
