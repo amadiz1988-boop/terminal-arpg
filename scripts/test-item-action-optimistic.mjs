@@ -4,7 +4,7 @@
 // node scripts/test-item-action-optimistic.mjs [--samples N] [--baseline <git-ref>]
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readDashboardTestFile as readFileSync } from './lib/dashboard-asset-version-test.mjs';
 import vm from 'node:vm';
 
 const root = new URL('../', import.meta.url);

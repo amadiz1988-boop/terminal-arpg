@@ -2,7 +2,7 @@ import {assertG95AppIdentity} from './lib/g95-app-pin.mjs';
 import {dashboardAssetUrl} from './lib/dashboard-asset-version-test.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFileSync } from 'node:fs';
+import { readDashboardTestFile as readFileSync } from './lib/dashboard-asset-version-test.mjs';
 import { execFileSync } from 'node:child_process';
 
 const root=new URL('../',import.meta.url);

@@ -112,8 +112,30 @@ function Get-Plan{
   $loaded=Get-BackendLoaded
   $entries=@()
   if($cand){foreach($f in Get-ChildItem -LiteralPath $cand -Recurse -File){$entries+=[ordered]@{rel=$f.FullName.Substring($cand.Length+1);src=$f.FullName;action='put'}}}
-  foreach($r in $RemovePaths){$entries+=[ordered]@{rel=$r.Replace('/','\').TrimStart('\');src=$null;action='delete'}}
+  foreach($r in $RemovePaths){
+    $rel=$r.Replace('/','\').TrimStart('\')
+    $full=[IO.Path]::GetFullPath((Join-Path $ProductionRoot $rel))
+    if($full.StartsWith($prodFull+'\',[StringComparison]::OrdinalIgnoreCase)){$rel=$full.Substring($prodFull.Length+1)}
+    $entries+=[ordered]@{rel=$rel;src=$null;action='delete'}
+  }
   if(-not $entries.Count){$blockers+='EMPTY_ITEM(no files)'}
+  # Read-only sealing check: resolve PROD + this sparse candidate, never generate on PROD.
+  # Both dry-run and execute call Get-Plan, so a missing/stale generated page blocks the swap.
+  if($cand -and @($entries|Where-Object{$_.rel -like 'ops\ro-stack\dashboard\*'}).Count){
+    $generator=Join-Path $here '..\..\..\scripts\gen-dashboard-asset-versions.mjs'
+    if(-not (Test-Path -LiteralPath $generator -PathType Leaf)){$blockers+='ASSET_VERSION_GENERATOR_MISSING'}
+    else{
+      $assetArgs=@('--repo-root',$ProductionRoot,'--check-candidate',$cand)
+      foreach($e in $entries){if($e.action -eq 'delete'){$assetArgs+=@('--removed-path',$e.rel.Replace('\','/'))}}
+      $previousErrorAction=$ErrorActionPreference
+      try{
+        $ErrorActionPreference='Continue' # Windows PowerShell treats native stderr as an error record.
+        $assetCheck=& node $generator @assetArgs 2>&1
+        $assetExit=$LASTEXITCODE
+      }finally{$ErrorActionPreference=$previousErrorAction}
+      if($assetExit -ne 0){$blockers+="ASSET_VERSIONS_NOT_SEALED($($assetCheck -join '; '))"}
+    }
+  }
   $restart=[bool]$RestartDashboard
   foreach($e in $entries){
     $rel=$e.rel
