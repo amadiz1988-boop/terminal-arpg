@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { productionItemDropFile } from '../ops/ro-stack/production-item-drop-files.mjs';
 import { syncDashboardAssetVersions } from './gen-dashboard-asset-versions.mjs';
+import { generatedDashboardHtml, dashboardAssetUrl } from './lib/dashboard-asset-version-test.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const dash = new URL('../ops/ro-stack/dashboard/', import.meta.url);
@@ -24,10 +25,9 @@ test('mapped classic URL version equals the frozen file the server sends, not th
   const frozen = hash(readFileSync(served));
   const dashboardCopy = hash(readFileSync(new URL('rainbow-item-search.js', dash)));
   assert.notEqual(frozen, dashboardCopy, 'the two copies must differ or this test proves nothing');
-  // Read-only sync recomputes every token from the bytes it would hash. Hashing the
-  // dashboard copy instead of the mapped file makes this throw STALE.
-  assert.equal(syncDashboardAssetVersions().changed, false);
-  const token = readFileSync(new URL('index.html', dash), 'utf8')
+  // Build output and the shared URL helper must both name the mapped served bytes.
+  assert.equal(dashboardAssetUrl(MAPPED.slice(1)), `${MAPPED}?v=${frozen}`);
+  const token = generatedDashboardHtml()
     .match(/src="\/rainbow-item-search\.js\?v=([^"&]+)/)?.[1];
   assert.equal(token, frozen, MAPPED);
 });

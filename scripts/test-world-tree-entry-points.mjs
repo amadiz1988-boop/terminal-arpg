@@ -5,7 +5,8 @@
 //   node scripts/test-world-tree-entry-points.mjs --native-root <ghost-island-rathena checkout>
 import { expandNativeSource } from './lib/pa-source.mjs';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
+import { readDashboardTestFile as readFileSync } from './lib/dashboard-asset-version-test.mjs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SERVICE_KINDS, SERVICE_HUB_MAP } from '../ops/ro-stack/dashboard/service-entry-contract.mjs';

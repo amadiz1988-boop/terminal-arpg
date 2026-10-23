@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readDashboardTestFile as readFileSync } from './lib/dashboard-asset-version-test.mjs';
 import test from 'node:test';
 import { serveStaticContent } from '../ops/ro-stack/dashboard/static-content.mjs';
 
@@ -35,7 +35,7 @@ test('changed map content changes the hash allowance; HTML without a generated m
   assert.equal(serve('<script type="importmap">{}</script>').headers['content-security-policy'], policy);
 });
 
-test('committed generated maps are allowed by the actual static response helper', () => {
+test('build-generated maps are allowed by the actual static response helper', () => {
   const html = readFileSync(new URL('../ops/ro-stack/dashboard/index.html', import.meta.url), 'utf8');
   const text = html.match(/<script type="importmap" data-dashboard-asset-versions>([\s\S]*?)<\/script>/)?.[1];
   assert.ok(text);
