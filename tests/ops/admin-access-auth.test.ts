@@ -189,6 +189,18 @@ describe('createAccessJwtVerifier', () => {
     expect(reasonOf(await verify(jwt({ ...good, iat: 'soon' })))).toBe('not_yet_valid');
     expect(calls).toHaveLength(0);
   });
+  // iss and aud match exactly (RFC 7519 §2 StringOrURI: case-sensitive, no canonicalization).
+  // Every Access application of one team shares the signing keys, so aud is what tells this
+  // application apart (Cloudflare "Validate JWTs"); a prefix or a longer string is another one.
+  it.each([
+    ['iss with a trailing slash', 'issuer', { iss: `https://${TEAM}/` }],
+    ['iss extending the team host', 'issuer', { iss: `https://${TEAM}.evil.example` }],
+    ['aud extending the AUD tag', 'audience', { aud: [`${AUD}0`] }],
+    ['aud a prefix of the AUD tag', 'audience', { aud: [AUD.slice(0, 63)] }],
+  ])('%s → %s', async (_name, reason, patch) => {
+    const { verify, good } = setup();
+    expect(reasonOf(await verify(jwt({ ...good, ...patch })))).toBe(reason);
+  });
   it('nbf/iat within the 60 s leeway are accepted', async () => {
     const { verify, good, now } = setup();
     expect((await verify(jwt({ ...good, nbf: now + 60, iat: now + 60 }))).ok).toBe(true);

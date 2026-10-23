@@ -34,13 +34,18 @@ function jwt(claims: Record<string, unknown>, key: KeyObject = signer.privateKey
 const now = () => Math.floor(Date.now() / 1000);
 const goodClaims = () => ({ iss: ISSUER, aud: [AUD], exp: now() + 600, iat: now(), email: 'ops@example.invalid' });
 
-let child: ChildProcess;
+type Booted = { child: ChildProcess; port: number; output: () => string; seen: (pattern: RegExp) => Promise<void> };
+let main: Booted;
 let port = 0;
-let work = '';
+const workDirs: string[] = [];
 const createdFiles: string[] = [];
 
-beforeAll(async () => {
-  work = mkdtempSync(join(tmpdir(), 'admin-boundary-'));
+// holdCerts: the certs answer waits until the test writes a line to the child's stdin, and
+// the child prints TEST_CERTS_FETCH when the fetch starts, so a test can make the network
+// slower than the request without any clock.
+async function boot({ holdCerts = false } = {}): Promise<Booted> {
+  const work = mkdtempSync(join(tmpdir(), 'admin-boundary-'));
+  workDirs.push(work);
   const fakeDb = join(work, 'fake-dashboard-db.mjs');
   const hooks = join(work, 'hooks.mjs');
   writeFileSync(fakeDb, `
@@ -61,9 +66,12 @@ registerHooks({ resolve(specifier, context, next) {
 } });
 const certs = ${JSON.stringify(`${ISSUER}/cdn-cgi/access/certs`)};
 const realFetch = globalThis.fetch;
+let release = () => {};
+const released = new Promise(done => { release = done; });
+if (${holdCerts}) process.stdin.once('data', () => release()); else release();
 globalThis.fetch = (url, options) => String(url) === certs
-  ? Promise.resolve(new Response(${JSON.stringify(JSON.stringify({ keys: [jwk] }))},
-    { status: 200, headers: { 'content-type': 'application/json' } }))
+  ? (process.stdout.write('TEST_CERTS_FETCH\\n'), released.then(() => new Response(${JSON.stringify(JSON.stringify({ keys: [jwk] }))},
+    { status: 200, headers: { 'content-type': 'application/json' } })))
   : realFetch(url, options);
 `);
   // dashboard.mjs reads private runtime files under .local/ro-stack at startup; supply
@@ -76,38 +84,51 @@ globalThis.fetch = (url, options) => String(url) === certs
     writeFileSync(path, content);
     createdFiles.push(path);
   }
-  port = await new Promise<number>(done => {
+  const free = await new Promise<number>(done => {
     const server = createServer().listen(0, '127.0.0.1', () => {
-      const free = (server.address() as { port: number }).port; server.close(() => done(free));
+      const found = (server.address() as { port: number }).port; server.close(() => done(found));
     });
   });
-  child = spawn(process.execPath, ['--max-old-space-size=1024', '--import', pathToFileURL(hooks).href,
+  const child = spawn(process.execPath, ['--max-old-space-size=1024', '--import', pathToFileURL(hooks).href,
     join(root, 'ops', 'ro-stack', 'dashboard.mjs')], {
     cwd: root,
-    env: { ...process.env, RO_DASHBOARD_PORT: String(port), RO_DASHBOARD_HOST: '127.0.0.1',
+    env: { ...process.env, RO_DASHBOARD_PORT: String(free), RO_DASHBOARD_HOST: '127.0.0.1',
       RO_RUNTIME_MODE: 'isolated-test', RO_INSTANCE_ROOT: join(work, 'instances'), RO_DB_NAME: 'test_admin_boundary',
       RO_DB_PASSWORD: 'fake', RO_ADMIN_HOSTS: 'admin.g8land.com',
       RO_LOCAL_ADMIN_TOKEN: TOKEN, RO_LOCAL_ADMIN_ACTOR_ID: 'boundary-operator',
       RO_CF_ACCESS_TEAM_DOMAIN: TEAM, RO_CF_ACCESS_AUD: AUD },
-    stdio: ['ignore', 'pipe', 'pipe'],
+    stdio: [holdCerts ? 'pipe' : 'ignore', 'pipe', 'pipe'],
   });
   let output = '';
-  await new Promise<void>((done, fail) => {
-    const check = (chunk: Buffer) => { output += chunk; if (/listening on/.test(output)) done(); };
-    child.stdout!.on('data', check); child.stderr!.on('data', check);
-    child.on('exit', code => fail(new Error(`dashboard exited ${code}:\n${output.slice(-2000)}`)));
+  const waiting: Array<[RegExp, () => void]> = [];
+  const onData = (chunk: Buffer) => {
+    output += chunk;
+    for (const entry of [...waiting]) if (entry[0].test(output)) { waiting.splice(waiting.indexOf(entry), 1); entry[1](); }
+  };
+  child.stdout!.on('data', onData); child.stderr!.on('data', onData);
+  const seen = (pattern: RegExp) => new Promise<void>((done, fail) => {
+    if (pattern.test(output)) return done();
+    waiting.push([pattern, done]);
+    child.once('exit', code => fail(new Error(`dashboard exited ${code}:\n${output.slice(-2000)}`)));
   });
+  await seen(/listening on/);
+  return { child, port: free, output: () => output, seen };
+}
+
+beforeAll(async () => {
+  main = await boot();
+  port = main.port;
 }, 60_000);
 
 afterAll(() => {
-  child?.kill();
+  main?.child.kill();
   for (const path of createdFiles) rmSync(path, { force: true });
-  if (work) rmSync(work, { recursive: true, force: true });
+  for (const work of workDirs) rmSync(work, { recursive: true, force: true });
 });
 
-const call = (method: string, path: string, headers: Record<string, string>) =>
+const callAt = (at: number, method: string, path: string, headers: Record<string, string>) =>
   new Promise<{ status: number; body: string }>((done, fail) => {
-    const req = httpRequest({ host: '127.0.0.1', port, method, path, setHost: false,
+    const req = httpRequest({ host: '127.0.0.1', port: at, method, path, setHost: false,
       headers: { ...headers, 'content-type': 'application/json' } }, res => {
       let body = ''; res.on('data', chunk => { body += chunk; });
       res.on('end', () => done({ status: res.statusCode ?? 0, body }));
@@ -115,6 +136,7 @@ const call = (method: string, path: string, headers: Record<string, string>) =>
     req.on('error', fail);
     req.end(method === 'POST' ? '{}' : undefined);
   });
+const call = (method: string, path: string, headers: Record<string, string>) => callAt(port, method, path, headers);
 
 const ADMIN = 'admin.g8land.com';
 const EDGE = { host: ADMIN, 'cf-ray': '8f0000000000test-TPE', 'cf-connecting-ip': '198.51.100.7' };
@@ -130,6 +152,8 @@ const ROUTES: Array<[string, string, number | 'local']> = [
   ['GET', '/api/admin/web-experience/health', 200],
   ['GET', '/api/admin/characters/150105/agent/fixture-navigation', 405],
   ['GET', '/admin/server-ops.html', 200],
+  // WHATWG URL keeps '//admin' while path.join folds it to admin\ on every platform.
+  ['GET', '/.//admin/server-ops.html', 200],
   ['GET', '/ADMIN/server-ops.html', NTFS ? 200 : 404],
   ['GET', '/admin::$INDEX_ALLOCATION/server-ops.html', NTFS ? 200 : 404],
   ['POST', '/api/admin/local-player-sessions', 'local'],
@@ -217,5 +241,24 @@ describe('admin boundary: Host never grants; local token or verified Access JWT 
       'ten failures: locked').toBe(429);
     expect((await call('GET', '/api/admin/characters', { host: ADMIN, 'x-ro-local-admin-token': TOKEN })).status,
       'a Host naming the admin surface does not skip the lockout').toBe(429);
+  });
+});
+
+// Production fetches the certs over the network: the first Access request after a start (or
+// after a key rotation) arrives before the keys do. The entry must wait for the verdict
+// rather than let the gates read an identity that is not decided yet.
+describe('first Access request after boot, certs still in flight', () => {
+  let held: Booted;
+  beforeAll(async () => { held = await boot({ holdCerts: true }); }, 60_000);
+  afterAll(() => { held?.child.kill(); });
+
+  it('waits for the keys and is admitted', async () => {
+    expect(held.output()).not.toMatch(/TEST_CERTS_FETCH/);
+    const fetching = held.seen(/TEST_CERTS_FETCH/);
+    const answer = callAt(held.port, 'GET', '/api/admin/characters',
+      { ...EDGE, 'cf-access-jwt-assertion': jwt(goodClaims()) });
+    await fetching;
+    held.child.stdin!.write('release\n');
+    expect((await answer).status).toBe(200);
   });
 });
