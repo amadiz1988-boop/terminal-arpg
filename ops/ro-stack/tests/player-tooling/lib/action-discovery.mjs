@@ -113,8 +113,11 @@ export async function discoverPlayerActions(root, entry = 'ops/ro-stack/dashboar
     .filter(p => !/^(?:https?:|\/ro\/)/.test(p)).map(p => path.resolve(dashboard, p.replace(/^\//, '')));
   const files = [{ file: normalize(entry), sha256: hash(html) }], actions = [], missing = [], visited = new Set();
   // Inline client scripts are included. No fixed version, slots or action inventory.
-  for (const [index, match] of [...html.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)].entries()) {
-    actions.push(...scanClientSource(match[1], `${entry}#inline${index}`).actions);
+  for (const [index, match] of [...html.matchAll(/<script\b(?![^>]*\bsrc=)([^>]*)>([\s\S]*?)<\/script>/gi)].entries()) {
+    // Import maps and other data blocks are not JavaScript, just as in the browser.
+    const type = match[1].match(/\stype\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i)?.slice(1).find(value => value !== undefined)?.toLowerCase();
+    if (type && type !== 'module' && !/^(?:(?:application|text)\/(?:x-)?(?:java|ecma)script|text\/(?:javascript1\.[0-5]|jscript|livescript))$/.test(type.trim())) continue;
+    actions.push(...scanClientSource(match[2], `${entry}#inline${index}`).actions);
   }
   for (const [index, match] of [...html.matchAll(/\bon([a-z]+)=["']([^"']+)["']/gi)].entries()) {
     const scanned = scanClientSource(`element.on${match[1]} = event => { ${match[2]} };`, `${entry}#handler${index}`);
