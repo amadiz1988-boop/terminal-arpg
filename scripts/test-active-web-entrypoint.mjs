@@ -24,7 +24,7 @@ assert.match(agents, /8788 Dashboard 為唯一玩家入口/);
 assert.match(architecture, /rAthena 與 MariaDB 是角色、物品、任務與世界狀態的權威來源/);
 assert.match(architecture, /封存的 Vinext／D1 原型/);
 assert.match(readme, /\[docs\/CURRENT_STATUS\.md\]\(docs\/CURRENT_STATUS\.md\)/);
-assert.match(currentStatus, /^# /m);
+assert.match(currentStatus, /recovery\/2026-09-13-working-tree/);
 assert.match(todo, /Dashboard 發布閘門/);
 assert.doesNotMatch(legacyQa, /127\.0\.0\.1:3000/);
 

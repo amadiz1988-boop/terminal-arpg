@@ -13,7 +13,9 @@ const SKILL = (handle) => '/ro/client/skills/' + handle + '.png';
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const B = 'ro-ui-primitive'; // Opts out of the generic glass button skin; hs-* supplies the look.
 let skillTreePromise;
-const loadSkillTree = () => (skillTreePromise ??= readJson(fetch, '/ro/data/skill-trees.json', { cache: 'force-cache' }).catch(() => null));
+// Standalone Hunt previews do not have the classic shell; the player page shares its catalog loader.
+const loadSkillTree = () => (skillTreePromise ??= (globalThis.CommandTracking?.readClassicAsset('/ro/data/skill-trees.json') ??
+  readJson(fetch, '/ro/data/skill-trees.json', {cache: 'default'})).catch(() => null));
 const mounts = new WeakMap();
 
 function itemIconPath(itemId) {

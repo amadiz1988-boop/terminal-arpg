@@ -226,6 +226,46 @@ test('C-1: arrival before command deadline removes its listener; cached rejectio
   const cached = await fixture(); cached.accept(); command(cached, 'REJECTED');
   assert.equal(await travel(cached), 'DENIED'); assert.equal(waiters(cached), 0);
 });
+// r2 M1: observe the real race promise without changing its settlement. A browser pagehide queued at that
+// boundary runs before the async handler resumes; earlier abort-only cases cannot reach the post-race guard.
+for (const kind of ['farm', 'town']) test(`C-1: ${kind} post-race pagehide cannot overwrite the next travel status`, async () => {
+  const f = await fixture(); f.presentation.dispose(); f.presentation.open();
+  let races = 0, posts = 0;
+  Object.assign(f.context, { submit: f.$('#worldMapConfirmSubmit'), apply: f.$('#apply'),
+    confirm: f.$('#worldMapConfirm'), mapId: 'g8l_hub', map: { name: '世界樹' }, town: { name: '世界樹' },
+    crypto: { randomUUID: () => 'once' },
+    api: async () => { posts++; return {command: {commandId: 'supply', charId: CHAR_ID, status: 'QUEUED'}}; },
+    raceResolved: () => {
+      races++;
+      f.events.get('pagehide')();
+      f.presentation.open(); f.presentation.beginSubmission(); f.accept();
+      f.context.submit.disabled = true; f.context.apply.disabled = true;
+      f.context.confirm.classList.remove('hidden');
+      f.$('#worldMapStatus').textContent = 'next travel status';
+    } });
+  vm.runInContext(`const platformRace = Promise.race;
+    Promise.race = function(values) {
+      const raced = platformRace.call(this, values);
+      raced.then(raceResolved, () => {});
+      return raced;
+    };`, f.context);
+  const source = kind === 'farm' ? section('async function selectWorldMap(', 'async function ensureWorldMapTravelPresentation()')
+    : section('function selectTownWorldMap(', 'function syncDiscordUi(');
+  const start = source.indexOf('submit.onclick = async () => {');
+  const end = source.indexOf(kind === 'farm' ? '\n    submit.focus();' : '\n  submit.focus();', start);
+  assert.ok(start >= 0 && end > start);
+  if (kind === 'town') vm.runInContext(section('function supplyTravelRefused(', 'function syncDiscordUi('), f.context);
+  vm.runInContext(source.slice(start, end), f.context);
+  await f.context.submit.onclick(); await turn();
+  assert.equal(races, 1, 'the real POST/arrival race resolved before pagehide');
+  assert.equal(posts, 1);
+  assert.equal(f.$('#worldMapStatus').textContent, 'next travel status', `${kind}: stale post-race continuation`);
+  assert.equal(f.context.confirm.classList.contains('hidden'), false, `${kind}: stale continuation cannot hide the next confirmation`);
+  assert.equal(f.context.submit.disabled, true); assert.equal(f.context.apply.disabled, true);
+  assert.equal(f.presentation.isTransitionActive(), true); assert.equal(f.completed(), 0);
+  assert.equal(waiters(f), 0);
+  f.events.get('pagehide')();
+});
 // B2 (D31): the post-arrival refresh() stage is retired (push, no reread): the handlers never call refresh, asserted below.
 for (const kind of ['farm', 'town']) for (const stage of ['post', 'authority', 'availability']) {
   test(`C-1: actual ${kind} handler survives pagehide during ${stage} without changing new travel`, async () => {
@@ -253,10 +293,12 @@ for (const kind of ['farm', 'town']) for (const stage of ['post', 'authority', '
     f.presentation.open(); f.presentation.beginSubmission(); f.accept();
     f.context.submit.disabled = true; f.context.apply.disabled = true;
     f.$('#worldMapNotice').textContent = 'new travel';
+    f.$('#worldMapStatus').textContent = 'new travel status';
     release(stage === 'post' ? result : { ok: true, json: async () => ({}) });
     await old; await turn();
     assert.equal(f.presentation.isTransitionActive(), true); assert.equal(f.completed(), 0);
     assert.equal(f.$('#worldMapNotice').textContent, 'new travel');
+    assert.equal(f.$('#worldMapStatus').textContent, 'new travel status');
     assert.equal(f.context.submit.disabled, true); assert.equal(f.context.apply.disabled, true);
     assert.equal(waiters(f), 0); assert.equal(posts, 1); assert.equal(refreshes, 0, 'no state reread');
     f.events.get('pagehide')();

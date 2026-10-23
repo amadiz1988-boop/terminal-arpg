@@ -6,9 +6,16 @@
 
 共用代號（指令在 repo 根目錄、Git Bash 執行）：
 - `PW=C:/Users/Administrator/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright`（本機現有 Playwright；ESM `import()` 型腳本用 `$PW/index.mjs`）
-- `NATIVE=C:/Users/Administrator/source/ghost-island-rathena`（canonical Native source，只讀；不是正式機目錄）
+- `export NATIVE="<操作者提供的 Native source checkout>"`（只讀；不得指向正式機／runtime。先記錄 `git -C "$NATIVE" branch --show-current`、`git -C "$NATIVE" rev-parse HEAD origin/main` 與 `git -C "$NATIVE" status --short`；detached HEAD 必須明記，不因目錄名稱假定為 main。）
+- 兩個 source-only notify stage 沿用既有腳本環境參數：`export G108_NATIVE_ROOT="$NATIVE" GHOST_ISLAND_NATIVE_ROOT="$NATIVE"`。runner 原樣繼承環境；不做 shell 字串展開、不內建 checkout 路徑。缺值／非法 root 明確 FAIL，不能當成 PASS；未備妥輸入時整體驗收為 HOLD。
 - `OUT=<任務資料夾>/<名稱>`（證據輸出一律放任務資料夾，不放 repo、不放正式機路徑）
 - 每支都加 `node --max-old-space-size=2048`，外層 `timeout 300`；開跑前可用記憶體 ≥ 4 GiB、低於 3 GiB 立刻停。
+
+## B2 r2 補充：costume-equipment 私有素材驗收（manual／HOLD）
+
+`scripts/test-costume-equipment.mjs:284-299` 的私有 icon route 必須驗證授權後的實際 PNG bytes 與既有 pinned SHA256，不能以 mock、skip、空素材或修改 hash 代替。必要環境為 `GACHA_PRIVATE_ASSET_ROOT=<授權私有素材根>`，內含既有 private asset record 的 `gods/item-icons/20516.png`、`20521.png` 及其路由所需 manifest。素材不得提交公開 Git。
+
+安全手動指令（repo 根目錄，套用上述 heap／RAM／外層 timeout）：`GACHA_PRIVATE_ASSET_ROOT=<授權私有素材根> node --max-old-space-size=2048 scripts/test-costume-equipment.mjs`。缺環境變數、檔案或 pinned hash 不符時，該入口維持非零退出並登記 **HOLD／ENVIRONMENT**，不是 PASS；其他可執行驗收仍須完成。本登記不變更既有 C 類歷史 77 支統計。
 
 ## 1. ENVIRONMENT（28）：缺本機依賴、私有素材或記憶體門檻
 
@@ -96,8 +103,8 @@
 
 | 檔 | 處置／結果 | 指令 | 必要 inputs／警告 |
 |---|---|---|---|
-| test-south-gate-spawn-source.mjs | 已補 `--native-root` 實跑 PASS（10 checks），已進 notify | `node scripts/test-south-gate-spawn-source.mjs --native-root $NATIVE` | 只讀 Native source／`db/re/map_cache.dat`；拒絕 production 路徑 |
-| test-world-tree-merchant-chain.mjs | 已補 `--native-root` 實跑 PASS（5 checks、348 items），已進 notify | `node scripts/test-world-tree-merchant-chain.mjs --native-root $NATIVE` | 需 `python`＋PyYAML；Native `build.py` 只寫 OS tmp；讀 Native 受版控的 `conf/battle/feature.conf`（原廠預設檔，非正式機 conf）；`--base-url/--cookie` live 模式不得用正式 runtime |
+| test-south-gate-spawn-source.mjs | source-only 已進 notify；r2 移除寫死 CLI root，結果以當次 head／輸入的實跑證據為準 | `G108_NATIVE_ROOT="${NATIVE:?Native source root required}" node scripts/test-south-gate-spawn-source.mjs` | 只讀 Native source／`db/re/map_cache.dat`；拒絕 production 路徑；缺值明確 FAIL |
+| test-world-tree-merchant-chain.mjs | source-only 已進 notify；r2 移除寫死 CLI root，結果以當次 head／輸入的實跑證據為準 | `GHOST_ISLAND_NATIVE_ROOT="${NATIVE:?Native source root required}" node scripts/test-world-tree-merchant-chain.mjs` | 需 `python`＋PyYAML；Native `build.py` 只寫 OS tmp；讀 Native 受版控的 `conf/battle/feature.conf`（原廠預設檔，非正式機 conf）；`--base-url/--cookie` live 模式不得用正式 runtime；缺值明確 FAIL |
 | test-world-tree-entry-points.mjs | 補參數仍 FAIL：canonical checkout（分支 `codex/g8l108-direct-job-native`）`NATIVE_KIND_EXTRACTION_INCOMPLETE`（:32）；對 Native `origin/main` 唯讀快照過 3 checks 後在 :121 Web `ServiceEntrySession` 斷言失敗 | `node scripts/test-world-tree-entry-points.mjs --native-root <含 persistent_agent_service_hub_registry.generated.hpp 的 Native>` | 不進 notify；疑似 STALE，交中控重分類 |
 | test-supply-return-safe-endpoint.mjs | 保持手動：除 source 外還要 `RATHENA_RUNTIME_ROOT/db/map_cache.dat`（:5-11） | `RATHENA_SOURCE_ROOT=$NATIVE RATHENA_RUNTIME_ROOT=<runtime 根> node scripts/test-supply-return-safe-endpoint.mjs` | runtime root 不是 source root，不以 source 冒充 |
 | test-card-art-index-candidate.mjs | 保持手動：私有候選 manifest＋hash（:100-115） | `CARD_ART_PRIVATE_MANIFEST=<…> CARD_ART_PRIVATE_MANIFEST_SHA256=<…> CARD_ART_ACCEPTED_IMAGE_MANIFEST=<…> node scripts/test-card-art-index-candidate.mjs` | 子模式 `CARD_ART_LOADING_ONLY=1`、`CARD_ART_PROVENANCE_ONLY=1`＋`CARD_ART_PREVIOUS_PROVENANCE` |
@@ -108,4 +115,6 @@
 | test-game-glass-browser.mjs | 保持手動：需已啟動的隔離 fixture origin（:8-9） | `PLAYWRIGHT_MODULE=$PW/index.mjs node scripts/test-game-glass-browser.mjs --fixture true --origin http://127.0.0.1:<port> --evidence $OUT` | 選填 `--themes default`、`CHROME_PATH` |
 | test-rainbow-world-map-browser.mjs | 保持手動：私有素材根（:16-17,35），且要求 Native 工作樹乾淨（:26） | `RAINBOW_ASSET_ROOT=<…> RAINBOW_ART=<…> RAINBOW_MEDIA_ROOT=<…> PLAYWRIGHT_MODULE=$PW node scripts/test-rainbow-world-map-browser.mjs --output $OUT` | 子模式 `--media-only/--layout-only/--projection-only`；選填 `RO_RATHENA_ROOT` |
 
-notify 登記注意：既有守門 `scripts/test-w2-f-notify-runner.mjs:27-60` 逐一列出「新增檔」清單；新增上述 2 支後此守門會紅，需中控依 D31 裁定更新其期望清單（與 A 段 108 支同一問題）。
+Native source branch 揭露：歷史 PASS 使用的 `C:/Users/Administrator/source/ghost-island-rathena` 實際在 `codex/g8l108-direct-job-native`（不是 main），不能據此宣稱 Native main 驗收通過。r2 改由操作者注入 root，必附 source branch／完整 HEAD／origin/main／dirty 狀態；不能把非 main 的綠燈冒稱 main。純 source contract 不證明 runtime、DB 或實際落點。
+
+notify 登記注意：常設裁定 E 授權 `scripts/test-w2-f-notify-runner.mjs` 精確新增本 B1 的上述兩檔，baseline／hash 不變。整合 A #327 時，須同時從本表移除上述兩個已進 notify 的 INVOCATION 列，避免 A 的唯一歸屬守門判為 notify／manual 重複；B1 不合入 A，也不攜入 A 的完整性檔。

@@ -123,6 +123,8 @@ test('lease release, read retry and single-attempt mutation on actual queryText'
 });
 
 test('startup leaves reconciliation to Native and performs zero background reads or timers', () => {
+  assert.equal((source.match(/\bsetInterval\(/g) ?? []).length, 1);
+  assert.ok(!/setTimeout\(\s*async/.test(source));
   const forbidden = () => assert.fail('startup must not schedule reconciliation or query world state');
   let listens = 0, messages = 0;
   const context = {
