@@ -149,6 +149,8 @@
     "scripts/test-consumer-rejected.mjs",
     "scripts/test-g211-w2b-asset-versions.mjs",
     "scripts/test-dashboard-asset-versions.mjs",
+    "scripts/test-dashboard-module-versions.mjs",
+    "scripts/test-dashboard-module-csp.mjs",
     "scripts/test-g211-fix6-tracking.mjs",
     "scripts/test-g211-fix6-app.mjs",
     "scripts/test-g211-fix6-services.mjs",

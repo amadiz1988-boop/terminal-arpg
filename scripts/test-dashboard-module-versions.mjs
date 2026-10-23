@@ -125,7 +125,7 @@ test('shared module URL helper resolves relative aliases and rejects stale map c
 
 test('shared script helper checks the actual module entry without applying import maps to src', () => {
   const target = assetVersions.dashboardAssetUrl('poc/gacha-v1/app.js');
-  const html = `<script type="importmap">${JSON.stringify({ imports: { '/poc/gacha-v1/app.js?v=old': target } })}</script><script type="module" src="app.js?v=old"></script>`;
+  const html = `<script type="importmap">${JSON.stringify({ imports: { '/poc/gacha-v1/app.js?v=old': target, '/poc/gacha-v1/app.js': target } })}</script><script type="module" src="app.js?v=old"></script>`;
   assert.throws(() => assetVersions.dashboardModuleScriptUrl(html, 'poc/gacha-v1/app.js', '/poc/gacha-v1/live.html'), /content URL/);
   assert.equal(assetVersions.dashboardModuleScriptUrl(html.replace('src="app.js?v=old"', `src="${target}"`), 'poc/gacha-v1/app.js', '/poc/gacha-v1/live.html'), target);
   assert.throws(() => assetVersions.dashboardModuleScriptUrl('', 'poc/gacha-v1/app.js'), /module script/);
