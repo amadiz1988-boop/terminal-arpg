@@ -1,3 +1,12 @@
+## 2026-10-24 21:29:08 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #353 @ 5d2ab531ab4fca3e9aac35a8147cdc09465d5f7e
+
+批次（gate-redesign Phase 0）：PR353 管理頁全分頁冒煙＋前端錯誤回報（r4 pin 重產）；PR350 報告輸出共用路徑守門＋PR347 複審補強
+
+CI GREEN, batch baseline 674b2768e875621d6ddd3fca1c3cfc7b9b80b021, heads 5d2ab531ab4fca3e9aac35a8147cdc09465d5f7e, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-pr353-2f269195211a493ba936a2c4f4f64956, 1544s
+
+Tests approval: 中控 10/24 授權：PR353 admin-tabs-smoke、admin-error-report 為新增測試，既有測試零修改，Kimi r2 PASS、r3 timeout／fixture 路徑、r4 只重產 pin；PR350 只改既有 disk-root 一案、保留 7 條原斷言、新增同卷候選 blocker（中控授權），Kimi 審查 PASS 0/0/5 MINOR
+SkipCi: False
+
 ## 2026-10-24 20:31:58 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #354 MERGED -> 674b2768e875621d6ddd3fca1c3cfc7b9b80b021
 
 head b23537e10146c86ad1a54db5204391e08e788770, --match-head-commit
