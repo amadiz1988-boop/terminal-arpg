@@ -284,6 +284,7 @@ export class ServiceEntrySession {
           terminalConfirmed = true;
           const verdict = liveVerdict(command, live ?? bus?.live?.(charId) ?? null);
           if (verdict !== 'READY' && verdict !== 'WAIT') { this.storage.removeItem(key(charId)); throw Error(verdict); }
+          if (serviceKind === 'JOB_CHANGE' && verdict === 'WAIT') { this.emit('CHECKING'); return false; }
           if (verdict === 'READY') {
             // A new entry needs the validated same-Hub receipt to waive its film.
             // A settled view only reopens after the original receipt and the service readback match.
@@ -311,6 +312,7 @@ export class ServiceEntrySession {
               ? jobChangeSnapshot({command, intent, live: bus?.live?.(charId) ?? live})
               : await this.request(serviceSnapshotPath(serviceKind));
             if (!current()) return false;
+            if (serviceKind === 'JOB_CHANGE' && snapshot.reason === 'WAIT') { this.emit('CHECKING'); return false; }
             if (serviceKind === 'JOB_CHANGE' ? !snapshot.consistent : !serviceSnapshotMatches(snapshot, command.receipt, intent)) {
               this.storage.removeItem(key(charId)); throw Error('SERVICE_SNAPSHOT_PENDING');
             }

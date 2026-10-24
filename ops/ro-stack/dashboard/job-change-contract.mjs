@@ -80,7 +80,7 @@ export function jobChangeReadback(command, live, intent) {
     receipt.currentJob === intent.currentJob && receipt.requestedNextJob === intent.nextJob &&
     command.resultingRevision === receipt.resultingRevision && !!live && live.gone !== true && live.resident !== false &&
     [live.owner, live.own].every(owner => owner === undefined || owner === 'SERVER_AGENT') &&
-    (live.map === undefined || live.map === JOB_CHANGE_MAP) && live.job === receipt.resultingJobId &&
+    live.job === receipt.resultingJobId &&
     Array.isArray(live.lv) && live.lv.length === 2 && live.lv[0] === receipt.baseLevelAfter &&
     live.lv[1] === receipt.jobLevelAfter && int(live.skp);
 }

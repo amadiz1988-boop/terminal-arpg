@@ -128,6 +128,21 @@ await test('M1 film completion rechecks late fields; current invalid menus still
     const h=await opening({fields});assert.equal(h.ok,false);assert.equal(h.session.state,'ERROR');assert.equal(serviceGets(h.paths).length,0);
   }
 });
+await test('M1 missing baseline and deadline preserve entry until accepted full; no channel retains ID',async()=>{
+  const timers=[],h=pushed(null,{setTimer:fn=>{timers.push(fn);return fn;},clearTimer:()=>{}}),store=storage(),events=[];
+  store.setItem('service-entry-pending-9',JSON.stringify({...entryIntent,presentation:'LOCAL'}));
+  const s=new ServiceEntrySession({storage:store,jobStorage:storage(),request:async()=>({command:entered}),update:state=>events.push(state)});
+  let settled=false;const run=s.enter('JOB_CHANGE',9,async()=>assert.fail('same map'),{restore:true});void run.then(()=>settled=true);
+  await flush();for(const fire of timers.splice(0))fire();await flush();
+  assert.equal(settled,false);assert.equal(events.at(-1),'CHECKING');assert.equal(store.rows.size,1);
+  assert.equal(h.client.handle('full',{cid:9,epoch:'job-proof',seq:1,f:live}),'full');assert.equal(await run,true);assert.equal(store.rows.size,0);
+  globalThis.StateDelta={commands:null};const pending=storage(),paths=[];
+  pending.setItem('service-entry-pending-9',JSON.stringify({...entryIntent,presentation:'LOCAL'}));
+  const offline=new ServiceEntrySession({storage:pending,jobStorage:storage(),request:async path=>{paths.push(path);return {command:entered};}});
+  assert.equal(await offline.enter('JOB_CHANGE',9,async()=>assert.fail('no baseline film'),{restore:true}),false);
+  assert.equal(offline.state,'CHECKING');assert.equal(JSON.parse(pending.getItem('service-entry-pending-9')).commandId,id);
+  assert.deepEqual(paths,[`/api/ro/agents/9/ownership/commands/${id}`]);
+});
 await test('M2 original completed transaction restores on any map without reopening admission',async()=>{
   for(const map of ['g8l_hub','prontera','payon']){
     assert.equal(jobChangeCatalogCurrent(snapshot,{...live,map}),map==='g8l_hub');
