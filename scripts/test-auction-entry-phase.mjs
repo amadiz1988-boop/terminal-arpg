@@ -5,10 +5,11 @@ import path from 'node:path';
 import vm from 'node:vm';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import * as http from '../ops/ro-stack/dashboard/http-read.mjs';
+import {dashboardModuleScriptUrl, dashboardModuleUrl, readDashboardTestFile} from './lib/dashboard-asset-version-test.mjs';
 
 const root = process.env.AUCTION_ENTRY_TEST_ROOT || fileURLToPath(new URL('../ops/ro-stack',import.meta.url));
 const fallback = process.env.AUCTION_ENTRY_TEST_FALLBACK || root;
-const read = relative => fs.readFileSync(path.join(fs.existsSync(path.join(root,relative))?root:fallback,relative),'utf8');
+const read = relative => readDashboardTestFile(path.join(fs.existsSync(path.join(root,relative))?root:fallback,relative),'utf8');
 const shell = read('dashboard/auction-shell.mjs');
 const bootstrap = read('dashboard/poc/auction-v1/live-bootstrap.mjs');
 const app = read('dashboard/poc/auction-v1/app.js');
@@ -70,7 +71,15 @@ test('existing UI removes world-tree trading lock text when gate snapshot is rea
  assert.match(note({...raw(),consistent:false}),/暫停交易/);assert.match(note(raw(),{}),/待確認/);
 });
 test('live HTML loads live bootstrap and contains no permanent trading lock',()=>{
- const html=read('dashboard/poc/auction-v1/live.html');assert.match(html,/type="module" src="\.\/live-bootstrap\.mjs"/);
+ const html=read('dashboard/poc/auction-v1/live.html');
+ // PR326: module src and the queryless import-map alias must both match the actual content hash.
+ const entry=dashboardModuleScriptUrl(html,'poc/auction-v1/live-bootstrap.mjs','/poc/auction-v1/live.html');
+ assert.equal(dashboardModuleUrl('./live-bootstrap.mjs',html,'/poc/auction-v1/live.html'),entry);
+ const stale=html.replace(/(src="\.\/live-bootstrap\.mjs\?v=)[a-f0-9]{16}/,'$10000000000000000');
+ assert.notEqual(stale,html,'the actual module entry must be content-versioned');
+ assert.throws(()=>dashboardModuleScriptUrl(stale,'poc/auction-v1/live-bootstrap.mjs','/poc/auction-v1/live.html'),/content URL/);
+ const unmapped=html.replace(/<script type="importmap"[^>]*>[\s\S]*?<\/script>/,'');
+ assert.throws(()=>dashboardModuleScriptUrl(unmapped,'poc/auction-v1/live-bootstrap.mjs','/poc/auction-v1/live.html'),/import map/);
  assert.ok(!html.includes('傳送入口尚未接妥'));
 });
 for(const [name,change,expected,postCount] of [
