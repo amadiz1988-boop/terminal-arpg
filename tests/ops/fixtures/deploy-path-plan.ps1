@@ -28,4 +28,6 @@ $names=@('Get-Plan','Get-BackendLoaded','Sha','Get-Url','Now8')
 foreach($fn in $ast.FindAll({param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst]},$false)){
   if($fn.Name -in $names){Invoke-Expression $fn.Extent.Text}
 }
+# Disk-root identity probes are read-only; keep unrelated ops scans/backups in scratch.
+if($c.productionRoot){$ProductionRoot=Normalize-DeployPath $c.productionRoot}
 Get-Plan|ConvertTo-Json -Depth 12 -Compress

@@ -34,9 +34,9 @@ describe.runIf(process.platform === 'win32')('deploy path form matrix', () => {
   function cli(f: ReturnType<typeof fixture>, extra: string[] = []) {
     return spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.join(f.tool, 'deploy-211.ps1'), '-DeployId', 'matrix', '-FixtureRoot', f.root, '-ProductionRoot', f.target, '-CandidateDir', f.candidate, '-RunRoot', f.runRoot, '-SourceCommit', 'a'.repeat(40), ...extra], { cwd: path.parse(f.root).root, encoding: 'utf8', timeout: 60000, windowsHide: true });
   }
-  function plan(f: ReturnType<typeof fixture>, remove: string[] = [], script = 'deploy') {
+  function plan(f: ReturnType<typeof fixture>, remove: string[] = [], script = 'deploy', productionRoot?: string) {
     const config = path.join(f.root, 'plan-input.json');
-    put(config, JSON.stringify({ ...f, remove, script }));
+    put(config, JSON.stringify({ ...f, remove, script, productionRoot }));
     const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.resolve('tests/ops/fixtures/deploy-path-plan.ps1'), '-Config', config], { cwd: path.parse(f.root).root, encoding: 'utf8', timeout: 30000, windowsHide: true });
     return { ...r, plan: r.status === 0 ? JSON.parse(r.stdout.replace(/^﻿/, '')) : null };
   }
@@ -74,6 +74,17 @@ describe.runIf(process.platform === 'win32')('deploy path form matrix', () => {
     const p = JSON.parse(fs.readFileSync(path.join(f.runRoot, 'matrix/plan.json'), 'utf8'));
     expect(p.files[0].target.toLowerCase()).toBe(path.join(f.target, 'public/ro/path.txt').toLowerCase());
     expect(p.files[0].rel).toBe('public\\ro\\path.txt');
+  }, 30000);
+  test('disk-root ProductionRoot keeps the complete relative scope and action path', () => {
+    const f = fixture();
+    // No writes to the drive root: real planner only, candidate/ops scans stay in scratch.
+    const r = plan(f, ['Xpublic/f'], 'deploy', 'E:\\');
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(r.plan.blockers.join(';')).toContain('OUT_OF_ITEM_SCOPE(Xpublic\\f)');
+    expect(r.plan.files.some((file: { action: string }) => file.action === 'delete')).toBe(false);
+    const file = r.plan.files.find((file: { action: string }) => file.action === 'add');
+    expect(file.rel).toBe('public\\ro\\path.txt');
+    expect(file.target).toBe('E:\\public\\ro\\path.txt');
   }, 30000);
   test.each(forms)('candidate containment / $name', form => {
     const f = fixture(); f.candidate = path.join(f.target, 'nested');
