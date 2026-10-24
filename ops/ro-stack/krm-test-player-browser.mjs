@@ -6,6 +6,7 @@ import os from 'node:os';
 import {spawn} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {createInterface} from 'node:readline';
+import {captureBrowserTree,reapBrowserTree} from './krm-browser-process-tree.mjs';
 import {fixedDbRead,PRODUCTION_ROOT} from './dev-console/providers.mjs';
 import {bytesHash,same} from './krm-release-data.mjs';
 import {readAppliedPlayerIdentity} from './krm-player-live-binding.mjs';
@@ -84,35 +85,39 @@ export async function launchChrome(executable,onEvent){
   need(fs.existsSync(executable),'CHROME_REQUIRED');const profile=fs.mkdtempSync(path.join(os.tmpdir(),'krm-player-browser-'));
   const child=spawn(executable,['--headless=new','--remote-debugging-port=0','--remote-debugging-address=127.0.0.1',
     '--user-data-dir='+profile,'--no-first-run','--no-default-browser-check','about:blank'],{windowsHide:true,stdio:['ignore','ignore','pipe'],detached:process.platform!=='win32'});
-  let cdp,port=null,spawnError,exitObserved=false,cleanupPromise;
+  let cdp,port=null,spawnError,exitObserved=false,cleanupPromise,captured=[],treeError;
   const exited=new Promise(resolve=>{child.once('exit',()=>{exitObserved=true;resolve(true);});
     child.once('error',e=>{spawnError=e;if(!child.pid)resolve(true);});});
   const hasExited=()=>exitObserved||child.exitCode!==null||child.signalCode!==null||Boolean(spawnError&&!child.pid);
   const cleanup=()=>cleanupPromise??=closeBrowser();
   async function closeBrowser(){
     const deadline=Date.now()+15000;
-    let treeClosed=true,cleanupError=null,killer;
+    let treeClosed=!treeError,cleanupError=treeError??null,killer;
     const remaining=()=>Math.max(0,deadline-Date.now());
     // Puppeteer: request shutdown, then keep the actual exit barrier through forced termination.
-    if(!hasExited()&&cdp){void cdp.call('Browser.close').catch(()=>{});await within(exited,5000);}
+    if(!hasExited()&&cdp){void cdp.call('Browser.close').catch(()=>{});await within(exited,Math.min(5000,remaining()));}
     if(!hasExited()&&child.pid){
       if(process.platform==='win32'){
         const killed=new Promise(resolve=>{
           try{killer=spawn('taskkill.exe',['/PID',String(child.pid),'/T','/F'],{windowsHide:true,stdio:'ignore'});
             killer.once('error',()=>resolve(false));killer.once('exit',code=>resolve(code===0));}
           catch{resolve(false);}
-        }).then(ok=>{if(!ok&&!hasExited()){try{child.kill();}catch{}}});
-        treeClosed=await within(Promise.all([killed,exited]).then(()=>true),remaining());
+        }).then(ok=>{if(remaining()>0&&!hasExited()){try{ok?child.kill('SIGKILL'):child.kill();}catch{}}});
+        const reaped=killed.then(async()=>{try{await reapBrowserTree(profile,captured,child.pid,deadline);}
+          catch(e){treeClosed=false;cleanupError=e.message;}});
+        if(!await within(Promise.all([reaped,exited]).then(()=>true),remaining()))treeClosed=false;
       }else{
         try{process.kill(-child.pid,'SIGKILL');}catch{try{child.kill('SIGKILL');}catch{}}
         treeClosed=await within(exited,remaining());
       }
+    }else if(process.platform==='win32'&&child.pid){
+      try{await reapBrowserTree(profile,captured,child.pid,deadline);}catch(e){treeClosed=false;cleanupError=e.message;}
     }
     cdp?.close();const browser=hasExited()&&treeClosed;let listener=false,profileRemoved=false;
     if(!browser){
-      cleanupError='BROWSER_CLEANUP_TIMEOUT:exit';
-      if(killer?.exitCode===null&&killer.signalCode===null)killer.kill();
-      if(!hasExited()){try{child.kill('SIGKILL');}catch{}}
+      cleanupError=!hasExited()?'BROWSER_CLEANUP_TIMEOUT:exit':cleanupError??'BROWSER_CLEANUP_TIMEOUT:tree';
+      // No fire-and-forget kill after the deadline: every root kill above shares the exit barrier.
+      if(killer?.exitCode===null&&killer.signalCode===null){try{killer.kill();}catch{}}
     }else{
       try{if(port)await within(fetch('http://127.0.0.1:'+port+'/json/version',{signal:AbortSignal.timeout(Math.max(1,Math.min(500,remaining())))}),remaining());else listener=true;}
       catch{listener=true;}
@@ -125,12 +130,17 @@ export async function launchChrome(executable,onEvent){
     }
     return {browser,listener,profile_removed:profileRemoved,...(!profileRemoved?{retained_profile:profile,cleanup_error:cleanupError}:{})};
   }
+  let treeReady=Promise.resolve();
   try{
-    port=await chromeDebugPort(child,profile);
+    const portReady=chromeDebugPort(child,profile);
+    if(process.platform==='win32'&&child.pid)treeReady=captureBrowserTree(profile,Date.now()+10000)
+      .then(rows=>{captured=rows;},e=>{treeError=e.message;});
+    port=await portReady;await treeReady;
+    if(treeError)throw Error(treeError);
     if(spawnError)throw spawnError;need(!hasExited(),'CHROME_EXITED');
     const target=await fetch('http://127.0.0.1:'+port+'/json/new?about:blank',{method:'PUT',signal:AbortSignal.timeout(5000)}).then(r=>r.json());
     cdp=await connectCdp(target.webSocketDebuggerUrl,onEvent);return {cdp,cleanup};
-  }catch(e){e.cleanup=await cleanup();throw e;}
+  }catch(e){await treeReady;e.cleanup=await cleanup();throw e;}
 }
 export async function observeStep(cdp,s,identity){
   if(s.observe==='manifest')return identity?.manifest_sha256??null;
