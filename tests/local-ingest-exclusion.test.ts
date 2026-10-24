@@ -129,11 +129,18 @@ describe('G8L-158 asset isolation evidence', () => {
   });
   it('verifies all 229 payload hashes, sizes and exact LFS attributes', () => {
     expect(manifest.assets.length).toBe(229);
-    for (const r of manifest.assets) {
+    const attrs = execFileSync('git', ['check-attr', '--stdin', '-z', 'filter'], {
+      cwd: root, encoding: 'utf8', windowsHide: true,
+      input: manifest.assets.map(r => r.path + '\0').join(''),
+    }).split('\0');
+    expect(attrs.pop()).toBe('');
+    expect(attrs.length).toBe(manifest.assets.length * 3);
+    for (const [index, r] of manifest.assets.entries()) {
       const bytes = fs.readFileSync(r.path);
       expect(hash(bytes), r.path).toBe(r.sha256); expect(bytes.length, r.path).toBe(r.size);
-      const attr = execFileSync('git', ['check-attr', 'filter', '--', r.path], { cwd: root, encoding: 'utf8', windowsHide: true });
-      expect(attr.trim().endsWith(r.storage === 'lfs' ? ': lfs' : ': unspecified'), r.path).toBe(true);
+      expect(attrs[index * 3], r.path).toBe(r.path);
+      expect(attrs[index * 3 + 1], r.path).toBe('filter');
+      expect(attrs[index * 3 + 2], r.path).toBe(r.storage === 'lfs' ? 'lfs' : 'unspecified');
     }
     expect(manifest.assets.filter(r => r.storage === 'lfs').length).toBe(208);
   }, 30000);
