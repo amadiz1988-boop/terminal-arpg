@@ -857,5 +857,12 @@
     "npm",
     "run",
     "test:g211-tt"
+  ],
+  [
+    "node",
+    "--max-old-space-size=1024",
+    "--test",
+    "--test-timeout=60000",
+    "scripts/test-g211-wgate-g1a.mjs"
   ]
 ]
