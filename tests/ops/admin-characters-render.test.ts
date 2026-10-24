@@ -10,3 +10,10 @@ it('loads the actual characters page and renders all six status chip tones witho
   });
   expect(JSON.parse(output)).toMatchObject({ scenario: 'tones', characters: 6, requests: 3, result: 'PASS' });
 });
+
+it('renders missing movement/combat records and unavailable activity sources without exceptions', () => {
+  const output = execFileSync(process.execPath, ['--max-old-space-size=512', fixture, 'empty-activity'], {
+    encoding: 'utf8', timeout: 10_000, windowsHide: true,
+  });
+  expect(JSON.parse(output)).toMatchObject({ scenario: 'empty-activity', characters: 2, requests: 3, result: 'PASS' });
+});

@@ -31,3 +31,19 @@ exit 1
 ```
 
 範圍：observatory.js、server-ops-display.mjs、server-ops-rescue-api.mjs、server-ops-sort.mjs、server-ops.js，五檔全掃，未忽略任一檔。完整輸出：`E:/codex-task-data/g211-admin-chars-fix/admin-no-undef-before.log`。
+
+### 第二個同類錯誤（先修 tone，再加空態測試）
+
+產品中間版本 `ef3967abc` 已匯出／匯入 TONE_CLASS；同一指令載入兩種活動來源、皆沒有移動／戰鬥紀錄：
+
+```text
+ReferenceError: activityEmpty is not defined
+    at server-ops.js:312:83
+    at renderCharacters (server-ops.js:300:21)
+    at render (server-ops.js:429:62)
+    at refresh (server-ops.js:771:18)
+Tests     1 failed | 1 passed (2)
+Duration  2.95s
+```
+
+完整輸出：`E:/codex-task-data/g211-admin-chars-fix/red-activity.log`。tone 測試帶有效活動資料，因此沒有被第二個錯誤遮住。
