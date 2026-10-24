@@ -124,6 +124,10 @@ test('the capacity refusal is claimed on a first attempt only; the per-character
 
 // ---- 3. the marks in dashboard.mjs: which ones are body-only ---------------------------------------------------------
 test('only body checks refuse malformed allocations before capabilities or SQL, with the original Chinese 400 and invalid mark', async () => {
+  const invalid = [...source.matchAll(/HttpError\(\d+, '([^']*)', 0, '', 'invalid'\)/g)].map(match => match[1]).sort();
+  assert.deepEqual(invalid, ['無效的技能', '無效的能力值', '無效的道具操作'].sort());
+  // Nothing state-dependent may be spelled "invalid": the remaining marks keep 'refused' and so go through the lookup on a resend.
+  assert.equal([...source.matchAll(/'invalid'\)/g)].length, 3);
   const item = section('async function queueItemAction(', 'const id = instanceId(account.accountId)');
   assert.match(item, /HttpError\(400, '無效的道具操作', 0, '', 'invalid'\)/);
   assert.doesNotMatch(item, /\bawait\b/);
