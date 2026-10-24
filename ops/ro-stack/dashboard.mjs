@@ -24,6 +24,7 @@ import {createServiceEntryAdmission, ENTRY_COOLDOWN_MS} from './service-entry-ad
 import {passwordLoginEnabledFrom, passwordAccountRejection, codedErrorBody} from './password-account-gate.mjs';
 import {serveServiceEntryMedia} from './dashboard/service-entry-media-http.mjs';
 import {serveStaticContent} from './dashboard/static-content.mjs';
+import {createDashboardStaticTarget} from './dashboard-static-files.mjs';
 import {compressReadonly} from './http-compression.mjs';
 import {petRouteDisabled, petPreferenceRequest, petsDisabledBody} from './pet-feature.mjs';
 import {productionItemDropFile} from './production-item-drop-files.mjs';
@@ -337,6 +338,7 @@ const combatSseRolloutPath = join(
 const stateSseRolloutPath = join(runtime, 'dashboard', 'state-sse-rollout.json');
 const voiceRoot = join(runtime, 'social-voice');
 const webRoot = join(dirname(fileURLToPath(import.meta.url)), 'dashboard');
+const dashboardStaticTarget = createDashboardStaticTarget(webRoot);
 const publicRoot = join(root, 'public');
 const skillTreePath = join(publicRoot, 'ro', 'data', 'skill-trees.json');
 const mapInfoIndexPath = join(publicRoot, 'ro', 'data', 'map-info.json');
@@ -9492,7 +9494,8 @@ async function savePreferences(accountId, input) {
 function safeTarget(base, pathname) {
   const target = normalize(join(base, pathname));
   const rel = relative(base, target);
-  return !rel.startsWith('..') && !isAbsolute(rel) ? target : null;
+  if (rel.startsWith('..') || isAbsolute(rel)) return null;
+  return base === webRoot ? dashboardStaticTarget(target) : target;
 }
 
 async function loadRathenaMapCache() {
@@ -9625,8 +9628,9 @@ async function serveFile(pathname, response, request) {
     // Theme films are streamed in byte ranges; iOS Safari requires 206 for video.
     if (extname(target).toLowerCase() === '.mp4') return await serveMediaRange(target, response, request);
     const content = await readFile(target);
-    if (serveServiceEntryMedia(pathname, content, response, request, securityHeaders)) return true;
-    return serveStaticContent(pathname, target, content, response, request, mime, securityHeaders);
+    const cachePathname = underWebRoot ? underWebRoot.replaceAll('\\', '/') : pathname;
+    if (serveServiceEntryMedia(cachePathname, content, response, request, securityHeaders)) return true;
+    return serveStaticContent(cachePathname, target, content, response, request, mime, securityHeaders);
   } catch {
     return await serveRuntimeMapField(pathname, response);
   }
@@ -10184,7 +10188,7 @@ async function handleDashboardRequest(request, response) {
   });
   try {
     const url = new URL(
-      request.url ?? '/',
+      request.url?.startsWith('/') ? '.' + request.url : request.url ?? '/',
       `http://${request.headers.host ?? 'localhost'}`,
     );
     requestMetricUrl = url;
