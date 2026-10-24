@@ -1,3 +1,12 @@
+## 2026-10-25 04:52:04 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #361 @ f1533b3ea0243e172f2bf6ca4fdada6551d52492
+
+PR358 收尾：補回 wgate 測試 60s 逾時、slice helper 檔頭說明
+
+CI GREEN, batch baseline 7decf287f24ed4a466ddd71b3d88fe980c47f7c7, heads f1533b3ea0243e172f2bf6ca4fdada6551d52492, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-eedc290e7eb14aab932700dcc3cb6ee7, 1304s
+
+Tests approval: 中控 10/25：scripts/lib/g211-tt/dashboard-slice.mjs 只加兩行註解、行為零改；notify-suite 一個 stage 加 --test-timeout=60000（恢復 #358 前原值）；Kimi 窄審程式 PASS，唯一 MAJOR 為 PR 內文缺原廠對照，已補
+SkipCi: False
+
 ## 2026-10-25 04:27:37 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #115 MERGED -> 1d201ab527cd0e4670bc6b408354a4f262129b83
 
 head 1d08615db106c881c2f95f9260f0913f12f208ad, --match-head-commit
