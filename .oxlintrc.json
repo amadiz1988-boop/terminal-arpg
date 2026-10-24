@@ -56,7 +56,9 @@
   },
   "overrides": [
     {
-      "files": ["ops/ro-stack/dashboard/app.js"],
+      "files": [
+        "ops/ro-stack/dashboard/app.js"
+      ],
       "globals": {
         "StateDelta": "readonly",
         "RainbowWorldMap": "readonly",
@@ -76,7 +78,9 @@
       }
     },
     {
-      "files": ["ops/ro-stack/dashboard/chat-channels.js"],
+      "files": [
+        "ops/ro-stack/dashboard/chat-channels.js"
+      ],
       "globals": {
         "$": "readonly",
         "authenticated": "readonly",
@@ -91,7 +95,9 @@
       }
     },
     {
-      "files": ["ops/ro-stack/dashboard/chat-emotes.mjs"],
+      "files": [
+        "ops/ro-stack/dashboard/chat-emotes.mjs"
+      ],
       "globals": {
         "$": "readonly",
         "api": "readonly",
@@ -106,6 +112,312 @@
         "chatPrerequisitesMet": "readonly",
         "chatErrorText": "readonly",
         "currentCharacterName": "readonly"
+      }
+    },
+    {
+      "files": [
+        "ops/ro-stack/dashboard/admin/server-ops-rescue-api.mjs"
+      ],
+      "rules": {
+        "no-unused-vars": "off",
+        "unicorn/no-useless-fallback-in-spread": "off"
+      }
+    },
+    {
+      "files": [
+        "ops/ro-stack/dashboard/admin/server-ops.js"
+      ],
+      "rules": {
+        "typescript/no-floating-promises": "off",
+        "typescript/require-array-sort-compare": "off",
+        "unicorn/no-useless-fallback-in-spread": "off"
+      }
+    },
+    {
+      "files": [
+        "ops/ro-stack/dashboard/app.js"
+      ],
+      "rules": {
+        "no-dupe-keys": "off",
+        "no-unsafe-finally": "off",
+        "no-unused-vars": "off",
+        "no-useless-escape": "off",
+        "typescript/await-thenable": "off",
+        "typescript/no-floating-promises": "off",
+        "typescript/no-implied-eval": "off",
+        "typescript/no-meaningless-void-operator": "off",
+        "unicorn/no-useless-fallback-in-spread": "off",
+        "unicorn/no-useless-spread": "off"
+      }
+    },
+    {
+      "files": [
+        "ops/ro-stack/dashboard/card-synthesis-particle-preview.mjs"
+      ],
+      "rules": {
+        "unicorn/no-useless-spread": "off"
+      }
+    },
+    {
+      "files": [
+        "ops/ro-stack/dashboard/card-synthesis-reveal.mjs"
+      ],
+      "rules": {
+        "no-unused-expressions": "off",
+        "typescript/no-floating-promises": "off"
+      }
+    },
+    {
+      "files": [
+        "ops/ro-stack/dashboard/chat-channels.js"
+      ],
+      "rules": {
+        "no-unused-vars": "off"
+      }
+    },
+    {
+      "files": [
+        "ops/ro-stack/dashboard/command-tracking.js"
+      ],
+      "rules": {
+        "no-unused-expressions": "off",
+        "unicorn/no-useless-spread": "off"
+      }
+    },
+    {
+      "files": [
+        "ops/ro-stack/dashboard/config-editor.js"
+      ],
+      "rules": {
+        "no-unused-vars": "off"
+      }
+    },
+    {
+      "files": [
+        "ops/ro-stack/dashboard/config-schema.mjs"
+      ],
+      "rules": {
+        "no-control-regex": "off",
+        "typescript/no-base-to-string": "off",
+        "typescript/restrict-template-expressions": "off"
+      }
+    },
+    {
+      "files": [
+        "ops/ro-stack/dashboard/deployment-status-read-model.mjs"
+      ],
+      "rules": {
+        "no-control-regex": "off"
+      }
+    },
+    {
+      "files": [
+        "ops/ro-stack/dashboard/farm-operation-lifecycle.mjs"
+      ],
+      "rules": {
+        "unicorn/no-useless-spread": "off"
+      }
+    },
+    {
+      "files": [
+        "ops/ro-stack/dashboard/heimdall-media.mjs"
+      ],
+      "rules": {
+        "no-unused-vars": "off"
+      }
+    },
+    {
+      "files": [
+        "ops/ro-stack/dashboard/hunt-settings.js"
+      ],
+      "rules": {
+        "no-unused-vars": "off"
+      }
+    },
+    {
+      "files": [
+        "ops/ro-stack/dashboard/job-change-session.mjs"
+      ],
+      "rules": {
+        "no-unused-vars": "off"
+      }
+    },
+    {
+      "files": [
+        "ops/ro-stack/dashboard/kafra-ui.mjs"
+      ],
+      "rules": {
+        "typescript/no-floating-promises": "off"
+      }
+    },
+    {
+      "files": [
+        "ops/ro-stack/dashboard/login-ambient.js"
+      ],
+      "rules": {
+        "no-unused-expressions": "off",
+        "no-unused-vars": "off"
+      }
+    },
+    {
+      "files": [
+        "ops/ro-stack/dashboard/mail-panel.mjs"
+      ],
+      "rules": {
+        "no-unused-vars": "off"
+      }
+    },
+    {
+      "files": [
+        "ops/ro-stack/dashboard/map-zoom.js"
+      ],
+      "rules": {
+        "typescript/restrict-template-expressions": "off",
+        "typescript/unbound-method": "off"
+      }
+    },
+    {
+      "files": [
+        "ops/ro-stack/dashboard/merchant-ui.mjs"
+      ],
+      "rules": {
+        "typescript/no-floating-promises": "off"
+      }
+    },
+    {
+      "files": [
+        "ops/ro-stack/dashboard/native-log-presentation.js"
+      ],
+      "rules": {
+        "unicorn/prefer-string-starts-ends-with": "off"
+      }
+    },
+    {
+      "files": [
+        "ops/ro-stack/dashboard/poc/auction-v1/app.js"
+      ],
+      "rules": {
+        "no-unused-expressions": "off",
+        "no-unused-vars": "off",
+        "typescript/no-floating-promises": "off"
+      }
+    },
+    {
+      "files": [
+        "ops/ro-stack/dashboard/poc/gacha-v1/app.js"
+      ],
+      "rules": {
+        "no-unused-expressions": "off",
+        "no-unused-vars": "off",
+        "typescript/no-floating-promises": "off",
+        "unicorn/prefer-string-starts-ends-with": "off"
+      }
+    },
+    {
+      "files": [
+        "ops/ro-stack/dashboard/poc/hunt-settings-v3/app.js"
+      ],
+      "rules": {
+        "no-unused-vars": "off"
+      }
+    },
+    {
+      "files": [
+        "ops/ro-stack/dashboard/poc/minimap-live-combat/app.js"
+      ],
+      "rules": {
+        "no-unused-vars": "off"
+      }
+    },
+    {
+      "files": [
+        "ops/ro-stack/dashboard/poc/minimap-live-combat/readonly-live-adapter.js"
+      ],
+      "rules": {
+        "unicorn/no-useless-fallback-in-spread": "off"
+      }
+    },
+    {
+      "files": [
+        "ops/ro-stack/dashboard/poc/original-minimap-acceptance/app.js"
+      ],
+      "rules": {
+        "typescript/no-floating-promises": "off"
+      }
+    },
+    {
+      "files": [
+        "ops/ro-stack/dashboard/public-chat-contract.mjs"
+      ],
+      "rules": {
+        "no-control-regex": "off"
+      }
+    },
+    {
+      "files": [
+        "ops/ro-stack/dashboard/rainbow-item-search.js"
+      ],
+      "rules": {
+        "no-unused-vars": "off"
+      }
+    },
+    {
+      "files": [
+        "ops/ro-stack/dashboard/service-entry-session.mjs"
+      ],
+      "rules": {
+        "no-unused-vars": "off",
+        "typescript/await-thenable": "off"
+      }
+    },
+    {
+      "files": [
+        "ops/ro-stack/dashboard/state-delta.js"
+      ],
+      "rules": {
+        "no-unused-vars": "off",
+        "typescript/no-floating-promises": "off",
+        "unicorn/no-useless-spread": "off"
+      }
+    },
+    {
+      "files": [
+        "ops/ro-stack/dashboard/system-message-contract.mjs"
+      ],
+      "rules": {
+        "no-control-regex": "off"
+      }
+    },
+    {
+      "files": [
+        "ops/ro-stack/dashboard/voice-message-contract.mjs"
+      ],
+      "rules": {
+        "no-unused-vars": "off"
+      }
+    },
+    {
+      "files": [
+        "ops/ro-stack/dashboard/world-map-grid.js"
+      ],
+      "rules": {
+        "typescript/no-floating-promises": "off"
+      }
+    },
+    {
+      "files": [
+        "ops/ro-stack/dashboard/world-map-teleport-presentation.mjs"
+      ],
+      "rules": {
+        "no-unused-vars": "off"
+      }
+    },
+    {
+      "files": [
+        "ops/ro-stack/dashboard/world-tree/server.mjs"
+      ],
+      "rules": {
+        "no-unused-vars": "off"
       }
     }
   ]

@@ -15,7 +15,7 @@
     "qa:ui": "node scripts/legacy-web-disabled.mjs qa:ui",
     "test:release": "node scripts/legacy-web-disabled.mjs test:release",
     "test:active-web-entrypoint": "node scripts/test-active-web-entrypoint.mjs",
-    "lint": "oxlint app game tests && oxlint -c .oxlintrc.json -A correctness -A no-var -A prefer-const -D no-undef ops/ro-stack/dashboard",
+    "lint": "oxlint app game tests && oxlint -c .oxlintrc.json -A no-var -A prefer-const -D no-undef ops/ro-stack/dashboard",
     "format": "oxfmt",
     "db:generate": "drizzle-kit generate",
     "assets:icons": "node scripts/convert-ro-item-icons.mjs",
