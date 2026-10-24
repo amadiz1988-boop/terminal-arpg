@@ -1,4 +1,4 @@
-import {TONE_CLASS, HEALTH_RANK, esc, dot, badge, fmtBytes, fmtMs, fmtWhen, fmtAgo, bar, jobName, freshnessLabel, activityEmpty, activityLabel, webPresence, statusBadge, labelStatus, labelEvent, computeHealth, computeAlerts} from './server-ops-display.mjs';
+import {TONE_CLASS, HEALTH_RANK, esc, dot, badge, fmtBytes, fmtMs, fmtWhen, fmtAgo, bar, jobName, freshnessLabel, activityEmpty, activityLabel, webPresence, statusBadge, labelStatus, computeHealth, computeAlerts} from './server-ops-display.mjs';
 // Server Ops · Ops Console (frontend-only).
 // Consumes the existing admin APIs; all sort/filter/search is local. Security is
 // owned by the outer Cloudflare Access boundary.
