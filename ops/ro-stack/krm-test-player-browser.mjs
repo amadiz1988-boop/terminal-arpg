@@ -51,6 +51,8 @@ export async function connectCdp(url,onEvent=()=>{}){
     need(!r.exceptionDetails,'PAGE_EVALUATION_FAILED');return r.result.value;};
   return {call,evaluate,close:()=>socket.close()};
 }
+// taskkill gets the same 10s the 15s deadline leaves after the 5s grace; the tail bounds owned reaping after it.
+const TASKKILL_WAIT_MS=10000,TERMINATION_TAIL_MS=10000;
 function within(promise,ms){
   let timer;return Promise.race([promise,new Promise(resolve=>{timer=setTimeout(()=>resolve(false),ms);})])
     .finally(()=>clearTimeout(timer));
@@ -85,39 +87,45 @@ export async function launchChrome(executable,onEvent){
   need(fs.existsSync(executable),'CHROME_REQUIRED');const profile=fs.mkdtempSync(path.join(os.tmpdir(),'krm-player-browser-'));
   const child=spawn(executable,['--headless=new','--remote-debugging-port=0','--remote-debugging-address=127.0.0.1',
     '--user-data-dir='+profile,'--no-first-run','--no-default-browser-check','about:blank'],{windowsHide:true,stdio:['ignore','ignore','pipe'],detached:process.platform!=='win32'});
-  let cdp,port=null,spawnError,exitObserved=false,cleanupPromise,captured=[],treeError;
-  const exited=new Promise(resolve=>{child.once('exit',()=>{exitObserved=true;resolve(true);});
+  let cdp,port=null,spawnError,exitObserved=false,exitAt,cleanupPromise,captured=[],treeError;
+  const exited=new Promise(resolve=>{child.once('exit',()=>{exitObserved=true;exitAt=Date.now();resolve(true);});
     child.once('error',e=>{spawnError=e;if(!child.pid)resolve(true);});});
   const hasExited=()=>exitObserved||child.exitCode!==null||child.signalCode!==null||Boolean(spawnError&&!child.pid);
   const cleanup=()=>cleanupPromise??=closeBrowser();
   async function closeBrowser(){
     const deadline=Date.now()+15000;
-    let treeClosed=!treeError,cleanupError=treeError??null,killer;
+    let treeClosed=true,cleanupError=null;
     const remaining=()=>Math.max(0,deadline-Date.now());
+    // Forced termination may run past the report deadline, but every step has its own explicit bound.
+    const reap=async()=>{const until=Math.max(deadline,Date.now()+TERMINATION_TAIL_MS);
+      // The ownership capture runs alongside launch; without it descendants cannot be confirmed.
+      if(!await within(treeReady.then(()=>true),Math.max(0,until-Date.now())))treeError??='BROWSER_CLEANUP_TIMEOUT:inventory';
+      if(treeError){treeClosed=false;cleanupError=treeError;}
+      else try{await reapBrowserTree(profile,captured,child.pid,until);}catch(e){treeClosed=false;cleanupError=e.message;}
+      if(!await within(exited,Math.max(0,until-Date.now())))treeClosed=false;};
     // Puppeteer: request shutdown, then keep the actual exit barrier through forced termination.
     if(!hasExited()&&cdp){void cdp.call('Browser.close').catch(()=>{});await within(exited,Math.min(5000,remaining()));}
     if(!hasExited()&&child.pid){
       if(process.platform==='win32'){
-        const killed=new Promise(resolve=>{
-          try{killer=spawn('taskkill.exe',['/PID',String(child.pid),'/T','/F'],{windowsHide:true,stdio:'ignore'});
+        // Puppeteer waits for taskkill /T /F (execSync). Wait for it with a bound and never stop it; if the
+        // root survives, kill it directly, then confirm and reap owned descendants from a fresh inventory.
+        const ok=await within(new Promise(resolve=>{
+          try{const killer=spawn('taskkill.exe',['/PID',String(child.pid),'/T','/F'],{windowsHide:true,stdio:'ignore'});
             killer.once('error',()=>resolve(false));killer.once('exit',code=>resolve(code===0));}
           catch{resolve(false);}
-        }).then(ok=>{if(remaining()>0&&!hasExited()){try{ok?child.kill('SIGKILL'):child.kill();}catch{}}});
-        const reaped=killed.then(async()=>{try{await reapBrowserTree(profile,captured,child.pid,deadline);}
-          catch(e){treeClosed=false;cleanupError=e.message;}});
-        if(!await within(Promise.all([reaped,exited]).then(()=>true),remaining()))treeClosed=false;
+        }),TASKKILL_WAIT_MS);
+        if(!hasExited()){try{ok?child.kill('SIGKILL'):child.kill();}catch{}}
+        await reap();
       }else{
         try{process.kill(-child.pid,'SIGKILL');}catch{try{child.kill('SIGKILL');}catch{}}
         treeClosed=await within(exited,remaining());
       }
-    }else if(process.platform==='win32'&&child.pid){
-      try{await reapBrowserTree(profile,captured,child.pid,deadline);}catch(e){treeClosed=false;cleanupError=e.message;}
-    }
+    }else if(process.platform==='win32'&&child.pid)await reap();
     cdp?.close();const browser=hasExited()&&treeClosed;let listener=false,profileRemoved=false;
-    if(!browser){
-      cleanupError=!hasExited()?'BROWSER_CLEANUP_TIMEOUT:exit':cleanupError??'BROWSER_CLEANUP_TIMEOUT:tree';
-      // No fire-and-forget kill after the deadline: every root kill above shares the exit barrier.
-      if(killer?.exitCode===null&&killer.signalCode===null){try{killer.kill();}catch{}}
+    if(!browser||!remaining()){
+      // Root exit after the deadline is still a deadline miss even when the tree was reaped afterwards.
+      cleanupError=!hasExited()?'BROWSER_CLEANUP_TIMEOUT:exit':cleanupError??
+        (exitAt>=deadline?'BROWSER_CLEANUP_TIMEOUT:exit':'BROWSER_CLEANUP_TIMEOUT:tree');
     }else{
       try{if(port)await within(fetch('http://127.0.0.1:'+port+'/json/version',{signal:AbortSignal.timeout(Math.max(1,Math.min(500,remaining())))}),remaining());else listener=true;}
       catch{listener=true;}
@@ -135,12 +143,11 @@ export async function launchChrome(executable,onEvent){
     const portReady=chromeDebugPort(child,profile);
     if(process.platform==='win32'&&child.pid)treeReady=captureBrowserTree(profile,Date.now()+10000)
       .then(rows=>{captured=rows;},e=>{treeError=e.message;});
-    port=await portReady;await treeReady;
-    if(treeError)throw Error(treeError);
+    port=await portReady;
     if(spawnError)throw spawnError;need(!hasExited(),'CHROME_EXITED');
     const target=await fetch('http://127.0.0.1:'+port+'/json/new?about:blank',{method:'PUT',signal:AbortSignal.timeout(5000)}).then(r=>r.json());
     cdp=await connectCdp(target.webSocketDebuggerUrl,onEvent);return {cdp,cleanup};
-  }catch(e){await treeReady;e.cleanup=await cleanup();throw e;}
+  }catch(e){e.cleanup=await cleanup();throw e;}
 }
 export async function observeStep(cdp,s,identity){
   if(s.observe==='manifest')return identity?.manifest_sha256??null;

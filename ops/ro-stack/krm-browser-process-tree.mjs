@@ -42,9 +42,13 @@ export async function reapBrowserTree(profile,captured,rootPid,deadline){
   if(!captured.length)return;
   const current=ownedRows(await powershell(inventoryScript+'ConvertTo-Json -InputObject @(Inventory) -Compress',deadline),profile,captured);
   if(!current.length)return;
-  const encoded=Buffer.from(JSON.stringify(current),'utf8').toString('base64');
-  // Hold a process handle, verify its creation time, kill descendants, then wait for their exit.
-  // The root belongs to ChildProcess and is waited through its original exit Promise by the caller.
+  const residual=ownedRows(await killOwnedDescendants(current,rootPid,deadline),profile,current);
+  if(residual.some(p=>p.ProcessId!==rootPid))throw Error('BROWSER_CLEANUP_FAILED:descendants');
+}
+// Hold a process handle, verify its creation time, kill descendants, then wait for their exit; returns a fresh inventory.
+// The root belongs to ChildProcess and is waited through its original exit Promise by the caller.
+export async function killOwnedDescendants(owned,rootPid,deadline){
+  const encoded=Buffer.from(JSON.stringify(owned),'utf8').toString('base64');
   const script=inventoryScript+`
 $owned=ConvertFrom-Json ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${encoded}')))
 $handles=@();$until=[DateTime]::UtcNow.AddMilliseconds(${Math.max(0,deadline-Date.now())})
@@ -53,9 +57,10 @@ try {
     if($row.ProcessId -eq ${Number(rootPid)||0}) { continue }
     try {
       $p=[Diagnostics.Process]::GetProcessById([int]$row.ProcessId)
-      $handles+=,$p
       $expected=[DateTime]::Parse($row.Created).ToUniversalTime().ToString('yyyyMMddHHmmssffffff')
-      if($p.StartTime.ToUniversalTime().ToString('yyyyMMddHHmmssffffff') -ne $expected) { continue }
+      # A reused PID is neither killed nor waited for.
+      if($p.StartTime.ToUniversalTime().ToString('yyyyMMddHHmmssffffff') -ne $expected) { $p.Dispose(); continue }
+      $handles+=,$p
       if(-not $p.HasExited) { $p.Kill() }
     } catch { }
   }
@@ -65,6 +70,5 @@ try {
   ConvertTo-Json -InputObject @(Inventory) -Compress
 } finally { foreach($p in $handles) { $p.Dispose() } }
 `;
-  const residual=ownedRows(await powershell(script,deadline),profile,current);
-  if(residual.some(p=>p.ProcessId!==rootPid))throw Error('BROWSER_CLEANUP_FAILED:descendants');
+  return powershell(script,deadline);
 }

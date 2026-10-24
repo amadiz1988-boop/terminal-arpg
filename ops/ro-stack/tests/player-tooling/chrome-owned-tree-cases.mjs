@@ -148,11 +148,9 @@ test('a captured PID that now belongs to another process is not reaped by PID al
   assert.ok(f.killLists.length>0);assert.ok(f.killLists.every(list=>!list.includes(2147483104)));
 });
 
-test('a failed launch-time ownership inventory fails the launch and never reports a clean teardown',async t=>{
-  const f=fixture(t,{launchInventoryFails:true});
-  await assert.rejects(launchChrome(process.execPath),error=>{
-    assert.equal(error.message,'BROWSER_CLEANUP_INVENTORY_FAILED');
-    assert.deepEqual(error.cleanup,{browser:false,listener:false,profile_removed:false,retained_profile:f.profile,cleanup_error:'BROWSER_CLEANUP_INVENTORY_FAILED'});
-    return true;});
+test('a failed launch-time ownership inventory never reports a clean teardown',async t=>{
+  const f=fixture(t,{launchInventoryFails:true}),browser=await launchChrome(process.execPath),closing=browser.cleanup();
+  await advance(t,5000);
+  assert.deepEqual(await closing,{browser:false,listener:false,profile_removed:false,retained_profile:f.profile,cleanup_error:'BROWSER_CLEANUP_INVENTORY_FAILED'});
   assert.equal(f.alive,false);assert.equal(fs.existsSync(f.profile),true);
 });

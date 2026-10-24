@@ -32,6 +32,13 @@ function fixture(t,{graceful=false,busyPortFile=false}={}){
     const killer=Object.assign(new EventEmitter(),{exitCode:null,signalCode:null,kill:t.mock.fn()});
     queueMicrotask(()=>{if(graceful)exit();killer.emit('exit',0);});return killer;
   });
+  // Native process boundary: the CIM inventory sees only the root while it is alive (no descendants here).
+  t.mock.method(childProcess,'execFile',(executable,args,options,callback)=>{
+    assert.equal(executable,'powershell.exe');
+    queueMicrotask(()=>callback(null,JSON.stringify(alive?[{ProcessId:child.pid,ParentProcessId:99,
+      CommandLine:'chrome.exe "--user-data-dir='+profile+'"',Created:'2026-10-24T00:00:00.0000000Z'}]:[]),''));
+    return new EventEmitter();
+  });
   syncBuiltinESMExports();
   class Socket{
     constructor(){queueMicrotask(()=>this.onopen?.());}
