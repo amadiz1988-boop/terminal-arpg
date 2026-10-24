@@ -17,7 +17,8 @@ G8L-211；2026-10-24 r2 裁定：結尾點／空白接受，先正規化，再�
 ```
 
 - 沿用 PR343 已抽出的 `Normalize-DeployPath`，不另造 parser、不為改名破壞既有接線。`Assert-DeployLocalPath` 是同一 namespace 政策的共用斷言，不是另一套正規化。
-- `Test-DeployPathWithin` 的兩個輸入必須已正規化；保留磁碟根的分隔符，只有候選 root 守門允許 equality。
+- `Get-DeployRelativePath` 與 `Test-DeployPathWithin` 的輸入必須已正規化；前者用 `Root.TrimEnd('\')+'\'` 的同一 prefix 做邊界判斷與切片，不在根內（含根本身）回 `$null`，後者直接消費其結果。磁碟根 `E:\` 不會多吃一個字元，只有明示 `AllowSame` 才接受 equality。
+- deploy 的 4 個動態相對路徑回推點（候選、put target、delete target、backend import）一律呼叫共用函式；rollback 沒有此類切片。`scripts/check-deploy-relative-paths.ps1` 以 PowerShell AST 禁止 deploy-211*／rollback-211* 的 `Substring(<x>.Length+1)`，接到 `tests/ops/deploy-211-relative-ast.test.ts` → 既有 Vitest 入口；靜態政策檢查與行為矩陣分開。
 - 同名前綴兄弟目錄不是子目錄。`target-candidate` 不得因為以 `target` 開頭就被誤拒絕。
 - UNC、`\\?\`、`\\?\UNC\`、`\\.\` 輸入維持 PR343 的拒絕政策（PATH_NOT_LOCAL）。只有 Win32 API 回傳的已知 DOS extended 前綴會被轉回普通 DOS 路徑；這不是允許使用者任意剝前綴。
 - `.NET Framework` 的 `GetFullPath` 負責本機 Windows 點／空白／dotdot 規則；不自寫逐段 TrimEnd。既存 8.3／SUBST 身分由 Win32 final path 收斂；reparse 一律拒絕，不跟隨。
@@ -57,13 +58,29 @@ G8L-211；2026-10-24 r2 裁定：結尾點／空白接受，先正規化，再�
 - 不存在的磁碟：PATH_VOLUME_UNAVAILABLE；檔名本身就是 `node_modules`：FORBIDDEN_PATH。
 - 舊 suite 保留短名 forbidden directory、Unicode、SUBST、真部署／回退檔案交易測試。
 
+審查第 2 輪補充矩陣（所有新測試明示 30000ms 資源上限，不改舊 suite）：
+
+| 輸入／狀態 | 守門 | 預期與動作值 |
+|---|---|---|
+| ProductionRoot=`E:\`，`Xpublic\f` | item scope | OUT_OF_ITEM_SCOPE，不能產生對 `E:\Xpublic\f` 的動作 |
+| ProductionRoot=`E:\`，`public\f` | item scope | 接受 scope，rel=`public\f`、target=`E:\public\f`；fixture 沒建此檔，另有 DELETE_TARGET_ABSENT，不冒充可執行 |
+| ProductionRoot=`E:\`，候選 `public\ro\path.txt` | put scope／相對路徑 | 接受 add，target=`E:\public\ro\path.txt`；只讀 planner，不往磁碟根寫入 |
+| 同磁碟根／同一般根本身 | 共用相對路徑 | `$null`；containment 預設 false，AllowSame 才 true |
+| 一般根大小寫／同名前綴兄弟 | 共用相對路徑 | 大小寫接受、兄弟回 `$null` |
+| `public\..\secret.txt` | item scope | OUT_OF_ITEM_SCOPE，無 delete，保留檔案 |
+| 中段 `deploy-backups.`／`deploy-backups `／`deploy-backups. .` | forbidden | 正規化為 deploy-backups 後 FORBIDDEN_PATH |
+| 中段 `node_modules.`／`node_modules `／`ops\ro-stack\node_modules.` | forbidden | 正規化為 node_modules 後 FORBIDDEN_PATH |
+| rollback backup 祖先是 junction | reparse | LINK_REFUSED，hash／restore 前拒絕，兩端 bytes 不變 |
+
+磁碟根 planner 案例的候選、ops 掃描與 backup-root 留在 disposable scratch，只有 ProductionRoot 指向 E: 做唯讀身分回推；不以它冒充完整 CLI fixture admission／部署。真正 CLI 交易由原有 suite 覆蓋。
+
 ## 拿掉守門變異
 
 `node --max-old-space-size=1024 scripts/mutate-deploy-211-path-matrix.mjs`
 
 PS 在每個測試自己的 disposable 工具副本變異；Node 用 registerHooks 記憶體變異。不得寫 checkout 產品檔。每項必須確認已載入、AssertionError、exit 1，語法／載入／timeout 不算殺死。
 
-涵蓋：namespace、無磁碟、reparse、候選子目錄、候選 equality、item scope、target containment 單獨拿掉、target 改回原字串重算、禁止元件、副檔名、既存備份、rollback target、backend 首層與遞迴 import 邊界、fixture 內部掃描／根外／正式重疊／pair、dependency pair。共 19 個變異；deploy 的複合 scope 條件另有獨立 target-containment 變異。dependency adapter 的 overlap 變異是整個拒絕動作移除，不宣稱其 equality／雙向 containment 子條件皆被單獨變異；既有 tree 完整性等非本輪路徑守門不在這 19 項涵蓋聲明內。
+涵蓋：namespace、無磁碟、reparse、候選子目錄、候選 equality、item scope、target containment 單獨拿掉、target 改回原字串重算、禁止元件、副檔名、既存備份、rollback target、backend 首層與遞迴 import 邊界、fixture 內部掃描／根外／正式重疊／pair、dependency pair。原 19 項加上相對路徑改回 Root.Length+1、prefix 少分隔符、拿掉相對路徑邊界、rollback backup 改回 raw，共 23 個變異；deploy 的複合 scope 條件另有獨立 target-containment 變異。dependency adapter 的 overlap 變異是整個拒絕動作移除，不宣稱其 equality／雙向 containment 子條件皆被單獨變異；既有 tree 完整性等非本輪路徑守門不在這 23 項涵蓋聲明內。
 
 ## 原廠／業界對照
 

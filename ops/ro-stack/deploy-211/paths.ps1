@@ -67,9 +67,14 @@ function Normalize-DeployPath([string]$Path){
   return $full
 }
 # Operands must be results of Normalize-DeployPath, never user spellings.
+function Get-DeployRelativePath([string]$Root,[string]$Path){
+  $prefix=$Root.TrimEnd('\')+'\'
+  if($Path.Length -le $prefix.Length -or -not $Path.StartsWith($prefix,[StringComparison]::OrdinalIgnoreCase)){return $null}
+  return $Path.Substring($prefix.Length)
+}
 function Test-DeployPathWithin([string]$Root,[string]$Path,[switch]$AllowSame){
   if($AllowSame -and $Path.Equals($Root,[StringComparison]::OrdinalIgnoreCase)){return $true}
-  return $Path.StartsWith($Root.TrimEnd('\')+'\',[StringComparison]::OrdinalIgnoreCase)
+  return $null -ne (Get-DeployRelativePath $Root $Path)
 }
 if($EncodedPaths){
   [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)

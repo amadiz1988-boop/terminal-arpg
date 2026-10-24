@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 
 // Expectations: LESSONS H / REVIEW-STANDARDS input forms / prompt r2 (2026-10-24).
 // A same-name prefix sibling is not a descendant; only scratch files are used.
@@ -78,13 +79,34 @@ describe.runIf(process.platform === 'win32')('deploy path form matrix', () => {
   test('disk-root ProductionRoot keeps the complete relative scope and action path', () => {
     const f = fixture();
     // No writes to the drive root: real planner only, candidate/ops scans stay in scratch.
-    const r = plan(f, ['Xpublic/f'], 'deploy', 'E:\\');
+    const r = plan(f, ['Xpublic/f', 'public/f'], 'deploy', 'E:\\');
     expect(r.status, r.stdout + r.stderr).toBe(0);
-    expect(r.plan.blockers.join(';')).toContain('OUT_OF_ITEM_SCOPE(Xpublic\\f)');
-    expect(r.plan.files.some((file: { action: string }) => file.action === 'delete')).toBe(false);
+    expect(r.plan.blockers).toEqual([
+      'OUT_OF_ITEM_SCOPE(Xpublic\\f) - only ops\\ro-stack\\** (dashboard backend/static) and public\\** belong to #211',
+      'DELETE_TARGET_ABSENT(public\\f)',
+    ]);
+    const deleted = r.plan.files.filter((file: { action: string }) => file.action === 'delete');
+    expect(deleted).toHaveLength(1);
+    expect(deleted[0].rel).toBe('public\\f');
+    expect(deleted[0].target).toBe('E:\\public\\f');
     const file = r.plan.files.find((file: { action: string }) => file.action === 'add');
     expect(file.rel).toBe('public\\ro\\path.txt');
     expect(file.target).toBe('E:\\public\\ro\\path.txt');
+  }, 30000);
+  test('shared relative-path contract returns null outside and at either kind of root', () => {
+    const f = fixture(), source = path.join(f.tool, 'paths.ps1').replaceAll("'", "''");
+    const command = `. '${source}'; [ordered]@{
+      disk=(Get-DeployRelativePath 'E:\\' 'E:\\public\\f')
+      case=(Get-DeployRelativePath 'E:\\prod' 'e:\\PROD\\public\\f')
+      outside=(Get-DeployRelativePath 'E:\\prod' 'E:\\prod2\\public\\f')
+      same=(Get-DeployRelativePath 'E:\\prod' 'E:\\prod')
+      sameDisk=(Get-DeployRelativePath 'E:\\' 'E:\\')
+      withinSame=(Test-DeployPathWithin 'E:\\' 'E:\\')
+      allowSame=(Test-DeployPathWithin 'E:\\' 'E:\\' -AllowSame)
+    } | ConvertTo-Json -Compress`;
+    const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command], { encoding: 'utf8', timeout: 30000, windowsHide: true });
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(JSON.parse(r.stdout.replace(/^﻿/, ''))).toEqual({ disk: 'public\\f', case: 'public\\f', outside: null, same: null, sameDisk: null, withinSame: false, allowSame: true });
   }, 30000);
   test.each(forms)('candidate containment / $name', form => {
     const f = fixture(); f.candidate = path.join(f.target, 'nested');
@@ -103,6 +125,22 @@ describe.runIf(process.platform === 'win32')('deploy path form matrix', () => {
     const f = fixture(); put(path.join(f.target, 'public/node_modules/secret.txt'), 'protected');
     check(plan({ ...f, target: form.root(f.target) }, [form.rel('public/node_modules/secret.txt')]), form, 'FORBIDDEN_PATH');
   }, 30000);
+  test.each([
+    ['public\\..\\secret.txt', 'secret.txt', 'OUT_OF_ITEM_SCOPE'],
+    ['public\\deploy-backups.\\secret.txt', 'public/deploy-backups/secret.txt', 'FORBIDDEN_PATH'],
+    ['public\\deploy-backups \\secret.txt', 'public/deploy-backups/secret.txt', 'FORBIDDEN_PATH'],
+    ['public\\deploy-backups. .\\secret.txt', 'public/deploy-backups/secret.txt', 'FORBIDDEN_PATH'],
+    ['public\\node_modules.\\secret.txt', 'public/node_modules/secret.txt', 'FORBIDDEN_PATH'],
+    ['public\\node_modules \\secret.txt', 'public/node_modules/secret.txt', 'FORBIDDEN_PATH'],
+    ['ops\\ro-stack\\node_modules.\\secret.txt', 'ops/ro-stack/node_modules/secret.txt', 'FORBIDDEN_PATH'],
+  ])('normalized forbidden input / %s', (input, canonical, reason) => {
+    const f = fixture(), protectedFile = path.join(f.target, canonical);
+    put(protectedFile, 'protected bytes');
+    const r = plan(f, [input]);
+    check(r, forms[0], reason);
+    expect(r.plan.files.filter((file: { action: string }) => file.action === 'delete')).toEqual([]);
+    expect(fs.readFileSync(protectedFile, 'utf8')).toBe('protected bytes');
+  }, 30000);
   test.each(forms)('file type / $name', form => {
     const f = fixture(); put(path.join(f.candidate, 'public/probe.exe'), 'not an allowed Web file');
     check(plan({ ...f, candidate: form.root(f.candidate) }), form, 'FILE_TYPE_NOT_IN_211_SCOPE');
@@ -116,6 +154,24 @@ describe.runIf(process.platform === 'win32')('deploy path form matrix', () => {
     put(path.join(f.runRoot, 'matrix/record.json'), JSON.stringify({ fixture_root: f.root, files: [{ target: form.root(outside), rel: 'public/a.txt', prev_sha256: 'ABSENT', new_sha256: 'ABSENT' }] }));
     const r = plan(f, [], 'rollback');
     check(r, form, 'TARGET_OUTSIDE_PROD');
+  }, 30000);
+  test('rollback backup junction is refused before hashing or restoring', () => {
+    const f = fixture(), previous = path.join(f.root, 'previous'), link = path.join(f.root, 'backup-alias');
+    const target = path.join(f.target, 'public/ro/path.txt');
+    put(path.join(previous, 'path.txt'), 'previous bytes');
+    put(target, 'deployed bytes');
+    const sha = (bytes: string) => createHash('sha256').update(bytes).digest('hex').toUpperCase();
+    put(path.join(f.runRoot, 'matrix/record.json'), JSON.stringify({ fixture_root: f.root, files: [{
+      target, rel: 'public\\ro\\path.txt', backup: path.join(link, 'path.txt'),
+      prev_sha256: sha('previous bytes'), new_sha256: sha('deployed bytes'),
+    }] }));
+    fs.symlinkSync(previous, link, 'junction');
+    try {
+      const r = plan(f, [], 'rollback');
+      expect(r.status).not.toBe(0); expect(r.stderr).toContain('LINK_REFUSED');
+      expect(fs.readFileSync(target, 'utf8')).toBe('deployed bytes');
+      expect(fs.readFileSync(path.join(previous, 'path.txt'), 'utf8')).toBe('previous bytes');
+    } finally { fs.unlinkSync(link); }
   }, 30000);
   test.each(forms)('fixture isolation / $name', form => {
     const f = fixture(), outside = f.root + '2'; fs.mkdirSync(outside); roots.push(outside);
@@ -144,7 +200,7 @@ describe.runIf(process.platform === 'win32')('deploy path form matrix', () => {
       const r = spawnSync(process.execPath, [path.join(f.tool, 'dependencies.mjs'), 'fixture', f.root, f.target, path.join(f.runRoot, 'matrix'), f.candidate], { encoding: 'utf8', timeout: 30000, windowsHide: true });
       expect(r.status).not.toBe(0); expect(r.stderr).toContain('LINK_REFUSED');
     } finally { fs.unlinkSync(link); }
-  });
+  }, 30000);
   test.each(forms)('backend import boundary / $name', form => {
     const f = fixture(); fs.rmSync(f.candidate, { recursive: true });
     put(path.join(f.candidate, 'ops/ro-stack/dashboard/shared.mjs'), 'export const value = 2;');
@@ -161,20 +217,20 @@ describe.runIf(process.platform === 'win32')('deploy path form matrix', () => {
     expect(drive).toBeDefined();
     const r = plan({ ...f, target: `${drive}:\\unavailable` });
     expect(r.status).not.toBe(0); expect(r.stderr).toContain('PATH_VOLUME_UNAVAILABLE');
-  });
+  }, 30000);
   test.each(['junction', 'symlink'])('reparse admission refuses %s before returning action paths', kind => {
     const f = fixture(), link = path.join(f.root, 'alias');
     fs.symlinkSync(f.target, link, kind === 'junction' ? 'junction' : 'dir');
     try { const r = plan({ ...f, target: link }); expect(r.status).not.toBe(0); expect(r.stderr).toContain('LINK_REFUSED'); }
     finally { fs.unlinkSync(link); }
-  });
+  }, 30000);
   test('candidate equal to production is rejected by its own guard', () => {
     const f = fixture(); check(plan({ ...f, candidate: f.target }), forms[0], 'CANDIDATE_MUST_NOT_LIVE_UNDER_PROD');
-  });
+  }, 30000);
   test('terminal forbidden component cannot be deleted as a file', () => {
     const f = fixture(); put(path.join(f.target, 'public/node_modules'), 'protected filename');
     check(plan(f, ['public/node_modules']), forms[0], 'FORBIDDEN_PATH');
-  });
+  }, 30000);
   test('delete guard and action share normalized a., a-space and a targets', () => {
     const f = fixture(); put(path.join(f.target, 'public/ro/a.txt'), 'old bytes');
     for (const input of ['public/ro/a.txt', 'public/ro/a.txt.', 'public/ro/a.txt ']) {
@@ -182,12 +238,12 @@ describe.runIf(process.platform === 'win32')('deploy path form matrix', () => {
       const deleted = r.plan.files.find((file: { action: string }) => file.action === 'delete');
       expect(deleted.rel).toBe('public\\ro\\a.txt'); expect(deleted.target).toBe(path.join(f.target, 'public/ro/a.txt'));
     }
-  });
+  }, 30000);
   test('candidate same-name prefix sibling is accepted, not treated as under production', () => {
     const f = fixture(), r = cli(f);
     expect(r.status, r.stdout + r.stderr).toBe(0);
     const plan = JSON.parse(fs.readFileSync(path.join(f.runRoot, 'matrix/plan.json'), 'utf8'));
     expect(plan.blockers).toEqual([]);
     expect(plan.files[0].target.toLowerCase()).toBe(path.join(f.target, 'public/ro/path.txt').toLowerCase());
-  });
+  }, 30000);
 });

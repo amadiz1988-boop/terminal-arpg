@@ -104,7 +104,7 @@ function Get-BackendLoaded{
     $base=Split-Path -Parent $p
     foreach($m in [regex]::Matches([IO.File]::ReadAllText($p),'[''"](\.{1,2}/[\w./-]+\.(?:mjs|js|json))[''"]')){
       $full=(Normalize-DeployPath (Join-Path $base $m.Groups[1].Value))
-      if(Test-DeployPathWithin $dash $full){$r=$full.Substring($dash.Length+1);if($loaded.Add($r)){$queue.Enqueue($r)}}
+      if(Test-DeployPathWithin $dash $full){$r=(Get-DeployRelativePath $dash $full);if($loaded.Add($r)){$queue.Enqueue($r)}}
     }
   }
   return $loaded
@@ -130,15 +130,15 @@ function Get-Plan{
   $entries=@()
   if($cand){foreach($f in Get-ChildItem -LiteralPath $cand -Recurse -File){
     $src=Normalize-DeployPath $f.FullName
-    $rel=$src.Substring($cand.Length+1)
+    $rel=Get-DeployRelativePath $cand $src
     $full=Normalize-DeployPath (Join-Path $ProductionRoot $rel)
-    if(Test-DeployPathWithin $prodFull $full){$rel=$full.Substring($prodFull.Length+1)}
+    if(Test-DeployPathWithin $prodFull $full){$rel=Get-DeployRelativePath $prodFull $full}
     $entries+=[ordered]@{rel=$rel;target=$full;src=$src;action='put'}
   }}
   foreach($r in $RemovePaths){
     $rel=$r.Replace('/','\').TrimStart('\')
     $full=(Normalize-DeployPath (Join-Path $ProductionRoot $rel))
-    if(Test-DeployPathWithin $prodFull $full){$rel=$full.Substring($prodFull.Length+1)}
+    if(Test-DeployPathWithin $prodFull $full){$rel=Get-DeployRelativePath $prodFull $full}
     $entries+=[ordered]@{rel=$rel;target=$full;src=$null;action='delete'}
   }
   if(-not $entries.Count){$blockers+='EMPTY_ITEM(no files)'}

@@ -6,6 +6,10 @@ import { pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 const mutations = [
+  { name: 'relative-root-length-plus-one', file: 'paths.ps1', from: 'return $Path.Substring($prefix.Length)', to: 'return $Path.Substring($Root.Length+1)', test: 'disk-root ProductionRoot' },
+  { name: 'relative-boundary-separator', file: 'paths.ps1', from: "$prefix=$Root.TrimEnd('\\')+'\\'", to: "$prefix=$Root.TrimEnd('\\')", test: 'shared relative-path contract' },
+  { name: 'relative-outside-guard', file: 'paths.ps1', from: 'if($Path.Length -le $prefix.Length -or -not $Path.StartsWith($prefix,[StringComparison]::OrdinalIgnoreCase))', to: 'if($false)', test: 'shared relative-path contract' },
+  { name: 'rollback-backup-raw', file: 'rollback-211.ps1', from: 'Normalize-DeployPath $f.backup', to: '$f.backup', test: 'rollback backup junction' },
   { name: 'namespace', file: 'paths.ps1', from: "throw 'PATH_NOT_LOCAL'", to: ';', test: 'accepted action path / extended$' },
   { name: 'unavailable-volume', file: 'paths.ps1', from: "throw 'PATH_VOLUME_UNAVAILABLE'", to: ';', test: 'unavailable volume' },
   { name: 'reparse', file: 'paths.ps1', from: 'throw "LINK_REFUSED: $cursor"', to: ';', test: 'reparse admission' },
