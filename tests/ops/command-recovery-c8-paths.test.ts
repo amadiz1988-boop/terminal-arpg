@@ -106,6 +106,17 @@ const rows: Row[] = [
       release.resolve(); expect(await duplicate).toMatchObject({code: 'COMMAND_ALREADY_TRACKED'}); await drain();
       return a;
     }},
+  {path: 'this page: a duplicate attempt of an ID only another page has sent holds the local lease', events: ['POST', 'GET'], closed: true,
+    async run(h, trigger, mark) {
+      const held = gate(), release = gate(); cleanup.push(release.resolve);
+      const a = h.page(), b = h.page(async (key, value) => {if (key.startsWith('g211-command-recovery:') && value === false) {held.resolve(); await release.promise;}});
+      await a.start(); await b.start();
+      await a.post(async () => {h.events.push('POST'); return queued;});
+      b.watch(); const duplicate = b.post(async () => {throw Error('duplicate must not POST');});
+      await held.promise; trigger(b); await drain(); mark();
+      release.resolve(); expect(await duplicate).toMatchObject({code: 'COMMAND_ALREADY_TRACKED'}); await drain();
+      return b;
+    }},
   {path: 'restored snapshot: the original page completes and clears the row before this page probes it', events: ['POST', 'GET'], closed: true,
     async run(h, trigger, mark) {
       const snapshot = gate(), release = gate(), entered = gate(), reply = gate(); let hold = false;
