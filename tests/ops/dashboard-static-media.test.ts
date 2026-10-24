@@ -7,6 +7,7 @@ import {tmpdir} from 'node:os';
 import {dirname, join} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {SERVICE_HEIMDALL_MEDIA} from '../../ops/ro-stack/dashboard/service-entry-heimdall.mjs';
+import {copyDashboardStaticFixture} from './dashboard-static-fixture';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const poster = SERVICE_HEIMDALL_MEDIA.find(asset => asset.url.endsWith('.webp'))!;
@@ -17,6 +18,7 @@ let child: ChildProcess | undefined;
 
 beforeAll(async () => {
   work = mkdtempSync(join(process.env.G211_TEST_TMP_ROOT ?? tmpdir(), 'static-media-'));
+  const fixture = copyDashboardStaticFixture(root, work);
   const fake = join(work, 'db.mjs'), hook = join(work, 'hooks.mjs');
   writeFileSync(fake, `
 export function formatMysqlResult() { return ''; }
@@ -31,19 +33,11 @@ import {registerHooks} from 'node:module';
 registerHooks({resolve(specifier, context, next) {
   if (specifier === './dashboard-db.mjs' && context.parentURL?.endsWith('/dashboard.mjs'))
     return {url: ${JSON.stringify(pathToFileURL(fake).href)}, shortCircuit: true};
+  ${fixture.importRedirect}
   return next(specifier, context);
 }});
 `);
-  for (const [path, content] of [
-    [join(root, '.local/ro-stack/secrets.json'), '{"databasePassword":"fixture"}'],
-    [join(root, '.local/ro-stack/openkore/tables/portals.txt'), ''],
-  ]) {
-    if (existsSync(path)) continue;
-    mkdirSync(dirname(path), {recursive: true});
-    writeFileSync(path, content, {flag: 'wx'});
-    created.push(path);
-  }
-  const target = join(root, 'ops/ro-stack/dashboard', poster.url);
+  const target = join(fixture.webRoot, poster.url);
   if (existsSync(target)) throw new Error('Refuse to overwrite media fixture');
   mkdirSync(dirname(target), {recursive: true});
   writeFileSync(target, bytes, {flag: 'wx'});
@@ -56,8 +50,8 @@ registerHooks({resolve(specifier, context, next) {
   });
   child = spawn(process.execPath, ['--max-old-space-size=1024',
     ...process.execArgv.filter(arg => arg.startsWith('--import=')),
-    '--import', pathToFileURL(hook).href, join(root, 'ops/ro-stack/dashboard.mjs')], {
-    cwd: root, windowsHide: true,
+    '--import', pathToFileURL(hook).href, fixture.entry], {
+    cwd: work, windowsHide: true,
     env: {...process.env, RO_DASHBOARD_HOST: '127.0.0.1', RO_DASHBOARD_PORT: String(port),
       RO_RUNTIME_MODE: 'isolated-test', RO_INSTANCE_ROOT: join(work, 'instances'),
       RO_DB_NAME: 'static_media_fixture', RO_DB_PASSWORD: 'fixture',

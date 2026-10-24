@@ -11,9 +11,10 @@ import {dirname, join} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {performance} from 'node:perf_hooks';
 import inventory from './dashboard-file-inventory.json';
+import {copyDashboardStaticFixture} from './dashboard-static-fixture';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const webRoot = join(root, 'ops/ro-stack/dashboard');
+let webRoot = '';
 const TOKEN = 'static-boundary-fixture-token';
 const unknown = 'unlisted-static-boundary-fixture.mjs';
 let child: ChildProcess | undefined;
@@ -23,6 +24,8 @@ const created: string[] = [];
 
 beforeAll(async () => {
   work = mkdtempSync(join(process.env.G211_TEST_TMP_ROOT ?? tmpdir(), 'static-boundary-'));
+  const fixture = copyDashboardStaticFixture(root, work, 'ops/ro-stack/dashboard');
+  webRoot = fixture.webRoot;
   const fake = join(work, 'db.mjs');
   const hook = join(work, 'hooks.mjs');
   writeFileSync(fake, `
@@ -38,12 +41,11 @@ import {registerHooks} from 'node:module';
 registerHooks({resolve(specifier, context, next) {
   if (specifier === './dashboard-db.mjs' && context.parentURL?.endsWith('/dashboard.mjs'))
     return {url: ${JSON.stringify(pathToFileURL(fake).href)}, shortCircuit: true};
+  ${fixture.importRedirect}
   return next(specifier, context);
 }});
 `);
   for (const [path, content] of [
-    [join(root, '.local/ro-stack/secrets.json'), '{"databasePassword":"fixture"}'],
-    [join(root, '.local/ro-stack/openkore/tables/portals.txt'), ''],
     [join(webRoot, unknown), 'export const privateMarker = "not-published";'],
     [join(webRoot, 'assets/ui-themes/merchant-trump/merchant-loop.mp4'), '0123456789abcdef'],
     [join(webRoot, 'assets/ui-themes/merchant-trump/merchant-poster.jpg'), 'fixture-poster'],
@@ -64,8 +66,8 @@ registerHooks({resolve(specifier, context, next) {
   });
   child = spawn(process.execPath, ['--max-old-space-size=1024',
     ...process.execArgv.filter(arg => arg.startsWith('--import=')),
-    '--import', pathToFileURL(hook).href, join(root, 'ops/ro-stack/dashboard.mjs')], {
-    cwd: root, windowsHide: true,
+    '--import', pathToFileURL(hook).href, fixture.entry], {
+    cwd: work, windowsHide: true,
     env: {...process.env, RO_DASHBOARD_HOST: '127.0.0.1', RO_DASHBOARD_PORT: String(port),
       RO_RUNTIME_MODE: 'isolated-test', RO_INSTANCE_ROOT: join(work, 'instances'),
       RO_DB_NAME: 'static_boundary_fixture', RO_DB_PASSWORD: 'fixture',
