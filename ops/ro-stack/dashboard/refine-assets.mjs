@@ -18,10 +18,10 @@ export const refineAssets = {
   "/ro/client/town-service/bs_refine_2.wav": "/ro/client/town-service/bs_refine_2.b70a666a1fd76b12.wav",
   "/ro/client/town-service/bs_refine_success.wav": "/ro/client/town-service/bs_refine_success.ff24c32cffe9e1be.wav",
   "/ro/client/town-service/bs_refine_failed.wav": "/ro/client/town-service/bs_refine_failed.9dd6478fa974553a.wav",
-  "/assets/ui-themes/forge-brothers/forge-loop.mp4": "/assets/ui-themes/forge-brothers/forge-loop.a1faadc75564ce18.mp4",
-  "/assets/ui-themes/forge-brothers/forge-poster.jpg": "/assets/ui-themes/forge-brothers/forge-poster.3f190afe4397ad8f.jpg",
-  "/assets/ui-themes/forge-brothers/forge-success.jpg": "/assets/ui-themes/forge-brothers/forge-success.038c953dcdd69bfc.jpg",
-  "/assets/ui-themes/forge-brothers/forge-fail.jpg": "/assets/ui-themes/forge-brothers/forge-fail.a0a549e3d7e7ae14.jpg",
+  "forgeLoop": "/assets/ui-themes/forge-brothers/forge-loop.a1faadc75564ce18.mp4",
+  "forgePoster": "/assets/ui-themes/forge-brothers/forge-poster.3f190afe4397ad8f.jpg",
+  "forgeSuccess": "/assets/ui-themes/forge-brothers/forge-success.038c953dcdd69bfc.jpg",
+  "forgeFail": "/assets/ui-themes/forge-brothers/forge-fail.a0a549e3d7e7ae14.jpg",
   "/ro/client/items/Knife.png": "/ro/client/items/Knife.c8215ff5ef135c09.png",
   "/ro/client/items/Phracon.png": "/ro/client/items/Phracon.991391e6d3296648.png"
 };
