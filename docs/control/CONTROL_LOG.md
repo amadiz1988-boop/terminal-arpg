@@ -1,3 +1,9 @@
+## 2026-10-24 20:31:58 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #354 MERGED -> 674b2768e875621d6ddd3fca1c3cfc7b9b80b021
+
+head b23537e10146c86ad1a54db5204391e08e788770, --match-head-commit
+
+CI GREEN, batch baseline 129972d0631739c78c80a555191b9e1bd4381ddd, heads b23537e10146c86ad1a54db5204391e08e788770, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-4b59c7bb3d2a44498eb01def828afe37, 1154s
+
 ## 2026-10-24 20:30:41 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #354 @ b23537e10146c86ad1a54db5204391e08e788770
 
 1024d 小修：deploy-211 served 檢查擴充管理頁通道；dashboard（含 admin）開 no-undef lint，例外為精確 rule＋檔案
