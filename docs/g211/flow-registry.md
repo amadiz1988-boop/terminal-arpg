@@ -58,7 +58,7 @@
 
 ## 後續補登（尚無程式列的 flow）
 
-守門每次印 `WARN N flows have no code rows yet: F…`（`--json` 的 `flowsWithoutEntries`）。規則：PR 動到清單上的 flow，就在同一個 PR 把它的程式列從 `UNTRIAGED` 改成該 F 編號（或新增列）；N 只減不增，上限寫死在 `LIMITS.flowsWithoutEntriesMax`（現為 45），變多就 FAIL、變少要同步調低。不准用萬用略過或假列湊數。
+守門每次印 `WARN N flows have no code rows yet: F…`（`--json` 的 `flowsWithoutEntries`）。規則：PR 動到清單上的 flow，就在同一個 PR 把它的程式列從 `UNTRIAGED` 改成該 F 編號（或新增列）；N 只減不增，上限寫死在 `LIMITS.flowsWithoutEntriesMax`（現為 42），變多就 FAIL、變少要同步調低。不准用萬用略過或假列湊數。
 
 ## 已知缺口（尚未檢查）
 
@@ -73,7 +73,7 @@
 
 ## 殘留路由
 
-P-RETIRE 要拆的 5 條路由（`/api/combat-snapshot`、`/api/live-position`、`/api/quest-sequence`、`/api/character-reset-command`、`GET /api/auction`）先登記成 `flow: P-RETIRE` 加 `residual: 2026-11-30`；到期沒拆就 FAIL。拆掉時同時刪那一列。
+P-RETIRE 尚待拆的 3 條路由（`/api/combat-snapshot`、`/api/live-position`、`/api/character-reset-command`）登記成 `flow: P-RETIRE` 加 `residual: 2026-11-30`；到期沒拆就 FAIL。拆掉時同時刪那一列。`GET /api/quest-sequence`（F149）及 `GET /api/auction`（F151）已在 P-RETIRE redo 移除，連同專用 helper 與登記列一併刪除；其他任務流程與 `/api/auction/*` 服務未因此退休。
 
 ## 目前登記
 

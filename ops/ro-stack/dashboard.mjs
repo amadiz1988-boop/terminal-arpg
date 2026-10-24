@@ -71,7 +71,7 @@ import { createAdminTestFixtureContext, createCrSupplyConfigTestRoute } from './
 import { createAdminRescueRoute } from './dashboard/admin-rescue.mjs';
 import { createExternalIdentityStore, hasPasswordCredential, IdentityError } from './account-external-identity.mjs';
 import { AUCTION_ACTIONS, auctionCommandRequest, parseAuctionReceipt } from './dashboard/auction-contract.mjs';
-import { createAuctionService, readAuctionCharacter, readAuctionEntry } from './auction-service.mjs';
+import { createAuctionService, readAuctionCharacter } from './auction-service.mjs';
 import { serveAuctionMedia } from './auction-media.mjs';
 import {
   createDiscordAccountAuth,
@@ -6085,8 +6085,6 @@ async function listAdminCharacters(limit = 200) {
 // OpenKore and never writes ownership/agent fields directly — rAthena remains
 // the only executor. The pure transition rules live in admin-agent-control.mjs
 // so the transport, UI and tests share one decision.
-const ADMIN_ACTIVATION_DEADLINE_MS = 90_000;
-const ADMIN_ACTIVATION_POLL_MS = 1_500;
 const adminAgentOperationLocks = new Map();
 
 function sleep(ms) {
@@ -6507,55 +6505,6 @@ async function queryOnboardingProgress(charId) {
 // the first job is chosen only at World Tree -> 轉職 (Native rule table, Base/Job Lv 10).
 async function noviceOnboardingRetired(_charId) {
   return true;
-}
-
-// Native CP2/CP3 Quest Sequence projection (read-only). Web consumes it; it
-// never executes. The tables arrive with migration 011, so until then this
-// honestly reports unavailable instead of fabricating progress.
-async function readQuestSequenceProjection(charId) {
-  const id = Number(charId);
-  const tableCount = Number(
-    (await sql(
-      `SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('persistent_agent_live_quest_sequence','persistent_agent_quest_checkpoint');`,
-    )) || 0,
-  );
-  if (tableCount < 2)
-    return { available: false, reason: 'migration_011_pending', projection: null, checkpoint: null };
-  let projection = null;
-  const rows = await sql(
-    `SELECT sequence_id,root_step_index,step_index,frame_depth,status,COALESCE(blocked_reason,''),checkpoint_at,last_transition_at,ROUND(TIMESTAMPDIFF(MICROSECOND,updated_at,CURRENT_TIMESTAMP(3))/1000) FROM persistent_agent_live_quest_sequence WHERE char_id=${id} LIMIT 1;`,
-  );
-  if (rows) {
-    const [
-      sequenceId, rootStepIndex, stepIndex, frameDepth, status, blockedReason,
-      checkpointAt, lastTransitionAt, ageMs,
-    ] = rows.split('\t');
-    projection = {
-      sequenceId,
-      rootStepIndex: Number(rootStepIndex),
-      stepIndex: Number(stepIndex),
-      frameDepth: Number(frameDepth),
-      status,
-      blockedReason: blockedReason || null,
-      checkpointAt: Number(checkpointAt) || null,
-      lastTransitionAt: Number(lastTransitionAt) || null,
-      ageMs: Number(ageMs) || 0,
-    };
-  }
-  let checkpoint = null;
-  const checkpointRows = await sql(
-    `SELECT sequence_id,status,COALESCE(blocked_reason,''),updated_at FROM persistent_agent_quest_checkpoint WHERE char_id=${id} LIMIT 1;`,
-  );
-  if (checkpointRows) {
-    const [sequenceId, status, blockedReason, updatedAt] = checkpointRows.split('\t');
-    checkpoint = {
-      sequenceId,
-      status,
-      blockedReason: blockedReason || null,
-      updatedAt,
-    };
-  }
-  return { available: true, projection, checkpoint };
 }
 
 const edenEquipment12Quests = Object.freeze({
@@ -10696,10 +10645,6 @@ async function handleDashboardRequest(request, response) {
         'cache-control': 'private, no-store',
       });
     }
-    if (url.pathname === '/api/auction' && request.method === 'GET') {
-      try { return json(response, 200, await readAuctionEntry(sql, account), { 'cache-control': 'private, no-store' }); }
-      catch (error) { throw new HttpError(error.status || error.statusCode || 503, error.status || error.statusCode ? error.message : 'AUCTION_UNAVAILABLE'); }
-    }
     if (url.pathname.startsWith('/api/auction/')) {
       try {
         if (url.pathname === '/api/auction/mail/summary' && request.method === 'GET')
@@ -12057,12 +12002,6 @@ async function handleDashboardRequest(request, response) {
         202,
         await queueOnboardingResume(account, body.questId),
       );
-    }
-    if (url.pathname === '/api/quest-sequence' && request.method === 'GET') {
-      const sequenceCharId = Number(account.characterId);
-      if (!Number.isSafeInteger(sequenceCharId) || sequenceCharId <= 0)
-        return json(response, 409, { error: 'character_required' });
-      return json(response, 200, await readQuestSequenceProjection(sequenceCharId));
     }
     if (url.pathname === '/api/onboarding/advance' && request.method === 'POST')
       return json(response, 202, await queueOnboardingAdvance(account));
