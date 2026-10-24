@@ -1,3 +1,12 @@
+## 2026-10-24 23:12:06 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #355 @ 25c126075bab2df0f1bfac8c6238aee50928005c
+
+批次：PR355 角色備份 diagnostic 只限 check-catalog、低記憶體明確失敗不 skip；PR356 平行測試移除大 Buffer 深比較與逐檔 Git 啟動、8.3 短名改 cmd FOR %~sI
+
+CI GREEN, batch baseline 8db1b2222b09b8e51d6483f0cdf2c25233ae2282, heads 25c126075bab2df0f1bfac8c6238aee50928005c, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-pr355-9a0d6a233d9f47dba4705821681c4f78, 1477s
+
+Tests approval: 中控 10/24 授權：PR355 第 3、4 輪 -AllowTestEdits（catalog 低記憶體 skip→明確失敗、門檻與 5 條變異斷言不變；新增 diagnostic guard 測試；mutations.mjs:36 只同步 anchor），Kimi 第 4 輪 PASS 0/0/0；PR356 三檔測試只改取得方式（Buffer.compare、git check-attr 批次、cmd %~sI），斷言與 5000ms 不變，Kimi 審查 PASS 0/0/0
+SkipCi: False
+
 ## 2026-10-24 21:35:50 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #118 MERGED -> 24337e6b438de526c44753edc9db34f602024c45
 
 head af055914d9f86b3a258eb7f536012c5ab7b97070, --match-head-commit
