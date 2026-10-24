@@ -5,6 +5,8 @@ runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js',
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { createHash, randomUUID } from 'node:crypto';
+import { allocationPayload } from '../ops/ro-stack/command-admission.mjs';
+import { SERVER_AGENT_OWNER } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 import { kafraSnapshot, kafraCommandPayload, validateKafraSelection, parseKafraReceipt,
   kafraReadbackReady, normalizeKafraPayload } from '../ops/ro-stack/dashboard/kafra-contract.mjs';
 import { KafraController, itemLabel, reasons } from '../ops/ro-stack/dashboard/kafra-ui.mjs';
@@ -251,7 +253,7 @@ test('actual enqueue function binds owner, deduplicates before stale-readback ch
   const broker = {expectWake(){}};
   const push = createCommandResultPush({sql, broker});
   const rawEnqueue = runInNewContext(`${errorClass}\n${core}\n${view}\n${insert}\nconst STATE_REVISION = Symbol('push-mirror.revision');\n(${body})`, {
-    Number, String, JSON, Set, activeRequestIntent, commandWriteGrant, enqueueCommand, buildCommandView,
+    Number, String, JSON, Set, activeRequestIntent, commandWriteGrant, enqueueCommand, buildCommandView, allocationPayload, SERVER_AGENT_OWNER,
     isGachaAction:()=>false,AUCTION_ACTIONS:{},CHAT_ACTIONS:new Set(),EMOTION_ACTIONS:new Set(),VOICE_ACTION:'voice_message',
     commandResultPush:push,stateSseBroker:broker,notifyPersistentAgentCommand(){},
     farmOperations: { assertCurrent() {}, recordActivation() { throw new Error('unexpected farm activation'); } },

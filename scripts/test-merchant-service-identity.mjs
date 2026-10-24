@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import vm from 'node:vm';
+import { allocationPayload } from '../ops/ro-stack/command-admission.mjs';
+import { SERVER_AGENT_OWNER } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 import { createWorldTreeServer } from '../ops/ro-stack/dashboard/world-tree/server.mjs';
 import { createRolloutGate } from '../ops/ro-stack/persistent-agent/rollout-gate.mjs';
 import { createCommandGate, commandWriteGrant } from '../ops/ro-stack/command-gate.mjs';
@@ -60,7 +62,7 @@ function harness(snapshot = fixture()) {
   }});
   const context = vm.createContext({
     HttpError, createHash, farmOperations: { assertCurrent() {} },
-    rolloutGate, commandWriteGrant, enqueueCommand, activeRequestIntent, buildCommandView,
+    rolloutGate, commandWriteGrant, enqueueCommand, activeRequestIntent, buildCommandView, allocationPayload, SERVER_AGENT_OWNER,
     AUCTION_ACTIONS, CHAT_ACTIONS, EMOTION_ACTIONS, VOICE_ACTION, isGachaAction,
     stateSseBroker: {expectWake: cid => assert.equal(cid, account.characterId)}, notifyPersistentAgentCommand() {},
     commandResultPush: {has: () => false, register: (cid, id, action) => {

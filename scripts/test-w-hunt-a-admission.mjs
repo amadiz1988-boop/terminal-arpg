@@ -12,7 +12,8 @@ import { createCommandGate, commandWriteGrant } from '../ops/ro-stack/command-ga
 import { enqueueCommand } from '../ops/ro-stack/command-queue-writer.mjs';
 import { buildCommandView } from '../ops/ro-stack/command-result-push.mjs';
 import { createSessionCapabilityCache, SERVER_AGENT } from '../ops/ro-stack/session-capability-cache.mjs';
-import { createCommandAdmission, HUNT_FARM_BASE, withoutMap } from '../ops/ro-stack/command-admission.mjs';
+import { createCommandAdmission, allocationPayload, HUNT_FARM_BASE, withoutMap } from '../ops/ro-stack/command-admission.mjs';
+import { SERVER_AGENT_OWNER } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 import { createRolloutGate } from '../ops/ro-stack/persistent-agent/rollout-gate.mjs';
 import { defaultCanonicalConfig, defaultConfigRow } from '../ops/ro-stack/dashboard/config-schema.mjs';
 import { resolveFarmExecutionProfile } from '../ops/ro-stack/dashboard/farm-execution-profile.mjs';
@@ -49,7 +50,7 @@ function realQueue(rig) {
   assert.ok(start > 0 && end > start);
   class HttpError extends Error { constructor(statusCode, message, _a, _b, mark) { super(message); this.statusCode = statusCode; this.code = message; this.mark = mark; } }
   const context = {
-    HttpError, JSON, Number, String, Object, Array, Symbol, Error, Set, createHash, randomUUID,
+    HttpError, JSON, Number, String, Object, Array, Symbol, Error, Set, createHash, randomUUID, allocationPayload, SERVER_AGENT_OWNER,
     STATE_REVISION: Symbol('push-mirror.revision'), serviceEntryAdmission: {}, farmOperations: { assertCurrent() {}, recordActivation() {} },
     ownershipActions: new Set(['world_map_teleport', 'stop_farm']), runtimeMode: 'production',
     // the real shared rollout gate (policy TTL 5 s, allowlist kept per character); its SQL lands in the same counter

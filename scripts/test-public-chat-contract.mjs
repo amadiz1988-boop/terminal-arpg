@@ -11,6 +11,8 @@ import {
 import { readSocialFeed } from '../ops/ro-stack/persistent-agent/system-message-read-model.mjs';
 import { createPushReadModel, createConnectionChatCache, restrictChatCapability } from '../ops/ro-stack/dashboard-push-read-model.mjs';
 import { EMOTION_ACTIONS, emotionCapability } from '../ops/ro-stack/dashboard/emotion-contract.mjs';
+import { allocationPayload } from '../ops/ro-stack/command-admission.mjs';
+import { SERVER_AGENT_OWNER } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 
 // G8L-71 authoritative Player public chat (+ G8L-241 whisper): pure contract + extracted route code.
 let checks = 0;
@@ -517,7 +519,7 @@ await check('social_public_insert_sql_escapes_hostile_payload', async () => {
   assert.equal((await withRegisteredCommand('social_emotion', () => build(id(9), 150105, 'social_emotion', '{"emotionId":3}', 'h', 41))).includes(",'social_emotion','" + marks('{"emotionId":3}') + "','"), true);
 });
 const queueGuard = (over = {}) => {
-  const deps = { serviceEntryAdmission: {}, farmOperations: { assertCurrent() {} }, HttpError, runtimeMode: 'production',
+  const deps = { serviceEntryAdmission: {}, farmOperations: { assertCurrent() {} }, HttpError, allocationPayload, SERVER_AGENT_OWNER, runtimeMode: 'production',
     ownershipActions: new Set(['resume_paid_farm_switch', ...CHAT_ACTIONS, ...EMOTION_ACTIONS]), rolloutGatedActions: new Set(), commandIdPattern: /^[0-9a-f-]{36}$/,
     isKafraAction: () => false, isGachaAction: () => false, AUCTION_ACTIONS: {}, CHAT_ACTIONS, EMOTION_ACTIONS, randomUUID: fixedId,
     STATE_REVISION: Symbol('push-mirror.revision'), // dashboard.mjs:3868, module-private; a numeric expectedRevision never equals it

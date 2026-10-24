@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {createHash} from 'node:crypto';
+import {allocationPayload} from '../ops/ro-stack/command-admission.mjs';
+import {SERVER_AGENT_OWNER} from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 import {createPushReadModel} from '../ops/ro-stack/dashboard-push-read-model.mjs';
 import {projectLiveSnapshot} from '../ops/ro-stack/web-observation.mjs';
 import {assertHandlerNativeWaitAllowed,withLegacyHandlerNativeWaitPermit} from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
@@ -101,7 +103,7 @@ async function ammoRegression() {
     const context = vm.createContext({
       // Real guard API (no HTTP scope here, so legal): the extracted Dashboard source calls it at wait entries.
       assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
-      createHash, sql, commandWriteGrant, enqueueCommand, runtimeMode:'production', nativeSupplyPolicyCommandEnabled:false,
+      createHash, sql, commandWriteGrant, enqueueCommand, allocationPayload, SERVER_AGENT_OWNER, runtimeMode:'production', nativeSupplyPolicyCommandEnabled:false,
       farmOperations:{assertCurrent(){}}, ownershipActions:new Set(['equip_item','unequip_item']),
       rolloutGatedActions:new Set(), isKafraAction:()=>false, isGachaAction:()=>false,
       CHAT_ACTIONS:new Set(), EMOTION_ACTIONS:new Set(), AUCTION_ACTIONS:{},

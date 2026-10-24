@@ -2,6 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {allocationPayload} from '../ops/ro-stack/command-admission.mjs';
+import {SERVER_AGENT_OWNER} from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 import {runInNewContext} from 'node:vm';
 import * as kafra from '../ops/ro-stack/dashboard/kafra-ui.mjs';
 import {serviceEntryMessage} from '../ops/ro-stack/dashboard/service-entry-messages.mjs';
@@ -442,7 +444,7 @@ for (const mode of ['live-not-fresh', 'read-error']) {
         rolloutGatedActions: new Set(), STATE_REVISION: Symbol('fixture'), commandIdPattern: /^[0-9a-f-]{36}$/,
         isGachaAction: () => false, AUCTION_ACTIONS: {}, CHAT_ACTIONS: new Set(), EMOTION_ACTIONS: new Set(), VOICE_ACTION: 'voice_message',
         isKafraAction, normalizeKafraPayload, validateKafraSelection, HttpError: FixtureHttpError,
-        activeRequestIntent, commandResultPush, escapeSql: value => value, sql,
+        activeRequestIntent, commandResultPush, allocationPayload, SERVER_AGENT_OWNER, escapeSql: value => value, sql,
         readKafraSnapshot: async () => { reads++; if (mode === 'read-error') throw Error('temporary projection read failure'); return unavailable; },
       });
       h.c.request = async (path, options) => {

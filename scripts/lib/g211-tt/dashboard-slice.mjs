@@ -3,6 +3,8 @@
 // slice touches that the caller did not name is a ReferenceError, not a silent default. Anchors that moved are `ANCHOR:` failures.
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { allocationPayload } from '../../../ops/ro-stack/command-admission.mjs';
+import { SERVER_AGENT_OWNER } from '../../../ops/ro-stack/persistent-agent/web-canary.mjs';
 
 const root = new URL('../../../', import.meta.url);
 export const readRepo = path => readFileSync(new URL(path, root), 'utf8').replaceAll('\r\n', '\n');
@@ -25,7 +27,7 @@ export function functionSource(source, name) {
 }
 
 export function loadFunctions(source, names, deps = {}) {
-  const context = vm.createContext({ console: { log() {}, info() {}, warn() {}, error() {} }, ...deps });
+  const context = vm.createContext({ console: { log() {}, info() {}, warn() {}, error() {} }, allocationPayload, SERVER_AGENT_OWNER, ...deps });
   const code = names.map(name => functionSource(source, name)).join('\n') + `\nglobalThis.__slice = { ${names.join(', ')} };`;
   vm.runInContext(code, context);
   return context.__slice;

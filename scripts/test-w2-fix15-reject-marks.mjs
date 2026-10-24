@@ -17,7 +17,8 @@ import * as mark from '../ops/ro-stack/command-admission-mark.mjs';
 import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
 import { manualTravelIntent, teleportStepCommandId } from '../ops/ro-stack/persistent-agent/teleport-request-dedupe.mjs';
 import { normalizeGachaIntent, prepareGachaIntent, admitGachaIntent } from '../ops/ro-stack/gacha-transaction.mjs';
-import { createLiveStatusView } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
+import { createLiveStatusView, SERVER_AGENT_OWNER } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
+import { allocationPayload } from '../ops/ro-stack/command-admission.mjs';
 import { buildCommandView, createCommandResultPush } from '../ops/ro-stack/command-result-push.mjs';
 import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 
@@ -237,7 +238,7 @@ test('manual press: the refusals decided before the intent marker exists are cla
 // ---- 4. generic ownership command (Kafra, merchant, refine, card synthesis, job change, service entry, auction) -----------
 function ownership(overrides = {}) {
   const context = { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
-    HttpError, farmOperations: { assertCurrent() {} }, serviceEntryAdmission: {}, runtimeMode: 'production',
+    HttpError, allocationPayload, SERVER_AGENT_OWNER, farmOperations: { assertCurrent() {} }, serviceEntryAdmission: {}, runtimeMode: 'production',
     ownershipActions: new Set(['service_storage_deposit', 'service_shop_buy', 'service_refine_item', 'service_card_synthesis', 'service_job_change', 'bogus']),
     rolloutGatedActions: new Set(), commandIdPattern: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
     isKafraAction: (action) => action === 'service_storage_deposit', isGachaAction: () => false, AUCTION_ACTIONS: {},
