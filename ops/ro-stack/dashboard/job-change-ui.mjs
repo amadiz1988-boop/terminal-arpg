@@ -1,7 +1,9 @@
 // G8L-108 World Tree job change surface. Presentation only: legal branches, thresholds,
-// eligibility and the job change itself come from Native receipts and readback.
+// eligibility and the job change itself come from Native receipts and accepted live fields.
 import {registerServiceEntry} from './service-entry.mjs';
-import {serviceRequest} from './service-entry-session.mjs';
+import {serviceRequest, serviceCommandScope} from './service-entry-session.mjs';
+import {jobChangeCatalogCurrent} from './job-change-contract.mjs';
+import {commandResults} from './command-wait.mjs';
 import {JobChangeSession} from './job-change-session.mjs?v=g108-v3';
 import {create, openSurface, closeSurface, roWindow} from './krm-frozen-shared.mjs';
 import {valkyrieStage} from './valkyrie-film.mjs';
@@ -32,12 +34,13 @@ export function jobChangeSurface(snapshot, session) {
   const notice = create('p', 'town-service-notice'); notice.setAttribute('role', 'status'); notice.setAttribute('aria-live', 'polite');
   frame.append(stats, body, footer, notice); scene.append(frame);
   const film = valkyrieStage(scene);
-  let chosen = null, done = false, alive = true;
+  let chosen = null, done = false, alive = true, success = null, observer = null;
+  const results = session.results ?? commandResults();
   const stat = (term, value) => { const row = create('div', 'job-change-stat'); row.append(create('dt', '', term), create('dd', '', value)); return row; };
   const showStats = (job, base, level) => stats.replaceChildren(stat('目前職業', jobName(job)), stat('Base Lv', String(base)), stat('Job Lv', String(level)));
   showStats(snapshot?.currentJob, snapshot?.baseLevel ?? '—', snapshot?.jobLevel ?? '—');
   const paintChoices = () => {
-    body.replaceChildren(); footer.hidden = true;
+    body.replaceChildren(); footer.hidden = true; confirm.disabled = true;
     if (!snapshot?.consistent) { body.append(create('p', 'job-change-empty', '轉職資料尚未就緒，請重新開啟轉職服務。')); return; }
     if (!snapshot.available) { body.append(create('p', 'job-change-empty', '轉職服務尚未開放。')); return; }
     if (!snapshot.options.length) {
@@ -54,14 +57,35 @@ export function jobChangeSurface(snapshot, session) {
     for (const option of snapshot.options) {
       const b = create('button', 'job-change-choice', option.displayNameZh); b.type = 'button';
       b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(chosen === option.nextJob)); b.dataset.nextJob = String(option.nextJob);
-      b.addEventListener('click', () => { if (session.busy || done) return; chosen = option.nextJob; paintChoices(); });
+      b.addEventListener('click', () => { if (session.busy || done || !snapshot.consistent) return; chosen = option.nextJob; paintChoices(); });
       choices.append(b);
     }
     body.append(choices); footer.hidden = false;
     confirm.disabled = session.busy || done || chosen === null;
   };
-  scene.setSnapshot=fresh=>{snapshot=fresh;chosen=null;showStats(snapshot?.currentJob,snapshot?.baseLevel??'—',snapshot?.jobLevel??'—');paintChoices();};
+  const invalidate = () => {
+    if (!snapshot?.consistent || done) return;
+    snapshot = {...snapshot, consistent: false, available: false}; chosen = null;
+    scene.querySelector('.town-service-quantity')?.remove(); confirm.disabled = true;
+    paintChoices(); notice.textContent = '轉職資料已變更，請重新開啟轉職服務。';
+  };
+  const observe = () => {
+    observer?.abort(); observer = null;
+    if (!snapshot?.entryCommandId || !results?.waitJoin) return;
+    const scope = serviceCommandScope(); observer = scope;
+    // Existing bus only: one cancellable observer while the window is open, no extra channel/timer.
+    void results.waitJoin(snapshot.entryCommandId, (_command, live) => {
+      if (!alive || !scope.isCurrent()) { scope.abort(); return false; }
+      if (success && live?.gone !== true && live?.job === success.resultingJobId &&
+          Array.isArray(live.lv) && live.lv.length === 2 && live.lv.every(n => Number.isSafeInteger(n) && n > 0))
+        showStats(live.job, live.lv[0], live.lv[1]);
+      else if (!done && !jobChangeCatalogCurrent(snapshot, live)) invalidate();
+      return false; // observe each accepted field update until dispose/setSnapshot aborts
+    }, {charId: snapshot.charId, timeoutMs: null, signal: scope.signal});
+  };
+  scene.setSnapshot=fresh=>{snapshot=fresh;chosen=null;showStats(snapshot?.currentJob,snapshot?.baseLevel??'—',snapshot?.jobLevel??'—');paintChoices();observe();};
   const dialog = () => {
+    if (!snapshot?.consistent || !snapshot.available || !jobChangeCatalogCurrent(snapshot, results?.live?.(snapshot.charId))) { invalidate(); return; }
     const option = snapshot.options.find(o => o.nextJob === chosen); if (!option || session.busy || done) return;
     scene.querySelector('.town-service-quantity')?.remove();
     const overlay = create('div', 'town-service-quantity'), form = create('form', 'window town-service-quantity-window job-change-confirm-dialog'), inner = create('div', 'town-service-quantity-body');
@@ -73,6 +97,9 @@ export function jobChangeSurface(snapshot, session) {
     cancel.addEventListener('click', () => { overlay.remove(); confirm.focus(); });
     form.addEventListener('submit', event => {
       event.preventDefault(); ok.disabled = true; overlay.remove();
+      if (!alive || done || session.busy || !snapshot?.consistent || !snapshot.available ||
+          !jobChangeCatalogCurrent(snapshot, results?.live?.(snapshot.charId)) ||
+          !snapshot.options.some(row => row.nextJob === option.nextJob)) { invalidate(); return; }
       void session.confirm(snapshot, option.nextJob);
     });
     form.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); cancel.click(); } });
@@ -82,9 +109,9 @@ export function jobChangeSurface(snapshot, session) {
   scene.render = (state, detail) => {
     if (!alive) return; scene.dataset.state = state;
     if (state === 'CONFIRMED') {
-      if (!done) film.shock();
-      done = true; const character = detail?.readback?.character;
-      showStats(detail.receipt.resultingJobId, character?.baseLevel ?? detail.receipt.baseLevelAfter, character?.jobLevel ?? detail.receipt.jobLevelAfter);
+      if (!done && detail.freshTransition) film.shock();
+      done = true; success = detail.receipt;
+      showStats(success.resultingJobId, detail.live?.lv?.[0] ?? success.baseLevelAfter, detail.live?.lv?.[1] ?? success.jobLevelAfter);
       body.replaceChildren(create('p', 'job-change-success', `轉職成功：${jobName(detail.receipt.resultingJobId)}`)); footer.hidden = true;
       notice.textContent = '伺服器已確認轉職，角色職業已核對。'; return;
     }
@@ -94,11 +121,15 @@ export function jobChangeSurface(snapshot, session) {
       body.querySelectorAll('button').forEach(b => { b.disabled = true; }); return;
     }
     if (state === 'CLOSED') { notice.textContent = String(detail || ''); chosen = null; paintChoices(); return; }
-    if (state === 'REJECTED') { notice.textContent = `轉職未完成：${reasonText(detail?.reasonCode ?? detail?.reason)}`; chosen = null; paintChoices(); return; }
+    if (state === 'REJECTED') {
+      const reason = detail?.reasonCode ?? detail?.reason;
+      if (reason === 'JOB_CHANGE_CURRENT_JOB_CHANGED' || reason === 'JOB_CHANGE_SELECTION_STALE') invalidate();
+      notice.textContent = `轉職未完成：${reasonText(reason)}`; chosen = null; paintChoices(); return;
+    }
     paintChoices();
   };
-  scene.dispose = () => { alive = false; film.dispose(); };
-  paintChoices(); return scene;
+  scene.dispose = () => { alive = false; observer?.abort(); observer = null; film.dispose(); };
+  paintChoices(); observe(); return scene;
 }
 
 export function mountJobChange({storage = globalThis.localStorage} = {}) {

@@ -6,6 +6,7 @@ import {stateFetch} from './state-write.mjs';
 import {requestResponseJson} from './http-read.mjs';
 import {requestCommandResponseJson, commandAdmissionRefused} from './command-post.mjs';
 import {settledTravelRow} from './manual-travel-settled.mjs';
+import {jobChangeSnapshot, jobChangePayload} from './job-change-contract.mjs';
 const key = id => `service-entry-pending-${id}`;
 // W2-B: the one read after the receipt and film is LAST_GOOD's readback URL (MERCHANT ?view=state); World Tree kinds use /api/<kind>.
 const serviceSnapshotPath = kind => `/api/${String(kind).toLowerCase()}${kind === 'MERCHANT' ? '?view=state' : ''}`;
@@ -63,9 +64,9 @@ export async function postServiceCommand(request, path, options, {charId, comman
 }
 // Closing the view invalidates callbacks only. It never cancels a Native command.
 export class ServiceEntrySession {
-  constructor({request = serviceRequest, storage = sessionStorage,
+  constructor({request = serviceRequest, storage = sessionStorage, jobStorage = globalThis.localStorage,
     newId = () => crypto.randomUUID(), update = () => {}} = {}) {
-    Object.assign(this, {request, storage, newId, update});
+    Object.assign(this, {request, storage, jobStorage, newId, update});
     this.generation = 0; this.waitAbort = new AbortController(); this.busy = false; this.state = 'IDLE';
   }
   emit(state, detail) { this.state = state; this.update(state, detail); }
@@ -91,21 +92,52 @@ export class ServiceEntrySession {
       let intent, result;
       const pending = this.storage.getItem(key(charId));
       const settled = restore && !pending ? this.storage.getItem(readyKey(charId)) : null;
+      // A settled job catalog is an opening-time menu, never reconnect history (B10).
+      if (serviceKind === 'JOB_CHANGE' && restore && !pending) {
+        this.storage.removeItem(readyKey(charId));
+        const savedJob = this.jobStorage?.getItem(`job-change-pending-${charId}`);
+        if (!savedJob) { this.emit('CLOSED'); return false; }
+        // Restore only the unfinished transaction, not its historical entry menu (B11).
+        const {charId: savedCharId, accountId, ambiguous: ignoredAmbiguity, ...body} = JSON.parse(savedJob);
+        jobChangePayload(body);
+        if (savedCharId !== charId || !Number.isSafeInteger(accountId) || accountId <= 0)
+          throw Error('SERVICE_OWNER_UNAVAILABLE');
+        this.emit('READY', {snapshot: {charId, accountId, available: false, consistent: false,
+          entryCommandId: body.commandId}, mediaResult: 'restored'});
+        return true;
+      }
       const raw = pending || settled;
       if (raw) {
         intent = JSON.parse(raw);
-        const {charId: storedCharId, presentation: savedPresentation, ...body} = intent;
+        const {charId: storedCharId, accountId: storedAccountId, presentation: savedPresentation, ...body} = intent;
         serviceEntryPayload(body);
         if (storedCharId !== charId || intent.serviceKind !== serviceKind) throw Error('SERVICE_PREVIOUS_ENTRY_PENDING');
         if (savedPresentation !== undefined && !['FULL','LOCAL','DEFERRED'].includes(savedPresentation))
           throw Error('SERVICE_PRESENTATION_INVALID');
+        if (serviceKind !== 'JOB_CHANGE' && storedAccountId !== undefined) throw Error('SERVICE_ENTRY_INTENT_INVALID');
+        if (serviceKind === 'JOB_CHANGE' && !Object.hasOwn(intent, 'accountId')) {
+          // Pre-push pending entries lack the local account binding; keep their original command ID.
+          const {ownership} = await this.request(`/api/ro/agents/${charId}/ownership`);
+          if (!current()) return false;
+          if (ownership?.charId !== charId || ownership.owner !== 'SERVER_AGENT' ||
+              ownership.ownershipState !== 'SERVER_AGENT' || !ownership.agentEnabled ||
+              !Number.isSafeInteger(ownership.accountId) || ownership.accountId <= 0)
+            throw Error('SERVICE_OWNER_UNAVAILABLE');
+          intent = {...intent, accountId: ownership.accountId};
+          this.storage.setItem(key(charId), JSON.stringify(intent));
+        }
+        if (serviceKind === 'JOB_CHANGE' && (!Number.isSafeInteger(intent.accountId) || intent.accountId <= 0))
+          throw Error('SERVICE_OWNER_UNAVAILABLE');
         // Legacy pending entries retain their full-playback obligation.
         presentation = savedPresentation ?? 'FULL';
         if (presentation === 'FULL' && !settled) startMedia();
       } else {
         let {ownership} = await this.request(`/api/ro/agents/${charId}/ownership`);
+        const accountId = ownership?.accountId; // retain the original account even when releasing SERVICE_FAILED
         let controller = controllerHint;
         if (!current()) return false;
+        if (serviceKind === 'JOB_CHANGE' && (!Number.isSafeInteger(accountId) || accountId <= 0))
+          throw Error('SERVICE_OWNER_UNAVAILABLE');
         if (ownership?.charId === charId && ownership.agentMode === 'SERVICE_FAILED') {
           // A failed earlier service keeps the character in SERVICE_FAILED and Native refuses new
           // entries. Release it with the player's own stop command, then enter on the fresh revision.
@@ -158,7 +190,8 @@ export class ServiceEntrySession {
         else {this.localCharId=null;this.emit('TRANSITION');}
         if(restore && presentation==='DEFERRED')throw Error('SERVICE_CONTROLLER_UNAVAILABLE');
         if (presentation === 'FULL') startMedia();
-        serviceEntryPayload(body); intent = {charId, presentation, ...body};
+        serviceEntryPayload(body); intent = {charId, presentation, ...body,
+          ...(serviceKind === 'JOB_CHANGE' ? {accountId} : {})};
         if (!owns()) throw Error('WORLD_TREE_TELEPORT_BUSY');
         this.storage.setItem(key(charId), JSON.stringify(intent));
         try {
@@ -185,7 +218,7 @@ export class ServiceEntrySession {
           catch (error) {
             if (!current() || error.status !== 404 || settled) throw error;
             if (!owns()) throw Error('WORLD_TREE_TELEPORT_BUSY');
-            const {charId: ignoredCharId, presentation: ignoredPresentation, ...body} = intent;
+            const {charId: ignoredCharId, accountId: ignoredAccountId, presentation: ignoredPresentation, ...body} = intent;
             try {
               // W2 fix14 (review13 m1): a 404 lookup is an empty lookup, which proves nothing (fix13). The replay of a stored ID is a
               // resend, so it says so from its first attempt: the server then judges it by one durable read instead of stamping a
@@ -258,15 +291,17 @@ export class ServiceEntrySession {
             if (!current() || mediaResult === 'cancelled') return false;
             if(mediaResult !== 'ended' && mediaResult !== 'restored' && !(mediaResult === 'local' && command.receipt.entryMode === 'SAME_MAP'))
               throw Error('SERVICE_ANIMATION_INCOMPLETE');
-            // One read of the service data (v0.1 §3.3): the snapshot is too large for the receipt.
-            const snapshot = await this.request(serviceSnapshotPath(serviceKind));
+            // JOB_CHANGE's opening-time menu is in THIS receipt; other service reads are unchanged.
+            const snapshot = serviceKind === 'JOB_CHANGE'
+              ? jobChangeSnapshot({command, intent, live: bus?.live?.(charId) ?? live})
+              : await this.request(serviceSnapshotPath(serviceKind));
             if (!current()) return false;
-            if (!serviceSnapshotMatches(snapshot, command.receipt, intent)) {
+            if (serviceKind === 'JOB_CHANGE' ? !snapshot.consistent : !serviceSnapshotMatches(snapshot, command.receipt, intent)) {
               this.storage.removeItem(key(charId)); throw Error('SERVICE_SNAPSHOT_PENDING');
             }
-            // Keep only the lookup identity for a settled view. Restore must revalidate
-            // the original server receipt and current readback, with no activation/film.
-            this.storage.setItem(readyKey(charId), JSON.stringify(intent));
+            // Empty/blocked job catalogs still open, but settled catalogs never restore as history.
+            if (serviceKind === 'JOB_CHANGE') this.storage.removeItem(readyKey(charId));
+            else this.storage.setItem(readyKey(charId), JSON.stringify(intent));
             this.storage.removeItem(key(charId));
             this.localCharId=snapshot.map==='g8l_hub'?charId:null;
             this.emit('READY', {snapshot, receipt:command.receipt, mediaResult}); return true;

@@ -17,7 +17,6 @@ import { createWorldHealth } from './dashboard/public-world-health.mjs';
 import { EventEmitter } from 'node:events';
 import {serviceEntryPayload, parseServiceEntryReceipt} from './dashboard/service-entry-contract.mjs';
 import {jobChangePayload, parseJobChangeReceipt} from './dashboard/job-change-contract.mjs';
-import {readJobChangeModel, readJobChangeReadback} from './dashboard/job-change-server.mjs';
 import {newCharacterSql}
   from './persistent-agent/south-gate-spawn.mjs';
 import {createServiceEntryAdmission, ENTRY_COOLDOWN_MS} from './service-entry-admission.mjs';
@@ -2981,9 +2980,6 @@ const jobChangeReaders = {
     return {...createLiveStatusView(row, {maxAgeMs: LIVE_STATUS_MAX_AGE_MS}), accountId: row?.accountId, charId: row?.charId};
   }, readModel: readServerAgentReadModel, decodeHex: decodeHexText,
 };
-async function readJobChangeSnapshot(account) {
-  return readJobChangeModel(account, jobChangeReaders);
-}
 const gachaLive = gachaHubLive((id) => stateSseBroker.relay?.mirror(id), jobChangeReaders.readLive, (id) => stateSseBroker.relay?.released(id) ?? null);
 
 async function readCardSynthesisSnapshot(account) {
@@ -10589,14 +10585,6 @@ async function handleDashboardRequest(request, response) {
     if (url.pathname === '/api/card_synthesis' && request.method === 'GET') {
       if (!account) throw new HttpError(401, 'login_required');
       return json(response, 200, await readCardSynthesisSnapshot(account));
-    }
-    if (url.pathname === '/api/job_change' && request.method === 'GET') {
-      if (!account) throw new HttpError(401, 'login_required');
-      return json(response, 200, await readJobChangeSnapshot(account));
-    }
-    if (url.pathname === '/api/job_change/readback' && request.method === 'GET') {
-      if (!account) throw new HttpError(401, 'login_required');
-      return json(response, 200, await readJobChangeReadback(account, jobChangeReaders));
     }
     if (await handleGachaRequest(request, response, account, url, { HttpError, json, requestBody, queueOwnershipCommand, getOwnershipCommand: getOwnershipCommandView, readLive: gachaLive, readNative: a => readGachaNativeModel(a, jobChangeReaders) })) return;
     const worldTreeService = request.method === 'GET' ? worldTree.serviceForRoute(url.pathname) : null;
