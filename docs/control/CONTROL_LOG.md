@@ -1,3 +1,13 @@
+## 2026-10-24 08:46:28 (UTC+8) G8L-211 STOPPED — PR346 第4輪已推，禁止合併
+
+- model=ocx-claude-native--gpt-6.1-sol；effort=UNKNOWN（session未提供，不推測）。最終受測／推送／送審head=bb087b9199179a359d75afd12487f575208a22f4；PR https://github.com/amadiz1988-boop/terminal-arpg/pull/346 。已merge main 95e7a28d3c677c4d5859b26b4c2f7127fb701ea0及a65f5e38e6e7f2b44827fbbc74525189b3ca8859，無衝突、不rebase、不force。
+- 已補11個Valkyrie精確路徑、repo來源JSON／generator（369項）、--check新增notify stage；F4同canonical值進media快取。先提交真FAIL測試再實作，R4既有測試零改。F3未重現只記INFERENCE。
+- 最終45步完成，腳本exit1；Vitest完整拆組697案696PASS/1FAIL（POC）、HTTP組304PASS/1FAIL、lint/pin/generator/flow/syntax PASS。受影響Node22檔20PASS；notify4/5，quarantine12/14且main同兩紅。14變異有marker＋真斷言紅；Node reporter ℹ fail被彙整器漏認，原JSON不改，另有audit與獨立審查核對，不能稱CI綠。
+- 既知BLOCKER 2：POC /public/ro/...錯URL需中控追加scope改為/ro/...；notify精確名單加名被D31拒，需狹義-AllowTestEdits且按序插入。未繞過、未豁免。
+- 獨立唯讀審查另有MAJOR1（media測試共用fixture，閘門雙worker互撞機制確認但發生率未重現）、MINOR3（未來動態builder登記guard、postcss兩直接依賴未釘、JSON重產非私有manifest推導）。均未處理，禁止合併。審查沒有另跑測試。
+- 證據 E:/codex-task-data/g211-webroot-leak/REPORT.md「第4輪」、REVIEW-R4.md、r4-validation.json、r4-validation-audit.json、r4-*.log；PR內文已更新完整範本與未達成勾選。
+- 未部署、未合PR、未開rAthena、未連DB／讀正式conf、未停DB3308。Linear無連接器未同步，交中控補登。下一步：裁定兩阻擋與fixture隔離，處理3MINOR後綁新head重驗；全專案進行中分支數未確認。
+
 ## 2026-10-24 08:35:03 (UTC+8) G8L-211 PROGRESS — PR346 第4輪已推，兩個卡點保留真紅
 
 - model=ocx-claude-native--gpt-6.1-sol；effort=UNKNOWN（session 未提供，不推測）。本條是現在的進度紀錄，不補造過去 START。
