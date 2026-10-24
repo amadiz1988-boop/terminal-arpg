@@ -1,3 +1,12 @@
+## 2026-10-24 13:48:48 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #351 @ 28267be72ffbcd7d7d6e6a80a0ae5b33cdf987f6
+
+管理頁角色分頁：補回拆檔遺漏的 TONE_CLASS、activityEmpty 匯出入
+
+CI GREEN, batch baseline e60eda2285cad941ca62084d2f65186d73f5747d, heads 28267be72ffbcd7d7d6e6a80a0ae5b33cdf987f6, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-2b2b7b1674bc4b67a1ec01c0a93ee9a8, 1080s
+
+Tests approval: 中控 10/24 授權：admin-characters-render 測試與 fixture 為本 PR 新增，既有測試零修改；獨立審查 g211-pr351-review PASS
+SkipCi: False
+
 ## 2026-10-24 12:38 (UTC+8) G8L-211 RESULT — admin 角色分頁修正交 PR #351
 
 - model=ocx-claude-native--gpt-6.1-sol effort=high（run.cmd:6）；獨立窄審請求 Sonnet／medium，無 BLOCKER／MAJOR。
