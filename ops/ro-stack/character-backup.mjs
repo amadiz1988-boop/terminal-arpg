@@ -221,7 +221,8 @@ export async function runCharacterBackup(options) {
   // collect metadata issues; they fail here, before any row read.
   if (options.diagnostic === true) fail('DIAGNOSTIC_FORBIDDEN');
   return db.transaction(async () => {
-    const catalog = await db.inspect();
+    const catalog = await db.inspect({ diagnostic: false });
+    if (catalog && Object.hasOwn(catalog, 'metadataIssues')) fail('DIAGNOSTIC_FORBIDDEN');
     checkCatalog(catalog, includeAccount);
     if (saved && (saved.schemaVersion !== sha(json(catalog)) || !equal(saved.catalog, catalog))) fail('SCHEMA_MISMATCH');
     // Lock identity before the first snapshot read. Native login/save must wait on the same character row.
@@ -282,7 +283,9 @@ export async function runCharacterBackup(options) {
     if (!equal(statistics(restorable(after)), statistics(replacement))) fail('READBACK_MISMATCH');
     // Check metadata again before commit; all accessed tables hold transaction metadata locks.
     if (options.diagnostic === true) fail('DIAGNOSTIC_FORBIDDEN');
-    if (!equal(catalog, await db.inspect())) fail('SCHEMA_MISMATCH');
+    const finalCatalog = await db.inspect({ diagnostic: false });
+    if (finalCatalog && Object.hasOwn(finalCatalog, 'metadataIssues')) fail('DIAGNOSTIC_FORBIDDEN');
+    if (!equal(catalog, finalCatalog)) fail('SCHEMA_MISMATCH');
     return { status: 'RESTORED', sha256: options.expectedSha256, preimage: resolve(options.preimage), preimageSha256 };
   });
 }
@@ -402,7 +405,7 @@ export function parseArgs(argv) {
   const allowed = new Set(['host', 'port', 'database', 'user', 'include-account',
     ...(action === 'check-catalog' ? [] : ['char-id', 'account-id', 'file', 'preimage', 'expected-sha256'])]);
   for (const arg of args) {
-    const match = arg === '-IncludeAccount' ? [arg, 'include-account', 'true'] : /^--([a-z-]+)=(.+)$/.exec(arg);
+    const match = arg === '-IncludeAccount' ? [arg, 'include-account', 'true'] : /^--([a-z][a-z0-9-]*)=(.+)$/.exec(arg);
     if (!match || !allowed.has(match[1]) || Object.hasOwn(flags, match[1])) fail('INPUT_FLAGS');
     flags[match[1]] = match[2];
   }

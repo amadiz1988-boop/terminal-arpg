@@ -43,7 +43,7 @@ for (const action of ['backup', 'restore']) {
       const file = join(dir, 'before.json');
       const options = { db: f.db, target, charId: 101, accountId: 10, file };
       const backup = await runCharacterBackup({ ...options, action: 'backup' });
-      const inspect = f.db.inspect;
+      const inspect = f.db.inspect.bind(f.db);
       let calls = 0;
       f.db.inspect = async (options: { diagnostic?: boolean }) => {
         expect(options).toEqual({ diagnostic: false });
@@ -182,7 +182,7 @@ for (const action of ['backup', 'restore']) it(`${action} real CLI rejects an ad
     const bytes = JSON.stringify({ format: 'offline-character-rows-v3', target: { ...target, port: 1 },
       charId: 101, accountId: 10, includeAccount: false });
     await writeFile(file, bytes);
-    const env = { ...process.env, RO_DB_PASSWORD: 'fixture-only' };
+    const env: NodeJS.ProcessEnv = { ...process.env, RO_DB_PASSWORD: 'fixture-only' };
     delete env.NODE_TEST_CONTEXT;
     const args = [fileURLToPath(new URL('../../ops/ro-stack/character-backup.mjs', import.meta.url)), action,
       '--host=fixture.invalid', '--port=1', '--database=fixture', '--user=fixture', '--char-id=101', '--account-id=10',
