@@ -1,3 +1,12 @@
+## 2026-10-24 15:33:20 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #347 @ 5a0a5fc11f860310209a8c08e1c08bc18515ded8
+
+deploy-211／rollback-211 路徑守門與動作共用同一個正規化值與相對路徑函式
+
+CI GREEN, batch baseline 63ea74f35fa0a2686609fd8225cf4fc1f4268899, heads 5a0a5fc11f860310209a8c08e1c08bc18515ded8, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-4a24ea8a50594e5292b36bbe3fb994f3, 1562s
+
+Tests approval: 中控 10/24 授權：deploy-211-path-matrix、deploy-211-relative-ast 測試與 fixture 為本 PR 新增，既有測試零修改；複審 g211-review-pr347b PASS 0/0/3（head 5a0a5fc1）
+SkipCi: False
+
 ## 2026-10-24 13:50:04 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #351 MERGED -> 63ea74f35fa0a2686609fd8225cf4fc1f4268899
 
 head 28267be72ffbcd7d7d6e6a80a0ae5b33cdf987f6, --match-head-commit
