@@ -10864,6 +10864,13 @@ async function handleDashboardRequest(request, response) {
       request.method === 'POST'
     ) {
       const body = await requestBody(request);
+      // The admin console has no player session (Cloudflare Access, not a game login) but its
+      // browser errors use the same observatory and the same event shape as the player page.
+      const events = Array.isArray(body?.events) ? body.events.slice(0, 64) : [body];
+      if (!account && adminActorFromRequest(request) && events.every((event) => event?.kind === 'WEB_OBSERVABILITY')) {
+        const observatoryAccepted = playerWebObservatory.ingestBatch(events).filter((result) => result.ok).length;
+        return json(response, 202, { ok: observatoryAccepted > 0, accepted: 0, rejected: 0, observatoryAccepted, telemetry: { accepted: false, reason: 'ADMIN_OBSERVATORY_ONLY' } });
+      }
       const identity = {
         accountId: account.accountId,
         characterId: account.characterId,
@@ -10872,7 +10879,6 @@ async function handleDashboardRequest(request, response) {
       // Batch ingest: the browser buffers and posts { events: [...] }. A single
       // legacy event object is still accepted. The batch is bounded so a hostile
       // or buggy client cannot amplify one request into unbounded work.
-      const events = Array.isArray(body?.events) ? body.events.slice(0, 64) : [body];
       const observatoryEvents = events.filter((event) => event?.kind === 'WEB_OBSERVABILITY');
       const legacyEvents = events.filter((event) => event?.kind !== 'WEB_OBSERVABILITY');
       const observatoryAccepted = webExperienceTelemetry.isEligible(identity)
