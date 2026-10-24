@@ -1,3 +1,9 @@
+## 2026-10-24 09:45:22 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #346 MERGED -> e60eda2285cad941ca62084d2f65186d73f5747d
+
+head ee2b7308c23b6ad5d9de14600ac248ec0216b5de, --match-head-commit
+
+CI GREEN, batch baseline a65f5e38e6e7f2b44827fbbc74525189b3ca8859, heads ee2b7308c23b6ad5d9de14600ac248ec0216b5de, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-f94f9b3730594dce9a92d370e904ed07, 1284s
+
 ## 2026-10-24 09:44:06 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #346 @ ee2b7308c23b6ad5d9de14600ac248ec0216b5de
 
 Dashboard 靜態檔改為明列允許清單（含 11 個 Valkyrie 影片、離線產生器、快取用同一正規值）
