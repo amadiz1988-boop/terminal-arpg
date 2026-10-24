@@ -15,7 +15,23 @@
     {code, data: {admission: 'refused'}, cause});
   // Delivery identities, not gameplay results. No TTL eviction; a claimed ID may leave after a later reconnect 404.
   function createRecoveryJournal({storage, locks, viewer = `${Date.now()}:${Math.random()}`} = {}) {
-    const deliveries = new Map(); // Local continuations only; durable identities remain in the bounded journal.
+    // Local continuations only; durable identities remain in the bounded journal. `known` outlives a chain, because another
+    // page may clear the shared row: 'sent' = this page started a POST of the ID; 'closed' = this page itself saw its outcome
+    // (a terminal or an admission refusal). Bounded; the oldest is dropped with a lost mark.
+    const deliveries = new Map(), known = new Map();
+    const deliveryKey = (owner, id) => `g211-command-delivery:${owner.accountId}:${owner.charId}:${id}`;
+    const remember = (key, state) => {
+      known.delete(key); known.set(key, state);
+      if (known.size > 256) {known.delete(known.keys().next().value); root.console?.warn('COMMAND_RECOVERY_DROPPED', {lost: 1});}
+    };
+    const continuation = key => {
+      let begun, finish;
+      const local = {started: false, origin: new Promise(resolve => {begun = resolve;}), finished: new Promise(resolve => {finish = resolve;})};
+      // origin: true when this chain created the durable identity, false for a duplicate attempt, null if it ended before begin answered.
+      local.mark = {begun: value => begun(value === true), started() {local.started = true; remember(key, 'sent');}};
+      local.end = () => {begun(null); finish();};
+      return local;
+    };
     const run = async (owner, update, options = {}, write = true) => {
       if (!recoveryOwner(owner) || typeof locks?.request !== 'function') throw recoveryError();
       const key = `g211-command-recovery:${owner.accountId}:${owner.charId}`;
@@ -47,7 +63,7 @@
     // The original chain owns this per-ID lease, including resend backoff. A different viewer is not proof of death.
     const delivery = async (owner, id, work, options = {}, probe = false) => {
       if (!recoveryOwner(owner) || !recoveryId(id) || typeof locks?.request !== 'function') throw recoveryError();
-      const key = `g211-command-delivery:${owner.accountId}:${owner.charId}:${id}`;
+      const key = deliveryKey(owner, id);
       const active = scope(options.signal); let timer, cancel, acquired = false, local;
       const current = () => !active.signal.aborted && options.isCurrent?.() !== false;
       try {
@@ -58,53 +74,72 @@
           if (active.signal.aborted) cancel();
         });
         timer = setTimeout(active.abort, 12_000);
-        // A C8 event before POST is not recovery. Once an attempt started, retain that event until its original chain
-        // releases the lease, then let the same C8 job probe/read. Cancellation follows the replay generation, not a timer.
-        const original = probe && deliveries.get(key);
-        if (original?.started) {
-          if (options.defer) {options.defer(original.finished); return false;}
-          clearTimeout(timer); await Promise.race([stopped, original.finished]);
-        }
         // Web Locks forbids signal together with ifAvailable. The outer race and callback guard cover cancellation.
+        // A probe that finds the lease busy answers null: some live chain, on this page or another, owns it.
         const locked = locks.request(key,
           {mode: 'exclusive', ...(probe ? {ifAvailable: true} : {signal: active.signal})}, lock => {
             if (!current()) return false;
-            if (!lock) {
-              const pending = deliveries.get(key); // The local chain may have appeared while this probe was queued.
-              if (pending?.started && options.defer) options.defer(pending.finished);
-              return probe && !pending ? null : false;
-            }
+            if (!lock) return null;
             acquired = true; clearTimeout(timer);
             if (!probe) {
               if (deliveries.size >= 256) throw recoveryError(null, 'COMMAND_RECOVERY_FULL');
-              let finish;
-              local = {started: false, finished: new Promise(resolve => {finish = resolve;}), finish: () => finish()};
-              deliveries.set(key, local);
+              local = continuation(key); deliveries.set(key, local);
             }
-            return Promise.race([stopped, Promise.resolve().then(() => current() ? work(() => {if (local) local.started = true;}) : false)]);
+            return Promise.race([stopped, Promise.resolve().then(() => current() ? work(local?.mark) : false)]);
           });
         return await Promise.race([stopped, locked]);
       } catch (error) {throw acquired || error?.data?.admission === 'refused' ? error : recoveryError(error);}
       finally {
         clearTimeout(timer); active.signal.removeEventListener('abort', cancel); active.abort();
-        if (local) {if (deliveries.get(key) === local) deliveries.delete(key); local.finish();}
+        if (local) {if (deliveries.get(key) === local) deliveries.delete(key); local.end();}
       }
     };
     return {
       delivery,
-      // Legacy observer-only IDs cannot own a durable delivery lease. Ordinary C8 probes must not exhaust an original.
+      // The one C8 decision (CMD_RESULT_CONTRACT C8; 連線鐵律 8, 11): a re-entry reads every pending ID once. It skips only on
+      // proof that this event lost nothing of the ID: this page's own chain created the identity and has not sent; this page
+      // itself saw the outcome; or the ID has no durable identity (options.durable: it was in this event's journal snapshot),
+      // no POST from this page and no server row (options.evidence) - an observer ahead of the lazy module. A missing row or
+      // a busy lease is not that proof. false: skip, or deferred to the live local POST (options.defer); null: read once,
+      // no exhaust/abandon; true: read, and this event may exhaust (options.exhaust) and abandon the row under the free lease.
       async recover(owner, id, options = {}) {
-        if (!recoveryId(id)) return true;
-        const available = await delivery(owner, id, () => run(owner, rows => {
+        if (!recoveryId(id)) return true; // Legacy observer-only IDs cannot own a durable delivery lease.
+        const key = deliveryKey(owner, id), sentHere = () => known.get(key) === 'sent' || options.evidence === true;
+        const settle = async promise => {
+          const active = scope(options.signal);
+          try {
+            return await Promise.race([promise, new Promise((_resolve, reject) => {
+              const stop = () => reject(recoveryError(null, 'COMMAND_RECOVERY_CANCELLED'));
+              if (active.signal.aborted) stop(); else active.signal.addEventListener('abort', stop, {once: true});
+            })]);
+          } finally {active.abort();}
+        };
+        // undefined: the local chain ended without deciding; the durable facts below decide.
+        const fromLocal = async local => {
+          if (local.started) {
+            if (options.defer) {options.defer(local.finished); return false;}
+            await settle(local.finished); return undefined;
+          }
+          // Sampled now, before this chain's own POST can start: only an earlier send of the same ID counts.
+          const earlier = sentHere(), origin = await settle(local.origin); // begin answers inside its bounded journal wait
+          if (origin === true) return earlier ? null : false;
+          return origin === false ? null : undefined; // a duplicate of an existing identity, which another attempt may have sent
+        };
+        const unjournaled = () => known.get(key) !== 'closed' && (options.durable === true || sentHere()) ? null : false;
+        const local = deliveries.get(key), early = local && await fromLocal(local);
+        if (local && early !== undefined) return early;
+        const found = await delivery(owner, id, () => run(owner, rows => {
           const row = rows.find(row => row.commandId === id);
-          if (!row) return false; // An observer may precede the lazy HTTP module and journal.begin; it is not a lost delivery.
-          if (options.exhaust !== false) row.exhausted = true;
-          return true;
+          if (row && options.exhaust !== false) row.exhausted = true;
+          return Boolean(row);
         }, options, options.exhaust !== false), options, true);
-        // null: a foreign lease, not a local pre-POST/continuation. A durable identity still gets its C8 read,
-        // regardless of who created it, but the live lease never authorizes exhaustion or abandon.
-        if (available === null) return await run(owner, rows => rows.some(row => row.commandId === id), options, false) ? null : false;
-        return available;
+        if (found === true) return true;
+        if (found === false) return unjournaled();
+        // The busy lease may be a local chain that started while this probe was queued.
+        const late = deliveries.get(key), decided = late && await fromLocal(late);
+        if (late && decided !== undefined) return decided;
+        // A foreign live lease: its durable identity still gets this read, but never exhaustion or abandon.
+        return await run(owner, rows => rows.some(row => row.commandId === id), options, false) ? null : unjournaled();
       },
       begin(owner, commandId, options) {
         return run(owner, rows => {
@@ -131,11 +166,15 @@
         return run(owner, rows => {
           if (!root.StateDelta?.commands?.isTerminal(command) || Number(command.charId) !== owner.charId ||
               command.accountId !== undefined && Number(command.accountId) !== owner.accountId) return;
+          remember(deliveryKey(owner, command.commandId), 'closed'); // this page holds the terminal
           const index = rows.findIndex(row => row.commandId === command.commandId);
           if (index >= 0) rows.splice(index, 1);
         }, options);
       },
-      refuse: (owner, id, options) => run(owner, rows => {const index = rows.findIndex(row => row.commandId === id); if (index >= 0) rows.splice(index, 1);}, options),
+      refuse: (owner, id, options) => run(owner, rows => {
+        remember(deliveryKey(owner, id), 'closed'); // admission refused before anything was stored
+        const index = rows.findIndex(row => row.commandId === id); if (index >= 0) rows.splice(index, 1);
+      }, options),
     };
   }
   let recoveryJournal = null;
@@ -323,13 +362,17 @@
     try {
       if (!current()) throw cancelled();
       recovery = captureRecovery(charId);
-      const send = async (started = () => {}) => {
-      if (recovery && !await waiting(() => recovery.journal.begin(recovery.owner, commandId, {signal: active.signal, isCurrent: current})))
-        throw Object.assign(Error('這筆指令仍在確認中，繼續等候伺服器推送'), {code: 'COMMAND_ALREADY_TRACKED', acceptanceUnknown: true});
+      // mark tells the delivery lease (and so C8) whether this chain created the identity and when its first POST starts.
+      const send = async (mark = {begun() {}, started() {}}) => {
+      if (recovery) {
+        const created = await waiting(() => recovery.journal.begin(recovery.owner, commandId, {signal: active.signal, isCurrent: current}));
+        mark.begun(created);
+        if (!created) throw Object.assign(Error('這筆指令仍在確認中，繼續等候伺服器推送'), {code: 'COMMAND_ALREADY_TRACKED', acceptanceUnknown: true});
+      }
       for (let retry = 0; ; retry += 1) {
         if (!current()) throw cancelled();
         try {
-          const result = await waiting(() => {started(); return attempt(active.signal, retry);});
+          const result = await waiting(() => {mark.started(); return attempt(active.signal, retry);});
           completeRecovery(result?.data?.command);
           if (recovery && bodyAdmissionRefused(result?.data ?? result?.body)) {
             try {await waiting(() => recovery.journal.refuse(recovery.owner, commandId, {signal: active.signal, isCurrent: current}));}

@@ -134,11 +134,12 @@
       let canAbandon = reconnect;
       try {
         if (recovery) {
-          const available = await recovery.journal.recover(recovery.owner, id, {signal: active.signal, isCurrent: current, exhaust: reconnect, defer});
-          // Before POST there is nothing to recover. An in-flight local POST defers this same C8 job until its lease ends.
-          // A foreign lease with a durable identity returns null: read once, without exhaust/abandon eligibility.
-          if (available === false) return;
-          canAbandon = reconnect && available === true;
+          // The journal's single C8 decision: false = this event lost nothing of this ID (or this job waits for the local 202),
+          // null = read once without exhaust/abandon, true = read with the durable row's abandon eligibility.
+          const plan = await recovery.journal.recover(recovery.owner, id, {signal: active.signal, isCurrent: current, exhaust: reconnect, defer,
+            durable: recovery.durable === true, evidence: bus.latest?.(id) != null});
+          if (plan === false) return;
+          canAbandon = reconnect && plan === true;
         }
         if (!current()) return;
         const latest = bus.latest?.(id);
@@ -220,8 +221,9 @@
         for (const id of observerIds()) if (!merged.has(id)) merged.set(id, reconnect);
         for (const [id, job] of jobs) if (!job.running && !merged.has(id)) jobs.delete(id);
         const claimed = new Set(rows.filter(row => row.claimed).map(row => row.commandId));
-        const restored = new Set(rows.filter(row => row.restored).map(row => row.commandId));
-        for (const [id, eligible] of merged) if (!jobs.has(id)) jobs.set(id, {active, recovery: {...recovery, claimed: claimed.has(id), restored: restored.has(id)}, reconnect: eligible, running: false});
+        // durable: the ID had a journal row at this event, so a row cleared later is not proof that it was never sent.
+        const durable = new Set(rows.map(row => row.commandId));
+        for (const [id, eligible] of merged) if (!jobs.has(id)) jobs.set(id, {active, recovery: {...recovery, claimed: claimed.has(id), durable: durable.has(id)}, reconnect: eligible, running: false});
         pump();
       }).catch(() => root.console?.warn('COMMAND_RECOVERY_READ_UNKNOWN'));
       return ids.length;
