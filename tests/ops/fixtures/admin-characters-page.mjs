@@ -8,6 +8,7 @@ const activity = { at: 1_700_000_000_000, fromMap: 'prontera', toMap: 'prt_fild0
 const base = { accountId: 100, accountName: 'fixture', classId: 0, jobName: '初學者', baseLevel: 1, jobLevel: 1,
   map: 'prontera', controlOwner: 'SERVER_AGENT', resident: true, freshness: 'LIVE', agentMode: 'PERSISTENT_IDLE',
   activitySourceStatus: 'AVAILABLE', lastMovement: activity, lastCombat: activity };
+/** @type {Array<[string, string, Record<string, unknown>]>} */
 const cases = [
   ['QUARANTINED', 'tone-bad', { ownershipState: 'QUARANTINED' }],
   ['STALE', 'tone-warn', { freshness: 'STALE' }],
@@ -36,36 +37,40 @@ class Element {
   querySelectorAll() { return []; }
 }
 const elements = new Map();
-globalThis.document = {
+Object.defineProperty(globalThis, 'document', { value: {
   getElementById(id) {
     if (!elements.has(id)) elements.set(id, new Element());
     return elements.get(id);
   },
   querySelectorAll() { return []; },
   querySelector() { return null; },
-};
+} });
 globalThis.window = new EventTarget();
 globalThis.location = { hash: '#characters' };
+/** @type {string[]} */
 const calls = [];
 globalThis.fetch = async path => {
+  assert.ok(typeof path === 'string', 'admin page requests must use string paths');
   calls.push(path);
   const bodies = {
     '/api/admin/server/status': { overallHealth: 'HEALTHY', connectivity: [] },
     '/api/internal/health': { onlinePlayers: 0 },
     '/api/admin/characters': { characters },
   };
-  assert.ok(Object.hasOwn(bodies, path), `unexpected request: ${path}`);
+  assert.ok(Object.hasOwn(bodies, path), 'unexpected admin request');
   return new Response(JSON.stringify(bodies[path]), { headers: { 'content-type': 'application/json' } });
 };
 const start = performance.now();
 await import('../../../ops/ro-stack/dashboard/admin/server-ops.js');
 const html = await rendered;
 const elapsedMs = performance.now() - start;
-assert.deepEqual(calls.sort(), ['/api/admin/characters', '/api/admin/server/status', '/api/internal/health']);
+assert.deepEqual(calls.sort((a, b) => a.localeCompare(b)), ['/api/admin/characters', '/api/admin/server/status', '/api/internal/health']);
 if (scenario === 'tones') {
   for (const [key, tone] of cases) {
     assert.match(html, new RegExp(`<button class="chip ${tone}" data-status-chip="${key}"[^>]*>[^<]+<b>1</b>`));
-    assert.match(html, new RegExp(`<tr[^>]*data-char-row="${cases.findIndex(([name]) => name === key) + 1}">[\\s\\S]*?<span class="badge ${tone}"`));
+    const row = html.match(new RegExp(`<tr[^>]*data-char-row="${cases.findIndex(([name]) => name === key) + 1}">([\\s\\S]*?)</tr>`))?.[1];
+    assert.ok(row, `missing character row: ${key}`);
+    assert.match(row, new RegExp(`<span class="badge ${tone}"`));
   }
   assert.match(html, /class="chip tone-bad" data-status-chip="ABNORMAL"[^>]*>需處理<b>2<\/b>/);
   assert.match(html, /class="chip" data-status-chip="ALL"[^>]*>全部<b>6<\/b>/);
