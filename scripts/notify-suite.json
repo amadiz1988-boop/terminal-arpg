@@ -84,7 +84,6 @@
     "scripts/test-g211-safety-recheck.mjs",
     "scripts/test-g211-fix8-state-write.mjs",
     "scripts/test-w2-command-idempotency.mjs",
-    "scripts/test-g211-wgate-g1a.mjs",
     "scripts/test-service-entry-admission.mjs",
     "scripts/test-server-command-admission.mjs",
     "scripts/test-w2-f-command-cap.mjs",
@@ -830,6 +829,11 @@
     "node",
     "--max-old-space-size=2048",
     "scripts/test-g211-test-dispositions.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-g211-wgate-g1a.mjs"
   ],
   [
     "node",
