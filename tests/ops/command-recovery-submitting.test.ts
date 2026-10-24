@@ -7,7 +7,7 @@ import {requestCommandJson} from '../../ops/ro-stack/dashboard/command-post.mjs'
 
 const owner = {accountId: 3, charId: 7};
 const id = '423e4567-e89b-42d3-a456-426614174000';
-const deferred = () => {let resolve!: (value?: any) => void; const promise = new Promise<any>(done => {resolve = done;}); return {promise, resolve};};
+const deferred = <T = void>() => {let resolve!: (value: T) => void; const promise = new Promise<T>(done => {resolve = done;}); return {promise, resolve};};
 const drain = async () => {for (let i = 0; i < 6; i++) await new Promise<void>(resolve => setImmediate(resolve));};
 const cleanup: (() => void)[] = [];
 afterEach(() => {for (const stop of cleanup.splice(0)) stop(); vi.unstubAllGlobals();});
@@ -17,7 +17,7 @@ function browser() {
   let hold = true, wrote = false;
   const storage = {...shared.storage, setItem(key: string, value: string) {shared.storage.setItem(key, value); wrote = true;}};
   // Hold only the first persistence acknowledgement, after the real journal lock has been released.
-  const locks = {request(...args: any[]) {return shared.locks.request(...args).then(async (value: any) => {
+  const locks = {request(...args: Parameters<typeof shared.locks.request>) {return shared.locks.request(...args).then(async value => {
     if (hold && wrote && args[0].startsWith('g211-command-recovery:')) {hold = false; persisted.resolve(); await release.promise;}
     return value;
   });}};
@@ -34,16 +34,17 @@ function browser() {
 }
 
 for (const phase of ['before-module', 'before-transport']) for (const event of ['first-full', 'epoch', 'lost', 'reconnect']) it(`${phase}/${event}: service submission is not a C8 recovery read, even before POST starts`, async () => {
-  const h = browser(), response = deferred(), moduleReady = deferred(), requested = deferred();
+  const h = browser(), response = deferred<Response>(), moduleReady = deferred(), requested = deferred();
   h.replay.opened();
   if (event !== 'first-full') {h.replay.full({epoch: 'native-a'}); await drain();}
   const started = performance.now();
-  const posted = postServiceCommand(async (_path: string, options: any) => {
+  const context = {charId: owner.charId, commandId: id, signal: h.abort.signal, results: h.c.StateDelta.commands};
+  const posted = postServiceCommand(async (_path: string, options: RequestInit) => {
     requested.resolve(); await moduleReady.promise;
     return requestCommandJson(async () => {h.events.push(`POST ${id}`); return response.promise;}, '/api/ro/agents/7/ownership/commands', options);
   }, '/api/ro/agents/7/ownership/commands',
   {method: 'POST', body: JSON.stringify({action: 'service_enter', serviceKind: 'KAFRA', commandId: id})},
-  {charId: owner.charId, commandId: id, signal: h.abort.signal, results: h.c.StateDelta.commands});
+  context);
   if (phase === 'before-module') await requested.promise;
   else {moduleReady.resolve(); await h.persisted.promise;}
   if (event === 'lost') h.replay.lost();
@@ -64,7 +65,7 @@ for (const phase of ['before-module', 'before-transport']) for (const event of [
 });
 
 for (const order of ['post-first', 'replay-first', 'observer-first']) it(`${order}: natural microtasks do not recover a live submission from a stale empty journal snapshot`, async () => {
-  const h = browser(), response = deferred();
+  const h = browser(), response = deferred<{data: {accepted: boolean}}>();
   h.release.resolve(); // No held acknowledgement or artificial delay in this reproduction.
   const watch = () => h.c.StateDelta.commands.wait(id, {charId: 7, timeoutMs: null, signal: h.abort.signal});
   const recover = () => {h.replay.opened(); h.replay.full({epoch: 'native-a'});};
