@@ -278,15 +278,21 @@ for (const [id, action, payload, normalized] of cases) {
     let release, arrived;
     const blocked = new Promise(resolve => { release = resolve; });
     const inserting = new Promise(resolve => { arrived = resolve; });
-    db.sql = async text => { arrived(); await blocked; return original(text); };
+    let first = true;
+    db.sql = async text => {
+      if (first) { first = false; arrived(); await blocked; }
+      return original(text);
+    };
     const f = fixture(id, { maxEntries: 1 }, db), body = { ...payload, commandId: randomUUID() };
     const pending = f.send(body); await inserting;
-    assert.equal((await f.send({ ...payload, commandId: randomUUID() })).status, 503);
-    const replay = f.send(body);
-    release();
-    assert.deepEqual((await Promise.all([pending, replay])).map(reply => reply.status), [202, 202]);
-    assert.equal(db.rows.size, 1);
-    assert.equal(f.entry.events.filter(event => event === 'wake').length, 1);
+    try {
+      assert.equal((await f.send({ ...payload, commandId: randomUUID() })).status, 503);
+      const replay = f.send(body);
+      release();
+      assert.deepEqual((await Promise.all([pending, replay])).map(reply => reply.status), [202, 202]);
+      assert.equal(db.rows.size, 1);
+      assert.equal(f.entry.events.filter(event => event === 'wake').length, 1);
+    } finally { release(); await pending; }
   });
 
   test(`T5 ${id}: simultaneous different requests keep their own body and trusted character`, { timeout: 30_000 }, async () => {
