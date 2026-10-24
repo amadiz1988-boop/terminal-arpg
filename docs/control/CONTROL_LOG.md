@@ -1,3 +1,12 @@
+## 2026-10-24 08:21:39 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #327 @ 7de53996efb864bcb6abb1f3d364095b1e6be336
+
+孤兒測試 P2 最後一支：登記與歸屬併入 main，三層零漏零重複
+
+CI GREEN, batch baseline 95e7a28d3c677c4d5859b26b4c2f7127fb701ea0, heads 7de53996efb864bcb6abb1f3d364095b1e6be336, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-4bf10a1b80e1400fae16aaa27750412b, 1545s
+
+Tests approval: 中控 10/24 授權：孤兒測試 P2（D31 授權 62 檔處置清單）審查 g211-review-orphan2 #327 PASS；g211-pr327-rebase 只為解衝突改 #327 原本動到的登記檔，三層歸屬零漏零重複、未放寬斷言；r3 補兩碼 serviceEntry scope；中控親改 test-teleport-reason-messages.mjs 改讀 reason-text scope 鍵（拿掉該碼仍紅）
+SkipCi: False
+
 ## 2026-10-24 07:55:34 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #271 MERGED -> 95e7a28d3c677c4d5859b26b4c2f7127fb701ea0
 
 head bc4102f7a5ea77c6d98fa1a94f8b0aea2dd5aa22, --match-head-commit
