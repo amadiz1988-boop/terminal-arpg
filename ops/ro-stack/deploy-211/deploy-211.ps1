@@ -430,7 +430,10 @@ try{
   }while((Get-Date) -lt $deadline)
   $result.stages.verify_after=[ordered]@{result=$va.result;not_pass=$va.not_pass}
   L "verify after: $($va.result) $(@($va.not_pass) -join ',')"
-  & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'record-version.ps1') -Label "$DeployId-after" -OutFile (Join-Path $run 'version-after.json')|Out-Null
+  & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'record-version.ps1') -Label "$DeployId-after" -Origin $Origin -ProductionRoot $ProductionRoot -OutFile (Join-Path $run 'version-after.json')|Out-Null
+  $recorded=$null;try{$recorded=Get-Content -LiteralPath (Join-Path $run 'version-after.json') -Raw|ConvertFrom-Json}catch{}
+  $result.stages.served_channels=if($recorded){$recorded.served}else{$null}
+  if($result.status -eq 'STARTED' -and (-not $recorded -or $recorded.served_ok -ne $true)){$result.status='FAILED_SERVED_CHANNELS'}
   if($result.status -eq 'STARTED'){$result.status=if($va.result -eq 'PASS'){'DEPLOYED_VERIFIED'}else{'DEPLOYED_VERIFY_NOT_PASS (check first; rollback only if the service is down: .\rollback-211.ps1 -DeployId '+$DeployId+')'}}
 }catch{
   $result.status=if($result.status -eq 'STARTED'){'STOPPED'}else{$result.status};$result.error=$_.Exception.Message;L "ERROR $($_.Exception.Message)"
