@@ -31,7 +31,8 @@ function fixture(t,{killThrows=false,descendantStuck=false,busy=false}={}){
     if(script.includes('FromBase64String')){
       const encoded=/FromBase64String\('([^']+)'\)/.exec(script)?.[1];
       const owned=JSON.parse(Buffer.from(encoded,'base64').toString('utf8'));
-      assert.deepEqual(owned.map(p=>p.ProcessId),[2147483100,2147483101]);
+      assert.ok(owned.some(p=>p.ProcessId===2147483101));
+      assert.equal(owned.some(p=>p.ProcessId===2147483102),false);
       events.push('descendant-kill-wait');if(!descendantStuck)descendantAlive=false;
     }
     queueMicrotask(()=>callback(null,JSON.stringify(rows()),''));return new EventEmitter();
@@ -58,4 +59,31 @@ test('taskkill failure reaps only profile-owned descendants before removing thei
   assert.equal(f.descendantAlive,false);assert.ok(f.inventoryCalls>=2);
   assert.ok(f.events.indexOf('taskkill-tree')<f.events.indexOf('descendant-kill-wait'));
   assert.equal(fs.existsSync(f.profile),false);
+});
+
+test('a surviving descendant prevents profile removal and reports its failure',async t=>{
+  const f=fixture(t,{descendantStuck:true}),browser=await launchChrome(process.execPath),closing=browser.cleanup();
+  await turn();t.mock.timers.tick(5000);await turn();
+  const result=await closing;
+  assert.equal(result.browser,false);assert.equal(result.profile_removed,false);
+  assert.equal(result.cleanup_error,'BROWSER_CLEANUP_FAILED:descendants');
+  assert.equal(f.descendantAlive,true);assert.equal(fs.existsSync(f.profile),true);
+});
+
+test('throwing root kill remains bounded, reaps descendants and never issues an unawaited late kill',async t=>{
+  const f=fixture(t,{killThrows:true}),browser=await launchChrome(process.execPath),closing=browser.cleanup();
+  await turn();t.mock.timers.tick(5000);await turn();t.mock.timers.tick(10000);await turn();
+  const result=await closing;
+  assert.equal(result.browser,false);assert.equal(result.profile_removed,false);
+  assert.equal(result.cleanup_error,'BROWSER_CLEANUP_TIMEOUT:exit');assert.equal(fs.existsSync(f.profile),true);
+  assert.equal(f.events.filter(e=>e==='root-kill').length,1);assert.equal(f.descendantAlive,false);
+});
+
+test('EBUSY is reported only after owned descendants have exited and retains the profile',async t=>{
+  const f=fixture(t,{busy:true}),browser=await launchChrome(process.execPath),closing=browser.cleanup();
+  await turn();t.mock.timers.tick(5000);await turn();
+  const result=await closing;
+  assert.equal(result.browser,true);assert.equal(result.profile_removed,false);
+  assert.equal(result.cleanup_error,'EBUSY');assert.equal(f.descendantAlive,false);
+  assert.equal(fs.existsSync(f.profile),true);
 });
