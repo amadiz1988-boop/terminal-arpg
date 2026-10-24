@@ -1,4 +1,4 @@
-import { it, expect, type TestContext } from 'vitest';
+import { it, expect } from 'vitest';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { freemem, tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -160,19 +160,16 @@ it('catalog collects invalid identifiers rather than hiding the rest of the cata
   expect(report.unknownScope).toEqual(['bad-name', 'other_unknown']);
 });
 
-const laneBusy = (context: TestContext) => {
-  // rAthena returns MSI_BUSY before the action (clif.cpp). Below the floor this lane is
-  // not run: PERF_LANE_INVALID and exit 75, which notify treats as invalid, not a failure.
-  console.error('PERF_LANE_INVALID:LOW_MEMORY');
-  (context.task.meta as { perfLaneInvalid?: boolean }).perfLaneInvalid = true;
-};
-for (const name of Object.keys(excluded)) it(`mutation: removing ${name} rejects check-catalog CLI`, context => {
-  if (freemem() < 4 * 2 ** 30) return laneBusy(context);
+// rAthena returns MSI_BUSY and does not run the action (clif.cpp). Below the floor
+// Vitest marks the case skipped, so the report is not "passed" and not a failure.
+// https://vitest.dev/guide/test-context — context.skip marks the test skipped.
+const laneLow = () => freemem() < 4 * 2 ** 30;
+for (const name of Object.keys(excluded)) it.skipIf(laneLow())(`mutation: removing ${name} rejects check-catalog CLI`, context => {
+  if (freemem() < 3 * 2 ** 30) context.skip();
   const mutation: [string, string] = [' ' + name + ' ', ' '];
   const result = cli(metadata(), [], mutation);
   expect(result.status).toBe(1);
   expect(JSON.parse(result.stdout).unknownScope).toContain(name);
-  if (freemem() < 3 * 2 ** 30) return laneBusy(context);
 });
 
 for (const [name, column] of [['web_character_releases', 'released_char_num'], ['web_social_blocks', 'blocked_char_id'], ['web_social_voice', 'char_id'], ['web_voice_reports', 'sender_char_id']])

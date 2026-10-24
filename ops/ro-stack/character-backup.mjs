@@ -217,21 +217,11 @@ export async function runCharacterBackup(options) {
     await safePath(options.preimage);
     if (resolve(options.preimage) === resolve(file)) fail('INPUT_PATH');
   } else await safePath(file);
-  // Diagnostic collection is the catalog preflight only. Backup and restore pass
-  // diagnostic=false and stop if that is not what inspect receives.
-  const inspectCatalog = async () => {
-    let seen = true;
-    const request = { diagnostic: false };
-    Object.defineProperty(request, 'diagnostic', {
-      get() { seen = false; return false; },
-      enumerable: true,
-    });
-    const catalog = await db.inspect(request);
-    if (seen || catalog?.metadataIssues) fail('DIAGNOSTIC_FORBIDDEN');
-    return catalog;
-  };
+  // Diagnostic collection is the catalog preflight only. Backup and restore never
+  // collect metadata issues; they fail here, before any row read.
+  if (options.diagnostic === true) fail('DIAGNOSTIC_FORBIDDEN');
   return db.transaction(async () => {
-    const catalog = await inspectCatalog();
+    const catalog = await db.inspect();
     checkCatalog(catalog, includeAccount);
     if (saved && (saved.schemaVersion !== sha(json(catalog)) || !equal(saved.catalog, catalog))) fail('SCHEMA_MISMATCH');
     // Lock identity before the first snapshot read. Native login/save must wait on the same character row.
@@ -291,7 +281,8 @@ export async function runCharacterBackup(options) {
     const after = await db.readScope(catalog, charId, accountId, includeAccount);
     if (!equal(statistics(restorable(after)), statistics(replacement))) fail('READBACK_MISMATCH');
     // Check metadata again before commit; all accessed tables hold transaction metadata locks.
-    if (!equal(catalog, await inspectCatalog())) fail('SCHEMA_MISMATCH');
+    if (options.diagnostic === true) fail('DIAGNOSTIC_FORBIDDEN');
+    if (!equal(catalog, await db.inspect())) fail('SCHEMA_MISMATCH');
     return { status: 'RESTORED', sha256: options.expectedSha256, preimage: resolve(options.preimage), preimageSha256 };
   });
 }
