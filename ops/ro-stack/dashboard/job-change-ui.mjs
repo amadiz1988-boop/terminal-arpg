@@ -3,7 +3,7 @@
 import {registerServiceEntry} from './service-entry.mjs';
 import {serviceRequest, serviceCommandScope} from './service-entry-session.mjs';
 import {jobChangeCatalogCurrent} from './job-change-contract.mjs';
-import {commandResults} from './command-wait.mjs';
+import {commandResults, waitJoinPastDeadline} from './command-wait.mjs';
 import {JobChangeSession} from './job-change-session.mjs?v=g108-v3';
 import {create, openSurface, closeSurface, roWindow} from './krm-frozen-shared.mjs';
 import {valkyrieStage} from './valkyrie-film.mjs';
@@ -74,7 +74,7 @@ export function jobChangeSurface(snapshot, session) {
     if (!snapshot?.entryCommandId || !results?.waitJoin) return;
     const scope = serviceCommandScope(); observer = scope;
     // Existing bus only: one cancellable observer while the window is open, no extra channel/timer.
-    void results.waitJoin(snapshot.entryCommandId, (_command, live) => {
+    void waitJoinPastDeadline(results, snapshot.entryCommandId, (_command, live) => {
       if (!alive || !scope.isCurrent()) { scope.abort(); return false; }
       if (success && live?.gone !== true && live?.job === success.resultingJobId &&
           Array.isArray(live.lv) && live.lv.length === 2 && live.lv.every(n => Number.isSafeInteger(n) && n > 0))

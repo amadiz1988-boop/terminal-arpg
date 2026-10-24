@@ -7,6 +7,7 @@ import {parseServiceEntryReceipt, serviceEntryReady} from '../ops/ro-stack/dashb
 import {ServiceEntrySession, serviceCommandScope} from '../ops/ro-stack/dashboard/service-entry-session.mjs';
 import {jobChangeSurface, levelGaps, jobName} from '../ops/ro-stack/dashboard/job-change-ui.mjs';
 import {ReasonText} from '../ops/ro-stack/dashboard/reason-text.generated.mjs';
+import {waitJoinPastDeadline} from '../ops/ro-stack/dashboard/command-wait.mjs';
 let checks = 0;
 const test = async (name, fn) => { await fn(); ++checks; console.log('PASS', name); };
 const id = '11111111-2222-4333-8444-555555555555';
@@ -287,7 +288,7 @@ function surface(s=snapshot,h=pushed()) {
   const session={results:h.bus,busy:false,confirm:async()=>{posts++;}};
   const code=jobChangeSurface.toString();
   const ctx={create,roWindow:()=>create('section'),valkyrieStage:()=>({shock:()=>shocks++,dispose:()=>disposals++}),
-    commandResults:()=>h.bus,serviceCommandScope,jobChangeCatalogCurrent,levelGaps,
+    commandResults:()=>h.bus,waitJoinPastDeadline,serviceCommandScope,jobChangeCatalogCurrent,levelGaps,
     jobName,reasonText:r=>ReasonText.known(r,'jobChange')??'轉職未完成，職業沒有變更'};
   const scene=vm.runInNewContext(code+';jobChangeSurface',ctx)(s,session);
   return {scene,h,session,shocks:()=>shocks,disposals:()=>disposals,posts:()=>posts};
