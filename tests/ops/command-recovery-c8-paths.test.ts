@@ -20,7 +20,7 @@ type Locks = ReturnType<typeof browserRecoveryFixture>['locks'];
 
 function harness() {
   const shared = browserRecoveryFixture(), events: string[] = [];
-  function page(hold?: (key: string, value: unknown) => Promise<void> | void, read: () => object = () => terminal) {
+  function page(hold?: (key: string, value: unknown) => Promise<void> | void, read: (commandId: string) => object = () => terminal) {
     const locks: Locks = hold ? {request: (...args: Parameters<Locks['request']>) =>
       shared.locks.request(...args).then(async value => {await hold(args[0], value); return value;})} : shared.locks;
     const c = vm.createContext({setTimeout, clearTimeout, AbortController, console, localStorage: shared.storage, navigator: {locks}});
@@ -29,7 +29,7 @@ function harness() {
     c.stateWriter = {token: () => 't', isCurrent: () => true, recoveryScope: () => owner};
     const abort = new AbortController();
     const replay = c.StateDelta.createCommandReplay({bus: c.StateDelta.commands, charId: () => 7,
-      read: async () => {events.push('GET'); return read();}, abandon: async () => {events.push('ABANDON'); return null;}});
+      read: async (_cid: number, commandId: string) => {events.push('GET'); return read(commandId);}, abandon: async () => {events.push('ABANDON'); return null;}});
     let settled: unknown = 'waiting';
     cleanup.push(() => {replay.closed(); abort.abort(); c.CommandTracking.cancelAll();});
     return {c, replay, abort,
@@ -194,6 +194,60 @@ for (const row of rows) for (const [event, trigger] of Object.entries(triggers))
   if (!row.closed) expect(p.settled()).toBe('waiting');
   else if (row.events[0] === 'GET') expect(p.c.StateDelta.commands.latest(id)?.status).toBe('REJECTED');
   else expect(p.settled()).toEqual(terminal);
+}, 15000);
+
+// A table row with nine IDs, one more than an event's observer budget: the first C8 defers every durable read to this page's
+// live POSTs; another page then gets the terminals and clears the shared rows, so the overlapping event's snapshot is empty and
+// its budget picks eight observers. The ninth read was already promised: only its continuation (or lifecycle closure) ends it.
+// A 202 then reads each ID once; a reply that is itself the terminal (delivered to this page's bus) closes the read with no GET.
+for (const event of ['lost', 'cr'] as const) for (const status of ['QUEUED', 'CONFIRMED'] as const)
+  it(`C8 path/${event}: overlapping C8 after nine deferred durable reads; the observer budget leaves one out (${status})`, async () => {
+  const h = harness(), ids = Array.from({length: 9}, (_, index) => id.slice(0, -4) + index.toString(16).padStart(4, '0'));
+  const answer = (commandId: string) => ({...terminal, commandId}), reads: string[] = [], settled = new Map<string, unknown>();
+  const a = h.page(undefined, commandId => {reads.push(commandId); return answer(commandId);}), b = h.page();
+  await a.start(); await b.start();
+  const started = gate(), reply = gate(); let posts = 0;
+  const posted = ids.map(commandId => {
+    void a.c.StateDelta.commands.wait(commandId, {charId: 7, timeoutMs: null, signal: a.abort.signal}).then((value: unknown) => {settled.set(commandId, value);});
+    const post = a.c.CommandTracking.post(async () => {
+      h.events.push('POST'); if (++posts === ids.length) started.resolve();
+      await reply.promise;
+      if (status === 'QUEUED') return {data: {command: {commandId, charId: 7, status}}};
+      a.c.StateDelta.commands.deliver({command: answer(commandId)}); return {data: {command: answer(commandId)}};
+    }, {commandId, charId: 7, signal: a.abort.signal}).catch((error: unknown) => error);
+    cleanup.push(() => post); return post;
+  });
+  cleanup.push(reply.resolve);
+  await started.promise; triggers.lost(a); await drain();
+  expect(reads).toEqual([]); // every read waits for this page's 202
+  for (const commandId of ids) b.c.StateDelta.commands.deliver({command: answer(commandId)});
+  await drain(); expect(await a.journal().pending(owner)).toEqual([]);
+  triggers[event](a); await drain();
+  expect(reads).toEqual([]);
+  reply.resolve(); await Promise.all(posted); await drain();
+  console.log(`C8_PATH ${event} | overlap nine deferred ${status} | reads=${reads.length} unresolved=${JSON.stringify(ids.filter(commandId => !settled.has(commandId)))}`);
+  expect([...reads].sort()).toEqual(status === 'QUEUED' ? ids : []); // each ID read exactly once, or not at all
+  for (const commandId of ids) expect(settled.get(commandId)).toEqual(answer(commandId));
+}, 15000);
+
+// A terminal this page saw is its own 'closed' evidence: other IDs' terminals must not push it out of the per-page record,
+// even after they evict the ID's bus row. A stale snapshot that still lists the ID then reads nothing.
+for (const [event, trigger] of Object.entries(triggers)) it(`C8 path/${event}: a terminal this page saw keeps its skip after 300 other terminals`, async () => {
+  const h = harness(), snapshot = gate(), release = gate(); let hold = false; cleanup.push(release.resolve);
+  const a = h.page(async (key, value) => {
+    if (hold && key.startsWith('g211-command-recovery:') && Array.isArray(value) && value.some(row => row.commandId === id)) {hold = false; snapshot.resolve(); await release.promise;}
+  });
+  await a.start(); a.watch();
+  await a.post(async () => {h.events.push('POST'); return queued;});
+  hold = true; trigger(a); await snapshot.promise;
+  a.c.StateDelta.commands.deliver({command: terminal}); await drain(); expect(a.settled()).toEqual(terminal);
+  for (let index = 0; index < 300; index++)
+    a.c.StateDelta.commands.deliver({command: {...terminal, commandId: id.slice(0, -4) + index.toString(16).padStart(4, '0')}});
+  await drain(); expect(a.c.StateDelta.commands.latest(id)).toBe(null);
+  expect(await a.journal().pending(owner)).toEqual([]);
+  release.resolve(); await drain();
+  console.log(`C8_PATH ${event} | own terminal then 300 others | events=${JSON.stringify(h.events)}`);
+  expect(h.events).toEqual(['POST']);
 }, 15000);
 
 // Re-entering through a new page (reload) is a separate table row: its first full is the C8 event and the earlier viewer's
