@@ -24,6 +24,8 @@ const resultStatus = native => native.verified ? 200 :
   ['QUEUED', 'ACCEPTED'].includes(native.command?.status) ? 202 : native.command ? 409 : 503;
 
 // The existing fixture context resolver, extracted without changing authority.
+// G8L-211 PR271: the dashboard passes the verified Cloudflare Access check
+// (admin-access-auth.mjs) as isAdminSurfaceHost; the Host header grants nothing.
 export function createAdminTestFixtureContext({ adminActorFromRequest, loopbackRequest, isAdminSurfaceHost }) {
   return request => {
     const localActor = adminActorFromRequest(request);
