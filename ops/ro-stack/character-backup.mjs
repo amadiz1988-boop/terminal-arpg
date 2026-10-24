@@ -69,6 +69,7 @@ function checkCatalog(catalog, includeAccount = false, issues = null) {
     issues.push({ code, ...(table ? { table } : {}) });
   };
   if (!catalog?.tables?.length || catalog.tables.length > 256) return fail('SCHEMA_LIMIT');
+  for (const issue of catalog.metadataIssues ?? []) fail(issue.code);
   for (const required of ['char', 'inventory', 'cart_inventory'])
     if (!catalog.tables.some(t => t.name === required)) fail('SCHEMA_REQUIRED');
   for (const [child, parent] of [['mail_attachments', 'mail'], ['g8l_mail_attachment', 'g8l_mail'], ['skill_homunculus', 'homunculus'], ['skillcooldown_homunculus', 'homunculus'], ['skillcooldown_mercenary', 'mercenary']])
@@ -200,7 +201,7 @@ export async function runCharacterBackup(options) {
   input(options);
   const { db, target, charId, accountId, file, action } = options;
   const includeAccount = options.includeAccount === true;
-  if (action === 'check-catalog') return inspectCharacterCatalog(await db.inspect(), includeAccount);
+  if (action === 'check-catalog') return inspectCharacterCatalog(await db.inspect({ diagnostic: true }), includeAccount);
   let saved;
   if (action === 'restore') {
     if (!/^[a-f0-9]{64}$/.test(options.expectedSha256 ?? '')) fail('HASH_REQUIRED');
@@ -298,7 +299,12 @@ function where(conditions) {
 export function mysqlAdapter(connection) {
   const query = async (sql, args = []) => (await connection.query(sql, args))[0];
   const adapter = {
-    async inspect() {
+    async inspect({ diagnostic = false } = {}) {
+      const metadataIssues = [];
+      const fail = code => {
+        if (!diagnostic) throw new Error(code);
+        metadataIssues.push({ code });
+      };
       const ts = await query('SELECT TABLE_NAME,ENGINE,TABLE_TYPE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() ORDER BY TABLE_NAME');
       if (ts.some(t => t[2] !== 'BASE TABLE')) fail('SCHEMA_VIEW');
       const cols = await query('SELECT TABLE_NAME,COLUMN_NAME,COLUMN_TYPE,EXTRA,COLUMN_DEFAULT,IS_NULLABLE,COLLATION_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() ORDER BY TABLE_NAME,ORDINAL_POSITION');
@@ -311,7 +317,7 @@ export function mysqlAdapter(connection) {
       const triggers = await query('SELECT TRIGGER_NAME FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA=DATABASE() ORDER BY TRIGGER_NAME');
       const foreign = (await query('SELECT TABLE_SCHEMA,TABLE_NAME,COLUMN_NAME,REFERENCED_TABLE_SCHEMA,REFERENCED_TABLE_NAME,REFERENCED_COLUMN_NAME FROM information_schema.KEY_COLUMN_USAGE WHERE REFERENCED_TABLE_NAME IS NOT NULL AND (TABLE_SCHEMA=DATABASE() OR REFERENCED_TABLE_SCHEMA=DATABASE()) ORDER BY TABLE_SCHEMA,TABLE_NAME,CONSTRAINT_NAME,ORDINAL_POSITION'))
         .map(r => ({ database: r[0], table: r[1], column: r[2], parentDatabase: r[3], parent: r[4], parentColumn: r[5] }));
-      return { tables, triggers, foreign };
+      return { tables, triggers, foreign, ...(diagnostic ? { metadataIssues } : {}) };
     },
     async transaction(fn) {
       await query('SET SESSION lock_wait_timeout=5');

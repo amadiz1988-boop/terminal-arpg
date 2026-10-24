@@ -55,7 +55,7 @@ registerHooks({load(url, context, next) {
   return {...loaded, source: source.replace(from, ${JSON.stringify(to)})};
 }});`);
 const cli = (catalog = metadata(), extra: string[] = [], mutation?: [string, string]) => {
-  const env = { ...process.env, RO_DB_PASSWORD: 'fixture-only', CATALOG_FIXTURE: JSON.stringify(catalog) };
+  const env: NodeJS.ProcessEnv = { ...process.env, RO_DB_PASSWORD: 'fixture-only', CATALOG_FIXTURE: JSON.stringify(catalog) };
   delete env.NODE_TEST_CONTEXT;
   return spawnSync(process.execPath, ['--max-old-space-size=512', '--import', hook,
     ...(mutation ? ['--import', mutationHook(...mutation)] : []),
@@ -158,7 +158,16 @@ it('source guard recognizes SQL and JS/template DDL, ignores comments, and rejec
   ]);
   expect(report.tables.map((t: {name: string}) => t.name)).toEqual(['unregistered_sql', 'char', 'unregistered_js']);
   expect(report.unknownScope).toEqual(['unregistered_sql', 'unregistered_js']);
-  expect(report.issues.at(-1).code).toBe('DYNAMIC_OR_QUALIFIED_TABLE');
+  expect(report.issues.at(-1)?.code).toBe('DYNAMIC_OR_QUALIFIED_TABLE');
+});
+
+it('source guard fails closed on split CREATE prefixes and OR REPLACE tables', () => {
+  const report = checkSchemaSources([
+    { file: 'replace.sql', text: 'CREATE OR REPLACE TABLE replacement_missing (id INT);' },
+    { file: 'split.mjs', text: 'const ddl = "CREATE TABLE IF NOT EXISTS " + name + " (id INT)";' },
+  ]);
+  expect(report.unknownScope).toEqual(['replacement_missing']);
+  expect(report.issues.map((i: {code: string}) => i.code)).toEqual(['UNKNOWN_SCOPE', 'UNRESOLVED_CREATE_TABLE']);
 });
 
 for (const name of Object.keys(excluded)) it(`mutation: removing ${name} rejects both CLI and source guard`, () => {

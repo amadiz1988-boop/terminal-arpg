@@ -29,6 +29,28 @@ node --max-old-space-size=2048 ops/ro-stack/character-backup.mjs restore \
 
 SHA256 必須存於檔外；是完整性核對，不是簽章。對同次讀入 bytes 驗 hash 再解析，不執行備份內 SQL／WHERE。`--confirm-writers-stopped` 已退休，會拒絕。
 
+## 唯讀 catalog 預檢
+
+```sh
+node --max-old-space-size=512 ops/ro-stack/character-backup.mjs --check-catalog \
+  --host=offline-character.invalid --port=3307 --database=fixture --user=operator
+# 若預計備份帳號 opt-in 狀態，同時加 -IncludeAccount
+```
+
+同樣必須明給 target、以 `RO_DB_PASSWORD` 提供密碼；不接受 char/account ID、file、preimage 或 password 旗標。**只發出既有 inspect 的 5 句 information_schema SELECT**（TABLES、COLUMNS、STATISTICS、TRIGGERS、KEY_COLUMN_USAGE），不開交易、不鎖角色、不讀遊戲資料列、不產生備份檔、不 ALTER。採 metadata SELECT 權限即可；仍須有完整 catalog 可見性，工具不能證明 DB 帳號看得到所有物件。
+
+stdout JSON：`tables` 逐表含 `name`、`classification`、`engine`、`engineRequired`；`unknownScope` 含未知表或已知表出現未宣告 char 欄的表名；`engineMismatches` 列必須 InnoDB 卻不符的表；`issues` 列全部拒絕原因碼。view／unique prefix 也會列出，不會遮住後續分類。exit 0＝`CATALOG_OK`，非 0＝`CATALOG_REJECTED` 或輸入／連線錯誤。輸入／連線錯誤仍以 stderr 安全原因碼回報。
+
+預檢呼叫與 backup/restore **同一個 checkCatalog**，只將 fail-fast 改為收集原因；同一份精確分類清單也供原始碼守門使用。引擎規則不是「所有表都要 InnoDB」：可讀狀態／稽核／間接／價值邊界必須 InnoDB，ACCOUNT 依 IncludeAccount，EXCLUDED／GLOBAL 純分類不因 MyISAM 單獨拒絕。
+
+exit 0 只表示 **catalog 守門通過**，不是已驗證指定角色可備份：沒有角色 ID，不能驗離線／常駐、pending、資料範圍、寵物蛋或真人授權；scope index 等條件仍由真正範圍讀取確認。檢查後 schema 也可能改變，backup/restore 不跳過自己的守門。不連正式機的 fixture 測試不代替真 MariaDB／權限驗收。
+
+### 建表登記守門（不連 DB）
+
+`node --max-old-space-size=512 scripts/check-character-backup-catalog.mjs` 掃 dashboard entry 的本機 import／export／字面 dynamic import 圖（TypeScript AST），以及 `ops/ro-stack` 中 Git 管理或未忽略的新 SQL 原始碼。對 CREATE TABLE 名稱呼叫工具匯出的同一分類函式；新表未登記即 exit 1，附來源檔／行。JS 註解、SQL 註解及無建表語法的說明文字不算 DDL；動態或 qualified table 名稱拒絕，不以 prefix 猜分類。
+
+範圍是 Web runtime 與 schema DDL，不是測試 fixture 或獨立維護工具產生的臨時備份表。新增 runtime 模組只要由 entry 匯入就自動納入；跨 schema 或動態建表須先改成可核對的明確登記。新測試 `tests/ops/character-backup-catalog.test.ts` 由既有 Vitest `tests/**/*.test.ts` 自動執行（`npm test`），沒有第二條 npm pretest 或 notify baseline 變更。
+
 ## 停常駐 → 備份 → 恢復
 
 - **is_test**：有管理員授權且既有 fixture gate 已啟用時，送 `fixture_unload`，等 Native 推送 CONFIRMED（不輪詢），以 SELECT 核對上述全部離線條件才 backup。要恢復時送既有 `fixture_reload`，等推送確認。工具只接受已完成終態，不替操作者 disable／清 online。
@@ -74,6 +96,18 @@ SHA256 必須存於檔外；是完整性核對，不是簽章。對同次讀入 
 | 稽核／安全 hold | charlog/interlog、character_meta_audit、web_admin_quarantine_recovery_events、web_support_session_events/action_events、g8l_ledger、g8l_auction_item_hold、其他明確登記 log | 不回捲；hold 可作物品外移的只讀拒絕證據 |
 | 帳號／Web 管理 | login、user_configs、Web 登入／帳號／偏好／權限／限流／OAuth、web_voice_messages、web_auction_player/watch/text_request、persistent_agent_live_storage、persistent_agent_gacha_week | 不屬角色存檔；精確表名登記，不採 prefix 豁免；effective_char_id 也有明確欄對照 |
 | GLOBAL | 世界／guild/clan 定義、market/mapreg、item/mob DB、PA service config／rollout policy／system message | 僅 catalog 分類，不讀資料／還原 |
+
+以下 Web runtime 建立的五表同樣屬 **EXCLUDED**，不是 ACCOUNT opt-in 或可回捲角色狀態：
+
+| 表 | 不回捲理由與建表／消費端來源 | 明確 char 欄 |
+|---|---|---|
+| web_account_reauth | 帳號短效 OAuth 身分重驗證，消耗後不能復活；dashboard.mjs:4452–4458、5376–5381、5455 | 無 |
+| web_character_releases | 永久釋放 ledger／帳號終身一次限制；dashboard.mjs:4532–4549、5337–5340、5448–5455 | char_id、char_name、previous_char_num、released_char_num |
+| web_social_blocks | 帳號封鎖他角的共享社交設定；voice-message-service.mjs:39–44、184–207 | blocked_char_id |
+| web_social_voice | 共享 feed 的檔案 metadata／command 收據與保留期限，DB 回捲不會回復檔案；voice-message-service.mjs:18–29、88–94、121–138、210–219 | char_id |
+| web_voice_reports | 多方檢舉安全證據，不應被被檢舉者回捲；voice-message-service.mjs:30–38、179 | reporter_char_id、sender_char_id |
+
+這裡「稽核」是資料語意；只有 PA AUDIT 表會按 char_id 只讀存證。Web 安全／永久限制沿用既有 EXCLUDED，純 catalog 分類、不讀 rows、不還原。
 
 完整精確名稱集中於工具的 DIRECT／PA／AUDIT／ADMIN／ACCOUNT／INDIRECT／EXCLUDED／GLOBAL、CHAR_COLUMNS、BOUNDARY 宣告。**每張 catalog 表都須登記**，已知表新增任何未宣告含 char 欄也拒絕；不是只攔 char_id／character_id。EXCLUDED 不代表價值可忽略：下面的外移查詢仍會檢查指定價值位置。
 
