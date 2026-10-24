@@ -41,7 +41,10 @@ describe.runIf(process.platform === 'win32')('deploy-211 public path admission',
   const forms: [string, (p: string) => string][] = [
     ['long control', p => p],
     ['8.3 short name', p => {
-      const r = spawnSync('powershell.exe', ['-NoProfile', '-Command', `(New-Object -ComObject Scripting.FileSystemObject).GetFolder('${p.replaceAll("'", "''")}').ShortPath`], { encoding: 'utf8', timeout: 15000, windowsHide: true });
+      const r = spawnSync('cmd.exe', ['/d', '/e:on', '/v:off', '/c', 'for %I in ("%G211_SHORT_PATH%") do @echo %~sI'], {
+        encoding: 'utf8', timeout: 15000, windowsHide: true, windowsVerbatimArguments: true,
+        env: { ...process.env, G211_SHORT_PATH: p },
+      });
       ok(r);
       const short = r.stdout.trim();
       expect(short).toContain('~');
