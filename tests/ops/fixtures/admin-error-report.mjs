@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 
@@ -104,7 +104,10 @@ if (mode === 'page') {
   console.log(JSON.stringify({ result: 'PASS', reports: posted.length, event }));
 } else if (mode === 'server') {
   const work = mkdtempSync(join(tmpdir(), 'admin-error-report-'));
-  const created = [];
+  const runtime = join(work, 'runtime');
+  mkdirSync(join(runtime, 'openkore', 'tables'), { recursive: true });
+  writeFileSync(join(runtime, 'secrets.json'), JSON.stringify({ databasePassword: 'fake' }));
+  writeFileSync(join(runtime, 'openkore', 'tables', 'portals.txt'), '');
   const fakeDb = join(work, 'fake-dashboard-db.mjs');
   const hooks = join(work, 'hooks.mjs');
   writeFileSync(fakeDb, `
@@ -124,14 +127,6 @@ registerHooks({ resolve(specifier, context, next) {
   return next(specifier, context);
 } });
 `);
-  for (const [parts, content] of [['secrets.json', JSON.stringify({ databasePassword: 'fake' })],
-    ['openkore/tables/portals.txt', '']]) {
-    const path = join(root, '.local', 'ro-stack', parts);
-    if (existsSync(path)) continue;
-    mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(path, content);
-    created.push(path);
-  }
   const port = await new Promise((done) => {
     const server = createServer().listen(0, '127.0.0.1', () => {
       const found = server.address().port;
@@ -143,7 +138,8 @@ registerHooks({ resolve(specifier, context, next) {
     join(root, 'ops', 'ro-stack', 'dashboard.mjs')], {
     cwd: root,
     env: { ...process.env, RO_DASHBOARD_PORT: String(port), RO_DASHBOARD_HOST: '127.0.0.1',
-      RO_RUNTIME_MODE: 'isolated-test', RO_INSTANCE_ROOT: join(work, 'instances'), RO_DB_NAME: 'test_admin_error_report',
+      RO_RUNTIME_MODE: 'isolated-test', RO_RUNTIME_ROOT: runtime, RO_INSTANCE_ROOT: join(work, 'instances'),
+      RO_DB_NAME: 'test_admin_error_report',
       RO_DB_PASSWORD: 'fake', RO_ADMIN_HOSTS: 'admin.g8land.com',
       RO_LOCAL_ADMIN_TOKEN: token, RO_LOCAL_ADMIN_ACTOR_ID: 'admin-smoke-operator' },
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -191,7 +187,6 @@ registerHooks({ resolve(specifier, context, next) {
     console.log(JSON.stringify({ result: 'PASS', stored: 1, playerSession: false, event: found }));
   } finally {
     child.kill();
-    for (const path of created) rmSync(path, { force: true });
     rmSync(work, { recursive: true, force: true });
   }
 } else {

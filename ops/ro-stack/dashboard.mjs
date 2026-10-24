@@ -322,7 +322,12 @@ import {
 } from './persistent-agent/admin-fixture-navigation.mjs';
 const scryptAsync = promisify(scrypt);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const runtime = join(root, '.local', 'ro-stack');
+// Production runtime stays next to the checkout. An isolated test names its own
+// directory (same shape as RO_INSTANCE_ROOT / RO_RATHENA_ROOT) so startup never
+// creates or deletes secrets.json under the checkout's .local/ro-stack.
+const runtime = process.env.RO_RUNTIME_ROOT
+  ? resolve(process.env.RO_RUNTIME_ROOT)
+  : join(root, '.local', 'ro-stack');
 // Production instance root. Isolated tests must point RO_INSTANCE_ROOT at a
 // dedicated directory so production control/state/status files are never used.
 const defaultInstancesRoot = join(runtime, 'instances');
@@ -1286,7 +1291,7 @@ async function sql(statement, category = 'player_required') {
 // requests read the cache; they never spawn PowerShell/CIM themselves.
 const opsControlPlane = createOpsControlPlane({
   root,
-  canonicalRathenaRoot: join(root, '.local', 'ro-stack', 'rathena'),
+  canonicalRathenaRoot: join(runtime, 'rathena'),
   canonicalPorts: { login: 6901, character: 6122, map: 5122 },
   databasePort: Number(databasePort),
   statePath: join(runtime, 'state.json'),

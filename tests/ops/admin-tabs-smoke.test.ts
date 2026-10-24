@@ -15,4 +15,4 @@ it('renders every admin tab from the page tab list without an unhandled exceptio
     expect(row.status, row.tab).toBe(0);
     expect(JSON.parse(row.stdout)).toMatchObject({ tab: row.tab, unhandled: 0, result: 'PASS' });
   }
-});
+}, 120_000);

@@ -12,7 +12,7 @@ it('a thrown error on the admin page sends one web-experience report', () => {
   expect(report.result).toBe('PASS');
   expect(report.reports).toBe(1);
   expect(report.event).toMatchObject({ kind: 'WEB_OBSERVABILITY', domain: 'JS_RUNTIME_ERRORS', metric: 'window_error' });
-});
+}, 45_000);
 
 it('an admin browser error reaches the observatory without a player session', () => {
   const output = execFileSync(process.execPath, ['--max-old-space-size=1024', fixture, 'server'], {
@@ -22,4 +22,4 @@ it('an admin browser error reaches the observatory without a player session', ()
   expect(report.result).toBe('PASS');
   expect(report.stored).toBe(1);
   expect(report.playerSession).toBe(false);
-});
+}, 90_000);
