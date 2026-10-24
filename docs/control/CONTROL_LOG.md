@@ -1,3 +1,9 @@
+## 2026-10-24 15:58:12 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #349 MERGED -> 129972d0631739c78c80a555191b9e1bd4381ddd
+
+head 8817cea0714af5db6ade645f0694ea28eac2f0a1, --match-head-commit
+
+CI GREEN, batch baseline 70e01e2bfed1e25a9a7fb4e17aebc319a6da2886, heads 8817cea0714af5db6ade645f0694ea28eac2f0a1, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-51557a6147f845f3b12108b2ea813b93, 1304s
+
 ## 2026-10-24 15:56:56 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #349 @ 8817cea0714af5db6ade645f0694ea28eac2f0a1
 
 character-backup 補登 5 張執行期建立的表，新增唯讀 --check-catalog 預檢（與備份共用分類邏輯）
