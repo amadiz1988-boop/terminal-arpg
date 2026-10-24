@@ -2,7 +2,10 @@ import {afterEach, describe, expect, it} from 'vitest';
 import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {checkDashboardStaticPresence} from '../../scripts/check-dashboard-static-presence.mjs';
+import {createRequire} from 'node:module';
+
+// Keep the actual CLI module on Node's loader path, including registerHooks mutation runs.
+const {checkDashboardStaticPresence} = createRequire(import.meta.url)('../../scripts/check-dashboard-static-presence.mjs');
 
 const roots: string[] = [];
 afterEach(() => {for (const root of roots.splice(0)) rmSync(root, {recursive: true, force: true});});

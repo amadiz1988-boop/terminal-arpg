@@ -33,23 +33,25 @@ function browser() {
   return {c, events, replay, persisted, release, abort};
 }
 
-for (const event of ['first-full', 'epoch', 'lost', 'reconnect']) it(`${event}: service submission is not a C8 recovery read, even before POST starts`, async () => {
-  const h = browser(), response = deferred();
+for (const phase of ['before-module', 'before-transport']) for (const event of ['first-full', 'epoch', 'lost', 'reconnect']) it(`${phase}/${event}: service submission is not a C8 recovery read, even before POST starts`, async () => {
+  const h = browser(), response = deferred(), moduleReady = deferred(), requested = deferred();
   h.replay.opened();
   if (event !== 'first-full') {h.replay.full({epoch: 'native-a'}); await drain();}
   const started = performance.now();
-  const posted = postServiceCommand((_path: string, options: any) => requestCommandJson(async () => {
-    h.events.push(`POST ${id}`); return response.promise;
-  }, '/api/ro/agents/7/ownership/commands', options), '/api/ro/agents/7/ownership/commands',
+  const posted = postServiceCommand(async (_path: string, options: any) => {
+    requested.resolve(); await moduleReady.promise;
+    return requestCommandJson(async () => {h.events.push(`POST ${id}`); return response.promise;}, '/api/ro/agents/7/ownership/commands', options);
+  }, '/api/ro/agents/7/ownership/commands',
   {method: 'POST', body: JSON.stringify({action: 'service_enter', serviceKind: 'KAFRA', commandId: id})},
   {charId: owner.charId, commandId: id, signal: h.abort.signal, results: h.c.StateDelta.commands});
-  await h.persisted.promise;
+  if (phase === 'before-module') await requested.promise;
+  else {moduleReady.resolve(); await h.persisted.promise;}
   if (event === 'lost') h.replay.lost();
   else if (event === 'reconnect') {h.replay.opened(); h.replay.full({epoch: 'native-a'});}
   else h.replay.full({epoch: event === 'epoch' ? 'native-b' : 'native-a'});
   await drain();
   const before = [...h.events];
-  h.release.resolve(); await drain();
+  h.release.resolve(); moduleReady.resolve(); await drain();
   const during = [...h.events];
   // The observer must still accept push before the held POST response returns.
   h.c.StateDelta.commands.deliver({command: {commandId: id, charId: 7, accountId: 3, action: 'service_enter', status: 'REJECTED', reasonCode: 'SERVICE_ENTRY_ACTIVITY_BUSY'}});
@@ -59,6 +61,35 @@ for (const event of ['first-full', 'epoch', 'lost', 'reconnect']) it(`${event}: 
   console.log(`MEASURE ${event} beforePOST=${JSON.stringify(before)} duringPOST=${JSON.stringify(during)} elapsedMs=${(performance.now() - started).toFixed(2)}`);
   expect(before).toEqual([]);
   expect(during).toEqual([`POST ${id}`]);
+});
+
+for (const order of ['post-first', 'replay-first', 'observer-first']) it(`${order}: natural microtasks do not recover a live submission from a stale empty journal snapshot`, async () => {
+  const h = browser(), response = deferred();
+  h.release.resolve(); // No held acknowledgement or artificial delay in this reproduction.
+  const watch = () => h.c.StateDelta.commands.wait(id, {charId: 7, timeoutMs: null, signal: h.abort.signal});
+  const recover = () => {h.replay.opened(); h.replay.full({epoch: 'native-a'});};
+  let watched;
+  if (order === 'replay-first') {recover(); watched = watch();}
+  else watched = watch();
+  if (order === 'observer-first') recover();
+  const posted = h.c.CommandTracking.post(async () => {h.events.push(`POST ${id}`); return response.promise;}, {commandId: id, charId: 7, signal: h.abort.signal});
+  if (order === 'post-first') recover();
+  await drain();
+  const observed = [...h.events];
+  response.resolve({data: {accepted: true}}); await posted;
+  h.c.StateDelta.commands.deliver({command: {commandId: id, charId: 7, status: 'REJECTED'}}); await watched;
+  console.log(`MEASURE natural ${order} events=${JSON.stringify(observed)}`);
+  expect(observed).toEqual([`POST ${id}`]);
+});
+
+it('an ordinary first-full/lost probe cannot grant abandon eligibility', async () => {
+  const h = browser(), recovery = h.c.CommandTracking.captureRecovery(7);
+  h.release.resolve();
+  await h.c.CommandTracking.post(async () => ({data: {accepted: true}}), {commandId: id, charId: 7});
+  h.replay.opened(); h.replay.full({epoch: 'native-a'}); await drain();
+  h.replay.lost(); await drain();
+  expect(h.events).toEqual([`GET ${id}`, `GET ${id}`]);
+  expect(await recovery.journal.claim(owner, id)).toBe(false);
 });
 
 it('a durable identity whose original delivery ended still recovers once on true re-entry', async () => {
