@@ -1,3 +1,9 @@
+## 2026-10-25 04:20:14 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #358 MERGED -> 7decf287f24ed4a466ddd71b3d88fe980c47f7c7
+
+head 3d88d083c871cbd58883f80bf3c8712f104fd7b7, --match-head-commit
+
+CI GREEN, batch baseline 5d9962c1dec08fa678be2d06e4a309c00f7ec713, heads 3d88d083c871cbd58883f80bf3c8712f104fd7b7, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-5a7fd9f894e94bc589ebb0ae7bd1da51, 1100s
+
 ## 2026-10-25 04:18:57 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #358 @ 3d88d083c871cbd58883f80bf3c8712f104fd7b7
 
 W-GATE G1-a：stat／skill 配點離線接線走 ADM 單一受理（allocationPayload）
