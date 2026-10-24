@@ -5,6 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import {spawn} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
+import {createInterface} from 'node:readline';
 import {fixedDbRead,PRODUCTION_ROOT} from './dev-console/providers.mjs';
 import {bytesHash,same} from './krm-release-data.mjs';
 import {readAppliedPlayerIdentity} from './krm-player-live-binding.mjs';
@@ -53,45 +54,80 @@ function within(promise,ms){
   let timer;return Promise.race([promise,new Promise(resolve=>{timer=setTimeout(()=>resolve(false),ms);})])
     .finally(()=>clearTimeout(timer));
 }
+function chromeDebugPort(child,profile){
+  return new Promise((resolve,reject)=>{
+    let watcher,lines,timer,settled=false,lastError;
+    const finish=(error,port)=>{
+      if(settled)return;settled=true;clearTimeout(timer);watcher?.close();lines?.close();child.stderr?.resume();
+      child.off('exit',onExit);child.off('error',onError);error?reject(error):resolve(port);
+    };
+    const onExit=()=>finish(Error('CHROME_EXITED'));
+    const onError=error=>finish(error);
+    const accept=value=>{const port=Number(value);if(Number.isInteger(port)&&port>0&&port<=65535)finish(null,port);};
+    // Observe endpoint publication, never poll a file Chrome may still hold exclusively on Windows.
+    const readPort=()=>{if(settled)return;try{accept(fs.readFileSync(path.join(profile,'DevToolsActivePort'),'utf8').split('\n')[0]);}
+      catch(error){if(!['ENOENT','EBUSY','EPERM'].includes(error.code))finish(error);else lastError=error.code;}};
+    child.once('exit',onExit);child.once('error',onError);
+    timer=setTimeout(()=>finish(Error('CHROME_DEBUG_TIMEOUT'+(lastError?':'+lastError:''))),10000);
+    try{
+      watcher=fs.watch(profile,(_event,name)=>{if(String(name)==='DevToolsActivePort')readPort();});
+      watcher.on('error',onError);
+      if(child.stderr){lines=createInterface({input:child.stderr});lines.on('line',line=>{
+        const match=/^DevTools listening on (ws:\/\/\S+)$/.exec(line.trim());
+        if(match){try{const url=new URL(match[1]);if(['127.0.0.1','localhost','[::1]'].includes(url.hostname))accept(url.port);}catch{}}
+      });}
+      readPort();
+    }catch(error){finish(error);}
+  });
+}
 export async function launchChrome(executable,onEvent){
   need(fs.existsSync(executable),'CHROME_REQUIRED');const profile=fs.mkdtempSync(path.join(os.tmpdir(),'krm-player-browser-'));
   const child=spawn(executable,['--headless=new','--remote-debugging-port=0','--remote-debugging-address=127.0.0.1',
-    '--user-data-dir='+profile,'--no-first-run','--no-default-browser-check','about:blank'],{windowsHide:true,stdio:'ignore'});
+    '--user-data-dir='+profile,'--no-first-run','--no-default-browser-check','about:blank'],{windowsHide:true,stdio:['ignore','ignore','pipe'],detached:process.platform!=='win32'});
   let cdp,port=null,spawnError,exitObserved=false,cleanupPromise;
   const exited=new Promise(resolve=>{child.once('exit',()=>{exitObserved=true;resolve(true);});
     child.once('error',e=>{spawnError=e;if(!child.pid)resolve(true);});});
   const hasExited=()=>exitObserved||child.exitCode!==null||child.signalCode!==null||Boolean(spawnError&&!child.pid);
   const cleanup=()=>cleanupPromise??=closeBrowser();
   async function closeBrowser(){
-    let treeClosed=true;
-    // Puppeteer/Playwright: request browser shutdown, wait for exit, then kill only our process tree.
+    const deadline=Date.now()+15000;
+    let treeClosed=true,cleanupError=null,killer;
+    const remaining=()=>Math.max(0,deadline-Date.now());
+    // Puppeteer: request shutdown, then keep the actual exit barrier through forced termination.
     if(!hasExited()&&cdp){void cdp.call('Browser.close').catch(()=>{});await within(exited,5000);}
     if(!hasExited()&&child.pid){
       if(process.platform==='win32'){
-        let killer;
         const killed=new Promise(resolve=>{
           try{killer=spawn('taskkill.exe',['/PID',String(child.pid),'/T','/F'],{windowsHide:true,stdio:'ignore'});
             killer.once('error',()=>resolve(false));killer.once('exit',code=>resolve(code===0));}
           catch{resolve(false);}
         }).then(ok=>{if(!ok&&!hasExited()){try{child.kill();}catch{}}});
-        // Like Puppeteer, taskkill failure falls back to Node kill; actual exit determines completion.
-        treeClosed=await within(Promise.all([killed,exited]).then(()=>true),5000);
-        if(killer?.exitCode===null&&killer.signalCode===null)killer.kill();
-      }else{child.kill('SIGKILL');treeClosed=await within(exited,5000);}
+        treeClosed=await within(Promise.all([killed,exited]).then(()=>true),remaining());
+      }else{
+        try{process.kill(-child.pid,'SIGKILL');}catch{try{child.kill('SIGKILL');}catch{}}
+        treeClosed=await within(exited,remaining());
+      }
     }
-    cdp?.close();const browser=hasExited()&&treeClosed;let listener=false;
-    try{if(port)await fetch('http://127.0.0.1:'+port+'/json/version',{signal:AbortSignal.timeout(500)});else listener=browser;}catch{listener=true;}
-    let profileRemoved=false,cleanupError=null;
-    // Chrome descendants can release Windows file handles after the parent exits.
-    for(let i=0;i<40;i++){try{fs.rmSync(profile,{recursive:true,force:true});profileRemoved=true;break;}
-      catch(e){cleanupError=e.code??e.message;await sleep(100);}}
+    cdp?.close();const browser=hasExited()&&treeClosed;let listener=false,profileRemoved=false;
+    if(!browser){
+      cleanupError='BROWSER_CLEANUP_TIMEOUT:exit';
+      if(killer?.exitCode===null&&killer.signalCode===null)killer.kill();
+      if(!hasExited()){try{child.kill('SIGKILL');}catch{}}
+    }else{
+      try{if(port)await within(fetch('http://127.0.0.1:'+port+'/json/version',{signal:AbortSignal.timeout(Math.max(1,Math.min(500,remaining())))}),remaining());else listener=true;}
+      catch{listener=true;}
+      try{
+        if(!remaining())throw Error('BROWSER_CLEANUP_TIMEOUT:profile');
+        const removed=await within(fs.promises.rm(profile,{recursive:true,force:true,maxRetries:10,retryDelay:100}).then(()=>true),remaining());
+        if(!removed)throw Error('BROWSER_CLEANUP_TIMEOUT:profile');
+        profileRemoved=true;
+      }catch(e){cleanupError=e.code??e.message;}
+    }
     return {browser,listener,profile_removed:profileRemoved,...(!profileRemoved?{retained_profile:profile,cleanup_error:cleanupError}:{})};
   }
   try{
-    for(let i=0;i<100;i++){if(spawnError)throw spawnError;need(!hasExited(),'CHROME_EXITED');
-      if(fs.existsSync(path.join(profile,'DevToolsActivePort'))){port=Number(fs.readFileSync(path.join(profile,'DevToolsActivePort'),'utf8').split('\n')[0]);break;}
-      await sleep(100);}
-    need(Number.isInteger(port)&&port>0,'CHROME_DEBUG_TIMEOUT');
+    port=await chromeDebugPort(child,profile);
+    if(spawnError)throw spawnError;need(!hasExited(),'CHROME_EXITED');
     const target=await fetch('http://127.0.0.1:'+port+'/json/new?about:blank',{method:'PUT',signal:AbortSignal.timeout(5000)}).then(r=>r.json());
     cdp=await connectCdp(target.webSocketDebuggerUrl,onEvent);return {cdp,cleanup};
   }catch(e){e.cleanup=await cleanup();throw e;}
@@ -205,6 +241,8 @@ export async function runPlayerBrowser(a){
   }
   for(const k of ['browser','listener','profile_removed'])cleanup[k]=cleanupRows.length>0&&cleanupRows.every(r=>r[k]===true);
   cleanup.retained_profiles=cleanupRows.filter(r=>r.retained_profile).map(r=>r.retained_profile);
+  const cleanupErrors=cleanupRows.filter(r=>r.cleanup_error).map(r=>r.cleanup_error);
+  if(cleanupErrors.length)cleanup.cleanup_errors=cleanupErrors;
   for(const file of fs.readdirSync(output).filter(f=>f.endsWith('.png')))shots.push({path:path.join(output,file),sha256:bytesHash(fs.readFileSync(path.join(output,file)))});
   const raw=rawEvidence(identity,views,account,scenarioRef),functional=put(output,'functional.json',raw.functional),browser=put(output,'browser.json',raw.browser);
   const measured=Object.values(views).length===2&&Object.values(views).every(v=>v.checks.length===9&&v.checks.every(c=>c.pass)&&
