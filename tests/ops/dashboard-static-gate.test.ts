@@ -51,6 +51,25 @@ for (const mode of ['missing', 'overlay-present', 'removed', 'directory', 'malfo
   expect(readFileSync(join(target, 'ops/ro-stack/dashboard/index.html'), 'utf8')).toContain('fixture');
 }, 60000);
 
+for (const mode of ['dashboard-only', 'archive-only']) it.runIf(process.platform === 'win32')(`deployment mapped publication/${mode}: checks the actual serveFile target`, () => {
+  const root = temp();
+  const target = join(root, 'target'), candidate = join(root, 'candidate'), runs = join(root, 'runs');
+  put(target, 'ops/ro-stack/dashboard.mjs', 'import "./dashboard/backend.mjs";');
+  put(target, 'ops/ro-stack/dashboard/index.html', '<!doctype html><title>fixture</title>');
+  put(candidate, 'ops/ro-stack/dashboard/index.html', '<!doctype html><title>candidate</title>');
+  put(candidate, 'ops/ro-stack/dashboard-static-files.mjs', 'const browserFiles = ["index.html", "rainbow-item-search.js"];\n');
+  // dashboard.mjs serves this URL from the frozen archive, not the same-named dashboard copy.
+  put(target, mode === 'dashboard-only' ? 'ops/ro-stack/dashboard/rainbow-item-search.js'
+    : 'archive/G8L-236-production-payload/ops/ro-stack/dashboard/rainbow-item-search.js', '/* fixture */');
+  const result = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', resolve('ops/ro-stack/deploy-211/deploy-211.ps1'),
+    '-DeployId', 'mapped', '-FixtureRoot', root, '-ProductionRoot', target, '-CandidateDir', candidate, '-RunRoot', runs, '-SourceCommit', 'a'.repeat(40)],
+  {encoding: 'utf8', timeout: 30000, windowsHide: true});
+  const plan = JSON.parse(readFileSync(join(runs, 'mapped/plan.json'), 'utf8'));
+  console.log(`MAPPED_PLAN ${mode} exit=${result.status} blockers=${JSON.stringify(plan.blockers)}`);
+  if (mode === 'archive-only') {expect(plan.blockers, result.stdout + result.stderr).toEqual([]); expect(result.status).toBe(0);}
+  else {expect(plan.blockers.join('\n')).toContain('STATIC_PUBLICATION_MISSING'); expect(result.status).toBe(2);}
+}, 60000);
+
 it('the CLI entered through a junction cannot silently succeed on missing files', () => {
   const root = temp(), scripts = join(root, 'scripts'), alias = join(root, 'alias'), empty = join(root, 'empty');
   mkdirSync(scripts); mkdirSync(empty);
