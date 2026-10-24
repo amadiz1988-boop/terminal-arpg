@@ -744,6 +744,8 @@
   },
   "serviceEntry": {
    "COMMAND_NOT_DELIVERED": "沒有送達，請再試一次",
+   "RECOVERY_NATIVE_COMMAND_PENDING": "先前指令仍在收尾，暫時無法復原角色，請先等候原結果",
+   "SERVICE_CANCEL_COMMAND_UPDATE_FAILED": "服務取消沒有完成，請稍後再試",
    "STORAGE_ADMISSION_REJECTED": "此道具目前無法存入倉庫，請確認道具限制與倉庫空間。",
    "SUPPLY_STAGE_SAVE_UNAVAILABLE": "補給流程狀態無法保存，請核對角色現況。",
    "SERVICE_ENTRY_COMBAT_RESTRICTED": "決鬥或 PK 狀態中無法進入服務。",
