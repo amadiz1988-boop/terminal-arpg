@@ -1,3 +1,12 @@
+## 2026-10-25 03:30:11 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #359 @ 09dea7806b044e4f998edabfb503b09a719de3c8
+
+W-HUNT-b S1：刪除無 caller 的 queuePageOpenHubReturn／queuePreservedHubReturn 與過時註解
+
+CI GREEN, batch baseline e2d1c889171908e8dd4f31db4117f14612a29a51, heads 09dea7806b044e4f998edabfb503b09a719de3c8, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-11efb042f62f4e648af9b2de7ef6caac, 1021s
+
+Tests approval: 中控 10/25 授權（dispatch -AllowTestEdits，S1 第 2 輪）：scripts/lib/w2-refused-codes.mjs 掃描名單只移除被刪函式 queuePreservedHubReturn 一個名字，其餘斷言零 diff；Kimi 窄審 g211-pr359-review PASS 0/0/0
+SkipCi: False
+
 ## 2026-10-25 03:17:29 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #117 MERGED -> fc48b842b1ee2965a9b43c83d9a882416f931893
 
 head 34ef788fc21ca2017853323665acff6b09500fd6, --match-head-commit
