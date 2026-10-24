@@ -284,8 +284,9 @@ for (const [id, action, payload, normalized] of cases) {
       return original(text);
     };
     const f = fixture(id, { maxEntries: 1 }, db), body = { ...payload, commandId: randomUUID() };
-    const pending = f.send(body); await inserting;
+    const pending = f.send(body);
     try {
+      await Promise.race([inserting, pending.then(reply => assert.equal(reply.status, 202, 'the first request must reach INSERT, not refuse early'))]);
       assert.equal((await f.send({ ...payload, commandId: randomUUID() })).status, 503);
       const replay = f.send(body);
       release();
