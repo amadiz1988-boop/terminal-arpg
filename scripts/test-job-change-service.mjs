@@ -128,6 +128,34 @@ await test('M1 film completion rechecks late fields; current invalid menus still
     const h=await opening({fields});assert.equal(h.ok,false);assert.equal(h.session.state,'ERROR');assert.equal(serviceGets(h.paths).length,0);
   }
 });
+await test('M2 original completed transaction restores on any map without reopening admission',async()=>{
+  for(const map of ['g8l_hub','prontera','payon']){
+    assert.equal(jobChangeCatalogCurrent(snapshot,{...live,map}),map==='g8l_hub');
+    for(const order of ['fields-first','receipt-first','dispose']){
+      const store=storage(),events=[];store.setItem('job-change-pending-9',JSON.stringify(scopedIntent));
+      const h=transaction({store,fields:{...live,rev:8,map},update:state=>events.push(state)});
+      if(order==='fields-first')h.delta({...readback,rev:8,map});
+      let settled=false;const run=h.session.confirm({charId:9,accountId:3},null);void run.then(()=>settled=true);
+      try {
+        await flush();
+        if(order!=='fields-first'){
+          assert.equal(settled,false);assert.equal(store.rows.size,1);assert.equal(events.includes('CONFIRMED'),false);
+          if(order==='dispose'){
+            h.session.detach();assert.equal(await run,false);const count=events.length;
+            h.delta({...readback,rev:8,map});await flush();assert.equal(events.length,count);assert.equal(store.rows.size,1);continue;
+          }
+          h.delta({...readback,rev:8,map});await flush();
+        }
+        assert.equal(settled,true,`${map} ${order}: completed original ID must converge without returning to Hub`);
+        assert.equal(await run,true);assert.equal(events.filter(s=>s==='CONFIRMED').length,1);assert.equal(store.rows.size,0);
+      }finally{h.session.detach();await run;}
+      assert.equal(h.paths.length,1);assert.equal(h.paths[0][0],`/api/ro/agents/9/ownership/commands/${id}`);assert.equal(h.paths[0][1],undefined);assert.equal(serviceGets(h.paths).length,0);
+    }
+    if(map!=='g8l_hub'){
+      const h=transaction({fields:{...live,map}});assert.equal(await h.session.confirm(snapshot,12),false);assert.equal(h.paths.length,0);
+    }
+  }
+});
 await test('intent carries only current job and chosen next job',()=>assert.deepEqual(jobChangePayload(intent),{currentJob:6,nextJob:12}));
 await test('browser thresholds/quest/raw NPC rejected',()=>{for(const key of ['requiredBaseLv','questId','npcName','skillPoint','material'])assert.throws(()=>jobChangePayload({...intent,[key]:1}));});
 await test('Chinese legal branches preserved from Native',()=>assert.equal(parseJobChangeOptions(entry.jobChange).options[1].displayNameZh,'流氓'));
@@ -213,7 +241,7 @@ await test('receipt and push safety table rejects every mismatched scope and uns
     assert.equal(jobChangeReadback({...command,...change},readback,scopedIntent),false,JSON.stringify(change));
   for(const change of [{commandId:otherId},{charId:10},{accountId:4},{currentJob:1},{requestedNextJob:17}])
     assert.equal(jobChangeReadback({...command,receipt:{...receipt,...change}},readback,scopedIntent),false,JSON.stringify(change));
-  for(const change of [{job:17},{lv:[41,1]},{lv:[40,2]},{lv:[40]},{lv:[40,1,1]},{skp:-1},{skp:1.2},{skp:undefined},{gone:true},{resident:false},{owner:'CLIENT'},{own:'CLIENT'},{map:'prontera'}])
+  for(const change of [{job:17},{lv:[41,1]},{lv:[40,2]},{lv:[40]},{lv:[40,1,1]},{skp:-1},{skp:1.2},{skp:undefined},{gone:true},{resident:false},{owner:'CLIENT'},{own:'CLIENT'}])
     assert.equal(jobChangeReadback(command,{...readback,...change},scopedIntent),false,JSON.stringify(change));
   for(const change of [{commandId:otherId},{charId:10},{accountId:4},{action:'service_job_change'},{status:'QUEUED'},{resultingRevision:8}])
     assert.equal(jobChangeSnapshot({command:{...entered,...change},intent:entryIntent,live}).consistent,false,JSON.stringify(change));
