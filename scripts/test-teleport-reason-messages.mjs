@@ -44,8 +44,14 @@ const TELEPORT_CONTEXT_REASONS = [
 ];
 // Codes the World Map notice already words itself (farmTargetRouteBlockerMessages in app.js).
 const appSource = readFileSync(join(root, 'ops/ro-stack/dashboard/app.js'), 'utf8');
-const appTableKeys = new Set([...appSource.slice(appSource.indexOf('const farmTargetRouteBlockerMessages = {'), appSource.indexOf('function farmTargetBlockedMessage('))
-  .matchAll(/^\s+([A-Za-z_]+):/gm)].map((m) => m[1]));
+// The table is now spread from reason-text scopes (`{...globalThis.ReasonText.scope('farmRoute')}`), so read those
+// scopes' keys from the same generated module instead of only literal `KEY:` lines.
+const appTableSource = appSource.slice(appSource.indexOf('const farmTargetRouteBlockerMessages = {'), appSource.indexOf('function farmTargetBlockedMessage('));
+const appTableKeys = new Set([
+  ...[...appTableSource.matchAll(/^\s+([A-Za-z_]+):/gm)].map((m) => m[1]),
+  ...[...appTableSource.matchAll(/ReasonText\.scope\('([A-Za-z]+)'\)/g)].flatMap((m) => Object.keys(ReasonText.scope(m[1]))),
+]);
+assert.ok(appTableKeys.size > 0, 'APP_ROUTE_TABLE_KEYS_EMPTY');
 
 // With a Native checkout, the pinned list must still cover every code Native registers.
 const argIndex = process.argv.indexOf('--native-root');
