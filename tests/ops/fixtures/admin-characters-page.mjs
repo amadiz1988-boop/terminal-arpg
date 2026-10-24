@@ -42,6 +42,7 @@ globalThis.document = {
     return elements.get(id);
   },
   querySelectorAll() { return []; },
+  querySelector() { return null; },
 };
 globalThis.window = new EventTarget();
 globalThis.location = { hash: '#characters' };
