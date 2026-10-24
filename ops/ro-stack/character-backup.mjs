@@ -15,7 +15,7 @@ const ACCOUNT = new Set(('storage acc_reg_num acc_reg_str global_acc_reg_num glo
 const INDIRECT = new Set(['pet', 'mail', 'mail_attachments', 'g8l_mail', 'g8l_mail_attachment', 'skill_homunculus', 'skillcooldown_homunculus', 'skillcooldown_mercenary']);
 // Explicit schema registration (rAthena main/upgrades + project reference/015 DDL).
 // Excluded: shared ownership, authentication, administration or append-only evidence; never restore.
-const EXCLUDED = new Set(('guild guild_member guild_expulsion guild_storage_log buyingstores buyingstore_items vendings vending_items party party_bookings character_meta_audit web_admin_quarantine_recovery_events web_voice_messages auction guild_storage vip_storage login user_configs merchant_configs char_configs charlog interlog feedinglog mvplog picklog zenylog persistent_agent_live_storage persistent_agent_gacha_week account_external_identity web_accounts web_account_activity web_account_flags web_account_roles web_admin_sessions web_automation web_oauth_state web_preferences web_rate_limit_locks web_registration_events web_sessions web_support_session_events web_support_session_action_events g8l_auction_listing g8l_auction_order g8l_auction_order_fill g8l_auction_item_hold g8l_ledger g8l_boundary_intent web_auction_player web_auction_watch web_auction_text_request').split(' '));
+const EXCLUDED = new Set(('guild guild_member guild_expulsion guild_storage_log buyingstores buyingstore_items vendings vending_items party party_bookings character_meta_audit web_admin_quarantine_recovery_events web_voice_messages auction guild_storage vip_storage login user_configs merchant_configs char_configs charlog interlog feedinglog mvplog picklog zenylog persistent_agent_live_storage persistent_agent_gacha_week account_external_identity web_accounts web_account_activity web_account_flags web_account_roles web_admin_sessions web_automation web_oauth_state web_preferences web_rate_limit_locks web_registration_events web_sessions web_support_session_events web_support_session_action_events web_account_reauth web_character_releases web_social_blocks web_social_voice web_voice_reports g8l_auction_listing g8l_auction_order g8l_auction_order_fill g8l_auction_item_hold g8l_ledger g8l_boundary_intent web_auction_player web_auction_watch web_auction_text_request').split(' '));
 // Global world/service definitions, not character state. No prefix/wildcard exemptions.
 const GLOBAL = new Set(('barter db_roulette clan clan_alliance guild_alliance guild_castle guild_position guild_skill guild_emblems mapreg market sales ipbanlist item_cash_db item_cash_db2 item_db item_db2 item_db_re item_db2_re mob_db mob_db2 mob_db_re mob_db2_re persistent_agent_rollout_policy persistent_agent_service_config persistent_agent_system_message').split(' '));
 const CHAR_COLUMNS = {
@@ -26,6 +26,9 @@ const CHAR_COLUMNS = {
   g8l_auction_order: ['buyer_char_id'], g8l_auction_order_fill: ['seller_char_id'],
   web_sessions: ['effective_char_id'], web_support_session_events: ['effective_char_id'],
   web_support_session_action_events: ['effective_char_id'],
+  web_character_releases: ['char_id', 'char_name', 'previous_char_num', 'released_char_num'],
+  web_social_blocks: ['blocked_char_id'], web_social_voice: ['char_id'],
+  web_voice_reports: ['reporter_char_id', 'sender_char_id'],
 };
 const EXCLUDED_CHAR = new Set(('guild guild_member guild_expulsion guild_storage_log buyingstores vendings merchant_configs char_configs character_meta_audit web_admin_quarantine_recovery_events web_voice_messages g8l_boundary_intent web_auction_player web_auction_watch web_auction_text_request').split(' '));
 const BOUNDARY = { auction: ['seller_id', 'buyer_id'], g8l_auction_listing: ['seller_char_id', 'buyer_char_id'],
@@ -52,28 +55,56 @@ function basePlan(catalog, charId, accountId, includeAccount) {
   return Object.fromEntries(catalog.tables.flatMap(t => direct(t) ? [[t.name, [{ char_id: [enc(charId)] }]]] :
     includeAccount && ACCOUNT.has(t.name) ? [[t.name, [{ account_id: [enc(accountId)] }]]] : []));
 }
-function checkCatalog(catalog, includeAccount = false) {
-  if (!catalog?.tables?.length || catalog.tables.length > 256) fail('SCHEMA_LIMIT');
+const classifications = { DIRECT, PA, AUDIT, ADMIN, ACCOUNT, INDIRECT, EXCLUDED, GLOBAL };
+function classifyCharacterTable(name) {
+  const t = { name };
+  if (!DIRECT.has(t.name) && !PA.has(t.name) && !AUDIT.has(t.name) && !ADMIN.has(t.name) && !ACCOUNT.has(t.name) && !INDIRECT.has(t.name) && !EXCLUDED.has(t.name) && !GLOBAL.has(t.name)) fail('UNKNOWN_SCOPE');
+  return Object.keys(classifications).find(key => classifications[key].has(name)) ?? 'UNKNOWN';
+}
+const engineRequired = (t, includeAccount) => direct(t) || INDIRECT.has(t.name) || Boolean(BOUNDARY[t.name]) || VALUE_TABLES.has(t.name) || (includeAccount && ACCOUNT.has(t.name));
+function checkCatalog(catalog, includeAccount = false, issues = null) {
+  let table;
+  const fail = code => {
+    if (!issues) throw new Error(code);
+    issues.push({ code, ...(table ? { table } : {}) });
+  };
+  if (!catalog?.tables?.length || catalog.tables.length > 256) return fail('SCHEMA_LIMIT');
+  for (const issue of catalog.metadataIssues ?? []) fail(issue.code);
   for (const required of ['char', 'inventory', 'cart_inventory'])
     if (!catalog.tables.some(t => t.name === required)) fail('SCHEMA_REQUIRED');
   for (const [child, parent] of [['mail_attachments', 'mail'], ['g8l_mail_attachment', 'g8l_mail'], ['skill_homunculus', 'homunculus'], ['skillcooldown_homunculus', 'homunculus'], ['skillcooldown_mercenary', 'mercenary']])
     if (catalog.tables.some(t => t.name === child) && !catalog.tables.some(t => t.name === parent)) fail('SCHEMA_REQUIRED');
   for (const t of catalog.tables) {
-    ident(t.name);
-    for (const c of t.columns) ident(c.name);
-    if (!DIRECT.has(t.name) && !PA.has(t.name) && !AUDIT.has(t.name) && !ADMIN.has(t.name) && !ACCOUNT.has(t.name) && !INDIRECT.has(t.name) && !EXCLUDED.has(t.name) && !GLOBAL.has(t.name)) fail('UNKNOWN_SCOPE');
+    table = t.name;
+    try { ident(t.name); for (const c of t.columns) ident(c.name); }
+    catch (error) { fail(error.message); }
+    try { classifyCharacterTable(t.name); } catch (error) { fail(error.message); }
     const declared = CHAR_COLUMNS[t.name] ?? (direct(t) || ADMIN.has(t.name) || t.name === 'pet' || EXCLUDED_CHAR.has(t.name) ? ['char_id'] : []);
     if (t.columns.some(c => /char/i.test(c.name) && !declared.includes(c.name))) fail('UNKNOWN_SCOPE');
     if (direct(t) && !has(t, 'char_id')) fail('UNKNOWN_SCOPE');
-    if (!(direct(t) || INDIRECT.has(t.name) || BOUNDARY[t.name] || VALUE_TABLES.has(t.name) || (includeAccount && ACCOUNT.has(t.name)))) continue;
+    if (!engineRequired(t, includeAccount)) continue;
     if (t.engine !== 'InnoDB') fail('TRANSACTIONAL_ENGINE_REQUIRED');
     if (t.columns.some(c => /GENERATED/i.test(c.extra))) fail('SCHEMA_GENERATED');
   }
+  table = undefined;
   if (catalog.triggers?.length) fail('TRIGGER_UNSUPPORTED');
   // No cascades into another character/schema. Keep FOREIGN_KEY_CHECKS enabled.
   for (const fk of catalog.foreign ?? [])
     if (fk.table !== 'mail_attachments' || fk.column !== 'id' || fk.parent !== 'mail' || fk.parentColumn !== 'id' || fk.parentDatabase !== fk.database)
       fail('SCHEMA_FOREIGN_KEY');
+}
+// Diagnostic and backup paths execute the same validator; only error collection differs.
+export function inspectCharacterCatalog(catalog, includeAccount = false) {
+  const issues = [];
+  checkCatalog(catalog, includeAccount, issues);
+  const tables = (catalog?.tables ?? []).map(t => {
+    let classification;
+    try { classification = classifyCharacterTable(t.name); } catch { classification = 'UNKNOWN'; }
+    return { name: t.name, classification, engine: t.engine, engineRequired: engineRequired(t, includeAccount) };
+  });
+  return { status: issues.length ? 'CATALOG_REJECTED' : 'CATALOG_OK', tables, issues,
+    unknownScope: [...new Set(issues.filter(i => i.code === 'UNKNOWN_SCOPE').map(i => i.table))],
+    engineMismatches: tables.filter(t => t.engineRequired && t.engine !== 'InnoDB').map(t => ({ table: t.name, engine: t.engine, required: 'InnoDB' })) };
 }
 function validateRows(catalog, data) {
   if (!data || typeof data !== 'object' || Array.isArray(data) || Buffer.byteLength(json(data)) > MAX_BYTES) fail('SCOPE_LIMIT');
@@ -158,8 +189,8 @@ async function durable(file, value) {
 }
 function input(options) {
   const { target, charId, accountId, action } = options;
-  if (!['backup', 'restore'].includes(action) || !Number.isSafeInteger(charId) || charId < 1 ||
-      !Number.isSafeInteger(accountId) || accountId < 1) fail('INPUT_IDENTITY');
+  if (!['backup', 'restore', 'check-catalog'].includes(action) || (action !== 'check-catalog' &&
+      (!Number.isSafeInteger(charId) || charId < 1 || !Number.isSafeInteger(accountId) || accountId < 1))) fail('INPUT_IDENTITY');
   if (options.includeAccount !== undefined && typeof options.includeAccount !== 'boolean') fail('INPUT_FLAGS');
   if (!target || !equal(Object.keys(target).sort(), ['database', 'host', 'port', 'user']) ||
       ['host', 'database', 'user'].some(key => typeof target[key] !== 'string') ||
@@ -170,6 +201,7 @@ export async function runCharacterBackup(options) {
   input(options);
   const { db, target, charId, accountId, file, action } = options;
   const includeAccount = options.includeAccount === true;
+  if (action === 'check-catalog') return inspectCharacterCatalog(await db.inspect({ diagnostic: true }), includeAccount);
   let saved;
   if (action === 'restore') {
     if (!/^[a-f0-9]{64}$/.test(options.expectedSha256 ?? '')) fail('HASH_REQUIRED');
@@ -267,7 +299,12 @@ function where(conditions) {
 export function mysqlAdapter(connection) {
   const query = async (sql, args = []) => (await connection.query(sql, args))[0];
   const adapter = {
-    async inspect() {
+    async inspect({ diagnostic = false } = {}) {
+      const metadataIssues = [];
+      const fail = code => {
+        if (!diagnostic) throw new Error(code);
+        metadataIssues.push({ code });
+      };
       const ts = await query('SELECT TABLE_NAME,ENGINE,TABLE_TYPE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() ORDER BY TABLE_NAME');
       if (ts.some(t => t[2] !== 'BASE TABLE')) fail('SCHEMA_VIEW');
       const cols = await query('SELECT TABLE_NAME,COLUMN_NAME,COLUMN_TYPE,EXTRA,COLUMN_DEFAULT,IS_NULLABLE,COLLATION_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() ORDER BY TABLE_NAME,ORDINAL_POSITION');
@@ -280,7 +317,7 @@ export function mysqlAdapter(connection) {
       const triggers = await query('SELECT TRIGGER_NAME FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA=DATABASE() ORDER BY TRIGGER_NAME');
       const foreign = (await query('SELECT TABLE_SCHEMA,TABLE_NAME,COLUMN_NAME,REFERENCED_TABLE_SCHEMA,REFERENCED_TABLE_NAME,REFERENCED_COLUMN_NAME FROM information_schema.KEY_COLUMN_USAGE WHERE REFERENCED_TABLE_NAME IS NOT NULL AND (TABLE_SCHEMA=DATABASE() OR REFERENCED_TABLE_SCHEMA=DATABASE()) ORDER BY TABLE_SCHEMA,TABLE_NAME,CONSTRAINT_NAME,ORDINAL_POSITION'))
         .map(r => ({ database: r[0], table: r[1], column: r[2], parentDatabase: r[3], parent: r[4], parentColumn: r[5] }));
-      return { tables, triggers, foreign };
+      return { tables, triggers, foreign, ...(diagnostic ? { metadataIssues } : {}) };
     },
     async transaction(fn) {
       await query('SET SESSION lock_wait_timeout=5');
@@ -355,14 +392,16 @@ export function mysqlAdapter(connection) {
   return adapter;
 }
 export function parseArgs(argv) {
-  const [action, ...args] = argv, flags = {};
-  const allowed = new Set(['host', 'port', 'database', 'user', 'char-id', 'account-id', 'file', 'preimage', 'expected-sha256', 'include-account']);
+  const [mode, ...args] = argv, flags = {};
+  const action = mode === '--check-catalog' ? 'check-catalog' : mode;
+  const allowed = new Set(['host', 'port', 'database', 'user', 'include-account',
+    ...(action === 'check-catalog' ? [] : ['char-id', 'account-id', 'file', 'preimage', 'expected-sha256'])]);
   for (const arg of args) {
     const match = arg === '-IncludeAccount' ? [arg, 'include-account', 'true'] : /^--([a-z-]+)=(.+)$/.exec(arg);
     if (!match || !allowed.has(match[1]) || Object.hasOwn(flags, match[1])) fail('INPUT_FLAGS');
     flags[match[1]] = match[2];
   }
-  if (!flags.file || (flags['include-account'] !== undefined && !['true', 'false'].includes(flags['include-account']))) fail('INPUT_FLAGS');
+  if ((action !== 'check-catalog' && !flags.file) || (flags['include-account'] !== undefined && !['true', 'false'].includes(flags['include-account']))) fail('INPUT_FLAGS');
   const options = { action, target: { host: flags.host, port: Number(flags.port), database: flags.database, user: flags.user },
     charId: Number(flags['char-id']), accountId: Number(flags['account-id']), file: flags.file,
     preimage: flags.preimage, expectedSha256: flags['expected-sha256'], includeAccount: flags['include-account'] === 'true' };
@@ -378,7 +417,11 @@ async function main() {
   const connection = await mysql.createConnection({ ...options.target, password, charset: 'utf8mb4', connectTimeout: 5000,
     rowsAsArray: true, dateStrings: true, supportBigNumbers: true, bigNumberStrings: true, multipleStatements: false, flags: ['-LOCAL_FILES'] });
   const deadline = setTimeout(() => connection.destroy(), 120000);
-  try { console.log(JSON.stringify(await runCharacterBackup({ ...options, db: mysqlAdapter(connection) }))); }
+  try {
+    const result = await runCharacterBackup({ ...options, db: mysqlAdapter(connection) });
+    console.log(JSON.stringify(result));
+    if (result.status === 'CATALOG_REJECTED') process.exitCode = 1;
+  }
   finally { clearTimeout(deadline); connection.destroy(); }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)

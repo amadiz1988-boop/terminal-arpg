@@ -63,11 +63,11 @@ $StoragePlan=Normalize-DeployPath $StoragePlan
 $BaseManifest=Normalize-DeployPath $BaseManifest
 $run=Join-Path $RunRoot $DeployId
 $run=Normalize-DeployPath $run
-$planPath=Join-Path $run 'plan.json'
-$backupRoot=Join-Path $ProductionRoot "deploy-backups\$DeployId"
-$opsRoot=Join-Path $ProductionRoot 'ops\ro-stack'
-$service=Join-Path $opsRoot 'dashboard-service.ps1'
-$envCheck=Join-Path $opsRoot 'check-dashboard-environment.ps1'
+$planPath=Normalize-DeployPath (Join-Path $run 'plan.json')
+$backupRoot=Normalize-DeployPath (Join-Path $ProductionRoot "deploy-backups\$DeployId")
+$opsRoot=Normalize-DeployPath (Join-Path $ProductionRoot 'ops\ro-stack')
+$service=Normalize-DeployPath (Join-Path $opsRoot 'dashboard-service.ps1')
+$envCheck=Normalize-DeployPath (Join-Path $opsRoot 'check-dashboard-environment.ps1')
 $taskName='GhostIslandRO-CanonicalDashboard'
 $allowedExt='.mjs','.js','.css','.html','.json','.gz','.svg','.png','.webp','.jpg','.woff2','.txt'
 $ps=(Get-Command powershell.exe).Source
@@ -92,19 +92,19 @@ function Get-Url([string]$rel){
 function Get-BackendLoaded{
   # Names of dashboard\ modules node loads at start: imported from ops\ro-stack\**\*.mjs outside dashboard\, then
   # transitively from those modules. Heuristic (string scan); -RestartDashboard overrides.
-  $dash=Join-Path $opsRoot 'dashboard'
+  $dash=Normalize-DeployPath (Join-Path $opsRoot 'dashboard')
   $loaded=New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
-  foreach($f in Get-ChildItem -LiteralPath $opsRoot -Recurse -Filter *.mjs -File|Where-Object{-not $_.FullName.StartsWith($dash+'\',[StringComparison]::OrdinalIgnoreCase) -and $_.FullName -notmatch '\\(tests|node_modules)\\'}){
+  foreach($f in Get-ChildItem -LiteralPath $opsRoot -Recurse -Filter *.mjs -File|Where-Object{-not (Test-DeployPathWithin $dash (Normalize-DeployPath $_.FullName)) -and $_.FullName -notmatch '\\(tests|node_modules)\\'}){
     foreach($m in [regex]::Matches([IO.File]::ReadAllText($f.FullName),'\./dashboard/([\w./-]+\.(?:mjs|js|json))')){[void]$loaded.Add($m.Groups[1].Value.Replace('/','\'))}
   }
   $queue=[Collections.Generic.Queue[string]]::new([string[]]@($loaded))
   while($queue.Count){
-    $p=Join-Path $dash $queue.Dequeue()
+    $p=Normalize-DeployPath (Join-Path $dash $queue.Dequeue())
     if(-not (Test-Path -LiteralPath $p -PathType Leaf) -or $p -notlike '*.mjs'){continue}
     $base=Split-Path -Parent $p
     foreach($m in [regex]::Matches([IO.File]::ReadAllText($p),'[''"](\.{1,2}/[\w./-]+\.(?:mjs|js|json))[''"]')){
       $full=(Normalize-DeployPath (Join-Path $base $m.Groups[1].Value))
-      if($full.StartsWith($dash+'\',[StringComparison]::OrdinalIgnoreCase)){$r=$full.Substring($dash.Length+1);if($loaded.Add($r)){$queue.Enqueue($r)}}
+      $r=Get-DeployRelativePath $dash $full;if($r -and $loaded.Add($r)){$queue.Enqueue($r)}
     }
   }
   return $loaded
@@ -117,7 +117,7 @@ function Get-Plan{
   $prodFull=(Normalize-DeployPath $ProductionRoot)
   $cand=if(Test-Path -LiteralPath $CandidateDir -PathType Container){Normalize-DeployPath $CandidateDir}else{$null}
   if(-not $cand){$blockers+='CANDIDATE_DIR_MISSING'}
-  elseif($cand.StartsWith($prodFull,[StringComparison]::OrdinalIgnoreCase)){$blockers+='CANDIDATE_MUST_NOT_LIVE_UNDER_PROD'}
+  elseif(Test-DeployPathWithin $prodFull $cand -AllowSame){$blockers+='CANDIDATE_MUST_NOT_LIVE_UNDER_PROD'}
   if(-not $SourceCommit){$blockers+='NO_SOURCE_COMMIT(-SourceCommit <full 40-hex commit> is required; record.json must name the source)'}
   $base=$null
   if($BaseManifest){try{$base=Get-Content -LiteralPath $BaseManifest -Raw|ConvertFrom-Json}catch{$blockers+='BASE_MANIFEST_UNREADABLE'}}
@@ -130,16 +130,16 @@ function Get-Plan{
   $entries=@()
   if($cand){foreach($f in Get-ChildItem -LiteralPath $cand -Recurse -File){
     $src=Normalize-DeployPath $f.FullName
-    $rel=$src.Substring($cand.Length+1)
+    $rel=Get-DeployRelativePath $cand $src
     $full=Normalize-DeployPath (Join-Path $ProductionRoot $rel)
-    if($full.StartsWith($prodFull+'\',[StringComparison]::OrdinalIgnoreCase)){$rel=$full.Substring($prodFull.Length+1)}
-    $entries+=[ordered]@{rel=$rel;src=$src;action='put'}
+    if(Test-DeployPathWithin $prodFull $full){$rel=Get-DeployRelativePath $prodFull $full}
+    $entries+=[ordered]@{rel=$rel;target=$full;src=$src;action='put'}
   }}
   foreach($r in $RemovePaths){
     $rel=$r.Replace('/','\').TrimStart('\')
     $full=(Normalize-DeployPath (Join-Path $ProductionRoot $rel))
-    if($full.StartsWith($prodFull+'\',[StringComparison]::OrdinalIgnoreCase)){$rel=$full.Substring($prodFull.Length+1)}
-    $entries+=[ordered]@{rel=$rel;src=$null;action='delete'}
+    if(Test-DeployPathWithin $prodFull $full){$rel=Get-DeployRelativePath $prodFull $full}
+    $entries+=[ordered]@{rel=$rel;target=$full;src=$null;action='delete'}
   }
   if(-not $entries.Count){$blockers+='EMPTY_ITEM(no files)'}
   # Read-only sealing check: resolve PROD + this sparse candidate, never generate on PROD.
@@ -162,11 +162,11 @@ function Get-Plan{
   $restart=[bool]($RestartDashboard -or $dependencies.changed)
   foreach($e in $entries){
     $rel=$e.rel
-    $target=(Normalize-DeployPath (Join-Path $ProductionRoot $rel))
-    $ok=$target.StartsWith($prodFull+'\',[StringComparison]::OrdinalIgnoreCase)
+    $target=$e.target
+    $ok=Test-DeployPathWithin $prodFull $target
     $scope=if($rel -in @('package.json','package-lock.json')){'dependency_manifest'}elseif($rel -like 'ops\ro-stack\dashboard\*'){'static_or_module'}elseif($rel -like 'public\*'){'static'}elseif($rel -like 'ops\ro-stack\*'){'backend'}else{'out_of_scope'}
     if(-not $ok -or $scope -eq 'out_of_scope'){$blockers+="OUT_OF_ITEM_SCOPE($rel) - only ops\ro-stack\** (dashboard backend/static) and public\** belong to #211";continue}
-    if($rel -match '\\(\.local|deploy-backups|node_modules)\\'){$blockers+="FORBIDDEN_PATH($rel)";continue}
+    if($rel -match '(^|\\)(\.local|deploy-backups|node_modules)(\\|$)'){$blockers+="FORBIDDEN_PATH($rel)";continue}
     if($e.action -eq 'put' -and [IO.Path]::GetExtension($rel).ToLower() -notin $allowedExt){$blockers+="FILE_TYPE_NOT_IN_211_SCOPE($rel) - .ps1/.psd1/.exe/... are separate items"}
     $loadedHere=$scope -eq 'backend' -or ($scope -eq 'static_or_module' -and $loaded.Contains($rel.Substring('ops\ro-stack\dashboard\'.Length)))
     if($loadedHere){$restart=$true}
@@ -182,7 +182,7 @@ function Get-Plan{
       $want=$base.PSObject.Properties[$rel.Replace('\','/')];if(-not $want){$want=$base.PSObject.Properties[$rel]}
       if(-not $want){$blockers+="NOT_IN_BASE_MANIFEST($rel)"}elseif(([string]$want.Value).ToUpper() -ne $prodSha){$blockers+="PROD_DRIFTED_SINCE_PATCH_BASE($rel prod=$prodSha base=$($want.Value))"}
     }
-    $files+=[ordered]@{rel=$rel;target=$target;action=$act;prod_sha256=$prodSha;candidate=$e.src;candidate_sha256=$newSha;url=Get-Url $rel;loaded_by_node_at_start=$loadedHere;backup=if($prodSha -ne 'ABSENT'){Join-Path $backupRoot "prev\$rel"}else{'ABSENT'}}
+    $files+=[ordered]@{rel=$rel;target=$target;action=$act;prod_sha256=$prodSha;candidate=$e.src;candidate_sha256=$newSha;url=Get-Url $rel;loaded_by_node_at_start=$loadedHere;backup=if($prodSha -ne 'ABSENT'){Normalize-DeployPath (Join-Path $backupRoot "prev\$rel")}else{'ABSENT'}}
   }
   if(Test-Path -LiteralPath $backupRoot){$blockers+='BACKUP_DIR_ALREADY_EXISTS(pick a new DeployId)'}
   if($restart -and -not $FixtureRoot){
@@ -293,7 +293,7 @@ function Restore-Files($list,[string]$why){
     try{
       if($f.prod_sha256 -eq 'ABSENT'){if(Test-Path -LiteralPath $f.target){Remove-Item -LiteralPath $f.target -Force};$out+="$($f.rel)=removed"}
       else{
-        $tmp="$($f.target).g211restore.tmp";Copy-Item -LiteralPath $f.backup -Destination $tmp -Force
+        $tmp=Normalize-DeployPath "$($f.target).g211restore.tmp";Copy-Item -LiteralPath $f.backup -Destination $tmp -Force
         if((Sha $tmp) -ne $f.prod_sha256){Remove-Item -LiteralPath $tmp -Force;throw 'BACKUP_HASH_MISMATCH'}
         Move-Item -LiteralPath $tmp -Destination $f.target -Force;$out+="$($f.rel)=restored"
       }
@@ -351,7 +351,7 @@ try{
       $touched+=$f
       if($f.action -eq 'delete'){Remove-Item -LiteralPath $f.target -Force;continue}
       New-Item -ItemType Directory -Force -Path (Split-Path -Parent $f.target)|Out-Null
-      $tmp="$($f.target).g211deploy.tmp";Copy-Item -LiteralPath $f.candidate -Destination $tmp -Force
+      $tmp=Normalize-DeployPath "$($f.target).g211deploy.tmp";Copy-Item -LiteralPath $f.candidate -Destination $tmp -Force
       if((Sha $tmp) -ne $f.candidate_sha256){Remove-Item -LiteralPath $tmp -Force;throw "CANDIDATE_HASH_MISMATCH($($f.rel))"}
       Move-Item -LiteralPath $tmp -Destination $f.target -Force
       if((Sha $f.target) -ne $f.candidate_sha256){throw "SWAP_HASH_MISMATCH($($f.rel))"}
