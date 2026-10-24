@@ -9628,8 +9628,8 @@ async function serveFile(pathname, response, request) {
     // Theme films are streamed in byte ranges; iOS Safari requires 206 for video.
     if (extname(target).toLowerCase() === '.mp4') return await serveMediaRange(target, response, request);
     const content = await readFile(target);
-    if (serveServiceEntryMedia(pathname, content, response, request, securityHeaders)) return true;
     const cachePathname = underWebRoot ? underWebRoot.replaceAll('\\', '/') : pathname;
+    if (serveServiceEntryMedia(cachePathname, content, response, request, securityHeaders)) return true;
     return serveStaticContent(cachePathname, target, content, response, request, mime, securityHeaders);
   } catch {
     return await serveRuntimeMapField(pathname, response);
