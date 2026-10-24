@@ -1,3 +1,9 @@
+## 2026-10-25 03:17:29 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #117 MERGED -> fc48b842b1ee2965a9b43c83d9a882416f931893
+
+head 34ef788fc21ca2017853323665acff6b09500fd6, --match-head-commit
+
+CI GREEN, batch baseline f527cc19e92f3d65a0d8b0dc6da1513d14f38128, heads 34ef788fc21ca2017853323665acff6b09500fd6, logs E:\codex-task-data\g211-merge-gate\runs\logs\native-batch-27592b87eee44f8db5eafce369a102bc, 3619s
+
 ## 2026-10-25 03:16:13 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #117 @ 34ef788fc21ca2017853323665acff6b09500fd6
 
 Native tools 既有紅兩項：reader 清單登記 3 個 reader、generators 探針前提修正
