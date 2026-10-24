@@ -61,8 +61,8 @@ export function jobChangeSnapshot({command, intent, live}) {
   const verdict = serviceEntryLiveVerdict(command, intent, live);
   if (verdict !== 'READY') return fail(verdict);
   if (live.map !== JOB_CHANGE_MAP || !jobChangeCatalogCurrent(catalog, live)) {
-    // Older fields cannot invalidate this receipt's menu; keep the original join until they arrive.
-    if (!int(live.rev) || live.rev < entry.resultingRevision) return fail('WAIT');
+    // Only a later revision can invalidate this receipt's menu; same-revision fields may still be arriving.
+    if (!int(live.rev) || live.rev <= entry.resultingRevision) return fail('WAIT');
     return fail('JOB_CHANGE_OPTIONS_STALE');
   }
   return {...catalog, charId, accountId, revision: entry.resultingRevision, entryCommandId: entry.commandId,
