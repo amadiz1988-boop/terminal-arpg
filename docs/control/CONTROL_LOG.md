@@ -1,3 +1,12 @@
+## 2026-10-24 20:30:41 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #354 @ b23537e10146c86ad1a54db5204391e08e788770
+
+1024d 小修：deploy-211 served 檢查擴充管理頁通道；dashboard（含 admin）開 no-undef lint，例外為精確 rule＋檔案
+
+CI GREEN, batch baseline 129972d0631739c78c80a555191b9e1bd4381ddd, heads b23537e10146c86ad1a54db5204391e08e788770, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-4b59c7bb3d2a44498eb01def828afe37, 1154s
+
+Tests approval: 中控 10/24 授權：test-dashboard-served-channels.mjs 為新增；test-w2-f-notify-runner.mjs 只加 1 行登記新測試（入口清單）；Kimi 窄審 g211-pr354-review 第 2 輪 PASS（head b23537e1）
+SkipCi: False
+
 ## 2026-10-24 16:31:12 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #114 MERGED -> aec6c5b4ed477584e32387ce932b70bd335a7016
 
 head 0f05ec3d488f6f8e6e170dbf3330347b0f3f54a1, --match-head-commit
