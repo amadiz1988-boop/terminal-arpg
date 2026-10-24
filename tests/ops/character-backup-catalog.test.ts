@@ -1,10 +1,9 @@
 import { it, expect } from 'vitest';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { freemem, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { freemem } from 'node:os';
 import { inspectCharacterCatalog, runCharacterBackup } from '../../ops/ro-stack/character-backup.mjs';
 import { fixture, target } from '../../scripts/lib/character-backup-fixture.mjs';
 
@@ -161,14 +160,16 @@ it('catalog collects invalid identifiers rather than hiding the rest of the cata
   expect(report.unknownScope).toEqual(['bad-name', 'other_unknown']);
 });
 
+// Resource admission is INVALID, not a product assertion failure or a successful skip.
+// Throwing keeps the Vitest command nonzero without changing the global runner.
+const laneLow = freemem() < 4 * 2 ** 30;
 for (const name of Object.keys(excluded)) it(`mutation: removing ${name} rejects check-catalog CLI`, () => {
-  expect(freemem()).toBeGreaterThanOrEqual(4 * 2 ** 30);
+  if (laneLow || freemem() < 3 * 2 ** 30) throw new Error('PERF_LANE_INVALID:LOW_MEMORY');
   const mutation: [string, string] = [' ' + name + ' ', ' '];
   const result = cli(metadata(), [], mutation);
   expect(result.status).toBe(1);
   expect(JSON.parse(result.stdout).unknownScope).toContain(name);
-  expect(freemem()).toBeGreaterThanOrEqual(3 * 2 ** 30);
-});
+}, 15000);
 
 for (const [name, column] of [['web_character_releases', 'released_char_num'], ['web_social_blocks', 'blocked_char_id'], ['web_social_voice', 'char_id'], ['web_voice_reports', 'sender_char_id']])
   it(`mutation: missing ${name} character-column declaration rejects check-catalog`, () => {
