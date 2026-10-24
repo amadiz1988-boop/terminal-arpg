@@ -215,8 +215,23 @@ it('the per-page sent record keeps 256 IDs, drops the oldest with a lost mark', 
   cleanup.push(() => {p.c.console.warn = warn;});
   const ids = Array.from({length: 257}, (_, index) => id.slice(0, -4) + index.toString(16).padStart(4, '0'));
   for (const commandId of ids) await journal.delivery(owner, commandId, (mark: {started: () => void}) => {mark.started();});
-  expect(warned).toEqual([['COMMAND_RECOVERY_DROPPED', {lost: 1}]]);
+  expect(warned).toEqual([['COMMAND_RECOVERY_SENT_DROPPED', {lost: 1}]]);
   expect(await journal.recover(owner, ids[0], {})).toBe(false);
   expect(await journal.recover(owner, ids[1], {})).toBe(null);
   expect(await journal.recover(owner, ids[256], {})).toBe(null);
+});
+
+it('the per-page record forgets an outcome this page saw before any ID it sent and still waits on', async () => {
+  const h = harness(), p = h.page(), journal = p.journal(), warned: unknown[] = [];
+  const warn = p.c.console.warn; p.c.console.warn = (...args: unknown[]) => {warned.push(args);};
+  cleanup.push(() => {p.c.console.warn = warn;});
+  const ids = Array.from({length: 257}, (_, index) => id.slice(0, -4) + index.toString(16).padStart(4, '0'));
+  await journal.delivery(owner, ids[0], (mark: {started: () => void}) => {mark.started();}); // still waiting on its outcome
+  for (const commandId of ids.slice(1)) {
+    await journal.delivery(owner, commandId, (mark: {started: () => void}) => {mark.started();});
+    await journal.complete(owner, {commandId, ...owner, status: 'CONFIRMED'});
+  }
+  expect(warned).toEqual([]);
+  expect(await journal.recover(owner, ids[0], {})).toBe(null);
+  expect(await journal.recover(owner, ids[256], {durable: true})).toBe(false);
 });

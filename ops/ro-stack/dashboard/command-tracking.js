@@ -16,13 +16,18 @@
   // Delivery identities, not gameplay results. No TTL eviction; a claimed ID may leave after a later reconnect 404.
   function createRecoveryJournal({storage, locks, viewer = `${Date.now()}:${Math.random()}`} = {}) {
     // Local continuations only; durable identities remain in the bounded journal. `known` outlives a chain, because another
-    // page may clear the shared row: 'sent' = this page started a POST of the ID; 'closed' = this page itself saw its outcome
-    // (a terminal or an admission refusal). Bounded; the oldest is dropped with a lost mark.
+    // page may clear the shared row: 'sent' = this page started a POST of the ID; 'closed' = such an ID whose outcome this page
+    // then saw itself (a terminal or an admission refusal). At most 256: a 'closed' entry goes first (forgetting it costs one
+    // redundant read, nothing is lost); dropping a 'sent' one leaves a lost mark.
     const deliveries = new Map(), known = new Map();
     const deliveryKey = (owner, id) => `g211-command-delivery:${owner.accountId}:${owner.charId}:${id}`;
     const remember = (key, state) => {
+      if (state === 'closed' && !known.has(key)) return; // other pages' terminals are not this page's sends
       known.delete(key); known.set(key, state);
-      if (known.size > 256) {known.delete(known.keys().next().value); root.console?.warn('COMMAND_RECOVERY_DROPPED', {lost: 1});}
+      if (known.size <= 256) return;
+      const closed = [...known].find(([, value]) => value === 'closed')?.[0];
+      if (closed !== undefined) {known.delete(closed); return;}
+      known.delete(known.keys().next().value); root.console?.warn('COMMAND_RECOVERY_SENT_DROPPED', {lost: 1});
     };
     const continuation = key => {
       let begun, finish;
@@ -99,12 +104,13 @@
       // The one C8 decision (CMD_RESULT_CONTRACT C8; 連線鐵律 8, 11): a re-entry reads every pending ID once. It skips only on
       // proof that this event lost nothing of the ID: this page's own chain created the identity and has not sent; this page
       // itself saw the outcome; or the ID has no durable identity (options.durable: it was in this event's journal snapshot),
-      // no POST from this page and no server row (options.evidence) - an observer ahead of the lazy module. A missing row or
-      // a busy lease is not that proof. false: skip, or deferred to the live local POST (options.defer); null: read once,
-      // no exhaust/abandon; true: read, and this event may exhaust (options.exhaust) and abandon the row under the free lease.
+      // no POST from this page and no row of it in this page's bus (options.evidence) - an observer ahead of the lazy module.
+      // A missing row or a busy lease is not that proof. false: skip, or deferred to the live local POST (options.defer);
+      // null: read once, no exhaust/abandon; true: read, and this event may exhaust (options.exhaust) and abandon the row
+      // under the free lease.
       async recover(owner, id, options = {}) {
         if (!recoveryId(id)) return true; // Legacy observer-only IDs cannot own a durable delivery lease.
-        const key = deliveryKey(owner, id), sentHere = () => known.get(key) === 'sent' || options.evidence === true;
+        const key = deliveryKey(owner, id), sendKnown = () => known.get(key) === 'sent' || options.evidence === true;
         const settle = async promise => {
           const active = scope(options.signal);
           try {
@@ -121,11 +127,11 @@
             await settle(local.finished); return undefined;
           }
           // Sampled now, before this chain's own POST can start: only an earlier send of the same ID counts.
-          const earlier = sentHere(), origin = await settle(local.origin); // begin answers inside its bounded journal wait
+          const earlier = sendKnown(), origin = await settle(local.origin); // begin answers inside its bounded journal wait
           if (origin === true) return earlier ? null : false;
           return origin === false ? null : undefined; // a duplicate of an existing identity, which another attempt may have sent
         };
-        const unjournaled = () => known.get(key) !== 'closed' && (options.durable === true || sentHere()) ? null : false;
+        const unjournaled = () => known.get(key) !== 'closed' && (options.durable === true || sendKnown()) ? null : false;
         const local = deliveries.get(key), early = local && await fromLocal(local);
         if (local && early !== undefined) return early;
         const found = await delivery(owner, id, () => run(owner, rows => {
