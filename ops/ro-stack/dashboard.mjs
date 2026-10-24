@@ -71,7 +71,7 @@ import { createAdminTestFixtureContext, createCrSupplyConfigTestRoute } from './
 import { createAdminRescueRoute } from './dashboard/admin-rescue.mjs';
 import { createExternalIdentityStore, hasPasswordCredential, IdentityError } from './account-external-identity.mjs';
 import { AUCTION_ACTIONS, auctionCommandRequest, parseAuctionReceipt } from './dashboard/auction-contract.mjs';
-import { createAuctionService, readAuctionCharacter } from './auction-service.mjs';
+import { createAuctionService, readAuctionCharacter, readAuctionEntry } from './auction-service.mjs';
 import { serveAuctionMedia } from './auction-media.mjs';
 import {
   createDiscordAccountAuth,
@@ -10644,6 +10644,10 @@ async function handleDashboardRequest(request, response) {
       return json(response, 200, await playerWorldMapAvailability(account), {
         'cache-control': 'private, no-store',
       });
+    }
+    if (url.pathname === '/api/auction' && request.method === 'GET') {
+      try { return json(response, 200, await readAuctionEntry(sql, account), { 'cache-control': 'private, no-store' }); }
+      catch (error) { throw new HttpError(error.status || error.statusCode || 503, error.status || error.statusCode ? error.message : 'AUCTION_UNAVAILABLE'); }
     }
     if (url.pathname.startsWith('/api/auction/')) {
       try {

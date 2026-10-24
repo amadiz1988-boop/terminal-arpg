@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "ops/ro-stack/dashboard.mjs",
-      "sha256": "bd8b43a3c42bf04a5bf217e4a6eea5e9d7fd3f558c5212bf1b7f8d599ed4e2fd",
+      "sha256": "4928fa6bbf95ce036cb1540764b2d7dfd836b2bf0d31472ca6508320783ecf64",
       "entries": [
         {
           "site": "ops/ro-stack/dashboard.mjs::awaitLiveRevision::call:awaitLiveRevisionOnRelay",
@@ -275,35 +275,35 @@
           "site": "ops/ro-stack/dashboard.mjs::handleDashboardRequest>dispatch>route[/api/config]::call:savePlayerConfig",
           "at": "(account,awaitrequestBody(request,262144)) @if(url.pathname==='/api/con)>try",
           "targetKind": "savePlayerConfig",
-          "line": 10672,
+          "line": 10676,
           "column": 42
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::handleDashboardRequest>dispatch>route[/api/characters/release]::call:releaseCharacter",
           "at": "(account,body.password) @if(url.pathname==='/api/cha)",
           "targetKind": "releaseCharacter",
-          "line": 10954,
+          "line": 10958,
           "column": 30
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::handleDashboardRequest>dispatch>route[/api/character-reset]::call:queueCharacterReset",
           "at": "(account,type,commandId) @if(url.pathname==='/api/cha)",
           "targetKind": "queueCharacterReset",
-          "line": 12031,
+          "line": 12035,
           "column": 28
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::handleDashboardRequest>dispatch>route[/api/item-action]::call:queueItemAction",
           "at": "(account,body) @if(url.pathname==='/api/ite)",
           "targetKind": "queueItemAction",
-          "line": 12051,
+          "line": 12055,
           "column": 40
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::handleDashboardRequest>dispatch>route[/api/automation]::call:queueCanaryAutomation",
           "at": "(account,controllerStatus,body) @if(url.pathname==='/api/aut)>if(controllerStatus.availab)",
           "targetKind": "queueCanaryAutomation",
-          "line": 12081,
+          "line": 12085,
           "column": 17
         }
       ]
