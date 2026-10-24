@@ -1,3 +1,9 @@
+## 2026-10-24 08:22:58 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #327 MERGED -> a65f5e38e6e7f2b44827fbbc74525189b3ca8859
+
+head 7de53996efb864bcb6abb1f3d364095b1e6be336, --match-head-commit
+
+CI GREEN, batch baseline 95e7a28d3c677c4d5859b26b4c2f7127fb701ea0, heads 7de53996efb864bcb6abb1f3d364095b1e6be336, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-4bf10a1b80e1400fae16aaa27750412b, 1545s
+
 ## 2026-10-24 08:21:39 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #327 @ 7de53996efb864bcb6abb1f3d364095b1e6be336
 
 孤兒測試 P2 最後一支：登記與歸屬併入 main，三層零漏零重複
