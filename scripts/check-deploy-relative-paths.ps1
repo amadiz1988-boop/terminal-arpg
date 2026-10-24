@@ -6,17 +6,28 @@ function Unwrap-DeployExpression($Node){
   while($Node -is [Management.Automation.Language.ParenExpressionAst]){$Node=$Node.Pipeline.GetPureExpression()}
   return $Node
 }
-$findings=@(foreach($file in Get-ChildItem -LiteralPath $Root -Recurse -File -Filter *.ps1|Where-Object{$_.Name -like 'deploy-211*' -or $_.Name -like 'rollback-211*'}){
+function Test-DeployLengthPlusOnePair($Length,$One){
+  $lengthNode=Unwrap-DeployExpression $Length
+  $oneNode=Unwrap-DeployExpression $One
+  return $lengthNode -is [Management.Automation.Language.MemberExpressionAst] -and $lengthNode.Member.Value -eq 'Length' -and $oneNode -is [Management.Automation.Language.ConstantExpressionAst] -and $oneNode.Value -eq 1
+}
+function Test-DeployLengthPlusOne($Node){
+  $arg=Unwrap-DeployExpression $Node
+  if($arg -isnot [Management.Automation.Language.BinaryExpressionAst] -or $arg.Operator -ne 'Plus'){return $false}
+  return (Test-DeployLengthPlusOnePair $arg.Left $arg.Right) -or (Test-DeployLengthPlusOnePair $arg.Right $arg.Left)
+}
+$findings=@(foreach($file in Get-ChildItem -LiteralPath $Root -Recurse -File -Filter *.ps1){
   $tokens=$null;$errors=$null
   $ast=[Management.Automation.Language.Parser]::ParseFile($file.FullName,[ref]$tokens,[ref]$errors)
   if($errors.Count){throw ($errors -join '; ')}
   foreach($call in $ast.FindAll({param($n) $n -is [Management.Automation.Language.InvokeMemberExpressionAst]},$true)){
-    if($call.Member.Value -ne 'Substring' -or $call.Arguments.Count -ne 1){continue}
-    $arg=Unwrap-DeployExpression $call.Arguments[0]
-    if($arg -isnot [Management.Automation.Language.BinaryExpressionAst] -or $arg.Operator -ne 'Plus'){continue}
-    $left=Unwrap-DeployExpression $arg.Left
-    $right=Unwrap-DeployExpression $arg.Right
-    if($left -is [Management.Automation.Language.MemberExpressionAst] -and $left.Member.Value -eq 'Length' -and $right -is [Management.Automation.Language.ConstantExpressionAst] -and $right.Value -eq 1){
+    $arg=$null
+    if($call.Member.Value -eq 'Substring' -and $call.Arguments.Count -in 1,2){$arg=$call.Arguments[0]}
+    elseif($call.Member.Value -eq 'Remove' -and $call.Arguments.Count -eq 2){
+      $start=Unwrap-DeployExpression $call.Arguments[0]
+      if($start -is [Management.Automation.Language.ConstantExpressionAst] -and $start.Value -eq 0){$arg=$call.Arguments[1]}
+    }
+    if(Test-DeployLengthPlusOne $arg){
       [ordered]@{code='RAW_RELATIVE_PATH_LENGTH';file=$file.FullName;line=$call.Extent.StartLineNumber}
     }
   }

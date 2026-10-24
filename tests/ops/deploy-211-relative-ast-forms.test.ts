@@ -13,7 +13,7 @@ describe.runIf(process.platform === 'win32')('deploy relative-path equivalent AS
     const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'g211-ast-forms-'))); roots.push(root);
     const file = path.join(root, name);
     fs.writeFileSync(file, source);
-    const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.resolve('scripts/check-deploy-relative-paths.ps1'), '-Root', root], { encoding: 'utf8', timeout: 20000, windowsHide: true });
+    const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.resolve(process.env.G211_RELATIVE_AST_CHECKER || 'scripts/check-deploy-relative-paths.ps1'), '-Root', root], { encoding: 'utf8', timeout: 20000, windowsHide: true });
     expect(r.error).toBeUndefined();
     return { ...r, file, findings: JSON.parse(r.stdout.replace(/^﻿/, '')).findings };
   }

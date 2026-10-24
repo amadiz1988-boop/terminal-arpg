@@ -62,9 +62,9 @@ G8L-211；2026-10-24 r2 裁定：結尾點／空白接受，先正規化，再�
 
 | 輸入／狀態 | 守門 | 預期與動作值 |
 |---|---|---|
-| ProductionRoot=`E:\`，`Xpublic\f` | item scope | OUT_OF_ITEM_SCOPE，不能產生對 `E:\Xpublic\f` 的動作 |
-| ProductionRoot=`E:\`，`public\f` | item scope | 接受 scope，rel=`public\f`、target=`E:\public\f`；fixture 沒建此檔，另有 DELETE_TARGET_ABSENT，不冒充可執行 |
-| ProductionRoot=`E:\`，候選 `public\ro\path.txt` | put scope／相對路徑 | 接受 add，target=`E:\public\ro\path.txt`；只讀 planner，不往磁碟根寫入 |
+| ProductionRoot=測試 scratch 所在磁碟根，`Xpublic\<唯一名稱>\f` | item scope | OUT_OF_ITEM_SCOPE，不能產生根外 scope 的動作 |
+| 同上，`public\<唯一名稱>\f` | item scope | 接受 scope，rel 保留完整 public 元件、target=磁碟根＋rel；fixture 沒建此檔，另有 DELETE_TARGET_ABSENT，不冒充可執行 |
+| 同上，候選 `public\ro\path.txt` | put scope／相對路徑 | 接受 add，target=磁碟根＋`public\ro\path.txt`；只讀 planner，不往磁碟根寫入 |
 | 同磁碟根／同一般根本身 | 共用相對路徑 | `$null`；containment 預設 false，AllowSame 才 true |
 | 一般根大小寫／同名前綴兄弟 | 共用相對路徑 | 大小寫接受、兄弟回 `$null` |
 | `public\..\secret.txt` | item scope | OUT_OF_ITEM_SCOPE，無 delete，保留檔案 |
@@ -72,15 +72,15 @@ G8L-211；2026-10-24 r2 裁定：結尾點／空白接受，先正規化，再�
 | 中段 `node_modules.`／`node_modules `／`ops\ro-stack\node_modules.` | forbidden | 正規化為 node_modules 後 FORBIDDEN_PATH |
 | rollback backup 祖先是 junction | reparse | LINK_REFUSED，hash／restore 前拒絕，兩端 bytes 不變 |
 
-磁碟根 planner 案例的候選、ops 掃描與 backup-root 留在 disposable scratch，只有 ProductionRoot 指向 E: 做唯讀身分回推；不以它冒充完整 CLI fixture admission／部署。真正 CLI 交易由原有 suite 覆蓋。
+磁碟根 planner 案例的候選、ops 掃描與 backup-root 留在 disposable scratch，只有 ProductionRoot 指向 `path.parse(f.root).root` 做唯讀身分回推；不以它冒充完整 CLI fixture admission／部署。候選因位於同卷根之下，必須額外回 CANDIDATE_MUST_NOT_LIVE_UNDER_PROD，與原有 item-scope／target 斷言一起精確檢查。真正 CLI 交易由原有 suite 覆蓋。
 
 ## 唯讀報告 OutFile（PR350）
 
 `verify.ps1` 與 `record-version.ps1` 在任何主機探測前載入 `paths.ps1`，正規化 ProductionRoot 與非空 OutFile，使用 `Test-DeployPathWithin -AllowSame` 拒絕 PROD 本身及其子路徑（OUTFILE_UNDER_PROD_REFUSED）。共用 Normalize 拒絕既存祖先／檔案的 junction、symlink（LINK_REFUSED）；普通 PROD2 兄弟目錄允許，指入 PROD 的 PROD2 link 拒絕。建目錄與 WriteAllText 僅使用同一正規化 OutFile，沒有守門後重算使用者字串。
 
-新增 `tests/ops/deploy-211-outfile-guard.test.ts`（完整 CLI，僅主機 inventory／HTTP／DB discovery 離線）及 `deploy-211-review-minors.test.ts`（真 planner）由既有 Vitest include 收集，不修改舊測試。OutFile 覆蓋形式表、PROD/PROD2、祖先／檔案 reparse、8.3、namespace、缺少的尾端；MINOR 案例釘住 `.local` 點／空白正規化，以及以 `path.parse(f.root).root` 作磁碟根的唯讀 planner。
+新增 `tests/ops/deploy-211-outfile-guard.test.ts`（完整 CLI，僅主機 inventory／HTTP／DB discovery 離線）、`deploy-211-review-minors.test.ts`（真 planner）及 `deploy-211-relative-ast-forms.test.ts`（checker CLI）由既有 Vitest include 收集。OutFile 覆蓋形式表、PROD/PROD2、祖先／檔案 reparse、8.3、namespace、缺少的尾端；MINOR 案例釘住 `.local` 點／空白正規化，以及以 `path.parse(f.root).root` 作磁碟根的唯讀 planner。中控本輪精準核准修改舊 path-matrix 的單一 disk-root 案例：固定磁碟改 scratch 磁碟根、使用唯一 rel 防碰撞、增加同卷候選 containment blocker；所有原有斷言保留，其他舊案例不動。
 
-AST 政策邊界（PR347 複審 MINOR-3）：現有 checker 只處理 deploy-211*/rollback-211* 的單參數 `Substring(x.Length+1)`。不聲稱覆蓋 `1+x.Length`、雙參數、offset 暫存變數、Remove、-replace 或其他檔名；等價語意需資料流分析，不在此修正範圍。保留原政策不放寬，行為測試另驗 disk-root put/delete。依 D31，本 PR 不修改 PR347 的舊 disk-root 固定 E: 測試；該舊案例可攜性仍待中控精準核准修改。
+AST 政策邊界（PR347 複審 MINOR-3）：checker 遞迴解析指定 Root 下全部 `.ps1`（預設仍是 deploy-211 目錄），辨識大小寫／括號變體的 `Substring(x.Length+1)`、`Substring(1+x.Length)`、兩參數 Substring，以及 `Remove(0,x.Length+1)`／對調加法。採用 PowerShell Parser 的 BinaryExpressionAst Left／Right／Operator，不執行 fixture。offset 暫存變數、一般 `-replace`、動態 member／反射與指定 Root 外的檔案仍不涵蓋：需要資料流、regex 或動態呼叫語意分析，不能把所有 replace（例如 slash 轉換）一律當成路徑切片。此 gate 是有限靜態政策，不宣稱完備安全證明；行為測試另驗 disk-root put/delete，OutFile 走共用正規化管線。
 
 ## 拿掉守門變異
 

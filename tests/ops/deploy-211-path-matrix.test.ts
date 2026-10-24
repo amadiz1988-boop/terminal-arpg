@@ -77,21 +77,23 @@ describe.runIf(process.platform === 'win32')('deploy path form matrix', () => {
     expect(p.files[0].rel).toBe('public\\ro\\path.txt');
   }, 30000);
   test('disk-root ProductionRoot keeps the complete relative scope and action path', () => {
-    const f = fixture();
+    const f = fixture(), disk = path.parse(f.root).root, name = path.basename(f.root);
+    const rel = `public\\${name}\\f`, outside = `Xpublic\\${name}\\f`;
     // No writes to the drive root: real planner only, candidate/ops scans stay in scratch.
-    const r = plan(f, ['Xpublic/f', 'public/f'], 'deploy', 'E:\\');
+    const r = plan(f, [outside, rel], 'deploy', disk);
     expect(r.status, r.stdout + r.stderr).toBe(0);
     expect(r.plan.blockers).toEqual([
-      'OUT_OF_ITEM_SCOPE(Xpublic\\f) - only ops\\ro-stack\\** (dashboard backend/static) and public\\** belong to #211',
-      'DELETE_TARGET_ABSENT(public\\f)',
+      'CANDIDATE_MUST_NOT_LIVE_UNDER_PROD',
+      `OUT_OF_ITEM_SCOPE(${outside}) - only ops\\ro-stack\\** (dashboard backend/static) and public\\** belong to #211`,
+      `DELETE_TARGET_ABSENT(${rel})`,
     ]);
     const deleted = r.plan.files.filter((file: { action: string }) => file.action === 'delete');
     expect(deleted).toHaveLength(1);
-    expect(deleted[0].rel).toBe('public\\f');
-    expect(deleted[0].target).toBe('E:\\public\\f');
+    expect(deleted[0].rel).toBe(rel);
+    expect(deleted[0].target).toBe(path.join(disk, rel));
     const file = r.plan.files.find((file: { action: string }) => file.action === 'add');
     expect(file.rel).toBe('public\\ro\\path.txt');
-    expect(file.target).toBe('E:\\public\\ro\\path.txt');
+    expect(file.target).toBe(path.join(disk, 'public/ro/path.txt'));
   }, 30000);
   test('shared relative-path contract returns null outside and at either kind of root', () => {
     const f = fixture(), source = path.join(f.tool, 'paths.ps1').replaceAll("'", "''");
