@@ -133,7 +133,13 @@
       const deliver = command => {if (current() && matches(command)) bus.deliver({command});};
       let canAbandon = reconnect;
       try {
-        if (recovery && reconnect) canAbandon = await recovery.journal.recover(recovery.owner, id, {signal: active.signal, isCurrent: current});
+        if (recovery) {
+          const available = await recovery.journal.recover(recovery.owner, id, {signal: active.signal, isCurrent: current, exhaust: reconnect});
+          // A newly observed/local ID still belongs to its POST chain, not C8. Restored viewers retain their one-shot read;
+          // a live original lease still prevents them from exhausting or abandoning that chain.
+          if (!available && !recovery.restored) return;
+          canAbandon = reconnect && available;
+        }
         if (!current()) return;
         const command = await read(cid, id, {signal: active.signal});
         deliver(command);
@@ -204,7 +210,8 @@
         for (const id of observerIds()) if (!merged.has(id)) merged.set(id, reconnect);
         for (const [id, job] of jobs) if (!job.running && !merged.has(id)) jobs.delete(id);
         const claimed = new Set(rows.filter(row => row.claimed).map(row => row.commandId));
-        for (const [id, eligible] of merged) if (!jobs.has(id)) jobs.set(id, {active, recovery: {...recovery, claimed: claimed.has(id)}, reconnect: eligible, running: false});
+        const restored = new Set(rows.filter(row => row.restored).map(row => row.commandId));
+        for (const [id, eligible] of merged) if (!jobs.has(id)) jobs.set(id, {active, recovery: {...recovery, claimed: claimed.has(id), restored: restored.has(id)}, reconnect: eligible, running: false});
         pump();
       }).catch(() => root.console?.warn('COMMAND_RECOVERY_READ_UNKNOWN'));
       return ids.length;

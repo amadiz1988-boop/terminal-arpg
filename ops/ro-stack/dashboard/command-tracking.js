@@ -69,10 +69,14 @@
     };
     return {
       delivery,
-      recover: (owner, id, options) => delivery(owner, id, async () => {
-        await run(owner, rows => {const row = rows.find(row => row.commandId === id); if (row) row.exhausted = true;}, options);
-        return true;
-      }, options, true),
+      // Legacy observer-only IDs cannot own a durable delivery lease. Ordinary C8 probes must not exhaust an original.
+      recover: (owner, id, options = {}) => !recoveryId(id) ? Promise.resolve(true) : delivery(owner, id, () =>
+        run(owner, rows => {
+          const row = rows.find(row => row.commandId === id);
+          if (!row) return false; // An observer may precede the lazy HTTP module and journal.begin; it is not a lost delivery.
+          if (options.exhaust !== false) row.exhausted = true;
+          return true;
+        }, options, options.exhaust !== false), options, true),
       begin(owner, commandId, options) {
         return run(owner, rows => {
           if (!recoveryId(commandId)) throw recoveryError();
