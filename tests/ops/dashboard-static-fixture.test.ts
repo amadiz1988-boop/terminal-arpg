@@ -1,4 +1,5 @@
 import {afterAll, beforeAll, expect, it} from 'vitest';
+import {Buffer} from 'node:buffer';
 import {existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -28,6 +29,7 @@ it('keeps concurrent static HTTP fixtures independent without changing dashboard
   expect(existsSync(join(source, relative))).toBe(false);
   expect(readFileSync(join(roots[1], '.local/ro-stack/secrets.json'), 'utf8'))
     .toBe('{"databasePassword":"fixture"}');
-  for (const root of roots) expect(readFileSync(join(root, 'ops/ro-stack/dashboard.mjs')))
-    .toEqual(readFileSync(join(source, 'ops/ro-stack/dashboard.mjs')));
+  const entry = readFileSync(join(source, 'ops/ro-stack/dashboard.mjs'));
+  for (const root of roots) expect(Buffer.compare(readFileSync(join(root, 'ops/ro-stack/dashboard.mjs')), entry), root)
+    .toBe(0);
 });
