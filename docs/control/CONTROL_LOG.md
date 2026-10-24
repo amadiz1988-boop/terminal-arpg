@@ -1,3 +1,12 @@
+## 2026-10-25 02:11:52 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #119 @ 8fe4ec329015ba52f1974428c8f3524192044e53
+
+test-hunt-unified SQL 編譯 harness 補 tree/src/map include（拆檔前置）
+
+CI GREEN, batch baseline 4a3ad6d4d0ce7f59145293b66621683617fe3394, heads 8fe4ec329015ba52f1974428c8f3524192044e53, logs E:\codex-task-data\g211-merge-gate\runs\logs\native-batch-90b1bd0303844915bf50512eadc4a830, 2533s
+
+Tests approval: 中控 10/24 授權（dispatch -AllowTestEdits）：只在 test-hunt-unified.py 的 SQL 編譯 include 清單加 out/tree/src/map，未改斷言；base／c462 rc0、反向變異 rc1；Kimi 窄審 g211-pr119-review PASS 0/0/0（head 8fe4ec32）
+SkipCi: False
+
 ## 2026-10-25 02:06:48 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #356 MERGED -> 47b3e0547019f2bcdd9b94aed1714699b6c5f666
 
 head 5460c047445bc1d0fa251a8c90e7fc7a042ae606, --match-head-commit
