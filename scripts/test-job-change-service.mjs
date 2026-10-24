@@ -79,6 +79,39 @@ await test('T1 same Hub entry uses this Native receipt without GET job_change',a
   const h=await opening();assert.equal(h.ok,true);assert.equal(serviceGets(h.paths).length,0,'JOB_CHANGE must not GET /api/job_change');
   assert.equal(h.session.state,'READY');assert.deepEqual(h.events.at(-1).detail.snapshot.options,entry.jobChange.options);
 });
+await test('M1 entry joins the same receipt with late catalog fields across film and restore',async()=>{
+  for(const stale of [{map:'prontera'},{job:1},{lv:[39,40]},{skp:1}]){
+    for(const order of ['fields-first','receipt-first','film-first','dispose']){
+      for(const restore of [false,true]){
+        const h=pushed({...live,rev:3,...stale}),store=storage(),paths=[],events=[],film=deferred();
+        const cross=stale.map!==undefined,row=cross?{...entered,receipt:{...entry,entryMode:'CROSS_MAP',originMap:'prontera',travelMode:'TELEPORT'}}:entered;
+        if(restore)store.setItem('service-entry-pending-9',JSON.stringify({...entryIntent,presentation:'LOCAL'}));
+        const s=new ServiceEntrySession({storage:store,jobStorage:storage(),newId:()=>id,update:(state,detail)=>events.push({state,detail}),
+          request:async(path,opts)=>{paths.push([path,opts]);
+            if(path.endsWith('/ownership'))return {ownership:{charId:9,accountId:3,owner:'SERVER_AGENT',ownershipState:'SERVER_AGENT',agentEnabled:true,revision:3}};
+            return {command:row};}});
+        if(order==='fields-first')h.delta(live);
+        let settled=false;const run=s.enter('JOB_CHANGE',9,()=>film.promise,{restore});void run.then(()=>settled=true);
+        if(order==='film-first')film.resolve('ended');
+        await flush();
+        if(order!=='fields-first'){
+          assert.equal(settled,false,`${JSON.stringify(stale)} ${order} restore=${restore}: late fields must keep waiting`);
+          assert.equal(JSON.parse(store.getItem('service-entry-pending-9')).commandId,id);
+          assert.equal(events.some(e=>e.state==='ERROR'||e.state==='READY'),false);
+        }
+        if(order==='dispose'){
+          s.detach();film.resolve('ended');assert.equal(await run,false);const count=events.length;
+          h.delta(live);await flush();assert.equal(events.length,count);assert.equal(store.rows.size,1);
+        }else{
+          h.delta(live);film.resolve('ended');assert.equal(await run,true);
+          assert.equal(events.at(-1).state,'READY');assert.equal(events.at(-1).detail.receipt.commandId,id);assert.equal(store.rows.size,0);
+        }
+        assert.equal(serviceGets(paths).length,0);assert.equal(paths.filter(([,o])=>o?.method==='POST').length,restore?0:1);
+        assert.equal(paths.filter(([p])=>p.includes('/commands/')).length,restore?1:0);
+      }
+    }
+  }
+});
 await test('intent carries only current job and chosen next job',()=>assert.deepEqual(jobChangePayload(intent),{currentJob:6,nextJob:12}));
 await test('browser thresholds/quest/raw NPC rejected',()=>{for(const key of ['requiredBaseLv','questId','npcName','skillPoint','material'])assert.throws(()=>jobChangePayload({...intent,[key]:1}));});
 await test('Chinese legal branches preserved from Native',()=>assert.equal(parseJobChangeOptions(entry.jobChange).options[1].displayNameZh,'流氓'));
