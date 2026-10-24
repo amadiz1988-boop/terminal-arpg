@@ -45,7 +45,6 @@ if (isMainThread) {
 }
 
 const tab = workerData;
-
 assert.ok(tabs.includes(tab), `unknown tab: ${tab}`);
 
 const activity = { at: 1_700_000_000_000, fromMap: 'prontera', toMap: 'prt_fild08', eventType: 'MONSTER_ATTACK', targetName: '波利' };
@@ -65,6 +64,8 @@ const status = {
   hostMetrics: { cpuPercent: 1, memory: { usedBytes: 1024, totalBytes: 2048, usedPercent: 50 } },
 };
 
+// Same boundary as tests/ops/fixtures/admin-characters-page.mjs: the page module and its ESM
+// imports load for real. Only the DOM and fetch are replaced.
 class Element {
   style = {};
   className = '';

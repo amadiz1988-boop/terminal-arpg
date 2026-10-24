@@ -10688,6 +10688,17 @@ async function handleDashboardRequest(request, response) {
         google,
       });
     }
+    // The admin console has no player session. This gate returns 401 before the route below,
+    // so an admin browser report is accepted here: same observatory, same event shape, and only
+    // while the request already passed the admin identity check.
+    if (url.pathname === '/api/web-experience/telemetry' && request.method === 'POST' && !account) {
+      const body = await requestBody(request);
+      const events = Array.isArray(body?.events) ? body.events.slice(0, 64) : [body];
+      if (adminActorFromRequest(request) && events.every((event) => event?.kind === 'WEB_OBSERVABILITY')) {
+        const observatoryAccepted = playerWebObservatory.ingestBatch(events).filter((result) => result.ok).length;
+        return json(response, 202, { ok: observatoryAccepted > 0, accepted: 0, rejected: 0, observatoryAccepted, telemetry: { accepted: false, reason: 'ADMIN_OBSERVATORY_ONLY' } });
+      }
+    }
     if (!account) return json(response, 401, { error: '請先登入' });
     const discord = discordAccountAuth.requiresAccessCheck
       ? discordAccountAuth.connectionView(account)
@@ -10864,13 +10875,7 @@ async function handleDashboardRequest(request, response) {
       request.method === 'POST'
     ) {
       const body = await requestBody(request);
-      // The admin console has no player session (Cloudflare Access, not a game login) but its
-      // browser errors use the same observatory and the same event shape as the player page.
       const events = Array.isArray(body?.events) ? body.events.slice(0, 64) : [body];
-      if (!account && adminActorFromRequest(request) && events.every((event) => event?.kind === 'WEB_OBSERVABILITY')) {
-        const observatoryAccepted = playerWebObservatory.ingestBatch(events).filter((result) => result.ok).length;
-        return json(response, 202, { ok: observatoryAccepted > 0, accepted: 0, rejected: 0, observatoryAccepted, telemetry: { accepted: false, reason: 'ADMIN_OBSERVATORY_ONLY' } });
-      }
       const identity = {
         accountId: account.accountId,
         characterId: account.characterId,
