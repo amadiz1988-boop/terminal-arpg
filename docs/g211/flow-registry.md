@@ -87,8 +87,8 @@ P-RETIRE 要拆的 5 條路由（`/api/combat-snapshot`、`/api/live-position`�
 | --- | --- | --- |
 | `ANY /api/con)>try` | F109 | `PUT /api/config` → `savePlayerConfig` |
 | `ANY /api/cha)` | F043 | `POST /api/characters/release`（F023）與 `POST /api/character-reset`（F043）兩處共用 |
-| `ANY /api/gri)>if(controllerStatus.availab)` | F102 | `POST /api/grind-target` → `queueManualRainbowIntent` |
-| `ANY /api/wor)` | F101 | `POST /api/world-map-teleport` → `queueManualRainbowIntent` |
+| `ANY /api/gri)>if(controllerStatus.availab)` | F102 | `POST /api/grind-target`：SERVER_AGENT 走 `commandAdmission.admitCommandRow`（hunt.target）；`queueManualRainbowIntent` 只留管理選圖 |
+| `ANY /api/wor)` | F101 | `POST /api/world-map-teleport`：玩家走 `commandAdmission.admitCommandRow`（travel.town，含 preserveTrip）；不再經 page-open helper |
 | `ANY /api/ite)` | F030 | `POST /api/item-action` → `queueItemAction` |
 | `ANY /api/aut)>if(controllerStatus.availab)` | F110 | `POST /api/automation` → `queueCanaryAutomation` |
 

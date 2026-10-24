@@ -62,7 +62,7 @@ export function functionSource(name, source = dashboardSource) {
 export const MANUAL_PATH_FUNCTIONS = [
   'queueManualRainbowIntent', 'queueManualRainbowIntentOnce', 'queueManualRainbowIntentPrepared', 'manualTravelReadRefusal',
   'worldMapSelectionRefusal', 'queuePlayerWorldMapTeleport', 'teleportStepCommand', 'manualStopRefusalCode',
-  'queuePreservedHubReturn', 'ensureIdleFarmSupplyPolicy', 'readFarmMapSupplyPreflight', 'farmSelectionActivation',
+  'ensureIdleFarmSupplyPolicy', 'readFarmMapSupplyPreflight', 'farmSelectionActivation',
   'playerWorldMapAvailability', 'writePersistedRelocation', 'queueArrivedFarmActivation', 'queueOwnershipCommand',
   'readCharacterControllerStatus', 'readGrindTarget', 'loadNativeSupplyPolicy', 'nativeSupplyServicePlan', 'buildCanonicalFarmRules',
 ];
