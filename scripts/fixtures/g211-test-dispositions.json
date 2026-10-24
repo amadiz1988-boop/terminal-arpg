@@ -179,13 +179,6 @@
     ]
   },
   {
-    "disposition": "HOLD",
-    "reason": "First-phase dead candidate requires control review before retirement; not deleted by A.",
-    "files": [
-      "scripts/test-hunt-deferred-restore.mjs"
-    ]
-  },
-  {
     "source": ".github/workflows/ci.yml",
     "disposition": "manual",
     "reason": "Existing CI run commands; GitHub CI is disabled by project policy, so these remain explicit manual commands outside notify. Their original source reference must remain present.",
