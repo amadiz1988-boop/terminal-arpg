@@ -1,3 +1,9 @@
+## 2026-10-25 03:53:31 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #360 MERGED -> 5d9962c1dec08fa678be2d06e4a309c00f7ec713
+
+head 6898537e0c7b5c9a16f808a9217a4b0a41e5011c, --match-head-commit
+
+CI GREEN, batch baseline dbfa367d025e604941f874216625693b6d1e4d21, heads 6898537e0c7b5c9a16f808a9217a4b0a41e5011c, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-1d2994c0efbd4ebabbcb62a4ecb10d09, 1193s
+
 ## 2026-10-25 03:51:48 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #360 @ 6898537e0c7b5c9a16f808a9217a4b0a41e5011c
 
 W-HUNT-b S2：退休兩支切空函式的死測試（relocation 模組保留）
