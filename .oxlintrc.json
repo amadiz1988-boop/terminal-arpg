@@ -51,6 +51,62 @@
     "typescript/no-namespace": "error",
     "typescript/no-require-imports": "error",
     "typescript/no-unnecessary-type-constraint": "error",
-    "typescript/no-unsafe-function-type": "error"
-  }
+    "typescript/no-unsafe-function-type": "error",
+    "no-undef": "error"
+  },
+  "overrides": [
+    {
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "globals": {
+        "StateDelta": "readonly",
+        "RainbowWorldMap": "readonly",
+        "RainbowWorldMapConfig": "readonly",
+        "chatChannelDefs": "readonly",
+        "chatChannelBadges": "readonly",
+        "defaultVisibleChatChannels": "readonly",
+        "applyChatFilter": "readonly",
+        "selectChatChannel": "readonly",
+        "chatPrerequisitesMet": "readonly",
+        "chatCapabilityReady": "readonly",
+        "chatChannelUnwired": "readonly",
+        "chatErrorText": "readonly",
+        "applyChatReadiness": "readonly",
+        "selectChatSendChannel": "readonly",
+        "renderChatChannelSettings": "readonly"
+      }
+    },
+    {
+      "files": ["ops/ro-stack/dashboard/chat-channels.js"],
+      "globals": {
+        "$": "readonly",
+        "authenticated": "readonly",
+        "currentChatChannel": "writable",
+        "currentChatSendChannel": "writable",
+        "visibleChatChannels": "writable",
+        "chatReady": "writable",
+        "chatTransportReady": "writable",
+        "chatCapabilities": "writable",
+        "currentCharacterName": "readonly",
+        "show": "readonly"
+      }
+    },
+    {
+      "files": ["ops/ro-stack/dashboard/chat-emotes.mjs"],
+      "globals": {
+        "$": "readonly",
+        "api": "readonly",
+        "show": "readonly",
+        "pendingChatRows": "readonly",
+        "trackChatCommand": "readonly",
+        "socialNode": "readonly",
+        "lastState": "readonly",
+        "appCommandScope": "readonly",
+        "chatCapabilities": "readonly",
+        "chatTransportReady": "readonly",
+        "chatPrerequisitesMet": "readonly",
+        "chatErrorText": "readonly",
+        "currentCharacterName": "readonly"
+      }
+    }
+  ]
 }

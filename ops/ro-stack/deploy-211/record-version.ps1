@@ -4,8 +4,10 @@
 #    process printed in its stdout log ("SVN Revision: '...'"), and whether the exe changed after start
 #  - Dashboard node: PID/start time (from listener 8788 + dashboard state.json), #211 backend files'
 #    SHA256 and whether each changed after the process started (=> not what is running)
-#  - Served bundles: SHA256 of the bytes GET http://127.0.0.1:8788/ actually serves (index.html and
-#    every local .js/.css it references), plus the on-disk hash of the same file for comparison
+#  - Served bundles: SHA256 of the bytes GET http://127.0.0.1:8788/ actually serves (player index.html
+#    and admin /admin/server-ops.html, plus every local .js/.css each page references, including the
+#    ES modules those pages load). A ?v= token must equal the first 16 hex of the SHA256 of the bytes
+#    actually returned. Any HTTP 404 fails the snapshot. On-disk hash of the same file is kept for comparison.
 #  - Current map stdout log and its item_db totals
 # Never writes to PROD, never restarts anything. Output: JSON to stdout and (optionally) -OutFile.
 [CmdletBinding()]
@@ -57,6 +59,7 @@ $out=[ordered]@{
   native=[ordered]@{}
   dashboard=[ordered]@{}
   served=[ordered]@{}
+  served_ok=$true
   map_log=$null
 }
 
@@ -110,21 +113,57 @@ $out.dashboard=[ordered]@{
 }
 
 # ---- Served bundles (what the browser actually receives)
-try{
-  $r=Invoke-WebRequest -UseBasicParsing -Uri "$Origin/" -TimeoutSec 10
-  $bytes=$r.RawContentStream.ToArray()
-  $out.served['/']=[ordered]@{status=[int]$r.StatusCode; sha256=Get-BytesSha $bytes; disk=Get-Sha (Join-Path $webRoot 'index.html')}
-  $html=[Text.Encoding]::UTF8.GetString($bytes)
-  $refs=[regex]::Matches($html,'(?:src|href)="(/[^"?#]+\.(?:js|css))(\?[^"]*)?"')|ForEach-Object{$_.Groups[1].Value+$_.Groups[2].Value}|Select-Object -Unique
-  foreach($u in $refs){
-    $path=($u -split '\?')[0]
-    $disk=if($path -like '/ro/*'){Join-Path $publicRoot ($path.Substring(4) -replace '/','\')}else{Join-Path $webRoot ($path.TrimStart('/') -replace '/','\')}
+# One walk for both channels. Player starts at /. Admin starts at /admin/server-ops.html.
+# Relative refs resolve against the page that named them. ES module bodies are walked the same way.
+function Add-ServedPage([string]$url,[string]$diskHtml){
+  $queue=New-Object System.Collections.Generic.Queue[string]
+  $queue.Enqueue($url)
+  $seen=New-Object 'System.Collections.Generic.HashSet[string]'
+  while($queue.Count){
+    $u=$queue.Dequeue()
+    if(-not $seen.Add($u)){continue}
+    $path=(($u -split '\?')[0] -split '#')[0]
+    $disk=if($path -eq '/'){$diskHtml}elseif($path -like '/ro/*'){Join-Path $publicRoot ($path.Substring(4) -replace '/','\')}else{Join-Path $webRoot ($path.TrimStart('/') -replace '/','\')}
     try{
       $x=Invoke-WebRequest -UseBasicParsing -Uri ($Origin+$u) -TimeoutSec 10
-      $out.served[$u]=[ordered]@{status=[int]$x.StatusCode; sha256=Get-BytesSha $x.RawContentStream.ToArray(); disk=Get-Sha $disk}
-    }catch{$out.served[$u]=[ordered]@{status='ERROR'; error=$_.Exception.Message; disk=Get-Sha $disk}}
+      $bytes=$x.RawContentStream.ToArray()
+      $sha=Get-BytesSha $bytes
+      $row=[ordered]@{status=[int]$x.StatusCode; sha256=$sha; disk=Get-Sha $disk}
+      if($u -match '(?:^|[?&])v=([^&#]*)'){
+        $want=$Matches[1]
+        $row.version_ok=($want -eq $sha.Substring(0,16).ToLower())
+        if(-not $row.version_ok){$script:servedFailed=$true}
+      }
+      if([int]$x.StatusCode -eq 404){$script:servedFailed=$true}
+      $out.served[$u]=$row
+      if($path -notmatch '\.(?:m?js|css)$' -and $path -notmatch '\.html$' -and $path -ne '/'){continue}
+      $text=[Text.Encoding]::UTF8.GetString($bytes)
+      $base=if($path -eq '/'){'/'}else{($path.Substring(0,$path.LastIndexOf('/')+1))}
+      function Resolve-ServedRef([string]$ref){
+        if($ref -match '^(?:[a-z][a-z0-9+.-]*:|//)'){return}
+        $abs=if($ref.StartsWith('/')){$ref}else{$base+$ref}
+        $parts=New-Object System.Collections.Generic.List[string]
+        foreach($part in ($abs -split '/')){
+          if($part -eq '' -or $part -eq '.'){continue}
+          if($part -eq '..'){if($parts.Count){$parts.RemoveAt($parts.Count-1)};continue}
+          $parts.Add($part)
+        }
+        $queue.Enqueue('/'+($parts -join '/'))
+      }
+      foreach($m in [regex]::Matches($text,'(?:src|href)="([^"]+\.(?:m?js|css))(\?[^"]*)?"')){Resolve-ServedRef ($m.Groups[1].Value+$m.Groups[2].Value)}
+      if($path -match '\.m?js$'){
+        foreach($m in [regex]::Matches($text,'(?:import|export)[\s\S]{0,400}?[''"](\.[^''"]+\.m?js)(\?[^''"]*)?[''"]')){Resolve-ServedRef ($m.Groups[1].Value+$m.Groups[2].Value)}
+      }
+    }catch{
+      $out.served[$u]=[ordered]@{status='ERROR'; error=$_.Exception.Message; disk=Get-Sha $disk}
+      $script:servedFailed=$true
+    }
   }
-}catch{$out.served['/']=[ordered]@{status='ERROR'; error=$_.Exception.Message}}
+}
+$script:servedFailed=$false
+Add-ServedPage '/' (Join-Path $webRoot 'index.html')
+Add-ServedPage '/admin/server-ops.html' (Join-Path $webRoot 'admin\server-ops.html')
+$out.served_ok=-not $script:servedFailed
 
 $json=$out|ConvertTo-Json -Depth 8
 if($OutFile){
