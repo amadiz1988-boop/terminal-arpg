@@ -833,6 +833,7 @@
   [
     "node",
     "--max-old-space-size=2048",
+    "--test-timeout=60000",
     "scripts/test-g211-wgate-g1a.mjs"
   ],
   [
