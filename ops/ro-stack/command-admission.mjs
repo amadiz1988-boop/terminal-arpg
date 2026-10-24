@@ -15,7 +15,21 @@ export const UNCOMPARED_REVISION = 0;
 export const HUB_MAP = 'g8l_hub';
 
 // The command-table rows this function admits, and the Native action each one becomes.
-export const ADMITTED_ROWS = Object.freeze({ 'farm.start': 'hunt', 'hunt.target': 'world_map_teleport', 'travel.town': 'world_map_teleport' });
+export const ADMITTED_ROWS = Object.freeze({ 'farm.start': 'hunt', 'hunt.target': 'world_map_teleport', 'travel.town': 'world_map_teleport',
+  'stat.allocate': 'allocate_stat_point', 'skill.allocate': 'allocate_skill_point' });
+
+// Only intent shape; points, caps and the skill tree belong to rAthena.
+export function allocationPayload(action, body) {
+  if (action === 'allocate_stat_point') {
+    const stat = String(body?.stat ?? '').toLowerCase();
+    return ['str', 'agi', 'vit', 'int', 'dex', 'luk'].includes(stat) ? { stat } : null;
+  }
+  if (action === 'allocate_skill_point') {
+    const skillId = Number(body?.skillId);
+    return Number.isSafeInteger(skillId) && skillId > 0 && skillId <= 65535 ? { skillId } : null;
+  }
+  return null;
+}
 
 // deps:
 //   capabilities.read(account) -> {controller, resident, rolloutAllowed, rolloutReason} | null   (session-capability-cache.mjs)
@@ -24,7 +38,8 @@ export const ADMITTED_ROWS = Object.freeze({ 'farm.start': 'hunt', 'hunt.target'
 //   currentRevision(account) -> integer | null   town only; copy the healthy accepted mirror's rev, never wait/read SQL
 //   enqueue(account, charId, {action, commandId, expectedRevision}, payload) -> command view   (the one INSERT)
 //   refuse(status, code, mark) -> Error   nothing was written; mark 'invalid' = the body alone (a resend may trust it), 'refused' = memory state
-export function createCommandAdmission({ capabilities, mapRow, farmProfile, currentRevision, enqueue, refuse }) {
+export function createCommandAdmission({ capabilities, mapRow, farmProfile, currentRevision, enqueue, refuse,
+  allocateStat, allocateSkill }) {
   const commandIdOf = (body) => {
     const commandId = body?.commandId ?? null, requestId = body?.requestId ?? null;
     if (commandId !== null && requestId !== null && String(commandId).toLowerCase() !== String(requestId).toLowerCase())
@@ -41,6 +56,13 @@ export function createCommandAdmission({ capabilities, mapRow, farmProfile, curr
   async function admitCommandRow(row, account, body) {
     const action = ADMITTED_ROWS[row?.id];
     if (!action) throw refuse(404, 'command_not_registered', 'invalid');
+    // These rows retain their handler's mirror routing and queue's identity/UUID contract.
+    // C2: neither rollout nor resident is an allocation policy. Do not apply the hunt template.
+    if (row.id === 'stat.allocate' || row.id === 'skill.allocate') {
+      const payload = allocationPayload(action, body);
+      if (!payload) throw refuse(400, row.id === 'stat.allocate' ? '無效的能力值' : '無效的技能', 'invalid');
+      return row.id === 'stat.allocate' ? allocateStat(account, payload.stat, body) : allocateSkill(account, payload.skillId, body);
+    }
     const charId = Number(account?.characterId);
     if (!Number.isSafeInteger(charId) || charId <= 0) throw refuse(409, 'CHARACTER_REQUIRED', 'refused');
     // Body first: a malformed press costs nothing, not even a cache look.

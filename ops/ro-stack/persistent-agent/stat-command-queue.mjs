@@ -1,6 +1,7 @@
 import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from './handler-native-wait-context.mjs';
 import { randomUUID } from 'node:crypto';
 import { commandOutcome } from '../dashboard/command-outcome.mjs';
+import { allocationPayload } from '../command-admission.mjs';
 
 export async function waitForCommandResult({ getOwnershipCommand, resultWake, timeoutMs = 12000 }, account, charId, commandId) {
   assertHandlerNativeWaitAllowed("waitForCommandResult");
@@ -49,8 +50,9 @@ export function createServerAgentStatQueue({
       throw new HttpError(409, 'character_required');
     if (input.characterId !== undefined && Number(input.characterId) !== charId)
       throw new HttpError(409, 'character_mismatch');
-    const stat = String(statName ?? '').toLowerCase();
-    if (!baseStats.has(stat)) throw new HttpError(400, '無效的能力值');
+    const payload = allocationPayload('allocate_stat_point', { stat: statName });
+    if (!payload) throw new HttpError(400, '無效的能力值');
+    const stat = payload.stat;
     const commandId = String(input.commandId ?? randomUUID()).toLowerCase();
     if (!commandIdPattern.test(commandId)) throw new HttpError(422, 'invalid_command_id');
     // Acceptance ends at the INSERT. Native owns ordering and point validation;

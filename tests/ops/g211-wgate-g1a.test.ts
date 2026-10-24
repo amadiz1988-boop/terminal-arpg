@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { COMMAND_TABLE } from '../../ops/ro-stack/command-table.mjs';
 import { COMMAND_EXAMPLES } from '../../scripts/g211-tt/command-examples.mjs';
 import { entryFactoryFor } from '../../scripts/g211-tt/entries.mjs';
-import { checkA1, checkA2, ACCOUNT, uid } from '../../scripts/lib/g211-tt/runner.mjs';
+import { checkA1, checkA2, ACCOUNT } from '../../scripts/lib/g211-tt/runner.mjs';
 import { createMemoryDb } from '../../scripts/lib/g211-tt/memory-db.mjs';
 import * as admission from '../../ops/ro-stack/command-admission.mjs';
 

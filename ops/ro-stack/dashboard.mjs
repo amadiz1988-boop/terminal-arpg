@@ -2,7 +2,7 @@ import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit, runW
 import { createItemActionAdmission, isPlayerCommandRoute, hasClientPath, createPlayerCommandCap } from './item-action-admission.mjs';
 import { COMMAND_TABLE, ownershipActionsFrom } from './command-table.mjs';
 import { createSessionCapabilityCache } from './session-capability-cache.mjs';
-import { createCommandAdmission, HUNT_FARM_BASE, withoutMap } from './command-admission.mjs';
+import { createCommandAdmission, allocationPayload, HUNT_FARM_BASE, withoutMap } from './command-admission.mjs';
 import { commandGate, commandWriteGrant } from './command-gate.mjs'; import { enqueueCommand } from './command-queue-writer.mjs';
 import { activeRequestIntent, noteWorldRead, noteWrite } from './command-request-intent.mjs';
 import { admissionVerdict, withAdmission } from './command-admission-mark.mjs';
@@ -1680,6 +1680,8 @@ const commandAdmission = createCommandAdmission({ capabilities: sessionCapabilit
   // Town only: copy Native's revision for replace_blocked; no world decision, SQL, cache or revision wait.
   currentRevision: (account) => stateSseBroker.relay?.healthy ? stateSseBroker.relay.mirror(Number(account.characterId))?.f?.rev : null,
   enqueue: (account, charId, body, payload) => queueOwnershipCommand(account, charId, body, payload),
+  allocateStat: (account, stat, body) => queueServerAgentStatPoint(account, stat, body),
+  allocateSkill: (account, skillId, body) => queueServerAgentSkillPoint(account, skillId, body),
   // publicCode: a 503 (PLAYER_STATE_UNAVAILABLE) reaches the page by its code too (codedErrorBody), not as the generic line.
   refuse: (status, code, mark) => new HttpError(status, code, 0, code, mark) });
 const commandRow = (id) => COMMAND_TABLE.find((row) => row.id === id);
@@ -3993,16 +3995,12 @@ async function queueOwnershipCommand(
   } else if (action === 'allocate_stat_point') {
     // The browser names only the stat. It never sends the current value, the
     // cost or the resulting value; rAthena derives all of those.
-    const stat = String(body.stat ?? '').toLowerCase();
-    if (!['str', 'agi', 'vit', 'int', 'dex', 'luk'].includes(stat))
-      throw new HttpError(422, 'invalid_stat');
-    payloadObject = { stat };
+    payloadObject = allocationPayload(action, body);
+    if (!payloadObject) throw new HttpError(422, 'invalid_stat');
   } else if (action === 'allocate_skill_point') {
     // The browser asks for one more level only; it never dictates the result.
-    const skillId = Number(body.skillId);
-    if (!Number.isSafeInteger(skillId) || skillId <= 0 || skillId > 65535)
-      throw new HttpError(422, 'invalid_skill');
-    payloadObject = { skillId };
+    payloadObject = allocationPayload(action, body);
+    if (!payloadObject) throw new HttpError(422, 'invalid_skill');
   } else if (action === 'use_item') {
     const itemId = Number(body.itemId);
     const inventoryIndex = Number(body.inventoryIndex);
@@ -4269,8 +4267,12 @@ async function queueOwnershipCommand(
   }
   // G8L-211 P-ASYNC-Q: the mirror revision is only good for the relay generation it came from. Every await above is
   // behind us, so check that generation once more; a new epoch is refused before anything is written.
-  if (stateRevision && (!stateSseBroker.relay?.healthy || stateSseBroker.relay.mirror(charId)?.epoch !== mirror.epoch))
-    throw new HttpError(503, '系統狀態暫時無法讀取，已停止操作以保護角色', 0, '', 'refused');
+  if (stateRevision) {
+    const currentMirror = stateSseBroker.relay?.healthy ? stateSseBroker.relay.mirror(charId) : null;
+    if (!currentMirror || currentMirror.epoch !== mirror.epoch ||
+        ((action === 'allocate_stat_point' || action === 'allocate_skill_point') && currentMirror.f?.owner !== 'SERVER_AGENT'))
+      throw new HttpError(503, '系統狀態暫時無法讀取，已停止操作以保護角色', 0, '', 'refused');
+  }
   farmOperations.assertCurrent();
   if (action === 'start_farm') farmOperations.recordActivation(charId, commandId);
   const wasWatching = commandResultPush.has(charId, commandId); // G8L-211 W2-A: register before INSERT, so a result wake that beats this request is not lost (contract §7.2).
@@ -8905,9 +8907,9 @@ async function queueServerAgentSkillPoint(account, skillId, input = {}) {
   const charId = Number(account.characterId);
   if (!Number.isSafeInteger(charId) || charId <= 0)
     throw new HttpError(409, 'character_required');
-  const numericSkillId = Number(skillId);
-  if (!Number.isSafeInteger(numericSkillId) || numericSkillId <= 0 || numericSkillId > 65535)
-    throw new HttpError(400, '無效的技能');
+  const payload = allocationPayload('allocate_skill_point', { skillId });
+  if (!payload) throw new HttpError(400, '無效的技能');
+  const numericSkillId = payload.skillId;
   const command = await queueOwnershipCommand(account, charId, {
     action: 'allocate_skill_point',
     skillId: numericSkillId,
@@ -11785,7 +11787,7 @@ async function handleDashboardRequest(request, response) {
       const body = await requestBody(request);
       // W2 fix12 m2: an unknown stat is a function of the body alone. Decide it before the world read, so a marked
       // resend of it costs 0 SQL and carries the proof that nothing was stored.
-      if (!baseStats.has(String(body.stat ?? '').toLowerCase()))
+      if (!allocationPayload('allocate_stat_point', body))
         throw new HttpError(400, '無效的能力值', 0, '', 'invalid');
       const statPointCharId = Number(account.characterId);
       if (Number.isSafeInteger(statPointCharId) && statPointCharId > 0) {
@@ -11800,7 +11802,7 @@ async function handleDashboardRequest(request, response) {
           return json(
             response,
             202,
-            await queueServerAgentStatPoint(account, body.stat, body),
+            await commandAdmission.admitCommandRow(commandRow('stat.allocate'), account, body),
           );
         if (
           !controllerStatus.available &&
@@ -11840,12 +11842,9 @@ async function handleDashboardRequest(request, response) {
     }
     if (url.pathname === '/api/skill-point' && request.method === 'POST') {
       const body = await requestBody(request);
-      // W2 fix12 m2: same for the skill id (queueServerAgentSkillPoint keeps its own check).
-      {
-        const numericSkillId = Number(body.skillId);
-        if (!Number.isSafeInteger(numericSkillId) || numericSkillId <= 0 || numericSkillId > 65535)
-          throw new HttpError(400, '無效的技能', 0, '', 'invalid');
-      }
+      // W2 fix12 m2: reject malformed intent before reading the mirror.
+      if (!allocationPayload('allocate_skill_point', body))
+        throw new HttpError(400, '無效的技能', 0, '', 'invalid');
       const skillPointCharId = Number(account.characterId);
       if (Number.isSafeInteger(skillPointCharId) && skillPointCharId > 0) {
         // G8L-211 P-ASYNC-Q: routed from the Native mirror (0 SQL).
@@ -11860,7 +11859,7 @@ async function handleDashboardRequest(request, response) {
           return json(
             response,
             202,
-            await queueServerAgentSkillPoint(account, body.skillId, body),
+            await commandAdmission.admitCommandRow(commandRow('skill.allocate'), account, body),
           );
         if (
           !controllerStatus.available &&
