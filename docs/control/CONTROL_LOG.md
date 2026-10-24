@@ -1,3 +1,9 @@
+## 2026-10-25 04:53:21 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #361 MERGED -> f8e349e2afc5f0770f745713b79fc9ae7828411d
+
+head f1533b3ea0243e172f2bf6ca4fdada6551d52492, --match-head-commit
+
+CI GREEN, batch baseline 7decf287f24ed4a466ddd71b3d88fe980c47f7c7, heads f1533b3ea0243e172f2bf6ca4fdada6551d52492, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-eedc290e7eb14aab932700dcc3cb6ee7, 1304s
+
 ## 2026-10-25 04:52:04 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #361 @ f1533b3ea0243e172f2bf6ca4fdada6551d52492
 
 PR358 收尾：補回 wgate 測試 60s 逾時、slice helper 檔頭說明
