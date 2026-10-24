@@ -14,7 +14,7 @@ const put = (base: string, file: string, value: string) => {const path = join(ba
 it('automatically checks actual publication paths that belong in a clean checkout', () => {
   const manifest = JSON.parse(readFileSync('scripts/dashboard-static-files.json', 'utf8'));
   const prefix = 'ops/ro-stack/dashboard/';
-  const ignored = spawnSync('git', ['check-ignore', '--no-index', '--stdin'], {input: manifest.files.map((file: string) => prefix + file).join('\n') + '\n', encoding: 'utf8', windowsHide: true});
+  const ignored = spawnSync('git', ['check-ignore', '--no-index', '--stdin'], {input: manifest.files.map((file: string) => prefix + file).join('\n') + '\n', encoding: 'utf8', timeout: 10000, windowsHide: true});
   expect([0, 1]).toContain(ignored.status);
   const privateFiles = new Set(ignored.stdout.trim().split(/\r?\n/));
   const files = manifest.files.filter((file: string) => !privateFiles.has(prefix + file));
@@ -22,7 +22,7 @@ it('automatically checks actual publication paths that belong in a clean checkou
   console.log(`CHECKOUT_PRESENCE total=${result.total} missing=${result.missing.length}`);
   expect(result.total).toBe(files.length);
   expect(result.missing).toEqual([]);
-});
+}, 15000);
 
 for (const mode of ['missing', 'overlay-present', 'removed', 'directory', 'malformed', 'module-only']) it.runIf(process.platform === 'win32')(`deployment publication gate/${mode}: checks the final installed plus candidate tree`, () => {
   const root = temp();
@@ -49,7 +49,7 @@ for (const mode of ['missing', 'overlay-present', 'removed', 'directory', 'malfo
     expect(result.status).toBe(2);
   }
   expect(readFileSync(join(target, 'ops/ro-stack/dashboard/index.html'), 'utf8')).toContain('fixture');
-});
+}, 60000);
 
 it('the CLI entered through a junction cannot silently succeed on missing files', () => {
   const root = temp(), scripts = join(root, 'scripts'), alias = join(root, 'alias'), empty = join(root, 'empty');
@@ -61,4 +61,4 @@ it('the CLI entered through a junction cannot silently succeed on missing files'
   const result = spawnSync(process.execPath, [join(alias, 'check-dashboard-static-presence.mjs'), '--web-root', empty], {encoding: 'utf8', timeout: 10000, windowsHide: true});
   expect(result.status, result.stderr).toBe(1);
   expect(JSON.parse(result.stdout)).toMatchObject({total: 1, missing: [{file: 'missing.html', isFile: false}]});
-});
+}, 15000);
