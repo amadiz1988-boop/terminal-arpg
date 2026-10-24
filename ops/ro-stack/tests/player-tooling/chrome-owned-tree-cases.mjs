@@ -154,3 +154,11 @@ test('a failed launch-time ownership inventory never reports a clean teardown',a
   assert.deepEqual(await closing,{browser:false,listener:false,profile_removed:false,retained_profile:f.profile,cleanup_error:'BROWSER_CLEANUP_INVENTORY_FAILED'});
   assert.equal(f.alive,false);assert.equal(fs.existsSync(f.profile),true);
 });
+
+test('cleanup waits for the in-flight launch ownership capture before deciding which descendants it owns',async t=>{
+  const f=fixture(t,{killThrows:true});f.psMs=6000;const browser=await launchChrome(process.execPath);f.psMs=0;
+  const closing=browser.cleanup();
+  await advance(t,15000);
+  assert.deepEqual(await closing,{browser:false,listener:false,profile_removed:false,retained_profile:f.profile,cleanup_error:'BROWSER_CLEANUP_TIMEOUT:exit'});
+  assert.equal(f.descendantAlive,false);assert.ok(f.killLists.some(list=>list.includes(2147483101)));
+});
