@@ -23,7 +23,7 @@ const mutations = [
   { name: 'existing-backup', file: 'deploy-211.ps1', from: 'if(Test-Path -LiteralPath $backupRoot)', to: 'if($false)', test: 'backup exists / absolute$' },
   { name: 'rollback-outside', file: 'rollback-211.ps1', from: 'if(-not (Test-DeployPathWithin $prodFull $target))', to: 'if($false)', test: 'rollback target outside / absolute$' },
   { name: 'backend-source-boundary', file: 'deploy-211.ps1', from: '-not (Test-DeployPathWithin $dash (Normalize-DeployPath $_.FullName))', to: '$true', test: 'backend import boundary / absolute$' },
-  { name: 'backend-transitive-boundary', file: 'deploy-211.ps1', from: 'if(Test-DeployPathWithin $dash $full)', to: 'if($true)', test: 'backend import boundary / absolute$' },
+  { name: 'backend-transitive-raw-relative', file: 'deploy-211.ps1', from: '$r=Get-DeployRelativePath $dash $full', to: '$r=$full.Substring($dash.Length+1)', test: 'backend import boundary / absolute$' },
   { name: 'fixture-scan', file: 'dependencies.mjs', from: '    scan(file);', to: ';', test: 'fixture scan refuses' },
   { name: 'dependency-overlap', file: 'dependencies.mjs', from: "throw Error('DEPENDENCY_PATHS_OVERLAP');", to: ';', test: 'dependency pair overlap / absolute$' },
   { name: 'fixture-isolation', file: 'dependencies.mjs', from: "throw Error('FIXTURE_PATH_OUTSIDE_ROOT');", to: ';', test: 'fixture isolation / absolute$' },

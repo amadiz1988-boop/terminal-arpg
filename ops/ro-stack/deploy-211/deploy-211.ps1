@@ -104,7 +104,7 @@ function Get-BackendLoaded{
     $base=Split-Path -Parent $p
     foreach($m in [regex]::Matches([IO.File]::ReadAllText($p),'[''"](\.{1,2}/[\w./-]+\.(?:mjs|js|json))[''"]')){
       $full=(Normalize-DeployPath (Join-Path $base $m.Groups[1].Value))
-      if(Test-DeployPathWithin $dash $full){$r=(Get-DeployRelativePath $dash $full);if($loaded.Add($r)){$queue.Enqueue($r)}}
+      $r=Get-DeployRelativePath $dash $full;if($r -and $loaded.Add($r)){$queue.Enqueue($r)}
     }
   }
   return $loaded
