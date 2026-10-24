@@ -13,6 +13,10 @@ import * as intentModule from '../ops/ro-stack/command-request-intent.mjs';
 import { httpErrorStatus } from '../ops/ro-stack/http-error-status.mjs';
 import { codedErrorBody } from '../ops/ro-stack/password-account-gate.mjs';
 import * as mark from '../ops/ro-stack/command-admission-mark.mjs';
+import { createCommandAdmission, allocationPayload } from '../ops/ro-stack/command-admission.mjs';
+import { COMMAND_TABLE } from '../ops/ro-stack/command-table.mjs';
+import { entryFactoryFor } from './g211-tt/entries.mjs';
+import { createMemoryDb } from './lib/g211-tt/memory-db.mjs';
 
 const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
@@ -231,14 +235,29 @@ test('every explicit refused mark follows only a read (gacha: before the ownersh
 });
 
 // ---- m2: body-only validation is decided before the world read ------------------------------------------------------
-test('m2: an invalid stat / skill id is refused ("invalid" = body-only, 0 SQL on a resend) before the controller status read', () => {
-  for (const [route, check] of [['/api/status-point', /if \(!baseStats\.has\(String\(body\.stat \?\? ''\)\.toLowerCase\(\)\)\)\s*throw new HttpError\(400, '無效的能力值', 0, '', 'invalid'\)/],
-    ['/api/skill-point', /if \(!Number\.isSafeInteger\(numericSkillId\) \|\| numericSkillId <= 0 \|\| numericSkillId > 65535\)\s*throw new HttpError\(400, '無效的技能', 0, '', 'invalid'\)/]]) {
-    const at = source.indexOf(`if (url.pathname === '${route}' && request.method === 'POST') {`);
-    assert.ok(at >= 0, route);
-    const upToRead = source.slice(at, source.indexOf('readCharacterControllerStatus(', at));
-    assert.match(upToRead, check, route);
+test('m2: an invalid stat / skill id is refused ("invalid" = body-only, 0 SQL on a resend) before the controller status read', async () => {
+  let reads = 0;
+  const unavailable = () => { reads++; throw Error('controller unavailable'); };
+  const admission = createCommandAdmission({ capabilities: { read: unavailable },
+    allocateStat: unavailable, allocateSkill: unavailable,
+    refuse: (status, code, verdict) => new HttpError(status, code, 0, '', verdict) });
+  for (const [id, action, invalid, message] of [
+    ['stat.allocate', 'allocate_stat_point', { stat: 'pow' }, '無效的能力值'],
+    ['skill.allocate', 'allocate_skill_point', { skillId: 65536 }, '無效的技能'],
+  ]) {
+    const input = { ...invalid, ...body() }, row = COMMAND_TABLE.find(row => row.id === id);
+    assert.equal(allocationPayload(action, input), null);
+    await assert.rejects(admission.admitCommandRow(row, account, input), error => {
+      assert.equal(error.statusCode, 400); assert.equal(error.message, message);
+      assert.equal(error.admission, 'invalid'); return true;
+    });
+    const db = createMemoryDb(), entry = entryFactoryFor(row)({ db, boundary: { mirror: unavailable } });
+    const reply = await entry.submit({ account, method: row.method, path: row.path, body: input, resend: true });
+    assert.equal(reply.status, 400); assert.equal(reply.data.code, message);
+    assert.equal(reply.mark, 'invalid', 'the true route retains the body-only invalid proof on resend');
+    assert.deepEqual(db.log, [], 'neither durable lookup nor enqueue');
   }
+  assert.equal(reads, 0, 'both real routes and ADM reject without readable capabilities');
 });
 
 test('B1: a catch-all error that carries the field is not a claim either (no HTTP status, so no site vouched for it)', async () => {

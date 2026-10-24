@@ -40,6 +40,10 @@ export function allocationPayload(action, body) {
 //   refuse(status, code, mark) -> Error   nothing was written; mark 'invalid' = the body alone (a resend may trust it), 'refused' = memory state
 export function createCommandAdmission({ capabilities, mapRow, farmProfile, currentRevision, enqueue, refuse,
   allocateStat, allocateSkill }) {
+  const allocationRows = {
+    'stat.allocate': { status: 400, message: '無效的能力值', field: 'stat', enqueue: allocateStat },
+    'skill.allocate': { status: 400, message: '無效的技能', field: 'skillId', enqueue: allocateSkill },
+  };
   const commandIdOf = (body) => {
     const commandId = body?.commandId ?? null, requestId = body?.requestId ?? null;
     if (commandId !== null && requestId !== null && String(commandId).toLowerCase() !== String(requestId).toLowerCase())
@@ -58,10 +62,11 @@ export function createCommandAdmission({ capabilities, mapRow, farmProfile, curr
     if (!action) throw refuse(404, 'command_not_registered', 'invalid');
     // These rows retain their handler's mirror routing and queue's identity/UUID contract.
     // C2: neither rollout nor resident is an allocation policy. Do not apply the hunt template.
-    if (row.id === 'stat.allocate' || row.id === 'skill.allocate') {
+    const allocation = allocationRows[row.id];
+    if (allocation) {
       const payload = allocationPayload(action, body);
-      if (!payload) throw refuse(400, row.id === 'stat.allocate' ? '無效的能力值' : '無效的技能', 'invalid');
-      return row.id === 'stat.allocate' ? allocateStat(account, payload.stat, body) : allocateSkill(account, payload.skillId, body);
+      if (!payload) throw refuse(allocation.status, allocation.message, 'invalid');
+      return allocation.enqueue(account, payload[allocation.field], body);
     }
     const charId = Number(account?.characterId);
     if (!Number.isSafeInteger(charId) || charId <= 0) throw refuse(409, 'CHARACTER_REQUIRED', 'refused');

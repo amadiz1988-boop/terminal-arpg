@@ -100,6 +100,7 @@ function allocationEntry({db, native, boundary = {}}) {
   const statRoute = between(source, "    if (url.pathname === '/api/status-point' && request.method === 'POST') {", "    if (url.pathname === '/api/skill-point'");
   const skillRoute = between(source, "    if (url.pathname === '/api/skill-point' && request.method === 'POST') {", "    if (url.pathname === '/api/skill-automation'");
   const holder = between(source, '    if (account?.characterId && mutationMethods.has(', '    const dispatch = async () => {');
+  const route = vm.runInContext(`(async (account, request, response, url, requestBody, json) => {${statRoute}\n${skillRoute}\nreturn json(response,404,{error:'not_found'});})`, vmContext);
   return {gate, relay, events, push,
     async submit({account, method, path, body, resend}) {
       const request = {method, headers: {'x-command-resend': resend ? '1' : '0'}}, response = {};
@@ -108,10 +109,9 @@ function allocationEntry({db, native, boundary = {}}) {
         const taken = vm.runInNewContext(`(async () => {${holder}})()`, {account, request, response, url: {pathname: path}, mutationMethods: new Set(['POST', 'PUT', 'PATCH', 'DELETE']), stateSseBroker: broker, json});
         const refusal = await taken;
         if (refusal) return refusal;
-        return admission(account, body, async (_account, input) => {
-          Object.assign(vmContext, {account: _account, request, response, url: {pathname: path}, requestBody: async () => input, json});
-          return vm.runInContext(`(async () => {${statRoute}\n${skillRoute}\nreturn json(response,404,{error:'not_found'});})()`, vmContext);
-        }, path, {resend, admit: () => playerCommandCap(account, path)});
+        return admission(account, body, (_account, input) =>
+          route(_account, request, response, {pathname: path}, async () => input, json),
+        path, {resend, admit: () => playerCommandCap(account, path)});
       };
       try {
         const reply = await gate.dispatch({method, path, body}, run);
