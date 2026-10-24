@@ -1,6 +1,8 @@
 // G8L-211 TT: load REAL functions out of a production source file (dashboard.mjs is a 14k-line module with side effects, so
 // it cannot be imported). A slice is evaluated in a fresh node:vm context with the dependencies the caller names; anything the
 // slice touches that the caller did not name is a ReferenceError, not a silent default. Anchors that moved are `ANCHOR:` failures.
+// Exception: allocationPayload and SERVER_AGENT_OWNER are dashboard.mjs top-level imports (module scope, not caller deps); they are
+// supplied from the same real modules dashboard.mjs imports, never as literals or stubs. Nothing else gets a default.
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { allocationPayload } from '../../../ops/ro-stack/command-admission.mjs';
