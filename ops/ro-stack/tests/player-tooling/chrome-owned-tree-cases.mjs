@@ -119,3 +119,40 @@ test('taskkill still running at the deadline is never stopped; the root kill and
   assert.deepEqual(result,{browser:true,listener:false,profile_removed:false,retained_profile:f.profile,cleanup_error:'BROWSER_CLEANUP_TIMEOUT:exit'});
   assert.equal(fs.existsSync(f.profile),true);
 });
+
+test('a descendant left by a late successful taskkill is confirmed and reaped even when that runs past the deadline',async t=>{
+  const f=fixture(t,{taskkill:{exitAfter:9000,code:0,keepsDescendant:true}}),browser=await launchChrome(process.execPath);f.psMs=2000;
+  const closing=browser.cleanup();
+  await advance(t,20000);
+  const result=await closing;
+  assert.equal(f.alive,false);assert.equal(f.descendantAlive,false);
+  assert.ok(f.events.indexOf('taskkill-exit')<f.events.indexOf('descendant-kill-wait'));
+  assert.deepEqual(result,{browser:true,listener:false,profile_removed:false,retained_profile:f.profile,cleanup_error:'BROWSER_CLEANUP_TIMEOUT:tree'});
+  assert.equal(fs.existsSync(f.profile),true);
+});
+
+test('a reused PID under the root that predates the root is not treated as an owned descendant',async t=>{
+  const reused={ProcessId:2147483103,ParentProcessId:2147483100,CommandLine:'other.exe',Created:'2026-10-23T23:59:59.0000000Z'};
+  const f=fixture(t,{launchRows:[reused],cleanupRows:[reused]}),browser=await launchChrome(process.execPath),closing=browser.cleanup();
+  await advance(t,5000);
+  assert.deepEqual(await closing,{browser:true,listener:true,profile_removed:true});
+  assert.ok(f.killLists.length>0);assert.ok(f.killLists.every(list=>list.includes(2147483101)&&!list.includes(2147483103)));
+});
+
+test('a captured PID that now belongs to another process is not reaped by PID alone',async t=>{
+  const f=fixture(t,{launchRows:[{ProcessId:2147483104,ParentProcessId:2147483100,CommandLine:'chrome.exe --type=gpu-process',Created:'2026-10-24T00:00:03.0000000Z'}],
+    cleanupRows:[{ProcessId:2147483104,ParentProcessId:77,CommandLine:'notepad.exe',Created:'2026-10-24T00:09:00.0000000Z'}]});
+  const browser=await launchChrome(process.execPath),closing=browser.cleanup();
+  await advance(t,5000);
+  assert.deepEqual(await closing,{browser:true,listener:true,profile_removed:true});
+  assert.ok(f.killLists.length>0);assert.ok(f.killLists.every(list=>!list.includes(2147483104)));
+});
+
+test('a failed launch-time ownership inventory fails the launch and never reports a clean teardown',async t=>{
+  const f=fixture(t,{launchInventoryFails:true});
+  await assert.rejects(launchChrome(process.execPath),error=>{
+    assert.equal(error.message,'BROWSER_CLEANUP_INVENTORY_FAILED');
+    assert.deepEqual(error.cleanup,{browser:false,listener:false,profile_removed:false,retained_profile:f.profile,cleanup_error:'BROWSER_CLEANUP_INVENTORY_FAILED'});
+    return true;});
+  assert.equal(f.alive,false);assert.equal(fs.existsSync(f.profile),true);
+});
