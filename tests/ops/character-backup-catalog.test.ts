@@ -156,8 +156,9 @@ it('source guard recognizes SQL and JS/template DDL, ignores comments, and rejec
     { file: 'runtime.mjs', text: '// CREATE TABLE ignored_js (id INT)\nconst ddl = `create table IF NOT EXISTS unregistered_js (id INT)`; const prose = "CREATE TABLE IF NOT EXISTS or new";' },
     { file: 'dynamic.mjs', text: 'const ddl = `CREATE TABLE ${name} (id INT)`;' },
   ]);
-  expect(report.tables.map((t: {name: string}) => t.name)).toEqual(['unregistered_sql', 'char', 'unregistered_js']);
-  expect(report.unknownScope).toEqual(['unregistered_sql', 'unregistered_js']);
+  // Even an ambiguous description starting with CREATE TABLE fails closed.
+  expect(report.tables.map((t: {name: string}) => t.name)).toEqual(['unregistered_sql', 'char', 'unregistered_js', 'or']);
+  expect(report.unknownScope).toEqual(['unregistered_sql', 'unregistered_js', 'or']);
   expect(report.issues.at(-1)?.code).toBe('DYNAMIC_OR_QUALIFIED_TABLE');
 });
 

@@ -47,7 +47,7 @@ exit 0 只表示 **catalog 守門通過**，不是已驗證指定角色可備份
 
 ### 建表登記守門（不連 DB）
 
-`node --max-old-space-size=512 scripts/check-character-backup-catalog.mjs` 掃 dashboard entry 的本機 import／export／字面 dynamic import 圖（TypeScript AST），以及 `ops/ro-stack` 中 Git 管理或未忽略的新 SQL 原始碼。對 CREATE TABLE 名稱呼叫工具匯出的同一分類函式；新表未登記即 exit 1，附來源檔／行。JS 註解、SQL 註解及無建表語法的說明文字不算 DDL；動態或 qualified table 名稱拒絕，不以 prefix 猜分類。
+`node --max-old-space-size=512 scripts/check-character-backup-catalog.mjs` 掃 dashboard entry 的本機 import／export／字面 dynamic import 圖（TypeScript AST），以及 `ops/ro-stack` 中 Git 管理或未忽略的新 SQL 原始碼。對 CREATE TABLE 名稱呼叫工具匯出的同一分類函式；新表未登記即 exit 1，附來源檔／行。JS 註解、普通 SQL 註解及無 CREATE TABLE 前綴的說明文字不算 DDL；MySQL／MariaDB 可執行註解仍檢查。動態或 qualified table 名稱、含 CREATE TABLE 的字串拼接片段拒絕，不以 prefix 猜分類。這是保守來源檢查，不是完整 SQL／JavaScript 求值器；有 CREATE TABLE 前綴的說明字串也可能被拒絕。任意拆開 CREATE／TABLE 的字串、非字面匯入及程式計算出的 SQL 不在靜態辨識保證內，審查仍須核對。
 
 範圍是 Web runtime 與 schema DDL，不是測試 fixture 或獨立維護工具產生的臨時備份表。新增 runtime 模組只要由 entry 匯入就自動納入；跨 schema 或動態建表須先改成可核對的明確登記。新測試 `tests/ops/character-backup-catalog.test.ts` 由既有 Vitest `tests/**/*.test.ts` 自動執行（`npm test`），沒有第二條 npm pretest 或 notify baseline 變更。
 

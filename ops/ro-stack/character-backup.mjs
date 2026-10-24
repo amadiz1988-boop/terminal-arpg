@@ -76,8 +76,8 @@ function checkCatalog(catalog, includeAccount = false, issues = null) {
     if (catalog.tables.some(t => t.name === child) && !catalog.tables.some(t => t.name === parent)) fail('SCHEMA_REQUIRED');
   for (const t of catalog.tables) {
     table = t.name;
-    ident(t.name);
-    for (const c of t.columns) ident(c.name);
+    try { ident(t.name); for (const c of t.columns) ident(c.name); }
+    catch (error) { fail(error.message); }
     try { classifyCharacterTable(t.name); } catch (error) { fail(error.message); }
     const declared = CHAR_COLUMNS[t.name] ?? (direct(t) || ADMIN.has(t.name) || t.name === 'pet' || EXCLUDED_CHAR.has(t.name) ? ['char_id'] : []);
     if (t.columns.some(c => /char/i.test(c.name) && !declared.includes(c.name))) fail('UNKNOWN_SCOPE');

@@ -8,7 +8,9 @@ import { classifyCharacterTable } from '../ops/ro-stack/character-backup.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const ast = (file, text) => ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
-const sqlText = text => text.replace(/\/\*[\s\S]*?\*\/|--[^\r\n]*|#[^\r\n]*|'(?:''|\\.|[^'\\])*'/g, match => match.replace(/[^\r\n]/g, ' '));
+const sqlText = text => text
+  .replace(/\/\*(?:M)?!\d*[ \t]*([\s\S]*?)\*\//gi, (match, body) => match.slice(0, match.length - body.length - 2).replace(/[^\r\n]/g, ' ') + body + '  ')
+  .replace(/\/\*[\s\S]*?\*\/|--[^\r\n]*|#[^\r\n]*|'(?:''|\\.|[^'\\])*'/g, match => match.replace(/[^\r\n]/g, ' '));
 
 export function checkSchemaSources(sources) {
   const tables = [], issues = [];
@@ -18,7 +20,13 @@ export function checkSchemaSources(sources) {
     else {
       const source = ast(file, text);
       function visit(node) {
-        if (ts.isStringLiteralLike(node)) fragments.push({ text: node.text, line: source.getLineAndCharacterOfPosition(node.getStart()).line + 1 });
+        if (ts.isStringLiteralLike(node)) {
+          let parent = node.parent;
+          while (ts.isParenthesizedExpression(parent)) parent = parent.parent;
+          fragments.push({ text: node.text,
+            concatenated: ts.isBinaryExpression(parent) && parent.operatorToken.kind === ts.SyntaxKind.PlusToken,
+            line: source.getLineAndCharacterOfPosition(node.getStart()).line + 1 });
+        }
         if (ts.isTemplateExpression(node)) fragments.push({
           text: node.head.text + node.templateSpans.map(span => '${dynamic}' + span.literal.text).join(''),
           line: source.getLineAndCharacterOfPosition(node.getStart()).line + 1,
@@ -29,9 +37,12 @@ export function checkSchemaSources(sources) {
     }
     for (const fragment of fragments) {
       const sql = sqlText(fragment.text);
-      if (/^\s*CREATE\s+(?:OR\s+REPLACE\s+)?(?:TEMPORARY\s+)?TABLE(?:\s+IF\s+NOT\s+EXISTS)?\s*$/i.test(sql))
+      if ((fragment.concatenated && /\bCREATE\s+(?:OR\s+REPLACE\s+)?(?:TEMPORARY\s+)?TABLE\b/i.test(sql)) ||
+          /^\s*CREATE\s+(?:OR\s+REPLACE\s+)?(?:TEMPORARY\s+)?TABLE(?:\s+IF\s+NOT\s+EXISTS)?\s*$/i.test(sql)) {
         issues.push({ file, line: fragment.line, code: 'UNRESOLVED_CREATE_TABLE' });
-      for (const match of sql.matchAll(/\bCREATE\s+(?:OR\s+REPLACE\s+)?(?:TEMPORARY\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?([^\s(]+)\s*(?=\(|LIKE\b|AS\b)/gi)) {
+        continue;
+      }
+      for (const match of sql.matchAll(/\bCREATE\s+(?:OR\s+REPLACE\s+)?(?:TEMPORARY\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?([^\s(]+)/gi)) {
         const name = match[1].replace(/^`([^`]+)`$/, '$1');
         const location = { file, line: fragment.line + sql.slice(0, match.index).split('\n').length - 1 };
         if (!/^[A-Za-z0-9_]+$/.test(name)) {
