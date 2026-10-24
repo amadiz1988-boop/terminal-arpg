@@ -4270,7 +4270,7 @@ async function queueOwnershipCommand(
   if (stateRevision) {
     const currentMirror = stateSseBroker.relay?.healthy ? stateSseBroker.relay.mirror(charId) : null;
     if (!currentMirror || currentMirror.epoch !== mirror.epoch ||
-        ((action === 'allocate_stat_point' || action === 'allocate_skill_point') && currentMirror.f?.owner !== 'SERVER_AGENT'))
+        ((action === 'allocate_stat_point' || action === 'allocate_skill_point') && currentMirror.f?.owner !== SERVER_AGENT_OWNER))
       throw new HttpError(503, '系統狀態暫時無法讀取，已停止操作以保護角色', 0, '', 'refused');
   }
   farmOperations.assertCurrent();
