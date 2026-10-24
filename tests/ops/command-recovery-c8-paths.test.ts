@@ -153,6 +153,18 @@ const rows: Row[] = [
       trigger(a); await drain(); mark();
       return a;
     }},
+  {path: 'this page got the 202, then saw 300 other terminals; another page cleared the shared row', events: ['POST', 'GET'], closed: true,
+    async run(h, trigger, mark) {
+      const a = h.page(), b = h.page(); await a.start(); await b.start();
+      a.watch(); await a.post(async () => {h.events.push('POST'); return queued;});
+      // Ordinary traffic: other commands' terminals reach this page's bus (each one cleans its own journal identity).
+      for (let index = 0; index < 300; index++)
+        a.c.StateDelta.commands.deliver({command: {...terminal, commandId: id.slice(0, -4) + index.toString(16).padStart(4, '0')}});
+      b.c.StateDelta.commands.deliver({command: terminal}); await drain();
+      expect(await a.journal().pending(owner)).toEqual([]);
+      trigger(a); await drain(); mark();
+      return a;
+    }},
   {path: 'another page\'s hunt journey known here only by push; its terminal was lost and the row is gone', events: ['GET'], closed: true,
     async run(h, trigger, mark) {
       const hunt = {commandId: id, ...owner, action: 'hunt', status: 'ACCEPTED'};
