@@ -112,6 +112,22 @@ await test('M1 entry joins the same receipt with late catalog fields across film
     }
   }
 });
+await test('M1 film completion rechecks late fields; current invalid menus still refuse',async()=>{
+  for(const stale of [{map:'prontera'},{job:1},{lv:[39,40]},{skp:1}]){
+    const h=pushed({...live,rev:3}),store=storage(),film=deferred(),playing=deferred(),events=[];
+    const row={...entered,receipt:{...entry,entryMode:'CROSS_MAP',originMap:'prontera',travelMode:'TELEPORT'}};
+    store.setItem('service-entry-pending-9',JSON.stringify({...entryIntent,presentation:'LOCAL'}));
+    const s=new ServiceEntrySession({storage:store,jobStorage:storage(),request:async()=>({command:row}),update:state=>events.push(state)});
+    let settled=false;const run=s.enter('JOB_CHANGE',9,()=>{playing.resolve();return film.promise;},{restore:true});void run.then(()=>settled=true);
+    await playing.promise;h.delta({rev:3,...stale});film.resolve('ended');await flush();
+    assert.equal(settled,false);assert.equal(store.rows.size,1);assert.equal(events.includes('ERROR'),false);
+    h.delta(live);assert.equal(await run,true);assert.equal(events.at(-1),'READY');assert.equal(store.rows.size,0);
+  }
+  for(const fields of [{...live,rev:5,job:1},{...live,rev:5,lv:[41,40]},{...live,rev:5,skp:1},{...live,rev:5,map:'prontera'},
+    {...live,rev:3,resident:false},{...live,rev:3,owner:'CLIENT'},{...live,rev:3,own:'CLIENT'}]){
+    const h=await opening({fields});assert.equal(h.ok,false);assert.equal(h.session.state,'ERROR');assert.equal(serviceGets(h.paths).length,0);
+  }
+});
 await test('intent carries only current job and chosen next job',()=>assert.deepEqual(jobChangePayload(intent),{currentJob:6,nextJob:12}));
 await test('browser thresholds/quest/raw NPC rejected',()=>{for(const key of ['requiredBaseLv','questId','npcName','skillPoint','material'])assert.throws(()=>jobChangePayload({...intent,[key]:1}));});
 await test('Chinese legal branches preserved from Native',()=>assert.equal(parseJobChangeOptions(entry.jobChange).options[1].displayNameZh,'流氓'));

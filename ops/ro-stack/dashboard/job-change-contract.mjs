@@ -57,9 +57,14 @@ export function jobChangeSnapshot({command, intent, live}) {
       entry.npcName !== JOB_CHANGE_NPC || entry.targetMap !== JOB_CHANGE_MAP ||
       (command.accountId !== undefined && command.accountId !== accountId) ||
       (entry.accountId !== undefined && entry.accountId !== accountId) ||
-      (entry.charId !== undefined && entry.charId !== charId) ||
-      serviceEntryLiveVerdict(command, intent, live) !== 'READY' || live.map !== JOB_CHANGE_MAP ||
-      !jobChangeCatalogCurrent(catalog, live)) return fail('JOB_CHANGE_OPTIONS_STALE');
+      (entry.charId !== undefined && entry.charId !== charId)) return fail('JOB_CHANGE_OPTIONS_STALE');
+  const verdict = serviceEntryLiveVerdict(command, intent, live);
+  if (verdict !== 'READY') return fail(verdict);
+  if (live.map !== JOB_CHANGE_MAP || !jobChangeCatalogCurrent(catalog, live)) {
+    // Older fields cannot invalidate this receipt's menu; keep the original join until they arrive.
+    if (!int(live.rev) || live.rev < entry.resultingRevision) return fail('WAIT');
+    return fail('JOB_CHANGE_OPTIONS_STALE');
+  }
   return {...catalog, charId, accountId, revision: entry.resultingRevision, entryCommandId: entry.commandId,
     map: live.map, consistent: true, npcName: JOB_CHANGE_NPC, targetMap: JOB_CHANGE_MAP,
     services: [{npcName: JOB_CHANGE_NPC, targetMap: JOB_CHANGE_MAP}]};

@@ -244,6 +244,11 @@ export class ServiceEntrySession {
         const own = c => c?.commandId === intent.commandId && c.charId === charId && c.action === 'service_enter';
         // A row for this request that names another character or action decides too (SERVICE_RECEIPT_MISMATCH below): with no
         // deadline failure (W2 fix5) waiting longer could not fix it.
+        const liveVerdict = (c, live) => {
+          if (serviceKind !== 'JOB_CHANGE') return serviceEntryLiveVerdict(c, intent, live);
+          const snapshot = jobChangeSnapshot({command: c, intent, live});
+          return snapshot.consistent ? 'READY' : snapshot.reason;
+        };
         let uncertainShown = false;
         const decided = (c, live) => {
           if (c?.commandId !== intent.commandId) return false;
@@ -253,7 +258,7 @@ export class ServiceEntrySession {
             if (!uncertainShown) { uncertainShown = true; this.emit('CHECKING'); }
             return false;
           }
-          return outcome !== 'PENDING' && (c.status !== 'CONFIRMED' || serviceEntryLiveVerdict(c, intent, live) !== 'WAIT');
+          return outcome !== 'PENDING' && (c.status !== 'CONFIRMED' || liveVerdict(c, live) !== 'WAIT');
         };
         let command = result?.command ?? null, live = bus?.live?.(charId) ?? null;
         if (own(command)) bus?.deliver?.({command});
@@ -277,7 +282,7 @@ export class ServiceEntrySession {
         if (outcome === 'UNCERTAIN') throw Error(command.reasonCode);
         if (command.status === 'CONFIRMED') {
           terminalConfirmed = true;
-          const verdict = serviceEntryLiveVerdict(command, intent, live ?? bus?.live?.(charId) ?? null);
+          const verdict = liveVerdict(command, live ?? bus?.live?.(charId) ?? null);
           if (verdict !== 'READY' && verdict !== 'WAIT') { this.storage.removeItem(key(charId)); throw Error(verdict); }
           if (verdict === 'READY') {
             // A new entry needs the validated same-Hub receipt to waive its film.
@@ -291,6 +296,16 @@ export class ServiceEntrySession {
             if (!current() || mediaResult === 'cancelled') return false;
             if(mediaResult !== 'ended' && mediaResult !== 'restored' && !(mediaResult === 'local' && command.receipt.entryMode === 'SAME_MAP'))
               throw Error('SERVICE_ANIMATION_INCOMPLETE');
+            // Playback can outlive the fields that admitted it. Rejoin the same ID before opening the menu.
+            if (serviceKind === 'JOB_CHANGE') {
+              live = bus?.live?.(charId) ?? live;
+              if (!decided(command, live)) {
+                const joined = await waitJoinPastDeadline(bus, intent.commandId, decided,
+                  {charId, timeoutMs: 90000, isCurrent: current, signal: lifecycle.signal, onDeadline: () => this.emit('CHECKING')});
+                if (joined) ({command, live} = joined);
+              }
+              if (!current()) return false;
+            }
             // JOB_CHANGE's opening-time menu is in THIS receipt; other service reads are unchanged.
             const snapshot = serviceKind === 'JOB_CHANGE'
               ? jobChangeSnapshot({command, intent, live: bus?.live?.(charId) ?? live})
