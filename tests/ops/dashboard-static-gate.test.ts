@@ -1,13 +1,15 @@
 import {afterEach, expect, it} from 'vitest';
-import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import {tmpdir} from 'node:os';
 import {spawnSync} from 'node:child_process';
 import {createRequire} from 'node:module';
 
 const {checkDashboardStaticPresence} = createRequire(import.meta.url)('../../scripts/check-dashboard-static-presence.mjs');
-const roots: string[] = [];
-afterEach(() => {for (const root of roots.splice(0)) rmSync(root, {recursive: true, force: true});});
+const cleanup: (() => void)[] = [];
+afterEach(() => {for (const stop of cleanup.splice(0).reverse()) stop();});
+const temp = () => {const root = mkdtempSync(join(tmpdir(), 'g211-static-plan-')); cleanup.push(() => rmSync(root, {recursive: true, force: true})); return root;};
+const put = (base: string, file: string, value: string) => {const path = join(base, file); mkdirSync(resolve(path, '..'), {recursive: true}); writeFileSync(path, value);};
 
 it('automatically checks actual publication paths that belong in a clean checkout', () => {
   const manifest = JSON.parse(readFileSync('scripts/dashboard-static-files.json', 'utf8'));
@@ -17,25 +19,46 @@ it('automatically checks actual publication paths that belong in a clean checkou
   const privateFiles = new Set(ignored.stdout.trim().split(/\r?\n/));
   const files = manifest.files.filter((file: string) => !privateFiles.has(prefix + file));
   const result = checkDashboardStaticPresence(resolve(prefix), {files});
+  console.log(`CHECKOUT_PRESENCE total=${result.total} missing=${result.missing.length}`);
   expect(result.total).toBe(files.length);
   expect(result.missing).toEqual([]);
 });
 
-it('deployment planning rejects a nonexistent publication path before any promotion', () => {
-  const root = mkdtempSync(join(tmpdir(), 'g211-static-plan-'));
-  roots.push(root);
+for (const mode of ['missing', 'overlay-present', 'removed', 'directory', 'malformed', 'module-only']) it.runIf(process.platform === 'win32')(`deployment publication gate/${mode}: checks the final installed plus candidate tree`, () => {
+  const root = temp();
   const target = join(root, 'target'), candidate = join(root, 'candidate'), runs = join(root, 'runs');
-  const put = (base: string, file: string, value: string) => {const path = join(base, file); mkdirSync(resolve(path, '..'), {recursive: true}); writeFileSync(path, value);};
+  put(target, 'ops/ro-stack/dashboard.mjs', 'import "./dashboard/backend.mjs";');
   put(target, 'ops/ro-stack/dashboard/index.html', '<!doctype html><title>fixture</title>');
-  put(candidate, 'ops/ro-stack/dashboard/index.html', '<!doctype html><title>candidate</title>');
-  // Only this installed/candidate publication policy defines what the server will serve, including private media.
-  put(candidate, 'ops/ro-stack/dashboard-static-files.mjs', 'const browserFiles = ["index.html", "assets/private/missing.mp4"];\n');
+  if (mode !== 'module-only') put(candidate, 'ops/ro-stack/dashboard/index.html', '<!doctype html><title>candidate</title>');
+  // This installed/candidate publication policy defines what the server will serve, including private media.
+  put(candidate, 'ops/ro-stack/dashboard-static-files.mjs', mode === 'malformed' ? 'const browserFiles = arbitrary();\n'
+    : 'const browserFiles = ["index.html", "assets/private/media.jpg"];\n');
+  if (mode === 'overlay-present') put(candidate, 'ops/ro-stack/dashboard/assets/private/media.jpg', 'candidate media');
+  if (mode === 'removed' || mode === 'directory') put(target, 'ops/ro-stack/dashboard/assets/private/media.jpg', 'installed media');
+  if (mode === 'directory') mkdirSync(join(candidate, 'ops/ro-stack/dashboard/assets/private/media.jpg'), {recursive: true});
   const result = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', resolve('ops/ro-stack/deploy-211/deploy-211.ps1'),
-    '-DeployId', 'presence', '-FixtureRoot', root, '-ProductionRoot', target, '-CandidateDir', candidate, '-RunRoot', runs, '-SourceCommit', 'a'.repeat(40)],
+    '-DeployId', 'presence', '-FixtureRoot', root, '-ProductionRoot', target, '-CandidateDir', candidate, '-RunRoot', runs, '-SourceCommit', 'a'.repeat(40),
+    ...(mode === 'removed' ? ['-RemovePaths', 'ops/ro-stack/dashboard/assets/private/media.jpg'] : [])],
   {encoding: 'utf8', timeout: 30000, windowsHide: true});
+  console.log(`STATIC_PLAN ${mode} exit=${result.status}`);
   const plan = JSON.parse(readFileSync(join(runs, 'presence/plan.json'), 'utf8'));
-  expect(plan.blockers.join('\n')).toContain('STATIC_PUBLICATION_MISSING');
-  expect(plan.blockers.join('\n')).toContain('assets/private/missing.mp4');
-  expect(result.status, result.stdout + result.stderr).toBe(2);
+  if (mode === 'overlay-present') {expect(plan.blockers, result.stdout + result.stderr).toEqual([]); expect(result.status).toBe(0);}
+  else {
+    expect(plan.blockers.join('\n'), result.stdout + result.stderr).toContain('STATIC_PUBLICATION_MISSING');
+    expect(plan.blockers.join('\n')).toContain(mode === 'malformed' ? 'Invalid static publication module' : 'assets/private/media.jpg');
+    expect(result.status).toBe(2);
+  }
   expect(readFileSync(join(target, 'ops/ro-stack/dashboard/index.html'), 'utf8')).toContain('fixture');
+});
+
+it('the CLI entered through a junction cannot silently succeed on missing files', () => {
+  const root = temp(), scripts = join(root, 'scripts'), alias = join(root, 'alias'), empty = join(root, 'empty');
+  mkdirSync(scripts); mkdirSync(empty);
+  for (const file of ['check-dashboard-static-presence.mjs', 'generate-dashboard-static-files.mjs']) copyFileSync(join('scripts', file), join(scripts, file));
+  put(scripts, 'dashboard-static-files.json', JSON.stringify({files: ['missing.html']}));
+  // The link points only to this disposable three-file fixture, never to the repo, node_modules or real assets.
+  symlinkSync(scripts, alias, 'junction'); cleanup.push(() => unlinkSync(alias));
+  const result = spawnSync(process.execPath, [join(alias, 'check-dashboard-static-presence.mjs'), '--web-root', empty], {encoding: 'utf8', timeout: 10000, windowsHide: true});
+  expect(result.status, result.stderr).toBe(1);
+  expect(JSON.parse(result.stdout)).toMatchObject({total: 1, missing: [{file: 'missing.html', isFile: false}]});
 });

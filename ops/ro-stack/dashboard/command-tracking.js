@@ -15,6 +15,7 @@
     {code, data: {admission: 'refused'}, cause});
   // Delivery identities, not gameplay results. No TTL eviction; a claimed ID may leave after a later reconnect 404.
   function createRecoveryJournal({storage, locks, viewer = `${Date.now()}:${Math.random()}`} = {}) {
+    const deliveries = new Map(); // Local continuations only; durable identities remain in the bounded journal.
     const run = async (owner, update, options = {}, write = true) => {
       if (!recoveryOwner(owner) || typeof locks?.request !== 'function') throw recoveryError();
       const key = `g211-command-recovery:${owner.accountId}:${owner.charId}`;
@@ -46,7 +47,8 @@
     // The original chain owns this per-ID lease, including resend backoff. A different viewer is not proof of death.
     const delivery = async (owner, id, work, options = {}, probe = false) => {
       if (!recoveryOwner(owner) || !recoveryId(id) || typeof locks?.request !== 'function') throw recoveryError();
-      const active = scope(options.signal); let timer, cancel, acquired = false;
+      const key = `g211-command-delivery:${owner.accountId}:${owner.charId}:${id}`;
+      const active = scope(options.signal); let timer, cancel, acquired = false, local;
       const current = () => !active.signal.aborted && options.isCurrent?.() !== false;
       try {
         const stopped = new Promise((_resolve, reject) => {
@@ -56,16 +58,32 @@
           if (active.signal.aborted) cancel();
         });
         timer = setTimeout(active.abort, 12_000);
+        // A C8 event before POST is not recovery. Once an attempt started, retain that event until its original chain
+        // releases the lease, then let the same C8 job probe/read. Cancellation follows the replay generation, not a timer.
+        const original = probe && deliveries.get(key);
+        if (original?.started) {
+          if (options.defer) {options.defer(original.finished); return false;}
+          clearTimeout(timer); await Promise.race([stopped, original.finished]);
+        }
         // Web Locks forbids signal together with ifAvailable. The outer race and callback guard cover cancellation.
-        const locked = locks.request(`g211-command-delivery:${owner.accountId}:${owner.charId}:${id}`,
+        const locked = locks.request(key,
           {mode: 'exclusive', ...(probe ? {ifAvailable: true} : {signal: active.signal})}, lock => {
             if (!current() || !lock) return false;
             acquired = true; clearTimeout(timer);
-            return Promise.race([stopped, Promise.resolve().then(() => current() ? work() : false)]);
+            if (!probe) {
+              if (deliveries.size >= 256) throw recoveryError(null, 'COMMAND_RECOVERY_FULL');
+              let finish;
+              local = {started: false, finished: new Promise(resolve => {finish = resolve;}), finish: () => finish()};
+              deliveries.set(key, local);
+            }
+            return Promise.race([stopped, Promise.resolve().then(() => current() ? work(() => {if (local) local.started = true;}) : false)]);
           });
         return await Promise.race([stopped, locked]);
       } catch (error) {throw acquired || error?.data?.admission === 'refused' ? error : recoveryError(error);}
-      finally {clearTimeout(timer); active.signal.removeEventListener('abort', cancel); active.abort();}
+      finally {
+        clearTimeout(timer); active.signal.removeEventListener('abort', cancel); active.abort();
+        if (local) {if (deliveries.get(key) === local) deliveries.delete(key); local.finish();}
+      }
     };
     return {
       delivery,
@@ -294,13 +312,13 @@
     try {
       if (!current()) throw cancelled();
       recovery = captureRecovery(charId);
-      const send = async () => {
+      const send = async (started = () => {}) => {
       if (recovery && !await waiting(() => recovery.journal.begin(recovery.owner, commandId, {signal: active.signal, isCurrent: current})))
         throw Object.assign(Error('這筆指令仍在確認中，繼續等候伺服器推送'), {code: 'COMMAND_ALREADY_TRACKED', acceptanceUnknown: true});
       for (let retry = 0; ; retry += 1) {
         if (!current()) throw cancelled();
         try {
-          const result = await waiting(() => attempt(active.signal, retry));
+          const result = await waiting(() => {started(); return attempt(active.signal, retry);});
           completeRecovery(result?.data?.command);
           if (recovery && bodyAdmissionRefused(result?.data ?? result?.body)) {
             try {await waiting(() => recovery.journal.refuse(recovery.owner, commandId, {signal: active.signal, isCurrent: current}));}

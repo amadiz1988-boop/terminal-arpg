@@ -120,7 +120,7 @@
       timers.clear();
       jobs.clear();
     };
-    async function readOne(id, retried = false, active = lifecycle, reconnect = false, recovery = null) {
+    async function readOne(id, retried = false, active = lifecycle, reconnect = false, recovery = null, defer = null) {
       if (active.signal.aborted) return;
       const cid = bus.charOf(id) ?? charId(), writer = root.stateWriter, token = writer?.token();
       const current = () => active === lifecycle && !active.signal.aborted && cid === charId() && (!recovery || recovery.isCurrent()) && (!writer ||
@@ -134,13 +134,15 @@
       let canAbandon = reconnect;
       try {
         if (recovery) {
-          const available = await recovery.journal.recover(recovery.owner, id, {signal: active.signal, isCurrent: current, exhaust: reconnect});
-          // A newly observed/local ID still belongs to its POST chain, not C8. Restored viewers retain their one-shot read;
-          // a live original lease still prevents them from exhausting or abandoning that chain.
+          const available = await recovery.journal.recover(recovery.owner, id, {signal: active.signal, isCurrent: current, exhaust: reconnect, defer});
+          // Before POST there is nothing to recover. An in-flight local POST defers this same C8 job until its lease ends.
+          // Restored viewers retain their one-shot read; a live foreign lease cannot grant exhaust/abandon eligibility.
           if (!available && !recovery.restored) return;
           canAbandon = reconnect && available;
         }
         if (!current()) return;
+        const latest = bus.latest?.(id);
+        if (bus.isTerminal?.(latest) && matches(latest)) {root.CommandTracking.completeRecovery(latest); return;}
         const command = await read(cid, id, {signal: active.signal});
         deliver(command);
       } catch (error) {
@@ -172,18 +174,26 @@
           timer = setTimer(finish, Math.max(1, wait));
           if (!done) timers.add(timer);
         });
-        if (current() && (recovery || bus.pending(Number.MAX_SAFE_INTEGER, charId()).includes(id))) await readOne(id, true, active, reconnect, recovery);
+        if (current() && (recovery || bus.pending(Number.MAX_SAFE_INTEGER, charId()).includes(id))) await readOne(id, true, active, reconnect, recovery, defer);
       }
     }
     const pump = () => {
       let running = [...jobs.values()].filter(job => job.running).length;
       for (const [id, job] of jobs) {
         if (running >= 8) break;
-        if (job.running) continue;
+        if (job.running || job.deferred) continue;
         job.running = true; running++;
-        void readOne(id, false, job.active, job.reconnect, job.recovery).finally(() => {
+        void readOne(id, false, job.active, job.reconnect, job.recovery, finished => {job.deferred = finished;}).finally(() => {
           if (jobs.get(id) !== job) return;
-          jobs.delete(id); pump();
+          if (job.deferred) {
+            job.running = false;
+            // Keep the same bounded C8 job, but a live POST must not consume a GET slot for other durable IDs.
+            void job.deferred.then(() => {
+              if (jobs.get(id) !== job || job.active.signal.aborted) return;
+              job.deferred = null; pump();
+            });
+          } else jobs.delete(id);
+          pump();
         });
       }
     };
