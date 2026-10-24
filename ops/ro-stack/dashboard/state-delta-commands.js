@@ -113,6 +113,14 @@
       return active;
     };
     let lifecycle = nextScope();
+    const matches = (command, id, cid, recovery) => command?.commandId === id && Number(command.charId) === cid &&
+      (!recovery || command.accountId === undefined || Number(command.accountId) === recovery.owner.accountId);
+    // This page's bus already holds the ID's terminal: the read has its answer, so close the recovery row without a GET.
+    const settledHere = (id, cid, recovery) => {
+      const latest = bus.latest?.(id);
+      if (!bus.isTerminal?.(latest) || !matches(latest, id, cid, recovery)) return false;
+      root.CommandTracking.completeRecovery(latest); return true;
+    };
     const closed = () => {
       firstFull = false;
       lifecycle.abort();
@@ -120,21 +128,25 @@
       timers.clear();
       jobs.clear();
     };
-    async function readOne(id, retried = false, active = lifecycle, reconnect = false, recovery = null) {
+    async function readOne(id, retried = false, active = lifecycle, reconnect = false, recovery = null, defer = null) {
       if (active.signal.aborted) return;
       const cid = bus.charOf(id) ?? charId(), writer = root.stateWriter, token = writer?.token();
       const current = () => active === lifecycle && !active.signal.aborted && cid === charId() && (!recovery || recovery.isCurrent()) && (!writer ||
         root.stateWriter === writer && writer.token() === token && writer.isCurrent?.() !== false);
       if (!Number.isSafeInteger(cid) || cid <= 0 || recovery && recovery.owner.charId !== cid || !current()) return;
-      const matches = command => command?.commandId === id && Number(command.charId) === cid &&
-        (!recovery || command.accountId === undefined || Number(command.accountId) === recovery.owner.accountId);
-      const cached = bus.latest?.(id);
-      if (bus.isTerminal?.(cached) && matches(cached)) {root.CommandTracking.completeRecovery(cached); return;}
-      const deliver = command => {if (current() && matches(command)) bus.deliver({command});};
+      if (settledHere(id, cid, recovery)) return;
+      const deliver = command => {if (current() && matches(command, id, cid, recovery)) bus.deliver({command});};
       let canAbandon = reconnect;
       try {
-        if (recovery && reconnect) canAbandon = await recovery.journal.recover(recovery.owner, id, {signal: active.signal, isCurrent: current});
-        if (!current()) return;
+        if (recovery) {
+          // The journal's single C8 decision: false = this event lost nothing of this ID (or this job waits for the local 202),
+          // null = read once without exhaust/abandon, true = read with the durable row's abandon eligibility.
+          const plan = await recovery.journal.recover(recovery.owner, id, {signal: active.signal, isCurrent: current, exhaust: reconnect, defer,
+            durable: recovery.durable === true, evidence: bus.latest?.(id) != null});
+          if (plan === false) return;
+          canAbandon = reconnect && plan === true;
+        }
+        if (!current() || settledHere(id, cid, recovery)) return;
         const command = await read(cid, id, {signal: active.signal});
         deliver(command);
       } catch (error) {
@@ -166,18 +178,28 @@
           timer = setTimer(finish, Math.max(1, wait));
           if (!done) timers.add(timer);
         });
-        if (current() && (recovery || bus.pending(Number.MAX_SAFE_INTEGER, charId()).includes(id))) await readOne(id, true, active, reconnect, recovery);
+        if (current() && (recovery || bus.pending(Number.MAX_SAFE_INTEGER, charId()).includes(id))) await readOne(id, true, active, reconnect, recovery, defer);
       }
     }
     const pump = () => {
       let running = [...jobs.values()].filter(job => job.running).length;
       for (const [id, job] of jobs) {
         if (running >= 8) break;
-        if (job.running) continue;
+        if (job.running || job.deferred) continue;
         job.running = true; running++;
-        void readOne(id, false, job.active, job.reconnect, job.recovery).finally(() => {
+        void readOne(id, false, job.active, job.reconnect, job.recovery, finished => {job.deferred = finished;}).finally(() => {
           if (jobs.get(id) !== job) return;
-          jobs.delete(id); pump();
+          if (job.deferred) {
+            job.running = false;
+            // Keep the same bounded C8 job, but a live POST must not consume a GET slot for other durable IDs.
+            void job.deferred.then(() => {
+              if (jobs.get(id) !== job || job.active.signal.aborted) return;
+              // The chain already brought this ID's terminal: that closes the promised read without a GET.
+              if (settledHere(id, bus.charOf(id) ?? charId(), job.recovery)) jobs.delete(id); else job.deferred = null;
+              pump();
+            });
+          } else jobs.delete(id);
+          pump();
         });
       }
     };
@@ -193,7 +215,7 @@
       try {recovery = root.CommandTracking.captureRecovery(charId());}
       catch {root.console?.warn('COMMAND_RECOVERY_READ_UNKNOWN'); return 0;}
       if (!recovery) {
-        for (const [id, job] of jobs) if (!job.running && !ids.includes(id)) jobs.delete(id);
+        for (const [id, job] of jobs) if (!job.running && !job.deferred && !ids.includes(id)) jobs.delete(id);
         for (const id of ids) if (!jobs.has(id)) jobs.set(id, {active, recovery: null, reconnect, running: false});
         pump(); return ids.length;
       }
@@ -202,9 +224,12 @@
         const merged = new Map(rows.map(row => [row.commandId, reconnect || fresh && row.restored]));
         // Observer recovery retains its eight-ID total cap; durable journal identities keep their own bounded drain.
         for (const id of observerIds()) if (!merged.has(id)) merged.set(id, reconnect);
-        for (const [id, job] of jobs) if (!job.running && !merged.has(id)) jobs.delete(id);
+        // A deferred job is a read an earlier snapshot already promised; a later snapshot or budget does not cancel it.
+        for (const [id, job] of jobs) if (!job.running && !job.deferred && !merged.has(id)) jobs.delete(id);
         const claimed = new Set(rows.filter(row => row.claimed).map(row => row.commandId));
-        for (const [id, eligible] of merged) if (!jobs.has(id)) jobs.set(id, {active, recovery: {...recovery, claimed: claimed.has(id)}, reconnect: eligible, running: false});
+        // durable: the ID had a journal row at this event, so a row cleared later is not proof that it was never sent.
+        const durable = new Set(rows.map(row => row.commandId));
+        for (const [id, eligible] of merged) if (!jobs.has(id)) jobs.set(id, {active, recovery: {...recovery, claimed: claimed.has(id), durable: durable.has(id)}, reconnect: eligible, running: false});
         pump();
       }).catch(() => root.console?.warn('COMMAND_RECOVERY_READ_UNKNOWN'));
       return ids.length;

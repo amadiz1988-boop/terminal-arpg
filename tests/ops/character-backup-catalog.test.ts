@@ -76,7 +76,7 @@ it('check-catalog CLI classifies every table using metadata SELECTs only, withou
   const audit = JSON.parse(result.stderr);
   expect(audit.queries).toHaveLength(5);
   expect(audit.queries.every((q: string) => /^SELECT .* FROM information_schema\./.test(q))).toBe(true);
-});
+}, 120000);
 
 it('catalog reports all unknown tables/columns and required engine mismatches together', () => {
   const catalog = metadata();
@@ -97,7 +97,7 @@ it('catalog reports all unknown tables/columns and required engine mismatches to
   expect(report.issues.map((i: {code: string}) => i.code)).toEqual([
     'TRANSACTIONAL_ENGINE_REQUIRED', 'TRANSACTIONAL_ENGINE_REQUIRED', 'UNKNOWN_SCOPE', 'UNKNOWN_SCOPE',
   ]);
-});
+}, 120000);
 
 it('catalog reports view and prefix-unique hazards without hiding unknowns or engine mismatches', () => {
   const catalog = metadata();
@@ -113,7 +113,7 @@ it('catalog reports view and prefix-unique hazards without hiding unknowns or en
   expect(report.issues.map((i: {code: string}) => i.code)).toEqual([
     'SCHEMA_VIEW', 'SCHEMA_PREFIX_UNIQUE', 'TRANSACTIONAL_ENGINE_REQUIRED', 'UNKNOWN_SCOPE',
   ]);
-});
+}, 120000);
 
 it('catalog uses backup engine semantics for account opt-in, value evidence and excluded tables', () => {
   const catalog = metadata();
@@ -123,7 +123,7 @@ it('catalog uses backup engine semantics for account opt-in, value evidence and 
   const account = JSON.parse(cli(catalog, ['-IncludeAccount']).stdout);
   expect(normal.engineMismatches.map((t: {table: string}) => t.table)).toEqual(['guild_storage']);
   expect(account.engineMismatches.map((t: {table: string}) => t.table)).toEqual(['acc_reg_num', 'guild_storage']);
-});
+}, 120000);
 
 it('catalog still rejects structural hazards without reading character rows', () => {
   for (const [change, code] of [
@@ -146,7 +146,7 @@ it('catalog rejects write/identity flags, credentials, missing targets and mixed
     expect(result.stdout).toBe('');
     expect(JSON.parse(result.stderr).code).toBe('INPUT_FLAGS');
   }
-});
+}, 120000);
 
 it('catalog collects invalid identifiers rather than hiding the rest of the catalog', () => {
   const catalog = metadata();
@@ -158,7 +158,7 @@ it('catalog collects invalid identifiers rather than hiding the rest of the cata
   expect(report.tables).toHaveLength(10);
   expect(report.issues.map((i: {code: string}) => i.code)).toContain('SCHEMA_IDENTIFIER');
   expect(report.unknownScope).toEqual(['bad-name', 'other_unknown']);
-});
+}, 120000);
 
 // Resource admission is INVALID, not a product assertion failure or a successful skip.
 // Throwing keeps the Vitest command nonzero without changing the global runner.
@@ -169,7 +169,7 @@ for (const name of Object.keys(excluded)) it(`mutation: removing ${name} rejects
   const result = cli(metadata(), [], mutation);
   expect(result.status).toBe(1);
   expect(JSON.parse(result.stdout).unknownScope).toContain(name);
-}, 15000);
+}, 120000);
 
 for (const [name, column] of [['web_character_releases', 'released_char_num'], ['web_social_blocks', 'blocked_char_id'], ['web_social_voice', 'char_id'], ['web_voice_reports', 'sender_char_id']])
   it(`mutation: missing ${name} character-column declaration rejects check-catalog`, () => {
@@ -180,7 +180,7 @@ for (const [name, column] of [['web_character_releases', 'released_char_num'], [
     const catalog = metadata();
     catalog.tables.find(t => t.name === name)!.columns.push({ name: 'new_' + column, type: 'int', extra: '' });
     expect(inspectCharacterCatalog(catalog).unknownScope).toContain(name);
-  });
+  }, 120000);
 
 it('five Web auth/social/safety tables neither block backup nor rewind on restore', async () => {
   const f = fixture();

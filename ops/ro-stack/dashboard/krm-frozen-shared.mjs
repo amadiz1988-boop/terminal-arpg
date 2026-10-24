@@ -28,16 +28,15 @@ export function displayItem(row){
  const resolved=window.roAssetResolver?.resolveItemAsset(row);
  return {...row,name:resolved?.displayName||resolved?.name||row.name||`物品 #${row.itemId}`,icon:refineAssets[resolved?.asset?.webPath]||resolved?.asset?.webPath||row.icon||'',refine:row.currentRefine??row.refine??row.itemIdentity?.refine??0};
 }
-const FORGE_ART = '/assets/ui-themes/forge-brothers';
 const FORGE_FILM = Object.freeze({
-  src: `${FORGE_ART}/forge-loop.mp4`,
-  poster: `${FORGE_ART}/forge-poster.jpg`,
+  src: refineAssets.forgeLoop,
+  poster: refineAssets.forgePoster,
   // Heavy strike inside the 7.2 s loop; the forge stage shakes with it.
   heavyStrikes: [5.85],
 });
 const FORGE_REACTION = Object.freeze({
-  success: `${FORGE_ART}/forge-success.jpg`,
-  fail: `${FORGE_ART}/forge-fail.jpg`,
+  success: refineAssets.forgeSuccess,
+  fail: refineAssets.forgeFail,
 });
 const REFINE_UI = '/ro/client/town-service';
 // Renewal refine UI sounds: data0.grf data/wav/effect/refine/ (town-service-assets.json).
@@ -63,10 +62,10 @@ function forgeQuake(target, strong = false) {
 
 function forgeFilm(shakeTarget) {
   const video = create('video', 'forge-film');
-  Object.assign(video, { loop: true, playsInline: true, preload: 'auto', poster: refineAssets[FORGE_FILM.poster] || FORGE_FILM.poster });
+  Object.assign(video, { loop: true, playsInline: true, preload: 'auto', poster: FORGE_FILM.poster });
   video.setAttribute('playsinline', '');
   video.setAttribute('disablepictureinpicture', '');
-  video.src = refineAssets[FORGE_FILM.src] || FORGE_FILM.src;
+  video.src = FORGE_FILM.src;
   // Try with sound first; browsers without a recent gesture fall back to muted.
   video.muted = !forgeSoundAllowed();
   video.volume = forgeVolume();

@@ -3277,33 +3277,6 @@ async function manualTravelReadRefusal(account, charId, mapId, kind) {
   const availability = await playerWorldMapAvailability(account);
   return worldMapSelectionRefusal((kind === 'town' ? availability.towns : availability.maps).find((entry) => entry.map === mapId));
 }
-// W1 hotfix v2 (DECISIONS 2026-10-21「W1 熱修 v2 步驟 0」, option 1): the page-open World Tree return must not break a trip in progress.
-// As in the original server (busy is the server's refusal with a message, clif_msg MSI_BUSY), Native decides: the teleport carries
-// preserveTrip and Native refuses it with WORLD_MAP_BUSY while a supply journey, a farm arrival or a teleport is pending. The Web neither
-// fences, stops nor writes a marker for it; the result reaches the page through the command push (its command id is the request id).
-function queuePageOpenHubReturn(account, mapId, rawRequestId, controller) {
-  const requestId = teleportRequestId(rawRequestId, () => new HttpError(422, 'invalid_request_id'));
-  if (!requestId) return queuePreservedHubReturn(account, mapId, requestId, controller);
-  // Never join a manual admission's in-flight Native wait, even if the caller reuses its request id.
-  return teleportRequests.run(`page-open:${Number(account.accountId)}:${Number(account.characterId)}:${requestId}`,
-    () => queuePreservedHubReturn(account, mapId, requestId, controller),
-    { findDurable: async () => {
-      const command = await teleportStepCommand(account, Number(account.characterId), requestId, 'teleport');
-      return command ? { reason: 'WORLD_MAP_TELEPORT_DUPLICATE', targetMap: String(mapId ?? '').trim(), command } : null;
-    } });
-}
-async function queuePreservedHubReturn(account, mapId, requestId, controller) {
-  mapId = String(mapId ?? '').trim();
-  const row = playerWorldMapProjection.townRows.get(mapId);
-  if (mapId !== 'g8l_hub' || row?.kind !== 'town' || !row.townTeleportAvailable)
-    throw new HttpError(409, 'WORLD_MAP_DESTINATION_UNAVAILABLE', 0, '', 'refused');
-  if (controller.liveStatus?.fresh && controller.liveStatus.map === mapId)
-    return { reason: 'ALREADY_ON_TARGET_MAP', message: '已經在該地圖', targetMap: mapId };
-  const command = await queueOwnershipCommand(account, Number(account.characterId),
-    { action: 'world_map_teleport', expectedRevision: Number(controller.revision), commandId: teleportStepCommandId(requestId, 'teleport') },
-    { targetMap: mapId, kind: 'town', anchorX: row.landing?.x ?? 0, anchorY: row.landing?.y ?? 0, preserveTrip: true });
-  return { reason: 'WORLD_MAP_TELEPORT_QUEUED', targetMap: mapId, command };
-}
 // Explicit Browser intent cancels the old generation before waiting for Native.
 // Keep a cancelled marker on timeout: background recovery must not revive it.
 // The two retired optional argument slots retain PR276's pinned legacy call ABI until P-ASYNC-5.
@@ -12274,7 +12247,7 @@ process.once('SIGTERM', shutdownSafely);
 process.once('SIGINT', shutdownSafely);
 dashboardServer.listen(port, host, () => {
   console.log(`RO multiplayer dashboard listening on http://${host}:${port}`);
-  // G8L-211: no background DB/state reconciliation. Native #55 owns relocation,
-  // direct farm, deferred restore and automation recovery pushes.
+  // G8L-211 W-HUNT-a: no Web background reconciliation. Native owns the hunt journey
+  // (supply first, travel, arrival start) and pushes the result; the Web does not restore it.
 
 });

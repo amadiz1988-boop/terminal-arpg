@@ -159,6 +159,26 @@ function Get-Plan{
       if($assetExit -ne 0){$blockers+="ASSET_VERSIONS_NOT_SEALED($($assetCheck -join '; '))"}
     }
   }
+  # Validate the exact final publication policy against PROD + this item (private assets included), before any swap.
+  $policyRel='ops\ro-stack\dashboard-static-files.mjs'
+  $policy=Join-Path $ProductionRoot $policyRel
+  if($cand -and (Test-Path -LiteralPath (Join-Path $cand $policyRel))){$policy=Join-Path $cand $policyRel}
+  if($cand -and ((Test-Path -LiteralPath $policy) -or @($entries|Where-Object{$_.rel -eq $policyRel}).Count)){
+    $presence=Join-Path $here '..\..\..\scripts\check-dashboard-static-presence.mjs'
+    if(-not (Test-Path -LiteralPath $presence -PathType Leaf)){$blockers+='STATIC_PRESENCE_CHECKER_MISSING'}
+    elseif(@($entries|Where-Object{$_.rel -eq $policyRel -and $_.action -eq 'delete'}).Count){$blockers+='STATIC_PUBLICATION_POLICY_REMOVED'}
+    else{
+      $presenceArgs=@('--web-root',(Join-Path $ProductionRoot 'ops\ro-stack\dashboard'),'--repo-root',$ProductionRoot,'--overlay-root',$cand,'--publication-module',$policy)
+      foreach($e in $entries){if($e.action -eq 'delete'){$presenceArgs+=@('--removed-path',$e.rel.Replace('\','/'))}}
+      $previousErrorAction=$ErrorActionPreference
+      try{
+        $ErrorActionPreference='Continue'
+        $presenceCheck=& node $presence @presenceArgs 2>&1
+        $presenceExit=$LASTEXITCODE
+      }finally{$ErrorActionPreference=$previousErrorAction}
+      if($presenceExit -ne 0){$blockers+="STATIC_PUBLICATION_MISSING($($presenceCheck -join '; '))"}
+    }
+  }
   $restart=[bool]($RestartDashboard -or $dependencies.changed)
   foreach($e in $entries){
     $rel=$e.rel

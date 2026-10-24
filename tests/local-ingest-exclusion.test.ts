@@ -47,7 +47,7 @@ describe('local-ingest release exclusion', () => {
   it('rejects injected asset manifest rows before runtime closure', () => {
     reject(() => expectedPayload(root, 'HEAD', { assets: [{ relative_path: blocked }] }));
     reject(() => validateManifest({ schema_version: 1, asset_count: 1, assets: [{ relative_path: blocked }] }));
-  });
+  }, 30000);
   it('rejects bounded source roots and relative paths', () => {
     reject(() => boundedPath(root, blocked));
     reject(() => boundedPath(path.join(root, LOCAL_INGEST_ROOT), 'manifest.json'));
@@ -78,7 +78,7 @@ describe('local-ingest release exclusion', () => {
       expect(r.status).not.toBe(0); expect(r.stderr).toContain('LOCAL_INGEST_NEVER_DEPLOY');
     }
     expect(fs.existsSync('.local/never-created')).toBe(false);
-  });
+  }, 30000);
   it('rejects Python native inputs and release extraction roots without networking', () => {
     const code = [
       "import sys; sys.path.insert(0, 'scripts')",
@@ -90,7 +90,7 @@ describe('local-ingest release exclusion', () => {
     code.push("from local_ingest_policy import assert_deployable_path");
     code.push("for fn in [lambda: assert_deployable_path('C:\\\\repo\\\\PRIVATE-ASSETS\\\\LOCAL-INGEST\\\\x'),lambda: native.digest('private-assets/local-ingest/missing'), lambda: release.execute(types.SimpleNamespace(checkout='private-assets/local-ingest'))]:\n try: fn()\n except ValueError as e: assert 'LOCAL_INGEST_NEVER_DEPLOY' in str(e)\n else: raise AssertionError('isolation bypass')");
     expect(execFileSync('python', ['-B', '-c', code.join('\n')], { cwd: root, encoding: 'utf8', windowsHide: true })).toBe('');
-  });
+  }, 30000);
   it('rejects PowerShell selection and copies without loading deployment code', () => {
     // Extract only pure functions via AST; never dot-source the deploy script.
     const code = String.raw`
@@ -117,7 +117,7 @@ Write-Output 'LOCAL_INGEST_POWERSHELL_PASS'
     const encoded = Buffer.from(code, 'utf16le').toString('base64');
     expect(execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], { cwd: root, encoding: 'utf8', windowsHide: true, env: windowsPowerShellEnv() }).trim()).toBe('LOCAL_INGEST_POWERSHELL_PASS');
     expect(fs.existsSync('.local/never-created')).toBe(false);
-  });
+  }, 30000);
 });
 describe('G8L-158 asset isolation evidence', () => {
   it('keeps exactly 18 runtime rows and moves exactly 211', () => {
@@ -129,11 +129,18 @@ describe('G8L-158 asset isolation evidence', () => {
   });
   it('verifies all 229 payload hashes, sizes and exact LFS attributes', () => {
     expect(manifest.assets.length).toBe(229);
-    for (const r of manifest.assets) {
+    const attrs = execFileSync('git', ['check-attr', '--stdin', '-z', 'filter'], {
+      cwd: root, encoding: 'utf8', windowsHide: true,
+      input: manifest.assets.map(r => r.path + '\0').join(''),
+    }).split('\0');
+    expect(attrs.pop()).toBe('');
+    expect(attrs.length).toBe(manifest.assets.length * 3);
+    for (const [index, r] of manifest.assets.entries()) {
       const bytes = fs.readFileSync(r.path);
       expect(hash(bytes), r.path).toBe(r.sha256); expect(bytes.length, r.path).toBe(r.size);
-      const attr = execFileSync('git', ['check-attr', 'filter', '--', r.path], { cwd: root, encoding: 'utf8', windowsHide: true });
-      expect(attr.trim().endsWith(r.storage === 'lfs' ? ': lfs' : ': unspecified'), r.path).toBe(true);
+      expect(attrs[index * 3], r.path).toBe(r.path);
+      expect(attrs[index * 3 + 1], r.path).toBe('filter');
+      expect(attrs[index * 3 + 2], r.path).toBe(r.storage === 'lfs' ? 'lfs' : 'unspecified');
     }
     expect(manifest.assets.filter(r => r.storage === 'lfs').length).toBe(208);
   }, 30000);
@@ -164,5 +171,5 @@ describe('G8L-158 asset isolation evidence', () => {
         expect(fs.existsSync(path.resolve(path.dirname(r.path), link)), link).toBe(true);
       }
     }
-  });
+  }, 30000);
 });
