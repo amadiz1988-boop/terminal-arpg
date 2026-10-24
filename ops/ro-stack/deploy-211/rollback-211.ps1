@@ -40,11 +40,11 @@ $RunRoot=Normalize-DeployPath $RunRoot
 $FixtureRoot=Normalize-DeployPath $FixtureRoot
 $run=Join-Path $RunRoot $DeployId
 $run=Normalize-DeployPath $run
-$planPath=Join-Path $run 'rollback-plan.json'
-$recordPath=Join-Path $run 'record.json'
-$opsRoot=Join-Path $ProductionRoot 'ops\ro-stack'
-$service=Join-Path $opsRoot 'dashboard-service.ps1'
-$envCheck=Join-Path $opsRoot 'check-dashboard-environment.ps1'
+$planPath=Normalize-DeployPath (Join-Path $run 'rollback-plan.json')
+$recordPath=Normalize-DeployPath (Join-Path $run 'record.json')
+$opsRoot=Normalize-DeployPath (Join-Path $ProductionRoot 'ops\ro-stack')
+$service=Normalize-DeployPath (Join-Path $opsRoot 'dashboard-service.ps1')
+$envCheck=Normalize-DeployPath (Join-Path $opsRoot 'check-dashboard-environment.ps1')
 $taskName='GhostIslandRO-CanonicalDashboard'
 $ps=(Get-Command powershell.exe).Source
 if($Check -and $Execute){throw 'CHECK_ROLLBACK_IS_READ_ONLY'}
@@ -69,12 +69,13 @@ function Get-Plan{
   $already=0
   foreach($f in @(if($rec){$rec.files})){
     $target=(Normalize-DeployPath $f.target)
-    if(-not $target.StartsWith($prodFull+'\',[StringComparison]::OrdinalIgnoreCase)){$blockers+="TARGET_OUTSIDE_PROD($($f.rel))";continue}
+    if(-not (Test-DeployPathWithin $prodFull $target)){$blockers+="TARGET_OUTSIDE_PROD($($f.rel))";continue}
     $now=Sha $target
-    $bk=if($f.prev_sha256 -ne 'ABSENT'){Sha $f.backup}else{'ABSENT'}
+    $backup=if($f.prev_sha256 -ne 'ABSENT'){Normalize-DeployPath $f.backup}else{'ABSENT'}
+    $bk=if($f.prev_sha256 -ne 'ABSENT'){Sha $backup}else{'ABSENT'}
     if($f.prev_sha256 -ne 'ABSENT' -and $bk -ne $f.prev_sha256){$blockers+="BACKUP_MISSING_OR_CHANGED($($f.rel) $bk)"}
     $act=if($now -eq $f.prev_sha256){$already++;'none(already previous)'}elseif($now -eq $f.new_sha256){if($f.prev_sha256 -eq 'ABSENT'){'delete'}else{'restore'}}else{$blockers+="PROD_IS_NEITHER_DEPLOYED_NOR_PREVIOUS($($f.rel) $now) - another change happened; stop and report";'?'}
-    $files+=[ordered]@{rel=$f.rel;target=$target;action=$act;prod_sha256=$now;deployed_sha256=$f.new_sha256;restore_sha256=$f.prev_sha256;backup=$f.backup;url=$f.url}
+    $files+=[ordered]@{rel=$f.rel;target=$target;action=$act;prod_sha256=$now;deployed_sha256=$f.new_sha256;restore_sha256=$f.prev_sha256;backup=$backup;url=$f.url}
   }
   $dependencies=$null
   if($rec){
@@ -200,7 +201,7 @@ try{
     if($f.action -like 'none*'){$out+="$($f.rel)=already";continue}
     try{
       if($f.action -eq 'delete'){Remove-Item -LiteralPath $f.target -Force;$out+="$($f.rel)=removed";continue}
-      $tmp="$($f.target).g211rollback.tmp";Copy-Item -LiteralPath $f.backup -Destination $tmp -Force
+      $tmp=Normalize-DeployPath "$($f.target).g211rollback.tmp";Copy-Item -LiteralPath $f.backup -Destination $tmp -Force
       if((Sha $tmp) -ne $f.restore_sha256){Remove-Item -LiteralPath $tmp -Force;throw 'BACKUP_HASH_MISMATCH'}
       Move-Item -LiteralPath $tmp -Destination $f.target -Force
       if((Sha $f.target) -ne $f.restore_sha256){throw 'RESTORED_HASH_MISMATCH'}
