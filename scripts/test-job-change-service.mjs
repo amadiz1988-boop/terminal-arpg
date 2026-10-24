@@ -6,6 +6,7 @@ import {jobChangePayload, parseJobChangeOptions, parseJobChangeReceipt, jobChang
 import {JobChangeSession} from '../ops/ro-stack/dashboard/job-change-session.mjs';
 import {readJobChangeModel, readJobChangeReadback} from '../ops/ro-stack/dashboard/job-change-server.mjs';
 import {parseServiceEntryReceipt, serviceEntryReady} from '../ops/ro-stack/dashboard/service-entry-contract.mjs';
+import {ServiceEntrySession} from '../ops/ro-stack/dashboard/service-entry-session.mjs';
 let checks = 0;
 const test = async (name, fn) => { await fn(); ++checks; console.log('PASS', name); };
 const id = '11111111-2222-4333-8444-555555555555';
@@ -20,6 +21,76 @@ const state = {charId:9,accountId:3,agentEnabled:true,controlOwner:'SERVER_AGENT
 const live = {accountId:3,revision:4,fresh:true,resident:true,map:'g8l_hub'};
 const model = {character:{revision:4,classId:6,baseLevel:40,jobLevel:40}};
 const storage = () => { const rows = new Map(); return {rows,getItem:k=>rows.get(k)??null,setItem:(k,v)=>rows.set(k,v),removeItem:k=>rows.delete(k)}; };
+await test('accepted Native full and delta expose job lv skp to joins', async () => {
+  const context = {setTimeout, clearTimeout};
+  vm.runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), context);
+  const bus = context.StateDelta.commands;
+  const client = context.StateDelta.createDeltaClient({apply: () => {}, fullState: () => {},
+    reconnect: () => {throw Error('unexpected reconnect');}, getState: () => null});
+  assert.equal(client.handle('full', {cid:9, epoch:'job-proof', seq:1,
+    f:{map:'g8l_hub', job:6, lv:[40,40], skp:2}}), 'full');
+  assert.equal(bus.live(9).job, 6, 'accepted full must expose job to the command join');
+  assert.deepEqual(Array.from(bus.live(9).lv), [40,40]);
+  assert.equal(bus.live(9).skp, 2);
+  const joined = bus.waitJoin(id, (_command, live) => live?.job === 12 && live?.lv?.[1] === 1 && live?.skp === 0,
+    {charId:9, timeoutMs:1000});
+  assert.equal(client.handle('delta', {cid:9, epoch:'job-proof', seq:2,
+    f:{job:12, lv:[40,1], skp:0}}), 'applied');
+  const hit = await joined;
+  assert.equal(hit.live.job, 12);
+  assert.deepEqual(Array.from(hit.live.lv), [40,1]);
+  assert.equal(hit.live.skp, 0);
+  assert.equal(client.handle('delta', {cid:9, epoch:'job-proof', seq:2,
+    f:{job:17, lv:[99,99], skp:8}}), 'duplicate');
+  assert.equal(bus.live(9).job, 12);
+  assert.equal(bus.live(10), null);
+});
+await test('T5 receipt without pushed job stays pending without GET readback', async () => {
+  const context = {setTimeout, clearTimeout};
+  vm.runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), context);
+  const bus = context.StateDelta.createCommandBus();
+  const paths = [];
+  const session = new JobChangeSession({storage:storage(), newId:() => id, results:bus,
+    request:async (path, options) => {
+      paths.push(path);
+      if (options?.method === 'POST') { bus.deliver({command}); return {command}; }
+      if (path === '/api/job_change/readback') return readback;
+      throw Error(`Unexpected request: ${path}`);
+    }});
+  const confirmed = await session.confirm(snapshot, 12);
+  assert.equal(paths.filter(path => path === '/api/job_change/readback').length, 0, 'JOB_CHANGE must not GET /api/job_change/readback');
+  assert.equal(confirmed, false);
+});
+await test('T1 same Hub entry uses this Native receipt without GET job_change', async () => {
+  const context = {setTimeout, clearTimeout};
+  vm.runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), context);
+  const bus = context.StateDelta.createCommandBus();
+  const previous = globalThis.StateDelta;
+  globalThis.StateDelta = {commands: bus};
+  const paths = [], events = [];
+  const entered = {...command, action:'service_enter', resultingRevision:4, receipt:entry};
+  try {
+    const session = new ServiceEntrySession({storage:storage(), newId:() => id,
+      update:(state, detail) => events.push({state, detail}), request:async (path, options) => {
+        paths.push(path);
+        if (path.endsWith('/ownership')) return {ownership:{...state, owner:'SERVER_AGENT'}};
+        if (options?.method === 'POST') {
+          bus.observe(9, 'full', {map:'g8l_hub', rev:4, owner:'SERVER_AGENT', own:'SERVER_AGENT', resident:true, job:6});
+          bus.deliver({command:entered});
+          return {command:entered};
+        }
+        if (path === '/api/job_change') return {...jobChangeSnapshot({charId:9, accountId:3, state, live, model, entry}),
+          services:[{npcName:entry.npcName, targetMap:entry.targetMap}]};
+        throw Error(`Unexpected request: ${path}`);
+      }});
+    await session.enter('JOB_CHANGE', 9, async () => 'ended');
+    assert.equal(paths.filter(path => path === '/api/job_change').length, 0, 'JOB_CHANGE must not GET /api/job_change');
+    assert.equal(session.state, 'READY');
+    assert.deepEqual(events.at(-1).detail.snapshot.options, entry.jobChange.options);
+  } finally {
+    if (previous === undefined) delete globalThis.StateDelta; else globalThis.StateDelta = previous;
+  }
+});
 await test('intent carries only current job and chosen next job',()=>assert.deepEqual(jobChangePayload(intent),{currentJob:6,nextJob:12}));
 await test('browser thresholds/quest/raw NPC rejected',()=>{for(const key of ['requiredBaseLv','questId','npcName','skillPoint','material'])assert.throws(()=>jobChangePayload({...intent,[key]:1}));});
 await test('Chinese legal branches preserved from Native',()=>assert.equal(parseJobChangeOptions(entry.jobChange).options[1].displayNameZh,'流氓'));
