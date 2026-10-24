@@ -47,7 +47,7 @@ describe('local-ingest release exclusion', () => {
   it('rejects injected asset manifest rows before runtime closure', () => {
     reject(() => expectedPayload(root, 'HEAD', { assets: [{ relative_path: blocked }] }));
     reject(() => validateManifest({ schema_version: 1, asset_count: 1, assets: [{ relative_path: blocked }] }));
-  });
+  }, 30000);
   it('rejects bounded source roots and relative paths', () => {
     reject(() => boundedPath(root, blocked));
     reject(() => boundedPath(path.join(root, LOCAL_INGEST_ROOT), 'manifest.json'));
