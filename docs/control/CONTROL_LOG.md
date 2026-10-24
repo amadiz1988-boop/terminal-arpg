@@ -1,3 +1,9 @@
+## 2026-10-24 23:18:18 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #116 MERGED -> 4a3ad6d4d0ce7f59145293b66621683617fe3394
+
+head 6f3083d4cccf76105e9cac4726443d8564cd9707, --match-head-commit
+
+CI GREEN, batch baseline 24337e6b438de526c44753edc9db34f602024c45, heads 6f3083d4cccf76105e9cac4726443d8564cd9707, logs E:\codex-task-data\g211-merge-gate\runs\logs\native-batch-47c99487005c4cf2b114954e7e3e1b57, 4320s
+
 ## 2026-10-24 23:16:51 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #116 @ 6f3083d4cccf76105e9cac4726443d8564cd9707
 
 戰鬥事件 enum 補 MONSTER_ZENY：升級 SQL＋準備檢查＋遷移文件（只新增檔，正式套用另排停寫）
