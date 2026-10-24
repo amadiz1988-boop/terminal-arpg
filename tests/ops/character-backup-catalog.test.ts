@@ -68,6 +68,17 @@ it('check-catalog CLI classifies every table using metadata SELECTs only, withou
   expect(audit.queries.every((q: string) => /^SELECT .* FROM information_schema\./.test(q))).toBe(true);
 });
 
+it('source catalog guard scans real runtime and SQL sources without a database', () => {
+  const result = spawnSync(process.execPath, ['--max-old-space-size=512',
+    fileURLToPath(new URL('../../scripts/check-character-backup-catalog.mjs', import.meta.url))],
+  { encoding: 'utf8', windowsHide: true, timeout: 15000 });
+  expect(result.status, result.stderr).toBe(0);
+  const report = JSON.parse(result.stdout);
+  expect(report.unknownScope).toEqual([]);
+  expect(report.issues).toEqual([]);
+  for (const name of Object.keys(excluded)) expect(report.tables.map((t: {name: string}) => t.name)).toContain(name);
+});
+
 it('five Web auth/social/safety tables neither block backup nor rewind on restore', async () => {
   const f = fixture();
   const dir = await mkdtemp(join(tmpdir(), 'charbackup-catalog-'));
