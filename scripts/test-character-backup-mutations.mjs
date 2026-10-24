@@ -33,7 +33,7 @@ const specs = [
   ['delete-boundary', 'await query(`DELETE FROM ${ident(name)} WHERE ${predicate.sql}`, predicate.args);', 'await query(`DELETE FROM ${ident(name)}`);', 'backup A, change A and online B'],
   // REVIEW specs.json has 18 seeds, including two formerly unmatched CRLF anchors.
   ['readback', "if (!equal(statistics(restorable(after)), statistics(replacement))) fail('READBACK_MISMATCH');", '', 'review readback failure'],
-  ['precommit-schema', "if (!equal(catalog, await db.inspect())) fail('SCHEMA_MISMATCH');", '', 'review precommit schema failure'],
+  ['precommit-schema', "if (!equal(catalog, finalCatalog)) fail('SCHEMA_MISMATCH');", '', 'review precommit schema failure'],
   ['indirect-delete-uses-saved-ids', 'const plan = scopes(catalog, data, charId, accountId, includeAccount);', 'const plan = savedPlan;', 'review indirect DELETE'],
   ['fk-guard', "fail('SCHEMA_FOREIGN_KEY');", 'void 0;', 'review guard refuses foreign key'],
   ['scope-account', "fail('SCOPE_ACCOUNT');", 'void 0;', 'review guard refuses account column'],
