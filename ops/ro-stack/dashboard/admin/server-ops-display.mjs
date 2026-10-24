@@ -129,4 +129,4 @@ function computeAlerts(h) {
 }
 
 
-export {HEALTH_RANK, esc, dot, badge, fmtBytes, fmtMs, fmtWhen, fmtAgo, bar, jobName, freshnessLabel, activityLabel, webPresence, statusBadge, labelStatus, labelEvent, computeHealth, computeAlerts};
+export {TONE_CLASS, HEALTH_RANK, esc, dot, badge, fmtBytes, fmtMs, fmtWhen, fmtAgo, bar, jobName, freshnessLabel, activityEmpty, activityLabel, webPresence, statusBadge, labelStatus, labelEvent, computeHealth, computeAlerts};
