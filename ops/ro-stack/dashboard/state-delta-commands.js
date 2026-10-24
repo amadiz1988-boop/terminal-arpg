@@ -136,9 +136,9 @@
         if (recovery) {
           const available = await recovery.journal.recover(recovery.owner, id, {signal: active.signal, isCurrent: current, exhaust: reconnect, defer});
           // Before POST there is nothing to recover. An in-flight local POST defers this same C8 job until its lease ends.
-          // Restored viewers retain their one-shot read; a live foreign lease cannot grant exhaust/abandon eligibility.
-          if (!available && !recovery.restored) return;
-          canAbandon = reconnect && available;
+          // A foreign lease with a durable identity returns null: read once, without exhaust/abandon eligibility.
+          if (available === false) return;
+          canAbandon = reconnect && available === true;
         }
         if (!current()) return;
         const latest = bus.latest?.(id);

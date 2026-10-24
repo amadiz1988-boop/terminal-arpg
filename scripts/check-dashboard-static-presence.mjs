@@ -1,17 +1,27 @@
 import {existsSync, readFileSync, realpathSync, statSync} from 'node:fs';
-import {join, resolve} from 'node:path';
+import {isAbsolute, relative, resolve, sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {parseArgs} from 'node:util';
 import {renderDashboardStaticFiles} from './generate-dashboard-static-files.mjs';
+import {productionItemDropFile} from '../ops/ro-stack/production-item-drop-files.mjs';
 
 // Explicit offline/deployment check, never a runtime disk scan or publication filter.
-export function checkDashboardStaticPresence(webRoot, manifest, {overlayRoot = null, removedPaths = []} = {}) {
+export function checkDashboardStaticPresence(webRoot, manifest, {repoRoot = resolve(webRoot, '../../..'), overlayRoot = null, removedPaths = []} = {}) {
   renderDashboardStaticFiles({schemaVersion: 1, files: manifest.files}); // The same canonical path validation as publication.
-  const removed = new Set(removedPaths.map(file => file.toLowerCase()));
+  const repo = resolve(repoRoot), pathKey = path => process.platform === 'win32' ? path.toLowerCase() : path;
+  const removed = new Set(removedPaths.map(file => {
+    const normalized = file.replaceAll('\\', '/').replace(/^\/+/, ''), target = resolve(repo, normalized), rel = relative(repo, target);
+    if (/^[a-z]:/i.test(normalized) || !rel || rel === '..' || rel.startsWith('..' + sep) || isAbsolute(rel)) throw Error(`Removed path outside repo: ${file}`);
+    return pathKey(target);
+  }));
   const rows = manifest.files.map(file => {
-    const overlay = overlayRoot && join(overlayRoot, file);
-    const target = overlay && existsSync(overlay) ? overlay : join(webRoot, file);
-    return {file, isFile: !removed.has(file.toLowerCase()) && statSync(target, {throwIfNoEntry: false})?.isFile() === true};
+    // Resolve exactly what serveFile opens, then apply the sparse candidate and deletions to that repo-relative target.
+    const served = productionItemDropFile(repo, `/${file}`) ?? resolve(webRoot, file);
+    const rel = relative(repo, served);
+    if (overlayRoot && (rel === '..' || rel.startsWith('..' + sep) || isAbsolute(rel))) throw Error(`Asset outside repo: ${served}`);
+    const overlay = overlayRoot && resolve(overlayRoot, rel);
+    const target = overlay && existsSync(overlay) ? overlay : served;
+    return {file, isFile: !removed.has(pathKey(served)) && statSync(target, {throwIfNoEntry: false})?.isFile() === true};
   });
   return {total: rows.length, missing: rows.filter(row => !row.isFile), rows};
 }
@@ -29,13 +39,13 @@ async function publicationManifest(path) {
 
 async function main() {
   try {
-    const {values} = parseArgs({options: {'web-root': {type: 'string'}, 'overlay-root': {type: 'string'},
+    const {values} = parseArgs({options: {'web-root': {type: 'string'}, 'repo-root': {type: 'string'}, 'overlay-root': {type: 'string'},
       'publication-module': {type: 'string'}, 'removed-path': {type: 'string', multiple: true}}});
-    if (!values['web-root']) throw Error('Usage: check-dashboard-static-presence.mjs --web-root <directory> [--publication-module <generated policy>] [--overlay-root <candidate directory>] [--removed-path <path>]');
+    if (!values['web-root']) throw Error('Usage: check-dashboard-static-presence.mjs --web-root <dashboard directory> [--repo-root <repo>] [--publication-module <generated policy>] [--overlay-root <candidate repo>] [--removed-path <repo-relative path>]');
     const manifest = values['publication-module'] ? await publicationManifest(resolve(values['publication-module']))
       : JSON.parse(readFileSync(new URL('./dashboard-static-files.json', import.meta.url), 'utf8'));
     const result = checkDashboardStaticPresence(resolve(values['web-root']), manifest,
-      {overlayRoot: values['overlay-root'] && resolve(values['overlay-root']), removedPaths: values['removed-path']});
+      {repoRoot: values['repo-root'] && resolve(values['repo-root']), overlayRoot: values['overlay-root'] && resolve(values['overlay-root']), removedPaths: values['removed-path']});
     console.log(JSON.stringify(result, null, 2));
     process.exitCode = result.missing.length ? 1 : 0;
   } catch (error) {console.error(error.message); process.exitCode = 1;}

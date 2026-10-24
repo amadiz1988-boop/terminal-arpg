@@ -168,8 +168,8 @@ function Get-Plan{
     if(-not (Test-Path -LiteralPath $presence -PathType Leaf)){$blockers+='STATIC_PRESENCE_CHECKER_MISSING'}
     elseif(@($entries|Where-Object{$_.rel -eq $policyRel -and $_.action -eq 'delete'}).Count){$blockers+='STATIC_PUBLICATION_POLICY_REMOVED'}
     else{
-      $presenceArgs=@('--web-root',(Join-Path $ProductionRoot 'ops\ro-stack\dashboard'),'--overlay-root',(Join-Path $cand 'ops\ro-stack\dashboard'),'--publication-module',$policy)
-      foreach($e in $entries){if($e.action -eq 'delete' -and $e.rel -like 'ops\ro-stack\dashboard\*'){$presenceArgs+=@('--removed-path',$e.rel.Substring('ops\ro-stack\dashboard\'.Length).Replace('\','/'))}}
+      $presenceArgs=@('--web-root',(Join-Path $ProductionRoot 'ops\ro-stack\dashboard'),'--repo-root',$ProductionRoot,'--overlay-root',$cand,'--publication-module',$policy)
+      foreach($e in $entries){if($e.action -eq 'delete'){$presenceArgs+=@('--removed-path',$e.rel.Replace('\','/'))}}
       $previousErrorAction=$ErrorActionPreference
       try{
         $ErrorActionPreference='Continue'

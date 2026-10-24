@@ -68,7 +68,12 @@
         // Web Locks forbids signal together with ifAvailable. The outer race and callback guard cover cancellation.
         const locked = locks.request(key,
           {mode: 'exclusive', ...(probe ? {ifAvailable: true} : {signal: active.signal})}, lock => {
-            if (!current() || !lock) return false;
+            if (!current()) return false;
+            if (!lock) {
+              const pending = deliveries.get(key); // The local chain may have appeared while this probe was queued.
+              if (pending?.started && options.defer) options.defer(pending.finished);
+              return probe && !pending ? null : false;
+            }
             acquired = true; clearTimeout(timer);
             if (!probe) {
               if (deliveries.size >= 256) throw recoveryError(null, 'COMMAND_RECOVERY_FULL');
@@ -88,13 +93,19 @@
     return {
       delivery,
       // Legacy observer-only IDs cannot own a durable delivery lease. Ordinary C8 probes must not exhaust an original.
-      recover: (owner, id, options = {}) => !recoveryId(id) ? Promise.resolve(true) : delivery(owner, id, () =>
-        run(owner, rows => {
+      async recover(owner, id, options = {}) {
+        if (!recoveryId(id)) return true;
+        const available = await delivery(owner, id, () => run(owner, rows => {
           const row = rows.find(row => row.commandId === id);
           if (!row) return false; // An observer may precede the lazy HTTP module and journal.begin; it is not a lost delivery.
           if (options.exhaust !== false) row.exhausted = true;
           return true;
-        }, options, options.exhaust !== false), options, true),
+        }, options, options.exhaust !== false), options, true);
+        // null: a foreign lease, not a local pre-POST/continuation. A durable identity still gets its C8 read,
+        // regardless of who created it, but the live lease never authorizes exhaustion or abandon.
+        if (available === null) return await run(owner, rows => rows.some(row => row.commandId === id), options, false) ? null : false;
+        return available;
+      },
       begin(owner, commandId, options) {
         return run(owner, rows => {
           if (!recoveryId(commandId)) throw recoveryError();
