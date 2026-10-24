@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import { readDashboardTestFile as readFileSync } from './lib/dashboard-asset-version-test.mjs';
 import { resolve, dirname, relative } from 'node:path';
 import { dashboardAssetUrl, dashboardModuleScriptUrl } from './lib/dashboard-asset-version-test.mjs';
+import { HEIMDALL_ASSETS } from '../ops/ro-stack/dashboard/heimdall-media.mjs';
 
 const read = (path) => readFileSync(path, 'utf8');
 const hash = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');
@@ -15,6 +16,19 @@ const server = read('ops/ro-stack/dashboard.mjs');
 const floorScript = read(`${web}/ro-floor-theme.js`);
 const floorCss = read(`${web}/ro-floor-theme.css`);
 const floorIndex = JSON.parse(read('docs/ro-floor-theme-asset-index.json'));
+const privateAssetHashes = new Map();
+const rememberPrivate = (path, sha256) => {
+  const key = String(path).replaceAll('\\', '/').replace(/^\//, '');
+  privateAssetHashes.set(key.startsWith('public/') || key.startsWith('ops/') ? key : `public/${key}`,
+    String(sha256).toLowerCase());
+};
+for (const file of JSON.parse(read('docs/project-control/login-background-lofi-v1-private-assets.json')).files)
+  rememberPrivate(file.path, file.sha256);
+for (const asset of JSON.parse(read('docs/project-control/g111-rainbow-private-assets.json')).assets)
+  rememberPrivate(asset.path, asset.sha256);
+for (const asset of JSON.parse(read('docs/ro-user-map-music-g108.json')).assets)
+  rememberPrivate(asset.url, asset.sha256);
+rememberPrivate(`${web}${HEIMDALL_ASSETS.art.url}`, HEIMDALL_ASSETS.art.sha256);
 const layouts = JSON.parse(read(`${web}/skill-tree-layouts.json`));
 const skillAssets = JSON.parse(read(`${web}/skill-ui-assets.json`));
 let checks = 0;
@@ -26,10 +40,16 @@ for (const match of html.matchAll(/<(?:script|link)\b[^>]*\b(?:src|href)="\/([^"
   check(existsSync(`${web}/${match[1]}`), `missing entrypoint asset ${match[1]}`);
 for (const id of [
   'skillList', 'skillResetState', 'skillNotice', 'characterResetConfirm',
-  'worldMapStatus', 'worldMapSavedTown', 'roFloorTheme', 'quickAudio',
+  'worldMapStatus', 'worldMapSavedTown', 'quickAudio',
   'configEditor', 'discordLoginButton', 'discordRequiredGate',
   'discordRequiredLink', 'discordRequiredMessage',
 ]) check(ids.includes(id), `missing UI control ${id}`);
+// 10374a3ad removed the #roFloorTheme <select>. The glass UI keeps the same
+// control as a status cluster plus the background-settings panel. The floor
+// script still looks the id up and returns when it is absent.
+check(!ids.includes('roFloorTheme'), 'retired floor <select> stays out of the glass UI');
+check(html.includes('class="game-status-cluster"'), 'glass status cluster replaces the floor <select>');
+check(html.includes('class="game-background-settings"'), 'glass background settings replace the floor <select>');
 check(dashboardModuleScriptUrl(html, 'hunt-settings.js') === dashboardAssetUrl('hunt-settings.js'),
   'Hunt Settings V3 character configuration module');
 check(!ids.includes('supplyForm') && !ids.includes('supplyWeight'),
@@ -63,8 +83,9 @@ check(layouts.columns === 7 && Object.keys(layouts.jobs).length === 79,
   'original skill-tree layout contract');
 check(Boolean(skillAssets.emptySlot?.dataUrl?.startsWith('data:image/png;base64,')),
   'original empty skill slot asset');
+// e4d47029c replaced fetch() with the shared read-only classic-asset reader.
 for (const path of ['/ro/data/skill-trees.json', '/skill-tree-layouts.json', '/skill-ui-assets.json'])
-  check(app.includes(`fetch('${path}'`), `skill loader missing ${path}`);
+  check(app.includes(`readClassicAsset('${path}'`), `skill loader missing ${path}`);
 for (const marker of ['skill-tree-sections', 'skill-tree-node', 'skill-tree-controls', 'skillDetailDialog'])
   check(app.includes(marker), `skill control missing ${marker}`);
 check(server.includes("const base = isPublic ? publicRoot : webRoot"),
@@ -81,8 +102,12 @@ for (const [key, [filename, expectedHash]] of Object.entries(originalSounds)) {
     `original sound hash changed ${filename}`);
   check(app.includes(`playCombatSound('${key}'`), `original sound hook missing ${key}`);
 }
-check(app.includes("'uiOriginalButton', 'uiOriginalCancel'"),
-  'original sounds share the central UI audio preload');
+// e4d47029c dropped the eager preload set. Every combat clip, including the
+// two original UI sounds, is created with preload 'none' and loaded on play.
+check(app.includes("const audio = Object.assign(new Audio(), {preload: 'none'});"),
+  'original sounds stay on the shared on-demand audio pool');
+check(!app.includes("'uiOriginalButton', 'uiOriginalCancel'"),
+  'original sounds are not eagerly preloaded');
 check(app.includes("detail.key === 'uiOriginalButton' || detail.key === 'uiOriginalCancel'"),
   'original sound playback accounting retained');
 check(app.includes("$('#quickAudio').onclick = () => setAudio({ muted: !audioPrefs.muted })"),
@@ -127,7 +152,20 @@ for (const source of browserSources) {
     staticPaths.add(url.startsWith('assets/') ? `${web}/${url}` : `public/${url}`);
   }
 }
-for (const path of staticPaths) check(existsSync(path), `broken static asset reference ${path}`);
+// Assets admitted after the v1.1.0 package (2026-09-24) stay out of git and out
+// of that package. Their bytes are checked against the repo's own hash record
+// when present, and must still exist either way.
+let privateAssetsChecked = 0;
+for (const path of staticPaths) {
+  const recorded = privateAssetHashes.get(path);
+  if (recorded) {
+    check(existsSync(path) && hash(path) === recorded, `private asset missing or changed ${path}`);
+    privateAssetsChecked += 1;
+  } else {
+    check(existsSync(path), `broken static asset reference ${path}`);
+  }
+}
+check(privateAssetsChecked > 0, 'post-package private asset records were not consulted');
 for (const path of ['minimap-presence.js', 'mission-interaction-stage.js',
   'npc-visual-manifest.js', 'pet-companion-settings.js', 'pet-showcase.js',
   'pet-sprite-source.js']) check(existsSync(`${web}/${path}`), `deferred Web module missing ${path}`);
@@ -146,9 +184,12 @@ const visitImports = (path) => {
 };
 visitImports('ops/ro-stack/dashboard.mjs');
 check(server.includes("'/api/admin/support-sessions'"), 'accepted support session route');
-check(server.includes('adminQuarantineRecoveryTransport.submit(context)'),
+// 35e768a31 replaced the transport submit with the admin rescue route, which
+// still issues the quarantine-recovery grant.
+check(server.includes('issueGrant: grantNativeQuarantineRecovery') &&
+  server.includes('handleAdminRescueRequest(url, request, response)'),
   'M1 Admin quarantine recovery route');
 check(server.includes("url.pathname.startsWith('/api/admin/') && !adminRecoveryTransportContext(request)"),
   'Cloudflare Admin host boundary');
 
-console.log(`WEB_FULL_PRODUCTION_SUPERSET_SOURCE_PASS checks=${checks} staticAssets=${staticPaths.size} importFiles=${visited.size} themes=${themeIds.size}`);
+console.log(`WEB_FULL_PRODUCTION_SUPERSET_SOURCE_PASS checks=${checks} staticAssets=${staticPaths.size} privateAssets=${privateAssetsChecked} importFiles=${visited.size} themes=${themeIds.size}`);
