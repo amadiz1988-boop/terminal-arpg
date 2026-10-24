@@ -1,3 +1,12 @@
+## 2026-10-24 09:44:06 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #346 @ ee2b7308c23b6ad5d9de14600ac248ec0216b5de
+
+Dashboard 靜態檔改為明列允許清單（含 11 個 Valkyrie 影片、離線產生器、快取用同一正規值）
+
+CI GREEN, batch baseline a65f5e38e6e7f2b44827fbbc74525189b3ca8859, heads ee2b7308c23b6ad5d9de14600ac248ec0216b5de, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-f94f9b3730594dce9a92d370e904ed07, 1284s
+
+Tests approval: 中控 10/24 授權：dashboard-static-* 測試為本 PR 新增；既有 test-w2-f-notify-runner.mjs 只加一行名單（RETRO-r5 D31 授權）；獨立 Opus 審查 r5 0 BLOCKER/0 MAJOR（head ee2b7308）。deploy-211-path-guards 牆鐘逾時 main 同條件亦紅，判既有
+SkipCi: False
+
 ## 2026-10-24 08:46:28 (UTC+8) G8L-211 STOPPED — PR346 第4輪已推，禁止合併
 
 - model=ocx-claude-native--gpt-6.1-sol；effort=UNKNOWN（session未提供，不推測）。最終受測／推送／送審head=bb087b9199179a359d75afd12487f575208a22f4；PR https://github.com/amadiz1988-boop/terminal-arpg/pull/346 。已merge main 95e7a28d3c677c4d5859b26b4c2f7127fb701ea0及a65f5e38e6e7f2b44827fbbc74525189b3ca8859，無衝突、不rebase、不force。
