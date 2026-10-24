@@ -1,3 +1,12 @@
+## 2026-10-24 16:29:56 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #114 @ 0f05ec3d488f6f8e6e170dbf3330347b0f3f54a1
+
+M1a-values-1 PR-A：L0 族群 catalog、子 stage 與 hash-only 產生物發布（src 零差異）
+
+CI GREEN, batch baseline 01e4ca9b56f95197ec539fbaf55307e57f6a977f, heads 0f05ec3d488f6f8e6e170dbf3330347b0f3f54a1, logs E:\codex-task-data\g211-merge-gate\runs\logs\native-batch-8e0d3a3ce70e4ee896f59e2dcccdbd67, 1626s
+
+Tests approval: 中控 10/24 授權：D31 第 1～4 項（test_13 排除 sourceHashes 的語意比較；hunt-unified／newchar 依 DESIGN §2-2；mutate-pa-types.py:277 修誤判事後核准）；Test-PaMoveTypes.ps1 只登記 3 支新測試並維持單次 120s。審查 g211-review-pr114 F1 已收尾，中控親核入口 diff
+SkipCi: False
+
 ## 2026-10-24 15:58:12 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #349 MERGED -> 129972d0631739c78c80a555191b9e1bd4381ddd
 
 head 8817cea0714af5db6ade645f0694ea28eac2f0a1, --match-head-commit
