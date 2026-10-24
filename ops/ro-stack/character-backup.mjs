@@ -15,7 +15,7 @@ const ACCOUNT = new Set(('storage acc_reg_num acc_reg_str global_acc_reg_num glo
 const INDIRECT = new Set(['pet', 'mail', 'mail_attachments', 'g8l_mail', 'g8l_mail_attachment', 'skill_homunculus', 'skillcooldown_homunculus', 'skillcooldown_mercenary']);
 // Explicit schema registration (rAthena main/upgrades + project reference/015 DDL).
 // Excluded: shared ownership, authentication, administration or append-only evidence; never restore.
-const EXCLUDED = new Set(('guild guild_member guild_expulsion guild_storage_log buyingstores buyingstore_items vendings vending_items party party_bookings character_meta_audit web_admin_quarantine_recovery_events web_voice_messages auction guild_storage vip_storage login user_configs merchant_configs char_configs charlog interlog feedinglog mvplog picklog zenylog persistent_agent_live_storage persistent_agent_gacha_week account_external_identity web_accounts web_account_activity web_account_flags web_account_roles web_admin_sessions web_automation web_oauth_state web_preferences web_rate_limit_locks web_registration_events web_sessions web_support_session_events web_support_session_action_events g8l_auction_listing g8l_auction_order g8l_auction_order_fill g8l_auction_item_hold g8l_ledger g8l_boundary_intent web_auction_player web_auction_watch web_auction_text_request').split(' '));
+const EXCLUDED = new Set(('guild guild_member guild_expulsion guild_storage_log buyingstores buyingstore_items vendings vending_items party party_bookings character_meta_audit web_admin_quarantine_recovery_events web_voice_messages auction guild_storage vip_storage login user_configs merchant_configs char_configs charlog interlog feedinglog mvplog picklog zenylog persistent_agent_live_storage persistent_agent_gacha_week account_external_identity web_accounts web_account_activity web_account_flags web_account_roles web_admin_sessions web_automation web_oauth_state web_preferences web_rate_limit_locks web_registration_events web_sessions web_support_session_events web_support_session_action_events web_account_reauth web_character_releases web_social_blocks web_social_voice web_voice_reports g8l_auction_listing g8l_auction_order g8l_auction_order_fill g8l_auction_item_hold g8l_ledger g8l_boundary_intent web_auction_player web_auction_watch web_auction_text_request').split(' '));
 // Global world/service definitions, not character state. No prefix/wildcard exemptions.
 const GLOBAL = new Set(('barter db_roulette clan clan_alliance guild_alliance guild_castle guild_position guild_skill guild_emblems mapreg market sales ipbanlist item_cash_db item_cash_db2 item_db item_db2 item_db_re item_db2_re mob_db mob_db2 mob_db_re mob_db2_re persistent_agent_rollout_policy persistent_agent_service_config persistent_agent_system_message').split(' '));
 const CHAR_COLUMNS = {
@@ -26,6 +26,9 @@ const CHAR_COLUMNS = {
   g8l_auction_order: ['buyer_char_id'], g8l_auction_order_fill: ['seller_char_id'],
   web_sessions: ['effective_char_id'], web_support_session_events: ['effective_char_id'],
   web_support_session_action_events: ['effective_char_id'],
+  web_character_releases: ['char_id', 'char_name', 'previous_char_num', 'released_char_num'],
+  web_social_blocks: ['blocked_char_id'], web_social_voice: ['char_id'],
+  web_voice_reports: ['reporter_char_id', 'sender_char_id'],
 };
 const EXCLUDED_CHAR = new Set(('guild guild_member guild_expulsion guild_storage_log buyingstores vendings merchant_configs char_configs character_meta_audit web_admin_quarantine_recovery_events web_voice_messages g8l_boundary_intent web_auction_player web_auction_watch web_auction_text_request').split(' '));
 const BOUNDARY = { auction: ['seller_id', 'buyer_id'], g8l_auction_listing: ['seller_char_id', 'buyer_char_id'],
