@@ -78,7 +78,7 @@ describe('local-ingest release exclusion', () => {
       expect(r.status).not.toBe(0); expect(r.stderr).toContain('LOCAL_INGEST_NEVER_DEPLOY');
     }
     expect(fs.existsSync('.local/never-created')).toBe(false);
-  });
+  }, 5000);
   it('rejects Python native inputs and release extraction roots without networking', () => {
     const code = [
       "import sys; sys.path.insert(0, 'scripts')",
@@ -90,7 +90,7 @@ describe('local-ingest release exclusion', () => {
     code.push("from local_ingest_policy import assert_deployable_path");
     code.push("for fn in [lambda: assert_deployable_path('C:\\\\repo\\\\PRIVATE-ASSETS\\\\LOCAL-INGEST\\\\x'),lambda: native.digest('private-assets/local-ingest/missing'), lambda: release.execute(types.SimpleNamespace(checkout='private-assets/local-ingest'))]:\n try: fn()\n except ValueError as e: assert 'LOCAL_INGEST_NEVER_DEPLOY' in str(e)\n else: raise AssertionError('isolation bypass')");
     expect(execFileSync('python', ['-B', '-c', code.join('\n')], { cwd: root, encoding: 'utf8', windowsHide: true })).toBe('');
-  });
+  }, 5000);
   it('rejects PowerShell selection and copies without loading deployment code', () => {
     // Extract only pure functions via AST; never dot-source the deploy script.
     const code = String.raw`
@@ -117,7 +117,7 @@ Write-Output 'LOCAL_INGEST_POWERSHELL_PASS'
     const encoded = Buffer.from(code, 'utf16le').toString('base64');
     expect(execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], { cwd: root, encoding: 'utf8', windowsHide: true, env: windowsPowerShellEnv() }).trim()).toBe('LOCAL_INGEST_POWERSHELL_PASS');
     expect(fs.existsSync('.local/never-created')).toBe(false);
-  });
+  }, 5000);
 });
 describe('G8L-158 asset isolation evidence', () => {
   it('keeps exactly 18 runtime rows and moves exactly 211', () => {
@@ -171,5 +171,5 @@ describe('G8L-158 asset isolation evidence', () => {
         expect(fs.existsSync(path.resolve(path.dirname(r.path), link)), link).toBe(true);
       }
     }
-  });
+  }, 5000);
 });

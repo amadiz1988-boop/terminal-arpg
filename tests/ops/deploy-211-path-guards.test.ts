@@ -64,7 +64,7 @@ describe.runIf(process.platform === 'win32')('deploy-211 public path admission',
     expect(r.stderr + r.stdout).toMatch(/FIXTURE_PATH_OUTSIDE_ROOT|PATH_NOT_LOCAL/);
     expect(r.status).not.toBe(0);
     expect(fs.readFileSync(path.join(outside.target, 'node_modules/old.txt'), 'utf8')).toBe('previous bytes');
-  });
+  }, 5000);
 
   test.each(forms)('production-overlap guard uses the action path without scanning production: %s', (_name, form) => {
     const f = fixture();
@@ -73,14 +73,14 @@ describe.runIf(process.platform === 'win32')('deploy-211 public path admission',
     const r = cli('fixture', form(os.homedir()), f.target, f.run, f.candidate);
     expect(r.stderr + r.stdout).toMatch(/FIXTURE_OVERLAPS_PRODUCTION|PATH_NOT_LOCAL/);
     expect(r.status).not.toBe(0);
-  });
+  }, 5000);
 
   test.each(forms)('fixture-overlap guard uses the action path: %s', (_name, form) => {
     const f = fixture();
     const r = cli('fixture', f.root, f.target, f.run, form(f.target));
     expect(r.stderr + r.stdout).toMatch(/FIXTURE_PATHS_OVERLAP|PATH_NOT_LOCAL/);
     expect(r.status).not.toBe(0);
-  });
+  }, 5000);
 
   test.each(forms)('deploy and rollback consume the admitted action paths: %s', (_name, form) => {
     const f = fixture();
@@ -110,7 +110,7 @@ describe.runIf(process.platform === 'win32')('deploy-211 public path admission',
     ok(cli('fixture', f.root, f.target, f.run, f.candidate));
     ok(cli('plan', f.target, f.run, f.candidate, f.storage));
     expect(fs.existsSync(path.join(f.run, 'npm-stage.json'))).toBe(true);
-  });
+  }, 5000);
 
   test('single-file scope rejects a short-name alias of a forbidden target directory', () => {
     const f = fixture();
@@ -122,7 +122,7 @@ describe.runIf(process.platform === 'win32')('deploy-211 public path admission',
     put(path.join(f.candidate, `ops/ro-stack/${shortName}/pkg/index.js`), 'must not deploy');
     refused(ps('deploy', f), 'FORBIDDEN_PATH');
     expect(fs.existsSync(path.join(protectedDir, 'pkg/index.js'))).toBe(false);
-  });
+  }, 5000);
 
   test('mapped DOS drive aliases are resolved before containment admission', () => {
     const f = fixture();
@@ -137,26 +137,26 @@ describe.runIf(process.platform === 'win32')('deploy-211 public path admission',
     } finally {
       ok(spawnSync('subst.exe', [mapped, '/d'], { encoding: 'utf8', timeout: 10000, windowsHide: true }));
     }
-  });
+  }, 5000);
 
   test('dependency plan rejects candidate equal to target outside fixture admission', () => {
     const f = fixture();
     refused(cli('plan', f.target, f.run, f.target, f.storage), 'DEPENDENCY_PATHS_OVERLAP');
     expect(fs.existsSync(path.join(f.run, 'npm-stage'))).toBe(false);
-  });
+  }, 5000);
 
   test('dependency plan requires both package files', () => {
     const f = fixture();
     fs.rmSync(path.join(f.candidate, 'package-lock.json'));
     refused(cli('plan', f.target, f.run, f.candidate, f.storage), 'DEPENDENCY_PACKAGE_PAIR_REQUIRED');
     expect(fs.existsSync(path.join(f.run, 'npm-stage'))).toBe(false);
-  });
+  }, 5000);
 
   test('changed-lock staging requires an explicit capacity plan', () => {
     const f = fixture();
     refused(cli('plan', f.target, f.run, f.candidate), 'NPM_STORAGE_PLAN_REQUIRED');
     expect(fs.existsSync(path.join(f.run, 'npm-stage'))).toBe(false);
-  });
+  }, 5000);
 
   test('npm lifecycle may not rewrite either staged package file', () => {
     const f = fixture();
@@ -166,7 +166,7 @@ describe.runIf(process.platform === 'win32')('deploy-211 public path admission',
     refused(cli('plan', f.target, f.run, f.candidate, f.storage), 'NPM_CHANGED_PACKAGE_FILES');
     expect(fs.existsSync(path.join(f.run, 'npm-stage.json'))).toBe(false);
     expect(fs.readFileSync(path.join(f.target, 'node_modules/old.txt'), 'utf8')).toBe('previous bytes');
-  });
+  }, 5000);
 
   test('restore refuses an unknown saved previous tree rather than deleting it', () => {
     const f = fixture();
