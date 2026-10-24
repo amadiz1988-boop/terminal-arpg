@@ -1,3 +1,12 @@
+## 2026-10-25 04:26:21 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #115 @ 1d08615db106c881c2f95f9260f0913f12f208ad
+
+拆檔 split-gate 閘門：共用 Invoke-PaGuardMove 收斂 move bundle 檢查，T1 head-side 轉傳 bundle
+
+CI GREEN, batch baseline fc48b842b1ee2965a9b43c83d9a882416f931893, heads 1d08615db106c881c2f95f9260f0913f12f208ad, logs E:\codex-task-data\g211-merge-gate\runs\logs\native-batch-6f65e29d0d744629a0d78681fe5fdc51, 2654s
+
+Tests approval: 中控 10/25 第 5 輪 D31 裁定（方案 C，g211-split-gate-b/prompt.txt 第 5 輪）：Test-PaArch.ps1 只加 optional 參數呼叫同一函式、預設行為與 assertion 零 diff；新增入口級反向測試。Kimi 窄審 g211-pr115-review r3 PASS 0 新 finding；99/99 變異、漏 bundle 反向、SQL growth 控制實跑通過
+SkipCi: False
+
 ## 2026-10-25 04:20:14 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #358 MERGED -> 7decf287f24ed4a466ddd71b3d88fe980c47f7c7
 
 head 3d88d083c871cbd58883f80bf3c8712f104fd7b7, --match-head-commit
