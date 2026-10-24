@@ -1,3 +1,14 @@
+## 2026-10-24 12:38 (UTC+8) G8L-211 RESULT — admin 角色分頁修正交 PR #351
+
+- model=ocx-claude-native--gpt-6.1-sol effort=high（run.cmd:6）；獨立窄審請求 Sonnet／medium，無 BLOCKER／MAJOR。
+- 分支 fix/G8L-211-admin-chars；base e60eda2285cad941ca62084d2f65186d73f5747d；受測＝已推送 head 28267be72ffbcd7d7d6e6a80a0ae5b33cdf987f6，ls-remote／PR head 核對一致；工作樹乾淨，任務提交全部已推送。
+- PR https://github.com/amadiz1988-boop/terminal-arpg/pull/351 已開，未合併。產品僅兩行，export/import 既有 TONE_CLASS 與同類掃描發現的 activityEmpty；既有測試未改，兩個真實頁面紅→綠證據已附。
+- 最終 head：npm test 32 files／700 tests passed、111.97s、exit 0；pretest Node 2/2／結構守門 PASS；lint exit 0；全 admin 五檔 no-undef 3→0；受影響 Node summary 86 pass／0 fail、整體 exit 0；變異 13 killed／0 survived；資產141／頁13、流程964與無輪詢守門、git diff --check 全通過。
+- 如實記錄前輪：一次120秒外層執行上限停止；一次696pass／4fail，含LFS pointer hash與三個5000ms timeout。先驗容量後從現有本機LFS cache水合194個payload（46,901,245 bytes），不下載、不改測試／timeout／skip／retry；最終原樣全套全綠，不宣稱已證實三個前輪逾時的根因。
+- GitHub CI 的 test check 為 SKIPPED（12:38查詢），不是CI PASS；完整 notify/localci／merge gate 未執行。下一步由中控照最終SHA跑既有合併閘並決定是否合併。
+- 無新連線流程，N=1000增量SQL 0/s、API 0/s、推送0 bytes/s（差異分析，非實機壓測）；未部署、未做正式瀏覽器驗收、未讀正式conf／DB、未啟動rAthena。CSP inline style／Cloudflare beacon 範圍外。
+- 本筆日誌推送當下尚未執行；最終SHA／推送結果另在當次交付回報。Linear連接器不可用，START與RESULT未留言，請中控補本檔及START.md完整同文；全專案進行中分支數未確認。REPORT與日誌保留 E:/codex-task-data/g211-admin-chars-fix/，沒有未推送的任務產品提交。
+
 ## 2026-10-24 12:18 (UTC+8) G8L-211 START — admin 角色分頁回歸
 
 - model=ocx-claude-native--gpt-6.1-sol effort=high（本任務 run.cmd:6）。
