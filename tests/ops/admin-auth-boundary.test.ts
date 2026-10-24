@@ -156,7 +156,7 @@ const ROUTES: Array<[string, string, number | 'local']> = [
   // WHATWG URL keeps '//admin' while path.join folds it to admin\ on every platform.
   ['GET', '/.//admin/server-ops.html', 200],
   ['GET', '/ADMIN/server-ops.html', NTFS ? 200 : 404],
-  ['GET', '/admin::$INDEX_ALLOCATION/server-ops.html', NTFS ? 200 : 404],
+  ['GET', '/admin::$INDEX_ALLOCATION/server-ops.html', 404],
   ['POST', '/api/admin/local-player-sessions', 'local'],
 ];
 const refused = (status: number) => status === 403 || status === 404;
@@ -231,10 +231,10 @@ describe('admin boundary: Host never grants; local token or verified Access JWT 
   });
 
   it('one wrong-token request counts one failure toward the local lockout', async () => {
-    // 10 failures per 5 minutes lock the client. The wrong-token row above sent one request
-    // per route; topping up to 9 keeps it open, the tenth locks the correct token out.
+    // 10 failures per 5 minutes lock the client. Only non-404 routes above checked the token;
+    // topping up those failures to 9 keeps it open, the tenth locks the correct token out.
     const wrong = local({ 'x-ro-local-admin-token': 'wrong-again' });
-    for (let i = ROUTES.length; i < 9; i++) expect((await call('GET', '/api/admin/characters', wrong)).status).toBe(403);
+    for (let i = ROUTES.filter(route => route[2] !== 404).length; i < 9; i++) expect((await call('GET', '/api/admin/characters', wrong)).status).toBe(403);
     expect((await call('GET', '/api/admin/characters', local({ 'x-ro-local-admin-token': TOKEN }))).status,
       'nine failures so far: still open').toBe(200);
     expect((await call('GET', '/api/admin/characters', wrong)).status).toBe(403);
