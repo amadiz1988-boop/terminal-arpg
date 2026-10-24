@@ -97,7 +97,7 @@ await test('M1 entry joins the same receipt with late catalog fields across film
         await flush();
         if(order!=='fields-first'){
           assert.equal(settled,false,`${JSON.stringify(stale)} ${order} restore=${restore}: late fields must keep waiting`);
-          assert.equal(JSON.parse(store.getItem('service-entry-pending-9')).commandId,id);
+          assert.equal(JSON.parse(store.getItem('service-entry-pending-9'))?.commandId,id,'late fields must retain the original entry ID');
           assert.equal(events.some(e=>e.state==='ERROR'||e.state==='READY'),false);
         }
         if(order==='dispose'){
