@@ -19,7 +19,8 @@ import * as intentModule from '../ops/ro-stack/command-request-intent.mjs';
 import { admissionVerdict } from '../ops/ro-stack/command-admission-mark.mjs';
 import { recordRolloutEvent } from '../ops/ro-stack/persistent-agent/rollout-gate.mjs';
 import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
-import { createCommandAdmission } from '../ops/ro-stack/command-admission.mjs';
+import { createCommandAdmission, allocationPayload } from '../ops/ro-stack/command-admission.mjs';
+import { SERVER_AGENT_OWNER } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 // What the production sql()/live-snapshot read record in the request context (W2 fix11 m2): a refusal made
 // after one of these may be the world answering because of an earlier copy; a refusal before them cannot.
 const noteWorldRead = () => intentModule.noteWorldRead?.();
@@ -112,7 +113,7 @@ function queueFixture() {
   commandResultPush.register = (cid, id, action) => { db.registered.push([cid, id]); return register(cid, id, action); };
   const ctx = {
     HttpError, createHash, randomUUID, AUCTION_ACTIONS, auctionCommandRequest, CHAT_ACTIONS, EMOTION_ACTIONS, VOICE_ACTION,
-    commandWriteGrant, enqueueCommand,
+    commandWriteGrant, enqueueCommand, allocationPayload, SERVER_AGENT_OWNER,
     activeRequestIntent, buildCommandView, ownershipCommandReadback: async (_account, _cid, command) => command,
     ownershipActions: new Set(cases.map(([, action]) => action)), rolloutGatedActions: new Set(),
     commandIdPattern: /^[0-9a-f-]{36}$/i, farmOperations: { assertCurrent() {} },

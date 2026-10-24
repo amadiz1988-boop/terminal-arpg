@@ -16,6 +16,8 @@ import { commandWriteGrant, createCommandGate } from '../ops/ro-stack/command-ga
 import { enqueueCommand } from '../ops/ro-stack/command-queue-writer.mjs';
 import { buildCommandView } from '../ops/ro-stack/command-result-push.mjs';
 import { databaseQueueFull } from '../ops/ro-stack/dashboard-query-monitor.mjs';
+import { allocationPayload } from '../ops/ro-stack/command-admission.mjs';
+import { SERVER_AGENT_OWNER } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 
 const source = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
 const buildStart = source.indexOf('async function buildCanonicalFarmRules(');
@@ -49,7 +51,7 @@ const context = {
     return { allowed: true }; // isolated seeded rollout observation, not a Native wait permit
   } }, recordRolloutEvent: async () => {},
   STATE_REVISION: Symbol('fixture revision'), isGachaAction, AUCTION_ACTIONS, activeRequestIntent, databaseQueueFull,
-  commandWriteGrant, enqueueCommand, CHAT_ACTIONS: new Set(), EMOTION_ACTIONS: new Set(), buildCommandView,
+  commandWriteGrant, enqueueCommand, allocationPayload, SERVER_AGENT_OWNER, CHAT_ACTIONS: new Set(), EMOTION_ACTIONS: new Set(), buildCommandView,
   commandResultPush: {has: () => false, register() {}, unregister() {},
     readAdmission: () => assert.fail('fresh INSERT must not GET its own command')},
   stateSseBroker: {expectWake() {}}, notifyPersistentAgentCommand() {},

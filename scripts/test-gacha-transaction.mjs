@@ -21,6 +21,8 @@ import {commandAdmissionRefused} from '../ops/ro-stack/dashboard/command-post.mj
 import '../ops/ro-stack/dashboard/state-delta.js';
 import { readGachaEntry, gachaHubLive } from '../ops/ro-stack/gacha-media.mjs';
 import { httpErrorStatus } from '../ops/ro-stack/http-error-status.mjs';
+import { allocationPayload } from '../ops/ro-stack/command-admission.mjs';
+import { SERVER_AGENT_OWNER } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 import { createGachaClient, GACHA_POLICY, previewGachaCost, previewGachaWeek, gachaRedeemChoices, gachaRedeemPayload, gachaRedeemReadback } from '../ops/ro-stack/dashboard/poc/gacha-v1/gacha-client.mjs';
 
 const source = fs.readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
@@ -65,7 +67,7 @@ function fixture() {
   const commandResultPush = createCommandResultPush({sql, broker: stateSseBroker,
     conflictError: () => new HttpError(409, 'idempotency_conflict')});
   // G8L-211 P-ASYNC-Q: names the sliced code now uses (mirror revision symbol, W2 view builder).
-  const deps = { ...gacha, sql, HttpError, createHash, randomUUID, stateSseBroker, commandResultPush, activeRequestIntent, buildCommandView,
+  const deps = { ...gacha, sql, HttpError, createHash, randomUUID, stateSseBroker, commandResultPush, activeRequestIntent, buildCommandView, allocationPayload, SERVER_AGENT_OWNER,
     notifyPersistentAgentCommand: createCommandWakeNotifier(0),
     escapeSql: (value) => String(value).replaceAll("'", "''"),
     decodeHexText: (hex) => Buffer.from(hex, 'hex').toString(),

@@ -14,6 +14,8 @@ import { EMOTION_ACTIONS } from '../ops/ro-stack/dashboard/emotion-contract.mjs'
 import { activeRequestIntent } from '../ops/ro-stack/command-request-intent.mjs';
 import { buildCommandView } from '../ops/ro-stack/command-result-push.mjs';
 import { databaseQueueFull } from '../ops/ro-stack/dashboard-query-monitor.mjs';
+import { allocationPayload } from '../ops/ro-stack/command-admission.mjs';
+import { SERVER_AGENT_OWNER } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 
 const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -80,7 +82,7 @@ export function fixture({ failInsert = false, pending = false, notify = () => {}
     between('async function queueOwnershipCommand(', '\n// P2I canonical job-commit'),
     '({withStatCommandLock, queueOwnershipCommand, STATE_REVISION})',
   ].join('\n'), {
-    HttpError, createHash, randomUUID, activeRequestIntent, buildCommandView, commandWriteGrant, enqueueCommand, statCommandLocks: new Map(),
+    HttpError, createHash, randomUUID, activeRequestIntent, buildCommandView, commandWriteGrant, enqueueCommand, allocationPayload, SERVER_AGENT_OWNER, statCommandLocks: new Map(),
     stateSseBroker: { expectWake() {}, clearWake() {}, // G8L-211 wake hints; not under test here
       // P-ASYNC-Q: the audit revision comes from the healthy relay mirror (Native f.rev).
       relay: { healthy: true, mirror: () => ({ epoch: 'e1', f: { owner: 'SERVER_AGENT', rev: db.revision } }) } },

@@ -6,6 +6,8 @@ import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-ope
 import { isKafraAction } from '../ops/ro-stack/dashboard/kafra-contract.mjs';
 import { isGachaAction } from '../ops/ro-stack/gacha-transaction.mjs';
 import { activeRequestIntent } from '../ops/ro-stack/command-request-intent.mjs';
+import { allocationPayload } from '../ops/ro-stack/command-admission.mjs';
+import { SERVER_AGENT_OWNER } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 import { scenario } from './test-player-farm-coordinator-classification.mjs';
 
 const account = { accountId: 1, characterId: 2 };
@@ -89,7 +91,7 @@ const queueSource = source.slice(source.indexOf('async function queueOwnershipCo
   source.indexOf('// P2I canonical job-commit transport.'));
 const actualQueue = runInNewContext(`${queueSource}\nqueueOwnershipCommand`, {
   farmOperations: gate, ownershipActions: new Set(['start_farm']), rolloutGatedActions: new Set(),
-  isKafraAction, isGachaAction, activeRequestIntent, STATE_REVISION: Symbol('fixture revision'),
+  isKafraAction, isGachaAction, activeRequestIntent, allocationPayload, SERVER_AGENT_OWNER, STATE_REVISION: Symbol('fixture revision'),
   runtimeMode: 'production', commandIdPattern: /^[a-f0-9-]{36}$/, randomUUID, createHash,
   nativeSupplyPolicyCommandEnabled: false,
   buildCanonicalFarmRules: async (_account, payload) => {

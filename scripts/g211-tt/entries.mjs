@@ -2,9 +2,18 @@
 import vm from 'node:vm';
 import {createCommandGate} from '../../ops/ro-stack/command-gate.mjs';
 import {createCommandAbandon} from '../../ops/ro-stack/command-abandon.mjs';
-import {createCommandResultPush} from '../../ops/ro-stack/command-result-push.mjs';
+import {createCommandResultPush, buildCommandView, commandViewSql} from '../../ops/ro-stack/command-result-push.mjs';
+import {createCommandAdmission, allocationPayload} from '../../ops/ro-stack/command-admission.mjs';
+import {createServerAgentStatQueue} from '../../ops/ro-stack/persistent-agent/stat-command-queue.mjs';
+import {COMMAND_TABLE} from '../../ops/ro-stack/command-table.mjs';
+import {commandWriteGrant} from '../../ops/ro-stack/command-gate.mjs';
+import {enqueueCommand} from '../../ops/ro-stack/command-queue-writer.mjs';
+import {activeRequestIntent} from '../../ops/ro-stack/command-request-intent.mjs';
+import {createHash, randomUUID} from 'node:crypto';
+import {createPlayerCommandCap} from '../../ops/ro-stack/item-action-admission.mjs';
+import {databaseQueueFull} from '../../ops/ro-stack/dashboard-query-monitor.mjs';
 import {createItemActionAdmission, hasClientPath} from '../../ops/ro-stack/item-action-admission.mjs';
-import {readRepo, between, loadFunctions} from '../lib/g211-tt/dashboard-slice.mjs';
+import {readRepo, between, loadFunctions, functionSource} from '../lib/g211-tt/dashboard-slice.mjs';
 
 const source = readRepo('ops/ro-stack/dashboard.mjs');
 const HttpError = vm.runInNewContext(between(source, 'class HttpError extends Error {', '\nconst serviceEntryAdmission') + '\nHttpError', {Error});
@@ -35,6 +44,85 @@ function abandonEntry({db}) {
     },
   };
 }
+function allocationEntry({db, native, boundary = {}}) {
+  const gate = createCommandGate({mode: 'enforce'}), events = [];
+  const relay = {healthy: true, epoch: 'e1', owner: 'SERVER_AGENT', revision: 5,
+    mirror(cid) { boundary.mirror?.(relay); return {cid, epoch: relay.epoch, f: {owner: relay.owner, rev: relay.revision}}; }};
+  const broker = {relay, settings: {}, canWrite: () => boundary.holder !== false,
+    expectWake() { events.push('expectWake'); }, clearWake() {}, publish() {}};
+  // The existing TT DB models ROW_COUNT. Extend only its DB boundary with the
+  // same-batch insert sequence and exact command-view columns used by QOC.
+  const sql = async text => {
+    const insert = /^INSERT IGNORE INTO persistent_agent_command \(command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at\) VALUES \('([0-9a-f-]{36})',(\d+),'([a-z_]+)','((?:[^']|'')*)','([0-9a-f]{64})',(\d+),'QUEUED',CURRENT_TIMESTAMP\(3\)\); SELECT ROW_COUNT\(\), LAST_INSERT_ID\(\);$/.exec(text);
+    if (insert) {
+      events.push('insert');
+      const result = await db.sql(text);
+      if (result !== '1' && result !== '0') throw Error('unexpected TT DB ROW_COUNT');
+      if (result === '1') Object.assign(db.rows.get(insert[1]), {payload: JSON.parse(insert[4].replaceAll("''", "'")), hash: insert[5], revision: Number(insert[6]), seq: db.rows.size});
+      return `${result}\t${db.rows.size}`;
+    }
+    const id = /WHERE c\.command_id IN \('([0-9a-f-]{36})'\) LIMIT 1;$/.exec(text)?.[1];
+    if (!id || text !== commandViewSql({ids: [id], admission: true})) throw Error('unexpected allocation SQL');
+    await db.sql(text);
+    const row = db.rows.get(id);
+    return row ? [id, row.charId, row.action, row.revision, 'QUEUED', '', '', '', '', row.seq, '', row.hash, boundary.accountId ?? 3].join('\t') : '';
+  };
+  const push = createCommandResultPush({sql, broker, conflictError: () => new HttpError(409, 'idempotency_conflict')});
+  const register = push.register.bind(push);
+  push.register = (...args) => { events.push('watch'); return register(...args); };
+  const forbidden = () => { throw Error('allocation must not read world/policy or await Native'); };
+  const context = {
+    HttpError, createHash, randomUUID, structuredClone, allocationPayload, createCommandAdmission, createServerAgentStatQueue,
+    stateSseBroker: broker, commandResultPush: push, activeRequestIntent, buildCommandView, commandWriteGrant, enqueueCommand,
+    farmOperations: {assertCurrent() { boundary.assertCurrent?.(relay); }}, AUCTION_ACTIONS: {}, CHAT_ACTIONS: new Set(), EMOTION_ACTIONS: new Set(), VOICE_ACTION: 'social_voice',
+    ownershipActions: new Set(['allocate_stat_point', 'allocate_skill_point']), rolloutGatedActions: new Set(), runtimeMode: 'production',
+    commandIdPattern: /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    baseStats: new Set(['str', 'agi', 'vit', 'int', 'dex', 'luk']),
+    isKafraAction: () => false, isGachaAction: () => false, sql, databaseQueueFull,
+    worldTree: {ownsAction: () => false}, escapeSql: text => String(text).replaceAll("'", "''"),
+    recordRolloutEvent: forbidden, rolloutGate: {read: forbidden},
+    notifyPersistentAgentCommand: () => events.push('wake'),
+    sessionCapabilities: {read: forbidden}, playerWorldMapProjection: {},
+    waitForCommandResult: native?.waitFor ?? forbidden,
+    SERVER_AGENT_OWNER: 'SERVER_AGENT', COMMAND_TABLE,
+  };
+  const vmContext = vm.createContext(context);
+  const code = ['queueOwnershipCommand', 'buildAgentCommandInsertSql', 'ownershipCommandReadback', 'commandControllerStatus', 'queueServerAgentSkillPoint']
+    .map(name => functionSource(source, name)).join('\n') + '\n' +
+    between(source, "const STATE_REVISION = Symbol(", '\nasync function queueOwnershipCommand(') + '\n' +
+    between(source, 'const queueServerAgentStatPoint = createServerAgentStatQueue({', '\n\n// SERVER_AGENT skill allocation:') + '\n' +
+    between(source, 'const commandAdmission = createCommandAdmission({', '\nconst commandResultPush =');
+  vm.runInContext(code, vmContext);
+  const admission = createItemActionAdmission({HttpError, maxEntries: boundary.maxEntries, recoverReplay: boundary.recoverReplay});
+  const playerCommandCap = createPlayerCommandCap({HttpError, log() {}, consume(_store, _key, _window, max) {
+    events.push('cap'); return events.filter(event => event === 'cap').length <= max;
+  }});
+  const statRoute = between(source, "    if (url.pathname === '/api/status-point' && request.method === 'POST') {", "    if (url.pathname === '/api/skill-point'");
+  const skillRoute = between(source, "    if (url.pathname === '/api/skill-point' && request.method === 'POST') {", "    if (url.pathname === '/api/skill-automation'");
+  const holder = between(source, '    if (account?.characterId && mutationMethods.has(', '    const dispatch = async () => {');
+  const route = vm.runInContext(`(async (account, request, response, url, requestBody, json) => {${statRoute}\n${skillRoute}\nreturn json(response,404,{error:'not_found'});})`, vmContext);
+  return {gate, relay, events, push,
+    async submit({account, method, path, body, resend}) {
+      const request = {method, headers: {'x-command-resend': resend ? '1' : '0'}}, response = {};
+      const json = (_response, status, data) => ({status, data});
+      const run = async () => {
+        const taken = vm.runInNewContext(`(async () => {${holder}})()`, {account, request, response, url: {pathname: path}, mutationMethods: new Set(['POST', 'PUT', 'PATCH', 'DELETE']), stateSseBroker: broker, json});
+        const refusal = await taken;
+        if (refusal) return refusal;
+        return admission(account, body, (_account, input) =>
+          route(_account, request, response, {pathname: path}, async () => input, json),
+        path, {resend, admit: () => playerCommandCap(account, path)});
+      };
+      try {
+        const reply = await gate.dispatch({method, path, body}, run);
+        return {status: reply.status, data: reply.data?.command ?? reply.data ?? reply.body};
+      } catch (error) {
+        return {status: error.statusCode, data: {code: error.publicCode || error.message}, mark: error.admission};
+      }
+    },
+  };
+}
 export function entryFactoryFor(row) {
+  if (row.id === 'stat.allocate' || row.id === 'skill.allocate') return allocationEntry;
   return row.id === 'command.abandon' && row.protocol === 'abandon' && row.entry?.gate === true ? abandonEntry : null;
 }

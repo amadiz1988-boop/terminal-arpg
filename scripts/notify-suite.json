@@ -832,6 +832,11 @@
   ],
   [
     "node",
+    "--max-old-space-size=2048",
+    "scripts/test-g211-wgate-g1a.mjs"
+  ],
+  [
+    "node",
     "scripts/check-no-state-polling.mjs"
   ],
   [

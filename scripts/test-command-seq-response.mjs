@@ -9,6 +9,8 @@ import { runInNewContext } from 'node:vm';
 import { createHash, randomUUID } from 'node:crypto';
 import { commandWriteGrant, enqueueCommand, withRegisteredCommand } from './fixtures/command-gate-runtime.mjs';
 import { serverCommandGrant } from '../ops/ro-stack/command-gate.mjs';
+import { allocationPayload } from '../ops/ro-stack/command-admission.mjs';
+import { SERVER_AGENT_OWNER } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 import { activeRequestIntent, requestIntent, withRequestIntent } from '../ops/ro-stack/command-request-intent.mjs';
 import { buildCommandView, commandViewSql, parseCommandViewRows, createCommandResultPush } from '../ops/ro-stack/command-result-push.mjs';
 import { validCommandFrame } from '../ops/ro-stack/pa-notify-relay.mjs';
@@ -113,7 +115,7 @@ function harness() {
   const push = createCommandResultPush({ sql: db.sql, broker,
     conflictError: () => new HttpError(409, 'idempotency_conflict'), log() {} });
   const forbiddenWait = () => assertHandlerNativeWaitAllowed('waitForResetCommand');
-  const context = { HttpError, createHash, randomUUID, activeRequestIntent, buildCommandView, commandWriteGrant, enqueueCommand,
+  const context = { HttpError, createHash, randomUUID, activeRequestIntent, buildCommandView, commandWriteGrant, enqueueCommand, allocationPayload, SERVER_AGENT_OWNER,
     sql: db.sql, escapeSql: text => String(text).replaceAll("'", "''"), commandResultPush: push, stateSseBroker: broker,
     farmOperations: { assertCurrent() {} },
     ownershipActions: new Set(['allocate_stat_point', 'world_map_teleport', 'stop_farm']), rolloutGatedActions: new Set(),

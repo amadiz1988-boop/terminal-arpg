@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { randomUUID } from 'node:crypto';
 import { createItemActionAdmission } from '../ops/ro-stack/item-action-admission.mjs';
+import { allocationPayload, createCommandAdmission } from '../ops/ro-stack/command-admission.mjs';
 import * as intentModule from '../ops/ro-stack/command-request-intent.mjs';
 import * as mark from '../ops/ro-stack/command-admission-mark.mjs';
 
@@ -122,19 +123,36 @@ test('the capacity refusal is claimed on a first attempt only; the per-character
 }, { timeout: 2000 });
 
 // ---- 3. the marks in dashboard.mjs: which ones are body-only ---------------------------------------------------------
-test('only checks of the request body say "invalid"; every other mark in dashboard.mjs is state-dependent', () => {
+test('only body checks refuse malformed allocations before capabilities or SQL, with the original Chinese 400 and invalid mark', async () => {
   const invalid = [...source.matchAll(/HttpError\(\d+, '([^']*)', 0, '', 'invalid'\)/g)].map(match => match[1]).sort();
   assert.deepEqual(invalid, ['無效的技能', '無效的能力值', '無效的道具操作'].sort());
-  // Each stands before any await in its route/function, so nothing but the request body (and constants) can decide it.
+  // Nothing state-dependent may be spelled "invalid": the remaining marks keep 'refused' and so go through the lookup on a resend.
+  assert.equal([...source.matchAll(/'invalid'\)/g)].length, 3);
   const item = section('async function queueItemAction(', 'const id = instanceId(account.accountId)');
   assert.match(item, /HttpError\(400, '無效的道具操作', 0, '', 'invalid'\)/);
   assert.doesNotMatch(item, /\bawait\b/);
-  const stat = section("if (url.pathname === '/api/status-point' && request.method === 'POST') {", 'readCharacterControllerStatus(');
-  assert.match(stat, /baseStats\.has\(String\(body\.stat \?\? ''\)\.toLowerCase\(\)\)\)\s*throw new HttpError\(400, '無效的能力值', 0, '', 'invalid'\)/);
-  const skill = section("if (url.pathname === '/api/skill-point' && request.method === 'POST') {", 'readCharacterControllerStatus(');
-  assert.match(skill, /numericSkillId > 65535\)\s*throw new HttpError\(400, '無效的技能', 0, '', 'invalid'\)/);
-  // Nothing state-dependent may be spelled "invalid": the remaining marks keep 'refused' and so go through the lookup on a resend.
-  assert.equal([...source.matchAll(/'invalid'\)/g)].length, 3);
+  let capabilityReads = 0, sql = 0;
+  const unavailable = () => { capabilityReads++; throw Error('capability unavailable'); };
+  const adm = createCommandAdmission({ capabilities: { read: unavailable },
+    allocateStat: unavailable, allocateSkill: unavailable,
+    refuse: (status, code, admission) => new HttpError(status, code, 0, '', admission) });
+  for (const [row, action, body, message] of [
+    ['stat.allocate', 'allocate_stat_point', { stat: 'pow' }, '無效的能力值'],
+    ['skill.allocate', 'allocate_skill_point', { skillId: 65536 }, '無效的技能'],
+  ]) {
+    assert.equal(allocationPayload(action, body), null, 'the real pure validator rejects the body alone');
+    const input = { ...body, commandId: id() };
+    const direct = await failure(adm.admitCommandRow({ id: row }, account, input));
+    assert.equal(direct.statusCode, 400); assert.equal(direct.message, message);
+    assert.equal(direct.admission, 'invalid');
+    const submit = createItemActionAdmission({ HttpError, recoverReplay: async () => { sql++; return null; } });
+    const error = await failure(submit(account, input, () => adm.admitCommandRow({ id: row }, account, input), row, { resend: true }));
+    assert.equal(error.statusCode, 400); assert.equal(error.message, message);
+    assert.equal(mark.admissionVerdict(error), 'refused');
+    assert.equal(wire(400, { error: message }, error).admission, 'refused');
+  }
+  assert.equal(capabilityReads, 0, 'format rejection works even without readable capabilities');
+  assert.equal(sql, 0, 'no durable lookup or enqueue for malformed intent');
 });
 
 test('state_session_taken (a memory fact about which tab holds the character) is not claimed on a marked resend', () => {

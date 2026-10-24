@@ -15,7 +15,8 @@ import { commandWriteGrant, enqueueCommand, registeredQueue } from './fixtures/c
 import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
 import { createTeleportRequestDedupe, manualTravelIntent, teleportRequestId, teleportStepCommandId }
   from '../ops/ro-stack/persistent-agent/teleport-request-dedupe.mjs';
-import { W1_ACTION, buildW1CommandPayload } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
+import { W1_ACTION, buildW1CommandPayload, SERVER_AGENT_OWNER } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
+import { allocationPayload } from '../ops/ro-stack/command-admission.mjs';
 import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit }
   from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 import { CHAT_ACTIONS } from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
@@ -167,7 +168,7 @@ function world({ map = HUB, supply = false, preflight = { allowed: true }, targe
     'queueOwnershipCommand',
   ].join('\n'), {
     assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit, HttpError, createHash, randomUUID, activeRequestIntent,
-    buildCommandView, commandWriteGrant, enqueueCommand, farmOperations, serviceEntryAdmission: {}, runtimeMode: 'production',
+    buildCommandView, commandWriteGrant, enqueueCommand, allocationPayload, SERVER_AGENT_OWNER, farmOperations, serviceEntryAdmission: {}, runtimeMode: 'production',
     ownershipActions: new Set(['world_map_teleport', 'prepare_farm_switch', 'start_farm', 'stop_farm']),
     rolloutGatedActions: new Set(), commandIdPattern, isKafraAction: () => false, isGachaAction: () => false,
     AUCTION_ACTIONS: {}, CHAT_ACTIONS, EMOTION_ACTIONS, VOICE_ACTION, worldTree: { ownsAction: () => false },

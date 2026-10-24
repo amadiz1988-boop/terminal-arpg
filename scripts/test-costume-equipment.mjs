@@ -6,6 +6,8 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { test } from 'node:test';
 import { createHash } from 'node:crypto';
+import { allocationPayload } from '../ops/ro-stack/command-admission.mjs';
+import { SERVER_AGENT_OWNER } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 import { generate, generateEntries, appendMissing, readPool, costumeLocations } from './generate-gacha-costume-index.mjs';
 import { resolveItemAsset, resolveEquipmentAsset } from '../ops/ro-stack/ro-asset-resolver.mjs';
 import { handleGachaRequest } from '../ops/ro-stack/gacha-transaction.mjs';
@@ -61,7 +63,7 @@ function dashboard({ mirror = { epoch: 'e1', f: { rev: 100 } } } = {}) {
     worldTree: { ownsAction: () => false }, escapeSql: (value) => String(value).replaceAll("'", "''"),
     commandIdPattern: /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/,
     stateSseBroker: broker, serviceEntryAdmission: Symbol('service-entry-admission'),
-    activeRequestIntent, databaseQueueFull, buildCommandView, enqueueCommand, commandWriteGrant,
+    activeRequestIntent, databaseQueueFull, buildCommandView, enqueueCommand, commandWriteGrant, allocationPayload, SERVER_AGENT_OWNER,
     wakes,
   });
   context.commandResultPush = createCommandResultPush({ sql: (...args) => context.sql(...args), broker, log() {} });
