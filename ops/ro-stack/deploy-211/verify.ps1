@@ -15,6 +15,12 @@ param(
   [string]$OutFile
 )
 $ErrorActionPreference='Stop'
+. (Join-Path $PSScriptRoot 'paths.ps1')
+$ProductionRoot=Normalize-DeployPath $ProductionRoot
+if($OutFile){
+  $OutFile=Normalize-DeployPath $OutFile
+  if(Test-DeployPathWithin $ProductionRoot $OutFile -AllowSame){throw 'OUTFILE_UNDER_PROD_REFUSED'}
+}
 $runtime=Join-Path $ProductionRoot '.local\ro-stack'
 $checks=[ordered]@{}
 function Set-Check([string]$n,[string]$status,$detail){ $checks[$n]=[ordered]@{status=$status;detail=$detail} }
@@ -88,7 +94,6 @@ $out=[ordered]@{
 }
 $json=$out|ConvertTo-Json -Depth 6
 if($OutFile){
-  if([IO.Path]::GetFullPath($OutFile).StartsWith([IO.Path]::GetFullPath($ProductionRoot),[StringComparison]::OrdinalIgnoreCase)){throw 'OUTFILE_UNDER_PROD_REFUSED'}
   $dir=Split-Path -Parent $OutFile; if($dir -and -not (Test-Path $dir)){New-Item -ItemType Directory -Path $dir|Out-Null}
   [IO.File]::WriteAllText($OutFile,$json,[Text.UTF8Encoding]::new($false))
 }

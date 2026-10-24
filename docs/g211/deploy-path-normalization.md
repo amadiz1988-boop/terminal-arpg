@@ -74,6 +74,14 @@ G8L-211；2026-10-24 r2 裁定：結尾點／空白接受，先正規化，再�
 
 磁碟根 planner 案例的候選、ops 掃描與 backup-root 留在 disposable scratch，只有 ProductionRoot 指向 E: 做唯讀身分回推；不以它冒充完整 CLI fixture admission／部署。真正 CLI 交易由原有 suite 覆蓋。
 
+## 唯讀報告 OutFile（PR350）
+
+`verify.ps1` 與 `record-version.ps1` 在任何主機探測前載入 `paths.ps1`，正規化 ProductionRoot 與非空 OutFile，使用 `Test-DeployPathWithin -AllowSame` 拒絕 PROD 本身及其子路徑（OUTFILE_UNDER_PROD_REFUSED）。共用 Normalize 拒絕既存祖先／檔案的 junction、symlink（LINK_REFUSED）；普通 PROD2 兄弟目錄允許，指入 PROD 的 PROD2 link 拒絕。建目錄與 WriteAllText 僅使用同一正規化 OutFile，沒有守門後重算使用者字串。
+
+新增 `tests/ops/deploy-211-outfile-guard.test.ts`（完整 CLI，僅主機 inventory／HTTP／DB discovery 離線）及 `deploy-211-review-minors.test.ts`（真 planner）由既有 Vitest include 收集，不修改舊測試。OutFile 覆蓋形式表、PROD/PROD2、祖先／檔案 reparse、8.3、namespace、缺少的尾端；MINOR 案例釘住 `.local` 點／空白正規化，以及以 `path.parse(f.root).root` 作磁碟根的唯讀 planner。
+
+AST 政策邊界（PR347 複審 MINOR-3）：現有 checker 只處理 deploy-211*/rollback-211* 的單參數 `Substring(x.Length+1)`。不聲稱覆蓋 `1+x.Length`、雙參數、offset 暫存變數、Remove、-replace 或其他檔名；等價語意需資料流分析，不在此修正範圍。保留原政策不放寬，行為測試另驗 disk-root put/delete。依 D31，本 PR 不修改 PR347 的舊 disk-root 固定 E: 測試；該舊案例可攜性仍待中控精準核准修改。
+
 ## 拿掉守門變異
 
 `node --max-old-space-size=1024 scripts/mutate-deploy-211-path-matrix.mjs`
