@@ -1,3 +1,9 @@
+## 2026-10-24 23:13:23 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #355 MERGED -> 378cd625a52152af28d6a0ffe28b888fd6b73a02
+
+head 25c126075bab2df0f1bfac8c6238aee50928005c, --match-head-commit
+
+CI GREEN, batch baseline 8db1b2222b09b8e51d6483f0cdf2c25233ae2282, heads 25c126075bab2df0f1bfac8c6238aee50928005c, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-pr355-9a0d6a233d9f47dba4705821681c4f78, 1477s
+
 ## 2026-10-24 23:12:06 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #355 @ 25c126075bab2df0f1bfac8c6238aee50928005c
 
 批次：PR355 角色備份 diagnostic 只限 check-catalog、低記憶體明確失敗不 skip；PR356 平行測試移除大 Buffer 深比較與逐檔 Git 啟動、8.3 短名改 cmd FOR %~sI
