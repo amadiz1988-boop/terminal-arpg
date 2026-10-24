@@ -8,7 +8,7 @@ import * as admission from '../../ops/ro-stack/command-admission.mjs';
 
 it('T2: the shared pure allocation validator normalizes intent without deciding the world', () => {
   expect(admission).toHaveProperty('allocationPayload');
-  const validate = (admission as Record<string, Function>).allocationPayload;
+  const validate = admission.allocationPayload;
   for (const stat of ['str', 'agi', 'vit', 'int', 'dex', 'luk']) {
     expect(validate('allocate_stat_point', { stat: stat.toUpperCase(), points: 0 })).toEqual({ stat });
   }
@@ -33,11 +33,13 @@ it.each(['stat.allocate', 'skill.allocate'] as const)('T4 %s revalidates the mir
   const row = COMMAND_TABLE.find(candidate => candidate.id === id);
   const factory = entryFactoryFor(row);
   expect(factory).toBeTypeOf('function');
+  if (!row || !factory) throw new Error('allocation entry is required');
   const db = createMemoryDb();
   let reads = 0;
-  const entry = factory({ db, boundary: { mirror(relay: { owner: string }) { if (++reads === 3) relay.owner = 'TRANSITION'; } } });
-  const reply = await entry.submit({ account: ACCOUNT, method: row.method, path: row.path, body: COMMAND_EXAMPLES[id].valid[0] });
+  const entry = factory({ db, native: null, boundary: { mirror(relay: { owner: string }) { if (++reads === 3) relay.owner = 'TRANSITION'; } } });
+  const reply = await entry.submit({ account: ACCOUNT, method: row.method, path: row.path, body: COMMAND_EXAMPLES[id].valid[0], resend: false });
   expect(reply.status).toBe(503);
   expect(db.log).toEqual([]);
-  expect(entry.events.filter((event: string) => ['watch', 'insert', 'wake'].includes(event))).toEqual([]);
+  const observed = entry as typeof entry & { events: string[] };
+  expect(observed.events.filter(event => ['watch', 'insert', 'wake'].includes(event))).toEqual([]);
 }, 30_000);
