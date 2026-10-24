@@ -2,7 +2,8 @@ import { expect, it } from 'vitest';
 import { COMMAND_TABLE } from '../../ops/ro-stack/command-table.mjs';
 import { COMMAND_EXAMPLES } from '../../scripts/g211-tt/command-examples.mjs';
 import { entryFactoryFor } from '../../scripts/g211-tt/entries.mjs';
-import { checkA1, checkA2 } from '../../scripts/lib/g211-tt/runner.mjs';
+import { checkA1, checkA2, ACCOUNT, uid } from '../../scripts/lib/g211-tt/runner.mjs';
+import { createMemoryDb } from '../../scripts/lib/g211-tt/memory-db.mjs';
 import * as admission from '../../ops/ro-stack/command-admission.mjs';
 
 it('T2: the shared pure allocation validator normalizes intent without deciding the world', () => {
@@ -26,4 +27,17 @@ it.each(['stat.allocate', 'skill.allocate'] as const)('%s admits through its rea
   expect(factory, `${id}: real HTTP/ADM/queue entry is required independently of wired`).toBeTypeOf('function');
   expect(await checkA1(row, COMMAND_EXAMPLES[id], factory)).toEqual([]);
   expect(await checkA2(row, COMMAND_EXAMPLES[id], factory)).toEqual([]);
+}, 30_000);
+
+it.each(['stat.allocate', 'skill.allocate'] as const)('T4 %s revalidates the mirror owner after the last await and before INSERT', async id => {
+  const row = COMMAND_TABLE.find(candidate => candidate.id === id);
+  const factory = entryFactoryFor(row);
+  expect(factory).toBeTypeOf('function');
+  const db = createMemoryDb();
+  let reads = 0;
+  const entry = factory({ db, boundary: { mirror(relay: { owner: string }) { if (++reads === 3) relay.owner = 'TRANSITION'; } } });
+  const reply = await entry.submit({ account: ACCOUNT, method: row.method, path: row.path, body: COMMAND_EXAMPLES[id].valid[0] });
+  expect(reply.status).toBe(503);
+  expect(db.log).toEqual([]);
+  expect(entry.events.filter((event: string) => ['watch', 'insert', 'wake'].includes(event))).toEqual([]);
 }, 30_000);
