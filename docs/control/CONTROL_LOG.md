@@ -1,3 +1,12 @@
+## 2026-10-24 12:18 (UTC+8) G8L-211 START — admin 角色分頁回歸
+
+- model=ocx-claude-native--gpt-6.1-sol effort=high（本任務 run.cmd:6）。
+- 分支 fix/G8L-211-admin-chars；基準 origin/main e60eda2285cad941ca62084d2f65186d73f5747d；已知提交 163b6444e（已提交第二個紅燈）；遠端目前 48915524d（第一次紅燈已推）。未宣稱尚未完成的推送。
+- 範圍：角色管理頁 ESM 拆檔漏引入；Oxlint 全掃五檔發現 TONE_CLASS／activityEmpty，兩個真實頁面紅燈已保存。修正僅共用 export/import，既有測試不改。
+- 不部署、不啟動 rAthena、不讀正式 conf／DB、不合併 PR。測試：六 tone 已轉綠；activityEmpty 修正後兩案初跑綠；最終 head lint/npm test/變異待跑。
+- 下一步：綁定最終 head 受影響測試、變異、lint、npm test、獨立審查及開 PR。CSP inline style／Cloudflare beacon 範圍外。
+- Linear：本 session 無 Linear 連接器，未同步，請中控補同文留言。全專案進行中分支數未確認。
+
 ## 2026-10-24 09:45:22 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #346 MERGED -> e60eda2285cad941ca62084d2f65186d73f5747d
 
 head ee2b7308c23b6ad5d9de14600ac248ec0216b5de, --match-head-commit
