@@ -93,6 +93,15 @@ describe.runIf(process.platform === 'win32')('deployment report OutFile admissio
         expect(fs.readFileSync(file, 'utf8')).toBe('protected bytes');
       } finally { fs.unlinkSync(link); }
     }, 30000);
+    test('refuses a dangling file symlink before creating its PROD target', () => {
+      const f = fixture(), file = path.join(f.prod, 'missing.json'), link = path.join(f.root, 'dangling.json');
+      fs.symlinkSync(file, link, 'file');
+      try {
+        const r = cli(f, script, link);
+        expect(fs.existsSync(file)).toBe(false);
+        expect(r.status).not.toBe(0); expect(r.stderr).toContain('LINK_REFUSED');
+      } finally { fs.unlinkSync(link); }
+    }, 30000);
     test('refuses reparse outside PROD and reparse ProductionRoot', () => {
       const f = fixture(), outside = path.join(f.root, 'outside'), link = path.join(f.root, 'alias');
       fs.mkdirSync(outside); fs.symlinkSync(outside, link, 'junction');
