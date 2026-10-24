@@ -66,6 +66,7 @@ test('scheduled notify retains every frozen file and names every added file exac
     'scripts/test-world-tree-hub-navigation.mjs',
     'scripts/test-w-result-a-abandon-reconnect.mjs',
     'scripts/test-dashboard-static-files.mjs',
+    'scripts/test-dashboard-served-channels.mjs',
     'scripts/test-account-admission.mjs',
     'scripts/test-attack-sfx.mjs',
     'scripts/test-auction-command-wake.mjs',
