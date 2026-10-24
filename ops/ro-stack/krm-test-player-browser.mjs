@@ -59,10 +59,10 @@ function within(promise,ms){
 }
 function chromeDebugPort(child,profile){
   return new Promise((resolve,reject)=>{
-    let watcher,lines,timer,settled=false,lastError;
+    let watcher,lines,settled=false,lastError;
     const finish=(error,port)=>{
       if(settled)return;settled=true;clearTimeout(timer);watcher?.close();lines?.close();child.stderr?.resume();
-      child.off('exit',onExit);child.off('error',onError);error?reject(error):resolve(port);
+      child.off('exit',onExit);child.off('error',onError);if(error)reject(error);else resolve(port);
     };
     const onExit=()=>finish(Error('CHROME_EXITED'));
     const onError=error=>finish(error);
@@ -71,7 +71,7 @@ function chromeDebugPort(child,profile){
     const readPort=()=>{if(settled)return;try{accept(fs.readFileSync(path.join(profile,'DevToolsActivePort'),'utf8').split('\n')[0]);}
       catch(error){if(!['ENOENT','EBUSY','EPERM'].includes(error.code))finish(error);else lastError=error.code;}};
     child.once('exit',onExit);child.once('error',onError);
-    timer=setTimeout(()=>finish(Error('CHROME_DEBUG_TIMEOUT'+(lastError?':'+lastError:''))),10000);
+    const timer=setTimeout(()=>finish(Error('CHROME_DEBUG_TIMEOUT'+(lastError?':'+lastError:''))),10000);
     try{
       watcher=fs.watch(profile,(_event,name)=>{if(String(name)==='DevToolsActivePort')readPort();});
       watcher.on('error',onError);
@@ -114,7 +114,7 @@ export async function launchChrome(executable,onEvent){
             killer.once('error',()=>resolve(false));killer.once('exit',code=>resolve(code===0));}
           catch{resolve(false);}
         }),TASKKILL_WAIT_MS);
-        if(!hasExited()){try{ok?child.kill('SIGKILL'):child.kill();}catch{}}
+        if(!hasExited()){try{if(ok)child.kill('SIGKILL');else child.kill();}catch{}}
         await reap();
       }else{
         try{process.kill(-child.pid,'SIGKILL');}catch{try{child.kill('SIGKILL');}catch{}}
