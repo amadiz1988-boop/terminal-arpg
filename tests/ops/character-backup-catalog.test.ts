@@ -161,6 +161,34 @@ it('source guard recognizes SQL and JS/template DDL, ignores comments, and rejec
   expect(report.issues.at(-1)?.code).toBe('DYNAMIC_OR_QUALIFIED_TABLE');
 });
 
+it('source guard rejects SELECT/table options, partial concatenation and executable comment DDL', () => {
+  for (const text of [
+    'CREATE TABLE future_a SELECT 1;', 'CREATE TABLE future_b ENGINE=InnoDB AS SELECT 1;',
+    'CREATE TABLE future_c IGNORE SELECT 1;', '/*!50000 CREATE TABLE future_d (id INT) */;',
+    '/*M!100100 CREATE TABLE future_e (id INT) */;',
+  ]) {
+    const report = checkSchemaSources([{ file: 'new.sql', text }]);
+    expect(report.issues.length).toBeGreaterThan(0);
+    expect(report.unknownScope).toHaveLength(1);
+  }
+  for (const text of ['const ddl = "CREATE TABLE web_" + name + " (id INT)";', 'const ddl = "CREATE TABLE char" + suffix + " (id INT)";']) {
+    const report = checkSchemaSources([{ file: 'new.mjs', text }]);
+    expect(report.issues.map((i: {code: string}) => i.code)).toContain('UNRESOLVED_CREATE_TABLE');
+  }
+});
+
+it('catalog collects invalid identifiers rather than hiding the rest of the catalog', () => {
+  const catalog = metadata();
+  catalog.tables.push(table('bad-name', ['bad-column']), table('other_unknown', ['id']));
+  const result = cli(catalog);
+  expect(result.status).toBe(1);
+  expect(result.stdout).not.toBe('');
+  const report = JSON.parse(result.stdout);
+  expect(report.tables).toHaveLength(10);
+  expect(report.issues.map((i: {code: string}) => i.code)).toContain('SCHEMA_IDENTIFIER');
+  expect(report.unknownScope).toEqual(['bad-name', 'other_unknown']);
+});
+
 it('source guard fails closed on split CREATE prefixes and OR REPLACE tables', () => {
   const report = checkSchemaSources([
     { file: 'replace.sql', text: 'CREATE OR REPLACE TABLE replacement_missing (id INT);' },

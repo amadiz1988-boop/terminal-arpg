@@ -29,7 +29,9 @@ export function checkSchemaSources(sources) {
     }
     for (const fragment of fragments) {
       const sql = sqlText(fragment.text);
-      for (const match of sql.matchAll(/\bCREATE\s+(?:TEMPORARY\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?([^\s(]+)\s*(?=\(|LIKE\b|AS\b)/gi)) {
+      if (/^\s*CREATE\s+(?:OR\s+REPLACE\s+)?(?:TEMPORARY\s+)?TABLE(?:\s+IF\s+NOT\s+EXISTS)?\s*$/i.test(sql))
+        issues.push({ file, line: fragment.line, code: 'UNRESOLVED_CREATE_TABLE' });
+      for (const match of sql.matchAll(/\bCREATE\s+(?:OR\s+REPLACE\s+)?(?:TEMPORARY\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?([^\s(]+)\s*(?=\(|LIKE\b|AS\b)/gi)) {
         const name = match[1].replace(/^`([^`]+)`$/, '$1');
         const location = { file, line: fragment.line + sql.slice(0, match.index).split('\n').length - 1 };
         if (!/^[A-Za-z0-9_]+$/.test(name)) {
