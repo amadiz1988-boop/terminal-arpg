@@ -1,3 +1,9 @@
+## 2026-10-25 03:31:28 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #359 MERGED -> dbfa367d025e604941f874216625693b6d1e4d21
+
+head 09dea7806b044e4f998edabfb503b09a719de3c8, --match-head-commit
+
+CI GREEN, batch baseline e2d1c889171908e8dd4f31db4117f14612a29a51, heads 09dea7806b044e4f998edabfb503b09a719de3c8, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-11efb042f62f4e648af9b2de7ef6caac, 1021s
+
 ## 2026-10-25 03:30:11 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #359 @ 09dea7806b044e4f998edabfb503b09a719de3c8
 
 W-HUNT-b S1：刪除無 caller 的 queuePageOpenHubReturn／queuePreservedHubReturn 與過時註解
