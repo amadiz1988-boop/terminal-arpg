@@ -1,3 +1,12 @@
+## 2026-10-25 03:16:13 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #117 @ 34ef788fc21ca2017853323665acff6b09500fd6
+
+Native tools 既有紅兩項：reader 清單登記 3 個 reader、generators 探針前提修正
+
+CI GREEN, batch baseline f527cc19e92f3d65a0d8b0dc6da1513d14f38128, heads 34ef788fc21ca2017853323665acff6b09500fd6, logs E:\codex-task-data\g211-merge-gate\runs\logs\native-batch-27592b87eee44f8db5eafce369a102bc, 3619s
+
+Tests approval: 中控 10/24 授權（dispatch -AllowTestEdits）：test-pa-generators.py 只修探針前提、test-pa-readers.py 對應清單調整，未放寬其他期望；Kimi 窄審 g211-pr117-review PASS 0/0/0（head 34ef788f）
+SkipCi: False
+
 ## 2026-10-25 02:36:05 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #352 MERGED -> e2d1c889171908e8dd4f31db4117f14612a29a51
 
 head aea7bdc2ef8cafc7ddccd06e27f4c637f5dbfe44, --match-head-commit
