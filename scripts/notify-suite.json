@@ -838,6 +838,25 @@
   ],
   [
     "node",
+    "--max-old-space-size=2048",
+    "--experimental-vm-modules",
+    "--test",
+    "scripts/test-admin-telemetry-csp.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "--test",
+    "--test-timeout=90000",
+    "scripts/test-deploy-served-false-reds.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-governance-json-copies.mjs"
+  ],
+  [
+    "node",
     "scripts/check-no-state-polling.mjs"
   ],
   [

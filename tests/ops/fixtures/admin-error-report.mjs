@@ -27,14 +27,16 @@ function classicScripts(source) {
 }
 
 if (mode === 'page') {
+  const configSrc = './server-ops-telemetry-config.js';
   const scripts = classicScripts(html);
   const tracking = scripts.find((row) => row.src === '/command-tracking.js');
-  const config = scripts.find((row) => row.code?.includes('__webExperienceTelemetryConfig'));
+  const config = scripts.find((row) => row.src === './server-ops-telemetry-config.js');
   const reporter = scripts.find((row) => row.src === '/player-web-observability.js');
   assert.ok(tracking && config && reporter, 'the page must load tracking, its own config, then the reporter');
-  assert.ok(html.indexOf(tracking.src) < html.indexOf('__webExperienceTelemetryConfig')
-    && html.indexOf('__webExperienceTelemetryConfig') < html.indexOf(reporter.src),
-  'reporter scripts must stay in the page order');
+  assert.ok(html.indexOf(tracking.src) < html.indexOf(configSrc) && html.indexOf(configSrc) < html.indexOf(reporter.src),
+    'reporter scripts must stay in the page order');
+  assert.ok(!scripts.some((row) => row.code?.includes('__webExperienceTelemetryConfig')),
+    'the telemetry config is an external script, not an inline block');
 
   const posted = [];
   const listeners = new Map();
@@ -79,7 +81,7 @@ if (mode === 'page') {
   );
   await trackingModule.link(() => { throw new Error('command-tracking.js has no imports'); });
   await trackingModule.evaluate();
-  vm.runInContext(config.code, context);
+  vm.runInContext(readFileSync(join(dashboardDir, 'admin', 'server-ops-telemetry-config.js'), 'utf8'), context);
   const reporterUrl = pathToFileURL(join(dashboardDir, 'player-web-observability.js'));
   const reporterModule = new vm.SourceTextModule(
     readFileSync(reporterUrl, 'utf8'),
