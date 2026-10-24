@@ -12,8 +12,8 @@
     __missing__: { width: 200, height: 200 },
   };
   const manager = api.createManager({
-    manifestUrl: '/public/ro/client/minimaps/manifest.json',
-    assetRoot: '/public/ro/client/minimaps',
+    manifestUrl: '/ro/client/minimaps/manifest.json',
+    assetRoot: '/ro/client/minimaps',
   });
   let mapName = 'prt_fild08';
 

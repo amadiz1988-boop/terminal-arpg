@@ -1,0 +1,930 @@
+[
+  {
+    "path": "admin-quarantine-recovery.mjs",
+    "kind": "伺服器專用"
+  },
+  {
+    "path": "admin-rescue.mjs",
+    "kind": "伺服器專用"
+  },
+  {
+    "path": "admin/observatory.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "admin/observatory.html",
+    "kind": "前端需要"
+  },
+  {
+    "path": "admin/observatory.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "admin/server-ops-display.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "admin/server-ops-rescue-api.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "admin/server-ops-sort.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "admin/server-ops.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "admin/server-ops.html",
+    "kind": "前端需要"
+  },
+  {
+    "path": "admin/server-ops.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "app-icon/apple-touch-icon.png",
+    "kind": "前端需要"
+  },
+  {
+    "path": "app-icon/icon-192.png",
+    "kind": "前端需要"
+  },
+  {
+    "path": "app-icon/icon-512.png",
+    "kind": "前端需要"
+  },
+  {
+    "path": "app-icon/manifest.json",
+    "kind": "前端需要"
+  },
+  {
+    "path": "app.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "assets/pets/angeling/manifest.json",
+    "kind": "前端需要"
+  },
+  {
+    "path": "assets/pets/baphomet/manifest.json",
+    "kind": "前端需要"
+  },
+  {
+    "path": "assets/pets/bulbasaur/grok-v1/happy.webp",
+    "kind": "前端需要"
+  },
+  {
+    "path": "assets/pets/bulbasaur/grok-v1/idle.webp",
+    "kind": "前端需要"
+  },
+  {
+    "path": "assets/pets/bulbasaur/grok-v1/pant.webp",
+    "kind": "前端需要"
+  },
+  {
+    "path": "assets/pets/bulbasaur/grok-v1/run.webp",
+    "kind": "前端需要"
+  },
+  {
+    "path": "assets/pets/bulbasaur/grok-v1/sleep.webp",
+    "kind": "前端需要"
+  },
+  {
+    "path": "assets/pets/bulbasaur/grok-v1/walk.webp",
+    "kind": "前端需要"
+  },
+  {
+    "path": "assets/pets/bulbasaur/happy.webp",
+    "kind": "前端需要"
+  },
+  {
+    "path": "assets/pets/bulbasaur/idle.grok-preview.webp",
+    "kind": "前端需要"
+  },
+  {
+    "path": "assets/pets/bulbasaur/idle.webp",
+    "kind": "前端需要"
+  },
+  {
+    "path": "assets/pets/bulbasaur/shadow.png",
+    "kind": "前端需要"
+  },
+  {
+    "path": "assets/pets/bulbasaur/walk.webp",
+    "kind": "前端需要"
+  },
+  {
+    "path": "assets/pets/moonlight/manifest.json",
+    "kind": "前端需要"
+  },
+  {
+    "path": "assets/pets/tamadora-manifest.json",
+    "kind": "前端需要"
+  },
+  {
+    "path": "assets/pets/tamadora/manifest.json",
+    "kind": "前端需要"
+  },
+  {
+    "path": "assets/pets/terasoid/happy.webp",
+    "kind": "前端需要"
+  },
+  {
+    "path": "assets/pets/terasoid/idle.webp",
+    "kind": "前端需要"
+  },
+  {
+    "path": "assets/pets/terasoid/walk.webp",
+    "kind": "前端需要"
+  },
+  {
+    "path": "attack-sfx.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "attack-skill-profile.mjs",
+    "kind": "伺服器專用"
+  },
+  {
+    "path": "auction-client.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "auction-contract.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "auction-shell.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "audio-prefs.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "card-alchemist-film.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "card-alchemist-film.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "card-synthesis-contract.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "card-synthesis-effects.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "card-synthesis-particle-preview.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "card-synthesis-pools.json",
+    "kind": "前端需要"
+  },
+  {
+    "path": "card-synthesis-pools.provenance.json",
+    "kind": "伺服器專用"
+  },
+  {
+    "path": "card-synthesis-reveal.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "card-synthesis-session.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "card-synthesis-ui.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "card-synthesis-ui.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "character-create-glass.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "chat-channels.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "chat-emotes.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "chat-emotes.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "chat-unread.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "combat-frame.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "combat-log-push.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "command-outcome.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "command-post.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "command-tracking.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "command-wait.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "compact-bar.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "config-capabilities.mjs",
+    "kind": "伺服器專用"
+  },
+  {
+    "path": "config-editor.js",
+    "kind": "伺服器專用"
+  },
+  {
+    "path": "config-schema.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "config-setting-tabs.mjs",
+    "kind": "伺服器專用"
+  },
+  {
+    "path": "config-storage.mjs",
+    "kind": "伺服器專用"
+  },
+  {
+    "path": "deployment-status-read-model.mjs",
+    "kind": "伺服器專用"
+  },
+  {
+    "path": "emotion-contract.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "farm-execution-profile.mjs",
+    "kind": "伺服器專用"
+  },
+  {
+    "path": "farm-operation-lifecycle.mjs",
+    "kind": "伺服器專用"
+  },
+  {
+    "path": "gacha-shell.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "game-background.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "game-background.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "game-glass.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "heimdall-media.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "hp-potion-profile.mjs",
+    "kind": "伺服器專用"
+  },
+  {
+    "path": "http-read.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "hunt-settings-model.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "hunt-settings.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "hunt-settings.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "index.html",
+    "kind": "前端需要"
+  },
+  {
+    "path": "item-optimistic.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "job-change-contract.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "job-change-server.mjs",
+    "kind": "伺服器專用"
+  },
+  {
+    "path": "job-change-session.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "job-change-ui.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "job-change-ui.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "kafra-contract.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "kafra-film.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "kafra-surface.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "kafra-themes-manifest.json",
+    "kind": "前端需要"
+  },
+  {
+    "path": "kafra-themes.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "kafra-ui.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "kafra-ui.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "krm-frozen-shared.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "krm-frozen.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "krm-ui-assets.json",
+    "kind": "伺服器專用"
+  },
+  {
+    "path": "login-ambient.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "login-register.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "login-register.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "mail-panel.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "mail-panel.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "manual-travel-settled.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "map-field-format.mjs",
+    "kind": "伺服器專用"
+  },
+  {
+    "path": "map-zoom.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "merchant-category-map.json",
+    "kind": "前端需要"
+  },
+  {
+    "path": "merchant-contract.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "merchant-frozen-ui.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "merchant-ui.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "merchant-ui.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "minimap-presence.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "mission-interaction-stage.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "mobile-nav.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "mobile-nav.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "native-log-presentation.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "npc-visual-manifest.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "original-minimap.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "panel-subtabs.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "paperdoll-fit.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "pet-companion-settings.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "pet-companion.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "pet-feature.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "pet-showcase.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "pet-sprite-source.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "player-combat-event.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "player-web-observability.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "poc/auction-v1/app.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "poc/auction-v1/live-bootstrap.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "poc/auction-v1/live.html",
+    "kind": "前端需要"
+  },
+  {
+    "path": "poc/auction-v1/styles.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "poc/gacha-v1/app.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "poc/gacha-v1/check.html",
+    "kind": "前端需要"
+  },
+  {
+    "path": "poc/gacha-v1/gacha-client.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "poc/gacha-v1/index.html",
+    "kind": "前端需要"
+  },
+  {
+    "path": "poc/gacha-v1/live.html",
+    "kind": "前端需要"
+  },
+  {
+    "path": "poc/gacha-v1/preview-server.mjs",
+    "kind": "伺服器專用"
+  },
+  {
+    "path": "poc/gacha-v1/styles.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "poc/hunt-settings-v3/RESULTS.md",
+    "kind": "伺服器專用"
+  },
+  {
+    "path": "poc/hunt-settings-v3/app.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "poc/hunt-settings-v3/index.html",
+    "kind": "前端需要"
+  },
+  {
+    "path": "poc/hunt-settings-v3/styles.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "poc/minimap-live-combat/REFERENCE_NOTES.md",
+    "kind": "伺服器專用"
+  },
+  {
+    "path": "poc/minimap-live-combat/RESULTS.md",
+    "kind": "伺服器專用"
+  },
+  {
+    "path": "poc/minimap-live-combat/RO_ORIGINAL_ASSET_MATRIX.md",
+    "kind": "伺服器專用"
+  },
+  {
+    "path": "poc/minimap-live-combat/app.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "poc/minimap-live-combat/index.html",
+    "kind": "前端需要"
+  },
+  {
+    "path": "poc/minimap-live-combat/readonly-live-adapter.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "poc/minimap-live-combat/styles.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "poc/original-minimap-acceptance/app.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "poc/original-minimap-acceptance/index.html",
+    "kind": "前端需要"
+  },
+  {
+    "path": "poc/supply-settings-v2/RESULTS.md",
+    "kind": "伺服器專用"
+  },
+  {
+    "path": "poc/supply-settings-v2/app.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "poc/supply-settings-v2/index.html",
+    "kind": "前端需要"
+  },
+  {
+    "path": "poc/supply-settings-v2/reuse-gate.json",
+    "kind": "伺服器專用"
+  },
+  {
+    "path": "poc/supply-settings-v2/styles.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "poc/supply-weight-v1/index.html",
+    "kind": "前端需要"
+  },
+  {
+    "path": "poc/supply-weight-v1/mock-adapter.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "poc/supply-weight-v1/preview.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "privacy.html",
+    "kind": "前端需要"
+  },
+  {
+    "path": "public-chat-contract.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "public-world-health.mjs",
+    "kind": "伺服器專用"
+  },
+  {
+    "path": "rainbow-item-search.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "reason-text.generated.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "reason-text.json",
+    "kind": "前端需要"
+  },
+  {
+    "path": "refine-assets.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "refine-contract.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "refine-frozen-ui.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "refine-session.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "refine-ui.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "refine-ui.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "ro-asset-resolver.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "ro-floor-theme.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "ro-floor-theme.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "ro-ui-kit.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "ro-ui-kit.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "self-recovery-skill-profile.mjs",
+    "kind": "伺服器專用"
+  },
+  {
+    "path": "service-audio.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "service-audio.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "service-entry-contract.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "service-entry-heimdall.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "service-entry-media-http.mjs",
+    "kind": "伺服器專用"
+  },
+  {
+    "path": "service-entry-messages.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "service-entry-session.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "service-entry.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "service-entry.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "service-push.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "skill-tree-layouts.json",
+    "kind": "前端需要"
+  },
+  {
+    "path": "state-apply.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "state-delta-commands.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "state-delta-view.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "state-delta.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "state-write.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "static-content.mjs",
+    "kind": "伺服器專用"
+  },
+  {
+    "path": "styles.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "supply-switch-migration.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "supply-travel-guard.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "supply-weight-alloc.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "supply-weight-api.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "supply-weight-policy.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "supply-weight-ui.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "system-message-contract.mjs",
+    "kind": "伺服器專用"
+  },
+  {
+    "path": "teleport-reason-messages.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "test-character-lifecycle.mjs",
+    "kind": "伺服器專用"
+  },
+  {
+    "path": "ui-theme.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "ui-theme.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "valkyrie-film.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "valkyrie-film.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "voice-duration.mjs",
+    "kind": "伺服器專用"
+  },
+  {
+    "path": "voice-message-contract.mjs",
+    "kind": "伺服器專用"
+  },
+  {
+    "path": "voice-message-ui.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "voice-recording.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "world-map-grid-config.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "world-map-grid.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "world-map-teleport-presentation.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "world-tree-frame.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "world-tree-minimap.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "world-tree-minimap.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "world-tree-portal.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "world-tree-return.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "world-tree-teleport-lock.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "world-tree-v3b.png",
+    "kind": "前端需要"
+  },
+  {
+    "path": "world-tree/core.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "world-tree/handlers/item_exchange-ui.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "world-tree/handlers/item_exchange.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "world-tree/loader.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "world-tree/registry.generated.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "world-tree/server.mjs",
+    "kind": "伺服器專用"
+  },
+  {
+    "path": "world-tree/ui.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "world-tree/ui.mjs",
+    "kind": "前端需要"
+  }
+]
