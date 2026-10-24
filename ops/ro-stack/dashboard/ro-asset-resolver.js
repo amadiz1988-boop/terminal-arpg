@@ -8,7 +8,6 @@
 
   const normalize = (value) => String(value ?? '').trim().toLocaleLowerCase('zh-Hant');
   const looseItemNameSeparators = /[\s_'’-]+/gu;
-  const normalizeLooseItemName = (value) => normalize(value).replace(looseItemNameSeparators, '');
   const aliases = (entry) => [
     entry.itemId, entry.skillId, entry.mobId, entry.npcId, entry.navigationId,
     entry.classId, entry.viewId, entry.npcKey, entry.mapId, entry.key,

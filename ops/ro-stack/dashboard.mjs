@@ -322,7 +322,12 @@ import {
 } from './persistent-agent/admin-fixture-navigation.mjs';
 const scryptAsync = promisify(scrypt);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const runtime = join(root, '.local', 'ro-stack');
+// Production runtime stays next to the checkout. An isolated test names its own
+// directory (same shape as RO_INSTANCE_ROOT / RO_RATHENA_ROOT) so startup never
+// creates or deletes secrets.json under the checkout's .local/ro-stack.
+const runtime = process.env.RO_RUNTIME_ROOT
+  ? resolve(process.env.RO_RUNTIME_ROOT)
+  : join(root, '.local', 'ro-stack');
 // Production instance root. Isolated tests must point RO_INSTANCE_ROOT at a
 // dedicated directory so production control/state/status files are never used.
 const defaultInstancesRoot = join(runtime, 'instances');
@@ -1286,7 +1291,7 @@ async function sql(statement, category = 'player_required') {
 // requests read the cache; they never spawn PowerShell/CIM themselves.
 const opsControlPlane = createOpsControlPlane({
   root,
-  canonicalRathenaRoot: join(root, '.local', 'ro-stack', 'rathena'),
+  canonicalRathenaRoot: join(runtime, 'rathena'),
   canonicalPorts: { login: 6901, character: 6122, map: 5122 },
   databasePort: Number(databasePort),
   statePath: join(runtime, 'state.json'),
@@ -10688,6 +10693,17 @@ async function handleDashboardRequest(request, response) {
         google,
       });
     }
+    // The admin console has no player session. This gate returns 401 before the route below,
+    // so an admin browser report is accepted here: same observatory, same event shape, and only
+    // while the request already passed the admin identity check.
+    if (url.pathname === '/api/web-experience/telemetry' && request.method === 'POST' && !account) {
+      const body = await requestBody(request);
+      const events = Array.isArray(body?.events) ? body.events.slice(0, 64) : [body];
+      if (adminActorFromRequest(request) && events.every((event) => event?.kind === 'WEB_OBSERVABILITY')) {
+        const observatoryAccepted = playerWebObservatory.ingestBatch(events).filter((result) => result.ok).length;
+        return json(response, 202, { ok: observatoryAccepted > 0, accepted: 0, rejected: 0, observatoryAccepted, telemetry: { accepted: false, reason: 'ADMIN_OBSERVATORY_ONLY' } });
+      }
+    }
     if (!account) return json(response, 401, { error: '請先登入' });
     const discord = discordAccountAuth.requiresAccessCheck
       ? discordAccountAuth.connectionView(account)
@@ -10864,6 +10880,7 @@ async function handleDashboardRequest(request, response) {
       request.method === 'POST'
     ) {
       const body = await requestBody(request);
+      const events = Array.isArray(body?.events) ? body.events.slice(0, 64) : [body];
       const identity = {
         accountId: account.accountId,
         characterId: account.characterId,
@@ -10872,7 +10889,6 @@ async function handleDashboardRequest(request, response) {
       // Batch ingest: the browser buffers and posts { events: [...] }. A single
       // legacy event object is still accepted. The batch is bounded so a hostile
       // or buggy client cannot amplify one request into unbounded work.
-      const events = Array.isArray(body?.events) ? body.events.slice(0, 64) : [body];
       const observatoryEvents = events.filter((event) => event?.kind === 'WEB_OBSERVABILITY');
       const legacyEvents = events.filter((event) => event?.kind !== 'WEB_OBSERVABILITY');
       const observatoryAccepted = webExperienceTelemetry.isEligible(identity)
