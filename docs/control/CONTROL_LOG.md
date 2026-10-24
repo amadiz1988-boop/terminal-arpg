@@ -1,3 +1,12 @@
+## 2026-10-24 08:35:03 (UTC+8) G8L-211 PROGRESS — PR346 第4輪已推，兩個卡點保留真紅
+
+- model=ocx-claude-native--gpt-6.1-sol；effort=UNKNOWN（session 未提供，不推測）。本條是現在的進度紀錄，不補造過去 START。
+- 分支 fix/G8L-211-webroot-allowlist，已推送 head=bb087b9199179a359d75afd12487f575208a22f4；PR https://github.com/amadiz1988-boop/terminal-arpg/pull/346 。先 merge main 95e7a28d3c677c4d5859b26b4c2f7127fb701ea0，再以工作專屬 ref merge main a65f5e38e6e7f2b44827fbbc74525189b3ca8859；無衝突、不 rebase、不 force。
+- 已先提交 FAIL 測試，再重產 11 個 Valkyrie 媒體；repo 內來源 manifest／產生器共 369 精確路徑，--check 已接新增 notify 測試。F4 真 HTTP 已先 FAIL 再 PASS，serveServiceEntryMedia 與快取同吃 canonical cachePathname；官方 pin 重產。
+- 卡點：完整 catalog 測試另抓到既有 POC /public/ro/client/minimaps/manifest.json 錯誤引用，未豁免或越權修；notify 精確名單登記被 D31 hook 擋下，未繞過，需中控 -AllowTestEdits。
+- 最終 head 受影響測試／lint 已跑，完整 npm test 與變異、獨立審查仍在執行；目前不宣稱全綠。未部署、未合 PR、未開 rAthena、未連 DB、未讀正式 conf。
+- Linear 無可用連接器，未同步；交中控補登。下一步：跑完剩餘不改檔驗收，REPORT/result/done 如實 STOPPED，附全部失敗與建議。
+
 ## 2026-10-24 08:22:58 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #327 MERGED -> a65f5e38e6e7f2b44827fbbc74525189b3ca8859
 
 head 7de53996efb864bcb6abb1f3d364095b1e6be336, --match-head-commit
