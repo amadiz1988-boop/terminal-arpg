@@ -80,18 +80,19 @@ await test('T1 same Hub entry uses this Native receipt without GET job_change',a
   assert.equal(h.session.state,'READY');assert.deepEqual(h.events.at(-1).detail.snapshot.options,entry.jobChange.options);
 });
 await test('M1 entry joins the same receipt with late catalog fields across film and restore',async()=>{
-  for(const stale of [{map:'prontera'},{job:1},{lv:[39,40]},{skp:1}]){
+  for(const rev of [3,4])for(const stale of [{map:'prontera'},{job:1},{lv:[39,40]},{skp:1}]){
     for(const order of ['fields-first','receipt-first','film-first','dispose']){
       for(const restore of [false,true]){
-        const h=pushed({...live,rev:3,...stale}),store=storage(),paths=[],events=[],film=deferred();
+        const h=pushed({...live,rev,...stale}),store=storage(),paths=[],events=[],film=deferred();
         const cross=stale.map!==undefined,row=cross?{...entered,receipt:{...entry,entryMode:'CROSS_MAP',originMap:'prontera',travelMode:'TELEPORT'}}:entered;
-        if(restore)store.setItem('service-entry-pending-9',JSON.stringify({...entryIntent,presentation:'LOCAL'}));
+        if(restore)store.setItem('service-entry-pending-9',JSON.stringify({...entryIntent,presentation:cross?'FULL':'LOCAL'}));
         const s=new ServiceEntrySession({storage:store,jobStorage:storage(),newId:()=>id,update:(state,detail)=>events.push({state,detail}),
           request:async(path,opts)=>{paths.push([path,opts]);
             if(path.endsWith('/ownership'))return {ownership:{charId:9,accountId:3,owner:'SERVER_AGENT',ownershipState:'SERVER_AGENT',agentEnabled:true,revision:3}};
             return {command:row};}});
         if(order==='fields-first')h.delta(live);
-        let settled=false;const run=s.enter('JOB_CHANGE',9,()=>film.promise,{restore});void run.then(()=>settled=true);
+        let settled=false,plays=0;const run=s.enter('JOB_CHANGE',9,()=>{plays++;return film.promise;},{restore,
+          controllerHint:cross?{...controller,liveStatus:{...controller.liveStatus,map:'prontera'}}:null});void run.then(()=>settled=true);
         if(order==='film-first')film.resolve('ended');
         await flush();
         if(order!=='fields-first'){
@@ -106,7 +107,7 @@ await test('M1 entry joins the same receipt with late catalog fields across film
           h.delta(live);film.resolve('ended');assert.equal(await run,true);
           assert.equal(events.at(-1).state,'READY');assert.equal(events.at(-1).detail.receipt.commandId,id);assert.equal(store.rows.size,0);
         }
-        assert.equal(serviceGets(paths).length,0);assert.equal(paths.filter(([,o])=>o?.method==='POST').length,restore?0:1);
+        assert.equal(plays,cross?1:0);assert.equal(serviceGets(paths).length,0);assert.equal(paths.filter(([,o])=>o?.method==='POST').length,restore?0:1);
         assert.equal(paths.filter(([p])=>p.includes('/commands/')).length,restore?1:0);
       }
     }
