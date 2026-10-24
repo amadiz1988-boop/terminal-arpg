@@ -73,4 +73,3 @@ Duration  2.95s
 雙向門，可用一般 revert 還原；影響僅 admin 畫面模組相依。N=1000 新增 SQL 0／秒、API 0／秒、推送 0 bytes／秒。新流程登記不適用：沒有新增路由、fetch、事件或計時器；既有 flow-registry 維持不變。資產版本由既有候選產生器處理，不手寫 hash。
 
 CSP inline style 警告與 Cloudflare beacon 不在本次範圍；未改、未宣稱修復。未碰正式環境、未讀正式 conf、未啟動 rAthena。
-
