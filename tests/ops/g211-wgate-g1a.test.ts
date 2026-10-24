@@ -3,6 +3,18 @@ import { COMMAND_TABLE } from '../../ops/ro-stack/command-table.mjs';
 import { COMMAND_EXAMPLES } from '../../scripts/g211-tt/command-examples.mjs';
 import { entryFactoryFor } from '../../scripts/g211-tt/entries.mjs';
 import { checkA1, checkA2 } from '../../scripts/lib/g211-tt/runner.mjs';
+import * as admission from '../../ops/ro-stack/command-admission.mjs';
+
+it('T2: the shared pure allocation validator normalizes intent without deciding the world', () => {
+  expect(admission).toHaveProperty('allocationPayload');
+  const validate = (admission as Record<string, Function>).allocationPayload;
+  for (const stat of ['str', 'agi', 'vit', 'int', 'dex', 'luk']) {
+    expect(validate('allocate_stat_point', { stat: stat.toUpperCase(), points: 0 })).toEqual({ stat });
+  }
+  for (const stat of ['', ' str', 'pow', null]) expect(validate('allocate_stat_point', { stat })).toBeNull();
+  for (const skillId of [1, '28', 65535]) expect(validate('allocate_skill_point', { skillId, upgradable: false })).toEqual({ skillId: Number(skillId) });
+  for (const skillId of [0, 65536, 1.5, 'x', null]) expect(validate('allocate_skill_point', { skillId })).toBeNull();
+});
 
 // G1-A-READINESS T1/T4: probe real entries without promoting either legacy row
 // to wired. A1/A2 already own invalid-body, INSERT, immediate ACK and replay checks.
