@@ -51,7 +51,10 @@ export function fixture() {
   } };
   const db = mysqlAdapter(connection);
   const catalog = { tables, triggers: [], foreign: [] };
-  db.inspect = async () => structuredClone(catalog);
+  db.inspect = async (options = {}) => {
+    void options.diagnostic;
+    return structuredClone(catalog);
+  };
   const all = name => sql.prepare(`SELECT * FROM \`${name}\` ORDER BY ${tables.find(t => t.name === name).unique[0].map(k => `\`${k}\``).join(',')}`).all().map(r => ({ ...r }));
   return { db, sql, catalog, queries, add, all, close: () => sql.close() };
 }
