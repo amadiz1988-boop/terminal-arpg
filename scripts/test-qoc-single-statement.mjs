@@ -12,6 +12,7 @@ import { runInNewContext } from 'node:vm';
 import { createHash, randomUUID } from 'node:crypto';
 import { createServerAgentStatQueue } from '../ops/ro-stack/persistent-agent/stat-command-queue.mjs';
 import { allocationPayload } from '../ops/ro-stack/command-admission.mjs';
+import { SERVER_AGENT_OWNER } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 import { createCommandResultPush, buildCommandView, commandViewSql, parseCommandViewRows, STATIC_RECEIPT_ACTIONS } from '../ops/ro-stack/command-result-push.mjs';
 import { activeRequestIntent, requestIntent, withRequestIntent } from '../ops/ro-stack/command-request-intent.mjs';
 import { CHAT_ACTIONS } from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
@@ -108,7 +109,7 @@ function qoc({ db = memoryDb(), gated = [], rollout = rolloutStub(), receiptActi
   const push = createCommandResultPush({ sql: db.sql, broker, resultWake: { listen: () => () => {} },
     conflictError: () => new HttpError(409, 'idempotency_conflict', 0, 'idempotency_conflict'), receiptActions: allowed, log: () => {} });
   const context = {
-    HttpError, createHash, randomUUID, Number, String, JSON, Set, Map, Object, Symbol, structuredClone, allocationPayload,
+    HttpError, createHash, randomUUID, Number, String, JSON, Set, Map, Object, Symbol, structuredClone, allocationPayload, SERVER_AGENT_OWNER,
     stateSseBroker: broker, commandResultPush: push, activeRequestIntent, buildCommandView, commandWriteGrant, enqueueCommand,
     farmOperations: { assertCurrent() {}, recordActivation() {} }, AUCTION_ACTIONS: {}, CHAT_ACTIONS, VOICE_ACTION, EMOTION_ACTIONS,
     ownershipActions: new Set(['service_storage_deposit', 'equip_item', 'unequip_item', 'use_item', 'allocate_stat_point', 'world_map_teleport', 'service_job_change', ...gated, ...receiptActions]),
