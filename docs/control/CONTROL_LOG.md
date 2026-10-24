@@ -1,3 +1,12 @@
+## 2026-10-25 04:18:57 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #358 @ 3d88d083c871cbd58883f80bf3c8712f104fd7b7
+
+W-GATE G1-a：stat／skill 配點離線接線走 ADM 單一受理（allocationPayload）
+
+CI GREEN, batch baseline 5d9962c1dec08fa678be2d06e4a309c00f7ec713, heads 3d88d083c871cbd58883f80bf3c8712f104fd7b7, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-5a7fd9f894e94bc589ebb0ae7bd1da51, 1100s
+
+Tests approval: 中控 10/24～25 授權（dispatch -AllowTestEdits r2～r5，prompt.txt 各輪裁定）：fix13 改測公開行為並還原全檔 invalid=3 守門；fix12 m2 改行為斷言（0 讀取 0 DB）；wakeup／idempotency／qoc 只補 VM binding（allocationPayload、SERVER_AGENT_OWNER 同源真 import），斷言零 diff；fix21 不改。sol 審查 g211-pr358-review r1 MAJOR 已修，r2 窄複審 CLEAN 0 新 finding；r6～r7 補 17 處同源 VM binding（斷言零 diff）、notify 新檔改獨立 stage（中控 9dd691c6）；Grok 02:00 掃描紅旗 2 已補回
+SkipCi: False
+
 ## 2026-10-25 03:53:31 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #360 MERGED -> 5d9962c1dec08fa678be2d06e4a309c00f7ec713
 
 head 6898537e0c7b5c9a16f808a9217a4b0a41e5011c, --match-head-commit
