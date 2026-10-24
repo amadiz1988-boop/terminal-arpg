@@ -1,3 +1,12 @@
+## 2026-10-25 02:34:36 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #352 @ aea7bdc2ef8cafc7ddccd06e27f4c637f5dbfe44
+
+C8 補讀收斂為 journal.recover 單一入口；已承諾的 deferred 補讀不被 prune、continuation 遇本頁終態收尾
+
+CI GREEN, batch baseline 47b3e0547019f2bcdd9b94aed1714699b6c5f666, heads aea7bdc2ef8cafc7ddccd06e27f4c637f5dbfe44, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-eda3aef7aef54962b8982e753f8f2992, 1634s
+
+Tests approval: 中控：本 PR 測試改動為新增路徑表與 spec（含審查者 probe 轉正式測試），flow registry 一行 key 隨重構更新；未放寬既有斷言。審查 g211-pr352-review r1～r4＋g211-pr352-r5-review PASS 0 新 finding（head aea7bdc2）
+SkipCi: False
+
 ## 2026-10-25 02:13:43 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #119 MERGED -> f527cc19e92f3d65a0d8b0dc6da1513d14f38128
 
 head 8fe4ec329015ba52f1974428c8f3524192044e53, --match-head-commit
