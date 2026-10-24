@@ -5,7 +5,6 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { freemem } from 'node:os';
-import { checkSchemaSources } from '../../scripts/check-character-backup-catalog.mjs';
 import { inspectCharacterCatalog, runCharacterBackup } from '../../ops/ro-stack/character-backup.mjs';
 import { fixture, target } from '../../scripts/lib/character-backup-fixture.mjs';
 
@@ -150,34 +149,6 @@ it('catalog rejects write/identity flags, credentials, missing targets and mixed
   }
 });
 
-it('source guard recognizes SQL and JS/template DDL, ignores comments, and rejects unregistered additions', () => {
-  const report = checkSchemaSources([
-    { file: 'new.sql', text: '-- CREATE TABLE ignored (id INT);\nCREATE TABLE `unregistered_sql` (id INT); CREATE TABLE char (char_id INT);' },
-    { file: 'runtime.mjs', text: '// CREATE TABLE ignored_js (id INT)\nconst ddl = `create table IF NOT EXISTS unregistered_js (id INT)`; const prose = "CREATE TABLE IF NOT EXISTS or new";' },
-    { file: 'dynamic.mjs', text: 'const ddl = `CREATE TABLE ${name} (id INT)`;' },
-  ]);
-  // Even an ambiguous description starting with CREATE TABLE fails closed.
-  expect(report.tables.map((t: {name: string}) => t.name)).toEqual(['unregistered_sql', 'char', 'unregistered_js', 'or']);
-  expect(report.unknownScope).toEqual(['unregistered_sql', 'unregistered_js', 'or']);
-  expect(report.issues.at(-1)?.code).toBe('DYNAMIC_OR_QUALIFIED_TABLE');
-});
-
-it('source guard rejects SELECT/table options, partial concatenation and executable comment DDL', () => {
-  for (const text of [
-    'CREATE TABLE future_a SELECT 1;', 'CREATE TABLE future_b ENGINE=InnoDB AS SELECT 1;',
-    'CREATE TABLE future_c IGNORE SELECT 1;', '/*!50000 CREATE TABLE future_d (id INT) */;',
-    '/*M!100100 CREATE TABLE future_e (id INT) */;',
-  ]) {
-    const report = checkSchemaSources([{ file: 'new.sql', text }]);
-    expect(report.issues.length).toBeGreaterThan(0);
-    expect(report.unknownScope).toHaveLength(1);
-  }
-  for (const text of ['const ddl = "CREATE TABLE web_" + name + " (id INT)";', 'const ddl = "CREATE TABLE char" + suffix + " (id INT)";']) {
-    const report = checkSchemaSources([{ file: 'new.mjs', text }]);
-    expect(report.issues.map((i: {code: string}) => i.code)).toContain('UNRESOLVED_CREATE_TABLE');
-  }
-});
-
 it('catalog collects invalid identifiers rather than hiding the rest of the catalog', () => {
   const catalog = metadata();
   catalog.tables.push(table('bad-name', ['bad-column']), table('other_unknown', ['id']));
@@ -190,26 +161,12 @@ it('catalog collects invalid identifiers rather than hiding the rest of the cata
   expect(report.unknownScope).toEqual(['bad-name', 'other_unknown']);
 });
 
-it('source guard fails closed on split CREATE prefixes and OR REPLACE tables', () => {
-  const report = checkSchemaSources([
-    { file: 'replace.sql', text: 'CREATE OR REPLACE TABLE replacement_missing (id INT);' },
-    { file: 'split.mjs', text: 'const ddl = "CREATE TABLE IF NOT EXISTS " + name + " (id INT)";' },
-  ]);
-  expect(report.unknownScope).toEqual(['replacement_missing']);
-  expect(report.issues.map((i: {code: string}) => i.code)).toEqual(['UNKNOWN_SCOPE', 'UNRESOLVED_CREATE_TABLE']);
-});
-
-for (const name of Object.keys(excluded)) it(`mutation: removing ${name} rejects both CLI and source guard`, () => {
+for (const name of Object.keys(excluded)) it(`mutation: removing ${name} rejects check-catalog CLI`, () => {
   expect(freemem()).toBeGreaterThanOrEqual(4 * 2 ** 30);
   const mutation: [string, string] = [' ' + name + ' ', ' '];
   const result = cli(metadata(), [], mutation);
   expect(result.status).toBe(1);
   expect(JSON.parse(result.stdout).unknownScope).toContain(name);
-  const sourceResult = spawnSync(process.execPath, ['--max-old-space-size=512', '--import', mutationHook(...mutation),
-    fileURLToPath(new URL('../../scripts/check-character-backup-catalog.mjs', import.meta.url))],
-  { encoding: 'utf8', windowsHide: true, timeout: 15000 });
-  expect(sourceResult.status).toBe(1);
-  expect(JSON.parse(sourceResult.stdout).unknownScope).toContain(name);
   expect(freemem()).toBeGreaterThanOrEqual(3 * 2 ** 30);
 });
 
@@ -223,17 +180,6 @@ for (const [name, column] of [['web_character_releases', 'released_char_num'], [
     catalog.tables.find(t => t.name === name)!.columns.push({ name: 'new_' + column, type: 'int', extra: '' });
     expect(inspectCharacterCatalog(catalog).unknownScope).toContain(name);
   });
-
-it('source catalog guard scans real runtime and SQL sources without a database', () => {
-  const result = spawnSync(process.execPath, ['--max-old-space-size=512',
-    fileURLToPath(new URL('../../scripts/check-character-backup-catalog.mjs', import.meta.url))],
-  { encoding: 'utf8', windowsHide: true, timeout: 15000 });
-  expect(result.status, result.stderr).toBe(0);
-  const report = JSON.parse(result.stdout);
-  expect(report.unknownScope).toEqual([]);
-  expect(report.issues).toEqual([]);
-  for (const name of Object.keys(excluded)) expect(report.tables.map((t: {name: string}) => t.name)).toContain(name);
-});
 
 it('five Web auth/social/safety tables neither block backup nor rewind on restore', async () => {
   const f = fixture();

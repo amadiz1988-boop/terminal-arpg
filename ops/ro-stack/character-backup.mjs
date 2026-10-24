@@ -56,7 +56,7 @@ function basePlan(catalog, charId, accountId, includeAccount) {
     includeAccount && ACCOUNT.has(t.name) ? [[t.name, [{ account_id: [enc(accountId)] }]]] : []));
 }
 const classifications = { DIRECT, PA, AUDIT, ADMIN, ACCOUNT, INDIRECT, EXCLUDED, GLOBAL };
-export function classifyCharacterTable(name) {
+function classifyCharacterTable(name) {
   const t = { name };
   if (!DIRECT.has(t.name) && !PA.has(t.name) && !AUDIT.has(t.name) && !ADMIN.has(t.name) && !ACCOUNT.has(t.name) && !INDIRECT.has(t.name) && !EXCLUDED.has(t.name) && !GLOBAL.has(t.name)) fail('UNKNOWN_SCOPE');
   return Object.keys(classifications).find(key => classifications[key].has(name)) ?? 'UNKNOWN';
