@@ -44,16 +44,22 @@ param(
   [int]$ExpectedActive=41,
   [ValidateRange(10,600)][int]$VerifyTimeoutSeconds=120,
   [string]$Origin='http://127.0.0.1:8788',
+  # Local-admin channel for the served check of /admin/*. Never logged. Empty skips that header.
+  [string]$AdminToken,
   [string]$ProductionRoot,
   [string]$RunRoot='E:\codex-task-data\g211-tools\i3-runbooks\runs'
 )
 $ErrorActionPreference='Stop'
 if($DryRun -and $Execute){throw 'Use either -DryRun or -Execute, not both.'}
 if($Worker -and -not $Execute){throw 'WORKER_REQUIRES_EXECUTE'}
+# The detached worker is launched without -AdminToken so the token never appears
+# in Win32_Process.CommandLine. It arrives only through the inherited environment.
+if($Worker -and -not $AdminToken -and $env:RO_DEPLOY_ADMIN_TOKEN){$AdminToken=$env:RO_DEPLOY_ADMIN_TOKEN}
 $mode=if($Execute){'EXECUTE'}else{'DRY_RUN'}
 $RemovePaths=@($RemovePaths|ForEach-Object{$_ -split ','}|ForEach-Object{$_.Trim().Trim('"')}|Where-Object{$_})   # -File passes one string
 $here=$PSScriptRoot
 . (Join-Path $here 'dependencies.ps1')
+. (Join-Path $here 'governance-json.ps1')
 if(-not $ProductionRoot){$ProductionRoot=$DefaultProductionRoot}
 $ProductionRoot=Normalize-DeployPath $ProductionRoot
 $RunRoot=Normalize-DeployPath $RunRoot
@@ -82,6 +88,57 @@ function Now8{[DateTimeOffset]::UtcNow.ToOffset([TimeSpan]::FromHours(8)).ToStri
 function Invoke-Child([string]$file,[string[]]$arguments,[string]$stdout,[string]$stderr){
   $p=Start-Process -FilePath $ps -ArgumentList (@('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',('"'+$file+'"'))+$arguments) -NoNewWindow -Wait -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
   return $p.ExitCode
+}
+# Arguments for record-version. The token is copied into the child environment only,
+# never onto the command line, a log line, or a result file.
+function Get-RecordVersionArgs([string]$label,[string]$outFile){
+  return @('-NoProfile','-ExecutionPolicy','Bypass','-File',(Join-Path $here 'record-version.ps1'),'-Label',$label,'-Origin',$Origin,'-ProductionRoot',$ProductionRoot,'-OutFile',$outFile)
+}
+function Invoke-RecordVersion([string]$label,[string]$outFile){
+  $previous=$env:RO_DEPLOY_ADMIN_TOKEN
+  if($AdminToken){$env:RO_DEPLOY_ADMIN_TOKEN=$AdminToken}else{Remove-Item Env:RO_DEPLOY_ADMIN_TOKEN -ErrorAction SilentlyContinue}
+  try{& $ps @(Get-RecordVersionArgs $label $outFile)|Out-Null}
+  finally{if($null -eq $previous){Remove-Item Env:RO_DEPLOY_ADMIN_TOKEN -ErrorAction SilentlyContinue}else{$env:RO_DEPLOY_ADMIN_TOKEN=$previous}}
+}
+# Before the swap, check the candidate bytes the same way the served check will: a 16-hex
+# ?v= token must equal sha256(candidate).slice(0,16). A non-hash token is an import-map alias
+# and is not a failure. A referenced file the candidate does not contain is not checked here
+# (the live walk after the swap still sees it). Returns the failing URLs, or an empty list.
+function Test-CandidateServedVersions([object]$plan){
+  $byUrl=@{}
+  foreach($f in @($plan.files)){if($f.url -and $f.action -ne 'delete' -and $f.candidate){$byUrl[$f.url]=$f.candidate}}
+  if(-not $byUrl.Count){return @()}
+  $failed=New-Object System.Collections.Generic.List[string]
+  $seen=New-Object 'System.Collections.Generic.HashSet[string]'
+  $queue=New-Object System.Collections.Generic.Queue[string]
+  foreach($url in $byUrl.Keys){$queue.Enqueue($url)}
+  while($queue.Count){
+    $u=$queue.Dequeue()
+    if(-not $seen.Add($u)){continue}
+    $path=(($u -split '\?')[0] -split '#')[0]
+    if(-not $byUrl.ContainsKey($path) -and -not $byUrl.ContainsKey($u)){continue}
+    $file=if($byUrl.ContainsKey($u)){$byUrl[$u]}else{$byUrl[$path]}
+    $bytes=[IO.File]::ReadAllBytes($file)
+    $sha=(BytesSha $bytes).ToLower()
+    if($u -match '(?:^|[?&])v=([^&#]*)'){
+      $want=[Uri]::UnescapeDataString($Matches[1])
+      if($want -match '^[0-9a-fA-F]{16}$' -and $want.ToLower() -ne $sha.Substring(0,16)){$failed.Add($u)|Out-Null}
+    }
+    if($path -notmatch '\.(?:m?js|css|html)$' -and $path -ne '/'){continue}
+    $text=[Text.Encoding]::UTF8.GetString($bytes)
+    $base=if($path -eq '/'){'/'}else{$path.Substring(0,$path.LastIndexOf('/')+1)}
+    $refs=New-Object System.Collections.Generic.List[string]
+    foreach($m in [regex]::Matches($text,'(?:src|href)="([^"]+\.(?:m?js|css))(\?[^"]*)?"')){$refs.Add($m.Groups[1].Value+$m.Groups[2].Value)|Out-Null}
+    if($path -match '\.m?js$'){foreach($m in [regex]::Matches($text,'(?:import|export)[\s\S]{0,400}?[''"](\.[^''"]+\.m?js)(\?[^''"]*)?[''"]')){$refs.Add($m.Groups[1].Value+$m.Groups[2].Value)|Out-Null}}
+    foreach($ref in $refs){
+      if($ref -match '^(?:[a-z][a-z0-9+.-]*:|//)'){continue}
+      $abs=if($ref.StartsWith('/')){$ref}else{$base+$ref}
+      $parts=New-Object System.Collections.Generic.List[string]
+      foreach($part in ($abs -split '/')){if($part -eq '' -or $part -eq '.'){continue};if($part -eq '..'){if($parts.Count){$parts.RemoveAt($parts.Count-1)};continue};$parts.Add($part)}
+      $queue.Enqueue('/'+($parts -join '/'))
+    }
+  }
+  return @($failed)
 }
 function Get-Url([string]$rel){
   $r=$rel -replace '\\','/'
@@ -120,7 +177,7 @@ function Get-Plan{
   elseif(Test-DeployPathWithin $prodFull $cand -AllowSame){$blockers+='CANDIDATE_MUST_NOT_LIVE_UNDER_PROD'}
   if(-not $SourceCommit){$blockers+='NO_SOURCE_COMMIT(-SourceCommit <full 40-hex commit> is required; record.json must name the source)'}
   $base=$null
-  if($BaseManifest){try{$base=Get-Content -LiteralPath $BaseManifest -Raw|ConvertFrom-Json}catch{$blockers+='BASE_MANIFEST_UNREADABLE'}}
+  if($BaseManifest){try{$base=Read-GovernanceJson $BaseManifest}catch{$blockers+='BASE_MANIFEST_UNREADABLE'}}
   else{$uncertain+='no -BaseManifest: cannot prove each candidate was made from PROD''s current copy (PROD + only this item); compare the dry-run prod_sha256 values with the hashes the patch was applied to before executing'}
   $dependencies=$null
   if($cand -and ((Test-Path -LiteralPath (Join-Path $cand 'package.json')) -or (Test-Path -LiteralPath (Join-Path $cand 'package-lock.json')))){
@@ -227,13 +284,15 @@ if(-not $Worker){
   $plan=Get-Plan
   if($mode -eq 'DRY_RUN'){
     if($FixtureRoot){$plan.dryrun_verify='FILESYSTEM_ONLY_RUNTIME_NOT_CHECKED'}else{
-    & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'record-version.ps1') -Label "$DeployId-dryrun" -OutFile (Join-Path $run 'dryrun-version.json')|Out-Null
+    Invoke-RecordVersion "$DeployId-dryrun" (Join-Path $run 'dryrun-version.json')
     & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'verify.ps1') -Label "$DeployId-dryrun" -ExpectedActive $ExpectedActive -OutFile (Join-Path $run 'dryrun-verify.json')|Out-Null
-    $dv=Get-Content -LiteralPath (Join-Path $run 'dryrun-verify.json') -Raw|ConvertFrom-Json
+    $dv=Read-GovernanceJson (Join-Path $run 'dryrun-verify.json')
     $plan.dryrun_verify=$dv.result
     # The worker requires verify PASS before touching anything; surface it now so -Execute refuses early.
     if($dv.result -ne 'PASS'){$plan.blockers=@($plan.blockers)+"VERIFY_NOT_PASS_NOW($(@($dv.not_pass) -join ','); see dryrun-verify.json)"}
     }
+    $candidateFails=@(Test-CandidateServedVersions $plan)
+    if($candidateFails.Count){$plan.blockers=@($plan.blockers)+"CANDIDATE_SERVED_VERSION($($candidateFails -join ','))"}
     Save 'plan.json' $plan
     foreach($action in $plan.dependencies.actions){L "dependencies -> $action"}
     L "DRY RUN ONLY - nothing written to PROD, nothing restarted. plan=$planPath"
@@ -247,7 +306,7 @@ if(-not $Worker){
     if($plan.blockers.Count){exit 2}else{exit 0}
   }
   if(-not (Test-Path -LiteralPath $planPath)){L 'REFUSED: no dry-run plan for this DeployId. Run without -Execute first.';exit 3}
-  $old=Get-Content -LiteralPath $planPath -Raw|ConvertFrom-Json
+  $old=Read-GovernanceJson $planPath
   if($old.mode -ne 'DRY_RUN'){L 'REFUSED: plan.json is not a dry-run plan.';exit 3}
   if(@($old.blockers).Count){L "REFUSED: dry-run plan has blockers: $(@($old.blockers) -join '; ')";exit 3}
   if($plan.blockers.Count){L "REFUSED: blockers now: $($plan.blockers -join '; ')";exit 3}
@@ -257,6 +316,8 @@ if(-not $Worker){
   Assert-DependencyPlan $old $plan
   if($old.fixture_root -ne $FixtureRoot){throw 'TARGET_KIND_CHANGED_SINCE_DRY_RUN'}
   $args2=@('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',"`"$PSCommandPath`"",'-DeployId',$DeployId,'-CandidateDir',"`"$($plan.candidate_dir)`"",'-SourceCommit',$SourceCommit,'-Execute','-Worker','-ExpectedActive',$ExpectedActive,'-VerifyTimeoutSeconds',$VerifyTimeoutSeconds,'-Origin',$Origin,'-ProductionRoot',"`"$ProductionRoot`"",'-RunRoot',"`"$RunRoot`"")
+  # The detached worker inherits this process. The token stays in the environment,
+  # not in CommandLine (process listings and the worker.pid note must not show it).
   if($BaseManifest){$args2+=@('-BaseManifest',"`"$BaseManifest`"")}
   if($StoragePlan){$args2+=@('-StoragePlan',"`"$StoragePlan`"")}
   if($RemovePaths.Count){$args2+=@('-RemovePaths',('"'+($RemovePaths -join ',')+'"'))}
@@ -331,7 +392,7 @@ try{
   $plan=Get-Plan
   $result.uncertain=$plan.uncertain
   if($plan.blockers.Count){throw "BLOCKED: $($plan.blockers -join '; ')"}
-  $dry=Get-Content -LiteralPath $planPath -Raw|ConvertFrom-Json
+  $dry=Read-GovernanceJson $planPath
   if($dry.mode -ne 'DRY_RUN' -or @($dry.blockers).Count){throw 'DEPLOY_DRY_RUN_REQUIRED'}
   $a=(@($dry.files)|ForEach-Object{"$($_.rel)|$($_.prod_sha256)|$($_.candidate_sha256)"}|Sort-Object) -join ';'
   $b=(@($plan.files)|ForEach-Object{"$($_.rel)|$($_.prod_sha256)|$($_.candidate_sha256)"}|Sort-Object) -join ';'
@@ -340,11 +401,13 @@ try{
   if($dry.fixture_root -ne $FixtureRoot){throw 'TARGET_KIND_CHANGED_SINCE_DRY_RUN'}
 
   if(-not $FixtureRoot){
+  $candidateFails=@(Test-CandidateServedVersions $plan)
+  if($candidateFails.Count){throw "CANDIDATE_SERVED_VERSION($($candidateFails -join ',')) - nothing touched"}
   L 'record-version before'
-  & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'record-version.ps1') -Label "$DeployId-before" -OutFile (Join-Path $run 'version-before.json')|Out-Null
+  Invoke-RecordVersion "$DeployId-before" (Join-Path $run 'version-before.json')
   L 'verify before'
   & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'verify.ps1') -Label "$DeployId-before" -ExpectedActive $ExpectedActive -OutFile (Join-Path $run 'verify-before.json')|Out-Null
-  $vb=Get-Content -LiteralPath (Join-Path $run 'verify-before.json') -Raw|ConvertFrom-Json
+  $vb=Read-GovernanceJson (Join-Path $run 'verify-before.json')
   $result.stages.verify_before=$vb.result
   if($vb.result -ne 'PASS'){throw "PRE_VERIFY_NOT_PASS($(@($vb.not_pass) -join ','))  - nothing touched"}
 
@@ -396,7 +459,7 @@ try{
     if($rs.new_pid){
       $o=Join-Path $run 'env-check.out.json';$e=Join-Path $run 'env-check.err.txt'
       $code=Invoke-Child $envCheck @('-TargetPid',$rs.new_pid) $o $e
-      try{$envRes=Get-Content -LiteralPath $o -Raw|ConvertFrom-Json}catch{}
+      try{$envRes=Read-GovernanceJson $o}catch{}
       $result.stages.environment=[ordered]@{exit=$code;status=if($envRes){$envRes.status}else{$null};missing=if($envRes){$envRes.missing}else{$null};error=if($envRes){$envRes.error}else{'NO_OUTPUT'}}
       L "required environment names: $($result.stages.environment.status) missing=$(@($result.stages.environment.missing) -join ',')"
     }
@@ -424,14 +487,14 @@ try{
   $deadline=(Get-Date).AddSeconds($VerifyTimeoutSeconds)
   do{
     & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'verify.ps1') -Label "$DeployId-after" -ExpectedActive $ExpectedActive -BaselineFile (Join-Path $run 'verify-before.json') -OutFile (Join-Path $run 'verify-after.json')|Out-Null
-    $va=Get-Content -LiteralPath (Join-Path $run 'verify-after.json') -Raw|ConvertFrom-Json
+    $va=Read-GovernanceJson (Join-Path $run 'verify-after.json')
     if($va.result -eq 'PASS'){break}
     Start-Sleep -Seconds 10
   }while((Get-Date) -lt $deadline)
   $result.stages.verify_after=[ordered]@{result=$va.result;not_pass=$va.not_pass}
   L "verify after: $($va.result) $(@($va.not_pass) -join ',')"
-  & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'record-version.ps1') -Label "$DeployId-after" -Origin $Origin -ProductionRoot $ProductionRoot -OutFile (Join-Path $run 'version-after.json')|Out-Null
-  $recorded=$null;try{$recorded=Get-Content -LiteralPath (Join-Path $run 'version-after.json') -Raw|ConvertFrom-Json}catch{}
+  Invoke-RecordVersion "$DeployId-after" (Join-Path $run 'version-after.json')
+  $recorded=$null;try{$recorded=Read-GovernanceJson (Join-Path $run 'version-after.json')}catch{}
   $result.stages.served_channels=if($recorded){$recorded.served}else{$null}
   if($result.status -eq 'STARTED' -and (-not $recorded -or $recorded.served_ok -ne $true)){$result.status='FAILED_SERVED_CHANNELS'}
   if($result.status -eq 'STARTED'){$result.status=if($va.result -eq 'PASS'){'DEPLOYED_VERIFIED'}else{'DEPLOYED_VERIFY_NOT_PASS (check first; rollback only if the service is down: .\rollback-211.ps1 -DeployId '+$DeployId+')'}}

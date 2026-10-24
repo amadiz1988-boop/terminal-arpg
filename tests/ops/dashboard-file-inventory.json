@@ -44,6 +44,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "admin/server-ops-telemetry-config.js",
+    "kind": "前端需要"
+  },
+  {
     "path": "app-icon/apple-touch-icon.png",
     "kind": "前端需要"
   },

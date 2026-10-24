@@ -33,6 +33,7 @@ if($DryRun -and $Execute){throw 'Use either -DryRun or -Execute, not both.'}
 if($Worker -and -not $Execute){throw 'WORKER_REQUIRES_EXECUTE'}
 $mode=if($Execute){'EXECUTE'}else{'DRY_RUN'}
 $here=$PSScriptRoot
+. (Join-Path $here 'governance-json.ps1')
 . (Join-Path $here 'dependencies.ps1')
 if(-not $ProductionRoot){$ProductionRoot=$DefaultProductionRoot}
 $ProductionRoot=Normalize-DeployPath $ProductionRoot
@@ -62,10 +63,12 @@ function Invoke-Child([string]$file,[string[]]$arguments,[string]$stdout,[string
 }
 
 function Get-Plan{
+  # The path-matrix harness extracts this function alone, so the reader has to load here too.
+  if(-not (Get-Command Read-GovernanceJson -ErrorAction SilentlyContinue)){. (Join-Path $here 'governance-json.ps1')}
   $blockers=@();$uncertain=@();$files=@()
   $prodFull=(Normalize-DeployPath $ProductionRoot)
   $rec=$null
-  if(Test-Path -LiteralPath $recordPath){$rec=Get-Content -LiteralPath $recordPath -Raw|ConvertFrom-Json}else{$blockers+='NO_DEPLOY_RECORD(runs\<id>\record.json missing)'}
+  if(Test-Path -LiteralPath $recordPath){$rec=Read-GovernanceJson $recordPath}else{$blockers+='NO_DEPLOY_RECORD(runs\<id>\record.json missing)'}
   $already=0
   foreach($f in @(if($rec){$rec.files})){
     $target=(Normalize-DeployPath $f.target)
@@ -103,7 +106,7 @@ if(-not $Worker){
     if($FixtureRoot){$plan.dryrun_verify='FILESYSTEM_ONLY_RUNTIME_NOT_CHECKED'}else{
     & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'record-version.ps1') -Label "$DeployId-rollback-dryrun" -OutFile (Join-Path $run 'rollback-dryrun-version.json')|Out-Null
     & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'verify.ps1') -Label "$DeployId-rollback-dryrun" -ExpectedActive $ExpectedActive -OutFile (Join-Path $run 'rollback-dryrun-verify.json')|Out-Null
-    $plan.dryrun_verify=(Get-Content -LiteralPath (Join-Path $run 'rollback-dryrun-verify.json') -Raw|ConvertFrom-Json).result
+    $plan.dryrun_verify=(Read-GovernanceJson (Join-Path $run 'rollback-dryrun-verify.json')).result
     }
     Save 'rollback-plan.json' $plan
     L "DRY RUN ONLY - nothing written to PROD, nothing restarted. plan=$planPath"
@@ -116,7 +119,7 @@ if(-not $Worker){
     if($plan.blockers.Count){exit 2}else{exit 0}
   }
   if(-not (Test-Path -LiteralPath $planPath)){L 'REFUSED: no rollback dry-run plan for this DeployId. Run without -Execute first.';exit 3}
-  $old=Get-Content -LiteralPath $planPath -Raw|ConvertFrom-Json
+  $old=Read-GovernanceJson $planPath
   if($old.mode -ne 'DRY_RUN'){L 'REFUSED: rollback-plan.json is not a dry-run plan.';exit 3}
   if(@($old.blockers).Count){L "REFUSED: dry-run plan has blockers: $(@($old.blockers) -join '; ')";exit 3}
   if($plan.blockers.Count){L "REFUSED: blockers now: $($plan.blockers -join '; ')";exit 3}
@@ -178,7 +181,7 @@ try{
   $plan=Get-Plan
   $result.uncertain=$plan.uncertain
   if($plan.blockers.Count){throw "BLOCKED: $($plan.blockers -join '; ')"}
-  $dry=Get-Content -LiteralPath $planPath -Raw|ConvertFrom-Json
+  $dry=Read-GovernanceJson $planPath
   if($dry.mode -ne 'DRY_RUN' -or @($dry.blockers).Count){throw 'ROLLBACK_DRY_RUN_REQUIRED'}
   Assert-DependencyPlan $dry $plan
   $a=(@($dry.files)|ForEach-Object{"$($_.rel)|$($_.prod_sha256)"}|Sort-Object) -join ';'
@@ -189,7 +192,7 @@ try{
   & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'record-version.ps1') -Label "$DeployId-rollback-before" -OutFile (Join-Path $run 'rollback-version-before.json')|Out-Null
   L 'verify before (recorded only; a rollback runs because something is already wrong)'
   & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'verify.ps1') -Label "$DeployId-rollback-before" -ExpectedActive $ExpectedActive -OutFile (Join-Path $run 'rollback-verify-before.json')|Out-Null
-  $result.stages.verify_before=(Get-Content -LiteralPath (Join-Path $run 'rollback-verify-before.json') -Raw|ConvertFrom-Json).result
+  $result.stages.verify_before=(Read-GovernanceJson (Join-Path $run 'rollback-verify-before.json')).result
   $baseline=Join-Path $run 'verify-before.json'
   if(-not (Test-Path -LiteralPath $baseline)){$baseline=Join-Path $run 'rollback-verify-before.json'}
 
@@ -225,7 +228,7 @@ try{
     if($rs.new_pid){
       $o=Join-Path $run 'rollback-env-check.out.json';$e=Join-Path $run 'rollback-env-check.err.txt'
       $code=Invoke-Child $envCheck @('-TargetPid',$rs.new_pid) $o $e
-      $envRes=$null;try{$envRes=Get-Content -LiteralPath $o -Raw|ConvertFrom-Json}catch{}
+      $envRes=$null;try{$envRes=Read-GovernanceJson $o}catch{}
       $result.stages.environment=[ordered]@{exit=$code;status=if($envRes){$envRes.status}else{$null};missing=if($envRes){$envRes.missing}else{$null}}
     }elseif($result.status -eq 'STARTED'){$result.status='ROLLBACK_DASHBOARD_NOT_UP'}
   }
@@ -241,7 +244,7 @@ try{
   $deadline=(Get-Date).AddSeconds($VerifyTimeoutSeconds)
   do{
     & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'verify.ps1') -Label "$DeployId-rollback-after" -ExpectedActive $ExpectedActive -BaselineFile $baseline -OutFile (Join-Path $run 'rollback-verify-after.json')|Out-Null
-    $va=Get-Content -LiteralPath (Join-Path $run 'rollback-verify-after.json') -Raw|ConvertFrom-Json
+    $va=Read-GovernanceJson (Join-Path $run 'rollback-verify-after.json')
     if($va.result -eq 'PASS'){break}
     Start-Sleep -Seconds 10
   }while((Get-Date) -lt $deadline)

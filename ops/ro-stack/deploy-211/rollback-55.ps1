@@ -35,6 +35,7 @@ if($Worker -and -not $Execute){throw 'WORKER_REQUIRES_EXECUTE'}
 if([bool]$BackupExe -ne [bool]$BackupSha256){throw 'BACKUP_EXE_AND_SHA_GO_TOGETHER'}
 $mode=if($Execute){'EXECUTE'}else{'DRY_RUN'}
 $here=$PSScriptRoot
+. (Join-Path $here 'governance-json.ps1')
 $run=Join-Path $RunRoot $DeployId
 $planPath=Join-Path $run 'rollback-plan.json'
 $recordPath=Join-Path $run 'record.json'
@@ -55,7 +56,7 @@ function Invoke-Child([string]$file,[string[]]$arguments,[string]$stdout,[string
 function Get-Plan{
   $blockers=@();$uncertain=@()
   $rec=$null
-  if(Test-Path -LiteralPath $recordPath){$rec=Get-Content -LiteralPath $recordPath -Raw|ConvertFrom-Json}
+  if(Test-Path -LiteralPath $recordPath){$rec=Read-GovernanceJson $recordPath}
   if($BackupExe){
     $src=$BackupExe;$prevSha=$BackupSha256.ToUpper();$newSha=$null
     $uncertain+='manual backup given (-BackupExe); deployed hash unknown, so PROD is only checked to differ from the backup'
@@ -99,7 +100,7 @@ if(-not $Worker){
   if($mode -eq 'DRY_RUN'){
     & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'record-version.ps1') -Label "$DeployId-rollback-dryrun" -OutFile (Join-Path $run 'rollback-dryrun-version.json')|Out-Null
     & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'verify.ps1') -Label "$DeployId-rollback-dryrun" -ExpectedActive $ExpectedActive -OutFile (Join-Path $run 'rollback-dryrun-verify.json')|Out-Null
-    $plan.dryrun_verify=(Get-Content -LiteralPath (Join-Path $run 'rollback-dryrun-verify.json') -Raw|ConvertFrom-Json).result
+    $plan.dryrun_verify=(Read-GovernanceJson (Join-Path $run 'rollback-dryrun-verify.json')).result
     Save 'rollback-plan.json' $plan
     L "DRY RUN ONLY - nothing written to PROD, nothing restarted. plan=$planPath"
     L "target $target prod=$($plan.files[0].prod_sha256) -> restore $($plan.files[0].restore_sha256) from $($plan.files[0].restore_from)"
@@ -111,7 +112,7 @@ if(-not $Worker){
     if($plan.blockers.Count){exit 2}else{exit 0}
   }
   if(-not (Test-Path -LiteralPath $planPath)){L 'REFUSED: no rollback dry-run plan for this DeployId. Run without -Execute first.';exit 3}
-  $old=Get-Content -LiteralPath $planPath -Raw|ConvertFrom-Json
+  $old=Read-GovernanceJson $planPath
   if($old.mode -ne 'DRY_RUN'){L 'REFUSED: rollback-plan.json is not a dry-run plan.';exit 3}
   if(@($old.blockers).Count){L "REFUSED: dry-run plan has blockers: $(@($old.blockers) -join '; ')";exit 3}
   if($plan.blockers.Count){L "REFUSED: blockers now: $($plan.blockers -join '; ')";exit 3}
@@ -138,14 +139,14 @@ try{
   & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'record-version.ps1') -Label "$DeployId-rollback-before" -OutFile (Join-Path $run 'rollback-version-before.json')|Out-Null
   L 'verify before (recorded only; a rollback runs because something is already wrong)'
   & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'verify.ps1') -Label "$DeployId-rollback-before" -ExpectedActive $ExpectedActive -OutFile (Join-Path $run 'rollback-verify-before.json')|Out-Null
-  $result.stages.verify_before=(Get-Content -LiteralPath (Join-Path $run 'rollback-verify-before.json') -Raw|ConvertFrom-Json).result
+  $result.stages.verify_before=(Read-GovernanceJson (Join-Path $run 'rollback-verify-before.json')).result
   # Item-total baseline = the map log from BEFORE the deploy (deploy's verify-before.json), when available.
   $baseline=Join-Path $run 'verify-before.json'
   if(-not (Test-Path -LiteralPath $baseline)){$baseline=Join-Path $run 'rollback-verify-before.json'}
   L "restart-map.ps1 -Action restart with backup $src"
   $o=Join-Path $run 'rollback-restart.out.json';$e=Join-Path $run 'rollback-restart.err.txt'
   $code=Invoke-Child $restartMap @('-Action','restart','-EvidenceName',"$DeployId-rollback",'-CandidatePath',('"'+$src+'"'),'-CandidateSha256',$srcSha) $o $e
-  $rm=$null;try{$rm=Get-Content -LiteralPath $o -Raw|ConvertFrom-Json}catch{}
+  $rm=$null;try{$rm=Read-GovernanceJson $o}catch{}
   $result.stages.restart=[ordered]@{exit=$code;ready=if($rm){$rm.ready}else{$null};recovery=if($rm){$rm.recovery}else{$null};old_pid=if($rm){$rm.old_map_pid}else{$null};new_pid=if($rm){$rm.new_map_pid}else{$null};receipt=if($rm){$rm.receipt_path}else{$null};error=(Get-Content -LiteralPath $e -Raw -ErrorAction SilentlyContinue)}
   $nowSha=Sha $target
   $result.stages.prod_sha256_after=$nowSha
@@ -156,7 +157,7 @@ try{
   $deadline=(Get-Date).AddSeconds($VerifyTimeoutSeconds)
   do{
     & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'verify.ps1') -Label "$DeployId-rollback-after" -ExpectedActive $ExpectedActive -BaselineFile $baseline -OutFile (Join-Path $run 'rollback-verify-after.json')|Out-Null
-    $va=Get-Content -LiteralPath (Join-Path $run 'rollback-verify-after.json') -Raw|ConvertFrom-Json
+    $va=Read-GovernanceJson (Join-Path $run 'rollback-verify-after.json')
     if($va.result -eq 'PASS'){break}
     Start-Sleep -Seconds 10
   }while((Get-Date) -lt $deadline)

@@ -22,12 +22,7 @@
     <main id="view"></main>
     <div id="modal" class="modal"><div class="box"></div></div>
     <script src="/command-tracking.js"></script>
-    <script>
-      // The admin console has no player state stream. Errors still go through the shared
-      // player reporter; an empty token is admitted only while no tab holds a character.
-      window.__webExperienceTelemetryConfig = { enabled: true, eligible: true };
-      window.stateWriter = { token() { return ''; }, isCurrent() { return true; } };
-    </script>
+    <script src="./server-ops-telemetry-config.js"></script>
     <script src="/player-web-observability.js"></script>
     <script type="module" src="./server-ops.js"></script>
   </body>

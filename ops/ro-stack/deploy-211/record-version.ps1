@@ -6,8 +6,13 @@
 #    SHA256 and whether each changed after the process started (=> not what is running)
 #  - Served bundles: SHA256 of the bytes GET http://127.0.0.1:8788/ actually serves (player index.html
 #    and admin /admin/server-ops.html, plus every local .js/.css each page references, including the
-#    ES modules those pages load). A ?v= token must equal the first 16 hex of the SHA256 of the bytes
-#    actually returned. Any HTTP 404 fails the snapshot. On-disk hash of the same file is kept for comparison.
+#    ES modules those pages load). A ?v= token is checked only when it is 16 hex (the content
+#    hash the asset-version generator stamps, including import-map targets). A non-hash token
+#    is recorded as version_checked=false and does not fail the snapshot: the generator maps
+#    those aliases in HTML and cannot rewrite them inside module bodies. Any HTTP 404 fails
+#    the snapshot. On-disk hash of the same file is kept for comparison.
+#    /admin/* is fetched on the local-admin channel (loopback + x-ro-local-admin-token).
+#    The token is never printed.
 #  - Current map stdout log and its item_db totals
 # Never writes to PROD, never restarts anything. Output: JSON to stdout and (optionally) -OutFile.
 [CmdletBinding()]
@@ -15,9 +20,15 @@ param(
   [string]$ProductionRoot='C:\Users\Administrator\ghost-island-production\ro-stack',
   [string]$Origin='http://127.0.0.1:8788',
   [string]$Label='snapshot',
-  [string]$OutFile
+  [string]$OutFile,
+  # Same local-admin channel as dashboard.mjs /admin/* (loopback + x-ro-local-admin-token).
+  # Never written to the snapshot, the log, or stdout. Empty = the player channel only.
+  [string]$AdminToken
 )
 $ErrorActionPreference='Stop'
+# Local-admin token: parameter, or the env the detached worker sets. Never a log line.
+if(-not $AdminToken -and $env:RO_DEPLOY_ADMIN_TOKEN){$AdminToken=$env:RO_DEPLOY_ADMIN_TOKEN}
+. (Join-Path $PSScriptRoot 'governance-json.ps1')
 $runtime=Join-Path $ProductionRoot '.local\ro-stack'
 $rathena=Join-Path $runtime 'rathena'
 $webRoot=Join-Path $ProductionRoot 'ops\ro-stack\dashboard'
@@ -65,7 +76,7 @@ $out=[ordered]@{
 
 # ---- Native processes
 $state=$null
-try{$state=Get-Content -LiteralPath (Join-Path $runtime 'state.json') -Raw -Encoding UTF8|ConvertFrom-Json}catch{}
+try{$state=Read-GovernanceJson (Join-Path $runtime 'state.json')}catch{}
 foreach($name in 'login','char','map'){
   $exe=Join-Path $rathena "$name-server.exe"
   $all=@(Get-CimInstance Win32_Process -Filter "Name='$name-server.exe'")
@@ -94,7 +105,7 @@ $out.map_log=Get-ItemTotals $out.native.map.stdout
 
 # ---- Dashboard process
 $dashState=$null
-try{$dashState=Get-Content -LiteralPath (Join-Path $runtime 'dashboard\state.json') -Raw -Encoding UTF8|ConvertFrom-Json}catch{}
+try{$dashState=Read-GovernanceJson (Join-Path $runtime 'dashboard\state.json')}catch{}
 $listen=@(Get-NetTCPConnection -State Listen -LocalPort 8788 -ErrorAction SilentlyContinue)
 $ownerPid=if($listen.Count){[int]$listen[0].OwningProcess}else{$null}
 $dp=if($ownerPid){Get-CimInstance Win32_Process -Filter "ProcessId=$ownerPid"}else{$null}
@@ -125,14 +136,23 @@ function Add-ServedPage([string]$url,[string]$diskHtml){
     $path=(($u -split '\?')[0] -split '#')[0]
     $disk=if($path -eq '/'){$diskHtml}elseif($path -like '/ro/*'){Join-Path $publicRoot ($path.Substring(4) -replace '/','\')}else{Join-Path $webRoot ($path.TrimStart('/') -replace '/','\')}
     try{
-      $x=Invoke-WebRequest -UseBasicParsing -Uri ($Origin+$u) -TimeoutSec 10
+      $headers=@{}
+      # /admin/* is the admin channel. The token stays in this request header only.
+      if($path -like '/admin/*' -and $AdminToken){$headers['x-ro-local-admin-token']=$AdminToken}
+      $x=Invoke-WebRequest -UseBasicParsing -Uri ($Origin+$u) -Headers $headers -TimeoutSec 10
       $bytes=$x.RawContentStream.ToArray()
       $sha=Get-BytesSha $bytes
       $row=[ordered]@{status=[int]$x.StatusCode; sha256=$sha; disk=Get-Sha $disk}
       if($u -match '(?:^|[?&])v=([^&#]*)'){
-        $want=$Matches[1]
-        $row.version_ok=($want -eq $sha.Substring(0,16).ToLower())
-        if(-not $row.version_ok){$script:servedFailed=$true}
+        $want=[Uri]::UnescapeDataString($Matches[1])
+        # 16 hex is the generator's content hash. Anything else is an alias the import map resolves.
+        if($want -match '^[0-9a-fA-F]{16}$'){
+          $row.version_checked=$true
+          $row.version_ok=($want.ToLower() -eq $sha.Substring(0,16).ToLower())
+          if(-not $row.version_ok){$script:servedFailed=$true}
+        }else{
+          $row.version_checked=$false
+        }
       }
       if([int]$x.StatusCode -eq 404){$script:servedFailed=$true}
       $out.served[$u]=$row

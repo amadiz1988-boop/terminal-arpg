@@ -15,6 +15,7 @@ param(
   [string]$OutFile
 )
 $ErrorActionPreference='Stop'
+. (Join-Path $PSScriptRoot 'governance-json.ps1')
 $runtime=Join-Path $ProductionRoot '.local\ro-stack'
 $checks=[ordered]@{}
 function Set-Check([string]$n,[string]$status,$detail){ $checks[$n]=[ordered]@{status=$status;detail=$detail} }
@@ -45,7 +46,7 @@ try{
   $cfg=Import-PowerShellDataFile -LiteralPath (Join-Path $ProductionRoot 'ops\ro-stack\stack.config.psd1')
   $client=Get-ChildItem 'C:\Program Files\MariaDB *\bin\mariadb.exe' -ErrorAction SilentlyContinue|Sort-Object FullName -Descending|Select-Object -First 1 -ExpandProperty FullName
   if(-not $client){throw 'MARIADB_CLIENT_NOT_FOUND'}
-  $secrets=Get-Content -LiteralPath (Join-Path $runtime 'secrets.json') -Raw|ConvertFrom-Json
+  $secrets=Read-GovernanceJson (Join-Path $runtime 'secrets.json')
   $prev=$env:MYSQL_PWD; $env:MYSQL_PWD=[string]$secrets.databasePassword
   try{
     $sql="SELECT COUNT(*), SUM(ownership_state='SERVER_AGENT') FROM persistent_agent_state WHERE runtime_state='ACTIVE';"
@@ -59,7 +60,7 @@ try{
 
 # ---- map-log item totals (current map stdout)
 $mapLog=$null
-try{$mapLog=@((Get-Content -LiteralPath (Join-Path $runtime 'state.json') -Raw -Encoding UTF8|ConvertFrom-Json).processes|Where-Object name -eq 'map')[0].stdout}catch{}
+try{$mapLog=@((Read-GovernanceJson (Join-Path $runtime 'state.json')).processes|Where-Object name -eq 'map')[0].stdout}catch{}
 $total=$null
 if($mapLog -and (Test-Path -LiteralPath $mapLog)){
   $sum=0;$seen=0
@@ -68,7 +69,7 @@ if($mapLog -and (Test-Path -LiteralPath $mapLog)){
 }
 $base=$null
 if($BaselineFile){
-  try{$b=Get-Content -LiteralPath $BaselineFile -Raw -Encoding UTF8|ConvertFrom-Json; $base=if($b.map_log){$b.map_log.total}else{$null}}catch{}
+  try{$b=Read-GovernanceJson $BaselineFile; $base=if($b.map_log){$b.map_log.total}else{$null}}catch{}
 }
 $detail=[ordered]@{log=$mapLog;total=$total;baseline_total=$base;baseline_file=$BaselineFile}
 if($null -eq $total){Set-Check 'map_item_totals' 'UNKNOWN' $detail}

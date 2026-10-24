@@ -10,6 +10,7 @@ const browserFiles = [
   "admin/server-ops-display.mjs",
   "admin/server-ops-rescue-api.mjs",
   "admin/server-ops-sort.mjs",
+  "admin/server-ops-telemetry-config.js",
   "admin/server-ops.css",
   "admin/server-ops.html",
   "admin/server-ops.js",

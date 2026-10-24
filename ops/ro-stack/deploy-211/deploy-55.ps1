@@ -34,6 +34,7 @@ if($DryRun -and $Execute){throw 'Use either -DryRun or -Execute, not both.'}
 if($Worker -and -not $Execute){throw 'WORKER_REQUIRES_EXECUTE'}
 $mode=if($Execute){'EXECUTE'}else{'DRY_RUN'}
 $here=$PSScriptRoot
+. (Join-Path $here 'governance-json.ps1')
 $run=Join-Path $RunRoot $DeployId
 $planPath=Join-Path $run 'plan.json'
 $rel='.local\ro-stack\rathena\map-server.exe'
@@ -102,7 +103,7 @@ if(-not $Worker){
   if($mode -eq 'DRY_RUN'){
     & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'record-version.ps1') -Label "$DeployId-dryrun" -OutFile (Join-Path $run 'dryrun-version.json')|Out-Null
     & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'verify.ps1') -Label "$DeployId-dryrun" -ExpectedActive $ExpectedActive -OutFile (Join-Path $run 'dryrun-verify.json')|Out-Null
-    $dv=Get-Content -LiteralPath (Join-Path $run 'dryrun-verify.json') -Raw|ConvertFrom-Json
+    $dv=Read-GovernanceJson (Join-Path $run 'dryrun-verify.json')
     $plan.dryrun_verify=$dv.result
     # The worker requires verify PASS before touching anything; surface it now so -Execute refuses early.
     if($dv.result -ne 'PASS'){$plan.blockers=@($plan.blockers)+"VERIFY_NOT_PASS_NOW($(@($dv.not_pass) -join ','); see dryrun-verify.json)"}
@@ -119,7 +120,7 @@ if(-not $Worker){
   }
   # -Execute (caller side): gate on the dry-run plan, then detach.
   if(-not (Test-Path -LiteralPath $planPath)){L 'REFUSED: no dry-run plan for this DeployId. Run without -Execute first.';exit 3}
-  $old=Get-Content -LiteralPath $planPath -Raw|ConvertFrom-Json
+  $old=Read-GovernanceJson $planPath
   if($old.mode -ne 'DRY_RUN'){L 'REFUSED: plan.json is not a dry-run plan.';exit 3}
   if(@($old.blockers).Count){L "REFUSED: dry-run plan has blockers: $(@($old.blockers) -join '; ')";exit 3}
   if($plan.blockers.Count){L "REFUSED: blockers now: $($plan.blockers -join '; ')";exit 3}
@@ -142,7 +143,7 @@ try{
   $plan=Get-Plan
   $result.uncertain=$plan.uncertain
   if($plan.blockers.Count){throw "BLOCKED: $($plan.blockers -join '; ')"}
-  $dry=Get-Content -LiteralPath $planPath -Raw|ConvertFrom-Json
+  $dry=Read-GovernanceJson $planPath
   if($dry.files[0].prod_sha256 -ne $plan.files[0].prod_sha256 -or $dry.files[0].candidate_sha256 -ne $plan.files[0].candidate_sha256){throw 'HASH_CHANGED_SINCE_DRY_RUN'}
   $candSha=$plan.files[0].candidate_sha256;$prevSha=$plan.files[0].prod_sha256
 
@@ -150,7 +151,7 @@ try{
   & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'record-version.ps1') -Label "$DeployId-before" -OutFile (Join-Path $run 'version-before.json')|Out-Null
   L 'verify before'
   & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'verify.ps1') -Label "$DeployId-before" -ExpectedActive $ExpectedActive -OutFile (Join-Path $run 'verify-before.json')|Out-Null
-  $vb=Get-Content -LiteralPath (Join-Path $run 'verify-before.json') -Raw|ConvertFrom-Json
+  $vb=Read-GovernanceJson (Join-Path $run 'verify-before.json')
   $result.stages.verify_before=$vb.result
   if($vb.result -ne 'PASS'){throw "PRE_VERIFY_NOT_PASS($(@($vb.not_pass) -join ','))  - nothing touched"}
 
@@ -165,7 +166,7 @@ try{
   $result.stages.swap_started=[DateTimeOffset]::UtcNow.ToOffset([TimeSpan]::FromHours(8)).ToString('o')
   $o=Join-Path $run 'restart.out.json';$e=Join-Path $run 'restart.err.txt'
   $code=Invoke-Child $restartMap @('-Action','restart','-EvidenceName',$DeployId,'-CandidatePath',('"'+$plan.files[0].candidate+'"'),'-CandidateSha256',$candSha) $o $e
-  $rm=$null;try{$rm=Get-Content -LiteralPath $o -Raw|ConvertFrom-Json}catch{}
+  $rm=$null;try{$rm=Read-GovernanceJson $o}catch{}
   $result.stages.restart=[ordered]@{exit=$code;ready=if($rm){$rm.ready}else{$null};recovery=if($rm){$rm.recovery}else{$null};old_pid=if($rm){$rm.old_map_pid}else{$null};new_pid=if($rm){$rm.new_map_pid}else{$null};receipt=if($rm){$rm.receipt_path}else{$null};error=(Get-Content -LiteralPath $e -Raw -ErrorAction SilentlyContinue)}
   L "restart exit=$code ready=$($result.stages.restart.ready) recovery=$($result.stages.restart.recovery) new_pid=$($result.stages.restart.new_pid)"
   $nowSha=Sha $target
@@ -178,7 +179,7 @@ try{
   $deadline=(Get-Date).AddSeconds($VerifyTimeoutSeconds)
   do{
     & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'verify.ps1') -Label "$DeployId-after" -ExpectedActive $ExpectedActive -BaselineFile (Join-Path $run 'verify-before.json') -OutFile (Join-Path $run 'verify-after.json')|Out-Null
-    $va=Get-Content -LiteralPath (Join-Path $run 'verify-after.json') -Raw|ConvertFrom-Json
+    $va=Read-GovernanceJson (Join-Path $run 'verify-after.json')
     if($va.result -eq 'PASS'){break}
     Start-Sleep -Seconds 10
   }while((Get-Date) -lt $deadline)
