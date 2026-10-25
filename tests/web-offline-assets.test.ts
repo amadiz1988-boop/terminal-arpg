@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { materializeRecordedAssets } from '../scripts/prepare-web-offline-assets.mjs';
@@ -21,6 +23,28 @@ const fixture = () => {
 };
 
 describe('offline private asset preparation', () => {
+  it.each(['prepare-web-offline-assets.mjs', 'test-canonical-web-offline.mjs'])('requires explicit sources at the %s CLI', (program) => {
+    const file = fileURLToPath(new URL(`../scripts/${program}`, import.meta.url));
+    const result = spawnSync(process.execPath, [file], {
+      env: { ...process.env, WEB_OFFLINE_ASSET_SOURCES: '' },
+      encoding: 'utf8', timeout: 30000, windowsHide: true,
+    });
+    expect(result.error).toBeUndefined();
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain('WEB_OFFLINE_ASSET_SOURCES');
+    expect(result.stdout).not.toContain('"program":');
+  }, 60000);
+
+  it('preflight validates without writing and still checks sources on a repeated run', () => {
+    const f = fixture();
+    materializeRecordedAssets(f.checkout, [f.asset], { verifyOnly: true });
+    expect(existsSync(f.target)).toBe(false);
+    materializeRecordedAssets(f.checkout, [f.asset]);
+    rmSync(f.source);
+    expect(() => materializeRecordedAssets(f.checkout, [f.asset])).toThrow();
+    expect(readFileSync(f.target)).toEqual(f.bytes);
+  });
+
   it('materializes exact recorded bytes and is idempotent', () => {
     const f = fixture();
     expect(materializeRecordedAssets(f.checkout, [f.asset])).toBe(1);
@@ -48,6 +72,20 @@ describe('offline private asset preparation', () => {
     const f = fixture();
     expect(() => materializeRecordedAssets(f.checkout, [{ ...f.asset, path }])).toThrow();
     expect(existsSync(f.target)).toBe(false);
+  });
+
+  it.each(['source', 'target'])('rejects a dangling %s symlink without creating its external file', (side) => {
+    const f = fixture();
+    const external = join(f.root, 'external.webp');
+    if (side === 'source') {
+      rmSync(f.source);
+      symlinkSync(external, f.source, 'file');
+    } else {
+      mkdirSync(join(f.checkout, 'public/ro/client/ui'), { recursive: true });
+      symlinkSync(external, f.target, 'file');
+    }
+    expect(() => materializeRecordedAssets(f.checkout, [f.asset])).toThrow('asset_symlink_forbidden');
+    expect(existsSync(external)).toBe(false);
   });
 
   it.each(['ghost-island-production', 'private-assets/local-ingest'])('rejects forbidden source and destination %s', (name) => {

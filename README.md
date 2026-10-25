@@ -112,11 +112,33 @@ Clone `amadiz1988-boop/terminal-arpg` branch `main`. With authenticated access
 to the private asset repository, run:
 
 ```powershell
-python -B scripts/fetch-web-runtime-private-release.py --checkout . --destination <私人目錄> --materialize
+python -B scripts/fetch-web-runtime-private-release.py --checkout . --destination <私人目錄>
+$env:WEB_OFFLINE_ASSET_SOURCES = '<本機素材來源設定.json>'
+node scripts/test-canonical-web-offline.mjs --prepare-only
 node scripts/test-canonical-web-offline.mjs
 ```
 
 `scripts/fetch-web-runtime-private-release.py` 與 `scripts/test-canonical-web-offline.mjs` 都在版本庫。目的地用 clone 外面的新私人目錄。憑證從 Git credential manager 或環境變數讀取，fetcher 不保存。資產先驗證再解壓與鋪檔。被忽略的 runtime 檔留在 Git 外面。Native 請 clone 私人庫 `amadiz1988-boop/ghost-island-rathena` 的 main，並照該庫的 `CANONICAL_RECONSTRUCTION_V6.md`。這些是離線的來源／建置步驟，不是正式機路徑。
+
+`WEB_OFFLINE_ASSET_SOURCES` 指向 clone 外的本機 JSON（不提交），各路徑可為絕對路徑，或相對於設定檔：
+
+```json
+{
+  "assetPackage": "./private-release/package",
+  "lofiRoot": "./private-lofi-checkout",
+  "rainbowArt": "./selected-art/candidate-A.png",
+  "audioRoot": "./user-audio",
+  "heimdallRoot": "./heim-musk-dall/v1"
+}
+```
+
+- `assetPackage`：含 `asset-package.json` 的解開套件，必須符合現行 v1 lock；準備流程呼叫官方 `materialize-web-runtime-assets.mjs` 的驗證及鋪檔函式。
+- `lofiRoot`：既有私有 Lo-fi 素材的 repo-layout 根目錄，含 `public/ro/client/ui/login-background-lofi-*`。依 `login-background-lofi-v1-private-assets.json` 驗全 132 檔；既有固定私有 Git 來源及映射見 `docs/project-control/game-ui-glass-v1-source-report.md`。
+- `rainbowArt`：使用者選定原圖；依 `g111-rainbow-private-assets.json` 驗 bytes/hash。
+- `audioRoot`：`docs/ro-user-map-music-g108.json` 中七首使用者原檔的目錄；沿用原始檔名，但不採用記錄中的舊電腦絕對目錄。
+- `heimdallRoot`：既有 Heimdall fixture 的 content-hashed 檔名目錄；本驗收僅需 `HEIMDALL_ASSETS.art` 主圖。這不是完整影片素材準備或發布准入。
+
+canonical offline 入口每次先準備／驗證來源，再跑既有測試；`--prepare-only` 只做前置。同一準備亦可用 `node scripts/prepare-web-offline-assets.mjs --sources <設定檔>`。套件外共 141 檔（含 superset 引用的 29 檔）只從上述明確來源取得，全部先核對 repo 記錄及既有目標，再寫入缺少的檔；重跑不覆蓋。缺設定／來源、錯 hash、目標衝突、正式機／local-ingest／symlink 路徑皆失敗，不 fallback、不 skip、不改 lock。此流程不讀正式 conf，不代表 pending 私有素材已獲正式發布授權。
 
 ## G8L-158 素材隔離
 

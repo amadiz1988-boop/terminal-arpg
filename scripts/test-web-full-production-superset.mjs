@@ -83,7 +83,7 @@ check(layouts.columns === 7 && Object.keys(layouts.jobs).length === 79,
   'original skill-tree layout contract');
 check(Boolean(skillAssets.emptySlot?.dataUrl?.startsWith('data:image/png;base64,')),
   'original empty skill slot asset');
-// e4d47029c replaced fetch() with the shared read-only classic-asset reader.
+// 3f97fd0f1 replaced fetch() with the shared read-only classic-asset reader.
 for (const path of ['/ro/data/skill-trees.json', '/skill-tree-layouts.json', '/skill-ui-assets.json'])
   check(app.includes(`readClassicAsset('${path}'`), `skill loader missing ${path}`);
 for (const marker of ['skill-tree-sections', 'skill-tree-node', 'skill-tree-controls', 'skillDetailDialog'])
