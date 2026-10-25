@@ -1,3 +1,12 @@
+## 2026-10-26 05:28:05 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #380 @ ab2ee573bce6bfcc60581ff98dd2c8c0b7162044
+
+211 包3 F052：自動技能設定固定停用拒絕（409 SKILL_AUTOMATION_DISABLED、零世界讀、零 refresh）
+
+CI GREEN, batch baseline ca221a0c4a312660f09a59511f4cb6c269b8389e, heads ab2ee573bce6bfcc60581ff98dd2c8c0b7162044, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-60b17ec835ef4998b9518e427eb8f16a, 1780s
+
+Tests approval: 中控 10/26：fix13-admission invalid 計數 3 改成逐行具名清單（多 F052 固定停用拒絕一行，DECISIONS:1195，斷言更嚴）；classic-script-globals readonly 加 SkillAutomationUI；dashboard-file-inventory 登記 skill-automation-ui.js；notify-runner 登記三支 F052 新測試；其餘既有斷言不動；g95 pin 合 main 後重算
+SkipCi: False
+
 ## 2026-10-26 05:11:25 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #130 MERGED -> 94c08d9e107b8c5f08905bd77b21afad011eb768
 
 head 9fca8c4c821279ebd93f552e8d75274e3bf84dd4, --match-head-commit
