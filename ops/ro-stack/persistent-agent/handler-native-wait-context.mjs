@@ -4,6 +4,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { normalizeHandlerNativeWaitSource } from './handler-native-wait-source.mjs';
 
 const context = new AsyncLocalStorage();
 const consumed = new WeakSet();
@@ -11,7 +12,6 @@ const root = new URL('../../../', import.meta.url);
 const manifestUrl = new URL('./handler-native-wait-manifest.json', import.meta.url);
 const normalizePath = value => value.replaceAll('\\', '/').toLowerCase();
 const rootPath = normalizePath(fileURLToPath(root));
-const canonicalSource = text => text.replaceAll('\r\n', '\n');
 let verifiedManifest;
 
 // A bounded, process-local source check, once on first legacy use; never SQL,
@@ -30,14 +30,15 @@ function manifest() {
           !file.entries.length || file.entries.length > 256 || !Array.isArray(file.scopes) ||
           !file.scopes.length || file.scopes.length > file.entries.length) { valid = false; break; }
       paths.add(normalizePath(file.path));
-      const source = canonicalSource(readFileSync(new URL(file.path, root), 'utf8'));
+      const normalized = normalizeHandlerNativeWaitSource(readFileSync(new URL(file.path, root), 'utf8'));
+      const source = normalized.text;
       const anchors = new Map();
       for (const row of file.entries) {
         const identity = JSON.stringify([row.site, row.at]);
         if (identities.has(identity) || typeof row.site !== 'string' || typeof row.at !== 'string' ||
             typeof row.targetKind !== 'string' || typeof row.scope !== 'string' || !row.scope.length ||
             typeof row.branch !== 'string' || typeof row.source !== 'string' ||
-            !row.source.length || canonicalSource(row.source) !== row.source) { valid = false; break; }
+            !row.source.length || normalizeHandlerNativeWaitSource(row.source).text !== row.source) { valid = false; break; }
         identities.add(identity);
         // Complete AST call text is the reviewed authority. A missing/changed
         // issuer or a second copy (even in a comment/string) fails closed. Never
@@ -45,10 +46,7 @@ function manifest() {
         const offset = source.indexOf(row.source);
         if (offset < 0 || source.indexOf(row.source, offset + 1) !== -1) { valid = false; break; }
         anchors.set(identity, { scope: row.scope, offset });
-        const prefix = source.slice(0, offset);
-        const breaks = [...prefix.matchAll(/\r\n|[\n\r\u{2028}\u{2029}]/gu)];
-        const last = breaks.at(-1);
-        const line = breaks.length + 1, column = offset - (last ? last.index + last[0].length : 0) + 1;
+        const { line, column } = normalized.positionAt(offset);
         const key = `${normalizePath(file.path)}:${line}:${column}`;
         if (entries.has(key)) { valid = false; break; }
         entries.set(key, Object.freeze({ site: row.site, at: row.at, targetKind: row.targetKind }));

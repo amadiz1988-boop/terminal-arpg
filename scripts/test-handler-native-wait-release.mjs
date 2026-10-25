@@ -16,10 +16,12 @@ import {
 import { generateHandlerNativeWaitManifest, verifyHandlerNativeWaitManifest } from './generate-handler-native-wait-manifest.mjs';
 import ts from 'typescript';
 import { createIdentityTools } from './handler-native-wait-ast.mjs';
+import { normalizeHandlerNativeWaitSource } from '../ops/ro-stack/persistent-agent/handler-native-wait-source.mjs';
 
 const ROOT = new URL('../', import.meta.url);
 const ROOT_PATH = fileURLToPath(ROOT);
 const CONTEXT = 'ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
+const SOURCE = 'ops/ro-stack/persistent-agent/handler-native-wait-source.mjs';
 const MANIFEST = 'ops/ro-stack/persistent-agent/handler-native-wait-manifest.json';
 const DASHBOARD = 'ops/ro-stack/dashboard.mjs';
 const ASSET_CLASS = 'DASHBOARD_WEB_RUNTIME_ASSET';
@@ -66,6 +68,7 @@ test('a minimal valid release includes both the imported guard and non-imported 
   const images = new Map([
     [DASHBOARD, Buffer.from("import './persistent-agent/handler-native-wait-context.mjs';\n")],
     [CONTEXT, Buffer.from(read(CONTEXT))],
+    [SOURCE, Buffer.from(read(SOURCE))],
     [MANIFEST, Buffer.from(read(MANIFEST))],
   ]);
   const closure = webRuntimeReleasePaths([...images.keys()], path => {
@@ -283,6 +286,38 @@ test('different edges in the same owner retain their reviewed order', { timeout:
   t.diagnostic('same owner edge reorder: RED ' + result.errors.join(' | '));
 });
 
+for (const [raw, canonical, offset, expected] of [
+  ['a\r\r\nb', 'a\n\nb', 3, { offset: 4, line: 3, column: 1 }],
+  ['a\r\n\rb', 'a\n\nb', 3, { offset: 4, line: 3, column: 1 }],
+  ['a\r\r\r\nb', 'a\n\n\nb', 4, { offset: 5, line: 4, column: 1 }],
+  ['😀\r\n  b', '😀\n  b', 5, { offset: 6, line: 2, column: 3 }],
+  ['a   b', 'a   b', 4, { offset: 4, line: 3, column: 2 }],
+  ['a\r\n', 'a\n', 2, { offset: 3, line: 2, column: 1 }],
+]) {
+  test('shared source normalization is idempotent and maps raw UTF-16 positions: ' + JSON.stringify(raw), () => {
+    const normalized = normalizeHandlerNativeWaitSource(raw);
+    assert.equal(normalized.text, canonical);
+    assert.equal(normalizeHandlerNativeWaitSource(normalized.text).text, canonical);
+    assert.deepEqual(normalized.positionAt(offset), expected);
+    assert.equal(raw.slice(expected.offset), canonical.slice(offset), 'mapped source suffix is exact');
+  });
+}
+for (const syntax of ['(() => 1) as Callable', '(() => 1) satisfies Callable', '(() => 1)!', '<Callable>(() => 1)']) {
+  test('mjs generation explicitly refuses TypeScript-only source: ' + syntax, () => {
+    const result = generateHandlerNativeWaitManifest({ files: [{ path: DASHBOARD,
+      text: read(DASHBOARD) + '\nconst unsupportedSyntax = ' + syntax + ';\n' }] });
+    assert.equal(result.ok, false, 'helper support for TS wrappers must not publish invalid runtime mjs');
+    const expected = syntax.startsWith('<') ? "JSX element 'Callable' has no corresponding closing tag" : 'TypeScript files';
+    assert.ok(result.errors.some(error => error.includes(expected)), result.errors.join('\n'));
+  });
+}
+
+test('shared source normalization explicitly refuses unsupported inputs and coordinates', () => {
+  for (const input of [null, undefined, 1, {}]) assert.throws(() => normalizeHandlerNativeWaitSource(input), TypeError);
+  const normalized = normalizeHandlerNativeWaitSource('a\r\r\nb');
+  for (const offset of [-1, 1.5, 5, NaN, '1']) assert.throws(() => normalized.positionAt(offset), RangeError);
+});
+
 const LINE_TERMINATORS = [['LF', '\n'], ['CR', '\r'], ['CRLF', '\r\n'],
   ['line separator', ' '], ['paragraph separator', ' ']];
 const SOURCE_SEPARATORS = [...LINE_TERMINATORS, ['mixed separators', '\r\n\r  \n'],
@@ -298,7 +333,9 @@ for (const placement of ['call-internal', 'issuer-prefix']) for (const [label, s
       + " assertHandlerNativeWaitAllowed('commandResultWake.wait'); return 'permitted'; } }; return " + anchor + '; }\n';
     const result = generateHandlerNativeWaitManifest({ files: [{ path, text }] });
     assert.equal(result.ok, true, result.errors.join('\n'));
-    const frozen = verifyHandlerNativeWaitManifest({ files: [{ path, text }] });
+    const original = read(path).replaceAll('\r\n', '\n');
+    const drift = placement === 'call-internal' ? original.replace(entry.source, anchor) : '// unrelated prefix' + separator + original;
+    const frozen = verifyHandlerNativeWaitManifest({ files: [{ path, text: drift }] });
     assert.equal(frozen.ok, placement === 'issuer-prefix', 'unchanged contract must reject a changed exact issuer, not unrelated prefixes');
     if (placement === 'call-internal') {
       assert.ok(frozen.errors.some(error => error.includes('manifest source drift: ' + path)), frozen.errors.join('\n'));
@@ -313,7 +350,7 @@ for (const placement of ['call-internal', 'issuer-prefix']) for (const [label, s
       writeFileSync(join(root, name), source, 'utf8');
     }
     // Only source images required by the real generator and guard, never a repo/DB/runtime clone.
-    for (const name of new Set([...result.manifest.files.map(file => file.path), CONTEXT,
+    for (const name of new Set([...result.manifest.files.map(file => file.path), CONTEXT, SOURCE,
       'ops/ro-stack/krm-source-browser-runner.mjs', 'ops/ro-stack/pa-notify-relay.mjs',
       'ops/ro-stack/persistent-agent/command-wakeup.mjs', 'scripts/generate-handler-native-wait-manifest.mjs',
       'scripts/handler-native-wait-ast.mjs', 'scripts/handler-native-wait-allowlist.json'])) put(name, name === path ? text : read(name));
@@ -360,6 +397,7 @@ async function guardFixture(t, { prefix = '', suffix = '', changeSource = text =
     '}', '',
   ].join('\n');
   put(CONTEXT, read(CONTEXT));
+  put(SOURCE, read(SOURCE));
   const source = issuer.split('\n')[2].trim().replace(/^return /, '').replace(/;$/, '');
   const second = source.replace("'fixture-site'", "'fixture-second'");
   if (twoIssuers) issuer = issuer.replace('  return ' + source, '  ' + source + ';\n  return ' + second);

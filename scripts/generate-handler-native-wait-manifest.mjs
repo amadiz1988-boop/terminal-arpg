@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import ts from 'typescript';
 import { createIdentityTools } from './handler-native-wait-ast.mjs';
+import { normalizeHandlerNativeWaitSource } from '../ops/ro-stack/persistent-agent/handler-native-wait-source.mjs';
 
 const ROOT = new URL('../', import.meta.url);
 const MANIFEST = new URL('../ops/ro-stack/persistent-agent/handler-native-wait-manifest.json', import.meta.url);
@@ -32,8 +33,6 @@ const TARGETS = Object.freeze({ 'awaitLiveRevisionOnRelay': 'awaitLiveRevisionOn
 const read = path => readFileSync(new URL(path, ROOT), 'utf8');
 const keyFor = (site, at) => JSON.stringify([site, at]);
 const { scopeOf, branchPath } = createIdentityTools(node => node.expression);
-// Same representation as the runtime source anchors: preserve all other ECMAScript terminators.
-const canonicalSource = text => text.replaceAll('\r\n', '\n');
 const compare = (left, right) => left < right ? -1 : left > right ? 1 : 0;
 
 // Generation never adds exceptions: every registration must be exactly one of
@@ -55,9 +54,16 @@ export function generateHandlerNativeWaitManifest({ files = [] } = {}) {
   const seen = new Set(), output = [];
   for (const path of SOURCE_PATHS) {
     const text = supplied.get(path) ?? read(path);
-    const canonical = canonicalSource(text);
+    const canonical = normalizeHandlerNativeWaitSource(text).text;
     const ast = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
-    for (const diagnostic of ast.parseDiagnostics) errors.push(`${path}: ${ts.flattenDiagnosticMessageText(diagnostic.messageText, ' ')}`);
+    // The AST helper also understands TS wrappers, but shipped .mjs must be JS.
+    // Official syntactic diagnostics reject TS-only grammar without resolving
+    // imports, type checking dependencies, or introducing a runtime parser.
+    const options = { allowJs: true, noResolve: true, noLib: true };
+    const host = ts.createCompilerHost(options);
+    host.getSourceFile = fileName => fileName === path ? ast : undefined;
+    for (const diagnostic of ts.createProgram([path], options, host).getSyntacticDiagnostics(ast))
+      errors.push(`${path}: ${ts.flattenDiagnosticMessageText(diagnostic.messageText, ' ')}`);
     const names = new Set();
     for (const node of ast.statements) {
       if (!ts.isImportDeclaration(node) || !ts.isStringLiteral(node.moduleSpecifier)) continue;
@@ -94,7 +100,7 @@ export function generateHandlerNativeWaitManifest({ files = [] } = {}) {
           }
           // Scope/branch and source order are authority too: an unchanged issuer
           // cannot borrow its old grant after moving under a nested named owner.
-          const source = canonicalSource(node.getText(ast));
+          const source = normalizeHandlerNativeWaitSource(node.getText(ast)).text;
           if (canonical.indexOf(source) !== canonical.lastIndexOf(source))
             errors.push(`${where}: ambiguous permit source ${site}`);
           entries.push({ site, at, targetKind, scope, branch, source });
