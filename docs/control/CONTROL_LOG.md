@@ -1,3 +1,12 @@
+## 2026-10-25 10:57:01 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #363 @ 1a551d5e5efcdace7b06b01622e0266d0c4d421a
+
+F090 轉職推送：進場沿原 ID 等待目錄欄位、影片後重驗、轉職交易不受現址限制
+
+CI GREEN, batch baseline ae671a23acb7936db79152ca4c60a4268f7e5bd0, heads 1a551d5e5efcdace7b06b01622e0266d0c4d421a, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-2939daebf16343e0b4897ca51f2f5ad6, 1569s
+
+Tests approval: 中控 10/25：D31 授權範圍內 test-job-change-service.mjs 新增回歸（晚到欄位、跨圖影片先後、原 ID 保留），原身分安全表保留、無 skip 無放寬；sol 審查 r2 PASS、12/12 變異擊殺
+SkipCi: False
+
 ## 2026-10-25 10:44:37 (UTC+8) G8L-211 P-RETIRE P2 R3 RESULT
 
 第3輪F1已完成並推送原PR #368（https://github.com/amadiz1988-boop/terminal-arpg/pull/368），Git remote與PR head均核對為5e3a3e251bb98def4883875a1ea60a5f3aa04a6b；PR body已更新且回讀一致。測試先提交6f258fd72，實作5e3a3e251。確認任務UI無玩家caller，退休job-action及Assassin alias真正handler與command rows/fanout/examples/五筆route registry；QUEST_PAGE只公開保存revision/phase，保留通用service及可見世界樹service_job_change。恢復保存revision可被service.act消費及stale拒絕，雙URL×雙gate×連續兩次嚴格404、0非SELECT/0 PA command。
