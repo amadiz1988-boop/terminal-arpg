@@ -127,16 +127,38 @@ const sampleCpu = () => {
   const idle = rows.map((row) => row.times.idle);
   return { totals, idle, load: loadavg()[0], cores: rows.length };
 };
-export async function hostCpuLoad() {
-  const before = sampleCpu();
-  await sleep(200);
-  const after = sampleCpu();
+const cpuBetween = (before, after) => {
   const busy = after.totals.reduce((sum, total, index) => {
     const elapsed = total - before.totals[index];
     return sum + (elapsed > 0 ? 1 - (after.idle[index] - before.idle[index]) / elapsed : 0);
   }, 0);
   return { cpu: Math.round((busy / after.cores) * 1000) / 1000, load: after.load, cores: after.cores };
+};
+export async function hostCpuLoad() {
+  const before = sampleCpu();
+  await sleep(200);
+  return cpuBetween(before, sampleCpu());
 }
+
+// Include the complete measurement window, not just admission. A late competing job invalidates
+// this run too; it never triggers another latency run or changes any latency assertion.
+const startCpuWindow = () => {
+  const start = sampleCpu(), startedAt = Date.now(), samples = [];
+  let previous = start;
+  const sample = () => {
+    const next = sampleCpu();
+    samples.push({...cpuBetween(previous, next), elapsedMs: Date.now() - startedAt});
+    previous = next;
+  };
+  const timer = setInterval(sample, 1000);
+  return () => {
+    clearInterval(timer); sample();
+    const hostCpu = {...cpuBetween(start, previous), durationMs: Date.now() - startedAt,
+      max: Math.max(...samples.map(row => row.cpu)), samples};
+    console.log('LATENCY measurement CPU', JSON.stringify(hostCpu));
+    return hostCpu;
+  };
+};
 
 const stat = (values) => {
   const sorted = [...values].sort((a, b) => a - b);
@@ -147,20 +169,22 @@ const stat = (values) => {
 // the budget the caller compares against is unchanged. Bounded so a stuck machine fails closed.
 const REMEASURE_LIMIT = 8;
 export async function measure(options = {}) {
-  let hostCpu = await hostCpuLoad();
-  for (let attempt = 1; hostCpu.cpu > LATENCY_CPU_CEILING && attempt < REMEASURE_LIMIT; attempt += 1) {
-    console.log(`LATENCY_SAMPLE_INVALID cpu ${hostCpu.cpu} > ${LATENCY_CPU_CEILING}; remeasure ${attempt}`);
+  let preflightCpu = await hostCpuLoad();
+  for (let attempt = 1; preflightCpu.cpu > LATENCY_CPU_CEILING && attempt < REMEASURE_LIMIT; attempt += 1) {
+    console.log(`LATENCY_SAMPLE_INVALID cpu ${preflightCpu.cpu} > ${LATENCY_CPU_CEILING}; remeasure ${attempt}`);
     await sleep(2000);
-    hostCpu = await hostCpuLoad();
+    preflightCpu = await hostCpuLoad();
   }
-  if (hostCpu.cpu > LATENCY_CPU_CEILING) {
-    const error = new Error(`LATENCY_SAMPLE_INVALID cpu ${hostCpu.cpu} > ${LATENCY_CPU_CEILING} after ${REMEASURE_LIMIT} samples`);
+  if (preflightCpu.cpu > LATENCY_CPU_CEILING) {
+    const error = new Error(`LATENCY_SAMPLE_INVALID cpu ${preflightCpu.cpu} > ${LATENCY_CPU_CEILING} after ${REMEASURE_LIMIT} samples`);
     error.code = 'LATENCY_SAMPLE_INVALID';
     throw error;
   }
-  const rig = await createLatencyRig(options);
+  const finishCpu = startCpuWindow();
+  let rig, hostCpu;
   const gap = (options.minimumLoadIntervalMs ?? 1000) + 50;
   try {
+    rig = await createLatencyRig(options);
     const push = [], apply = [], idleWake = [], burstWake = [];
     for (let i = 0; i < 8; i += 1) {
       const r = await rig.hubDelta({ hp: [90 - i, 100] });
@@ -178,10 +202,16 @@ export async function measure(options = {}) {
       burstWake.push(await rig.wake());
       await first;
     }
+    hostCpu = finishCpu();
+    if (hostCpu.max > LATENCY_CPU_CEILING) {
+      const error = new Error(`LATENCY_SAMPLE_INVALID measurement cpu ${hostCpu.max} > ${LATENCY_CPU_CEILING}`);
+      error.code = 'LATENCY_SAMPLE_INVALID';
+      throw error;
+    }
     return {
-      hostCpu, loadMs: options.loadMs ?? 150, wakeLoadIntervalMs: options.wakeLoadIntervalMs ?? 200,
+      preflightCpu, hostCpu, loadMs: options.loadMs ?? 150, wakeLoadIntervalMs: options.wakeLoadIntervalMs ?? 200,
       hubToDashboardMs: stat(hubToDashboard), hubToBrowserMs: stat(push), browserApplyMs: stat(apply),
       wakeIdleToBrowserMs: stat(idleWake), wakeBurstToBrowserMs: stat(burstWake),
     };
-  } finally { await rig.close(); }
+  } finally { if (!hostCpu) finishCpu(); await rig?.close(); }
 }

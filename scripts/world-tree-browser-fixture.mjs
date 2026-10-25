@@ -3,6 +3,9 @@
 // the TEST_ONLY service and its rewards exist only in this process.
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
+import {readFileSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
 import path from 'node:path';
 import * as handler from '../ops/ro-stack/dashboard/world-tree/handlers/item_exchange.mjs';
 import {serviceSnapshot, validateServiceIntent} from '../ops/ro-stack/dashboard/world-tree/core.mjs';
@@ -12,22 +15,45 @@ import {cardSynthesisSnapshot, validateCardSynthesisIntent} from '../ops/ro-stac
 import {loadCardSynthesisCatalog} from '../ops/ro-stack/persistent-agent/card-synthesis-read-model.mjs';
 const dash = path.resolve(import.meta.dirname, '../ops/ro-stack/dashboard');
 const mime = {'.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json', '.html': 'text/html', '.mp3': 'audio/mpeg', '.wav': 'audio/wav'};
-// One second of silence, 8 kHz 16-bit mono. A missing track has to be real audio: an empty 204 becomes a blob
-// the media element range-probes, a 404 is logged and retried, and a zero-length WAV ends at once, so a
-// playlist (app.js setMusicContext) advances through every track without waiting and wedges the renderer.
+// Only these incidental sounds are outside the two G108 acceptance contracts. Required BGM and
+// levelUp never use this substitute: absence is HTTP 404 and the browser checks the received SHA256.
+const incidentalAudio = new Set([
+  '/ro/client/bgm/01-title.mp3',
+  '/ro/client/sfx/official/ui_button_original.wav',
+  '/assets/ui-themes/valkyrie/valkyrie-bgm.mp3',
+  '/assets/ui-themes/card-alchemist/wuteng-bgm.mp3',
+  '/ro/client/effects/bbonline-card-synthesis/audio/EFF32-high-kept-650Hz.wav',
+  '/ro/client/effects/bbonline-card-synthesis/audio/EFF33.MP3',
+]);
 const blankWav = Buffer.alloc(44 + 8000 * 2);
 blankWav.write('RIFF', 0); blankWav.writeUInt32LE(blankWav.length - 8, 4); blankWav.write('WAVEfmt ', 8);
 blankWav.writeUInt32LE(16, 16); blankWav.writeUInt16LE(1, 20); blankWav.writeUInt16LE(1, 22);
 blankWav.writeUInt32LE(8000, 24); blankWav.writeUInt32LE(16000, 28); blankWav.writeUInt16LE(2, 32); blankWav.writeUInt16LE(16, 34);
 blankWav.write('data', 36); blankWav.writeUInt32LE(8000 * 2, 40);
-// A missing sound answered 204 is response.ok, so the page builds an empty blob and the media element range-probes it
-// (ERR_REQUEST_RANGE_NOT_SATISFIABLE). A 404 is logged by the browser and retried for <audio preload="auto">.
-// This one second of silence decodes, so neither happens. Measured: headless Edge reports canplay and logs nothing.
 const missingAsset = (res, p, metrics) => {
   metrics.missingAssets.push(p);
-  if (/\.(wav|mp3)$/i.test(p)) { res.writeHead(200, {'content-type': 'audio/wav', 'content-length': blankWav.length, 'accept-ranges': 'bytes'}); return res.end(blankWav); }
-  res.writeHead(204); return res.end();
+  if (incidentalAudio.has(p)) { res.writeHead(200, {'content-type': 'audio/wav', 'content-length': blankWav.length, 'accept-ranges': 'bytes'}); return res.end(blankWav); }
+  res.writeHead(/\.(wav|mp3)$/i.test(p) ? 404 : 204); return res.end();
 };
+// Private assets stay out of public Git. Both browser suites supply the actual acceptance audio.
+export function loadFixtureAudioSources() {
+  const repo = path.resolve(dash, '../../..');
+  const music = JSON.parse(readFileSync(path.join(repo, 'docs/ro-user-map-music-g108.json'), 'utf8'));
+  const rows = JSON.parse(readFileSync(path.join(repo, 'docs/project-control/web-asset-classification-v6.json'), 'utf8')).assets;
+  const sources = Object.fromEntries(music.assets.map(asset => {
+    const bytes = readFileSync(asset.source);
+    if (bytes.length !== asset.bytes || createHash('sha256').update(bytes).digest('hex') !== asset.sha256) throw Error(`FIXTURE_AUDIO_HASH ${asset.url}`);
+    return [asset.url, bytes];
+  }));
+  for (const url of ['/ro/client/bgm/12-streamside.mp3', '/ro/client/bgm/08-prontera.mp3', '/ro/client/sfx/official/level_up.wav']) {
+    const row = rows.find(asset => asset.path === 'public' + url);
+    if (row?.classification !== 'CURRENT_RUNTIME_REQUIRED') throw Error(`FIXTURE_AUDIO_CLASSIFICATION ${url}`);
+    const bytes = execFileSync('git', ['cat-file', 'blob', row.git_blob], {cwd: repo, timeout: 30_000, maxBuffer: row.size + 1024});
+    if (bytes.length !== row.size || createHash('sha256').update(bytes).digest('hex') !== row.sha256) throw Error(`FIXTURE_AUDIO_HASH ${url}`);
+    sources[url] = bytes;
+  }
+  return sources;
+}
 export const FIXTURE_SERVICE = Object.freeze({serviceId: 'exchange_test_a', kind: 'EXCHANGE_TEST_A', npcName: 'G8L_WtExchangeA',
   targetMap: 'g8l_hub', displayName: 'Exchange Clerk A', title: '測試兌換 A', handlerId: 'item_exchange',
   action: 'service_item_exchange', operation: 'ITEM_EXCHANGE', open: 'ENABLED', fee: {status: 'SET', zeny: 500},
@@ -81,8 +107,30 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE], be
     job: {classId: 0, baseLevel: 1, jobLevel: 1}, jobEntry: null, historicalTargetJob: null,
     inventory: [{inventoryIndex: 0, itemId: 909, amount: 2, equipMask: 0}, {inventoryIndex: 3, itemId: 909, amount: 5, equipMask: 0},
       {inventoryIndex: 5, itemId: 501, amount: 9, equipMask: 0}]};
-  const commands = new Map(), pendingEvents = [], metrics = {posts: 0, entryPosts: [], pollIds: [], executions: {}, missingAssets: [], jobPosts: [], cardPosts: [],
-    createPosts: [], onboardingRequests: [], questRequests: []};
+  const commands = new Map(), viewers = new Set(), timers = new Set();
+  let seq = 0; // One authority/epoch across all connections, including same-page reconnects.
+  const metrics = {posts: 0, entryPosts: [], pollIds: [], executions: {}, missingAssets: [], jobPosts: [], cardPosts: [],
+    commandEvents: [], createPosts: [], onboardingRequests: [], questRequests: []};
+  const publicCommand = c => {
+    const {body: _body, done: _done, mode: _mode, at: _at, ...row} = c;
+    return row;
+  };
+  const publishCommand = c => {
+    const data = {characterId: 9, command: publicCommand(c)};
+    metrics.commandEvents.push(data);
+    for (const viewer of viewers) viewer.write(`event: command\ndata: ${JSON.stringify(data)}\n\n`);
+  };
+  const admit = (body, mode = state.mode) => {
+    if (!commands.has(body.commandId)) {
+      const c = {commandId: body.commandId, charId: 9, action: body.action, body, status: 'QUEUED', mode, at: Date.now()};
+      commands.set(c.commandId, c);
+      const timer = setTimeout(() => { timers.delete(timer); execute(c); }, state.delayMs);
+      timers.add(timer);
+    }
+    return commands.get(body.commandId);
+  };
+  const admission = (res, c) => state.mode === 'DROP_POST' ? json(res, {error: 'gateway'}, 502)
+    : json(res, {command: publicCommand(c)}, 202);
   const catalog = loadCardSynthesisCatalog();
   // A card row the test does not mark keeps a plain unbound identity. identityIneligibility (card-synthesis-contract.mjs)
   // refuses a row whose itemIdentity.itemId is not its own itemId, so an unmarked row used to be offered as none.
@@ -120,6 +168,19 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE], be
   const execute = c => {
     if (c.done) return;
     c.done = true; metrics.executions[c.commandId] = (metrics.executions[c.commandId] ?? 0) + 1;
+    try {
+    if (c.action === 'service_enter') {
+      const kind = c.body.serviceKind;
+      const s = services.find(s => s.kind === kind) ?? {npcName: LEGACY_NPCS[kind]};
+      state.rev++;
+      const jobChange = kind === 'JOB_CHANGE' ? fixtureJobOptions(state.job) : undefined;
+      c.status = 'CONFIRMED'; c.resultingRevision = state.rev;
+      c.receipt = {status: 'CONFIRMED', operation: 'SERVICE_ENTER', commandId: c.commandId,
+        serviceKind: kind, npcName: s.npcName, targetMap: 'g8l_hub', x: 10, y: 13, travelMode: 'HUB_DIRECT', ready: true,
+        originMap: 'g8l_hub', entryMode: 'SAME_MAP', resultingRevision: state.rev, ...(jobChange ? {jobChange} : {})};
+      if (jobChange) state.jobEntry = {...c.receipt, ready: true};
+      return;
+    }
     if (c.action === 'service_job_change') {
       if ((state.job.skillPoint ?? 0) > 0) { c.status = 'REJECTED'; c.reasonCode = 'JOB_CHANGE_SKILL_POINTS_UNSPENT'; return; }
       const before = {...state.job};
@@ -165,6 +226,7 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE], be
     c.receipt = {status: 'CONFIRMED', operation: 'ITEM_EXCHANGE', commandId: c.commandId, npcName: c.body.npcName, targetMap: c.body.targetMap,
       inputs: c.body.inputs, resultItemId, resultAmount: 1, zenyCost: selected.fee.zeny, zenyBefore: before.zeny, zenyAfter: state.zeny,
       inventoryGenerationBefore: before.gen, inventoryGenerationAfter: state.gen, resultingRevision: state.rev};
+    } finally { publishCommand(c); }
   };
   const json = (res, body, status = 200) => { res.writeHead(status, {'content-type': 'application/json', 'cache-control': 'no-store'}); res.end(JSON.stringify(body)); };
   const read = req => new Promise(r => { let s = ''; req.on('data', d => s += d); req.on('end', () => r(s ? JSON.parse(s) : {})); });
@@ -207,9 +269,9 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE], be
     if (realPage && p === '/api/state-stream') {
       res.writeHead(200, {'content-type': 'text/event-stream', 'cache-control': 'no-cache', 'connection': 'keep-alive'});
       res.write(': fixture\n\n');
-      let sent = '', seq = 0;
+      viewers.add(res);
+      let sent = '';
       const push = () => {
-        for (const command of commands.values()) if (!command.done && command.at && Date.now() - command.at >= state.delayMs) execute(command);
         const body = JSON.stringify(stateBody());
         if (body !== sent) {
           sent = body;
@@ -218,12 +280,10 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE], be
           const frame = JSON.stringify({seq, epoch: 'fixture', cid: 9, state: stateBody(), f: {map: state.map}});
           res.write(`event: full\ndata: ${frame}\n\n`);
         }
-        // A command the page already read by GET still has to arrive on the stream: followCommand waits there.
-        while (pendingEvents.length) res.write(pendingEvents.shift());
       };
       push();
       const timer = setInterval(push, 200);
-      req.on('close', () => clearInterval(timer));
+      req.on('close', () => { clearInterval(timer); viewers.delete(res); });
       return;
     }
     if (realPage && p === '/api/state') {await beforeState();return json(res, stateBody());}
@@ -241,16 +301,7 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE], be
         const s = services.find(s => s.kind === body.serviceKind && s.open === 'ENABLED') ??
           (LEGACY_NPCS[body.serviceKind] ? {kind: body.serviceKind, npcName: LEGACY_NPCS[body.serviceKind]} : null);
         if (!s) return json(res, {error: 'SERVICE_NOT_OPEN'}, 403);
-        if (!commands.has(body.commandId)) {
-          state.rev++;
-          const jobChange = s.kind === 'JOB_CHANGE' ? fixtureJobOptions(state.job) : undefined;
-          commands.set(body.commandId, {commandId: body.commandId, charId: 9, action: 'service_enter', status: 'CONFIRMED',
-            resultingRevision: state.rev, receipt: {status: 'CONFIRMED', operation: 'SERVICE_ENTER', commandId: body.commandId,
-              serviceKind: s.kind, npcName: s.npcName, targetMap: 'g8l_hub', x: 10, y: 13, travelMode: 'HUB_DIRECT', ready: true,
-              originMap: 'g8l_hub', entryMode: 'SAME_MAP', resultingRevision: state.rev, ...(jobChange ? {jobChange} : {})}, done: true});
-          if (jobChange) state.jobEntry = {...commands.get(body.commandId).receipt, ready: true};
-        }
-        return json(res, {command: commands.get(body.commandId)}, 202);
+        return admission(res, admit(body, 'CONFIRM'));
       }
       if (realPage && (body.action === 'service_job_change' || body.action === 'service_card_synthesis')) {
         (body.action === 'service_job_change' ? metrics.jobPosts : metrics.cardPosts).push(body);
@@ -261,35 +312,23 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE], be
               if (!jobSnap().options?.some(o => o.nextJob === body.nextJob) || body.currentJob !== state.job.classId) throw Error('JOB_CHANGE_BRANCH_INVALID');
             } else validateCardSynthesisIntent(cardSnap(), body);
           } catch (error) { return json(res, {error: error.message}, 409); }
-          commands.set(body.commandId, {commandId: body.commandId, charId: 9, action: body.action, body, status: 'QUEUED', mode: 'CONFIRM', at: Date.now()});
+          admit(body, 'CONFIRM');
         }
-        const queued = commands.get(body.commandId);
-        // The page takes the POST body as the result and does not poll. Wait out the fixture delay, then confirm.
-        const wait = state.delayMs - (Date.now() - queued.at);
-        if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
-        if (!queued.done) execute(queued);
-        const row = {...queued}; delete row.body; delete row.done; delete row.mode; delete row.at;
-        return json(res, {command: row}, 202);
+        return admission(res, commands.get(body.commandId));
       }
       metrics.posts++;
       if (!commands.has(body.commandId)) {
         try { const s = services.find(s => s.npcName === body.npcName) ?? service(); validateServiceIntent(snapshot(s), handler, s, body); }
         catch (error) { return json(res, {error: error.message}, 409); }
-        commands.set(body.commandId, {commandId: body.commandId, action: body.action, body, status: 'QUEUED', mode: state.mode, at: Date.now()});
+        admit(body, state.mode === 'DROP_POST' ? 'CONFIRM' : state.mode);
       }
-      if (state.mode === 'DROP_POST') { commands.get(body.commandId).mode = 'CONFIRM'; return json(res, {error: 'gateway'}, 502); }
-      return json(res, {command: {commandId: body.commandId, status: 'QUEUED'}}, 202);
+      return admission(res, commands.get(body.commandId));
     }
     const m = p.match(/^\/api\/ro\/agents\/9\/ownership\/commands\/([0-9a-f-]{36})$/);
     if (m) {
       metrics.pollIds.push(m[1]);
       const c = commands.get(m[1]); if (!c) return json(res, {error: 'command_not_found'}, 404);
-      if (c.at && Date.now() - c.at >= state.delayMs) {
-        execute(c);
-        const row = {...c}; delete row.body; delete row.done; delete row.mode; delete row.at;
-        pendingEvents.push(`event: command\ndata: ${JSON.stringify({characterId: 9, command: row})}\n\n`);
-      }
-      const command = {...c}; delete command.body; delete command.done; delete command.mode; delete command.at; return json(res, {command});
+      return json(res, {command: publicCommand(c)});
     }
     if (realPage && p.startsWith('/api/')) return json(res, {ok: true, available: false, online: true, events: [], messages: [], items: [], rows: [], maps: [], preferences: {}, cursor: null});
     if (Object.hasOwn(userAudioSources, p)) {
@@ -326,6 +365,7 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE], be
     }
     res.writeHead(200, {'content-type': mime[path.extname(file)] ?? 'application/octet-stream'}); res.end(bytes);
   } catch { res.writeHead(404); res.end(); } });
+  server.on('close', () => { for (const timer of timers) clearTimeout(timer); timers.clear(); });
   return {server, state, metrics};
 }
 

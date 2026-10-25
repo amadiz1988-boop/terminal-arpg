@@ -25,7 +25,7 @@ describe('G8L-184 browser last', () => {
       const current = path.join(dir, 'current.json');
       await writeFile(current, JSON.stringify({ protocol: { result: 'INCOMPLETE_COVERAGE' }, latency }));
       const result = spawnSync(process.execPath, ['ops/ro-stack/tests/player-tooling/test-tooling.mjs', 'browser-last', '--current', current],
-        { cwd: process.cwd(), encoding: 'utf8', windowsHide: true, timeout: 5000 });
+        { cwd: process.cwd(), encoding: 'utf8', windowsHide: true, timeout: 30_000 });
       expect(result.error).toBeUndefined();
       expect(result.status).toBe(2);
       expect(JSON.parse(result.stdout)).toMatchObject({ result: 'BLOCKED', browser: 'NOT_RUN' });

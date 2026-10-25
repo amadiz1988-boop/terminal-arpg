@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {createRequire} from 'node:module';
-import {createFixture} from './world-tree-browser-fixture.mjs';
+import {createHash} from 'node:crypto';
+import {createFixture, loadFixtureAudioSources} from './world-tree-browser-fixture.mjs';
 import {loadCardSynthesisCatalog} from '../ops/ro-stack/persistent-agent/card-synthesis-read-model.mjs';
 const repo = path.resolve(import.meta.dirname, '..');
 const require = createRequire(import.meta.url);
@@ -20,22 +21,19 @@ const realPage = {index: read('ops/ro-stack/dashboard/index.html'), registry: re
 const catalog = loadCardSynthesisCatalog();
 const [n1, n2, n3, n4] = catalog.pools.NORMAL.cards, b1 = catalog.pools.BOSS.cards[0];
 const results = [], errors = [], consoleErrors = [];
+const audioSources = loadFixtureAudioSources();
 let browser, pass = false;
 try {
   browser = await chromium.launch({headless: true, channel: process.env.WORLD_TREE_BROWSER_CHANNEL || 'msedge'});
   for (const viewport of [{width: 1440, height: 900}, {width: 390, height: 844}]) {
-    const fixture = createFixture({realPage, services: []});
-    // The page waits on the POST itself (postServiceCommand), and the fixture confirms a command only once
-    // delayMs has elapsed. 300 exceeds that wait under load; 100 keeps the command confirmed before it.
-    fixture.state.delayMs = 100;
+    const fixture = createFixture({realPage, services: [], userAudioSources: audioSources});
+    fixture.state.delayMs = 300;
     await new Promise(resolve => fixture.server.listen(0, '127.0.0.1', resolve));
     const origin = `http://127.0.0.1:${fixture.server.address().port}`;
     const context = await browser.newContext({viewport}); const page = await context.newPage();
     const w = viewport.width;
     page.on('pageerror', e => errors.push({width: w, error: e.stack}));
-    // Missing combat sounds are 404 on purpose: a 204 is response.ok and becomes an empty blob the media element
-    // range-probes. They are recorded on the fixture, not as a page failure.
-    page.on('response', r => { if (r.status() >= 400 && !/\.(wav|mp3)(\?|$)/i.test(new URL(r.url()).pathname)) errors.push({width: w, url: r.url(), status: r.status()}); });
+    page.on('response', r => { if (r.status() >= 400) errors.push({width: w, url: r.url(), status: r.status()}); });
     page.on('console', m => { if (m.type() === 'error') consoleErrors.push({width: w, error: m.text()}); });
     const step = name => results.push({width: w, step: name, result: 'PASS'});
     const shot = name => page.screenshot({path: path.join(output, `${w}-${name}.png`), fullPage: true, animations: 'disabled'});
@@ -76,29 +74,46 @@ try {
       assert.equal(await film(), false, 'Hub entry must not play the transition');
     };
     const login = async () => {
-      await page.locator('#selectEnter').waitFor({state: 'visible'}); await page.locator('#selectEnter').click();
+      await page.locator('#selectEnter').waitFor({state: 'visible'});
+      const hydration = page.waitForResponse(r => new URL(r.url()).pathname === '/api/state');
+      await page.locator('#selectEnter').click();
+      await (await hydration).finished();
       await page.locator('#game:not(.hidden)').waitFor();
-      await page.waitForFunction(() => window.getServiceEntryIdentity?.() === 9);
+      await page.waitForFunction(() => window.getServiceEntryIdentity?.() === 9 &&
+        document.querySelector('#game')?.dataset.hydrationState === 'background-ready');
     };
     // The fixture has no Merchant/Kafra/Refine read models: this proves the portal button reaches the
     // shared service-entry command and panel, then resets the page. Their surfaces have their own suites.
     const sharedEntry = async (id, kind) => {
       const before = fixture.metrics.entryPosts.length;
-      await worldTree(); await page.locator(`.world-tree-portal [data-tab="${id}"]`).click();
+      await worldTree();
+      const readback = page.waitForResponse(r => new URL(r.url()).pathname === `/api/${id}`);
+      await page.locator(`.world-tree-portal [data-tab="${id}"]`).click();
       await page.locator(`#${id}.active .service-entry-host`).waitFor();
+      await (await readback).finished();
+      await page.waitForFunction(id => ['READY', 'ERROR'].includes(document.querySelector(`#${id}`)?.dataset.serviceState), id);
       for (let i = 0; i < 50 && fixture.metrics.entryPosts.length === before; i++) await page.waitForTimeout(100);
       assert.equal(fixture.metrics.entryPosts.length, before + 1, kind + ' one entry command');
       assert.equal(fixture.metrics.entryPosts.at(-1).serviceKind, kind);
       assert.equal(await page.locator('#game .tabs > button[data-tab="quests"]').getAttribute('aria-selected'), 'true');
       assert.equal(await film(), false); await noOverflow(kind);
-      // Reloading while the entry read is still open aborts it, and the page records that as a console error
-      // (app.js refreshOnce: "state apply failed"). Wait until that read has landed.
-      await page.waitForFunction(() => document.querySelector('#game')?.dataset.hydrationState === 'background-ready');
+      // This invocation's service response and session completion above, not the login's old background flag,
+      // form the barrier before leaving the page. The fixture intentionally has no shared-service read models.
       await page.evaluate(() => sessionStorage.clear()); await page.reload(); await login();
     };
     try {
       await page.goto(origin);
       await login();
+      for (const [url, expected] of Object.entries(audioSources)) {
+        const digest = await page.evaluate(async url => {
+          const response = await fetch(url);
+          if (!response.ok) throw Error(`Required audio HTTP ${response.status}: ${url}`);
+          const hash = await crypto.subtle.digest('SHA-256', await response.arrayBuffer());
+          return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('');
+        }, url);
+        assert.equal(digest, createHash('sha256').update(expected).digest('hex'), url);
+        assert.ok(!fixture.metrics.missingAssets.includes(url), url);
+      }
       // The navigation list is the page itself (ops/ro-stack/dashboard/index.html nav.tabs).
       // Reading it here keeps the assertion exact when a destination is added, instead of a copied list going stale.
       const navHtml = realPage.index.slice(realPage.index.indexOf('<nav class="tabs">'), realPage.index.indexOf('</nav>'));
@@ -119,7 +134,7 @@ try {
         await page.keyboard.press('Escape');
         assert.equal(await page.locator('.nav-more-button').getAttribute('aria-expanded'), 'false');
       }
-      step('top navigation is exactly nine destinations; mobile bar is 掛機/世界樹/道具/裝備/更多');
+      step('top navigation exactly matches the page source; mobile bar is 掛機/世界樹/道具/裝備/更多');
       for (const id of ['inventory', 'character']) {
         const tab = page.locator(`#game .tabs > button[data-tab="${id}"]`);
         if (!await tab.isVisible()) await page.locator('.nav-more-button').click();
@@ -154,8 +169,6 @@ try {
       step('Hub job change opens without animation; shows only the Base Lv gap');
 
       fixture.state.job = {classId: 6, baseLevel: 40, jobLevel: 40};
-      // Leaving the service tab empties its panel, but enter() ignores a second click while it still counts as open.
-      await page.locator('#job_change').evaluate(e => { e.dataset.serviceState = 'CLOSED'; });
       await open('job_change', '.job-change-choice');
       assert.deepEqual(await page.locator('.job-change-choice').allTextContents(), ['刺客', '流氓']);
       assert.match(await page.locator('.job-change-stats').innerText(), /盜賊[\s\S]*40[\s\S]*40/);
@@ -199,8 +212,7 @@ try {
       await dialog.locator('button.primary').dblclick();
       // The reel art is a private asset not in the working tree, so the reveal falls back to its confirmed-result list.
       const revealed = page.locator('.csr-stage');
-      // The reel keeps animating, so the button never settles for a pointer click; its own listener is what opens the list.
-      await revealed.locator('button', {hasText: '查看已確認卡片'}).dispatchEvent('click');
+      await revealed.locator('button', {hasText: '查看已確認卡片'}).click();
       await revealed.locator('.csr-show-count', {hasText: '1 / 4'}).waitFor();
       assert.equal(fixture.metrics.cardPosts.length, 1); assert.equal(fixture.metrics.cardPosts[0].batchCount, 4);
       assert.equal(fixture.metrics.cardPosts[0].inputs.reduce((n, l) => n + l.quantity, 0), 20);

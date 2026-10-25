@@ -54,9 +54,10 @@ try {
   browser=await chromium.launch({headless:true,channel:process.env.WORLD_TREE_BROWSER_CHANNEL || 'msedge'});
   for(const viewport of [{width:1440,height:900},{width:390,height:844}]) {
     const fixture=createFixture({realPage,services:[],userAudioSources:{...userAudioSources,...privateAudio}});
-    fixture.state.map='prt_fild08';fixture.state.delayMs=100;
+    fixture.state.map='prt_fild08';fixture.state.delayMs=300;
     const context=await browser.newContext({viewport});const page=await context.newPage();
     page.on('pageerror',e=>errors.push(e.stack));
+    page.on('response',r=>{if(r.status()>=400)errors.push({url:r.url(),status:r.status()});});
     const requested=[];
     page.on('request',r=>{if(/g108-.*mp3|12-streamside/.test(r.url()))requested.push(new URL(r.url()).pathname);});
     await page.addInitScript(()=>{
@@ -95,11 +96,24 @@ try {
       const decoded=await page.evaluate(async urls=>{
         const audio=new AudioContext();try {
           const rows=[];
-          for(const url of urls){const bytes=await(await fetch(url)).arrayBuffer();const b=await audio.decodeAudioData(bytes);rows.push({url,duration:b.duration,channels:b.numberOfChannels,sampleRate:b.sampleRate});}
+          for(const url of urls){
+            const response=await fetch(url);
+            if(!response.ok)throw Error(`Required audio HTTP ${response.status}: ${url}`);
+            const bytes=await response.arrayBuffer();
+            const hash=await crypto.subtle.digest('SHA-256',bytes);
+            const sha256=Array.from(new Uint8Array(hash),byte=>byte.toString(16).padStart(2,'0')).join('');
+            const b=await audio.decodeAudioData(bytes);
+            rows.push({url,sha256,duration:b.duration,channels:b.numberOfChannels,sampleRate:b.sampleRate});
+          }
           return rows;
         } finally {await audio.close();}
-      },[...assets.map(a=>a.url),'/ro/client/sfx/official/level_up.wav']);
-      for(const row of decoded)assert.ok(row.duration>0 && row.channels>0);
+      },[...assets.map(a=>a.url),'/ro/client/sfx/official/level_up.wav','/ro/client/bgm/12-streamside.mp3','/ro/client/bgm/08-prontera.mp3']);
+      for(const row of decoded){
+        assert.ok(row.duration>0 && row.channels>0);
+        const expected=assets.find(asset=>asset.url===row.url)?.sha256 ?? createHash('sha256').update(privateAudio[row.url]).digest('hex');
+        assert.equal(row.sha256,expected,row.url);
+        assert.ok(!fixture.metrics.missingAssets.includes(row.url),row.url);
+      }
       results.push({width:viewport.width,name:'Exact two MP3 and original levelUp WAV decode',result:'PASS',decoded});
       for(const expected of playlist('prt_fild08').slice(1).concat(playlist('prt_fild08')[0])) {
         await page.locator('#bgm').evaluate(a=>a.dispatchEvent(new Event('ended')));
@@ -144,7 +158,7 @@ try {
       const pageNav = [...navHtml.matchAll(/<button[^>]*data-tab="([^"]+)"/g)].map((match) => match[1]);
       assert.equal(await page.locator('#game > nav.tabs > button[data-tab]').count(), pageNav.length);
       await overflow();await page.screenshot({path:path.join(output,`${viewport.width}-job-audio.png`)});
-      step('Other-map original mapping, nine-destination navigation and no horizontal overflow');
+      step('Other-map original mapping, source-defined navigation and no horizontal overflow');
     } finally {await context.close();await new Promise(resolve=>fixture.server.close(resolve));}
   }
   assert.deepEqual(errors,[]);
