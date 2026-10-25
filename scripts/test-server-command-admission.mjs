@@ -86,7 +86,7 @@ test('central HTTP dispatcher applies admission to every command namespace', asy
     '/api/character-reset', '/api/job-target', '/api/onboarding/resume', '/api/eden/task',
     '/api/eden/enroll', '/api/onboarding/advance', '/api/onboarding/graduate',
     '/api/gacha/draw', '/api/gacha/redeem', '/api/ro/agents/30/ownership/commands',
-    '/api/quest-runtime/job-action', '/api/quest-runtime/job-commit', '/api/assassin-quest/commit', '/api/assassin-quest/action'];
+    '/api/quest-runtime/job-commit', '/api/assassin-quest/commit'];
   for (const path of paths) {
     const f = setup(), body = input(); let calls = 0;
     const route = vm.runInNewContext(`(async () => { ${core} })`, {

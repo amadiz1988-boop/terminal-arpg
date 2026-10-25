@@ -34,7 +34,7 @@ subscription. Unknown lines are ignored by the hub. Subscribing to a non-residen
 
 ## Hub → client
 
-Plain JSON lines carry full/delta/gone events (DESIGN TCP contract). `TAKEN <cid> <token>` is the takeover notice, `REJECT <cid> <token>` reports admission capacity and `PONG` answers PING. The old PA_EVT_V1 prefix is accepted for compatibility only. REJECT makes the relay forget the character and tell the browser once (`reject` frame with `retryMs` 5000..10000, jittered); the relay does not retry, the broker ends that stream and the page reconnects through its gated backoff (retryMs is the floor). It never establishes RESUME.
+Plain JSON lines carry full/delta/gone events (DESIGN TCP contract). `TAKEN <cid> <token>` is the takeover notice, `REJECT <cid> <token>` reports admission capacity and `PONG` answers PING. The retired PA_EVT_V1 prefix is not accepted; Native emits raw JSON. REJECT makes the relay forget the character and tell the browser once (`reject` frame with `retryMs` 5000..10000, jittered); the relay does not retry, the broker ends that stream and the page reconnects through its gated backoff (retryMs is the floor). It never establishes RESUME.
 
 ```
 {"v":1,"t":"delta","cid":150119,"aid":2000102,"epoch":"8f3c","seq":1201,"ts":1792068036976,"u":"imm","r":"SUPPLY_MODE_ENTER","f":{"phase":"SUPPLY","cycles":{"supply":8}}}

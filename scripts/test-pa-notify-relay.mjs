@@ -170,7 +170,7 @@ test('transport opens nothing until the first subscription (idle cost zero)', ()
   assert.equal(sockets.length, 1);
 });
 
-test('transport re-SUBs everything on connect, parses PA_EVT_V1 lines, ignores noise', () => {
+test('transport re-SUBs everything on connect, parses JSON lines, ignores noise', () => {
   const { transport, sockets } = transportHarness();
   const seen = [];
   transport.onEvent((event) => seen.push(event));
@@ -181,15 +181,37 @@ test('transport re-SUBs everything on connect, parses PA_EVT_V1 lines, ignores n
   assert.deepEqual(sockets[0].written, ['SUB 7\n', 'SUB 8\n']);
   transport.subscribe(9);
   assert.equal(sockets[0].written.at(-1), 'SUB 9\n');
-  const line = `PA_EVT_V1 ${JSON.stringify(delta(1, { zeny: 1 }))}\n`;
+  const line = `${JSON.stringify(delta(1, { zeny: 1 }))}\n`;
   sockets[0].emit('data', line.slice(0, 20));
-  sockets[0].emit('data', line.slice(20) + 'garbage\nPA_EVT_V1 {bad\n' + line);
+  sockets[0].emit('data', line.slice(20) + 'garbage\n{bad\n' + line);
   assert.equal(seen.length, 2);
   assert.equal(transport.metrics.badLines, 2);
   transport.requestSnapshot(7);
   assert.equal(sockets[0].written.at(-1), 'SNAP 7\n');
   transport.unsubscribe(9);
   assert.equal(sockets[0].written.at(-1), 'UNSUB 9\n');
+});
+
+test('transport rejects the retired wire prefix without consuming the next JSON frame', () => {
+  const { transport, sockets } = transportHarness();
+  const seen = [], event = delta(1, { zeny: 1 });
+  transport.onEvent(value => seen.push(value));
+  transport.start(); transport.subscribe(7); sockets[0].emit('connect');
+  sockets[0].emit('data', `PA_EVT_V1 ${JSON.stringify(event)}\n${JSON.stringify(event)}\n`);
+  assert.deepEqual(seen, [event]);
+  assert.equal(transport.metrics.badLines, 1);
+  transport.stop();
+});
+
+test('retired auxiliary reset does not emit or change the current state mirror', () => {
+  const { relay, transport, events } = relayHarness();
+  relay.subscribe(7);
+  transport.emit(full(10));
+  const before = relay.mirror(7);
+  transport.emit({ v: 1, t: 'reset', cid: 7, epoch: 'e1', info: { stat: { remainingSeconds: 80 } } });
+  assert.deepEqual(events.map(event => event.type), ['full']);
+  assert.deepEqual(relay.mirror(7), before);
+  assert.equal(relay.metrics.dropped, 1);
 });
 
 test('transport reconnects with exponential jittered backoff and re-SUBs', () => {
