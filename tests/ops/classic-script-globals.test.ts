@@ -9,7 +9,7 @@ const config = fs.readFileSync(path.join(root, '.oxlintrc.json'), 'utf8');
 const entries = loadRegistry();
 const dashboard = 'ops/ro-stack/dashboard/';
 
-// The 38 consumer/name modes in main 08a20418d, audited in PR370 REVIEW.md F1.
+// Main 08a20418d's 38 pairs, with read-only consumers tightened by the F1 audit.
 const consumers = [
   {
     file: 'app.js',
@@ -21,8 +21,8 @@ const consumers = [
   },
   {
     file: 'chat-channels.js',
-    readonly: ['$', 'authenticated', 'currentCharacterName', 'show'],
-    writable: ['currentChatChannel', 'currentChatSendChannel', 'visibleChatChannels', 'chatReady',
+    readonly: ['$', 'authenticated', 'currentCharacterName', 'show', 'visibleChatChannels'],
+    writable: ['currentChatChannel', 'currentChatSendChannel', 'chatReady',
       'chatTransportReady', 'chatCapabilities'],
   },
   {

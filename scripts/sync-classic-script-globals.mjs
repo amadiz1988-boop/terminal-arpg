@@ -74,14 +74,10 @@ export function renderBlock(entries) {
 }
 
 export function spliceConfig(configText, entries) {
-  const block = renderBlock(entries);
+  const eol = configText.includes('\r\n') ? '\r\n' : '\n';
+  const block = renderBlock(entries).replaceAll('\n', eol);
   if (!configText.includes(BEGIN)) {
-    const marker = '\n  "overrides": [\n';
-    const at = configText.indexOf(marker);
-    if (at < 0) throw new Error('.oxlintrc.json has no overrides array');
-    const insertAt = at + marker.length;
-    const rest = configText.slice(insertAt).replace(/^,\n/, '');
-    return `${configText.slice(0, insertAt)}${block}\n${rest}`;
+    throw new Error('classic-script globals markers are missing; refusing to rewrite .oxlintrc.json');
   }
   const start = configText.indexOf(BEGIN);
   const end = configText.indexOf(END);
@@ -95,7 +91,7 @@ function main() {
   const current = fs.readFileSync(oxlintPath, 'utf8');
   const next = spliceConfig(current, entries);
   if (current === next) {
-    console.log(`classic-script globals ok (${entries.length} names)`);
+    console.log(`classic-script globals ok (${new Set(entries.map((entry) => entry.name)).size} names)`);
     return;
   }
   if (!write) {
@@ -104,7 +100,7 @@ function main() {
     process.exit(1);
   }
   fs.writeFileSync(oxlintPath, next);
-  console.log(`wrote classic-script globals (${entries.length} names)`);
+  console.log(`wrote classic-script globals (${new Set(entries.map((entry) => entry.name)).size} names)`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

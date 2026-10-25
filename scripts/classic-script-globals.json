@@ -118,7 +118,7 @@
     {
       "name": "visibleChatChannels",
       "files": ["ops/ro-stack/dashboard/chat-channels.js"],
-      "mode": "writable",
+      "mode": "readonly",
       "definedIn": "ops/ro-stack/dashboard/app.js"
     },
     {
@@ -129,14 +129,26 @@
     },
     {
       "name": "chatTransportReady",
-      "files": ["ops/ro-stack/dashboard/chat-channels.js", "ops/ro-stack/dashboard/chat-emotes.mjs"],
+      "files": ["ops/ro-stack/dashboard/chat-channels.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "chatTransportReady",
+      "files": ["ops/ro-stack/dashboard/chat-emotes.mjs"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "chatCapabilities",
+      "files": ["ops/ro-stack/dashboard/chat-channels.js"],
       "mode": "writable",
       "definedIn": "ops/ro-stack/dashboard/app.js"
     },
     {
       "name": "chatCapabilities",
-      "files": ["ops/ro-stack/dashboard/chat-channels.js", "ops/ro-stack/dashboard/chat-emotes.mjs"],
-      "mode": "writable",
+      "files": ["ops/ro-stack/dashboard/chat-emotes.mjs"],
+      "mode": "readonly",
       "definedIn": "ops/ro-stack/dashboard/app.js"
     },
     {

@@ -92,7 +92,7 @@
         "currentChatChannel": "writable",
         "currentChatSendChannel": "writable",
         "show": "readonly",
-        "visibleChatChannels": "writable"
+        "visibleChatChannels": "readonly"
       }
     },
     {
@@ -103,10 +103,10 @@
         "$": "readonly",
         "api": "readonly",
         "appCommandScope": "readonly",
-        "chatCapabilities": "writable",
+        "chatCapabilities": "readonly",
         "chatErrorText": "readonly",
         "chatPrerequisitesMet": "readonly",
-        "chatTransportReady": "writable",
+        "chatTransportReady": "readonly",
         "currentCharacterName": "readonly",
         "lastState": "readonly",
         "pendingChatRows": "readonly",
