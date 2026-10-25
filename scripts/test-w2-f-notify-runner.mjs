@@ -209,3 +209,63 @@ test('npm option names and inherited or unknown names fail closed at top-level a
       ['scripts/test-mark.mjs', 'scripts/test-main.mjs', 'scripts/test-post.mjs']);
   });
 });
+
+test('notify platform declarations retain mandatory Windows execution and report Linux incompatibility separately', async () => {
+  const {compilePlan: compile, notifyActions: actions} = await import('./lib/notify-plan.mjs');
+  const served = 'scripts/test-dashboard-served-channels.mjs';
+  const guard = 'scripts/test-check-no-handler-native-wait.mjs';
+  const lane = {runner: 'test', node: ['--test-concurrency=1'], files: [{file: served, platforms: ['win32']}, guard]};
+  const logs = [];
+  const original = console.log;
+  console.log = line => logs.push(line);
+  try {
+    for (const platform of ['win32', 'linux', 'darwin']) {
+      logs.length = 0;
+      const commands = compile([lane], {}, platform);
+      const inventory = actions([lane], {}, platform);
+      assert.deepEqual(commands, [['node', '--test', '--test-concurrency=1', ...(platform === 'win32' ? [served, guard] : [guard])]], platform);
+      assert.deepEqual(inventory.flatMap(action => action.files), [served, guard], 'disposition retains the declared file');
+      assert.deepEqual(inventory.flatMap(action => action.platformIncompatible ?? []), platform === 'win32' ? [] : [served]);
+      assert.deepEqual(logs, platform === 'win32' ? ['platform-incompatible-count: 0'] : [`platform-incompatible: ${served}`, 'platform-incompatible-count: 1']);
+      assert.doesNotMatch(logs.join('\n'), /\b(?:pass|skip|ok)\b/i, 'incompatible files are neither pass nor skip');
+    }
+    logs.length = 0;
+    assert.deepEqual(compile([{...lane, files: [lane.files[0]]}], {}, 'linux'), [], 'never emit bare --test and discover unrelated tests');
+    assert.deepEqual(logs, [`platform-incompatible: ${served}`, 'platform-incompatible-count: 1']);
+    for (const platform of ['win32', 'linux']) {
+      logs.length = 0;
+      const plain = {...lane, files: [served, guard]};
+      assert.deepEqual(compile([plain], {}, platform), [['node', '--test', '--test-concurrency=1', served, guard]], 'missing declaration retains existing behavior');
+      assert.deepEqual(logs, []);
+      for (const platforms of [['unknown-os'], ['win32', 'unknown-os'], [], ['win32', 'win32'], 'win32', null]) {
+        const invalid = [{...lane, files: [{file: served, platforms}, guard]}];
+        assert.throws(() => compile(invalid, {}, platform), /platform/, JSON.stringify(platforms));
+        assert.throws(() => actions(invalid, {}, platform), /platform/, 'inventory must also fail closed');
+      }
+      assert.throws(() => compile([{...lane, files: [{file: served, platforms: ['win32'], ignored: true}]}], {}, platform), /file fields/);
+      assert.throws(() => compile([lane, script(served)], {}, platform), /duplicate execution/, 'incompatible files still participate in duplicate validation');
+      assert.throws(() => compile([{...lane, files: [{file: 'scripts/check-flow-registry.mjs', platforms: ['win32']}]}], {}, platform), /test files/, 'incompatible files still validate runner semantics');
+    }
+  } finally {console.log = original;}
+});
+
+test('real served platform declaration keeps all six serial guards and reports exactly one incompatible file', async () => {
+  const {compilePlan: compile, notifyActions: actions} = await import('./lib/notify-plan.mjs');
+  const served = 'scripts/test-dashboard-served-channels.mjs';
+  const logs = [];
+  const original = console.log;
+  console.log = line => logs.push(line);
+  try {
+    const registry = JSON.parse(readFileSync(new URL('../package.json', import.meta.url))).scripts;
+    const windows = compile(plan, registry, 'win32');
+    assert.equal(windows.flat().filter(arg => arg === served).length, 1);
+    logs.length = 0;
+    const linux = compile(plan, registry, 'linux');
+    assert.equal(linux.flat().filter(arg => arg === served).length, 0);
+    assert.deepEqual(logs, [`platform-incompatible: ${served}`, 'platform-incompatible-count: 1']);
+    assert.deepEqual(linux, windows.map(command => command.filter(arg => arg !== served)), 'only served is platform-specific; all arguments, guards and order remain');
+    const inventory = actions(plan, registry, 'linux');
+    assert.deepEqual(inventory.flatMap(action => action.platformIncompatible ?? []), [served]);
+    assert.equal(inventory.flatMap(action => action.files).filter(file => file === served).length, 1);
+  } finally {console.log = original;}
+});
