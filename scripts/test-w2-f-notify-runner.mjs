@@ -232,6 +232,11 @@ test('notify platform declarations retain mandatory Windows execution and report
     logs.length = 0;
     assert.deepEqual(compile([{...lane, files: [lane.files[0]]}], {}, 'linux'), [], 'never emit bare --test and discover unrelated tests');
     assert.deepEqual(logs, [`platform-incompatible: ${served}`, 'platform-incompatible-count: 1']);
+    const serial = {runner: 'serial-script', node: [], entry: 'scripts/run-orphan-mutations.mjs', files: [lane.files[0]]};
+    assert.deepEqual(compile([serial], {}, 'linux'), [], 'serial executor must not start with no compatible files');
+    assert.equal(actions([serial], {}, 'linux')[0].command, null);
+    assert.deepEqual(actions([serial], {}, 'linux')[0].platformIncompatible, [served]);
+    assert.deepEqual(compile([serial], {}, 'win32'), [['node', 'scripts/run-orphan-mutations.mjs', served]]);
     for (const platform of ['win32', 'linux']) {
       logs.length = 0;
       const plain = {...lane, files: [served, guard]};

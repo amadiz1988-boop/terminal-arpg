@@ -24,6 +24,16 @@ function npmName(name, registry) {
 }
 
 const isFile = file => typeof file === 'string' && /^scripts\/[\w./-]+\.mjs$/.test(file) && !file.includes('..');
+const platforms = new Set(['aix', 'android', 'darwin', 'freebsd', 'linux', 'netbsd', 'openbsd', 'sunos', 'win32']);
+function fileSpec(value) {
+  if (typeof value === 'string') return {file: value};
+  assert.ok(value && !Array.isArray(value) && typeof value === 'object', 'explicit test files required');
+  assert.deepEqual(Object.keys(value).sort(), ['file', 'platforms'], 'unknown or missing file fields');
+  assert.ok(Array.isArray(value.platforms) && value.platforms.length && value.platforms.every(platform => platforms.has(platform)), 'unknown or empty file platforms');
+  assert.equal(new Set(value.platforms).size, value.platforms.length, 'duplicate file platforms');
+  return value;
+}
+const stageFiles = stage => (stage.runner === 'script' ? [stage.entry] : stage.files).map(fileSpec);
 function strings(values) {
   assert.ok(Array.isArray(values) && values.every(value => typeof value === 'string'), 'expected string array');
 }
@@ -36,8 +46,8 @@ function nodeOptions(options, test, bounded) {
     assert.ok(test || !option.startsWith('--test-concurrency'), 'test concurrency requires test runner');
   }
 }
-export function compileStage(stage, registry) {return compile(stage, true, registry);}
-function compile(stage, bounded, registry) {
+export function compileStage(stage, registry, platform = process.platform) {return compile(stage, true, registry, platform);}
+function compile(stage, bounded, registry, platform = process.platform) {
   assert.ok(stage && !Array.isArray(stage) && typeof stage === 'object', 'typed notify stage required');
   const keys = {
     script: ['runner', 'node', 'entry', 'args'], test: ['runner', 'node', 'files'],
@@ -51,16 +61,19 @@ function compile(stage, bounded, registry) {
   }
   nodeOptions(stage.node, stage.runner === 'test', bounded);
   if (stage.runner === 'test' || stage.runner === 'serial-script') {
-    assert.ok(Array.isArray(stage.files) && stage.files.length && stage.files.every(isFile), 'explicit test files required');
-    const files = stage.files.map(normalizeNotifyFile);
+    assert.ok(Array.isArray(stage.files) && stage.files.length, 'explicit test files required');
+    const specs = stage.files.map(fileSpec);
+    assert.ok(specs.every(spec => isFile(spec.file)), 'explicit test files required');
+    const files = specs.map(spec => normalizeNotifyFile(spec.file));
+    const compatible = files.filter((_file, index) => !specs[index].platforms || specs[index].platforms.includes(platform));
     if (stage.runner === 'test') {
       assert.ok(files.every(file => file.startsWith('scripts/test-')), 'test runner requires test files');
       const boundary = stage.node.findIndex(option => option.startsWith('--test-'));
       const split = boundary < 0 ? stage.node.length : boundary;
-      return ['node', ...stage.node.slice(0, split), '--test', ...stage.node.slice(split), ...files];
+      return compatible.length ? ['node', ...stage.node.slice(0, split), '--test', ...stage.node.slice(split), ...compatible] : null;
     }
     assert.equal(stage.entry, 'scripts/run-orphan-mutations.mjs', 'unknown serial script executor');
-    return ['node', ...stage.node, stage.entry, ...files];
+    return compatible.length ? ['node', ...stage.node, stage.entry, ...compatible] : null;
   }
   assert.ok(isFile(stage.entry), 'script entry required');
   const entry = normalizeNotifyFile(stage.entry);
@@ -105,18 +118,26 @@ function npmActions(name, registry, stack) {
     });
   });
 }
-export function notifyActions(selected, registry) {
+export function notifyActions(selected, registry, platform = process.platform) {
   assert.ok(Array.isArray(selected) && selected.length, 'notify plan must not be empty');
   const actions = selected.flatMap(stage => {
-    const command = compileStage(stage, registry);
+    const command = compileStage(stage, registry, platform);
     if (stage.runner === 'npm') return npmActions(stage.script, registry, []);
-    return [{command, files: (stage.runner === 'script' ? [stage.entry] : stage.files).map(normalizeNotifyFile)}];
+    const specs = stageFiles(stage);
+    const files = specs.map(spec => normalizeNotifyFile(spec.file));
+    const platformIncompatible = files.filter((_file, index) => specs[index].platforms && !specs[index].platforms.includes(platform));
+    // Keep all declarations for duplicate/disposition checks, separate from executable commands.
+    return [{command, files, ...(platformIncompatible.length ? {platformIncompatible} : {})}];
   });
   const files = actions.flatMap(action => action.files);
   assert.equal(files.length, new Set(files.map(fileKey)).size, 'duplicate execution in notify plan');
   return actions;
 }
-export function compilePlan(selected, registry) {
-  notifyActions(selected, registry);
-  return selected.map(stage => compileStage(stage, registry));
+export function compilePlan(selected, registry, platform = process.platform) {
+  const actions = notifyActions(selected, registry, platform);
+  const incompatible = actions.flatMap(action => action.platformIncompatible ?? []);
+  for (const file of incompatible) console.log(`platform-incompatible: ${file}`);
+  if (selected.some(stage => stage.runner !== 'npm' && stageFiles(stage).some(spec => spec.platforms)))
+    console.log(`platform-incompatible-count: ${incompatible.length}`);
+  return selected.map(stage => compileStage(stage, registry, platform)).filter(command => command !== null);
 }

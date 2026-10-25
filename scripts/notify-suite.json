@@ -257,7 +257,7 @@
       "--test-concurrency=1"
     ],
     "files": [
-      "scripts/test-dashboard-served-channels.mjs",
+      {"file":"scripts/test-dashboard-served-channels.mjs","platforms":["win32"]},
       "scripts/test-check-no-handler-native-wait.mjs",
       "scripts/test-check-no-handler-native-wait-dated.mjs",
       "scripts/test-handler-native-wait-review.mjs",
