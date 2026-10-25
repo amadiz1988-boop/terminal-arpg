@@ -246,7 +246,8 @@
     "scripts/test-local-admin-player-session.mjs",
     "scripts/test-admin-game-cli.mjs",
     "scripts/test-admin-game-cli-mutations.mjs",
-    "scripts/test-g211-cli-shutdown.mjs"
+    "scripts/test-g211-cli-shutdown.mjs",
+    "scripts/test-service-entry-snapshot-race.mjs"
   ],
   [
     "node",
