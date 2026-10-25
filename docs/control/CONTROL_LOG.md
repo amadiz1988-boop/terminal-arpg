@@ -1,3 +1,12 @@
+## 2026-10-25 11:25:43 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #368 @ 73c3de1a216e49f26de610d2f5fbff9b21608d1d
+
+P-RETIRE 第 2 批：任務路由退休、QUEST_PAGE 保存讀值
+
+CI GREEN, batch baseline b0950a7d192d4591b021d43c4dcdfcac7793bf3b, heads 73c3de1a216e49f26de610d2f5fbff9b21608d1d, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-7251a17993cf4d16a8e0b0cfe7fb4c61, 1308s
+
+Tests approval: 中控 10/25：P-RETIRE 第 2 批退休任務路由，改動 11 個測試檔為刪除已退休入口的測試與登記；sol 窄複審 g211-pr368-review r2 PASS 0/0/0，核未放寬、6 skip/2 TODO 不算 PASS、quest 變異 9/9 kill
+SkipCi: False
+
 ## 2026-10-25 11:18:09 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #120 MERGED -> b3bb2e36a07de8f592fe19b504a4b688d97312ed
 
 head 13d4749249bde9a130ba2e3369074bf74950b6e0, --match-head-commit
