@@ -330,6 +330,68 @@ test('UI CHECKING: 重試沿用 ready key 單次重開，返回恢復原頁而�
   }
 });
 
+// Reviewer ui-consumer-probe: load the real auction registration, not a stub mount.
+// A child gives each navigation a fresh browser-module lifetime (no shared UI singletons).
+function consumerCase(name, run) {
+  test(`UI consumer ${name}`, {timeout: 20000}, async () => {
+    if (process.env.SVC_RACE_UI === name) return run();
+    const env = {...process.env, SVC_RACE_UI: name}; delete env.NODE_TEST_CONTEXT;
+    const child = spawnSync(process.execPath, ['--max-old-space-size=512', '--test', '--test-timeout=15000',
+      `--test-name-pattern=^UI consumer ${name}$`, fileURLToPath(import.meta.url)],
+    {cwd: root, env, encoding: 'utf8', timeout: 18000, maxBuffer: 2 * 1024 * 1024, windowsHide: true});
+    assert.equal(child.error, undefined); assert.equal(child.signal, null);
+    assert.equal(child.status, 0, (child.stdout ?? '') + (child.stderr ?? ''));
+    console.log(child.stdout);
+  });
+}
+function consumerFixture(kind = 'AUCTION') {
+  const document = new EntryElement('document'), window = new EventTarget(), storage = store(), requests = [], navigations = [];
+  document.body = document; document.hidden = true;
+  document.createElement = tag => new EntryElement(tag); document.createComment = () => new EntryElement('comment');
+  const tabName = kind.toLowerCase(), panels = {}, tabs = {};
+  for (const name of ['hunt', 'quests', tabName]) {
+    const panel = new EntryElement('section'), tab = new EntryElement('button');
+    panel.id = name; panel.className = 'panel'; tab.dataset.tab = name;
+    document.append(tab, panel); panels[name] = panel; tabs[name] = tab;
+    tab.addEventListener('click', () => {
+      if (window.ServiceEntryContext.navigate(name) === false) return;
+      for (const p of Object.values(panels)) p.classList.remove('active');
+      panel.classList.add('active');
+    });
+  }
+  window.getServiceEntryIdentity = () => 7;
+  const bus = stateDelta.StateDelta.createCommandBus(); bus.observe(7, 'full', liveHere);
+  let latest;
+  Object.assign(globalThis, {document, window, sessionStorage: storage, localStorage: store(), StateDelta: {commands: bus},
+    location: {assign: url => navigations.push(url)}, fetch: async (path, options) => {
+      const body = options?.body ? JSON.parse(options.body) : null;
+      requests.push({path, method: options?.method ?? 'GET', body});
+      let data;
+      if (path.endsWith('/ownership')) data = {ownership: {charId: 7, owner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT',
+        agentEnabled: true, revision: 20, accountId: 3}};
+      else if (options?.method === 'POST') {
+        latest = commandOf(kind); latest.commandId = body.commandId; latest.receipt.commandId = body.commandId;
+        bus.deliver({command: latest}); data = {command: {...latest, status: 'QUEUED', receipt: null}};
+      } else if (path.includes('/commands/')) data = {command: latest};
+      else if (path === `/api/${tabName}`) data = {...snapshotOf(kind), consistent: true};
+      else throw Error(`unexpected consumer request ${path}`);
+      return new Response(JSON.stringify(data), {status: 200, headers: {'Content-Type': 'application/json'}});
+    }});
+  return {document, window, storage, requests, navigations, bus, panel: panels[tabName], tab: tabs[tabName],
+    posts: () => requests.filter(r => r.method === 'POST'),
+    settle: async () => { await uiTurn(); await uiTurn(); }, close: () => window.dispatchEvent(new Event('pagehide'))};
+}
+consumerCase('AUCTION healthy navigation', async () => {
+  const f = consumerFixture();
+  try {
+    await import('../ops/ro-stack/dashboard/auction-shell.mjs');
+    f.tab.click(); await f.settle();
+    assert.deepEqual(f.navigations, ['/poc/auction-v1/live.html?tab=market'], 'healthy CONFIRMED auction must navigate once');
+    assert.equal(f.posts().length, 1);
+    assert.equal(f.requests.filter(r => r.path === '/api/auction').length, 0, 'entry metadata already arrived in the receipt');
+  } finally { f.close(); }
+});
+
 // Rerun unchanged public-behavior assertions under each in-memory mutation.
 // Loader errors, crashes and timeouts do not count as a kill (same rule as test-g211-w2b-mutations).
 for (const name of Object.keys(mutations)) {
