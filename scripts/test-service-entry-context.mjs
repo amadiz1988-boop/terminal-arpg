@@ -214,17 +214,28 @@ test('G8L-227 F2: a successful authoritative entry clears only its failure budge
 });
 
 test('G8L-227 F2: READY receipts with a failing service mount still stop at three attempts',async()=>{
-  const f=setup();f.register('MERCHANT',{mount:()=>{throw Error('MOUNT_FAILED');}});
+  const requests=[];let mounts=0,ready;
+  const f=setup({requestOverride:path=>{requests.push(path);}});
+  f.register('MERCHANT',{mount:()=>{mounts++;throw Error('MOUNT_FAILED');}});
   f.tabs.merchant.click();
   for(let i=0;i<3;i++){
     await tick();f.document.querySelector('video').dispatchEvent(new Event('ended'));await tick();
     assert.equal(f.panels.merchant.dataset.serviceError,'MOUNT_FAILED');
+    assert.equal(mounts,i+1);assert.equal(f.posts.length,1);
+    if(i===0)ready=f.storage.getItem('service-entry-ready-7');
+    assert.ok(ready);assert.equal(f.storage.getItem('service-entry-ready-7'),ready);
+    assert.equal(JSON.parse(ready).commandId,f.posts[0].commandId);
+    assert.deepEqual(requests.filter(path=>path.includes('/commands/')),Array(i).fill(`/api/ro/agents/7/ownership/commands/${f.posts[0].commandId}`));
+    assert.equal(requests.filter(path=>path==='/api/merchant?view=state').length,i);
     assert.equal(f.document.querySelector('.service-entry-retry').hidden,i===2);
     if(i<2)f.document.querySelector('.service-entry-retry').click();
   }
-  assert.equal(f.posts.length,3);assert.equal(f.document.querySelector('.service-entry-retry').hidden,true);
+  assert.equal(f.posts.length,1);assert.equal(f.document.querySelector('.service-entry-retry').hidden,true);
+  const reads=requests.length;
   f.document.querySelector('.service-entry-back').click();f.tabs.merchant.click();await tick();
-  assert.equal(f.posts.length,3);assert.equal(f.document.querySelector('.service-entry-retry').hidden,true);
+  assert.equal(f.posts.length,1);assert.equal(f.document.querySelector('.service-entry-retry').hidden,true);
+  f.document.querySelector('.service-entry-retry').click();await tick();
+  assert.equal(requests.length,reads);assert.equal(mounts,3);
 });
 
 for(const phase of ['mount','activate'])test(`G8L-227 R1 F2: local preview ${phase} failure counts once and remounts on retry`,async()=>{
@@ -232,10 +243,11 @@ for(const phase of ['mount','activate'])test(`G8L-227 R1 F2: local preview ${pha
     liveStatus:{fresh:true,resident:true,revision:21,map:'g8l_hub',x:126,y:76}};
   const hubSnapshot={charId:7,revision:21,map:'g8l_hub',consistent:true,available:true,
     shops:[{npcName:'Tool Dealer',targetMap:'g8l_hub'}],services:[{npcName:'Tool Dealer',targetMap:'g8l_hub'}],service:{npc:'Tool Dealer',map:'g8l_hub'}};
-  const f=setup({controllerHint:controller,push:body=>({command:{charId:7,commandId:body.commandId,action:'service_enter',status:'CONFIRMED',resultingRevision:21,
+  const requests=[];
+  const f=setup({controllerHint:controller,requestOverride:path=>{requests.push(path);},push:body=>({command:{charId:7,commandId:body.commandId,action:'service_enter',status:'CONFIRMED',resultingRevision:21,
       receipt:{operation:'SERVICE_ENTER',status:'CONFIRMED',commandId:body.commandId,serviceKind:'MERCHANT',npcName:'Tool Dealer',targetMap:'g8l_hub',x:126,y:76,
         travelMode:'ALREADY_NEAR',entryMode:'SAME_MAP',originMap:'g8l_hub',ready:true,resultingRevision:21}},snapshot:hubSnapshot,controller})});
-  let mounts=0;
+  let mounts=0,ready;
   f.register('MERCHANT',{preview:true,mount:()=>{
     mounts++;
     if(phase==='mount')throw Error('PREVIEW_FAILED');
@@ -245,11 +257,21 @@ for(const phase of ['mount','activate'])test(`G8L-227 R1 F2: local preview ${pha
   for(let attempt=1;attempt<=3;attempt++){
     await tick();await tick();
     assert.equal(f.panels.merchant.dataset.serviceState,'ERROR');
-    assert.equal(mounts,attempt);assert.equal(f.posts.length,attempt);
+    assert.equal(mounts,attempt);assert.equal(f.posts.length,1);
+    if(attempt===1)ready=f.storage.getItem('service-entry-ready-7');
+    assert.ok(ready);assert.equal(f.storage.getItem('service-entry-ready-7'),ready);
+    assert.equal(JSON.parse(ready).commandId,f.posts[0].commandId);
+    assert.deepEqual(requests.filter(path=>path.includes('/commands/')),Array(attempt-1).fill(`/api/ro/agents/7/ownership/commands/${f.posts[0].commandId}`));
+    assert.equal(requests.filter(path=>path==='/api/merchant?view=state').length,attempt-1);
     assert.equal(f.document.querySelector('.service-entry-retry').hidden,attempt===3);
     f.document.querySelector('.service-entry-retry').click();
   }
-  await tick();assert.equal(mounts,3);assert.equal(f.posts.length,3);
+  await tick();assert.equal(mounts,3);assert.equal(f.posts.length,1);
+  const reads=requests.length;
+  f.document.querySelector('.service-entry-back').click();f.tabs.merchant.click();await tick();
+  assert.equal(f.document.querySelector('.service-entry-retry').hidden,true);
+  f.document.querySelector('.service-entry-retry').click();await tick();
+  assert.equal(requests.length,reads);assert.equal(mounts,3);assert.equal(f.posts.length,1);
 });
 
 for(const origin of ['quests','hunt'])test(`G8L-227 F3: error back restores ${origin} and the retained Farm DOM`,async()=>{

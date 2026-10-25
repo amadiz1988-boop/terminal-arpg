@@ -126,8 +126,10 @@ assert.equal(serviceEntryMessage('伺服器操作失敗'), '伺服器操作失�
 // UI: the single ERROR surface renders through the map.
 const view = read(dashboard, 'dashboard', 'service-entry.mjs');
 assert.match(view, /import \{serviceEntryMessage\} from '\.\/service-entry-messages\.mjs';/);
-const errorBranch = view.slice(view.indexOf("if (state === 'ERROR') {"), view.indexOf("if (state === 'CLOSED') {"));
-assert.match(errorBranch, /view\.status\.textContent = serviceEntryMessage\(detail\);/, 'UI_ERROR_PATH_NOT_MAPPED');
+const errorStart = view.indexOf("if (state === 'ERROR' || readFailure) {");
+assert.ok(errorStart >= 0, 'UI_ERROR_BRANCH_NOT_FOUND');
+const errorBranch = view.slice(errorStart, view.indexOf("if (state === 'CLOSED') {"));
+assert.match(errorBranch, /if\(state==='ERROR'\)\{[^}]*view\.status\.textContent = serviceEntryMessage\(error\);/, 'UI_ERROR_PATH_NOT_MAPPED');
 
 console.log(`SERVICE_ENTRY_MESSAGES_WEB PASS codes=${webCodes.size}`);
 console.log(`SERVICE_ENTRY_MESSAGES ${nativeSkipReason ? 'SKIP (native ' + nativeSkipReason + ')' : 'PASS'} codes=${codes.length} native=${nativeCodes.size} web=${webCodes.size} pendingNative=${pendingNative.join(',') || 'none'}`);

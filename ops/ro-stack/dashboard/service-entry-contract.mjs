@@ -80,9 +80,10 @@ export function serviceEntryLiveVerdict(command, intent, live) {
   if (rev !== null && rev >= r.resultingRevision && live.map !== r.targetMap) return 'WAIT';
   return 'READY'; // rev older than the receipt or not pushed (Native without #63): trust the receipt.
 }
+// 已結算的窗重開只驗人還在入口。清單（consistent）是開窗那一次的事，晚到不得否決進場。
 export function serviceSnapshotMatches(snapshot, receipt, intent) {
   const r = parseServiceEntryReceipt(receipt);
-  if (!r || !snapshot?.consistent || !snapshot.available || snapshot.charId !== intent.charId ||
+  if (!r || !snapshot?.available || snapshot.charId !== intent.charId ||
       !int(snapshot.revision, r.resultingRevision) || snapshot.map !== r.targetMap) return false;
   const services = r.serviceKind === 'MERCHANT' ? snapshot.shops : r.serviceKind === 'KAFRA' ? [snapshot.service] : snapshot.services;
   return Array.isArray(services) && services.some(s => r.serviceKind === 'KAFRA'

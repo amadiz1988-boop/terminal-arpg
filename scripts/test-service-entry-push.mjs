@@ -43,7 +43,7 @@ function harness({ agentMode = 'PERSISTENT_IDLE' } = {}) {
   return { bus, session, reads, states, storage, bodies };
 }
 
-test('P1: a pushed CONFIRMED frame opens the service with one service read and no command GET', async () => {
+test('P1: a pushed CONFIRMED frame opens the service without service or command GET', async () => {
   const h = harness();
   const started = Date.now();
   const entering = h.session.enter('KAFRA', 7, async () => 'ended');
@@ -53,8 +53,8 @@ test('P1: a pushed CONFIRMED frame opens the service with one service read and n
   assert.equal(await entering, true);
   assert.equal(h.session.state, 'READY');
   assert.ok(Date.now() - started < 500, `READY in ${Date.now() - started} ms`);
-  assert.deepEqual(h.reads, ['GET /api/ro/agents/7/ownership', 'POST /api/ro/agents/7/ownership/commands', 'GET /api/kafra']);
-  assert.deepEqual(h.states.at(-1)[1].snapshot, kafraSnapshot);
+  assert.deepEqual(h.reads, ['GET /api/ro/agents/7/ownership', 'POST /api/ro/agents/7/ownership/commands']);
+  assert.equal(h.states.at(-1)[1].snapshot, undefined);
 });
 
 test('P2: a pushed REJECTED frame shows its reason at once and frees the request id', async () => {
