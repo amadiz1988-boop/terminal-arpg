@@ -58,8 +58,8 @@ function paint(state, detail, {countFailure = true} = {}) {
   const view = active; if (!view) return;
   lockEntries(!['READY','ERROR','CLOSED'].includes(state));
   view.panel.dataset.serviceState = state;
-  view.retry.hidden = !['ERROR','CLOSED'].includes(state) || (state==='ERROR' && view.failures >= SERVICE_ENTRY_MAX_RETRIES);
-  view.back.hidden = !['ERROR','CLOSED'].includes(state);
+  view.retry.hidden = !['ERROR','CLOSED','CHECKING'].includes(state) || (state==='ERROR' && view.failures >= SERVICE_ENTRY_MAX_RETRIES);
+  view.back.hidden = !['ERROR','CLOSED','CHECKING'].includes(state);
   view.retry.textContent = state === 'CLOSED' ? '重新開啟' : '重試';
   if(state === 'LOCAL_PENDING' && view.preview){
     view.host.inert=true;view.host.setAttribute('aria-busy','true');
@@ -139,14 +139,15 @@ function enter(kind, {restore = false, identityFailure = null, returnTab = sourc
   const run=(restoring=false)=>{
     if(session.busy || active!==view)return;
     if(view.failures>=SERVICE_ENTRY_MAX_RETRIES){paint('ERROR',view.lastError,{countFailure:false});return;}
-    view.failureCounted=false;view.previewMount=null;
+    view.failureCounted=false;view.previewMount=null;view.restoring=restoring;
     if(Number(window.getServiceEntryIdentity?.())!==charId){paint('ERROR',identityFailure?.error ?? 'SERVICE_CHARACTER_UNAVAILABLE');return;}
     if(!serviceLock&&!(serviceLock=teleportLock.claim('service-entry'))){paint('ERROR','WORLD_TREE_TELEPORT_BUSY');return;}
     transition.hidden=false; retry.hidden=true; void session.enter(kind,charId,playMedia,
       {restore:restoring,owns:()=>teleportLock.owns(serviceLock),signal:serviceLock?.signal});};
   active.run=run;
   retry.addEventListener('pointerdown',()=>{if(!session.busy)media.unlock();});
-  retry.addEventListener('click',()=>run(Boolean(identityFailure)));
+  retry.addEventListener('click',()=>run(view.panel.dataset.serviceState!=='CLOSED' &&
+    (Boolean(identityFailure) || view.restoring || view.panel.dataset.serviceState==='CHECKING')));
   back.addEventListener('click',()=>{
     if(session.busy)return;
     const target=view.sourceTab;

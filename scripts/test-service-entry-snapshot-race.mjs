@@ -16,6 +16,10 @@ const mutations = {
   'fresh-readback': ['service-entry-session.mjs', "if (!settled && serviceKind !== 'JOB_CHANGE') {", "if (false && !settled && serviceKind !== 'JOB_CHANGE') {"],
   'list-consistency': ['service-entry-contract.mjs', '!snapshot?.available', '!snapshot?.consistent || !snapshot.available'],
   'entry-map': ['service-entry-contract.mjs', ' || snapshot.map !== r.targetMap) return false;', ') return false;'],
+  'ui-retry': ['service-entry.mjs', "view.retry.hidden = !['ERROR','CLOSED','CHECKING'].includes(state)", "view.retry.hidden = !['ERROR','CLOSED'].includes(state)"],
+  'ui-back': ['service-entry.mjs', "view.back.hidden = !['ERROR','CLOSED','CHECKING'].includes(state)", "view.back.hidden = !['ERROR','CLOSED'].includes(state)"],
+  'ui-original-id': ['service-entry.mjs', "Boolean(identityFailure) || view.restoring || view.panel.dataset.serviceState==='CHECKING'", 'Boolean(identityFailure)'],
+  'ui-error-reopen': ['service-entry.mjs', 'view.restoring=restoring;', 'view.restoring=false;'],
 };
 if (mutant) {
   const [file, from, to] = mutations[mutant];
@@ -261,10 +265,11 @@ test('UI CHECKING: 重試沿用 ready key 單次重開，返回恢復原頁而�
   window.getServiceEntryIdentity = () => 7;
   const bus = stateDelta.StateDelta.createCommandBus();
   bus.observe(7, 'full', liveHere); bus.deliver({command: commandOf('KAFRA')});
-  let stale = true, offline = false, mounts = 0;
+  let stale = true, offline = false, commandOffline = false, mounts = 0;
   Object.assign(globalThis, {document, window, sessionStorage: storage, localStorage: store(), StateDelta: {commands: bus},
     fetch: async (path, options) => {
       requests.push({path, method: options?.method ?? 'GET'});
+      if (path.includes('/commands/') && commandOffline) throw Error('offline command lookup');
       if (path === '/api/kafra' && offline) throw Error('offline');
       const data = path.endsWith(`/commands/${commandId}`) ? {command: commandOf('KAFRA')} :
         path === '/api/kafra' ? {...snapshotOf('KAFRA'), ...(stale ? {map: 'prontera', revision: 20} : {})} : null;
@@ -291,6 +296,11 @@ test('UI CHECKING: 重試沿用 ready key 單次重開，返回恢復原頁而�
     bus.observe(7, 'delta', {rev: 22}); document.dispatchEvent(new Event('visibilitychange'));
     window.ServiceEntryContext.restore(7); await uiTurn();
     assert.equal(requests.length, before, 'push/focus/restore must not automatically read again');
+    commandOffline = true; button('retry').click(); await uiTurn();
+    assert.equal(panels.kafra.dataset.serviceState, 'ERROR');
+    assert.equal(storage.getItem('service-entry-ready-7'), ready);
+    assert.equal(reads(), 1, 'failed command lookup never starts a service read');
+    commandOffline = false;
     offline = true; button('retry').click(); await uiTurn();
     checkWaiting(); assert.equal(reads(), 2, 'one service read per explicit press, including failure');
     offline = false; stale = false; button('retry').click(); button('retry').click(); await uiTurn();
@@ -328,7 +338,7 @@ for (const name of Object.keys(mutations)) {
     const env = {...process.env, SVC_RACE_MUTANT: name};
     delete env.NODE_TEST_CONTEXT; // a new test runner, not a recursive node:test worker
     const child = spawnSync(process.execPath, ['--max-old-space-size=512', '--test', '--test-concurrency=1',
-      '--test-timeout=15000', '--test-name-pattern=^(新進場|重開)', fileURLToPath(import.meta.url)],
+      '--test-timeout=15000', '--test-name-pattern=^(新進場|重開|UI CHECKING)', fileURLToPath(import.meta.url)],
     {cwd: root, env, encoding: 'utf8', timeout: 45000,
       maxBuffer: 2 * 1024 * 1024, windowsHide: true});
     const output = (child.stdout ?? '') + (child.stderr ?? '');
