@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
+import {spawnSync} from 'node:child_process';
 import {mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -252,6 +253,41 @@ test('notify platform declarations retain mandatory Windows execution and report
       assert.throws(() => compile([{...lane, files: [{file: 'scripts/check-flow-registry.mjs', platforms: ['win32']}]}], {}, platform), /test files/, 'incompatible files still validate runner semantics');
     }
   } finally {console.log = original;}
+});
+
+test('notify compiler imports and repeated compilation stay silent; only execution reports incompatibility once', {timeout: 60000}, () => {
+  const runner = new URL('./run-notify-suite.mjs', import.meta.url).href;
+  fixture(dir => {
+    const served = 'scripts/test-dashboard-served-channels.mjs';
+    const guard = 'scripts/test-check-no-handler-native-wait.mjs';
+    for (const [file, label] of [[served, 'served'], [guard, 'guard']])
+      writeFileSync(file, `import {appendFileSync} from 'node:fs'; appendFileSync('marks.txt', '${label}\\n');\n`);
+    const lane = {runner: 'test', node: ['--test-concurrency=1'], files: [{file: served, platforms: ['win32']}, guard]};
+    for (const platform of ['win32', 'linux']) {
+      const code = `const {compilePlan, notifyActions, stages, runNotifySuite} = await import(${JSON.stringify(runner)});
+const selected = ${JSON.stringify([lane])};
+compilePlan(selected, {}, ${JSON.stringify(platform)});
+compilePlan(selected, {}, ${JSON.stringify(platform)});
+notifyActions(selected, {}, ${JSON.stringify(platform)});
+process.exitCode = runNotifySuite(selected, ${JSON.stringify(platform)});`;
+      const result = spawnSync(process.execPath, ['--max-old-space-size=2048', '--input-type=module', '--eval', code],
+        {cwd: dir, encoding: 'utf8', timeout: 55000, windowsHide: true});
+      assert.ifError(result.error);
+      assert.equal(result.status, 0, result.stderr);
+      const lines = result.stdout.split(/\r?\n/).filter(line => line.startsWith('platform-incompatible'));
+      assert.deepEqual(lines, platform === 'win32' ? ['platform-incompatible-count: 0']
+        : [`platform-incompatible: ${served}`, 'platform-incompatible-count: 1']);
+      assert.equal(readFileSync('marks.txt', 'utf8'), platform === 'win32' ? 'served\nguard\n' : 'guard\n');
+      rmSync('marks.txt');
+      assert.doesNotMatch(lines.join('\n'), /\b(?:pass|skip|ok)\b/i);
+    }
+    const result = spawnSync(process.execPath, ['--input-type=module', '--eval',
+      `const {compilePlan, stages} = await import(${JSON.stringify(runner)}); compilePlan(); compilePlan();`],
+    {cwd: dir, encoding: 'utf8', timeout: 55000, windowsHide: true});
+    assert.ifError(result.error);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, '', 'import and compilation are not execution/report boundaries');
+  });
 });
 
 test('real served platform declaration keeps all six serial guards and reports exactly one incompatible file', async () => {
