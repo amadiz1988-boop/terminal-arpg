@@ -61,10 +61,11 @@ function fixture({kind = 'KAFRA', snapshot = snapshotOf(kind), live = liveHere, 
   const storage = store(), events = [], requests = [];
   const bus = stateDelta.StateDelta.createCommandBus();
   globalThis.StateDelta = {commands: bus};
-  const command = {...commandOf(kind, crossMap), status};
+  const command = {...commandOf(kind, crossMap), status: status === 'UNKNOWN_CLOSED' ? 'CANCELLED' : status,
+    ...(status === 'UNKNOWN_CLOSED' ? {reasonCode: 'AGENT_QUARANTINED_RESULT_UNKNOWN'} : {})};
   const intent = {charId: 7, action: 'service_enter', commandId, expectedRevision: 20, serviceKind: kind, presentation: 'LOCAL'};
   if (restoring) storage.setItem('service-entry-ready-7', JSON.stringify(intent));
-  const admitted = deferred();
+  const admitted = deferred(), checking = deferred();
   const deliver = row => { bus.observe(7, 'full', live); bus.deliver({command: row ?? command}); };
   const request = async (path, options) => {
     requests.push({path, options});
@@ -80,9 +81,9 @@ function fixture({kind = 'KAFRA', snapshot = snapshotOf(kind), live = liveHere, 
     throw Error(`unexpected read ${path}`);
   };
   const session = new ServiceEntrySession({request, storage, jobStorage: store(), newId: () => commandId,
-    update: (state, detail) => events.push({state, detail})});
+    update: (state, detail) => { events.push({state, detail}); if (state === 'CHECKING') checking.resolve(); }});
   const enter = (play = async () => 'ended') => session.enter(kind, 7, play, {restore: restoring, controllerHint: controller});
-  return {session, enter, events, requests, storage, bus, deliver, admitted,
+  return {session, enter, events, requests, storage, bus, deliver, admitted, checking,
     reads: () => requests.filter(r => servicePath(r.path)), posts: () => requests.filter(r => r.options?.method === 'POST')};
 }
 
@@ -178,7 +179,8 @@ test('UNCERTAIN: 保留原指令，晚到 CONFIRMED 只完成一次不讀服務'
   const f = fixture({holdResult: true});
   const entered = f.enter();
   await f.admitted.promise;
-  f.deliver({...commandOf('KAFRA'), status: 'UNCERTAIN', receipt: null});
+  f.deliver({...commandOf('KAFRA'), status: 'ACCEPTED', reasonCode: 'SERVICE_ENTRY_RESULT_UNKNOWN', receipt: null});
+  await f.checking.promise;
   assert.equal(f.session.state, 'CHECKING');
   assert.equal(JSON.parse(f.storage.getItem('service-entry-pending-7')).commandId, commandId);
   assert.equal(f.reads().length, 0);
@@ -193,9 +195,11 @@ test('UNCERTAIN: 保留原指令，晚到 CONFIRMED 只完成一次不讀服務'
 for (const name of Object.keys(mutations)) {
   test(`變異 ${name}: 相同的行為斷言必須紅`, {timeout: 60000}, () => {
     assert.ok(freemem() >= 4 * 2 ** 30, 'available memory must be >=4 GiB');
+    const env = {...process.env, SVC_RACE_MUTANT: name};
+    delete env.NODE_TEST_CONTEXT; // a new test runner, not a recursive node:test worker
     const child = spawnSync(process.execPath, ['--max-old-space-size=512', '--test', '--test-concurrency=1',
       '--test-timeout=15000', '--test-name-pattern=^(新進場|重開)', fileURLToPath(import.meta.url)],
-    {cwd: root, env: {...process.env, SVC_RACE_MUTANT: name}, encoding: 'utf8', timeout: 45000,
+    {cwd: root, env, encoding: 'utf8', timeout: 45000,
       maxBuffer: 2 * 1024 * 1024, windowsHide: true});
     const output = (child.stdout ?? '') + (child.stderr ?? '');
     assert.equal(child.error, undefined, output);

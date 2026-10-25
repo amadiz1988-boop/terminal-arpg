@@ -8,7 +8,7 @@ import {requestCommandResponseJson, commandAdmissionRefused} from './command-pos
 import {settledTravelRow} from './manual-travel-settled.mjs';
 import {jobChangeSnapshot, jobChangePayload} from './job-change-contract.mjs';
 const key = id => `service-entry-pending-${id}`;
-// W2-B: the one read after the receipt and film is LAST_GOOD's readback URL (MERCHANT ?view=state); World Tree kinds use /api/<kind>.
+// Only a settled window's explicit reopen reads its service context here; new entries use the receipt.
 const serviceSnapshotPath = kind => `/api/${String(kind).toLowerCase()}${kind === 'MERCHANT' ? '?view=state' : ''}`;
 const readyKey = id => `service-entry-ready-${id}`;
 export async function serviceRequest(path, options = {}) {
@@ -236,8 +236,8 @@ export class ServiceEntrySession {
           }
         }
         // G8L-211 W2-B C1 (指令結果推送合約 v0.4 §6, P1/P2): the result is the POST/GET row or the pushed command frame; readiness is
-        // the CONFIRMED receipt joined with the pushed live fields (waitJoin, no reads), then one read of the service data after
-        // the film. REJECTED shows its reason at once; the 90 s deadline is the flow's only timer. W2 fix5 (連線鐵律 8): the deadline
+        // the CONFIRMED receipt joined with the pushed live fields (waitJoin, no service readback for a new entry).
+        // REJECTED shows its reason at once; the 90 s deadline is the flow's only timer. W2 fix5 (連線鐵律 8): the deadline
         // shows 結果確認中 (CHECKING) and the join continues with no timer; only without a push channel does it end in a timeout.
         if (!current()) return false;
         const bus = commandResults();
@@ -298,22 +298,39 @@ export class ServiceEntrySession {
             if(mediaResult !== 'ended' && mediaResult !== 'restored' && !(mediaResult === 'local' && command.receipt.entryMode === 'SAME_MAP'))
               throw Error('SERVICE_ANIMATION_INCOMPLETE');
             // Playback can outlive the fields that admitted it. Rejoin the same ID before opening the menu.
-            if (serviceKind === 'JOB_CHANGE') {
-              live = bus?.live?.(charId) ?? live;
-              if (!decided(command, live)) {
-                const joined = await waitJoinPastDeadline(bus, intent.commandId, decided,
-                  {charId, timeoutMs: 90000, isCurrent: current, signal: lifecycle.signal, onDeadline: () => this.emit('CHECKING')});
-                if (joined) ({command, live} = joined);
-              }
-              if (!current()) return false;
+            live = bus?.live?.(charId) ?? live;
+            if (!decided(command, live)) {
+              const joined = await waitJoinPastDeadline(bus, intent.commandId, decided,
+                {charId, timeoutMs: 90000, isCurrent: current, signal: lifecycle.signal, onDeadline: () => this.emit('CHECKING')});
+              if (joined) ({command, live} = joined);
             }
-            // JOB_CHANGE's opening-time menu is in THIS receipt; other service reads are unchanged.
-            const snapshot = serviceKind === 'JOB_CHANGE'
-              ? jobChangeSnapshot({command, intent, live: bus?.live?.(charId) ?? live})
-              : await this.request(serviceSnapshotPath(serviceKind));
             if (!current()) return false;
-            if (serviceKind === 'JOB_CHANGE' && snapshot.reason === 'WAIT') { this.emit('CHECKING'); return false; }
+            const openingVerdict = liveVerdict(command, live);
+            if (openingVerdict === 'WAIT') { this.emit('CHECKING'); return false; }
+            if (openingVerdict !== 'READY') { this.storage.removeItem(key(charId)); throw Error(openingVerdict); }
+            // Native already confirmed arrival. Each service reads its own list once on open;
+            // that later list cannot veto this receipt. F090's job menu stays in the receipt.
+            if (!settled && serviceKind !== 'JOB_CHANGE') {
+              this.localCharId = command.receipt.targetMap === 'g8l_hub' ? charId : null;
+              this.storage.setItem(readyKey(charId), JSON.stringify(intent));
+              this.storage.removeItem(key(charId));
+              this.emit('READY', {receipt: command.receipt, mediaResult}); return true;
+            }
+            let snapshot;
+            if (serviceKind === 'JOB_CHANGE') snapshot = jobChangeSnapshot({command, intent, live});
+            else {
+              try { snapshot = await this.request(serviceSnapshotPath(serviceKind)); }
+              catch {
+                if (current()) this.emit('CHECKING');
+                return false; // explicit reopen read failed; keep the settled key, never resend entry
+              }
+            }
+            if (!current()) return false;
+            const afterReadVerdict = liveVerdict(command, bus?.live?.(charId) ?? live);
+            if (afterReadVerdict === 'WAIT') { this.emit('CHECKING'); return false; }
+            if (afterReadVerdict !== 'READY') { this.storage.removeItem(key(charId)); throw Error(afterReadVerdict); }
             if (serviceKind === 'JOB_CHANGE' ? !snapshot.consistent : !serviceSnapshotMatches(snapshot, command.receipt, intent)) {
+              if (settled || snapshot?.reason === 'WAIT') { this.emit('CHECKING'); return false; }
               this.storage.removeItem(key(charId)); throw Error('SERVICE_SNAPSHOT_PENDING');
             }
             // Empty/blocked job catalogs still open, but settled catalogs never restore as history.
