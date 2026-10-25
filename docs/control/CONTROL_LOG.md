@@ -1,3 +1,12 @@
+## 2026-10-26 01:45:35 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #131 @ b861aff22d8f16aed57b55407a7c219171b29792
+
+拆檔 split-gate C1：header inline 定義改用 owning ClCompile TU 跑 /P，比較邏輯不變
+
+CI GREEN, batch baseline 2a169e8f201b4d694aa6823d5666502048819f7d, heads b861aff22d8f16aed57b55407a7c219171b29792, logs E:\codex-task-data\g211-merge-gate\runs\logs\native-batch-690ca47743284b968a46e449788a9a4e, 2704s
+
+Tests approval: 中控 10/26：只新增 Test-SplitGateOwnerTU.ps1＋owner_tu_checks.py 回歸（改前紅改後綠、2 變異全殺），既有測試零修改；中控親審 gate.py diff PASS
+SkipCi: False
+
 ## 2026-10-26 01:28:02 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #369 MERGED -> f318b8ac3c2ca09e392b12247ebd6dcda8d21667
 
 head b2f94f30e40add8862346a878124099a19cb46d2, --match-head-commit
