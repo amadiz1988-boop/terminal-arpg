@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { registerHooks } from 'node:module';
 import { tmpdir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import test from 'node:test';
@@ -184,6 +185,99 @@ test('internal bridges cannot drift outside their declared owner', { timeout: 30
     assert.ok(result.errors.some(error => error.includes('unknown permit registration ' + site)), result.errors.join('\n'));
   }
 });
+
+for (const relocation of ['declaration', 'named expression', 'arrow binding', 'method']) {
+  test('internal bridges reject nested owner drift: ' + relocation, { timeout: 60000 }, t => {
+    for (const site of [
+      'ops/ro-stack/dashboard.mjs::commandResultPush::call:persistentAgentResultWake.listen',
+      'runtime-internal:awaitLiveRevision->PaNotifyRelay.onEvent',
+      'runtime-internal:waitForCommandResult->commandResultWake.wait',
+    ]) {
+      const file = currentGenerated().files.find(row => row.entries.some(entry => entry.site === site));
+      const entry = file.entries.find(row => row.site === site);
+      const body = 'return ' + entry.source + ';';
+      const replacement = relocation === 'declaration' ? '(() => { function relocatedWait() { ' + body + ' } return relocatedWait(); })()'
+        : relocation === 'named expression' ? '(function relocatedWait() { ' + body + ' })()'
+        : relocation === 'arrow binding' ? '(() => { const relocatedWait = () => { ' + body + ' }; return relocatedWait(); })()'
+        : '({ relocatedWait() { ' + body + ' } }).relocatedWait()';
+      const original = read(file.path).replaceAll('\r\n', '\n');
+      const text = original.replace(entry.source, replacement);
+      assert.notEqual(text, original);
+      const result = verifyHandlerNativeWaitManifest({ files: [{ path: file.path, text }] });
+      assert.equal(result.ok, false, site + ' must reject ' + relocation);
+      assert.ok(result.errors.some(error => error.includes('unknown permit registration ' + site)), result.errors.join('\n'));
+      t.diagnostic(site + ': RED ' + result.errors.join(' | '));
+    }
+  });
+}
+
+test('legacy issuer cannot borrow its enclosing owner after nested relocation', { timeout: 30000 }, t => {
+  const file = currentGenerated().files.find(row => row.path === DASHBOARD);
+  const entry = file.entries.find(row => row.site.endsWith('::handleDashboardRequest::call:handleCrSupplyConfigTest'));
+  const original = read(DASHBOARD).replaceAll('\r\n', '\n');
+  const text = original.replace(entry.source, '(function relocatedLegacy() { return ' + entry.source + '; })()');
+  const result = verifyHandlerNativeWaitManifest({ files: [{ path: DASHBOARD, text }] });
+  assert.equal(result.ok, false);
+  assert.ok(result.errors.some(error => error.includes('manifest source drift: ' + DASHBOARD)), result.errors.join('\n'));
+  t.diagnostic('legacy nested owner: RED ' + result.errors.join(' | '));
+});
+
+test('different edges in the same owner retain their reviewed order', { timeout: 30000 }, t => {
+  const file = currentGenerated().files.find(row => row.path === DASHBOARD);
+  const a = file.entries.find(row => row.site.endsWith('::handleDashboardRequest::call:handleCrSupplyConfigTest'));
+  const b = file.entries.find(row => row.site.endsWith('::handleDashboardRequest::call:handleAdminRescueRequest'));
+  const original = read(DASHBOARD).replaceAll('\r\n', '\n');
+  assert.ok(original.indexOf(a.source) < original.indexOf(b.source), 'independent reviewed router ordering');
+  const text = original.replace(a.source, '__ORDER_SWAP__').replace(b.source, a.source).replace('__ORDER_SWAP__', b.source);
+  const result = verifyHandlerNativeWaitManifest({ files: [{ path: DASHBOARD, text }] });
+  assert.equal(result.ok, false, 'same owner edge reorder must stay red');
+  assert.ok(result.errors.some(error => error.includes('manifest source drift: ' + DASHBOARD)), result.errors.join('\n'));
+  t.diagnostic('same owner edge reorder: RED ' + result.errors.join(' | '));
+});
+
+for (const [label, separator] of [['LF', '\n'], ['CR', '\r'], ['CRLF', '\r\n'],
+  ['line separator', ' '], ['paragraph separator', ' '], ['mixed separators', '\r\n\r  \n']]) {
+  test('generated call-internal ' + label + ' contract verifies and grants a real runtime permit', { timeout: 60000 }, async t => {
+    const path = 'ops/ro-stack/persistent-agent/stat-command-queue.mjs';
+    const entry = currentGenerated().files.find(file => file.path === path).entries[0];
+    const anchor = entry.source.replace(',', ',' + separator);
+    const text = "import { withLegacyHandlerNativeWaitPermit, assertHandlerNativeWaitAllowed } from './handler-native-wait-context.mjs';\n"
+      + 'export function waitForCommandResult() { const remaining = 1; const subscription = { wait() {'
+      + " assertHandlerNativeWaitAllowed('commandResultWake.wait'); return 'permitted'; } }; return " + anchor + '; }\n';
+    const result = generateHandlerNativeWaitManifest({ files: [{ path, text }] });
+    assert.equal(result.ok, true, result.errors.join('\n'));
+    const base = process.env.G211_TEST_TMP_ROOT || join(tmpdir(), 'g211-handler-native-wait-release');
+    mkdirSync(base, { recursive: true });
+    const root = mkdtempSync(join(base, 'generated-'));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    function put(name, source) {
+      mkdirSync(dirname(join(root, name)), { recursive: true });
+      writeFileSync(join(root, name), source, 'utf8');
+    }
+    // Only source images required by the real generator and guard, never a repo/DB/runtime clone.
+    for (const name of new Set([...result.manifest.files.map(file => file.path), CONTEXT,
+      'ops/ro-stack/krm-source-browser-runner.mjs', 'ops/ro-stack/pa-notify-relay.mjs',
+      'ops/ro-stack/persistent-agent/command-wakeup.mjs', 'scripts/generate-handler-native-wait-manifest.mjs',
+      'scripts/handler-native-wait-ast.mjs', 'scripts/handler-native-wait-allowlist.json'])) put(name, name === path ? text : read(name));
+    put(MANIFEST, JSON.stringify(result.manifest));
+    const hooks = registerHooks({ resolve(specifier, context, next) {
+      return next(specifier, specifier === 'typescript' ? { ...context,
+        parentURL: new URL('scripts/generate-handler-native-wait-manifest.mjs', ROOT).href } : context);
+    } });
+    let installed;
+    try { installed = await import(pathToFileURL(join(root, 'scripts/generate-handler-native-wait-manifest.mjs')).href); }
+    finally { hooks.deregister(); }
+    const verified = installed.verifyHandlerNativeWaitManifest();
+    assert.equal(verified.ok, true, verified.errors.join('\n'));
+    const runtime = await import(pathToFileURL(join(root, CONTEXT)).href);
+    const issuer = await import(pathToFileURL(join(root, path)).href);
+    const events = [];
+    assert.equal(runtime.runWithHandlerNativeWaitContext({ mode: 'test', onViolation: event => events.push(event) },
+      () => issuer.waitForCommandResult()), 'permitted');
+    assert.deepEqual(events, []);
+    t.diagnostic(label + ': real generate -> installed verify -> runtime permitted, no violations');
+  });
+}
 
 // Tiny synthetic source authority, not a copy of the Dashboard/runtime tree.
 // Its manifest is genuinely valid and the unmodified real guard must allow it
