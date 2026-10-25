@@ -43,7 +43,7 @@ function browser() {
         onUpdate: (row: {status: string}) => {if (row.status === 'CONFIRMED') closed.set(id, (closed.get(id) ?? 0) + 1);}});},
     };
   }
-  return {page};
+  return {page, shared};
 }
 type Page = ReturnType<ReturnType<typeof browser>['page']>;
 
@@ -153,21 +153,54 @@ it('C8 handoff keeps eight GET slots and ignores responses from the discarded tr
   for (const id of ids) expect(a.closed.get(id)).toBe(1);
 }, 15000);
 
-it('C8 handoff retains at most 256 admitted jobs without evicting promises when another page frees journal space', async () => {
+it('C8 handoff retains eight active reads plus 256 queued jobs without evicting promises when another page frees journal space', async () => {
   const done = gate(); cleanup.push(done.resolve);
   const h = browser(), a = h.page(async (_cid, id) => {await done.promise; return terminal(id);}), b = h.page();
   await a.start(); await b.start();
-  const ids = idsFor(257), warnings: unknown[][] = [];
+  const ids = idsFor(265), warnings: unknown[][] = [];
   a.c.console = {...console, warn: (...args: unknown[]) => warnings.push(args)};
   for (const id of ids.slice(0, 256)) await a.journal().begin(owner, id);
   a.replay.lost(); await drain(); expect(a.reads).toHaveLength(8);
-  await b.journal().complete(owner, terminal(ids[0])); await b.journal().begin(owner, ids[256]);
+  for (let i = 0; i < 9; i++) {await b.journal().complete(owner, terminal(ids[i])); await b.journal().begin(owner, ids[256 + i]);}
   a.replay.lost(); await drain();
   expect(warnings).toEqual([['COMMAND_RECOVERY_QUEUE_FULL', {lost: 1}]]);
   done.resolve(); await drain();
-  expect([...a.reads].sort()).toEqual(ids.slice(0, 256));
-  expect((await a.journal().pending(owner)).map((row: {commandId: string}) => row.commandId)).toEqual([ids[256]]);
+  expect([...a.reads].sort()).toEqual(ids.slice(0, 264));
+  expect((await a.journal().pending(owner)).map((row: {commandId: string}) => row.commandId)).toEqual([ids[264]]);
   a.replay.lost(); await drain(); expect([...a.reads].sort()).toEqual(ids);
+}, 15000);
+
+it('a terminal evicted from the bus cache still stops an active C8 Retry-After read', async () => {
+  const h = browser(), a = h.page(), ids = idsFor(66), timers = new Map<number, () => void>(); let reads = 0, timer = 0;
+  const replay = a.c.StateDelta.createCommandReplay({bus: a.c.StateDelta.commands, charId: () => 7,
+    read: async () => {reads++; throw Object.assign(Error('busy'), {status: 503, retryAfterMs: 1});},
+    setTimer: (callback: () => void) => {timers.set(++timer, callback); return timer;}, clearTimer: (id: number) => timers.delete(id)});
+  cleanup.push(() => replay.closed());
+  await a.journal().begin(owner, ids[0]); replay.opened(); replay.full({epoch: 'native-a'}); await drain();
+  expect(reads).toBe(1); expect(timers.size).toBe(1);
+  for (const id of ids) a.c.StateDelta.commands.deliver({command: terminal(id)});
+  await drain(); expect(a.c.StateDelta.commands.latest(ids[0])).toBe(null);
+  for (const callback of timers.values()) callback(); await drain();
+  expect(reads).toBe(1); expect(timers.size).toBe(0);
+}, 15000);
+
+it('overlapping C8 snapshots cannot revive a queued terminal after bus cache eviction', async () => {
+  const done = gate(), held = gate(), captured = gate(); cleanup.push(done.resolve, held.resolve);
+  const h = browser(), a = h.page(async (_cid, id) => {await done.promise; return terminal(id);}), ids = idsFor(75);
+  await a.start(); for (const id of ids.slice(0, 9)) await a.journal().begin(owner, id);
+  a.replay.lost(); await drain(); expect(a.reads).toHaveLength(8);
+  const request = h.shared.locks.request.bind(h.shared.locks); let hold = true;
+  h.shared.locks.request = (key, options, callback) => request(key, options, (lock: {name: string; mode: string} | null) => {
+    const value = callback(lock);
+    if (key !== 'g211-command-recovery:3:7' || !hold) return value;
+    hold = false; captured.resolve(); return held.promise.then(() => value);
+  });
+  a.replay.lost(); await captured.promise; a.replay.lost();
+  for (const id of ids.slice(8)) a.c.StateDelta.commands.deliver({command: terminal(id)});
+  await drain(); expect(a.c.StateDelta.commands.latest(ids[8])).toBe(null);
+  held.resolve(); await drain(); done.resolve(); await drain();
+  expect(a.reads).toEqual(ids.slice(0, 8));
+  expect(await a.journal().pending(owner)).toEqual([]);
 }, 15000);
 
 // Execute the real classic caller's function in the same page realm (AST extraction, not source-text assertions).
