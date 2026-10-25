@@ -11422,6 +11422,16 @@ $('#skillList').onchange = async (event) => {
         : '掛機技能已關閉，角色保持在線';
     } else $('#skillNotice').textContent = '遊戲伺服器尚未確認技能設定';
   } catch (error) {
+    if (error.payload?.admission === 'refused') {
+      const slotKey = mode === 'attack' ? 'attack' : mode === 'selfRecovery' ? 'self' : 'buff';
+      const active = lastState?.derived?.skillAutomation?.[slotKey];
+      const selected = active?.handle === skillHandle;
+      toggle.checked = selected;
+      row.querySelectorAll('[data-skill-auto-setting]').forEach((element) => {
+        const key = element.dataset.skillAutoSetting, fallback = key === 'hpBelow' ? 70 : 20;
+        element.value = String(selected ? active[key] || fallback : fallback);
+      });
+    }
     $('#skillNotice').textContent = error.message;
   } finally {
     row.querySelectorAll('input, select').forEach((element) => { element.disabled = false; });

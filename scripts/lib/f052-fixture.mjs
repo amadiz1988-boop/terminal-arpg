@@ -86,10 +86,13 @@ export function browserFixture({server = serverFixture(), failure = null} = {}) 
   return {context, node, requests, effects, timers, waiters, server, waitStarted: waitStarted.promise};
 }
 
-export function changeAutomation(h, {mode = 'attack', enabled = true, setting = false} = {}) {
-  const toggle = {checked: enabled, disabled: false}, select = {value: '20', disabled: false};
-  const controls = [toggle, select];
-  const row = {querySelector: selector => selector.includes('checkbox') ? toggle : select, querySelectorAll: () => controls};
+export function changeAutomation(h, {mode = 'attack', enabled = true, setting = false, minimumSp = 20, hpBelow = 70} = {}) {
+  const toggle = {checked: enabled, disabled: false};
+  const select = {value: String(minimumSp), disabled: false, dataset: {skillAutoSetting: 'minimumSp'}};
+  const hp = {value: String(hpBelow), disabled: false, dataset: {skillAutoSetting: 'hpBelow'}};
+  const controls = mode === 'selfRecovery' ? [toggle, select, hp] : [toggle, select];
+  const row = {querySelector: selector => selector.includes('checkbox') ? toggle : selector.includes('hpBelow') ? hp : select,
+    querySelectorAll: selector => selector === '[data-skill-auto-setting]' ? controls.slice(1) : controls};
   const control = {checked: enabled, dataset: {skillAuto: mode, autoSkillId: '1', skillHandle: 'AL_HEAL', ...(setting ? {skillAutoSetting: 'minimumSp'} : {})}, closest: () => row};
   const done = h.node('#skillList').onchange({target: {closest: () => control}});
   return {controls, done};

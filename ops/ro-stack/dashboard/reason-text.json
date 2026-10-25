@@ -76,6 +76,7 @@
   "SAVED_TOWN_REQUIRES_PRESENCE": "角色需要在該城鎮才能設為儲存據點",
   "HUB_SAVE_REQUIRED": "儲存據點只能設在世界樹",
   "LEGACY_OPENKORE_MIGRATION_REQUIRED": "此角色尚未切換到伺服器代理，暫時無法操作",
+  "SKILL_AUTOMATION_DISABLED": "自動技能設定目前停用",
   "character_required": "請先選擇角色",
   "CHARACTER_REQUIRED": "請先選擇角色",
   "invalid_destination": "目的地內容無效，請重新選擇地圖",

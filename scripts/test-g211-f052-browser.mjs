@@ -24,6 +24,22 @@ test('F052 browser refusal unlocks controls with no refresh, redraw or pushed wa
   }
 });
 
+test('F052 definite refusal restores the authoritative toggle and thresholds locally', {timeout: 10000}, async () => {
+  for (const mode of ['attack', 'selfRecovery', 'selfBuff']) {
+    for (const selected of [false, true]) {
+      const h = browserFixture(), slotKey = mode === 'attack' ? 'attack' : mode === 'selfRecovery' ? 'self' : 'buff';
+      const active = selected ? {handle: 'AL_HEAL', minimumSp: 30, hpBelow: 50} : {handle: 'OTHER', minimumSp: 40, hpBelow: 90};
+      h.context.push({skills: [{id: 1, level: 1}], skillAutomation: {[slotKey]: active}});
+      const {controls, done} = changeAutomation(h, {mode, enabled: !selected, minimumSp: 10, hpBelow: 80});
+      await done;
+      assert.equal(controls[0].checked, selected);
+      assert.equal(controls[1].value, String(selected ? 30 : 20));
+      if (mode === 'selfRecovery') assert.equal(controls[2].value, String(selected ? 50 : 70));
+      assert.deepEqual(h.effects, {refresh: 0, render: 0});
+    }
+  }
+});
+
 test('F052 transport errors also unlock only the local controls, without refresh', {timeout: 10000}, async () => {
   const h = browserFixture({failure: new Error('離線測試錯誤')}), {controls, done} = changeAutomation(h);
   await done;
@@ -31,6 +47,7 @@ test('F052 transport errors also unlock only the local controls, without refresh
   assert.equal(h.requests.length, 1);
   assert.deepEqual(h.effects, {refresh: 0, render: 0});
   assert.equal(controls.every(control => !control.disabled), true);
+  assert.equal(controls[0].checked, true, 'transport uncertainty must not roll back the input');
   assert.equal(h.waiters.size + h.timers.size, 0);
 });
 

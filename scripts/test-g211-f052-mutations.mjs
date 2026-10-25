@@ -30,6 +30,9 @@ const specs = [
     .map(call => [call, 'source', refusal, `{ await ${call}; ${refusal} }`]),
   ['refresh', 'app', cleanup, 'await refresh(); ' + cleanup],
   ['unlock', 'app', cleanup, cleanup.replace('= false', '= true')],
+  ['refused-toggle', 'app', "toggle.checked = selected;\n      row.querySelectorAll('[data-skill-auto-setting]')", "toggle.checked = !selected;\n      row.querySelectorAll('[data-skill-auto-setting]')"],
+  ['refused-threshold', 'app', 'element.value = String(selected ? active[key] || fallback : fallback);', 'element.value = String(10);'],
+  ['uncertain-rollback', 'app', "if (error.payload?.admission === 'refused') {", 'if (true) {'],
 ];
 const run = spec => {
   assert.ok(freemem() >= 4 * 2 ** 30, 'mutation memory floor 4 GiB');
