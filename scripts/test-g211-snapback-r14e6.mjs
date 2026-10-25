@@ -181,7 +181,7 @@ test('r14e6 B89: SERVICE_FAILED recovery consumes stop projection, no follow-up 
   }});
   try {
     assert.equal(await session.enter('MERCHANT', 7, async () => 'ended'), true);
-    assert.deepEqual(calls.map(c => c[1]), ['GET','POST','POST','GET']); assert.equal(calls[3][0], '/api/merchant?view=state');
+    assert.deepEqual(calls.map(c => c[1]), ['GET','POST','POST']); assert.equal(calls.some(c => c[0] === '/api/merchant?view=state'), false);
   } finally {globalThis.StateDelta = previous;}
 });
 

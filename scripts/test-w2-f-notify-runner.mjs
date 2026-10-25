@@ -60,6 +60,7 @@ test('scheduled notify retains every frozen file and names every added file exac
     'scripts/test-admin-game-cli.mjs',
     'scripts/test-admin-game-cli-mutations.mjs',
     'scripts/test-g211-cli-shutdown.mjs',
+    'scripts/test-service-entry-snapshot-race.mjs',
     'scripts/test-south-gate-spawn-source.mjs',
     'scripts/test-world-tree-merchant-chain.mjs',
     'scripts/test-world-tree-teleport-intent.mjs',

@@ -211,6 +211,115 @@ test('UNCERTAIN: 保留原指令，晚到 CONFIRMED 只完成一次不讀服務'
   assert.equal(f.reads().length, 0);
 });
 
+// Real UI module + session + command bus + HTTP decoder + teleport lock; only the DOM/transport are fixtures.
+// This is deterministic UI integration, not canonical-runtime or browser acceptance.
+class EntryElement extends EventTarget {
+  constructor(tag) { super(); Object.assign(this, {tag, children: [], dataset: {}, className: '', hidden: false, readyState: 3}); }
+  get classList() { return {contains: c => this.className.split(' ').includes(c),
+    add: c => { if (!this.classList.contains(c)) this.className += ` ${c}`; },
+    remove: c => { this.className = this.className.split(' ').filter(x => x !== c).join(' '); }}; }
+  matches(selector) {
+    if (selector.includes(',')) return selector.split(',').some(s => this.matches(s));
+    if (selector.startsWith('#')) return this.id === selector.slice(1);
+    if (selector.startsWith('.')) return this.classList.contains(selector.slice(1));
+    const tab = /^\[data-tab="(.*)"\]$/.exec(selector);
+    return tab ? this.dataset.tab === tab[1] : this.tag === selector;
+  }
+  querySelectorAll(selector) { return this.children.flatMap(c => [...(c.matches(selector) ? [c] : []), ...c.querySelectorAll(selector)]); }
+  querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; }
+  append(...nodes) { for (const node of nodes) { node.remove(); node.parent = this; this.children.push(node); } }
+  remove() { if (this.parent) { this.parent.children = this.parent.children.filter(c => c !== this); this.parent = null; } }
+  replaceWith(node) { const parent = this.parent, index = parent.children.indexOf(this); node.remove(); parent.children[index] = node; node.parent = parent; this.parent = null; }
+  replaceChildren(...nodes) { for (const child of [...this.children]) child.remove(); this.append(...nodes); }
+  setAttribute(name, value) { this[name] = value; }
+  removeAttribute(name) { delete this[name]; }
+  click() { if (!this.disabled) this.dispatchEvent(new Event('click')); }
+  pause() {} load() {} play() { return Promise.resolve(); }
+}
+const uiTurn = () => new Promise(resolve => setImmediate(resolve));
+test('UI CHECKING: 重試沿用 ready key 單次重開，返回恢復原頁而非卡住', {timeout: 15000}, async () => {
+  const savedGlobals = Object.fromEntries(['document', 'window', 'sessionStorage', 'localStorage', 'fetch', 'StateDelta']
+    .map(k => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
+  const document = new EntryElement('document'), window = new EventTarget(), storage = store(), requests = [];
+  document.body = document; document.createElement = tag => new EntryElement(tag);
+  document.createComment = () => new EntryElement('comment');
+  const panels = {}, tabs = {};
+  for (const name of ['hunt', 'quests', 'kafra']) {
+    const panel = new EntryElement('section'), tab = new EntryElement('button');
+    panel.id = name; panel.className = 'panel'; tab.dataset.tab = name;
+    document.append(tab, panel); panels[name] = panel; tabs[name] = tab;
+    tab.addEventListener('click', () => {
+      if (window.ServiceEntryContext.navigate(name) === false) return;
+      for (const p of Object.values(panels)) p.classList.remove('active');
+      panel.classList.add('active');
+    });
+  }
+  const intent = {charId: 7, action: 'service_enter', commandId, expectedRevision: 20, serviceKind: 'KAFRA', presentation: 'LOCAL'};
+  const ready = JSON.stringify(intent);
+  storage.setItem('service-entry-ready-7', ready);
+  storage.setItem('service-entry-view-7', JSON.stringify({kind: 'KAFRA', sourceTab: 'quests'}));
+  window.getServiceEntryIdentity = () => 7;
+  const bus = stateDelta.StateDelta.createCommandBus();
+  bus.observe(7, 'full', liveHere); bus.deliver({command: commandOf('KAFRA')});
+  let stale = true, offline = false, mounts = 0;
+  Object.assign(globalThis, {document, window, sessionStorage: storage, localStorage: store(), StateDelta: {commands: bus},
+    fetch: async (path, options) => {
+      requests.push({path, method: options?.method ?? 'GET'});
+      if (path === '/api/kafra' && offline) throw Error('offline');
+      const data = path.endsWith(`/commands/${commandId}`) ? {command: commandOf('KAFRA')} :
+        path === '/api/kafra' ? {...snapshotOf('KAFRA'), ...(stale ? {map: 'prontera', revision: 20} : {})} : null;
+      assert.ok(data, `unexpected UI request ${path}`);
+      return new Response(JSON.stringify(data), {status: 200, headers: {'Content-Type': 'application/json'}});
+    }});
+  const reads = () => requests.filter(r => r.path === '/api/kafra').length;
+  const button = cls => document.querySelector(`.service-entry-${cls}`);
+  const checkWaiting = () => {
+    assert.equal(panels.kafra.dataset.serviceState, 'CHECKING');
+    assert.equal(button('status').textContent, '結果確認中');
+    assert.equal(button('retry').hidden, false, 'CHECKING retry must be reachable');
+    assert.equal(button('back').hidden, false, 'CHECKING back must be reachable');
+    assert.equal(storage.getItem('service-entry-ready-7'), ready);
+    assert.equal(mounts, 0);
+  };
+  try {
+    const {registerServiceEntry} = await import('../ops/ro-stack/dashboard/service-entry.mjs');
+    registerServiceEntry('KAFRA', {mount: ({snapshot, isCurrent}) => {
+      assert.equal(isCurrent(), true); assert.equal(snapshot.map, 'g8l_hub'); mounts++;
+    }});
+    await uiTurn(); checkWaiting(); assert.equal(reads(), 1);
+    const before = requests.length;
+    bus.observe(7, 'delta', {rev: 22}); document.dispatchEvent(new Event('visibilitychange'));
+    window.ServiceEntryContext.restore(7); await uiTurn();
+    assert.equal(requests.length, before, 'push/focus/restore must not automatically read again');
+    offline = true; button('retry').click(); await uiTurn();
+    checkWaiting(); assert.equal(reads(), 2, 'one service read per explicit press, including failure');
+    offline = false; stale = false; button('retry').click(); button('retry').click(); await uiTurn();
+    assert.equal(reads(), 3, 'rapid clicks share the active reopen');
+    assert.equal(mounts, 1); assert.equal(panels.kafra.dataset.serviceState, 'READY');
+    assert.equal(storage.getItem('service-entry-ready-7'), ready);
+    assert.equal(button('retry').hidden, true); assert.equal(button('back').hidden, true);
+    assert.equal(document.classList.contains('service-entry-film-active'), false);
+    // Restore the same settled view, then explicitly leave its stale read instead of retrying.
+    window.dispatchEvent(new Event('pagehide')); stale = true; mounts = 0;
+    const show = new Event('pageshow'); show.persisted = true; window.dispatchEvent(show);
+    await uiTurn(); checkWaiting(); assert.equal(reads(), 4);
+    const beforeBack = requests.length;
+    button('back').click(); await uiTurn();
+    assert.equal(panels.quests.classList.contains('active'), true, 'return to the saved source tab');
+    assert.equal(document.querySelector('#hunt'), panels.hunt, 'restore the retained Farm DOM');
+    assert.equal(storage.getItem('service-entry-view-7'), null, 'explicit return must not auto-restore the view');
+    assert.equal(requests.length, beforeBack, 'back does not read or send a command');
+    assert.equal(tabs.kafra.disabled, false, 'return releases the service teleport lock');
+    assert.ok(requests.every(r => r.method === 'GET'), 'settled retry must never POST a replacement entry');
+    assert.ok(requests.filter(r => r.path.includes('/commands/')).every(r => r.path.endsWith(commandId)));
+  } finally {
+    window.dispatchEvent(new Event('pagehide'));
+    for (const [key, descriptor] of Object.entries(savedGlobals)) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete globalThis[key];
+    }
+  }
+});
+
 // Rerun unchanged public-behavior assertions under each in-memory mutation.
 // Loader errors, crashes and timeouts do not count as a kill (same rule as test-g211-w2b-mutations).
 for (const name of Object.keys(mutations)) {

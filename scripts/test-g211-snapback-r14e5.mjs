@@ -67,7 +67,7 @@ test('r14e5: pending World Tree retry reuses ID; missing or wrong-character arri
   } finally {globalThis.StateDelta = previous;}
 });
 
-for (const pushed of [false, true]) test(`r14e5: service entry validates the receipt from ${pushed ? 'service push' : 'POST response'} with pushed live fields and one service read`, withBus(async bus => {
+for (const pushed of [false, true]) test(`r14e5: service entry validates the receipt from ${pushed ? 'service push' : 'POST response'} with pushed live fields and zero service reads`, withBus(async bus => {
   const calls = [], storage = store(); let films = 0;
   if (!pushed) bus.deliver({command: {...serviceCommand, status: 'QUEUED'}, controller});
   const session = new ServiceEntrySession({storage, newId: () => id, request: async (path, options) => {
@@ -82,8 +82,8 @@ for (const pushed of [false, true]) test(`r14e5: service entry validates the rec
   }});
   assert.equal(await session.enter('MERCHANT', 7, async () => {films++; return 'ended';}, {controllerHint: controller}), true);
   assert.equal(session.state, 'READY'); assert.equal(films, 0);
-  assert.deepEqual(calls.map(c => c[1]), ['GET','POST','GET']);
-  assert.equal(calls[2][0], SERVICE_READ);
+  assert.deepEqual(calls.map(c => c[1]), ['GET','POST']);
+  assert.equal(calls.some(c => c[0] === SERVICE_READ), false);
 }));
 
 // W2-B: the one service read replaces the old 'later complete projection' wait; a stale read is covered in test-service-entry-web.
@@ -124,7 +124,7 @@ test('r14e5: settled restoration reads once; explicit pending retry replays only
     return {command: serviceCommand};
   }});
   assert.equal(await failed.enter('MERCHANT', 7, async () => 'ended'), true);
-  assert.equal(requests, 3); assert.equal(pending.getItem('service-entry-pending-7'), null);
+  assert.equal(requests, 2); assert.equal(pending.getItem('service-entry-pending-7'), null);
 }));
 
 test('r14e5: non-delta adapters are rejected before any read; no whole-state client handler remains', async () => {
