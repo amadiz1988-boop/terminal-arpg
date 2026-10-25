@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { powerShellExecutable } from './lib/powershell-executable.mjs';
 
 const script = fileURLToPath(new URL('../ops/ro-stack/deploy-211/record-version.ps1', import.meta.url));
 const tokenOf = text => createHash('sha256').update(text).digest('hex').slice(0, 16);
@@ -28,7 +29,7 @@ function serve(files) {
 
 function record(origin, root) {
   return new Promise((resolve, reject) => {
-    const child = spawn('powershell.exe', [
+    const child = spawn(powerShellExecutable(), [
       '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script,
       '-Origin', origin, '-ProductionRoot', root, '-Label', 'fixture',
     ], { windowsHide: true });

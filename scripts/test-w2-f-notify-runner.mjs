@@ -141,3 +141,63 @@ test('npm action inventory includes pre/post lifecycle, rejects missing scripts,
   assert.throws(() => notifyActions(selected, {fixture: ''}), /empty npm/);
   assert.throws(() => notifyActions(selected, {fixture: 'node --test --test scripts/test-inner.mjs'}), /duplicate Node/);
 });
+
+test('served executable selection retains Windows and selects PowerShell 7 on non-Windows', async () => {
+  const {powerShellExecutable} = await import('./lib/powershell-executable.mjs');
+  for (const [platform, executable] of [['win32', 'powershell.exe'], ['linux', 'pwsh'], ['darwin', 'pwsh']])
+    assert.equal(powerShellExecutable(platform), executable, platform);
+  assert.equal(powerShellExecutable(), process.platform === 'win32' ? 'powershell.exe' : 'pwsh');
+});
+
+test('notify canonical identity rejects aliases across script, test, serial and npm; discovery uses that identity', async () => {
+  const {symlinkSync} = await import('node:fs');
+  const {discoverNotifyTests} = await import('./lib/notify-plan.mjs');
+  fixture(() => {
+    writeFileSync('scripts/test-mark.mjs', "throw new Error('duplicate plan must be rejected before spawn');\n");
+    symlinkSync('test-mark.mjs', 'scripts/test-alias.mjs', 'file');
+    const canonical = 'scripts/test-mark.mjs';
+    const aliases = ['scripts/./test-mark.mjs', 'scripts//test-mark.mjs', 'scripts/test-alias.mjs'];
+    if (process.platform === 'win32') aliases.push('scripts/TEST-MARK.mjs');
+    for (const alias of aliases) {
+      for (const extra of [script(alias),
+        {runner: 'test', node: ['--test-concurrency=1'], files: [alias]},
+        {runner: 'serial-script', node: [], entry: 'scripts/run-orphan-mutations.mjs', files: [alias]},
+        {runner: 'npm', script: 'fixture'}]) {
+        const selected = [script(canonical), extra];
+        const registry = {fixture: `node ${alias}`};
+        assert.throws(() => compilePlan(selected, registry), /duplicate execution/, `${alias}: ${extra.runner}`);
+        assert.throws(() => notifyActions(selected, registry), /duplicate execution/, `${alias}: inventory`);
+      }
+      assert.deepEqual(notifyActions([script(alias)]).flatMap(action => action.files), [canonical], alias);
+    }
+    assert.deepEqual(discoverNotifyTests(), [canonical]);
+    assert.deepEqual(discoverNotifyTests(), notifyActions([script('scripts/./test-mark.mjs')]).flatMap(action => action.files));
+    if (process.platform !== 'win32') {
+      writeFileSync('scripts/test-MARK.mjs', '');
+      assert.equal(notifyActions([script(canonical), script('scripts/test-MARK.mjs')]).length, 2, 'case-sensitive platforms retain distinct files');
+    }
+  });
+});
+
+test('npm option names and inherited or unknown names fail closed at top-level and nested invocation', {timeout: 60000}, () => {
+  fixture(dir => {
+    writeFileSync('scripts/test-mark.mjs', "import {appendFileSync} from 'node:fs'; appendFileSync('marks.txt', 'run\\n');\n");
+    const registry = {'--help': 'node scripts/test-mark.mjs', fixture: 'npm run --help'};
+    writeFileSync('package.json', JSON.stringify({scripts: registry}));
+    for (const name of ['--help', '-h', 'missing', 'toString', '__proto__']) {
+      const scripts = Object.assign(Object.create({inherited: 'node scripts/test-mark.mjs'}), registry);
+      for (const selected of [[{runner: 'npm', script: name}], [{runner: 'npm', script: 'outer'}]]) {
+        scripts.outer = `npm run ${name}`;
+        assert.throws(() => compilePlan(selected, scripts), /invalid npm script|missing npm script/, name);
+        assert.throws(() => notifyActions(selected, scripts), /invalid npm script|missing npm script/, name);
+      }
+    }
+    assert.throws(() => compilePlan([{runner: 'npm', script: 'inherited'}], Object.create({inherited: 'node scripts/test-mark.mjs'})), /missing npm script/);
+    assert.throws(() => runNotifySuite([{runner: 'npm', script: '--help'}]), /invalid npm script/);
+    assert.throws(() => readFileSync(join(dir, 'marks.txt')), {code: 'ENOENT'}, 'rejected npm option must not execute a child');
+    const valid = {prefixture: 'node scripts/test-mark.mjs', fixture: 'node scripts/test-main.mjs', postfixture: 'node scripts/test-post.mjs'};
+    assert.deepEqual(compilePlan([{runner: 'npm', script: 'fixture'}], valid), [['npm', 'run', 'fixture']]);
+    assert.deepEqual(notifyActions([{runner: 'npm', script: 'fixture'}], valid).flatMap(action => action.files),
+      ['scripts/test-mark.mjs', 'scripts/test-main.mjs', 'scripts/test-post.mjs']);
+  });
+});
