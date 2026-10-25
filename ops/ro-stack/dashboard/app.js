@@ -10725,12 +10725,11 @@ function waitAllocationResult(commandId, charId, kind, key, scope, deadlineMs, o
 }
 function observeSkillAllocationField(field) {
   for (const intent of statCommandQueue) if (field === intent.stat || field === 'statusPoint') intent[field] = false;
-  if (['skills', 'skillPoint', 'basicSkillLevel'].includes(field))
-    for (const [id, projection] of skillCommandProjections) {
-      projection[field] = false;
-      if (projection.closed && !projection.skills && !projection.skillPoint &&
-          (projection.skillId !== 1 || !projection.basicSkillLevel)) skillCommandProjections.delete(id);
-    }
+  for (const [id, projection] of skillCommandProjections) {
+    if (['skills', 'skillPoint', 'basicSkillLevel'].includes(field)) projection[field] = false;
+    if (projection.closed && !projection.skills && !projection.skillPoint &&
+        (projection.skillId !== 1 || !projection.basicSkillLevel)) skillCommandProjections.delete(id);
+  }
 }
 let appCommandController = null, appCommandCharId = null, appCommandPageHidden = false;
 function resetAppCommandScope() {
@@ -10987,6 +10986,8 @@ async function processStatCommandQueue(intent) {
     const result = await sendStatIntent(intent, intent.experience ?? null);
     if (!scope.isCurrent()) return;
     markExperienceResponse(intent.experience);
+    if (allocationReceipt(result?.command ?? result, 'stat', intent.stat))
+      deliverAppCommand(result, intent.commandId, intent.characterId);
     if (!statCommandQueue.includes(intent) || globalThis.StateDelta.commands.isTerminal(globalThis.StateDelta.commands.latest(intent.commandId))) return;
     if ((result?.commandId && result.commandId !== intent.commandId) ||
         (result?.command?.commandId && result.command.commandId !== intent.commandId))
@@ -11006,8 +11007,11 @@ async function processStatCommandQueue(intent) {
       ? `能力配點確認中（${statCommandQueue.length}）` : '伺服器已確認能力配點';
   } catch (error) {
     const bus = globalThis.StateDelta.commands;
-    if (!scope.isCurrent() || !statCommandQueue.includes(intent) || bus.isTerminal(bus.latest(intent.commandId))) return;
+    if (!scope.isCurrent()) return;
     const terminal = error.payload?.command ?? error.data?.command;
+    if (allocationReceipt(terminal, 'stat', intent.stat))
+      deliverAppCommand(terminal, intent.commandId, intent.characterId);
+    if (!statCommandQueue.includes(intent) || bus.isTerminal(bus.latest(intent.commandId))) return;
     if (terminal && bus.isTerminal(terminal)) { if (terminal.commandId === intent.commandId && Number(terminal.charId) === intent.characterId) bus.deliver({ command: terminal }); return; }
     if (globalThis.CommandTracking.commandAdmissionRefused(error)) {
       const payload = error.payload ?? error.data,
@@ -11350,6 +11354,7 @@ $('#skillList').onclick = async (event) => {
       $('#skillNotice').textContent = '伺服器已確認技能配點';
     } else if (outcome === 'UNKNOWN_CLOSED') {
       projection.closed = true;
+      observeSkillAllocationField(null);
       $('#skillNotice').textContent = globalThis.StateDelta.COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED;
     } else $('#skillNotice').textContent = skillRefusalText(settled);
   } finally { if (scope.isCurrent()) { if (!projection.closed) skillCommandProjections.delete(commandId); button.disabled = false; } }

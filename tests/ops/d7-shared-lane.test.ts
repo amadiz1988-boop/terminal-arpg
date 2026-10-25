@@ -88,6 +88,36 @@ function rig() {
 const flush = async () => { for (let i = 0; i < 8; i++) await new Promise(resolve => setImmediate(resolve)); };
 
 describe('D7 shared UI lane / Native receipt values', () => {
+  it.each(['fields-first', 'closed-first'])('skill stale retirement works with %s ordering', async order => {
+    const h = rig(), skill = h.skill(2);
+    const fields = () => h.c.native({ skills: [{ id: 2, level: 4, up: false }], skillPoint: 0,
+      domainRevisions: { inventory: 2, vitals: 2 } });
+    if (order === 'fields-first') fields();
+    h.push(0, 'FAILED', { reasonCode: 'RUNTIME_RESTARTED_RESULT_UNKNOWN' });
+    await skill.done;
+    if (order === 'closed-first') {
+      expect(h.c.pending()).toBe(1);
+      fields();
+    }
+    expect(h.c.pending()).toBe(0);
+    const next = h.skill(2);
+    expect(h.requests).toHaveLength(2);
+    h.c.change(); await next.done;
+  });
+
+  it.each(['resolve', 'reject'])('HTTP %s can enrich a receiptless terminal without another push', async transport => {
+    const h = rig(), done = h.c.add('str');
+    h.push(0, 'CONFIRMED'); await flush();
+    const command = { commandId: h.requests[0].body.commandId, charId: 7, action: 'allocate_stat_point', status: 'CONFIRMED',
+      receipt: { stat: 'str', value: 4, points: 91, applied: 3 } };
+    if (transport === 'resolve') h.requests[0].resolve({ command });
+    else h.requests[0].reject(Object.assign(new Error('lost acceptance'), { data: { command } }));
+    await flush();
+    expect(h.c.pending()).toBe(0);
+    expect((await done).accepted).toBe(true);
+    expect(h.c.view()).toMatchObject({ str: 4, statusPoint: 91 });
+    expect(h.requests).toHaveLength(1);
+  });
   it('an existing item action occupies the same eight slots and is blocked when stat/skill fill them', async () => {
     const h = rig(), item = h.item();
     for (let i = 0; i < 6; i++) void h.c.add('str');
@@ -148,6 +178,17 @@ describe('D7 shared UI lane / Native receipt values', () => {
     expect(h.c.state().derived.skills[0]).toMatchObject({ level: 7, up: false });
     expect(h.c.pending()).toBe(0);
     expect(h.requests).toHaveLength(2);
+  });
+
+  it('an earlier allocation delta must not suppress a later allocation receipt', async () => {
+    const h = rig(), first = h.c.add('str'), second = h.c.add('str');
+    h.c.native({ str: 2, statusPoint: 98, domainRevisions: { stat: 2 } });
+    h.push(0, 'CONFIRMED', { receipt: { stat: 'str', value: 2, points: 98, applied: 1 } });
+    await first;
+    h.push(1, 'CONFIRMED', { receipt: { stat: 'str', value: 3, points: 96, applied: 1 } });
+    await second;
+    expect(h.c.pending()).toBe(0);
+    expect(h.c.view()).toMatchObject({ str: 3, statusPoint: 96 });
   });
 
   it('out-of-order stat receipts preserve the newest allocation value and remaining points', async () => {
