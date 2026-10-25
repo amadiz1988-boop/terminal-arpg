@@ -1,3 +1,9 @@
+## 2026-10-25 09:47:24 (UTC+8) G8L-211 P-RETIRE P2 RESULT
+
+已完成並推送產品提交 6be8da975d72db6b4034733cf18848217e79f41b，遠端分支及 PR #368 head 均已核對相同：https://github.com/amadiz1988-boop/terminal-arpg/pull/368 （OPEN、MERGEABLE，未合併）。退休 F148/F150/F154/F155 與 QUEST_PAGE 推進，僅刪 Web consumer，不改 Native；依第2輪授權同步嚴格事件期望、唯一變異錨點、ceiling 43→41，保留原 state DEBT／allowlist。受測來源全程乾淨；11/11 有限組完成且預期退出（events-mutation 預期 rc=1，由指定原安全斷言 kill），driver rc=0。事件300 pass／2既有skip；quest20 pass／2既有TODO，5/5 quest mutant killed；registry/pins732 pass；Native-wait107 pass；lint rc=0；player-tooling77 pass；npm test pretest2/2＋1049/1049，官方SKIP-COUNT npmtest 0/0。所有case並非全綠：既有2 skip不算PASS；兩個G273 TODO真失敗在base與head同點同訊息（M1 hub navigation keeps 補給中 across lean/full polls and every interest；full M1 supply trip, including Rainbow Bridge idle-parent supply, keeps 補給中 then clears；'待機中' !== '補給中'），交中控另派修。證據 E:/codex-task-data/g211-retire-p2/REPORT.md、r2-validation-results.json、r2-summary.json、逐組r2-*.log；逐條測試改動表及原廠對照已附。完整notify／完整localci／正式runtime與UI/p95未做，交中控合併閘門。容量例外依prompt.txt:22–23，快照共11個OPEN PR，未關其他PR；全專案進行中分支數未盤點。
+
+分支 fix/G8L-211-p-retire-p2；未部署、未合併、未動Native/runtime/DB。下一步：交中控審查與完整notify合併閘門。 Linear同步未執行：本session無Linear連接器，交中控同步此筆原文，禁止以本機token繞過。
+
 ## 2026-10-25 09:27:00 (UTC+8) G8L-211 P-RETIRE P2 START
 
 第2輪續作；四項核准修正已提交 6be8da975d72db6b4034733cf18848217e79f41b，產品分支尚未推送、PR尚未建立；11組有限驗收執行中，未預報PASS。model=ocx-claude-native--gpt-6.1-sol effort=high（run.cmd:6）。不補造第一輪START。
