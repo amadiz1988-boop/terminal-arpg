@@ -82,8 +82,9 @@ describe('offline private asset preparation', () => {
     if (side === 'source') rmSync(f.source);
     else mkdirSync(join(f.checkout, 'public/ro/client/ui'), { recursive: true });
     writeFileSync(external, f.bytes);
-    symlinkSync(external, link, 'file');
+    let failure: unknown;
     try {
+      symlinkSync(external, link, 'file');
       expect(lstatSync(link).isSymbolicLink()).toBe(true);
       // Link rejection must precede guards that would resolve its target.
       expect(() => materializeRecordedAssets(f.checkout, [f.asset])).toThrow('asset_symlink_forbidden');
@@ -92,11 +93,19 @@ describe('offline private asset preparation', () => {
       expect(lstatSync(link).isSymbolicLink()).toBe(true);
       expect(() => materializeRecordedAssets(f.checkout, [f.asset])).toThrow('asset_symlink_forbidden');
       expect(existsSync(external)).toBe(false);
+    } catch (error) {
+      failure = error;
+      throw error;
     } finally {
-      // Unlink the entry itself; recursive rm need not handle a dangling Windows link.
-      unlinkSync(link);
+      try {
+        // Unlink the entry itself; never replace the original test failure.
+        unlinkSync(link);
+        expect(lstatSync(link, { throwIfNoEntry: false })).toBeUndefined();
+      } catch (error) {
+        if (!failure) throw error;
+        console.error('symlink fixture cleanup failed:', error);
+      }
     }
-    expect(lstatSync(link, { throwIfNoEntry: false })).toBeUndefined();
   });
 
   it.each(['ghost-island-production', 'private-assets/local-ingest'])('rejects forbidden source and destination %s', (name) => {
