@@ -1,3 +1,9 @@
+## 2026-10-25 23:38:01 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #366 MERGED -> bcd7902a9e16c728922fc337829e471b9351e726
+
+head c0c2a4691965e033ffb48348162d3ee6ccb996a0, --match-head-commit
+
+CI GREEN, batch baseline 4f2ec1cb1f4033d46da07ce4831a7536092c1deb, heads c0c2a4691965e033ffb48348162d3ee6ccb996a0, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-7d7dc3124cde45bf98e28179202ad85c, 1226s
+
 ## 2026-10-25 23:36:45 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #366 @ c0c2a4691965e033ffb48348162d3ee6ccb996a0
 
 Web 基線紅兩支：gacha CRLF 讀檔、superset 改讀現行出處＋離線素材準備
