@@ -10,7 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { encodeSseEvent } from './combat-sse.mjs';
 import { hasStateLoadSlot, loadStateWithDeadline, stateLoadInterval } from './state-load-context.mjs';
 import {
-  stateHash, heartbeatFrame, checkFullWaiting, validToken, freshestPosition, parseEventId,
+  stateHash, heartbeatFrame, validToken, freshestPosition, parseEventId,
   WAKE_HINT_TTL_MS, WAKE_HINT_GRACE_MS, MAXIMUM_WAKE_LOADS, writeFull, diffBody, patchFrame,
   holderOf, isTaken, rememberTaken, takenFrame, takeFrom, canWrite,
   rejectTaken, markTaken, checkSafetyNet, confirmSafetyPending, syncCommandSource, createItemFacts,
@@ -46,7 +46,6 @@ export class StateSseBroker {
     clock = Date.now,
     relay = null, itemFacts = null, itemFactsVersion = null, // itemId -> item facts for every pushed bag slot (cached per version()); none: the bare Native slot
     settingsProvider = null,
-    fullWaitMs = 1_500,
     safetyGraceMs = 2_000,
     safetyBudget = 25,
     log = (line) => console.warn(line),
@@ -57,7 +56,6 @@ export class StateSseBroker {
     this.taken = new Map(); // characterId -> Map(token -> expiresAt): connections that lost the character
     this.settingsProvider = settingsProvider;
     this.settings = { enabled: true, delta: false, safetyNetMs: 5_000, commandSource: 'web' };
-    this.fullWaitMs = fullWaitMs;
     this.safetyGraceMs = safetyGraceMs;
     this.log = log;
     // characterId -> count of installed bodies (wake reads and ordinary loads); a read that straddles a newer install is dropped.
@@ -105,7 +103,7 @@ export class StateSseBroker {
     this.timer = null;
     this.heartbeatTimer = null;
     this.checking = false;
-    this.metrics = { accepted: 0, rejected: 0, wakes: 0, checks: 0, frames: 0, unchanged: 0, errors: 0, timeouts: 0, deferred: 0, mismatches: 0, published: 0, replayed: 0, fulls: 0, safetyMisses: 0, taken: 0, takenRejected: 0, stalled: 0, stalledClosed: 0, overLimitClosed: 0, staleClosed: 0, safetyChecks: 0, safetyCompared: 0, wakeReads: 0, staleWakeReads: 0, staleReads: 0, patches: 0, degraded: 0 };
+    this.metrics = { accepted: 0, rejected: 0, wakes: 0, checks: 0, frames: 0, unchanged: 0, errors: 0, timeouts: 0, deferred: 0, mismatches: 0, published: 0, replayed: 0, fulls: 0, safetyMisses: 0, taken: 0, takenRejected: 0, stalled: 0, stalledClosed: 0, overLimitClosed: 0, staleClosed: 0, safetyChecks: 0, safetyCompared: 0, wakeReads: 0, staleWakeReads: 0, staleReads: 0, patches: 0 };
   }
 
   // Only Native full/delta clients are admitted. One connection holds the character;
@@ -161,7 +159,7 @@ export class StateSseBroker {
       characterId,
       optIn, token, resume, forceFull, sessionHash, presenceId,
       dirty: false, body: {character: {charId: characterId}}, computing: false, hash: null, lastLoadAt: 0, lastSuccessAt: 0, failures: 0, trailing: null, closed: false,
-      delta, wantFull: null, fullDeadline: 0, stalledAt: null /* a write returned false (writableNeedDrain) until drain */, relayAttached: false,
+      delta, wantFull: null, stalledAt: null /* a write returned false (writableNeedDrain) until drain */, relayAttached: false,
     };
     this.viewers.add(viewer);
     if (!this.byCharacter.has(characterId)) this.byCharacter.set(characterId, new Set());
@@ -245,8 +243,6 @@ export class StateSseBroker {
   }
   requireFull(viewer, reason) {
     viewer.wantFull = reason;
-    viewer.fullExpired = viewer.waitingAt !== undefined;
-    viewer.fullDeadline = this.clock() + this.fullWaitMs;
   }
   // With the viewer: the itemfacts events of the bag slots in the frame go ahead of it (write() registers them once written).
   deltaFrame(event, viewer = null) {
@@ -285,10 +281,7 @@ export class StateSseBroker {
   // Hot-field baselines bypass API admission and its load throttle.
   hotFull(viewer, mirror, reason) {
     if (viewer.closed) return;
-    if (viewer.waitingAt !== undefined) this.finishWaiting(viewer, 'full');
     viewer.wantFull = null;
-    viewer.degraded = false;
-    viewer.fullExpired = false;
     viewer.gone = false;
     viewer.hotRevision = (viewer.hotRevision ?? 0) + 1;
     this.bumpBodyGen(viewer.characterId);
@@ -329,10 +322,8 @@ export class StateSseBroker {
         // A Native full is forwarded without an API body or a follow-up read.
         this.hotFull(viewer, event, viewer.wantFull ?? event.reason);
       } else if (event.type === 'gone') {
-        // Native answered: the wait ends like a full (a viewer degraded while the hub was down must get heartbeats again).
-        if (viewer.waitingAt !== undefined) this.finishWaiting(viewer, 'gone');
+        // Native answered: gone ends the baseline wait without ending the transport.
         viewer.gone = true; viewer.wantFull = null; viewer.dirty = false;
-        viewer.degraded = false; viewer.fullExpired = false;
         this.write(viewer, this.deltaFrame(event));
       } else if (event.type === 'reject') {
         // Native refused the SUB (owner table full): tell the page when to come back (retryMs, like a 503 Retry-After) and end this
@@ -366,7 +357,6 @@ export class StateSseBroker {
   }
 
   close(viewer) {
-    if (viewer.waitingAt !== undefined) this.finishWaiting(viewer, 'closed');
     if (viewer.closed) return;
     viewer.closed = true;
     viewer.loadController?.abort(new Error('state_load_closed'));
@@ -421,7 +411,7 @@ export class StateSseBroker {
           // Healthy waiting (including gone) is not transport failure. Omit seq/epoch until a baseline is held.
           const pushed = viewer.delta && this.relay?.healthy;
           const vouched = pushed || now - viewer.lastSuccessAt < 3 * Math.max(this.refreshMs, this.settings.safetyNetMs);
-          if (vouched && viewer.stalledAt === null && (!viewer.degraded || pushed)) {
+          if (vouched && viewer.stalledAt === null) {
             try { this.write(viewer, heartbeatFrame(now, mirror)); } catch { this.metrics.staleClosed += 1; this.close(viewer); }
           }
         }
@@ -647,19 +637,8 @@ export class StateSseBroker {
     }
     const now = this.clock();
     for (const [id, entry] of this.expectedWakes) if (entry.until <= now) this.expectedWakes.delete(id);
-    for (const viewer of this.viewers) {
-      if (viewer.gone) continue;
-      // No viewer is ever re-read on a timer, pushed or not (G8L-211 E1: the 5 s full reread is gone, it is not a fallback either).
-      // Only a command-result wake (also one deferred until drain) or a pending connect full re-reads; a lost hub ends in the client's lock / login redirect.
-      checkFullWaiting.call(this, viewer, now);
-    }
+    // Pending full is answered only by Native; transport silence is handled by the client's existing watchdog.
     await this.flush();
-  }
-  finishWaiting(viewer, outcome) {
-    const waitedSeconds = Math.max(0, this.clock() - viewer.waitingAt) / 1000;
-    this.metrics.waitingSeconds = (this.metrics.waitingSeconds ?? 0) + waitedSeconds;
-    this.log(`STATE_SSE_FULL_WAIT ${JSON.stringify({ characterId: viewer.characterId, source: 'no_mirror', at: this.clock(), count: this.metrics.waitingCount, waitedSeconds, outcome })}`);
-    delete viewer.waitingAt;
   }
   // Observable load picture: legacyViewers (not pushed) should normally be 0; periodicReads is the number of timer-driven full
   // rereads, which no longer exist (always 0, kept so a dashboard can alarm on it).

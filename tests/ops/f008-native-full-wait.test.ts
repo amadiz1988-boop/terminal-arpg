@@ -15,10 +15,12 @@ it('F008 healthy/down/down-up: zero synthetic degraded or world reads; late Nati
       const relay = new PaNotifyRelay({transport, clock: Date.now});
       transport.up(scenario === 'healthy');
       const loadState = vi.fn(async () => {throw Error('world read forbidden');});
-      const broker = new StateSseBroker({relay, clock: Date.now, loadState, log() {}});
+      // The JS API's null defaults narrow its inferred types, not its supported relay/token inputs.
+      const broker = new StateSseBroker({relay, clock: Date.now, loadState, log() {}} as unknown as ConstructorParameters<typeof StateSseBroker>[0]);
       broker.applySettings({delta: true, commandSource: 'native'});
-      const events: {type: string; data: Record<string, any>}[] = [];
+      const events: {type: string; data: {f?: {hp: number[]}; command?: unknown}}[] = [];
       const response = Object.assign(new EventEmitter(), {
+        writableEnded: false,
         writeHead() {},
         write(frame: string) {
           const type = frame.match(/^event: (.+)$/m)?.[1];
@@ -29,7 +31,7 @@ it('F008 healthy/down/down-up: zero synthetic degraded or world reads; late Nati
         end() {this.writableEnded = true;},
       });
       try {
-        expect(broker.subscribe({response, accountId: 8, characterId: 7, optIn: true, token: 'f008-token'})).toBe(true);
+        expect(broker.subscribe({response, accountId: 8, characterId: 7, optIn: true, token: 'f008-token'} as unknown as Parameters<typeof broker.subscribe>[0])).toBe(true);
         const timerCount = vi.getTimerCount();
         const snapshots = transport.snapshots.length;
         const calls = transport.calls.length;
@@ -50,7 +52,7 @@ it('F008 healthy/down/down-up: zero synthetic degraded or world reads; late Nati
         }
         transport.emit(full(1, {hp: [4, 10]}));
         expect(events.filter(event => event.type === 'full')).toHaveLength(1);
-        expect(events.find(event => event.type === 'full')?.data.f.hp).toEqual([4, 10]);
+        expect(events.find(event => event.type === 'full')?.data.f?.hp).toEqual([4, 10]);
         const commandId = '923e4567-e89b-42d3-a456-426614174000';
         transport.emit({v: 1, t: 'command', cid: 7, epoch: 'e1', command: {commandId, charId: 7, status: 'CONFIRMED', result: {value: 42}}});
         expect(events.filter(event => event.type === 'command').map(event => event.data.command)).toEqual([
