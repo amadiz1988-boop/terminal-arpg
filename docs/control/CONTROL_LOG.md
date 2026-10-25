@@ -1,3 +1,12 @@
+## 2026-10-25 12:56:20 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #122 @ 2474df42603528e55b1057d60163a136cf5343ea
+
+Native main 專用測試基線編譯紅修復（gacha-native／CR3）
+
+CI GREEN, batch baseline b3bb2e36a07de8f592fe19b504a4b688d97312ed, heads 2474df42603528e55b1057d60163a136cf5343ea, logs E:\codex-task-data\g211-merge-gate\runs\logs\native-batch-3dc77d0a92c34f03a3a50099a166f43f, 3939s
+
+Tests approval: 中控 10/25：只修 4 支專用測試的編譯／接線使其跑在正式本體；原斷言保留、無 skip；三項正式本體變異全紅、還原全綠；sol 窄複審 PASS 0 findings
+SkipCi: False
+
 ## 2026-10-25 11:27:16 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #368 MERGED -> 08a20418d97918023804a8ed85a96a633181df7f
 
 head 73c3de1a216e49f26de610d2f5fbff9b21608d1d, --match-head-commit
