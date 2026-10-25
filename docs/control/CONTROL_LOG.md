@@ -1,3 +1,9 @@
+## 2026-10-26 01:28:02 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #369 MERGED -> f318b8ac3c2ca09e392b12247ebd6dcda8d21667
+
+head b2f94f30e40add8862346a878124099a19cb46d2, --match-head-commit
+
+CI GREEN, batch baseline 5abd7b023a2ab3cdca3a3c69de8b068fc3bff564, heads b2f94f30e40add8862346a878124099a19cb46d2, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-79aa9b7f5c5d4444b923fa789378438f, 1474s
+
 ## 2026-10-26 01:26:44 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #369 @ b2f94f30e40add8862346a878124099a19cb46d2
 
 handler-native-wait-manifest 去行號＋冪等重產，止住每次 dashboard 改動的合併衝突
