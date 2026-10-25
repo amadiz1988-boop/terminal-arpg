@@ -1,3 +1,9 @@
+## 2026-10-25 12:57:37 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #122 MERGED -> 401341ff2d8d0d91c09773dcfbefa89534b97fde
+
+head 2474df42603528e55b1057d60163a136cf5343ea, --match-head-commit
+
+CI GREEN, batch baseline b3bb2e36a07de8f592fe19b504a4b688d97312ed, heads 2474df42603528e55b1057d60163a136cf5343ea, logs E:\codex-task-data\g211-merge-gate\runs\logs\native-batch-3dc77d0a92c34f03a3a50099a166f43f, 3939s
+
 ## 2026-10-25 12:56:20 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #122 @ 2474df42603528e55b1057d60163a136cf5343ea
 
 Native main 專用測試基線編譯紅修復（gacha-native／CR3）
