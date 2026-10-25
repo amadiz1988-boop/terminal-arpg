@@ -282,7 +282,7 @@ function clientFixture() {
   const streams = [];
   const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
     Date: { now: () => clock.now }, setTimeout() { return 1; }, clearTimeout() {}, authenticated: true, ObservationInterest: { NO_WEB: 'NO_WEB' }, currentWebInterest: () => 'COMBAT_PAGE',
-    $: () => ({ classList: { contains: () => false, toggle() {} }, focus() {}, addEventListener() {} }), refresh: () => {}, fillInventoryMetadata: () => {}, reopenStateStream() {},
+    $: () => ({ classList: { contains: () => false, toggle() {} }, focus() {}, addEventListener() {} }), refresh: () => {}, fillInventoryMetadata: () => {}, reopenStateStream() {}, restartStatePolling() {},
     EventSource: class { constructor() { this.readyState = 1; this.listeners = {}; streams.push(this); } addEventListener(type, fn) { this.listeners[type] = fn; } close() {} },
     crypto: { randomUUID: () => 'tok' }, URL, StateDelta: deltaContext.StateDelta, document: { visibilityState: 'visible', hidden: false }, encodeURIComponent,
     stateStream: null, stateStreamInterest: null, stateStreamSeenAt: 0, stateStreamRetryMs: 2000, stateStreamRetryTimer: null, stateStreamHeartbeatMs: 15_000,
@@ -316,7 +316,7 @@ test('5: an explicit degrade keeps the live stream while awaiting a Native full'
   const h = clientFixture();
   h.fire('full', { v: 1, t: 'full', cid: 7, epoch: 'e1', seq: 1, f: { phase: 'AUTO_FARM' } });
   assert.equal(h.healthy(), true);
-  h.fire('degraded', { v: 1, t: 'degraded', cid: 7, reason: 'no_mirror' });
+  h.fire('degraded', { v: 1, t: 'degraded', cid: 7, reason: 'no_mirror', hubHealthy: true });
   assert.equal(vm.runInContext('stateStream.readyState', h.c), 1, 'waiting retains the open transport');
   assert.equal(vm.runInContext('stateStreamSession.isDegraded()', h.c), true);
 });
