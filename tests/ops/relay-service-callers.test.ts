@@ -206,7 +206,8 @@ try {
     assert.equal(streams.length,1,'taken caller never auto-reclaims ownership');
   } else if(scenario==='hub-down') {
     transport.up(false);await advance(4000);await broker.tick();await drain();
-    assert.equal(streams[0].aborted,true,'actual unavailable-hub degraded must close transport');assert.equal(panel.inert,true);
+    await advance(41000); // reach the existing 45s silence boundary exactly; the following 30s deadline is unchanged
+    assert.equal(streams[0].aborted,true,'actual unavailable hub must lose transport liveness');assert.equal(panel.inert,true);
     await advance(29999);assert.deepEqual(navigations,[]);await advance(1);assert.deepEqual(navigations,['/'],'hub loss retains the true-disconnect deadline');
   } else if(scenario==='disconnect') {
     await pushFull();streams[0].response.end();await drain();assert.equal(panel.inert,true);

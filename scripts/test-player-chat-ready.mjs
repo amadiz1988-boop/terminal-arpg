@@ -30,7 +30,7 @@ function constSource(name) {
   return app.slice(start, balanced(app, app.indexOf('{', start))) + ';';
 }
 const auxiliaryStart=app.indexOf("  for (const type of ['social','gameplay','voice','service','mail','diary'])");
-const auxiliaryEnd=app.indexOf('  // Native has not supplied a full yet.',auxiliaryStart);
+const auxiliaryEnd=app.indexOf("  stream.addEventListener('taken'",auxiliaryStart);
 assert.ok(auxiliaryStart>0&&auxiliaryEnd>auxiliaryStart);
 const auxiliary=app.slice(auxiliaryStart,auxiliaryEnd);
 function submitSource() {

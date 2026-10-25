@@ -45,7 +45,7 @@ async function rig(characters = [7]) {
 test('server: Native arrives after healthy waiting: exactly one full, then only deltas/patches; zero degrades', { timeout: 120_000 }, async () => {
   const r = await rig([7, 8]);
   for (let second = 0; second < 120; second += 1) await r.advance(1000);
-  assert.equal(r.broker.metrics.degraded, 0, 'healthy waiting does not count failures');
+  assert.equal(Object.hasOwn(r.broker.metrics, 'degraded'), false, 'server degradation counter is retired');
   assert.equal(of(r.responses.get(7), 'degraded').length, 0);
   r.transport.emit(full(2, MIRROR, 'e1', 7));
   await sleep(60);
@@ -57,7 +57,7 @@ test('server: Native arrives after healthy waiting: exactly one full, then only 
   assert.equal(of(response, 'full').length, 1, 'exactly one full after the recovery');
   assert.ok(of(response, 'delta').length >= 1);
   assert.equal(of(r.responses.get(8), 'full').length, 0, 'the other character was not touched');
-  assert.equal(r.broker.metrics.degraded, 0, 'a late full is not a failure');
+  assert.equal(Object.hasOwn(r.broker.metrics, 'degraded'), false, 'a late full cannot recreate the retired counter');
   r.close();
 });
 
@@ -83,7 +83,7 @@ test('server: heartbeat proves hub liveness without a baseline, but real hub los
     assert.equal(transport.snapshots.length, 1, 'only the initial connect SNAP');
     transport.up(false);
     await broker.tick();
-    assert.equal(of(response, 'degraded').length, 1, 'actual hub failure still notifies the client');
+    assert.equal(of(response, 'degraded').length, 0, 'hub failure is transport loss, not a server world event');
     t.mock.timers.tick(1000);
     assert.equal(of(response, 'heartbeat').length, 1, 'a dead hub cannot renew transport health');
     transport.up(true);
@@ -199,13 +199,13 @@ function appFixture() {
   return { c, el, streams, timers, refreshes, clock, fire, startPolling: () => vm.runInContext('restartStatePolling()', c) };
 }
 const FULL = { v: 1, t: 'full', cid: 7, epoch: 'e1', seq: 1, f: { phase: 'AUTO_FARM' } };
-const DEGRADED = { v: 1, t: 'degraded', cid: 7, reason: 'no_mirror', hubHealthy: true };
+const WAITING = { timestamp: 1 };
 
 test('client: a degraded stream triggers zero /api/state polling over a long simulated period', () => {
   const h = appFixture();
   h.startPolling();
   h.fire('full', FULL);
-  h.fire('degraded', DEGRADED);
+  h.fire('heartbeat', WAITING);
   h.refreshes.length = 0;
   for (let tick = 0; tick < 2000; tick += 1) { h.clock.now += 5000; h.c.intervalFn(); } // ~2.7 hours of poll ticks
   assert.deepEqual(h.refreshes, [], 'the fallback poll never fires while degraded');
@@ -216,7 +216,7 @@ test('client: degraded keeps the last data and open stream without lock or resub
   h.fire('full', FULL);
   const first = h.streams.at(-1);
   h.refreshes.length = 0;
-  h.fire('degraded', DEGRADED);
+  h.fire('heartbeat', WAITING);
   assert.notEqual(first.closed, true, 'the waiting stream remains open');
   assert.equal(h.el('#connectionLock').classes.has('hidden'), true, 'waiting keeps the screen unlocked');
   assert.equal(h.el('#status').textContent, '待機中', 'the AFK label is not touched');
@@ -226,11 +226,11 @@ test('client: degraded keeps the last data and open stream without lock or resub
   const count = h.streams.length;
   h.c.openStateStream();
   assert.equal(h.streams.length, count);
-  h.fire('degraded', DEGRADED);
+  h.fire('heartbeat', WAITING);
   assert.equal(h.timers.filter(t => t.live).length, 0, 'duplicate healthy waiting arms no failure deadline');
   h.fire('full', {...FULL, seq: FULL.seq + 1});
   assert.equal(h.el('#connectionLock').classes.has('hidden'), true);
   assert.equal(h.timers.filter(t => t.live).length, 0, 'late full cancels waiting');
-  h.fire('degraded', DEGRADED);
+  h.fire('heartbeat', WAITING);
   assert.equal(h.timers.filter(t => t.live && t.ms === 30_000).length, 0, 'a healthy episode never gets a failure deadline');
 });
