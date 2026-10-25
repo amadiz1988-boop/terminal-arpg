@@ -5,7 +5,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 import {spawnSync} from 'node:child_process';
 import {freemem} from 'node:os';
-import {writeFileSync} from 'node:fs';
+import {readFileSync, writeFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import * as observation from '../ops/ro-stack/web-observation.mjs';
 import {createPushReadModel} from '../ops/ro-stack/dashboard-push-read-model.mjs';
@@ -71,20 +71,59 @@ function rig(options) {
 test('p2 quest mutations: viewing side effects and projection mutation are killed in memory', {timeout: 120000}, () => {
   const routeAnchor = '      const questRevision = String(';
   const identity = '{charId: Number(account.characterId), accountId: Number(account.accountId)}';
+  const savedAnchor = '    const questRuntime = service.publicState({ ...state, authority });';
+  const commitAnchor = "    if (\n      ['/api/quest-runtime/job-commit', '/api/assassin-quest/commit'].includes(url.pathname) &&";
+  const retiredHandler = `    if (
+      ['/api/quest-runtime/job-action', '/api/assassin-quest/action'].includes(url.pathname) &&
+      request.method === 'POST'
+    ) {
+      if (!account.characterId) throw new HttpError(409, '尚未建立角色');
+      const body = await requestBody(request);
+      if (!(await isSecondJobClosedTestAuthorized(account)))
+        return json(response, 403, {error: 'CLOSED_TEST_ONLY', code: 'CLOSED_TEST_ONLY'});
+      const requestedAdapterId = body.adapterId ??
+        (url.pathname === '/api/assassin-quest/action' ? 'ASSASSIN' : null);
+      const jobQuestService = registeredJobQuestService(requestedAdapterId);
+      try {
+        const result = await jobQuestService.act(
+          {charId: Number(account.characterId), accountId: Number(account.accountId)},
+          {action: String(body.action ?? ''), payload: body.payload ?? {}, expectedRevision: body.expectedRevision});
+        result.questRuntime = await withAvailableCareerTargets(
+          {charId: Number(account.characterId), accountId: Number(account.accountId)},
+          result.questRuntime, jobQuestService.adapter.id);
+        return json(response, 202, result);
+      } catch (error) {
+        if (error?.message === 'STALE_REVISION') throw new HttpError(409, '任務狀態已更新，請重新整理');
+        throw new HttpError(409, error?.message ?? '二轉任務操作失敗');
+      }
+    }
+`;
+  const tableAnchor = "  row('assassin.commit', 'POST', '/api/assassin-quest/commit', null, 'native', null, 'F096', 'RETIRE', '11-03', [G, N], RETIRE),";
+  const retiredRows = [
+    ['job-action', "  row('quest.jobAction', 'POST', '/api/quest-runtime/job-action', null, 'native', null, 'F096', 'RETIRE', '11-03', [G, N, C], { ...RETIRE, routeSet: false }),"],
+    ['assassin-action', "  row('assassin.action', 'POST', '/api/assassin-quest/action', null, 'native', null, 'F096', 'RETIRE', '11-03', [G, N], RETIRE),"],
+  ];
   const mutants = [
     ['route-reconcile', routeAnchor, `      await registeredJobQuestService('ASSASSIN').reconcile(${identity});\n${routeAnchor}`, 'viewing never saves'],
     ['route-save', routeAnchor, `      await questRuntimeService.loadContext(${identity});\n${routeAnchor}`, 'viewing never saves'],
     ['route-dispatch', routeAnchor, `      await registeredJobQuestService('ASSASSIN').bridge.dispatch({charId: Number(account.characterId)});\n${routeAnchor}`, 'viewing never dispatches'],
     ['route-mutate-projection', routeAnchor, `      observation.questRuntime.revision++;\n${routeAnchor}`, 'response is the read-only projection'],
-    ['read-reconcile', '    const { questRuntime } = await service.project(identity);',
+    ['read-reconcile', savedAnchor,
       '    const questRuntime = await service.reconcile(identity);', 'viewing never saves'],
+    ['read-unsaved-next', savedAnchor, '    const { questRuntime } = await service.project(identity);',
+      'the response shows the saved revision', 'test-g211-view-no-game-write.mjs', '^r3 quest: Knight'],
+    ['restore-action-handler', commitAnchor, retiredHandler + commitAnchor,
+      'retired action is not a revision conflict', null, '^r3 quest: retired action'],
+    ...retiredRows.map(([name, row]) => [`restore-${name}-row`, tableAnchor, row + '\n' + tableAnchor,
+      'retired registration is absent', null, '^r3 quest: retired action', '../ops/ro-stack/command-table.mjs']),
   ];
-  const target = fileURLToPath(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url));
   const childEnv = {...process.env};
   delete childEnv.NODE_TEST_CONTEXT;
-  for (const [name, from, to, failure] of mutants) {
+  for (const [name, from, to, failure, testFile, pattern, targetFile] of mutants) {
+    const target = fileURLToPath(new URL(targetFile ?? '../ops/ro-stack/dashboard.mjs', import.meta.url));
+    const original = targetFile ? readFileSync(target, 'utf8') : source;
     assert.ok(freemem() >= 4 * 1024 ** 3, 'STOP: available memory below 4 GiB');
-    assert.equal(source.split(from).length, 2, `${name}: unique mutation anchor`);
+    assert.equal(original.split(from).length, 2, `${name}: unique mutation anchor`);
     // Dashboard is evaluated as VM slices, so intercept its source read as well as module loads.
     const hook = `import fs from 'node:fs'; import {syncBuiltinESMExports, registerHooks} from 'node:module'; import {fileURLToPath} from 'node:url';
       const target=${JSON.stringify(target.replaceAll('\\', '/').toLowerCase())}, from=${JSON.stringify(from)}, to=${JSON.stringify(to)};
@@ -94,8 +133,8 @@ test('p2 quest mutations: viewing side effects and projection mutation are kille
       registerHooks({load(url,context,next){const r=next(url,context);return url.startsWith('file:')&&matches(new URL(url))?{...r,source:change(typeof r.source==='string'?r.source:Buffer.from(r.source).toString('utf8'))}:r;}});`;
     const child = spawnSync(process.execPath, ['--max-old-space-size=1024',
       '--import=data:text/javascript;base64,' + Buffer.from(hook).toString('base64'),
-      '--test', '--test-timeout=15000', '--test-name-pattern=^p2 quest: authorized QUEST_PAGE',
-      fileURLToPath(import.meta.url)], {encoding: 'utf8', timeout: 25000, maxBuffer: 2 * 1024 * 1024, windowsHide: true, env: childEnv});
+      '--test', '--test-timeout=15000', '--test-name-pattern=' + (pattern ?? '^p2 quest: authorized QUEST_PAGE'),
+      fileURLToPath(testFile ? new URL(testFile, import.meta.url) : import.meta.url)], {encoding: 'utf8', timeout: 25000, maxBuffer: 2 * 1024 * 1024, windowsHide: true, env: childEnv});
     const output = (child.stdout ?? '') + (child.stderr ?? '');
     if (process.env.G211_P2_QUEST_MUTATION_LOG_DIR)
       writeFileSync(`${process.env.G211_P2_QUEST_MUTATION_LOG_DIR}/p2-quest-mutation-${name}.log`, output);
@@ -192,7 +231,7 @@ test('r3 quest: retired action URLs return 404 twice without writes or dispatch 
           const result = await gate.request(request, {}, h.context.requestBody, h.context.json,
             () => vm.runInContext(`(async () => {${namespace}\n${fallback}})()`, h.context));
           assert.equal(result.status, 404, `${mode} ${path}: retired action is not a revision conflict`);
-          assert.equal(result.body.error, mode === 'enforce' ? 'route_not_registered' : 'not_found');
+          assert.equal(result.body.error, mode === 'enforce' ? 'route_not_registered' : 'not_found', `${mode} ${path}: retired registration is absent`);
           assert.deepEqual(h.db.writes(), [], 'no non-SELECT');
           assert.deepEqual(h.dispatched, [], 'no PA command');
           assert.equal((await h.runtime.store.load(11, 1)).revision, shown.revision);

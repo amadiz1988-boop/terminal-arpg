@@ -1517,7 +1517,7 @@ async function consumeQuestRuntimeCallbacks() {
 }
 // Retired no-op Quest callback pump removed (G8L-211).
 
-// Viewing, including QUEST_PAGE, only projects existing state: no save or dispatch.
+// Viewing, including QUEST_PAGE, exposes saved state only: no reconcile, save or dispatch.
 async function readQuestRuntimeForAccount(account) {
   try {
     const identity = {
@@ -1529,7 +1529,8 @@ async function readQuestRuntimeForAccount(account) {
     const detailAdapterId = initialProjection.careerDetail?.adapterId;
     if (!detailAdapterId) return initialProjection;
     const service = registeredJobQuestService(detailAdapterId);
-    const { questRuntime } = await service.project(identity);
+    const { state, authority } = await questRuntimeService.peekContext(identity);
+    const questRuntime = service.publicState({ ...state, authority });
     return await withAvailableCareerTargets(identity, questRuntime, service.adapter.id);
   } catch (error) {
     if (/web_quest_runtime|doesn't exist|does not exist/i.test(String(error?.message ?? error))) {
@@ -10965,41 +10966,6 @@ async function handleDashboardRequest(request, response) {
         if (/careerTarget/.test(error?.message ?? ''))
           throw new HttpError(422, '職業志願格式錯誤');
         throw error;
-      }
-    }
-    if (
-      ['/api/quest-runtime/job-action', '/api/assassin-quest/action'].includes(url.pathname) &&
-      request.method === 'POST'
-    ) {
-      if (!account.characterId) throw new HttpError(409, '尚未建立角色');
-      const body = await requestBody(request);
-      if (!(await isSecondJobClosedTestAuthorized(account)))
-        return json(response, 403, {
-          error: 'CLOSED_TEST_ONLY',
-          code: 'CLOSED_TEST_ONLY',
-        });
-      const requestedAdapterId =
-        body.adapterId ??
-        (url.pathname === '/api/assassin-quest/action' ? 'ASSASSIN' : null);
-      const jobQuestService = registeredJobQuestService(requestedAdapterId);
-      try {
-        const result = await jobQuestService.act(
-            { charId: Number(account.characterId), accountId: Number(account.accountId) },
-            {
-              action: String(body.action ?? ''),
-              payload: body.payload ?? {},
-              expectedRevision: body.expectedRevision,
-            },
-          );
-        result.questRuntime = await withAvailableCareerTargets(
-          { charId: Number(account.characterId), accountId: Number(account.accountId) },
-          result.questRuntime,
-          jobQuestService.adapter.id,
-        );
-        return json(response, 202, result);
-      } catch (error) {
-        if (error?.message === 'STALE_REVISION') throw new HttpError(409, '任務狀態已更新，請重新整理');
-        throw new HttpError(409, error?.message ?? '二轉任務操作失敗');
       }
     }
     if (
