@@ -63,6 +63,7 @@
       "globals": {
         "RainbowWorldMap": "readonly",
         "RainbowWorldMapConfig": "readonly",
+        "SkillAutomationUI": "readonly",
         "StateDelta": "readonly",
         "applyChatFilter": "readonly",
         "applyChatReadiness": "readonly",

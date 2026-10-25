@@ -123,7 +123,9 @@ import assert from 'node:assert/strict';
 // Previous identity: 617202bef3fdd8b2ee66388deb98d2c5d46db65ece44bbe861f5603935f44cb5.
 // G8L-211 r5: received frames end open-only watchdog grace; receive watermark still judges silence.
 // Previous identity: afd2a13b93db28e3d87e2cadbf3a80545aa52bf87b411c2dab2608e33a008e09.
-export const G95_APP_SHA256 = '62ba344b28239812ded6ec7fe31cf06e7acfe475ae5ed083c769a98adbb49ac2';
+// G8L-211 F052 merged onto main ca221a0c (relay PR379): fixed refusal local cleanup module; exact LF identity.
+// Previous identity: 62ba344b28239812ded6ec7fe31cf06e7acfe475ae5ed083c769a98adbb49ac2.
+export const G95_APP_SHA256 = 'b1c58fcaf511dfda3cd6261fb3e6fe648c73efa8d4c03cd51efab3209f261a93';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }
