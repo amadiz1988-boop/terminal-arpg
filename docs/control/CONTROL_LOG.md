@@ -1,3 +1,9 @@
+## 2026-10-26 05:29:22 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #380 MERGED -> 664c87ad7206a1f3e60d4cc286f958667eb840da
+
+head ab2ee573bce6bfcc60581ff98dd2c8c0b7162044, --match-head-commit
+
+CI GREEN, batch baseline ca221a0c4a312660f09a59511f4cb6c269b8389e, heads ab2ee573bce6bfcc60581ff98dd2c8c0b7162044, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-60b17ec835ef4998b9518e427eb8f16a, 1780s
+
 ## 2026-10-26 05:28:05 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #380 @ ab2ee573bce6bfcc60581ff98dd2c8c0b7162044
 
 211 包3 F052：自動技能設定固定停用拒絕（409 SKILL_AUTOMATION_DISABLED、零世界讀、零 refresh）
