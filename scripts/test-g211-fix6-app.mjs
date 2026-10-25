@@ -43,6 +43,7 @@ function harness() {
   c.globalThis = c;
   runInNewContext(read('item-optimistic.js'), c);
   runInNewContext(read('state-delta.js'), c);
+  runInNewContext(read('state-delta-view.js'), c);
   if (existsSync(new URL('command-tracking.js', dash))) runInNewContext(read('command-tracking.js'), c);
   runInNewContext(read('state-delta-commands.js'), c);
   runClassicAppInContext(`let lastState = { character: { charId: 7 }, derived: ${JSON.stringify(base())} };

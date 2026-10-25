@@ -4088,7 +4088,6 @@ const { formatLogTime, eventNode, resetNativeLog, updateNativeLogMap,
 });
 const combatLogReady = import('/combat-log-push.mjs?v=g285-v1').then(({ createCombatLog, combatEventLine }) => createCombatLog({
   renderBatch: entries => renderNativeCombatBatch(entries),
-  requestBase: () => requestCombatBase(),
   diagnose: (metric, count, context) => globalThis.playerWebObservability?.record('BROWSER_RENDER_HEALTH', metric, count, 'count', context),
   lineForEvent: event => combatEventLine(event, {
     monsterName: id => monsterDisplayName('', id),
@@ -4607,7 +4606,7 @@ function compactMinimapViewport() {
 // the next 250 ms clock tick, not after the watchdog's two windows (stateStreamHealthy); a closed stream (onerror nulls
 // stateStream) shows it at once. Otherwise the delay counts from the last frame or heartbeat this page received.
 function minimapPushLive() {
-  return stateStreamSeenStream === stateStream && Date.now() - stateStreamSeenAt < stateStreamHeartbeatMs;
+  return !stateStreamWaiting.waiting() && stateStreamSeenStream === stateStream && Date.now() - stateStreamSeenAt < stateStreamHeartbeatMs;
 }
 function minimapPushAgeMs() {
   return stateStreamSeenAt > 0 ? Math.max(0, Date.now() - stateStreamSeenAt) : null;
@@ -5004,12 +5003,6 @@ function applyObservationPolicy(policy) {
 function closeCombatStream() {}
 function restartCombatDelivery() {}
 
-function requestCombatBase() {
-  if (!authenticated || stateStreamSession.isTaken() || document.hidden) return;
-  closeStateStreamTemporarily();
-  openStateStream();
-}
-
 function currentWebInterest() {
   if (!authenticated || $('#game').classList.contains('hidden'))
     return ObservationInterest.NO_WEB;
@@ -5114,13 +5107,8 @@ function closeStateStream() {
 function closeStateStreamTemporarily() {
   if (typeof commandReplayClient === 'function') commandReplayClient.value?.closed?.(true); stateStream?.close(); stateStream = null;
 }
-const stateStreamWaiting = globalThis.StateDelta.createFullWait({ setTimer: setTimeout, clearTimer: clearTimeout,
-  onWaiting: () => { connectionLock?.restored(); stateStreamResubscribe?.reset(); },
-  onTimeout: () => {
-    if (stateStreamSession.isTaken()) return;
-    stateDeltaClient?.suspend(); closeStateStream(); connectionDropped();
-    stateStreamResubscribe?.reset(); location.assign('/?disconnected=1');
-  },
+const stateStreamWaiting = globalThis.StateDelta.createFullWait({
+  onWaiting: () => { connectionLock?.waiting(); },
 });
 // A dropped push stream locks the screen and backs off; full unlocks, 30 s returns to login.
 const CONNECTION_LOCK_DEADLINE_MS = 30_000;
@@ -5166,12 +5154,12 @@ const stateStreamResubscribe = globalThis.StateDelta?.createResubscriber({
   setTimer: (fn, ms) => setTimeout(fn, ms),
   clearTimer: (id) => clearTimeout(id),
 });
-function connectionDropped(retryAfterMs = 0) {
+function connectionDropped(retryAfterMs = 0, capacity = false) {
   stateStreamWaiting.cancel();
   if (!connectionLock || connectionLock.isExpired?.() || stateStreamSession.isTaken()) return;
   setInventoryLoading(true);
-  connectionLock.lost();
-  stateStreamResubscribe?.start(retryAfterMs);
+  if (capacity) connectionLock.capacity(); else connectionLock.lost();
+  if (!connectionLock.isExpired?.()) stateStreamResubscribe?.start(retryAfterMs);
 }
 // G8L-211: pushed full/delta apply directly; reconnect carries lastEventId.
 // Set by the apply callbacks below when a pushed frame could not be applied to the screen; read by the stream listeners.
@@ -5252,24 +5240,30 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   setInventoryLoading(true);
   const lastCid = stateDeltaClient?.lastCid();
   const stream = new ((typeof fetch === 'function' && globalThis.StateDelta?.StateEventSource) || EventSource)(
-    `/api/state-stream?view=lean&combat=base&interest=${encodeURIComponent(interest)}&delta=1&token=${encodeURIComponent(token)}&viewer=${encodeURIComponent(webViewerId)}` +
+    `/api/state-stream?view=lean&interest=${encodeURIComponent(interest)}&delta=1&token=${encodeURIComponent(token)}&viewer=${encodeURIComponent(webViewerId)}` +
       (resume ? '&resume=1' : '') +
       (resume && lastId ? `&lastEventId=${encodeURIComponent(lastId)}` : '') +
       (resume && lastId && lastCid ? `&lastCid=${encodeURIComponent(lastCid)}` : '') +
       (connectionLock?.isLocked() || inventoryLoading ? '&full=1' : ''),
   );
   stateStream = stream;
+  stream.openedAt = Date.now(); // watchdog grace only; never a receive/liveness watermark
   stateStreamInterest = interest;
   (typeof commandReplayClient === 'function' ? commandReplayClient() : null)?.opened();
   const seen = () => {
     stateStreamSeenAt = Date.now();
     stateStreamSeenStream = stream;
+    stream.heard = true;
   };
   stream.addEventListener('heartbeat', (event) => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
     seen();
     try {
-      stateDeltaClient?.handle('heartbeat', JSON.parse(event.data));
+      const data = JSON.parse(event.data);
+      stateDeltaClient?.handle('heartbeat', data);
+      if (Number.isFinite(data.timestamp) && data.epoch === undefined && data.seq === undefined) {
+        stateStreamSession.degrade?.(); stateStreamWaiting.start(stream);
+      }
     } catch {}
   });
   // A Native gone is not a disconnect: the stream is live and Native answered that the character is not on the map-server
@@ -5384,10 +5378,16 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
     } catch (error) { console.error('Native auxiliary push apply failed', error); }
   });
   // Native has not supplied a full yet. Keep the live stream and shown data;
-  stream.addEventListener('degraded', () => {
+  stream.addEventListener('degraded', event => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
+    let data;
+    try {data = JSON.parse(event.data);} catch {data = {hubHealthy: false};}
     stateDeltaClient?.suspend();
+    if (data.hubHealthy !== true) {closeStateStreamTemporarily(); connectionDropped(); return;}
     stateStreamSession.degrade?.();
+    // Preserve the explicit legacy healthy-wait signal's UI contract; timestamp-only
+    // heartbeat proof above never unlocks a disconnected client's stale baseline.
+    connectionLock?.restored();
     stateStreamWaiting.start(stream);
   });
   stream.addEventListener('taken', () => {
@@ -5402,13 +5402,13 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
     try { retryMs = Math.min(60_000, Math.max(0, Number(JSON.parse(event.data).retryMs) || 0)); } catch {}
     stateDeltaClient?.suspend();
     closeStateStreamTemporarily();
-    connectionDropped(retryMs);
+    connectionDropped(retryMs, true);
   });
   stream.onerror = (error) => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
     stateDeltaClient?.suspend();
     closeStateStreamTemporarily();
-    connectionDropped(error?.retryAfterMs ?? 0); // 503 and 429 carry Retry-After (StateEventSource)
+    connectionDropped(error?.retryAfterMs ?? 0, error?.status === 429 || error?.status === 503); // 503 and 429 carry Retry-After (StateEventSource)
   };
 }
 function restartStatePolling({ loadQuest = true } = {}) {
@@ -5417,14 +5417,13 @@ function restartStatePolling({ loadQuest = true } = {}) {
   if (!authenticated || $('#game').classList.contains('hidden'))
     return closeStateStream();
   if (stateStreamSession.isTaken() || stateStreamWaiting.expireIfDue()) return;
-  if (stateStreamWaiting.waiting()) return openStateStream();
   const interval = policyForInterest().statePollMs;
-  if (!interval) return closeStateStreamTemporarily();
+  if (!interval) return stateStreamWaiting.waiting() ? openStateStream() : closeStateStreamTemporarily();
   openStateStream();
   // G8L-211: nothing here reads /api/state on a timer; silence detection only.
   streamWatchdog = setInterval(() => {
-    if (stateStreamSession.isTaken() || connectionLock?.isLocked() || stateStreamWaiting.waiting()) return;
-    if (stateStream?.readyState === 1 && !stateStreamHealthy()) {
+    if (stateStreamSession.isTaken() || (connectionLock?.isLocked() && !stateStreamWaiting.waiting())) return;
+    if (stateStream?.readyState === 1 && (stateStream.heard || Date.now() - stateStream.openedAt >= 2 * stateStreamHeartbeatMs) && !stateStreamHealthy()) {
       stateDeltaClient?.suspend();
       closeStateStreamTemporarily();
       connectionDropped();

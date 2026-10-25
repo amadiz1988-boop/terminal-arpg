@@ -4,6 +4,7 @@ import { EventEmitter } from 'node:events';
 import test from 'node:test';
 import { PaNotifyRelay, TcpHubTransport, mergeFields, createPaNotifyRelayFromEnv } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { FakeTransport, full, delta } from './g211-notify-fixtures.mjs';
+import { StateSseBroker } from '../ops/ro-stack/state-sse.mjs';
 
 function relayHarness(options = {}) {
   const transport = new FakeTransport();
@@ -19,6 +20,46 @@ function relayHarness(options = {}) {
   relay.onEvent((event) => events.push(event));
   return { relay, transport, events, timers, tick: (ms) => { now += ms; } };
 }
+
+test('combat-only legacy subscribe hints cannot issue another upstream SUB or SNAP', () => {
+  const { relay, transport } = relayHarness();
+  relay.subscribe(7, 'page.a');
+  transport.emit(full(10));
+  const mirror = relay.mirror(7);
+  relay.subscribe(7, 'page.a', { combatBase: true });
+  assert.deepEqual(transport.calls, [['SUB', 7, 'page.a']], 'same owner attachment never requests combat history');
+  assert.deepEqual(transport.snapshots, []);
+  assert.deepEqual(relay.mirror(7), mirror);
+  relay.unsubscribe(7);
+  assert.equal(transport.subs.size, 1, 'the remaining viewer keeps ownership');
+  relay.unsubscribe(7);
+  assert.equal(transport.subs.size, 0, 'last viewer still releases Native');
+});
+
+test('state stream ignores retired combat=base query while forwarding live combat and state resync', { timeout: 10_000 }, async () => {
+  const { relay, transport } = relayHarness();
+  transport.up(true);
+  relay.subscribe(7, 'page.a');
+  transport.emit(full(10));
+  const writes = [];
+  const response = { writeHead() {}, once() {}, end() {}, write(chunk) { writes.push(String(chunk)); return true; } };
+  const broker = new StateSseBroker({ relay, heartbeatMs: 600_000, changeCheckMs: 600_000,
+    loadState: async () => { throw new Error('combat must never read state'); }, log() {} });
+  broker.applySettings({ delta: true });
+  broker.subscribe({ response, accountId: 1, characterId: 7, optIn: true, token: 'page.a', request: { url: '/api/state/stream?combat=base' } });
+  try {
+    assert.deepEqual(transport.calls, [['SUB', 7, 'page.a']], 'query cannot trigger combat-only resubscription');
+    const combat = { v: 1, t: 'combat', cid: 7, aid: 1, epoch: 'e1', k: 'gap', cs: 12, from: 1, to: 11, reason: 'RING_EVICTED' };
+    transport.emit(combat);
+    assert.ok(writes.some(chunk => chunk.includes('event: combat')), 'combat gaps still reach the existing consumer');
+    assert.deepEqual(transport.snapshots, [], 'combat cannot request SNAP');
+    assert.equal(transport.calls.length, 1, 'combat cannot request SUB');
+    transport.emit(delta(13, { hp: [9, 10] }));
+    assert.ok(writes.some(chunk => chunk.includes('event: resync')), 'state seq gaps retain resync');
+    transport.emit(full(14));
+    assert.equal(relay.mirror(7).seq, 14, 'state baseline still recovers');
+  } finally { for (const viewer of [...broker.viewers]) broker.close(viewer); relay.unsubscribe(7); }
+});
 
 test('mergeFields merges objects one level and replaces arrays/scalars', () => {
   assert.deepEqual(mergeFields({ hp: [1, 2], supply: { item: 1, amount: 5 } }, { hp: [3, 2], supply: { amount: 4 } }), { hp: [3, 2], supply: { item: 1, amount: 4 } });

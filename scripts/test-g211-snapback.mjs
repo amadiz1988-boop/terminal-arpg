@@ -1,12 +1,11 @@
-// G8L-211: a safety-net full must never move the character back to an older position (the Native mirror
-// keeps the entry coordinate until a position delta; /api/state carries the live status export).
+// G8L-211: only Native full/delta/position frames advance live coordinates; action-read bodies remain cold.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 import { PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { StateSseBroker, freshestPosition } from '../ops/ro-stack/state-sse.mjs';
-import { FakeTransport, full } from './g211-notify-fixtures.mjs';
+import { FakeTransport, full, delta } from './g211-notify-fixtures.mjs';
 
 const context = { setTimeout, clearTimeout };
 context.globalThis = context;
@@ -58,42 +57,47 @@ function rig({ clock = Date.now } = {}) {
     },
   };
   broker.subscribe({ response, accountId: 1, characterId: 7, optIn: true, token: 'tok-1-aaaaaa' });
-  // The Native full carries the entry coordinate; no position delta follows (position travels through live-position).
+  // Native supplies the baseline; subsequent live coordinates arrive on the same pushed channel.
   transport.emit(full(1, { map: 'field', x: 97, y: 174 }));
   return { broker, transport, live, view, response, close: () => { for (const viewer of [...broker.viewers]) broker.close(viewer); } };
 }
 
-test('periodic safety-net fulls never snap the character back to the entry coordinate', async () => {
-  const { broker, live, view, response, close } = rig();
-  await sleep(20);
-  assert.equal(view.history.at(-1), '97,174');
-  for (let step = 1; step <= 6; step += 1) {
-    await sleep(5);
-    Object.assign(live, { playerX: 97 + step, playerY: 174 + step, updatedAt: Date.now() });
-    view.sample('field', live.playerX, live.playerY, live.updatedAt); // GET /api/live-position poll
-    await sleep(5);
-    broker.viewers.values().next().value.dirty = true; // safety-net refresh tick
-    await broker.flush();
-    await sleep(5);
-  }
-  const refreshes = response.writes.filter((chunk) => ['full', 'patch'].includes(eventOf(chunk)) && dataOf(chunk).reason === 'refresh'); // a refresh sends only what changed (patch)
-  assert.ok(refreshes.length >= 3, `safety-net fulls were sent (${refreshes.length})`);
-  const seen = view.history.map((entry) => entry.split(',').map(Number));
-  for (let i = 1; i < seen.length; i += 1) assert.ok(seen[i][0] >= seen[i - 1][0], `x went back: ${view.history.join(' ')}`);
-  assert.equal(view.history.at(-1), '103,180');
-  close();
+test('Native deltas remain authoritative when action reads return newer, conflicting body positions', async () => {
+  let now = 1000;
+  const { broker, transport, live, view, response, close } = rig({ clock: () => now });
+  try {
+    assert.equal(view.history.at(-1), '97,174');
+    for (let step = 1; step <= 6; step += 1) {
+      now += 1000;
+      transport.emit(delta(step + 1, { x: 97 + step, y: 174 + step }));
+      Object.assign(live, { playerX: 10, playerY: 11, updatedAt: now + 500 });
+      const viewer = broker.viewers.values().next().value;
+      broker.requireFull(viewer, 'action');
+      viewer.dirty = true; // the retained explicit-action read, not a periodic refresh
+      await broker.flush();
+    }
+    const reads = response.writes.filter((chunk) => eventOf(chunk) === 'full' && dataOf(chunk).reason === 'action').map(dataOf);
+    assert.equal(reads.length, 6, 'each explicit action full was delivered');
+    assert.deepEqual(reads.map((frame) => [frame.f.x, frame.f.y, frame.pt]),
+      [[98, 175, 2000], [99, 176, 3000], [100, 177, 4000], [101, 178, 5000], [102, 179, 6000], [103, 180, 7000]]);
+    const seen = view.history.map((entry) => entry.split(',').map(Number));
+    for (let i = 1; i < seen.length; i += 1) assert.ok(seen[i][0] >= seen[i - 1][0], `x went back: ${view.history.join(' ')}`);
+    assert.equal(view.history.at(-1), '103,180');
+  } finally { close(); }
 });
 
-test('a safety-net full carries the live position when the mirror is older, and the mirror when it is newer', () => {
+test('full position selection is Native-only with older/newer/cross-map/missing-coordinate bodies', () => {
   const mirror = { f: { map: 'field', x: 97, y: 174 }, updatedAt: 1000, changedAt: { x: 1000, y: 1000, map: 1000 } };
-  const body = (x, y, updatedAt, map = 'field') => ({ character: { charId: 7, x, y }, derived: { map, playerX: x, playerY: y, updatedAt } });
-  const liveWins = freshestPosition(mirror, body(120, 180, 2000));
-  assert.deepEqual([liveWins.f.x, liveWins.f.y, liveWins.pt], [120, 180, 2000]);
-  const mirrorWins = freshestPosition(mirror, body(50, 60, 900));
-  assert.deepEqual([mirrorWins.f.x, mirrorWins.f.y, mirrorWins.pt], [97, 174, 1000]);
-  assert.deepEqual([mirrorWins.state.derived.playerX, mirrorWins.state.character.y], [97, 174], 'the stale body coordinate is replaced');
-  const otherMap = freshestPosition(mirror, body(5, 5, 3000, 'town'));
-  assert.deepEqual([otherMap.f.x, otherMap.pt], [97, 1000], 'a body of another map never overrides the mirror');
+  for (const [updatedAt, map] of [[2000, 'field'], [900, 'field'], [3000, 'town'], [undefined, 'field']]) {
+    const body = { character: { charId: 7, x: 120, y: 180 }, derived: { map, playerX: 120, playerY: 180, updatedAt }, inventory: ['cold'] };
+    const picked = freshestPosition(mirror, body);
+    assert.deepEqual([picked.f.x, picked.f.y, picked.pt], [97, 174, 1000]);
+    assert.deepEqual([picked.state.derived.playerX, picked.state.character.y], [97, 174], 'body never carries a conflicting live coordinate');
+    assert.deepEqual(picked.state.inventory, ['cold'], 'cold fields remain available');
+    assert.equal(body.character.x, 120, 'projection does not mutate the cold body');
+    const absent = freshestPosition({ ...mirror, f: { map: 'field' } }, body);
+    assert.deepEqual([absent.f.x, absent.f.y, absent.pt], [undefined, undefined, undefined], 'missing Native coordinates never authorize a body fallback');
+  }
 });
 
 test('client: a full with an older position keeps the shown one; a map change or a newer teleport full applies', () => {
@@ -115,13 +119,32 @@ test('client: a full with an older position keeps the shown one; a map change or
   assert.equal(history.at(-1), '5,6', 'a map change applies even with an older timestamp');
 });
 
+test('client: newer body timestamps never acquire Native position authority, while cold fields merge', () => {
+  const { client } = browser();
+  client.handle('full', {cid: 7, epoch: 'e1', seq: 1, pt: 1000, f: {map: 'field', x: 97, y: 174}});
+  const result = client.authoritative({character: {charId: 7, name: 'cold'}, derived: {map: 'field', playerX: 120, playerY: 180, updatedAt: 9000}, cold: 42});
+  assert.deepEqual([result.derived.playerX, result.derived.playerY, result.character.name, result.cold], [97, 174, 'cold', 42]);
+  client.handle('full', {cid: 7, epoch: 'e2', seq: 1, pt: 1, f: {map: 'field', x: 10, y: 11}});
+  assert.equal(client.authoritative({character: {charId: 7}}).derived.playerX, 10, 'new epoch resets Native freshness');
+  client.suspend();
+  const waiting = client.authoritative({character: {charId: 7, name: 'cold'}, derived: {map: 'other', playerX: 999, playerY: 999, updatedAt: 99999}, cold: 43});
+  assert.deepEqual([waiting.derived.map, waiting.derived.playerX, waiting.cold], ['field', 10, 43], 'disconnected read models never replace last Native coordinates');
+  const other = {character: {charId: 8}, derived: {map: 'other', playerX: 999}};
+  assert.equal(client.authoritative(other), other, 'Native character isolation remains intact');
+});
+
 test('real publish path: a same-map teleport full beats the cached /api/state position (relay -> broker.publish -> client)', async () => {
   let now = 900;
   const { broker, transport, live, view, response, close } = rig({ clock: () => now });
   await sleep(20);
   assert.equal(view.history.at(-1), '97,174');
+  Object.assign(live, { updatedAt: 5000 }); // body is newer by wall clock, but has no live authority
+  const viewer = broker.viewers.values().next().value;
+  broker.requireFull(viewer, 'action');
+  viewer.dirty = true;
+  await broker.flush();
   now = 1100;
-  transport.emit(full(2, { map: 'field', x: 90, y: 90 })); // Native teleport full; the cached body still holds the old position
+  transport.emit(full(2, { map: 'field', x: 90, y: 90 })); // Native teleport full; cached body is both conflicting and newer
   await sleep(20);
   const fulls = response.writes.filter((chunk) => eventOf(chunk) === 'full').map(dataOf);
   const last = fulls.at(-1);

@@ -22,6 +22,25 @@ export function stateHash(value) {
 export const heartbeatFrame = (timestamp, mirror = null) =>
   encodeSseEvent({ event: 'heartbeat', data: mirror ? { timestamp, epoch: mirror.epoch, seq: mirror.seq } : { timestamp } });
 
+// Healthy baseline waiting is independent of its age; only an unavailable hub can degrade a pending full.
+export function checkFullWaiting(viewer, now) {
+  if (viewer.wantFull && this.relay?.healthy) {
+    if (viewer.waitingAt !== undefined) this.finishWaiting(viewer, 'hub');
+    viewer.degraded = false;
+    viewer.fullExpired = false;
+    return;
+  }
+  if (viewer.wantFull && !viewer.fullExpired && now >= viewer.fullDeadline && !viewer.computing) {
+    viewer.fullExpired = true;
+    viewer.degraded = true;
+    this.metrics.degraded += 1;
+    viewer.waitingAt = now;
+    this.metrics.waitingCount = (this.metrics.waitingCount ?? 0) + 1;
+    this.log(`STATE_SSE_FULL_DEGRADED ${JSON.stringify({ characterId: viewer.characterId, reason: viewer.wantFull, source: 'no_mirror', mirrorAvailable: Boolean(this.relay?.mirror(viewer.characterId)), hubHealthy: Boolean(this.relay?.healthy), at: now, count: this.metrics.waitingCount, waitedSeconds: 0 })}`);
+    this.write(viewer, encodeSseEvent({ event: 'degraded', data: { v: 1, t: 'degraded', cid: viewer.characterId, reason: 'no_mirror' } }));
+  }
+}
+
 // Same field order as readStateSseFingerprints in dashboard.mjs; null when the mirror lacks a field.
 // The tail is current HP, SP, zeny, weight and (when emitted) the farm-session kills.
 export function mirrorFingerprint(f) {
@@ -37,22 +56,19 @@ export const validToken = (value) => /^[A-Za-z0-9._:-]{1,64}$/.test(String(value
 
 const safetyFingerprint = (value) => value && typeof value === 'object' ? value.full ?? null : value ?? null;
 
-// A full is built from two position sources: the Native mirror (exact only as of the last full/position delta,
-// so it can still hold the entry coordinate) and the /api/state body (live status export). The newer sample wins
-// and `pt` names its time, so a requested full never carries a coordinate older than one already shown.
+// Native alone supplies live position and its watermark. An action-read body supplies cold fields;
+// neither a newer body timestamp nor absent Native coordinates grants it live authority.
 export function freshestPosition(mirror, body) {
-  const f = mirror.f ?? {}, changed = { ...mirror.changedAt, ...mirror.sentAt }, d = body?.derived;
-  const hasMirror = Number.isFinite(Number(f.x)) && Number.isFinite(Number(f.y));
-  const mirrorAt = hasMirror ? Math.max(...['x', 'y', 'map'].map((key) => Number(changed[key] ?? mirror.updatedAt ?? 0))) : null;
-  const bodyAt = Number(d?.updatedAt ?? d?.freshness?.authoritativeAt);
-  const usable = d && Number.isFinite(Number(d.playerX)) && Number.isFinite(Number(d.playerY)) && Number.isFinite(bodyAt) && (f.map === undefined || d.map === f.map);
-  if (usable && (!hasMirror || bodyAt > mirrorAt)) return { f: { ...f, x: Number(d.playerX), y: Number(d.playerY) }, state: body, pt: bodyAt };
+  const f = mirror.f ?? {}, changed = { ...mirror.changedAt, ...mirror.sentAt };
+  const hasMirror = Number.isFinite(f.x) && Number.isFinite(f.y);
+  const pt = hasMirror ? Math.max(...['x', 'y', 'map'].map((key) => Number(changed[key] ?? mirror.updatedAt ?? 0))) : undefined;
   let state = body;
-  if (usable && (Number(d.playerX) !== Number(f.x) || Number(d.playerY) !== Number(f.y))) {
-    state = { ...body, derived: { ...d, playerX: f.x, playerY: f.y } };
-    if (body.character) state.character = { ...body.character, x: f.x, y: f.y };
+  if (body) {
+    state = { ...body };
+    if (body.derived) state.derived = { ...body.derived, map: f.map, playerX: f.x, playerY: f.y };
+    if (body.character) state.character = { ...body.character, map: f.map, x: f.x, y: f.y };
   }
-  return { f, state, pt: mirrorAt ?? undefined };
+  return { f, state, pt };
 }
 
 export const parseEventId = (value) => {

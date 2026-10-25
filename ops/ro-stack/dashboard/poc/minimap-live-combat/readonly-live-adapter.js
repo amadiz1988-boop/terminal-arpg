@@ -1,7 +1,10 @@
+import {connectServicePush} from '../../service-push.mjs';
+import {createCombatLog} from '../../combat-log-push.mjs';
+
 (function (root) {
   'use strict';
 
-  const finite = (value) => Number.isFinite(Number(value));
+  const finite = (value) => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value));
   const numberOrNull = (value) => (finite(value) ? Number(value) : null);
 
   function normalizePosition(payload) {
@@ -145,130 +148,52 @@
   }
 
   function createLiveReadOnlyAdapter(options = {}) {
-    const fetchImpl = options.fetchImpl ?? root.fetch?.bind(root);
-    const EventSourceImpl = options.EventSourceImpl ?? root.EventSource;
-    const viewerId = options.viewerId ??
-      (root.crypto?.randomUUID ? root.crypto.randomUUID() : `poc-${Date.now()}`);
-    let characterId = null;
-    let cursor = null;
-    let stream = null;
-    let state = { status: 'LOADING', source: 'LIVE_READ_ONLY', combatEvents: [] };
+    let control = null, generation = 0;
+    let state = { status: 'LOADING', available: false, source: 'LIVE_READ_ONLY', combatEvents: [] };
     const stats = { positionRequests: 0, eventRequests: 0, sseConnections: 0 };
-
     const emit = () => options.onState?.(state);
-    const fail = (status, error) => {
-      state = { ...state, status, error: String(error?.message ?? error ?? status) };
-      emit();
-    };
-    const request = async (url) => {
-      if (typeof fetchImpl !== 'function') throw new Error('FETCH_UNAVAILABLE');
-      const response = await fetchImpl(url, {
-        credentials: 'same-origin',
-        cache: 'no-store',
-      });
-      if (response.status === 401 || response.status === 403)
-        throw Object.assign(new Error('AUTH_REQUIRED'), { code: 'AUTH_REQUIRED' });
-      if (!response.ok)
-        throw new Error(`HTTP_${response.status}`);
-      return await response.json();
-    };
-
-    function applyLive(payload) {
-      const next = mergePresentationState(state, payload);
-      if (!next.available) {
-        fail('LIVE_SOURCE_UNAVAILABLE', next.reason);
-        return;
-      }
-      state = { ...next, status: 'READY', source: 'LIVE_READ_ONLY' };
-      if (state.freshnessAgeMs !== null && state.statusIntervalMs !== null &&
-          state.freshnessAgeMs > Math.max(2_000, state.statusIntervalMs * 3))
-        state = { ...state, status: 'STALE_POSITION' };
-      emit();
-    }
-
-    function applyEvents(lines, source) {
-      const events = normalizeCombatLines(lines, source);
-      if (!events.length) return;
-      let next = [...(state.combatEvents ?? [])];
-      for (const event of events) {
-        if (next.some((entry) => entry.id === event.id)) continue;
-        next.push(event);
-        if (event.type === 'TARGET')
-          state = { ...state, targetId: event.targetId, targetSource: source };
-        if (event.type === 'MAP_CHANGE' && event.map)
-          state = { ...state, map: event.map, targetId: null };
-      }
-      state = { ...state, combatEvents: next.slice(-80), status: 'READY' };
-      emit();
-    }
-
-    function startSse() {
-      if (!EventSourceImpl) return false;
-      const params = new URLSearchParams({
-        viewer: viewerId,
-        interest: 'COMBAT_PAGE',
-        delta: '1', token: viewerId, view: 'lean',
-      });
-      stream = new EventSourceImpl(`/api/state-stream?${params}`);
-      stats.sseConnections += 1;
-      for (const type of ['full', 'delta']) stream.addEventListener(type, event => {
-        try {
-          const payload = JSON.parse(event.data), f = payload.f;
-          if (Number(payload.cid) !== characterId || !f) return;
-          const x = f.x ?? state.player?.x, y = f.y ?? state.player?.y, map = f.map ?? state.map;
-          if (x !== undefined && y !== undefined && map)
-            applyLive({characterId, map, x, y, updatedAt: payload.pt ?? payload.ts,
-              hp: f.hp?.[0] ?? state.player?.hp, maxHp: f.hp?.[1] ?? state.player?.hpMax});
-        } catch (error) { fail('COMBAT_STREAM_DISCONNECTED', error); }
-      });
-      // TODO(#55): both reserved bodies arrive through the same Native relay.
-      stream.addEventListener('position', (event) => {
-        try {
-          const payload = JSON.parse(event.data);
-          if (Number(payload.characterId) !== characterId) return;
-          if (Number(payload.sentAt) < Number(state.authoritativeAt)) return;
-          applyLive({...payload, updatedAt: payload.sentAt});
-        } catch (error) { fail('COMBAT_STREAM_DISCONNECTED', error); }
-      });
-      stream.addEventListener('gameplay', (event) => {
-        try {
-          const pushed = JSON.parse(event.data);
-          if (Number(pushed.characterId) !== characterId) return;
-          const payload = pushed.combatFrame ?? pushed;
-          cursor = Number(payload.cursor ?? cursor ?? 0);
-          applyLive(payload.live);
-          applyEvents(payload.lines, 'Native gameplay push');
-        } catch (error) {
-          fail('COMBAT_STREAM_DISCONNECTED', error);
-        }
-      });
-      stream.onerror = () => fail('COMBAT_STREAM_DISCONNECTED', 'SSE_ERROR');
-      return true;
-    }
-
+    const status = value => {state = {...state, status: value}; emit();};
+    function stop() { generation++; const previous = control; control = null; previous?.stop(); }
     async function start(id) {
-      characterId = Number(id);
-      if (!Number.isSafeInteger(characterId) || characterId <= 0) {
-        fail('LIVE_SOURCE_UNAVAILABLE', 'CHARACTER_ID_REQUIRED');
-        return;
-      }
-      state = { status: 'LOADING', source: 'LIVE_READ_ONLY', combatEvents: [] };
+      stop();
+      const characterId = Number(id), current = generation;
+      state = {status: 'LOADING', available: false, source: 'LIVE_READ_ONLY', combatEvents: []};
       emit();
-      try {
-        const snapshot = await request('/api/combat-snapshot');
-        cursor = Number(snapshot.cursor ?? 0);
-        applyLive(snapshot.live);
-        if (!startSse()) fail('COMBAT_STREAM_DISCONNECTED', 'NATIVE_PUSH_REQUIRED');
-      } catch (error) {
-        fail(error?.code === 'AUTH_REQUIRED' ? 'AUTH_REQUIRED' : 'LIVE_SOURCE_UNAVAILABLE', error);
-      }
-      // Position updates require Native #55 push.
-
-    }
-
-    function stop() {
-      if (stream) stream.close();
-      stream = null;
+      if (!Number.isSafeInteger(characterId) || characterId <= 0) {status('LIVE_SOURCE_UNAVAILABLE'); return;}
+      const guard = callback => (...args) => {if (current === generation) return callback?.(...args);};
+      let baseline = 0;
+      const log = createCombatLog({renderBatch: guard(entries => {
+        const next = entries.map(entry => {
+          if (entry.kind !== 'event') return {
+            id: JSON.stringify([characterId, current, baseline, entry.kind, entry.cursor ?? null, entry.mergeKey ?? null, entry.from ?? null, entry.to ?? null]),
+            kind: entry.kind, type: entry.kind === 'older' ? 'OLDER' : 'MISSING', raw: entry.line,
+          };
+          const event = entry.row, facts = event.facts;
+          return {id: event.eventId, type: event.eventType === 'COMBAT_HIT' ? 'HIT' : event.eventType === 'MONSTER_KILL' ? 'KILL' : 'LOOT',
+            raw: event.line, targetId: facts.entityId === undefined ? null : String(facts.entityId),
+            damage: event.eventType === 'COMBAT_HIT' ? facts.damage : null};
+        });
+        if (next.length) {state = {...state, combatEvents: [...state.combatEvents, ...next].slice(-80)}; emit();}
+      })});
+      const connected = connectServicePush({...options, characterId,
+        onMail: guard(options.onMail), onService: guard(options.onService),
+        onReenter: guard(options.onReenter), onPosition: guard(options.onPosition),
+        onOpen: guard(() => {stats.sseConnections++;}),
+        onLock: guard(({locked}) => status(locked ? 'WAITING' : state.available ? 'READY' : 'LOADING')),
+        onTaken: guard(() => status('TAKEN')), onTimeout: guard(() => status('COMBAT_STREAM_DISCONNECTED')),
+        onGone: guard(() => status('WAITING')),
+        onState: guard((pushed, meta) => {
+          if (current !== generation || !['full', 'applied', 'delta', 'position'].includes(meta?.type)) return;
+          const d = pushed.derived;
+          const live = normalizeLiveSnapshot({characterId, map: d?.map, x: d?.playerX, y: d?.playerY, hp: d?.hp, maxHp: d?.maxHp});
+          state = {...state, ...live, status: live.available ? 'READY' : 'LOADING'};
+          emit();
+        }),
+        onCombat: guard(frame => {if (log.handle(frame, {characterId, generation: current, taken: false}) === 'base') baseline++;}),
+      });
+      // An initial callback can synchronously stop/restart this adapter before connect returns.
+      if (current === generation) control = connected;
+      else connected.stop();
     }
 
     return { start, stop, getState: () => state, getStats: () => ({ ...stats }) };

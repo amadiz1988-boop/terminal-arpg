@@ -1,4 +1,4 @@
-// G8L-211 W2-B fix25: title-bar hold, stream-wait deadline, latency trace and LOG position label, split out of state-delta.js
+// G8L-211 W2-B fix25: title-bar hold, healthy stream wait, latency trace and LOG position label, split out of state-delta.js
 // (R5 800-line limit). Classic script loaded right after state-delta.js; it adds createLabelHold, traceStatePush, createFullWait and
 // logPositionLabel to globalThis.StateDelta.
 (function (root) {
@@ -37,23 +37,14 @@
     (root.__stateLatency ??= []).push({ type, wireMs: receivedAt - sent, applyMs: Date.now() - receivedAt });
     if (root.__stateLatency.length > 200) root.__stateLatency.shift();
   }
-  // A live stream waiting for a Native baseline has its own deadline; repeated degraded events never extend it.
-  function createFullWait({ onWaiting, onTimeout, setTimer = setTimeout, clearTimer = clearTimeout, deadlineMs = 30_000 }) {
-    let timer = null, deadline = 0, waitingStream = null;
-    const expire = () => { clearTimer(timer); timer = null; const stream = waitingStream; waitingStream = null; onTimeout(stream); };
+  // Healthy baseline waiting is not a failure. Transport loss still belongs to the connection lock/watchdog.
+  function createFullWait({ onWaiting }) {
+    let waitingStream = null;
     return {
-      waiting: () => timer !== null,
-      expireIfDue() {
-        if (timer === null || Date.now() < deadline) return false;
-        expire(); return true;
-      },
-      start(stream) {
-        if (timer !== null) return;
-        onWaiting();
-        waitingStream = stream; deadline = Date.now() + deadlineMs;
-        timer = setTimer(expire, deadlineMs);
-      },
-      cancel() { clearTimer(timer); timer = null; waitingStream = null; },
+      waiting: () => waitingStream !== null,
+      expireIfDue: () => false,
+      start(stream) { if (waitingStream === null) onWaiting(); waitingStream = stream; },
+      cancel() { waitingStream = null; },
     };
   }
   // LOG title: — until a real position arrives; never "null (0, 0)".
@@ -66,5 +57,23 @@
     // A map without coordinates is no position yet: keep the dash until x/y arrive.
     return known(live.playerX) && known(live.playerY) ? `${name} (${Number(live.playerX)}, ${Number(live.playerY)})` : '—';
   }
-  Object.assign(root.StateDelta, { createLabelHold, traceStatePush, createFullWait, logPositionLabel });
+  // G8L-211 hotfix: a pushed/partial body never overwrites a known value with undefined/null.
+  // Fields that are cleared on purpose (null = "no longer applies") stay clearable.
+  const PUSH_CLEARABLE_FIELDS = new Set(['supplyCycle', 'supplyPhase', 'endedAt', 'activeTask', 'grindTarget', 'removed', 'error', 'mapFieldError', 'standbyReason']);
+  function pushedValueOmitted(previous, incoming, field, value) {
+    if (PUSH_CLEARABLE_FIELDS.has(field)) return false;
+    if (value === undefined || value === null)
+      return previous?.[field] !== undefined && previous?.[field] !== null;
+    // Coordinates sent with an explicit null map belong to no map: keep the previous position.
+    return ['playerX', 'playerY', 'x', 'y'].includes(field) && Boolean(incoming) && Object.hasOwn(incoming, 'map') &&
+      incoming.map === null && previous?.map !== undefined && previous?.map !== null;
+  }
+  function withoutOmittedFields(previous, incoming) {
+    if (!previous || !incoming) return incoming;
+    const kept = {};
+    for (const [field, value] of Object.entries(incoming))
+      if (!pushedValueOmitted(previous, incoming, field, value)) kept[field] = value;
+    return kept;
+  }
+  Object.assign(root.StateDelta, { createLabelHold, traceStatePush, createFullWait, logPositionLabel, pushedValueOmitted, withoutOmittedFields });
 })(globalThis);

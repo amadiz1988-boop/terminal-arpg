@@ -118,7 +118,14 @@ import assert from 'node:assert/strict';
 // G8L-211 C8: transport closes retain same-owner recovery obligations; permanent pagehide/timeout still cancel.
 // G8L-211 merge main e970cb49 (PR377 r4) into D7; exact LF identity.
 // Previous identity: 57f44a7d284e47cfad1b90ebf2d516b704a56fb4fbdb62892ad00dfc84475a5d.
-export const G95_APP_SHA256 = '829ebbef30b772600947396ae4355004ecbc7eb127d5edad2807bf0ed78d28b3';
+// G8L-211 relay convergence ①a–e: healthy full-wait, capacity retry and combat gap handling; exact LF-normalized app identity.
+// Previous identity: 99000d125edf1827175bc4c91a88c974ae6bf4938b2754072ddb80c17ee8303a.
+// G8L-211 review fixes: heartbeat healthy-wait and watchdog open grace; exact LF identity.
+// G8L-211 merge main e970cb49 (PR377 r4) into relay; exact LF identity.
+// Previous identity: 617202bef3fdd8b2ee66388deb98d2c5d46db65ece44bbe861f5603935f44cb5.
+// G8L-211 r5: received frames end open-only watchdog grace; receive watermark still judges silence.
+// Previous identity: afd2a13b93db28e3d87e2cadbf3a80545aa52bf87b411c2dab2608e33a008e09.
+export const G95_APP_SHA256 = 'a15202c0d784bab894a94ab2e42ba6369f7a965f93295076827e7458387a28c0';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

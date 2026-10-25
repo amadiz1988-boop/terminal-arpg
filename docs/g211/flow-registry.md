@@ -58,7 +58,7 @@
 
 ## 後續補登（尚無程式列的 flow）
 
-守門每次印 `WARN N flows have no code rows yet: F…`（`--json` 的 `flowsWithoutEntries`）。規則：PR 動到清單上的 flow，就在同一個 PR 把它的程式列從 `UNTRIAGED` 改成該 F 編號（或新增列）；N 只減不增，上限寫死在 `LIMITS.flowsWithoutEntriesMax`（現為 41），變多就 FAIL、變少要同步調低。不准用萬用略過或假列湊數。
+守門每次印 `WARN N flows have no code rows yet: F…`（`--json` 的 `flowsWithoutEntries`）。規則：PR 動到清單上的 flow，就在同一個 PR 把它的程式列從 `UNTRIAGED` 改成該 F 編號（或新增列）；N 只減不增，上限寫死在 `LIMITS.flowsWithoutEntriesMax`（現為 40），變多就 FAIL、變少要同步調低。不准用萬用略過或假列湊數。
 
 ## 已知缺口（尚未檢查）
 

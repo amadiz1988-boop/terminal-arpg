@@ -37,7 +37,7 @@ function rig() {
     }),
   });
   c.globalThis = c;
-  for (const name of ['state-delta.js', 'state-delta-commands.js']) vm.runInContext(dash(name), c);
+  for (const name of ['state-delta.js', 'state-delta-view.js', 'state-delta-commands.js']) vm.runInContext(dash(name), c);
   runClassicAppInContext(`
     let lastState = { character: { charId: 7 }, derived: {
       str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1, statusPoint: 100,

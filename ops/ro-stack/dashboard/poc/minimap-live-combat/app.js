@@ -295,6 +295,7 @@
     const key = `${id ?? event}:${event}:${dom.sound.value}`;
     if (playedAudioEvents.has(key)) return;
     playedAudioEvents.add(key);
+    if (playedAudioEvents.size > 5000) playedAudioEvents.delete(playedAudioEvents.values().next().value);
     const source = soundSource(event); if (!source) return;
     let audio = audioCache.get(source); if (!audio) { audio = new Audio(source); audio.preload = 'auto'; audioCache.set(source, audio); }
     audio.currentTime = 0; void audio.play().catch(() => {});
@@ -302,11 +303,12 @@
   function addEvent(event) {
     if (!event || eventKeys.has(event.id)) return;
     eventKeys.add(event.id);
+    if (eventKeys.size > 5000) eventKeys.delete(eventKeys.values().next().value);
     const li = document.createElement('li'); li.textContent = `${event.at !== undefined ? `${(event.at / 1000).toFixed(1)}s  ` : ''}${event.type} · ${event.label}`; dom.eventLog.prepend(li); while (dom.eventLog.children.length > 20) dom.eventLog.lastElementChild.remove();
-    const target = event.target || received?.entityId || null;
+    const target = event.target || (previewMode() ? received?.entityId : null);
     if (event.type === 'ATTACK') playSound('attack', event.id);
-    if (event.type === 'HIT') { playSound(event.critical ? 'critical' : 'hit', event.id); if (event.damage) { effects.push({ kind: event.critical ? 'critical' : 'hit', target, born: performance.now() }); damageFloats.push({ id: event.id, text: String(event.damage), target, critical: Boolean(event.critical), born: performance.now() }); } }
-    if (event.type === 'DAMAGE') { if (event.damage) { effects.push({ kind: event.critical ? 'critical' : 'hit', target, born: performance.now() }); damageFloats.push({ id: event.id, text: String(event.damage), target, critical: Boolean(event.critical), born: performance.now() }); } playSound(event.critical ? 'critical' : 'hit', event.id); }
+    if (event.type === 'HIT') { playSound(event.critical ? 'critical' : 'hit', event.id); if (event.damage !== null && event.damage !== undefined && target && tracks.has(target)) { effects.push({ kind: event.critical ? 'critical' : 'hit', target, born: performance.now() }); damageFloats.push({ id: event.id, text: String(event.damage), target, critical: Boolean(event.critical), born: performance.now() }); } }
+    if (event.type === 'DAMAGE') { if (event.damage !== null && event.damage !== undefined && target && tracks.has(target)) { effects.push({ kind: event.critical ? 'critical' : 'hit', target, born: performance.now() }); damageFloats.push({ id: event.id, text: String(event.damage), target, critical: Boolean(event.critical), born: performance.now() }); } playSound(event.critical ? 'critical' : 'hit', event.id); }
     if (event.type === 'DEATH') playSound('death', event.id);
   }
 
@@ -317,16 +319,21 @@
   function setLiveState(state) {
     liveState = state;
     dom.liveStatus.textContent = state?.status ?? 'LIVE_READ-ONLY';
-    if (!state?.available) { received = null; dom.status.textContent = `LIVE READ-ONLY · ${state?.status ?? 'POSITION_DATA_UNAVAILABLE'}`; return; }
-    const entities = [state.player, ...(dom.otherPlayers.checked ? state.players : []), ...state.monsters].filter(Boolean).map((entity) => ({ ...entity, action: entity.entityType === 'PLAYER' ? 'IDLE' : 'IDLE', targetId: entity.entityType === 'PLAYER' ? state.targetId : null, hpMax: entity.hpMax ?? entity.hp ?? 1 }));
-    received = { map: state.map, entityId: state.player.id, entities, revision: state.revision ?? 0, events: [] };
-    dom.revision.textContent = String(received.revision); entities.forEach((entity) => updateTrack(entity, performance.now()));
-    for (const event of state.combatEvents ?? []) {
+    if (!state?.available) {
+      received = null; tracks.clear(); effects = []; damageFloats = [];
+      dom.status.textContent = `LIVE READ-ONLY · ${state?.status ?? 'POSITION_DATA_UNAVAILABLE'}`;
+    } else {
+      const entities = [state.player, ...(dom.otherPlayers.checked ? state.players : []), ...state.monsters].filter(Boolean).map((entity) => ({ ...entity, action: 'IDLE', targetId: entity.entityType === 'PLAYER' ? state.targetId : null, hpMax: entity.hpMax ?? entity.hp ?? 1 }));
+      received = { map: state.map, entityId: state.player.id, entities, revision: state.revision ?? 0, events: [] };
+      dom.revision.textContent = String(received.revision); entities.forEach((entity) => updateTrack(entity, performance.now()));
+    }
+    // Combat has its own Native baseline; position availability must not gate the log.
+    for (const event of state?.combatEvents ?? []) {
       const target = event.targetName || event.targetId || '即時事件';
       const label = {
         TARGET: `目標 ${target}`,
         ATTACK: `攻擊 ${target}`,
-        HIT: `命中 ${target}`,
+        HIT: `命中 ${target} · 傷害 ${event.damage ?? '不可用'}${event.targetId && tracks.has(event.targetId) ? '' : ' · 目標位置不可用'}`,
         KILL: `擊殺 ${target}`,
         DEATH: '玩家死亡',
         LOOT: event.raw || '取得戰利品',
@@ -336,7 +343,7 @@
         id: `live:${event.id}`,
         type: event.type,
         label,
-        target: event.targetId || state.player.id,
+        target: event.targetId ?? null,
         damage: event.damage,
         critical: Boolean(event.critical),
       });
