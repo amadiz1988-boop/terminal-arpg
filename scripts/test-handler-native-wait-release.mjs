@@ -134,6 +134,14 @@ test('zero-entry tooling and seed edits cannot churn global runtime authority; a
     data.files.find(file => file.path === DASHBOARD).sha256, 'entry-owner source drift still changes its hash');
 });
 
+test('unrelated owner edits and shifted coordinates leave the committed edge contract byte-identical', () => {
+  const before = currentGenerated();
+  const shifted = generateHandlerNativeWaitManifest({ files: [{ path: DASHBOARD,
+    text: '// unrelated branch edit before all issuers\n\n' + read(DASHBOARD) + '\n// unrelated branch edit after all issuers\n' }] });
+  assert.equal(shifted.ok, true, shifted.errors.join('\n'));
+  assert.deepEqual(shifted.manifest, before, 'source positions and whole-owner hashes must not churn the committed contract');
+});
+
 // Tiny synthetic source authority, not a copy of the Dashboard/runtime tree.
 // Its manifest is genuinely valid and the unmodified real guard must allow it
 // before any stack mutation is introduced; otherwise a broken manifest could
