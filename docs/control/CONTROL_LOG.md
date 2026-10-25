@@ -1,3 +1,12 @@
+## 2026-10-25 18:41:58 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #370 @ 71805dfd49a2dbd5617b7a64ef6023f2ab50ac4a
+
+dashboard 目錄進 no-undef：classic-script globals 由單一登記產生，逐檔 readonly／writable
+
+CI GREEN, batch baseline 02f01849421e20a607ea77da5da2fa4a52e282cf, heads 71805dfd49a2dbd5617b7a64ef6023f2ab50ac4a, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-633d2f27b1174a1c83fcb16428ad1c1f, 1506s
+
+Tests approval: 中控 10/25：sync-classic-script-globals 單元測試為本 PR 新增；sol 窄複審 r2 PASS 0/0/0
+SkipCi: False
+
 ## 2026-10-25 18:04:22 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #125 MERGED -> 67efd9b57d36443b181f03ed3998ed4bce82e99b
 
 head 488f14026f87e268435234bce328f3f314642cb8, --match-head-commit
