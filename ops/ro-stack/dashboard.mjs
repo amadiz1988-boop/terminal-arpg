@@ -11695,33 +11695,10 @@ async function handleDashboardRequest(request, response) {
     }
     if (url.pathname === '/api/skill-automation' && request.method === 'POST') {
       const body = await requestBody(request);
-      // P2-OPENKORE-EXIT-MAINLINE row 8: the Persistent Agent command contract has
-      // no skill-automation configuration command (start_farm carries only
-      // skillEnabled/skillId for one attack skill). There is therefore no native
-      // parity for attack/selfRecovery/selfBuff config, so production fails closed
-      // instead of writing OpenKore .cmd. SERVER_AGENT => capability gap;
-      // legacy OPENKORE => migration required.
-      if (runtimeMode !== 'isolated-test') {
-        const skCharId = Number(account.characterId);
-        const skController =
-          Number.isSafeInteger(skCharId) && skCharId > 0
-            ? await readCharacterControllerStatus(account, skCharId, {
-                includeFarmTarget: false,
-              })
-            : null;
-        if (
-          skController?.available &&
-          skController.controller === SERVER_AGENT_OWNER
-        )
-          return json(response, 501, {
-            error: 'CAPABILITY_NOT_NATIVE',
-            code: 'CAPABILITY_NOT_NATIVE',
-          });
-        return json(response, 409, {
-          error: 'LEGACY_OPENKORE_MIGRATION_REQUIRED',
-          code: 'LEGACY_OPENKORE_MIGRATION_REQUIRED',
-        });
-      }
+      // F052 (2026-10-26): permanently disabled in production, not a controller capability probe.
+      // This invariant refusal also rejects resends without durable readback; no command can be stored here.
+      if (runtimeMode !== 'isolated-test')
+        throw new HttpError(409, '自動技能設定目前停用', 0, 'SKILL_AUTOMATION_DISABLED', 'invalid');
       return json(response, 202, await queueSkillAutomation(account, body));
     }
     if (url.pathname === '/api/supply-cycle' && request.method === 'POST') {

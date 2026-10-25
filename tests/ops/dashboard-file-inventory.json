@@ -752,6 +752,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "skill-automation-ui.js",
+    "kind": "前端需要"
+  },
+  {
     "path": "skill-tree-layouts.json",
     "kind": "前端需要"
   },
