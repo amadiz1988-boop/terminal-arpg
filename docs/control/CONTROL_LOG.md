@@ -1,3 +1,12 @@
+## 2026-10-26 07:18:31 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #133 @ aa26a604a93e526067bb05c131ea88566ab5405f
+
+拆檔 M1b 前置：gen-cmd-contract 單 TU 認得已批准的 pa_detail::dispatch_commands
+
+CI GREEN, batch baseline ca4135b3753b4a5064583ede1d195c1a42f25799, heads aa26a604a93e526067bb05c131ea88566ab5405f, logs E:\codex-task-data\g211-merge-gate\runs\logs\native-batch-63ce3ce8bc2b4503832b1252ad439026, 5325s
+
+Tests approval: 中控 10/26：只新增 test-cmd-contract-qualified.py（改前紅改後綠、3 變異全殺），既有測試零修改；main --check 逐 byte 不變；中控親審 tt_contract.py 4 行 PASS
+SkipCi: False
+
 ## 2026-10-26 06:57:18 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #382 MERGED -> ad913b102c7cd80da1ade7055f14827f607ae35b
 
 head 01d91be044d0075b2883b3d959cbab04c675de2b, --match-head-commit
