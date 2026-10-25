@@ -112,9 +112,7 @@ export const COMMAND_TABLE = Object.freeze([
   // F096 closed-test quests: dead code (the user does not run quests) -> RETIRE deletes the routes (Q6).
   row('quest.jobCommit', 'POST', '/api/quest-runtime/job-commit', null, 'native', 'start_quest_sequence', 'F096', 'RETIRE', '11-03', [G, N], RETIRE),
   row('quest.careerTarget', 'POST', '/api/quest-runtime/career-target', null, 'web', null, 'F096', 'RETIRE', '11-03', [G, C], { ...RETIRE, routeSet: false }),
-  row('quest.jobAction', 'POST', '/api/quest-runtime/job-action', null, 'native', null, 'F096', 'RETIRE', '11-03', [G, N, C], { ...RETIRE, routeSet: false }),
   row('assassin.commit', 'POST', '/api/assassin-quest/commit', null, 'native', null, 'F096', 'RETIRE', '11-03', [G, N], RETIRE),
-  row('assassin.action', 'POST', '/api/assassin-quest/action', null, 'native', null, 'F096', 'RETIRE', '11-03', [G, N], RETIRE),
   row('quest.dispatch', 'POST', '/api/quest-runtime/dispatch', null, 'native', 'start_quest', 'F096', 'RETIRE', '11-03', [R, G, N], RETIRE),
   // The generic ownership route (one URL, `action` in the body). Browser-built actions only; the server-built ones
   // (claim_agent, start_farm, chat...) belong to the row whose entry creates them (PLAN §3.1 note, W-GATE Q7).
