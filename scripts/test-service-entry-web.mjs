@@ -84,17 +84,20 @@ for(const kind of ['MERCHANT','REFINE','KAFRA','CARD_SYNTHESIS','JOB_CHANGE','AU
   test(`G8L-227 F1: ${kind} enters during persistent supply and combat without stop or supply polling`,async()=>{
     const npcName=kind==='AUCTION'?'G8L_HubAuction':kind==='JOB_CHANGE'?'G8L_HubJobChange':'FixtureService';
     const hubController={...controller,liveStatus:{...controller.liveStatus,map:'g8l_hub',supplyPhase:'BUY_SUPPLIES',inCombat:true,targetId:123}};
-    const hubReceipt={...receipt,serviceKind:kind,npcName,targetMap:'g8l_hub',originMap:'g8l_hub',entryMode:'SAME_MAP',travelMode:'ALREADY_NEAR'};
+    const hubReceipt={...receipt,serviceKind:kind,npcName,targetMap:'g8l_hub',originMap:'g8l_hub',entryMode:'SAME_MAP',travelMode:'ALREADY_NEAR',
+      ...(kind==='JOB_CHANGE'?{jobChange:{policyVersion:'TEST',available:true,currentJob:6,baseLevel:40,jobLevel:40,skillPoint:0,
+        options:[{nextJob:12,displayNameZh:'刺客'}],missing:[],reason:'OK'}}:{})};
     const hubSnapshot={...snapshot,map:'g8l_hub',shops:[{npcName,targetMap:'g8l_hub'}],services:[{npcName,targetMap:'g8l_hub'}],service:{npc:npcName,map:'g8l_hub'}};
     let films=0;
     const f=fixture({push:{command:{...command,receipt:hubReceipt},snapshot:hubSnapshot,controller:hubController},request:async path=>{
       if(path==='/api/automation')throw Error('supply must be interrupted by service_enter');
-      if(path.endsWith('/ownership'))return {ownership:{charId:7,owner:'SERVER_AGENT',ownershipState:'SERVER_AGENT',agentEnabled:true,revision:20,agentMode:'AUTO_FARM_SUPPLY'}};
+      if(path.endsWith('/ownership'))return {ownership:{charId:7,owner:'SERVER_AGENT',ownershipState:'SERVER_AGENT',agentEnabled:true,revision:20,agentMode:'AUTO_FARM_SUPPLY',...(kind==='JOB_CHANGE'?{accountId:3}:{})}};
     }});
     assert.equal(await f.session.enter(kind,7,async()=>{films++;return 'ended';},{controllerHint:hubController}),true);
     assert.equal(f.session.state,'READY');assert.equal(f.readbacks().length,0);assert.equal(films,0);
     assert.equal(f.posts().length,1);assert.equal(f.posts()[0].path,'/api/ro/agents/7/ownership/commands');
     assert.equal(JSON.parse(f.posts()[0].options.body).serviceKind,kind);
+    if(kind==='JOB_CHANGE')assert.equal(f.serviceReads().length,0,'job catalog comes only from this entry receipt');
     assert.equal(f.requests.some(r=>r.path==='/api/automation'),false);
   });
 }
