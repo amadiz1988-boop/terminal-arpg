@@ -408,6 +408,49 @@ export class CharacterViewerRegistry {
   }
 }
 
+// Presence has no lease or second viewer store: the admitted SSE owns its lifetime.
+export class SseViewerRegistry {
+  constructor(broker) {
+    this.broker = broker;
+  }
+
+  viewers(characterId) {
+    return [...(this.broker().byCharacter.get(Number(characterId)) ?? [])]
+      .filter((viewer) => !viewer.closed);
+  }
+
+  interest(viewer) {
+    const query = new URLSearchParams(viewer.query);
+    const interest = normalizeObservationInterest(query.get('interest'));
+    return interest === ObservationInterest.NO_WEB ? ObservationInterest.HIDDEN : interest;
+  }
+
+  current(characterId, viewerId) {
+    const viewer = this.viewers(characterId).find((entry) => entry.presenceId === viewerId);
+    return viewer ? this.interest(viewer) : null;
+  }
+
+  update(characterId, viewerId, interest, token) {
+    const viewer = this.viewers(characterId).find((entry) => entry.presenceId === viewerId &&
+      (token === undefined || entry.token === token));
+    // A leaving page does not own cleanup; only the SSE close can remove its viewer.
+    if (viewer && interest !== ObservationInterest.NO_WEB && this.interest(viewer) !== interest) {
+      const query = new URLSearchParams(viewer.query);
+      query.set('interest', normalizeObservationInterest(interest));
+      viewer.query = query.toString();
+    }
+    return this.demand(characterId);
+  }
+
+  demand(characterId) {
+    return aggregateViewerInterests(this.viewers(characterId).map((viewer) => this.interest(viewer)));
+  }
+
+  summary() {
+    return [...this.broker().byCharacter.keys()].map((characterId) => ({characterId, ...this.demand(characterId)}));
+  }
+}
+
 export class DomainRevisionTracker {
   constructor() {
     this.characters = new Map();

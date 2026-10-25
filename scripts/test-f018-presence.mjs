@@ -12,7 +12,7 @@ import {nativeTestRelay} from './g211-notify-fixtures.mjs';
 const ts = createRequire(import.meta.url)('typescript');
 const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
 const ast = ts.createSourceFile('dashboard.mjs', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
-const functions = new Set(['validWebViewerId', 'webPresenceMarkerPath', 'applyWebPresenceUpdate', 'updateWebPresence', 'webPresenceSummary']);
+const functions = new Set(['validWebViewerId', 'webPresenceMarkerPath', 'observationInterestFromInput', 'applyWebPresenceUpdate', 'updateWebPresence', 'webPresenceSummary']);
 const variables = new Set(['webViewerRegistry', 'webPresenceMarkerState', 'webPresenceUpdateLocks', 'webPresenceMetrics']);
 
 function rig() {
@@ -41,6 +41,18 @@ function rig() {
     if (ts.isFunctionDeclaration(statement) && functions.has(statement.name.text)) vm.runInContext(statement.getText(ast), context);
   }
   const api = vm.runInContext('({updateWebPresence, webPresenceSummary, registry: webViewerRegistry})', context);
+  let route;
+  const visit = node => {
+    if (ts.isIfStatement(node) && node.expression.getText(ast).includes("url.pathname === '/api/web-presence'")) route = node.getText(ast);
+    ts.forEachChild(node, visit);
+  };
+  visit(ast);
+  api.post = vm.runInContext(`async (account, body, token) => {
+    const url = new URL('http://fixture/api/web-presence'), response = {},
+      request = {method: 'POST', headers: {'x-state-token': token}},
+      requestBody = async () => body, json = (_response, status, body) => ({status, body});
+    ${route}
+  }`, Object.assign(context, {URL}));
   const account = {accountId: 1, characterId: 7};
   function connect({token = 'f018-token-0001', presenceId = 'viewer-0001', interest = 'COMBAT_PAGE'} = {}) {
     const response = new EventEmitter();
@@ -89,17 +101,29 @@ test('F018 presence is exactly the admitted SSE lifetime, including replacement 
     assert.equal(h.api.webPresenceSummary().viewers, 0, 'POST alone cannot create a watcher');
     const first = h.connect({interest: 'INVENTORY_PAGE'});
     assert.equal(h.api.registry.demand(7).highestInterest, 'INVENTORY_PAGE', 'connect query establishes initial interest');
-    await h.api.updateWebPresence(h.account, first.viewer.presenceId, 'NO_WEB', first.viewer.token);
+    const initialQuery = first.viewer.query;
+    await h.api.post(h.account, {viewerId: first.viewer.presenceId, interest: 'NO_WEB'}, first.viewer.token);
     assert.equal(h.api.webPresenceSummary().viewers, 1, 'NO_WEB cannot end a live SSE lifetime');
+    assert.equal(first.viewer.query, initialQuery, 'NO_WEB does not change the live query');
+    assert.equal(h.api.registry.demand(7).highestInterest, 'INVENTORY_PAGE');
     const next = h.connect({token: 'f018-token-0002', interest: 'QUEST_PAGE'});
     assert.equal(h.api.webPresenceSummary().viewers, 1, 'replacement is one watcher, never two');
-    await h.api.updateWebPresence(h.account, next.viewer.presenceId, 'COMBAT_PAGE', first.viewer.token);
+    for (const token of [first.viewer.token, '', undefined]) {
+      const reply = await h.api.post(h.account, {viewerId: next.viewer.presenceId, interest: 'COMBAT_PAGE'}, token);
+      assert.equal(reply.status, 200);
+      assert.equal(h.api.registry.demand(7).highestInterest, 'QUEST_PAGE', 'old or absent route token cannot change replacement');
+    }
+    await h.api.post(h.account, {viewerId: next.viewer.presenceId, interest: 'SOCIAL_PAGE'}, next.viewer.token);
+    assert.equal(h.api.registry.demand(7).highestInterest, 'SOCIAL_PAGE', 'current token changes route interest');
     first.response.emit('close');
-    assert.equal(h.api.registry.demand(7).highestInterest, 'QUEST_PAGE', 'old token and old close cannot change replacement');
+    assert.equal(h.api.registry.demand(7).highestInterest, 'SOCIAL_PAGE', 'old token and old close cannot change replacement');
     next.response.emit('close');
     assert.equal(h.api.webPresenceSummary().viewers, 0, 'SSE close removes presence synchronously');
     await h.api.updateWebPresence(h.account, next.viewer.presenceId, 'COMBAT_PAGE', next.viewer.token);
     assert.equal(h.api.webPresenceSummary().viewers, 0, 'late POST cannot resurrect closed presence');
+    const hidden = h.connect({token: 'f018-hidden-token', interest: 'NO_WEB'});
+    assert.equal(h.api.registry.demand(7).highestInterest, 'HIDDEN', 'connected NO_WEB interest is hidden, not absent');
+    hidden.response.emit('close');
     for (const close of ['error', 'logout', 'backpressure', 'disabled']) {
       const current = h.connect({token: 'f018-' + close + '-token'});
       assert.equal(h.api.webPresenceSummary().viewers, 1);

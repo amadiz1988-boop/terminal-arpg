@@ -256,9 +256,9 @@ have `KNOWLEDGE_PRESERVED = YES`.
   def/hit/flee/critical + monsters + players; inventory = inventory+skills;
   quest = missions + eden/onboarding envelope + npc dialog; events = task
   events). Interval policy by interest (COMBAT 0.30s status / 0.25s command …).
-  Web-presence marker contract: files `commands/web-presence-{high,low,hidden}.json`
-  with `expiresAt` (ms), `interest`, `domains[]`, `statusExportMs`,
-  `commandPollMs`; expiry unlinks the marker.
+  F018 retires the Web-presence marker contract: no files under
+  `commands/web-presence-{high,low,hidden}.json` are written or read.
+  Live SSE viewers own presence; POST only updates their interest.
 - REPLACEMENT_EVIDENCE: `web-observation.mjs` contains the authoritative
   `DomainRevisionTracker` (fingerprint→revision bump), `OBSERVATION_POLICY`
   intervals, domain→interest mapping and live-field projection;
