@@ -1,3 +1,9 @@
+## 2026-10-25 18:43:15 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #370 MERGED -> 2bcca1d193f4bbe2e324a37df2295617adc046d1
+
+head 71805dfd49a2dbd5617b7a64ef6023f2ab50ac4a, --match-head-commit
+
+CI GREEN, batch baseline 02f01849421e20a607ea77da5da2fa4a52e282cf, heads 71805dfd49a2dbd5617b7a64ef6023f2ab50ac4a, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-633d2f27b1174a1c83fcb16428ad1c1f, 1506s
+
 ## 2026-10-25 18:41:58 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #370 @ 71805dfd49a2dbd5617b7a64ef6023f2ab50ac4a
 
 dashboard 目錄進 no-undef：classic-script globals 由單一登記產生，逐檔 readonly／writable
