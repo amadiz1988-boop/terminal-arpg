@@ -485,12 +485,7 @@
       waiting: () => timer !== null || paused,
     };
   }
-  // The push stream dropped (error/close/degraded; a Native gone is not a drop): the screen is locked until a full arrives again, with the
-  // 1-based reconnect attempt number for the lock text; no full within deadlineMs of the drop -> onTimeout() (login page).
-  // `down`/`upAt` mirror createResubscriber, so the count knows whether the try after a drop is the uncounted immediate one.
-  // G8L-211 P0 F012: fulls that keep coming and dropping again never reach the deadline, so an unstable period (a drop until a connection
-  // stays up for stableMs) also ends after maxDrops drops (onTimeout). Counted: losing a connection that had come back (a full unlocked
-  // it) while visible; a failed reconnect try is no new drop. No timer: judged at each drop.
+  // Real disconnect deadlines/drop history stay here; healthy admission is factored into state-delta-view.js.
   function createConnectionLock({ setTimer = setTimeout, clearTimer = clearTimeout, now = () => Date.now(), deadlineMs = 30_000, stableMs = 10_000, maxDrops = 6, isVisible = () => true, onChange = () => {}, onTimeout = () => {} } = {}) {
     let locked = false, attempts = 0, timer = null, probing = false, expired = false, immediate = false, down = false, upAt = -Infinity, drops = 0, everUp = false, capacity = false;
     const arm = () => {
@@ -498,25 +493,13 @@
       timer = setTimer(() => { timer = null; if (locked && isVisible()) { expired = true; onTimeout(); } }, deadlineMs);
     };
     const up = () => { if (down) { down = false; upAt = now(); } };
-    let capacityRefusals = 0;
+    const admissionState = {refusals: 0};
     const waiting = () => {clearTimer(timer); timer = null; capacity = true; probing = false; immediate = false;};
+    const hold = () => {locked = true; attempts = Math.max(1, attempts); onChange({locked, attempts});};
+    const exhaust = () => {locked = true; expired = true; clearTimer(timer); timer = null; onChange({locked, attempts}); onTimeout(); return false;};
+    const admit = kind => root.StateDelta.streamAdmission(kind, {expired, locked, capacity}, admissionState, waiting, hold, exhaust);
     return {
-      // Initial admission is not a refused attempt. A healthy heartbeat can end a disconnect deadline,
-      // but neither proves a baseline nor resets refusal/drop/backoff history.
-      admission() {
-        if (expired) return false;
-        waiting(); locked = true; attempts = Math.max(1, attempts); onChange({locked, attempts}); return true;
-      },
-      waiting() { if (expired) return false; if (locked) waiting(); return true; },
-      // Initial refusal + two automatic Retry-After opportunities; only an accepted full/gone resets this budget.
-      capacity() {
-        if (expired) return false;
-        if (++capacityRefusals > 2) {locked = true; expired = true; clearTimer(timer); timer = null; onChange({locked, attempts}); onTimeout(); return false;}
-        // A refusal during a genuine outage cannot extend its existing 30-second deadline.
-        if (!locked || capacity) waiting();
-        locked = true; attempts = Math.max(1, attempts); onChange({locked, attempts});
-        return true;
-      },
+      admission: () => admit('admission'), waiting: () => admit('waiting'), capacity: () => admit('capacity'),
       lost() {
         if (expired) return false;
         if (capacity) { capacity = false; if (locked && isVisible()) arm(); }
@@ -525,7 +508,6 @@
         immediate = stable && isVisible(); down = true;
         if (stable) drops = 0;
         if (everUp && !locked && isVisible() && ++drops > maxDrops) { expired = true; clearTimer(timer); timer = null; onTimeout(); return false; }
-        // Already locked: a reconnect attempt failed and the next one is being scheduled (attempt number N+1).
         if (locked) {
           if (probing) { probing = false; if (isVisible()) arm(); } // the try on returning to the foreground failed: the deadline restarts
           else if (failedImmediate) return false; // the immediate first retry after the drop failed (e.g. a restart): still attempt 1
@@ -533,28 +515,21 @@
           onChange({ locked, attempts });
           return false;
         }
-        // First drop: the first reconnect attempt (number 1) is scheduled at once, so the text never says 0.
-        // A hidden tab keeps the lock but does not start the deadline; resume() starts it.
         locked = true; attempts = 1;
         if (isVisible()) arm();
         onChange({ locked, attempts });
         return true;
       },
-      // The tab went to the background: the deadline stops (no redirect while nobody looks).
       pause() { if (!locked) return false; clearTimer(timer); timer = null; probing = false; immediate = false; return true; },
-      // The tab is visible again and one reconnect is made at once: a fresh deadline starts now (and restarts if that try fails).
-      // That try is the connection coming back, so the retry after it fails is the counted backoff, not another immediate try.
       resume() { if (!locked || expired) return false; probing = true; up(); if (!capacity) arm(); return true; },
       restored() {
-        if (!expired) { up(); everUp = true; capacityRefusals = 0; }
+        if (!expired) { up(); everUp = true; admissionState.refusals = 0; }
         if (!locked || expired) return false;
         locked = false; attempts = 0; probing = false; immediate = false; capacity = false; clearTimer(timer); timer = null;
         onChange({ locked, attempts });
         return true;
       },
-      isLocked: () => locked,
-      isExpired: () => expired,
-      attempts: () => attempts,
+      isLocked: () => locked, isExpired: () => expired, attempts: () => attempts,
     };
   }
   // One active web connection per character: `token` names this window's connection (kept across reconnects, renewed by

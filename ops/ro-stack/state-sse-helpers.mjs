@@ -22,6 +22,25 @@ export function stateHash(value) {
 export const heartbeatFrame = (timestamp, mirror = null) =>
   encodeSseEvent({ event: 'heartbeat', data: mirror ? { timestamp, epoch: mirror.epoch, seq: mirror.seq } : { timestamp } });
 
+// Healthy baseline waiting is independent of its age; only an unavailable hub can degrade a pending full.
+export function checkFullWaiting(viewer, now) {
+  if (viewer.wantFull && this.relay?.healthy) {
+    if (viewer.waitingAt !== undefined) this.finishWaiting(viewer, 'hub');
+    viewer.degraded = false;
+    viewer.fullExpired = false;
+    return;
+  }
+  if (viewer.wantFull && !viewer.fullExpired && now >= viewer.fullDeadline && !viewer.computing) {
+    viewer.fullExpired = true;
+    viewer.degraded = true;
+    this.metrics.degraded += 1;
+    viewer.waitingAt = now;
+    this.metrics.waitingCount = (this.metrics.waitingCount ?? 0) + 1;
+    this.log(`STATE_SSE_FULL_DEGRADED ${JSON.stringify({ characterId: viewer.characterId, reason: viewer.wantFull, source: 'no_mirror', mirrorAvailable: Boolean(this.relay?.mirror(viewer.characterId)), hubHealthy: Boolean(this.relay?.healthy), at: now, count: this.metrics.waitingCount, waitedSeconds: 0 })}`);
+    this.write(viewer, encodeSseEvent({ event: 'degraded', data: { v: 1, t: 'degraded', cid: viewer.characterId, reason: 'no_mirror' } }));
+  }
+}
+
 // Same field order as readStateSseFingerprints in dashboard.mjs; null when the mirror lacks a field.
 // The tail is current HP, SP, zeny, weight and (when emitted) the farm-session kills.
 export function mirrorFingerprint(f) {

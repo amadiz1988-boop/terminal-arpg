@@ -10,7 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { encodeSseEvent } from './combat-sse.mjs';
 import { hasStateLoadSlot, loadStateWithDeadline, stateLoadInterval } from './state-load-context.mjs';
 import {
-  stateHash, heartbeatFrame, validToken, freshestPosition, parseEventId,
+  stateHash, heartbeatFrame, checkFullWaiting, validToken, freshestPosition, parseEventId,
   WAKE_HINT_TTL_MS, WAKE_HINT_GRACE_MS, MAXIMUM_WAKE_LOADS, writeFull, diffBody, patchFrame,
   holderOf, isTaken, rememberTaken, takenFrame, takeFrom, canWrite,
   rejectTaken, markTaken, checkSafetyNet, confirmSafetyPending, syncCommandSource, createItemFacts,
@@ -651,22 +651,7 @@ export class StateSseBroker {
       if (viewer.gone) continue;
       // No viewer is ever re-read on a timer, pushed or not (G8L-211 E1: the 5 s full reread is gone, it is not a fallback either).
       // Only a command-result wake (also one deferred until drain) or a pending connect full re-reads; a lost hub ends in the client's lock / login redirect.
-      if (viewer.wantFull && this.relay?.healthy) {
-        if (viewer.waitingAt !== undefined) this.finishWaiting(viewer, 'hub');
-        viewer.degraded = false;
-        viewer.fullExpired = false;
-        continue;
-      }
-      // Only a genuinely unavailable hub can degrade a pending full, never the age of a healthy wait.
-      if (viewer.wantFull && !viewer.fullExpired && now >= viewer.fullDeadline && !viewer.computing) {
-        viewer.fullExpired = true;
-        viewer.degraded = true;
-        this.metrics.degraded += 1;
-        viewer.waitingAt = now;
-        this.metrics.waitingCount = (this.metrics.waitingCount ?? 0) + 1;
-        this.log(`STATE_SSE_FULL_DEGRADED ${JSON.stringify({ characterId: viewer.characterId, reason: viewer.wantFull, source: 'no_mirror', mirrorAvailable: Boolean(this.relay?.mirror(viewer.characterId)), hubHealthy: Boolean(this.relay?.healthy), at: now, count: this.metrics.waitingCount, waitedSeconds: 0 })}`);
-        this.write(viewer, encodeSseEvent({ event: 'degraded', data: { v: 1, t: 'degraded', cid: viewer.characterId, reason: 'no_mirror' } }));
-      }
+      checkFullWaiting.call(this, viewer, now);
     }
     await this.flush();
   }

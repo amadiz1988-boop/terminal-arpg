@@ -1031,7 +1031,7 @@
   {"kind":"sse-event","file":"ops/ro-stack/state-sse-helpers.mjs","key":"send:itemfacts","flow":"F034"},
   {"kind":"sse-event","file":"ops/ro-stack/state-sse.mjs","key":"send:combat","flow":"F001"},
   {"kind":"sse-event","file":"ops/ro-stack/state-sse.mjs","key":"send:command","flow":"F002"},
-  {"kind":"sse-event","file":"ops/ro-stack/state-sse.mjs","key":"send:degraded","flow":"F001"},
+  {"kind":"sse-event","file":"ops/ro-stack/state-sse-helpers.mjs","key":"send:degraded","flow":"F001"},
   {"kind":"sse-event","file":"ops/ro-stack/state-sse.mjs","key":"send:delta","flow":"F001"},
   {"kind":"sse-event","file":"ops/ro-stack/state-sse.mjs","key":"send:diary","flow":"F100"},
   {"kind":"sse-event","file":"ops/ro-stack/state-sse.mjs","key":"send:full","flow":"F001"},

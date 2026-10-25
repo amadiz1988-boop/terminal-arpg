@@ -1,5 +1,6 @@
 // Standalone service pages share the Dashboard's push protocol and recovery rules.
 import './state-delta.js';
+import './state-delta-view.js';
 import './command-tracking.js';
 import './state-delta-commands.js';
 import {readResponseJson} from './http-read.mjs';
