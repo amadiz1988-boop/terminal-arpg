@@ -1,3 +1,9 @@
+## 2026-10-26 04:42:34 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #379 MERGED -> ca221a0c4a312660f09a59511f4cb6c269b8389e
+
+head 7fe4ab752f4b109df9c479ab97436b3f038aef22, --match-head-commit
+
+CI GREEN, batch baseline e970cb49a130de3c79b4e016a8de4e21c7fa733f, heads 7fe4ab752f4b109df9c479ab97436b3f038aef22, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-90ce04b22c984360ac2c2c849a6672c1, 1333s
+
 ## 2026-10-26 04:41:17 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #379 @ 7fe4ab752f4b109df9c479ab97436b3f038aef22
 
 211 E：SSE／relay 收斂 ①a–e（server＋三組 consumer 閉包）
