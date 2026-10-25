@@ -1,3 +1,12 @@
+## 2026-10-25 20:50:22 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #364 @ 5a51a927b354b8ee20d74071af8343d052744894
+
+P-WRITEQ-2 依鍵排程寫入（從 main 重做 #269）
+
+CI GREEN, batch baseline 2af8d3beaf688070b69e1274cccc566f1952db52, heads 5a51a927b354b8ee20d74071af8343d052744894, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-4432015c72d5420b972f7e64be8978ce, 1196s
+
+Tests approval: 中控 10/25：只新增測試檔、既有測試零修改；sol 審查 PASS（行為 10/10、變異 14/14、ALS 探針 3/3）；兩項 main 基線紅 g257-gacha-close、web-full-production-superset 依 COMMON-RULES 基線紅不擋；10/25 中控補：新測試 test-dashboard-activity-writer 登記進既有 notify lane 一行（disposition 守門），disposition／該測試／notify-scheduling 三支本機綠；同步把該檔加進 test-w2-f-notify-runner 的新增檔清單首行（排程登記守門的設計用法，未改斷言）
+SkipCi: False
+
 ## 2026-10-25 20:49:42 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #129 @ ebf987748f7b38ccc538044cfaface4b8249ffd3
 
 Native link 工具 Windows 8.3 路徑別名改用 stat 身分比較（Kimi 窄審 PASS 0/0/0）
