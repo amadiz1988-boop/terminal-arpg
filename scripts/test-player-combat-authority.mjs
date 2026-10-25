@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import * as gameplay from '../ops/ro-stack/player-gameplay-log.mjs';
 import { nativeLifeEventLine } from '../ops/ro-stack/web-observation.mjs';
+import { createCombatLog } from '../ops/ro-stack/dashboard/combat-log-push.mjs';
+import { base, events, item } from './fixtures/g285-combat-frame.mjs';
 const account = { accountId:2000163, characterId:150105 };
 const at = '2026-09-28 13:00:00.123000';
 const runtimeInstanceId = '11111111-1111-4111-8111-111111111111';
@@ -254,12 +256,16 @@ test('tab switch preserves cursors and Browser combat delivery has no GET poll l
  assert.doesNotMatch(callback,/\bapi\(|\bfetch\(|setInterval|setTimeout/);
 });
 
-test('explicit combat base request uses the shared stream only for a visible authenticated owner',()=>{
- for(const [authenticated,hidden,taken,expected] of [[true,false,false,1],[false,false,false,0],[true,true,false,0],[true,false,true,0]]){
-  let closes=0,opens=0;
-  const context={authenticated,document:{hidden},stateStreamSession:{isTaken:()=>taken},
-   closeStateStream:()=>closes++,openStateStream:()=>opens++,api:()=>assert.fail('no combat GET')};
-  vm.runInNewContext(extract('requestCombatBase')+';requestCombatBase()',context);
-  assert.equal(closes,expected);assert.equal(opens,expected);
- }
+test('combat missing base or gap never requests transport recovery; taken and character isolation stay enforced',()=>{
+ assert.doesNotMatch(app,/requestCombatBase|combat=base|requestBase\s*:/);
+ let requests=0; const rows=[],markers=[];
+ const log=createCombatLog({renderEvent:r=>rows.push(r),renderMarker:m=>markers.push(m),requestBase:()=>requests++});
+ const context={characterId:150001,generation:1};
+ assert.equal(log.handle(events([item(1)]),context),'awaiting-base');
+ log.handle(base(),context); log.handle(events([item(1)]),context); log.handle(events([item(3)]),context);
+ log.handle(events([item(4,{eventId:item(3).eventId})]),context);
+ assert.equal(rows.length,2);assert.equal(markers.length,1);assert.equal(requests,0);
+ assert.equal(log.handle(events([item(5)]),{...context,taken:true}),'ignored');
+ assert.equal(log.handle(events([item(5)]),{...context,characterId:8}),'ignored');
+ assert.equal(rows.length,2);assert.equal(requests,0);
 });

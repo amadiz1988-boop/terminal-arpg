@@ -310,9 +310,12 @@
       positionVersion: () => positionVersion,
       acceptsPosition,
       authoritative(body, since = null) {
-        if ((!trusted && (since === null || since === version)) || !hot || (body.character?.charId !== undefined && Number(body.character.charId) !== Number(cid))) return body;
-        const live = body.derived, newer = positionAt !== null && Number(live?.updatedAt) > positionAt && live.map === hot.derived?.map && Number.isFinite(Number(live.playerX));
-        if (newer) adoptPosition(live.map, live.playerX, live.playerY, Number(live.updatedAt));
+        if (!hot || (body.character?.charId !== undefined && Number(body.character.charId) !== Number(cid))) return body;
+        // Read-model timestamps never compete with Native position freshness, even while disconnected.
+        body = { ...body, character: omit(body.character ?? {}, ['map', 'x', 'y']), derived: omit(body.derived ?? {}, ['map', 'playerX', 'playerY']) };
+        if (!trusted && (since === null || since === version)) return { ...body,
+          character: { ...body.character, ...Object.fromEntries(['map', 'x', 'y'].filter(key => Object.hasOwn(hot.character, key)).map(key => [key, hot.character[key]])) },
+          derived: { ...body.derived, ...Object.fromEntries(['map', 'playerX', 'playerY'].filter(key => Object.hasOwn(hot.derived, key)).map(key => [key, hot.derived[key]])) } };
         const result = { ...body, ...hot, partial: body.partial, character: { ...body.character, ...hot.character }, derived: { ...body.derived, ...hot.derived } };
         if (hot.inventory) {
           const cold = new Map((body.inventory ?? []).map(item => [item.inventoryIndex, item]));
@@ -346,7 +349,10 @@
             f = omit(f, ['x', 'y']);
             if (body) body = { ...body, ...(body.derived ? { derived: omit(body.derived, ['playerX', 'playerY']) } : {}), ...(body.character ? { character: omit(body.character, ['x', 'y']) } : {}) };
           }
-          if (body) fullState(body, data);
+          if (body) {
+            const positioned = ['map', 'x', 'y'].some(key => Object.hasOwn(body.character ?? {}, key)) || ['map', 'playerX', 'playerY'].some(key => Object.hasOwn(body.derived ?? {}, key));
+            fullState(positioned ? { ...body, ...(body.character ? { character: omit(body.character, ['map', 'x', 'y']) } : {}), ...(body.derived ? { derived: omit(body.derived, ['map', 'playerX', 'playerY']) } : {}) } : body, data);
+          }
           noteCycles(f);
           const projected = project(f, cid, getState(), true, epoch);
           remember(projected, true);
@@ -486,15 +492,23 @@
   // stays up for stableMs) also ends after maxDrops drops (onTimeout). Counted: losing a connection that had come back (a full unlocked
   // it) while visible; a failed reconnect try is no new drop. No timer: judged at each drop.
   function createConnectionLock({ setTimer = setTimeout, clearTimer = clearTimeout, now = () => Date.now(), deadlineMs = 30_000, stableMs = 10_000, maxDrops = 6, isVisible = () => true, onChange = () => {}, onTimeout = () => {} } = {}) {
-    let locked = false, attempts = 0, timer = null, probing = false, expired = false, immediate = false, down = false, upAt = -Infinity, drops = 0, everUp = false;
+    let locked = false, attempts = 0, timer = null, probing = false, expired = false, immediate = false, down = false, upAt = -Infinity, drops = 0, everUp = false, capacity = false;
     const arm = () => {
       clearTimer(timer);
       timer = setTimer(() => { timer = null; if (locked && isVisible()) { expired = true; onTimeout(); } }, deadlineMs);
     };
     const up = () => { if (down) { down = false; upAt = now(); } };
     return {
+      // Admission is a live capacity refusal, not a disconnected character. Keep writes locked without a failure deadline.
+      capacity() {
+        if (expired) return false;
+        clearTimer(timer); timer = null; capacity = true; probing = false; immediate = false;
+        locked = true; attempts = Math.max(1, attempts); onChange({locked, attempts});
+        return true;
+      },
       lost() {
         if (expired) return false;
+        if (capacity) { capacity = false; if (locked && isVisible()) arm(); }
         const failedImmediate = immediate;
         const stable = !down && now() - upAt >= stableMs; // first drop since it came back: the next try is immediate only if it stayed up
         immediate = stable && isVisible(); down = true;
@@ -519,11 +533,11 @@
       pause() { if (!locked) return false; clearTimer(timer); timer = null; probing = false; immediate = false; return true; },
       // The tab is visible again and one reconnect is made at once: a fresh deadline starts now (and restarts if that try fails).
       // That try is the connection coming back, so the retry after it fails is the counted backoff, not another immediate try.
-      resume() { if (!locked || expired) return false; probing = true; up(); arm(); return true; },
+      resume() { if (!locked || expired) return false; probing = true; up(); if (!capacity) arm(); return true; },
       restored() {
         if (!expired) { up(); everUp = true; }
         if (!locked || expired) return false;
-        locked = false; attempts = 0; probing = false; immediate = false; clearTimer(timer); timer = null;
+        locked = false; attempts = 0; probing = false; immediate = false; capacity = false; clearTimer(timer); timer = null;
         onChange({ locked, attempts });
         return true;
       },

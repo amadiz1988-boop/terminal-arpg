@@ -23,7 +23,7 @@ const context = {names:{}, passiveProcName:() => '', monsterDisplayName:n => n, 
 vm.createContext(context);
 vm.runInContext(['damageEvent','shouldRenderPlayerLog','eventClass','localize','monsterNameFromLine'].map(extract).join('\n'), context);
 const adapter = {};
-vm.runInNewContext(read('ops/ro-stack/dashboard/poc/minimap-live-combat/readonly-live-adapter.js'), adapter);
+vm.runInNewContext(read('ops/ro-stack/dashboard/poc/minimap-live-combat/readonly-live-adapter.js').replace(/^import .*;\n/gm, ''), adapter);
 for (const type of NATIVE_COMBAT_EVENT_TYPES) test(type + ' emits Chinese with no legacy English grammar', () => {
   for (const sample of [event(type), {...event(type), mobName:undefined, itemName:undefined}]) {
     const line = nativeLifeEventLine(sample);

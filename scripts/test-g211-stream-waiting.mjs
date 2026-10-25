@@ -71,13 +71,14 @@ function browser(initialInterest = 'combat') {
     ${extract('resetAppCommandScope')}
     ${['showStateStreamTaken', 'stateStreamTakenOver', 'continueHere'].map(extract).join('\n')}
     function closeCombatStream() {} const afkLabelHold = null;
+    let audioSaveTimer = null, petSettingsSaveTimer = null;
     const loadEventsOnce = () => {}, loadSocialOnce = () => {}, reportWebPresence = () => {};
     function combatStreamAvailable() { return false; } function restartCombatDelivery() {}
     ${extract('reopenStateStream')}
     ${extract('openStateStream')}
     ${extract('restartStatePolling')}
     ${app.slice(app.indexOf("document.addEventListener('visibilitychange', () => {"), app.indexOf('// Opt-in per-hop trace'))}
-    ${app.slice(app.indexOf("window.addEventListener('pagehide', () => {"), app.indexOf("document.addEventListener('click', (event) => {", app.indexOf("window.addEventListener('pagehide', () => {")))}
+    ${app.slice(app.indexOf("window.addEventListener('pagehide', (event) => {"), app.indexOf("document.addEventListener('click', (event) => {", app.indexOf("window.addEventListener('pagehide', (event) => {")))}
     openStateStream();
     this.inspect = () => ({ locked: connectionLock.isLocked(), state: lastState, waiting: stateStreamWaiting.waiting(), watchdog: streamWatchdog, taken: stateStreamSession.isTaken() });
     this.continueHere = continueHere;
@@ -87,7 +88,7 @@ function browser(initialInterest = 'combat') {
   `, c, app);
   c.document.dispatchVisibility = () => visibilityListeners.forEach(fn => fn());
   return { c, sources, redirects, stateRequests, realStateEventSource, source: sources[0], now: () => now,
-    page: type => pageListeners.get(type)(),
+    page: type => pageListeners.get(type)({persisted: true}),
     elapse(ms) { now += ms; }, // Suspended background: wall time passes before queued callbacks run.
     async advance(ms, broker) {
       now += ms;
@@ -153,11 +154,11 @@ function sharedRig(b) {
     close() { for (const v of [...broker.viewers]) broker.close(v); relay.stop(); },
   };
 }
-for (const receivesFull of [true, false]) test(`waiting pagehide at 10s -> pageshow at 15s reopens SSE; original deadline, full=${receivesFull}`, async () => {
+for (const receivesFull of [true, false]) test(`waiting pagehide at 10s -> pageshow at 15s reopens one SSE; healthy waiting remains unexpired, full=${receivesFull}`, async () => {
   const b = browser(), h = sharedRig(b);
   try {
     h.connect(b);
-    b.source.emit('degraded', { reason: 'no_mirror' });
+    b.source.emit('degraded', { reason: 'no_mirror', hubHealthy: true });
     await b.advance(10_000); b.page('pagehide');
     assert.equal(b.source.readyState, 2);
     assert.equal(h.broker.viewers.size, 0);
@@ -165,7 +166,7 @@ for (const receivesFull of [true, false]) test(`waiting pagehide at 10s -> pages
     assert.equal(b.sources.length, 2, 'pageshow reopens the waiting SSE');
     const resumed = b.sources.at(-1); h.connect(b);
     assert.equal(b.c.inspect().waiting, true);
-    resumed.emit('degraded', { reason: 'no_mirror' });
+    resumed.emit('degraded', { reason: 'no_mirror', hubHealthy: true });
     await b.advance(14_999);
     assert.deepEqual(b.redirects, []);
     if (receivesFull) {
@@ -176,8 +177,8 @@ for (const receivesFull of [true, false]) test(`waiting pagehide at 10s -> pages
       assert.deepEqual(b.redirects, []);
     } else {
       await b.advance(1);
-      assert.deepEqual(b.redirects, ['/?disconnected=1'], 'login at original 30s, never 45s');
-      assert.equal(resumed.readyState, 2);
+      assert.deepEqual(b.redirects, [], 'healthy baseline wait has no login deadline');
+      assert.equal(resumed.readyState, 1);
     }
     assert.deepEqual(h.commands.filter(c => /^(SUB|RESUME) /.test(c)), ['SUB 7 page.token', 'SUB 7 page.token']);
     assert.deepEqual(b.stateRequests, []);
@@ -223,13 +224,13 @@ test('same relay TCP + same token: last SUB wins, taken stops auto reconnect in 
     assert.deepEqual([...a.redirects, ...b.redirects, ...a.stateRequests, ...b.stateRequests], []);
   } finally { h.close(); }
 });
-for (const delay of [3000, 10000]) test(`Native full delayed ${delay}ms: open, unlocked, shown data preserved, full applies; wait logged`, async () => {
+for (const delay of [3000, 10000]) test(`Native full delayed ${delay}ms: open, unlocked, shown data preserved, full applies; zero false degradation`, async () => {
   const h = await rig(); try {
     await h.b.advance(1500, h.broker);
     assert.equal(h.b.c.inspect().locked, false);
     assert.equal(h.b.source.readyState, 1);
     assert.equal(h.b.c.inspect().state.derived.hp, 9);
-    assert.equal(h.b.c.inspect().waiting, true);
+    assert.equal(h.b.c.inspect().waiting, false, 'healthy server no longer emits degraded for missing full');
     await h.b.advance(delay - 1500, h.broker);
     h.transport.emit(full(1, { hp: [4, 10] }));
     assert.equal(h.b.c.inspect().state.derived.hp, 4);
@@ -237,56 +238,72 @@ for (const delay of [3000, 10000]) test(`Native full delayed ${delay}ms: open, u
     assert.equal(h.b.c.inspect().locked, false);
     assert.equal(h.b.source.readyState, 1);
     assert.equal(h.b.redirects.length, 0);
-    assert.equal(h.broker.stats().waitingCount, 1);
-    assert.equal(h.broker.stats().waitingSeconds, (delay - 1500) / 1000);
-    assert.ok(h.logs.some(l => l.startsWith('STATE_SSE_FULL_WAIT ') && l.includes('"outcome":"full"')));
+    assert.equal(h.broker.stats().waitingCount ?? 0, 0);
+    assert.equal(h.broker.stats().waitingSeconds ?? 0, 0);
+    assert.equal(h.logs.some(l => l.startsWith('STATE_SSE_FULL_DEGRADED ')), false);
     assert.equal(h.reads(), 0);
   } finally { h.close(); }
 });
-test('waiting >30s closes then redirects; duplicate degraded cannot extend it; close logs seconds', async () => {
+test('healthy waiting beyond 30s retains stream and late full without a failure deadline', async () => {
   const h = await rig(); try {
     await h.b.advance(1500, h.broker);
     await h.b.advance(20_000, h.broker);
-    h.b.source.emit('degraded', { reason: 'no_mirror' });
+    h.b.source.emit('degraded', { reason: 'no_mirror', hubHealthy: true });
     await h.b.advance(9999, h.broker);
     assert.equal(h.b.redirects.length, 0);
     assert.equal(h.b.c.inspect().locked, false);
     await h.b.advance(1, h.broker);
-    assert.deepEqual(h.b.redirects, ['/?disconnected=1']);
-    assert.equal(h.b.source.readyState, 2);
-    assert.equal(h.broker.stats().waitingSeconds, 30);
-    assert.equal(h.broker.stats().waitingCount, 1);
+    assert.deepEqual(h.b.redirects, []);
+    assert.equal(h.b.source.readyState, 1);
+    h.transport.emit(full(1, {hp: [4, 10]}));
+    assert.equal(h.b.c.inspect().state.derived.hp, 4);
+    assert.equal(h.broker.stats().waitingSeconds ?? 0, 0);
+    assert.equal(h.broker.stats().waitingCount ?? 0, 0);
     assert.equal(h.reads(), 0);
   } finally { h.close(); }
 });
 test('degraded restores a prior drop lock; a real onerror still closes and locks', async () => {
   const b = browser(); b.c.lock();
-  b.source.emit('degraded', { reason: 'no_mirror' });
+  b.source.emit('degraded', { reason: 'no_mirror', hubHealthy: true });
   assert.equal(b.c.inspect().locked, false);
   await b.advance(10_000);
-  b.source.onerror({ status: 503 });
+  b.source.onerror({});
   assert.equal(b.source.readyState, 2);
   assert.equal(b.c.inspect().locked, true);
   await b.advance(29_999); assert.equal(b.redirects.length, 0);
   await b.advance(1); assert.deepEqual(b.redirects, ['/?disconnected=1']);
 });
-test('degraded -> 20s -> background preserves the original deadline and redirects by 30s', async () => {
-  const b = browser(); b.source.emit('degraded', { reason: 'no_mirror' });
+test('actual unavailable-hub degraded frame enters the original true-disconnect lock and deadline', async () => {
+  const h = await rig();
+  try {
+    h.transport.up(false);
+    await h.b.advance(4_000, h.broker);
+    assert.equal(h.b.c.inspect().locked, true, 'unmarked server no_mirror is a real unavailable hub, not a healthy wait');
+    assert.equal(h.b.source.readyState, 2);
+    assert.equal(h.b.c.inspect().waiting, false);
+    await h.b.advance(29_999); assert.deepEqual(h.b.redirects, []);
+    await h.b.advance(1); assert.deepEqual(h.b.redirects, ['/?disconnected=1']);
+    assert.equal(h.reads(), 0);
+  } finally {h.close();}
+});
+test('healthy wait survives background beyond the former 30s deadline', async () => {
+  const b = browser(); b.source.emit('degraded', { reason: 'no_mirror', hubHealthy: true });
   await b.advance(20_000); b.c.visibility(true);
   assert.equal(b.source.readyState, 1);
   assert.equal(b.c.inspect().waiting, true);
   await b.advance(9999); assert.deepEqual(b.redirects, []);
-  await b.advance(1); assert.deepEqual(b.redirects, ['/?disconnected=1']);
-  assert.equal(b.c.inspect().locked, true);
-  await b.advance(30_000); assert.deepEqual(b.redirects, ['/?disconnected=1']);
+  await b.advance(1); assert.deepEqual(b.redirects, []);
+  assert.equal(b.c.inspect().locked, false);
+  await b.advance(30_000); assert.deepEqual(b.redirects, []);
+  assert.equal(b.source.readyState, 1);
 });
-test('degraded -> background -> foreground -> full before the deadline ends waiting normally', async () => {
-  const b = browser(); b.source.emit('degraded', { reason: 'no_mirror' });
+test('healthy wait -> background -> foreground -> full ends waiting normally', async () => {
+  const b = browser(); b.source.emit('degraded', { reason: 'no_mirror', hubHealthy: true });
   await b.advance(20_000); b.c.visibility(true);
   await b.advance(5000); b.c.visibility(false);
   const resumed = b.sources.at(-1);
   assert.equal(resumed, b.source);
-  resumed.emit('degraded', { reason: 'no_mirror' });
+  resumed.emit('degraded', { reason: 'no_mirror', hubHealthy: true });
   await b.advance(4000);
   resumed.emit('full', full(1, { hp: [4, 10] }));
   assert.equal(b.c.inspect().state.derived.hp, 4);
@@ -295,18 +312,19 @@ test('degraded -> background -> foreground -> full before the deadline ends wait
   assert.deepEqual(b.redirects, []);
   assert.equal(b.c.inspect().locked, false);
 });
-test('visibility switches and duplicate degraded cannot restart the original waiting deadline', async () => {
-  const b = browser(); b.source.emit('degraded', { reason: 'no_mirror' });
+test('visibility switches and duplicate degraded create no healthy failure deadline', async () => {
+  const b = browser(); b.source.emit('degraded', { reason: 'no_mirror', hubHealthy: true });
   await b.advance(20_000); b.c.visibility(true);
   await b.advance(5000); b.c.visibility(false);
-  const resumed = b.sources.at(-1); resumed.emit('degraded', { reason: 'no_mirror' });
+  const resumed = b.sources.at(-1); resumed.emit('degraded', { reason: 'no_mirror', hubHealthy: true });
   await b.advance(4999); assert.deepEqual(b.redirects, []);
-  await b.advance(1); assert.deepEqual(b.redirects, ['/?disconnected=1']);
-  assert.equal(resumed.readyState, 2);
+  await b.advance(1); assert.deepEqual(b.redirects, []);
+  assert.equal(resumed.readyState, 1);
 });
 test('waiting 20s -> background -> Native full at 25s applies on the same SSE, then background policy resumes without login', async () => {
   const h = await rig(); try {
     await h.b.advance(1500, h.broker);
+    h.b.source.emit('degraded', {reason: 'no_mirror', hubHealthy: true}); // explicit healthy-wait compatibility signal
     await h.b.advance(20_000, h.broker); h.b.c.visibility(true);
     assert.equal(h.b.source.readyState, 1);
     assert.equal(h.transport.subs.has(7), true, 'upstream remains subscribed');
@@ -325,8 +343,8 @@ test('waiting 20s -> background -> Native full at 25s applies on the same SSE, t
     assert.equal(h.reads(), 0);
   } finally { h.close(); }
 });
-test('waiting tab/interest switches retain the SSE and deadline, then apply the latest interest after full', async () => {
-  const b = browser(); b.source.emit('degraded', { reason: 'no_mirror' });
+test('waiting tab/interest switches retain the SSE without a failure deadline, then apply the latest interest after full', async () => {
+  const b = browser(); b.source.emit('degraded', { reason: 'no_mirror', hubHealthy: true });
   await b.advance(20_000); b.c.interest('inventory'); b.c.interest('none');
   assert.equal(b.source.readyState, 1); assert.equal(b.sources.length, 1);
   await b.advance(5000); b.source.emit('full', full(1, { hp: [4, 10] }));
@@ -338,7 +356,7 @@ test('waiting tab/interest switches retain the SSE and deadline, then apply the 
 });
 test('quest without a revision: degraded then Native full at 25s restores SSE/watchdog with zero state requests', async () => {
   const b = browser('quest');
-  b.source.emit('degraded', { reason: 'no_mirror' });
+  b.source.emit('degraded', { reason: 'no_mirror', hubHealthy: true });
   await b.advance(25_000);
   assert.equal(b.c.inspect().waiting, true);
   b.source.emit('full', full(1, { hp: [4, 10] }));
@@ -355,20 +373,20 @@ test('quest without a revision: degraded then Native full at 25s restores SSE/wa
   b.c.interest('quest');
   assert.deepEqual(b.stateRequests, ['/api/state?view=full&interest=quest'], 'explicit quest entry still loads its revision');
 });
-test('foreground checks an elapsed deadline even when background callbacks were suspended', async () => {
-  const b = browser(); b.source.emit('degraded', { reason: 'no_mirror' });
+test('foreground healthy wait remains unexpired after suspended background callbacks', async () => {
+  const b = browser(); b.source.emit('degraded', { reason: 'no_mirror', hubHealthy: true });
   await b.advance(20_000); b.c.visibility(true); b.elapse(40_000);
   b.c.visibility(false);
-  assert.deepEqual(b.redirects, ['/?disconnected=1']);
-  assert.equal(b.sources.length, 1, 'expired wait does not open another stream');
+  assert.deepEqual(b.redirects, []);
+  assert.equal(b.sources.length, 1, 'healthy wait does not open another stream');
 });
-test('a full delivered after a suspended deadline cannot restore the connection', async () => {
-  const b = browser(); b.source.emit('degraded', { reason: 'no_mirror' });
+test('a late Native full applies after suspended healthy waiting', async () => {
+  const b = browser(); b.source.emit('degraded', { reason: 'no_mirror', hubHealthy: true });
   await b.advance(20_000); b.c.visibility(true);
   await b.advance(5000); b.c.visibility(false); b.elapse(5001);
   b.sources.at(-1).emit('full', full(1, { hp: [4, 10] }));
-  assert.deepEqual(b.redirects, ['/?disconnected=1']);
-  assert.equal(b.c.inspect().state.derived.hp, 9, 'late full is not applied');
+  assert.deepEqual(b.redirects, []);
+  assert.equal(b.c.inspect().state.derived.hp, 4, 'late Native full applies normally');
 });
 test('forceFull reconnect with an existing mirror immediately sends hotFull without reads, SNAP or another SUB', async () => {
   const h = await rig(); try {
@@ -391,7 +409,7 @@ test('forceFull reconnect with an existing mirror immediately sends hotFull with
 });
 test('retired combat rollout has no HTTP transport or timed reconnect path', () => {
   assert.doesNotMatch(app, /function startCombatStream\(|function scheduleCombatStreamReconnect\(|\/api\/combat-stream/);
-  assert.match(app, /combat=base/);
+  assert.doesNotMatch(app, /combat=base/);
   assert.doesNotMatch(app, /\b(?:combatStreamAvailable|recoverCombatStream)\b/);
   const b = browser();
   const count = b.sources.length;
@@ -401,16 +419,21 @@ test('retired combat rollout has no HTTP transport or timed reconnect path', () 
 });
 // G8L-211 P0 W-P0a (PLAN §1.2, T-F011-4): a 429 (account / global viewer limit) carries Retry-After like a 503; the page waits at
 // least that long before the next connect instead of reconnecting at once.
-test('a 429 refusal waits for its Retry-After before the next connect (503 already did)', async () => {
-  for (const status of [429, 503]) {
+test('capacity 429/503 shares one reconnect gate across the 30-second disconnect boundary', async () => {
+  for (const status of [429, 503]) for (const floor of [5_000, 30_000]) {
     const b = browser();
     const count = b.sources.length;
-    b.source.onerror({ status, retryAfterMs: 5_000 });
+    b.source.onerror({ status, retryAfterMs: floor });
     assert.equal(b.c.inspect().locked, true);
-    await b.advance(4_999);
+    await b.advance(floor - 1);
     assert.equal(b.sources.length, count, `${status}: no connect before Retry-After`);
-    await b.advance(2_501); // floor 5 s plus at most 50 % jitter
+    await b.advance(floor === 30_000 ? 1 : 2_501); // jitter is capped at 30 s, Retry-After is a lower bound
     assert.equal(b.sources.length, count + 1, `${status}: one connect after Retry-After`);
+    assert.deepEqual(b.redirects, [], 'capacity refusal is not a true-disconnect deadline');
+    b.sources.at(-1).emit('full', {cid: 7, epoch: 'e1', seq: 1, f: {hp: [4, 10]}});
+    assert.equal(b.c.inspect().locked, false);
+    await b.advance(30_001);
+    assert.deepEqual(b.redirects, []);
   }
 });
 // G8L-211 P0 W-P0b (PLAN §1.3, F167): Native rejected the SUB (owner table full). The relay sends one reject frame with retryMs

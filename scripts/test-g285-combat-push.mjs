@@ -56,18 +56,16 @@ test('relay and broker pass combat before full, during resync and after gone wit
   } finally { h.close(); }
 });
 
-test('same-token combat connect sends SUB again, preserves refs, and TAKEN cannot resubscribe', () => {
+test('same-token combat hint adds no SUB, preserves refs, and TAKEN cannot resubscribe', () => {
   const h = rig();
   try {
     h.open();
     const old = [...h.broker.viewers][0];
     h.open({ resume: true });
-    assert.equal(h.transport.calls.filter(c => c[0] === 'SUB').length, 2);
+    assert.equal(h.transport.calls.filter(c => c[0] === 'SUB').length, 1);
     assert.equal(h.relay.channels.get(150001).refs, 1);
-    assert.equal(h.relay.resubscribeCombat(150001, 'wrong'), false);
     h.transport.taken(150001, 'page.a');
     const count = h.transport.calls.length;
-    assert.equal(h.relay.resubscribeCombat(150001, 'page.a'), false);
     h.open({ resume: true });
     assert.equal(h.transport.calls.length, count);
     assert.ok(old.closed);
@@ -75,7 +73,7 @@ test('same-token combat connect sends SUB again, preserves refs, and TAKEN canno
   } finally { h.close(); }
 });
 
-test('combat resubscription writes real SUB on the TCP transport, never SNAP', () => {
+test('combat hints on a shared subscription never add SUB or SNAP on the TCP transport', () => {
   const writes = [], sockets = [];
   const transport = new TcpHubTransport({ port: 39112, connect: () => {
     const socket = Object.assign(new EventEmitter(), { setNoDelay() {}, setEncoding() {},
@@ -87,34 +85,38 @@ test('combat resubscription writes real SUB on the TCP transport, never SNAP', (
     transport.start();
     relay.subscribe(150001, 'page.a');
     sockets[0].emit('connect');
-    assert.equal(relay.resubscribeCombat(150001, 'page.a'), true);
-    assert.deepEqual(writes.filter(x => x.startsWith('SUB')), ['SUB 150001 page.a', 'SUB 150001 page.a']);
+    relay.subscribe(150001, 'page.a', {combatBase: true});
+    assert.deepEqual(writes.filter(x => x.startsWith('SUB')), ['SUB 150001 page.a']);
+    relay.unsubscribe(150001);
+    assert.equal(relay.channels.get(150001).refs, 1);
+    relay.unsubscribe(150001);
+    assert.equal(relay.channels.size, 0);
     assert.ok(!writes.some(x => x.startsWith('SNAP')));
   } finally { relay.stop(); }
 });
 
-test('explained replay gaps continue; missing base and unexplained jumps request one event-driven rebuild', () => {
+test('explained gaps and unexplained jumps continue live, missing base never requests a rebuild', () => {
   const rows = [], markers = []; let subs = 0;
   const log = createCombatLog({ renderEvent: (row, replay) => rows.push({ row, replay }),
     renderMarker: (entry, replay) => markers.push({ ...entry, replay }), requestBase: () => subs++ });
   const ctx = { characterId: 150001, generation: 1, taken: false };
   log.handle(events([item(1)]), ctx);
   log.handle(events([item(2)]), ctx);
-  assert.equal(subs, 1);
+  assert.equal(subs, 0, 'missing base must never request a rebuild');
   log.handle(base({ replay: 4 }), ctx);
   log.handle(gap(1, 2), ctx);
   log.handle(events([item(3, { replay: true }), item(4, { replay: true })]), ctx);
-  assert.equal(subs, 1, 'explained gap does not restart replay');
+  assert.equal(subs, 0, 'explained gap does not restart replay');
   assert.equal(markers[0].count, 2);
   assert.equal(markers[0].replay, true);
   assert.equal(rows.length, 2);
   log.handle(events([item(6)]), ctx);
-  assert.equal(subs, 2);
+  assert.equal(subs, 0);
   log.handle(events([item(8)]), ctx);
-  assert.equal(subs, 2, 'one request while waiting for new base');
+  assert.equal(subs, 0, 'later live gaps still never request a new base');
   log.handle(base({ replay: 0 }), ctx);
   log.handle(events([item(9)]), { ...ctx, taken: true });
-  assert.equal(subs, 2);
+  assert.equal(subs, 0);
 });
 
 class Node {
@@ -168,11 +170,10 @@ function browser() {
     const currentWebInterest = () => 'combat', webViewerId = 'fixture';
     const ObservationInterest = { NO_WEB: 'none' }, setInventoryLoading = () => {};
     ${extract('closeStateStream')}
-    ${extract('requestCombatBase')}
     ${extract('openStateStream')}
     openStateStream();
     this.take = () => { taken = true; };
-    this.reopen = requestCombatBase;
+    this.reopen = () => { closeStateStream(); openStateStream(); };
   `, c);
   return { c, sources, nodes, diagnostics, async settle() { await vm.runInContext('combatLogReady', c); await Promise.resolve(); } };
 }
@@ -180,7 +181,7 @@ function browser() {
 test('actual app listener + projection + LOG DOM render combat while state is awaiting full', async () => {
   const b = browser(); await b.settle();
   const source = b.sources[0];
-  assert.ok(source.url.includes('combat=base'));
+  assert.ok(!source.url.includes('combat=base'));
   source.emit('combat', base({ replay: 1 })); await b.settle();
   source.emit('combat', events([item(1, { replay: true })])); await b.settle();
   assert.ok(b.nodes['#log'].children.some(row => row.children[1]?.textContent.includes('造成 37 傷害')));
@@ -189,14 +190,17 @@ test('actual app listener + projection + LOG DOM render combat while state is aw
   assert.equal(b.nodes['#log'].lastElementChild.children[1].textContent, '略過 4 筆');
   assert.equal(b.sources.length, 1, 'explained gaps do not reconnect');
   source.emit('combat', events([item(7)])); await b.settle();
-  assert.equal(b.sources.length, 2, 'unexplained gap opens an explicit base subscription despite waiting full');
+  assert.equal(b.sources.length, 1, 'unexplained gap never reopens the shared stream');
   const count = b.nodes['#log'].children.length;
   source.emit('combat', events([item(8)])); await b.settle();
-  assert.equal(b.nodes['#log'].children.length, count, 'stale transport cannot append');
+  assert.equal(b.nodes['#log'].children.length, count + 1, 'subsequent live facts continue');
+  b.c.reopen();
+  source.emit('combat', events([item(9)])); await b.settle();
+  assert.equal(b.nodes['#log'].children.length, count + 1, 'stale transport cannot append');
   b.c.take(); b.c.reopen();
   b.sources[1].emit('combat', base()); await b.settle();
   assert.equal(b.sources.length, 2, 'TAKEN never auto-SUBs');
-  assert.equal(b.nodes['#log'].children.length, count);
+  assert.equal(b.nodes['#log'].children.length, count + 1);
 });
 
 test('LOG source has no events API/DB fallback or legacy combat transport', () => {
@@ -205,20 +209,20 @@ test('LOG source has no events API/DB fallback or legacy combat transport', () =
   assert.doesNotMatch(read('ops/ro-stack/dashboard/combat-log-push.mjs'), /setTimeout|setInterval|fetch\(|\/api\//);
 });
 
-test('resubscription replay inserts the unseen hole into the real presentation by cursor exactly once', async () => {
+test('missing combat cursor stays marked, subsequent live cursors render exactly once without replay', async () => {
   const b = browser(); await b.settle();
   let source = b.sources[0];
   source.emit('combat', base()); await b.settle();
   source.emit('combat', events([item(1)])); await b.settle();
   source.emit('combat', events([item(3)])); await b.settle();
-  source = b.sources[1];
-  source.emit('combat', base({ replay: 3 })); await b.settle();
-  source.emit('combat', events([1, 2, 3].map(cs => item(cs, { replay: true })))); await b.settle();
+  source.emit('combat', events([item(4)])); await b.settle();
+  source.emit('combat', events([item(5, {producerSequence: '4', eventId: `${epoch}:4`})])); await b.settle();
   const rows = b.nodes['#log'].children.filter(row => row.children[1]?.textContent.includes('造成 37 傷害'));
   assert.equal(rows.length, 3);
-  assert.deepEqual(rows.map(row => row.dataset.combatCursor), ['1', '2', '3']);
-  assert.deepEqual(rows.map(row => row.dataset.combatEventId), [1, 2, 3].map(cs => `${epoch}:${cs}`));
-  assert.equal(b.sources.length, 2);
+  assert.deepEqual(rows.map(row => row.dataset.combatCursor), ['1', '3', '4']);
+  assert.deepEqual(rows.map(row => row.dataset.combatEventId), [1, 3, 4].map(cs => `${epoch}:${cs}`));
+  assert.ok(b.nodes['#log'].children.some(row => row.children[1]?.textContent === '漏推 1 筆'));
+  assert.equal(b.sources.length, 1);
 });
 
 test('near-limit Native envelope survives relay and broker metadata through the actual LOG', async () => {
@@ -270,7 +274,7 @@ test('unknown base aid adopts the known account through projection while conflic
   assert.equal(log.handle(events([item(2)], { aid: 2000002 }), ctx), 'awaiting-base');
   assert.equal(log.handle(base({ aid: 2000002 }), ctx), 'awaiting-base');
   assert.equal(rows.length, 1);
-  assert.equal(requested, 1);
+  assert.equal(requested, 0);
 });
 
 test('gap reasons merge only within a segment; base, applied duplicate and unexplained loss split actual LOG rows', async () => {
@@ -312,7 +316,7 @@ test('gap reasons merge only within a segment; base, applied duplicate and unexp
   assert.ok(diagnostic);
   assert.equal(diagnostic[2], 1);
   assert.deepEqual({ ...diagnostic[4] }, { cid: 150001, epoch, from: 5, to: 5 });
-  assert.equal(b.sources.length, 2);
+  assert.equal(b.sources.length, 1);
 });
 
 test('retired combat recovery is removed and game hydration retains the shared push path', async () => {
@@ -397,6 +401,8 @@ test('older marker precedes the actual insertion point of a complete replay into
   let source = b.sources[0];
   source.emit('combat', base({ replay: 64 })); await b.settle();
   source.emit('combat', events([item(64, { cursor: '100', producerSequence: '100', eventId: `${epoch}:100`, replay: true })])); await b.settle();
+  assert.equal(b.sources.length, 1, 'combat gaps do not reopen');
+  b.c.reopen(); // A genuine transport re-entry may still deliver a bounded replay.
   source = b.sources[1];
   source.emit('combat', base({ replay: 64, older: 36 })); await b.settle();
   for (let cs = 1; cs <= 64; cs += 8) {

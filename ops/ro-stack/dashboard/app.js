@@ -4087,7 +4087,6 @@ const { formatLogTime, eventNode, resetNativeLog, updateNativeLogMap,
 });
 const combatLogReady = import('/combat-log-push.mjs?v=g285-v1').then(({ createCombatLog, combatEventLine }) => createCombatLog({
   renderBatch: entries => renderNativeCombatBatch(entries),
-  requestBase: () => requestCombatBase(),
   diagnose: (metric, count, context) => globalThis.playerWebObservability?.record('BROWSER_RENDER_HEALTH', metric, count, 'count', context),
   lineForEvent: event => combatEventLine(event, {
     monsterName: id => monsterDisplayName('', id),
@@ -5003,12 +5002,6 @@ function applyObservationPolicy(policy) {
 function closeCombatStream() {}
 function restartCombatDelivery() {}
 
-function requestCombatBase() {
-  if (!authenticated || stateStreamSession.isTaken() || document.hidden) return;
-  closeStateStream();
-  openStateStream();
-}
-
 function currentWebInterest() {
   if (!authenticated || $('#game').classList.contains('hidden'))
     return ObservationInterest.NO_WEB;
@@ -5112,13 +5105,8 @@ function closeStateStream(temporary = true) {
   stateStream?.close();
   stateStream = null;
 }
-const stateStreamWaiting = globalThis.StateDelta.createFullWait({ setTimer: setTimeout, clearTimer: clearTimeout,
+const stateStreamWaiting = globalThis.StateDelta.createFullWait({
   onWaiting: () => { connectionLock?.restored(); stateStreamResubscribe?.reset(); },
-  onTimeout: () => {
-    if (stateStreamSession.isTaken()) return;
-    stateDeltaClient?.suspend(); closeStateStream(false); connectionDropped();
-    stateStreamResubscribe?.reset(); location.assign('/?disconnected=1');
-  },
 });
 // A dropped push stream locks the screen and backs off; full unlocks, 30 s returns to login.
 const CONNECTION_LOCK_DEADLINE_MS = 30_000;
@@ -5164,11 +5152,11 @@ const stateStreamResubscribe = globalThis.StateDelta?.createResubscriber({
   setTimer: (fn, ms) => setTimeout(fn, ms),
   clearTimer: (id) => clearTimeout(id),
 });
-function connectionDropped(retryAfterMs = 0) {
+function connectionDropped(retryAfterMs = 0, capacity = false) {
   stateStreamWaiting.cancel();
   if (!connectionLock || connectionLock.isExpired?.() || stateStreamSession.isTaken()) return;
   setInventoryLoading(true);
-  connectionLock.lost();
+  if (capacity) connectionLock.capacity(); else connectionLock.lost();
   stateStreamResubscribe?.start(retryAfterMs);
 }
 // G8L-211: pushed full/delta apply directly; reconnect carries lastEventId.
@@ -5250,7 +5238,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   setInventoryLoading(true);
   const lastCid = stateDeltaClient?.lastCid();
   const stream = new ((typeof fetch === 'function' && globalThis.StateDelta?.StateEventSource) || EventSource)(
-    `/api/state-stream?view=lean&combat=base&interest=${encodeURIComponent(interest)}&delta=1&token=${encodeURIComponent(token)}&viewer=${encodeURIComponent(webViewerId)}` +
+    `/api/state-stream?view=lean&interest=${encodeURIComponent(interest)}&delta=1&token=${encodeURIComponent(token)}&viewer=${encodeURIComponent(webViewerId)}` +
       (resume ? '&resume=1' : '') +
       (resume && lastId ? `&lastEventId=${encodeURIComponent(lastId)}` : '') +
       (resume && lastId && lastCid ? `&lastCid=${encodeURIComponent(lastCid)}` : '') +
@@ -5382,9 +5370,12 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
     } catch (error) { console.error('Native auxiliary push apply failed', error); }
   });
   // Native has not supplied a full yet. Keep the live stream and shown data;
-  stream.addEventListener('degraded', () => {
+  stream.addEventListener('degraded', event => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
+    let data;
+    try {data = JSON.parse(event.data);} catch {data = {hubHealthy: false};}
     stateDeltaClient?.suspend();
+    if (data.hubHealthy !== true) {closeStateStream(); connectionDropped(); return;}
     stateStreamSession.degrade?.();
     stateStreamWaiting.start(stream);
   });
@@ -5400,13 +5391,13 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
     try { retryMs = Math.min(60_000, Math.max(0, Number(JSON.parse(event.data).retryMs) || 0)); } catch {}
     stateDeltaClient?.suspend();
     closeStateStream();
-    connectionDropped(retryMs);
+    connectionDropped(retryMs, true);
   });
   stream.onerror = (error) => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
     stateDeltaClient?.suspend();
     closeStateStream();
-    connectionDropped(error?.retryAfterMs ?? 0); // 503 and 429 carry Retry-After (StateEventSource)
+    connectionDropped(error?.retryAfterMs ?? 0, error?.status === 429 || error?.status === 503); // 503 and 429 carry Retry-After (StateEventSource)
   };
 }
 function restartStatePolling({ loadQuest = true } = {}) {
@@ -5415,13 +5406,12 @@ function restartStatePolling({ loadQuest = true } = {}) {
   if (!authenticated || $('#game').classList.contains('hidden'))
     return closeStateStream(false);
   if (stateStreamSession.isTaken() || stateStreamWaiting.expireIfDue()) return;
-  if (stateStreamWaiting.waiting()) return openStateStream();
   const interval = policyForInterest().statePollMs;
-  if (!interval) return closeStateStream();
+  if (!interval) return stateStreamWaiting.waiting() ? openStateStream() : closeStateStream();
   openStateStream();
   // G8L-211: nothing here reads /api/state on a timer; silence detection only.
   streamWatchdog = setInterval(() => {
-    if (stateStreamSession.isTaken() || connectionLock?.isLocked() || stateStreamWaiting.waiting()) return;
+    if (stateStreamSession.isTaken() || connectionLock?.isLocked()) return;
     if (stateStream?.readyState === 1 && !stateStreamHealthy()) {
       stateDeltaClient?.suspend();
       closeStateStream();

@@ -12,6 +12,8 @@ import {FakeTransport, full, delta} from './g211-notify-fixtures.mjs';
 import {createAuctionClient} from '../ops/ro-stack/dashboard/auction-client.mjs';
 import {createMailPanel} from '../ops/ro-stack/dashboard/mail-panel.mjs';
 import {connectServicePush} from '../ops/ro-stack/dashboard/service-push.mjs';
+import {createCombatLog} from '../ops/ro-stack/dashboard/combat-log-push.mjs';
+import {base, events, item} from './fixtures/g285-combat-frame.mjs';
 const source = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
@@ -195,7 +197,7 @@ test('r14e2: missing full has one timeout, zero initial reads, one snapshot requ
     await settle(); const snapshots = h.transport.snapshots.length;
     for (let i = 0; i < 120; i++) await h.advance();
     assert.equal(h.reads(), 0); assert.equal(h.transport.snapshots.length, snapshots);
-    assert.equal(h.response.writes.filter(x => x.includes('event: degraded\n')).length, 1);
+    assert.equal(h.response.writes.filter(x => x.includes('event: degraded\n')).length, 0);
     assert.equal(h.response.writes.filter(x => x.includes('event: state\n')).length, 0);
     h.transport.emit(full(2, {zeny: 9})); await settle();
     assert.equal(h.reads(), 0);
@@ -259,24 +261,78 @@ test('r14e2: social/whisper/guild, voice, mail and diary reach real app handlers
     assert.equal(context.persistentLifeState.data.session.sessionId, 's');
   } finally {h.close();}
 });
-test('r14e2: standalone minimap consumes Native position/gameplay and never falls back to events GET', async () => {
-  const streams = [], requests = [];
-  const ctx = {URLSearchParams, crypto: {randomUUID: () => 'poc-fixture'},
-    fetch: async url => {requests.push(url); return {ok: true, status: 200, json: async () => ({live: {map: 'field', x: 1, y: 2}})};},
-    EventSource: class {constructor(url) {this.url = url; this.handlers = {}; streams.push(this);} addEventListener(k, f) {this.handlers[k] = f;} close() {}}};
-  vm.runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/poc/minimap-live-combat/readonly-live-adapter.js', import.meta.url), 'utf8'), ctx);
-  const adapter = ctx.minimapLiveReadonlyAdapter.createLiveReadOnlyAdapter();
+test('r14e2: standalone minimap shares Native full/position/combat and never GETs a snapshot or rebuilds combat', async () => {
+  const streams = [], requests = [], timers = new Map();
+  const ctx = {connectServicePush, createCombatLog};
+  vm.runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/poc/minimap-live-combat/readonly-live-adapter.js', import.meta.url), 'utf8').replace(/^import .*;\n/gm, ''), ctx);
+  const adapter = ctx.minimapLiveReadonlyAdapter.createLiveReadOnlyAdapter({
+    fetchImpl: async url => {requests.push(url); return {ok: true, json: async () => ({live: {map: 'cold', x: 99, y: 99}})};},
+    newToken: () => 'poc-fixture', onTimeout() {},
+    documentImpl: {hidden: false, addEventListener() {}, removeEventListener() {}},
+    windowImpl: {addEventListener() {}, removeEventListener() {}},
+    setTimer(fn, ms) {const id = {}; timers.set(id, {fn, ms}); return id;}, clearTimer: id => timers.delete(id),
+    EventSourceImpl: class {constructor(url) {this.url = url; this.handlers = {}; streams.push(this);} addEventListener(k, f) {this.handlers[k] = f;} close() {this.closed = true;}}});
+  const fire = (t, data, stream = streams.at(-1)) => stream.handlers[t]?.({data: JSON.stringify(data)});
   try {
-    await adapter.start(7); assert.equal(requests.length, 1);
+    await adapter.start(150001); assert.equal(requests.length, 0, 'Native baseline must use zero snapshot GETs');
     assert.match(streams[0].url, /^\/api\/state-stream\?/);
-    const fire = (t, data) => streams[0].handlers[t]({data: JSON.stringify(data)});
-    fire('position', {characterId: 7, map: 'field', x: 8, y: 9, sentAt: 20});
+    assert.equal(adapter.getState().available, false);
+    fire('position', {characterId: 150001, map: 'field', x: 99, y: 99, sentAt: 1});
+    assert.equal(adapter.getState().available, false, 'Native first full is the baseline');
+    fire('full', {cid: 150001, epoch: 'e1', seq: 1, pt: 10, f: {map: 'field', x: 1, y: 2}});
+    assert.equal(adapter.getState().player.x, 1);
+    fire('position', {characterId: 150001, map: 'field', x: 8, y: 9, sentAt: 20});
+    fire('position', {characterId: 150001, map: 'field', x: 3, y: 4, sentAt: 10});
     assert.equal(adapter.getState().player.x, 8);
-    fire('position', {characterId: 7, map: 'field', x: 3, y: 4, sentAt: 10});
-    assert.equal(adapter.getState().player.x, 8);
-    fire('gameplay', {characterId: 7, lines: ['You are now attacking Monster Poring (123)'], live: {map: 'field', x: 8, y: 9}});
-    assert.equal(adapter.getState().combatEvents.length, 1);
-    streams[0].onerror(); assert.equal(requests.length, 1);
+    fire('combat', events([item(1)]));
+    assert.equal(adapter.getState().combatEvents.length, 0, 'missing base does not fake facts');
+    fire('combat', base()); fire('combat', events([item(1)]));
+    fire('combat', events([item(3)])); fire('combat', events([item(4, {eventId: item(3).eventId})]));
+    assert.equal(adapter.getState().combatEvents.filter(e => e.type === 'HIT').length, 2);
+    assert.equal(adapter.getState().combatEvents.filter(e => e.type === 'MISSING').length, 1);
+    assert.equal(adapter.getState().combatEvents[0].damage, 37);
+    assert.equal(streams.length, 1); assert.equal(requests.length, 0);
+    fire('full', {cid: 150001, epoch: 'e2', seq: 1, f: {hp: [2, 10]}});
+    assert.equal(adapter.getState().available, false, 'new epoch without coordinates cannot claim old position is live');
+    const old = streams[0]; await adapter.start(8);
+    fire('full', {cid: 150001, epoch: 'e1', seq: 2, f: {map: 'field', x: 99, y: 99}}, old);
+    assert.equal(adapter.getState().available, false, 'old character callbacks cannot populate new page');
+    assert.equal(streams.length, 2); assert.equal(old.closed, true);
+    adapter.stop(); assert.equal(streams[1].closed, true); assert.equal(timers.size, 0);
+  } finally {adapter.stop();}
+});
+test('r14e2: public minimap controls render confirmed combat and unavailable target position without a snapshot', async () => {
+  const nodes = new Map(), streams = [], timers = new Map();
+  const node = key => {
+    if (!nodes.has(key)) nodes.set(key, {value: key === '#sourceSelect' ? 'live' : key === '#soundSelect' ? 'off' : '1', checked: false,
+      children: [], listeners: {}, classList: {toggle() {}}, textContent: '',
+      addEventListener(type, fn) {this.listeners[type] = fn;}, getContext: () => ({}),
+      prepend(child) {this.children.unshift(child);}, replaceChildren() {this.children = [];}});
+    return nodes.get(key);
+  };
+  const context = {connectServicePush, createCombatLog, console, performance: {now: () => 1},
+    Image: class {}, location: {protocol: 'https:', port: ''}, requestAnimationFrame() {},
+    document: {querySelector: node, querySelectorAll: () => [], createElement: () => node(Symbol())}, window: {}};
+  vm.createContext(context);
+  const path = '../ops/ro-stack/dashboard/poc/minimap-live-combat/';
+  vm.runInContext(readFileSync(new URL(path + 'readonly-live-adapter.js', import.meta.url), 'utf8').replace(/^import .*;\n/gm, ''), context);
+  const create = context.minimapLiveReadonlyAdapter.createLiveReadOnlyAdapter;
+  let adapter;
+  context.minimapLiveReadonlyAdapter.createLiveReadOnlyAdapter = options => adapter = create({...options, newToken: () => 'ui',
+    documentImpl: {hidden: false, addEventListener() {}, removeEventListener() {}}, windowImpl: {addEventListener() {}, removeEventListener() {}},
+    setTimer(fn, ms) {const id = {}; timers.set(id, {fn, ms}); return id;}, clearTimer: id => timers.delete(id),
+    fetchImpl() {assert.fail('POC UI must not fetch a position/snapshot');},
+    EventSourceImpl: class {constructor() {this.handlers = {}; streams.push(this);} addEventListener(k, fn) {this.handlers[k] = fn;} close() {this.closed = true;}}});
+  vm.runInContext(readFileSync(new URL(path + 'app.js', import.meta.url), 'utf8'), context);
+  node('#characterIdInput').value = '150001'; node('#startButton').listeners.click(); await settle();
+  const fire = (type, data) => streams[0].handlers[type]({data: JSON.stringify(data)});
+  try {
+    assert.equal(streams.length, 1); assert.equal(node('#eventLog').children.length, 0);
+    fire('full', {cid: 150001, epoch: 'e1', seq: 1, f: {map: 'field', x: 1, y: 2}});
+    fire('combat', base()); fire('combat', events([item(1)])); fire('combat', events([item(2, {eventId: item(1).eventId})]));
+    assert.equal(node('#eventLog').children.length, 1);
+    assert.match(node('#eventLog').children[0].textContent, /HIT.*傷害 37.*目標位置不可用/);
+    node('#resetButton').listeners.click(); assert.equal(streams[0].closed, true); assert.equal(timers.size, 0);
   } finally {adapter.stop();}
 });
 test('r14e2: registered source guard emits bounded JSON and rejects full-retry/retired novice regressions', () => {
@@ -288,15 +344,13 @@ test('r14e2: registered source guard emits bounded JSON and rejects full-retry/r
     assert.equal(findRemovedReads(text, 'ops/ro-stack/state-sse.mjs').length, 1);
   assert.equal(findRemovedReads('async function reconcileNoviceOnboarding() {}', 'ops/ro-stack/dashboard.mjs').length, 1);
 });
-test('r14e2: gap recovery opens transport without snapshot GET; stat reconciliation consumes pushed identities only', async () => {
-  let connections = 0, reads = 0;
-  const ctx = {closeStateStream() {}, authenticated: true, stateStreamSession: {isTaken: () => false},
-    document: {hidden: false}, openStateStream: () => connections++, api() {reads++; throw Error('forbidden read');}};
-  vm.runInNewContext(source.slice(source.indexOf('function requestCombatBase('), source.indexOf('function currentWebInterest(')), ctx);
-  for (let i = 0; i < 20; i++) ctx.requestCombatBase();
-  assert.equal(connections, 20); assert.equal(reads, 0);
-  ctx.stateStreamSession.isTaken = () => true; ctx.requestCombatBase();
-  assert.equal(connections, 20, 'TAKEN cannot request another base');
+test('r14e2: combat-only recovery is absent; stat reconciliation consumes pushed identities only', async () => {
+  assert.doesNotMatch(source, /requestCombatBase|combat=base|requestBase\s*:/);
+  let requested = 0;
+  const log = createCombatLog({renderEvent() {}, renderMarker() {}, requestBase: () => requested++});
+  for (let i = 0; i < 20; i++) log.handle(events([item(1)]), {characterId: 150001, generation: 1});
+  assert.equal(requested, 0);
+  assert.equal(log.handle(base(), {characterId: 150001, generation: 1, taken: true}), 'ignored');
   const intent = {commandId: 's', characterId: 7, reflected: true}, outcomes = [];
   const stats = {statCommandQueue: [intent], StateDelta: {...globalThis.StateDelta,
     commands: {...globalThis.StateDelta.commands, latest: () => ({commandId: 's', charId: 8, status: 'CONFIRMED'})}},
@@ -333,7 +387,7 @@ test('r14e2: standalone service pages receive command/mail/service pushes and pr
     streams[1].onerror(); assert.equal(control.isLocked(), true);
     const reconnect = timers.findLast(t => t.live && t.ms < 30_000); reconnect.fn();
     fire('full', {v: 1, cid: 7, epoch: 'e1', seq: 2, f: {}}); assert.equal(control.isLocked(), false);
-    windowHandlers.pagehide(); windowHandlers.pageshow({persisted: true}); assert.equal(streams.length, 4);
+    windowHandlers.pagehide({persisted: true}); windowHandlers.pageshow({persisted: true}); assert.equal(streams.length, 4);
     fire('taken', {cid: 7}); assert.equal(control.isLocked(), true);
     const count = streams.length; documentHandlers.visibilitychange(); assert.equal(streams.length, count, 'taken never auto-reclaims');
   } finally {control.stop();}

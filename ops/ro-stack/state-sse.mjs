@@ -212,8 +212,7 @@ export class StateSseBroker {
     // A full the hub answers inside subscribe() belongs to the connect full below, not to a native one.
     viewer.attachingFull = null; viewer.attaching = true;
     viewer.relayAttached = true;
-    const combatBase = new URLSearchParams(viewer.request?.url?.split('?')[1] ?? '').get('combat') === 'base';
-    this.relay.subscribe(viewer.characterId, viewer.token, { resume, lastSeq: last?.seq ?? null, combatBase });
+    this.relay.subscribe(viewer.characterId, viewer.token, { resume, lastSeq: last?.seq ?? null });
     viewer.attaching = false;
     if (viewer.closed) return;
     const terminal = this.replayableGone(viewer.characterId);
@@ -408,7 +407,7 @@ export class StateSseBroker {
     }
     if (!this.heartbeatTimer) {
       this.heartbeatTimer = setInterval(() => {
-        // A heartbeat vouches for the data; withhold it when loads stop succeeding so the client polls.
+        // A heartbeat proves transport/hub liveness, not possession of a Native baseline.
         const now = this.clock();
         this.sweepStale(now);
         if (this.trace === true && this.latency.size) {
@@ -419,11 +418,10 @@ export class StateSseBroker {
           if (viewer.presenceId && this.onViewerHeartbeat) { try { this.onViewerHeartbeat(viewer); } catch {} }
           // While a full is pending the mirror seq is ahead of the client's; leave it out so no spurious tail-gap reconnect.
           const mirror = viewer.delta && !viewer.wantFull ? this.relay.mirror(viewer.characterId) : null;
-          // A pushed viewer is vouched for by the live hub mirror (no periodic reload keeps lastSuccessAt fresh).
-          // So is a viewer whose character is not resident (gone): Native answered and sends the full itself later.
-          const pushed = viewer.delta && this.relay?.healthy && (mirror || viewer.gone);
+          // Healthy waiting (including gone) is not transport failure. Omit seq/epoch until a baseline is held.
+          const pushed = viewer.delta && this.relay?.healthy;
           const vouched = pushed || now - viewer.lastSuccessAt < 3 * Math.max(this.refreshMs, this.settings.safetyNetMs);
-          if (vouched && viewer.stalledAt === null && !viewer.degraded) {
+          if (vouched && viewer.stalledAt === null && (!viewer.degraded || pushed)) {
             try { this.write(viewer, heartbeatFrame(now, mirror)); } catch { this.metrics.staleClosed += 1; this.close(viewer); }
           }
         }
@@ -653,6 +651,13 @@ export class StateSseBroker {
       if (viewer.gone) continue;
       // No viewer is ever re-read on a timer, pushed or not (G8L-211 E1: the 5 s full reread is gone, it is not a fallback either).
       // Only a command-result wake (also one deferred until drain) or a pending connect full re-reads; a lost hub ends in the client's lock / login redirect.
+      if (viewer.wantFull && this.relay?.healthy) {
+        if (viewer.waitingAt !== undefined) this.finishWaiting(viewer, 'hub');
+        viewer.degraded = false;
+        viewer.fullExpired = false;
+        continue;
+      }
+      // Only a genuinely unavailable hub can degrade a pending full, never the age of a healthy wait.
       if (viewer.wantFull && !viewer.fullExpired && now >= viewer.fullDeadline && !viewer.computing) {
         viewer.fullExpired = true;
         viewer.degraded = true;

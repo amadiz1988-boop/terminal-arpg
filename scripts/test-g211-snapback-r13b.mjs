@@ -69,7 +69,7 @@ function fixture() {
   return { c, el, streams, timers, refreshes, clock, fire, handlers, assigned, bodyChildren, live, startPolling: () => runClassic('restartStatePolling()', c) };
 }
 const FULL = { v: 1, t: 'full', cid: 7, epoch: 'e1', seq: 1, f: { phase: 'AUTO_FARM' } };
-const DEGRADED = { v: 1, t: 'degraded', cid: 7, reason: 'no_mirror' };
+const DEGRADED = { v: 1, t: 'degraded', cid: 7, reason: 'no_mirror', hubHealthy: true };
 const GONE = { v: 1, t: 'gone', cid: 7, epoch: 'e1', seq: 2, reason: 'left' };
 const lockHidden = (h) => h.el('#connectionLock').classes.has('hidden');
 // start() always arms the retry right after lost() armed the deadline, so the newest timer is the pending retry.
@@ -80,7 +80,7 @@ const triggers = {
   'silent stream (no heartbeat for two intervals)': (h) => { h.startPolling(); h.clock.now += 40_000; h.c.intervalFn(); },
 };
 
-test('waiting: degraded preserves interaction and shown values with one deadline and zero reads', () => {
+test('waiting: degraded preserves interaction and shown values without a failure deadline or reads', () => {
   const h = fixture(); h.fire('full', FULL); h.refreshes.length = 0;
   h.fire('degraded', DEGRADED);
   assert.equal(lockHidden(h), true);
@@ -88,7 +88,7 @@ test('waiting: degraded preserves interaction and shown values with one deadline
   assert.equal(h.streams.at(-1).readyState, 1);
   assert.equal(h.c.lastState.character.charId, 7);
   assert.deepEqual(h.refreshes, []);
-  assert.equal(h.live().length, 1);
+  assert.equal(h.live().length, 0);
 });
 
 // G8L-211 W3a: a Native gone (character not resident) is not a drop (the stream is live); it shows 待機中, never locks.
