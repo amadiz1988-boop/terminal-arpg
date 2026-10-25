@@ -5107,8 +5107,8 @@ for (const type of ['click', 'dblclick', 'pointerdown', 'submit', 'keydown', 'ke
 function stateStreamHealthy() {
   return Boolean(stateStream?.readyState === 1 && Date.now() - stateStreamSeenAt < 2 * stateStreamHeartbeatMs);
 }
-function closeStateStream() {
-  if (typeof commandReplayClient === 'function') commandReplayClient.value?.closed?.();
+function closeStateStream(temporary = true) {
+  if (typeof commandReplayClient === 'function') commandReplayClient.value?.closed?.(temporary);
   stateStream?.close();
   stateStream = null;
 }
@@ -5116,7 +5116,7 @@ const stateStreamWaiting = globalThis.StateDelta.createFullWait({ setTimer: setT
   onWaiting: () => { connectionLock?.restored(); stateStreamResubscribe?.reset(); },
   onTimeout: () => {
     if (stateStreamSession.isTaken()) return;
-    stateDeltaClient?.suspend(); closeStateStream(); connectionDropped();
+    stateDeltaClient?.suspend(); closeStateStream(false); connectionDropped();
     stateStreamResubscribe?.reset(); location.assign('/?disconnected=1');
   },
 });
@@ -5154,7 +5154,7 @@ connectionLock = globalThis.StateDelta?.createConnectionLock({
   deadlineMs: CONNECTION_LOCK_DEADLINE_MS,
   isVisible: () => document.visibilityState !== 'hidden',
   onChange: paintConnectionLock,
-  onTimeout: () => { closeStateStream(); stateStreamResubscribe?.reset(); location.assign('/?disconnected=1'); },
+  onTimeout: () => { closeStateStream(false); stateStreamResubscribe?.reset(); location.assign('/?disconnected=1'); },
 });
 const stateStreamResubscribe = globalThis.StateDelta?.createResubscriber({
   reopen: () => {
@@ -5413,7 +5413,7 @@ function restartStatePolling({ loadQuest = true } = {}) {
   clearInterval(streamWatchdog);
   streamWatchdog = null;
   if (!authenticated || $('#game').classList.contains('hidden'))
-    return closeStateStream();
+    return closeStateStream(false);
   if (stateStreamSession.isTaken() || stateStreamWaiting.expireIfDue()) return;
   if (stateStreamWaiting.waiting()) return openStateStream();
   const interval = policyForInterest().statePollMs;
@@ -10640,13 +10640,13 @@ document.addEventListener('visibilitychange', async () => {
       hiddenAt: webLatencyTrace.hiddenAt,
     });
 });
-window.addEventListener('pagehide', () => {
+window.addEventListener('pagehide', (event) => {
   classicAuthLifetime.abort(); classicAuthEpoch += 1;
   clearTimeout(audioSaveTimer); clearTimeout(petSettingsSaveTimer);
   void reportWebPresence(ObservationInterest.NO_WEB, true);
   closeCombatStream();
   clearInterval(streamWatchdog);
-  closeStateStream();
+  closeStateStream(event.persisted === true);
 });
 window.addEventListener('pageshow', () => {
   if (classicAuthLifetime.signal.aborted) classicAuthLifetime = new AbortController();

@@ -115,7 +115,8 @@ import assert from 'node:assert/strict';
 // Previous identity: d133620a93ce8ca6bd26b20fdced4c9a43cecb49592def46f2121ad2d16b43f4.
 // G8L-211 Web perf1: readonly catalog reuse and lazy shared SFX assets only.
 // G8L-211 P-RETIRE p2: remove only the producerless aux reset listener/consumer.
-export const G95_APP_SHA256 = '82d3b05a238c30d37253ce43a9f060ddf0259b52f822b77f569575ba4cb27eb1';
+// G8L-211 C8: transport closes retain same-owner recovery obligations; permanent pagehide/timeout still cancel.
+export const G95_APP_SHA256 = '99000d125edf1827175bc4c91a88c974ae6bf4938b2754072ddb80c17ee8303a';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

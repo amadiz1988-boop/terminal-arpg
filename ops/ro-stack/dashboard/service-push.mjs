@@ -31,9 +31,9 @@ export function connectServicePush({characterId, accountId = null, onMail = () =
   const session = stateDelta.createStreamSession(newToken);
   const lock = stateDelta.createConnectionLock({setTimer, clearTimer, now, isVisible: visible, onChange: onLock, onTimeout});
   const retry = stateDelta.createResubscriber({reopen: () => open(), isVisible: visible, now, setTimer, clearTimer});
-  const close = () => {clearTimer(silence); silence = null; replay?.closed(); stream?.close(); stream = null;};
+  const close = (temporary = false) => {clearTimer(silence); silence = null; replay?.closed(temporary); stream?.close(); stream = null;};
   // G8L-211 P0 F012: once the lock has given up (30 s rule or too many drops) onTimeout leaves the page; no reconnect is scheduled.
-  const drop = (retryMs) => {if (stopped || session.isTaken()) return; close(); lock.lost(); if (!lock.isExpired()) retry.start(retryMs);};
+  const drop = (retryMs) => {if (stopped || session.isTaken()) return; close(true); lock.lost(); if (!lock.isExpired()) retry.start(retryMs);};
   const lost = () => drop(0);
   const seen = () => {clearTimer(silence); silence = setTimer(lost, 45_000);};
   const taken = () => {if (stopped || session.isTaken()) return; session.markTaken(); close(); retry.reset(); globalThis.CommandTracking?.cancelAll(); lock.lost(); onTaken();};
@@ -49,7 +49,7 @@ export function connectServicePush({characterId, accountId = null, onMail = () =
   const client = stateDelta.createDeltaClient({apply, fullState() {}, getState: () => ({character: {charId: characterId}}), reconnect: lost});
   function open() {
     if (stopped || session.isTaken() || !visible() || stream) return;
-    close();
+    close(true);
     const connection = session.connect();
     const query = new URLSearchParams({delta: '1', token: connection.token, view: 'lean', full: '1'});
     if (connection.resume) query.set('resume', '1');
@@ -82,10 +82,10 @@ export function connectServicePush({characterId, accountId = null, onMail = () =
     current.onerror = () => {if (stream === current) lost();};
   }
   const visibility = () => {
-    if (!visible()) {close(); retry.hidden(); retry.closed(); lock.lost(); lock.pause();}
+    if (!visible()) {close(true); retry.hidden(); retry.closed(); lock.lost(); lock.pause();}
     else if (!stopped && !session.isTaken()) {lock.resume(); retry.reset(); open();}
   };
-  const pagehide = () => {close(); retry.hidden(); retry.closed(); lock.lost(); lock.pause();};
+  const pagehide = event => {close(event.persisted === true); retry.hidden(); retry.closed(); lock.lost(); lock.pause();};
   const pageshow = event => {if (event.persisted && !stopped && visible() && !session.isTaken()) {lock.resume(); retry.reset(); open();}};
   const stop = () => {stopped = true; close(); retry.reset(); lock.restored();
     if (globalThis.stateWriter === writer) delete globalThis.stateWriter;

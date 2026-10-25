@@ -104,8 +104,14 @@
   function createCommandReplay({ bus, read, abandon = null, charId, setTimer = setTimeout, clearTimer = clearTimeout, maxRetryMs = 10_000 }) {
     let generation = 0, firstFull = false, lastEpoch = null, replayedFor = null;
     const timers = new Set(), jobs = new Map();
+    const nextOwner = () => {
+      const owner = root.CommandTracking.scope();
+      owner.signal.addEventListener('abort', () => jobs.clear(), {once: true});
+      return owner;
+    };
+    let owner = nextOwner();
     const nextScope = () => {
-      const active = root.CommandTracking.scope();
+      const active = root.CommandTracking.scope(owner.signal);
       active.signal.addEventListener('abort', () => {
         for (const timer of timers) clearTimer(timer);
         timers.clear();
@@ -121,12 +127,27 @@
       if (!bus.isTerminal?.(latest) || !matches(latest, id, cid, recovery)) return false;
       root.CommandTracking.completeRecovery(latest); return true;
     };
-    const closed = () => {
+    const closed = (temporary = false) => {
       firstFull = false;
       lifecycle.abort();
       for (const timer of timers) clearTimer(timer);
       timers.clear();
-      jobs.clear();
+      if (!temporary) {owner.abort(); return;}
+      // Abort only this transport's work. Replacing the job fences its old finally/deferred callbacks; the same owner
+      // adopts the obligation at the next accepted full, even if another page has since removed its journal identity.
+      for (const [id, job] of jobs) {
+        if (!job.isCurrent()) jobs.delete(id);
+        else jobs.set(id, {...job, active: null, running: false, deferred: null});
+      }
+    };
+    const enqueue = (id, active, recovery, reconnect) => {
+      if (jobs.has(id)) return;
+      // Preserve promises already admitted, never grow a second unbounded recovery store when foreign pages clear rows.
+      // Unadmitted IDs remain in their journal/bus for the next real C8 event; overflow is explicit, not a silent eviction.
+      if (jobs.size >= 256) {root.console?.warn('COMMAND_RECOVERY_QUEUE_FULL', {lost: 1}); return;}
+      const lifetime = owner, cid = charId(), writer = root.stateWriter, token = writer?.token();
+      jobs.set(id, {active, recovery, reconnect, running: false, isCurrent: () => !lifetime.signal.aborted && cid === charId() &&
+        (!recovery || recovery.isCurrent()) && root.stateWriter === writer && (!writer || writer.token() === token && writer.isCurrent?.() !== false)});
     };
     async function readOne(id, retried = false, active = lifecycle, reconnect = false, recovery = null, defer = null) {
       if (active.signal.aborted) return;
@@ -185,7 +206,8 @@
       let running = [...jobs.values()].filter(job => job.running).length;
       for (const [id, job] of jobs) {
         if (running >= 8) break;
-        if (job.running || job.deferred) continue;
+        if (job.active !== lifecycle || lifecycle.signal.aborted || job.running || job.deferred) continue;
+        if (!job.isCurrent()) {jobs.delete(id); continue;}
         job.running = true; running++;
         void readOne(id, false, job.active, job.reconnect, job.recovery, finished => {job.deferred = finished;}).finally(() => {
           if (jobs.get(id) !== job) return;
@@ -209,14 +231,18 @@
       return pending.filter(id => !jobs.has(id)).concat(pending.filter(id => jobs.has(id))).slice(0, 8);
     };
     const replay = (reconnect = false, fresh = false) => {
-      if (lifecycle.signal.aborted) return 0;
-      const active = lifecycle, ids = observerIds();
+      if (lifecycle.signal.aborted || firstFull) return 0;
+      const active = lifecycle;
+      for (const [id, job] of jobs) {
+        if (!job.isCurrent()) jobs.delete(id);
+        else if (job.active === null) jobs.set(id, {...job, active});
+      }
+      const ids = observerIds();
       let recovery;
       try {recovery = root.CommandTracking.captureRecovery(charId());}
       catch {root.console?.warn('COMMAND_RECOVERY_READ_UNKNOWN'); return 0;}
       if (!recovery) {
-        for (const [id, job] of jobs) if (!job.running && !job.deferred && !ids.includes(id)) jobs.delete(id);
-        for (const id of ids) if (!jobs.has(id)) jobs.set(id, {active, recovery: null, reconnect, running: false});
+        for (const id of ids) enqueue(id, active, null, reconnect);
         pump(); return ids.length;
       }
       void recovery.journal.pending(recovery.owner, {signal: active.signal, isCurrent: recovery.isCurrent}).then(rows => {
@@ -224,25 +250,27 @@
         const merged = new Map(rows.map(row => [row.commandId, reconnect || fresh && row.restored]));
         // Observer recovery retains its eight-ID total cap; durable journal identities keep their own bounded drain.
         for (const id of observerIds()) if (!merged.has(id)) merged.set(id, reconnect);
-        // A deferred job is a read an earlier snapshot already promised; a later snapshot or budget does not cancel it.
-        for (const [id, job] of jobs) if (!job.running && !job.deferred && !merged.has(id)) jobs.delete(id);
+        // Every queued/deferred job is an earlier event's obligation, not membership in this snapshot or eight-ID budget.
         const claimed = new Set(rows.filter(row => row.claimed).map(row => row.commandId));
         // durable: the ID had a journal row at this event, so a row cleared later is not proof that it was never sent.
         const durable = new Set(rows.map(row => row.commandId));
-        for (const [id, eligible] of merged) if (!jobs.has(id)) jobs.set(id, {active, recovery: {...recovery, claimed: claimed.has(id), durable: durable.has(id)}, reconnect: eligible, running: false});
+        for (const [id, eligible] of merged) enqueue(id, active, {...recovery, claimed: claimed.has(id), durable: durable.has(id)}, eligible);
         pump();
       }).catch(() => root.console?.warn('COMMAND_RECOVERY_READ_UNKNOWN'));
       return ids.length;
     };
     return {
       closed,
-      opened() { closed(); lifecycle = nextScope(); generation += 1; firstFull = true; },
+      opened() { closed(true); if (owner.signal.aborted) owner = nextOwner(); lifecycle = nextScope(); generation += 1; firstFull = true; },
       full(data) { // accepted full; returns the synchronous observer count (durable IDs are loaded asynchronously)
+        if (lifecycle.signal.aborted && !firstFull) return 0;
         const epoch = typeof data?.epoch === 'string' ? data.epoch : null, key = `${generation}:${epoch}`;
         const epochChanged = lastEpoch !== null && epoch !== null && epoch !== lastEpoch, first = firstFull;
         firstFull = false;
         // Initial character adoption cancels opened()'s scope before this accepted full.
-        if (epochChanged || first && lifecycle.signal.aborted) {closed(); lifecycle = nextScope();}
+        if (epochChanged || first && lifecycle.signal.aborted) {
+          closed(true); if (owner.signal.aborted) owner = nextOwner(); lifecycle = nextScope();
+        }
         if (epoch !== null) lastEpoch = epoch;
         if ((first || epochChanged) && replayedFor !== key) { replayedFor = key; return replay(first && generation > 1, first && generation === 1); }
         if (data?.cr === 1) return replay();
