@@ -11408,9 +11408,9 @@ $('#skillList').onchange = async (event) => {
         : '掛機技能已關閉，角色保持在線';
     } else $('#skillNotice').textContent = '遊戲伺服器尚未確認技能設定';
   } catch (error) {
-    $('#skillNotice').textContent = error.message;
+    SkillAutomationUI.refuse(error, lastState, row, toggle, mode, skillHandle, $('#skillNotice'));
   } finally {
-    await refresh();
+    row.querySelectorAll('input, select').forEach((element) => { element.disabled = false; });
   }
 };
 $('#firstJobChoices').onclick = (event) => {

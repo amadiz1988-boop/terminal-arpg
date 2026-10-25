@@ -123,9 +123,9 @@ import assert from 'node:assert/strict';
 // Previous identity: 617202bef3fdd8b2ee66388deb98d2c5d46db65ece44bbe861f5603935f44cb5.
 // G8L-211 r5: received frames end open-only watchdog grace; receive watermark still judges silence.
 // Previous identity: afd2a13b93db28e3d87e2cadbf3a80545aa52bf87b411c2dab2608e33a008e09.
-// G8L-211 F008: retire the producerless server-degraded consumer; retain heartbeat/silence handling.
-// Previous identity: 62ba344b28239812ded6ec7fe31cf06e7acfe475ae5ed083c769a98adbb49ac2.
-export const G95_APP_SHA256 = '8b36901691f9398bfef94de84f4389b77c6d0c51239e99ae298fc9d8ccffbdc2';
+// G8L-211 F008 merged with F052 main 664c87ad7: retire server-degraded consumer, retain fixed refusal cleanup.
+// Previous identities: 8b36901691f9398bfef94de84f4389b77c6d0c51239e99ae298fc9d8ccffbdc2 (F008), b1c58fcaf511dfda3cd6261fb3e6fe648c73efa8d4c03cd51efab3209f261a93 (main).
+export const G95_APP_SHA256 = '3a85aba4bd81e612a02d69be2f8fab5bbf1a5d1304ca0fe7c706eadcb15b45e6';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }
