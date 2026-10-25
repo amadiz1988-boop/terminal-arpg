@@ -118,7 +118,7 @@ import assert from 'node:assert/strict';
 // G8L-211 C8: transport closes retain same-owner recovery obligations; permanent pagehide/timeout still cancel.
 // G8L-211 relay convergence ①a–e: healthy full-wait, capacity retry and combat gap handling; exact LF-normalized app identity.
 // Previous identity: 99000d125edf1827175bc4c91a88c974ae6bf4938b2754072ddb80c17ee8303a.
-export const G95_APP_SHA256 = '8ed37c71eb43e5dce4fee88103d9e83fe380a124a378d654c8190849499be9df';
+export const G95_APP_SHA256 = '12238da2ada3db3dc33d01b5ccc82d572cfff5203c6827e85129cf184edb89c7';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

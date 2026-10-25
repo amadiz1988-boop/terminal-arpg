@@ -5100,8 +5100,13 @@ for (const type of ['click', 'dblclick', 'pointerdown', 'submit', 'keydown', 'ke
 function stateStreamHealthy() {
   return Boolean(stateStream?.readyState === 1 && Date.now() - stateStreamSeenAt < 2 * stateStreamHeartbeatMs);
 }
-function closeStateStream(temporary = true) {
-  if (typeof commandReplayClient === 'function') commandReplayClient.value?.closed?.(temporary);
+function closeStateStream() {
+  if (typeof commandReplayClient === 'function') commandReplayClient.value?.closed?.();
+  stateStream?.close();
+  stateStream = null;
+}
+function closeStateStreamTemporarily() {
+  if (typeof commandReplayClient === 'function') commandReplayClient.value?.closed?.(true);
   stateStream?.close();
   stateStream = null;
 }
@@ -5142,7 +5147,7 @@ connectionLock = globalThis.StateDelta?.createConnectionLock({
   deadlineMs: CONNECTION_LOCK_DEADLINE_MS,
   isVisible: () => document.visibilityState !== 'hidden',
   onChange: paintConnectionLock,
-  onTimeout: () => { closeStateStream(false); stateStreamResubscribe?.reset(); location.assign('/?disconnected=1'); },
+  onTimeout: () => { closeStateStream(); stateStreamResubscribe?.reset(); location.assign('/?disconnected=1'); },
 });
 const stateStreamResubscribe = globalThis.StateDelta?.createResubscriber({
   reopen: () => {
@@ -5174,7 +5179,7 @@ const stateDeltaClient = globalThis.StateDelta?.createDeltaClient({
 });
 function reopenStateStream(lastId) {
   if (stateStreamWaiting.waiting()) return;
-  closeStateStream();
+  closeStateStreamTemporarily();
   // A resync / gap / epoch event that reaches a background tab does not reconnect: the screen locks and waits for visibilitychange.
   if (document.hidden) {
     stateDeltaClient?.suspend();
@@ -5194,7 +5199,7 @@ document.addEventListener('visibilitychange', () => {
     connectionLock?.pause();
   } else if (!stateStreamSession.isTaken()) {
     if (connectionLock?.isLocked()) {
-      closeStateStream();
+      closeStateStreamTemporarily();
       const retryRemaining = stateStreamResubscribe?.retryRemaining?.() ?? 0;
       stateStreamResubscribe?.reset();
       connectionLock.resume();
@@ -5228,7 +5233,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   if (stateStreamResubscribe?.waiting()) return;
   if (document.hidden && connectionLock?.isLocked()) return;
   if (stateStream && (stateStreamWaiting.waiting() || stateStreamInterest === interest)) return;
-  closeStateStream();
+  closeStateStreamTemporarily();
   if (typeof EventSource !== 'function' || interest === ObservationInterest.NO_WEB) {
     stateStreamResubscribe?.reset();
     connectionLock?.restored();
@@ -5375,7 +5380,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
     let data;
     try {data = JSON.parse(event.data);} catch {data = {hubHealthy: false};}
     stateDeltaClient?.suspend();
-    if (data.hubHealthy !== true) {closeStateStream(); connectionDropped(); return;}
+    if (data.hubHealthy !== true) {closeStateStreamTemporarily(); connectionDropped(); return;}
     stateStreamSession.degrade?.();
     stateStreamWaiting.start(stream);
   });
@@ -5390,13 +5395,13 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
     let retryMs = 0;
     try { retryMs = Math.min(60_000, Math.max(0, Number(JSON.parse(event.data).retryMs) || 0)); } catch {}
     stateDeltaClient?.suspend();
-    closeStateStream();
+    closeStateStreamTemporarily();
     connectionDropped(retryMs, true);
   });
   stream.onerror = (error) => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
     stateDeltaClient?.suspend();
-    closeStateStream();
+    closeStateStreamTemporarily();
     connectionDropped(error?.retryAfterMs ?? 0, error?.status === 429 || error?.status === 503); // 503 and 429 carry Retry-After (StateEventSource)
   };
 }
@@ -5404,17 +5409,17 @@ function restartStatePolling({ loadQuest = true } = {}) {
   clearInterval(streamWatchdog);
   streamWatchdog = null;
   if (!authenticated || $('#game').classList.contains('hidden'))
-    return closeStateStream(false);
+    return closeStateStream();
   if (stateStreamSession.isTaken() || stateStreamWaiting.expireIfDue()) return;
   const interval = policyForInterest().statePollMs;
-  if (!interval) return stateStreamWaiting.waiting() ? openStateStream() : closeStateStream();
+  if (!interval) return stateStreamWaiting.waiting() ? openStateStream() : closeStateStreamTemporarily();
   openStateStream();
   // G8L-211: nothing here reads /api/state on a timer; silence detection only.
   streamWatchdog = setInterval(() => {
     if (stateStreamSession.isTaken() || connectionLock?.isLocked()) return;
     if (stateStream?.readyState === 1 && !stateStreamHealthy()) {
       stateDeltaClient?.suspend();
-      closeStateStream();
+      closeStateStreamTemporarily();
       connectionDropped();
     }
   }, interval);
@@ -10636,7 +10641,7 @@ window.addEventListener('pagehide', (event) => {
   void reportWebPresence(ObservationInterest.NO_WEB, true);
   closeCombatStream();
   clearInterval(streamWatchdog);
-  closeStateStream(event.persisted === true);
+  if (event?.persisted === true) closeStateStreamTemporarily(); else closeStateStream();
 });
 window.addEventListener('pageshow', () => {
   if (classicAuthLifetime.signal.aborted) classicAuthLifetime = new AbortController();

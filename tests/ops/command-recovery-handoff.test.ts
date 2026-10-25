@@ -174,20 +174,29 @@ it('C8 handoff retains at most 256 admitted jobs without evicting promises when 
 it('the app stream close hands off C8 on reconnect but its permanent close cancels', async () => {
   const source = readFileSync(new URL('../../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
   const ast = parse(source, {ecmaVersion: 'latest', sourceType: 'script'});
-  const fn = ast.body.find(node => node.type === 'FunctionDeclaration' && node.id?.name === 'closeStateStream');
-  if (!fn) throw Error('missing app close function');
+  const functions = ['closeStateStream', 'closeStateStreamTemporarily'].map(name => {
+    const fn = ast.body.find(node => node.type === 'FunctionDeclaration' && node.id?.name === name);
+    if (!fn) throw Error(`missing app close function ${name}`);
+    return source.slice(fn.start, fn.end);
+  }).join('\n');
   for (const temporary of [true, false]) {
     const {a, ids, release} = await promised(9);
     let streamClosed = 0;
     a.c.stateStream = {close() {streamClosed++;}};
     a.c.commandReplayClient = Object.assign(() => a.replay, {value: a.replay});
-    vm.runInContext(source.slice(fn.start, fn.end), a.c);
-    if (temporary) a.c.closeStateStream(); else a.c.closeStateStream(false);
+    vm.runInContext(functions, a.c);
+    if (temporary) a.c.closeStateStreamTemporarily(); else a.c.closeStateStream();
     expect(streamClosed).toBe(1);
     if (temporary) triggers.reconnect(a);
     await release();
     expect([...a.reads].sort()).toEqual(temporary ? ids : []);
     expect(a.closed.size).toBe(temporary ? 9 : 0);
+    if (!temporary) {
+      triggers.reconnect(a); await drain();
+      // A later entry may select eight observers, but must not inherit the old ninth obligation.
+      expect(a.reads).toHaveLength(8);
+      expect(a.closed.size).toBe(8);
+    }
   }
 }, 15000);
 

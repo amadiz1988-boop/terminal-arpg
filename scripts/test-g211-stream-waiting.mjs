@@ -64,6 +64,7 @@ function browser(initialInterest = 'combat') {
       fullState: p => { lastState = p; }, reconnect() {} });
     ${app.includes('const stateStreamWaiting =') ? app.slice(app.indexOf('const stateStreamWaiting ='), app.indexOf('// A dropped push stream locks')) : 'const stateStreamWaiting = { waiting: () => false };'}
     ${extract('closeStateStream')}
+    ${extract('closeStateStreamTemporarily')}
     let appCommandController = null, appCommandCharId = null, statAuthoritativeState = null, statCharacterId = null;
     const statCommandQueue = [], skillCommandProjections = new Map();
     // fix9: resetAppCommandScope also releases the item observers and their projections.

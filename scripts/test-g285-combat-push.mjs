@@ -170,6 +170,7 @@ function browser() {
     const currentWebInterest = () => 'combat', webViewerId = 'fixture';
     const ObservationInterest = { NO_WEB: 'none' }, setInventoryLoading = () => {};
     ${extract('closeStateStream')}
+    ${extract('closeStateStreamTemporarily')}
     ${extract('openStateStream')}
     openStateStream();
     this.take = () => { taken = true; };
