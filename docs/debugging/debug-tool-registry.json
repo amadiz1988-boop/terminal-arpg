@@ -1636,6 +1636,19 @@
       ],
       "resolutionScope": "SOURCE_TEST_REGISTRATION_ONLY",
       "note": "Registration closure only. No DB, Browser, live, deployment or feature completion. Historical GAP_ROUTED report remains historical; do not rewrite its receipt."
+    },
+    {
+      "id": "GAP-G211-WINDOWS-ASSET-LINK",
+      "status": "OPEN",
+      "owner": "G8L-211",
+      "capability": "Windows real symlink dangling refusal and primary-error preservation under gate lane",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "requiredTool": "Existing official npmtest lane (localci.sh); record Node/TEMP/permissions and the first fs error",
+      "closedBy": [],
+      "resolutionScope": "OWN_CANDIDATE_ONLY",
+      "note": "Routed from PR366 r4: gate-only unlink ENOENT/rm ENOTEMPTY not reproduced locally (0/100); root cause UNKNOWN. Two cases now preserve the first error."
     }
   ],
   "registrationScope": "G108_G104_G106_CANDIDATE_FRAGMENT",
