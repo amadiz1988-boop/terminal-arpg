@@ -290,7 +290,7 @@ test('r14e2: registered source guard emits bounded JSON and rejects full-retry/r
 });
 test('r14e2: gap recovery opens transport without snapshot GET; stat reconciliation consumes pushed identities only', async () => {
   let connections = 0, reads = 0;
-  const ctx = {closeStateStream() {}, authenticated: true, stateStreamSession: {isTaken: () => false},
+  const ctx = {closeStateStreamTemporarily() {}, authenticated: true, stateStreamSession: {isTaken: () => false},
     document: {hidden: false}, openStateStream: () => connections++, api() {reads++; throw Error('forbidden read');}};
   vm.runInNewContext(source.slice(source.indexOf('function requestCombatBase('), source.indexOf('function currentWebInterest(')), ctx);
   for (let i = 0; i < 20; i++) ctx.requestCombatBase();

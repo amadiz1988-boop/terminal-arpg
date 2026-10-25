@@ -792,7 +792,7 @@
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/app.js","key":"trigger::iconButton.addEventListener('focus', () => showTooltip(iconButton, skill, level));","flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/app.js","key":"trigger::new ResizeObserver(() => applyShowcaseFit()).observe($('#paperdollSprite').parentElement);","flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/app.js","key":"trigger::window.addEventListener('blur', stopStatHold);","flow":"UI"},
-  {"kind":"client-timer","file":"ops/ro-stack/dashboard/app.js","key":"trigger::window.addEventListener('pagehide', () => {","flow":"F014"},
+  {"kind":"client-timer","file":"ops/ro-stack/dashboard/app.js","key":"trigger::window.addEventListener('pagehide', (event) => {","flow":"F014"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/app.js","key":"trigger::window.addEventListener('pageshow', () => {","flow":"F014"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/app.js","key":"trigger::globalThis.addEventListener?.('pagehide', () => { appCommandPageHidden = true; });","flow":"F180"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/app.js","key":"trigger::globalThis.addEventListener?.('pageshow', event => {","flow":"F180"},

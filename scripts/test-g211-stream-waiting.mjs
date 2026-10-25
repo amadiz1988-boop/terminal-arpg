@@ -64,6 +64,7 @@ function browser(initialInterest = 'combat') {
       fullState: p => { lastState = p; }, reconnect() {} });
     ${app.includes('const stateStreamWaiting =') ? app.slice(app.indexOf('const stateStreamWaiting ='), app.indexOf('// A dropped push stream locks')) : 'const stateStreamWaiting = { waiting: () => false };'}
     ${extract('closeStateStream')}
+    ${extract('closeStateStreamTemporarily')}
     let appCommandController = null, appCommandCharId = null, statAuthoritativeState = null, statCharacterId = null;
     const statCommandQueue = [], skillCommandProjections = new Map();
     // fix9: resetAppCommandScope also releases the item observers and their projections.
@@ -77,7 +78,7 @@ function browser(initialInterest = 'combat') {
     ${extract('openStateStream')}
     ${extract('restartStatePolling')}
     ${app.slice(app.indexOf("document.addEventListener('visibilitychange', () => {"), app.indexOf('// Opt-in per-hop trace'))}
-    ${app.slice(app.indexOf("window.addEventListener('pagehide', () => {"), app.indexOf("document.addEventListener('click', (event) => {", app.indexOf("window.addEventListener('pagehide', () => {")))}
+    ${app.slice(app.indexOf("window.addEventListener('pagehide', (event) => {"), app.indexOf("document.addEventListener('click', (event) => {", app.indexOf("window.addEventListener('pagehide', (event) => {")))}
     openStateStream();
     this.inspect = () => ({ locked: connectionLock.isLocked(), state: lastState, waiting: stateStreamWaiting.waiting(), watchdog: streamWatchdog, taken: stateStreamSession.isTaken() });
     this.continueHere = continueHere;

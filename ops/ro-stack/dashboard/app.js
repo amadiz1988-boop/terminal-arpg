@@ -5005,7 +5005,7 @@ function restartCombatDelivery() {}
 
 function requestCombatBase() {
   if (!authenticated || stateStreamSession.isTaken() || document.hidden) return;
-  closeStateStream();
+  closeStateStreamTemporarily();
   openStateStream();
 }
 
@@ -5108,9 +5108,10 @@ function stateStreamHealthy() {
   return Boolean(stateStream?.readyState === 1 && Date.now() - stateStreamSeenAt < 2 * stateStreamHeartbeatMs);
 }
 function closeStateStream() {
-  if (typeof commandReplayClient === 'function') commandReplayClient.value?.closed?.();
-  stateStream?.close();
-  stateStream = null;
+  if (typeof commandReplayClient === 'function') commandReplayClient.value?.closed?.(); stateStream?.close(); stateStream = null;
+}
+function closeStateStreamTemporarily() {
+  if (typeof commandReplayClient === 'function') commandReplayClient.value?.closed?.(true); stateStream?.close(); stateStream = null;
 }
 const stateStreamWaiting = globalThis.StateDelta.createFullWait({ setTimer: setTimeout, clearTimer: clearTimeout,
   onWaiting: () => { connectionLock?.restored(); stateStreamResubscribe?.reset(); },
@@ -5186,7 +5187,7 @@ const stateDeltaClient = globalThis.StateDelta?.createDeltaClient({
 });
 function reopenStateStream(lastId) {
   if (stateStreamWaiting.waiting()) return;
-  closeStateStream();
+  closeStateStreamTemporarily();
   // A resync / gap / epoch event that reaches a background tab does not reconnect: the screen locks and waits for visibilitychange.
   if (document.hidden) {
     stateDeltaClient?.suspend();
@@ -5206,7 +5207,7 @@ document.addEventListener('visibilitychange', () => {
     connectionLock?.pause();
   } else if (!stateStreamSession.isTaken()) {
     if (connectionLock?.isLocked()) {
-      closeStateStream();
+      closeStateStreamTemporarily();
       const retryRemaining = stateStreamResubscribe?.retryRemaining?.() ?? 0;
       stateStreamResubscribe?.reset();
       connectionLock.resume();
@@ -5240,7 +5241,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   if (stateStreamResubscribe?.waiting()) return;
   if (document.hidden && connectionLock?.isLocked()) return;
   if (stateStream && (stateStreamWaiting.waiting() || stateStreamInterest === interest)) return;
-  closeStateStream();
+  closeStateStreamTemporarily();
   if (typeof EventSource !== 'function' || interest === ObservationInterest.NO_WEB) {
     stateStreamResubscribe?.reset();
     connectionLock?.restored();
@@ -5399,13 +5400,13 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
     let retryMs = 0;
     try { retryMs = Math.min(60_000, Math.max(0, Number(JSON.parse(event.data).retryMs) || 0)); } catch {}
     stateDeltaClient?.suspend();
-    closeStateStream();
+    closeStateStreamTemporarily();
     connectionDropped(retryMs);
   });
   stream.onerror = (error) => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
     stateDeltaClient?.suspend();
-    closeStateStream();
+    closeStateStreamTemporarily();
     connectionDropped(error?.retryAfterMs ?? 0); // 503 and 429 carry Retry-After (StateEventSource)
   };
 }
@@ -5417,14 +5418,14 @@ function restartStatePolling({ loadQuest = true } = {}) {
   if (stateStreamSession.isTaken() || stateStreamWaiting.expireIfDue()) return;
   if (stateStreamWaiting.waiting()) return openStateStream();
   const interval = policyForInterest().statePollMs;
-  if (!interval) return closeStateStream();
+  if (!interval) return closeStateStreamTemporarily();
   openStateStream();
   // G8L-211: nothing here reads /api/state on a timer; silence detection only.
   streamWatchdog = setInterval(() => {
     if (stateStreamSession.isTaken() || connectionLock?.isLocked() || stateStreamWaiting.waiting()) return;
     if (stateStream?.readyState === 1 && !stateStreamHealthy()) {
       stateDeltaClient?.suspend();
-      closeStateStream();
+      closeStateStreamTemporarily();
       connectionDropped();
     }
   }, interval);
@@ -10640,13 +10641,13 @@ document.addEventListener('visibilitychange', async () => {
       hiddenAt: webLatencyTrace.hiddenAt,
     });
 });
-window.addEventListener('pagehide', () => {
+window.addEventListener('pagehide', (event) => {
   classicAuthLifetime.abort(); classicAuthEpoch += 1;
   clearTimeout(audioSaveTimer); clearTimeout(petSettingsSaveTimer);
   void reportWebPresence(ObservationInterest.NO_WEB, true);
   closeCombatStream();
   clearInterval(streamWatchdog);
-  closeStateStream();
+  if (event?.persisted === true) closeStateStreamTemporarily(); else closeStateStream();
 });
 window.addEventListener('pageshow', () => {
   if (classicAuthLifetime.signal.aborted) classicAuthLifetime = new AbortController();
