@@ -2,6 +2,7 @@ import vm from 'node:vm';
 import {Readable} from 'node:stream';
 import {randomUUID} from 'node:crypto';
 import {readRepo, between, functionSource} from './g211-tt/dashboard-slice.mjs';
+import {runClassicAppInContext} from './classic-app-fixture.mjs';
 import {createItemActionAdmission, isPlayerCommandRoute} from '../../ops/ro-stack/item-action-admission.mjs';
 import {createCommandGate} from '../../ops/ro-stack/command-gate.mjs';
 import {admissionVerdict, withAdmission} from '../../ops/ro-stack/command-admission-mark.mjs';
@@ -54,4 +55,41 @@ export function serverFixture({controller = null, mode = 'production', authentic
     return {status: result.status, body: JSON.parse(JSON.stringify(result.data))};
   };
   return {post, calls};
+}
+
+const app = readRepo('ops/ro-stack/dashboard/app.js');
+export function browserFixture({server = serverFixture(), failure = null} = {}) {
+  const nodes = new Map(), requests = [], timers = new Map(), waiters = new Set();
+  const effects = {refresh: 0, render: 0};
+  const node = key => { if (!nodes.has(key)) nodes.set(key, {}); return nodes.get(key); };
+  const context = vm.createContext({URL, Headers, AbortController, performance, crypto: {randomUUID},
+    location: {href: 'https://example.test/'}, inventoryLoading: false, console,
+    $: node, pushedStateWaiters: waiters,
+    refresh: async () => { effects.refresh++; }, setCharacter: () => { effects.render++; },
+    setTimeout: (cb, ms) => { const id = Symbol(); timers.set(id, {cb, ms}); return id; },
+    clearTimeout: id => timers.delete(id),
+    fetch: async (url, options) => {
+      requests.push({url, method: options.method, body: JSON.parse(options.body)});
+      if (failure) throw failure;
+      const result = await server.post(options.body, Object.fromEntries(options.headers));
+      return new Response(JSON.stringify(result.body), {status: result.status, headers: {'content-type': 'application/json'}});
+    },
+  });
+  runClassicAppInContext(`let lastState = {character: {charId: 30}, derived: {skills: [{id: 1, level: 1}], skillAutomation: {}}};
+    ${between(app, 'let stateStreamSession = null;', 'const characterBaseStatKeys')}
+    ${functionSource(app, 'awaitPushed')}
+    ${between(app, "$('#skillList').onchange =", "$('#firstJobChoices').onclick")}
+    this.state = () => lastState;
+    this.push = derived => {lastState = {...lastState, derived}; for (const waiter of pushedStateWaiters) waiter();};
+  `, context, app);
+  return {context, node, requests, effects, timers, waiters, server};
+}
+
+export function changeAutomation(h, {mode = 'attack', enabled = true, setting = false} = {}) {
+  const toggle = {checked: enabled, disabled: false}, select = {value: '20', disabled: false};
+  const controls = [toggle, select];
+  const row = {querySelector: selector => selector.includes('checkbox') ? toggle : select, querySelectorAll: () => controls};
+  const control = {checked: enabled, dataset: {skillAuto: mode, autoSkillId: '1', skillHandle: 'AL_HEAL', ...(setting ? {skillAutoSetting: 'minimumSp'} : {})}, closest: () => row};
+  const done = h.node('#skillList').onchange({target: {closest: () => control}});
+  return {controls, done};
 }
