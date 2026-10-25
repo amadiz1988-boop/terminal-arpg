@@ -1,3 +1,9 @@
+## 2026-10-26 01:46:51 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #131 MERGED -> dbb5bfd3d500eda3b2237f108356217fb174209f
+
+head b861aff22d8f16aed57b55407a7c219171b29792, --match-head-commit
+
+CI GREEN, batch baseline 2a169e8f201b4d694aa6823d5666502048819f7d, heads b861aff22d8f16aed57b55407a7c219171b29792, logs E:\codex-task-data\g211-merge-gate\runs\logs\native-batch-690ca47743284b968a46e449788a9a4e, 2704s
+
 ## 2026-10-26 01:45:35 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #131 @ b861aff22d8f16aed57b55407a7c219171b29792
 
 拆檔 split-gate C1：header inline 定義改用 owning ClCompile TU 跑 /P，比較邏輯不變
