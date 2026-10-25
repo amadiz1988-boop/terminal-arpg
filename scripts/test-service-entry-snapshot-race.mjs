@@ -704,7 +704,7 @@ consumerCase('KAFRA waiting push CHECKING does not consume failure budget', asyn
     assert.equal(JSON.parse(ready).commandId, f.posts()[0].body.commandId);
     offline = true;
     for (let failure = 1; failure <= 3; failure++) {
-      assert.equal(f.panel.dataset.serviceState, 'ERROR');
+      assert.equal(f.panel.dataset.serviceState, failure === 1 ? 'ERROR' : 'CHECKING');
       assert.equal(retry.hidden, failure === 3, 'waiting did not consume any of the three real failures');
       assert.equal(f.posts().length, 1); assert.equal(f.storage.getItem('service-entry-ready-7'), ready);
       retry.click(); await f.settle();

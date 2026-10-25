@@ -55,9 +55,8 @@ function lockEntries(locked) {
   if(locked)serviceLock??=teleportLock.claim('service-entry');else{teleportLock.release(serviceLock);serviceLock=null;}
 }
 function paint(state, detail, {countFailure = true} = {}) {
-  // A failed explicit read is not a pending Native result; use the same once-per-run budget.
-  if(state==='CHECKING' && detail?.readError!==undefined)return paint('ERROR',detail.readError,{countFailure});
   const view = active; if (!view) return;
+  const readFailure=state==='CHECKING' && detail?.readError!==undefined;
   const generation=view.mountGeneration;
   const isCurrent=()=>active===view && view.mountGeneration===generation && view.panel.classList.contains('active') &&
     Number(window.getServiceEntryIdentity?.())===view.charId && (state!=='READY' || detail?.isCurrent?.()!==false);
@@ -78,16 +77,20 @@ function paint(state, detail, {countFailure = true} = {}) {
   if(state==='TRANSITION')view.transition.hidden=false;
   view.status.textContent = state === 'ERROR' ? '服務尚未就緒，請重試核對。' :
     state === 'WAITING_MEDIA' ? '角色已抵達，正在完成傳送。' : state === 'CHECKING' ? COMMAND_OUTCOME_TEXT.CHECKING : `正在前往${titles[view.kind]}，等待伺服器確認。`;
-  if (state === 'ERROR') {
-    stopMedia(); view.transition.hidden=false; view.panel.dataset.serviceError = String(detail || '');
-    view.status.textContent = serviceEntryMessage(detail);
-    if(countFailure && !DEFINITE_REFUSALS.has(detail) && !view.failureCounted && view.failures<SERVICE_ENTRY_MAX_RETRIES){
+  if (state === 'ERROR' || readFailure) {
+    const error=readFailure?detail.readError:detail;
+    if(state==='ERROR'){
+      stopMedia(); view.transition.hidden=false; view.panel.dataset.serviceError = String(error || '');
+      view.status.textContent = serviceEntryMessage(error);
+    }
+    // A failed explicit read shares the budget, but keeps CHECKING and the settled intent.
+    if(countFailure && !DEFINITE_REFUSALS.has(error) && !view.failureCounted && view.failures<SERVICE_ENTRY_MAX_RETRIES){
       view.failureCounted=true;
       view.failures++;
-      view.lastError=detail;
-      failureBudgets.set(failureKey(view.charId,view.kind),{count:view.failures,error:detail});
+      view.lastError=error;
+      failureBudgets.set(failureKey(view.charId,view.kind),{count:view.failures,error});
     }
-    if(DEFINITE_REFUSALS.has(detail)){rememberView(view.charId,null);view.retry.hidden=true;}
+    if(DEFINITE_REFUSALS.has(error)){rememberView(view.charId,null);view.retry.hidden=true;}
     if(view.failures>=SERVICE_ENTRY_MAX_RETRIES){view.retry.hidden=true;view.status.textContent+=`（已達重試上限，請重新整理或${view.back.textContent}）`;}
   }
   if (state === 'CLOSED') {
