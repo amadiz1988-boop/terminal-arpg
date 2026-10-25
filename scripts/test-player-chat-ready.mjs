@@ -29,7 +29,7 @@ function constSource(name) {
   assert.ok(start >= 0, 'missing const ' + name);
   return app.slice(start, balanced(app, app.indexOf('{', start))) + ';';
 }
-const auxiliaryStart=app.indexOf("  for (const type of ['social','gameplay','voice','service','mail','diary','reset'])");
+const auxiliaryStart=app.indexOf("  for (const type of ['social','gameplay','voice','service','mail','diary'])");
 const auxiliaryEnd=app.indexOf('  // Native has not supplied a full yet.',auxiliaryStart);
 assert.ok(auxiliaryStart>0&&auxiliaryEnd>auxiliaryStart);
 const auxiliary=app.slice(auxiliaryStart,auxiliaryEnd);

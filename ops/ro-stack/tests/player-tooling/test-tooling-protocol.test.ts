@@ -120,7 +120,10 @@ describe('G8L-184 dynamic bidirectional protocol', () => {
     const malformed = createHeadlessClient(clientText, { fetch: async () => sourceResponse('<html>unavailable</html>') });
     await expect(malformed.request(["'/api/state'"])).rejects.toMatchObject({ code: 'NON_JSON_RESPONSE' });
   });
-  it('runs representative chat, log, minimap, item, equipment, stat and skill definitions against the actual Web', async () => {
+  // Every definition is run twice against a fresh headless client. Under host load that loop crosses the
+  // 5s default (measured 5186ms at cpu 0.90) without failing any assertion. The ceiling is the same 120s
+  // the process project uses; the assertions below are unchanged.
+  it('runs representative chat, log, minimap, item, equipment, stat and skill definitions against the actual Web', { timeout: 120_000 }, async () => {
     const definitions = defaultProtocolDefinitions(inventory);
     for (const definition of definitions) {
       const action = inventory.actions.find(a => a.id === definition.actionId);

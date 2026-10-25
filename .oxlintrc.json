@@ -55,26 +55,27 @@
     "no-undef": "error"
   },
   "overrides": [
+    { "files": ["__scripts/classic-script-globals.json-begin__"] },
     {
       "files": [
         "ops/ro-stack/dashboard/app.js"
       ],
       "globals": {
-        "StateDelta": "readonly",
         "RainbowWorldMap": "readonly",
         "RainbowWorldMapConfig": "readonly",
-        "chatChannelDefs": "readonly",
-        "chatChannelBadges": "readonly",
-        "defaultVisibleChatChannels": "readonly",
+        "StateDelta": "readonly",
         "applyChatFilter": "readonly",
-        "selectChatChannel": "readonly",
-        "chatPrerequisitesMet": "readonly",
+        "applyChatReadiness": "readonly",
         "chatCapabilityReady": "readonly",
+        "chatChannelBadges": "readonly",
+        "chatChannelDefs": "readonly",
         "chatChannelUnwired": "readonly",
         "chatErrorText": "readonly",
-        "applyChatReadiness": "readonly",
-        "selectChatSendChannel": "readonly",
-        "renderChatChannelSettings": "readonly"
+        "chatPrerequisitesMet": "readonly",
+        "defaultVisibleChatChannels": "readonly",
+        "renderChatChannelSettings": "readonly",
+        "selectChatChannel": "readonly",
+        "selectChatSendChannel": "readonly"
       }
     },
     {
@@ -84,14 +85,14 @@
       "globals": {
         "$": "readonly",
         "authenticated": "readonly",
-        "currentChatChannel": "writable",
-        "currentChatSendChannel": "writable",
-        "visibleChatChannels": "writable",
+        "chatCapabilities": "writable",
         "chatReady": "writable",
         "chatTransportReady": "writable",
-        "chatCapabilities": "writable",
         "currentCharacterName": "readonly",
-        "show": "readonly"
+        "currentChatChannel": "writable",
+        "currentChatSendChannel": "writable",
+        "show": "readonly",
+        "visibleChatChannels": "readonly"
       }
     },
     {
@@ -101,19 +102,20 @@
       "globals": {
         "$": "readonly",
         "api": "readonly",
-        "show": "readonly",
-        "pendingChatRows": "readonly",
-        "trackChatCommand": "readonly",
-        "socialNode": "readonly",
-        "lastState": "readonly",
         "appCommandScope": "readonly",
         "chatCapabilities": "readonly",
-        "chatTransportReady": "readonly",
-        "chatPrerequisitesMet": "readonly",
         "chatErrorText": "readonly",
-        "currentCharacterName": "readonly"
+        "chatPrerequisitesMet": "readonly",
+        "chatTransportReady": "readonly",
+        "currentCharacterName": "readonly",
+        "lastState": "readonly",
+        "pendingChatRows": "readonly",
+        "show": "readonly",
+        "socialNode": "readonly",
+        "trackChatCommand": "readonly"
       }
     },
+    { "files": ["__scripts/classic-script-globals.json-end__"] },
     {
       "files": [
         "ops/ro-stack/dashboard/admin/server-ops-rescue-api.mjs"

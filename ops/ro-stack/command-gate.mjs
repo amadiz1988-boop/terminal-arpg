@@ -30,9 +30,8 @@ const FANOUT = Object.freeze({
   'eden.enroll': ['claim_agent', 'talk_to_npc'], 'eden.task': ['claim_agent', 'talk_to_npc'],
   'onboarding.resume': ['run_server_command'],
   'quest.jobCommit': ['run_server_command', 'start_navigation'],
-  'quest.jobAction': ['run_server_command', 'start_navigation'],
   'quest.dispatch': ['run_server_command', 'start_navigation'],
-  'assassin.commit': ['run_server_command', 'start_navigation'], 'assassin.action': ['run_server_command', 'start_navigation'],
+  'assassin.commit': ['run_server_command', 'start_navigation'],
 });
 const context = new AsyncLocalStorage(), grants = new WeakMap(), audits = new WeakMap();
 const detached = { refused: 0, wouldRefuse: 0, lost: 0, logged: 0, records: [] };

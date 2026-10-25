@@ -17,7 +17,6 @@ import { createWorldHealth } from './dashboard/public-world-health.mjs';
 import { EventEmitter } from 'node:events';
 import {serviceEntryPayload, parseServiceEntryReceipt} from './dashboard/service-entry-contract.mjs';
 import {jobChangePayload, parseJobChangeReceipt} from './dashboard/job-change-contract.mjs';
-import {readJobChangeModel, readJobChangeReadback} from './dashboard/job-change-server.mjs';
 import {newCharacterSql}
   from './persistent-agent/south-gate-spawn.mjs';
 import {createServiceEntryAdmission, ENTRY_COOLDOWN_MS} from './service-entry-admission.mjs';
@@ -42,6 +41,7 @@ import { execFile } from 'node:child_process';
 import { ensureGuardedColumn } from './guarded-column-alter.mjs';
 import { createOpsControlPlane } from './ops-control-plane.mjs';
 import { createDashboardDatabase } from './dashboard-db.mjs';
+import { createCoalescedKeyWriter } from './dashboard-write-scheduler.mjs';
 import { installUnhandledRejectionLogging, nonOverlappingTask } from './dashboard-background.mjs';
 installUnhandledRejectionLogging();
 import { createCommandWakeNotifier, createCommandResultWakeReceiver } from './persistent-agent/command-wakeup.mjs';
@@ -260,7 +260,6 @@ import {
   nativeFarmStartedAt,
   nativeLifeEventLine,
   parseLifeEventFacts,
-  projectLivePosition,
   projectGameEntryLeanSnapshot,
   projectLiveSnapshot,
   projectNativeFarmStats,
@@ -1518,9 +1517,7 @@ async function consumeQuestRuntimeCallbacks() {
 }
 // Retired no-op Quest callback pump removed (G8L-211).
 
-// G8L-211 Q1: viewing only reads. peekPublicState never INSERTs and project
-// never saves or dispatches; a projection whose reconcile would write is kept
-// in pendingQuestAdvance, keyed by the cached object, for the quest page to advance.
+// Viewing, including QUEST_PAGE, exposes saved state only: no reconcile, save or dispatch.
 async function readQuestRuntimeForAccount(account) {
   try {
     const identity = {
@@ -1532,87 +1529,14 @@ async function readQuestRuntimeForAccount(account) {
     const detailAdapterId = initialProjection.careerDetail?.adapterId;
     if (!detailAdapterId) return initialProjection;
     const service = registeredJobQuestService(detailAdapterId);
-    const { questRuntime, advance } = await service.project(identity);
-    const projected = await withAvailableCareerTargets(
-      identity,
-      questRuntime,
-      service.adapter.id,
-    );
-    if (advance) pendingQuestAdvance.set(projected, service.adapter.id);
-    return projected;
+    const { state, authority } = await questRuntimeService.peekContext(identity);
+    const questRuntime = service.publicState({ ...state, authority });
+    return await withAvailableCareerTargets(identity, questRuntime, service.adapter.id);
   } catch (error) {
     if (/web_quest_runtime|doesn't exist|does not exist/i.test(String(error?.message ?? error))) {
       return { available: false, reason: 'QUEST_RUNTIME_SCHEMA_NOT_INSTALLED' };
     }
     throw error;
-  }
-}
-
-// G8L-211 Q1: the only write left on a view. When the quest page (explicit
-// view=full&interest=QUEST_PAGE) is opened, an authorized closed-test character runs
-// the original reconcile once, BEFORE the response is built: the cached projection is
-// replaced in place, so the response and every later read carry the saved revision and
-// the first quest button is not STALE_REVISION (409). Only the explicit quest-page
-// request may call this; entry, lean, other pages and stream connects never do.
-// TODO(B): once the admission gate is live, run this inside als.exit and after the
-// weight is returned, or it creates a gatedWrite inside the gate (design 3.2).
-// An epoch change swaps the cache entry, so old objects stay unreachable.
-const pendingQuestAdvance = new WeakMap();
-const questAdvanceInFlight = new Map();
-const retryableQuestAdvance = /STALE_REVISION|DB_QUEUE_FULL/;
-async function advanceQuestPageRuntime(account, questRuntime) {
-  if (!questRuntime) return;
-  const identity = {
-    charId: Number(account.characterId),
-    accountId: Number(account.accountId),
-  };
-  const key = `${identity.accountId}:${identity.charId}`;
-  // A run in flight may be advancing this very object: wait for it, then decide.
-  for (let running; (running = questAdvanceInFlight.get(key)); ) await running;
-  const adapterId = pendingQuestAdvance.get(questRuntime);
-  if (!adapterId) return;
-  pendingQuestAdvance.delete(questRuntime);
-  const run = (async () => {
-    let authorized = false;
-    const swapIn = (advanced) => {
-      for (const field of Object.keys(questRuntime)) delete questRuntime[field];
-      Object.assign(questRuntime, advanced);
-    };
-    try {
-      if (!(await isSecondJobClosedTestAuthorized(account))) return;
-      authorized = true;
-      const service = registeredJobQuestService(adapterId);
-      swapIn(
-        await withAvailableCareerTargets(
-          identity,
-          await service.reconcile(identity),
-          service.adapter.id,
-        ),
-      );
-    } catch (error) {
-      // Reconcile may have saved (revision moved) before dispatch threw (e.g. 501/503):
-      // re-read the stored state read-only so the shown revision matches the DB and the
-      // first quest button is not STALE_REVISION. The lease is saved, so no re-dispatch.
-      if (authorized) {
-        try {
-          const service = registeredJobQuestService(adapterId);
-          const { questRuntime: stored } = await service.project(identity);
-          swapIn(await withAvailableCareerTargets(identity, stored, service.adapter.id));
-        } catch (rereadError) {
-          console.error('Quest page advance re-read failed:', rereadError);
-        }
-      }
-      // Busy or raced: keep it pending for the next quest page. Anything else is logged only.
-      if (retryableQuestAdvance.test(`${error?.code ?? ''} ${error?.message ?? ''}`))
-        pendingQuestAdvance.set(questRuntime, adapterId);
-      console.error('Quest page advance failed:', error);
-    }
-  })();
-  questAdvanceInFlight.set(key, run);
-  try {
-    await run;
-  } finally {
-    if (questAdvanceInFlight.get(key) === run) questAdvanceInFlight.delete(key);
   }
 }
 
@@ -2981,9 +2905,6 @@ const jobChangeReaders = {
     return {...createLiveStatusView(row, {maxAgeMs: LIVE_STATUS_MAX_AGE_MS}), accountId: row?.accountId, charId: row?.charId};
   }, readModel: readServerAgentReadModel, decodeHex: decodeHexText,
 };
-async function readJobChangeSnapshot(account) {
-  return readJobChangeModel(account, jobChangeReaders);
-}
 const gachaLive = gachaHubLive((id) => stateSseBroker.relay?.mirror(id), jobChangeReaders.readLive, (id) => stateSseBroker.relay?.released(id) ?? null);
 
 async function readCardSynthesisSnapshot(account) {
@@ -5089,19 +5010,21 @@ function requestBinary(request, maxBytes) {
   });
 }
 
-// Minimal low-frequency Web-presence heartbeat (throttled to 30s/account).
-// Reuses the existing web_account_activity table so Ops can show a real
-// "Web 在線 / Web 離線 · N 前" instead of treating an unexpired session as online.
+// Web-presence activity stays throttled to 30s/account, outside request ALS.
+// P-WRITEQ-2: one UPDATE in flight, with <=500 accounts per subsequent batch.
 const webActivityWriteAt = new Map();
+const webActivityWriter = createCoalescedKeyWriter({ write: (ids, now = Date.now()) => sql(
+  `UPDATE web_account_activity SET last_web_activity_at=${now},updated_at=${now},last_presence_state='ONLINE',presence_updated_at=${now} WHERE account_id IN (${ids.join(',')});`) });
 function noteWebActivity(accountId) {
-  const key = Number(accountId);
-  if (!Number.isFinite(key) || key <= 0) return;
-  const now = Date.now();
-  if ((webActivityWriteAt.get(key) ?? 0) > now - 30_000) return;
-  webActivityWriteAt.set(key, now);
-  sql(
-    `UPDATE web_account_activity SET last_web_activity_at=${now},updated_at=${now},last_presence_state='ONLINE',presence_updated_at=${now} WHERE account_id=${key};`,
-  ).catch(() => {});
+  const key = Number(accountId), now = Date.now();
+  if (!Number.isSafeInteger(key) || key <= 0 || (webActivityWriteAt.get(key) ?? 0) > now - 30_000) return;
+  webActivityWriteAt.delete(key);
+  webActivityWriteAt.set(key, now); // Keep time order so pruning stops at the first fresh entry.
+  for (const [id, at] of webActivityWriteAt) {
+    if (at > now - 30_000) break;
+    webActivityWriteAt.delete(id);
+  }
+  webActivityWriter.note(key);
 }
 
 const supportUsedAt = new Map();
@@ -7474,7 +7397,7 @@ const connectionObservationCache = createConnectionObservationCache({
     ]);
     return {world, onboarding, edenProgress, questRuntime, persistentAgentRollout, reset};
   },
-  state: id => pushReadModel.state(id), reset: id => pushReadModel.reset(id),
+  state: id => pushReadModel.state(id),
 });
 const connectionChatCache = createConnectionChatCache({
   load: async account => {
@@ -8994,8 +8917,7 @@ async function queueCharacterReset(account, type, commandId) {
     const action = type === 'stat' ? 'reset_character_stat' : 'reset_character_skill';
     if (prior) {
       if (prior.action !== action) throw new HttpError(409, 'idempotency_conflict');
-      return { command: await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::queueCharacterReset::call:waitForResetCommand", "(account,charId,commandId) @if(prior)", "waitForResetCommand", () => waitForResetCommand(account, charId, commandId)),
-        cooldowns: pushReadModel.reset(charId) };
+      return { command: await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::queueCharacterReset::call:waitForResetCommand", "(account,charId,commandId) @if(prior)", "waitForResetCommand", () => waitForResetCommand(account, charId, commandId)) };
     }
     const controller = await readCharacterControllerStatus(account, charId, {
       includeFarmTarget: false,
@@ -9021,8 +8943,7 @@ async function queueCharacterReset(account, type, commandId) {
     const command = await queueOwnershipCommand(account, charId, {
       action, expectedRevision: Number(state.revision), commandId,
     });
-    return { command: await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::queueCharacterReset::call:waitForResetCommand", "(account,charId,command.commandId)", "waitForResetCommand", () => waitForResetCommand(account, charId, command.commandId)),
-      cooldowns: pushReadModel.reset(charId) };
+    return { command: await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::queueCharacterReset::call:waitForResetCommand", "(account,charId,command.commandId)", "waitForResetCommand", () => waitForResetCommand(account, charId, command.commandId)) };
   });
 }
 
@@ -10329,6 +10250,7 @@ async function handleDashboardRequest(request, response) {
             p95Ms: percentile(databaseMetrics.latencies, 0.95),
             p99Ms: percentile(databaseMetrics.latencies, 0.99),
             pool: databasePool.config,
+            webActivityWrites: webActivityWriter.stats(),
           },
           metricsStartedAt: productionMetricsStartedAt,
         },
@@ -10538,14 +10460,6 @@ async function handleDashboardRequest(request, response) {
     if (url.pathname === '/api/card_synthesis' && request.method === 'GET') {
       if (!account) throw new HttpError(401, 'login_required');
       return json(response, 200, await readCardSynthesisSnapshot(account));
-    }
-    if (url.pathname === '/api/job_change' && request.method === 'GET') {
-      if (!account) throw new HttpError(401, 'login_required');
-      return json(response, 200, await readJobChangeSnapshot(account));
-    }
-    if (url.pathname === '/api/job_change/readback' && request.method === 'GET') {
-      if (!account) throw new HttpError(401, 'login_required');
-      return json(response, 200, await readJobChangeReadback(account, jobChangeReaders));
     }
     if (await handleGachaRequest(request, response, account, url, { HttpError, json, requestBody, queueOwnershipCommand, getOwnershipCommand: getOwnershipCommandView, readLive: gachaLive, readNative: a => readGachaNativeModel(a, jobChangeReaders) })) return;
     const worldTreeService = request.method === 'GET' ? worldTree.serviceForRoute(url.pathname) : null;
@@ -11047,41 +10961,6 @@ async function handleDashboardRequest(request, response) {
       }
     }
     if (
-      ['/api/quest-runtime/job-action', '/api/assassin-quest/action'].includes(url.pathname) &&
-      request.method === 'POST'
-    ) {
-      if (!account.characterId) throw new HttpError(409, '尚未建立角色');
-      const body = await requestBody(request);
-      if (!(await isSecondJobClosedTestAuthorized(account)))
-        return json(response, 403, {
-          error: 'CLOSED_TEST_ONLY',
-          code: 'CLOSED_TEST_ONLY',
-        });
-      const requestedAdapterId =
-        body.adapterId ??
-        (url.pathname === '/api/assassin-quest/action' ? 'ASSASSIN' : null);
-      const jobQuestService = registeredJobQuestService(requestedAdapterId);
-      try {
-        const result = await jobQuestService.act(
-            { charId: Number(account.characterId), accountId: Number(account.accountId) },
-            {
-              action: String(body.action ?? ''),
-              payload: body.payload ?? {},
-              expectedRevision: body.expectedRevision,
-            },
-          );
-        result.questRuntime = await withAvailableCareerTargets(
-          { charId: Number(account.characterId), accountId: Number(account.accountId) },
-          result.questRuntime,
-          jobQuestService.adapter.id,
-        );
-        return json(response, 202, result);
-      } catch (error) {
-        if (error?.message === 'STALE_REVISION') throw new HttpError(409, '任務狀態已更新，請重新整理');
-        throw new HttpError(409, error?.message ?? '二轉任務操作失敗');
-      }
-    }
-    if (
       ['/api/quest-runtime/job-commit', '/api/assassin-quest/commit'].includes(url.pathname) &&
       request.method === 'POST'
     ) {
@@ -11354,11 +11233,6 @@ async function handleDashboardRequest(request, response) {
             readGrindTarget(account),
           ]);
       if (!derived) return json(response, 200, {partial: true, pushPending: true, inventoryLoading: true});
-      // G8L-211 Q1: only the explicit quest page advances, and before this response is
-      // built. Awaiting here (not after the response) keeps the first quest button off
-      // STALE_REVISION. See advanceQuestPageRuntime for the als.exit note (B).
-      if (hasExplicitInterest && interest === ObservationInterest.QUEST_PAGE)
-        await advanceQuestPageRuntime(account, observation.questRuntime);
       const questRevision = String(
           derived?.domainRevisions?.quest ?? derived?.updatedAt ?? 0,
         ),
@@ -11554,11 +11428,6 @@ async function handleDashboardRequest(request, response) {
       return json(response, 200, {
         ranking: await queryClassRanking(classId),
       });
-    }
-    // Observation reads only the accepted Native relay mirror.
-    if (url.pathname === '/api/live-position' && request.method === 'GET') {
-      return json(response, 200, projectLivePosition(pushedControllerStatus(account).liveStatus,
-        {characterId: Number(account.characterId)}));
     }
     if (url.pathname === '/api/events') {
       const id = instanceId(account.accountId),
@@ -12034,19 +11903,6 @@ async function handleDashboardRequest(request, response) {
       const commandId = String(body.commandId ?? '').toLowerCase();
       const result = await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::handleDashboardRequest>dispatch>route[/api/character-reset]::call:queueCharacterReset", "(account,type,commandId) @if(url.pathname==='/api/cha)", "queueCharacterReset", () => queueCharacterReset(account, type, commandId));
       return json(response, result.command.status === 'CONFIRMED' ? 200 : 202, result);
-    }
-    if (url.pathname === '/api/character-reset-command' && request.method === 'GET') {
-      const charId = Number(account.characterId);
-      if (!Number.isSafeInteger(charId) || charId <= 0)
-        return json(response, 409, { error: 'character_required' });
-      const commandId = String(url.searchParams.get('commandId') ?? '').toLowerCase();
-      if (!commandIdPattern.test(commandId))
-        return json(response, 422, { error: 'invalid_command_id' });
-      const command = await getOwnershipCommandView(account, charId, commandId);
-      if (command.action !== 'reset_character_stat' && command.action !== 'reset_character_skill')
-        return json(response, 403, { error: 'ownership_conflict' });
-      return json(response, 200, { command,
-        cooldowns: pushReadModel.reset(charId) });
     }
     if (url.pathname === '/api/item-action' && request.method === 'POST') {
       if (!account.characterId)

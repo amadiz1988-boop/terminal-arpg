@@ -483,7 +483,7 @@ test('table 4: opaque execution is not a static violation; old cases are exporte
 
 // ---- review rv-276-r2 MINOR-2: a row is one call, not a count of equal texts in a scope ----
 const RESET_STOP_WAIT = '      const stopped = await waitForResetCommand(account, charId, stop.commandId);\n';
-const RESET_PRIOR_WAIT = '      return { command: await waitForResetCommand(account, charId, commandId),\n';
+const RESET_PRIOR_WAIT = '      return { command: await waitForResetCommand(account, charId, commandId) };\n';
 const RESET_COMMAND = '    const command = await queueOwnershipCommand(account, charId, {\n';
 // Mutation setup only: peel the trusted runtime permit in the named target so the original literal anchors retain
 // their meaning. The real-tree and permit-transparency tests above always analyze the live wrapped source.
@@ -535,7 +535,7 @@ test('review MINOR-2: removing one wait and adding another in the same scope is 
 test('review MINOR-2: the same call text moved into another branch is one new row and one stale row', () => {
   assert.ok(guard);
   const moved = edit(tree(), DASH, text => editReset(text, reset => {
-    const removed = replaceOnce(reset, RESET_PRIOR_WAIT, '      return { command: prior,\n');
+    const removed = replaceOnce(reset, RESET_PRIOR_WAIT, '      return { command: prior };\n');
     return replaceOnce(removed, RESET_COMMAND, `    if (state.revision) await waitForResetCommand(account, charId, commandId);\n${RESET_COMMAND}`);
   }));
   const outcome = result(moved);

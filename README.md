@@ -34,6 +34,8 @@ Stage 0 完成後，下一步依 ARCH 進 M0～M11，PA 功能凍結持續到 M1
 
 ## 新工作先讀這裡
 
+先讀 [GLOSSARY.md](GLOSSARY.md)，統一專案用語。
+
 下表每個路徑都用 `git ls-files` 對本分支所跟的 `origin/main` 核對過，檔案都在，本輪沒有刪列。
 
 | 文件 | 用途 |

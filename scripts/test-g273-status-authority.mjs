@@ -76,7 +76,7 @@ async function state(snapshot = base, { active = true, available = true,
     pushReadModel: { snapshot: () => ({ nativeFarm: { available, active, kills: 3, baseExp: 100, jobExp: 50 } }),
       savePoint: () => ({}) },
     pushedControllerStatus: () => controller,
-    advanceQuestPageRuntime: async () => {}, liveFrameCounters,
+    liveFrameCounters,
     combatStreamState: async () => ({}), json: (_res, code, body) => {
       assert.equal(code, 200); return body;
     },

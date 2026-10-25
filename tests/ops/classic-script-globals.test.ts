@@ -1,0 +1,75 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { loadRegistry, renderBlock, spliceConfig } from '../../scripts/sync-classic-script-globals.mjs';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const config = fs.readFileSync(path.join(root, '.oxlintrc.json'), 'utf8');
+const entries = loadRegistry();
+const dashboard = 'ops/ro-stack/dashboard/';
+
+// Main 08a20418d's 38 pairs, with read-only consumers tightened by the F1 audit.
+const consumers = [
+  {
+    file: 'app.js',
+    readonly: ['StateDelta', 'RainbowWorldMap', 'RainbowWorldMapConfig', 'chatChannelDefs',
+      'chatChannelBadges', 'defaultVisibleChatChannels', 'applyChatFilter', 'selectChatChannel',
+      'chatPrerequisitesMet', 'chatCapabilityReady', 'chatChannelUnwired', 'chatErrorText',
+      'applyChatReadiness', 'selectChatSendChannel', 'renderChatChannelSettings'],
+    writable: [],
+  },
+  {
+    file: 'chat-channels.js',
+    readonly: ['$', 'authenticated', 'currentCharacterName', 'show', 'visibleChatChannels'],
+    writable: ['currentChatChannel', 'currentChatSendChannel', 'chatReady',
+      'chatTransportReady', 'chatCapabilities'],
+  },
+  {
+    file: 'chat-emotes.mjs',
+    readonly: ['$', 'api', 'show', 'pendingChatRows', 'trackChatCommand', 'socialNode', 'lastState',
+      'appCommandScope', 'chatCapabilities', 'chatTransportReady', 'chatPrerequisitesMet',
+      'chatErrorText', 'currentCharacterName'],
+    writable: [],
+  },
+];
+
+function modesFor(file: string) {
+  const overrides = JSON.parse(`[${renderBlock(entries)}]`);
+  return overrides.find((override: { files: string[] }) => override.files.includes(dashboard + file)).globals;
+}
+
+describe('classic-script globals consumer contract', () => {
+  it.each(consumers)('$file keeps its independently audited binding permissions', (consumer) => {
+    const expected = Object.fromEntries([
+      ...consumer.readonly.map((name) => [name, 'readonly']),
+      ...consumer.writable.map((name) => [name, 'writable']),
+    ]);
+    expect(modesFor(consumer.file)).toEqual(expected);
+  });
+});
+
+describe('classic-script globals config splicing', () => {
+  it.each(['LF', 'CRLF'])('accepts unchanged content after a normal %s checkout', (kind) => {
+    const lf = spliceConfig(config, entries).replaceAll('\r\n', '\n');
+    const checkout = kind === 'CRLF' ? lf.replaceAll('\n', '\r\n') : lf;
+    expect(spliceConfig(checkout, entries)).toBe(checkout);
+    expect(JSON.parse(checkout)).toEqual(JSON.parse(lf));
+  });
+
+  it.each(['LF', 'CRLF'])('still repairs real content drift with %s line endings', (kind) => {
+    const lf = spliceConfig(config, entries).replaceAll('\r\n', '\n');
+    const clean = kind === 'CRLF' ? lf.replaceAll('\n', '\r\n') : lf;
+    const drift = clean.replace('"StateDelta": "readonly"', '"StateDelta": "writable"');
+    expect(drift).not.toBe(clean);
+    expect(spliceConfig(drift, entries)).toBe(clean);
+  });
+
+  it.each([
+    '{\n  "overrides": [\n    {"files":["keep.js"],"rules":{"no-undef":"error"}}\n  ]\n}\n',
+    '{\n  "overrides": [\n  ]\n}\n',
+  ])('rejects marker-free JSON rather than returning a damaged config', (unmarked) => {
+    expect(() => JSON.parse(unmarked)).not.toThrow();
+    expect(() => spliceConfig(unmarked, entries)).toThrow(/markers.*missing/);
+  });
+});

@@ -125,7 +125,6 @@ test('F1: dashboard 接線：PA_RESULT 接到推送、INSERT 之前登記、瀏�
   const register = queue.indexOf('commandResultPush.register(charId, commandId, action)');
   assert.ok(register > 0 && register < queue.indexOf('await sql(buildAgentCommandInsertSql('), 'INSERT 之前登記');
   assert.match(dashboardSource, /ownershipCommandMatch\[1\]\);\s*return json\(response, 200, \{\s*command: await getOwnershipCommandView\(/);
-  assert.match(dashboardSource, /\/api\/character-reset-command[\s\S]{0,500}await getOwnershipCommandView\(account, charId, commandId\)/);
   assert.match(dashboardSource, /async function readOwnershipCommand\(account, charId, commandId\)/);
 });
 

@@ -1,5 +1,5 @@
-// G8L-211 Q1: shared fixtures — real quest-runtime service/store and the real dashboard quest
-// read/advance functions, over a fake MariaDB that records every statement.
+// Shared fixtures — real quest-runtime service/store and lazily loaded dashboard quest
+// reads, over a fake MariaDB that records every statement.
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
@@ -87,21 +87,23 @@ export function rig({steps = {}, testAccounts = [], seed = []} = {}) {
     },
     jobQuestAdapters: {careerProjection: () => ({careerDetail: {adapterId: 'ASSASSIN'}})},
     isolatedAutomationAccountAllowlist: new Set(), isolatedAutomationCharacterAllowlist: new Set(),
-    createConnectionObservationCache, pushReadModel: {state: () => ({}), reset: () => null},
+    createConnectionObservationCache, pushReadModel: {state: () => ({})},
     publicWorldHealth: async () => ({ok: true}), queryOnboardingProgress: async () => null,
     queryEdenProgress: async () => null, readEdenCourseARollout: async () => null,
     readCharacterResetCooldowns: async () => null,
   });
-  vm.runInContext(slice('async function isSecondJobClosedTestAuthorized(', '// Second-job routes fail closed'), context);
-  vm.runInContext(slice('async function readQuestRuntimeForAccount(', 'const ownershipActions ='), context);
-  vm.runInContext(slice('const connectionObservationCache =', 'const connectionChatCache ='), context);
-  const cache = vm.runInContext('connectionObservationCache', context);
-  // Every call of the quest-page step goes through this counter, wherever it is made from.
-  const advanceCalls = [], original = vm.runInContext('advanceQuestPageRuntime', context);
-  context.advanceQuestPageRuntime = (...args) => {advanceCalls.push(args[0].characterId); return original(...args);};
-  const advance = context.advanceQuestPageRuntime;
+  let cache;
+  function observationCache() {
+    if (!cache) {
+      vm.runInContext(slice('async function readQuestRuntimeForAccount(', 'const ownershipActions ='), context);
+      vm.runInContext(slice('const connectionObservationCache =', 'const connectionChatCache ='), context);
+      cache = vm.runInContext('connectionObservationCache', context);
+    }
+    return cache;
+  }
   return {
-    db, dispatched, runtime, service, cache, context, hold, advanceCalls, advance,
+    db, dispatched, runtime, service, context, hold,
+    get cache() {return observationCache();},
     // A settled row has already been reconciled once (reconcile stamps adapterId).
     async seed(charId, accountId, {settled = false} = {}) {
       await runtime.loadContext({charId, accountId});
@@ -118,14 +120,12 @@ export function rig({steps = {}, testAccounts = [], seed = []} = {}) {
     },
     // Every viewing path (session entry, state entry/lean/full, stream connects) reads this cache.
     async view(account) {
-      await cache.connect(account);
-      return await cache.read(account);
+      await this.cache.connect(account);
+      return await this.cache.read(account);
     },
-    // Quest page full: the same cached read, then the authorized advance step BEFORE the
-    // response is built (as the /api/state handler does); the returned copy is what the client sees.
+    // Unit-level quest view; the handler suite separately exercises the real /api/state route.
     async openQuestPage(account) {
       const observation = await this.view(account);
-      await advance(account, observation.questRuntime);
       return structuredClone(observation.questRuntime);
     },
   };

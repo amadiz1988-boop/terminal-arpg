@@ -31,7 +31,7 @@ function rig() {
   }};
   const sql = async statement => (await pool.query(statement))[0][0] ?? '';
   const read = domain => async id => (await pool.query(`SELECT * FROM ${domain} WHERE char_id=?`, [id]))[0][0];
-  const model = createPushReadModel({mirror: id => mirrors.get(id), now: () => now});
+  const model = createPushReadModel({mirror: id => mirrors.get(id)});
   const auth = createWebAuthSession({cookie: request => request.token, tokenHash: token => token,
     sessionCache, sql, clock: () => now, noteWebActivity() {}, closeSession() {}});
   // W-HUNT-a: the session capability cache is one more connect-time loader; its reads are counted apart (capLoads).
@@ -129,7 +129,6 @@ test('round7 push replaces the shared baseline; reconnect full cannot restore st
   h.emit({type: 'full', cid: 7, epoch: 'e1'});
   h.emit({type: 'service', cid: 7, epoch: 'e1', state: {onboarding: {step: 2}, eden: {member: true}, questRuntime: {revision: 2}, derived: {baseLevel: 10}}});
   h.emit({type: 'service', cid: 7, epoch: 'e1', state: {derived: {jobLevel: 5}}});
-  h.emit({type: 'reset', cid: 7, epoch: 'e1', info: {serverNow: 1, stat: {availableAt: 80}}});
   // No read occurs between push and reconnect. Accepted updates must survive the new full.
   const b = await h.connect(7);
   h.emit({type: 'full', cid: 7, epoch: 'e1'});
@@ -140,7 +139,6 @@ test('round7 push replaces the shared baseline; reconnect full cannot restore st
     assert.equal(view.questRuntime.revision, 2);
     assert.equal(view.derived.baseLevel, 10);
     assert.equal(view.derived.jobLevel, 5);
-    assert.equal(view.reset.stat.availableAt, 80);
   }
   assert.equal(h.domainCalls(), 8);
   h.emit({type: 'gone', cid: 7, epoch: 'e1'});
@@ -169,7 +167,7 @@ test('round7 rejected session cannot use the domain baseline; expiry and explici
 test('round7 failed load is shared and retried only by a later admission', async () => {
   let calls = 0, fail = true;
   const cache = createConnectionObservationCache({load: async () => {calls++; if (fail) throw Error('query failed'); return {};},
-    state: () => null, reset: () => null});
+    state: () => null});
   const a = {accountId: 1, characterId: 7};
   const result = await Promise.allSettled([cache.connect(a), cache.connect({...a})]);
   assert.deepEqual(result.map(r => r.status), ['rejected', 'rejected']);
@@ -221,7 +219,7 @@ test('round8 last relay viewer release evicts baseline; same epoch admission rel
 test('round8 epoch switch during pending admission discards late old SQL and stale pushes', async () => {
   let finish, calls = 0;
   const cache = createConnectionObservationCache({load: () => {calls++; return new Promise(r => {finish = r;});},
-    state: () => null, reset: () => null});
+    state: () => null});
   const a = {accountId: 1, characterId: 7}, pending = cache.connect(a);
   await Promise.resolve(); await Promise.resolve();
   cache.accept({type: 'full', cid: 7, epoch: 'e1'});
@@ -242,7 +240,7 @@ test('round7 gone during a pending load cannot restore the old baseline or delet
     calls++;
     if (calls === 1) return new Promise((_resolve, reject) => {failOld = reject;});
     return Promise.resolve({questRuntime: {revision: 2}});
-  }, state: () => null, reset: () => null});
+  }, state: () => null});
   const a = {accountId: 1, characterId: 7};
   const old = cache.connect(a);
   const rejected = assert.rejects(old, /old query failed/);
