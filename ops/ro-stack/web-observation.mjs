@@ -679,53 +679,6 @@ export function coalesceCombatEventLines(lines) {
   return output;
 }
 
-// MINIMAL POSITION PROJECTION. The minimap is a visible live domain whose only
-// authoritative input is the native `persistent_agent_live_status` row. This
-// projection deliberately carries ONLY the position facts so the Web hot path
-// never has to assemble (or pay for) the full gameplay snapshot: no inventory,
-// equipment, farm stats, combat log, quest, supply or controller state.
-export const LIVE_POSITION_KEYS = Object.freeze([
-  'available',
-  'characterId',
-  'map',
-  'x',
-  'y',
-  'updatedAt',
-  'revision',
-  'freshness',
-  'statusIntervalMs',
-]);
-
-export function projectLivePosition(snapshot, { characterId = null } = {}) {
-  const id = Number(characterId);
-  if (!snapshot?.available || !snapshot.fresh)
-    return {
-      available: false,
-      characterId: Number.isSafeInteger(id) && id > 0 ? id : null,
-      map: null,
-      x: null,
-      y: null,
-      updatedAt: null,
-      revision: Number(snapshot?.revision ?? 0),
-      freshness: null,
-      statusIntervalMs: null,
-    };
-  const updatedAt = Number(snapshot.freshness?.authoritativeAt);
-  return {
-    available: true,
-    characterId: Number.isSafeInteger(id) && id > 0 ? id : null,
-    map: snapshot.map ?? null,
-    x: snapshot.x ?? null,
-    y: snapshot.y ?? null,
-    updatedAt: Number.isFinite(updatedAt) ? updatedAt : null,
-    revision: Number(snapshot.revision ?? 0),
-    freshness: snapshot.freshness ?? null,
-    statusIntervalMs: Number.isFinite(Number(snapshot.statusIntervalMs))
-      ? Number(snapshot.statusIntervalMs)
-      : null,
-  };
-}
-
 export function publicObservationPolicy() {
   return OBSERVATION_POLICY;
 }

@@ -1,15 +1,18 @@
-// G8L-211 Q1: the real /api/state route over the real quest read/advance functions and a fake
-// MariaDB. Only an explicit view=full&interest=QUEST_PAGE may advance; every other way of
-// viewing (entry, lean, other pages, no interest, stream connects) writes and dispatches nothing.
+// The real /api/state route over the real quest reads and a fake MariaDB.
+// Every view, including explicit QUEST_PAGE and stream connects, is read-only.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import vm from 'node:vm';
+import {spawnSync} from 'node:child_process';
+import {freemem} from 'node:os';
+import {writeFileSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
 import * as observation from '../ops/ro-stack/web-observation.mjs';
 import {createPushReadModel} from '../ops/ro-stack/dashboard-push-read-model.mjs';
 import {playerGameplayLiveStatus} from '../ops/ro-stack/player-gameplay-log.mjs';
 import {PaNotifyRelay} from '../ops/ro-stack/pa-notify-relay.mjs';
 import {FakeTransport, full} from './g211-notify-fixtures.mjs';
-import {rig as questRig, slice} from './g211-quest-view-fixtures.mjs';
+import {rig as questRig, slice, source} from './g211-quest-view-fixtures.mjs';
 
 const stub = value => async () => value;
 
@@ -64,40 +67,101 @@ function rig(options) {
     close() {relay.stop();}};
 }
 
+test('p2 quest mutations: viewing side effects and projection mutation are killed in memory', {timeout: 120000}, () => {
+  const routeAnchor = '      const questRevision = String(';
+  const identity = '{charId: Number(account.characterId), accountId: Number(account.accountId)}';
+  const mutants = [
+    ['route-reconcile', routeAnchor, `      await registeredJobQuestService('ASSASSIN').reconcile(${identity});\n${routeAnchor}`, 'viewing never saves'],
+    ['route-save', routeAnchor, `      await questRuntimeService.loadContext(${identity});\n${routeAnchor}`, 'viewing never saves'],
+    ['route-dispatch', routeAnchor, `      await registeredJobQuestService('ASSASSIN').bridge.dispatch({charId: Number(account.characterId)});\n${routeAnchor}`, 'viewing never dispatches'],
+    ['route-mutate-projection', routeAnchor, `      observation.questRuntime.revision++;\n${routeAnchor}`, 'response is the read-only projection'],
+    ['read-reconcile', '    const { questRuntime } = await service.project(identity);',
+      '    const questRuntime = await service.reconcile(identity);', 'viewing never saves'],
+  ];
+  const target = fileURLToPath(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url));
+  const childEnv = {...process.env};
+  delete childEnv.NODE_TEST_CONTEXT;
+  for (const [name, from, to, failure] of mutants) {
+    assert.ok(freemem() >= 4 * 1024 ** 3, 'STOP: available memory below 4 GiB');
+    assert.equal(source.split(from).length, 2, `${name}: unique mutation anchor`);
+    // Dashboard is evaluated as VM slices, so intercept its source read as well as module loads.
+    const hook = `import fs from 'node:fs'; import {syncBuiltinESMExports, registerHooks} from 'node:module'; import {fileURLToPath} from 'node:url';
+      const target=${JSON.stringify(target.replaceAll('\\', '/').toLowerCase())}, from=${JSON.stringify(from)}, to=${JSON.stringify(to)};
+      const matches=p=>String(p instanceof URL?fileURLToPath(p):p).replaceAll('\\\\','/').toLowerCase()===target;
+      const change=s=>{if(s.split(from).length!==2)throw Error('mutation anchor drift');return s.replace(from,to);};
+      const read=fs.readFileSync;fs.readFileSync=function(p,...args){const s=read.call(this,p,...args);return matches(p)&&typeof s==='string'?change(s):s;};syncBuiltinESMExports();
+      registerHooks({load(url,context,next){const r=next(url,context);return url.startsWith('file:')&&matches(new URL(url))?{...r,source:change(typeof r.source==='string'?r.source:Buffer.from(r.source).toString('utf8'))}:r;}});`;
+    const child = spawnSync(process.execPath, ['--max-old-space-size=1024',
+      '--import=data:text/javascript;base64,' + Buffer.from(hook).toString('base64'),
+      '--test', '--test-timeout=15000', '--test-name-pattern=^p2 quest: authorized QUEST_PAGE',
+      fileURLToPath(import.meta.url)], {encoding: 'utf8', timeout: 25000, maxBuffer: 2 * 1024 * 1024, windowsHide: true, env: childEnv});
+    const output = (child.stdout ?? '') + (child.stderr ?? '');
+    if (process.env.G211_P2_QUEST_MUTATION_LOG_DIR)
+      writeFileSync(`${process.env.G211_P2_QUEST_MUTATION_LOG_DIR}/p2-quest-mutation-${name}.log`, output);
+    assert.equal(child.error, undefined, `${name}: timeout/error is not a kill`);
+    assert.doesNotMatch(output, /SyntaxError|ReferenceError|TypeError:|mutation anchor drift|testTimeoutFailure|cancelledByParent/,
+      `${name}: invalid mutant, fixture failure or timeout`);
+    assert.equal(child.status, 1, `${name}: mutant survived\n${output}`);
+    assert.match(output, /AssertionError/);
+    assert.ok(output.includes(failure), `${name}: expected public behavior assertion\n${output}`);
+    console.log(`KILLED ${name}: ${failure}`);
+  }
+  console.log(`quest mutations=${mutants.length} killed=${mutants.length} survived=0`);
+});
+
 const account = {accountId: 1, characterId: 11, characterName: 'hero'};
 
-test('q1 handler: no way of viewing but the quest page advances (0 calls, 0 writes, 0 PA commands)', async () => {
+test('p2 quest: authorized QUEST_PAGE is read-only even when reconciliation would save or dispatch', {timeout: 10000}, async () => {
+  for (const scenario of ['new route', 'changed route', 'unleased route', 'settled route']) {
+    const h = rig({steps: {11: scenario === 'changed route' ? 2 : 1}, testAccounts: [1]});
+    try {
+      if (scenario === 'changed route') await h.seed(11, 1);
+      if (scenario === 'unleased route') await h.seedUnleased(11, 1);
+      if (scenario === 'settled route') await h.seed(11, 1, {settled: true});
+      const storedBefore = structuredClone([...h.db.rows]);
+      const dispatchedBefore = [...h.dispatched];
+      let reconciles = 0;
+      const reconcile = h.service.reconcile.bind(h.service);
+      h.service.reconcile = (...args) => {reconciles++; return reconcile(...args);};
+      await h.connect(account);
+      const projected = structuredClone((await h.view(account)).questRuntime);
+      for (let n = 0; n < 2; n++) {
+        const result = await h.state(account, '/api/state?view=full&interest=QUEST_PAGE');
+        assert.equal(result.status, 200, scenario);
+        assert.deepEqual(h.db.writes(), [], `${scenario}: viewing never saves`);
+        assert.deepEqual(h.dispatched, dispatchedBefore, `${scenario}: viewing never dispatches`);
+        assert.equal(reconciles, 0, `${scenario}: viewing never reconciles`);
+        assert.deepEqual([...h.db.rows], storedBefore, `${scenario}: stored state is unchanged`);
+        assert.deepEqual(structuredClone(result.body.questRuntime), projected, `${scenario}: response is the read-only projection`);
+      }
+    } finally {h.close();}
+  }
+});
+
+test('q1 handler: every way of viewing issues 0 writes and 0 PA commands', {timeout: 10000}, async () => {
   const h = rig({steps: {11: 1}, testAccounts: [1]});
   try {
     await h.connect(account);
     for (const path of ['/api/state?view=entry', '/api/state?view=lean&interest=COMBAT_PAGE',
       '/api/state?view=lean&interest=QUEST_PAGE', '/api/state?view=full&interest=INVENTORY_PAGE',
-      '/api/state?view=full&interest=OTHER_GAME_PAGE', '/api/state?view=full', '/api/state']) {
+      '/api/state?view=full&interest=OTHER_GAME_PAGE', '/api/state?view=full', '/api/state',
+      '/api/state?view=full&interest=QUEST_PAGE']) {
       const result = await h.state(account, path);
       assert.equal(result.status, 200, path);
     }
     // Three stream connects (state, combat, events) plus the session entry all end in this call.
     for (let n = 0; n < 4; n++) await h.cache.connect({...account});
-    assert.deepEqual(h.advanceCalls, [], 'the quest-page step is not called');
     assert.deepEqual(h.db.writes(), [], 'no non-SELECT');
     assert.deepEqual(h.dispatched, [], 'no PA command');
   } finally {h.close();}
 });
 
-test('q1 handler: only view=full&interest=QUEST_PAGE advances, once, before the response', async () => {
+test('q1 handler: repeated QUEST_PAGE reads have no additional side effects', {timeout: 10000}, async () => {
   const h = rig({steps: {11: 1}, testAccounts: [1]});
   try {
     await h.connect(account);
     const result = await h.state(account, '/api/state?view=full&interest=QUEST_PAGE');
     assert.equal(result.status, 200);
-    assert.deepEqual(h.advanceCalls, [11], 'exactly one call');
-    assert.deepEqual(h.dispatched, [11]);
-    const shown = result.body.questRuntime;
-    assert.ok(shown.agentLease, 'the response itself carries the advanced state');
-    // The client presses the quest button with the revision of this very response (no extra read).
-    const acted = await h.service.act({charId: 11, accountId: 1}, {action: 'NEXT', expectedRevision: shown.revision});
-    assert.ok(acted.questRuntime.revision > shown.revision, 'not STALE_REVISION (HTTP 409)');
-    // A second quest page has nothing left to advance.
     const writes = h.db.writes().length, dispatches = h.dispatched.length;
     await h.state(account, '/api/state?view=full&interest=QUEST_PAGE');
     assert.equal(h.db.writes().length, writes);

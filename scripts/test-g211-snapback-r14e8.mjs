@@ -97,7 +97,7 @@ function rig() {
     sql: db(''), queryCharacter: db({charId: 7}), queryEquipment: db([]), queryInventory: db([]),
     readPersistentAgentLiveStatusRow: db(null), readPersistentAgentLiveStatusView: db(null),
     publicWorldHealth: db({online: true, onlinePlayers: 16}), queryOnboardingProgress: db({step: 1}),
-    queryEdenProgress: db({milestones: []}), readQuestRuntimeForAccount: db({revision: 1}), advanceQuestPageRuntime: async () => {},
+    queryEdenProgress: db({milestones: []}), readQuestRuntimeForAccount: db({revision: 1}),
     readEdenCourseARollout: db({allowed: true}), readCharacterResetCooldowns: db({stat: {remainingSeconds: 20}}),
     instanceId: () => 'fixture', validWebViewerId: () => true, updateWebPresence: async () => ({}),
     refreshLogProjection: async () => ({running: false, projection: {lines: [], cursor: 0}}),
@@ -126,7 +126,6 @@ function rig() {
   };
   return {accounts, transport, relay, model, context, cache, reads: () => reads,
     state: run(slice("    if (url.pathname === '/api/state') {", "    if (url.pathname === '/api/rankings'")),
-    position: run(slice("    if (url.pathname === '/api/live-position'", "    if (url.pathname === '/api/events')")),
     reset: run(slice("    if (url.pathname === '/api/status-reset-info'", "    if (url.pathname === '/api/character-reset'")),
     events: run(slice("    if (url.pathname === '/api/events')", "    if (url.pathname === '/api/social'")),
     full(account, fields = {}) {transport.emit(full(1, {hp: [10,20], map: 'field', x: 3, y: 4,
@@ -148,10 +147,8 @@ test('B08/B55 16 viewers x 20 lean/full/reset observations add zero DB reads; pu
     const a = h.accounts[0];
     h.transport.emit({v: 1, t: 'service', cid: a.characterId, epoch: 'e1',
       state: {onboarding: {step: 2}, eden: {milestones: [], member: true}, questRuntime: {revision: 2}}});
-    h.transport.emit({v: 1, t: 'reset', cid: a.characterId, epoch: 'e1', info: {stat: {remainingSeconds: 80}}});
     const pushed = (await h.state(a, '/api/state?view=full&interest=QUEST_PAGE')).body;
     assert.equal(pushed.onboarding.step, 2); assert.equal(pushed.eden.member, true); assert.equal(pushed.questRuntime.revision, 2);
-    assert.equal((await h.reset(a, '/api/status-reset-info')).body.stat.remainingSeconds, 80);
     assert.equal(h.reads(), before);
     await h.cache.connect({...a}); assert.equal(h.reads(), before, 'reconnect shares the character baseline');
     assert.equal((await h.cache.read({...a})).questRuntime.revision, 2, 'same identity receives the pushed projection');
@@ -199,7 +196,7 @@ test('round9 new admission survives old last viewer release and state rebuilds f
   } finally {h.close();}
 });
 
-test('B30/B32/B33 controller/combat/position/events requests use mirror, with zero live-status DB reads per viewer', async () => {
+test('B30/B32 controller/combat/events requests use mirror, with zero live-status DB reads per viewer', async () => {
   const h = rig();
   try {
     const combat = vm.runInContext(slice('async function combatSseStateForAccount(', 'async function combatStreamState(') + '; combatSseStateForAccount', h.context);
@@ -207,14 +204,11 @@ test('B30/B32/B33 controller/combat/position/events requests use mirror, with ze
     const before = h.reads();
     for (let tick = 0; tick < 20; tick++) for (const a of h.accounts) {
       assert.equal((await combat(a, null)).eligible, false);
-      const p = (await h.position(a, '/api/live-position')).body;
-      assert.equal(p.available, true); assert.equal(p.map, 'field'); assert.equal(p.x, 3);
       const e = await h.events(a, '/api/events?interest=COMBAT_PAGE&viewer=fixture');
       assert.equal(e.status, 200); assert.ok(e.body.gameplayLog.status);
     }
     assert.equal(h.reads(), before);
     h.transport.up(false);
-    assert.equal((await h.position(h.accounts[0], '/api/live-position')).body.available, false);
     assert.equal(h.reads(), before);
   } finally {h.close();}
 });
@@ -233,18 +227,16 @@ test('B90 actual gated auth view caches once per connection and explicit changes
   assert.match(dashboard, /discordAccountAuth\.requiresAccessCheck\s*\? discordAccountAuth\.connectionView\(account\)/);
   assert.match(dashboard, /discordAccountAuth\.requiresAccessCheck \? discordAccountAuth\.view\(account\)/);
 });
-test('B55 cached cooldown ages locally, and pushed reset replaces the countdown without another DB read', async () => {
+test('B55 cached cooldown ages locally without another DB read', async () => {
   let at = 0, reads = 0;
   const native = {epoch: 'e1', f: {}};
-  const model = createPushReadModel({mirror: () => native, now: () => at});
+  const model = createPushReadModel({mirror: () => native});
   model.accept({type: 'full', cid: 7, epoch: 'e1'});
   const cache = createConnectionObservationCache({load: async () => {
     reads++; return {reset: {serverNow: 100, stat: {availableAt: 120}}};
-  }, state: id => model.state(id), reset: id => model.reset(id), now: () => at});
+  }, state: id => model.state(id), now: () => at});
   const account = {characterId: 7}; await cache.connect(account);
   at = 5000; assert.equal((await cache.read(account)).reset.stat.remainingSeconds, 15);
-  model.accept({type: 'reset', cid: 7, epoch: 'e1', info: {serverNow: 105, stat: {availableAt: 185}}});
-  at = 10000; assert.equal((await cache.read(account)).reset.stat.remainingSeconds, 75);
   at = 100000; assert.equal((await cache.read(account)).reset.stat.available, true);
   assert.equal(reads, 1);
 });
