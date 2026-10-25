@@ -2,9 +2,10 @@
 import ts from 'typescript';
 import { resolve as resolvePath } from 'node:path';
 
+const isTransparentExpression = n => ts.isParenthesizedExpression(n) || ts.isNonNullExpression(n)
+  || ts.isAsExpression(n) || ts.isSatisfiesExpression(n) || ts.isTypeAssertionExpression(n);
 export const unwrap = (n) => {
-  while (n && (ts.isParenthesizedExpression(n) || ts.isNonNullExpression(n) || ts.isAsExpression(n) || ts.isSatisfiesExpression(n)
-    || ts.isTypeAssertionExpression(n) || ts.isAwaitExpression(n))) n = n.expression;
+  while (n && (isTransparentExpression(n) || ts.isAwaitExpression(n))) n = n.expression;
   return n;
 };
 export const literal = (n) => { n = unwrap(n); return n && (ts.isStringLiteralLike(n) || ts.isNumericLiteral(n)) ? n.text : null; };
@@ -48,10 +49,20 @@ export function createIdentityTools(calleeOf) {
     if (ts.isConstructorDeclaration(n)) return 'constructor';
     const own = n.name && nameText(n.name);
     if (own) return own;
-    const p = n.parent;
-    if (ts.isVariableDeclaration(p) && p.initializer === n) return nameText(p.name);
-    if ((ts.isPropertyAssignment(p) || ts.isPropertyDeclaration(p)) && p.initializer === n) return nameText(p.name);
-    if (ts.isBinaryExpression(p) && p.right === n && isAssignOp(p.operatorToken.kind)) { const l = unwrap(p.left); return ts.isIdentifier(l) ? l.text : ts.isPropertyAccessExpression(l) ? l.name.text : null; }
+    // Bindings belong to the expression outside all transparent wrappers. Await
+    // is deliberately not transparent here: it is not a direct function binding.
+    let binding = n;
+    while (binding.parent && isTransparentExpression(binding.parent) && binding.parent.expression === binding) binding = binding.parent;
+    const p = binding.parent;
+    if (!p) return null;
+    if (ts.isVariableDeclaration(p) && p.initializer === binding) return nameText(p.name);
+    if ((ts.isPropertyAssignment(p) || ts.isPropertyDeclaration(p)) && p.initializer === binding)
+      return ts.isComputedPropertyName(p.name) ? literal(p.name.expression) : nameText(p.name);
+    if (ts.isBinaryExpression(p) && p.right === binding && isAssignOp(p.operatorToken.kind)) {
+      const l = unwrap(p.left);
+      return ts.isIdentifier(l) ? l.text : ts.isPropertyAccessExpression(l) ? l.name.text
+        : ts.isElementAccessExpression(l) ? literal(l.argumentExpression) : null;
+    }
     return null;
   }
   function scopeOf(node) {
@@ -157,7 +168,7 @@ export function createUseTools(constKey) {
   function usePosition(node) {
     let cur = node;
     for (let p = node.parent; p; cur = p, p = p.parent) {
-      if (ts.isParenthesizedExpression(p) || ts.isNonNullExpression(p) || ts.isAsExpression(p) || ts.isSatisfiesExpression(p) || ts.isTypeAssertionExpression(p) || ts.isAwaitExpression(p)) continue;
+      if (isTransparentExpression(p) || ts.isAwaitExpression(p)) continue;
       if (ts.isConditionalExpression(p)) { if (p.condition === cur) return { kind: 'test' }; continue; }
       if (ts.isBinaryExpression(p)) {
         const k = p.operatorToken.kind;
