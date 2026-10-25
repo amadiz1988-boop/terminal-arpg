@@ -16,7 +16,7 @@ it('F008 healthy/down/down-up: zero synthetic degraded or world reads; late Nati
       transport.up(scenario === 'healthy');
       const loadState = vi.fn(async () => {throw Error('world read forbidden');});
       const broker = new StateSseBroker({relay, clock: Date.now, loadState, log() {}});
-      broker.applySettings({delta: true});
+      broker.applySettings({delta: true, commandSource: 'native'});
       const events: {type: string; data: Record<string, any>}[] = [];
       const response = Object.assign(new EventEmitter(), {
         writeHead() {},
