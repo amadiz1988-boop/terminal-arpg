@@ -17,7 +17,7 @@ const cases = [
   {name: 'healthy-lock-masks-silence', file: 'app.js',
     from: '(connectionLock?.isLocked() && !stateStreamWaiting.waiting())', to: 'connectionLock?.isLocked()',
     suite: 'test-g211-stream-waiting.mjs', pattern: 'healthy-wait lock still', expected: 'a healthy-wait lock cannot disable silence detection'},
-  {name: 'unbounded-capacity', file: 'state-delta-view.js',
+  {name: 'unbounded-capacity', file: 'command-tracking.js',
     from: 'if (++state.refusals > 2)', to: 'if (++state.refusals > Infinity)',
     suite: 'test-g211-stream-waiting.mjs', pattern: 'shared capacity allowance', expected: 'third refusal exhausts two automatic retries'},
 

@@ -485,8 +485,8 @@
       waiting: () => timer !== null || paused,
     };
   }
-  // Real disconnect deadlines/drop history stay here; healthy admission is factored into state-delta-view.js.
-  function createConnectionLock({ setTimer = setTimeout, clearTimer = clearTimeout, now = () => Date.now(), deadlineMs = 30_000, stableMs = 10_000, maxDrops = 6, isVisible = () => true, onChange = () => {}, onTimeout = () => {} } = {}) {
+  // Real disconnect deadlines/drop history stay here; healthy admission is factored into command-tracking.js.
+  function createConnectionLock({ setTimer = setTimeout, clearTimer = clearTimeout, now = () => Date.now(), deadlineMs = 30_000, stableMs = 10_000, maxDrops = 6, isVisible = () => true, onChange = () => {}, onTimeout = () => {}, admissionPolicy = (...args) => root.CommandTracking.streamAdmission(...args) } = {}) {
     let locked = false, attempts = 0, timer = null, probing = false, expired = false, immediate = false, down = false, upAt = -Infinity, drops = 0, everUp = false, capacity = false;
     const arm = () => {
       clearTimer(timer);
@@ -497,7 +497,7 @@
     const waiting = () => {clearTimer(timer); timer = null; capacity = true; probing = false; immediate = false;};
     const hold = () => {locked = true; attempts = Math.max(1, attempts); onChange({locked, attempts});};
     const exhaust = () => {locked = true; expired = true; clearTimer(timer); timer = null; onChange({locked, attempts}); onTimeout(); return false;};
-    const admit = kind => root.StateDelta.streamAdmission(kind, {expired, locked, capacity}, admissionState, waiting, hold, exhaust);
+    const admit = kind => admissionPolicy(kind, {expired, locked, capacity}, admissionState, waiting, hold, exhaust);
     return {
       admission: () => admit('admission'), waiting: () => admit('waiting'), capacity: () => admit('capacity'),
       lost() {

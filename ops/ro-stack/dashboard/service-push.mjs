@@ -1,6 +1,5 @@
 // Standalone service pages share the Dashboard's push protocol and recovery rules.
 import './state-delta.js';
-import './state-delta-view.js';
 import './command-tracking.js';
 import './state-delta-commands.js';
 import {readResponseJson} from './http-read.mjs';
@@ -31,7 +30,7 @@ export function connectServicePush({characterId, accountId = null, onMail = () =
   };
   const visible = () => !documentImpl.hidden;
   const session = stateDelta.createStreamSession(newToken);
-  const lock = stateDelta.createConnectionLock({setTimer, clearTimer, now, isVisible: visible, onChange: onLock, onTimeout});
+  const lock = stateDelta.createConnectionLock({setTimer, clearTimer, now, isVisible: visible, onChange: onLock, onTimeout, admissionPolicy: globalThis.CommandTracking.streamAdmission});
   const retry = stateDelta.createResubscriber({reopen: () => open(), isVisible: visible, now, setTimer, clearTimer});
   const close = (temporary = false) => {clearTimer(silence); silence = null; replay?.closed(temporary); stream?.close(); stream = null;};
   // G8L-211 P0 F012: once the lock has given up (30 s rule or too many drops) onTimeout leaves the page; no reconnect is scheduled.
