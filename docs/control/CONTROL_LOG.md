@@ -1,3 +1,9 @@
+## 2026-10-26 05:11:25 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #130 MERGED -> 94c08d9e107b8c5f08905bd77b21afad011eb768
+
+head 9fca8c4c821279ebd93f552e8d75274e3bf84dd4, --match-head-commit
+
+CI GREEN, batch baseline 2ebb6e41f347e5817134fe56709368c2b31aa26e, heads 9fca8c4c821279ebd93f552e8d75274e3bf84dd4, logs E:\codex-task-data\g211-merge-gate\runs\logs\native-batch-dd44ffd9163f4a678c7d575e31790f73, 4667s
+
 ## 2026-10-26 05:10:05 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #130 @ 9fca8c4c821279ebd93f552e8d75274e3bf84dd4
 
 211 B/E 服務原因清理：新 durable 服務意圖成功才取代舊 death／inventory／recovery 原因
