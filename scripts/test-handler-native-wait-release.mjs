@@ -89,15 +89,21 @@ test('actual checkout release closure includes every runtime pin and exactly the
 
 test('committed runtime pin contains only nonempty, current, shippable source images', () => {
   const data = pinned();
-  assert.equal(data.version, 2);
+  assert.equal(data.version, 3);
   assert.ok(data.files.length > 0);
   assert.equal(new Set(data.files.map(file => file.path)).size, data.files.length);
   for (const file of data.files) {
     assert.ok(file.entries.length > 0, 'zero-entry files cannot invalidate all legacy permits: ' + file.path);
     assert.ok(webRuntimeReleaseClass(file.path), 'pin must be shippable, not developer tooling: ' + file.path);
-    assert.deepEqual(Object.keys(file).sort(), ['entries', 'path'], 'no volatile source hash is committed');
+    assert.deepEqual(Object.keys(file).sort(), ['entries', 'path', 'scopes'], 'no volatile source hash is committed');
+    assert.ok(file.scopes.length > 0);
+    assert.equal(file.scopes.reduce((count, group) => count + group.edges.length, 0), file.entries.length);
     for (const entry of file.entries) {
-      assert.deepEqual(Object.keys(entry).sort(), ['at', 'site', 'source', 'targetKind']);
+      assert.deepEqual(Object.keys(entry).sort(), ['at', 'branch', 'scope', 'site', 'source', 'targetKind']);
+      assert.equal(typeof entry.scope, 'string');
+      assert.equal(typeof entry.branch, 'string');
+      assert.ok(file.scopes.some(group => group.scope === entry.scope &&
+        group.edges.some(edge => edge.site === entry.site && edge.at === entry.at)));
       const source = read(file.path).replaceAll('\r\n', '\n');
       const offset = source.indexOf(entry.source);
       assert.ok(offset >= 0, 'complete reviewed issuer exists in current source: ' + entry.site);
@@ -284,7 +290,7 @@ for (const [label, separator] of [['LF', '\n'], ['CR', '\r'], ['CRLF', '\r\n'],
 // before any stack mutation is introduced; otherwise a broken manifest could
 // hide permitCallsite() entirely and make the malformed-stack test meaningless.
 async function guardFixture(t, { prefix = '', suffix = '', changeSource = text => text,
-  changeManifest = data => data, allowed = true } = {}) {
+  changeManifest = data => data, allowed = true, twoIssuers = false } = {}) {
   const base = process.env.G211_TEST_TMP_ROOT || join(tmpdir(), 'g211-handler-native-wait-release');
   mkdirSync(base, { recursive: true });
   const root = mkdtempSync(join(base, 'fixture-'));
@@ -295,7 +301,7 @@ async function guardFixture(t, { prefix = '', suffix = '', changeSource = text =
     writeFileSync(target, text, 'utf8');
     return target;
   }
-  const issuer = [
+  let issuer = [
     "import { withLegacyHandlerNativeWaitPermit, assertHandlerNativeWaitAllowed } from './persistent-agent/handler-native-wait-context.mjs';",
     'export function issue(callback) {',
     "  return withLegacyHandlerNativeWaitPermit('fixture-site', 'fixture-at', 'fixture-native-wait', () => { assertHandlerNativeWaitAllowed('fixture-native-wait'); return callback(); });",
@@ -303,9 +309,14 @@ async function guardFixture(t, { prefix = '', suffix = '', changeSource = text =
   ].join('\n');
   put(CONTEXT, read(CONTEXT));
   const source = issuer.split('\n')[2].trim().replace(/^return /, '').replace(/;$/, '');
-  put(MANIFEST, JSON.stringify(changeManifest({ version: 2, files: [{ path: DASHBOARD, entries: [{
-    site: 'fixture-site', at: 'fixture-at', targetKind: 'fixture-native-wait', source,
-  }] }] })));
+  const second = source.replace("'fixture-site'", "'fixture-second'");
+  if (twoIssuers) issuer = issuer.replace('  return ' + source, '  ' + source + ';\n  return ' + second);
+  const entries = [{ site: 'fixture-site', at: 'fixture-at', targetKind: 'fixture-native-wait',
+    scope: 'issue', branch: '', source }];
+  if (twoIssuers) entries.push({ ...entries[0], site: 'fixture-second', source: second });
+  put(MANIFEST, JSON.stringify(changeManifest({ version: 3, files: [{ path: DASHBOARD, entries,
+    scopes: [{ scope: 'issue', edges: entries.map(({ site, at }) => ({ site, at })) }],
+  }] })));
   const issuerFile = put(DASHBOARD, prefix + changeSource(issuer) + suffix);
   const runtime = await import(pathToFileURL(join(root, CONTEXT)).href);
   const issuerModule = await import(pathToFileURL(issuerFile).href);
@@ -351,11 +362,37 @@ for (const [label, options] of [
   ['duplicate manifest edge', { changeManifest: data => { data.files[0].entries.push(data.files[0].entries[0]); return data; } }],
   ['duplicate manifest owner', { changeManifest: data => { data.files.push(data.files[0]); return data; } }],
   ['obsolete positional schema', { changeManifest: data => ({ ...data, version: 1 }) }],
+  ['obsolete unordered schema', { changeManifest: data => ({ ...data, version: 2 }) }],
+  ['missing scope sequence', { changeManifest: data => { data.files[0].scopes = []; return data; } }],
+  ['missing scope edge', { changeManifest: data => { data.files[0].scopes[0].edges = []; return data; } }],
+  ['duplicate scope', { changeManifest: data => { data.files[0].scopes.push(data.files[0].scopes[0]); return data; } }],
+  ['duplicate scope edge', { changeManifest: data => { data.files[0].scopes[0].edges.push(data.files[0].scopes[0].edges[0]); return data; } }],
+  ['unknown scope edge', { changeManifest: data => { data.files[0].scopes[0].edges[0].site = 'unknown'; return data; } }],
+  ['inconsistent scope', { changeManifest: data => { data.files[0].scopes[0].scope = 'different-owner'; return data; } }],
+  ['noncanonical CRLF anchor', { changeManifest: data => { data.files[0].entries[0].source += '\r\n'; return data; } }],
 ]) {
   test('real runtime fails closed for ' + label, { timeout: 30000 }, async t => {
     await guardFixture(t, { ...options, allowed: false });
   });
 }
+
+test('real runtime accepts the reviewed ordered pair of different edges', { timeout: 30000 }, async t => {
+  await guardFixture(t, { twoIssuers: true });
+});
+
+test('real runtime rejects same-scope edge reordering without updating the contract', { timeout: 30000 }, async t => {
+  await guardFixture(t, { twoIssuers: true, allowed: false, changeSource: text => {
+    const first = text.split('\n')[2].trim().replace(/;$/, '');
+    const second = text.split('\n')[3].trim().replace(/^return /, '').replace(/;$/, '');
+    return text.replace(first, '__ORDER_SWAP__').replace(second, first).replace('__ORDER_SWAP__', second);
+  } });
+});
+
+test('real runtime rejects a reordered scope sequence against unchanged source', { timeout: 30000 }, async t => {
+  await guardFixture(t, { twoIssuers: true, allowed: false, changeManifest: data => {
+    data.files[0].scopes[0].edges.reverse(); return data;
+  } });
+});
 
 test('a reformatted copied issuer cannot borrow the genuine issuer permit', { timeout: 30000 }, async t => {
   const { run, events, issuerModule } = await guardFixture(t, { changeSource: text => text + '\n'

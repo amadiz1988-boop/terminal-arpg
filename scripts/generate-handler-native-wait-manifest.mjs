@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import ts from 'typescript';
+import { createIdentityTools } from './handler-native-wait-ast.mjs';
 
 const ROOT = new URL('../', import.meta.url);
 const MANIFEST = new URL('../ops/ro-stack/persistent-agent/handler-native-wait-manifest.json', import.meta.url);
@@ -22,7 +23,7 @@ const INTERNAL = new Map([
   }],
   // W2 command admission: a hint flag for the length of one SELECT, never awaited (DECISIONS 2026-10-19 row 1).
   ['ops/ro-stack/dashboard.mjs::commandResultPush::call:persistentAgentResultWake.listen', {
-    path: 'ops/ro-stack/dashboard.mjs', owner: 'commandResultPush', expression: 'persistentAgentResultWake.listen', targetKind: 'commandResultWake.listen',
+    path: 'ops/ro-stack/dashboard.mjs', owner: 'commandResultPush>listen', expression: 'persistentAgentResultWake.listen', targetKind: 'commandResultWake.listen',
   }],
 ]);
 const TARGETS = Object.freeze({ 'awaitLiveRevisionOnRelay': 'awaitLiveRevisionOnRelay',
@@ -30,12 +31,10 @@ const TARGETS = Object.freeze({ 'awaitLiveRevisionOnRelay': 'awaitLiveRevisionOn
   'farm.waitCommand': 'waitForResetCommand', saveConfig: 'savePlayerConfig', selectMap: 'queueManualRainbowIntent' });
 const read = path => readFileSync(new URL(path, ROOT), 'utf8');
 const keyFor = (site, at) => JSON.stringify([site, at]);
-const hasOwner = (node, name) => {
-  for (let parent = node.parent; parent; parent = parent.parent)
-    if ((ts.isFunctionDeclaration(parent) || ts.isVariableDeclaration(parent)) &&
-        parent.name && ts.isIdentifier(parent.name) && parent.name.text === name) return true;
-  return false;
-};
+const { scopeOf, branchPath } = createIdentityTools(node => node.expression);
+// Same representation as the runtime source anchors: preserve all other ECMAScript terminators.
+const canonicalSource = text => text.replaceAll('\r\n', '\n');
+const compare = (left, right) => left < right ? -1 : left > right ? 1 : 0;
 
 // Generation never adds exceptions: every registration must be exactly one of
 // the shrinking static rows, or one of the three existing internal edges.
@@ -56,7 +55,7 @@ export function generateHandlerNativeWaitManifest({ files = [] } = {}) {
   const seen = new Set(), output = [];
   for (const path of SOURCE_PATHS) {
     const text = supplied.get(path) ?? read(path);
-    const canonical = text.replaceAll('\r\n', '\n');
+    const canonical = canonicalSource(text);
     const ast = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
     for (const diagnostic of ast.parseDiagnostics) errors.push(`${path}: ${ts.flattenDiagnosticMessageText(diagnostic.messageText, ' ')}`);
     const names = new Set();
@@ -68,7 +67,7 @@ export function generateHandlerNativeWaitManifest({ files = [] } = {}) {
       if (bindings && ts.isNamedImports(bindings)) for (const binding of bindings.elements)
         if ((binding.propertyName ?? binding.name).text === 'withLegacyHandlerNativeWaitPermit') names.add(binding.name.text);
     }
-    const entries = [];
+    const entries = [], scopes = new Map();
     function visit(node) {
       if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && names.has(node.expression.text)) {
         const location = ast.getLineAndCharacterOfPosition(node.getStart(ast));
@@ -81,6 +80,7 @@ export function generateHandlerNativeWaitManifest({ files = [] } = {}) {
           const site = siteNode.text, at = atNode.text, targetKind = kindNode.text, key = keyFor(site, at);
           const row = allowed.get(key), internal = INTERNAL.get(site);
           const expression = callback.body.expression.getText(ast);
+          const scope = scopeOf(node), branch = branchPath(node, ast);
           if (seen.has(key)) errors.push(`${where}: duplicate permit registration ${site}`);
           seen.add(key);
           if (row) {
@@ -89,16 +89,17 @@ export function generateHandlerNativeWaitManifest({ files = [] } = {}) {
                 targetKind !== (TARGETS[originalExpression] ?? originalExpression))
               errors.push(`${where}: changed legacy edge ${site}`);
           } else if (!internal || internal.path !== path || internal.expression !== expression || at !== '' ||
-              internal.targetKind !== targetKind || !hasOwner(node, internal.owner)) {
+              internal.targetKind !== targetKind || scope !== internal.owner) {
             errors.push(`${where}: unknown permit registration ${site}`);
           }
-          // Pin the complete issuer, including callback arguments, not its mutable
-          // coordinates or unrelated owner bytes. Runtime resolves this exact,
-          // unique source anchor back to the immediate synchronous stack frame.
-          const source = node.getText(ast).replaceAll('\r\n', '\n');
+          // Scope/branch and source order are authority too: an unchanged issuer
+          // cannot borrow its old grant after moving under a nested named owner.
+          const source = canonicalSource(node.getText(ast));
           if (canonical.indexOf(source) !== canonical.lastIndexOf(source))
             errors.push(`${where}: ambiguous permit source ${site}`);
-          entries.push({ site, at, targetKind, source });
+          entries.push({ site, at, targetKind, scope, branch, source });
+          if (!scopes.has(scope)) scopes.set(scope, []);
+          scopes.get(scope).push({ site, at });
         }
       }
       ts.forEachChild(node, visit);
@@ -106,14 +107,15 @@ export function generateHandlerNativeWaitManifest({ files = [] } = {}) {
     visit(ast);
     // Scan every source above, but only entry owners are runtime authority.
     // Zero-entry tooling is not shipped and must not invalidate legacy permits.
-    if (entries.length) output.push({ path, entries: entries.sort((a, b) => {
-      const left = keyFor(a.site, a.at), right = keyFor(b.site, b.at);
-      return left < right ? -1 : left > right ? 1 : 0;
-    }) });
+    if (entries.length) output.push({ path,
+      entries: entries.sort((a, b) => compare(keyFor(a.site, a.at), keyFor(b.site, b.at))),
+      // Sort independent owners, never their edge sequences. No absolute positions.
+      scopes: [...scopes].sort(([a], [b]) => compare(a, b)).map(([scope, edges]) => ({ scope, edges })),
+    });
   }
   for (const [key, row] of allowed) if (!seen.has(key)) errors.push(`missing permit registration: ${row.site}`);
   for (const site of INTERNAL.keys()) if (!seen.has(keyFor(site, ''))) errors.push(`missing internal registration: ${site}`);
-  return { ok: !errors.length, errors, manifest: { version: 2, files: output } };
+  return { ok: !errors.length, errors, manifest: { version: 3, files: output } };
 }
 
 // Supports source-image overrides for offline mutation/fixture checks without
@@ -124,7 +126,7 @@ export function verifyHandlerNativeWaitManifest({ files = [] } = {}) {
   let pinned;
   try { pinned = JSON.parse(readFileSync(MANIFEST, 'utf8')); }
   catch (error) { errors.push(`manifest unavailable: ${error.code ?? error.name}`); }
-  if (pinned?.version !== 2 || !Array.isArray(pinned?.files)) errors.push('invalid manifest schema');
+  if (pinned?.version !== 3 || !Array.isArray(pinned?.files)) errors.push('invalid manifest schema');
   else {
     const paths = new Set();
     for (const file of pinned.files) {

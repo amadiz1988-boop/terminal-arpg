@@ -22,25 +22,29 @@ function manifest() {
   let valid = true;
   try {
     const data = JSON.parse(readFileSync(manifestUrl, 'utf8'));
-    valid = data.version === 2 && Array.isArray(data.files) && data.files.length <= 32;
+    valid = data.version === 3 && Array.isArray(data.files) && data.files.length <= 32;
     const paths = new Set(), identities = new Set();
     if (valid) for (const file of data.files) {
       if (!/^[a-zA-Z0-9_./-]+\.mjs$/.test(file.path) || file.path.includes('..') ||
           paths.has(normalizePath(file.path)) || !Array.isArray(file.entries) ||
-          !file.entries.length || file.entries.length > 256) { valid = false; break; }
+          !file.entries.length || file.entries.length > 256 || !Array.isArray(file.scopes) ||
+          !file.scopes.length || file.scopes.length > file.entries.length) { valid = false; break; }
       paths.add(normalizePath(file.path));
       const source = canonicalSource(readFileSync(new URL(file.path, root), 'utf8'));
+      const anchors = new Map();
       for (const row of file.entries) {
         const identity = JSON.stringify([row.site, row.at]);
         if (identities.has(identity) || typeof row.site !== 'string' || typeof row.at !== 'string' ||
-            typeof row.targetKind !== 'string' || typeof row.source !== 'string' ||
-            !row.source.length || row.source.includes('\r')) { valid = false; break; }
+            typeof row.targetKind !== 'string' || typeof row.scope !== 'string' || !row.scope.length ||
+            typeof row.branch !== 'string' || typeof row.source !== 'string' ||
+            !row.source.length || canonicalSource(row.source) !== row.source) { valid = false; break; }
         identities.add(identity);
         // Complete AST call text is the reviewed authority. A missing/changed
         // issuer or a second copy (even in a comment/string) fails closed. Never
         // fall back to trusting the caller-supplied site or a function-wide grant.
         const offset = source.indexOf(row.source);
         if (offset < 0 || source.indexOf(row.source, offset + 1) !== -1) { valid = false; break; }
+        anchors.set(identity, { scope: row.scope, offset });
         const prefix = source.slice(0, offset);
         const breaks = [...prefix.matchAll(/\r\n|[\n\r\u{2028}\u{2029}]/gu)];
         const last = breaks.at(-1);
@@ -50,6 +54,24 @@ function manifest() {
         entries.set(key, Object.freeze({ site: row.site, at: row.at, targetKind: row.targetKind }));
       }
       if (!valid) break;
+      const scopes = new Set(), ordered = new Set();
+      for (const group of file.scopes) {
+        if (typeof group.scope !== 'string' || scopes.has(group.scope) || !Array.isArray(group.edges) ||
+            !group.edges.length || group.edges.length > file.entries.length) { valid = false; break; }
+        scopes.add(group.scope);
+        let previous = -1;
+        for (const edge of group.edges) {
+          const identity = JSON.stringify([edge.site, edge.at]);
+          const anchor = anchors.get(identity);
+          if (!anchor || anchor.scope !== group.scope || ordered.has(identity) || anchor.offset <= previous) {
+            valid = false; break;
+          }
+          ordered.add(identity);
+          previous = anchor.offset;
+        }
+        if (!valid) break;
+      }
+      if (!valid || ordered.size !== anchors.size) { valid = false; break; }
     }
   } catch (error) {
     // Only local manifest/IO decoding is caught. A caller's onViolation is never caught.

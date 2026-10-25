@@ -29,11 +29,13 @@ G8L-211／P-ASYNC-1。依 2026-10-18 中控「守門改兩層」決策；本文�
 
 例外綁定精確呼叫，不得豁免整個路由、函式名稱、屬性名稱或整段 async 子樹。包裝函式原有的 leaf 等待獲准，不代表新的 caller 可以呼叫該包裝。permit 必須一次消耗，callee 本體不得繼承可重用 permit；複製舊列 ID、新增 sibling wait、在舊 wrapper 插入等待都必須拒絕。跨 await 的授權依 ALS provenance，不依事後 stack 猜測。工廠注入的 `pass` 列只驗證原建構呼叫，不發等待票；單純建立 closure 不算等待，真正呼叫回傳 handler 仍需自己的精確呼叫票。
 
-離線 generator 掃描所有登記來源，只把有 entry 的來源及精確邊（縮減中的 allowlist＋三個內部橋）寫入 JSON manifest。v2 契約保存 `path` 及依 `site/at` 排序的 `site/at/targetKind/source`；`source` 是完整 AST CallExpression（含 callback 及參數、LF 正規化），不提交 owner 整檔 sha256 或絕對 line/column。無關 owner 修改不再讓契約 churn；改到登記式內的任一 byte 仍要重產並審核。產生器核對 allowlist／內部橋的精確路徑、目標與集合，三個內部橋另核對其宣告 owner；`--verify` 比對完整契約，新增、刪除、targetKind 或登記式漂移仍失敗。靜態呼叫圖繼續檢查 edge 所在函式與分支脈絡，不能只跑產生器取代它。
+離線 generator 掃描所有登記來源，只把有 entry 的來源及精確邊（縮減中的 allowlist＋三個內部橋）寫入 JSON manifest。v3 契約保存 `path`、依 `site/at` 排序的 `site/at/targetKind/scope/branch/source`，以及按穩定 scope 分組的**有序** `(site,at)` 清單。`scope`／`branch` 沿用靜態圖的 AST identity helper：完整具名函式／類別／宣告路徑及分支，不是任意祖先同名。三個內部橋另須精確符合既有 scope；即使保留舊祖先，搬入新的具名 helper 也不合法。不同 scope 群組可排序，但群組內 edge 不排序，因此同函式內不同 edge 的先後改變仍須重產並審核。
 
-runtime 首次 legacy 使用時讀取各 owner 一次，要求每個完整 `source` 錨在該檔唯一出現；缺失、重複（即使複本在註解／字串內）或 schema 錯誤都不授權。由目前來源按 ECMAScript 換行規則重算 line/column，再以即時同步 issuer 的 stack 座標及三個身分欄位匹配；只知道 site 字串或複製不同寫法的呼叫不能借票。這不是忽略 hash 後信任 site：權威改為精確 edge 原文，無關整檔 byte 不再是授權契約。ALS scope、票的一次消耗與 pass 不發票保持不變。
+`source` 是完整 AST CallExpression（含 callback 及參數），三端一致只正規化 CRLF→LF，保留 bare CR、U+2028、U+2029；它們仍是合法 ECMAScript 換行，不得離線接受而 runtime 拒絕。不提交整檔 sha256 或絕對 line/column；無關來源移位不改契約。`--verify` 比對完整契約，新增、刪除、targetKind、具名 scope、分支、同 scope 順序或登記式漂移仍失敗。靜態呼叫圖仍必須執行，不能只跑產生器取代它。
 
-發布 policy 仍精確納入 context 模組與此 JSON，沒有 JSON 萬用規則；不釘不出貨的 source-browser 工具。v1→v2 須將 context 與產生的 manifest 同批發布／回退；不相容配對會 fail closed，不能只換其中一份。呼叫點驗證只擷取即時同步 issuer 的最多兩框 stack，還原全域設定；無法解析時不授權，正式模式仍記錄並執行原操作。
+runtime 首次 legacy 使用時讀取各來源一次，要求每個完整 `source` 錨在該檔唯一出現，且每個 scope 的有序清單完整覆蓋 entries、沒有重複、對應當前 source offset 嚴格遞增；缺失、重複（即使複本在註解／字串內）、換序或 schema 錯誤都不授權。由目前來源按 ECMAScript 換行規則重算 line/column，再以即時同步 issuer 的 stack 座標及三個身分欄位匹配；只知道 site 字串或複製不同寫法的呼叫不能借票。完整 lexical scope／branch 的語意驗證由離線 AST generator/verify 負責，runtime 不引入 parser；發布前必須跑真 verify，不能把 runtime 的字串定位當作 AST scope 驗證。ALS scope、票的一次消耗與 pass 不發票保持不變。
+
+發布 policy 仍精確納入 context 模組與此 JSON，沒有 JSON 萬用規則；不釘不出貨的 source-browser 工具。v1/v2→v3 須將 context 與產生的 manifest 同批發布／回退；不相容配對會 fail closed，不能只換其中一份。呼叫點驗證只擷取即時同步 issuer 的最多兩框 stack，還原全域設定；無法解析時不授權，正式模式仍記錄並執行原操作。
 
 ## 本機與 CI
 

@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "files": [
     {
       "path": "ops/ro-stack/dashboard.mjs",
@@ -8,259 +8,649 @@
           "site": "ops/ro-stack/dashboard.mjs::awaitLiveRevision::call:awaitLiveRevisionOnRelay",
           "at": "(stateSseBroker.relay,charId,revision,timeoutMs,{onAbort:wake)",
           "targetKind": "awaitLiveRevisionOnRelay",
+          "scope": "awaitLiveRevision",
+          "branch": "",
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::awaitLiveRevision::call:awaitLiveRevisionOnRelay\", \"(stateSseBroker.relay,charId,revision,timeoutMs,{onAbort:wake)\", \"awaitLiveRevisionOnRelay\", () => awaitLiveRevisionOnRelay(stateSseBroker.relay, charId, revision, timeoutMs,\n    { onAbort: wake => farmOperations.onSuperseded(wake) }))"
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::commandResultPush::call:persistentAgentResultWake.listen",
           "at": "",
           "targetKind": "commandResultWake.listen",
+          "scope": "commandResultPush>listen",
+          "branch": "",
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::commandResultPush::call:persistentAgentResultWake.listen\", \"\", \"commandResultWake.listen\", () => persistentAgentResultWake.listen(callback))"
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::configureSavedNativeSupplyPolicy::call:waitForResetCommand",
           "at": "(account,charId,command.commandId) @try",
           "targetKind": "waitForResetCommand",
+          "scope": "configureSavedNativeSupplyPolicy",
+          "branch": "try",
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::configureSavedNativeSupplyPolicy::call:waitForResetCommand\", \"(account,charId,command.commandId) @try\", \"waitForResetCommand\", () => waitForResetCommand(account, charId, command.commandId))"
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::ensureIdleFarmSupplyPolicy::call:awaitLiveRevision",
           "at": "(charId,confirmedRevision) @try",
           "targetKind": "awaitLiveRevision",
+          "scope": "ensureIdleFarmSupplyPolicy",
+          "branch": "try",
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::ensureIdleFarmSupplyPolicy::call:awaitLiveRevision\", \"(charId,confirmedRevision) @try\", \"awaitLiveRevision\", () => awaitLiveRevision(charId, confirmedRevision))"
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::ensureIdleFarmSupplyPolicy::call:configureSavedNativeSupplyPolicy",
           "at": "(account,{editable:true}) @try",
           "targetKind": "configureSavedNativeSupplyPolicy",
+          "scope": "ensureIdleFarmSupplyPolicy",
+          "branch": "try",
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::ensureIdleFarmSupplyPolicy::call:configureSavedNativeSupplyPolicy\", \"(account,{editable:true}) @try\", \"configureSavedNativeSupplyPolicy\", () => configureSavedNativeSupplyPolicy(account, { editable: true }))"
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::handleAdminRescueRequest::pass:createAdminRescueRoute#0",
           "at": "",
           "targetKind": "createAdminRescueRoute",
+          "scope": "handleAdminRescueRequest",
+          "branch": "",
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::handleAdminRescueRequest::pass:createAdminRescueRoute#0\", \"\", \"createAdminRescueRoute\", () => createAdminRescueRoute({\n  wake: notifyPersistentAgentCommand,\n  resolveContext: adminRecoveryTransportContext, originAllowed: mutationOriginAllowed,\n  requestBody, json, sql, escapeSql, instancesRoot,\n  outputRoot: join(root, '.local', 'ro-stack', 'admin-rescue'),\n  issueGrant: grantNativeQuarantineRecovery, locks: adminAgentOperationLocks,\n  maxLiveAgeMs: LIVE_STATUS_MAX_AGE_MS,\n  readIdentity: readAdminCharacterIdentity, readState: readAgentStateRow,\n  readLive: readPersistentAgentLiveStatusView, readKafra: readKafraSnapshot,\n  readConfig: (account) => loadCanonicalConfig({ instancesRoot,\n    accountId: account.accountId, characterId: account.characterId, persistMigration: false }),\n  saveConfig: (account, body) => saveCanonicalConfig({ instancesRoot,\n    accountId: account.accountId, characterId: account.characterId, ...body }),\n  queueCommand: queueOwnershipCommand, readCommand: readOwnershipCommand,\n  selectMap: queueManualRainbowIntent, supplyEnabled: () => nativeSupplyPolicyCommandEnabled,\n  farm: { operations: farmOperations,\n    waitCommand: waitForResetCommand,\n    writeMarker: (account, value) => writeJsonAtomic(persistedRelocationPath(account.accountId), value) },\n}))"
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::handleCrSupplyConfigTest::pass:createCrSupplyConfigTestRoute#0",
           "at": "",
           "targetKind": "createCrSupplyConfigTestRoute",
+          "scope": "handleCrSupplyConfigTest",
+          "branch": "",
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::handleCrSupplyConfigTest::pass:createCrSupplyConfigTestRoute#0\", \"\", \"createCrSupplyConfigTestRoute\", () => createCrSupplyConfigTestRoute({ instancesRoot,\n  readIdentity: readAdminCharacterIdentity, readConfig: readPlayerConfig, saveConfig: savePlayerConfig,\n  readNative: async account => ({ controller: await readCharacterControllerStatus(account, account.characterId),\n    ownership: await getOwnershipStatus(account, account.characterId) }),\n  readCommand: (account, id) => readOwnershipCommand(account, account.characterId, id), locks: adminAgentOperationLocks,\n  resolveAdminContext: adminTestFixtureTransportContext, requestBody, json }))"
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::handleDashboardRequest::call:handleAdminRescueRequest",
           "at": "(url,request,response) @try",
           "targetKind": "handleAdminRescueRequest",
+          "scope": "handleDashboardRequest",
+          "branch": "try",
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::handleDashboardRequest::call:handleAdminRescueRequest\", \"(url,request,response) @try\", \"handleAdminRescueRequest\", () => handleAdminRescueRequest(url, request, response))"
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::handleDashboardRequest::call:handleCrSupplyConfigTest",
           "at": "(url,request,response) @try",
           "targetKind": "handleCrSupplyConfigTest",
+          "scope": "handleDashboardRequest",
+          "branch": "try",
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::handleDashboardRequest::call:handleCrSupplyConfigTest\", \"(url,request,response) @try\", \"handleCrSupplyConfigTest\", () => handleCrSupplyConfigTest(url, request, response))"
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::handleDashboardRequest::call:runAdminAgentAction",
           "at": "(agentCharId,agentAction) @try>if(adminCharacterAgentMatch)>try",
           "targetKind": "runAdminAgentAction",
+          "scope": "handleDashboardRequest",
+          "branch": "try>if(adminCharacterAgentMatch)>try",
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::handleDashboardRequest::call:runAdminAgentAction\", \"(agentCharId,agentAction) @try>if(adminCharacterAgentMatch)>try\", \"runAdminAgentAction\", () => runAdminAgentAction(agentCharId, agentAction))"
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::handleDashboardRequest>dispatch>route[/api/automation]::call:queueCanaryAutomation",
           "at": "(account,controllerStatus,body) @if(url.pathname==='/api/aut)>if(controllerStatus.availab)",
           "targetKind": "queueCanaryAutomation",
+          "scope": "handleDashboardRequest>dispatch>route[/api/automation]",
+          "branch": "if(url.pathname==='/api/aut)>if(controllerStatus.availab)",
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::handleDashboardRequest>dispatch>route[/api/automation]::call:queueCanaryAutomation\", \"(account,controllerStatus,body) @if(url.pathname==='/api/aut)>if(controllerStatus.availab)\", \"queueCanaryAutomation\", () => queueCanaryAutomation(account, controllerStatus, body))"
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::handleDashboardRequest>dispatch>route[/api/character-reset]::call:queueCharacterReset",
           "at": "(account,type,commandId) @if(url.pathname==='/api/cha)",
           "targetKind": "queueCharacterReset",
+          "scope": "handleDashboardRequest>dispatch>route[/api/character-reset]",
+          "branch": "if(url.pathname==='/api/cha)",
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::handleDashboardRequest>dispatch>route[/api/character-reset]::call:queueCharacterReset\", \"(account,type,commandId) @if(url.pathname==='/api/cha)\", \"queueCharacterReset\", () => queueCharacterReset(account, type, commandId))"
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::handleDashboardRequest>dispatch>route[/api/characters/release]::call:releaseCharacter",
           "at": "(account,body.password) @if(url.pathname==='/api/cha)",
           "targetKind": "releaseCharacter",
+          "scope": "handleDashboardRequest>dispatch>route[/api/characters/release]",
+          "branch": "if(url.pathname==='/api/cha)",
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::handleDashboardRequest>dispatch>route[/api/characters/release]::call:releaseCharacter\", \"(account,body.password) @if(url.pathname==='/api/cha)\", \"releaseCharacter\", () => releaseCharacter(account, body.password))"
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::handleDashboardRequest>dispatch>route[/api/config]::call:savePlayerConfig",
           "at": "(account,awaitrequestBody(request,262144)) @if(url.pathname==='/api/con)>try",
           "targetKind": "savePlayerConfig",
+          "scope": "handleDashboardRequest>dispatch>route[/api/config]",
+          "branch": "if(url.pathname==='/api/con)>try",
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::handleDashboardRequest>dispatch>route[/api/config]::call:savePlayerConfig\", \"(account,awaitrequestBody(request,262144)) @if(url.pathname==='/api/con)>try\", \"savePlayerConfig\", async () => savePlayerConfig(account, await requestBody(request, 262144)))"
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::handleDashboardRequest>dispatch>route[/api/item-action]::call:queueItemAction",
           "at": "(account,body) @if(url.pathname==='/api/ite)",
           "targetKind": "queueItemAction",
+          "scope": "handleDashboardRequest>dispatch>route[/api/item-action]",
+          "branch": "if(url.pathname==='/api/ite)",
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::handleDashboardRequest>dispatch>route[/api/item-action]::call:queueItemAction\", \"(account,body) @if(url.pathname==='/api/ite)\", \"queueItemAction\", () => queueItemAction(account, body))"
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueCanaryAutomation::call:queueCanaryAutomation",
           "at": "(account,controller,body) @if(!farmOperations.owns(cha)",
           "targetKind": "queueCanaryAutomation",
+          "scope": "queueCanaryAutomation",
+          "branch": "if(!farmOperations.owns(cha)",
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::queueCanaryAutomation::call:queueCanaryAutomation\", \"(account,controller,body) @if(!farmOperations.owns(cha)\", \"queueCanaryAutomation\", () => queueCanaryAutomation(account, controller, body))"
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueCanaryAutomation::call:queueCanaryAutomation",
           "at": "(account,current,body) @if(!farmOperations.owns(cha)>if(body.action==='stop')",
           "targetKind": "queueCanaryAutomation",
+          "scope": "queueCanaryAutomation",
+          "branch": "if(!farmOperations.owns(cha)>if(body.action==='stop')",
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::queueCanaryAutomation::call:queueCanaryAutomation\", \"(account,current,body) @if(!farmOperations.owns(cha)>if(body.action==='stop')\", \"queueCanaryAutomation\", () => queueCanaryAutomation(account, current, body))"
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueCanaryAutomation::call:queuePlayerWorldMapTeleport",
           "at": "(account,controller,targetMap,'farm',{requestId}) @if(action===W1_ACTION.START)>if(currentMap!==targetMap)",
           "targetKind": "queuePlayerWorldMapTeleport",
+          "scope": "queueCanaryAutomation",
+          "branch": "if(action===W1_ACTION.START)>if(currentMap!==targetMap)",
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::queueCanaryAutomation::call:queuePlayerWorldMapTeleport\", \"(account,controller,targetMap,'farm',{requestId}) @if(action===W1_ACTION.START)>if(currentMap!==targetMap)\", \"queuePlayerWorldMapTeleport\", () => queuePlayerWorldMapTeleport(account, controller, targetMap, 'farm', { requestId }))"
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueCanaryAutomation::call:waitForResetCommand",
           "at": "(account,charId,activationId) @if(!farmOperations.owns(cha)>if(body.action==='stop')>if(activationId&&!farmOpera)",
           "targetKind": "waitForResetCommand",
+          "scope": "queueCanaryAutomation",
+          "branch": "if(!farmOperations.owns(cha)>if(body.action==='stop')>if(activationId&&!farmOpera)",
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::queueCanaryAutomation::call:waitForResetCommand\", \"(account,charId,activationId) @if(!farmOperations.owns(cha)>if(body.action==='stop')>if(activationId&&!farmOpera)\", \"waitForResetCommand\", () => waitForResetCommand(account, charId, activationId))"
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueCharacterReset::call:waitForResetCommand",
           "at": "(account,charId,command.commandId)",
           "targetKind": "waitForResetCommand",
+          "scope": "queueCharacterReset",
+          "branch": "",
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::queueCharacterReset::call:waitForResetCommand\", \"(account,charId,command.commandId)\", \"waitForResetCommand\", () => waitForResetCommand(account, charId, command.commandId))"
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueCharacterReset::call:waitForResetCommand",
           "at": "(account,charId,commandId) @if(prior)",
           "targetKind": "waitForResetCommand",
+          "scope": "queueCharacterReset",
+          "branch": "if(prior)",
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::queueCharacterReset::call:waitForResetCommand\", \"(account,charId,commandId) @if(prior)\", \"waitForResetCommand\", () => waitForResetCommand(account, charId, commandId))"
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueCharacterReset::call:waitForResetCommand",
           "at": "(account,charId,stop.commandId) @if(state.agentMode!=='PERSI)",
           "targetKind": "waitForResetCommand",
+          "scope": "queueCharacterReset",
+          "branch": "if(state.agentMode!=='PERSI)",
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::queueCharacterReset::call:waitForResetCommand\", \"(account,charId,stop.commandId) @if(state.agentMode!=='PERSI)\", \"waitForResetCommand\", () => waitForResetCommand(account, charId, stop.commandId))"
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueItemAction::call:queueCanaryAutomation",
           "at": "(account,controller,{action:'stop'}) @if(serverAgent&&action==='u)>if(Number(item.itemId)===60)>if(controller.agentMode!==')",
           "targetKind": "queueCanaryAutomation",
+          "scope": "queueItemAction",
+          "branch": "if(serverAgent&&action==='u)>if(Number(item.itemId)===60)>if(controller.agentMode!==')",
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::queueItemAction::call:queueCanaryAutomation\", \"(account,controller,{action:'stop'}) @if(serverAgent&&action==='u)>if(Number(item.itemId)===60)>if(controller.agentMode!==')\", \"queueCanaryAutomation\", () => queueCanaryAutomation(account, controller, { action: 'stop' }))"
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueItemAction::call:queueItemAction",
           "at": "(account,input) @if(serverAgent&&action==='u)>if(Number(item.itemId)===60)",
           "targetKind": "queueItemAction",
+          "scope": "queueItemAction",
+          "branch": "if(serverAgent&&action==='u)>if(Number(item.itemId)===60)",
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::queueItemAction::call:queueItemAction\", \"(account,input) @if(serverAgent&&action==='u)>if(Number(item.itemId)===60)\", \"queueItemAction\", () => queueItemAction(account, input))"
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueItemAction::call:waitForResetCommand",
           "at": "(account,charId,result.command.commandId) @if(serverAgent&&action==='u)>if(Number(item.itemId)===60)>if(controller.agentMode!==')>if(result.command)",
           "targetKind": "waitForResetCommand",
+          "scope": "queueItemAction",
+          "branch": "if(serverAgent&&action==='u)>if(Number(item.itemId)===60)>if(controller.agentMode!==')>if(result.command)",
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::queueItemAction::call:waitForResetCommand\", \"(account,charId,result.command.commandId) @if(serverAgent&&action==='u)>if(Number(item.itemId)===60)>if(controller.agentMode!==')>if(result.command)\", \"waitForResetCommand\", () => waitForResetCommand(account, charId, result.command.commandId))"
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueManualRainbowIntent::call:queueManualRainbowIntentOnce",
           "at": "(account,mapId,kind,null,expectedRevision,preservePendingTele) @if(!requestId)",
           "targetKind": "queueManualRainbowIntentOnce",
+          "scope": "queueManualRainbowIntent",
+          "branch": "if(!requestId)",
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::queueManualRainbowIntent::call:queueManualRainbowIntentOnce\", \"(account,mapId,kind,null,expectedRevision,preservePendingTele) @if(!requestId)\", \"queueManualRainbowIntentOnce\", () => queueManualRainbowIntentOnce(account, mapId, kind, null, expectedRevision, preservePendingTeleport))"
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueManualRainbowIntent::call:queueManualRainbowIntentOnce",
           "at": "(account,mapId,kind,requestId,expectedRevision,preservePendin)",
           "targetKind": "queueManualRainbowIntentOnce",
+          "scope": "queueManualRainbowIntent",
+          "branch": "",
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::queueManualRainbowIntent::call:queueManualRainbowIntentOnce\", \"(account,mapId,kind,requestId,expectedRevision,preservePendin)\", \"queueManualRainbowIntentOnce\", () => queueManualRainbowIntentOnce(account, mapId, kind, requestId, expectedRevision, preservePendingTeleport))"
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueManualRainbowIntentOnce::call:queueManualRainbowIntentPrepared",
           "at": "(account,mapId,kind,requestId,expectedRevision,refusePending,) @try",
           "targetKind": "queueManualRainbowIntentPrepared",
+          "scope": "queueManualRainbowIntentOnce",
+          "branch": "try",
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::queueManualRainbowIntentOnce::call:queueManualRainbowIntentPrepared\", \"(account,mapId,kind,requestId,expectedRevision,refusePending,) @try\", \"queueManualRainbowIntentPrepared\", () => queueManualRainbowIntentPrepared(account, mapId, kind, requestId, expectedRevision, refusePending, preservePendingTeleport))"
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared::call:awaitLiveRevision",
           "at": "(charId,confirmedRevision) @loop>if(confirmedRevision!==null)",
           "targetKind": "awaitLiveRevision",
+          "scope": "queueManualRainbowIntentPrepared",
+          "branch": "loop>if(confirmedRevision!==null)",
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared::call:awaitLiveRevision\", \"(charId,confirmedRevision) @loop>if(confirmedRevision!==null)\", \"awaitLiveRevision\", () => awaitLiveRevision(charId, confirmedRevision))"
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared::call:awaitLiveRevision",
           "at": "(charId,current.revision) @loop>if(confirmedRevision!==null)",
           "targetKind": "awaitLiveRevision",
+          "scope": "queueManualRainbowIntentPrepared",
+          "branch": "loop>if(confirmedRevision!==null)",
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared::call:awaitLiveRevision\", \"(charId,current.revision) @loop>if(confirmedRevision!==null)\", \"awaitLiveRevision\", () => awaitLiveRevision(charId, current.revision))"
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared::call:queuePlayerWorldMapTeleport",
           "at": "(account,fresh,mapId,kind,{requestId}) @try",
           "targetKind": "queuePlayerWorldMapTeleport",
+          "scope": "queueManualRainbowIntentPrepared",
+          "branch": "try",
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared::call:queuePlayerWorldMapTeleport\", \"(account,fresh,mapId,kind,{requestId}) @try\", \"queuePlayerWorldMapTeleport\", () => queuePlayerWorldMapTeleport(account, fresh, mapId, kind, { requestId }))"
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared::call:settleStop",
           "at": "(command.commandId) @loop>if(liveUsable&&(!liveSame||)>if(!stopped)",
           "targetKind": "settleStop",
+          "scope": "queueManualRainbowIntentPrepared",
+          "branch": "loop>if(liveUsable&&(!liveSame||)>if(!stopped)",
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared::call:settleStop\", \"(command.commandId) @loop>if(liveUsable&&(!liveSame||)>if(!stopped)\", \"settleStop\", () => settleStop(command.commandId))"
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared::call:settleStop",
           "at": "(priorStop.commandId) @if(priorStop)",
           "targetKind": "settleStop",
+          "scope": "queueManualRainbowIntentPrepared",
+          "branch": "if(priorStop)",
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared::call:settleStop\", \"(priorStop.commandId) @if(priorStop)\", \"settleStop\", () => settleStop(priorStop.commandId))"
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared::call:waitForResetCommand",
           "at": "(account,charId,activationId) @if(activationId)",
           "targetKind": "waitForResetCommand",
+          "scope": "queueManualRainbowIntentPrepared",
+          "branch": "if(activationId)",
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared::call:waitForResetCommand\", \"(account,charId,activationId) @if(activationId)\", \"waitForResetCommand\", () => waitForResetCommand(account, charId, activationId))"
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared>settleStop::call:waitForResetCommand",
           "at": "(account,charId,commandId)",
           "targetKind": "waitForResetCommand",
+          "scope": "queueManualRainbowIntentPrepared>settleStop",
+          "branch": "",
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared>settleStop::call:waitForResetCommand\", \"(account,charId,commandId)\", \"waitForResetCommand\", () => waitForResetCommand(account, charId, commandId))"
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queuePlayerWorldMapTeleport::call:ensureIdleFarmSupplyPolicy",
           "at": "(account,controller) @try>if(nativeSupplyPolicyComman)",
           "targetKind": "ensureIdleFarmSupplyPolicy",
+          "scope": "queuePlayerWorldMapTeleport",
+          "branch": "try>if(nativeSupplyPolicyComman)",
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::queuePlayerWorldMapTeleport::call:ensureIdleFarmSupplyPolicy\", \"(account,controller) @try>if(nativeSupplyPolicyComman)\", \"ensureIdleFarmSupplyPolicy\", () => ensureIdleFarmSupplyPolicy(account, controller))"
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queuePlayerWorldMapTeleport::call:queuePlayerWorldMapTeleport",
           "at": "(account,controller,requestedMapId,kind,{recovering,requestId) @if(!farmOperations.owns(cha)",
           "targetKind": "queuePlayerWorldMapTeleport",
+          "scope": "queuePlayerWorldMapTeleport",
+          "branch": "if(!farmOperations.owns(cha)",
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::queuePlayerWorldMapTeleport::call:queuePlayerWorldMapTeleport\", \"(account,controller,requestedMapId,kind,{recovering,requestId) @if(!farmOperations.owns(cha)\", \"queuePlayerWorldMapTeleport\", () => queuePlayerWorldMapTeleport(account, controller, requestedMapId, kind, { recovering, requestId }))"
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::releaseCharacter::call:stopCharacterActivityForRelease",
           "at": "(account,charId) @try",
           "targetKind": "stopCharacterActivityForRelease",
+          "scope": "releaseCharacter",
+          "branch": "try",
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::releaseCharacter::call:stopCharacterActivityForRelease\", \"(account,charId) @try\", \"stopCharacterActivityForRelease\", () => stopCharacterActivityForRelease(account, charId))"
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::runAdminAgentAction::call:runAdminAgentFarm",
           "at": "(charId) @:(action==='autonomy')",
           "targetKind": "runAdminAgentFarm",
+          "scope": "runAdminAgentAction",
+          "branch": ":(action==='autonomy')",
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::runAdminAgentAction::call:runAdminAgentFarm\", \"(charId) @:(action==='autonomy')\", \"runAdminAgentFarm\", () => runAdminAgentFarm(charId))"
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::runAdminAgentFarm::call:queueCanaryAutomation",
           "at": "(activation.account,controller,{action:'start',})",
           "targetKind": "queueCanaryAutomation",
+          "scope": "runAdminAgentFarm",
+          "branch": "",
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::runAdminAgentFarm::call:queueCanaryAutomation\", \"(activation.account,controller,{action:'start',})\", \"queueCanaryAutomation\", () => queueCanaryAutomation(activation.account, controller, {\n    action: 'start',\n  }))"
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::savePlayerConfig::call:configureSavedNativeSupplyPolicy",
           "at": "(account,awaitnativeSupplyConfigExecution(account,result.conf)",
           "targetKind": "configureSavedNativeSupplyPolicy",
+          "scope": "savePlayerConfig",
+          "branch": "",
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::savePlayerConfig::call:configureSavedNativeSupplyPolicy\", \"(account,awaitnativeSupplyConfigExecution(account,result.conf)\", \"configureSavedNativeSupplyPolicy\", async () => configureSavedNativeSupplyPolicy(account,\n    await nativeSupplyConfigExecution(account, result.config)))"
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::stopCharacterActivityForRelease::call:waitForResetCommand",
           "at": "(account,charId,stop.commandId)",
           "targetKind": "waitForResetCommand",
+          "scope": "stopCharacterActivityForRelease",
+          "branch": "",
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::stopCharacterActivityForRelease::call:waitForResetCommand\", \"(account,charId,stop.commandId)\", \"waitForResetCommand\", () => waitForResetCommand(account, charId, stop.commandId))"
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::waitForResetCommand::call:waitForCommandResult",
           "at": "({getOwnershipCommand:readOwnershipCommand,sleep,resultWake:p)",
           "targetKind": "waitForCommandResult",
+          "scope": "waitForResetCommand",
+          "branch": "",
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::waitForResetCommand::call:waitForCommandResult\", \"({getOwnershipCommand:readOwnershipCommand,sleep,resultWake:p)\", \"waitForCommandResult\", () => waitForCommandResult({ getOwnershipCommand: readOwnershipCommand, sleep, resultWake: persistentAgentResultWake }, account, charId, commandId, pollInterval))"
+        }
+      ],
+      "scopes": [
+        {
+          "scope": "awaitLiveRevision",
+          "edges": [
+            {
+              "site": "ops/ro-stack/dashboard.mjs::awaitLiveRevision::call:awaitLiveRevisionOnRelay",
+              "at": "(stateSseBroker.relay,charId,revision,timeoutMs,{onAbort:wake)"
+            }
+          ]
+        },
+        {
+          "scope": "commandResultPush>listen",
+          "edges": [
+            {
+              "site": "ops/ro-stack/dashboard.mjs::commandResultPush::call:persistentAgentResultWake.listen",
+              "at": ""
+            }
+          ]
+        },
+        {
+          "scope": "configureSavedNativeSupplyPolicy",
+          "edges": [
+            {
+              "site": "ops/ro-stack/dashboard.mjs::configureSavedNativeSupplyPolicy::call:waitForResetCommand",
+              "at": "(account,charId,command.commandId) @try"
+            }
+          ]
+        },
+        {
+          "scope": "ensureIdleFarmSupplyPolicy",
+          "edges": [
+            {
+              "site": "ops/ro-stack/dashboard.mjs::ensureIdleFarmSupplyPolicy::call:configureSavedNativeSupplyPolicy",
+              "at": "(account,{editable:true}) @try"
+            },
+            {
+              "site": "ops/ro-stack/dashboard.mjs::ensureIdleFarmSupplyPolicy::call:awaitLiveRevision",
+              "at": "(charId,confirmedRevision) @try"
+            }
+          ]
+        },
+        {
+          "scope": "handleAdminRescueRequest",
+          "edges": [
+            {
+              "site": "ops/ro-stack/dashboard.mjs::handleAdminRescueRequest::pass:createAdminRescueRoute#0",
+              "at": ""
+            }
+          ]
+        },
+        {
+          "scope": "handleCrSupplyConfigTest",
+          "edges": [
+            {
+              "site": "ops/ro-stack/dashboard.mjs::handleCrSupplyConfigTest::pass:createCrSupplyConfigTestRoute#0",
+              "at": ""
+            }
+          ]
+        },
+        {
+          "scope": "handleDashboardRequest",
+          "edges": [
+            {
+              "site": "ops/ro-stack/dashboard.mjs::handleDashboardRequest::call:handleCrSupplyConfigTest",
+              "at": "(url,request,response) @try"
+            },
+            {
+              "site": "ops/ro-stack/dashboard.mjs::handleDashboardRequest::call:handleAdminRescueRequest",
+              "at": "(url,request,response) @try"
+            },
+            {
+              "site": "ops/ro-stack/dashboard.mjs::handleDashboardRequest::call:runAdminAgentAction",
+              "at": "(agentCharId,agentAction) @try>if(adminCharacterAgentMatch)>try"
+            }
+          ]
+        },
+        {
+          "scope": "handleDashboardRequest>dispatch>route[/api/automation]",
+          "edges": [
+            {
+              "site": "ops/ro-stack/dashboard.mjs::handleDashboardRequest>dispatch>route[/api/automation]::call:queueCanaryAutomation",
+              "at": "(account,controllerStatus,body) @if(url.pathname==='/api/aut)>if(controllerStatus.availab)"
+            }
+          ]
+        },
+        {
+          "scope": "handleDashboardRequest>dispatch>route[/api/character-reset]",
+          "edges": [
+            {
+              "site": "ops/ro-stack/dashboard.mjs::handleDashboardRequest>dispatch>route[/api/character-reset]::call:queueCharacterReset",
+              "at": "(account,type,commandId) @if(url.pathname==='/api/cha)"
+            }
+          ]
+        },
+        {
+          "scope": "handleDashboardRequest>dispatch>route[/api/characters/release]",
+          "edges": [
+            {
+              "site": "ops/ro-stack/dashboard.mjs::handleDashboardRequest>dispatch>route[/api/characters/release]::call:releaseCharacter",
+              "at": "(account,body.password) @if(url.pathname==='/api/cha)"
+            }
+          ]
+        },
+        {
+          "scope": "handleDashboardRequest>dispatch>route[/api/config]",
+          "edges": [
+            {
+              "site": "ops/ro-stack/dashboard.mjs::handleDashboardRequest>dispatch>route[/api/config]::call:savePlayerConfig",
+              "at": "(account,awaitrequestBody(request,262144)) @if(url.pathname==='/api/con)>try"
+            }
+          ]
+        },
+        {
+          "scope": "handleDashboardRequest>dispatch>route[/api/item-action]",
+          "edges": [
+            {
+              "site": "ops/ro-stack/dashboard.mjs::handleDashboardRequest>dispatch>route[/api/item-action]::call:queueItemAction",
+              "at": "(account,body) @if(url.pathname==='/api/ite)"
+            }
+          ]
+        },
+        {
+          "scope": "queueCanaryAutomation",
+          "edges": [
+            {
+              "site": "ops/ro-stack/dashboard.mjs::queueCanaryAutomation::call:waitForResetCommand",
+              "at": "(account,charId,activationId) @if(!farmOperations.owns(cha)>if(body.action==='stop')>if(activationId&&!farmOpera)"
+            },
+            {
+              "site": "ops/ro-stack/dashboard.mjs::queueCanaryAutomation::call:queueCanaryAutomation",
+              "at": "(account,current,body) @if(!farmOperations.owns(cha)>if(body.action==='stop')"
+            },
+            {
+              "site": "ops/ro-stack/dashboard.mjs::queueCanaryAutomation::call:queueCanaryAutomation",
+              "at": "(account,controller,body) @if(!farmOperations.owns(cha)"
+            },
+            {
+              "site": "ops/ro-stack/dashboard.mjs::queueCanaryAutomation::call:queuePlayerWorldMapTeleport",
+              "at": "(account,controller,targetMap,'farm',{requestId}) @if(action===W1_ACTION.START)>if(currentMap!==targetMap)"
+            }
+          ]
+        },
+        {
+          "scope": "queueCharacterReset",
+          "edges": [
+            {
+              "site": "ops/ro-stack/dashboard.mjs::queueCharacterReset::call:waitForResetCommand",
+              "at": "(account,charId,commandId) @if(prior)"
+            },
+            {
+              "site": "ops/ro-stack/dashboard.mjs::queueCharacterReset::call:waitForResetCommand",
+              "at": "(account,charId,stop.commandId) @if(state.agentMode!=='PERSI)"
+            },
+            {
+              "site": "ops/ro-stack/dashboard.mjs::queueCharacterReset::call:waitForResetCommand",
+              "at": "(account,charId,command.commandId)"
+            }
+          ]
+        },
+        {
+          "scope": "queueItemAction",
+          "edges": [
+            {
+              "site": "ops/ro-stack/dashboard.mjs::queueItemAction::call:queueCanaryAutomation",
+              "at": "(account,controller,{action:'stop'}) @if(serverAgent&&action==='u)>if(Number(item.itemId)===60)>if(controller.agentMode!==')"
+            },
+            {
+              "site": "ops/ro-stack/dashboard.mjs::queueItemAction::call:waitForResetCommand",
+              "at": "(account,charId,result.command.commandId) @if(serverAgent&&action==='u)>if(Number(item.itemId)===60)>if(controller.agentMode!==')>if(result.command)"
+            },
+            {
+              "site": "ops/ro-stack/dashboard.mjs::queueItemAction::call:queueItemAction",
+              "at": "(account,input) @if(serverAgent&&action==='u)>if(Number(item.itemId)===60)"
+            }
+          ]
+        },
+        {
+          "scope": "queueManualRainbowIntent",
+          "edges": [
+            {
+              "site": "ops/ro-stack/dashboard.mjs::queueManualRainbowIntent::call:queueManualRainbowIntentOnce",
+              "at": "(account,mapId,kind,null,expectedRevision,preservePendingTele) @if(!requestId)"
+            },
+            {
+              "site": "ops/ro-stack/dashboard.mjs::queueManualRainbowIntent::call:queueManualRainbowIntentOnce",
+              "at": "(account,mapId,kind,requestId,expectedRevision,preservePendin)"
+            }
+          ]
+        },
+        {
+          "scope": "queueManualRainbowIntentOnce",
+          "edges": [
+            {
+              "site": "ops/ro-stack/dashboard.mjs::queueManualRainbowIntentOnce::call:queueManualRainbowIntentPrepared",
+              "at": "(account,mapId,kind,requestId,expectedRevision,refusePending,) @try"
+            }
+          ]
+        },
+        {
+          "scope": "queueManualRainbowIntentPrepared",
+          "edges": [
+            {
+              "site": "ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared::call:waitForResetCommand",
+              "at": "(account,charId,activationId) @if(activationId)"
+            },
+            {
+              "site": "ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared::call:settleStop",
+              "at": "(priorStop.commandId) @if(priorStop)"
+            },
+            {
+              "site": "ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared::call:awaitLiveRevision",
+              "at": "(charId,confirmedRevision) @loop>if(confirmedRevision!==null)"
+            },
+            {
+              "site": "ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared::call:awaitLiveRevision",
+              "at": "(charId,current.revision) @loop>if(confirmedRevision!==null)"
+            },
+            {
+              "site": "ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared::call:settleStop",
+              "at": "(command.commandId) @loop>if(liveUsable&&(!liveSame||)>if(!stopped)"
+            },
+            {
+              "site": "ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared::call:queuePlayerWorldMapTeleport",
+              "at": "(account,fresh,mapId,kind,{requestId}) @try"
+            }
+          ]
+        },
+        {
+          "scope": "queueManualRainbowIntentPrepared>settleStop",
+          "edges": [
+            {
+              "site": "ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared>settleStop::call:waitForResetCommand",
+              "at": "(account,charId,commandId)"
+            }
+          ]
+        },
+        {
+          "scope": "queuePlayerWorldMapTeleport",
+          "edges": [
+            {
+              "site": "ops/ro-stack/dashboard.mjs::queuePlayerWorldMapTeleport::call:queuePlayerWorldMapTeleport",
+              "at": "(account,controller,requestedMapId,kind,{recovering,requestId) @if(!farmOperations.owns(cha)"
+            },
+            {
+              "site": "ops/ro-stack/dashboard.mjs::queuePlayerWorldMapTeleport::call:ensureIdleFarmSupplyPolicy",
+              "at": "(account,controller) @try>if(nativeSupplyPolicyComman)"
+            }
+          ]
+        },
+        {
+          "scope": "releaseCharacter",
+          "edges": [
+            {
+              "site": "ops/ro-stack/dashboard.mjs::releaseCharacter::call:stopCharacterActivityForRelease",
+              "at": "(account,charId) @try"
+            }
+          ]
+        },
+        {
+          "scope": "runAdminAgentAction",
+          "edges": [
+            {
+              "site": "ops/ro-stack/dashboard.mjs::runAdminAgentAction::call:runAdminAgentFarm",
+              "at": "(charId) @:(action==='autonomy')"
+            }
+          ]
+        },
+        {
+          "scope": "runAdminAgentFarm",
+          "edges": [
+            {
+              "site": "ops/ro-stack/dashboard.mjs::runAdminAgentFarm::call:queueCanaryAutomation",
+              "at": "(activation.account,controller,{action:'start',})"
+            }
+          ]
+        },
+        {
+          "scope": "savePlayerConfig",
+          "edges": [
+            {
+              "site": "ops/ro-stack/dashboard.mjs::savePlayerConfig::call:configureSavedNativeSupplyPolicy",
+              "at": "(account,awaitnativeSupplyConfigExecution(account,result.conf)"
+            }
+          ]
+        },
+        {
+          "scope": "stopCharacterActivityForRelease",
+          "edges": [
+            {
+              "site": "ops/ro-stack/dashboard.mjs::stopCharacterActivityForRelease::call:waitForResetCommand",
+              "at": "(account,charId,stop.commandId)"
+            }
+          ]
+        },
+        {
+          "scope": "waitForResetCommand",
+          "edges": [
+            {
+              "site": "ops/ro-stack/dashboard.mjs::waitForResetCommand::call:waitForCommandResult",
+              "at": "({getOwnershipCommand:readOwnershipCommand,sleep,resultWake:p)"
+            }
+          ]
         }
       ]
     },
@@ -271,13 +661,37 @@
           "site": "ops/ro-stack/cr-supply-config-test.mjs::createCrSupplyConfigTestRoute::call:transport.request",
           "at": "({method:request.method,body,adminContext})",
           "targetKind": "transport.request",
+          "scope": "createCrSupplyConfigTestRoute",
+          "branch": "",
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/cr-supply-config-test.mjs::createCrSupplyConfigTestRoute::call:transport.request\", \"({method:request.method,body,adminContext})\", \"transport.request\", () => transport.request({ method: request.method, body, adminContext }))"
         },
         {
           "site": "ops/ro-stack/cr-supply-config-test.mjs::createCrSupplyConfigTestTransport>request::call:saveConfig",
           "at": "(account,{config:next,expectedRevision:body.expectedRevision}) @try>try",
           "targetKind": "savePlayerConfig",
+          "scope": "createCrSupplyConfigTestTransport>request",
+          "branch": "try>try",
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/cr-supply-config-test.mjs::createCrSupplyConfigTestTransport>request::call:saveConfig\", \"(account,{config:next,expectedRevision:body.expectedRevision}) @try>try\", \"savePlayerConfig\", () => saveConfig(account, { config: next, expectedRevision: body.expectedRevision }))"
+        }
+      ],
+      "scopes": [
+        {
+          "scope": "createCrSupplyConfigTestRoute",
+          "edges": [
+            {
+              "site": "ops/ro-stack/cr-supply-config-test.mjs::createCrSupplyConfigTestRoute::call:transport.request",
+              "at": "({method:request.method,body,adminContext})"
+            }
+          ]
+        },
+        {
+          "scope": "createCrSupplyConfigTestTransport>request",
+          "edges": [
+            {
+              "site": "ops/ro-stack/cr-supply-config-test.mjs::createCrSupplyConfigTestTransport>request::call:saveConfig",
+              "at": "(account,{config:next,expectedRevision:body.expectedRevision}) @try>try"
+            }
+          ]
         }
       ]
     },
@@ -288,19 +702,49 @@
           "site": "ops/ro-stack/dashboard/admin-rescue.mjs::createAdminRescueRoute::call:transport.submit",
           "at": "({...context,action,body}) @try>:(action==='quarantine-rec)>:(action==='rescue-state')>:(action==='rescue-command)",
           "targetKind": "transport.submit",
+          "scope": "createAdminRescueRoute",
+          "branch": "try>:(action==='quarantine-rec)>:(action==='rescue-state')>:(action==='rescue-command)",
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard/admin-rescue.mjs::createAdminRescueRoute::call:transport.submit\", \"({...context,action,body}) @try>:(action==='quarantine-rec)>:(action==='rescue-state')>:(action==='rescue-command)\", \"transport.submit\", () => transport.submit({ ...context, action, body }))"
         },
         {
           "site": "ops/ro-stack/dashboard/admin-rescue.mjs::createAdminRescueTransport>submit::call:farm.waitCommand",
           "at": "(account,charId,activationId) @try>if(input.action==='stop')>if(activationId)",
           "targetKind": "waitForResetCommand",
+          "scope": "createAdminRescueTransport>submit",
+          "branch": "try>if(input.action==='stop')>if(activationId)",
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard/admin-rescue.mjs::createAdminRescueTransport>submit::call:farm.waitCommand\", \"(account,charId,activationId) @try>if(input.action==='stop')>if(activationId)\", \"waitForResetCommand\", () => farm.waitCommand(account, charId, activationId))"
         },
         {
           "site": "ops/ro-stack/dashboard/admin-rescue.mjs::createAdminRescueTransport>submit::call:selectMap",
           "at": "(account,body.mapId,'farm',{expectedRevision:body.expectedRev) @try>else(input.action==='stop')>if(input.action==='grind-ta)",
           "targetKind": "queueManualRainbowIntent",
+          "scope": "createAdminRescueTransport>submit",
+          "branch": "try>else(input.action==='stop')>if(input.action==='grind-ta)",
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard/admin-rescue.mjs::createAdminRescueTransport>submit::call:selectMap\", \"(account,body.mapId,'farm',{expectedRevision:body.expectedRev) @try>else(input.action==='stop')>if(input.action==='grind-ta)\", \"queueManualRainbowIntent\", () => selectMap(account, body.mapId, 'farm', { expectedRevision: body.expectedRevision }))"
+        }
+      ],
+      "scopes": [
+        {
+          "scope": "createAdminRescueRoute",
+          "edges": [
+            {
+              "site": "ops/ro-stack/dashboard/admin-rescue.mjs::createAdminRescueRoute::call:transport.submit",
+              "at": "({...context,action,body}) @try>:(action==='quarantine-rec)>:(action==='rescue-state')>:(action==='rescue-command)"
+            }
+          ]
+        },
+        {
+          "scope": "createAdminRescueTransport>submit",
+          "edges": [
+            {
+              "site": "ops/ro-stack/dashboard/admin-rescue.mjs::createAdminRescueTransport>submit::call:farm.waitCommand",
+              "at": "(account,charId,activationId) @try>if(input.action==='stop')>if(activationId)"
+            },
+            {
+              "site": "ops/ro-stack/dashboard/admin-rescue.mjs::createAdminRescueTransport>submit::call:selectMap",
+              "at": "(account,body.mapId,'farm',{expectedRevision:body.expectedRev) @try>else(input.action==='stop')>if(input.action==='grind-ta)"
+            }
+          ]
         }
       ]
     },
@@ -311,7 +755,20 @@
           "site": "runtime-internal:waitForCommandResult->commandResultWake.wait",
           "at": "",
           "targetKind": "commandResultWake.wait",
+          "scope": "waitForCommandResult",
+          "branch": "try>loop",
           "source": "withLegacyHandlerNativeWaitPermit(\"runtime-internal:waitForCommandResult->commandResultWake.wait\", \"\", \"commandResultWake.wait\", () => subscription.wait(remaining))"
+        }
+      ],
+      "scopes": [
+        {
+          "scope": "waitForCommandResult",
+          "edges": [
+            {
+              "site": "runtime-internal:waitForCommandResult->commandResultWake.wait",
+              "at": ""
+            }
+          ]
         }
       ]
     },
@@ -322,7 +779,20 @@
           "site": "runtime-internal:awaitLiveRevision->PaNotifyRelay.onEvent",
           "at": "",
           "targetKind": "PaNotifyRelay.onEvent",
+          "scope": "awaitLiveRevision",
+          "branch": "",
           "source": "withLegacyHandlerNativeWaitPermit(\"runtime-internal:awaitLiveRevision->PaNotifyRelay.onEvent\", \"\", \"PaNotifyRelay.onEvent\", () => relay.onEvent((event) => {\n      if (Number(event?.cid) !== id) return;\n      if (event.type === 'gone' || event.type === 'released') finish(false);\n      else if (reached()) finish(true);\n    }))"
+        }
+      ],
+      "scopes": [
+        {
+          "scope": "awaitLiveRevision",
+          "edges": [
+            {
+              "site": "runtime-internal:awaitLiveRevision->PaNotifyRelay.onEvent",
+              "at": ""
+            }
+          ]
         }
       ]
     }
