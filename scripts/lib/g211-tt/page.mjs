@@ -42,6 +42,7 @@ export function createRealPage({ mutateDelta = s => s, mutateApply = s => s, tex
     fetch: (url, init = {}) => { fetchLog.push({ url: String(url), method: String(init.method ?? 'GET').toUpperCase() }); return Promise.resolve({ ok: true, json: async () => ({}) }); },
   });
   vm.runInContext(mutateDelta(readRepo(STATE_DELTA_FILE)), ctx);
+  vm.runInContext(readRepo('ops/ro-stack/dashboard/state-delta-view.js'), ctx);
   vm.runInContext(mutateApply(readRepo(STATE_APPLY_FILE)), ctx);
   const app = readRepo(APP_FILE);
   vm.runInContext(`const mapNames = {};\n${between(app, 'const characterBaseStatKeys', 'function characterCommandMeta(')}\nglobalThis.mergeDashboardState = mergeDashboardState;`, ctx);

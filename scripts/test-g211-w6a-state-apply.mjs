@@ -26,6 +26,7 @@ function load() {
   const quiet = {log() {}, info() {}, warn() {}, error() {}};
   const ctx = vm.createContext({console: quiet, structuredClone, setTimeout: () => 0, clearTimeout() {}});
   vm.runInContext(read('ops/ro-stack/dashboard/state-delta.js'), ctx);
+  vm.runInContext(read('ops/ro-stack/dashboard/state-delta-view.js'), ctx);
   vm.runInContext(applySource, ctx);
   // Real merge: characterBaseStatKeys .. mergeDashboardState (app.js); mapNames is only read by logPositionLabel.
   vm.runInContext(`const mapNames = {};\n${slice('const characterBaseStatKeys', 'function characterCommandMeta(')}\n` +
