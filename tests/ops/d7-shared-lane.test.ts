@@ -99,7 +99,9 @@ describe('D7 shared UI lane / stat Native fields and receipt-only settlement', (
     await flush();
     if (order === 'closed-first') {
       expect(h.c.pending()).toBe(8);
-      expect((await h.c.add('agi')).reason).toBe('queue_full');
+      const overflow = h.c.add('agi');
+      expect(h.requests).toHaveLength(8);
+      expect((await overflow).reason).toBe('queue_full');
       h.c.nativeFrame({ skp: 7 });
       expect(h.c.pending()).toBe(8);
       h.c.native({ str: 50, statusPoint: 0, domainRevisions: { stat: 0 } });
