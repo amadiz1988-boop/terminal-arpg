@@ -98,10 +98,6 @@ export function connectServicePush({characterId, accountId = null, onMail = () =
     // Native gone (character not resident / logged out) is not a disconnect: the stream stays, Native sends the full itself.
     // The relay's copy of that gone, replayed after a reconnect only while the hub is up ('dup' while gone), lifts the lock too.
     listen('gone', data => {const result = client.handle('gone', data); if (result === 'gone' || (result === 'dup' && client.goneReason())) {session.accepted(); retry.reset(); lock.restored(); onGone(data.r);}});
-    listen('degraded', data => {
-      if (data.hubHealthy === true && (data.reason === 'no_mirror' || data.reason === 'awaiting_full')) {client.suspend(); session.degrade(); lock.waiting();}
-      else lost();
-    });
     // Native refused the SUB (owner table full): the server ends the stream; retryMs (5-10 s) is the floor of the gated reconnect (F167).
     listen('reject', data => {session.rejected(); drop(Math.min(60_000, Math.max(0, Number(data?.retryMs) || 0)), true);});
     listen('taken', taken);

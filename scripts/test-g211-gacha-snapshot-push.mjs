@@ -211,7 +211,7 @@ test('W3a: a connection lost and reopened → exactly one re-entry on its first 
   const h = pushRig();
   try {
     h.stream().emit('full', fullEvent(10));
-    h.stream().emit('degraded', {cid: 7});           // lost() → close, retry.start() (the resubscriber opens again)
+    h.stream().onerror();           // lost() → close, retry.start() (the resubscriber opens again)
     fireRetry(h.timers);
     assert.ok(h.streams.length >= 2, 'the resubscriber reopened the stream');
     assert.deepEqual(h.reenter, []);
@@ -505,7 +505,7 @@ test('§4.6 reconnect: re-entry reads once; the first Native write after the re-
     await flush(); h.hub.push(7, {map: 'g8l_hub'}); await flush();
     h.db.native = nativeModel(5); h.hub.exportGacha(7, {rev: 5, gen: 3}); await flush();
     const reads = h.gets.length;
-    h.sse.at(-1).listeners.degraded({data: '{"cid":7}'});                                      // connection lost
+    h.sse.at(-1).onerror();                                      // connection lost
     await flush();
     fireRetry(h.pushTimers);                                                            // the resubscriber's backoff timer
     await flush();

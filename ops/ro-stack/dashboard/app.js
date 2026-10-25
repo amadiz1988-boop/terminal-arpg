@@ -5377,19 +5377,6 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       window.dispatchEvent(new CustomEvent(`native:${type}`, {detail: data}));
     } catch (error) { console.error('Native auxiliary push apply failed', error); }
   });
-  // Native has not supplied a full yet. Keep the live stream and shown data;
-  stream.addEventListener('degraded', event => {
-    if (stateStream !== stream || stateStreamSession.isTaken()) return;
-    let data;
-    try {data = JSON.parse(event.data);} catch {data = {hubHealthy: false};}
-    stateDeltaClient?.suspend();
-    if (data.hubHealthy !== true) {closeStateStreamTemporarily(); connectionDropped(); return;}
-    stateStreamSession.degrade?.();
-    // Preserve the explicit legacy healthy-wait signal's UI contract; timestamp-only
-    // heartbeat proof above never unlocks a disconnected client's stale baseline.
-    connectionLock?.restored();
-    stateStreamWaiting.start(stream);
-  });
   stream.addEventListener('taken', () => {
     if (stateStream === stream) stateStreamTakenOver();
   });
