@@ -14,6 +14,8 @@ import {
   isWebToolingPath, webRuntimeReleaseClass, webRuntimeReleasePaths, webRuntimeSourceClass,
 } from '../ops/ro-stack/web-runtime-source-policy.mjs';
 import { generateHandlerNativeWaitManifest, verifyHandlerNativeWaitManifest } from './generate-handler-native-wait-manifest.mjs';
+import ts from 'typescript';
+import { createIdentityTools } from './handler-native-wait-ast.mjs';
 
 const ROOT = new URL('../', import.meta.url);
 const ROOT_PATH = fileURLToPath(ROOT);
@@ -192,7 +194,51 @@ test('internal bridges cannot drift outside their declared owner', { timeout: 30
   }
 });
 
-for (const relocation of ['declaration', 'named expression', 'arrow binding', 'method']) {
+// One naming rule for all binding sites, not a special case for the review's arrow.
+const OWNER_BINDINGS = [
+  ['arrow variable', value => `const relocatedWait = ${value};`, '() => ISSUE()'],
+  ['function variable', value => `const relocatedWait = ${value};`, 'function () { return ISSUE(); }'],
+  ['arrow property', value => `const holder = { relocatedWait: ${value} };`, '() => ISSUE()'],
+  ['function property', value => `const holder = { 'relocatedWait': ${value} };`, 'function () { return ISSUE(); }'],
+  ['class field', value => `class Holder { relocatedWait = ${value}; }`, '() => ISSUE()'],
+  ['identifier assignment', value => `let relocatedWait; relocatedWait = ${value};`, '() => ISSUE()'],
+  ['property assignment', value => `holder.relocatedWait = ${value};`, 'function () { return ISSUE(); }'],
+  ['element assignment', value => `holder['relocatedWait'] = ${value};`, '() => ISSUE()'],
+];
+const OWNER_WRAPPERS = [
+  ['direct', value => value], ['parentheses', value => `(${value})`], ['nested parentheses', value => `(((${value})))`],
+  ['as', value => `(${value}) as Callable`], ['satisfies', value => `(${value}) satisfies Callable`],
+  ['non-null', value => `(${value})!`], ['type assertion', value => `<Callable>(${value})`],
+  ['mixed TS', value => `(((${value}) as Callable) satisfies Callable)!`],
+];
+for (const [binding, bind, expression] of OWNER_BINDINGS) {
+  for (const [wrapper, wrap] of OWNER_WRAPPERS) {
+    test(`transparent owner naming retains ${binding} through ${wrapper}`, () => {
+      const ast = ts.createSourceFile('owner.ts', `function outer() { ${bind(wrap(expression))} }`,
+        ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+      assert.deepEqual(ast.parseDiagnostics, []);
+      const tools = createIdentityTools(node => node.expression);
+      let issue;
+      (function visit(node) {
+        if (ts.isCallExpression(node) && node.expression.getText(ast) === 'ISSUE') issue = node;
+        ts.forEachChild(node, visit);
+      })(ast);
+      assert.ok(issue);
+      assert.equal(tools.scopeOf(issue), 'outer>relocatedWait');
+      assert.equal(tools.branchPath(issue, ast), '', 'the recovered owner is also the branch boundary');
+    });
+  }
+}
+
+const NESTED_OWNERS = [
+  ['declaration', source => `(() => { function relocatedWait() { return ${source}; } return relocatedWait(); })()`],
+  ['named expression', source => `(function relocatedWait() { return ${source}; })()`],
+  ['wrapped named expression', source => `((function relocatedWait() { return ${source}; }))()`],
+  ['method', source => `({ relocatedWait() { return ${source}; } }).relocatedWait()`],
+  ...OWNER_BINDINGS.flatMap(([binding, bind, expression]) => OWNER_WRAPPERS.slice(0, 3).map(([wrapper, wrap]) =>
+    [`${binding} ${wrapper}`, source => `(() => { ${bind(wrap(expression.replace('ISSUE()', source)))} })()`])),
+];
+for (const [relocation, relocate] of NESTED_OWNERS) {
   test('internal bridges reject nested owner drift: ' + relocation, { timeout: 60000 }, t => {
     for (const site of [
       'ops/ro-stack/dashboard.mjs::commandResultPush::call:persistentAgentResultWake.listen',
@@ -201,11 +247,7 @@ for (const relocation of ['declaration', 'named expression', 'arrow binding', 'm
     ]) {
       const file = currentGenerated().files.find(row => row.entries.some(entry => entry.site === site));
       const entry = file.entries.find(row => row.site === site);
-      const body = 'return ' + entry.source + ';';
-      const replacement = relocation === 'declaration' ? '(() => { function relocatedWait() { ' + body + ' } return relocatedWait(); })()'
-        : relocation === 'named expression' ? '(function relocatedWait() { ' + body + ' })()'
-        : relocation === 'arrow binding' ? '(() => { const relocatedWait = () => { ' + body + ' }; return relocatedWait(); })()'
-        : '({ relocatedWait() { ' + body + ' } }).relocatedWait()';
+      const replacement = relocate(entry.source);
       const original = read(file.path).replaceAll('\r\n', '\n');
       const text = original.replace(entry.source, replacement);
       assert.notEqual(text, original);
