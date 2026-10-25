@@ -12,7 +12,8 @@ import { parseBlockedWorldMapFlags } from
 import { loadWorldMapTestCatalog } from './lib/world-map-test-catalog.mjs';
 
 const root = resolve(import.meta.dirname, '..');
-const native = process.env.RO_RATHENA_ROOT ?? 'C:/Users/Administrator/source/ghost-island-rathena';
+const native = process.env.G108_NATIVE_ROOT ?? process.env.GHOST_ISLAND_NATIVE_ROOT ??
+  process.env.RO_RATHENA_ROOT ?? 'C:/Users/Administrator/source/ghost-island-rathena';
 const normal = { id: 1, count: 2, level: 95, isBoss: false, isResource: false,
   sourceFiles: ['npc/re/mobs/fields/test.txt'] };
 const resource = { ...normal, id: 2, level: 1, isResource: true };

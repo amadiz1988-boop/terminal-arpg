@@ -11,7 +11,7 @@ const contract = fileURLToPath(new URL('../../docs/g211/native-contract/persiste
 let executable = process.env.W_HUNT_NATIVE_VALIDATOR;
 export function nativePayloadShape(action, payload) {
   if (!executable) {
-    const native = process.env.NATIVE_REPO ?? 'C:/Users/Administrator/source/ghost-island-rathena';
+    const native = process.env.G108_NATIVE_ROOT ?? process.env.GHOST_ISLAND_NATIVE_ROOT ?? process.env.NATIVE_REPO ?? 'C:/Users/Administrator/source/ghost-island-rathena';
     const source = fileURLToPath(new URL('../fixtures/w-hunt-native-validator.cpp', import.meta.url));
     const output = mkdtempSync(join(process.env.W_HUNT_TEST_TMP ?? tmpdir(), 'w-hunt-native-'));
     executable = join(output, 'shape.exe');
