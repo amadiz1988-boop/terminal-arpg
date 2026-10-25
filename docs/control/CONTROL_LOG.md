@@ -1,3 +1,12 @@
+## 2026-10-26 02:01:07 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #377 @ 6f28a3f231452edb615bf9155e4a8fc7f9214e0b
+
+211 C8：暫斷／epoch 保留同 owner 讀取承諾
+
+CI GREEN, batch baseline f318b8ac3c2ca09e392b12247ebd6dcda8d21667, heads 6f28a3f231452edb615bf9155e4a8fc7f9214e0b, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-aa59e437587b465383c27186ede03fa5, 1683s
+
+Tests approval: 中控 10/26：r3 規則式 D31，五支既有 VM 測試只遷移 source slice anchor／binding（closeStateStream 宣告、pagehide callback），579 個 assert source 不變；新增 command-recovery-handoff 測試；增量審查 0 major；r4 不改既有測試，只修產品（app.js 回 11811 行、8 active＋256 durable）
+SkipCi: False
+
 ## 2026-10-26 01:46:51 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #131 MERGED -> dbb5bfd3d500eda3b2237f108356217fb174209f
 
 head b861aff22d8f16aed57b55407a7c219171b29792, --match-head-commit
