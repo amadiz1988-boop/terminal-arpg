@@ -225,7 +225,7 @@ test('r14e2: Native full after connect never carries the cached API body or rere
     assert.equal(latest.seq, 2); assert.equal(latest.state, undefined); assert.equal(h.reads(), before);
   } finally {h.close();}
 });
-test('r14e2: social/whisper/guild, voice, mail, diary and reset reach real app handlers through relay+SSE without GETs', async () => {
+test('r14e2: social/whisper/guild, voice, mail and diary reach real app handlers through relay+SSE without GETs', async () => {
   const h = rig(), handlers = {}, applied = [], emitted = [];
   const stream = {addEventListener: (name, fn) => handlers[name] = fn};
   const context = {stream, stateStream: stream, stateStreamSession: {isTaken: () => false},
@@ -233,7 +233,7 @@ test('r14e2: social/whisper/guild, voice, mail, diary and reset reach real app h
     renderSocialDelta: events => applied.push(...events.map(e => e.channel)), applyChatReadiness() {},
     renderEventDelta: lines => applied.push(...lines), persistentLifeState: {},
     applyPushed: () => applied.push('service-state'), StateDelta: {commands: {deliver: () => applied.push('service-command')}},
-    renderPersistentLife() {applied.push('diary');}, applyCharacterResetInfo() {applied.push('reset');},
+    renderPersistentLife() {applied.push('diary');},
     window: {dispatchEvent: event => emitted.push(event)}, CustomEvent: class {constructor(type, options) {this.type = type; this.detail = options.detail;}},
     fetch() {throw Error('push must never read');}, console};
   const begin = source.indexOf("  for (const type of ['social','gameplay','voice','service'");
@@ -243,7 +243,7 @@ test('r14e2: social/whisper/guild, voice, mail, diary and reset reach real app h
     await settle(); const before = h.reads(), mark = h.response.writes.length;
     const bodies = {social: {events: [{channel: 'whisper'}, {channel: 'guild'}], capabilities: {whisper: true}, cursor: '2'},
       gameplay: {lines: ['combat']}, voice: {events: [{voiceId: 'voice'}]}, service: {state: {partial: true}, command: {commandId: 'service'}},
-      mail: {summary: {count: 2, unread: 1}}, diary: {diary: {session: {sessionId: 's'}}}, reset: {info: {stat: {remainingSeconds: 30}}}};
+      mail: {summary: {count: 2, unread: 1}}, diary: {diary: {session: {sessionId: 's'}}}};
     for (const [t, body] of Object.entries(bodies)) {
       h.transport.emit({v: 1, t, cid: 7, epoch: 'e1', ...body});
       h.transport.emit({v: 1, t, cid: 8, epoch: 'e1', ...body});
@@ -253,8 +253,8 @@ test('r14e2: social/whisper/guild, voice, mail, diary and reset reach real app h
       const type = /^event: (.*)$/m.exec(chunk)?.[1], data = /^data: (.*)$/m.exec(chunk)?.[1];
       handlers[type]?.({data});
     }
-    assert.equal(h.reads(), before); assert.equal(emitted.length, 7);
-    assert.deepEqual(applied, ['whisper', 'guild', 'combat', 'service-state', 'service-command', 'diary', 'reset']);
+    assert.equal(h.reads(), before); assert.equal(emitted.length, 6);
+    assert.deepEqual(applied, ['whisper', 'guild', 'combat', 'service-state', 'service-command', 'diary']);
     assert.equal(context.socialCursor, '2');
     assert.equal(context.persistentLifeState.data.session.sessionId, 's');
   } finally {h.close();}

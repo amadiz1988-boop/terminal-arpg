@@ -610,7 +610,7 @@
   const rankOf = (command) => outcomeRank(commandOutcome(command));
   const isSettled = (command) => commandOutcome(command) !== 'PENDING';
   // B6 rank PENDING(0) < UNCERTAIN(1) < terminal(2). LIVE_FIELDS: Native live fields (`f`) a join may read; full replaces, delta merges.
-  const LIVE_FIELDS = ['map', 'mode', 'phase', 'rev', 'owner', 'own', 'resident'];
+  const LIVE_FIELDS = ['map', 'mode', 'phase', 'rev', 'owner', 'own', 'resident', 'job', 'lv', 'skp'];
   // K1 (W-RESULT-a): a terminal row is accepted once; a later terminal row that differs is dropped, counted and handed to onConflict
   // (both sources can answer in `both` mode). The log of dropped rows keeps the newest CONFLICT_LOG_MAX; onConflict(listener) is the hook.
   const CONFLICT_LOG_MAX = 32;

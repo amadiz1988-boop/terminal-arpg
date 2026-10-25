@@ -65,15 +65,32 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE], be
     job: {classId: 0, baseLevel: 1, jobLevel: 1}, jobEntry: null, historicalTargetJob: null,
     inventory: [{inventoryIndex: 0, itemId: 909, amount: 2, equipMask: 0}, {inventoryIndex: 3, itemId: 909, amount: 5, equipMask: 0},
       {inventoryIndex: 5, itemId: 501, amount: 9, equipMask: 0}]};
-  const commands = new Map(), metrics = {posts: 0, entryPosts: [], pollIds: [], executions: {}, missingAssets: [], jobPosts: [], cardPosts: [],
-    createPosts: [], onboardingRequests: [], questRequests: []};
+  const commands = new Map(), streams = new Set(), timers = new Set();
+  const metrics = {posts: 0, entryPosts: [], pollIds: [], executions: {}, missingAssets: [], jobPosts: [], cardPosts: [],
+    jobServiceGets: [], createPosts: [], onboardingRequests: [], questRequests: []};
+  const liveFields = () => ({map:state.map,rev:state.rev,owner:'SERVER_AGENT',own:'SERVER_AGENT',resident:true,
+    job:state.job.classId,lv:[state.job.baseLevel,state.job.jobLevel],skp:state.job.skillPoint??0});
+  const event = (res,type,value) => res.write(`event: ${type}\ndata: ${JSON.stringify(value)}\n\n`);
+  const push = command => {
+    const {body,done,mode,at,...row}=command;
+    for(const res of streams) {
+      event(res,'command',{characterId:9,command:row});
+      event(res,'delta',{cid:9,epoch:'world-tree-fixture',seq:++res.fixtureSeq,f:liveFields()});
+    }
+  };
+  const completeLater = command => {
+    const timer=setTimeout(()=>{timers.delete(timer);execute(command);push(command);},state.delayMs);
+    timer.unref();timers.add(timer);
+  };
   const catalog = loadCardSynthesisCatalog();
   const owner = () => ({charId: 9, accountId: 3, agentEnabled: true, controlOwner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT', revision: state.rev});
   const liveRow = () => ({resident: true, fresh: true, accountId: 3, ageMs: 10, zeny: state.zeny, revision: state.rev, map: state.map});
   const modelRow = () => ({character: {revision: state.rev, inventoryGeneration: state.gen, classId: state.job.classId,
     baseLevel: state.job.baseLevel, jobLevel: state.job.jobLevel}, inventory: state.inventory.map(r => ({...r, inventoryGeneration: state.gen}))});
   const jobSnap = () => {
-    const s = jobChangeSnapshot({charId: 9, accountId: 3, state: owner(), live: liveRow(), model: modelRow(), entry: state.jobEntry});
+    const r=state.jobEntry;
+    const s = jobChangeSnapshot({command:r?{action:'service_enter',charId:9,commandId:r.commandId,status:'CONFIRMED',resultingRevision:r.resultingRevision,receipt:r}:null,
+      intent:{action:'service_enter',charId:9,accountId:3,commandId:r?.commandId,expectedRevision:r?.resultingRevision-1,serviceKind:'JOB_CHANGE'},live:liveFields()});
     if (s.consistent) s.services = [{npcName: s.npcName, targetMap: s.targetMap}];
     return s;
   };
@@ -144,9 +161,15 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE], be
     if(realPage && p==='/skill-ui-assets.json')return json(res,{skills:{},fixtureOnly:true});
     const selected = services.find(s => p === `/api/${s.serviceId}`);
     if (selected) return json(res, snapshot(selected === FIXTURE_SERVICE ? service() : selected));
-    if (realPage && p === '/api/job_change') return json(res, jobSnap());
-    if (realPage && p === '/api/job_change/readback') return json(res, {charId: 9, accountId: 3, fresh: true, consistent: true,
-      character: {revision: state.rev, classId: state.job.classId, baseLevel: state.job.baseLevel, jobLevel: state.job.jobLevel}});
+    if (realPage && (p === '/api/job_change' || p === '/api/job_change/readback')) {
+      metrics.jobServiceGets.push(p);return json(res,{error:'RETIRED_JOB_CHANGE_READ'},404);
+    }
+    if (realPage && p === '/api/state-stream') {
+      res.writeHead(200,{'content-type':'text/event-stream','cache-control':'no-store','connection':'keep-alive'});
+      res.fixtureSeq=0;streams.add(res);event(res,'full',{cid:9,epoch:'world-tree-fixture',seq:++res.fixtureSeq,f:liveFields()});
+      const heartbeat=setInterval(()=>event(res,'heartbeat',{characterId:9}),15000);heartbeat.unref();
+      req.on('close',()=>{streams.delete(res);clearInterval(heartbeat);});return;
+    }
     if (realPage && p === '/api/card_synthesis') return json(res, cardSnap());
     // G8L-108 new-account path: the synthetic server mirrors the Dashboard creation contract
     // (South Gate spawn, onboarding RETIRED, direct Auto Farm pending on the server side).
@@ -179,7 +202,7 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE], be
     if (realPage && p === '/api/ro/agents/9/controller') return json(res, {charId: 9, available: true, controller: 'SERVER_AGENT',
       ownershipState: 'SERVER_AGENT', agentEnabled: true, revision: state.rev,
       liveStatus: {fresh: true, resident: true, revision: state.rev, map: state.map, x: state.x, y: state.y}});
-    if (realPage && p === '/api/ro/agents/9/ownership') return json(res, {ownership: {charId: 9, owner: 'SERVER_AGENT',
+    if (realPage && p === '/api/ro/agents/9/ownership') return json(res, {ownership: {charId: 9, accountId: 3, owner: 'SERVER_AGENT',
       ownershipState: 'SERVER_AGENT', agentEnabled: true, agentMode: 'PERSISTENT_IDLE', revision: state.rev}});
     if (realPage && p === '/api/config') return json(res, {config: defaultCanonicalConfig(9), source: 'fixture'});
     if (realPage && p === '/api/rankings') return json(res, {ranking: {entries: [], generatedAt: 'fixture'}});
@@ -199,6 +222,7 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE], be
               originMap: 'g8l_hub', entryMode: 'SAME_MAP', resultingRevision: state.rev, ...(jobChange ? {jobChange} : {})}, done: true});
           if (jobChange) state.jobEntry = {...commands.get(body.commandId).receipt, ready: true};
         }
+        push(commands.get(body.commandId));
         return json(res, {command: commands.get(body.commandId)}, 202);
       }
       if (realPage && (body.action === 'service_job_change' || body.action === 'service_card_synthesis')) {
@@ -211,8 +235,10 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE], be
             } else validateCardSynthesisIntent(cardSnap(), body);
           } catch (error) { return json(res, {error: error.message}, 409); }
           commands.set(body.commandId, {commandId: body.commandId, charId: 9, action: body.action, body, status: 'QUEUED', mode: 'CONFIRM', at: Date.now()});
+          if(body.action==='service_job_change')completeLater(commands.get(body.commandId));
         }
-        return json(res, {command: {commandId: body.commandId, status: 'QUEUED'}}, 202);
+        return json(res, {command: {commandId: body.commandId, status: 'QUEUED',
+          ...(body.action==='service_job_change'?{charId:9,action:body.action}:{})}}, 202);
       }
       metrics.posts++;
       if (!commands.has(body.commandId)) {
@@ -254,6 +280,7 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE], be
     }
     res.writeHead(200, {'content-type': mime[path.extname(file)] ?? 'application/octet-stream'}); res.end(bytes);
   } catch { res.writeHead(404); res.end(); } });
+  server.on('close',()=>{for(const timer of timers)clearTimeout(timer);timers.clear();});
   return {server, state, metrics};
 }
 

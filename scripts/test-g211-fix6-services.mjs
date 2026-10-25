@@ -145,7 +145,11 @@ for(const kind of ['card','job','merchant','tree'])test(`${kind}: UNCERTAIN cont
  }
  if(kind==='job'){
   delete p.operation;r={operation:'JOB_CHANGE',status:'CONFIRMED',commandId:id,charId:9,accountId:3,npcName:'G8L_HubJobChange',targetMap:'g8l_hub',policyVersion:'TEST',currentJob:6,requestedNextJob:12,resultingJobId:12,readback:true,reason:'OK',resultingRevision:7,baseLevelBefore:40,jobLevelBefore:40,baseLevelAfter:40,jobLevelAfter:1};
-  s={fresh:true,consistent:true,character:{revision:7,classId:12,baseLevel:40,jobLevel:1}};h.storage.setItem('job-change-pending-9',JSON.stringify(p));
+  s={job:12,lv:[40,1],skp:0,map:'g8l_hub',owner:'SERVER_AGENT',own:'SERVER_AGENT',resident:true};
+  context.StateDelta.commands=h.bus;
+  const client=context.StateDelta.createDeltaClient({apply:()=>{},fullState:()=>{},getState:()=>null,reconnect:()=>assert.fail('unexpected reconnect')});
+  assert.equal(client.handle('full',{cid:9,epoch:'fix6-job',seq:1,f:s}),'full');
+  h.storage.setItem('job-change-pending-9',JSON.stringify(p));
  }
  if(kind==='merchant'){
   r={commandId:id,npcName:'ToolDealer',targetMap:'prontera',operation:'BUY',itemId:501,inventoryIndex:-1,quantity:1,unitPrice:50,totalAmount:50,zenyBefore:1000,zenyAfter:950,inventoryGenerationBefore:10,inventoryGenerationAfter:11,resultingRevision:21,status:'CONFIRMED'};
@@ -160,7 +164,7 @@ for(const kind of ['card','job','merchant','tree'])test(`${kind}: UNCERTAIN cont
  h.c.pending=p;let readbacks=0;h.c.request=async path=>{if(path.includes('/commands/'))return {command:{...h.row('ACCEPTED'),reasonCode:'RUNTIME_RESTARTED_RESULT_UNKNOWN'}};readbacks++;return s;};
  const running=h.start();await flush();assert.equal(h.bus.pending().length,1);assert.equal(readbacks,0);
  h.bus.deliver({command:{...h.row('CONFIRMED'),resultingRevision:r.resultingRevision,receipt:r}});await within(running);
- assert.equal(kind==='job'?h.events.at(-1):h.c.state,'CONFIRMED');if(kind!=='job')assert.equal(h.c.pending,null);assert.equal(readbacks,1);assert.equal(h.bus.pending().length,0);
+ assert.equal(kind==='job'?h.events.at(-1):h.c.state,'CONFIRMED');if(kind!=='job')assert.equal(h.c.pending,null);assert.equal(readbacks,kind==='job'?0:1);assert.equal(h.bus.pending().length,0);
  if(kind==='card'){
   const bad=harness('card');bad.c.pending={...p};let badReads=0;bad.c.request=async()=>{badReads++;return s;};
   await bad.c.checkResult({...bad.row('CONFIRMED'),resultingRevision:r.resultingRevision,receipt:{...r,zenyAfter:r.zenyBefore-1}});

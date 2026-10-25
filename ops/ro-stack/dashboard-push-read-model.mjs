@@ -6,7 +6,7 @@ import { noteWorldRead } from './command-request-intent.mjs';
 const {nativeSlot, supplyOverlay} = globalThis.StateDelta;
 
 // classify(itemId) -> the item facts (inventoryItemFacts: category, name, aegisName, slotCount, equipLocations, equipTarget) a Native slot does not carry (P-EQUIP).
-export function createPushReadModel({mirror, now = Date.now, classify = () => undefined}) {
+export function createPushReadModel({mirror, classify = () => undefined}) {
   const cold = new Map();
   function accept(event) {
     const id = Number(event.cid), previous = cold.get(id);
@@ -27,7 +27,6 @@ export function createPushReadModel({mirror, now = Date.now, classify = () => un
       if (event.state.grindHubTransition?.authoritativeSavePoint !== undefined)
         entry.savePoint = event.state.grindHubTransition.authoritativeSavePoint;
     }
-    if (event.type === 'reset') {entry.reset = event.info; entry.resetAt = now();}
     if (event.type === 'social' && event.capabilities) entry.capabilities = event.capabilities;
     if (event.type === 'position') entry.position = {map: event.map, playerX: event.x, playerY: event.y, updatedAt: event.sentAt};
     if (previous || event.type === 'full') cold.set(id, entry);
@@ -85,10 +84,7 @@ export function createPushReadModel({mirror, now = Date.now, classify = () => un
       liveStatus: {fresh: true, resident: f.resident === true || f.resident === 1}};
   }
   return {accept, snapshot, chatInput, state: id => extra(id)?.state, capabilities: id => extra(id)?.capabilities,
-    savePoint: id => extra(id)?.savePoint ?? null, reset: id => {
-      const entry = extra(id);
-      return advanceResetCooldown(entry?.reset, now() - entry?.resetAt);
-    }};
+    savePoint: id => extra(id)?.savePoint ?? null};
 }
 
 // Admission shares both completed and in-flight loads across authenticated viewers.
@@ -121,7 +117,7 @@ function createCharacterBaseline(load) {
       return cache.get(key(account)) === entry && !entry.invalidated ? entry : null;
     },
     accept(event, update = () => {}) {
-      if (!['full', 'gone', 'released', 'service', 'reset'].includes(event.type)) return;
+      if (!['full', 'gone', 'released', 'service'].includes(event.type)) return;
       for (let [name, entry] of cache) if (entry.cid === Number(event.cid)) {
         if (event.type === 'gone' || event.type === 'released') {
           // Entry SQL runs before relay attach. An old release cannot evict a newer admission.
@@ -168,7 +164,7 @@ export function restrictChatCapability(current, pushed) {
 
 // Cold projections are read once per character admission, shared across connections.
 // Accepted domain pushes replace cached fields even across a reconnect full.
-export function createConnectionObservationCache({load, state, reset, now = Date.now}) {
+export function createConnectionObservationCache({load, state, now = Date.now}) {
   const cache = createCharacterBaseline(async account => ({value: await load(account), at: now()}));
   return {
     claim: account => cache.claim(account),
@@ -177,7 +173,6 @@ export function createConnectionObservationCache({load, state, reset, now = Date
       cache.accept(event, entry => {
         if (event.type === 'service' && event.state) entry.state = {...entry.state, ...event.state,
           derived: {...entry.state?.derived, ...event.state.derived}};
-        if (event.type === 'reset') {entry.reset = event.info; entry.resetAt = now();}
       });
     },
     async read(account) {
@@ -186,8 +181,7 @@ export function createConnectionObservationCache({load, state, reset, now = Date
       const baseline = entry.value?.value ?? {};
       const pushed = {...entry.state, ...state(account.characterId)};
       return {...baseline, ...pushed, edenProgress: pushed?.eden ?? pushed?.edenProgress ?? baseline.edenProgress,
-        reset: reset(account.characterId) ?? advanceResetCooldown(entry.reset ?? baseline.reset,
-          now() - (entry.resetAt ?? entry.value?.at ?? now()))};
+        reset: advanceResetCooldown(baseline.reset, now() - (entry.value?.at ?? now()))};
     },
   };
 }
