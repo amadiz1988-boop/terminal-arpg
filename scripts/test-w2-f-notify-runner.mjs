@@ -92,9 +92,11 @@ test('Linux notify selection reports served incompatible and executes static-fil
   fixture(dir => {
     const files = ['scripts/test-dashboard-static-files.mjs', ...guards];
     for (const [i, file] of files.entries())
-      writeFileSync(join(dir, file), `import {appendFileSync} from 'node:fs'; appendFileSync('marks.txt', '${i}\\n');\n`);
+      writeFileSync(join(dir, file), `import {appendFileSync, readFileSync} from 'node:fs';
+${i ? "if (readFileSync('marks-0.txt', 'utf8') !== '0\\n') throw new Error('static-files must finish before the serial lane');" : ''}
+appendFileSync('marks-${i}.txt', '${i}\\n');\n`);
     assert.equal(runNotifySuite(selected, 'linux'), 0);
-    assert.equal(readFileSync(join(dir, 'marks.txt'), 'utf8'), '0\n1\n2\n3\n4\n5\n6\n');
+    for (const i of files.keys()) assert.equal(readFileSync(join(dir, `marks-${i}.txt`), 'utf8'), `${i}\n`);
   });
 });
 
@@ -281,7 +283,7 @@ test('notify compiler imports and repeated compilation stay silent; only executi
     const served = 'scripts/test-dashboard-served-channels.mjs';
     const guard = 'scripts/test-check-no-handler-native-wait.mjs';
     for (const [file, label] of [[served, 'served'], [guard, 'guard']])
-      writeFileSync(file, `import {appendFileSync} from 'node:fs'; appendFileSync('marks.txt', '${label}\\n');\n`);
+      writeFileSync(file, `import {appendFileSync} from 'node:fs'; appendFileSync('marks-${label}.txt', '${label}\\n');\n`);
     const lane = {runner: 'test', node: ['--test-concurrency=1'], files: [{file: served, platforms: ['win32']}, guard]};
     for (const platform of ['win32', 'linux']) {
       const code = `const {compilePlan, notifyActions, stages, runNotifySuite} = await import(${JSON.stringify(runner)});
@@ -297,8 +299,12 @@ process.exitCode = runNotifySuite(selected, ${JSON.stringify(platform)});`;
       const lines = result.stdout.split(/\r?\n/).filter(line => line.startsWith('platform-incompatible'));
       assert.deepEqual(lines, platform === 'win32' ? ['platform-incompatible-count: 0']
         : [`platform-incompatible: ${served}`, 'platform-incompatible-count: 1']);
-      assert.equal(readFileSync('marks.txt', 'utf8'), platform === 'win32' ? 'served\nguard\n' : 'guard\n');
-      rmSync('marks.txt');
+      assert.equal(readFileSync('marks-guard.txt', 'utf8'), 'guard\n');
+      if (platform === 'win32') {
+        assert.equal(readFileSync('marks-served.txt', 'utf8'), 'served\n');
+        rmSync('marks-served.txt');
+      } else assert.throws(() => readFileSync('marks-served.txt'), {code: 'ENOENT'});
+      rmSync('marks-guard.txt');
       assert.doesNotMatch(lines.join('\n'), /\b(?:pass|skip|ok)\b/i);
     }
     const result = spawnSync(process.execPath, ['--input-type=module', '--eval',
@@ -313,7 +319,7 @@ process.exitCode = runNotifySuite(selected, ${JSON.stringify(platform)});`;
     assert.ifError(plain.error);
     assert.equal(plain.status, 0, plain.stderr);
     assert.equal(plain.stdout, '', 'undeclared plans retain their existing stdout');
-    assert.equal(readFileSync('marks.txt', 'utf8'), 'guard\n');
+    assert.equal(readFileSync('marks-guard.txt', 'utf8'), 'guard\n');
   });
 });
 
