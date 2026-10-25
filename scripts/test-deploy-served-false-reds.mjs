@@ -68,7 +68,7 @@ function failures(snapshot) {
   return Object.entries(snapshot.served).filter(([, row]) => row.status === 404 || row.status === 'ERROR' || row.version_ok === false);
 }
 
-test('the pre-fix script reports the four production false reds', async () => {
+test('the pre-fix script reports the four production false reds', { timeout: 90_000 }, async () => {
   const old = join(tmpdir(), `record-version-prefork-${process.pid}.ps1`);
   writeFileSync(old, readFileSync(new URL('./fixtures/record-version-before-served-fix.ps1', import.meta.url)));
   const table = files();
@@ -91,7 +91,7 @@ test('the pre-fix script reports the four production false reds', async () => {
   }
 });
 
-test('the fixed script reports none of those four, and still fails a bad 16-hex token', async () => {
+test('the fixed script reports none of those four, and still fails a bad 16-hex token', { timeout: 90_000 }, async () => {
   const table = files();
   table.set('/app.js', 'import { back } from "./world-tree-return.mjs?v=0000000000000000";\n');
   const server = await serve(table);
@@ -114,7 +114,7 @@ test('the fixed script reports none of those four, and still fails a bad 16-hex 
   }
 });
 
-test('hand tokens alone are not a failure once the admin channel answers', async () => {
+test('hand tokens alone are not a failure once the admin channel answers', { timeout: 90_000 }, async () => {
   const server = await serve(files());
   try {
     const { snapshot, raw } = await record(currentScript, `http://127.0.0.1:${server.address().port}`, { token: TOKEN });

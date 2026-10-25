@@ -246,7 +246,10 @@
     "scripts/test-local-admin-player-session.mjs",
     "scripts/test-admin-game-cli.mjs",
     "scripts/test-admin-game-cli-mutations.mjs",
-    "scripts/test-g211-cli-shutdown.mjs"
+    "scripts/test-g211-cli-shutdown.mjs",
+    "scripts/test-admin-telemetry-csp.mjs",
+    "scripts/test-deploy-served-false-reds.mjs",
+    "scripts/test-governance-json-copies.mjs"
   ],
   [
     "node",
@@ -835,25 +838,6 @@
     "--max-old-space-size=2048",
     "--test-timeout=60000",
     "scripts/test-g211-wgate-g1a.mjs"
-  ],
-  [
-    "node",
-    "--max-old-space-size=2048",
-    "--experimental-vm-modules",
-    "--test",
-    "scripts/test-admin-telemetry-csp.mjs"
-  ],
-  [
-    "node",
-    "--max-old-space-size=2048",
-    "--test",
-    "--test-timeout=90000",
-    "scripts/test-deploy-served-false-reds.mjs"
-  ],
-  [
-    "node",
-    "--max-old-space-size=2048",
-    "scripts/test-governance-json-copies.mjs"
   ],
   [
     "node",

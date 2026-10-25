@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import vm from 'node:vm';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { serveStaticContent } from '../ops/ro-stack/dashboard/static-content.mjs';
 
 // Same script-src the dashboard sends (dashboard.mjs securityHeaders).
@@ -10,7 +11,6 @@ const policy = "default-src 'self'; script-src 'self'; style-src 'self'; img-src
 const hash = text => `'sha256-${createHash('sha256').update(text).digest('base64')}'`;
 const pageUrl = new URL('../ops/ro-stack/dashboard/admin/server-ops.html', import.meta.url);
 const configUrl = new URL('../ops/ro-stack/dashboard/admin/server-ops-telemetry-config.js', import.meta.url);
-const dashboardDir = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const page = readFileSync(pageUrl, 'utf8');
 const config = readFileSync(configUrl, 'utf8');
 
@@ -40,53 +40,14 @@ test('putting those two lines back inline is not authorized by the served CSP', 
   assert.ok(!served.includes(hash(inline)), 'an inline config must not gain a hash');
 });
 
-test('the external config still lets the reporter send one admin error', async () => {
-  const posted = [];
-  const listeners = new Map();
-  const context = vm.createContext({
-    console, setTimeout, clearTimeout, setInterval() {}, requestAnimationFrame() {},
-    addEventListener(name, callback) { const rows = listeners.get(name) ?? []; rows.push(callback); listeners.set(name, rows); },
-    AbortController, URL, encodeURIComponent, JSON, Promise, Date, Math, Number, String, Object, Error,
-    performance: { getEntriesByType: () => [] },
-    sessionStorage: { getItem: () => 'admin-smoke-session', setItem() {} },
-    location: { pathname: '/admin/server-ops.html', hash: '#overview' },
-    document: { visibilityState: 'visible' },
-    crypto: globalThis.crypto,
-    fetch: async (url, options) => {
-      posted.push({ url: String(url), body: JSON.parse(options.body) });
-      return { ok: true, status: 202, json: async () => ({ ok: true }) };
-    },
+test('the external config still lets the reporter send one admin error', { timeout: 45_000 }, () => {
+  // Like the existing page probes, keep VM flags local to the child, not the notify lane.
+  const fixture = fileURLToPath(new URL('../tests/ops/fixtures/admin-error-report.mjs', import.meta.url));
+  const output = execFileSync(process.execPath, ['--max-old-space-size=512', '--experimental-vm-modules', fixture, 'page'], {
+    encoding: 'utf8', timeout: 30_000, windowsHide: true,
   });
-  vm.runInContext('this.window = globalThis; this.globalThis = globalThis;', context);
-  const moduleCache = new Map();
-  function loadModule(specifier, parentURL) {
-    const target = specifier.startsWith('/')
-      ? new URL(specifier.slice(1).replace(/\?.*$/, ''), dashboardDir)
-      : new URL(specifier.replace(/\?.*$/, ''), parentURL);
-    if (moduleCache.has(target.href)) return moduleCache.get(target.href);
-    const sourceModule = new vm.SourceTextModule(readFileSync(target, 'utf8'), {
-      context, identifier: target.href,
-      initializeImportMeta(meta) { meta.url = target.href; },
-      importModuleDynamically: (next, referrer) => loadModule(next, referrer.identifier),
-    });
-    moduleCache.set(target.href, sourceModule);
-    return sourceModule.link((dependency) => loadModule(dependency, target)).then(() => sourceModule.evaluate()).then(() => sourceModule.namespace);
-  }
-  const trackingUrl = new URL('command-tracking.js', dashboardDir);
-  const tracking = new vm.SourceTextModule(readFileSync(trackingUrl, 'utf8'), { context, identifier: trackingUrl.href });
-  await tracking.link(() => { throw new Error('command-tracking.js has no imports'); });
-  await tracking.evaluate();
-  vm.runInContext(config, context);
-  const reporterUrl = new URL('player-web-observability.js', dashboardDir);
-  const reporter = new vm.SourceTextModule(readFileSync(reporterUrl, 'utf8'), {
-    context, identifier: reporterUrl.href, importModuleDynamically: (specifier) => loadModule(specifier, reporterUrl),
-  });
-  await reporter.link(() => { throw new Error('player-web-observability.js static import is unexpected'); });
-  await reporter.evaluate();
-  for (const callback of listeners.get('error') ?? []) callback({ message: 'TONE_CLASS is not defined', filename: 'server-ops.js', lineno: 256, colno: 84 });
-  for (const callback of listeners.get('click') ?? []) callback();
-  for (let i = 0; i < 20; i++) await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(posted.length, 1);
-  assert.equal(posted[0].url, '/api/web-experience/telemetry');
-  assert.equal(posted[0].body.events[0].metric, 'window_error');
+  const report = JSON.parse(output);
+  assert.equal(report.result, 'PASS');
+  assert.equal(report.reports, 1);
+  assert.equal(report.event.metric, 'window_error');
 });
