@@ -71,7 +71,7 @@ const receipt = (request, value = 2, points = 98) => ({ stat: request.body.stat,
 function confirm(request, snapshot = stats(2, 98, 2)) {
   request.resolve({ commandId: request.body.commandId, accepted: true,
     command: row(request, 'CONFIRMED', { receipt: receipt(request, snapshot[request.body.stat], snapshot.statusPoint) }),
-    // Legacy HTTP fields are deliberately still supplied: only the receipt is authoritative.
+    // Neither receipt values nor legacy HTTP fields supply displayed values; only Native field deltas do.
     statState: { ...snapshot, remainingStatPoints: snapshot.statusPoint, statRevision: snapshot.domainRevisions.stat },
     statRevision: snapshot.domainRevisions.stat, newValue: snapshot[request.body.stat], remainingStatPoints: snapshot.statusPoint,
   });
@@ -102,9 +102,10 @@ test('rapid presses send immediately without numeric optimism; each exact receip
   assert.equal(f.notice.textContent, '伺服器已確認能力配點');
 });
 
-test('newest ACK absorbs reflected presses once, even when HTTP responses arrive out of order', async () => {
+test('Native fields own displayed values while out-of-order ACKs settle only their own presses', async () => {
   const f = frontend();
   void f.addStatusPoint('str'); void f.addStatusPoint('str'); void f.addStatusPoint('agi');
+  f.observe(stats(3, 96, 3));
   confirm(f.requests[1], stats(3, 96, 3));
   await flush();
   assert.equal(f.displayed().str, 3);
@@ -116,9 +117,15 @@ test('newest ACK absorbs reflected presses once, even when HTTP responses arrive
   confirm(f.requests[2], { ...stats(3, 94, 4), agi: 2 });
   await flush();
   assert.equal(f.pending(), 0);
+  assert.equal(f.displayed().str, 3, 'receipts cannot replace the most recent Native field values');
+  assert.equal(f.displayed().agi, 1);
+  assert.equal(f.displayed().statusPoint, 96);
   f.observe(stats(2, 98, 2));
-  assert.equal(f.displayed().str, 2, 'actual Native snapshots are values, not inferred receipt completion');
-  assert.equal(f.displayed().statusPoint, 98);
+  assert.equal(f.displayed().str, 3, 'lower-revision Native fields cannot overwrite the newer stat state');
+  assert.equal(f.displayed().statusPoint, 96);
+  f.observe(stats(4, 92, 4));
+  assert.equal(f.displayed().str, 4, 'newer Native fields, not receipt order, update displayed values');
+  assert.equal(f.displayed().statusPoint, 92);
 });
 
 test('SSE before HTTP is reflected once and rejection removes only the rejected intent', async () => {
@@ -239,7 +246,11 @@ test('lost acceptance keeps the slot without a Web re-POST; scalar ACK values ne
   g.push(row(g.requests[0], 'CONFIRMED', { receipt: receipt(g.requests[0]) }));
   await flush();
   assert.equal(g.pending(), 0);
+  assert.equal(g.displayed().str, 1, 'matching receipt settles without applying its value');
+  assert.equal(g.displayed().statusPoint, 100);
+  g.observe(stats(2, 98, 2));
   assert.equal(g.displayed().str, 2);
+  assert.equal(g.displayed().statusPoint, 98);
 });
 
 test('a late pushed rejection after a queued response rolls back', async () => {
@@ -373,7 +384,7 @@ class HttpError extends Error {
   constructor(statusCode, message) { super(message); this.statusCode = statusCode; }
 }
 // G8L-211 P-ASYNC-Q: the stat handler returns at the INSERT and never holds a CONFIRMED row, so it has no snapshot to add:
-// the value arrives in the pushed CONFIRMED receipt (scripts/test-g211-p-stat-0.mjs, test-qoc-stat-admission-rejection.mjs).
+// receipt values remain on the result contract; only Native field deltas update the UI (r2 prompt:23–26).
 // These replace the old "CONFIRMED API enriches from the reader" tests, whose reader no longer exists.
 function server(status = 'QUEUED') {
   const commandId = randomUUID(), STATE = Symbol('push-mirror.revision');

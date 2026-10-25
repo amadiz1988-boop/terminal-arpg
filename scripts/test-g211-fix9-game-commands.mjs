@@ -36,8 +36,8 @@ function harness(){
  stateDeltaClient.handle('full',{v:1,t:'full',cid:7,epoch:'native.idle',seq:1,f:{phase:'IDLE'}});
  ${between('const afkStatusSupplyPhases','// G8L-211: supply is a fixed part')}
  let appCommandController=null, appCommandCharId=null, appCommandPageHidden=false;
- const statCommandQueue=[],statCommandQueueLimit=8;const skillCommandProjections=new Map(),itemCommandObservers=new Map(),allocationReceiptVersions=new Map();let statAuthoritativeState=null,statCharacterId=null;
- ${fn('appCommandLaneFull')} ${fn('allocationReceipt')} ${fn('applyAllocationReceiptField')} ${fn('waitAllocationResult')}
+ const statCommandQueue=[],statCommandQueueLimit=8;const skillCommandProjections=new Map(),itemCommandObservers=new Map();let statAuthoritativeState=null,statCharacterId=null;
+ ${fn('appCommandLaneFull')} ${fn('allocationReceipt')} ${fn('waitAllocationResult')}
  ${fn('resetAppCommandScope')} ${fn('appCommandScope')}
  ${fn('deliverAppCommand')} ${fn('rejectAppCommand')} async ${fn('waitAppCommandAcrossPages')}
  ${between("globalThis.addEventListener?.('pagehide', () => { appCommandPageHidden = true; });",'\nconst statHoldTiming')}
@@ -48,7 +48,7 @@ function harness(){
  ${fn('settleResetCommand')} ${fn('supplyTravelRefused')} async ${fn('submitCharacterReset')} this.reset=submitCharacterReset; // supplyTravelRefused: the real P-ASYNC-1 補給中 check (no guard script loaded here = not supplying)
  ${fn('skillRefusalText')}
  ${fn('settleStatIntent')} async ${fn('sendStatIntent')} ${fn('isStatCommandRejection')} async ${fn('processStatCommandQueue')}
- this.startStat=()=>{statAuthoritativeState={hasStatRevision:false};const intent={commandId:crypto.randomUUID(),characterId:7,stat:'str',versions:new Map(allocationReceiptVersions),resolve(){}};statCommandQueue.push(intent);
+ this.startStat=()=>{statAuthoritativeState={hasStatRevision:false};const intent={commandId:crypto.randomUUID(),characterId:7,stat:'str',resolve(){}};statCommandQueue.push(intent);
  void StateDelta.followResult(intent.commandId,{...appCommandScope(7),charId:7,deadlineMs:null});return processStatCommandQueue(intent);};
  ${between("$('#skillList').onclick =", "\n$('#skillList').onchange")}
  async ${fn('confirmItemAction')}

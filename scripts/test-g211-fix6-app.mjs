@@ -367,8 +367,11 @@ test('review stat CONFIRMED before an explicit HTTP refusal never downgrades the
   h.confirm(id); await flush();
   h.requests[0].reject(Object.assign(new Error('insufficient_points'), { status: 409, payload: { rejected: true, reason: 'insufficient_points', admission: 'refused' } }));
   await flush(); assert.equal(h.bus.outcome(h.bus.latest(id)), 'CONFIRMED');
-  assert.equal(h.c.project(h.c.state().character, h.c.state().derived).str, 2);
+  assert.equal(h.c.project(h.c.state().character, h.c.state().derived).str, 1, 'receipt and late refusal cannot change Native values');
+  assert.equal(h.c.state().derived.statusPoint, 100);
   h.c.push({ str: 2, statusPoint: 98, domainRevisions: { stat: 2 } }); await flush();
+  assert.equal(h.c.project(h.c.state().character, h.c.state().derived).str, 2, 'only the Native field push applies the confirmed value');
+  assert.equal(h.c.state().derived.statusPoint, 98);
   assert.equal((await done).accepted, true); assert.equal(h.c.pendingIntents(), 0);
 });
 
@@ -476,6 +479,9 @@ for (const afterDeadline of [false, true]) for (const status of ['CONFIRMED', 'R
     if (status === 'CONFIRMED') { h.replay.opened(); h.replay.full({ epoch: 'skill-bfcache' }); await flush(); assert.deepEqual(h.reads, [[7, id]]); }
     else h.deliver(id, status, { reasonCode: 'DENIED' });
     await skill.done;
+    assert.equal(h.c.state().derived.skills[0].level, 1, 'replayed receipt closes the original command without painting its level');
+    assert.equal(h.c.state().derived.skillPoint, 3);
+    if (status === 'CONFIRMED') h.c.push({ skills: [{ id: 1, level: 2 }, { id: 2, level: 4 }], skillPoint: 2 });
     assert.equal(h.c.state().derived.skills[0].level, status === 'CONFIRMED' ? 2 : 1);
     assert.equal(h.c.state().derived.skillPoint, status === 'CONFIRMED' ? 2 : 3);
     assert.equal(h.requests.length, 1); assert.equal(h.refreshes.length, 0); assert.equal(h.bus.pending().length, 0);

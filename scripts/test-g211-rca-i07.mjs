@@ -42,7 +42,7 @@ test('I-07 actual entry renderer applies incoming world once and keeps the lamp 
   const retired = new AbortController();
   const apply = runInNewContext(`let lastState = null, sessionStartedAt, sessionEndedAt, currentRunning;
     let appCommandController = retired, appCommandCharId = 8, statAuthoritativeState = null, statCharacterId = null;
-    const statCommandQueue = [], skillCommandProjections = new Map(), itemCommandObservers = new Map(), allocationReceiptVersions = new Map();
+    const statCommandQueue = [], skillCommandProjections = new Map(), itemCommandObservers = new Map();
     const pendingItemCommands = new Set(), optimisticItemActions = new Map();
     ${app.slice(resetStart, resetEnd)}
     ${body}; applyGameEntryLeanState`, {

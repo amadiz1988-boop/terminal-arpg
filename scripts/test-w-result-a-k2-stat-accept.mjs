@@ -28,20 +28,20 @@ function harness() {
     let appCommandController = null, appCommandCharId = null;
     const statCommandQueue = [], skillCommandProjections = new Map(), itemCommandObservers = new Map(), pendingItemCommands = new Set(), optimisticItemActions = new Map();
     let statAuthoritativeState = null, statCharacterId = null;
-    const allocationReceiptVersions = new Map();
-    ${fn('allocationReceipt')} ${fn('applyAllocationReceiptField')} ${fn('deliverAppCommand')}
+    ${fn('allocationReceipt')} ${fn('deliverAppCommand')}
     ${fn('resetAppCommandScope')} ${fn('appCommandScope')} ${fn('currentStatDomainState')} ${fn('normalizeStatDomainState')}
     ${fn('settleStatIntent')} ${fn('rejectStatIntent')} ${fn('reconcilePendingStatCommands')} ${fn('observeStatSnapshot')} ${fn('projectStatState')}
     async ${fn('sendStatIntent')} ${fn('isStatCommandRejection')} async ${fn('processStatCommandQueue')}
     this.start = () => {
       statAuthoritativeState = { hasStatRevision: false, str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1, remainingStatPoints: 10, statRevision: 0 };
-      const intent = { commandId: ${JSON.stringify(id)}, characterId: 7, stat: 'str', versions: new Map(allocationReceiptVersions),
+      const intent = { commandId: ${JSON.stringify(id)}, characterId: 7, stat: 'str',
         resolve(outcome) { this.settled = outcome; this.settlements = (this.settlements ?? 0) + 1; } };
       statCommandQueue.push(intent);
       void StateDelta.followResult(intent.commandId, { ...appCommandScope(7), charId: 7, deadlineMs: null });
       return { intent, done: processStatCommandQueue(intent) };
     };
     this.queueLength = () => statCommandQueue.length;
+    this.state = () => lastState;
     this.reflect = () => observeStatSnapshot({ str: 2, agi: 1, vit: 1, int: 1, dex: 1, luk: 1, statusPoint: 8 });
     this.reconcile = reconcilePendingStatCommands;`, context);
   return { c: context, node, requests, bus: context.StateDelta.commands, notice: () => node('#statNotice').textContent };
@@ -66,6 +66,8 @@ for (const [name, answer, expected] of POST_ANSWERS) {
     h.c.reconcile();
     assert.equal(intent.settled?.accepted === true, expected.confirmed);
     assert.equal(intent.settlements ?? 0, expected.confirmed ? 1 : 0);
+    assert.equal(h.c.state().derived.str, 1, 'neither HTTP values nor a matching receipt update Native fields');
+    assert.equal(h.c.state().derived.statusPoint, 10);
     assert.equal(h.c.queueLength(), expected.confirmed ? 0 : 1);
     assert.equal(h.bus.latest(id)?.status ?? null, expected.busStatus);
     assert.match(h.notice(), expected.notice);

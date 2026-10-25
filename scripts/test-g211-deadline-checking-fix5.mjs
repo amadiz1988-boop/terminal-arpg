@@ -302,7 +302,7 @@ function itemHarness(inventory) {
     optimisticItemActions: new Map(), pendingItemCommands: new Set(), pushedStateWaiters: new Set(), nonConsumableTravelItemIds: new Set(),
     itemCommandObservers: new Map(), // fix9: the item click registers an observer per commandId
     statCommandQueue: [], skillCommandProjections: new Map(), statAuthoritativeState: null, statCharacterId: null,
-    allocationReceiptVersions: new Map(), statCommandQueueLimit: 8,
+    statCommandQueueLimit: 8,
     taken: false, stateStreamSession: { isTaken: () => ctx.taken },
     equipmentSlotBits: [[2, 'right_hand']], selectedCardBinId: null, selectedCardItemKey: null, selectedCardInventoryIndex: null,
     refreshes: 0, refresh() { ctx.refreshes += 1; }, renderInventory() {}, shownEquipment: [], setEquipment(character, list) { ctx.shownEquipment = list; },

@@ -10695,7 +10695,6 @@ const statCommandQueue = [];
 const statCommandQueueLimit = 8;
 const skillCommandProjections = new Map();
 const itemCommandObservers = new Map();
-const allocationReceiptVersions = new Map();
 function appCommandLaneFull() {
   return statCommandQueue.length + skillCommandProjections.size + pendingItemCommands.size >= statCommandQueueLimit;
 }
@@ -10706,16 +10705,6 @@ function allocationReceipt(row, kind, key) {
   if (kind === 'stat') return receipt.stat === key && count(receipt.value) && count(receipt.applied) && receipt.applied <= receipt.value ? receipt : null;
   return receipt.skillId === key && count(receipt.level) && typeof receipt.up === 'boolean' ? receipt : null;
 }
-function applyAllocationReceiptField(owner, field, value, decreasing = false) {
-  if (owner[field] === false) return;
-  const version = allocationReceiptVersions.get(field) ?? 0;
-  if (version !== (owner.versions.get(field) ?? 0)) {
-    const current = lastState.derived[field];
-    if (Number.isFinite(current)) value = decreasing ? Math.min(current, value) : Math.max(current, value);
-  }
-  lastState = { ...lastState, derived: { ...lastState.derived, [field]: value } };
-  allocationReceiptVersions.set(field, version + 1);
-}
 function waitAllocationResult(commandId, charId, kind, key, scope, deadlineMs, onDeadline) {
   const bus = globalThis.StateDelta.commands;
   return globalThis.StateDelta.followResult(commandId, { charId, deadlineMs, join: true,
@@ -10724,11 +10713,11 @@ function waitAllocationResult(commandId, charId, kind, key, scope, deadlineMs, o
     signal: scope.signal, isCurrent: scope.isCurrent, onDeadline });
 }
 function observeSkillAllocationField(field) {
-  for (const intent of statCommandQueue) if (field === intent.stat || field === 'statusPoint') intent[field] = false;
   for (const [id, projection] of skillCommandProjections) {
-    if (['skills', 'skillPoint', 'basicSkillLevel'].includes(field)) projection[field] = false;
-    if (projection.closed && !projection.skills && !projection.skillPoint &&
-        (projection.skillId !== 1 || !projection.basicSkillLevel)) skillCommandProjections.delete(id);
+    if (['skills', 'skillPoint', 'basicSkillLevel'].includes(field)) projection.observedFields.add(field);
+    // Field arrivals retire only stale UI occupancy, never suppress or apply receipt values.
+    if (projection.closed && projection.observedFields.has('skills') && projection.observedFields.has('skillPoint') &&
+        (projection.skillId !== 1 || projection.observedFields.has('basicSkillLevel'))) skillCommandProjections.delete(id);
   }
 }
 let appCommandController = null, appCommandCharId = null, appCommandPageHidden = false;
@@ -10736,7 +10725,7 @@ function resetAppCommandScope() {
   appCommandController?.abort(); appCommandController = null; appCommandCharId = null;
   globalThis.CommandTracking?.cancelAll();
   for (const intent of [...statCommandQueue]) settleStatIntent(intent, { accepted: false, reason: 'character_changed' });
-  statAuthoritativeState = null; statCharacterId = null; skillCommandProjections.clear(); allocationReceiptVersions.clear();
+  statAuthoritativeState = null; statCharacterId = null; skillCommandProjections.clear();
   for (const observer of itemCommandObservers.values()) if (observer.pendingKey != null) { pendingItemCommands.delete(observer.pendingKey); optimisticItemActions.delete(observer.pendingKey); }
   itemCommandObservers.clear();
 }
@@ -10918,9 +10907,6 @@ function reconcilePendingStatCommands() {
     } else if (command.status === 'CONFIRMED') {
       const receipt = allocationReceipt(command, 'stat', intent.stat);
       if (!receipt) continue;
-      applyAllocationReceiptField(intent, intent.stat, receipt.value);
-      applyAllocationReceiptField(intent, 'statusPoint', receipt.points, true);
-      statAuthoritativeState = normalizeStatDomainState({ ...lastState.derived, remainingStatPoints: lastState.derived.statusPoint });
       settleStatIntent(intent, { accepted: true, commandId: intent.commandId, applied: receipt.applied });
     } else if (!intent.closed && globalThis.StateDelta.commands.outcome(command) === 'UNKNOWN_CLOSED') {
       intent.closed = true; intent.resolve({ accepted: false, reason: command.reasonCode });
@@ -11000,7 +10986,7 @@ async function processStatCommandQueue(intent) {
       error.payload = result;
       throw error;
     }
-    // The HTTP acceptance never supplies values; only the command's Native receipt can do that.
+    // Acceptance and receipts settle commands; only Native field deltas supply displayed values.
     intent.awaitingLive = result?.accepted === true;
     deliverAppCommand(result, intent.commandId, intent.characterId);
     $('#statNotice').textContent = statCommandQueue.length
@@ -11055,7 +11041,6 @@ function addStatusPoint(stat) {
       stat,
       characterId: statCharacterId,
       resolve: resolveIntent,
-      versions: new Map(allocationReceiptVersions),
       experience: statExperience,
     };
   statCommandQueue.push(intent);
@@ -11316,8 +11301,7 @@ $('#skillList').onclick = async (event) => {
   if (appCommandLaneFull() || [...skillCommandProjections.values()].some(p => p.skillId === skillId)) { $('#skillNotice').textContent = '配點確認中，請稍候'; return; }
   const meta = characterCommandMeta('inventory'),
     commandId = meta.commandId ?? crypto.randomUUID(), bus = globalThis.StateDelta.commands,
-    projection = { skillId, charId: skillCharId, skills: true, skillPoint: true, basicSkillLevel: true,
-      versions: new Map(allocationReceiptVersions) };
+    projection = { skillId, charId: skillCharId, observedFields: new Set() };
   skillCommandProjections.set(commandId, projection);
   button.disabled = true;
   $('#skillNotice').textContent = '技能配點確認中';
@@ -11329,7 +11313,10 @@ $('#skillList').onclick = async (event) => {
     if (!scope.isCurrent()) return;
     deliverAppCommand(posted, commandId, skillCharId);
   }).catch(error => {
-    if (!scope.isCurrent() || bus.isTerminal(bus.latest(commandId))) return;
+    if (!scope.isCurrent()) return;
+    const terminal = error.payload?.command ?? error.data?.command;
+    if (allocationReceipt(terminal, 'skill', skillId)) deliverAppCommand(terminal, commandId, skillCharId);
+    if (bus.isTerminal(bus.latest(commandId))) return;
     if (!rejectAppCommand(error, commandId, skillCharId))
       $('#skillNotice').textContent = globalThis.StateDelta.COMMAND_OUTCOME_TEXT.CHECKING;
   });
@@ -11343,13 +11330,6 @@ $('#skillList').onclick = async (event) => {
     if (!scope.isCurrent() || !settled) return;
     const outcome = bus.outcome(settled);
     if (outcome === 'CONFIRMED') {
-      const receipt = allocationReceipt(settled, 'skill', skillId), skills = lastState.derived.skills ?? [];
-      const changed = { ...(skills.find(skill => Number(skill.id) === skillId) ?? { id: skillId }),
-        level: receipt.level, lv: receipt.level, up: receipt.up };
-      applyAllocationReceiptField(projection, 'skills', skills.some(skill => Number(skill.id) === skillId)
-        ? skills.map(skill => Number(skill.id) === skillId ? changed : skill) : [...skills, changed]);
-      applyAllocationReceiptField(projection, 'skillPoint', receipt.points, true);
-      if (skillId === 1) applyAllocationReceiptField(projection, 'basicSkillLevel', receipt.level);
       setCharacter(lastState.character, lastState.derived);
       $('#skillNotice').textContent = '伺服器已確認技能配點';
     } else if (outcome === 'UNKNOWN_CLOSED') {

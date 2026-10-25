@@ -63,7 +63,7 @@ const press = async h => {
   return { button, done };
 };
 
-test('confirmed skill command waits for the pushed row, then keeps the applied level without events API', async () => {
+test('confirmed skill receipt settles without changing values; Native fields apply the level without events API', async () => {
   const h = rig();
   const { button, done } = await press(h);
   assert.equal(h.posted.length, 1);
@@ -76,6 +76,9 @@ test('confirmed skill command waits for the pushed row, then keeps the applied l
   h.deliver('CONFIRMED', { receipt: { skillId: 1, level: 2, points: 2, up: true } });
   await done;
   assert.equal(h.node('#skillNotice').textContent, '伺服器已確認技能配點');
+  assert.equal(h.c.state().derived.skills[0].level, 1, 'receipt alone cannot apply the skill level');
+  assert.equal(h.c.state().derived.skillPoint, 3, 'receipt alone cannot spend displayed points');
+  h.c.push({ ...h.c.state().derived, skills: [{ id: 1, level: 2 }], skillPoint: 2 });
   assert.equal(h.c.state().derived.skills[0].level, 2);
   assert.equal(h.c.state().derived.skillPoint, 2);
   assert.deepEqual(h.calls, ['/api/skill-point']);
@@ -129,7 +132,11 @@ test('deadline shows CHECKING without rollback, and a later pushed CONFIRMED is 
   h.deliver('CONFIRMED', { receipt: { skillId: 1, level: 2, points: 2, up: true } });
   await done;
   assert.equal(h.node('#skillNotice').textContent, '伺服器已確認技能配點');
+  assert.equal(h.c.state().derived.skills[0].level, 1, 'late receipt ends checking, not the Native field state');
+  assert.equal(h.c.state().derived.skillPoint, 3);
+  h.c.push({ ...h.c.state().derived, skills: [{ id: 1, level: 2 }], skillPoint: 2 });
   assert.equal(h.c.state().derived.skills[0].level, 2);
+  assert.equal(h.c.state().derived.skillPoint, 2);
   assert.equal(h.t.timers.size, 0);
   assert.deepEqual(h.calls, ['/api/skill-point'], 'no readback GET after the deadline');
 });

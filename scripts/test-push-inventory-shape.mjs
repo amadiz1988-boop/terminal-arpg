@@ -280,7 +280,7 @@ test('a confirmed equip keeps the pushed inventory generation, so the next unequ
     awaitPushed: async (check) => check(), markExperienceAuthoritative() {}, playCombatSound() {}, renderInventory() {},
     setEquipment() {}, setItemActionNotice() {}, refresh() {}, optimisticItemActions: new Map(), setTimeout, clearTimeout, AbortController,
     $: () => ({}), inventoryLoading: false, stateStreamSession: { isTaken: () => false },
-    statCommandQueue: [], skillCommandProjections: new Map(), allocationReceiptVersions: new Map(),
+    statCommandQueue: [], skillCommandProjections: new Map(),
   });
   // W2 fix3: confirmItemAction also follows the pushed command row (StateDelta.raceItemCommand, index.html load order). W2 fix5: the
   // confirmed slot goes into the pushed base through GhostIslandItemOptimistic.confirmSlot and is shown through setInventory.

@@ -105,17 +105,19 @@ describe('D7 shared UI lane / Native fields and receipt-only settlement', () => 
     h.c.change(); await next.done;
   });
 
-  it.each(['resolve', 'reject'])('HTTP %s can enrich a receiptless terminal without another push', async transport => {
-    const h = rig(), done = h.c.add('str');
+  it.each([['stat', 'resolve'], ['stat', 'reject'], ['skill', 'resolve'], ['skill', 'reject']])('HTTP %s %s can enrich a receiptless terminal without another push', async (kind, transport) => {
+    const h = rig(), done = kind === 'stat' ? h.c.add('str') : h.skill().done;
     h.push(0, 'CONFIRMED'); await flush();
-    const command = { commandId: h.requests[0].body.commandId, charId: 7, action: 'allocate_stat_point', status: 'CONFIRMED',
-      receipt: { stat: 'str', value: 4, points: 91, applied: 3 } };
+    const command = { commandId: h.requests[0].body.commandId, charId: 7, action: `allocate_${kind}_point`, status: 'CONFIRMED',
+      receipt: kind === 'stat' ? { stat: 'str', value: 4, points: 91, applied: 3 } : { skillId: 1, level: 5, points: 0, up: false } };
     if (transport === 'resolve') h.requests[0].resolve({ command });
     else h.requests[0].reject(Object.assign(new Error('lost acceptance'), { data: { command } }));
     await flush();
     expect(h.c.pending()).toBe(0);
-    expect((await done).accepted).toBe(true);
-    expect(h.c.view()).toMatchObject({ str: 1, statusPoint: 100 });
+    if (kind === 'stat') expect((await done).accepted).toBe(true);
+    else await done;
+    expect(h.c.view()).toMatchObject({ str: 1, statusPoint: 100, skillPoint: 8 });
+    expect(h.c.state().derived.skills[0]).toMatchObject({ level: 1, up: true });
     expect(h.requests).toHaveLength(1);
   });
   it('an existing item action occupies the same eight slots and is blocked when stat/skill fill them', async () => {
