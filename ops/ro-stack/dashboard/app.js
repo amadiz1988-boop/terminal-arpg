@@ -11424,7 +11424,7 @@ $('#skillList').onchange = async (event) => {
   } catch (error) {
     $('#skillNotice').textContent = error.message;
   } finally {
-    await refresh();
+    row.querySelectorAll('input, select').forEach((element) => { element.disabled = false; });
   }
 };
 $('#firstJobChoices').onclick = (event) => {

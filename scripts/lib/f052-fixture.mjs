@@ -60,7 +60,8 @@ export function serverFixture({controller = null, mode = 'production', authentic
 const app = readRepo('ops/ro-stack/dashboard/app.js');
 export function browserFixture({server = serverFixture(), failure = null} = {}) {
   const nodes = new Map(), requests = [], timers = new Map(), waiters = new Set();
-  const effects = {refresh: 0, render: 0};
+  const effects = {refresh: 0, render: 0}, waitStarted = Promise.withResolvers();
+  waiters.add = waiter => { Set.prototype.add.call(waiters, waiter); waitStarted.resolve(); return waiters; };
   const node = key => { if (!nodes.has(key)) nodes.set(key, {}); return nodes.get(key); };
   const context = vm.createContext({URL, Headers, AbortController, performance, crypto: {randomUUID},
     location: {href: 'https://example.test/'}, inventoryLoading: false, console,
@@ -82,7 +83,7 @@ export function browserFixture({server = serverFixture(), failure = null} = {}) 
     this.state = () => lastState;
     this.push = derived => {lastState = {...lastState, derived}; for (const waiter of pushedStateWaiters) waiter();};
   `, context, app);
-  return {context, node, requests, effects, timers, waiters, server};
+  return {context, node, requests, effects, timers, waiters, server, waitStarted: waitStarted.promise};
 }
 
 export function changeAutomation(h, {mode = 'attack', enabled = true, setting = false} = {}) {

@@ -21,3 +21,25 @@ test('F052 production refuses every controller state and resend without world re
     }
   }
 });
+
+test('F052 preserves auth, origin, takeover and request-format refusals before dispatch', {timeout: 10000}, async () => {
+  for (const [options, body, status, message] of [
+    [{authenticated: false}, payload(), 401, '請先登入'],
+    [{originAllowed: false}, payload(), 403, '拒絕跨站操作'],
+    [{canWrite: false}, payload(), 409, 'state_session_taken'],
+    [{}, {mode: 'attack'}, 422, 'invalid_command_id'],
+    [{}, '{', 400, 'JSON 格式錯誤'],
+  ]) {
+    const h = serverFixture(options), reply = await h.post(body);
+    assert.equal(reply.status, status);
+    assert.equal(reply.body.error, message);
+    assert.equal(Object.values(h.calls).every(count => count === 0), true);
+  }
+});
+
+test('F052 isolated-test retains its existing diagnostic queue and 202 response', {timeout: 10000}, async () => {
+  const h = serverFixture({mode: 'isolated-test'}), body = payload();
+  assert.deepEqual(await h.post(body), {status: 202, body: {isolated: true, mode: 'attack'}});
+  assert.equal(h.calls.queue, 1);
+  assert.equal(h.calls.controller, 0);
+});
