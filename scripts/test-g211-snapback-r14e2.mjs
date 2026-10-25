@@ -240,7 +240,7 @@ test('r14e2: social/whisper/guild, voice, mail and diary reach real app handlers
     window: {dispatchEvent: event => emitted.push(event)}, CustomEvent: class {constructor(type, options) {this.type = type; this.detail = options.detail;}},
     fetch() {throw Error('push must never read');}, console};
   const begin = source.indexOf("  for (const type of ['social','gameplay','voice','service'");
-  const end = source.indexOf('  // Native has not supplied', begin);
+  const end = source.indexOf("  stream.addEventListener('taken'", begin);
   vm.runInNewContext(source.slice(begin, end), context);
   try {
     await settle(); const before = h.reads(), mark = h.response.writes.length;
