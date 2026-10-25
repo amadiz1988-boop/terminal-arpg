@@ -2,12 +2,18 @@ import {expect, it} from 'vitest';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {fileURLToPath} from 'node:url';
+import {readFileSync} from 'node:fs';
 
 // PLAN ①b/c/e: execute the unchanged, complete service entry modules, not extracted callbacks.
 // Only the browser/HTTP and Native transport boundaries are fixtures. In particular neither
 // connectServicePush, StateEventSource, the delta client, nor C8 replay is substituted.
 const run = promisify(execFile);
 const root = fileURLToPath(new URL('../../', import.meta.url));
+it('service combat receiver has its exact F028 registry row and F147 residual route remains', () => {
+  const registry = JSON.parse(readFileSync(new URL('../../docs/g211/flow-registry.json', import.meta.url), 'utf8'));
+  expect(registry.entries).toContainEqual({kind:'sse-event', file:'ops/ro-stack/dashboard/service-push.mjs', key:'listen:combat', flow:'F028'});
+  expect(registry.entries).toContainEqual({kind:'route',file:'ops/ro-stack/dashboard.mjs',key:'GET /api/combat-snapshot',flow:'F147',residual:'2026-11-30'});
+});
 const mutations = [
   {name: 'native-default', file: '/service-push.mjs',
     from: 'EventSourceImpl = globalThis.StateDelta.StateEventSource', to: 'EventSourceImpl = globalThis.EventSource',
@@ -36,7 +42,9 @@ import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import {EventEmitter} from 'node:events';
+import {mock} from 'node:test';
 const [root, caller, scenario] = process.argv.slice(1);
+if(scenario==='healthy-reconnect')mock.timers.enable({apis:['setInterval']});
 const base = pathToFileURL(root + '/');
 const {StateSseBroker} = await import(new URL('ops/ro-stack/state-sse.mjs', base));
 const {PaNotifyRelay} = await import(new URL('ops/ro-stack/pa-notify-relay.mjs', base));
@@ -55,7 +63,7 @@ const advance = async ms => {
     if (!next) break;
     now = next[1].at; timers.delete(next[0]); next[1].fn(); await drain();
   }
-  now = until; await drain();
+  now = until; if(scenario==='healthy-reconnect')mock.timers.tick(ms); await drain();
 };
 class Node extends EventTarget {
   constructor(tag = 'div') {super(); this.tagName = tag.toUpperCase(); this.children = []; this.dataset = {}; this.hidden = false; this.inert = false; this.disabled = false; this.textContent = ''; this.paused = true; this.style = {setProperty(){}}; const classes = new Set(); this.classList = {contains: k => classes.has(k), add: k => classes.add(k), remove: k => classes.delete(k), toggle(k,v) {const on = v ?? !classes.has(k); if (on) classes.add(k); else classes.delete(k); return on;}};}
@@ -76,7 +84,7 @@ let nativeReject;
 const transport = new FakeTransport();transport.onReject = listener => {nativeReject=listener;};
 const relay = new PaNotifyRelay({transport, clock: () => now, random: () => 0}); transport.up();
 let stateReads = 0;
-const broker = new StateSseBroker({relay, clock: () => now, heartbeatMs: 600000, changeCheckMs: 600000,
+const broker = new StateSseBroker({relay, clock: () => now, heartbeatMs: scenario==='healthy-reconnect'?10000:600000, changeCheckMs: 600000,
   loadState: async () => {stateReads++; throw Error('no state/DB reads');}, log(){}});
 broker.applySettings({delta:true});
 const snapshot = {accountId:8,charId:7,consistent:true,revision:10,map:'g8l_hub',onHub:true,available:false,
@@ -85,7 +93,7 @@ const snapshot = {accountId:8,charId:7,consistent:true,revision:10,map:'g8l_hub'
 if(scenario==='native-map') {snapshot.available=true;snapshot.native.admission.service_gacha_draw=true;snapshot.native.machines={refine:{prices:{'1':5,'10':50},admission:{'1':true,'10':true}}};}
 const response = data => new Response(JSON.stringify(data), {headers:{'content-type':'application/json'}});
 let disabled = scenario === 'disabled', http503 = scenario === 'http503';
-if (scenario === 'capacity' || scenario === 'hidden') broker.maximumViewers = 0;
+if (scenario === 'capacity' || scenario === 'hidden' || scenario === 'repeated429') broker.maximumViewers = 0;
 if (disabled) broker.applySettings({delta:true,enabled:false});
 function streamFetch(url, options) {
   let controller, status, headers, ended = false;
@@ -98,7 +106,7 @@ function streamFetch(url, options) {
   });
   record.response = res;
   options.signal.addEventListener('abort', () => {record.aborted=true;res.emit('close');res.end();}, {once:true});
-  if(http503) {http503=false;res.writeHead(503,{'content-type':'application/json','retry-after':new Date(now+30000).toUTCString()});res.end('{}');}
+  if(http503 || scenario==='repeated503') {http503=false;res.writeHead(503,{'content-type':'application/json','retry-after':new Date(now+30000).toUTCString()});res.end('{}');}
   else {
     const q = new URL(url,'http://fixture.invalid').searchParams;
     broker.subscribe({response:res,accountId:8,characterId:7,optIn:true,token:q.get('token'),resume:q.has('resume'),forceFull:q.has('full')});
@@ -157,6 +165,25 @@ try {
     broker.maximumViewers=100;
     await advance(1);assert.equal(streams.length,2,'exactly one retry at actual 30s boundary');assert.deepEqual(navigations,[]);
     await pushFull();assert.equal(panel.inert,false,'accepted Native full clears capacity lock');
+  } else if(scenario==='repeated429'||scenario==='repeated503'||scenario==='repeated-reject') {
+    const refuse=async()=>{if(scenario==='repeated-reject'){nativeReject({cid:7,token:transport.tokens.get(7)});await drain();}};
+    await refuse();
+    for(let i=0;i<2;i++) {
+      if(i===0){await advance(1000);await visible(true);await visible(false);}
+      await advance(scenario==='repeated-reject'?(i===0?3999:4999):(i===0?28999:29999));
+      assert.equal(streams.length,i+1,'refusal Retry-After floor');
+      await advance(1);assert.equal(streams.length,i+2,'two automatic retry opportunities');await refuse();
+    }
+    assert.deepEqual(navigations,['/'],'third capacity refusal terminates the shared allowance');
+    await advance(120000);assert.equal(streams.length,3,'capacity refusal retries are bounded');
+  } else if(scenario==='healthy-reconnect') {
+    await pushFull();streams[0].response.end();await drain();assert.equal(panel.inert,true);
+    await advance(1000);assert.equal(streams.length,2);
+    // Exercise the actual broker heartbeat producer, not an invented hubHealthy frame.
+    for(let i=0;i<8;i++){await advance(5000);broker.heartbeatTimer?null:assert.fail('broker heartbeat is active');}
+    assert.deepEqual(navigations,[],'healthy broker no-full must outlive disconnect deadline');
+    assert.equal(panel.inert,true,'heartbeat must not unlock writes without baseline');
+    await pushFull(2);assert.equal(panel.inert,false);
   } else if(scenario==='disabled') {
     assert.equal(streams[0].status,503);assert.equal(streams[0].headers['retry-after'],undefined,'real disabled broker supplies no header');
     broker.applySettings({enabled:true,delta:true});await advance(1000);assert.equal(streams.length,2);await pushFull();assert.equal(panel.inert,false);
@@ -218,6 +245,7 @@ try {
 
 for (const caller of ['gacha', 'auction']) for (const scenario of [
   'capacity', 'http503', 'disabled', 'reject', 'hidden', 'waiting', 'taken', 'disconnect', 'hub-down', 'c8',
+  'healthy-reconnect', 'repeated429', 'repeated503', 'repeated-reject',
   ...(caller === 'gacha' ? ['native-map'] : []),
 ]) it(`${caller} real caller/default fetch SSE: ${scenario}`, async () => {
   const {stdout, stderr} = await run(process.execPath, ['--max-old-space-size=1024', '--experimental-vm-modules',

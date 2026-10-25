@@ -8,17 +8,30 @@ import path from 'node:path';
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const dashboard = 'ops/ro-stack/dashboard/';
 const cases = [
+  {name: 'healthy-proof-no-wait', file: 'app.js',
+    from: '        stateStreamSession.degrade?.(); stateStreamWaiting.start(stream);', to: '',
+    suite: 'test-g211-stream-waiting.mjs', pattern: 'default broker heartbeat', expected: 'healthy baseline wait must cancel only the disconnect deadline'},
+  {name: 'watchdog-no-open-grace', file: 'app.js',
+    from: 'Date.now() - stateStream.openedAt >= 2 * stateStreamHeartbeatMs && ', to: '',
+    suite: 'test-g211-stream-waiting.mjs', pattern: 'watchdog open grace', expected: 'fresh open must survive the 5s watchdog'},
+  {name: 'healthy-lock-masks-silence', file: 'app.js',
+    from: '(connectionLock?.isLocked() && !stateStreamWaiting.waiting())', to: 'connectionLock?.isLocked()',
+    suite: 'test-g211-stream-waiting.mjs', pattern: 'healthy-wait lock still', expected: 'a healthy-wait lock cannot disable silence detection'},
+  {name: 'unbounded-capacity', file: 'state-delta.js',
+    from: 'if (++capacityRefusals > 2)', to: 'if (++capacityRefusals > Infinity)',
+    suite: 'test-g211-stream-waiting.mjs', pattern: 'shared capacity allowance', expected: 'third refusal exhausts two automatic retries'},
+
   {name: 'body-position-authority', file: 'state-delta.js',
     from: '        // Read-model timestamps never compete with Native position freshness, even while disconnected.',
     to: '        if (Number(body.derived?.updatedAt) > positionAt) return body;',
     suite: 'test-g211-snapback.mjs', pattern: 'newer body timestamps', expected: '120'},
   {name: 'healthy-wait-deadline', file: 'app.js',
-    from: '  onWaiting: () => { connectionLock?.restored(); stateStreamResubscribe?.reset(); },',
-    to: '  onWaiting: () => { connectionLock?.restored(); stateStreamResubscribe?.reset(); setTimeout(() => location.assign("/?disconnected=1"), 30000); },',
+    from: '  onWaiting: () => { connectionLock?.waiting(); },',
+    to: '  onWaiting: () => { connectionLock?.waiting(); setTimeout(() => location.assign("/?disconnected=1"), 30000); },',
     suite: 'test-g211-snapback-r13b.mjs', pattern: 'waiting: degraded', expected: '1 !== 0'},
   {name: 'capacity-as-disconnect', file: 'state-delta.js',
-    from: '        clearTimer(timer); timer = null; capacity = true; probing = false; immediate = false;',
-    to: '        this.lost(); capacity = false; probing = false; immediate = false;',
+    from: '        if (!locked || capacity) waiting();',
+    to: '        capacity = false; this.lost();',
     suite: 'test-g211-stream-waiting.mjs', pattern: 'capacity 429/503', expected: 'one connect after Retry-After'},
   {name: 'hub-loss-as-healthy', file: 'app.js',
     from: '    if (data.hubHealthy !== true) {', to: '    if (data.hubHealthy === false) {',
@@ -55,7 +68,7 @@ describe('G211 client reverse mutations (in memory only)', () => {
       registerHooks({load(url,context,next){const result=next(url,context);return url===target?{...result,source:mutate(String(result.source))}:result;}});`;
     const temp = path.join(path.dirname(root), 'tmp-client-mutations', mutation.name);
     mkdirSync(temp, {recursive: true});
-    const env = {...process.env, TEMP: temp, TMP: temp, TMPDIR: temp};
+    const env: NodeJS.ProcessEnv = {...process.env, TEMP: temp, TMP: temp, TMPDIR: temp};
     delete env.NODE_TEST_CONTEXT;
     const started = Date.now();
     const child = spawnSync(process.execPath, ['--max-old-space-size=1024',

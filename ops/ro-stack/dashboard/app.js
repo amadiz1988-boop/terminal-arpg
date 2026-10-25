@@ -4605,7 +4605,7 @@ function compactMinimapViewport() {
 // the next 250 ms clock tick, not after the watchdog's two windows (stateStreamHealthy); a closed stream (onerror nulls
 // stateStream) shows it at once. Otherwise the delay counts from the last frame or heartbeat this page received.
 function minimapPushLive() {
-  return stateStreamSeenStream === stateStream && Date.now() - stateStreamSeenAt < stateStreamHeartbeatMs;
+  return !stateStreamWaiting.waiting() && stateStreamSeenStream === stateStream && Date.now() - stateStreamSeenAt < stateStreamHeartbeatMs;
 }
 function minimapPushAgeMs() {
   return stateStreamSeenAt > 0 ? Math.max(0, Date.now() - stateStreamSeenAt) : null;
@@ -5111,7 +5111,7 @@ function closeStateStreamTemporarily() {
   stateStream = null;
 }
 const stateStreamWaiting = globalThis.StateDelta.createFullWait({
-  onWaiting: () => { connectionLock?.restored(); stateStreamResubscribe?.reset(); },
+  onWaiting: () => { connectionLock?.waiting(); },
 });
 // A dropped push stream locks the screen and backs off; full unlocks, 30 s returns to login.
 const CONNECTION_LOCK_DEADLINE_MS = 30_000;
@@ -5162,7 +5162,7 @@ function connectionDropped(retryAfterMs = 0, capacity = false) {
   if (!connectionLock || connectionLock.isExpired?.() || stateStreamSession.isTaken()) return;
   setInventoryLoading(true);
   if (capacity) connectionLock.capacity(); else connectionLock.lost();
-  stateStreamResubscribe?.start(retryAfterMs);
+  if (!connectionLock.isExpired?.()) stateStreamResubscribe?.start(retryAfterMs);
 }
 // G8L-211: pushed full/delta apply directly; reconnect carries lastEventId.
 // Set by the apply callbacks below when a pushed frame could not be applied to the screen; read by the stream listeners.
@@ -5250,6 +5250,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       (connectionLock?.isLocked() || inventoryLoading ? '&full=1' : ''),
   );
   stateStream = stream;
+  stream.openedAt = Date.now(); // watchdog grace only; never a receive/liveness watermark
   stateStreamInterest = interest;
   (typeof commandReplayClient === 'function' ? commandReplayClient() : null)?.opened();
   const seen = () => {
@@ -5260,7 +5261,11 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
     seen();
     try {
-      stateDeltaClient?.handle('heartbeat', JSON.parse(event.data));
+      const data = JSON.parse(event.data);
+      stateDeltaClient?.handle('heartbeat', data);
+      if (Number.isFinite(data.timestamp) && data.epoch === undefined && data.seq === undefined) {
+        stateStreamSession.degrade?.(); stateStreamWaiting.start(stream);
+      }
     } catch {}
   });
   // A Native gone is not a disconnect: the stream is live and Native answered that the character is not on the map-server
@@ -5382,6 +5387,9 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
     stateDeltaClient?.suspend();
     if (data.hubHealthy !== true) {closeStateStreamTemporarily(); connectionDropped(); return;}
     stateStreamSession.degrade?.();
+    // Preserve the explicit legacy healthy-wait signal's UI contract; timestamp-only
+    // heartbeat proof above never unlocks a disconnected client's stale baseline.
+    connectionLock?.restored();
     stateStreamWaiting.start(stream);
   });
   stream.addEventListener('taken', () => {
@@ -5416,8 +5424,8 @@ function restartStatePolling({ loadQuest = true } = {}) {
   openStateStream();
   // G8L-211: nothing here reads /api/state on a timer; silence detection only.
   streamWatchdog = setInterval(() => {
-    if (stateStreamSession.isTaken() || connectionLock?.isLocked()) return;
-    if (stateStream?.readyState === 1 && !stateStreamHealthy()) {
+    if (stateStreamSession.isTaken() || (connectionLock?.isLocked() && !stateStreamWaiting.waiting())) return;
+    if (stateStream?.readyState === 1 && Date.now() - stateStream.openedAt >= 2 * stateStreamHeartbeatMs && !stateStreamHealthy()) {
       stateDeltaClient?.suspend();
       closeStateStreamTemporarily();
       connectionDropped();

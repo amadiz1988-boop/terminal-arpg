@@ -319,11 +319,16 @@
   function setLiveState(state) {
     liveState = state;
     dom.liveStatus.textContent = state?.status ?? 'LIVE_READ-ONLY';
-    if (!state?.available) { received = null; dom.status.textContent = `LIVE READ-ONLY · ${state?.status ?? 'POSITION_DATA_UNAVAILABLE'}`; return; }
-    const entities = [state.player, ...(dom.otherPlayers.checked ? state.players : []), ...state.monsters].filter(Boolean).map((entity) => ({ ...entity, action: entity.entityType === 'PLAYER' ? 'IDLE' : 'IDLE', targetId: entity.entityType === 'PLAYER' ? state.targetId : null, hpMax: entity.hpMax ?? entity.hp ?? 1 }));
-    received = { map: state.map, entityId: state.player.id, entities, revision: state.revision ?? 0, events: [] };
-    dom.revision.textContent = String(received.revision); entities.forEach((entity) => updateTrack(entity, performance.now()));
-    for (const event of state.combatEvents ?? []) {
+    if (!state?.available) {
+      received = null; tracks.clear(); effects = []; damageFloats = [];
+      dom.status.textContent = `LIVE READ-ONLY · ${state?.status ?? 'POSITION_DATA_UNAVAILABLE'}`;
+    } else {
+      const entities = [state.player, ...(dom.otherPlayers.checked ? state.players : []), ...state.monsters].filter(Boolean).map((entity) => ({ ...entity, action: 'IDLE', targetId: entity.entityType === 'PLAYER' ? state.targetId : null, hpMax: entity.hpMax ?? entity.hp ?? 1 }));
+      received = { map: state.map, entityId: state.player.id, entities, revision: state.revision ?? 0, events: [] };
+      dom.revision.textContent = String(received.revision); entities.forEach((entity) => updateTrack(entity, performance.now()));
+    }
+    // Combat has its own Native baseline; position availability must not gate the log.
+    for (const event of state?.combatEvents ?? []) {
       const target = event.targetName || event.targetId || '即時事件';
       const label = {
         TARGET: `目標 ${target}`,

@@ -48,8 +48,22 @@ export function connectServicePush({characterId, accountId = null, onMail = () =
   // W2 fix3 (r2 §1): the map of every accepted full / delta / position goes to the page (the gacha World Tree gate); no reads.
   let state = {character: {charId: characterId}};
   const apply = (partial, meta) => {
-    state = client.authoritative({...state, ...partial, character: {...state.character, ...partial.character}, derived: {...state.derived, ...partial.derived}});
-    const map = partial.derived?.map ?? partial.character?.map;
+    // Delta projections already contain the changed Native fields. Re-authorizing the
+    // accumulated state here would map/clone every inventory slot on unrelated ticks.
+    // A full alone needs the client's freshness-preserved position, and clears any
+    // prior coordinates absent from that new Native baseline (including a new epoch).
+    const {removed, ...update} = meta.type === 'full' ? client.authoritative(partial) : partial;
+    const character = {...state.character}, derived = {...state.derived};
+    if (meta.type === 'full') {
+      for (const key of ['map', 'x', 'y']) delete character[key];
+      for (const key of ['map', 'playerX', 'playerY']) delete derived[key];
+    }
+    state = {...state, ...update, character: {...character, ...update.character}, derived: {...derived, ...update.derived}};
+    for (const path of removed ?? []) {
+      if (path.length === 1) delete state[path[0]];
+      else if (path.length === 2 && (path[0] === 'character' || path[0] === 'derived')) delete state[path[0]][path[1]];
+    }
+    const map = update.derived?.map ?? update.character?.map;
     if (typeof map === 'string' && map) onPosition({map, x: state.derived?.playerX, y: state.derived?.playerY});
     onState(state, meta);
   };
@@ -72,8 +86,10 @@ export function connectServicePush({characterId, accountId = null, onMail = () =
         consume(data);
       } catch {lost();}
     });
-    for (const type of ['full', 'delta', 'heartbeat', 'resync', 'position']) listen(type, data => {
+    for (const type of ['full', 'delta', 'heartbeat', 'resync', 'position', 'combat']) listen(type, data => {
+      if (type === 'combat') {onCombat(data); return;}
       const result = client.handle(type, data);
+      if (type === 'heartbeat' && Number.isFinite(data.timestamp) && data.epoch === undefined && data.seq === undefined) {session.degrade(); lock.waiting();}
       if (type === 'full' && result === 'full') {session.accepted(); retry.reset(); lock.restored(); replay?.full(data); const reason = reenterReason(data); if (reason) onReenter({reason});}
     });
     listen('command', data => {stateDelta.commands.deliver(data); if (Number(data.lost) > 0) replay?.lost();});
@@ -83,10 +99,9 @@ export function connectServicePush({characterId, accountId = null, onMail = () =
     // The relay's copy of that gone, replayed after a reconnect only while the hub is up ('dup' while gone), lifts the lock too.
     listen('gone', data => {const result = client.handle('gone', data); if (result === 'gone' || (result === 'dup' && client.goneReason())) {session.accepted(); retry.reset(); lock.restored(); onGone(data.r);}});
     listen('degraded', data => {
-      if (data.hubHealthy === true && (data.reason === 'no_mirror' || data.reason === 'awaiting_full')) {client.suspend(); session.degrade(); retry.reset(); lock.restored();}
+      if (data.hubHealthy === true && (data.reason === 'no_mirror' || data.reason === 'awaiting_full')) {client.suspend(); session.degrade(); lock.waiting();}
       else lost();
     });
-    listen('combat', onCombat);
     // Native refused the SUB (owner table full): the server ends the stream; retryMs (5-10 s) is the floor of the gated reconnect (F167).
     listen('reject', data => {session.rejected(); drop(Math.min(60_000, Math.max(0, Number(data?.retryMs) || 0)), true);});
     listen('taken', taken);
@@ -105,6 +120,6 @@ export function connectServicePush({characterId, accountId = null, onMail = () =
   documentImpl.addEventListener('visibilitychange', visibility);
   windowImpl.addEventListener('pagehide', pagehide);
   windowImpl.addEventListener('pageshow', pageshow);
-  lock.capacity(); retry.closed(); open();
+  lock.admission(); retry.closed(); open();
   return {stop, isLocked: () => lock.isLocked()};
 }

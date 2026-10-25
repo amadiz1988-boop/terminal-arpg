@@ -153,37 +153,47 @@ import {createCombatLog} from '../../combat-log-push.mjs';
     const stats = { positionRequests: 0, eventRequests: 0, sseConnections: 0 };
     const emit = () => options.onState?.(state);
     const status = value => {state = {...state, status: value}; emit();};
-    function stop() { generation++; control?.stop(); control = null; }
+    function stop() { generation++; const previous = control; control = null; previous?.stop(); }
     async function start(id) {
       stop();
       const characterId = Number(id), current = generation;
       state = {status: 'LOADING', available: false, source: 'LIVE_READ_ONLY', combatEvents: []};
       emit();
       if (!Number.isSafeInteger(characterId) || characterId <= 0) {status('LIVE_SOURCE_UNAVAILABLE'); return;}
-      const log = createCombatLog({renderBatch(entries) {
+      const guard = callback => (...args) => {if (current === generation) return callback?.(...args);};
+      let baseline = 0;
+      const log = createCombatLog({renderBatch: guard(entries => {
         const next = entries.map(entry => {
-          if (entry.kind !== 'event') return {id: `${entry.mergeKey}:${entry.from}:${entry.to}`, type: 'MISSING', raw: entry.line};
+          if (entry.kind !== 'event') return {
+            id: JSON.stringify([characterId, current, baseline, entry.kind, entry.cursor ?? null, entry.mergeKey ?? null, entry.from ?? null, entry.to ?? null]),
+            kind: entry.kind, type: entry.kind === 'older' ? 'OLDER' : 'MISSING', raw: entry.line,
+          };
           const event = entry.row, facts = event.facts;
           return {id: event.eventId, type: event.eventType === 'COMBAT_HIT' ? 'HIT' : event.eventType === 'MONSTER_KILL' ? 'KILL' : 'LOOT',
             raw: event.line, targetId: facts.entityId === undefined ? null : String(facts.entityId),
             damage: event.eventType === 'COMBAT_HIT' ? facts.damage : null};
         });
         if (next.length) {state = {...state, combatEvents: [...state.combatEvents, ...next].slice(-80)}; emit();}
-      }});
-      control = connectServicePush({...options, characterId,
-        onOpen() {stats.sseConnections++;},
-        onLock: ({locked}) => status(locked ? 'WAITING' : state.available ? 'READY' : 'LOADING'),
-        onTaken: () => status('TAKEN'), onTimeout: () => status('COMBAT_STREAM_DISCONNECTED'),
-        onGone: () => status('WAITING'),
-        onState(pushed, meta) {
+      })});
+      const connected = connectServicePush({...options, characterId,
+        onMail: guard(options.onMail), onService: guard(options.onService),
+        onReenter: guard(options.onReenter), onPosition: guard(options.onPosition),
+        onOpen: guard(() => {stats.sseConnections++;}),
+        onLock: guard(({locked}) => status(locked ? 'WAITING' : state.available ? 'READY' : 'LOADING')),
+        onTaken: guard(() => status('TAKEN')), onTimeout: guard(() => status('COMBAT_STREAM_DISCONNECTED')),
+        onGone: guard(() => status('WAITING')),
+        onState: guard((pushed, meta) => {
           if (current !== generation || !['full', 'applied', 'delta', 'position'].includes(meta?.type)) return;
           const d = pushed.derived;
           const live = normalizeLiveSnapshot({characterId, map: d?.map, x: d?.playerX, y: d?.playerY, hp: d?.hp, maxHp: d?.maxHp});
           state = {...state, ...live, status: live.available ? 'READY' : 'LOADING'};
           emit();
-        },
-        onCombat(frame) {if (current === generation) log.handle(frame, {characterId, generation: current, taken: false});},
+        }),
+        onCombat: guard(frame => {if (log.handle(frame, {characterId, generation: current, taken: false}) === 'base') baseline++;}),
       });
+      // An initial callback can synchronously stop/restart this adapter before connect returns.
+      if (current === generation) control = connected;
+      else connected.stop();
     }
 
     return { start, stop, getState: () => state, getStats: () => ({ ...stats }) };

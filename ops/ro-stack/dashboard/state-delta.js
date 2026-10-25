@@ -498,11 +498,22 @@
       timer = setTimer(() => { timer = null; if (locked && isVisible()) { expired = true; onTimeout(); } }, deadlineMs);
     };
     const up = () => { if (down) { down = false; upAt = now(); } };
+    let capacityRefusals = 0;
+    const waiting = () => {clearTimer(timer); timer = null; capacity = true; probing = false; immediate = false;};
     return {
-      // Admission is a live capacity refusal, not a disconnected character. Keep writes locked without a failure deadline.
+      // Initial admission is not a refused attempt. A healthy heartbeat can end a disconnect deadline,
+      // but neither proves a baseline nor resets refusal/drop/backoff history.
+      admission() {
+        if (expired) return false;
+        waiting(); locked = true; attempts = Math.max(1, attempts); onChange({locked, attempts}); return true;
+      },
+      waiting() { if (expired) return false; if (locked) waiting(); return true; },
+      // Initial refusal + two automatic Retry-After opportunities; only an accepted full/gone resets this budget.
       capacity() {
         if (expired) return false;
-        clearTimer(timer); timer = null; capacity = true; probing = false; immediate = false;
+        if (++capacityRefusals > 2) {locked = true; expired = true; clearTimer(timer); timer = null; onChange({locked, attempts}); onTimeout(); return false;}
+        // A refusal during a genuine outage cannot extend its existing 30-second deadline.
+        if (!locked || capacity) waiting();
         locked = true; attempts = Math.max(1, attempts); onChange({locked, attempts});
         return true;
       },
@@ -535,7 +546,7 @@
       // That try is the connection coming back, so the retry after it fails is the counted backoff, not another immediate try.
       resume() { if (!locked || expired) return false; probing = true; up(); if (!capacity) arm(); return true; },
       restored() {
-        if (!expired) { up(); everUp = true; }
+        if (!expired) { up(); everUp = true; capacityRefusals = 0; }
         if (!locked || expired) return false;
         locked = false; attempts = 0; probing = false; immediate = false; capacity = false; clearTimer(timer); timer = null;
         onChange({ locked, attempts });

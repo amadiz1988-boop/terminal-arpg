@@ -21,7 +21,7 @@ function extract(name) {
 }
 function browser(initialInterest = 'combat') {
   let now = 1_000_000, next = 0, tokenSerial = 0;
-  const timers = new Map(), sources = [], redirects = [], visibilityListeners = [], stateRequests = [], pageListeners = new Map();
+  const timers = new Map(), intervals = new Map(), sources = [], redirects = [], visibilityListeners = [], stateRequests = [], pageListeners = new Map();
   class Source {
     constructor(url) { this.url = url; this.readyState = 1; this.listeners = new Map(); sources.push(this); }
     addEventListener(type, fn) { this.listeners.set(type, fn); }
@@ -29,7 +29,7 @@ function browser(initialInterest = 'combat') {
     close() { this.readyState = 2; this.onclose?.(); }
   }
   const c = vm.createContext({ console, URLSearchParams, AbortController, EventSource: Source, fetch() {},
-    initialInterest, stateRequests,
+    initialInterest, stateRequests, intervals,
     crypto: { randomUUID: () => tokenSerial++ ? `page.token.${tokenSerial}` : 'page.token' },
     Date: class extends Date { static now() { return now; } },
     document: { hidden: false, visibilityState: 'visible', addEventListener(type, fn) { if (type === 'visibilitychange') visibilityListeners.push(fn); } },
@@ -37,7 +37,7 @@ function browser(initialInterest = 'combat') {
     location: { assign: url => redirects.push(url) },
     setTimeout(fn, ms) { const id = ++next; timers.set(id, { fn, at: now + ms }); return id; },
     clearTimeout(id) { timers.delete(id); },
-    setInterval() { return ++next; }, clearInterval() {},
+    setInterval(fn) { const id = ++next; intervals.set(id, fn); return id; }, clearInterval(id) { intervals.delete(id); },
     $: () => ({ textContent: '', classList: { contains: () => false, toggle() {} } }),
   });
   vm.runInContext(read('ops/ro-stack/dashboard/state-delta.js'), c);
@@ -46,7 +46,10 @@ function browser(initialInterest = 'combat') {
   const realStateEventSource = c.StateDelta.StateEventSource;
   c.StateDelta.StateEventSource = Source;
   runClassicAppInContext(`
-    let stateStream = null, stateStreamInterest = null, stateStreamSeenAt = 0;
+    let stateStream = null, stateStreamInterest = null, stateStreamSeenAt = 0, stateStreamSeenStream = null;
+    const stateStreamHeartbeatMs = 15000;
+    ${extract('stateStreamHealthy')}
+    ${extract('minimapPushLive')}
     let inventoryLoading = false, pushApplyFailed = false, streamWatchdog = null;
     const authenticated = true, policyForInterest = () => ({ statePollMs: document.hidden ? 0 : 5000 });
     const webViewerId = 'viewer', ObservationInterest = { NO_WEB: 'none', COMBAT_PAGE: 'combat', QUEST_PAGE: 'quest' };
@@ -83,6 +86,9 @@ function browser(initialInterest = 'combat') {
     openStateStream();
     this.inspect = () => ({ locked: connectionLock.isLocked(), state: lastState, waiting: stateStreamWaiting.waiting(), watchdog: streamWatchdog, taken: stateStreamSession.isTaken() });
     this.continueHere = continueHere;
+    this.watch = () => restartStatePolling({loadQuest: false});
+    this.live = minimapPushLive;
+    this.watchdog = () => { for (const fn of intervals.values()) fn(); };
     this.lock = () => connectionLock.lost();
     this.visibility = hidden => { document.hidden = hidden; document.visibilityState = hidden ? 'hidden' : 'visible'; document.dispatchVisibility(); restartStatePolling(); };
     this.interest = value => { interest = value; restartStatePolling(); };
@@ -129,7 +135,7 @@ function sharedRig(b) {
     sockets.push(socket); return socket;
   } });
   const relay = new PaNotifyRelay({ transport, clock: b.now });
-  const broker = new StateSseBroker({ relay, clock: b.now, heartbeatMs: 600_000, changeCheckMs: 600_000,
+  const broker = new StateSseBroker({ relay, clock: b.now, changeCheckMs: 600_000,
     loadState: async () => { reads++; throw Error('no DB/API reads'); } });
   broker.applySettings({ delta: true });
   transport.start();
@@ -155,6 +161,58 @@ function sharedRig(b) {
     close() { for (const v of [...broker.viewers]) broker.close(v); relay.stop(); },
   };
 }
+test('default broker heartbeat: reconnect healthy no-full outlives true-loss deadline without unlocking stale data', async t => {
+  t.mock.timers.enable({apis: ['setInterval']});
+  const b = browser(), h = sharedRig(b);
+  try {
+    h.connect(b); h.full(1);
+    b.source.onerror({});
+    assert.equal(b.c.inspect().locked, true);
+    await b.advance(1000); h.connect(b);
+    // New upstream has no mirror; heartbeat comes from the actual default broker interval.
+    for (let i = 0; i < 8; i++) { await b.advance(5000); t.mock.timers.tick(5000); }
+    assert.deepEqual(b.redirects, [], 'healthy baseline wait must cancel only the disconnect deadline');
+    assert.equal(b.c.inspect().locked, true, 'heartbeat is not a baseline and cannot unlock stale writes');
+    assert.equal(b.c.live(), false, 'old coordinates are not live during baseline wait');
+    assert.equal(b.sources.length, 2, 'no heartbeat recovery owner');
+    h.full(2); assert.equal(b.c.inspect().locked, false);
+  } finally {h.close();}
+});
+test('healthy-wait lock still detects a subsequently silent open stream', async () => {
+  const b = browser(); b.source.onerror({}); await b.advance(1000);
+  const current = b.sources.at(-1); current.emit('heartbeat', {timestamp:b.now()}); b.c.watch();
+  assert.equal(b.c.inspect().locked, true);
+  await b.advance(30000); b.c.watchdog();
+  assert.equal(current.readyState, 2, 'a healthy-wait lock cannot disable silence detection');
+  await b.advance(29999); assert.deepEqual(b.redirects, []);
+  await b.advance(1); assert.deepEqual(b.redirects, ['/?disconnected=1']);
+});
+test('shared capacity allowance resets only on accepted baseline and never extends true loss', async () => {
+  const b = browser(); let timeouts = 0;
+  const lock = b.c.StateDelta.createConnectionLock({setTimer:b.c.setTimeout, clearTimer:b.c.clearTimeout, now:b.now, onTimeout:()=>timeouts++});
+  lock.admission(); lock.waiting();
+  lock.capacity(); lock.pause(); lock.resume(); lock.waiting(); lock.capacity();
+  assert.equal(lock.isExpired(), false);
+  lock.capacity(); assert.equal(lock.isExpired(), true, 'third refusal exhausts two automatic retries');
+  assert.equal(timeouts, 1);
+  const accepted = b.c.StateDelta.createConnectionLock({setTimer:b.c.setTimeout, clearTimer:b.c.clearTimeout, now:b.now, onTimeout:()=>timeouts++});
+  accepted.capacity(); accepted.capacity(); accepted.restored(); accepted.capacity(); accepted.capacity();
+  assert.equal(accepted.isExpired(), false, 'accepted baseline resets refusal budget');
+  accepted.restored(); accepted.lost(); await b.advance(29999); accepted.capacity();
+  await b.advance(1); assert.equal(accepted.isExpired(), true, 'capacity during a genuine loss cannot elevate its deadline');
+});
+test('watchdog open grace survives first default heartbeat but real silence retains 30s lock', async () => {
+  const b = browser(); b.c.watch();
+  await b.advance(5000); b.c.watchdog();
+  assert.equal(b.source.readyState, 1, 'fresh open must survive the 5s watchdog before the 10s heartbeat');
+  assert.equal(b.c.live(), false, 'open grace is not receive freshness');
+  await b.advance(24999); b.c.watchdog(); assert.equal(b.source.readyState, 1);
+  await b.advance(1); b.c.watchdog(); assert.equal(b.source.readyState, 2, 'real silence reaches the existing liveness deadline');
+  assert.equal(b.c.inspect().locked, true);
+  await b.advance(29999); assert.deepEqual(b.redirects, []);
+  await b.advance(1); assert.deepEqual(b.redirects, ['/?disconnected=1']);
+});
+
 for (const receivesFull of [true, false]) test(`waiting pagehide at 10s -> pageshow at 15s reopens one SSE; healthy waiting remains unexpired, full=${receivesFull}`, async () => {
   const b = browser(), h = sharedRig(b);
   try {
