@@ -651,7 +651,10 @@
         // The stage of an accept receipt (ACCEPTED + stage) is part of the key of a non-terminal row; a terminal row is keyed by status + reason.
         if (prior && prior.status === command.status && (prior.reasonCode ?? null) === (command.reasonCode ?? null) &&
           (rankOf(command) === 2 || (prior.stage ?? null) === (command.stage ?? null))) {
-          if (!prior.receipt && command.receipt) seen.get(key).command = command;
+          if (!prior.receipt && command.receipt) {
+            seen.get(key).command = command;
+            evaluate((join) => join.id === id);
+          }
           return false;
         }
         if (prior && rankOf(prior) === 2) { // K1: the first terminal wins; terminal against a different terminal is a conflict

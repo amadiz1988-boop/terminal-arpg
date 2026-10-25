@@ -36,7 +36,7 @@ function rig() {
       if (url !== '/api/skill-point') return {};
       const body = JSON.parse(options.body);
       posted.push(body);
-      return { command: { commandId: body.commandId, charId: 150001, action: 'skill_point', status: 'QUEUED', reasonCode: null } };
+      return { command: { commandId: body.commandId, charId: 150001, action: 'allocate_skill_point', status: 'QUEUED', reasonCode: null } };
     } });
   c.globalThis = c;
   vm.runInContext(dash('state-delta.js'), c);
@@ -53,7 +53,7 @@ function rig() {
     this.push = derived => { lastState = { ...lastState, derived }; for (const waiter of pushedStateWaiters) waiter(); };
   `, c, app);
   const deliver = (status, extra = {}) => c.StateDelta.commands.deliver({ command: { commandId: posted.at(-1).commandId, charId: 150001,
-    action: 'skill_point', status, reasonCode: null, ...extra } });
+    action: 'allocate_skill_point', status, reasonCode: null, ...extra } });
   return { c, t, nodes, calls, posted, waiters, node, deliver };
 }
 const press = async h => {
@@ -70,9 +70,10 @@ test('confirmed skill command waits for the pushed row, then keeps the applied l
   assert.match(h.posted[0].commandId, /^[0-9a-f-]{36}$/);
   assert.equal(h.node('#skillNotice').textContent, '技能配點確認中', 'the admission (QUEUED) is not a result');
   assert.equal(button.disabled, true);
-  assert.equal(h.c.state().derived.skills[0].level, 2, 'optimistic level is shown while waiting');
+  assert.equal(h.c.state().derived.skills[0].level, 1, 'pending retains the original Native level');
+  assert.equal(h.c.state().derived.skillPoint, 3, 'pending does not deduct Native points');
   assert.equal(h.c.projections.size, 1);
-  h.deliver('CONFIRMED');
+  h.deliver('CONFIRMED', { receipt: { skillId: 1, level: 2, points: 2, up: true } });
   await done;
   assert.equal(h.node('#skillNotice').textContent, '伺服器已確認技能配點');
   assert.equal(h.c.state().derived.skills[0].level, 2);
@@ -121,11 +122,11 @@ test('deadline shows CHECKING without rollback, and a later pushed CONFIRMED is 
   assert.equal(h.t.fire(15_000), 1, 'one 15 s deadline timer');
   await flush();
   assert.equal(h.node('#skillNotice').textContent, '結果確認中');
-  assert.equal(h.c.state().derived.skills[0].level, 2, 'deadline is not a failure: no rollback');
-  assert.equal(h.c.state().derived.skillPoint, 2);
+  assert.equal(h.c.state().derived.skills[0].level, 1, 'deadline keeps Native values and pending feedback, not rollback');
+  assert.equal(h.c.state().derived.skillPoint, 3);
   assert.equal(button.disabled, true);
   assert.equal(h.t.timers.size, 0, 'after the deadline the same command keeps one observer with no timer');
-  h.deliver('CONFIRMED');
+  h.deliver('CONFIRMED', { receipt: { skillId: 1, level: 2, points: 2, up: true } });
   await done;
   assert.equal(h.node('#skillNotice').textContent, '伺服器已確認技能配點');
   assert.equal(h.c.state().derived.skills[0].level, 2);

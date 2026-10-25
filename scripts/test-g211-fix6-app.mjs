@@ -30,7 +30,7 @@ function harness() {
     beginExperienceTrace: () => null, markExperienceRequest() {}, markExperienceResponse() {}, markExperienceAuthoritative() {}, settleExperienceTrace() {},
     stopStatHold() {}, refresh: () => refreshes.push('full'),
     authoritativePositionOf: () => null, nonConsumableTravelItemIds: new Set(), inventoryMatchesIdentity: (a, b) => a.id === b.id,
-    optimisticItemActions: new Map(), setItemActionNotice: text => node('#itemNotice').textContent = text,
+    pendingItemCommands: new Map(), optimisticItemActions: new Map(), setItemActionNotice: text => node('#itemNotice').textContent = text,
     setInventory() {}, setEquipment() {}, itemEquipmentEntry: item => item, equippedItemEntries: () => [],
     setCharacter: (character, derived) => { ui.push({ character: structuredClone(character), derived: structuredClone(derived) }); c.project(character, derived); },
     api: (path, options = {}) => new Promise((resolve, reject) => requests.push({ path, options, body: options.body ? JSON.parse(options.body) : null, resolve, reject })),
@@ -68,12 +68,20 @@ function harness() {
   `, c, app);
   const bus = c.StateDelta.commands;
   const replay = c.StateDelta.createCommandReplay({ bus, charId: () => c.state().character.charId,
-    read: async (cid, id) => { reads.push([cid, id]); return { commandId: id, charId: cid, status: 'CONFIRMED' }; } });
+    read: async (cid, id) => { reads.push([cid, id]); const request = requests.find(r => r.body?.commandId === id);
+      return { commandId: id, charId: cid, status: 'CONFIRMED',
+        ...(request?.path === '/api/status-point' ? { action: 'allocate_stat_point', receipt: { stat: request.body.stat, value: 2, points: 98, applied: 1 } } :
+          request?.path === '/api/skill-point' ? { action: 'allocate_skill_point', receipt: { skillId: request.body.skillId, level: 2, points: 2, up: true } } : {}) }; } });
   return { c, bus, replay, timers, nodes, node, requests, reads, refreshes, ui,
     emit(type, event = {}) { for (const fn of listeners.get(type) ?? []) fn(event); },
     fire(ms) { const fired = [...timers].filter(([, value]) => value.ms === ms); for (const [id, value] of fired) { timers.delete(id); value.fn(); } return fired.length; },
     skill() { const button = { dataset: { skillId: '1' }, disabled: false }; return { button, done: node('#skillList').onclick({ target: { closest: () => button } }) }; },
     deliver(id, status, extra = {}) { bus.deliver({ command: { commandId: id, charId: 7, status, ...extra } }); },
+    confirm(id, extra = {}) { const request = requests.find(r => r.body?.commandId === id);
+      const receipt = request.path === '/api/status-point' ? { stat: request.body.stat, value: 2, points: 98, applied: 1 }
+        : { skillId: request.body.skillId, level: 2, points: 2, up: true };
+      bus.deliver({ command: { commandId: id, charId: 7, action: request.path === '/api/status-point' ? 'allocate_stat_point' : 'allocate_skill_point',
+        status: 'CONFIRMED', receipt, ...extra } }); },
   };
 }
 function accept(h, i = 0) { const r = h.requests[i]; r.resolve({ commandId: r.body.commandId, accepted: true,
@@ -107,7 +115,7 @@ test('M3 deadline and UNCERTAIN preserve exact observer through temporary reconn
 
 test('M3 terminal push before HTTP ACK remains confirmed after queued ACK and settles on delta', async () => {
   const h = harness(), done = h.c.add('str'), id = h.requests[0].body.commandId;
-  h.deliver(id, 'CONFIRMED'); await flush(); accept(h); await flush();
+  h.confirm(id); await flush(); accept(h); await flush();
   h.c.push({ str: 2, statusPoint: 98, domainRevisions: { stat: 2 } }); await flush();
   assert.equal(h.c.pendingIntents(), 0, 'queued HTTP must not downgrade terminal result');
   assert.equal((await done).accepted, true); assert.equal(h.timers.size, 0);
@@ -137,7 +145,9 @@ for (const status of ['CONFIRMED', 'REJECTED', 'CANCELLED', 'FAILED']) for (cons
     const h = harness(), skill = h.skill(), id = accept(h); await flush();
     if (late) { assert.equal(h.fire(15000), 1); await flush(); assert.equal(h.node('#skillNotice').textContent, '結果確認中'); }
     h.c.push({ skillPoint: 1, skills: [{ id: 1, level: 2 }, { id: 2, level: 5 }], hp: 77 });
-    h.deliver(id, status, { reasonCode: status === 'CONFIRMED' ? null : 'insufficient_skill_points' }); await skill.done;
+    if (status === 'CONFIRMED') h.confirm(id, { receipt: { skillId: 1, level: 2, points: 1, up: true } });
+    else h.deliver(id, status, { reasonCode: 'insufficient_skill_points' });
+    await skill.done;
     assert.equal(h.refreshes.length, 0, 'terminal result must not refresh whole state');
     assert.equal(h.requests.length, 1); assert.equal(h.c.state().derived.hp, 77, 'other pushed fields survive rejection');
     assert.equal(h.c.state().derived.skills[1].level, 5, 'another skill push survives rejection');
@@ -174,15 +184,16 @@ test('M4 skill transport uncertainty retains optimistic value/observer until ter
   const h = harness(), skill = h.skill(), id = h.requests[0].body.commandId;
   h.requests[0].reject(new Error('connection lost')); await flush();
   assert.deepEqual([...h.bus.pending()], [id], 'watch the submitted id even if HTTP response is lost');
-  assert.equal(h.c.state().derived.skills[0].level, 2); assert.equal(h.requests.length, 1);
-  h.deliver(id, 'CONFIRMED'); await skill.done;
+  assert.equal(h.c.state().derived.skills[0].level, 1); assert.equal(h.requests.length, 1);
+  h.confirm(id); await skill.done;
   assert.equal(h.node('#skillNotice').textContent, '伺服器已確認技能配點'); assert.equal(h.refreshes.length, 0);
 });
 
 test('M3 HTTP terminal snapshot releases observer as well as projected intent', async () => {
   const h = harness(), done = h.c.add('str'), id = h.requests[0].body.commandId;
-  h.requests[0].resolve({ commandId: id, accepted: true, command: { commandId: id, charId: 7, status: 'CONFIRMED' },
-    statState: { ...base(), str: 2, remainingStatPoints: 98, statRevision: 2 }, statRevision: 2 });
+  h.requests[0].resolve({ commandId: id, accepted: true, command: { commandId: id, charId: 7, action: 'allocate_stat_point', status: 'CONFIRMED',
+    receipt: { stat: 'str', value: 2, points: 98, applied: 1 } },
+    statState: { ...base(), str: 99, remainingStatPoints: 0, statRevision: 2 }, statRevision: 2 });
   await flush();
   assert.equal((await done).accepted, true); assert.equal(h.c.pendingIntents(), 0);
   assert.equal(h.bus.pending().length, 0); assert.equal(h.timers.size, 0, 'terminal HTTP must not leak a waiter');
@@ -227,7 +238,7 @@ test('review skill authoritative points/level, including same-value push, are ne
 
 test('review CONFIRMED before lost HTTP response never downgrades the terminal success notice', async () => {
   const h = harness(), skill = h.skill(), id = h.requests[0].body.commandId;
-  h.deliver(id, 'CONFIRMED'); await skill.done;
+  h.confirm(id); await skill.done;
   h.requests[0].reject(new Error('connection lost')); await flush();
   assert.equal(h.node('#skillNotice').textContent, '伺服器已確認技能配點'); assert.equal(h.bus.pending().length, 0);
 });
@@ -236,7 +247,8 @@ test('review UNKNOWN_CLOSED stat closes observation without reverting optimism, 
   const h = harness(), done = h.c.add('str'), id = accept(h); await flush();
   h.deliver(id, 'FAILED', { reasonCode: 'RUNTIME_RESTARTED_RESULT_UNKNOWN' }); await flush();
   assert.equal(h.bus.pending().length, 0); assert.equal((await done).accepted, false);
-  assert.equal(h.c.project(h.c.state().character, h.c.state().derived).str, 2, 'unknown closure is not rejection');
+  assert.equal(h.c.project(h.c.state().character, h.c.state().derived).str, 1, 'unknown closure retains Native values and stale capacity without rollback');
+  assert.equal(h.c.pendingIntents(), 1, 'closed uncertainty retains shared lane capacity');
   h.c.push({ str: 2, statusPoint: 98, domainRevisions: { stat: 2 } }); await flush();
   assert.equal(h.c.project(h.c.state().character, h.c.state().derived).str, 2);
   assert.equal(h.c.pendingIntents(), 0); assert.equal(h.requests.length, 1);
@@ -255,7 +267,8 @@ test('review stat UNKNOWN_CLOSED consumes its reflected delta before another pen
   void h.c.add('str'); accept(h, 1); await flush();
   h.deliver(firstId, 'FAILED', { reasonCode: 'RUNTIME_RESTARTED_RESULT_UNKNOWN' }); await first; await flush();
   h.c.push({ str: 2, statusPoint: 98, domainRevisions: { stat: 2 } });
-  assert.equal(h.c.project(h.c.state().character, h.c.state().derived).str, 3, 'new snapshot must not consume another unconfirmed press');
+  assert.equal(h.c.project(h.c.state().character, h.c.state().derived).str, 2, 'new snapshot is authoritative, not an optimistic increment');
+  assert.equal(h.c.pendingIntents(), 1, 'new snapshot retires only the UNKNOWN_CLOSED slot, not another unconfirmed press');
   h.c.change(8); await flush();
 });
 
@@ -275,29 +288,37 @@ test('C8 stat admission preserves all eight original ids, refuses a ninth POST w
   } finally { h.c.change(8); await flush(); }
 });
 
-for (const terminal of ['CONFIRMED', 'FAILED']) test(`C8 terminal ${terminal} projection does not consume an active stat observer slot`, async () => {
+for (const terminal of ['CONFIRMED', 'FAILED']) test(`D7 stale ${terminal} stat slot still consumes shared capacity without an active C8 observer`, async () => {
   const h = harness();
   try {
     for (let i = 0; i < 8; i++) { void h.c.add('str'); accept(h, i); }
     await flush(); const ids = h.requests.map(r => r.body.commandId);
     h.deliver(ids[0], terminal, terminal === 'FAILED' ? { reasonCode: 'RUNTIME_RESTARTED_RESULT_UNKNOWN' } : {}); await flush();
-    assert.equal(h.c.pendingIntents(), 8, 'terminal projection retained until its authoritative delta');
-    void h.c.add('str'); assert.equal(h.requests.length, 9, 'closed projection is not an active observer');
-    assert.equal(h.bus.pending().length, 8); accept(h, 8); await flush();
-    assert.equal(h.c.project(h.c.state().character, h.c.state().derived).str, 10);
-    void h.c.add('str'); assert.equal(h.requests.length, 9, 'still reject the ninth active observer');
+    assert.equal(h.c.pendingIntents(), 8, 'terminal without receipt retains its stale UI slot');
+    assert.equal((await h.c.add('str')).reason, 'queue_full');
+    assert.equal(h.requests.length, 8, 'stale slots count toward shared eight-entry capacity');
+    assert.equal(h.bus.pending().length, 7, 'terminal rows release the C8 observer, not the UI slot');
+    assert.equal(h.c.project(h.c.state().character, h.c.state().derived).str, 1);
+    if (terminal === 'CONFIRMED') h.confirm(ids[0]);
+    else h.c.push({ str: 2, statusPoint: 98, domainRevisions: { stat: 2 } });
+    await flush();
+    assert.equal(h.c.pendingIntents(), 7, 'receipt or newer Native push retires only its eligible stale slot');
+    void h.c.add('str'); assert.equal(h.requests.length, 9); accept(h, 8); await flush();
+    assert.equal(h.bus.pending().length, 8);
+    assert.equal((await h.c.add('str')).reason, 'queue_full');
+    assert.equal(h.requests.length, 9, 'ninth active command remains refused');
   } finally { h.c.change(8); await flush(); }
 });
 
-test('C8 terminal projections keep their separate bounded twenty-entry memory budget', async () => {
+test('D7 stale terminal projections share the bounded eight-entry memory budget', async () => {
   const h = harness();
   try {
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < 8; i++) {
       void h.c.add('str'); const id = accept(h, i); await flush();
       h.deliver(id, 'FAILED', { reasonCode: 'RUNTIME_RESTARTED_RESULT_UNKNOWN' }); await flush();
     }
-    assert.equal(h.bus.pending().length, 0); assert.equal(h.c.pendingIntents(), 20);
-    const overflow = h.c.add('str'); assert.equal(h.requests.length, 20, 'projection memory never grows unbounded');
+    assert.equal(h.bus.pending().length, 0); assert.equal(h.c.pendingIntents(), 8);
+    const overflow = h.c.add('str'); assert.equal(h.requests.length, 8, 'stale UI memory shares the lane bound');
     assert.equal((await overflow).accepted, false);
   } finally { h.c.change(8); await flush(); }
 });
@@ -336,14 +357,14 @@ for (const transport of ['resolve', 'reject']) test(`review stat HTTP ${transpor
   else h.requests[0].reject(Object.assign(new Error(payload.reason), { status: 409, payload }));
   await flush(); assert.equal((await done).accepted, false);
   assert.equal(h.bus.outcome(h.bus.latest(id)), 'UNKNOWN_CLOSED');
-  assert.equal(h.c.project(h.c.state().character, h.c.state().derived).str, 2, 'unknown closure is not a rejection');
+  assert.equal(h.c.project(h.c.state().character, h.c.state().derived).str, 1, 'unknown closure retains the original Native value, not a rollback');
   assert.equal(h.node('#statNotice').textContent, h.c.StateDelta.COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED);
   assert.equal(h.bus.pending().length, 0); h.c.change(8); await flush();
 });
 
 test('review stat CONFIRMED before an explicit HTTP refusal never downgrades the outcome or projection', async () => {
   const h = harness(), done = h.c.add('str'), id = h.requests[0].body.commandId;
-  h.deliver(id, 'CONFIRMED'); await flush();
+  h.confirm(id); await flush();
   h.requests[0].reject(Object.assign(new Error('insufficient_points'), { status: 409, payload: { rejected: true, reason: 'insufficient_points', admission: 'refused' } }));
   await flush(); assert.equal(h.bus.outcome(h.bus.latest(id)), 'CONFIRMED');
   assert.equal(h.c.project(h.c.state().character, h.c.state().derived).str, 2);
@@ -355,8 +376,8 @@ for (const status of [500, 502, 503]) for (const field of ['code', 'error']) tes
   const h = harness(), done = h.c.add('str'), id = h.requests[0].body.commandId;
   h.requests[0].reject(Object.assign(new Error('暫時無法確認'), { status, payload: { [field]: 'upstream_unavailable' } }));
   await flush(); assert.deepEqual([...h.bus.pending()], [id]);
-  assert.equal(h.c.project(h.c.state().character, h.c.state().derived).str, 2);
-  h.deliver(id, 'CONFIRMED'); h.c.push({ str: 2, statusPoint: 98, domainRevisions: { stat: 2 } }); await flush();
+  assert.equal(h.c.project(h.c.state().character, h.c.state().derived).str, 1);
+  h.confirm(id); h.c.push({ str: 2, statusPoint: 98, domainRevisions: { stat: 2 } }); await flush();
   assert.equal((await done).accepted, true); assert.equal(h.requests.length, 1); assert.equal(h.refreshes.length, 0);
 });
 
@@ -366,7 +387,7 @@ for (const transport of ['resolve', 'reject']) test(`review stat HTTP ${transpor
   if (transport === 'resolve') h.requests[0].resolve(payload);
   else h.requests[0].reject(Object.assign(new Error('暫時無法確認'), { status: 503, payload }));
   await flush(); assert.equal(h.bus.pending().length, 0); assert.equal(h.bus.outcome(h.bus.latest(id)), 'UNKNOWN_CLOSED');
-  assert.equal((await done).accepted, false); assert.equal(h.c.project(h.c.state().character, h.c.state().derived).str, 2);
+  assert.equal((await done).accepted, false); assert.equal(h.c.project(h.c.state().character, h.c.state().derived).str, 1);
   assert.equal(h.node('#statNotice').textContent, h.c.StateDelta.COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED);
   assert.equal(h.requests.length, 1); assert.equal(h.refreshes.length, 0); h.c.change(8); await flush();
 });
@@ -378,7 +399,7 @@ test('review stat HTTP rejection transfers its reflected press once, not again t
   h.c.push({ str: 2, statusPoint: 98, domainRevisions: { stat: 2 } });
   h.requests[0].reject(Object.assign(new Error('insufficient_points'), { status: 409, payload: { rejected: true, reason: 'insufficient_points', admission: 'refused' } }));
   await flush(); assert.equal(h.c.pendingIntents(), 2);
-  assert.equal(h.c.project(h.c.state().character, h.c.state().derived).str, 3, 'one refusal cannot consume both remaining presses');
+  assert.equal(h.c.project(h.c.state().character, h.c.state().derived).str, 2, 'one refusal cannot erase the actual push or fabricate a pending increment');
   assert.equal(h.bus.pending().length, 2); h.c.change(8); await flush();
 });
 
@@ -403,7 +424,7 @@ test('review rebuilt skill button cannot submit a second projection for the same
   try {
     const rebuilt = h.skill();
     assert.equal(h.requests.length, 1, 'DOM replacement must not bypass the per-skill pending lock');
-    await rebuilt.done; assert.equal(h.c.state().derived.skills[0].level, 2); assert.equal(h.c.state().derived.skillPoint, 2);
+    await rebuilt.done; assert.equal(h.c.state().derived.skills[0].level, 1); assert.equal(h.c.state().derived.skillPoint, 3);
     h.deliver(firstId, 'REJECTED', { reasonCode: 'DENIED' }); await first.done;
     assert.equal(h.c.state().derived.skills[0].level, 1); assert.equal(h.c.state().derived.skillPoint, 3);
     const next = h.skill(); assert.equal(h.requests.length, 2, 'terminal result releases the skill key');

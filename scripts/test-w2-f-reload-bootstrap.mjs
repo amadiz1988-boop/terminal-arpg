@@ -18,7 +18,7 @@ async function browser(t, count = 1, answer = id => ({commandId: id, charId: 7, 
   const c = vm.createContext({setTimeout, clearTimeout, AbortController, console,
     localStorage: shared.storage, navigator: {locks: shared.locks},
     gameEntryBootstrap: {character: owner}, lastState: {character: owner},
-    appCommandController: null, appCommandCharId: null, statCommandQueue: [],
+    appCommandController: null, appCommandCharId: null, statCommandQueue: [], allocationReceiptVersions: new Map(),
     statAuthoritativeState: null, statCharacterId: null, skillCommandProjections: new Map(), itemCommandObservers: new Map(),
     stateStreamSession: {connect: () => ({token: 'entry-token'})},
     fetch: async (url, options) => {

@@ -65,7 +65,7 @@ function browser(initialInterest = 'combat') {
     ${app.includes('const stateStreamWaiting =') ? app.slice(app.indexOf('const stateStreamWaiting ='), app.indexOf('// A dropped push stream locks')) : 'const stateStreamWaiting = { waiting: () => false };'}
     ${extract('closeStateStream')}
     let appCommandController = null, appCommandCharId = null, statAuthoritativeState = null, statCharacterId = null;
-    const statCommandQueue = [], skillCommandProjections = new Map();
+    const statCommandQueue = [], skillCommandProjections = new Map(), allocationReceiptVersions = new Map();
     // fix9: resetAppCommandScope also releases the item observers and their projections.
     const itemCommandObservers = new Map(), pendingItemCommands = new Set(), optimisticItemActions = new Map(), settleStatIntent = () => {};
     ${extract('resetAppCommandScope')}

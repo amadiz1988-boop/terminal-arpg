@@ -76,7 +76,7 @@ try {
             destinationList:{wild:[{map:'pay_fild04'}]}};
           let selectedWorldMapCategory='wild',selectedWorldMapId,worldMapDetailTrigger;
           const pendingItemCommands=new Map(),optimisticItemActions=new Map(),itemCommandObservers=new Map();
-          const statCommandQueue=[],skillCommandProjections=new Map(); let statAuthoritativeState,statCharacterId;
+          const statCommandQueue=[],skillCommandProjections=new Map(),allocationReceiptVersions=new Map(); let statAuthoritativeState,statCharacterId;
           // Non-target view/media adapters only; no replacement of selection, waits, bus, scope, or Stop.
           const RainbowWorldMap={rangeText:()=> 'Lv.1–10'};
           const renderWorldMapDestinationList=()=>{},renderWorldMapNodes=()=>{},prepareWorldMapTravelFilm=()=>{};

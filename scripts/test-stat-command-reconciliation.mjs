@@ -66,34 +66,39 @@ function frontend(character = { charId: 7 }) {
   return { ...api, requests, notice, timers, fire, displayed: () => displayed, advance: ms => { fixtureNow += ms; } };
 }
 const flush = async (n = 4) => { for (let i = 0; i < n; i += 1) await new Promise(resolve => setImmediate(resolve)); };
-const row = (request, status, extra = {}) => ({ commandId: request.body.commandId, charId: 7, action: 'stat_point', status, reasonCode: null, ...extra });
-function confirm(request, snapshot) {
+const row = (request, status, extra = {}) => ({ commandId: request.body.commandId, charId: 7, action: 'allocate_stat_point', status, reasonCode: null, ...extra });
+const receipt = (request, value = 2, points = 98) => ({ stat: request.body.stat, value, points, applied: 1 });
+function confirm(request, snapshot = stats(2, 98, 2)) {
   request.resolve({ commandId: request.body.commandId, accepted: true,
-    command: row(request, 'CONFIRMED'),
-    ...(snapshot ? { statState: { ...snapshot, remainingStatPoints: snapshot.statusPoint,
-      statRevision: snapshot.domainRevisions.stat }, statRevision: snapshot.domainRevisions.stat,
-      newValue: snapshot[request.body.stat], remainingStatPoints: snapshot.statusPoint } : {}),
+    command: row(request, 'CONFIRMED', { receipt: receipt(request, snapshot[request.body.stat], snapshot.statusPoint) }),
+    // Legacy HTTP fields are deliberately still supplied: only the receipt is authoritative.
+    statState: { ...snapshot, remainingStatPoints: snapshot.statusPoint, statRevision: snapshot.domainRevisions.stat },
+    statRevision: snapshot.domainRevisions.stat, newValue: snapshot[request.body.stat], remainingStatPoints: snapshot.statusPoint,
   });
 }
 const lost = () => Object.assign(new Error('這筆指令仍在確認中，繼續等候伺服器推送'), { acceptanceUnknown: true });
 const refused = (reason, status = 409) => Object.assign(new Error('能力配點遭拒絕'), { status, payload: { admission: 'refused', reason } });
 
-test('rapid presses send immediately and background refresh preserves every projection', async () => {
+test('rapid presses send immediately without numeric optimism; each exact receipt settles once', async () => {
   const f = frontend();
   for (let i = 0; i < 8; i++) void f.addStatusPoint('str');
   assert.equal(f.requests.length, 8);
   assert.equal(new Set(f.requests.map(r => r.body.commandId)).size, 8);
-  assert.equal(f.displayed().str, 9);
+  assert.equal(f.displayed().str, 1);
   f.observe(stats());
-  assert.equal(f.displayed().str, 9);
-  assert.equal(f.displayed().statusPoint, 84);
-  assert.equal(f.raw().str, 1, 'projection must not become the authoritative base');
-  for (const request of f.requests) confirm(request);
+  assert.equal(f.displayed().str, 1);
+  assert.equal(f.displayed().statusPoint, 100);
+  assert.equal(f.raw().str, 1, 'pending must not change the authoritative base');
+  for (const request of f.requests) request.resolve({ accepted: true, command: row(request, 'CONFIRMED') });
   await flush();
-  assert.equal(f.pending(), 8, 'a CONFIRMED row still waits for the pushed values');
+  assert.equal(f.pending(), 8, 'a terminal row without receipt retains its bounded stale slot');
   f.observe(stats(9, 84, 2));
+  assert.equal(f.pending(), 8, 'even matching stat snapshots never infer completion');
+  f.requests.forEach((request, index) => f.push(row(request, 'CONFIRMED', { receipt: receipt(request, index + 2, 98 - index * 2) })));
+  await flush();
   assert.equal(f.pending(), 0);
   assert.equal(f.displayed().str, 9);
+  assert.equal(f.displayed().statusPoint, 84);
   assert.equal(f.notice.textContent, '伺服器已確認能力配點');
 });
 
@@ -103,29 +108,30 @@ test('newest ACK absorbs reflected presses once, even when HTTP responses arrive
   confirm(f.requests[1], stats(3, 96, 3));
   await flush();
   assert.equal(f.displayed().str, 3);
-  assert.equal(f.displayed().agi, 2);
+  assert.equal(f.displayed().agi, 1, 'unconfirmed skill/stat fields are not locally incremented');
   confirm(f.requests[0], stats(2, 98, 2));
   await flush();
   assert.equal(f.displayed().str, 3);
-  assert.equal(f.displayed().statusPoint, 94);
+  assert.equal(f.displayed().statusPoint, 96);
   confirm(f.requests[2], { ...stats(3, 94, 4), agi: 2 });
   await flush();
   assert.equal(f.pending(), 0);
   f.observe(stats(2, 98, 2));
-  assert.equal(f.displayed().str, 3);
-  assert.equal(f.displayed().statusPoint, 94);
+  assert.equal(f.displayed().str, 2, 'actual Native snapshots are values, not inferred receipt completion');
+  assert.equal(f.displayed().statusPoint, 98);
 });
 
 test('SSE before HTTP is reflected once and rejection removes only the rejected intent', async () => {
   const f = frontend();
   void f.addStatusPoint('str'); void f.addStatusPoint('str');
   f.observe(stats(2, 98, 2));
-  assert.equal(f.displayed().str, 3);
+  assert.equal(f.displayed().str, 2);
   f.requests[0].resolve({ accepted: false, rejected: true, reason: 'stat_cap_reached',
     command: row(f.requests[0], 'REJECTED', { reasonCode: 'stat_cap_reached' }) });
   await flush();
   assert.equal(f.displayed().str, 2);
   assert.equal(f.notice.textContent, '伺服器已拒絕能力配點');
+  assert.equal(f.displayed().str, 2, 'rejection cannot erase the actual Native push');
   confirm(f.requests[1]);
   await flush();
   assert.equal(f.pending(), 0);
@@ -138,12 +144,12 @@ test('unknown HTTP outcome retains the projection; the pushed row decides; an ad
   f.requests[0].reject(Object.assign(new Error('伺服器暫時無法回應'), { status: 503 }));
   await flush();
   assert.equal(f.pending(), 1);
-  assert.equal(f.displayed().str, 2);
+  assert.equal(f.displayed().str, 1);
   f.observe(stats());
-  assert.equal(f.displayed().str, 2);
+  assert.equal(f.displayed().str, 1);
   f.observe(stats(2, 98, 2));
   assert.equal(f.pending(), 1, 'an unknown command needs its exact terminal row');
-  f.push(row(f.requests[0], 'CONFIRMED'));
+  f.push(row(f.requests[0], 'CONFIRMED', { receipt: receipt(f.requests[0]) }));
   await flush();
   assert.equal(f.pending(), 0);
   assert.equal(f.requests.length, 1, 'no readback GET');
@@ -167,8 +173,8 @@ test('UNKNOWN_CLOSED reconciliation resolves uncertainty without rollback until 
   f.reconcilePendingStatCommands();
   assert.equal(f.notice.textContent, '結果未定（已結案），請以目前的背包、倉庫與金錢為準');
   assert.equal(f.pending(), 1, 'closed uncertainty retains its projection until Native updates the stat domain');
-  assert.equal(f.displayed().str, 2);
-  assert.equal(f.displayed().statusPoint, 98);
+  assert.equal(f.displayed().str, 1);
+  assert.equal(f.displayed().statusPoint, 100);
   const result = await completion;
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'RUNTIME_RESTARTED_RESULT_UNKNOWN');
@@ -188,7 +194,8 @@ test('already sent intents remain projected when a newer snapshot has insufficie
   void f.addStatusPoint('str'); void f.addStatusPoint('str');
   f.observe(stats(1, 0, 2));
   assert.equal(f.pending(), 2);
-  assert.equal(f.displayed().str, 3);
+  assert.equal(f.displayed().str, 1);
+  assert.equal(f.displayed().statusPoint, 0);
 });
 
 test('a queued 202 needs the pushed row and values, and character changes ignore late responses', async () => {
@@ -199,7 +206,7 @@ test('a queued 202 needs the pushed row and values, and character changes ignore
   assert.equal(f.pending(), 1);
   f.observe(stats(2, 98, 2));
   assert.equal(f.pending(), 1, 'reflected values without a CONFIRMED row do not settle');
-  f.push(row(f.requests[0], 'CONFIRMED'));
+  f.push(row(f.requests[0], 'CONFIRMED', { receipt: receipt(f.requests[0]) }));
   await flush();
   assert.equal(f.pending(), 0);
   void f.addStatusPoint('str');
@@ -212,7 +219,7 @@ test('a queued 202 needs the pushed row and values, and character changes ignore
   assert.equal(f.requests.length, 2, 'no readback and no resend');
 });
 
-test('lost acceptance keeps the projection without a Web re-POST; scalar ACK values project but do not confirm', async () => {
+test('lost acceptance keeps the slot without a Web re-POST; scalar ACK values neither mutate nor confirm', async () => {
   const f = frontend();
   void f.addStatusPoint('str');
   f.requests[0].reject(lost());
@@ -220,16 +227,16 @@ test('lost acceptance keeps the projection without a Web re-POST; scalar ACK val
   assert.equal(f.notice.textContent, '結果確認中');
   assert.equal(f.requests.length, 1, 'the stat queue itself never re-POSTs');
   assert.equal(f.pending(), 1);
-  assert.equal(f.displayed().str, 2);
+  assert.equal(f.displayed().str, 1);
   const g = frontend();
   void g.addStatusPoint('str');
   g.requests[0].resolve({ accepted: true, commandId: g.requests[0].body.commandId,
     statRevision: 2, newValue: 2, remainingStatPoints: 98 });
   await flush();
-  assert.equal(g.displayed().str, 2);
-  assert.equal(g.displayed().statusPoint, 98);
+  assert.equal(g.displayed().str, 1);
+  assert.equal(g.displayed().statusPoint, 100);
   assert.equal(g.pending(), 1, 'K2: an accept is not a confirmation');
-  g.push(row(g.requests[0], 'CONFIRMED'));
+  g.push(row(g.requests[0], 'CONFIRMED', { receipt: receipt(g.requests[0]) }));
   await flush();
   assert.equal(g.pending(), 0);
   assert.equal(g.displayed().str, 2);
@@ -276,10 +283,10 @@ test('time alone is not a rejection: a nonterminal row and the 15 s deadline kee
   await flush();
   assert.equal(f.notice.textContent, '結果確認中');
   assert.equal(f.pending(), 1, 'the deadline is not a rollback');
-  assert.equal(f.displayed().str, 2);
+  assert.equal(f.displayed().str, 1);
   assert.equal(f.timers.size, 0, 'no timer after the deadline');
   f.observe(stats(2, 98, 2));
-  f.push(row(f.requests[0], 'CONFIRMED'));
+  f.push(row(f.requests[0], 'CONFIRMED', { receipt: receipt(f.requests[0]) }));
   await flush();
   assert.equal(f.pending(), 0);
   assert.equal(f.requests.length, 1, 'no readback and no replay');
@@ -294,7 +301,7 @@ test('M2 non-explicit 4xx outcomes await the exact pushed terminal row', async (
     }));
     await flush();
     assert.equal(f.pending(), 1, `HTTP ${status} alone does not reject a command`);
-    assert.equal(f.displayed().str, 2);
+    assert.equal(f.displayed().str, 1);
     f.push(row(f.requests[0], 'CANCELLED'));
     await flush();
     assert.equal(f.pending(), 0);
@@ -337,7 +344,7 @@ test('L5 invalid display character IDs preserve the existing queue and authorita
     assert.equal(f.pending(), 1);
   }
   f.observe(stats());
-  assert.equal(f.displayed().str, 2);
+  assert.equal(f.displayed().str, 1);
 });
 
 test('L5 a press without a valid loaded character returns character_required', async () => {

@@ -297,15 +297,22 @@ test('r14e2: gap recovery opens transport without snapshot GET; stat reconciliat
   assert.equal(connections, 20); assert.equal(reads, 0);
   ctx.stateStreamSession.isTaken = () => true; ctx.requestCombatBase();
   assert.equal(connections, 20, 'TAKEN cannot request another base');
-  const intent = {commandId: 's', characterId: 7, reflected: true}, outcomes = [];
-  const stats = {statCommandQueue: [intent], StateDelta: {...globalThis.StateDelta,
-    commands: {...globalThis.StateDelta.commands, latest: () => ({commandId: 's', charId: 8, status: 'CONFIRMED'})}},
+  const intent = {commandId: 's', characterId: 7, stat: 'str', versions: new Map()}, outcomes = [];
+  const receipt = {stat: 'str', value: 2, points: 98, applied: 1};
+  const stats = {statCommandQueue: [intent], allocationReceiptVersions: new Map(),
+    lastState: {derived: {str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1, statusPoint: 100}},
+    StateDelta: {...globalThis.StateDelta,
+    commands: {...globalThis.StateDelta.commands, latest: () => ({commandId: 's', charId: 8, action: 'allocate_stat_point', status: 'CONFIRMED', receipt})}},
     settleStatIntent: (_intent, outcome) => outcomes.push(outcome), rejectStatIntent: () => outcomes.push('rejected'),
     renderStatQueueProjection() {}, $: () => ({}), api() {throw Error('stat must never fetch');}};
-  vm.runInNewContext(source.slice(source.indexOf('function reconcilePendingStatCommands('), source.indexOf('function observeStatSnapshot(')), stats);
+  const allocationHelpers = source.slice(source.indexOf('function allocationReceipt('), source.indexOf('function waitAllocationResult('));
+  const statHelpers = source.slice(source.indexOf('function currentStatDomainState('), source.indexOf('function settleStatIntent('));
+  vm.runInNewContext(allocationHelpers + '\n' + statHelpers + '\n' +
+    source.slice(source.indexOf('function reconcilePendingStatCommands('), source.indexOf('function observeStatSnapshot(')), stats);
   stats.reconcilePendingStatCommands(); assert.equal(outcomes.length, 0);
-  stats.StateDelta.commands.latest = () => ({commandId: 's', charId: 7, status: 'CONFIRMED'});
+  stats.StateDelta.commands.latest = () => ({commandId: 's', charId: 7, action: 'allocate_stat_point', status: 'CONFIRMED', receipt});
   stats.reconcilePendingStatCommands(); assert.equal(outcomes[0].accepted, true);
+  assert.equal(stats.lastState.derived.str, 2); assert.equal(stats.lastState.derived.statusPoint, 98);
 });
 test('r14e2: standalone service pages receive command/mail/service pushes and preserve hidden-tab lock/recovery', async () => {
   const streams = [], timers = [], documentHandlers = {}, windowHandlers = {}, applied = [];

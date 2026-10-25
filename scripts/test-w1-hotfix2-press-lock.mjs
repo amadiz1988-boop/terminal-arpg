@@ -40,7 +40,7 @@ function page({ timers = null } = {}) {
     statCommandQueue: [], optimisticItemActions: new Map(), window: { dispatchEvent() {} }, Event: class {}, document: { activeElement: null },
     duration: () => '', taskInProgress: () => false, farmTargetBlockedMessage: value => `BLOCKER:${value}`,
     beginLatencyInteraction: () => ({}), completeLatencyInteraction() {}, reconcilePendingStatCommands() {}, settleStatIntent() {},
-    statAuthoritativeState: null, statCharacterId: null, skillCommandProjections: new Map(), itemCommandObservers: new Map(),
+    statAuthoritativeState: null, statCharacterId: null, skillCommandProjections: new Map(), itemCommandObservers: new Map(), allocationReceiptVersions: new Map(),
     pendingItemCommands: new Set(), crypto: { randomUUID: () => ID(++nextId) },
     // the POST is accepted (202) and never answers the outcome: the outcome comes only from the pushed row
     api: async (url, options) => { posts.push({ url, body: JSON.parse(options.body) }); return new Promise(() => {}); } });

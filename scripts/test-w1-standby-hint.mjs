@@ -35,7 +35,7 @@ function fixture() {
     farmTargetBlockedMessage: value => `BLOCKER:${value}`, beginLatencyInteraction: () => ({}), completeLatencyInteraction() {},
     api: async () => assert.fail('不得重讀 API'), reconcilePendingStatCommands() {},
     appCommandController: null, appCommandCharId: null, statAuthoritativeState: null, statCharacterId: null,
-    skillCommandProjections: new Map(), itemCommandObservers: new Map(), pendingItemCommands: new Set() });
+    skillCommandProjections: new Map(), itemCommandObservers: new Map(), pendingItemCommands: new Set(), allocationReceiptVersions: new Map() });
   vm.runInContext(delta, c);
   assert.deepEqual({ ...c.ReasonText.scope('standby') }, { ...ReasonText.scope('standby') }, 'module 與頁面使用同一生成表');
   c.stateStreamSession = c.StateDelta.createStreamSession(() => 'page.a');

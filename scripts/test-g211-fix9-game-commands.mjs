@@ -36,7 +36,8 @@ function harness(){
  stateDeltaClient.handle('full',{v:1,t:'full',cid:7,epoch:'native.idle',seq:1,f:{phase:'IDLE'}});
  ${between('const afkStatusSupplyPhases','// G8L-211: supply is a fixed part')}
  let appCommandController=null, appCommandCharId=null, appCommandPageHidden=false;
- const statCommandQueue=[];const skillCommandProjections=new Map(),itemCommandObservers=new Map();let statAuthoritativeState=null,statCharacterId=null;
+ const statCommandQueue=[],statCommandQueueLimit=8;const skillCommandProjections=new Map(),itemCommandObservers=new Map(),allocationReceiptVersions=new Map();let statAuthoritativeState=null,statCharacterId=null;
+ ${fn('appCommandLaneFull')} ${fn('allocationReceipt')} ${fn('applyAllocationReceiptField')} ${fn('waitAllocationResult')}
  ${fn('resetAppCommandScope')} ${fn('appCommandScope')}
  ${fn('deliverAppCommand')} ${fn('rejectAppCommand')} async ${fn('waitAppCommandAcrossPages')}
  ${between("globalThis.addEventListener?.('pagehide', () => { appCommandPageHidden = true; });",'\nconst statHoldTiming')}
@@ -47,7 +48,7 @@ function harness(){
  ${fn('settleResetCommand')} ${fn('supplyTravelRefused')} async ${fn('submitCharacterReset')} this.reset=submitCharacterReset; // supplyTravelRefused: the real P-ASYNC-1 補給中 check (no guard script loaded here = not supplying)
  ${fn('skillRefusalText')}
  ${fn('settleStatIntent')} async ${fn('sendStatIntent')} ${fn('isStatCommandRejection')} async ${fn('processStatCommandQueue')}
- this.startStat=()=>{statAuthoritativeState={hasStatRevision:false};const intent={commandId:crypto.randomUUID(),characterId:7,stat:'str',resolve(){}};statCommandQueue.push(intent);
+ this.startStat=()=>{statAuthoritativeState={hasStatRevision:false};const intent={commandId:crypto.randomUUID(),characterId:7,stat:'str',versions:new Map(allocationReceiptVersions),resolve(){}};statCommandQueue.push(intent);
  void StateDelta.followResult(intent.commandId,{...appCommandScope(7),charId:7,deadlineMs:null});return processStatCommandQueue(intent);};
  ${between("$('#skillList').onclick =", "\n$('#skillList').onchange")}
  async ${fn('confirmItemAction')}
@@ -89,7 +90,7 @@ for(const kind of ['AFK','reset'])test(`${kind} BFCache restores original observ
 for(const mismatch of ['character','command','error-character'])test(`skill ignores foreign nested HTTP terminal (${mismatch}) and still observes original ID`,async()=>{
  const h=harness(),work=h.skill();await flush();
  const foreign={commandId:mismatch==='command'?'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee':id,charId:mismatch==='command'?7:8,status:'REJECTED',reasonCode:'DENIED'};
- try {if(mismatch==='error-character')h.requests[0].reject(Object.assign(Error('foreign'),{status:409,payload:{command:foreign}}));else h.requests[0].resolve({command:foreign});await flush();assert.deepEqual([...h.c.StateDelta.commands.pending()],[id],'foreign receipt must not become this command terminal');h.push('CONFIRMED');await work;}finally{h.cancel();await work;}
+ try {if(mismatch==='error-character')h.requests[0].reject(Object.assign(Error('foreign'),{status:409,payload:{command:foreign}}));else h.requests[0].resolve({command:foreign});await flush();assert.deepEqual([...h.c.StateDelta.commands.pending()],[id],'foreign receipt must not become this command terminal');h.c.StateDelta.commands.deliver({command:{commandId:id,charId:7,action:'allocate_skill_point',status:'CONFIRMED',receipt:{skillId:1,level:2,points:2,up:true}}});await work;}finally{h.cancel();await work;}
 });
 for(const phase of ['response','catch'])test(`stat parent rejects silent writer replacement through ${phase}`,async()=>{
  const h=harness();h.c.stateWriter={token:()=> 'old'};const work=h.c.startStat();await flush();
