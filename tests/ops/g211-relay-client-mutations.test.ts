@@ -12,7 +12,7 @@ const cases = [
     from: '        stateStreamSession.degrade?.(); stateStreamWaiting.start(stream);', to: '',
     suite: 'test-g211-stream-waiting.mjs', pattern: 'default broker heartbeat', expected: 'healthy baseline wait must cancel only the disconnect deadline'},
   {name: 'watchdog-no-open-grace', file: 'app.js',
-    from: 'Date.now() - stateStream.openedAt >= 2 * stateStreamHeartbeatMs && ', to: '',
+    from: '(stateStream.heard || Date.now() - stateStream.openedAt >= 2 * stateStreamHeartbeatMs) && ', to: '',
     suite: 'test-g211-stream-waiting.mjs', pattern: 'watchdog open grace', expected: 'fresh open must survive the 5s watchdog'},
   {name: 'healthy-lock-masks-silence', file: 'app.js',
     from: '(connectionLock?.isLocked() && !stateStreamWaiting.waiting())', to: 'connectionLock?.isLocked()',
@@ -40,11 +40,75 @@ const cases = [
     from: '      // Loss stays visible; the next live fact continues on cs. Only a real transport reconnect obtains a new base.',
     to: '', // Filled below with the former public requestBase option.
     suite: 'test-g285-combat-push.mjs', pattern: 'explained gaps and unexplained jumps', expected: 'missing base'},
+  {name: 'service-expired-open', file: 'service-push.mjs',
+    from: 'stopped || session.isTaken() || !visible() || stream || retry.waiting()',
+    to: 'stopped || session.isTaken() || lock.isExpired() || !visible() || stream || retry.waiting()',
+    suite: 'test-g211-reconnect-converge.mjs', pattern: 'T-F012-4', expected: 'drop 6: reopened by the backoff'},
+  {name: 'watchdog-ignore-heard', file: 'app.js',
+    from: '(stateStream.heard || Date.now() - stateStream.openedAt >= 2 * stateStreamHeartbeatMs)',
+    to: 'Date.now() - stateStream.openedAt >= 2 * stateStreamHeartbeatMs',
+    suite: 'test-g211-snapback-r14d.mjs', pattern: '2000 ticks', expected: 'the silent stream is the lock overlay'},
+  {name: 'watchdog-never-heard', file: 'app.js',
+    from: '    stream.heard = true;', to: '',
+    suite: 'test-g211-snapback-r14d.mjs', pattern: '2000 ticks', expected: 'the silent stream is the lock overlay'},
+  {name: 'auction-native-event-source', file: 'service-push.mjs',
+    from: 'EventSourceImpl = globalThis.StateDelta.StateEventSource', to: 'EventSourceImpl = globalThis.EventSource',
+    suite: 'test-g211-fix7-auction-bootstrap.mjs', pattern: 'opening timeout offers', expected: 'successful manual entry opens SSE once'},
+  {name: 'server-no-mirror-degraded', file: '../state-sse-helpers.mjs',
+    from: "  if (viewer.wantFull && this.relay?.healthy) {\n    if (viewer.waitingAt !== undefined) this.finishWaiting(viewer, 'hub');\n    viewer.degraded = false;\n    viewer.fullExpired = false;\n    return;\n  }\n", to: '',
+    suite: 'test-g211-snapback-r14b.mjs', pattern: 'no Native mirror', expected: '1 !== 0'},
+  {name: 'hidden-healthy-wait-deadline', file: 'app.js',
+    from: '  onWaiting: () => { connectionLock?.waiting(); },',
+    to: '  onWaiting: () => { connectionLock?.waiting(); setTimeout(() => location.assign("/?disconnected=1"), 30000); },',
+    suite: 'test-g211-snapback-r14b.mjs', pattern: 'a degraded / gone event while hidden', expected: 'healthy waiting has no deadline'},
   {name: 'poc-snapshot-read', file: 'poc/minimap-live-combat/readonly-live-adapter.js',
     from: '      const characterId = Number(id), current = generation;',
     to: "      const characterId = Number(id), current = generation; await options.fetchImpl('/api/combat-snapshot?characterId=' + characterId);",
     suite: 'test-g211-snapback-r14e2.mjs', pattern: 'standalone minimap', expected: 'Native baseline must use zero snapshot GETs'},
 ];
+
+it('service third refusal stays closed across visibility and BFCache restoration', async () => {
+  const {connectServicePush} = await import('../../ops/ro-stack/dashboard/service-push.mjs');
+  let now = 0, serial = 0, timeouts = 0;
+  const timers = new Map<number, {fn: () => void; at: number}>(), streams: {handlers: Map<string, (event: {data: string}) => void>}[] = [];
+  const documentHandlers = new Map(), windowHandlers = new Map();
+  const documentImpl = {hidden: false, addEventListener: (key, fn) => documentHandlers.set(key, fn), removeEventListener: key => documentHandlers.delete(key)};
+  const windowImpl = {addEventListener: (key, fn) => windowHandlers.set(key, fn), removeEventListener: key => windowHandlers.delete(key)};
+  const advance = (ms: number) => {
+    const until = now + ms;
+    for (let count = 0; ; count++) {
+      expect(count).toBeLessThan(20);
+      const next = [...timers].filter(([, timer]) => timer.at <= until).sort((a, b) => a[1].at - b[1].at)[0];
+      if (!next) break;
+      now = next[1].at; timers.delete(next[0]); next[1].fn();
+    }
+    now = until;
+  };
+  const control = connectServicePush({characterId: 7, documentImpl, windowImpl, now: () => now,
+    setTimer: (fn, ms) => {timers.set(++serial, {fn, at: now + ms}); return serial;}, clearTimer: id => timers.delete(id),
+    onTimeout: () => timeouts++, newToken: () => 'service-refusal',
+    EventSourceImpl: class {
+      handlers = new Map();
+      constructor() {streams.push(this);}
+      addEventListener(key, fn) {this.handlers.set(key, fn);}
+      close() {}
+    }});
+  try {
+    for (let refusal = 1; refusal <= 3; refusal++) {
+      expect(streams).toHaveLength(refusal);
+      streams.at(-1).handlers.get('reject')({data: JSON.stringify({cid: 7, retryMs: 1000})});
+      if (refusal < 3) advance(10_000);
+    }
+    expect(timeouts).toBe(1);
+    documentImpl.hidden = true; documentHandlers.get('visibilitychange')();
+    documentImpl.hidden = false; documentHandlers.get('visibilitychange')();
+    windowHandlers.get('pagehide')({persisted: true}); windowHandlers.get('pageshow')({persisted: true});
+    advance(120_000);
+    expect(streams).toHaveLength(3);
+    expect(timeouts).toBe(1);
+    expect(timers.size).toBe(0);
+  } finally {control.stop();}
+}, 10_000);
 
 describe('G211 client reverse mutations (in memory only)', () => {
   for (const mutation of cases) it(mutation.name, () => {
