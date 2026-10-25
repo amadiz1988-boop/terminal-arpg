@@ -116,8 +116,16 @@ import assert from 'node:assert/strict';
 // G8L-211 Web perf1: readonly catalog reuse and lazy shared SFX assets only.
 // G8L-211 P-RETIRE p2: remove only the producerless aux reset listener/consumer.
 // G8L-211 C8: transport closes retain same-owner recovery obligations; permanent pagehide/timeout still cancel.
-// G8L-211 F052: fixed refusal cleans up local controls without refresh; previous identity: eb8102aabde6fefea990651da5c7f3f62cbc9c580ea84d26506332d9ad5c620b.
-export const G95_APP_SHA256 = '974f6340456910c8af4b8ab2583c81b10ea6ae86aeef51fab9440c515741850d';
+// G8L-211 relay convergence ①a–e: healthy full-wait, capacity retry and combat gap handling; exact LF-normalized app identity.
+// Previous identity: 99000d125edf1827175bc4c91a88c974ae6bf4938b2754072ddb80c17ee8303a.
+// G8L-211 review fixes: heartbeat healthy-wait and watchdog open grace; exact LF identity.
+// G8L-211 merge main e970cb49 (PR377 r4) into relay; exact LF identity.
+// Previous identity: 617202bef3fdd8b2ee66388deb98d2c5d46db65ece44bbe861f5603935f44cb5.
+// G8L-211 r5: received frames end open-only watchdog grace; receive watermark still judges silence.
+// Previous identity: afd2a13b93db28e3d87e2cadbf3a80545aa52bf87b411c2dab2608e33a008e09.
+// G8L-211 F052 merged onto main ca221a0c (relay PR379): fixed refusal local cleanup module; exact LF identity.
+// Previous identity: 62ba344b28239812ded6ec7fe31cf06e7acfe475ae5ed083c769a98adbb49ac2.
+export const G95_APP_SHA256 = 'b1c58fcaf511dfda3cd6261fb3e6fe648c73efa8d4c03cd51efab3209f261a93';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

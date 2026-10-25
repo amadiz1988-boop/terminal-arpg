@@ -12,20 +12,17 @@ export function combatEventLine(event, { monsterName = () => '', itemName = () =
   return null;
 }
 
-export function createCombatLog({ renderEvent, renderMarker, renderBatch, requestBase, diagnose = () => {}, lineForEvent = combatEventLine }) {
-  let state = createCombatFrameState(), generation, requested = false;
+export function createCombatLog({ renderEvent, renderMarker, renderBatch, diagnose = () => {}, lineForEvent = combatEventLine }) {
+  let state = createCombatFrameState(), generation;
   return {
     handle(frame, context) {
       if (context.taken || Number(frame.cid) !== Number(context.characterId)) return 'ignored';
       if (generation !== context.generation) {
         generation = context.generation;
         state = createCombatFrameState();
-        requested = false;
       }
-      const missed = state.counters.missed;
       const result = applyCombatFrame(state, frame);
       state = result.state;
-      if (frame.k === 'base' && !result.error) requested = false;
       const batch = [];
       for (const [index, entry] of result.entries.entries()) {
         if (entry.kind === 'event') {
@@ -48,12 +45,7 @@ export function createCombatLog({ renderEvent, renderMarker, renderBatch, reques
       // Keep every displayed ID, bounded above the LOG's 220 DOM rows.
       const character = state.characters[frame.cid];
       if (character?.events.length > 5000) character.events = character.events.slice(-5000);
-      // Explained gaps continue on cs. Missing base/epoch or an unexplained hole
-      // requests a new SUB once, from this event, never from a timer.
-      if (!requested && (result.error === 'awaiting-base' || state.counters.missed > missed)) {
-        requested = true;
-        requestBase();
-      }
+      // Loss stays visible; the next live fact continues on cs. Only a real transport reconnect obtains a new base.
       return result.error ?? frame.k;
     },
   };

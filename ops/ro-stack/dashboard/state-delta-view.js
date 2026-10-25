@@ -1,4 +1,4 @@
-// G8L-211 W2-B fix25: title-bar hold, stream-wait deadline, latency trace and LOG position label, split out of state-delta.js
+// G8L-211 W2-B fix25: title-bar hold, healthy stream wait, latency trace and LOG position label, split out of state-delta.js
 // (R5 800-line limit). Classic script loaded right after state-delta.js; it adds createLabelHold, traceStatePush, createFullWait and
 // logPositionLabel to globalThis.StateDelta.
 (function (root) {
@@ -37,23 +37,14 @@
     (root.__stateLatency ??= []).push({ type, wireMs: receivedAt - sent, applyMs: Date.now() - receivedAt });
     if (root.__stateLatency.length > 200) root.__stateLatency.shift();
   }
-  // A live stream waiting for a Native baseline has its own deadline; repeated degraded events never extend it.
-  function createFullWait({ onWaiting, onTimeout, setTimer = setTimeout, clearTimer = clearTimeout, deadlineMs = 30_000 }) {
-    let timer = null, deadline = 0, waitingStream = null;
-    const expire = () => { clearTimer(timer); timer = null; const stream = waitingStream; waitingStream = null; onTimeout(stream); };
+  // Healthy baseline waiting is not a failure. Transport loss still belongs to the connection lock/watchdog.
+  function createFullWait({ onWaiting }) {
+    let waitingStream = null;
     return {
-      waiting: () => timer !== null,
-      expireIfDue() {
-        if (timer === null || Date.now() < deadline) return false;
-        expire(); return true;
-      },
-      start(stream) {
-        if (timer !== null) return;
-        onWaiting();
-        waitingStream = stream; deadline = Date.now() + deadlineMs;
-        timer = setTimer(expire, deadlineMs);
-      },
-      cancel() { clearTimer(timer); timer = null; waitingStream = null; },
+      waiting: () => waitingStream !== null,
+      expireIfDue: () => false,
+      start(stream) { if (waitingStream === null) onWaiting(); waitingStream = stream; },
+      cancel() { waitingStream = null; },
     };
   }
   // LOG title: — until a real position arrives; never "null (0, 0)".

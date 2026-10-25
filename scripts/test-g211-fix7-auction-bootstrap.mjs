@@ -26,6 +26,7 @@ function rig(t, stage) {
     fetch: async (url, options = {}) => {
       requests.push({url, options});
       if (url === '/api/preferences') return response({preferences: {}});
+      if (url.startsWith('/api/state-stream?')) return new Response(new ReadableStream(), {status: 200});
       assert.match(url, /^\/api\/auction\/snapshot\?filter=/);
       if (healthy) return response(snapshot);
       const never = new Promise(resolve => late.push(resolve));
@@ -64,7 +65,7 @@ for (const stage of ['fetch', 'body']) test(`auction bootstrap ${stage}: opening
   const recovered = second.onclick(); second.onclick(); second.onclick(); await recovered; await flush();
   assert.equal(h.requests.filter(c => c.url.includes('/snapshot?')).length, 3);
   assert.equal(h.requests.filter(c => c.url === '/api/preferences').length, 1);
-  assert.equal(h.streams.length, 1, 'successful manual entry opens SSE once, not a retry/reopen cycle');
+  assert.equal(h.requests.filter(c => c.url.startsWith('/api/state-stream?')).length, 1, 'successful manual entry opens SSE once, not a retry/reopen cycle');
   assert.equal(h.document.body.children.filter(e => e.tagName === 'SCRIPT' && e.src === './app.js').length, 1);
   assert.equal(h.window.AUCTION_LIVE.client.raw.revision, 10);
   for (const resolve of h.late) resolve(stage === 'fetch' ? response({...snapshot, revision: 99}) : {...snapshot, revision: 99});

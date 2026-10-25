@@ -2,7 +2,7 @@ import { wakeForAction } from './g211-notify-fixtures.mjs';
 // G8L-211 r12: (1) a wake sends only the changed fields and an unchanged cold read sends nothing; (2) the safety net and a
 // cid-less wake use the per-character index (no quadratic scans); (3) overlapping commands on one character keep their own
 // hints; (4) 41 pending commands still reach the screen in < 1 s with 300 ms reads; (5) with no Native mirror the requested
-// full is retried a bounded number of times, then the stream degrades explicitly, and cold events never vouch for hot data.
+// waits without degrading a healthy hub, with bounded reads/SNAP and no cold events vouching for hot data.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -240,15 +240,15 @@ test('6 [V1 exception]: 41 results at one instant through a bare V1 wake: one re
 
 // ---- 5: no Native mirror ----
 
-test('5: no mirror for 10 minutes: bounded retries of the requested full, one explicit degrade, no periodic reloads, no cold', async () => {
+test('5: healthy hub without mirror for 10 minutes: zero degrades, bounded reads/SNAP, no periodic reloads or cold', { timeout: 60_000 }, async () => {
   const logs = [];
   const r = await rig([7], { mirror: false, broker: { minimumLoadIntervalMs: 0, log: (line) => logs.push(line) } });
   const response = r.responses.get(7);
   for (let second = 0; second < 600; second += 1) await r.advance(1000);
   const degraded = of(response, 'degraded');
-  assert.equal(degraded.length, 1, 'one explicit degrade signal');
-  assert.equal(degraded[0].cid, 7);
-  assert.ok(logs.some((line) => line.includes('STATE_SSE_FULL_DEGRADED')), 'logged');
+  assert.equal(degraded.length, 0, 'missing baseline does not degrade a healthy hub');
+  assert.equal(r.broker.metrics.degraded, 0);
+  assert.equal(logs.some((line) => line.includes('STATE_SSE_FULL_DEGRADED')), false, 'no false failure log');
   assert.ok(r.transport.snapshots.length <= 1 + 4, `snapshot requests ${r.transport.snapshots.length}`);
   assert.ok(r.reads.get(7) <= 8, `reads ${r.reads.get(7)} are bounded (no periodic reload)`);
   assert.equal(of(response, 'cold').length, 0, 'cold never reaches a viewer without a full');
@@ -282,7 +282,7 @@ function clientFixture() {
   const streams = [];
   const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
     Date: { now: () => clock.now }, setTimeout() { return 1; }, clearTimeout() {}, authenticated: true, ObservationInterest: { NO_WEB: 'NO_WEB' }, currentWebInterest: () => 'COMBAT_PAGE',
-    $: () => ({ classList: { contains: () => false, toggle() {} }, focus() {}, addEventListener() {} }), refresh: () => {}, fillInventoryMetadata: () => {}, reopenStateStream() {},
+    $: () => ({ classList: { contains: () => false, toggle() {} }, focus() {}, addEventListener() {} }), refresh: () => {}, fillInventoryMetadata: () => {}, reopenStateStream() {}, restartStatePolling() {},
     EventSource: class { constructor() { this.readyState = 1; this.listeners = {}; streams.push(this); } addEventListener(type, fn) { this.listeners[type] = fn; } close() {} },
     crypto: { randomUUID: () => 'tok' }, URL, StateDelta: deltaContext.StateDelta, document: { visibilityState: 'visible', hidden: false }, encodeURIComponent,
     stateStream: null, stateStreamInterest: null, stateStreamSeenAt: 0, stateStreamRetryMs: 2000, stateStreamRetryTimer: null, stateStreamHeartbeatMs: 15_000,
@@ -316,7 +316,7 @@ test('5: an explicit degrade keeps the live stream while awaiting a Native full'
   const h = clientFixture();
   h.fire('full', { v: 1, t: 'full', cid: 7, epoch: 'e1', seq: 1, f: { phase: 'AUTO_FARM' } });
   assert.equal(h.healthy(), true);
-  h.fire('degraded', { v: 1, t: 'degraded', cid: 7, reason: 'no_mirror' });
+  h.fire('degraded', { v: 1, t: 'degraded', cid: 7, reason: 'no_mirror', hubHealthy: true });
   assert.equal(vm.runInContext('stateStream.readyState', h.c), 1, 'waiting retains the open transport');
   assert.equal(vm.runInContext('stateStreamSession.isDegraded()', h.c), true);
 });

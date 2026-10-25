@@ -225,7 +225,7 @@ test('S3 [R5]: no Native mirror: bounded full retries, one explicit degrade, the
   for (let s = 0; s < 600; s += 1) { r.state.now += 1000; await r.broker.tick(); await sleep(2); }
   const reads = r.reads.get(7) ?? 0;
   assert.ok(reads <= 8, `reads ${reads} are bounded`);
-  assert.equal(of(r.responses.get(7), 'degraded').length, 1);
+  assert.equal(of(r.responses.get(7), 'degraded').length, 0);
   const states = of(r.responses.get(7), 'state');
   assert.ok(states.every((chunk) => chunk.includes('id: fallback')), 'every API fallback frame is marked so the page never unlocks on it');
   const after = r.reads.get(7);
@@ -428,9 +428,9 @@ test('C2 [F7]: a degraded / gone event while hidden does not reconnect either', 
     h.fire('full', FULL);
     h.setVisible(false);
     const before = h.streams.length;
-    h.fire(type, type === 'gone' ? { v: 1, t: 'gone', cid: 7, epoch: 'e1', seq: 6 } : { v: 1, t: 'degraded', cid: 7, reason: 'no_mirror' });
+    h.fire(type, type === 'gone' ? { v: 1, t: 'gone', cid: 7, epoch: 'e1', seq: 6 } : { v: 1, t: 'degraded', cid: 7, reason: 'no_mirror', hubHealthy: true });
     assert.equal(h.streams.length, before);
-    assert.equal(h.live().length, type === 'degraded' ? 1 : 0, 'waiting has one hard deadline; gone has no hidden retry');
+    assert.equal(h.live().length, 0, 'healthy waiting has no deadline; gone has no hidden retry');
     h.setVisible(true);
     assert.equal(h.streams.length, before + (type === 'degraded' ? 0 : 1), 'waiting preserves its transport across visibility');
   }
