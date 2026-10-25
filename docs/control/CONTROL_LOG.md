@@ -1,3 +1,12 @@
+## 2026-10-25 19:33:45 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #111 @ fe99e09b07c2f98172d463b2f41d958b46dbe56e
+
+Native 詞彙表＋閱讀入口（純文件；g211-glossary-review PASS 0/0/3 MINOR）
+
+CI GREEN, batch baseline cf1ecaf6467d59c1d60b89ed0709c8fe980a7796, heads fe99e09b07c2f98172d463b2f41d958b46dbe56e, logs E:\codex-task-data\g211-merge-gate\runs\logs\native-batch-7dfab23b34fa4672b7b342adcc3f0cad, 3s
+
+Tests approval: 
+SkipCi: False
+
 ## 2026-10-25 19:18:40 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #126 MERGED -> cf1ecaf6467d59c1d60b89ed0709c8fe980a7796
 
 head d6aa83175ed0cf800e205f450d67fa19f5d666c1, --match-head-commit
