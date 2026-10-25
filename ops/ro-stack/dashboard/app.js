@@ -5252,6 +5252,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   const seen = () => {
     stateStreamSeenAt = Date.now();
     stateStreamSeenStream = stream;
+    stream.heard = true;
   };
   stream.addEventListener('heartbeat', (event) => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
@@ -5421,7 +5422,7 @@ function restartStatePolling({ loadQuest = true } = {}) {
   // G8L-211: nothing here reads /api/state on a timer; silence detection only.
   streamWatchdog = setInterval(() => {
     if (stateStreamSession.isTaken() || (connectionLock?.isLocked() && !stateStreamWaiting.waiting())) return;
-    if (stateStream?.readyState === 1 && Date.now() - stateStream.openedAt >= 2 * stateStreamHeartbeatMs && !stateStreamHealthy()) {
+    if (stateStream?.readyState === 1 && (stateStream.heard || Date.now() - stateStream.openedAt >= 2 * stateStreamHeartbeatMs) && !stateStreamHealthy()) {
       stateDeltaClient?.suspend();
       closeStateStreamTemporarily();
       connectionDropped();

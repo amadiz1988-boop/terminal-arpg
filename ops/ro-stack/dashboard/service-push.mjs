@@ -69,7 +69,7 @@ export function connectServicePush({characterId, accountId = null, onMail = () =
   };
   const client = stateDelta.createDeltaClient({apply, fullState() {}, getState: () => state, reconnect: lost});
   function open() {
-    if (stopped || session.isTaken() || lock.isExpired() || !visible() || stream || retry.waiting()) return;
+    if (stopped || session.isTaken() || !visible() || stream || retry.waiting()) return;
     close(true);
     const connection = session.connect();
     const query = new URLSearchParams({delta: '1', token: connection.token, view: 'lean', full: '1'});
@@ -109,10 +109,10 @@ export function connectServicePush({characterId, accountId = null, onMail = () =
   }
   const visibility = () => {
     if (!visible()) {close(true); retry.hidden(); retry.closed(); if (!lock.isLocked()) lock.lost(); lock.pause();}
-    else if (!stopped && !session.isTaken()) {const remaining = retry.retryRemaining(); lock.resume(); retry.reset(); if (remaining > 0) retry.start(remaining); else open();}
+    else if (!stopped && !session.isTaken() && !lock.isExpired()) {const remaining = retry.retryRemaining(); lock.resume(); retry.reset(); if (remaining > 0) retry.start(remaining); else open();}
   };
   const pagehide = event => {close(event?.persisted === true); retry.hidden(); retry.closed(); if (!lock.isLocked()) lock.lost(); lock.pause();};
-  const pageshow = event => {if (event.persisted && !stopped && visible() && !session.isTaken()) visibility();};
+  const pageshow = event => {if (event.persisted && !stopped && visible() && !session.isTaken() && !lock.isExpired()) visibility();};
   const stop = () => {stopped = true; close(); retry.reset(); lock.restored();
     if (globalThis.stateWriter === writer) delete globalThis.stateWriter;
     documentImpl.removeEventListener('visibilitychange', visibility);

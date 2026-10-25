@@ -71,9 +71,9 @@ it('service third refusal stays closed across visibility and BFCache restoration
   const {connectServicePush} = await import('../../ops/ro-stack/dashboard/service-push.mjs');
   let now = 0, serial = 0, timeouts = 0;
   const timers = new Map<number, {fn: () => void; at: number}>(), streams: {handlers: Map<string, (event: {data: string}) => void>}[] = [];
-  const documentHandlers = new Map(), windowHandlers = new Map();
-  const documentImpl = {hidden: false, addEventListener: (key, fn) => documentHandlers.set(key, fn), removeEventListener: key => documentHandlers.delete(key)};
-  const windowImpl = {addEventListener: (key, fn) => windowHandlers.set(key, fn), removeEventListener: key => windowHandlers.delete(key)};
+  const documentHandlers = new Map<string, () => void>(), windowHandlers = new Map<string, (event: {persisted: boolean}) => void>();
+  const documentImpl = {hidden: false, addEventListener: (key: string, fn: () => void) => documentHandlers.set(key, fn), removeEventListener: (key: string) => documentHandlers.delete(key)};
+  const windowImpl = {addEventListener: (key: string, fn: (event: {persisted: boolean}) => void) => windowHandlers.set(key, fn), removeEventListener: (key: string) => windowHandlers.delete(key)};
   const advance = (ms: number) => {
     const until = now + ms;
     for (let count = 0; ; count++) {
@@ -84,25 +84,28 @@ it('service third refusal stays closed across visibility and BFCache restoration
     }
     now = until;
   };
-  const control = connectServicePush({characterId: 7, documentImpl, windowImpl, now: () => now,
-    setTimer: (fn, ms) => {timers.set(++serial, {fn, at: now + ms}); return serial;}, clearTimer: id => timers.delete(id),
+  const setTimer = ((fn: () => void, ms: number) => {timers.set(++serial, {fn, at: now + ms}); return serial;}) as unknown as typeof setTimeout;
+  const clearTimer = ((id: number) => timers.delete(id)) as unknown as typeof clearTimeout;
+  const options = {characterId: 7, documentImpl: documentImpl as unknown as Document, windowImpl: windowImpl as unknown as Window & typeof globalThis, now: () => now,
+    setTimer, clearTimer,
     onTimeout: () => timeouts++, newToken: () => 'service-refusal',
     EventSourceImpl: class {
-      handlers = new Map();
+      handlers = new Map<string, (event: {data: string}) => void>();
       constructor() {streams.push(this);}
-      addEventListener(key, fn) {this.handlers.set(key, fn);}
+      addEventListener(key: string, fn: (event: {data: string}) => void) {this.handlers.set(key, fn);}
       close() {}
-    }});
+    }};
+  const control = connectServicePush(options);
   try {
     for (let refusal = 1; refusal <= 3; refusal++) {
       expect(streams).toHaveLength(refusal);
-      streams.at(-1).handlers.get('reject')({data: JSON.stringify({cid: 7, retryMs: 1000})});
+      streams.at(-1)!.handlers.get('reject')!({data: JSON.stringify({cid: 7, retryMs: 1000})});
       if (refusal < 3) advance(10_000);
     }
     expect(timeouts).toBe(1);
-    documentImpl.hidden = true; documentHandlers.get('visibilitychange')();
-    documentImpl.hidden = false; documentHandlers.get('visibilitychange')();
-    windowHandlers.get('pagehide')({persisted: true}); windowHandlers.get('pageshow')({persisted: true});
+    documentImpl.hidden = true; documentHandlers.get('visibilitychange')!();
+    documentImpl.hidden = false; documentHandlers.get('visibilitychange')!();
+    windowHandlers.get('pagehide')!({persisted: true}); windowHandlers.get('pageshow')!({persisted: true});
     advance(120_000);
     expect(streams).toHaveLength(3);
     expect(timeouts).toBe(1);
