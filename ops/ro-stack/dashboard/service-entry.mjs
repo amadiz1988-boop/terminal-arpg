@@ -96,8 +96,9 @@ function paint(state, detail, {countFailure = true} = {}) {
   view.status.textContent = '服務已就緒';
   // The original frozen surface becomes interactive only after both gates pass.
   Promise.resolve().then(async() => {
-    if(view.previewMount){const activate=await view.previewMount;if(active!==view)return;await activate(detail.snapshot);}
-    else await view.mount({host:view.host,snapshot:detail.snapshot,isCurrent:()=>active===view&&view.panel.classList.contains('active')});
+    const entry={charId:view.charId,receipt:detail.receipt};
+    if(view.previewMount){const activate=await view.previewMount;if(active!==view)return;await activate(detail.snapshot,entry);}
+    else await view.mount({host:view.host,snapshot:detail.snapshot,entry,isCurrent:()=>active===view&&view.panel.classList.contains('active')});
   }).then(() => {
     if (active === view) {
       view.failures=0;failureBudgets.delete(failureKey(view.charId,view.kind));

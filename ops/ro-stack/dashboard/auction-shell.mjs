@@ -26,17 +26,19 @@ export function openAuction(tab = 'market') {
   location.assign('/poc/auction-v1/live.html?tab=' + (tab === 'mail' ? 'mail' : 'market'));
 }
 // G8L-112: the main-screen Mail tab is the standalone mail panel (mail-panel.mjs); it never opens the auction page.
-// ServiceEntrySession owns receipt, controller/readback and complete-media gates.
+// ServiceEntrySession owns receipt, pushed-live and complete-media gates.
 // A same-Hub pending mount remains inert until its activation callback is called.
 let auctionHost = null;
 // Same close contract as the sibling services: clear the inert pending surface when the session leaves.
-registerServiceEntry('AUCTION', {preview:true, close() { if (auctionHost) auctionHost.textContent = ''; auctionHost = null; }, mount({host, snapshot, pending, isCurrent}) {
+registerServiceEntry('AUCTION', {preview:true, close() { if (auctionHost) auctionHost.textContent = ''; auctionHost = null; }, mount({host, snapshot, entry, pending, isCurrent}) {
   auctionHost = host;
-  const activate = current => {
+  const activate = (_snapshot, confirmedEntry = entry) => {
     if (!isCurrent()) return;
-    if (!current?.available || !current.consistent || current.map !== 'g8l_hub' ||
-        current.charId !== Number(window.getServiceEntryIdentity?.()) ||
-        !current.services?.some(s => s.serviceKind === 'AUCTION' && s.npcName === 'G8L_HubAuction' && s.targetMap === 'g8l_hub'))
+    const s = confirmedEntry?.receipt;
+    // Like ZC_AUCTION_WINDOWS, arrival opens the window; the market owns its separate list read.
+    if (confirmedEntry?.charId !== Number(window.getServiceEntryIdentity?.()) ||
+        s?.operation !== 'SERVICE_ENTER' || s.status !== 'CONFIRMED' || s.ready !== true ||
+        !(s.serviceKind === 'AUCTION' && s.npcName === 'G8L_HubAuction' && s.targetMap === 'g8l_hub'))
       throw Error('AUCTION_ENTRY_NOT_READY');
     // Clear the settled service view so closing the full-page auction returns home.
     if (window.ServiceEntryContext.navigate('quests') === false) throw Error('AUCTION_ENTRY_BUSY');
