@@ -38,16 +38,38 @@ try {
       const dialog = page.locator('.town-service-quantity-window');
       assert.match(await dialog.textContent(), /費用：500 Zeny（目前 10,000 Zeny）/);
       await shot('02-confirm'); step('confirm dialog shows server fee and rule');
+      // 211 contract: the result arrives by push, so the success path is SUBMITTING -> CONFIRMED. WAITING_CONFIRMATION
+      // appears only when the push has not arrived in time and is therefore optional here.
+      const admissions = [];
+      page.on('response', async r => {
+        if (r.request().method() === 'POST' && r.url().endsWith('/ownership/commands')) admissions.push({status: r.status(), body: await r.json()});
+      });
+      await page.evaluate(() => {
+        const scene = document.querySelector('.world-tree-scene'), button = document.querySelector('.world-tree-submit');
+        window.__wtStates = [{state: scene.dataset.state, disabled: button.disabled}];
+        new MutationObserver(() => window.__wtStates.push({state: scene.dataset.state, disabled: button.disabled}))
+          .observe(scene, {attributes: true, attributeFilter: ['data-state']});
+      });
       await dialog.locator('button.primary').dblclick();
-      await page.waitForFunction(() => document.querySelector('.world-tree-scene')?.dataset.state === 'WAITING_CONFIRMATION');
-      assert.match(await notice(), /等待伺服器確認/); assert.equal(await submit.isDisabled(), true);
-      await shot('03-processing'); step('double click sends one request; processing locks the form');
+      await page.waitForFunction(() => window.__wtStates.some(s => s.state === 'SUBMITTING'));
+      if (await page.evaluate(() => document.querySelector('.world-tree-scene').dataset.state) === 'SUBMITTING') await shot('03-processing');
+      await page.waitForFunction(() => document.querySelector('.world-tree-scene')?.dataset.state === 'CONFIRMED');
+      const states = await page.evaluate(() => window.__wtStates);
+      const names = states.map(s => s.state);
+      assert.ok(names.indexOf('SUBMITTING') >= 0 && names.indexOf('SUBMITTING') < names.lastIndexOf('CONFIRMED'), 'SUBMITTING then CONFIRMED: ' + names);
+      assert.equal(names.at(-1), 'CONFIRMED');
+      assert.deepEqual(names.filter(n => !['IDLE', 'READY', 'SUBMITTING', 'WAITING_CONFIRMATION', 'CONFIRMED'].includes(n)), [], 'no failure or recovery state on the push path: ' + names);
+      assert.ok(states.filter(s => s.state === 'SUBMITTING').every(s => s.disabled === true), 'submit stays disabled while submitting');
+      assert.equal(admissions.length, 1); assert.equal(admissions[0].status, 202); assert.equal(admissions[0].body.command.status, 'QUEUED');
+      step('double click sends one request; HTTP 202 QUEUED; form locked while submitting; pushed CONFIRMED (' + names.join('>') + ')');
 
       await page.locator('.world-tree-reveal').waitFor();
       await shot('04-reveal'); await page.locator('.world-tree-reveal').click();
       const result = await page.locator('.world-tree-result-body').textContent();
       const m = await (await fetch(base + '/fixture/metrics')).json();
       assert.equal(m.posts, 1); assert.deepEqual(Object.values(m.executions), [1]);
+      assert.deepEqual(m.pollIds, [], 'result came by push, no GET');
+      assert.equal(m.commandEvents.length, 1); assert.equal(m.commandEvents[0].command.status, 'CONFIRMED'); assert.ok(m.commandEvents[0].command.receipt);
       const rewarded = m.inventory.find(r => [607, 608, 985].includes(r.itemId)).itemId;
       assert.match(result, /取得：/); assert.match(await notice(), /伺服器已確認結果/);
       await shot('05-result'); step(`reveal skipped; result shown; server executed once (item ${rewarded})`);
