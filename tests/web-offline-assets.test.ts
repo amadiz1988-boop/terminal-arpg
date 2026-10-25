@@ -95,17 +95,17 @@ describe('offline private asset preparation', () => {
       expect(existsSync(external)).toBe(false);
     } catch (error) {
       failure = error;
-      throw error;
     } finally {
       try {
         // Unlink the entry itself; never replace the original test failure.
         unlinkSync(link);
         expect(lstatSync(link, { throwIfNoEntry: false })).toBeUndefined();
       } catch (error) {
-        if (!failure) throw error;
-        console.error('symlink fixture cleanup failed:', error);
+        if (failure) console.error('symlink fixture cleanup failed:', error);
+        else failure = error;
       }
     }
+    if (failure) throw failure;
   });
 
   it.each(['ghost-island-production', 'private-assets/local-ingest'])('rejects forbidden source and destination %s', (name) => {
