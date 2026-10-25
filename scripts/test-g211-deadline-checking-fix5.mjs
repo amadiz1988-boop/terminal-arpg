@@ -302,6 +302,7 @@ function itemHarness(inventory) {
     optimisticItemActions: new Map(), pendingItemCommands: new Set(), pushedStateWaiters: new Set(), nonConsumableTravelItemIds: new Set(),
     itemCommandObservers: new Map(), // fix9: the item click registers an observer per commandId
     statCommandQueue: [], skillCommandProjections: new Map(), statAuthoritativeState: null, statCharacterId: null,
+    statCommandQueueLimit: 8,
     taken: false, stateStreamSession: { isTaken: () => ctx.taken },
     equipmentSlotBits: [[2, 'right_hand']], selectedCardBinId: null, selectedCardItemKey: null, selectedCardInventoryIndex: null,
     refreshes: 0, refresh() { ctx.refreshes += 1; }, renderInventory() {}, shownEquipment: [], setEquipment(character, list) { ctx.shownEquipment = list; },
@@ -311,7 +312,7 @@ function itemHarness(inventory) {
     characterCommandMeta: () => ({ commandId: `cmd-${++ids}`, charId: 7 }),
     api: async (path, options) => { const body = JSON.parse(options.body); posts.push(body); return { commandId: body.commandId, charId: 7, action: `${body.action}_item`, status: 'ACCEPTED', reasonCode: null }; },
   });
-  const names = ['resetAppCommandScope', 'appCommandScope', 'deliverAppCommand', 'rejectAppCommand', 'hasInventoryIdentity', 'inventoryMatchesIdentity', 'inventoryIdentityKey', 'nodeInventoryIdentity', 'itemEquipmentEntry',
+  const names = ['appCommandLaneFull', 'resetAppCommandScope', 'appCommandScope', 'deliverAppCommand', 'rejectAppCommand', 'hasInventoryIdentity', 'inventoryMatchesIdentity', 'inventoryIdentityKey', 'nodeInventoryIdentity', 'itemEquipmentEntry',
     'equippedItemEntries', 'setInventory', 'awaitPushed', 'setItemActionNotice', 'confirmItemAction'];
   runInNewContext(`let appCommandController = null, appCommandCharId = null, appCommandPageHidden = false;\n${names.map(slice).join('\n')}\n${dblclick}`, ctx);
   ctx.setInventory(inventory);

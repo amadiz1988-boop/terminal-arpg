@@ -73,6 +73,7 @@ function harness() {
   if (existsSync(new URL('command-tracking.js', dash))) runInNewContext(read('command-tracking.js'), c);
   runInNewContext(read('state-delta-commands.js'), c);
   runInNewContext(`let lastState = { character: { charId: 7 }, derived: ${JSON.stringify(base())} };
+    const pendingItemCommands = new Map(), optimisticItemActions = new Map();
     ${between(app, 'let statHoldDelay =', '\nfunction stopStatHold()')}
     this.project = statDisplayDerived;
     this.add = addStatusPoint;

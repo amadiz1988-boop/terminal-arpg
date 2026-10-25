@@ -410,6 +410,7 @@ await at('loading window mounts before fresh GET and starts reels only after con
     const page = {window: {dispatchEvent: event => inventoryEvents.dispatchEvent(event)}, Event, CustomEvent, setTimeout, clearTimeout, structuredClone,
       lastState: {character: {charId: 9}, inventory: after.inventory, inventoryGeneration: 8}, resetAppCommandScope() {}};
     runInNewContext(readFileSync(file('ops/ro-stack/dashboard/state-delta.js'), 'utf8'), page);
+    runInNewContext(readFileSync(file('ops/ro-stack/dashboard/state-delta-view.js'), 'utf8'), page);
     const mergeStart = app.indexOf('const characterBaseStatKeys'), mergeEnd = app.indexOf('function characterCommandMeta(', mergeStart);
     // Execute the real model/event phase of applyStateBody, before its unrelated dashboard DOM rendering.
     const applyStart = app.indexOf('function applyStateBody('), applyEnd = app.indexOf('  if (!incoming.partial', applyStart);

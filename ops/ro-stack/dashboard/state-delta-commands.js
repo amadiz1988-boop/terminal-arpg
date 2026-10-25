@@ -299,11 +299,14 @@
   // result, onDeadline shows 結果確認中 (nothing is rolled back) and the same command keeps one observer with no timer until its
   // result is pushed. The contract (v0.4.1) gives every row a closer. No reads. A caller whose scope is gone at the deadline
   // (isCurrent false: taken, logged out, another character) stops observing (null) instead.
-  function followResult(commandId, {charId = null, deadlineMs, until, onUpdate = null, onDeadline = () => {}, isCurrent = () => true,
+  function followResult(commandId, {charId = null, deadlineMs, until, join = false, onUpdate = null, onDeadline = () => {}, isCurrent = () => true,
     signal = null, bus = root.StateDelta.commands}) {
     const options = {charId, onUpdate, ...(until ? {until} : {})};
-    return root.CommandTracking.pastDeadline((timeoutMs, active) => bus.wait(commandId, {...options, timeoutMs, signal: active}),
-      {timeoutMs: deadlineMs, onDeadline, isCurrent, signal});
+    // Receipt enrichment re-evaluates joins without re-emitting the command's terminal callback.
+    return root.CommandTracking.pastDeadline((timeoutMs, active) => join
+      ? bus.waitJoin(commandId, until, {charId, timeoutMs, signal: active}).then(result => result?.command ?? null)
+      : bus.wait(commandId, {...options, timeoutMs, signal: active}),
+    {timeoutMs: deadlineMs, onDeadline, isCurrent, signal});
   }
   // W1 hotfix v2 (DECISIONS 2026-10-21「拿掉網頁的『傳送中』守門，交給 Native」): like the original client, the page keeps only a screen lock
   // and Native says busy. `press` is the latest press of this page {commandId, charId, locked, standby}: #start/#stop stay locked until

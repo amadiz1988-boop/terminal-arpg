@@ -116,6 +116,8 @@ import assert from 'node:assert/strict';
 // G8L-211 Web perf1: readonly catalog reuse and lazy shared SFX assets only.
 // G8L-211 P-RETIRE p2: remove only the producerless aux reset listener/consumer.
 // G8L-211 C8: transport closes retain same-owner recovery obligations; permanent pagehide/timeout still cancel.
+// G8L-211 merge main e970cb49 (PR377 r4) into D7; exact LF identity.
+// Previous identity: 57f44a7d284e47cfad1b90ebf2d516b704a56fb4fbdb62892ad00dfc84475a5d.
 // G8L-211 relay convergence ①a–e: healthy full-wait, capacity retry and combat gap handling; exact LF-normalized app identity.
 // Previous identity: 99000d125edf1827175bc4c91a88c974ae6bf4938b2754072ddb80c17ee8303a.
 // G8L-211 review fixes: heartbeat healthy-wait and watchdog open grace; exact LF identity.
@@ -123,9 +125,13 @@ import assert from 'node:assert/strict';
 // Previous identity: 617202bef3fdd8b2ee66388deb98d2c5d46db65ece44bbe861f5603935f44cb5.
 // G8L-211 r5: received frames end open-only watchdog grace; receive watermark still judges silence.
 // Previous identity: afd2a13b93db28e3d87e2cadbf3a80545aa52bf87b411c2dab2608e33a008e09.
-// G8L-211 F008 merged with F052 main 664c87ad7: retire server-degraded consumer, retain fixed refusal cleanup.
-// Previous identities: 8b36901691f9398bfef94de84f4389b77c6d0c51239e99ae298fc9d8ccffbdc2 (F008), b1c58fcaf511dfda3cd6261fb3e6fe648c73efa8d4c03cd51efab3209f261a93 (main).
-export const G95_APP_SHA256 = '3a85aba4bd81e612a02d69be2f8fab5bbf1a5d1304ca0fe7c706eadcb15b45e6';
+// G8L-211 F052 merged onto main ca221a0c (relay PR379): fixed refusal local cleanup module; exact LF identity.
+// Previous identity: 62ba344b28239812ded6ec7fe31cf06e7acfe475ae5ed083c769a98adbb49ac2.
+// G8L-211 D7 merged onto main 664c87ad (F052 PR380): shared UI lane quotas and stat receipt join; exact LF identity.
+// Previous identity: b1c58fcaf511dfda3cd6261fb3e6fe648c73efa8d4c03cd51efab3209f261a93.
+// G8L-211 F008 merged onto main 5c9e5734 (D7 PR378): retire server-degraded consumer; exact LF identity.
+// Previous identities: 3a85aba4bd81e612a02d69be2f8fab5bbf1a5d1304ca0fe7c706eadcb15b45e6 (F008), 5a8353b46d8a2309653fe6ef5046d3b7efff3a5e0cf68a406b0881bc3b38b8a0 (main).
+export const G95_APP_SHA256 = '0a475ad3dd6f41ee92cebc898cb3733b5e49f0a668634e0d3c70739503540f5b';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }
