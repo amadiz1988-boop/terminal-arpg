@@ -1,3 +1,12 @@
+## 2026-10-25 20:49:42 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #129 @ ebf987748f7b38ccc538044cfaface4b8249ffd3
+
+Native link 工具 Windows 8.3 路徑別名改用 stat 身分比較（Kimi 窄審 PASS 0/0/0）
+
+CI GREEN, batch baseline 4801aab802347a3d9daeac71283d05de3ef2abf2, heads ebf987748f7b38ccc538044cfaface4b8249ffd3, logs E:\codex-task-data\g211-merge-gate\runs\logs\native-batch-fb3e5ecfe090471aaf234b39a1140a90, 4383s
+
+Tests approval: 
+SkipCi: False
+
 ## 2026-10-25 20:30:10 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #342 MERGED -> 2af8d3beaf688070b69e1274cccc566f1952db52
 
 head 23739903ef29e2eea2d5afdd219f4358a1d99d9b, --match-head-commit
