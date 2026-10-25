@@ -1,3 +1,12 @@
+## 2026-10-25 17:56:08 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #367 @ f4f63bc58e85d787e2dd5b18c3b3b25229d0f4f6
+
+負載假紅清除：退回無證據放寬、導覽改獨立固定清單
+
+CI GREEN, batch baseline 08a20418d97918023804a8ed85a96a633181df7f, heads f4f63bc58e85d787e2dd5b18c3b3b25229d0f4f6, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-f44e13b9a20a4cb381675c1d6a563653, 1256s
+
+Tests approval: 中控 10/25：r4 D31 授權 exchange 契約（SUBMITTING→CONFIRMED）、world-tree 測試改推送契約斷言；r5 依 RETRO-r5 退回 spawnSync 與 process project 放寬、導覽改固定十項；Kimi 窄審 g211-pr367-review3 PASS 0/0/0
+SkipCi: False
+
 ## 2026-10-25 12:57:37 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #122 MERGED -> 401341ff2d8d0d91c09773dcfbefa89534b97fde
 
 head 2474df42603528e55b1057d60163a136cf5343ea, --match-head-commit
