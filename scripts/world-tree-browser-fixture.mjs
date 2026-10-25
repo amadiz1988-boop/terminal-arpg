@@ -11,7 +11,23 @@ import {jobChangePayload, jobChangeSnapshot} from '../ops/ro-stack/dashboard/job
 import {cardSynthesisSnapshot, validateCardSynthesisIntent} from '../ops/ro-stack/dashboard/card-synthesis-contract.mjs';
 import {loadCardSynthesisCatalog} from '../ops/ro-stack/persistent-agent/card-synthesis-read-model.mjs';
 const dash = path.resolve(import.meta.dirname, '../ops/ro-stack/dashboard');
-const mime = {'.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json', '.html': 'text/html'};
+const mime = {'.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json', '.html': 'text/html', '.mp3': 'audio/mpeg', '.wav': 'audio/wav'};
+// One second of silence, 8 kHz 16-bit mono. A missing track has to be real audio: an empty 204 becomes a blob
+// the media element range-probes, a 404 is logged and retried, and a zero-length WAV ends at once, so a
+// playlist (app.js setMusicContext) advances through every track without waiting and wedges the renderer.
+const blankWav = Buffer.alloc(44 + 8000 * 2);
+blankWav.write('RIFF', 0); blankWav.writeUInt32LE(blankWav.length - 8, 4); blankWav.write('WAVEfmt ', 8);
+blankWav.writeUInt32LE(16, 16); blankWav.writeUInt16LE(1, 20); blankWav.writeUInt16LE(1, 22);
+blankWav.writeUInt32LE(8000, 24); blankWav.writeUInt32LE(16000, 28); blankWav.writeUInt16LE(2, 32); blankWav.writeUInt16LE(16, 34);
+blankWav.write('data', 36); blankWav.writeUInt32LE(8000 * 2, 40);
+// A missing sound answered 204 is response.ok, so the page builds an empty blob and the media element range-probes it
+// (ERR_REQUEST_RANGE_NOT_SATISFIABLE). A 404 is logged by the browser and retried for <audio preload="auto">.
+// This one second of silence decodes, so neither happens. Measured: headless Edge reports canplay and logs nothing.
+const missingAsset = (res, p, metrics) => {
+  metrics.missingAssets.push(p);
+  if (/\.(wav|mp3)$/i.test(p)) { res.writeHead(200, {'content-type': 'audio/wav', 'content-length': blankWav.length, 'accept-ranges': 'bytes'}); return res.end(blankWav); }
+  res.writeHead(204); return res.end();
+};
 export const FIXTURE_SERVICE = Object.freeze({serviceId: 'exchange_test_a', kind: 'EXCHANGE_TEST_A', npcName: 'G8L_WtExchangeA',
   targetMap: 'g8l_hub', displayName: 'Exchange Clerk A', title: '測試兌換 A', handlerId: 'item_exchange',
   action: 'service_item_exchange', operation: 'ITEM_EXCHANGE', open: 'ENABLED', fee: {status: 'SET', zeny: 500},
@@ -65,13 +81,31 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE], be
     job: {classId: 0, baseLevel: 1, jobLevel: 1}, jobEntry: null, historicalTargetJob: null,
     inventory: [{inventoryIndex: 0, itemId: 909, amount: 2, equipMask: 0}, {inventoryIndex: 3, itemId: 909, amount: 5, equipMask: 0},
       {inventoryIndex: 5, itemId: 501, amount: 9, equipMask: 0}]};
-  const commands = new Map(), metrics = {posts: 0, entryPosts: [], pollIds: [], executions: {}, missingAssets: [], jobPosts: [], cardPosts: [],
+  const commands = new Map(), pendingEvents = [], metrics = {posts: 0, entryPosts: [], pollIds: [], executions: {}, missingAssets: [], jobPosts: [], cardPosts: [],
     createPosts: [], onboardingRequests: [], questRequests: []};
   const catalog = loadCardSynthesisCatalog();
+  // A card row the test does not mark keeps a plain unbound identity. identityIneligibility (card-synthesis-contract.mjs)
+  // refuses a row whose itemIdentity.itemId is not its own itemId, so an unmarked row used to be offered as none.
+  const withIdentity = r => r.itemIdentity?.itemId === r.itemId ? r.itemIdentity
+    : {...r.itemIdentity, itemId: r.itemId, favorite: r.itemIdentity?.favorite ?? 0, bound: r.itemIdentity?.bound ?? 0, expireTime: r.itemIdentity?.expireTime ?? 0};
+  // historicalTargetJob mirrors a legacy terminal_target_job$ row still projected as targetJob.
+  const stateBody = () => ({
+    account: {username: 'fixture', characterId: 9, targetJob: state.historicalTargetJob},
+    character: {charId: 9, name: 'G107 Fixture', classId: state.job.classId, baseLevel: state.job.baseLevel, jobLevel: state.job.jobLevel,
+      targetJob: state.historicalTargetJob,
+      hp: 100, maxHp: 100, sp: 50, maxSp: 50, zeny: state.zeny, map: state.map, x: state.x, y: state.y,
+      hair: state.hair ?? 1, hairColor: state.hairColor ?? 0, sex: 'M',
+      str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1, statusPoint: 0},
+    derived: {map: state.map, playerX: state.x, playerY: state.y, hp: 100, maxHp: 100, sp: 50, maxSp: 50, players: []},
+    partial: true, running: false, kills: 0, deaths: 0, baseExpGained: 0, jobExpGained: 0,
+    inventory: state.inventory.map(r => ({...r, itemIdentity: withIdentity(r), inventoryGeneration: r.inventoryGeneration ?? state.gen})), equipment: [], items: [], world: [], supplyCycle: null, grindTarget: null,
+    // Dashboard projection for a G8L-108 character: onboarding retired and reported complete.
+    onboarding: {source: 'fixture', quests: [], currentIndex: -1, complete: true, retired: true, graduated: false, stage: 0}});
   const owner = () => ({charId: 9, accountId: 3, agentEnabled: true, controlOwner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT', revision: state.rev});
   const liveRow = () => ({resident: true, fresh: true, accountId: 3, ageMs: 10, zeny: state.zeny, revision: state.rev, map: state.map});
   const modelRow = () => ({character: {revision: state.rev, inventoryGeneration: state.gen, classId: state.job.classId,
-    baseLevel: state.job.baseLevel, jobLevel: state.job.jobLevel}, inventory: state.inventory.map(r => ({...r, inventoryGeneration: state.gen}))});
+    baseLevel: state.job.baseLevel, jobLevel: state.job.jobLevel},
+    inventory: state.inventory.map(r => ({...r, itemIdentity: withIdentity(r), inventoryGeneration: r.inventoryGeneration ?? state.gen}))});
   const jobSnap = () => {
     const s = jobChangeSnapshot({charId: 9, accountId: 3, state: owner(), live: liveRow(), model: modelRow(), entry: state.jobEntry});
     if (s.consistent) s.services = [{npcName: s.npcName, targetMap: s.targetMap}];
@@ -98,20 +132,23 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE], be
       return;
     }
     if (c.action === 'service_card_synthesis') {
+      // The current contract (card-synthesis-contract.mjs parseCardSynthesisReceipt) draws one result per batch and
+      // keeps zeny unchanged. The old fixture charged pool.zenyCost, which the catalog no longer has.
       const before = {zeny: state.zeny, gen: state.gen}, batch = c.body.batchCount ?? 1, pool = catalog.pools[c.body.pool];
       for (const l of c.body.inputs) state.inventory.find(x => x.inventoryIndex === l.inventoryIndex).amount -= l.quantity;
       state.inventory = state.inventory.filter(r => r.amount > 0);
-      const results = Array.from({length: batch}, (_, i) => pool.cards[(parseInt(c.commandId.slice(0, 6), 16) + i * 37) % pool.cards.length]);
-      for (const id of results) {
+      const drawn = Array.from({length: batch}, (_, i) => pool.cards[(parseInt(c.commandId.slice(0, 6), 16) + i * 37) % pool.cards.length]);
+      for (const id of drawn) {
         const row = state.inventory.find(r => r.itemId === id);
         if (row) row.amount += 1; else state.inventory.push({inventoryIndex: 60 + state.inventory.length, itemId: id, amount: 1, equipMask: 0});
       }
-      state.zeny -= pool.zenyCost * batch; state.gen += 1; state.rev += 1;
+      state.gen += 1; state.rev += 1;
       c.status = 'CONFIRMED'; c.resultingRevision = state.rev;
       c.receipt = {status: 'CONFIRMED', operation: 'CARD_SYNTHESIS', commandId: c.commandId, npcName: c.body.npcName, targetMap: c.body.targetMap,
-        pool: c.body.pool, inputCount: pool.inputCount * batch, inputs: c.body.inputs, batchCount: batch, groupInputCount: pool.inputCount,
-        unitZenyCost: pool.zenyCost, selection: 'EQUAL_CHANCE', poolSize: pool.poolSize, resultItemId: results[0], resultItemIds: results,
-        zenyCost: pool.zenyCost * batch, zenyBefore: before.zeny, zenyAfter: state.zeny, inventoryGenerationBefore: before.gen,
+        pool: c.body.pool, selection: 'EQUAL_CHANCE', inputCount: pool.inputCount * batch, inputs: c.body.inputs, batchCount: batch,
+        poolSize: pool.poolSize, results: drawn.map(itemId => ({itemId, upgraded: false, pool: c.body.pool})),
+        upgrade: pool.upgrade ? {targetPool: pool.upgrade.targetPool, chanceBasisPoints: pool.upgrade.chanceBasisPoints} : null,
+        zenyBefore: before.zeny, zenyAfter: state.zeny, inventoryGenerationBefore: before.gen,
         inventoryGenerationAfter: state.gen, resultingRevision: state.rev};
       return;
     }
@@ -141,7 +178,8 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE], be
     if (p === '/fixture/config') { Object.assign(state, await read(req)); return json(res, {mode: state.mode}); }
     // This fixture does not test skill artwork. Supply an explicitly empty index so
     // a missing generated/private manifest does not become an unrelated console 404.
-    if(realPage && p==='/skill-ui-assets.json')return json(res,{skills:{},fixtureOnly:true});
+    // renderSkillTree reads emptySlot.dataUrl for every blank cell. An empty object made the load look done and threw.
+    if(realPage && p==='/skill-ui-assets.json')return json(res,{skills:{},emptySlot:{dataUrl:'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'},fixtureOnly:true});
     const selected = services.find(s => p === `/api/${s.serviceId}`);
     if (selected) return json(res, snapshot(selected === FIXTURE_SERVICE ? service() : selected));
     if (realPage && p === '/api/job_change') return json(res, jobSnap());
@@ -164,18 +202,31 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE], be
       character: {charId: 9, name: 'G107 Fixture', classId: 0, sex: 'M', baseLevel: 1, jobLevel: 1,
         baseExp: 0, jobExp: 0, zeny: state.zeny, str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1,
         hp: 100, maxHp: 100, sp: 50, maxSp: 50, map: state.map, x: state.x, y: state.y}, equipment: []});
-    if (realPage && p === '/api/state') {await beforeState();return json(res, {
-      // historicalTargetJob mirrors a legacy terminal_target_job$ row still projected as targetJob.
-      account: {username: 'fixture', characterId: 9, targetJob: state.historicalTargetJob}, character: {charId: 9, name: 'G107 Fixture', classId: state.job.classId, baseLevel: state.job.baseLevel, jobLevel: state.job.jobLevel,
-        targetJob: state.historicalTargetJob,
-        hp: 100, maxHp: 100, sp: 50, maxSp: 50, zeny: state.zeny, map: state.map, x: state.x, y: state.y,
-        hair: state.hair ?? 1, hairColor: state.hairColor ?? 0, sex: 'M',
-        str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1, statusPoint: 0},
-      derived: {map: state.map, playerX: state.x, playerY: state.y, hp: 100, maxHp: 100, sp: 50, maxSp: 50, players: []},
-      partial: true, running: false, kills: 0, deaths: 0, baseExpGained: 0, jobExpGained: 0,
-      inventory: [], equipment: [], items: [], world: [], supplyCycle: null, grindTarget: null,
-      // Dashboard projection for a G8L-108 character: onboarding retired and reported complete.
-      onboarding: {source: 'fixture', quests: [], currentIndex: -1, complete: true, retired: true, graduated: false, stage: 0}});}
+    // The dashboard updates the map from the push stream, not a timer. Without one frame here the page
+    // treats the stream as down and never notices a later state.map change.
+    if (realPage && p === '/api/state-stream') {
+      res.writeHead(200, {'content-type': 'text/event-stream', 'cache-control': 'no-cache', 'connection': 'keep-alive'});
+      res.write(': fixture\n\n');
+      let sent = '', seq = 0;
+      const push = () => {
+        for (const command of commands.values()) if (!command.done && command.at && Date.now() - command.at >= state.delayMs) execute(command);
+        const body = JSON.stringify(stateBody());
+        if (body !== sent) {
+          sent = body;
+          seq += 1;
+          // state-delta.js accepts a full only with seq, epoch and cid, and applies data.state.
+          const frame = JSON.stringify({seq, epoch: 'fixture', cid: 9, state: stateBody(), f: {map: state.map}});
+          res.write(`event: full\ndata: ${frame}\n\n`);
+        }
+        // A command the page already read by GET still has to arrive on the stream: followCommand waits there.
+        while (pendingEvents.length) res.write(pendingEvents.shift());
+      };
+      push();
+      const timer = setInterval(push, 200);
+      req.on('close', () => clearInterval(timer));
+      return;
+    }
+    if (realPage && p === '/api/state') {await beforeState();return json(res, stateBody());}
     if (realPage && p === '/api/ro/agents/9/controller') return json(res, {charId: 9, available: true, controller: 'SERVER_AGENT',
       ownershipState: 'SERVER_AGENT', agentEnabled: true, revision: state.rev,
       liveStatus: {fresh: true, resident: true, revision: state.rev, map: state.map, x: state.x, y: state.y}});
@@ -212,7 +263,13 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE], be
           } catch (error) { return json(res, {error: error.message}, 409); }
           commands.set(body.commandId, {commandId: body.commandId, charId: 9, action: body.action, body, status: 'QUEUED', mode: 'CONFIRM', at: Date.now()});
         }
-        return json(res, {command: {commandId: body.commandId, status: 'QUEUED'}}, 202);
+        const queued = commands.get(body.commandId);
+        // The page takes the POST body as the result and does not poll. Wait out the fixture delay, then confirm.
+        const wait = state.delayMs - (Date.now() - queued.at);
+        if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+        if (!queued.done) execute(queued);
+        const row = {...queued}; delete row.body; delete row.done; delete row.mode; delete row.at;
+        return json(res, {command: row}, 202);
       }
       metrics.posts++;
       if (!commands.has(body.commandId)) {
@@ -227,19 +284,34 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE], be
     if (m) {
       metrics.pollIds.push(m[1]);
       const c = commands.get(m[1]); if (!c) return json(res, {error: 'command_not_found'}, 404);
-      if (Date.now() - c.at >= state.delayMs) execute(c);
-      const {body, done, mode, at, ...command} = c; return json(res, {command});
+      if (c.at && Date.now() - c.at >= state.delayMs) {
+        execute(c);
+        const row = {...c}; delete row.body; delete row.done; delete row.mode; delete row.at;
+        pendingEvents.push(`event: command\ndata: ${JSON.stringify({characterId: 9, command: row})}\n\n`);
+      }
+      const command = {...c}; delete command.body; delete command.done; delete command.mode; delete command.at; return json(res, {command});
     }
     if (realPage && p.startsWith('/api/')) return json(res, {ok: true, available: false, online: true, events: [], messages: [], items: [], rows: [], maps: [], preferences: {}, cursor: null});
     if (Object.hasOwn(userAudioSources, p)) {
-      res.writeHead(200, {'content-type': 'audio/mpeg'});
-      return res.end(await readFile(userAudioSources[p]));
+      const audio = userAudioSources[p];
+      const body = Buffer.isBuffer(audio) ? audio : await readFile(audio);
+      const type = mime[path.extname(p)] ?? 'application/octet-stream';
+      // The media element probes with a Range request; answering 200 to it is ERR_REQUEST_RANGE_NOT_SATISFIABLE.
+      const range = req.headers.range?.match(/^bytes=(\d+)-(\d*)$/);
+      if (range) {
+        const start = Number(range[1]), end = range[2] === '' ? body.length - 1 : Math.min(Number(range[2]), body.length - 1);
+        if (start > end || start >= body.length) { res.writeHead(416, {'content-range': `bytes */${body.length}`}); return res.end(); }
+        res.writeHead(206, {'content-type': type, 'content-length': end - start + 1, 'content-range': `bytes ${start}-${end}/${body.length}`, 'accept-ranges': 'bytes'});
+        return res.end(body.subarray(start, end + 1));
+      }
+      res.writeHead(200, {'content-type': type, 'content-length': body.length, 'accept-ranges': 'bytes'});
+      return res.end(body);
     }
     const publicFile = p.startsWith('/ro/') ? path.resolve(publicRoot, '.' + decodeURIComponent(p)) : null;
     if (realPage && publicFile) {
       if (!publicFile.startsWith(publicRoot + path.sep)) throw Error('FIXTURE_PATH_ESCAPE');
       try { const bytes = await readFile(publicFile); res.writeHead(200, {'content-type': mime[path.extname(publicFile)] ?? 'application/octet-stream'}); return res.end(bytes); }
-      catch { metrics.missingAssets.push(p); res.writeHead(204); return res.end(); }
+      catch { return missingAsset(res, p, metrics); }
     }
     const file = path.join(dash, decodeURIComponent(p));
     if (!file.startsWith(dash)) { res.writeHead(403); return res.end(); }
@@ -250,7 +322,7 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE], be
       const asset = path.resolve(publicRoot, '.' + decodeURIComponent(p));
       if (!asset.startsWith(publicRoot + path.sep)) throw Error('FIXTURE_PATH_ESCAPE');
       try { bytes = await readFile(asset); }
-      catch { metrics.missingAssets.push(p); res.writeHead(204); return res.end(); }
+      catch { return missingAsset(res, p, metrics); }
     }
     res.writeHead(200, {'content-type': mime[path.extname(file)] ?? 'application/octet-stream'}); res.end(bytes);
   } catch { res.writeHead(404); res.end(); } });

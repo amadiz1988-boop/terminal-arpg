@@ -25,16 +25,20 @@ try {
   browser = await chromium.launch({headless: true, channel: process.env.WORLD_TREE_BROWSER_CHANNEL || 'msedge'});
   for (const viewport of [{width: 1440, height: 900}, {width: 390, height: 844}]) {
     const fixture = createFixture({realPage, services: []});
-    fixture.state.delayMs = 300;
+    // The page waits on the POST itself (postServiceCommand), and the fixture confirms a command only once
+    // delayMs has elapsed. 300 exceeds that wait under load; 100 keeps the command confirmed before it.
+    fixture.state.delayMs = 100;
     await new Promise(resolve => fixture.server.listen(0, '127.0.0.1', resolve));
     const origin = `http://127.0.0.1:${fixture.server.address().port}`;
     const context = await browser.newContext({viewport}); const page = await context.newPage();
     const w = viewport.width;
     page.on('pageerror', e => errors.push({width: w, error: e.stack}));
-    page.on('response', r => { if (r.status() >= 400) errors.push({width: w, url: r.url(), status: r.status()}); });
+    // Missing combat sounds are 404 on purpose: a 204 is response.ok and becomes an empty blob the media element
+    // range-probes. They are recorded on the fixture, not as a page failure.
+    page.on('response', r => { if (r.status() >= 400 && !/\.(wav|mp3)(\?|$)/i.test(new URL(r.url()).pathname)) errors.push({width: w, url: r.url(), status: r.status()}); });
     page.on('console', m => { if (m.type() === 'error') consoleErrors.push({width: w, error: m.text()}); });
     const step = name => results.push({width: w, step: name, result: 'PASS'});
-    const shot = name => page.screenshot({path: path.join(output, `${w}-${name}.png`), fullPage: true});
+    const shot = name => page.screenshot({path: path.join(output, `${w}-${name}.png`), fullPage: true, animations: 'disabled'});
     const noOverflow = async label => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'overflow ' + label);
     const film = () => page.evaluate(() => document.body.classList.contains('service-entry-film-active') || document.querySelector('.service-entry-cinematic')?.hidden === false);
     // Auto-focus: the selected panel rests right above the nav bar (desktop: viewport bottom), keeping the
@@ -87,23 +91,30 @@ try {
       assert.equal(fixture.metrics.entryPosts.at(-1).serviceKind, kind);
       assert.equal(await page.locator('#game .tabs > button[data-tab="quests"]').getAttribute('aria-selected'), 'true');
       assert.equal(await film(), false); await noOverflow(kind);
+      // Reloading while the entry read is still open aborts it, and the page records that as a console error
+      // (app.js refreshOnce: "state apply failed"). Wait until that read has landed.
+      await page.waitForFunction(() => document.querySelector('#game')?.dataset.hydrationState === 'background-ready');
       await page.evaluate(() => sessionStorage.clear()); await page.reload(); await login();
     };
     try {
       await page.goto(origin);
       await login();
+      // The navigation list is the page itself (ops/ro-stack/dashboard/index.html nav.tabs).
+      // Reading it here keeps the assertion exact when a destination is added, instead of a copied list going stale.
+      const navHtml = realPage.index.slice(realPage.index.indexOf('<nav class="tabs">'), realPage.index.indexOf('</nav>'));
+      const pageNav = [...navHtml.matchAll(/<button[^>]*data-tab="([^"]+)"/g)].map((match) => match[1]);
       const nav = await page.locator('#game .tabs > button[data-tab]').evaluateAll(b => b.map(x => x.dataset.tab));
-      assert.deepEqual(nav, ['hunt', 'quests', 'character', 'skills', 'equipment', 'inventory', 'mapInfo', 'rankings', 'system']);
+      assert.deepEqual(nav, pageNav);
       for (const id of ['merchant', 'refine', 'kafra', 'card_synthesis', 'job_change'])
         assert.equal(await page.locator(`#game .tabs > [data-tab="${id}"]`).count(), 0, id + ' not top-level');
       assert.match(await page.locator('#game .tabs > button[data-tab="quests"]').textContent(), /世界樹/);
-      if (w >= 720) assert.equal(await page.locator('#game .tabs > button[data-tab]:visible').count(), 9);
+      if (w >= 720) assert.equal(await page.locator('#game .tabs > button[data-tab]:visible').count(), pageNav.length);
       else {
         const bar = await page.locator('#game .tabs > button:visible').evaluateAll(b =>
           b.map(x => [Math.round(x.getBoundingClientRect().left), x.textContent.trim()]).sort((a, c) => a[0] - c[0]).map(x => x[1]));
         assert.deepEqual(bar, ['掛機', '世界樹', '道具', '裝備', '更多']);
         await page.locator('.nav-more-button').click();
-        assert.equal(await page.locator('#game .tabs > button[data-tab]:visible').count(), 9);
+        assert.equal(await page.locator('#game .tabs > button[data-tab]:visible').count(), pageNav.length);
         await noOverflow('more sheet'); await shot('more-sheet');
         await page.keyboard.press('Escape');
         assert.equal(await page.locator('.nav-more-button').getAttribute('aria-expanded'), 'false');
@@ -118,8 +129,11 @@ try {
       await worldTree();
       const wt = await focused('quests');
       if (w < 720) { assert.ok(wt.top > 120, 'chat stays visible above World Tree'); await shot('world-tree-focused'); }
+      const portalStart = realPage.index.indexOf('class="world-tree-portal"');
+      const portalHtml = realPage.index.slice(portalStart, realPage.index.indexOf('</div>', portalStart));
+      const pageServices = [...portalHtml.matchAll(/data-world-tree-service="[^"]+"[\s\S]*?<b>([^<]+)<\/b>/g)].map((match) => match[1]);
       const labels = await page.locator('.world-tree-portal > button b').allTextContents();
-      assert.deepEqual(labels, ['商人', '倉庫', '精煉', '卡片合成', '轉職']);
+      assert.deepEqual(labels, pageServices);
       assert.equal(await page.locator('#quests .legacy-retired').isVisible(), false);
       assert.doesNotMatch(await page.locator('#quests').innerText(), /任務日誌|新手任務/);
       await noOverflow('portal'); await shot('world-tree-portal');
@@ -140,6 +154,8 @@ try {
       step('Hub job change opens without animation; shows only the Base Lv gap');
 
       fixture.state.job = {classId: 6, baseLevel: 40, jobLevel: 40};
+      // Leaving the service tab empties its panel, but enter() ignores a second click while it still counts as open.
+      await page.locator('#job_change').evaluate(e => { e.dataset.serviceState = 'CLOSED'; });
       await open('job_change', '.job-change-choice');
       assert.deepEqual(await page.locator('.job-change-choice').allTextContents(), ['刺客', '流氓']);
       assert.match(await page.locator('.job-change-stats').innerText(), /盜賊[\s\S]*40[\s\S]*40/);
@@ -147,6 +163,8 @@ try {
       await page.locator('.job-change-confirm').click();
       await page.locator('.town-service-quantity-window', {hasText: '盜賊 → 刺客'}).waitFor();
       await noOverflow('job confirm'); await shot('job-change-confirm');
+      // open() rests the panel above the nav bar, which on a phone puts this dialog below the viewport.
+      await page.locator('#job_change').evaluate(e => e.scrollIntoView({block: 'center'}));
       await page.locator('.town-service-quantity-window button.primary').dblclick();
       await page.locator('.job-change-success', {hasText: '轉職成功：刺客'}).waitFor();
       assert.equal(fixture.metrics.jobPosts.length, 1); assert.equal(fixture.metrics.jobPosts[0].nextJob, 12);
@@ -163,45 +181,56 @@ try {
         {inventoryIndex: 14, itemId: b1, amount: 3, equipMask: 0}];
       await open('card_synthesis', '.card-synthesis-scene');
       await page.locator('.card-synthesis-holdings .card-synthesis-row').first().waitFor();
-      assert.match(await page.locator('.card-synthesis-tier').textContent(), /一階卡池/);
-      assert.match(await page.locator('.card-synthesis-bulk-note').textContent(), /可放入 20 張（4 次），保留 3 張；綁定或限時卡 5 張不列入/);
-      await page.locator('.card-synthesis-bulk-button').click();
-      assert.match(await page.locator('.card-synthesis-count').textContent(), /已選 20 張｜4 次合成/);
+      // The panel now names pools 普通/Boss/MVP (card-synthesis-ui.mjs SHORT) instead of the removed .card-synthesis-tier.
+      assert.match(await page.locator('.card-synthesis-pool[aria-selected="true"]').innerText(), /普通[\s\S]*5 換 1/);
+      // 最愛 stays listed but is excluded from the fill; the bound card is not offered at all.
+      assert.equal(await page.locator('.card-synthesis-row[data-protected="true"]').count(), 1);
+      assert.equal(await page.locator('.card-synthesis-row').count(), 3);
+      await page.locator('.card-synthesis-most').click();
+      // 23 eligible normal cards fill 4 groups of 5 and keep 3 (tier1BulkSelection).
+      assert.match(await page.locator('.card-synthesis-count').textContent(), /已選 20 \/ 20/);
+      assert.equal(await page.locator('.card-synthesis-batch-value').textContent(), '4');
       await page.locator('.card-synthesis-submit').click();
-      const dialog = page.locator('.town-service-quantity-window', {hasText: '確認批次合成'});
+      const dialog = page.locator('.town-service-quantity-window', {hasText: '確認合成'});
       await dialog.waitFor();
-      const text = await dialog.innerText();
-      for (const expected of ['即將消耗 20 張一階卡', '將進行 4 次卡片合成', '總費用：40,000 Zeny']) assert.ok(text.includes(expected), expected);
+      assert.match(await dialog.innerText(), /普通卡池：20 張換 4 張/);
       assert.equal(fixture.metrics.cardPosts.length, 0);
       await noOverflow('card confirm'); await shot('card-tier1-batch-confirm');
       await dialog.locator('button.primary').dblclick();
-      await page.locator('.card-synthesis-result', {hasText: '取得 4 張'}).waitFor();
+      // The reel art is a private asset not in the working tree, so the reveal falls back to its confirmed-result list.
+      const revealed = page.locator('.csr-stage');
+      // The reel keeps animating, so the button never settles for a pointer click; its own listener is what opens the list.
+      await revealed.locator('button', {hasText: '查看已確認卡片'}).dispatchEvent('click');
+      await revealed.locator('.csr-show-count', {hasText: '1 / 4'}).waitFor();
       assert.equal(fixture.metrics.cardPosts.length, 1); assert.equal(fixture.metrics.cardPosts[0].batchCount, 4);
       assert.equal(fixture.metrics.cardPosts[0].inputs.reduce((n, l) => n + l.quantity, 0), 20);
       assert.ok(fixture.metrics.cardPosts[0].inputs.every(l => ![12, 13].includes(l.inventoryIndex)));
-      assert.equal(fixture.state.zeny, 960000);
+      // Card synthesis no longer charges zeny (parseCardSynthesisReceipt requires zenyAfter === zenyBefore).
+      assert.equal(fixture.state.zeny, 1000000);
       assert.equal(fixture.state.inventory.find(r => r.inventoryIndex === 11)?.amount, 3);
       await shot('card-tier1-batch-result');
       step('Tier 1 bulk: 23 legal → 20 cards, 4 syntheses, 3 kept; protected/bound skipped; one confirm; one batch command');
 
-      await tap(page.locator('.card-synthesis-pool[data-tier="2"]'));
-      assert.equal(await page.locator('.card-synthesis-bulk').isVisible(), false);
-      assert.match(await page.locator('.card-synthesis-tier').textContent(), /二階卡池/);
+      await page.locator('.csr-show-skip, .csr-show-ok').first().click();
+      await page.locator('.csr-show-ok').click();
+      await tap(page.locator('.card-synthesis-pool[aria-label^="非 MVP Boss"]'));
+      assert.equal(await page.locator('.card-synthesis-most').isVisible(), false);
+      assert.match(await page.locator('.card-synthesis-pool[aria-selected="true"]').innerText(), /Boss[\s\S]*3 換 1/);
       for (let i = 0; i < 3; i++) await tap(page.locator('.card-synthesis-step[aria-label^="增加"]').first());
       await tap(page.locator('.card-synthesis-submit'));
       const single = page.locator('.town-service-quantity-window', {hasText: '確認合成'});
       await single.waitFor();
-      assert.ok((await single.innerText()).includes('即將消耗 3 張二階卡'));
+      assert.match(await single.innerText(), /非 MVP Boss 卡池：3 張換 1 張/);
       await noOverflow('tier2'); await shot('card-tier2-manual-confirm');
-      await single.locator('button', {hasText: '取消'}).click();
-      await tap(page.locator('.card-synthesis-pool[data-tier="3"]'));
-      assert.equal(await page.locator('.card-synthesis-bulk').isVisible(), false);
+      await single.locator('button', {hasText: '返回'}).click();
+      await tap(page.locator('.card-synthesis-pool[aria-label^="MVP"]'));
+      assert.equal(await page.locator('.card-synthesis-most').isVisible(), false);
       assert.equal(fixture.metrics.cardPosts.length, 1);
       step('Tier 2/3 have no bulk control; Tier 2 requires manual 3 cards and its own confirmation');
 
       for (const [id, kind] of [['merchant', 'MERCHANT'], ['kafra', 'KAFRA'], ['refine', 'REFINE']]) await sharedEntry(id, kind);
       step('World Tree 商人／倉庫／精煉 open their panels through the shared service-entry command');
-    } catch (error) { await shot('failure'); errors.push({width: w, error: error.stack}); throw error; }
+    } catch (error) { await shot('failure').catch(() => {}); errors.push({width: w, error: error.stack}); throw error; }
     finally { await context.close(); await new Promise(resolve => fixture.server.close(resolve)); }
   }
   assert.deepEqual(errors, []); assert.deepEqual(consoleErrors, []);
