@@ -310,9 +310,12 @@
       positionVersion: () => positionVersion,
       acceptsPosition,
       authoritative(body, since = null) {
-        if ((!trusted && (since === null || since === version)) || !hot || (body.character?.charId !== undefined && Number(body.character.charId) !== Number(cid))) return body;
-        const live = body.derived, newer = positionAt !== null && Number(live?.updatedAt) > positionAt && live.map === hot.derived?.map && Number.isFinite(Number(live.playerX));
-        if (newer) adoptPosition(live.map, live.playerX, live.playerY, Number(live.updatedAt));
+        if (!hot || (body.character?.charId !== undefined && Number(body.character.charId) !== Number(cid))) return body;
+        // Read-model timestamps never compete with Native position freshness, even while disconnected.
+        body = { ...body, character: omit(body.character ?? {}, ['map', 'x', 'y']), derived: omit(body.derived ?? {}, ['map', 'playerX', 'playerY']) };
+        if (!trusted && (since === null || since === version)) return { ...body,
+          character: { ...body.character, ...Object.fromEntries(['map', 'x', 'y'].filter(key => Object.hasOwn(hot.character, key)).map(key => [key, hot.character[key]])) },
+          derived: { ...body.derived, ...Object.fromEntries(['map', 'playerX', 'playerY'].filter(key => Object.hasOwn(hot.derived, key)).map(key => [key, hot.derived[key]])) } };
         const result = { ...body, ...hot, partial: body.partial, character: { ...body.character, ...hot.character }, derived: { ...body.derived, ...hot.derived } };
         if (hot.inventory) {
           const cold = new Map((body.inventory ?? []).map(item => [item.inventoryIndex, item]));
@@ -346,7 +349,10 @@
             f = omit(f, ['x', 'y']);
             if (body) body = { ...body, ...(body.derived ? { derived: omit(body.derived, ['playerX', 'playerY']) } : {}), ...(body.character ? { character: omit(body.character, ['x', 'y']) } : {}) };
           }
-          if (body) fullState(body, data);
+          if (body) {
+            const positioned = ['map', 'x', 'y'].some(key => Object.hasOwn(body.character ?? {}, key)) || ['map', 'playerX', 'playerY'].some(key => Object.hasOwn(body.derived ?? {}, key));
+            fullState(positioned ? { ...body, ...(body.character ? { character: omit(body.character, ['map', 'x', 'y']) } : {}), ...(body.derived ? { derived: omit(body.derived, ['map', 'playerX', 'playerY']) } : {}) } : body, data);
+          }
           noteCycles(f);
           const projected = project(f, cid, getState(), true, epoch);
           remember(projected, true);
@@ -479,28 +485,29 @@
       waiting: () => timer !== null || paused,
     };
   }
-  // The push stream dropped (error/close/degraded; a Native gone is not a drop): the screen is locked until a full arrives again, with the
-  // 1-based reconnect attempt number for the lock text; no full within deadlineMs of the drop -> onTimeout() (login page).
-  // `down`/`upAt` mirror createResubscriber, so the count knows whether the try after a drop is the uncounted immediate one.
-  // G8L-211 P0 F012: fulls that keep coming and dropping again never reach the deadline, so an unstable period (a drop until a connection
-  // stays up for stableMs) also ends after maxDrops drops (onTimeout). Counted: losing a connection that had come back (a full unlocked
-  // it) while visible; a failed reconnect try is no new drop. No timer: judged at each drop.
-  function createConnectionLock({ setTimer = setTimeout, clearTimer = clearTimeout, now = () => Date.now(), deadlineMs = 30_000, stableMs = 10_000, maxDrops = 6, isVisible = () => true, onChange = () => {}, onTimeout = () => {} } = {}) {
-    let locked = false, attempts = 0, timer = null, probing = false, expired = false, immediate = false, down = false, upAt = -Infinity, drops = 0, everUp = false;
+  // Real disconnect deadlines/drop history stay here; healthy admission is factored into command-tracking.js.
+  function createConnectionLock({ setTimer = setTimeout, clearTimer = clearTimeout, now = () => Date.now(), deadlineMs = 30_000, stableMs = 10_000, maxDrops = 6, isVisible = () => true, onChange = () => {}, onTimeout = () => {}, admissionPolicy = (...args) => root.CommandTracking.streamAdmission(...args) } = {}) {
+    let locked = false, attempts = 0, timer = null, probing = false, expired = false, immediate = false, down = false, upAt = -Infinity, drops = 0, everUp = false, capacity = false;
     const arm = () => {
       clearTimer(timer);
       timer = setTimer(() => { timer = null; if (locked && isVisible()) { expired = true; onTimeout(); } }, deadlineMs);
     };
     const up = () => { if (down) { down = false; upAt = now(); } };
+    const admissionState = {refusals: 0};
+    const waiting = () => {clearTimer(timer); timer = null; capacity = true; probing = false; immediate = false;};
+    const hold = () => {locked = true; attempts = Math.max(1, attempts); onChange({locked, attempts});};
+    const exhaust = () => {locked = true; expired = true; clearTimer(timer); timer = null; onChange({locked, attempts}); onTimeout(); return false;};
+    const admit = kind => admissionPolicy(kind, {expired, locked, capacity}, admissionState, waiting, hold, exhaust);
     return {
+      admission: () => admit('admission'), waiting() { if (expired) return false; if (locked) waiting(); return true; }, capacity: () => admit('capacity'),
       lost() {
         if (expired) return false;
+        if (capacity) { capacity = false; if (locked && isVisible()) arm(); }
         const failedImmediate = immediate;
         const stable = !down && now() - upAt >= stableMs; // first drop since it came back: the next try is immediate only if it stayed up
         immediate = stable && isVisible(); down = true;
         if (stable) drops = 0;
         if (everUp && !locked && isVisible() && ++drops > maxDrops) { expired = true; clearTimer(timer); timer = null; onTimeout(); return false; }
-        // Already locked: a reconnect attempt failed and the next one is being scheduled (attempt number N+1).
         if (locked) {
           if (probing) { probing = false; if (isVisible()) arm(); } // the try on returning to the foreground failed: the deadline restarts
           else if (failedImmediate) return false; // the immediate first retry after the drop failed (e.g. a restart): still attempt 1
@@ -508,28 +515,21 @@
           onChange({ locked, attempts });
           return false;
         }
-        // First drop: the first reconnect attempt (number 1) is scheduled at once, so the text never says 0.
-        // A hidden tab keeps the lock but does not start the deadline; resume() starts it.
         locked = true; attempts = 1;
         if (isVisible()) arm();
         onChange({ locked, attempts });
         return true;
       },
-      // The tab went to the background: the deadline stops (no redirect while nobody looks).
       pause() { if (!locked) return false; clearTimer(timer); timer = null; probing = false; immediate = false; return true; },
-      // The tab is visible again and one reconnect is made at once: a fresh deadline starts now (and restarts if that try fails).
-      // That try is the connection coming back, so the retry after it fails is the counted backoff, not another immediate try.
-      resume() { if (!locked || expired) return false; probing = true; up(); arm(); return true; },
+      resume() { if (!locked || expired) return false; probing = true; up(); if (!capacity) arm(); return true; },
       restored() {
-        if (!expired) { up(); everUp = true; }
+        if (!expired) { up(); everUp = true; admissionState.refusals = 0; }
         if (!locked || expired) return false;
-        locked = false; attempts = 0; probing = false; immediate = false; clearTimer(timer); timer = null;
+        locked = false; attempts = 0; probing = false; immediate = false; capacity = false; clearTimer(timer); timer = null;
         onChange({ locked, attempts });
         return true;
       },
-      isLocked: () => locked,
-      isExpired: () => expired,
-      attempts: () => attempts,
+      isLocked: () => locked, isExpired: () => expired, attempts: () => attempts,
     };
   }
   // One active web connection per character: `token` names this window's connection (kept across reconnects, renewed by

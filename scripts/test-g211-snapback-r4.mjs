@@ -15,7 +15,7 @@ vm.runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.j
 const { createDeltaClient } = context.StateDelta;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-test('a delayed Native full (sent at 1500, received at 2500) does not beat an API position updated at 2000', () => {
+test('a delayed Native full remains authoritative over a newer API body timestamp', () => {
   const T = 1_800_000_000_000;
   let now = T + 2500;
   const transport = new FakeTransport();
@@ -25,7 +25,7 @@ test('a delayed Native full (sent at 1500, received at 2500) does not beat an AP
   transport.emit({ ...full(1, { map: 'field', x: 97, y: 174 }), ts: T + 1500 });
   const body = { character: { charId: 7, x: 120, y: 180 }, derived: { map: 'field', playerX: 120, playerY: 180, updatedAt: T + 2000 } };
   const picked = freshestPosition(relay.mirror(7), body);
-  assert.deepEqual([picked.f.x, picked.f.y, picked.pt], [120, 180, T + 2000], 'the newer API sample wins over the late old full');
+  assert.deepEqual([picked.f.x, picked.f.y, picked.pt], [97, 174, T + 1500], 'body timestamps never confer Native position authority');
 });
 
 test('client: a stale live-position poll after a full with pt is rejected', () => {
