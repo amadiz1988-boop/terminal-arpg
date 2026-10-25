@@ -1,3 +1,9 @@
+## 2026-10-25 23:59:58 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #376 MERGED -> beda1b5502a210590eceef95721e0cdb0ebca598
+
+head 6b5be68a302a66d70a5a4a20b74e3cfc325e13cb, --match-head-commit
+
+CI GREEN, batch baseline bcd7902a9e16c728922fc337829e471b9351e726, heads 6b5be68a302a66d70a5a4a20b74e3cfc325e13cb, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-3455040e2d4749e8af315ce8fcc8ecb4, 1217s
+
 ## 2026-10-25 23:58:42 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #376 @ 6b5be68a302a66d70a5a4a20b74e3cfc325e13cb
 
 G6 共用原因文字補測：新增一檔 68 案例，產品不動
