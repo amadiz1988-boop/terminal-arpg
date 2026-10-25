@@ -381,6 +381,29 @@ function consumerFixture(kind = 'AUCTION') {
     posts: () => requests.filter(r => r.method === 'POST'),
     settle: async () => { await uiTurn(); await uiTurn(); }, close: () => window.dispatchEvent(new Event('pagehide'))};
 }
+consumerCase('KAFRA mount failure retry', async () => {
+  const f = consumerFixture('KAFRA');
+  const fetchEntry = globalThis.fetch;
+  globalThis.fetch = (path, options) => path === '/kafra-themes-manifest.json'
+    ? Promise.resolve(new Response(JSON.stringify({error: 'metadata offline'}), {status: 503})) : fetchEntry(path, options);
+  try {
+    const {mountKafra} = await import('../ops/ro-stack/dashboard/kafra-surface.mjs'); mountKafra();
+    f.tab.click(); await f.settle();
+    assert.equal(f.panel.dataset.serviceState, 'ERROR', 'real mount failed after READY, not an entry refusal');
+    assert.equal(f.panel.dataset.serviceError, '卡普拉素材清單讀取失敗');
+    const firstId = f.posts()[0].body.commandId, ready = f.storage.getItem('service-entry-ready-7');
+    assert.equal(JSON.parse(ready).commandId, firstId);
+    const before = f.requests.length;
+    f.bus.observe(7, 'delta', {rev: 22}); await f.settle();
+    assert.equal(f.requests.length, before, 'mount error cannot trigger automatic reads or a new entry');
+    f.document.querySelector('.service-entry-retry').click(); await f.settle();
+    assert.equal(f.posts().length, 1, 'mount retry must not POST a replacement entry');
+    assert.equal(f.storage.getItem('service-entry-ready-7'), ready, 'keep the original confirmed ID');
+    assert.equal(f.requests.filter(r => r.path.endsWith(`/commands/${firstId}`)).length, 1);
+    assert.equal(f.requests.filter(r => r.path === '/api/kafra').length, 1, 'one explicit reopen read');
+    assert.equal(f.panel.dataset.serviceState, 'ERROR', 'metadata is still offline, not a rejected entry');
+  } finally { f.close(); }
+});
 consumerCase('AUCTION healthy navigation', async () => {
   const f = consumerFixture();
   try {
