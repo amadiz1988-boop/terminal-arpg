@@ -1,3 +1,9 @@
+## 2026-10-25 20:30:10 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #342 MERGED -> 2af8d3beaf688070b69e1274cccc566f1952db52
+
+head 23739903ef29e2eea2d5afdd219f4358a1d99d9b, --match-head-commit
+
+CI GREEN, batch baseline 2bcca1d193f4bbe2e324a37df2295617adc046d1, heads 23739903ef29e2eea2d5afdd219f4358a1d99d9b, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-733822b6b184405f9c21b65cbe42e1bd, 8s
+
 ## 2026-10-25 20:28:51 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #342 @ 23739903ef29e2eea2d5afdd219f4358a1d99d9b
 
 Web 詞彙表＋閱讀入口（純文件；g211-glossary-review PASS 0/0/3 MINOR）
