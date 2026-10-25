@@ -100,7 +100,7 @@ test('M1-1 服務入口：90 秒期限到沒有結果 → 顯示確認中（CHEC
   h.bus.deliver({ command: enterRow('CONFIRMED', { resultingRevision: 51, receipt: hubReceipt, confirmedAt: 1 }) });
   assert.equal(await within(entering), true);
   assert.equal(h.session.state, 'READY');
-  assert.deepEqual(h.reads, ['GET /api/ro/agents/7/ownership', 'POST /api/ro/agents/7/ownership/commands', 'GET /api/kafra'], '沒有多讀');
+  assert.deepEqual(h.reads, ['GET /api/ro/agents/7/ownership', 'POST /api/ro/agents/7/ownership/commands'], '新進場不讀服務快照');
 });
 
 test('M1-2 服務入口：期限後才被拒 → 顯示原因並釋放指令；期限後換頁（detach）→ 晚到的結果沒有副作用', async () => {

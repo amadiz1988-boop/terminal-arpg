@@ -5109,14 +5109,10 @@ function stateStreamHealthy() {
   return Boolean(stateStream?.readyState === 1 && Date.now() - stateStreamSeenAt < 2 * stateStreamHeartbeatMs);
 }
 function closeStateStream() {
-  if (typeof commandReplayClient === 'function') commandReplayClient.value?.closed?.();
-  stateStream?.close();
-  stateStream = null;
+  if (typeof commandReplayClient === 'function') commandReplayClient.value?.closed?.(); stateStream?.close(); stateStream = null;
 }
 function closeStateStreamTemporarily() {
-  if (typeof commandReplayClient === 'function') commandReplayClient.value?.closed?.(true);
-  stateStream?.close();
-  stateStream = null;
+  if (typeof commandReplayClient === 'function') commandReplayClient.value?.closed?.(true); stateStream?.close(); stateStream = null;
 }
 const stateStreamWaiting = globalThis.StateDelta.createFullWait({ setTimer: setTimeout, clearTimer: clearTimeout,
   onWaiting: () => { connectionLock?.restored(); stateStreamResubscribe?.reset(); },
