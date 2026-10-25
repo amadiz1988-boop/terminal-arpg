@@ -27,7 +27,6 @@ const FANOUT = Object.freeze({
   'job.first': ['start_navigation', 'dialog_select', 'dialog_next', 'dialog_close'],
   'npc.dialog': ['dialog_next', 'dialog_select', 'dialog_input', 'dialog_close'],
   'char.reset': ['reset_character_skill', 'stop_farm'], 'char.release': ['stop_farm'],
-  'eden.enroll': ['claim_agent', 'talk_to_npc'], 'eden.task': ['claim_agent', 'talk_to_npc'],
   'onboarding.resume': ['run_server_command'],
   'quest.jobCommit': ['run_server_command', 'start_navigation'],
   'quest.dispatch': ['run_server_command', 'start_navigation'],

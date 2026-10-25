@@ -93,7 +93,6 @@ for (const pattern of [
 
 for (const token of [
   'queryEdenProgress',
-  'claimTaskCommandLock',
   'not_available',
   'prerequisite_incomplete',
   'already_completed',
@@ -143,7 +142,6 @@ assert.doesNotMatch(
 for (const token of [
   'pendingTaskEvents',
   'taskCommandPendingUntil',
-  '任務指令已送出',
   '目前正在執行任務，完成後會自動恢復掛機。',
 ])
   assert.ok(client.includes(token), `Eden task feedback missing: ${token}`);

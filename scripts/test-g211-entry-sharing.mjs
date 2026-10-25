@@ -78,7 +78,7 @@ for (const concurrent of [false, true]) test(`round7 same character: 1 vs 4 view
     if (concurrent) accounts.push(...await Promise.all(Array.from({length: n}, () => h.connect(7))));
     else for (let i = 0; i < n; i++) accounts.push(await h.connect(7));
     assert.equal(new Set(accounts).size, n, 'distinct DB-validated connection account objects');
-    assert.equal(h.domainCalls(), 8, 'two chat and six observation loader mysql calls, once per character');
+    assert.equal(h.domainCalls(), 7, 'two chat and five observation loader mysql calls, once per character');
     assert.equal(h.authCalls(), n, 'one security validation per viewer is retained');
     counts.push(h.domainCalls());
     h.emit({type: 'full', cid: 7, epoch: 'e1'});
@@ -110,7 +110,7 @@ test('W-HUNT-a: the session capability cache loads once per character at connect
 test('round7 different characters: one baseline per identity, repeated viewers add no domain SQL', async () => {
   const h = rig();
   const accounts = await Promise.all([7, 8, 9, 10].map(id => h.connect(id)));
-  assert.equal(h.domainCalls(), 32);
+  assert.equal(h.domainCalls(), 28);
   for (const a of accounts) {
     const view = await h.observation.read(a);
     assert.equal(view.onboarding.characterId, a.characterId);
@@ -118,7 +118,7 @@ test('round7 different characters: one baseline per identity, repeated viewers a
     assert.equal((await h.chat.read(a)).stateRow.characterId, a.characterId);
   }
   await Promise.all([7, 8, 9, 10].flatMap(id => [h.connect(id), h.connect(id), h.connect(id)]));
-  assert.equal(h.domainCalls(), 32);
+  assert.equal(h.domainCalls(), 28);
   assert.equal(h.authCalls(), 16);
   const otherOwner = {accountId: 99, characterId: 7};
   assert.equal(await h.observation.read(otherOwner), null, 'another account cannot read a cached baseline');
@@ -135,18 +135,17 @@ test('round7 push replaces the shared baseline; reconnect full cannot restore st
   for (const account of [a, b]) {
     const view = await h.observation.read(account);
     assert.equal(view.onboarding.step, 2);
-    assert.equal(view.edenProgress.member, true);
     assert.equal(view.questRuntime.revision, 2);
     assert.equal(view.derived.baseLevel, 10);
     assert.equal(view.derived.jobLevel, 5);
   }
-  assert.equal(h.domainCalls(), 8);
+  assert.equal(h.domainCalls(), 7);
   h.emit({type: 'gone', cid: 7, epoch: 'e1'});
   assert.equal(await h.observation.read(a), null);
   assert.equal((await h.chat.read(a)).outbound, false);
-  assert.equal(h.domainCalls(), 8, 'invalidation never refetches');
+  assert.equal(h.domainCalls(), 7, 'invalidation never refetches');
   await Promise.all([h.connect(7), h.connect(7)]);
-  assert.equal(h.domainCalls(), 16, 'new admission after gone loads a single fresh baseline');
+  assert.equal(h.domainCalls(), 14, 'new admission after gone loads a single fresh baseline');
 });
 
 test('round7 rejected session cannot use the domain baseline; expiry and explicit logout still deny', async () => {
@@ -154,7 +153,7 @@ test('round7 rejected session cannot use the domain baseline; expiry and explici
   await h.connect(7);
   h.revoke();
   assert.equal(await h.connect(7), null, 'cached session must not hide DB-side revocation');
-  assert.equal(h.domainCalls(), 8);
+  assert.equal(h.domainCalls(), 7);
   assert.equal(await h.auth.sessionAccount({token: '7'}), null);
   const h2 = rig();
   await h2.connect(7);
@@ -184,14 +183,14 @@ test('round8 new epoch rebuilds from service push without another admission or S
   h.emit({type: 'service', cid: 7, epoch: 'e1', state: {onboarding: {step: 99}}});
   h.emit({type: 'full', cid: 7, epoch: 'e2'});
   assert.equal(await h.observation.read(a), null);
-  assert.equal(h.domainCalls(), 8);
+  assert.equal(h.domainCalls(), 7);
   h.emit({type: 'service', cid: 7, epoch: 'e2', state: {onboarding: {step: 2}, questRuntime: {revision: 2}}});
   assert.equal((await h.observation.read(a)).onboarding.step, 2);
   assert.equal((await h.observation.read(a)).questRuntime.revision, 2);
   assert.equal((await h.observation.read(a)).edenProgress, undefined, 'old epoch baseline stays discarded');
-  assert.equal(h.domainCalls(), 8, 'push rebuild never loads SQL');
+  assert.equal(h.domainCalls(), 7, 'push rebuild never loads SQL');
   await h.connect(7);
-  assert.equal(h.domainCalls(), 8, 'another active viewer shares the rebuilt projection');
+  assert.equal(h.domainCalls(), 7, 'another active viewer shares the rebuilt projection');
 });
 
 test('round8 last relay viewer release evicts baseline; same epoch admission reloads once', async () => {
@@ -205,14 +204,14 @@ test('round8 last relay viewer release evicts baseline; same epoch admission rel
   relay.unsubscribe(7);
   h.claim(await h.connect(7));
   relay.subscribe(7, 'same');
-  assert.equal(h.domainCalls(), 8, 'remaining relay ref preserves shared admission');
+  assert.equal(h.domainCalls(), 7, 'remaining relay ref preserves shared admission');
   relay.unsubscribe(7);
   assert.notEqual(await h.observation.read(a), null, 'new viewer holds the remaining ref');
   relay.unsubscribe(7);
   assert.equal(await h.observation.read(a), null, 'no baseline survives unobserved interval');
   await Promise.all([h.connect(7), h.connect(7)]);
   h.emit({type: 'full', cid: 7, epoch: 'e1'});
-  assert.equal(h.domainCalls(), 16, 'fresh entry loads once even with the same epoch');
+  assert.equal(h.domainCalls(), 14, 'fresh entry loads once even with the same epoch');
   assert.equal((await h.observation.read(a)).onboarding.step, undefined);
 });
 
@@ -271,12 +270,12 @@ test('round9 subscription binds both caches; old release preserves newer admissi
   h.emit({type: 'service', cid: 7, epoch: 'e2', state: {questRuntime: {revision: 2}}});
   assert.equal((await h.observation.read(a)).questRuntime.revision, 2);
   assert.equal((await h.chat.read(a)).outbound, true);
-  assert.equal(h.domainCalls(), 16);
+  assert.equal(h.domainCalls(), 14);
   assert.equal(h.authCalls(), 3, 'session authority remains one check per viewer');
   relay.unsubscribe(7);
   assert.equal(await h.observation.read(a), null);
   await h.connect(7);
-  assert.equal(h.domainCalls(), 24, 'both baselines reload only on the next admission');
+  assert.equal(h.domainCalls(), 21, 'both baselines reload only on the next admission');
 });
 
 test('round9 startup timing logs four boundaries once and preserves SQL results/errors without logging statements', async () => {
@@ -315,6 +314,6 @@ test('round9 an earlier viewer attaching cannot claim a later viewer admission',
   h.claim(earlier);
   h.listener({type: 'released', cid: 7});
   assert.equal(await h.observation.read(later), null, 'an old claim cannot downgrade the adopted generation');
-  assert.equal(h.domainCalls(), 8);
+  assert.equal(h.domainCalls(), 7);
   assert.equal(h.authCalls(), 3);
 });

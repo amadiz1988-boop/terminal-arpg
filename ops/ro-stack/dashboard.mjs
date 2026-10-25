@@ -145,7 +145,6 @@ import { createWebAuthSession } from './web-auth-session.mjs';
 import { loginTestPlayer } from './account-is-test-login.mjs';
 import { createSerializedAccountGate } from './account-admission.mjs';
 import { httpErrorStatus } from './http-error-status.mjs';
-import { buildEdenCourseAQuestJournal } from './persistent-agent/quest-journal-contract.mjs';
 import {
   createRolloutGate,
   readEdenCourseARollout,
@@ -462,7 +461,6 @@ const statusSnapshotReadState = new Map();
 const observationConfigCache = new Map();
 const grindTargetCommits = new Map(); // W3-HF4: per-account grind-target.json commit tail + generation
 const mapPlayerCountCache = new Map();
-const taskCommandLocks = new Map();
 const statCommandLocks = new Map();
 const statCommandResultCache = new Map();
 const statDomainRevisionState = new Map();
@@ -7387,15 +7385,14 @@ function enforceSocialRateLimit(accountId, action) {
 // Native rAthena accepts or rejects it; no optimistic success is produced here.
 const connectionObservationCache = createConnectionObservationCache({
   load: async account => {
-    const [world, onboarding, edenProgress, questRuntime, persistentAgentRollout, reset] = await Promise.all([
+    const [world, onboarding, questRuntime, persistentAgentRollout, reset] = await Promise.all([
       publicWorldHealth(),
       account.characterId ? queryOnboardingProgress(account.characterId) : null,
-      account.characterId ? queryEdenProgress(account.characterId) : null,
       account.characterId ? readQuestRuntimeForAccount(account) : null,
       account.characterId ? readEdenCourseARollout(sql, account.accountId, account.characterId) : null,
       account.characterId ? readCharacterResetCooldowns(account.characterId) : null,
     ]);
-    return {world, onboarding, edenProgress, questRuntime, persistentAgentRollout, reset};
+    return {world, onboarding, questRuntime, persistentAgentRollout, reset};
   },
   state: id => pushReadModel.state(id),
 });
@@ -7716,23 +7713,6 @@ async function queueOnboardingResume(account, questId) {
 
   throw new HttpError(409, 'SERVER_AGENT_REQUIRED');
 }
-function claimTaskCommandLock(accountId, charId = 0) {
-  const key = Number(accountId),
-    now = Date.now(),
-    activeUntil = Number(taskCommandLocks.get(key) || 0);
-  if (activeUntil > now) {
-    void recordRolloutEvent(sql, {
-      accountId: key,
-      charId: Number(charId),
-      eventType: 'DUPLICATE_COMMAND_REJECTED',
-      errorCode: 'command_rejected',
-    }).catch(() => {});
-    throw new HttpError(409, 'command_rejected');
-  }
-  taskCommandLocks.set(key, now + 5000);
-  return () => taskCommandLocks.delete(key);
-}
-
 async function readSocialEvents(id, fallbackSender = '') {
   let text = '';
   try {
@@ -11046,8 +11026,8 @@ async function handleDashboardRequest(request, response) {
           ownershipStatus: pushedControllerStatus(account)},
         {
           onboarding,
-          edenProgress,
           questRuntime,
+          persistentAgentRollout,
           authoritativeSavePoint,
           ownershipStatus,
         } = questBundle,
@@ -11104,85 +11084,6 @@ async function handleDashboardRequest(request, response) {
         derived?.serverAgentReadModel === true
           ? (pushReadModel.snapshot(account)?.nativeFarm ?? {available: false})
           : { available: false };
-      const eden = {
-        ...edenProgress,
-        journey: derived?.edenJourney ?? null,
-        milestones: edenProgress.milestones.map((milestone) => ({
-          ...milestone,
-          status:
-            milestone.status === 'complete'
-              ? 'complete'
-              : derived?.edenJourney?.active &&
-                  derived.edenJourney.taskId === milestone.id
-                ? 'active'
-                : (milestone.id === 'equipment12' &&
-                      Number(edenProgress.trainingStage) === 0 &&
-                      Number(character?.baseLevel ?? 0) >= 12) ||
-                    (milestone.id === 'equipment26' &&
-                      [0, 12].includes(Number(edenProgress.trainingStage)) &&
-                      Number(character?.baseLevel ?? 0) >= 26) ||
-                    (milestone.id === 'equipment40' &&
-                      Number(edenProgress.trainingStage) === 23 &&
-                      Number(character?.baseLevel ?? 0) >= 40)
-                  ? 'available'
-                  : milestone.status,
-          progress: ['equipment12', 'equipment26', 'equipment40'].includes(milestone.id)
-            ? ((derived?.questMissions ?? []).find((mission) =>
-                (milestone.id === 'equipment40'
-                  ? [7148, 7149, 7150]
-                  : milestone.id === 'equipment26'
-                    ? [7139, 7140]
-                    : [7129, 7130, 7131]
-                ).includes(Number(mission.questId)),
-              ) ?? milestone.progress)
-            : milestone.progress,
-        })),
-      };
-      const equipment12 = eden.milestones.find(
-        (milestone) => milestone.id === 'equipment12',
-      );
-      if (
-        equipment12?.progress &&
-        Number(equipment12.progress.count) >= Number(equipment12.progress.goal)
-      ) {
-        equipment12.canReport = true;
-        equipment12.nextAction = '返回 Talking Dog 回報';
-      }
-      const equipment26 = eden.milestones.find(
-        (milestone) => milestone.id === 'equipment26',
-      );
-      if (
-        equipment26?.progress &&
-        Number(equipment26.progress.count) >= Number(equipment26.progress.goal)
-      ) {
-        equipment26.canReport = true;
-        equipment26.nextAction = '返回 Eden Member Karl 回報';
-      }
-      const equipment40 = eden.milestones.find(
-        (milestone) => milestone.id === 'equipment40',
-      );
-      if (
-        equipment40?.progress &&
-        Number(equipment40.progress.count) >= Number(equipment40.progress.goal)
-      ) {
-        equipment40.canReport = true;
-        equipment40.nextAction = '返回 Eden Member Hooksha 回報';
-      }
-      const equipment12Reward = eden.milestones.find(
-        (milestone) => milestone.id === 'equipment12',
-      )?.reward ?? [];
-      const questJournal = buildEdenCourseAQuestJournal({
-        ownership: ownershipStatus,
-        questStates: edenProgress.questStates,
-        rewards: equipment12Reward,
-        member: edenProgress.member,
-        firstJobEligible: allowedFirstJobIds.has(Number(character?.classId)),
-        baseLevel: Number(character?.baseLevel ?? 0),
-        openKoreJourney: derived?.edenJourney ?? null,
-        localizedItemName,
-      });
-      const persistentAgentRollout = observation.persistentAgentRollout;
-      eden.questJournal = questJournal;
       return json(response, 200, {
         account: { username: account.username },
         running: nativeFarmRunning(nativeFarm, session.running),
@@ -11203,8 +11104,6 @@ async function handleDashboardRequest(request, response) {
           derived,
         ),
         onboarding,
-        eden,
-        questJournal,
         persistentAgentRollout,
         grindTarget,
         grindHubTransition: derived?.grindHubTransition
