@@ -41,6 +41,7 @@ import { execFile } from 'node:child_process';
 import { ensureGuardedColumn } from './guarded-column-alter.mjs';
 import { createOpsControlPlane } from './ops-control-plane.mjs';
 import { createDashboardDatabase } from './dashboard-db.mjs';
+import { createCoalescedKeyWriter } from './dashboard-write-scheduler.mjs';
 import { installUnhandledRejectionLogging, nonOverlappingTask } from './dashboard-background.mjs';
 installUnhandledRejectionLogging();
 import { createCommandWakeNotifier, createCommandResultWakeReceiver } from './persistent-agent/command-wakeup.mjs';
@@ -5009,19 +5010,21 @@ function requestBinary(request, maxBytes) {
   });
 }
 
-// Minimal low-frequency Web-presence heartbeat (throttled to 30s/account).
-// Reuses the existing web_account_activity table so Ops can show a real
-// "Web 在線 / Web 離線 · N 前" instead of treating an unexpired session as online.
+// Web-presence activity stays throttled to 30s/account, outside request ALS.
+// P-WRITEQ-2: one UPDATE in flight, with <=500 accounts per subsequent batch.
 const webActivityWriteAt = new Map();
+const webActivityWriter = createCoalescedKeyWriter({ write: (ids, now = Date.now()) => sql(
+  `UPDATE web_account_activity SET last_web_activity_at=${now},updated_at=${now},last_presence_state='ONLINE',presence_updated_at=${now} WHERE account_id IN (${ids.join(',')});`) });
 function noteWebActivity(accountId) {
-  const key = Number(accountId);
-  if (!Number.isFinite(key) || key <= 0) return;
-  const now = Date.now();
-  if ((webActivityWriteAt.get(key) ?? 0) > now - 30_000) return;
-  webActivityWriteAt.set(key, now);
-  sql(
-    `UPDATE web_account_activity SET last_web_activity_at=${now},updated_at=${now},last_presence_state='ONLINE',presence_updated_at=${now} WHERE account_id=${key};`,
-  ).catch(() => {});
+  const key = Number(accountId), now = Date.now();
+  if (!Number.isSafeInteger(key) || key <= 0 || (webActivityWriteAt.get(key) ?? 0) > now - 30_000) return;
+  webActivityWriteAt.delete(key);
+  webActivityWriteAt.set(key, now); // Keep time order so pruning stops at the first fresh entry.
+  for (const [id, at] of webActivityWriteAt) {
+    if (at > now - 30_000) break;
+    webActivityWriteAt.delete(id);
+  }
+  webActivityWriter.note(key);
 }
 
 const supportUsedAt = new Map();
@@ -10247,6 +10250,7 @@ async function handleDashboardRequest(request, response) {
             p95Ms: percentile(databaseMetrics.latencies, 0.95),
             p99Ms: percentile(databaseMetrics.latencies, 0.99),
             pool: databasePool.config,
+            webActivityWrites: webActivityWriter.stats(),
           },
           metricsStartedAt: productionMetricsStartedAt,
         },

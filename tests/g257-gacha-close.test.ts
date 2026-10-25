@@ -160,7 +160,8 @@ describe('G8L-257 gacha result X', () => {
         socket!.addEventListener('message', receive);
         socket!.send(JSON.stringify({ id: requestId, method, params }));
       });
-      const css = read('ops/ro-stack/dashboard/poc/gacha-v1/styles.css');
+      // Reconstruct the same historical baseline from either LF or Windows CRLF checkouts.
+      const css = read('ops/ro-stack/dashboard/poc/gacha-v1/styles.css').replace(/\r\n/g, '\n');
       const baseline = css.replace(/\/\* Finished, transparent particles[^]*?\.gr-show \.gr-jet \{ pointer-events: none; }\n/, '');
       const markup = generatedDashboardHtml('poc/gacha-v1/live.html')
         .replace(/<link[^>]+>/g, '').replace(/<script[^]*?<\/script>/g, '')

@@ -8,7 +8,10 @@ const sequencePath = path.join(root, 'ops/ro-stack/persistent-agent/quest-sequen
 const allowlistPath = path.join(root, 'ops/ro-stack/persistent-agent/quest-content/novice-onboarding.allowlists.json');
 const routesPath = path.join(root, 'ops/ro-stack/persistent-agent/quest-content/novice-onboarding.routes.json');
 const transfersPath = path.join(root, 'ops/ro-stack/persistent-agent/quest-content/novice-onboarding.transfers.json');
-const nativePath = 'C:/Users/Administrator/source/ghost-island-rathena/src/map/persistent_agent.cpp';
+const nativeRoot = process.env.G108_NATIVE_ROOT ?? process.env.GHOST_ISLAND_NATIVE_ROOT;
+const nativePath = nativeRoot == null
+  ? 'C:/Users/Administrator/source/ghost-island-rathena/src/map/persistent_agent.cpp'
+  : path.join(nativeRoot, 'src/map/persistent_agent.cpp');
 
 const sequence = JSON.parse(fs.readFileSync(sequencePath, 'utf8'));
 const allowlist = JSON.parse(fs.readFileSync(allowlistPath, 'utf8'));

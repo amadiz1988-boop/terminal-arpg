@@ -3,6 +3,7 @@
 // SSE response, the real UDP result-wake receiver and the browser-side StateDelta client. Per-hop times come
 // from the broker trace and from timestamps taken at each boundary.
 import { readFileSync } from 'node:fs';
+import { cpus, loadavg } from 'node:os';
 import { createSocket } from 'node:dgram';
 import { createServer, get } from 'node:http';
 import vm from 'node:vm';
@@ -117,16 +118,73 @@ export async function createLatencyRig({ loadMs = 150, wakeLoadIntervalMs = 200,
   };
 }
 
+// A latency sample taken while the whole machine is busy measures the scheduler, not the push path.
+// 10/25 PR359 recorded 616 against a 600 budget while another job was compiling; the budget number stays.
+export const LATENCY_CPU_CEILING = 0.85;
+const sampleCpu = () => {
+  const rows = cpus();
+  const totals = rows.map((row) => Object.values(row.times).reduce((sum, value) => sum + value, 0));
+  const idle = rows.map((row) => row.times.idle);
+  return { totals, idle, load: loadavg()[0], cores: rows.length };
+};
+const cpuBetween = (before, after) => {
+  const busy = after.totals.reduce((sum, total, index) => {
+    const elapsed = total - before.totals[index];
+    return sum + (elapsed > 0 ? 1 - (after.idle[index] - before.idle[index]) / elapsed : 0);
+  }, 0);
+  return { cpu: Math.round((busy / after.cores) * 1000) / 1000, load: after.load, cores: after.cores };
+};
+export async function hostCpuLoad() {
+  const before = sampleCpu();
+  await sleep(200);
+  return cpuBetween(before, sampleCpu());
+}
+
+// Include the complete measurement window, not just admission. A late competing job invalidates
+// this run too; it never triggers another latency run or changes any latency assertion.
+const startCpuWindow = () => {
+  const start = sampleCpu(), startedAt = Date.now(), samples = [];
+  let previous = start;
+  const sample = () => {
+    const next = sampleCpu();
+    samples.push({...cpuBetween(previous, next), elapsedMs: Date.now() - startedAt});
+    previous = next;
+  };
+  const timer = setInterval(sample, 1000);
+  return () => {
+    clearInterval(timer); sample();
+    const hostCpu = {...cpuBetween(start, previous), durationMs: Date.now() - startedAt,
+      max: Math.max(...samples.map(row => row.cpu)), samples};
+    console.log('LATENCY measurement CPU', JSON.stringify(hostCpu));
+    return hostCpu;
+  };
+};
+
 const stat = (values) => {
   const sorted = [...values].sort((a, b) => a - b);
   return { n: sorted.length, p50: Math.round(sorted[Math.floor(sorted.length / 2)] * 10) / 10, max: Math.round(sorted.at(-1) * 10) / 10 };
 };
 
-// Runs the scenarios and returns per-hop numbers (ms).
+// A sample taken above the ceiling measures the scheduler. Discard it and take another;
+// the budget the caller compares against is unchanged. Bounded so a stuck machine fails closed.
+const REMEASURE_LIMIT = 8;
 export async function measure(options = {}) {
-  const rig = await createLatencyRig(options);
+  let preflightCpu = await hostCpuLoad();
+  for (let attempt = 1; preflightCpu.cpu > LATENCY_CPU_CEILING && attempt < REMEASURE_LIMIT; attempt += 1) {
+    console.log(`LATENCY_SAMPLE_INVALID cpu ${preflightCpu.cpu} > ${LATENCY_CPU_CEILING}; remeasure ${attempt}`);
+    await sleep(2000);
+    preflightCpu = await hostCpuLoad();
+  }
+  if (preflightCpu.cpu > LATENCY_CPU_CEILING) {
+    const error = new Error(`LATENCY_SAMPLE_INVALID cpu ${preflightCpu.cpu} > ${LATENCY_CPU_CEILING} after ${REMEASURE_LIMIT} samples`);
+    error.code = 'LATENCY_SAMPLE_INVALID';
+    throw error;
+  }
+  const finishCpu = startCpuWindow();
+  let rig, hostCpu;
   const gap = (options.minimumLoadIntervalMs ?? 1000) + 50;
   try {
+    rig = await createLatencyRig(options);
     const push = [], apply = [], idleWake = [], burstWake = [];
     for (let i = 0; i < 8; i += 1) {
       const r = await rig.hubDelta({ hp: [90 - i, 100] });
@@ -144,10 +202,16 @@ export async function measure(options = {}) {
       burstWake.push(await rig.wake());
       await first;
     }
+    hostCpu = finishCpu();
+    if (hostCpu.max > LATENCY_CPU_CEILING) {
+      const error = new Error(`LATENCY_SAMPLE_INVALID measurement cpu ${hostCpu.max} > ${LATENCY_CPU_CEILING}`);
+      error.code = 'LATENCY_SAMPLE_INVALID';
+      throw error;
+    }
     return {
-      loadMs: options.loadMs ?? 150, wakeLoadIntervalMs: options.wakeLoadIntervalMs ?? 200,
+      preflightCpu, hostCpu, loadMs: options.loadMs ?? 150, wakeLoadIntervalMs: options.wakeLoadIntervalMs ?? 200,
       hubToDashboardMs: stat(hubToDashboard), hubToBrowserMs: stat(push), browserApplyMs: stat(apply),
       wakeIdleToBrowserMs: stat(idleWake), wakeBurstToBrowserMs: stat(burstWake),
     };
-  } finally { await rig.close(); }
+  } finally { if (!hostCpu) finishCpu(); await rig?.close(); }
 }
