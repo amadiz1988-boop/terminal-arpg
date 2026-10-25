@@ -1,3 +1,9 @@
+## 2026-10-25 10:58:18 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #363 MERGED -> b0950a7d192d4591b021d43c4dcdfcac7793bf3b
+
+head 1a551d5e5efcdace7b06b01622e0266d0c4d421a, --match-head-commit
+
+CI GREEN, batch baseline ae671a23acb7936db79152ca4c60a4268f7e5bd0, heads 1a551d5e5efcdace7b06b01622e0266d0c4d421a, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-2939daebf16343e0b4897ca51f2f5ad6, 1569s
+
 ## 2026-10-25 10:57:01 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #363 @ 1a551d5e5efcdace7b06b01622e0266d0c4d421a
 
 F090 轉職推送：進場沿原 ID 等待目錄欄位、影片後重驗、轉職交易不受現址限制
