@@ -9,13 +9,18 @@ export {compileStage};
 
 export const plan = JSON.parse(readFileSync(new URL('./notify-suite.json', import.meta.url), 'utf8'));
 const scripts = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).scripts;
-export const compilePlan = (selected = plan, registry = scripts) => compile(selected, registry);
-export const notifyActions = (selected = plan, registry = scripts) => actions(selected, registry);
+export const compilePlan = (selected = plan, registry = scripts, platform = process.platform) => compile(selected, registry, platform);
+export const notifyActions = (selected = plan, registry = scripts, platform = process.platform) => actions(selected, registry, platform);
 
 // Compatibility view for wiring/capture consumers, always compiled from the real plan.
 export const stages = compilePlan();
-export function runNotifySuite(selected = plan) {
-  const commands = compilePlan(selected);
+export function runNotifySuite(selected = plan, platform = process.platform) {
+  const inventory = notifyActions(selected, scripts, platform);
+  const commands = selected.map(stage => compileStage(stage, scripts, platform)).filter(command => command !== null);
+  const incompatible = inventory.flatMap(action => action.platformIncompatible ?? []);
+  for (const file of incompatible) console.log(`platform-incompatible: ${file}`);
+  if (selected.some(stage => stage.files?.some(file => file.platforms)))
+    console.log(`platform-incompatible-count: ${incompatible.length}`);
   const cache = mkdtempSync(join(tmpdir(), 'notify-analysis-'));
   const env = {...process.env, HANDLER_NATIVE_WAIT_CACHE_DIR: cache};
   try {

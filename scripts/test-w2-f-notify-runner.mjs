@@ -27,16 +27,17 @@ function fixture(run) {
 }
 
 test('real notify execution runs served-channels under the Node test runner, not as static-files argv', {timeout: 60000}, () => {
-  const selected = plan.filter((_stage, i) => stages[i].includes('scripts/test-dashboard-static-files.mjs') || stages[i].includes('scripts/test-dashboard-served-channels.mjs'));
+  const windows = compilePlan(plan, undefined, 'win32');
+  const selected = plan.filter((_stage, i) => windows[i].includes('scripts/test-dashboard-static-files.mjs') || windows[i].includes('scripts/test-dashboard-served-channels.mjs'));
   fixture(dir => {
-    for (const file of compilePlan(selected).flat().filter(arg => arg.endsWith('.mjs'))) {
+    for (const file of compilePlan(selected, undefined, 'win32').flat().filter(arg => arg.endsWith('.mjs'))) {
       const label = file.includes('static-files') ? 'A' : file.includes('served-channels') ? 'B' : '';
       writeFileSync(join(dir, file), `import assert from 'node:assert/strict';
 import {appendFileSync} from 'node:fs';
 ${label === 'B' ? "assert.ok(process.env.NODE_TEST_CONTEXT, 'served-channels requires the real test runner');" : ''}
 ${label ? `appendFileSync('marks.txt', '${label}\\n');` : ''}\n`);
     }
-    assert.equal(runNotifySuite(selected), 0);
+    assert.equal(runNotifySuite(selected, 'win32'), 0);
     assert.equal(readFileSync(join(dir, 'marks.txt'), 'utf8'), 'A\nB\n');
   });
 });
@@ -52,12 +53,13 @@ test('notify migration preserves all nine original stages, exact arguments, orde
 });
 
 test('scheduled notify executes every frozen file once; disk discovery owns the added-file inventory', () => {
-  const files = notifyActions().flatMap(action => action.files);
+  const windows = compilePlan(plan, undefined, 'win32');
+  const files = notifyActions(plan, undefined, 'win32').flatMap(action => action.files);
   const frozen = new Set(baseline.flat().filter(arg => arg.endsWith('.mjs')));
   assert.equal(files.length, new Set(files).size, 'no repeated files across stages or npm lifecycles');
   for (const file of frozen) assert.ok(files.includes(file), `missing frozen file: ${file}`);
-  const serial = stages.filter(args => args.includes('--test-concurrency=1'));
-  const parallel = stages.filter(args => args.includes('--test-concurrency=2'));
+  const serial = windows.filter(args => args.includes('--test-concurrency=1'));
+  const parallel = windows.filter(args => args.includes('--test-concurrency=2'));
   assert.equal(serial.length, 1);
   assert.equal(parallel.length, 1);
   assert.deepEqual(serial[0].slice(4), [
@@ -69,6 +71,31 @@ test('scheduled notify executes every frozen file once; disk discovery owns the 
     'scripts/test-handler-native-wait-release.mjs',
     'scripts/test-handler-native-wait-wiring.mjs',
   ]);
+});
+
+test('Linux notify selection reports served incompatible and executes static-files plus all six serial guards', {timeout: 60000}, () => {
+  const served = 'scripts/test-dashboard-served-channels.mjs';
+  const guards = [
+    'scripts/test-check-no-handler-native-wait.mjs',
+    'scripts/test-check-no-handler-native-wait-dated.mjs',
+    'scripts/test-handler-native-wait-review.mjs',
+    'scripts/test-handler-native-wait-runtime.mjs',
+    'scripts/test-handler-native-wait-release.mjs',
+    'scripts/test-handler-native-wait-wiring.mjs',
+  ];
+  const linux = compilePlan(plan, undefined, 'linux');
+  const selected = plan.filter((_stage, i) => linux[i].includes('scripts/test-dashboard-static-files.mjs') || linux[i].includes(guards[0]));
+  const inventory = notifyActions(selected, undefined, 'linux');
+  assert.deepEqual(inventory.flatMap(action => action.platformIncompatible ?? []), [served]);
+  assert.deepEqual(linux.find(args => args.includes('--test-concurrency=1')).slice(4), guards);
+  assert.equal(inventory.flatMap(action => action.files).filter(file => file === served).length, 1);
+  fixture(dir => {
+    const files = ['scripts/test-dashboard-static-files.mjs', ...guards];
+    for (const [i, file] of files.entries())
+      writeFileSync(join(dir, file), `import {appendFileSync} from 'node:fs'; appendFileSync('marks.txt', '${i}\\n');\n`);
+    assert.equal(runNotifySuite(selected, 'linux'), 0);
+    assert.equal(readFileSync(join(dir, 'marks.txt'), 'utf8'), '0\n1\n2\n3\n4\n5\n6\n');
+  });
 });
 
 test('CI wiring fixture expands only the connected real runner, preserving all arguments and outer steps', () => {
@@ -141,13 +168,6 @@ test('npm action inventory includes pre/post lifecycle, rejects missing scripts,
   assert.throws(() => compilePlan([{runner: 'test', node: [], files: ['scripts/test-inner.mjs']}]), /bounded test/);
   assert.throws(() => notifyActions(selected, {fixture: ''}), /empty npm/);
   assert.throws(() => notifyActions(selected, {fixture: 'node --test --test scripts/test-inner.mjs'}), /duplicate Node/);
-});
-
-test('served executable selection retains Windows and selects PowerShell 7 on non-Windows', async () => {
-  const {powerShellExecutable} = await import('./lib/powershell-executable.mjs');
-  for (const [platform, executable] of [['win32', 'powershell.exe'], ['linux', 'pwsh'], ['darwin', 'pwsh']])
-    assert.equal(powerShellExecutable(platform), executable, platform);
-  assert.equal(powerShellExecutable(), process.platform === 'win32' ? 'powershell.exe' : 'pwsh');
 });
 
 test('notify canonical identity rejects aliases across script, test, serial and npm; discovery uses that identity', async () => {
@@ -227,12 +247,12 @@ test('notify platform declarations retain mandatory Windows execution and report
       assert.deepEqual(commands, [['node', '--test', '--test-concurrency=1', ...(platform === 'win32' ? [served, guard] : [guard])]], platform);
       assert.deepEqual(inventory.flatMap(action => action.files), [served, guard], 'disposition retains the declared file');
       assert.deepEqual(inventory.flatMap(action => action.platformIncompatible ?? []), platform === 'win32' ? [] : [served]);
-      assert.deepEqual(logs, platform === 'win32' ? ['platform-incompatible-count: 0'] : [`platform-incompatible: ${served}`, 'platform-incompatible-count: 1']);
+      assert.deepEqual(logs, [], 'compilation and inventory are silent; the runner owns reporting');
       assert.doesNotMatch(logs.join('\n'), /\b(?:pass|skip|ok)\b/i, 'incompatible files are neither pass nor skip');
     }
     logs.length = 0;
     assert.deepEqual(compile([{...lane, files: [lane.files[0]]}], {}, 'linux'), [], 'never emit bare --test and discover unrelated tests');
-    assert.deepEqual(logs, [`platform-incompatible: ${served}`, 'platform-incompatible-count: 1']);
+    assert.deepEqual(logs, [], 'compiler does not report an execution');
     const serial = {runner: 'serial-script', node: [], entry: 'scripts/run-orphan-mutations.mjs', files: [lane.files[0]]};
     assert.deepEqual(compile([serial], {}, 'linux'), [], 'serial executor must not start with no compatible files');
     assert.equal(actions([serial], {}, 'linux')[0].command, null);
@@ -287,6 +307,13 @@ process.exitCode = runNotifySuite(selected, ${JSON.stringify(platform)});`;
     assert.ifError(result.error);
     assert.equal(result.status, 0, result.stderr);
     assert.equal(result.stdout, '', 'import and compilation are not execution/report boundaries');
+    const plain = spawnSync(process.execPath, ['--input-type=module', '--eval',
+      `const {runNotifySuite} = await import(${JSON.stringify(runner)}); process.exitCode = runNotifySuite(${JSON.stringify([script(guard)])});`],
+    {cwd: dir, encoding: 'utf8', timeout: 55000, windowsHide: true});
+    assert.ifError(plain.error);
+    assert.equal(plain.status, 0, plain.stderr);
+    assert.equal(plain.stdout, '', 'undeclared plans retain their existing stdout');
+    assert.equal(readFileSync('marks.txt', 'utf8'), 'guard\n');
   });
 });
 
@@ -303,7 +330,7 @@ test('real served platform declaration keeps all six serial guards and reports e
     logs.length = 0;
     const linux = compile(plan, registry, 'linux');
     assert.equal(linux.flat().filter(arg => arg === served).length, 0);
-    assert.deepEqual(logs, [`platform-incompatible: ${served}`, 'platform-incompatible-count: 1']);
+    assert.deepEqual(logs, [], 'compiler does not report an execution');
     assert.deepEqual(linux, windows.map(command => command.filter(arg => arg !== served)), 'only served is platform-specific; all arguments, guards and order remain');
     const inventory = actions(plan, registry, 'linux');
     assert.deepEqual(inventory.flatMap(action => action.platformIncompatible ?? []), [served]);

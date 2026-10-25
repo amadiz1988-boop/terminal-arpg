@@ -134,10 +134,6 @@ export function notifyActions(selected, registry, platform = process.platform) {
   return actions;
 }
 export function compilePlan(selected, registry, platform = process.platform) {
-  const actions = notifyActions(selected, registry, platform);
-  const incompatible = actions.flatMap(action => action.platformIncompatible ?? []);
-  for (const file of incompatible) console.log(`platform-incompatible: ${file}`);
-  if (selected.some(stage => stage.runner !== 'npm' && stageFiles(stage).some(spec => spec.platforms)))
-    console.log(`platform-incompatible-count: ${incompatible.length}`);
+  notifyActions(selected, registry, platform);
   return selected.map(stage => compileStage(stage, registry, platform)).filter(command => command !== null);
 }
