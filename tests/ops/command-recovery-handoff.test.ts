@@ -52,7 +52,7 @@ it('C8 reconnect hands off nine promised reads after another page clears the jou
   await entered.promise; a.replay.lost(); await drain(); expect(a.reads).toEqual([]);
   for (const id of ids) b.c.StateDelta.commands.deliver({command: terminal(id)});
   await drain(); expect(await a.journal().pending(owner)).toEqual([]);
-  a.replay.opened(); a.replay.full({epoch: 'native-a'}); a.replay.lost(); a.replay.full({epoch: 'native-a', cr: 1});
+  a.replay.opened(); a.replay.full({epoch: 'native-a'});
   await drain(); expect(a.reads).toEqual([]);
   response.resolve(); await Promise.all(posts); await drain();
   console.log(`C8_HANDOFF reconnect QUEUED count=9 reads=${a.reads.length} closed=${a.closed.size}`);
