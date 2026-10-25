@@ -1,11 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { prepareOfflineAssets } from './prepare-web-offline-assets.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url));
-const args = process.argv.slice(2);
-if (args.some(arg => arg !== '--prepare-only')) throw Error('usage: [--prepare-only]');
-prepareOfflineAssets();
-if (args.includes('--prepare-only')) process.exit(0);
 const programs = [
  'scripts/test-web-candidate-completeness.mjs',
  'ops/ro-stack/tests/test-production-promotion-governance.mjs',
