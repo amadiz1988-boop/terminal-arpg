@@ -119,7 +119,9 @@ import assert from 'node:assert/strict';
 // G8L-211 relay convergence ①a–e: healthy full-wait, capacity retry and combat gap handling; exact LF-normalized app identity.
 // Previous identity: 99000d125edf1827175bc4c91a88c974ae6bf4938b2754072ddb80c17ee8303a.
 // G8L-211 review fixes: heartbeat healthy-wait and watchdog open grace; exact LF identity.
-export const G95_APP_SHA256 = '617202bef3fdd8b2ee66388deb98d2c5d46db65ece44bbe861f5603935f44cb5';
+// G8L-211 merge main e970cb49 (PR377 r4) into relay; exact LF identity.
+// Previous identity: 617202bef3fdd8b2ee66388deb98d2c5d46db65ece44bbe861f5603935f44cb5.
+export const G95_APP_SHA256 = 'afd2a13b93db28e3d87e2cadbf3a80545aa52bf87b411c2dab2608e33a008e09';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

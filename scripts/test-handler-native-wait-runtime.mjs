@@ -501,7 +501,7 @@ test('a new unlisted wait added inside an allowed wrapper still rejects', async 
   await expectViolation(() => run(call));
 });
 
-test('offline manifest verifies every unchanged source pin and rejects a changed source image', async () => {
+test('offline manifest verifies stable edges, accepts unrelated edits and rejects issuer drift', async () => {
   const { verifyHandlerNativeWaitManifest } = await import('./generate-handler-native-wait-manifest.mjs');
   const manifest = JSON.parse(read('ops/ro-stack/persistent-agent/handler-native-wait-manifest.json'));
   const files = manifest.files.map(({ path }) => ({ path, text: read(path) }));
@@ -509,10 +509,14 @@ test('offline manifest verifies every unchanged source pin and rejects a changed
   assert.equal(valid.ok, true, 'all unmodified source images must positively verify');
   assert.deepEqual(valid.errors, []);
   const path = 'ops/ro-stack/dashboard.mjs';
-  const result = verifyHandlerNativeWaitManifest({ files: files.map(file => file.path === path
-    ? { path, text: file.text + '\n// changed source\n' } : file) });
+  const unrelated = verifyHandlerNativeWaitManifest({ files: files.map(file => file.path === path
+    ? { path, text: '// unrelated shifted source\n' + file.text + '\n// changed source\n' } : file) });
+  assert.equal(unrelated.ok, true, unrelated.errors.join('\n'));
+  const entry = manifest.files.find(file => file.path === path).entries[0];
+  const result = verifyHandlerNativeWaitManifest({ files: [{ path,
+    text: read(path).replaceAll('\r\n', '\n').replace(entry.source, entry.source.replace('() =>', '() => /* issuer drift */')) }] });
   assert.equal(result.ok, false);
-  assert.ok(result.errors.some(error => String(error).includes(path)));
+  assert.ok(result.errors.some(error => String(error).includes('manifest source drift: ' + path)));
 });
 
 test('real dashboard HTTP callback marks its work even with latency tracing disabled', async () => {

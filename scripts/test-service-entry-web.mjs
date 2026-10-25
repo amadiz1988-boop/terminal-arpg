@@ -165,13 +165,13 @@ test('media first stays loading until authoritative arrival; 202 is never ready'
   assert.equal(f.readbacks().length,0);assert.equal(f.requests.filter(r=>r.path.includes('/commands/')).length,0);
   f.deliver(pushedResult);await run;assert.equal(f.session.state,'READY');assert.equal(f.readbacks().length,0);
 });
-test('stale arrival after film does not mount',async()=>{
-  // W2-B: the one service read after the film names another map: it never satisfies the receipt, so the entry ends with the
-  // explicit "service data syncing, press retry" error (contract §6.2), not READY.
+test('stale service data after film cannot veto a confirmed new arrival',async()=>{
+  // Snapshot-race PLAN B1/E1: entry uses the receipt plus pushed live, not the later opening-time list.
   const f=fixture({instantTimeout:true,push:{command,snapshot:{...snapshot,map:'wrong'},controller}});
-  await f.session.enter('MERCHANT',7,async()=>'ended');assert.equal(f.session.state,'ERROR');
-  assert.equal(f.events.at(-1).detail,'SERVICE_SNAPSHOT_PENDING');assert.equal(f.serviceReads().length,1);
-  assert.equal(f.events.some(e=>e.state==='READY'),false);assert.equal(f.readbacks().length,0);
+  await f.session.enter('MERCHANT',7,async()=>'ended');assert.equal(f.session.state,'READY');
+  assert.equal(f.events.at(-1).detail.snapshot,undefined);assert.equal(f.serviceReads().length,0);
+  assert.equal(JSON.parse(f.storage.getItem('service-entry-ready-7')).commandId,commandId);
+  assert.equal(f.readbacks().length,0);
 });
 test('media failure never opens service and retry reuses the confirmed command',async()=>{
   const f=fixture();await f.session.enter('MERCHANT',7,async()=>'fallback');
@@ -279,7 +279,9 @@ test('settled restore cannot POST on missing receipt or bypass changed character
       if(path.includes('/commands/')&&failure==='missing')throw Object.assign(Error('missing'),{status:404});
     }});
     await f.session.enter('MERCHANT',7,async()=>'ended',{restore:true});
-    assert.equal(f.session.state,'ERROR',failure);assert.equal(f.posts().length,0,failure);
+    const staleEntry = ['revision','map'].includes(failure);
+    assert.equal(f.session.state,staleEntry?'CHECKING':'ERROR',failure);assert.equal(f.posts().length,0,failure);
+    if(staleEntry)assert.equal(JSON.parse(f.storage.getItem('service-entry-ready-7')).commandId,commandId,failure);
     assert.equal(f.events.some(e=>e.state==='READY'),false,failure);assert.equal(f.readbacks().length,0,failure);
   }
 });
