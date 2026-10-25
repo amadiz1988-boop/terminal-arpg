@@ -90,7 +90,11 @@ describe('offline private asset preparation', () => {
       expect(() => materializeRecordedAssets(f.checkout, [f.asset])).toThrow('asset_symlink_forbidden');
       expect(readFileSync(external)).toEqual(f.bytes);
       unlinkSync(external);
-      expect(lstatSync(link).isSymbolicLink()).toBe(true);
+      // Win11 24H2+ libuv names the link and returns ENOENT for a dangling
+      // target (GetFileInformationByName). Older Windows still lstats the link.
+      // Either way the link must be rejected before its target is created.
+      const dangling = lstatSync(link, { throwIfNoEntry: false });
+      if (dangling !== undefined) expect(dangling.isSymbolicLink()).toBe(true);
       expect(() => materializeRecordedAssets(f.checkout, [f.asset])).toThrow('asset_symlink_forbidden');
       expect(existsSync(external)).toBe(false);
     } catch (error) {
