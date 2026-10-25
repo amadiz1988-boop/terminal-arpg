@@ -1,3 +1,12 @@
+## 2026-10-25 23:36:45 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #366 @ c0c2a4691965e033ffb48348162d3ee6ccb996a0
+
+Web 基線紅兩支：gacha CRLF 讀檔、superset 改讀現行出處＋離線素材準備
+
+CI GREEN, batch baseline 4f2ec1cb1f4033d46da07ce4831a7536092c1deb, heads c0c2a4691965e033ffb48348162d3ee6ccb996a0, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-7d7dc3124cde45bf98e28179202ad85c, 1226s
+
+Tests approval: 中控 10/25：gacha 只改讀檔換行、期望 gr-jet 不變；superset 改讀現行產品出處＋sha256 核對、缺檔／錯 hash fail-closed；新增 web-offline-assets 測試；無 skip 無放寬；sol 審查 r2 PASS（全新 clone 驗、6 反例全紅）；r3 symlink 檢查移到 realpath 前、測試補連結存在與懸空兩態，中控核 diff；r4 兩個 symlink 案例改為保留第一錯（斷言不變），sol 窄審 pr366-review4 PASS 方案 8/10；GAP-G211-WINDOWS-ASSET-LINK 已登記、checker PASS；根因 UNKNOWN 照實記錄；10/25 r3：懸空連結改原生 readlink 判斷、fail-closed，sol 窄審 g211-pr366-review6 PASS（C/E 各 28 過、變異 5 殺）
+SkipCi: False
+
 ## 2026-10-25 22:16:26 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #121 MERGED -> 2a169e8f201b4d694aa6823d5666502048819f7d
 
 head e64a13326cb147a70888af8d3bc7c4937a02f505, --match-head-commit
