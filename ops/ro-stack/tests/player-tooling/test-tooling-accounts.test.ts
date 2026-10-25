@@ -120,7 +120,7 @@ describe('G8L-184 account fixtures', () => {
     for (const args of [[], ['--root']]) {
       const result = spawnSync(process.execPath,
         ['ops/ro-stack/tests/player-tooling/test-tooling.mjs', 'production-gate', ...args],
-        { cwd: process.cwd(), encoding: 'utf8', windowsHide: true, timeout: 30_000 });
+        { cwd: process.cwd(), encoding: 'utf8', windowsHide: true, timeout: 5000 });
       expect(result.error).toBeUndefined();
       expect(result.status).toBe(2);
       expect(JSON.parse(result.stderr)).toMatchObject({ result: 'BLOCKED', productionWrites: 0 });
@@ -142,7 +142,7 @@ describe('G8L-184 account fixtures', () => {
       expect((await productionWriteGate(root)).journal.status).toBe('FINALIZED');
       const cli = () => spawnSync(process.execPath,
         ['ops/ro-stack/tests/player-tooling/test-tooling.mjs', 'production-gate', '--root', root],
-        { cwd: process.cwd(), encoding: 'utf8', windowsHide: true, timeout: 30_000 });
+        { cwd: process.cwd(), encoding: 'utf8', windowsHide: true, timeout: 5000 });
       const passed = cli();
       expect(passed.error).toBeUndefined();
       expect(passed.status).toBe(0);

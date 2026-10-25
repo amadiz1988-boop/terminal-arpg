@@ -114,10 +114,9 @@ try {
         assert.equal(digest, createHash('sha256').update(expected).digest('hex'), url);
         assert.ok(!fixture.metrics.missingAssets.includes(url), url);
       }
-      // The navigation list is the page itself (ops/ro-stack/dashboard/index.html nav.tabs).
-      // Reading it here keeps the assertion exact when a destination is added, instead of a copied list going stale.
-      const navHtml = realPage.index.slice(realPage.index.indexOf('<nav class="tabs">'), realPage.index.indexOf('</nav>'));
-      const pageNav = [...navHtml.matchAll(/<button[^>]*data-tab="([^"]+)"/g)].map((match) => match[1]);
+      // Independent of index.html: a copied declaration that the product later drifts from still fails.
+      // Order is the shipped document order of #game .tabs (G8L-108). Mail stays; it is a destination, not a stale extra.
+      const pageNav = ['hunt', 'quests', 'character', 'skills', 'equipment', 'inventory', 'mapInfo', 'rankings', 'mail', 'system'];
       const nav = await page.locator('#game .tabs > button[data-tab]').evaluateAll(b => b.map(x => x.dataset.tab));
       assert.deepEqual(nav, pageNav);
       for (const id of ['merchant', 'refine', 'kafra', 'card_synthesis', 'job_change'])
