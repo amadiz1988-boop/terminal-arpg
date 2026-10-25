@@ -1,3 +1,9 @@
+## 2026-10-26 07:50:57 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #381 MERGED -> ad910e81c55b17414a0e797ab971833a0aace76e
+
+head f64ef89d76dc31b40bd9280f73b67f9d984854dd, --match-head-commit
+
+CI GREEN, batch baseline ad913b102c7cd80da1ade7055f14827f607ae35b, heads f64ef89d76dc31b40bd9280f73b67f9d984854dd, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-f6ca3e1b884a4fb8ac4009b006c53b41, 1724s
+
 ## 2026-10-26 07:49:40 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #381 @ f64ef89d76dc31b40bd9280f73b67f9d984854dd
 
 211 Web TT pin 對齊 Native main 94c08d9e（官方 sync 四份 pin）
