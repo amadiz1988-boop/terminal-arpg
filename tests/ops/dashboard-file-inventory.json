@@ -344,10 +344,6 @@
     "kind": "前端需要"
   },
   {
-    "path": "job-change-server.mjs",
-    "kind": "伺服器專用"
-  },
-  {
     "path": "job-change-session.mjs",
     "kind": "前端需要"
   },
