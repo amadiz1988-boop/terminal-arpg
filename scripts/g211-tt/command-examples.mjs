@@ -41,8 +41,6 @@ export const COMMAND_EXAMPLES = Object.freeze({
   'onboarding.resume': example({ questId: 1 }),
   'onboarding.advance': example({}),
   'onboarding.graduate': example({}),
-  'eden.enroll': example({}),
-  'eden.task': example({ taskId: 1 }),
   'gacha.draw': example({ machineId: 'refine', drawCount: 1, poolVersion: 'g8l125-pools-v1', inventoryGeneration: 9 }),
   'gacha.redeem': example({ inventoryGeneration: 9 }),
   'quest.jobCommit': example({ adapterId: 'ASSASSIN' }),

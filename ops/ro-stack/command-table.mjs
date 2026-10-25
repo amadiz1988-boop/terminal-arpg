@@ -105,8 +105,6 @@ export const COMMAND_TABLE = Object.freeze([
   row('onboarding.resume', 'POST', '/api/onboarding/resume', null, 'native', 'start_quest', 'F159', 'RETIRE', '11-03', [G, N], RETIRE),
   row('onboarding.advance', 'POST', '/api/onboarding/advance', null, 'web', null, 'F097', 'RETIRE', '11-03', [G], RETIRE),
   row('onboarding.graduate', 'POST', '/api/onboarding/graduate', null, 'web', null, 'F097', 'RETIRE', '11-03', [G], RETIRE),
-  row('eden.enroll', 'POST', '/api/eden/enroll', null, 'native', 'start_quest', 'F098', 'W2-F', '11-06', [G, N]),
-  row('eden.task', 'POST', '/api/eden/task', null, 'native', 'start_quest', 'F098', 'W2-F', '11-06', [G, N]),
   row('gacha.draw', 'POST', '/api/gacha/draw', null, 'native', 'service_gacha_draw', 'F093', 'J2', '11-10', [G, N], { entry: GACHA_HANDLER, cells: ['inv'] }),
   row('gacha.redeem', 'POST', '/api/gacha/redeem', null, 'native', 'service_gacha_redeem', 'F093', 'J2', '11-10', [G, N], { entry: GACHA_HANDLER, cells: ['inv'] }),
   // F096 closed-test quests: dead code (the user does not run quests) -> RETIRE deletes the routes (Q6).

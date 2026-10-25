@@ -92,7 +92,6 @@ for (const pattern of [
   assert.match(questDb, pattern);
 
 for (const token of [
-  '/api/eden/task',
   'queryEdenProgress',
   'claimTaskCommandLock',
   'not_available',
@@ -109,14 +108,6 @@ for (const token of [
   'allowedFirstJobIds',
 ])
   assert.ok(dashboard.includes(token), `dashboard contract missing: ${token}`);
-for (const token of [
-  'milestone.currentObjective',
-  'milestone.progress',
-  'milestone.nextAction',
-  'milestone.canReport',
-  'milestone.reward',
-])
-  assert.ok(client.includes(token), `quest log field missing: ${token}`);
 for (const token of [
   "eden_equipment_hunt(7129, 1009, 'equipment_hunt_condor')",
   "eden_equipment_hunt(7130, 1107, 'equipment_hunt_wolf')",

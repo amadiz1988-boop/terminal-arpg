@@ -47,9 +47,6 @@ T1 驗證共用實作，並未逐一執行每個 endpoint 或遊戲 action。W�
 | C24 queueServerAgentJobChange | `ops/ro-stack/dashboard.mjs:7624` | YES，委派 D1 | YES，D1 寫入成功後共用 notifier | T1（共用入列層） |
 | C25 queueServerAgentJobChange | `ops/ro-stack/dashboard.mjs:7637` | YES，委派 D1 | YES，D1 寫入成功後共用 notifier | T1（共用入列層） |
 | C26 queueOnboardingResume | `ops/ro-stack/dashboard.mjs:7701` | YES，委派 D1 | YES，D1 寫入成功後共用 notifier | T1（共用入列層） |
-| C27 queueEdenEnrollment | `ops/ro-stack/dashboard.mjs:7745` | YES，委派 D1 | YES，D1 寫入成功後共用 notifier | T1（共用入列層） |
-| C28 queueEdenTask | `ops/ro-stack/dashboard.mjs:7877` | YES，委派 D1 | YES，D1 寫入成功後共用 notifier | T1（共用入列層） |
-| C29 queueEdenTask | `ops/ro-stack/dashboard.mjs:7908` | YES，委派 D1 | YES，D1 寫入成功後共用 notifier | T1（共用入列層） |
 | C30 configureSavedNativeSupplyPolicy | `ops/ro-stack/dashboard.mjs:8632` | YES，委派 D1 | YES，D1 寫入成功後共用 notifier | T1（共用入列層） |
 | C31 queueServerAgentSkillPoint | `ops/ro-stack/dashboard.mjs:8761` | YES，委派 D1 | YES，D1 寫入成功後共用 notifier | T1（共用入列層） |
 | C32 queueServerAgentNpcDialog | `ops/ro-stack/dashboard.mjs:8797` | YES，委派 D1 | YES，D1 寫入成功後共用 notifier | T1（共用入列層） |

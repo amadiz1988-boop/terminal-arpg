@@ -166,18 +166,6 @@ test('D08 unavailable automation preserves the explicit subscription rejection n
   assert.equal(b.node('#stop').disabled, true);
 });
 
-test('D08 direct cold Eden action does not claim standby', async () => {
-  const b = browser(); b.emit('gone', gone(1));
-  vm.runInContext(slice(app, 'async function runEdenTask(', "$('#discordLoginButton')"), b.c);
-  b.c.beginLatencyInteraction = () => null;
-  b.c.pendingTaskEvents = [];
-  b.c.renderTaskActionLog = () => {};
-  b.c.api = async () => {throw new Error('refused');};
-  b.c.completeLatencyInteraction = async () => {};
-  b.c.runEdenTask('member').catch(() => {});
-  assert.equal(b.node('#status').textContent, '');
-});
-
 test('D08 Native idle keeps automation usable and updates only the pushed current reason', () => {
   const b = browser(); b.emit('full', full(1, {phase: 'IDLE', standbyReason: 'STORAGE_FULL'}));
   assert.equal(b.node('#start').disabled, false);
@@ -194,7 +182,7 @@ test('D08 Native idle keeps automation usable and updates only the pushed curren
 
 test('D08 direct cold automation action is locked without sending an HTTP command', async () => {
   const b = browser(); b.emit('gone', gone(1));
-  vm.runInContext(slice(app, 'async function act(', 'async function runEdenTask('), b.c);
+  vm.runInContext(slice(app, 'async function act(', "$('#discordLoginButton')"), b.c);
   let posts = 0;
   b.c.api = async () => {posts += 1;};
   await b.c.act('start');
