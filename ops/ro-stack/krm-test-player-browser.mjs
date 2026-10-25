@@ -68,15 +68,16 @@ export async function launchChrome(executable,onEvent){
     if(!hasExited()&&cdp){void cdp.call('Browser.close').catch(()=>{});await within(exited,5000);}
     if(!hasExited()&&child.pid){
       if(process.platform==='win32'){
-        let killer;
         const killed=new Promise(resolve=>{
-          try{killer=spawn('taskkill.exe',['/PID',String(child.pid),'/T','/F'],{windowsHide:true,stdio:'ignore'});
+          try{const killer=spawn('taskkill.exe',['/PID',String(child.pid),'/T','/F'],{windowsHide:true,stdio:'ignore'});
             killer.once('error',()=>resolve(false));killer.once('exit',code=>resolve(code===0));}
           catch{resolve(false);}
-        }).then(ok=>{if(!ok&&!hasExited()){try{child.kill();}catch{}}});
-        // Like Puppeteer, taskkill failure falls back to Node kill; actual exit determines completion.
+        });
+        // Like Puppeteer, do not cancel taskkill mid-tree. Its wait deadline must still reach root fallback.
+        await within(killed,5000);
+        if(!hasExited()){try{child.kill();}catch{}}
+        // Keep both actual exit barriers, with a bounded tail if taskkill was slow.
         treeClosed=await within(Promise.all([killed,exited]).then(()=>true),5000);
-        if(killer?.exitCode===null&&killer.signalCode===null)killer.kill();
       }else{child.kill('SIGKILL');treeClosed=await within(exited,5000);}
     }
     cdp?.close();const browser=hasExited()&&treeClosed;let listener=false;
