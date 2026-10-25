@@ -8,7 +8,6 @@ import { assertHandlerNativeWaitAllowed } from './persistent-agent/handler-nativ
 // only after a connection stayed up for stableMs, and re-SUBs after a reconnect through a window of unanswered lines.
 import { connect as netConnect } from 'node:net';
 
-export const WIRE_EVENT_PREFIX = 'PA_EVT_V1 ';
 const MAX_LINE_BYTES = 64 * 1024;
 
 const isObject = (value) => value && typeof value === 'object' && !Array.isArray(value);
@@ -322,7 +321,7 @@ export class TcpHubTransport {
         continue;
       }
       let event;
-      try { event = JSON.parse(line.startsWith(WIRE_EVENT_PREFIX) ? line.slice(WIRE_EVENT_PREFIX.length) : line); } catch { this.metrics.badLines += 1; continue; }
+      try { event = JSON.parse(line); } catch { this.metrics.badLines += 1; continue; }
       const entry = this.subscriptions.get(Number(event?.cid));
       // A late old-owner frame cannot acknowledge an ownership command still in pending.
       if (entry && !entry.sent) continue;
@@ -527,7 +526,7 @@ export class PaNotifyRelay {
     }
     // TODO(#55): reserved auxiliary Native push contract. These events do not
     // advance the full/delta sequence. No DB projection is fetched for them.
-    if (channel && event.v === 1 && ['position', 'social', 'voice', 'gameplay', 'service', 'mail', 'diary', 'reset'].includes(event.t)) {
+    if (channel && event.v === 1 && ['position', 'social', 'voice', 'gameplay', 'service', 'mail', 'diary'].includes(event.t)) {
       if (channel.awaitingFull || channel.gone || event.epoch !== channel.epoch) { this.metrics.dropped += 1; return; }
       if (event.t === 'service' && event.serviceKind === 'GACHA') {
         if (!validGachaHint(event)) { this.metrics.dropped += 1; return; }

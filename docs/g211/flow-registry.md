@@ -58,7 +58,7 @@
 
 ## 後續補登（尚無程式列的 flow）
 
-守門每次印 `WARN N flows have no code rows yet: F…`（`--json` 的 `flowsWithoutEntries`）。規則：PR 動到清單上的 flow，就在同一個 PR 把它的程式列從 `UNTRIAGED` 改成該 F 編號（或新增列）；N 只減不增，上限寫死在 `LIMITS.flowsWithoutEntriesMax`（現為 45），變多就 FAIL、變少要同步調低。不准用萬用略過或假列湊數。
+守門每次印 `WARN N flows have no code rows yet: F…`（`--json` 的 `flowsWithoutEntries`）。規則：PR 動到清單上的 flow，就在同一個 PR 把它的程式列從 `UNTRIAGED` 改成該 F 編號（或新增列）；N 只減不增，上限寫死在 `LIMITS.flowsWithoutEntriesMax`（現為 41），變多就 FAIL、變少要同步調低。不准用萬用略過或假列湊數。
 
 ## 已知缺口（尚未檢查）
 
@@ -73,7 +73,7 @@
 
 ## 殘留路由
 
-P-RETIRE 要拆的 5 條路由（`/api/combat-snapshot`、`/api/live-position`、`/api/quest-sequence`、`/api/character-reset-command`、`GET /api/auction`）先登記成 `flow: P-RETIRE` 加 `residual: 2026-11-30`；到期沒拆就 FAIL。拆掉時同時刪那一列。
+P-RETIRE 尚待處理的 2 條路由（`/api/combat-snapshot`、`GET /api/auction`）登記成 `flow: P-RETIRE` 加 `residual: 2026-11-30`；到期沒拆就 FAIL。`/api/live-position`（F148）、`/api/character-reset-command`（F150）、PA_EVT_V1（F154）與無 Native producer 的 aux reset consumer（F155）已在第二包移除；QUEST_PAGE 僅投影、不推進。角色重置指令與 command-result 保留。確認無 caller 並拆掉時同時刪那一列。`GET /api/quest-sequence`（F149）已在 P-RETIRE redo 移除，連同專用 helper 與登記列一併刪除；其他任務流程未因此退休。`GET /api/auction`（F151）仍由 `auction-shell.mjs` → `ServiceEntrySession` 的動態 `serviceSnapshotPath('AUCTION')` 在進場後呼叫，本包保留原路由、helper、安全測試及登記，不以只搜尋完整 URL 判定死碼。
 
 ## 目前登記
 

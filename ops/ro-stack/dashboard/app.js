@@ -5356,7 +5356,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       void reconcilePendingStatCommands();
     } catch {}
   });
-  for (const type of ['social','gameplay','voice','service','mail','diary','reset']) stream.addEventListener(type, event => {
+  for (const type of ['social','gameplay','voice','service','mail','diary']) stream.addEventListener(type, event => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
     try {
       const data = JSON.parse(event.data);
@@ -5378,7 +5378,6 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
         persistentLifeState.data = data.diary;
         renderPersistentLife();
       }
-      if (type === 'reset' && data.info) applyCharacterResetInfo(data.info, Number(data.characterId));
       window.dispatchEvent(new CustomEvent(`native:${type}`, {detail: data}));
     } catch (error) { console.error('Native auxiliary push apply failed', error); }
   });
@@ -11246,7 +11245,7 @@ function settleResetCommand(row) {
     characterResetPending = characterResetPendingCommandId = null;
   } else if (row.status === 'CONFIRMED') {
     characterResetPendingCommandId = null;
-    // Cooldown and stat/skill state arrive in Native reset/full/delta bodies.
+    // Stat/skill state arrives in Native full/delta bodies.
     // A terminal command alone cannot supply those values.
   }
   renderCharacterResetState();

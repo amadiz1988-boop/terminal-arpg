@@ -122,7 +122,9 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE], be
   const commands = new Map(), viewers = new Set(), timers = new Set();
   let seq = 0; // One authority/epoch across all connections, including same-page reconnects.
   const metrics = {posts: 0, entryPosts: [], pollIds: [], executions: {}, missingAssets: [], jobPosts: [], cardPosts: [],
-    commandEvents: [], createPosts: [], onboardingRequests: [], questRequests: []};
+    commandEvents: [], jobServiceGets: [], createPosts: [], onboardingRequests: [], questRequests: []};
+  const liveFields = () => ({map:state.map,rev:state.rev,owner:'SERVER_AGENT',own:'SERVER_AGENT',resident:true,
+    job:state.job.classId,lv:[state.job.baseLevel,state.job.jobLevel],skp:state.job.skillPoint??0});
   const publicCommand = c => {
     const {body: _body, done: _done, mode: _mode, at: _at, ...row} = c;
     return row;
@@ -130,7 +132,11 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE], be
   const publishCommand = c => {
     const data = {characterId: 9, command: publicCommand(c)};
     metrics.commandEvents.push(data);
-    for (const viewer of viewers) viewer.write(`event: command\ndata: ${JSON.stringify(data)}\n\n`);
+    const delta = {cid: 9, epoch: 'fixture', seq: ++seq, f: liveFields()};
+    for (const viewer of viewers) {
+      viewer.write(`event: command\ndata: ${JSON.stringify(data)}\n\n`);
+      viewer.write(`event: delta\ndata: ${JSON.stringify(delta)}\n\n`);
+    }
   };
   const admit = (body, mode = state.mode) => {
     if (!commands.has(body.commandId)) {
@@ -167,7 +173,9 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE], be
     baseLevel: state.job.baseLevel, jobLevel: state.job.jobLevel},
     inventory: state.inventory.map(r => ({...r, itemIdentity: withIdentity(r), inventoryGeneration: r.inventoryGeneration ?? state.gen}))});
   const jobSnap = () => {
-    const s = jobChangeSnapshot({charId: 9, accountId: 3, state: owner(), live: liveRow(), model: modelRow(), entry: state.jobEntry});
+    const r=state.jobEntry;
+    const s = jobChangeSnapshot({command:r?{action:'service_enter',charId:9,commandId:r.commandId,status:'CONFIRMED',resultingRevision:r.resultingRevision,receipt:r}:null,
+      intent:{action:'service_enter',charId:9,accountId:3,commandId:r?.commandId,expectedRevision:r?.resultingRevision-1,serviceKind:'JOB_CHANGE'},live:liveFields()});
     if (s.consistent) s.services = [{npcName: s.npcName, targetMap: s.targetMap}];
     return s;
   };
@@ -256,9 +264,9 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE], be
     if(realPage && p==='/skill-ui-assets.json')return json(res,{skills:{},emptySlot:{dataUrl:'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'},fixtureOnly:true});
     const selected = services.find(s => p === `/api/${s.serviceId}`);
     if (selected) return json(res, snapshot(selected === FIXTURE_SERVICE ? service() : selected));
-    if (realPage && p === '/api/job_change') return json(res, jobSnap());
-    if (realPage && p === '/api/job_change/readback') return json(res, {charId: 9, accountId: 3, fresh: true, consistent: true,
-      character: {revision: state.rev, classId: state.job.classId, baseLevel: state.job.baseLevel, jobLevel: state.job.jobLevel}});
+    if (realPage && (p === '/api/job_change' || p === '/api/job_change/readback')) {
+      metrics.jobServiceGets.push(p);return json(res,{error:'RETIRED_JOB_CHANGE_READ'},404);
+    }
     if (realPage && p === '/api/card_synthesis') return json(res, cardSnap());
     // G8L-108 new-account path: the synthetic server mirrors the Dashboard creation contract
     // (South Gate spawn, onboarding RETIRED, direct Auto Farm pending on the server side).
@@ -289,7 +297,7 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE], be
           sent = body;
           seq += 1;
           // state-delta.js accepts a full only with seq, epoch and cid, and applies data.state.
-          const frame = JSON.stringify({seq, epoch: 'fixture', cid: 9, state: stateBody(), f: {map: state.map}});
+          const frame = JSON.stringify({seq, epoch: 'fixture', cid: 9, state: stateBody(), f: liveFields()});
           res.write(`event: full\ndata: ${frame}\n\n`);
         }
       };
@@ -302,7 +310,7 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE], be
     if (realPage && p === '/api/ro/agents/9/controller') return json(res, {charId: 9, available: true, controller: 'SERVER_AGENT',
       ownershipState: 'SERVER_AGENT', agentEnabled: true, revision: state.rev,
       liveStatus: {fresh: true, resident: true, revision: state.rev, map: state.map, x: state.x, y: state.y}});
-    if (realPage && p === '/api/ro/agents/9/ownership') return json(res, {ownership: {charId: 9, owner: 'SERVER_AGENT',
+    if (realPage && p === '/api/ro/agents/9/ownership') return json(res, {ownership: {charId: 9, accountId: 3, owner: 'SERVER_AGENT',
       ownershipState: 'SERVER_AGENT', agentEnabled: true, agentMode: 'PERSISTENT_IDLE', revision: state.rev}});
     if (realPage && p === '/api/config') return json(res, {config: defaultCanonicalConfig(9), source: 'fixture'});
     if (realPage && p === '/api/rankings') return json(res, {ranking: {entries: [], generatedAt: 'fixture'}});

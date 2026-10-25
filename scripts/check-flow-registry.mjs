@@ -22,7 +22,7 @@ export const SERVER_ENTRY = 'ops/ro-stack/dashboard.mjs';
 export const CLIENT_ROOT = 'ops/ro-stack/dashboard';
 // Ceilings live here, not in the registry, so raising one shows up in review. Both may only go down: the CLI run also fails
 // when UNTRIAGED is below the ceiling (lower it), and the unit test pins the ceiling this guard shipped with.
-export const LIMITS = Object.freeze({ untriagedMax: 0, allowMax: 0, flowsWithoutEntriesMax: 44 });
+export const LIMITS = Object.freeze({ untriagedMax: 0, allowMax: 0, flowsWithoutEntriesMax: 41 });
 // What this guard does not see yet. Every run prints each as a WARN; one past `until` fails (KNOWN_GAP_EXPIRED). Each has an
 // owner. The unit test compares this list with origin/main's: an `until` may only move earlier, a gap may only leave by
 // moving to FIXED_GAPS with the test that proves it (docs/g211/flow-registry.md lists the same ids).
