@@ -14,18 +14,18 @@ const json = file => JSON.parse(readFileSync(file, 'utf8'));
 
 function safeLocalPath(value, productionRoot) {
   const path = resolve(value);
+  // Reject links before any guard follows them (assertDeployablePath uses realpath).
+  for (let parent = path; ; parent = dirname(parent)) {
+    const info = lstatSync(parent, { throwIfNoEntry: false });
+    if (info?.isSymbolicLink()) throw Error('asset_symlink_forbidden');
+    if (dirname(parent) === parent) break;
+  }
   assertDeployablePath(path);
   if (path.replaceAll('\\', '/').split('/').some(part => part.toLowerCase() === 'ghost-island-production'))
     throw Error('production_path_forbidden');
   if (productionRoot) {
     const rel = relative(resolve(productionRoot).toLowerCase(), path.toLowerCase());
     if (!rel || (!rel.startsWith('..') && !isAbsolute(rel))) throw Error('production_path_forbidden');
-  }
-  for (let parent = path; ; parent = dirname(parent)) {
-    let info;
-    try { info = lstatSync(parent); } catch (error) { if (error.code !== 'ENOENT') throw error; }
-    if (info?.isSymbolicLink()) throw Error('asset_symlink_forbidden');
-    if (dirname(parent) === parent) break;
   }
   return path;
 }
