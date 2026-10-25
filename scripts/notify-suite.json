@@ -251,7 +251,9 @@
     "scripts/test-service-entry-snapshot-race.mjs",
     "scripts/test-g211-f052-refusal.mjs",
     "scripts/test-g211-f052-browser.mjs",
-    "scripts/test-g211-f052-mutations.mjs"
+    "scripts/test-g211-f052-mutations.mjs",
+    "scripts/test-f018-presence.mjs",
+    "scripts/test-f018-presence-mutations.mjs"
   ],
   [
     "node",
