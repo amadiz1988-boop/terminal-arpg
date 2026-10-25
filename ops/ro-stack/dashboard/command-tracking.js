@@ -444,7 +444,6 @@
   // That try is the connection coming back, so the retry after it fails is the counted backoff, not another immediate try.
   function streamAdmission(kind, {expired, locked, capacity}, state, waiting, hold, exhaust) {
     if (expired) return false;
-    if (kind === 'waiting') { if (locked) waiting(); return true; }
     // Initial admission is not a refused attempt. A healthy heartbeat can end a disconnect deadline,
     // but neither proves a baseline nor resets refusal/drop/backoff history.
     if (kind === 'capacity') {

@@ -916,7 +916,7 @@
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/service-entry.mjs","key":"timeout::request.timer=setTimeout(()=>{","flow":"F105"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/service-entry.mjs","key":"trigger::window.addEventListener('pagehide',()=>{clearRestoreRequest();leave({remember:true});});","flow":"F105"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/service-entry.mjs","key":"trigger::window.addEventListener('pageshow',event=>{if(event.persisted){restoredCharacter=null; window.ServiceEntryContext.restore(Number(window.getServiceEntryIdentity?","flow":"F105"},
-  {"kind":"client-timer","file":"ops/ro-stack/dashboard/service-push.mjs","key":"alias::const lock = stateDelta.createConnectionLock({setTimer, clearTimer, now, isVisible: visible, onChange: onLock, onTimeout});","flow":"F012"},
+  {"kind":"client-timer","file":"ops/ro-stack/dashboard/service-push.mjs","key":"alias::const lock = stateDelta.createConnectionLock({setTimer, clearTimer, now, isVisible: visible, onChange: onLock, onTimeout, admissionPolicy: globalThis.CommandTra","flow":"F012"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/service-push.mjs","key":"alias::const retry = stateDelta.createResubscriber({reopen: () => open(), isVisible: visible, now, setTimer, clearTimer});","flow":"F011"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/service-push.mjs","key":"timeout::const seen = () => {clearTimer(silence); silence = setTimer(lost, 45_000);};","flow":"F005"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/service-push.mjs","key":"trigger::const listen = (type, consume) => current.addEventListener(type, event => {","flow":"F077"},

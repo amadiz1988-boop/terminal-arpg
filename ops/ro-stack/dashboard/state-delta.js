@@ -499,7 +499,7 @@
     const exhaust = () => {locked = true; expired = true; clearTimer(timer); timer = null; onChange({locked, attempts}); onTimeout(); return false;};
     const admit = kind => admissionPolicy(kind, {expired, locked, capacity}, admissionState, waiting, hold, exhaust);
     return {
-      admission: () => admit('admission'), waiting: () => admit('waiting'), capacity: () => admit('capacity'),
+      admission: () => admit('admission'), waiting() { if (expired) return false; if (locked) waiting(); return true; }, capacity: () => admit('capacity'),
       lost() {
         if (expired) return false;
         if (capacity) { capacity = false; if (locked && isVisible()) arm(); }
