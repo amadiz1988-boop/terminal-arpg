@@ -361,7 +361,7 @@ function lockedReaders() {
     lastState: { grindTarget: { mapId: 'zz' } }, Date, performance, setTimeout, Promise,
     authenticated: true, ObservationInterest: { NO_WEB: 'NO_WEB', QUEST_PAGE: 'QUEST_PAGE', COMBAT_PAGE: 'COMBAT_PAGE' },
     $: () => ({ classList: { contains: () => false }, textContent: '' }), restartPositionPolling() {}, clearInterval() {}, setInterval: () => 1, streamWatchdog: null,
-    policyForInterest: () => ({ statePollMs: 5000 }), openStateStream() {}, closeStateStream() {}, show() {},
+    policyForInterest: () => ({ statePollMs: 5000 }), openStateStream() {}, closeStateStream() {}, closeStateStreamTemporarily() {}, show() {},
     mergeDashboardState: (a, b) => b, applyCombatStreamState() {}, window: { dispatchEvent() {} }, Event: class {},
     document: { hidden: false, addEventListener: (type, fn) => handlers.push(fn) },
     reportWebActivityPresence() {}, reportWebPresence: async () => {}, beginLatencyInteraction: () => null, completeLatencyInteraction() {},

@@ -85,7 +85,7 @@ export function connectServicePush({characterId, accountId = null, onMail = () =
     if (!visible()) {close(true); retry.hidden(); retry.closed(); lock.lost(); lock.pause();}
     else if (!stopped && !session.isTaken()) {lock.resume(); retry.reset(); open();}
   };
-  const pagehide = event => {close(event.persisted === true); retry.hidden(); retry.closed(); lock.lost(); lock.pause();};
+  const pagehide = event => {close(event?.persisted === true); retry.hidden(); retry.closed(); lock.lost(); lock.pause();};
   const pageshow = event => {if (event.persisted && !stopped && visible() && !session.isTaken()) {lock.resume(); retry.reset(); open();}};
   const stop = () => {stopped = true; close(); retry.reset(); lock.restored();
     if (globalThis.stateWriter === writer) delete globalThis.stateWriter;

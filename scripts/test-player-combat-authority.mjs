@@ -258,7 +258,7 @@ test('explicit combat base request uses the shared stream only for a visible aut
  for(const [authenticated,hidden,taken,expected] of [[true,false,false,1],[false,false,false,0],[true,true,false,0],[true,false,true,0]]){
   let closes=0,opens=0;
   const context={authenticated,document:{hidden},stateStreamSession:{isTaken:()=>taken},
-   closeStateStream:()=>closes++,openStateStream:()=>opens++,api:()=>assert.fail('no combat GET')};
+   closeStateStreamTemporarily:()=>closes++,openStateStream:()=>opens++,api:()=>assert.fail('no combat GET')};
   vm.runInNewContext(extract('requestCombatBase')+';requestCombatBase()',context);
   assert.equal(closes,expected);assert.equal(opens,expected);
  }
