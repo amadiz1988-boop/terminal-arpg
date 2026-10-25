@@ -1,3 +1,13 @@
+## 2026-10-25 10:44:37 (UTC+8) G8L-211 P-RETIRE P2 R3 RESULT
+
+第3輪F1已完成並推送原PR #368（https://github.com/amadiz1988-boop/terminal-arpg/pull/368），Git remote與PR head均核對為5e3a3e251bb98def4883875a1ea60a5f3aa04a6b；PR body已更新且回讀一致。測試先提交6f258fd72，實作5e3a3e251。確認任務UI無玩家caller，退休job-action及Assassin alias真正handler與command rows/fanout/examples/五筆route registry；QUEST_PAGE只公開保存revision/phase，保留通用service及可見世界樹service_job_change。恢復保存revision可被service.act消費及stale拒絕，雙URL×雙gate×連續兩次嚴格404、0非SELECT/0 PA command。
+
+改前真FAIL：Knight顯示4≠保存3、action回202≠404；改後公開行為通過，9/9 registerHooks記憶體mutant有效kill，事件malformed-version指定AssertionError也有效kill。最後乾淨head的11組有限驗收全部符合預期退出，completed/expectedExits/cleanAtEnd全true；npmtest Vitest45檔1049/1049、Node2/2，官方skip gate0/0。不是所有case全綠：events2個既有skip、TT4個既有skip、G273兩個既有TODO真失敗（待機中!==補給中）均分列不算PASS；來源與base不變，不升baseline/放寬allowlist/新增skip。最低free7.796GiB、heap≤2048MB；task證據約20.5MiB。完整argv/耗時/來源diff/log及D31測試改動表見E:/codex-task-data/g211-retire-p2/REPORT.md、r3-summary.json、r3-validation-results.json、r3-counts.json。
+
+完整notify/localci交中控合併閘；正式runtime/UI及p50/p95/掉幀未驗、未部署。並行PR #369與生成manifest同檔，尚未進本次main快照ae671a23；中控決定合併順序，整合後用官方generator重產/verify並重跑受影響組，不手併JSON、不沿用整合前綠燈。不新開或關閉其他PR。Linear無連接器尚未同步，交中控貼START/RESULT原文；不讀token繞過。
+
+分支 fix/G8L-211-p-retire-p2；續PR #368；未部署、未合併、未動Native/runtime/DB。下一步：交中控審查與完整notify合併閘門。 Linear同步未執行：本session無Linear連接器，交中控同步此筆原文，禁止以本機token繞過。
+
 ## 2026-10-25 10:23:36 (UTC+8) G8L-211 P-RETIRE P2 R3 START
 
 第3輪F1續作現在記錄，不補造先前時間。model=ocx-claude-native--gpt-6.1-sol effort=high（run.cmd:6）。已讀RETRO-r3及REVIEW F1，確認任務UI無玩家caller，按授權退休job-action及Assassin alias；回歸測試已提交 6f258fd72fb3fa743f99a7e2200efd5823560af7（尚未推送），改前真FAIL為202≠404及Knight顯示revision4≠保存3。產品實作WIP，11組最終驗收尚未執行；不預報PASS。
