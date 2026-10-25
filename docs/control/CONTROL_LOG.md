@@ -1,3 +1,12 @@
+## 2026-10-26 04:41:17 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #379 @ 7fe4ab752f4b109df9c479ab97436b3f038aef22
+
+211 E：SSE／relay 收斂 ①a–e（server＋三組 consumer 閉包）
+
+CI GREEN, batch baseline e970cb49a130de3c79b4e016a8de4e21c7fa733f, heads 7fe4ab752f4b109df9c479ab97436b3f038aef22, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-90ce04b22c984360ac2c2c849a6672c1, 1333s
+
+Tests approval: 中控 10/26：D31 規則式授權（r3）——只遷移與 PLAN ①a–e 規則直接相反的既有期望（poll 採樣、body 勝出、POC 先 GET、degraded=1、combat 重開），附既有測試改動表＋反向變異；安全斷言與保留清單不動；g95 pin 同包更新；r5 追加：fix7-auction-bootstrap 開 SSE 計數改數 /api/state-stream fetch（frontier PLAN.md:28）、snapback-r14b S3 無 mirror degraded 1→0／C2 hubHealthy 健康等待期限 1→0（PLAN.md:27,44），獨立第二意見判 B 類，三個反向變異皆殺；其餘斷言不動
+SkipCi: False
+
 ## 2026-10-26 03:51:42 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #135 MERGED -> 2ebb6e41f347e5817134fe56709368c2b31aa26e
 
 head 52a62dc09cd37689b9470e6baa844be753a98bc2, --match-head-commit
