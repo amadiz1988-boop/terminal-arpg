@@ -1,3 +1,12 @@
+## 2026-10-26 00:43:23 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #372 @ 3c22247bb38d9dda3460ba4c27d4d3a076decd6e
+
+服務入口競態：READY 帶 snapshot、確認入口開窗失敗重試沿用原 commandId、重試預算
+
+CI GREEN, batch baseline beda1b5502a210590eceef95721e0cdb0ebca598, heads 3c22247bb38d9dda3460ba4c27d4d3a076decd6e, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-e75593d646864539b49bb19f73dc7745, 1525s
+
+Tests approval: 中控 10/25：test-service-entry-context.mjs 三條 POST 期待遷移（D31 授權，第二意見 g211-svc-race-2nd A 10/10），安全斷言全保留；test-service-entry-snapshot-race.mjs 為本 PR 新增；sol 窄複審 r6 PASS 0/0/0；dd623a7 只換 flow-registry 兩列 key（中控，非測試）；3c22247 起 test-service-entry-messages.mjs 只換 ERROR 分支切片錨點，斷言語意不變、變異仍殺（中控 D31）
+SkipCi: False
+
 ## 2026-10-25 23:59:58 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #376 MERGED -> beda1b5502a210590eceef95721e0cdb0ebca598
 
 head 6b5be68a302a66d70a5a4a20b74e3cfc325e13cb, --match-head-commit
