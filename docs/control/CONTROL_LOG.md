@@ -1,3 +1,12 @@
+## 2026-10-26 03:00:35 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #132 @ 163c8f06412ec96a339181102d21a68668937f15
+
+拆檔 M1a-values-2 純搬移：三族群值宣告下沉 L0 types（C1 808/1616 PASS）
+
+CI GREEN, batch baseline dbb5bfd3d500eda3b2237f108356217fb174209f, heads 163c8f06412ec96a339181102d21a68668937f15, logs E:\codex-task-data\g211-merge-gate\runs\logs\native-batch-5f0ac3081ef14200bd0d11df1626e3a6, 4398s
+
+Tests approval: 中控 10/26：測試改動僅來自已合併前置 PR131（新增 owner-TU 回歸）；本搬移既有測試零修改；獨立審查 independent-review-00e0f7f3 PASS
+SkipCi: False
+
 ## 2026-10-26 02:02:23 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #377 MERGED -> e970cb49a130de3c79b4e016a8de4e21c7fa733f
 
 head 6f28a3f231452edb615bf9155e4a8fc7f9214e0b, --match-head-commit
