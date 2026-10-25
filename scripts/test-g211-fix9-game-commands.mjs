@@ -36,7 +36,8 @@ function harness(){
  stateDeltaClient.handle('full',{v:1,t:'full',cid:7,epoch:'native.idle',seq:1,f:{phase:'IDLE'}});
  ${between('const afkStatusSupplyPhases','// G8L-211: supply is a fixed part')}
  let appCommandController=null, appCommandCharId=null, appCommandPageHidden=false;
- const statCommandQueue=[];const skillCommandProjections=new Map(),itemCommandObservers=new Map();let statAuthoritativeState=null,statCharacterId=null;
+ const statCommandQueue=[],statCommandQueueLimit=8;const skillCommandProjections=new Map(),itemCommandObservers=new Map();let statAuthoritativeState=null,statCharacterId=null;
+ ${fn('appCommandLaneFull')} ${fn('allocationReceipt')} ${fn('waitAllocationResult')}
  ${fn('resetAppCommandScope')} ${fn('appCommandScope')}
  ${fn('deliverAppCommand')} ${fn('rejectAppCommand')} async ${fn('waitAppCommandAcrossPages')}
  ${between("globalThis.addEventListener?.('pagehide', () => { appCommandPageHidden = true; });",'\nconst statHoldTiming')}

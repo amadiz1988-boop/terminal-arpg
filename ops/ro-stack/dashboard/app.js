@@ -1721,6 +1721,7 @@ function mergeProjectedDerived(previous, incoming, source = 'delta') {
     }
     if (pushedValueOmitted(previous, incoming, field, value)) continue;
     merged[field] = value;
+    if (typeof observeStatAllocationField === 'function') observeStatAllocationField(field, value);
     if (typeof observeSkillAllocationField === 'function') observeSkillAllocationField(field);
   }
   merged.domainRevisions = mergeDomainRevisions(
@@ -10692,9 +10693,39 @@ let statHoldDelay = null,
   statAuthoritativeState = null,
   statCharacterId = null;
 const statCommandQueue = [];
-const statCommandQueueLimit = 20, statCommandObserverLimit = 8;
+const statCommandQueueLimit = 8;
 const skillCommandProjections = new Map();
 const itemCommandObservers = new Map();
+function appCommandLaneFull() {
+  return statCommandQueue.length + skillCommandProjections.size + pendingItemCommands.size >= statCommandQueueLimit;
+}
+function allocationReceipt(row, kind, key) {
+  if (row?.status !== 'CONFIRMED' || row.action && row.action !== `allocate_${kind}_point`) return null;
+  const receipt = row.receipt, count = value => Number.isSafeInteger(value) && value >= 0;
+  if (!receipt || typeof receipt !== 'object' || Array.isArray(receipt) || !count(receipt.points)) return null;
+  if (kind === 'stat') return receipt.stat === key && count(receipt.value) && count(receipt.applied) && receipt.applied <= receipt.value ? receipt : null;
+  return receipt.skillId === key && count(receipt.level) && typeof receipt.up === 'boolean' ? receipt : null;
+}
+function waitAllocationResult(commandId, charId, kind, key, scope, deadlineMs, onDeadline) {
+  const bus = globalThis.StateDelta.commands;
+  return globalThis.StateDelta.followResult(commandId, { charId, deadlineMs, join: true,
+    until: row => Number(row?.charId) === charId && bus.isTerminal(row) &&
+      (row.status !== 'CONFIRMED' || allocationReceipt(row, kind, key)),
+    signal: scope.signal, isCurrent: scope.isCurrent, onDeadline });
+}
+function retireClosedStatIntent(intent) {
+  if (intent.closed && intent.statFieldFresh && intent.statPointsFresh)
+    settleStatIntent(intent, { accepted: false, reason: 'result_unknown_closed' });
+}
+function observeStatAllocationField(field, value) {
+  // Accepted fields only retire closed UI occupancy; they never confirm a command.
+  if (value == null || !Number.isFinite(Number(value)) || Number(value) < (field === 'statusPoint' ? 0 : 1)) return;
+  for (const intent of [...statCommandQueue]) {
+    if (field === intent.stat) intent.statFieldFresh = true;
+    if (field === 'statusPoint') intent.statPointsFresh = true;
+    retireClosedStatIntent(intent);
+  }
+}
 function observeSkillAllocationField(field) {
   if (['skills', 'skillPoint', 'basicSkillLevel'].includes(field))
     for (const projection of skillCommandProjections.values()) projection[field] = false;
@@ -10787,14 +10818,13 @@ function skillRefusalText(row) {
   return words.known(code, 'skill') ?? words.known(code.toLowerCase(), 'skill') ?? globalThis.StateDelta.serverReasonText(row) ?? '伺服器拒絕了這次技能配點';
 }
 function trackStatIntent(intent, deadlineMs = 15_000) {
-  if (intent.observing || intent.closed || intent.confirmed) return;
+  if (intent.observing || intent.closed) return;
   intent.observing = true;
-  const scope = appCommandScope(intent.characterId), bus = globalThis.StateDelta.commands;
-  void globalThis.StateDelta.followResult(intent.commandId, { ...scope, charId: intent.characterId, deadlineMs,
-    until: row => Number(row.charId) === intent.characterId && bus.isTerminal(row),
-    onUpdate: () => { if (scope.isCurrent()) reconcilePendingStatCommands(); },
-    onDeadline: () => { $('#statNotice').textContent = globalThis.StateDelta.COMMAND_OUTCOME_TEXT.CHECKING; },
-  }).finally(() => { intent.observing = false; });
+  const scope = appCommandScope(intent.characterId);
+  void waitAllocationResult(intent.commandId, intent.characterId, 'stat', intent.stat, scope, deadlineMs,
+    () => { if (scope.isCurrent()) $('#statNotice').textContent = globalThis.StateDelta.COMMAND_OUTCOME_TEXT.CHECKING; })
+    .then(row => { if (row && scope.isCurrent()) reconcilePendingStatCommands(); })
+    .finally(() => { intent.observing = false; });
 }
 globalThis.addEventListener?.('pagehide', () => { appCommandPageHidden = true; });
 globalThis.addEventListener?.('pageshow', event => {
@@ -10870,16 +10900,11 @@ function settleStatIntent(intent, outcome) {
   if (index < 0) return;
   statCommandQueue.splice(index, 1);
   markExperienceAuthoritative(intent.experience);
-  intent.resolve(outcome);
+  if (!intent.closed) intent.resolve(outcome);
   if (outcome.accepted) $('#statNotice').textContent = statCommandQueue.length
     ? `能力配點確認中（${statCommandQueue.length}）` : '伺服器已確認能力配點';
 }
 function rejectStatIntent(intent, reason) {
-  if (intent.reflected) {
-    const replacement = statCommandQueue.find(other => other !== intent &&
-      other.stat === intent.stat && !other.reflected);
-    if (replacement) replacement.reflected = true;
-  }
   settleStatIntent(intent, { accepted: false, reason });
 }
 function reconcilePendingStatCommands() {
@@ -10890,10 +10915,12 @@ function reconcilePendingStatCommands() {
       rejectStatIntent(intent, command.reasonCode ?? 'command_rejected');
       $('#statNotice').textContent = '伺服器已拒絕能力配點';
     } else if (command.status === 'CONFIRMED') {
-      intent.confirmed = true;
-      if (intent.reflected) settleStatIntent(intent, { accepted: true, commandId: intent.commandId });
-    } else if (globalThis.StateDelta.commands.outcome(command) === 'UNKNOWN_CLOSED') {
+      const receipt = allocationReceipt(command, 'stat', intent.stat);
+      if (!receipt) continue;
+      settleStatIntent(intent, { accepted: true, commandId: intent.commandId, applied: receipt.applied });
+    } else if (!intent.closed && globalThis.StateDelta.commands.outcome(command) === 'UNKNOWN_CLOSED') {
       intent.closed = true; intent.resolve({ accepted: false, reason: command.reasonCode });
+      retireClosedStatIntent(intent);
       $('#statNotice').textContent = globalThis.StateDelta.COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED;
     }
     renderStatQueueProjection();
@@ -10908,33 +10935,12 @@ function observeStatSnapshot(value, revision) {
   }, statAuthoritativeState ?? currentStatDomainState());
   if (statAuthoritativeState?.hasStatRevision &&
       (!next.hasStatRevision || next.statRevision < statAuthoritativeState.statRevision)) return;
-  if (statAuthoritativeState) {
-    for (const stat of ['str', 'agi', 'vit', 'int', 'dex', 'luk']) {
-      let reflected = Math.max(0, next[stat] - statAuthoritativeState[stat]);
-      for (const intent of statCommandQueue) {
-        if (!reflected) break;
-        if (intent.stat !== stat || intent.reflected) continue;
-        intent.reflected = true;
-        reflected--;
-      }
-    }
-  }
   if (statAuthoritativeState && next.hasStatRevision && next.statRevision > statAuthoritativeState.statRevision)
     for (const intent of [...statCommandQueue]) if (intent.closed) settleStatIntent(intent, { accepted: false, reason: 'result_unknown_closed' });
   statAuthoritativeState = next;
-  for (const intent of [...statCommandQueue])
-    if (intent.confirmed && intent.reflected)
-      settleStatIntent(intent, { accepted: true, commandId: intent.commandId });
 }
 function projectStatState() {
-  const projected = { ...statAuthoritativeState };
-  for (const intent of statCommandQueue) {
-    if (intent.reflected) continue;
-    const cost = statCost(projected[intent.stat]);
-    projected[intent.stat] += 1;
-    projected.remainingStatPoints -= cost;
-  }
-  return projected;
+  return { ...statAuthoritativeState };
 }
 function statDisplayDerived(character, derived) {
   const charId = Number(character?.charId ?? character?.characterId);
@@ -10977,6 +10983,8 @@ async function processStatCommandQueue(intent) {
     const result = await sendStatIntent(intent, intent.experience ?? null);
     if (!scope.isCurrent()) return;
     markExperienceResponse(intent.experience);
+    if (allocationReceipt(result?.command ?? result, 'stat', intent.stat))
+      deliverAppCommand(result, intent.commandId, intent.characterId);
     if (!statCommandQueue.includes(intent) || globalThis.StateDelta.commands.isTerminal(globalThis.StateDelta.commands.latest(intent.commandId))) return;
     if ((result?.commandId && result.commandId !== intent.commandId) ||
         (result?.command?.commandId && result.command.commandId !== intent.commandId))
@@ -10989,29 +10997,18 @@ async function processStatCommandQueue(intent) {
       error.payload = result;
       throw error;
     }
-    // K2: the accept (HTTP 202 `{accepted:true}`) is not a confirmation: only a CONFIRMED row or the applied values are.
-    intent.confirmed = intent.confirmed || result?.command?.status === 'CONFIRMED' || Boolean(result?.character);
+    // Acceptance and receipts settle commands; only Native field deltas supply displayed values.
     intent.awaitingLive = result?.accepted === true;
-    if (result?.statState || result?.character ||
-        (result?.statRevision != null && result?.newValue != null && result?.remainingStatPoints != null)) {
-      const state = normalizeStatDomainState(result.statState ?? result.character, {
-        ...statAuthoritativeState,
-        [intent.stat]: result.newValue ?? statAuthoritativeState[intent.stat],
-        remainingStatPoints: result.remainingStatPoints ?? result.character?.statusPoint ?? statAuthoritativeState.remainingStatPoints,
-        statRevision: result.statRevision ?? statAuthoritativeState.statRevision,
-      });
-      observeStatSnapshot({ ...state, statusPoint: state.remainingStatPoints },
-        result.statRevision ?? state.statRevision);
-    }
-    if (intent.confirmed) globalThis.StateDelta.commands.deliver({ command: { commandId: intent.commandId, charId: intent.characterId, status: 'CONFIRMED' } });
-    if (intent.confirmed && intent.reflected)
-      settleStatIntent(intent, { accepted: true, commandId: intent.commandId });
+    deliverAppCommand(result, intent.commandId, intent.characterId);
     $('#statNotice').textContent = statCommandQueue.length
       ? `能力配點確認中（${statCommandQueue.length}）` : '伺服器已確認能力配點';
   } catch (error) {
     const bus = globalThis.StateDelta.commands;
-    if (!scope.isCurrent() || !statCommandQueue.includes(intent) || bus.isTerminal(bus.latest(intent.commandId))) return;
+    if (!scope.isCurrent()) return;
     const terminal = error.payload?.command ?? error.data?.command;
+    if (allocationReceipt(terminal, 'stat', intent.stat))
+      deliverAppCommand(terminal, intent.commandId, intent.characterId);
+    if (!statCommandQueue.includes(intent) || bus.isTerminal(bus.latest(intent.commandId))) return;
     if (terminal && bus.isTerminal(terminal)) { if (terminal.commandId === intent.commandId && Number(terminal.charId) === intent.characterId) bus.deliver({ command: terminal }); return; }
     if (globalThis.CommandTracking.commandAdmissionRefused(error)) {
       const payload = error.payload ?? error.data,
@@ -11032,7 +11029,8 @@ function addStatusPoint(stat) {
   const charId = Number(lastState?.character?.charId ?? lastState?.character?.characterId);
   if (!lastState?.character || !Number.isSafeInteger(charId))
     return Promise.resolve({ accepted: false, reason: 'character_required' });
-  if (statCommandQueue.length >= statCommandQueueLimit || statCommandQueue.filter(intent => !intent.closed && !intent.confirmed).length >= statCommandObserverLimit) {
+  appCommandScope(charId);
+  if (appCommandLaneFull()) {
     $('#statNotice').textContent = '配點佇列已滿，請等待伺服器確認';
     return Promise.resolve({ accepted: false, reason: 'queue_full' });
   }
@@ -11054,7 +11052,6 @@ function addStatusPoint(stat) {
       stat,
       characterId: statCharacterId,
       resolve: resolveIntent,
-      cost: 0,
       experience: statExperience,
     };
   statCommandQueue.push(intent);
@@ -11311,7 +11308,7 @@ $('#skillList').onclick = async (event) => {
   const button = event.target.closest('[data-skill-id]');
   if (!button || button.disabled) return;
   const skillId = Number(button.dataset.skillId);
-  if (skillCommandProjections.size >= 20 || [...skillCommandProjections.values()].some(p => p.skillId === skillId)) { $('#skillNotice').textContent = '配點確認中，請稍候'; return; }
+  if (appCommandLaneFull() || [...skillCommandProjections.values()].some(p => p.skillId === skillId)) { $('#skillNotice').textContent = '配點確認中，請稍候'; return; }
   const skillCharId = Number(lastState?.character?.charId),
     scope = appCommandScope(skillCharId), meta = characterCommandMeta('inventory'),
     commandId = meta.commandId ?? crypto.randomUUID(), bus = globalThis.StateDelta.commands,
@@ -11698,7 +11695,8 @@ document.addEventListener('dblclick', async (event) => {
   }
   const trackedIdentity = action === 'card' ? cardIdentity : identity;
   const pendingKey = inventoryIdentityKey(trackedIdentity);
-  if (pendingItemCommands.has(pendingKey) || itemCommandObservers.size >= 20) {
+  appCommandScope(Number(lastState?.character?.charId));
+  if (pendingItemCommands.has(pendingKey) || appCommandLaneFull()) {
     setItemActionNotice('此道具操作仍在伺服器確認中');
     item.classList.remove('pending');
     return;
