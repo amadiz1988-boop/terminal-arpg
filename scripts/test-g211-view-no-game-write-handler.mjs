@@ -13,6 +13,7 @@ import {playerGameplayLiveStatus} from '../ops/ro-stack/player-gameplay-log.mjs'
 import {PaNotifyRelay} from '../ops/ro-stack/pa-notify-relay.mjs';
 import {FakeTransport, full} from './g211-notify-fixtures.mjs';
 import {rig as questRig, slice, source} from './g211-quest-view-fixtures.mjs';
+import {createCommandGate} from '../ops/ro-stack/command-gate.mjs';
 
 const stub = value => async () => value;
 
@@ -167,6 +168,38 @@ test('q1 handler: repeated QUEST_PAGE reads have no additional side effects', {t
     assert.equal(h.db.writes().length, writes);
     assert.equal(h.dispatched.length, dispatches, 'nothing more is dispatched');
   } finally {h.close();}
+});
+
+test('r3 quest: retired action URLs return 404 twice without writes or dispatch in either gate mode', async () => {
+  const namespace = slice("    if (\n      url.pathname === '/api/quest-runtime/career-target'", "    if (url.pathname === '/api/state') {");
+  const fallback = slice("    return json(response, 404, { error: 'not_found' });\n      };", '\n      await route();').replace(/\n      \};$/, '');
+  for (const mode of ['log', 'enforce']) {
+    const h = rig({steps: {11: 2}, testAccounts: [1]});
+    const gate = createCommandGate({mode});
+    try {
+      await h.seed(11, 1);
+      await h.connect(account);
+      const shown = (await h.state(account, '/api/state?view=full&interest=QUEST_PAGE')).body.questRuntime;
+      vm.runInContext(slice('class HttpError extends Error {', '\nconst serviceEntryAdmission'), h.context);
+      vm.runInContext(slice('async function isSecondJobClosedTestAuthorized(', '// Second-job routes fail closed'), h.context);
+      for (const path of ['/api/quest-runtime/job-action', '/api/assassin-quest/action']) {
+        for (let attempt = 0; attempt < 2; attempt++) {
+          h.context.account = account;
+          h.context.url = new URL(path, 'http://fixture');
+          const request = {method: 'POST', url: path, headers: {host: 'fixture'}};
+          h.context.request = request;
+          h.context.requestBody = async () => ({adapterId: 'ASSASSIN', action: 'anything', expectedRevision: shown.revision});
+          const result = await gate.request(request, {}, h.context.requestBody, h.context.json,
+            () => vm.runInContext(`(async () => {${namespace}\n${fallback}})()`, h.context));
+          assert.equal(result.status, 404, `${mode} ${path}: retired action is not a revision conflict`);
+          assert.equal(result.body.error, mode === 'enforce' ? 'route_not_registered' : 'not_found');
+          assert.deepEqual(h.db.writes(), [], 'no non-SELECT');
+          assert.deepEqual(h.dispatched, [], 'no PA command');
+          assert.equal((await h.runtime.store.load(11, 1)).revision, shown.revision);
+        }
+      }
+    } finally {h.close();}
+  }
 });
 
 test('q1 handler: an unauthorized account opening the quest page writes nothing', async () => {

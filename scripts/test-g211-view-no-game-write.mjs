@@ -3,6 +3,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {rig} from './g211-quest-view-fixtures.mjs';
+import {JobQuestService} from '../ops/ro-stack/quest-runtime/job-quest-service.mjs';
+import {KNIGHT_JOB_ADAPTER} from '../ops/ro-stack/quest-runtime/knight-adapter.mjs';
 
 // Timestamps and the saved revision differ by construction; everything shown must match.
 const withoutVolatile = value => JSON.parse(JSON.stringify(value,
@@ -72,12 +74,53 @@ test('q1: project equals reconcile when nothing is dispatched', async () => {
   }
 });
 
-test('q1: the quest page shows the projection and subsequent reads keep its revision', {timeout: 10000}, async () => {
+test('q1: the quest page shows the saved state and subsequent reads keep its revision', {timeout: 10000}, async () => {
   const h = rig({steps: {11: 1}, testAccounts: [1]});
   const account = {accountId: 1, characterId: 11};
+  await h.seedUnleased(11, 1);
   const shown = await h.openQuestPage(account);
   assert.equal(shown.questId, 9001);
+  assert.equal(shown.revision, (await h.runtime.store.load(11, 1)).revision, 'the response shows the saved revision');
   assert.equal((await h.view(account)).questRuntime.revision, shown.revision, 'the next read is the same state');
+});
+
+test('q1: job service consumes the quest page revision and still rejects a stale revision', async () => {
+  const h = rig({steps: {11: 2}, testAccounts: [1]});
+  const account = {accountId: 1, characterId: 11}, identity = {charId: 11, accountId: 1};
+  await h.seed(11, 1);
+  const shown = await h.openQuestPage(account);
+  assert.equal(shown.revision, (await h.runtime.store.load(11, 1)).revision, 'the response shows the saved revision');
+  const result = await h.service.act(identity, {action: 'anything', expectedRevision: shown.revision});
+  assert.ok(result.questRuntime.revision > shown.revision);
+  await assert.rejects(h.service.act(identity, {action: 'anything', expectedRevision: shown.revision}), {message: 'STALE_REVISION'});
+});
+
+test('r3 quest: Knight arrival never exposes an unsaved phase or revision', async () => {
+  const h = rig({testAccounts: [1]});
+  const account = {accountId: 1, characterId: 11}, identity = {charId: 11, accountId: 1};
+  const authority = {currentJob: 1, baseLevel: 99, jobLevel: 50, map: 'prontera', x: 150, y: 150,
+    variables: {}, quests: [], observedAt: '2026-10-17T00:00:00.000Z'};
+  h.runtime.authorityReader = async () => structuredClone(authority);
+  const service = new JobQuestService({runtimeService: h.runtime, bridge: h.service.bridge, adapter: KNIGHT_JOB_ADAPTER});
+  h.context.registeredJobQuestService = () => service;
+  h.context.readQuestAuthority = async () => structuredClone(authority);
+  h.context.jobQuestAdapters = {careerProjection: () => ({careerDetail: {adapterId: 'KNIGHT'}})};
+  const selected = await service.setCareerTarget(identity, {careerTarget: 'KNIGHT', expectedRevision: 0});
+  await service.act(identity, {action: 'NAVIGATE_GUILD', expectedRevision: selected.revision});
+  const saved = await h.runtime.store.load(11, 1);
+  assert.equal(saved.revision, 3);
+  assert.equal(saved.knight.phase, 'NAVIGATING');
+  authority.map = 'prt_in';
+  h.db.statements.length = 0;
+  const dispatched = [...h.dispatched];
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const shown = await h.openQuestPage(account);
+    assert.equal(shown.revision, saved.revision, 'the response shows the saved revision');
+    assert.equal(shown.adapterState.phase, 'NAVIGATING', 'arrival is not reconciled by viewing');
+    assert.deepEqual(h.db.writes(), [], 'viewing never writes');
+    assert.deepEqual(h.dispatched, dispatched, 'viewing never queues PA commands');
+    assert.equal((await h.runtime.store.load(11, 1)).revision, saved.revision);
+  }
 });
 
 test('q1: connecting never dispatches a pending quest route', {timeout: 10000}, async () => {
