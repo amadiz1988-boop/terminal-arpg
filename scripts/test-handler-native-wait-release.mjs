@@ -3,7 +3,6 @@
 // --max-old-space-size=2048 after the tests-only pre-FAIL checkpoint.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -13,7 +12,7 @@ import {
   WEB_RUNTIME_IMPORT_PATHS, WEB_RUNTIME_SOURCE_CLASSES, cachedReader,
   isWebToolingPath, webRuntimeReleaseClass, webRuntimeReleasePaths, webRuntimeSourceClass,
 } from '../ops/ro-stack/web-runtime-source-policy.mjs';
-import { generateHandlerNativeWaitManifest } from './generate-handler-native-wait-manifest.mjs';
+import { generateHandlerNativeWaitManifest, verifyHandlerNativeWaitManifest } from './generate-handler-native-wait-manifest.mjs';
 
 const ROOT = new URL('../', import.meta.url);
 const ROOT_PATH = fileURLToPath(ROOT);
@@ -22,7 +21,6 @@ const MANIFEST = 'ops/ro-stack/persistent-agent/handler-native-wait-manifest.jso
 const DASHBOARD = 'ops/ro-stack/dashboard.mjs';
 const ASSET_CLASS = 'DASHBOARD_WEB_RUNTIME_ASSET';
 const read = path => readFileSync(new URL(path, ROOT), 'utf8');
-const canonicalHash = text => createHash('sha256').update(text.replaceAll('\r\n', '\n')).digest('hex');
 const pinned = () => JSON.parse(read(MANIFEST));
 let generated;
 function currentGenerated() {
@@ -90,13 +88,20 @@ test('actual checkout release closure includes every runtime pin and exactly the
 
 test('committed runtime pin contains only nonempty, current, shippable source images', () => {
   const data = pinned();
-  assert.equal(data.version, 1);
+  assert.equal(data.version, 2);
   assert.ok(data.files.length > 0);
   assert.equal(new Set(data.files.map(file => file.path)).size, data.files.length);
   for (const file of data.files) {
     assert.ok(file.entries.length > 0, 'zero-entry files cannot invalidate all legacy permits: ' + file.path);
     assert.ok(webRuntimeReleaseClass(file.path), 'pin must be shippable, not developer tooling: ' + file.path);
-    assert.equal(file.sha256, canonicalHash(read(file.path)), 'pin must match its current actual source: ' + file.path);
+    assert.deepEqual(Object.keys(file).sort(), ['entries', 'path'], 'no volatile source hash is committed');
+    for (const entry of file.entries) {
+      assert.deepEqual(Object.keys(entry).sort(), ['at', 'site', 'source', 'targetKind']);
+      const source = read(file.path).replaceAll('\r\n', '\n');
+      const offset = source.indexOf(entry.source);
+      assert.ok(offset >= 0, 'complete reviewed issuer exists in current source: ' + entry.site);
+      assert.equal(source.indexOf(entry.source, offset + 1), -1, 'issuer is unique: ' + entry.site);
+    }
   }
   assert.deepEqual(data, currentGenerated(), 'the checked-in asset must be reproducible from the offline generator');
 });
@@ -118,7 +123,7 @@ test('generator pins only entry owners while still recognizing every legacy regi
   }
 });
 
-test('zero-entry tooling and seed edits cannot churn global runtime authority; an owner edit does', () => {
+test('zero-entry tooling and unrelated owner edits cannot churn runtime edge authority', () => {
   const data = currentGenerated();
   const zeroEntryPaths = [CONTEXT, 'ops/ro-stack/krm-source-browser-runner.mjs',
     'ops/ro-stack/pa-notify-relay.mjs', 'ops/ro-stack/persistent-agent/command-wakeup.mjs'];
@@ -130,8 +135,7 @@ test('zero-entry tooling and seed edits cannot churn global runtime authority; a
   const owner = generateHandlerNativeWaitManifest({ files: [{ path: DASHBOARD,
     text: read(DASHBOARD) + '\n// offline entry-owner mutation\n' }] });
   assert.equal(owner.ok, true, owner.errors.join('\n'));
-  assert.notEqual(owner.manifest.files.find(file => file.path === DASHBOARD).sha256,
-    data.files.find(file => file.path === DASHBOARD).sha256, 'entry-owner source drift still changes its hash');
+  assert.deepEqual(owner.manifest, data, 'unrelated owner bytes are not legacy edge authority');
 });
 
 test('unrelated owner edits and shifted coordinates leave the committed edge contract byte-identical', () => {
@@ -142,11 +146,51 @@ test('unrelated owner edits and shifted coordinates leave the committed edge con
   assert.deepEqual(shifted.manifest, before, 'source positions and whole-owner hashes must not churn the committed contract');
 });
 
+for (const mutation of ['added edge', 'deleted edge', 'changed targetKind', 'changed callback', 'duplicate edge']) {
+  test('real dashboard contract mutation is rejected: ' + mutation, { timeout: 30000 }, t => {
+    const entry = currentGenerated().files.find(file => file.path === DASHBOARD).entries[0];
+    const original = read(DASHBOARD).replaceAll('\r\n', '\n');
+    const literal = (text, from, to) => text.replaceAll(JSON.stringify(from), JSON.stringify(to))
+      .replaceAll("'" + from + "'", "'" + to + "'");
+    const text = mutation === 'added edge' ? original + '\n' + literal(entry.source, entry.site, 'unregistered-new-edge') + ';\n'
+      : mutation === 'deleted edge' ? original.replace(entry.source, 'undefined')
+      : mutation === 'changed targetKind' ? original.replace(entry.source, literal(entry.source, entry.targetKind, 'unregistered-kind'))
+      : mutation === 'changed callback' ? original.replace(entry.source, entry.source.replace('() =>', '() => /* changed callback */'))
+      : original + '\n' + entry.source + ';\n';
+    assert.notEqual(text, original, 'mutation must actually change its source image');
+    const result = verifyHandlerNativeWaitManifest({ files: [{ path: DASHBOARD, text }] });
+    assert.equal(result.ok, false, mutation + ' must remain red');
+    const expected = mutation === 'added edge' ? 'unknown permit registration'
+      : mutation === 'deleted edge' ? 'missing permit registration'
+      : mutation === 'changed targetKind' ? 'changed legacy edge'
+      : mutation === 'changed callback' ? 'manifest source drift' : 'duplicate permit registration';
+    assert.ok(result.errors.some(error => error.includes(expected)), result.errors.join('\n'));
+    t.diagnostic(mutation + ': RED ' + result.errors.join(' | '));
+  });
+}
+
+test('internal bridges cannot drift outside their declared owner', { timeout: 30000 }, () => {
+  const sites = [
+    'ops/ro-stack/dashboard.mjs::commandResultPush::call:persistentAgentResultWake.listen',
+    'runtime-internal:awaitLiveRevision->PaNotifyRelay.onEvent',
+    'runtime-internal:waitForCommandResult->commandResultWake.wait',
+  ];
+  for (const site of sites) {
+    const file = currentGenerated().files.find(row => row.entries.some(entry => entry.site === site));
+    const entry = file.entries.find(row => row.site === site);
+    const text = read(file.path).replaceAll('\r\n', '\n').replace(entry.source, 'undefined') + '\n' + entry.source + ';\n';
+    const result = verifyHandlerNativeWaitManifest({ files: [{ path: file.path, text }] });
+    assert.equal(result.ok, false, site);
+    assert.ok(result.errors.some(error => error.includes('unknown permit registration ' + site)), result.errors.join('\n'));
+  }
+});
+
 // Tiny synthetic source authority, not a copy of the Dashboard/runtime tree.
 // Its manifest is genuinely valid and the unmodified real guard must allow it
 // before any stack mutation is introduced; otherwise a broken manifest could
 // hide permitCallsite() entirely and make the malformed-stack test meaningless.
-async function guardFixture(t) {
+async function guardFixture(t, { prefix = '', suffix = '', changeSource = text => text,
+  changeManifest = data => data, allowed = true } = {}) {
   const base = process.env.G211_TEST_TMP_ROOT || join(tmpdir(), 'g211-handler-native-wait-release');
   mkdirSync(base, { recursive: true });
   const root = mkdtempSync(join(base, 'fixture-'));
@@ -164,20 +208,70 @@ async function guardFixture(t) {
     '}', '',
   ].join('\n');
   put(CONTEXT, read(CONTEXT));
-  put(MANIFEST, JSON.stringify({ version: 1, files: [{ path: DASHBOARD, sha256: canonicalHash(issuer), entries: [{
-    site: 'fixture-site', at: 'fixture-at', targetKind: 'fixture-native-wait', line: 3, column: 10,
-  }] }] }));
-  const issuerFile = put(DASHBOARD, issuer);
+  const source = issuer.split('\n')[2].trim().replace(/^return /, '').replace(/;$/, '');
+  put(MANIFEST, JSON.stringify(changeManifest({ version: 2, files: [{ path: DASHBOARD, entries: [{
+    site: 'fixture-site', at: 'fixture-at', targetKind: 'fixture-native-wait', source,
+  }] }] })));
+  const issuerFile = put(DASHBOARD, prefix + changeSource(issuer) + suffix);
   const runtime = await import(pathToFileURL(join(root, CONTEXT)).href);
-  const { issue } = await import(pathToFileURL(issuerFile).href);
+  const issuerModule = await import(pathToFileURL(issuerFile).href);
+  const { issue } = issuerModule;
   const events = [];
   const run = (callback, mode = 'production') => runtime.runWithHandlerNativeWaitContext({
     mode, onViolation: event => events.push(event),
   }, callback);
-  assert.equal(run(() => issue(() => 'valid-pin'), 'test'), 'valid-pin', 'real guard must grant the valid exact source permit');
-  assert.deepEqual(events, [], 'positive control is allowed, not merely reported then ignored');
-  return { run, issue, events };
+  if (allowed) {
+    assert.equal(run(() => issue(() => 'valid-pin'), 'test'), 'valid-pin', 'real guard must grant the valid exact source permit');
+    assert.deepEqual(events, [], 'positive control is allowed, not merely reported then ignored');
+  } else {
+    let calls = 0;
+    assert.throws(() => run(() => issue(() => { calls++; }), 'test'), error =>
+      error.code === 'HANDLER_NATIVE_WAIT_FORBIDDEN' && error.reason === 'UNREGISTERED_LEGACY_EDGE');
+    assert.equal(calls, 0, 'invalid exact source must not mint a ticket');
+    assert.equal(events.length, 1);
+  }
+  return { run, issue, events, issuerModule };
 }
+for (const [label, options] of [
+  ['line shift', { prefix: '// unrelated edit\n\n' }],
+  ['bare CR line shift', { prefix: '// unrelated edit\r' }],
+  ['Unicode line separator', { prefix: '// unrelated edit' + String.fromCodePoint(0x2028) }],
+  ['Unicode paragraph separator', { prefix: '// unrelated edit' + String.fromCodePoint(0x2029) }],
+  ['column shift', { changeSource: text => text.replace('  return withLegacy', '        return withLegacy') }],
+  ['suffix edit', { suffix: '\n// another branch edit\n' }],
+  ['CRLF owner', { changeSource: text => text.replaceAll('\n', '\r\n') }],
+]) {
+  test('real runtime re-resolves stable source authority after ' + label, { timeout: 30000 }, async t => {
+    await guardFixture(t, options);
+  });
+}
+for (const [label, options] of [
+  ['changed callback arguments', { changeSource: text => text.replace('return callback();', "return callback('changed');") }],
+  ['changed target kind', { changeSource: text => text.replace("'fixture-native-wait', () =>", "'different-kind', () =>") }],
+  ['changed site', { changeSource: text => text.replace("'fixture-site'", "'different-site'") }],
+  ['changed at', { changeSource: text => text.replace("'fixture-at'", "'different-at'") }],
+  ['copied issuer in a comment', { changeSource: text => text + '\n// ' + text.split('\n')[2].trim().replace(/^return /, '').replace(/;$/, '') + '\n' }],
+  ['old anchor exists only in a comment', { changeSource: text => text.replace('return withLegacyHandlerNativeWaitPermit(', 'return withLegacyHandlerNativeWaitPermit (')
+    + '\n// ' + text.split('\n')[2].trim().replace(/^return /, '').replace(/;$/, '') + '\n' }],
+  ['missing manifest edge', { changeManifest: data => { data.files[0].entries = []; return data; } }],
+  ['duplicate manifest edge', { changeManifest: data => { data.files[0].entries.push(data.files[0].entries[0]); return data; } }],
+  ['duplicate manifest owner', { changeManifest: data => { data.files.push(data.files[0]); return data; } }],
+  ['obsolete positional schema', { changeManifest: data => ({ ...data, version: 1 }) }],
+]) {
+  test('real runtime fails closed for ' + label, { timeout: 30000 }, async t => {
+    await guardFixture(t, { ...options, allowed: false });
+  });
+}
+
+test('a reformatted copied issuer cannot borrow the genuine issuer permit', { timeout: 30000 }, async t => {
+  const { run, events, issuerModule } = await guardFixture(t, { changeSource: text => text + '\n'
+    + text.slice(text.indexOf('export function issue')).replace('function issue', 'function impostor')
+      .replace('return withLegacyHandlerNativeWaitPermit(', 'return withLegacyHandlerNativeWaitPermit (') });
+  assert.throws(() => run(() => issuerModule.impostor(() => assert.fail('copied issuer cannot execute')), 'test'), error =>
+    error.code === 'HANDLER_NATIVE_WAIT_FORBIDDEN' && error.reason === 'UNREGISTERED_LEGACY_EDGE');
+  assert.equal(events.length, 1, 'genuine issuer passed but copied issuer is denied');
+});
+
 function restoreProperty(object, key, descriptor) {
   if (descriptor) Object.defineProperty(object, key, descriptor);
   else delete object[key];

@@ -2,7 +2,6 @@
 // Only synchronous, pinned legacy edges can mint one-use entry permits. No stack
 // inspection authorizes an async continuation: the immutable ALS scope does that.
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -12,7 +11,7 @@ const root = new URL('../../../', import.meta.url);
 const manifestUrl = new URL('./handler-native-wait-manifest.json', import.meta.url);
 const normalizePath = value => value.replaceAll('\\', '/').toLowerCase();
 const rootPath = normalizePath(fileURLToPath(root));
-const canonicalHash = text => createHash('sha256').update(text.replaceAll('\r\n', '\n')).digest('hex');
+const canonicalSource = text => text.replaceAll('\r\n', '\n');
 let verifiedManifest;
 
 // A bounded, process-local source check, once on first legacy use; never SQL,
@@ -23,16 +22,31 @@ function manifest() {
   let valid = true;
   try {
     const data = JSON.parse(readFileSync(manifestUrl, 'utf8'));
-    valid = data.version === 1 && Array.isArray(data.files) && data.files.length <= 32;
+    valid = data.version === 2 && Array.isArray(data.files) && data.files.length <= 32;
+    const paths = new Set(), identities = new Set();
     if (valid) for (const file of data.files) {
       if (!/^[a-zA-Z0-9_./-]+\.mjs$/.test(file.path) || file.path.includes('..') ||
-          !Array.isArray(file.entries) || file.entries.length > 256 ||
-          canonicalHash(readFileSync(new URL(file.path, root), 'utf8')) !== file.sha256) { valid = false; break; }
+          paths.has(normalizePath(file.path)) || !Array.isArray(file.entries) ||
+          !file.entries.length || file.entries.length > 256) { valid = false; break; }
+      paths.add(normalizePath(file.path));
+      const source = canonicalSource(readFileSync(new URL(file.path, root), 'utf8'));
       for (const row of file.entries) {
-        const key = `${normalizePath(file.path)}:${row.line}:${row.column}`;
-        if (entries.has(key) || typeof row.site !== 'string' || typeof row.at !== 'string' ||
-            typeof row.targetKind !== 'string' || !Number.isSafeInteger(row.line) || row.line < 1 ||
-            !Number.isSafeInteger(row.column) || row.column < 1) { valid = false; break; }
+        const identity = JSON.stringify([row.site, row.at]);
+        if (identities.has(identity) || typeof row.site !== 'string' || typeof row.at !== 'string' ||
+            typeof row.targetKind !== 'string' || typeof row.source !== 'string' ||
+            !row.source.length || row.source.includes('\r')) { valid = false; break; }
+        identities.add(identity);
+        // Complete AST call text is the reviewed authority. A missing/changed
+        // issuer or a second copy (even in a comment/string) fails closed. Never
+        // fall back to trusting the caller-supplied site or a function-wide grant.
+        const offset = source.indexOf(row.source);
+        if (offset < 0 || source.indexOf(row.source, offset + 1) !== -1) { valid = false; break; }
+        const prefix = source.slice(0, offset);
+        const breaks = [...prefix.matchAll(/\r\n|[\n\r\u{2028}\u{2029}]/gu)];
+        const last = breaks.at(-1);
+        const line = breaks.length + 1, column = offset - (last ? last.index + last[0].length : 0) + 1;
+        const key = `${normalizePath(file.path)}:${line}:${column}`;
+        if (entries.has(key)) { valid = false; break; }
         entries.set(key, Object.freeze({ site: row.site, at: row.at, targetKind: row.targetKind }));
       }
       if (!valid) break;
