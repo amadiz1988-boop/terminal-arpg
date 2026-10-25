@@ -92,4 +92,3 @@ export function compilePlan(selected, registry) {
   notifyActions(selected, registry);
   return selected.map(compileStage);
 }
-
