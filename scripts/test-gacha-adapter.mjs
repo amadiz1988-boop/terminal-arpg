@@ -106,7 +106,7 @@ test('actual GET route uses injected Native adapter, shares no-store and require
 test('actual Dashboard live reader preserves Native row identity for GET and queue admission', async () => {
   const d=input(),liveRow={accountId:account.accountId,charId:account.characterId,resident:true,ageMs:0,map:'g8l_hub',revision:7};
   const source=fs.readFileSync(new URL('../ops/ro-stack/dashboard.mjs',import.meta.url),'utf8');
-  const code=source.slice(source.indexOf('const jobChangeReaders ='),source.indexOf('async function readJobChangeSnapshot'));
+  const code=source.slice(source.indexOf('const jobChangeReaders ='),source.indexOf('const gachaLive ='));
   const readers=runInNewContext(`(() => {${code};return jobChangeReaders;})()`,{
     sql:async () => [7,9,0,now,Buffer.from(JSON.stringify(d.row.snapshot)).toString('hex')].join('\t'),
     readAgentStateRow:async () => d.state,readPersistentAgentLiveStatusRow:async cid => {assert.equal(cid,account.characterId);return liveRow;},
