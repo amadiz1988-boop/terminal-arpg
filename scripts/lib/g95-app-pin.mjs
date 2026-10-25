@@ -117,7 +117,7 @@ import assert from 'node:assert/strict';
 // G8L-211 P-RETIRE p2: remove only the producerless aux reset listener/consumer.
 // G8L-211 C8: transport closes retain same-owner recovery obligations; permanent pagehide/timeout still cancel.
 // G8L-211 F052: fixed refusal cleans up local controls without refresh; previous identity: eb8102aabde6fefea990651da5c7f3f62cbc9c580ea84d26506332d9ad5c620b.
-export const G95_APP_SHA256 = '1ed5310b783279f03087f135ab01f6f95e5140c5edcde6135a8eaab6cb1cf92c';
+export const G95_APP_SHA256 = '974f6340456910c8af4b8ab2583c81b10ea6ae86aeef51fab9440c515741850d';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

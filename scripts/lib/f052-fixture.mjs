@@ -58,6 +58,7 @@ export function serverFixture({controller = null, mode = 'production', authentic
 }
 
 const app = readRepo('ops/ro-stack/dashboard/app.js');
+const ui = readRepo('ops/ro-stack/dashboard/skill-automation-ui.js');
 export function browserFixture({server = serverFixture(), failure = null} = {}) {
   const nodes = new Map(), requests = [], timers = new Map(), waiters = new Set();
   const effects = {refresh: 0, render: 0}, waitStarted = Promise.withResolvers();
@@ -76,6 +77,7 @@ export function browserFixture({server = serverFixture(), failure = null} = {}) 
       return new Response(JSON.stringify(result.body), {status: result.status, headers: {'content-type': 'application/json'}});
     },
   });
+  vm.runInContext(ui, context);
   runClassicAppInContext(`let lastState = {character: {charId: 30}, derived: {skills: [{id: 1, level: 1}], skillAutomation: {}}};
     ${between(app, 'let stateStreamSession = null;', 'const characterBaseStatKeys')}
     ${functionSource(app, 'awaitPushed')}

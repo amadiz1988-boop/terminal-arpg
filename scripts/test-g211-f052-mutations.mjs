@@ -30,16 +30,16 @@ const specs = [
     .map(call => [call, 'source', refusal, `{ await ${call}; ${refusal} }`]),
   ['refresh', 'app', cleanup, 'await refresh(); ' + cleanup],
   ['unlock', 'app', cleanup, cleanup.replace('= false', '= true')],
-  ['refused-toggle', 'app', "toggle.checked = selected;\n      row.querySelectorAll('[data-skill-auto-setting]')", "toggle.checked = !selected;\n      row.querySelectorAll('[data-skill-auto-setting]')"],
-  ['refused-threshold', 'app', 'element.value = String(selected ? active[key] || fallback : fallback);', 'element.value = String(10);'],
-  ['uncertain-rollback', 'app', "if (error.payload?.admission === 'refused') {", 'if (true) {'],
+  ['refused-toggle', 'ui', 'toggle.checked = selected;', 'toggle.checked = !selected;'],
+  ['refused-threshold', 'ui', 'element.value = String(selected ? active[key] || fallback : fallback);', 'element.value = String(10);'],
+  ['uncertain-rollback', 'ui', "if (error.payload?.admission === 'refused') {", 'if (true) {'],
 ];
 const run = spec => {
   assert.ok(freemem() >= 4 * 2 ** 30, 'mutation memory floor 4 GiB');
   const imports = [];
   if (spec) {
     const [, variable, from, to] = spec;
-    const file = variable === 'app' ? 'ops/ro-stack/dashboard/app.js' : 'ops/ro-stack/dashboard.mjs';
+    const file = variable === 'ui' ? 'ops/ro-stack/dashboard/skill-automation-ui.js' : variable === 'app' ? 'ops/ro-stack/dashboard/app.js' : 'ops/ro-stack/dashboard.mjs';
     assert.equal(readRepo(file).split(from).length, 2, 'unique production mutation anchor');
     const anchor = `const ${variable} = readRepo('${file}');`;
     // A load hook changes only the fixture's in-memory production source. No mutant file is written.
@@ -57,6 +57,24 @@ registerHooks({load(url, context, nextLoad) {
     'scripts/test-g211-f052-refusal.mjs', 'scripts/test-g211-f052-browser.mjs'],
   {cwd: new URL('../', import.meta.url), env, windowsHide: true, encoding: 'utf8', timeout: 45000, maxBuffer: 2 * 1024 ** 2});
 };
+
+test('F052 census rejects any additional invalid site', {timeout: 30000}, () => {
+  const target = new URL('./test-w2-fix13-admission.mjs', import.meta.url).href;
+  const hook = dataUrl(`import {registerHooks} from 'node:module';
+registerHooks({load(url, context, nextLoad) {
+  const loaded = nextLoad(url, context);
+  if (url !== ${JSON.stringify(target)}) return loaded;
+  const text = String(loaded.source), anchor = 'const source = ';
+  if (text.split(anchor).length !== 2) throw new Error('MUTATION_ANCHOR');
+  return {...loaded, source: text.replace(anchor, anchor + ${JSON.stringify(JSON.stringify("throw new HttpError(409, 'EXTRA_STATE_REFUSAL', 0, '', 'invalid');\n") + ' + ')})};
+}});`);
+  const env = {...process.env}; delete env.NODE_TEST_CONTEXT;
+  const args = ['--max-old-space-size=512', '--test', '--test-timeout=10000', '--test-reporter=' + reporter, 'scripts/test-w2-fix13-admission.mjs'];
+  const options = {cwd: new URL('../', import.meta.url), env, windowsHide: true, encoding: 'utf8', timeout: 15000};
+  assert.equal(mutationResult(spawnSync(process.execPath, args, options)).green, true);
+  const verdict = mutationResult(spawnSync(process.execPath, ['--import', hook, ...args], options), 'only body checks');
+  assert.equal(verdict.killed, true, JSON.stringify(verdict));
+});
 
 test('F052 in-memory production mutations have zero survivors', {timeout: 180000}, () => {
   assert.equal(mutationResult(run()).green, true, 'unmodified control is green');

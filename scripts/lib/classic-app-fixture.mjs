@@ -15,6 +15,8 @@ export function runClassicAppInContext(source, context, appSource, options) {
   for (const [key, value] of Object.entries(defaults))
     if (!(key in context)) context[key] = value;
   vm.runInContext(tracking, context);
+  if (!context.SkillAutomationUI)
+    vm.runInContext(readFileSync(new URL('../../ops/ro-stack/dashboard/skill-automation-ui.js', import.meta.url), 'utf8'), context);
   context.classicFixtureHttp = http;
   context.classicFixtureCommandPost = commandPost;
   context.classicFixtureVoiceRecording ??= voiceRecording;
