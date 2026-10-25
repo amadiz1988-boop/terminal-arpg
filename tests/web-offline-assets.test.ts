@@ -2,10 +2,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { materializeRecordedAssets } from '../scripts/prepare-web-offline-assets.mjs';
+import { basename, dirname, join } from 'node:path';
+import { materializeRecordedAssets, safeLocalPath } from '../scripts/prepare-web-offline-assets.mjs';
 
 const roots: string[] = [];
 afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }); });
@@ -92,24 +92,44 @@ describe('offline private asset preparation', () => {
       unlinkSync(external);
       // Win11 24H2+ libuv names the link and returns ENOENT for a dangling
       // target (GetFileInformationByName). Older Windows still lstats the link.
-      // Either way the link must be rejected before its target is created.
+      // The directory entry must remain, and rejection must precede creation.
+      expect(readdirSync(dirname(link))).toContain(basename(link));
       const dangling = lstatSync(link, { throwIfNoEntry: false });
       if (dangling !== undefined) expect(dangling.isSymbolicLink()).toBe(true);
       expect(() => materializeRecordedAssets(f.checkout, [f.asset])).toThrow('asset_symlink_forbidden');
       expect(existsSync(external)).toBe(false);
+      // 22H2 lstats a dangling link. 24H2's GetFileInformationByName returns
+      // ENOENT for that link alone while opendir still lists its name.
+      // Force that shape here so both volumes exercise the same fail-closed rule.
+      const hidden = link.toLowerCase();
+      const missing = (value: string, options?: { throwIfNoEntry?: boolean }) => {
+        if (String(value).toLowerCase() !== hidden) return lstatSync(value, options);
+        const error = Object.assign(new Error(`ENOENT: no such file or directory, lstat '${value}'`), { code: 'ENOENT' });
+        if (options?.throwIfNoEntry === false) return undefined;
+        throw error;
+      };
+      expect(() => safeLocalPath(link, undefined, { lstatSync: missing })).toThrow('asset_symlink_forbidden');
+      expect(existsSync(external)).toBe(false);
+      expect(readdirSync(dirname(link))).toContain(basename(link));
     } catch (error) {
       failure = error;
     } finally {
       try {
-        // Unlink the entry itself; never replace the original test failure.
-        unlinkSync(link);
-        expect(lstatSync(link, { throwIfNoEntry: false })).toBeUndefined();
+        // Remove the link entry itself. On the 24H2 dangling-lstat ENOENT
+        // volume, unlinkSync(link) is also ENOENT while the name remains.
+        // rmSync deletes that entry; it must never touch the external file.
+        let unlinked = false;
+        try { unlinkSync(link); unlinked = true; }
+        catch { unlinked = false; }
+        if (!unlinked) rmSync(link, { force: true });
       } catch (error) {
         if (failure) console.error('symlink fixture cleanup failed:', error);
         else failure = error;
       }
     }
     if (failure) throw failure;
+    if (readdirSync(dirname(link)).includes(basename(link))) throw Error('symlink fixture cleanup left the link');
+    if (existsSync(external)) throw Error('symlink fixture cleanup must not recreate the external file');
   });
 
   it.each(['ghost-island-production', 'private-assets/local-ingest'])('rejects forbidden source and destination %s', (name) => {

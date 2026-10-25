@@ -1,7 +1,7 @@
 // Local offline inputs only. This does not admit assets for a Production release.
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { existsSync, lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, opendirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assertDeployablePath } from '../ops/ro-stack/local-ingest-policy.mjs';
@@ -12,12 +12,50 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const json = file => JSON.parse(readFileSync(file, 'utf8'));
 
-function safeLocalPath(value, productionRoot) {
+function listedButUnstatable(path, lstat, opendir) {
+  const parent = dirname(path);
+  const name = basename(path);
+  if (!name || name === parent) return false;
+  let dir;
+  try { dir = opendir(parent); }
+  catch { return false; }
+  try {
+    let entry;
+    while ((entry = dir.readSync()) !== null) {
+      const same = process.platform === 'win32'
+        ? entry.name.toLowerCase() === name.toLowerCase()
+        : entry.name === name;
+      if (!same) continue;
+      let info;
+      try { info = lstat(path, { throwIfNoEntry: false }); }
+      catch (error) {
+        if (error?.code === 'ENOENT') return true;
+        throw error;
+      }
+      return info === undefined;
+    }
+    return false;
+  } finally {
+    dir.closeSync();
+  }
+}
+
+export function safeLocalPath(value, productionRoot, io = {}) {
   const path = resolve(value);
+  const lstat = io.lstatSync ?? lstatSync;
+  const opendir = io.opendirSync ?? opendirSync;
   // Reject links before any guard follows them (assertDeployablePath uses realpath).
+  // Win11 24H2 GetFileInformationByName makes lstat of a dangling link return
+  // ENOENT while the directory still lists the name. That name is still a link.
   for (let parent = path; ; parent = dirname(parent)) {
-    const info = lstatSync(parent, { throwIfNoEntry: false });
-    if (info?.isSymbolicLink()) throw Error('asset_symlink_forbidden');
+    let info;
+    try { info = lstat(parent, { throwIfNoEntry: false }); }
+    catch (error) {
+      if (error?.code !== 'ENOENT') throw error;
+      info = undefined;
+    }
+    if (info?.isSymbolicLink() || (info === undefined && listedButUnstatable(parent, lstat, opendir)))
+      throw Error('asset_symlink_forbidden');
     if (dirname(parent) === parent) break;
   }
   assertDeployablePath(path);
