@@ -1,3 +1,12 @@
+## 2026-10-26 05:10:05 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #130 @ 9fca8c4c821279ebd93f552e8d75274e3bf84dd4
+
+211 B/E 服務原因清理：新 durable 服務意圖成功才取代舊 death／inventory／recovery 原因
+
+CI GREEN, batch baseline 2ebb6e41f347e5817134fe56709368c2b31aa26e, heads 9fca8c4c821279ebd93f552e8d75274e3bf84dd4, logs E:\codex-task-data\g211-merge-gate\runs\logs\native-batch-dd44ffd9163f4a678c7d575e31790f73, 4667s
+
+Tests approval: 中控 10/26：D31 授權 shared Runtime 替身補 death／inventory／recovery 欄位遷移（entry、g112、job-change、standby），斷言／期望／baseline 不動；r2 13/13 變異全殺、r4 增量審查 PASS；r5 只改本 PR 新增的 standby 回歸＋契約產生物，中控親審 job_change／notify diff PASS
+SkipCi: False
+
 ## 2026-10-26 04:42:34 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #379 MERGED -> ca221a0c4a312660f09a59511f4cb6c269b8389e
 
 head 7fe4ab752f4b109df9c479ab97436b3f038aef22, --match-head-commit
