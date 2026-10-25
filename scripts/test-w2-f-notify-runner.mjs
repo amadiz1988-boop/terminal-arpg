@@ -1,13 +1,35 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {mkdtempSync, readFileSync, rmSync} from 'node:fs';
+import {mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {stages, runNotifySuite} from './run-notify-suite.mjs';
 import {expandNotifyCommand} from './lib/notify-command-fixture.mjs';
 
 const baseline = JSON.parse(readFileSync(new URL('./fixtures/notify-suite-migration-baseline.json', import.meta.url)));
+
+test('real notify execution runs served-channels under the Node test runner, not as static-files argv', {timeout: 60000}, () => {
+  const commands = stages.filter(stage => stage.includes('scripts/test-dashboard-static-files.mjs') || stage.includes('scripts/test-dashboard-served-channels.mjs'));
+  const dir = mkdtempSync(join(tmpdir(), 'notify-coverage-'));
+  const cwd = process.cwd();
+  mkdirSync(join(dir, 'scripts'));
+  try {
+    for (const file of commands.flat().filter(arg => arg.endsWith('.mjs'))) {
+      const label = file.includes('static-files') ? 'A' : file.includes('served-channels') ? 'B' : '';
+      writeFileSync(join(dir, file), `import assert from 'node:assert/strict';
+import {appendFileSync} from 'node:fs';
+${label === 'B' ? "assert.ok(process.env.NODE_TEST_CONTEXT, 'served-channels requires the real test runner');" : ''}
+${label ? `appendFileSync('marks.txt', '${label}\\n');` : ''}\n`);
+    }
+    process.chdir(dir);
+    assert.equal(runNotifySuite(commands), 0);
+    assert.equal(readFileSync(join(dir, 'marks.txt'), 'utf8'), 'A\nB\n');
+  } finally {
+    process.chdir(cwd);
+    rmSync(dir, {recursive: true, force: true});
+  }
+});
 
 test('notify migration preserves all nine original stages, exact arguments, order and 210 file arguments', () => {
   assert.equal(baseline.length, 9);
