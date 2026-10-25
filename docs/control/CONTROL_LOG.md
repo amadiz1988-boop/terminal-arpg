@@ -1,3 +1,9 @@
+## 2026-10-26 05:48:35 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #138 MERGED -> ca4135b3753b4a5064583ede1d195c1a42f25799
+
+head 829b0ad3bbe69dc412f2eb879d11768fd26f7785, --match-head-commit
+
+CI SKIPPED 中控 10/26 一次性例外（DECISIONS 05:4x）：閘門 arch-source 固定比對 origin/main 舊證據，修正 PR 合併前必紅（雞生蛋）。中控親驗：diff 只 layers.json；local published-candidate source rc0（ctl-verify/published-candidate.json，0 diagnostics）；合併樹對真 main 僅 baseline-source 一條；worker 28 檔 217＋26 測試全 PASS、變異 26 全殺、獨審 APPROVE, batch baseline 94c08d9e107b8c5f08905bd77b21afad011eb768, heads 829b0ad3bbe69dc412f2eb879d11768fd26f7785, logs none, 0s
+
 ## 2026-10-26 05:47:18 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #138 @ 829b0ad3bbe69dc412f2eb879d11768fd26f7785
 
 211 Native：重產 PR130 後 arch-source published source evidence（只改 layers.json）
