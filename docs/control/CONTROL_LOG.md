@@ -1,3 +1,12 @@
+## 2026-10-26 06:04:03 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #378 @ 3a85a5d601b89de6a2f89d63a591597c9dd0da33
+
+211 D7：stat／skill／item 共用名額線（accepted field freshness、late receipt join；state-delta 純搬 helper 到 view 803→785）
+
+CI GREEN, batch baseline 664c87ad7206a1f3e60d4cc286f958667eb840da, heads 3a85a5d601b89de6a2f89d63a591597c9dd0da33, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-e96b2cb3639e43d6ba6fbb3d7b5b37de, 1887s
+
+Tests approval: 中控 10/26：D31 依 PR-BODY 既有測試改動表——r3 只補 state-delta-view binding（fix6-app、card-synthesis-web、review5、w6a-state-apply、g211-tt/page）、tt-self REPLACE_DEDUPE 採集字串對齊（A3_DUP 斷言不變）、snapback-r14e2 合 main 保留 combat 退休安全斷言＋D7 receipt 結案；r2 期望遷移沿用 R2-SKILL-DEFERRED／R2-MUTATION-MIGRATIONS 表（中控 r2 授權 accepted field freshness、receipt 不套值）；無放寬、無 skip、無刪安全斷言；g95 pin 同包（合 main 664c87ad 後重算）
+SkipCi: False
+
 ## 2026-10-26 05:48:35 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #138 MERGED -> ca4135b3753b4a5064583ede1d195c1a42f25799
 
 head 829b0ad3bbe69dc412f2eb879d11768fd26f7785, --match-head-commit
