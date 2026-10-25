@@ -87,7 +87,7 @@ function rig() {
 }
 const flush = async () => { for (let i = 0; i < 8; i++) await new Promise(resolve => setImmediate(resolve)); };
 
-describe('D7 shared UI lane / Native receipt values', () => {
+describe('D7 shared UI lane / Native fields and receipt-only settlement', () => {
   it.each(['fields-first', 'closed-first'])('skill stale retirement works with %s ordering', async order => {
     const h = rig(), skill = h.skill(2);
     const fields = () => h.c.native({ skills: [{ id: 2, level: 4, up: false }], skillPoint: 0,
@@ -115,7 +115,7 @@ describe('D7 shared UI lane / Native receipt values', () => {
     await flush();
     expect(h.c.pending()).toBe(0);
     expect((await done).accepted).toBe(true);
-    expect(h.c.view()).toMatchObject({ str: 4, statusPoint: 91 });
+    expect(h.c.view()).toMatchObject({ str: 1, statusPoint: 100 });
     expect(h.requests).toHaveLength(1);
   });
   it('an existing item action occupies the same eight slots and is blocked when stat/skill fill them', async () => {
@@ -149,7 +149,7 @@ describe('D7 shared UI lane / Native receipt values', () => {
     await flush();
     expect(h.c.pending()).toBe(0);
     await done;
-    expect(kind === 'stat' ? h.c.view().str : h.c.state().derived.skills[0].level).toBe(kind === 'stat' ? 4 : 5);
+    expect(kind === 'stat' ? h.c.view().str : h.c.state().derived.skills[0].level).toBe(1);
     expect(updates).toBe(1);
     h.c.change();
   });
@@ -180,7 +180,7 @@ describe('D7 shared UI lane / Native receipt values', () => {
     expect(h.requests).toHaveLength(2);
   });
 
-  it('an earlier allocation delta must not suppress a later allocation receipt', async () => {
+  it('successive allocation deltas are the only values even when both receipts settle first', async () => {
     const h = rig(), first = h.c.add('str'), second = h.c.add('str');
     h.c.native({ str: 2, statusPoint: 98, domainRevisions: { stat: 2 } });
     h.push(0, 'CONFIRMED', { receipt: { stat: 'str', value: 2, points: 98, applied: 1 } });
@@ -188,15 +188,26 @@ describe('D7 shared UI lane / Native receipt values', () => {
     h.push(1, 'CONFIRMED', { receipt: { stat: 'str', value: 3, points: 96, applied: 1 } });
     await second;
     expect(h.c.pending()).toBe(0);
+    expect(h.c.view()).toMatchObject({ str: 2, statusPoint: 98 });
+    h.c.native({ str: 3, statusPoint: 96, domainRevisions: { stat: 3 } });
     expect(h.c.view()).toMatchObject({ str: 3, statusPoint: 96 });
+    h.push(0, 'CONFIRMED', { receipt: { stat: 'str', value: 2, points: 98, applied: 1 } });
+    await flush();
+    expect(h.c.view()).toMatchObject({ str: 3, statusPoint: 96 });
+    expect(h.requests).toHaveLength(2);
   });
 
-  it('out-of-order stat receipts preserve the newest allocation value and remaining points', async () => {
+  it.each(['before', 'between', 'after'])('out-of-order stat receipts never supply values with fields %s receipts', async order => {
     const h = rig(), first = h.c.add('str'), second = h.c.add('str');
-    h.push(1, 'CONFIRMED', { receipt: { stat: 'str', value: 5, points: 92, applied: 3 } });
+    const fields = () => h.c.native({ str: 5, statusPoint: 92, domainRevisions: { stat: 3 } });
+    if (order === 'before') fields();
+    h.push(1, 'CONFIRMED', { receipt: { stat: 'str', value: 50, points: 0, applied: 3 } });
     await second;
+    expect(h.c.view()).toMatchObject(order === 'before' ? { str: 5, statusPoint: 92 } : { str: 1, statusPoint: 100 });
+    if (order === 'between') fields();
     h.push(0, 'CONFIRMED', { receipt: { stat: 'str', value: 2, points: 98, applied: 1 } });
     await first;
+    if (order === 'after') fields();
     expect(h.c.view()).toMatchObject({ str: 5, statusPoint: 92 });
     expect(h.c.pending()).toBe(0);
   });
@@ -220,27 +231,37 @@ describe('D7 shared UI lane / Native receipt values', () => {
     expect(h.requests).toHaveLength(4);
   });
 
-  it('stat confirmation uses value/points/applied without a snapshot or a second request', async () => {
+  it('stat receipt settles without supplying values or a second request', async () => {
     const h = rig(), done = h.c.add('str');
     h.push(0, 'CONFIRMED', { receipt: { stat: 'str', value: 4, points: 91, applied: 3 } });
     await flush();
-    expect(h.c.view().str).toBe(4);
-    expect(h.c.view().statusPoint).toBe(91);
+    expect(h.c.view().str).toBe(1);
+    expect(h.c.view().statusPoint).toBe(100);
     expect((await done).accepted).toBe(true);
     expect(h.c.pending()).toBe(0);
+    h.c.native({ str: 4, statusPoint: 91, domainRevisions: { stat: 2 } });
+    expect(h.c.view()).toMatchObject({ str: 4, statusPoint: 91 });
     expect(h.requests.map(r => r.path)).toEqual(['/api/status-point']);
   });
 
-  it('skill busy feedback does not invent a level; the receipt sets level, points and up', async () => {
+  it.each(['fields-first', 'receipt-first'])('skill receipt only settles with %s ordering', async order => {
     const h = rig(), skill = h.skill();
     expect(skill.button.disabled).toBe(true);
     expect(h.c.state().derived.skills[0].level).toBe(1);
     expect(h.c.state().derived.skillPoint).toBe(8);
+    const fields = () => h.c.native({ skills: [{ id: 1, level: 6, lv: 6, up: false }], basicSkillLevel: 6, skillPoint: 2 });
+    if (order === 'fields-first') fields();
     h.push(0, 'CONFIRMED', { receipt: { skillId: 1, level: 5, points: 0, up: true } });
     await skill.done;
-    expect(h.c.state().derived.skills[0]).toMatchObject({ level: 5, lv: 5, up: true });
-    expect(h.c.state().derived.basicSkillLevel).toBe(5);
-    expect(h.c.state().derived.skillPoint).toBe(0);
+    if (order === 'receipt-first') {
+      expect(h.c.state().derived.skills[0]).toMatchObject({ level: 1, up: true });
+      expect(h.c.state().derived.basicSkillLevel).toBeUndefined();
+      expect(h.c.state().derived.skillPoint).toBe(8);
+      fields();
+    }
+    expect(h.c.state().derived.skills[0]).toMatchObject({ level: 6, lv: 6, up: false });
+    expect(h.c.state().derived.basicSkillLevel).toBe(6);
+    expect(h.c.state().derived.skillPoint).toBe(2);
     expect(skill.button.disabled).toBe(false);
     expect(h.c.pending()).toBe(0);
     expect(h.requests.map(r => r.path)).toEqual(['/api/skill-point']);
