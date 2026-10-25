@@ -1,0 +1,191 @@
+{
+  "comment": "Single registry of identifiers shared across dashboard <script> tags (not ES imports). no-undef reads this list; do not add a name that has no defining file. writable = the listed file assigns it; readonly = the listed file only reads it.",
+  "entries": [
+    {
+      "name": "StateDelta",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/state-delta.js"
+    },
+    {
+      "name": "RainbowWorldMap",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/world-map-grid.js"
+    },
+    {
+      "name": "RainbowWorldMapConfig",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/world-map-grid-config.js"
+    },
+    {
+      "name": "chatChannelDefs",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/chat-channels.js"
+    },
+    {
+      "name": "chatChannelBadges",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/chat-channels.js"
+    },
+    {
+      "name": "defaultVisibleChatChannels",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/chat-channels.js"
+    },
+    {
+      "name": "applyChatFilter",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/chat-channels.js"
+    },
+    {
+      "name": "selectChatChannel",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/chat-channels.js"
+    },
+    {
+      "name": "chatPrerequisitesMet",
+      "files": ["ops/ro-stack/dashboard/app.js", "ops/ro-stack/dashboard/chat-emotes.mjs"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/chat-channels.js"
+    },
+    {
+      "name": "chatCapabilityReady",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/chat-channels.js"
+    },
+    {
+      "name": "chatChannelUnwired",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/chat-channels.js"
+    },
+    {
+      "name": "chatErrorText",
+      "files": ["ops/ro-stack/dashboard/app.js", "ops/ro-stack/dashboard/chat-emotes.mjs"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/chat-channels.js"
+    },
+    {
+      "name": "applyChatReadiness",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/chat-channels.js"
+    },
+    {
+      "name": "selectChatSendChannel",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/chat-channels.js"
+    },
+    {
+      "name": "renderChatChannelSettings",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/chat-channels.js"
+    },
+    {
+      "name": "$",
+      "files": ["ops/ro-stack/dashboard/chat-channels.js", "ops/ro-stack/dashboard/chat-emotes.mjs"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "authenticated",
+      "files": ["ops/ro-stack/dashboard/chat-channels.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "currentChatChannel",
+      "files": ["ops/ro-stack/dashboard/chat-channels.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "currentChatSendChannel",
+      "files": ["ops/ro-stack/dashboard/chat-channels.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "visibleChatChannels",
+      "files": ["ops/ro-stack/dashboard/chat-channels.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "chatReady",
+      "files": ["ops/ro-stack/dashboard/chat-channels.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "chatTransportReady",
+      "files": ["ops/ro-stack/dashboard/chat-channels.js", "ops/ro-stack/dashboard/chat-emotes.mjs"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "chatCapabilities",
+      "files": ["ops/ro-stack/dashboard/chat-channels.js", "ops/ro-stack/dashboard/chat-emotes.mjs"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "currentCharacterName",
+      "files": ["ops/ro-stack/dashboard/chat-channels.js", "ops/ro-stack/dashboard/chat-emotes.mjs"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "show",
+      "files": ["ops/ro-stack/dashboard/chat-channels.js", "ops/ro-stack/dashboard/chat-emotes.mjs"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "api",
+      "files": ["ops/ro-stack/dashboard/chat-emotes.mjs"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "pendingChatRows",
+      "files": ["ops/ro-stack/dashboard/chat-emotes.mjs"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "trackChatCommand",
+      "files": ["ops/ro-stack/dashboard/chat-emotes.mjs"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "socialNode",
+      "files": ["ops/ro-stack/dashboard/chat-emotes.mjs"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "lastState",
+      "files": ["ops/ro-stack/dashboard/chat-emotes.mjs"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "appCommandScope",
+      "files": ["ops/ro-stack/dashboard/chat-emotes.mjs"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    }
+  ]
+}
