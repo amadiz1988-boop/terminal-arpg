@@ -1,3 +1,12 @@
+## 2026-10-26 07:49:40 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #381 @ f64ef89d76dc31b40bd9280f73b67f9d984854dd
+
+211 Web TT pin 對齊 Native main 94c08d9e（官方 sync 四份 pin）
+
+CI GREEN, batch baseline ad913b102c7cd80da1ade7055f14827f607ae35b, heads f64ef89d76dc31b40bd9280f73b67f9d984854dd, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-f6ca3e1b884a4fb8ac4009b006c53b41, 1724s
+
+Tests approval: 中控 10/26 D31 裁定（照先例 d187eda61）：test-g211-tt-reasons.mjs sourceHashes 72→79 精確值（仍 assert.equal）＋七個新增檔逐檔 Object.hasOwn 與來源 Native PR；codes 404／admission 309／pushOnly 15 不變；無放寬
+SkipCi: False
+
 ## 2026-10-26 07:19:47 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #133 MERGED -> a9f0f419049a1edbe99fe1798c034bf41d74a6e7
 
 head aa26a604a93e526067bb05c131ea88566ab5405f, --match-head-commit
