@@ -1,3 +1,12 @@
+## 2026-10-25 19:17:23 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #126 @ d6aa83175ed0cf800e205f450d67fa19f5d666c1
+
+M1a-values-2 子 stage PLAN＋epoch4 catalog 前置
+
+CI GREEN, batch baseline 67efd9b57d36443b181f03ed3998ed4bce82e99b, heads d6aa83175ed0cf800e205f450d67fa19f5d666c1, logs E:\codex-task-data\g211-merge-gate\runs\logs\native-batch-6b18ff67b1414c40bf30f77f2e22eb5b, 4351s
+
+Tests approval: 中控 10/25：test-pa-arch.py 只新增 epoch4 前例與 family oracle、mutate seed 只加三錨點，D31 授權；Kimi 窄審 g211-pr126-review PASS 0/0
+SkipCi: False
+
 ## 2026-10-25 18:43:15 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #370 MERGED -> 2bcca1d193f4bbe2e324a37df2295617adc046d1
 
 head 71805dfd49a2dbd5617b7a64ef6023f2ab50ac4a, --match-head-commit
