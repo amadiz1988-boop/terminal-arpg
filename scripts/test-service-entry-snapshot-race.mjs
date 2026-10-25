@@ -617,6 +617,103 @@ consumerCase('KAFRA failed opening retry budget unchanged', async () => {
   } finally { f.close(); }
 });
 
+// R2-F1 / RETRO-r6 A: real read failures share the original three-attempt budget.
+for (const failures of [['service', 'service'], ['lookup', 'service'], ['service', 'lookup']]) {
+  consumerCase(`KAFRA mixed failure budget ${failures.join('-')}`, async () => {
+    const f = consumerFixture('KAFRA'), transport = globalThis.fetch;
+    let failure;
+    globalThis.fetch = (path, options) => {
+      if (path === '/kafra-themes-manifest.json' || failure === 'service' && path === '/api/kafra' ||
+          failure === 'lookup' && path.includes('/commands/')) {
+        f.requests.push({path, method: options?.method ?? 'GET', status: 503});
+        return Promise.resolve(new Response(JSON.stringify({error: 'fixture offline'}), {status: 503}));
+      }
+      return transport(path, options);
+    };
+    try {
+      const {mountKafra} = await import('../ops/ro-stack/dashboard/kafra-surface.mjs'); mountKafra();
+      f.tab.click(); await f.settle();
+      assert.equal(f.panel.dataset.serviceState, 'ERROR');
+      assert.equal(f.panel.dataset.serviceError, '卡普拉素材清單讀取失敗');
+      const ready = f.storage.getItem('service-entry-ready-7'), firstId = f.posts()[0].body.commandId;
+      const retry = f.document.querySelector('.service-entry-retry');
+      assert.equal(JSON.parse(ready).commandId, firstId);
+      assert.equal(retry.hidden, false, 'the first mount failure counts once, not twice');
+      const retryVisibility = [];
+      for (const [index, next] of failures.entries()) {
+        failure = next;
+        retry.click(); await f.settle();
+        retryVisibility.push(retry.hidden);
+        assert.equal(f.posts().length, 1);
+        assert.equal(f.storage.getItem('service-entry-ready-7'), ready);
+        assert.equal(f.requests.filter(r => r.path.endsWith(`/commands/${firstId}`)).length, index + 1);
+        assert.equal(f.requests.filter(r => r.path.includes('/commands/')).length, index + 1);
+      }
+      const before = f.requests.length;
+      assert.equal(before, failures.includes('lookup') ? 7 : 8);
+      assert.equal(f.requests.filter(r => r.path === '/api/kafra').length, failures.filter(v => v === 'service').length);
+      retry.click(); await f.settle();
+      console.log(`R2-F1 ${failures.join('-')}: ${before}->${f.requests.length}, POST=${f.posts().length}`);
+      assert.equal(f.requests.length, before, 'third failure blocks fourth lookup/service GET/mount');
+      assert.deepEqual(retryVisibility, [false, true], 'each run consumes exactly one failure, not zero or two');
+      assert.equal(f.panel.querySelector('.town-service-surface'), null);
+      f.document.querySelector('.service-entry-back').click(); f.tab.click(); await f.settle();
+      assert.equal(f.requests.length, before, 'navigation cannot wash away the failure budget');
+      assert.equal(f.document.querySelector('.service-entry-retry').hidden, true);
+      assert.equal(f.storage.getItem('service-entry-ready-7'), ready);
+    } finally { f.close(); }
+  });
+}
+consumerCase('KAFRA waiting push CHECKING does not consume failure budget', async () => {
+  const f = consumerFixture('KAFRA'), transport = globalThis.fetch;
+  let confirmed, pending, offline = false;
+  globalThis.fetch = (path, options) => {
+    if (options?.method === 'POST') {
+      const body = JSON.parse(options.body);
+      f.requests.push({path, method: 'POST', body});
+      confirmed = commandOf('KAFRA'); confirmed.commandId = body.commandId; confirmed.receipt.commandId = body.commandId;
+      pending = {...confirmed, status: 'ACCEPTED', reasonCode: 'SERVICE_ENTRY_RESULT_UNKNOWN', receipt: null};
+      f.bus.deliver({command: pending});
+      return Promise.resolve(new Response(JSON.stringify({command: {...pending, status: 'QUEUED'}})));
+    }
+    if (path.includes('/commands/')) {
+      f.requests.push({path, method: 'GET'});
+      return Promise.resolve(new Response(JSON.stringify({command: pending})));
+    }
+    if (path === '/kafra-themes-manifest.json' || offline && path === '/api/kafra') {
+      f.requests.push({path, method: 'GET', status: 503});
+      return Promise.resolve(new Response(JSON.stringify({error: 'fixture offline'}), {status: 503}));
+    }
+    return transport(path, options);
+  };
+  try {
+    const {mountKafra} = await import('../ops/ro-stack/dashboard/kafra-surface.mjs'); mountKafra();
+    f.tab.click(); await f.settle();
+    const original = f.storage.getItem('service-entry-pending-7');
+    for (let waiting = 0; waiting < 4; waiting++) {
+      assert.equal(f.panel.dataset.serviceState, 'CHECKING', 'uncertain admission waits for Native, before the deadline');
+      assert.equal(f.storage.getItem('service-entry-pending-7'), original);
+      assert.equal(f.posts().length, 1);
+      assert.equal(f.requests.filter(r => r.path === '/api/kafra').length, 0);
+      f.close();
+      const show = new Event('pageshow'); show.persisted = true; f.window.dispatchEvent(show); await f.settle();
+    }
+    assert.equal(f.panel.dataset.serviceState, 'CHECKING', 'four waiting runs must leave the budget untouched');
+    f.bus.deliver({command: confirmed}); await f.settle();
+    const ready = f.storage.getItem('service-entry-ready-7'), retry = f.document.querySelector('.service-entry-retry');
+    assert.equal(JSON.parse(ready).commandId, f.posts()[0].body.commandId);
+    offline = true;
+    for (let failure = 1; failure <= 3; failure++) {
+      assert.equal(f.panel.dataset.serviceState, 'ERROR');
+      assert.equal(retry.hidden, failure === 3, 'waiting did not consume any of the three real failures');
+      assert.equal(f.posts().length, 1); assert.equal(f.storage.getItem('service-entry-ready-7'), ready);
+      retry.click(); await f.settle();
+    }
+    assert.equal(f.requests.filter(r => r.path === '/api/kafra').length, 2);
+    const before = f.requests.length; retry.click(); await f.settle(); assert.equal(f.requests.length, before);
+  } finally { f.close(); }
+});
+
 // Rerun unchanged public-behavior assertions under each in-memory mutation.
 // Loader errors, crashes and timeouts do not count as a kill (same rule as test-g211-w2b-mutations).
 for (const name of Object.keys(mutations)) {
