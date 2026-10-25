@@ -1,3 +1,12 @@
+## 2026-10-25 08:28:46 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #365 @ c8de76a58ed5156750baabd287bb4174916f2188
+
+P-RETIRE 有限刪除：F149/F174 死入口、F173 常數；F151 拍賣入口保留
+
+CI GREEN, batch baseline f8e349e2afc5f0770f745713b79fc9ae7828411d, heads c8de76a58ed5156750baabd287bb4174916f2188, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-5d814e3056d149e2bb2705b236fa8035, 1226s
+
+Tests approval: 
+SkipCi: False
+
 ## 2026-10-25 04:53:21 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #361 MERGED -> f8e349e2afc5f0770f745713b79fc9ae7828411d
 
 head f1533b3ea0243e172f2bf6ca4fdada6551d52492, --match-head-commit
