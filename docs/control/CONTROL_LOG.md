@@ -1,3 +1,12 @@
+## 2026-10-25 23:58:42 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #376 @ 6b5be68a302a66d70a5a4a20b74e3cfc325e13cb
+
+G6 共用原因文字補測：新增一檔 68 案例，產品不動
+
+CI GREEN, batch baseline bcd7902a9e16c728922fc337829e471b9351e726, heads 6b5be68a302a66d70a5a4a20b74e3cfc325e13cb, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-3455040e2d4749e8af315ce8fcc8ecb4, 1217s
+
+Tests approval: 中控 10/25：只新增 tests/ops/g6-shared-reason-message.test.ts（行為測試、字面期望來自 reason-text.json），未改既有測試；中控親審 PASS
+SkipCi: False
+
 ## 2026-10-25 23:38:01 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #366 MERGED -> bcd7902a9e16c728922fc337829e471b9351e726
 
 head c0c2a4691965e033ffb48348162d3ee6ccb996a0, --match-head-commit
