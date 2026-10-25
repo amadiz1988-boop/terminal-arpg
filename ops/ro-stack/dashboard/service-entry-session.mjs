@@ -70,9 +70,9 @@ export class ServiceEntrySession {
     this.generation = 0; this.waitAbort = new AbortController(); this.busy = false; this.state = 'IDLE';
   }
   emit(state, detail) { this.state = state; this.update(state, detail); }
-  detach() { this.generation++; this.waitAbort.abort(); this.busy = false; }
+  detach() { this.generation++; this.waitAbort.abort(); this.busy = false; this.openingIntent = null; }
   // owns(): the caller's World Tree lock token is still held; checked before every side-effect POST.
-  async enter(serviceKind, charId, play, {restore = false, controllerHint = null, owns = () => true, signal = null} = {}) {
+  async enter(serviceKind, charId, play, {restore = false, retryOpening = false, controllerHint = null, owns = () => true, signal = null} = {}) {
     if (this.busy || !SERVICE_KINDS.includes(serviceKind)) return false;
     this.busy = true;
     this.waitAbort.abort(); this.waitAbort = new AbortController();
@@ -91,9 +91,14 @@ export class ServiceEntrySession {
       if (!Number.isSafeInteger(charId) || charId <= 0) throw Error('SERVICE_CHARACTER_UNAVAILABLE');
       let intent, result;
       const pending = this.storage.getItem(key(charId));
-      const settled = restore && !pending ? this.storage.getItem(readyKey(charId)) : null;
+      // Retain only this view's confirmed intent for an explicit failed-opening retry.
+      // In particular, F090's menu must not become persisted reconnect history.
+      const reopening = retryOpening && this.openingIntent?.charId === charId && this.openingIntent.serviceKind === serviceKind;
+      if (!reopening) this.openingIntent = null;
+      const settled = restore && !pending ? this.storage.getItem(readyKey(charId)) ||
+        (reopening ? JSON.stringify(this.openingIntent) : null) : null;
       // A settled job catalog is an opening-time menu, never reconnect history (B10).
-      if (serviceKind === 'JOB_CHANGE' && restore && !pending) {
+      if (serviceKind === 'JOB_CHANGE' && restore && !pending && !reopening) {
         this.storage.removeItem(readyKey(charId));
         const savedJob = this.jobStorage?.getItem(`job-change-pending-${charId}`);
         if (!savedJob) { this.emit('CLOSED'); return false; }
@@ -310,13 +315,16 @@ export class ServiceEntrySession {
             const openingVerdict = liveVerdict(command, live);
             if (openingVerdict === 'WAIT') { this.emit('CHECKING'); return false; }
             if (openingVerdict !== 'READY') { this.storage.removeItem(key(charId)); throw Error(openingVerdict); }
+            // A consumer may await presentation assets after READY; recheck accepted live without reading.
+            const openingCurrent = () => ticket === this.generation && liveVerdict(command, bus?.live?.(charId) ?? live) === 'READY';
             // Native already confirmed arrival. Each service reads its own list once on open;
             // that later list cannot veto this receipt. F090's job menu stays in the receipt.
             if (!settled && serviceKind !== 'JOB_CHANGE') {
               this.localCharId = command.receipt.targetMap === 'g8l_hub' ? charId : null;
               this.storage.setItem(readyKey(charId), JSON.stringify(intent));
               this.storage.removeItem(key(charId));
-              this.emit('READY', {receipt: command.receipt, mediaResult}); return true;
+              this.openingIntent = intent;
+              this.emit('READY', {receipt: command.receipt, mediaResult, isCurrent:openingCurrent}); return true;
             }
             let snapshot;
             if (serviceKind === 'JOB_CHANGE') snapshot = jobChangeSnapshot({command, intent, live});
@@ -340,7 +348,8 @@ export class ServiceEntrySession {
             else this.storage.setItem(readyKey(charId), JSON.stringify(intent));
             this.storage.removeItem(key(charId));
             this.localCharId=snapshot.map==='g8l_hub'?charId:null;
-            this.emit('READY', {snapshot, receipt:command.receipt, mediaResult}); return true;
+            this.openingIntent = intent;
+            this.emit('READY', {snapshot, receipt:command.receipt, mediaResult, isCurrent:openingCurrent}); return true;
           }
         } else if (!['QUEUED','ACCEPTED'].includes(command.status)) throw Error('SERVICE_STATUS_UNKNOWN');
         this.emit('WAITING_ARRIVAL'); // Native #55 result/readback pending, no polling.

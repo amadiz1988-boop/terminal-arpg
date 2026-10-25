@@ -56,6 +56,9 @@ function lockEntries(locked) {
 }
 function paint(state, detail, {countFailure = true} = {}) {
   const view = active; if (!view) return;
+  const generation=view.mountGeneration;
+  const isCurrent=()=>active===view && view.mountGeneration===generation && view.panel.classList.contains('active') &&
+    Number(window.getServiceEntryIdentity?.())===view.charId && (state!=='READY' || detail?.isCurrent?.()!==false);
   lockEntries(!['READY','ERROR','CLOSED'].includes(state));
   view.panel.dataset.serviceState = state;
   view.retry.hidden = !['ERROR','CLOSED','CHECKING'].includes(state) || (state==='ERROR' && view.failures >= SERVICE_ENTRY_MAX_RETRIES);
@@ -64,9 +67,8 @@ function paint(state, detail, {countFailure = true} = {}) {
   if(state === 'LOCAL_PENDING' && view.preview){
     view.host.inert=true;view.host.setAttribute('aria-busy','true');
     view.status.textContent='正在更新服務資料';view.transition.hidden=true;
-    view.previewMount ??= Promise.resolve().then(()=>view.mount({host:view.host,snapshot:null,pending:true,
-      isCurrent:()=>active===view&&view.panel.classList.contains('active')})).catch(error=>{
-        if(active===view)paint('ERROR',error.message);throw error;
+    view.previewMount ??= Promise.resolve().then(()=>{if(isCurrent())return view.mount({host:view.host,snapshot:null,pending:true,isCurrent});}).catch(error=>{
+        if(isCurrent())paint('ERROR',error.message);throw error;
       });
     void view.previewMount.catch(()=>{});
     return;
@@ -87,7 +89,7 @@ function paint(state, detail, {countFailure = true} = {}) {
     if(view.failures>=SERVICE_ENTRY_MAX_RETRIES){view.retry.hidden=true;view.status.textContent+=`（已達重試上限，請重新整理或${view.back.textContent}）`;}
   }
   if (state === 'CLOSED') {
-    view.previewMount=null;
+    view.mountGeneration++;view.previewMount=null;view.openingFailed=false;
     view.status.textContent='服務視窗已關閉，角色保留在目前位置。';
     view.transition.hidden=false;
     delete view.panel.dataset.serviceError;
@@ -96,15 +98,16 @@ function paint(state, detail, {countFailure = true} = {}) {
   view.status.textContent = '服務已就緒';
   // The original frozen surface becomes interactive only after both gates pass.
   Promise.resolve().then(async() => {
+    if(!isCurrent())return;
     const entry={charId:view.charId,receipt:detail.receipt};
-    if(view.previewMount){const activate=await view.previewMount;if(active!==view)return;await activate(detail.snapshot,entry);}
-    else await view.mount({host:view.host,snapshot:detail.snapshot,entry,isCurrent:()=>active===view&&view.panel.classList.contains('active')});
+    if(view.previewMount){const activate=await view.previewMount;if(!isCurrent())return;await activate(detail.snapshot,entry);}
+    else await view.mount({host:view.host,snapshot:detail.snapshot,entry,isCurrent});
   }).then(() => {
-    if (active === view) {
-      view.failures=0;failureBudgets.delete(failureKey(view.charId,view.kind));
+    if (isCurrent()) {
+      view.openingFailed=false;view.failures=0;failureBudgets.delete(failureKey(view.charId,view.kind));
       view.transition.hidden=true;view.host.inert=false;view.host.setAttribute('aria-busy','false');
     }
-  }).catch(error => {if(active === view)paint('ERROR',error.message);});
+  }).catch(error => {if(isCurrent()){view.openingFailed=true;paint('ERROR',error.message);}});
 }
 function leave({remember = false} = {}) {
   if (!active) return;
@@ -140,15 +143,16 @@ function enter(kind, {restore = false, identityFailure = null, returnTab = sourc
   const run=(restoring=false)=>{
     if(session.busy || active!==view)return;
     if(view.failures>=SERVICE_ENTRY_MAX_RETRIES){paint('ERROR',view.lastError,{countFailure:false});return;}
+    view.mountGeneration=(view.mountGeneration??0)+1;
     view.failureCounted=false;view.previewMount=null;view.restoring=restoring;
     if(Number(window.getServiceEntryIdentity?.())!==charId){paint('ERROR',identityFailure?.error ?? 'SERVICE_CHARACTER_UNAVAILABLE');return;}
     if(!serviceLock&&!(serviceLock=teleportLock.claim('service-entry'))){paint('ERROR','WORLD_TREE_TELEPORT_BUSY');return;}
     transition.hidden=false; retry.hidden=true; void session.enter(kind,charId,playMedia,
-      {restore:restoring,owns:()=>teleportLock.owns(serviceLock),signal:serviceLock?.signal});};
+      {restore:restoring,retryOpening:view.openingFailed===true,owns:()=>teleportLock.owns(serviceLock),signal:serviceLock?.signal});};
   active.run=run;
   retry.addEventListener('pointerdown',()=>{if(!session.busy)media.unlock();});
   retry.addEventListener('click',()=>run(view.panel.dataset.serviceState!=='CLOSED' &&
-    (Boolean(identityFailure) || view.restoring || view.panel.dataset.serviceState==='CHECKING')));
+    (Boolean(identityFailure) || view.restoring || view.panel.dataset.serviceState==='CHECKING' || view.openingFailed)));
   back.addEventListener('click',()=>{
     if(session.busy)return;
     const target=view.sourceTab;

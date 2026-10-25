@@ -20,6 +20,8 @@ const mutations = {
   'ui-back': ['service-entry.mjs', "view.back.hidden = !['ERROR','CLOSED','CHECKING'].includes(state)", "view.back.hidden = !['ERROR','CLOSED'].includes(state)"],
   'ui-original-id': ['service-entry.mjs', "Boolean(identityFailure) || view.restoring || view.panel.dataset.serviceState==='CHECKING'", 'Boolean(identityFailure)'],
   'ui-error-reopen': ['service-entry.mjs', 'view.restoring=restoring;', 'view.restoring=false;'],
+  'ready-entry-handoff': ['service-entry.mjs', 'entry={charId:view.charId,receipt:detail.receipt}', 'entry={charId:view.charId}'],
+  'opening-retry-intent': ['service-entry.mjs', ' || view.openingFailed)', ')'],
 };
 if (mutant) {
   const [file, from, to] = mutations[mutant];
@@ -344,13 +346,35 @@ function consumerCase(name, run) {
     console.log(child.stdout);
   });
 }
-function consumerFixture(kind = 'AUCTION') {
-  const document = new EntryElement('document'), window = new EventTarget(), storage = store(), requests = [], navigations = [];
+// Browser presentation APIs only; no service registration, session or controller is replaced.
+class ConsumerElement extends EntryElement {
+  constructor(tag) { super(tag); this.style = {setProperty(name, value) { this[name] = value; }}; }
+  get classList() {
+    const list = super.classList;
+    return {...list, toggle: (name, force = !list.contains(name)) => { if (force) list.add(name); else list.remove(name); return force; }};
+  }
+  get isConnected() { return this.tag === 'document' || this.parent?.isConnected === true; }
+  get parentElement() { return this.parent; }
+  prepend(...nodes) { for (const node of [...nodes].reverse()) { node.remove(); node.parent = this; this.children.unshift(node); } }
+  closest(selector) { return this.matches(selector) ? this : this.parent?.closest(selector) ?? null; }
+  contains(node) { return node === this || this.children.some(child => child.contains(node)); }
+  getAttribute(name) { return this[name] ?? null; }
+  getBoundingClientRect() { return {left: 0, top: 0, right: 800, bottom: 600, width: 800, height: 600}; }
+  getContext() { return null; } // No decoded art or animation frames in this entry-only fixture.
+  scrollIntoView() {} focus() {}
+}
+function consumerFixture(kind = 'AUCTION', {crossMap = false, status = 'CONFIRMED'} = {}) {
+  const document = new ConsumerElement('document'), window = new EventTarget(), storage = store(), requests = [], navigations = [];
   document.body = document; document.hidden = true;
-  document.createElement = tag => new EntryElement(tag); document.createComment = () => new EntryElement('comment');
+  document.createElement = tag => new ConsumerElement(tag); document.createComment = () => new ConsumerElement('comment');
+  window.matchMedia = () => ({matches: false, addEventListener() {}, removeEventListener() {}});
+  Object.assign(globalThis, {requestAnimationFrame: () => 1, cancelAnimationFrame() {},
+    ResizeObserver: class { observe() {} disconnect() {} },
+    MutationObserver: class { observe() {} disconnect() {} },
+    Audio: class extends ConsumerElement { constructor(src) { super('audio'); this.src = src; } }});
   const tabName = kind.toLowerCase(), panels = {}, tabs = {};
   for (const name of ['hunt', 'quests', tabName]) {
-    const panel = new EntryElement('section'), tab = new EntryElement('button');
+    const panel = new ConsumerElement('section'), tab = new ConsumerElement('button');
     panel.id = name; panel.className = 'panel'; tab.dataset.tab = name;
     document.append(tab, panel); panels[name] = panel; tabs[name] = tab;
     tab.addEventListener('click', () => {
@@ -370,10 +394,14 @@ function consumerFixture(kind = 'AUCTION') {
       if (path.endsWith('/ownership')) data = {ownership: {charId: 7, owner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT',
         agentEnabled: true, revision: 20, accountId: 3}};
       else if (options?.method === 'POST') {
-        latest = commandOf(kind); latest.commandId = body.commandId; latest.receipt.commandId = body.commandId;
+        latest = commandOf(kind, crossMap); latest.commandId = body.commandId; latest.receipt.commandId = body.commandId;
+        latest.status = status === 'UNKNOWN_CLOSED' ? 'CANCELLED' : status;
+        if (status === 'UNKNOWN_CLOSED') latest.reasonCode = 'AGENT_QUARANTINED_RESULT_UNKNOWN';
         bus.deliver({command: latest}); data = {command: {...latest, status: 'QUEUED', receipt: null}};
       } else if (path.includes('/commands/')) data = {command: latest};
-      else if (path === `/api/${tabName}`) data = {...snapshotOf(kind), consistent: true};
+      else if (path === '/kafra-themes-manifest.json') data = {themes: []};
+      else if (path === `/api/${tabName}` || kind === 'MERCHANT' && path === '/api/merchant?view=state')
+        data = {...snapshotOf(kind), consistent: true, shops: [], inventory: [], storage: [], categories: [], equipment: [], cards: [], usedSlots: 0, capacity: 100};
       else throw Error(`unexpected consumer request ${path}`);
       return new Response(JSON.stringify(data), {status: 200, headers: {'Content-Type': 'application/json'}});
     }});
@@ -415,6 +443,160 @@ consumerCase('AUCTION healthy navigation', async () => {
   } finally { f.close(); }
 });
 
+const consumerModules = {
+  MERCHANT: ['merchant-frozen-ui.mjs', 'mountMerchant'], REFINE: ['refine-frozen-ui.mjs', 'mountRefine'],
+  KAFRA: ['kafra-surface.mjs', 'mountKafra'], CARD_SYNTHESIS: ['card-synthesis-ui.mjs'], JOB_CHANGE: ['job-change-ui.mjs']
+};
+for (const [kind, [module, mount]] of Object.entries(consumerModules)) {
+  consumerCase(`${kind} healthy navigation`, async () => {
+    const f = consumerFixture(kind);
+    try {
+      const loaded = await import(`../ops/ro-stack/dashboard/${module}`); if (mount) loaded[mount]();
+      f.tab.click(); await f.settle();
+      assert.equal(f.panel.classList.contains('active'), true, 'navigate to the real service panel');
+      assert.equal(f.panel.dataset.serviceState, 'READY', f.panel.dataset.serviceError);
+      assert.ok(f.panel.querySelector('.town-service-surface'), 'real mount must append its surface');
+      assert.equal(f.panel.querySelector('.service-entry-host').inert, false, 'confirmed surface is interactive');
+      assert.equal(f.posts().length, 1);
+      const reads = f.requests.filter(r => servicePath(r.path));
+      assert.equal(reads.length, kind === 'JOB_CHANGE' ? 0 : 1, 'only the consumer owns its opening list read');
+      if (kind === 'JOB_CHANGE') assert.ok(f.panel.querySelectorAll('button').some(b => b.textContent?.includes('刺客')), 'F090 receipt catalog reaches the real choices');
+    } finally { f.close(); }
+  });
+}
+consumerCase('AUCTION cross-map navigation', async () => {
+  const f = consumerFixture('AUCTION', {crossMap: true});
+  try {
+    await import('../ops/ro-stack/dashboard/auction-shell.mjs'); f.tab.click(); await f.settle();
+    assert.deepEqual(f.navigations, [], 'navigation waits for the actual media ended event');
+    f.document.querySelector('.service-entry-film').dispatchEvent(new Event('ended')); await f.settle();
+    assert.deepEqual(f.navigations, ['/poc/auction-v1/live.html?tab=market']);
+    assert.equal(f.posts().length, 1); assert.equal(f.requests.filter(r => servicePath(r.path)).length, 0);
+  } finally { f.close(); }
+});
+
+consumerCase('KAFRA opening retry lookup error', async () => {
+  const f = consumerFixture('KAFRA'), transport = globalThis.fetch;
+  let offline = false;
+  globalThis.fetch = (path, options) => {
+    if (path === '/kafra-themes-manifest.json') return Promise.resolve(new Response('{}', {status: 503}));
+    if (offline && path.includes('/commands/')) return Promise.resolve(new Response('{}', {status: 503}));
+    return transport(path, options);
+  };
+  try {
+    const {mountKafra} = await import('../ops/ro-stack/dashboard/kafra-surface.mjs'); mountKafra();
+    f.tab.click(); await f.settle();
+    const ready = f.storage.getItem('service-entry-ready-7');
+    offline = true; f.document.querySelector('.service-entry-retry').click(); await f.settle();
+    assert.equal(f.panel.dataset.serviceState, 'ERROR'); assert.equal(f.posts().length, 1);
+    assert.equal(f.storage.getItem('service-entry-ready-7'), ready);
+    offline = false; f.document.querySelector('.service-entry-retry').click(); await f.settle();
+    assert.equal(f.posts().length, 1, 'a lookup ERROR must not lose the confirmed-opening classification');
+    assert.equal(f.storage.getItem('service-entry-ready-7'), ready);
+    assert.equal(f.requests.filter(r => r.path.includes('/commands/')).length, 1);
+  } finally { f.close(); }
+});
+for (const status of ['REJECTED', 'UNKNOWN_CLOSED']) {
+  consumerCase(`KAFRA ${status} new intent`, async () => {
+    const f = consumerFixture('KAFRA', {status});
+    try {
+      const {mountKafra} = await import('../ops/ro-stack/dashboard/kafra-surface.mjs'); mountKafra();
+      f.tab.click(); await f.settle();
+      assert.equal(f.panel.dataset.serviceState, 'ERROR');
+      assert.equal(f.storage.getItem('service-entry-ready-7'), null);
+      f.document.querySelector('.service-entry-retry').click(); await f.settle();
+      assert.equal(f.posts().length, 2, 'a definitive refusal is not an opening failure');
+      assert.notEqual(f.posts()[0].body.commandId, f.posts()[1].body.commandId);
+      assert.equal(f.requests.filter(r => r.path.includes('/commands/')).length, 0);
+      assert.equal(f.panel.querySelector('.town-service-surface'), null);
+    } finally { f.close(); }
+  });
+}
+consumerCase('KAFRA CLOSED new intent', async () => {
+  const f = consumerFixture('KAFRA');
+  try {
+    const {mountKafra} = await import('../ops/ro-stack/dashboard/kafra-surface.mjs'); mountKafra();
+    f.tab.click(); await f.settle(); assert.equal(f.panel.dataset.serviceState, 'READY');
+    f.window.ServiceEntryContext.close(); assert.equal(f.panel.dataset.serviceState, 'CLOSED');
+    assert.equal(f.storage.getItem('service-entry-ready-7'), null);
+    f.document.querySelector('.service-entry-retry').click(); await f.settle();
+    assert.equal(f.posts().length, 2); assert.notEqual(f.posts()[0].body.commandId, f.posts()[1].body.commandId);
+    assert.equal(f.panel.dataset.serviceState, 'READY'); assert.ok(f.panel.querySelector('.town-service-surface'));
+  } finally { f.close(); }
+});
+consumerCase('JOB_CHANGE failed opening same ID then reload CLOSED', async () => {
+  const f = consumerFixture('JOB_CHANGE');
+  const scroll = ConsumerElement.prototype.scrollIntoView;
+  let failed = false;
+  ConsumerElement.prototype.scrollIntoView = function () { if (!failed) { failed = true; throw Error('presentation unavailable'); } };
+  try {
+    await import('../ops/ro-stack/dashboard/job-change-ui.mjs');
+    f.tab.click(); await f.settle(); assert.equal(f.panel.dataset.serviceState, 'ERROR');
+    assert.equal(f.panel.dataset.serviceError, 'presentation unavailable');
+    const firstId = f.posts()[0].body.commandId;
+    assert.equal(f.storage.getItem('service-entry-ready-7'), null, 'F090 catalog is not persisted history');
+    f.document.querySelector('.service-entry-retry').click(); await f.settle();
+    assert.equal(f.posts().length, 1, 'same-view failed-opening retry uses the original F090 command');
+    assert.equal(f.requests.filter(r => r.path.endsWith(`/commands/${firstId}`)).length, 1);
+    assert.equal(f.requests.filter(r => servicePath(r.path)).length, 0);
+    assert.equal(f.panel.dataset.serviceState, 'READY');
+    assert.ok(f.panel.querySelectorAll('button').some(b => b.textContent?.includes('刺客')));
+    f.close(); const show = new Event('pageshow'); show.persisted = true; f.window.dispatchEvent(show); await f.settle();
+    assert.equal(f.panel.dataset.serviceState, 'CLOSED', 'reload cannot resurrect the settled job catalog');
+    assert.equal(f.posts().length, 1); assert.equal(f.panel.querySelector('.town-service-surface'), null);
+    f.document.querySelector('.service-entry-retry').click(); await f.settle();
+    assert.equal(f.posts().length, 2); assert.notEqual(f.posts()[1].body.commandId, firstId);
+    assert.equal(f.panel.dataset.serviceState, 'READY');
+  } finally { ConsumerElement.prototype.scrollIntoView = scroll; f.close(); }
+});
+
+for (const change of ['identity', 'live', 'pagehide']) {
+  consumerCase(`AUCTION cross-map ${change} cannot navigate`, async () => {
+    const f = consumerFixture('AUCTION', {crossMap: true});
+    try {
+      await import('../ops/ro-stack/dashboard/auction-shell.mjs'); f.tab.click(); await f.settle();
+      if (change === 'identity') f.window.getServiceEntryIdentity = () => 8;
+      if (change === 'live') f.bus.observe(7, 'delta', {rev: 22, map: 'prontera', mode: 'AUTO_FARM'});
+      if (change === 'pagehide') f.close();
+      f.document.querySelector('.service-entry-film').dispatchEvent(new Event('ended')); await f.settle();
+      assert.deepEqual(f.navigations, [], 'a stale identity/live/view cannot navigate');
+      assert.equal(f.posts().length, 1); assert.equal(f.requests.filter(r => servicePath(r.path)).length, 0);
+    } finally { f.close(); }
+  });
+}
+for (const change of ['CLOSED', 'identity', 'live']) consumerCase(`KAFRA ${change} invalidates delayed mount`, async () => {
+  const f = consumerFixture('KAFRA'), transport = globalThis.fetch, metadata = deferred();
+  globalThis.fetch = (path, options) => path === '/kafra-themes-manifest.json' ? metadata.promise : transport(path, options);
+  try {
+    const {mountKafra} = await import('../ops/ro-stack/dashboard/kafra-surface.mjs'); mountKafra();
+    f.tab.click(); await f.settle(); assert.equal(f.panel.dataset.serviceState, 'READY');
+    if (change === 'CLOSED') { f.window.ServiceEntryContext.close(); assert.equal(f.panel.dataset.serviceState, 'CLOSED'); }
+    if (change === 'identity') f.window.getServiceEntryIdentity = () => 8;
+    if (change === 'live') f.bus.observe(7, 'delta', {rev: 22, map: 'prontera', mode: 'AUTO_FARM'});
+    metadata.resolve(new Response(JSON.stringify({themes: []}))); await f.settle();
+    assert.equal(Boolean(f.panel.querySelector('.town-service-surface')), false, 'stale context must invalidate the pending real mount');
+    if (change === 'CLOSED') assert.equal(f.panel.dataset.serviceState, 'CLOSED');
+    assert.equal(f.posts().length, 1);
+    assert.equal(f.requests.filter(r => r.path === '/api/kafra').length, 0, 'late mount cannot read the stale list');
+  } finally { f.close(); }
+});
+
+for (const outcome of ['reject', 'reopen']) consumerCase(`KAFRA late metadata ${outcome} preserves generation`, async () => {
+  const f = consumerFixture('KAFRA'), transport = globalThis.fetch, metadata = deferred();
+  globalThis.fetch = (path, options) => path === '/kafra-themes-manifest.json' ? metadata.promise : transport(path, options);
+  try {
+    const {mountKafra} = await import('../ops/ro-stack/dashboard/kafra-surface.mjs'); mountKafra();
+    f.tab.click(); await f.settle(); assert.equal(f.panel.dataset.serviceState, 'READY');
+    f.window.ServiceEntryContext.close();
+    if (outcome === 'reopen') { f.document.querySelector('.service-entry-retry').click(); await f.settle(); }
+    metadata.resolve(new Response(JSON.stringify({themes: []}), {status: outcome === 'reject' ? 503 : 200})); await f.settle();
+    assert.equal(f.panel.dataset.serviceState, outcome === 'reject' ? 'CLOSED' : 'READY', 'old completion cannot overwrite the current generation');
+    assert.equal(f.posts().length, outcome === 'reject' ? 1 : 2);
+    assert.equal(f.requests.filter(r => r.path === '/api/kafra').length, outcome === 'reject' ? 0 : 1, 'only the current mount may read');
+    assert.equal(Boolean(f.panel.querySelector('.town-service-surface')), outcome === 'reopen');
+  } finally { f.close(); }
+});
+
 // Rerun unchanged public-behavior assertions under each in-memory mutation.
 // Loader errors, crashes and timeouts do not count as a kill (same rule as test-g211-w2b-mutations).
 for (const name of Object.keys(mutations)) {
@@ -422,8 +604,10 @@ for (const name of Object.keys(mutations)) {
     assert.ok(freemem() >= 4 * 2 ** 30, 'available memory must be >=4 GiB');
     const env = {...process.env, SVC_RACE_MUTANT: name};
     delete env.NODE_TEST_CONTEXT; // a new test runner, not a recursive node:test worker
+    const selected = name === 'ready-entry-handoff' ? '^UI consumer AUCTION healthy navigation$' :
+      name === 'opening-retry-intent' ? '^UI consumer KAFRA mount failure retry$' : '^(新進場|重開|UI CHECKING)';
     const child = spawnSync(process.execPath, ['--max-old-space-size=512', '--test', '--test-concurrency=1',
-      '--test-timeout=15000', '--test-name-pattern=^(新進場|重開|UI CHECKING)', fileURLToPath(import.meta.url)],
+      '--test-timeout=15000', `--test-name-pattern=${selected}`, fileURLToPath(import.meta.url)],
     {cwd: root, env, encoding: 'utf8', timeout: 45000,
       maxBuffer: 2 * 1024 * 1024, windowsHide: true});
     const output = (child.stdout ?? '') + (child.stderr ?? '');
