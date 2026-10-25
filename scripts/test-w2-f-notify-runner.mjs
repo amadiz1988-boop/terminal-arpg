@@ -151,7 +151,15 @@ test('served executable selection retains Windows and selects PowerShell 7 on no
 
 test('notify canonical identity rejects aliases across script, test, serial and npm; discovery uses that identity', async () => {
   const {symlinkSync} = await import('node:fs');
-  const {discoverNotifyTests} = await import('./lib/notify-plan.mjs');
+  const {discoverNotifyTests, normalizeNotifyFile} = await import('./lib/notify-plan.mjs');
+  const automatic = new Set([...notifyActions(), ...notifyActions([{runner: 'npm', script: 'test'}])]
+    .flatMap(action => action.files.filter(file => file.startsWith('scripts/test-'))));
+  const groups = JSON.parse(readFileSync(new URL('./fixtures/g211-test-dispositions.json', import.meta.url)))
+    .map(group => group.files.map(normalizeNotifyFile));
+  for (const file of discoverNotifyTests()) {
+    const owners = Number(automatic.has(file)) + groups.filter(files => files.includes(file)).length;
+    assert.equal(owners, 1, `${file}: canonical discovery requires exactly one disposition`);
+  }
   fixture(() => {
     writeFileSync('scripts/test-mark.mjs', "throw new Error('duplicate plan must be rejected before spawn');\n");
     symlinkSync('test-mark.mjs', 'scripts/test-alias.mjs', 'file');
