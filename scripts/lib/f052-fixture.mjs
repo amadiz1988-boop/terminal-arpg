@@ -1,0 +1,57 @@
+import vm from 'node:vm';
+import {Readable} from 'node:stream';
+import {randomUUID} from 'node:crypto';
+import {readRepo, between, functionSource} from './g211-tt/dashboard-slice.mjs';
+import {createItemActionAdmission, isPlayerCommandRoute} from '../../ops/ro-stack/item-action-admission.mjs';
+import {createCommandGate} from '../../ops/ro-stack/command-gate.mjs';
+import {admissionVerdict, withAdmission} from '../../ops/ro-stack/command-admission-mark.mjs';
+import {queueFullResponse, databaseQueueFull} from '../../ops/ro-stack/dashboard-query-monitor.mjs';
+import {codedErrorBody} from '../../ops/ro-stack/password-account-gate.mjs';
+import {httpErrorStatus} from '../../ops/ro-stack/http-error-status.mjs';
+import {assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit} from '../../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
+
+const source = readRepo('ops/ro-stack/dashboard.mjs');
+export const refusal = {error: '自動技能設定目前停用', code: 'SKILL_AUTOMATION_DISABLED', admission: 'refused'};
+export const payload = () => ({commandId: randomUUID(), mode: 'attack', enabled: true, skillId: 1, level: 1});
+
+// Same complete handler/gate/admission path as test-server-command-admission; no server/DB/runtime is started.
+export function serverFixture({controller = null, mode = 'production', authenticated = true, canWrite = true, originAllowed = true} = {}) {
+  const calls = Object.fromEntries(['controller', 'live', 'revision', 'sql', 'replay', 'queue', 'stop', 'wait', 'write'].map(key => [key, 0]));
+  const forbidden = key => async () => { calls[key]++; throw new Error(`unexpected ${key}`); };
+  const account = {accountId: 20, characterId: 30};
+  const HttpError = vm.runInNewContext(between(source, 'class HttpError extends Error {', '\nconst serviceEntryAdmission') + '\nHttpError', {Error});
+  const errors = vm.runInNewContext(between(source, 'const PLAYER_REFUSAL_CODES', '// END PLAYER_REFUSAL_CODES') + '\n({playerRefusalCode})');
+  const context = vm.createContext({URL, performance, Buffer, Error, HttpError, ...errors,
+    queueFullResponse, databaseQueueFull, codedErrorBody, httpErrorStatus, admissionVerdict, isPlayerCommandRoute,
+    assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
+    console: {error: (...args) => { if (args.at(-1)?.name === 'ReferenceError') throw args.at(-1); }},
+    mutationMethods: new Set(['POST', 'PUT', 'DELETE', 'PATCH']), petRouteDisabled: () => false,
+    discordRouteHandler: async () => false, googleRouteHandler: async () => false,
+    mutationOriginAllowed: () => originAllowed, sessionAccount: async () => authenticated ? account : null,
+    supportContextFromAccount: () => null, handleAdminRescueRequest: async () => false,
+    handleAdminTestFixtureCommand: async () => false, handleCrSupplyConfigTest: async () => false,
+    handleAdminFixtureNavigationRequest: async () => false, handleGachaRequest: async () => false,
+    getOwnershipCommand: forbidden('replay'), getOwnershipCommandView: forbidden('replay'),
+    readGachaNativeModel: forbidden('live'), gachaLive: forbidden('live'), jobChangeReaders: {readLive: forbidden('live')},
+    worldTree: {serviceForRoute: () => null}, discordAccountAuth: {requiresAccessCheck: false},
+    stateSseBroker: {canWrite: () => canWrite}, playerCommandCap: () => {}, runtimeMode: mode,
+    SERVER_AGENT_OWNER: 'SERVER_AGENT',
+    readCharacterControllerStatus: async () => { calls.controller++; if (controller instanceof Error) throw controller; return controller; },
+    readCharacterLiveStatus: forbidden('live'), readAgentStateRow: forbidden('live'),
+    readCharacterRevision: forbidden('revision'), sql: forbidden('sql'),
+    queueOwnershipCommand: forbidden('queue'), stopWorker: forbidden('stop'), waitForCommandResult: forbidden('wait'),
+    setAutomationIntent: forbidden('write'),
+    queueSkillAutomation: async (_account, body) => { calls.queue++; return {isolated: true, mode: body.mode}; },
+    submitPlayerCommand: createItemActionAdmission({HttpError, recoverReplay: forbidden('replay')}),
+    json: (response, status, data) => ({status, data: response.playerCommandRoute ? withAdmission(status, data, response.admissionVerdict) : data}),
+  });
+  vm.runInContext(`${functionSource(source, 'publicErrorMessage')}\nconst requestBodyCache = new WeakMap();\n${functionSource(source, 'requestBody')}\n${functionSource(source, 'handleDashboardRequest')}\nthis.handle = handleDashboardRequest; this.parse = requestBody;`, context);
+  const gate = createCommandGate({mode: 'enforce'});
+  const post = async (body = payload(), headers = {}) => {
+    const request = Readable.from([Buffer.from(typeof body === 'string' ? body : JSON.stringify(body))]);
+    Object.assign(request, {method: 'POST', url: '/api/skill-automation', headers});
+    const result = await gate.request(request, {once() {}}, context.parse, context.json, () => context.handle(request, {once() {}}));
+    return {status: result.status, body: JSON.parse(JSON.stringify(result.data))};
+  };
+  return {post, calls};
+}
