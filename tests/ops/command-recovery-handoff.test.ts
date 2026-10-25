@@ -191,6 +191,12 @@ it('the app stream close hands off C8 on reconnect but its permanent close cance
     await release();
     expect([...a.reads].sort()).toEqual(temporary ? ids : []);
     expect(a.closed.size).toBe(temporary ? 9 : 0);
+    if (!temporary) {
+      triggers.reconnect(a); await drain();
+      // A later entry may select eight observers, but must not inherit the old ninth obligation.
+      expect(a.reads).toHaveLength(8);
+      expect(a.closed.size).toBe(8);
+    }
   }
 }, 15000);
 
