@@ -1,3 +1,9 @@
+## 2026-10-26 06:57:18 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #382 MERGED -> ad913b102c7cd80da1ade7055f14827f607ae35b
+
+head 01d91be044d0075b2883b3d959cbab04c675de2b, --match-head-commit
+
+CI GREEN, batch baseline 5c9e57348dbce3ad0eb81f8470e5bbda6157cb1e, heads 01d91be044d0075b2883b3d959cbab04c675de2b, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-3b91137009be4b04ad922a5267899bfc, 1398s
+
 ## 2026-10-26 06:56:02 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #382 @ 01d91be044d0075b2883b3d959cbab04c675de2b
 
 211 F008：伺服器不再送 degraded 等待；只有 Native full 解鎖（退休 server-degraded consumer）
