@@ -1,3 +1,12 @@
+## 2026-10-25 22:15:09 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #121 @ e64a13326cb147a70888af8d3bc7c4937a02f505
+
+Native lock 呼叫端遷移到 helper（PR-2）
+
+CI GREEN, batch baseline cd2268e25a0ac9b71728b67dcff44250b8658fbd, heads e64a13326cb147a70888af8d3bc7c4937a02f505, logs E:\codex-task-data\g211-merge-gate\runs\logs\native-batch-688b14585bdc46818a6e0875e19694b5, 3953s
+
+Tests approval: 中控 10/25：1 個測試檔為 helper 擴充對應的呼叫端測試；sol 審查 g211-pr121-review PASS 0/0/1；e64a1332 只 merge main 解 4 檔衝突，定向 helper 13/13、caller 14/14，變異 10＋9 全殺、main/PR 同點基線紅重現
+SkipCi: False
+
 ## 2026-10-25 21:54:38 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #374 MERGED -> 4f2ec1cb1f4033d46da07ce4831a7536092c1deb
 
 head 5e197043f8d7da8be8f6e02d4883a12f43817730, --match-head-commit
