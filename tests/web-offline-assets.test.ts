@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { materializeRecordedAssets, safeLocalPath } from '../scripts/prepare-web-offline-assets.mjs';
 
@@ -130,6 +130,95 @@ describe('offline private asset preparation', () => {
     if (failure) throw failure;
     if (readdirSync(dirname(link)).includes(basename(link))) throw Error('symlink fixture cleanup left the link');
     if (existsSync(external)) throw Error('symlink fixture cleanup must not recreate the external file');
+  });
+
+  it('rejects a dangling link addressed by its native 8.3 alias', () => {
+    // E: has 8dot3 disabled. Use the system volume for this native-name fixture.
+    const root = mkdtempSync(join(homedir(), 'AppData/Local/Temp/web-offline-alias-'));
+    roots.push(root);
+    const link = join(root, 'long-dangling-symlink-name.webp');
+    const external = join(root, 'external.webp');
+    symlinkSync(external, link, 'file');
+    const listing = spawnSync('cmd.exe', ['/d', '/c', 'dir', '/x', '/a', root], {
+      encoding: 'utf8', timeout: 10000, windowsHide: true,
+    });
+    expect(listing.error).toBeUndefined();
+    expect(listing.status).toBe(0);
+    const alias = listing.stdout.match(/\b[A-Z0-9_-]+~\d+\.WEB\b/i)?.[0];
+    expect(alias).toBeDefined();
+    const shortLink = join(root, alias!);
+    expect(() => safeLocalPath(shortLink, undefined, {
+      lstatSync: (value: string, options: { throwIfNoEntry: boolean }) =>
+        value === shortLink ? undefined : lstatSync(value, options),
+    })).toThrow('asset_symlink_forbidden');
+    expect(existsSync(external)).toBe(false);
+  }, 30000);
+
+  it.each(['EACCES', 'EMFILE', 'EIO'])('rejects a hidden dangling link even when directory enumeration fails with %s', (code) => {
+    const f = fixture();
+    const external = join(f.root, 'external.webp');
+    rmSync(f.source);
+    symlinkSync(external, f.source, 'file');
+    expect(() => safeLocalPath(f.source, undefined, {
+      lstatSync: (value: string, options: { throwIfNoEntry: boolean }) =>
+        value === f.source ? undefined : lstatSync(value, options),
+      opendirSync: () => { throw Object.assign(new Error(code), { code }); },
+    })).toThrow('asset_symlink_forbidden');
+    expect(existsSync(external)).toBe(false);
+  });
+
+  it('rejects a symlink returned by the second lstat after missing-path queries', () => {
+    const f = fixture();
+    const external = join(f.root, 'external.webp');
+    rmSync(f.source);
+    symlinkSync(external, f.source, 'file');
+    // Capture actual link Stats while its target exists, independently of the
+    // volume-specific dangling lstat behavior.
+    writeFileSync(external, f.bytes);
+    const linkInfo = lstatSync(f.source);
+    unlinkSync(external);
+    let calls = 0;
+    expect(() => safeLocalPath(f.source, undefined, {
+      lstatSync: (value: string, options: { throwIfNoEntry: boolean }) => {
+        if (value !== f.source) return lstatSync(value, options);
+        return ++calls === 1 ? undefined : linkInfo;
+      },
+      readlinkSync: () => { throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' }); },
+    })).toThrow('asset_symlink_forbidden');
+    expect(existsSync(external)).toBe(false);
+  });
+
+  it('materializes a genuinely absent differently-cased file in a case-sensitive directory', () => {
+    const f = fixture();
+    const parent = dirname(f.target);
+    mkdirSync(parent, { recursive: true });
+    const setup = spawnSync('fsutil.exe', ['file', 'setCaseSensitiveInfo', parent, 'enable'], {
+      encoding: 'utf8', timeout: 10000, windowsHide: true,
+    });
+    expect(setup.error).toBeUndefined();
+    expect(setup.status, setup.stdout + setup.stderr).toBe(0);
+    const sibling = join(parent, 'FIXTURE.webp');
+    writeFileSync(sibling, 'preserve case-sensitive sibling');
+    expect(lstatSync(f.target, { throwIfNoEntry: false })).toBeUndefined();
+    expect(materializeRecordedAssets(f.checkout, [f.asset])).toBe(1);
+    expect(readFileSync(f.target)).toEqual(f.bytes);
+    expect(readFileSync(sibling, 'utf8')).toBe('preserve case-sensitive sibling');
+  }, 30000);
+
+  it.each(['EACCES', 'EMFILE', 'EIO', 'EINVAL'])('fails closed when the native link query fails with %s', (code) => {
+    const f = fixture();
+    expect(() => safeLocalPath(f.target, undefined, {
+      readlinkSync: () => { throw Object.assign(new Error(code), { code }); },
+    })).toThrow(code);
+    expect(existsSync(f.target)).toBe(false);
+  });
+
+  it.each(['EACCES', 'EIO'])('fails closed when lstat fails with %s', (code) => {
+    const f = fixture();
+    expect(() => safeLocalPath(f.target, undefined, {
+      lstatSync: () => { throw Object.assign(new Error(code), { code }); },
+    })).toThrow(code);
+    expect(existsSync(f.target)).toBe(false);
   });
 
   it.each(['ghost-island-production', 'private-assets/local-ingest'])('rejects forbidden source and destination %s', (name) => {
