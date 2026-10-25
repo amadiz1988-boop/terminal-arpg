@@ -657,10 +657,10 @@ for (const failures of [['service', 'service'], ['lookup', 'service'], ['service
       assert.equal(f.requests.length, before, 'third failure blocks fourth lookup/service GET/mount');
       assert.deepEqual(retryVisibility, [false, true], 'each run consumes exactly one failure, not zero or two');
       assert.equal(f.panel.querySelector('.town-service-surface'), null);
+      assert.equal(f.storage.getItem('service-entry-ready-7'), ready);
       f.document.querySelector('.service-entry-back').click(); f.tab.click(); await f.settle();
       assert.equal(f.requests.length, before, 'navigation cannot wash away the failure budget');
       assert.equal(f.document.querySelector('.service-entry-retry').hidden, true);
-      assert.equal(f.storage.getItem('service-entry-ready-7'), ready);
     } finally { f.close(); }
   });
 }

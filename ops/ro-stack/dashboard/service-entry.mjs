@@ -55,6 +55,8 @@ function lockEntries(locked) {
   if(locked)serviceLock??=teleportLock.claim('service-entry');else{teleportLock.release(serviceLock);serviceLock=null;}
 }
 function paint(state, detail, {countFailure = true} = {}) {
+  // A failed explicit read is not a pending Native result; use the same once-per-run budget.
+  if(state==='CHECKING' && detail?.readError!==undefined)return paint('ERROR',detail.readError,{countFailure});
   const view = active; if (!view) return;
   const generation=view.mountGeneration;
   const isCurrent=()=>active===view && view.mountGeneration===generation && view.panel.classList.contains('active') &&

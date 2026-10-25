@@ -330,8 +330,8 @@ export class ServiceEntrySession {
             if (serviceKind === 'JOB_CHANGE') snapshot = jobChangeSnapshot({command, intent, live});
             else {
               try { snapshot = await this.request(serviceSnapshotPath(serviceKind)); }
-              catch {
-                if (current()) this.emit('CHECKING');
+              catch (error) {
+                if (current()) this.emit('CHECKING', {readError: error.message});
                 return false; // explicit reopen read failed; keep the settled key, never resend entry
               }
             }
