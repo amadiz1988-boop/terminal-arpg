@@ -39,9 +39,3 @@ export function nonOverlappingTask(operation, event) {
     }
   };
 }
-
-export function startBackgroundInterval(operation, intervalMs, event) {
-  const timer = setInterval(nonOverlappingTask(operation, event), intervalMs);
-  timer.unref();
-  return timer;
-}
