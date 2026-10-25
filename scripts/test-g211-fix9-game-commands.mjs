@@ -90,7 +90,7 @@ for(const kind of ['AFK','reset'])test(`${kind} BFCache restores original observ
 for(const mismatch of ['character','command','error-character'])test(`skill ignores foreign nested HTTP terminal (${mismatch}) and still observes original ID`,async()=>{
  const h=harness(),work=h.skill();await flush();
  const foreign={commandId:mismatch==='command'?'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee':id,charId:mismatch==='command'?7:8,status:'REJECTED',reasonCode:'DENIED'};
- try {if(mismatch==='error-character')h.requests[0].reject(Object.assign(Error('foreign'),{status:409,payload:{command:foreign}}));else h.requests[0].resolve({command:foreign});await flush();assert.deepEqual([...h.c.StateDelta.commands.pending()],[id],'foreign receipt must not become this command terminal');h.c.StateDelta.commands.deliver({command:{commandId:id,charId:7,action:'allocate_skill_point',status:'CONFIRMED',receipt:{skillId:1,level:2,points:2,up:true}}});await work;}finally{h.cancel();await work;}
+ try {if(mismatch==='error-character')h.requests[0].reject(Object.assign(Error('foreign'),{status:409,payload:{command:foreign}}));else h.requests[0].resolve({command:foreign});await flush();assert.deepEqual([...h.c.StateDelta.commands.pending()],[id],'foreign receipt must not become this command terminal');h.push('CONFIRMED');await work;}finally{h.cancel();await work;}
 });
 for(const phase of ['response','catch'])test(`stat parent rejects silent writer replacement through ${phase}`,async()=>{
  const h=harness();h.c.stateWriter={token:()=> 'old'};const work=h.c.startStat();await flush();

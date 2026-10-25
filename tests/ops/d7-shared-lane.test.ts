@@ -65,6 +65,7 @@ function rig() {
       lastState = { ...lastState, derived: mergeProjectedDerived(lastState.derived, fields) };
       setCharacter(lastState.character, lastState.derived);
     };
+    this.nativeFrame = fields => this.native(StateDelta.project(fields, 7, lastState).derived);
     this.change = () => { resetAppCommandScope(); lastState = { character: { charId: 8 }, derived: lastState.derived }; };
   `, c, app);
   return { c, node, requests, timers,
@@ -87,25 +88,35 @@ function rig() {
 }
 const flush = async () => { for (let i = 0; i < 8; i++) await new Promise(resolve => setImmediate(resolve)); };
 
-describe('D7 shared UI lane / Native fields and receipt-only settlement', () => {
-  it.each(['fields-first', 'closed-first'])('skill stale retirement works with %s ordering', async order => {
-    const h = rig(), skill = h.skill(2);
-    const fields = () => h.c.native({ skills: [{ id: 2, level: 4, up: false }], skillPoint: 0,
-      domainRevisions: { inventory: 2, vitals: 2 } });
+describe('D7 shared UI lane / stat Native fields and receipt-only settlement', () => {
+  it.each(['fields-first', 'closed-first'])('raw Native stats retire closed slots without a stat revision with %s ordering', async order => {
+    const h = rig();
+    const fields = () => h.c.nativeFrame({ stats: { str: 9, agi: 1, vit: 1, int: 1, dex: 1, luk: 1, points: 84 } });
+    fields(); // A field accepted before submission cannot retire later intents.
+    for (let i = 0; i < 8; i++) void h.c.add('str');
     if (order === 'fields-first') fields();
-    h.push(0, 'FAILED', { reasonCode: 'RUNTIME_RESTARTED_RESULT_UNKNOWN' });
-    await skill.done;
+    for (let i = 0; i < 8; i++) h.push(i, 'FAILED', { reasonCode: 'RUNTIME_RESTARTED_RESULT_UNKNOWN' });
+    await flush();
     if (order === 'closed-first') {
-      expect(h.c.pending()).toBe(1);
+      expect(h.c.pending()).toBe(8);
+      expect((await h.c.add('agi')).reason).toBe('queue_full');
+      h.c.nativeFrame({ skp: 7 });
+      expect(h.c.pending()).toBe(8);
+      h.c.native({ str: 50, statusPoint: 0, domainRevisions: { stat: 0 } });
+      expect(h.c.pending()).toBe(8); // Rejected stale fields are not accepted freshness.
+      h.c.nativeFrame({ stats: { str: 9 } });
+      expect(h.c.pending()).toBe(8); // Wait for the points field as well.
       fields();
     }
     expect(h.c.pending()).toBe(0);
-    const next = h.skill(2);
-    expect(h.requests).toHaveLength(2);
-    h.c.change(); await next.done;
+    expect(h.c.view()).toMatchObject({ str: 9, statusPoint: 84 });
+    expect(h.c.state().derived.domainRevisions.stat).toBe(1);
+    const next = h.c.add('agi');
+    expect(h.requests).toHaveLength(9);
+    h.c.change(); await next;
   });
 
-  it.each([['stat', 'resolve'], ['stat', 'reject'], ['skill', 'resolve'], ['skill', 'reject']])('HTTP %s %s can enrich a receiptless terminal without another push', async (kind, transport) => {
+  it.each([['stat', 'resolve'], ['stat', 'reject']])('HTTP %s %s can enrich a receiptless terminal without another push', async (kind, transport) => {
     const h = rig(), done = kind === 'stat' ? h.c.add('str') : h.skill().done;
     h.push(0, 'CONFIRMED'); await flush();
     const command = { commandId: h.requests[0].body.commandId, charId: 7, action: `allocate_${kind}_point`, status: 'CONFIRMED',
@@ -136,7 +147,7 @@ describe('D7 shared UI lane / Native fields and receipt-only settlement', () => 
     expect(h.requests).toHaveLength(9);
     h.c.change(); await skill.done;
   });
-  it.each(['stat', 'skill'])('a late %s receipt enriches the same terminal without notifying ordinary observers twice', async kind => {
+  it.each(['stat'])('a late %s receipt enriches the same terminal without notifying ordinary observers twice', async kind => {
     const h = rig(), skill = kind === 'skill' ? h.skill() : null;
     const done = skill?.done ?? h.c.add('str');
     let updates = 0;
@@ -246,24 +257,16 @@ describe('D7 shared UI lane / Native fields and receipt-only settlement', () => 
     expect(h.requests.map(r => r.path)).toEqual(['/api/status-point']);
   });
 
-  it.each(['fields-first', 'receipt-first'])('skill receipt only settles with %s ordering', async order => {
+  it('skill preserves main optimism and ordinary terminal settlement while Native only sends skp', async () => {
     const h = rig(), skill = h.skill();
     expect(skill.button.disabled).toBe(true);
-    expect(h.c.state().derived.skills[0].level).toBe(1);
-    expect(h.c.state().derived.skillPoint).toBe(8);
-    const fields = () => h.c.native({ skills: [{ id: 1, level: 6, lv: 6, up: false }], basicSkillLevel: 6, skillPoint: 2 });
-    if (order === 'fields-first') fields();
-    h.push(0, 'CONFIRMED', { receipt: { skillId: 1, level: 5, points: 0, up: true } });
+    expect(h.c.state().derived.skills[0]).toMatchObject({ level: 2, lv: 2, up: true });
+    expect(h.c.state().derived.skillPoint).toBe(7);
+    h.c.nativeFrame({ skp: 6 });
+    expect(h.c.state().derived.skillPoint).toBe(6);
+    expect(h.c.state().derived.skills[0].level).toBe(2);
+    h.push(0, 'CONFIRMED');
     await skill.done;
-    if (order === 'receipt-first') {
-      expect(h.c.state().derived.skills[0]).toMatchObject({ level: 1, up: true });
-      expect(h.c.state().derived.basicSkillLevel).toBeUndefined();
-      expect(h.c.state().derived.skillPoint).toBe(8);
-      fields();
-    }
-    expect(h.c.state().derived.skills[0]).toMatchObject({ level: 6, lv: 6, up: false });
-    expect(h.c.state().derived.basicSkillLevel).toBe(6);
-    expect(h.c.state().derived.skillPoint).toBe(2);
     expect(skill.button.disabled).toBe(false);
     expect(h.c.pending()).toBe(0);
     expect(h.requests.map(r => r.path)).toEqual(['/api/skill-point']);

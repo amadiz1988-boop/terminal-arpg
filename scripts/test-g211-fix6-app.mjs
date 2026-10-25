@@ -70,17 +70,15 @@ function harness() {
   const replay = c.StateDelta.createCommandReplay({ bus, charId: () => c.state().character.charId,
     read: async (cid, id) => { reads.push([cid, id]); const request = requests.find(r => r.body?.commandId === id);
       return { commandId: id, charId: cid, status: 'CONFIRMED',
-        ...(request?.path === '/api/status-point' ? { action: 'allocate_stat_point', receipt: { stat: request.body.stat, value: 2, points: 98, applied: 1 } } :
-          request?.path === '/api/skill-point' ? { action: 'allocate_skill_point', receipt: { skillId: request.body.skillId, level: 2, points: 2, up: true } } : {}) }; } });
+        ...(request?.path === '/api/status-point' ? { action: 'allocate_stat_point', receipt: { stat: request.body.stat, value: 2, points: 98, applied: 1 } } : {}) }; } });
   return { c, bus, replay, timers, nodes, node, requests, reads, refreshes, ui,
     emit(type, event = {}) { for (const fn of listeners.get(type) ?? []) fn(event); },
     fire(ms) { const fired = [...timers].filter(([, value]) => value.ms === ms); for (const [id, value] of fired) { timers.delete(id); value.fn(); } return fired.length; },
     skill() { const button = { dataset: { skillId: '1' }, disabled: false }; return { button, done: node('#skillList').onclick({ target: { closest: () => button } }) }; },
     deliver(id, status, extra = {}) { bus.deliver({ command: { commandId: id, charId: 7, status, ...extra } }); },
     confirm(id, extra = {}) { const request = requests.find(r => r.body?.commandId === id);
-      const receipt = request.path === '/api/status-point' ? { stat: request.body.stat, value: 2, points: 98, applied: 1 }
-        : { skillId: request.body.skillId, level: 2, points: 2, up: true };
-      bus.deliver({ command: { commandId: id, charId: 7, action: request.path === '/api/status-point' ? 'allocate_stat_point' : 'allocate_skill_point',
+      const receipt = { stat: request.body.stat, value: 2, points: 98, applied: 1 };
+      bus.deliver({ command: { commandId: id, charId: 7, action: 'allocate_stat_point',
         status: 'CONFIRMED', receipt, ...extra } }); },
   };
 }
@@ -145,9 +143,7 @@ for (const status of ['CONFIRMED', 'REJECTED', 'CANCELLED', 'FAILED']) for (cons
     const h = harness(), skill = h.skill(), id = accept(h); await flush();
     if (late) { assert.equal(h.fire(15000), 1); await flush(); assert.equal(h.node('#skillNotice').textContent, '結果確認中'); }
     h.c.push({ skillPoint: 1, skills: [{ id: 1, level: 2 }, { id: 2, level: 5 }], hp: 77 });
-    if (status === 'CONFIRMED') h.confirm(id, { receipt: { skillId: 1, level: 2, points: 1, up: true } });
-    else h.deliver(id, status, { reasonCode: 'insufficient_skill_points' });
-    await skill.done;
+    h.deliver(id, status, { reasonCode: status === 'CONFIRMED' ? null : 'insufficient_skill_points' }); await skill.done;
     assert.equal(h.refreshes.length, 0, 'terminal result must not refresh whole state');
     assert.equal(h.requests.length, 1); assert.equal(h.c.state().derived.hp, 77, 'other pushed fields survive rejection');
     assert.equal(h.c.state().derived.skills[1].level, 5, 'another skill push survives rejection');
@@ -184,8 +180,8 @@ test('M4 skill transport uncertainty retains optimistic value/observer until ter
   const h = harness(), skill = h.skill(), id = h.requests[0].body.commandId;
   h.requests[0].reject(new Error('connection lost')); await flush();
   assert.deepEqual([...h.bus.pending()], [id], 'watch the submitted id even if HTTP response is lost');
-  assert.equal(h.c.state().derived.skills[0].level, 1); assert.equal(h.requests.length, 1);
-  h.confirm(id); await skill.done;
+  assert.equal(h.c.state().derived.skills[0].level, 2); assert.equal(h.requests.length, 1);
+  h.deliver(id, 'CONFIRMED'); await skill.done;
   assert.equal(h.node('#skillNotice').textContent, '伺服器已確認技能配點'); assert.equal(h.refreshes.length, 0);
 });
 
@@ -238,7 +234,7 @@ test('review skill authoritative points/level, including same-value push, are ne
 
 test('review CONFIRMED before lost HTTP response never downgrades the terminal success notice', async () => {
   const h = harness(), skill = h.skill(), id = h.requests[0].body.commandId;
-  h.confirm(id); await skill.done;
+  h.deliver(id, 'CONFIRMED'); await skill.done;
   h.requests[0].reject(new Error('connection lost')); await flush();
   assert.equal(h.node('#skillNotice').textContent, '伺服器已確認技能配點'); assert.equal(h.bus.pending().length, 0);
 });
@@ -427,7 +423,7 @@ test('review rebuilt skill button cannot submit a second projection for the same
   try {
     const rebuilt = h.skill();
     assert.equal(h.requests.length, 1, 'DOM replacement must not bypass the per-skill pending lock');
-    await rebuilt.done; assert.equal(h.c.state().derived.skills[0].level, 1); assert.equal(h.c.state().derived.skillPoint, 3);
+    await rebuilt.done; assert.equal(h.c.state().derived.skills[0].level, 2); assert.equal(h.c.state().derived.skillPoint, 2);
     h.deliver(firstId, 'REJECTED', { reasonCode: 'DENIED' }); await first.done;
     assert.equal(h.c.state().derived.skills[0].level, 1); assert.equal(h.c.state().derived.skillPoint, 3);
     const next = h.skill(); assert.equal(h.requests.length, 2, 'terminal result releases the skill key');
@@ -479,9 +475,6 @@ for (const afterDeadline of [false, true]) for (const status of ['CONFIRMED', 'R
     if (status === 'CONFIRMED') { h.replay.opened(); h.replay.full({ epoch: 'skill-bfcache' }); await flush(); assert.deepEqual(h.reads, [[7, id]]); }
     else h.deliver(id, status, { reasonCode: 'DENIED' });
     await skill.done;
-    assert.equal(h.c.state().derived.skills[0].level, 1, 'replayed receipt closes the original command without painting its level');
-    assert.equal(h.c.state().derived.skillPoint, 3);
-    if (status === 'CONFIRMED') h.c.push({ skills: [{ id: 1, level: 2 }, { id: 2, level: 4 }], skillPoint: 2 });
     assert.equal(h.c.state().derived.skills[0].level, status === 'CONFIRMED' ? 2 : 1);
     assert.equal(h.c.state().derived.skillPoint, status === 'CONFIRMED' ? 2 : 3);
     assert.equal(h.requests.length, 1); assert.equal(h.refreshes.length, 0); assert.equal(h.bus.pending().length, 0);
