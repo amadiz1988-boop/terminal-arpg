@@ -8,7 +8,13 @@ import { basename, dirname, join } from 'node:path';
 import { materializeRecordedAssets, safeLocalPath } from '../scripts/prepare-web-offline-assets.mjs';
 
 const roots: string[] = [];
-afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }); });
+const links: string[] = [];
+afterEach(() => {
+  // Remove link entries directly before recursive cleanup; Windows can hide
+  // dangling entries from lstat even though they still keep a directory busy.
+  for (const link of links.splice(0)) rmSync(link, { force: true });
+  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+});
 const fixture = () => {
   const root = mkdtempSync(join(tmpdir(), 'web-offline-assets-'));
   roots.push(root);
@@ -132,21 +138,26 @@ describe('offline private asset preparation', () => {
     if (existsSync(external)) throw Error('symlink fixture cleanup must not recreate the external file');
   });
 
-  it('rejects a dangling link addressed by its native 8.3 alias', () => {
-    // E: has 8dot3 disabled. Use the system volume for this native-name fixture.
-    const root = mkdtempSync(join(homedir(), 'AppData/Local/Temp/web-offline-alias-'));
+  it('rejects a hidden dangling link by native path identity, including Windows 8.3 aliases', () => {
+    // E: has 8dot3 disabled. Use the system volume for the Windows alias fixture.
+    const base = process.platform === 'win32' ? join(homedir(), 'AppData/Local/Temp') : tmpdir();
+    const root = mkdtempSync(join(base, 'web-offline-alias-'));
     roots.push(root);
     const link = join(root, 'long-dangling-symlink-name.webp');
     const external = join(root, 'external.webp');
+    links.push(link);
     symlinkSync(external, link, 'file');
-    const listing = spawnSync('cmd.exe', ['/d', '/c', 'dir', '/x', '/a', root], {
-      encoding: 'utf8', timeout: 10000, windowsHide: true,
-    });
-    expect(listing.error).toBeUndefined();
-    expect(listing.status).toBe(0);
-    const alias = listing.stdout.match(/\b[A-Z0-9_-]+~\d+\.WEB\b/i)?.[0];
-    expect(alias).toBeDefined();
-    const shortLink = join(root, alias!);
+    let shortLink = link;
+    if (process.platform === 'win32') {
+      const listing = spawnSync('cmd.exe', ['/d', '/c', 'dir', '/x', '/a', root], {
+        encoding: 'utf8', timeout: 10000, windowsHide: true,
+      });
+      expect(listing.error).toBeUndefined();
+      expect(listing.status).toBe(0);
+      const alias = listing.stdout.match(/\b[A-Z0-9_-]+~\d+\.WEB\b/i)?.[0];
+      expect(alias).toBeDefined();
+      shortLink = join(root, alias!);
+    }
     expect(() => safeLocalPath(shortLink, undefined, {
       lstatSync: (value: string, options: { throwIfNoEntry: boolean }) =>
         value === shortLink ? undefined : lstatSync(value, options),
@@ -158,6 +169,7 @@ describe('offline private asset preparation', () => {
     const f = fixture();
     const external = join(f.root, 'external.webp');
     rmSync(f.source);
+    links.push(f.source);
     symlinkSync(external, f.source, 'file');
     expect(() => safeLocalPath(f.source, undefined, {
       lstatSync: (value: string, options: { throwIfNoEntry: boolean }) =>
@@ -171,6 +183,7 @@ describe('offline private asset preparation', () => {
     const f = fixture();
     const external = join(f.root, 'external.webp');
     rmSync(f.source);
+    links.push(f.source);
     symlinkSync(external, f.source, 'file');
     // Capture actual link Stats while its target exists, independently of the
     // volume-specific dangling lstat behavior.
@@ -192,11 +205,13 @@ describe('offline private asset preparation', () => {
     const f = fixture();
     const parent = dirname(f.target);
     mkdirSync(parent, { recursive: true });
-    const setup = spawnSync('fsutil.exe', ['file', 'setCaseSensitiveInfo', parent, 'enable'], {
-      encoding: 'utf8', timeout: 10000, windowsHide: true,
-    });
-    expect(setup.error).toBeUndefined();
-    expect(setup.status, setup.stdout + setup.stderr).toBe(0);
+    if (process.platform === 'win32') {
+      const setup = spawnSync('fsutil.exe', ['file', 'setCaseSensitiveInfo', parent, 'enable'], {
+        encoding: 'utf8', timeout: 10000, windowsHide: true,
+      });
+      expect(setup.error).toBeUndefined();
+      expect(setup.status, setup.stdout + setup.stderr).toBe(0);
+    }
     const sibling = join(parent, 'FIXTURE.webp');
     writeFileSync(sibling, 'preserve case-sensitive sibling');
     expect(lstatSync(f.target, { throwIfNoEntry: false })).toBeUndefined();
