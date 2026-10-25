@@ -224,7 +224,7 @@ for (const [binding, bind, expression] of OWNER_BINDINGS) {
         ts.forEachChild(node, visit);
       })(ast);
       assert.ok(issue);
-      assert.equal(tools.scopeOf(issue), 'outer>relocatedWait');
+      assert.equal(tools.scopeOf(issue), binding === 'class field' ? 'outer>Holder>relocatedWait' : 'outer>relocatedWait');
       assert.equal(tools.branchPath(issue, ast), '', 'the recovered owner is also the branch boundary');
     });
   }
@@ -283,17 +283,27 @@ test('different edges in the same owner retain their reviewed order', { timeout:
   t.diagnostic('same owner edge reorder: RED ' + result.errors.join(' | '));
 });
 
-for (const [label, separator] of [['LF', '\n'], ['CR', '\r'], ['CRLF', '\r\n'],
-  ['line separator', ' '], ['paragraph separator', ' '], ['mixed separators', '\r\n\r  \n']]) {
-  test('generated call-internal ' + label + ' contract verifies and grants a real runtime permit', { timeout: 60000 }, async t => {
+const LINE_TERMINATORS = [['LF', '\n'], ['CR', '\r'], ['CRLF', '\r\n'],
+  ['line separator', ' '], ['paragraph separator', ' ']];
+const SOURCE_SEPARATORS = [...LINE_TERMINATORS, ['mixed separators', '\r\n\r  \n'],
+  ...LINE_TERMINATORS.flatMap(([left, a]) => LINE_TERMINATORS.map(([right, b]) => [left + '+' + right, a + b]))];
+for (const placement of ['call-internal', 'issuer-prefix']) for (const [label, separator] of SOURCE_SEPARATORS) {
+  test('generated ' + placement + ' ' + label + ' contract verifies and grants a real runtime permit', { timeout: 60000 }, async t => {
     const path = 'ops/ro-stack/persistent-agent/stat-command-queue.mjs';
     const entry = currentGenerated().files.find(file => file.path === path).entries[0];
-    const anchor = entry.source.replace(',', ',' + separator);
+    const anchor = placement === 'call-internal' ? entry.source.replace(',', ',' + separator) : entry.source;
     const text = "import { withLegacyHandlerNativeWaitPermit, assertHandlerNativeWaitAllowed } from './handler-native-wait-context.mjs';\n"
+      + (placement === 'issuer-prefix' ? '// unrelated prefix' + separator : '')
       + 'export function waitForCommandResult() { const remaining = 1; const subscription = { wait() {'
       + " assertHandlerNativeWaitAllowed('commandResultWake.wait'); return 'permitted'; } }; return " + anchor + '; }\n';
     const result = generateHandlerNativeWaitManifest({ files: [{ path, text }] });
     assert.equal(result.ok, true, result.errors.join('\n'));
+    const frozen = verifyHandlerNativeWaitManifest({ files: [{ path, text }] });
+    assert.equal(frozen.ok, placement === 'issuer-prefix', 'unchanged contract must reject a changed exact issuer, not unrelated prefixes');
+    if (placement === 'call-internal') {
+      assert.ok(frozen.errors.some(error => error.includes('manifest source drift: ' + path)), frozen.errors.join('\n'));
+      t.diagnostic(placement + ' ' + label + ': frozen contract RED ' + frozen.errors.join(' | '));
+    }
     const base = process.env.G211_TEST_TMP_ROOT || join(tmpdir(), 'g211-handler-native-wait-release');
     mkdirSync(base, { recursive: true });
     const root = mkdtempSync(join(base, 'generated-'));
