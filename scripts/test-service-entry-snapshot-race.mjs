@@ -166,6 +166,27 @@ test('影片期間 live 已離開: 開窗前仍以最新推送守門', {timeout:
   assert.equal(f.reads().length, 0);
   assert.equal(f.storage.getItem('service-entry-ready-7'), null);
 });
+test('同批推送: rejoin READY 後立即離開，不得用 join 保存的舊 live 開窗', {timeout: 10000}, async () => {
+  const playing = deferred(), film = deferred(), rejoining = deferred();
+  const f = fixture({crossMap: true});
+  const waitJoin = f.bus.waitJoin.bind(f.bus);
+  f.bus.waitJoin = (...args) => {
+    const result = waitJoin(...args); // observe registration, but keep the real command bus and predicate
+    if (f.bus.live(7)?.gone) rejoining.resolve();
+    return result;
+  };
+  const entered = f.enter(() => { playing.resolve(); return film.promise; });
+  await playing.promise;
+  f.bus.observe(7, 'gone');
+  film.resolve('ended');
+  await rejoining.promise;
+  f.bus.observe(7, 'full', liveHere);
+  f.bus.observe(7, 'delta', {map: 'prontera', mode: 'AUTO_FARM', rev: 22});
+  assert.equal(await entered, false);
+  assert.equal(f.events.at(-1).detail, 'SERVICE_CHARACTER_UNAVAILABLE');
+  assert.equal(f.reads().length, 0);
+  assert.equal(f.storage.getItem('service-entry-ready-7'), null);
+});
 for (const status of ['REJECTED', 'UNKNOWN_CLOSED']) {
   test(`${status}: 不開窗且不讀服務`, {timeout: 10000}, async () => {
     const f = fixture({status});

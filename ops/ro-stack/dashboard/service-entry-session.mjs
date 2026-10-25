@@ -305,6 +305,8 @@ export class ServiceEntrySession {
               if (joined) ({command, live} = joined);
             }
             if (!current()) return false;
+            // A resolved join may be followed by another delta in the same SSE chunk.
+            live = bus?.live?.(charId) ?? live;
             const openingVerdict = liveVerdict(command, live);
             if (openingVerdict === 'WAIT') { this.emit('CHECKING'); return false; }
             if (openingVerdict !== 'READY') { this.storage.removeItem(key(charId)); throw Error(openingVerdict); }
