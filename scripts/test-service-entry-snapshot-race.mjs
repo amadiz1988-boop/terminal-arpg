@@ -597,6 +597,26 @@ for (const outcome of ['reject', 'reopen']) consumerCase(`KAFRA late metadata ${
   } finally { f.close(); }
 });
 
+consumerCase('KAFRA failed opening retry budget unchanged', async () => {
+  const f = consumerFixture('KAFRA'), transport = globalThis.fetch;
+  globalThis.fetch = (path, options) => path === '/kafra-themes-manifest.json' ? Promise.resolve(new Response('{}', {status: 503})) : transport(path, options);
+  try {
+    const {mountKafra} = await import('../ops/ro-stack/dashboard/kafra-surface.mjs'); mountKafra();
+    f.tab.click(); await f.settle();
+    const ready = f.storage.getItem('service-entry-ready-7'), retry = f.document.querySelector('.service-entry-retry');
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      assert.equal(f.panel.dataset.serviceState, 'ERROR'); assert.equal(retry.hidden, attempt === 3);
+      assert.equal(f.posts().length, 1, 'all failed openings belong to the confirmed entry');
+      assert.equal(f.storage.getItem('service-entry-ready-7'), ready);
+      retry.click(); await f.settle();
+    }
+    assert.equal(f.requests.filter(r => r.path.includes('/commands/')).length, 2, 'the cap blocks a fourth read too');
+    f.document.querySelector('.service-entry-back').click(); f.tab.click(); await f.settle();
+    assert.equal(f.posts().length, 1, 'navigation cannot reset the existing failure budget');
+    assert.equal(f.document.querySelector('.service-entry-retry').hidden, true);
+  } finally { f.close(); }
+});
+
 // Rerun unchanged public-behavior assertions under each in-memory mutation.
 // Loader errors, crashes and timeouts do not count as a kill (same rule as test-g211-w2b-mutations).
 for (const name of Object.keys(mutations)) {
