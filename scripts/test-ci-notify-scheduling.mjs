@@ -20,7 +20,8 @@ test('notify uses two bounded file workers and retains a separate serial handler
   assert.equal(batches.length, 2);
   assert.match(batches[0], /^node --max-old-space-size=2048 --test --test-concurrency=2 /);
   assert.match(batches[1], /^node --max-old-space-size=2048 --test --test-concurrency=1 /);
-  assert.deepEqual(batches[1].match(/scripts\/[^ ]+\.mjs/g), guards.map(name => `scripts/${name}`));
+  assert.deepEqual(batches[1].match(/scripts\/[^ ]+\.mjs/g), ['scripts/test-dashboard-served-channels.mjs', ...guards.map(name => `scripts/${name}`)]);
+  assert.ok(command.includes('scripts/test-dashboard-static-files.mjs && ' + batches[1]), 'served-channels immediately follows static-files in the existing serial lane');
 });
 
 test('notify lanes select each literal test once without name or skip filters', () => {

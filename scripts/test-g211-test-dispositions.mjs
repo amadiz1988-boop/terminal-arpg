@@ -3,25 +3,14 @@ import assert from 'node:assert/strict';
 import {readFileSync, readdirSync} from 'node:fs';
 
 const read = name => readFileSync(new URL('../' + name, import.meta.url), 'utf8');
-const scripts = JSON.parse(read('package.json')).scripts;
-const stages = JSON.parse(read('scripts/notify-suite.json'));
+import {notifyActions} from './run-notify-suite.mjs';
 const discovered = readdirSync(new URL('./', import.meta.url))
   .filter(name => /^test-.*\.mjs$/.test(name)).map(name => 'scripts/' + name).sort();
-const references = command => command.match(/\bscripts\/test-[\w.-]+\.mjs\b/g) ?? [];
-function expand(command, stack = []) {
-  const files = references(command);
-  for (const [, name] of command.matchAll(/\bnpm (?:run )?([\w:.-]+)/g)) {
-    assert.ok(scripts[name], `missing npm entry ${name}`);
-    assert.ok(!stack.includes(name), `recursive npm entry ${name}`);
-    files.push(...expand(scripts[name], [...stack, name]));
-  }
-  return files;
-}
 // A file can have several existing entry points, but only one disposition category.
+// The actual npm test lifecycle and notify both use mode-aware action inventory.
 const automatic = [...new Set([
-  ...stages.flatMap(stage => expand(stage.join(' '))),
-  ...expand(scripts.pretest ?? ''), ...expand(scripts.test),
-])];
+  ...notifyActions(), ...notifyActions([{runner: 'npm', script: 'test'}]),
+].flatMap(action => action.files.filter(file => file.startsWith('scripts/test-'))))];
 export function validateDispositions(files, scheduled, groups) {
   const owners = new Map(files.map(file => [file, []]));
   for (const file of scheduled) {

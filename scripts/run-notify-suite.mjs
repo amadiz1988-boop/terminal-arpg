@@ -4,10 +4,18 @@ import {fileURLToPath} from 'node:url';
 import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 
-// Keep the existing commands/arguments in order, but never hand the long file list to cmd.exe.
-export const stages = JSON.parse(readFileSync(new URL('./notify-suite.json', import.meta.url), 'utf8'));
-export function runNotifySuite(commands = stages) {
-  // Node isolates test files; give this invocation alone a shared compiled-content cache.
+import {compileStage, compilePlan as compile, notifyActions as actions} from './lib/notify-plan.mjs';
+export {compileStage};
+
+export const plan = JSON.parse(readFileSync(new URL('./notify-suite.json', import.meta.url), 'utf8'));
+const scripts = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).scripts;
+export const compilePlan = (selected = plan, registry = scripts) => compile(selected, registry);
+export const notifyActions = (selected = plan, registry = scripts) => actions(selected, registry);
+
+// Compatibility view for wiring/capture consumers, always compiled from the real plan.
+export const stages = compilePlan();
+export function runNotifySuite(selected = plan) {
+  const commands = compilePlan(selected);
   const cache = mkdtempSync(join(tmpdir(), 'notify-analysis-'));
   const env = {...process.env, HANDLER_NATIVE_WAIT_CACHE_DIR: cache};
   try {

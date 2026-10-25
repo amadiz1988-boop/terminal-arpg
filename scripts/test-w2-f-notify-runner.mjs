@@ -4,31 +4,40 @@ import {createHash} from 'node:crypto';
 import {mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {stages, runNotifySuite} from './run-notify-suite.mjs';
+import {plan, stages, compilePlan, notifyActions, runNotifySuite} from './run-notify-suite.mjs';
 import {expandNotifyCommand} from './lib/notify-command-fixture.mjs';
 
 const baseline = JSON.parse(readFileSync(new URL('./fixtures/notify-suite-migration-baseline.json', import.meta.url)));
+const script = (entry, args = []) => ({runner: 'script', node: [], entry, args});
+function fixture(run) {
+  const dir = mkdtempSync(join(tmpdir(), 'notify-runner-'));
+  const cwd = process.cwd();
+  const context = process.env.NODE_TEST_CONTEXT;
+  mkdirSync(join(dir, 'scripts'));
+  // The fixture starts an independent runner, not a recursive node:test worker.
+  delete process.env.NODE_TEST_CONTEXT;
+  try {process.chdir(dir); run(dir);}
+  finally {
+    if (context === undefined) delete process.env.NODE_TEST_CONTEXT;
+    else process.env.NODE_TEST_CONTEXT = context;
+    process.chdir(cwd);
+    rmSync(dir, {recursive: true, force: true});
+  }
+}
 
 test('real notify execution runs served-channels under the Node test runner, not as static-files argv', {timeout: 60000}, () => {
-  const commands = stages.filter(stage => stage.includes('scripts/test-dashboard-static-files.mjs') || stage.includes('scripts/test-dashboard-served-channels.mjs'));
-  const dir = mkdtempSync(join(tmpdir(), 'notify-coverage-'));
-  const cwd = process.cwd();
-  mkdirSync(join(dir, 'scripts'));
-  try {
-    for (const file of commands.flat().filter(arg => arg.endsWith('.mjs'))) {
+  const selected = plan.filter((_stage, i) => stages[i].includes('scripts/test-dashboard-static-files.mjs') || stages[i].includes('scripts/test-dashboard-served-channels.mjs'));
+  fixture(dir => {
+    for (const file of compilePlan(selected).flat().filter(arg => arg.endsWith('.mjs'))) {
       const label = file.includes('static-files') ? 'A' : file.includes('served-channels') ? 'B' : '';
       writeFileSync(join(dir, file), `import assert from 'node:assert/strict';
 import {appendFileSync} from 'node:fs';
 ${label === 'B' ? "assert.ok(process.env.NODE_TEST_CONTEXT, 'served-channels requires the real test runner');" : ''}
 ${label ? `appendFileSync('marks.txt', '${label}\\n');` : ''}\n`);
     }
-    process.chdir(dir);
-    assert.equal(runNotifySuite(commands), 0);
+    assert.equal(runNotifySuite(selected), 0);
     assert.equal(readFileSync(join(dir, 'marks.txt'), 'utf8'), 'A\nB\n');
-  } finally {
-    process.chdir(cwd);
-    rmSync(dir, {recursive: true, force: true});
-  }
+  });
 });
 
 test('notify migration preserves all nine original stages, exact arguments, order and 210 file arguments', () => {
@@ -41,172 +50,17 @@ test('notify migration preserves all nine original stages, exact arguments, orde
   assert.match(command, /^node scripts\/run-notify-suite\.mjs/);
 });
 
-test('scheduled notify retains every frozen file and names every added file exactly once', () => {
-  const files = stages.flat().filter(arg => arg.endsWith('.mjs'));
+test('scheduled notify executes every frozen file once; disk discovery owns the added-file inventory', () => {
+  const files = notifyActions().flatMap(action => action.files);
   const frozen = new Set(baseline.flat().filter(arg => arg.endsWith('.mjs')));
-  assert.equal(files.length, new Set(files).size, 'no repeated files across stages');
+  assert.equal(files.length, new Set(files).size, 'no repeated files across stages or npm lifecycles');
   for (const file of frozen) assert.ok(files.includes(file), `missing frozen file: ${file}`);
-  assert.deepEqual(files.filter(file => !frozen.has(file)), [
-    'scripts/test-pa-readers.mjs',
-    'scripts/test-pa-readers-integration.mjs',
-    'scripts/test-pa-reader-origins.mjs',
-    'scripts/test-g211-gone-preserves-behavior.mjs',
-    'scripts/test-g211-cold-gone.mjs',
-    'scripts/test-w2-f-reload-bootstrap.mjs',
-    'scripts/test-w2-f-arrival-status.mjs',
-    'scripts/test-dashboard-asset-versions.mjs',
-    'scripts/test-dashboard-asset-build.mjs',
-    'scripts/test-dashboard-module-versions.mjs',
-    'scripts/test-dashboard-module-csp.mjs',
-    'scripts/test-web-readonly-performance.mjs',
-    'scripts/test-w2-f-admin-result-identity.mjs',
-    'scripts/test-w2-f-social-lifecycle.mjs',
-    'scripts/test-w2-f-notify-runner.mjs',
-    'scripts/test-g211-standby-reason-text.mjs',
-    'scripts/test-w-hunt-a-capability-cache.mjs',
-    'scripts/test-w-hunt-a-admission.mjs',
-    'scripts/test-w-hunt-a-receipt.mjs',
-    'scripts/test-w-hunt-a-closure.mjs',
-    'scripts/test-w-hunt-a-film.mjs',
-    'scripts/test-w-hunt-a-mutation-reporter.mjs',
-    'scripts/test-w2-f-fix32-recovery-events.mjs',
-    'scripts/test-w2-f-fix32-overlap-cap.mjs',
-    'scripts/test-ci-notify-scheduling.mjs',
-    'scripts/test-g211-game-cli.mjs',
-    'scripts/test-g211-game-cli-mutations.mjs',
-    'scripts/test-character-backup.mjs',
-    'scripts/test-character-backup-adapter.mjs',
-    'scripts/test-character-backup-cli.mjs',
-    'scripts/test-character-backup-mutations.mjs',
-    'scripts/test-local-admin-player-session.mjs',
-    'scripts/test-admin-game-cli.mjs',
-    'scripts/test-admin-game-cli-mutations.mjs',
-    'scripts/test-g211-cli-shutdown.mjs',
-    'scripts/test-south-gate-spawn-source.mjs',
-    'scripts/test-world-tree-merchant-chain.mjs',
-    'scripts/test-world-tree-teleport-intent.mjs',
-    'scripts/test-world-tree-hub-navigation.mjs',
-    'scripts/test-w-result-a-abandon-reconnect.mjs',
-    'scripts/test-dashboard-static-files.mjs',
-    'scripts/test-dashboard-served-channels.mjs',
-    'scripts/test-account-admission.mjs',
-    'scripts/test-attack-sfx.mjs',
-    'scripts/test-auction-command-wake.mjs',
-    'scripts/test-auction-entry-phase.mjs',
-    'scripts/test-auction-read-model-flags.mjs',
-    'scripts/test-auto-farm-monitor-settings-ia.mjs',
-    'scripts/test-card-synthesis-reveal.mjs',
-    'scripts/test-character-create-contract.mjs',
-    'scripts/test-check-debug-tool-evidence.mjs',
-    'scripts/test-check-structure-budget.mjs',
-    'scripts/test-ci-change-classifier.mjs',
-    'scripts/test-command-bridge-readiness.mjs',
-    'scripts/test-cr-supply-config-test.mjs',
-    'scripts/test-dashboard-db-callers.mjs',
-    'scripts/test-dashboard-db-pool.mjs',
-    'scripts/test-demo-watchdog.mjs',
-    'scripts/test-developer-console-routing.mjs',
-    'scripts/test-discord-identity-store.mjs',
-    'scripts/test-discord-oauth-account-linking.mjs',
-    'scripts/test-economy-test-player.mjs',
-    'scripts/test-expanded-first-job.mjs',
-    'scripts/test-farm-execution-profile.mjs',
-    'scripts/test-farm-map-supply-preflight.mjs',
-    'scripts/test-farm-start-idle-contract.mjs',
-    'scripts/test-farm-supply-preflight-settle.mjs',
-    'scripts/test-first-load.mjs',
-    'scripts/test-g211-c8-heartbeat.mjs',
-    'scripts/test-g211-orphan-voice-scope.mjs',
-    'scripts/test-g211-rca-i14.mjs',
-    'scripts/test-g219-log-chinese.mjs',
-    'scripts/test-g232-test-characters.mjs',
-    'scripts/test-g285-combat-frame.mjs',
-    'scripts/test-g95-acceptance-harness.mjs',
-    'scripts/test-g95-functional-acceptance.mjs',
-    'scripts/test-game-glass-contract.mjs',
-    'scripts/test-google-oauth-account.mjs',
-    'scripts/test-handler-native-wait-cache.mjs',
-    'scripts/test-heimdall-media.mjs',
-    'scripts/test-http-error-status.mjs',
-    'scripts/test-hunt-r2-native-observer.mjs',
-    'scripts/test-hunt-settings-model.mjs',
-    'scripts/test-j3-voice-lifecycle.mjs',
-    'scripts/test-job-change-service.mjs',
-    'scripts/test-kafra-resize.mjs',
-    'scripts/test-kafra-web.mjs',
-    'scripts/test-legacy-item-rule-migration.mjs',
-    'scripts/test-login-register-backend.mjs',
-    'scripts/test-login-register.mjs',
-    'scripts/test-m1-acceptance-fixture-transport.mjs',
-    'scripts/test-m1-attack-skill-profile.mjs',
-    'scripts/test-m1-hp-potion-profile.mjs',
-    'scripts/test-m1-nonconsumable-canonical.mjs',
-    'scripts/test-m1-self-recovery-skill-profile.mjs',
-    'scripts/test-m1-test-player-level-fixture.mjs',
-    'scripts/test-m1-v15-combat-fixture.mjs',
-    'scripts/test-m1-world-travel-canonical.mjs',
-    'scripts/test-materialize-post-debt-eol.mjs',
-    'scripts/test-merchant-category-projection.mjs',
-    'scripts/test-merchant-web.mjs',
-    'scripts/test-native-supply-config-execution.mjs',
-    'scripts/test-native-supply-policy.mjs',
-    'scripts/test-novice-onboarding-integration.mjs',
-    'scripts/test-novice-onboarding-spawn-coverage.mjs',
-    'scripts/test-onboard-autoenter.mjs',
-    'scripts/test-openkore-config-schema.mjs',
-    'scripts/test-ops-agent-contract.mjs',
-    'scripts/test-persistent-life-diary-surface-removed.mjs',
-    'scripts/test-player-action-trace-foundation.mjs',
-    'scripts/test-player-combat-log-signal-filter.mjs',
-    'scripts/test-player-gameplay-log.mjs',
-    'scripts/test-player-scenario-runner.mjs',
-    'scripts/test-production-item-drop-files.mjs',
-    'scripts/test-prt-fild08-supply-route.mjs',
-    'scripts/test-rainbow-item-search.mjs',
-    'scripts/test-rainbow-world-map.mjs',
-    'scripts/test-refine-risk-web.mjs',
-    'scripts/test-refine-web.mjs',
-    'scripts/test-ro-yaml-records.mjs',
-    'scripts/test-server-ops-admin-control.mjs',
-    'scripts/test-service-entry-context.mjs',
-    'scripts/test-service-entry-messages.mjs',
-    'scripts/test-service-entry-web.mjs',
-    'scripts/test-session-entry-lean.mjs',
-    'scripts/test-start-points-backfill.mjs',
-    'scripts/test-storage-budget-guard.mjs',
-    'scripts/test-supply-service-route-controller.mjs',
-    'scripts/test-supply-weight-alloc.mjs',
-    'scripts/test-support-session.mjs',
-    'scripts/test-system-message-contract.mjs',
-    'scripts/test-teleport-reason-messages.mjs',
-    'scripts/test-test-fixture-command.mjs',
-    'scripts/test-ui-theme-private-asset-release.mjs',
-    'scripts/test-ui-theme.mjs',
-    'scripts/test-voice-message-contract.mjs',
-    'scripts/test-web-auth-session.mjs',
-    'scripts/test-web-auth-throttle.mjs',
-    'scripts/test-web-candidate-completeness.mjs',
-    'scripts/test-web-runtime-asset-materialization.mjs',
-    'scripts/test-world-map-script-evidence.mjs',
-    'scripts/test-world-map-teleport-presentation.mjs',
-    'scripts/test-world-map-teleport.mjs',
-    'scripts/test-world-tree-minimap.mjs',
-    'scripts/test-world-tree-return-single-module.mjs',
-    'scripts/test-world-tree-service-gen.mjs',
-    'scripts/run-orphan-mutations.mjs',
-    'scripts/test-card-synthesis-free-mutations.mjs',
-    'scripts/test-card-synthesis-refresh-mutations.mjs',
-    'scripts/test-command-seq-response-mutations.mjs',
-    'scripts/test-g211-fix6-standalone-mutations.mjs',
-    'scripts/test-g211-orphan-gates.mjs',
-    'scripts/test-g211-test-dispositions.mjs',
-    'scripts/test-g211-wgate-g1a.mjs',
-  ]);
   const serial = stages.filter(args => args.includes('--test-concurrency=1'));
   const parallel = stages.filter(args => args.includes('--test-concurrency=2'));
   assert.equal(serial.length, 1);
   assert.equal(parallel.length, 1);
   assert.deepEqual(serial[0].slice(4), [
+    'scripts/test-dashboard-served-channels.mjs',
     'scripts/test-check-no-handler-native-wait.mjs',
     'scripts/test-check-no-handler-native-wait-dated.mjs',
     'scripts/test-handler-native-wait-review.mjs',
@@ -225,17 +79,65 @@ test('CI wiring fixture expands only the connected real runner, preserving all a
     assert.equal(expandNotifyCommand(disconnected), disconnected, 'do not invent coverage when the runner is disconnected');
 });
 
-test('notify runner propagates child failure and does not continue later stages', () => {
-  assert.equal(runNotifySuite([['node', '-e', 'process.exit(23)'], ['node', '-e', 'process.exit(24)']]), 23);
-  assert.equal(runNotifySuite([['node', '-e', 'process.exit(0)']]), 0);
+test('notify runner propagates child failure and does not continue later stages', {timeout: 60000}, () => {
+  fixture(() => {
+    writeFileSync('scripts/test-exit.mjs', "process.exit(Number(process.argv[2]));\n");
+    writeFileSync('scripts/test-later.mjs', "throw new Error('later stage must not run');\n");
+    assert.equal(runNotifySuite([script('scripts/test-exit.mjs', ['23']), script('scripts/test-later.mjs')]), 23);
+    assert.equal(runNotifySuite([script('scripts/test-exit.mjs', ['0'])]), 0);
+  });
 });
 
-test('notify runner runs every exit-0 stage in order', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'notify-runner-'));
-  const file = join(dir, 'marks.txt');
-  const mark = label => ['node', '-e', `require('fs').appendFileSync(process.argv[1], process.argv[2])`, file, label];
-  try {
-    assert.equal(runNotifySuite([mark('A\n'), mark('B\n'), mark('C\n')]), 0);
-    assert.equal(readFileSync(file, 'utf8'), 'A\nB\nC\n');
-  } finally {rmSync(dir, {recursive: true, force: true});}
+test('notify runner runs every exit-0 stage in order and keeps script args out of test coverage', {timeout: 60000}, () => {
+  fixture(dir => {
+    const selected = ['A', 'B', 'C'].map(label => {
+      const entry = `scripts/test-${label}.mjs`;
+      writeFileSync(entry, "import {appendFileSync} from 'node:fs'; appendFileSync('marks.txt', process.argv[2]);\n");
+      return script(entry, [label + '\n']);
+    });
+    assert.equal(runNotifySuite(selected), 0);
+    assert.equal(readFileSync(join(dir, 'marks.txt'), 'utf8'), 'A\nB\nC\n');
+    assert.deepEqual(notifyActions(selected).flatMap(action => action.files), ['scripts/test-A.mjs', 'scripts/test-B.mjs', 'scripts/test-C.mjs']);
+  });
+});
+
+test('typed plan rejects ambiguous args, duplicate execution, unknown modes and wrong executors before spawn', () => {
+  const valid = script('scripts/test-example.mjs');
+  for (const [selected, pattern] of [
+    [[{...valid, args: ['scripts/test-lost.mjs']}], /script args/],
+    [[valid, valid], /duplicate execution/],
+    [[{...valid, runner: 'python'}], /unknown runner/],
+    [[{...valid, executor: 'python'}], /stage fields/],
+    [[{...valid, runner: 'serial-script', files: ['scripts/test-example.mjs']}], /stage fields/],
+    [[{runner: 'serial-script', node: [], entry: valid.entry, files: [valid.entry]}], /unknown serial/],
+    [[{runner: 'test', node: ['--test-concurrency=1'], files: ['scripts/check-flow-registry.mjs']}], /test files/],
+    [[{runner: 'test', node: ['--test-concurrency=8'], files: [valid.entry]}], /bounded test/],
+    [[{...valid, node: ['--test-name-pattern=never']}], /unknown Node/],
+    [[{...valid, entry: '../scripts/test-example.mjs'}], /entry required/],
+    [[['python', valid.entry]], /typed notify/],
+    [[], /must not be empty/],
+  ]) assert.throws(() => compilePlan(selected), pattern);
+});
+
+test('npm action inventory includes pre/post lifecycle, rejects missing scripts, cycles, duplicates and unknown executors', () => {
+  const selected = [{runner: 'npm', script: 'fixture'}];
+  const registry = {prefixture: 'node scripts/test-pre.mjs', fixture: 'npm run inner', inner: 'node --max-old-space-size=2048 --test --test-concurrency=1 scripts/test-inner.mjs', postfixture: 'node scripts/test-post.mjs'};
+  assert.deepEqual(notifyActions(selected, registry).map(action => action.command), [
+    ['node', 'scripts/test-pre.mjs'],
+    ['node', '--max-old-space-size=2048', '--test', '--test-concurrency=1', 'scripts/test-inner.mjs'],
+    ['node', 'scripts/test-post.mjs'],
+  ]);
+  assert.throws(() => notifyActions(selected, {}), /missing npm/);
+  assert.throws(() => notifyActions(selected, {fixture: 'npm run fixture'}), /recursive npm/);
+  assert.throws(() => notifyActions(selected, {fixture: 'python scripts/test-inner.mjs'}), /unknown npm executor/);
+  assert.throws(() => notifyActions(selected, {fixture: 'node scripts/test-inner.mjs scripts/test-lost.mjs'}), /script args/);
+  assert.throws(() => notifyActions(selected, {fixture: 'node scripts/test-inner.mjs', postfixture: 'node scripts/test-inner.mjs'}), /duplicate execution/);
+  assert.throws(() => notifyActions(selected, {fixture: 'node scripts/test-inner.mjs || exit 0'}), /unknown npm command/);
+  assert.deepEqual(notifyActions(selected, {prefixture: 'node scripts/test-pre.mjs', fixture: 'vitest run'}).flatMap(action => action.files), ['scripts/test-pre.mjs']);
+  assert.throws(() => notifyActions(selected, {prefixture: 'node scripts/check-flow-registry.mjs scripts/test-lost.mjs', fixture: 'vitest run'}), /script args/);
+  assert.throws(() => notifyActions(selected, {fixture: 'vitest run scripts/test-lost.mjs'}), /unknown Vitest/);
+  assert.deepEqual(notifyActions(selected, {fixture: 'node --test scripts/test-inner.mjs'}).map(action => action.command), [['node', '--test', 'scripts/test-inner.mjs']]);
+  assert.throws(() => compilePlan([{runner: 'test', node: [], files: ['scripts/test-inner.mjs']}]), /bounded test/);
+  assert.throws(() => notifyActions(selected, {fixture: ''}), /empty npm/);
+  assert.throws(() => notifyActions(selected, {fixture: 'node --test --test scripts/test-inner.mjs'}), /duplicate Node/);
 });

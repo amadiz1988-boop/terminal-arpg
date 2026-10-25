@@ -1,0 +1,95 @@
+import assert from 'node:assert/strict';
+
+const isFile = file => typeof file === 'string' && /^scripts\/[\w./-]+\.mjs$/.test(file) && !file.includes('..');
+function strings(values) {
+  assert.ok(Array.isArray(values) && values.every(value => typeof value === 'string'), 'expected string array');
+}
+function nodeOptions(options, test, bounded) {
+  strings(options);
+  assert.equal(new Set(options.map(option => option.split('=')[0])).size, options.length, 'duplicate Node options');
+  if (test && bounded) assert.ok(options.some(option => /^--test-concurrency=[12]$/.test(option)), 'bounded test concurrency required');
+  for (const option of options) {
+    assert.ok(/^--(?:max-old-space-size=(?:512|1024|2048)|test-timeout=[1-9]\d*|test-concurrency=[12])$/.test(option), `unknown Node option: ${option}`);
+    assert.ok(test || !option.startsWith('--test-concurrency'), 'test concurrency requires test runner');
+  }
+}
+export function compileStage(stage) {return compile(stage, true);}
+function compile(stage, bounded) {
+  assert.ok(stage && !Array.isArray(stage) && typeof stage === 'object', 'typed notify stage required');
+  const keys = {
+    script: ['runner', 'node', 'entry', 'args'], test: ['runner', 'node', 'files'],
+    'serial-script': ['runner', 'node', 'entry', 'files'], npm: ['runner', 'script'],
+  }[stage.runner];
+  assert.ok(keys, `unknown runner: ${stage.runner}`);
+  assert.deepEqual(Object.keys(stage).sort(), [...keys].sort(), 'unknown or missing stage fields');
+  if (stage.runner === 'npm') {
+    assert.match(stage.script, /^[\w:.-]+$/, 'invalid npm script');
+    return ['npm', 'run', stage.script];
+  }
+  nodeOptions(stage.node, stage.runner === 'test', bounded);
+  if (stage.runner === 'test' || stage.runner === 'serial-script') {
+    assert.ok(Array.isArray(stage.files) && stage.files.length && stage.files.every(isFile), 'explicit test files required');
+    if (stage.runner === 'test') {
+      assert.ok(stage.files.every(file => file.startsWith('scripts/test-')), 'test runner requires test files');
+      const boundary = stage.node.findIndex(option => option.startsWith('--test-'));
+      const split = boundary < 0 ? stage.node.length : boundary;
+      return ['node', ...stage.node.slice(0, split), '--test', ...stage.node.slice(split), ...stage.files];
+    }
+    assert.equal(stage.entry, 'scripts/run-orphan-mutations.mjs', 'unknown serial script executor');
+    return ['node', ...stage.node, stage.entry, ...stage.files];
+  }
+  assert.ok(isFile(stage.entry), 'script entry required');
+  assert.notEqual(stage.entry, 'scripts/run-orphan-mutations.mjs', 'delegated files require serial-script runner');
+  strings(stage.args);
+  assert.ok(stage.args.every(arg => !/\.(?:[cm]?js|ts)(?:$|[?#\s])/.test(arg)), 'script args cannot declare test files');
+  return ['node', ...stage.node, stage.entry, ...stage.args];
+}
+
+// Expand only the existing npm command grammar; unfamiliar shell syntax is an error,
+// not guessed coverage. npm still executes the real lifecycle in runNotifySuite.
+function npmActions(name, registry, stack) {
+  assert.ok(!stack.includes(name), `recursive npm script: ${name}`);
+  assert.equal(typeof registry[name], 'string', `missing npm script: ${name}`);
+  assert.ok(registry[name].trim(), `empty npm script: ${name}`);
+  return [`pre${name}`, name, `post${name}`].flatMap(key => {
+    if (!registry[key]) return [];
+    return registry[key].split(' && ').flatMap(command => {
+      assert.ok(!/[|;&<>"'`]/.test(command), `unknown npm command syntax: ${command}`);
+      const [program, ...args] = command.trim().split(/\s+/);
+      if (program === 'npm') {
+        assert.ok(args.length === 2 && args[0] === 'run', 'unknown npm invocation');
+        return npmActions(args[1], registry, [...stack, name]);
+      }
+      if (program === 'vitest') {
+        assert.deepEqual(args, ['run'], 'unknown Vitest invocation; no inferred script-file coverage');
+        return [{command: ['vitest', ...args], files: []}];
+      }
+      assert.equal(program, 'node', 'unknown npm executor');
+      const node = [];
+      while (args[0]?.startsWith('--')) node.push(args.shift());
+      assert.ok(node.filter(arg => arg === '--test').length <= 1, 'duplicate Node test mode');
+      const test = node.includes('--test');
+      const stage = test ? {runner: 'test', node: node.filter(arg => arg !== '--test'), files: args}
+        : {runner: 'script', node, entry: args.shift(), args};
+      // Existing npm scripts retain Node's default concurrency; typed notify lanes do not.
+      compile(stage, false);
+      return [{command: test ? ['node', ...node, ...args] : compileStage(stage), files: test ? stage.files : [stage.entry]}];
+    });
+  });
+}
+export function notifyActions(selected, registry) {
+  assert.ok(Array.isArray(selected) && selected.length, 'notify plan must not be empty');
+  const actions = selected.flatMap(stage => {
+    const command = compileStage(stage);
+    if (stage.runner === 'npm') return npmActions(stage.script, registry, []);
+    return [{command, files: stage.runner === 'script' ? [stage.entry] : stage.files}];
+  });
+  const files = actions.flatMap(action => action.files);
+  assert.equal(files.length, new Set(files).size, 'duplicate execution in notify plan');
+  return actions;
+}
+export function compilePlan(selected, registry) {
+  notifyActions(selected, registry);
+  return selected.map(compileStage);
+}
+
