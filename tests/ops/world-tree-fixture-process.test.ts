@@ -1,5 +1,6 @@
 import { it, expect } from 'vitest';
 import { randomUUID } from 'node:crypto';
+import { launchChrome, click, waitFor } from '../../ops/ro-stack/krm-test-player-browser.mjs';
 import { readFileSync } from 'node:fs';
 import { get, type ClientRequest } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -92,6 +93,48 @@ it('fixture admits queued commands, pushes each result once and reconnects the s
     expect(fixture.metrics.pollIds).toEqual([]);
   } finally {
     for (const value of streams) value.request.destroy();
+    fixture.server.closeAllConnections();
+    await new Promise<void>(resolve => fixture.server.close(() => resolve()));
+  }
+}, 120_000);
+
+it('the simplified page receives queued exchange results through the real command tracker without polling', async () => {
+  const fixture = createFixture();
+  await new Promise<void>(resolve => fixture.server.listen(0, '127.0.0.1', resolve));
+  const origin = `http://127.0.0.1:${(fixture.server.address() as AddressInfo).port}`;
+  const admissions: { requestId: string; status: number }[] = [];
+  try {
+    const browser = await launchChrome('C:/Program Files/Google/Chrome/Application/chrome.exe',
+      (event: { method: string; params?: { requestId: string; response?: { url: string; status: number } } }) => {
+        if (event.method === 'Network.responseReceived' && event.params?.response?.url.endsWith('/ownership/commands'))
+          admissions.push({ requestId: event.params.requestId, status: event.params.response.status });
+      });
+    try {
+      const { cdp } = browser;
+      await cdp.call('Network.enable');
+      await cdp.call('Page.navigate', { url: origin + '/fixture/page' });
+      await waitFor(cdp, 'window.fixtureReady === true', Date.now() + 30_000);
+      expect(await cdp.evaluate('typeof globalThis.StateDelta?.commands?.wait')).toBe('function');
+      await click(cdp, '.world-tree-submit');
+      await click(cdp, '.town-service-quantity-window button.primary');
+      await waitFor(cdp, "Boolean(document.querySelector('.world-tree-reveal'))", Date.now() + 30_000);
+      expect(admissions).toHaveLength(1);
+      expect(admissions[0].status).toBe(202);
+      const response = await cdp.call('Network.getResponseBody', { requestId: admissions[0].requestId }) as { body: string };
+      const queued = JSON.parse(response.body);
+      expect(queued.command.status).toBe('QUEUED');
+      expect(await cdp.evaluate(`globalThis.StateDelta.commands.latest('${queued.command.commandId}', 9).status`)).toBe('CONFIRMED');
+      expect(fixture.metrics.pollIds).toEqual([]);
+      const read = await fetch(origin + '/api/ro/agents/9/ownership/commands/' + queued.command.commandId).then(r => r.json()) as { command: { status: string } };
+      expect(read.command.status).toBe('CONFIRMED');
+      const original = await cdp.call('Network.getRequestPostData', { requestId: admissions[0].requestId }) as { postData: string };
+      const repeated = await fetch(origin + '/api/ro/agents/9/ownership/commands', { method: 'POST', body: original.postData });
+      expect(repeated.status).toBe(202);
+      expect((fixture.metrics.executions as Record<string, number>)[queued.command.commandId]).toBe(1);
+      expect(fixture.metrics.commandEvents).toHaveLength(1);
+      expect(fixture.metrics.pollIds).toEqual([queued.command.commandId]);
+    } finally { expect(await browser.cleanup()).toMatchObject({ browser: true, listener: true, profile_removed: true }); }
+  } finally {
     fixture.server.closeAllConnections();
     await new Promise<void>(resolve => fixture.server.close(() => resolve()));
   }

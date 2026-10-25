@@ -86,6 +86,18 @@ import {serviceSurface} from '/world-tree/ui.mjs';
 import * as handler from '/world-tree/handlers/item_exchange.mjs';
 import * as ui from '/world-tree/handlers/item_exchange-ui.mjs';
 import {openSurface, closeSurface} from '/krm-frozen-shared.mjs';
+import '/state-delta.js';
+// Same command bus and character guard as the real Dashboard; subscribe before any resume or intent.
+const stream = new EventSource('/api/state-stream');
+stream.addEventListener('command', event => {
+  const data = JSON.parse(event.data);
+  if (Number(data.characterId) === 9) globalThis.StateDelta.commands.deliver(data);
+});
+await new Promise((resolve, reject) => {
+  stream.addEventListener('open', resolve, {once: true});
+  stream.addEventListener('error', reject, {once: true});
+});
+window.addEventListener('pagehide', () => stream.close(), {once: true});
 let scene;
 window.openService = async () => {
   const service = await (await fetch('/fixture/service')).json();
@@ -266,7 +278,7 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE], be
         hp: 100, maxHp: 100, sp: 50, maxSp: 50, map: state.map, x: state.x, y: state.y}, equipment: []});
     // The dashboard updates the map from the push stream, not a timer. Without one frame here the page
     // treats the stream as down and never notices a later state.map change.
-    if (realPage && p === '/api/state-stream') {
+    if (p === '/api/state-stream') {
       res.writeHead(200, {'content-type': 'text/event-stream', 'cache-control': 'no-cache', 'connection': 'keep-alive'});
       res.write(': fixture\n\n');
       viewers.add(res);
