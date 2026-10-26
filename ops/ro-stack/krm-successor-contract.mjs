@@ -1,4 +1,5 @@
 import { expandNativeSource } from '../../scripts/lib/pa-source.mjs';
+import { nativeFunctionSource } from '../../scripts/lib/pa-source.mjs';
 import fs from 'node:fs';
 import {importScopedNativeBuild} from './krm-scoped-native-build.mjs';
 import path from 'node:path';
@@ -431,7 +432,7 @@ export function serviceIndexBuildObservation(normal,inv,script,sha,nativeRoot,lo
 }
 export function serviceIndexStateRegions(test,previous,current){
   const normalize=s=>s.replace(/^\uFEFF/,'').replaceAll('\r\n','\n');previous=normalize(previous);current=normalize(current);
-  const fn=(s,name)=>{const at=s.indexOf(name+'(');check(at>=0,'KRM_SERVICE_REUSE_REGION');
+  const fn=(s,name)=>{const at=s.indexOf(nativeFunctionSource(s,name+'('));check(at>=0,'KRM_SERVICE_REUSE_REGION');
     const start=s.lastIndexOf('\n',at)+1,end=s.indexOf('\n}',at);check(end>at,'KRM_SERVICE_REUSE_REGION');return s.slice(start,end+2);};
   const guard='service_entry_admission';
   check(previous.replace(fn(previous,guard),'')===current.replace(fn(current,guard),''),'KRM_SERVICE_REUSE_UNRELATED_CHANGE');
@@ -651,7 +652,7 @@ export function importExistingNativeBuild(inputFile,inputHash,{owner,sha,metadat
       eq(proof.current_inputs,files.map(f=>sourceMap.get(f))) &&
       !git(roots.NATIVE_SOURCE,'ls-tree','-r','--name-only',sha,'--',...testPaths) &&
       files.every(f=>!/(storage_fixture_protected_slot|process_storage_test_fixture|m1_storage_fixture_profile)/
-        .test(expandNativeSource(fs.readFileSync(nativeInput(sourceMap.get(f)),'utf8'),roots.NATIVE_SOURCE,f))),'KRM_EXISTING_STORAGE_EVIDENCE');
+        .test(expandNativeSource(fs.readFileSync(nativeInput(sourceMap.get(f)),'utf8'),roots.NATIVE_SOURCE,f,null,f==='src/map/persistent_agent.cpp'))),'KRM_EXISTING_STORAGE_EVIDENCE');
   }
   const mandatory=[...offline.filter(x=>x!=='C++ M1 supply policy'),...domains,
     'tools/canonical-source-validation/run-offline.ps1','tools/pa-command-contract/test-m1-supply-policy.cpp',

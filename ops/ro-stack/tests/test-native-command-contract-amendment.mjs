@@ -1,4 +1,5 @@
 import { expandNativeSource } from '../../../scripts/lib/pa-source.mjs';
+import { nativeFunctionSource } from '../../../scripts/lib/pa-source.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -10,7 +11,7 @@ import { digest } from '../legacy-production-baseline.mjs';
 import { verifyCommandContractAmendment, settingsContractCompatibilityValid, farmContractCompatibilityValid } from '../native-promotion-contract.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const nativeRoot = 'C:/Users/Administrator/source/ghost-island-rathena';
+const nativeRoot = process.env.G108_NATIVE_ROOT ?? process.env.GHOST_ISLAND_NATIVE_ROOT ?? 'C:/Users/Administrator/source/ghost-island-rathena';
 // Explicit historical image still must pass the immutable policy hash below.
 const newFile = process.argv[2] ? path.resolve(process.argv[2]) : path.join(nativeRoot, policy.sourcePath);
 const next = JSON.parse(fs.readFileSync(newFile)), old = structuredClone(next);
@@ -28,18 +29,16 @@ test('exact canonical source hash', () => {
 test('only set_saved_town delta', () => {
   assert.deepEqual(inspectSavedTownDelta(old, next).changed_actions, ['set_saved_town']);
 });
-const handler = expandNativeSource(fs.readFileSync(path.join(nativeRoot, 'src/map/persistent_agent.cpp'), 'utf8'), nativeRoot);
+const handler = expandNativeSource(fs.readFileSync(path.join(nativeRoot, 'src/map/persistent_agent.cpp'), 'utf8'), nativeRoot, undefined, null, true);
 test('partial coordinates reach handler and fail closed', () => {
-  const section = handler.slice(handler.indexOf('void process_set_saved_town('),
-    handler.indexOf('struct M1TownServices'));
+  const section = nativeFunctionSource(handler, 'void process_set_saved_town(');
   assert.match(section, /payload\.contains\("saveX"\) \|\| payload\.contains\("saveY"\)/);
   assert.match(section, /payload\.at\("saveX"\)/);
   assert.match(section, /payload\.at\("saveY"\)/);
   assert.match(section, /reject_payload_semantic\(command/);
 });
 test('non-authored Kafra coordinates remain Native rejected', () => {
-  const section = handler.slice(handler.indexOf('void process_set_saved_town('),
-    handler.indexOf('struct M1TownServices'));
+  const section = nativeFunctionSource(handler, 'void process_set_saved_town(');
   assert.match(section, /player_kafra_save_authored\(current_map, requested_x, requested_y\)/);
   assert.match(section, /SAVED_TOWN_DESTINATION_INVALID/);
 });

@@ -4,6 +4,7 @@
 // confirmation, bounded failure). Also covers 轉蛋 and 「回世界樹」 (Web only; no Production, no DB).
 //   node scripts/test-world-tree-entry-points.mjs --native-root <ghost-island-rathena checkout>
 import { expandNativeSource } from './lib/pa-source.mjs';
+import { nativeFunctionSource } from './lib/pa-source.mjs';
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { readDashboardTestFile as readFileSync } from './lib/dashboard-asset-version-test.mjs';
@@ -36,7 +37,8 @@ let checks = 0; const ok = (name) => { checks++; console.log(`PASS ${name}`); };
 let nativeKinds = null;
 if (nativeSkipReason) console.log(`SKIP native checks: ${nativeSkipReason}`);
 else {
-  const pa = expandNativeSource(read(nativeRoot, 'src/map/persistent_agent.cpp'), nativeRoot);
+  const pa = nativeFunctionSource(expandNativeSource(read(nativeRoot, 'src/map/persistent_agent.cpp'), nativeRoot, undefined, null, true),
+    'bool service_entry_kind_valid(const std::string& kind) {');
   const validStart = pa.indexOf('bool service_entry_kind_valid(const std::string& kind) {');
   assert.ok(validStart >= 0, 'NATIVE_KIND_VALIDATOR_NOT_FOUND');
   const validator = pa.slice(validStart, pa.indexOf('\n}', validStart));
