@@ -651,7 +651,10 @@
         // The stage of an accept receipt (ACCEPTED + stage) is part of the key of a non-terminal row; a terminal row is keyed by status + reason.
         if (prior && prior.status === command.status && (prior.reasonCode ?? null) === (command.reasonCode ?? null) &&
           (rankOf(command) === 2 || (prior.stage ?? null) === (command.stage ?? null))) {
-          if (!prior.receipt && command.receipt) seen.get(key).command = command;
+          if (!prior.receipt && command.receipt) {
+            seen.get(key).command = command;
+            evaluate((join) => join.id === id);
+          }
           return false;
         }
         if (prior && rankOf(prior) === 2) { // K1: the first terminal wins; terminal against a different terminal is a conflict
@@ -733,24 +736,6 @@
       },
     };
   }
-  // G8L-211 hotfix: a pushed/partial body never overwrites a known value with undefined/null.
-  // Fields that are cleared on purpose (null = "no longer applies") stay clearable.
-  const PUSH_CLEARABLE_FIELDS = new Set(['supplyCycle', 'supplyPhase', 'endedAt', 'activeTask', 'grindTarget', 'removed', 'error', 'mapFieldError', 'standbyReason']);
-  function pushedValueOmitted(previous, incoming, field, value) {
-    if (PUSH_CLEARABLE_FIELDS.has(field)) return false;
-    if (value === undefined || value === null)
-      return previous?.[field] !== undefined && previous?.[field] !== null;
-    // Coordinates sent with an explicit null map belong to no map: keep the previous position.
-    return ['playerX', 'playerY', 'x', 'y'].includes(field) && Boolean(incoming) && Object.hasOwn(incoming, 'map') &&
-      incoming.map === null && previous?.map !== undefined && previous?.map !== null;
-  }
-  function withoutOmittedFields(previous, incoming) {
-    if (!previous || !incoming) return incoming;
-    const kept = {};
-    for (const [field, value] of Object.entries(incoming))
-      if (!pushedValueOmitted(previous, incoming, field, value)) kept[field] = value;
-    return kept;
-  }
   const isNotDelivered = (command, intent) => command?.status === 'ABANDONED' && command.action === 'abandon' && command.reasonCode === 'COMMAND_NOT_DELIVERED' && command.commandId === intent?.commandId && command.charId === intent?.charId;
   // Player text for non-final outcomes and hunt/stop refusals: ReasonText (the generated table above); any code-like text shows the generic line.
   const COMMAND_OUTCOME_TEXT = ReasonText.OUTCOME_TEXT;
@@ -796,5 +781,5 @@
       : blockers.startFarm && !state?.running ? message(blockers.startFarm)
       : activeTask ? '目前正在執行任務，完成後會自動恢復掛機。' : state?.running || offline ? '' : held ?? knownReasonText(state?.derived?.standbyReason?.code) ?? '';
   }
-  root.StateDelta = { renderNativeBehavior, automationReasonText, knownReasonText, withAutomationController, syncAutomationControls, project, supplyOverlay, nativeSlot, nativeEquipment, pushedValueOmitted, withoutOmittedFields, retryAfterMs, StateEventSource, patchPartial, removePaths, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createCommandBus, commandOutcome, outcomeRank, isSettled, isNotDelivered, COMMAND_OUTCOME_TEXT, commands: createCommandBus(), SUPPLY_LABEL };
+  root.StateDelta = { renderNativeBehavior, automationReasonText, knownReasonText, withAutomationController, syncAutomationControls, project, supplyOverlay, nativeSlot, nativeEquipment, retryAfterMs, StateEventSource, patchPartial, removePaths, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createCommandBus, commandOutcome, outcomeRank, isSettled, isNotDelivered, COMMAND_OUTCOME_TEXT, commands: createCommandBus(), SUPPLY_LABEL };
 })(globalThis);

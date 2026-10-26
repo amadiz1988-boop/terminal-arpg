@@ -57,5 +57,23 @@
     // A map without coordinates is no position yet: keep the dash until x/y arrive.
     return known(live.playerX) && known(live.playerY) ? `${name} (${Number(live.playerX)}, ${Number(live.playerY)})` : '—';
   }
-  Object.assign(root.StateDelta, { createLabelHold, traceStatePush, createFullWait, logPositionLabel });
+  // G8L-211 hotfix: a pushed/partial body never overwrites a known value with undefined/null.
+  // Fields that are cleared on purpose (null = "no longer applies") stay clearable.
+  const PUSH_CLEARABLE_FIELDS = new Set(['supplyCycle', 'supplyPhase', 'endedAt', 'activeTask', 'grindTarget', 'removed', 'error', 'mapFieldError', 'standbyReason']);
+  function pushedValueOmitted(previous, incoming, field, value) {
+    if (PUSH_CLEARABLE_FIELDS.has(field)) return false;
+    if (value === undefined || value === null)
+      return previous?.[field] !== undefined && previous?.[field] !== null;
+    // Coordinates sent with an explicit null map belong to no map: keep the previous position.
+    return ['playerX', 'playerY', 'x', 'y'].includes(field) && Boolean(incoming) && Object.hasOwn(incoming, 'map') &&
+      incoming.map === null && previous?.map !== undefined && previous?.map !== null;
+  }
+  function withoutOmittedFields(previous, incoming) {
+    if (!previous || !incoming) return incoming;
+    const kept = {};
+    for (const [field, value] of Object.entries(incoming))
+      if (!pushedValueOmitted(previous, incoming, field, value)) kept[field] = value;
+    return kept;
+  }
+  Object.assign(root.StateDelta, { createLabelHold, traceStatePush, createFullWait, logPositionLabel, pushedValueOmitted, withoutOmittedFields });
 })(globalThis);

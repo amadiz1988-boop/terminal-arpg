@@ -81,7 +81,7 @@ class MutatingRelay extends PaNotifyRelay { // a relay that changes the frame (d
 }
 // Mutate the actual repeat branch: turning off its condition alone now falls through to K1's terminal guard and still
 // suppresses the repeat. Instead make that branch notify/accept again, so A3_DUP must catch a real duplicate delivery.
-const REPLACE_DEDUPE = 'if (!prior.receipt && command.receipt) seen.get(key).command = command;\n          return false;';
+const REPLACE_DEDUPE = 'if (!prior.receipt && command.receipt) {\n            seen.get(key).command = command;\n            evaluate((join) => join.id === id);\n          }\n          return false;';
 const REPLACE_UNCERTAIN = "return status === 'ACCEPTED' && UNCERTAIN_REASONS.has(reason) ? 'UNCERTAIN' : 'PENDING';";
 const real = createRealEnv({ kinds: KINDS });
 

@@ -148,7 +148,7 @@ test('B08/B55 16 viewers x 20 lean/full/reset observations add zero DB reads; pu
     h.transport.emit({v: 1, t: 'service', cid: a.characterId, epoch: 'e1',
       state: {onboarding: {step: 2}, eden: {milestones: [], member: true}, questRuntime: {revision: 2}}});
     const pushed = (await h.state(a, '/api/state?view=full&interest=QUEST_PAGE')).body;
-    assert.equal(pushed.onboarding.step, 2); assert.equal(pushed.eden.member, true); assert.equal(pushed.questRuntime.revision, 2);
+    assert.equal(pushed.onboarding.step, 2); assert.equal(pushed.questRuntime.revision, 2);
     assert.equal(h.reads(), before);
     await h.cache.connect({...a}); assert.equal(h.reads(), before, 'reconnect shares the character baseline');
     assert.equal((await h.cache.read({...a})).questRuntime.revision, 2, 'same identity receives the pushed projection');

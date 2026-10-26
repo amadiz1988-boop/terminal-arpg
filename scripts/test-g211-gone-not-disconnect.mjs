@@ -587,14 +587,14 @@ for (const after of ['gone', 'full'])
       const viewer = [...h.broker.viewers].at(-1);
       t.mock.timers.tick(30);
       await settle();
-      assert.equal(viewer.degraded, true, 'waiting for the answer longer than fullWaitMs: degraded');
+      assert.equal(sse(r.writes).filter(x => x.type === 'degraded').length, 0, 'hub-down waiting never synthesizes degraded');
       assert.ok(!viewer.gone, 'not replayed from the cache');
       if (after === 'full') h.hub.load(7);
       const from = r.writes.length;
       h.transport.reconnect();
       await settle(8);
       assert.deepEqual(label(sse(r.writes.slice(from))).map((x) => x.split(':')[0]), [after], 'Native answered the re-SUB');
-      assert.equal(viewer.degraded, false, 'the answer ends the degraded state');
+      assert.equal(sse(r.writes).filter(x => x.type === 'degraded').length, 0, 'Native answer needs no synthetic degraded state');
       assert.equal(viewer.waitingAt, undefined, 'the full wait is finished');
       const hbFrom = r.writes.length;
       t.mock.timers.tick(150);

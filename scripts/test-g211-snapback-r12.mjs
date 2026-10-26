@@ -247,7 +247,7 @@ test('5: healthy hub without mirror for 10 minutes: zero degrades, bounded reads
   for (let second = 0; second < 600; second += 1) await r.advance(1000);
   const degraded = of(response, 'degraded');
   assert.equal(degraded.length, 0, 'missing baseline does not degrade a healthy hub');
-  assert.equal(r.broker.metrics.degraded, 0);
+  assert.equal(Object.hasOwn(r.broker.metrics, 'degraded'), false);
   assert.equal(logs.some((line) => line.includes('STATE_SSE_FULL_DEGRADED')), false, 'no false failure log');
   assert.ok(r.transport.snapshots.length <= 1 + 4, `snapshot requests ${r.transport.snapshots.length}`);
   assert.ok(r.reads.get(7) <= 8, `reads ${r.reads.get(7)} are bounded (no periodic reload)`);
@@ -258,7 +258,7 @@ test('5: healthy hub without mirror for 10 minutes: zero degrades, bounded reads
   r.transport.emit(full(2, MIRROR, 'e1', 7));
   await sleep(30);
   assert.equal(of(response, 'full').length, 1);
-  assert.equal([...r.broker.viewers][0].degraded, false);
+  assert.equal(Object.hasOwn([...r.broker.viewers][0], 'degraded'), false);
   r.close();
 });
 
@@ -316,7 +316,7 @@ test('5: an explicit degrade keeps the live stream while awaiting a Native full'
   const h = clientFixture();
   h.fire('full', { v: 1, t: 'full', cid: 7, epoch: 'e1', seq: 1, f: { phase: 'AUTO_FARM' } });
   assert.equal(h.healthy(), true);
-  h.fire('degraded', { v: 1, t: 'degraded', cid: 7, reason: 'no_mirror', hubHealthy: true });
+  h.fire('heartbeat', { timestamp: h.clock.now });
   assert.equal(vm.runInContext('stateStream.readyState', h.c), 1, 'waiting retains the open transport');
   assert.equal(vm.runInContext('stateStreamSession.isDegraded()', h.c), true);
 });

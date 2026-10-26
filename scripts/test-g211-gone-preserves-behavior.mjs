@@ -170,9 +170,9 @@ test('gone with known farming then degraded keeps the original 30s expiry', () =
   b.emit('gone', gone(2));
   b.advance(120_000);
   assert.deepEqual(b.pages, [], 'healthy gone alone has no deadline');
-  b.emit('degraded', { reason: 'no_mirror' });
+  b.streams.at(-1).onerror();
   b.advance(20_000);
-  b.emit('degraded', { reason: 'no_mirror' });
+  b.streams.at(-1).onerror();
   b.advance(9999);
   assert.deepEqual(b.pages, []);
   b.advance(1);

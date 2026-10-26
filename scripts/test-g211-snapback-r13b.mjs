@@ -69,7 +69,7 @@ function fixture() {
   return { c, el, streams, timers, refreshes, clock, fire, handlers, assigned, bodyChildren, live, startPolling: () => runClassic('restartStatePolling()', c) };
 }
 const FULL = { v: 1, t: 'full', cid: 7, epoch: 'e1', seq: 1, f: { phase: 'AUTO_FARM' } };
-const DEGRADED = { v: 1, t: 'degraded', cid: 7, reason: 'no_mirror', hubHealthy: true };
+const WAITING = { timestamp: 1 };
 const GONE = { v: 1, t: 'gone', cid: 7, epoch: 'e1', seq: 2, reason: 'left' };
 const lockHidden = (h) => h.el('#connectionLock').classes.has('hidden');
 // start() always arms the retry right after lost() armed the deadline, so the newest timer is the pending retry.
@@ -82,7 +82,7 @@ const triggers = {
 
 test('waiting: degraded preserves interaction and shown values without a failure deadline or reads', () => {
   const h = fixture(); h.fire('full', FULL); h.refreshes.length = 0;
-  h.fire('degraded', DEGRADED);
+  h.fire('heartbeat', WAITING);
   assert.equal(lockHidden(h), true);
   assert.ok(h.bodyChildren.every(n => !n.inert));
   assert.equal(h.streams.at(-1).readyState, 1);

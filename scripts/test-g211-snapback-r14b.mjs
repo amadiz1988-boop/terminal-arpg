@@ -423,16 +423,16 @@ test('C2 [F7]: a resync / gap / epoch event while the tab is hidden does not rec
 });
 
 test('C2 [F7]: a degraded / gone event while hidden does not reconnect either', () => {
-  for (const type of ['degraded', 'gone']) {
+  for (const type of ['heartbeat', 'gone']) {
     const h = fixture();
     h.fire('full', FULL);
     h.setVisible(false);
     const before = h.streams.length;
-    h.fire(type, type === 'gone' ? { v: 1, t: 'gone', cid: 7, epoch: 'e1', seq: 6 } : { v: 1, t: 'degraded', cid: 7, reason: 'no_mirror', hubHealthy: true });
+    h.fire(type, type === 'gone' ? { v: 1, t: 'gone', cid: 7, epoch: 'e1', seq: 6 } : { timestamp: 1 });
     assert.equal(h.streams.length, before);
     assert.equal(h.live().length, 0, 'healthy waiting has no deadline; gone has no hidden retry');
     h.setVisible(true);
-    assert.equal(h.streams.length, before + (type === 'degraded' ? 0 : 1), 'waiting preserves its transport across visibility');
+    assert.equal(h.streams.length, before + (type === 'heartbeat' ? 0 : 1), 'waiting preserves its transport across visibility');
   }
 });
 

@@ -145,7 +145,6 @@ import { createWebAuthSession } from './web-auth-session.mjs';
 import { loginTestPlayer } from './account-is-test-login.mjs';
 import { createSerializedAccountGate } from './account-admission.mjs';
 import { httpErrorStatus } from './http-error-status.mjs';
-import { buildEdenCourseAQuestJournal } from './persistent-agent/quest-journal-contract.mjs';
 import {
   createRolloutGate,
   readEdenCourseARollout,
@@ -462,7 +461,6 @@ const statusSnapshotReadState = new Map();
 const observationConfigCache = new Map();
 const grindTargetCommits = new Map(); // W3-HF4: per-account grind-target.json commit tail + generation
 const mapPlayerCountCache = new Map();
-const taskCommandLocks = new Map();
 const statCommandLocks = new Map();
 const statCommandResultCache = new Map();
 const statDomainRevisionState = new Map();
@@ -7287,15 +7285,14 @@ function enforceSocialRateLimit(accountId, action) {
 // Native rAthena accepts or rejects it; no optimistic success is produced here.
 const connectionObservationCache = createConnectionObservationCache({
   load: async account => {
-    const [world, onboarding, edenProgress, questRuntime, persistentAgentRollout, reset] = await Promise.all([
+    const [world, onboarding, questRuntime, persistentAgentRollout, reset] = await Promise.all([
       publicWorldHealth(),
       account.characterId ? queryOnboardingProgress(account.characterId) : null,
-      account.characterId ? queryEdenProgress(account.characterId) : null,
       account.characterId ? readQuestRuntimeForAccount(account) : null,
       account.characterId ? readEdenCourseARollout(sql, account.accountId, account.characterId) : null,
       account.characterId ? readCharacterResetCooldowns(account.characterId) : null,
     ]);
-    return {world, onboarding, edenProgress, questRuntime, persistentAgentRollout, reset};
+    return {world, onboarding, questRuntime, persistentAgentRollout, reset};
   },
   state: id => pushReadModel.state(id),
 });
@@ -7615,217 +7612,6 @@ async function queueOnboardingResume(account, questId) {
     throw new HttpError(503, '系統狀態暫時無法讀取，已停止操作以保護角色', 0, '', 'refused');
 
   throw new HttpError(409, 'SERVER_AGENT_REQUIRED');
-}
-// Stable ASCII identity for the native Eden membership NPC. The upstream
-// rAthena script name `Secretary Lime Evenor` contains spaces/sprites that the
-// Persistent Agent dialog payload does not accept, so the content layer binds a
-// duplicate() alias at the same cell instead of relaxing the payload contract.
-const EDEN_SECRETARY_NPC = 'terminal_eden_secretary';
-const EDEN_SECRETARY_MAP = 'moc_para01';
-
-async function queueEdenEnrollment(account) {
-  if (!account.characterId) throw new Error('請先建立角色');
-  const character = await queryCharacter(account.accountId);
-  if (!character) throw new Error('找不到角色');
-  if (Number(character.classId) === 0)
-    throw new Error('請先完成一轉，再加入伊甸園');
-  const progress = await queryEdenProgress(
-    account.characterId,
-    character.baseLevel,
-  );
-  if (progress.member) throw new Error('角色已經是伊甸園成員');
-  const charId = Number(account.characterId);
-  // P2I controller routing. SERVER_AGENT characters open the real Lime Evenor
-  // membership script through the native dialog bridge; the script alone grants
-  // the Eden Group Mark. A SERVER_AGENT character is never silently turned into
-  // an OpenKore worker, and an unreadable agent status fails closed.
-  const controller = await readCharacterControllerStatus(account, charId, {
-    includeFarmTarget: false,
-  });
-  if (controller.available && controller.controller === SERVER_AGENT_OWNER) {
-    const stateRow = await readAgentStateRow(charId);
-    if (!stateRow) throw new HttpError(409, 'agent_state_unavailable');
-    const command = await queueOwnershipCommand(account, charId, {
-      action: 'talk_to_npc',
-      npcName: EDEN_SECRETARY_NPC,
-      targetMap: EDEN_SECRETARY_MAP,
-      goal: 'dialog',
-      expectedRevision: Number(stateRow.revision),
-    });
-    return {
-      executor: 'SERVER_AGENT',
-      source: 'persistent_agent',
-      action: 'eden_enroll',
-      npcName: EDEN_SECRETARY_NPC,
-      command: command.commandId,
-    };
-  }
-  if (
-    !controller.available &&
-    controller.unavailableReason === 'agent_status_unavailable'
-  )
-    throw new HttpError(503, '系統狀態暫時無法讀取，已停止操作以保護角色', 0, '', 'refused');
-
-  throw new HttpError(409, 'SERVER_AGENT_REQUIRED');
-}
-
-function claimTaskCommandLock(accountId, charId = 0) {
-  const key = Number(accountId),
-    now = Date.now(),
-    activeUntil = Number(taskCommandLocks.get(key) || 0);
-  if (activeUntil > now) {
-    void recordRolloutEvent(sql, {
-      accountId: key,
-      charId: Number(charId),
-      eventType: 'DUPLICATE_COMMAND_REJECTED',
-      errorCode: 'command_rejected',
-    }).catch(() => {});
-    throw new HttpError(409, 'command_rejected');
-  }
-  taskCommandLocks.set(key, now + 5000);
-  return () => taskCommandLocks.delete(key);
-}
-
-async function queueEdenTask(account, taskId) {
-  if (!account.characterId) throw new Error('請先建立角色');
-  const releaseLock = claimTaskCommandLock(account.accountId, account.characterId);
-  let queued = false;
-  try {
-    if (!edenMilestones.some((milestone) => milestone.id === taskId))
-      throw new HttpError(409, 'not_available');
-    if (!['member', 'equipment12', 'equipment26', 'equipment40'].includes(taskId))
-      throw new HttpError(409, 'not_available');
-
-    if (taskId === 'equipment12') {
-      const gate = await readEdenCourseARollout(
-        sql,
-        account.accountId,
-        Number(account.characterId),
-      );
-      if (!gate.allowed) {
-        await recordRolloutEvent(sql, {
-          accountId: account.accountId,
-          charId: Number(account.characterId),
-          eventType: 'ROLLOUT_REJECTED',
-          errorCode: gate.reason,
-        });
-        throw new HttpError(403, gate.reason);
-      }
-    }
-
-    const character = await queryCharacter(account.accountId);
-    if (!character) throw new Error('找不到角色');
-    const progress = await queryEdenProgress(
-      account.characterId,
-      character.baseLevel,
-    );
-    if (taskId === 'member') {
-      if (progress.member) throw new HttpError(409, 'already_completed');
-      queued = true;
-      return await queueEdenEnrollment(account);
-    }
-
-    const isEquipment26 = taskId === 'equipment26';
-    const isEquipment40 = taskId === 'equipment40';
-    if (
-      (isEquipment40 &&
-        (progress.rewardComplete40 || progress.trainingStage >= 38)) ||
-      (isEquipment26 &&
-        (progress.rewardComplete26 || progress.trainingStage >= 23)) ||
-      (!isEquipment26 && !isEquipment40 &&
-        (progress.rewardComplete || progress.trainingStage >= 12))
-    )
-      throw new HttpError(409, 'already_completed');
-    if (!progress.member)
-      throw new HttpError(409, 'prerequisite_incomplete');
-    if (Number(character.baseLevel) < (isEquipment40 ? 40 : isEquipment26 ? 26 : 12))
-      throw new HttpError(409, 'prerequisite_incomplete');
-    if (
-      (isEquipment40 &&
-        ![23, 24, 25, 26, 27, 28, 37].includes(progress.trainingStage)) ||
-      (isEquipment26 &&
-        ![0, 12, 13, 14, 15, 16, 22].includes(progress.trainingStage)) ||
-      (!isEquipment26 && !isEquipment40 &&
-        ![0, 1, 2, 3, 4, 5, 11].includes(progress.trainingStage))
-    )
-      throw new HttpError(409, 'not_available');
-
-    const inventoryOutput = await sql(
-      `SELECT c.inventory_slots,COUNT(i.id) FROM \`char\` c LEFT JOIN inventory i ON i.char_id=c.char_id WHERE c.char_id=${Number(account.characterId)} GROUP BY c.char_id,c.inventory_slots;`,
-    );
-    const [inventorySlots, inventoryCount] = inventoryOutput
-      .split('\t')
-      .map(Number);
-    const requiredSlots = isEquipment40
-      ? edenEquipment40Rewards.length + 1
-      : isEquipment26
-        ? edenEquipment26Rewards.length
-        : edenEquipment12Rewards.length;
-    if (inventorySlots - inventoryCount < requiredSlots)
-      throw new HttpError(409, 'inventory_full');
-
-    const ownership = await getOwnershipStatusOrNull(
-      account,
-      Number(account.characterId),
-    );
-    if (taskId === 'equipment12' && ownership) {
-      if (
-        ownership.owner === 'OPENKORE' &&
-        ownership.ownershipState === 'OPENKORE'
-      ) {
-        queued = true;
-        return {
-          executor: 'SERVER_AGENT',
-          ownershipTransition: 'CLAIMING_AGENT',
-          command: await queueOwnershipCommand(
-            account,
-            Number(account.characterId),
-            {
-              action: 'claim_agent',
-              expectedRevision: ownership.revision,
-            },
-          ),
-        };
-      }
-      if (
-        ownership.owner !== 'SERVER_AGENT' ||
-        ownership.ownershipState !== 'SERVER_AGENT'
-      )
-        throw new HttpError(409, 'ownership_conflict');
-      if (
-        ownership.agentMode === 'AUTO_QUEST' &&
-        ownership.targetRules?.sequenceId === edenCourseASequence.sequenceId
-      ) {
-        queued = true;
-        return {
-          executor: 'SERVER_AGENT',
-          resumed: true,
-          revision: ownership.revision,
-        };
-      }
-      if (ownership.agentMode !== 'PERSISTENT_IDLE')
-        throw new HttpError(409, 'command_rejected');
-      queued = true;
-      return {
-        executor: 'SERVER_AGENT',
-        command: await queueOwnershipCommand(
-          account,
-          Number(account.characterId),
-          {
-            action: 'start_quest_sequence',
-            taskId: edenCourseASequence.taskId,
-            sequenceId: edenCourseASequence.sequenceId,
-            steps: edenCourseASequence.steps,
-            expectedRevision: ownership.revision,
-          },
-        ),
-      };
-    }
-
-    throw new HttpError(409, 'eden_native_transport_unavailable');
-  } finally {
-    if (!queued) releaseLock();
-  }
 }
 async function readSocialEvents(id, fallbackSender = '') {
   let text = '';
@@ -11141,8 +10927,8 @@ async function handleDashboardRequest(request, response) {
           ownershipStatus: pushedControllerStatus(account)},
         {
           onboarding,
-          edenProgress,
           questRuntime,
+          persistentAgentRollout,
           authoritativeSavePoint,
           ownershipStatus,
         } = questBundle,
@@ -11199,85 +10985,6 @@ async function handleDashboardRequest(request, response) {
         derived?.serverAgentReadModel === true
           ? (pushReadModel.snapshot(account)?.nativeFarm ?? {available: false})
           : { available: false };
-      const eden = {
-        ...edenProgress,
-        journey: derived?.edenJourney ?? null,
-        milestones: edenProgress.milestones.map((milestone) => ({
-          ...milestone,
-          status:
-            milestone.status === 'complete'
-              ? 'complete'
-              : derived?.edenJourney?.active &&
-                  derived.edenJourney.taskId === milestone.id
-                ? 'active'
-                : (milestone.id === 'equipment12' &&
-                      Number(edenProgress.trainingStage) === 0 &&
-                      Number(character?.baseLevel ?? 0) >= 12) ||
-                    (milestone.id === 'equipment26' &&
-                      [0, 12].includes(Number(edenProgress.trainingStage)) &&
-                      Number(character?.baseLevel ?? 0) >= 26) ||
-                    (milestone.id === 'equipment40' &&
-                      Number(edenProgress.trainingStage) === 23 &&
-                      Number(character?.baseLevel ?? 0) >= 40)
-                  ? 'available'
-                  : milestone.status,
-          progress: ['equipment12', 'equipment26', 'equipment40'].includes(milestone.id)
-            ? ((derived?.questMissions ?? []).find((mission) =>
-                (milestone.id === 'equipment40'
-                  ? [7148, 7149, 7150]
-                  : milestone.id === 'equipment26'
-                    ? [7139, 7140]
-                    : [7129, 7130, 7131]
-                ).includes(Number(mission.questId)),
-              ) ?? milestone.progress)
-            : milestone.progress,
-        })),
-      };
-      const equipment12 = eden.milestones.find(
-        (milestone) => milestone.id === 'equipment12',
-      );
-      if (
-        equipment12?.progress &&
-        Number(equipment12.progress.count) >= Number(equipment12.progress.goal)
-      ) {
-        equipment12.canReport = true;
-        equipment12.nextAction = '返回 Talking Dog 回報';
-      }
-      const equipment26 = eden.milestones.find(
-        (milestone) => milestone.id === 'equipment26',
-      );
-      if (
-        equipment26?.progress &&
-        Number(equipment26.progress.count) >= Number(equipment26.progress.goal)
-      ) {
-        equipment26.canReport = true;
-        equipment26.nextAction = '返回 Eden Member Karl 回報';
-      }
-      const equipment40 = eden.milestones.find(
-        (milestone) => milestone.id === 'equipment40',
-      );
-      if (
-        equipment40?.progress &&
-        Number(equipment40.progress.count) >= Number(equipment40.progress.goal)
-      ) {
-        equipment40.canReport = true;
-        equipment40.nextAction = '返回 Eden Member Hooksha 回報';
-      }
-      const equipment12Reward = eden.milestones.find(
-        (milestone) => milestone.id === 'equipment12',
-      )?.reward ?? [];
-      const questJournal = buildEdenCourseAQuestJournal({
-        ownership: ownershipStatus,
-        questStates: edenProgress.questStates,
-        rewards: equipment12Reward,
-        member: edenProgress.member,
-        firstJobEligible: allowedFirstJobIds.has(Number(character?.classId)),
-        baseLevel: Number(character?.baseLevel ?? 0),
-        openKoreJourney: derived?.edenJourney ?? null,
-        localizedItemName,
-      });
-      const persistentAgentRollout = observation.persistentAgentRollout;
-      eden.questJournal = questJournal;
       return json(response, 200, {
         account: { username: account.username },
         running: nativeFarmRunning(nativeFarm, session.running),
@@ -11298,8 +11005,6 @@ async function handleDashboardRequest(request, response) {
           derived,
         ),
         onboarding,
-        eden,
-        questJournal,
         persistentAgentRollout,
         grindTarget,
         grindHubTransition: derived?.grindHubTransition
@@ -11758,16 +11463,6 @@ async function handleDashboardRequest(request, response) {
       return json(response, 202, await queueOnboardingAdvance(account));
     if (url.pathname === '/api/onboarding/graduate' && request.method === 'POST')
       return json(response, 202, await queueOnboardingGraduate(account));
-    if (url.pathname === '/api/eden/enroll' && request.method === 'POST')
-      return json(response, 202, await queueEdenEnrollment(account));
-    if (url.pathname === '/api/eden/task' && request.method === 'POST') {
-      const body = await requestBody(request);
-      return json(
-        response,
-        202,
-        await queueEdenTask(account, String(body.taskId ?? '')),
-      );
-    }
     if (url.pathname === '/api/status-reset-info' && request.method === 'GET') {
       const infoCharId = Number(account.characterId);
       if (!Number.isSafeInteger(infoCharId) || infoCharId <= 0)

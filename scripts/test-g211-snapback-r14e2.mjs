@@ -240,7 +240,7 @@ test('r14e2: social/whisper/guild, voice, mail and diary reach real app handlers
     window: {dispatchEvent: event => emitted.push(event)}, CustomEvent: class {constructor(type, options) {this.type = type; this.detail = options.detail;}},
     fetch() {throw Error('push must never read');}, console};
   const begin = source.indexOf("  for (const type of ['social','gameplay','voice','service'");
-  const end = source.indexOf('  // Native has not supplied', begin);
+  const end = source.indexOf("  stream.addEventListener('taken'", begin);
   vm.runInNewContext(source.slice(begin, end), context);
   try {
     await settle(); const before = h.reads(), mark = h.response.writes.length;
@@ -464,15 +464,23 @@ test('r14e2: combat-only recovery is absent; stat reconciliation consumes pushed
   for (let i = 0; i < 20; i++) log.handle(events([item(1)]), {characterId: 150001, generation: 1});
   assert.equal(requested, 0);
   assert.equal(log.handle(base(), {characterId: 150001, generation: 1, taken: true}), 'ignored');
-  const intent = {commandId: 's', characterId: 7, reflected: true}, outcomes = [];
-  const stats = {statCommandQueue: [intent], StateDelta: {...globalThis.StateDelta,
-    commands: {...globalThis.StateDelta.commands, latest: () => ({commandId: 's', charId: 8, status: 'CONFIRMED'})}},
+  const intent = {commandId: 's', characterId: 7, stat: 'str'}, outcomes = [];
+  const receipt = {stat: 'str', value: 2, points: 98, applied: 1};
+  const stats = {statCommandQueue: [intent],
+    lastState: {derived: {str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1, statusPoint: 100}},
+    StateDelta: {...globalThis.StateDelta,
+    commands: {...globalThis.StateDelta.commands, latest: () => ({commandId: 's', charId: 8, action: 'allocate_stat_point', status: 'CONFIRMED', receipt})}},
     settleStatIntent: (_intent, outcome) => outcomes.push(outcome), rejectStatIntent: () => outcomes.push('rejected'),
     renderStatQueueProjection() {}, $: () => ({}), api() {throw Error('stat must never fetch');}};
-  vm.runInNewContext(source.slice(source.indexOf('function reconcilePendingStatCommands('), source.indexOf('function observeStatSnapshot(')), stats);
+  const allocationHelpers = source.slice(source.indexOf('function allocationReceipt('), source.indexOf('function waitAllocationResult('));
+  const statHelpers = source.slice(source.indexOf('function currentStatDomainState('), source.indexOf('function settleStatIntent('));
+  vm.runInNewContext(allocationHelpers + '\n' + statHelpers + '\n' +
+    source.slice(source.indexOf('function reconcilePendingStatCommands('), source.indexOf('function observeStatSnapshot(')), stats);
   stats.reconcilePendingStatCommands(); assert.equal(outcomes.length, 0);
-  stats.StateDelta.commands.latest = () => ({commandId: 's', charId: 7, status: 'CONFIRMED'});
+  stats.StateDelta.commands.latest = () => ({commandId: 's', charId: 7, action: 'allocate_stat_point', status: 'CONFIRMED', receipt});
   stats.reconcilePendingStatCommands(); assert.equal(outcomes[0].accepted, true);
+  assert.equal(stats.lastState.derived.str, 1, 'matching receipt settles without changing Native field values');
+  assert.equal(stats.lastState.derived.statusPoint, 100);
 });
 test('r14e2: standalone service pages receive command/mail/service pushes and preserve hidden-tab lock/recovery', async () => {
   const streams = [], timers = [], documentHandlers = {}, windowHandlers = {}, applied = [];

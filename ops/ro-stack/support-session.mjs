@@ -20,8 +20,6 @@ const PLAYER_ACTION_ENDPOINTS = new Map([
   ['/api/onboarding/resume', 'onboarding_resume'],
   ['/api/onboarding/advance', 'onboarding_advance'],
   ['/api/onboarding/graduate', 'onboarding_graduate'],
-  ['/api/eden/enroll', 'eden_enroll'],
-  ['/api/eden/task', 'eden_task'],
   ['/api/character-reset', 'character_reset'],
   ['/api/web-presence', 'web_presence'],
   ['/api/web-experience/telemetry', 'web_experience_telemetry'],

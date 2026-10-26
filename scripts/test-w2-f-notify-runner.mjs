@@ -65,6 +65,7 @@ test('scheduled notify retains every frozen file and names every added file exac
     'scripts/test-g211-f052-refusal.mjs',
     'scripts/test-g211-f052-browser.mjs',
     'scripts/test-g211-f052-mutations.mjs',
+    'scripts/test-g211-f098-retirement.mjs',
     'scripts/test-f018-presence.mjs',
     'scripts/test-f018-presence-mutations.mjs',
     'scripts/test-south-gate-spawn-source.mjs',
