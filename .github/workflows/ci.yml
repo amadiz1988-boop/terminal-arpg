@@ -53,6 +53,7 @@ jobs:
         run: node --test --test-skip-pattern="isolated PowerShell checks" --test-skip-pattern="executable token port preserves" --test-skip-pattern="real isolated Chrome" --test-skip-pattern="PowerShell stderr isolation" ops/ro-stack/tests/test-krm*.mjs
 
       - name: Native 原始碼快照（origin/main detached worktree，每個 run 專屬）
+        if: ${{ !cancelled() }}
         run: |
           native_ref="refs/ci/native-main-$GITHUB_RUN_ID"
           native_root="$RUNNER_TEMP/native-main-$GITHUB_RUN_ID"
