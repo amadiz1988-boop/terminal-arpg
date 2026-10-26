@@ -1,3 +1,12 @@
+## 2026-10-26 17:32:17 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #390 @ 1ed95ba7ba52c7190bb2e9c1a2c8927f7cb99385
+
+211 F028 W-C：Web 不讀戰鬥表，COMBAT_PAGE 固定回 COMBAT_PUSH_ONLY、0 句 persistent_agent_combat_event；/api/events 路由保留
+
+CI GREEN, batch baseline ad08e308cb711e18681b88277c844de9366f984c, heads 1ed95ba7ba52c7190bb2e9c1a2c8927f7cb99385, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-eab6abf09eca4b6b8763159591f9eafd, 1875s
+
+Tests approval: 中控 10/26 DECISIONS F028 授權 PLAN §3 四列期望搬遷：authority／gameplay-log 只刪已刪讀表函式與原始碼字串斷言、改打真回應；r14e8／view-no-game-write 只拿掉替身欄位與 vm 切片錨點；新增 f028-wc 真 handler 測試＋兩處登記；無 skip、無放寬；Sonnet 獨立審查 PASS；中控補修：新測試併入 notify 第一批（test-ci-notify-scheduling 要求兩批）＋notify-runner 新增清單依批次位置排序，僅搬位置不改斷言；10/26 中控合併 main 解登記清單衝突（並列 hub-loss-no-vouch 兩支）
+SkipCi: False
+
 ## 2026-10-26 17:16:28 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #144 MERGED -> 412b16811d86921062761872f3a84b0b03412f74
 
 head 51431d1a410777d5dc562f2d15938d910a74cb37, --match-head-commit
