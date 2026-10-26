@@ -32,733 +32,733 @@
  "codes": {
   "ACCOUNT_AUTOMATION_LIMIT": {
    "sites": [
-    "src/map/persistent_agent.cpp::farm_arrival_start",
-    "src/map/persistent_agent.cpp::farm_return_teleport"
+    "src/map/persistent_agent.cpp::pa_detail::farm_arrival_start(PersistentAgentRuntime&,const pa_farm_arrival::Intent&)",
+    "src/map/persistent_agent.cpp::pa_detail::farm_return_teleport(PersistentAgentRuntime&,const pa_farm_arrival::Intent&,int64&)"
    ]
   },
   "AMMO_REQUIRED": {
    "sites": [
-    "src/map/persistent_agent.cpp::farm_weapon_ammo_block_reason"
+    "src/map/persistent_agent.cpp::pa_detail::farm_weapon_ammo_block_reason(const map_session_data*)"
    ]
   },
   "AMMO_TYPE_MISMATCH": {
    "sites": [
-    "src/map/persistent_agent.cpp::farm_weapon_ammo_block_reason"
+    "src/map/persistent_agent.cpp::pa_detail::farm_weapon_ammo_block_reason(const map_session_data*)"
    ]
   },
   "AMMO_UNAVAILABLE": {
    "sites": [
-    "src/map/persistent_agent.cpp::farm_weapon_ammo_block_reason"
+    "src/map/persistent_agent.cpp::pa_detail::farm_weapon_ammo_block_reason(const map_session_data*)"
    ]
   },
   "AUTO_FARM_RESTORE_INVALID": {
    "sites": [
-    "src/map/persistent_agent.cpp::attach"
+    "src/map/persistent_agent.cpp::pa_detail::attach(PersistentAgentRuntime&)"
    ]
   },
   "BUY_CONFIRMATION_FAILED": {
    "sites": [
-    "src/map/persistent_agent.cpp::execute_service"
+    "src/map/persistent_agent.cpp::pa_detail::execute_service(PersistentAgentRuntime&,npc_data*)"
    ]
   },
   "BUY_ITEM_NOT_IN_SHOP": {
    "sites": [
-    "src/map/persistent_agent.cpp::execute_service"
+    "src/map/persistent_agent.cpp::pa_detail::execute_service(PersistentAgentRuntime&,npc_data*)"
    ]
   },
   "BUY_ITEM_OR_CAPACITY_REJECTED": {
    "sites": [
-    "src/map/persistent_agent.cpp::execute_service"
+    "src/map/persistent_agent.cpp::pa_detail::execute_service(PersistentAgentRuntime&,npc_data*)"
    ]
   },
   "CARD_SYNTHESIS_BATCH_INVALID": {
    "sites": [
-    "src/map/persistent_agent.cpp::execute_card_synthesis",
-    "src/map/persistent_agent_card_synthesis.hpp::validate"
+    "src/map/persistent_agent.cpp::pa_detail::execute_card_synthesis(PersistentAgentRuntime&,npc_data*)",
+    "src/map/persistent_agent_card_synthesis.hpp::pa_card_synthesis::validate(const Catalog&,const std::string&,const std::vector<InputLine>&,const std::function<SlotView(int32_t)>&,const Capacity&,int32_t)"
    ]
   },
   "CARD_SYNTHESIS_CARD_NOT_OPEN": {
    "sites": [
-    "src/map/persistent_agent_card_synthesis.hpp::validate"
+    "src/map/persistent_agent_card_synthesis.hpp::pa_card_synthesis::validate(const Catalog&,const std::string&,const std::vector<InputLine>&,const std::function<SlotView(int32_t)>&,const Capacity&,int32_t)"
    ]
   },
   "CARD_SYNTHESIS_CATALOG_INVALID": {
    "sites": [
-    "src/map/persistent_agent.cpp::execute_card_synthesis"
+    "src/map/persistent_agent.cpp::pa_detail::execute_card_synthesis(PersistentAgentRuntime&,npc_data*)"
    ]
   },
   "CARD_SYNTHESIS_CATALOG_UNAVAILABLE": {
    "sites": [
-    "src/map/persistent_agent.cpp::execute_card_synthesis",
-    "src/map/persistent_agent_card_synthesis.hpp::validate"
+    "src/map/persistent_agent.cpp::pa_detail::execute_card_synthesis(PersistentAgentRuntime&,npc_data*)",
+    "src/map/persistent_agent_card_synthesis.hpp::pa_card_synthesis::validate(const Catalog&,const std::string&,const std::vector<InputLine>&,const std::function<SlotView(int32_t)>&,const Capacity&,int32_t)"
    ]
   },
   "CARD_SYNTHESIS_CROSS_POOL": {
    "sites": [
-    "src/map/persistent_agent_card_synthesis.hpp::validate"
+    "src/map/persistent_agent_card_synthesis.hpp::pa_card_synthesis::validate(const Catalog&,const std::string&,const std::vector<InputLine>&,const std::function<SlotView(int32_t)>&,const Capacity&,int32_t)"
    ]
   },
   "CARD_SYNTHESIS_DUPLICATE_SLOT": {
    "sites": [
-    "src/map/persistent_agent_card_synthesis.hpp::validate"
+    "src/map/persistent_agent_card_synthesis.hpp::pa_card_synthesis::validate(const Catalog&,const std::string&,const std::vector<InputLine>&,const std::function<SlotView(int32_t)>&,const Capacity&,int32_t)"
    ]
   },
   "CARD_SYNTHESIS_INPUT_BOUND": {
    "sites": [
-    "src/map/persistent_agent_card_synthesis.hpp::validate"
+    "src/map/persistent_agent_card_synthesis.hpp::pa_card_synthesis::validate(const Catalog&,const std::string&,const std::vector<InputLine>&,const std::function<SlotView(int32_t)>&,const Capacity&,int32_t)"
    ]
   },
   "CARD_SYNTHESIS_INPUT_COUNT_INVALID": {
    "sites": [
-    "src/map/persistent_agent_card_synthesis.hpp::validate"
+    "src/map/persistent_agent_card_synthesis.hpp::pa_card_synthesis::validate(const Catalog&,const std::string&,const std::vector<InputLine>&,const std::function<SlotView(int32_t)>&,const Capacity&,int32_t)"
    ]
   },
   "CARD_SYNTHESIS_INPUT_DELETE_FAILED": {
    "sites": [
-    "src/map/persistent_agent.cpp::execute_card_synthesis"
+    "src/map/persistent_agent.cpp::pa_detail::execute_card_synthesis(PersistentAgentRuntime&,npc_data*)"
    ]
   },
   "CARD_SYNTHESIS_INPUT_EQUIPPED": {
    "sites": [
-    "src/map/persistent_agent_card_synthesis.hpp::validate"
+    "src/map/persistent_agent_card_synthesis.hpp::pa_card_synthesis::validate(const Catalog&,const std::string&,const std::vector<InputLine>&,const std::function<SlotView(int32_t)>&,const Capacity&,int32_t)"
    ]
   },
   "CARD_SYNTHESIS_INPUT_RENTAL": {
    "sites": [
-    "src/map/persistent_agent_card_synthesis.hpp::validate"
+    "src/map/persistent_agent_card_synthesis.hpp::pa_card_synthesis::validate(const Catalog&,const std::string&,const std::vector<InputLine>&,const std::function<SlotView(int32_t)>&,const Capacity&,int32_t)"
    ]
   },
   "CARD_SYNTHESIS_INPUT_UNTRADEABLE": {
    "sites": [
-    "src/map/persistent_agent_card_synthesis.hpp::validate"
+    "src/map/persistent_agent_card_synthesis.hpp::pa_card_synthesis::validate(const Catalog&,const std::string&,const std::vector<InputLine>&,const std::function<SlotView(int32_t)>&,const Capacity&,int32_t)"
    ]
   },
   "CARD_SYNTHESIS_POOL_INVALID": {
    "sites": [
-    "src/map/persistent_agent_card_synthesis.hpp::validate"
+    "src/map/persistent_agent_card_synthesis.hpp::pa_card_synthesis::validate(const Catalog&,const std::string&,const std::vector<InputLine>&,const std::function<SlotView(int32_t)>&,const Capacity&,int32_t)"
    ]
   },
   "CARD_SYNTHESIS_RESULT_UNKNOWN": {
    "sites": [
-    "src/map/persistent_agent.cpp::execute_card_synthesis"
+    "src/map/persistent_agent.cpp::pa_detail::execute_card_synthesis(PersistentAgentRuntime&,npc_data*)"
    ]
   },
   "CARD_SYNTHESIS_SCHEMA_UNAVAILABLE": {
    "sites": [
-    "src/map/persistent_agent.cpp::execute_card_synthesis"
+    "src/map/persistent_agent.cpp::pa_detail::execute_card_synthesis(PersistentAgentRuntime&,npc_data*)"
    ]
   },
   "CARD_SYNTHESIS_SERVICE_INVALID": {
    "sites": [
-    "src/map/persistent_agent.cpp::execute_card_synthesis"
+    "src/map/persistent_agent.cpp::pa_detail::execute_card_synthesis(PersistentAgentRuntime&,npc_data*)"
    ]
   },
   "COLLECT_ITEM_TIMEOUT": {
    "sites": [
-    "src/map/persistent_agent.cpp::persistent_agent_quest_tick"
+    "src/map/persistent_agent.cpp::pa_detail::persistent_agent_quest_tick()"
    ]
   },
   "DEATH_MAINTENANCE_INTENT_PERSIST_FAILED": {
    "sites": [
-    "src/map/persistent_agent.cpp::handle_m1_farm_supply"
+    "src/map/persistent_agent.cpp::pa_detail::handle_m1_farm_supply(PersistentAgentRuntime&,bool,bool)"
    ]
   },
   "DEATH_MAINTENANCE_INVENTORY_UNSAFE": {
    "sites": [
-    "src/map/persistent_agent.cpp::m1_switch_finish_services"
+    "src/map/persistent_agent.cpp::pa_detail::m1_switch_finish_services(PersistentAgentRuntime&,bool)"
    ]
   },
   "DEATH_MAINTENANCE_SELL_BLOCKED": {
    "sites": [
-    "src/map/persistent_agent.cpp::m1_switch_block"
+    "src/map/persistent_agent.cpp::pa_detail::m1_switch_block(PersistentAgentRuntime&,const char*)"
    ]
   },
   "DEATH_MAINTENANCE_STORAGE_BLOCKED": {
    "sites": [
-    "src/map/persistent_agent.cpp::m1_switch_block"
+    "src/map/persistent_agent.cpp::pa_detail::m1_switch_block(PersistentAgentRuntime&,const char*)"
    ]
   },
   "DEATH_MAINTENANCE_SUPPLY_BLOCKED": {
    "sites": [
-    "src/map/persistent_agent.cpp::handle_m1_farm_supply",
-    "src/map/persistent_agent.cpp::m1_switch_block",
-    "src/map/persistent_agent.cpp::m1_switch_finish_services"
+    "src/map/persistent_agent.cpp::pa_detail::handle_m1_farm_supply(PersistentAgentRuntime&,bool,bool)",
+    "src/map/persistent_agent.cpp::pa_detail::m1_switch_block(PersistentAgentRuntime&,const char*)",
+    "src/map/persistent_agent.cpp::pa_detail::m1_switch_finish_services(PersistentAgentRuntime&,bool)"
    ]
   },
   "DEATH_MAINTENANCE_UNAVAILABLE": {
    "sites": [
-    "src/map/persistent_agent.cpp::persistent_agent_farm_tick"
+    "src/map/persistent_agent.cpp::pa_detail::persistent_agent_farm_tick()"
    ]
   },
   "DEATH_RECOVERY_FAILED": {
    "sites": [
-    "src/map/persistent_agent.cpp::persistent_agent_quest_tick",
-    "src/map/persistent_agent_quest_checkpoint.inc::quest_recovery_failure_reason"
+    "src/map/persistent_agent.cpp::pa_detail::persistent_agent_quest_tick()",
+    "src/map/persistent_agent_quest_checkpoint.inc::quest_recovery_failure_reason(const std::string&)"
    ]
   },
   "DEATH_RECOVERY_HP_UNSAFE": {
    "sites": [
-    "src/map/persistent_agent.cpp::process_supply_return_pending"
+    "src/map/persistent_agent.cpp::pa_detail::process_supply_return_pending(PersistentAgentRuntime&)"
    ]
   },
   "DEATH_RESPAWN_IDLE": {
    "sites": [
-    "src/map/persistent_agent.cpp::handle_death"
+    "src/map/persistent_agent.cpp::pa_detail::handle_death(PersistentAgentRuntime&)"
    ]
   },
   "DEATH_RETURN_BLOCKED": {
    "sites": [
-    "src/map/persistent_agent_afk_restore.inc::m1_restore_pending_switch"
+    "src/map/persistent_agent_afk_restore.inc::m1_restore_pending_switch(PersistentAgentRuntime&)"
    ]
   },
   "DEATH_RETURN_BLOCKED_INSUFFICIENT_ZENY": {
    "sites": [
-    "src/map/persistent_agent.cpp::process_supply_return_pending"
+    "src/map/persistent_agent.cpp::pa_detail::process_supply_return_pending(PersistentAgentRuntime&)"
    ]
   },
   "DEATH_RETURN_CLOCK_UNAVAILABLE": {
    "sites": [
-    "src/map/persistent_agent.cpp::m1_switch_block",
-    "src/map/persistent_agent.cpp::process_supply_return_pending"
+    "src/map/persistent_agent.cpp::pa_detail::m1_switch_block(PersistentAgentRuntime&,const char*)",
+    "src/map/persistent_agent.cpp::pa_detail::process_supply_return_pending(PersistentAgentRuntime&)"
    ]
   },
   "DEATH_RETURN_DESTINATION_UNAVAILABLE": {
    "sites": [
-    "src/map/persistent_agent.cpp::m1_switch_block",
-    "src/map/persistent_agent.cpp::process_supply_return_pending"
+    "src/map/persistent_agent.cpp::pa_detail::m1_switch_block(PersistentAgentRuntime&,const char*)",
+    "src/map/persistent_agent.cpp::pa_detail::process_supply_return_pending(PersistentAgentRuntime&)"
    ]
   },
   "DEATH_RETURN_FARM_RESUME_FAILED": {
    "sites": [
-    "src/map/persistent_agent.cpp::m1_switch_block",
-    "src/map/persistent_agent.cpp::process_supply_return_pending"
+    "src/map/persistent_agent.cpp::pa_detail::m1_switch_block(PersistentAgentRuntime&,const char*)",
+    "src/map/persistent_agent.cpp::pa_detail::process_supply_return_pending(PersistentAgentRuntime&)"
    ]
   },
   "DEATH_RETURN_FUNDS_BLOCKED": {
    "sites": [
-    "src/map/persistent_agent.cpp::m1_switch_block",
-    "src/map/persistent_agent.cpp::m1_switch_sell_and_buy",
-    "src/map/persistent_agent.cpp::process_supply_return_pending"
+    "src/map/persistent_agent.cpp::pa_detail::m1_switch_block(PersistentAgentRuntime&,const char*)",
+    "src/map/persistent_agent.cpp::pa_detail::m1_switch_sell_and_buy(PersistentAgentRuntime&,npc_data*,const M1SupplyPolicy&,bool*)",
+    "src/map/persistent_agent.cpp::pa_detail::process_supply_return_pending(PersistentAgentRuntime&)"
    ]
   },
   "DEATH_RETURN_INVALID_CONTEXT": {
    "sites": [
-    "src/map/persistent_agent.cpp::handle_death",
-    "src/map/persistent_agent.cpp::handle_m1_farm_supply",
-    "src/map/persistent_agent.cpp::m1_switch_block",
-    "src/map/persistent_agent.cpp::process_supply_return_pending"
+    "src/map/persistent_agent.cpp::pa_detail::handle_death(PersistentAgentRuntime&)",
+    "src/map/persistent_agent.cpp::pa_detail::handle_m1_farm_supply(PersistentAgentRuntime&,bool,bool)",
+    "src/map/persistent_agent.cpp::pa_detail::m1_switch_block(PersistentAgentRuntime&,const char*)",
+    "src/map/persistent_agent.cpp::pa_detail::process_supply_return_pending(PersistentAgentRuntime&)"
    ]
   },
   "DEATH_RETURN_LIFECYCLE_CHANGED": {
    "sites": [
-    "src/map/persistent_agent.cpp::m1_switch_block",
-    "src/map/persistent_agent.cpp::process_supply_return_pending"
+    "src/map/persistent_agent.cpp::pa_detail::m1_switch_block(PersistentAgentRuntime&,const char*)",
+    "src/map/persistent_agent.cpp::pa_detail::process_supply_return_pending(PersistentAgentRuntime&)"
    ]
   },
   "DEATH_RETURN_RECEIPT_PERSIST_FAILED": {
    "sites": [
-    "src/map/persistent_agent.cpp::m1_switch_block",
-    "src/map/persistent_agent.cpp::process_supply_return_pending"
+    "src/map/persistent_agent.cpp::pa_detail::m1_switch_block(PersistentAgentRuntime&,const char*)",
+    "src/map/persistent_agent.cpp::pa_detail::process_supply_return_pending(PersistentAgentRuntime&)"
    ]
   },
   "DEATH_RETURN_SAFE_LANDING_UNAVAILABLE": {
    "sites": [
-    "src/map/persistent_agent.cpp::m1_switch_block",
-    "src/map/persistent_agent.cpp::process_supply_return_pending"
+    "src/map/persistent_agent.cpp::pa_detail::m1_switch_block(PersistentAgentRuntime&,const char*)",
+    "src/map/persistent_agent.cpp::pa_detail::process_supply_return_pending(PersistentAgentRuntime&)"
    ]
   },
   "DEATH_RETURN_STATE_CONFIRM_FAILED": {
    "sites": [
-    "src/map/persistent_agent.cpp::m1_switch_block",
-    "src/map/persistent_agent.cpp::process_supply_return_pending"
+    "src/map/persistent_agent.cpp::pa_detail::m1_switch_block(PersistentAgentRuntime&,const char*)",
+    "src/map/persistent_agent.cpp::pa_detail::process_supply_return_pending(PersistentAgentRuntime&)"
    ]
   },
   "DEATH_RETURN_TELEPORT_REJECTED": {
    "sites": [
-    "src/map/persistent_agent.cpp::m1_switch_block",
-    "src/map/persistent_agent.cpp::process_supply_return_pending"
+    "src/map/persistent_agent.cpp::pa_detail::m1_switch_block(PersistentAgentRuntime&,const char*)",
+    "src/map/persistent_agent.cpp::pa_detail::process_supply_return_pending(PersistentAgentRuntime&)"
    ]
   },
   "DEATH_RETURN_TIMEOUT": {
    "sites": [
-    "src/map/persistent_agent.cpp::m1_switch_block",
-    "src/map/persistent_agent.cpp::process_supply_return_pending"
+    "src/map/persistent_agent.cpp::pa_detail::m1_switch_block(PersistentAgentRuntime&,const char*)",
+    "src/map/persistent_agent.cpp::pa_detail::process_supply_return_pending(PersistentAgentRuntime&)"
    ]
   },
   "FARM_ARRIVAL_ACTIVATION_FAILED": {
    "sites": [
-    "src/map/persistent_agent.cpp::farm_arrival_start"
+    "src/map/persistent_agent.cpp::pa_detail::farm_arrival_start(PersistentAgentRuntime&,const pa_farm_arrival::Intent&)"
    ]
   },
   "FARM_ARRIVAL_EXPIRED": {
    "sites": [
-    "src/map/persistent_agent.cpp::farm_arrival_expiry_timer",
-    "src/map/persistent_agent.cpp::farm_arrival_start"
+    "src/map/persistent_agent.cpp::pa_detail::farm_arrival_expiry_timer()",
+    "src/map/persistent_agent.cpp::pa_detail::farm_arrival_start(PersistentAgentRuntime&,const pa_farm_arrival::Intent&)"
    ]
   },
   "FARM_ARRIVAL_LIFECYCLE_CHANGED": {
    "sites": [
-    "src/map/persistent_agent.cpp::farm_arrival_start",
-    "src/map/persistent_agent.cpp::farm_return_teleport",
-    "src/map/persistent_agent.cpp::quarantine",
-    "src/map/persistent_agent_lifecycle.cpp::release"
+    "src/map/persistent_agent.cpp::pa_detail::farm_arrival_start(PersistentAgentRuntime&,const pa_farm_arrival::Intent&)",
+    "src/map/persistent_agent.cpp::pa_detail::farm_return_teleport(PersistentAgentRuntime&,const pa_farm_arrival::Intent&,int64&)",
+    "src/map/persistent_agent.cpp::pa_detail::quarantine(PersistentAgentRuntime&,const char*)",
+    "src/map/persistent_agent_lifecycle.cpp::pa_detail::release(PersistentAgentRuntime&,bool)"
    ]
   },
   "FARM_ARRIVAL_STATE_CONFIRM_FAILED": {
    "sites": [
-    "src/map/persistent_agent.cpp::farm_arrival_start"
+    "src/map/persistent_agent.cpp::pa_detail::farm_arrival_start(PersistentAgentRuntime&,const pa_farm_arrival::Intent&)"
    ]
   },
   "FARM_ARRIVAL_SUPERSEDED": {
    "sites": [
-    "src/map/persistent_agent.cpp::farm_arrival_admit",
-    "src/map/persistent_agent.cpp::farm_arrival_on_command_done",
-    "src/map/persistent_agent.cpp::farm_arrival_start",
-    "src/map/persistent_agent.cpp::farm_go",
-    "src/map/persistent_agent.cpp::farm_return_teleport",
-    "src/map/persistent_agent.cpp::initial_hunt_arm",
-    "src/map/persistent_agent.cpp::process_service_enter",
-    "src/map/persistent_agent.cpp::stop_farm_ends_map_exit_return",
-    "src/map/persistent_agent_lifecycle.cpp::request_load",
-    "src/map/persistent_agent_player.cpp::process_character_reset"
+    "src/map/persistent_agent.cpp::pa_detail::farm_arrival_admit(PersistentAgentRuntime&,const PersistentAgentCommand&,const std::string&,const std::string&)",
+    "src/map/persistent_agent.cpp::pa_detail::farm_arrival_on_command_done(const PersistentAgentCommand&,const std::string&)",
+    "src/map/persistent_agent.cpp::pa_detail::farm_arrival_start(PersistentAgentRuntime&,const pa_farm_arrival::Intent&)",
+    "src/map/persistent_agent.cpp::pa_detail::farm_go(PersistentAgentRuntime&,const PersistentAgentCommand&,const std::string&,const nlohmann::json&)",
+    "src/map/persistent_agent.cpp::pa_detail::farm_return_teleport(PersistentAgentRuntime&,const pa_farm_arrival::Intent&,int64&)",
+    "src/map/persistent_agent.cpp::pa_detail::initial_hunt_arm(PersistentAgentRuntime&)",
+    "src/map/persistent_agent.cpp::pa_detail::process_service_enter(const PersistentAgentCommand&)",
+    "src/map/persistent_agent.cpp::pa_detail::stop_farm_ends_map_exit_return(PersistentAgentRuntime&,const PersistentAgentCommand&)",
+    "src/map/persistent_agent_lifecycle.cpp::pa_detail::request_load(PersistentAgentRecord,const std::string&,uint32)",
+    "src/map/persistent_agent_player.cpp::pa_detail::process_character_reset(const PersistentAgentCommand&,bool)"
    ]
   },
   "FARM_CHASE_NO_PROGRESS": {
    "sites": [
-    "src/map/persistent_agent.cpp::check_farm_chase_progress"
+    "src/map/persistent_agent.cpp::pa_detail::check_farm_chase_progress(PersistentAgentRuntime&,map_session_data*)"
    ]
   },
   "FARM_INTENT_INVALID": {
    "sites": [
-    "src/map/persistent_agent.cpp::farm_arrival_start",
-    "src/map/persistent_agent.cpp::farm_return_teleport"
+    "src/map/persistent_agent.cpp::pa_detail::farm_arrival_start(PersistentAgentRuntime&,const pa_farm_arrival::Intent&)",
+    "src/map/persistent_agent.cpp::pa_detail::farm_return_teleport(PersistentAgentRuntime&,const pa_farm_arrival::Intent&,int64&)"
    ]
   },
   "FARM_RESTORE_INVALID": {
    "sites": [
-    "src/map/persistent_agent_state.cpp::persistent_agent_state_restore_standby"
+    "src/map/persistent_agent_state.cpp::persistent_agent_state_restore_standby(const PersistentAgentRecord&,std::string&)"
    ]
   },
   "FARM_RETURN_CLOCK_UNAVAILABLE": {
    "sites": [
-    "src/map/persistent_agent.cpp::farm_return_teleport"
+    "src/map/persistent_agent.cpp::pa_detail::farm_return_teleport(PersistentAgentRuntime&,const pa_farm_arrival::Intent&,int64&)"
    ]
   },
   "FARM_RETURN_COOLDOWN_STORAGE_UNAVAILABLE": {
    "sites": [
-    "src/map/persistent_agent.cpp::farm_return_teleport"
+    "src/map/persistent_agent.cpp::pa_detail::farm_return_teleport(PersistentAgentRuntime&,const pa_farm_arrival::Intent&,int64&)"
    ]
   },
   "FARM_RETURN_DESTINATION_UNAVAILABLE": {
    "sites": [
-    "src/map/persistent_agent.cpp::farm_return_teleport"
+    "src/map/persistent_agent.cpp::pa_detail::farm_return_teleport(PersistentAgentRuntime&,const pa_farm_arrival::Intent&,int64&)"
    ]
   },
   "FARM_RETURN_FUNDS_BLOCKED": {
    "sites": [
-    "src/map/persistent_agent.cpp::farm_return_teleport"
+    "src/map/persistent_agent.cpp::pa_detail::farm_return_teleport(PersistentAgentRuntime&,const pa_farm_arrival::Intent&,int64&)"
    ]
   },
   "FARM_RETURN_LIMIT": {
    "sites": [
-    "src/map/persistent_agent.cpp::farm_map_exit"
+    "src/map/persistent_agent.cpp::pa_detail::farm_map_exit(PersistentAgentRuntime&,map_session_data*)"
    ]
   },
   "FARM_RETURN_MOVED": {
    "sites": [
-    "src/map/persistent_agent.cpp::farm_return_teleport"
+    "src/map/persistent_agent.cpp::pa_detail::farm_return_teleport(PersistentAgentRuntime&,const pa_farm_arrival::Intent&,int64&)"
    ]
   },
   "FARM_RETURN_RESTRICTED": {
    "sites": [
-    "src/map/persistent_agent.cpp::farm_restart_resume"
+    "src/map/persistent_agent.cpp::pa_detail::farm_restart_resume(PersistentAgentRuntime&)"
    ]
   },
   "FARM_RETURN_SAFE_LANDING_UNAVAILABLE": {
    "sites": [
-    "src/map/persistent_agent.cpp::farm_return_teleport"
+    "src/map/persistent_agent.cpp::pa_detail::farm_return_teleport(PersistentAgentRuntime&,const pa_farm_arrival::Intent&,int64&)"
    ]
   },
   "FARM_RETURN_TELEPORT_REJECTED": {
    "sites": [
-    "src/map/persistent_agent.cpp::farm_return_teleport"
+    "src/map/persistent_agent.cpp::pa_detail::farm_return_teleport(PersistentAgentRuntime&,const pa_farm_arrival::Intent&,int64&)"
    ]
   },
   "FREQUENT_DEATH_STANDBY": {
    "sites": [
-    "src/map/persistent_agent.cpp::farm_restart_resume",
-    "src/map/persistent_agent.cpp::handle_death"
+    "src/map/persistent_agent.cpp::pa_detail::farm_restart_resume(PersistentAgentRuntime&)",
+    "src/map/persistent_agent.cpp::pa_detail::handle_death(PersistentAgentRuntime&)"
    ]
   },
   "HUB_ARRIVAL_OR_SERVICE_ROUTE_FAILED": {
    "sites": [
-    "src/map/persistent_agent.cpp::handle_m1_farm_supply",
-    "src/map/persistent_agent.cpp::handle_supply",
-    "src/map/persistent_agent.cpp::process_prepare_farm_switch"
+    "src/map/persistent_agent.cpp::pa_detail::handle_m1_farm_supply(PersistentAgentRuntime&,bool,bool)",
+    "src/map/persistent_agent.cpp::pa_detail::handle_supply(PersistentAgentRuntime&,map_session_data*)",
+    "src/map/persistent_agent.cpp::pa_detail::process_prepare_farm_switch(const PersistentAgentCommand&)"
    ]
   },
   "INITIAL_HUNT_OFF_TARGET": {
    "sites": [
-    "src/map/persistent_agent.cpp::farm_arrival_start"
+    "src/map/persistent_agent.cpp::pa_detail::farm_arrival_start(PersistentAgentRuntime&,const pa_farm_arrival::Intent&)"
    ]
   },
   "INITIAL_HUNT_RULES_INVALID": {
    "sites": [
-    "src/map/persistent_agent.cpp::farm_arrival_start"
+    "src/map/persistent_agent.cpp::pa_detail::farm_arrival_start(PersistentAgentRuntime&,const pa_farm_arrival::Intent&)"
    ]
   },
   "INITIAL_HUNT_SUPPLY_REQUIRED": {
    "sites": [
-    "src/map/persistent_agent.cpp::farm_arrival_start"
+    "src/map/persistent_agent.cpp::pa_detail::farm_arrival_start(PersistentAgentRuntime&,const pa_farm_arrival::Intent&)"
    ]
   },
   "INITIAL_HUNT_TAKEOVER_FAILED": {
    "sites": [
-    "src/map/persistent_agent.cpp::initial_hunt_resume",
-    "src/map/persistent_agent.cpp::quarantine",
-    "src/map/persistent_agent_lifecycle.cpp::process_claim"
+    "src/map/persistent_agent.cpp::pa_detail::initial_hunt_resume(PersistentAgentRuntime&,const std::string&)",
+    "src/map/persistent_agent.cpp::pa_detail::quarantine(PersistentAgentRuntime&,const char*)",
+    "src/map/persistent_agent_lifecycle.cpp::pa_detail::process_claim(const PersistentAgentCommand&)"
    ]
   },
   "INSUFFICIENT_ZENY": {
    "sites": [
-    "src/map/persistent_agent.cpp::execute_service",
-    "src/map/persistent_agent.cpp::persistent_agent_teleport_prepared"
+    "src/map/persistent_agent.cpp::pa_detail::execute_service(PersistentAgentRuntime&,npc_data*)",
+    "src/map/persistent_agent.cpp::persistent_agent_teleport_prepared(map_session_data*,const pa_tp::Json&)"
    ]
   },
   "INVALID_DESTINATION": {
    "sites": [
-    "src/map/persistent_agent.cpp::persistent_agent_navigation_tick"
+    "src/map/persistent_agent.cpp::pa_detail::persistent_agent_navigation_tick()"
    ]
   },
   "INVENTORY_CAPACITY_REJECTED": {
    "sites": [
-    "src/map/persistent_agent.cpp::execute_service"
+    "src/map/persistent_agent.cpp::pa_detail::execute_service(PersistentAgentRuntime&,npc_data*)"
    ]
   },
   "INVENTORY_FULL": {
    "sites": [
-    "src/map/persistent_agent_card_synthesis.hpp::validate"
+    "src/map/persistent_agent_card_synthesis.hpp::pa_card_synthesis::validate(const Catalog&,const std::string&,const std::vector<InputLine>&,const std::function<SlotView(int32_t)>&,const Capacity&,int32_t)"
    ]
   },
   "INVENTORY_FULL_NOTHING_STORABLE": {
    "sites": [
-    "src/map/persistent_agent_afk_storage.inc::m1_post_service_capacity_block"
+    "src/map/persistent_agent_afk_storage.inc::m1_post_service_capacity_block(const PersistentAgentRuntime&,const M1SupplyPolicy&)"
    ]
   },
   "INVENTORY_FULL_NO_STORAGE": {
    "sites": [
-    "src/map/persistent_agent_afk_storage.inc::m1_post_service_capacity_block"
+    "src/map/persistent_agent_afk_storage.inc::m1_post_service_capacity_block(const PersistentAgentRuntime&,const M1SupplyPolicy&)"
    ]
   },
   "INVENTORY_GENERATION_UNAVAILABLE": {
    "sites": [
-    "src/map/persistent_agent.cpp::execute_card_synthesis",
-    "src/map/persistent_agent.cpp::execute_service"
+    "src/map/persistent_agent.cpp::pa_detail::execute_card_synthesis(PersistentAgentRuntime&,npc_data*)",
+    "src/map/persistent_agent.cpp::pa_detail::execute_service(PersistentAgentRuntime&,npc_data*)"
    ]
   },
   "INVENTORY_IDENTITY_MISMATCH": {
    "sites": [
-    "src/map/persistent_agent.cpp::execute_service",
-    "src/map/persistent_agent.cpp::storage_request_identity"
+    "src/map/persistent_agent.cpp::pa_detail::execute_service(PersistentAgentRuntime&,npc_data*)",
+    "src/map/persistent_agent.cpp::pa_detail::storage_request_identity(PersistentAgentRuntime&,const PersistentServiceRequest&,bool)"
    ]
   },
   "INVENTORY_ITEM_MISMATCH": {
    "sites": [
-    "src/map/persistent_agent.cpp::merchant_sell_identity",
-    "src/map/persistent_agent_card_synthesis.hpp::validate"
+    "src/map/persistent_agent.cpp::pa_detail::merchant_sell_identity(PersistentAgentRuntime&,int32,uint64,t_itemid,int32)",
+    "src/map/persistent_agent_card_synthesis.hpp::pa_card_synthesis::validate(const Catalog&,const std::string&,const std::vector<InputLine>&,const std::function<SlotView(int32_t)>&,const Capacity&,int32_t)"
    ]
   },
   "INVENTORY_MAINTENANCE_UNRESOLVED": {
    "sites": [
-    "src/map/persistent_agent.cpp::m1_switch_finish_services",
-    "src/map/persistent_agent_afk_storage.inc::m1_post_service_capacity_block"
+    "src/map/persistent_agent.cpp::pa_detail::m1_switch_finish_services(PersistentAgentRuntime&,bool)",
+    "src/map/persistent_agent_afk_storage.inc::m1_post_service_capacity_block(const PersistentAgentRuntime&,const M1SupplyPolicy&)"
    ]
   },
   "INVENTORY_MAJOR_OVERWEIGHT": {
    "sites": [
-    "src/map/persistent_agent.cpp::live_runtime_phase"
+    "src/map/persistent_agent.cpp::pa_detail::live_runtime_phase(const PersistentAgentRuntime&)"
    ]
   },
   "INVENTORY_QUANTITY_INVALID": {
    "sites": [
-    "src/map/persistent_agent.cpp::merchant_sell_identity",
-    "src/map/persistent_agent_card_synthesis.hpp::validate"
+    "src/map/persistent_agent.cpp::pa_detail::merchant_sell_identity(PersistentAgentRuntime&,int32,uint64,t_itemid,int32)",
+    "src/map/persistent_agent_card_synthesis.hpp::pa_card_synthesis::validate(const Catalog&,const std::string&,const std::vector<InputLine>&,const std::function<SlotView(int32_t)>&,const Capacity&,int32_t)"
    ]
   },
   "INVENTORY_STORAGE_DISABLED": {
    "sites": [
-    "src/map/persistent_agent.cpp::m1_switch_arrival"
+    "src/map/persistent_agent.cpp::pa_detail::m1_switch_arrival(PersistentAgentRuntime&,uint8)"
    ]
   },
   "MAP_ATTACH_FAILED": {
    "sites": [
-    "src/map/persistent_agent.cpp::persistent_agent_navigation_tick"
+    "src/map/persistent_agent.cpp::pa_detail::persistent_agent_navigation_tick()"
    ]
   },
   "MERCHANT_RESULT_UNKNOWN": {
    "sites": [
-    "src/map/persistent_agent.cpp::execute_service"
+    "src/map/persistent_agent.cpp::pa_detail::execute_service(PersistentAgentRuntime&,npc_data*)"
    ]
   },
   "MERCHANT_SCHEMA_UNAVAILABLE": {
    "sites": [
-    "src/map/persistent_agent.cpp::execute_service"
+    "src/map/persistent_agent.cpp::pa_detail::execute_service(PersistentAgentRuntime&,npc_data*)"
    ]
   },
   "MERCHANT_TYPE_UNSUPPORTED": {
    "sites": [
-    "src/map/persistent_agent.cpp::execute_service"
+    "src/map/persistent_agent.cpp::pa_detail::execute_service(PersistentAgentRuntime&,npc_data*)"
    ]
   },
   "NAVIGATION_DEAD": {
    "sites": [
-    "src/map/persistent_agent.cpp::persistent_agent_navigation_tick"
+    "src/map/persistent_agent.cpp::pa_detail::persistent_agent_navigation_tick()"
    ]
   },
   "OVERWEIGHT": {
    "sites": [
-    "src/map/persistent_agent.cpp::execute_service"
+    "src/map/persistent_agent.cpp::pa_detail::execute_service(PersistentAgentRuntime&,npc_data*)"
    ]
   },
   "PATH_RETRY_EXHAUSTED": {
    "sites": [
-    "src/map/persistent_agent.cpp::persistent_agent_navigation_tick"
+    "src/map/persistent_agent.cpp::pa_detail::persistent_agent_navigation_tick()"
    ]
   },
   "POST_DEATH_RESUME_FARM_FAILED": {
    "sites": [
-    "src/map/persistent_agent.cpp::handle_relocation_arrival"
+    "src/map/persistent_agent.cpp::pa_detail::handle_relocation_arrival(PersistentAgentRuntime&,uint8,const std::string&)"
    ]
   },
   "QUARANTINE_READMISSION_CONFIRMED": {
    "sites": [
-    "src/map/persistent_agent.cpp::attach"
+    "src/map/persistent_agent.cpp::pa_detail::attach(PersistentAgentRuntime&)"
    ]
   },
   "QUEST_ACCEPT_REJECTED": {
    "sites": [
-    "src/map/persistent_agent.cpp::persistent_agent_quest_tick"
+    "src/map/persistent_agent.cpp::pa_detail::persistent_agent_quest_tick()"
    ]
   },
   "QUEST_CHARACTER_DEAD": {
    "sites": [
-    "src/map/persistent_agent.cpp::persistent_agent_quest_tick"
+    "src/map/persistent_agent.cpp::pa_detail::persistent_agent_quest_tick()"
    ]
   },
   "QUEST_COMBAT_START_FAILED": {
    "sites": [
-    "src/map/persistent_agent.cpp::persistent_agent_quest_tick"
+    "src/map/persistent_agent.cpp::pa_detail::persistent_agent_quest_tick()"
    ]
   },
   "QUEST_COMPLETE_NPC_CLICK_FAILED": {
    "sites": [
-    "src/map/persistent_agent.cpp::persistent_agent_quest_tick"
+    "src/map/persistent_agent.cpp::pa_detail::persistent_agent_quest_tick()"
    ]
   },
   "QUEST_COMPLETE_REJECTED": {
    "sites": [
-    "src/map/persistent_agent.cpp::persistent_agent_quest_tick"
+    "src/map/persistent_agent.cpp::pa_detail::persistent_agent_quest_tick()"
    ]
   },
   "QUEST_MAP_ATTACH_FAILED": {
    "sites": [
-    "src/map/persistent_agent.cpp::persistent_agent_quest_tick"
+    "src/map/persistent_agent.cpp::pa_detail::persistent_agent_quest_tick()"
    ]
   },
   "QUEST_NAVIGATION_ARRIVAL_MISMATCH": {
    "sites": [
-    "src/map/persistent_agent.cpp::complete_navigation"
+    "src/map/persistent_agent.cpp::pa_detail::complete_navigation(PersistentAgentRuntime&,uint64)"
    ]
   },
   "QUEST_NAVIGATION_STEP_INVALID": {
    "sites": [
-    "src/map/persistent_agent.cpp::complete_navigation"
+    "src/map/persistent_agent.cpp::pa_detail::complete_navigation(PersistentAgentRuntime&,uint64)"
    ]
   },
   "QUEST_NPC_CLICK_FAILED": {
    "sites": [
-    "src/map/persistent_agent.cpp::persistent_agent_quest_tick"
+    "src/map/persistent_agent.cpp::pa_detail::persistent_agent_quest_tick()"
    ]
   },
   "QUEST_NPC_MISSING": {
    "sites": [
-    "src/map/persistent_agent.cpp::persistent_agent_quest_tick"
+    "src/map/persistent_agent.cpp::pa_detail::persistent_agent_quest_tick()"
    ]
   },
   "QUEST_REWARD_NOT_CONFIRMED": {
    "sites": [
-    "src/map/persistent_agent.cpp::persistent_agent_quest_tick"
+    "src/map/persistent_agent.cpp::pa_detail::persistent_agent_quest_tick()"
    ]
   },
   "QUEST_ROUTE_FAILED": {
    "sites": [
-    "src/map/persistent_agent.cpp::persistent_agent_quest_tick"
+    "src/map/persistent_agent.cpp::pa_detail::persistent_agent_quest_tick()"
    ]
   },
   "QUEST_SEQUENCE_COMBAT_MAP_MISMATCH": {
    "sites": [
-    "src/map/persistent_agent.cpp::process_quest_sequence_step"
+    "src/map/persistent_agent.cpp::pa_detail::process_quest_sequence_step(PersistentAgentRuntime&)"
    ]
   },
   "QUEST_SEQUENCE_COMBAT_START_FAILED": {
    "sites": [
-    "src/map/persistent_agent.cpp::process_quest_sequence_step"
+    "src/map/persistent_agent.cpp::pa_detail::process_quest_sequence_step(PersistentAgentRuntime&)"
    ]
   },
   "QUEST_SEQUENCE_DIALOG_NEXT_FAILED": {
    "sites": [
-    "src/map/persistent_agent.cpp::process_quest_sequence_step"
+    "src/map/persistent_agent.cpp::pa_detail::process_quest_sequence_step(PersistentAgentRuntime&)"
    ]
   },
   "QUEST_SEQUENCE_DIALOG_STATE_MISMATCH": {
    "sites": [
-    "src/map/persistent_agent.cpp::process_quest_sequence_step"
+    "src/map/persistent_agent.cpp::pa_detail::process_quest_sequence_step(PersistentAgentRuntime&)"
    ]
   },
   "QUEST_SEQUENCE_EXPECTED_MAP_MISMATCH": {
    "sites": [
-    "src/map/persistent_agent.cpp::process_quest_sequence_step"
+    "src/map/persistent_agent.cpp::pa_detail::process_quest_sequence_step(PersistentAgentRuntime&)"
    ]
   },
   "QUEST_SEQUENCE_FARM_UNTIL_MAP_MISMATCH": {
    "sites": [
-    "src/map/persistent_agent.cpp::process_quest_sequence_step"
+    "src/map/persistent_agent.cpp::pa_detail::process_quest_sequence_step(PersistentAgentRuntime&)"
    ]
   },
   "QUEST_SEQUENCE_FARM_UNTIL_START_FAILED": {
    "sites": [
-    "src/map/persistent_agent.cpp::process_quest_sequence_step"
+    "src/map/persistent_agent.cpp::pa_detail::process_quest_sequence_step(PersistentAgentRuntime&)"
    ]
   },
   "QUEST_SEQUENCE_FRAME_DEPTH": {
    "sites": [
-    "src/map/persistent_agent.cpp::process_quest_sequence_step"
+    "src/map/persistent_agent.cpp::pa_detail::process_quest_sequence_step(PersistentAgentRuntime&)"
    ]
   },
   "QUEST_SEQUENCE_FRAME_INVALID": {
    "sites": [
-    "src/map/persistent_agent.cpp::process_quest_sequence_step"
+    "src/map/persistent_agent.cpp::pa_detail::process_quest_sequence_step(PersistentAgentRuntime&)"
    ]
   },
   "QUEST_SEQUENCE_INVALID_MENU": {
    "sites": [
-    "src/map/persistent_agent.cpp::process_quest_sequence_step"
+    "src/map/persistent_agent.cpp::pa_detail::process_quest_sequence_step(PersistentAgentRuntime&)"
    ]
   },
   "QUEST_SEQUENCE_ITEM_MISSING": {
    "sites": [
-    "src/map/persistent_agent.cpp::process_quest_sequence_step"
+    "src/map/persistent_agent.cpp::pa_detail::process_quest_sequence_step(PersistentAgentRuntime&)"
    ]
   },
   "QUEST_SEQUENCE_ITEM_USE_REJECTED": {
    "sites": [
-    "src/map/persistent_agent.cpp::process_quest_sequence_step"
+    "src/map/persistent_agent.cpp::pa_detail::process_quest_sequence_step(PersistentAgentRuntime&)"
    ]
   },
   "QUEST_SEQUENCE_MENU_SELECT_FAILED": {
    "sites": [
-    "src/map/persistent_agent.cpp::process_quest_sequence_step"
+    "src/map/persistent_agent.cpp::pa_detail::process_quest_sequence_step(PersistentAgentRuntime&)"
    ]
   },
   "QUEST_SEQUENCE_NPC_CLICK_FAILED": {
    "sites": [
-    "src/map/persistent_agent.cpp::process_quest_sequence_step"
+    "src/map/persistent_agent.cpp::pa_detail::process_quest_sequence_step(PersistentAgentRuntime&)"
    ]
   },
   "QUEST_SEQUENCE_NPC_MAP_INVALID": {
    "sites": [
-    "src/map/persistent_agent.cpp::process_quest_sequence_step"
+    "src/map/persistent_agent.cpp::pa_detail::process_quest_sequence_step(PersistentAgentRuntime&)"
    ]
   },
   "QUEST_SEQUENCE_NPC_MISSING": {
    "sites": [
-    "src/map/persistent_agent.cpp::process_quest_sequence_step"
+    "src/map/persistent_agent.cpp::pa_detail::process_quest_sequence_step(PersistentAgentRuntime&)"
    ]
   },
   "QUEST_SEQUENCE_NPC_RANGE_INVALID": {
    "sites": [
-    "src/map/persistent_agent.cpp::process_quest_sequence_step"
+    "src/map/persistent_agent.cpp::pa_detail::process_quest_sequence_step(PersistentAgentRuntime&)"
    ]
   },
   "QUEST_SEQUENCE_REWARD_MISSING": {
    "sites": [
-    "src/map/persistent_agent.cpp::process_quest_sequence_step"
+    "src/map/persistent_agent.cpp::pa_detail::process_quest_sequence_step(PersistentAgentRuntime&)"
    ]
   },
   "QUEST_SEQUENCE_ROUTE_FAILED": {
    "sites": [
-    "src/map/persistent_agent.cpp::process_quest_sequence_step"
+    "src/map/persistent_agent.cpp::pa_detail::process_quest_sequence_step(PersistentAgentRuntime&)"
    ]
   },
   "QUEST_SEQUENCE_STATE_MISMATCH": {
    "sites": [
-    "src/map/persistent_agent.cpp::process_quest_sequence_step"
+    "src/map/persistent_agent.cpp::pa_detail::process_quest_sequence_step(PersistentAgentRuntime&)"
    ]
   },
   "QUEST_STEP_TIMEOUT": {
    "sites": [
-    "src/map/persistent_agent.cpp::persistent_agent_quest_tick"
+    "src/map/persistent_agent.cpp::pa_detail::persistent_agent_quest_tick()"
    ]
   },
   "RECOVERY_BLOCKED_NO_LEGAL_ACTION": {
    "sites": [
-    "src/map/persistent_agent_survival.inc::handle_survival"
+    "src/map/persistent_agent_survival.inc::handle_survival(PersistentAgentRuntime&)"
    ]
   },
   "RECOVERY_FAILED": {
    "sites": [
-    "src/map/persistent_agent_quest_checkpoint.inc::quest_recovery_failure_reason"
+    "src/map/persistent_agent_quest_checkpoint.inc::quest_recovery_failure_reason(const std::string&)"
    ]
   },
   "REFINE_BLESSING_INVALID": {
    "sites": [
-    "src/map/clif.cpp::clif_refineui_prepare"
+    "src/map/clif.cpp::clif_refineui_prepare(map_session_data*,uint16,t_itemid,int32,bool,RefineAttemptResult&,item_data*&,item*&,std::shared_ptr<s_refine_level_info>&,std::shared_ptr<s_refine_cost>&,int16&,int16&)"
    ]
   },
   "REFINE_BLESSING_MISSING": {
    "sites": [
-    "src/map/clif.cpp::clif_refineui_prepare"
+    "src/map/clif.cpp::clif_refineui_prepare(map_session_data*,uint16,t_itemid,int32,bool,RefineAttemptResult&,item_data*&,item*&,std::shared_ptr<s_refine_level_info>&,std::shared_ptr<s_refine_cost>&,int16&,int16&)"
    ]
   },
   "REFINE_COMPLETED": {
    "sites": [
-    "src/map/clif.cpp::clif_refineui_attempt"
+    "src/map/clif.cpp::clif_refineui_attempt(map_session_data*,uint16,t_itemid,int32,bool,bool)"
    ]
   },
   "REFINE_INSUFFICIENT_ZENY": {
    "sites": [
-    "src/map/clif.cpp::clif_refineui_attempt",
-    "src/map/clif.cpp::clif_refineui_prepare"
+    "src/map/clif.cpp::clif_refineui_attempt(map_session_data*,uint16,t_itemid,int32,bool,bool)",
+    "src/map/clif.cpp::clif_refineui_prepare(map_session_data*,uint16,t_itemid,int32,bool,RefineAttemptResult&,item_data*&,item*&,std::shared_ptr<s_refine_level_info>&,std::shared_ptr<s_refine_cost>&,int16&,int16&)"
    ]
   },
   "REFINE_ITEM_INVALID": {
    "sites": [
-    "src/map/clif.cpp::clif_refineui_prepare"
+    "src/map/clif.cpp::clif_refineui_prepare(map_session_data*,uint16,t_itemid,int32,bool,RefineAttemptResult&,item_data*&,item*&,std::shared_ptr<s_refine_level_info>&,std::shared_ptr<s_refine_cost>&,int16&,int16&)"
    ]
   },
   "REFINE_LEVEL_UNAVAILABLE": {
    "sites": [
-    "src/map/clif.cpp::clif_refineui_prepare"
+    "src/map/clif.cpp::clif_refineui_prepare(map_session_data*,uint16,t_itemid,int32,bool,RefineAttemptResult&,item_data*&,item*&,std::shared_ptr<s_refine_level_info>&,std::shared_ptr<s_refine_cost>&,int16&,int16&)"
    ]
   },
   "REFINE_MATERIAL_MISSING": {
    "sites": [
-    "src/map/clif.cpp::clif_refineui_prepare"
+    "src/map/clif.cpp::clif_refineui_prepare(map_session_data*,uint16,t_itemid,int32,bool,RefineAttemptResult&,item_data*&,item*&,std::shared_ptr<s_refine_level_info>&,std::shared_ptr<s_refine_cost>&,int16&,int16&)"
    ]
   },
   "REFINE_MATERIAL_OR_OPTION_INVALID": {
    "sites": [
-    "src/map/clif.cpp::clif_refineui_prepare"
+    "src/map/clif.cpp::clif_refineui_prepare(map_session_data*,uint16,t_itemid,int32,bool,RefineAttemptResult&,item_data*&,item*&,std::shared_ptr<s_refine_level_info>&,std::shared_ptr<s_refine_cost>&,int16&,int16&)"
    ]
   },
   "REFINE_OPTION_INVALID": {
    "sites": [
-    "src/map/clif.cpp::clif_refineui_prepare"
+    "src/map/clif.cpp::clif_refineui_prepare(map_session_data*,uint16,t_itemid,int32,bool,RefineAttemptResult&,item_data*&,item*&,std::shared_ptr<s_refine_level_info>&,std::shared_ptr<s_refine_cost>&,int16&,int16&)"
    ]
   },
   "REFINE_PACKET_VERSION_UNAVAILABLE": {
    "sites": [
-    "src/map/clif.cpp::clif_refineui_attempt"
+    "src/map/clif.cpp::clif_refineui_attempt(map_session_data*,uint16,t_itemid,int32,bool,bool)"
    ]
   },
   "REFINE_REJECTED": {
@@ -768,518 +768,518 @@
   },
   "REFINE_RESULT_UNKNOWN": {
    "sites": [
-    "src/map/clif.cpp::clif_refineui_attempt",
-    "src/map/persistent_agent.cpp::execute_service"
+    "src/map/clif.cpp::clif_refineui_attempt(map_session_data*,uint16,t_itemid,int32,bool,bool)",
+    "src/map/persistent_agent.cpp::pa_detail::execute_service(PersistentAgentRuntime&,npc_data*)"
    ]
   },
   "REFINE_SCHEMA_UNAVAILABLE": {
    "sites": [
-    "src/map/persistent_agent.cpp::execute_service"
+    "src/map/persistent_agent.cpp::pa_detail::execute_service(PersistentAgentRuntime&,npc_data*)"
    ]
   },
   "REFINE_SERVICE_INVALID": {
    "sites": [
-    "src/map/persistent_agent.cpp::execute_service"
+    "src/map/persistent_agent.cpp::pa_detail::execute_service(PersistentAgentRuntime&,npc_data*)"
    ]
   },
   "REFINE_UNSUPPORTED": {
    "sites": [
-    "src/map/clif.cpp::clif_refineui_prepare"
+    "src/map/clif.cpp::clif_refineui_prepare(map_session_data*,uint16,t_itemid,int32,bool,RefineAttemptResult&,item_data*&,item*&,std::shared_ptr<s_refine_level_info>&,std::shared_ptr<s_refine_cost>&,int16&,int16&)"
    ]
   },
   "RELOCATION_LEG_INVALID": {
    "sites": [
-    "src/map/persistent_agent.cpp::handle_relocation_arrival"
+    "src/map/persistent_agent.cpp::pa_detail::handle_relocation_arrival(PersistentAgentRuntime&,uint8,const std::string&)"
    ]
   },
   "RELOCATION_RESUME_FARM_FAILED": {
    "sites": [
-    "src/map/persistent_agent.cpp::handle_relocation_arrival"
+    "src/map/persistent_agent.cpp::pa_detail::handle_relocation_arrival(PersistentAgentRuntime&,uint8,const std::string&)"
    ]
   },
   "REWARD_INVENTORY_FULL": {
    "sites": [
-    "src/map/persistent_agent.cpp::persistent_agent_quest_tick"
+    "src/map/persistent_agent.cpp::pa_detail::persistent_agent_quest_tick()"
    ]
   },
   "ROUTE_PORTAL_UNREACHABLE": {
    "sites": [
-    "src/map/persistent_agent.cpp::persistent_agent_navigation_tick"
+    "src/map/persistent_agent.cpp::pa_detail::persistent_agent_navigation_tick()"
    ]
   },
   "ROUTE_TIMEOUT": {
    "sites": [
-    "src/map/persistent_agent.cpp::persistent_agent_navigation_tick"
+    "src/map/persistent_agent.cpp::pa_detail::persistent_agent_navigation_tick()"
    ]
   },
   "SAME_MAP_PORTAL_DESTINATION_MISSING": {
    "sites": [
-    "src/map/persistent_agent.cpp::persistent_agent_navigation_tick"
+    "src/map/persistent_agent.cpp::pa_detail::persistent_agent_navigation_tick()"
    ]
   },
   "SAVED_TOWN_ARRIVAL_OR_SERVICE_ROUTE_FAILED": {
    "sites": [
-    "src/map/persistent_agent.cpp::handle_m1_farm_supply"
+    "src/map/persistent_agent.cpp::pa_detail::handle_m1_farm_supply(PersistentAgentRuntime&,bool,bool)"
    ]
   },
   "SAVE_POINT_CONFIRMATION_FAILED": {
    "sites": [
-    "src/map/persistent_agent.cpp::execute_service"
+    "src/map/persistent_agent.cpp::pa_detail::execute_service(PersistentAgentRuntime&,npc_data*)"
    ]
   },
   "SAVE_POINT_SERVICE_REJECTED": {
    "sites": [
-    "src/map/persistent_agent.cpp::execute_service"
+    "src/map/persistent_agent.cpp::pa_detail::execute_service(PersistentAgentRuntime&,npc_data*)"
    ]
   },
   "SELL_CONFIRMATION_FAILED": {
    "sites": [
-    "src/map/persistent_agent.cpp::execute_service"
+    "src/map/persistent_agent.cpp::pa_detail::execute_service(PersistentAgentRuntime&,npc_data*)"
    ]
   },
   "SELL_ITEM_NOT_FOUND": {
    "sites": [
-    "src/map/persistent_agent.cpp::execute_service"
+    "src/map/persistent_agent.cpp::pa_detail::execute_service(PersistentAgentRuntime&,npc_data*)"
    ]
   },
   "SELL_PRICE_OR_ZENY_CAP_REJECTED": {
    "sites": [
-    "src/map/persistent_agent.cpp::execute_service"
+    "src/map/persistent_agent.cpp::pa_detail::execute_service(PersistentAgentRuntime&,npc_data*)"
    ]
   },
   "SELL_RESTRICTED_OR_INVALID": {
    "sites": [
-    "src/map/persistent_agent.cpp::execute_service"
+    "src/map/persistent_agent.cpp::pa_detail::execute_service(PersistentAgentRuntime&,npc_data*)"
    ]
   },
   "SERVICE_ACTION_INVALID": {
    "sites": [
-    "src/map/persistent_agent.cpp::execute_service"
+    "src/map/persistent_agent.cpp::pa_detail::execute_service(PersistentAgentRuntime&,npc_data*)"
    ]
   },
   "SHOP_OPEN_REJECTED": {
    "sites": [
-    "src/map/persistent_agent.cpp::execute_service"
+    "src/map/persistent_agent.cpp::pa_detail::execute_service(PersistentAgentRuntime&,npc_data*)"
    ]
   },
   "STALE_INVENTORY_GENERATION": {
    "sites": [
-    "src/map/persistent_agent.cpp::execute_card_synthesis",
-    "src/map/persistent_agent.cpp::merchant_sell_identity",
-    "src/map/persistent_agent.cpp::storage_request_identity"
+    "src/map/persistent_agent.cpp::pa_detail::execute_card_synthesis(PersistentAgentRuntime&,npc_data*)",
+    "src/map/persistent_agent.cpp::pa_detail::merchant_sell_identity(PersistentAgentRuntime&,int32,uint64,t_itemid,int32)",
+    "src/map/persistent_agent.cpp::pa_detail::storage_request_identity(PersistentAgentRuntime&,const PersistentServiceRequest&,bool)"
    ]
   },
   "STALE_INVENTORY_SLOT": {
    "sites": [
-    "src/map/persistent_agent.cpp::merchant_sell_identity",
-    "src/map/persistent_agent.cpp::storage_request_identity",
-    "src/map/persistent_agent_card_synthesis.hpp::validate"
+    "src/map/persistent_agent.cpp::pa_detail::merchant_sell_identity(PersistentAgentRuntime&,int32,uint64,t_itemid,int32)",
+    "src/map/persistent_agent.cpp::pa_detail::storage_request_identity(PersistentAgentRuntime&,const PersistentServiceRequest&,bool)",
+    "src/map/persistent_agent_card_synthesis.hpp::pa_card_synthesis::validate(const Catalog&,const std::string&,const std::vector<InputLine>&,const std::function<SlotView(int32_t)>&,const Capacity&,int32_t)"
    ]
   },
   "STALE_STORAGE_GENERATION": {
    "sites": [
-    "src/map/persistent_agent.cpp::execute_service",
-    "src/map/persistent_agent.cpp::storage_request_identity"
+    "src/map/persistent_agent.cpp::pa_detail::execute_service(PersistentAgentRuntime&,npc_data*)",
+    "src/map/persistent_agent.cpp::pa_detail::storage_request_identity(PersistentAgentRuntime&,const PersistentServiceRequest&,bool)"
    ]
   },
   "STALE_STORAGE_SLOT": {
    "sites": [
-    "src/map/persistent_agent.cpp::storage_request_identity"
+    "src/map/persistent_agent.cpp::pa_detail::storage_request_identity(PersistentAgentRuntime&,const PersistentServiceRequest&,bool)"
    ]
   },
   "STORAGE_ACCOUNT_CONFLICT": {
    "sites": [
-    "src/map/persistent_agent.cpp::storage_request_identity"
+    "src/map/persistent_agent.cpp::pa_detail::storage_request_identity(PersistentAgentRuntime&,const PersistentServiceRequest&,bool)"
    ]
   },
   "STORAGE_ADMISSION_REJECTED": {
    "sites": [
-    "src/map/persistent_agent.cpp::execute_service"
+    "src/map/persistent_agent.cpp::pa_detail::execute_service(PersistentAgentRuntime&,npc_data*)"
    ]
   },
   "STORAGE_CONTEXT_INVALID": {
    "sites": [
-    "src/map/persistent_agent.cpp::open_kafra_storage"
+    "src/map/persistent_agent.cpp::pa_detail::open_kafra_storage(PersistentAgentRuntime&,npc_data*)"
    ]
   },
   "STORAGE_EQUIPPED_ITEM_REJECTED": {
    "sites": [
-    "src/map/persistent_agent.cpp::storage_request_identity"
+    "src/map/persistent_agent.cpp::pa_detail::storage_request_identity(PersistentAgentRuntime&,const PersistentServiceRequest&,bool)"
    ]
   },
   "STORAGE_FULL": {
    "sites": [
-    "src/map/persistent_agent.cpp::m1_switch_finish_services",
-    "src/map/persistent_agent.cpp::m1_switch_store_items",
-    "src/map/persistent_agent_afk_restore.inc::m1_switch_restart_readback",
-    "src/map/persistent_agent_afk_storage.inc::m1_post_service_capacity_block"
+    "src/map/persistent_agent.cpp::pa_detail::m1_switch_finish_services(PersistentAgentRuntime&,bool)",
+    "src/map/persistent_agent.cpp::pa_detail::m1_switch_store_items(PersistentAgentRuntime&,npc_data*,const M1SupplyPolicy&)",
+    "src/map/persistent_agent_afk_restore.inc::m1_switch_restart_readback(PersistentAgentRuntime&)",
+    "src/map/persistent_agent_afk_storage.inc::m1_post_service_capacity_block(const PersistentAgentRuntime&,const M1SupplyPolicy&)"
    ]
   },
   "STORAGE_IDENTITY_MISMATCH": {
    "sites": [
-    "src/map/persistent_agent.cpp::execute_service",
-    "src/map/persistent_agent.cpp::storage_request_identity"
+    "src/map/persistent_agent.cpp::pa_detail::execute_service(PersistentAgentRuntime&,npc_data*)",
+    "src/map/persistent_agent.cpp::pa_detail::storage_request_identity(PersistentAgentRuntime&,const PersistentServiceRequest&,bool)"
    ]
   },
   "STORAGE_ITEM_REJECTED": {
    "sites": [
-    "src/map/persistent_agent.cpp::m1_switch_store_items"
+    "src/map/persistent_agent.cpp::pa_detail::m1_switch_store_items(PersistentAgentRuntime&,npc_data*,const M1SupplyPolicy&)"
    ]
   },
   "STORAGE_MENU_MISMATCH": {
    "sites": [
-    "src/map/persistent_agent.cpp::open_kafra_storage"
+    "src/map/persistent_agent.cpp::pa_detail::open_kafra_storage(PersistentAgentRuntime&,npc_data*)"
    ]
   },
   "STORAGE_MENU_REJECTED": {
    "sites": [
-    "src/map/persistent_agent.cpp::open_kafra_storage"
+    "src/map/persistent_agent.cpp::pa_detail::open_kafra_storage(PersistentAgentRuntime&,npc_data*)"
    ]
   },
   "STORAGE_NOT_READY": {
    "sites": [
-    "src/map/persistent_agent.cpp::storage_request_identity"
+    "src/map/persistent_agent.cpp::pa_detail::storage_request_identity(PersistentAgentRuntime&,const PersistentServiceRequest&,bool)"
    ]
   },
   "STORAGE_NPC_CLICK_REJECTED": {
    "sites": [
-    "src/map/persistent_agent.cpp::open_kafra_storage"
+    "src/map/persistent_agent.cpp::pa_detail::open_kafra_storage(PersistentAgentRuntime&,npc_data*)"
    ]
   },
   "STORAGE_OPEN_REJECTED": {
    "sites": [
-    "src/map/persistent_agent.cpp::open_kafra_storage"
+    "src/map/persistent_agent.cpp::pa_detail::open_kafra_storage(PersistentAgentRuntime&,npc_data*)"
    ]
   },
   "STORAGE_OWNER_MISMATCH": {
    "sites": [
-    "src/map/persistent_agent.cpp::storage_request_identity"
+    "src/map/persistent_agent.cpp::pa_detail::storage_request_identity(PersistentAgentRuntime&,const PersistentServiceRequest&,bool)"
    ]
   },
   "STORAGE_PROJECTION_UNAVAILABLE": {
    "sites": [
-    "src/map/persistent_agent.cpp::storage_request_identity"
+    "src/map/persistent_agent.cpp::pa_detail::storage_request_identity(PersistentAgentRuntime&,const PersistentServiceRequest&,bool)"
    ]
   },
   "STORAGE_RESULT_UNKNOWN": {
    "sites": [
-    "src/map/persistent_agent.cpp::execute_service"
+    "src/map/persistent_agent.cpp::pa_detail::execute_service(PersistentAgentRuntime&,npc_data*)"
    ]
   },
   "STORAGE_SCHEMA_UNAVAILABLE": {
    "sites": [
-    "src/map/persistent_agent.cpp::storage_request_identity"
+    "src/map/persistent_agent.cpp::pa_detail::storage_request_identity(PersistentAgentRuntime&,const PersistentServiceRequest&,bool)"
    ]
   },
   "STORAGE_SCRIPT_NOT_READY": {
    "sites": [
-    "src/map/persistent_agent.cpp::open_kafra_storage"
+    "src/map/persistent_agent.cpp::pa_detail::open_kafra_storage(PersistentAgentRuntime&,npc_data*)"
    ]
   },
   "STUCK_RETRY_EXHAUSTED": {
    "sites": [
-    "src/map/persistent_agent.cpp::persistent_agent_navigation_tick"
+    "src/map/persistent_agent.cpp::pa_detail::persistent_agent_navigation_tick()"
    ]
   },
   "SUPPLY_BUY_ITEM_UNAVAILABLE": {
    "sites": [
-    "src/map/persistent_agent.cpp::m1_switch_sell_and_buy"
+    "src/map/persistent_agent.cpp::pa_detail::m1_switch_sell_and_buy(PersistentAgentRuntime&,npc_data*,const M1SupplyPolicy&,bool*)"
    ]
   },
   "SUPPLY_BUY_TRANSACTION_FAILED": {
    "sites": [
-    "src/map/persistent_agent.cpp::m1_switch_sell_and_buy"
+    "src/map/persistent_agent.cpp::pa_detail::m1_switch_sell_and_buy(PersistentAgentRuntime&,npc_data*,const M1SupplyPolicy&,bool*)"
    ]
   },
   "SUPPLY_CAPACITY_OR_ITEMS_UNRESOLVED": {
    "sites": [
-    "src/map/persistent_agent.cpp::m1_switch_finish_services"
+    "src/map/persistent_agent.cpp::pa_detail::m1_switch_finish_services(PersistentAgentRuntime&,bool)"
    ]
   },
   "SUPPLY_INTENT_PERSIST_FAILED": {
    "sites": [
-    "src/map/persistent_agent.cpp::farm_restart_supply_first",
-    "src/map/persistent_agent.cpp::handle_m1_farm_supply",
-    "src/map/persistent_agent.cpp::m1_switch_sell_and_buy",
-    "src/map/persistent_agent.cpp::m1_switch_store_items"
+    "src/map/persistent_agent.cpp::pa_detail::farm_restart_supply_first(PersistentAgentRuntime&,int32)",
+    "src/map/persistent_agent.cpp::pa_detail::handle_m1_farm_supply(PersistentAgentRuntime&,bool,bool)",
+    "src/map/persistent_agent.cpp::pa_detail::m1_switch_sell_and_buy(PersistentAgentRuntime&,npc_data*,const M1SupplyPolicy&,bool*)",
+    "src/map/persistent_agent.cpp::pa_detail::m1_switch_store_items(PersistentAgentRuntime&,npc_data*,const M1SupplyPolicy&)"
    ]
   },
   "SUPPLY_INTENT_UNAVAILABLE": {
    "sites": [
-    "src/map/persistent_agent.cpp::m1_switch_arrival"
+    "src/map/persistent_agent.cpp::pa_detail::m1_switch_arrival(PersistentAgentRuntime&,uint8)"
    ]
   },
   "SUPPLY_INVENTORY_SLOTS_BLOCKED": {
    "sites": [
-    "src/map/persistent_agent.cpp::m1_switch_sell_and_buy"
+    "src/map/persistent_agent.cpp::pa_detail::m1_switch_sell_and_buy(PersistentAgentRuntime&,npc_data*,const M1SupplyPolicy&,bool*)"
    ]
   },
   "SUPPLY_INVENTORY_WEIGHT_BLOCKED": {
    "sites": [
-    "src/map/persistent_agent.cpp::m1_switch_sell_and_buy"
+    "src/map/persistent_agent.cpp::pa_detail::m1_switch_sell_and_buy(PersistentAgentRuntime&,npc_data*,const M1SupplyPolicy&,bool*)"
    ]
   },
   "SUPPLY_PAID_ARRIVAL_RECONCILIATION_REQUIRED": {
    "sites": [
-    "src/map/persistent_agent.cpp::process_resume_paid_farm_switch"
+    "src/map/persistent_agent.cpp::pa_detail::process_resume_paid_farm_switch(const PersistentAgentCommand&)"
    ]
   },
   "SUPPLY_PARENT_INTENT_INVALID": {
    "sites": [
-    "src/map/persistent_agent.cpp::m1_set_next_destination",
-    "src/map/persistent_agent.cpp::m1_switch_arrival",
-    "src/map/persistent_agent.cpp::m1_switch_finish_services",
-    "src/map/persistent_agent.cpp::m1_switch_sell_and_buy"
+    "src/map/persistent_agent.cpp::pa_detail::m1_set_next_destination(PersistentAgentRuntime&,const PersistentAgentCommand&,const std::string&,int32,int32)",
+    "src/map/persistent_agent.cpp::pa_detail::m1_switch_arrival(PersistentAgentRuntime&,uint8)",
+    "src/map/persistent_agent.cpp::pa_detail::m1_switch_finish_services(PersistentAgentRuntime&,bool)",
+    "src/map/persistent_agent.cpp::pa_detail::m1_switch_sell_and_buy(PersistentAgentRuntime&,npc_data*,const M1SupplyPolicy&,bool*)"
    ]
   },
   "SUPPLY_POLICY_UNAVAILABLE": {
    "sites": [
-    "src/map/persistent_agent.cpp::handle_m1_farm_supply",
-    "src/map/persistent_agent.cpp::handle_supply",
-    "src/map/persistent_agent.cpp::m1_switch_arrival"
+    "src/map/persistent_agent.cpp::pa_detail::handle_m1_farm_supply(PersistentAgentRuntime&,bool,bool)",
+    "src/map/persistent_agent.cpp::pa_detail::handle_supply(PersistentAgentRuntime&,map_session_data*)",
+    "src/map/persistent_agent.cpp::pa_detail::m1_switch_arrival(PersistentAgentRuntime&,uint8)"
    ]
   },
   "SUPPLY_RECOVERY_FAILED": {
    "sites": [
-    "src/map/persistent_agent_quest_checkpoint.inc::quest_recovery_failure_reason"
+    "src/map/persistent_agent_quest_checkpoint.inc::quest_recovery_failure_reason(const std::string&)"
    ]
   },
   "SUPPLY_RESTART_INTENT_INVALID": {
    "sites": [
-    "src/map/persistent_agent_afk_restore.inc::m1_restore_pending_switch"
+    "src/map/persistent_agent_afk_restore.inc::m1_restore_pending_switch(PersistentAgentRuntime&)"
    ]
   },
   "SUPPLY_RESTART_RETRY_REQUIRED": {
    "sites": [
-    "src/map/persistent_agent_afk_restore.inc::m1_restore_pending_switch",
-    "src/map/persistent_agent_afk_restore.inc::m1_switch_restart_readback"
+    "src/map/persistent_agent_afk_restore.inc::m1_restore_pending_switch(PersistentAgentRuntime&)",
+    "src/map/persistent_agent_afk_restore.inc::m1_switch_restart_readback(PersistentAgentRuntime&)"
    ]
   },
   "SUPPLY_RESTART_ROUTE_UNAVAILABLE": {
    "sites": [
-    "src/map/persistent_agent_afk_restore.inc::m1_restore_pending_switch"
+    "src/map/persistent_agent_afk_restore.inc::m1_restore_pending_switch(PersistentAgentRuntime&)"
    ]
   },
   "SUPPLY_RETRY_EXHAUSTED": {
    "sites": [
-    "src/map/persistent_agent.cpp::m1_switch_finish_services",
-    "src/map/persistent_agent_afk_restore.inc::m1_switch_finish_retry_exhausted"
+    "src/map/persistent_agent.cpp::pa_detail::m1_switch_finish_services(PersistentAgentRuntime&,bool)",
+    "src/map/persistent_agent_afk_restore.inc::m1_switch_finish_retry_exhausted(PersistentAgentRuntime&)"
    ]
   },
   "SUPPLY_RETURN_CLOCK_UNAVAILABLE": {
    "sites": [
-    "src/map/persistent_agent.cpp::process_supply_return_pending"
+    "src/map/persistent_agent.cpp::pa_detail::process_supply_return_pending(PersistentAgentRuntime&)"
    ]
   },
   "SUPPLY_RETURN_DESTINATION_UNAVAILABLE": {
    "sites": [
-    "src/map/persistent_agent.cpp::process_supply_return_pending"
+    "src/map/persistent_agent.cpp::pa_detail::process_supply_return_pending(PersistentAgentRuntime&)"
    ]
   },
   "SUPPLY_RETURN_FARM_RESUME_FAILED": {
    "sites": [
-    "src/map/persistent_agent.cpp::process_supply_return_pending"
+    "src/map/persistent_agent.cpp::pa_detail::process_supply_return_pending(PersistentAgentRuntime&)"
    ]
   },
   "SUPPLY_RETURN_FUNDS_BLOCKED": {
    "sites": [
-    "src/map/persistent_agent.cpp::handle_relocation_arrival",
-    "src/map/persistent_agent.cpp::m1_switch_sell_and_buy",
-    "src/map/persistent_agent.cpp::process_supply_return_pending"
+    "src/map/persistent_agent.cpp::pa_detail::handle_relocation_arrival(PersistentAgentRuntime&,uint8,const std::string&)",
+    "src/map/persistent_agent.cpp::pa_detail::m1_switch_sell_and_buy(PersistentAgentRuntime&,npc_data*,const M1SupplyPolicy&,bool*)",
+    "src/map/persistent_agent.cpp::pa_detail::process_supply_return_pending(PersistentAgentRuntime&)"
    ]
   },
   "SUPPLY_RETURN_LIFECYCLE_CHANGED": {
    "sites": [
-    "src/map/persistent_agent.cpp::process_supply_return_pending"
+    "src/map/persistent_agent.cpp::pa_detail::process_supply_return_pending(PersistentAgentRuntime&)"
    ]
   },
   "SUPPLY_RETURN_RECEIPT_PERSIST_FAILED": {
    "sites": [
-    "src/map/persistent_agent.cpp::process_supply_return_pending"
+    "src/map/persistent_agent.cpp::pa_detail::process_supply_return_pending(PersistentAgentRuntime&)"
    ]
   },
   "SUPPLY_RETURN_SAFE_LANDING_UNAVAILABLE": {
    "sites": [
-    "src/map/persistent_agent.cpp::process_supply_return_pending"
+    "src/map/persistent_agent.cpp::pa_detail::process_supply_return_pending(PersistentAgentRuntime&)"
    ]
   },
   "SUPPLY_RETURN_STATE_CONFIRM_FAILED": {
    "sites": [
-    "src/map/persistent_agent.cpp::process_supply_return_pending"
+    "src/map/persistent_agent.cpp::pa_detail::process_supply_return_pending(PersistentAgentRuntime&)"
    ]
   },
   "SUPPLY_RETURN_TELEPORT_REJECTED": {
    "sites": [
-    "src/map/persistent_agent.cpp::process_supply_return_pending"
+    "src/map/persistent_agent.cpp::pa_detail::process_supply_return_pending(PersistentAgentRuntime&)"
    ]
   },
   "SUPPLY_RETURN_TIMEOUT": {
    "sites": [
-    "src/map/persistent_agent.cpp::process_supply_return_pending"
+    "src/map/persistent_agent.cpp::pa_detail::process_supply_return_pending(PersistentAgentRuntime&)"
    ]
   },
   "SUPPLY_SELL_ITEM_PROTECTED_OR_PRICE_UNAVAILABLE": {
    "sites": [
-    "src/map/persistent_agent.cpp::m1_switch_sell_and_buy"
+    "src/map/persistent_agent.cpp::pa_detail::m1_switch_sell_and_buy(PersistentAgentRuntime&,npc_data*,const M1SupplyPolicy&,bool*)"
    ]
   },
   "SUPPLY_SELL_TRANSACTION_FAILED": {
    "sites": [
-    "src/map/persistent_agent.cpp::m1_switch_sell_and_buy"
+    "src/map/persistent_agent.cpp::pa_detail::m1_switch_sell_and_buy(PersistentAgentRuntime&,npc_data*,const M1SupplyPolicy&,bool*)"
    ]
   },
   "SUPPLY_SERVICE_DISABLED": {
    "sites": [
-    "src/map/persistent_agent.cpp::handle_m1_farm_supply"
+    "src/map/persistent_agent.cpp::pa_detail::handle_m1_farm_supply(PersistentAgentRuntime&,bool,bool)"
    ]
   },
   "SUPPLY_SERVICE_ROUTE_FAILED": {
    "sites": [
-    "src/map/persistent_agent.cpp::fail_navigation"
+    "src/map/persistent_agent.cpp::pa_detail::fail_navigation(PersistentAgentRuntime&,const char*,uint64)"
    ]
   },
   "SUPPLY_SERVICE_UNAVAILABLE": {
    "sites": [
-    "src/map/persistent_agent.cpp::handle_m1_farm_supply",
-    "src/map/persistent_agent.cpp::handle_relocation_arrival",
-    "src/map/persistent_agent.cpp::handle_supply",
-    "src/map/persistent_agent.cpp::m1_switch_arrival",
-    "src/map/persistent_agent.cpp::process_prepare_farm_switch"
+    "src/map/persistent_agent.cpp::pa_detail::handle_m1_farm_supply(PersistentAgentRuntime&,bool,bool)",
+    "src/map/persistent_agent.cpp::pa_detail::handle_relocation_arrival(PersistentAgentRuntime&,uint8,const std::string&)",
+    "src/map/persistent_agent.cpp::pa_detail::handle_supply(PersistentAgentRuntime&,map_session_data*)",
+    "src/map/persistent_agent.cpp::pa_detail::m1_switch_arrival(PersistentAgentRuntime&,uint8)",
+    "src/map/persistent_agent.cpp::pa_detail::process_prepare_farm_switch(const PersistentAgentCommand&)"
    ]
   },
   "SUPPLY_SHOP_ROUTE_UNAVAILABLE": {
    "sites": [
-    "src/map/persistent_agent.cpp::m1_switch_arrival"
+    "src/map/persistent_agent.cpp::pa_detail::m1_switch_arrival(PersistentAgentRuntime&,uint8)"
    ]
   },
   "SUPPLY_SHOP_UNAVAILABLE": {
    "sites": [
-    "src/map/persistent_agent.cpp::m1_switch_sell_and_buy"
+    "src/map/persistent_agent.cpp::pa_detail::m1_switch_sell_and_buy(PersistentAgentRuntime&,npc_data*,const M1SupplyPolicy&,bool*)"
    ]
   },
   "SUPPLY_STAGE_INVALID": {
    "sites": [
-    "src/map/persistent_agent.cpp::m1_switch_arrival"
+    "src/map/persistent_agent.cpp::pa_detail::m1_switch_arrival(PersistentAgentRuntime&,uint8)"
    ]
   },
   "SUPPLY_STAGE_RETURN_UNAVAILABLE": {
    "sites": [
-    "src/map/persistent_agent.cpp::m1_switch_finish_services"
+    "src/map/persistent_agent.cpp::pa_detail::m1_switch_finish_services(PersistentAgentRuntime&,bool)"
    ]
   },
   "SUPPLY_STAGE_SAVE_UNAVAILABLE": {
    "sites": [
-    "src/map/persistent_agent.cpp::process_prepare_farm_switch"
+    "src/map/persistent_agent.cpp::pa_detail::process_prepare_farm_switch(const PersistentAgentCommand&)"
    ]
   },
   "SUPPLY_STAGE_SHOP_UNAVAILABLE": {
    "sites": [
-    "src/map/persistent_agent.cpp::m1_switch_arrival"
+    "src/map/persistent_agent.cpp::pa_detail::m1_switch_arrival(PersistentAgentRuntime&,uint8)"
    ]
   },
   "SUPPLY_STAGE_STORAGE_UNAVAILABLE": {
    "sites": [
-    "src/map/persistent_agent.cpp::m1_switch_arrival"
+    "src/map/persistent_agent.cpp::pa_detail::m1_switch_arrival(PersistentAgentRuntime&,uint8)"
    ]
   },
   "SUPPLY_STORAGE_CAPACITY_OR_TRANSACTION_FAILED": {
    "sites": [
-    "src/map/persistent_agent.cpp::m1_switch_store_items"
+    "src/map/persistent_agent.cpp::pa_detail::m1_switch_store_items(PersistentAgentRuntime&,npc_data*,const M1SupplyPolicy&)"
    ]
   },
   "SUPPLY_TARGET_NOT_REACHED": {
    "sites": [
-    "src/map/persistent_agent.cpp::handle_relocation_arrival"
+    "src/map/persistent_agent.cpp::pa_detail::handle_relocation_arrival(PersistentAgentRuntime&,uint8,const std::string&)"
    ]
   },
   "SUPPLY_WEIGHT_INVALID": {
    "sites": [
-    "src/map/persistent_agent.cpp::m1_switch_store_items"
+    "src/map/persistent_agent.cpp::pa_detail::m1_switch_store_items(PersistentAgentRuntime&,npc_data*,const M1SupplyPolicy&)"
    ]
   },
   "SUPPLY_WITHDRAW_TARGET_UNMET": {
    "sites": [
-    "src/map/persistent_agent.cpp::m1_switch_store_items"
+    "src/map/persistent_agent.cpp::pa_detail::m1_switch_store_items(PersistentAgentRuntime&,npc_data*,const M1SupplyPolicy&)"
    ]
   },
   "SUPPLY_WITHDRAW_TRANSACTION_FAILED": {
    "sites": [
-    "src/map/persistent_agent.cpp::m1_switch_store_items"
+    "src/map/persistent_agent.cpp::pa_detail::m1_switch_store_items(PersistentAgentRuntime&,npc_data*,const M1SupplyPolicy&)"
    ]
   },
   "TARGET_MONSTER_UNRESOLVED_OR_TIMEOUT": {
    "sites": [
-    "src/map/persistent_agent.cpp::persistent_agent_quest_tick"
+    "src/map/persistent_agent.cpp::pa_detail::persistent_agent_quest_tick()"
    ]
   },
   "TRANSPORT_ATTACH_FAILED": {
    "sites": [
-    "src/map/persistent_agent.cpp::execute_service"
+    "src/map/persistent_agent.cpp::pa_detail::execute_service(PersistentAgentRuntime&,npc_data*)"
    ]
   },
   "TRANSPORT_DESTINATION_REJECTED": {
    "sites": [
-    "src/map/persistent_agent.cpp::execute_service"
+    "src/map/persistent_agent.cpp::pa_detail::execute_service(PersistentAgentRuntime&,npc_data*)"
    ]
   },
   "TRANSPORT_SERVICE_REJECTED": {
    "sites": [
-    "src/map/persistent_agent.cpp::execute_service"
+    "src/map/persistent_agent.cpp::pa_detail::execute_service(PersistentAgentRuntime&,npc_data*)"
    ]
   },
   "UNEXPECTED_MAP": {
    "sites": [
-    "src/map/persistent_agent.cpp::persistent_agent_navigation_tick"
+    "src/map/persistent_agent.cpp::pa_detail::persistent_agent_navigation_tick()"
    ]
   },
   "UNSPECIFIED": {
    "sites": [
-    "src/map/persistent_agent.cpp::note_goal_blocked"
+    "src/map/persistent_agent.cpp::pa_detail::note_goal_blocked(PersistentAgentRuntime&,const char*)"
    ]
   },
   "WEIGHT_LIMIT": {
    "sites": [
-    "src/map/persistent_agent_card_synthesis.hpp::validate"
+    "src/map/persistent_agent_card_synthesis.hpp::pa_card_synthesis::validate(const Catalog&,const std::string&,const std::vector<InputLine>&,const std::function<SlotView(int32_t)>&,const Capacity&,int32_t)"
    ]
   },
   "WORLD_MAP_COOLDOWN_STORAGE_UNAVAILABLE": {
    "sites": [
-    "src/map/persistent_agent.cpp::persistent_agent_teleport_prepared"
+    "src/map/persistent_agent.cpp::persistent_agent_teleport_prepared(map_session_data*,const pa_tp::Json&)"
    ]
   },
   "WORLD_MAP_TELEPORT_AUTHORITY_CHANGED": {
    "sites": [
-    "src/map/persistent_agent.cpp::persistent_agent_teleport_prepared"
+    "src/map/persistent_agent.cpp::persistent_agent_teleport_prepared(map_session_data*,const pa_tp::Json&)"
    ]
   },
   "WORLD_MAP_TELEPORT_PREPARE_LOST": {
    "sites": [
-    "src/map/persistent_agent_state.cpp::persistent_agent_state_teleport_char_lost"
+    "src/map/persistent_agent_state.cpp::persistent_agent_state_teleport_char_lost(const std::string&,uint32,bool,std::string&,std::string&)"
    ]
   },
   "WORLD_MAP_TELEPORT_PREPARE_NOT_SENT": {
    "sites": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent.cpp::pa_detail::process_world_map_teleport(const PersistentAgentCommand&)"
    ]
   },
   "WORLD_MAP_TELEPORT_PREPARE_REFUSED": {
    "sites": [
-    "src/map/persistent_agent.cpp::persistent_agent_teleport_prepare_refused"
+    "src/map/persistent_agent.cpp::persistent_agent_teleport_prepare_refused(map_session_data*,const pa_tp::Json&)"
    ]
   },
   "WORLD_MAP_TELEPORT_PRE_EFFECT_REJECTED": {
    "sites": [
-    "src/map/persistent_agent.cpp::persistent_agent_teleport_prepared"
+    "src/map/persistent_agent.cpp::persistent_agent_teleport_prepared(map_session_data*,const pa_tp::Json&)"
    ]
   },
   "WORLD_MAP_TELEPORT_REJECTED": {
    "sites": [
-    "src/map/persistent_agent.cpp::persistent_agent_teleport_prepared"
+    "src/map/persistent_agent.cpp::persistent_agent_teleport_prepared(map_session_data*,const pa_tp::Json&)"
    ]
   },
   "WORLD_MAP_TELEPORT_STALE_BEFORE_EFFECT": {
    "sites": [
-    "src/map/persistent_agent.cpp::persistent_agent_teleport_prepared"
+    "src/map/persistent_agent.cpp::persistent_agent_teleport_prepared(map_session_data*,const pa_tp::Json&)"
    ]
   }
  }

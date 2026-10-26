@@ -13,7 +13,7 @@
  ],
  "derived": {
   "standby-reasons.json": {
-   "sha256": "34d85a854b87b4712efc1581f907a1d2cbc45704131bffd7552663211a366a73",
+   "sha256": "6dfa8b0a5bfcf3625aae7de2d8bb6858ee3284c930b824caac587a42300253ac",
    "nativeSha": "0058ffb0d55848bb6210ad5307586f8da6cb50b2",
    "by": "scripts/g211-tt/extract-standby-reasons.mjs"
   }
