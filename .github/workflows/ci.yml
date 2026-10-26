@@ -23,7 +23,7 @@ jobs:
       GIT_CONFIG_COUNT: '1'
       GIT_CONFIG_KEY_0: core.autocrlf
       GIT_CONFIG_VALUE_0: 'false'
-      NATIVE_REPO: C:/Users/Administrator/source/ghost-island-rathena
+      NATIVE_SOURCE_REPO: C:/Users/Administrator/source/ghost-island-rathena
     steps:
       - name: 清空工作區（自架執行器會重用目錄，舊檔可能帶 CRLF）
         run: find "$GITHUB_WORKSPACE" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
@@ -53,11 +53,17 @@ jobs:
         run: node --test --test-skip-pattern="isolated PowerShell checks" --test-skip-pattern="executable token port preserves" --test-skip-pattern="real isolated Chrome" --test-skip-pattern="PowerShell stderr isolation" ops/ro-stack/tests/test-krm*.mjs
 
       - name: Native 原始碼快照（origin/main detached worktree，每個 run 專屬）
+        if: ${{ !cancelled() }}
         run: |
-          git -C "$NATIVE_REPO" fetch origin
-          git -C "$NATIVE_REPO" worktree add --detach "$RUNNER_TEMP/native-main-$GITHUB_RUN_ID" origin/main
-          echo "G108_NATIVE_ROOT=$RUNNER_TEMP/native-main-$GITHUB_RUN_ID" >> "$GITHUB_ENV"
-          echo "GHOST_ISLAND_NATIVE_ROOT=$RUNNER_TEMP/native-main-$GITHUB_RUN_ID" >> "$GITHUB_ENV"
+          native_ref="refs/ci/native-main-$GITHUB_RUN_ID"
+          native_root="$RUNNER_TEMP/native-main-$GITHUB_RUN_ID"
+          git -C "$NATIVE_SOURCE_REPO" fetch --no-tags origin "refs/heads/main:$native_ref"
+          git -C "$NATIVE_SOURCE_REPO" worktree add --detach "$native_root" "$native_ref"
+          # 原始碼與合約檢查讀同一份快照，不讀共用 checkout 或會被其他工作更新的 origin/main。
+          echo "NATIVE_REPO=$native_root" >> "$GITHUB_ENV"
+          echo "NATIVE_REF=HEAD" >> "$GITHUB_ENV"
+          echo "G108_NATIVE_ROOT=$native_root" >> "$GITHUB_ENV"
+          echo "GHOST_ISLAND_NATIVE_ROOT=$native_root" >> "$GITHUB_ENV"
 
       - name: notify（test:g211-notify）
         if: ${{ !cancelled() }}
@@ -107,4 +113,6 @@ jobs:
 
       - name: 移除 Native 快照
         if: always()
-        run: git -C "$NATIVE_REPO" worktree remove --force "$RUNNER_TEMP/native-main-$GITHUB_RUN_ID" || true
+        run: |
+          git -C "$NATIVE_SOURCE_REPO" worktree remove --force "$RUNNER_TEMP/native-main-$GITHUB_RUN_ID" || true
+          git -C "$NATIVE_SOURCE_REPO" update-ref -d "refs/ci/native-main-$GITHUB_RUN_ID"
