@@ -457,6 +457,11 @@
   [
     "node",
     "--max-old-space-size=2048",
+    "scripts/test-g211-f028-log-follow.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
     "scripts/test-g232-test-characters.mjs"
   ],
   [

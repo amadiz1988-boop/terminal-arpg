@@ -110,6 +110,7 @@ test('scheduled notify retains every frozen file and names every added file exac
     'scripts/test-g211-orphan-voice-scope.mjs',
     'scripts/test-g211-rca-i14.mjs',
     'scripts/test-g219-log-chinese.mjs',
+    'scripts/test-g211-f028-log-follow.mjs',
     'scripts/test-g232-test-characters.mjs',
     'scripts/test-g285-combat-frame.mjs',
     'scripts/test-g95-acceptance-harness.mjs',

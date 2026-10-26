@@ -135,7 +135,9 @@ import assert from 'node:assert/strict';
 // Previous identities: d7b64ccb6fb77103c7f2afa49416e483d9abc08057d04fc428d5fc4aecb8a88a (F098), 0a475ad3dd6f41ee92cebc898cb3733b5e49f0a668634e0d3c70739503540f5b (main).
 // G8L-211 F091/F097: the legacy first-job click no longer posts /api/job-target or refreshes, and a real onboarding render no longer sends advance/graduate; exact LF identity.
 // Previous identity: 6014f14c4d14ceb174dbfc7f62a318b1eb071cb69ab8a220a5296737589e6082.
-export const G95_APP_SHA256 = 'cc666e9ee7a8e9ff7f79d1432990694127a9010700b717b14607915919d4cdc5';
+// G8L-211 F028 W-B: the text log follows the bottom only when it was already there (roBrowser 5px), sharing the combat log's function; exact LF identity.
+// Previous identity: cc666e9ee7a8e9ff7f79d1432990694127a9010700b717b14607915919d4cdc5.
+export const G95_APP_SHA256 = '9453142d60b952faba70e6141a011622231d18384808b2d7c4c5caa6c997eb76';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

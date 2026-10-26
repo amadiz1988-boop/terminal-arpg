@@ -4076,7 +4076,8 @@ const nativeLogPresentationState = {
   get eventPollFailures() { return eventPollFailures; }
 };
 const { formatLogTime, eventNode, resetNativeLog, updateNativeLogMap,
-  renderNativeLogFreshness, renderNativeCombatDelta, renderNativeCombatBatch } = window.GhostIslandNativeLog.createPresentation({
+  renderNativeLogFreshness, renderNativeCombatDelta, renderNativeCombatBatch,
+  shouldFollowLog, followLogBottom } = window.GhostIslandNativeLog.createPresentation({
   state: nativeLogPresentationState, document, performance, eventLines, nativeCombatEventIds,
   $: (...args) => $(...args), eventClass, localize, mapDisplayName,
   eventNode: (...args) => eventNode(...args), shouldRenderPlayerLog,
@@ -4332,6 +4333,7 @@ function renderEventDelta(lines, reset = false) {
   eventLines.push(...lines);
   while (eventLines.length > 1000) eventLines.shift();
   const playerLogLines = lines.filter(shouldRenderPlayerLog);
+  const follow = shouldFollowLog(log);
   for (const line of playerLogLines) {
     const row = eventNode(line);
     log.append(row);
@@ -4342,7 +4344,7 @@ function renderEventDelta(lines, reset = false) {
   while (log.childElementCount > 220) {
     log.firstElementChild.remove();
   }
-  log.scrollTop = log.scrollHeight;
+  followLogBottom(log, follow);
   lastEventAt = performance.now();
   $('#logLatency').textContent = '即時';
 }
