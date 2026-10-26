@@ -392,11 +392,6 @@ DELETE FROM char_reg_num WHERE char_id=${charId} AND \`key\`='terminal_academy_g
 DELETE FROM char_reg_str WHERE char_id=${charId} AND \`key\`='terminal_target_job$';
 DELETE FROM inventory WHERE char_id=${charId} AND nameid IN (${[...rewardIds, 7060].join(',')});
 INSERT INTO inventory (char_id,nameid,amount,equip,identify) VALUES (${charId},7060,30,0,1);`);
-await request('/api/job-target', {
-  method: 'POST',
-  body: JSON.stringify({ commandId: globalThis.crypto.randomUUID(), job: requestedJob }),
-});
-
 await request('/api/automation', {
   method: 'POST',
   body: JSON.stringify({ commandId: globalThis.crypto.randomUUID(), action: 'start' }),

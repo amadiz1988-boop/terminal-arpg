@@ -34,7 +34,7 @@ await t('real createCharacter ignores the creation-time first-job target and wri
   assert.match(all, /'prt_fild08',0,0,'g8l_hub',19,16/); assert.doesNotMatch(all, /terminal_target_job|iz_int/);
   assert.match(all, /,40,40,11,11,48,0,/, 'Renewal start_status_points 48');
   await assert.rejects(create({ accountId: 9, characterId: 1 }, 'Hero', 1, 0, 'M'), /已有角色/);
-  const handler = between("if (url.pathname === '/api/characters' && request.method === 'POST') {", "if (url.pathname === '/api/job-target'");
+  const handler = between("if (url.pathname === '/api/characters' && request.method === 'POST') {", "url.pathname === '/api/quest-runtime/career-target'");
   // G8L-211: the handler refreshes the session identity from the stored character, which still carries the
   // historical targetJob column. That one DB-to-session copy is the only allowed mention; nothing from the request body.
   assert.deepEqual(handler.match(/targetJob[^,;\n]*/g), ['targetJob: character?.targetJob ?? null']);
@@ -42,32 +42,23 @@ await t('real createCharacter ignores the creation-time first-job target and wri
 });
 
 await t('/api/characters no longer starts onboarding; it reports RETIRED and pending direct farm', () => {
-  const handler = between("if (url.pathname === '/api/characters' && request.method === 'POST') {", "if (url.pathname === '/api/job-target'");
+  const handler = between("if (url.pathname === '/api/characters' && request.method === 'POST') {", "url.pathname === '/api/quest-runtime/career-target'");
   assert.doesNotMatch(handler, /queueOnboardingAdvance|start_quest|AUTO_QUEST/);
   assert.match(handler, /serverAgentOnboarding = 'RETIRED'/); assert.match(handler, /directAutoFarm = 'PENDING_SERVER_AGENT'/);
   assert.match(handler, /bootstrapServerAgentOwnership\(/);
 });
 
-await t('onboarding advance/graduate refuse every character, including historical first-job targets', async () => {
-  const retired = between('async function noviceOnboardingRetired(', '\n}\n') + '\n}';
-  for (const fn of ['queueOnboardingAdvance', 'queueOnboardingGraduate']) {
-    const body = between(`async function ${fn}(account) {`, '\n}\n') + '\n}';
-    const commands = [];
-    const run = value => runInNewContext(retired + '\n' + body + '\n' + fn, {
-      HttpError: class HttpError extends Error { constructor(status, message) { super(message); this.status = status; } },
-      sql: async () => value,
-      queueOwnershipCommand: async c => commands.push(c),
-    });
-    await assert.rejects(run('')({ accountId: 3, characterId: 7 }), /onboarding_retired/);
-    await assert.rejects(run('thief')({ accountId: 3, characterId: 7 }), /onboarding_retired/);
-    assert.equal(commands.length, 0);
-  }
+await t('onboarding advance/graduate helpers and routes are gone, so they queue no command', () => {
+  for (const fn of ['queueOnboardingAdvance', 'queueOnboardingGraduate'])
+    assert.equal(source.includes(`async function ${fn}(`), false);
+  assert.equal(source.includes("pathname === '/api/onboarding/advance'"), false);
+  assert.equal(source.includes("pathname === '/api/onboarding/graduate'"), false);
   assert.match(source, /complete: retired \|\| quests\.every/);
 });
 
-await t('historical first-job intent is ignored: job-target, onboarding resume/reconcile and academy route are retired', () => {
-  const target = between("if (url.pathname === '/api/job-target' && request.method === 'POST') {", 'const body = await requestBody(request);');
-  assert.match(target, /json\(response, 409, \{ error: 'first_job_intent_retired' \}\)/);
+await t('historical first-job intent is ignored: job-target is absent, onboarding resume/reconcile and academy route stay retired', () => {
+  assert.equal(source.includes("pathname === '/api/job-target'"), false);
+  assert.equal(source.includes('first_job_intent_retired'), false);
   const resume = between("url.pathname === '/api/onboarding/resume' &&", 'const body = await requestBody(request);');
   assert.match(resume, /noviceOnboardingRetired\(.*\)\) throw new HttpError\(409, 'onboarding_retired'\)/);
   assert.doesNotMatch(source, /function reconcileNoviceOnboarding\(/);
@@ -76,7 +67,7 @@ await t('historical first-job intent is ignored: job-target, onboarding resume/r
   assert.doesNotMatch(jobAction, /account\.targetJob|只能進行創角時選定的職業訓練/);
   // No current writer of the historical first-job intent remains anywhere in the Dashboard.
   assert.doesNotMatch(source, /function saveFirstJobTarget|INSERT INTO char_reg_str[^;]*terminal_target_job/);
-  assert.doesNotMatch(target + between("if (url.pathname === '/api/job-target' && request.method === 'POST') {", "url.pathname === '/api/quest-runtime/career-target'"), /requestBody|saveFirstJobTarget/);
+  assert.doesNotMatch(between("if (url.pathname === '/api/characters' && request.method === 'POST') {", "url.pathname === '/api/quest-runtime/career-target'"), /saveFirstJobTarget|terminal_target_job/);
 });
 
 await t('r14e5: direct-farm Web reconciler and decision helper are removed; spawn/grant contract remains', async () => {
