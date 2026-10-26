@@ -19,8 +19,15 @@ jobs:
         shell: C:/PROGRA~1/Git/bin/bash.exe --noprofile --norc -eo pipefail {0}
     env:
       NODE_OPTIONS: --max-old-space-size=3072
+      # Windows 預設 autocrlf=true 會改 blob 位元組（pa-unit 雜湊紅）；只對本 job 的 git 生效，不動機器設定
+      GIT_CONFIG_COUNT: '1'
+      GIT_CONFIG_KEY_0: core.autocrlf
+      GIT_CONFIG_VALUE_0: 'false'
+      NATIVE_REPO: C:/Users/Administrator/source/ghost-island-rathena
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # 測試要比對 origin/main
 
       - name: npm ci
         run: npm ci --no-audit --no-fund
