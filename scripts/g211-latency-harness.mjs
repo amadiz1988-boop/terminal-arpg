@@ -123,11 +123,21 @@ export async function createLatencyRig({ loadMs = 150, wakeLoadIntervalMs = 200,
 export const LATENCY_CPU_CEILING = 0.85;
 const sampleCpu = () => {
   const rows = cpus();
+  if (!rows.length || rows.some((row) => Object.values(row.times).some((value) => !Number.isFinite(value)))) {
+    const error = new Error('LATENCY_CPU_UNAVAILABLE: cannot validate host CPU');
+    error.code = 'LATENCY_CPU_UNAVAILABLE';
+    throw error;
+  }
   const totals = rows.map((row) => Object.values(row.times).reduce((sum, value) => sum + value, 0));
   const idle = rows.map((row) => row.times.idle);
   return { totals, idle, load: loadavg()[0], cores: rows.length };
 };
 const cpuBetween = (before, after) => {
+  if (before.cores !== after.cores || after.totals.some((total, i) => total < before.totals[i] || after.idle[i] < before.idle[i])) {
+    const error = new Error('LATENCY_CPU_UNAVAILABLE: CPU counters changed during sampling');
+    error.code = 'LATENCY_CPU_UNAVAILABLE';
+    throw error;
+  }
   const busy = after.totals.reduce((sum, total, index) => {
     const elapsed = total - before.totals[index];
     return sum + (elapsed > 0 ? 1 - (after.idle[index] - before.idle[index]) / elapsed : 0);
@@ -141,20 +151,28 @@ export async function hostCpuLoad() {
 }
 
 // Include the complete measurement window, not just admission. A late competing job invalidates
-// this run too; it never triggers another latency run or changes any latency assertion.
+// the whole result; only a fresh, valid window can reach the unchanged latency assertions.
 const startCpuWindow = () => {
   const start = sampleCpu(), startedAt = Date.now(), samples = [];
-  let previous = start;
+  let previous = start, failure, max = 0, count = 0;
   const sample = () => {
-    const next = sampleCpu();
-    samples.push({...cpuBetween(previous, next), elapsedMs: Date.now() - startedAt});
-    previous = next;
+    if (failure) return;
+    try {
+      const next = sampleCpu();
+      const row = {...cpuBetween(previous, next), elapsedMs: Date.now() - startedAt};
+      max = Math.max(max, row.cpu);
+      samples.push(row);
+      if (samples.length > 600) samples.shift();
+      count += 1;
+      previous = next;
+    } catch (error) { failure = error; } // Report after the caller has closed its rig, never from the timer.
   };
   const timer = setInterval(sample, 1000);
   return () => {
     clearInterval(timer); sample();
+    if (failure) throw failure;
     const hostCpu = {...cpuBetween(start, previous), durationMs: Date.now() - startedAt,
-      max: Math.max(...samples.map(row => row.cpu)), samples};
+      max, samples, dropped: count - samples.length};
     console.log('LATENCY measurement CPU', JSON.stringify(hostCpu));
     return hostCpu;
   };
@@ -165,53 +183,86 @@ const stat = (values) => {
   return { n: sorted.length, p50: Math.round(sorted[Math.floor(sorted.length / 2)] * 10) / 10, max: Math.round(sorted.at(-1) * 10) / 10 };
 };
 
-// A sample taken above the ceiling measures the scheduler. Discard it and take another;
-// the budget the caller compares against is unchanged. Bounded so a stuck machine fails closed.
-const REMEASURE_LIMIT = 8;
-export async function measure(options = {}) {
-  let preflightCpu = await hostCpuLoad();
-  for (let attempt = 1; preflightCpu.cpu > LATENCY_CPU_CEILING && attempt < REMEASURE_LIMIT; attempt += 1) {
-    console.log(`LATENCY_SAMPLE_INVALID cpu ${preflightCpu.cpu} > ${LATENCY_CPU_CEILING}; remeasure ${attempt}`);
-    await sleep(2000);
-    preflightCpu = await hostCpuLoad();
-  }
-  if (preflightCpu.cpu > LATENCY_CPU_CEILING) {
-    const error = new Error(`LATENCY_SAMPLE_INVALID cpu ${preflightCpu.cpu} > ${LATENCY_CPU_CEILING} after ${REMEASURE_LIMIT} samples`);
-    error.code = 'LATENCY_SAMPLE_INVALID';
+// No total deadline: improving busy CPU keeps the wait alive. Two minutes without even a
+// one-percentage-point improvement bounds a permanently busy host or repeatedly invalid windows.
+const CPU_STALL_MS = 120_000;
+export async function withValidLatencySample(run) {
+  const startedAt = Date.now(), samples = [];
+  let lastProgress = startedAt, bestBusyCpu = 1000, count = 0;
+  const observe = (phase, cpu, elapsedMs = Date.now() - startedAt) => {
+    const row = { ...cpu, phase, elapsedMs };
+    samples.push(row);
+    if (samples.length > 600) samples.shift();
+    count += 1;
+    const busy = Math.round(cpu.cpu * 1000); // Compare integer counter precision, not 0.94 - 0.93.
+    if (cpu.cpu > LATENCY_CPU_CEILING && bestBusyCpu - busy >= 10) {
+      bestBusyCpu = busy;
+      lastProgress = Date.now();
+    }
+    console.log('LATENCY CPU', JSON.stringify(row));
+  };
+  const checkProgress = () => {
+    if (Date.now() - lastProgress < CPU_STALL_MS) return;
+    const error = new Error('LATENCY_INCONCLUSIVE: INCONCLUSIVE（主機持續忙碌）; no CPU improvement for 120s');
+    error.name = 'LatencyInconclusiveError';
+    error.code = 'LATENCY_INCONCLUSIVE';
+    error.reason = 'HOST_CPU_BUSY';
+    error.cpuCurve = { samples: [...samples], dropped: count - samples.length };
+    console.log('LATENCY_INCONCLUSIVE CPU curve', JSON.stringify(error.cpuCurve));
     throw error;
+  };
+  for (;;) {
+    const preflightCpu = await hostCpuLoad();
+    observe('admission', preflightCpu);
+    if (preflightCpu.cpu > LATENCY_CPU_CEILING) {
+      checkProgress();
+      continue;
+    }
+    const finishCpu = startCpuWindow();
+    let result;
+    try { result = await run(); }
+    catch (error) {
+      try { finishCpu(); }
+      catch (cpuError) { console.error('LATENCY CPU cleanup error', cpuError); }
+      throw error; // A sampling error must not replace the actual path failure.
+    }
+    const hostCpu = finishCpu();
+    const windowOffset = Date.now() - startedAt - hostCpu.durationMs;
+    for (const row of hostCpu.samples) observe('measurement', row, windowOffset + row.elapsedMs);
+    if (hostCpu.max <= LATENCY_CPU_CEILING) return { ...result, preflightCpu, hostCpu };
+    console.log(`LATENCY_SAMPLE_INVALID measurement cpu ${hostCpu.max} > ${LATENCY_CPU_CEILING}; discarded, waiting for quiet CPU`);
+    checkProgress();
   }
-  const finishCpu = startCpuWindow();
-  let rig, hostCpu;
-  const gap = (options.minimumLoadIntervalMs ?? 1000) + 50;
-  try {
-    rig = await createLatencyRig(options);
-    const push = [], apply = [], idleWake = [], burstWake = [];
-    for (let i = 0; i < 8; i += 1) {
-      const r = await rig.hubDelta({ hp: [90 - i, 100] });
-      push.push(r.rx - r.ts);
-      apply.push(r.applyMs);
-      await sleep(20);
-    }
-    const hubToDashboard = rig.samples.filter((s) => s.hop === 'hub-to-dashboard').map((s) => s.ms);
-    for (let i = 0; i < 3; i += 1) { await sleep(gap); idleWake.push(await rig.wake()); }
-    // A second result 100 ms after the first: the slow throttle used to hold it back.
-    for (let i = 0; i < 3; i += 1) {
-      await sleep(gap);
-      const first = rig.wake();
-      await sleep(100);
-      burstWake.push(await rig.wake());
-      await first;
-    }
-    hostCpu = finishCpu();
-    if (hostCpu.max > LATENCY_CPU_CEILING) {
-      const error = new Error(`LATENCY_SAMPLE_INVALID measurement cpu ${hostCpu.max} > ${LATENCY_CPU_CEILING}`);
-      error.code = 'LATENCY_SAMPLE_INVALID';
-      throw error;
-    }
-    return {
-      preflightCpu, hostCpu, loadMs: options.loadMs ?? 150, wakeLoadIntervalMs: options.wakeLoadIntervalMs ?? 200,
-      hubToDashboardMs: stat(hubToDashboard), hubToBrowserMs: stat(push), browserApplyMs: stat(apply),
-      wakeIdleToBrowserMs: stat(idleWake), wakeBurstToBrowserMs: stat(burstWake),
-    };
-  } finally { if (!hostCpu) finishCpu(); await rig?.close(); }
+}
+
+export async function measure(options = {}) {
+  return withValidLatencySample(async () => {
+    let rig;
+    const gap = (options.minimumLoadIntervalMs ?? 1000) + 50;
+    try {
+      rig = await createLatencyRig(options);
+      const push = [], apply = [], idleWake = [], burstWake = [];
+      for (let i = 0; i < 8; i += 1) {
+        const r = await rig.hubDelta({ hp: [90 - i, 100] });
+        push.push(r.rx - r.ts);
+        apply.push(r.applyMs);
+        await sleep(20);
+      }
+      const hubToDashboard = rig.samples.filter((s) => s.hop === 'hub-to-dashboard').map((s) => s.ms);
+      for (let i = 0; i < 3; i += 1) { await sleep(gap); idleWake.push(await rig.wake()); }
+      // A second result 100 ms after the first: the slow throttle used to hold it back.
+      for (let i = 0; i < 3; i += 1) {
+        await sleep(gap);
+        const first = rig.wake();
+        await sleep(100);
+        burstWake.push(await rig.wake());
+        await first;
+      }
+      return {
+        loadMs: options.loadMs ?? 150, wakeLoadIntervalMs: options.wakeLoadIntervalMs ?? 200,
+        hubToDashboardMs: stat(hubToDashboard), hubToBrowserMs: stat(push), browserApplyMs: stat(apply),
+        wakeIdleToBrowserMs: stat(idleWake), wakeBurstToBrowserMs: stat(burstWake),
+      };
+    } finally { await rig?.close(); }
+  });
 }

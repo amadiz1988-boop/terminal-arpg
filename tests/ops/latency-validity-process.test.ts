@@ -9,13 +9,13 @@ const harness = new URL('../../scripts/g211-latency-harness.mjs', import.meta.ur
 // Exercise the public measure() with its real TCP/HTTP/SSE/UDP rig and real timers.
 // Only the harness's OS counter input is controlled, via Node's in-memory loader hook.
 // No latency budget is changed or evaluated here: these are validity-gate regressions.
-function measureWithCpu(mode: 'busy' | 'boundary' | 'late-busy' | 'low') {
+function measureWithCpu(mode: 'busy' | 'recovers' | 'boundary' | 'late-busy' | 'low') {
   expect(freemem(), 'At least 4 GiB must be available before starting a child').toBeGreaterThanOrEqual(4 * 2 ** 30);
   const child = spawnSync(process.execPath, ['--max-old-space-size=512', '--input-type=module', '--eval', `
     import { registerHooks } from 'node:module';
     import { Server } from 'node:net';
     import { freemem } from 'node:os';
-    const deadline = setTimeout(() => { console.error('CHILD_DEADLINE'); process.exit(124); }, 90_000);
+    const deadline = setTimeout(() => { console.error('CHILD_DEADLINE'); process.exit(124); }, ${mode === 'busy' ? 180_000 : 90_000});
     deadline.unref();
     const memoryGuard = setInterval(() => {
       if (freemem() < 3 * 2 ** 30) { console.error('MEMORY_FLOOR'); process.exit(125); }
@@ -28,7 +28,7 @@ function measureWithCpu(mode: 'busy' | 'boundary' | 'late-busy' | 'low') {
       const call = reads.length + 1;
       // First two reads are preflight; read 3 starts the measurement window.
       // Late contention starts only after the first low-CPU measurement sample.
-      const units = mode === 'busy' ? 990 : mode === 'boundary' ? 850 :
+      const units = mode === 'busy' || (mode === 'recovers' && call <= 20) ? 990 : mode === 'boundary' ? 850 :
         mode === 'late-busy' && call === 5 ? 990 : 100;
       busy += units; idle += 1000 - units;
       reads.push({ at: Date.now(), busyUnits: units });
@@ -43,7 +43,7 @@ function measureWithCpu(mode: 'busy' | 'boundary' | 'late-busy' | 'low') {
       return next(specifier, context);
     }});
     // Observe, but do not replace, real network admission. Busy preflight must
-    // reject before creating either of the rig's TCP/HTTP listeners.
+    // wait before creating either of the rig's TCP/HTTP listeners.
     const listen = Server.prototype.listen;
     Server.prototype.listen = function (...args) {
       listens.push(Date.now());
@@ -53,7 +53,7 @@ function measureWithCpu(mode: 'busy' | 'boundary' | 'late-busy' | 'low') {
       const { measure } = await import(harness);
       let result, error;
       try { result = await measure(); }
-      catch (caught) { error = { code: caught.code, message: caught.message }; }
+      catch (caught) { error = { code: caught.code, message: caught.message, cpuCurve: caught.cpuCurve }; }
       console.log('LATENCY_VALIDITY_RESULT ' + JSON.stringify({ result, error, reads, listens }));
     } finally {
       Server.prototype.listen = listen;
@@ -61,7 +61,7 @@ function measureWithCpu(mode: 'busy' | 'boundary' | 'late-busy' | 'low') {
       delete globalThis.__latencyCpu;
       clearTimeout(deadline); clearInterval(memoryGuard);
     }
-  `], { cwd: root, windowsHide: true, encoding: 'utf8', timeout: 95_000, maxBuffer: 1024 * 1024 });
+  `], { cwd: root, windowsHide: true, encoding: 'utf8', timeout: mode === 'busy' ? 185_000 : 95_000, maxBuffer: 1024 * 1024 });
   const output = child.stdout ?? '';
   const evidence = `${output}\n${child.stderr ?? ''}`;
   expect(child.error, evidence).toBeUndefined();
@@ -76,15 +76,31 @@ function measureWithCpu(mode: 'busy' | 'boundary' | 'late-busy' | 'low') {
   return { ...value, output, measurementCpu: cpuLine && JSON.parse(cpuLine.slice('LATENCY measurement CPU '.length)) };
 }
 
-it('always-busy CPU fails closed after bounded admission, before opening the latency rig', () => {
+it('always-busy CPU is INCONCLUSIVE only after admission stops making progress', () => {
   const measured = measureWithCpu('busy');
   expect(measured.result).toBeUndefined();
-  expect(measured.error).toEqual({ code: 'LATENCY_SAMPLE_INVALID',
-    message: 'LATENCY_SAMPLE_INVALID cpu 0.99 > 0.85 after 8 samples' });
-  expect(measured.reads).toHaveLength(16);
+  expect(measured.error.code).toBe('LATENCY_INCONCLUSIVE');
+  expect(measured.error.message).toContain('INCONCLUSIVE（主機持續忙碌）');
+  expect(measured.reads.at(-1).at - measured.reads[0].at).toBeGreaterThanOrEqual(120_000);
   expect(measured.listens).toEqual([]);
   expect(measured.measurementCpu).toBeUndefined();
-  expect(measured.output.match(/LATENCY_SAMPLE_INVALID.*remeasure/g)).toHaveLength(7);
+  expect(measured.error.cpuCurve.samples.length).toBeGreaterThan(0);
+  expect(measured.error.cpuCurve.samples.length).toBeLessThanOrEqual(600);
+  expect(measured.error.cpuCurve.samples.every((row: { cpu: number }) => row.cpu === 0.99)).toBe(true);
+  expect(measured.output).toContain('LATENCY_INCONCLUSIVE CPU curve');
+}, 240_000);
+
+it('busy admission waits until quiet, then opens the real rig and returns a valid window', () => {
+  const measured = measureWithCpu('recovers');
+  expect(measured.error).toBeUndefined();
+  expect(measured.reads.slice(0, 20).every((row: { busyUnits: number }) => row.busyUnits === 990)).toBe(true);
+  expect(measured.listens[0]).toBeGreaterThanOrEqual(measured.reads[20].at);
+  expect(measured.listens).toHaveLength(2);
+  expect(measured.result.preflightCpu.cpu).toBe(0.1);
+  expect(measured.result.hostCpu.max).toBe(0.1);
+  expect(measured.result.hubToBrowserMs.n).toBe(8);
+  expect(measured.result.wakeIdleToBrowserMs.n).toBe(3);
+  expect(measured.result.wakeBurstToBrowserMs.n).toBe(3);
 }, 120_000);
 
 it('CPU exactly at the 0.85 ceiling is admitted and returns the real measurement', () => {
@@ -101,19 +117,19 @@ it('CPU exactly at the 0.85 ceiling is admitted and returns the real measurement
   expect(measured.output).not.toContain('LATENCY_SAMPLE_INVALID');
 }, 120_000);
 
-it('contention arriving after a low-CPU preflight invalidates the measurement without rerunning it', () => {
+it('late contention discards the entire window and returns only a fresh quiet measurement', () => {
   const measured = measureWithCpu('late-busy');
-  expect(measured.result).toBeUndefined();
-  expect(measured.error).toEqual({ code: 'LATENCY_SAMPLE_INVALID',
-    message: 'LATENCY_SAMPLE_INVALID measurement cpu 0.99 > 0.85' });
+  expect(measured.error).toBeUndefined();
+  expect(measured.result.hostCpu.max).toBe(0.1);
+  expect(measured.result.hostCpu.samples.every((row: { cpu: number }) => row.cpu === 0.1)).toBe(true);
   expect(measured.reads.slice(0, 4).map((row: { busyUnits: number }) => row.busyUnits)).toEqual([100, 100, 100, 100]);
   expect(measured.measurementCpu.samples[0].cpu).toBe(0.1);
   expect(measured.measurementCpu.max).toBe(0.99);
-  // A short busy interval must fail even when the whole-run average is below the ceiling.
+  // A short busy interval must invalidate even when the whole-run average is below the ceiling.
   expect(measured.measurementCpu.cpu).toBeLessThan(0.85);
   expect(measured.measurementCpu.samples.some((row: { cpu: number }) => row.cpu === 0.99)).toBe(true);
-  expect(measured.listens).toHaveLength(2);
-  expect(measured.output).not.toContain('remeasure');
+  expect(measured.listens).toHaveLength(4); // Exactly two complete rigs, never reuse busy data.
+  expect(measured.output).toContain('LATENCY_SAMPLE_INVALID measurement cpu 0.99 > 0.85; discarded');
 }, 120_000);
 
 it('low CPU returns samples and duration covering the full, unaccelerated measurement', () => {
