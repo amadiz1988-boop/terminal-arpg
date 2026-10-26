@@ -1,3 +1,12 @@
+## 2026-10-26 08:51:57 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #384 @ 52d93b85a6f97dc33ed0d5a97013c57976d5fefc
+
+211 F098：移除已退休 Eden 指令入口（兩條 POST／退休畫面／停送 Eden 狀態）
+
+CI GREEN, batch baseline ad910e81c55b17414a0e797ab971833a0aace76e, heads 52d93b85a6f97dc33ed0d5a97013c57976d5fefc, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-4679883ee97e44ddbb14f9f63a7adeaf, 1509s
+
+Tests approval: 中控 10/26：Sonnet 複審逐檔確認既有測試只刪 Eden 退休期望（entry-sharing SQL 次數隨停送遞減對得上），無放寬；新增 test-g211-f098-retirement.mjs；中控追加 tt-deadlines 刪 eden id、fix11/fix12 admission 503 站點 6→5（queueEdenEnrollment 隨 F098 移除）
+SkipCi: False
+
 ## 2026-10-26 08:37:43 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #134 MERGED -> bb2b2e6116af1f2b2b66656f3fc8e6010a40dd5e
 
 head 807005becc712493cfe782f643e2687150cf6143, --match-head-commit
