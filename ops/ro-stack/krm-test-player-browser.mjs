@@ -61,8 +61,8 @@ function within(promise,ms){
 function listenerClosed(port,deadline){
   if(!port)return Promise.resolve(true);
   return new Promise(resolve=>{
-    let socket,timer;const finish=closed=>{clearTimeout(timer);socket?.destroy();resolve(closed);};
-    timer=setTimeout(()=>finish(false),Math.max(0,deadline-Date.now()));
+    let socket;const finish=closed=>{clearTimeout(timer);socket?.destroy();resolve(closed);};
+    const timer=setTimeout(()=>finish(false),Math.max(0,deadline-Date.now()));
     try{socket=createConnection({host:'127.0.0.1',port});socket.once('connect',()=>finish(false));
       socket.once('error',error=>finish(error.code==='ECONNREFUSED'));}
     catch{finish(false);}
