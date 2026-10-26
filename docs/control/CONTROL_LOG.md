@@ -1,3 +1,9 @@
+## 2026-10-26 13:18:22 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #392 MERGED -> ad08e308cb711e18681b88277c844de9366f984c
+
+head 07fb8cc20c0c018654738cd6487ec21a6e0f5b6b, --match-head-commit
+
+CI GREEN, batch baseline 054fdf03658772f3a9928b082bf522aaa6f34a7e, heads 07fb8cc20c0c018654738cd6487ec21a6e0f5b6b, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-31f072c1b8a946609b6da05bef98878f, 1529s
+
 ## 2026-10-26 13:17:05 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #392 @ 07fb8cc20c0c018654738cd6487ec21a6e0f5b6b
 
 211 Web 基線紅收斂：5 支過期測試搬到現行推送契約（PR372 等）並放回合併閘門
