@@ -3,9 +3,10 @@ import {execFileSync, spawnSync} from 'node:child_process';
 import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
-import {load} from 'js-yaml';
+import {createRequire} from 'node:module';
 import {readNativeFiles} from '../../scripts/g211-tt/sync-native-contract.mjs';
 
+const {load} = createRequire(import.meta.url)('js-yaml') as {load: (input: string) => unknown};
 type Step = {name?: string; run?: string};
 const workflow = load(readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8')) as {
   jobs: {test: {steps: Step[]}};
