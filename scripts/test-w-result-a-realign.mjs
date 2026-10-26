@@ -230,10 +230,17 @@ test('P2-3 other-character UUIDs do not consume any of the eight C8 slots; retur
 });
 test('P2-3 watched non-journey commands remain eligible after character filtering before cap', async () => {
   const f = fixture(), stop = new AbortController(), reads = [];
+  // The bus ranks watched ids by Date.now(), and the vm context has no Date of its own, so it uses this one.
+  // Registered before the eight foreign commands and strictly older than all of them: a mutant that caps before
+  // filtering keeps only those eight and drops this one, whichever millisecond the loop happens to cross.
+  const RealDate = Date;
+  let tick = RealDate.now();
+  f.c.Date = class extends RealDate { static now() { return tick; } };
   const waits = [];
-  for (const cid of [7, 7, 7, 7, 7, 7, 7, 7, 8]) {
-    const id = `watched-${waits.length}`;
-    waits.push(f.bus.wait(id, {charId: cid, timeoutMs: null, signal: stop.signal}));
+  waits.push(f.bus.wait('watched-8', {charId: 8, timeoutMs: null, signal: stop.signal}));
+  for (let n = 0; n < 8; n += 1) {
+    tick += 1;
+    waits.push(f.bus.wait(`foreign-${n}`, {charId: 7, timeoutMs: null, signal: stop.signal}));
   }
   const replay = f.c.StateDelta.createCommandReplay({bus: f.bus, charId: () => 8,
     read: async (cid, commandId) => {reads.push([cid, commandId]); return null;}});

@@ -45,8 +45,10 @@ const mutants = [
   ['C8 filters retained identity before cap', '.filter(row => charId === null || row.charId === charId)', '.filter(() => true)'],
   ['C8 filters watched identity before cap', 'pending(Number.MAX_SAFE_INTEGER).filter', 'pending(limit).filter'],
   ['C8 replay is scoped to current character', 'const pending = bus.pending(8 + jobs.size, charId());', 'const pending = bus.pending(8 + jobs.size);'],
-  ['C8 ignores a late response after switching character', 'cid === charId() &&', ''],
-  ['C8 ignores a late response after writer replacement', 'writer.token() === token &&', ''],
+  // G8L-211: the character and writer fences now exist twice in state-delta-commands.js — once on the queued job (enqueue) and
+  // once on the in-flight read (readOne). Each mutant still removes exactly one fence, so neither check is weakened.
+  ['C8 ignores a late response after switching character', 'const current = () => active === lifecycle && !active.signal.aborted && !settled() && cid === charId() && (!recovery || recovery.isCurrent()) && (!writer ||', 'const current = () => active === lifecycle && !active.signal.aborted && !settled() && (!recovery || recovery.isCurrent()) && (!writer ||'],
+  ['C8 ignores a late response after writer replacement', 'root.stateWriter === writer && writer.token() === token && writer.isCurrent?.() !== false);', 'root.stateWriter === writer && writer.isCurrent?.() !== false);'],
   ['C8 Retry-After filters character before cap', ': bus.pending(Number.MAX_SAFE_INTEGER, charId()).includes(id) && root.CommandTracking.takeAbandon(id, cid);', ': bus.pending().includes(id) && root.CommandTracking.takeAbandon(id, cid);'],
   ['watermark closure reaches app', '...row, closedThrough: state.closedThrough,', '...row,'],
   ['app ends historical confirmed wait', "row?.status === 'CONFIRMED' && Number.isSafeInteger(row.closedThrough) && row.closedThrough > 0", 'false', appFile],
