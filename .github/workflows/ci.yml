@@ -44,6 +44,13 @@ jobs:
       - name: krm
         run: node --test --test-skip-pattern="isolated PowerShell checks" --test-skip-pattern="executable token port preserves" --test-skip-pattern="real isolated Chrome" --test-skip-pattern="PowerShell stderr isolation" ops/ro-stack/tests/test-krm*.mjs
 
+      - name: Native 原始碼快照（origin/main detached worktree，每個 run 專屬）
+        run: |
+          git -C "$NATIVE_REPO" fetch origin
+          git -C "$NATIVE_REPO" worktree add --detach "$RUNNER_TEMP/native-main-$GITHUB_RUN_ID" origin/main
+          echo "G108_NATIVE_ROOT=$RUNNER_TEMP/native-main-$GITHUB_RUN_ID" >> "$GITHUB_ENV"
+          echo "GHOST_ISLAND_NATIVE_ROOT=$RUNNER_TEMP/native-main-$GITHUB_RUN_ID" >> "$GITHUB_ENV"
+
       - name: notify（test:g211-notify）
         run: npm run test:g211-notify
 
@@ -72,3 +79,7 @@ jobs:
 
       - name: npmtest（npm test）
         run: npm test -- --maxWorkers=2
+
+      - name: 移除 Native 快照
+        if: always()
+        run: git -C "$NATIVE_REPO" worktree remove --force "$RUNNER_TEMP/native-main-$GITHUB_RUN_ID" || true
