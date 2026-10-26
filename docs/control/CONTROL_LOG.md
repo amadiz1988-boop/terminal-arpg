@@ -1,3 +1,12 @@
+## 2026-10-26 11:24:21 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #389 @ bff98a889b9aab7314bac0f32ec31b9c418dd183
+
+211 G6 m-1：已有終態時 settled 409 不再蓋掉匯流排同階終態列（QUEUED／UNCERTAIN 照舊收尾）
+
+CI GREEN, batch baseline c075f94878d8c24be2be6560fd4cb773cfca8c40, heads bff98a889b9aab7314bac0f32ec31b9c418dd183, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-08cd8c370c794ba296227c6358579188, 1626s
+
+Tests approval: 中控 10/26：只新增 test-g211-g6-terminal-guard.mjs，notify-suite.json／notify-runner 各 +1 行登記；既有測試零修改；Sonnet 獨立複審 PASS（雙向變異皆殺）
+SkipCi: False
+
 ## 2026-10-26 10:55:19 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #386 MERGED -> c075f94878d8c24be2be6560fd4cb773cfca8c40
 
 head f8fd222ae30edbdee8813b9e6fbc22a2969f617d, --match-head-commit
