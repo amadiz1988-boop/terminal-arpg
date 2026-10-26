@@ -38,7 +38,12 @@
     }
     function updateNativeLogMap(map) {
       if (!map || map === state.nativeLogMap) return;
-      if (state.nativeLogMap) deps.$('#log').append(deps.eventNode('位置切換：' + deps.mapDisplayName(map)));
+      if (state.nativeLogMap) {
+        const log = deps.$('#log');
+        const follow = shouldFollowLog(log);
+        log.append(deps.eventNode('位置切換：' + deps.mapDisplayName(map)));
+        followLogBottom(log, follow);
+      }
       state.nativeLogMap = map;
       state.nativeLogGroup = '';
     }
@@ -64,6 +69,7 @@
         deps.renderEventDelta([], true);
       }
       const log = deps.$('#log');
+      const follow = shouldFollowLog(log);
       let appended = false;
       for (const entry of entries) {
         if (entry.kind !== 'event') {
@@ -128,12 +134,28 @@
       while (deps.eventLines.length > 1000) deps.eventLines.shift();
       while (log.childElementCount > 220) log.firstElementChild.remove();
       if (appended) {
-        log.scrollTop = log.scrollHeight;
+        followLogBottom(log, follow);
         state.lastEventAt = deps.performance.now();
       }
     }
+    // roBrowser ChatBox.shouldScrollDownBeforeAdd: read the layout once before the new
+    // rows, then scroll only if the reader was already at the bottom (content shorter
+    // than the window, or within 5px). Reading after the append would count the new
+    // row as "left the bottom". The text log (renderEventDelta) calls the same two.
+    function shouldFollowLog(log) {
+      const height = log.clientHeight;
+      // clientHeight 0 means #log has no layout: its combat-window sits in the
+      // "monitor" subtab group and is hidden while another subtab is shown. A hidden
+      // log cannot have been scrolled up, so keep following (the pre-change behavior).
+      if (!(height > 0)) return true;
+      return height >= log.scrollHeight || log.scrollTop + height >= log.scrollHeight - 5;
+    }
+    function followLogBottom(log, follow) {
+      if (follow) log.scrollTop = log.scrollHeight;
+    }
     return { formatLogTime, eventNode, resetNativeLog, updateNativeLogMap,
-      renderNativeLogFreshness, renderNativeCombatDelta, renderNativeCombatBatch };
+      renderNativeLogFreshness, renderNativeCombatDelta, renderNativeCombatBatch,
+      shouldFollowLog, followLogBottom };
   }
   global.GhostIslandNativeLog = Object.freeze({ createPresentation });
 })(globalThis);
