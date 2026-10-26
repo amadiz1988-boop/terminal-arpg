@@ -94,6 +94,12 @@ function chromeDebugPort(child,profile){
     }catch(error){finish(error);}
   });
 }
+// Keep graceful shutdown separate from the forced-exit barrier (Puppeteer hasClosed()).
+// A 5s forced-exit deadline was shorter than measured Chrome shutdown under CPU load:
+// probe-exit-b10-wait recorded exits at 16.9-25.0s. Bound each forced phase at 30s;
+// taskkill completion alone never proves browser exit.
+const BROWSER_CLOSE_GRACE_MS=5000;
+const BROWSER_KILL_BOUND_MS=30000;
 export async function launchChrome(executable,onEvent){
   need(fs.existsSync(executable),'CHROME_REQUIRED');const profile=fs.mkdtempSync(path.join(os.tmpdir(),'krm-player-browser-'));
   const child=spawn(executable,['--headless=new','--remote-debugging-port=0','--remote-debugging-address=127.0.0.1',
@@ -107,7 +113,8 @@ export async function launchChrome(executable,onEvent){
     const deadline=Date.now()+15000;
     let treeClosed=true,cleanupError=null;
     const remaining=()=>Math.max(0,deadline-Date.now());
-    // Forced termination may run past the report deadline, but every step has its own explicit bound.
+    // Forced termination may run past the 15s report deadline (a late exit is still a deadline miss), but every step has its own
+    // explicit bound; taskkill completion alone never proves browser exit (#397).
     const reap=async()=>{const until=Math.max(deadline,Date.now()+TERMINATION_TAIL_MS);
       // The ownership capture runs alongside launch; without it descendants cannot be confirmed.
       if(!await within(treeReady.then(()=>true),Math.max(0,until-Date.now())))treeError??='BROWSER_CLEANUP_TIMEOUT:inventory';
@@ -115,21 +122,26 @@ export async function launchChrome(executable,onEvent){
       else try{await reapBrowserTree(profile,captured,child.pid,until);}catch(e){treeClosed=false;cleanupError=e.message;}
       if(!await within(exited,Math.max(0,until-Date.now())))treeClosed=false;};
     // Puppeteer: request shutdown, then keep the actual exit barrier through forced termination.
-    if(!hasExited()&&cdp){void cdp.call('Browser.close').catch(()=>{});await within(exited,Math.min(5000,remaining()));}
+    if(!hasExited()&&cdp){void cdp.call('Browser.close').catch(()=>{});await within(exited,Math.min(BROWSER_CLOSE_GRACE_MS,remaining()));}
     if(!hasExited()&&child.pid){
       if(process.platform==='win32'){
-        // Puppeteer waits for taskkill /T /F (execSync). Wait for it with a bound and never stop it; if the
-        // root survives, kill it directly, then confirm and reap owned descendants from a fresh inventory.
+        // Puppeteer waits for taskkill /T /F; here the wait and the root-exit barrier are separately bounded.
+        let nonzeroAccepted=false;
         const ok=await within(new Promise(resolve=>{
           try{const killer=spawn('taskkill.exe',['/PID',String(child.pid),'/T','/F'],{windowsHide:true,stdio:'ignore'});
-            killer.once('error',()=>resolve(false));killer.once('exit',code=>resolve(code===0));}
+            killer.once('error',()=>resolve(false));
+            killer.once('exit',code=>{nonzeroAccepted=code===128||code===255;resolve(code===0||nonzeroAccepted||hasExited());});}
           catch{resolve(false);}
         }),TASKKILL_WAIT_MS);
+        // 128/255 may race graceful shutdown (#397): they permit waiting for the root to exit, never count as success.
+        // A still-running taskkill is never stopped: cutting /T short could leave half of an owned tree alive.
+        const gentle=ok&&nonzeroAccepted&&!hasExited();
+        if(gentle){await within(exited,Math.max(0,Math.max(deadline,Date.now()+TERMINATION_TAIL_MS)-Date.now()));}
         if(!hasExited()){try{if(ok)child.kill('SIGKILL');else child.kill();}catch{}}
         await reap();
       }else{
         try{process.kill(-child.pid,'SIGKILL');}catch{try{child.kill('SIGKILL');}catch{}}
-        treeClosed=await within(exited,remaining());
+        treeClosed=await within(exited,BROWSER_KILL_BOUND_MS);
       }
     }else if(process.platform==='win32'&&child.pid)await reap();
     cdp?.close();const browser=hasExited()&&treeClosed;let listener=false,profileRemoved=false;
