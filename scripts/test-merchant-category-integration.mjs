@@ -45,10 +45,11 @@ test('merchant entry uses state-only reads and accepted READY receipt gating',as
   const h=entryFixture();assert.equal(await h.session.enter('MERCHANT',7,h.play),true);
   assert.equal(h.plays,0);assert.equal(h.events[0].state,'TRANSITION');
   assert.equal(h.events.at(-1).detail.receipt.commandId,commandId);
-  assert.equal(h.events.at(-1).detail.snapshot.consistent,true);
+  // PR #372: a new entry opens from the CONFIRMED receipt and the pushed live fields. The service list is read
+  // once when the window opens, so READY carries no snapshot and this entry reads no merchant endpoint.
+  assert.equal(h.events.at(-1).detail.snapshot,undefined);
   assert.equal(h.events.at(-1).state,'READY');
-  assert.deepEqual(h.calls.filter(c=>c.path.startsWith('/api/merchant')).map(c=>c.path),
-    ['/api/merchant?view=state']);
+  assert.deepEqual(h.calls.filter(c=>c.path.startsWith('/api/merchant')).map(c=>c.path),[]);
   assert.equal(h.calls.filter(c=>c.path.includes('/commands/')).length,0,'new intent waits for push, not command GET');
   assert.equal(h.calls.filter(c=>c.method==='POST').length,1);
   assert.equal(h.saved.getItem('service-entry-pending-7'),null);
@@ -62,8 +63,12 @@ test('settled merchant restore revalidates the same command without POST or film
   assert.equal(h.events.at(-1).detail.mediaResult,'restored');
 });
 test('refine entry endpoint is unchanged by merchant state projection',async()=>{
+  // The merchant list projection never leaks into refine: a new refine entry also reads no service endpoint.
   const h=entryFixture('REFINE');assert.equal(await h.session.enter('REFINE',7,h.play),true);
-  assert.deepEqual(h.calls.filter(c=>c.path.startsWith('/api/refine')).map(c=>c.path),['/api/refine']);
+  assert.equal(h.events.at(-1).state,'READY');
+  assert.equal(h.events.at(-1).detail.snapshot,undefined);
+  assert.deepEqual(h.calls.filter(c=>c.path.startsWith('/api/refine')).map(c=>c.path),[]);
+  assert.deepEqual(h.calls.filter(c=>c.path.startsWith('/api/merchant')).map(c=>c.path),[]);
 });
 test('accepted READY mount resumes verified state and ignores stale callbacks',async()=>{
   let registered,instance,current=true,opened=0,closed=0;

@@ -81,7 +81,9 @@ for(const kind of Object.keys(endpoints))test(`${kind} authoritative receipt sta
   assert.equal(f.session.busy,true);assert.ok(f.events.every(e=>e.state!=='READY'));
   assert.equal(await f.enter('KAFRA',f.play),false);
   end('ended');assert.equal(await run,true);assert.equal(f.session.state,'READY');
-  assert.equal(serviceReads(),1);
+  // PR #372 (be0f8adeb): a new entry's CONFIRMED receipt plus pushed live opens READY; the later service list cannot veto it.
+  assert.equal(serviceReads(),0,'a new entry reads no service snapshot');
+  assert.equal(f.events.at(-1).detail.snapshot,undefined,'READY carries the receipt, not a snapshot');
   assert.deepEqual(f.events.at(-1).detail.receipt,f.receipt);
   assert.equal(f.events.at(-1).detail.mediaResult,'ended');
   assert.equal(plays,1);assert.equal(f.posts,1);
@@ -95,18 +97,22 @@ test('unready SAME_MAP receipt never mounts despite skipping the film',async()=>
   assert.equal(f.films,0);assert.equal(f.session.state,'ERROR');assert.ok(f.events.every(e=>e.state!=='READY'));
 });
 
-test('same-Hub inconsistent service snapshot fails closed after one read, without inventing an animation failure',async()=>{
+test('same-Hub inconsistent service list cannot veto a confirmed new entry',async()=>{
+  // PR #372: the list is read once when the window opens, after READY. A new entry never asks for it,
+  // so a list that would have been inconsistent cannot turn a confirmed arrival into an error.
   const f=fixture();let reads=0;const original=f.session.request;
   f.session.request=async(p,o)=>{
     const result=await original(p,o);
     if(p==='/api/merchant?view=state'){reads++;return {...result,consistent:false};}
     return result;
   };
-  assert.equal(await f.enter('MERCHANT',f.play),false);
-  assert.equal(reads,1,'one read of the service data, no reread');
+  assert.equal(await f.enter('MERCHANT',f.play),true);
+  assert.equal(reads,0,'a new entry never reads the service list');
   assert.equal(f.films,0);assert.equal(f.posts,1);
-  assert.deepEqual(f.events.at(-1),{state:'ERROR',detail:'SERVICE_SNAPSHOT_PENDING'});
+  assert.equal(f.events.at(-1).state,'READY');
+  assert.equal(f.events.at(-1).detail.snapshot,undefined);
   assert.equal(f.storage.getItem('service-entry-pending-7'),null);
+  assert.ok(f.storage.getItem('service-entry-ready-7'),'the confirmed intent is kept for an explicit reopen');
 });
 test('100 alternating local entry calls retain one command and no film',async()=>{
   const f=fixture();const run=f.enter('MERCHANT',f.play);
