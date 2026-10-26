@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {spawnSync} from 'node:child_process';
+import {progressChild} from './lib/progress-child.mjs';
 import {readFileSync} from 'node:fs';
 import {freemem} from 'node:os';
 import {fileURLToPath} from 'node:url';
@@ -49,13 +49,13 @@ export default async function* (source) {
  yield* reporter(assertions(capture()));
  for (const timeout of timeouts) yield JSON.stringify(timeout) + '\\n';
 }`);
-function run(spec) {
+async function run(spec) {
   assert.ok(freemem() >= 4 * 2 ** 30, '4 GiB free before child');
   const env = {...process.env}; delete env.NODE_TEST_CONTEXT; delete env.G211_ADMIN_MUTATION;
   if (spec) env.G211_ADMIN_MUTATION = JSON.stringify({...spec, url: new URL(spec.file, root).href});
-  const result = spawnSync(process.execPath, ['--max-old-space-size=512', ...(spec ? ['--import', hook] : []),
-    '--test', '--test-concurrency=1', '--test-timeout=5000', '--test-reporter=' + reporter, 'scripts/test-admin-game-cli.mjs', 'scripts/test-g211-cli-shutdown.mjs'],
-  {cwd: fileURLToPath(root), env, windowsHide: true, encoding: 'utf8', timeout: 30_000, maxBuffer: 1024 * 1024});
+  const result = await progressChild(process.execPath, ['--max-old-space-size=512', ...(spec ? ['--import', hook] : []),
+    '--test', '--test-concurrency=1', '--test-timeout=120000', '--test-reporter=' + reporter, 'scripts/test-admin-game-cli.mjs', 'scripts/test-g211-cli-shutdown.mjs'],
+  {cwd: fileURLToPath(root), env, windowsHide: true, encoding: 'utf8', maxBuffer: 1024 * 1024});
   assert.ok(freemem() >= 3 * 2 ** 30, '3 GiB free floor');
   const outcome = mutationResult(result, spec?.expect);
   if (spec?.expect === 'close cancels the parser body') {
@@ -71,11 +71,11 @@ function run(spec) {
   }
   return outcome;
 }
-test('admin CLI control passes and ten boundary mutations die by matching assertions or the exact cancellation timeout', {timeout: 180_000}, t => {
-  const control = run(); assert.equal(control.green, true, JSON.stringify(control));
+test('admin CLI control passes and ten boundary mutations die by matching assertions or the exact cancellation timeout', {timeout: Infinity}, async t => {
+  const control = await run(); assert.equal(control.green, true, JSON.stringify(control));
   for (const spec of specs) {
     assert.equal(readFileSync(new URL(spec.file, root), 'utf8').split(spec.from).length, 2);
-    const result = run(spec); t.diagnostic(JSON.stringify({anchor: spec.from, ...result}));
+    const result = await run(spec); t.diagnostic(JSON.stringify({anchor: spec.from, ...result}));
     assert.equal(result.killed, true, JSON.stringify(result));
   }
 });

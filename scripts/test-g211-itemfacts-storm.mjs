@@ -1,6 +1,6 @@
 // G8L-211 P-INVHYDRATE (#256): item facts travel as bounded, per-connection-deduplicated `itemfacts` events, never inside a full/delta.
 // Real http socket + real StateSseBroker. The per-viewer cap (W-P0a, replaces the drain/backoff guard of the drain-storm hotfix) is tested in test-g211-full-storm.mjs and test-g211-viewer-limit.mjs.
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import vm from 'node:vm';
@@ -47,8 +47,11 @@ function rig({ slots, facts = false, brokerOptions = {} }) {
     wire: (listen) => { onResponse = listen; },
     get ended() { return ended; },
     async open() {
+      // Registered before listen, so an assertion that fails later still closes the server and the client socket.
+      after(async () => { web.closeAllConnections?.(); await new Promise(resolve => web.close(resolve)); });
       await new Promise(resolve => web.listen(0, '127.0.0.1', resolve));
       return new Promise(resolve => http.get({ host: '127.0.0.1', port: web.address().port, path: '/api/state/stream' }, (res) => {
+        after(() => res.destroy());
         res.setEncoding('utf8');
         res.on('data', (chunk) => {
           tail += chunk;
@@ -125,6 +128,9 @@ test('#256 + W-P0a: a write the socket accepted (false = wait for drain) counts 
   broker.applySettings({ delta: true });
   assert.equal(broker.subscribe({ response, accountId: 1, characterId: CID, optIn: true, token: 'tok' }), true); // connect full: write returns false
   const viewer = [...broker.viewers][0];
+  // Assert the sent-set exists before spreading it: a write that never records delivery leaves it unset, and spreading
+  // that throws a TypeError, which the mutation runner does not count as a kill.
+  assert.ok(viewer.factsSent instanceof Set, 'the written connect frame records its item ids as delivered');
   assert.deepEqual([...viewer.factsSent].sort(), [...bagIds].sort(), 'the written connect frame counts as delivered, also when write returned false');
   const count = writes.length;
   broker.publish({ type: 'delta', cid: CID, epoch: 'e1', seq: 101, ts: 1, f: { inv: { gen: 2, d: [{ i: 5, id: 501, n: 1 }] } } });
