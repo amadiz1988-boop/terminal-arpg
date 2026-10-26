@@ -4,6 +4,10 @@ import { wakeForAction } from './g211-notify-fixtures.mjs';
 // coalescing (300 ms) + a few ms of hops; command-result wake = wakeLoadIntervalMs + one /api/state load + hops.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import os from 'node:os';
+import { syncBuiltinESMExports } from 'node:module';
+import { setImmediate as nextTurn } from 'node:timers/promises';
+import * as latency from './g211-latency-harness.mjs';
 import { StateSseBroker } from '../ops/ro-stack/state-sse.mjs';
 import { createLatencyRig, measure, sleep } from './g211-latency-harness.mjs';
 
@@ -89,3 +93,65 @@ test('identified wake end to end (characterId, no expectWake) reaches the browse
     assert.ok(Math.max(...idle, ...burst) < 1000, `identified wake ${Math.max(...idle, ...burst)}`);
   } finally { await rig.close(); }
 });
+
+// Control-plane tests use the public sampling wrapper; the end-to-end tests above keep real CPU/network.
+for (const scenario of ['quiet', 'admission recovers', 'late busy', 'busy improves', 'busy stalls', 'path error', 'CPU unavailable']) {
+  test(`CPU sample validity: ${scenario}`, { timeout: 10_000 }, async (t) => {
+    t.mock.timers.enable({ apis: ['Date', 'setTimeout', 'setInterval'], now: 1_000_000 });
+    const start = Date.now();
+    let previous = start, idle = 0, runs = 0;
+    const cpuMock = t.mock.method(os, 'cpus', () => {
+      if (scenario === 'CPU unavailable') return [];
+      const elapsed = Date.now() - start;
+      const cpu = scenario === 'busy stalls' ? 0.95
+        : scenario === 'busy improves' && elapsed < 180_000 ? 0.99 - Math.floor(elapsed / 60_000) * 0.02
+        : scenario === 'admission recovers' && elapsed < 2000 ? 0.95
+        : scenario === 'late busy' && runs === 1 ? 0.95 : 0.1;
+      idle += (Date.now() - previous) * (1 - cpu);
+      previous = Date.now();
+      return [{ times: { idle, user: Date.now() - start - idle, sys: 0, nice: 0, irq: 0 } }];
+    });
+    syncBuiltinESMExports();
+    let settled = false, result, failure;
+    try {
+      const pending = Promise.resolve().then(() => latency.withValidLatencySample(async () => {
+        runs += 1;
+        await sleep(200);
+        if (scenario === 'path error') throw new Error('transport broken');
+        return { value: runs };
+      })).then((value) => { result = value; }, (error) => { failure = error; }).finally(() => { settled = true; });
+      for (let i = 0; !settled && i < 1500; i += 1) {
+        t.mock.timers.tick(200);
+        await nextTurn();
+      }
+      assert.ok(settled, 'sampling must finish on recovery or a no-progress outcome');
+      await pending;
+      if (scenario === 'busy stalls') {
+        assert.equal(runs, 0, 'busy admission never measures');
+        assert.equal(failure?.code, 'LATENCY_INCONCLUSIVE');
+        assert.match(failure.message, /INCONCLUSIVE.*主機持續忙碌/);
+        assert.ok(failure.cpuCurve.samples.length > 0);
+        assert.ok(failure.cpuCurve.samples.length <= 600);
+        assert.ok(Date.now() - start >= 120_000);
+      } else if (scenario === 'path error') {
+        assert.equal(failure?.message, 'transport broken');
+        assert.equal(runs, 1, 'path failures are never retried');
+      } else if (scenario === 'CPU unavailable') {
+        assert.equal(failure?.code, 'LATENCY_CPU_UNAVAILABLE');
+        assert.equal(runs, 0);
+      } else {
+        assert.ifError(failure);
+        assert.equal(runs, scenario === 'late busy' ? 2 : 1);
+        assert.equal(result.value, runs, 'discarded sample cannot escape');
+        assert.ok(result.preflightCpu.cpu <= 0.85);
+        assert.ok(result.hostCpu.max <= 0.85);
+        if (scenario === 'admission recovers') assert.ok(Date.now() - start >= 2000);
+        if (scenario === 'busy improves') assert.ok(Date.now() - start >= 180_000, 'CPU progress outlives fixed deadlines');
+      }
+    } finally {
+      cpuMock.mock.restore();
+      syncBuiltinESMExports();
+      t.mock.timers.reset();
+    }
+  });
+}
