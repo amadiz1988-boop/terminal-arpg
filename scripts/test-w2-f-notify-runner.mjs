@@ -58,6 +58,7 @@ test('scheduled notify retains every frozen file and names every added file exac
     'scripts/test-character-backup-adapter.mjs',
     'scripts/test-character-backup-cli.mjs',
     'scripts/test-character-backup-mutations.mjs',
+    'scripts/test-character-backup-audit7172.mjs',
     'scripts/test-local-admin-player-session.mjs',
     'scripts/test-admin-game-cli.mjs',
     'scripts/test-admin-game-cli-mutations.mjs',
