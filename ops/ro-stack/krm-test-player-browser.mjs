@@ -53,6 +53,12 @@ function within(promise,ms){
   let timer;return Promise.race([promise,new Promise(resolve=>{timer=setTimeout(()=>resolve(false),ms);})])
     .finally(()=>clearTimeout(timer));
 }
+// Keep graceful shutdown separate from the forced-exit barrier (Puppeteer hasClosed()).
+// A 5s forced-exit deadline was shorter than measured Chrome shutdown under CPU load:
+// probe-exit-b10-wait recorded exits at 16.9-25.0s. Bound each forced phase at 30s;
+// taskkill completion alone never proves browser exit.
+const BROWSER_CLOSE_GRACE_MS=5000;
+const BROWSER_KILL_BOUND_MS=30000;
 export async function launchChrome(executable,onEvent){
   need(fs.existsSync(executable),'CHROME_REQUIRED');const profile=fs.mkdtempSync(path.join(os.tmpdir(),'krm-player-browser-'));
   const child=spawn(executable,['--headless=new','--remote-debugging-port=0','--remote-debugging-address=127.0.0.1',
@@ -64,20 +70,24 @@ export async function launchChrome(executable,onEvent){
   const cleanup=()=>cleanupPromise??=closeBrowser();
   async function closeBrowser(){
     let treeClosed=true;
-    // Puppeteer/Playwright: request browser shutdown, wait for exit, then kill only our process tree.
-    if(!hasExited()&&cdp){void cdp.call('Browser.close').catch(()=>{});await within(exited,5000);}
+    // Puppeteer: Browser.close, then a grace period, then kill only our tree, then wait for exit.
+    if(!hasExited()&&cdp){void cdp.call('Browser.close').catch(()=>{});await within(exited,BROWSER_CLOSE_GRACE_MS);}
     if(!hasExited()&&child.pid){
       if(process.platform==='win32'){
         let killer;
+        let accepted=false;
         const killed=new Promise(resolve=>{
           try{killer=spawn('taskkill.exe',['/PID',String(child.pid),'/T','/F'],{windowsHide:true,stdio:'ignore'});
-            killer.once('error',()=>resolve(false));killer.once('exit',code=>resolve(code===0));}
+            killer.once('error',()=>resolve(false));killer.once('exit',code=>{accepted=code===0||code===128||code===255||hasExited();resolve(accepted);});}
           catch{resolve(false);}
-        }).then(ok=>{if(!ok&&!hasExited()){try{child.kill();}catch{}}});
-        // Like Puppeteer, taskkill failure falls back to Node kill; actual exit determines completion.
-        treeClosed=await within(Promise.all([killed,exited]).then(()=>true),5000);
+        }).then(ok=>{if(!ok&&!hasExited()){try{child.kill();}catch{}}return ok;});
+        // Nonzero 128/255 may race graceful shutdown: they permit waiting, not success.
+        // Observe taskkill completion and Chrome exit independently, rather than expiring
+        // both obligations on one 5s timer. An immediate kill failure keeps its bounded fallback.
+        await within(killed,BROWSER_KILL_BOUND_MS);
+        treeClosed=await within(exited,accepted||hasExited()?BROWSER_KILL_BOUND_MS:0);
         if(killer?.exitCode===null&&killer.signalCode===null)killer.kill();
-      }else{child.kill('SIGKILL');treeClosed=await within(exited,5000);}
+      }else{child.kill('SIGKILL');treeClosed=await within(exited,BROWSER_KILL_BOUND_MS);}
     }
     cdp?.close();const browser=hasExited()&&treeClosed;let listener=false;
     try{if(port)await fetch('http://127.0.0.1:'+port+'/json/version',{signal:AbortSignal.timeout(500)});else listener=browser;}catch{listener=true;}
@@ -89,7 +99,10 @@ export async function launchChrome(executable,onEvent){
   }
   try{
     for(let i=0;i<100;i++){if(spawnError)throw spawnError;need(!hasExited(),'CHROME_EXITED');
-      if(fs.existsSync(path.join(profile,'DevToolsActivePort'))){port=Number(fs.readFileSync(path.join(profile,'DevToolsActivePort'),'utf8').split('\n')[0]);break;}
+      const portFile=path.join(profile,'DevToolsActivePort');
+      // Chrome creates the file before the write finishes. Under CPU load one read hits EBUSY;
+      // retry inside this poll instead of failing the launch.
+      if(fs.existsSync(portFile)){try{port=Number(fs.readFileSync(portFile,'utf8').split('\n')[0]);if(Number.isInteger(port)&&port>0)break;}catch(e){if(e.code!=='EBUSY'&&e.code!=='EPERM')throw e;}}
       await sleep(100);}
     need(Number.isInteger(port)&&port>0,'CHROME_DEBUG_TIMEOUT');
     const target=await fetch('http://127.0.0.1:'+port+'/json/new?about:blank',{method:'PUT',signal:AbortSignal.timeout(5000)}).then(r=>r.json());
