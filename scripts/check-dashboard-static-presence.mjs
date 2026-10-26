@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {existsSync, readFileSync, realpathSync, statSync} from 'node:fs';
 import {isAbsolute, relative, resolve, sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -6,6 +7,16 @@ import {renderDashboardStaticFiles} from './generate-dashboard-static-files.mjs'
 import {productionItemDropFile} from '../ops/ro-stack/production-item-drop-files.mjs';
 
 // Explicit offline/deployment check, never a runtime disk scan or publication filter.
+let serviceMediaRows;
+function readServiceMedia() {
+  if (!serviceMediaRows) {
+    const text = readFileSync(new URL('../ops/ro-stack/dashboard/service-media-manifest.json', import.meta.url), 'utf8');
+    const parsed = JSON.parse(text);
+    if (parsed.schemaVersion !== 1 || !Array.isArray(parsed.assets)) throw new Error('service media manifest shape');
+    serviceMediaRows = parsed.assets;
+  }
+  return serviceMediaRows;
+}
 export function checkDashboardStaticPresence(webRoot, manifest, {repoRoot = resolve(webRoot, '../../..'), overlayRoot = null, removedPaths = []} = {}) {
   renderDashboardStaticFiles({schemaVersion: 1, files: manifest.files}); // The same canonical path validation as publication.
   const repo = resolve(repoRoot), pathKey = path => process.platform === 'win32' ? path.toLowerCase() : path;
@@ -21,7 +32,11 @@ export function checkDashboardStaticPresence(webRoot, manifest, {repoRoot = reso
     if (overlayRoot && (rel === '..' || rel.startsWith('..' + sep) || isAbsolute(rel))) throw Error(`Asset outside repo: ${served}`);
     const overlay = overlayRoot && resolve(overlayRoot, rel);
     const target = overlay && existsSync(overlay) ? overlay : served;
-    return {file, isFile: !removed.has(pathKey(served)) && statSync(target, {throwIfNoEntry: false})?.isFile() === true};
+    const present = !removed.has(pathKey(served)) && statSync(target, {throwIfNoEntry: false})?.isFile() === true;
+    // Hashed public service media must be the listed bytes, not just a same-named file.
+    const listed = readServiceMedia().find(row => row.file === file.replaceAll('\\', '/') && row.hashed === true);
+    const digestOk = !listed || (present && createHash('sha256').update(readFileSync(target)).digest('hex') === listed.sha256 && statSync(target).size === listed.bytes);
+    return {file, isFile: present && digestOk};
   });
   return {total: rows.length, missing: rows.filter(row => !row.isFile), rows};
 }

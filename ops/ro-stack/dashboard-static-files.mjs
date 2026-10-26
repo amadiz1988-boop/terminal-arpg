@@ -330,6 +330,7 @@ const browserFiles = [
   "service-entry-session.mjs",
   "service-entry.css",
   "service-entry.mjs",
+  "service-media-manifest.json",
   "service-push.mjs",
   "skill-automation-ui.js",
   "skill-tree-layouts.json",
