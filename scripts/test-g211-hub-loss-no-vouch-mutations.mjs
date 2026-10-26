@@ -5,8 +5,8 @@ import { spawnSync } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 
-const from = 'const vouched = this.relay?.healthy !== false && (pushed || now - viewer.lastSuccessAt < 3 * Math.max(this.refreshMs, this.settings.safetyNetMs));';
-const to = 'const vouched = pushed || now - viewer.lastSuccessAt < 3 * Math.max(this.refreshMs, this.settings.safetyNetMs);';
+const from = 'const vouched = this.relay.healthy === true';
+const to = 'const vouched = true';
 
 const target = fileURLToPath(new URL('../ops/ro-stack/state-sse.mjs', import.meta.url));
 const source = execFileSync(process.execPath, ['-e', 'process.stdout.write(require("node:fs").readFileSync(process.argv[1],"utf8"))', target], { encoding: 'utf8' });

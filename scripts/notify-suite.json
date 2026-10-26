@@ -856,6 +856,31 @@
   ],
   [
     "node",
+    "--max-old-space-size=2048",
+    "scripts/test-world-tree-entry.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-merchant-category-integration.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-g211-w2b-mutations.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-world-tree-hub-destination.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-world-tree-entry-points.mjs"
+  ],
+  [
+    "node",
     "scripts/check-no-state-polling.mjs"
   ],
   [

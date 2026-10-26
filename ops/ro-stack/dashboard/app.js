@@ -5041,8 +5041,8 @@ async function reportWebPresence(interest = currentWebInterest(), keepalive = fa
   } catch {} finally {deadline.close();}
 }
 
-// G8L-211: no web-activity heartbeat. The presence lease is renewed by the state stream itself on the server (its own 15 s stream
-// heartbeat, no DB read); this page only reports a change of interest / visibility (a user action).
+// G8L-211: no web-activity heartbeat and no presence lease. Presence is exactly the live state-stream connection on the
+// server; this page only reports a change of interest / visibility (a user action), and the connection's close ends it.
 
 // MINIMAP POSITION DELIVERY. The authoritative position arrives on the state stream (Native deltas, and the reserved `position`
 // event below); no position request is scheduled. An older sample never moves the marker backwards (state-delta.js acceptsPosition).

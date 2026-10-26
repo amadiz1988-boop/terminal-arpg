@@ -29,7 +29,9 @@ const MUTANTS = [
   ['hub return fails on a REJECTED row', 'world-tree-return.mjs', HUB, "const failed = command => own(command) && ['REJECTED','UNKNOWN_CLOSED'].includes(commandOutcome(command));", 'const failed = () => false;'],
   ['service entry: live verdict refuses a left character', 'service-entry-contract.mjs', ENTRY, "  if (rev !== null && rev > r.resultingRevision && (live.map !== r.targetMap || LEFT_MODES.has(live.mode)))\n    return 'SERVICE_CHARACTER_UNAVAILABLE';\n", ''],
   ['service entry: REJECTED frees the request id', 'service-entry-session.mjs', ENTRY, "        if (outcome === 'REJECTED' || outcome === 'UNKNOWN_CLOSED') {\n          this.storage.removeItem(key(charId));", "        if (outcome === 'REJECTED' || outcome === 'UNKNOWN_CLOSED') {"],
-  ['service entry: one service read after READY', 'service-entry-session.mjs', ENTRY, 'const snapshot = await this.request(serviceSnapshotPath(serviceKind));', 'const snapshot = command.snapshot;'],
+  // PR #372: a new entry emits READY from the confirmed receipt and returns before any service read.
+  // Removing that return makes the entry read the service list and carry it, which the push test forbids.
+  ['service entry: a new entry opens before any service read', 'service-entry-session.mjs', ENTRY, "this.emit('READY', {receipt: command.receipt, mediaResult, isCurrent:openingCurrent}); return true;", "this.emit('READY', {receipt: command.receipt, mediaResult, isCurrent:openingCurrent});"],
   ['refine: UNKNOWN_CLOSED is not a failure', 'refine-session.mjs', CONSUMER, "if(outcome==='UNKNOWN_CLOSED'){this.finish('CLOSED',COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED);return 'stop';}", ''],
   ['job change takes the POST response', 'job-change-session.mjs', CONSUMER, 'await followCommand({first: posted,', 'await followCommand({first: null,'],
   ['job change: UNKNOWN_CLOSED is CLOSED (b3)', 'job-change-session.mjs', CONSUMER, "notify('CLOSED', COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED);", "notify('REJECTED', {...command, reasonCode: COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED});"],
