@@ -33,6 +33,21 @@ test('a missing completion event fails closed instead of succeeding after a dela
   expect(result.status).not.toBe(0);
 }, 0);
 
+test('an exited parent cannot leave an owned descendant holding the pipes forever', async () => {
+  const source = `const {spawn}=require('node:child_process');const c=spawn(process.execPath,['--max-old-space-size=128','-e','setInterval(()=>{},1000)'],{detached:process.platform==='win32',windowsHide:true,stdio:['ignore',1,2]});console.log(c.pid);c.unref()`;
+  const result = await run(source, {idleMs: 300, safetyMs: 60_000});
+  expect(result.error?.code).toBe('CHILD_STALLED');
+  // The root exited normally, but its open descendant pipes were not success.
+  expect(result.status).toBe(0);
+  expect(() => process.kill(Number(result.stdout.trim()), 0)).toThrow();
+}, 0);
+
+test('safety remains enforced while a CPU probe is pending', async () => {
+  const result = await run('setInterval(()=>{},1000)', {idleMs: 300, safetyMs: 700});
+  expect(result.error?.code).toBe('CHILD_SAFETY_LIMIT');
+  expect(result.status).not.toBe(0);
+}, 0);
+
 test('failed spawn and bounded output never masquerade as successful completion', async () => {
   const missing = await progressChild('g211-nonexistent-child-executable', []);
   expect(missing.error?.code).toBe('ENOENT');

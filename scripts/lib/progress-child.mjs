@@ -27,6 +27,29 @@ Sample
 Start-Sleep -Milliseconds 500
 Sample
 `;
+const windowsStop = String.raw`
+$ErrorActionPreference='Stop'
+$root=[int]$env:G211_WAIT_PID
+$start=[DateTime]::Parse($env:G211_WAIT_START).ToUniversalTime()
+$end=[DateTime]::Parse($env:G211_WAIT_EXIT).ToUniversalTime()
+$all=@(Get-CimInstance Win32_Process)
+$ids=@{$root=$true}
+$owned=@()
+do {
+  $changed=$false
+  foreach($p in $all) {
+    if (!$ids.ContainsKey([int]$p.ProcessId) -and $ids.ContainsKey([int]$p.ParentProcessId)) {
+      if ([int]$p.ParentProcessId -eq $root -and ($p.CreationDate.ToUniversalTime() -lt $start -or $p.CreationDate.ToUniversalTime() -gt $end)) { continue }
+      $ids[[int]$p.ProcessId]=$true; $owned+=$p; $changed=$true
+    }
+  }
+} while($changed)
+foreach($p in $owned) {
+  & taskkill.exe /PID ([string]$p.ProcessId) /T /F 2>$null | Out-Null
+}
+if ($env:G211_WAIT_ROOT_LIVE -eq '1') { & taskkill.exe /PID ([string]$root) /T /F 2>$null | Out-Null }
+`;
+
 async function cpuProgress(pid, signal) {
   if (process.platform === 'win32') {
     const {stdout} = await exec('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', windowsProbe], {
@@ -57,22 +80,36 @@ export function progressChild(command, args, options = {}) {
   const {idleMs = 60_000, safetyMs = 30 * 60_000, maxBuffer = 1024 * 1024, ...spawnOptions} = options;
   if (!(idleMs > 0) || !(safetyMs > idleMs)) throw Error('invalid progress wait limits');
   return new Promise(resolve => {
-    const started = performance.now();
-    let lastOutput = started, bytes = 0, stdout = '', stderr = '', error, stopping = false, probing = false;
-    let stalledSince = null, nextProbeAt = started;
+    const started = performance.now(), startedAt = new Date().toISOString();
+    let lastOutput = started, bytes = 0, stdout = '', stderr = '', error, stopping = false, probing = false, closed = false;
+    let stalledSince = null, nextProbeAt = started, exitedAt;
     const probe = new AbortController();
-    const child = spawn(command, args, {...spawnOptions, encoding: undefined, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe']});
+    const child = spawn(command, args, {...spawnOptions, detached: process.platform !== 'win32', encoding: undefined, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe']});
+    child.once('exit', () => {exitedAt = new Date().toISOString();});
     let timer;
     const stop = (code, message) => {
-      if (stopping || child.exitCode !== null || child.signalCode !== null) return;
+      if (stopping || closed) return;
       stopping = true;
       error = Object.assign(new Error(message), {code});
-      // Only the owned child tree. Resolve on close, never on kill/requested stop.
+      probe.abort();
+      // Keep owning inherited pipes after root exit; kill only this tree/group.
       if (process.platform === 'win32' && child.pid) {
-        execFile('taskkill.exe', ['/PID', String(child.pid), '/T', '/F'], {windowsHide: true}, killError => {
-          if (killError && child.exitCode === null) child.kill();
+        execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', windowsStop], {
+          windowsHide: true, timeout: 30_000,
+          env: {...process.env, G211_WAIT_PID: String(child.pid), G211_WAIT_START: startedAt,
+            G211_WAIT_EXIT: exitedAt ?? new Date().toISOString(), G211_WAIT_ROOT_LIVE: exitedAt ? '0' : '1'},
+        }, killError => {
+          if (killError && !closed) {
+            error.message += '; process-tree cleanup failed: ' + killError.message;
+            child.kill(); child.stdout.destroy(); child.stderr.destroy();
+          }
         });
-      } else child.kill('SIGKILL');
+      } else if (child.pid) {
+        try {process.kill(-child.pid, 'SIGKILL');} catch (cause) {
+          if (cause.code !== 'ESRCH') error.message += '; process-group cleanup failed: ' + cause.message;
+          child.kill(); child.stdout.destroy(); child.stderr.destroy();
+        }
+      }
     };
     const collect = (which, chunk) => {
       lastOutput = performance.now(); stalledSince = null; bytes += Buffer.byteLength(chunk);
@@ -83,16 +120,17 @@ export function progressChild(command, args, options = {}) {
     child.stderr.setEncoding('utf8').on('data', chunk => collect('stderr', chunk));
     child.once('error', cause => {error ??= cause;});
     child.once('close', (status, signal) => {
+      closed = true;
       clearInterval(timer);
       probe.abort();
       resolve({status, signal, error, stdout, stderr, elapsedMs: performance.now() - started});
     });
     timer = setInterval(async () => {
-      if (stopping || probing || child.exitCode !== null || child.signalCode !== null) return;
+      if (stopping || closed) return;
       // This is a last-resort infinite CPU-loop bound, not a normal completion deadline.
       if (performance.now() - started >= safetyMs) {stop('CHILD_SAFETY_LIMIT', 'child exceeded infinite-loop safety limit'); return;}
       if (freemem() < 3 * 2 ** 30) {stop('CHILD_MEMORY_FLOOR', 'less than 3 GiB free'); return;}
-      if (performance.now() - lastOutput < idleMs || performance.now() < nextProbeAt) return;
+      if (probing || performance.now() - lastOutput < idleMs || performance.now() < nextProbeAt) return;
       probing = true;
       const observedOutput = lastOutput;
       try {
@@ -103,7 +141,8 @@ export function progressChild(command, args, options = {}) {
           if (performance.now() - stalledSince >= idleMs) stop('CHILD_STALLED', 'no output or process-tree CPU progress');
         }
       } catch (cause) {
-        stop('CHILD_PROGRESS_UNKNOWN', 'cannot establish child progress: ' + cause.message);
+        if (!closed && !stopping && lastOutput === observedOutput)
+          stop('CHILD_PROGRESS_UNKNOWN', 'cannot establish child progress: ' + cause.message);
       } finally {probing = false; nextProbeAt = performance.now() + Math.min(5000, idleMs);}
     }, Math.min(1000, idleMs));
   });
