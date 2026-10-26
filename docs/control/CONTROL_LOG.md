@@ -1,3 +1,12 @@
+## 2026-10-26 20:53:31 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #148 @ 3a59fda28b24e97714a8e6cefd74941ac219f777
+
+契約分析器 pa_detail／pa_store_detail 前綴輸入端單一正規化；exact PASS；中控親審
+
+CI GREEN, batch baseline 412b16811d86921062761872f3a84b0b03412f74, heads 3a59fda28b24e97714a8e6cefd74941ac219f777, logs E:\codex-task-data\g211-merge-gate\runs\logs\native-batch-a06e590e539348beabfa7d26f35de3b0, 3356s
+
+Tests approval: 中控 10/26 D31：test-cmd-contract-qualified 的 approved／both 兩案依 DECISIONS 10/26 18:3x＋:1054 改為正規化／fail closed，其餘斷言未動
+SkipCi: False
+
 ## 2026-10-26 19:55:31 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #396 MERGED -> bfc066ef2f66af2b41a1e26006006ccabf0b3b57
 
 head a7e8bb57a52689e997b9cfcbca2cb450fe382f05, --match-head-commit
