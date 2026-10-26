@@ -1,3 +1,9 @@
+## 2026-10-26 18:40:45 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #393 MERGED -> 5ea08b2ffef96dda3f8366522686f701430f8c87
+
+head 0b3f6d3cdee1773f1f809300da0e76e9e7edc1aa, --match-head-commit
+
+CI GREEN, batch baseline b1b834b54080d5e80b3f534f98c1765d53e98287, heads 0b3f6d3cdee1773f1f809300da0e76e9e7edc1aa, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-a945bb194e2844989627038dbfa31d0a, 1827s
+
 ## 2026-10-26 18:39:27 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #393 @ 0b3f6d3cdee1773f1f809300da0e76e9e7edc1aa
 
 211 F028 W-B：戰鬥紀錄往上捲時暫停跟隨底部，換地圖那列同規則；子分頁隱藏時維持跟隨
