@@ -135,8 +135,8 @@ test('a pet egg in the cart is restored and a storage egg stays refused', { time
 }));
 
 // An incubating pet has char_id 0 and account_id 0. The egg item is the only owner.
-// rAthena main.sql card0..3 holders: inventory, cart_inventory, storage, guild_storage, mail_attachments.
-// auction and guild_storage_log also have the columns but are not live holders (boundary / append-only log).
+// rAthena main.sql card0..3 holders: inventory, cart_inventory, storage, guild_storage,
+// mail_attachments, auction. guild_storage_log has the columns and stays EXCLUDED (append-only).
 function cards(f, table) {
   if (f.catalog.tables.find(row => row.name === table).columns.some(column => column.name === 'card0')) return;
   f.sql.exec(`ALTER TABLE \`${table}\` ADD card0 TEXT DEFAULT '0'; ALTER TABLE \`${table}\` ADD card1 TEXT DEFAULT '0'; ALTER TABLE \`${table}\` ADD card2 TEXT DEFAULT '0'; ALTER TABLE \`${table}\` ADD card3 TEXT DEFAULT '0'`);
@@ -220,4 +220,73 @@ test('an egg held in another character cart, account storage, guild storage, or 
   try { backed = await runCharacterBackup({ ...f.options, action: 'backup', file: join(f.dir, 'clear.json') }); }
   catch (error) { assert.fail(error.message); }
   assert.equal(backed.status, 'BACKED_UP');
+}));
+
+// Ownership is the egg, and the egg can sit on any account, cart, guild, or auction row.
+// The scan must not stop at this account, this guild, or this inbox.
+test('an egg on another account inventory, another account cart, another guild storage, or an auction row refuses restore and leaves that row unchanged', { timeout: 20000 }, async () => setup(async f => {
+  // Tables and the other character exist before the snapshot. Adding them later changes the
+  // catalog and restore fails SCHEMA_MISMATCH before the egg check can run.
+  f.sql.exec("ALTER TABLE `char` ADD guild_id TEXT DEFAULT '0'");
+  f.catalog.tables.find(row => row.name === 'char').columns.push({ name: 'guild_id', type: 'text', extra: '', nullable: 'YES' });
+  f.sql.exec("INSERT INTO `char` (char_id, account_id, online, name, zeny, homun_id, party_id, guild_id) VALUES ('201','20','0','他帳','1','0','0','0')");
+  cards(f, 'cart_inventory');
+  holder(f, 'guild_storage', { id: '21', guild_id: '8', card0: '0', card1: '0', card2: '0', card3: '0' }, ['id'], 'guild_id');
+  holder(f, 'auction', { auction_id: '40', seller_id: '201', buyer_id: '0', card0: '0', card1: '0', card2: '0', card3: '0' }, ['auction_id'], 'seller_id');
+  f.sql.exec('CREATE INDEX `ix_auction_buyer_id` ON `auction` (`buyer_id`)');
+  f.catalog.tables.find(entry => entry.name === 'auction').indexes.push(['buyer_id']);
+  egg(f, 'inventory', '1', '9', '0');
+  f.add('pet', [{ pet_id: '9', account_id: '0', char_id: '0', incubate: '1', name: '舊' }], ['pet_id']);
+  let backed;
+  try { backed = await runCharacterBackup({ ...f.options, action: 'backup' }); }
+  catch (error) { assert.fail(error.message); }
+  f.sql.exec("UPDATE inventory SET card0='0', card1='0', card2='0' WHERE id='1'");
+  const places = [
+    ['inventory', "INSERT INTO inventory (id, char_id, card0, card1, card2, value) VALUES ('11','201','256','9','0','他帳蛋')", "DELETE FROM inventory WHERE id='11'"],
+    ['cart', "UPDATE cart_inventory SET char_id='201', card0='256', card1='9', card2='0' WHERE id='3'", "UPDATE cart_inventory SET char_id='101', card0='0', card1='0', card2='0' WHERE id='3'"],
+    ['guild', "UPDATE guild_storage SET card0='256', card1='9', card2='0' WHERE id='21'", "UPDATE guild_storage SET card0='0', card1='0', card2='0' WHERE id='21'"],
+    ['auction', "UPDATE auction SET card0='256', card1='9', card2='0' WHERE auction_id='40'", "UPDATE auction SET card0='0', card1='0', card2='0' WHERE auction_id='40'"],
+  ];
+  for (const [name, plant, clear] of places) {
+    f.sql.exec(plant);
+    const before = {
+      inventory: f.all('inventory'),
+      cart: f.all('cart_inventory'),
+      guild: f.all('guild_storage'),
+      auction: f.all('auction'),
+      pet: f.all('pet'),
+    };
+    const logged = f.queries.length;
+    await assert.rejects(
+      runCharacterBackup({ ...f.options, action: 'restore', expectedSha256: backed.sha256, preimage: join(f.dir, `pre-${name}.json`) }),
+      /PET_EGG_HELD_ELSEWHERE/,
+    );
+    assert.deepEqual(f.all('inventory'), before.inventory);
+    assert.deepEqual(f.all('cart_inventory'), before.cart);
+    assert.deepEqual(f.all('guild_storage'), before.guild);
+    assert.deepEqual(f.all('auction'), before.auction);
+    assert.deepEqual(f.all('pet'), before.pet);
+    assert.equal(f.queries.slice(logged).filter(query => query.sql.startsWith('DELETE') || query.sql.startsWith('INSERT')).length, 0);
+    const eggLock = f.queries.slice(logged).filter(query => /WHERE card0 = UNHEX\(\?\)/.test(query.sql) && query.sql.includes('FOR UPDATE'));
+    assert.ok(eggLock.length > 0, `${name} locks the egg predicate`);
+    assert.equal(eggLock.some(query => /WHERE[\s\S]*\b(account_id|guild_id|char_id)\b/.test(query.sql)), false);
+    f.sql.exec(clear);
+  }
+}));
+
+test('restoring A refuses when B already hatched the pet and leaves B pet row unchanged', { timeout: 20000 }, async () => setup(async f => {
+  egg(f, 'inventory', '1', '9', '0');
+  f.add('pet', [{ pet_id: '9', account_id: '0', char_id: '0', incubate: '1', name: '舊' }], ['pet_id']);
+  let backed;
+  try { backed = await runCharacterBackup({ ...f.options, action: 'backup' }); }
+  catch (error) { assert.fail(error.message); }
+  // The egg is gone. B hatched it: the pet row is no longer the unowned incubating egg.
+  f.sql.exec("UPDATE inventory SET card0='0', card1='0', card2='0' WHERE id='1'; UPDATE pet SET char_id='102', account_id='10', incubate='0', name='B孵出' WHERE pet_id='9'");
+  const before = f.all('pet').find(row => row.pet_id === '9');
+  // The incubating DELETE predicate does not match a hatched row. INSERT then hits pet_id and the
+  // transaction rolls back, so B's row stays. Widening that DELETE to pet_id alone would commit.
+  await assert.rejects(
+    runCharacterBackup({ ...f.options, action: 'restore', expectedSha256: backed.sha256, preimage: join(f.dir, 'hatched.json') }),
+  );
+  assert.deepEqual(f.all('pet').find(row => row.pet_id === '9'), before);
 }));

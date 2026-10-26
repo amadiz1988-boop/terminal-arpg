@@ -55,15 +55,9 @@ export const selected = (row, conditions = []) => conditions.some(condition =>
   Object.entries(condition).every(([key, values]) => values.includes(row[key])));
 // rAthena char_delete joins an egg to its pet with pet_id = card1|card2<<16 where card0 = CARD0_PET (256).
 // Live holders of card0..3 in sql-files/main.sql (b2448676): inventory, cart_inventory, storage,
-// guild_storage, mail_attachments. auction is a boundary item, guild_storage_log is append-only;
-// neither is a current holder of the egg.
-const EGG_HOLDERS = [
-  ['inventory', 'char_id', null],
-  ['cart_inventory', 'char_id', null],
-  ['storage', 'account_id', null],
-  ['guild_storage', 'guild_id', null],
-  ['mail_attachments', 'id', 'mail'],
-];
+// guild_storage, mail_attachments, auction. guild_storage_log has the columns but is append-only
+// evidence (EXCLUDED); it is not a current holder of the egg.
+const EGG_HOLDERS = ['inventory', 'cart_inventory', 'storage', 'guild_storage', 'mail_attachments', 'auction'];
 function eggPetId(row) {
   const lo = Number(text(row.card1)), hi = Number(text(row.card2));
   if (!Number.isSafeInteger(lo) || lo < 0 || lo > 0xffff || !Number.isSafeInteger(hi) || hi < 0 || hi > 0xffff) fail('PET_EGG_OWNER_MISMATCH');
@@ -154,40 +148,38 @@ function identity(data, charId, accountId) {
   if ((data.persistent_agent_command ?? []).some(r => ['ACCEPTED', 'QUEUED', 'RUNNING'].includes(text(r.command_status)))) fail('PENDING_COMMAND');
   return chars[0];
 }
-// An incubating pet is char_id 0 / account_id 0; the egg is the only owner. Before DELETE or
-// INSERT, every other live holder of card0=256 for that pet_id must be absent. Holders and their
-// indexed owner keys are rAthena main.sql: inventory.char_id, cart_inventory.char_id,
-// storage.account_id, guild_storage.guild_id, mail_attachments.id (mail.dest_id is not the egg).
-async function assertEggsHeldOnlyHere(db, catalog, data, petIds, charId) {
+// An incubating pet is char_id 0 / account_id 0; the egg is the only owner. Ownership is global:
+// before DELETE or INSERT, every live card0=256 row for that pet_id on the six holder tables is
+// locked and must be absent, except this backup's own inventory and cart_inventory egg rows.
+// Those two are the rows the backup itself is saving; they are excluded by primary key, never by
+// account_id, guild_id, or char_id. storage, guild_storage, mail_attachments and auction are never
+// excluded, including this account, this guild and this inbox. guild_storage_log stays EXCLUDED.
+// main.sql gives none of these tables a card0 index, so the lookup is a locked read of the egg
+// predicate inside the same transaction; it is not the unlocked unique_id evidence scan.
+function holderKey(table, row) {
+  const keys = table.unique?.[0];
+  if (!keys?.length || keys.some(key => row[key] === undefined || row[key] === null || row[key] === '')) return null;
+  return keys.map(key => row[key]).join('\0');
+}
+async function assertEggsHeldOnlyHere(db, catalog, data, petIds) {
   if (!petIds.length) return;
-  const cid = enc(charId);
-  const character = (data.char ?? []).find(r => r.char_id === cid);
-  const accountId = character ? text(character.account_id) : '';
-  const guildId = character?.guild_id && text(character.guild_id) !== '0' ? character.guild_id : null;
-  const chars = catalog.tables.some(t => t.name === 'char' && has(t, 'account_id')) && accountId
-    ? await db.scan(catalog, { char: [{ account_id: [enc(accountId)] }] }, true) : { char: [] };
-  const otherIds = (chars.char ?? []).map(r => r.char_id).filter(id => id !== cid);
-  for (const id of petIds) {
-    for (const [table, ownerKey, via] of EGG_HOLDERS) {
-      const holder = catalog.tables.find(t => t.name === table);
-      if (!holder || !['card0', 'card1', 'card2'].every(key => has(holder, key)) || !has(holder, ownerKey)) continue;
-      if (!(holder.indexes ?? holder.unique ?? []).some(index => index[0] === ownerKey)) continue;
-      let owners = [];
-      if (table === 'inventory' || table === 'cart_inventory') owners = otherIds.map(char => ({ [ownerKey]: [char] }));
-      else if (table === 'storage') owners = accountId ? [{ [ownerKey]: [enc(accountId)] }] : [];
-      else if (table === 'guild_storage') owners = guildId ? [{ [ownerKey]: [guildId] }] : [];
-      else if (via === 'mail') {
-        // main.sql mail has only PRIMARY KEY(id). send_id/dest_id are not indexes, so a sent egg
-        // cannot be locked. Attachments are addressed by mail_attachments.id (primary-key prefix).
-        // Inbox ids already loaded, plus ids named by the saved rows, are the indexed set.
-        const mail = catalog.tables.find(t => t.name === 'mail');
-        if (!mail) fail('PET_EGG_HELD_ELSEWHERE');
-        const known = [...new Set((data.mail ?? []).map(r => r.id).filter(Boolean))];
-        owners = known.map(mailId => ({ [ownerKey]: [mailId] }));
+  const wanted = new Set(petIds);
+  for (const table of EGG_HOLDERS) {
+    const holder = catalog.tables.find(t => t.name === table);
+    if (!holder || !['card0', 'card1', 'card2'].every(key => has(holder, key))) continue;
+    const own = new Set();
+    if (table === 'inventory' || table === 'cart_inventory') {
+      for (const row of data[table] ?? []) {
+        if (row.card0 !== enc(256) || !wanted.has(eggPetId(row))) continue;
+        const key = holderKey(holder, row);
+        if (key === null) fail('PET_EGG_HELD_ELSEWHERE');
+        own.add(key);
       }
-      if (!owners.length) continue;
-      const found = await db.scan(catalog, { [table]: owners }, true);
-      if ((found[table] ?? []).some(r => r.card0 === enc(256) && eggPetId(r) === id)) fail('PET_EGG_HELD_ELSEWHERE');
+    }
+    for (const row of await db.findEggs(catalog, table, petIds)) {
+      if (row.card0 !== enc(256) || !wanted.has(eggPetId(row))) continue;
+      const key = holderKey(holder, row);
+      if (key === null || !own.has(key)) fail('PET_EGG_HELD_ELSEWHERE');
     }
   }
 }
@@ -328,7 +320,7 @@ export async function runCharacterBackup(options) {
     const plan = scopes(catalog, data, charId, accountId, includeAccount);
     const savedEggIds = [...new Set(['inventory', 'cart_inventory'].flatMap(name =>
       (saved.rows[name] ?? []).filter(r => r.card0 === enc(256)).map(eggPetId)))];
-    await assertEggsHeldOnlyHere(db, catalog, data, savedEggIds, charId);
+    await assertEggsHeldOnlyHere(db, catalog, data, savedEggIds);
     const petTable = catalog.tables.find(t => t.name === 'pet');
     const pendingEggs = savedEggIds.filter(id => !(plan.pet ?? []).some(condition => (condition.pet_id ?? []).includes(id)) &&
       !(data.pet ?? []).some(r => r.pet_id === id && r.char_id === enc(charId)));
@@ -453,7 +445,7 @@ export function mysqlAdapter(connection) {
         data.pet = [...(data.pet ?? []), ...eggs.pet.filter(r => !(data.pet ?? []).some(owned => owned.pet_id === r.pet_id))];
         // A pet found only through the egg is not this character's char_id row. scopes() must
         // refuse it unless it is the incubating egg (char_id 0). That is SCOPE_PET_OWNER.
-        await assertEggsHeldOnlyHere(adapter, catalog, data, eggIds, charId);
+        await assertEggsHeldOnlyHere(adapter, catalog, data, eggIds);
       }
       const children = {};
       for (const [name, parent, key] of [['skill_homunculus', 'homunculus', 'homun_id'], ['skillcooldown_homunculus', 'homunculus', 'homun_id'], ['skillcooldown_mercenary', 'mercenary', 'mer_id'], ['mail_attachments', 'mail', 'id'], ['g8l_mail_attachment', 'g8l_mail', 'mail_id']])
@@ -463,6 +455,23 @@ export function mysqlAdapter(connection) {
       identity(data, charId, accountId);
       scopes(catalog, data, charId, accountId, includeAccount);
       return data;
+    },
+    async findEggs(catalog, table, petIds) {
+      const t = catalog.tables.find(entry => entry.name === table);
+      if (!t || !EGG_HOLDERS.includes(table) || t.engine !== 'InnoDB') fail('PET_EGG_HELD_ELSEWHERE');
+      if (!['card0', 'card1', 'card2'].every(key => has(t, key))) fail('PET_EGG_HELD_ELSEWHERE');
+      const lo = [], hi = [];
+      for (const id of petIds) {
+        const value = Number(text(id));
+        if (!Number.isSafeInteger(value) || value < 0 || value > 0xffffffff) fail('PET_EGG_OWNER_MISMATCH');
+        lo.push(enc(value & 0xffff));
+        hi.push(enc((value >>> 16) & 0xffff));
+      }
+      const uniqueLo = [...new Set(lo)], uniqueHi = [...new Set(hi)];
+      const sql = `SELECT ${t.columns.map(c => `HEX(CAST(${ident(c.name)} AS BINARY))`).join(',')} FROM ${ident(table)} WHERE card0 = UNHEX(?) AND card1 IN (${uniqueLo.map(() => 'UNHEX(?)').join(',')}) AND card2 IN (${uniqueHi.map(() => 'UNHEX(?)').join(',')}) LIMIT 20001 FOR UPDATE`;
+      const rows = await query(sql, [enc(256), ...uniqueLo, ...uniqueHi]);
+      if (rows.length > 20000 || Buffer.byteLength(json(rows)) > MAX_BYTES) fail('SCOPE_LIMIT');
+      return rows.map(r => Object.fromEntries(t.columns.map((c, i) => [c.name, r[i]])));
     },
     async findUnique(catalog, ids) {
       if (!ids.length) return {};

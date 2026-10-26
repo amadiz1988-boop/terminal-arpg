@@ -22,13 +22,19 @@ const specs = [
   // The holder scan refuses before DELETE. Dropping it and also reducing the DELETE to pet_id
   // alone is what would overwrite B. Both have to stay; this mutation removes both.
   ['egg-delete-pet-id-only',
-    "await assertEggsHeldOnlyHere(db, catalog, data, savedEggIds, charId);\n    const petTable = catalog.tables.find(t => t.name === 'pet');\n    const pendingEggs = savedEggIds.filter(id => !(plan.pet ?? []).some(condition => (condition.pet_id ?? []).includes(id)) &&\n      !(data.pet ?? []).some(r => r.pet_id === id && r.char_id === enc(charId)));\n    if (pendingEggs.length) {\n      if (!petTable || !['pet_id', 'char_id', 'account_id', 'incubate'].every(key => has(petTable, key))) fail('PET_EGG_OWNER_MISMATCH');\n      plan.pet = [...(plan.pet ?? []), { pet_id: pendingEggs, char_id: [enc(0)], account_id: [enc(0)], incubate: [enc(1)] }];",
+    "await assertEggsHeldOnlyHere(db, catalog, data, savedEggIds);\n    const petTable = catalog.tables.find(t => t.name === 'pet');\n    const pendingEggs = savedEggIds.filter(id => !(plan.pet ?? []).some(condition => (condition.pet_id ?? []).includes(id)) &&\n      !(data.pet ?? []).some(r => r.pet_id === id && r.char_id === enc(charId)));\n    if (pendingEggs.length) {\n      if (!petTable || !['pet_id', 'char_id', 'account_id', 'incubate'].every(key => has(petTable, key))) fail('PET_EGG_OWNER_MISMATCH');\n      plan.pet = [...(plan.pet ?? []), { pet_id: pendingEggs, char_id: [enc(0)], account_id: [enc(0)], incubate: [enc(1)] }];",
     "const petTable = catalog.tables.find(t => t.name === 'pet');\n    const pendingEggs = savedEggIds.filter(id => !(plan.pet ?? []).some(condition => (condition.pet_id ?? []).includes(id)) &&\n      !(data.pet ?? []).some(r => r.pet_id === id && r.char_id === enc(charId)));\n    if (pendingEggs.length) {\n      if (!petTable || !['pet_id', 'char_id', 'account_id', 'incubate'].every(key => has(petTable, key))) fail('PET_EGG_OWNER_MISMATCH');\n      plan.pet = [...(plan.pet ?? []), { pet_id: pendingEggs }];",
     'restoring A refuses when the egg now belongs to B'],
+  // Independent of the scan. The scan stays; only the DELETE predicate loses char_id, account_id,
+  // and incubate. A hatched pet (egg gone, char_id=B, incubate=0) must still not be deleted.
+  ['egg-delete-pet-id-only-scan-kept',
+    'plan.pet = [...(plan.pet ?? []), { pet_id: pendingEggs, char_id: [enc(0)], account_id: [enc(0)], incubate: [enc(1)] }];',
+    'plan.pet = [...(plan.pet ?? []), { pet_id: pendingEggs }];',
+    'restoring A refuses when B already hatched the pet'],
   // A pet row that is not this character's incubating egg must still fail SCOPE_PET_OWNER.
   // The holder scan is what refuses a second egg. Removing it must turn the two-egg backup green
   // into a pass, which the test asserts must be a refusal.
-  ['holder-scan-dropped', 'await assertEggsHeldOnlyHere(adapter, catalog, data, eggIds, charId);', '', 'backup refuses when two characters each hold an egg'],
+  ['holder-scan-dropped', 'await assertEggsHeldOnlyHere(adapter, catalog, data, eggIds);', '', 'backup refuses when two characters each hold an egg'],
   ['pet-owner-scope-relaxed', "if (data.pet.some(r => !unhatched(r) && (r.char_id !== cid || ![enc(0), aid].includes(r.account_id)))) fail('SCOPE_PET_OWNER');", '', 'SCOPE_PET_OWNER refuses'],
 ];
 const data = source => 'data:text/javascript;base64,' + Buffer.from(source).toString('base64');
