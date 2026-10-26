@@ -1,3 +1,12 @@
+## 2026-10-26 09:19:07 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #383 @ dbe76c1fc30ef0c7129f66532397b392cc4de158
+
+211 F018：觀看中只認 SSE 連線（presence 單一投影），心跳不寫 marker
+
+CI GREEN, batch baseline d292052ddd4cde6efb708df56100e45d8fab991e, heads dbe76c1fc30ef0c7129f66532397b392cc4de158, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-b8d416dcdd364b2aafe3b7898fec1007, 1449s
+
+Tests approval: 中控 10/26：既有測試零修改，只新增 test-f018-presence.mjs／-mutations.mjs／f018-presence.test.ts；9 變異全殺；中控追加 notify-suite.json 與 test-w2-f-notify-runner.mjs 新增清單登記兩支新測試（只增登記，照 f052 先例）
+SkipCi: False
+
 ## 2026-10-26 08:53:37 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #384 MERGED -> d292052ddd4cde6efb708df56100e45d8fab991e
 
 head 52d93b85a6f97dc33ed0d5a97013c57976d5fefc, --match-head-commit
