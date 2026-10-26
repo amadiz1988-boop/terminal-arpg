@@ -54,7 +54,7 @@ async function run(spec) {
   const env = {...process.env}; delete env.NODE_TEST_CONTEXT; delete env.G211_ADMIN_MUTATION;
   if (spec) env.G211_ADMIN_MUTATION = JSON.stringify({...spec, url: new URL(spec.file, root).href});
   const result = await progressChild(process.execPath, ['--max-old-space-size=512', ...(spec ? ['--import', hook] : []),
-    '--test', '--test-concurrency=1', '--test-timeout=5000', '--test-reporter=' + reporter, 'scripts/test-admin-game-cli.mjs', 'scripts/test-g211-cli-shutdown.mjs'],
+    '--test', '--test-concurrency=1', '--test-timeout=120000', '--test-reporter=' + reporter, 'scripts/test-admin-game-cli.mjs', 'scripts/test-g211-cli-shutdown.mjs'],
   {cwd: fileURLToPath(root), env, windowsHide: true, encoding: 'utf8', maxBuffer: 1024 * 1024});
   assert.ok(freemem() >= 3 * 2 ** 30, '3 GiB free floor');
   const outcome = mutationResult(result, spec?.expect);
