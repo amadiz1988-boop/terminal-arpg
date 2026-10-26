@@ -7,15 +7,6 @@ export function combatCursor(value) {
   if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0) value=String(value);
   return typeof value === 'string' && /^(0|[1-9][0-9]{0,19})$/.test(value) && BigInt(value)<=uint64Max ? value : null;
 }
-// HTTP cursor namespace fences old Life IDs and future schema versions.
-export function decodePlayerCombatCursor(value) {
-  return typeof value==='string' && value.startsWith('combat:v1:') ? combatCursor(value.slice(10)) : null;
-}
-export function encodePlayerCombatCursor(value) {
-  const cursor=combatCursor(value);
-  if(cursor===null)throw new TypeError('INVALID_COMBAT_CURSOR');
-  return `combat:v1:${cursor}`;
-}
 const positive = value => Number.isSafeInteger(value) && value > 0;
 const nonnegative = value => Number.isSafeInteger(value) && value >= 0;
 const sources = {COMBAT_HIT:'rathena.status.damage',MONSTER_KILL:'rathena.mob.dead',LOOT_ACQUIRED:'rathena.inventory.pickup',MONSTER_ZENY:'rathena.mob.drop'};

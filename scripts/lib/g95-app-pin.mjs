@@ -135,9 +135,9 @@ import assert from 'node:assert/strict';
 // Previous identities: d7b64ccb6fb77103c7f2afa49416e483d9abc08057d04fc428d5fc4aecb8a88a (F098), 0a475ad3dd6f41ee92cebc898cb3733b5e49f0a668634e0d3c70739503540f5b (main).
 // G8L-211 F091/F097: the legacy first-job click no longer posts /api/job-target or refreshes, and a real onboarding render no longer sends advance/graduate; exact LF identity.
 // Previous identity: 6014f14c4d14ceb174dbfc7f62a318b1eb071cb69ab8a220a5296737589e6082.
-// G8L-211 F018 cleanup merged onto F091/F097: the presence comment no longer says the state stream renews a lease (there is no lease); comment only.
-// Previous identities: cc666e9ee7a8e9ff7f79d1432990694127a9010700b717b14607915919d4cdc5 (F091/F097 main), 810c946688423e88306c756dcf44c80c17700f9f05eea7b9774fc488d40f4248 (F018 before merge).
-export const G95_APP_SHA256 = 'abce0b6b63c6f7c01ee14912a4bab9b084ce86fc1efc8cb32005d5a5b21ed0f3';
+// G8L-211 F028 W-B merged onto F018 cleanup: the text log follows the bottom only when it was already there (roBrowser 5px), sharing the combat log's function; exact LF identity.
+// Previous identities: abce0b6b63c6f7c01ee14912a4bab9b084ce86fc1efc8cb32005d5a5b21ed0f3 (F018 cleanup main), 9453142d60b952faba70e6141a011622231d18384808b2d7c4c5caa6c997eb76 (F028 W-B before merge), cc666e9ee7a8e9ff7f79d1432990694127a9010700b717b14607915919d4cdc5 (F091/F097 main).
+export const G95_APP_SHA256 = '38e6c3bdfa92c10847ddb48e835c969feb935cd3f60b4a1a1f1196e632ed4279';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }
