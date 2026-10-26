@@ -6,6 +6,7 @@ import os from 'node:os';
 import {spawn} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {createInterface} from 'node:readline';
+import {createConnection} from 'node:net';
 import {captureBrowserTree,reapBrowserTree} from './krm-browser-process-tree.mjs';
 import {fixedDbRead,PRODUCTION_ROOT} from './dev-console/providers.mjs';
 import {bytesHash,same} from './krm-release-data.mjs';
@@ -57,6 +58,16 @@ function within(promise,ms){
   let timer;return Promise.race([promise,new Promise(resolve=>{timer=setTimeout(()=>resolve(false),ms);})])
     .finally(()=>clearTimeout(timer));
 }
+function listenerClosed(port,deadline){
+  if(!port)return Promise.resolve(true);
+  return new Promise(resolve=>{
+    let socket,timer;const finish=closed=>{clearTimeout(timer);socket?.destroy();resolve(closed);};
+    timer=setTimeout(()=>finish(false),Math.max(0,deadline-Date.now()));
+    try{socket=createConnection({host:'127.0.0.1',port});socket.once('connect',()=>finish(false));
+      socket.once('error',error=>finish(error.code==='ECONNREFUSED'));}
+    catch{finish(false);}
+  });
+}
 function chromeDebugPort(child,profile){
   return new Promise((resolve,reject)=>{
     let watcher,lines,settled=false,lastError;
@@ -87,7 +98,7 @@ export async function launchChrome(executable,onEvent){
   need(fs.existsSync(executable),'CHROME_REQUIRED');const profile=fs.mkdtempSync(path.join(os.tmpdir(),'krm-player-browser-'));
   const child=spawn(executable,['--headless=new','--remote-debugging-port=0','--remote-debugging-address=127.0.0.1',
     '--user-data-dir='+profile,'--no-first-run','--no-default-browser-check','about:blank'],{windowsHide:true,stdio:['ignore','ignore','pipe'],detached:process.platform!=='win32'});
-  let cdp,port=null,spawnError,exitObserved=false,exitAt,cleanupPromise,captured=[],treeError;
+  let cdp,port=null,spawnError,exitObserved=false,exitAt,cleanupPromise,settlementPromise,captured=[],treeError;
   const exited=new Promise(resolve=>{child.once('exit',()=>{exitObserved=true;exitAt=Date.now();resolve(true);});
     child.once('error',e=>{spawnError=e;if(!child.pid)resolve(true);});});
   const hasExited=()=>exitObserved||child.exitCode!==null||child.signalCode!==null||Boolean(spawnError&&!child.pid);
@@ -138,6 +149,31 @@ export async function launchChrome(executable,onEvent){
     }
     return {browser,listener,profile_removed:profileRemoved,...(!profileRemoved?{retained_profile:profile,cleanup_error:cleanupError}:{})};
   }
+  // Reporting the deadline miss does not abandon the owned resources. Callers await this second,
+  // independently bounded barrier; it never rewrites the first-stage result or starts another kill.
+  const settleCleanup=()=>settlementPromise??=settleBrowser();
+  async function settleBrowser(){
+    const initial=await cleanup();
+    if(initial.browser&&initial.listener&&initial.profile_removed)return initial;
+    const until=Date.now()+TERMINATION_TAIL_MS,remaining=()=>Math.max(0,until-Date.now());
+    let browser=false,listener=false;
+    const retained=error=>({browser,listener,profile_removed:false,retained_profile:profile,cleanup_error:error});
+    // Never remove a live root's profile, even when termination was already requested successfully.
+    if(!hasExited()&&!await within(exited,remaining()))return retained('BROWSER_CLEANUP_TIMEOUT:exit');
+    if(!hasExited())return retained('BROWSER_CLEANUP_TIMEOUT:exit');
+    if(!await within(treeReady.then(()=>true),remaining()))return retained('BROWSER_CLEANUP_TIMEOUT:inventory');
+    if(treeError)return retained(treeError);
+    try{
+      if(process.platform==='win32'&&child.pid)await reapBrowserTree(profile,captured,child.pid,until);
+      browser=true;
+      listener=await listenerClosed(port,until);
+      if(!listener)return retained('BROWSER_CLEANUP_TIMEOUT:tree');
+      if(!remaining())return retained('BROWSER_CLEANUP_TIMEOUT:profile');
+      const removed=await within(fs.promises.rm(profile,{recursive:true,force:true,maxRetries:10,retryDelay:100}).then(()=>true),remaining());
+      if(!removed)return retained('BROWSER_CLEANUP_TIMEOUT:profile');
+      return {browser,listener,profile_removed:true};
+    }catch(e){return retained(e.code??e.message);}
+  }
   let treeReady=Promise.resolve();
   try{
     const portReady=chromeDebugPort(child,profile);
@@ -146,8 +182,8 @@ export async function launchChrome(executable,onEvent){
     port=await portReady;
     if(spawnError)throw spawnError;need(!hasExited(),'CHROME_EXITED');
     const target=await fetch('http://127.0.0.1:'+port+'/json/new?about:blank',{method:'PUT',signal:AbortSignal.timeout(5000)}).then(r=>r.json());
-    cdp=await connectCdp(target.webSocketDebuggerUrl,onEvent);return {cdp,cleanup};
-  }catch(e){e.cleanup=await cleanup();throw e;}
+    cdp=await connectCdp(target.webSocketDebuggerUrl,onEvent);return {cdp,cleanup,settleCleanup};
+  }catch(e){e.cleanup=await cleanup();e.cleanup_tail=await settleCleanup();throw e;}
 }
 export async function observeStep(cdp,s,identity){
   if(s.observe==='manifest')return identity?.manifest_sha256??null;
@@ -210,7 +246,7 @@ export async function runPlayerBrowser(a){
   const before=eligibility(),account=assertPlayer(before);put(output,'test-player-authority.json',{source:'Login and Native eligibility read-only bounded query',before});
   const user=process.env.RO_TEST_PLAYER_USERNAME,password=process.env.RO_TEST_PLAYER_PASSWORD;
   need(typeof user==='string'&&user.length>0&&typeof password==='string'&&password.length>0,'TEST_PLAYER_CREDENTIALS');
-  const scenarioRef={path:a.scenario,sha256:a['scenario-sha256']},cleanup={browser:false,listener:false},cleanupRows=[];let productionTouched=false;
+  const scenarioRef={path:a.scenario,sha256:a['scenario-sha256']},cleanup={browser:false,listener:false},cleanupRows=[],settlements=[];let productionTouched=false;
   for(const [name,viewport] of Object.entries(PLAYER_VIEWPORTS)){
     let instance;const api=[],requests=new Map(),view={...viewport,checks:[],console_errors:0,ignored_console_errors:[],screenshot:viewport.width+'-'+name+'.png',
       horizontal_overflow:null,scroll_width:null,client_width:null,performance:null};views[name]=view;
@@ -252,12 +288,14 @@ export async function runPlayerBrowser(a){
       view.scroll_width=bounds.scroll;view.client_width=bounds.client;view.horizontal_overflow=bounds.scroll>bounds.client;
       const shot=await cdp.call('Page.captureScreenshot',{format:'png'});fs.writeFileSync(path.join(output,view.screenshot),Buffer.from(shot.data,'base64'));
       put(output,name+'-performance.json',{api_ms:api,...view.performance});assertPlayer(eligibility());need(same(identity,liveIdentity()),'LIVE_TRANSACTION_CHANGED');
-    }catch(e){errors.push({viewport:name,error:e.message});record('runner-complete',{error:e.message},false);if(e.cleanup)cleanupRows.push(e.cleanup);}
-    finally{if(instance)cleanupRows.push(await instance.cleanup());}
+    }catch(e){errors.push({viewport:name,error:e.message});record('runner-complete',{error:e.message},false);if(e.cleanup)cleanupRows.push(e.cleanup);
+      if(e.cleanup_tail)settlements.push(e.cleanup_tail);}
+    finally{if(instance){cleanupRows.push(await instance.cleanup());settlements.push(await instance.settleCleanup());}}
     if(errors.length)break;
   }
   for(const k of ['browser','listener','profile_removed'])cleanup[k]=cleanupRows.length>0&&cleanupRows.every(r=>r[k]===true);
-  cleanup.retained_profiles=cleanupRows.filter(r=>r.retained_profile).map(r=>r.retained_profile);
+  cleanup.settlements=settlements;
+  cleanup.retained_profiles=settlements.filter(r=>r.retained_profile).map(r=>r.retained_profile);
   const cleanupErrors=cleanupRows.filter(r=>r.cleanup_error).map(r=>r.cleanup_error);
   if(cleanupErrors.length)cleanup.cleanup_errors=cleanupErrors;
   for(const file of fs.readdirSync(output).filter(f=>f.endsWith('.png')))shots.push({path:path.join(output,file),sha256:bytesHash(fs.readFileSync(path.join(output,file)))});

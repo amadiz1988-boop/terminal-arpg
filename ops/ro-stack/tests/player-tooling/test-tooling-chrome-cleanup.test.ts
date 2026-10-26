@@ -8,5 +8,5 @@ it('verifies Chrome exit, endpoint publication and bounded profile cleanup throu
   { encoding: 'utf8', windowsHide: true, timeout: 12000 });
   expect(result.error, result.stderr).toBeUndefined();
   expect(result.status, result.stdout + result.stderr).toBe(0);
-  expect(result.stdout).toContain('pass 5');
+  expect(result.stdout).toContain('pass 13');
 }, 15000);

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import cp from 'node:child_process';
+import net from 'node:net';
 import {EventEmitter} from 'node:events';
 import {syncBuiltinESMExports} from 'node:module';
 import {launchChrome} from '../../krm-test-player-browser.mjs';
@@ -53,6 +54,10 @@ function fixture(t,{killThrows=false,descendantStuck=false,busy=false,taskkill={
     else setTimeout(reply,psMs);
     return new EventEmitter();
   });
+  t.mock.method(net,'createConnection',()=>{
+    const socket=Object.assign(new EventEmitter(),{destroy(){}});
+    queueMicrotask(()=>socket.emit('error',Object.assign(Error('closed'),{code:'ECONNREFUSED'})));return socket;
+  });
   syncBuiltinESMExports();
   class Socket{
     constructor(){queueMicrotask(()=>this.onopen?.());}
@@ -64,7 +69,7 @@ function fixture(t,{killThrows=false,descendantStuck=false,busy=false,taskkill={
     if(!alive)throw Error('LISTENER_CLOSED');return {ok:true};});
   if(busy)t.mock.method(fs.promises,'rm',async()=>{throw Object.assign(Error('PROFILE_BUSY'),{code:'EBUSY'});});
   t.after(()=>{t.mock.restoreAll();syncBuiltinESMExports();if(profile)fs.rmSync(profile,{recursive:true,force:true});});
-  return {events,killLists,exit,set psMs(ms){psMs=ms;},get profile(){return profile;},get alive(){return alive;},
+  return {events,killLists,exit,releaseDescendants(){descendantStuck=false;},set psMs(ms){psMs=ms;},get profile(){return profile;},get alive(){return alive;},
     get descendantAlive(){return descendantAlive;},get inventoryCalls(){return inventoryCalls;}};
 }
 
@@ -86,6 +91,20 @@ test('a surviving descendant prevents profile removal and reports its failure',a
   assert.equal(result.cleanup_error,'BROWSER_CLEANUP_FAILED:descendants');
   assert.equal(f.descendantAlive,true);assert.equal(fs.existsSync(f.profile),true);
 });
+
+for(const released of [false,true]){
+  test('settlement rechecks owned descendants, released='+released,{timeout:10000},async t=>{
+    const f=fixture(t,{descendantStuck:true}),browser=await launchChrome(process.execPath),closing=browser.cleanup();
+    await advance(t,5000);const initial=await closing;
+    assert.equal(initial.cleanup_error,'BROWSER_CLEANUP_FAILED:descendants');assert.equal(fs.existsSync(f.profile),true);
+    if(released)f.releaseDescendants();
+    const final=await browser.settleCleanup();
+    assert.equal(final.browser,released);assert.equal(final.profile_removed,released);
+    assert.equal(f.descendantAlive,!released);assert.equal(fs.existsSync(f.profile),!released);
+    assert.equal(initial.profile_removed,false);
+    if(!released)assert.equal(final.cleanup_error,'BROWSER_CLEANUP_FAILED:descendants');
+  });
+}
 
 test('throwing root kill remains bounded, reaps descendants and never issues an unawaited late kill',async t=>{
   const f=fixture(t,{killThrows:true}),browser=await launchChrome(process.execPath),closing=browser.cleanup();

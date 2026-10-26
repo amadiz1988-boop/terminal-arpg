@@ -2,13 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import childProcess from 'node:child_process';
+import net from 'node:net';
 import {EventEmitter} from 'node:events';
 import {PassThrough} from 'node:stream';
 import {syncBuiltinESMExports} from 'node:module';
 import {launchChrome} from '../../krm-test-player-browser.mjs';
 
 const turn=()=>new Promise(resolve=>setImmediate(resolve));
-function fixture(t,{graceful=false,busyPortFile=false}={}){
+function fixture(t,{graceful=false,busyPortFile=false,portState='closed',inventoryFails=false}={}){
   t.mock.timers.enable({apis:['setTimeout','Date']});
   t.mock.property(process,'platform','win32');
   const child=Object.assign(new EventEmitter(),{pid:2147483002,exitCode:null,signalCode:null,stderr:new PassThrough(),kill:t.mock.fn()});
@@ -35,9 +36,19 @@ function fixture(t,{graceful=false,busyPortFile=false}={}){
   // Native process boundary: the CIM inventory sees only the root while it is alive (no descendants here).
   t.mock.method(childProcess,'execFile',(executable,args,options,callback)=>{
     assert.equal(executable,'powershell.exe');
+    if(inventoryFails){queueMicrotask(()=>callback(Error('CIM unavailable'),'',''));return new EventEmitter();}
     queueMicrotask(()=>callback(null,JSON.stringify(alive?[{ProcessId:child.pid,ParentProcessId:99,
       CommandLine:'chrome.exe "--user-data-dir='+profile+'"',Created:'2026-10-24T00:00:00.0000000Z'}]:[]),''));
     return new EventEmitter();
+  });
+  t.mock.method(net,'createConnection',()=>{
+    const socket=Object.assign(new EventEmitter(),{destroy(){}});
+    queueMicrotask(()=>{
+      if(portState==='hung')return;
+      if(alive||portState==='open')socket.emit('connect');
+      else socket.emit('error',Object.assign(Error('socket failure'),{code:portState==='error'?'EACCES':'ECONNREFUSED'}));
+    });
+    return socket;
   });
   syncBuiltinESMExports();
   class Socket{
@@ -98,6 +109,46 @@ test('settlement retains a live root profile and clears all owned residue after 
   assert.equal(fs.existsSync(f.profile),false);assert.deepEqual(f.removedWhileAlive,[]);
   assert.equal(initial.profile_removed,false);assert.equal(initial.cleanup_error,'BROWSER_CLEANUP_TIMEOUT:exit');
   assert.equal(browser.settleCleanup(),settled);assert.equal(f.kills,1);
+});
+
+test('settlement has one bound when the root never exits',{timeout:10000},async t=>{
+  const f=fixture(t),browser=await launchChrome(process.execPath),closing=browser.cleanup();
+  t.mock.timers.tick(5000);await turn();t.mock.timers.tick(10000);await turn();await closing;
+  const settled=browser.settleCleanup();await turn();t.mock.timers.tick(10000);await turn();
+  assert.deepEqual(await settled,{browser:false,listener:false,profile_removed:false,retained_profile:f.profile,cleanup_error:'BROWSER_CLEANUP_TIMEOUT:exit'});
+  assert.equal(fs.existsSync(f.profile),true);assert.deepEqual(f.removedWhileAlive,[]);
+});
+
+for(const portState of ['open','error','hung']){
+  test('settlement cannot mistake '+portState+' listener for a closed port',{timeout:10000},async t=>{
+    const f=fixture(t,{portState}),browser=await launchChrome(process.execPath),closing=browser.cleanup();
+    t.mock.timers.tick(5000);await turn();t.mock.timers.tick(10000);await turn();await closing;f.exit();
+    const settled=browser.settleCleanup();await turn();
+    if(portState==='hung'){t.mock.timers.tick(10000);await turn();}
+    assert.deepEqual(await settled,{browser:true,listener:false,profile_removed:false,retained_profile:f.profile,cleanup_error:'BROWSER_CLEANUP_TIMEOUT:tree'});
+    assert.equal(fs.existsSync(f.profile),true);
+  });
+}
+
+for(const removal of ['error','hung']){
+  test('settlement reports '+removal+' profile removal and stays bounded',{timeout:10000},async t=>{
+    const f=fixture(t),browser=await launchChrome(process.execPath),closing=browser.cleanup();
+    t.mock.timers.tick(5000);await turn();t.mock.timers.tick(10000);await turn();await closing;f.exit();
+    t.mock.method(fs.promises,'rm',()=>removal==='hung'?new Promise(()=>{}):Promise.reject(Object.assign(Error('busy'),{code:'EBUSY'})));
+    const settled=browser.settleCleanup();await turn();
+    if(removal==='hung'){t.mock.timers.tick(10000);await turn();}
+    assert.deepEqual(await settled,{browser:true,listener:true,profile_removed:false,retained_profile:f.profile,
+      cleanup_error:removal==='hung'?'BROWSER_CLEANUP_TIMEOUT:profile':'EBUSY'});
+    assert.equal(fs.existsSync(f.profile),true);
+  });
+}
+
+test('settlement fails closed when launch ownership capture failed',{timeout:10000},async t=>{
+  const f=fixture(t,{inventoryFails:true}),browser=await launchChrome(process.execPath),closing=browser.cleanup();
+  t.mock.timers.tick(5000);await turn();t.mock.timers.tick(10000);await turn();await closing;f.exit();
+  assert.deepEqual(await browser.settleCleanup(),{browser:false,listener:false,profile_removed:false,retained_profile:f.profile,
+    cleanup_error:'BROWSER_CLEANUP_INVENTORY_FAILED'});
+  assert.equal(fs.existsSync(f.profile),true);
 });
 
 test('bounds profile removal with the same outer deadline',async t=>{
