@@ -1,3 +1,12 @@
+## 2026-10-26 20:54:30 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #398 @ 958ae8d77feaf671071fe478950466a060dd84f2
+
+Web 測試逾時改看進度判停滯；Kimi 審查 r1 MAJOR 已修，中控核 r2 diff
+
+CI GREEN, batch baseline bfc066ef2f66af2b41a1e26006006ccabf0b3b57, heads 958ae8d77feaf671071fe478950466a060dd84f2, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-7a53accead6944b6abb54f7c72b2b51b, 1582s
+
+Tests approval: 中控 10/26 D31：8 支既有測試只改等待方式（外層時鐘→progressChild、內層時鐘調寬），斷言無刪改；admin 全域 5000→120000 依審查 MAJOR-1；Kimi 逐檔核對
+SkipCi: False
+
 ## 2026-10-26 20:53:31 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #148 @ 3a59fda28b24e97714a8e6cefd74941ac219f777
 
 契約分析器 pa_detail／pa_store_detail 前綴輸入端單一正規化；exact PASS；中控親審
