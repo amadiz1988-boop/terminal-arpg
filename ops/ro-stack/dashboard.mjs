@@ -2184,11 +2184,7 @@ function characterIsServerAgentControlled(account) {
   return Boolean(f && f.owner === SERVER_AGENT_OWNER && f.own === SERVER_AGENT_OWNER);
 }
 
-// Native SERVER_AGENT combat terminal source. A SERVER_AGENT-owned character
-// has no OpenKore worker text log, so the last-good text-log projection is
-// always empty for it. Combat facts are no longer read here; they arrive on
-// the Native push. This helper only answers whether the character is owned
-// by SERVER_AGENT.
+// True when the error says the persistent_life_event table is missing.
 function persistentLifeEventSchemaUnavailable(error) {
   return /persistent_life_event.*(?:doesn't exist|does not exist)|Unknown table/i.test(
     String(error?.message ?? error),
