@@ -119,7 +119,7 @@ export function commonActionDefinitions(inventory, { mutation, stateBindings, st
       pushDefinition('gameplay', 'log 推送事件更新', { characterId: 1, lines: ['fixture-event'], reset: false },
         ['renderEventDelta', 'shouldRenderPlayerLog', 'damageEvent'],
         { eventLines: [], damageAccumulation: new Set(), lastEventAt: 0, requestAnimationFrame() {},
-          noops: ['playInterfaceEventSound', 'presentCombatEvent'], fixedReturns: { eventNode: { fixtureNode: true } },
+          noops: ['playInterfaceEventSound', 'presentCombatEvent', 'followLogBottom'], fixedReturns: { eventNode: { fixtureNode: true }, shouldFollowLog: true },
           selectors: { '#log': { memoryChildren: true, childElementCount: 0, scrollHeight: 0 }, '#logLatency': { textContent: '' },
             '#damageFloatLayer': {} } },
         [{ expression: 'eventLines[0]', equals: 'fixture-event' }, { expression: "$('#log').childElementCount", equals: 1 },
