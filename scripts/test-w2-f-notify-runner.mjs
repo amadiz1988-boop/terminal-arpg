@@ -73,6 +73,7 @@ test('scheduled notify retains every frozen file and names every added file exac
     'scripts/test-f018-presence-mutations.mjs',
     'scripts/test-g211-hub-loss-no-vouch.mjs',
     'scripts/test-g211-hub-loss-no-vouch-mutations.mjs',
+    'scripts/test-auto-farm-browser-state-reconciliation.mjs',
     'scripts/test-south-gate-spawn-source.mjs',
     'scripts/test-world-tree-merchant-chain.mjs',
     'scripts/test-world-tree-teleport-intent.mjs',
@@ -197,6 +198,8 @@ test('scheduled notify retains every frozen file and names every added file exac
     'scripts/test-g211-w2b-mutations.mjs',
     'scripts/test-world-tree-hub-destination.mjs',
     'scripts/test-world-tree-entry-points.mjs',
+    'scripts/test-w-result-a-mutations.mjs',
+    'scripts/test-w-result-a-closed-through-mutations.mjs',
   ]);
   const serial = stages.filter(args => args.includes('--test-concurrency=1'));
   const parallel = stages.filter(args => args.includes('--test-concurrency=2'));

@@ -128,9 +128,9 @@ assert.match(
 assert.match(webCanarySource, /farmRunning === null/);
 assert.match(webCanarySource, /farmRunning === true/);
 // G8L-273: the title-bar status is exactly 掛機中 / 補給中 / 待機中 and every writer goes through afkStatusLabel.
-// G8L-211: renderAfkStatus gates all six entry points through the Native behavior client.
+// G8L-211: renderAfkStatus gates every entry point through the Native behavior client. PR #384 removed the retired Eden command entry, so one caller is gone.
 assert.equal((appSource.match(/setAfkStatus\(afkStatusLabel\(/g) ?? []).length, 1);
-assert.equal((appSource.match(/renderAfkStatus\(/g) ?? []).length, 7); // declaration + six callers
+assert.equal((appSource.match(/renderAfkStatus\(/g) ?? []).length, 6); // declaration + five callers
 assert.match(appSource, /StateDelta\.renderNativeBehavior\(stateDeltaClient\?\.behavior\(state\?\.character\?\.charId\), behavior => setAfkStatus\(afkStatusLabel\(behavior, activeTask\)\)/);
 assert.equal((appSource.match(/\$\('#status'\)/g) ?? []).length, 1);
 assert.doesNotMatch(appSource, /\$\('#status'\)\.textContent = [^;]*(已停止|任務進行中)/);

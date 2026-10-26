@@ -259,7 +259,8 @@
     "scripts/test-f018-presence.mjs",
     "scripts/test-f018-presence-mutations.mjs",
     "scripts/test-g211-hub-loss-no-vouch.mjs",
-    "scripts/test-g211-hub-loss-no-vouch-mutations.mjs"
+    "scripts/test-g211-hub-loss-no-vouch-mutations.mjs",
+    "scripts/test-auto-farm-browser-state-reconciliation.mjs"
   ],
   [
     "node",
@@ -873,6 +874,16 @@
     "node",
     "--max-old-space-size=2048",
     "scripts/test-world-tree-entry-points.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-w-result-a-mutations.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-w-result-a-closed-through-mutations.mjs"
   ],
   [
     "node",
