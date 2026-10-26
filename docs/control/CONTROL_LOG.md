@@ -1,3 +1,9 @@
+## 2026-10-26 10:25:27 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #387 MERGED -> 5897d89b9c2ece67930fa72fe01b08b480ab5bc7
+
+head 4b55e47d66f6ad3364f3a62679a67570c6c21d84, --match-head-commit
+
+CI GREEN, batch baseline cdbc170f7870eb91da2db6fa3e91bf83da823ea2, heads 4b55e47d66f6ad3364f3a62679a67570c6c21d84, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-f6c14c3715994480be9bc68877f792b2, 1645s
+
 ## 2026-10-26 10:24:10 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #387 @ 4b55e47d66f6ad3364f3a62679a67570c6c21d84
 
 211 F008 後續：hub 斷線後不再用舊寫入保活，戰鬥頁鎖畫面 39s→29s
