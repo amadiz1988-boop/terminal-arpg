@@ -36,12 +36,15 @@ jobs:
         run: npm ci --no-audit --no-fund
 
       - name: tooling（player-tooling vitest）
+        if: ${{ !cancelled() }}
         run: node node_modules/vitest/vitest.mjs run --config ops/ro-stack/tests/player-tooling/vitest.config.mjs
 
       - name: gacha
+        if: ${{ !cancelled() }}
         run: node --test scripts/test-gacha-transaction.mjs scripts/test-gacha-exchange-ui.mjs scripts/test-gacha-adapter.mjs scripts/test-gacha-preview.mjs
 
       - name: krm
+        if: ${{ !cancelled() }}
         run: node --test --test-skip-pattern="isolated PowerShell checks" --test-skip-pattern="executable token port preserves" --test-skip-pattern="real isolated Chrome" --test-skip-pattern="PowerShell stderr isolation" ops/ro-stack/tests/test-krm*.mjs
 
       - name: Native 原始碼快照（origin/main detached worktree，每個 run 專屬）
@@ -52,9 +55,11 @@ jobs:
           echo "GHOST_ISLAND_NATIVE_ROOT=$RUNNER_TEMP/native-main-$GITHUB_RUN_ID" >> "$GITHUB_ENV"
 
       - name: notify（test:g211-notify）
+        if: ${{ !cancelled() }}
         run: npm run test:g211-notify
 
       - name: Handler Native-wait guard（allowlist 只能比 base 縮小）
+        if: ${{ !cancelled() }}
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
@@ -63,18 +68,23 @@ jobs:
           node --max-old-space-size=2048 --test --test-concurrency=1 scripts/test-handler-native-wait-runtime.mjs scripts/test-handler-native-wait-release.mjs
 
       - name: debugreg
+        if: ${{ !cancelled() }}
         run: node scripts/check-debug-tool-evidence.mjs --registry-only --repository-paths-only
 
       - name: budget（structure budget）
+        if: ${{ !cancelled() }}
         run: node scripts/check-structure-budget.mjs
 
       - name: exp
+        if: ${{ !cancelled() }}
         run: node scripts/test-live-exp-next-projection.mjs
 
       - name: scenario
+        if: ${{ !cancelled() }}
         run: node scripts/player-scenario-runner.mjs --matrix --source prontera --dry-run --runtime-root ./.ci-no-runtime
 
       - name: ungated
+        if: ${{ !cancelled() }}
         run: |
           node scripts/test-auction-result-messages.mjs
           node --test scripts/test-g273-status-authority.mjs
@@ -83,9 +93,11 @@ jobs:
           node scripts/test-g108-direct-autofarm.mjs
 
       - name: lint
+        if: ${{ !cancelled() }}
         run: npm run lint
 
       - name: npmtest（npm test）
+        if: ${{ !cancelled() }}
         run: npm test -- --maxWorkers=2
 
       - name: 移除 Native 快照
