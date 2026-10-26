@@ -563,13 +563,19 @@ export function contractOf({ codes }, nativeSha) {
 export const serialize = contract => JSON.stringify(contract, null, 1) + '\n';
 export const sha256 = text => createHash('sha256').update(text).digest('hex');
 
+// Site-list counterpart of Native PR155 normalize_contract_owners: strip only the file,
+// retaining namespaces, overload suffixes, labels and duplicate sites in a sorted multiset.
+function normalizeContractOwners(sites) {
+  return sites.map(site => site.startsWith('src/') && site.includes('::') ? site.slice(site.indexOf('::') + 2) : site).sort();
+}
+
 // Compares what Native has now with the committed contract: only the codes and their sites (the sha is provenance, not a pin).
 export function diffContract(committed, fresh) {
   const failures = [];
   const a = committed?.codes ?? {}, b = fresh.codes;
   for (const code of Object.keys(b)) if (!a[code]) failures.push(`STANDBY_CODE_NEW:${code} (${b[code].sites.join(', ')}) is not in ${CONTRACT_NAME}; re-run extract-standby-reasons.mjs --write and add its Chinese text`);
   for (const code of Object.keys(a)) if (!b[code]) failures.push(`STANDBY_CODE_GONE:${code} is no longer pushed by Native; re-run extract-standby-reasons.mjs --write`);
-  for (const code of Object.keys(b)) if (a[code] && JSON.stringify(a[code].sites) !== JSON.stringify(b[code].sites)) failures.push(`STANDBY_SITE_DIFF:${code} sites changed (${b[code].sites.join(', ')})`);
+  for (const code of Object.keys(b)) if (a[code] && JSON.stringify(normalizeContractOwners(a[code].sites)) !== JSON.stringify(normalizeContractOwners(b[code].sites))) failures.push(`STANDBY_SITE_DIFF:${code} sites changed (${b[code].sites.join(', ')})`);
   return failures;
 }
 

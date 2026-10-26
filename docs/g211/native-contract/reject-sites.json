@@ -400,11 +400,6 @@
    "why": "contract §3.7 E1: m1 switch block; sub-steps are individually confirmed (m1_supply_authority_facts)"
   },
   {
-   "key": "src/map/persistent_agent.cpp::release::persistent_agent_state_cancel_service_command::OWNERSHIP_RELEASE",
-   "rule": "R1:MOVE",
-   "why": "v0.4.1 §1.1: only when service_interrupt_unknown_reason is nullptr (approach walk, service_enter, a synchronous service between ticks); storage waiting for its save / claim held and auction save / confirmed op close UNKNOWN_CLOSED instead (persistent_agent_state_close_command_unknown)"
-  },
-  {
    "key": "src/map/persistent_agent.cpp::process_start_navigation::persistent_agent_state_cancel_service_command::NAVIGATION_START_CONFIRM_FAILED",
    "rule": "R1:MOVE",
    "why": "N3a-Q Q2: navigation start/confirm failed; at most the start of a walk"
@@ -605,16 +600,6 @@
    "why": "payload validation before this command's admission (row still QUEUED)"
   },
   {
-   "key": "src/map/persistent_agent.cpp::process_claim::reject_command::why",
-   "rule": "R0",
-   "why": "#73 reject_takeover: complete_claim failed (INVALID_TRANSITION) or request_load refused (OWNERSHIP_CONFLICT); ownership only, no gameplay effect, the initial hunt is dropped with it"
-  },
-  {
-   "key": "src/map/persistent_agent.cpp::process_release::reject_command::PersistentOwnershipResult::INVALID_TRANSITION",
-   "rule": "R0",
-   "why": "release completion failed; ownership only, no gameplay effect"
-  },
-  {
    "key": "src/map/persistent_agent.cpp::process_stop_farm::reject_command::PersistentOwnershipResult::STORAGE_ERROR",
    "rule": "R0",
    "why": "G8L-211 N-STOPFIRST-a idle Stop: the queued-start supersede transaction rolled back; this Stop and the Start are still QUEUED, nothing ran"
@@ -628,6 +613,21 @@
    "key": "src/map/persistent_agent.cpp::process_stop_farm::reject_command::PersistentOwnershipResult::INVALID_TRANSITION",
    "rule": "R0",
    "why": "admission precheck of this command (row still QUEUED)"
+  },
+  {
+   "key": "src/map/persistent_agent_lifecycle.cpp::release::persistent_agent_state_cancel_service_command::OWNERSHIP_RELEASE",
+   "rule": "R1:MOVE",
+   "why": "v0.4.1 §1.1: only when service_interrupt_unknown_reason is nullptr (approach walk, service_enter, a synchronous service between ticks); storage waiting for its save / claim held and auction save / confirmed op close UNKNOWN_CLOSED instead (persistent_agent_state_close_command_unknown)"
+  },
+  {
+   "key": "src/map/persistent_agent_lifecycle.cpp::process_claim::reject_command::why",
+   "rule": "R0",
+   "why": "#73 reject_takeover: complete_claim failed (INVALID_TRANSITION) or request_load refused (OWNERSHIP_CONFLICT); ownership only, no gameplay effect, the initial hunt is dropped with it"
+  },
+  {
+   "key": "src/map/persistent_agent_lifecycle.cpp::process_release::reject_command::PersistentOwnershipResult::INVALID_TRANSITION",
+   "rule": "R0",
+   "why": "release completion failed; ownership only, no gameplay effect"
   },
   {
    "key": "src/map/persistent_agent_state.cpp::persistent_agent_state_begin_quarantine_idle_recovery::sql::AUTO_FARM_START_CONFIRM_FAILED",
