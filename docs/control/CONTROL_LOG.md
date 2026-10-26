@@ -1,3 +1,12 @@
+## 2026-10-26 19:54:11 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #396 @ a7e8bb57a52689e997b9cfcbca2cb450fe382f05
+
+211 Web STALE 收斂：3 支過期測試搬錨點放回合併門；closed-through 冷啟動不穩根治；兩支 storm 測試補清理，p0a 維持 STALE（m18）
+
+CI GREEN, batch baseline 5ea08b2ffef96dda3f8366522686f701430f8c87, heads a7e8bb57a52689e997b9cfcbca2cb450fe382f05, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-e210cda83f934a9b9789448744fc6397, 2055s
+
+Tests approval: 中控 10/26 授權：dispositions 移除 3 支、notify-suite／runner M05 兩處登記；K2／C8／m13 只動變異錨點與替換字串、auto-farm 7→6 對應 PR384 刪一呼叫；realign.mjs 給 vm 嚴格遞增 Date.now（斷言不動）；test-g211-full-storm／itemfacts-storm 只加 after() 清理，itemfacts :131 多一條 instanceof Set 加嚴斷言中控追認；Sonnet r1 逐一變異轉紅、r2 冷啟動 14 輪全 KILLED
+SkipCi: False
+
 ## 2026-10-26 18:40:45 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #393 MERGED -> 5ea08b2ffef96dda3f8366522686f701430f8c87
 
 head 0b3f6d3cdee1773f1f809300da0e76e9e7edc1aa, --match-head-commit
