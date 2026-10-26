@@ -202,6 +202,7 @@
     "scripts/test-supply-switch-migration-script.mjs",
     "scripts/test-town-reset-supply-guard.mjs",
     "scripts/test-g211-g6-hub-return-settled.mjs",
+    "scripts/test-g211-g6-terminal-guard.mjs",
     "scripts/test-state-load-cancellation.mjs",
     "scripts/test-state-load-db-cancellation.mjs",
     "scripts/test-state-load-mutation-verdict.mjs",
