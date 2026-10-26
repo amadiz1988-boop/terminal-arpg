@@ -54,6 +54,13 @@ jobs:
       - name: notify（test:g211-notify）
         run: npm run test:g211-notify
 
+      - name: Handler Native-wait guard（allowlist 只能比 base 縮小）
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          node --max-old-space-size=2048 scripts/check-no-handler-native-wait.mjs --base "$BASE_SHA"
+
       - name: debugreg
         run: node scripts/check-debug-tool-evidence.mjs --registry-only --repository-paths-only
 
