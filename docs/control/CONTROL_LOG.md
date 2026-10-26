@@ -1,3 +1,9 @@
+## 2026-10-26 22:12:56 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #397 MERGED -> 24e40e11613ac735374be2cd10b16b9eabbbb943
+
+head ef1c4583f8745f15f2b4a2979a93d5ab0e5d81b3, --match-head-commit
+
+CI GREEN, batch baseline cd4a0eec55d7133171acf7128b6b3a622f65f480, heads ef1c4583f8745f15f2b4a2979a93d5ab0e5d81b3, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-87e378fa14a04adc9081eef8ff81b82a, 2097s
+
 ## 2026-10-26 22:11:39 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #397 @ ef1c4583f8745f15f2b4a2979a93d5ab0e5d81b3
 
 krm 瀏覽器收尾以實際退出判定，根治負載假紅；Kimi 審查 PASS
