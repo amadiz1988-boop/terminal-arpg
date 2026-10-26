@@ -1,3 +1,12 @@
+## 2026-10-26 12:13:51 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #388 @ 1aa318572472d5def4045fab7dc3cf181e2d3443
+
+211 F018 收尾：拿掉 presence 心跳死工作與恆為 0 的 marker 指標／過時命名，presence 仍是 live SSE viewer 投影
+
+CI GREEN, batch baseline 66b6ad786ca26e80cf1f923ca675eefaf4f543cd, heads 1aa318572472d5def4045fab7dc3cf181e2d3443, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-dec04276153241199f677de727489dcd, 1397s
+
+Tests approval: 中控 10/26：test-server-command-admission.mjs 只在授權段 596-631 把 lease stub 斷言換成真 broker／真 registry 行為斷言（複審 R2 PASS，兩個變異被殺）；test-f018-presence.mjs 只刪已移除常數的 1 行 binding
+SkipCi: False
+
 ## 2026-10-26 11:25:38 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #389 MERGED -> 66b6ad786ca26e80cf1f923ca675eefaf4f543cd
 
 head bff98a889b9aab7314bac0f32ec31b9c418dd183, --match-head-commit
