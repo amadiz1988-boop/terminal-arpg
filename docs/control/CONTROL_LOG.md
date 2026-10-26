@@ -1,3 +1,12 @@
+## 2026-10-26 08:36:26 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #134 @ 807005becc712493cfe782f643e2687150cf6143
+
+拆檔工具批次：PR140 匿名 namespace 改名補 using-directive（解 M1b Debug C2065）＋PR134 Q2 多 anchor＋PR136 Q3 append target
+
+CI GREEN, batch baseline a9f0f419049a1edbe99fe1798c034bf41d74a6e7, heads 807005becc712493cfe782f643e2687150cf6143,ef54d0e56c8f41cfe4d4b52978b1c05860098fd3,da555d80498785b30efdc3f53785db524e1fc67d, logs E:\codex-task-data\g211-merge-gate\runs\logs\native-batch-224fef8a230242e0af4025bae6307f04, 4567s
+
+Tests approval: 中控 10/26 批次：PR140 只新增 test-pa-move-unnamed-using.py，既有測試零修改；改前紅、反向變異殺、獨立審查 PASS；PR134：中控 10/26：只新增 test-pa-move-multi-anchor.py／Test-PaMoveMultiAnchor.ps1，既有測試零修改；11 變異全殺；中控親審 pa-move.py diff PASS（選用欄位，未填行為不變）；PR136：中控 10/26：只新增 test-pa-move-append-target.py／Test-PaMoveAppendTarget.ps1（疊 134 的 multi-anchor 新測試），既有測試零修改；獨立審查 2 輪＋中控窄修 H1、行接續各改前紅改後綠
+SkipCi: False
+
 ## 2026-10-26 07:50:57 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #381 MERGED -> ad910e81c55b17414a0e797ab971833a0aace76e
 
 head f64ef89d76dc31b40bd9280f73b67f9d984854dd, --match-head-commit
