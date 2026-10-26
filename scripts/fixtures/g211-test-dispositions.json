@@ -116,7 +116,6 @@
       "scripts/test-dashboard-db-live.mjs",
       "scripts/test-dashboard-realtime.mjs",
       "scripts/test-dashboard-state-latency.mjs",
-      "scripts/test-eden-enrollment-ui.mjs",
       "scripts/test-eden-equipment.mjs",
       "scripts/test-farm-map-availability-route.mjs",
       "scripts/test-first-job-change.mjs",

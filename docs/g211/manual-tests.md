@@ -69,7 +69,6 @@
 | test-dashboard-db-live.mjs | 對 :8788 認證 session（:4,13-27） | `RO_DEMO_ORIGIN=… [RO_DB_MEASURE_FIXTURE=<fixture>] node scripts/test-dashboard-db-live.mjs` | 準備好的 is_test 角色 |
 | test-dashboard-realtime.mjs | 正式 runtime（:8） | `RO_DEMO_ORIGIN=… node scripts/test-dashboard-realtime.mjs` | 量測正式推送 |
 | test-dashboard-state-latency.mjs | 正式 runtime（:4） | `RO_DEMO_ORIGIN=… node scripts/test-dashboard-state-latency.mjs` | 同上 |
-| test-eden-enrollment-ui.mjs | 正式 runtime 瀏覽器（:7） | `RO_DEMO_ORIGIN=… node scripts/test-eden-enrollment-ui.mjs` | 會改角色任務狀態 |
 | test-eden-equipment.mjs | 讀 repo 外 `../.tmp-rathena-full`、`../.tmp-openkore-full`（:9-10） | 備妥兩個完整 reference 後 `node scripts/test-eden-equipment.mjs` | 無參數；位置為 repo 同層 |
 | test-farm-map-availability-route.mjs | 啟動 dashboard（isolated-test、假 DB），`RO_RATHENA_ROOT` 預設 Native；未證明不讀正式 conf（:97-108） | `RO_RATHENA_ROOT=$NATIVE node scripts/test-farm-map-availability-route.mjs` | 待中控確認後可重分類 |
 | test-first-job-change.mjs | 正式 runtime＋直接 `mariadb.exe --execute`（:137-165） | `RO_DEMO_ORIGIN=… node scripts/test-first-job-change.mjs [--ui] [--fast] [--skill-check]` | 寫 DB；只限 is_test，寫前備份 |

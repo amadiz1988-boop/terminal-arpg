@@ -227,7 +227,6 @@ const jobNames = {
       transport: '新生快速引導',
     },
   },
-  allowedFirstJobIds = new Set([1, 2, 3, 4, 5, 6, 21, 23, 24, 25, 4046]),
   defaultAudio = {
     musicEnabled: true,
     soundEnabled: true,
@@ -1513,7 +1512,7 @@ const api = async (url, options = {}) => {
     headers.set('x-state-token', stateStreamSession?.connect?.().token ?? '');
     requestOptions.headers = headers;
     if (requestOptions.method === 'POST' &&
-        /^\/api\/(?:ro\/agents\/\d+\/ownership\/commands|quest-runtime\/[^?]+|item-action|social|status-point|skill-point|skill-automation|supply-cycle|grind-target|world-map-teleport|saved-town|job-change|job-target|npc-dialog|character-reset|automation|onboarding\/(?:resume|advance|graduate)|eden\/(?:enroll|task)|gacha\/(?:draw|redeem)|assassin-quest\/(?:action|commit))$/.test(url)) {
+        /^\/api\/(?:ro\/agents\/\d+\/ownership\/commands|quest-runtime\/[^?]+|item-action|social|status-point|skill-point|skill-automation|supply-cycle|grind-target|world-map-teleport|saved-town|job-change|job-target|npc-dialog|character-reset|automation|onboarding\/(?:resume|advance|graduate)|gacha\/(?:draw|redeem)|assassin-quest\/(?:action|commit))$/.test(url)) {
       const body = JSON.parse(requestOptions.body ?? '{}');
       body.commandId ??= crypto.randomUUID();
       requestOptions.body = JSON.stringify(body);
@@ -8322,180 +8321,6 @@ function renderOnboarding(onboarding, character, running, live) {
   $('#questList').replaceChildren(...entries);
   renderTaskActionLog(live);
 }
-function renderEden(eden, character) {
-  const journey = eden?.journey,
-    journal = eden?.questJournal,
-    member = Boolean(eden?.member || journey?.member),
-    active = Boolean(
-      journey?.active ||
-        ['ACTIVE', 'READY_TO_REPORT', 'PAUSED'].includes(journal?.taskStatus),
-    ),
-    eligible = allowedFirstJobIds.has(Number(character?.classId));
-  $('#edenSummary').textContent = active
-    ? journal?.sequenceId === 'eden_course_a_v1' || journey?.taskId === 'equipment12'
-      ? 'Lv.12 裝備訓練中'
-      : journey?.taskId === 'equipment26'
-        ? 'Lv.26 裝備訓練中'
-        : '自動入團中'
-    : member
-      ? `成員・訓練進度 ${Number(eden?.trainingStage ?? 0)}`
-      : eligible
-        ? '可加入'
-        : '一轉後開放';
-  const limeName = window.roAssetResolver?.resolveNpcAsset('eden-secretary-lime-evenor').name ?? '秘書萊茵 伊貝努勒';
-  const boyaName = window.roAssetResolver?.resolveNpcAsset('eden-instructor-boya').name ?? '伊甸園教官 保亞';
-  const phaseNotices = {
-    route_officer: '正在前往普隆德拉的伊甸園傳送員。',
-    enter_headquarters: '正在使用原生伊甸園傳送服務。',
-    route_secretary: `已進入伊甸園總部，正在尋找${limeName}。`,
-    register_member: '正在填寫伊甸園成員資料並領取徽章。',
-    equipment_accept: `正在與${boyaName}對話並接取原生任務 7128。`,
-    equipment_route_field: '正在前往夢羅克南東方綠洲 moc_fild11。',
-    equipment_dog: '正在與 Talking Dog 對話並同步下一個原生任務。',
-    equipment_hunt_condor: '正在擊殺 Condor，進度以伺服器任務資料同步。',
-    equipment_hunt_wolf:
-      '正在擊殺 Baby Desert Wolf，進度以伺服器任務資料同步。',
-    equipment_hunt_scorpion:
-      '正在擊殺 Scorpion，進度以伺服器任務資料同步。',
-    equipment_report_boya: `條件完成，正在返回${boyaName}回報。`,
-    equipment_reward: '正在向 Administrator Michael 領取第一套裝備。',
-    equipment26_accept: `正在與${boyaName}對話並接取原生任務 7138。`,
-    equipment26_route_field: '正在前往斐揚洞穴一樓 pay_dun00。',
-    equipment26_karl: '正在與 Eden Member Karl 對話並同步任務階段。',
-    equipment26_hunt_skeleton: '正在擊殺 Skeleton，任務目標為 15 隻。',
-    equipment26_hunt_poporing: '正在擊殺 Poporing，任務目標為 10 隻。',
-    equipment26_report_boya: `幽靈洞穴訓練完成，正在返回${boyaName}。`,
-    equipment26_reward: '正在向 Administrator Michael 領取第二套裝備。',
-    equipment_closing_dialog: '裝備已領取，正在等待原生 NPC 對話完整結束。',
-    equipment_returning_hunt: '裝備已領取，正在返回普隆德拉原野 08。',
-    equipment_complete: '任務完成，第一套伊甸園裝備已存入角色道具欄。',
-    returning_hunt: '已取得伊甸園徽章，正在返回普隆德拉原野 08。',
-    complete: '入團已完成，角色已返回普隆德拉原野 08 並恢復掛機。',
-  };
-  $('#edenNotice').textContent = journal?.failure
-    ? `任務停止：${journal.failure.message}`
-    : journal && journal.taskStatus !== 'AVAILABLE'
-      ? journal.currentActionLabel
-    : journey?.error
-      ? `任務停止：${journey.error}`
-    : active || journey?.completed
-      ? (phaseNotices[journey?.phase] ?? '正在同步伊甸園任務狀態。')
-      : member
-        ? `已取得伊甸園徽章。Base Lv.${Number(character?.baseLevel ?? 0)} 可依序進行 Lv.12、26、40 裝備訓練。`
-        : eligible
-          ? `會從目前地圖前往普隆德拉，使用遊戲內建傳送服務，向${limeName}正式入團。`
-          : '完成一轉後開放伊甸園入團與階段裝備訓練。';
-  const journalStatus = {
-    AVAILABLE: 'available',
-    ACTIVE: 'active',
-    READY_TO_REPORT: 'active',
-    COMPLETED: 'complete',
-    FAILED: 'locked',
-    PAUSED: 'active',
-  }[journal?.taskStatus];
-  const milestoneDisplayStatus = (milestone) =>
-    milestone.id === 'equipment12' && journal
-      ? journalStatus
-      : milestone.status;
-  const allMilestones = eden?.milestones ?? [];
-  const completedMilestones = allMilestones.filter(
-    (milestone) => milestoneDisplayStatus(milestone) === 'complete',
-  );
-  const visibleMilestones = sortQuestEntriesByStatus(
-    allMilestones.filter(
-      (milestone) => milestoneDisplayStatus(milestone) !== 'complete',
-    ),
-    milestoneDisplayStatus,
-  );
-  setCompletedQuestSource(
-    'eden',
-    completedMilestones.map((milestone) => ({
-      id: `eden:${milestone.id}`,
-      title: milestone.title,
-      category: '伊甸園成長訓練',
-    })),
-  );
-  const edenSection = document.querySelector('[data-task-section="eden"]');
-  if (edenSection)
-    edenSection.hidden = allMilestones.length > 0 && visibleMilestones.length === 0;
-  const milestones = visibleMilestones.map((milestone) => {
-    const row = document.createElement('button'),
-      title = document.createElement('span'),
-      level = document.createElement('small'),
-      objective = document.createElement('small'),
-      nextAction = document.createElement('small'),
-      report = document.createElement('small'),
-      reward = document.createElement('small'),
-      status = document.createElement('b');
-    row.type = 'button';
-    const isCourseA = milestone.id === 'equipment12' && journal;
-    const displayStatus = milestoneDisplayStatus(milestone);
-    row.className = `eden-milestone ${displayStatus}`;
-    row.setAttribute('role', 'listitem');
-    row.disabled = active;
-    title.textContent = milestone.title;
-    level.textContent =
-      milestone.id === 'member'
-        ? '原生 NPC 入團'
-        : `Base Lv.${milestone.minimumLevel} 以上`;
-    const progress = milestone.progress;
-    const journalProgress = isCourseA
-      ? journal.mobObjectives
-          .map(
-            (entry) =>
-              `${monsterDisplayName(entry.mobName, entry.mobId)} ${Number(entry.current)} / ${Number(entry.required)}`,
-          )
-          .join('　')
-      : '';
-    objective.className = 'eden-milestone-detail';
-    objective.textContent = isCourseA
-      ? `目標：${journalProgress}`
-      : `目標：${milestone.currentObjective || '等待解鎖'}${progress ? `　${Number(progress.count)} / ${Number(progress.goal)}` : ''}`;
-    nextAction.className = 'eden-milestone-detail';
-    nextAction.textContent = `下一步：${isCourseA ? journal.currentActionLabel : milestone.nextAction || '等待任務資料'}`;
-    report.className = 'eden-milestone-detail';
-    report.textContent = `回報：${isCourseA && journal.taskStatus === 'READY_TO_REPORT' ? '可回報' : milestone.canReport ? '可回報' : '尚未達成'}`;
-    reward.className = 'eden-milestone-reward';
-    reward.textContent = `獎勵：${(isCourseA ? journal.rewardSummary : milestone.reward ?? [])
-      .map((item) => `${item.name}${isCourseA ? ` × ${item.quantity}${item.confirmed ? '（已取得）' : ''}` : ''}`)
-      .join('、') || '尚未接入'}`;
-    status.textContent = isCourseA
-      ? {
-          AVAILABLE: '可進行',
-          ACTIVE: '進行中',
-          READY_TO_REPORT: '可回報',
-          COMPLETED: '完成',
-          FAILED: '已停止',
-          PAUSED: '已暫停',
-        }[journal.taskStatus]
-      : questStatusNames[milestone.status] ?? '未開始';
-    row.append(title, level, objective, nextAction, report, reward, status);
-    row.onclick = () => {
-      document
-        .querySelectorAll('.eden-milestone')
-        .forEach((entry) => entry.classList.toggle('selected', entry === row));
-      const baseLevel = Number(character?.baseLevel ?? 0);
-      if (displayStatus === 'complete') {
-        $('#edenNotice').textContent = `${milestone.title}已完成。`;
-      } else if (journal?.failure && isCourseA) {
-        $('#edenNotice').textContent = journal.failure.message;
-      } else if (displayStatus === 'locked') {
-        $('#edenNotice').textContent = `${milestone.title}尚未解鎖，請先完成畫面列出的前置條件。`;
-      } else {
-        $('#edenNotice').textContent =
-          baseLevel > milestone.minimumLevel
-            ? `雙擊「${milestone.title}」開始補課，完成後仍由原生 NPC 發放裝備。`
-            : `雙擊「${milestone.title}」開始執行。`;
-      }
-    };
-    row.ondblclick = () => {
-      if (milestone.status === 'complete' || displayStatus === 'complete') return;
-      runEdenTask(milestone.id);
-    };
-    return row;
-  });
-  $('#edenMilestones').replaceChildren(...milestones);
-}
 const equipmentSlotBits = [
   [1024, 'costumeHeadTop'],
   [2048, 'costumeHeadMid'],
@@ -9008,7 +8833,6 @@ function applyStateBody(incoming) {
       state.derived,
     );
     renderJobQuest(state.questRuntime, state.character);
-    renderEden(state.eden, state.character);
   }
   setMusicContext(state.character?.map);
   const editingChat = document.activeElement === $('#chatInput');
@@ -9641,83 +9465,6 @@ async function resumeOnboarding(questId) {
       already_completed: '此任務已完成',
     };
     $('#questNotice').textContent = messages[error.message] ?? error.message;
-  }
-}
-async function runEdenTask(taskId) {
-  const startedAt = Date.now();
-  const latencyTrace = beginLatencyInteraction('quest_action', {
-    metadata: { action: 'eden_task', taskId },
-  });
-  const taskNames = {
-    member: '加入伊甸園',
-    equipment12: 'Lv.12 裝備訓練',
-    equipment26: 'Lv.26 裝備訓練',
-  };
-  taskCommandPendingUntil = startedAt + 30000;
-  pendingTaskEvents.push({
-    at: startedAt,
-    type: 'action',
-    title: `${taskNames[taskId] ?? '伊甸園任務'}指令已送出`,
-    detail: '正在接管角色並核對第一個移動目標。',
-    target: '任務自動流程',
-    map: lastState?.character?.map ?? '',
-  });
-  renderTaskActionLog(lastState?.derived);
-  renderAfkStatus(lastState, true);
-  $('#start').disabled = $('#stop').disabled = true;
-  $('#automationNotice').textContent = '任務指令已送出，正在開始執行。';
-  $('#edenNotice').textContent = '正在核對伊甸園原生任務狀態';
-  try {
-    const result = await api('/api/eden/task', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ taskId }),
-      latencyTrace,
-    });
-    $('#edenNotice').textContent = result.ownershipTransition === 'CLAIMING_AGENT'
-      ? '正在請求系統接管角色。'
-      : result.executor === 'SERVER_AGENT' && result.resumed
-        ? '系統已繼續目前的伊甸園任務。'
-        : taskId === 'equipment12'
-        ? '已開始第一套伊甸園裝備任務'
-        : taskId === 'equipment26'
-          ? '已開始第二套伊甸園裝備任務'
-          : '已開始前往普隆德拉伊甸園傳送員';
-  } catch (error) {
-    taskCommandPendingUntil = 0;
-    pendingTaskEvents = pendingTaskEvents.filter((event) => event.at !== startedAt);
-    renderTaskActionLog(lastState?.derived);
-    const messages = {
-      not_available: '此伊甸園任務目前無法執行',
-      prerequisite_incomplete: '請先完成前置條件',
-      already_completed: '此任務已完成，無法重複領取',
-      route_failed: '任務尋路失敗',
-      npc_failed: 'NPC 對話失敗',
-      npc_no_progress: 'NPC 對話三次後仍無進展，任務已安全停止',
-      target_unresolved: '無法解析任務怪物目標',
-      inventory_full: '道具欄至少需要四個空位',
-      overweight: '角色負重超過任務限制',
-      ownership_conflict: '角色目前由其他控制來源持有',
-      stale_revision: '任務狀態已更新，請重新整理',
-      reward_missing: '原生任務獎勵尚未完整取得',
-      path_retry_exhausted: '尋路重試次數已用完',
-      npc_missing: '找不到指定任務 NPC',
-      unexpected_map: '角色目前所在地圖與任務步驟不一致',
-      timeout: '任務步驟等待逾時',
-      quarantined: '角色暫時無法執行，請稍後再試',
-      rollout_disabled: '系統自動任務尚未開放給測試帳號',
-      rollout_not_allowlisted: '此角色尚未開放自動任務',
-      rollout_schema_unavailable: '自動任務開放設定尚未就緒',
-      rollout_identity_invalid: '角色識別資料無效，無法啟動自動任務',
-      eden_course_a_disabled: '伊甸園 Course A 暫停開放',
-      emergency_disabled: '自動任務已緊急停用，角色將安全返回待機狀態',
-      command_rejected: '已有任務正在執行，這次操作已拒絕',
-    };
-    $('#edenNotice').textContent = messages[error.message] ?? error.message;
-  } finally {
-    void completeLatencyInteraction(latencyTrace, {
-      visibleTarget: 'edenNotice',
-    });
   }
 }
 $('#discordLoginButton')?.addEventListener('click', () => {

@@ -356,7 +356,8 @@ test('the fail-closed "system state unreadable" 503 is a refusal at every site t
   const text = '系統狀態暫時無法讀取，已停止操作以保護角色';
   const count = needle => source.split(needle).length - 1;
   // G8L-211 P-ASYNC-Q adds two pre-write sites in queueOwnershipCommand (mirror missing, relay generation changed).
-  assert.equal(count(`HttpError(503, '${text}', 0, '', 'refused')`), 6, 'quest dispatch / quest commit follow store.save / claimCommit: no mark (m1)');
+  // G8L-211 F098 removes queueEdenEnrollment and its pre-write site (main dashboard.mjs:7767): six become five.
+  assert.equal(count(`HttpError(503, '${text}', 0, '', 'refused')`), 5, 'quest dispatch / quest commit follow store.save / claimCommit: no mark (m1)');
   assert.equal(count(`HttpError(503, '${text}')`), 2);
   // fix1: the same five pre-write refusals, including the one moved into shared admission; no lower coverage floor.
   const admission = readFileSync(new URL('../ops/ro-stack/command-admission.mjs', import.meta.url), 'utf8');
