@@ -60,7 +60,8 @@ exit 0 只表示 **catalog 守門通過**，不是已驗證指定角色可備份
 
 - 原廠角色保存只回寫**狀態**；char_delete 反而 INSERT charlog（`:2074–2076`），行為 log 在 logs.sql。本專案沒有特性要求背離此形狀：PA 紀錄只讀存證、管理設定不回捲。
 - 原廠用 mail.dest_id 定義收件人（`:2049`）。專案 `015-g8l-auction-mail.sql:88–118` 的 dest_char_id／mail_id 採相同父子對照，不再以欄名字面猜範圍。
-- 原廠蛋以 `pet_id = card1|card2<<16 AND card0 = 256` 連 pet，只 JOIN inventory 與 cart（`char.cpp:1994–1998`）。`itemdb.hpp` 的 `CARD0_PET = 0x0100`（256）。孵化中的 pet 列是 `account_id=0, char_id=0, incubate=1`；孵出的 pet 仍只跟 `char_id`。本工具照同一把鑰匙還原背包與手推車的蛋及其 pet 列。倉庫蛋沒有角色鍵（原廠刪角也不 JOIN storage），仍 `PET_EGG_ACCOUNT_SCOPE_UNSUPPORTED`。對不到未孵化 pet 列、或該 pet 已屬別的角色／帳號，拒絕 `PET_EGG_OWNER_MISMATCH`，不刪該列。
+- 原廠蛋以 `pet_id = card1|card2<<16 AND card0 = 256` 連 pet，只 JOIN inventory 與 cart（`char.cpp:1935–1939`）。`itemdb.hpp` 的 `CARD0_PET = 0x0100`（256）。孵化中的 pet 列是 `account_id=0, char_id=0, incubate=1`；孵出的 pet 仍只跟 `char_id`。本工具照同一把鑰匙還原背包與手推車的蛋及其 pet 列。倉庫蛋沒有角色鍵（原廠刪角也不 JOIN storage），仍 `PET_EGG_ACCOUNT_SCOPE_UNSUPPORTED`。對不到未孵化 pet 列、或該 pet 已屬別的角色／帳號，拒絕 `PET_EGG_OWNER_MISMATCH`，不刪該列。
+- 未孵化 pet 的 char_id／account_id 都是 0，所有權只在蛋上。備份與還原在 DELETE／INSERT 前，用既有索引鍵掃其他持有者是否有 `card0=256` 指向同一 pet_id：其他角色的 inventory／cart_inventory（`char_id`）、本帳號 storage（`account_id`）、本角色公會的 guild_storage（`guild_id`）、本角色收件匣的 mail_attachments（`id`，`main.sql` 主鍵前綴）。命中就 `PET_EGG_HELD_ELSEWHERE`，不刪不寫。不靠 `unique_id`。`main.sql` 另有 card0..3 的 auction（邊界，既有 guard）與 guild_storage_log（append-only，不回捲）。mail 只有 `PRIMARY KEY(id)`，沒有 send_id／dest_id 索引，寄出後的附件不能在不掃全表的前提下鎖定，故不納入這次掃描。
 - 原廠 `src/map/storage.cpp:913–945,955–981` 以目前角色 guild_id 找公會容器，加入成功才扣背包；`src/char/int_storage.cpp:39–41,84–109` 依 account_id／guild_id 存讀一般／公會倉庫。`src/char/int_mail.cpp:89–109` 保存 send_id、dest_id、zeny，寄出的價值仍屬另一角色收件匣。沿用這些所有權鍵；本工具限單角色回復，不能連共享倉庫／他角一起回捲，故在既有只讀 count/hash 機制中有變就拒絕，不自創另一套經濟補償。
 - roBrowser [Storage.js](https://github.com/MrAntares/roBrowserLegacy/blob/master/src/Engine/MapEngine/Storage.js) 以 reqAddItem／reqRemoveItem 送封包、依 ADD_ITEM_TO_STORE／DELETE_ITEM_FROM_STORE 更新；[Mail.js](https://github.com/MrAntares/roBrowserLegacy/blob/master/src/Engine/MapEngine/Mail.js) 依 MAIL_REQ_SEND 回覆呈現結果，沒有客戶端 DB 回捲。遊戲中的跨容器移轉仍照伺服器權威，本工具不新增 runtime 結果通道。
 - 經濟鏈不是角色存檔的一部分；只讀證據並 fail-closed，絕不為單角回捲 DELETE 他角物品或全庫資料。限本次不建全域經濟歷史、只加守門的範圍，差異即拒絕是唯一不會回捲共享價值的處理；使用既有 mysql2／MariaDB 交易，不另造 dump parser。
@@ -73,7 +74,7 @@ exit 0 只表示 **catalog 守門通過**，不是已驗證指定角色可備份
 | 專案角色狀態 | web_character_grants, web_quest_runtime, web_quest_commit | char_id；commit 隨 quest 狀態一併還原 |
 | PA 狀態 | persistent_agent_state, persistent_agent_save_ledger, persistent_agent_live_character/dialog/entity/gacha/inventory/quest/quest_sequence/refine/shop/skill/status, persistent_agent_quest_checkpoint | char_id |
 | 相容守門 | persistent_agent_resident | 有目標列就拒絕；指定上游沒有其 DDL，不冒稱已驗過正式表 |
-| 寵物 | pet | 孵出的 pet 用 char_id，account_id 只能 0 或指定帳號。背包／車的 card0=256 蛋另以 pet_id=card1\|card2<<16 還原仍未孵化（char_id=0、account_id=0、incubate=1）的 pet 列。倉庫蛋仍拒絕 |
+| 寵物 | pet | 孵出的 pet 用 char_id，account_id 只能 0 或指定帳號。背包／車的 card0=256 蛋另以 pet_id=card1\|card2<<16 還原仍未孵化（char_id=0、account_id=0、incubate=1）的 pet 列。同一 pet_id 另有持有者（他角背包／車、本帳號倉庫、本公會倉庫、本角收件匣附件）則 PET_EGG_HELD_ELSEWHERE。倉庫蛋仍拒絕 |
 | companion 子列 | skill_homunculus, skillcooldown_homunculus, skillcooldown_mercenary | 目前 owned homun_id／mer_id |
 | 原廠收件匣 | mail, mail_attachments | dest_id=角色；附件 id 屬於收到的 mail.id |
 | 專案收件匣 | g8l_mail, g8l_mail_attachment | dest_char_id=角色；附件 mail_id 屬於收到的 mail_id |
