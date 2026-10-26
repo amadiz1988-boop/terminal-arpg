@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { capacityEnv } from './fixtures/deploy-capacity';
 
 function snapshot(root: string): string {
   const entries: string[] = [];
@@ -63,7 +64,7 @@ function fixture(nestedCandidate = false) {
     path.resolve(`ops/ro-stack/deploy-211/${script}-211.ps1`), '-DeployId', 'fixture',
     '-ProductionRoot', target, '-RunRoot', runs, '-FixtureRoot', root,
     ...(script === 'deploy' ? ['-CandidateDir', candidate, '-SourceCommit', 'a'.repeat(40), '-StoragePlan', storagePlan] : []), ...args,
-  ], { encoding: 'utf8', timeout: 90000, windowsHide: true });
+  ], { encoding: 'utf8', timeout: 90000, windowsHide: true, env: capacityEnv(200 * 2**30) });
   return { root, target, candidate, runs, run };
 }
 
