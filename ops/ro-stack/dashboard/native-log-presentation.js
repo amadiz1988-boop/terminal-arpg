@@ -38,7 +38,12 @@
     }
     function updateNativeLogMap(map) {
       if (!map || map === state.nativeLogMap) return;
-      if (state.nativeLogMap) deps.$('#log').append(deps.eventNode('位置切換：' + deps.mapDisplayName(map)));
+      if (state.nativeLogMap) {
+        const log = deps.$('#log');
+        const follow = shouldFollowLog(log);
+        log.append(deps.eventNode('位置切換：' + deps.mapDisplayName(map)));
+        followLogBottom(log, follow);
+      }
       state.nativeLogMap = map;
       state.nativeLogGroup = '';
     }

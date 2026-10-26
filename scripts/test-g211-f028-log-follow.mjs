@@ -35,9 +35,17 @@ class Node {
 // Layout stand-in for the real #log (.console is overflow:auto). scrollHeight grows with
 // the rows; clientHeight stays the window. The decision must be read off these, not a flag.
 class LogNode extends Node {
-  scrollTop = 0;
+  #scrollTop = 0;
   clientHeight = WINDOW;
   get scrollHeight() { return this.children.length * ROW; }
+  // A real overflow:auto box clamps scrollTop to the visible bottom. Without the clamp,
+  // setting scrollTop to scrollHeight stays "at the bottom" even after a new row, so a
+  // judgement made after the append would still pass.
+  get scrollTop() { return this.#scrollTop; }
+  set scrollTop(value) {
+    const max = Math.max(0, this.scrollHeight - this.clientHeight);
+    this.#scrollTop = Math.min(Math.max(0, value), max);
+  }
   replaceChildren() { this.children = []; }
 }
 
@@ -67,13 +75,12 @@ function rig() {
       'const __presentation = window.GhostIslandNativeLog.createPresentation({',
     )}
     const { formatLogTime, eventNode, resetNativeLog, updateNativeLogMap,
-      renderNativeLogFreshness, renderNativeCombatDelta, renderNativeCombatBatch } = __presentation;
-    // Before F028 the text log scrolled itself. After it, both paths share these two.
-    const shouldFollowLog = __presentation.shouldFollowLog ?? (() => true);
-    const followLogBottom = __presentation.followLogBottom ?? ((log, follow) => { if (follow) log.scrollTop = log.scrollHeight; });
+      renderNativeLogFreshness, renderNativeCombatDelta, renderNativeCombatBatch,
+      shouldFollowLog, followLogBottom } = __presentation;
     ${extract('renderEventDelta')}
     this.renderBatch = renderNativeCombatBatch;
     this.renderDelta = renderEventDelta;
+    this.changeMap = updateNativeLogMap;
   `, c);
   const log = nodes['#log'];
   return {
@@ -98,6 +105,7 @@ function combatRow(cs) {
 function pinned(log) {
   return log.scrollTop + log.clientHeight >= log.scrollHeight - TOLERANCE;
 }
+function bottom(log) { return Math.max(0, log.scrollHeight - log.clientHeight); }
 
 test('combat log stays at the bottom when it was already there, and a short log follows too', { timeout: 15000 }, () => {
   const { log, pushCombat } = rig();
@@ -107,7 +115,7 @@ test('combat log stays at the bottom when it was already there, and a short log 
   log.scrollTop = log.scrollHeight;
   const before = log.scrollTop;
   pushCombat(9);
-  assert.equal(log.scrollTop, log.scrollHeight);
+  assert.equal(log.scrollTop, bottom(log));
   assert.ok(log.scrollTop > before, 'the new row extended the log and the view followed it');
   assert.ok(log.children.some(row => row.dataset?.combatCursor === '9'));
 });
@@ -127,7 +135,7 @@ test('combat log holds its place when scrolled up, and follows again within 5px'
   log.scrollTop = log.scrollHeight - log.clientHeight - TOLERANCE;
   assert.ok(pinned(log));
   pushCombat(14);
-  assert.equal(log.scrollTop, log.scrollHeight, 'within 5px the next row follows to the bottom');
+  assert.equal(log.scrollTop, bottom(log), 'within 5px the next row follows to the bottom');
   assert.ok(log.children.some(row => row.dataset?.combatCursor === '14'));
 });
 
@@ -154,7 +162,7 @@ test('a log stand-in that reports no window height keeps following, same as befo
   for (let cs = 1; cs <= 12; cs += 1) pushCombat(cs);
   log.scrollTop = 0;
   pushCombat(13);
-  assert.equal(log.scrollTop, log.scrollHeight, 'no measured window is not "scrolled up"');
+  assert.equal(log.scrollTop, bottom(log), 'no measured window is not "scrolled up"');
 });
 
 test('text log (renderEventDelta) uses the same follow rule', { timeout: 15000 }, () => {
@@ -164,7 +172,7 @@ test('text log (renderEventDelta) uses the same follow rule', { timeout: 15000 }
   assert.ok(pinned(log));
   log.scrollTop = log.scrollHeight;
   c.renderDelta(lines(9));
-  assert.equal(log.scrollTop, log.scrollHeight);
+  assert.equal(log.scrollTop, bottom(log));
 
   for (let i = 10; i <= 12; i += 1) c.renderDelta(lines(i));
   assert.ok(log.scrollHeight > log.clientHeight);
@@ -175,5 +183,28 @@ test('text log (renderEventDelta) uses the same follow rule', { timeout: 15000 }
 
   log.scrollTop = log.scrollHeight - log.clientHeight - TOLERANCE;
   c.renderDelta(lines(14));
-  assert.equal(log.scrollTop, log.scrollHeight, 'back within 5px: the text log follows again');
+  assert.equal(log.scrollTop, bottom(log), 'back within 5px: the text log follows again');
+});
+
+test('a map-change row uses the same follow rule, and the next combat row still follows', { timeout: 15000 }, () => {
+  const { c, log, pushCombat } = rig();
+  for (let cs = 1; cs <= 12; cs += 1) pushCombat(cs);
+  assert.ok(log.scrollHeight > log.clientHeight);
+  log.scrollTop = log.scrollHeight;
+  const rows = log.childElementCount;
+  c.changeMap('prt_fild07');
+  assert.equal(log.childElementCount, rows + 1, 'the map-change row is appended');
+  assert.ok([...log.children].some(row => row.children?.[1]?.textContent?.includes('位置切換')));
+  assert.equal(log.scrollTop, bottom(log), 'already at the bottom: the map row follows');
+  pushCombat(13);
+  assert.equal(log.scrollTop, bottom(log), 'the next combat row still follows after the map row');
+
+  log.scrollTop = 0;
+  const parked = log.scrollTop;
+  const held = log.childElementCount;
+  c.changeMap('prt_fild06');
+  assert.equal(log.scrollTop, parked, 'scrolled up: the map row does not pull the view down');
+  assert.equal(log.childElementCount, held + 1);
+  pushCombat(14);
+  assert.equal(log.scrollTop, parked, 'scrolled up: the next combat row stays put too');
 });
