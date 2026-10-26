@@ -593,11 +593,12 @@ test('command routes from the holding tab without a commandId are still refused 
     ['/api/world-map-teleport', 422, token], ['/api/gacha/draw', 422, token]]);
 });
 
-test('a new tab reports presence before its stream takes over; game writes stay guarded (#216 r2 MAJOR-1)', async () => {
+test('presence follows the live stream, never a pre-stream report; game writes stay guarded (#216 r2 MAJOR-1, F018)', async () => {
   const { CharacterViewerRegistry, ObservationInterest } = await import('../ops/ro-stack/web-observation.mjs');
   const normalized = source.replaceAll('\r\n', '\n');
   const at = normalized.indexOf('function observationInterestFromInput(');
   const observationInterestFromInput = vm.runInNewContext(`(${normalized.slice(at, normalized.indexOf('\n}\n', at) + 2)})`, { ObservationInterest });
+  // The product no longer keeps a lease registry: a presence report before the stream exists registers nothing.
   const registry = new CharacterViewerRegistry();
   const broker = new StateSseBroker({ loadState: async () => ({ status: 200, body: {} }) });
   const tokenA = 'tab-a-token-1234', tokenB = 'tab-b-token-1234';
@@ -605,32 +606,32 @@ test('a new tab reports presence before its stream takes over; game writes stay 
   broker.viewers.add(viewerA);
   broker.close = viewer => broker.viewers.delete(viewer);
   const server = liveHandler(broker, {}, { observationInterestFromInput,
-    updateWebPresence: async (a, viewerId, interest) => registry.update(a.characterId, viewerId, interest) });
+    updateWebPresence: async () => {} });
   const { stateFetch } = await import(dashboardModule('state-write.mjs'));
   const startCommand = () => stateFetch('/api/automation', postJson({ action: 'start', commandId: randomUUID() }));
   const tabA = await appTab(server, tokenA), tabB = await appTab(server, tokenB);
   tabA.session.accepted();
   const lockedB = await withPage(server, tabB, async () => {
-    // Tab B enters the game while A still holds: app.js enterGame reports presence before opening the stream.
+    // Tab B enters the game while A still holds and reports presence before opening the stream.
     const presence = await stateFetch('/api/web-presence', postJson({ viewerId: 'viewer-b', interest: ObservationInterest.COMBAT_PAGE, mode: 'high' }));
     assert.equal(presence.status, 200);
+    // That report writes nothing: the retired lease registry stays empty.
+    assert.equal(registry.current(30, 'viewer-b'), null, 'a presence report before the stream registers no viewer');
     // The guard is unchanged for game state: B cannot write before its stream holds the character.
     assert.equal((await startCommand()).status, 409);
   });
   // r3 MINOR-1: B never held the character, so that 409 does not lock B; its stream takes over next.
   assert.equal(lockedB, 0);
   assert.equal(tabB.session.isTaken(), false);
-  assert.equal(registry.current(30, 'viewer-b'), ObservationInterest.COMBAT_PAGE, 'B viewerId is registered before takeover');
   broker.takeFrom(viewerA, tokenB);
-  broker.viewers.add({ optIn: true, characterId: 30, token: tokenB, presenceId: 'viewer-b' });
-  // After takeover the stream heartbeat finds B's registration to renew (dashboard.mjs onViewerHeartbeat).
-  const at2 = normalized.indexOf('  onViewerHeartbeat: (viewer) => {');
-  const heartbeat = vm.runInNewContext(`({${normalized.slice(at2, normalized.indexOf('\n  },', at2) + 4)}})`, {
-    webViewerRegistry: registry, updateWebPresence: async (a, viewerId, interest) => registry.update(a.characterId, viewerId, interest) }).onViewerHeartbeat;
-  const viewerB = [...broker.viewers].find(v => v.token === tokenB);
-  heartbeat({ ...viewerB, accountId: 20 });
-  assert.equal(registry.demand(30).viewerCount, 1);
-  assert.equal(registry.current(30, 'viewer-b'), ObservationInterest.COMBAT_PAGE);
+  const viewerB = { optIn: true, characterId: 30, token: tokenB, presenceId: 'viewer-b', response: { write() {}, end() {} } };
+  broker.viewers.add(viewerB);
+  // The stream heartbeat writes nothing (F018): dashboard.mjs no longer has an onViewerHeartbeat callback.
+  assert.equal(normalized.includes('onViewerHeartbeat:'), false, 'the heartbeat performs no presence work');
+  // Presence is exactly the live viewer, and it disappears with the stream's close.
+  assert.equal(broker.viewers.has(viewerB), true);
+  broker.close(viewerB);
+  assert.equal(broker.viewers.has(viewerB), false, 'presence disappears when the stream closes');
   const lockedA = await withPage(server, tabA, async () => { assert.equal((await startCommand()).status, 409); });
   assert.equal(lockedA, 1);
   tabB.session.accepted();
