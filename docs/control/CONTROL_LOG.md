@@ -1,3 +1,12 @@
+## 2026-10-26 09:44:33 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #385 @ 12819978c415bf4f016d47e7564be60f0841e3ca
+
+211 I-22：推送快照從 Native nxt 哨兵推導滿級旗標（MAX）
+
+CI GREEN, batch baseline 0a8af89aa92d7b93c81d34511f46f68ac41a86f9, heads 12819978c415bf4f016d47e7564be60f0841e3ca, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-b070ca0554a4477682fc48ce000a5c74, 1380s
+
+Tests approval: 中控 10/26：只新增 test-g211-i22-level-maxed.mjs，並在 notify-suite.json／test-w2-f-notify-runner.mjs 新增清單登記（只增登記）；既有斷言零修改；Sonnet 審查 PASS
+SkipCi: False
+
 ## 2026-10-26 09:20:23 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #383 MERGED -> 0a8af89aa92d7b93c81d34511f46f68ac41a86f9
 
 head dbe76c1fc30ef0c7129f66532397b392cc4de158, --match-head-commit
