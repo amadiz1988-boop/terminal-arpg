@@ -409,8 +409,9 @@ export class StateSseBroker {
           // While a full is pending the mirror seq is ahead of the client's; leave it out so no spurious tail-gap reconnect.
           const mirror = viewer.delta && !viewer.wantFull ? this.relay.mirror(viewer.characterId) : null;
           // Healthy waiting (including gone) is not transport failure. Omit seq/epoch until a baseline is held.
+          // A dead hub is transport fact (rA set_eof): a recent write must not keep proving the stream healthy.
           const pushed = viewer.delta && this.relay?.healthy;
-          const vouched = pushed || now - viewer.lastSuccessAt < 3 * Math.max(this.refreshMs, this.settings.safetyNetMs);
+          const vouched = this.relay?.healthy !== false && (pushed || now - viewer.lastSuccessAt < 3 * Math.max(this.refreshMs, this.settings.safetyNetMs));
           if (vouched && viewer.stalledAt === null) {
             try { this.write(viewer, heartbeatFrame(now, mirror)); } catch { this.metrics.staleClosed += 1; this.close(viewer); }
           }

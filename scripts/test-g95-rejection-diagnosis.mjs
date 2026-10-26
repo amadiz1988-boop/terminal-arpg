@@ -5,15 +5,22 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {ServiceEntrySession} from '../ops/ro-stack/dashboard/service-entry-session.mjs';
 import {ENTRY_COOLDOWN_MS, createServiceEntryAdmission} from '../ops/ro-stack/service-entry-admission.mjs';
-test('characterization: automatic novice intent ignores locked quests and unsupported map',async()=>{
+test('characterization: a real novice render, a stage-3 redraw and a character switch send 0 advance or graduate POSTs',()=>{
   const app=readFileSync(new URL('../ops/ro-stack/dashboard/app.js',import.meta.url),'utf8');
-  const code=app.slice(app.indexOf('let autoFirstJobAttempt ='),app.indexOf('function renderOnboarding('));
-  const calls=[];
-  runInNewContext(code+`maybeAutoFirstJob({stage:0,complete:false,graduated:false,quests:[{status:'locked'}]},{id:150105,classId:0,map:'g8l_hub'});`,{
-    performance:{now:()=>40000},api:(...args)=>{calls.push(args);return Promise.resolve({})}
-  });
-  assert.equal(calls.length,1);assert.equal(calls[0][0],'/api/onboarding/advance');
-  // This proves intent, not the original server's specific 409 reason.
+  const start=app.indexOf('function renderOnboarding(onboarding, character, running, live) {');
+  const code=app.slice(start,app.indexOf('\nconst equipmentSlotBits',start));
+  const posts=[];
+  const node=()=>({textContent:'',hidden:false,dataset:{},className:'',classList:{add(){},toggle(){}},setAttribute(){},replaceChildren(){},append(){}});
+  const context={performance:{now:()=>1000},api:(url,options)=>{posts.push([url,options?.method??'GET']);return Promise.resolve({});},
+    resumeOnboarding(){},renderTaskActionLog(){},questStatusNames:{},mapNames:{},setCompletedQuestSource(){},sortQuestEntriesByStatus:rows=>rows,
+    document:{querySelector:()=>({hidden:false}),querySelectorAll:()=>[],createElement:()=>node()},$:()=>node()};
+  const {renderOnboarding}=runInNewContext(code+'\n({renderOnboarding})',context);
+  const novice={classId:0,id:150105,charId:150105,map:'g8l_hub'};
+  const onboarding={stage:0,complete:false,graduated:false,quests:[{id:'a',title:'報到',status:'locked'}]};
+  renderOnboarding(onboarding,novice,false,{});
+  renderOnboarding({...onboarding,stage:3},novice,false,{});
+  renderOnboarding(onboarding,{...novice,id:150106,charId:150106},false,{});
+  assert.deepEqual(posts.filter(([url])=>String(url).includes('/api/onboarding/')),[]);
 });
 // B2 (D31): the historical 8 s cooldown is retired. Current admission (service-entry-admission.mjs) is a 750 ms window of 8 requests
 // per account; the window is a rate limit, never cooldown authority. Exercised through the real module with a fake clock.
