@@ -1,3 +1,9 @@
+## 2026-10-26 12:20:49 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #141 MERGED -> 84699e56a227a3d2c9aab0c2300a780596a35fad
+
+head d248e398f30de40f20d47552767ae3073b36183b, --match-head-commit
+
+CI GREEN, batch baseline e8b9cbcd2427d0933b87d8623829acc8544fb008, heads d248e398f30de40f20d47552767ae3073b36183b, logs E:\codex-task-data\g211-merge-gate\runs\logs\native-pr141-dca00b08a47e483aa98d9ca76cbd552f, 3076s
+
 ## 2026-10-26 12:19:31 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #141 @ d248e398f30de40f20d47552767ae3073b36183b
 
 拆檔工具批次 2：PR141 published evidence 讀 Git index tree＋PR142 pa-move Q4／Q5 libclang sidecar
