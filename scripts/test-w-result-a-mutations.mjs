@@ -22,8 +22,10 @@ const MUTANTS = [
   ['K1: a dropped terminal is not counted', 'state-delta.js', K1, 'conflictCount += 1; conflictLog.push(entry);', 'conflictLog.push(entry);'],
   ['K1: onConflict is never called', 'state-delta.js', K1, '          conflictListener?.(entry);\n', ''],
   ['K1: the conflict log is unbounded', 'state-delta.js', K1, 'if (conflictLog.length > CONFLICT_LOG_MAX) conflictLog.shift();', ''],
-  ['K2: a 202 accept confirms the stat intent', 'app.js', K2, "intent.confirmed = intent.confirmed || result?.command?.status === 'CONFIRMED' || Boolean(result?.character);",
-    "intent.confirmed = intent.confirmed || result?.command?.status === 'CONFIRMED' || Boolean(result?.character) || Boolean(result?.accepted && !result?.command);"],
+  // G8L-211: a 202 accept now marks the intent awaiting the pushed Native result (app.js processStatCommandQueue) instead of
+  // setting intent.confirmed. The mutant still treats that accept as the confirmation, which is exactly what K2 forbids.
+  ['K2: a 202 accept confirms the stat intent', 'app.js', K2, 'intent.awaitingLive = result?.accepted === true;',
+    "intent.awaitingLive = result?.accepted === true; if (result?.accepted === true || result?.command?.status === 'CONFIRMED' || result?.character) settleStatIntent(intent, { accepted: true, commandId: intent.commandId });"],
   ['K3: a refused reset prints the code', 'app.js', K3, "globalThis.ReasonText.text(row.reasonCode, 'base')", 'row.reasonCode'],
   ['m6: a reset reads the any chain again', 'app.js', K3, "globalThis.ReasonText.text(row.reasonCode, 'base')", 'globalThis.ReasonText.text(row.reasonCode)'],
   ['m1: the hunt button message falls back to the raw code', 'app.js', MINOR, "return !text || /^[A-Za-z0-9_.:= -]+$/.test(text) ? '這次操作沒有完成，請稍後再試' : reason;", 'return reason;'],
