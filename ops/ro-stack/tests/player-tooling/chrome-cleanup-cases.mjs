@@ -85,6 +85,21 @@ test('reports native profile-removal failure instead of success',async t=>{
   assert.equal(fs.existsSync(f.profile),true);
 });
 
+test('settlement retains a live root profile and clears all owned residue after its exit',{timeout:10000},async t=>{
+  const f=fixture(t),browser=await launchChrome(process.execPath),closing=browser.cleanup();
+  t.mock.timers.tick(5000);await turn();t.mock.timers.tick(10000);await turn();
+  const initial=await closing;
+  assert.equal(initial.cleanup_error,'BROWSER_CLEANUP_TIMEOUT:exit');
+  const settled=browser.settleCleanup();let done=false;settled.then(()=>{done=true;});
+  await turn();t.mock.timers.tick(1000);await turn();
+  assert.equal(done,false);assert.equal(fs.existsSync(f.profile),true);assert.deepEqual(f.removedWhileAlive,[]);
+  f.exit();
+  assert.deepEqual(await settled,{browser:true,listener:true,profile_removed:true});
+  assert.equal(fs.existsSync(f.profile),false);assert.deepEqual(f.removedWhileAlive,[]);
+  assert.equal(initial.profile_removed,false);assert.equal(initial.cleanup_error,'BROWSER_CLEANUP_TIMEOUT:exit');
+  assert.equal(browser.settleCleanup(),settled);assert.equal(f.kills,1);
+});
+
 test('bounds profile removal with the same outer deadline',async t=>{
   const f=fixture(t,{graceful:true}),browser=await launchChrome(process.execPath);
   t.mock.method(fs.promises,'rm',()=>new Promise(()=>{}));
