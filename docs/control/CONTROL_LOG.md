@@ -1,3 +1,12 @@
+## 2026-10-26 10:54:00 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #386 @ f8fd222ae30edbdee8813b9e6fbc22a2969f617d
+
+211 P-RETIRE 第三包：退休 F091 /api/job-target 與 F097 新手自動 advance/graduate（F159 resume 保留）
+
+CI GREEN, batch baseline 5897d89b9c2ece67930fa72fe01b08b480ab5bc7, heads f8fd222ae30edbdee8813b9e6fbc22a2969f617d, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-4dd7a240a7444feb9eca67043d299777, 1669s
+
+Tests approval: 中控 10/26：獨立審查逐檔核 D31——既有測試只刪退休路由 POST／路徑或改成 0 POST／不存在期望，切片錨點改到仍存在的符號，斷言未放寬；新增 retirement 測試＋resume 409 guard
+SkipCi: False
+
 ## 2026-10-26 10:25:27 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #387 MERGED -> 5897d89b9c2ece67930fa72fe01b08b480ab5bc7
 
 head 4b55e47d66f6ad3364f3a62679a67570c6c21d84, --match-head-commit
