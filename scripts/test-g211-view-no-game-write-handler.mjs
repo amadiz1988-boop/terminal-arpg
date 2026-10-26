@@ -48,7 +48,7 @@ function rig(options) {
     readPlayerGameplayCommands: async () => ({events: []}), playerGameplayLiveStatus});
   vm.runInContext(slice('function observationInterestFromInput(', 'async function applyWebPresenceUpdate('), context);
   vm.runInContext(slice('function optionalNumber(', '// Counters carried by the Native frame'), context);
-  vm.runInContext(slice('function characterIsServerAgentControlled(', '\n// Native SERVER_AGENT combat terminal source'), context);
+  vm.runInContext(slice('function characterIsServerAgentControlled(', 'function persistentLifeEventSchemaUnavailable('), context);
   vm.runInContext(slice('function pushedControllerStatus(', 'async function currentCharacterLiveSnapshot('), context);
   relay.onEvent(event => h.cache.accept(event));
   const route = slice("    if (url.pathname === '/api/state') {", "    if (url.pathname === '/api/rankings'");

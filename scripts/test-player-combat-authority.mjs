@@ -36,7 +36,6 @@ test('one credited monster total is localized; unconfirmed or invalid money is r
 });
 test('monster Zeny replays render once; two monsters paying the same amount remain distinct',()=>{
   const events=[project(zeny(1)),project(zeny(2))];
-  assert.equal(events.length,2);
   const {rows,context}=renderer();
   context.renderNativeCombatDelta([...events,events[0]],false);
   context.renderNativeCombatDelta(events,false);

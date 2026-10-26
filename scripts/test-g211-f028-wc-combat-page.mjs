@@ -47,7 +47,7 @@ function rig() {
   };
   vm.createContext(context);
   vm.runInContext(slice('function observationInterestFromInput(', 'async function applyWebPresenceUpdate('), context);
-  vm.runInContext(slice('function characterIsServerAgentControlled(', '\n// Native SERVER_AGENT combat terminal source'), context);
+  vm.runInContext(slice('function characterIsServerAgentControlled(', 'function persistentLifeEventSchemaUnavailable('), context);
   vm.runInContext(slice('function pushedControllerStatus(', 'async function currentCharacterLiveSnapshot('), context);
   const events = slice("    if (url.pathname === '/api/events')", "    if (url.pathname === '/api/social'");
   relay.subscribe(account.characterId, 'fixture');
@@ -82,6 +82,9 @@ test('COMBAT_PAGE returns an empty combat log and never reads the combat table',
       assert.equal(result.body.combatEvents, undefined);
       assert.equal(JSON.stringify(result.body.combatOutlet), '{"available":false,"reason":"COMBAT_PUSH_ONLY"}');
       assert.equal(result.body.interest, 'COMBAT_PAGE');
+      assert.equal(result.body.cursor, undefined);
+      assert.equal(result.body.reset, undefined);
+      assert.ok(result.body.gameplayLog?.status, 'SERVER_AGENT branch did not run');
     }
   } finally {
     h.close();

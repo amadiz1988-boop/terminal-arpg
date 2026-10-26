@@ -115,7 +115,7 @@ function rig() {
     coalesceCombatEventLines: () => [],
     readPlayerGameplayCommands: async () => ({events: []}), playerGameplayLiveStatus};
   vm.createContext(context);
-  vm.runInContext(slice('function characterIsServerAgentControlled(', '\n// Native SERVER_AGENT combat terminal source'), context);
+  vm.runInContext(slice('function characterIsServerAgentControlled(', 'function persistentLifeEventSchemaUnavailable('), context);
   vm.runInContext(slice('function pushedControllerStatus(', 'async function currentCharacterLiveSnapshot('), context);
   const cache = vm.runInContext(slice('const connectionObservationCache =', 'const connectionChatCache =') + '; connectionObservationCache', context);
   relay.onEvent(event => cache.accept(event));

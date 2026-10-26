@@ -109,6 +109,8 @@ assert.equal(unavailableResponse.lines.length, 0);
 assert.equal(unavailableResponse.combatEvents, undefined);
 assert.equal(unavailableResponse.cursor, undefined);
 assert.equal(unavailableResponse.combatOutlet.reason, 'COMBAT_PUSH_ONLY');
+assert.equal(unavailableResponse.reset, undefined);
+// A non-combat interest still has no nativeLog, so the old session line stays.
 routeContext.nativeLog = null;
 assert.equal(vm.runInNewContext('({' + responseMapping + '})', routeContext).lines.length, 1);
 console.log('PLAYER_GAMEPLAY_LOG_PROJECTION PASS');
