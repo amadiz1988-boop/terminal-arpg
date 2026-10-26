@@ -114,6 +114,33 @@ std::string live_standby_reason(const PersistentAgentRuntime& runtime) {
   assert.ok(unknown.errors.some((line) => line.startsWith('UNRESOLVED:')), unknown.errors.join('\n'));
 });
 
+// Native PR155 normalize_contract_owners: only src/... before the first :: is provenance.
+// Two different owners of the same suffix must remain two sites after normalization.
+const ownerContract = { codes: {
+  A_CODE: { sites: ['src/map/a.cpp::pa_detail::park#2:blocked', 'src/map/b.cpp::pa_detail::park#2:blocked', 'src/map/a.cpp::resume'] },
+  B_CODE: { sites: ['src/map/a.cpp::stop'] },
+} };
+for (const [name, change, expected] of [
+  ['only owner filenames change', c => { for (const entry of Object.values(c.codes)) entry.sites = entry.sites.map(site => 'src/map/moved/lifecycle.cpp::' + site.slice(site.indexOf('::') + 2)); }, []],
+  ['site order changes', c => c.codes.A_CODE.sites.reverse(), []],
+  ['one site is deleted', c => c.codes.A_CODE.sites.splice(0, 1), ['STANDBY_SITE_DIFF:A_CODE']],
+  ['one site is added', c => c.codes.A_CODE.sites.push('src/map/c.cpp::other'), ['STANDBY_SITE_DIFF:A_CODE']],
+  ['one site is duplicated', c => c.codes.A_CODE.sites.push(c.codes.A_CODE.sites[0]), ['STANDBY_SITE_DIFF:A_CODE']],
+  ['one function changes', c => { c.codes.A_CODE.sites[2] = 'src/map/a.cpp::renamed'; }, ['STANDBY_SITE_DIFF:A_CODE']],
+  ['one namespace changes', c => { c.codes.A_CODE.sites[0] = 'src/map/a.cpp::other_detail::park#2:blocked'; }, ['STANDBY_SITE_DIFF:A_CODE']],
+  ['one overload suffix changes', c => { c.codes.A_CODE.sites[0] = 'src/map/a.cpp::pa_detail::park#3:blocked'; }, ['STANDBY_SITE_DIFF:A_CODE']],
+  ['one site label changes', c => { c.codes.A_CODE.sites[0] = 'src/map/a.cpp::pa_detail::park#2:allowed'; }, ['STANDBY_SITE_DIFF:A_CODE']],
+  ['one code changes', c => { c.codes.C_CODE = c.codes.A_CODE; delete c.codes.A_CODE; }, ['STANDBY_CODE_NEW:C_CODE', 'STANDBY_CODE_GONE:A_CODE']],
+  ['sites move between codes', c => { [c.codes.A_CODE.sites[2], c.codes.B_CODE.sites[0]] = [c.codes.B_CODE.sites[0], c.codes.A_CODE.sites[2]]; }, ['STANDBY_SITE_DIFF:A_CODE', 'STANDBY_SITE_DIFF:B_CODE']],
+  ['a non-source prefix changes', c => { c.codes.A_CODE.sites[0] = 'other/owner.cpp::pa_detail::park#2:blocked'; }, ['STANDBY_SITE_DIFF:A_CODE']],
+]) test(`site owner contract: ${name}`, () => {
+  const committed = structuredClone(ownerContract), fresh = structuredClone(ownerContract);
+  change(fresh);
+  const before = structuredClone({ committed, fresh });
+  assert.deepEqual(diffContract(committed, fresh).map(line => line.split(' ')[0]), expected);
+  assert.deepEqual({ committed, fresh }, before, 'comparison must not rewrite provenance or sort inputs in place');
+});
+
 const nativeRoot = process.env.STANDBY_NATIVE_ROOT, nativeRepo = process.env.NATIVE_REPO;
 test('contract vs Native: re-derived from Native source it is the same set of codes and sites', { skip: nativeRoot || nativeRepo ? false : 'STANDBY_NATIVE_ROOT / NATIVE_REPO not set: the contract was not re-derived from Native' }, () => {
   const { files } = readNativeSources(nativeRoot ? { root: nativeRoot } : { repo: nativeRepo, ref: process.env.NATIVE_REF || 'origin/main' });
