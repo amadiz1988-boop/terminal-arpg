@@ -55,7 +55,6 @@ http.createServer(async (req, res) => {
     if(p==='/api/account' && req.method==='POST'){loggedIn=true;return sendJson(res,{account,character});}
     if(p==='/api/logout'||(p==='/api/account'&&req.method==='DELETE')){loggedIn=false;return sendJson(res,{ok:true});}
     if(p==='/api/web-experience/telemetry'){telemetry[loggedIn?'authenticated':'anonymous']++;res.writeHead(loggedIn?200:401,{'content-type':'application/json'});return res.end('{}');}
-    if(p==='/api/onboarding/advance') {res.writeHead(409,{'content-type':'application/json'});return res.end('{"error":"ISOLATED_UNEXPECTED_ADVANCE"}');}
 
     if (p === '/api/ro/agents/' + CHAR + '/ownership') return sendJson(res, { ownership: { charId: CHAR, owner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT', agentEnabled: true, agentMode: 'PERSISTENT_IDLE', revision: REV } });
     if (p === '/api/ro/agents/' + CHAR + '/controller') return sendJson(res, { charId: CHAR, available: true, controller: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT', agentEnabled: true, revision: REV, liveStatus: { fresh: true, resident: true, revision: REV, map: HUB } });
