@@ -70,13 +70,7 @@ function rig() {
     const playInterfaceEventSound = () => {}, requestAnimationFrame = fn => fn(), presentCombatEvent = () => {};
     const monsterDisplayName = () => '波利', localizedItemDisplayName = () => '道具';
     const damageAccumulation = { clear() {} };
-    ${presentation.replace(
-      /const \{[^}]*\} = window\.GhostIslandNativeLog\.createPresentation\(\{/,
-      'const __presentation = window.GhostIslandNativeLog.createPresentation({',
-    )}
-    const { formatLogTime, eventNode, resetNativeLog, updateNativeLogMap,
-      renderNativeLogFreshness, renderNativeCombatDelta, renderNativeCombatBatch,
-      shouldFollowLog, followLogBottom } = __presentation;
+    ${presentation}
     ${extract('renderEventDelta')}
     this.renderBatch = renderNativeCombatBatch;
     this.renderDelta = renderEventDelta;

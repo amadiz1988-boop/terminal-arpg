@@ -146,7 +146,7 @@
       const height = log.clientHeight;
       // clientHeight 0 means #log has no layout: its combat-window sits in the
       // "monitor" subtab group and is hidden while another subtab is shown. A hidden
-      // log cannot have been scrolled up, so keep following; it opens at the bottom.
+      // log cannot have been scrolled up, so keep following (the pre-change behavior).
       if (!(height > 0)) return true;
       return height >= log.scrollHeight || log.scrollTop + height >= log.scrollHeight - 5;
     }
