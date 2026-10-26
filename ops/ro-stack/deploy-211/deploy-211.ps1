@@ -69,20 +69,7 @@ $opsRoot=Normalize-DeployPath (Join-Path $ProductionRoot 'ops\ro-stack')
 $service=Normalize-DeployPath (Join-Path $opsRoot 'dashboard-service.ps1')
 $envCheck=Normalize-DeployPath (Join-Path $opsRoot 'check-dashboard-environment.ps1')
 $taskName='GhostIslandRO-CanonicalDashboard'
-function Get-ServiceMediaFiles([string]$candidate,[string[]]$removed){
-  $resolver=Join-Path $here '..\dashboard\service-media-list.mjs'
-  $mediaArgs=@('--repo-root',$ProductionRoot,'--overlay-root',$candidate)
-  foreach($path in $removed){$mediaArgs+=@('--removed-path',$path)}
-  $previousErrorAction=$ErrorActionPreference
-  try{
-    $ErrorActionPreference='Continue'
-    $raw=& node $resolver @mediaArgs 2>&1
-    $code=$LASTEXITCODE
-  }finally{$ErrorActionPreference=$previousErrorAction}
-  if($code -ne 0){throw "SERVICE_MEDIA_MANIFEST_INVALID($($raw -join '; '))"}
-  foreach($file in (($raw -join "`n")|ConvertFrom-Json)){[string]$file}
-}
-$allowedExt=@((Get-Content -LiteralPath (Join-Path $here 'allowed-ext.json') -Raw|ConvertFrom-Json))
+$allowedExt=$null # Load the policy on the first plan, after the tool directory is established.
 $ps=(Get-Command powershell.exe).Source
 Assert-FixtureRoot
 New-Item -ItemType Directory -Force -Path $run|Out-Null
@@ -126,6 +113,20 @@ function Get-BackendLoaded{
 # ------------------------------------------------------------------ plan (both modes)
 function Get-Plan{
   . (Join-Path $here 'paths.ps1')
+  if($null -eq $allowedExt){$script:allowedExt=@((Get-Content -LiteralPath (Join-Path $here 'allowed-ext.json') -Raw|ConvertFrom-Json))}
+  function Get-ServiceMediaFiles([string]$candidate,[string[]]$removed){
+    $resolver=Join-Path $here '..\dashboard\service-media-list.mjs'
+    $mediaArgs=@('--repo-root',$ProductionRoot,'--overlay-root',$candidate)
+    foreach($path in $removed){$mediaArgs+=@('--removed-path',$path)}
+    $previousErrorAction=$ErrorActionPreference
+    try{
+      $ErrorActionPreference='Continue'
+      $raw=& node $resolver @mediaArgs 2>&1
+      $code=$LASTEXITCODE
+    }finally{$ErrorActionPreference=$previousErrorAction}
+    if($code -ne 0){throw "SERVICE_MEDIA_MANIFEST_INVALID($($raw -join '; '))"}
+    foreach($file in (($raw -join "`n")|ConvertFrom-Json)){[string]$file}
+  }
   $blockers=@();$uncertain=@();$files=@()
   $prodFull=(Normalize-DeployPath $ProductionRoot)
   $cand=if(Test-Path -LiteralPath $CandidateDir -PathType Container){Normalize-DeployPath $CandidateDir}else{$null}
@@ -208,7 +209,7 @@ function Get-Plan{
     $ext=[IO.Path]::GetExtension($rel).ToLower()
     $mediaExt=$ext -in '.mp4','.mp3','.wav','.m4a'
     $listedMedia=$serviceMediaFiles -contains ($rel.Replace('\','/'))
-    if($e.action -eq 'put' -and $ext -notin $allowedExt){$blockers+="FILE_TYPE_NOT_IN_211_SCOPE($rel) - .ps1/.psd1/.exe/... are separate items"}
+    if($e.action -eq 'put' -and [IO.Path]::GetExtension($rel).ToLower() -notin $allowedExt){$blockers+="FILE_TYPE_NOT_IN_211_SCOPE($rel) - .ps1/.psd1/.exe/... are separate items"}
     elseif($e.action -eq 'put' -and $mediaExt -and -not $listedMedia){$blockers+="FILE_TYPE_NOT_IN_211_SCOPE($rel) - media must be on the service-media list"}
     $loadedHere=$scope -eq 'backend' -or ($scope -eq 'static_or_module' -and $backendLoaded -contains $rel.Substring('ops\ro-stack\dashboard\'.Length))
     if($loadedHere){$restart=$true}
