@@ -1,3 +1,9 @@
+## 2026-10-26 08:37:43 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #134 MERGED -> bb2b2e6116af1f2b2b66656f3fc8e6010a40dd5e
+
+head 807005becc712493cfe782f643e2687150cf6143, --match-head-commit
+
+CI GREEN, batch baseline a9f0f419049a1edbe99fe1798c034bf41d74a6e7, heads 807005becc712493cfe782f643e2687150cf6143,ef54d0e56c8f41cfe4d4b52978b1c05860098fd3,da555d80498785b30efdc3f53785db524e1fc67d, logs E:\codex-task-data\g211-merge-gate\runs\logs\native-batch-224fef8a230242e0af4025bae6307f04, 4567s
+
 ## 2026-10-26 08:36:26 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #134 @ 807005becc712493cfe782f643e2687150cf6143
 
 拆檔工具批次：PR140 匿名 namespace 改名補 using-directive（解 M1b Debug C2065）＋PR134 Q2 多 anchor＋PR136 Q3 append target
