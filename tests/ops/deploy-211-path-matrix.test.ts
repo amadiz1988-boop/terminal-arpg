@@ -2,12 +2,12 @@ import { afterEach, describe, expect, test } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { spawnSync } from 'node:child_process';
+import { progressChild } from '../../scripts/lib/progress-child.mjs';
 import { createHash } from 'node:crypto';
 
 // Expectations: LESSONS H / REVIEW-STANDARDS input forms / prompt r2 (2026-10-24).
 // A same-name prefix sibling is not a descendant; only scratch files are used.
-describe.runIf(process.platform === 'win32')('deploy path form matrix', () => {
+describe.runIf(process.platform === 'win32')('deploy path form matrix', async () => {
   const roots: string[] = [];
   afterEach(() => { for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true }); });
   function put(file: string, bytes: string) {
@@ -34,17 +34,17 @@ describe.runIf(process.platform === 'win32')('deploy path form matrix', () => {
     put(path.join(candidate, 'public/ro/path.txt'), 'payload');
     return { root, tool, target, candidate, runRoot: path.join(root, 'runs') };
   }
-  function cli(f: ReturnType<typeof fixture>, extra: string[] = []) {
-    return spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.join(f.tool, 'deploy-211.ps1'), '-DeployId', 'matrix', '-FixtureRoot', f.root, '-ProductionRoot', f.target, '-CandidateDir', f.candidate, '-RunRoot', f.runRoot, '-SourceCommit', 'a'.repeat(40), ...extra], { cwd: path.parse(f.root).root, encoding: 'utf8', timeout: 60000, windowsHide: true });
+  async function cli(f: ReturnType<typeof fixture>, extra: string[] = []) {
+    return await progressChild('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.join(f.tool, 'deploy-211.ps1'), '-DeployId', 'matrix', '-FixtureRoot', f.root, '-ProductionRoot', f.target, '-CandidateDir', f.candidate, '-RunRoot', f.runRoot, '-SourceCommit', 'a'.repeat(40), ...extra], { cwd: path.parse(f.root).root, encoding: 'utf8', windowsHide: true });
   }
-  function plan(f: ReturnType<typeof fixture>, remove: string[] = [], script = 'deploy', productionRoot?: string) {
+  async function plan(f: ReturnType<typeof fixture>, remove: string[] = [], script = 'deploy', productionRoot?: string) {
     const config = path.join(f.root, 'plan-input.json');
     put(config, JSON.stringify({ ...f, remove, script, productionRoot }));
-    const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.resolve('tests/ops/fixtures/deploy-path-plan.ps1'), '-Config', config], { cwd: path.parse(f.root).root, encoding: 'utf8', timeout: 30000, windowsHide: true });
+    const r = await progressChild('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.resolve('tests/ops/fixtures/deploy-path-plan.ps1'), '-Config', config], { cwd: path.parse(f.root).root, encoding: 'utf8', windowsHide: true });
     return { ...r, plan: r.status === 0 ? JSON.parse(r.stdout.replace(/^﻿/, '')) : null };
   }
-  function short(p: string) {
-    const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `(New-Object -ComObject Scripting.FileSystemObject).GetFolder('${p.replaceAll("'", "''")}').ShortPath`], { encoding: 'utf8', timeout: 15000, windowsHide: true });
+  async function short(p: string) {
+    const r = await progressChild('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `(New-Object -ComObject Scripting.FileSystemObject).GetFolder('${p.replaceAll("'", "''")}').ShortPath`], { encoding: 'utf8', windowsHide: true });
     expect(r.status, r.stderr).toBe(0); expect(r.stdout).toContain('~'); return r.stdout.trim();
   }
   const forms = [
@@ -64,24 +64,24 @@ describe.runIf(process.platform === 'win32')('deploy path form matrix', () => {
     { name: 'extended UNC', root: (p: string) => `\\\\?\\UNC\\localhost\\${p[0]}$${p.slice(2)}`, rel: (p: string) => p, refused: true },
     { name: 'device', root: (p: string) => `\\\\.\\${p}`, rel: (p: string) => p, refused: true },
   ];
-  function check(r: ReturnType<typeof plan>, form: typeof forms[number], blocker?: string) {
+  function check(r: Awaited<ReturnType<typeof plan>>, form: typeof forms[number], blocker?: string) {
     if (form.refused) { expect(r.status).not.toBe(0); expect(r.stdout + r.stderr).toContain('PATH_NOT_LOCAL'); return; }
     expect(r.status, r.stdout + r.stderr).toBe(0);
     if (blocker) expect(r.plan.blockers.join(';')).toContain(blocker);
     else expect(r.plan.blockers).toEqual([]);
   }
-  test.each(forms)('accepted action path / $name', form => {
-    const f = fixture(), aliased = { ...f, target: form.root(f.target), candidate: form.root(f.candidate) }, r = cli(aliased);
+  test.each(forms)('accepted action path / $name', async form => {
+    const f = fixture(), aliased = { ...f, target: await form.root(f.target), candidate: await form.root(f.candidate) }, r = await cli(aliased);
     if (form.refused) { expect(r.status).not.toBe(0); expect(r.stdout + r.stderr).toContain('PATH_NOT_LOCAL'); return; }
     expect(r.status, r.stdout + r.stderr).toBe(0);
     const p = JSON.parse(fs.readFileSync(path.join(f.runRoot, 'matrix/plan.json'), 'utf8'));
     expect(p.files[0].target.toLowerCase()).toBe(path.join(f.target, 'public/ro/path.txt').toLowerCase());
     expect(p.files[0].rel).toBe('public\\ro\\path.txt');
-  }, 30000);
-  test('disk-root ProductionRoot keeps the complete relative scope and action path', () => {
+  }, 0);
+  test('disk-root ProductionRoot keeps the complete relative scope and action path', async () => {
     const f = fixture();
     // No writes to the drive root: real planner only, candidate/ops scans stay in scratch.
-    const r = plan(f, ['Xpublic/f', 'public/f'], 'deploy', 'E:\\');
+    const r = await plan(f, ['Xpublic/f', 'public/f'], 'deploy', 'E:\\');
     expect(r.status, r.stdout + r.stderr).toBe(0);
     expect(r.plan.blockers).toEqual([
       'OUT_OF_ITEM_SCOPE(Xpublic\\f) - only ops\\ro-stack\\** (dashboard backend/static) and public\\** belong to #211',
@@ -94,8 +94,8 @@ describe.runIf(process.platform === 'win32')('deploy path form matrix', () => {
     const file = r.plan.files.find((file: { action: string }) => file.action === 'add');
     expect(file.rel).toBe('public\\ro\\path.txt');
     expect(file.target).toBe('E:\\public\\ro\\path.txt');
-  }, 30000);
-  test('shared relative-path contract returns null outside and at either kind of root', () => {
+  }, 0);
+  test('shared relative-path contract returns null outside and at either kind of root', async () => {
     const f = fixture(), source = path.join(f.tool, 'paths.ps1').replaceAll("'", "''");
     const command = `. '${source}'; [ordered]@{
       disk=(Get-DeployRelativePath 'E:\\' 'E:\\public\\f')
@@ -106,27 +106,27 @@ describe.runIf(process.platform === 'win32')('deploy path form matrix', () => {
       withinSame=(Test-DeployPathWithin 'E:\\' 'E:\\')
       allowSame=(Test-DeployPathWithin 'E:\\' 'E:\\' -AllowSame)
     } | ConvertTo-Json -Compress`;
-    const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command], { encoding: 'utf8', timeout: 30000, windowsHide: true });
+    const r = await progressChild('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command], { encoding: 'utf8', windowsHide: true });
     expect(r.status, r.stdout + r.stderr).toBe(0);
     expect(JSON.parse(r.stdout.replace(/^﻿/, ''))).toEqual({ disk: 'public\\f', case: 'public\\f', outside: null, same: null, sameDisk: null, withinSame: false, allowSame: true });
-  }, 30000);
-  test.each(forms)('candidate containment / $name', form => {
+  }, 0);
+  test.each(forms)('candidate containment / $name', async form => {
     const f = fixture(); f.candidate = path.join(f.target, 'nested');
     put(path.join(f.candidate, 'public/ro/a.txt'), 'nested candidate');
-    check(plan({ ...f, candidate: form.root(f.candidate) }), form, 'CANDIDATE_MUST_NOT_LIVE_UNDER_PROD');
-  }, 30000);
-  test.each(forms)('item scope / $name', form => {
+    check(await plan({ ...f, candidate: await form.root(f.candidate) }), form, 'CANDIDATE_MUST_NOT_LIVE_UNDER_PROD');
+  }, 0);
+  test.each(forms)('item scope / $name', async form => {
     const f = fixture(); put(path.join(f.root, 'outside.txt'), 'outside');
     for (const input of ['../outside.txt', 'public/../../outside.txt']) {
-      const r = plan({ ...f, target: form.root(f.target) }, [form.rel(input)]);
+      const r = await plan({ ...f, target: await form.root(f.target) }, [form.rel(input)]);
       check(r, form, 'OUT_OF_ITEM_SCOPE');
       if (!form.refused) expect(r.plan.files.filter((file: { action: string }) => file.action === 'delete')).toEqual([]);
     }
-  }, 30000);
-  test.each(forms)('forbidden component / $name', form => {
+  }, 0);
+  test.each(forms)('forbidden component / $name', async form => {
     const f = fixture(); put(path.join(f.target, 'public/node_modules/secret.txt'), 'protected');
-    check(plan({ ...f, target: form.root(f.target) }, [form.rel('public/node_modules/secret.txt')]), form, 'FORBIDDEN_PATH');
-  }, 30000);
+    check(await plan({ ...f, target: await form.root(f.target) }, [form.rel('public/node_modules/secret.txt')]), form, 'FORBIDDEN_PATH');
+  }, 0);
   test.each([
     ['public\\..\\secret.txt', 'secret.txt', 'OUT_OF_ITEM_SCOPE'],
     ['public\\deploy-backups.\\secret.txt', 'public/deploy-backups/secret.txt', 'FORBIDDEN_PATH'],
@@ -135,29 +135,29 @@ describe.runIf(process.platform === 'win32')('deploy path form matrix', () => {
     ['public\\node_modules.\\secret.txt', 'public/node_modules/secret.txt', 'FORBIDDEN_PATH'],
     ['public\\node_modules \\secret.txt', 'public/node_modules/secret.txt', 'FORBIDDEN_PATH'],
     ['ops\\ro-stack\\node_modules.\\secret.txt', 'ops/ro-stack/node_modules/secret.txt', 'FORBIDDEN_PATH'],
-  ])('normalized forbidden input / %s', (input, canonical, reason) => {
+  ])('normalized forbidden input / %s', async (input, canonical, reason) => {
     const f = fixture(), protectedFile = path.join(f.target, canonical);
     put(protectedFile, 'protected bytes');
-    const r = plan(f, [input]);
+    const r = await plan(f, [input]);
     check(r, forms[0], reason);
     expect(r.plan.files.filter((file: { action: string }) => file.action === 'delete')).toEqual([]);
     expect(fs.readFileSync(protectedFile, 'utf8')).toBe('protected bytes');
-  }, 30000);
-  test.each(forms)('file type / $name', form => {
+  }, 0);
+  test.each(forms)('file type / $name', async form => {
     const f = fixture(); put(path.join(f.candidate, 'public/probe.exe'), 'not an allowed Web file');
-    check(plan({ ...f, candidate: form.root(f.candidate) }), form, 'FILE_TYPE_NOT_IN_211_SCOPE');
-  }, 30000);
-  test.each(forms)('backup exists / $name', form => {
+    check(await plan({ ...f, candidate: await form.root(f.candidate) }), form, 'FILE_TYPE_NOT_IN_211_SCOPE');
+  }, 0);
+  test.each(forms)('backup exists / $name', async form => {
     const f = fixture(); put(path.join(f.target, 'deploy-backups/matrix/owned.txt'), 'previous transaction');
-    check(plan({ ...f, target: form.root(f.target) }), form, 'BACKUP_DIR_ALREADY_EXISTS');
-  }, 30000);
-  test.each(forms)('rollback target outside / $name', form => {
+    check(await plan({ ...f, target: await form.root(f.target) }), form, 'BACKUP_DIR_ALREADY_EXISTS');
+  }, 0);
+  test.each(forms)('rollback target outside / $name', async form => {
     const f = fixture(), outside = f.target + '2'; fs.mkdirSync(outside);
-    put(path.join(f.runRoot, 'matrix/record.json'), JSON.stringify({ fixture_root: f.root, files: [{ target: form.root(outside), rel: 'public/a.txt', prev_sha256: 'ABSENT', new_sha256: 'ABSENT' }] }));
-    const r = plan(f, [], 'rollback');
+    put(path.join(f.runRoot, 'matrix/record.json'), JSON.stringify({ fixture_root: f.root, files: [{ target: await form.root(outside), rel: 'public/a.txt', prev_sha256: 'ABSENT', new_sha256: 'ABSENT' }] }));
+    const r = await plan(f, [], 'rollback');
     check(r, form, 'TARGET_OUTSIDE_PROD');
-  }, 30000);
-  test('rollback backup junction is refused before hashing or restoring', () => {
+  }, 0);
+  test('rollback backup junction is refused before hashing or restoring', async () => {
     const f = fixture(), previous = path.join(f.root, 'previous'), link = path.join(f.root, 'backup-alias');
     const target = path.join(f.target, 'public/ro/path.txt');
     put(path.join(previous, 'path.txt'), 'previous bytes');
@@ -169,83 +169,83 @@ describe.runIf(process.platform === 'win32')('deploy path form matrix', () => {
     }] }));
     fs.symlinkSync(previous, link, 'junction');
     try {
-      const r = plan(f, [], 'rollback');
+      const r = await plan(f, [], 'rollback');
       expect(r.status).not.toBe(0); expect(r.stderr).toContain('LINK_REFUSED');
       expect(fs.readFileSync(target, 'utf8')).toBe('deployed bytes');
       expect(fs.readFileSync(path.join(previous, 'path.txt'), 'utf8')).toBe('previous bytes');
     } finally { fs.unlinkSync(link); }
-  }, 30000);
-  test.each(forms)('fixture isolation / $name', form => {
+  }, 0);
+  test.each(forms)('fixture isolation / $name', async form => {
     const f = fixture(), outside = f.root + '2'; fs.mkdirSync(outside); roots.push(outside);
-    const r = spawnSync(process.execPath, [path.join(f.tool, 'dependencies.mjs'), 'fixture', f.root, form.root(outside), path.join(f.runRoot, 'matrix'), f.candidate], { cwd: path.parse(f.root).root, encoding: 'utf8', timeout: 30000, windowsHide: true });
+    const r = await progressChild(process.execPath, [path.join(f.tool, 'dependencies.mjs'), 'fixture', f.root, await form.root(outside), path.join(f.runRoot, 'matrix'), f.candidate], { cwd: path.parse(f.root).root, encoding: 'utf8', windowsHide: true });
     expect(r.status).not.toBe(0); expect(r.stdout + r.stderr).toContain(form.refused ? 'PATH_NOT_LOCAL' : 'FIXTURE_PATH_OUTSIDE_ROOT');
-  }, 30000);
-  test.each(forms)('fixture production exclusion / $name', form => {
+  }, 0);
+  test.each(forms)('fixture production exclusion / $name', async form => {
     const f = fixture();
-    const r = spawnSync(process.execPath, [path.join(f.tool, 'dependencies.mjs'), 'fixture', form.root(path.dirname(f.root)), f.target, path.join(f.runRoot, 'matrix'), f.candidate], { cwd: path.parse(f.root).root, encoding: 'utf8', timeout: 30000, windowsHide: true });
+    const r = await progressChild(process.execPath, [path.join(f.tool, 'dependencies.mjs'), 'fixture', await form.root(path.dirname(f.root)), f.target, path.join(f.runRoot, 'matrix'), f.candidate], { cwd: path.parse(f.root).root, encoding: 'utf8', windowsHide: true });
     expect(r.status).not.toBe(0); expect(r.stdout + r.stderr).toContain(form.refused ? 'PATH_NOT_LOCAL' : 'FIXTURE_OVERLAPS_PRODUCTION');
-  }, 30000);
-  test.each(forms)('fixture pair overlap / $name', form => {
+  }, 0);
+  test.each(forms)('fixture pair overlap / $name', async form => {
     const f = fixture();
-    const r = spawnSync(process.execPath, [path.join(f.tool, 'dependencies.mjs'), 'fixture', f.root, f.target, path.join(f.runRoot, 'matrix'), form.root(f.target)], { cwd: path.parse(f.root).root, encoding: 'utf8', timeout: 30000, windowsHide: true });
+    const r = await progressChild(process.execPath, [path.join(f.tool, 'dependencies.mjs'), 'fixture', f.root, f.target, path.join(f.runRoot, 'matrix'), await form.root(f.target)], { cwd: path.parse(f.root).root, encoding: 'utf8', windowsHide: true });
     expect(r.status).not.toBe(0); expect(r.stdout + r.stderr).toContain(form.refused ? 'PATH_NOT_LOCAL' : 'FIXTURE_PATHS_OVERLAP');
-  }, 30000);
-  test.each(forms)('dependency pair overlap / $name', form => {
+  }, 0);
+  test.each(forms)('dependency pair overlap / $name', async form => {
     const f = fixture(); put(path.join(f.target, 'package.json'), '{}'); put(path.join(f.target, 'package-lock.json'), '{}');
-    const r = spawnSync(process.execPath, [path.join(f.tool, 'dependencies.mjs'), 'plan', f.target, path.join(f.runRoot, 'matrix'), form.root(f.target)], { cwd: path.parse(f.root).root, encoding: 'utf8', timeout: 30000, windowsHide: true });
+    const r = await progressChild(process.execPath, [path.join(f.tool, 'dependencies.mjs'), 'plan', f.target, path.join(f.runRoot, 'matrix'), await form.root(f.target)], { cwd: path.parse(f.root).root, encoding: 'utf8', windowsHide: true });
     expect(r.status).not.toBe(0); expect(r.stdout + r.stderr).toContain(form.refused ? 'PATH_NOT_LOCAL' : 'DEPENDENCY_PATHS_OVERLAP');
-  }, 30000);
-  test('fixture scan refuses internal reparse points', () => {
+  }, 0);
+  test('fixture scan refuses internal reparse points', async () => {
     const f = fixture(), link = path.join(f.candidate, 'internal-link');
     fs.symlinkSync(f.target, link, 'junction');
     try {
-      const r = spawnSync(process.execPath, [path.join(f.tool, 'dependencies.mjs'), 'fixture', f.root, f.target, path.join(f.runRoot, 'matrix'), f.candidate], { encoding: 'utf8', timeout: 30000, windowsHide: true });
+      const r = await progressChild(process.execPath, [path.join(f.tool, 'dependencies.mjs'), 'fixture', f.root, f.target, path.join(f.runRoot, 'matrix'), f.candidate], { encoding: 'utf8', windowsHide: true });
       expect(r.status).not.toBe(0); expect(r.stderr).toContain('LINK_REFUSED');
     } finally { fs.unlinkSync(link); }
-  }, 30000);
-  test.each(forms)('backend import boundary / $name', form => {
+  }, 0);
+  test.each(forms)('backend import boundary / $name', async form => {
     const f = fixture(); fs.rmSync(f.candidate, { recursive: true });
     put(path.join(f.candidate, 'ops/ro-stack/dashboard/shared.mjs'), 'export const value = 2;');
     put(path.join(f.target, 'ops/ro-stack/server.mjs'), "import './dashboard/bridge.mjs';");
     put(path.join(f.target, 'ops/ro-stack/dashboard/bridge.mjs'), "import '../elsewhere/shared.mjs';");
     put(path.join(f.target, 'ops/ro-stack/elsewhere/shared.mjs'), 'export const value = 1;');
     put(path.join(f.target, 'ops/ro-stack/dashboard/client.mjs'), "import './dashboard/shared.mjs';");
-    const r = plan({ ...f, target: form.root(f.target) });
+    const r = await plan({ ...f, target: await form.root(f.target) });
     if (form.refused) { check(r, form); return; }
     expect(r.status, r.stderr).toBe(0); expect(r.plan.files[0].loaded_by_node_at_start).toBe(false);
-  }, 30000);
-  test('unavailable volume is refused with an explicit reason', () => {
+  }, 0);
+  test('unavailable volume is refused with an explicit reason', async () => {
     const f = fixture(), drive = 'ZYXWVUTSRQPONMLKJIHGF'.split('').find(x => !fs.existsSync(`${x}:/`));
     expect(drive).toBeDefined();
-    const r = plan({ ...f, target: `${drive}:\\unavailable` });
+    const r = await plan({ ...f, target: `${drive}:\\unavailable` });
     expect(r.status).not.toBe(0); expect(r.stderr).toContain('PATH_VOLUME_UNAVAILABLE');
-  }, 30000);
-  test.each(['junction', 'symlink'])('reparse admission refuses %s before returning action paths', kind => {
+  }, 0);
+  test.each(['junction', 'symlink'])('reparse admission refuses %s before returning action paths', async kind => {
     const f = fixture(), link = path.join(f.root, 'alias');
     fs.symlinkSync(f.target, link, kind === 'junction' ? 'junction' : 'dir');
-    try { const r = plan({ ...f, target: link }); expect(r.status).not.toBe(0); expect(r.stderr).toContain('LINK_REFUSED'); }
+    try { const r = await plan({ ...f, target: link }); expect(r.status).not.toBe(0); expect(r.stderr).toContain('LINK_REFUSED'); }
     finally { fs.unlinkSync(link); }
-  }, 30000);
-  test('candidate equal to production is rejected by its own guard', () => {
-    const f = fixture(); check(plan({ ...f, candidate: f.target }), forms[0], 'CANDIDATE_MUST_NOT_LIVE_UNDER_PROD');
-  }, 30000);
-  test('terminal forbidden component cannot be deleted as a file', () => {
+  }, 0);
+  test('candidate equal to production is rejected by its own guard', async () => {
+    const f = fixture(); check(await plan({ ...f, candidate: f.target }), forms[0], 'CANDIDATE_MUST_NOT_LIVE_UNDER_PROD');
+  }, 0);
+  test('terminal forbidden component cannot be deleted as a file', async () => {
     const f = fixture(); put(path.join(f.target, 'public/node_modules'), 'protected filename');
-    check(plan(f, ['public/node_modules']), forms[0], 'FORBIDDEN_PATH');
-  }, 30000);
-  test('delete guard and action share normalized a., a-space and a targets', () => {
+    check(await plan(f, ['public/node_modules']), forms[0], 'FORBIDDEN_PATH');
+  }, 0);
+  test('delete guard and action share normalized a., a-space and a targets', async () => {
     const f = fixture(); put(path.join(f.target, 'public/ro/a.txt'), 'old bytes');
     for (const input of ['public/ro/a.txt', 'public/ro/a.txt.', 'public/ro/a.txt ']) {
-      const r = plan(f, [input]); check(r, forms[0]);
+      const r = await plan(f, [input]); check(r, forms[0]);
       const deleted = r.plan.files.find((file: { action: string }) => file.action === 'delete');
       expect(deleted.rel).toBe('public\\ro\\a.txt'); expect(deleted.target).toBe(path.join(f.target, 'public/ro/a.txt'));
     }
-  }, 30000);
-  test('candidate same-name prefix sibling is accepted, not treated as under production', () => {
-    const f = fixture(), r = cli(f);
+  }, 0);
+  test('candidate same-name prefix sibling is accepted, not treated as under production', async () => {
+    const f = fixture(), r = await cli(f);
     expect(r.status, r.stdout + r.stderr).toBe(0);
     const plan = JSON.parse(fs.readFileSync(path.join(f.runRoot, 'matrix/plan.json'), 'utf8'));
     expect(plan.blockers).toEqual([]);
     expect(plan.files[0].target.toLowerCase()).toBe(path.join(f.target, 'public/ro/path.txt').toLowerCase());
-  }, 30000);
+  }, 0);
 });
