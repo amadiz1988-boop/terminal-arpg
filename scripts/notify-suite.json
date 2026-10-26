@@ -255,7 +255,8 @@
     "scripts/test-g211-f052-mutations.mjs",
     "scripts/test-g211-f098-retirement.mjs",
     "scripts/test-f018-presence.mjs",
-    "scripts/test-f018-presence-mutations.mjs"
+    "scripts/test-f018-presence-mutations.mjs",
+    "scripts/test-g211-f028-wc-combat-page.mjs"
   ],
   [
     "node",
@@ -844,13 +845,6 @@
     "--max-old-space-size=2048",
     "--test-timeout=60000",
     "scripts/test-g211-wgate-g1a.mjs"
-  ],
-  [
-    "node",
-    "--max-old-space-size=2048",
-    "--test",
-    "--test-timeout=60000",
-    "scripts/test-g211-f028-wc-combat-page.mjs"
   ],
   [
     "node",
