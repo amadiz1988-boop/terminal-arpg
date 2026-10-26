@@ -44,11 +44,11 @@ function rig(options) {
     applyLiveStatusToCharacter: async (_account, character) => ({character, liveStatus: null}),
     buildEdenCourseAQuestJournal: () => ({}), allowedFirstJobIds: new Set(), localizedItemName: () => '',
     logProjectionMaximumDelta: 100, logProjectionInitialLines: 20, coalesceCombatEvents: () => [],
-    coalesceCombatEventLines: () => [], readNativeCombatLog: async () => ({events: [], lines: []}),
+    coalesceCombatEventLines: () => [],
     readPlayerGameplayCommands: async () => ({events: []}), playerGameplayLiveStatus});
   vm.runInContext(slice('function observationInterestFromInput(', 'async function applyWebPresenceUpdate('), context);
   vm.runInContext(slice('function optionalNumber(', '// Counters carried by the Native frame'), context);
-  vm.runInContext(slice('function characterIsServerAgentControlled(', '\n// Native SERVER_AGENT combat terminal source'), context);
+  vm.runInContext(slice('function characterIsServerAgentControlled(', 'function persistentLifeEventSchemaUnavailable('), context);
   vm.runInContext(slice('function pushedControllerStatus(', 'async function currentCharacterLiveSnapshot('), context);
   relay.onEvent(event => h.cache.accept(event));
   const route = slice("    if (url.pathname === '/api/state') {", "    if (url.pathname === '/api/rankings'");
