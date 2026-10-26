@@ -9135,17 +9135,19 @@ async function serveFile(pathname, response, request) {
   if (/^[\\/]admin[\\/:]/i.test(underWebRoot) && !adminActorFromRequest(request)) return false;
   try {
     // Theme films are streamed in byte ranges; iOS Safari requires 206 for video.
-    if (extname(target).toLowerCase() === '.mp4') return await serveMediaRange(target, response, request);
+    // Content-hashed films (Heimdall, Kafra, Valkyrie) share the immutable+ETag
+    // handler first; it returns false for every other name, which keeps the
+    // ordinary max-age=86400 range response.
     const content = await readFile(target);
     const cachePathname = underWebRoot ? underWebRoot.replaceAll('\\', '/') : pathname;
     if (serveServiceEntryMedia(cachePathname, content, response, request, securityHeaders)) return true;
+    if (extname(target).toLowerCase() === '.mp4') return serveMediaRange(content, response, request);
     return serveStaticContent(cachePathname, target, content, response, request, mime, securityHeaders);
   } catch {
     return await serveRuntimeMapField(pathname, response);
   }
 }
-async function serveMediaRange(target, response, request) {
-  const content = await readFile(target);
+function serveMediaRange(content, response, request) {
   const size = content.length;
   const headers = {
     'content-type': mime['.mp4'],

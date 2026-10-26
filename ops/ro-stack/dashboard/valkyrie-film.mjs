@@ -7,15 +7,27 @@
 import {create} from './krm-frozen-shared.mjs';
 import {serviceMusic} from './service-audio.mjs';
 const ROOT = '/assets/ui-themes/valkyrie/';
+// SHA256 prefix of the private bytes (not in Git). The HTTP handler refuses the
+// immutable cache unless the file's digest still starts with this prefix.
+const VALKYRIE_HASH = Object.freeze({
+  v1: '956202c524dc8e93', v1Poster: '7524939d6762e331',
+  v2: '5f992c7df7b25923', v2Poster: 'c30691b8cd34d126',
+  v3: '35c66aab8895db11', v3Poster: '718ce485b6998f6a',
+  v4: '79c51e7954c2ff84', v4Poster: 'fa1470c5cffda27e',
+  v5: '7a7932bedf0ccf2d', v5Poster: '733bfedd10108054',
+  bgm: 'b35ca8c0a385d5f5',
+});
 // Four Symbols plus Qilin; each carries its own accent for the glass window and banner.
 export const VALKYRIE_FILMS = Object.freeze([
   {id: 'v1', label: '青龍', accent: '46 160 130'}, {id: 'v2', label: '白虎', accent: '84 104 140'},
   {id: 'v3', label: '朱雀', accent: '205 70 50'}, {id: 'v4', label: '玄武', accent: '40 95 85'}, {id: 'v5', label: '麒麟', accent: '200 150 40'},
-].map(f => Object.freeze({...f, src: ROOT + 'valkyrie-' + f.id + '.mp4', poster: ROOT + 'valkyrie-' + f.id + '-poster.jpg'})));
+].map(f => Object.freeze({...f,
+  src: ROOT + 'valkyrie-' + f.id + '.' + VALKYRIE_HASH[f.id] + '.mp4',
+  poster: ROOT + 'valkyrie-' + f.id + '-poster.' + VALKYRIE_HASH[f.id + 'Poster'] + '.jpg'})));
 export const VALKYRIE_TIMING = Object.freeze({loopEnd: 4.92, shockAt: 5.0, hitAt: 5.18, shockEnd: 7.35});
 // Background music: user-supplied 轉職BGM, looped while the service is open. A 2 s fade-in runs
 // once in script (not baked into the file) so later loops restart at full level.
-export const VALKYRIE_BGM = Object.freeze({src: ROOT + 'valkyrie-bgm.mp3', fadeMs: 2000});
+export const VALKYRIE_BGM = Object.freeze({src: ROOT + 'valkyrie-bgm.' + VALKYRIE_HASH.bgm + '.mp3', fadeMs: 2000});
 const LAST_KEY = 'valkyrie-film-last';
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 

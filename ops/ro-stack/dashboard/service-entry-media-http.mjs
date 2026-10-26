@@ -1,26 +1,28 @@
 import {SERVICE_HEIMDALL_MEDIA} from './service-entry-heimdall.mjs';
 import {createHash} from 'node:crypto';
-// Kafra Jensen films and posters use content-hash names; the name must match the bytes.
-const KAFRA_FILM = /^\/assets\/ui-themes\/kafra\/JENSEN\/jensen-[a-z0-9]+\.([0-9a-f]{16})\.(mp4|jpg|wav)$/;
-const KAFRA_TYPES = {mp4:'video/mp4', jpg:'image/jpeg', wav:'audio/wav'};
-const kafraDigests = new Map();
-function kafraFilmAsset(pathname, content) {
-  const match = KAFRA_FILM.exec(pathname);
+// Content-hash names only. The 16 hex in the name must be a prefix of the bytes'
+// SHA256, the same rule Kafra Jensen films already use. Unhashed names stay on the
+// ordinary static cache (they can change under one URL, so they cannot be immutable).
+const HASHED_MEDIA = /^\/assets\/ui-themes\/(?:kafra\/JENSEN\/jensen-[a-z0-9]+|valkyrie\/valkyrie-(?:v[1-5](?:-poster)?|bgm))\.([0-9a-f]{16})\.(mp4|jpg|wav|mp3)$/;
+const HASHED_TYPES = {mp4:'video/mp4', jpg:'image/jpeg', wav:'audio/wav', mp3:'audio/mpeg'};
+const hashedDigests = new Map();
+function hashedMediaAsset(pathname, content) {
+  const match = HASHED_MEDIA.exec(pathname);
   if (!match) return null;
-  let sha256 = kafraDigests.get(pathname);
-  if (!sha256) { sha256 = createHash('sha256').update(content).digest('hex'); kafraDigests.set(pathname, sha256); }
+  let sha256 = hashedDigests.get(pathname);
+  if (!sha256) { sha256 = createHash('sha256').update(content).digest('hex'); hashedDigests.set(pathname, sha256); }
   if (!sha256.startsWith(match[1])) return null;
-  return {sha256, video: match[2] === 'mp4', type: KAFRA_TYPES[match[2]]};
+  return {sha256, video: match[2] === 'mp4', type: HASHED_TYPES[match[2]]};
 }
 // Exact immutable names only. Asset admission verifies bytes before promotion.
 export function serveServiceEntryMedia(pathname, content, response, request = {}, securityHeaders = {}) {
   const heimdall = SERVICE_HEIMDALL_MEDIA.find(a => a.url === pathname);
-  const kafra = heimdall ? null : kafraFilmAsset(pathname, content);
-  const asset = heimdall ?? kafra;
+  const hashed = heimdall ? null : hashedMediaAsset(pathname, content);
+  const asset = heimdall ?? hashed;
   if (!asset) return false;
-  const video = heimdall ? pathname.endsWith('.mp4') : kafra.video;
+  const video = heimdall ? pathname.endsWith('.mp4') : hashed.video;
   const etag = `"${asset.sha256}"`;
-  const headers = {...securityHeaders, 'content-type':kafra ? kafra.type : video ? 'video/mp4' : 'image/webp',
+  const headers = {...securityHeaders, 'content-type':hashed ? hashed.type : video ? 'video/mp4' : 'image/webp',
     'content-length':content.length, 'cache-control':'public, max-age=31536000, immutable',
     'x-content-type-options':'nosniff', etag, ...(video ? {'accept-ranges':'bytes'} : {})};
   if (request.headers?.['if-none-match'] === etag) {
