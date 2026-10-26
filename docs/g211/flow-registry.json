@@ -63,7 +63,7 @@
   {"id":"F024","domain":"登入/session","name":"活動時間更新","mechanism":"經全域寫入佇列的 UPDATE","owner":"保留但不進全域佇列"},
   {"id":"F025","domain":"觀測","name":"體驗量測上傳","mechanism":"事件觸發（允許）","owner":"保留"},
   {"id":"F026","domain":"戰鬥紀錄","name":"獨立戰鬥串流","mechanism":"推送，但 gameplay.combatFrame 沒有產生者（INFERENCE：永遠不送）","owner":"退休；戰鬥只走主串流 combat frame"},
-  {"id":"F027","domain":"戰鬥紀錄","name":"/api/events 舊輪詢端點","mechanism":"輪詢端點殘留","owner":"移除端點"},
+  {"id":"F027","domain":"戰鬥紀錄","name":"/api/events 舊輪詢端點","mechanism":"路由保留給 live 讀取；COMBAT_PAGE 不讀戰鬥表，回 COMBAT_PUSH_ONLY","owner":"移除端點"},
   {"id":"F028","domain":"戰鬥紀錄","name":"戰鬥紀錄推送","mechanism":"推送（每角色 64 筆環形）","owner":"保留；gap 留缺訊標記並繼續即時事件，不重開 SSE 或要求 base"},
   {"id":"F029","domain":"戰鬥紀錄","name":"戰鬥 gap 重開整條串流","mechanism":"整條重連","owner":"同一條連線要 base（SNAP）"},
   {"id":"F030","domain":"背包/道具","name":"使用道具","mechanism":"樂觀更新＋請求 202＋等推送欄位 7 秒固定期限＋之後整份 refresh；被拒永遠等滿 7 秒再回滾","owner":"送一次→202 ACK→command frame（結果＋原因）＋背包 delta；被拒 ≤300 ms 回滾並顯示原因"},

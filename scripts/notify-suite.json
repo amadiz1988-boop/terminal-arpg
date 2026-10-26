@@ -843,7 +843,8 @@
     "node",
     "--max-old-space-size=2048",
     "--test-timeout=60000",
-    "scripts/test-g211-wgate-g1a.mjs"
+    "scripts/test-g211-wgate-g1a.mjs",
+    "scripts/test-g211-f028-wc-combat-page.mjs"
   ],
   [
     "node",

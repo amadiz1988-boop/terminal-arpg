@@ -44,7 +44,7 @@ function rig(options) {
     applyLiveStatusToCharacter: async (_account, character) => ({character, liveStatus: null}),
     buildEdenCourseAQuestJournal: () => ({}), allowedFirstJobIds: new Set(), localizedItemName: () => '',
     logProjectionMaximumDelta: 100, logProjectionInitialLines: 20, coalesceCombatEvents: () => [],
-    coalesceCombatEventLines: () => [], readNativeCombatLog: async () => ({events: [], lines: []}),
+    coalesceCombatEventLines: () => [],
     readPlayerGameplayCommands: async () => ({events: []}), playerGameplayLiveStatus});
   vm.runInContext(slice('function observationInterestFromInput(', 'async function applyWebPresenceUpdate('), context);
   vm.runInContext(slice('function optionalNumber(', '// Counters carried by the Native frame'), context);

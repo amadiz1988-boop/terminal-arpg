@@ -3,9 +3,6 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import {
   playerGameplayLiveStatus,
-  readPlayerCombatEvents,
-  decodePlayerCombatCursor,
-  encodePlayerCombatCursor,
   readPlayerGameplayCommands,
 } from '../ops/ro-stack/player-gameplay-log.mjs';
 
@@ -72,23 +69,6 @@ assert.equal(playerGameplayLiveStatus({ ...live, runtimePhase: 'IDLE', agentMode
 
 const app = await readFile('ops/ro-stack/dashboard/app.js', 'utf8');
 const dashboard = await readFile('ops/ro-stack/dashboard.mjs', 'utf8');
-function extractFunction(source, name) {
-  const start = source.indexOf(`function ${name}(`);
-  assert.ok(start >= 0, `missing ${name}`);
-  const open = source.indexOf('{', start);
-  let depth = 0;
-  for (let index = open; index < source.length; index += 1) {
-    if (source[index] === '{') depth += 1;
-    if (source[index] === '}') {
-      depth -= 1;
-      if (depth === 0) {
-        const begin = source.slice(start - 6, start) === 'async ' ? start - 6 : start;
-        return source.slice(begin, index + 1);
-      }
-    }
-  }
-  throw new Error(`unclosed ${name}`);
-}
 // This legacy command projection remains server-side; the Player LOG now renders
 // Native combat pushes, covered through actual presentation in test-g285-combat-push.
 assert.doesNotMatch(app, /function renderGameplayLogDelta\(/);
@@ -116,35 +96,19 @@ assert.doesNotMatch(app, /renderGameplayLogDelta\(data\.gameplayLog\)/);
 assert.match(app, /stream\.addEventListener\('combat'/);
 assert.match(dashboard, /readPlayerGameplayCommands\(\s*sql, account, url\.searchParams\.get\('gameplayCursor'\)/);
 assert.match(dashboard, /gameplayLog,/);
-const combatContext = {
-  readPlayerCombatEvents,
-  decodePlayerCombatCursor,
-  encodePlayerCombatCursor,
-  logProjectionInitialLines: 100,
-  sql: async () => '',
-  nativeCombatEventLineForRow: () => null,
-};
-vm.createContext(combatContext);
-vm.runInContext(extractFunction(dashboard, 'readNativeCombatLog'), combatContext);
-assert.equal((await combatContext.readNativeCombatLog(account, null)).reset, true);
-const zeroCursor = await combatContext.readNativeCombatLog(account, 'combat:v1:0');
-assert.equal(zeroCursor.reset, false);
-assert.equal(zeroCursor.cursor, 'combat:v1:0');
-combatContext.sql = async () => { throw new Error("persistent_agent_combat_event doesn't exist"); };
-const unavailable = await combatContext.readNativeCombatLog(account, 'combat:v1:0');
-assert.equal(unavailable.available, false);
-assert.equal(unavailable.events.length, 0);
-// Exercise the actual route response mapping: PA ledger failure must not fall
-// back to session stdout, and an unrelated legacy session keeps its old path.
+// Combat facts no longer come from this route. A combat page keeps an empty log
+// and never falls back to the old session text.
 const routeStart = dashboard.indexOf('cursor: nativeLog');
 const routeEnd = dashboard.indexOf('gameplayLog,', routeStart);
 const responseMapping = dashboard.slice(routeStart, routeEnd);
-const routeContext = {nativeLog: unavailable, session:{projection:{cursor:99}},
-  valid:true, rawLines:['You attack Monster Poring (999) - Dmg: 999']};
+const routeContext = {nativeLog: {available: false, lines: [], reason: 'COMBAT_PUSH_ONLY'},
+  session:{projection:{cursor:99}}, valid:true,
+  rawLines:['You attack Monster Poring (999) - Dmg: 999']};
 const unavailableResponse = vm.runInNewContext('({' + responseMapping + '})', routeContext);
 assert.equal(unavailableResponse.lines.length, 0);
-assert.equal(unavailableResponse.combatEvents.length, 0);
-assert.equal(unavailableResponse.cursor, 'combat:v1:0');
+assert.equal(unavailableResponse.combatEvents, undefined);
+assert.equal(unavailableResponse.cursor, undefined);
+assert.equal(unavailableResponse.combatOutlet.reason, 'COMBAT_PUSH_ONLY');
 routeContext.nativeLog = null;
 assert.equal(vm.runInNewContext('({' + responseMapping + '})', routeContext).lines.length, 1);
 console.log('PLAYER_GAMEPLAY_LOG_PROJECTION PASS');

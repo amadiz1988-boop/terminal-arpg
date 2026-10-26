@@ -22,11 +22,6 @@ const loot = cursor => ({...hit(cursor),eventType:'LOOT_ACQUIRED',source:'rathen
 const project = e => gameplay.projectPlayerCombatEvent(e,nativeLifeEventLine);
 const zeny = cursor => ({...hit(cursor),eventType:'MONSTER_ZENY',source:'rathena.mob.drop',
   facts:{mobId:1002,entityId:999,amount:18,attribution:'SINGLE_DROP_OWNER_DIRECT_CREDIT_V1',evidenceKind:'MOB_DROP_ZENY_CREDITED'}});
-const row = e => [e.cursor,e.eventId,e.accountId,e.charId,e.runtimeInstanceId,e.producerSequence,
-  e.executionEpoch,e.occurredAt.replace('T',' ').replace('Z','000'),e.eventType,e.map,e.source,
-  e.isTest?1:0,Buffer.from(JSON.stringify(e.facts)).toString('hex')].join('\t');
-const sqlRows = rows => async q => q.includes('persistent_agent_combat_event') ? rows.map(row).join('\n') : String(account.characterId);
-const read = (sql,cursor=null,limit=100) => gameplay.readPlayerCombatEvents(sql,account,cursor,limit,nativeLifeEventLine);
 
 test('one credited monster total is localized; unconfirmed or invalid money is rejected',()=>{
   const e=gameplay.projectPlayerCombatEvent(zeny(1),event=>nativeLifeEventLine({...event,mobName:'波利'}));
@@ -39,12 +34,12 @@ test('one credited monster total is localized; unconfirmed or invalid money is r
     assert.equal(project({...zeny(1),facts:{...zeny(1).facts,...facts}}),null);
   assert.equal('extra' in project({...zeny(1),facts:{...zeny(1).facts,extra:'hidden'}}).facts,false);
 });
-test('monster Zeny replays render once; two monsters paying the same amount remain distinct',async()=>{
-  const batch=await read(sqlRows([zeny(1),zeny(1),zeny(2)]));
-  assert.equal(batch.events.length,2);
+test('monster Zeny replays render once; two monsters paying the same amount remain distinct',()=>{
+  const events=[project(zeny(1)),project(zeny(2))];
+  assert.equal(events.length,2);
   const {rows,context}=renderer();
-  context.renderNativeCombatDelta(batch.events,false);
-  context.renderNativeCombatDelta(batch.events,false);
+  context.renderNativeCombatDelta([...events,events[0]],false);
+  context.renderNativeCombatDelta(events,false);
   assert.equal(rows.length,2);assert.equal(rows[0].line,rows[1].line);
   const filters={};vm.createContext(filters);vm.runInContext(extract('damageEvent')+'\n'+extract('shouldRenderPlayerLog'),filters);
   assert.equal(filters.shouldRenderPlayerLog(rows[0].line),true);
@@ -70,56 +65,6 @@ test('only post-resolution facts with exact source attribution are admitted',()=
   assert.equal(project({...loot(3),facts:{...loot(3).facts,evidenceKind:'PICKUP_INTENT'}}),null);
   assert.equal(project({...loot(3),facts:{...loot(3).facts,amount:0}}),null);
   assert.equal('secret' in project({...hit(1),facts:{...hit(1).facts,secret:'hidden'}}).facts,false);
-});
-test('authenticated account and char ownership is checked before any outlet query',async()=>{
-  for(const invalid of [{accountId:0},{...account,characterId:'150105 OR 1=1'},{...account,accountId:4294967296}]){
-    const r=await gameplay.readPlayerCombatEvents(()=>{throw Error('MUST NOT QUERY');},invalid,'0',100,nativeLifeEventLine);
-    assert.equal(r.available,false);
-  }
-  const queries=[];const r=await read(async q=>{queries.push(q);return '150106';},'9007199254740993');
-  assert.equal(r.available,false);assert.equal(r.cursor,'9007199254740993');assert.equal(queries.length,1);
-  assert.doesNotMatch(queries[0],/persistent_agent_combat_event/);
-  assert.match(queries[0],/ch.account_id=2000163/);assert.match(queries[0],/ch.char_id=150105/);
-  assert.match(queries[0],/s.account_id=ch.account_id/);
-});
-test('latest 5000 precedes age and cursor filters, final limit clamps to 200',async()=>{
-  const queries=[];
-  await read(async q=>{queries.push(q);return q.includes('persistent_agent_combat_event')?'':String(account.characterId);},'9007199254740993',9999);
-  const q=queries[1];assert.match(q,/FROM \(SELECT c\.\* FROM persistent_agent_combat_event c/);
-  assert.match(q,/c.account_id=2000163 AND c.char_id=150105 ORDER BY c.cursor DESC LIMIT 5000\) e WHERE e.occurred_at >= UTC_TIMESTAMP\(3\) - INTERVAL 2 HOUR/);
-  assert.match(q,/AND e.cursor > 9007199254740993 ORDER BY e.cursor DESC LIMIT 201;/);
-  assert.match(q,/s.account_id=ch.account_id/);assert.doesNotMatch(queries.join('\n'),/persistent_life_|is_test\s*=|UNION/i);
-});
-test('retention intersection model pages retained rows and reconnects beyond 2^53',async()=>{
-  const base=9007199254740993n,now=Date.parse('2026-09-28T14:00:00Z');
-  const data=Array.from({length:5003},(_,i)=>hit(base+BigInt(i)));data[4].occurredAt='2026-09-28T11:59:59.999Z';
-  const sql=async q=>{
-    if(!q.includes('persistent_agent_combat_event'))return String(account.characterId);
-    const after=BigInt(q.match(/e.cursor > (\d+)/)[1]),limit=Number(q.match(/DESC LIMIT (\d+);/)[1]);
-    return data.slice(-5000).filter(e=>Date.parse(e.occurredAt)>=now-7200000&&BigInt(e.cursor)>after).reverse().slice(0,limit).map(row).join('\n');
-  };
-  const first=await read(sql,null,2);assert.equal(first.reset,true);
-  assert.deepEqual(first.events.map(e=>e.cursor),[String(base+5001n),String(base+5002n)]);
-  const next=await read(sql,first.cursor,2);assert.equal(next.reset,false);
-  assert.deepEqual(next.events,[]);
-  const stale=await read(sql,String(base),2);assert.equal(stale.reset,true);
-  assert.deepEqual(stale.events.map(e=>e.cursor),first.events.map(e=>e.cursor));
-  assert.ok(first.events.every(e=>e.isTest));
-});
-test('foreign rows cannot advance cursor; malformed owned facts cannot poison reconnect',async()=>{
-  const foreign={...hit(90),accountId:2000164},wrongChar={...hit(91),charId:150106};
-  const malformed={...hit(4),facts:{...hit(4).facts,damage:-1}},duplicate={...hit(3),cursor:'5'};
-  const r=await read(sqlRows([foreign,wrongChar,duplicate,malformed,hit(3),hit(2)]),'0');
-  assert.deepEqual(r.events.map(e=>e.cursor),['2','3']);assert.equal(r.cursor,'5');assert.equal(r.reset,false);
-  assert.deepEqual((await read(sqlRows([hit(3),malformed,duplicate]),r.cursor)).events,[]);
-  assert.equal((await read(sqlRows([foreign,wrongChar]),'5')).cursor,'5');
-});
-test('invalid cursor cannot enter SQL and corrupted TSV or hex facts are discarded',async()=>{
-  const queries=[];const r=await read(async q=>{
-    queries.push(q);return q.includes('persistent_agent_combat_event')?'bad\n'+row(hit(1)).replace(/[^\t]+$/,'zz'):String(account.characterId);
-  },'0;DROP TABLE char');
-  assert.equal(r.reset,true);assert.equal(r.cursor,'1');assert.deepEqual(r.events,[]);
-  assert.doesNotMatch(queries.join(' '),/DROP TABLE/);
 });
 const app=readFileSync(new URL('../ops/ro-stack/dashboard/app.js',import.meta.url),'utf8');
 function extract(name,source=app){
@@ -170,42 +115,6 @@ test('Chinese combat and historical filters preserve the log history presentatio
   const context={};vm.createContext(context);vm.runInContext(extract('damageEvent')+'\n'+extract('shouldRenderPlayerLog'),context);
   for(const line of ['鎖定 波利 (999)','攻擊 波利 (999)','You are now attacking Monster Poring (999)','You attack Monster Poring (999)',"Can't reach or damage target"])assert.equal(context.shouldRenderPlayerLog(line),false);
   for(const e of [project(hit(11)),project(kill(12)),project(loot(13))])assert.equal(context.shouldRenderPlayerLog(e.line),true);
-});
-test('Dashboard passes raw cursor and exposes missing-schema status without Life fallback',()=>{
-  const dashboard=readFileSync(new URL('../ops/ro-stack/dashboard.mjs',import.meta.url),'utf8');
-  assert.match(dashboard,/readNativeCombatLog\(\s*account,\s*url.searchParams.get\('cursor'\)/);
-  assert.match(dashboard,/combatOutlet: nativeLog \? \{ available: nativeLog.available/);
-  const block=dashboard.slice(dashboard.indexOf('async function readNativeCombatLog('),dashboard.indexOf('// Farm Statistics'));
-  assert.doesNotMatch(block,/persistentLifeEventSchemaUnavailable|persistent_life_event/);assert.match(block,/COMBAT_OUTLET_UNAVAILABLE/);
-});
-
-test('explicit legacy read adapter upgrades old Life cursors without rounding above 2^53',async()=>{
-  const dashboard=readFileSync(new URL('../ops/ro-stack/dashboard.mjs',import.meta.url),'utf8');
-  let data=[hit(7)];const statements=[];
-  const server={...gameplay,logProjectionInitialLines:100,nativeCombatEventLineForRow:nativeLifeEventLine,
-    sql:async q=>{
-      statements.push(q);if(!q.includes('persistent_agent_combat_event'))return String(account.characterId);
-      const after=BigInt(q.match(/e.cursor > (\d+)/)[1]);return data.filter(e=>BigInt(e.cursor)>after).map(row).join('\n');
-    }};
-  vm.createContext(server);vm.runInContext('async '+extract('readNativeCombatLog',dashboard),server);
-  // This cold/explicit adapter is still shipped; the retired Browser pollEvents
-  // loop is not. Test its cursor contract directly, keeping all authority checks.
-  const first=await server.readNativeCombatLog(account,'932120');
-  assert.equal(first.cursor,'combat:v1:7');assert.equal(first.reset,true);assert.equal(first.events.length,1);
-  assert.match(statements[1],/e.cursor > 0 /);
-  data=[hit('9007199254740993'),hit('9007199254740994')];
-  const next=await server.readNativeCombatLog(account,first.cursor);
-  assert.equal(next.cursor,'combat:v1:9007199254740994');assert.equal(next.events.length,2);
-  const repeated=await server.readNativeCombatLog(account,next.cursor);
-  assert.equal(repeated.events.length,0);assert.equal(repeated.reset,false);
-  assert.match(statements.at(-1),/e.cursor > 9007199254740994 /);
-  for(const old of ['932120','life:v1:932120','combat:v0:932120','combat:v2:932120']){
-    const result=await server.readNativeCombatLog(account,old);assert.equal(result.reset,true);
-  }
-  server.sql=async()=>{throw Error("Table 'persistent_agent_combat_event' doesn't exist");};
-  const missing=await server.readNativeCombatLog(account,'combat:v1:9007199254740994');
-  assert.equal(missing.cursor,'combat:v1:9007199254740994');assert.equal(missing.reset,false);
-  assert.equal(missing.reason,'COMBAT_OUTLET_UNAVAILABLE');
 });
 
 
