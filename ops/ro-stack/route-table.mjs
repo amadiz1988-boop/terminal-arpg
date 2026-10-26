@@ -12,7 +12,7 @@ export const NOT_COMMAND_ROUTES = Object.freeze([
   route('POST prefix:/api/auction/', 'auction watch list and mail meta/text (auctionService); auction trades are the service_auction_* rows of the generic ownership route', { members: ['/api/auction/watch', '/api/auction/mail/meta', '/api/auction/mail/text'] }),
   route(String.raw`POST regex:^\/api\/ro\/agents\/(\d+)\/persistent-life\/latest\/seen$`, 'marks the latest life summary as seen (one UPDATE on a web table); no Native command'),
   route('POST /api/web-experience/telemetry', 'client telemetry; changes no game state'),
-  route('POST /api/web-presence', 'presence heartbeat; changes no game state'),
+  route('POST /api/web-presence', 'updates live SSE viewer interest; changes no game state'),
   route('POST /api/preferences', 'display preferences; changes no game state'),
   // fix3: the routes the first scan could not see (written without `request.method === 'POST'`, or without any method test = ANY, or DELETE).
   route('DELETE /api/account', 'logout: deletes the web session row and clears the cookie; ends a login, not a character command'),

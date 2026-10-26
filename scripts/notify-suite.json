@@ -253,7 +253,9 @@
     "scripts/test-g211-f052-browser.mjs",
     "scripts/test-g211-f052-mutations.mjs",
     "scripts/test-g211-f098-retirement.mjs",
-    "scripts/test-g211-f091-f097-retirement.mjs"
+    "scripts/test-g211-f091-f097-retirement.mjs",
+    "scripts/test-f018-presence.mjs",
+    "scripts/test-f018-presence-mutations.mjs"
   ],
   [
     "node",
