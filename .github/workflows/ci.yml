@@ -16,7 +16,7 @@ jobs:
     runs-on: [self-hosted, g211-web]
     defaults:
       run:
-        shell: bash
+        shell: C:\PROGRA~1\Gitinash.exe --noprofile --norc -eo pipefail {0}
     env:
       NODE_OPTIONS: --max-old-space-size=3072
     steps:
