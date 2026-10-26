@@ -24,7 +24,6 @@ function rig() {
     Date: class extends Date {static now() {return now;}},
     stateSseBroker: broker, instancesRoot: 'fixture', instanceId: id => 'player_' + id, join, dirname,
     webViewerLeaseMs: observation.OBSERVATION_POLICY.leaseMs,
-    webPresenceMarkerRefreshMs: observation.OBSERVATION_POLICY.markerRefreshMs,
     combatSseBroker: {disconnect() {}}, console,
     mkdir: async () => {}, writeJsonAtomic: async () => {writes++;}, unlink: async () => {removals++;},
     HttpError: class extends Error {constructor(status, message) {super(message); this.status = status;}}});
