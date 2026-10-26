@@ -32,6 +32,11 @@ jobs:
         with:
           fetch-depth: 0   # 測試要比對 origin/main
 
+      - name: LFS 素材（共用本機 LFS 快取，只下載缺的，省 GitHub LFS 流量）
+        run: |
+          git config lfs.storage "C:/Users/Administrator/.codex/.chatgpt-projects/g-p-6a9bcb57afdc8191966436643af8acdf/terminal-arpg/.git/lfs"
+          git lfs pull
+
       - name: npm ci
         run: npm ci --no-audit --no-fund
 
