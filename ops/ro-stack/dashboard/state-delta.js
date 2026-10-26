@@ -3,6 +3,11 @@
 (function (root) {
   const farmRunningPhases = new Set(['AUTO_FARM', 'RECOVERING', 'RESPAWNING', 'DEAD', 'SUPPLY', 'RETURN_TO_FARM']);
   const SUPPLY_LABEL = '補給中';
+  // I-22: pc_nextbaseexp / pc_nextjobexp return these sentinels exactly when pc_is_maxbaselv / pc_is_maxjoblv
+  // (src/map/pc.cpp, src/config/const.hpp). The notify frame carries that pair as nxt. No nxt means unknown.
+  const MAX_LEVEL_BASE_EXP = 99999999, MAX_LEVEL_JOB_EXP = 999999999;
+  const levelMaxedFromNext = nxt => Array.isArray(nxt) && nxt.length === 2
+    ? {baseLevelMaxed: Number(nxt[0]) === MAX_LEVEL_BASE_EXP, jobLevelMaxed: Number(nxt[1]) === MAX_LEVEL_JOB_EXP} : {};
   // G8L-211 P-EQUIP: Native inventory slots and the worn list in the /api/state item shapes (the server read model imports the
   // same two functions). Native slot (persistent_agent_notify.hpp item_json): i index, id nameid, n amount, eq worn mask (always,
   // since Native #67); rf refine, at broken flag, b bound, c cards, o options only when non-zero. Absent means 0 and a slot
@@ -94,7 +99,7 @@
     if (Array.isArray(f.exp) && f.exp.length === 2) {
       character.baseExp = f.exp[0]; character.jobExp = f.exp[1]; derived.baseExp = f.exp[0]; derived.jobExp = f.exp[1];
     }
-    if (Array.isArray(f.nxt) && f.nxt.length === 2) { derived.baseExpMax = f.nxt[0]; derived.jobExpMax = f.nxt[1]; }
+    if (Array.isArray(f.nxt) && f.nxt.length === 2) { derived.baseExpMax = f.nxt[0]; derived.jobExpMax = f.nxt[1]; Object.assign(derived, levelMaxedFromNext(f.nxt)); }
     if (f.skp !== undefined && f.skp !== null) { character.skillPoint = f.skp; derived.skillPoint = f.skp; }
     // Farm session counters exist only while farming (farm is null otherwise; the screen keeps what it shows).
     if (f.farm && typeof f.farm === 'object') {
@@ -781,5 +786,5 @@
       : blockers.startFarm && !state?.running ? message(blockers.startFarm)
       : activeTask ? '目前正在執行任務，完成後會自動恢復掛機。' : state?.running || offline ? '' : held ?? knownReasonText(state?.derived?.standbyReason?.code) ?? '';
   }
-  root.StateDelta = { renderNativeBehavior, automationReasonText, knownReasonText, withAutomationController, syncAutomationControls, project, supplyOverlay, nativeSlot, nativeEquipment, retryAfterMs, StateEventSource, patchPartial, removePaths, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createCommandBus, commandOutcome, outcomeRank, isSettled, isNotDelivered, COMMAND_OUTCOME_TEXT, commands: createCommandBus(), SUPPLY_LABEL };
+  root.StateDelta = { renderNativeBehavior, automationReasonText, knownReasonText, withAutomationController, syncAutomationControls, project, levelMaxedFromNext, supplyOverlay, nativeSlot, nativeEquipment, retryAfterMs, StateEventSource, patchPartial, removePaths, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createCommandBus, commandOutcome, outcomeRank, isSettled, isNotDelivered, COMMAND_OUTCOME_TEXT, commands: createCommandBus(), SUPPLY_LABEL };
 })(globalThis);

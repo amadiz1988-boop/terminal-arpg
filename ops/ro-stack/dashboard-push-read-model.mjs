@@ -3,7 +3,7 @@
 // P-IR-0: also the browser's per-frame supply overlay, so the wing check sees the supplyPhase the title bar shows.
 import './dashboard/state-delta.js';
 import { noteWorldRead } from './command-request-intent.mjs';
-const {nativeSlot, supplyOverlay} = globalThis.StateDelta;
+const {nativeSlot, supplyOverlay, levelMaxedFromNext} = globalThis.StateDelta;
 
 // classify(itemId) -> the item facts (inventoryItemFacts: category, name, aegisName, slotCount, equipLocations, equipTarget) a Native slot does not carry (P-EQUIP).
 export function createPushReadModel({mirror, classify = () => undefined}) {
@@ -57,6 +57,7 @@ export function createPushReadModel({mirror, classify = () => undefined}) {
       baseExpGained: f.farm?.gainB, jobExpGained: f.farm?.gainJ, name: f.name,
       baseExpMax: Array.isArray(f.nxt) ? f.nxt[0] : undefined, jobExpMax: Array.isArray(f.nxt) ? f.nxt[1] : undefined}))
       if (value !== undefined && value !== null) result[key] = value;
+    Object.assign(result, levelMaxedFromNext(f.nxt)); // I-22: the same Native sentinels, no SQL query
     for (const [key, max, pair] of [['hp','maxHp',f.hp], ['sp','maxSp',f.sp], ['weight','maxWeight',f.weight]])
       if (Array.isArray(pair)) { result[key] = pair[0]; result[max] = pair[1]; }
     if (f.stats) {

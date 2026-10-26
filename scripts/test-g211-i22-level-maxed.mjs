@@ -89,6 +89,19 @@ test('a pushed requirement below the sentinel still shows the experience percent
   assert.equal(view.nodes.get('#jobBar').style.width, '50%');
 });
 
+test('a pushed frame without nxt never shows MAX', () => {
+  const frame = { f: { exp: [250, 1000], lv: [30, 20], job: 1, name: 'fixture' }, epoch: 'e1', seq: 1, updatedAt: 1000, sentAt: {} };
+  const snapshot = createPushReadModel({ mirror: () => frame }).snapshot({ characterId: 2, characterName: 'fixture' });
+  assert.equal('baseLevelMaxed' in snapshot, false);
+  assert.equal('jobLevelMaxed' in snapshot, false);
+  const view = screen();
+  view.show(projectLiveSnapshot(snapshot, 'COMBAT_PAGE'));
+  assert.match(view.nodes.get('#baseExp').textContent, /同步中/);
+  assert.match(view.nodes.get('#jobExp').textContent, /同步中/);
+  assert.equal(view.nodes.get('#baseExp').textContent === 'MAX', false);
+  assert.equal(view.nodes.get('#jobExp').textContent === 'MAX', false);
+});
+
 test('a number one below either sentinel is not max level', () => {
   const view = screen();
   view.show(pushed([MAX_LEVEL_BASE_EXP - 1, MAX_LEVEL_JOB_EXP - 1], [0, 0]));

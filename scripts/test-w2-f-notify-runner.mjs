@@ -62,6 +62,7 @@ test('scheduled notify retains every frozen file and names every added file exac
     'scripts/test-admin-game-cli-mutations.mjs',
     'scripts/test-g211-cli-shutdown.mjs',
     'scripts/test-service-entry-snapshot-race.mjs',
+    'scripts/test-g211-i22-level-maxed.mjs',
     'scripts/test-g211-f052-refusal.mjs',
     'scripts/test-g211-f052-browser.mjs',
     'scripts/test-g211-f052-mutations.mjs',
@@ -184,7 +185,6 @@ test('scheduled notify retains every frozen file and names every added file exac
     'scripts/test-g211-orphan-gates.mjs',
     'scripts/test-g211-test-dispositions.mjs',
     'scripts/test-g211-wgate-g1a.mjs',
-    'scripts/test-g211-i22-level-maxed.mjs',
   ]);
   const serial = stages.filter(args => args.includes('--test-concurrency=1'));
   const parallel = stages.filter(args => args.includes('--test-concurrency=2'));
