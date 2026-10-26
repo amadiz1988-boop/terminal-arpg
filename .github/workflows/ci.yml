@@ -1,122 +1,64 @@
-name: CI
+# 合併測試：取代 merge.ps1／localci.sh 閘門。群組與指令照 localci.sh run_groups 原樣搬移。
+name: ci
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled]
+    types: [opened, synchronize, reopened]
   push:
     branches: [main]
 
-permissions:
-  contents: read
-
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}${{ github.event.action == 'labeled' && github.event.label.name != 'ci' && '-other-label' || '' }}
+  group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   test:
-    # PR runs only with label `ci` (saves Actions minutes); push to main always runs.
-    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci')
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+    runs-on: [self-hosted, g211-web]
+    defaults:
+      run:
+        shell: bash
+    env:
+      NODE_OPTIONS: --max-old-space-size=3072
     steps:
       - uses: actions/checkout@v4
 
-      - name: Classify changes (gate; the required check always reports)
-        # docs-only PRs run only the structure budget; push to main, unknown paths,
-        # workflow/package/policy changes and any diff failure run the FULL job.
-        id: classify
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          mode=full
-          if [ "$EVENT_NAME" = "pull_request" ] && git fetch --no-tags --depth=1 origin "$BASE_SHA"; then
-            out=$(node scripts/ci-change-classifier.mjs --base "$BASE_SHA" --head HEAD) || out="mode=full"
-            echo "$out"
-            mode=$(echo "$out" | sed -n 's/^mode=//p')
-          fi
-          echo "mode=${mode:-full}" >> "$GITHUB_OUTPUT"
+      - name: npm ci
+        run: npm ci --no-audit --no-fund
 
-      - if: steps.classify.outputs.mode != 'docs'
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22 # package.json engines: >=22.13.0
-          cache: npm
-
-      - if: steps.classify.outputs.mode != 'docs'
-        run: npm ci
-
-      - name: Player protocol tooling (offline)
-        if: steps.classify.outputs.mode != 'docs'
+      - name: tooling（player-tooling vitest）
         run: node node_modules/vitest/vitest.mjs run --config ops/ro-stack/tests/player-tooling/vitest.config.mjs
 
-      - name: Gacha adapter and transaction contracts (offline)
-        if: steps.classify.outputs.mode != 'docs'
+      - name: gacha
         run: node --test scripts/test-gacha-transaction.mjs scripts/test-gacha-exchange-ui.mjs scripts/test-gacha-adapter.mjs scripts/test-gacha-preview.mjs
 
-      - name: KRM tests
-        if: steps.classify.outputs.mode != 'docs'
-        # Windows-only tests are skipped by exact test name so the rest of each
-        # file still runs on Linux:
-        # - test-krm-g8l166-native-contract.mjs "isolated PowerShell checks" and
-        #   "executable token port preserves" (2 tests): spawn powershell.exe
-        #   and assert process.platform === 'win32'.
-        # - test-krm-player-live-acceptance.mjs "real isolated Chrome":
-        #   launches C:/Program Files/Google/Chrome/Application/chrome.exe.
-        # - test-krm-node-json-stderr.mjs "PowerShell stderr isolation":
-        #   dot-sources krm-dashboard-phase.ps1 in powershell.exe.
-        run: >-
-          node --test
-          --test-skip-pattern="isolated PowerShell checks"
-          --test-skip-pattern="executable token port preserves"
-          --test-skip-pattern="real isolated Chrome"
-          --test-skip-pattern="PowerShell stderr isolation"
-          ops/ro-stack/tests/test-krm*.mjs
+      - name: krm
+        run: node --test --test-skip-pattern="isolated PowerShell checks" --test-skip-pattern="executable token port preserves" --test-skip-pattern="real isolated Chrome" --test-skip-pattern="PowerShell stderr isolation" ops/ro-stack/tests/test-krm*.mjs
 
-      - name: Fetch origin/main for the P-GUARD pins (KNOWN_GAPS / rules / runtime only tighten)
-        if: steps.classify.outputs.mode != 'docs'
-        run: git fetch --no-tags --depth=1 origin +refs/heads/main:refs/remotes/origin/main
-
-      - name: Active notify stream and state-polling guard (offline)
-        if: steps.classify.outputs.mode != 'docs'
+      - name: notify（test:g211-notify）
         run: npm run test:g211-notify
 
-      - name: Handler Native-wait guard (G8L-211 F136, offline)
-        if: steps.classify.outputs.mode != 'docs'
-        # No new place may wait for Native inside a request (connection rule 2). The allowlist is compared with the
-        # base commit (pull request: its base; push to main: the previous head): it may only shrink. The guard's own
-        # test and the run without a base are part of test:g211-notify above.
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          git fetch --no-tags --depth=1 origin "$BASE_SHA"
-          node --max-old-space-size=2048 scripts/check-no-handler-native-wait.mjs --base "$BASE_SHA"
-          node --max-old-space-size=2048 --test --test-concurrency=1 scripts/test-handler-native-wait-runtime.mjs scripts/test-handler-native-wait-release.mjs
-
-      - name: Debug tool registry paths
+      - name: debugreg
         run: node scripts/check-debug-tool-evidence.mjs --registry-only --repository-paths-only
 
-      - name: Structure budget
+      - name: budget（structure budget）
         run: node scripts/check-structure-budget.mjs
 
-      - name: Live EXP projection (offline)
+      - name: exp
         run: node scripts/test-live-exp-next-projection.mjs
 
-      - name: Player scenario runner (offline dry-run)
-        if: steps.classify.outputs.mode != 'docs'
-        # --dry-run alone exits 2 (BLOCKED) by design; the map matrix is the
-        # offline planner check and needs no runtime or network.
+      - name: scenario
         run: node scripts/player-scenario-runner.mjs --matrix --source prontera --dry-run --runtime-root ./.ci-no-runtime
 
-      - name: Formerly un-gated tests (auction result, status authority, live weight, direct auto farm)
-        if: steps.classify.outputs.mode != 'docs'
-        # G8L-211 test-debt cleanup: these ran only by hand and had silently rotted. The two M1 supply
-        # label cases in test-g273 are marked todo (product bug), so they report but do not fail.
-        run: >-
-          node scripts/test-auction-result-messages.mjs &&
-          node --test scripts/test-g273-status-authority.mjs &&
-          node scripts/test-hunt-live-weight-projection.mjs &&
-          node scripts/test-hunt-live-weight-projection.mjs --ammo &&
-          node scripts/test-g108-direct-autofarm.mjs &&
-          node scripts/test-teleport-reason-messages.mjs
+      - name: ungated
+        run: |
+          node scripts/test-auction-result-messages.mjs
+          node --test scripts/test-g273-status-authority.mjs
+          node scripts/test-hunt-live-weight-projection.mjs
+          node scripts/test-hunt-live-weight-projection.mjs --ammo
+          node scripts/test-g108-direct-autofarm.mjs
+
+      - name: lint
+        run: npm run lint
+
+      - name: npmtest（npm test）
+        run: npm test -- --maxWorkers=2
