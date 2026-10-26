@@ -1,3 +1,12 @@
+## 2026-10-26 12:47:20 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #391 @ f40e868826ea94f7f2852e20fe160689259462be
+
+211 F008 後續 m1：刪掉 PR387 後不可達的 lastSuccessAt 保活，心跳只看 relay.healthy===true
+
+CI GREEN, batch baseline 4c12b14931c3fc4481eed6bf2bb772e4c335f474, heads f40e868826ea94f7f2852e20fe160689259462be, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-702a5d3c29ab4acfac2a0aa4f0f9764a, 1848s
+
+Tests approval: 中控 10/26 r2 授權：只改 test-g211-hub-loss-no-vouch-mutations.mjs:8 與 g211-hub-loss-no-vouch-mutant.mjs:7 的變異錨點 from／to 兩行（舊行已刪）；斷言零修改；Sonnet 獨立審查 PASS（自做恆真變異 saw 8 轉紅）
+SkipCi: False
+
 ## 2026-10-26 12:20:49 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #141 MERGED -> 84699e56a227a3d2c9aab0c2300a780596a35fad
 
 head d248e398f30de40f20d47552767ae3073b36183b, --match-head-commit
