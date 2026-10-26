@@ -4,8 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { registerHooks } from 'node:module';
 
 const target = fileURLToPath(new URL('../ops/ro-stack/state-sse.mjs', import.meta.url));
-const from = 'const vouched = this.relay?.healthy !== false && (pushed || now - viewer.lastSuccessAt < 3 * Math.max(this.refreshMs, this.settings.safetyNetMs));';
-const to = 'const vouched = pushed || now - viewer.lastSuccessAt < 3 * Math.max(this.refreshMs, this.settings.safetyNetMs);';
+const from = 'const vouched = this.relay.healthy === true';
+const to = 'const vouched = true';
 const source = String(fs.readFileSync(target)).replace(from, to);
 if (source.includes(from) || !source.includes(to)) throw new Error('mutation anchor drift');
 const key = fileURLToPath(new URL(import.meta.url)).replaceAll('\\', '/').toLowerCase();
