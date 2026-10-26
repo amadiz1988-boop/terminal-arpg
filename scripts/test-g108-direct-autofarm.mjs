@@ -56,6 +56,21 @@ await t('onboarding advance/graduate helpers and routes are gone, so they queue 
   assert.match(source, /complete: retired \|\| quests\.every/);
 });
 
+await t('the surviving novice guard still refuses resume for every character before any command', async () => {
+  const guard = between('async function noviceOnboardingRetired(_charId) {', '\n}\n\nconst edenEquipment12Quests') + '\n}';
+  const route = between("url.pathname === '/api/onboarding/resume' &&", "if (url.pathname === '/api/status-reset-info'");
+  const commands = [];
+  const run = runInNewContext(guard + '\nasync function handle(url, response, account) {\n  const request = { method: url.method ?? \'POST\' };\n  if (\n' + route + '\n}\nhandle', {
+    HttpError: class HttpError extends Error { constructor(status, message) { super(message); this.status = status; } },
+    json: (_response, status, data) => ({ status, data }),
+    queueOnboardingResume: async () => { commands.push('resume'); },
+    requestBody: async () => { commands.push('body'); return { questId: 'a' }; },
+  });
+  for (const characterId of [7, 8])
+    await assert.rejects(run({ pathname: '/api/onboarding/resume' }, {}, { characterId }), (error) => error.status === 409 && error.message === 'onboarding_retired');
+  assert.deepEqual(commands, [], 'resume is refused before the body is read and before any command');
+});
+
 await t('historical first-job intent is ignored: job-target is absent, onboarding resume/reconcile and academy route stay retired', () => {
   assert.equal(source.includes("pathname === '/api/job-target'"), false);
   assert.equal(source.includes('first_job_intent_retired'), false);

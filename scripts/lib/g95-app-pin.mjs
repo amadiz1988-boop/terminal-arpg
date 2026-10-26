@@ -133,7 +133,7 @@ import assert from 'node:assert/strict';
 // Previous identities: 3a85aba4bd81e612a02d69be2f8fab5bbf1a5d1304ca0fe7c706eadcb15b45e6 (F008), 5a8353b46d8a2309653fe6ef5046d3b7efff3a5e0cf68a406b0881bc3b38b8a0 (main).
 // G8L-211 F098 merged with main ad913b10 (F008 PR382): remove retired Eden UI and caller; exact LF identity.
 // Previous identities: d7b64ccb6fb77103c7f2afa49416e483d9abc08057d04fc428d5fc4aecb8a88a (F098), 0a475ad3dd6f41ee92cebc898cb3733b5e49f0a668634e0d3c70739503540f5b (main).
-// G8L-211 F091/F097: the legacy first-job click no longer posts or refreshes, and a real onboarding render no longer sends advance/graduate; exact LF identity.
+// G8L-211 F091/F097: the legacy first-job click no longer posts /api/job-target or refreshes, and a real onboarding render no longer sends advance/graduate; exact LF identity.
 // Previous identity: 6014f14c4d14ceb174dbfc7f62a318b1eb071cb69ab8a220a5296737589e6082.
 export const G95_APP_SHA256 = 'cc666e9ee7a8e9ff7f79d1432990694127a9010700b717b14607915919d4cdc5';
 export function assertG95AppIdentity(source) {
