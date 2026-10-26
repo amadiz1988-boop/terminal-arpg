@@ -1,3 +1,9 @@
+## 2026-10-26 19:55:31 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #396 MERGED -> bfc066ef2f66af2b41a1e26006006ccabf0b3b57
+
+head a7e8bb57a52689e997b9cfcbca2cb450fe382f05, --match-head-commit
+
+CI GREEN, batch baseline 5ea08b2ffef96dda3f8366522686f701430f8c87, heads a7e8bb57a52689e997b9cfcbca2cb450fe382f05, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-e210cda83f934a9b9789448744fc6397, 2055s
+
 ## 2026-10-26 19:54:11 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #396 @ a7e8bb57a52689e997b9cfcbca2cb450fe382f05
 
 211 Web STALE 收斂：3 支過期測試搬錨點放回合併門；closed-through 冷啟動不穩根治；兩支 storm 測試補清理，p0a 維持 STALE（m18）
