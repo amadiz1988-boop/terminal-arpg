@@ -5,7 +5,6 @@
     "files": [
       "scripts/test-active-web-entrypoint.mjs",
       "scripts/test-admin-fixture-navigation-producer.mjs",
-      "scripts/test-auto-farm-browser-state-reconciliation.mjs",
       "scripts/test-auto-farm-same-map-start.mjs",
       "scripts/test-character-admin-data-source.mjs",
       "scripts/test-character-showcase.mjs",
@@ -29,7 +28,6 @@
       "scripts/test-g211-rca-i10.mjs",
       "scripts/test-g211-tt-consumer-mutations.mjs",
       "scripts/test-g211-w2a-mutations.mjs",
-      "scripts/test-g211-w2b-mutations.mjs",
       "scripts/test-g274-standby-supply.mjs",
       "scripts/test-g285-skill-confirmation.mjs",
       "scripts/test-g95-duplicate-browser.mjs",
@@ -42,7 +40,6 @@
       "scripts/test-manual-travel-stop-settle.mjs",
       "scripts/test-master-volume-preferences.mjs",
       "scripts/test-merchant-category-cache.mjs",
-      "scripts/test-merchant-category-integration.mjs",
       "scripts/test-merchant-service-identity.mjs",
       "scripts/test-pet-feature.mjs",
       "scripts/test-player-chat-ready.mjs",
@@ -57,12 +54,8 @@
       "scripts/test-start-farm-hybrid-skill-default.mjs",
       "scripts/test-stat-command-reconciliation.mjs",
       "scripts/test-supply-interruption-recovery.mjs",
-      "scripts/test-w-result-a-closed-through-mutations.mjs",
-      "scripts/test-w-result-a-mutations.mjs",
       "scripts/test-world-map-fog-eligibility.mjs",
       "scripts/test-world-map-map-only-intent.mjs",
-      "scripts/test-world-tree-entry.mjs",
-      "scripts/test-world-tree-hub-destination.mjs",
       "scripts/test-world-tree-service-core.mjs",
       "scripts/test-world-tree-teleport-lock.mjs"
     ]
@@ -153,8 +146,7 @@
       "scripts/test-g126-log-browser.mjs",
       "scripts/test-game-glass-browser.mjs",
       "scripts/test-rainbow-world-map-browser.mjs",
-      "scripts/test-supply-return-safe-endpoint.mjs",
-      "scripts/test-world-tree-entry-points.mjs"
+      "scripts/test-supply-return-safe-endpoint.mjs"
     ]
   },
   {

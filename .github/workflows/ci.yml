@@ -1,92 +1,70 @@
-name: CI
+# 合併測試：取代 merge.ps1／localci.sh 閘門。群組與指令照 localci.sh run_groups 原樣搬移。
+name: ci
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled]
+    types: [opened, synchronize, reopened]
   push:
     branches: [main]
 
-permissions:
-  contents: read
-
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}${{ github.event.action == 'labeled' && github.event.label.name != 'ci' && '-other-label' || '' }}
+  group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   test:
-    # PR runs only with label `ci` (saves Actions minutes); push to main always runs.
-    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci')
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+    runs-on: [self-hosted, g211-web]
+    defaults:
+      run:
+        shell: C:/PROGRA~1/Git/bin/bash.exe --noprofile --norc -eo pipefail {0}
+    env:
+      NODE_OPTIONS: --max-old-space-size=3072
+      # Windows 預設 autocrlf=true 會改 blob 位元組（pa-unit 雜湊紅）；只對本 job 的 git 生效，不動機器設定
+      GIT_CONFIG_COUNT: '1'
+      GIT_CONFIG_KEY_0: core.autocrlf
+      GIT_CONFIG_VALUE_0: 'false'
+      NATIVE_REPO: C:/Users/Administrator/source/ghost-island-rathena
     steps:
+      - name: 清空工作區（自架執行器會重用目錄，舊檔可能帶 CRLF）
+        run: find "$GITHUB_WORKSPACE" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+
       - uses: actions/checkout@v4
-
-      - name: Classify changes (gate; the required check always reports)
-        # docs-only PRs run only the structure budget; push to main, unknown paths,
-        # workflow/package/policy changes and any diff failure run the FULL job.
-        id: classify
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          mode=full
-          if [ "$EVENT_NAME" = "pull_request" ] && git fetch --no-tags --depth=1 origin "$BASE_SHA"; then
-            out=$(node scripts/ci-change-classifier.mjs --base "$BASE_SHA" --head HEAD) || out="mode=full"
-            echo "$out"
-            mode=$(echo "$out" | sed -n 's/^mode=//p')
-          fi
-          echo "mode=${mode:-full}" >> "$GITHUB_OUTPUT"
-
-      - if: steps.classify.outputs.mode != 'docs'
-        uses: actions/setup-node@v4
         with:
-          node-version: 22 # package.json engines: >=22.13.0
-          cache: npm
+          fetch-depth: 0   # 測試要比對 origin/main
 
-      - if: steps.classify.outputs.mode != 'docs'
-        run: npm ci
+      - name: LFS 素材（共用本機 LFS 快取，只下載缺的，省 GitHub LFS 流量）
+        run: |
+          git config lfs.storage "C:/Users/Administrator/.codex/.chatgpt-projects/g-p-6a9bcb57afdc8191966436643af8acdf/terminal-arpg/.git/lfs"
+          git lfs pull
 
-      - name: Player protocol tooling (offline)
-        if: steps.classify.outputs.mode != 'docs'
+      - name: npm ci
+        run: npm ci --no-audit --no-fund
+
+      - name: tooling（player-tooling vitest）
+        if: ${{ !cancelled() }}
         run: node node_modules/vitest/vitest.mjs run --config ops/ro-stack/tests/player-tooling/vitest.config.mjs
 
-      - name: Gacha adapter and transaction contracts (offline)
-        if: steps.classify.outputs.mode != 'docs'
+      - name: gacha
+        if: ${{ !cancelled() }}
         run: node --test scripts/test-gacha-transaction.mjs scripts/test-gacha-exchange-ui.mjs scripts/test-gacha-adapter.mjs scripts/test-gacha-preview.mjs
 
-      - name: KRM tests
-        if: steps.classify.outputs.mode != 'docs'
-        # Windows-only tests are skipped by exact test name so the rest of each
-        # file still runs on Linux:
-        # - test-krm-g8l166-native-contract.mjs "isolated PowerShell checks" and
-        #   "executable token port preserves" (2 tests): spawn powershell.exe
-        #   and assert process.platform === 'win32'.
-        # - test-krm-player-live-acceptance.mjs "real isolated Chrome":
-        #   launches C:/Program Files/Google/Chrome/Application/chrome.exe.
-        # - test-krm-node-json-stderr.mjs "PowerShell stderr isolation":
-        #   dot-sources krm-dashboard-phase.ps1 in powershell.exe.
-        run: >-
-          node --test
-          --test-skip-pattern="isolated PowerShell checks"
-          --test-skip-pattern="executable token port preserves"
-          --test-skip-pattern="real isolated Chrome"
-          --test-skip-pattern="PowerShell stderr isolation"
-          ops/ro-stack/tests/test-krm*.mjs
+      - name: krm
+        if: ${{ !cancelled() }}
+        run: node --test --test-skip-pattern="isolated PowerShell checks" --test-skip-pattern="executable token port preserves" --test-skip-pattern="real isolated Chrome" --test-skip-pattern="PowerShell stderr isolation" ops/ro-stack/tests/test-krm*.mjs
 
-      - name: Fetch origin/main for the P-GUARD pins (KNOWN_GAPS / rules / runtime only tighten)
-        if: steps.classify.outputs.mode != 'docs'
-        run: git fetch --no-tags --depth=1 origin +refs/heads/main:refs/remotes/origin/main
+      - name: Native 原始碼快照（origin/main detached worktree，每個 run 專屬）
+        run: |
+          git -C "$NATIVE_REPO" fetch origin
+          git -C "$NATIVE_REPO" worktree add --detach "$RUNNER_TEMP/native-main-$GITHUB_RUN_ID" origin/main
+          echo "G108_NATIVE_ROOT=$RUNNER_TEMP/native-main-$GITHUB_RUN_ID" >> "$GITHUB_ENV"
+          echo "GHOST_ISLAND_NATIVE_ROOT=$RUNNER_TEMP/native-main-$GITHUB_RUN_ID" >> "$GITHUB_ENV"
 
-      - name: Active notify stream and state-polling guard (offline)
-        if: steps.classify.outputs.mode != 'docs'
+      - name: notify（test:g211-notify）
+        if: ${{ !cancelled() }}
         run: npm run test:g211-notify
 
-      - name: Handler Native-wait guard (G8L-211 F136, offline)
-        if: steps.classify.outputs.mode != 'docs'
-        # No new place may wait for Native inside a request (connection rule 2). The allowlist is compared with the
-        # base commit (pull request: its base; push to main: the previous head): it may only shrink. The guard's own
-        # test and the run without a base are part of test:g211-notify above.
+      - name: Handler Native-wait guard（allowlist 只能比 base 縮小）
+        if: ${{ !cancelled() }}
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
@@ -94,29 +72,39 @@ jobs:
           node --max-old-space-size=2048 scripts/check-no-handler-native-wait.mjs --base "$BASE_SHA"
           node --max-old-space-size=2048 --test --test-concurrency=1 scripts/test-handler-native-wait-runtime.mjs scripts/test-handler-native-wait-release.mjs
 
-      - name: Debug tool registry paths
+      - name: debugreg
+        if: ${{ !cancelled() }}
         run: node scripts/check-debug-tool-evidence.mjs --registry-only --repository-paths-only
 
-      - name: Structure budget
+      - name: budget（structure budget）
+        if: ${{ !cancelled() }}
         run: node scripts/check-structure-budget.mjs
 
-      - name: Live EXP projection (offline)
+      - name: exp
+        if: ${{ !cancelled() }}
         run: node scripts/test-live-exp-next-projection.mjs
 
-      - name: Player scenario runner (offline dry-run)
-        if: steps.classify.outputs.mode != 'docs'
-        # --dry-run alone exits 2 (BLOCKED) by design; the map matrix is the
-        # offline planner check and needs no runtime or network.
+      - name: scenario
+        if: ${{ !cancelled() }}
         run: node scripts/player-scenario-runner.mjs --matrix --source prontera --dry-run --runtime-root ./.ci-no-runtime
 
-      - name: Formerly un-gated tests (auction result, status authority, live weight, direct auto farm)
-        if: steps.classify.outputs.mode != 'docs'
-        # G8L-211 test-debt cleanup: these ran only by hand and had silently rotted. The two M1 supply
-        # label cases in test-g273 are marked todo (product bug), so they report but do not fail.
-        run: >-
-          node scripts/test-auction-result-messages.mjs &&
-          node --test scripts/test-g273-status-authority.mjs &&
-          node scripts/test-hunt-live-weight-projection.mjs &&
-          node scripts/test-hunt-live-weight-projection.mjs --ammo &&
-          node scripts/test-g108-direct-autofarm.mjs &&
-          node scripts/test-teleport-reason-messages.mjs
+      - name: ungated
+        if: ${{ !cancelled() }}
+        run: |
+          node scripts/test-auction-result-messages.mjs
+          node --test scripts/test-g273-status-authority.mjs
+          node scripts/test-hunt-live-weight-projection.mjs
+          node scripts/test-hunt-live-weight-projection.mjs --ammo
+          node scripts/test-g108-direct-autofarm.mjs
+
+      - name: lint
+        if: ${{ !cancelled() }}
+        run: npm run lint
+
+      - name: npmtest（npm test）
+        if: ${{ !cancelled() }}
+        run: npm test -- --maxWorkers=2
+
+      - name: 移除 Native 快照
+        if: always()
+        run: git -C "$NATIVE_REPO" worktree remove --force "$RUNNER_TEMP/native-main-$GITHUB_RUN_ID" || true

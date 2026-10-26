@@ -9,6 +9,7 @@ import { readdirSync } from 'node:fs';
 import { readDashboardTestFile as readFileSync } from './lib/dashboard-asset-version-test.mjs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {runInNewContext} from 'node:vm';
 import { SERVICE_KINDS, SERVICE_HUB_MAP } from '../ops/ro-stack/dashboard/service-entry-contract.mjs';
 import { WORLD_TREE_ENTRY_KINDS } from '../ops/ro-stack/dashboard/world-tree/registry.generated.mjs';
 import { ServiceEntrySession } from '../ops/ro-stack/dashboard/service-entry-session.mjs';
@@ -19,26 +20,36 @@ import { dashboardModuleUrl, dashboardModuleScriptUrl } from './lib/dashboard-as
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const argIndex = process.argv.indexOf('--native-root');
+if (argIndex > 0 && !process.argv[argIndex + 1]?.trim()) {
+  console.error('NATIVE_ROOT_REQUIRED: --native-root requires a non-empty path');
+  process.exit(1);
+}
 const nativeRoot = (argIndex > 0 ? process.argv[argIndex + 1] : null) ?? process.env.GHOST_ISLAND_NATIVE_ROOT;
-assert.ok(nativeRoot, 'NATIVE_ROOT_REQUIRED: pass --native-root or GHOST_ISLAND_NATIVE_ROOT');
+// Native sources live in a separate repo. The scheduled gate has no checkout, so the kind comparison is
+// reported and skipped; every Web entry, presentation and return check still runs.
+const nativeSkipReason = nativeRoot ? null : 'NATIVE_ROOT_NOT_PROVIDED (pass --native-root or GHOST_ISLAND_NATIVE_ROOT)';
 const dash = join(root, 'ops/ro-stack/dashboard');
 const read = (...parts) => readFileSync(join(...parts), 'utf8');
 let checks = 0; const ok = (name) => { checks++; console.log(`PASS ${name}`); };
 
-// 1. Native accepted kinds == Web SERVICE_KINDS.
-const pa = expandNativeSource(read(nativeRoot, 'src/map/persistent_agent.cpp'), nativeRoot);
-const validStart = pa.indexOf('bool service_entry_kind_valid(const std::string& kind) {');
-assert.ok(validStart >= 0, 'NATIVE_KIND_VALIDATOR_NOT_FOUND');
-const validator = pa.slice(validStart, pa.indexOf('\n}', validStart));
-const nativeKinds = [...validator.matchAll(/kind == "([A-Z_]+)"/g)].map((m) => m[1]);
-assert.ok(nativeKinds.length >= 5, 'NATIVE_KIND_EXTRACTION_INCOMPLETE');
-const generated = read(nativeRoot, 'src/map/persistent_agent_service_hub_registry.generated.hpp');
-const generatedCount = Number(generated.match(/std::array<Endpoint, (\d+)> endpoints/)?.[1]);
-assert.ok(Number.isInteger(generatedCount), 'NATIVE_GENERATED_REGISTRY_UNREADABLE');
-assert.equal(WORLD_TREE_ENTRY_KINDS.length <= generatedCount, true, 'WEB_GENERATED_KIND_WITHOUT_NATIVE_ENDPOINT');
-const byName = (a, b) => a.localeCompare(b);
-assert.deepEqual([...SERVICE_KINDS].sort(byName), [...nativeKinds, ...WORLD_TREE_ENTRY_KINDS].sort(byName));
-ok(`native kinds match web (${nativeKinds.join(',')}; generated=${generatedCount})`);
+// 1. Native accepted kinds == Web SERVICE_KINDS. Skipped, and said so, when no Native checkout is given.
+let nativeKinds = null;
+if (nativeSkipReason) console.log(`SKIP native checks: ${nativeSkipReason}`);
+else {
+  const pa = expandNativeSource(read(nativeRoot, 'src/map/persistent_agent.cpp'), nativeRoot);
+  const validStart = pa.indexOf('bool service_entry_kind_valid(const std::string& kind) {');
+  assert.ok(validStart >= 0, 'NATIVE_KIND_VALIDATOR_NOT_FOUND');
+  const validator = pa.slice(validStart, pa.indexOf('\n}', validStart));
+  nativeKinds = [...validator.matchAll(/kind == "([A-Z_]+)"/g)].map((m) => m[1]);
+  assert.ok(nativeKinds.length >= 5, 'NATIVE_KIND_EXTRACTION_INCOMPLETE');
+  const generated = read(nativeRoot, 'src/map/persistent_agent_service_hub_registry.generated.hpp');
+  const generatedCount = Number(generated.match(/std::array<Endpoint, (\d+)> endpoints/)?.[1]);
+  assert.ok(Number.isInteger(generatedCount), 'NATIVE_GENERATED_REGISTRY_UNREADABLE');
+  assert.equal(WORLD_TREE_ENTRY_KINDS.length <= generatedCount, true, 'WEB_GENERATED_KIND_WITHOUT_NATIVE_ENDPOINT');
+  const byName = (a, b) => a.localeCompare(b);
+  assert.deepEqual([...SERVICE_KINDS].sort(byName), [...nativeKinds, ...WORLD_TREE_ENTRY_KINDS].sort(byName));
+  ok(`native kinds match web (${nativeKinds.join(',')}; generated=${generatedCount})`);
+}
 
 // 2. Each kind: one World Tree button, a panel, a title and a registration loaded by index.html.
 const html = read(dash, 'index.html');
@@ -70,7 +81,7 @@ ok(`every kind has button, panel, title and loaded registration (${SERVICE_KINDS
 // 3. 轉蛋 (no Native NPC) and 「回世界樹」 share one travel module instance; the stop button text is unchanged.
 const gachaButtons = portal.match(/<button[^>]*data-world-tree-service="gacha"[^>]*>/g) ?? [];
 assert.equal(gachaButtons.length, 1); assert.ok(!/data-tab=/.test(gachaButtons[0]));
-assert.ok(!SERVICE_KINDS.includes('GACHA') && !nativeKinds.includes('GACHA'));
+assert.ok(!SERVICE_KINDS.includes('GACHA') && !nativeKinds?.includes('GACHA'));
 const returnScript = html.match(/<script type="module" src="\/world-tree-return\.mjs(\?v=[^"]+)"><\/script>/);
 assert.ok(returnScript, 'RETURN_SCRIPT_MISSING');
 const gacha = read(dash, 'gacha-shell.mjs');
@@ -87,16 +98,34 @@ ok('gacha and return button wiring');
 
 // 4. ServiceEntrySession presentation: at hub no film; away film first, UI after confirmation; failures bounded.
 const CHAR = 150001;
-function harness({ origin, travelMode, entryMode, reject = null, neverConfirm = false, attempts = 90 }) {
-  const events = []; let posted = false; let rev = 5;
+// G8L-211: the entry result arrives on the pushed command bus. A POST that returns {} is not a result;
+// the session joins the bus (command-wait.mjs) and only the delivered row decides.
+const busCtx = {setTimeout, clearTimeout, AbortController};
+busCtx.globalThis = busCtx;
+runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), busCtx);
+function harness({ origin, travelMode, entryMode, reject = null, neverConfirm = false }) {
+  const events = []; let posted = false; let rev = 5; let posts = 0;
   const controller = () => ({ charId: CHAR, available: true, controller: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT',
     agentEnabled: true, revision: rev, liveStatus: { fresh: true, resident: true, revision: rev, map: posted && !reject && !neverConfirm ? SERVICE_HUB_MAP : origin } });
   let commandId = null;
+  const timers = new Map(); let nextTimer = 1;
+  const bus = busCtx.StateDelta.createCommandBus({setTimer: (fn, ms) => { timers.set(nextTimer, {fn, ms}); return nextTimer++; }, clearTimer: t => timers.delete(t)});
+  globalThis.StateDelta = {commands: bus};
+  bus.observe(CHAR, 'full', {map: origin, mode: 'PERSISTENT_IDLE', rev, owner: 'SERVER_AGENT', own: 'SERVER_AGENT', resident: true});
   const request = async (path, options = {}) => {
     if (path.endsWith('/ownership')) return { ownership: { charId: CHAR, owner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT', agentEnabled: true, revision: rev, agentMode: 'AUTO_FARM' } };
     if (path.endsWith('/controller')) return controller();
     if (path.endsWith('/ownership/commands') && options.method === 'POST') {
-      events.push('POST'); commandId = JSON.parse(options.body).commandId; posted = true; if (!reject && !neverConfirm) rev = 6; return {};
+      events.push('POST'); posts += 1; commandId = JSON.parse(options.body).commandId; posted = true;
+      if (reject) bus.deliver({command: {commandId, charId: CHAR, action: 'service_enter', status: 'REJECTED', reasonCode: reject}});
+      else if (!neverConfirm) {
+        rev = 6;
+        bus.observe(CHAR, 'delta', {map: SERVICE_HUB_MAP, mode: 'SERVICE_INTERACTION', rev});
+        bus.deliver({command: {commandId, charId: CHAR, action: 'service_enter', status: 'CONFIRMED', resultingRevision: rev,
+          receipt: {operation: 'SERVICE_ENTER', status: 'CONFIRMED', commandId, serviceKind: 'MERCHANT', npcName: 'G8L_HubMerchant',
+            targetMap: SERVICE_HUB_MAP, x: 19, y: 16, travelMode, ready: true, resultingRevision: rev, entryMode, originMap: origin}}});
+      }
+      return {command: {commandId, charId: CHAR, action: 'service_enter', status: 'QUEUED'}};
     }
     if (path.includes('/ownership/commands/')) {
       if (reject) return { command: { commandId, charId: CHAR, action: 'service_enter', status: 'REJECTED', reasonCode: reject } };
@@ -111,13 +140,14 @@ function harness({ origin, travelMode, entryMode, reject = null, neverConfirm = 
   };
   const store = new Map();
   const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) };
-  let waits = 0;
-  const session = new ServiceEntrySession({ request, storage, attempts, wait: async () => { waits++; },
+  const session = new ServiceEntrySession({ request, storage,
     update: (state, detail) => events.push(state === 'ERROR' ? `ERROR:${detail}` : state) });
   const play = async () => { events.push('FILM_START'); await Promise.resolve(); events.push('FILM_END'); return 'ended'; };
   // The controller hint is passed directly to the session; the Web view no longer supplies one.
   const enter = () => session.enter('MERCHANT', CHAR, play, { controllerHint: controller() });
-  return { session, events, play, enter, waits: () => waits };
+  // The bus deadline uses this harness's timers. Firing every one past 90 s is the push deadline arriving.
+  const pastDeadline = () => { for (const {fn, ms} of [...timers.values()]) if (ms !== null && ms <= 90000) fn(); };
+  return { session, events, play, enter, posts: () => posts, pastDeadline, storage };
 }
 { // At hub: HUB_DIRECT / SAME_MAP opens directly without film or TRANSITION overlay.
   const h = harness({ origin: SERVICE_HUB_MAP, travelMode: 'HUB_DIRECT', entryMode: 'SAME_MAP' });
@@ -146,68 +176,92 @@ function harness({ origin, travelMode, entryMode, reject = null, neverConfirm = 
   assert.match(serviceEntryMessage('SERVICE_ENTRY_COMBAT_RESTRICTED'), /決鬥/);
   ok('away rejection: overlay closes with Chinese reason');
 }
-{ // Never confirmed: bounded attempts, then a timeout reason (no infinite overlay).
-  const h = harness({ origin: 'prt_fild08', neverConfirm: true, attempts: 4 });
-  assert.equal(await h.enter(), false);
-  assert.equal(h.events.at(-1), 'ERROR:SERVICE_ENTRY_WAIT_TIMEOUT');
-  assert.ok(h.waits() <= 4);
-  ok('away without confirmation: bounded timeout');
+{ // No pushed row: the 90 s deadline is not a failure while a channel exists (W2 fix5). It shows CHECKING and keeps the same command.
+  const h = harness({ origin: 'prt_fild08', neverConfirm: true });
+  let settled = false; const entering = h.enter().then((value) => { settled = true; return value; });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(settled, false, 'a queued entry keeps waiting for the pushed row');
+  assert.ok(h.events.includes('FILM_END'), h.events.join(','));
+  assert.ok(!h.events.includes('READY') && !h.events.some((event) => event.startsWith('ERROR')));
+  h.pastDeadline();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(settled, false, 'the deadline keeps listening; it does not end the entry');
+  assert.equal(h.events.at(-1), 'CHECKING');
+  assert.ok(!h.events.includes('READY') && !h.events.some((event) => event.startsWith('ERROR')));
+  assert.equal(h.posts(), 1, 'the deadline never resends the entry');
+  assert.equal(JSON.parse(h.storage.getItem(`service-entry-pending-${CHAR}`)).commandId.length > 0, true, 'the same command stays pending');
+  h.session.detach();
+  assert.equal(await entering, false);
+  ok('away without confirmation: deadline shows CHECKING and keeps the one command');
 }
 
-// 5. 「回世界樹」 travel: at hub nothing is sent; away overlay -> stop+teleport -> hub+IDLE -> message.
-function hub({ maps, reject = null, postError = null, arrivalPolls = Infinity }) {
-  const log = []; let clock = 0; let polls = 0;
+// 5. 「回世界樹」 travel: at hub nothing is sent; away overlay -> one teleport -> pushed hub+IDLE -> message.
+// Arrival is the pushed live fields (world-tree-return.mjs settle), not a polled controller. The harness clock stands in
+// for the 75 s deadline so "no arrival" stays a wait instead of hanging the test.
+function hub({ origin = [HUB_MAP, 'PERSISTENT_IDLE'], reject = null, postError = null, arrive = null }) {
+  const log = []; const timers = new Map(); let nextTimer = 1;
+  const bus = busCtx.StateDelta.createCommandBus({setTimer: (fn, ms) => { timers.set(nextTimer, {fn, ms}); return nextTimer++; }, clearTimer: t => timers.delete(t)});
+  globalThis.StateDelta = {commands: bus};
+  const [originMap, originMode] = origin;
+  bus.observe(CHAR, 'full', {map: originMap, mode: originMode, rev: 4, owner: 'SERVER_AGENT', own: 'SERVER_AGENT', resident: true});
   const request = async (path, options = {}) => {
-    if (path.endsWith('/controller')) {
-      const [map, agentMode, supplyPhase = null] = polls >= arrivalPolls ? [HUB_MAP, 'PERSISTENT_IDLE']
-        : maps[Math.min(polls, maps.length - 1)];
-      polls++;
-      return { charId: CHAR, agentMode, liveStatus: { fresh: true, map, supplyPhase } };
-    }
+    if (path.endsWith('/controller'))
+      return { charId: CHAR, agentMode: originMode, liveStatus: { fresh: true, map: originMap } };
     if (path === '/api/world-map-teleport') {
       log.push(`POST:${JSON.parse(options.body).mapId}`);
-      if (postError) { const error = Error(postError); error.status = 409; throw error; }
-      return { reason: 'WORLD_MAP_TELEPORT_QUEUED', command: { commandId: 'c1', charId: CHAR } };
+      if (postError) throw Object.assign(Error(postError), {status: 409, payload: {admission: 'refused'}});
+      const commandId = JSON.parse(options.body).commandId;
+      if (reject) bus.deliver({command: {commandId, charId: CHAR, action: 'world_map_teleport', status: 'REJECTED', reasonCode: reject}});
+      else if (arrive) { bus.observe(CHAR, 'full', {map: arrive[0], mode: arrive[1], rev: 5}); }
+      return { reason: 'WORLD_MAP_TELEPORT_QUEUED', command: { commandId, charId: CHAR, status: 'QUEUED' } };
     }
-    if (path.includes('/ownership/commands/')) return { command: reject ? { status: 'REJECTED', reasonCode: reject } : { status: 'ACCEPTED' } };
     throw Error(`UNEXPECTED ${path}`);
   };
-  const flow = createHubReturn({ request, now: () => clock, wait: async (ms) => { clock += ms; },
+  const flow = createHubReturn({ request, newId: () => 'c1',
     overlay: { show: (t) => log.push(`SHOW:${t}`), hide: () => log.push('HIDE') }, notify: (t) => log.push(`NOTE:${t}`) });
-  return { flow, log, polls: () => polls };
+  const pastDeadline = () => { for (const {fn, ms} of [...timers.values()]) if (ms !== null && ms <= 75000) fn(); };
+  return { flow, log, bus, pastDeadline };
 }
 {
-  const h = hub({ maps: [[HUB_MAP, 'PERSISTENT_IDLE']] });
+  const h = hub({});
   assert.deepEqual(await h.flow.run(CHAR), { status: 'ALREADY_ON_HUB' });
   assert.deepEqual(h.log, [`NOTE:${HUB_RETURN_MESSAGES.ALREADY_ON_HUB}`]);
   ok('return at hub: no command, no overlay');
 }
 {
-  const h = hub({ maps: [['prt_fild08', 'AUTO_FARM'], ['prt_fild08', 'AUTO_FARM'], [HUB_MAP, 'AUTO_FARM'], [HUB_MAP, 'PERSISTENT_IDLE']] });
+  const h = hub({ origin: ['prt_fild08', 'AUTO_FARM'], arrive: [HUB_MAP, 'PERSISTENT_IDLE'] });
   assert.deepEqual(await h.flow.run(CHAR), { status: 'ARRIVED' });
   assert.deepEqual(h.log, [`SHOW:${HUB_RETURN_MESSAGES.TRAVELING}`, `POST:${HUB_MAP}`, `NOTE:已回到世界樹`, 'HIDE']);
-  ok('return away: overlay, stop+teleport request, hub+IDLE confirmed, 已回到世界樹');
+  ok('return away: overlay, one teleport, pushed hub+IDLE, 已回到世界樹');
 }
 {
-  const h = hub({ maps: [['prt_fild08', 'AUTO_FARM', 'SUPPLY']], reject: 'SUPPLY_IN_PROGRESS' });
+  const h = hub({ origin: ['prt_fild08', 'AUTO_FARM'], reject: 'SUPPLY_IN_PROGRESS' });
   const result = await h.flow.run(CHAR);
   assert.equal(result.status, 'FAILED'); assert.equal(h.log.at(-1), 'HIDE');
   assert.ok(h.log.includes(`NOTE:${HUB_RETURN_MESSAGES.SUPPLY_IN_PROGRESS}`));
-  const p = hub({ maps: [['prt_fild08', 'AUTO_FARM']], postError: 'farm_relocation_in_progress' });
+  const p = hub({ origin: ['prt_fild08', 'AUTO_FARM'], postError: 'farm_relocation_in_progress' });
   assert.equal((await p.flow.run(CHAR)).reason, 'farm_relocation_in_progress');
   assert.ok(p.log.includes(`NOTE:${HUB_RETURN_MESSAGES.farm_relocation_in_progress}`) && p.log.at(-1) === 'HIDE');
   ok('return rejection: overlay closes with Chinese reason');
 }
-{ // Slow arrival: past the deadline the overlay and lock stay, a Chinese notice shows, arrival still counts.
-  const h = hub({ maps: [['prt_fild08', 'PERSISTENT_IDLE']], arrivalPolls: 150 });
-  assert.deepEqual(await h.flow.run(CHAR), { status: 'ARRIVED' });
-  const notice = h.log.indexOf(`NOTE:${HUB_RETURN_MESSAGES.HUB_RETURN_TIMEOUT}`);
-  assert.ok(notice > 0 && notice < h.log.indexOf('HIDE'), 'notice while the overlay is still shown');
-  assert.match(HUB_RETURN_MESSAGES.HUB_RETURN_TIMEOUT, /持續核對/);
-  ok('return slower than the deadline: keeps checking, never unlocks on a timer');
+{ // No arrival: the 75 s deadline keeps the overlay and the one command (W2 fix5); the later pushed arrival still counts.
+  const h = hub({ origin: ['prt_fild08', 'PERSISTENT_IDLE'] });
+  let settled = false; const running = h.flow.run(CHAR).then((value) => { settled = true; return value; });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(settled, false, 'no pushed arrival yet');
+  h.pastDeadline();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(settled, false, 'the deadline keeps the overlay; it does not fail the return');
+  assert.ok(h.log.includes(`SHOW:${HUB_RETURN_MESSAGES.TRAVELING}`));
+  assert.ok(!h.log.includes('HIDE'), 'the overlay stays up past the deadline');
+  assert.equal(h.log.filter((x) => x.startsWith('POST')).length, 1, 'the deadline never resends');
+  h.bus.observe(CHAR, 'delta', {map: HUB_MAP, mode: 'PERSISTENT_IDLE', rev: 6});
+  assert.deepEqual(await running, { status: 'ARRIVED' });
+  assert.ok(h.log.at(-1) === 'HIDE');
+  ok('return slower than the deadline: keeps waiting, the pushed arrival still counts');
 }
 {
-  const h = hub({ maps: [['prt_fild08', 'AUTO_FARM'], [HUB_MAP, 'PERSISTENT_IDLE']] });
+  const h = hub({ origin: ['prt_fild08', 'AUTO_FARM'], arrive: [HUB_MAP, 'PERSISTENT_IDLE'] });
   const [first, second] = await Promise.all([h.flow.run(CHAR), h.flow.run(CHAR)]);
   assert.equal(first.status, 'ARRIVED'); assert.equal(second.status, 'BUSY');
   assert.equal(h.log.filter((x) => x.startsWith('POST')).length, 1);
@@ -222,7 +276,7 @@ function hub({ maps, reject = null, postError = null, arrivalPolls = Infinity })
   assert.equal(createLiveStatusView(row('INVENTORY_MAINTENANCE')).phase, 'IDLE');
   for (const phase of ['AUTO_FARM', 'IDLE', 'NAVIGATING', 'DEAD', 'INV_MAINT_BLOCKED', 'RECOVERY_BLOCKED'])
     assert.equal(createLiveStatusView(row(phase)).supplyPhase, null, phase);
-  const h = hub({ maps: [['prt_fild08', 'AUTO_FARM', 'SUPPLY'], [HUB_MAP, 'PERSISTENT_IDLE']] });
+  const h = hub({ origin: ['prt_fild08', 'AUTO_FARM'], arrive: [HUB_MAP, 'PERSISTENT_IDLE'] });
   assert.deepEqual(await h.flow.run(CHAR), { status: 'ARRIVED' });
   assert.ok(h.log.includes(`POST:${HUB_MAP}`), 'supply press sends the interrupting return');
   const returnSource = read(dash, 'world-tree-return.mjs');
@@ -230,4 +284,4 @@ function hub({ maps, reject = null, postError = null, arrivalPolls = Infinity })
   assert.match(returnSource, /if \(button\) button\.disabled = teleportLock\.held;/);
   ok('return during supply interrupts it; no supply-disabled state remains');
 }
-console.log(`WORLD_TREE_ENTRY_POINTS PASS checks=${checks}`);
+console.log(`WORLD_TREE_ENTRY_POINTS PASS checks=${checks}${nativeSkipReason ? ` SKIP native kind comparison: ${nativeSkipReason}` : ''}`);

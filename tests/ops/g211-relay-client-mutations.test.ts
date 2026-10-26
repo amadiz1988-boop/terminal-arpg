@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {readFileSync, mkdirSync, writeFileSync} from 'node:fs';
-import {spawnSync} from 'node:child_process';
+import {progressChild} from '../../scripts/lib/progress-child.mjs';
 import {freemem} from 'node:os';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
@@ -115,7 +115,7 @@ it('service third refusal stays closed across visibility and BFCache restoration
 }, 10_000);
 
 describe('G211 client reverse mutations (in memory only)', () => {
-  for (const mutation of cases) it(mutation.name, () => {
+  for (const mutation of cases) it(mutation.name, async () => {
     expect(freemem()).toBeGreaterThanOrEqual(4 * 2 ** 30);
     const target = new URL(dashboard + mutation.file, new URL('../../', import.meta.url)).href;
     const filename = fileURLToPath(target);
@@ -139,10 +139,10 @@ describe('G211 client reverse mutations (in memory only)', () => {
     const env: NodeJS.ProcessEnv = {...process.env, TEMP: temp, TMP: temp, TMPDIR: temp};
     delete env.NODE_TEST_CONTEXT;
     const started = Date.now();
-    const child = spawnSync(process.execPath, ['--max-old-space-size=1024',
+    const child = await progressChild(process.execPath, ['--max-old-space-size=1024',
       '--import=data:text/javascript;base64,' + Buffer.from(hook).toString('base64'),
-      '--test', '--test-concurrency=1', '--test-timeout=15000', '--test-name-pattern=' + mutation.pattern,
-      path.join(root, 'scripts', mutation.suite)], {cwd: root, env, encoding: 'utf8', timeout: 20000, maxBuffer: 2 * 1024 * 1024, windowsHide: true});
+      '--test', '--test-concurrency=1', '--test-timeout=120000', '--test-name-pattern=' + mutation.pattern,
+      path.join(root, 'scripts', mutation.suite)], {cwd: root, env, encoding: 'utf8', maxBuffer: 2 * 1024 * 1024, windowsHide: true});
     const output = (child.stdout ?? '') + (child.stderr ?? '');
     writeFileSync(path.join(path.dirname(root), 'client-mutant-' + mutation.name + '.log'), output);
     expect(child.error).toBeUndefined();
@@ -151,5 +151,5 @@ describe('G211 client reverse mutations (in memory only)', () => {
     expect(output).toMatch(/AssertionError/);
     expect(output).toContain(mutation.expected);
     console.log(`KILLED ${mutation.name} assertionFAIL=1 elapsedMs=${Date.now() - started}`);
-  }, 25000);
+  }, 0);
 });

@@ -2,7 +2,7 @@
 // Real http socket + real StateSseBroker (the client reads every frame like an EventSource); the relay is a stub holding one mirror.
 // G8L-211 P0 W-P0a replaces the #288 drain recovery: nothing is dropped below the per-viewer cap, so a drain re-sends nothing;
 // past the cap the viewer is closed (scripts/test-g211-viewer-limit.mjs) and the page reconnects itself (rules 7, 10).
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { StateSseBroker } from '../ops/ro-stack/state-sse.mjs';
@@ -31,8 +31,11 @@ function rig({ slots, brokerOptions = {} }) {
     wire: (listen) => { onResponse = listen; },
     get ended() { return ended; },
     async open() {
+      // Registered before listen, so an assertion that fails later still closes the server and the client socket.
+      after(async () => { web.closeAllConnections?.(); await new Promise(resolve => web.close(resolve)); });
       await new Promise(resolve => web.listen(0, '127.0.0.1', resolve));
       return new Promise(resolve => http.get({ host: '127.0.0.1', port: web.address().port, path: '/api/state/stream' }, (res) => {
+        after(() => res.destroy());
         res.setEncoding('utf8');
         res.on('data', (chunk) => {
           tail += chunk;

@@ -261,7 +261,9 @@
     "scripts/test-f018-presence.mjs",
     "scripts/test-f018-presence-mutations.mjs",
     "scripts/test-g211-hub-loss-no-vouch.mjs",
-    "scripts/test-g211-hub-loss-no-vouch-mutations.mjs"
+    "scripts/test-g211-hub-loss-no-vouch-mutations.mjs",
+    "scripts/test-g211-f028-wc-combat-page.mjs",
+    "scripts/test-auto-farm-browser-state-reconciliation.mjs"
   ],
   [
     "node",
@@ -455,6 +457,11 @@
     "node",
     "--max-old-space-size=2048",
     "scripts/test-g219-log-chinese.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-g211-f028-log-follow.mjs"
   ],
   [
     "node",
@@ -850,6 +857,41 @@
     "--max-old-space-size=2048",
     "--test-timeout=60000",
     "scripts/test-g211-wgate-g1a.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-world-tree-entry.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-merchant-category-integration.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-g211-w2b-mutations.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-world-tree-hub-destination.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-world-tree-entry-points.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-w-result-a-mutations.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-w-result-a-closed-through-mutations.mjs"
   ],
   [
     "node",
