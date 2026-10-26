@@ -25,6 +25,9 @@ jobs:
       GIT_CONFIG_VALUE_0: 'false'
       NATIVE_REPO: C:/Users/Administrator/source/ghost-island-rathena
     steps:
+      - name: 清空工作區（自架執行器會重用目錄，舊檔可能帶 CRLF）
+        run: find "$GITHUB_WORKSPACE" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0   # 測試要比對 origin/main
