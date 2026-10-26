@@ -1,3 +1,12 @@
+## 2026-10-26 10:24:10 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #387 @ 4b55e47d66f6ad3364f3a62679a67570c6c21d84
+
+211 F008 後續：hub 斷線後不再用舊寫入保活，戰鬥頁鎖畫面 39s→29s
+
+CI GREEN, batch baseline cdbc170f7870eb91da2db6fa3e91bf83da823ea2, heads 4b55e47d66f6ad3364f3a62679a67570c6c21d84, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-f6c14c3715994480be9bc68877f792b2, 1645s
+
+Tests approval: 中控 10/26：只新增 test-g211-hub-loss-no-vouch.mjs／-mutations.mjs＋mutant 腳本，並在 notify-suite.json／notify-runner 新增清單登記（只增）；既有斷言零修改；獨立審查 PASS
+SkipCi: False
+
 ## 2026-10-26 10:02:13 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #137 MERGED -> e8b9cbcd2427d0933b87d8623829acc8544fb008
 
 head 1acb78c6b73246ee79a5da6712c71e3705944484, --match-head-commit
