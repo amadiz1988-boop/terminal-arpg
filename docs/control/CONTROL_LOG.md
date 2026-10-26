@@ -1,3 +1,12 @@
+## 2026-10-26 12:19:31 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #141 @ d248e398f30de40f20d47552767ae3073b36183b
+
+拆檔工具批次 2：PR141 published evidence 讀 Git index tree＋PR142 pa-move Q4／Q5 libclang sidecar
+
+CI GREEN, batch baseline e8b9cbcd2427d0933b87d8623829acc8544fb008, heads d248e398f30de40f20d47552767ae3073b36183b, logs E:\codex-task-data\g211-merge-gate\runs\logs\native-pr141-dca00b08a47e483aa98d9ca76cbd552f, 3076s
+
+Tests approval: 中控 10/26 批次：PR141 只新增 test-pa-evidence-blob.py 並接進 Test-PaArch.ps1 清單，test-pa-arch.py 為 CLI 本體只改 next_exceptions 來源；PR142 新增 test-pa-move-decl-sidecar.py／-decl-real.py，mutate-pa-types.py 只加 8 筆 decl 變異條目；既有斷言零修改；Sonnet 審查 PASS（PR141 高風險已修）
+SkipCi: False
+
 ## 2026-10-26 12:15:07 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #388 MERGED -> 4c12b14931c3fc4481eed6bf2bb772e4c335f474
 
 head 1aa318572472d5def4045fab7dc3cf181e2d3443, --match-head-commit
