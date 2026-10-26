@@ -1,3 +1,9 @@
+## 2026-10-26 09:20:23 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #383 MERGED -> 0a8af89aa92d7b93c81d34511f46f68ac41a86f9
+
+head dbe76c1fc30ef0c7129f66532397b392cc4de158, --match-head-commit
+
+CI GREEN, batch baseline d292052ddd4cde6efb708df56100e45d8fab991e, heads dbe76c1fc30ef0c7129f66532397b392cc4de158, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-b8d416dcdd364b2aafe3b7898fec1007, 1449s
+
 ## 2026-10-26 09:19:07 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #383 @ dbe76c1fc30ef0c7129f66532397b392cc4de158
 
 211 F018：觀看中只認 SSE 連線（presence 單一投影），心跳不寫 marker
