@@ -1,3 +1,12 @@
+## 2026-10-26 09:57:43 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #136 @ cafa0eb788a3981c4cb67f9a62a1f8d67145d431
+
+拆檔工具批次：PR136 Q3 append target＋PR140 匿名 namespace 改名補 using-directive（解 M1b Debug C2065）＋PR137 白名單 Q11
+
+CI GREEN, batch baseline bb2b2e6116af1f2b2b66656f3fc8e6010a40dd5e, heads cafa0eb788a3981c4cb67f9a62a1f8d67145d431,e8f1f37460ba8ac88fb4a7442174c6cdc7a3ed59,1acb78c6b73246ee79a5da6712c71e3705944484, logs E:\codex-task-data\g211-merge-gate\runs\logs\native-batch-efd348a5b8324e448de1958ccd79df10, 4324s
+
+Tests approval: 中控 10/26 批次：三條都只新增測試檔（test-pa-move-append-target.py／Test-PaMoveAppendTarget.ps1、test-pa-move-unnamed-using.py、test-pa-move-whitelist-constants.py／-linkage.py／Test-PaMoveWhitelist.ps1），既有測試零修改；各自改前紅改後綠、反向變異殺、獨立審查 PASS；合併 main bb2b2e61 後 test-pa-move*.py 16 支全 OK
+SkipCi: False
+
 ## 2026-10-26 09:45:49 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #385 MERGED -> cdbc170f7870eb91da2db6fa3e91bf83da823ea2
 
 head 12819978c415bf4f016d47e7564be60f0841e3ca, --match-head-commit
