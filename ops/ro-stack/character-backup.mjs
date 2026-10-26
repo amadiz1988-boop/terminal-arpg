@@ -15,13 +15,16 @@ const ACCOUNT = new Set(('storage acc_reg_num acc_reg_str global_acc_reg_num glo
 const INDIRECT = new Set(['pet', 'mail', 'mail_attachments', 'g8l_mail', 'g8l_mail_attachment', 'skill_homunculus', 'skillcooldown_homunculus', 'skillcooldown_mercenary']);
 // Explicit schema registration (rAthena main/upgrades + project reference/015 DDL).
 // Excluded: shared ownership, authentication, administration or append-only evidence; never restore.
-const EXCLUDED = new Set(('guild guild_member guild_expulsion guild_storage_log buyingstores buyingstore_items vendings vending_items party party_bookings character_meta_audit web_admin_quarantine_recovery_events web_voice_messages auction guild_storage vip_storage login user_configs merchant_configs char_configs charlog interlog feedinglog mvplog picklog zenylog persistent_agent_live_storage persistent_agent_gacha_week account_external_identity web_accounts web_account_activity web_account_flags web_account_roles web_admin_sessions web_automation web_oauth_state web_preferences web_rate_limit_locks web_registration_events web_sessions web_support_session_events web_support_session_action_events web_account_reauth web_character_releases web_social_blocks web_social_voice web_voice_reports g8l_auction_listing g8l_auction_order g8l_auction_order_fill g8l_auction_item_hold g8l_ledger g8l_boundary_intent web_auction_player web_auction_watch web_auction_text_request').split(' '));
+const EXCLUDED = new Set(('guild guild_member guild_expulsion guild_storage_log buyingstores buyingstore_items vendings vending_items party party_bookings character_meta_audit web_admin_quarantine_recovery_events web_voice_messages auction guild_storage vip_storage login user_configs merchant_configs char_configs charlog interlog atcommandlog branchlog cashlog chatlog feedinglog loginlog mvplog npclog picklog zenylog persistent_agent_live_storage persistent_agent_gacha_week account_external_identity web_accounts web_account_activity web_account_flags web_account_roles web_admin_sessions web_automation web_oauth_state web_preferences web_rate_limit_locks web_registration_events web_sessions web_support_session_events web_support_session_action_events web_account_reauth web_character_releases web_social_blocks web_social_voice web_voice_reports g8l_auction_listing g8l_auction_order g8l_auction_order_fill g8l_auction_item_hold g8l_ledger g8l_boundary_intent web_auction_player web_auction_watch web_auction_text_request').split(' '));
 // Global world/service definitions, not character state. No prefix/wildcard exemptions.
 const GLOBAL = new Set(('barter db_roulette clan clan_alliance guild_alliance guild_castle guild_position guild_skill guild_emblems mapreg market sales ipbanlist item_cash_db item_cash_db2 item_db item_db2 item_db_re item_db2_re mob_db mob_db2 mob_db_re mob_db2_re persistent_agent_rollout_policy persistent_agent_service_config persistent_agent_system_message').split(' '));
 const CHAR_COLUMNS = {
   char: ['char_id', 'char_num'], login: ['character_slots'], charlog: ['char_num', 'char_msg'],
   character_meta: ['char_id', 'character_origin', 'character_role'],
   party: ['leader_char'], party_bookings: ['char_id', 'char_name'],
+  feedinglog: ['char_id'], mvplog: ['kill_char_id'], picklog: ['char_id'], zenylog: ['char_id'],
+  atcommandlog: ['char_id', 'char_name'], branchlog: ['char_id', 'char_name'], cashlog: ['char_id'],
+  chatlog: ['src_charid'], npclog: ['char_id', 'char_name'],
   g8l_mail: ['dest_char_id'], g8l_auction_listing: ['seller_char_id', 'buyer_char_id'],
   g8l_auction_order: ['buyer_char_id'], g8l_auction_order_fill: ['seller_char_id'],
   web_sessions: ['effective_char_id'], web_support_session_events: ['effective_char_id'],
@@ -50,6 +53,12 @@ const direct = t => DIRECT.has(t.name) || PA.has(t.name) || AUDIT.has(t.name);
 const statistics = rows => Object.fromEntries(Object.entries(rows).map(([name, values]) => [name, { count: values.length, sha256: rowHash(values) }]));
 export const selected = (row, conditions = []) => conditions.some(condition =>
   Object.entries(condition).every(([key, values]) => values.includes(row[key])));
+// rAthena char_delete joins an egg to its pet with pet_id = card1|card2<<16 where card0 = CARD0_PET (256).
+function eggPetId(row) {
+  const lo = Number(text(row.card1)), hi = Number(text(row.card2));
+  if (!Number.isSafeInteger(lo) || lo < 0 || lo > 0xffff || !Number.isSafeInteger(hi) || hi < 0 || hi > 0xffff) fail('PET_EGG_OWNER_MISMATCH');
+  return enc((hi << 16) | lo);
+}
 
 function basePlan(catalog, charId, accountId, includeAccount) {
   return Object.fromEntries(catalog.tables.flatMap(t => direct(t) ? [[t.name, [{ char_id: [enc(charId)] }]]] :
@@ -139,11 +148,18 @@ export function scopes(catalog, data, charId, accountId, includeAccount = false)
   const cid = enc(charId), aid = enc(accountId), plan = basePlan(catalog, charId, accountId, includeAccount);
   const owned = name => (data[name] ?? []).filter(r => r.char_id === cid);
   const ids = (name, key) => owned(name).map(r => r[key]).filter(v => v && v !== enc(0));
-  // Incubating pets have account-only ownership; moving eggs is not a single-character rollback.
-  if ([...['inventory', 'cart_inventory'].flatMap(owned), ...(includeAccount ? data.storage ?? [] : [])].some(r => r.card0 === enc(256))) fail('PET_EGG_ACCOUNT_SCOPE_UNSUPPORTED');
+  // Hatched pets stay on char_id. An incubating egg's pet row is char_id 0, so it is a separate OR
+  // clause. An account storage egg has no character key, so it stays refused.
+  const eggs = ['inventory', 'cart_inventory'].flatMap(owned).filter(r => r.card0 === enc(256));
+  if ((includeAccount ? data.storage ?? [] : []).some(r => r.card0 === enc(256))) fail('PET_EGG_ACCOUNT_SCOPE_UNSUPPORTED');
+  for (const egg of eggs)
+    if (!(data.pet ?? []).some(r => r.pet_id === eggPetId(egg) && r.account_id === enc(0) && r.char_id === enc(0) && r.incubate === enc(1)))
+      fail('PET_EGG_OWNER_MISMATCH');
+  const incubating = new Set(eggs.map(eggPetId));
   if (data.pet) {
-    plan.pet = [{ char_id: [cid] }];
-    if (data.pet.some(r => r.char_id !== cid || ![enc(0), aid].includes(r.account_id))) fail('SCOPE_PET_OWNER');
+    const eggOnly = [...incubating].filter(id => !(data.pet ?? []).some(r => r.pet_id === id && r.char_id === cid));
+    plan.pet = [{ char_id: [cid] }, ...(eggOnly.length ? [{ pet_id: eggOnly, char_id: [enc(0)], account_id: [enc(0)], incubate: [enc(1)] }] : [])];
+    if (data.pet.some(r => !incubating.has(r.pet_id) && (r.char_id !== cid || ![enc(0), aid].includes(r.account_id)))) fail('SCOPE_PET_OWNER');
   }
   const character = owned('char')[0];
   for (const [link, table, key] of [['homun_id', 'homunculus', 'homun_id'], ['elemental_id', 'elemental', 'ele_id'], ['pet_id', 'pet', 'pet_id']]) {
@@ -257,7 +273,18 @@ export async function runCharacterBackup(options) {
     if (RELATIONS.some(key => saved.rows.char[0][key] !== currentChar[key])) fail('RELATION_CHANGED');
     // Only CURRENT owned indirect IDs may be deleted. Old IDs now owned by another character
     // are left alone; INSERT constraints detect collisions and roll back the entire transaction.
+    // A saved egg's pet has char_id 0, so it is not in the current char_id clause once the egg
+    // item itself was cleared. Delete it only while it is still that unowned incubating row.
     const plan = scopes(catalog, data, charId, accountId, includeAccount);
+    const savedEggIds = [...new Set(['inventory', 'cart_inventory'].flatMap(name =>
+      (saved.rows[name] ?? []).filter(r => r.card0 === enc(256)).map(eggPetId)))];
+    const petTable = catalog.tables.find(t => t.name === 'pet');
+    const pendingEggs = savedEggIds.filter(id => !(plan.pet ?? []).some(condition => (condition.pet_id ?? []).includes(id)) &&
+      !(data.pet ?? []).some(r => r.pet_id === id && r.char_id === enc(charId)));
+    if (pendingEggs.length) {
+      if (!petTable || !['pet_id', 'char_id', 'account_id', 'incubate'].every(key => has(petTable, key))) fail('PET_EGG_OWNER_MISMATCH');
+      plan.pet = [...(plan.pet ?? []), { pet_id: pendingEggs, char_id: [enc(0)], account_id: [enc(0)], incubate: [enc(1)] }];
+    }
     const uniqueIds = [...new Set(Object.values(saved.rows).flatMap(rows => rows.map(r => r.unique_id)).filter(id => id && text(id) !== '0'))];
     const locations = await db.findUnique(catalog, uniqueIds);
     for (const [name, rows] of Object.entries(locations))
@@ -365,6 +392,12 @@ export function mysqlAdapter(connection) {
       for (const [name, key] of [['pet', 'char_id'], ['mail', 'dest_id'], ['g8l_mail', 'dest_char_id']])
         if (catalog.tables.some(t => t.name === name)) plan[name] = [{ [key]: [enc(charId)] }];
       const data = await adapter.scan(catalog, plan, true);
+      const eggIds = ['inventory', 'cart_inventory'].flatMap(name => (data[name] ?? []).filter(r => r.card0 === enc(256)).map(eggPetId));
+      if (eggIds.length) {
+        if (!catalog.tables.some(t => t.name === 'pet')) fail('PET_EGG_OWNER_MISMATCH');
+        const eggs = await adapter.scan(catalog, { pet: [{ pet_id: eggIds }] }, true);
+        data.pet = [...(data.pet ?? []), ...eggs.pet.filter(r => !(data.pet ?? []).some(owned => owned.pet_id === r.pet_id))];
+      }
       const children = {};
       for (const [name, parent, key] of [['skill_homunculus', 'homunculus', 'homun_id'], ['skillcooldown_homunculus', 'homunculus', 'homun_id'], ['skillcooldown_mercenary', 'mercenary', 'mer_id'], ['mail_attachments', 'mail', 'id'], ['g8l_mail_attachment', 'g8l_mail', 'mail_id']])
         if (catalog.tables.some(t => t.name === name)) children[name] = [{ [key]: (data[parent] ?? []).map(r => r[key]) }];

@@ -246,6 +246,7 @@
     "scripts/test-character-backup-cli.mjs",
     "scripts/test-character-backup-mutations.mjs",
     "scripts/test-character-backup-audit7172.mjs",
+    "scripts/test-character-backup-audit7172-mutations.mjs",
     "scripts/test-local-admin-player-session.mjs",
     "scripts/test-admin-game-cli.mjs",
     "scripts/test-admin-game-cli-mutations.mjs",

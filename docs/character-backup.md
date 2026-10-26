@@ -60,7 +60,7 @@ exit 0 只表示 **catalog 守門通過**，不是已驗證指定角色可備份
 
 - 原廠角色保存只回寫**狀態**；char_delete 反而 INSERT charlog（`:2074–2076`），行為 log 在 logs.sql。本專案沒有特性要求背離此形狀：PA 紀錄只讀存證、管理設定不回捲。
 - 原廠用 mail.dest_id 定義收件人（`:2049`）。專案 `015-g8l-auction-mail.sql:88–118` 的 dest_char_id／mail_id 採相同父子對照，不再以欄名字面猜範圍。
-- 原廠蛋以 `card1 | card2<<16` 連 pet（`:1995–1997`）。本版尚未實作蛋所有權／移轉邊界證明，故仍安全拒絕；不是原廠沒有映射，亦不聲稱已支援。
+- 原廠蛋以 `pet_id = card1|card2<<16 AND card0 = 256` 連 pet，只 JOIN inventory 與 cart（`char.cpp:1994–1998`）。`itemdb.hpp` 的 `CARD0_PET = 0x0100`（256）。孵化中的 pet 列是 `account_id=0, char_id=0, incubate=1`；孵出的 pet 仍只跟 `char_id`。本工具照同一把鑰匙還原背包與手推車的蛋及其 pet 列。倉庫蛋沒有角色鍵（原廠刪角也不 JOIN storage），仍 `PET_EGG_ACCOUNT_SCOPE_UNSUPPORTED`。對不到未孵化 pet 列、或該 pet 已屬別的角色／帳號，拒絕 `PET_EGG_OWNER_MISMATCH`，不刪該列。
 - 原廠 `src/map/storage.cpp:913–945,955–981` 以目前角色 guild_id 找公會容器，加入成功才扣背包；`src/char/int_storage.cpp:39–41,84–109` 依 account_id／guild_id 存讀一般／公會倉庫。`src/char/int_mail.cpp:89–109` 保存 send_id、dest_id、zeny，寄出的價值仍屬另一角色收件匣。沿用這些所有權鍵；本工具限單角色回復，不能連共享倉庫／他角一起回捲，故在既有只讀 count/hash 機制中有變就拒絕，不自創另一套經濟補償。
 - roBrowser [Storage.js](https://github.com/MrAntares/roBrowserLegacy/blob/master/src/Engine/MapEngine/Storage.js) 以 reqAddItem／reqRemoveItem 送封包、依 ADD_ITEM_TO_STORE／DELETE_ITEM_FROM_STORE 更新；[Mail.js](https://github.com/MrAntares/roBrowserLegacy/blob/master/src/Engine/MapEngine/Mail.js) 依 MAIL_REQ_SEND 回覆呈現結果，沒有客戶端 DB 回捲。遊戲中的跨容器移轉仍照伺服器權威，本工具不新增 runtime 結果通道。
 - 經濟鏈不是角色存檔的一部分；只讀證據並 fail-closed，絕不為單角回捲 DELETE 他角物品或全庫資料。限本次不建全域經濟歷史、只加守門的範圍，差異即拒絕是唯一不會回捲共享價值的處理；使用既有 mysql2／MariaDB 交易，不另造 dump parser。
@@ -73,7 +73,7 @@ exit 0 只表示 **catalog 守門通過**，不是已驗證指定角色可備份
 | 專案角色狀態 | web_character_grants, web_quest_runtime, web_quest_commit | char_id；commit 隨 quest 狀態一併還原 |
 | PA 狀態 | persistent_agent_state, persistent_agent_save_ledger, persistent_agent_live_character/dialog/entity/gacha/inventory/quest/quest_sequence/refine/shop/skill/status, persistent_agent_quest_checkpoint | char_id |
 | 相容守門 | persistent_agent_resident | 有目標列就拒絕；指定上游沒有其 DDL，不冒稱已驗過正式表 |
-| 寵物 | pet | char_id；account_id 只能 0 或指定帳號。背包／車／opt-in storage 的 card0=256 蛋仍拒絕 |
+| 寵物 | pet | 孵出的 pet 用 char_id，account_id 只能 0 或指定帳號。背包／車的 card0=256 蛋另以 pet_id=card1\|card2<<16 還原仍未孵化（char_id=0、account_id=0、incubate=1）的 pet 列。倉庫蛋仍拒絕 |
 | companion 子列 | skill_homunculus, skillcooldown_homunculus, skillcooldown_mercenary | 目前 owned homun_id／mer_id |
 | 原廠收件匣 | mail, mail_attachments | dest_id=角色；附件 id 屬於收到的 mail.id |
 | 專案收件匣 | g8l_mail, g8l_mail_attachment | dest_char_id=角色；附件 mail_id 屬於收到的 mail_id |
@@ -89,7 +89,7 @@ exit 0 只表示 **catalog 守門通過**，不是已驗證指定角色可備份
 | 管理設定 | persistent_agent_rollout_allowlist, character_meta | 不備份成可還原狀態、不還原；管理員停用／角色別不能回捲 |
 | 經濟邊界 | mail.send_id；auction.seller_id/buyer_id；g8l_auction_listing.seller_char_id/buyer_char_id；g8l_auction_order.buyer_char_id；g8l_auction_order_fill.seller_char_id；g8l_boundary_intent.char_id | 只讀相關列 count/hash，變動拒絕，不回捲。任一鍵缺首欄索引明確拒絕（現行部分來源 DDL 確有此限制） |
 | 共享社交／商店 | guild/guild_member/guild_expulsion、party/party_bookings、guild_storage_log、buyingstores/items、vendings/items、merchant_configs、char_configs | 跨角色／帳號／world 設定，不還原 |
-| 稽核／安全 hold | charlog/interlog、character_meta_audit、web_admin_quarantine_recovery_events、web_support_session_events/action_events、g8l_ledger、g8l_auction_item_hold、其他明確登記 log | 不回捲；hold 可作物品外移的只讀拒絕證據 |
+| 稽核／安全 hold | charlog/interlog、rAthena logs.sql（atcommandlog、branchlog、cashlog、chatlog、feedinglog、loginlog、mvplog、npclog、picklog、zenylog）、character_meta_audit、web_admin_quarantine_recovery_events、web_support_session_events/action_events、g8l_ledger、g8l_auction_item_hold | 只分類、不讀列、不回捲。含 char 欄已寫進 CHAR_COLUMNS，所以和角色庫同 catalog 時不再 UNKNOWN_SCOPE。loginlog 只有帳號 `user`，沒有 char 欄。hold 可作物品外移的只讀拒絕證據 |
 | 帳號／Web 管理 | login、user_configs、Web 登入／帳號／偏好／權限／限流／OAuth、web_voice_messages、web_auction_player/watch/text_request、persistent_agent_live_storage、persistent_agent_gacha_week | 不屬角色存檔；精確表名登記，不採 prefix 豁免；effective_char_id 也有明確欄對照 |
 | GLOBAL | 世界／guild/clan 定義、market/mapreg、item/mob DB、PA service config／rollout policy／system message | 僅 catalog 分類，不讀資料／還原 |
 
@@ -132,12 +132,13 @@ IncludeAccount 不是完整帳號還原；僅上述五表，且要求該帳號**
 
 ## 驗收與已知限制
 
-四支本工具測試沿用既有 notify 自動入口，沒有新增孤兒或 npm pretest：
+六支本工具測試沿用既有 notify 自動入口，沒有新增孤兒或 npm pretest：
 
 ```sh
 node --max-old-space-size=512 --test --test-concurrency=1 --test-timeout=180000 \
   scripts/test-character-backup.mjs scripts/test-character-backup-adapter.mjs \
-  scripts/test-character-backup-cli.mjs scripts/test-character-backup-mutations.mjs
+  scripts/test-character-backup-cli.mjs scripts/test-character-backup-mutations.mjs \
+  scripts/test-character-backup-audit7172.mjs scripts/test-character-backup-audit7172-mutations.mjs
 ```
 
 公開 runCharacterBackup 經真 mysqlAdapter SQL 路徑、Node SQLite :memory: 驗 A/B 隔離、價值邊界、紀錄保留、rollback、revision。fixture 只翻譯 MariaDB 語法；HEX(NULL) 明確保留 MariaDB NULL 語意。另對**真實 inspect** 餵 mysql2 字串 NON_UNIQUE 列，驗 unique／prefix 防線，未用 inspect 替身掩蓋型別差異。
@@ -150,6 +151,6 @@ node --max-old-space-size=512 --test --test-concurrency=1 --test-timeout=180000 
 - S7 **先鎖 char 列**：競爭連線測 login/save、列鎖順序／next-key／gap locks／鄰居不被改；不得以 SQL 字串測試代替。
 - S8/S9 fixture_reload 的 Native 快取清除、save_ledger 圍欄、revision CAS、推送完整數值；還原後 revision 不應倒退，但真恢復鏈未驗。
 - 真 driver binary/date/decimal roundtrip、catalog 型別／權限、external unique_id 大表掃描與併發、COMMIT outcome、Windows junction／可信目錄競爭。
-- 真人 admin.backup release 來源、寵物蛋映射支援另案；不解除現有 gate、不碰正式機。
+- 真人 admin.backup release 來源另案；背包／車寵物蛋已照原廠 card 對 pet 還原，倉庫蛋仍拒絕。不解除現有 gate、不碰正式機。
 
 成熟工具：沿用 Node test／registerHooks／SQLite 與 mysql2 bound SQL，不新造 SQL parser。編碼使用 HEX(CAST(column AS BINARY))／UNHEX(?)，不是數值 HEX(column)。參考 [HEX](https://mariadb.com/docs/server/reference/sql-functions/string-functions/hex)、[CAST](https://mariadb.com/docs/server/reference/sql-functions/string-functions/cast)、[FOR UPDATE](https://mariadb.com/docs/server/reference/sql-statements/data-manipulation/selecting-data/for-update)。

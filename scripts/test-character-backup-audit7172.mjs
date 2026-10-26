@@ -81,21 +81,27 @@ test('an inventory pet egg restores with its pet and refuses a pet owned by some
     { pet_id: '9', account_id: '0', char_id: '0', incubate: '1', name: '蛋' },
     { pet_id: '8', account_id: '10', char_id: '102', incubate: '0', name: '別人' },
   ], ['pet_id']);
-  const result = await runCharacterBackup({ ...f.options, action: 'backup' });
+  let result;
+  try { result = await runCharacterBackup({ ...f.options, action: 'backup' }); }
+  catch (error) { assert.fail(error.message); }
   const saved = JSON.parse(await readFile(f.options.file));
   assert.equal(saved.rows.pet.length, 1);
   assert.equal(saved.rows.pet[0].pet_id, Buffer.from('9').toString('hex').toUpperCase());
   f.sql.exec("UPDATE inventory SET card0='0', card1='0' WHERE id='1'; UPDATE pet SET name='改過' WHERE pet_id='9'; UPDATE skill SET lv='9' WHERE char_id='101'");
-  await runCharacterBackup({ ...f.options, action: 'restore', expectedSha256: result.sha256, preimage: join(f.dir, 'preimage.json') });
+  let restored;
+  try { restored = await runCharacterBackup({ ...f.options, action: 'restore', expectedSha256: result.sha256, preimage: join(f.dir, 'preimage.json') }); }
+  catch (error) { assert.fail(error.message); }
+  assert.equal(restored.status, 'RESTORED');
   assert.equal(f.all('inventory').find(row => row.id === '1').card0, '256');
   assert.equal(f.all('pet').find(row => row.pet_id === '9').name, '蛋');
   assert.equal(f.all('pet').find(row => row.pet_id === '8').name, '別人');
   assert.equal(f.all('skill').find(row => row.char_id === '101').lv, '2');
 
   f.sql.exec("UPDATE pet SET char_id='102', account_id='10' WHERE pet_id='9'");
+  const logged = f.queries.length;
   await assert.rejects(runCharacterBackup({ ...f.options, action: 'backup', file: join(f.dir, 'other.json') }), /PET_EGG_OWNER_MISMATCH/);
   assert.equal(f.all('pet').find(row => row.pet_id === '9').char_id, '102');
-  assert.equal(f.queries.filter(query => query.sql.startsWith('DELETE')).length, 0);
+  assert.equal(f.queries.slice(logged).filter(query => query.sql.startsWith('DELETE')).length, 0);
 }));
 
 test('a pet egg in the cart is restored and a storage egg stays refused', { timeout: 20000 }, async () => setup(async f => {
@@ -104,11 +110,16 @@ test('a pet egg in the cart is restored and a storage egg stays refused', { time
     f.catalog.tables.find(row => row.name === table).columns.push({ name, type: 'text', extra: '', nullable: 'YES' });
   egg(f, 'cart_inventory', '3', '0', '1');
   f.add('pet', [{ pet_id: '65536', account_id: '0', char_id: '0', incubate: '1', name: '車蛋' }], ['pet_id']);
-  const result = await runCharacterBackup({ ...f.options, action: 'backup' });
+  let result;
+  try { result = await runCharacterBackup({ ...f.options, action: 'backup' }); }
+  catch (error) { assert.fail(error.message); }
   f.sql.exec("UPDATE pet SET name='改過' WHERE pet_id='65536'");
-  await runCharacterBackup({ ...f.options, action: 'restore', expectedSha256: result.sha256, preimage: join(f.dir, 'preimage.json') });
+  let restored;
+  try { restored = await runCharacterBackup({ ...f.options, action: 'restore', expectedSha256: result.sha256, preimage: join(f.dir, 'preimage.json') }); }
+  catch (error) { assert.fail(error.message); }
+  assert.equal(restored.status, 'RESTORED');
   assert.equal(f.all('pet')[0].name, '車蛋');
 
-  f.sql.exec("UPDATE cart_inventory SET card0='0'; UPDATE storage SET card0='256', card1='9', card2='0'");
+  f.sql.exec("UPDATE `char` SET online='0'; UPDATE persistent_agent_state SET agent_enabled='0',control_owner='OPENKORE',ownership_state='OPENKORE',runtime_state='INACTIVE',runtime_instance_id=NULL; UPDATE persistent_agent_command SET command_status='CONFIRMED'; UPDATE cart_inventory SET card0='0'; UPDATE storage SET card0='256', card1='9', card2='0'");
   await assert.rejects(runCharacterBackup({ ...f.options, action: 'backup', includeAccount: true, file: join(f.dir, 'storage.json') }), /PET_EGG_ACCOUNT_SCOPE_UNSUPPORTED/);
 }));
