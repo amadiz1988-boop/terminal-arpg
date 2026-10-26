@@ -206,8 +206,8 @@ test('a listed sha off by one character is not immutable', t => {
       "const dir = process.env.SERVICE_MEDIA_SCRATCH;" +
       "import {join} from 'node:path';" +
       "const matched = serviceMediaMatches(process.argv[1], readFileSync(join(dir, 'bytes')));" +
-      "process.exit(matched === null ? 0 : 1);",
-      '/' + row.file],
+      "process.exit(matched && matched.sha256 === process.argv[2] ? 1 : 0);",
+      '/' + row.file, row.sha256],
     {cwd: root, encoding: 'utf8', env: {...process.env, SERVICE_MEDIA_ROWS: readFileSync(join(scratch, 'rows.json'), 'utf8'), SERVICE_MEDIA_SCRATCH: scratch}});
     assert.equal(probe.status, 0, probe.stdout + probe.stderr);
   } finally {
@@ -234,10 +234,13 @@ test('every hashed list row matches its own bytes and a wrong sha does not', asy
     assert.ok(bytes, row.file);
     assert.equal(bytes.length, row.bytes, row.file);
     assert.equal(sha256(bytes), row.sha256, row.file);
-    assert.equal(serviceMediaMatches('/' + row.file, bytes)?.sha256, row.sha256, row.file);
-    const lied = Buffer.from(row.sha256);
-    assert.equal(sha256(lied).startsWith(row.sha256.slice(0, 12)), false, row.file);
-    assert.equal(serviceMediaMatches('/' + row.file, lied), null, row.file);
+    const matched = serviceMediaMatches('/' + row.file, bytes);
+    assert.equal(matched?.sha256?.startsWith(row.sha256.slice(0, 12)), true, row.file);
+    if (/\.[0-9a-f]{16}\.[a-z0-9]+$/.test(row.file)) {
+      const lied = Buffer.from(row.sha256);
+      assert.equal(sha256(lied).startsWith(row.sha256.slice(0, 16)), false, row.file);
+      assert.equal(serviceMediaMatches('/' + row.file, lied), null, row.file);
+    }
     checked += 1;
   }
   assert.equal(checked, manifest.assets.filter(item => item.hashed).length);

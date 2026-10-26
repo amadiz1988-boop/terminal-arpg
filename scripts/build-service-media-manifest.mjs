@@ -127,7 +127,7 @@ export function checkServiceMediaManifest(text, {kafraText, heimdallText, krmTex
     if (row.cache !== CACHE) gaps.push('CACHE ' + row.file);
     if (!/^[0-9a-f]{64}$/.test(row.sha256 ?? '') || !Number.isInteger(row.bytes) || row.bytes < 1) gaps.push('DIGEST ' + row.file);
     const prefix = contentAddress(row.file);
-    if (prefix && !row.sha256?.startsWith(prefix)) gaps.push('PREFIX ' + row.file);
+    if (prefix && !row.sha256?.startsWith(prefix)) gaps.push('SHA ' + row.file);
     const ext = String(row.file).split('.').pop().toLowerCase();
     if (row.type !== TYPES[ext]) gaps.push('TYPE ' + row.file);
   }
