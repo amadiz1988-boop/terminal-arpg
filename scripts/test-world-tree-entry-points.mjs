@@ -98,7 +98,7 @@ ok('gacha and return button wiring');
 
 // 4. ServiceEntrySession presentation: at hub no film; away film first, UI after confirmation; failures bounded.
 const CHAR = 150001;
-// PR #211: the entry result arrives on the pushed command bus. A POST that returns {} is not a result;
+// G8L-211: the entry result arrives on the pushed command bus. A POST that returns {} is not a result;
 // the session joins the bus (command-wait.mjs) and only the delivered row decides.
 const busCtx = {setTimeout, clearTimeout, AbortController};
 busCtx.globalThis = busCtx;
@@ -147,7 +147,7 @@ function harness({ origin, travelMode, entryMode, reject = null, neverConfirm = 
   const enter = () => session.enter('MERCHANT', CHAR, play, { controllerHint: controller() });
   // The bus deadline uses this harness's timers. Firing every one past 90 s is the push deadline arriving.
   const pastDeadline = () => { for (const {fn, ms} of [...timers.values()]) if (ms !== null && ms <= 90000) fn(); };
-  return { session, events, play, enter, posts: () => posts, pastDeadline };
+  return { session, events, play, enter, posts: () => posts, pastDeadline, storage };
 }
 { // At hub: HUB_DIRECT / SAME_MAP opens directly without film or TRANSITION overlay.
   const h = harness({ origin: SERVICE_HUB_MAP, travelMode: 'HUB_DIRECT', entryMode: 'SAME_MAP' });
@@ -189,6 +189,7 @@ function harness({ origin, travelMode, entryMode, reject = null, neverConfirm = 
   assert.equal(h.events.at(-1), 'CHECKING');
   assert.ok(!h.events.includes('READY') && !h.events.some((event) => event.startsWith('ERROR')));
   assert.equal(h.posts(), 1, 'the deadline never resends the entry');
+  assert.equal(JSON.parse(h.storage.getItem(`service-entry-pending-${CHAR}`)).commandId.length > 0, true, 'the same command stays pending');
   h.session.detach();
   assert.equal(await entering, false);
   ok('away without confirmation: deadline shows CHECKING and keeps the one command');
@@ -283,4 +284,4 @@ function hub({ origin = [HUB_MAP, 'PERSISTENT_IDLE'], reject = null, postError =
   assert.match(returnSource, /if \(button\) button\.disabled = teleportLock\.held;/);
   ok('return during supply interrupts it; no supply-disabled state remains');
 }
-console.log(`WORLD_TREE_ENTRY_POINTS PASS checks=${checks}`);
+console.log(`WORLD_TREE_ENTRY_POINTS PASS checks=${checks}${nativeSkipReason ? ` SKIP native kind comparison: ${nativeSkipReason}` : ''}`);

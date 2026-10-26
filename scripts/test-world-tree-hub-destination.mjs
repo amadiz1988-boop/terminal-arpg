@@ -6,14 +6,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createCommandAdmission} from '../ops/ro-stack/command-admission.mjs';
 import {createPushReadModel} from '../ops/ro-stack/dashboard-push-read-model.mjs';
+import {buildPlayerWorldMapProjection} from '../ops/ro-stack/persistent-agent/player-world-map-projection.mjs';
 import '../ops/ro-stack/dashboard/supply-travel-guard.js';
 
 const {isSupplyTownTravelBlocked, SUPPLY_TRAVEL_BLOCKED_TEXT} = globalThis.SupplyTravelGuard;
 const ROW = {id: 'travel.town'};
 const ID = '123e4567-e89b-42d3-a456-426614174000';
 const ACCOUNT = {accountId: 1, characterId: 2};
+// The hub row comes from the real projection, which places it without any map data
+// (player-world-map-projection.mjs). The other two towns are catalogue fixtures.
+const hubRow = buildPlayerWorldMapProjection({mapInfo: {maps: {}, worldMap: {regions: []}}, catalog: new Map(),
+  mapCache: new Map(), townFlagMaps: new Set(), sourceIndex: {maps: []}, savedPointSources: []}).townRows.get('g8l_hub');
 const TOWNS = new Map([
-  ['g8l_hub', {kind: 'town', townTeleportAvailable: true, landing: {x: 19, y: 16}, kafraSaveService: false}],
+  ['g8l_hub', hubRow],
   ['prontera', {kind: 'town', townTeleportAvailable: true, landing: {x: 156, y: 191}}],
   ['closed', {kind: 'town', townTeleportAvailable: false}],
 ]);
@@ -57,7 +62,7 @@ test('the hub is a town landing and a pushed idle press admits one teleport', as
   assert.equal(hub.kind, 'town');
   assert.equal(hub.townTeleportAvailable, true);
   assert.equal(hub.kafraSaveService, false);
-  assert.deepEqual(hub.landing, {x: 19, y: 16});
+  assert.deepEqual(hub.landing, hubRow.landing);
   const post = route(idle);
   const result = await post({mapId: 'g8l_hub', commandId: ID});
   assert.equal(result.statusCode, 202);
@@ -65,7 +70,7 @@ test('the hub is a town landing and a pushed idle press admits one teleport', as
   assert.equal(result.body.command.status, 'QUEUED');
   assert.equal(result.body.command.action, 'world_map_teleport');
   assert.equal(result.inserts.length, 1);
-  assert.deepEqual(result.inserts[0].payload, {targetMap: 'g8l_hub', kind: 'town', anchorX: 19, anchorY: 16, intentVersion: 2});
+  assert.deepEqual(result.inserts[0].payload, {targetMap: 'g8l_hub', kind: 'town', anchorX: hubRow.landing.x, anchorY: hubRow.landing.y, intentVersion: 2});
   assert.equal(result.inserts[0].expectedRevision, 7);
 });
 
