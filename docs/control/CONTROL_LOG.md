@@ -1,3 +1,12 @@
+## 2026-10-26 21:51:23 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #147 @ 9d7cf60ec1e59caea974445fcd39ae6fa7f27687
+
+goal block 停止原因只經 note_goal_blocked 寫入；sol 審查 PASS
+
+CI GREEN, batch baseline ad53d2330181509c0bb08354f3cc7a0f32865f1b, heads 9d7cf60ec1e59caea974445fcd39ae6fa7f27687, logs E:\codex-task-data\g211-merge-gate\runs\logs\native-batch-1019795afdeb4fb4a06ea29d6d4b2383, 3324s
+
+Tests approval: 中控 10/26 D31：Test-GoalBlockedSource 新增斷言、4 個變異錨點同步（斷言語意不變）、官方產生器重產契約指紋；sol 審查第 3、4 項 OK
+SkipCi: False
+
 ## 2026-10-26 20:55:49 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #398 MERGED -> cd4a0eec55d7133171acf7128b6b3a622f65f480
 
 head 958ae8d77feaf671071fe478950466a060dd84f2, --match-head-commit
