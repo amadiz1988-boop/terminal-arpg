@@ -1,3 +1,12 @@
+## 2026-10-26 17:15:11 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #144 @ 51431d1a410777d5dc562f2d15938d910a74cb37
+
+M1b 解卡：pa-move 把 tt-terminal-fixtures.json 當成只准改 handler 的搬移 metadata；Test-PaMoveNamespace.ps1 讓 native-suite 真的跑到 unnamed-using 與新測試
+
+CI GREEN, batch baseline 84699e56a227a3d2c9aab0c2300a780596a35fad, heads 51431d1a410777d5dc562f2d15938d910a74cb37, logs E:\codex-task-data\g211-merge-gate\runs\logs\native-batch-37d917b9e4b944a2a05b65e07f7bf3cc, 3927s
+
+Tests approval: 中控 10/26：只新增 test-pa-move-tt-fixture.py 與 Test-PaMoveNamespace.ps1（仿 Test-PaMoveWhitelist.ps1）；既有測試零修改；Sonnet 獨立審查 PASS（4 變異皆殺）
+SkipCi: False
+
 ## 2026-10-26 13:18:22 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #392 MERGED -> ad08e308cb711e18681b88277c844de9366f984c
 
 head 07fb8cc20c0c018654738cd6487ec21a6e0f5b6b, --match-head-commit
