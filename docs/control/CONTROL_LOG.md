@@ -1,3 +1,12 @@
+## 2026-10-26 22:11:39 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #397 @ ef1c4583f8745f15f2b4a2979a93d5ab0e5d81b3
+
+krm 瀏覽器收尾以實際退出判定，根治負載假紅；Kimi 審查 PASS
+
+CI GREEN, batch baseline cd4a0eec55d7133171acf7128b6b3a622f65f480, heads ef1c4583f8745f15f2b4a2979a93d5ab0e5d81b3, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-87e378fa14a04adc9081eef8ff81b82a, 2097s
+
+Tests approval: 
+SkipCi: False
+
 ## 2026-10-26 21:52:41 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #147 MERGED -> 6d531411f989cebbd3c622d6e4ce6b713f606675
 
 head 9d7cf60ec1e59caea974445fcd39ae6fa7f27687, --match-head-commit
