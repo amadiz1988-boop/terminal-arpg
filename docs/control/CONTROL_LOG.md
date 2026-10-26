@@ -1,3 +1,9 @@
+## 2026-10-26 17:16:28 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #144 MERGED -> 412b16811d86921062761872f3a84b0b03412f74
+
+head 51431d1a410777d5dc562f2d15938d910a74cb37, --match-head-commit
+
+CI GREEN, batch baseline 84699e56a227a3d2c9aab0c2300a780596a35fad, heads 51431d1a410777d5dc562f2d15938d910a74cb37, logs E:\codex-task-data\g211-merge-gate\runs\logs\native-batch-37d917b9e4b944a2a05b65e07f7bf3cc, 3927s
+
 ## 2026-10-26 17:15:11 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #144 @ 51431d1a410777d5dc562f2d15938d910a74cb37
 
 M1b 解卡：pa-move 把 tt-terminal-fixtures.json 當成只准改 handler 的搬移 metadata；Test-PaMoveNamespace.ps1 讓 native-suite 真的跑到 unnamed-using 與新測試
