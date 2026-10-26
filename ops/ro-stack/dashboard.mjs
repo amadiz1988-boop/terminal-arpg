@@ -9147,7 +9147,7 @@ async function serveFile(pathname, response, request) {
     return await serveRuntimeMapField(pathname, response);
   }
 }
-function serveMediaRange(content, response, request) {
+async function serveMediaRange(content, response, request) {
   const size = content.length;
   const headers = {
     'content-type': mime['.mp4'],
