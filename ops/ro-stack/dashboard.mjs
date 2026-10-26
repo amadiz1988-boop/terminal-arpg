@@ -479,11 +479,8 @@ const stateSseRollout = new StateSseRollout({ configPath: stateSseRolloutPath })
 const stateSseBroker = new StateSseBroker({
   loadState: loadStateSsePayload,
   checkChanges: readStateSseFingerprints,
-  // Presence is projected from live SSE viewers; a heartbeat performs no filesystem or DB work.
-  onViewerHeartbeat: (viewer) => {
-    const interest = webViewerRegistry.current(viewer.characterId, viewer.presenceId);
-    if (interest) void updateWebPresence({ accountId: viewer.accountId, characterId: viewer.characterId }, viewer.presenceId, interest).catch(() => {});
-  },
+  // Presence is the live SSE viewer registry itself: the heartbeat only proves the socket is alive
+  // (rAthena stall_time, src/common/socket.cpp) and writes nothing, so it has no presence callback.
   relay: createPaNotifyRelayFromEnv(),
   itemFacts: inventoryItemFacts,
   itemFactsVersion: getRoAssetIndexVersion,
@@ -533,11 +530,6 @@ const webViewerLeaseMs = OBSERVATION_POLICY.leaseMs;
 const logProjectionLineLimit = 100;
 const logProjectionInitialLines = 100;
 const logProjectionMaximumDelta = 100;
-const webPresenceMetrics = {
-  markerWrites: 0,
-  markerRemovals: 0,
-  markerErrors: 0,
-};
 const securityHeaders = Object.freeze({
   'content-security-policy':
     "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
@@ -4589,7 +4581,6 @@ function webPresenceSummary() {
         demands.filter((demand) => demand.highestInterest === interest).length,
       ]),
     ),
-    ...webPresenceMetrics,
   };
 }
 
@@ -7504,24 +7495,6 @@ async function queueServerAgentJobChange(account, { action, job, choice, snapsho
     command: command.commandId,
   };
 }
-// Project onboarding forward transition. The Web expresses onboarding intent
-// only; the native bound command `terminal_onboarding_advance` owns the
-// authoritative relocation and the onboarding checkpoint. SERVER_AGENT only.
-async function queueOnboardingAdvance(account) {
-  if (!account.characterId) throw new Error('請先建立角色');
-  const charId = Number(account.characterId);
-  if (await noviceOnboardingRetired(charId)) throw new HttpError(409, 'onboarding_retired');
-}
-
-// Authoritative auto first-job graduation. Same protected native command path as
-// advance: the Web only expresses intent; the bound rAthena NPC command owns the
-// `jobchange` and the terminal_target_job$ mapping. Idempotent by native state.
-async function queueOnboardingGraduate(account) {
-  if (!account.characterId) throw new Error('請先建立角色');
-  const charId = Number(account.characterId);
-  if (await noviceOnboardingRetired(charId)) throw new HttpError(409, 'onboarding_retired');
-}
-
 async function queueOnboardingResume(account, questId) {
   if (!account.characterId) throw new Error('請先建立角色');
   const [character, progress] = await Promise.all([
@@ -10561,10 +10534,6 @@ async function handleDashboardRequest(request, response) {
         directAutoFarm,
       });
     }
-    if (url.pathname === '/api/job-target' && request.method === 'POST') {
-      // G8L-108: first-job intent retired; nothing is persisted.
-      return json(response, 409, { error: 'first_job_intent_retired' });
-    }
     if (
       url.pathname === '/api/quest-runtime/career-target' &&
       request.method === 'POST'
@@ -11414,10 +11383,6 @@ async function handleDashboardRequest(request, response) {
         await queueOnboardingResume(account, body.questId),
       );
     }
-    if (url.pathname === '/api/onboarding/advance' && request.method === 'POST')
-      return json(response, 202, await queueOnboardingAdvance(account));
-    if (url.pathname === '/api/onboarding/graduate' && request.method === 'POST')
-      return json(response, 202, await queueOnboardingGraduate(account));
     if (url.pathname === '/api/status-reset-info' && request.method === 'GET') {
       const infoCharId = Number(account.characterId);
       if (!Number.isSafeInteger(infoCharId) || infoCharId <= 0)

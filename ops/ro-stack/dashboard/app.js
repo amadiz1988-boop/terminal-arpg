@@ -1512,7 +1512,7 @@ const api = async (url, options = {}) => {
     headers.set('x-state-token', stateStreamSession?.connect?.().token ?? '');
     requestOptions.headers = headers;
     if (requestOptions.method === 'POST' &&
-        /^\/api\/(?:ro\/agents\/\d+\/ownership\/commands|quest-runtime\/[^?]+|item-action|social|status-point|skill-point|skill-automation|supply-cycle|grind-target|world-map-teleport|saved-town|job-change|job-target|npc-dialog|character-reset|automation|onboarding\/(?:resume|advance|graduate)|gacha\/(?:draw|redeem)|assassin-quest\/(?:action|commit))$/.test(url)) {
+        /^\/api\/(?:ro\/agents\/\d+\/ownership\/commands|quest-runtime\/[^?]+|item-action|social|status-point|skill-point|skill-automation|supply-cycle|grind-target|world-map-teleport|saved-town|job-change|npc-dialog|character-reset|automation|onboarding\/resume|gacha\/(?:draw|redeem)|assassin-quest\/(?:action|commit))$/.test(url)) {
       const body = JSON.parse(requestOptions.body ?? '{}');
       body.commandId ??= crypto.randomUUID();
       requestOptions.body = JSON.stringify(body);
@@ -5039,8 +5039,8 @@ async function reportWebPresence(interest = currentWebInterest(), keepalive = fa
   } catch {} finally {deadline.close();}
 }
 
-// G8L-211: no web-activity heartbeat. The presence lease is renewed by the state stream itself on the server (its own 15 s stream
-// heartbeat, no DB read); this page only reports a change of interest / visibility (a user action).
+// G8L-211: no web-activity heartbeat and no presence lease. Presence is exactly the live state-stream connection on the
+// server; this page only reports a change of interest / visibility (a user action), and the connection's close ends it.
 
 // MINIMAP POSITION DELIVERY. The authoritative position arrives on the state stream (Native deltas, and the reserved `position`
 // event below); no position request is scheduled. An older sample never moves the marker backwards (state-delta.js acceptsPosition).
@@ -8215,34 +8215,9 @@ function renderJobQuest(runtime, character) {
   if (root) root.textContent = '目前沒有可用的二轉任務 Adapter。';
   enhanceMissionInteractionStage(runtime);
 }
-// Auto first-job driver (Web intent only). A fresh Novice is advanced by the
-// native bound command terminal_onboarding_advance; graduation reuses the same
-// protected rAthena jobchange through /api/onboarding/graduate. The server owns
-// controller/completion and the native command is idempotent, so this only
-// expresses intent at a bounded rate.
-let autoFirstJobAttempt = { key: '', at: 0 };
-function maybeAutoFirstJob(onboarding, character) {
-  if (!onboarding || !character) return;
-  if (Number(character.classId) !== 0) return;
-  if (onboarding.complete || onboarding.graduated) return;
-  const charKey = String(character.id ?? character.charId ?? '');
-  const action = Number(onboarding.stage ?? 0) >= 3 ? 'graduate' : 'advance';
-  const key = `${charKey}:${action}`;
-  const now = performance.now();
-  if (autoFirstJobAttempt.key === key && now - autoFirstJobAttempt.at < 30000)
-    return;
-  autoFirstJobAttempt = { key, at: now };
-  api(`/api/onboarding/${action}`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: '{}',
-  }).catch(() => {});
-}
-
 function renderOnboarding(onboarding, character, running, live) {
   const quests = onboarding?.quests ?? [];
   const complete = Boolean(onboarding?.complete);
-  maybeAutoFirstJob(onboarding, character);
   const migratedFirstJob = Number(character?.classId) > 0 && !complete;
   const currentIndex = Math.max(0, Number(onboarding?.currentIndex) || 0);
   const currentQuest = quests[currentIndex];
@@ -11162,14 +11137,6 @@ $('#firstJobChoices').onclick = (event) => {
   if (!button || button.disabled) return;
   void (async () => {
     const job = button.dataset.jobRoute;
-    if (!lastState?.character?.targetJob) {
-      await api('/api/job-target', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ job }),
-      });
-      await refresh();
-    }
     await jobChangeAction(
       { action: 'route', job },
       `正在以${firstJobs[job].transport}前往${firstJobs[job].destination}`,

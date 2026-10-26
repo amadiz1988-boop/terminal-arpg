@@ -158,7 +158,7 @@ export class StateSseBroker {
       accountId: Number(accountId),
       characterId,
       optIn, token, resume, forceFull, sessionHash, presenceId,
-      dirty: false, body: {character: {charId: characterId}}, computing: false, hash: null, lastLoadAt: 0, lastSuccessAt: 0, failures: 0, trailing: null, closed: false,
+      dirty: false, body: {character: {charId: characterId}}, computing: false, hash: null, lastLoadAt: 0, failures: 0, trailing: null, closed: false,
       delta, wantFull: null, stalledAt: null /* a write returned false (writableNeedDrain) until drain */, relayAttached: false,
     };
     this.viewers.add(viewer);
@@ -223,7 +223,7 @@ export class StateSseBroker {
       this.write(viewer, heartbeatFrame(this.clock(), mirror));
       this.metrics.replayed += events.length;
       viewer.dirty = false;
-      viewer.lastSuccessAt = viewer.lastLoadAt = this.clock();
+      viewer.lastLoadAt = this.clock();
       return;
     }
     // A client that asks for a full (a locked screen resubscribing) gets one even when its ids are still covered.
@@ -286,7 +286,6 @@ export class StateSseBroker {
     viewer.hotRevision = (viewer.hotRevision ?? 0) + 1;
     this.bumpBodyGen(viewer.characterId);
     viewer.fullId = mirror.epoch + ':' + mirror.seq;
-    viewer.lastSuccessAt = this.clock();
     if (viewer.body) viewer.hash = stateHash(viewer.body);
     this.metrics.fulls += 1;
     const position = freshestPosition(mirror, viewer.body);
@@ -409,8 +408,8 @@ export class StateSseBroker {
           // While a full is pending the mirror seq is ahead of the client's; leave it out so no spurious tail-gap reconnect.
           const mirror = viewer.delta && !viewer.wantFull ? this.relay.mirror(viewer.characterId) : null;
           // Healthy waiting (including gone) is not transport failure. Omit seq/epoch until a baseline is held.
-          const pushed = viewer.delta && this.relay?.healthy;
-          const vouched = pushed || now - viewer.lastSuccessAt < 3 * Math.max(this.refreshMs, this.settings.safetyNetMs);
+          // A dead hub is transport fact (rA set_eof): only the live hub vouches, never a recent write.
+          const vouched = this.relay.healthy === true;
           if (vouched && viewer.stalledAt === null) {
             try { this.write(viewer, heartbeatFrame(now, mirror)); } catch { this.metrics.staleClosed += 1; this.close(viewer); }
           }
@@ -569,7 +568,6 @@ export class StateSseBroker {
         const previous = viewer.body;
         viewer.body = viewer === readers[0] ? result.body : structuredClone(result.body);
         viewer.failures = 0;
-        viewer.lastSuccessAt = this.clock();
         const hash = stateHash(viewer.body);
         if (hash === viewer.hash) { this.metrics.unchanged += 1; continue; }
         viewer.hash = hash;
@@ -730,7 +728,6 @@ export class StateSseBroker {
         return this.close(viewer);
       }
       viewer.failures = 0;
-      viewer.lastSuccessAt = this.clock();
       if ((viewer.hotRevision ?? 0) !== hotRevision && !this.relay?.mirror(viewer.characterId)) {
         viewer.dirty = false; // Reconnect owns the next initial read.
         return;

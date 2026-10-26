@@ -35,8 +35,8 @@ const interestPriority = Object.freeze({
 });
 
 export const OBSERVATION_POLICY = Object.freeze({
+  // The lease only bounds the legacy CharacterViewerRegistry (tests, no product caller). Presence has no lease.
   leaseMs: 30_000,
-  markerRefreshMs: 10_000,
   maximumViewersPerCharacter: 8,
   projectionCacheMs: 60_000,
   authoritativeFallbackCacheMs: 1_000,
