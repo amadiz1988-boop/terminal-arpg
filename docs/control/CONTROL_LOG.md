@@ -1,3 +1,12 @@
+## 2026-10-26 18:39:27 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #393 @ 0b3f6d3cdee1773f1f809300da0e76e9e7edc1aa
+
+211 F028 W-B：戰鬥紀錄往上捲時暫停跟隨底部，換地圖那列同規則；子分頁隱藏時維持跟隨
+
+CI GREEN, batch baseline b1b834b54080d5e80b3f534f98c1765d53e98287, heads 0b3f6d3cdee1773f1f809300da0e76e9e7edc1aa, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-a945bb194e2844989627038dbfa31d0a, 1827s
+
+Tests approval: 中控 10/26 r2 授權：scripts/test-w2-f-notify-runner.mjs 只加新測試檔名一行（M05 兩處登記）；新測試 test-g211-f028-log-follow.mjs 為本 PR 新增；既有斷言零修改；Sonnet 獨立複審：變異 7 種轉紅，app.js 解構變異由中控補修後轉紅；10/26 中控合併 main 重算 g95 pin（app.js 自動合併，LF sha 38e6c3bd，保留前身註解）；10/26 閘門 m393b tooling RED 後中控補 ops/ro-stack/tests/player-tooling/lib/common-actions.mjs log 推送定義兩個替身（shouldFollowLog→true、followLogBottom noop；跟隨函式在 native-log-presentation.js 無法從 app.js 抽取），斷言零修改，變異拿掉 log.append 協議測試 5 紅
+SkipCi: False
+
 ## 2026-10-26 17:33:44 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #390 MERGED -> b1b834b54080d5e80b3f534f98c1765d53e98287
 
 head 1ed95ba7ba52c7190bb2e9c1a2c8927f7cb99385, --match-head-commit
