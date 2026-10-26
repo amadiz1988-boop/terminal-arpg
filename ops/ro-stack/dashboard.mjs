@@ -247,7 +247,7 @@ import { resolveFarmExecutionProfile } from './dashboard/farm-execution-profile.
 import { configWriteAdmission, m1ConfigExecutionCapabilities } from './dashboard/config-capabilities.mjs';
 import {
   CharacterProjectionCache,
-  CharacterViewerRegistry,
+  SseViewerRegistry,
   DomainRevisionTracker,
   OBSERVATION_POLICY,
   ObservationInterest,
@@ -466,9 +466,7 @@ const statCommandResultCache = new Map();
 const statDomainRevisionState = new Map();
 const mapFieldResponseCache = new Map();
 const rankingCache = new Map();
-const webPresenceMarkerState = new Map();
-const webPresenceUpdateLocks = new Map();
-const webViewerRegistry = new CharacterViewerRegistry();
+const webViewerRegistry = new SseViewerRegistry(() => stateSseBroker);
 const domainRevisionTracker = new DomainRevisionTracker();
 const characterProjectionCache = new CharacterProjectionCache();
 const tracedCharacterProjection = (options, builder) =>
@@ -485,7 +483,7 @@ const stateSseRollout = new StateSseRollout({ configPath: stateSseRolloutPath })
 const stateSseBroker = new StateSseBroker({
   loadState: loadStateSsePayload,
   checkChanges: readStateSseFingerprints,
-  // The stream renews the viewer's presence lease itself (no client heartbeat, no DB read): marker/registry work only.
+  // Presence is projected from live SSE viewers; a heartbeat performs no filesystem or DB work.
   onViewerHeartbeat: (viewer) => {
     const interest = webViewerRegistry.current(viewer.characterId, viewer.presenceId);
     if (interest) void updateWebPresence({ accountId: viewer.accountId, characterId: viewer.characterId }, viewer.presenceId, interest).catch(() => {});
@@ -536,7 +534,6 @@ const mutationMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const rankingClassIds = new Set([0, 1, 2, 3, 4, 5, 6, 21, 23, 24, 25, 4046]);
 const rankingCacheDurationMs = 60000;
 const webViewerLeaseMs = OBSERVATION_POLICY.leaseMs;
-const webPresenceMarkerRefreshMs = OBSERVATION_POLICY.markerRefreshMs;
 const logProjectionLineLimit = 100;
 const logProjectionInitialLines = 100;
 const logProjectionMaximumDelta = 100;
@@ -4584,21 +4581,6 @@ function validWebViewerId(value) {
   return /^[a-zA-Z0-9_-]{8,64}$/.test(String(value ?? ''));
 }
 
-function webPresenceMarkerPath(accountId, mode) {
-  const file =
-    mode === 'high'
-      ? 'web-presence-high.json'
-      : mode === 'hidden'
-        ? 'web-presence-hidden.json'
-        : 'web-presence-low.json';
-  return join(
-    instancesRoot,
-    instanceId(accountId),
-    'commands',
-    file,
-  );
-}
-
 function observationInterestFromInput(interest, mode) {
   if (Object.values(ObservationInterest).includes(interest)) return interest;
   if (mode === 'high') return ObservationInterest.COMBAT_PAGE;
@@ -4607,81 +4589,12 @@ function observationInterestFromInput(interest, mode) {
   return null;
 }
 
-async function applyWebPresenceUpdate(account, viewerId, interest) {
-  const now = Date.now();
-  const accountId = Number(account.accountId),
-    characterId = Number(account.characterId || account.accountId),
-    demand = webViewerRegistry.update(characterId, viewerId, interest),
-    mode = legacyObservationMode(demand.highestInterest),
-    hasLease = demand.viewerCount > 0,
-    marker = webPresenceMarkerState.get(characterId) ?? {
-    active: false,
-    mode: 'none',
-    interest: ObservationInterest.NO_WEB,
-    lastAttemptAt: 0,
-    lastWriteAt: 0,
-  };
-  if (interest !== ObservationInterest.COMBAT_PAGE)
+async function applyWebPresenceUpdate(account, viewerId, interest, token) {
+  const characterId = Number(account.characterId || account.accountId),
+    demand = webViewerRegistry.update(characterId, viewerId, interest, token),
+    mode = legacyObservationMode(demand.highestInterest);
+  if (webViewerRegistry.current(characterId, viewerId) !== ObservationInterest.COMBAT_PAGE)
     combatSseBroker.disconnect(characterId, viewerId);
-  if (hasLease) {
-    if (
-      !marker.active ||
-      marker.interest !== demand.highestInterest ||
-      now - marker.lastWriteAt >= webPresenceMarkerRefreshMs
-    ) {
-      if (now - marker.lastAttemptAt >= 1_000) {
-        marker.lastAttemptAt = now;
-        try {
-          const path = webPresenceMarkerPath(accountId, mode);
-          const observationPolicy =
-            OBSERVATION_POLICY.interests[demand.highestInterest];
-          await mkdir(dirname(path), { recursive: true });
-          await writeJsonAtomic(path, {
-            version: 2,
-            mode,
-            interest: demand.highestInterest,
-            domains: demand.domains,
-            statusExportMs: observationPolicy.statusExportMs,
-            commandPollMs: observationPolicy.commandPollMs,
-            expiresAt: now + webViewerLeaseMs,
-          });
-          await Promise.all(
-            ['high', 'low', 'hidden']
-              .filter((candidate) => candidate !== mode)
-              .map((candidate) =>
-                unlink(webPresenceMarkerPath(accountId, candidate)).catch(
-                  () => {},
-                ),
-              ),
-          );
-          marker.active = true;
-          marker.mode = mode;
-          marker.interest = demand.highestInterest;
-          marker.lastWriteAt = now;
-          webPresenceMetrics.markerWrites += 1;
-        } catch (error) {
-          webPresenceMetrics.markerErrors += 1;
-          console.error(
-            `Unable to update Web presence for ${instanceId(accountId)}:`,
-            error instanceof Error ? error.message : error,
-          );
-        }
-      }
-    }
-  } else if (marker.active) {
-    await Promise.all(
-      ['high', 'low', 'hidden'].map((candidate) =>
-        unlink(webPresenceMarkerPath(accountId, candidate)).catch(() => {}),
-      ),
-    );
-    marker.active = false;
-    marker.mode = 'none';
-    marker.interest = ObservationInterest.NO_WEB;
-    marker.lastWriteAt = 0;
-    webPresenceMetrics.markerRemovals += 1;
-  }
-  if (hasLease) webPresenceMarkerState.set(characterId, marker);
-  else webPresenceMarkerState.delete(characterId);
   return {
     active: demand.visibleViewerCount > 0,
     interest: demand.highestInterest,
@@ -4689,27 +4602,16 @@ async function applyWebPresenceUpdate(account, viewerId, interest) {
     viewerCount: demand.viewerCount,
     visibleViewerCount: demand.visibleViewerCount,
     mode,
-    expiresInMs: hasLease ? webViewerLeaseMs : 0,
+    expiresInMs: demand.viewerCount ? webViewerLeaseMs : 0,
   };
 }
 
-async function updateWebPresence(account, viewerId, interest) {
+async function updateWebPresence(account, viewerId, interest, token) {
   if (!validWebViewerId(viewerId))
     throw new HttpError(400, 'Web viewer 識別格式錯誤');
   if (!Object.values(ObservationInterest).includes(interest))
     throw new HttpError(400, 'Web viewer interest 格式錯誤');
-  const key = Number(account.accountId);
-  const previous = webPresenceUpdateLocks.get(key) ?? Promise.resolve();
-  const task = previous
-    .catch(() => {})
-    .then(() => applyWebPresenceUpdate(account, viewerId, interest));
-  webPresenceUpdateLocks.set(key, task);
-  try {
-    return await task;
-  } finally {
-    if (webPresenceUpdateLocks.get(key) === task)
-      webPresenceUpdateLocks.delete(key);
-  }
+  return applyWebPresenceUpdate(account, viewerId, interest, token);
 }
 
 function webPresenceSummary() {
@@ -4733,8 +4635,6 @@ function webPresenceSummary() {
 }
 
 const webPresenceCleanupTimer = setInterval(() => {
-  for (const characterId of webViewerRegistry.cleanup())
-    webPresenceMarkerState.delete(Number(characterId));
   characterProjectionCache.prune();
   const expiredStatResultBefore = Date.now() - statCommandResultCacheMs;
   for (const [key, cached] of statCommandResultCache)
@@ -10223,7 +10123,7 @@ async function handleDashboardRequest(request, response) {
     }
     const account = await resolveRequestAccount();
     // Check takeover before every player write, including cached command replies. Web presence is keyed by
-    // viewerId, not game state: a new tab reports it before its stream takes over, and the stream only renews it.
+    // viewerId and the live stream token, not game state; a pre-stream report cannot create presence.
     if (account?.characterId && mutationMethods.has(request.method ?? 'GET') && url.pathname !== '/api/web-presence' &&
         !stateSseBroker.canWrite(Number(account.characterId), request.headers['x-state-token']))
       return (response.admissionVerdict = request.headers['x-command-resend'] === '1' ? undefined : 'refused', json(response, 409, { error: 'state_session_taken', code: 'state_session_taken' }));
@@ -10566,6 +10466,7 @@ async function handleDashboardRequest(request, response) {
           account,
           String(body.viewerId ?? ''),
           interest,
+          request.headers['x-state-token'] ?? '',
         ),
       );
     }
