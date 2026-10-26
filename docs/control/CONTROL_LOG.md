@@ -1,3 +1,9 @@
+## 2026-10-26 12:15:07 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #388 MERGED -> 4c12b14931c3fc4481eed6bf2bb772e4c335f474
+
+head 1aa318572472d5def4045fab7dc3cf181e2d3443, --match-head-commit
+
+CI GREEN, batch baseline 66b6ad786ca26e80cf1f923ca675eefaf4f543cd, heads 1aa318572472d5def4045fab7dc3cf181e2d3443, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-dec04276153241199f677de727489dcd, 1397s
+
 ## 2026-10-26 12:13:51 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #388 @ 1aa318572472d5def4045fab7dc3cf181e2d3443
 
 211 F018 收尾：拿掉 presence 心跳死工作與恆為 0 的 marker 指標／過時命名，presence 仍是 live SSE viewer 投影
