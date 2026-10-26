@@ -21,7 +21,7 @@ test('output progress keeps an owned process alive past the idle window', async 
 
 test('silent process-tree CPU work is not killed as a no-output stall', async () => {
   // The parent waits silently while its child, not the parent, consumes CPU.
-  const source = `const {spawn}=require('node:child_process');spawn(process.execPath,['--max-old-space-size=128','-e','const end=Date.now()+8000;while(Date.now()<end){}'],{stdio:'ignore'}).on('exit',c=>process.exitCode=c)`;
+  const source = `const {spawn}=require('node:child_process');spawn(process.execPath,['--max-old-space-size=128','-e','require("node:crypto").pbkdf2Sync("input","salt",8000000,64,"sha512")'],{stdio:'ignore'}).on('exit',c=>process.exitCode=c)`;
   const result = await run(source, {idleMs: 300, safetyMs: 60_000});
   expect(result.error).toBeUndefined();
   expect(result.status).toBe(0);
