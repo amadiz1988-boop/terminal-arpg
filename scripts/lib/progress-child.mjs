@@ -61,14 +61,14 @@ async function cpuProgress(pid, signal) {
     return after.some(row => !previous.has(row.id) || row.cpu > previous.get(row.id));
   }
   const sample = async () => {
-    const {stdout} = await exec('ps', ['-axo', 'pid=,ppid=,time='], {signal, timeout: 30_000, maxBuffer: 1024 * 1024});
+    const {stdout} = await exec('ps', ['-axo', 'pid=,ppid=,pgid=,time='], {signal, timeout: 30_000, maxBuffer: 1024 * 1024});
     const all = stdout.trim().split('\n').map(line => line.trim().split(/\s+/));
     const ids = new Set([String(pid)]);
     for (let changed = true; changed;) {
       changed = false;
       for (const [id, parent] of all) if (ids.has(parent) && !ids.has(id)) {ids.add(id); changed = true;}
     }
-    return new Map(all.filter(([id]) => ids.has(id)).map(([id, , cpu]) => [id, cpu]));
+    return new Map(all.filter(([id, , group]) => ids.has(id) || group === String(pid)).map(([id, , , cpu]) => [id, cpu]));
   };
   const before = await sample();
   await new Promise(resolve => setTimeout(resolve, 1100));
@@ -123,7 +123,7 @@ export function progressChild(command, args, options = {}) {
       closed = true;
       clearInterval(timer);
       probe.abort();
-      resolve({status, signal, error, stdout, stderr, elapsedMs: performance.now() - started});
+      resolve({status: error ? null : status, exitStatus: status, signal, error, stdout, stderr, elapsedMs: performance.now() - started});
     });
     timer = setInterval(async () => {
       if (stopping || closed) return;
