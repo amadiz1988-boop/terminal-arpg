@@ -1,59 +1,59 @@
-// Public service-media list. HTTP immutable cache and the deploy presence check
-// both read this. sha256 is produced by scripts/build-service-media-manifest.mjs.
-import {createHash} from 'node:crypto';
-import manifest from './service-media-manifest.json' with { type: 'json' };
+// Offline deployment inventory only; HTTP serving deliberately stays on main's policy.
+import {existsSync, readFileSync} from 'node:fs';
+import {isAbsolute, relative, resolve, sep} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {parseArgs} from 'node:util';
 
-export const SERVICE_MEDIA_CACHE = 'public, max-age=31536000, immutable';
+export const SERVICE_MEDIA_MANIFEST = 'ops/ro-stack/dashboard/service-media-manifest.json';
 
-export function serviceMediaAssets() {
-  if (manifest.schemaVersion !== 1 || !Array.isArray(manifest.assets)) throw new Error('service media manifest shape');
-  return manifest.assets;
+// Match deployment's final target + sparse overlay - deletions, including Windows path spelling.
+export function finalDeploymentFile(repoRoot, {overlayRoot = null, removedPaths = []} = {}) {
+  const repo = resolve(repoRoot);
+  const key = path => process.platform === 'win32' ? path.toLowerCase() : path;
+  const targetOf = file => {
+    const normalized = file.replaceAll('\\', '/').replace(/^\/+/, '');
+    const target = resolve(repo, normalized), rel = relative(repo, target);
+    if (/^[a-z]:/i.test(normalized) || !rel || rel === '..' || rel.startsWith('..' + sep) || isAbsolute(rel))
+      throw Error('Deployment path outside repo: ' + file);
+    return target;
+  };
+  const removed = new Set(removedPaths.map(file => key(targetOf(file))));
+  return file => {
+    const target = targetOf(file);
+    if (removed.has(key(target))) return null;
+    const overlay = overlayRoot && resolve(overlayRoot, relative(repo, target));
+    return overlay && existsSync(overlay) ? overlay : target;
+  };
 }
 
-const byPath = new Map(serviceMediaAssets().map(row => [row.file, row]));
-
-// Tests pass a list with one row removed or one sha flipped. Production never sets this.
-function rows() {
-  const override = process.env.SERVICE_MEDIA_ROWS;
-  if (!override) return byPath;
-  const parsed = JSON.parse(override);
-  if (!Array.isArray(parsed)) throw new Error('service media rows shape');
-  return new Map(parsed.map(row => [row.file, row]));
-}
-
-// A 16 hex name that is not the current published name still belongs to the same
-// service slot (the Kafra test builds jensen-k01.<its own hash>.mp4). The prefix
-// check below refuses it unless the bytes really start with that hash.
-function sameSlot(file) {
-  const match = file.match(/^(.*?)[a-z0-9-]*\.[0-9a-f]{16}(\.[a-z0-9]+)$/);
-  if (!match) return null;
-  for (const row of rows().values()) {
-    if (row.cache !== 'public-immutable' || row.hashed !== true) continue;
-    const listed = String(row.file).match(/^(.*?)[a-z0-9-]*\.[0-9a-f]{16}(\.[a-z0-9]+)$/);
-    if (listed && listed[1] === match[1] && listed[2] === match[2]) return {...row, file, type: row.type};
+export function readServiceMediaManifest(repoRoot, options = {}) {
+  const selected = finalDeploymentFile(repoRoot, options)(SERVICE_MEDIA_MANIFEST);
+  if (!selected) throw Error('Service media manifest removed by candidate');
+  // An older target may not have adopted the inventory yet. It cannot admit media extensions.
+  if (!existsSync(selected)) return null;
+  const manifest = JSON.parse(readFileSync(selected, 'utf8'));
+  if (manifest.schemaVersion !== 1 || !Array.isArray(manifest.assets)) throw Error('Service media manifest shape');
+  const seen = new Set();
+  for (const row of manifest.assets) {
+    if (typeof row.file !== 'string' || !/^assets\/ui-themes\/[\w./-]+$/.test(row.file) ||
+        row.file.split('/').some(part => part === '.' || part === '..') || seen.has(row.file.toLowerCase()) ||
+        !/^[0-9a-f]{64}$/.test(row.sha256 ?? '') || !Number.isSafeInteger(row.bytes) || row.bytes < 1 ||
+        typeof row.hashed !== 'boolean' || typeof row.type !== 'string' ||
+        !['public-immutable', 'private-no-store'].includes(row.cache)) throw Error('Service media manifest invalid row: ' + row.file);
+    seen.add(row.file.toLowerCase());
   }
-  return null;
+  return manifest;
 }
 
-export function serviceMediaAsset(pathname) {
-  const file = String(pathname ?? '').replaceAll('\\', '/').replace(/^\/+/, '');
-  const row = rows().get(file) ?? sameSlot(file);
-  if (!row || row.cache !== 'public-immutable' || row.hashed !== true) return null;
-  return row;
-}
-
-// Hashed names are immutable only while the bytes still start with the name's hex
-// (16 for kafra/valkyrie/forge, 12 for Heimdall). Unhashed names stay on 86400.
-export function serviceMediaMatches(pathname, content) {
-  const row = serviceMediaAsset(pathname);
-  if (!row) return null;
-  const prefix = String(row.file).match(/\.([0-9a-f]{12,16})\.[a-z0-9]+$/);
-  if (!prefix) return null;
-  // 12 hex Heimdall names were admitted by exact URL before this list. A listed
-  // row keeps that, and the ETag stays the sha the list recorded.
-  if (prefix[1].length < 16) return row;
-  // A 16 hex name is immutable only while the bytes start with that hex. The ETag
-  // is the computed digest, so renamed bytes are refused.
-  const sha = createHash('sha256').update(content).digest('hex');
-  return sha.startsWith(prefix[1]) ? {...row, sha256: sha} : null;
+// PowerShell uses this same resolver as presence, not its tool checkout's JSON.
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    const {values} = parseArgs({options: {'repo-root': {type: 'string'}, 'overlay-root': {type: 'string'},
+      'removed-path': {type: 'string', multiple: true}}});
+    if (!values['repo-root']) throw Error('--repo-root is required');
+    const manifest = readServiceMediaManifest(values['repo-root'], {
+      overlayRoot: values['overlay-root'], removedPaths: values['removed-path'],
+    });
+    console.log(JSON.stringify((manifest?.assets ?? []).map(row => 'ops/ro-stack/dashboard/' + row.file)));
+  } catch (error) {console.error(error.message); process.exitCode = 1;}
 }

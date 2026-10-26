@@ -83,7 +83,8 @@ it('the CLI entered through a junction cannot silently succeed on missing files'
   const root = temp(), scripts = join(root, 'scripts'), alias = join(root, 'alias'), empty = join(root, 'empty');
   mkdirSync(scripts); mkdirSync(empty);
   for (const file of ['check-dashboard-static-presence.mjs', 'generate-dashboard-static-files.mjs']) copyFileSync(join('scripts', file), join(scripts, file));
-  mkdirSync(join(root, 'ops/ro-stack'), {recursive: true});
+  mkdirSync(join(root, 'ops/ro-stack/dashboard'), {recursive: true});
+  copyFileSync('ops/ro-stack/dashboard/service-media-list.mjs', join(root, 'ops/ro-stack/dashboard/service-media-list.mjs'));
   copyFileSync('ops/ro-stack/production-item-drop-files.mjs', join(root, 'ops/ro-stack/production-item-drop-files.mjs'));
   put(scripts, 'dashboard-static-files.json', JSON.stringify({files: ['missing.html']}));
   // The link points only to disposable fixture scripts, never to the repo, node_modules or real assets.

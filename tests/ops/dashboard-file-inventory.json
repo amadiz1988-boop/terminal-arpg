@@ -748,6 +748,14 @@
     "kind": "前端需要"
   },
   {
+    "path": "service-media-list.mjs",
+    "kind": "伺服器專用"
+  },
+  {
+    "path": "service-media-manifest.json",
+    "kind": "伺服器專用"
+  },
+  {
     "path": "service-push.mjs",
     "kind": "前端需要"
   },

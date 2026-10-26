@@ -69,12 +69,20 @@ $opsRoot=Normalize-DeployPath (Join-Path $ProductionRoot 'ops\ro-stack')
 $service=Normalize-DeployPath (Join-Path $opsRoot 'dashboard-service.ps1')
 $envCheck=Normalize-DeployPath (Join-Path $opsRoot 'check-dashboard-environment.ps1')
 $taskName='GhostIslandRO-CanonicalDashboard'
-function Get-ServiceMediaFiles{
-  $raw=Get-Content -LiteralPath (Join-Path $here '..\dashboard\service-media-manifest.json') -Raw|ConvertFrom-Json
-  return @($raw.assets|ForEach-Object{'ops/ro-stack/dashboard/'+$_.file})
+function Get-ServiceMediaFiles([string]$candidate,[string[]]$removed){
+  $resolver=Join-Path $here '..\dashboard\service-media-list.mjs'
+  $mediaArgs=@('--repo-root',$ProductionRoot,'--overlay-root',$candidate)
+  foreach($path in $removed){$mediaArgs+=@('--removed-path',$path)}
+  $previousErrorAction=$ErrorActionPreference
+  try{
+    $ErrorActionPreference='Continue'
+    $raw=& node $resolver @mediaArgs 2>&1
+    $code=$LASTEXITCODE
+  }finally{$ErrorActionPreference=$previousErrorAction}
+  if($code -ne 0){throw "SERVICE_MEDIA_MANIFEST_INVALID($($raw -join '; '))"}
+  foreach($file in (($raw -join "`n")|ConvertFrom-Json)){[string]$file}
 }
 $allowedExt=@((Get-Content -LiteralPath (Join-Path $here 'allowed-ext.json') -Raw|ConvertFrom-Json))
-$serviceMediaFiles=@(Get-ServiceMediaFiles)
 $ps=(Get-Command powershell.exe).Source
 Assert-FixtureRoot
 New-Item -ItemType Directory -Force -Path $run|Out-Null
@@ -147,6 +155,11 @@ function Get-Plan{
     $entries+=[ordered]@{rel=$rel;target=$full;src=$null;action='delete'}
   }
   if(-not $entries.Count){$blockers+='EMPTY_ITEM(no files)'}
+  $serviceMediaFiles=@()
+  if($cand){
+    try{$serviceMediaFiles=@(Get-ServiceMediaFiles $cand @($entries|Where-Object{$_.action -eq 'delete'}|ForEach-Object{$_.rel}))}
+    catch{$blockers+=$_.Exception.Message}
+  }
   # Read-only sealing check: resolve PROD + this sparse candidate, never generate on PROD.
   # Both dry-run and execute call Get-Plan, so a missing/stale generated page blocks the swap.
   if($cand -and @($entries|Where-Object{$_.rel -like 'ops\ro-stack\dashboard\*'}).Count){

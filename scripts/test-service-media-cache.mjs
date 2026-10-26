@@ -131,7 +131,8 @@ test('the public inventory keeps six services and no private-cache rows', () => 
 test('deploy dry-run admits final-list mp4 and rejects stray and corrupt bytes', {timeout: 120_000}, t => {
   const tree = finalTree(t), runs = join(tree.dir, 'runs');
   put(tree.target, 'ops/ro-stack/dashboard.mjs', 'export {};');
-  // No HTML/JS browser entry is changed: asset-version sealing has no input to reseal.
+  put(tree.target, webRel + '/index.html', '<!doctype html><title>fixture</title>');
+  // The unchanged target page has no imports; normal asset-version sealing still runs.
   put(tree.candidate, 'ops/ro-stack/dashboard-static-files.mjs',
     'const browserFiles = ' + JSON.stringify(fixture.assets.map(row => row.file)) + ';\n');
   const video = fixture.assets.find(row => row.service === 'valkyrie');

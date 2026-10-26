@@ -96,10 +96,10 @@ function rowFromBytes(file, service, bytes) {
     hashed: Boolean(prefix), ...(prefix && !sha256.startsWith(prefix) ? {prefixMismatch: prefix} : {})};
 }
 
-export function buildServiceMediaManifest(root) {
+export function buildServiceMediaManifest(root, {sources = serviceMediaSources()} = {}) {
   const gaps = [];
   const assets = [];
-  for (const {file, service, source} of serviceMediaSources()) {
+  for (const {file, service, source} of sources) {
     const path = join(root, source);
     if (!existsSync(path)) { gaps.push('MISSING ' + source); continue; }
     const row = rowFromBytes(file, service, readFileSync(path));
@@ -116,7 +116,7 @@ export function renderServiceMediaManifest(manifest) {
   return JSON.stringify(manifest, null, 2) + '\n';
 }
 
-export function checkServiceMediaManifest(text, {kafraText, heimdallText, krmText, byteRoot} = {}) {
+export function checkServiceMediaManifest(text, {kafraText, heimdallText, krmText, byteRoot, sources = serviceMediaSources()} = {}) {
   const manifest = JSON.parse(text);
   const gaps = [];
   const byFile = new Map();
@@ -127,18 +127,28 @@ export function checkServiceMediaManifest(text, {kafraText, heimdallText, krmTex
     if (row.cache !== CACHE) gaps.push('CACHE ' + row.file);
     if (!/^[0-9a-f]{64}$/.test(row.sha256 ?? '') || !Number.isInteger(row.bytes) || row.bytes < 1) gaps.push('DIGEST ' + row.file);
     const prefix = contentAddress(row.file);
+    if (row.hashed !== Boolean(prefix)) gaps.push('HASHED ' + row.file);
     if (prefix && !row.sha256?.startsWith(prefix)) gaps.push('SHA ' + row.file);
     const ext = String(row.file).split('.').pop().toLowerCase();
     if (row.type !== TYPES[ext]) gaps.push('TYPE ' + row.file);
   }
-  for (const {file} of serviceMediaSources()) if (!byFile.has(file)) gaps.push('MISSING ' + file);
-  if (byteRoot) {
-    for (const {file, source} of serviceMediaSources()) {
+  const expectedFiles = new Set(sources.map(row => row.file));
+  for (const row of byFile.values()) if (!expectedFiles.has(row.file)) gaps.push('UNEXPECTED ' + row.file);
+  for (const {file, service} of sources) {
+    if (!byFile.has(file)) gaps.push('MISSING ' + file);
+    else if (byFile.get(file).service !== service) gaps.push('SERVICE ' + file);
+  }
+  if (byteRoot != null) {
+    for (const {file, service, source} of sources) {
       const path = join(byteRoot, source);
+      if (!existsSync(path)) { gaps.push('MISSING ' + source); continue; }
       const row = byFile.get(file);
-      if (!row || !existsSync(path)) continue;
-      const sha = createHash('sha256').update(readFileSync(path)).digest('hex');
-      if (sha !== row.sha256) gaps.push('SHA ' + file);
+      if (!row) continue;
+      const expected = rowFromBytes(file, service, readFileSync(path));
+      for (const field of ['sha256', 'bytes', 'hashed', 'type']) {
+        if (row[field] !== expected[field]) gaps.push((field === 'sha256' ? 'SHA' : field.toUpperCase()) + ' ' + file);
+      }
+      if (expected.prefixMismatch) gaps.push('PREFIX ' + file);
     }
   }
   if (kafraText) gaps.push(...kafraAgrees(byFile, JSON.parse(kafraText)));
@@ -200,14 +210,16 @@ function arg(name) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const out = join(repoRoot, SERVICE_MEDIA_MANIFEST);
   if (process.argv.includes('--check')) {
-    const gaps = checkServiceMediaManifest(process.env.SERVICE_MEDIA_MANIFEST ?? readFileSync(out, 'utf8'), {
-      byteRoot: process.env.SERVICE_MEDIA_PRIVATE || null,
+    const byteRoot = arg('--root');
+    const gaps = checkServiceMediaManifest(readFileSync(arg('--manifest') ?? out, 'utf8'), {
+      byteRoot: byteRoot ? resolve(byteRoot) : null,
       kafraText: readFileSync(join(repoRoot, 'ops/ro-stack/dashboard/kafra-themes-manifest.json'), 'utf8'),
       heimdallText: readFileSync(join(repoRoot, 'ops/ro-stack/dashboard/heimdall-media.mjs'), 'utf8')
         + '\n' + readFileSync(join(repoRoot, 'ops/ro-stack/dashboard/service-entry-heimdall.mjs'), 'utf8'),
       krmText: readFileSync(join(repoRoot, 'ops/ro-stack/dashboard/krm-ui-assets.json'), 'utf8'),
     });
-    console.log('SERVICE_MEDIA_CHECK gaps=' + gaps.length);
+    console.log(byteRoot ? 'SERVICE_MEDIA_CHECK level=content gaps=' + gaps.length
+      : 'SERVICE_MEDIA_CHECK level=metadata-only 未驗內容 metadata-errors=' + gaps.length);
     for (const gap of gaps) console.log('GAP ' + gap);
     if (gaps.length) process.exitCode = 1;
   } else {

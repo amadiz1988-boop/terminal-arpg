@@ -1,40 +1,30 @@
 import {createHash} from 'node:crypto';
-import {existsSync, readFileSync, realpathSync, statSync} from 'node:fs';
-import {isAbsolute, relative, resolve, sep} from 'node:path';
+import {readFileSync, realpathSync, statSync} from 'node:fs';
+import {relative, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {parseArgs} from 'node:util';
 import {renderDashboardStaticFiles} from './generate-dashboard-static-files.mjs';
 import {productionItemDropFile} from '../ops/ro-stack/production-item-drop-files.mjs';
 
+import {finalDeploymentFile, readServiceMediaManifest} from '../ops/ro-stack/dashboard/service-media-list.mjs';
+
 // Explicit offline/deployment check, never a runtime disk scan or publication filter.
-let serviceMediaRows;
-function readServiceMedia() {
-  if (!serviceMediaRows) {
-    const text = readFileSync(new URL('../ops/ro-stack/dashboard/service-media-manifest.json', import.meta.url), 'utf8');
-    const parsed = JSON.parse(text);
-    if (parsed.schemaVersion !== 1 || !Array.isArray(parsed.assets)) throw new Error('service media manifest shape');
-    serviceMediaRows = parsed.assets;
-  }
-  return serviceMediaRows;
-}
 export function checkDashboardStaticPresence(webRoot, manifest, {repoRoot = resolve(webRoot, '../../..'), overlayRoot = null, removedPaths = []} = {}) {
   renderDashboardStaticFiles({schemaVersion: 1, files: manifest.files}); // The same canonical path validation as publication.
-  const repo = resolve(repoRoot), pathKey = path => process.platform === 'win32' ? path.toLowerCase() : path;
-  const removed = new Set(removedPaths.map(file => {
-    const normalized = file.replaceAll('\\', '/').replace(/^\/+/, ''), target = resolve(repo, normalized), rel = relative(repo, target);
-    if (/^[a-z]:/i.test(normalized) || !rel || rel === '..' || rel.startsWith('..' + sep) || isAbsolute(rel)) throw Error(`Removed path outside repo: ${file}`);
-    return pathKey(target);
-  }));
+  const repo = resolve(repoRoot);
+  const options = {overlayRoot, removedPaths};
+  const selected = finalDeploymentFile(repo, options);
+  const media = readServiceMediaManifest(repo, options);
+  const byFile = new Map((media?.assets ?? []).map(row => [row.file, row]));
+  if (!media && manifest.files.some(file => file.startsWith('assets/ui-themes/')))
+    throw Error('Service media manifest missing for theme publication');
   const rows = manifest.files.map(file => {
     // Resolve exactly what serveFile opens, then apply the sparse candidate and deletions to that repo-relative target.
     const served = productionItemDropFile(repo, `/${file}`) ?? resolve(webRoot, file);
-    const rel = relative(repo, served);
-    if (overlayRoot && (rel === '..' || rel.startsWith('..' + sep) || isAbsolute(rel))) throw Error(`Asset outside repo: ${served}`);
-    const overlay = overlayRoot && resolve(overlayRoot, rel);
-    const target = overlay && existsSync(overlay) ? overlay : served;
-    const present = !removed.has(pathKey(served)) && statSync(target, {throwIfNoEntry: false})?.isFile() === true;
-    // Hashed public service media must be the listed bytes, not just a same-named file.
-    const listed = readServiceMedia().find(row => row.file === file.replaceAll('\\', '/') && row.hashed === true);
+    const target = selected(relative(repo, served));
+    const present = target !== null && statSync(target, {throwIfNoEntry: false})?.isFile() === true;
+    // Check every listed row, including unhashed names: hashed metadata is not a bypass.
+    const listed = byFile.get(file.replaceAll('\\', '/'));
     const digestOk = !listed || (present && createHash('sha256').update(readFileSync(target)).digest('hex') === listed.sha256 && statSync(target).size === listed.bytes);
     return {file, isFile: present && digestOk};
   });

@@ -17,6 +17,8 @@ describe.runIf(process.platform === 'win32')('deploy path form matrix', () => {
     const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'g211-path-matrix-'))); roots.push(root);
     const tool = path.join(root, 'tool'), target = path.join(root, 'target'), candidate = target + '-candidate';
     fs.cpSync('ops/ro-stack/deploy-211', tool, { recursive: true });
+    fs.mkdirSync(path.join(root, 'dashboard'));
+    fs.copyFileSync('ops/ro-stack/dashboard/service-media-list.mjs', path.join(root, 'dashboard/service-media-list.mjs'));
     const paths = path.join(tool, 'paths.ps1');
     const source = fs.readFileSync(paths, 'utf8');
     fs.writeFileSync(paths, source.replace(/\$DefaultProductionRoot='[^']*'/, `$DefaultProductionRoot='${root}-fake-live\\ro-stack'`));
