@@ -144,9 +144,9 @@
     // row as "left the bottom". The text log (renderEventDelta) calls the same two.
     function shouldFollowLog(log) {
       const height = log.clientHeight;
-      // A stand-in with no layout reports clientHeight 0. That is not "the reader
-      // scrolled up"; only a real window height can say so. The real #log is a
-      // .console (overflow:auto) and always has one.
+      // clientHeight 0 means #log has no layout: its combat-window sits in the
+      // "monitor" subtab group and is hidden while another subtab is shown. A hidden
+      // log cannot have been scrolled up, so keep following; it opens at the bottom.
       if (!(height > 0)) return true;
       return height >= log.scrollHeight || log.scrollTop + height >= log.scrollHeight - 5;
     }
