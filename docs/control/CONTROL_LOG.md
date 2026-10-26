@@ -1,3 +1,9 @@
+## 2026-10-26 08:53:37 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #384 MERGED -> d292052ddd4cde6efb708df56100e45d8fab991e
+
+head 52d93b85a6f97dc33ed0d5a97013c57976d5fefc, --match-head-commit
+
+CI GREEN, batch baseline ad910e81c55b17414a0e797ab971833a0aace76e, heads 52d93b85a6f97dc33ed0d5a97013c57976d5fefc, logs E:\codex-task-data\g211-merge-gate\runs\logs\web-batch-4679883ee97e44ddbb14f9f63a7adeaf, 1509s
+
 ## 2026-10-26 08:51:57 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #384 @ 52d93b85a6f97dc33ed0d5a97013c57976d5fefc
 
 211 F098：移除已退休 Eden 指令入口（兩條 POST／退休畫面／停送 Eden 狀態）
