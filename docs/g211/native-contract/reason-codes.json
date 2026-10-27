@@ -8,53 +8,63 @@
   "src/map/clif.cpp": "e6c3c7e43ca3ba391bd1c36ff1b8814be84ec8714cb6a624173dbbde0f99c343",
   "src/map/g8l_auction_core.hpp": "e2243b471db835d61615aa30b19e197b9b2d84be6cf600c9f865da433c3839d8",
   "src/map/g8l_auction_sql.hpp": "0a2eb6e21cf0663aa30e155337b0c2e8e078bcbfb139632a7f7baf31424f3f89",
-  "src/map/g8l_auction_state.cpp": "c7caadf9b4e792b699c4fc0c73d04a159a62ce46f5cc99c59a42b8d82aceca7d",
   "src/map/g8l_auction_state.hpp": "b2599b7d3bb13342833e2ad1930e33d1de32aa670de1c779a27b85f26e8903fe",
   "src/map/m1_acceptance_fixture.hpp": "37eaee2db764fe7693ff6a7eec9dd02a55605e05a684322fc9fc74f3d779d8d2",
   "src/map/m1_farm_continuation.hpp": "dd3717a913ec6bbd87886d327c7f357c2ed379b9702ae19b0991d965e4263ea7",
   "src/map/m1_weapon_distance.hpp": "c9f00504a13e8007a414cef4eb9d194c7c2675f21d2bb88fb015235cc3e96eff",
   "src/map/pa_autofarm_journal.hpp": "d0b73f48ea8535c65204e651362714bb20ff7489638ca6775947eb2c5200a75b",
-  "src/map/persistent_agent.cpp": "613817e543e1487e2313f5755ec2bc5cde7d35a719280310ab7c28ac705a91cb",
+  "src/map/persistent_agent.cpp": "da899b9827dfa2daf16c60fb01e2585d59a1e9ec972d3ca15cdf66f917312a69",
   "src/map/persistent_agent.hpp": "67b81491974c389b3835c57bf3c7ab57c13b0cf7252ae630b86730f9a1034822",
   "src/map/persistent_agent_afk_restore.inc": "e625ce67e2daf576eaa32d5bc373fd4a93443813ccbcc4ae840e19cb1aad7ba2",
   "src/map/persistent_agent_afk_retry.inc": "6bf4262d97573320d80bada3845d40b88c1a8230c5cc23fb50ba7e7e60dff47e",
-  "src/map/persistent_agent_afk_state.inc": "504d7459f84a5502903295dad4fcfc032faeeb848af664efac1e5f51a89b309d",
   "src/map/persistent_agent_afk_storage.inc": "c56d30d3ba50f9bbb9cb7072f5c7fe06dcb8764716ab6a5fabfea0e3c62ed615",
   "src/map/persistent_agent_attack_skill_condition.hpp": "58d3876f108c544b5e8bec650194091918bb1ff3b15ea43750f36ade29948410",
   "src/map/persistent_agent_authority_read.inc": "96368981c6dc645fcb4c72059aa182e37a787bd43b17d49c473c7c388d4db427",
   "src/map/persistent_agent_card_synthesis.hpp": "ec6c13b64dc9c76b8f8d4f8274d4bfe0796b4189c9324fa0bcf4c83649cee7da",
+  "src/map/persistent_agent_charlink.cpp": "1f8dfb9d41bcb78e15b180e12b891d821366a48acc13a7581b4c40cccc238e1a",
+  "src/map/persistent_agent_charlink.hpp": "2b3b9f27c64fdec06d71d3d914919df2ad84d279b4d2b66fddd662391e7c5dca",
+  "src/map/persistent_agent_command.cpp": "ff740a27945859c27b0cb07537608271b83a35470888d005c394a398ea9a6a10",
+  "src/map/persistent_agent_command.hpp": "a0519ec02f30ddc30d8745ffb72c0c96b4e2d1a6c84da125c9cc4806bacd0d97",
   "src/map/persistent_agent_command_contract.hpp": "6c5f1a7b759da8a834a6db60b4611c879dafbc994ea5e94a8650bf01e89e1a3a",
-  "src/map/persistent_agent_command_exit.inc": "a99145a5d7974a519ecb1ff06b06571d67d1987629ba075d9ddfe2b428a46540",
+  "src/map/persistent_agent_command_exit.inc": "9496fd29b9b812d0e729f72dea82273e93515601fc0520a90d3d9fd222e54911",
   "src/map/persistent_agent_command_outcome.hpp": "377fa23c99e07af98e0b17b3d9abd5929fb7dfce7ec2df8f814c654851d32c78",
   "src/map/persistent_agent_command_result.hpp": "db36fdbcdb353fd0da8b706096c4a46500245696fbd0b30c41bd602e1adc3183",
   "src/map/persistent_agent_execution.hpp": "4eab3783c706ebc51755ec942a3c49f57bb36288a9573ef024f64ba124b93b2b",
+  "src/map/persistent_agent_farm.cpp": "872022eb8cddcb4061726a4c21380ac49f264888c00312cd14764b9cba2cdbf2",
+  "src/map/persistent_agent_farm.hpp": "448518db8d405e35f0e0684d434560fe0b4ec36b1ca8da68f4c10c790dcc2f7f",
   "src/map/persistent_agent_farm_arrival.hpp": "2829b2588507c08b498a2b39bf79f83ea2b91bcb58f2556fcf9f41b4b9695f03",
+  "src/map/persistent_agent_farm_deps.hpp": "f6dc4805e48aaddf9760676eeb8dcfaa99d56eafbe7797cd1a93e23d49ccea6c",
   "src/map/persistent_agent_farm_engagement_policy.hpp": "34ff09e6ccb72bf5019c8f1e45b9352f0db4ebee95f4cc83ccc6f885ee0564bc",
   "src/map/persistent_agent_farm_profile.hpp": "49ba60e7cf8f0b3eabe7b8d43872c18ba47cb5011fe53266d82f31d7877c7439",
   "src/map/persistent_agent_farm_target.inc": "f4a90e27513a0ba0aab517829e139a0e8a7da8a37aaaa3ee43b61cb17de9e677",
   "src/map/persistent_agent_fly_rejection_policy.hpp": "09854719312a4317636517563001f5068c048bf77944e27b4928d45875d96636",
   "src/map/persistent_agent_gacha.hpp": "2dadc9663e3a2f48dc1dda62d8559d37925e4d9ba6d1f354b7bac3b38840bd89",
-  "src/map/persistent_agent_gacha_draw.inc": "982993aaf422a72136d5e9c38485549a7e6796551c9a8228e5ac07b38bc09755",
+  "src/map/persistent_agent_gacha_draw.inc": "e7be923b5c54bbd58ae4c4681abc31eee87a45597ca5b23c29f37c00b7cb234c",
   "src/map/persistent_agent_gacha_hint.hpp": "85bb3d66bc9f2fdf3d68575989ac4c37098d0d28b74204e93ec49e0dd996346a",
-  "src/map/persistent_agent_hunt_restart.inc": "1f469563104c313b9aced37a221397ea3d00b26f819929f43089fecd097e1068",
   "src/map/persistent_agent_hunt_safety.hpp": "e962bfb244dbb1cab47ca46982a3e82bb3d29dcd7dd4939b3d080ca8ab94b603",
   "src/map/persistent_agent_idle_death_policy.hpp": "f536bd612ab5bb9a75f892fb8fe2402a5d8cc5271548f125931a4e82361a9f5f",
-  "src/map/persistent_agent_job_change.inc": "dfe70078e08e219422b4d0ac58d3ac3271641409a582e3e58dc79b477ec053e4",
+  "src/map/persistent_agent_inventory.cpp": "1905624e567bfa13139fff90bbfee7fa7f5363fe20cc9f0c17b3ba231068543b",
+  "src/map/persistent_agent_inventory.hpp": "991a4a0b5668c803210e516c59545705b804ca858f031ce4ce0637085a64a91a",
   "src/map/persistent_agent_kafra_save_catalog.hpp": "93b112499a420c42793dd774b7d4e6a0baac91a8d417f2f04a0a4bed478dc9a8",
+  "src/map/persistent_agent_lifecycle.cpp": "19041d57a489ae1580743814d3caa809e0d4eeb3a0c5bed8513716101c96dcbf",
+  "src/map/persistent_agent_lifecycle.hpp": "0ec02ddd0297060643d0fb720fe5474f07564ced74a756e954ca87957e549d6e",
   "src/map/persistent_agent_live_export.inc": "6e17a41b8a8a29a6c5a7d53151969220d02ef67f30804e8737fb890f8774efe5",
   "src/map/persistent_agent_live_export_policy.hpp": "4896cfd1ac06f78c8c4e3d2746195be6a6d3808b35e0a47b9cc84f4a57ed75e3",
   "src/map/persistent_agent_m1_supply_policy.hpp": "bd083711c5f2c54de98508083e165313781a3bd13c215531e3859bd1202a76c3",
   "src/map/persistent_agent_melee_lease.hpp": "4ded169931d9129ca607928eeeac924e689a6a9f736ab79c58f171055eb9c172",
   "src/map/persistent_agent_navigation_timeout.hpp": "e368d3a7756b783e36258c5b06930a81506a93196dd6f1ad7df6eb340ecddcaf",
+  "src/map/persistent_agent_notify.cpp": "b94eb7b0dafde3d5bd66cf862bedf22761424fdf0f7cad26c162b89152f80f57",
   "src/map/persistent_agent_notify.hpp": "36b59c81bc94cdc1d2db0ff4adc50c5a131aef38cac2a89d5f9d7412fc8b14e7",
-  "src/map/persistent_agent_notify_glue.inc": "03ddfd525f17191e7f028545a9ad4dfbebaf4156c0be0fc31aa3306ed6278a31",
+  "src/map/persistent_agent_notify_glue.inc": "1d0dbf1b3a13d5e1f6c4acd5bb486b6ee834aa92954fab7c57cedba3a1237b10",
+  "src/map/persistent_agent_notify_inline.hpp": "e559e408176c868fafe6f97bb5c00a0f5e63a4996086fe731b47b4fef75a963c",
   "src/map/persistent_agent_notify_tcp.hpp": "640c4cd9f6acef5dd107217ba468e0245b84fce6e66991a2db6b98167b3707bd",
   "src/map/persistent_agent_npc.cpp": "656e5f5a54f409301a471ed49ca048326b710779403cfa8af0cd14b00bbbf312",
   "src/map/persistent_agent_npc.hpp": "a91daf8aa076bd8b7c28149a384a28e58b682ceae701e84e8a42e68683f4f9e8",
   "src/map/persistent_agent_player.cpp": "0d1ef7790582136a2952beac865a6c14216fd8fc47c851868e1bc098fb7eb909",
   "src/map/persistent_agent_player.hpp": "23e0a1e278eef3581184e067b882d1a4c64abe20f8f094f39e0851091bafa289",
   "src/map/persistent_agent_quarantine_recovery_policy.hpp": "f743a64fd1db12ea422545e353224b00de57c8683fd2dc51a8b3395d429880df",
-  "src/map/persistent_agent_quest_arrival.inc": "9455202437bc695f188f00a6193fff013df4794dc2982594d80739afa7999773",
+  "src/map/persistent_agent_quest_arrival.inc": "319391ea898ad82a0cac0353ec7cdf73ed8831f6fa3dcf201b913fab265e0f90",
+  "src/map/persistent_agent_quest_arrival_types.hpp": "afb61382740c370515fdbe96fb777e5fb557206375fa92da3f8b75c15c76ada4",
   "src/map/persistent_agent_quest_checkpoint.inc": "e0a43fced649e7ba060c0c4846db0461ef7939fb35830cbe74153650c2f3a49f",
   "src/map/persistent_agent_quest_condition.inc": "89426722b9a3aa2def825d0696b6b599eb361351b6803d2e689bd4c2b4f9a7cb",
   "src/map/persistent_agent_quest_condition_readers.inc": "55d106d3218e742d0094ad992f58e1104d54dad709f8f4a9d88e201a4b265ed9",
@@ -66,17 +76,42 @@
   "src/map/persistent_agent_recovery_no_method.hpp": "863a1f9f0f9de7c65d1e07b1d48ffbcffc4a83446a71e4009d6bd9ecc63aaf36",
   "src/map/persistent_agent_recovery_policy.hpp": "0e3681a727af889b956ba2670d92cd2e5f3d9b8347677062e607637e684d6590",
   "src/map/persistent_agent_recovery_rules.hpp": "1e1a65b5cf13d070aa55eec02247736e9278758975fa357dae19065b9638ea63",
-  "src/map/persistent_agent_result_wake.inc": "5654b455092640e0f9865e692d78bd0dc9c8d8dfbf8400de8949e9dfd825132c",
-  "src/map/persistent_agent_runtime.hpp": "cfaa77fced7e466b25e5729ef22551755e10f4964bfb9f763442d9dd0323d8e1",
+  "src/map/persistent_agent_result_wake.inc": "f6595316dc46c4d1a5e9c8df6461b8cbbb0c1b3e6fbcf7ebdcbc66b72ac97d4a",
+  "src/map/persistent_agent_runtime.cpp": "75afea970938b2de7acbad869d73c3d2c8086c4d87d2260d0d08d9aba63e644b",
+  "src/map/persistent_agent_runtime.hpp": "347ebe359a2d8a26d87a22134939f43214d1db76bb1a81919850271b0f0d15ec",
+  "src/map/persistent_agent_service.cpp": "4ae22542f3519abfa31d23c5e013c4bad23d6bf80bb185811b43159999ccb779",
+  "src/map/persistent_agent_service.hpp": "1d1c34754b3c8a8266b2dd62f38ee3c4f4ff56297c2db8ddcf42d45afa173f7d",
+  "src/map/persistent_agent_service_auction.cpp": "7f417a038b75f05249665902bdb8f21a1db7058e614ca7afc333cb0a12e090bb",
+  "src/map/persistent_agent_service_auction.hpp": "3dd97d89a0674ca4c1d44ffc3f8d510624df4860e92e8c2eb965109eba73a1b7",
+  "src/map/persistent_agent_service_card.cpp": "06c17395549d4d86f9ee4ed4e1016892b8e4c6b462c3fc7084236eac231a099c",
+  "src/map/persistent_agent_service_card.hpp": "94ae8861df0aa046b6b3e8be3c2dd4be999f9172277393f3b9849f35583f72a1",
+  "src/map/persistent_agent_service_deps.hpp": "7734b75c683050e03da14a5b3cd5a065a3b429efbf6d25e9c3792e18bd3b92f4",
+  "src/map/persistent_agent_service_gacha.cpp": "6927539bd93cd616641e201b7c26a2eec0cc8dd7a3feece5fcb2a09879c8caf2",
+  "src/map/persistent_agent_service_gacha.hpp": "bcace51d5e90a4e7cc126620005102187e1a87896d2032bd0eb71ee4ed295c67",
   "src/map/persistent_agent_service_hub.hpp": "96148a1295694580290992a87f50fcfe92033fb93c0a9aa7810f93064a030164",
   "src/map/persistent_agent_service_hub_registry.generated.hpp": "b4660d243cd019d6f01fce100f0cfad2fc70af7e7398b4375218b17a8e945845",
+  "src/map/persistent_agent_service_job.cpp": "55cc547f2143253e815b18abae00a1a788fa2ccf123faf5ae75a619b11d4ce6b",
+  "src/map/persistent_agent_service_job.hpp": "58b145c6a9b82ab95663dc7ea17ac75b21fe2092db7cef0428111b9e4703e940",
+  "src/map/persistent_agent_service_shop.cpp": "ae5f53a72f7a4d77d19c19f1c2bdef940cc25b0c8d2cef8ec56b2a30e14b8384",
+  "src/map/persistent_agent_service_shop.hpp": "a440cc04826b875d4fe540af7000f9c93db198cc02eb4e17f9d3e0d246da90e8",
+  "src/map/persistent_agent_service_storage.cpp": "43565ed95638e4c90b78e5ac3055716c3a012d47ccc41423eb6b4d39e09a2a43",
+  "src/map/persistent_agent_service_storage.hpp": "460703147f719ff9639188847ddf4175d3c4ba0649139473815000bd2ff8765f",
   "src/map/persistent_agent_shadow.hpp": "e5f81b77356a25e85711f197640c87311126c1d4329cd2681f37034220427665",
   "src/map/persistent_agent_social.cpp": "8568676d07d3e4e03e7301458816321ce081e4a2c2b0f4390ba220886495e5ee",
   "src/map/persistent_agent_social.hpp": "20fae949465aac4fbc683b7a76e8585f50fbec6abfb8761c3cfe52357a795df9",
-  "src/map/persistent_agent_state.cpp": "f371ad43c41e64d6032061f93ec0f8299db3df86a0211797b9e16382d31cce24",
+  "src/map/persistent_agent_state.cpp": "67c519b8f764b56417c872432413a1cd69767e8c0d79a67b1209bde0d6b0135a",
   "src/map/persistent_agent_state.hpp": "38b9a894e8a3e0d9133fce8795f391b74e61f27c1594d6b29633067c29683136",
-  "src/map/persistent_agent_survival.inc": "cbba2869b189b76097275d66d667f86341e1f6e9a08f2d8470092a20df27bca9",
+  "src/map/persistent_agent_store.cpp": "7873f4bc32fba5a23701e72b6632e57d0a8a856920568ff255100fbd432e11b2",
+  "src/map/persistent_agent_store.hpp": "37fb76c286927bee0e9b480000f5b561a72b180fb78557a921330e58c7ddbe33",
+  "src/map/persistent_agent_store_auction.cpp": "c7caadf9b4e792b699c4fc0c73d04a159a62ce46f5cc99c59a42b8d82aceca7d",
+  "src/map/persistent_agent_store_command.cpp": "185b8aa5559670792e5bdec1b2a84e97282614b31e9b44c000ba3016af807905",
+  "src/map/persistent_agent_store_export.cpp": "14adbcff031d10a1fda11b5394405c1d8f7a58dea9906d643abd339638c636a0",
+  "src/map/persistent_agent_store_journey.cpp": "6b9e44b3a620570e3f3788480b6a71bd1d49ec5584a797e0759e76275562ece4",
+  "src/map/persistent_agent_store_lifecycle.cpp": "ebfcf7f9a95104cf8e2b324a81a0533619f1e1ace06ab8244c930ad7ce0e2f48",
+  "src/map/persistent_agent_store_service.cpp": "ec9c59b227c412ba519acf6877b2bb78e17d439ef59239708f8b6601238c79be",
   "src/map/persistent_agent_teleport_cooldown.hpp": "f1cd339532122f78358d721b5285f7c0a39e782128241988949738a133bd4e88",
+  "src/map/persistent_agent_travel.cpp": "5d15376062cfcaf5560ee7f027e509252d14d5b9138d75018f6ae4550b4a9f3b",
+  "src/map/persistent_agent_travel.hpp": "900b5e1989445f70c8b811ccfe2b9108bd2f6f826947cc049b73b52467fcf270",
   "src/map/persistent_agent_types.hpp": "7c47668801371bd19d2b88804edd0542c2f2b540668cc1b8da3e1143f4b5c154",
   "src/map/persistent_agent_types_execution.hpp": "9eac952db351a27a8a390a86f434cf7d71074373d7405bc84baecab72f04439d",
   "src/map/persistent_agent_types_farm_arrival.hpp": "6fbe52c51287164f344f2d85910d3b09ba2afa4459882ead01c6894a137d83f2",
@@ -94,7 +129,7 @@
    "kind": "REJECT",
    "effect": "R1:MOVE",
    "sources": [
-    "src/map/persistent_agent_state.cpp::persistent_agent_state_mark_inflight_on_quarantine"
+    "src/map/persistent_agent_store_command.cpp::persistent_agent_state_mark_inflight_on_quarantine"
    ],
    "audience": "player",
    "actions": []
@@ -109,7 +144,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_stop_farm"
+    "src/map/persistent_agent_farm.cpp::process_stop_farm"
    ],
    "audience": "player",
    "actions": [
@@ -124,7 +159,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean"
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": [
@@ -139,7 +174,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean"
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": [
@@ -154,7 +189,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -210,8 +245,8 @@
   "AUCTION_CONFIRM_FAILED": {
    "kind": "UNCERTAIN",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_uncertain",
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine",
+    "src/map/persistent_agent_service_auction.cpp::auction_uncertain"
    ],
    "audience": "player",
    "actions": [
@@ -268,7 +303,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean"
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": []
@@ -277,7 +312,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean"
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": [
@@ -292,7 +327,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean"
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": [
@@ -307,7 +342,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean"
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": [
@@ -321,8 +356,8 @@
   "AUCTION_INTENT_UNKNOWN": {
    "kind": "UNCERTAIN",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_uncertain",
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine",
+    "src/map/persistent_agent_service_auction.cpp::auction_uncertain"
    ],
    "audience": "player",
    "actions": [
@@ -379,7 +414,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean"
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": [
@@ -394,7 +429,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean"
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": [
@@ -409,7 +444,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean"
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": [
@@ -424,7 +459,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean"
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": [
@@ -439,7 +474,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean"
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": [
@@ -454,7 +489,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean"
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": [
@@ -469,7 +504,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean"
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": [
@@ -484,7 +519,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean"
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": [
@@ -499,7 +534,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean"
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": [
@@ -514,7 +549,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean"
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": [
@@ -529,7 +564,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean"
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": [
@@ -544,7 +579,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean"
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": [
@@ -559,7 +594,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean"
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": [
@@ -574,7 +609,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean"
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": []
@@ -583,7 +618,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean"
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": [
@@ -598,7 +633,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean"
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": [
@@ -613,7 +648,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean"
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": [
@@ -628,7 +663,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean"
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": [
@@ -643,7 +678,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean"
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": [
@@ -658,7 +693,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean"
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": [
@@ -673,7 +708,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean"
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": [
@@ -688,7 +723,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean"
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": [
@@ -703,8 +738,8 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean",
-    "src/map/persistent_agent.cpp::tick_auction"
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean",
+    "src/map/persistent_agent_service_auction.cpp::tick_auction"
    ],
    "audience": "player",
    "actions": [
@@ -719,7 +754,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean"
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": []
@@ -728,7 +763,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean"
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": [
@@ -743,7 +778,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean"
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": [
@@ -758,7 +793,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean"
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": [
@@ -773,7 +808,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean"
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": []
@@ -781,7 +816,7 @@
   "AUCTION_RECEIPT_UNKNOWN": {
    "kind": "UNCERTAIN",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_complete"
+    "src/map/persistent_agent_service_auction.cpp::auction_complete"
    ],
    "audience": "player",
    "actions": []
@@ -790,7 +825,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::restore_auction"
+    "src/map/persistent_agent_service_auction.cpp::restore_auction"
    ],
    "audience": "player",
    "actions": []
@@ -799,7 +834,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::restore_auction"
+    "src/map/persistent_agent_service_auction.cpp::restore_auction"
    ],
    "audience": "player",
    "actions": []
@@ -807,13 +842,13 @@
   "AUCTION_RESULT_UNKNOWN": {
    "kind": "UNCERTAIN",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_uncertain",
-    "src/map/persistent_agent.cpp::process_auction_cancel",
-    "src/map/persistent_agent.cpp::process_stop_farm",
-    "src/map/persistent_agent.cpp::quarantine",
-    "src/map/persistent_agent.cpp::release",
-    "src/map/persistent_agent.cpp::restore_auction",
-    "src/map/persistent_agent.cpp::service_interrupt_unknown_reason"
+    "src/map/persistent_agent_farm.cpp::process_stop_farm",
+    "src/map/persistent_agent_lifecycle.cpp::quarantine",
+    "src/map/persistent_agent_lifecycle.cpp::release",
+    "src/map/persistent_agent_service.cpp::service_interrupt_unknown_reason",
+    "src/map/persistent_agent_service_auction.cpp::auction_uncertain",
+    "src/map/persistent_agent_service_auction.cpp::process_auction_cancel",
+    "src/map/persistent_agent_service_auction.cpp::restore_auction"
    ],
    "audience": "player",
    "actions": [
@@ -869,8 +904,8 @@
   "AUCTION_SAVE_LIFECYCLE_LOST": {
    "kind": "UNCERTAIN",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_uncertain",
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine",
+    "src/map/persistent_agent_service_auction.cpp::auction_uncertain"
    ],
    "audience": "player",
    "actions": [
@@ -926,7 +961,7 @@
   "AUCTION_SAVE_PENDING": {
    "kind": "PROGRESS",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_execute"
+    "src/map/persistent_agent_service_auction.cpp::auction_execute"
    ],
    "audience": "player",
    "actions": []
@@ -934,8 +969,8 @@
   "AUCTION_SAVE_TIMEOUT": {
    "kind": "UNCERTAIN",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_uncertain",
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine",
+    "src/map/persistent_agent_service_auction.cpp::auction_uncertain"
    ],
    "audience": "player",
    "actions": [
@@ -992,7 +1027,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean"
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": [
@@ -1006,8 +1041,8 @@
   "AUCTION_SESSION_DIVERGED": {
    "kind": "UNCERTAIN",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_uncertain",
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine",
+    "src/map/persistent_agent_service_auction.cpp::auction_uncertain"
    ],
    "audience": "player",
    "actions": [
@@ -1064,7 +1099,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean"
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": []
@@ -1073,7 +1108,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean"
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": []
@@ -1082,7 +1117,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean"
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": [
@@ -1097,7 +1132,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -1154,7 +1189,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -1211,7 +1246,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -1268,9 +1303,9 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_start_farm",
-    "src/map/persistent_agent.cpp::quarantine",
-    "src/map/persistent_agent_state.cpp::persistent_agent_state_begin_quarantine_idle_recovery"
+    "src/map/persistent_agent_farm.cpp::process_start_farm",
+    "src/map/persistent_agent_lifecycle.cpp::quarantine",
+    "src/map/persistent_agent_store_lifecycle.cpp::persistent_agent_state_begin_quarantine_idle_recovery"
    ],
    "audience": "player",
    "actions": [
@@ -1327,7 +1362,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -1384,7 +1419,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -1441,7 +1476,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -1498,7 +1533,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -1606,7 +1641,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -1790,8 +1825,8 @@
    "sources": [
     "src/map/persistent_agent.cpp::attach",
     "src/map/persistent_agent.cpp::persistent_agent_service_tick",
-    "src/map/persistent_agent.cpp::quarantine",
-    "src/map/persistent_agent.cpp::storage_reconcile_uncertain"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine",
+    "src/map/persistent_agent_service_storage.cpp::storage_reconcile_uncertain"
    ],
    "audience": "player",
    "actions": [
@@ -1899,7 +1934,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -1956,7 +1991,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -2013,7 +2048,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -2094,7 +2129,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -2239,7 +2274,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -2344,7 +2379,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -2401,7 +2436,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "test",
    "actions": [
@@ -2458,7 +2493,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -2515,7 +2550,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -2668,7 +2703,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -2725,7 +2760,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -2782,7 +2817,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -2839,7 +2874,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent_state.cpp::supersede_queued_starts"
+    "src/map/persistent_agent_store_command.cpp::supersede_queued_starts"
    ],
    "audience": "player",
    "actions": []
@@ -2969,7 +3004,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent_gacha_draw.inc::tick_gacha_draw_pending"
+    "src/map/persistent_agent_service_gacha.cpp::tick_gacha_draw_pending"
    ],
    "audience": "player",
    "actions": [
@@ -2980,7 +3015,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent_gacha_draw.inc::gacha_draw_ack"
+    "src/map/persistent_agent_service_gacha.cpp::gacha_draw_ack"
    ],
    "audience": "player",
    "actions": [
@@ -2999,7 +3034,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent_gacha_draw.inc::gacha_draw_ack"
+    "src/map/persistent_agent_service_gacha.cpp::gacha_draw_ack"
    ],
    "audience": "player",
    "actions": [
@@ -3012,7 +3047,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent_gacha_draw.inc::gacha_draw_ack"
+    "src/map/persistent_agent_service_gacha.cpp::gacha_draw_ack"
    ],
    "audience": "player",
    "actions": [
@@ -3024,8 +3059,8 @@
   "GACHA_RESULT_UNKNOWN": {
    "kind": "UNCERTAIN",
    "sources": [
-    "src/map/persistent_agent.cpp::gacha_redeem_uncertain",
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine",
+    "src/map/persistent_agent_service_gacha.cpp::gacha_redeem_uncertain"
    ],
    "audience": "player",
    "actions": [
@@ -3082,7 +3117,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent_gacha_draw.inc::gacha_draw_ack"
+    "src/map/persistent_agent_service_gacha.cpp::gacha_draw_ack"
    ],
    "audience": "player",
    "actions": [
@@ -3095,7 +3130,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent_gacha_draw.inc::gacha_draw_ack"
+    "src/map/persistent_agent_service_gacha.cpp::gacha_draw_ack"
    ],
    "audience": "player",
    "actions": [
@@ -3108,7 +3143,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent_gacha_draw.inc::gacha_draw_ack"
+    "src/map/persistent_agent_service_gacha.cpp::gacha_draw_ack"
    ],
    "audience": "player",
    "actions": [
@@ -3209,7 +3244,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -3266,7 +3301,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -3324,8 +3359,8 @@
    "effect": "U",
    "sources": [
     "src/map/persistent_agent.cpp::persistent_agent_service_tick",
-    "src/map/persistent_agent.cpp::process_world_map_teleport",
-    "src/map/persistent_agent.cpp::world_map_teleport_reject_before_effect"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport",
+    "src/map/persistent_agent_travel.cpp::world_map_teleport_reject_before_effect"
    ],
    "audience": "player",
    "actions": [
@@ -3337,7 +3372,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_stop_farm"
+    "src/map/persistent_agent_farm.cpp::process_stop_farm"
    ],
    "audience": "player",
    "actions": [
@@ -3369,7 +3404,7 @@
    "effect": "U",
    "sources": [
     "src/map/persistent_agent.cpp::m1_switch_block",
-    "src/map/persistent_agent.cpp::process_stop_farm"
+    "src/map/persistent_agent_farm.cpp::process_stop_farm"
    ],
    "audience": "player",
    "actions": [
@@ -3387,7 +3422,7 @@
    "effect": "U",
    "sources": [
     "src/map/persistent_agent.cpp::m1_switch_block",
-    "src/map/persistent_agent.cpp::process_stop_farm"
+    "src/map/persistent_agent_farm.cpp::process_stop_farm"
    ],
    "audience": "player",
    "actions": [
@@ -3413,8 +3448,8 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean",
-    "src/map/persistent_agent.cpp::persistent_agent_service_tick"
+    "src/map/persistent_agent.cpp::persistent_agent_service_tick",
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": [
@@ -3437,8 +3472,8 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean",
-    "src/map/persistent_agent.cpp::persistent_agent_service_tick"
+    "src/map/persistent_agent.cpp::persistent_agent_service_tick",
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": [
@@ -3462,7 +3497,7 @@
    "effect": "U",
    "sources": [
     "src/map/persistent_agent.cpp::m1_switch_block",
-    "src/map/persistent_agent.cpp::process_stop_farm"
+    "src/map/persistent_agent_farm.cpp::process_stop_farm"
    ],
    "audience": "player",
    "actions": [
@@ -3479,8 +3514,8 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean",
-    "src/map/persistent_agent.cpp::persistent_agent_service_tick"
+    "src/map/persistent_agent.cpp::persistent_agent_service_tick",
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": [
@@ -3519,7 +3554,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent_job_change.inc::process_service_job_change"
+    "src/map/persistent_agent_service_job.cpp::process_service_job_change"
    ],
    "audience": "player",
    "actions": [
@@ -3530,7 +3565,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent_job_change.inc::process_service_job_change"
+    "src/map/persistent_agent_service_job.cpp::process_service_job_change"
    ],
    "audience": "player",
    "actions": [
@@ -3541,7 +3576,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -3598,7 +3633,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent_job_change.inc::process_service_job_change"
+    "src/map/persistent_agent_service_job.cpp::process_service_job_change"
    ],
    "audience": "player",
    "actions": [
@@ -3609,7 +3644,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -3666,7 +3701,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent_job_change.inc::process_service_job_change"
+    "src/map/persistent_agent_service_job.cpp::process_service_job_change"
    ],
    "audience": "player",
    "actions": [
@@ -3677,7 +3712,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent_job_change.inc::process_service_job_change"
+    "src/map/persistent_agent_service_job.cpp::process_service_job_change"
    ],
    "audience": "player",
    "actions": [
@@ -3688,7 +3723,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent_job_change.inc::process_service_job_change"
+    "src/map/persistent_agent_service_job.cpp::process_service_job_change"
    ],
    "audience": "player",
    "actions": [
@@ -3699,7 +3734,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -3756,8 +3791,8 @@
    "kind": "UNCERTAIN",
    "sources": [
     "src/map/persistent_agent.cpp::attach",
-    "src/map/persistent_agent.cpp::quarantine",
-    "src/map/persistent_agent_job_change.inc::process_service_job_change"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine",
+    "src/map/persistent_agent_service_job.cpp::process_service_job_change"
    ],
    "audience": "player",
    "actions": [
@@ -3814,7 +3849,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent_job_change.inc::process_service_job_change"
+    "src/map/persistent_agent_service_job.cpp::process_service_job_change"
    ],
    "audience": "player",
    "actions": [
@@ -3825,7 +3860,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent_job_change.inc::process_service_job_change"
+    "src/map/persistent_agent_service_job.cpp::process_service_job_change"
    ],
    "audience": "player",
    "actions": [
@@ -3836,7 +3871,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "test",
    "actions": [
@@ -3893,7 +3928,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean"
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": [
@@ -3908,7 +3943,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean"
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": [
@@ -3923,7 +3958,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean"
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": [
@@ -3938,7 +3973,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean"
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": [
@@ -3953,7 +3988,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean"
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": [
@@ -3968,7 +4003,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean"
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": [
@@ -3983,7 +4018,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean"
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": [
@@ -3998,7 +4033,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -4056,8 +4091,8 @@
    "sources": [
     "src/map/persistent_agent.cpp::attach",
     "src/map/persistent_agent.cpp::persistent_agent_service_tick",
-    "src/map/persistent_agent.cpp::quarantine",
-    "src/map/persistent_agent.cpp::storage_reconcile_uncertain"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine",
+    "src/map/persistent_agent_service_storage.cpp::storage_reconcile_uncertain"
    ],
    "audience": "player",
    "actions": [
@@ -4165,7 +4200,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -4222,7 +4257,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -4279,7 +4314,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -4336,7 +4371,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -4393,7 +4428,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -4450,8 +4485,8 @@
    "kind": "REJECT",
    "effect": "R1:MOVE",
    "sources": [
-    "src/map/persistent_agent.cpp::process_start_navigation",
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine",
+    "src/map/persistent_agent_travel.cpp::process_start_navigation"
    ],
    "audience": "player",
    "actions": [
@@ -4508,7 +4543,7 @@
    "kind": "REJECT",
    "effect": "R1:PARTIAL_KNOWN",
    "sources": [
-    "src/map/persistent_agent_state.cpp::persistent_agent_state_set_next_destination"
+    "src/map/persistent_agent_store_journey.cpp::persistent_agent_state_set_next_destination"
    ],
    "audience": "player",
    "actions": []
@@ -4517,7 +4552,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -4574,7 +4609,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -4631,7 +4666,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -4688,7 +4723,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -4745,7 +4780,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -4802,7 +4837,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -4859,7 +4894,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -4916,7 +4951,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -4973,7 +5008,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -5030,7 +5065,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -5087,7 +5122,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -5153,7 +5188,7 @@
    "kind": "REJECT",
    "effect": "R1:MOVE",
    "sources": [
-    "src/map/persistent_agent.cpp::release"
+    "src/map/persistent_agent_lifecycle.cpp::release"
    ],
    "audience": "player",
    "actions": [
@@ -5213,7 +5248,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -5270,7 +5305,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -5327,7 +5362,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -5384,7 +5419,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -5441,7 +5476,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -5498,7 +5533,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -5555,7 +5590,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -5612,7 +5647,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -5669,7 +5704,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -5726,7 +5761,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -5783,7 +5818,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -5867,7 +5902,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "test",
    "actions": [
@@ -5988,8 +6023,8 @@
    "sources": [
     "src/map/persistent_agent.cpp::attach",
     "src/map/persistent_agent.cpp::persistent_agent_service_tick",
-    "src/map/persistent_agent.cpp::quarantine",
-    "src/map/persistent_agent.cpp::storage_reconcile_uncertain"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine",
+    "src/map/persistent_agent_service_storage.cpp::storage_reconcile_uncertain"
    ],
    "audience": "player",
    "actions": [
@@ -6082,7 +6117,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -6139,7 +6174,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -6196,7 +6231,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -6253,7 +6288,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -6310,7 +6345,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -6367,7 +6402,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -6424,7 +6459,7 @@
    "kind": "REJECT",
    "effect": "R1:MOVE",
    "sources": [
-    "src/map/persistent_agent_state.cpp::persistent_agent_state_close_commands_at_boot"
+    "src/map/persistent_agent_store_command.cpp::persistent_agent_state_close_commands_at_boot"
    ],
    "audience": "player",
    "actions": []
@@ -6509,7 +6544,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -6575,9 +6610,9 @@
    "kind": "REJECT",
    "effect": "R1:MOVE|R1:PARTIAL_KNOWN",
    "sources": [
-    "src/map/persistent_agent.cpp::interrupt_hub_activity",
     "src/map/persistent_agent.cpp::m1_settle_cancelled_farm",
-    "src/map/persistent_agent.cpp::process_stop_farm"
+    "src/map/persistent_agent_farm.cpp::process_stop_farm",
+    "src/map/persistent_agent_service.cpp::interrupt_hub_activity"
    ],
    "audience": "player",
    "actions": [
@@ -6594,9 +6629,9 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_service_enter",
-    "src/map/persistent_agent.cpp::process_world_map_teleport",
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine",
+    "src/map/persistent_agent_service.cpp::process_service_enter",
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -6653,9 +6688,9 @@
    "kind": "REJECT",
    "effect": "R1:MOVE",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean",
     "src/map/persistent_agent.cpp::persistent_agent_service_tick",
-    "src/map/persistent_agent.cpp::tick_service_entry"
+    "src/map/persistent_agent_service.cpp::tick_service_entry",
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": [
@@ -6671,7 +6706,7 @@
    "effect": "R1:MOVE",
    "sources": [
     "src/map/persistent_agent.cpp::persistent_agent_service_tick",
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -6728,7 +6763,7 @@
    "kind": "REJECT",
    "effect": "R1:MOVE",
    "sources": [
-    "src/map/persistent_agent.cpp::tick_service_entry"
+    "src/map/persistent_agent_service.cpp::tick_service_entry"
    ],
    "audience": "player",
    "actions": []
@@ -6737,7 +6772,7 @@
    "kind": "REJECT",
    "effect": "R1:MOVE",
    "sources": [
-    "src/map/persistent_agent.cpp::tick_service_entry"
+    "src/map/persistent_agent_service.cpp::tick_service_entry"
    ],
    "audience": "player",
    "actions": [
@@ -6749,8 +6784,8 @@
    "kind": "REJECT",
    "effect": "R1:MOVE",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine",
-    "src/map/persistent_agent.cpp::tick_service_entry"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine",
+    "src/map/persistent_agent_service.cpp::tick_service_entry"
    ],
    "audience": "player",
    "actions": [
@@ -6807,7 +6842,7 @@
    "kind": "REJECT",
    "effect": "R1:MOVE",
    "sources": [
-    "src/map/persistent_agent.cpp::tick_service_entry"
+    "src/map/persistent_agent_service.cpp::tick_service_entry"
    ],
    "audience": "player",
    "actions": []
@@ -6816,7 +6851,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::reject_lifecycle_invalid"
+    "src/map/persistent_agent_service.cpp::reject_lifecycle_invalid"
    ],
    "audience": "player",
    "actions": []
@@ -6825,7 +6860,7 @@
    "kind": "REJECT",
    "effect": "R1:MOVE",
    "sources": [
-    "src/map/persistent_agent.cpp::tick_service_entry"
+    "src/map/persistent_agent_service.cpp::tick_service_entry"
    ],
    "audience": "player",
    "actions": [
@@ -6836,7 +6871,7 @@
    "kind": "REJECT",
    "effect": "R1:MOVE",
    "sources": [
-    "src/map/persistent_agent.cpp::tick_service_entry"
+    "src/map/persistent_agent_service.cpp::tick_service_entry"
    ],
    "audience": "player",
    "actions": []
@@ -6845,7 +6880,7 @@
    "kind": "REJECT",
    "effect": "R1:MOVE",
    "sources": [
-    "src/map/persistent_agent.cpp::restore_service_entry_interrupted"
+    "src/map/persistent_agent_service.cpp::restore_service_entry_interrupted"
    ],
    "audience": "player",
    "actions": []
@@ -6860,7 +6895,7 @@
    "kind": "REJECT",
    "effect": "R1:MOVE",
    "sources": [
-    "src/map/persistent_agent.cpp::tick_service_entry"
+    "src/map/persistent_agent_service.cpp::tick_service_entry"
    ],
    "audience": "player",
    "actions": []
@@ -6870,8 +6905,8 @@
    "effect": "R0",
    "sources": [
     "src/map/persistent_agent.cpp::persistent_agent_service_tick",
-    "src/map/persistent_agent.cpp::quarantine",
-    "src/map/persistent_agent.cpp::tick_service_entry"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine",
+    "src/map/persistent_agent_service.cpp::tick_service_entry"
    ],
    "audience": "player",
    "actions": [
@@ -6928,7 +6963,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -6985,7 +7020,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -7042,7 +7077,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -7099,8 +7134,8 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine",
-    "src/map/persistent_agent.cpp::reject_lifecycle_invalid"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine",
+    "src/map/persistent_agent_service.cpp::reject_lifecycle_invalid"
    ],
    "audience": "player",
    "actions": [
@@ -7193,7 +7228,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_service"
+    "src/map/persistent_agent_service.cpp::process_service"
    ],
    "audience": "player",
    "actions": [
@@ -7211,7 +7246,7 @@
    "kind": "REJECT",
    "effect": "R1:MOVE",
    "sources": [
-    "src/map/persistent_agent.cpp::service_approach_ready"
+    "src/map/persistent_agent_service.cpp::service_approach_ready"
    ],
    "audience": "player",
    "actions": []
@@ -7220,7 +7255,7 @@
    "kind": "REJECT",
    "effect": "R1:MOVE",
    "sources": [
-    "src/map/persistent_agent.cpp::service_approach_ready"
+    "src/map/persistent_agent_service.cpp::service_approach_ready"
    ],
    "audience": "player",
    "actions": []
@@ -7229,7 +7264,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::service_approach_ready"
+    "src/map/persistent_agent_service.cpp::service_approach_ready"
    ],
    "audience": "player",
    "actions": []
@@ -7247,7 +7282,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -7328,7 +7363,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -7385,8 +7420,8 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean",
-    "src/map/persistent_agent.cpp::persistent_agent_service_tick"
+    "src/map/persistent_agent.cpp::persistent_agent_service_tick",
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": [
@@ -7409,8 +7444,8 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::auction_stop_clean",
-    "src/map/persistent_agent.cpp::persistent_agent_service_tick"
+    "src/map/persistent_agent.cpp::persistent_agent_service_tick",
+    "src/map/persistent_agent_service_auction.cpp::auction_stop_clean"
    ],
    "audience": "player",
    "actions": [
@@ -7469,7 +7504,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -7526,7 +7561,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -7583,7 +7618,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -7640,8 +7675,8 @@
    "kind": "UNCERTAIN",
    "sources": [
     "src/map/persistent_agent.cpp::persistent_agent_service_tick",
-    "src/map/persistent_agent.cpp::quarantine",
-    "src/map/persistent_agent.cpp::storage_reconcile_uncertain"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine",
+    "src/map/persistent_agent_service_storage.cpp::storage_reconcile_uncertain"
    ],
    "audience": "player",
    "actions": [
@@ -7749,7 +7784,7 @@
   "STORAGE_EXECUTING": {
    "kind": "PROGRESS",
    "sources": [
-    "src/map/persistent_agent.cpp::execute_service"
+    "src/map/persistent_agent_service.cpp::execute_service"
    ],
    "audience": "player",
    "actions": []
@@ -7759,7 +7794,7 @@
    "effect": "U",
    "sources": [
     "src/map/persistent_agent.cpp::m1_switch_block",
-    "src/map/persistent_agent.cpp::process_stop_farm"
+    "src/map/persistent_agent_farm.cpp::process_stop_farm"
    ],
    "audience": "player",
    "actions": [
@@ -7933,11 +7968,11 @@
    "sources": [
     "src/map/persistent_agent.cpp::attach",
     "src/map/persistent_agent.cpp::persistent_agent_service_tick",
-    "src/map/persistent_agent.cpp::process_stop_farm",
-    "src/map/persistent_agent.cpp::quarantine",
-    "src/map/persistent_agent.cpp::release",
-    "src/map/persistent_agent.cpp::service_interrupt_unknown_reason",
-    "src/map/persistent_agent.cpp::storage_reconcile_uncertain"
+    "src/map/persistent_agent_farm.cpp::process_stop_farm",
+    "src/map/persistent_agent_lifecycle.cpp::quarantine",
+    "src/map/persistent_agent_lifecycle.cpp::release",
+    "src/map/persistent_agent_service.cpp::service_interrupt_unknown_reason",
+    "src/map/persistent_agent_service_storage.cpp::storage_reconcile_uncertain"
    ],
    "audience": "player",
    "actions": [
@@ -7993,7 +8028,7 @@
   "STORAGE_SAVE_PENDING": {
    "kind": "PROGRESS",
    "sources": [
-    "src/map/persistent_agent.cpp::execute_service"
+    "src/map/persistent_agent_service.cpp::execute_service"
    ],
    "audience": "player",
    "actions": []
@@ -8037,7 +8072,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -8176,7 +8211,7 @@
    "kind": "REJECT",
    "effect": "R1:PARTIAL_KNOWN",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -8263,7 +8298,7 @@
    "effect": "U",
    "sources": [
     "src/map/persistent_agent.cpp::m1_switch_block",
-    "src/map/persistent_agent.cpp::process_stop_farm"
+    "src/map/persistent_agent_farm.cpp::process_stop_farm"
    ],
    "audience": "player",
    "actions": [
@@ -8282,7 +8317,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::process_stop_farm"
+    "src/map/persistent_agent_farm.cpp::process_stop_farm"
    ],
    "audience": "player",
    "actions": [
@@ -8345,7 +8380,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -8842,7 +8877,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "test",
    "actions": [
@@ -8926,7 +8961,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -8983,7 +9018,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::quarantine"
+    "src/map/persistent_agent_lifecycle.cpp::quarantine"
    ],
    "audience": "player",
    "actions": [
@@ -9241,8 +9276,8 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport",
-    "src/map/persistent_agent.cpp::world_map_teleport_reject_before_effect"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport",
+    "src/map/persistent_agent_travel.cpp::world_map_teleport_reject_before_effect"
    ],
    "audience": "player",
    "actions": [
@@ -9253,7 +9288,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::world_map_teleport_reject_before_effect"
+    "src/map/persistent_agent_travel.cpp::world_map_teleport_reject_before_effect"
    ],
    "audience": "player",
    "actions": [
@@ -9264,7 +9299,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent_state.cpp::persistent_agent_state_teleport_char_lost"
+    "src/map/persistent_agent_store_command.cpp::persistent_agent_state_teleport_char_lost"
    ],
    "audience": "player",
    "actions": []
@@ -9273,7 +9308,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::world_map_teleport_reject_before_effect"
+    "src/map/persistent_agent_travel.cpp::world_map_teleport_reject_before_effect"
    ],
    "audience": "player",
    "actions": [
@@ -9284,7 +9319,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::world_map_teleport_reject_before_effect"
+    "src/map/persistent_agent_travel.cpp::world_map_teleport_reject_before_effect"
    ],
    "audience": "player",
    "actions": [
@@ -9295,8 +9330,8 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport",
-    "src/map/persistent_agent.cpp::world_map_teleport_reject_before_effect"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport",
+    "src/map/persistent_agent_travel.cpp::world_map_teleport_reject_before_effect"
    ],
    "audience": "player",
    "actions": [
@@ -9306,7 +9341,7 @@
   "WORLD_MAP_TELEPORT_RESULT_UNKNOWN": {
    "kind": "UNCERTAIN",
    "sources": [
-    "src/map/persistent_agent_state.cpp::persistent_agent_state_teleport_char_lost"
+    "src/map/persistent_agent_store_command.cpp::persistent_agent_state_teleport_char_lost"
    ],
    "audience": "player",
    "actions": []
@@ -9315,7 +9350,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::world_map_teleport_reject_before_effect"
+    "src/map/persistent_agent_travel.cpp::world_map_teleport_reject_before_effect"
    ],
    "audience": "player",
    "actions": [
@@ -9472,7 +9507,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::reject_payload_command"
+    "src/map/persistent_agent_command.cpp::reject_payload_command"
    ],
    "audience": "player",
    "actions": [
@@ -9559,11 +9594,11 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::process_claim",
-    "src/map/persistent_agent.cpp::process_release",
-    "src/map/persistent_agent.cpp::process_stop_farm",
-    "src/map/persistent_agent.cpp::process_world_map_teleport",
-    "src/map/persistent_agent_player.cpp::process_equipment_command"
+    "src/map/persistent_agent_farm.cpp::process_stop_farm",
+    "src/map/persistent_agent_lifecycle.cpp::process_claim",
+    "src/map/persistent_agent_lifecycle.cpp::process_release",
+    "src/map/persistent_agent_player.cpp::process_equipment_command",
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -9760,7 +9795,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -9826,8 +9861,8 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::process_claim",
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_lifecycle.cpp::process_claim",
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -9893,7 +9928,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent_state.cpp::persistent_agent_state_begin_quarantine_idle_recovery"
+    "src/map/persistent_agent_store_lifecycle.cpp::persistent_agent_state_begin_quarantine_idle_recovery"
    ],
    "audience": "test",
    "actions": []
@@ -9995,7 +10030,7 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -10076,8 +10111,8 @@
    "kind": "REJECT",
    "effect": "U",
    "sources": [
-    "src/map/persistent_agent.cpp::process_stop_farm",
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_farm.cpp::process_stop_farm",
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -10219,8 +10254,8 @@
    "effect": "R0",
    "sources": [
     "src/map/persistent_agent.cpp::farm_go",
-    "src/map/persistent_agent.cpp::process_start_farm",
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_farm.cpp::process_start_farm",
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -10234,7 +10269,7 @@
    "effect": "R0",
    "sources": [
     "src/map/persistent_agent.cpp::process_prepare_farm_switch",
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -10251,8 +10286,8 @@
    "sources": [
     "src/map/persistent_agent.cpp::farm_go",
     "src/map/persistent_agent.cpp::process_prepare_farm_switch",
-    "src/map/persistent_agent.cpp::process_start_farm",
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_farm.cpp::process_start_farm",
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -10268,8 +10303,8 @@
    "sources": [
     "src/map/persistent_agent.cpp::farm_go",
     "src/map/persistent_agent.cpp::process_prepare_farm_switch",
-    "src/map/persistent_agent.cpp::process_start_farm",
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_farm.cpp::process_start_farm",
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -10285,8 +10320,8 @@
    "sources": [
     "src/map/persistent_agent.cpp::farm_go",
     "src/map/persistent_agent.cpp::process_prepare_farm_switch",
-    "src/map/persistent_agent.cpp::process_start_farm",
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_farm.cpp::process_start_farm",
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -10302,8 +10337,8 @@
    "sources": [
     "src/map/persistent_agent.cpp::farm_go",
     "src/map/persistent_agent.cpp::process_prepare_farm_switch",
-    "src/map/persistent_agent.cpp::process_start_farm",
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_farm.cpp::process_start_farm",
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -10317,7 +10352,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service"
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -10332,7 +10367,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service"
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -10347,7 +10382,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_cancel"
+    "src/map/persistent_agent_service_auction.cpp::process_auction_cancel"
    ],
    "audience": "player",
    "actions": [
@@ -10359,7 +10394,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service"
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -10374,7 +10409,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service"
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -10389,7 +10424,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service"
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -10404,7 +10439,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service"
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -10419,7 +10454,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service"
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -10434,7 +10469,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service"
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -10449,7 +10484,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service"
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -10464,7 +10499,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service"
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -10479,7 +10514,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service"
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -10494,7 +10529,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service"
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -10509,7 +10544,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service"
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -10524,7 +10559,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service"
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -10539,7 +10574,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service"
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -10554,7 +10589,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service"
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -10569,7 +10604,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service"
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -10584,7 +10619,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service"
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -10599,7 +10634,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service"
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -10614,7 +10649,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service"
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -10629,7 +10664,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service"
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -10644,7 +10679,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service"
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -10659,7 +10694,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service"
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -10674,7 +10709,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service"
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -10689,7 +10724,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service"
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -10704,7 +10739,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service"
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -10719,7 +10754,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service"
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -10734,7 +10769,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service"
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -10749,7 +10784,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service"
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -10764,7 +10799,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service"
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -10779,7 +10814,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service"
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -10794,7 +10829,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service"
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -10809,7 +10844,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service"
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -10824,7 +10859,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service"
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -10839,7 +10874,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service"
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -10869,7 +10904,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_service"
+    "src/map/persistent_agent_service.cpp::process_service"
    ],
    "audience": "player",
    "actions": [
@@ -10887,7 +10922,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_service"
+    "src/map/persistent_agent_service.cpp::process_service"
    ],
    "audience": "player",
    "actions": [
@@ -10905,7 +10940,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_claim"
+    "src/map/persistent_agent_lifecycle.cpp::process_claim"
    ],
    "audience": "player",
    "actions": [
@@ -10962,7 +10997,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -10978,7 +11013,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -10994,7 +11029,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -11010,7 +11045,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -11026,7 +11061,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -11042,7 +11077,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -11058,7 +11093,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -11075,7 +11110,7 @@
    "effect": "R0",
    "sources": [
     "src/map/persistent_agent.cpp::process_hunt",
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -11087,10 +11122,10 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_claim",
     "src/map/persistent_agent.cpp::process_quarantine_hunt",
-    "src/map/persistent_agent.cpp::process_quarantine_idle_recovery",
-    "src/map/persistent_agent.cpp::process_start_quest_sequence"
+    "src/map/persistent_agent.cpp::process_start_quest_sequence",
+    "src/map/persistent_agent_lifecycle.cpp::process_claim",
+    "src/map/persistent_agent_lifecycle.cpp::process_quarantine_idle_recovery"
    ],
    "audience": "player",
    "actions": [
@@ -11147,10 +11182,10 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_claim",
     "src/map/persistent_agent.cpp::process_quarantine_hunt",
-    "src/map/persistent_agent.cpp::process_quarantine_idle_recovery",
-    "src/map/persistent_agent.cpp::process_start_quest_sequence"
+    "src/map/persistent_agent.cpp::process_start_quest_sequence",
+    "src/map/persistent_agent_lifecycle.cpp::process_claim",
+    "src/map/persistent_agent_lifecycle.cpp::process_quarantine_idle_recovery"
    ],
    "audience": "player",
    "actions": [
@@ -11221,7 +11256,7 @@
    "sources": [
     "src/map/persistent_agent.cpp::farm_go",
     "src/map/persistent_agent.cpp::process_prepare_farm_switch",
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -11248,7 +11283,7 @@
     "src/map/persistent_agent.cpp::farm_go",
     "src/map/persistent_agent.cpp::m1_set_next_destination",
     "src/map/persistent_agent.cpp::process_hunt",
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -11266,7 +11301,7 @@
     "src/map/persistent_agent.cpp::farm_go",
     "src/map/persistent_agent.cpp::m1_set_next_destination",
     "src/map/persistent_agent.cpp::process_hunt",
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -11281,7 +11316,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_gacha"
+    "src/map/persistent_agent_service_gacha.cpp::process_gacha"
    ],
    "audience": "player",
    "actions": [
@@ -11293,7 +11328,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_gacha"
+    "src/map/persistent_agent_service_gacha.cpp::process_gacha"
    ],
    "audience": "player",
    "actions": [
@@ -11305,7 +11340,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_gacha"
+    "src/map/persistent_agent_service_gacha.cpp::process_gacha"
    ],
    "audience": "player",
    "actions": [
@@ -11317,7 +11352,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_gacha"
+    "src/map/persistent_agent_service_gacha.cpp::process_gacha"
    ],
    "audience": "player",
    "actions": [
@@ -11329,7 +11364,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_gacha"
+    "src/map/persistent_agent_service_gacha.cpp::process_gacha"
    ],
    "audience": "player",
    "actions": [
@@ -11341,7 +11376,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_gacha"
+    "src/map/persistent_agent_service_gacha.cpp::process_gacha"
    ],
    "audience": "player",
    "actions": [
@@ -11353,7 +11388,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_gacha"
+    "src/map/persistent_agent_service_gacha.cpp::process_gacha"
    ],
    "audience": "player",
    "actions": [
@@ -11365,7 +11400,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_gacha"
+    "src/map/persistent_agent_service_gacha.cpp::process_gacha"
    ],
    "audience": "player",
    "actions": [
@@ -11377,7 +11412,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_gacha"
+    "src/map/persistent_agent_service_gacha.cpp::process_gacha"
    ],
    "audience": "player",
    "actions": [
@@ -11389,7 +11424,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_gacha"
+    "src/map/persistent_agent_service_gacha.cpp::process_gacha"
    ],
    "audience": "player",
    "actions": [
@@ -11401,7 +11436,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_gacha"
+    "src/map/persistent_agent_service_gacha.cpp::process_gacha"
    ],
    "audience": "player",
    "actions": [
@@ -11414,7 +11449,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_gacha"
+    "src/map/persistent_agent_service_gacha.cpp::process_gacha"
    ],
    "audience": "player",
    "actions": [
@@ -11426,7 +11461,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_gacha"
+    "src/map/persistent_agent_service_gacha.cpp::process_gacha"
    ],
    "audience": "player",
    "actions": [
@@ -11438,7 +11473,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_gacha"
+    "src/map/persistent_agent_service_gacha.cpp::process_gacha"
    ],
    "audience": "player",
    "actions": [
@@ -11450,7 +11485,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_gacha"
+    "src/map/persistent_agent_service_gacha.cpp::process_gacha"
    ],
    "audience": "player",
    "actions": [
@@ -11462,7 +11497,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_gacha"
+    "src/map/persistent_agent_service_gacha.cpp::process_gacha"
    ],
    "audience": "player",
    "actions": [
@@ -11474,7 +11509,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_gacha"
+    "src/map/persistent_agent_service_gacha.cpp::process_gacha"
    ],
    "audience": "player",
    "actions": [
@@ -11486,7 +11521,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_gacha"
+    "src/map/persistent_agent_service_gacha.cpp::process_gacha"
    ],
    "audience": "player",
    "actions": [
@@ -11498,7 +11533,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_gacha"
+    "src/map/persistent_agent_service_gacha.cpp::process_gacha"
    ],
    "audience": "player",
    "actions": [
@@ -11510,7 +11545,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_gacha"
+    "src/map/persistent_agent_service_gacha.cpp::process_gacha"
    ],
    "audience": "player",
    "actions": [
@@ -11522,7 +11557,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_gacha"
+    "src/map/persistent_agent_service_gacha.cpp::process_gacha"
    ],
    "audience": "player",
    "actions": [
@@ -11534,7 +11569,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_gacha"
+    "src/map/persistent_agent_service_gacha.cpp::process_gacha"
    ],
    "audience": "player",
    "actions": [
@@ -11547,7 +11582,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_gacha"
+    "src/map/persistent_agent_service_gacha.cpp::process_gacha"
    ],
    "audience": "player",
    "actions": [
@@ -11559,7 +11594,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_gacha"
+    "src/map/persistent_agent_service_gacha.cpp::process_gacha"
    ],
    "audience": "player",
    "actions": [
@@ -11573,8 +11608,8 @@
    "sources": [
     "src/map/persistent_agent.cpp::farm_go",
     "src/map/persistent_agent.cpp::process_prepare_farm_switch",
-    "src/map/persistent_agent.cpp::process_start_farm",
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_farm.cpp::process_start_farm",
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -11588,7 +11623,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -11606,8 +11641,8 @@
    "sources": [
     "src/map/persistent_agent.cpp::farm_go",
     "src/map/persistent_agent.cpp::process_prepare_farm_switch",
-    "src/map/persistent_agent.cpp::process_start_farm",
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_farm.cpp::process_start_farm",
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -11633,7 +11668,7 @@
    "effect": "R0",
    "sources": [
     "src/map/persistent_agent.cpp::farm_go",
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -11647,7 +11682,7 @@
    "sources": [
     "src/map/persistent_agent.cpp::farm_go",
     "src/map/persistent_agent.cpp::process_prepare_farm_switch",
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -11666,7 +11701,7 @@
    "sources": [
     "src/map/persistent_agent.cpp::farm_go",
     "src/map/persistent_agent.cpp::process_prepare_farm_switch",
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -11683,8 +11718,8 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service",
-    "src/map/persistent_agent.cpp::process_service"
+    "src/map/persistent_agent_service.cpp::process_service",
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -11707,8 +11742,8 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service",
-    "src/map/persistent_agent.cpp::process_service"
+    "src/map/persistent_agent_service.cpp::process_service",
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -11733,7 +11768,7 @@
    "sources": [
     "src/map/persistent_agent.cpp::farm_go",
     "src/map/persistent_agent.cpp::process_prepare_farm_switch",
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -11750,8 +11785,8 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service",
-    "src/map/persistent_agent.cpp::process_service"
+    "src/map/persistent_agent_service.cpp::process_service",
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -11774,7 +11809,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -11790,7 +11825,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent_job_change.inc::process_service_job_change"
+    "src/map/persistent_agent_service_job.cpp::process_service_job_change"
    ],
    "audience": "player",
    "actions": [
@@ -11801,7 +11836,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent_job_change.inc::process_service_job_change"
+    "src/map/persistent_agent_service_job.cpp::process_service_job_change"
    ],
    "audience": "player",
    "actions": [
@@ -11812,7 +11847,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent_job_change.inc::process_service_job_change"
+    "src/map/persistent_agent_service_job.cpp::process_service_job_change"
    ],
    "audience": "player",
    "actions": [
@@ -11823,7 +11858,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent_job_change.inc::process_service_job_change"
+    "src/map/persistent_agent_service_job.cpp::process_service_job_change"
    ],
    "audience": "player",
    "actions": [
@@ -11834,7 +11869,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent_job_change.inc::process_service_job_change"
+    "src/map/persistent_agent_service_job.cpp::process_service_job_change"
    ],
    "audience": "player",
    "actions": [
@@ -11845,7 +11880,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent_job_change.inc::process_service_job_change"
+    "src/map/persistent_agent_service_job.cpp::process_service_job_change"
    ],
    "audience": "player",
    "actions": [
@@ -11856,7 +11891,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent_job_change.inc::process_service_job_change"
+    "src/map/persistent_agent_service_job.cpp::process_service_job_change"
    ],
    "audience": "player",
    "actions": [
@@ -11867,7 +11902,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent_job_change.inc::process_service_job_change"
+    "src/map/persistent_agent_service_job.cpp::process_service_job_change"
    ],
    "audience": "player",
    "actions": [
@@ -11878,7 +11913,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service"
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -11893,7 +11928,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service"
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -11908,7 +11943,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service"
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -11923,7 +11958,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service"
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -11938,7 +11973,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service"
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -11953,7 +11988,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service"
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -11968,7 +12003,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service"
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -11983,7 +12018,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service"
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -11998,7 +12033,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service"
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -12013,7 +12048,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service"
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -12028,7 +12063,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_mail_prune"
+    "src/map/persistent_agent_service_auction.cpp::process_auction_mail_prune"
    ],
    "audience": "player",
    "actions": [
@@ -12049,7 +12084,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_service"
+    "src/map/persistent_agent_service.cpp::process_service"
    ],
    "audience": "player",
    "actions": [
@@ -12084,7 +12119,7 @@
     "src/map/persistent_agent.cpp::farm_go",
     "src/map/persistent_agent.cpp::m1_set_next_destination",
     "src/map/persistent_agent.cpp::process_hunt",
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -12112,8 +12147,8 @@
    "sources": [
     "src/map/persistent_agent.cpp::farm_go",
     "src/map/persistent_agent.cpp::process_prepare_farm_switch",
-    "src/map/persistent_agent.cpp::process_start_farm",
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_farm.cpp::process_start_farm",
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -12129,8 +12164,8 @@
    "sources": [
     "src/map/persistent_agent.cpp::farm_go",
     "src/map/persistent_agent.cpp::process_prepare_farm_switch",
-    "src/map/persistent_agent.cpp::process_start_farm",
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_farm.cpp::process_start_farm",
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -12146,8 +12181,8 @@
    "sources": [
     "src/map/persistent_agent.cpp::farm_go",
     "src/map/persistent_agent.cpp::process_prepare_farm_switch",
-    "src/map/persistent_agent.cpp::process_start_farm",
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_farm.cpp::process_start_farm",
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -12163,8 +12198,8 @@
    "sources": [
     "src/map/persistent_agent.cpp::farm_go",
     "src/map/persistent_agent.cpp::process_prepare_farm_switch",
-    "src/map/persistent_agent.cpp::process_start_farm",
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_farm.cpp::process_start_farm",
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -12180,8 +12215,8 @@
    "sources": [
     "src/map/persistent_agent.cpp::farm_go",
     "src/map/persistent_agent.cpp::process_prepare_farm_switch",
-    "src/map/persistent_agent.cpp::process_start_farm",
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_farm.cpp::process_start_farm",
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -12197,8 +12232,8 @@
    "sources": [
     "src/map/persistent_agent.cpp::farm_go",
     "src/map/persistent_agent.cpp::process_prepare_farm_switch",
-    "src/map/persistent_agent.cpp::process_start_farm",
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_farm.cpp::process_start_farm",
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -12214,8 +12249,8 @@
    "sources": [
     "src/map/persistent_agent.cpp::farm_go",
     "src/map/persistent_agent.cpp::process_prepare_farm_switch",
-    "src/map/persistent_agent.cpp::process_start_farm",
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_farm.cpp::process_start_farm",
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -12231,8 +12266,8 @@
    "sources": [
     "src/map/persistent_agent.cpp::farm_go",
     "src/map/persistent_agent.cpp::process_prepare_farm_switch",
-    "src/map/persistent_agent.cpp::process_start_farm",
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_farm.cpp::process_start_farm",
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -12364,7 +12399,7 @@
    "effect": "R0",
    "sources": [
     "src/map/persistent_agent.cpp::process_quarantine_hunt",
-    "src/map/persistent_agent.cpp::process_quarantine_idle_recovery"
+    "src/map/persistent_agent_lifecycle.cpp::process_quarantine_idle_recovery"
    ],
    "audience": "player",
    "actions": [
@@ -12517,7 +12552,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_service"
+    "src/map/persistent_agent_service.cpp::process_service"
    ],
    "audience": "player",
    "actions": [
@@ -12535,10 +12570,10 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_claim",
     "src/map/persistent_agent.cpp::process_quarantine_hunt",
-    "src/map/persistent_agent.cpp::process_quarantine_idle_recovery",
-    "src/map/persistent_agent.cpp::process_start_quest_sequence"
+    "src/map/persistent_agent.cpp::process_start_quest_sequence",
+    "src/map/persistent_agent_lifecycle.cpp::process_claim",
+    "src/map/persistent_agent_lifecycle.cpp::process_quarantine_idle_recovery"
    ],
    "audience": "player",
    "actions": [
@@ -12595,10 +12630,10 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_claim",
     "src/map/persistent_agent.cpp::process_quarantine_hunt",
-    "src/map/persistent_agent.cpp::process_quarantine_idle_recovery",
-    "src/map/persistent_agent.cpp::process_start_quest_sequence"
+    "src/map/persistent_agent.cpp::process_start_quest_sequence",
+    "src/map/persistent_agent_lifecycle.cpp::process_claim",
+    "src/map/persistent_agent_lifecycle.cpp::process_quarantine_idle_recovery"
    ],
    "audience": "player",
    "actions": [
@@ -12655,10 +12690,10 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_claim",
     "src/map/persistent_agent.cpp::process_quarantine_hunt",
-    "src/map/persistent_agent.cpp::process_quarantine_idle_recovery",
-    "src/map/persistent_agent.cpp::process_start_quest_sequence"
+    "src/map/persistent_agent.cpp::process_start_quest_sequence",
+    "src/map/persistent_agent_lifecycle.cpp::process_claim",
+    "src/map/persistent_agent_lifecycle.cpp::process_quarantine_idle_recovery"
    ],
    "audience": "player",
    "actions": [
@@ -12715,7 +12750,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -12766,8 +12801,8 @@
    "sources": [
     "src/map/persistent_agent.cpp::farm_go",
     "src/map/persistent_agent.cpp::process_prepare_farm_switch",
-    "src/map/persistent_agent.cpp::process_start_farm",
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_farm.cpp::process_start_farm",
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -12781,7 +12816,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service"
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -12796,9 +12831,9 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_service",
-    "src/map/persistent_agent.cpp::process_service_enter",
-    "src/map/persistent_agent_job_change.inc::process_service_job_change"
+    "src/map/persistent_agent_service.cpp::process_service",
+    "src/map/persistent_agent_service.cpp::process_service_enter",
+    "src/map/persistent_agent_service_job.cpp::process_service_job_change"
    ],
    "audience": "player",
    "actions": [
@@ -12818,8 +12853,8 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_service_enter",
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_service.cpp::process_service_enter",
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -12831,9 +12866,9 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_service",
-    "src/map/persistent_agent.cpp::process_service_enter",
-    "src/map/persistent_agent_job_change.inc::process_service_job_change"
+    "src/map/persistent_agent_service.cpp::process_service",
+    "src/map/persistent_agent_service.cpp::process_service_enter",
+    "src/map/persistent_agent_service_job.cpp::process_service_job_change"
    ],
    "audience": "player",
    "actions": [
@@ -12853,7 +12888,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -12864,7 +12899,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_service_enter"
+    "src/map/persistent_agent_service.cpp::process_service_enter"
    ],
    "audience": "player",
    "actions": [
@@ -12875,9 +12910,9 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_service",
-    "src/map/persistent_agent.cpp::process_service_enter",
-    "src/map/persistent_agent_job_change.inc::process_service_job_change"
+    "src/map/persistent_agent_service.cpp::process_service",
+    "src/map/persistent_agent_service.cpp::process_service_enter",
+    "src/map/persistent_agent_service_job.cpp::process_service_job_change"
    ],
    "audience": "player",
    "actions": [
@@ -12897,7 +12932,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_service_enter"
+    "src/map/persistent_agent_service.cpp::process_service_enter"
    ],
    "audience": "player",
    "actions": [
@@ -12908,7 +12943,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -12919,8 +12954,8 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service",
-    "src/map/persistent_agent.cpp::process_service"
+    "src/map/persistent_agent_service.cpp::process_service",
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -12943,8 +12978,8 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_auction_service",
-    "src/map/persistent_agent.cpp::process_service"
+    "src/map/persistent_agent_service.cpp::process_service",
+    "src/map/persistent_agent_service_auction.cpp::process_auction_service"
    ],
    "audience": "player",
    "actions": [
@@ -12967,7 +13002,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_service"
+    "src/map/persistent_agent_service.cpp::process_service"
    ],
    "audience": "player",
    "actions": [
@@ -12985,7 +13020,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_service"
+    "src/map/persistent_agent_service.cpp::process_service"
    ],
    "audience": "player",
    "actions": [
@@ -13003,7 +13038,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_service"
+    "src/map/persistent_agent_service.cpp::process_service"
    ],
    "audience": "player",
    "actions": [
@@ -13068,7 +13103,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -13084,7 +13119,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_service"
+    "src/map/persistent_agent_service.cpp::process_service"
    ],
    "audience": "player",
    "actions": [
@@ -13104,7 +13139,7 @@
    "sources": [
     "src/map/persistent_agent.cpp::farm_go",
     "src/map/persistent_agent.cpp::process_prepare_farm_switch",
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -13121,7 +13156,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_service"
+    "src/map/persistent_agent_service.cpp::process_service"
    ],
    "audience": "player",
    "actions": [
@@ -13139,7 +13174,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -13155,7 +13190,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -13171,7 +13206,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -13187,7 +13222,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_service"
+    "src/map/persistent_agent_service.cpp::process_service"
    ],
    "audience": "player",
    "actions": [
@@ -13205,7 +13240,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -13221,7 +13256,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -13237,7 +13272,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_service"
+    "src/map/persistent_agent_service.cpp::process_service"
    ],
    "audience": "player",
    "actions": [
@@ -13255,7 +13290,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_service"
+    "src/map/persistent_agent_service.cpp::process_service"
    ],
    "audience": "player",
    "actions": [
@@ -13273,7 +13308,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_service"
+    "src/map/persistent_agent_service.cpp::process_service"
    ],
    "audience": "player",
    "actions": [
@@ -13291,7 +13326,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -13307,7 +13342,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -13323,7 +13358,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -13339,7 +13374,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -13355,7 +13390,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -13371,7 +13406,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -13387,7 +13422,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -13403,7 +13438,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -13421,10 +13456,10 @@
    "sources": [
     "src/map/persistent_agent.cpp::process_hunt",
     "src/map/persistent_agent.cpp::process_prepare_farm_switch",
-    "src/map/persistent_agent.cpp::process_start_farm",
-    "src/map/persistent_agent.cpp::process_stop_farm",
-    "src/map/persistent_agent.cpp::process_world_map_teleport",
-    "src/map/persistent_agent_player.cpp::process_use_item"
+    "src/map/persistent_agent_farm.cpp::process_start_farm",
+    "src/map/persistent_agent_farm.cpp::process_stop_farm",
+    "src/map/persistent_agent_player.cpp::process_use_item",
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -13475,7 +13510,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -13503,8 +13538,8 @@
    "effect": "R0",
    "sources": [
     "src/map/persistent_agent.cpp::m1_set_next_destination",
-    "src/map/persistent_agent.cpp::process_stop_farm",
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_farm.cpp::process_stop_farm",
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -13534,8 +13569,8 @@
     "src/map/persistent_agent.cpp::farm_go",
     "src/map/persistent_agent.cpp::process_configure_supply_policy",
     "src/map/persistent_agent.cpp::process_prepare_farm_switch",
-    "src/map/persistent_agent.cpp::process_start_farm",
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_farm.cpp::process_start_farm",
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -13555,7 +13590,7 @@
    "effect": "R0",
    "sources": [
     "src/map/persistent_agent.cpp::process_prepare_farm_switch",
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -13570,7 +13605,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -13586,7 +13621,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -13602,7 +13637,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -13629,7 +13664,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -13645,7 +13680,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -13661,7 +13696,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -13677,7 +13712,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -13693,7 +13728,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -13709,7 +13744,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -13725,7 +13760,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -13741,7 +13776,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -13757,7 +13792,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -13773,7 +13808,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -13789,7 +13824,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -13805,7 +13840,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -13821,7 +13856,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -13837,7 +13872,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -13853,7 +13888,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -13880,7 +13915,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -13896,7 +13931,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -13912,7 +13947,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -13928,7 +13963,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -13944,7 +13979,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -13960,7 +13995,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -13976,7 +14011,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -14003,7 +14038,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -14030,7 +14065,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -14057,7 +14092,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -14073,7 +14108,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -14089,7 +14124,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -14102,8 +14137,8 @@
    "sources": [
     "src/map/persistent_agent.cpp::farm_go",
     "src/map/persistent_agent.cpp::process_prepare_farm_switch",
-    "src/map/persistent_agent.cpp::process_start_farm",
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_farm.cpp::process_start_farm",
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -14117,7 +14152,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -14132,7 +14167,7 @@
     "src/map/persistent_agent.cpp::m1_set_next_destination",
     "src/map/persistent_agent.cpp::process_hunt",
     "src/map/persistent_agent.cpp::process_prepare_farm_switch",
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -14150,7 +14185,7 @@
    "sources": [
     "src/map/persistent_agent.cpp::m1_set_next_destination",
     "src/map/persistent_agent.cpp::process_prepare_farm_switch",
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -14165,7 +14200,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -14176,7 +14211,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -14187,7 +14222,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_claim"
+    "src/map/persistent_agent_lifecycle.cpp::process_claim"
    ],
    "audience": "player",
    "actions": [
@@ -14198,7 +14233,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_claim"
+    "src/map/persistent_agent_lifecycle.cpp::process_claim"
    ],
    "audience": "player",
    "actions": [
@@ -14209,8 +14244,8 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_quarantine_idle_recovery",
-    "src/map/persistent_agent.cpp::process_test_fixture_atcommand"
+    "src/map/persistent_agent.cpp::process_test_fixture_atcommand",
+    "src/map/persistent_agent_lifecycle.cpp::process_quarantine_idle_recovery"
    ],
    "audience": "player",
    "actions": [
@@ -14223,8 +14258,8 @@
    "effect": "R0",
    "sources": [
     "src/map/persistent_agent.cpp::process_quarantine_hunt",
-    "src/map/persistent_agent.cpp::process_quarantine_idle_recovery",
-    "src/map/persistent_agent.cpp::process_release"
+    "src/map/persistent_agent_lifecycle.cpp::process_quarantine_idle_recovery",
+    "src/map/persistent_agent_lifecycle.cpp::process_release"
    ],
    "audience": "player",
    "actions": [
@@ -14245,7 +14280,7 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_claim"
+    "src/map/persistent_agent_lifecycle.cpp::process_claim"
    ],
    "audience": "player",
    "actions": [
@@ -14408,8 +14443,8 @@
    "kind": "REJECT",
    "effect": "R0",
    "sources": [
-    "src/map/persistent_agent.cpp::process_quarantine_idle_recovery",
-    "src/map/persistent_agent.cpp::process_test_fixture_atcommand"
+    "src/map/persistent_agent.cpp::process_test_fixture_atcommand",
+    "src/map/persistent_agent_lifecycle.cpp::process_quarantine_idle_recovery"
    ],
    "audience": "player",
    "actions": [
@@ -14495,31 +14530,25 @@
     "src/map/persistent_agent.cpp::dispatch_commands",
     "src/map/persistent_agent.cpp::farm_go",
     "src/map/persistent_agent.cpp::m1_set_next_destination",
-    "src/map/persistent_agent.cpp::process_auction_cancel",
-    "src/map/persistent_agent.cpp::process_claim",
     "src/map/persistent_agent.cpp::process_configure_supply_policy",
     "src/map/persistent_agent.cpp::process_economy_test_fixture",
     "src/map/persistent_agent.cpp::process_item501_test_fixture",
     "src/map/persistent_agent.cpp::process_prepare_farm_switch",
     "src/map/persistent_agent.cpp::process_prepare_m1_acceptance_fixture",
     "src/map/persistent_agent.cpp::process_quarantine_hunt",
-    "src/map/persistent_agent.cpp::process_quarantine_idle_recovery",
     "src/map/persistent_agent.cpp::process_refine_full_fixture",
     "src/map/persistent_agent.cpp::process_refine_test_fixture",
-    "src/map/persistent_agent.cpp::process_release",
     "src/map/persistent_agent.cpp::process_resume_paid_farm_switch",
     "src/map/persistent_agent.cpp::process_run_server_command",
-    "src/map/persistent_agent.cpp::process_service",
-    "src/map/persistent_agent.cpp::process_service_enter",
     "src/map/persistent_agent.cpp::process_set_saved_town",
-    "src/map/persistent_agent.cpp::process_start_farm",
-    "src/map/persistent_agent.cpp::process_start_navigation",
     "src/map/persistent_agent.cpp::process_start_quest",
     "src/map/persistent_agent.cpp::process_start_quest_sequence",
-    "src/map/persistent_agent.cpp::process_stop_farm",
     "src/map/persistent_agent.cpp::process_test_fixture_atcommand",
-    "src/map/persistent_agent.cpp::process_world_map_teleport",
-    "src/map/persistent_agent_job_change.inc::process_service_job_change",
+    "src/map/persistent_agent_farm.cpp::process_start_farm",
+    "src/map/persistent_agent_farm.cpp::process_stop_farm",
+    "src/map/persistent_agent_lifecycle.cpp::process_claim",
+    "src/map/persistent_agent_lifecycle.cpp::process_quarantine_idle_recovery",
+    "src/map/persistent_agent_lifecycle.cpp::process_release",
     "src/map/persistent_agent_npc.cpp::begin_npc_action",
     "src/map/persistent_agent_npc.cpp::process_dialog_close",
     "src/map/persistent_agent_npc.cpp::process_dialog_input",
@@ -14533,7 +14562,13 @@
     "src/map/persistent_agent_player.cpp::process_equipment_command",
     "src/map/persistent_agent_player.cpp::process_use_item",
     "src/map/persistent_agent_player.cpp::resident_player_mutation_runtime",
-    "src/map/persistent_agent_social.cpp::process_social_command"
+    "src/map/persistent_agent_service.cpp::process_service",
+    "src/map/persistent_agent_service.cpp::process_service_enter",
+    "src/map/persistent_agent_service_auction.cpp::process_auction_cancel",
+    "src/map/persistent_agent_service_job.cpp::process_service_job_change",
+    "src/map/persistent_agent_social.cpp::process_social_command",
+    "src/map/persistent_agent_travel.cpp::process_start_navigation",
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -14631,7 +14666,7 @@
    "effect": "R0",
    "sources": [
     "src/map/persistent_agent.cpp::process_quarantine_hunt",
-    "src/map/persistent_agent.cpp::process_quarantine_idle_recovery"
+    "src/map/persistent_agent_lifecycle.cpp::process_quarantine_idle_recovery"
    ],
    "audience": "player",
    "actions": [
@@ -14766,30 +14801,25 @@
    "sources": [
     "src/map/persistent_agent.cpp::farm_go",
     "src/map/persistent_agent.cpp::m1_set_next_destination",
-    "src/map/persistent_agent.cpp::process_auction_cancel",
-    "src/map/persistent_agent.cpp::process_claim",
     "src/map/persistent_agent.cpp::process_configure_supply_policy",
     "src/map/persistent_agent.cpp::process_economy_test_fixture",
     "src/map/persistent_agent.cpp::process_item501_test_fixture",
     "src/map/persistent_agent.cpp::process_prepare_farm_switch",
     "src/map/persistent_agent.cpp::process_prepare_m1_acceptance_fixture",
     "src/map/persistent_agent.cpp::process_quarantine_hunt",
-    "src/map/persistent_agent.cpp::process_quarantine_idle_recovery",
     "src/map/persistent_agent.cpp::process_refine_full_fixture",
     "src/map/persistent_agent.cpp::process_refine_test_fixture",
-    "src/map/persistent_agent.cpp::process_release",
     "src/map/persistent_agent.cpp::process_resume_paid_farm_switch",
     "src/map/persistent_agent.cpp::process_run_server_command",
-    "src/map/persistent_agent.cpp::process_service",
-    "src/map/persistent_agent.cpp::process_service_enter",
     "src/map/persistent_agent.cpp::process_set_saved_town",
-    "src/map/persistent_agent.cpp::process_start_farm",
-    "src/map/persistent_agent.cpp::process_start_navigation",
     "src/map/persistent_agent.cpp::process_start_quest",
     "src/map/persistent_agent.cpp::process_start_quest_sequence",
-    "src/map/persistent_agent.cpp::process_stop_farm",
     "src/map/persistent_agent.cpp::process_test_fixture_atcommand",
-    "src/map/persistent_agent_job_change.inc::process_service_job_change",
+    "src/map/persistent_agent_farm.cpp::process_start_farm",
+    "src/map/persistent_agent_farm.cpp::process_stop_farm",
+    "src/map/persistent_agent_lifecycle.cpp::process_claim",
+    "src/map/persistent_agent_lifecycle.cpp::process_quarantine_idle_recovery",
+    "src/map/persistent_agent_lifecycle.cpp::process_release",
     "src/map/persistent_agent_npc.cpp::begin_npc_action",
     "src/map/persistent_agent_npc.cpp::process_talk_to_npc",
     "src/map/persistent_agent_player.cpp::process_allocate_skill_point",
@@ -14798,7 +14828,12 @@
     "src/map/persistent_agent_player.cpp::process_character_reset",
     "src/map/persistent_agent_player.cpp::process_equipment_command",
     "src/map/persistent_agent_player.cpp::process_use_item",
-    "src/map/persistent_agent_social.cpp::process_social_command"
+    "src/map/persistent_agent_service.cpp::process_service",
+    "src/map/persistent_agent_service.cpp::process_service_enter",
+    "src/map/persistent_agent_service_auction.cpp::process_auction_cancel",
+    "src/map/persistent_agent_service_job.cpp::process_service_job_change",
+    "src/map/persistent_agent_social.cpp::process_social_command",
+    "src/map/persistent_agent_travel.cpp::process_start_navigation"
    ],
    "audience": "player",
    "actions": [
@@ -14866,30 +14901,25 @@
    "sources": [
     "src/map/persistent_agent.cpp::farm_go",
     "src/map/persistent_agent.cpp::m1_set_next_destination",
-    "src/map/persistent_agent.cpp::process_auction_cancel",
-    "src/map/persistent_agent.cpp::process_claim",
     "src/map/persistent_agent.cpp::process_configure_supply_policy",
     "src/map/persistent_agent.cpp::process_economy_test_fixture",
     "src/map/persistent_agent.cpp::process_item501_test_fixture",
     "src/map/persistent_agent.cpp::process_prepare_farm_switch",
     "src/map/persistent_agent.cpp::process_prepare_m1_acceptance_fixture",
     "src/map/persistent_agent.cpp::process_quarantine_hunt",
-    "src/map/persistent_agent.cpp::process_quarantine_idle_recovery",
     "src/map/persistent_agent.cpp::process_refine_full_fixture",
     "src/map/persistent_agent.cpp::process_refine_test_fixture",
-    "src/map/persistent_agent.cpp::process_release",
     "src/map/persistent_agent.cpp::process_resume_paid_farm_switch",
     "src/map/persistent_agent.cpp::process_run_server_command",
-    "src/map/persistent_agent.cpp::process_service",
-    "src/map/persistent_agent.cpp::process_service_enter",
     "src/map/persistent_agent.cpp::process_set_saved_town",
-    "src/map/persistent_agent.cpp::process_start_farm",
-    "src/map/persistent_agent.cpp::process_start_navigation",
     "src/map/persistent_agent.cpp::process_start_quest",
     "src/map/persistent_agent.cpp::process_start_quest_sequence",
-    "src/map/persistent_agent.cpp::process_stop_farm",
     "src/map/persistent_agent.cpp::process_test_fixture_atcommand",
-    "src/map/persistent_agent_job_change.inc::process_service_job_change",
+    "src/map/persistent_agent_farm.cpp::process_start_farm",
+    "src/map/persistent_agent_farm.cpp::process_stop_farm",
+    "src/map/persistent_agent_lifecycle.cpp::process_claim",
+    "src/map/persistent_agent_lifecycle.cpp::process_quarantine_idle_recovery",
+    "src/map/persistent_agent_lifecycle.cpp::process_release",
     "src/map/persistent_agent_npc.cpp::begin_npc_action",
     "src/map/persistent_agent_npc.cpp::process_talk_to_npc",
     "src/map/persistent_agent_player.cpp::process_allocate_skill_point",
@@ -14898,7 +14928,12 @@
     "src/map/persistent_agent_player.cpp::process_character_reset",
     "src/map/persistent_agent_player.cpp::process_equipment_command",
     "src/map/persistent_agent_player.cpp::process_use_item",
-    "src/map/persistent_agent_social.cpp::process_social_command"
+    "src/map/persistent_agent_service.cpp::process_service",
+    "src/map/persistent_agent_service.cpp::process_service_enter",
+    "src/map/persistent_agent_service_auction.cpp::process_auction_cancel",
+    "src/map/persistent_agent_service_job.cpp::process_service_job_change",
+    "src/map/persistent_agent_social.cpp::process_social_command",
+    "src/map/persistent_agent_travel.cpp::process_start_navigation"
    ],
    "audience": "player",
    "actions": [
@@ -15054,38 +15089,38 @@
    "sources": [
     "src/map/persistent_agent.cpp::farm_go",
     "src/map/persistent_agent.cpp::m1_set_next_destination",
-    "src/map/persistent_agent.cpp::process_auction_cancel",
-    "src/map/persistent_agent.cpp::process_claim",
     "src/map/persistent_agent.cpp::process_configure_supply_policy",
     "src/map/persistent_agent.cpp::process_economy_test_fixture",
-    "src/map/persistent_agent.cpp::process_gacha",
     "src/map/persistent_agent.cpp::process_item501_test_fixture",
     "src/map/persistent_agent.cpp::process_prepare_farm_switch",
     "src/map/persistent_agent.cpp::process_prepare_m1_acceptance_fixture",
     "src/map/persistent_agent.cpp::process_quarantine_hunt",
-    "src/map/persistent_agent.cpp::process_quarantine_idle_recovery",
     "src/map/persistent_agent.cpp::process_refine_full_fixture",
     "src/map/persistent_agent.cpp::process_refine_test_fixture",
-    "src/map/persistent_agent.cpp::process_release",
     "src/map/persistent_agent.cpp::process_resume_paid_farm_switch",
     "src/map/persistent_agent.cpp::process_run_server_command",
-    "src/map/persistent_agent.cpp::process_service",
-    "src/map/persistent_agent.cpp::process_service_enter",
     "src/map/persistent_agent.cpp::process_set_saved_town",
-    "src/map/persistent_agent.cpp::process_start_farm",
-    "src/map/persistent_agent.cpp::process_start_navigation",
     "src/map/persistent_agent.cpp::process_start_quest",
     "src/map/persistent_agent.cpp::process_start_quest_sequence",
-    "src/map/persistent_agent.cpp::process_stop_farm",
     "src/map/persistent_agent.cpp::process_test_fixture_atcommand",
-    "src/map/persistent_agent.cpp::process_world_map_teleport",
-    "src/map/persistent_agent_job_change.inc::process_service_job_change",
+    "src/map/persistent_agent_farm.cpp::process_start_farm",
+    "src/map/persistent_agent_farm.cpp::process_stop_farm",
+    "src/map/persistent_agent_lifecycle.cpp::process_claim",
+    "src/map/persistent_agent_lifecycle.cpp::process_quarantine_idle_recovery",
+    "src/map/persistent_agent_lifecycle.cpp::process_release",
     "src/map/persistent_agent_npc.cpp::begin_npc_action",
     "src/map/persistent_agent_npc.cpp::process_talk_to_npc",
     "src/map/persistent_agent_player.cpp::process_card_insert",
     "src/map/persistent_agent_player.cpp::process_equipment_command",
     "src/map/persistent_agent_player.cpp::process_use_item",
-    "src/map/persistent_agent_social.cpp::process_social_command"
+    "src/map/persistent_agent_service.cpp::process_service",
+    "src/map/persistent_agent_service.cpp::process_service_enter",
+    "src/map/persistent_agent_service_auction.cpp::process_auction_cancel",
+    "src/map/persistent_agent_service_gacha.cpp::process_gacha",
+    "src/map/persistent_agent_service_job.cpp::process_service_job_change",
+    "src/map/persistent_agent_social.cpp::process_social_command",
+    "src/map/persistent_agent_travel.cpp::process_start_navigation",
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "audience": "player",
    "actions": [
@@ -15166,31 +15201,26 @@
    "sources": [
     "src/map/persistent_agent.cpp::farm_go",
     "src/map/persistent_agent.cpp::m1_set_next_destination",
-    "src/map/persistent_agent.cpp::process_auction_cancel",
-    "src/map/persistent_agent.cpp::process_claim",
     "src/map/persistent_agent.cpp::process_configure_supply_policy",
     "src/map/persistent_agent.cpp::process_economy_test_fixture",
     "src/map/persistent_agent.cpp::process_item501_test_fixture",
     "src/map/persistent_agent.cpp::process_prepare_farm_switch",
     "src/map/persistent_agent.cpp::process_prepare_m1_acceptance_fixture",
     "src/map/persistent_agent.cpp::process_quarantine_hunt",
-    "src/map/persistent_agent.cpp::process_quarantine_idle_recovery",
     "src/map/persistent_agent.cpp::process_refine_full_fixture",
     "src/map/persistent_agent.cpp::process_refine_test_fixture",
-    "src/map/persistent_agent.cpp::process_release",
     "src/map/persistent_agent.cpp::process_resume_paid_farm_switch",
     "src/map/persistent_agent.cpp::process_run_server_command",
-    "src/map/persistent_agent.cpp::process_service",
-    "src/map/persistent_agent.cpp::process_service_enter",
     "src/map/persistent_agent.cpp::process_set_saved_town",
-    "src/map/persistent_agent.cpp::process_start_farm",
-    "src/map/persistent_agent.cpp::process_start_navigation",
     "src/map/persistent_agent.cpp::process_start_quest",
     "src/map/persistent_agent.cpp::process_start_quest_sequence",
-    "src/map/persistent_agent.cpp::process_stop_farm",
     "src/map/persistent_agent.cpp::process_test_fixture_atcommand",
-    "src/map/persistent_agent.cpp::stop_farm_ends_map_exit_return",
-    "src/map/persistent_agent_job_change.inc::process_service_job_change",
+    "src/map/persistent_agent_farm.cpp::process_start_farm",
+    "src/map/persistent_agent_farm.cpp::process_stop_farm",
+    "src/map/persistent_agent_farm.cpp::stop_farm_ends_map_exit_return",
+    "src/map/persistent_agent_lifecycle.cpp::process_claim",
+    "src/map/persistent_agent_lifecycle.cpp::process_quarantine_idle_recovery",
+    "src/map/persistent_agent_lifecycle.cpp::process_release",
     "src/map/persistent_agent_npc.cpp::begin_npc_action",
     "src/map/persistent_agent_npc.cpp::process_talk_to_npc",
     "src/map/persistent_agent_player.cpp::process_allocate_skill_point",
@@ -15199,7 +15229,12 @@
     "src/map/persistent_agent_player.cpp::process_character_reset",
     "src/map/persistent_agent_player.cpp::process_equipment_command",
     "src/map/persistent_agent_player.cpp::process_use_item",
-    "src/map/persistent_agent_social.cpp::process_social_command"
+    "src/map/persistent_agent_service.cpp::process_service",
+    "src/map/persistent_agent_service.cpp::process_service_enter",
+    "src/map/persistent_agent_service_auction.cpp::process_auction_cancel",
+    "src/map/persistent_agent_service_job.cpp::process_service_job_change",
+    "src/map/persistent_agent_social.cpp::process_social_command",
+    "src/map/persistent_agent_travel.cpp::process_start_navigation"
    ],
    "audience": "player",
    "actions": [
@@ -15379,8 +15414,8 @@
    "effect": "R0|R1:MOVE",
    "channel": "PHASE.arv",
    "sources": [
-    "src/map/persistent_agent.cpp::farm_arrival_start",
-    "src/map/persistent_agent.cpp::farm_return_teleport"
+    "src/map/persistent_agent_farm.cpp::farm_arrival_start",
+    "src/map/persistent_agent_travel.cpp::farm_return_teleport"
    ],
    "audience": "player",
    "actions": []
@@ -15390,7 +15425,7 @@
    "effect": "R1:MOVE",
    "channel": "PHASE.arv",
    "sources": [
-    "src/map/persistent_agent.cpp::farm_arrival_start"
+    "src/map/persistent_agent_farm.cpp::farm_arrival_start"
    ],
    "audience": "player",
    "actions": []
@@ -15400,8 +15435,8 @@
    "effect": "R0|R1:MOVE",
    "channel": "PHASE.arv",
    "sources": [
-    "src/map/persistent_agent.cpp::farm_arrival_expiry_timer",
-    "src/map/persistent_agent.cpp::farm_arrival_start"
+    "src/map/persistent_agent_farm.cpp::farm_arrival_expiry_timer",
+    "src/map/persistent_agent_farm.cpp::farm_arrival_start"
    ],
    "audience": "player",
    "actions": []
@@ -15411,10 +15446,10 @@
    "effect": "R0|R1:MOVE",
    "channel": "PHASE.arv",
    "sources": [
-    "src/map/persistent_agent.cpp::farm_arrival_start",
-    "src/map/persistent_agent.cpp::farm_return_teleport",
-    "src/map/persistent_agent.cpp::quarantine",
-    "src/map/persistent_agent.cpp::release"
+    "src/map/persistent_agent_farm.cpp::farm_arrival_start",
+    "src/map/persistent_agent_lifecycle.cpp::quarantine",
+    "src/map/persistent_agent_lifecycle.cpp::release",
+    "src/map/persistent_agent_travel.cpp::farm_return_teleport"
    ],
    "audience": "player",
    "actions": []
@@ -15424,7 +15459,7 @@
    "effect": "R1:MOVE",
    "channel": "PHASE.arv",
    "sources": [
-    "src/map/persistent_agent.cpp::farm_arrival_start"
+    "src/map/persistent_agent_farm.cpp::farm_arrival_start"
    ],
    "audience": "player",
    "actions": []
@@ -15434,8 +15469,8 @@
    "effect": "R0|R1:MOVE",
    "channel": "PHASE.arv",
    "sources": [
-    "src/map/persistent_agent.cpp::farm_arrival_start",
-    "src/map/persistent_agent.cpp::farm_return_teleport"
+    "src/map/persistent_agent_farm.cpp::farm_arrival_start",
+    "src/map/persistent_agent_travel.cpp::farm_return_teleport"
    ],
    "audience": "player",
    "actions": []
@@ -15445,7 +15480,7 @@
    "effect": "R0",
    "channel": "PHASE.arv",
    "sources": [
-    "src/map/persistent_agent.cpp::farm_return_teleport"
+    "src/map/persistent_agent_travel.cpp::farm_return_teleport"
    ],
    "audience": "player",
    "actions": []
@@ -15455,7 +15490,7 @@
    "effect": "R0",
    "channel": "PHASE.arv",
    "sources": [
-    "src/map/persistent_agent.cpp::farm_return_teleport"
+    "src/map/persistent_agent_travel.cpp::farm_return_teleport"
    ],
    "audience": "player",
    "actions": []
@@ -15465,7 +15500,7 @@
    "effect": "R0",
    "channel": "PHASE.arv",
    "sources": [
-    "src/map/persistent_agent.cpp::farm_return_teleport"
+    "src/map/persistent_agent_travel.cpp::farm_return_teleport"
    ],
    "audience": "player",
    "actions": []
@@ -15475,7 +15510,7 @@
    "effect": "R0",
    "channel": "PHASE.arv",
    "sources": [
-    "src/map/persistent_agent.cpp::farm_return_teleport"
+    "src/map/persistent_agent_travel.cpp::farm_return_teleport"
    ],
    "audience": "player",
    "actions": []
@@ -15485,7 +15520,7 @@
    "effect": "R0",
    "channel": "PHASE.arv",
    "sources": [
-    "src/map/persistent_agent.cpp::farm_map_exit"
+    "src/map/persistent_agent_farm.cpp::farm_map_exit"
    ],
    "audience": "player",
    "actions": []
@@ -15495,7 +15530,7 @@
    "effect": "R0",
    "channel": "PHASE.arv",
    "sources": [
-    "src/map/persistent_agent.cpp::farm_return_teleport"
+    "src/map/persistent_agent_travel.cpp::farm_return_teleport"
    ],
    "audience": "player",
    "actions": []
@@ -15505,7 +15540,7 @@
    "effect": "R0",
    "channel": "PHASE.arv",
    "sources": [
-    "src/map/persistent_agent.cpp::farm_restart_resume"
+    "src/map/persistent_agent_farm.cpp::farm_restart_resume"
    ],
    "audience": "player",
    "actions": []
@@ -15515,7 +15550,7 @@
    "effect": "R0",
    "channel": "PHASE.arv",
    "sources": [
-    "src/map/persistent_agent.cpp::farm_return_teleport"
+    "src/map/persistent_agent_travel.cpp::farm_return_teleport"
    ],
    "audience": "player",
    "actions": []
@@ -15525,7 +15560,7 @@
    "effect": "R0",
    "channel": "PHASE.arv",
    "sources": [
-    "src/map/persistent_agent.cpp::farm_return_teleport"
+    "src/map/persistent_agent_travel.cpp::farm_return_teleport"
    ],
    "audience": "player",
    "actions": []

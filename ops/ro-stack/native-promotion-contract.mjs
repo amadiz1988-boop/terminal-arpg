@@ -181,8 +181,8 @@ export function sourceBody(text, signature) {
 // handler) no longer satisfies this contract.
 export function shutdownContract(root) {
   const map = fs.readFileSync(boundedPath(root, 'src/map/map.cpp'), 'utf8');
-  const pa = expandNativeSource(fs.readFileSync(boundedPath(root, 'src/map/persistent_agent.cpp'), 'utf8'), root);
-  const state = fs.readFileSync(boundedPath(root, 'src/map/persistent_agent_state.cpp'), 'utf8');
+  const pa = expandNativeSource(fs.readFileSync(boundedPath(root, 'src/map/persistent_agent.cpp'), 'utf8'), root, 'src/map/persistent_agent.cpp', null, true);
+  const state = pa;
   const handler = sourceBody(map, 'void MapServer::handle_shutdown()');
   const finalize = sourceBody(map, 'void MapServer::finalize()');
   const begin = finalize.indexOf('map_shutdown_handoff().begin()');
