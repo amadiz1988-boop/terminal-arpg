@@ -34,6 +34,8 @@ export const isJourneyReceiptRow = (row) => row?.action === 'hunt' || row?.actio
   row.payload?.intentVersion === 2 && row.payload?.kind === 'farm';
 const COMMAND_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const ACTION_NAME = /^[a-z][a-z0-9_]{0,47}$/;
+// Web's own terminal for an abandon that Native never received: Native cannot push it, so it is not a compared result.
+const isAbandonTombstone = (row) => row.action === 'abandon' && row.status === 'ABANDONED' && row.reasonCode === 'COMMAND_NOT_DELIVERED';
 const bytes = (value) => Buffer.byteLength(JSON.stringify(value));
 const quoted = (values) => values.map((value) => `'${value}'`).join(',');
 
@@ -123,9 +125,15 @@ export function createCommandResultPush({ sql, broker, resultWake = null,
   const reported = new Set();
   let count = 0;
   const metrics = { registered: 0, registerRejected: 0, expired: 0, wakes: 0, queries: 0, rows: 0, frames: 0,
-    receiptTruncated: 0, unregisteredReasons: 0, errors: 0 };
+    receiptTruncated: 0, unregisteredReasons: 0, errors: 0,
+    sourceMatched: 0, sourceMismatch: 0, webOnly: 0, nativeOnly: 0, sourceRejected: 0, nativeToWebMs: null };
   let rejectLogged = 0, rejectWindowAt = 0;
+  // G8L-211 W-RESULT-b1 (m1-plan §3.3): both-period evidence. commandId -> { action, since, web, native, settled }: each side's
+  // first terminal (status, reasonCode), memory only, capped at globalLimit; no read, no wait, no resend. Deleted with J4.
+  const sources = new Map();
+  let sourceLogged = 0, sourceWindowAt = 0;
   const active = () => (broker.settings?.commandSource ?? 'web') !== 'native';
+  const comparing = () => (broker.settings?.commandSource ?? 'web') !== 'web';
   const viewers = (cid) => [...(broker.byCharacter?.get(cid) ?? [])].filter((viewer) => viewer.delta && !viewer.closed);
   const classify = (row) => commandOutcome(row, { onUnregistered: (reason) => {
     if (reported.has(reason) || reported.size >= 256) return;
@@ -143,8 +151,65 @@ export function createCommandResultPush({ sql, broker, resultWake = null,
   // TTL expiry is silent and read-free; it runs only when a character's list is touched (no timer).
   function prune(cid, now = clock()) {
     for (const [id, entry] of inflight.get(cid) ?? []) if (now - entry.since >= ttlMs) { remove(cid, id); metrics.expired += 1; }
+    sweep(now);
     return inflight.get(cid) ?? null;
   }
+  function sourceLog(line, now) {
+    if (now - sourceWindowAt >= ttlMs) { sourceWindowAt = now; sourceLogged = 0; } // same cap as COMMAND_PUSH_REGISTER_REJECTED
+    if (sourceLogged < REGISTER_REJECT_LOG_MAX) { sourceLogged += 1; log(line); }
+  }
+  // Insertion order is age order (since is never renewed), so expiry stops at the first live entry.
+  function sweep(now) {
+    for (const [id, entry] of sources) {
+      if (now - entry.since < ttlMs) break;
+      sources.delete(id);
+      if (entry.web && !entry.native) {
+        metrics.webOnly += 1;
+        sourceLog(`COMMAND_SOURCE_WEB_ONLY ${JSON.stringify({ commandId: id, action: entry.action })}`, now);
+      } else if (entry.native && !entry.web) metrics.nativeOnly += 1;
+    }
+  }
+  // One terminal per side per commandId; the second side compares. Returns the entry, or null when not comparing or full.
+  function observe(side, command) {
+    if (!comparing() || isAbandonTombstone(command)) return null; // tombstone: onSettled still runs, nothing is compared or counted
+    const id = String(command.commandId).toLowerCase(), now = clock();
+    sweep(now);
+    // A re-read of a result older than the TTL is history, not a live result of either side (it would count as WEB_ONLY).
+    if (Number.isFinite(command.confirmedAt) && now - command.confirmedAt >= ttlMs) return null;
+    let entry = sources.get(id);
+    if (!entry) {
+      if (sources.size >= globalLimit) { metrics.sourceRejected += 1; return null; }
+      entry = { action: command.action, since: now, web: null, native: null, settled: false };
+      sources.set(id, entry);
+    }
+    if (entry[side]) return entry;
+    entry[side] = { status: command.status, reasonCode: command.reasonCode ?? null, at: now };
+    const { web, native } = entry;
+    if (!web || !native) return entry;
+    metrics.nativeToWebMs = web.at - native.at;
+    if (web.status === native.status && web.reasonCode === native.reasonCode) metrics.sourceMatched += 1;
+    else {
+      metrics.sourceMismatch += 1;
+      sourceLog(`COMMAND_SOURCE_MISMATCH ${JSON.stringify({ commandId: id, action: entry.action,
+        web: { status: web.status, reasonCode: web.reasonCode }, native: { status: native.status, reasonCode: native.reasonCode } })}`, now);
+    }
+    return entry;
+  }
+  // onSettled once per commandId while comparing (Native frame or Web terminal, whichever first); web mode is unchanged.
+  // onSettled MUST be idempotent per commandId: with no entry (table full, history, tombstone) each side calls it, so one id can fire twice.
+  function settledOnce(row, side) {
+    const entry = observe(side, row);
+    if (entry?.settled) return;
+    if (entry) entry.settled = true;
+    try { onSettled?.(row); } catch {}
+  }
+  // A Native command frame (relay, both/native only): classify, compare and settle the caller's bookkeeping. The in-flight
+  // entry stays, so the Web side still reaches its own terminal for the comparison.
+  function observeNative(command) {
+    if (!comparing() || !command || !COMMAND_ID.test(String(command.commandId ?? '').toLowerCase())) return;
+    if (isTerminalOutcome(commandOutcome(command))) settledOnce(command, 'native');
+  }
+  broker.relay?.onEvent?.((event) => { if (event?.type === 'command') observeNative(event.command); });
   function register(charId, commandId, action = null) {
     const cid = Number(charId), id = String(commandId ?? '').toLowerCase();
     if (!active() || !Number.isSafeInteger(cid) || cid <= 0 || !COMMAND_ID.test(id)) return false;
@@ -179,7 +244,7 @@ export function createCommandResultPush({ sql, broker, resultWake = null,
     remove(row.charId, row.commandId);
     broker.clearWake?.(row.charId, row.commandId);
     // W2 fix16: lets the caller end memory-only bookkeeping for a command that reached a terminal state (never throws into the push).
-    try { onSettled?.(row); } catch {}
+    settledOnce(row, 'web');
   }
   function handleRows(text) {
     for (const { row, raw } of parseCommandViewRows(text)) {
@@ -264,6 +329,7 @@ export function createCommandResultPush({ sql, broker, resultWake = null,
     readAbandon(account, charId, commandId) { return this.readAdmission(account, charId, commandId, null, {abandon: true}); },
     limits: { ttlMs, perCharacterLimit, globalLimit, v1WindowMs, v1RowLimit },
     register,
+    observeNative,
     unregister: (charId, commandId) => remove(Number(charId), String(commandId).toLowerCase()),
     has: (charId, commandId) => Boolean(prune(Number(charId))?.has(String(commandId).toLowerCase())),
     size: () => count,
@@ -290,7 +356,7 @@ export function createCommandResultPush({ sql, broker, resultWake = null,
         if (!String(text ?? '').trim()) return null;
         const columns = String(text).split('\t');
         const [hit] = parseCommandViewRows(text);
-        const tombstone = hit.row.action === 'abandon' && hit.row.status === 'ABANDONED' && hit.row.reasonCode === 'COMMAND_NOT_DELIVERED';
+        const tombstone = isAbandonTombstone(hit.row);
         if (hit.row.charId !== cid || Number(columns[12]) !== Number(account.accountId) ||
             (!abandon && !tombstone && columns[11] !== expectedHash)) throw conflictError();
         if (isTerminalOutcome(classify(hit.row))) settle(hit.row);
