@@ -105,6 +105,55 @@ function memoryDb(source, { race, failAt } = {}) {
 }
 const runDb = (db, options = {}) => migration.runDbMigration({ db, stripTrue: true, backupName: 'bak_w2', now: NOW, ...options });
 
+test('W2 rewrite refuses unsafe exponent numbers instead of rounding unrelated data', () => {
+  for (const number of ['9007199254740993e0', '1e400', '-9007199254740993.0', '9007199254740991.1', '1e-400', '0.10000000000000001']) {
+    const text = `{"supplyPolicy":{"enabled":true},"cookie":${number}}`;
+    assert.deepEqual(migration.convertTargetRules(text, { stripTrue: true }), { changed: false, text, skipped: 'UNSAFE_INTEGER' });
+  }
+});
+
+test('W2 duplicate JSON keys cannot pass N2 check or be rewritten with last-key-wins semantics', async () => {
+  for (const text of [
+    '{"supplyPolicy":{"enabled":true},"supplyPolicy":{}}',
+    '{"_pendingFarmSwitch":{"supplyPolicy":{"enabled":false},"supplyPolicy":{}}}',
+    '{"supplyPolicy":{"enabled":true},"supply\\u0050olicy":{}}',
+  ]) {
+    assert.deepEqual(migration.convertTargetRules(text, { stripTrue: true }), { changed: false, text, skipped: 'DUPLICATE_KEY' });
+    const checked = await runDb(memoryDb([row(1, text)]), { check: true });
+    assert.equal(checked.n2Gate, 'BLOCKED');
+    assert.deepEqual(checked.skipped, [{ charId: 1, reason: 'DUPLICATE_KEY' }]);
+  }
+});
+
+test('W2 JSON safeguards cover config check/write and accept unambiguous escaped strings, arrays and safe numbers', opts, async () => {
+  await mkdir(scratch, { recursive: true });
+  const root = await mkdtemp(join(scratch, 'json-safety-'));
+  try {
+    const folder = join(root, 'player_1', 'config');
+    await mkdir(folder, { recursive: true });
+    const documents = [
+      '{"supply":{"enabled":true},"supply":{}}',
+      '{"supply":{"enabled":true},"cookie":9007199254740993e0}',
+    ];
+    for (const [index, text] of documents.entries()) await writeFile(join(folder, `character_${index}.json`), text);
+    const checked = await migration.runConfigMigration({ instancesRoot: root, check: true });
+    assert.equal(checked.n2Gate, 'BLOCKED');
+    assert.equal(checked.enabledKeys, 1);
+    assert.deepEqual(checked.skipped.map(entry => entry.reason), ['DUPLICATE_KEY']);
+    const rewritten = await migration.runConfigMigration({ instancesRoot: root, execute: true, backupRoot: join(root, 'backup') });
+    assert.deepEqual(rewritten.skipped.map(entry => entry.reason), ['DUPLICATE_KEY', 'UNSAFE_INTEGER']);
+    assert.equal(rewritten.converted, 0);
+    for (const [index, text] of documents.entries()) assert.equal(await readFile(join(folder, `character_${index}.json`), 'utf8'), text);
+    assert.equal((await readdir(root)).includes('backup'), false);
+    const valid = JSON.stringify({ supplyPolicy: { enabled: true }, values: [{ key: 1 }, { key: 2 }], note: '"key":{}\\', amount: 0.125 });
+    const converted = migration.convertTargetRules(valid, { stripTrue: true });
+    assert.equal(converted.changed, true);
+    assert.deepEqual(JSON.parse(converted.text), { ...JSON.parse(valid), supplyPolicy: {} });
+    const exponent = migration.convertTargetRules('{"supplyPolicy":{"enabled":true},"amount":1.25e2}', { stripTrue: true });
+    assert.equal(JSON.parse(exponent.text).amount, 125);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
 test('W2 DB strip: true/false, current/pending-only/mixed; false disables buying/withdraw first; unrelated values preserved', opts, async () => {
   const source = rows(); const db = memoryDb(source);
   const result = await runDb(db, { execute: true });
