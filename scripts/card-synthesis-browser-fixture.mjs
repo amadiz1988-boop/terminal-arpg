@@ -8,6 +8,7 @@ import {execFileSync} from 'node:child_process';
 import {resolve, extname, normalize, sep} from 'node:path';
 import {parsePools, cardSynthesisSnapshot, validateCardSynthesisIntent} from '../ops/ro-stack/dashboard/card-synthesis-contract.mjs';
 import {resolveItemAsset} from '../ops/ro-stack/ro-asset-resolver.mjs';
+import {CARD_ALCHEMIST_BGM, CARD_ALCHEMIST_FILM} from '../ops/ro-stack/dashboard/card-alchemist-film.mjs';
 const root = resolve(import.meta.dirname, '../ops/ro-stack/dashboard');
 // Same fixture and measurement hooks can serve the exact pre-change UI, without a checkout/copy.
 const uiBaselineSha = process.env.CARD_SYNTHESIS_UI_BASELINE_SHA || '';
@@ -206,8 +207,14 @@ const server = createServer(async (req, res) => { try {
   const filmPrefix = '/assets/ui-themes/card-alchemist/';
   if (path.startsWith(filmPrefix)) {
     const part = path.slice(filmPrefix.length), filmRoot = process.env.CARD_ALCHEMIST_FILM_ROOT;
-    if (!filmRoot || !['wuteng-loop.mp4', 'wuteng-poster.jpg', 'wuteng-bgm.mp3'].includes(part)) { json(res, 404, {error: 'not_admitted'}); return; }
-    const bytes = await readFile(resolve(filmRoot, part));
+    // Product requests the content-hash name; the private directory still stores the unhashed source.
+    const admitted = new Map([
+      [CARD_ALCHEMIST_FILM.src, 'wuteng-loop.mp4'],
+      [CARD_ALCHEMIST_FILM.poster, 'wuteng-poster.jpg'],
+      [CARD_ALCHEMIST_BGM.src, 'wuteng-bgm.mp3'],
+    ].map(([url, source]) => [url.slice(filmPrefix.length), source]));
+    if (!filmRoot || !admitted.has(part)) { json(res, 404, {error: 'not_admitted'}); return; }
+    const bytes = await readFile(resolve(filmRoot, admitted.get(part)));
     const type = part.endsWith('.mp4') ? 'video/mp4' : part.endsWith('.mp3') ? 'audio/mpeg' : 'image/jpeg', range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
     // Byte ranges let the browser seek straight to the shock segment, as the Dashboard media route does.
     if (range) {

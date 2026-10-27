@@ -31,9 +31,9 @@ for(const row of KRM.assets.additional_paths.filter(x=>x.relative_path.endsWith(
 }
 test('no arbitrary video or traversal admission',()=>{
   for(const p of ['ops/ro-stack/dashboard/assets/ui-themes/merchant-trump/other.mp4',
-    'ops/ro-stack/dashboard/assets/ui-themes/merchant-trump/../merchant-loop.mp4',
+    'ops/ro-stack/dashboard/assets/ui-themes/merchant-trump/../merchant-loop.53c10ee702ce0778.mp4',
     'ops/ro-stack/dashboard/assets/ui-themes/merchant-trump/CON.mp4',
-    'ops/ro-stack/dashboard/assets/ui-themes/merchant-trump/merchant-loop.mp4:stream'])
+    'ops/ro-stack/dashboard/assets/ui-themes/merchant-trump/merchant-loop.53c10ee702ce0778.mp4:stream'])
     assert.throws(()=>webPath(p,manifest()),/UNAUTHORIZED_WEB_PATH|INVALID_MANIFEST_PATH/);
 });
 test('frozen manifest schema succeeds',()=>assert.equal(validateHeader(manifest()).file_count,1));

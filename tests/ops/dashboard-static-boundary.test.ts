@@ -47,8 +47,8 @@ registerHooks({resolve(specifier, context, next) {
 `);
   for (const [path, content] of [
     [join(webRoot, unknown), 'export const privateMarker = "not-published";'],
-    [join(webRoot, 'assets/ui-themes/merchant-trump/merchant-loop.mp4'), '0123456789abcdef'],
-    [join(webRoot, 'assets/ui-themes/merchant-trump/merchant-poster.jpg'), 'fixture-poster'],
+    [join(webRoot, 'assets/ui-themes/merchant-trump/merchant-loop.53c10ee702ce0778.mp4'), '0123456789abcdef'],
+    [join(webRoot, 'assets/ui-themes/merchant-trump/merchant-poster.730388401eb4220e.jpg'), 'fixture-poster'],
     [join(webRoot, 'skill-ui-assets.json'), '{"fixture":true}'],
     [join(webRoot, 'assets/ui-themes/unlisted.css'), 'private fixture even with a frontend extension'],
   ]) {
@@ -169,12 +169,12 @@ describe('dashboard static publication boundary', () => {
   });
 
   it('serves exact private-media names, range bytes and the generated catalog but not arbitrary assets', async () => {
-    const path = '/assets/ui-themes/merchant-trump/merchant-loop.mp4';
+    const path = '/assets/ui-themes/merchant-trump/merchant-loop.53c10ee702ce0778.mp4';
     expect((await call(path)).body.toString()).toBe('0123456789abcdef');
     const range = await call(path, 'GET', false, {range: 'bytes=2-5'});
     expect(range.status).toBe(206);
     expect(range.body.toString()).toBe('2345');
-    expect((await call('/assets/ui-themes/merchant-trump/merchant-poster.jpg')).status).toBe(200);
+    expect((await call('/assets/ui-themes/merchant-trump/merchant-poster.730388401eb4220e.jpg')).status).toBe(200);
     expect((await call('/skill-ui-assets.json')).body.toString()).toBe('{"fixture":true}');
     expect((await call('/assets/ui-themes/unlisted.css')).status).toBe(404);
   });

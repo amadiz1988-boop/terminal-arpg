@@ -103,7 +103,7 @@
   .card-alchemist-scene.town-service-scene {
     position: relative; height: auto; padding-bottom: 8px;
     background: linear-gradient(rgb(27 12 45 / 35%), rgb(27 12 45 / 55%)),
-      url('/assets/ui-themes/card-alchemist/wuteng-poster.jpg') 70% 30% / cover no-repeat !important;
+      url('/assets/ui-themes/card-alchemist/wuteng-poster.23e0ff8b215e87a1.jpg') 70% 30% / cover no-repeat !important;
   }
   .card-alchemist-film { position: relative; inset: auto; display: block; height: 240px; object-position: 74% 18%; }
   .card-alchemist-scene .town-service-window.card-synthesis-window {

@@ -5,19 +5,19 @@
   "assets": [
     {
       "reference_path": "ops/ro-stack/dashboard/assets/ui-themes/merchant-trump/merchant-loop.mp4",
-      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/merchant-trump/merchant-loop.mp4",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/merchant-trump/merchant-loop.53c10ee702ce0778.mp4",
       "sha256": "53c10ee702ce0778d8e53213b30cb5ba27036b5a492daca1c7d7637f284a17d4",
       "bytes": 1967036
     },
     {
       "reference_path": "ops/ro-stack/dashboard/assets/ui-themes/merchant-trump/merchant-poster.jpg",
-      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/merchant-trump/merchant-poster.jpg",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/merchant-trump/merchant-poster.730388401eb4220e.jpg",
       "sha256": "730388401eb4220eafb4debddf474bf407f4adb06092439643eb0aef06882690",
       "bytes": 205807
     },
     {
       "reference_path": "ops/ro-stack/dashboard/assets/ui-themes/merchant-trump/merchant-voice.mp3",
-      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/merchant-trump/merchant-voice.mp3",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/merchant-trump/merchant-voice.705d17b9933f8217.mp3",
       "sha256": "705d17b9933f8217fb10e540f245020e4bfd60a6ce6e758b298b7d400c8cd033",
       "bytes": 802525
     },

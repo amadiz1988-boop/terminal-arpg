@@ -28,7 +28,6 @@ export function createPushReadModel({mirror, classify = () => undefined}) {
         entry.savePoint = event.state.grindHubTransition.authoritativeSavePoint;
     }
     if (event.type === 'social' && event.capabilities) entry.capabilities = event.capabilities;
-    if (event.type === 'position') entry.position = {map: event.map, playerX: event.x, playerY: event.y, updatedAt: event.sentAt};
     if (previous || event.type === 'full') cold.set(id, entry);
   }
   const extra = id => {
@@ -71,9 +70,6 @@ export function createPushReadModel({mirror, classify = () => undefined}) {
     }
     const supply = extra(id)?.supply;
     if (supply) Object.assign(result, supply);
-    const position = extra(id)?.position;
-    const positionAt = Math.max(live.sentAt?.x ?? 0, live.sentAt?.y ?? 0, live.sentAt?.map ?? 0);
-    if (position && position.updatedAt >= positionAt) Object.assign(result, position);
     return result;
   }
   function chatInput(account, baseline) {
