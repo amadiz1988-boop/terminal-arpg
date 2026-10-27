@@ -17,7 +17,6 @@ const PLAYER_ACTION_ENDPOINTS = new Map([
   ['/api/skill-point', 'allocate_skill_point'],
   ['/api/job-change', 'job_change'],
   ['/api/npc-dialog', 'npc_dialog'],
-  ['/api/onboarding/resume', 'onboarding_resume'],
   ['/api/character-reset', 'character_reset'],
   ['/api/web-presence', 'web_presence'],
   ['/api/web-experience/telemetry', 'web_experience_telemetry'],

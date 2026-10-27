@@ -3,7 +3,7 @@
 //   a real render, a redraw and a character switch send 0 advance/graduate POSTs;
 //   the legacy first-job click no longer POSTs /api/job-target or refreshes;
 //   World Tree service_job_change still opens, refuses and reports a result;
-//   the player-initiated onboarding resume (F159) stays.
+//   the onboarding resume (F159) is retired by P4 W-a with the quest entries: unknown route, 404 (DECISIONS:418, :525, :786).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -60,7 +60,7 @@ function fixture(mode) {
   }};
 }
 
-const RETIRED = ['/api/job-target', '/api/onboarding/advance', '/api/onboarding/graduate'];
+const RETIRED = ['/api/job-target', '/api/onboarding/advance', '/api/onboarding/graduate', '/api/onboarding/resume'];
 
 test('F091 F097 mutations: a restored route, registration, write or automatic POST is killed in memory', {timeout: 180000}, () => {
   const routeAnchor = "    if (url.pathname === '/api/status-reset-info' && request.method === 'GET') {";
@@ -115,15 +115,13 @@ for (const mode of ['log', 'enforce']) {
   }
 }
 
-test('F091 F097 retired: command rows, examples and support fanout are gone; F159 resume stays', () => {
-  for (const id of ['job.target', 'onboarding.advance', 'onboarding.graduate'])
+test('F091 F097 retired: command rows, examples and support fanout are gone, F159 resume included', () => {
+  for (const id of ['job.target', 'onboarding.advance', 'onboarding.graduate', 'onboarding.resume'])
     assert.equal(COMMAND_TABLE.find(row => row.id === id), undefined, 'retired registration is absent');
-  assert.ok(COMMAND_TABLE.find(row => row.id === 'onboarding.resume'), 'player resume stays');
   assert.ok(COMMAND_TABLE.find(row => row.id === 'job.second' && row.native === 'service_job_change'), 'world tree job change stays');
   const player = {supportSessionId: 's', mode: SUPPORT_SESSION_MODE.PLAYER_ACTIONS};
-  for (const path of ['/api/onboarding/advance', '/api/onboarding/graduate'])
+  for (const path of ['/api/onboarding/advance', '/api/onboarding/graduate', '/api/onboarding/resume'])
     assert.equal(classifySupportMutation(player, {method: 'POST', path, body: {}}).allowed, false, 'retired fanout is absent');
-  assert.equal(classifySupportMutation(player, {method: 'POST', path: '/api/onboarding/resume', body: {}}).actionKey, 'onboarding_resume');
 });
 
 function renderPage() {

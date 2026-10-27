@@ -1561,8 +1561,6 @@ const rolloutGatedActions = new Set([
   'service_storage_withdraw',
   'service_save_point',
   'service_transport',
-  'start_quest',
-  'start_quest_sequence',
   'run_server_command',
 ]);
 // CI-824-TW World Tree generated services (ops/ro-stack/world-tree-services). Only OPEN
@@ -3747,11 +3745,7 @@ async function queueOwnershipCommand(
   // W-HUNT-a: `hunt` too. The gate is a shared memory cache (policy 1 SELECT per 5 s for everyone, allowlist kept per character), so
   // an emergency disable reaches a connected player within 5 s; the session cache's rollout cell alone would wait for the next connect.
   if (rolloutGatedActions.has(action)) {
-    const gate = await rolloutGate.read(account.accountId, charId, {
-      requireEdenCourseA:
-        action === 'start_quest_sequence' &&
-        String(body.sequenceId ?? '') === edenCourseASequence.sequenceId,
-    });
+    const gate = await rolloutGate.read(account.accountId, charId);
     if (!gate.allowed) {
       await recordRolloutEvent(sql, {
         accountId: account.accountId,
@@ -3890,65 +3884,6 @@ async function queueOwnershipCommand(
     if (!text || text.length > 40 || /[\r\n\0]/.test(text))
       throw new HttpError(422, 'invalid_transition');
     payloadObject = { text };
-  } else if (action === 'start_quest') {
-    const taskId = Number(body.taskId);
-    const questId = Number(body.questId);
-    const requiredQuestId = Number(body.requiredQuestId ?? 0);
-    const npcName = String(body.npcName ?? '');
-    const npcMap = String(body.npcMap ?? '');
-    const objectiveMap = String(body.objectiveMap ?? '');
-    const mobId = Number(body.mobId);
-    const targetCount = Number(body.targetCount);
-    const objectiveX = Number(body.objectiveX);
-    const objectiveY = Number(body.objectiveY);
-    const collectItemId = Number(body.collectItemId ?? 0);
-    const collectCount = Number(body.collectCount ?? 0);
-    const rewardItemId = Number(body.rewardItemId);
-    const rewardItemCount = Number(body.rewardItemCount);
-    if (!Number.isSafeInteger(taskId) || taskId <= 0 ||
-        !Number.isSafeInteger(questId) || questId <= 0 ||
-        !Number.isSafeInteger(requiredQuestId) || requiredQuestId < 0 ||
-        !/^[A-Za-z0-9_]{1,31}$/.test(npcName) ||
-        !/^[a-z0-9_]{1,31}$/.test(npcMap) ||
-        !/^[a-z0-9_]{1,31}$/.test(objectiveMap) ||
-        !Number.isSafeInteger(mobId) || mobId <= 0 ||
-        !Number.isSafeInteger(targetCount) || targetCount < 1 || targetCount > 1000 ||
-        !Number.isSafeInteger(objectiveX) || objectiveX < 0 || objectiveX > 32767 ||
-        !Number.isSafeInteger(objectiveY) || objectiveY < 0 || objectiveY > 32767 ||
-        !Number.isSafeInteger(collectItemId) || collectItemId < 0 || collectItemId > 4294967295 ||
-        !Number.isSafeInteger(collectCount) || collectCount < 0 ||
-        (collectCount > 0 && collectItemId === 0) ||
-        !Number.isSafeInteger(rewardItemId) || rewardItemId <= 0 || rewardItemId > 4294967295 ||
-        !Number.isSafeInteger(rewardItemCount) || rewardItemCount < 1)
-      throw new HttpError(422, 'invalid_transition');
-    payloadObject = {
-      taskId,
-      questId,
-      requiredQuestId,
-      npcName,
-      npcMap,
-      objectiveMap,
-      mobId,
-      targetCount,
-      objectiveX,
-      objectiveY,
-      collectItemId,
-      collectCount,
-      rewardItemId,
-      rewardItemCount,
-    };
-  } else if (action === 'start_quest_sequence') {
-    const taskId = Number(body.taskId);
-    const sequenceId = String(body.sequenceId ?? '');
-    if (!Number.isSafeInteger(taskId) || taskId <= 0 ||
-        !/^[A-Za-z0-9_.:-]{1,64}$/.test(sequenceId) ||
-        !Array.isArray(body.steps) || body.steps.length < 1 || body.steps.length > 128)
-      throw new HttpError(422, 'invalid_transition');
-    payloadObject = {
-      taskId,
-      sequenceId,
-      steps: body.steps.map((step) => normalizeQuestSequenceStep(step, 0)),
-    };
   } else if (action === 'run_server_command') {
     // P2I generic native quest/job execution. The Web supplies only the bound
     // rAthena command name and validated tokens; the map-server revalidates the
@@ -10534,104 +10469,6 @@ async function handleDashboardRequest(request, response) {
         directAutoFarm,
       });
     }
-    if (
-      url.pathname === '/api/quest-runtime/career-target' &&
-      request.method === 'POST'
-    ) {
-      if (!account.characterId) throw new HttpError(409, '尚未建立角色');
-      const body = await requestBody(request);
-      if (!(await isSecondJobClosedTestAuthorized(account)))
-        return json(response, 403, {
-          error: 'CLOSED_TEST_ONLY',
-          code: 'CLOSED_TEST_ONLY',
-        });
-      const jobQuestService = registeredJobQuestService(body.adapterId);
-      try {
-        const questRuntime = await jobQuestService.setCareerTarget(
-          {
-            charId: Number(account.characterId),
-            accountId: Number(account.accountId),
-          },
-          {
-            careerTarget: body.careerTarget,
-            expectedRevision: body.expectedRevision,
-          },
-        );
-        return json(response, 200, {
-          questRuntime: await withAvailableCareerTargets(
-            {
-              charId: Number(account.characterId),
-              accountId: Number(account.accountId),
-            },
-            questRuntime,
-            jobQuestService.adapter.id,
-          ),
-        });
-      } catch (error) {
-        if (error?.message === 'STALE_REVISION')
-          throw new HttpError(409, '任務狀態已更新，請重新整理');
-        if (/careerTarget/.test(error?.message ?? ''))
-          throw new HttpError(422, '職業志願格式錯誤');
-        throw error;
-      }
-    }
-    if (
-      ['/api/quest-runtime/job-commit', '/api/assassin-quest/commit'].includes(url.pathname) &&
-      request.method === 'POST'
-    ) {
-      if (!account.characterId) throw new HttpError(409, '尚未建立角色');
-      const body = await requestBody(request);
-      if (!(await isSecondJobClosedTestAuthorized(account)))
-        return json(response, 403, {
-          error: 'CLOSED_TEST_ONLY',
-          code: 'CLOSED_TEST_ONLY',
-        });
-      const jobQuestService = registeredJobQuestService(body.adapterId);
-      try {
-        const result = await jobQuestService.commit(
-            { charId: Number(account.characterId), accountId: Number(account.accountId) },
-            {
-              expectedRevision: body.expectedRevision,
-              idempotencyKey: String(body.idempotencyKey ?? ''),
-            },
-          );
-        result.questRuntime = await withAvailableCareerTargets(
-          { charId: Number(account.characterId), accountId: Number(account.accountId) },
-          result.questRuntime,
-          jobQuestService.adapter.id,
-        );
-        return json(response, 200, result);
-      } catch (error) {
-        if (error?.message === 'STALE_REVISION') throw new HttpError(409, '任務狀態已更新，請重新整理');
-        throw new HttpError(409, error?.message ?? '二轉職業變更未完成');
-      }
-    }
-    if (
-      url.pathname === '/api/quest-runtime/dispatch' &&
-      request.method === 'POST'
-    ) {
-      if (!account.characterId) throw new HttpError(409, '尚未建立角色');
-      const body = await requestBody(request);
-      if (!(await isSecondJobClosedTestAuthorized(account)))
-        return json(response, 403, {
-          error: 'CLOSED_TEST_ONLY',
-          code: 'CLOSED_TEST_ONLY',
-        });
-      const current = await questRuntimeService.readPublicState({
-        charId: Number(account.characterId),
-        accountId: Number(account.accountId),
-      });
-      if (Number(body.expectedRevision) !== Number(current.revision))
-        throw new HttpError(409, '任務狀態已更新，請重新整理');
-      const dispatched = await questRuntimeService.dispatchCurrentObjective(
-        {
-          charId: Number(account.characterId),
-          accountId: Number(account.accountId),
-        },
-        questRuntimeDispatchBridge,
-      );
-      return json(response, 202, dispatched);
-    }
     if (url.pathname === '/api/state') {
       const observation = await connectionObservationCache.read(account);
       if (!observation) return json(response, 200, {partial: true, pushPending: true});
@@ -11369,19 +11206,6 @@ async function handleDashboardRequest(request, response) {
         error: 'npc_talk_requires_server_agent',
         code: 'npc_talk_requires_server_agent',
       });
-    }
-    if (
-      url.pathname === '/api/onboarding/resume' &&
-      request.method === 'POST'
-    ) {
-      // G8L-108: novice onboarding retired for every character.
-      if (await noviceOnboardingRetired(Number(account.characterId))) throw new HttpError(409, 'onboarding_retired');
-      const body = await requestBody(request);
-      return json(
-        response,
-        202,
-        await queueOnboardingResume(account, body.questId),
-      );
     }
     if (url.pathname === '/api/status-reset-info' && request.method === 'GET') {
       const infoCharId = Number(account.characterId);
