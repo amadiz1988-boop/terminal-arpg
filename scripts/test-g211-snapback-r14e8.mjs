@@ -10,6 +10,7 @@ import {createPushReadModel, createConnectionObservationCache} from '../ops/ro-s
 import {createOAuthAccountAuth} from '../ops/ro-stack/oauth-account-auth.mjs';
 import {playerGameplayLiveStatus} from '../ops/ro-stack/player-gameplay-log.mjs';
 import {PaNotifyRelay} from '../ops/ro-stack/pa-notify-relay.mjs';
+import {createLiveProjection} from '../ops/ro-stack/pa-live-projection.mjs';
 import {FakeTransport, full} from './g211-notify-fixtures.mjs';
 const read = file => process.env.G211_R14E8_BASELINE === '1'
   ? execFileSync('git', ['show', `2c8dbe83:${file}`], {encoding: 'utf8', windowsHide: true})
@@ -83,8 +84,8 @@ test('A110 reconnect 503 uses only the one doubling/jitter backoff and lock dead
 });
 
 function rig() {
-  const transport = new FakeTransport(), relay = new PaNotifyRelay({transport});
-  const model = createPushReadModel({mirror: id => relay.mirror(id)}); relay.onEvent(e => model.accept(e));
+  const transport = new FakeTransport(), relay = new PaNotifyRelay({transport}), live = createLiveProjection({relay});
+  const model = createPushReadModel({mirror: id => live.mirror(id)}); relay.onEvent(e => model.accept(e));
   const accounts = Array.from({length: 16}, (_, i) => ({accountId: i + 1, characterId: i + 7, characterName: 'hero'}));
   for (const account of accounts) relay.subscribe(account.characterId, 'fixture-' + account.characterId);
   transport.up(true);
@@ -92,7 +93,7 @@ function rig() {
   const db = value => async () => {reads++; return value;};
   const context = {...observation, URLSearchParams, Date, response: {}, request: {method: 'GET'},
     observationInterestFromInput: value => value,
-    createConnectionObservationCache, pushReadModel: model, stateSseBroker: {relay},
+    createConnectionObservationCache, pushReadModel: model, stateSseBroker: {relay, live},
     SERVER_AGENT_OWNER: 'SERVER_AGENT', LIVE_STATUS_MAX_AGE_MS: 15000,
     sql: db(''), queryCharacter: db({charId: 7}), queryEquipment: db([]), queryInventory: db([]),
     readPersistentAgentLiveStatusRow: db(null), readPersistentAgentLiveStatusView: db(null),
@@ -124,7 +125,7 @@ function rig() {
     context.account = account; context.url = new URL(path, 'http://fixture');
     return vm.runInContext(`(async () => {${code}})()`, context);
   };
-  return {accounts, transport, relay, model, context, cache, reads: () => reads,
+  return {accounts, transport, relay, live, model, context, cache, reads: () => reads,
     state: run(slice("    if (url.pathname === '/api/state') {", "    if (url.pathname === '/api/rankings'")),
     reset: run(slice("    if (url.pathname === '/api/status-reset-info'", "    if (url.pathname === '/api/character-reset'")),
     events: run(slice("    if (url.pathname === '/api/events')", "    if (url.pathname === '/api/social'")),
@@ -158,7 +159,7 @@ test('round8 actual state route leaves pushPending on new epoch service with zer
   const h = rig(), a = h.accounts[0];
   try {
     await h.cache.connect(a); h.full(a);
-    const before = h.reads(), fields = h.relay.mirror(a.characterId).f;
+    const before = h.reads(), fields = h.live.mirror(a.characterId).f;
     h.transport.emit(full(1, fields, 'e2', a.characterId));
     assert.equal((await h.state(a, '/api/state?view=full&interest=QUEST_PAGE')).body.pushPending, true);
     h.transport.emit({v: 1, t: 'service', cid: a.characterId, epoch: 'e2',

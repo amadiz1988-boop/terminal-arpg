@@ -76,12 +76,12 @@ test('A-F3: inventory per-slot update/removal, generation and mirror full recons
     let partial = project({ inv: { gen: 2, d: [{ i: 1, id: 501, n: 9 }] } }, 7, state);
     assert.deepEqual(plain(partial.inventory).map(i => [i.inventoryIndex, i.itemId, i.amount, i.inventoryGeneration, i.name]), [[1, 501, 9, 2, 'Red'], [2, 502, 4, 2, 'Orange']]);
     assert.equal(partial.inventoryGeneration, 2);
-    const snapshot = project(h.relay.mirror(7).f, 7, state, true);
+    const snapshot = project(h.broker.live.mirror(7).f, 7, state, true);
     assert.equal(snapshot.inventory.length, 2); assert.equal(snapshot.inventory[0].amount, 9);
     h.transport.emit(delta(3, { inv: { gen: 3, d: [{ i: 1, id: 501, n: 0 }] } }));
     partial = project({ inv: { gen: 3, d: [{ i: 1, id: 501, n: 0 }] } }, 7, partial);
     assert.equal(partial.inventory.length, 1); assert.equal(partial.inventory[0].inventoryGeneration, 3);
-    assert.equal(project(h.relay.mirror(7).f, 7, state, true).inventory.length, 1);
+    assert.equal(project(h.broker.live.mirror(7).f, 7, state, true).inventory.length, 1);
   } finally { h.close(); }
 });
 
@@ -91,7 +91,7 @@ test('A-F4: stale gone dedupes; effective gone terminates without SNAP/reconnect
   try {
     const r = h.open(); h.transport.emit(full(10)); client.handle('full', full(10));
     const gone = seq => ({ v: 1, t: 'gone', cid: 7, epoch: 'e1', seq });
-    h.transport.emit(gone(9)); assert.equal(h.relay.mirror(7).seq, 10); assert.equal(client.handle('gone', gone(9)), 'dup');
+    h.transport.emit(gone(9)); assert.equal(h.broker.live.mirror(7).seq, 10); assert.equal(client.handle('gone', gone(9)), 'dup');
     h.transport.emit(gone(11)); client.handle('gone', gone(11));
     const snaps = h.transport.snapshots.length;
     h.transport.emit(delta(12)); client.handle('delta', delta(12)); await settle(); await h.broker.tick();
@@ -101,7 +101,7 @@ test('A-F4: stale gone dedupes; effective gone terminates without SNAP/reconnect
     assert.equal(client.authoritative(state).running, true);
     assert.equal(Object.hasOwn(state.derived, 'runtimePhase'), false);
     assert.equal(client.authoritative(state).derived.runtimePhase, 'AUTO_FARM'); assert.equal(frames(r, 'gone').length, 1); assert.equal(frames(r, 'resync').length, 0);
-    h.transport.emit(full(13)); assert.equal(h.relay.mirror(7).seq, 13); assert.equal(client.handle('full', full(13)), 'full');
+    h.transport.emit(full(13)); assert.equal(h.broker.live.mirror(7).seq, 13); assert.equal(client.handle('full', full(13)), 'full');
   } finally { h.close(); }
 });
 
@@ -111,7 +111,7 @@ test('A-F6: HP every 300ms cannot renew grace for a missed phase; signature is c
   try {
     h.open(); h.open(8);
     h.transport.emit(full(1, { mode: 'AUTO_FARM', owner: 'PA', own: 'PA', map: 'm', supply: {}, hp: [10, 10], sp: [5, 5], zeny: 1, weight: [1, 10] }));
-    for (let seq = 2; seq < 22; seq++) { now += 300; h.transport.emit(delta(seq, { hp: [seq, 100] })); h.broker.checkSafetyNet(7, mirrorFingerprint({ ...h.relay.mirror(7).f, phase: 'SUPPLY' }), true); }
+    for (let seq = 2; seq < 22; seq++) { now += 300; h.transport.emit(delta(seq, { hp: [seq, 100] })); h.broker.checkSafetyNet(7, mirrorFingerprint({ ...h.broker.live.mirror(7).f, phase: 'SUPPLY' }), true); }
     assert.equal(h.broker.metrics.safetyMisses, 1); assert.equal(h.broker.reportedMisses.size, 1);
     h.broker.fingerprints.set(7, 'old'); h.broker.close([...h.broker.viewers].find(v => v.characterId === 7));
     assert.equal(h.broker.reportedMisses.has(7), false); assert.equal(h.broker.fingerprints.has(7), false); assert.equal(h.broker.viewers.size, 1);

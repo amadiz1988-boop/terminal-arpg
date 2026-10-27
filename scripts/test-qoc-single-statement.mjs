@@ -102,8 +102,9 @@ function rolloutStub(result = { allowed: true, reason: null }, onRead = () => {}
 // queueOwnershipCommand and its helpers, from the dashboard.mjs source, wired to the memory DB and the real W2 push.
 function qoc({ db = memoryDb(), gated = [], rollout = rolloutStub(), receiptActions = [], healthy = true } = {}) {
   const spies = { wakes: 0, expect: 0, cleared: 0, views: 0, published: [] };
-  const relay = { healthy, mirror: (cid) => db.state.has(cid) ? ({ epoch: db.state.get(cid).epoch, f: { owner: 'SERVER_AGENT', rev: db.state.get(cid).revision } }) : null };
-  const broker = { settings: {}, byCharacter: new Map(), relay, publish: (frame) => spies.published.push(frame),
+  const mirror = (cid) => db.state.has(cid) ? ({ epoch: db.state.get(cid).epoch, f: { owner: 'SERVER_AGENT', rev: db.state.get(cid).revision } }) : null;
+  const relay = { healthy, position: mirror }, live = { mirror };
+  const broker = { settings: {}, byCharacter: new Map(), relay, live, publish: (frame) => spies.published.push(frame),
     expectWake() { spies.expect += 1; }, clearWake() { spies.cleared += 1; } };
   const allowed = [...STATIC_RECEIPT_ACTIONS, ...receiptActions];
   const push = createCommandResultPush({ sql: db.sql, broker, resultWake: { listen: () => () => {} },
@@ -139,7 +140,7 @@ function qoc({ db = memoryDb(), gated = [], rollout = rolloutStub(), receiptActi
   // Run as an HTTP command route does: inside the request intent (W2 payload hash = the HTTP body).
   const accept = (account, body, resolved, httpBody = { ...resolved, commandId: body.commandId, action: body.action }, { resend = false } = {}) =>
     withRequestIntent(requestIntent(account, httpBody, '/api/item-action', { resend }), () => api.queueOwnershipCommand(account, 7, body, resolved));
-  return { db, spies, rollout, push, relay, accept, ...api };
+  return { db, spies, rollout, push, relay, live, accept, ...api };
 }
 const account = { accountId: 1, characterId: 7 };
 const equipBody = (extra = {}) => ({ action: 'equip_item', commandId: randomUUID(), ...extra });
@@ -258,9 +259,9 @@ test('Q9 the relay generation is checked again right before the INSERT: a new ep
   const db = memoryDb();
   const h = qoc({ db });
   // The relay re-synced (new epoch) between the mirror read at the top and the INSERT, e.g. during an await.
-  const first = h.relay.mirror;
+  const first = h.live.mirror;
   let reads = 0;
-  h.relay.mirror = (cid) => { const m = first(cid); reads += 1; return reads === 1 ? m : { ...m, epoch: 'e2' }; };
+  h.live.mirror = (cid) => { const m = first(cid); reads += 1; return reads === 1 ? m : { ...m, epoch: 'e2' }; };
   await assert.rejects(h.accept(account, equipBody({ expectedRevision: h.STATE_REVISION }), equipPayload),
     (error) => error.statusCode === 503 && error.message === '系統狀態暫時無法讀取，已停止操作以保護角色' && error.admission === 'refused');
   assert.equal(db.rows.size, 0);
@@ -522,7 +523,7 @@ test('A7 the npc-dialog POST route reads the controller from the Native mirror, 
 
 test('A5 controller is memory-only and unavailable for a missing or disconnected mirror', async () => {
   const make = (mirror, healthy = true) => runInNewContext(`${fn('commandControllerStatus')}; commandControllerStatus`, {
-    stateSseBroker: { relay: { healthy, mirror: () => mirror } },
+    stateSseBroker: { relay: { healthy, position: () => mirror }, live: { mirror: () => mirror } },
     readAgentStateRow: () => { throw new Error('no DB fallback'); },
   });
   const live = {epoch: 'current', f: {owner: 'SERVER_AGENT', rev: 12}};

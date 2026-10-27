@@ -35,8 +35,8 @@ export function ownershipRowOutput(stored) {
 // stateSseBroker double: a healthy relay whose memory mirror answers f.rev (epoch required by the product).
 // revisionOf(charId) -> number | null/undefined (no mirror). Pass overrides to add broker members.
 export function mirrorBroker(revisionOf, extra = {}) {
-  return { expectWake() {}, clearWake() {}, ...extra, relay: { healthy: true,
-    mirror: (charId) => { const rev = revisionOf(Number(charId)); return rev === null || rev === undefined ? null : { epoch: 1, f: { rev } }; } } };
+  const mirror = (charId) => { const rev = revisionOf(Number(charId)); return rev === null || rev === undefined ? null : { epoch: 1, f: { rev } }; };
+  return { expectWake() {}, clearWake() {}, ...extra, relay: { healthy: true, position: mirror }, live: { mirror } };
 }
 // getOwnershipCommand's optional fourth argument: {includePayloadHash:true} -> {command,payloadHash}.
 export const withPayloadHash = (command, hash, options) => (options?.includePayloadHash ? { command, payloadHash: hash } : command);

@@ -8,7 +8,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 import { NATIVE_CAPACITY_BLOCK, NATIVE_STANDBY_REASONS } from './lib/w1-d7-native-reasons.mjs';
-import { mergeFields } from '../ops/ro-stack/pa-notify-relay.mjs';
+import { mergeFields } from '../ops/ro-stack/pa-live-projection.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const DASH = process.env.W1_SH_DASH ? resolve(process.env.W1_SH_DASH) : join(root, 'ops/ro-stack/dashboard');

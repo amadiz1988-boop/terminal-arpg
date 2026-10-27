@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 import { PaNotifyRelay, TcpHubTransport } from '../ops/ro-stack/pa-notify-relay.mjs';
+import { createLiveProjection } from '../ops/ro-stack/pa-live-projection.mjs';
 import { StateSseBroker } from '../ops/ro-stack/state-sse.mjs';
 import { FakeTransport, full, delta } from './g211-notify-fixtures.mjs';
 
@@ -98,22 +99,23 @@ test('stop() and the last unsubscribe clear the ping ticker', () => {
 test('gone empties the mirror, clears the ring, resyncs viewers; the next full restores it', () => {
   const transport = new FakeTransport();
   const relay = new PaNotifyRelay({ transport });
+  const live = createLiveProjection({ relay });
   const events = [];
   relay.onEvent((event) => events.push(event));
   relay.subscribe(7);
   transport.emit(full(10));
   transport.emit(delta(11, { zeny: 5 }));
-  assert.ok(relay.mirror(7));
+  assert.ok(relay.position(7));
   transport.emit({ v: 1, t: 'gone', cid: 7, epoch: 'e1', seq: 12, ts: 1, r: 'logout' });
-  assert.equal(relay.mirror(7), null);
+  assert.equal(relay.position(7), null);
   assert.equal(relay.replay(7, 'e1', 10), null);
   assert.equal(events.at(-1).type, 'gone');
   assert.equal(events.at(-1).seq, 12);
   assert.equal(relay.metrics.dropped, 0);
   transport.emit(delta(13, { zeny: 6 }));
-  assert.equal(relay.mirror(7), null, 'deltas are not trusted until a full');
+  assert.equal(relay.position(7), null, 'deltas are not trusted until a full');
   transport.emit(full(14, { zeny: 9 }));
-  assert.equal(relay.mirror(7).f.zeny, 9);
+  assert.equal(live.mirror(7).f.zeny, 9);
 });
 
 const fakeResponse = () => {

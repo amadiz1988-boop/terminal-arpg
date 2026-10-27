@@ -131,12 +131,14 @@ test('Last-Event-ID the ring cannot bridge (other epoch / too old) falls back to
   for (let seq = 1; seq <= 80; seq += 1) h.transport.emit(delta(seq, { zeny: seq }));
   await sleep(10);
   for (const lastId of ['e1:2', 'zz:80', 'garbage']) {
-    const nextSeq = h.relay.mirror(7).seq + 1;
+    const nextSeq = h.broker.live.mirror(7).seq + 1;
+    const snapshots = h.transport.snapshots.length;
     const response = h.open(1, lastId, 7, { token: 'tok-1-aaaaaa', resume: true });
-    assert.equal(frames(response, 'full').length, 1, 'valid mirror immediately supplies a full');
+    assert.equal(frames(response, 'full').length, 0, 'no full put together by the web');
+    assert.equal(h.transport.snapshots.length, snapshots + 1, 'one SNAP asks Native for the baseline');
     h.transport.emit(full(nextSeq));
     await sleep(10);
-    assert.equal(frames(response, 'full').length, 2, lastId);
+    assert.equal(frames(response, 'full').length, 1, lastId);
     assert.equal(frames(response, 'delta').length, 0, lastId);
     assert.equal(idOf(frames(response, 'full').at(-1)), `e1:${nextSeq}`);
   }
@@ -208,7 +210,7 @@ test('safety net: a DB fingerprint the mirror disagrees with is logged as STATE_
   const response = h.open();
   h.transport.emit(full(1, { mode: 'AUTO_FARM', owner: 'SERVER_AGENT', own: 'SERVER_AGENT', map: 'prt_fild08', supply: { item: 501, amount: 12 }, hp: [10, 10], sp: [5, 6], zeny: 100, weight: [700, 2000] }));
   await sleep(10);
-  assert.equal(mirrorFingerprint(h.relay.mirror(7).f), dbFingerprint);
+  assert.equal(mirrorFingerprint(h.broker.live.mirror(7).f), dbFingerprint);
   await h.broker.tick();
   assert.equal(h.broker.metrics.safetyMisses, 0, 'agreement is not a miss');
   now += 5000;

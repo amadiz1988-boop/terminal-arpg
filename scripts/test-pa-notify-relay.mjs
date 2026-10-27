@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import test from 'node:test';
-import { PaNotifyRelay, TcpHubTransport, mergeFields, createPaNotifyRelayFromEnv } from '../ops/ro-stack/pa-notify-relay.mjs';
+import { PaNotifyRelay, TcpHubTransport, createPaNotifyRelayFromEnv } from '../ops/ro-stack/pa-notify-relay.mjs';
+import { createLiveProjection, mergeFields } from '../ops/ro-stack/pa-live-projection.mjs';
 import { FakeTransport, full, delta } from './g211-notify-fixtures.mjs';
 import { StateSseBroker } from '../ops/ro-stack/state-sse.mjs';
 
@@ -16,20 +17,21 @@ function relayHarness(options = {}) {
     clearTimer: (timer) => { timer.cleared = true; },
     ...options,
   });
+  const live = createLiveProjection({ relay, clock: () => now });
   const events = [];
   relay.onEvent((event) => events.push(event));
-  return { relay, transport, events, timers, tick: (ms) => { now += ms; } };
+  return { relay, live, transport, events, timers, tick: (ms) => { now += ms; } };
 }
 
 test('combat-only legacy subscribe hints cannot issue another upstream SUB or SNAP', () => {
-  const { relay, transport } = relayHarness();
+  const { relay, live, transport } = relayHarness();
   relay.subscribe(7, 'page.a');
   transport.emit(full(10));
-  const mirror = relay.mirror(7);
+  const mirror = live.mirror(7);
   relay.subscribe(7, 'page.a', { combatBase: true });
   assert.deepEqual(transport.calls, [['SUB', 7, 'page.a']], 'same owner attachment never requests combat history');
   assert.deepEqual(transport.snapshots, []);
-  assert.deepEqual(relay.mirror(7), mirror);
+  assert.deepEqual(live.mirror(7), mirror);
   relay.unsubscribe(7);
   assert.equal(transport.subs.size, 1, 'the remaining viewer keeps ownership');
   relay.unsubscribe(7);
@@ -52,12 +54,12 @@ test('state stream ignores retired combat=base query while forwarding live comba
     const combat = { v: 1, t: 'combat', cid: 7, aid: 1, epoch: 'e1', k: 'gap', cs: 12, from: 1, to: 11, reason: 'RING_EVICTED' };
     transport.emit(combat);
     assert.ok(writes.some(chunk => chunk.includes('event: combat')), 'combat gaps still reach the existing consumer');
-    assert.deepEqual(transport.snapshots, [], 'combat cannot request SNAP');
+    assert.deepEqual(transport.snapshots, [7], 'combat cannot request SNAP (the one SNAP is the late viewer connect)');
     assert.equal(transport.calls.length, 1, 'combat cannot request SUB');
     transport.emit(delta(13, { hp: [9, 10] }));
     assert.ok(writes.some(chunk => chunk.includes('event: resync')), 'state seq gaps retain resync');
     transport.emit(full(14));
-    assert.equal(relay.mirror(7).seq, 14, 'state baseline still recovers');
+    assert.equal(relay.position(7).seq, 14, 'state baseline still recovers');
   } finally { for (const viewer of [...broker.viewers]) broker.close(viewer); relay.unsubscribe(7); }
 });
 
@@ -66,13 +68,13 @@ test('mergeFields merges objects one level and replaces arrays/scalars', () => {
 });
 
 test('full then in-order deltas update the mirror and are published', () => {
-  const { relay, transport, events } = relayHarness();
+  const { relay, live, transport, events } = relayHarness();
   relay.subscribe(7);
-  assert.equal(relay.mirror(7), null, 'no mirror before the first full');
+  assert.equal(relay.position(7), null, 'no mirror before the first full');
   transport.emit(full(10));
   transport.emit(delta(11, { hp: [5, 10] }));
   transport.emit(delta(12, { phase: 'SUPPLY' }));
-  const mirror = relay.mirror(7);
+  const mirror = live.mirror(7);
   assert.equal(mirror.seq, 12);
   assert.deepEqual(mirror.f.hp, [5, 10]);
   assert.equal(mirror.f.phase, 'SUPPLY');
@@ -81,36 +83,36 @@ test('full then in-order deltas update the mirror and are published', () => {
 });
 
 test('duplicate and stale deltas are dropped without a resync', () => {
-  const { relay, transport, events } = relayHarness();
+  const { relay, live, transport, events } = relayHarness();
   relay.subscribe(7);
   transport.emit(full(10));
   transport.emit(delta(11, { zeny: 5 }));
   transport.emit(delta(11, { zeny: 99 }));
   transport.emit(delta(9, { zeny: 99 }));
-  assert.equal(relay.mirror(7).f.zeny, 5);
+  assert.equal(live.mirror(7).f.zeny, 5);
   assert.equal(relay.metrics.dropped, 2);
   assert.equal(relay.metrics.gaps, 0);
   assert.equal(events.length, 2);
 });
 
 test('a gap emits resync and drops deltas until the next full, without snapshot retries', () => {
-  const { relay, transport, events, tick } = relayHarness();
+  const { relay, live, transport, events, tick } = relayHarness();
   relay.subscribe(7);
   transport.emit(full(10));
   transport.emit(delta(13, { zeny: 1 }));
   assert.equal(relay.metrics.gaps, 1);
   assert.deepEqual(events.at(-1), { type: 'resync', cid: 7, epoch: 'e1', expected: 11, got: 13, reason: 'gap' });
   assert.deepEqual(transport.snapshots, []);
-  assert.equal(relay.mirror(7), null, 'mirror untrusted while awaiting the full');
+  assert.equal(relay.position(7), null, 'mirror untrusted while awaiting the full');
   transport.emit(delta(14, { zeny: 2 }));
   assert.equal(transport.snapshots.length, 0, 'no SNAP outside connect');
   tick(1500);
   transport.emit(delta(15, { zeny: 3 }));
   assert.equal(transport.snapshots.length, 0, 'no retry after the old retry window');
   transport.emit(full(16, { zeny: 9 }));
-  assert.equal(relay.mirror(7).seq, 16);
+  assert.equal(relay.position(7).seq, 16);
   transport.emit(delta(17, { zeny: 10 }));
-  assert.equal(relay.mirror(7).f.zeny, 10);
+  assert.equal(live.mirror(7).f.zeny, 10);
 });
 
 test('an epoch change resets the mirror, resyncs, and accepts the new epoch full', () => {
@@ -119,11 +121,11 @@ test('an epoch change resets the mirror, resyncs, and accepts the new epoch full
   transport.emit(full(500));
   transport.emit(delta(1, { zeny: 1 }, 'e2'));
   assert.equal(events.at(-1).reason, 'epoch');
-  assert.equal(relay.mirror(7), null);
+  assert.equal(relay.position(7), null);
   assert.equal(relay.metrics.resets, 1);
   transport.emit(full(1, {}, 'e2'));
-  assert.equal(relay.mirror(7).epoch, 'e2');
-  assert.equal(relay.mirror(7).seq, 1);
+  assert.equal(relay.position(7).epoch, 'e2');
+  assert.equal(relay.position(7).seq, 1);
 });
 
 test('events for unsubscribed characters or malformed events are dropped', () => {
@@ -161,9 +163,9 @@ test('hub reconnect marks mirrors untrusted until the re-SUB full arrives', () =
   transport.up(false);
   assert.equal(relay.healthy, false);
   transport.up(true);
-  assert.equal(relay.mirror(7), null);
+  assert.equal(relay.position(7), null);
   transport.emit(full(9));
-  assert.equal(relay.mirror(7).seq, 9);
+  assert.equal(relay.position(7).seq, 9);
 });
 
 test('last viewer immediately unsubscribes without a linger timer', () => {
@@ -245,13 +247,13 @@ test('transport rejects the retired wire prefix without consuming the next JSON 
 });
 
 test('retired auxiliary reset does not emit or change the current state mirror', () => {
-  const { relay, transport, events } = relayHarness();
+  const { relay, live, transport, events } = relayHarness();
   relay.subscribe(7);
   transport.emit(full(10));
-  const before = relay.mirror(7);
+  const before = live.mirror(7);
   transport.emit({ v: 1, t: 'reset', cid: 7, epoch: 'e1', info: { stat: { remainingSeconds: 80 } } });
   assert.deepEqual(events.map(event => event.type), ['full']);
-  assert.deepEqual(relay.mirror(7), before);
+  assert.deepEqual(live.mirror(7), before);
   assert.equal(relay.metrics.dropped, 1);
 });
 

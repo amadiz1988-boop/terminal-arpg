@@ -51,7 +51,7 @@ function setup({ relay = new FakeRelay(), exportDelayMs = 20, push = true, expor
     readCharacterControllerStatus: async () => { reads.controller++; return view(); },
     awaitLiveRevision: (charId, revision, timeoutMs) => {
       waits.push({ charId, revision, timeoutMs });
-      return awaitLiveRevision(relay, charId, revision, timeoutMs, { setTimer });
+      return awaitLiveRevision(relay, charId, revision, timeoutMs, { setTimer, live: relay });
     },
   };
   const ensure = runInNewContext(`${body}\nensureIdleFarmSupplyPolicy`, context);
@@ -111,7 +111,7 @@ let checks = 0;
   const started = Date.now();
   const first = farmOperations.run(2, async () => {
     release();
-    const reached = await awaitLiveRevision(relay, 2, 8, 3000, { onAbort: wake => farmOperations.onSuperseded(wake) });
+    const reached = await awaitLiveRevision(relay, 2, 8, 3000, { onAbort: wake => farmOperations.onSuperseded(wake), live: relay });
     return { reached, listeners: relay.listeners.size };
   });
   await gate; await new Promise(r => setImmediate(r));

@@ -12,6 +12,7 @@ import test from 'node:test';
 import '../ops/ro-stack/dashboard/state-delta.js';
 import '../ops/ro-stack/dashboard/supply-travel-guard.js';
 import { PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
+import { createLiveProjection } from '../ops/ro-stack/pa-live-projection.mjs';
 import { createPushReadModel } from '../ops/ro-stack/dashboard-push-read-model.mjs';
 import { StateSseBroker } from '../ops/ro-stack/state-sse.mjs';
 import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
@@ -39,10 +40,11 @@ const slotsOf = f => (f?.inv?.d ?? []).map(slot => `${slot.i}:${slot.id}x${slot.
 function nativeRig() {
   const hub = new FakeHub({ f: { phase: 'AUTO_FARM', mode: 'AUTO_FARM', hp: [10, 10], resident: true, map: 'pay_dun00', x: 21, y: 183, inv: BAG } });
   const relay = new PaNotifyRelay({ transport: hub.connect() });
-  const model = createPushReadModel({ mirror: id => relay.mirror(id) });
+  const live = createLiveProjection({ relay });
+  const model = createPushReadModel({ mirror: id => live.mirror(id) });
   const events = [];
   relay.onEvent(event => { events.push(event); model.accept(event); });
-  return { hub, relay, model, events };
+  return { hub, relay, live, model, events };
 }
 
 // queueItemAction reading the real push read model with the real findInventoryEntry; records every queued command.
@@ -72,26 +74,28 @@ function itemAction(model) {
 }
 
 test('R6 repro: after the farming teleport full (r=MAP, inv without d) the relay mirror still holds every bag slot', () => {
-  const { hub, relay, events } = nativeRig();
+  const { hub, relay, live, events } = nativeRig();
   try {
     relay.subscribe(CID, 'page.a');
-    assert.deepEqual(slotsOf(relay.mirror(CID).f), ['2:601x20', '5:501x97', '9:1101x1'], 'SUB full + bag delta fill the mirror');
+    assert.deepEqual(slotsOf(live.mirror(CID).f), ['2:601x20', '5:501x97', '9:1101x1'], 'SUB full + bag delta fill the mirror');
     const map = hub.teleport(CID, { x: 149, y: 142 });
     assert.equal(map.r, 'MAP');
     assert.deepEqual(Object.keys(map.f.inv).sort(), ['gen', 'n'], 'fixture is Native: the MAP full carries the summary only');
-    const mirror = relay.mirror(CID);
+    const mirror = live.mirror(CID);
     assert.equal(mirror.seq, map.seq, 'the MAP full was applied');
     assert.deepEqual([mirror.f.x, mirror.f.y], [149, 142], 'its other fields replace the mirror');
     assert.deepEqual(slotsOf(mirror.f), ['2:601x20', '5:501x97', '9:1101x1'], 'the bag survives the MAP full');
     assert.equal(mirror.f.inv.gen, 44);
     // A bag change after the full is a slot delta and merges into the kept slots.
     hub.push(CID, { inv: { gen: 45, n: 3, d: [{ i: 5, id: 501, n: 96 }] } });
-    assert.deepEqual(slotsOf(relay.mirror(CID).f), ['2:601x20', '5:501x96', '9:1101x1']);
-    assert.equal(relay.mirror(CID).f.inv.gen, 45);
+    assert.deepEqual(slotsOf(live.mirror(CID).f), ['2:601x20', '5:501x96', '9:1101x1']);
+    assert.equal(live.mirror(CID).f.inv.gen, 45);
     // Live viewers get Native's MAP full as sent (no bag re-sent every teleport); their client keeps its slots.
     const forwarded = events.filter(event => event.type === 'full').at(-1);
     assert.equal(forwarded.seq, map.seq);
     assert.equal(forwarded.f.inv.d, undefined, 'the forwarded MAP full is not padded with the bag');
+    assert.equal(relay.mirror, undefined, 'the relay offers no mirror');
+    assert.equal('f' in relay.channels.get(CID), false, 'the relay channel holds no field values');
   } finally { relay.stop(); }
 });
 
@@ -110,8 +114,8 @@ test('R6 repro: drinking a potion after the farming teleport is queued, not refu
   } finally { relay.stop(); }
 });
 
-// The drain full (like a connect/resubscribe full) is written from the mirror, so it now carries the bag
-// (RCA (b) gap 1: such a full without inv.d left the bag on 「背包載入中」).
+// G8L-211 M4 W4: a connect/resubscribe full is Native's answer to the viewer's SNAP (d:[] then every slot as a delta), never
+// one put together from a mirror (RCA (b) gap 1: a full without the slots that follow left the bag on 「背包載入中」).
 class SlowResponse extends EventEmitter {
   constructor() { super(); this.frames = []; this.blocked = true; this.writableEnded = false; }
   writeHead() {}
@@ -119,13 +123,13 @@ class SlowResponse extends EventEmitter {
   drain() { this.blocked = false; this.emit('drain'); }
   end() { this.writableEnded = true; }
 }
-const sseFulls = response => response.frames.filter(frame => frame.split('\n').includes('event: full'))
+const sseEvents = name => response => response.frames.filter(frame => frame.split('\n').includes(`event: ${name}`))
   .map(frame => JSON.parse(frame.split('\n').find(line => line.startsWith('data: ')).slice(6)));
+const sseFulls = sseEvents('full'), sseDeltas = sseEvents('delta');
 
-// P0 W-P0a: was "a mirror full written after the teleport (drain, as on connect)". A drain writes nothing any more (no frame is
-// dropped below the per-viewer cap); the only mirror full left is the connect one, so a reconnect after the teleport must still
-// carry every bag slot kept across the MAP full. The live viewer gets the MAP full as Native sent it.
-test('a mirror full written after the teleport (a reconnect, as on connect) still carries every bag slot', () => {
+// P0 W-P0a: a drain writes nothing (no frame is dropped below the per-viewer cap). M4 W4: a reconnect after the teleport asks
+// Native once (SNAP) and gets every bag slot back from its answer. The live viewer gets the MAP full as Native sent it.
+test('a reconnect after the teleport takes the Native SNAP answer, which rebuilds every bag slot', () => {
   const { hub, relay } = nativeRig();
   const broker = new StateSseBroker({ relay, changeCheckMs: 600000, heartbeatMs: 600000, loadState: async () => { throw Error('DB/API forbidden'); } });
   try {
@@ -140,9 +144,12 @@ test('a mirror full written after the teleport (a reconnect, as on connect) stil
     const again = new SlowResponse(); again.blocked = false;
     broker.subscribe({ response: again, accountId: 1, characterId: CID, optIn: true, token: 'page.a', resume: true, forceFull: true, request: { url: '/api/state-stream' } });
     const last = sseFulls(again).at(-1);
-    assert.equal(sseFulls(again).length, 1, 'one connect full from the mirror');
+    assert.equal(hub.received.filter(line => line === `SNAP ${CID}`).length, 1, 'one SNAP for the reconnect');
+    assert.equal(sseFulls(again).length, 1, 'one connect full: the Native SNAP answer');
     assert.deepEqual([last.f.x, last.f.y], [149, 142]);
-    assert.deepEqual(slotsOf(last.f), ['2:601x20', '5:501x97', '9:1101x1'], 'the mirror full carries the bag');
+    assert.deepEqual(last.f.inv.d, [], 'the SNAP full is a fresh baseline');
+    const slots = sseDeltas(again).flatMap(frame => frame.f?.inv?.d ?? []);
+    assert.deepEqual(slotsOf({ inv: { d: slots } }), ['2:601x20', '5:501x97', '9:1101x1'], 'the bag follows as Native slot deltas');
   } finally { for (const viewer of [...broker.viewers]) broker.close(viewer); relay.stop(); }
 });
 
@@ -150,59 +157,60 @@ test('a mirror full written after the teleport (a reconnect, as on connect) stil
 function wireRig(token) {
   const transport = new FakeTransport();
   const relay = new PaNotifyRelay({ transport, clock: () => 1000, setTimer: () => ({}), clearTimer: () => {} });
+  const live = createLiveProjection({ relay, clock: () => 1000 });
   relay.subscribe(CID, token);
   transport.emit(full(10, { inv: { gen: 44, n: 3, d: [] } }));
   transport.emit(delta(11, { inv: BAG }));
-  assert.deepEqual(slotsOf(relay.mirror(CID).f), ['2:601x20', '5:501x97', '9:1101x1']);
-  return { transport, relay };
+  assert.deepEqual(slotsOf(live.mirror(CID).f), ['2:601x20', '5:501x97', '9:1101x1']);
+  return { transport, relay, live };
 }
 const MAP_INV = { gen: 44, n: 3 };
 
 test('control: a full of another epoch (map-server restart) does not keep the old slots', () => {
-  const { transport, relay } = wireRig();
+  const { transport, relay, live } = wireRig();
   transport.emit({ ...full(1, { inv: MAP_INV }, 'e2'), r: 'MAP' });
-  assert.equal(relay.mirror(CID).epoch, 'e2');
-  assert.equal(relay.mirror(CID).f.inv.d, undefined, 'no slot of epoch e1 in the e2 mirror');
+  assert.equal(live.mirror(CID).epoch, 'e2');
+  assert.equal(live.mirror(CID).f.inv.d, undefined, 'no slot of epoch e1 in the e2 mirror');
 });
 
 test('control: after a seq gap the next full without d does not resurrect slots the lost deltas may have changed', () => {
-  const { transport, relay } = wireRig();
+  const { transport, relay, live } = wireRig();
   transport.emit(delta(13, { zeny: 1 }));
-  assert.equal(relay.mirror(CID), null, 'gap: waiting for a full');
+  assert.equal(live.mirror(CID), null, 'gap: waiting for a full');
   transport.emit({ ...full(14, { inv: MAP_INV }), r: 'MAP' });
-  assert.equal(relay.mirror(CID).f.inv.d, undefined);
+  assert.equal(live.mirror(CID).f.inv.d, undefined);
 });
 
 test('control: after gone the next full without d does not resurrect the slots', () => {
-  const { transport, relay } = wireRig();
+  const { transport, relay, live } = wireRig();
   transport.emit({ v: 1, t: 'gone', cid: CID, epoch: 'e1', seq: 12, ts: 1, r: 'NOT_RESIDENT', f: {} });
   transport.emit({ ...full(13, { inv: MAP_INV }), r: 'LOAD' });
-  assert.equal(relay.mirror(CID).f.inv.d, undefined);
+  assert.equal(live.mirror(CID).f.inv.d, undefined);
 });
 
 test('control: a viewer with another token takes over the channel, the next full without d does not keep the slots', () => {
-  const { transport, relay } = wireRig('page.a');
+  const { transport, relay, live } = wireRig('page.a');
   relay.subscribe(CID, 'page.b');
   transport.emit({ ...full(12, { inv: MAP_INV }), r: 'MAP' });
-  assert.equal(relay.mirror(CID).seq, 12, 'the takeover full was applied');
-  assert.equal(relay.mirror(CID).f.inv.d, undefined, 'the bag is re-read by the new SUB, not inherited from the old token');
+  assert.equal(live.mirror(CID).seq, 12, 'the takeover full was applied');
+  assert.equal(live.mirror(CID).f.inv.d, undefined, 'the bag is re-read by the new SUB, not inherited from the old token');
 });
 
 test('control: an item consumed by the teleport (Fly Wing, n:0 delta after the MAP full) is gone from the kept slots', () => {
-  const { transport, relay } = wireRig('page.a');
+  const { transport, relay, live } = wireRig('page.a');
   transport.emit({ ...full(12, { inv: { gen: 45, n: 2 } }), r: 'MAP' });
-  assert.deepEqual(slotsOf(relay.mirror(CID).f), ['2:601x20', '5:501x97', '9:1101x1'], 'kept until Native says otherwise');
+  assert.deepEqual(slotsOf(live.mirror(CID).f), ['2:601x20', '5:501x97', '9:1101x1'], 'kept until Native says otherwise');
   transport.emit(delta(13, { inv: { gen: 45, n: 2, d: [{ i: 2, id: 601, n: 0 }] } }));
-  assert.deepEqual(slotsOf(relay.mirror(CID).f), ['5:501x97', '9:1101x1'], 'the vanished slot is deleted by its n:0 delta');
-  assert.equal(relay.mirror(CID).f.inv.n, 2);
+  assert.deepEqual(slotsOf(live.mirror(CID).f), ['5:501x97', '9:1101x1'], 'the vanished slot is deleted by its n:0 delta');
+  assert.equal(live.mirror(CID).f.inv.n, 2);
 });
 
 test('control: a fresh-baseline full (SUB/SNAP, inv d:[]) still replaces the slot set', () => {
-  const { transport, relay } = wireRig();
+  const { transport, relay, live } = wireRig();
   transport.emit({ ...full(12, { inv: { gen: 46, n: 0, d: [] } }), r: 'SNAP_REQUEST' });
-  assert.deepEqual(relay.mirror(CID).f.inv, { gen: 46, n: 0, d: [] });
+  assert.deepEqual(live.mirror(CID).f.inv, { gen: 46, n: 0, d: [] });
   transport.emit(delta(13, { inv: { gen: 46, n: 1, d: [{ i: 1, id: 909, n: 3 }] } }));
-  assert.deepEqual(slotsOf(relay.mirror(CID).f), ['1:909x3']);
+  assert.deepEqual(slotsOf(live.mirror(CID).f), ['1:909x3']);
 });
 
 test('control: the browser client keeps its bag across the same MAP full (one pipeline, no re-read)', () => {

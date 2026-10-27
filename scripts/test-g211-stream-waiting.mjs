@@ -448,7 +448,7 @@ test('a late Native full applies after suspended healthy waiting', async () => {
   assert.deepEqual(b.redirects, []);
   assert.equal(b.c.inspect().state.derived.hp, 4, 'late Native full applies normally');
 });
-test('forceFull reconnect with an existing mirror immediately sends hotFull without reads, SNAP or another SUB', async () => {
+test('forceFull reconnect requests one SNAP and takes the Native answer', async () => {
   const h = await rig(); try {
     h.transport.emit(full(1, { hp: [4, 10] }));
     const frames = [];
@@ -459,10 +459,10 @@ test('forceFull reconnect with an existing mirror immediately sends hotFull with
     const snapshots = h.transport.snapshots.length;
     await h.b.advance(1000, h.broker); // existing per-character SNAP rate limit
     h.broker.subscribe({ response, accountId: 1, characterId: 7, token: 'page.token', optIn: true, forceFull: true });
-    assert.equal(h.transport.snapshots.length, snapshots);
-    assert.equal(frames.filter(f => f.includes('event: full')).length, 1);
+    assert.equal(h.transport.snapshots.length, snapshots + 1);
+    assert.equal(frames.filter(f => f.includes('event: full')).length, 0);
     h.transport.emit(full(2, { hp: [3, 10] }));
-    assert.ok(frames.some(f => f.includes('event: full')));
+    assert.equal(frames.filter(f => f.includes('event: full')).length, 1);
     assert.equal(h.transport.calls.length, calls);
     assert.equal(h.reads(), 0);
   } finally { h.close(); }

@@ -15,8 +15,8 @@ import { FakeTransport, full, delta } from './g211-notify-fixtures.mjs';
 import { base, events, item } from './fixtures/g285-combat-frame.mjs';
 
 const CID = 7, LIMIT = 512 * 1024;
-const stubRelay = (mirror, extra = {}) => ({ mirror: () => mirror, healthy: true, terminal: () => null, subscribe() {}, unsubscribe() {},
-  requestSnapshot() {}, setCommandSource() {}, onEvent() {}, replay: () => null, ...extra });
+const stubRelay = (mirror, extra = {}) => ({ position: () => mirror && { epoch: mirror.epoch, seq: mirror.seq }, healthy: true, terminal: () => null, subscribe() {}, unsubscribe() {},
+  requestSnapshot(cid) { if (mirror) this.publish?.({ type: 'full', cid, ...mirror }); return true; }, setCommandSource() {}, onEvent(listener) { this.publish = listener; }, replay: () => null, ...extra });
 const parse = (text) => {
   const out = [];
   for (const block of text.split('\n\n')) {
@@ -35,7 +35,7 @@ function scripted() {
 test('T-X01-1: a reader that stops reading is cut off once its unsent bytes pass the cap; what it got is in order with no gap, one full', async () => {
   const mirror = { epoch: 'e1', seq: 100, f: { hp: [1, 1] } };
   const logs = [];
-  const broker = new StateSseBroker({ relay: stubRelay(mirror), heartbeatMs: 600_000, changeCheckMs: 600_000, log: (line) => logs.push(line) });
+  const broker = new StateSseBroker({ relay: stubRelay(mirror), live: { mirror: () => mirror, released: () => null }, heartbeatMs: 600_000, changeCheckMs: 600_000, log: (line) => logs.push(line) });
   broker.applySettings({ delta: true });
   let served = null;
   const web = http.createServer((request, response) => {
@@ -85,7 +85,7 @@ test('T-X01-1: a reader that stops reading is cut off once its unsent bytes pass
 test('T-X01-1b: the cap is inclusive: pending + frame == cap is written, one byte more closes', () => {
   const mirror = { epoch: 'e1', seq: 100, f: { hp: [1, 1] } };
   const logs = [];
-  const broker = new StateSseBroker({ relay: stubRelay(mirror), heartbeatMs: 600_000, changeCheckMs: 600_000, log: (line) => logs.push(line), maximumViewerBufferBytes: 4096 });
+  const broker = new StateSseBroker({ relay: stubRelay(mirror), live: { mirror: () => mirror, released: () => null }, heartbeatMs: 600_000, changeCheckMs: 600_000, log: (line) => logs.push(line), maximumViewerBufferBytes: 4096 });
   broker.applySettings({ delta: true });
   const response = scripted();
   broker.subscribe({ response, accountId: 1, characterId: CID, optIn: true, token: 'tok' });
@@ -104,7 +104,7 @@ test('T-X01-1b: the cap is inclusive: pending + frame == cap is written, one byt
 
 test('T-X01-1c: while a write waits for drain, later frames (delta, combat, command) are written in order, none dropped', () => {
   const mirror = { epoch: 'e1', seq: 100, f: { hp: [1, 1] } };
-  const broker = new StateSseBroker({ relay: stubRelay(mirror), heartbeatMs: 600_000, changeCheckMs: 600_000, log() {} });
+  const broker = new StateSseBroker({ relay: stubRelay(mirror), live: { mirror: () => mirror, released: () => null }, heartbeatMs: 600_000, changeCheckMs: 600_000, log() {} });
   broker.applySettings({ delta: true });
   const response = scripted();
   broker.subscribe({ response, accountId: 1, characterId: CID, optIn: true, token: 'tok' });
@@ -122,7 +122,7 @@ test('T-X01-1c: while a write waits for drain, later frames (delta, combat, comm
 });
 
 test('T-X01-3: the largest connect burst stays below half the cap (no close → reconnect → same burst loop)', () => {
-  const broker = new StateSseBroker({ relay: stubRelay(null), heartbeatMs: 600_000, changeCheckMs: 600_000, log() {} });
+  const broker = new StateSseBroker({ relay: stubRelay(null), live: { mirror: () => null, released: () => null }, heartbeatMs: 600_000, changeCheckMs: 600_000, log() {} });
   // 200 end-game gear slots (refine, four cards, five options each): the P01 full (22.6 KB).
   const bag = Array.from({ length: 200 }, (_, i) => ({ i, id: 1000 + i, n: 1, eq: 0, rf: 7, c: [4001, 4002, 4003, 4004], o: [[1, 5, 0], [2, 9, 0], [3, 4, 0], [4, 8, 0], [5, 2, 0]] }));
   const fullBytes = Buffer.byteLength(encodeSseEvent({ event: 'full', id: 'e1:100', data: { v: 1, t: 'full', cid: CID, epoch: 'e1', seq: 100, f: { hp: [1, 1], inv: { gen: 1, d: bag } }, reason: 'connect' } }));
@@ -145,7 +145,7 @@ test('T-X01-4: a viewer closed over the cap reconnects with the same token: repl
   {
     const mirror = { epoch: 'e1', seq: 105, f: { hp: [5, 5] } };
     const ring = [102, 103, 104, 105].map((seq) => ({ type: 'delta', cid: CID, epoch: 'e1', seq, ts: 1, u: 'imm', r: 'X', f: { hp: [seq, seq] } }));
-    const broker = new StateSseBroker({ relay: stubRelay(mirror, { replay: (cid, epoch, last) => ring.filter((e) => e.seq > last) }), heartbeatMs: 600_000, changeCheckMs: 600_000, log() {}, maximumViewerBufferBytes: 2048 });
+    const broker = new StateSseBroker({ live: { mirror: () => mirror, released: () => null }, relay: stubRelay(mirror, { replay: (cid, epoch, last) => ring.filter((e) => e.seq > last) }), heartbeatMs: 600_000, changeCheckMs: 600_000, log() {}, maximumViewerBufferBytes: 2048 });
     broker.applySettings({ delta: true });
     const first = scripted();
     broker.subscribe({ response: first, accountId: 1, characterId: CID, optIn: true, token: 'tok' });
@@ -192,7 +192,7 @@ test('T-X01-4: a viewer closed over the cap reconnects with the same token: repl
 test('T-X01-5: while waiting for drain no heartbeat is written; on drain a dirty viewer is flushed once', async () => {
   const mirror = { epoch: 'e1', seq: 100, f: { hp: [1, 1] } };
   let loads = 0;
-  const broker = new StateSseBroker({ relay: stubRelay(mirror), heartbeatMs: 20, changeCheckMs: 600_000, minimumLoadIntervalMs: 0, log() {},
+  const broker = new StateSseBroker({ relay: stubRelay(mirror), live: { mirror: () => mirror, released: () => null }, heartbeatMs: 20, changeCheckMs: 600_000, minimumLoadIntervalMs: 0, log() {},
     loadState: async () => { loads += 1; return { status: 200, body: { character: { charId: CID, hp: 9 } } }; } });
   broker.applySettings({ delta: true });
   const response = scripted();
@@ -223,7 +223,7 @@ test('T-X01-5: while waiting for drain no heartbeat is written; on drain a dirty
 // socket too; otherwise the ended response keeps its queued bytes outside every viewer limit. A reader that drained is only ended.
 test('T-X01-6: any close of a viewer that waits for drain destroys its socket; a drained viewer is only ended', () => {
   const mirror = { epoch: 'e1', seq: 100, f: { hp: [1, 1] } };
-  const broker = new StateSseBroker({ relay: stubRelay(mirror), heartbeatMs: 600_000, changeCheckMs: 600_000, log() {} });
+  const broker = new StateSseBroker({ relay: stubRelay(mirror), live: { mirror: () => mirror, released: () => null }, heartbeatMs: 600_000, changeCheckMs: 600_000, log() {} });
   broker.applySettings({ delta: true });
   const open = (token) => { const response = scripted(); response.destroyed = 0; response.destroy = function () { this.destroyed += 1; }; broker.subscribe({ response, accountId: 1, characterId: CID, optIn: true, token, sessionHash: 'sess' }); return response; };
   try {
@@ -244,7 +244,7 @@ test('T-X01-6: any close of a viewer that waits for drain destroys its socket; a
 test('T-X01-5b: a viewer that starts waiting for drain during a wake read gets that change after the drain', async () => {
   const mirror = { epoch: 'e1', seq: 100, f: { hp: [1, 1] } };
   let loads = 0, release;
-  const broker = new StateSseBroker({ relay: stubRelay(mirror), heartbeatMs: 600_000, changeCheckMs: 600_000, minimumLoadIntervalMs: 0, wakeLoadIntervalMs: 0, log() {},
+  const broker = new StateSseBroker({ relay: stubRelay(mirror), live: { mirror: () => mirror, released: () => null }, heartbeatMs: 600_000, changeCheckMs: 600_000, minimumLoadIntervalMs: 0, wakeLoadIntervalMs: 0, log() {},
     loadState: () => { loads += 1; return loads === 1 ? new Promise((resolve) => { release = resolve; }) : Promise.resolve({ status: 200, body: { character: { charId: CID, hp: 9 } } }); } });
   broker.applySettings({ delta: true });
   const response = scripted();

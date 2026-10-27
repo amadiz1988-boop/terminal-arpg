@@ -10,7 +10,7 @@ import test from 'node:test';
 import { createPushReadModel } from '../ops/ro-stack/dashboard-push-read-model.mjs';
 import { activeRequestIntent } from '../ops/ro-stack/command-request-intent.mjs';
 import { buildCommandView } from '../ops/ro-stack/command-result-push.mjs';
-import { mergeFields } from '../ops/ro-stack/pa-notify-relay.mjs';
+import { mergeFields } from '../ops/ro-stack/pa-live-projection.mjs';
 import { allocationPayload } from '../ops/ro-stack/command-admission.mjs';
 import { SERVER_AGENT_OWNER } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 import { resolveItemAsset, resolveEquipmentAsset } from '../ops/ro-stack/ro-asset-resolver.mjs';
@@ -67,7 +67,7 @@ function dashboard(frame) {
     resolveItemAsset, localizedItemName: (_id, name) => name, createHash, HttpError, runtimeMode: 'production',
     instanceId: () => 'isolated-p-equip', createPushReadModel, activeRequestIntent, buildCommandView,
     // G8L-211 P-ASYNC-Q: names the sliced code now uses (mirror revision symbol, W2 view builder).
-    stateSseBroker: { relay: { healthy: true, mirror: (id) => (id === CID ? frame : null) }, expectWake() {} },
+    stateSseBroker: { relay: { healthy: true, position: (id) => (id === CID ? frame : null) }, live: { mirror: (id) => (id === CID ? frame : null) }, expectWake() {} },
     farmOperations: { assertCurrent() {} }, notifyPersistentAgentCommand() {},
     ownershipActions: new Set(['equip_item', 'unequip_item']), rolloutGatedActions: new Set(),
     nativeSupplyPolicyCommandEnabled: false, isKafraAction: () => false, isGachaAction: () => false,

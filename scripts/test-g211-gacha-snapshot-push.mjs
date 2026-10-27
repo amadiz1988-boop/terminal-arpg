@@ -11,6 +11,7 @@ import {EventEmitter} from 'node:events';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {PaNotifyRelay} from '../ops/ro-stack/pa-notify-relay.mjs';
+import {createLiveProjection} from '../ops/ro-stack/pa-live-projection.mjs';
 import {FakeHub, FakeTransport, full, delta} from './g211-notify-fixtures.mjs';
 import * as media from '../ops/ro-stack/gacha-media.mjs';
 import * as gacha from '../ops/ro-stack/dashboard/poc/gacha-v1/gacha-client.mjs';
@@ -26,26 +27,27 @@ const hint = (extra = {}, cid = 7, epoch = 'e1') => ({v: 1, t: 'service', cid, e
 // ---------------------------------------------------------------- relay (W1)
 function relayRig() {
   const transport = new FakeTransport(), relay = new PaNotifyRelay({transport});
+  const live = createLiveProjection({relay});
   transport.up();
   relay.subscribe(7, 'page.7');
   const events = [];
   relay.onEvent((e) => events.push(e));
-  return {transport, relay, events, services: () => events.filter((e) => e.type === 'service'), stop: () => relay.stop()};
+  return {transport, relay, live, events, services: () => events.filter((e) => e.type === 'service'), stop: () => relay.stop()};
 }
 
 test('W1: a valid GACHA hint after the full reaches the listeners with only its own fields, and moves neither seq nor mirror', () => {
   const h = relayRig();
   try {
     h.transport.emit(full(1, {map: 'g8l_hub'}));
-    const seq = h.relay.mirror(7).seq, mirrored = JSON.stringify(h.relay.mirror(7).f);
+    const seq = h.live.mirror(7).seq, mirrored = JSON.stringify(h.live.mirror(7).f);
     h.transport.emit(hint());
     h.transport.emit(hint({rev: 6, lost: 2}));
     const out = h.services();
     assert.equal(out.length, 2);
     assert.deepEqual(out[0], {...hint(), type: 'service', cid: 7});
     assert.equal(out[1].lost, 2);
-    assert.equal(h.relay.mirror(7).seq, seq, 'a hint does not take a seq');
-    assert.equal(JSON.stringify(h.relay.mirror(7).f), mirrored, 'a hint does not touch the mirrored fields');
+    assert.equal(h.live.mirror(7).seq, seq, 'a hint does not take a seq');
+    assert.equal(JSON.stringify(h.live.mirror(7).f), mirrored, 'a hint does not touch the mirrored fields');
     assert.equal(h.relay.metrics.dropped, 0);
   } finally { h.stop(); }
 });
@@ -256,7 +258,7 @@ function chain({enabled = true, page = 'gacha', failRead = null} = {}) {
   // DB rows as the server's /api/gacha sees them. `native` is what readNative would project once the snapshot is consistent.
   const db = {native: null, liveReads: 0, nativeReads: 0};
   const liveRow = async () => { db.liveReads += 1; return {fresh: true, map: 'pay_dun00', revision: 5, accountId: 8, charId: 7}; };
-  const gachaLive = media.gachaHubLive((id) => relay.mirror(id), liveRow, (id) => relay.released(id) ?? null);
+  const gachaLive = media.gachaHubLive((id) => broker.live.mirror(id), liveRow, (id) => broker.live.released(id) ?? null);
   const account = {accountId: 8, characterId: 7};
   const gets = [], nodes = new Map(), timers = new Map(), sse = [];
   let timerId = 0, serveError = null, gate = null;
@@ -355,7 +357,7 @@ test('GACHA-PUSH core (r3~r5): arrive on the World Tree first, the snapshot is w
     assert.equal(canDraw(h), true, 'the page is usable');
     assert.equal(h.get("closedReason('draw', 'refine')"), '');
     assert.equal(h.pushTimers.size + h.timers.size, timersBefore, 'no timer was added');
-    assert.equal(h.relay.mirror(7).seq, h.hub.seqs.get(7), 'the hint took no seq');
+    assert.equal(h.broker.live.mirror(7).seq, h.hub.seqs.get(7), 'the hint took no seq');
   } finally { h.stop(); }
 });
 
