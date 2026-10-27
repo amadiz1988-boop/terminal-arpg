@@ -4,7 +4,7 @@
 // or an anchor drift is not a kill.   node scripts/test-w-result-a-mutations.mjs
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { freemem } from 'node:os';
+import {ensureFreeMemory} from './lib/resource-wait.mjs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -43,7 +43,7 @@ const MUTANTS = [
   ['K5: mail shows the code', 'mail-panel.mjs', TABLE, "ReasonText.display(code, 'mail', ReasonText.GENERIC) || ReasonText.GENERIC", 'code'],
 ];
 const run = (tests, hook = null) => {
-  if (freemem() < 4 * 2 ** 30) throw new Error('STOP: available memory below 4 GiB');
+  ensureFreeMemory(4 * 2 ** 30);
   return spawnSync(process.execPath, ['--max-old-space-size=2048',
     ...(hook ? ['--import=data:text/javascript;base64,' + Buffer.from(hook).toString('base64')] : []),
     '--test', '--test-concurrency=1', '--test-timeout=30000', ...tests],

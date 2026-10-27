@@ -5,7 +5,7 @@
 // Usage: node scripts/g211-tt/mutants.mjs [--product <dir>] [--only M3] [--from M49] [--json <path>]
 import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, rmSync } from 'node:fs';
-import { freemem } from 'node:os';
+import { ensureFreeMemory } from '../lib/resource-wait.mjs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FRAMEWORK_MUTANTS } from '../lib/g211-tt/mutant.mjs';
@@ -53,7 +53,7 @@ for (const id of Object.keys(FRAMEWORK_MUTANTS)) if (!EXPECT[id]) throw new Erro
 function run(cwd, env, label, expected = EXPECT[label]) {
   const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Taipei', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
   const floor = hour >= 18 ? 6.4 : 3;
-  if (freemem() / 2 ** 30 < floor) throw new Error(`MEMORY_FLOOR:${floor} GiB; mutation run stopped`);
+  ensureFreeMemory(floor * 2 ** 30);
   const result = spawnSync(process.execPath, ['--max-old-space-size=2048', '--test', '--test-concurrency=1', '--test-timeout=120000',
     `--test-reporter=${new URL('../lib/g211-tt/mutation-results.mjs', import.meta.url).href}`, ...TESTS],
     { cwd, env: { ...process.env, ...env, NODE_OPTIONS: '--max-old-space-size=2048' }, encoding: 'utf8', timeout: 300000, maxBuffer: 64 * 1024 * 1024 });

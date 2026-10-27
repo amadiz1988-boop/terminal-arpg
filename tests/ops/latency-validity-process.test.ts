@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { freemem } from 'node:os';
+import {waitForFreeMemorySync} from '../../scripts/lib/resource-wait.mjs';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -9,7 +9,7 @@ const harness = new URL('../../scripts/g211-latency-harness.mjs', import.meta.ur
 // CPU validity is no longer a merge-gate contract. Keep the process boundary to prove that
 // host counters are never consulted, virtual results repeat, and mocks are always restored.
 function measureInProcess(mode: string) {
-  expect(freemem(), 'At least 4 GiB must be available before starting a child').toBeGreaterThanOrEqual(4 * 2 ** 30);
+  waitForFreeMemorySync(4 * 2 ** 30);
   const child = spawnSync(process.execPath, ['--max-old-space-size=512', '--input-type=module', '--eval', `
     import assert from 'node:assert/strict';
     import { registerHooks } from 'node:module';

@@ -125,8 +125,8 @@ check(/_g211_run_owner/.test(migCode) && (migCode.match(/DROP DATABASE/g) ?? [])
 check(/FIXTURE-ONLY DDL/.test(mig) && /bypass/i.test(mig), 'fixture: direct DDL under load is labelled a fixture-only measurement that bypasses the guard');
 check(mig.indexOf('REFUSED_QUEUED_ROWS') > 0 && mig.indexOf('REFUSED_QUEUED_ROWS') < mig.indexOf("SET command_status='CONFIRMED'"), 'fixture: the real apply tool is shown refusing QUEUED rows before QUEUED is cleared');
 check(!/first\[10\]|lastSet\(/.test(migCode), 'fixture: no inline-row accept output parsing');
-check(/freemem\(\) < MIN_FREE/.test(migCode) && /6\.4 \* 2 \*\* 30/.test(migCode) && /memGuard\('load batch/.test(migCode) && (migCode.match(/memGuard\(/g) ?? []).length >= 8 && /finally \{\s*try \{ cleanup\(\)/.test(migCode),
-  'fixture: free memory < 6.4 GiB stops before each load batch and DDL, finally still cleans up');
+check(/waitForFreeMemorySync\(MIN_FREE/.test(migCode) && /6\.4 \* 2 \*\* 30/.test(migCode) && /memGuard\('load batch/.test(migCode) && (migCode.match(/memGuard\(/g) ?? []).length >= 8 && /finally \{\s*try \{ cleanup\(\)/.test(migCode),
+  'fixture: free memory < 6.4 GiB (after the bounded wait) stops before each load batch and DDL, finally still cleans up');
 // The fixture is only executed when it implements --dry-run and refuses unknown options; otherwise an unknown flag
 // would be ignored and the fixture would run against a real database.
 if (!/'dry-run'/.test(migCode) || !/UNKNOWN_OPTION/.test(migCode)) check(false, 'fixture implements --dry-run and refuses unknown options (not executed by this test until it does)');

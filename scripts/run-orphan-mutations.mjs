@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {mkdtempSync} from 'node:fs';
-import {freemem, tmpdir} from 'node:os';
+import {tmpdir} from 'node:os';
+import {ensureFreeMemory} from './lib/resource-wait.mjs';
 import {join} from 'node:path';
 
 const outputRequired = new Set([
@@ -16,7 +17,7 @@ const files = process.argv.slice(2);
 assert.ok(files.length && new Set(files).size === files.length);
 for (const file of files) {
   assert.ok(allowed.has(file), `not an approved isolated mutation: ${file}`);
-  assert.ok(freemem() >= 4 * 2 ** 30, 'mutation start requires 4 GiB available memory');
+  ensureFreeMemory(4 * 2 ** 30, {label: `mutation start ${file}`});
   const args = ['--max-old-space-size=2048', file];
   if (outputRequired.has(file)) {
     const out = mkdtempSync(join(tmpdir(), 'g211-orphan-mutations-'));
@@ -29,5 +30,5 @@ for (const file of files) {
   });
   if (run.error) console.error(run.error);
   if (run.error || run.status !== 0) {process.exitCode = run.status || 1; break;}
-  assert.ok(freemem() >= 3 * 2 ** 30, 'mutation stop floor is 3 GiB available memory');
+  ensureFreeMemory(3 * 2 ** 30, {label: `mutation stop floor ${file}`});
 }

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import vm from 'node:vm';
 import {readFileSync, mkdirSync, writeFileSync} from 'node:fs';
-import {freemem} from 'node:os';
+import {ensureFreeMemory} from './lib/resource-wait.mjs';
 import {EventEmitter} from 'node:events';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
@@ -423,7 +423,7 @@ const pocMutations = [
     pattern: 'public minimap older markers', expected: 'older markers need distinct baseline cursor identities'},
 ];
 for (const mutation of pocMutations) test(`r14e2: reverse mutant ${mutation.name}`, {timeout: 25000}, () => {
-  assert.ok(freemem() >= 4 * 2 ** 30, 'at least 4 GiB available before mutant');
+  ensureFreeMemory(4 * 2 ** 30);
   const target = new URL('../ops/ro-stack/dashboard/poc/minimap-live-combat/' + mutation.file, import.meta.url);
   const original = readFileSync(target, 'utf8');
   assert.equal(original.split(mutation.from).length, 2, 'exactly one mutation seed');

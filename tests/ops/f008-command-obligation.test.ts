@@ -1,7 +1,7 @@
 import {expect, it, vi} from 'vitest';
 import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
-import {freemem} from 'node:os';
+import {waitForFreeMemorySync} from '../../scripts/lib/resource-wait.mjs';
 import vm from 'node:vm';
 import {browserRecoveryFixture} from '../../scripts/lib/browser-recovery-fixture.mjs';
 
@@ -17,7 +17,7 @@ function gate<T>() {
 // Only HTTP, EventSource and browser primitives are fixtures. Neither the consumer,
 // its production serviceRequest path, the command bus, journal nor replay is replaced.
 it('F008: an accepted-before-disconnect consumer retains its exact C8 obligation and confirms once with values, without world reads', async () => {
-  expect(freemem()).toBeGreaterThanOrEqual(4 * 2 ** 30);
+  waitForFreeMemorySync(4 * 2 ** 30);
   const shared = browserRecoveryFixture(), owner = {accountId: 3, charId: 7};
   const storage = {...shared.storage, removeItem: (key: string) => {shared.data.delete(key);}};
   const id = 'f0084567-e89b-42d3-a456-426614174000';

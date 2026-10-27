@@ -11,7 +11,7 @@ import {Readable} from 'node:stream';
 import {randomUUID} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
-import {freemem} from 'node:os';
+import {ensureFreeMemory} from './lib/resource-wait.mjs';
 import {fileURLToPath} from 'node:url';
 import {readRepo, between, functionSource} from './lib/g211-tt/dashboard-slice.mjs';
 import {createCommandGate} from '../ops/ro-stack/command-gate.mjs';
@@ -78,7 +78,7 @@ test('F091 F097 mutations: a restored route, registration, write or automatic PO
     "function renderOnboarding(onboarding, character, running, live) { api('/api/onboarding/advance', {method:'POST'});", 'real render sends 0 onboarding POSTs']);
   const env = {...process.env}; delete env.NODE_TEST_CONTEXT;
   for (const [name, relative, from, to, expected] of cases) {
-    assert.ok(freemem() >= 4 * 1024 ** 3, 'STOP: available memory below 4 GiB');
+    ensureFreeMemory(4 * 1024 ** 3);
     const target = fileURLToPath(new URL(relative, import.meta.url));
     assert.equal(readFileSync(target, 'utf8').split(from).length, 2, name + ' unique anchor');
     const hook = `import fs from 'node:fs'; import {syncBuiltinESMExports, registerHooks} from 'node:module'; import {fileURLToPath} from 'node:url';

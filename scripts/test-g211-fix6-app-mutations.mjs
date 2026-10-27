@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { freemem } from 'node:os';
+import {ensureFreeMemory} from './lib/resource-wait.mjs';
 import { fileURLToPath } from 'node:url';
 const app = fileURLToPath(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url));
 const test = fileURLToPath(new URL('./test-g211-fix6-app.mjs', import.meta.url));
@@ -45,7 +45,7 @@ const mutations = [
   ['skill-bfcache-no-resume', 'for (const projection of skillCommandProjections.values()) if (projection.charId === charId) projection.resume?.();', ''],
   ['skill-bfcache-restarts-deadline', 'settled = await globalThis.StateDelta.followResult(commandId, { ...scope, charId: skillCharId, deadlineMs: null,', 'settled = await globalThis.StateDelta.followResult(commandId, { ...scope, charId: skillCharId, deadlineMs: 15000,'],
 ];
-assert.ok(freemem() >= 6.4 * 2 ** 30, 'STOP: available system memory below 6.4 GiB');
+ensureFreeMemory(6.4 * 2 ** 30);
 const baseline = spawnSync(process.execPath, ['--max-old-space-size=2048', test],
   { encoding: 'utf8', timeout: 30_000, maxBuffer: 2 * 1024 * 1024, windowsHide: true });
 if (process.env.G211_APP_MUTATION_LOG_DIR) writeFileSync(`${process.env.G211_APP_MUTATION_LOG_DIR}/app-mutation-baseline.log`, (baseline.stdout ?? '') + (baseline.stderr ?? ''));
@@ -53,7 +53,7 @@ assert.equal(baseline.error, undefined, 'baseline must not time out');
 assert.equal(baseline.status, 0, 'baseline must pass before any mutation can count as killed');
 let killed = 0;
 for (const [name, from, to, pattern] of mutations) {
-  assert.ok(freemem() >= 6.4 * 2 ** 30, 'STOP: available system memory below 6.4 GiB');
+  ensureFreeMemory(6.4 * 2 ** 30);
   assert.equal(source.split(from).length, 2, `unique mutation anchor: ${name}`);
   const hook = `import fs from 'node:fs'; import {syncBuiltinESMExports} from 'node:module';
     const original=fs.readFileSync; const app=${JSON.stringify(app)};

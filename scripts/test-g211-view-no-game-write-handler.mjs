@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import vm from 'node:vm';
 import {spawnSync} from 'node:child_process';
-import {freemem} from 'node:os';
+import {ensureFreeMemory} from './lib/resource-wait.mjs';
 import {readFileSync, writeFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import * as observation from '../ops/ro-stack/web-observation.mjs';
@@ -86,7 +86,7 @@ test('p2 quest mutations: viewing side effects and projection mutation are kille
   for (const [name, from, to, failure, testFile, pattern, targetFile] of mutants) {
     const target = fileURLToPath(new URL(targetFile ?? '../ops/ro-stack/dashboard.mjs', import.meta.url));
     const original = targetFile ? readFileSync(target, 'utf8') : source;
-    assert.ok(freemem() >= 4 * 1024 ** 3, 'STOP: available memory below 4 GiB');
+    ensureFreeMemory(4 * 1024 ** 3);
     assert.equal(original.split(from).length, 2, `${name}: unique mutation anchor`);
     // Dashboard is evaluated as VM slices, so intercept its source read as well as module loads.
     const hook = `import fs from 'node:fs'; import {syncBuiltinESMExports, registerHooks} from 'node:module'; import {fileURLToPath} from 'node:url';
