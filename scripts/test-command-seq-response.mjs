@@ -129,7 +129,7 @@ function harness() {
       db.nativeWakes++;
       return { then() { throw new Error('HTTP acceptance must not await the Native wake/result'); } };
     } };
-  const queue = runInNewContext(section('function buildAgentCommandInsertSql(', '\n// P2I canonical job-commit') + '\nqueueOwnershipCommand', context);
+  const queue = runInNewContext(section('function buildAgentCommandInsertSql(', '\nawait sql(`CREATE TABLE IF NOT EXISTS web_sessions (') + '\nqueueOwnershipCommand', context);
   const inRequest = (body, viewer, execute) => runWithHandlerNativeWaitContext({ mode: 'test', onViolation: e => violations.push(e) },
     () => withRegisteredCommand(body.action, () => withRequestIntent(requestIntent(viewer, body, '/api/ro/agents/7/ownership/commands'), execute)));
   const post = (body, viewer = account) => inRequest(body, viewer, async () => {

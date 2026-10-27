@@ -21,7 +21,7 @@ import { isGachaAction } from '../ops/ro-stack/gacha-transaction.mjs';
 // its top level opens runtime services and performs schema operations.
 const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
 const begin = source.indexOf('async function queueOwnershipCommand(');
-const end = source.indexOf('// P2I canonical job-commit transport.', begin);
+const end = source.indexOf('await sql(`CREATE TABLE IF NOT EXISTS web_sessions (', begin);
 assert.ok(begin >= 0 && end > begin);
 const controller = source.slice(begin, end).trim();
 assert.ok(controller.endsWith('}'));

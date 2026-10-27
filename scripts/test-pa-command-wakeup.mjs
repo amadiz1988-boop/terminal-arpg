@@ -79,7 +79,7 @@ export function fixture({ failInsert = false, pending = false, notify = () => {}
   const api = runInNewContext([
     between('async function withStatCommandLock(', '\nfunction rejectedStatResult('),
     between('function buildAgentCommandInsertSql(', '\nasync function queueOwnershipCommand('),
-    between('async function queueOwnershipCommand(', '\n// P2I canonical job-commit'),
+    between('async function queueOwnershipCommand(', '\nawait sql(`CREATE TABLE IF NOT EXISTS web_sessions ('),
     '({withStatCommandLock, queueOwnershipCommand, STATE_REVISION})',
   ].join('\n'), {
     HttpError, createHash, randomUUID, activeRequestIntent, buildCommandView, commandWriteGrant, enqueueCommand, allocationPayload, SERVER_AGENT_OWNER, statCommandLocks: new Map(),

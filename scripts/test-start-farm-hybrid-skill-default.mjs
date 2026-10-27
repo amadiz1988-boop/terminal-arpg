@@ -23,7 +23,7 @@ const source = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.me
 const buildStart = source.indexOf('async function buildCanonicalFarmRules(');
 const buildEnd = source.indexOf('async function nativeSupplyServicePlan(', buildStart);
 const queueStart = source.indexOf('async function queueOwnershipCommand(');
-const queueEnd = source.indexOf('// P2I canonical job-commit transport.', queueStart);
+const queueEnd = source.indexOf('await sql(`CREATE TABLE IF NOT EXISTS web_sessions (', queueStart);
 assert.ok(buildStart >= 0 && buildEnd > buildStart && queueStart >= 0 && queueEnd > queueStart);
 assert.match(source.slice(queueEnd), /return json\(response, 202, \{\s*command: await queueOwnershipCommand\(account, charId, body, resolved\)/);
 

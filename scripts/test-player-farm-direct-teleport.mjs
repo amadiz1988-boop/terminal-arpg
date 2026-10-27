@@ -88,7 +88,7 @@ const gate = createFarmOperationLifecycle();
 const policyEntered = deferred(), policyRelease = deferred();
 let inserts = 0;
 const queueSource = source.slice(source.indexOf('async function queueOwnershipCommand('),
-  source.indexOf('// P2I canonical job-commit transport.'));
+  source.indexOf('await sql(`CREATE TABLE IF NOT EXISTS web_sessions ('));
 const actualQueue = runInNewContext(`${queueSource}\nqueueOwnershipCommand`, {
   farmOperations: gate, ownershipActions: new Set(['start_farm']), rolloutGatedActions: new Set(),
   isKafraAction, isGachaAction, activeRequestIntent, allocationPayload, SERVER_AGENT_OWNER, STATE_REVISION: Symbol('fixture revision'),
