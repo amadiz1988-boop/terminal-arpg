@@ -4,10 +4,11 @@ import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync}
 import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 import {createRequire} from 'node:module';
+import {runInNewContext} from 'node:vm';
 import {readNativeFiles} from '../../scripts/g211-tt/sync-native-contract.mjs';
 
 const {load} = createRequire(import.meta.url)('js-yaml') as {load: (input: string) => unknown};
-type Step = {name?: string; run?: string; 'continue-on-error'?: boolean};
+type Step = {name?: string; run?: string; if?: string; 'continue-on-error'?: boolean};
 const workflow = load(readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8')) as {
   jobs: {test: {steps: Step[]}};
 };
@@ -253,6 +254,130 @@ it('sync reader freezes the actual source SHA before a shared ref moves during i
     expect(result.status, result.stdout + result.stderr).toBe(0);
     expect(JSON.parse(result.stdout)).toEqual({sha: f.locked, bytes: f.first});
     expect(f.git('rev-parse', 'origin/main')).toBe(f.latest);
+  } finally { f.dispose(); }
+}, 120_000);
+
+it('invalid lock strings are rejected before any Native Git access, independently of commit identity validation', () => {
+  const f = lockedFixture();
+  try {
+    const trace = join(f.root, 'git-trace');
+    for (const nativeSha of ['origin/main', f.locked.slice(0, 7), f.locked.toUpperCase()]) {
+      writeFileSync(f.manifest, JSON.stringify({nativeSha}));
+      writeFileSync(trace, '');
+      const result = f.run(snapshot, {...f.env, GIT_TRACE: trace.replaceAll('\\', '/')});
+      expect(result.error).toBeUndefined();
+      expect(result.status, result.stdout + result.stderr).not.toBe(0);
+      expect(result.stderr).toContain('Native lock requires manifest.nativeSha: full commit SHA; no main fallback');
+      expect(readFileSync(trace, 'utf8')).toBe('');
+      expect(readFileSync(f.envFile, 'utf8')).toBe('');
+      expect(existsSync(join(f.root, 'native-main-fixture'))).toBe(false);
+    }
+  } finally { f.dispose(); }
+}, 120_000);
+
+it('an annotated tag object SHA cannot stand in for the exact locked commit identity', () => {
+  const f = lockedFixture();
+  try {
+    f.git('-c', 'tag.gpgsign=false', 'tag', '-a', 'lock-tag', f.locked, '-m', 'not a commit object');
+    const tag = f.git('rev-parse', 'refs/tags/lock-tag');
+    expect(f.git('cat-file', '-t', tag)).toBe('tag');
+    expect(f.git('rev-parse', `${tag}^{commit}`)).toBe(f.locked);
+    expect(tag).not.toBe(f.locked);
+    writeFileSync(f.manifest, JSON.stringify({nativeSha: tag}));
+    const result = f.run(snapshot);
+    expect(result.error).toBeUndefined();
+    expect(result.status, result.stdout + result.stderr).not.toBe(0);
+    expect(readFileSync(f.envFile, 'utf8')).toBe('');
+    expect(existsSync(join(f.root, 'native-main-fixture'))).toBe(false);
+    expect(f.git('rev-parse', 'HEAD')).toBe(f.latest);
+    expect(f.git('status', '--porcelain')).toBe('');
+  } finally { f.dispose(); }
+}, 120_000);
+
+it('notify and npmtest run only after a successful snapshot and never after failure, skip or cancellation', () => {
+  const f = lockedFixture();
+  try {
+    writeFileSync(f.manifest, JSON.stringify({nativeSha: '1'.repeat(40)}));
+    const failed = f.run(snapshot);
+    expect(failed.error).toBeUndefined();
+    expect(failed.status, failed.stdout + failed.stderr).not.toBe(0);
+    expect(readFileSync(f.envFile, 'utf8')).toBe('');
+    const consumers = ['notify（test:g211-notify）', 'npmtest（npm test）'].map(name => {
+      const step = steps.find(candidate => candidate.name === name);
+      expect(step, name).toBeDefined();
+      return step!;
+    });
+    const marker = join(f.root, 'consumer-runs');
+    for (const [outcome, cancelled, expected] of [
+      ['success', false, true], ['failure', false, false], ['skipped', false, false],
+      ['cancelled', false, false], ['success', true, false], ['failure', true, false],
+    ] as const) {
+      writeFileSync(marker, '');
+      for (const step of consumers) {
+        // These conditions use the shared JS/Actions boolean operators. Bracket access preserves dashed step IDs.
+        const expression = (step.if ?? 'success()').replace(/^\s*\$\{\{|\}\}\s*$/g, '')
+          .replace(/\bsteps\.([\w-]+)/g, 'steps["$1"]');
+        const enabled = runInNewContext(expression, {
+          cancelled: () => cancelled, success: () => outcome === 'success',
+          steps: {'native-snapshot': {outcome}},
+        }, {timeout: 1000});
+        expect(enabled, `${step.name}: ${outcome}, cancelled=${cancelled}`).toBe(expected);
+        // Probe the command boundary, not the expensive suites; the YAML condition itself is unchanged.
+        if (enabled) {
+          const result = f.run({...step, run: 'printf "ran\\n" >> "$RUNNER_TEMP/consumer-runs"'});
+          expect(result.error).toBeUndefined();
+          expect(result.status, result.stdout + result.stderr).toBe(0);
+        }
+      }
+      expect(readFileSync(marker, 'utf8')).toBe(expected ? 'ran\nran\n' : '');
+    }
+  } finally { f.dispose(); }
+}, 120_000);
+
+it('fetches the exact locked commit from origin when the local source has never had that object', () => {
+  const f = lockedFixture();
+  try {
+    const origin = join(f.root, 'origin');
+    const remoteGit = (...args: string[]) => execFileSync('git', ['-C', origin, ...args], {
+      encoding: 'utf8', timeout: 30_000, windowsHide: true,
+    }).trim();
+    execFileSync('git', ['clone', '--no-hardlinks', f.source, origin], {
+      encoding: 'utf8', timeout: 30_000, windowsHide: true,
+    });
+    remoteGit('config', 'user.name', 'CI remote fixture');
+    remoteGit('config', 'user.email', 'ci-remote@example.invalid');
+    remoteGit('config', 'core.autocrlf', 'false');
+    const bytes = '{"commands":["origin-only-lock"]}\n';
+    writeFileSync(join(origin, 'tools/pa-command-contract/command-actions.json'), bytes);
+    remoteGit('add', 'tools/pa-command-contract/command-actions.json');
+    remoteGit('-c', 'commit.gpgsign=false', 'commit', '-m', 'new origin-only lock after local clone');
+    const locked = remoteGit('rev-parse', 'HEAD');
+    f.git('remote', 'set-url', 'origin', origin.replaceAll('\\', '/'));
+    const missing = spawnSync('git', ['-C', f.source, 'cat-file', '-e', `${locked}^{commit}`], {
+      encoding: 'utf8', timeout: 30_000, windowsHide: true,
+    });
+    expect(missing.error).toBeUndefined();
+    expect(missing.status, missing.stderr).toBe(128);
+    const refs = f.git('for-each-ref', '--format=%(refname) %(objectname)');
+    const fetchHead = join(f.source, '.git/FETCH_HEAD');
+    expect(existsSync(fetchHead)).toBe(false);
+    writeFileSync(f.manifest, JSON.stringify({nativeSha: locked}));
+    const result = f.run(snapshot);
+    expect(result.error).toBeUndefined();
+    expect(result.status, result.stdout + result.stderr).toBe(0);
+    expect(f.git('rev-parse', `${locked}^{commit}`)).toBe(locked);
+    const effective = {...f.env, ...f.exported()};
+    const pinned = readNativeFiles(effective.NATIVE_REPO!, effective.NATIVE_REF);
+    expect(pinned.sha).toBe(locked);
+    expect(pinned.files.get('command-actions.json')?.toString()).toBe(bytes);
+    expect(readFileSync(join(effective.NATIVE_REPO!, 'tools/pa-command-contract/command-actions.json'), 'utf8')).toBe(bytes);
+    expect(f.git('rev-parse', 'HEAD')).toBe(f.latest);
+    expect(existsSync(fetchHead)).toBe(false);
+    const cleaned = f.run(cleanup, effective);
+    expect(cleaned.status, cleaned.stdout + cleaned.stderr).toBe(0);
+    expect(f.git('for-each-ref', '--format=%(refname) %(objectname)')).toBe(refs);
+    expect(f.git('status', '--porcelain')).toBe('');
+    expect(remoteGit('status', '--porcelain')).toBe('');
   } finally { f.dispose(); }
 }, 120_000);
 
