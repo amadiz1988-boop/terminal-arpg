@@ -25,12 +25,13 @@ const start=html.lastIndexOf('<section',html.indexOf('id="worldMapOverlay"'));
 // The next cardArtPreview div is the exact end of the accepted world-map markup.
 const card=html.indexOf('id="cardArtPreview"'), markupEnd=html.lastIndexOf('<div',card);
 const markup=html.slice(start,markupEnd).replace('data-game-src=','src=');
-let mode='late', current='prontera', target=null, arrivalAt=Infinity, saved='payon', events=[];
+const SAVED='payon';
+let mode='late', current='prontera', target=null, arrivalAt=Infinity, events=[];
 const summary=(id,name)=>({id,name,normalMonsterCount:1,levelRange:{min:1,max:10},primaryMonsters:[]});
 function data(){
  if(Date.now()>=arrivalAt&&target)current=target;
  const towns=[{map:'prontera',name:'中央之城 普隆德拉'},{map:'geffen',name:'魔法之都 吉芬'},{map:'payon',name:'山岳之都 斐揚'}].map(t=>({...t,buttonState:t.map===current?'ALREADY_ON_TARGET_MAP':'AVAILABLE'}));
- return {player:{currentMap:current,phase:'AUTO_FARM',savedTown:{map:saved,name:saved},savedTownSetupRequired:false},towns,
+ return {player:{currentMap:current,phase:'AUTO_FARM',savedTown:{map:SAVED,name:SAVED},savedTownSetupRequired:false},towns,
  maps:['prt_fild08','pay_dun00'].map(map=>({map,buttonState:'AVAILABLE',farmSelectionAvailable:true,minLevel:1,cost:0,cooldownSeconds:60})),
  destinationList:{towns,wild:[{map:'prt_fild08',name:'普隆德拉原野'}],caves:[{map:'pay_dun00',name:'斐揚洞穴一樓'}]},
  worldMap:{regions:[],maps:{prt_fild08:summary('prt_fild08','普隆德拉原野'),pay_dun00:summary('pay_dun00','斐揚洞穴一樓')}}};
@@ -63,7 +64,7 @@ http.createServer(async(req,res)=>{
  const url=new URL(req.url,'http://fixture');
  const send=(status,body,type='application/json')=>{res.writeHead(status,{'content-type':type,'cache-control':'no-store'});res.end(body);};
  if(url.pathname==='/'){
-  mode=url.searchParams.get('scenario')||'late';current='prontera';target=null;arrivalAt=Infinity;saved='payon';events=[];
+  mode=url.searchParams.get('scenario')||'late';current='prontera';target=null;arrivalAt=Infinity;events=[];
   return send(200,`<!doctype html><html><head>${head}<style>#fixtureEvidence{display:block;max-width:100%;overflow-wrap:anywhere;font-size:10px}</style></head><body><main id="game"><p>隔離呈現測試，無真實玩家交易</p><button id="openWorldMap">彩虹橋</button><output id="fixtureEvidence"></output>${markup}<audio id="bgm"></audio></main><script src="/__harness.js"></script></body></html>`,'text/html; charset=utf-8');
  }
  if(url.pathname==='/__harness.js')return send(200,harness,'text/javascript; charset=utf-8');
