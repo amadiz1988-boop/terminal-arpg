@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {progressChild} from './lib/progress-child.mjs';
 import {readFileSync} from 'node:fs';
-import {freemem} from 'node:os';
+import {ensureFreeMemory} from './lib/resource-wait.mjs';
 import {fileURLToPath} from 'node:url';
 import {mutationResult} from './lib/g211-tt/mutation-results.mjs';
 const root = new URL('../', import.meta.url), cli = 'ops/ro-stack/tests/player-tooling/admin-game-cli.mjs';
@@ -50,13 +50,13 @@ export default async function* (source) {
  for (const timeout of timeouts) yield JSON.stringify(timeout) + '\\n';
 }`);
 async function run(spec) {
-  assert.ok(freemem() >= 4 * 2 ** 30, '4 GiB free before child');
+  ensureFreeMemory(4 * 2 ** 30);
   const env = {...process.env}; delete env.NODE_TEST_CONTEXT; delete env.G211_ADMIN_MUTATION;
   if (spec) env.G211_ADMIN_MUTATION = JSON.stringify({...spec, url: new URL(spec.file, root).href});
   const result = await progressChild(process.execPath, ['--max-old-space-size=512', ...(spec ? ['--import', hook] : []),
     '--test', '--test-concurrency=1', '--test-timeout=120000', '--test-reporter=' + reporter, 'scripts/test-admin-game-cli.mjs', 'scripts/test-g211-cli-shutdown.mjs'],
   {cwd: fileURLToPath(root), env, windowsHide: true, encoding: 'utf8', maxBuffer: 1024 * 1024});
-  assert.ok(freemem() >= 3 * 2 ** 30, '3 GiB free floor');
+  ensureFreeMemory(3 * 2 ** 30);
   const outcome = mutationResult(result, spec?.expect);
   if (spec?.expect === 'close cancels the parser body') {
     const records = result.stdout.trim().split('\n').map(line => JSON.parse(line));

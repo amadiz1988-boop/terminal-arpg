@@ -2,8 +2,8 @@
 import {execFileSync} from 'node:child_process';
 import {registerHooks} from 'node:module';
 import {performance} from 'node:perf_hooks';
-import {freemem} from 'node:os';
-if (freemem() < 6.4 * 2 ** 30) throw new Error('STOP: available memory below 6.4 GiB');
+import {ensureFreeMemory} from './lib/resource-wait.mjs';
+ensureFreeMemory(6.4 * 2 ** 30);
 const baseline = process.argv.includes('--baseline');
 const auctionUrl = new URL('../ops/ro-stack/dashboard/auction-client.mjs', import.meta.url).href;
 if (baseline) {

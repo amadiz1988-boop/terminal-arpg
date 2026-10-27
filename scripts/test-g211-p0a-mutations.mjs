@@ -3,7 +3,7 @@
 // anchor drift, syntax/runtime errors, signals and timeouts leave the runner red.
 // usage: node scripts/test-g211-p0a-mutations.mjs [name-filter]
 import { readFileSync } from 'node:fs';
-import { freemem } from 'node:os';
+import {ensureFreeMemory} from './lib/resource-wait.mjs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -50,12 +50,12 @@ const MUTANTS = [
 ];
 const filter = process.argv[2] ?? '';
 const run = (tests, hook = null) => {
-  if (freemem() < 4 * 2 ** 30) throw Error('STOP RAM below 4 GiB');
+  ensureFreeMemory(4 * 2 ** 30);
   const result = spawnSync(process.execPath, ['--max-old-space-size=2048',
     ...(hook ? ['--import=data:text/javascript;base64,' + Buffer.from(hook).toString('base64')] : []),
     '--test', '--test-concurrency=1', ...tests],
     { cwd: root, env: { ...process.env, NODE_OPTIONS: '--max-old-space-size=2048' }, encoding: 'utf8', timeout: 300_000 });
-  if (freemem() < 3 * 2 ** 30) throw Error('STOP RAM below 3 GiB');
+  ensureFreeMemory(3 * 2 ** 30);
   return result;
 };
 let survived = 0, ran = 0;

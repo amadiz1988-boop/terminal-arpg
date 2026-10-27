@@ -1,6 +1,7 @@
 import { it, expect } from 'vitest';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
-import { freemem, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
+import { waitForFreeMemorySync } from '../../scripts/lib/resource-wait.mjs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -160,11 +161,9 @@ it('catalog collects invalid identifiers rather than hiding the rest of the cata
   expect(report.unknownScope).toEqual(['bad-name', 'other_unknown']);
 }, 120000);
 
-// Resource admission is INVALID, not a product assertion failure or a successful skip.
-// Throwing keeps the Vitest command nonzero without changing the global runner.
-const laneLow = freemem() < 4 * 2 ** 30;
+// Resource admission waits (bounded) for memory; a timeout is a ResourceShortageError, not a product assertion failure or a skip.
 for (const name of Object.keys(excluded)) it(`mutation: removing ${name} rejects check-catalog CLI`, () => {
-  if (laneLow || freemem() < 3 * 2 ** 30) throw new Error('PERF_LANE_INVALID:LOW_MEMORY');
+  waitForFreeMemorySync(4 * 2 ** 30, {label: `PERF_LANE ${name}`});
   const mutation: [string, string] = [' ' + name + ' ', ' '];
   const result = cli(metadata(), [], mutation);
   expect(result.status).toBe(1);

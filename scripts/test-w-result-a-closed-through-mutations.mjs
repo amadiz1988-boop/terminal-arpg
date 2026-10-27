@@ -3,7 +3,7 @@
 // Every child has a bounded heap and timeout. Anchor drift, syntax/runtime errors, signals and timeouts are NOT kills.
 import {spawnSync} from 'node:child_process';
 import {readFileSync, existsSync} from 'node:fs';
-import {freemem} from 'node:os';
+import {ensureFreeMemory} from './lib/resource-wait.mjs';
 import {fileURLToPath} from 'node:url';
 import vm from 'node:vm';
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -64,8 +64,7 @@ const mutants = [
 ];
 function memoryGate() {
   const minimumGiB = 4; // COMMON-RULES: start >= 4 GiB, stop below 3 GiB; no obsolete night-time threshold.
-  const freeGiB = freemem() / 2 ** 30;
-  if (freeGiB < minimumGiB) throw new Error(`STOP memory: ${freeGiB.toFixed(2)} GiB < ${minimumGiB} GiB`);
+  const freeGiB = ensureFreeMemory(minimumGiB * 2 ** 30) / 2 ** 30;
   return {freeGiB, minimumGiB};
 }
 function run(hook = null) {

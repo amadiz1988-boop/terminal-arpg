@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {readFileSync, mkdirSync, writeFileSync} from 'node:fs';
 import {progressChild} from '../../scripts/lib/progress-child.mjs';
-import {freemem} from 'node:os';
+import {waitForFreeMemorySync} from '../../scripts/lib/resource-wait.mjs';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 
@@ -116,7 +116,7 @@ it('service third refusal stays closed across visibility and BFCache restoration
 
 describe('G211 client reverse mutations (in memory only)', () => {
   for (const mutation of cases) it(mutation.name, async () => {
-    expect(freemem()).toBeGreaterThanOrEqual(4 * 2 ** 30);
+    waitForFreeMemorySync(4 * 2 ** 30);
     const target = new URL(dashboard + mutation.file, new URL('../../', import.meta.url)).href;
     const filename = fileURLToPath(target);
     const original = readFileSync(filename, 'utf8');

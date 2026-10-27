@@ -4,7 +4,7 @@
 // G211_TT_MIN_FREE_GIB defaults conservatively to 6.4; use 3 only when COMMON-RULES permits it.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { freemem } from 'node:os';
+import { ensureFreeMemory } from './lib/resource-wait.mjs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -83,9 +83,8 @@ if (spec.file.endsWith('.js')) {
 const results = [];
 let minFree = Infinity;
 function run(spec) {
-  const free = freemem() / 2 ** 30;
+  const free = ensureFreeMemory(minFreeGiB * 2 ** 30) / 2 ** 30;
   minFree = Math.min(minFree, free);
-  if (free < minFreeGiB) throw new Error('MEMORY_FLOOR:' + minFreeGiB + ' GiB, actual=' + free);
   const tests = spec ? [spec.suite] : ['fields', 'reasons', 'commands', 'ratchet'];
   const env = { ...process.env, NODE_OPTIONS: '--max-old-space-size=512' };
   delete env.NODE_TEST_CONTEXT;

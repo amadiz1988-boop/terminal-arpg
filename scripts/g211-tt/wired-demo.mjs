@@ -23,7 +23,7 @@ const tmp = mkdtempSync(join(tmpdir(), 'g211-tt-demo-'));
 const allowlist = join(tmp, 'allowlist.json');
 // every waits-native row of the ORIGINAL table is listed (so only the demo row's change shows), plus the demo row's own route
 const { COMMAND_TABLE } = await import(new URL('../../ops/ro-stack/command-table.mjs', import.meta.url));
-const routes = new Set([...COMMAND_TABLE.filter(row => row.legacy.includes('waits-native')).map(row => row.path), COMMAND_TABLE.find(row => row.id === id).path]);
+const routes = new Set([...COMMAND_TABLE.filter(row => (row.legacy ?? []).includes('waits-native')).map(row => row.path), COMMAND_TABLE.find(row => row.id === id).path]);
 writeFileSync(allowlist, JSON.stringify({ entries: [...routes].map(path => ({ site: `dashboard.mjs::dispatch>route[${path}]::call:x` })) }));
 const result = spawnSync(process.execPath, ['--max-old-space-size=2048', '--test', '--test-concurrency=1', '--test-timeout=120000', ...['table', 'commands', 'ratchet', 'self'].map(name => `scripts/test-g211-tt-${name}.mjs`)],
   { cwd: dir, env: { ...process.env, G211_TT_ALLOWLIST: allowlist }, encoding: 'utf8', timeout: 300000, maxBuffer: 64 * 1024 * 1024 });
