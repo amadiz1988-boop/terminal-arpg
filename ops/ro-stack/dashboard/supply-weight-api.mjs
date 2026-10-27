@@ -45,6 +45,7 @@ export function supplyFacts(payload) {
 export function createFetchAdapter() {
   return {
     getConfig: (scope) => request('GET', undefined, scope),
-    putConfig: ({ expectedRevision, config }, scope) => request('PUT', { expectedRevision, config }, scope),
+    // One commandId per save (the shared command admission, W-ADMIT-a); a settings save is never resent.
+    putConfig: ({ expectedRevision, config }, scope) => request('PUT', { expectedRevision, config, commandId: crypto.randomUUID() }, scope),
   };
 }
