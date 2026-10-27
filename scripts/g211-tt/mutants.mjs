@@ -133,7 +133,7 @@ if (arg('--product') && (!only || only === 'P')) {
     };
     const baseline = run(dir, env, 'baseline-with-real-registry');
     record({ id: 'P0', what: 'unmutated table with the real registry + synthetic allowlist must be GREEN', ...baseline, killed: baseline.green, expect: 'green' });
-    mutate('P1', 'the table loses a row (quest.dispatch)', text => text.split('\n').filter(line => !line.includes("row('quest.dispatch'")).join('\n'), 'ROW_MISSING / Q1 set test');
+    mutate('P1', 'the table loses a row (job.first)', text => text.split('\n').filter(line => !line.includes("row('job.first'")).join('\n'), 'ROW_MISSING / Q1 set test');
     mutate('P2', 'a row gets the wrong F number (stat.allocate F040 -> F999)', text => text.replace("'allocate_stat_point', 'F040'", "'allocate_stat_point', 'F999'"), 'ROW_FLOW');
     mutate('P3', 'a legacy reason stays after its evidence is gone (the allowlist loses stat.allocate)', text => text, 'STALE_LEGACY:W',
       { G211_TT_ALLOWLIST: (() => { const path = join(tmp, 'allowlist-minus.json'); writeFileSync(path, JSON.stringify({ entries: table.filter(row => row.legacy.includes('waits-native') && row.id !== 'stat.allocate').map(row => ({ site: `dashboard.mjs::dispatch>route[${row.path}]::call:x` })) })); return path; })() }, TABLE, true);

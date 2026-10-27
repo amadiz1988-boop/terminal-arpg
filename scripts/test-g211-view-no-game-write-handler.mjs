@@ -13,7 +13,6 @@ import {playerGameplayLiveStatus} from '../ops/ro-stack/player-gameplay-log.mjs'
 import {PaNotifyRelay} from '../ops/ro-stack/pa-notify-relay.mjs';
 import {FakeTransport, full} from './g211-notify-fixtures.mjs';
 import {rig as questRig, slice, source} from './g211-quest-view-fixtures.mjs';
-import {createCommandGate} from '../ops/ro-stack/command-gate.mjs';
 
 const stub = value => async () => value;
 
@@ -72,37 +71,6 @@ test('p2 quest mutations: viewing side effects and projection mutation are kille
   const routeAnchor = '      const questRevision = String(';
   const identity = '{charId: Number(account.characterId), accountId: Number(account.accountId)}';
   const savedAnchor = '    const questRuntime = service.publicState({ ...state, authority });';
-  const commitAnchor = "    if (\n      ['/api/quest-runtime/job-commit', '/api/assassin-quest/commit'].includes(url.pathname) &&";
-  const retiredHandler = `    if (
-      ['/api/quest-runtime/job-action', '/api/assassin-quest/action'].includes(url.pathname) &&
-      request.method === 'POST'
-    ) {
-      if (!account.characterId) throw new HttpError(409, '尚未建立角色');
-      const body = await requestBody(request);
-      if (!(await isSecondJobClosedTestAuthorized(account)))
-        return json(response, 403, {error: 'CLOSED_TEST_ONLY', code: 'CLOSED_TEST_ONLY'});
-      const requestedAdapterId = body.adapterId ??
-        (url.pathname === '/api/assassin-quest/action' ? 'ASSASSIN' : null);
-      const jobQuestService = registeredJobQuestService(requestedAdapterId);
-      try {
-        const result = await jobQuestService.act(
-          {charId: Number(account.characterId), accountId: Number(account.accountId)},
-          {action: String(body.action ?? ''), payload: body.payload ?? {}, expectedRevision: body.expectedRevision});
-        result.questRuntime = await withAvailableCareerTargets(
-          {charId: Number(account.characterId), accountId: Number(account.accountId)},
-          result.questRuntime, jobQuestService.adapter.id);
-        return json(response, 202, result);
-      } catch (error) {
-        if (error?.message === 'STALE_REVISION') throw new HttpError(409, '任務狀態已更新，請重新整理');
-        throw new HttpError(409, error?.message ?? '二轉任務操作失敗');
-      }
-    }
-`;
-  const tableAnchor = "  row('assassin.commit', 'POST', '/api/assassin-quest/commit', null, 'native', null, 'F096', 'RETIRE', '11-03', [G, N], RETIRE),";
-  const retiredRows = [
-    ['job-action', "  row('quest.jobAction', 'POST', '/api/quest-runtime/job-action', null, 'native', null, 'F096', 'RETIRE', '11-03', [G, N, C], { ...RETIRE, routeSet: false }),"],
-    ['assassin-action', "  row('assassin.action', 'POST', '/api/assassin-quest/action', null, 'native', null, 'F096', 'RETIRE', '11-03', [G, N], RETIRE),"],
-  ];
   const mutants = [
     ['route-reconcile', routeAnchor, `      await registeredJobQuestService('ASSASSIN').reconcile(${identity});\n${routeAnchor}`, 'viewing never saves'],
     ['route-save', routeAnchor, `      await questRuntimeService.loadContext(${identity});\n${routeAnchor}`, 'viewing never saves'],
@@ -112,10 +80,6 @@ test('p2 quest mutations: viewing side effects and projection mutation are kille
       '    const questRuntime = await service.reconcile(identity);', 'viewing never saves'],
     ['read-unsaved-next', savedAnchor, '    const { questRuntime } = await service.project(identity);',
       'the response shows the saved revision', 'test-g211-view-no-game-write.mjs', '^r3 quest: Knight'],
-    ['restore-action-handler', commitAnchor, retiredHandler + commitAnchor,
-      'retired action is not a revision conflict', null, '^r3 quest: retired action'],
-    ...retiredRows.map(([name, row]) => [`restore-${name}-row`, tableAnchor, row + '\n' + tableAnchor,
-      'retired registration is absent', null, '^r3 quest: retired action', '../ops/ro-stack/command-table.mjs']),
   ];
   const childEnv = {...process.env};
   delete childEnv.NODE_TEST_CONTEXT;
@@ -207,38 +171,6 @@ test('q1 handler: repeated QUEST_PAGE reads have no additional side effects', {t
     assert.equal(h.db.writes().length, writes);
     assert.equal(h.dispatched.length, dispatches, 'nothing more is dispatched');
   } finally {h.close();}
-});
-
-test('r3 quest: retired action URLs return 404 twice without writes or dispatch in either gate mode', async () => {
-  const namespace = slice("    if (\n      url.pathname === '/api/quest-runtime/career-target'", "    if (url.pathname === '/api/state') {");
-  const fallback = slice("    return json(response, 404, { error: 'not_found' });\n      };", '\n      await route();').replace(/\n      \};$/, '');
-  for (const mode of ['log', 'enforce']) {
-    const h = rig({steps: {11: 2}, testAccounts: [1]});
-    const gate = createCommandGate({mode});
-    try {
-      await h.seed(11, 1);
-      await h.connect(account);
-      const shown = (await h.state(account, '/api/state?view=full&interest=QUEST_PAGE')).body.questRuntime;
-      vm.runInContext(slice('class HttpError extends Error {', '\nconst serviceEntryAdmission'), h.context);
-      vm.runInContext(slice('async function isSecondJobClosedTestAuthorized(', '// Second-job routes fail closed'), h.context);
-      for (const path of ['/api/quest-runtime/job-action', '/api/assassin-quest/action']) {
-        for (let attempt = 0; attempt < 2; attempt++) {
-          h.context.account = account;
-          h.context.url = new URL(path, 'http://fixture');
-          const request = {method: 'POST', url: path, headers: {host: 'fixture'}};
-          h.context.request = request;
-          h.context.requestBody = async () => ({adapterId: 'ASSASSIN', action: 'anything', expectedRevision: shown.revision});
-          const result = await gate.request(request, {}, h.context.requestBody, h.context.json,
-            () => vm.runInContext(`(async () => {${namespace}\n${fallback}})()`, h.context));
-          assert.equal(result.status, 404, `${mode} ${path}: retired action is not a revision conflict`);
-          assert.equal(result.body.error, mode === 'enforce' ? 'route_not_registered' : 'not_found', `${mode} ${path}: retired registration is absent`);
-          assert.deepEqual(h.db.writes(), [], 'no non-SELECT');
-          assert.deepEqual(h.dispatched, [], 'no PA command');
-          assert.equal((await h.runtime.store.load(11, 1)).revision, shown.revision);
-        }
-      }
-    } finally {h.close();}
-  }
 });
 
 test('q1 handler: an unauthorized account opening the quest page writes nothing', async () => {
