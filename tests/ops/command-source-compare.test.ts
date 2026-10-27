@@ -11,10 +11,12 @@ const row = (commandId: string, status: string, reason = '') =>
   [commandId, CID, 'start_farm', 3, status, reason, '', '', hex(''), 5, hex('')].join('\t');
 // The module is plain JS (JSDoc infers onSettled/action as null); the test drives its public surface only.
 type Push = {register: (cid: number, id: string, action: string) => boolean, wake: (hint: object) => Promise<void>,
+  publishAbandoned: (row: object) => void, readAdmission: (account: object, cid: number, id: string, hash: string | null) => Promise<unknown>,
   has: (cid: number, id: string) => boolean, metrics: Record<string, number | null>};
 const create = createCommandResultPush as unknown as (options: Record<string, unknown>) => Push;
 type Outcome = {status: string, reasonCode: string | null};
 const CONFIRMED: Outcome = {status: 'CONFIRMED', reasonCode: null}, REJECTED: Outcome = {status: 'REJECTED', reasonCode: 'FARM_MAP_LOCKED'};
+const REJECTED_OTHER: Outcome = {status: 'REJECTED', reasonCode: 'FARM_ALREADY_RUNNING'};
 
 function harness(mode: string, globalLimit = 4096) {
   let now = 1_000_000;
@@ -29,7 +31,7 @@ function harness(mode: string, globalLimit = 4096) {
       sqlIds.push(...ids);
       return ids.map((key) => pending.get(key)).filter(Boolean).join('\n');
     }});
-  return {push, logs, settled, frames, sqlIds, tick: (ms: number) => { now += ms; },
+  return {push, logs, settled, frames, sqlIds, pending, now: () => now, tick: (ms: number) => { now += ms; },
     async web(n: number, outcome: Outcome) {
       push.register(CID, id(n), 'start_farm');
       pending.set(id(n), row(id(n), outcome.status, outcome.reasonCode ?? ''));
@@ -52,6 +54,10 @@ const scenarios: Array<{name: string, steps: Step[], both: Record<string, number
   {name: 'different, web first', steps: [['web', CONFIRMED], ['native', REJECTED]], both: {sourceMismatch: 1}, mismatch: true},
   {name: 'different, native first', steps: [['native', REJECTED], ['web', CONFIRMED]], both: {sourceMismatch: 1}, mismatch: true},
 ];
+scenarios.push(
+  {name: 'same status, different reason, web first', steps: [['web', REJECTED], ['native', REJECTED_OTHER]], both: {sourceMismatch: 1}, mismatch: true},
+  {name: 'same status, different reason, native first', steps: [['native', REJECTED_OTHER], ['web', REJECTED]], both: {sourceMismatch: 1}, mismatch: true},
+);
 const SOURCE_KEYS = ['sourceMatched', 'sourceMismatch', 'webOnly', 'nativeOnly', 'sourceRejected'];
 
 for (const mode of ['web', 'both', 'native']) for (const scenario of scenarios) it(`${mode} × ${scenario.name}`, async () => {
@@ -80,8 +86,9 @@ for (const mode of ['web', 'both', 'native']) for (const scenario of scenarios) 
   const sourceLogs = h.logs.filter((line) => line.startsWith('COMMAND_SOURCE_'));
   if (mode === 'both' && scenario.mismatch) {
     expect(sourceLogs).toHaveLength(1);
+    const outcomeOf = (side: string) => scenario.steps.find(([name]) => name === side)![1];
     expect(JSON.parse(sourceLogs[0].slice('COMMAND_SOURCE_MISMATCH '.length))).toEqual({commandId: id(1), action: 'start_farm',
-      web: {status: 'CONFIRMED', reasonCode: null}, native: {status: 'REJECTED', reasonCode: 'FARM_MAP_LOCKED'}});
+      web: outcomeOf('web'), native: outcomeOf('native')});
   } else if (mode === 'both' && scenario.both.webOnly) expect(sourceLogs).toEqual([`COMMAND_SOURCE_WEB_ONLY {"commandId":"${id(1)}","action":"start_farm"}`]);
   else expect(sourceLogs).toEqual([]);
   if (mode === 'both' && scenario.both.sourceMatched) expect(h.push.metrics.nativeToWebMs).toBe(scenario.steps[0][0] === 'native' ? 10 : -10);
@@ -125,4 +132,35 @@ it('both × a non-terminal Native frame neither compares nor settles', () => {
   h.native(2, {status: 'BOGUS', reasonCode: null}, {commandId: 'not-a-uuid'});
   h.expire();
   expect([h.push.metrics.nativeOnly, h.settled.length]).toEqual([0, 0]);
+});
+
+// One side reaching its terminal twice (readView / readAdmission re-read, repeated frame) counts once and compares the first value.
+for (const [first, second, replay] of [['web', 'native', 'web'], ['native', 'web', 'native']] as const) it(`both × ${replay} repeats before ${second}: counted once, first value compared`, async () => {
+  const h = harness('both');
+  const emit = async (side: string, outcome: Outcome) => (side === 'web' ? h.web(1, outcome) : h.native(1, outcome));
+  await emit(first, CONFIRMED);
+  await emit(replay, REJECTED); // the later value of the same side must not replace the first
+  await emit(second, CONFIRMED);
+  expect(Object.fromEntries(SOURCE_KEYS.map((key) => [key, h.push.metrics[key]])))
+    .toEqual({sourceMatched: 1, sourceMismatch: 0, webOnly: 0, nativeOnly: 0, sourceRejected: 0});
+  expect(h.logs.filter((line) => line.startsWith('COMMAND_SOURCE_'))).toEqual([]);
+  expect(h.settled).toEqual([id(1)]);
+});
+
+// abandon tombstone (Web's own terminal; Native never received the command and cannot push it): path table, both entries x modes.
+const tombstone = (n: number, now: number) => ({commandId: id(n), charId: CID, action: 'abandon', status: 'ABANDONED', reasonCode: 'COMMAND_NOT_DELIVERED', confirmedAt: now});
+const tombstoneRow = (n: number, now: number) =>
+  [id(n), CID, 'abandon', 3, 'ABANDONED', 'COMMAND_NOT_DELIVERED', '', String(now), hex(''), 5, hex(''), 'h', 9].join('	');
+for (const mode of ['web', 'both', 'native']) for (const entry of ['publishAbandoned', 'readAdmission tombstone']) it(`${mode} × abandon tombstone via ${entry}: settles, never compared, no WEB_ONLY`, async () => {
+  const h = harness(mode);
+  if (entry === 'publishAbandoned') h.push.publishAbandoned(tombstone(1, h.now()));
+  else {
+    h.pending.set(id(1), tombstoneRow(1, h.now()));
+    await h.push.readAdmission({accountId: 9}, CID, id(1), null);
+  }
+  expect(h.settled).toEqual([id(1)]);
+  h.expire();
+  expect(Object.fromEntries(SOURCE_KEYS.map((key) => [key, h.push.metrics[key]])))
+    .toEqual({sourceMatched: 0, sourceMismatch: 0, webOnly: 0, nativeOnly: 0, sourceRejected: 0});
+  expect(h.logs.filter((line) => line.startsWith('COMMAND_SOURCE_'))).toEqual([]);
 });

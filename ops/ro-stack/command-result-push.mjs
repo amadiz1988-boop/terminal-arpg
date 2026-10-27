@@ -34,6 +34,8 @@ export const isJourneyReceiptRow = (row) => row?.action === 'hunt' || row?.actio
   row.payload?.intentVersion === 2 && row.payload?.kind === 'farm';
 const COMMAND_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const ACTION_NAME = /^[a-z][a-z0-9_]{0,47}$/;
+// Web's own terminal for an abandon that Native never received: Native cannot push it, so it is not a compared result.
+const isAbandonTombstone = (row) => row.action === 'abandon' && row.status === 'ABANDONED' && row.reasonCode === 'COMMAND_NOT_DELIVERED';
 const bytes = (value) => Buffer.byteLength(JSON.stringify(value));
 const quoted = (values) => values.map((value) => `'${value}'`).join(',');
 
@@ -169,7 +171,7 @@ export function createCommandResultPush({ sql, broker, resultWake = null,
   }
   // One terminal per side per commandId; the second side compares. Returns the entry, or null when not comparing or full.
   function observe(side, command) {
-    if (!comparing()) return null;
+    if (!comparing() || isAbandonTombstone(command)) return null; // tombstone: onSettled still runs, nothing is compared or counted
     const id = String(command.commandId).toLowerCase(), now = clock();
     sweep(now);
     // A re-read of a result older than the TTL is history, not a live result of either side (it would count as WEB_ONLY).
@@ -194,6 +196,7 @@ export function createCommandResultPush({ sql, broker, resultWake = null,
     return entry;
   }
   // onSettled once per commandId while comparing (Native frame or Web terminal, whichever first); web mode is unchanged.
+  // onSettled MUST be idempotent per commandId: with no entry (table full, history, tombstone) each side calls it, so one id can fire twice.
   function settledOnce(row, side) {
     const entry = observe(side, row);
     if (entry?.settled) return;
@@ -353,7 +356,7 @@ export function createCommandResultPush({ sql, broker, resultWake = null,
         if (!String(text ?? '').trim()) return null;
         const columns = String(text).split('\t');
         const [hit] = parseCommandViewRows(text);
-        const tombstone = hit.row.action === 'abandon' && hit.row.status === 'ABANDONED' && hit.row.reasonCode === 'COMMAND_NOT_DELIVERED';
+        const tombstone = isAbandonTombstone(hit.row);
         if (hit.row.charId !== cid || Number(columns[12]) !== Number(account.accountId) ||
             (!abandon && !tombstone && columns[11] !== expectedHash)) throw conflictError();
         if (isTerminalOutcome(classify(hit.row))) settle(hit.row);
