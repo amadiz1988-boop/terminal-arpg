@@ -158,7 +158,9 @@ it('required consumers use the manifest lock even when Native main already has d
     const drift = steps.find(step => step.name?.startsWith('Native 漂移提醒'));
     expect(drift).toBeDefined();
     expect(drift!['continue-on-error']).toBe(true);
+    const lockedEnv = readFileSync(f.envFile, 'utf8');
     const warning = f.run(drift!, effective);
+    expect(readFileSync(f.envFile, 'utf8')).toBe(lockedEnv);
     expect(warning.status, warning.stdout + warning.stderr).toBe(0);
     expect(warning.stdout).toContain('::warning::WARN');
     const summary = readFileSync(f.summary, 'utf8');
@@ -175,6 +177,43 @@ it('required consumers use the manifest lock even when Native main already has d
     expect(unavailable.status, unavailable.stdout + unavailable.stderr).toBe(0);
     expect(unavailable.stdout).toContain('::warning::WARN');
     required();
+  } finally { f.dispose(); }
+}, 120_000);
+
+it('sync reader freezes the actual source SHA before a shared ref moves during its git reads', () => {
+  const f = lockedFixture();
+  try {
+    f.git('update-ref', 'refs/remotes/origin/main', f.locked);
+    const moduleUrl = new URL('../../scripts/g211-tt/sync-native-contract.mjs', import.meta.url).href;
+    // Instrument only the boundary between real git calls; never substitute their output.
+    const script = `
+      import {registerHooks} from 'node:module';
+      registerHooks({load(url, context, next) {
+        const result = next(url, context);
+        if (url !== ${JSON.stringify(moduleUrl)}) return result;
+        return {...result, source: String(result.source).replace(
+          "import { execFileSync } from 'node:child_process';",
+          \`import {execFileSync as realExec} from 'node:child_process';
+          let moved = false;
+          const execFileSync = (file, args, options) => {
+            const output = realExec(file, args, options);
+            if (!moved) {
+              moved = true;
+              realExec('git', ['-C', args[1], 'update-ref', 'refs/remotes/origin/main', ${JSON.stringify(f.latest)}]);
+            }
+            return output;
+          };\`)};
+      }});
+      const {readNativeFiles} = await import(${JSON.stringify(moduleUrl)});
+      const result = readNativeFiles(${JSON.stringify(f.source)}, 'origin/main');
+      console.log(JSON.stringify({sha: result.sha, bytes: result.files.get('command-actions.json').toString()}));
+    `;
+    const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+      encoding: 'utf8', timeout: 60_000, windowsHide: true,
+    });
+    expect(result.status, result.stdout + result.stderr).toBe(0);
+    expect(JSON.parse(result.stdout)).toEqual({sha: f.locked, bytes: f.first});
+    expect(f.git('rev-parse', 'origin/main')).toBe(f.latest);
   } finally { f.dispose(); }
 }, 120_000);
 

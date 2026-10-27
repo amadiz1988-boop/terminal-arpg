@@ -1,6 +1,6 @@
 {
  "_comment": "Pinned copies of Native tools/pa-command-contract/*.json and conf/persistent_agent_commands.json. Written by scripts/g211-tt/sync-native-contract.mjs; never edit by hand.",
- "nativeSha": "fa42e753289ae1dce42be3dfe83c8d46113b94ea",
+ "nativeSha": "36b0a8054d8f6b5f721bc22f5dcf5e48c2ca6cb8",
  "files": {
   "command-actions.json": "b21fd6f46deb9145ee1b03bb5a26b07295aff0a8a7ba0ddc574d79e79cef7bba",
   "notify-fields.json": "e5ff23c7f7052187583b7621a02ec7f5b8742a203e88823d5c8d763ab0d4491c",
@@ -13,8 +13,8 @@
  ],
  "derived": {
   "standby-reasons.json": {
-   "sha256": "8cfd42a9fe84d1bf527badad23d9b4f088365f834ecb732fb551938545c6be1f",
-   "nativeSha": "fa42e753289ae1dce42be3dfe83c8d46113b94ea",
+   "sha256": "0eb29c6b1ea98398faec8c550a95c2ff241c68b14b3afea08008bb6e422f376c",
+   "nativeSha": "36b0a8054d8f6b5f721bc22f5dcf5e48c2ca6cb8",
    "by": "scripts/g211-tt/extract-standby-reasons.mjs"
   }
  }
