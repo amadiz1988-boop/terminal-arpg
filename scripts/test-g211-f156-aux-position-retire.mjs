@@ -12,7 +12,11 @@ import {connectServicePush} from '../ops/ro-stack/dashboard/service-push.mjs';
 const {StateSseBroker} = await import('../ops/ro-stack/state-sse.mjs');
 await import('../ops/ro-stack/dashboard/state-delta.js'); // classic script: sets globalThis.StateDelta (module import so the mutation hook can see it)
 const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+// Wait for a condition (polled every 5 ms, bounded) instead of a fixed delay.
+const until = async (condition, what, limitMs = 5000) => {
+  const stop = Date.now() + limitMs;
+  while (!condition()) { if (Date.now() > stop) assert.fail('timed out waiting for ' + what); await new Promise((resolve) => setTimeout(resolve, 5)); }
+};
 const POSITION = {v: 1, t: 'position', cid: 7, epoch: 'e1', map: 'field', x: 4, y: 5, sentAt: 2000};
 
 test('relay drops a Native position aux frame (counted, never emitted) while sibling aux frames still pass', () => {
@@ -38,8 +42,11 @@ test('broker never writes a position event to a viewer (relay path), and its pas
   broker.applySettings({delta: true, safetyNetMs: 5000});
   const response = Object.assign(new EventEmitter(), {writes: [], writeHead() {}, write(x) { this.writes.push(String(x)); return true; }, end() {}});
   broker.subscribe({response, accountId: 1, characterId: 7, optIn: true, token: 'page.7', sessionHash: 'h'});
-  transport.emit(full(1, {map: 'field', x: 1, y: 2})); await sleep(20);
-  transport.emit(POSITION); await sleep(20);
+  transport.emit(full(1, {map: 'field', x: 1, y: 2}));
+  await until(() => response.writes.some((x) => x.includes('event: full')), 'the first full');
+  // The position frame is sent first and a later full is the ordering marker: once it is written the position frame was already handled.
+  transport.emit(POSITION); transport.emit(full(2, {map: 'field', x: 3, y: 2}));
+  await until(() => response.writes.filter((x) => x.includes('event: full')).length >= 2 || response.writes.some((x) => x.includes('event: delta')), 'the marker frame after the position frame');
   assert.equal(response.writes.filter((x) => x.includes('event: position')).length, 0);
   assert.ok(response.writes.some((x) => x.includes('event: full')), 'the full still arrives');
   for (const viewer of [...broker.viewers]) broker.close(viewer);
