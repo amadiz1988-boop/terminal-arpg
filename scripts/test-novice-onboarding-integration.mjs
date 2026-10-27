@@ -17,7 +17,7 @@ const sequence = JSON.parse(fs.readFileSync(sequencePath, 'utf8'));
 const allowlist = JSON.parse(fs.readFileSync(allowlistPath, 'utf8'));
 const routes = JSON.parse(fs.readFileSync(routesPath, 'utf8'));
 const transfers = JSON.parse(fs.readFileSync(transfersPath, 'utf8'));
-const native = expandNativeSource(fs.readFileSync(nativePath, 'utf8'), path.resolve(path.dirname(nativePath), '../..'));
+const native = expandNativeSource(fs.readFileSync(nativePath, 'utf8'), path.resolve(path.dirname(nativePath), '../..'), undefined, null, true);
 const checks = [];
 
 function check(name, fn) {

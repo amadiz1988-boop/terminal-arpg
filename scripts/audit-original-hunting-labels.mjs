@@ -3,12 +3,13 @@
 // Original labels presume a map is farmable; a map stays closed only for an
 // exclusion reason accepted by Project Control, otherwise it is escalated.
 import assert from 'node:assert/strict';
-import { access, readFile, writeFile } from 'node:fs/promises';
+import { access, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { buildPlayerWorldMapProjection } from '../ops/ro-stack/persistent-agent/player-world-map-projection.mjs';
 import { loadWorldMapTestCatalog } from './lib/world-map-test-catalog.mjs';
 import { detectWhiteLevelLabels } from './lib/world-map-level-labels.mjs';
+import { readNativePaSources, nativeFunctionSource } from './lib/pa-source.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const native = process.env.RO_RATHENA_ROOT ?? 'C:/Users/Administrator/source/ghost-island-rathena';
@@ -182,15 +183,29 @@ const hiddenRows = new Map(JSON.parse(execFileSync(process.execPath,
   [join(root, 'scripts/audit-hidden-world-map-v2.mjs')], { maxBuffer: 1 << 28 }).toString())
   .rows.map((row) => [row.id, row]));
 
-const nativeSource = (await readFile(join(native, 'src/map/persistent_agent.cpp'), 'utf8')).split(/\r?\n/);
-const nativeLine = (needle, after = 0) =>
-  `src/map/persistent_agent.cpp:${nativeSource.findIndex((l, i) => i >= after && l.includes(needle)) + 1}`;
-const teleportStart = nativeSource.findIndex((l) => l.startsWith('void process_world_map_teleport('));
+const nativeSource = [...readNativePaSources(native).values()].join('\n');
+// Line evidence must use physical bytes, not the logical main with .inc parts expanded.
+const nativeOwners = await Promise.all((await readdir(join(native, 'src/map')))
+  .filter(name => /^persistent_agent[^/]*\.(?:cpp|inc|hpp)$/.test(name)).sort()
+  .map(async name => ({ path: `src/map/${name}`, text: await readFile(join(native, 'src/map', name), 'utf8') })));
+const teleportSource = nativeFunctionSource(nativeSource, 'void process_world_map_teleport(');
+const nativeLine = (needle, definition = null) => {
+  if (definition !== null && !definition.includes(needle))
+    throw Error(`NATIVE_SOURCE_NEEDLE_NOT_FOUND: process_world_map_teleport: ${needle}`);
+  for (const owner of nativeOwners) {
+    const start = definition === null ? 0 : owner.text.indexOf(definition);
+    if (start < 0) continue;
+    const at = owner.text.indexOf(needle, start);
+    if (at >= 0 && (definition === null || at < start + definition.length))
+      return `${owner.path}:${owner.text.slice(0, at).split(/\r?\n/).length}`;
+  }
+  throw Error(`NATIVE_SOURCE_NEEDLE_NOT_FOUND: ${definition === null ? '' : 'process_world_map_teleport: '}${needle}`);
+};
 const NATIVE = {
   pathRule: nativeLine('strstr(spawn->filepath, "npc/re/mobs/fields/")'),
-  nowarpto: nativeLine('destination->getMapFlag(MF_NOWARPTO)', teleportStart),
-  restricted: nativeLine('destination->getMapFlag(MF_RESTRICTED)', teleportStart),
-  anchor: nativeLine('anchor_x = payload.at("anchorX")', teleportStart),
+  nowarpto: nativeLine('destination->getMapFlag(MF_NOWARPTO)', teleportSource),
+  restricted: nativeLine('destination->getMapFlag(MF_RESTRICTED)', teleportSource),
+  anchor: nativeLine('anchor_x = payload.at("anchorX")', teleportSource),
 };
 
 function classifyClosed(row) {

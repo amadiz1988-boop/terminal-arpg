@@ -5,6 +5,7 @@ import {AUCTION_PROFILE,auctionProfile,auctionCoverage,importAuctionBuild} from 
 import {RECOVERY_PROFILE,recoveryProfile,recoveryCoverage,importRecoveryBuild} from './krm-recovery-build.mjs';
 import {HP60_PROFILE,hp60Profile,hp60Coverage,importHp60Build} from './krm-hp60-build.mjs';
 import { expandNativeSource } from '../../scripts/lib/pa-source.mjs';
+import { nativeFunctionSource } from '../../scripts/lib/pa-source.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
@@ -216,7 +217,8 @@ function farmRestoreProfile(c){
 export function farmRestorePatchText(bytes){return bytes.toString('utf8').replace(/\r\n/g,'\n')
   .replace(/^index [^\n]+\n/gm,'').replace(/@@ -\d+(,\d+)? \+\d+(,\d+)? @@/g,'@@ -N$1 +N$2 @@');}
 export function verifyFarmRestoreTestSources(current,tested,parent){
-  const body=(s,name)=>{const a=s.indexOf(name),b=s.indexOf('\n}\n',a);need(a>=0&&b>a,'FARM_TEST_REGION');return s.slice(a,b+3);};
+  const body=(s,name)=>{let definition;try{definition=nativeFunctionSource(s,name);}catch(cause){throw Error('KRM_SCOPED_FARM_TEST_REGION: '+name,{cause});}
+    const a=s.indexOf(definition),b=s.indexOf('\n}\n',a);need(a>=0&&b>a,'FARM_TEST_REGION');return s.slice(a,b+3);};
   for(const name of ['bool farm_restore_reserved_input(','void process_prepare_farm_switch(',
     'void process_configure_supply_policy(','static TIMER_FUNC(persistent_agent_navigation_tick)',
     'void m1_switch_finish_services(','bool m1_switch_set_stage(','bool m1_settle_cancelled_farm(',
@@ -460,9 +462,9 @@ function importFarmRestoreBuild(i,inputFile,inputHash,{owner,sha:requested,metad
     guard.authority==='CAPACITY_ONLY_NO_EXECUTION_OR_DELETION_GRANT','FARM_CAPACITY');
   const normal=b=>b.toString('utf8').replace(/^\uFEFF/,'').replace(/\r\n/g,'\n');
   const blob=(root,rev,name)=>execFileSync('git',['show',rev+':'+name],{cwd:root,windowsHide:true,timeout:30000,maxBuffer:8*2**20});
-  const current=normal(expandNativeSource(blob(roots.native,requested,FARM_RESTORE_RUNTIME[0]).toString('utf8'),roots.native,FARM_RESTORE_RUNTIME[0],requested));
-  verifyFarmRestoreTestSources(current,normal(expandNativeSource(blob(roots.test_source,p.test_source_sha,FARM_RESTORE_RUNTIME[0]).toString('utf8'),roots.test_source,FARM_RESTORE_RUNTIME[0],p.test_source_sha)),
-    normal(expandNativeSource(blob(roots.native,p.parent_sha,FARM_RESTORE_RUNTIME[0]).toString('utf8'),roots.native,FARM_RESTORE_RUNTIME[0],p.parent_sha)));
+  const current=normal(expandNativeSource(blob(roots.native,requested,FARM_RESTORE_RUNTIME[0]).toString('utf8'),roots.native,FARM_RESTORE_RUNTIME[0],requested,true));
+  verifyFarmRestoreTestSources(current,normal(expandNativeSource(blob(roots.test_source,p.test_source_sha,FARM_RESTORE_RUNTIME[0]).toString('utf8'),roots.test_source,FARM_RESTORE_RUNTIME[0],p.test_source_sha,true)),
+    normal(expandNativeSource(blob(roots.native,p.parent_sha,FARM_RESTORE_RUNTIME[0]).toString('utf8'),roots.native,FARM_RESTORE_RUNTIME[0],p.parent_sha,true)));
   const testInputs=[...FARM_RESTORE_RUNTIME.slice(1),'tools/pa-hunt-safety/test-restore-disposition.py',
     'tools/pa-hunt-safety/test-explicit-intent.py','tools/pa-command-contract/test-m1-stop.cpp',
     'src/map/m1_farm_continuation.hpp','src/map/persistent_agent_execution.hpp','3rdparty/json/include/nlohmann/json.hpp'];
@@ -548,12 +550,12 @@ function importHuntB1Build(i,inputFile,inputHash,{owner,sha:requested,metadata=n
     fs.readFileSync(files.test_log,'utf8').replace(/\r\n/g,'\n')===tested.output,'B1_CORRECTION_TEST');
   const blob=(rev,name)=>execFileSync('git',['show',rev+':'+name],{cwd:roots.native,windowsHide:true,maxBuffer:8*2**20});
   const normalize=b=>b.toString('utf8').replace(/^\uFEFF/,'').replace(/\r\n/g,'\n');
-  const original=normalize(expandNativeSource(blob(correction.source,B1_PATHS[0]).toString('utf8'),roots.native,B1_PATHS[0],correction.source)),current=normalize(expandNativeSource(blob(requested,B1_PATHS[0]).toString('utf8'),roots.native,B1_PATHS[0],requested));
+  const original=normalize(expandNativeSource(blob(correction.source,B1_PATHS[0]).toString('utf8'),roots.native,B1_PATHS[0],correction.source,true)),current=normalize(expandNativeSource(blob(requested,B1_PATHS[0]).toString('utf8'),roots.native,B1_PATHS[0],requested,true));
   const testedFile=sourceFile(test.root,B1_PATHS[0]);
   need(sha(testedFile)===tested.source_sha256&&
     git(roots.native,'hash-object','--path='+B1_PATHS[0],testedFile)===git(roots.native,'rev-parse',correction.source+':'+B1_PATHS[0])&&
     eq(provenance.extractedFunctionsEquivalent,tested.functions)&&tested.functions.length===7,'B1_TEST_SOURCE');
-  const extract=(source,start)=>{const begin=source.indexOf(start),brace=source.indexOf('{',begin);need(begin>=0&&brace>=begin,'B1_FUNCTION');
+  const extract=(source,start)=>{const begin=source.indexOf(nativeFunctionSource(source,start)),brace=source.indexOf('{',begin);need(begin>=0&&brace>=begin,'B1_FUNCTION');
     let level=1,end=brace+1;for(;level&&end<source.length;end++)level+=(source[end]==='{')-(source[end]==='}');
     need(level===0,'B1_FUNCTION');return source.slice(begin,end)+(start.startsWith('struct ')?';':'');};
   for(const name of tested.functions)need(extract(original,name)===extract(current,name),'B1_TEST_FUNCTION_CHANGED');

@@ -89,17 +89,35 @@ function matching(text, open) { // index of the bracket closing the one at `open
   return -1;
 }
 
-// Splits at depth-0 commas (parens, brackets, braces, templates are not tracked: <> is ambiguous, and no reason expression needs it).
-function splitTop(text, sep = ',') {
-  const parts = []; let depth = 0, start = 0;
+// Expression <> is ambiguous; track templates only in parameter type declarations.
+function splitTop(text, sep = ',', templates = false) {
+  const parts = []; let depth = 0, angle = 0, start = 0;
   for (let i = 0; i < text.length; i++) {
     const skip = skipLiteral(text, i); if (skip !== i) { i = skip - 1; continue; }
     const c = text[i];
     if ('([{'.includes(c)) depth++; else if (')]}'.includes(c)) depth--;
-    else if (c === sep && depth === 0) { parts.push(text.slice(start, i)); start = i + 1; }
+    else if (templates && c === '<') angle++;
+    else if (templates && c === '>' && angle > 0) angle--;
+    else if (c === sep && depth === 0 && angle === 0) { parts.push(text.slice(start, i)); start = i + 1; }
   }
   parts.push(text.slice(start));
   return parts.map(part => part.trim()).filter((part, index, all) => part !== '' || all.length > 1);
+}
+
+// A source signature keeps type spelling, not parameter names/defaults or formatting.
+function parameterType(head) {
+  const pointer = head.match(/\(\s*[*&]+\s*(\w+)\s*\)/);
+  if (pointer) head = head.slice(0, pointer.index) + pointer[0].replace(pointer[1], '') + head.slice(pointer.index + pointer[0].length);
+  else {
+    const named = head.match(/\b([A-Za-z_]\w*)\s*(\[[^\]]*\])?$/);
+    if (named) {
+      const prefix = head.slice(0, named.index).trim();
+      const typeWord = /^(?:void|bool|char|char8_t|char16_t|char32_t|wchar_t|short|int|long|float|double|signed|unsigned|const|volatile)$/;
+      if (prefix && !prefix.endsWith('::') && !/^(?:(?:const|volatile|struct|class|enum)\s*)+$/.test(prefix) && !typeWord.test(named[1]))
+        head = head.slice(0, named.index) + (named[2] ?? '');
+    }
+  }
+  return head.trim().replace(/\s+/g, ' ').replace(/\s*::\s*/g, '::').replace(/\s*([*&<>,()[\]])\s*/g, '$1');
 }
 
 function parseParams(list) {
@@ -127,8 +145,8 @@ export function splitFunctions(file, text) {
     const header = text.slice(headerStart, i).trim();
     const inScope = scopes.every(scope => scope.kind === 'scope');
     if (!inScope) { scopes.push({ kind: 'block' }); continue; }
-    const named = header.match(/\b(?:namespace|struct|class|union)\s+([A-Za-z_]\w*)[^()]*$/);
-    if (/\bnamespace\b[^()]*$/.test(header) || /extern\s+"C(\+\+)?"\s*$/.test(header) || (/\b(struct|class|union)\b/.test(header) && !/\)\s*(const)?\s*$/.test(header))) { scopes.push({ kind: 'scope', name: named ? named[1] : '' }); headerStart = i + 1; continue; }
+    const named = header.match(/\b(?:namespace|struct|class|union)\s+([A-Za-z_]\w*(?:\s*::\s*[A-Za-z_]\w*)*)[^()]*$/);
+    if (/\bnamespace\b[^()]*$/.test(header) || /extern\s+"C(\+\+)?"\s*$/.test(header) || (/\b(struct|class|union)\b/.test(header) && !/\)\s*(const)?\s*$/.test(header))) { scopes.push({ kind: 'scope', name: named ? named[1].replace(/\s/g, '') : '' }); headerStart = i + 1; continue; }
     const fn = functionHeader(header);
     const end = matching(text, i);
     if (!fn || end < 0) { const close = end < 0 ? i : end; scopes.push({ kind: 'block' }); if (end >= 0) { i = close; scopes.pop(); headerStart = close + 1; } continue; }
@@ -149,12 +167,14 @@ function functionHeader(header) {
   if (open < 0) return null;
   const before = h.slice(0, open).trimEnd();
   const name = (before.match(/([A-Za-z_]\w*)$/) ?? [])[1];
-  const qual = ((before.match(/((?:[A-Za-z_]\w*::)+)[A-Za-z_]\w*$/) ?? [])[1] ?? '').replace(/::$/, '');
+  const qual = ((before.match(/((?:[A-Za-z_]\w*\s*::\s*)+)[A-Za-z_]\w*$/) ?? [])[1] ?? '').replace(/\s/g, '').replace(/::$/, '');
   if (!name || /^(if|for|while|switch|catch|return|sizeof|decltype|alignas)$/.test(name)) return null;
   if (/=/.test(before.replace(/\[[^\]]*\]/g, ''))) return null; // a variable initialised from a call
-  if (name === 'TIMER_FUNC') return { name: h.slice(open + 1, -1).trim(), params: [] };
+  if (name === 'TIMER_FUNC') return { name: h.slice(open + 1, -1).trim(), params: [], signature: '' };
   if (!/[\w*&>]\s+[\w:~]*$/.test(before) && !/::/.test(before)) return null; // needs a return type (or a qualified name)
-  return { name, qual, params: parseParams(h.slice(open + 1, -1)) };
+  const list = h.slice(open + 1, -1);
+  const signature = list.trim() === 'void' ? '' : splitTop(list, ',', true).map(param => parameterType(param.split('=')[0].trim())).join(',');
+  return { name, qual, params: parseParams(list), signature };
 }
 
 // Lambdas inside one function body, named (auto NAME = [..](..) {..}) or inline: { name|null, params, body:[start,end), at }.
@@ -193,7 +213,7 @@ export function extract(files) { // files: Map path -> text (already the Native 
     if (proto && proto.length === fn.params.length) fn.params = fn.params.map((param, index) => ({ ...param, dflt: param.dflt ?? proto[index].dflt }));
   }
   const byName = new Map();
-  for (const fn of fns) { fn.id = `${fn.file}::${fn.name}`; fn.lambdas = lambdasOf(fn); if (!byName.has(fn.name)) byName.set(fn.name, []); byName.get(fn.name).push(fn); }
+  for (const fn of fns) { fn.id = `${fn.file}::${fn.ns ? fn.ns + '::' : ''}${fn.name}(${fn.signature})`; fn.lambdas = lambdasOf(fn); if (!byName.has(fn.name)) byName.set(fn.name, []); byName.get(fn.name).push(fn); }
   const errors = [];
   const ruleText = id => RULES.find(rule => rule.id === id);
   for (const rule of RULES) {
@@ -205,9 +225,9 @@ export function extract(files) { // files: Map path -> text (already the Native 
   const codes = new Map(); // code -> Set(site)
   const memo = new Map();
 
-  // One value set = Map code -> Set(site key "file::function").
+  // One value set = Map code -> Set(site key "file::qualified-function(parameter types)").
   const merge = (into, from) => { for (const [code, sites] of from) { if (!into.has(code)) into.set(code, new Set()); for (const site of sites) into.get(code).add(site); } return into; };
-  const one = (code, fn) => new Map([[code, new Set([`${fn.file}::${fn.name}`])]]);
+  const one = (code, fn) => new Map([[code, new Set([fn.id])]]);
 
   // Statement-level expression end: first depth-0 ; , or unmatched closer.
   function exprAt(text, start) {
@@ -436,7 +456,7 @@ export function extract(files) { // files: Map path -> text (already the Native 
     // prefix swaps apply to everything this variable can hold
     for (const swap of pendingSwaps.splice(0)) {
       for (const [code, sites] of [...swap.values]) for (const prefix of swap.prefixes)
-        if (code.startsWith(prefix)) merge(swap.values, new Map([[swap.replacement + code.slice(prefix.length), new Set([...sites, `${swap.fn.file}::${swap.fn.name}`])]]));
+        if (code.startsWith(prefix)) merge(swap.values, new Map([[swap.replacement + code.slice(prefix.length), new Set([...sites, swap.fn.id])]]));
     }
     return { values, found };
   }
@@ -563,13 +583,19 @@ export function contractOf({ codes }, nativeSha) {
 export const serialize = contract => JSON.stringify(contract, null, 1) + '\n';
 export const sha256 = text => createHash('sha256').update(text).digest('hex');
 
+// Site-list counterpart of Native PR155 normalize_contract_owners: strip only the file,
+// retaining namespaces, overload suffixes, labels and duplicate sites in a sorted multiset.
+function normalizeContractOwners(sites) {
+  return sites.map(site => site.startsWith('src/') && site.includes('::') ? site.slice(site.indexOf('::') + 2) : site).sort();
+}
+
 // Compares what Native has now with the committed contract: only the codes and their sites (the sha is provenance, not a pin).
 export function diffContract(committed, fresh) {
   const failures = [];
   const a = committed?.codes ?? {}, b = fresh.codes;
   for (const code of Object.keys(b)) if (!a[code]) failures.push(`STANDBY_CODE_NEW:${code} (${b[code].sites.join(', ')}) is not in ${CONTRACT_NAME}; re-run extract-standby-reasons.mjs --write and add its Chinese text`);
   for (const code of Object.keys(a)) if (!b[code]) failures.push(`STANDBY_CODE_GONE:${code} is no longer pushed by Native; re-run extract-standby-reasons.mjs --write`);
-  for (const code of Object.keys(b)) if (a[code] && JSON.stringify(a[code].sites) !== JSON.stringify(b[code].sites)) failures.push(`STANDBY_SITE_DIFF:${code} sites changed (${b[code].sites.join(', ')})`);
+  for (const code of Object.keys(b)) if (a[code] && JSON.stringify(normalizeContractOwners(a[code].sites)) !== JSON.stringify(normalizeContractOwners(b[code].sites))) failures.push(`STANDBY_SITE_DIFF:${code} sites changed (${b[code].sites.join(', ')})`);
   return failures;
 }
 
