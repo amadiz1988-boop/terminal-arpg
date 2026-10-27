@@ -19,13 +19,14 @@ const {map, x, y} = SOUTH_GATE_SPAWN, evidence = {scope: 'SOURCE_CONTRACT_ONLY',
   spawn: SOUTH_GATE_SPAWN, checks: [], nativeSources: []};
 let n = 0; const check = (name, fn) => { fn(); n++; evidence.checks.push(name); console.log('PASS', name); };
 const functionSource = (file, signature, root = native) => {
-  let text = fs.readFileSync(path.join(root, file), 'utf8');
+  let text = fs.readFileSync(path.join(root, file), 'utf8'), anchor = signature;
   if (/^src\/map\/persistent_agent[^/]*\.(?:cpp|inc|hpp)$/.test(file)) {
     const sources = readNativePaSources(root);
     const definition = nativeFunctionSource([...sources.values()].join('\n'), signature);
     [file, text] = [...sources].find(([, source]) => source.includes(definition));
+    anchor = definition.replace(/\r\n/g, '\n');
   }
-  const source = expandNativeSource(text, root, file).replace(/\r\n/g, '\n'), start = source.indexOf(signature);
+  const source = expandNativeSource(text, root, file).replace(/\r\n/g, '\n'), start = source.indexOf(anchor);
   const end = source.indexOf('\n}', start);
   assert.ok(start >= 0 && end > start, `${file}: ${signature} not found`);
   evidence.nativeSources.push({file, line: source.slice(0, start).split('\n').length, signature});
