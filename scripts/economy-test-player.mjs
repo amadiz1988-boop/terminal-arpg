@@ -70,7 +70,7 @@ export async function runEconomyTestPlayer(args, io = {}) {
     return settled;
   };
   const putConfig = async config => request('/api/config', { method: 'PUT', body: {
-    config, expectedRevision: config.revision, economyTestFixture: ECONOMY_TEST_CONFIG_FIXTURE,
+    config, expectedRevision: config.revision, economyTestFixture: ECONOMY_TEST_CONFIG_FIXTURE, commandId: randomUUID(),
   } });
   const configNow = async () => (await request('/api/config')).config;
   const mode = async () => record('economyEligibility')?.agentMode;

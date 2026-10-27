@@ -118,12 +118,14 @@ export const COMMAND_TABLE = Object.freeze([
   row('auction.cancel', 'POST', OWNERSHIP, { action: 'auction_cancel' }, 'native', 'auction_cancel', 'F076', 'J2', '11-10', [G, N], { routeSet: false, registryFlow: 'F105' }),
   row('auction.orderCancel', 'POST', OWNERSHIP, { action: 'auction_order_cancel' }, 'native', 'auction_order_cancel', 'F076', 'J2', '11-10', [G, N], { routeSet: false, registryFlow: 'F105' }),
   row('mail.claim', 'POST', OWNERSHIP, { action: 'service_mail_claim' }, 'native', 'service_mail_claim', 'F073', 'J2', '11-10', [G, N], { routeSet: false, cells: ['inv', 'zeny'], registryFlow: 'F105' }),
-  row('config.save', 'PUT', '/api/config', null, 'native', 'configure_supply_policy', 'F109', 'J3', '11-17', [W, G, N, C], { routeSet: false, cells: ['supplyRules', 'supplyForm'] }),
+  row('config.save', 'PUT', '/api/config', null, 'native', 'configure_supply_policy', 'F109', 'J3', '11-17', [W, G, N], { cells: ['supplyRules', 'supplyForm'] }),
   row('char.release', 'POST', '/api/characters/release', null, 'native', 'release_agent', 'F023', 'J3', '11-17', [W, G, N, S, C], { stopFarm: true, routeSet: false }),
 ]);
 
 // The literal paths of POST command routes (rows with routeSet) and the two regexes isPlayerCommandRoute() also accepts.
 export const commandRoutes = new Set(COMMAND_TABLE.filter(entry => entry.routeSet && entry.method === 'POST').map(entry => entry.path));
+// Command routes of the other write methods, as "METHOD path" (W-ADMIT-a: saving the settings is a player command too, MP M6).
+export const commandRouteKeys = new Set(COMMAND_TABLE.filter(entry => entry.routeSet && entry.method !== 'POST').map(entry => `${entry.method} ${entry.path}`));
 // Source of each pattern is pinned (scripts/g211-tt/pins/base-sets.json): the generic ownership route and all quest-runtime routes.
 export const commandRoutePatterns = Object.freeze([/^\/api\/ro\/agents\/\d+\/ownership\/commands$/, /^\/api\/quest-runtime\//]);
 
