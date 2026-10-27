@@ -114,6 +114,75 @@ std::string live_standby_reason(const PersistentAgentRuntime& runtime) {
   assert.ok(unknown.errors.some((line) => line.startsWith('UNRESOLVED:')), unknown.errors.join('\n'));
 });
 
+// Native PR155 normalize_contract_owners: only src/... before the first :: is provenance.
+// Two different owners of the same suffix must remain two sites after normalization.
+const ownerContract = { codes: {
+  A_CODE: { sites: ['src/map/a.cpp::pa_detail::park#2:blocked', 'src/map/b.cpp::pa_detail::park#2:blocked', 'src/map/a.cpp::resume'] },
+  B_CODE: { sites: ['src/map/a.cpp::stop'] },
+} };
+for (const [name, change, expected] of [
+  ['only owner filenames change', c => { for (const entry of Object.values(c.codes)) entry.sites = entry.sites.map(site => 'src/map/moved/lifecycle.cpp::' + site.slice(site.indexOf('::') + 2)); }, []],
+  ['site order changes', c => c.codes.A_CODE.sites.reverse(), []],
+  ['one site is deleted', c => c.codes.A_CODE.sites.splice(0, 1), ['STANDBY_SITE_DIFF:A_CODE']],
+  ['one site is added', c => c.codes.A_CODE.sites.push('src/map/c.cpp::other'), ['STANDBY_SITE_DIFF:A_CODE']],
+  ['one site is duplicated', c => c.codes.A_CODE.sites.push(c.codes.A_CODE.sites[0]), ['STANDBY_SITE_DIFF:A_CODE']],
+  ['one function changes', c => { c.codes.A_CODE.sites[2] = 'src/map/a.cpp::renamed'; }, ['STANDBY_SITE_DIFF:A_CODE']],
+  ['one namespace changes', c => { c.codes.A_CODE.sites[0] = 'src/map/a.cpp::other_detail::park#2:blocked'; }, ['STANDBY_SITE_DIFF:A_CODE']],
+  ['one overload suffix changes', c => { c.codes.A_CODE.sites[0] = 'src/map/a.cpp::pa_detail::park#3:blocked'; }, ['STANDBY_SITE_DIFF:A_CODE']],
+  ['one site label changes', c => { c.codes.A_CODE.sites[0] = 'src/map/a.cpp::pa_detail::park#2:allowed'; }, ['STANDBY_SITE_DIFF:A_CODE']],
+  ['one code changes', c => { c.codes.C_CODE = c.codes.A_CODE; delete c.codes.A_CODE; }, ['STANDBY_CODE_NEW:C_CODE', 'STANDBY_CODE_GONE:A_CODE']],
+  ['sites move between codes', c => { [c.codes.A_CODE.sites[2], c.codes.B_CODE.sites[0]] = [c.codes.B_CODE.sites[0], c.codes.A_CODE.sites[2]]; }, ['STANDBY_SITE_DIFF:A_CODE', 'STANDBY_SITE_DIFF:B_CODE']],
+  ['a non-source prefix changes', c => { c.codes.A_CODE.sites[0] = 'other/owner.cpp::pa_detail::park#2:blocked'; }, ['STANDBY_SITE_DIFF:A_CODE']],
+]) test(`site owner contract: ${name}`, () => {
+  const committed = structuredClone(ownerContract), fresh = structuredClone(ownerContract);
+  change(fresh);
+  const before = structuredClone({ committed, fresh });
+  assert.deepEqual(diffContract(committed, fresh).map(line => line.split(' ')[0]), expected);
+  assert.deepEqual({ committed, fresh }, before, 'comparison must not rewrite provenance or sort inputs in place');
+});
+
+// Complete rule anchors keep the public extraction path fail-closed, without filtering errors.
+const identityRules = `
+std::string live_runtime_phase() { if (runtime.inventory_block_reason == "INVENTORY_MAJOR_OVERWEIGHT")
+\t\treturn "INVENTORY_CAPACITY_BLOCKED"; }
+void persistent_agent_state_defer_farm() { obj = {{"state", restart_deferred ? "DEFERRED" : "STANDBY"}}; }
+bool persistent_agent_state_restore_standby() { if (marker.at("state") == "STANDBY")
+\t\t\treason = marker.at("reason").get<std::string>(); }
+void persistent_agent_state_teleport_char_lost() { reason = sql_text(1); const char* sql = "\`command_status\`='REJECTED',"; }
+std::string execute_service() { const RefineAttemptResult attempt = clif_refineui_attempt(); return attempt.reason; }
+`;
+function identityContract(file, scope, params = '', qualified = false) {
+  const files = new Map([
+    ['src/map/persistent_agent.cpp', identityRules + `std::string live_standby_reason() { return ${scope}::park(${params ? '1' : ''}); }`],
+    [file, qualified ? `std::string ${scope}::park(${params}) { return "A_CODE"; }` : `namespace ${scope} { std::string park(${params}) { return "A_CODE"; } }`],
+  ]);
+  const result = extract(files);
+  assert.deepEqual(result.errors, [], result.errors.join('\n'));
+  return contractOf(result, 'fixture');
+}
+for (const [name, before, after, expectedSite, expectedDiff] of [
+  ['same namespace moves file', ['alpha', ''], ['alpha', ''], 'alpha::park()', []],
+  ['namespace changes with file', ['alpha', ''], ['beta', ''], 'beta::park()', ['STANDBY_SITE_DIFF:A_CODE']],
+  ['overload changes with file', ['alpha', ''], ['alpha', 'int value'], 'alpha::park(int)', ['STANDBY_SITE_DIFF:A_CODE']],
+  ['same-arity overload type changes', ['alpha', 'int value'], ['alpha', 'long value'], 'alpha::park(long)', ['STANDBY_SITE_DIFF:A_CODE']],
+  ['unnamed overload type changes', ['alpha', 'int'], ['alpha', 'long'], 'alpha::park(long)', ['STANDBY_SITE_DIFF:A_CODE']],
+  ['parameter names and defaults are not identity', ['alpha', 'int before = 1'], ['alpha', 'int after = 2'], 'alpha::park(int)', []],
+  ['type whitespace is normalized', ['alpha', 'const std::string & before, unsigned long count'], ['alpha', ' const  std :: string& after , unsigned   long total '], 'alpha::park(const std::string&,unsigned long)', []],
+  ['template type arguments are retained', ['alpha', 'std::map<Key, Value> before'], ['alpha', 'std::map<Other, Value> after'], 'alpha::park(std::map<Other,Value>)', ['STANDBY_SITE_DIFF:A_CODE']],
+  ['template type whitespace is normalized', ['alpha', 'std::map<Key, Value> before'], ['alpha', 'std::map< Key , Value > after'], 'alpha::park(std::map<Key,Value>)', []],
+  ['pointer and reference overloads differ', ['alpha', 'const Item* before'], ['alpha', 'const Item& after'], 'alpha::park(const Item&)', ['STANDBY_SITE_DIFF:A_CODE']],
+  ['unnamed multiword type retains all words', ['alpha', 'const Item&, unsigned long'], ['alpha', 'const Item& item, unsigned long count'], 'alpha::park(const Item&,unsigned long)', []],
+  ['function pointer parameter name is not identity', ['alpha', 'void (*before)(int)'], ['alpha', 'void (*after)(int)'], 'alpha::park(void(*)(int))', []],
+  ['out-of-line qualification matches lexical scope', ['alpha', 'int value'], ['alpha', 'int renamed', true], 'alpha::park(int)', []],
+  ['nested namespace is retained', ['alpha::inner', ''], ['beta::inner', ''], 'beta::inner::park()', ['STANDBY_SITE_DIFF:A_CODE']],
+  ['nested out-of-line qualification matches lexical scope', ['alpha::inner', 'int value'], ['alpha::inner', 'int renamed', true], 'alpha::inner::park(int)', []],
+]) test(`extracted site identity: ${name}`, () => {
+  const committed = identityContract('src/map/persistent_agent_before.cpp', ...before);
+  const fresh = identityContract('src/map/persistent_agent_after.cpp', ...after);
+  assert.deepEqual(diffContract(committed, fresh).map(line => line.split(' ')[0]), expectedDiff);
+  assert.deepEqual(fresh.codes.A_CODE.sites, [`src/map/persistent_agent_after.cpp::${expectedSite}`]);
+});
+
 const nativeRoot = process.env.STANDBY_NATIVE_ROOT, nativeRepo = process.env.NATIVE_REPO;
 test('contract vs Native: re-derived from Native source it is the same set of codes and sites', { skip: nativeRoot || nativeRepo ? false : 'STANDBY_NATIVE_ROOT / NATIVE_REPO not set: the contract was not re-derived from Native' }, () => {
   const { files } = readNativeSources(nativeRoot ? { root: nativeRoot } : { repo: nativeRepo, ref: process.env.NATIVE_REF || 'origin/main' });
