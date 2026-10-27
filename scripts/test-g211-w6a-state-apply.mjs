@@ -8,7 +8,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {execFileSync} from 'node:child_process';
+import { readNativePaSources } from './lib/pa-source.mjs';
 import vm from 'node:vm';
 
 const root = new URL('../', import.meta.url);
@@ -509,9 +509,7 @@ test('W6-D gate: wire protocol and design Native fields are all in the table or 
 });
 
 test('W6-D gate: Native glue fields (needs NATIVE_REPO)', {skip: process.env.NATIVE_REPO ? false : 'NATIVE_REPO not set: glue not compared'}, () => {
-  const file = 'src/map/persistent_agent_notify_glue.inc';
-  const source = execFileSync('git', ['-C', process.env.NATIVE_REPO, 'show', `${process.env.NATIVE_REF || 'origin/main'}:${file}`],
-    {encoding: 'utf8', maxBuffer: 8 * 1024 * 1024});
+  const source = [...readNativePaSources(process.env.NATIVE_REPO, process.env.NATIVE_REF || 'origin/main').values()].join('\n');
   const names = [...source.matchAll(/\bf\["([a-z]+)"\]/g)].map(match => match[1]);
   assert.ok(names.length >= 20, `ANCHOR:glue fields ${names.length}`);
   for (const name of StateApply.uncoveredNativeFields(names)) assert.fail(`UNCOVERED_FIELD:${name}`);

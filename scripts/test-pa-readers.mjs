@@ -5,7 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { expandNativeSource, normalizePaSources } from './lib/pa-source.mjs';
+import { expandNativeSource, normalizePaSources, readNativePaSources, nativeFunctionSource } from './lib/pa-source.mjs';
 import { readNativeSources } from './g211-tt/extract-standby-reasons.mjs';
 import { shutdownContract } from '../ops/ro-stack/native-promotion-contract.mjs';
 
@@ -69,6 +69,40 @@ test('real shutdown consumer retains both positive and negative checks after spl
   assert.equal(shutdownContract(root), true);
   write(part, body.replace('pa_lifecycle_stopped', 'broken_lifecycle'));
   assert.equal(shutdownContract(root), false);
+});
+
+test('owner lookup reads the logical unit and all owner extensions without accepting prototypes', t => {
+  const { root, write } = fixture(t);
+  write(pa, '#include "persistent_agent_part_core.inc"\n');
+  write(part, 'void from_part() {}\n');
+  write('src/map/persistent_agent_a.hpp', 'bool request_load(int id);\n');
+  write('src/map/persistent_agent_new_owner.cpp', 'bool request_load(int id) { return true; }\n');
+  write('src/map/persistent_agent_other.inc', 'void from_inc() {}\n');
+  write('src/map/persistent_agent_inline.hpp', 'inline void from_header() {}\n');
+  const source = expandNativeSource('', root, pa, null, true);
+  for (const signature of ['void from_part(', 'bool request_load(', 'void from_inc(', 'inline void from_header('])
+    assert.ok(nativeFunctionSource(source, signature).includes('{'), signature);
+  assert.equal(readNativePaSources(root).has(part), false);
+  fs.unlinkSync(path.join(root, 'src/map/persistent_agent_new_owner.cpp'));
+  assert.throws(() => nativeFunctionSource(expandNativeSource('', root, pa, null, true), 'bool request_load('), /FUNCTION_NOT_FOUND: bool request_load\(/);
+});
+
+test('owner lookup pins the owner files to the requested ref, not the current checkout', t => {
+  const { root, write, git } = fixture(t);
+  git('init', '-q'); git('config', 'core.autocrlf', 'false');
+  write(pa, 'void main_unit() {}\n');
+  write('src/map/persistent_agent_old.cpp', 'bool request_load() { return true; }\n');
+  git('add', 'src'); git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@invalid', 'commit', '-qm', 'old owner');
+  const old = git('rev-parse', 'HEAD').trim();
+  fs.unlinkSync(path.join(root, 'src/map/persistent_agent_old.cpp'));
+  write('src/map/persistent_agent_new.cpp', 'bool request_load() { return false; }\n');
+  git('add', 'src'); git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@invalid', 'commit', '-qm', 'new owner');
+  assert.match(nativeFunctionSource(expandNativeSource('', root, pa, old, true), 'bool request_load('), /return true/);
+  assert.match(nativeFunctionSource(expandNativeSource('', root, pa, 'HEAD', true), 'bool request_load('), /return false/);
+  fs.unlinkSync(path.join(root, 'src/map/persistent_agent_new.cpp'));
+  assert.throws(() => nativeFunctionSource(expandNativeSource('', root, pa, null, true), 'bool request_load('), /FUNCTION_NOT_FOUND.*request_load/);
+  write(pa, '#include "persistent_agent_part_missing.inc"\n');
+  assert.throws(() => readNativePaSources(root), /PA_PART_MISSING.*persistent_agent_part_missing/);
 });
 
 test('Web expander is byte-identical to the pinned Native blob', () => {
