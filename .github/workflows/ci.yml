@@ -3,16 +3,17 @@ name: ci
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
   push:
     branches: [main]
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
+    if: github.event_name != 'pull_request' || (github.event.pull_request.draft == false && contains(github.event.pull_request.labels.*.name, 'ci'))
     runs-on: [self-hosted, g211-web]
     defaults:
       run:
@@ -52,21 +53,58 @@ jobs:
         if: ${{ !cancelled() }}
         run: node --test --test-skip-pattern="isolated PowerShell checks" --test-skip-pattern="executable token port preserves" --test-skip-pattern="real isolated Chrome" --test-skip-pattern="PowerShell stderr isolation" ops/ro-stack/tests/test-krm*.mjs
 
-      - name: Native 原始碼快照（origin/main detached worktree，每個 run 專屬）
+      - name: Native 原始碼快照（manifest.nativeSha detached worktree，每個 run 專屬）
+        id: native-snapshot
         if: ${{ !cancelled() }}
         run: |
+          native_sha=$(node -e 'const m=JSON.parse(require("node:fs").readFileSync("docs/g211/native-contract/manifest.json","utf8")); if(typeof m.nativeSha!=="string" || !/^[0-9a-f]{40}$/.test(m.nativeSha)) throw new Error("Native lock requires manifest.nativeSha: full commit SHA; no main fallback"); process.stdout.write(m.nativeSha)')
           native_ref="refs/ci/native-main-$GITHUB_RUN_ID"
           native_root="$RUNNER_TEMP/native-main-$GITHUB_RUN_ID"
-          git -C "$NATIVE_SOURCE_REPO" fetch --no-tags origin "refs/heads/main:$native_ref"
+          if ! git -C "$NATIVE_SOURCE_REPO" cat-file -e "$native_sha^{commit}"; then
+            git -C "$NATIVE_SOURCE_REPO" fetch --no-write-fetch-head --no-tags origin "$native_sha"
+          fi
+          test "$(git -C "$NATIVE_SOURCE_REPO" rev-parse "$native_sha^{commit}")" = "$native_sha"
+          git -C "$NATIVE_SOURCE_REPO" update-ref "$native_ref" "$native_sha"
           git -C "$NATIVE_SOURCE_REPO" worktree add --detach "$native_root" "$native_ref"
-          # 原始碼與合約檢查讀同一份快照，不讀共用 checkout 或會被其他工作更新的 origin/main。
-          echo "NATIVE_REPO=$native_root" >> "$GITHUB_ENV"
+          # Hub cache 不在 Git：用鎖定來源既有的離線產生器重建，不能偷讀主 checkout 的產物。
+          if [ ! -f "$native_root/db/import/map_cache.dat" ] && [ -f "$native_root/tools/shared-service-hub/build.py" ]; then
+            native_hub="$RUNNER_TEMP/native-hub-$GITHUB_RUN_ID"
+            python -B "$native_root/tools/shared-service-hub/build.py" --output "$native_hub"
+            mkdir -p "$native_root/db/import"
+            cp "$native_hub/db/import/map_cache.dat" "$native_root/db/import/map_cache.dat"
+          fi
+          # 所有現行 Native 比對同源；失敗不匯出任何 fallback，亦不讀 runner 的 ambient root。
+          for key in NATIVE_REPO G108_NATIVE_ROOT GHOST_ISLAND_NATIVE_ROOT STANDBY_NATIVE_ROOT RO_RATHENA_ROOT CARD_SYNTHESIS_NATIVE_ROOT WORLD_TREE_NATIVE_ROOT; do
+            echo "$key=$native_root" >> "$GITHUB_ENV"
+          done
           echo "NATIVE_REF=HEAD" >> "$GITHUB_ENV"
-          echo "G108_NATIVE_ROOT=$native_root" >> "$GITHUB_ENV"
-          echo "GHOST_ISLAND_NATIVE_ROOT=$native_root" >> "$GITHUB_ENV"
+          echo "W_HUNT_NATIVE_VALIDATOR=" >> "$GITHUB_ENV"
+
+      - name: Native 漂移提醒（latest main advisory，不擋合併）
+        if: ${{ !cancelled() && steps.native-snapshot.outcome == 'success' }}
+        continue-on-error: true
+        run: |
+          drift_ref="refs/ci/native-drift-$GITHUB_RUN_ID"
+          if ! git -C "$NATIVE_SOURCE_REPO" fetch --no-write-fetch-head --no-tags origin "refs/heads/main:$drift_ref"; then
+            echo "::warning::WARN Native main unavailable; required checks retain the manifest lock"
+            echo "WARN Native main unavailable; required checks retain the manifest lock" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          locked_sha=$(git -C "$NATIVE_REPO" rev-parse "$NATIVE_REF")
+          latest_sha=$(git -C "$NATIVE_SOURCE_REPO" rev-parse "$drift_ref")
+          if [ "$locked_sha" != "$latest_sha" ]; then
+            echo "::warning::WARN Native drift: locked $locked_sha; latest main $latest_sha. Sync explicitly; required checks retain the lock."
+            {
+              echo "### WARN Native drift (advisory only)"
+              echo "Locked: $locked_sha; latest main: $latest_sha. Required checks retain the lock."
+              echo '```text'
+              git -C "$NATIVE_SOURCE_REPO" diff --name-only "$locked_sha" "$latest_sha"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: notify（test:g211-notify）
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.native-snapshot.outcome == 'success' }}
         run: npm run test:g211-notify
 
       - name: Handler Native-wait guard（allowlist 只能比 base 縮小）
@@ -108,7 +146,7 @@ jobs:
         run: npm run lint
 
       - name: npmtest（npm test）
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.native-snapshot.outcome == 'success' }}
         run: npm test -- --maxWorkers=2
 
       - name: 移除 Native 快照
@@ -116,3 +154,5 @@ jobs:
         run: |
           git -C "$NATIVE_SOURCE_REPO" worktree remove --force "$RUNNER_TEMP/native-main-$GITHUB_RUN_ID" || true
           git -C "$NATIVE_SOURCE_REPO" update-ref -d "refs/ci/native-main-$GITHUB_RUN_ID"
+          git -C "$NATIVE_SOURCE_REPO" update-ref -d "refs/ci/native-drift-$GITHUB_RUN_ID"
+          rm -rf "$RUNNER_TEMP/native-hub-$GITHUB_RUN_ID"

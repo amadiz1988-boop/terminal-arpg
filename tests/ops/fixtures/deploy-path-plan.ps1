@@ -24,7 +24,7 @@ $file=Join-Path $here ($c.script+'-211.ps1')
 $tokens=$null;$errors=$null
 $ast=[Management.Automation.Language.Parser]::ParseFile($file,[ref]$tokens,[ref]$errors)
 if($errors.Count){throw ($errors -join '; ')}
-$names=@('Get-Plan','Get-BackendLoaded','Sha','Get-Url','Now8')
+$names=@('Get-Plan','Get-BackendLoaded','Get-ServiceMediaFiles','Sha','Get-Url','Now8')
 foreach($fn in $ast.FindAll({param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst]},$false)){
   if($fn.Name -in $names){Invoke-Expression $fn.Extent.Text}
 }

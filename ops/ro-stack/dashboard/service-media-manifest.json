@@ -1,0 +1,528 @@
+{
+  "schemaVersion": 1,
+  "cache": "public-immutable",
+  "assets": [
+    {
+      "file": "assets/ui-themes/card-alchemist/wuteng-bgm.mp3",
+      "service": "card-alchemist",
+      "sha256": "de88b1122115df445bed91a5f7fbef8c3e9ff8ad4ccf34cc5c8c31e1aa41d172",
+      "bytes": 11217649,
+      "type": "audio/mpeg",
+      "cache": "public-immutable",
+      "hashed": false
+    },
+    {
+      "file": "assets/ui-themes/card-alchemist/wuteng-loop.mp4",
+      "service": "card-alchemist",
+      "sha256": "8b855411de3b20dd0a83a3bd7674f4c0db0b80b4a1ab6a88945fa9ed5da3c00e",
+      "bytes": 1984328,
+      "type": "video/mp4",
+      "cache": "public-immutable",
+      "hashed": false
+    },
+    {
+      "file": "assets/ui-themes/card-alchemist/wuteng-poster.jpg",
+      "service": "card-alchemist",
+      "sha256": "23e0ff8b215e87a15ea178650c6fce1a3579f7722023755059bea50328432703",
+      "bytes": 188454,
+      "type": "image/jpeg",
+      "cache": "public-immutable",
+      "hashed": false
+    },
+    {
+      "file": "assets/ui-themes/forge-brothers/forge-fail.a0a549e3d7e7ae14.jpg",
+      "service": "forge",
+      "sha256": "a0a549e3d7e7ae144ce6b41363b16e54c139d843d7a9c15aaaacaa9350305d2e",
+      "bytes": 221212,
+      "type": "image/jpeg",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/forge-brothers/forge-loop.a1faadc75564ce18.mp4",
+      "service": "forge",
+      "sha256": "a1faadc75564ce1846959689fb856d93b32d719b719ba0fe08b03f2eda0cb5bd",
+      "bytes": 1891608,
+      "type": "video/mp4",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/forge-brothers/forge-poster.3f190afe4397ad8f.jpg",
+      "service": "forge",
+      "sha256": "3f190afe4397ad8fa8840979e6083246ace2348a04ad2d99d132743fe7723dde",
+      "bytes": 156838,
+      "type": "image/jpeg",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/forge-brothers/forge-success.038c953dcdd69bfc.jpg",
+      "service": "forge",
+      "sha256": "038c953dcdd69bfc4b7ac68b81264e8cdd1a03a284c18cb464013f4090e56718",
+      "bytes": 262434,
+      "type": "image/jpeg",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/kafra/JENSEN/jensen-ambient.e4fa7a52b98bd3f7.wav",
+      "service": "kafra",
+      "sha256": "e4fa7a52b98bd3f7b314e6ba92230ad671f9e9ff0381b2e60681ff8346814486",
+      "bytes": 1323044,
+      "type": "audio/wav",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/kafra/JENSEN/jensen-k01.670e65025f660413.mp4",
+      "service": "kafra",
+      "sha256": "670e65025f6604138fac25e41c880c3534b95a9201b19b3c508ff9e4d1253b7b",
+      "bytes": 1527398,
+      "type": "video/mp4",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/kafra/JENSEN/jensen-k01.935e2ac021c57997.jpg",
+      "service": "kafra",
+      "sha256": "935e2ac021c57997e68a8f84f019ad67ed3c977e151be11ecd7dde6a5e927e85",
+      "bytes": 186939,
+      "type": "image/jpeg",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/kafra/JENSEN/jensen-k02.47dd16da6156819c.mp4",
+      "service": "kafra",
+      "sha256": "47dd16da6156819cc3159e3e280c552cc9e05121bc785d0e48e603257c0d9a61",
+      "bytes": 1414694,
+      "type": "video/mp4",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/kafra/JENSEN/jensen-k02.5c5798e37c234b9e.jpg",
+      "service": "kafra",
+      "sha256": "5c5798e37c234b9eba69dbfa3c3e9c88b12ff5523bf3d72f704cd922f3987217",
+      "bytes": 160767,
+      "type": "image/jpeg",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/kafra/JENSEN/jensen-k03.3c5e9bc34a2b54d9.jpg",
+      "service": "kafra",
+      "sha256": "3c5e9bc34a2b54d9d4bd9317848691bc947eed6aaffc18c03f7f42295eaecc57",
+      "bytes": 182389,
+      "type": "image/jpeg",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/kafra/JENSEN/jensen-k03.8427089f28d921a4.mp4",
+      "service": "kafra",
+      "sha256": "8427089f28d921a48dc2fb680cebb1b6f806d7a2e63f4f033a2d4d55f8c2270e",
+      "bytes": 1535907,
+      "type": "video/mp4",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/kafra/JENSEN/jensen-k04.082f57aec7ff78ac.mp4",
+      "service": "kafra",
+      "sha256": "082f57aec7ff78ac92ae482cf87ccee05ad2650ce69703125bd09d44e6eb675d",
+      "bytes": 1506084,
+      "type": "video/mp4",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/kafra/JENSEN/jensen-k04.60afd54789c969b0.jpg",
+      "service": "kafra",
+      "sha256": "60afd54789c969b07118e7a004b8a4ce0b8d36b546f5536c6c9aadf1a8d149e5",
+      "bytes": 180677,
+      "type": "image/jpeg",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/kafra/JENSEN/jensen-k05.3d01ed85808ed004.jpg",
+      "service": "kafra",
+      "sha256": "3d01ed85808ed004ca02aee45dcda0d2a7cedc649023f9f9b71e22ce4ef64fc1",
+      "bytes": 165636,
+      "type": "image/jpeg",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/kafra/JENSEN/jensen-k05.55d344fc05b74b12.mp4",
+      "service": "kafra",
+      "sha256": "55d344fc05b74b120e9c34845176ee12711aa0ade2e2c0d04755879a2fc499e5",
+      "bytes": 1457258,
+      "type": "video/mp4",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/kafra/JENSEN/jensen-k06.7dc8d57bcb775e32.mp4",
+      "service": "kafra",
+      "sha256": "7dc8d57bcb775e32684a996c83c8e1b9ccb823854984073c1d5b741a5255c681",
+      "bytes": 1413831,
+      "type": "video/mp4",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/kafra/JENSEN/jensen-k06.e0b5d588273b6cd2.jpg",
+      "service": "kafra",
+      "sha256": "e0b5d588273b6cd2f86e604e9ffd9f4c61bd6c11e07346d88bdc078e0ae602d9",
+      "bytes": 173408,
+      "type": "image/jpeg",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/kafra/JENSEN/jensen-k07.42973ef2a76ede23.jpg",
+      "service": "kafra",
+      "sha256": "42973ef2a76ede2390ae48af57f422602826a51b990ec16b94878a6f0ef74dbb",
+      "bytes": 190618,
+      "type": "image/jpeg",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/kafra/JENSEN/jensen-k07.6791c8e6f9ea5d53.mp4",
+      "service": "kafra",
+      "sha256": "6791c8e6f9ea5d53140a6152e71767fba8060afa6fca83ddf38f1a0c79c45aa4",
+      "bytes": 1556889,
+      "type": "video/mp4",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/kafra/JENSEN/jensen-k08.5a6f855d60398bef.jpg",
+      "service": "kafra",
+      "sha256": "5a6f855d60398befd4e3719feebb03debc41e4cb74d9bd514b023eca576b9b76",
+      "bytes": 195972,
+      "type": "image/jpeg",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/kafra/JENSEN/jensen-k08.7ba9b2763796ae57.mp4",
+      "service": "kafra",
+      "sha256": "7ba9b2763796ae5798259a8a12bcc57679457450b46c25fb68ba7d0bab199129",
+      "bytes": 1687648,
+      "type": "video/mp4",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/kafra/JENSEN/jensen-k09.236922397755c399.mp4",
+      "service": "kafra",
+      "sha256": "236922397755c3996ec2d1f12a72724e03a5d95d3b09848330c475481fa901c9",
+      "bytes": 1503611,
+      "type": "video/mp4",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/kafra/JENSEN/jensen-k09.67bbd7b3b8f10f38.jpg",
+      "service": "kafra",
+      "sha256": "67bbd7b3b8f10f38e9682ea04a63d1d23e41264363c8fbf49b14a721307e704e",
+      "bytes": 176355,
+      "type": "image/jpeg",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/kafra/JENSEN/jensen-kdo.9c05a90df39f5275.mp4",
+      "service": "kafra",
+      "sha256": "9c05a90df39f5275b4c55801116a93c49730260d7d5044a71736187e60aabdb8",
+      "bytes": 1600500,
+      "type": "video/mp4",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/kafra/JENSEN/jensen-kdo.e24a43d7d17a8234.jpg",
+      "service": "kafra",
+      "sha256": "e24a43d7d17a8234535a3ff567e77a10733c47a3c22693919a672115ede5eca8",
+      "bytes": 202743,
+      "type": "image/jpeg",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/kafra/JENSEN/jensen-shock.a1472210f9ea4926.wav",
+      "service": "kafra",
+      "sha256": "a1472210f9ea49269b4cc397f0526588d8afc36e5166cb5352321ccbb2e6fe1b",
+      "bytes": 192044,
+      "type": "audio/wav",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/kafra/JENSEN/jensen-z01.49760e509a09dfd8.mp4",
+      "service": "kafra",
+      "sha256": "49760e509a09dfd8827c152e2b6618d281da4b354e75197ea3888f00d570ab51",
+      "bytes": 1505697,
+      "type": "video/mp4",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/kafra/JENSEN/jensen-z01.e737c00c606fe769.jpg",
+      "service": "kafra",
+      "sha256": "e737c00c606fe769a2877404cb7d6b9fd5dbe168668436878a1e624894b93d4e",
+      "bytes": 183210,
+      "type": "image/jpeg",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/kafra/JENSEN/jensen-zdo.3c4888f737513747.mp4",
+      "service": "kafra",
+      "sha256": "3c4888f737513747110bd655cdeba5b65a3e05340a8ce2599755dbfad55ea3ff",
+      "bytes": 1602808,
+      "type": "video/mp4",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/kafra/JENSEN/jensen-zdo.73c19980ad1a998d.jpg",
+      "service": "kafra",
+      "sha256": "73c19980ad1a998dd63496b27763a4477848b093bda95a065b728d53703b218d",
+      "bytes": 180421,
+      "type": "image/jpeg",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/merchant-trump/merchant-loop.mp4",
+      "service": "merchant",
+      "sha256": "53c10ee702ce0778d8e53213b30cb5ba27036b5a492daca1c7d7637f284a17d4",
+      "bytes": 1967036,
+      "type": "video/mp4",
+      "cache": "public-immutable",
+      "hashed": false
+    },
+    {
+      "file": "assets/ui-themes/merchant-trump/merchant-poster.jpg",
+      "service": "merchant",
+      "sha256": "730388401eb4220eafb4debddf474bf407f4adb06092439643eb0aef06882690",
+      "bytes": 205807,
+      "type": "image/jpeg",
+      "cache": "public-immutable",
+      "hashed": false
+    },
+    {
+      "file": "assets/ui-themes/merchant-trump/merchant-voice.mp3",
+      "service": "merchant",
+      "sha256": "705d17b9933f8217fb10e540f245020e4bfd60a6ce6e758b298b7d400c8cd033",
+      "bytes": 802525,
+      "type": "audio/mpeg",
+      "cache": "public-immutable",
+      "hashed": false
+    },
+    {
+      "file": "assets/ui-themes/rainbow-bridge/heim-musk-dall-idle.49fd488c8954.webp",
+      "service": "heimdall",
+      "sha256": "49fd488c8954c8c0594939ac292ec33a0dfa16e2ffeadbbb919e847beaa4e0a3",
+      "bytes": 151196,
+      "type": "image/webp",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/rainbow-bridge/heim-musk-dall-transfer-backdrop-closeup.6eca6b994400.webp",
+      "service": "heimdall",
+      "sha256": "6eca6b994400b960b5ca7e87add8bccee7d7e4b067e62a1e551a273f591eb6df",
+      "bytes": 158440,
+      "type": "image/webp",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/rainbow-bridge/heim-musk-dall-transfer-backdrop.08417e985387.webp",
+      "service": "heimdall",
+      "sha256": "08417e985387c2d7762bd18c2280f492ad9da8d8efcd27741ddb9037438aa1da",
+      "bytes": 444278,
+      "type": "image/webp",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/rainbow-bridge/heim-musk-dall-transfer-salute-wide.fb224b03103b.mp4",
+      "service": "heimdall",
+      "sha256": "fb224b03103b73de03b540f4638dce8b903e4f7f5d1b15679845e885364c1203",
+      "bytes": 7782265,
+      "type": "video/mp4",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/rainbow-bridge/heim-musk-dall-transfer-salute.f0fb0dccc84d.mp4",
+      "service": "heimdall",
+      "sha256": "f0fb0dccc84db357a998d2c6274f0b4a131a7bec4ddd83e36021cc937eb88094",
+      "bytes": 4572449,
+      "type": "video/mp4",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/rainbow-bridge/heim-musk-dall-transfer-stern-wide.133e4c8cf018.mp4",
+      "service": "heimdall",
+      "sha256": "133e4c8cf0186c2c58da45952bfb1dde4612b4b14451f12b55ac1652c86ed5ad",
+      "bytes": 7602497,
+      "type": "video/mp4",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/rainbow-bridge/heim-musk-dall-transfer-stern.985695009d94.mp4",
+      "service": "heimdall",
+      "sha256": "985695009d949001d5bbb0085d7a133e223166181588663bf66f3697f4dcc79a",
+      "bytes": 4414225,
+      "type": "video/mp4",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/rainbow-bridge/heim-musk-dall-transfer-wave-wide.45f3b775c7c5.mp4",
+      "service": "heimdall",
+      "sha256": "45f3b775c7c57bddc9054b3c143b3bd30eb4447fae1260ec9b94d1a317c8ceb4",
+      "bytes": 7818615,
+      "type": "video/mp4",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/rainbow-bridge/heim-musk-dall-transfer-wave.937ff4f2c63d.mp4",
+      "service": "heimdall",
+      "sha256": "937ff4f2c63d0b40f220ae09d48e3c1b8306697f39a6418db30277787bd6f3e4",
+      "bytes": 4574600,
+      "type": "video/mp4",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/rainbow-bridge/heimdall-idle.06cd03910777.webp",
+      "service": "heimdall",
+      "sha256": "06cd03910777132dbd2591e9eb10b22d7c295c13c41a1ea202e97f7f52832fd0",
+      "bytes": 130856,
+      "type": "image/webp",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/rainbow-bridge/heimdall-transfer.1fe0ba29ba67.mp4",
+      "service": "heimdall",
+      "sha256": "1fe0ba29ba676f54c2f7834107dd76bef973ea95faaa84e3bd66dce8bc59d4d1",
+      "bytes": 4362901,
+      "type": "video/mp4",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/valkyrie/valkyrie-bgm.b35ca8c0a385d5f5.mp3",
+      "service": "valkyrie",
+      "sha256": "b35ca8c0a385d5f57daefd33b7bd7cd3159cf8d81e35a40fb286bcf69b41ed05",
+      "bytes": 1180359,
+      "type": "audio/mpeg",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/valkyrie/valkyrie-v1-poster.7524939d6762e331.jpg",
+      "service": "valkyrie",
+      "sha256": "7524939d6762e331b1c528ec4aedbc316926d9c32e861ec7719818b4eb8bb868",
+      "bytes": 219050,
+      "type": "image/jpeg",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/valkyrie/valkyrie-v1.956202c524dc8e93.mp4",
+      "service": "valkyrie",
+      "sha256": "956202c524dc8e934145c988eef23949afa7a82df23459c9097d39b3c00885a0",
+      "bytes": 1841404,
+      "type": "video/mp4",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/valkyrie/valkyrie-v2-poster.c30691b8cd34d126.jpg",
+      "service": "valkyrie",
+      "sha256": "c30691b8cd34d12620954d7f5a888c376cacb6298b6090859f391ce1204fbc30",
+      "bytes": 223181,
+      "type": "image/jpeg",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/valkyrie/valkyrie-v2.5f992c7df7b25923.mp4",
+      "service": "valkyrie",
+      "sha256": "5f992c7df7b25923cd48115ef1c864f776bcb19d93e43de98da60fbcafb543d3",
+      "bytes": 1910237,
+      "type": "video/mp4",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/valkyrie/valkyrie-v3-poster.718ce485b6998f6a.jpg",
+      "service": "valkyrie",
+      "sha256": "718ce485b6998f6a56d4bedb4b73a88f0134eb99aa6386f67dcaa853f38453e5",
+      "bytes": 215695,
+      "type": "image/jpeg",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/valkyrie/valkyrie-v3.35c66aab8895db11.mp4",
+      "service": "valkyrie",
+      "sha256": "35c66aab8895db1101edf49bfd46aabb75cc492577c47cf6fb9e55a43c8290a4",
+      "bytes": 1927553,
+      "type": "video/mp4",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/valkyrie/valkyrie-v4-poster.fa1470c5cffda27e.jpg",
+      "service": "valkyrie",
+      "sha256": "fa1470c5cffda27ee7182b40ced7922066a546836d2e18783a316433c646a31f",
+      "bytes": 203858,
+      "type": "image/jpeg",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/valkyrie/valkyrie-v4.79c51e7954c2ff84.mp4",
+      "service": "valkyrie",
+      "sha256": "79c51e7954c2ff847fab7ee033077bc5a0f1035d07025d7f11349b68683293b2",
+      "bytes": 1929567,
+      "type": "video/mp4",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/valkyrie/valkyrie-v5-poster.733bfedd10108054.jpg",
+      "service": "valkyrie",
+      "sha256": "733bfedd10108054847ad0847176acc2aec78163af04af5519a73bf76a4ceb62",
+      "bytes": 216258,
+      "type": "image/jpeg",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/valkyrie/valkyrie-v5.7a7932bedf0ccf2d.mp4",
+      "service": "valkyrie",
+      "sha256": "7a7932bedf0ccf2dc3477d5214f0b2844bdded51216a7718031543ba0ace0c51",
+      "bytes": 1994558,
+      "type": "video/mp4",
+      "cache": "public-immutable",
+      "hashed": true
+    }
+  ]
+}

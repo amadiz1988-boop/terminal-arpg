@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "cache": "public-immutable",
+  "assets": [
+    {
+      "file": "assets/ui-themes/rainbow-bridge/fixture.5891b5b522d5.webp",
+      "service": "heimdall",
+      "sha256": "5891b5b522d5df086d0ff0b110fbd9d21bb4fc7163af34d08286a2e846f6be03",
+      "bytes": 6,
+      "type": "image/webp",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/kafra/JENSEN/fixture.5891b5b522d5df08.mp4",
+      "service": "kafra",
+      "sha256": "5891b5b522d5df086d0ff0b110fbd9d21bb4fc7163af34d08286a2e846f6be03",
+      "bytes": 6,
+      "type": "video/mp4",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/valkyrie/fixture.5891b5b522d5df08.mp4",
+      "service": "valkyrie",
+      "sha256": "5891b5b522d5df086d0ff0b110fbd9d21bb4fc7163af34d08286a2e846f6be03",
+      "bytes": 6,
+      "type": "video/mp4",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/forge-brothers/fixture.5891b5b522d5df08.jpg",
+      "service": "forge",
+      "sha256": "5891b5b522d5df086d0ff0b110fbd9d21bb4fc7163af34d08286a2e846f6be03",
+      "bytes": 6,
+      "type": "image/jpeg",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/merchant-trump/fixture.mp3",
+      "service": "merchant",
+      "sha256": "5891b5b522d5df086d0ff0b110fbd9d21bb4fc7163af34d08286a2e846f6be03",
+      "bytes": 6,
+      "type": "audio/mpeg",
+      "cache": "public-immutable",
+      "hashed": false
+    },
+    {
+      "file": "assets/ui-themes/card-alchemist/fixture.m4a",
+      "service": "card-alchemist",
+      "sha256": "5891b5b522d5df086d0ff0b110fbd9d21bb4fc7163af34d08286a2e846f6be03",
+      "bytes": 6,
+      "type": "audio/mp4",
+      "cache": "public-immutable",
+      "hashed": false
+    }
+  ]
+}
