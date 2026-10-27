@@ -11285,7 +11285,7 @@ async function handleDashboardRequest(request, response) {
       return reply;
     };
     const reply = account && isPlayerCommandRoute(url.pathname, request.method)
-      ? await submitPlayerCommand(account, await requestBody(request), () => dispatch(), url.pathname, {
+      ? await submitPlayerCommand(account, await requestBody(request, url.pathname === '/api/config' ? 262144 : 8192), () => dispatch(), url.pathname, {
           resend: request.headers?.['x-command-resend'] === '1',
           admit: () => playerCommandCap(account, url.pathname),
         })
