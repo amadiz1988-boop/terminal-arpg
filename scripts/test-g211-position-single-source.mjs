@@ -6,7 +6,11 @@ import { PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { StateSseBroker, coldBody } from '../ops/ro-stack/state-sse.mjs';
 import { FakeTransport, full, delta } from './g211-notify-fixtures.mjs';
 
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+// Wait for a condition (polled every 5 ms, bounded) instead of a fixed delay.
+const until = async (condition, what, limitMs = 5000) => {
+  const stop = Date.now() + limitMs;
+  while (!condition()) { if (Date.now() > stop) assert.fail('timed out waiting for ' + what); await new Promise((resolve) => setTimeout(resolve, 5)); }
+};
 const dataOf = (chunk) => JSON.parse(chunk.split('\n').find((line) => line.startsWith('data: ')).slice(6));
 const eventOf = (chunk) => chunk.split('\n').find((line) => line.startsWith('event: '))?.slice(7);
 const CHARACTER_KEYS = ['map', 'x', 'y'], DERIVED_KEYS = ['map', 'playerX', 'playerY'];
@@ -42,17 +46,18 @@ function positions(frame) {
 
 // Rule: whatever re-reads the body, no frame may carry a DB coordinate. One row per way a body reaches a viewer.
 let wakeSeq = 0;
+const wakeDone = (broker, before) => until(() => broker.metrics.wakeReads > before && broker.activeWakeLoads === 0, 'the wake read to finish');
 const TRIGGERS = [
   ['periodic refresh read', async ({ broker }) => { const viewer = broker.viewers.values().next().value; viewer.dirty = true; await broker.flush(); }],
   ['explicit action read', async ({ broker }) => { const viewer = broker.viewers.values().next().value; broker.requireFull(viewer, 'action'); viewer.dirty = true; await broker.flush(); }],
-  ['result wake read', async ({ broker }) => { broker.expectWake(7, `cmd-${wakeSeq += 1}`); broker.wake({ characterId: 7 }); await sleep(30); }],
+  ['result wake read', async ({ broker }) => { const before = broker.metrics.wakeReads; broker.expectWake(7, `cmd-${wakeSeq += 1}`); broker.wake({ characterId: 7 }); await wakeDone(broker, before); }],
 ];
 
 for (const [name, trigger] of TRIGGERS) {
   test(`${name}: a DB body with another position and a changed cold field never delivers its coordinates`, async () => {
     const ctx = rig();
     try {
-      await sleep(20);
+      await until(() => ctx.frames.length > 0, 'the connect frame');
       ctx.frames.length = 0;
       await trigger(ctx); // first body read: the connect baseline for the viewer
       ctx.tick();
@@ -65,23 +70,31 @@ for (const [name, trigger] of TRIGGERS) {
   });
 }
 
-test('a DB position change alone produces no frame, and a later Native delta is what moves the character', async () => {
-  const ctx = rig();
-  try {
-    await sleep(20);
-    const viewer = ctx.broker.viewers.values().next().value;
-    viewer.dirty = true; await ctx.broker.flush();
-    ctx.frames.length = 0;
-    ctx.tick(); Object.assign(ctx.db, { x: 50, y: 51 });
-    const unchanged = ctx.broker.metrics.unchanged;
-    viewer.dirty = true; await ctx.broker.flush();
-    assert.deepEqual(ctx.frames, [], 'position-only DB movement is not a state change');
-    assert.equal(ctx.broker.metrics.unchanged, unchanged + 1, 'the change hash ignores the DB position too');
-    ctx.transport.emit(delta(2, { x: 98, y: 175 }));
-    await sleep(20);
-    assert.deepEqual(ctx.frames.flatMap(positions), ['f.x=98', 'f.y=175']);
-  } finally { ctx.close(); }
-});
+// One row per way a body is re-read: a DB-only position change must stay invisible to the change hash on each of them.
+const READS = [
+  ['refresh', async ({ broker }, viewer) => { viewer.dirty = true; await broker.flush(); }],
+  ['wake', async ({ broker }) => { const before = broker.metrics.wakeReads; broker.expectWake(7, `cmd-${wakeSeq += 1}`); broker.wake({ characterId: 7 }); await wakeDone(broker, before); }],
+];
+
+for (const [name, read] of READS) {
+  test(`${name}: a DB position change alone produces no frame, and a later Native delta is what moves the character`, async () => {
+    const ctx = rig();
+    try {
+      await until(() => ctx.frames.length > 0, 'the connect frame');
+      const viewer = ctx.broker.viewers.values().next().value;
+      await read(ctx, viewer);
+      ctx.frames.length = 0;
+      ctx.tick(); Object.assign(ctx.db, { x: 50, y: 51 });
+      const unchanged = ctx.broker.metrics.unchanged;
+      await read(ctx, viewer);
+      assert.deepEqual(ctx.frames, [], 'position-only DB movement is not a state change');
+      assert.equal(ctx.broker.metrics.unchanged, unchanged + 1, 'the change hash ignores the DB position too');
+      ctx.transport.emit(delta(2, { x: 98, y: 175 }));
+      await until(() => ctx.frames.flatMap(positions).length >= 2, 'the Native delta frame');
+      assert.deepEqual(ctx.frames.flatMap(positions), ['f.x=98', 'f.y=175']);
+    } finally { ctx.close(); }
+  });
+}
 
 test('coldBody removes exactly the position keys and leaves the source and every other field alone', () => {
   const body = { character: { charId: 7, name: 'a', map: 'm', x: 1, y: 2 }, derived: { map: 'm', playerX: 1, playerY: 2, hp: 5 }, cold: 3 };
