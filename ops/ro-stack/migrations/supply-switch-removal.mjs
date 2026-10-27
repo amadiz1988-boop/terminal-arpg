@@ -345,6 +345,8 @@ export function parseCli(argv) {
   if (options.check && (options.execute || options.rollback || options.restoreEnabled)) throw new Error('CHECK_READ_ONLY');
   if (options.stripTrue && (options.restoreEnabled || options.rollback)) throw new Error('STRIP_TRUE_NO_RESTORE_OR_ROLLBACK');
   if (target === 'config') {
+    // Review m5: the config pass always strips (shared conversion); the flag is accepted but changes nothing.
+    if (options.stripTrue) console.error(JSON.stringify({ warning: 'STRIP_TRUE_NOOP_FOR_CONFIG: config target always strips; flag has no effect' }));
     if (typeof flags.get('instances-root') !== 'string') throw new Error('INSTANCES_ROOT_REQUIRED');
     return { ...options, instancesRoot: flags.get('instances-root'), backupRoot: typeof flags.get('backup-root') === 'string' ? flags.get('backup-root') : null };
   }

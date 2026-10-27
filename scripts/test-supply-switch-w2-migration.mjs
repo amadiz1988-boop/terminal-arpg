@@ -434,3 +434,35 @@ test('W2 CLI rejects dry-run+execute (any order/value), check+execute and confli
     }
   } finally { await fx.cleanup(); }
 });
+
+// Review r4 M1: W2 removed the read safety net, so the config gate must pass before W2 goes live.
+const runbookUrl = new URL('../docs/project-control/g211-supply-switch-w2-runbook.md', import.meta.url);
+function deployOrder(text) {
+  const lines = text.split(/\r?\n/);
+  const start = lines.findIndex(line => line.startsWith('## 部署順序'));
+  assert.ok(start >= 0, 'deployment order section missing');
+  const end = lines.findIndex((line, index) => index > start && line.startsWith('## '));
+  const section = lines.slice(start, end < 0 ? undefined : end);
+  const configCheck = section.findIndex(line => line.includes('--target=config') && line.includes('--check'));
+  const w2Live = section.findIndex(line => /^\d+\.\s+\*\*W2 上線\*\*/.test(line));
+  return { configCheck, w2Live };
+}
+
+test('W2 runbook deployment order puts the config check before W2 goes live', async () => {
+  const { configCheck, w2Live } = deployOrder(await readFile(runbookUrl, 'utf8'));
+  assert.ok(configCheck >= 0, 'config --check step missing');
+  assert.ok(w2Live >= 0, 'W2 go-live step missing');
+  assert.ok(configCheck < w2Live, `config --check (line ${configCheck}) must precede W2 go-live (line ${w2Live})`);
+});
+
+test('W2 CLI warns on stderr that --strip-true is a no-op for the config target, and stays quiet without it', opts, async () => {
+  const fx = await fixture();
+  try {
+    const flagged = cli(fx, '--strip-true', '--dry-run');
+    assert.equal(flagged.status, 0, flagged.stderr);
+    assert.match(JSON.parse(flagged.stderr).warning, /^STRIP_TRUE_NOOP_FOR_CONFIG/);
+    const plain = cli(fx, '--dry-run');
+    assert.equal(plain.status, 0, plain.stderr);
+    assert.equal(plain.stderr, '');
+  } finally { await fx.cleanup(); }
+});

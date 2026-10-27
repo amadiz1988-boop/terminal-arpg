@@ -27,28 +27,45 @@ DB 路徑為 `$.supplyPolicy.enabled` 和 `$._pendingFarmSwitch.supplyPolicy.ena
 
 ## 部署順序（中控）
 
-1. 確認 **N1 已部署**；舊 Native 要求 enabled 必填，不能先上 W2／strip。
-2. W2 上線（Dashboard 依核准窗口重啟），確認不再投影 enabled。config 清理在 Dashboard 停止、沒有其他 config writer 的窗口執行。
-3. 先讀報告，再執行 config 清理；明確指定 instances 根，不讀 conf。
+審查 M1：W2 已刪讀取防漏網（PLAN §3.4：config 待轉數 = 0 才能刪）。磁碟上若還有 `supply.enabled:false` 的檔，W2 會照原樣讀出、購買列仍啟用，舊「關閉補給」的角色會開始花 zeny；所以 **config gate 必須在 W2 上線前通過**。腳本不依賴 Web 版本，Dashboard 停止中即可跑。
+
+### 操作共通要求（SAFETY.md:4）
+
+- **audit log（m2）**：每條指令都經下列 wrapper，記時間、操作者、完整指令、rc，並 tee 到 audit 目錄；不得省略任何一條（含 check、dry-run、rollback）。密碼只走 `RO_DB_PASSWORD` 環境變數，不進 argv、不進 log。
 
 ```sh
-node --max-old-space-size=2048 ops/ro-stack/migrations/supply-switch-removal.mjs --target=config --instances-root=<instances> --check
-node --max-old-space-size=2048 ops/ro-stack/migrations/supply-switch-removal.mjs --target=config --instances-root=<instances> --strip-true --dry-run
-node --max-old-space-size=2048 ops/ro-stack/migrations/supply-switch-removal.mjs --target=config --instances-root=<instances> --strip-true --execute --backup-root=<unique-backup-dir>
-node --max-old-space-size=2048 ops/ro-stack/migrations/supply-switch-removal.mjs --target=config --instances-root=<instances> --check
+AUDIT=<audit-dir>; OP=<operator>
+audit() { n=$1; shift; { echo "# $(date -Is) operator=$OP cmd=$*"; "$@"; echo "# rc=$?"; } 2>&1 | tee -a "$AUDIT/$n.log"; }
 ```
 
-4. **map-server 停止的核准窗口**清 DB；host／port／database／user 明寫，不提供預設。密碼僅從 `RO_DB_PASSWORD` 環境變數讀取，不列印、不放 argv。真 MariaDB 演練先由中控在獨立 schema 處理，不把記憶體 adapter 當實 DB 證據。
+- **帳號最小權限（m1）**：`--check` 與 `--dry-run` 只需 `SELECT`（m4：check 請用唯讀帳號，多一層保護）。`--execute`／`--rollback` 的帳號只授該 schema 的 `SELECT, INSERT, UPDATE, DELETE, CREATE`——`CREATE` 為建備份表所需，不需 `DROP`／`ALTER`／`GRANT`。r3 演練用的是 `GRANT ALL` 於臨時 schema（`evidence/r3/db/db-result.json`），**最小權限組合未經實證**，正式機首次 execute 前先在 dry-run／演練 schema 驗證，不可據 r3 宣稱已實證。
+- DB 失敗處理（m3）：transaction 中途失敗會整筆 rollback，該次備份表留下 `revision_after` 全 NULL 的列；**舊備份表不可拿來 `--rollback`**（rollback 只讀 `revision_after` 非 NULL 的列，等於什麼都不還原）。重跑必須換新的 `--backup-table`（既有同名表會被拒、rc2）。先 `--check`／dry-run 確認資料狀態，再以新表名 execute；失敗那張表保留作稽核，不得自行刪除。
+
+### 步驟
+
+1. 確認 **N1 已部署**；舊 Native 要求 enabled 必填，不能先上 W2／strip。
+2. **config gate（W2 上線前，Dashboard 停止中）**：確認 Dashboard 已停止、沒有其他 config writer。明確指定 instances 根，不讀 conf。先 check，**必須 `enabledKeys=0`、`n2Gate=PASS`**；不是就先 strip 再 check，PASS 後才可進步驟 3。`--check` 的 rc 即使 BLOCKED 仍為 0，要讀報告。
+   （config target 一律清鍵，`--strip-true` 對 config 是 no-op：CLI 帶此旗標會在 stderr 警告 `STRIP_TRUE_NOOP_FOR_CONFIG`，m5。）
 
 ```sh
-node --max-old-space-size=2048 ops/ro-stack/migrations/supply-switch-removal.mjs --target=db --host=<H> --port=<P> --database=<D> --user=<U> --check
-node --max-old-space-size=2048 ops/ro-stack/migrations/supply-switch-removal.mjs --target=db --host=<H> --port=<P> --database=<D> --user=<U> --strip-true --dry-run
-node --max-old-space-size=2048 ops/ro-stack/migrations/supply-switch-removal.mjs --target=db --host=<H> --port=<P> --database=<D> --user=<U> --strip-true --execute --backup-table=<unique_backup_table>
-node --max-old-space-size=2048 ops/ro-stack/migrations/supply-switch-removal.mjs --target=db --host=<H> --port=<P> --database=<D> --user=<U> --check
+audit config-check-1 node --max-old-space-size=2048 ops/ro-stack/migrations/supply-switch-removal.mjs --target=config --instances-root=<instances> --check
+audit config-strip-dry node --max-old-space-size=2048 ops/ro-stack/migrations/supply-switch-removal.mjs --target=config --instances-root=<instances> --strip-true --dry-run
+audit config-strip-exec node --max-old-space-size=2048 ops/ro-stack/migrations/supply-switch-removal.mjs --target=config --instances-root=<instances> --strip-true --execute --backup-root=<unique-backup-dir>
+audit config-check-2 node --max-old-space-size=2048 ops/ro-stack/migrations/supply-switch-removal.mjs --target=config --instances-root=<instances> --check
+```
+
+3. **W2 上線**：僅在步驟 2 的最後一次 config check 為 `enabledKeys=0`／`n2Gate=PASS` 後，Dashboard 依核准窗口啟動 W2，確認不再投影 enabled。W2 上線後任何舊 writer 寫回舊鍵，步驟 2 的 gate 即失效，須停止 writer 重做。
+4. **map-server 停止的核准窗口**清 DB；host／port／database／user 明寫，不提供預設。真 MariaDB 演練先由中控在獨立 schema 處理，不把記憶體 adapter 當實 DB 證據。
+
+```sh
+audit db-check-1 node --max-old-space-size=2048 ops/ro-stack/migrations/supply-switch-removal.mjs --target=db --host=<H> --port=<P> --database=<D> --user=<readonly-U> --check
+audit db-strip-dry node --max-old-space-size=2048 ops/ro-stack/migrations/supply-switch-removal.mjs --target=db --host=<H> --port=<P> --database=<D> --user=<U> --strip-true --dry-run
+audit db-strip-exec node --max-old-space-size=2048 ops/ro-stack/migrations/supply-switch-removal.mjs --target=db --host=<H> --port=<P> --database=<D> --user=<U> --strip-true --execute --backup-table=<unique_backup_table>
+audit db-check-2 node --max-old-space-size=2048 ops/ro-stack/migrations/supply-switch-removal.mjs --target=db --host=<H> --port=<P> --database=<D> --user=<readonly-U> --check
 ```
 
 5. 核對 `converted`／`skipped`／備份 manifest 或備份表。CAS 衝突 `REVISION_CHANGED`、config `CHANGED_DURING_RUN` 必須列出、不得強蓋。再次 dry-run 必須 `toConvert=0`，且 **DB 與 config 兩份 check 都 `enabledKeys=0`、`n2Gate=PASS`**。
-6. 中控以 §3.4 SQL 複核，結果零列、沒有未處理壞 JSON，才可派／上 **N2**。W2→strip→雙 target gate→N2，不能顛倒；任一 writer 之後寫回舊鍵，原 gate 即失效，須在適當窗口重驗。
+6. 中控以 §3.4 SQL 複核，結果零列、沒有未處理壞 JSON，才可派／上 **N2**。順序固定為 N1 → config gate → W2 上線 → DB strip → 雙 target gate → N2，不能顛倒；任一 writer 之後寫回舊鍵，原 gate 即失效，須在適當窗口重驗。
 
 SQL（計的是列數，不是鍵數；CASE 避免對壞 JSON 執行 JSON_EXISTS；壞 JSON 另由 check 列出）：
 
@@ -71,8 +88,8 @@ WHERE CASE WHEN JSON_VALID(target_rules) THEN
 - 先 dry-run（下列去掉 `--execute`），確認清單後才執行；玩家改過列為 `MODIFIED_SINCE`，缺失／備份損壞也列報，不替玩家決定、不覆蓋。
 
 ```sh
-node --max-old-space-size=2048 ops/ro-stack/migrations/supply-switch-removal.mjs --target=config --instances-root=<instances> --rollback=<backup-dir> --execute
-node --max-old-space-size=2048 ops/ro-stack/migrations/supply-switch-removal.mjs --target=db --host=<H> --port=<P> --database=<D> --user=<U> --rollback --backup-table=<backup_table> --execute
+audit config-rollback node --max-old-space-size=2048 ops/ro-stack/migrations/supply-switch-removal.mjs --target=config --instances-root=<instances> --rollback=<backup-dir> --execute
+audit db-rollback node --max-old-space-size=2048 ops/ro-stack/migrations/supply-switch-removal.mjs --target=db --host=<H> --port=<P> --database=<D> --user=<U> --rollback --backup-table=<backup_table> --execute
 ```
 
 W2／N2 程式回退到 W1／N1 可接受有／無 enabled。若資料也要倒回含 false 的原文，先確保 Native 回 N1，再回資料；N2 已刪 false 的過渡語意，不能直接餵 false。
