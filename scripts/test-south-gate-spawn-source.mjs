@@ -6,6 +6,7 @@ import { readNativePaSources, nativeFunctionSource } from './lib/pa-source.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import {inflateSync} from 'node:zlib';
 import {SOUTH_GATE_SPAWN, SOUTH_GATE_SAVE_POINT, SOUTH_GATE_SAVE_SOURCE, WALKABLE_GAT, parseMapCache}
   from '../ops/ro-stack/persistent-agent/south-gate-spawn.mjs';
@@ -17,14 +18,14 @@ const read = rel => fs.readFileSync(path.join(native, rel), 'utf8');
 const {map, x, y} = SOUTH_GATE_SPAWN, evidence = {scope: 'SOURCE_CONTRACT_ONLY', liveAcceptance: 'NOT_RUN',
   spawn: SOUTH_GATE_SPAWN, checks: [], nativeSources: []};
 let n = 0; const check = (name, fn) => { fn(); n++; evidence.checks.push(name); console.log('PASS', name); };
-const functionSource = (file, signature) => {
-  let text = read(file);
+const functionSource = (file, signature, root = native) => {
+  let text = fs.readFileSync(path.join(root, file), 'utf8');
   if (/^src\/map\/persistent_agent[^/]*\.(?:cpp|inc|hpp)$/.test(file)) {
-    const sources = readNativePaSources(native);
+    const sources = readNativePaSources(root);
     const definition = nativeFunctionSource([...sources.values()].join('\n'), signature);
     [file, text] = [...sources].find(([, source]) => source.includes(definition));
   }
-  const source = expandNativeSource(text, native, file).replace(/\r\n/g, '\n'), start = source.indexOf(signature);
+  const source = expandNativeSource(text, root, file).replace(/\r\n/g, '\n'), start = source.indexOf(signature);
   const end = source.indexOf('\n}', start);
   assert.ok(start >= 0 && end > start, `${file}: ${signature} not found`);
   evidence.nativeSources.push({file, line: source.slice(0, start).split('\n').length, signature});
@@ -89,6 +90,24 @@ check('save point matches the fixed Native Hub endpoint', () => {
   assert.match(hub, /map_name = "g8l_hub"/);
   assert.match(hub, /arrival_x = 19, arrival_y = 16/);
   evidence.savePoint = {...p, file: SOUTH_GATE_SAVE_SOURCE.file};
+});
+const withPaFixture = fn => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'south-gate-source-'));
+  const write = (file, text) => {
+    fs.mkdirSync(path.dirname(path.join(root, file)), {recursive: true});
+    fs.writeFileSync(path.join(root, file), text);
+  };
+  try { fn(root, write); } finally { fs.rmSync(root, {recursive: true, force: true}); }
+};
+check('PA definition selection survives an earlier same-signature prototype', () => {
+  for (const newline of ['\n', '\r\n']) withPaFixture((root, write) => {
+    const main = 'src/map/persistent_agent.cpp', owner = 'src/map/persistent_agent_fixture.cpp';
+    const definition = 'bool request_load(int id) {\n  return id > 0;\n}';
+    write(main, '// main\n');
+    write(owner, ('bool request_load(int id);\nvoid unrelated() {\n}\n' + definition + '\n').replace(/\n/g, newline));
+    assert.equal(functionSource(main, 'bool request_load(', root), definition);
+    assert.deepEqual(evidence.nativeSources.pop(), {file: owner, line: 4, signature: 'bool request_load('});
+  });
 });
 if (process.argv.includes('--json')) console.log(JSON.stringify(evidence, null, 2));
 console.log(`SOUTH_GATE_SPAWN PASS checks=${n} ${map} ${x},${y}`);
