@@ -77,21 +77,44 @@ test('a wake for one character only reloads that character\'s viewers at the fas
   });
 });
 
-test('identified wake end to end (characterId, no expectWake) reaches the browser in < 1 s', { timeout: 60_000 }, async () => {
+test('identified wake end to end (characterId, with expectWake hint) reaches the browser in < 1 s', { timeout: 60_000 }, async () => {
   await withVirtualLatencyTime(async (clock) => {
     const rig = await createVirtualLatencyRig(clock, { loadMs: 300, wakeLoadIntervalMs: 200 });
     try {
       const idle = [], burst = [];
-      for (let i = 0; i < 3; i += 1) { await clock.advance(1050); idle.push(await clock.until(rig.wake({ hint: false, characterId: 7 }))); }
+      for (let i = 0; i < 3; i += 1) { await clock.advance(1050); idle.push(await clock.until(rig.wake({ characterId: 7 }))); }
       for (let i = 0; i < 3; i += 1) {
         await clock.advance(1050);
-        const first = rig.wake({ hint: false, characterId: 7 });
+        const first = rig.wake({ characterId: 7 });
         await clock.advance(100);
-        burst.push(await clock.until(rig.wake({ hint: false, characterId: 7 })));
+        burst.push(await clock.until(rig.wake({ characterId: 7 })));
         await clock.until(first);
       }
       console.log('LATENCY identified (virtual ms)', JSON.stringify({ idle, burst }));
       assert.ok(Math.max(...idle, ...burst) < 1000, `identified wake ${Math.max(...idle, ...burst)}`);
     } finally { rig.close(); }
+  });
+});
+
+test('an identified wake (characterId) without an expectWake hint reloads nothing; the same wake with the hint does', { timeout: 60_000 }, async () => {
+  await withVirtualLatencyTime(async (clock) => {
+    let loads = 0;
+    const broker = new StateSseBroker({ relay: nativeTestRelay(),
+      heartbeatMs: 60_000, changeCheckMs: 60_000, refreshMs: 60_000, minimumLoadIntervalMs: 1000, wakeLoadIntervalMs: 50,
+      loadState: async () => { loads += 1; return { status: 200, body: { character: { charId: 7 }, n: loads } }; },
+      log: () => {},
+    });
+    const response = { writeHead() {}, end() {}, once() {}, write() { return true; } };
+    broker.applySettings({ delta: true }); broker.subscribe({ response, accountId: 1, characterId: 7, optIn: true, token: 'tok-7-aaaaaa' });
+    await clock.advance(1500);
+    const settled = loads;
+    broker.wake({ characterId: 7 });
+    await clock.advance(5000);
+    assert.equal(loads, settled, 'no hint: the identified wake is not a read trigger');
+    broker.expectWake(7, 'hint-control');
+    broker.wake({ characterId: 7 });
+    await clock.advance(1000);
+    assert.equal(loads, settled + 1, 'with the hint: the same wake reloads once');
+    for (const viewer of [...broker.viewers]) broker.close(viewer);
   });
 });
