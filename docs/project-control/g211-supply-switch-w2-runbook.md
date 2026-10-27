@@ -22,6 +22,8 @@ DB 路徑為 `$.supplyPolicy.enabled` 和 `$._pendingFarmSwitch.supplyPolicy.ena
 - `n2Gate=PASS` 僅代表**這個 target** 零鍵且沒有讀取／JSON 解析失敗；否則 `BLOCKED`。JSON null 無 enabled，列為 `NULL_DOCUMENT`，不阻擋 gate。
 - `--check` 成功完成報告的 exit code 為 0，即使 gate 是 `BLOCKED`；**不能只看 rc**。讀不到目錄／操作錯誤 exit 2，不得當零筆。
 - 非布林 DB 鍵不自動猜意思，須中控處理並重驗；壞 JSON 即使 `enabledKeys=0` 仍 `BLOCKED`。不得拿 `toConvert=0` 取代 N2 gate。
+- 兩個 target 都拒絕重複的解碼後 JSON 鍵（含 Unicode 跳脫同名鍵），回報 `DUPLICATE_KEY`、保留原文，check 一律 `BLOCKED`；不可相信 JS 最後鍵勝出與 MariaDB 第一鍵勝出的不同結果。
+- 重寫前拒絕不安全整數、溢位／下溢及 JSON.parse/stringify 會改變十進位值的數字（`UNSAFE_INTEGER`，包含指數形式），不建立該筆備份、不修改該筆原文。check 不重寫數字，仍統計其 enabled 鍵。遷移以 Node 24 執行（使用 JSON reviver 的 source context）。
 
 ## 部署順序（中控）
 

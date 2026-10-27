@@ -30,6 +30,46 @@ const NAME_RE = /^[a-z0-9_]{1,64}$/;
 const POLICY_PATHS = [['supplyPolicy'], ['_pendingFarmSwitch', 'supplyPolicy']];
 const hasKey = (value) => isRecord(value) && Object.hasOwn(value, 'enabled');
 
+// Compare decimal values without converting their exponent/mantissa through a floating-point number.
+function decimalIdentity(source) {
+  const [, sign, whole, fraction = '', exponent = '0'] = source.match(/^(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/);
+  const digits = (whole + fraction).replace(/^0+/, '');
+  if (!digits) return '0';
+  const significant = digits.replace(/0+$/, '');
+  return `${sign}${significant}e${BigInt(exponent) - BigInt(fraction.length) + BigInt(digits.length - significant.length)}`;
+}
+
+function parseDocument(text, forWrite = false) {
+  text = String(text);
+  const root = JSON.parse(text, (_key, value, context) => {
+    if (forWrite && typeof value === 'number' && (!Number.isFinite(value)
+      || (Number.isInteger(value) && !Number.isSafeInteger(value))
+      || decimalIdentity(context.source) !== decimalIdentity(JSON.stringify(value)))) {
+      throw Object.assign(new Error('UNSAFE_INTEGER'), { code: 'UNSAFE_INTEGER' });
+    }
+    return value;
+  });
+  // JSON.parse validates syntax; this scan only detects repeated decoded object keys.
+  // Reject ambiguity rather than trusting JS's last-key-wins vs MariaDB's first-key-wins.
+  const scopes = [];
+  const colon = /\s*:/y;
+  for (const token of text.matchAll(/"(?:[^"\\]|\\.)*"|[{}\[\]]/g)) {
+    const value = token[0];
+    if (value === '{' || value === '[') scopes.push(value === '{' ? new Set() : null);
+    else if (value === '}' || value === ']') scopes.pop();
+    else {
+      colon.lastIndex = token.index + value.length;
+      if (!colon.test(text)) continue;
+      const key = JSON.parse(value);
+      const keys = scopes.at(-1);
+      if (keys.has(key)) throw Object.assign(new Error('DUPLICATE_KEY'), { code: 'DUPLICATE_KEY' });
+      keys.add(key);
+    }
+  }
+  return root;
+}
+const parseReason = (error) => ['DUPLICATE_KEY', 'UNSAFE_INTEGER'].includes(error.code) ? error.code : 'INVALID_JSON';
+
 // Key existence, not value truthiness/type: even enabled:null or "false" blocks N2.
 const checkReport = (target) => ({ target, mode: 'CHECK', scanned: 0, enabledKeys: 0, enabledRecords: 0, skipped: [], n2Gate: 'BLOCKED' });
 function countKeys(report, policies) {
@@ -75,8 +115,8 @@ async function checkConfigs(instancesRoot) {
     try { bytes = await readFile(path, 'utf8'); }
     catch { report.skipped.push({ relativePath, reason: 'READ_FAILED' }); continue; }
     let config;
-    try { config = JSON.parse(bytes); }
-    catch { report.skipped.push({ relativePath, reason: 'INVALID_JSON' }); continue; }
+    try { config = parseDocument(bytes); }
+    catch (error) { report.skipped.push({ relativePath, reason: parseReason(error) }); continue; }
     if (config === null) report.skipped.push({ relativePath, reason: 'NULL_DOCUMENT' });
     countKeys(report, [config?.supply]);
   }
@@ -94,7 +134,7 @@ async function configPass({ instancesRoot, execute, backupRoot, now, beforeWrite
     const relativePath = relative(instancesRoot, path).replaceAll('\\', '/');
     const bytes = await readFile(path);
     let config;
-    try { config = JSON.parse(bytes.toString('utf8')); } catch { report.skipped.push({ relativePath, reason: 'INVALID_JSON' }); continue; }
+    try { config = parseDocument(bytes.toString('utf8'), true); } catch (error) { report.skipped.push({ relativePath, reason: parseReason(error) }); continue; }
     const step = plan(config);
     if (!step) continue;
     const { next, converted } = step;
@@ -168,7 +208,7 @@ export function convertTargetRules(text, { stripTrue = false } = {}) {
   const keep = (skipped = null) => ({ changed: false, text, skipped });
   if (/(?<![\w.])-?\d{16,}(?![\w.])/.test(text)) return keep('UNSAFE_INTEGER');
   let root;
-  try { root = JSON.parse(text); } catch { return keep('INVALID_JSON'); }
+  try { root = parseDocument(text, true); } catch (error) { return keep(parseReason(error)); }
   if (!isRecord(root)) return keep();
   let changed = false;
   for (const path of POLICY_PATHS) {
@@ -193,8 +233,8 @@ async function checkDb(db) {
     report.scanned++;
     if (row.targetRules === null) { report.skipped.push({ charId: row.charId, reason: 'NULL_DOCUMENT' }); continue; }
     let root;
-    try { root = JSON.parse(row.targetRules); }
-    catch { report.skipped.push({ charId: row.charId, reason: 'INVALID_JSON' }); continue; }
+    try { root = parseDocument(row.targetRules); }
+    catch (error) { report.skipped.push({ charId: row.charId, reason: parseReason(error) }); continue; }
     countKeys(report, [root?.supplyPolicy, root?._pendingFarmSwitch?.supplyPolicy]);
   }
   return finishCheck(report);
