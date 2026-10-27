@@ -154,7 +154,7 @@ function world({ mode = 'PERSISTENT_IDLE', phase = 'IDLE', map = HUB, supply = f
     topLevel('async function queuePlayerWorldMapTeleport('),
     topLevel('async function queueCanaryAutomation('),
     `const worldMapRoute = async (request, response, url, account) => {${between(
-      "    if (url.pathname === '/api/world-map-teleport' && request.method === 'POST') {", "    if (url.pathname === '/api/saved-town'")}};`,
+      "    if (url.pathname === '/api/world-map-teleport' && request.method === 'POST') {", "    if (url.pathname === '/api/job-change'")}};`,
     '({ queueCanaryAutomation, worldMapRoute, manualAdmissions: charId => manualRainbowAdmissions.get(charId) })',
   ].join('\n');
   const api = runInNewContext(code, context);

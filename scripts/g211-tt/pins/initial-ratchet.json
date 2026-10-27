@@ -193,20 +193,6 @@
    ]
   },
   {
-   "id": "savepoint.set",
-   "route": "POST /api/saved-town",
-   "status": "legacy",
-   "until": "2026-11-03",
-   "legacy": [
-    "reads-world",
-    "not-gated",
-    "no-native-result"
-   ],
-   "packs": [
-    "RETIRE"
-   ]
-  },
-  {
    "id": "job.first",
    "route": "POST /api/job-change",
    "status": "legacy",

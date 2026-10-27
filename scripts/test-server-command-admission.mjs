@@ -59,30 +59,12 @@ test('real item route uses admission and returns cached HTTP reply on duplicate 
   assert.equal(replies.length, 1); assert.equal(replies[0].status, 202);
   assert.equal(replies[0].data.commandId, body.commandId);
 });
-test('real saved-town route retains caller UUID and dedupes before changed world state', async () => {
-  const start = source.indexOf("    if (url.pathname === '/api/saved-town' && request.method === 'POST') {");
-  const block = source.slice(start, source.indexOf('\n    }', start) + 6);
-  const body = { commandId: randomUUID(), mapId: 'g8l_hub' }, f = setup();
-  let reads = 0, calls = 0;
-  const context = { ...guardApi, url: { pathname: '/api/saved-town' }, request: { method: 'POST' }, account,
-    response: {}, requestBody: async () => body, queueItemAction: async () => { return { commandId: body.commandId }; }, HttpError,
-    SERVER_AGENT_OWNER: 'SERVER_AGENT', json: (_r, status, data) => ({ status, data }),
-    readCharacterControllerStatus: async () => { reads++; assert.equal(reads, 1); return {
-      available: true, controller: 'SERVER_AGENT', agentMode: 'PERSISTENT_IDLE', revision: 7,
-      liveStatus: { fresh: true, map: 'g8l_hub' } }; },
-    queueOwnershipCommand: async (_a, _c, command) => { calls++; assert.equal(command.commandId, body.commandId); return command; } };
-  const route = vm.runInNewContext(`(async () => { ${block} })`, context);
-  assert.equal((await f.submit(account, body, route, '/api/saved-town')).status, 202);
-  assert.equal((await f.submit(account, body, route, '/api/saved-town')).status, 202);
-  assert.equal(reads, 1); assert.equal(calls, 1);
-});
-
 test('central HTTP dispatcher applies admission to every command namespace', async () => {
   const at = source.indexOf('    const reply = account && isPlayerCommandRoute');
   const core = source.slice(at, source.indexOf('\n  } catch (error)', at));
   const paths = ['/api/item-action', '/api/social', '/api/automation', '/api/job-change',
     '/api/status-point', '/api/skill-point', '/api/skill-automation', '/api/supply-cycle',
-    '/api/grind-target', '/api/world-map-teleport', '/api/saved-town', '/api/npc-dialog',
+    '/api/grind-target', '/api/world-map-teleport', '/api/npc-dialog',
     '/api/character-reset',
     '/api/gacha/draw', '/api/gacha/redeem', '/api/ro/agents/30/ownership/commands'];
   for (const path of paths) {

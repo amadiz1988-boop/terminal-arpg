@@ -165,27 +165,6 @@ await queue(account, { ...state('IDLE', 8), liveStatus: { fresh: true, map: 'fie
 assert.equal(activated, 1); checks++;
 const interrupted = setup({ hook: async ({ farmOperations }) => { void farmOperations.cancel(2, async () => {}); } });
 await assert.rejects(interrupted.run(), /farm_intent_cancelled/); assert.equal(interrupted.calls.length, 1); checks++;
-// Exercise actual API handler and readback with injected transports only.
-const handler = slice("    if (url.pathname === '/api/saved-town'", "    if (url.pathname === '/api/job-change'");
-let queued = 0;
-const save = runInNewContext('(async function(mapId) {\n' + handler + '\n})', {
-  account, url: { pathname: '/api/saved-town' }, request: { method: 'POST' }, response: {},
-  requestBody: async () => ({ mapId: 'prontera' }), SERVER_AGENT_OWNER: 'SERVER_AGENT',
-  HttpError: class extends Error { constructor(status, message) { super(message); } }, queueOwnershipCommand: async () => { queued++; },
-});
-await assert.rejects(save(), /HUB_SAVE_REQUIRED/); assert.equal(queued, 0); checks++;
-let savePayload;
-const saveHub = runInNewContext('(async function() {\n' + handler + '\n})', {
-  account, url: { pathname: '/api/saved-town' }, request: { method: 'POST' }, response: {},
-  requestBody: async () => ({ mapId: 'g8l_hub' }), SERVER_AGENT_OWNER: 'SERVER_AGENT',
-  HttpError: class extends Error { constructor(status, message) { super(message); } },
-  readCharacterControllerStatus: async () => ({ ...state('IDLE'), liveStatus: { fresh: true, map: 'g8l_hub' } }),
-  queueOwnershipCommand: async (_, __, command, payload) => { savePayload = payload; return { status: 'QUEUED' }; },
-  json: (_, status, value) => ({ status, ...value }),
-});
-const acceptedSave = await saveHub(); assert.equal(acceptedSave.status, 202);
-assert.equal(acceptedSave.command.status, 'QUEUED');
-assert.equal(JSON.stringify(savePayload), JSON.stringify({ targetMap: 'g8l_hub', saveX: 19, saveY: 16 })); checks++;
 const availabilityBody = slice('async function playerWorldMapAvailability(', 'const webExperienceRegistry');
 for (const [saved, valid] of [['prontera\t150\t33', false], ['g8l_hub\t19\t16', true], ['g8l_hub\t1\t1', false]]) {
   const get = runInNewContext(availabilityBody + '\nplayerWorldMapAvailability', {

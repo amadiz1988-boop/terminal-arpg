@@ -50,6 +50,7 @@
     "scripts/test-g211-f052-refusal.mjs",
     "scripts/test-g211-f091-f097-retirement.mjs",
     "scripts/test-g211-f098-retirement.mjs",
+    "scripts/test-g211-f106-savedtown-retire.mjs",
     "scripts/test-g211-first-packet.mjs",
     "scripts/test-g211-fix10-terminal-readback.mjs",
     "scripts/test-g211-fix6-app.mjs",

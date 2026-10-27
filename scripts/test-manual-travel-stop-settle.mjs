@@ -28,7 +28,7 @@ function between(start, end) {
 const availability = between('async function playerWorldMapAvailability(', 'const webExperienceRegistry =');
 const queue = between('const teleportRequests = createTeleportRequestDedupe();', '\nasync function adoptWorldMapFarmTarget(');
 const route = between("    if (url.pathname === '/api/world-map-teleport' && request.method === 'POST') {",
-  "    if (url.pathname === '/api/saved-town'");
+  "    if (url.pathname === '/api/job-change'");
 const settle = between('    let confirmedRevision = null, stopped = false, deadKnown = false;', '    throw stopConfirmed && !deadKnown ? stoppedOnly()');
 class HttpError extends Error { constructor(statusCode, message) { super(message); this.statusCode = statusCode; } }
 const base = buildPlayerWorldMapProjection({ mapInfo: { maps: {}, worldMap: { regions: [], width: 1, height: 1 } },

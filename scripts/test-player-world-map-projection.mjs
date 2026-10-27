@@ -156,8 +156,6 @@ assert.doesNotMatch(app, /api\('\/api\/saved-town'/);
 const dashboard = await readFile(join(root, 'ops/ro-stack/dashboard.mjs'), 'utf8');
 assert.match(dashboard, /playerWorldMapProjection\.townRows\.get\(mapId\)/);
 assert.match(dashboard, /playerWorldMapProjection\.farmRows\.get\(mapId\)/);
-assert.match(dashboard, /if \(mapId !== 'g8l_hub'\) throw new HttpError\(409, 'HUB_SAVE_REQUIRED', 0, '', 'refused'\)/);
-assert.match(dashboard, /targetMap: mapId, saveX: 19, saveY: 16/);
 console.log(JSON.stringify({ result: 'PASS', nativeKafraMaps: 26,
   nativeSaveDestinations: 39, playerFarmMaps: projection.farmRows.size,
   playerTownNodes: projection.townRows.size,
