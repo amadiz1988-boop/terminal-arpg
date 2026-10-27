@@ -52,7 +52,7 @@ function harness() {
     ${between(app, 'let statHoldDelay =', '\nfunction stopStatHold()')}
     ${fn('stateStreamTakenOver')}
     ${between(app, "$('#logout').onclick =", '\ndocument.querySelectorAll')}
-    ${between(app, "$('#skillList').onclick =", "\n$('#skillList').onchange")}
+    ${between(app, "$('#skillList').onclick =", "\n$('#firstJobChoices').onclick")}
     this.project = statDisplayDerived;
     this.add = addStatusPoint;
     this.pendingIntents = () => statCommandQueue.length;

@@ -55,7 +55,7 @@ function rig() {
     ${slice('function itemEquipmentEntry(', '\nfunction ', )}
     ${slice('function equippedItemEntries(', '\nfunction setInventoryLoading(')}
     ${slice('let statHoldDelay =', '\nfunction stopStatHold()')}
-    ${slice("$('#skillList').onclick =", "\n$('#skillList').onchange")}
+    ${slice("$('#skillList').onclick =", "\n$('#firstJobChoices').onclick")}
     ${app.slice(app.indexOf('function setItemActionNotice('))}
     this.add = addStatusPoint;
     this.state = () => lastState;

@@ -236,7 +236,7 @@ test('C1 app.js：道具期限到不回滾、顯示「結果確認中」；聊�
   assert.ok(!/訊息狀態未定/.test(app), '訊息狀態未定');
   assert.ok(!/伺服器尚未確認技能配點/.test(app), '伺服器尚未確認技能配點');
   assert.ok(/StateDelta\.followResult\(commandId,/.test(app), '聊天');
-  const skill = app.slice(app.indexOf("$('#skillList').onclick ="), app.indexOf("$('#skillList').onchange ="));
+  const skill = app.slice(app.indexOf("$('#skillList').onclick ="), app.indexOf("$('#firstJobChoices').onclick ="));
   assert.match(skill, /StateDelta\.followResult\(commandId,/, '技能：追蹤原指令識別');
   assert.ok(skill.indexOf('StateDelta.followResult(commandId,') < skill.indexOf("api('/api/skill-point'"), '技能：POST 回應遺失前就已觀察，不依賴 posted.commandId');
   const reset = app.slice(app.indexOf('async function submitCharacterReset('), app.indexOf("$('#resetStats').onclick"));
