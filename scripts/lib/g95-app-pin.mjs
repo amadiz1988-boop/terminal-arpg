@@ -140,6 +140,7 @@ import assert from 'node:assert/strict';
 // G8L-211 F156 (PR416): the reserved state-stream `position` listener is retired (position rides Native full/delta only); reviewed by the controller 10/28, exact LF identity of the merged app.js.
 // G8L-211 F052 RETIRE (G-d): the skill-automation toggles in the skill tree and their change handler (the only caller of POST /api/skill-automation) are deleted with the route; exact LF identity.
 // Previous identity: 25c0445ad8722c374c82286b55a3512ff670cc022b695b892dece10ced4044a0.
+// Recomputed 10/28 on the app.js merged with origin/main 194ee9abc (LF-normalised sha256 of ops/ro-stack/dashboard/app.js); the merge did not touch app.js.
 export const G95_APP_SHA256 = '591f607b615d80c0c668bc2e71bf00927c138e0d27cb3492c09dfecd53a177b2';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');

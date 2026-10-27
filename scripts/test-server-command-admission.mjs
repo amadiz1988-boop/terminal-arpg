@@ -63,7 +63,7 @@ test('central HTTP dispatcher applies admission to every command namespace', asy
   const at = source.indexOf('    const reply = account && isPlayerCommandRoute');
   const core = source.slice(at, source.indexOf('\n  } catch (error)', at));
   const paths = ['/api/item-action', '/api/social', '/api/automation', '/api/job-change',
-    '/api/status-point', '/api/skill-point', '/api/skill-automation', '/api/supply-cycle',
+    '/api/status-point', '/api/skill-point', '/api/supply-cycle',
     '/api/grind-target', '/api/world-map-teleport', '/api/npc-dialog',
     '/api/character-reset',
     '/api/gacha/draw', '/api/gacha/redeem', '/api/ro/agents/30/ownership/commands'];
