@@ -14,7 +14,7 @@ const slice = (a, b) => {
 const selection = slice('async function selectWorldMap(', '\nfunction renderWorldMapDestinationList(');
 const waiter = slice('const pushedStateWaiters = new Set();', '\nfunction selectTownWorldMap(');
 const scope = slice('let appCommandController = null,', '\nfunction skillRefusalText(');
-const stop = slice('async function act(', '\nasync function resumeOnboarding(');
+const stop = slice('async function act(', "\n$('#discordLoginButton')");
 const helpers = slice('function farmMapAvailabilityFor(', '\n// Player-facing reason')
   + slice('function setSelectedWorldMap(', '\nasync function selectWorldMap(')
   + slice('function worldMapRefusalText(', '\nfunction renderMapInfo(')

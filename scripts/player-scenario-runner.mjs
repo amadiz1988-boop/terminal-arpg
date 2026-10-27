@@ -49,22 +49,20 @@ function itemAmount(item) {
   return numberOrNull(item?.amount ?? item?.count ?? item?.quantity) ?? 0;
 }
 
-// The deployed /api/state carries the authoritative persistent_agent_state row
-// (agent_mode, revision) only through questJournal.ownership. liveStatus is the
-// live-position view and has no mode field. When the ownership row is absent
-// the journal contract fills owner=OPENKORE / agentMode=PERSISTENT_IDLE, so any
-// non SERVER_AGENT owner is a missing projection and must stay UNKNOWN.
-const AGENT_MODE_SOURCE = 'questJournal.ownership.agentMode';
+// The authoritative agent mode is the Native push mirror (owner, mode, rev). /api/state carries it only on the
+// entry view, as ownership {available, controller, agentMode, revision} (dashboard.mjs pushedControllerStatus);
+// the full view and liveStatus have no mode field. No mirror, or a non SERVER_AGENT owner, is a missing
+// projection and must stay UNKNOWN. (P4 W-c: the former questJournal.ownership source is never sent.)
+const AGENT_MODE_SOURCE = 'ownership.agentMode';
 
 function observeAgentMode(body) {
-  const journal = body?.questJournal;
-  const ownership = journal?.ownership;
+  const ownership = body?.ownership;
   const missing = (reason) => ({ mode: null, modeRevision: null, modeSource: null, modeReason: reason });
-  if (!ownership || typeof ownership !== 'object') return missing('MODE_PROJECTION_MISSING');
-  if (ownership.owner !== 'SERVER_AGENT') return missing('MODE_PROJECTION_NOT_SERVER_AGENT');
+  if (!ownership || typeof ownership !== 'object' || ownership.available !== true) return missing('MODE_PROJECTION_MISSING');
+  if (ownership.controller !== 'SERVER_AGENT') return missing('MODE_PROJECTION_NOT_SERVER_AGENT');
   const mode = typeof ownership.agentMode === 'string' && ownership.agentMode ? ownership.agentMode : null;
   if (!mode) return missing('MODE_PROJECTION_EMPTY');
-  return { mode, modeRevision: numberOrNull(journal.revision), modeSource: AGENT_MODE_SOURCE, modeReason: null };
+  return { mode, modeRevision: numberOrNull(ownership.revision), modeSource: AGENT_MODE_SOURCE, modeReason: null };
 }
 
 // A target mode counts only when the authoritative ownership revision moved
@@ -201,8 +199,8 @@ class ScenarioApi {
   }
 
   async state() {
-    const response = await this.request('/api/state?view=full');
-    return { ...response, state: normalizeState(response.body) };
+    const [response, entry] = await Promise.all([this.request('/api/state?view=full'), this.request('/api/state?view=entry')]);
+    return { ...response, state: normalizeState({ ...response.body, ownership: entry.body?.ownership }) };
   }
 
   async events(cursor = null) {

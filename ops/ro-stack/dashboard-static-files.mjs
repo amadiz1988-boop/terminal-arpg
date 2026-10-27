@@ -266,7 +266,6 @@ const browserFiles = [
   "merchant-ui.css",
   "merchant-ui.mjs",
   "minimap-presence.js",
-  "mission-interaction-stage.js",
   "mobile-nav.css",
   "mobile-nav.js",
   "native-log-presentation.js",

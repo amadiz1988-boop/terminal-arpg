@@ -126,7 +126,7 @@ test('an anonymous hint is spent by a wake reload that shows a change; a named o
 
 const appSource = readFileSync(new URL(process.env.G211_APP_JS ?? '../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
 const labelSource = appSource.slice(appSource.indexOf('const afkStatusSupplyPhases'), appSource.indexOf('// G8L-211: the only writer of the title-bar #status'));
-const taskSource = appSource.slice(appSource.indexOf('function taskInProgress'), appSource.indexOf('const assassinPhaseNames'));
+const taskSource = appSource.slice(appSource.indexOf('function taskInProgress'), appSource.indexOf('const equipmentSlotBits'));
 const page = vm.runInNewContext(`let lastState = null, taskCommandPendingUntil = 0; ${labelSource}\n${taskSource}; ({ afkStatusLabel, taskInProgress, set: (s) => { lastState = s; } })`);
 // The page's start/stop ENABLED state, exactly as app.js computes it (line: #start.disabled / #stop.disabled).
 const buttons = (state) => { page.set(state); const task = page.taskInProgress(state.derived); return { label: page.afkStatusLabel(state, task), start: !(task || state.running), stop: !(task || !state.running) }; };

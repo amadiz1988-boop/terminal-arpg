@@ -139,7 +139,9 @@ import assert from 'node:assert/strict';
 // Previous identities: abce0b6b63c6f7c01ee14912a4bab9b084ce86fc1efc8cb32005d5a5b21ed0f3 (F018 cleanup main), 9453142d60b952faba70e6141a011622231d18384808b2d7c4c5caa6c997eb76 (F028 W-B before merge), cc666e9ee7a8e9ff7f79d1432990694127a9010700b717b14607915919d4cdc5 (F091/F097 main).
 // G8L-211 pos-retire: app.js on the F156 base (position listener removed, 25c0445a...) plus a comment-only edit naming the epoch+seq rule; exact LF identity.
 // Previous identities: 38e6c3bdfa92c10847ddb48e835c969feb935cd3f60b4a1a1f1196e632ed4279 (main), 25c0445ad8722c374c82286b55a3512ff670cc022b695b892dece10ced4044a0 (F156/pos-seq base).
-export const G95_APP_SHA256 = 'af4ac27b7ee22199b741c8495f86a297161d37cf15caa3bb0ada4782dcaa1083';
+// G8L-211 P4 W-c: retired quest client removed (hidden task log, job-quest renderers, onboarding resume, mission stage loader); taskInProgress keeps only the command hold; exact LF identity.
+// Previous identity: af4ac27b7ee22199b741c8495f86a297161d37cf15caa3bb0ada4782dcaa1083 (main 4acd01416 / W-b).
+export const G95_APP_SHA256 = '42489359084bceab50f48d5e3cd96fb4f406452cc89200b2d3c7646f062c6cdf';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

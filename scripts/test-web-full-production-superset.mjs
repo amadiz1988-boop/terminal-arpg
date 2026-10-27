@@ -128,7 +128,7 @@ for (const source of browserSources) {
   }
 }
 for (const path of staticPaths) check(existsSync(path), `broken static asset reference ${path}`);
-for (const path of ['minimap-presence.js', 'mission-interaction-stage.js',
+for (const path of ['minimap-presence.js',
   'npc-visual-manifest.js', 'pet-companion-settings.js', 'pet-showcase.js',
   'pet-sprite-source.js']) check(existsSync(`${web}/${path}`), `deferred Web module missing ${path}`);
 

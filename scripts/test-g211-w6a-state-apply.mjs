@@ -327,8 +327,6 @@ const BODY_CASES = [
   ['ownership', null, {ownership: {owner: 'WEB'}, partial: true}, ['automation']],
   ['automationControllerEpoch', null, {automationControllerEpoch: 'e2', partial: true}, ['automation']],
   ['running', null, {running: true, partial: true}, ['afk', 'automation']],
-  ['onboarding/questRuntime in a partial: model only (painted on a full / service state)', null,
-    {onboarding: {step: 3}, questRuntime: {revision: 4}, partial: true}, []],
   ['inventoryGeneration alone', null, {inventoryGeneration: 9, partial: true}, []],
   ['account switch, same character', null, {account: {id: 2000999}, character: {charId: 7}, partial: true}, ALL],
   ['character switch', null, {character: {charId: 8}, partial: true}, ALL],
@@ -341,10 +339,9 @@ const BODY_CASES = [
 // rv-270 MINOR-3: service frame state (app.js service listener -> applyPushed(data.state); no partial flag).
 // [label, body or state => body, exact cells]
 const SERVICE_CASES = [
-  ['quest snapshot (r14e8)', {onboarding: {step: 2}, questRuntime: {revision: 2}}, ['onboarding', 'jobQuest']],
   ['npc dialog + hub transition (r14e7)', {derived: {npcDialog: {active: true, message: 'Native'}}, grindHubTransition: {authoritativeSavePoint: {map: 'g8l_hub', x: 1, y: 2}}},
     ['jobChange', 'grind']],
-  ['another character', {character: {charId: 8}, onboarding: {step: 1}}, ALL],
+  ['another character', {character: {charId: 8}}, ALL],
   // A service result carrying the exact bag in another order moves rows only.
   ['bag reorder', state => ({inventory: [...state.inventory].reverse()}), ['invOrder']],
 ];

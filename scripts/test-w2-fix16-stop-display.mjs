@@ -71,7 +71,7 @@ test('the same nothing_to_stop 409 WITHOUT the refused field delivers nothing: ç
 });
 
 test('wiring: act() hands the automation answer to settleNoopAppCommand before waiting on a pushed row', () => {
-  const act = seam('async function act(action) {', 'async function resumeOnboarding(');
+  const act = seam('async function act(action) {', "$('#discordLoginButton')");
   assert.match(act, /settleNoopAppCommand\(result, commandId, Number\(characterId\)\)/);
   assert.ok(act.indexOf('settleNoopAppCommand(') > act.indexOf("api('/api/automation'"), 'on the answer of /api/automation');
 });

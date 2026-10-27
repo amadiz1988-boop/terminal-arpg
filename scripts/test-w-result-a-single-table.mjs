@@ -53,7 +53,7 @@ test('K5: every former wording site reads ReasonText', () => {
 // and other non-reason tables, their count may only go down.
 const WORDING_LINE = /^\s*["']?[A-Za-z_][A-Za-z0-9_]*["']?:\s*['`][^'`]*[一-鿿]/;
 const NOT_REASON_TABLES = Object.freeze({ 'app.js': 241, 'chat-channels.js': 28, 'voice-message-contract.mjs': 18, 'ro-ui-kit.js': 17,
-  'mission-interaction-stage.js': 9, 'chat-emotes.mjs': 6, 'poc/auction-v1/live-bootstrap.mjs': 11, 'poc/minimap-live-combat/app.js': 6 });
+  'chat-emotes.mjs': 6, 'poc/auction-v1/live-bootstrap.mjs': 11, 'poc/minimap-live-combat/app.js': 6 });
 function wordingFiles(dir = '') {
   return readdirSync(new URL(dir, root), { withFileTypes: true }).flatMap((entry) => {
     const rel = dir + entry.name;

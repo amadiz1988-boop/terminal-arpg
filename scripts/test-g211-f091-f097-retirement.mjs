@@ -1,6 +1,6 @@
 // F091 / F097 retirement (P-RETIRE pack 3). Public contract, from PLAN.md:33-34:
 //   the three retired URLs answer the existing unknown-route 404 and write nothing;
-//   a real render, a redraw and a character switch send 0 advance/graduate POSTs;
+//   a real render, a redraw and a character switch send 0 advance/graduate POSTs (P4 W-c deleted that renderer with the quest UI);
 //   the legacy first-job click no longer POSTs /api/job-target or refreshes;
 //   World Tree service_job_change still opens, refuses and reports a result;
 //   the onboarding resume (F159) is retired by P4 W-a with the quest entries: unknown route, 404 (DECISIONS:418, :525, :786).
@@ -74,8 +74,6 @@ test('F091 F097 mutations: a restored route, registration, write or automatic PO
   for (const [effect, expression] of [['sql', "sql('SELECT 1')"], ['command', 'queueOwnershipCommand(account, 30, {})'], ['wait', "waitForCommandResult('old-command')"]])
     cases.push([effect, '../ops/ro-stack/dashboard.mjs', routeAnchor,
       `    if (url.pathname === '/api/onboarding/advance') {try {await ${expression};} catch {} return json(response, 404, {error: 'not_found'});}\n${routeAnchor}`, 'retired URL has zero side effects']);
-  cases.push(['auto-post', '../ops/ro-stack/dashboard/app.js', 'function renderOnboarding(onboarding, character, running, live) {',
-    "function renderOnboarding(onboarding, character, running, live) { api('/api/onboarding/advance', {method:'POST'});", 'real render sends 0 onboarding POSTs']);
   const env = {...process.env}; delete env.NODE_TEST_CONTEXT;
   for (const [name, relative, from, to, expected] of cases) {
     ensureFreeMemory(4 * 1024 ** 3);
@@ -132,29 +130,16 @@ function renderPage() {
     performance: {now: () => 1000},
     api: (url, options) => { posts.push([url, options?.method ?? 'GET']); return Promise.resolve({}); },
     refresh: async () => { posts.push(['refresh', 'GET']); },
-    resumeOnboarding() {}, renderTaskActionLog() {}, questStatusNames: {}, firstJobs: {swordman: {transport: '傳點', destination: '劍士'}},
+    firstJobs: {swordman: {transport: '傳點', destination: '劍士'}},
     document: {querySelector: () => ({hidden: false}), querySelectorAll: () => [], createElement: () => node('el'), activeElement: null},
-    $: node, show() {}, setCompletedQuestSource() {}, sortQuestEntriesByStatus: rows => rows,
+    $: node, show() {},
     mapNames: {}, jobChangeAction: async () => { posts.push(['job-change', 'POST']); },
     lastState: {character: {}},
   });
-  const slice = between(app, 'function renderOnboarding(onboarding, character, running, live) {', '\nconst equipmentSlotBits');
   const click = between(app, "$('#firstJobChoices').onclick = (event) => {", '\n};') + '\n};';
-  vm.runInContext(`${slice}\nthis.render = renderOnboarding;\nthis.click = ${click}`, context);
-  return {posts, render: context.render, click: context.click};
+  vm.runInContext(`this.click = ${click}`, context);
+  return {posts, click: context.click};
 }
-
-const novice = {classId: 0, id: 7, charId: 7, map: 'g8l_hub'};
-const onboarding = {stage: 0, complete: false, graduated: false, quests: [{id: 'a', title: '報到', status: 'locked'}]};
-
-test('F091 F097 real render, redraw and character switch send 0 advance or graduate POSTs', () => {
-  const page = renderPage();
-  page.render(onboarding, novice, false, {});
-  page.render({...onboarding, stage: 3}, novice, false, {});
-  page.render(onboarding, {...novice, charId: 8, id: 8}, false, {});
-  const sent = page.posts.filter(([url]) => String(url).includes('/api/onboarding/'));
-  assert.deepEqual(sent, [], 'real render sends 0 onboarding POSTs');
-});
 
 test('F091 legacy first-job click no longer posts job-target or refreshes', async () => {
   const page = renderPage();

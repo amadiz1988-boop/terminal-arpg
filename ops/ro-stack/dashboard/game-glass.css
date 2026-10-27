@@ -674,43 +674,12 @@ body:has(#game:not(.hidden)) {
 
 
 /* Window controls and panels */
-#game .task-section,
-#game .quest-list,
 #game .eden-milestones {
   background: rgb(255 255 255 / 35%) !important;
   border-radius: 10px;
 }
-#game .task-section { margin: 6px 0; overflow: hidden; border: 1px solid rgb(255 255 255 / 60%) !important; }
-#game :is(.assassin-mission-stage, .quest-detail) {
-  border: 1px solid rgb(255 255 255 / 60%) !important;
-  border-radius: 10px;
-  background: rgb(255 255 255 / 35%) !important;
-  color: var(--glass-ink) !important;
-}
-#game .quest-detail * { color: inherit; }
-#game .task-section-fold,
-#game .window .titlebar img,
-#game .task-section-title img {
+#game .window .titlebar img {
   background-image: none !important;
-}
-#game .task-section-fold {
-  position: relative;
-  width: 22px !important;
-  height: 18px !important;
-  border: 1px solid rgb(255 255 255 / 70%) !important;
-  border-radius: 6px !important;
-  background: rgb(255 255 255 / 55%) !important;
-}
-#game .task-section-fold::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  width: 7px;
-  height: 7px;
-  border-left: 2px solid #3a5f93;
-  border-top: 2px solid #3a5f93;
-  transform: translateY(2px) rotate(45deg);
 }
 #game .window .notice { color: #4b5b6e !important; }
 
@@ -839,7 +808,7 @@ body:has(#game:not(.hidden)) {
   background: linear-gradient(160deg, var(--ui-theme-bar-top), var(--ui-theme-bar-bottom));
   color: #fff !important;
 }
-:root[data-ui-theme]:not([data-ui-theme='default']) #game :is(.window-fold-button, .task-section-fold)::after {
+:root[data-ui-theme]:not([data-ui-theme='default']) #game .window-fold-button::after {
   border-color: var(--ui-theme-bar-bottom);
 }
 :root[data-ui-theme]:not([data-ui-theme='default']) #game .ro-status-window :is(.ro-status-label, .ro-derived-label),

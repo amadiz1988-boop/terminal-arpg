@@ -157,6 +157,8 @@ class Player {
     need(this.cookie, 'PLAYER_SESSION_REQUIRED');
   }
   state() { return this.request('/api/state?view=full'); }
+  // P4 W-c: the Native push mirror's mode rides only on the entry view (dashboard.mjs pushedControllerStatus).
+  async agentMode() { return (await this.request('/api/state?view=entry')).ownership?.agentMode ?? null; }
   async equip(itemId, action, expectedEquipped) {
     const before = await this.state();
     const item = before.inventory?.find(row => Number(row.itemId) === itemId);
@@ -283,7 +285,7 @@ async function completeOnlinePreparation(player, adapter, beforeRuntime, canonic
     Number(row.itemId) === item.id && row.slot === item.slot && row.refine === 0)) &&
     ready.character.hp === ready.character.maxHp &&
     ready.character.sp === ready.character.maxSp &&
-    ready.questJournal?.ownership?.agentMode === 'PERSISTENT_IDLE',
+    await player.agentMode() === 'PERSISTENT_IDLE',
   'COMBAT_FIXTURE_AUTHORITATIVE_EQUIP_FAILED');
   const receipt = { profile: PROFILE, budget: canonical.budget,
     equipment: canonical.equipment, equipped, health,
@@ -380,7 +382,7 @@ async function main() {
       need(inventoryEquipped(ready) &&
         ready.character.hp === ready.character.maxHp &&
         ready.character.sp === ready.character.maxSp &&
-        ready.questJournal?.ownership?.agentMode === 'PERSISTENT_IDLE',
+        await player.agentMode() === 'PERSISTENT_IDLE',
       'COMBAT_FIXTURE_OFFLINE_CONFIRM_HEALTH_FAILED');
       fs.writeFileSync(path.join(EVIDENCE, 'prepared.json'), JSON.stringify({
         method: 'TEST_ONLY_OFFLINE_EQUIP', profile: PROFILE, budget: canonical.budget,
@@ -469,7 +471,7 @@ async function main() {
       const ready = await player.state();
       need(ready.character?.hp === ready.character?.maxHp &&
         ready.character?.sp === ready.character?.maxSp &&
-        ready.questJournal?.ownership?.agentMode === 'PERSISTENT_IDLE',
+        await player.agentMode() === 'PERSISTENT_IDLE',
       'COMBAT_FIXTURE_OFFLINE_EQUIP_HEALTH_FAILED');
       fs.writeFileSync(path.join(EVIDENCE, 'prepared.json'), JSON.stringify({
         method: 'TEST_ONLY_OFFLINE_EQUIP', profile: PROFILE, budget: canonical.budget,

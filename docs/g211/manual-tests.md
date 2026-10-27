@@ -81,12 +81,9 @@
 | test-minimap-terrain.mjs | 正式 runtime（:6） | `RO_DEMO_ORIGIN=… node scripts/test-minimap-terrain.mjs` | 同上 |
 | test-monster-display-names.mjs | 正式 runtime 瀏覽器（:15,218-225） | `RO_DEMO_ORIGIN=… node scripts/test-monster-display-names.mjs` | 同上 |
 | test-multiplayer-demo.mjs | 正式 runtime 多帳號（:5-8） | `RO_DEMO_ORIGIN=… RO_PLAYER_COUNT=3 node scripts/test-multiplayer-demo.mjs` | 上限 10；`RO_STOP_EXTRA=1` 停多餘 session |
-| test-onboarding-recovery-ui.mjs | 正式 runtime＋`mariadb.exe --execute`（:25-49） | `RO_DEMO_ORIGIN=… node scripts/test-onboarding-recovery-ui.mjs` | 寫 DB；只限 is_test |
-| test-onboarding-task-ui.mjs | 正式 runtime（:7） | `RO_DEMO_ORIGIN=… RO_TEST_ACCOUNT_USERNAME=<is_test> RO_TEST_ACCOUNT_PASSWORD=<…> node scripts/test-onboarding-task-ui.mjs` | 帳密不得寫進 log |
 | test-pet-companion-ui.mjs | 正式 runtime 瀏覽器（:7,16） | `RO_DEMO_ORIGIN=… node scripts/test-pet-companion-ui.mjs` | 需有寵物的 is_test 角色 |
 | test-player-security.mjs | 正式 runtime 安全探測（:6,25） | `RO_DEMO_ORIGIN=… node scripts/test-player-security.mjs` | 會送攻擊型請求 |
 | test-registration-abuse.mjs | 正式 runtime 註冊＋`mariadb.exe --execute`（:7-43） | `RO_DEMO_ORIGIN=… [RO_SECONDARY_DEMO_ORIGIN=…] node scripts/test-registration-abuse.mjs` | 建帳號、寫 DB |
-| test-renewal-onboarding.mjs | 正式 runtime＋`mariadb.exe --execute`（:30-58） | `RO_DEMO_ORIGIN=… node scripts/test-renewal-onboarding.mjs` | 選填 `RO_ONBOARDING_TIMEOUT_MS`（預設 900000）、`RO_ACCELERATE_ONBOARDING=1`、`RO_VALIDATE_UI=1`、`RO_KEEP_FAILED_ONBOARDING=1` |
 | test-ro-item-detail-mobile.mjs | 正式 runtime 瀏覽器（:21,32） | `RO_DEMO_ORIGIN=… node scripts/test-ro-item-detail-mobile.mjs` | 準備好的角色 |
 | test-showcase-versioning-ui.mjs | 預設正式網域 `https://play.g8land.com`（:8-9） | 中控指定 origin：`RO_DEMO_ORIGIN=<授權 origin> RO_SHOWCASE_TEST_USER=<is_test> node scripts/test-showcase-versioning-ui.mjs` | 未設 origin 會打正式網域，禁止派工執行 |
 | test-skill-automation-modes-ui.mjs | 正式 runtime（:7） | `RO_DEMO_ORIGIN=… RO_SKILL_MODE_SCENARIO=<情境> node scripts/test-skill-automation-modes-ui.mjs` | is_test 角色 |
