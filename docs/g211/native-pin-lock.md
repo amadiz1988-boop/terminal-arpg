@@ -9,7 +9,7 @@ git -C "$NATIVE_SOURCE_REPO" fetch --no-write-fetch-head origin main
 node scripts/g211-tt/sync-native-contract.mjs --native "$NATIVE_SOURCE_REPO" --ref origin/main
 ```
 
-同步器先將 ref 解析一次為 commit；copy、standby 衍生檔及 manifest 均來自該 SHA。衍生抽取失敗時不寫任何 pin／鎖。依 Native 契約變動補齊 Web 消費端、文字與 flow-registry，再提交所有產生物及相容性修正。不要只把鎖前移來消除警告。
+同步器先將 ref 解析一次為 commit；所有 copy（含 `standby-reasons.json`）及 manifest 均來自該 SHA。`standby-reasons.json` 缺、不是合法產物或 semanticHash 不符時不寫任何 pin／鎖，且不退回讀 C++。`--check` 不寫檔，對 manifest 的 SHA 重讀並比對 copy 與 manifest。依 Native 契約變動補齊 Web 消費端、文字與 flow-registry，再提交所有產生物及相容性修正。不要只把鎖前移來消除警告。
 
 ## CI
 

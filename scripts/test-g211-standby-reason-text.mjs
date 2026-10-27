@@ -1,23 +1,26 @@
 // G8L-211 standby-text: every standbyReason Native can push must have a Chinese sentence on the base chain.
-// The set is not written here: it is docs/g211/native-contract/standby-reasons.json, derived from Native source by
-// scripts/g211-tt/extract-standby-reasons.mjs (every return of live_standby_reason resolved back to its literals).
+// The set is not written here: it is docs/g211/native-contract/standby-reasons.json, Native's own authority-table output
+// (a byte-for-byte pinned copy, read by scripts/lib/g211-tt/standby-contract.mjs; the Web no longer derives it from C++).
 // The consumer is the real one: syncAutomationControls paints #automationNotice from derived.standbyReason through
 // ReasonText.known(code, 'base') (state-delta.js). A miss stays blank, so the player only sees the title 待機中; the generator
 // does not require a sentence for a non-REJECT code, which is why the gaps existed.
 // The base sentence is shared by every base-chain screen, and a code such as ROUTE_TIMEOUT is also pushed after a plain
 // navigation that never was a farm: a base sentence states what happened and what to do, never that farming stopped.
-// With STANDBY_NATIVE_ROOT=<dir with src/map> or NATIVE_REPO (NATIVE_REF, default origin/main) the contract is re-derived
-// from Native and must be equal; without it that comparison is skipped (CI has no Native checkout, same as the pins).
+// With NATIVE_REPO (NATIVE_REF, default origin/main) the pinned copy must equal Native's file; without it that comparison is
+// skipped (CI has no Native checkout, same as the pins). The extractor cases below test the retired library until N6/W6.
 // Display only. No game rule changes.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
-import { CONTRACT_NAME, contractOf, diffContract, extract, readNativeSources } from './g211-tt/extract-standby-reasons.mjs';
+import { contractOf, diffContract, extract } from './g211-tt/extract-standby-reasons.mjs';
+import { STANDBY_FILE, diffStandby, liveCodes, readStandbyArtifact, sitesOf } from './lib/g211-tt/standby-contract.mjs';
+import { readNativeFiles } from './g211-tt/sync-native-contract.mjs';
+import { sha256 } from './lib/g211-tt/pins.mjs';
 
 const read = (rel) => readFileSync(new URL('../' + rel, import.meta.url), 'utf8');
-const contract = JSON.parse(read(`docs/g211/native-contract/${CONTRACT_NAME}`));
-const codes = Object.keys(contract.codes);
+const { artifact: contract, errors: artifactErrors } = readStandbyArtifact(readFileSync(new URL(`../docs/g211/native-contract/${STANDBY_FILE}`, import.meta.url)));
+const codes = liveCodes(contract);
 // A base sentence must not tell the player that farming (or anything) stopped: the title already says 待機中, and the same
 // code is pushed outside farming too. (scopes.standby is Native's own five sentences, locked by test-w1-standby-reason-text.mjs.)
 const STATUS_CLAIM = /掛機已(停止|中斷|結束)|已停止掛機|掛機中|補給中/;
@@ -39,13 +42,16 @@ function standbyNotice(StateDelta, code) {
 }
 
 test('the contract is Native-derived and non-trivial (the five Native sentences, the review-named codes, the overweight gate)', () => {
-  assert.match(contract.nativeSha, /^[0-9a-f]{40}$/);
+  assert.deepEqual(artifactErrors, [], artifactErrors.join('\n'));
+  const manifest = JSON.parse(read('docs/g211/native-contract/manifest.json'));
+  assert.match(manifest.nativeSha, /^[0-9a-f]{40}$/);
   for (const code of ['STORAGE_FULL', 'SUPPLY_RETRY_EXHAUSTED', 'STORAGE_ITEM_REJECTED', 'INVENTORY_FULL_NO_STORAGE', 'INVENTORY_FULL_NOTHING_STORABLE',
     'DEATH_RETURN_INVALID_CONTEXT', 'SUPPLY_RETURN_FUNDS_BLOCKED', 'SUPPLY_SERVICE_ROUTE_FAILED', 'ROUTE_TIMEOUT', 'INVENTORY_MAJOR_OVERWEIGHT'])
-    assert.ok(contract.codes[code], `${code} missing from ${CONTRACT_NAME}`);
-  assert.ok(codes.length >= 200, `ANCHOR: only ${codes.length} codes`);
-  const manifest = JSON.parse(read('docs/g211/native-contract/manifest.json'));
-  assert.equal(manifest.derived?.[CONTRACT_NAME]?.nativeSha, contract.nativeSha);
+    assert.ok(contract.codes[code], `${code} missing from ${STANDBY_FILE}`);
+  // ANCHOR follows the authority table, not the retired Web parser (236 codes): the reconciled Native table has 167 codes, 165 of them live.
+  assert.ok(Object.keys(contract.codes).length >= 167, `ANCHOR: only ${Object.keys(contract.codes).length} codes in ${STANDBY_FILE}`);
+  assert.equal(codes.length, Object.values(contract.codes).filter(entry => entry.live).length, 'ANCHOR: the checked set is exactly the live codes of the artifact');
+  assert.equal(manifest.files[STANDBY_FILE], sha256(readFileSync(new URL(`../docs/g211/native-contract/${STANDBY_FILE}`, import.meta.url))));
 });
 
 test('Native 會推的每個 standbyReason，待機畫面都有一句中文，而且句子裡沒有英文碼', () => {
@@ -53,7 +59,7 @@ test('Native 會推的每個 standbyReason，待機畫面都有一句中文，�
   const missing = [], english = [];
   for (const code of codes) {
     const sentence = standbyNotice(StateDelta, code);
-    if (!/[一-鿿]/.test(sentence)) missing.push(`${code} (${contract.codes[code].sites.join(', ')})`);
+    if (!/[一-鿿]/.test(sentence)) missing.push(`${code} (${sitesOf(contract, code).join(', ')})`);
     else if (/[A-Z_]{4,}|\b[a-z]+_[a-z_]+\b/.test(sentence)) english.push(`${code}: ${sentence}`);
   }
   assert.deepEqual(missing, [], `待機畫面看不到中文:\n${missing.join('\n')}`);
@@ -183,11 +189,12 @@ for (const [name, before, after, expectedSite, expectedDiff] of [
   assert.deepEqual(fresh.codes.A_CODE.sites, [`src/map/persistent_agent_after.cpp::${expectedSite}`]);
 });
 
-const nativeRoot = process.env.STANDBY_NATIVE_ROOT, nativeRepo = process.env.NATIVE_REPO;
-test('contract vs Native: re-derived from Native source it is the same set of codes and sites', { skip: nativeRoot || nativeRepo ? false : 'STANDBY_NATIVE_ROOT / NATIVE_REPO not set: the contract was not re-derived from Native' }, () => {
-  const { files } = readNativeSources(nativeRoot ? { root: nativeRoot } : { repo: nativeRepo, ref: process.env.NATIVE_REF || 'origin/main' });
-  const result = extract(files);
-  assert.deepEqual(result.errors, [], result.errors.join('\n'));
-  const failures = diffContract(contract, contractOf(result, null));
+const nativeRepo = process.env.NATIVE_REPO;
+test('contract vs Native: the pinned copy is the standby-reasons.json of Native, byte for byte', { skip: nativeRepo ? false : 'NATIVE_REPO not set: the contract was not compared with Native' }, () => {
+  const { files } = readNativeFiles(nativeRepo, process.env.NATIVE_REF || 'origin/main');
+  const theirs = files.get(STANDBY_FILE);
+  assert.ok(theirs, `${STANDBY_FILE} is not in Native`);
+  const failures = diffStandby(contract, readStandbyArtifact(theirs).artifact);
   assert.deepEqual(failures, [], failures.join('\n'));
+  assert.ok(readFileSync(new URL(`../docs/g211/native-contract/${STANDBY_FILE}`, import.meta.url)).equals(theirs), 'bytes differ from Native (sync again)');
 });

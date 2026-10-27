@@ -52,6 +52,101 @@
    "why": "admission precheck of this command (row still QUEUED)"
   },
   {
+   "key": "src/map/persistent_agent_fixture.cpp::process_test_fixture_atcommand::reject_command_reason::fixture_reload_failed",
+   "rule": "U",
+   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
+  },
+  {
+   "key": "src/map/persistent_agent_fixture.cpp::process_test_fixture_atcommand::reject_command_reason::test_fixture_replay_unconfirmed",
+   "rule": "U",
+   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
+  },
+  {
+   "key": "src/map/persistent_agent_fixture.cpp::process_test_fixture_atcommand::reject_command_reason::test_fixture_audit_unavailable",
+   "rule": "U",
+   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
+  },
+  {
+   "key": "src/map/persistent_agent_fixture.cpp::process_test_fixture_atcommand::reject_command_reason::test_fixture_audit_unavailable#2",
+   "rule": "U",
+   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
+  },
+  {
+   "key": "src/map/persistent_agent_fixture.cpp::process_test_fixture_atcommand::reject_command_reason::atcommand_execution_failed",
+   "rule": "U",
+   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
+  },
+  {
+   "key": "src/map/persistent_agent_fixture.cpp::process_test_fixture_atcommand::reject_command_reason::test_fixture_audit_unavailable#3",
+   "rule": "U",
+   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
+  },
+  {
+   "key": "src/map/persistent_agent_fixture.cpp::process_test_fixture_atcommand::reject_command_reason::atcommand_execution_failed#2",
+   "rule": "R0",
+   "why": "fixture_learn_skill: pc_skill returned false, which it does only before it changes anything (unknown skill id or level above MAX_SKILL_LEVEL, pc.cpp pc_skill); nothing executed"
+  },
+  {
+   "key": "src/map/persistent_agent_fixture.cpp::process_test_fixture_atcommand::reject_command_reason::test_fixture_audit_unavailable#4",
+   "rule": "R0",
+   "why": "fixture_learn_skill: the pending audit row could not be written, before the player mutation begins and before pc_skill; nothing executed"
+  },
+  {
+   "key": "src/map/persistent_agent_fixture.cpp::process_test_fixture_atcommand::reject_command_reason::outcome == AtCommandExecutionResult::PERMISSION_DENIED ? \"atcommand_permission_denied\" : \"atcommand_execution_failed\"",
+   "rule": "U",
+   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
+  },
+  {
+   "key": "src/map/persistent_agent_fixture.cpp::process_economy_test_fixture::reject_command_reason::economy_fixture_authoritative_mutation_failed",
+   "rule": "U",
+   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
+  },
+  {
+   "key": "src/map/persistent_agent_fixture.cpp::process_item501_test_fixture::reject_command_reason::m1_fixture_audit_unavailable",
+   "rule": "U",
+   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
+  },
+  {
+   "key": "src/map/persistent_agent_fixture.cpp::process_item501_test_fixture::reject_command_reason::m1_fixture_quantity_failed",
+   "rule": "U",
+   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
+  },
+  {
+   "key": "src/map/persistent_agent_fixture.cpp::process_pa_autofarm_fixture::reject_command_reason::e.what()",
+   "rule": "U",
+   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
+  },
+  {
+   "key": "src/map/persistent_agent_fixture.cpp::process_refine_full_fixture::reject_command_reason::refine_fixture_authoritative_mutation_failed",
+   "rule": "U",
+   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
+  },
+  {
+   "key": "src/map/persistent_agent_fixture.cpp::process_refine_full_fixture::reject_command_reason::refine_fixture_audit_unavailable",
+   "rule": "U",
+   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
+  },
+  {
+   "key": "src/map/persistent_agent_fixture.cpp::process_refine_test_fixture::reject_command_reason::refine_fixture_authoritative_mutation_failed",
+   "rule": "U",
+   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
+  },
+  {
+   "key": "src/map/persistent_agent_fixture.cpp::process_refine_test_fixture::reject_command_reason::refine_fixture_audit_unavailable",
+   "rule": "U",
+   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
+  },
+  {
+   "key": "src/map/persistent_agent_fixture.cpp::process_prepare_m1_acceptance_fixture::reject_command_reason::m1_fixture_authoritative_grant_failed",
+   "rule": "U",
+   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
+  },
+  {
+   "key": "src/map/persistent_agent_fixture.cpp::process_prepare_m1_acceptance_fixture::reject_command_reason::m1_fixture_audit_unavailable",
+   "rule": "U",
+   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
+  },
+  {
    "key": "src/map/persistent_agent_lifecycle.cpp::release::persistent_agent_state_cancel_service_command::OWNERSHIP_RELEASE",
    "rule": "R1:MOVE",
    "why": "v0.4.1 §1.1: only when service_interrupt_unknown_reason is nullptr (approach walk, service_enter, a synchronous service between ticks); storage waiting for its save / claim held and auction save / confirmed op close UNKNOWN_CLOSED instead (persistent_agent_state_close_command_unknown)"
@@ -265,101 +360,6 @@
    "key": "src/map/persistent_agent.cpp::m1_switch_block::persistent_agent_state_cancel_service_command::projected_reason.c_str()",
    "rule": "R1:PARTIAL_KNOWN",
    "why": "contract §3.7 E1: m1 switch block; sub-steps are individually confirmed (m1_supply_authority_facts)"
-  },
-  {
-   "key": "src/map/persistent_agent.cpp::process_test_fixture_atcommand::reject_command_reason::fixture_reload_failed",
-   "rule": "U",
-   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
-  },
-  {
-   "key": "src/map/persistent_agent.cpp::process_test_fixture_atcommand::reject_command_reason::test_fixture_replay_unconfirmed",
-   "rule": "U",
-   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
-  },
-  {
-   "key": "src/map/persistent_agent.cpp::process_test_fixture_atcommand::reject_command_reason::test_fixture_audit_unavailable",
-   "rule": "U",
-   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
-  },
-  {
-   "key": "src/map/persistent_agent.cpp::process_test_fixture_atcommand::reject_command_reason::test_fixture_audit_unavailable#2",
-   "rule": "U",
-   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
-  },
-  {
-   "key": "src/map/persistent_agent.cpp::process_test_fixture_atcommand::reject_command_reason::atcommand_execution_failed",
-   "rule": "U",
-   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
-  },
-  {
-   "key": "src/map/persistent_agent.cpp::process_test_fixture_atcommand::reject_command_reason::test_fixture_audit_unavailable#3",
-   "rule": "U",
-   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
-  },
-  {
-   "key": "src/map/persistent_agent.cpp::process_test_fixture_atcommand::reject_command_reason::atcommand_execution_failed#2",
-   "rule": "R0",
-   "why": "fixture_learn_skill: pc_skill returned false, which it does only before it changes anything (unknown skill id or level above MAX_SKILL_LEVEL, pc.cpp pc_skill); nothing executed"
-  },
-  {
-   "key": "src/map/persistent_agent.cpp::process_test_fixture_atcommand::reject_command_reason::test_fixture_audit_unavailable#4",
-   "rule": "R0",
-   "why": "fixture_learn_skill: the pending audit row could not be written, before the player mutation begins and before pc_skill; nothing executed"
-  },
-  {
-   "key": "src/map/persistent_agent.cpp::process_test_fixture_atcommand::reject_command_reason::outcome == AtCommandExecutionResult::PERMISSION_DENIED ? \"atcommand_permission_denied\" : \"atcommand_execution_failed\"",
-   "rule": "U",
-   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
-  },
-  {
-   "key": "src/map/persistent_agent.cpp::process_economy_test_fixture::reject_command_reason::economy_fixture_authoritative_mutation_failed",
-   "rule": "U",
-   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
-  },
-  {
-   "key": "src/map/persistent_agent.cpp::process_item501_test_fixture::reject_command_reason::m1_fixture_audit_unavailable",
-   "rule": "U",
-   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
-  },
-  {
-   "key": "src/map/persistent_agent.cpp::process_item501_test_fixture::reject_command_reason::m1_fixture_quantity_failed",
-   "rule": "U",
-   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
-  },
-  {
-   "key": "src/map/persistent_agent.cpp::process_pa_autofarm_fixture::reject_command_reason::e.what()",
-   "rule": "U",
-   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
-  },
-  {
-   "key": "src/map/persistent_agent.cpp::process_refine_full_fixture::reject_command_reason::refine_fixture_authoritative_mutation_failed",
-   "rule": "U",
-   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
-  },
-  {
-   "key": "src/map/persistent_agent.cpp::process_refine_full_fixture::reject_command_reason::refine_fixture_audit_unavailable",
-   "rule": "U",
-   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
-  },
-  {
-   "key": "src/map/persistent_agent.cpp::process_refine_test_fixture::reject_command_reason::refine_fixture_authoritative_mutation_failed",
-   "rule": "U",
-   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
-  },
-  {
-   "key": "src/map/persistent_agent.cpp::process_refine_test_fixture::reject_command_reason::refine_fixture_audit_unavailable",
-   "rule": "U",
-   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
-  },
-  {
-   "key": "src/map/persistent_agent.cpp::process_prepare_m1_acceptance_fixture::reject_command_reason::m1_fixture_authoritative_grant_failed",
-   "rule": "U",
-   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
-  },
-  {
-   "key": "src/map/persistent_agent.cpp::process_prepare_m1_acceptance_fixture::reject_command_reason::m1_fixture_audit_unavailable",
-   "rule": "U",
-   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
   },
   {
    "key": "src/map/persistent_agent.cpp::persistent_agent_service_tick::fail_service::SERVICE_CHARACTER_DEAD",

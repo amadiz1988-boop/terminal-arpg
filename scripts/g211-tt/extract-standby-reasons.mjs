@@ -1,21 +1,16 @@
 // G8L-211 standby-text fix1: the set of codes Native can put in PHASE standbyReason (live_standby_reason), read from Native source.
-// Usage: node scripts/g211-tt/extract-standby-reasons.mjs --native <ghost-island-rathena checkout> [--ref <sha>] [--write | --check]
-//        node scripts/g211-tt/extract-standby-reasons.mjs --native-root <directory with src/map> [--write | --check]
-// Writes docs/g211/native-contract/standby-reasons.json and its hash in manifest.json "derived". Native's own tables do not have this set
-// (arrival-reasons.json standbyReasons covers only the farm arv; reason-codes.json has no standby channel), so it is derived here.
+// RETIRED as a producer (W1): the standby set is Native's standby-reasons.json, read by scripts/lib/g211-tt/standby-contract.mjs. This file has no CLI and
+// nothing in the production path imports it; it stays only as a library for the PA reader tests until N6/W6 deletes it (scripts/test-g211-standby-no-extractor.mjs).
 // How: every return of live_standby_reason is resolved back to string literals through fields, parameters (all call sites), locals,
 // lambdas, out-parameters, functions that return a code, and the two persisted markers (_farmRestore, _pendingFarmSwitch). Anything it
 // cannot resolve is an error, never a silent skip: a new Native site either resolves to literals or stops the run.
 import { normalizePaSources } from '../lib/pa-source.mjs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 export const CONTRACT_NAME = 'standby-reasons.json';
-export const CONTRACT_URL = new URL(`../../docs/g211/native-contract/${CONTRACT_NAME}`, import.meta.url);
-const MANIFEST_URL = new URL('../../docs/g211/native-contract/manifest.json', import.meta.url);
 const SCANNED = /^src\/map\/((persistent_agent|m1_|pa_)[\w]*\.(cpp|hpp|inc)|clif\.(cpp|hpp))$/; // clif: the refine attempt's reason
 const CODE = /^[A-Z][A-Z0-9_]*$/;
 const ROOT_FN = 'live_standby_reason';
@@ -597,29 +592,4 @@ export function diffContract(committed, fresh) {
   for (const code of Object.keys(a)) if (!b[code]) failures.push(`STANDBY_CODE_GONE:${code} is no longer pushed by Native; re-run extract-standby-reasons.mjs --write`);
   for (const code of Object.keys(b)) if (a[code] && JSON.stringify(normalizeContractOwners(a[code].sites)) !== JSON.stringify(normalizeContractOwners(b[code].sites))) failures.push(`STANDBY_SITE_DIFF:${code} sites changed (${b[code].sites.join(', ')})`);
   return failures;
-}
-
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const argv = process.argv.slice(2);
-  const arg = name => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : null);
-  const repo = arg('--native'), root = arg('--native-root');
-  if (!repo && !root) { console.error('usage: extract-standby-reasons.mjs (--native <repo> [--ref <sha>] | --native-root <dir>) [--write | --check]'); process.exit(2); }
-  const { files, sha } = readNativeSources({ repo, root, ref: arg('--ref') ?? 'origin/main' });
-  const result = extract(files);
-  if (result.errors.length) { console.error(result.errors.join('\n')); console.error(`STANDBY_EXTRACT = FAIL errors=${result.errors.length}`); process.exit(1); }
-  const fresh = contractOf(result, sha);
-  if (argv.includes('--write')) {
-    if (!sha) { console.error('--write needs --native <repo> so the contract records the Native sha'); process.exit(2); }
-    const text = serialize(fresh);
-    writeFileSync(CONTRACT_URL, text);
-    const manifest = JSON.parse(readFileSync(MANIFEST_URL, 'utf8'));
-    manifest.derived = { ...(manifest.derived ?? {}), [CONTRACT_NAME]: { sha256: sha256(text), nativeSha: sha, by: 'scripts/g211-tt/extract-standby-reasons.mjs' } };
-    writeFileSync(MANIFEST_URL, JSON.stringify(manifest, null, 1) + '\n');
-    console.log(`wrote ${CONTRACT_NAME}: ${Object.keys(fresh.codes).length} codes from ${sha.slice(0, 9)}`);
-  } else {
-    const committed = JSON.parse(readFileSync(CONTRACT_URL, 'utf8'));
-    const failures = diffContract(committed, fresh);
-    if (argv.includes('--check') && failures.length) { console.error(failures.join('\n')); console.error('STANDBY_CONTRACT = FAIL'); process.exit(1); }
-    console.log(failures.length ? failures.join('\n') : `STANDBY_CONTRACT = PASS codes=${Object.keys(fresh.codes).length}`);
-  }
 }
