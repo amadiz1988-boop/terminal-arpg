@@ -108,9 +108,10 @@ test('client: a full with an older position keeps the shown one; a map change or
   client.adoptPosition({ map: 'field', x: 140, y: 150, updatedAt: 2000 });
   history.length = 0;
   assert.equal(client.handle('full', fullAt(2, { map: 'field', x: 97, y: 174 }, 1000, stateOf('field', 97, 174))), 'full');
-  assert.equal(history.length, 0, `stale full applied a position: ${history}`);
+  // 10/28 G8L-211 pos-seq: newness is decided by Native epoch+seq only (wall-clock pt keep removed); seq 2 > seq 1 applies.
+  assert.deepEqual(history, ['97,174'], `a higher-seq full applies its position: ${history}`);
   const merged = client.authoritative({ character: { charId: 7 }, derived: { map: 'field', playerX: 99, playerY: 99, updatedAt: 1500 } }, null);
-  assert.equal(merged.derived.playerX, 140, 'the adopted position survives the stale full');
+  assert.equal(merged.derived.playerX, 97, 'the higher-seq full position is authoritative');
   assert.equal(client.handle('full', fullAt(3, { map: 'field', x: 10, y: 11 }, 3000, stateOf('field', 10, 11))), 'full');
   assert.equal(history.at(-1), '10,11', 'a newer same-map full (teleport) applies');
   client.adoptPosition({ map: 'field', x: 12, y: 13, updatedAt: 3500 });
