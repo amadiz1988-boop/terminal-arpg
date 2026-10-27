@@ -27,10 +27,6 @@ const FANOUT = Object.freeze({
   'job.first': ['start_navigation', 'dialog_select', 'dialog_next', 'dialog_close'],
   'npc.dialog': ['dialog_next', 'dialog_select', 'dialog_input', 'dialog_close'],
   'char.reset': ['reset_character_skill', 'stop_farm'], 'char.release': ['stop_farm'],
-  'onboarding.resume': ['run_server_command'],
-  'quest.jobCommit': ['run_server_command', 'start_navigation'],
-  'quest.dispatch': ['run_server_command', 'start_navigation'],
-  'assassin.commit': ['run_server_command', 'start_navigation'],
 });
 const context = new AsyncLocalStorage(), grants = new WeakMap(), audits = new WeakMap();
 const detached = { refused: 0, wouldRefuse: 0, lost: 0, logged: 0, records: [] };

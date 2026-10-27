@@ -99,16 +99,8 @@ export const COMMAND_TABLE = Object.freeze([
   row('char.reset', 'POST', '/api/character-reset', null, 'native', 'reset_character_stat', 'F043', 'J1', '11-17', [W, G, N, S], { stopFarm: true, cells: ['stat', 'statusPoint', 'skills'] }),
   row('farm.start', 'POST', '/api/automation', { action: 'start' }, 'native', 'hunt', 'F110', 'W-HUNT', '11-06', [W, R, G, N], { ...HUNT_READS, cells: ['automation', 'afk'] }),
   row('farm.stop', 'POST', '/api/automation', { action: 'stop' }, 'native', 'stop_farm', 'F110', 'J3', '11-17', [W, R, G, N], { cells: ['automation', 'afk'] }),
-  // F159: the route answers 409 onboarding_retired for every character (dashboard.mjs "novice onboarding retired"), i.e. a
-  // quest-only entry: Q6 -> RETIRE (not J3).
-  row('onboarding.resume', 'POST', '/api/onboarding/resume', null, 'native', 'start_quest', 'F159', 'RETIRE', '11-03', [G, N], RETIRE),
   row('gacha.draw', 'POST', '/api/gacha/draw', null, 'native', 'service_gacha_draw', 'F093', 'J2', '11-10', [G, N], { entry: GACHA_HANDLER, cells: ['inv'] }),
   row('gacha.redeem', 'POST', '/api/gacha/redeem', null, 'native', 'service_gacha_redeem', 'F093', 'J2', '11-10', [G, N], { entry: GACHA_HANDLER, cells: ['inv'] }),
-  // F096 closed-test quests: dead code (the user does not run quests) -> RETIRE deletes the routes (Q6).
-  row('quest.jobCommit', 'POST', '/api/quest-runtime/job-commit', null, 'native', 'start_quest_sequence', 'F096', 'RETIRE', '11-03', [G, N], RETIRE),
-  row('quest.careerTarget', 'POST', '/api/quest-runtime/career-target', null, 'web', null, 'F096', 'RETIRE', '11-03', [G, C], { ...RETIRE, routeSet: false }),
-  row('assassin.commit', 'POST', '/api/assassin-quest/commit', null, 'native', null, 'F096', 'RETIRE', '11-03', [G, N], RETIRE),
-  row('quest.dispatch', 'POST', '/api/quest-runtime/dispatch', null, 'native', 'start_quest', 'F096', 'RETIRE', '11-03', [R, G, N], RETIRE),
   // The generic ownership route (one URL, `action` in the body). Browser-built actions only; the server-built ones
   // (claim_agent, start_farm, chat...) belong to the row whose entry creates them (PLAN §3.1 note, W-GATE Q7).
   row('svc.enter', 'POST', OWNERSHIP, { action: 'service_enter' }, 'native', 'service_enter', 'F105', 'J2', '11-10', [G, N], { routeSet: false, film: 'travel' }),
@@ -148,7 +140,7 @@ export function ownershipActionsFrom({ AUCTION_ACTIONS, CHAT_ACTIONS, VOICE_ACTI
     'allocate_skill_point', 'reset_character_stat', 'reset_character_skill', 'use_item', 'card_insert', 'talk_to_npc',
     'dialog_next', 'dialog_select', 'dialog_input', 'dialog_close', 'service_enter', 'service_shop_buy', 'service_shop_sell',
     'service_refine_item', 'service_card_synthesis', 'service_job_change', 'service_storage_deposit', 'service_storage_withdraw',
-    'service_save_point', 'service_transport', 'start_quest', 'start_quest_sequence', 'run_server_command', 'cancel_task',
+    'service_save_point', 'service_transport', 'run_server_command', 'cancel_task',
     'stop', 'stop_farm',
     // G8L-71 / G8L-239 / G8L-240 / G8L-241 / G8L-251: server-constructed only; see submitPublicChat.
     ...CHAT_ACTIONS,
