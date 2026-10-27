@@ -341,7 +341,7 @@ it('fetches the exact locked commit from origin when the local source has never 
     const remoteGit = (...args: string[]) => execFileSync('git', ['-C', origin, ...args], {
       encoding: 'utf8', timeout: 30_000, windowsHide: true,
     }).trim();
-    execFileSync('git', ['clone', '--no-hardlinks', f.source, origin], {
+    execFileSync('git', ['-c', 'core.autocrlf=false', 'clone', '--no-hardlinks', f.source, origin], {
       encoding: 'utf8', timeout: 30_000, windowsHide: true,
     });
     remoteGit('config', 'user.name', 'CI remote fixture');
