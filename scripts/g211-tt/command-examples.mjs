@@ -27,7 +27,6 @@ export const COMMAND_EXAMPLES = Object.freeze({
   'social.emotion': example({ action: 'emotion', emotionId: 1 }),
   'stat.allocate': example({ stat: 'str' }),
   'skill.allocate': example({ skillId: 1 }),
-  'skill.automation': example({ skillId: 1, enabled: true }),
   'supply.cycle': example({ cycle: 'town' }),
   'hunt.target': example({ mapId: 'prt_fild08' }),
   'travel.town': example({ mapId: 'prontera' }),

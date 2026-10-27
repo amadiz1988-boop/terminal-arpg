@@ -98,7 +98,7 @@ function allocationEntry({db, native, boundary = {}}) {
     events.push('cap'); return events.filter(event => event === 'cap').length <= max;
   }});
   const statRoute = between(source, "    if (url.pathname === '/api/status-point' && request.method === 'POST') {", "    if (url.pathname === '/api/skill-point'");
-  const skillRoute = between(source, "    if (url.pathname === '/api/skill-point' && request.method === 'POST') {", "    if (url.pathname === '/api/skill-automation'");
+  const skillRoute = between(source, "    if (url.pathname === '/api/skill-point' && request.method === 'POST') {", "    if (url.pathname === '/api/supply-cycle'");
   const holder = between(source, '    if (account?.characterId && mutationMethods.has(', '    const dispatch = async () => {');
   const route = vm.runInContext(`(async (account, request, response, url, requestBody, json) => {${statRoute}\n${skillRoute}\nreturn json(response,404,{error:'not_found'});})`, vmContext);
   return {gate, relay, events, push,
