@@ -38,7 +38,7 @@ async function policyWithoutFirstJob() {
   const hooks = module.registerHooks({
     load(url, context, nextLoad) {
       const result = nextLoad(url, context);
-      if (url !== original) return result;
+      if (url.split('?')[0] !== original) return result;
       const text = String(result.source);
       assert.ok(text.includes(REGISTRATION), 'registration under mutation is present');
       return {...result, source: text.replace(REGISTRATION, "'ops/ro-stack/persistent-agent/__removed__.json'")};
