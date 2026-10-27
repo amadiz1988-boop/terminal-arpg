@@ -105,6 +105,17 @@
       "gapIds": ["GAP-G271-DASHBOARD-CRASH"]
     },
     {
+      "id": "g211-dashboard-exit-audit",
+      "status": "READY",
+      "path": "ops/ro-stack/tests/test-dashboard-exit-audit.ps1",
+      "layers": ["DEPLOYMENT"],
+      "covers": ["Dashboard child exit not initiated by stop/deploy is recorded as UNEXPECTED_EXIT with pid and exit code", "Intentional stop is not marked unexpected", "Leftover state of a dead child is recorded at next start"],
+      "command": "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ops/ro-stack/tests/test-dashboard-exit-audit.ps1",
+      "test": "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ops/ro-stack/tests/test-dashboard-exit-audit.ps1",
+      "limits": "Throwaway powershell children and a temp audit log only; never starts node, the dashboard, port 8788 or production runtime. Hard kill of a legacy-mode child is detected at next start (no exit code).",
+      "gapIds": []
+    },
+    {
       "id": "g211-stat-reconciliation",
       "status": "READY",
       "path": "scripts/test-stat-command-reconciliation.mjs",
