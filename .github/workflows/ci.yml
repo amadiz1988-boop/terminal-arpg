@@ -64,6 +64,16 @@ jobs:
             git -C "$NATIVE_SOURCE_REPO" fetch --no-write-fetch-head --no-tags origin "$native_sha"
           fi
           test "$(git -C "$NATIVE_SOURCE_REPO" rev-parse "$native_sha^{commit}")" = "$native_sha"
+          # 同 RUN_ID 重跑（runner 被取消、移除步驟沒跑到）會留下同名目錄／worktree 登記／ref，先清掉再建。
+          git -C "$NATIVE_SOURCE_REPO" worktree prune
+          if [ -e "$native_root" ]; then
+            git -C "$NATIVE_SOURCE_REPO" worktree remove --force "$native_root" || true
+            rm -rf "$native_root"
+            git -C "$NATIVE_SOURCE_REPO" worktree prune
+          fi
+          rm -rf "$RUNNER_TEMP/native-hub-$GITHUB_RUN_ID"
+          git -C "$NATIVE_SOURCE_REPO" update-ref -d "$native_ref"
+          git -C "$NATIVE_SOURCE_REPO" update-ref -d "refs/ci/native-drift-$GITHUB_RUN_ID"
           git -C "$NATIVE_SOURCE_REPO" update-ref "$native_ref" "$native_sha"
           git -C "$NATIVE_SOURCE_REPO" worktree add --detach "$native_root" "$native_ref"
           # Hub cache 不在 Git：用鎖定來源既有的離線產生器重建，不能偷讀主 checkout 的產物。
