@@ -298,7 +298,8 @@
     "node",
     "--max-old-space-size=2048",
     "scripts/test-dashboard-static-files.mjs",
-    "scripts/test-dashboard-served-channels.mjs"
+    "scripts/test-dashboard-served-channels.mjs",
+    "scripts/test-deploy-boot-log.mjs"
   ],
   [
     "node",
