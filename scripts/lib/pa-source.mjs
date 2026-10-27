@@ -5,7 +5,6 @@ import { execFileSync } from 'node:child_process';
 import { expandPaParts } from './pa-unit.mjs';
 
 const PA = 'src/map/persistent_agent.cpp';
-const PART = /^src\/map\/persistent_agent_part_[A-Za-z0-9_]+\.inc$/;
 
 export function readNativePaSources(root, ref = null) {
   const git = args => execFileSync('git', ['-C', root, ...args],
@@ -47,10 +46,12 @@ export function nativeFunctionSource(source, signature) {
 }
 
 export function normalizePaSources(files) {
+  const expanded = new Set();
   if (files.has(PA)) files.set(PA, expandPaParts(files.get(PA), name => {
     const file = `src/map/${name}`;
     if (!files.has(file)) throw Error(`PA_PART_MISSING: ${file}`);
+    expanded.add(file);
     return files.get(file);
   }));
-  for (const file of files.keys()) if (PART.test(file)) files.delete(file);
+  for (const file of expanded) files.delete(file);
 }
