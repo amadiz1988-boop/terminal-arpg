@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {readFileSync, writeFileSync} from 'node:fs';
-import {freemem} from 'node:os';
+import {ensureFreeMemory} from './lib/resource-wait.mjs';
 import {fileURLToPath} from 'node:url';
 const root = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const helper = fileURLToPath(new URL('http-read.mjs', root));
@@ -52,7 +52,7 @@ assert.equal(baseline.error, undefined); assert.equal(baseline.status, 0, baseli
 console.log('BASELINE PASS');
 let killed = 0;
 for (const [name, target, from, to, pattern, targetSuite = suite] of mutants) {
-  assert.ok(freemem() >= 6.4 * 1024 ** 3, 'STOP: available system memory below 6.4 GiB');
+  ensureFreeMemory(6.4 * 1024 ** 3);
   const source = readFileSync(target, 'utf8'); assert.equal(source.split(from).length, 2, `unique mutation anchor ${name}`);
   const hook = `import fs from 'node:fs'; import {syncBuiltinESMExports,registerHooks} from 'node:module'; import {fileURLToPath} from 'node:url';
     const target=${JSON.stringify(target.replaceAll('\\','/'))}.toLowerCase(),from=${JSON.stringify(from)},to=${JSON.stringify(to)};

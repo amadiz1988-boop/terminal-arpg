@@ -312,7 +312,6 @@ read; auxiliary replay/deduplication must be finalized with #55.
 
 | Reserved event | Required body / authority |
 | --- | --- |
-| `position` | `{characterId,x,y,map,sentAt}`; relay uses `cid`, browser uses `characterId`. Finite coordinates/time; existing acceptsPosition/positionAt freshness gates. |
 | `command` | `command` with commandId, charId, action, status, reasonCode, expectedRevision, resultingRevision, complete typed receipt. Must push terminal results including rejection. Browser waiters never fetch rows on a timer. |
 | `social` | Ordered cursor, events, reset and capability changes for chat/system/emotion/party/guild/whisper; browser renders the body directly. |
 | `gameplay` | Ordered cursor/lines plus combatFrame `{cursor,combatRevision,lines,combatDelta,live,timestamp}` for the existing combat SSE broker; never a DB-read hint. |

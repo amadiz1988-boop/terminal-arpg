@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {freemem} from 'node:os';
+import {ensureFreeMemory} from './lib/resource-wait.mjs';
 import {readRepo} from './lib/g211-tt/dashboard-slice.mjs';
 import {mutationResult} from './lib/g211-tt/mutation-results.mjs';
 
@@ -35,7 +35,7 @@ const specs = [
   ['uncertain-rollback', 'ui', "if (error.payload?.admission === 'refused') {", 'if (true) {'],
 ];
 const run = spec => {
-  assert.ok(freemem() >= 4 * 2 ** 30, 'mutation memory floor 4 GiB');
+  ensureFreeMemory(4 * 2 ** 30);
   const imports = [];
   if (spec) {
     const [, variable, from, to] = spec;

@@ -37,6 +37,20 @@ export const validToken = (value) => /^[A-Za-z0-9._:-]{1,64}$/.test(String(value
 
 const safetyFingerprint = (value) => value && typeof value === 'object' ? value.full ?? null : value ?? null;
 
+// A read /api/state body (DB export) is cold: its position keys are dropped where it enters a viewer, so neither a full, a patch
+// nor the change hash can carry or react to a DB coordinate. Position reaches the page only from Native (freshestPosition).
+const BODY_POSITION_KEYS = Object.freeze({ character: ['map', 'x', 'y'], derived: ['map', 'playerX', 'playerY'] });
+export function coldBody(body) {
+  if (!isObject(body)) return body;
+  const result = { ...body };
+  for (const [part, keys] of Object.entries(BODY_POSITION_KEYS)) {
+    if (!isObject(body[part])) continue;
+    result[part] = { ...body[part] };
+    for (const key of keys) delete result[part][key];
+  }
+  return result;
+}
+
 // Native alone supplies live position and its watermark. An action-read body supplies cold fields;
 // neither a newer body timestamp nor absent Native coordinates grants it live authority.
 export function freshestPosition(mirror, body) {

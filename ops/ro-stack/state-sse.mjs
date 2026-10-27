@@ -1,5 +1,5 @@
 // G8L-211: same-origin SSE for the player's /api/state payload. Every read point is exactly one of:
-//  (a) forward what Native pushed (full / delta / gone / position; a Native full is forwarded as it is, never followed by a re-read),
+//  (a) forward what Native pushed (full / delta / gone; a Native full is forwarded as it is, never followed by a re-read),
 //  (b) one identified result read caused by an explicit queued user action;
 //      repeated V1/V2 hints never renew that read budget,
 //  (c) the log-only safety net (compare + log, fixed budget, no viewers no run, never reaches the screen).
@@ -10,14 +10,14 @@ import { randomUUID } from 'node:crypto';
 import { encodeSseEvent } from './combat-sse.mjs';
 import { hasStateLoadSlot, loadStateWithDeadline, stateLoadInterval } from './state-load-context.mjs';
 import {
-  stateHash, heartbeatFrame, validToken, freshestPosition, parseEventId,
+  stateHash, heartbeatFrame, validToken, freshestPosition, coldBody, parseEventId,
   WAKE_HINT_TTL_MS, WAKE_HINT_GRACE_MS, MAXIMUM_WAKE_LOADS, writeFull, diffBody, patchFrame,
   holderOf, isTaken, rememberTaken, takenFrame, takeFrom, canWrite,
   rejectTaken, markTaken, checkSafetyNet, confirmSafetyPending, syncCommandSource, createItemFacts,
 } from './state-sse-helpers.mjs';
 export { StateSseRollout } from './state-sse-rollout.mjs';
 export {
-  stateHash, mirrorFingerprint, validToken, freshestPosition, WAKE_HINT_TTL_MS,
+  stateHash, mirrorFingerprint, validToken, freshestPosition, coldBody, WAKE_HINT_TTL_MS,
   WAKE_HINT_GRACE_MS, diffBody, SAFETY_MISS_EVENT, SAFETY_KEYS, SAFETY_FIELD_PATHS,
   safetyMissLine, WAKE_POOL_HEADROOM, wakeLoadLimit, MAXIMUM_WAKE_LOADS,
 } from './state-sse-helpers.mjs';
@@ -311,7 +311,7 @@ export class StateSseBroker {
     for (const viewer of targets) {
       if (!viewer.delta || viewer.closed) continue;
       if (['full', 'delta', 'gone'].includes(event.type)) viewer.hotRevision = (viewer.hotRevision ?? 0) + 1;
-      if (['combat','position','command','social','voice','gameplay','service','mail','diary'].includes(event.type)) {
+      if (['combat','command','social','voice','gameplay','service','mail','diary'].includes(event.type)) {
         // Combat included: written as it comes like every frame (no hold or skip for a slow reader; past the cap it is closed).
         this.write(viewer, encodeSseEvent({event: event.type, data: {...event, characterId: event.cid}}));
       } else if (event.type === 'full') {
@@ -566,7 +566,7 @@ export class StateSseBroker {
       for (const viewer of [...(this.byCharacter.get(characterId) ?? [])]) {
         if (!this.wakeReadable(viewer)) { if (viewer.stalledAt !== null && !viewer.closed) viewer.dirty = true; continue; } // read on drain
         const previous = viewer.body;
-        viewer.body = viewer === readers[0] ? result.body : structuredClone(result.body);
+        viewer.body = coldBody(viewer === readers[0] ? result.body : structuredClone(result.body));
         viewer.failures = 0;
         const hash = stateHash(viewer.body);
         if (hash === viewer.hash) { this.metrics.unchanged += 1; continue; }
@@ -742,11 +742,11 @@ export class StateSseBroker {
         return;
       }
       const previous = viewer.body;
-      viewer.body = result.body;
+      viewer.body = coldBody(result.body);
       this.bumpBodyGen(viewer.characterId);
-      const hash = stateHash(result.body);
+      const hash = stateHash(viewer.body);
       const frames = this.metrics.frames;
-      this.writeFull(viewer, result.body, hash, wakeAt, previous);
+      this.writeFull(viewer, viewer.body, hash, wakeAt, previous);
       if (wakeAt && this.metrics.frames !== frames) { this.sample('wake-to-frame', this.clock() - wakeAt); this.spendWake(viewer.characterId); }
     } catch (error) {
       this.metrics.errors += 1;

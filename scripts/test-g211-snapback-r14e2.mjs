@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import vm from 'node:vm';
 import {readFileSync, mkdirSync, writeFileSync} from 'node:fs';
-import {freemem} from 'node:os';
+import {ensureFreeMemory} from './lib/resource-wait.mjs';
 import {EventEmitter} from 'node:events';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
@@ -262,7 +262,7 @@ test('r14e2: social/whisper/guild, voice, mail and diary reach real app handlers
     assert.equal(context.persistentLifeState.data.session.sessionId, 's');
   } finally {h.close();}
 });
-test('r14e2: standalone minimap shares Native full/position/combat and never GETs a snapshot or rebuilds combat', async () => {
+test('r14e2: standalone minimap shares Native full/combat and never GETs a snapshot or rebuilds combat', async () => {
   const streams = [], requests = [], timers = new Map();
   const ctx = {connectServicePush, createCombatLog};
   vm.runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/poc/minimap-live-combat/readonly-live-adapter.js', import.meta.url), 'utf8').replace(/^import .*;\n/gm, ''), ctx);
@@ -278,13 +278,9 @@ test('r14e2: standalone minimap shares Native full/position/combat and never GET
     await adapter.start(150001); assert.equal(requests.length, 0, 'Native baseline must use zero snapshot GETs');
     assert.match(streams[0].url, /^\/api\/state-stream\?/);
     assert.equal(adapter.getState().available, false);
-    fire('position', {characterId: 150001, map: 'field', x: 99, y: 99, sentAt: 1});
     assert.equal(adapter.getState().available, false, 'Native first full is the baseline');
     fire('full', {cid: 150001, epoch: 'e1', seq: 1, pt: 10, f: {map: 'field', x: 1, y: 2}});
     assert.equal(adapter.getState().player.x, 1);
-    fire('position', {characterId: 150001, map: 'field', x: 8, y: 9, sentAt: 20});
-    fire('position', {characterId: 150001, map: 'field', x: 3, y: 4, sentAt: 10});
-    assert.equal(adapter.getState().player.x, 8);
     fire('combat', events([item(1)]));
     assert.equal(adapter.getState().combatEvents.length, 0, 'missing base does not fake facts');
     fire('combat', base()); fire('combat', events([item(1)]));
@@ -423,7 +419,7 @@ const pocMutations = [
     pattern: 'public minimap older markers', expected: 'older markers need distinct baseline cursor identities'},
 ];
 for (const mutation of pocMutations) test(`r14e2: reverse mutant ${mutation.name}`, {timeout: 25000}, () => {
-  assert.ok(freemem() >= 4 * 2 ** 30, 'at least 4 GiB available before mutant');
+  ensureFreeMemory(4 * 2 ** 30);
   const target = new URL('../ops/ro-stack/dashboard/poc/minimap-live-combat/' + mutation.file, import.meta.url);
   const original = readFileSync(target, 'utf8');
   assert.equal(original.split(mutation.from).length, 2, 'exactly one mutation seed');

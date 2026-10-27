@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFileSync} from 'node:fs';
-import {freemem} from 'node:os';
+import {ensureFreeMemory} from './lib/resource-wait.mjs';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
@@ -40,7 +40,7 @@ test('F018 reverse mutations kill every regression through public presence behav
   const env = {...process.env};
   delete env.NODE_TEST_CONTEXT;
   for (const [name, file, from, to, failure] of mutants) {
-    assert.ok(freemem() >= 4 * 1024 ** 3, 'STOP: available memory below 4 GiB');
+    ensureFreeMemory(4 * 1024 ** 3);
     const target = fileURLToPath(new URL('../ops/ro-stack/' + file, import.meta.url));
     assert.equal(readFileSync(target, 'utf8').split(from).length, 2, name + ': unique mutation anchor');
     const hook = `import fs from 'node:fs'; import {syncBuiltinESMExports, registerHooks} from 'node:module'; import {fileURLToPath} from 'node:url';

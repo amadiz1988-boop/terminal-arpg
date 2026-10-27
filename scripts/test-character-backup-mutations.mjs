@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {progressChild} from './lib/progress-child.mjs';
 import {readFileSync} from 'node:fs';
-import {freemem} from 'node:os';
+import {ensureFreeMemory} from './lib/resource-wait.mjs';
 import {fileURLToPath} from 'node:url';
 import {mutationResult} from './lib/g211-tt/mutation-results.mjs';
 
@@ -94,13 +94,13 @@ async function* assertions(source) {
 }
 export default source => reporter(assertions(source));`);
 async function run(spec) {
-  assert.ok(freemem() >= 4 * 2 ** 30, '4 GiB free before mutation child');
+  ensureFreeMemory(4 * 2 ** 30);
   const env = {...process.env}; delete env.NODE_TEST_CONTEXT; delete env.G211_BACKUP_MUTATION;
   if (spec) env.G211_BACKUP_MUTATION = JSON.stringify({...spec, url: sourceUrl});
   const result = await progressChild(process.execPath, ['--max-old-space-size=512', ...(spec ? ['--import', hook] : []),
     '--test', '--test-concurrency=1', '--test-timeout=120000', '--test-reporter=' + reporter, ...tests],
   {cwd: fileURLToPath(root), env, windowsHide: true, encoding: 'utf8', maxBuffer: 1024 * 1024});
-  assert.ok(freemem() >= 3 * 2 ** 30, '3 GiB free memory floor');
+  ensureFreeMemory(3 * 2 ** 30);
   return mutationResult(result, spec?.expect);
 }
 test('backup control passes and all registered safety mutations die by matching assertions', {timeout: Infinity}, async t => {

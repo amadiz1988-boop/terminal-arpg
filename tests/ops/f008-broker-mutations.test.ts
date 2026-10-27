@@ -1,6 +1,6 @@
 import {expect, it} from 'vitest';
 import {spawnSync} from 'node:child_process';
-import {freemem} from 'node:os';
+import {waitForFreeMemorySync} from '../../scripts/lib/resource-wait.mjs';
 import {readFileSync, writeFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 
@@ -46,7 +46,7 @@ const cases = [
   {name: 'world-read', extra: 'void this.loadState(viewer);', expected: 'world read forbidden'},
 ];
 for (const mutation of cases) it('F008 broker reverse mutation: ' + mutation.name, () => {
-  expect(freemem()).toBeGreaterThanOrEqual(4 * 2 ** 30);
+  waitForFreeMemorySync(4 * 2 ** 30);
   expect(readFileSync(fileURLToPath(target), 'utf8').split(from)).toHaveLength(2);
   const hook = `import {registerHooks} from 'node:module';registerHooks({load(url,context,next){
     const result=next(url,context);return url===${JSON.stringify(target)}?{...result,

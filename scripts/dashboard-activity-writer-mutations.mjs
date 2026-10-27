@@ -1,7 +1,7 @@
 // Offline, sequential, memory-only mutations of the production writer and entry.
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { freemem } from 'node:os';
+import { ensureFreeMemory } from './lib/resource-wait.mjs';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -38,8 +38,7 @@ syncBuiltinESMExports();
 registerHooks({load(url,context,next){const result=next(url,context);return own(url)?{...result,source:mutate(result.source)}:result;}});`;
 }
 function run(preload) {
-  const available = freemem() / 2 ** 30;
-  if (available < 4) throw Error(`STOP: ${available.toFixed(2)} GiB available (<4)`);
+  ensureFreeMemory(4 * 2 ** 30);
   return spawnSync(process.execPath, ['--max-old-space-size=512',
     ...(preload ? ['--import=data:text/javascript;base64,' + Buffer.from(preload).toString('base64')] : []),
     '--test', '--test-reporter=tap', '--test-timeout=10000', 'scripts/test-dashboard-activity-writer.mjs'],

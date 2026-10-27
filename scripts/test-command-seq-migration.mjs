@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync, spawn } from 'node:child_process';
 import { runInNewContext } from 'node:vm';
 import { createHash, randomUUID } from 'node:crypto';
-import { freemem } from 'node:os';
+import {RESOURCE_EXIT_CODE, ResourceShortageError, waitForFreeMemorySync} from './lib/resource-wait.mjs';
 import { payloadHash as fixtureHash } from './lib/command-accept-fixture.mjs';
 import { commandViewSql, parseCommandViewRows } from '../ops/ro-stack/command-result-push.mjs';
 import { CHAT_ACTIONS, PUBLIC_CHAT_ACTION } from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
@@ -29,7 +29,7 @@ import { CHAT_ACTIONS, PUBLIC_CHAT_ACTION } from '../ops/ro-stack/dashboard/publ
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 // Memory guard (COMMON-RULES): below 6.4 GiB free, stop; the finally block still cleans up the schema this run owns.
 const MIN_FREE = 6.4 * 2 ** 30;
-const memGuard = (where) => { if (freemem() < MIN_FREE) throw new Error('MEMORY_LOW before ' + where + ': free ' + (freemem() / 2 ** 30).toFixed(2) + ' GiB < 6.4 GiB'); };
+const memGuard = (where) => { waitForFreeMemorySync(MIN_FREE, {label: 'before ' + where}); };
 const refuse = (code) => { console.error('REFUSED_' + code); process.exit(2); };
 
 // ---- arguments: strict, three options only ----
@@ -428,6 +428,7 @@ try {
   exitCode = failures === 0 ? 0 : 1;
 } catch (e) {
   console.error('COMMAND_SEQ_MIGRATION = ERROR ' + (e?.stack ?? e));
+  if (e instanceof ResourceShortageError) exitCode = RESOURCE_EXIT_CODE;
 } finally {
   try { cleanup(); } catch (e) { console.error('CLEANUP ERROR ' + e.message); }
 }

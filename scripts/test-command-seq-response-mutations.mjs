@@ -3,7 +3,7 @@
 // Baseline and every mutant run only test-command-seq-response, sequentially, with bounded heap and wall-clock time.
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { freemem } from 'node:os';
+import { ensureFreeMemory } from './lib/resource-wait.mjs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -36,8 +36,7 @@ const mutants = [
 ];
 
 function run(hook = null) {
-  const free = freemem() / 2 ** 30;
-  if (free < 6.4) throw Error(`STOP: available memory ${free.toFixed(2)} GiB below 6.4 GiB`);
+  ensureFreeMemory(6.4 * 2 ** 30);
   return spawnSync(process.execPath, ['--max-old-space-size=1024',
     ...(hook ? ['--import=data:text/javascript;base64,' + Buffer.from(hook).toString('base64')] : []),
     '--test', '--test-reporter=tap', '--test-concurrency=1', '--test-timeout=10000', target],

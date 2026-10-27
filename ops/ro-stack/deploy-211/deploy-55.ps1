@@ -185,6 +185,10 @@ try{
   $result.stages.verify_after=[ordered]@{result=$va.result;not_pass=$va.not_pass}
   L "verify after: $($va.result) $(@($va.not_pass) -join ',')"
   & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'record-version.ps1') -Label "$DeployId-after" -OutFile (Join-Path $run 'version-after.json')|Out-Null
+  # Boot segment of the running map log: a fail-soft startup warning (*_SCHEMA_UNAVAILABLE ...) is a WARN (tools assist, never block).
+  $bootJson=$null;try{$bootJson=(& node --max-old-space-size=256 (Join-Path $here 'boot-log-check.mjs') $ProductionRoot|ConvertFrom-Json)}catch{}
+  $result.stages.boot_log=$bootJson
+  if(-not $bootJson -or $bootJson.ok -ne $true){$w="WARN_BOOT_LOG: $(@($bootJson.findings|ForEach-Object{$_.text}) -join ' | ') $($bootJson.reason) (check by hand per DEPLOY-CHECKLIST 2; not a failure)";$result.uncertain=@($result.uncertain)+$w;L $w}
   if($result.status -eq 'STARTED'){$result.status=if($va.result -eq 'PASS'){'DEPLOYED_VERIFIED'}else{'DEPLOYED_VERIFY_NOT_PASS (check first; rollback only if the service is down: .\rollback-55.ps1 -DeployId '+$DeployId+')'}}
 }catch{
   $result.status=if($result.status -eq 'STARTED'){'STOPPED'}else{$result.status};$result.error=$_.Exception.Message;L "ERROR $($_.Exception.Message)"

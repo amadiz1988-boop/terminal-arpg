@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {readFileSync, writeFileSync} from 'node:fs';
-import {freemem} from 'node:os';
+import {ensureFreeMemory} from './lib/resource-wait.mjs';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 
@@ -20,7 +20,7 @@ const cases = [
 ];
 for (const [name, filename, from, to, expected] of cases) {
   test(`standalone mutation ${name} must fail the targeted assertion`, {timeout: 15000}, () => {
-    assert.ok(freemem() >= 6.4 * 2 ** 30, 'STOP: available memory below 6.4 GiB');
+    ensureFreeMemory(6.4 * 2 ** 30);
     const target = new URL(filename, dashboard), source = readFileSync(target, 'utf8');
     assert.equal(source.split(from).length, 2, `${name}: unique mutation anchor`);
     // Preview is deliberately never imported (would listen). Mutate its source read before real resolve extraction.
