@@ -31,7 +31,7 @@ function browser() {
     fullState: (body) => show(body.derived?.map, body.derived?.playerX, body.derived?.playerY),
     reconnect: () => {},
   });
-  return { client, history, shown, sample: (map, x, y, updatedAt) => { client.adoptPosition({ map, x, y, updatedAt }); show(map, x, y); } };
+  return { client, history, shown };
 }
 
 function rig({ clock = Date.now } = {}) {
@@ -105,7 +105,6 @@ test('client: a full with an older position keeps the shown one; a map change or
   const fullAt = (seq, f, pt, state = null) => ({ v: 1, t: 'full', cid: 7, epoch: 'e1', seq, pt, f: { phase: 'AUTO_FARM', hp: [1, 1], ...f }, ...(state ? { state } : {}) });
   const stateOf = (map, x, y) => ({ character: { charId: 7, x, y }, derived: { map, playerX: x, playerY: y } });
   client.handle('full', fullAt(1, { map: 'field', x: 97, y: 174 }, 1000, stateOf('field', 97, 174)));
-  client.adoptPosition({ map: 'field', x: 140, y: 150, updatedAt: 2000 });
   history.length = 0;
   assert.equal(client.handle('full', fullAt(2, { map: 'field', x: 97, y: 174 }, 1000, stateOf('field', 97, 174))), 'full');
   // 10/28 G8L-211 pos-seq: newness is decided by Native epoch+seq only (wall-clock pt keep removed); seq 2 > seq 1 applies.
@@ -114,7 +113,6 @@ test('client: a full with an older position keeps the shown one; a map change or
   assert.equal(merged.derived.playerX, 97, 'the higher-seq full position is authoritative');
   assert.equal(client.handle('full', fullAt(3, { map: 'field', x: 10, y: 11 }, 3000, stateOf('field', 10, 11))), 'full');
   assert.equal(history.at(-1), '10,11', 'a newer same-map full (teleport) applies');
-  client.adoptPosition({ map: 'field', x: 12, y: 13, updatedAt: 3500 });
   history.length = 0;
   client.handle('full', fullAt(4, { map: 'town', x: 5, y: 6 }, 1, stateOf('town', 5, 6)));
   assert.equal(history.at(-1), '5,6', 'a map change applies even with an older timestamp');
