@@ -782,6 +782,12 @@
   ],
   [
     "node",
+    "--max-old-space-size=1024",
+    "--test-timeout=150000",
+    "scripts/test-service-media-casekey.mjs"
+  ],
+  [
+    "node",
     "--max-old-space-size=2048",
     "scripts/test-ui-theme.mjs"
   ],
