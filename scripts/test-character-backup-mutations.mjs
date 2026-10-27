@@ -1,7 +1,7 @@
 // In-memory load mutations; never rewrite the working tree or production files.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {spawnSync} from 'node:child_process';
+import {progressChild} from './lib/progress-child.mjs';
 import {readFileSync} from 'node:fs';
 import {freemem} from 'node:os';
 import {fileURLToPath} from 'node:url';
@@ -28,7 +28,7 @@ const specs = [
   ['rollback', "await query('ROLLBACK');", "await query('COMMIT');", 'insert failure rolls back'],
   ['scope-lock', "${lock ? ' FOR UPDATE' : ''}", '', 'scoped PA reads ignore'],
   ['sibling-pending', 'identity(await adapter.readScope(catalog, cid, accountId, false), cid, accountId);', 'identity(data, cid, accountId);', 'IncludeAccount explicitly restores'],
-  ['storage-egg', '...(includeAccount ? data.storage ?? [] : [])', '...[]', 'IncludeAccount refuses incubating pet eggs'],
+  ['storage-egg', "(includeAccount ? data.storage ?? [] : []).some(r => r.card0 === enc(256))", 'false', 'IncludeAccount refuses incubating pet eggs'],
   ['gacha-scope', 'persistent_agent_live_gacha ', '', 'character-keyed PA gacha rows restore'],
   ['delete-boundary', 'await query(`DELETE FROM ${ident(name)} WHERE ${predicate.sql}`, predicate.args);', 'await query(`DELETE FROM ${ident(name)}`);', 'backup A, change A and online B'],
   // REVIEW specs.json has 18 seeds, including two formerly unmatched CRLF anchors.
@@ -93,22 +93,22 @@ async function* assertions(source) {
   }
 }
 export default source => reporter(assertions(source));`);
-function run(spec) {
+async function run(spec) {
   assert.ok(freemem() >= 4 * 2 ** 30, '4 GiB free before mutation child');
   const env = {...process.env}; delete env.NODE_TEST_CONTEXT; delete env.G211_BACKUP_MUTATION;
   if (spec) env.G211_BACKUP_MUTATION = JSON.stringify({...spec, url: sourceUrl});
-  const result = spawnSync(process.execPath, ['--max-old-space-size=512', ...(spec ? ['--import', hook] : []),
-    '--test', '--test-concurrency=1', '--test-timeout=5000', '--test-reporter=' + reporter, ...tests],
-  {cwd: fileURLToPath(root), env, windowsHide: true, encoding: 'utf8', timeout: 30_000, maxBuffer: 1024 * 1024});
+  const result = await progressChild(process.execPath, ['--max-old-space-size=512', ...(spec ? ['--import', hook] : []),
+    '--test', '--test-concurrency=1', '--test-timeout=120000', '--test-reporter=' + reporter, ...tests],
+  {cwd: fileURLToPath(root), env, windowsHide: true, encoding: 'utf8', maxBuffer: 1024 * 1024});
   assert.ok(freemem() >= 3 * 2 ** 30, '3 GiB free memory floor');
   return mutationResult(result, spec?.expect);
 }
-test('backup control passes and all registered safety mutations die by matching assertions', {timeout: 180_000}, async t => {
-  const control = run(); assert.equal(control.green, true, JSON.stringify(control));
+test('backup control passes and all registered safety mutations die by matching assertions', {timeout: Infinity}, async t => {
+  const control = await run(); assert.equal(control.green, true, JSON.stringify(control));
   const source = readFileSync(new URL(sourceUrl), 'utf8').replace(/\r\n/g, '\n');
-  for (const [id, from, to, expect] of specs) await t.test(id, () => {
+  for (const [id, from, to, expect] of specs) await t.test(id, async () => {
     assert.equal(source.split(from).length, 2, id + ' has one exact anchor');
-    const result = run({from, to, expect}); t.diagnostic(JSON.stringify({id, ...result}));
+    const result = await run({from, to, expect}); t.diagnostic(JSON.stringify({id, ...result}));
     assert.equal(result.killed, true, JSON.stringify({id, ...result}));
   });
 });

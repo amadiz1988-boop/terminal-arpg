@@ -25,7 +25,9 @@ const MUTANTS = [
   ['m11 stable judgement reversed', DELTA, `attempt = now() - upAt >= stableMs ? 0 : Math.max(1, attempt);`, `attempt = now() - upAt < stableMs ? 0 : Math.max(1, attempt);`, [CONVERGE]],
   ['m12 resubscriber stable boundary >= becomes >', DELTA, `attempt = now() - upAt >= stableMs ? 0 : Math.max(1, attempt);`, `attempt = now() - upAt > stableMs ? 0 : Math.max(1, attempt);`, [CONVERGE]],
   ['m12b lock stable boundary >= becomes >', DELTA, `const stable = !down && now() - upAt >= stableMs;`, `const stable = !down && now() - upAt > stableMs;`, [CONVERGE]],
-  ['m13 only 503 carries Retry-After', APP, `connectionDropped(error?.retryAfterMs ?? 0);`, `connectionDropped(error?.status === 503 ? error.retryAfterMs : 0);`, ['scripts/test-g211-stream-waiting.mjs']],
+  // G8L-211: 429 now carries Retry-After alongside 503 (app.js stream.onerror, the capacity flag). The mutant drops the 429,
+  // so a capacity refusal reconnects at once instead of waiting out its Retry-After.
+  ['m13 only 503 carries Retry-After', APP, `connectionDropped(error?.retryAfterMs ?? 0, error?.status === 429 || error?.status === 503);`, `connectionDropped(error?.status === 503 ? error.retryAfterMs : 0, error?.status === 503);`, ['scripts/test-g211-stream-waiting.mjs']],
   ['m14 drain does not clear the wait', SSE, `        viewer.stalledAt = null;\n`, ``, ['scripts/test-state-sse-takeover.mjs']],
   ['m15 no keepalive', SSE, `response.socket?.setKeepAlive?.(true, 15_000); `, ``, ['scripts/test-state-sse.mjs']],
   ['m16 service page reconnects after giving up', PUSH, `if (!lock.isExpired()) retry.start(retryMs);`, `retry.start(retryMs);`, [CONVERGE]],

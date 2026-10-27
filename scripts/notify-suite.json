@@ -15,7 +15,10 @@
     "--test-concurrency=2",
     "scripts/test-admin-game-cli-mutations.mjs",
     "scripts/test-admin-game-cli.mjs",
+    "scripts/test-auto-farm-browser-state-reconciliation.mjs",
     "scripts/test-character-backup-adapter.mjs",
+    "scripts/test-character-backup-audit7172-mutations.mjs",
+    "scripts/test-character-backup-audit7172.mjs",
     "scripts/test-character-backup-cli.mjs",
     "scripts/test-character-backup-mutations.mjs",
     "scripts/test-character-backup.mjs",
@@ -161,6 +164,7 @@
     "scripts/test-service-entry-admission.mjs",
     "scripts/test-service-entry-push.mjs",
     "scripts/test-service-entry-snapshot-race.mjs",
+    "scripts/test-service-media-cache-mutations.mjs",
     "scripts/test-state-delta-client.mjs",
     "scripts/test-state-delta-takeover-client.mjs",
     "scripts/test-state-load-cancellation.mjs",
@@ -772,6 +776,12 @@
   ],
   [
     "node",
+    "--max-old-space-size=1024",
+    "--test-timeout=150000",
+    "scripts/test-service-media-cache.mjs"
+  ],
+  [
+    "node",
     "--max-old-space-size=2048",
     "scripts/test-ui-theme.mjs"
   ],
@@ -879,6 +889,16 @@
     "node",
     "--max-old-space-size=2048",
     "scripts/test-world-tree-entry-points.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-w-result-a-mutations.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-w-result-a-closed-through-mutations.mjs"
   ],
   [
     "node",

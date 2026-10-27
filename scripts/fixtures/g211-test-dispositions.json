@@ -5,7 +5,6 @@
     "files": [
       "scripts/test-active-web-entrypoint.mjs",
       "scripts/test-admin-fixture-navigation-producer.mjs",
-      "scripts/test-auto-farm-browser-state-reconciliation.mjs",
       "scripts/test-auto-farm-same-map-start.mjs",
       "scripts/test-character-admin-data-source.mjs",
       "scripts/test-character-showcase.mjs",
@@ -55,8 +54,6 @@
       "scripts/test-start-farm-hybrid-skill-default.mjs",
       "scripts/test-stat-command-reconciliation.mjs",
       "scripts/test-supply-interruption-recovery.mjs",
-      "scripts/test-w-result-a-closed-through-mutations.mjs",
-      "scripts/test-w-result-a-mutations.mjs",
       "scripts/test-world-map-fog-eligibility.mjs",
       "scripts/test-world-map-map-only-intent.mjs",
       "scripts/test-world-tree-service-core.mjs",
