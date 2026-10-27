@@ -35,7 +35,10 @@ jobs:
 
       - name: LFS 素材（共用本機 LFS 快取，只下載缺的，省 GitHub LFS 流量）
         run: |
-          git config lfs.storage "C:/Users/Administrator/.codex/.chatgpt-projects/g-p-6a9bcb57afdc8191966436643af8acdf/terminal-arpg/.git/lfs"
+          S="C:/Users/Administrator/.codex/.chatgpt-projects/g-p-6a9bcb57afdc8191966436643af8acdf/terminal-arpg/.git/lfs"
+          # a missing shared cache would silently fall back to a full GitHub LFS download; fail loudly instead
+          [ -d "$S" ] || { echo "::error::shared LFS storage $S not found"; exit 1; }
+          git config lfs.storage "$S"
           git lfs pull
 
       - name: npm ci
