@@ -69,10 +69,9 @@ http.createServer(async(req,res)=>{
  if(url.pathname==='/__harness.js')return send(200,harness,'text/javascript; charset=utf-8');
  if(url.pathname==='/__evidence')return send(200,JSON.stringify({mode,current,events}));
  if(url.pathname==='/api/farm-map-availability')return send(200,JSON.stringify(data()));
- if(['/api/world-map-teleport','/api/grind-target','/api/saved-town'].includes(url.pathname)&&req.method==='POST'){
+ if(['/api/world-map-teleport','/api/grind-target'].includes(url.pathname)&&req.method==='POST'){
   let text='';for await(const c of req)text+=c;const {mapId}=JSON.parse(text);
   events.push({event:'REQUEST',path:url.pathname,mapId,time:Date.now()});
-  if(url.pathname==='/api/saved-town'){saved=mapId;return send(200,'{}');}
   await new Promise(r=>setTimeout(r,1400));target=mapId;arrivalAt=Date.now()+(mode==='early'?500:11500);
   events.push({event:'ACCEPT',mapId,time:Date.now()});return send(200,JSON.stringify({accepted:true,reason:'WORLD_MAP_TELEPORT_QUEUED'}));
  }

@@ -31,7 +31,6 @@ export const COMMAND_EXAMPLES = Object.freeze({
   'supply.cycle': example({ cycle: 'town' }),
   'hunt.target': example({ mapId: 'prt_fild08' }),
   'travel.town': example({ mapId: 'prontera' }),
-  'savepoint.set': example({ mapId: 'prontera' }),
   'job.first': example({ jobId: 1 }),
   'npc.dialog': example({ action: 'dialog_next' }),
   'char.reset': example({ type: 'stat' }),

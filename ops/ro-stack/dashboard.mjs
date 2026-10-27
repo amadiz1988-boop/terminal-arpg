@@ -1549,7 +1549,6 @@ const rolloutGatedActions = new Set([
   'resume_paid_farm_switch',
   'world_map_teleport',
   'hunt', // G8L-211 W-HUNT-a: the hunt key (replaces start_farm for the player)
-  'set_saved_town',
   'talk_to_npc',
   'service_enter',
   'service_shop_buy',
@@ -4067,9 +4066,6 @@ async function queueOwnershipCommand(
       )
     payloadObject.supplyPolicy = await loadNativeSupplyPolicy(account);
   }
-  if (action === 'set_saved_town' && (payloadObject.targetMap !== 'g8l_hub' ||
-      payloadObject.saveX !== 19 || payloadObject.saveY !== 16))
-    throw new HttpError(409, 'HUB_SAVE_REQUIRED', 0, '', 'refused');
   const payload = JSON.stringify(payloadObject);
   const requestIntent = activeRequestIntent(account, charId, commandId);
   const payloadHash = requestIntent?.hash ?? createHash('sha256')
@@ -11279,24 +11275,6 @@ async function handleDashboardRequest(request, response) {
       // G8L-211 W-HUNT-a (P-ASYNC-5 §4.3, Q1): one world_map_teleport v2 kind=town from memory; Native town_interrupt / hub_entry
       // stops and teleports in one admission. The page-open World Tree return adds preserveTrip (Native refuses WORLD_MAP_BUSY).
       return json(response, 202, await commandAdmission.admitCommandRow(commandRow('travel.town'), account, body));
-    }
-    if (url.pathname === '/api/saved-town' && request.method === 'POST') {
-      if (!account.characterId)
-        return json(response, 409, { error: '請先建立角色' });
-      const body = await requestBody(request);
-      const mapId = String(body.mapId ?? '');
-      if (mapId !== 'g8l_hub') throw new HttpError(409, 'HUB_SAVE_REQUIRED', 0, '', 'refused');
-      const controller = await readCharacterControllerStatus(account,
-        Number(account.characterId), { includeFarmTarget: false });
-      if (!controller.available || controller.controller !== SERVER_AGENT_OWNER ||
-          controller.agentMode !== 'PERSISTENT_IDLE' || !controller.liveStatus?.fresh)
-        throw new HttpError(409, 'SERVER_AGENT_IDLE_REQUIRED', 0, '', 'refused');
-      if (controller.liveStatus.map !== mapId)
-        throw new HttpError(409, 'SAVED_TOWN_REQUIRES_PRESENCE', 0, '', 'refused');
-      const command = await queueOwnershipCommand(account, Number(account.characterId),
-        { action: 'set_saved_town', commandId: body.commandId, expectedRevision: Number(controller.revision) },
-        { targetMap: mapId, saveX: 19, saveY: 16 });
-      return json(response, 202, { command, targetMap: mapId });
     }
     if (url.pathname === '/api/job-change' && request.method === 'POST') {
       if (!account.characterId)

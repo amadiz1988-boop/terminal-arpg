@@ -7,7 +7,7 @@ export { NO_STORED_COMMAND };
 // read merely because the generic in-process admission also covers their POST.
 const paths = new Set(['/api/item-action', '/api/status-point', '/api/skill-point',
   '/api/gacha/draw', '/api/gacha/redeem', '/api/grind-target', '/api/world-map-teleport',
-  '/api/saved-town', '/api/automation', '/api/job-change', '/api/npc-dialog', '/api/character-reset']);
+  '/api/automation', '/api/job-change', '/api/npc-dialog', '/api/character-reset']);
 // Called only after the world refused a client-marked resend (item-action-admission recoverReplay):
 // one owner/hash-verified read of the first acceptance. A first attempt never gets here.
 // Returns the stored envelope, NO_STORED_COMMAND (nothing stored yet: not proof it never will be), or null (this route cannot be verified).
@@ -31,7 +31,6 @@ export function createCommandReplay({ readAdmission, HttpError }) {
         ...(namespace === '/api/status-point' ? { stat: body.stat } : { skillId: Number(body.skillId) }) };
     else if (namespace === '/api/grind-target' || namespace === '/api/world-map-teleport')
       data = { command, targetMap: body.mapId, reason: 'WORLD_MAP_TELEPORT_DUPLICATE' };
-    else if (namespace === '/api/saved-town') data = { command, targetMap: body.mapId };
     else if (namespace === '/api/automation') data = { command, executor: 'SERVER_AGENT' };
     return { status: 202, data, headers: { 'cache-control': 'private, no-store' } };
   };
