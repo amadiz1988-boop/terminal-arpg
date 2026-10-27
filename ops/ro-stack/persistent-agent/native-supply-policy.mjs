@@ -74,9 +74,7 @@ export function nativeSupplyPolicy(config, { healTotal = typeof process !== 'und
       withdrawEnabled: supply.services.withdraw.enabled, withdrawRules };
     buyRules.sort((a, b) => a.itemId - b.itemId);
   }
-  // G8L-211: the player switch is gone. Native from before PR-N1 still requires the key, so W1 sends a constant
-  // true; PR-W2 stops sending it (deadline 2026-11-15, after PR-N1 is deployed).
-  return { enabled: true, storageEnabled, sellEnabled, buyEnabled,
+  return { storageEnabled, sellEnabled, buyEnabled,
     weightTriggerPercent, inventorySlotTrigger, itemRules, buyRules,
     ...weightPolicy,
     ...(healTotal && healMinimums.length ? { healTotalBelow: Math.max(...healMinimums) } : {}) };

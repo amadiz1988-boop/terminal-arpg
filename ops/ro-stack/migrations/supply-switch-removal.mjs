@@ -13,8 +13,11 @@
 // database and user must be named, so a forgotten flag can never reach a production port by accident.
 // Backup first (original bytes / original rows), then change; a rollback restores only what still equals the
 // post-migration content, and lists (never overwrites) anything a player or Native changed since.
-// Removal deadline of this script: with PR-W2, 2026-11-15, once the --target=config dry run reports 0 and the
-// checking SQL (plan §3.4) returns 0.
+// W2: --strip-true removes both boolean values from both DB policy paths; false first disables purchases.
+// --target=config --strip-true retains the shared W1 conversion (true/other values only lose the key).
+// --check is read-only: enabledKeys counts ALL values, n2Gate is PASS only with zero keys and no unreadable JSON.
+// N2 admission requires BOTH config and DB reports to PASS (PLAN §3.4 / §6.4), before 2026-11-15.
+// Keep rollback backups until 7 days after W2/N2 deployment; do not retire this script before that window.
 import { createHash } from 'node:crypto';
 import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join, relative } from 'node:path';
@@ -27,6 +30,58 @@ const NAME_RE = /^[a-z0-9_]{1,64}$/;
 const POLICY_PATHS = [['supplyPolicy'], ['_pendingFarmSwitch', 'supplyPolicy']];
 const hasKey = (value) => isRecord(value) && Object.hasOwn(value, 'enabled');
 
+// Compare decimal values without converting their exponent/mantissa through a floating-point number.
+function decimalIdentity(source) {
+  const [, sign, whole, fraction = '', exponent = '0'] = source.match(/^(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/);
+  const digits = (whole + fraction).replace(/^0+/, '');
+  if (!digits) return '0';
+  const significant = digits.replace(/0+$/, '');
+  return `${sign}${significant}e${BigInt(exponent) - BigInt(fraction.length) + BigInt(digits.length - significant.length)}`;
+}
+
+function parseDocument(text, forWrite = false) {
+  text = String(text);
+  const root = JSON.parse(text, (_key, value, context) => {
+    if (forWrite && typeof value === 'number' && (!Number.isFinite(value)
+      || (Number.isInteger(value) && !Number.isSafeInteger(value))
+      || decimalIdentity(context.source) !== decimalIdentity(JSON.stringify(value)))) {
+      throw Object.assign(new Error('UNSAFE_INTEGER'), { code: 'UNSAFE_INTEGER' });
+    }
+    return value;
+  });
+  // JSON.parse validates syntax; this scan only detects repeated decoded object keys.
+  // Reject ambiguity rather than trusting JS's last-key-wins vs MariaDB's first-key-wins.
+  const scopes = [];
+  const colon = /\s*:/y;
+  for (const token of text.matchAll(/"(?:[^"\\]|\\.)*"|[{}\[\]]/g)) {
+    const value = token[0];
+    if (value === '{' || value === '[') scopes.push(value === '{' ? new Set() : null);
+    else if (value === '}' || value === ']') scopes.pop();
+    else {
+      colon.lastIndex = token.index + value.length;
+      if (!colon.test(text)) continue;
+      const key = JSON.parse(value);
+      const keys = scopes.at(-1);
+      if (keys.has(key)) throw Object.assign(new Error('DUPLICATE_KEY'), { code: 'DUPLICATE_KEY' });
+      keys.add(key);
+    }
+  }
+  return root;
+}
+const parseReason = (error) => ['DUPLICATE_KEY', 'UNSAFE_INTEGER'].includes(error.code) ? error.code : 'INVALID_JSON';
+
+// Key existence, not value truthiness/type: even enabled:null or "false" blocks N2.
+const checkReport = (target) => ({ target, mode: 'CHECK', scanned: 0, enabledKeys: 0, enabledRecords: 0, skipped: [], n2Gate: 'BLOCKED' });
+function countKeys(report, policies) {
+  const count = policies.filter(hasKey).length;
+  report.enabledKeys += count;
+  if (count) report.enabledRecords++;
+}
+function finishCheck(report) {
+  report.n2Gate = report.enabledKeys === 0 && report.skipped.every((entry) => entry.reason === 'NULL_DOCUMENT') ? 'PASS' : 'BLOCKED';
+  return report;
+}
+
 // ---- config files ---------------------------------------------------------------------------------------------
 async function atomicWrite(path, bytes) {
   await mkdir(dirname(path), { recursive: true });
@@ -35,16 +90,37 @@ async function atomicWrite(path, bytes) {
   await rename(temp, path);
 }
 
-async function configFiles(instancesRoot) {
+async function configFiles(instancesRoot, strict = false) {
   const files = [];
-  for (const account of (await readdir(instancesRoot, { withFileTypes: true }).catch(() => []))
-    .filter((entry) => entry.isDirectory() && /^player_[0-9]+$/.test(entry.name))) {
+  const accounts = await readdir(instancesRoot, { withFileTypes: true }).catch((error) => { if (strict) throw error; return []; });
+  for (const account of accounts.filter((entry) => entry.isDirectory() && /^player_[0-9]+$/.test(entry.name))) {
     const folder = join(instancesRoot, account.name, 'config');
-    for (const entry of (await readdir(folder, { withFileTypes: true }).catch(() => []))
-      .filter((item) => item.isFile() && /^character_[0-9]+\.json$/.test(item.name)))
+    const entries = await readdir(folder, { withFileTypes: true }).catch((error) => {
+      if (strict && error.code !== 'ENOENT') throw error;
+      return [];
+    });
+    for (const entry of entries.filter((item) => item.isFile() && /^character_[0-9]+\.json$/.test(item.name)))
       files.push(join(folder, entry.name));
   }
   return files.sort();
+}
+
+async function checkConfigs(instancesRoot) {
+  const report = checkReport('config');
+  // Discovery failures must fail closed, never become an empty/PASS inventory.
+  for (const path of await configFiles(instancesRoot, true)) {
+    report.scanned++;
+    const relativePath = relative(instancesRoot, path).replaceAll('\\', '/');
+    let bytes;
+    try { bytes = await readFile(path, 'utf8'); }
+    catch { report.skipped.push({ relativePath, reason: 'READ_FAILED' }); continue; }
+    let config;
+    try { config = parseDocument(bytes); }
+    catch (error) { report.skipped.push({ relativePath, reason: parseReason(error) }); continue; }
+    if (config === null) report.skipped.push({ relativePath, reason: 'NULL_DOCUMENT' });
+    countKeys(report, [config?.supply]);
+  }
+  return finishCheck(report);
 }
 
 // One pass over every character config: `plan(config)` returns { next, converted } for a file to change, or null.
@@ -58,7 +134,7 @@ async function configPass({ instancesRoot, execute, backupRoot, now, beforeWrite
     const relativePath = relative(instancesRoot, path).replaceAll('\\', '/');
     const bytes = await readFile(path);
     let config;
-    try { config = JSON.parse(bytes.toString('utf8')); } catch { report.skipped.push({ relativePath, reason: 'INVALID_JSON' }); continue; }
+    try { config = parseDocument(bytes.toString('utf8'), true); } catch (error) { report.skipped.push({ relativePath, reason: parseReason(error) }); continue; }
     const step = plan(config);
     if (!step) continue;
     const { next, converted } = step;
@@ -81,7 +157,8 @@ async function configPass({ instancesRoot, execute, backupRoot, now, beforeWrite
   return report;
 }
 
-export function runConfigMigration({ instancesRoot, execute = false, backupRoot, now = new Date().toISOString(), beforeWrite } = {}) {
+export function runConfigMigration({ instancesRoot, execute = false, backupRoot, now = new Date().toISOString(), beforeWrite, check = false } = {}) {
+  if (check) return checkConfigs(instancesRoot); // precedence also protects callers outside the CLI
   return configPass({ instancesRoot, execute, backupRoot, now, beforeWrite, kind: 'supply-switch-removal-config',
     plan: (config) => {
       if (!hasKey(config?.supply)) return null;
@@ -127,11 +204,10 @@ export async function rollbackConfigs({ instancesRoot, backupDir, execute = fals
 // ---- persistent_agent_state.target_rules ----------------------------------------------------------------------
 // Text -> { changed, text, skipped }. enabled:false becomes enabled:true + buyEnabled:false (+ withdrawEnabled:false
 // when the key exists), which both the old and the new Native read as "return and store, buy nothing".
-export function convertTargetRules(text) {
+export function convertTargetRules(text, { stripTrue = false } = {}) {
   const keep = (skipped = null) => ({ changed: false, text, skipped });
-  if (/(?<![\w.])-?\d{16,}(?![\w.])/.test(text)) return keep('UNSAFE_INTEGER');
   let root;
-  try { root = JSON.parse(text); } catch { return keep('INVALID_JSON'); }
+  try { root = parseDocument(text, true); } catch (error) { return keep(parseReason(error)); }
   if (!isRecord(root)) return keep();
   let changed = false;
   for (const path of POLICY_PATHS) {
@@ -139,22 +215,38 @@ export function convertTargetRules(text) {
     const policy = holder?.[path.at(-1)];
     if (!hasKey(policy)) continue;
     if (typeof policy.enabled !== 'boolean') return keep('NOT_BOOLEAN');
-    if (policy.enabled) continue;
-    policy.enabled = true;
-    policy.buyEnabled = false;
-    if (Object.hasOwn(policy, 'withdrawEnabled')) policy.withdrawEnabled = false;
+    if (!policy.enabled) {
+      policy.buyEnabled = false;
+      if (Object.hasOwn(policy, 'withdrawEnabled')) policy.withdrawEnabled = false;
+    } else if (!stripTrue) continue;
+    if (stripTrue) delete policy.enabled;
+    else policy.enabled = true; // W1 compatibility: old Native still requires the key
     changed = true;
   }
   return changed ? { changed: true, text: JSON.stringify(root), skipped: null } : keep();
 }
 
-export async function runDbMigration({ db, execute = false, backupName, now = new Date().toISOString() } = {}) {
+async function checkDb(db) {
+  const report = checkReport('db');
+  for (const row of await db.listRows({ all: true })) {
+    report.scanned++;
+    if (row.targetRules === null) { report.skipped.push({ charId: row.charId, reason: 'NULL_DOCUMENT' }); continue; }
+    let root;
+    try { root = parseDocument(row.targetRules); }
+    catch (error) { report.skipped.push({ charId: row.charId, reason: parseReason(error) }); continue; }
+    countKeys(report, [root?.supplyPolicy, root?._pendingFarmSwitch?.supplyPolicy]);
+  }
+  return finishCheck(report);
+}
+
+export async function runDbMigration({ db, execute = false, backupName, now = new Date().toISOString(), stripTrue = false, check = false } = {}) {
+  if (check) return checkDb(db); // SELECT only; no backup name, DDL, transaction or UPDATE required
   if (!NAME_RE.test(backupName ?? '')) throw new Error('BACKUP_NAME_INVALID');
   const report = { target: 'db', mode: execute ? 'EXECUTE' : 'DRY_RUN', scanned: 0, toConvert: 0, converted: 0, skipped: [], backupName: execute ? backupName : null, at: now };
   const plan = [];
-  for (const row of await db.listRows()) {
+  for (const row of await db.listRows({ all: stripTrue })) {
     report.scanned++;
-    const result = convertTargetRules(row.targetRules);
+    const result = convertTargetRules(row.targetRules, { stripTrue });
     if (result.skipped) { report.skipped.push({ charId: row.charId, reason: result.skipped }); continue; }
     if (result.changed) plan.push({ row, text: result.text });
   }
@@ -200,9 +292,11 @@ export async function mysqlAdapter(connection, backupTable) {
   const table = 'persistent_agent_state';
   const guard = (name) => { if (!NAME_RE.test(name)) throw new Error('BACKUP_NAME_INVALID'); return `\`${name}\``; };
   const adapter = {
-    async listRows() {
-      const [rows] = await connection.query(`SELECT char_id AS charId, revision, target_rules AS targetRules FROM ${table} WHERE target_rules IS NOT NULL AND target_rules LIKE '%supplyPolicy%'`);
-      return rows.map((row) => ({ charId: Number(row.charId), revision: Number(row.revision), targetRules: String(row.targetRules) }));
+    async listRows({ all = false } = {}) {
+      // W2/check cannot prefilter by a literal substring: valid JSON keys can use Unicode escapes.
+      const where = all ? '' : " WHERE target_rules IS NOT NULL AND target_rules LIKE '%supplyPolicy%'";
+      const [rows] = await connection.query(`SELECT char_id AS charId, revision, target_rules AS targetRules FROM ${table}${where}`);
+      return rows.map((row) => ({ charId: Number(row.charId), revision: Number(row.revision), targetRules: row.targetRules === null ? null : String(row.targetRules) }));
     },
     async readRow(charId) {
       const [[row]] = await connection.query(`SELECT char_id AS charId, revision, target_rules AS targetRules FROM ${table} WHERE char_id=?`, [charId]);
@@ -240,10 +334,19 @@ export function parseCli(argv) {
   const flags = new Map(argv.map((arg) => { const [key, ...rest] = arg.replace(/^--/, '').split('='); return [key, rest.length ? rest.join('=') : true]; }));
   const target = flags.get('target');
   if (!['config', 'db'].includes(target)) throw new Error('TARGET_REQUIRED');
-  const options = { target, execute: flags.get('execute') === true, rollback: flags.get('rollback') ?? false, restoreEnabled: flags.get('restore-enabled') === true };
+  if (flags.has('dry-run') && flags.has('execute')) throw new Error('DRY_RUN_NO_EXECUTE');
+  const options = { target, execute: flags.get('execute') === true, rollback: flags.get('rollback') ?? false,
+    restoreEnabled: flags.get('restore-enabled') === true, stripTrue: flags.get('strip-true') === true, check: flags.get('check') === true };
+  for (const key of ['execute', 'dry-run', 'restore-enabled', 'strip-true', 'check']) {
+    if (flags.has(key) && flags.get(key) !== true) throw new Error(`BOOLEAN_FLAG_REQUIRED: ${key}`);
+  }
   if (options.restoreEnabled && target !== 'config') throw new Error('RESTORE_ENABLED_CONFIG_ONLY');
   if (options.restoreEnabled && options.rollback) throw new Error('RESTORE_ENABLED_NO_ROLLBACK');
+  if (options.check && (options.execute || options.rollback || options.restoreEnabled)) throw new Error('CHECK_READ_ONLY');
+  if (options.stripTrue && (options.restoreEnabled || options.rollback)) throw new Error('STRIP_TRUE_NO_RESTORE_OR_ROLLBACK');
   if (target === 'config') {
+    // Review m5: the config pass always strips (shared conversion); the flag is accepted but changes nothing.
+    if (options.stripTrue) console.error(JSON.stringify({ warning: 'STRIP_TRUE_NOOP_FOR_CONFIG: config target always strips; flag has no effect' }));
     if (typeof flags.get('instances-root') !== 'string') throw new Error('INSTANCES_ROOT_REQUIRED');
     return { ...options, instancesRoot: flags.get('instances-root'), backupRoot: typeof flags.get('backup-root') === 'string' ? flags.get('backup-root') : null };
   }
@@ -264,7 +367,7 @@ async function main() {
     const pass = options.restoreEnabled ? runRestoreEnabled : runConfigMigration;
     report = options.rollback
       ? await rollbackConfigs({ instancesRoot: options.instancesRoot, backupDir: options.rollback, execute: options.execute })
-      : await pass({ instancesRoot: options.instancesRoot, execute: options.execute, backupRoot });
+      : await pass({ instancesRoot: options.instancesRoot, execute: options.execute, backupRoot, check: options.check });
   } else {
     const password = process.env.RO_DB_PASSWORD;
     if (!password) throw new Error('NO_DB_PASSWORD: set RO_DB_PASSWORD');
@@ -274,7 +377,8 @@ async function main() {
       const backupName = options.backupTable ?? `persistent_agent_state_bak_supply_switch_${stamp.slice(0, 8)}`;
       const db = await mysqlAdapter(connection, backupName);
       console.log(JSON.stringify({ target: 'db', host: options.host, port: options.port, database: options.database, backupName, execute: options.execute }));
-      report = options.rollback ? await rollbackDb({ db, backupName, execute: options.execute }) : await runDbMigration({ db, execute: options.execute, backupName });
+      report = options.rollback ? await rollbackDb({ db, backupName, execute: options.execute })
+        : await runDbMigration({ db, execute: options.execute, backupName, stripTrue: options.stripTrue, check: options.check });
     } finally { await connection.end(); }
   }
   console.log(JSON.stringify(report, null, 2));

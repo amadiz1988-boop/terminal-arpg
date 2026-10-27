@@ -125,7 +125,7 @@ assert.equal(configWriteAdmission(config, changed, { editable: true,
 config.supply.services.storage.enabled = false;
 config.supply.services.sell.enabled = true;
 const policy = nativeSupplyPolicy(config);
-assert.equal(policy.enabled, true);
+assert.equal(Object.hasOwn(policy, 'enabled'), false);
 assert.equal(policy.storageEnabled, false);
 assert.equal(policy.sellEnabled, true);
 assert.equal(policy.buyEnabled, config.supply.services.buy.enabled);

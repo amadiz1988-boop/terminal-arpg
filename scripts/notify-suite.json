@@ -175,6 +175,7 @@
     "scripts/test-state-sse-takeover.mjs",
     "scripts/test-state-sse.mjs",
     "scripts/test-supply-switch-migration-script.mjs",
+    "scripts/test-supply-switch-w2-migration.mjs",
     "scripts/test-town-reset-supply-guard.mjs",
     "scripts/test-w-hunt-a-admission.mjs",
     "scripts/test-w-hunt-a-capability-cache.mjs",

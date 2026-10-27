@@ -21,8 +21,8 @@ for (const path of [
 
 const config = defaultCanonicalConfig();
 const policy = nativeSupplyPolicy(config);
-assert.deepEqual([policy.enabled, policy.storageEnabled, policy.sellEnabled, policy.buyEnabled],
-  [true, true, false, true]); // Hunt Settings V3: supply on, store only, never sell.
+assert.deepEqual([Object.hasOwn(policy, 'enabled'), policy.storageEnabled, policy.sellEnabled, policy.buyEnabled],
+  [false, true, false, true]); // W2: no player supply switch, store only, never sell.
 assert.equal(policy.weightTriggerPercent, 80);
 assert.equal(policy.inventorySlotTrigger, 95);
 assert.deepEqual(policy.itemRules[0], { itemId: 0, keepAmount: 0, storage: true, sell: false });
@@ -45,8 +45,8 @@ config.supply.services.storage.enabled = false;
 config.supply.services.sell.enabled = false;
 config.supply.services.buy.enabled = false;
 const disabledServices = nativeSupplyPolicy(config);
-assert.deepEqual([disabledServices.enabled, disabledServices.storageEnabled,
-  disabledServices.sellEnabled, disabledServices.buyEnabled], [true, false, false, false]);
+assert.deepEqual([Object.hasOwn(disabledServices, 'enabled'), disabledServices.storageEnabled,
+  disabledServices.sellEnabled, disabledServices.buyEnabled], [false, false, false, false]);
 assert.deepEqual(disabledServices.buyRules.map((row) => row.itemId), [501]);
 config.supply.services.buy.enabled = 'false';
 assert.throws(() => nativeSupplyPolicy(config), /SUPPLY_POLICY_UNAVAILABLE/);
