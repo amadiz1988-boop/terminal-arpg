@@ -91,6 +91,8 @@ foreach ($envName in $paMap.Keys) {
   Set-Item -Path "env:$envName" -Value $value
 }
 Set-Item -Path 'env:PERSISTENT_AGENT_GACHA_ENABLED' -Value '1'
+# Before N-c merges, keep a leftover parent-process variable from turning the Native quest engine on.
+Remove-Item Env:PERSISTENT_AGENT_QUEST_ENABLED -ErrorAction SilentlyContinue
 
 $stamp=(Get-Date -Format 'yyyyMMdd-HHmmss')+'-'+$runId
 $out=Join-Path $logsRoot ($stamp+'-map.out.log')
