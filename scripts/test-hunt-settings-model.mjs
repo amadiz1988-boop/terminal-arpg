@@ -17,7 +17,7 @@ ok(() => assert.deepEqual(applyViewToConfig(base, viewFromConfig(base)).config, 
 
 // 2. Defaults execute: native supply policy and farm profile accept them without edits.
 const policy = nativeSupplyPolicy(base);
-ok(() => assert.equal(policy.enabled, true));
+ok(() => assert.equal(Object.hasOwn(policy, 'enabled'), false));
 ok(() => assert.equal(policy.sellEnabled, false));
 ok(() => assert.equal(policy.storageEnabled, true));
 ok(() => assert.equal(policy.weightTriggerPercent, 80));

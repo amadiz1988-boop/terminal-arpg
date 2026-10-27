@@ -117,12 +117,12 @@ test('convertSupplySwitch：開啟或沒有欄位 → 只刪鍵，不動購買�
   }
 });
 
-test('nativeSupplyPolicy：設定檔沒有 enabled 也能投影；固定送 enabled:true（相容舊 Native），不轉送設定檔裡殘留的值', () => {
+test('nativeSupplyPolicy：設定檔沒有 enabled 也能投影；W2 不送 enabled，不轉送設定檔裡殘留的值', () => {
   const config = defaultCanonicalConfig(0);
   assert.equal(Object.hasOwn(config.supply, 'enabled'), false);
-  assert.equal(nativeSupplyPolicy(config).enabled, true);
+  assert.equal(Object.hasOwn(nativeSupplyPolicy(config), 'enabled'), false);
   const stale = clone(config); stale.supply.enabled = false;
-  assert.equal(nativeSupplyPolicy(stale).enabled, true);
+  assert.equal(Object.hasOwn(nativeSupplyPolicy(stale), 'enabled'), false);
   const broken = clone(config); delete broken.supply.services.storage.enabled;
   assert.throws(() => nativeSupplyPolicy(broken), /SUPPLY_POLICY_UNAVAILABLE/, '其他欄位的驗證不放寬');
 });
@@ -198,7 +198,7 @@ test('hunt-settings-model：預設畫面、存檔都不再有 supply.enabled，�
   assert.equal(next.supply.weightTriggerPercent, 70);
 });
 
-test('讀取守門：磁碟上還有 enabled:false → 記憶體裡已是 0%，檔案位元組不變（看的路徑不寫）', async () => {
+test('W2 刪讀取守門：舊檔讀值不轉換，revision 與檔案位元組不變（看的路徑不寫）', async () => {
   const root = await mkdtemp(join(tmpdir(), 'supply-switch-'));
   try {
     const path = canonicalConfigPath(root, 11, 22);
@@ -207,23 +207,24 @@ test('讀取守門：磁碟上還有 enabled:false → 記憶體裡已是 0%，�
     const bytes = await readFile(path);
     const mtime = (await stat(path)).mtimeMs;
     const loaded = await loadCanonicalConfig({ instancesRoot: root, accountId: 11, characterId: 22, persistMigration: true });
-    assert.equal(Object.hasOwn(loaded.config.supply, 'enabled'), false);
-    assert.equal(loaded.config.revision, 6);
-    assert.deepEqual(loaded.config.supply.services.buy.rules.map((row) => row.disabled), [true, true, true]);
+    assert.deepEqual(loaded.config, oldOffConfig(), '不再執行記憶體轉換');
+    assert.equal(loaded.config.supply.enabled, false);
+    assert.equal(loaded.config.revision, 5);
+    assert.deepEqual(loaded.config.supply.services.buy.rules, oldOffConfig().supply.services.buy.rules);
     assert.equal(sha(await readFile(path)), sha(bytes), '檔案沒有被寫');
     assert.equal((await stat(path)).mtimeMs, mtime);
-    // 玩家下一次儲存（帶讀到的版本）會把轉換後的內容寫下來，檔案裡不再有 enabled
+    // 儲存只前進一個版本；W2 由部署遷移清理舊資料，不靠讀取守門。
     const edited = clone(loaded.config); edited.supply.weightTriggerPercent = 65;
     const saved = await saveCanonicalConfig({ instancesRoot: root, accountId: 11, characterId: 22, config: edited, expectedRevision: loaded.config.revision });
-    assert.equal(saved.config.revision, 7);
-    assert.equal(JSON.parse(await readFile(path, 'utf8')).supply.enabled, undefined);
-    // 舊版本號（轉換前的 5）會得到版本衝突，不會被默默吃掉
+    assert.equal(saved.config.revision, 6);
+    assert.equal(JSON.parse(await readFile(path, 'utf8')).supply.enabled, false);
+    // 儲存後舊版本號（5）仍會得到版本衝突，不會被默默吃掉
     await assert.rejects(saveCanonicalConfig({ instancesRoot: root, accountId: 11, characterId: 22, config: edited, expectedRevision: 5 }),
       (error) => error.code === 'CONFIG_REVISION_CONFLICT');
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
-test('讀取守門：enabled:true 與沒有欄位的檔案，內容只差一把鍵', async () => {
+test('W2 刪讀取守門：enabled:true 與乾淨檔案都照保存值讀取', async () => {
   const root = await mkdtemp(join(tmpdir(), 'supply-switch-'));
   try {
     const on = oldOffConfig(); on.supply.enabled = true;
@@ -231,7 +232,8 @@ test('讀取守門：enabled:true 與沒有欄位的檔案，內容只差一把�
     await mkdir(join(path, '..'), { recursive: true });
     await writeFile(path, JSON.stringify(on));
     const loaded = await loadCanonicalConfig({ instancesRoot: root, accountId: 11, characterId: 23, persistMigration: true });
-    assert.equal(Object.hasOwn(loaded.config.supply, 'enabled'), false);
+    assert.deepEqual(loaded.config, on);
+    assert.equal(loaded.config.supply.enabled, true);
     assert.deepEqual(loaded.config.supply.services.buy.rules, on.supply.services.buy.rules);
     const clean = defaultCanonicalConfig(4);
     const cleanPath = canonicalConfigPath(root, 11, 24);
