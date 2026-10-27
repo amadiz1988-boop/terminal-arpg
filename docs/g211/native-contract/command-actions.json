@@ -13,7 +13,7 @@
   "src/map/m1_farm_continuation.hpp": "dd3717a913ec6bbd87886d327c7f357c2ed379b9702ae19b0991d965e4263ea7",
   "src/map/m1_weapon_distance.hpp": "c9f00504a13e8007a414cef4eb9d194c7c2675f21d2bb88fb015235cc3e96eff",
   "src/map/pa_autofarm_journal.hpp": "d0b73f48ea8535c65204e651362714bb20ff7489638ca6775947eb2c5200a75b",
-  "src/map/persistent_agent.cpp": "e04676e5ea9158c39441b13f06f9732332391e919f659b536d1f2fbbeb16bc4c",
+  "src/map/persistent_agent.cpp": "da899b9827dfa2daf16c60fb01e2585d59a1e9ec972d3ca15cdf66f917312a69",
   "src/map/persistent_agent.hpp": "67b81491974c389b3835c57bf3c7ab57c13b0cf7252ae630b86730f9a1034822",
   "src/map/persistent_agent_afk_restore.inc": "e625ce67e2daf576eaa32d5bc373fd4a93443813ccbcc4ae840e19cb1aad7ba2",
   "src/map/persistent_agent_afk_retry.inc": "6bf4262d97573320d80bada3845d40b88c1a8230c5cc23fb50ba7e7e60dff47e",
@@ -21,6 +21,8 @@
   "src/map/persistent_agent_attack_skill_condition.hpp": "58d3876f108c544b5e8bec650194091918bb1ff3b15ea43750f36ade29948410",
   "src/map/persistent_agent_authority_read.inc": "96368981c6dc645fcb4c72059aa182e37a787bd43b17d49c473c7c388d4db427",
   "src/map/persistent_agent_card_synthesis.hpp": "ec6c13b64dc9c76b8f8d4f8274d4bfe0796b4189c9324fa0bcf4c83649cee7da",
+  "src/map/persistent_agent_charlink.cpp": "1f8dfb9d41bcb78e15b180e12b891d821366a48acc13a7581b4c40cccc238e1a",
+  "src/map/persistent_agent_charlink.hpp": "2b3b9f27c64fdec06d71d3d914919df2ad84d279b4d2b66fddd662391e7c5dca",
   "src/map/persistent_agent_command.cpp": "ff740a27945859c27b0cb07537608271b83a35470888d005c394a398ea9a6a10",
   "src/map/persistent_agent_command.hpp": "a0519ec02f30ddc30d8745ffb72c0c96b4e2d1a6c84da125c9cc4806bacd0d97",
   "src/map/persistent_agent_command_contract.hpp": "6c5f1a7b759da8a834a6db60b4611c879dafbc994ea5e94a8650bf01e89e1a3a",
@@ -61,7 +63,8 @@
   "src/map/persistent_agent_player.cpp": "0d1ef7790582136a2952beac865a6c14216fd8fc47c851868e1bc098fb7eb909",
   "src/map/persistent_agent_player.hpp": "23e0a1e278eef3581184e067b882d1a4c64abe20f8f094f39e0851091bafa289",
   "src/map/persistent_agent_quarantine_recovery_policy.hpp": "f743a64fd1db12ea422545e353224b00de57c8683fd2dc51a8b3395d429880df",
-  "src/map/persistent_agent_quest_arrival.inc": "9455202437bc695f188f00a6193fff013df4794dc2982594d80739afa7999773",
+  "src/map/persistent_agent_quest_arrival.inc": "319391ea898ad82a0cac0353ec7cdf73ed8831f6fa3dcf201b913fab265e0f90",
+  "src/map/persistent_agent_quest_arrival_types.hpp": "afb61382740c370515fdbe96fb777e5fb557206375fa92da3f8b75c15c76ada4",
   "src/map/persistent_agent_quest_checkpoint.inc": "e0a43fced649e7ba060c0c4846db0461ef7939fb35830cbe74153650c2f3a49f",
   "src/map/persistent_agent_quest_condition.inc": "89426722b9a3aa2def825d0696b6b599eb361351b6803d2e689bd4c2b4f9a7cb",
   "src/map/persistent_agent_quest_condition_readers.inc": "55d106d3218e742d0094ad992f58e1104d54dad709f8f4a9d88e201a4b265ed9",
@@ -75,7 +78,7 @@
   "src/map/persistent_agent_recovery_rules.hpp": "1e1a65b5cf13d070aa55eec02247736e9278758975fa357dae19065b9638ea63",
   "src/map/persistent_agent_result_wake.inc": "f6595316dc46c4d1a5e9c8df6461b8cbbb0c1b3e6fbcf7ebdcbc66b72ac97d4a",
   "src/map/persistent_agent_runtime.cpp": "75afea970938b2de7acbad869d73c3d2c8086c4d87d2260d0d08d9aba63e644b",
-  "src/map/persistent_agent_runtime.hpp": "9f8686cfe5910dfeb0303c005089b15fb0625e0691767fdd02ad242bf9db1803",
+  "src/map/persistent_agent_runtime.hpp": "347ebe359a2d8a26d87a22134939f43214d1db76bb1a81919850271b0f0d15ec",
   "src/map/persistent_agent_service.cpp": "4ae22542f3519abfa31d23c5e013c4bad23d6bf80bb185811b43159999ccb779",
   "src/map/persistent_agent_service.hpp": "1d1c34754b3c8a8266b2dd62f38ee3c4f4ff56297c2db8ddcf42d45afa173f7d",
   "src/map/persistent_agent_service_auction.cpp": "7f417a038b75f05249665902bdb8f21a1db7058e614ca7afc333cb0a12e090bb",
@@ -107,6 +110,8 @@
   "src/map/persistent_agent_store_lifecycle.cpp": "ebfcf7f9a95104cf8e2b324a81a0533619f1e1ace06ab8244c930ad7ce0e2f48",
   "src/map/persistent_agent_store_service.cpp": "ec9c59b227c412ba519acf6877b2bb78e17d439ef59239708f8b6601238c79be",
   "src/map/persistent_agent_teleport_cooldown.hpp": "f1cd339532122f78358d721b5285f7c0a39e782128241988949738a133bd4e88",
+  "src/map/persistent_agent_travel.cpp": "5d15376062cfcaf5560ee7f027e509252d14d5b9138d75018f6ae4550b4a9f3b",
+  "src/map/persistent_agent_travel.hpp": "900b5e1989445f70c8b811ccfe2b9108bd2f6f826947cc049b73b52467fcf270",
   "src/map/persistent_agent_types.hpp": "7c47668801371bd19d2b88804edd0542c2f2b540668cc1b8da3e1143f4b5c154",
   "src/map/persistent_agent_types_execution.hpp": "9eac952db351a27a8a390a86f434cf7d71074373d7405bc84baecab72f04439d",
   "src/map/persistent_agent_types_farm_arrival.hpp": "6fbe52c51287164f344f2d85910d3b09ba2afa4459882ead01c6894a137d83f2",
@@ -7574,9 +7579,9 @@
    }
   },
   "start_navigation": {
-   "handler": "src/map/persistent_agent.cpp::process_start_navigation",
+   "handler": "src/map/persistent_agent_travel.cpp::process_start_navigation",
    "handlers": [
-    "src/map/persistent_agent.cpp::process_start_navigation"
+    "src/map/persistent_agent_travel.cpp::process_start_navigation"
    ],
    "admissionCodes": [
     "CHARACTER_NOT_FOUND",
@@ -8992,9 +8997,9 @@
    }
   },
   "world_map_teleport": {
-   "handler": "src/map/persistent_agent.cpp::process_world_map_teleport",
+   "handler": "src/map/persistent_agent_travel.cpp::process_world_map_teleport",
    "handlers": [
-    "src/map/persistent_agent.cpp::process_world_map_teleport"
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
    ],
    "admissionCodes": [
     "ACCOUNT_AUTOMATION_LIMIT",
