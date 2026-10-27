@@ -27,16 +27,7 @@ async function rig(delta=true){
 test('r14e: safety ticks never validate sessions',async()=>{const h=await rig();try{for(let i=0;i<20;i++)await h.advance();assert.equal(h.checks(),0);assert.equal(h.response.writableEnded,undefined);}finally{h.close();}});
 test('r14e: Native full forwards without a load (including drain)',async()=>{const h=await rig();try{const before=h.reads();h.transport.emit(full(2,{hp:[4,10]}));await sleep(20);h.response.emit('drain');await sleep(20);assert.equal(h.reads(),before);assert.ok(h.response.writes.some(x=>x.includes('"seq":2')));}finally{h.close();}});
 test('r14e: legacy fingerprint changes cannot reread',async()=>{const h=await rig(false);try{const before=h.reads();for(let i=0;i<20;i++)await h.advance();assert.equal(h.reads(),before);}finally{h.close();}});
-test('r14e: reserved position push follows freshness and character gates without any request',()=>{
- let state={character:{charId:7}},applies=0;
- const client=ctx.StateDelta.createDeltaClient({getState:()=>state,apply:p=>{state={...state,character:{...state.character,...p.character},derived:{...state.derived,...p.derived}};applies++;},fullState:s=>{state=s;},reconnect(){}});
- client.handle('full',{...full(1,{map:'field',x:1,y:1}),pt:1000});
- assert.equal(client.handle('position',{characterId:7,map:'field',x:8,y:9,sentAt:2000}),'position');
- assert.equal(state.derived.playerX,8);
- const count=applies;
- assert.equal(client.handle('position',{characterId:7,map:'field',x:2,y:2,sentAt:1500}),'stale');
- assert.equal(client.handle('position',{characterId:8,map:'field',x:2,y:2,sentAt:3000}),'ignored');
- assert.equal(applies,count);
+test('r14e: no live-position request exists in the page',()=>{
  const source=readFileSync(new URL(process.env.G211_APP_JS ?? '../ops/ro-stack/dashboard/app.js',import.meta.url),'utf8');
  assert.ok(!/['"`]\/api\/live-position/.test(source));
 });
@@ -51,10 +42,9 @@ test('r14e: result overtakes POST, one command read and one readback only',async
 test('r14e: command push crosses relay and broker with zero DB reads; unrelated character ignored',async()=>{
  const h=await rig();try{h.relay.setCommandSource('native');const id='00000000-0000-4000-8000-000000000001';const before=h.reads();const command={commandId:id,charId:7,status:'CONFIRMED',resultingRevision:3,receipt:{commandId:id}}; // W2-A: Native command frames pass once commandSource is both/native
  h.transport.emit({v:1,t:'command',cid:7,epoch:'e1',command});
- h.transport.emit({v:1,t:'position',cid:7,epoch:'e1',map:'field',x:4,y:5,sentAt:2000});
  h.transport.emit({v:1,t:'command',cid:8,epoch:'e1',command});await sleep(10);
  assert.equal(h.response.writes.filter(x=>x.includes('event: command')).length,1);
- assert.equal(h.response.writes.filter(x=>x.includes('event: position')).length,1);assert.equal(h.reads(),before);
+ assert.equal(h.reads(),before);
  const pushed = h.response.writes.find(x=>x.includes('event: command'));
  assert.equal(JSON.parse(pushed.split('\n').find(x=>x.startsWith('data: ')).slice(6)).command.commandId, id);
  }finally{h.close();}
