@@ -302,7 +302,8 @@
     "node",
     "--max-old-space-size=2048",
     "scripts/test-dashboard-static-files.mjs",
-    "scripts/test-dashboard-served-channels.mjs"
+    "scripts/test-dashboard-served-channels.mjs",
+    "scripts/test-deploy-boot-log.mjs"
   ],
   [
     "node",
@@ -785,7 +786,8 @@
     "node",
     "--max-old-space-size=1024",
     "--test-timeout=150000",
-    "scripts/test-service-media-cache.mjs"
+    "scripts/test-service-media-cache.mjs",
+    "scripts/test-merchant-alchemist-media-hash.mjs"
   ],
   [
     "node",

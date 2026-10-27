@@ -113,16 +113,21 @@ function roWindow(title, subtitle) {
 
 // ---------- Item shop: merchant film ----------
 // 8 s loop: idle, a welcoming wave at 1.8 s and a sales shout at 4.9 s.
+// SHA256 prefix of the private bytes (not in Git). Same 16-hex filename rule as Valkyrie.
+const MERCHANT_HASH = Object.freeze({
+  loop: '53c10ee702ce0778', poster: '730388401eb4220e', voice: '705d17b9933f8217',
+});
+const MERCHANT_ROOT = '/assets/ui-themes/merchant-trump/';
 const MERCHANT_FILM = Object.freeze({
-  src: '/assets/ui-themes/merchant-trump/merchant-loop.mp4',
-  poster: '/assets/ui-themes/merchant-trump/merchant-poster.jpg',
+  src: MERCHANT_ROOT + 'merchant-loop.' + MERCHANT_HASH.loop + '.mp4',
+  poster: MERCHANT_ROOT + 'merchant-poster.' + MERCHANT_HASH.poster + '.jpg',
   shoutAt: 4.9,
   shoutEnd: 6.7,
 });
 // Original client coin sound (docs/ro-ui-sound-index.json ui.notification.coin).
 const MERCHANT_COIN = '/ro/client/sfx/official/get_coin.wav';
 // Optional voice line supplied by the project owner. Missing file = silent.
-const MERCHANT_VOICE = '/assets/ui-themes/merchant-trump/merchant-voice.mp3';
+const MERCHANT_VOICE = MERCHANT_ROOT + 'merchant-voice.' + MERCHANT_HASH.voice + '.mp3';
 const phoneLayout = () => window.matchMedia('(max-width: 520px)').matches;
 
 function playMerchantVoice(video) {
