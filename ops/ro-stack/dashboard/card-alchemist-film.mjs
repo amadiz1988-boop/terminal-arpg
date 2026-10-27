@@ -5,14 +5,19 @@
 // Presentation only: it never reads or changes synthesis state.
 import {create} from './krm-frozen-shared.mjs';
 import {serviceMusic} from './service-audio.mjs';
+const ROOT = '/assets/ui-themes/card-alchemist/';
+// SHA256 prefix of the private bytes (not in Git). Same 16-hex filename rule as Valkyrie.
+const WUTENG_HASH = Object.freeze({
+  loop: '8b855411de3b20dd', poster: '23e0ff8b215e87a1', bgm: 'de88b1122115df44',
+});
 export const CARD_ALCHEMIST_FILM = Object.freeze({
-  src: '/assets/ui-themes/card-alchemist/wuteng-loop.mp4',
-  poster: '/assets/ui-themes/card-alchemist/wuteng-poster.jpg',
+  src: ROOT + 'wuteng-loop.' + WUTENG_HASH.loop + '.mp4',
+  poster: ROOT + 'wuteng-poster.' + WUTENG_HASH.poster + '.jpg',
   loopEnd: 4.92, greetAt: 1.7, shockAt: 5.0, hitAt: 5.18, shockEnd: 7.35,
 });
 // Background music: user-supplied 五疼遊戲 track, 4 s fade-in baked into the file. Loops while the
 // service is open, follows the global music volume, and ducks while a synthesis reel plays.
-export const CARD_ALCHEMIST_BGM = Object.freeze({src: '/assets/ui-themes/card-alchemist/wuteng-bgm.mp3', duck: 0.36});
+export const CARD_ALCHEMIST_BGM = Object.freeze({src: ROOT + 'wuteng-bgm.' + WUTENG_HASH.bgm + '.mp3', duck: 0.36});
 export const CARD_ALCHEMIST_NAME = '五疼遊戲';
 export const CARD_ALCHEMIST_LINES = Object.freeze([
   '卡片打到就是要合成', '不要跟我說難合', '我不可能合不到', '非洲人才用買的', '機率是三小', '林北歐洲人合一次就中',

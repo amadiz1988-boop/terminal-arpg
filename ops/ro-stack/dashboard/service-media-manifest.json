@@ -3,31 +3,31 @@
   "cache": "public-immutable",
   "assets": [
     {
-      "file": "assets/ui-themes/card-alchemist/wuteng-bgm.mp3",
+      "file": "assets/ui-themes/card-alchemist/wuteng-bgm.de88b1122115df44.mp3",
       "service": "card-alchemist",
       "sha256": "de88b1122115df445bed91a5f7fbef8c3e9ff8ad4ccf34cc5c8c31e1aa41d172",
       "bytes": 11217649,
       "type": "audio/mpeg",
       "cache": "public-immutable",
-      "hashed": false
+      "hashed": true
     },
     {
-      "file": "assets/ui-themes/card-alchemist/wuteng-loop.mp4",
+      "file": "assets/ui-themes/card-alchemist/wuteng-loop.8b855411de3b20dd.mp4",
       "service": "card-alchemist",
       "sha256": "8b855411de3b20dd0a83a3bd7674f4c0db0b80b4a1ab6a88945fa9ed5da3c00e",
       "bytes": 1984328,
       "type": "video/mp4",
       "cache": "public-immutable",
-      "hashed": false
+      "hashed": true
     },
     {
-      "file": "assets/ui-themes/card-alchemist/wuteng-poster.jpg",
+      "file": "assets/ui-themes/card-alchemist/wuteng-poster.23e0ff8b215e87a1.jpg",
       "service": "card-alchemist",
       "sha256": "23e0ff8b215e87a15ea178650c6fce1a3579f7722023755059bea50328432703",
       "bytes": 188454,
       "type": "image/jpeg",
       "cache": "public-immutable",
-      "hashed": false
+      "hashed": true
     },
     {
       "file": "assets/ui-themes/forge-brothers/forge-fail.a0a549e3d7e7ae14.jpg",
@@ -300,31 +300,31 @@
       "hashed": true
     },
     {
-      "file": "assets/ui-themes/merchant-trump/merchant-loop.mp4",
+      "file": "assets/ui-themes/merchant-trump/merchant-loop.53c10ee702ce0778.mp4",
       "service": "merchant",
       "sha256": "53c10ee702ce0778d8e53213b30cb5ba27036b5a492daca1c7d7637f284a17d4",
       "bytes": 1967036,
       "type": "video/mp4",
       "cache": "public-immutable",
-      "hashed": false
+      "hashed": true
     },
     {
-      "file": "assets/ui-themes/merchant-trump/merchant-poster.jpg",
+      "file": "assets/ui-themes/merchant-trump/merchant-poster.730388401eb4220e.jpg",
       "service": "merchant",
       "sha256": "730388401eb4220eafb4debddf474bf407f4adb06092439643eb0aef06882690",
       "bytes": 205807,
       "type": "image/jpeg",
       "cache": "public-immutable",
-      "hashed": false
+      "hashed": true
     },
     {
-      "file": "assets/ui-themes/merchant-trump/merchant-voice.mp3",
+      "file": "assets/ui-themes/merchant-trump/merchant-voice.705d17b9933f8217.mp3",
       "service": "merchant",
       "sha256": "705d17b9933f8217fb10e540f245020e4bfd60a6ce6e758b298b7d400c8cd033",
       "bytes": 802525,
       "type": "audio/mpeg",
       "cache": "public-immutable",
-      "hashed": false
+      "hashed": true
     },
     {
       "file": "assets/ui-themes/rainbow-bridge/heim-musk-dall-idle.49fd488c8954.webp",
