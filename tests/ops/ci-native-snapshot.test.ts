@@ -7,7 +7,7 @@ import {createRequire} from 'node:module';
 import {readNativeFiles} from '../../scripts/g211-tt/sync-native-contract.mjs';
 
 const {load} = createRequire(import.meta.url)('js-yaml') as {load: (input: string) => unknown};
-type Step = {name?: string; run?: string};
+type Step = {name?: string; run?: string; 'continue-on-error'?: boolean};
 const workflow = load(readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8')) as {
   jobs: {test: {steps: Step[]}};
 };
@@ -51,6 +51,8 @@ it('all Native consumers retain the run snapshot when the shared main ref advanc
     git('config', 'remote.origin.fetch', '+refs/heads/unrelated:refs/remotes/origin/unrelated');
     git('update-ref', 'refs/heads/unrelated', firstSha);
     git('update-ref', 'refs/remotes/origin/main', firstSha);
+    mkdirSync(join(root, 'docs/g211/native-contract'), {recursive: true});
+    writeFileSync(join(root, 'docs/g211/native-contract/manifest.json'), JSON.stringify({nativeSha: firstSha}));
     writeFileSync(envFile, '');
     run(snapshot, env);
     const exported = Object.fromEntries(readFileSync(envFile, 'utf8').trim().split(/\r?\n/).map(line => {
@@ -84,3 +86,114 @@ it('all Native consumers retain the run snapshot when the shared main ref advanc
     rmSync(root, {recursive: true, force: true});
   }
 }, 120_000);
+
+function lockedFixture() {
+  const root = mkdtempSync(join(process.env.G211_TEST_TMP_ROOT ?? tmpdir(), 'ci native lock-'));
+  const source = join(root, 'source');
+  const manifest = join(root, 'docs/g211/native-contract/manifest.json');
+  const envFile = join(root, 'github-env');
+  const summary = join(root, 'summary');
+  mkdirSync(source);
+  mkdirSync(join(root, 'docs/g211/native-contract'), {recursive: true});
+  const git = (...args: string[]) => execFileSync('git', ['-C', source, ...args], {
+    encoding: 'utf8', timeout: 30_000, windowsHide: true,
+  }).trim();
+  git('init', '-b', 'main');
+  git('config', 'user.name', 'CI lock fixture');
+  git('config', 'user.email', 'ci-lock@example.invalid');
+  git('config', 'core.autocrlf', 'false');
+  mkdirSync(join(source, 'tools/pa-command-contract'), {recursive: true});
+  const contract = join(source, 'tools/pa-command-contract/command-actions.json');
+  const first = '{"commands":["locked"]}\n';
+  writeFileSync(contract, first);
+  git('add', '.');
+  git('-c', 'commit.gpgsign=false', 'commit', '-m', 'locked');
+  const locked = git('rev-parse', 'HEAD');
+  git('remote', 'add', 'origin', source.replaceAll('\\', '/'));
+  writeFileSync(contract, '{"commands":["new-main"]}\n');
+  git('add', '.');
+  git('-c', 'commit.gpgsign=false', 'commit', '-m', 'main advances before Web CI');
+  const latest = git('rev-parse', 'HEAD');
+  git('update-ref', 'refs/remotes/origin/main', latest);
+  writeFileSync(manifest, JSON.stringify({nativeSha: locked}));
+  writeFileSync(envFile, '');
+  writeFileSync(summary, '');
+  const env: NodeJS.ProcessEnv = {...process.env,
+    NATIVE_SOURCE_REPO: source.replaceAll('\\', '/'),
+    NATIVE_REPO: source.replaceAll('\\', '/'), NATIVE_REF: 'origin/main',
+    RUNNER_TEMP: root.replaceAll('\\', '/'), GITHUB_RUN_ID: 'fixture',
+    GITHUB_ENV: envFile.replaceAll('\\', '/'), GITHUB_STEP_SUMMARY: summary.replaceAll('\\', '/')};
+  const run = (step: Step, effective = env) => spawnSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c', step.run!], {
+    cwd: root, env: effective, encoding: 'utf8', timeout: 60_000, windowsHide: true,
+  });
+  const exported = () => Object.fromEntries(readFileSync(envFile, 'utf8').trim().split(/\r?\n/).filter(Boolean).map(line => {
+    const equal = line.indexOf('=');
+    return [line.slice(0, equal), line.slice(equal + 1)];
+  }));
+  const dispose = () => {
+    run(cleanup, {...env, ...exported()});
+    rmSync(root, {recursive: true, force: true});
+  };
+  return {root, source, manifest, summary, envFile, env, git, locked, latest, first, run, exported, dispose};
+}
+
+it('required consumers use the manifest lock even when Native main already has different pin bytes; drift only warns', () => {
+  const f = lockedFixture();
+  try {
+    const result = f.run(snapshot);
+    expect(result.status, result.stdout + result.stderr).toBe(0);
+    const effective = {...f.env, ...f.exported()};
+    const required = () => {
+      const pinned = readNativeFiles(effective.NATIVE_REPO!, effective.NATIVE_REF);
+      expect(pinned.sha).toBe(f.locked);
+      expect(pinned.files.get('command-actions.json')?.toString()).toBe(f.first);
+      for (const name of ['NATIVE_REPO', 'G108_NATIVE_ROOT', 'GHOST_ISLAND_NATIVE_ROOT', 'STANDBY_NATIVE_ROOT',
+        'RO_RATHENA_ROOT', 'CARD_SYNTHESIS_NATIVE_ROOT', 'WORLD_TREE_NATIVE_ROOT']) {
+        expect(resolve(effective[name]!)).toBe(resolve(effective.NATIVE_REPO!));
+        expect(readFileSync(join(effective[name]!, 'tools/pa-command-contract/command-actions.json'), 'utf8')).toBe(f.first);
+      }
+      expect(effective.W_HUNT_NATIVE_VALIDATOR).toBe('');
+    };
+    required();
+    const drift = steps.find(step => step.name?.startsWith('Native 漂移提醒'));
+    expect(drift).toBeDefined();
+    expect(drift!['continue-on-error']).toBe(true);
+    const warning = f.run(drift!, effective);
+    expect(warning.status, warning.stdout + warning.stderr).toBe(0);
+    expect(warning.stdout).toContain('::warning::WARN');
+    const summary = readFileSync(f.summary, 'utf8');
+    expect(summary).toContain('WARN');
+    expect(summary).toContain(f.locked);
+    expect(summary).toContain(f.latest);
+    expect(summary).toContain('tools/pa-command-contract/command-actions.json');
+    required();
+    expect(f.git('rev-parse', 'HEAD')).toBe(f.latest);
+    expect(f.git('status', '--porcelain')).toBe('');
+    // A failed advisory fetch must not change the required input either.
+    f.git('remote', 'set-url', 'origin', join(f.root, 'missing-remote'));
+    const unavailable = f.run(drift!, effective);
+    expect(unavailable.status, unavailable.stdout + unavailable.stderr).toBe(0);
+    expect(unavailable.stdout).toContain('::warning::WARN');
+    required();
+  } finally { f.dispose(); }
+}, 120_000);
+
+for (const [name, lock] of [
+  ['missing manifest', null], ['missing nativeSha', {}], ['floating ref', {nativeSha: 'origin/main'}],
+  ['abbreviated SHA', {nativeSha: 'abcdef0'}], ['nonexistent SHA', {nativeSha: '1'.repeat(40)}],
+] as const) {
+  it(`snapshot fails closed for ${name}, never exports a main fallback`, () => {
+    const f = lockedFixture();
+    try {
+      if (lock === null) rmSync(f.manifest);
+      else writeFileSync(f.manifest, JSON.stringify(lock));
+      const result = f.run(snapshot);
+      expect(result.error).toBeUndefined();
+      expect(result.status, result.stdout + result.stderr).not.toBe(0);
+      expect(readFileSync(f.envFile, 'utf8')).toBe('');
+      expect(existsSync(join(f.root, 'native-main-fixture'))).toBe(false);
+      expect(f.git('rev-parse', 'HEAD')).toBe(f.latest);
+      expect(f.git('status', '--porcelain')).toBe('');
+    } finally { f.dispose(); }
+  }, 120_000);
+}
