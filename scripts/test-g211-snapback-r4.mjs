@@ -12,7 +12,6 @@ import { FakeTransport, full } from './g211-notify-fixtures.mjs';
 const context = { setTimeout, clearTimeout };
 context.globalThis = context;
 vm.runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), context);
-const { createDeltaClient } = context.StateDelta;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 test('a delayed Native full remains authoritative over a newer API body timestamp', () => {
@@ -26,21 +25,6 @@ test('a delayed Native full remains authoritative over a newer API body timestam
   const body = { character: { charId: 7, x: 120, y: 180 }, derived: { map: 'field', playerX: 120, playerY: 180, updatedAt: T + 2000 } };
   const picked = freshestPosition(relay.mirror(7), body);
   assert.deepEqual([picked.f.x, picked.f.y, picked.pt], [97, 174, T + 1500], 'body timestamps never confer Native position authority');
-});
-
-test('client: a stale live-position poll after a full with pt is rejected', () => {
-  const shown = [];
-  const client = createDeltaClient({
-    getState: () => null,
-    apply: () => {},
-    fullState: (body) => shown.push(`${body.derived.playerX},${body.derived.playerY}`),
-    reconnect: () => {},
-  });
-  const body = { character: { charId: 7, x: 120, y: 180 }, derived: { map: 'field', playerX: 120, playerY: 180, updatedAt: 2000 } };
-  client.handle('full', { v: 1, t: 'full', cid: 7, epoch: 'e1', seq: 1, pt: 2000, f: { phase: 'AUTO_FARM', map: 'field', x: 120, y: 180, hp: [1, 1] }, state: body });
-  assert.equal(client.acceptsPosition({ map: 'field', x: 97, y: 174, updatedAt: 1000 }), false, 'older sample is refused');
-  assert.equal(client.acceptsPosition({ map: 'field', x: 121, y: 181, updatedAt: 2500 }), true, 'newer sample is accepted');
-  assert.equal(client.acceptsPosition({ map: 'town', x: 5, y: 5, updatedAt: 1000 }), true, 'another map is not compared');
 });
 
 test('identified wake received while an unchanged read is in flight keeps a fast reload: worst latency < 1000 ms with 300 ms loads', { timeout: 15_000 }, async () => {

@@ -265,23 +265,10 @@
   // Ordering rules of DESIGN 3.4. Callbacks: apply(partialState, meta), fullState(body, event),
   // reconnect(lastId|null), flashSupply(), getState() (current dashboard state).
   function createDeltaClient({ apply, fullState, reconnect, flashSupply, getState = () => null }) {
-    let epoch = null, last = 0, supplyCycles = null, sawSupplyPhase = false, cid = null, gone = false, goneReason = null, hot = null, trusted = false, version = 0, positionVersion = 0, positionAt = null;
+    let epoch = null, last = 0, supplyCycles = null, sawSupplyPhase = false, cid = null, gone = false, goneReason = null, hot = null, trusted = false, version = 0;
     const remember = (partial, reset = false) => {
       version += 1;
-      if (reset || partial.character?.map !== undefined || partial.character?.x !== undefined || partial.character?.y !== undefined || partial.derived?.map !== undefined) positionVersion += 1;
-      if (reset || partial.character?.map !== undefined || partial.character?.x !== undefined || partial.character?.y !== undefined || partial.derived?.map !== undefined) positionAt = null;
       hot = { ...(reset ? {} : hot), ...partial, character: { ...(reset ? {} : hot?.character), ...partial.character }, derived: { ...(reset ? {} : hot?.derived), ...partial.derived } };
-    };
-    // Position is monotonic: a read/live sample newer than the cached one replaces it, an older one never does.
-    const adoptPosition = (map, x, y, at) => {
-      if (!hot || !Number.isFinite(Number(x)) || !Number.isFinite(Number(y))) return;
-      hot = { ...hot, character: { ...hot.character, ...(hot.character?.map !== undefined ? { map } : {}), x: Number(x), y: Number(y) }, derived: { ...hot.derived, map, playerX: Number(x), playerY: Number(y) } };
-      positionAt = Number.isFinite(at) ? at : positionAt;
-    };
-    // A live-position sample older than the newest position time already accepted (a full's pt) must not repaint.
-    const acceptsPosition = (position) => {
-      const incoming = Number(position?.updatedAt), shown = hot?.derived?.map;
-      return !(positionAt !== null && Number.isFinite(incoming) && incoming < positionAt && (position?.map === undefined || shown === undefined || position.map === shown));
     };
     const lastId = () => (epoch === null ? null : `${epoch}:${last}`);
     const observeLive = (type, f) => root.StateDelta?.commands?.observe?.(cid, type, f); // W2-B: live fields for waitJoin
@@ -311,9 +298,6 @@
       // Why the character is not resident since the last gone (Native r: NOT_RESIDENT / FORGET), null once a full arrived.
       goneReason: () => (gone ? goneReason : null),
       version: () => version,
-      adoptPosition(position) { adoptPosition(position?.map ?? hot?.derived?.map, position?.x, position?.y, Number(position?.updatedAt)); },
-      positionVersion: () => positionVersion,
-      acceptsPosition,
       authoritative(body, since = null) {
         if (!hot || (body.character?.charId !== undefined && Number(body.character.charId) !== Number(cid))) return body;
         // Read-model timestamps never compete with Native position freshness, even while disconnected.
@@ -338,7 +322,6 @@
           // character also forgets the supply baseline.
           if (cid !== null && data.cid !== cid) { supplyCycles = null; sawSupplyPhase = false; }
           if (cid === data.cid && epoch === data.epoch && data.seq < last) return 'dup';
-          const pt = Number(data.pt);
           gone = false; goneReason = null; trusted = true;
           epoch = data.epoch;
           last = data.seq;
@@ -351,7 +334,6 @@
           noteCycles(f);
           const projected = project(f, cid, getState(), true, epoch);
           remember(projected, true);
-          positionAt = Number.isFinite(pt) ? pt : null;
           apply(projected, { type, seq: last });
           observeLive('full', f);
           return 'full';
