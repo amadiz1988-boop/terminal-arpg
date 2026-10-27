@@ -2,11 +2,12 @@
 // Source evidence only; live landing coordinates and Auto Farm require postdeploy Browser acceptance.
 // Usage: node scripts/test-south-gate-spawn-source.mjs --native-root <ghost-island-rathena> [--json]
 import { expandNativeSource } from './lib/pa-source.mjs';
-import { readNativePaSources, nativeFunctionSource } from './lib/pa-source.mjs';
+import { readNativePaSources, nativeFunctionSource, normalizePaSources } from './lib/pa-source.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import {execFileSync} from 'node:child_process';
 import {inflateSync} from 'node:zlib';
 import {SOUTH_GATE_SPAWN, SOUTH_GATE_SAVE_POINT, SOUTH_GATE_SAVE_SOURCE, WALKABLE_GAT, parseMapCache}
   from '../ops/ro-stack/persistent-agent/south-gate-spawn.mjs';
@@ -110,5 +111,33 @@ check('PA definition selection survives an earlier same-signature prototype', ()
     assert.deepEqual(evidence.nativeSources.pop(), {file: owner, line: 4, signature: 'bool request_load('});
   });
 });
+check('PA reader retains parts not consumed by the logical main', () => withPaFixture((root, write) => {
+  const main = 'src/map/persistent_agent.cpp', owner = 'src/map/persistent_agent_fixture.cpp';
+  const direct = 'src/map/persistent_agent_part_direct.inc', other = 'src/map/persistent_agent_part_other.inc';
+  const nested = 'src/map/persistent_agent_part_nested.inc', orphan = 'src/map/persistent_agent_part_orphan.inc';
+  const definition = 'bool request_load(int id) {\n  return id > 0;\n}';
+  write(main, '#include "persistent_agent_part_direct.inc"\n');
+  write(direct, '#include "persistent_agent_part_nested.inc"\nvoid direct_part() {}\n');
+  write(owner, '#include "persistent_agent_part_other.inc"\n');
+  write(other, definition + '\n'); write(nested, 'void nested_part() {}\n'); write(orphan, 'void orphan_part() {}\n');
+  const git = (...args) => execFileSync('git', ['-C', root, ...args], {encoding: 'utf8', timeout: 30000, windowsHide: true});
+  git('init', '-q'); git('config', 'core.autocrlf', 'false'); git('add', 'src');
+  git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@invalid', 'commit', '-qm', 'other owner part');
+  for (const ref of [null, 'HEAD']) {
+    const sources = readNativePaSources(root, ref);
+    assert.equal(sources.has(direct), false);
+    assert.match(sources.get(main), /void direct_part/);
+    for (const file of [other, nested, orphan]) assert.equal(sources.has(file), true, file);
+    assert.equal(nativeFunctionSource([...sources.values()].join('\n'), 'bool request_load('), definition);
+    if (ref === null) {
+      assert.equal(functionSource(main, 'bool request_load(', root), definition);
+      assert.deepEqual(evidence.nativeSources.pop(), {file: other, line: 1, signature: 'bool request_load('});
+      write(other, 'void worktree_only() {}\n');
+    }
+  }
+  const withoutMain = new Map([[other, definition]]);
+  normalizePaSources(withoutMain);
+  assert.equal(withoutMain.get(other), definition);
+}));
 if (process.argv.includes('--json')) console.log(JSON.stringify(evidence, null, 2));
 console.log(`SOUTH_GATE_SPAWN PASS checks=${n} ${map} ${x},${y}`);
