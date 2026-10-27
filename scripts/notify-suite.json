@@ -261,7 +261,8 @@
     "scripts/test-g211-hub-loss-no-vouch.mjs",
     "scripts/test-g211-hub-loss-no-vouch-mutations.mjs",
     "scripts/test-g211-f028-wc-combat-page.mjs",
-    "scripts/test-auto-farm-browser-state-reconciliation.mjs"
+    "scripts/test-auto-farm-browser-state-reconciliation.mjs",
+    "scripts/test-supply-switch-w2-migration.mjs"
   ],
   [
     "node",

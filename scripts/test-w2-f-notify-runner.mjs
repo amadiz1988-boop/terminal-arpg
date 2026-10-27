@@ -75,6 +75,7 @@ test('scheduled notify retains every frozen file and names every added file exac
     'scripts/test-g211-hub-loss-no-vouch-mutations.mjs',
     'scripts/test-g211-f028-wc-combat-page.mjs',
     'scripts/test-auto-farm-browser-state-reconciliation.mjs',
+    'scripts/test-supply-switch-w2-migration.mjs',
     'scripts/test-south-gate-spawn-source.mjs',
     'scripts/test-world-tree-merchant-chain.mjs',
     'scripts/test-world-tree-teleport-intent.mjs',
