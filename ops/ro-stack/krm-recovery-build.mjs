@@ -70,7 +70,7 @@ function context(i){keys(i,['schema_version','owner_task_id','roots','evidence']
   g138Coverage(baseline);need(baseline.native_git_sha===P.parent,'BASELINE');
   const proof=json(recoveryRef(baseline.test_applicability[2].proof)),texts=new Map();
   assertG138CompositeBodies(proof,(sha,p)=>{const key=sha+':'+p;
-    if(!texts.has(key))texts.set(key,expandNativeSource(git(native,'show',key),native,p,sha).replace(/\r\n/g,'\n'));return texts.get(key);},P.source);
+    if(!texts.has(key))texts.set(key,expandNativeSource(git(native,'show',key),native,p,sha,/^src\/map\/persistent_agent[^/]*\.(?:cpp|inc|hpp)$/.test(p)).replace(/\r\n/g,'\n'));return texts.get(key);},P.source);
   need(i.evidence.recovery_test.sha256===P.test,'TEST_PIN');recoveryRef(i.evidence.recovery_test);
   recoveryRef(plan.override);const inventory=pinned(plan.originalInputInventory,G138_FINAL.input_inventory);
   const retained=[...baseline.artifacts,...baseline.symbols,...baseline.config_artifacts]

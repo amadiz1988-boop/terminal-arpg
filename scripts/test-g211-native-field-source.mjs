@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync, spawnSync} from 'node:child_process';
-import {mkdtempSync, mkdirSync, writeFileSync, rmSync} from 'node:fs';
+import {mkdtempSync, mkdirSync, writeFileSync, rmSync, renameSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -46,6 +46,27 @@ test('W6-D defaults to Native origin/main even when HEAD and the checkout disagr
     const result = run(repo);
     assert.equal(result.error, undefined);
     assert.equal(result.status, 0, result.stdout + result.stderr);
+  } finally { rmSync(repo, {recursive: true, force: true}); }
+});
+
+test('W6-D follows a renamed owner and fails when that owner is deleted', {timeout: 60000}, () => {
+  const repo = fixture();
+  const git = (...args) => execFileSync('git', ['-C', repo, ...args], {encoding: 'utf8', timeout: 30000});
+  const commit = () => {
+    git('add', 'src');
+    git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', '-c', 'commit.gpgsign=false', 'commit', '-qm', 'move owner');
+  };
+  try {
+    git('checkout', '--detach', 'origin/main');
+    const owner = join(repo, 'src/map/persistent_agent_moved_fields.cpp');
+    renameSync(join(repo, 'src/map/persistent_agent_notify_glue.inc'), owner);
+    commit();
+    const moved = run(repo, 'HEAD');
+    assert.equal(moved.status, 0, moved.stdout + moved.stderr);
+    rmSync(owner); writeFileSync(join(repo, 'src/map/persistent_agent.cpp'), '// fields removed\n'); commit();
+    const missing = run(repo, 'HEAD');
+    assert.notEqual(missing.status, 0, missing.stdout + missing.stderr);
+    assert.match(missing.stdout + missing.stderr, /ANCHOR:glue fields 0/);
   } finally { rmSync(repo, {recursive: true, force: true}); }
 });
 
