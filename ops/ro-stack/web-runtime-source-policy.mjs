@@ -65,14 +65,11 @@ const IMPORT_MODULES = {
   'persistent-agent/': 'admin-fixture-navigation await-live-revision canonical-route-capability-filter ' +
     'canonical-route-execution-classification canonical-route-execution-metadata canonical-route-model ' +
     'canonical-route-pa-adapter canonical-route-requirement-context canonical-standard-farm-route ' +
-    'canonical-transport-enrichment card-synthesis-read-model command-wakeup farm-map-supply-preflight handler-native-wait-context handler-native-wait-source kafra-content map-route ' +
+    'canonical-transport-enrichment card-synthesis-read-model command-wakeup farm-map-supply-preflight first-job-content handler-native-wait-context handler-native-wait-source kafra-content map-route ' +
     'native-supply-policy novice-onboarding-spawn player-world-map-projection ' +
     'refine-read-model relocation-command-surface relocation-executor relocation-policy rollout-gate ' +
     'south-gate-spawn standard-farm-map-availability stat-command-queue supply-town-services system-message-read-model teleport-request-dedupe web-canary world-map-destination-list ' +
     'world-map-teleport-catalog world-map-teleport-policy',
-  'quest-runtime/': 'agent-events assassin-adapter assassin-service contracts crusader-adapter crusader-service ' +
-    'event-log first-job-content job-adapter-contract job-quest-service knight-adapter knight-service ' +
-    'mission-interaction-contract rogue-adapter rogue-service runtime server-agent-bridge service store',
   'web-experience/': 'action-labels experience-health health-thresholds.json player-web-observatory ' +
     'production-telemetry telemetry-aggregator',
 };

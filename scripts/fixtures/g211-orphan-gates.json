@@ -61,8 +61,6 @@
     "scripts/test-merchant-web.mjs",
     "scripts/test-native-supply-config-execution.mjs",
     "scripts/test-native-supply-policy.mjs",
-    "scripts/test-novice-onboarding-integration.mjs",
-    "scripts/test-novice-onboarding-spawn-coverage.mjs",
     "scripts/test-onboard-autoenter.mjs",
     "scripts/test-openkore-config-schema.mjs",
     "scripts/test-ops-agent-contract.mjs",

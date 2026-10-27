@@ -161,20 +161,25 @@ test('N=1000 broker admissions retain a bounded queue and 8 actual loads during 
 
 test('parallel SQL branches retain the slot until every underlying query has ended', { timeout: 2000 }, async t => {
   const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
-  const start = source.indexOf('async function readQuestAuthority('), end = source.indexOf('\n}', start);
-  assert.ok(start >= 0 && end > start);
+  const slice = name => {
+    const start = source.indexOf(`async function ${name}(`), end = source.indexOf('\n}', start);
+    assert.ok(start >= 0 && end > start, name);
+    return source.slice(start, end + 2);
+  };
   const one = deferred(), two = deferred(), aborted = deferred(); let calls = 0, active = 0;
   const db = createDashboardDatabase({ host: '127.0.0.1', port: 3308, user: 'fixture', database: 'fixture' });
   t.after(() => db.close());
   db.pool.getConnection = async () => ({ release() {}, query: async statement => {
     active++; currentStateLoadSignal().addEventListener('abort', () => aborted.resolve(), { once: true });
-    await (statement.includes('LEFT JOIN quest') ? one.promise : two.promise); active--; return [[[1]]];
+    await (statement.includes('LEFT JOIN char_reg_num') ? one.promise : two.promise); active--; return [[[1]]];
   } });
-  const authority = runInNewContext(`(${source.slice(start, end + 2)})`, {
-    jobQuestAdapters: new Map(), sql: statement => db.queryText(statement),
+  // playerWorldMapAvailability: its character read and its live-status read run as two parallel SQL branches.
+  const availability = runInNewContext(`${slice('readPersistentAgentLiveStatusRow')}\n${slice('readPersistentAgentLiveStatusView')}\n(${slice('playerWorldMapAvailability')})`, {
+    sql: statement => db.queryText(statement), parsePersistentAgentLiveStatusRow: output => output,
+    persistentAgentLiveStatusSchemaUnavailable: () => false, liveStatusViewOf: (_charId, row) => row,
   });
   const { broker, add } = harness(t, async viewer => {
-    calls++; await authority({ charId: viewer.characterId, accountId: viewer.accountId, questId: 1 }); return result(viewer);
+    calls++; await availability({ characterId: viewer.characterId, accountId: viewer.accountId }); return result(viewer);
   }, { maximumConcurrentLoads: 1 });
   add(7); add(8); wakeForAction(broker, 7); wakeForAction(broker, 8);
   const guard = setTimeout(() => aborted.resolve(), 100);

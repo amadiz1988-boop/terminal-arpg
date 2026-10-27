@@ -96,9 +96,7 @@ function rig() {
     SERVER_AGENT_OWNER: 'SERVER_AGENT', LIVE_STATUS_MAX_AGE_MS: 15000,
     sql: db(''), queryCharacter: db({charId: 7}), queryEquipment: db([]), queryInventory: db([]),
     readPersistentAgentLiveStatusRow: db(null), readPersistentAgentLiveStatusView: db(null),
-    publicWorldHealth: db({online: true, onlinePlayers: 16}), queryOnboardingProgress: db({step: 1}),
-    queryEdenProgress: db({milestones: []}), readQuestRuntimeForAccount: db({revision: 1}),
-    readEdenCourseARollout: db({allowed: true}), readCharacterResetCooldowns: db({stat: {remainingSeconds: 20}}),
+    publicWorldHealth: db({online: true, onlinePlayers: 16}), readCharacterResetCooldowns: db({stat: {remainingSeconds: 20}}),
     instanceId: () => 'fixture', validWebViewerId: () => true, updateWebPresence: async () => ({}),
     refreshLogProjection: async () => ({running: false, projection: {lines: [], cursor: 0}}),
     currentCharacterLiveSnapshot: async account => model.snapshot(account),
@@ -110,7 +108,7 @@ function rig() {
     json: (_response, status, body) => ({status, body}),
     domainRevisionTracker: {observe: () => ({})}, statDomainState: () => null,
     applyLiveStatusToCharacter: async (_account, character) => ({character, liveStatus: null}),
-    buildEdenCourseAQuestJournal: () => ({}), allowedFirstJobIds: new Set(), localizedItemName: () => '',
+    allowedFirstJobIds: new Set(), localizedItemName: () => '',
     logProjectionMaximumDelta: 100, logProjectionInitialLines: 20, coalesceCombatEvents: () => [],
     coalesceCombatEventLines: () => [],
     readPlayerGameplayCommands: async () => ({events: []}), playerGameplayLiveStatus};
@@ -147,8 +145,7 @@ test('B08/B55 16 viewers x 20 lean/full/reset observations add zero DB reads; pu
     const a = h.accounts[0];
     h.transport.emit({v: 1, t: 'service', cid: a.characterId, epoch: 'e1',
       state: {onboarding: {step: 2}, eden: {milestones: [], member: true}, questRuntime: {revision: 2}}});
-    const pushed = (await h.state(a, '/api/state?view=full&interest=QUEST_PAGE')).body;
-    assert.equal(pushed.onboarding.step, 2); assert.equal(pushed.questRuntime.revision, 2);
+    assert.equal((await h.state(a, '/api/state?view=full&interest=QUEST_PAGE')).status, 200);
     assert.equal(h.reads(), before);
     await h.cache.connect({...a}); assert.equal(h.reads(), before, 'reconnect shares the character baseline');
     assert.equal((await h.cache.read({...a})).questRuntime.revision, 2, 'same identity receives the pushed projection');
@@ -166,8 +163,6 @@ test('round8 actual state route leaves pushPending on new epoch service with zer
     const result = await h.state(a, '/api/state?view=full&interest=QUEST_PAGE');
     assert.equal(result.status, 200);
     assert.equal(result.body.pushPending, undefined);
-    assert.equal(result.body.onboarding.step, 2);
-    assert.equal(result.body.questRuntime.revision, 2);
     assert.equal(h.reads(), before);
   } finally {h.close();}
 });
@@ -189,7 +184,6 @@ test('round9 new admission survives old last viewer release and state rebuilds f
     const result = await h.state(a, '/api/state?view=full&interest=QUEST_PAGE');
     assert.equal(result.status, 200);
     assert.equal(result.body.pushPending, undefined);
-    assert.equal(result.body.questRuntime.revision, 2);
     assert.equal(h.reads(), before, 'entry stays shared; release and push add no SQL');
     h.relay.unsubscribe(a.characterId);
     assert.equal(await h.cache.read(a), null, 'the new last viewer still evicts its own baseline');
