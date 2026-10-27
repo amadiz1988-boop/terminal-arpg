@@ -131,6 +131,13 @@ if($Action -eq 'probe'){
 }
 
 New-Item -ItemType Directory -Force -Path $runtime|Out-Null
+# stop always removes state.json/supervisor.json; a leftover entry whose process is gone means it exited without us (legacy mode has no supervisor to see it).
+function Write-StaleExitAudit {
+  try{
+    $state=Read-State $statePath
+    if($state.pid -and -not (Get-DashboardProcess)){Write-Audit 'child_exit' ("UNEXPECTED_EXIT pid={0} exit=unknown initiated=no detected=start_stale_state startedAt={1}" -f $state.pid,$state.startedAt)}
+  }catch{}
+}
 function Start-DashboardChild {
 $canaryConfigPath=Join-Path $runtime 'web-experience-canary.json'
 if(Test-Path -LiteralPath $canaryConfigPath){
@@ -237,7 +244,10 @@ if($Action -eq 'supervise'){
       try{
         if(-not $child -or $child.HasExited){
           if($child){
-            Write-Audit 'child_exit' "pid=$($child.Id) exit=$($child.ExitCode)"
+            # Exit is ours only when the supervisor desired state was already removed/handed off (stop/deploy); otherwise the child died on its own or was killed externally.
+            $initiated=(Read-State $supervisorPath).id -ne $SupervisorId
+            $exitCode='unknown';try{$exitCode=$child.ExitCode}catch{}
+            Write-Audit 'child_exit' ("{0}exit={1} pid={2} initiated={3}" -f $(if($initiated){''}else{'UNEXPECTED_EXIT '}),$exitCode,$child.Id,$(if($initiated){'yes'}else{'no'}))
             if(((Get-Date)-$childStartedAt).TotalSeconds -ge 60){$restartDelay=1}
             $child=$null
             $retryNeeded=$true
@@ -270,6 +280,7 @@ if($Action -eq 'supervise'){
 # G8L-271 supervisor is opt-in (stack.config WebDashboardSupervisorEnabled, default off).
 # Off: legacy single child started directly, as on production before G8L-271.
 $supervisorEnabled=[bool](Import-PowerShellDataFile -LiteralPath (Join-Path $PSScriptRoot 'stack.config.psd1')).WebDashboardSupervisorEnabled
+if(-not(Get-SupervisorProcess)){Write-StaleExitAudit}
 if($supervisorEnabled){
 if(-not(Get-SupervisorProcess)){
   $id=[guid]::NewGuid().ToString('N')
