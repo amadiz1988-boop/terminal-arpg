@@ -1,6 +1,7 @@
 import {assertDeployablePath} from './local-ingest-policy.mjs';
 // Exact existing G138 pair consumer; admission, activation and deployment stay external.
 import { expandNativeSource } from '../../scripts/lib/pa-source.mjs';
+import { nativeFunctionSource } from '../../scripts/lib/pa-source.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
@@ -256,7 +257,7 @@ export function assertG138CompositeBodies(proof,text,candidate=G138_F682.source)
 }
 // Reuse the exact bounded extraction recipe from the accepted test-cr3-direct.py.
 function functionBody(src,signature){
-  let start=src.indexOf(signature);need(start>=0,'BODY_SYMBOL');
+  let start=src.indexOf(nativeFunctionSource(src,signature));need(start>=0,'BODY_SYMBOL');
   while(src.indexOf(';',start)<src.indexOf('{',start)){start=src.indexOf(signature,start+signature.length);need(start>=0,'BODY_DECLARATION');}
   let end=src.indexOf('{',start)+1,depth=1;need(end>0,'BODY_START');
   while(depth&&end<src.length){depth+=(src[end]==='{')-(src[end]==='}');end++;}
@@ -267,7 +268,7 @@ function sourceBodies(native,proof){
     proof.baseline===G138_PINS.baseline&&proof.executedCandidateFunctionEqual===true&&
     proof.regeneratedCompleteHarnessEqualExecuted===true&&proof.tpFunctionBodies?.length===13&&
     proof.otherTwelveTpFunctionsUnchanged===true&&proof.enabledAtomicTailExactOldPreview===true,'BODY_PROOF');
-  const cache=new Map(),text=(sha,p)=>{const k=sha+':'+p;if(!cache.has(k))cache.set(k,expandNativeSource(git(native,'show',k),native,p,sha).replace(/\r\n/g,'\n'));return cache.get(k);};
+  const cache=new Map(),text=(sha,p)=>{const k=sha+':'+p;if(!cache.has(k))cache.set(k,expandNativeSource(git(native,'show',k),native,p,sha,/^src\/map\/persistent_agent[^/]*\.(?:cpp|inc|hpp)$/.test(p)).replace(/\r\n/g,'\n'));return cache.get(k);};
   for(const r of proof.tpFunctionBodies){need(G138_RUNTIME.includes(r.path),'BODY_PATH');
     const body=functionBody(text(G138_PINS.source,r.path),r.symbol);need(hash(body)===r.sha256,'BODY_HASH');
     if(r.equalToAcceptedPreview)need(body===functionBody(text(G138_PINS.testSource,r.path),r.symbol),'BODY_REUSE');}
@@ -349,7 +350,7 @@ export function importG138Build(i,inputFile,inputHash,{owner,sha:requested,metad
       .split(/\r?\n/).filter(Boolean).map(row=>{const [meta,p]=row.split('\t');return [p,meta.split(' ')[2]];}))]));
     assertG138ReuseInputs(plan,inventory,ref,(sha,p)=>trees.get(sha).get(p),roots,requested);
     const texts=new Map();assertG138CompositeBodies(proof,(sha,p)=>{const key=sha+':'+p;
-      if(!texts.has(key))texts.set(key,expandNativeSource(git(roots.native,'show',key),roots.native,p,sha).replace(/\r\n/g,'\n'));return texts.get(key);},requested);
+      if(!texts.has(key))texts.set(key,expandNativeSource(git(roots.native,'show',key),roots.native,p,sha,/^src\/map\/persistent_agent[^/]*\.(?:cpp|inc|hpp)$/.test(p)).replace(/\r\n/g,'\n'));return texts.get(key);},requested);
   }
   const disabledResultRef=member(disabled,'disabled-direct-once/result.json'),tailResultRef=member(tail,'final/result.json');
   const d=json(ref(disabledResultRef)),t=json(ref(tailResultRef));
