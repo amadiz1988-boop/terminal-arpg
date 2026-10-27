@@ -941,7 +941,7 @@
   {"kind":"server-timer","file":"ops/ro-stack/pa-notify-relay.mjs","key":"alias::Object.assign(this, { host, port, connect, random, setTimer, clearTimer, baseDelayMs, maxDelayMs, clock, setTicker, clearTicker, pingMs, silenceMs, stableMs, su","flow":"F166","n":2},
   {"kind":"server-timer","file":"ops/ro-stack/pa-notify-relay.mjs","key":"alias::constructor({ transport, ringSize = 64, snapshotRetryMs = 1_000, clock = Date.now, setTimer = setTimeout, clearTimer = clearTimeout, commandSource = 'web', rand","flow":"F003"},
   {"kind":"server-timer","file":"ops/ro-stack/pa-notify-relay.mjs","key":"alias::Object.assign(this, { transport, ringSize, snapshotRetryMs, clock, setTimer, clearTimer, random });","flow":"F003"},
-  {"kind":"server-timer","file":"ops/ro-stack/persistent-agent/await-live-revision.mjs","key":"alias::{ setTimer = setTimeout, clearTimer = clearTimeout, onAbort = null } = {}) {","flow":"F136"},
+  {"kind":"server-timer","file":"ops/ro-stack/persistent-agent/await-live-revision.mjs","key":"alias::{ setTimer = setTimeout, clearTimer = clearTimeout, onAbort = null, live = null } = {}) {","flow":"F136"},
   {"kind":"server-timer","file":"ops/ro-stack/persistent-agent/await-live-revision.mjs","key":"timer = setTimer(() => finish(false), Math.max(0, Number(timeoutMs) || 0));","flow":"F136"},
   {"kind":"server-timer","file":"ops/ro-stack/persistent-agent/command-wakeup.mjs","key":"timer = setTimeout(() => { resolveWait = undefined; resolve(); }, ms);","flow":"F132"},
   {"kind":"server-timer","file":"ops/ro-stack/state-sse.mjs","key":"state.timer = setTimeout(() => { state.timer = null; void this.runWakeRead(characterId); }, wait);","flow":"F004"},

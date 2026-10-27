@@ -56,8 +56,8 @@ export const MUTANTS = [
   m('N1', DASH, 'farmRules.supplyServiceRoute = services.shopServiceRoute;', "farmRules.supplyServiceRoute = 'g8l_hub';", 'real builder emits the wrong Native route type'),
   m('N2', ADMIT, "row.id === 'travel.town' ? currentRevision(account) : UNCOMPARED_REVISION", 'UNCOMPARED_REVISION', 'town fixed revision zero'),
   m('N3', ADMIT, 'if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0)', 'if (false)', 'missing town revision admitted'),
-  m('N4', DASH, 'stateSseBroker.relay?.healthy ? stateSseBroker.relay.mirror(Number(account.characterId))?.f?.rev : null', '0', 'dashboard town revision wiring is constant'),
-  m('N5', DASH, 'stateSseBroker.relay?.healthy ? stateSseBroker.relay.mirror(Number(account.characterId))?.f?.rev : null', 'stateSseBroker.relay.mirror(Number(account.characterId))?.f?.rev', 'down relay donates stale revision'),
+  m('N4', DASH, 'stateSseBroker.relay?.healthy ? stateSseBroker.live.mirror(Number(account.characterId))?.f?.rev : null', '0', 'dashboard town revision wiring is constant'),
+  m('N5', DASH, 'stateSseBroker.relay?.healthy ? stateSseBroker.live.mirror(Number(account.characterId))?.f?.rev : null', 'stateSseBroker.live.mirror(Number(account.characterId))?.f?.rev', 'down relay donates stale revision'),
   m('N6', 'scripts/lib/w2-refused-codes.mjs', '...commandAdmissionSites()', '', 'new module disappears from refusal scan'),
   m('N7', 'ops/ro-stack/dashboard/reason-text.json', '"invalid_destination":', '"fix1_removed_destination":', 'new refusal has no single-table sentence'),
 ];

@@ -8,6 +8,7 @@ import * as observation from '../ops/ro-stack/web-observation.mjs';
 import {createPushReadModel} from '../ops/ro-stack/dashboard-push-read-model.mjs';
 import {playerGameplayLiveStatus, readPlayerGameplayCommands} from '../ops/ro-stack/player-gameplay-log.mjs';
 import {PaNotifyRelay} from '../ops/ro-stack/pa-notify-relay.mjs';
+import {createLiveProjection} from '../ops/ro-stack/pa-live-projection.mjs';
 import {FakeTransport, full} from './g211-notify-fixtures.mjs';
 
 const dashboard = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
@@ -26,8 +27,8 @@ function rig() {
       ? '150105' : '';
   };
   const transport = new FakeTransport();
-  const relay = new PaNotifyRelay({transport});
-  const model = createPushReadModel({mirror: id => relay.mirror(id)});
+  const relay = new PaNotifyRelay({transport}), live = createLiveProjection({relay});
+  const model = createPushReadModel({mirror: id => live.mirror(id)});
   relay.onEvent(event => model.accept(event));
   const account = {accountId: 2000163, characterId: 150105, username: 'hero', characterName: 'hero'};
   const context = {
@@ -35,7 +36,7 @@ function rig() {
     URLSearchParams, Date, response: {}, request: {method: 'GET'},
     sql, account,
     SERVER_AGENT_OWNER: 'SERVER_AGENT', LIVE_STATUS_MAX_AGE_MS: 15000,
-    pushReadModel: model, stateSseBroker: {relay},
+    pushReadModel: model, stateSseBroker: {relay, live},
     instanceId: () => 'fixture', validWebViewerId: () => true, updateWebPresence: async () => ({}),
     refreshLogProjection: async () => ({running: false, projection: {lines: ['old combat line'], cursor: 4}}),
     currentCharacterLiveSnapshot: async subject => model.snapshot(subject),

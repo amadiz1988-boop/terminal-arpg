@@ -12,6 +12,7 @@ import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-ope
 import '../ops/ro-stack/dashboard/state-delta.js';
 import '../ops/ro-stack/dashboard/state-delta-view.js';
 import { PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
+import { createLiveProjection } from '../ops/ro-stack/pa-live-projection.mjs';
 import { createPushReadModel } from '../ops/ro-stack/dashboard-push-read-model.mjs';
 import { FakeTransport } from './g211-notify-fixtures.mjs';
 import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
@@ -45,7 +46,8 @@ const account = { accountId: 1, characterId: 2 };
 function serverReadModel(frames, cid = account.characterId) {
   const transport = new FakeTransport();
   const relay = new PaNotifyRelay({ transport, clock: () => 1000, setTimer: () => ({}), clearTimer: () => {} });
-  const model = createPushReadModel({ mirror: id => relay.mirror(id) });
+  const live = createLiveProjection({ relay, clock: () => 1000 });
+  const model = createPushReadModel({ mirror: id => live.mirror(id) });
   relay.onEvent(event => model.accept(event));
   relay.subscribe(cid);
   frames.forEach((f, n) => transport.emit({ v: 1, t: n ? 'delta' : 'full', cid, epoch: 'e1', seq: n + 1, ts: 1, f }));

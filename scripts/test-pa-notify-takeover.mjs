@@ -94,8 +94,8 @@ test('relay: the mirror is untrusted as soon as the hub goes down', () => {
   relay.subscribe(7, 'tok-a-aaaaaa');
   transport.up(true);
   transport.emit(full(3));
-  assert.equal(relay.mirror(7).seq, 3);
+  assert.equal(relay.position(7).seq, 3);
   transport.up(false);
-  assert.equal(relay.mirror(7), null);
+  assert.equal(relay.position(7), null);
   assert.equal(relay.replay(7, 'e1', 3), null, 'no replay from an untrusted mirror');
 });

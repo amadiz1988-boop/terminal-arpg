@@ -95,8 +95,8 @@ test('real command wait checks at entry, before subscribe or authorized SQL read
 
 test('real relay revision wait checks before mirror, fast-return, subscribe or timer', async () => {
   let effects = 0;
-  const relay = { mirror() { effects++; return { f: { rev: 2 } }; }, onEvent() { effects++; } };
-  await expectViolation(() => run(() => awaitLiveRevision(relay, 9, 1)));
+  const relay = { onEvent() { effects++; } }, live = { mirror() { effects++; return { f: { rev: 2 } }; } };
+  await expectViolation(() => run(() => awaitLiveRevision(relay, 9, 1, undefined, { live })));
   await expectViolation(() => run(() => awaitLiveRevision(null, 9, 1)));
   assert.equal(effects, 0);
 });

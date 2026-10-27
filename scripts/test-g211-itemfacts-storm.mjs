@@ -30,10 +30,10 @@ const gear = i => equipmentIds[(i * 7) % equipmentIds.length]; // distinct equip
 
 function rig({ slots, facts = false, brokerOptions = {} }) {
   const mirror = { epoch: 'e1', seq: 100, f: { hp: [1, 1], inv: { gen: 1, d: slots } } };
-  const relay = { mirror: () => mirror, healthy: true, terminal: () => null, subscribe() {}, unsubscribe() {}, requestSnapshot() {},
-    setCommandSource() {}, onEvent() {}, replay: () => null };
+  const relay = { position: () => mirror && { epoch: mirror.epoch, seq: mirror.seq }, healthy: true, terminal: () => null, subscribe() {}, unsubscribe() {}, requestSnapshot(cid) { if (mirror) this.publish?.({ type: 'full', cid, ...mirror }); return true; },
+    setCommandSource() {}, onEvent(listener) { this.publish = listener; }, replay: () => null };
   const logs = [];
-  const broker = new StateSseBroker({ relay, heartbeatMs: 600_000, changeCheckMs: 600_000, log: line => logs.push(line),
+  const broker = new StateSseBroker({ relay, live: { mirror: () => mirror, released: () => null }, heartbeatMs: 600_000, changeCheckMs: 600_000, log: line => logs.push(line),
     ...(facts ? { itemFacts, itemFactsVersion: () => 'v' } : {}), ...brokerOptions });
   broker.applySettings({ delta: true });
   const received = []; // { event, bytes, data } per SSE frame the client read, in order
@@ -119,12 +119,12 @@ test('#256: an item id is pushed once per connection; a delta for a known id car
 
 test('#256 + W-P0a: a write the socket accepted (false = wait for drain) counts as delivered; a frame cut by the per-viewer cap does not, the reconnect brings every fact again', () => {
   const d = bag(3, { ids: gear }), bagIds = d.map(slot => slot.id), mirror = { epoch: 'e1', seq: 100, f: { hp: [1, 1], inv: { gen: 1, d } } };
-  const relay = { mirror: () => mirror, healthy: true, terminal: () => null, subscribe() {}, unsubscribe() {}, requestSnapshot() {}, setCommandSource() {}, onEvent() {}, replay: () => null };
+  const relay = { position: () => mirror && { epoch: mirror.epoch, seq: mirror.seq }, healthy: true, terminal: () => null, subscribe() {}, unsubscribe() {}, requestSnapshot(cid) { if (mirror) this.publish?.({ type: 'full', cid, ...mirror }); return true; }, setCommandSource() {}, onEvent(listener) { this.publish = listener; }, replay: () => null };
   const writes = [];
   let accept = false, pending = 0, destroyed = 0;
   const response = { writeHead() {}, write: (frame) => { writes.push(frame); return accept; }, once() {}, end() {}, destroy() { destroyed += 1; }, writableEnded: false,
     get writableLength() { return pending; } };
-  const broker = new StateSseBroker({ relay, itemFacts, itemFactsVersion: () => 'v', heartbeatMs: 600_000, changeCheckMs: 600_000, maximumViewerBufferBytes: 4096, log: () => {} });
+  const broker = new StateSseBroker({ relay, live: { mirror: () => mirror, released: () => null }, itemFacts, itemFactsVersion: () => 'v', heartbeatMs: 600_000, changeCheckMs: 600_000, maximumViewerBufferBytes: 4096, log: () => {} });
   broker.applySettings({ delta: true });
   assert.equal(broker.subscribe({ response, accountId: 1, characterId: CID, optIn: true, token: 'tok' }), true); // connect full: write returns false
   const viewer = [...broker.viewers][0];

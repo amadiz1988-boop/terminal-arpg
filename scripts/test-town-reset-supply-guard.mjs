@@ -10,6 +10,7 @@ import test from 'node:test';
 import { codedErrorBody } from '../ops/ro-stack/password-account-gate.mjs';
 import '../ops/ro-stack/dashboard/state-delta.js';
 import { PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
+import { createLiveProjection } from '../ops/ro-stack/pa-live-projection.mjs';
 import { createPushReadModel } from '../ops/ro-stack/dashboard-push-read-model.mjs';
 import { FakeTransport } from './g211-notify-fixtures.mjs';
 import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
@@ -49,7 +50,8 @@ const frameBody = f => f.full ?? f;
 function serverReadModel(frames, cid = account.characterId) {
   const transport = new FakeTransport();
   const relay = new PaNotifyRelay({ transport, clock: () => 1000, setTimer: () => ({}), clearTimer: () => {} });
-  const model = createPushReadModel({ mirror: id => relay.mirror(id) });
+  const live = createLiveProjection({ relay, clock: () => 1000 });
+  const model = createPushReadModel({ mirror: id => live.mirror(id) });
   relay.onEvent(event => model.accept(event));
   relay.subscribe(cid);
   frames.forEach((f, n) => transport.emit({ v: 1, t: frameType(f, n), cid, epoch: 'e1', seq: n + 1, ts: 1, f: frameBody(f) }));

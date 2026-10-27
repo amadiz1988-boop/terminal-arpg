@@ -11,6 +11,7 @@ import * as observation from '../ops/ro-stack/web-observation.mjs';
 import {createPushReadModel} from '../ops/ro-stack/dashboard-push-read-model.mjs';
 import {playerGameplayLiveStatus} from '../ops/ro-stack/player-gameplay-log.mjs';
 import {PaNotifyRelay} from '../ops/ro-stack/pa-notify-relay.mjs';
+import {createLiveProjection} from '../ops/ro-stack/pa-live-projection.mjs';
 import {FakeTransport, full} from './g211-notify-fixtures.mjs';
 import {rig as questRig, slice, source} from './g211-quest-view-fixtures.mjs';
 
@@ -18,11 +19,11 @@ const stub = value => async () => value;
 
 function rig(options) {
   const h = questRig(options), {context} = h;
-  const transport = new FakeTransport(), relay = new PaNotifyRelay({transport});
-  const model = createPushReadModel({mirror: id => relay.mirror(id)});
+  const transport = new FakeTransport(), relay = new PaNotifyRelay({transport}), live = createLiveProjection({relay});
+  const model = createPushReadModel({mirror: id => live.mirror(id)});
   relay.onEvent(event => model.accept(event));
   Object.assign(context, {...observation, URLSearchParams, Date, response: {}, request: {method: 'GET'},
-    pushReadModel: model, stateSseBroker: {relay},
+    pushReadModel: model, stateSseBroker: {relay, live},
     SERVER_AGENT_OWNER: 'SERVER_AGENT', LIVE_STATUS_MAX_AGE_MS: 15000,
     queryCharacter: stub({charId: 7}), queryEquipment: stub([]), queryInventory: stub([]),
     readPersistentAgentLiveStatusRow: stub(null), readPersistentAgentLiveStatusView: stub(null),

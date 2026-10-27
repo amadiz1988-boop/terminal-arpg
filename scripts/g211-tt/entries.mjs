@@ -46,9 +46,9 @@ function abandonEntry({db}) {
 }
 function allocationEntry({db, native, boundary = {}}) {
   const gate = createCommandGate({mode: 'enforce'}), events = [];
-  const relay = {healthy: true, epoch: 'e1', owner: 'SERVER_AGENT', revision: 5,
-    mirror(cid) { boundary.mirror?.(relay); return {cid, epoch: relay.epoch, f: {owner: relay.owner, rev: relay.revision}}; }};
-  const broker = {relay, settings: {}, canWrite: () => boundary.holder !== false,
+  const read = cid => { boundary.mirror?.(relay); return {cid, epoch: relay.epoch, f: {owner: relay.owner, rev: relay.revision}}; };
+  const relay = {healthy: true, epoch: 'e1', owner: 'SERVER_AGENT', revision: 5, position: read}, live = {mirror: read};
+  const broker = {relay, live, settings: {}, canWrite: () => boundary.holder !== false,
     expectWake() { events.push('expectWake'); }, clearWake() {}, publish() {}};
   // The existing TT DB models ROW_COUNT. Extend only its DB boundary with the
   // same-batch insert sequence and exact command-view columns used by QOC.

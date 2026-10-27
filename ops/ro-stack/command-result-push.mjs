@@ -167,7 +167,7 @@ export function createCommandResultPush({ sql, broker, resultWake = null,
   function publish(row, raw) {
     const now = clock();
     const { frame, truncated } = buildCommandFrame(buildCommandView(row, raw, allowed), {
-      epoch: broker.relay?.mirror?.(row.charId)?.epoch ?? null, aid: viewers(row.charId)[0]?.accountId ?? 0, ts: now, mt: row.confirmedAt ?? now });
+      epoch: broker.relay?.position?.(row.charId)?.epoch ?? null, aid: viewers(row.charId)[0]?.accountId ?? 0, ts: now, mt: row.confirmedAt ?? now });
     if (truncated) {
       metrics.receiptTruncated += 1;
       log(`COMMAND_PUSH_RECEIPT_TRUNCATED ${JSON.stringify({ characterId: row.charId, commandId: row.commandId, action: row.action })}`);

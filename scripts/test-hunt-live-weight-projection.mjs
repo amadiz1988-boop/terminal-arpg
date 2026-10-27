@@ -111,7 +111,8 @@ async function ammoRegression() {
       // G8L-211: command wake hints go to the push broker; the double only records that they are legal calls.
       // G8L-211 P-ASYNC-Q: the authoritative revision is the Native one on the relay mirror (null = no mirror).
       stateSseBroker:{expectWake(){},clearWake(){},
-        relay:{healthy:true,mirror:()=>revision===null?null:{epoch:'e1',f:{owner:'SERVER_AGENT',rev:revision}}}},
+        relay:{healthy:true,position:()=>revision===null?null:{epoch:'e1',f:{owner:'SERVER_AGENT',rev:revision}}},
+        live:{mirror:()=>revision===null?null:{epoch:'e1',f:{owner:'SERVER_AGENT',rev:revision}}}},
       buildCommandView,
       // W2-A: the real in-flight registry and admission read, over the same SQL double and a broker without viewers.
       commandResultPush:createCommandResultPush({sql, broker:{settings:{commandSource:'web'}, byCharacter:new Map()},

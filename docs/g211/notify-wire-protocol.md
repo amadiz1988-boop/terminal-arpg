@@ -3,7 +3,8 @@
 Decision (2026-10-15 23:39, 專案管家): first stage is a local TCP connection; Native (map-server) is the
 subscription hub. Web client code: `ops/ro-stack/pa-notify-relay.mjs` (`TcpHubTransport`). The transport is an
 interface (`start/stop/subscribe/unsubscribe/requestSnapshot/onEvent/onState/onTaken/onReject`) so Redis can replace TCP later;
-`PaNotifyRelay` (mirror, epoch/seq, 64-entry ring) does not depend on TCP.
+`PaNotifyRelay` (sequence facts only: epoch/seq, gone, 64-entry ring; no field values) does not depend on TCP. The web
+server's own consumer copy of the pushed fields is `pa-live-projection.mjs` (`broker.live`), used only by its handlers.
 
 ## Connection
 
@@ -80,12 +81,12 @@ Web behaviour on `TAKEN <cid> T`: the node closes every SSE connection of `cid` 
 `taken` (below), drops its mirror/subscription for `cid` if `T` was the subscribed token (no UNSUB is sent), and remembers
 `T` as taken for 30 minutes so a later reconnect with `T` is answered with `taken` again. The same-node case is decided
 locally and immediately (newest connection wins; no hub round trip), also with the flag off or without a relay.
-When the last viewer leaves or delta is disabled, the node immediately sends UNSUB and discards the mirror. The last upstream subscription also closes TCP, PING and reconnect timers. An overlapping reconnect with the same token may replay the live ring; a reconnect after the last viewer left waits for a new full.
+When the last viewer leaves or delta is disabled, the node immediately sends UNSUB and discards the channel. The last upstream subscription also closes TCP, PING and reconnect timers. An overlapping reconnect with the same token may replay the live ring; a reconnect after the last viewer left waits for a new full.
 
 Web ordering rules (per character): `full` always accepted (older same-epoch `full` dropped); `delta` accepted only
 when `seq == last+1` and same epoch; `seq <= last` is a duplicate (dropped); `seq > last+1` is a gap → `resync`
-to viewers + `SNAP`; deltas are dropped until the next `full`; a `delta` with another epoch → mirror reset + `SNAP`.
-When the hub connection drops, every mirror becomes untrusted immediately (no replay, no safety-net judgement, viewers
+to viewers + `SNAP`; deltas are dropped until the next `full`; a `delta` with another epoch → channel reset + `SNAP`.
+When the hub connection drops, every channel position becomes untrusted immediately (no replay, no safety-net judgement, viewers
 retain their last data and lock) until the hub answers the re-sent `RESUME` with a `full`.
 A same-epoch gone with seq <= applied seq is dropped. An effective gone is terminal even across gaps/epochs: send SSE gone, display offline, clear the ring and await a newer full without SNAP, legacy fallback or reconnect. The only delta forwarded and applied after gone is the logout closing delta (`r=RELEASED` or `f.resident:false`, same epoch, seq+1; the character stays offline); any other delta, gap or epoch waits for the full. Gone is not a disconnect: the browser keeps the stream, shows 待機中 and does not lock; a reconnect while gone and the hub is up gets the relay's copy of that terminal gone again (same id), which lifts the lock (the transport is back and Native is reachable). While the hub is down the copy is not replayed: like a resident character the browser stays locked (30 s rule) until the re-sent SUB is answered with a gone or a full.
 HP coalescing (300 ms) is Native's job; Web applies every event it gets.
@@ -99,16 +100,17 @@ The Dashboard route requires `delta=1` and an available relay. Missing relay, ei
 Events `full`, `delta`, `gone`, `resync`, `heartbeat`, `taken`, `reject` plus the legacy `state`. `id:` is `<epoch>:<seq>`.
 Reconnect with `Last-Event-ID` header (native EventSource) or `?lastEventId=<epoch>:<seq>` (manual reopen):
 same epoch and covered by the 64-entry ring → replay only; otherwise a `full`.
-`full.data = {v,t:"full",cid,epoch,seq,ts,reason,f:<mirror>,state:<GET /api/state body>}`. Any `full` (map change,
+`full.data = {v,t:"full",cid,epoch,seq,ts,reason,f:<Native full>,state:<GET /api/state body>}`. Any `full` (map change,
 teleport, respawn, reconnect) is an authoritative reset: the client restarts its ids at the full's `seq` and its hot
 fields overwrite what was shown.
 The bag is the one exception (G8L-211 P-MIRROR-INV, Native `inventory_feed` / `set_resync_handler`): Native puts `inv.d`
 only in a fresh-baseline full (SUB, SNAP, epoch, after gone: `d:[]`, then the slot records as deltas). A map-change full
 (r=MAP: warp, Fly Wing teleport, respawn) carries `inv{gen,n}` without `d`, meaning "slot set unchanged"; slots that did
-change follow as deltas. The relay mirror keeps its slots across such a full only in the same epoch and while it is in step
-(not after a gap, gone or hub loss); the live viewer gets the full as Native sent it and its client keeps its bag the same way.
-A connect full is written from the mirror, so it carries the bag.
-A Native full is forwarded at once. Only the initial connect/resume read may contribute its body once; later Native fulls carry no cached API body (a transport drain sends nothing) and never start another API read. If Native has not supplied a mirror, the single initial body is held until it does. One deadline emits `degraded`, without retrying snapshots or reading API state. Full dispatch indexes viewers by character.
+change follow as deltas. The relay marks such a full `inStep` (same epoch, no full awaited: not after a gap, gone or hub loss);
+the server's consumer projection then keeps its slots, exactly as the browser's client does with the full Native sent.
+A viewer that attaches to an existing channel never gets a full put together by the web: the broker sends one `SNAP` and
+forwards Native's answer (`d:[]`, then every slot as a delta) to every viewer of the character, so seq stays continuous.
+A Native full is forwarded at once. Only the initial connect/resume read may contribute its body once; later Native fulls carry no cached API body (a transport drain sends nothing) and never start another API read. If Native has not supplied a full, the single initial body is held until it does. One deadline emits `degraded`, without retrying snapshots or reading API state. Full dispatch indexes viewers by character.
 `heartbeat.data = {timestamp,epoch,seq}`; `epoch` and `seq` are left out while the viewer waits for a full (no spurious tail-gap). `taken.data = {v:1,cid}`: this connection lost the character; the server ends the
 stream, the client closes its EventSource, stops reconnecting and polling, and shows the overlay 「已在其他視窗開啟」 with the
 button 「在這裡繼續」, which opens a fresh connection (new token, no `resume`) and so takes the character over again. Logout or loss of the login clears the overlay and the session.

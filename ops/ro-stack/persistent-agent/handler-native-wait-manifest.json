@@ -10,7 +10,7 @@
           "targetKind": "awaitLiveRevisionOnRelay",
           "scope": "awaitLiveRevision",
           "branch": "",
-          "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::awaitLiveRevision::call:awaitLiveRevisionOnRelay\", \"(stateSseBroker.relay,charId,revision,timeoutMs,{onAbort:wake)\", \"awaitLiveRevisionOnRelay\", () => awaitLiveRevisionOnRelay(stateSseBroker.relay, charId, revision, timeoutMs,\n    { onAbort: wake => farmOperations.onSuperseded(wake) }))"
+          "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::awaitLiveRevision::call:awaitLiveRevisionOnRelay\", \"(stateSseBroker.relay,charId,revision,timeoutMs,{onAbort:wake)\", \"awaitLiveRevisionOnRelay\", () => awaitLiveRevisionOnRelay(stateSseBroker.relay, charId, revision, timeoutMs,\n    { onAbort: wake => farmOperations.onSuperseded(wake), live: stateSseBroker.live }))"
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::commandResultPush::call:persistentAgentResultWake.listen",

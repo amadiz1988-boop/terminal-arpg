@@ -320,8 +320,10 @@ test('S7 [F1]: a resubscribe with the same token and a covered Last-Event-ID get
   assert.equal(of(plain, 'full').length, 0, 'control: a covered replay sends no full');
   assert.ok(of(plain, 'heartbeat').length >= 1);
   await sleep(20);
+  const snapshots = r.transport.snapshots.length;
   const forced = resumeAs(true);
-  assert.equal(of(forced, 'full').length, 1, 'valid mirror immediately satisfies a full request');
+  assert.equal(of(forced, 'full').length, 0, 'no full put together by the web');
+  assert.equal(r.transport.snapshots.length, snapshots + 1, 'one SNAP asks Native for the requested full');
   r.transport.emit(full(2, MIRROR));
   await sleep(20);
   assert.ok(of(forced, 'full').length >= 1, 'forced: a full is sent');
