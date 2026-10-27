@@ -1,6 +1,6 @@
 // P4 W-a: the Web quest entries are closed (DECISIONS:418, :525, :786; PLAN §2.6, §3.1).
 // Public contract, from PLAN §3.1:
-//   the five quest URLs answer the existing unknown-route 404 and write nothing (log mode: handler 404 not_found, enforce mode: route_not_registered);
+//   the quest URLs (the five closed here plus the two retired by PR368) answer the existing unknown-route 404 and write nothing (log mode: handler 404 not_found, enforce mode: route_not_registered);
 //   the generic ownership route refuses action start_quest / start_quest_sequence with command_not_registered (DECISIONS:506 Q5);
 //   (the ownership payload builders for both actions are deleted with them; the table allowlist is the only source, test-g211-tt-table)
 //   the rest of the ownership route, the World Tree service actions, talk_to_npc and dialog_* stay registered (PLAN :178, U4).
@@ -30,7 +30,9 @@ import {classifySupportMutation, SUPPORT_SESSION_MODE} from '../ops/ro-stack/sup
 const source = readRepo('ops/ro-stack/dashboard.mjs');
 const OWNERSHIP = '/api/ro/agents/30/ownership/commands';
 const CLOSED_ROUTES = ['/api/quest-runtime/career-target', '/api/quest-runtime/job-commit', '/api/assassin-quest/commit',
-  '/api/quest-runtime/dispatch', '/api/onboarding/resume'];
+  '/api/quest-runtime/dispatch', '/api/onboarding/resume',
+  // retired earlier (PR368); kept here so the whole quest URL family is guarded in one place
+  '/api/quest-runtime/job-action', '/api/assassin-quest/action'];
 const CLOSED_ACTIONS = ['start_quest', 'start_quest_sequence'];
 
 function fixture(mode) {
@@ -92,7 +94,7 @@ test('P4 W-a ownership route enforce: start_quest and start_quest_sequence answe
 });
 
 test('P4 W-a registrations: table rows, allowlist, support fanout are gone; non-quest NPC and service actions stay', () => {
-  for (const id of ['onboarding.resume', 'quest.jobCommit', 'quest.careerTarget', 'assassin.commit', 'quest.dispatch'])
+  for (const id of ['onboarding.resume', 'quest.jobCommit', 'quest.careerTarget', 'assassin.commit', 'quest.dispatch', 'quest.jobAction', 'assassin.action'])
     assert.equal(COMMAND_TABLE.find(row => row.id === id), undefined, id);
   const actions = ownershipActionsFrom({AUCTION_ACTIONS, CHAT_ACTIONS, VOICE_ACTION});
   for (const action of CLOSED_ACTIONS) assert.equal(actions.includes(action), false, action);
@@ -115,6 +117,9 @@ test('P4 W-a mutations: a restored route, row or allowlist entry is killed in me
       `  row('onboarding.resume', 'POST', '/api/onboarding/resume', null, 'web', null, 'F159', 'RETIRE', '11-03', [G], RETIRE),\n${tableAnchor}`, '^P4 W-a registrations', 'onboarding.resume'],
     ['row-dispatch', '../ops/ro-stack/command-table.mjs', tableAnchor,
       `  row('quest.dispatch', 'POST', '/api/quest-runtime/dispatch', null, 'web', null, 'F096', 'RETIRE', '11-03', [G], RETIRE),\n${tableAnchor}`, '^P4 W-a registrations', 'quest.dispatch'],
+    ['row-job-action', '../ops/ro-stack/command-table.mjs', tableAnchor,
+      `  row('quest.jobAction', 'POST', '/api/quest-runtime/job-action', null, 'native', null, 'F096', 'RETIRE', '11-03', [G, N, C], { ...RETIRE, routeSet: false }),
+${tableAnchor}`, '^P4 W-a registrations', 'quest.jobAction'],
     ['allow-start-quest', '../ops/ro-stack/command-table.mjs', allowAnchor, "'service_transport', 'start_quest', 'run_server_command'", '^P4 W-a registrations', 'start_quest'],
     ['allow-start-quest-sequence', '../ops/ro-stack/command-table.mjs', allowAnchor, "'service_transport', 'start_quest_sequence', 'run_server_command'", '^P4 W-a registrations', 'start_quest_sequence'],
   ];
