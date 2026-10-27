@@ -401,23 +401,6 @@
           remember(projected); apply(projected, { type, seq: last });
           return 'applied';
         }
-        // RESERVED (Native #55 pending): `position` = {characterId,x,y,map,sentAt}, a Native position delta; TODO(#55): event name and
-        // shape are a placeholder. Position freshness rules apply (acceptsPosition / positionAt): an older sample never moves it back.
-        if (type === 'position') {
-          if (epoch === null || cid === null || Number(data.characterId) !== Number(cid)) return 'ignored';
-          if (!Number.isFinite(Number(data.x)) || !Number.isFinite(Number(data.y))) return 'ignored';
-          const at = Number(data.sentAt);
-          if (!Number.isFinite(at)) return 'ignored';
-          const mapName = typeof data.map === 'string' && data.map ? data.map : undefined;
-          if (!acceptsPosition({ updatedAt: at, map: mapName })) return 'stale';
-          const x = Number(data.x), y = Number(data.y);
-          const partial = { character: { charId: cid, x, y, ...(mapName !== undefined ? { map: mapName } : {}) }, derived: { playerX: x, playerY: y, ...(mapName !== undefined ? { map: mapName } : {}) }, partial: true };
-          remember(partial);
-          positionAt = Number.isFinite(at) ? at : null;
-          apply(partial, { type, seq: last });
-          if (mapName !== undefined) observeLive('position', { map: mapName });
-          return 'position';
-        }
         if (type === 'patch') {
           // Needs a baseline (a full); the ids and the hot baseline are not touched.
           if (epoch === null || cid === null || data.cid !== cid) return 'ignored';

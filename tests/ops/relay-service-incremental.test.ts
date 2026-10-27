@@ -76,15 +76,6 @@ try {
     assert.equal(positions.at(-1).x, undefined);
     full(3, {}, 'e3');
     assert.equal(Object.hasOwn(current().derived, 'map'), false, 'full clears absent Native map');
-  } else if (scenario === 'fresh-position') {
-    full(1, {map:'prontera',x:19,y:16}, 'e1', {pt:100});
-    source.emit('position', {characterId:7,map:'prontera',x:25,y:26,sentAt:200});
-    full(2, {map:'prontera',x:19,y:16}, 'e1', {pt:100});
-    assert.equal(current().derived.playerX, 25, 'same-epoch older full retains fresher Native position');
-    assert.equal(current().derived.playerY, 26);
-    assert.equal(positions.at(-1).x, 25);
-    full(3, {map:'prontera',x:31,y:32}, 'e2', {pt:50});
-    assert.equal(current().derived.playerX, 31, 'new epoch may reset Native position');
   } else if (scenario === 'poc') {
     control.stop();
     await import(new URL('ops/ro-stack/dashboard/poc/minimap-live-combat/readonly-live-adapter.js', base));
@@ -112,7 +103,7 @@ async function execute(scenario: string, preload?: string) {
   });
 }
 
-for (const scenario of ['inventory', 'removed', 'same-epoch-reset', 'new-epoch-reset', 'fresh-position', 'poc'])
+for (const scenario of ['inventory', 'removed', 'same-epoch-reset', 'new-epoch-reset', 'poc'])
   it(`service incremental public behavior: ${scenario}`, async () => {
     const result = await execute(scenario);
     expect(result.stderr).toBe('');
@@ -128,9 +119,6 @@ const mutations = [
   {name:'keep-obsolete-coordinates', scenario:'poc',
     from:"if (meta.type === 'full') {", to:'if (false) {',
     assertion:'POC new epoch missing coordinates is not live'},
-  {name:'discard-full-position-freshness', scenario:'fresh-position',
-    from:"meta.type === 'full' ? client.authoritative(partial) : partial", to:'partial',
-    assertion:'same-epoch older full retains fresher Native position'},
 ];
 for (const mutation of mutations) it(`service incremental in-memory mutant killed: ${mutation.name}`, async () => {
   const preload = `import {registerHooks} from 'node:module';

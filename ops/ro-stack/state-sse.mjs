@@ -1,5 +1,5 @@
 // G8L-211: same-origin SSE for the player's /api/state payload. Every read point is exactly one of:
-//  (a) forward what Native pushed (full / delta / gone / position; a Native full is forwarded as it is, never followed by a re-read),
+//  (a) forward what Native pushed (full / delta / gone; a Native full is forwarded as it is, never followed by a re-read),
 //  (b) one identified result read caused by an explicit queued user action;
 //      repeated V1/V2 hints never renew that read budget,
 //  (c) the log-only safety net (compare + log, fixed budget, no viewers no run, never reaches the screen).
@@ -311,7 +311,7 @@ export class StateSseBroker {
     for (const viewer of targets) {
       if (!viewer.delta || viewer.closed) continue;
       if (['full', 'delta', 'gone'].includes(event.type)) viewer.hotRevision = (viewer.hotRevision ?? 0) + 1;
-      if (['combat','position','command','social','voice','gameplay','service','mail','diary'].includes(event.type)) {
+      if (['combat','command','social','voice','gameplay','service','mail','diary'].includes(event.type)) {
         // Combat included: written as it comes like every frame (no hold or skip for a slow reader; past the cap it is closed).
         this.write(viewer, encodeSseEvent({event: event.type, data: {...event, characterId: event.cid}}));
       } else if (event.type === 'full') {

@@ -26,7 +26,7 @@ describe('G8L-184 dynamic bidirectional protocol', () => {
     for (const endpoint of ['/api/item-action', '/api/status-point', '/api/skill-point', '/api/social'])
       expect(inventory.actions.some(a => a.endpoint === endpoint)).toBe(true);
     expect(inventory.actions.some(a => a.kind === 'subscription' && a.endpoint?.startsWith('/api/state-stream'))).toBe(true);
-    for (const event of ['position', 'combat', 'command', 'patch'])
+    for (const event of ['combat', 'command', 'patch'])
       expect(inventory.actions.some(a => a.kind === 'incoming' && a.event === event)).toBe(true);
     const newer = scanClientSource("button.onclick=()=>api('/api/new-player-action',{method:'POST'});", 'new.js');
     expect(coverageReport({ ...inventory, actions: newer.actions }, []).result).toBe('UNCOVERED');

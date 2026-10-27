@@ -183,7 +183,7 @@ import {createCombatLog} from '../../combat-log-push.mjs';
         onTaken: guard(() => status('TAKEN')), onTimeout: guard(() => status('COMBAT_STREAM_DISCONNECTED')),
         onGone: guard(() => status('WAITING')),
         onState: guard((pushed, meta) => {
-          if (current !== generation || !['full', 'applied', 'delta', 'position'].includes(meta?.type)) return;
+          if (current !== generation || !['full', 'applied', 'delta'].includes(meta?.type)) return;
           const d = pushed.derived;
           const live = normalizeLiveSnapshot({characterId, map: d?.map, x: d?.playerX, y: d?.playerY, hp: d?.hp, maxHp: d?.maxHp});
           state = {...state, ...live, status: live.available ? 'READY' : 'LOADING'};
