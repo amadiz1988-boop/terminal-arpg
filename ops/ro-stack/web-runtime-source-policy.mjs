@@ -34,9 +34,10 @@ export const WEB_RUNTIME_SOURCE_CLASSES = Object.freeze({
       'ops/ro-stack/dashboard/app-icon/icon-512.png']),
     pattern: '^ops/ro-stack/dashboard/.+\\.(js|mjs|json|css|html)$',
   }),
-  // Exact non-imported data required by the handler Native-wait guard.
+  // Exact non-imported data read by dashboard.mjs at startup (Native-wait guard, first-job content).
   DASHBOARD_WEB_RUNTIME_ASSET: Object.freeze({
-    paths: Object.freeze(['ops/ro-stack/persistent-agent/handler-native-wait-manifest.json']),
+    paths: Object.freeze(['ops/ro-stack/persistent-agent/handler-native-wait-manifest.json',
+      'ops/ro-stack/persistent-agent/first-job.json']),
   }),
   DASHBOARD_WEB_RUNTIME_SUPPORT: Object.freeze({
     paths: Object.freeze(['ops/ro-stack/dashboard-db.mjs']),

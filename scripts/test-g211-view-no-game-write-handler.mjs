@@ -26,7 +26,7 @@ function fakeDb() {
     if (/^SELECT /.test(statement)) return '';
     throw new Error(`unexpected SQL: ${statement}`);
   }
-  return {sql, statements, writes: () => statements.filter(s => !/^s*SELECT/i.test(s))};
+  return {sql, statements, writes: () => statements.filter(s => !/^\s*SELECT\b/i.test(s))};
 }
 
 function rig() {
