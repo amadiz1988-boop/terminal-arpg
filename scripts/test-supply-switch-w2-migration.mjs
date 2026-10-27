@@ -8,6 +8,38 @@ import { mkdir, mkdtemp, readFile, readdir, rm, stat, utimes, writeFile } from '
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as migration from '../ops/ro-stack/migrations/supply-switch-removal.mjs';
+import { defaultCanonicalConfig } from '../ops/ro-stack/dashboard/config-schema.mjs';
+import { canonicalConfigPath, loadCanonicalConfig } from '../ops/ro-stack/dashboard/config-storage.mjs';
+import { nativeSupplyPolicy } from '../ops/ro-stack/persistent-agent/native-supply-policy.mjs';
+
+// PLAN §2 W15 / §6.1 W2: no legacy switch in commands; canonical reads no longer migrate in memory.
+test('W2 projection omits enabled for clean and stale inputs, preserving service switches', () => {
+  for (const enabled of [undefined, true, false]) {
+    const config = defaultCanonicalConfig(5);
+    if (enabled !== undefined) config.supply.enabled = enabled;
+    const projected = nativeSupplyPolicy(config);
+    assert.equal(Object.hasOwn(projected, 'enabled'), false);
+    assert.deepEqual([projected.storageEnabled, projected.sellEnabled, projected.buyEnabled], [true, false, true]);
+    assert.deepEqual(projected.buyRules, [{ itemId: 501, minAmount: 10, maxAmount: 100 }]);
+  }
+});
+
+test('W2 canonical read preserves saved bytes, values and revision without the W1 safety net', { timeout: 60_000 }, async () => {
+  await mkdir(fileURLToPath(new URL('../../scratch-migration/', import.meta.url)), { recursive: true });
+  const root = await mkdtemp(fileURLToPath(new URL('../../scratch-migration/read-', import.meta.url)));
+  try {
+    for (const enabled of [true, false]) {
+      const config = defaultCanonicalConfig(5); config.supply.enabled = enabled;
+      const path = canonicalConfigPath(root, 11, enabled ? 23 : 22);
+      await mkdir(join(path, '..'), { recursive: true });
+      const bytes = JSON.stringify(config, null, 2) + '\r\n';
+      await writeFile(path, bytes);
+      const loaded = await loadCanonicalConfig({ instancesRoot: root, accountId: 11, characterId: enabled ? 23 : 22 });
+      assert.deepEqual(loaded.config, config);
+      assert.equal(await readFile(path, 'utf8'), bytes);
+    }
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
 
 const cliPath = fileURLToPath(new URL('../ops/ro-stack/migrations/supply-switch-removal.mjs', import.meta.url));
 const scratch = fileURLToPath(new URL('../../scratch-migration/', import.meta.url));
