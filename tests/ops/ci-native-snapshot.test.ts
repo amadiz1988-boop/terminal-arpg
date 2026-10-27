@@ -106,11 +106,25 @@ function lockedFixture() {
   const contract = join(source, 'tools/pa-command-contract/command-actions.json');
   const first = '{"commands":["locked"]}\n';
   writeFileSync(contract, first);
+  const hub = join(source, 'tools/shared-service-hub');
+  mkdirSync(hub, {recursive: true});
+  writeFileSync(join(hub, 'hub.json'), JSON.stringify({cache: 'locked-geometry'}));
+  writeFileSync(join(hub, 'build.py'), `from pathlib import Path
+import argparse, json
+parser = argparse.ArgumentParser()
+parser.add_argument('--output', type=Path, required=True)
+output = parser.parse_args().output
+output.mkdir()
+cache = output / 'db/import/map_cache.dat'
+cache.parent.mkdir(parents=True)
+cache.write_text(json.loads(Path(__file__).with_name('hub.json').read_text())['cache'])
+`);
   git('add', '.');
   git('-c', 'commit.gpgsign=false', 'commit', '-m', 'locked');
   const locked = git('rev-parse', 'HEAD');
   git('remote', 'add', 'origin', source.replaceAll('\\', '/'));
   writeFileSync(contract, '{"commands":["new-main"]}\n');
+  writeFileSync(join(hub, 'hub.json'), JSON.stringify({cache: 'new-main-geometry'}));
   git('add', '.');
   git('-c', 'commit.gpgsign=false', 'commit', '-m', 'main advances before Web CI');
   const latest = git('rev-parse', 'HEAD');
@@ -131,8 +145,13 @@ function lockedFixture() {
     return [line.slice(0, equal), line.slice(equal + 1)];
   }));
   const dispose = () => {
-    run(cleanup, {...env, ...exported()});
-    rmSync(root, {recursive: true, force: true});
+    const result = run(cleanup, {...env, ...exported()});
+    try {
+      expect(result.status, result.stdout + result.stderr).toBe(0);
+      expect(existsSync(join(root, 'native-main-fixture'))).toBe(false);
+      expect(existsSync(join(root, 'native-hub-fixture'))).toBe(false);
+      expect(git('for-each-ref', '--format=%(refname)', 'refs/ci/')).toBe('');
+    } finally { rmSync(root, {recursive: true, force: true}); }
   };
   return {root, source, manifest, summary, envFile, env, git, locked, latest, first, run, exported, dispose};
 }
@@ -153,6 +172,8 @@ it('required consumers use the manifest lock even when Native main already has d
         expect(readFileSync(join(effective[name]!, 'tools/pa-command-contract/command-actions.json'), 'utf8')).toBe(f.first);
       }
       expect(effective.W_HUNT_NATIVE_VALIDATOR).toBe('');
+      expect(existsSync(join(effective.NATIVE_REPO!, 'db/import/map_cache.dat'))).toBe(true);
+      expect(readFileSync(join(effective.NATIVE_REPO!, 'db/import/map_cache.dat'), 'utf8')).toBe('locked-geometry');
     };
     required();
     const drift = steps.find(step => step.name?.startsWith('Native 漂移提醒'));
@@ -177,6 +198,24 @@ it('required consumers use the manifest lock even when Native main already has d
     expect(unavailable.status, unavailable.stdout + unavailable.stderr).toBe(0);
     expect(unavailable.stdout).toContain('::warning::WARN');
     required();
+  } finally { f.dispose(); }
+}, 120_000);
+
+it('a failed locked Hub materializer fails closed before exporting any consumer root', () => {
+  const f = lockedFixture();
+  try {
+    writeFileSync(join(f.source, 'tools/shared-service-hub/build.py'), 'raise RuntimeError("invalid locked hub source")\n');
+    f.git('add', 'tools/shared-service-hub/build.py');
+    f.git('-c', 'commit.gpgsign=false', 'commit', '-m', 'broken locked generator');
+    const locked = f.git('rev-parse', 'HEAD');
+    writeFileSync(f.manifest, JSON.stringify({nativeSha: locked}));
+    const result = f.run(snapshot);
+    expect(result.error).toBeUndefined();
+    expect(result.status, result.stdout + result.stderr).not.toBe(0);
+    expect(result.stderr).toContain('invalid locked hub source');
+    expect(readFileSync(f.envFile, 'utf8')).toBe('');
+    expect(f.git('rev-parse', 'HEAD')).toBe(locked);
+    expect(f.git('status', '--porcelain')).toBe('');
   } finally { f.dispose(); }
 }, 120_000);
 

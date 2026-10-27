@@ -65,6 +65,13 @@ jobs:
           test "$(git -C "$NATIVE_SOURCE_REPO" rev-parse "$native_sha^{commit}")" = "$native_sha"
           git -C "$NATIVE_SOURCE_REPO" update-ref "$native_ref" "$native_sha"
           git -C "$NATIVE_SOURCE_REPO" worktree add --detach "$native_root" "$native_ref"
+          # Hub cache 不在 Git：用鎖定來源既有的離線產生器重建，不能偷讀主 checkout 的產物。
+          if [ ! -f "$native_root/db/import/map_cache.dat" ] && [ -f "$native_root/tools/shared-service-hub/build.py" ]; then
+            native_hub="$RUNNER_TEMP/native-hub-$GITHUB_RUN_ID"
+            python -B "$native_root/tools/shared-service-hub/build.py" --output "$native_hub"
+            mkdir -p "$native_root/db/import"
+            cp "$native_hub/db/import/map_cache.dat" "$native_root/db/import/map_cache.dat"
+          fi
           # 所有現行 Native 比對同源；失敗不匯出任何 fallback，亦不讀 runner 的 ambient root。
           for key in NATIVE_REPO G108_NATIVE_ROOT GHOST_ISLAND_NATIVE_ROOT STANDBY_NATIVE_ROOT RO_RATHENA_ROOT CARD_SYNTHESIS_NATIVE_ROOT WORLD_TREE_NATIVE_ROOT; do
             echo "$key=$native_root" >> "$GITHUB_ENV"
@@ -147,3 +154,4 @@ jobs:
           git -C "$NATIVE_SOURCE_REPO" worktree remove --force "$RUNNER_TEMP/native-main-$GITHUB_RUN_ID" || true
           git -C "$NATIVE_SOURCE_REPO" update-ref -d "refs/ci/native-main-$GITHUB_RUN_ID"
           git -C "$NATIVE_SOURCE_REPO" update-ref -d "refs/ci/native-drift-$GITHUB_RUN_ID"
+          rm -rf "$RUNNER_TEMP/native-hub-$GITHUB_RUN_ID"
