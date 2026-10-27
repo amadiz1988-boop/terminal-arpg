@@ -509,10 +509,15 @@ test('W6-D gate: wire protocol and design Native fields are all in the table or 
 });
 
 test('W6-D gate: Native glue fields (needs NATIVE_REPO)', {skip: process.env.NATIVE_REPO ? false : 'NATIVE_REPO not set: glue not compared'}, () => {
-  const file = 'src/map/persistent_agent_notify_glue.inc';
+  const file = 'tools/pa-command-contract/notify-fields.json';
   const source = execFileSync('git', ['-C', process.env.NATIVE_REPO, 'show', `${process.env.NATIVE_REF || 'origin/main'}:${file}`],
     {encoding: 'utf8', maxBuffer: 8 * 1024 * 1024});
-  const names = [...source.matchAll(/\bf\["([a-z]+)"\]/g)].map(match => match[1]);
+  const artifact = JSON.parse(source);
+  assert.ok(Array.isArray(artifact.fields), 'ANCHOR:notify-fields fields');
+  const names = artifact.fields.map(field => {
+    assert.ok(typeof field?.key === 'string' && field.key.length > 0, 'ANCHOR:notify-fields key');
+    return field.key;
+  });
   assert.ok(names.length >= 20, `ANCHOR:glue fields ${names.length}`);
   for (const name of StateApply.uncoveredNativeFields(names)) assert.fail(`UNCOVERED_FIELD:${name}`);
 });
