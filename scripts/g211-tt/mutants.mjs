@@ -116,7 +116,7 @@ if (arg('--product') && (!only || only === 'P')) {
   try {
     const table = (await import(new URL('../../ops/ro-stack/command-table.mjs', import.meta.url))).COMMAND_TABLE;
     // the REAL #260 registry (docs/g211/flow-registry.json, in main) and a synthetic #276 allowlist (route[...] for every waits-native row; #276 is not in main)
-    writeFileSync(join(tmp, 'allowlist.json'), JSON.stringify({ entries: table.filter(row => row.legacy.includes('waits-native')).map(row => ({ site: `dashboard.mjs::dispatch>route[${row.path}]::call:x` })) }));
+    writeFileSync(join(tmp, 'allowlist.json'), JSON.stringify({ entries: table.filter(row => (row.legacy ?? []).includes('waits-native')).map(row => ({ site: `dashboard.mjs::dispatch>route[${row.path}]::call:x` })) }));
     const env = { G211_TT_ALLOWLIST: join(tmp, 'allowlist.json') };
     // rel = the repo file the mutant edits (default the command table); the file is always restored
     const mutate = (label, what, edit, expect, extraEnv = {}, rel = TABLE, same = false, must = '') => {
@@ -135,16 +135,16 @@ if (arg('--product') && (!only || only === 'P')) {
     record({ id: 'P0', what: 'unmutated table with the real registry + synthetic allowlist must be GREEN', ...baseline, killed: baseline.green, expect: 'green' });
     mutate('P1', 'the table loses a row (job.first)', text => text.split('\n').filter(line => !line.includes("row('job.first'")).join('\n'), 'ROW_MISSING / Q1 set test');
     mutate('P2', 'a row gets the wrong F number (stat.allocate F040 -> F999)', text => text.replace("'allocate_stat_point', 'F040'", "'allocate_stat_point', 'F999'"), 'ROW_FLOW');
-    mutate('P3', 'a legacy reason stays after its evidence is gone (the allowlist loses stat.allocate)', text => text, 'STALE_LEGACY:W',
-      { G211_TT_ALLOWLIST: (() => { const path = join(tmp, 'allowlist-minus.json'); writeFileSync(path, JSON.stringify({ entries: table.filter(row => row.legacy.includes('waits-native') && row.id !== 'stat.allocate').map(row => ({ site: `dashboard.mjs::dispatch>route[${row.path}]::call:x` })) })); return path; })() }, TABLE, true);
+    mutate('P3', 'a legacy reason stays after its evidence is gone (the allowlist loses item.use, a waits-native row)', text => text, 'STALE_LEGACY:W',
+      { G211_TT_ALLOWLIST: (() => { const path = join(tmp, 'allowlist-minus.json'); writeFileSync(path, JSON.stringify({ entries: table.filter(row => (row.legacy ?? []).includes('waits-native') && row.id !== 'item.use').map(row => ({ site: `dashboard.mjs::dispatch>route[${row.path}]::call:x` })) })); return path; })() }, TABLE, true);
     // fix1 (audit Top10 #1, ruling 2, review m1): deadline, film and multi-action F
     mutate('P4', 'a hunt row goes back to the deadlock date (hunt.target until 11-06 -> 11-03, before W-GATE)', text => text.replace("'F102', 'W-HUNT', '11-06'", "'F102', 'W-HUNT', '11-03'"), 'ROW_UNTIL_BEFORE_OWNER');
-    mutate('P5', 'the hunt rows lose their film (film travel -> null)', text => text.replace("why: HUNT_WHY, film: 'travel', filmFollow: 'phase' }", "why: HUNT_WHY, film: null, filmFollow: null }"), 'film column test');
+    mutate('P5', 'the hunt rows lose their film (film travel -> null)', text => text.replace("const HUNT = { film: 'travel', filmFollow: 'phase' };", "const HUNT = { film: null, filmFollow: null };"), 'film column test');
     mutate('P6', 'item.equip forgets the F the registry holds (registryFlow removed)', text => text.replace("'F031', 'J1', '11-17', [G, N], { cells: ['inv', 'equip', 'derivedStats'], registryFlow: 'F030' }", "'F031', 'J1', '11-17', [G, N], { cells: ['inv', 'equip', 'derivedStats'] }"), 'ROW_FLOW');
-    mutate('P7', 'the hunt rows lose their reasonOwner override (S and R fall back to N-PREFIX / W-GATE)', text => text.replace("reasonOwner: { 'reads-world': 'W-HUNT', 'stop-first-in-web': 'W-HUNT' }", "reasonOwner: {}"), 'ROW_UNTIL_BEFORE_OWNER');
+    mutate('P7', 'the hunt rows name a later pack for their reads-world override (W-HUNT 11-03 -> N-PREFIX 11-12; dropping the override is equivalent now: farm.start also carries not-gated, W-GATE 11-06)', text => text.replace("reasonOwner: { 'reads-world': 'W-HUNT' }", "reasonOwner: { 'reads-world': 'N-PREFIX' }"), 'ROW_UNTIL_BEFORE_OWNER');
     mutate('P8', 'W-GATE is due a day earlier but the rows keep 11-06 (slack)', text => text.replace("'W-GATE': '2026-11-06'", "'W-GATE': '2026-11-05'"), 'ROW_UNTIL_AFTER_OWNERS');
     // fix2 (review M1 / M2): the program's routes, Native action names, the film columns
-    const DASH = 'ops/ro-stack/dashboard.mjs', NL = '\n';
+    const ROUTE_TABLE = 'ops/ro-stack/route-table.mjs', DASH = 'ops/ro-stack/dashboard.mjs', NL = '\n';
     const SKILL_POINT = "    if (url.pathname === '/api/skill-point' && request.method === 'POST') {";
     mutate('P9', 'review E3: a new route POST /api/skill-boost queues a Native command and has no row', text => text.replace(SKILL_POINT, `${NL}    if (url.pathname === '/api/skill-boost' && request.method === 'POST') return json(response, 202, await queueServerAgentSkillPoint(account, 1, await requestBody(request)));${NL}${SKILL_POINT}`), 'ROW_MISSING', {}, DASH);
     mutate('P10', 'a new route that queues nothing and nobody classified', text => text.replace(SKILL_POINT, `${NL}    if (url.pathname === '/api/hello' && request.method === 'POST') return json(response, 200, { ok: true });${NL}${SKILL_POINT}`), 'ROUTE_UNCLASSIFIED', {}, DASH);
@@ -154,8 +154,8 @@ if (arg('--product') && (!only || only === 'P')) {
     mutate('P14', 'the browser can send a 5th item action (discard) and no row carries it', text => text.replace("allowed = new Set(['use', 'equip', 'unequip', 'card'])", "allowed = new Set(['use', 'equip', 'unequip', 'card', 'discard'])"), 'ROW_ACTION_UNCOVERED', {}, DASH);
     mutate('P15', 'service_enter loses its travel film', text => text.replace("[G, N], { routeSet: false, film: 'travel' }),", "[G, N], { routeSet: false }),"), 'film column test');
     mutate('P16', 'the hunt rows lose the follow-up carrier (filmFollow phase -> null)', text => text.replace("film: 'travel', filmFollow: 'phase' };", "film: 'travel' };"), 'film follow-up test');
-    mutate('P17', 'an entry is deleted from NOT_COMMAND_ROUTES (POST /api/preferences)', text => text.split(NL).filter(line => !line.includes("route('POST /api/preferences'")).join(NL), 'ROUTE_UNCLASSIFIED', {}, 'scripts/g211-tt/registers.mjs');
-    mutate('P18', 'a queues:true debt gets a deadline before W-GATE', text => text.replace("until: '2026-11-06' };", "until: '2026-11-05' };"), 'ROW_UNTIL_BEFORE_OWNER', {}, 'scripts/g211-tt/registers.mjs');
+    mutate('P17', 'an entry is deleted from NOT_COMMAND_ROUTES (POST /api/preferences)', text => text.split(NL).filter(line => !line.includes("route('POST /api/preferences'")).join(NL), 'ROUTE_UNCLASSIFIED', {}, ROUTE_TABLE);
+    mutate('P18', 'a queues:true debt gets a deadline before W-GATE', text => text.replace("until: '2026-11-06' };", "until: '2026-11-05' };"), 'ROW_UNTIL_BEFORE_OWNER', {}, ROUTE_TABLE);
     // fix3 (Opus R1, sol F1/F2): every way of writing a new route / member / delegation, and the registers - each must go red with ITS OWN message (the last argument)
     const QUEUE = 'await queueServerAgentSkillPoint(account, 1, await requestBody(request))';
     const newRoute = lines => text => text.replace(SKILL_POINT, `${NL}${lines.join(NL)}${NL}${SKILL_POINT}`);
@@ -169,13 +169,13 @@ if (arg('--product') && (!only || only === 'P')) {
     mutate('P26', 'a route path held in a variable (unreadable), method in the body, queues', newRoute(["    if (url.pathname === NEW_ROUTE_PATH) {", "      if (request.method !== 'POST') return json(response, 405, {});", `      return json(response, 202, ${QUEUE});`, '    }']), 'ROUTE_UNPARSED', {}, DASH, false, 'ROUTE_UNPARSED:');
     mutate('P27', 'a new delegation to a handler module nobody registered', newRoute(['    if (await handleNewRoutes(url, request, response)) return;']), 'DELEGATION_UNREGISTERED', {}, DASH, false, 'DELEGATION_UNREGISTERED:handleNewRoutes');
     mutate('P28', 'gacha handler: a `!== \'POST\'` route that queues, no row', text => text.replace('  const gachaCommandMatch = url.pathname.match(', ["  if (url.pathname === '/api/gacha/free') {", "    if (request.method !== 'POST') return false;", "    json(response, 202, await submitGachaRoute(account, 'service_gacha_draw', await requestBody(request), queueOwnershipCommand));", '    return true;', '  }', '  const gachaCommandMatch = url.pathname.match('].join(NL)), 'ROW_MISSING', {}, 'ops/ro-stack/gacha-transaction.mjs', false, 'ROW_MISSING:POST /api/gacha/free');
-    mutate('P29', 'the admin agent route (claim / farm) loses its NOT_COMMAND entry', text => text.split(NL).filter(line => !line.includes('agent\\/(autonomy|farm)')).join(NL), 'ROW_MISSING', {}, REGISTERS, false, 'ROW_MISSING:POST /api/admin/characters/:id/agent/autonomy');
-    mutate('P30', 'ANY /api/state loses its NOT_COMMAND entry', text => text.split(NL).filter(line => !line.includes("route('ANY /api/state'")).join(NL), 'ROW_MISSING', {}, REGISTERS, false, 'ROW_MISSING:ANY /api/state');
+    mutate('P29', 'the admin agent route (claim / farm) loses its NOT_COMMAND entry', text => text.split(NL).filter(line => !line.includes('agent\\/(autonomy|farm)')).join(NL), 'ROW_MISSING', {}, ROUTE_TABLE, false, 'ROW_MISSING:POST /api/admin/characters/:id/agent/autonomy');
+    mutate('P30', 'ANY /api/state loses its NOT_COMMAND entry', text => text.split(NL).filter(line => !line.includes("route('ANY /api/state'")).join(NL), 'ROW_MISSING', {}, ROUTE_TABLE, false, 'ROW_MISSING:ANY /api/state');
     mutate('P31', 'the voice delegation loses its registration', text => text.split(NL).filter(line => !line.includes("delegate('voiceMessages.handle'")).join(NL), 'DELEGATION_UNREGISTERED', {}, REGISTERS, false, 'DELEGATION_UNREGISTERED:voiceMessages.handle');
     mutate('P32', 'a new member in the NOT_COMMAND prefix group /api/auction/', text => text.replace("'/api/auction/mail/text': 'sendText' }", "'/api/auction/mail/text': 'sendText', '/api/auction/bid': 'sendText' }"), 'ROUTE_MEMBER_UNLISTED', {}, DASH, false, 'ROUTE_MEMBER_UNLISTED:POST /api/auction/bid');
-    mutate('P33', '/api/internal/health loses its reviewedSinks review', text => text.replace(", { reviewedSinks: ['questRuntimeDispatchBridge'] }", ''), 'NOT_COMMAND_QUEUES', {}, REGISTERS, false, 'NOT_COMMAND_QUEUES:ANY /api/internal/health');
+    mutate('P33', '/api/internal/health loses its reviewedSinks review', text => text.replace(", { reviewedSinks: ['questRuntimeDispatchBridge'] }", ''), 'NOT_COMMAND_QUEUES', {}, ROUTE_TABLE, false, 'NOT_COMMAND_QUEUES:ANY /api/internal/health');
     mutate('P34', 'a new sink name appears in a reviewed route (/api/internal/health also calls queueServerAgentSkillPoint)', text => text.replace("    if (url.pathname === '/api/internal/health') {", "    if (url.pathname === '/api/internal/health') {\n      void queueServerAgentSkillPoint;"), 'NOT_COMMAND_QUEUES', {}, DASH, false, 'NOT_COMMAND_QUEUES:ANY /api/internal/health');
-    mutate('P19', 'POST /api/preferences is declared a queues:true debt although it queues nothing',text => text.replace("'display preferences; changes no game state')", "'display preferences; changes no game state', { queues: true, owner: 'W-GATE', until: '2026-11-06' })"), 'STALE_LEGACY:Q', {}, 'scripts/g211-tt/registers.mjs');
+    mutate('P19', 'POST /api/preferences is declared a queues:true debt although it queues nothing',text => text.replace("'display preferences; changes no game state')", "'display preferences; changes no game state', { queues: true, owner: 'W-GATE', until: '2026-11-06' })"), 'STALE_LEGACY:Q', {}, ROUTE_TABLE);
   } finally { rmSync(tmp, { recursive: true, force: true }); }
 }
 
