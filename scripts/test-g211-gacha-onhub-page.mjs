@@ -28,15 +28,14 @@ function pushRig(onPosition) {
   return { push, stream: () => streams.at(-1) };
 }
 
-test('r2 §1：服務頁推送把 map 交給頁面：SUB full、map delta、position 都會呼叫 onPosition', () => {
+test('r2 §1：服務頁推送把 map 交給頁面：SUB full、map delta 都會呼叫 onPosition', () => {
   const seen = [];
   const h = pushRig((position) => seen.push(position.map));
   try {
     h.stream().emit('full', { v: 1, t: 'full', cid: 7, epoch: 'e1', seq: 10, f: { map: 'pay_dun00', phase: 'AUTO_FARM' } });
     h.stream().emit('delta', { v: 1, t: 'delta', cid: 7, epoch: 'e1', seq: 11, f: { hp: [9, 10] } });
     h.stream().emit('delta', { v: 1, t: 'delta', cid: 7, epoch: 'e1', seq: 12, f: { map: 'g8l_hub', phase: 'IDLE' } });
-    h.stream().emit('position', { characterId: 7, map: 'g8l_hub', x: 19, y: 16, sentAt: Date.now() });
-    assert.deepEqual(seen, ['pay_dun00', 'g8l_hub', 'g8l_hub'], '沒有 map 的 delta 不呼叫');
+    assert.deepEqual(seen, ['pay_dun00', 'g8l_hub'], '沒有 map 的 delta 不呼叫');
   } finally { h.push.stop(); }
 });
 

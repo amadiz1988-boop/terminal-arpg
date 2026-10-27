@@ -45,7 +45,7 @@ export function connectServicePush({characterId, accountId = null, onMail = () =
     takenOver: () => {if (session.connect().resume) taken();}};
   // G8L-211 W2-B C8: one read of each pending command after this page's first full, a new epoch or a cr:1 full (no timer).
   const replay = stateDelta.createCommandReplay?.({bus: stateDelta.commands, read: readCommand, abandon: (cid, id, options) => abandonCommand(cid, id, {...options, setTimer, clearTimer}), charId: () => characterId, setTimer, clearTimer});
-  // W2 fix3 (r2 §1): the map of every accepted full / delta / position goes to the page (the gacha World Tree gate); no reads.
+  // W2 fix3 (r2 §1): the map of every accepted full / delta goes to the page (the gacha World Tree gate); no reads.
   let state = {character: {charId: characterId}};
   const apply = (partial, meta) => {
     // Delta projections already contain the changed Native fields. Re-authorizing the
@@ -86,7 +86,7 @@ export function connectServicePush({characterId, accountId = null, onMail = () =
         consume(data);
       } catch {lost();}
     });
-    for (const type of ['full', 'delta', 'heartbeat', 'resync', 'position', 'combat']) listen(type, data => {
+    for (const type of ['full', 'delta', 'heartbeat', 'resync', 'combat']) listen(type, data => {
       if (type === 'combat') {onCombat(data); return;}
       const result = client.handle(type, data);
       if (type === 'heartbeat' && Number.isFinite(data.timestamp) && data.epoch === undefined && data.seq === undefined) {session.degrade(); lock.waiting();}

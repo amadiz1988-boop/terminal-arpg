@@ -51,6 +51,8 @@
     "scripts/test-g211-f091-f097-retirement.mjs",
     "scripts/test-g211-f098-retirement.mjs",
     "scripts/test-g211-f106-savedtown-retire.mjs",
+    "scripts/test-g211-f156-aux-position-retire-mutations.mjs",
+    "scripts/test-g211-f156-aux-position-retire.mjs",
     "scripts/test-g211-first-packet.mjs",
     "scripts/test-g211-fix10-terminal-readback.mjs",
     "scripts/test-g211-fix6-app.mjs",
