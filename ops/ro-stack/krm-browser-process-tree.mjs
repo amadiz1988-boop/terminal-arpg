@@ -6,14 +6,22 @@ function Inventory {
   @(Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,CommandLine,@{n='Created';e={$_.CreationDate.ToUniversalTime().ToString('o')}})
 }
 `;
-function powershell(script,deadline){
+const errorDetails=error=>({name:error.name,message:error.message,stack:error.stack,code:error.code,
+  errno:error.errno,syscall:error.syscall,signal:error.signal,killed:error.killed});
+function powershell(script,deadline,diagnostics,operation){
   return new Promise((resolve,reject)=>{
-    const timeout=deadline-Date.now();if(timeout<=0){reject(Error('BROWSER_CLEANUP_TIMEOUT:inventory'));return;}
+    const started=Date.now(),timeout=deadline-started;
+    const row={phase:diagnostics?.phase,operation,started_at:started,deadline,callback_at:null,error:null};
+    // Diagnostic collection must never change the native callback's resolution or rejection.
+    try{diagnostics?.inventory.push(row);}catch{}
+    if(timeout<=0){const error=Error('BROWSER_CLEANUP_TIMEOUT:inventory');
+      try{row.error=errorDetails(error);}catch{}reject(error);return;}
     execFile('powershell.exe',['-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from(script,'utf16le').toString('base64')],
-      {windowsHide:true,encoding:'utf8',timeout,maxBuffer:4*1024*1024},(error,stdout)=>{
+      {windowsHide:true,encoding:'utf8',timeout,maxBuffer:4*1024*1024},(error,stdout,stderr)=>{
+        try{row.callback_at=Date.now();row.error=error?errorDetails(error):null;row.stderr=stderr??'';}catch{}
         if(error){reject(Error('BROWSER_CLEANUP_INVENTORY_FAILED'));return;}
         try{const rows=JSON.parse(stdout.replace(/^﻿/,''));if(!Array.isArray(rows)||rows.length>32768)throw Error('PROCESS_LIMIT');resolve(rows);}
-        catch{reject(Error('BROWSER_CLEANUP_INVENTORY_FAILED'));}
+        catch(error){try{row.error=errorDetails(error);}catch{}reject(Error('BROWSER_CLEANUP_INVENTORY_FAILED'));}
       });
   });
 }
@@ -35,19 +43,19 @@ function ownedRows(rows,profile,captured=[]){
   if(selected.size>512)throw Error('BROWSER_CLEANUP_PROCESS_LIMIT');
   return [...selected.values()];
 }
-export async function captureBrowserTree(profile,deadline){
-  return ownedRows(await powershell(inventoryScript+'ConvertTo-Json -InputObject @(Inventory) -Compress',deadline),profile);
+export async function captureBrowserTree(profile,deadline,diagnostics){
+  return ownedRows(await powershell(inventoryScript+'ConvertTo-Json -InputObject @(Inventory) -Compress',deadline,diagnostics,'capture'),profile);
 }
-export async function reapBrowserTree(profile,captured,rootPid,deadline){
+export async function reapBrowserTree(profile,captured,rootPid,deadline,diagnostics){
   if(!captured.length)return;
-  const current=ownedRows(await powershell(inventoryScript+'ConvertTo-Json -InputObject @(Inventory) -Compress',deadline),profile,captured);
+  const current=ownedRows(await powershell(inventoryScript+'ConvertTo-Json -InputObject @(Inventory) -Compress',deadline,diagnostics,'inventory'),profile,captured);
   if(!current.length)return;
-  const residual=ownedRows(await killOwnedDescendants(current,rootPid,deadline),profile,current);
+  const residual=ownedRows(await killOwnedDescendants(current,rootPid,deadline,diagnostics),profile,current);
   if(residual.some(p=>p.ProcessId!==rootPid))throw Error('BROWSER_CLEANUP_FAILED:descendants');
 }
 // Hold a process handle, verify its creation time, kill descendants, then wait for their exit; returns a fresh inventory.
 // The root belongs to ChildProcess and is waited through its original exit Promise by the caller.
-export async function killOwnedDescendants(owned,rootPid,deadline){
+export async function killOwnedDescendants(owned,rootPid,deadline,diagnostics){
   const encoded=Buffer.from(JSON.stringify(owned),'utf8').toString('base64');
   const script=inventoryScript+`
 $owned=ConvertFrom-Json ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${encoded}')))
@@ -70,5 +78,5 @@ try {
   ConvertTo-Json -InputObject @(Inventory) -Compress
 } finally { foreach($p in $handles) { $p.Dispose() } }
 `;
-  return powershell(script,deadline);
+  return powershell(script,deadline,diagnostics,'reap');
 }

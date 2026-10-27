@@ -105,12 +105,14 @@ export async function launchChrome(executable,onEvent){
   const child=spawn(executable,['--headless=new','--remote-debugging-port=0','--remote-debugging-address=127.0.0.1',
     '--user-data-dir='+profile,'--no-first-run','--no-default-browser-check','about:blank'],{windowsHide:true,stdio:['ignore','ignore','pipe'],detached:process.platform!=='win32'});
   let cdp,port=null,spawnError,exitObserved=false,exitAt,cleanupPromise,settlementPromise,captured=[],treeError;
-  const exited=new Promise(resolve=>{child.once('exit',()=>{exitObserved=true;exitAt=Date.now();resolve(true);});
+  const cleanupDiagnostics={root_pid:child.pid??null,root_exit_at:null,inventory:[]};
+  const exited=new Promise(resolve=>{child.once('exit',()=>{exitObserved=true;exitAt=Date.now();cleanupDiagnostics.root_exit_at=exitAt;resolve(true);});
     child.once('error',e=>{spawnError=e;if(!child.pid)resolve(true);});});
   const hasExited=()=>exitObserved||child.exitCode!==null||child.signalCode!==null||Boolean(spawnError&&!child.pid);
   const cleanup=()=>cleanupPromise??=closeBrowser();
   async function closeBrowser(){
-    const deadline=Date.now()+15000;
+    const started=Date.now(),deadline=started+15000;
+    cleanupDiagnostics.started_at=started;cleanupDiagnostics.deadline=deadline;
     let treeClosed=true,cleanupError=null;
     const remaining=()=>Math.max(0,deadline-Date.now());
     // Forced termination may run past the 15s report deadline (a late exit is still a deadline miss), but every step has its own
@@ -119,7 +121,7 @@ export async function launchChrome(executable,onEvent){
       // The ownership capture runs alongside launch; without it descendants cannot be confirmed.
       if(!await within(treeReady.then(()=>true),Math.max(0,until-Date.now())))treeError??='BROWSER_CLEANUP_TIMEOUT:inventory';
       if(treeError){treeClosed=false;cleanupError=treeError;}
-      else try{await reapBrowserTree(profile,captured,child.pid,until);}catch(e){treeClosed=false;cleanupError=e.message;}
+      else try{await reapBrowserTree(profile,captured,child.pid,until,{phase:'initial',inventory:cleanupDiagnostics.inventory});}catch(e){treeClosed=false;cleanupError=e.message;}
       if(!await within(exited,Math.max(0,until-Date.now())))treeClosed=false;};
     // Puppeteer: request shutdown, then keep the actual exit barrier through forced termination.
     if(!hasExited()&&cdp){void cdp.call('Browser.close').catch(()=>{});await within(exited,Math.min(BROWSER_CLOSE_GRACE_MS,remaining()));}
@@ -159,6 +161,7 @@ export async function launchChrome(executable,onEvent){
         profileRemoved=true;
       }catch(e){cleanupError=e.code??e.message;}
     }
+    cleanupDiagnostics.initial_completed_at=Date.now();cleanupDiagnostics.initial_root_exit_at=exitAt??null;
     return {browser,listener,profile_removed:profileRemoved,...(!profileRemoved?{retained_profile:profile,cleanup_error:cleanupError}:{})};
   }
   // Reporting the deadline miss does not abandon the owned resources. Callers await this second,
@@ -176,7 +179,7 @@ export async function launchChrome(executable,onEvent){
     if(!await within(treeReady.then(()=>true),remaining()))return retained('BROWSER_CLEANUP_TIMEOUT:inventory');
     if(treeError)return retained(treeError);
     try{
-      if(process.platform==='win32'&&child.pid)await reapBrowserTree(profile,captured,child.pid,until);
+      if(process.platform==='win32'&&child.pid)await reapBrowserTree(profile,captured,child.pid,until,{phase:'settlement',inventory:cleanupDiagnostics.inventory});
       browser=true;
       listener=await listenerClosed(port,until);
       if(!listener)return retained('BROWSER_CLEANUP_TIMEOUT:tree');
@@ -189,13 +192,13 @@ export async function launchChrome(executable,onEvent){
   let treeReady=Promise.resolve();
   try{
     const portReady=chromeDebugPort(child,profile);
-    if(process.platform==='win32'&&child.pid)treeReady=captureBrowserTree(profile,Date.now()+10000)
+    if(process.platform==='win32'&&child.pid)treeReady=captureBrowserTree(profile,Date.now()+10000,{phase:'capture',inventory:cleanupDiagnostics.inventory})
       .then(rows=>{captured=rows;},e=>{treeError=e.message;});
     port=await portReady;
     if(spawnError)throw spawnError;need(!hasExited(),'CHROME_EXITED');
     const target=await fetch('http://127.0.0.1:'+port+'/json/new?about:blank',{method:'PUT',signal:AbortSignal.timeout(5000)}).then(r=>r.json());
-    cdp=await connectCdp(target.webSocketDebuggerUrl,onEvent);return {cdp,cleanup,settleCleanup};
-  }catch(e){e.cleanup=await cleanup();e.cleanup_tail=await settleCleanup();throw e;}
+    cdp=await connectCdp(target.webSocketDebuggerUrl,onEvent);return {cdp,cleanup,settleCleanup,cleanupDiagnostics};
+  }catch(e){e.cleanup=await cleanup();e.cleanup_tail=await settleCleanup();e.cleanup_diagnostics=cleanupDiagnostics;throw e;}
 }
 export async function observeStep(cdp,s,identity){
   if(s.observe==='manifest')return identity?.manifest_sha256??null;
