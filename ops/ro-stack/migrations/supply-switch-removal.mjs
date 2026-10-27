@@ -206,7 +206,6 @@ export async function rollbackConfigs({ instancesRoot, backupDir, execute = fals
 // when the key exists), which both the old and the new Native read as "return and store, buy nothing".
 export function convertTargetRules(text, { stripTrue = false } = {}) {
   const keep = (skipped = null) => ({ changed: false, text, skipped });
-  if (/(?<![\w.])-?\d{16,}(?![\w.])/.test(text)) return keep('UNSAFE_INTEGER');
   let root;
   try { root = parseDocument(text, true); } catch (error) { return keep(parseReason(error)); }
   if (!isRecord(root)) return keep();

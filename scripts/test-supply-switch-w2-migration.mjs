@@ -125,6 +125,16 @@ test('W2 duplicate JSON keys cannot pass N2 check or be rewritten with last-key-
   }
 });
 
+test('W2 numeric safety examines number tokens, not safe 16-digit values or numeric strings', () => {
+  for (const literal of ['1000000000000000', '9007199254740991', '"1234567890123456"', '"9007199254740993e0"']) {
+    const text = `{"supplyPolicy":{"enabled":true},"cookie":${literal}}`;
+    const converted = migration.convertTargetRules(text, { stripTrue: true });
+    assert.equal(converted.changed, true);
+    assert.equal(converted.skipped, null);
+    assert.deepEqual(JSON.parse(converted.text), { supplyPolicy: {}, cookie: JSON.parse(literal) });
+  }
+});
+
 test('W2 JSON safeguards cover config check/write and accept unambiguous escaped strings, arrays and safe numbers', opts, async () => {
   await mkdir(scratch, { recursive: true });
   const root = await mkdtemp(join(scratch, 'json-safety-'));
