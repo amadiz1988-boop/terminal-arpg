@@ -263,7 +263,8 @@
     "scripts/test-g211-hub-loss-no-vouch.mjs",
     "scripts/test-g211-hub-loss-no-vouch-mutations.mjs",
     "scripts/test-g211-f028-wc-combat-page.mjs",
-    "scripts/test-auto-farm-browser-state-reconciliation.mjs"
+    "scripts/test-auto-farm-browser-state-reconciliation.mjs",
+    "scripts/test-service-media-cache-mutations.mjs"
   ],
   [
     "node",
@@ -772,6 +773,12 @@
     "node",
     "--max-old-space-size=2048",
     "scripts/test-ui-theme-private-asset-release.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=1024",
+    "--test-timeout=150000",
+    "scripts/test-service-media-cache.mjs"
   ],
   [
     "node",
