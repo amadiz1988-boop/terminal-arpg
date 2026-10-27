@@ -5,6 +5,8 @@
 // Boot segment = from the LAST "SVN Revision:" line (process start) to the first gameplay/connection
 // line (capped), so runtime warnings such as SUPPLY_SERVICE_UNAVAILABLE are not boot findings.
 // Finding = [Warning]/[Error] PersistentAgent line saying unavailable/disabled/failed/skipped/blocked.
+// Lines naming one character (cid=) are per-character runtime state during restore (e.g. M1_FARM_SWITCH_BLOCKED
+// ... SUPPLY_INVENTORY_WEIGHT_BLOCKED, 10/27 prod log), not a module turned off at startup.
 // ok also needs the PersistentAgent init line: without it the checks have not run yet.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -28,7 +30,7 @@ export function checkBootLog(text) {
   const findings = [];
   segment.forEach((line, i) => {
     const m = line.match(LEVEL);
-    if (m && /PersistentAgent:/.test(m[2]) && FAIL_SOFT.test(m[2])) findings.push({ line: start + i + 1, text: m[2].slice(0, 240) });
+    if (m && /PersistentAgent:/.test(m[2]) && FAIL_SOFT.test(m[2]) && !/\bcid=/.test(m[2])) findings.push({ line: start + i + 1, text: m[2].slice(0, 240) });
   });
   const init = segment.some(line => INIT.test(line));
   return { ok: findings.length === 0 && init, reason: init ? undefined : 'PA_INIT_NOT_SEEN', findings };

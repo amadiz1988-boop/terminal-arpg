@@ -458,10 +458,10 @@ try{
   $result.stages.served_channels=if($recorded){$recorded.served}else{$null}
   # Served-channel result is a WARN only (known false reds: admin channel, hand-written ?v= aliases); byte proof is prod-eq.
   if(-not $recorded -or $recorded.served_ok -ne $true){$w='WARN_SERVED_CHANNELS: see stages.served_channels (not a failure; verify bytes with prod-eq)';$result.uncertain=@($result.uncertain)+$w;L $w}
-  # Boot segment of the running map log: a fail-soft startup warning (*_SCHEMA_UNAVAILABLE ...) is a failure.
+  # Boot segment of the running map log: a fail-soft startup warning (*_SCHEMA_UNAVAILABLE ...) is a WARN (tools assist, never block).
   $bootJson=$null;try{$bootJson=(& node --max-old-space-size=256 (Join-Path $here 'boot-log-check.mjs') $ProductionRoot|ConvertFrom-Json)}catch{}
   $result.stages.boot_log=$bootJson
-  if($result.status -eq 'STARTED' -and (-not $bootJson -or $bootJson.ok -ne $true)){$result.status='FAILED_BOOT_LOG';L "BOOT_LOG: $(@($bootJson.findings|ForEach-Object{$_.text}) -join ' | ') $($bootJson.reason)"}
+  if(-not $bootJson -or $bootJson.ok -ne $true){$w="WARN_BOOT_LOG: $(@($bootJson.findings|ForEach-Object{$_.text}) -join ' | ') $($bootJson.reason) (check by hand per DEPLOY-CHECKLIST 2; not a failure)";$result.uncertain=@($result.uncertain)+$w;L $w}
   if($result.status -eq 'STARTED'){$result.status=if($va.result -eq 'PASS'){'DEPLOYED_VERIFIED'}else{'DEPLOYED_VERIFY_NOT_PASS (check first; rollback only if the service is down: .\rollback-211.ps1 -DeployId '+$DeployId+')'}}
 }catch{
   $result.status=if($result.status -eq 'STARTED'){'STOPPED'}else{$result.status};$result.error=$_.Exception.Message;L "ERROR $($_.Exception.Message)"

@@ -1,4 +1,4 @@
-// deploy-211 boot-log check: a fail-soft startup warning in the map log boot segment is a failure.
+// deploy-211 boot-log check: a fail-soft startup warning in the map log boot segment is reported (WARN in deploy).
 // Line shapes are copied from the recorded production log (g211-combat-push REPORT 1':
 // 20261024-190255-...-map.out.log:229 "[Warning]: PersistentAgent: COMBAT_OUTLET_SCHEMA_UNAVAILABLE; ...").
 import assert from 'node:assert/strict';
@@ -42,6 +42,7 @@ test('boot segment verdicts', { timeout: 60000 }, () => {
     ['rAthena warning from another module is not ours', [boot, init, '[Warning]: npc script disabled for map x'], true],
     ['plain info mentioning unavailable is not a warning', [boot, init, '[Info]: PersistentAgent: feature unavailable note'], true],
     ['error-level schema unavailable', [boot, init, '[Error]: PersistentAgent: schema unavailable; module disabled.'], false],
+    ['per-character restore block (10/27 prod log) is not a boot finding', [boot, init, '[Warning]: PersistentAgent: M1_FARM_SWITCH_BLOCKED cid=150116 target=prt_fild08 stage=BLOCKED reason=SUPPLY_INVENTORY_WEIGHT_BLOCKED cause=SUPPLY_INVENTORY_WEIGHT_BLOCKED revision=274.'], true],
     ['runtime warning after activity is not a boot finding', [boot, init, active, runtime], true],
     ['warning from an earlier boot of the same file', [boot, init, outlet, boot, init, active], true],
     ['PersistentAgent init not seen yet: clean proves nothing', [boot, '[Info]: other'], false],
@@ -49,7 +50,5 @@ test('boot segment verdicts', { timeout: 60000 }, () => {
   ];
   for (const [name, lines, ok] of cases) assert.equal(check(lines).ok, ok, name);
   assert.equal(check([boot, init, outlet]).findings[0].line, 3);
-  assert.equal(check([boot, '[Info]: other']).reason, 'PA_INIT_NOT_SEEN');
-  assert.equal(check([boot, '[Info]: other']).reason, 'PA_INIT_NOT_SEEN');
   assert.equal(check([boot, '[Info]: other']).reason, 'PA_INIT_NOT_SEEN');
 });
