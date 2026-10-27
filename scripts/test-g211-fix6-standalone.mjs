@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync, existsSync, statSync} from 'node:fs';
 import {registerHooks} from 'node:module';
-import {freemem} from 'node:os';
+import {ensureFreeMemory} from './lib/resource-wait.mjs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {runInNewContext} from 'node:vm';
@@ -13,7 +13,7 @@ function assertMemoryFloor() {
   let away = false;
   try {away = Number(readFileSync('E:/codex-task-data/USER-AWAY.txt', 'utf8').split(/\r?\n/)[0]) > Date.now() / 1000;} catch {}
   const floor = hour >= 18 && !away ? 6.4 : 3;
-  assert.ok(freemem() >= floor * 2 ** 30, `STOP: available memory below ${floor} GiB`);
+  ensureFreeMemory(floor * 2 ** 30);
 }
 assertMemoryFloor();
 const dashboard = new URL('../ops/ro-stack/dashboard/', import.meta.url);

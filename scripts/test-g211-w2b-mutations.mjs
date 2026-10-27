@@ -4,7 +4,7 @@
 //   node scripts/test-g211-w2b-mutations.mjs
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { freemem } from 'node:os';
+import {ensureFreeMemory} from './lib/resource-wait.mjs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -41,7 +41,7 @@ const MUTANTS = [
   ['gacha: rule A1 (receipt outcome is not a class)', 'poc/gacha-v1/gacha-client.mjs', CONSUMER, "const uncertain = !!pending && commandOutcome(command) === 'UNCERTAIN' && command.commandId === pending.body.commandId;", "const r = command?.receipt;\n      const uncertain = !!pending && command?.status === 'ACCEPTED' && r?.outcome === 'UNCERTAIN' && command.commandId === pending.body.commandId;"],
 ];
 const run = (tests, hook = null) => {
-  if (freemem() < 4 * 2 ** 30) throw new Error('STOP: available memory below 4 GiB');
+  ensureFreeMemory(4 * 2 ** 30);
   return spawnSync(process.execPath, ['--max-old-space-size=2048',
     ...(hook ? ['--import=data:text/javascript;base64,' + Buffer.from(hook).toString('base64')] : []),
     '--test', '--test-concurrency=1', '--test-timeout=15000', ...tests],

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import {registerHooks} from 'node:module';
 import {readFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
-import {freemem} from 'node:os';
+import {ensureFreeMemory} from './lib/resource-wait.mjs';
 import {fileURLToPath} from 'node:url';
 import {runInNewContext} from 'node:vm';
 
@@ -718,7 +718,7 @@ consumerCase('KAFRA waiting push CHECKING does not consume failure budget', asyn
 // Loader errors, crashes and timeouts do not count as a kill (same rule as test-g211-w2b-mutations).
 for (const name of Object.keys(mutations)) {
   test(`變異 ${name}: 相同的行為斷言必須紅`, {timeout: 60000}, () => {
-    assert.ok(freemem() >= 4 * 2 ** 30, 'available memory must be >=4 GiB');
+    ensureFreeMemory(4 * 2 ** 30);
     const env = {...process.env, SVC_RACE_MUTANT: name};
     delete env.NODE_TEST_CONTEXT; // a new test runner, not a recursive node:test worker
     const selected = name === 'ready-entry-handoff' ? '^UI consumer AUCTION healthy navigation$' :

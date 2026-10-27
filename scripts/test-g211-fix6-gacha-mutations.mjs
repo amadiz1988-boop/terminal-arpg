@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {readFileSync, writeFileSync} from 'node:fs';
-import {freemem} from 'node:os';
+import {ensureFreeMemory} from './lib/resource-wait.mjs';
 import {fileURLToPath} from 'node:url';
 const app = fileURLToPath(new URL('../ops/ro-stack/dashboard/poc/gacha-v1/app.js', import.meta.url));
 const hub = fileURLToPath(new URL('../ops/ro-stack/dashboard/poc/gacha-v1/gacha-client.mjs', import.meta.url));
@@ -33,7 +33,7 @@ const mutations = [
 ];
 let killed = 0;
 for (const [name, target, from, to] of mutations) {
-  assert.ok(freemem() >= 6.4 * 1024 ** 3, 'STOP: available system memory below 6.4 GiB');
+  ensureFreeMemory(6.4 * 1024 ** 3);
   const source = readFileSync(target, 'utf8'); assert.equal(source.split(from).length, 2, `unique mutation anchor ${name}`);
   const hook = `import fs from 'node:fs'; import {syncBuiltinESMExports,registerHooks} from 'node:module';
     import {fileURLToPath} from 'node:url';

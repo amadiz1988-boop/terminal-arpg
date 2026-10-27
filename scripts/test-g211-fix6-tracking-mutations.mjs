@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {readFileSync, writeFileSync} from 'node:fs';
-import {freemem} from 'node:os';
+import {ensureFreeMemory} from './lib/resource-wait.mjs';
 import {fileURLToPath} from 'node:url';
 const dashboard = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const mutations = [
@@ -20,7 +20,7 @@ const mutations = [
 ];
 let killed = 0;
 for (const [name, filename, from, to] of mutations) {
-  assert.ok(freemem() >= 6.4 * 2 ** 30, 'STOP: available memory below 6.4 GiB');
+  ensureFreeMemory(6.4 * 2 ** 30);
   const url = new URL(filename, dashboard).href;
   assert.equal(readFileSync(new URL(url), 'utf8').split(from).length, 2, `unique anchor: ${name}`);
   const hook = `import {registerHooks} from 'node:module';
