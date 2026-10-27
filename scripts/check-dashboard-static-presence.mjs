@@ -6,7 +6,7 @@ import {parseArgs} from 'node:util';
 import {renderDashboardStaticFiles} from './generate-dashboard-static-files.mjs';
 import {productionItemDropFile} from '../ops/ro-stack/production-item-drop-files.mjs';
 
-import {finalDeploymentFile, readServiceMediaManifest} from '../ops/ro-stack/dashboard/service-media-list.mjs';
+import {fileIdentityKey, finalDeploymentFile, readServiceMediaManifest} from '../ops/ro-stack/dashboard/service-media-list.mjs';
 
 // Explicit offline/deployment check, never a runtime disk scan or publication filter.
 export function checkDashboardStaticPresence(webRoot, manifest, {repoRoot = resolve(webRoot, '../../..'), overlayRoot = null, removedPaths = []} = {}) {
@@ -15,7 +15,7 @@ export function checkDashboardStaticPresence(webRoot, manifest, {repoRoot = reso
   const options = {overlayRoot, removedPaths};
   const selected = finalDeploymentFile(repo, options);
   const media = readServiceMediaManifest(repo, options);
-  const byFile = new Map((media?.assets ?? []).map(row => [row.file, row]));
+  const byFile = new Map((media?.assets ?? []).map(row => [fileIdentityKey(row.file), row]));
   if (!media && manifest.files.some(file => file.startsWith('assets/ui-themes/')))
     throw Error('Service media manifest missing for theme publication');
   const rows = manifest.files.map(file => {
@@ -24,7 +24,7 @@ export function checkDashboardStaticPresence(webRoot, manifest, {repoRoot = reso
     const target = selected(relative(repo, served));
     const present = target !== null && statSync(target, {throwIfNoEntry: false})?.isFile() === true;
     // Check every listed row, including unhashed names: hashed metadata is not a bypass.
-    const listed = byFile.get(file.replaceAll('\\', '/'));
+    const listed = byFile.get(fileIdentityKey(file.replaceAll('\\', '/')));
     const digestOk = !listed || (present && createHash('sha256').update(readFileSync(target)).digest('hex') === listed.sha256 && statSync(target).size === listed.bytes);
     return {file, isFile: present && digestOk};
   });

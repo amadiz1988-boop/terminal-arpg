@@ -6,10 +6,16 @@ import {parseArgs} from 'node:util';
 
 export const SERVICE_MEDIA_MANIFEST = 'ops/ro-stack/dashboard/service-media-manifest.json';
 
+// The one file identity: Windows opens one file under any spelling (deploy-211.ps1 -contains is case-insensitive too).
+// Every membership test over deployment/media paths must key through this, never compare raw spellings.
+export function fileIdentityKey(path, platform = process.platform) {
+  return platform === 'win32' ? path.toLowerCase() : path;
+}
+
 // Match deployment's final target + sparse overlay - deletions, including Windows path spelling.
 export function finalDeploymentFile(repoRoot, {overlayRoot = null, removedPaths = []} = {}) {
   const repo = resolve(repoRoot);
-  const key = path => process.platform === 'win32' ? path.toLowerCase() : path;
+  const key = fileIdentityKey;
   const targetOf = file => {
     const normalized = file.replaceAll('\\', '/').replace(/^\/+/, '');
     const target = resolve(repo, normalized), rel = relative(repo, target);
