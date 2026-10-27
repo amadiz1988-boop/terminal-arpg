@@ -5045,7 +5045,7 @@ async function reportWebPresence(interest = currentWebInterest(), keepalive = fa
 // server; this page only reports a change of interest / visibility (a user action), and the connection's close ends it.
 
 // MINIMAP POSITION DELIVERY. The authoritative position arrives on the state stream (Native full/delta fields);
-// no position request is scheduled. An older sample never moves the marker backwards (state-delta.js acceptsPosition).
+// no position request is scheduled. Old/new is decided by Native epoch+seq only (state-delta.js).
 
 const stateStreamHeartbeatMs = 15_000;
 let stateStream = null,

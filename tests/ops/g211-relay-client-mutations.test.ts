@@ -23,7 +23,7 @@ const cases = [
 
   {name: 'body-position-authority', file: 'state-delta.js',
     from: '        // Read-model timestamps never compete with Native position freshness, even while disconnected.',
-    to: '        if (Number(body.derived?.updatedAt) > positionAt) return body;',
+    to: '        if (Number(body.derived?.updatedAt) > 0) return body;',
     suite: 'test-g211-snapback.mjs', pattern: 'newer body timestamps', expected: '120'},
   {name: 'healthy-wait-deadline', file: 'app.js',
     from: '  onWaiting: () => { connectionLock?.waiting(); },',
