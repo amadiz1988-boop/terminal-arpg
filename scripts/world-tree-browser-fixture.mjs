@@ -14,6 +14,7 @@ import {jobChangePayload, jobChangeSnapshot} from '../ops/ro-stack/dashboard/job
 import {cardSynthesisSnapshot, validateCardSynthesisIntent} from '../ops/ro-stack/dashboard/card-synthesis-contract.mjs';
 import {loadCardSynthesisCatalog} from '../ops/ro-stack/persistent-agent/card-synthesis-read-model.mjs';
 import {VALKYRIE_BGM} from '../ops/ro-stack/dashboard/valkyrie-film.mjs';
+import {CARD_ALCHEMIST_BGM} from '../ops/ro-stack/dashboard/card-alchemist-film.mjs';
 const dash = path.resolve(import.meta.dirname, '../ops/ro-stack/dashboard');
 const mime = {'.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json', '.html': 'text/html', '.mp3': 'audio/mpeg', '.wav': 'audio/wav'};
 // Only these incidental sounds are outside the two G108 acceptance contracts. Required BGM and
@@ -22,7 +23,7 @@ const incidentalAudio = new Set([
   '/ro/client/bgm/01-title.mp3',
   '/ro/client/sfx/official/ui_button_original.wav',
   VALKYRIE_BGM.src,
-  '/assets/ui-themes/card-alchemist/wuteng-bgm.mp3',
+  CARD_ALCHEMIST_BGM.src,
   '/ro/client/effects/bbonline-card-synthesis/audio/EFF32-high-kept-650Hz.wav',
   '/ro/client/effects/bbonline-card-synthesis/audio/EFF33.MP3',
 ]);
