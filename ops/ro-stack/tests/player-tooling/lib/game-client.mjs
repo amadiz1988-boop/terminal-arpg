@@ -138,7 +138,7 @@ export class GameClient {
         requireCurrent();
         return response.ok ? new Response(boundedBody(response.body, life.signal), {status: response.status, headers: response.headers}) : response;
       }});
-      for (const type of ['full', 'delta', 'gone', 'heartbeat', 'resync', 'command', 'position', 'taken', 'reject', 'degraded'])
+      for (const type of ['full', 'delta', 'gone', 'heartbeat', 'resync', 'command', 'taken', 'reject', 'degraded'])
         this.stream.addEventListener(type, event => {if (current()) this.receive(type, event);});
       this.stream.addEventListener('error', () => {if (current()) this.close('PUSH_CLOSED', 1);});
       try { await baseline; } finally { clearTimeout(initialTimer); this.baseline = null; }

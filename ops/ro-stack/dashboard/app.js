@@ -5044,8 +5044,8 @@ async function reportWebPresence(interest = currentWebInterest(), keepalive = fa
 // G8L-211: no web-activity heartbeat and no presence lease. Presence is exactly the live state-stream connection on the
 // server; this page only reports a change of interest / visibility (a user action), and the connection's close ends it.
 
-// MINIMAP POSITION DELIVERY. The authoritative position arrives on the state stream (Native deltas, and the reserved `position`
-// event below); no position request is scheduled. An older sample never moves the marker backwards (state-delta.js acceptsPosition).
+// MINIMAP POSITION DELIVERY. The authoritative position arrives on the state stream (Native full/delta fields);
+// no position request is scheduled. Old/new is decided by Native epoch+seq only (state-delta.js).
 
 const stateStreamHeartbeatMs = 15_000;
 let stateStream = null,
@@ -5332,13 +5332,6 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
     seen();
     try {
       stateDeltaClient?.handle('itemfacts', JSON.parse(event.data));
-    } catch {}
-  });
-  stream.addEventListener('position', (event) => {
-    if (stateStream !== stream || stateStreamSession.isTaken()) return;
-    seen();
-    try {
-      stateDeltaClient?.handle('position', JSON.parse(event.data));
     } catch {}
   });
   // Native #55 command rows go directly to the transaction waiters.

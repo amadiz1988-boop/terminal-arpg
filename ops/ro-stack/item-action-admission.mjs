@@ -3,7 +3,7 @@ import { requestIntent, withRequestIntent } from './command-request-intent.mjs';
 import { ADMISSION_INVALID, NO_STORED_COMMAND, stampAdmission } from './command-admission-mark.mjs';
 import { databaseQueueFull } from './dashboard-query-monitor.mjs';
 import { commandRoutes, commandRoutePatterns } from './command-table.mjs';
-import { isAbandonIntent } from './command-table.mjs';
+import { commandRouteKeys, isAbandonIntent } from './command-table.mjs';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const stable = value => Array.isArray(value) ? value.map(stable)
@@ -124,10 +124,12 @@ export function createItemActionAdmission({ HttpError, queueItemAction, recoverR
   };
 }
 
-// Gameplay commands, including command-producing orchestration routes. Settings, presence, telemetry, media uploads and
-// account lifecycle are not game commands. The route list is one source: the command table (command-table.mjs, G8L-211 TT-W).
+// Gameplay commands, including command-producing orchestration routes and the settings save (PUT /api/config, W-ADMIT-a).
+// Presence, telemetry, media uploads and account lifecycle are not game commands. The route list is one source: the command
+// table (command-table.mjs, G8L-211 TT-W).
 export function isPlayerCommandRoute(path, method) {
-  return method === 'POST' && (commandRoutes.has(path) || commandRoutePatterns.some(pattern => pattern.test(path)));
+  if (method !== 'POST') return commandRouteKeys.has(`${method} ${path}`);
+  return commandRoutes.has(path) || commandRoutePatterns.some(pattern => pattern.test(path));
 }
 
 export function hasClientPath(value) {

@@ -340,7 +340,7 @@ async function mount(root) {
       context.status = '設定驗證中…';
       render(root, state, context);
       try {
-        const result = await fetch('/api/config', { method: 'PUT', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ config: state, expectedRevision: state.revision }) });
+        const result = await fetch('/api/config', { method: 'PUT', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ config: state, expectedRevision: state.revision, commandId: crypto.randomUUID() }) });
         const body = await result.json();
         if (!result.ok) throw new Error(body.error ?? '設定保存失敗');
         state = body.config;

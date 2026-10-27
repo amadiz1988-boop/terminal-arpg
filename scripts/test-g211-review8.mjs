@@ -125,22 +125,6 @@ test('r8 A-R1 control: missing Native relay rejects instead of confirming legacy
   assert.equal(h.streams.at(-1).listeners?.state, undefined);
 });
 
-test('r8 A-R2 HP-only deltas keep the position version; map/x/y and full bump it', () => {
-  const h = appFixture();
-  h.client.handle('full', full(1, { map: 'field', x: 1, y: 1 }));
-  const base = h.client.positionVersion();
-  h.client.handle('delta', delta(2, { hp: [20, 100] }));
-  h.client.handle('delta', delta(3, { zeny: 5 }));
-  assert.equal(h.client.positionVersion(), base);
-  assert.ok(h.client.version() > 0);
-  h.client.handle('delta', delta(4, { x: 5 }));
-  assert.equal(h.client.positionVersion(), base + 1);
-  h.client.handle('delta', delta(5, { map: 'other', x: 1, y: 1 }));
-  assert.equal(h.client.positionVersion(), base + 2);
-  h.client.handle('full', full(6, { map: 'other', x: 2, y: 2 }));
-  assert.equal(h.client.positionVersion(), base + 3);
-});
-
 const item = (i, n, id = 501) => ({ i, id, n });
 test('r8 fix8b interleaved: every field in one batch and across 300 ms batches ends at its latest value', () => {
   const h = appFixture(), s = () => h.c.lastState;

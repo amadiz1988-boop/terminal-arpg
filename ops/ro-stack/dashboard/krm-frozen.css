@@ -670,7 +670,7 @@
   .minimap-wrap.town-service-open:has(.shop-scene) { height: 768px; }
   .shop-scene {
     background: linear-gradient(rgb(27 15 7 / 45%), rgb(27 15 7 / 65%)),
-      url('/assets/ui-themes/merchant-trump/merchant-poster.jpg') 74% top / cover;
+      url('/assets/ui-themes/merchant-trump/merchant-poster.730388401eb4220e.jpg') 74% top / cover;
   }
   .shop-scene .merchant-film {
     inset: 0 auto auto 0;
