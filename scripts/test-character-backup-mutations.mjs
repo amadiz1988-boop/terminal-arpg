@@ -28,7 +28,7 @@ const specs = [
   ['rollback', "await query('ROLLBACK');", "await query('COMMIT');", 'insert failure rolls back'],
   ['scope-lock', "${lock ? ' FOR UPDATE' : ''}", '', 'scoped PA reads ignore'],
   ['sibling-pending', 'identity(await adapter.readScope(catalog, cid, accountId, false), cid, accountId);', 'identity(data, cid, accountId);', 'IncludeAccount explicitly restores'],
-  ['storage-egg', '...(includeAccount ? data.storage ?? [] : [])', '...[]', 'IncludeAccount refuses incubating pet eggs'],
+  ['storage-egg', "(includeAccount ? data.storage ?? [] : []).some(r => r.card0 === enc(256))", 'false', 'IncludeAccount refuses incubating pet eggs'],
   ['gacha-scope', 'persistent_agent_live_gacha ', '', 'character-keyed PA gacha rows restore'],
   ['delete-boundary', 'await query(`DELETE FROM ${ident(name)} WHERE ${predicate.sql}`, predicate.args);', 'await query(`DELETE FROM ${ident(name)}`);', 'backup A, change A and online B'],
   // REVIEW specs.json has 18 seeds, including two formerly unmatched CRLF anchors.
