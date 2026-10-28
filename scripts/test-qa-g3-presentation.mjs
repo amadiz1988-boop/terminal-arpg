@@ -52,6 +52,12 @@ function mapFixture({maps = {}, canonical = {}, npcs = [], readClassicAsset = as
     readClassicAsset,
   });
 }
+function textOf(node) {return node.nodeName === '#text' ? node.value : (node.childNodes ?? []).map(textOf).join('');}
+function findNode(node, predicate) {
+  if (predicate(node)) return node;
+  for (const child of node.childNodes ?? []) {const found = findNode(child, predicate); if (found) return found;}
+  return null;
+}
 const entry = (classId, rank = 1) => ({classId, rank, name: `角色${rank}`, baseLevel: 20, jobLevel: 10});
 
 // Independent expectations: Native mmo.hpp e_job, pc.cpp job_name; existing zh-TW job names.
@@ -90,7 +96,7 @@ test('Q14 map information uses existing Chinese names on empty, detail, NPC and 
     f.c.renderMapInfo(id, detail);
     assert.equal(f.$('#mapInfoTitle').textContent, expected);
     assert.doesNotMatch(f.$('#mapInfoSource').textContent, /g8l_hub|unknown_map|Unknown Field/);
-    if (!detail) assert.match(f.$('#mapInfoSource').textContent, new RegExp(expected));
+    if (!detail) assert.equal(f.$('#mapInfoSource').textContent, `目前地圖 ${expected} 尚無已查核的固定怪物資料`);
   }
   const npc = mapFixture({npcs: [{name: '服務人員', map: 'g8l_hub', position: {x: 19, y: 16}}]});
   npc.c.renderMapInfo('g8l_hub', {monsters: [], totalMonsters: 0});
@@ -107,4 +113,27 @@ test('Q14 map information uses existing Chinese names on empty, detail, NPC and 
   resolveDetail({name: 'Unknown Field', monsters: [], totalMonsters: 0});
   await pending;
   assert.equal(loading.$('#mapInfoTitle').textContent, '未命名地圖');
+});
+
+test('Q13 damage settings render player language on success and fallback without altering resource requests', async () => {
+  const urls = ['/digits.png', '/critical.png', '/background.png', '/ray.png'];
+  for (const fails of [false, true]) {
+    const calls = [];
+    const f = fixture(['loadOfficialDamageAssets'], {
+      officialDamageSources: {digits: [urls[0]], criticalDigits: [urls[1]], criticalBackground: urls[2], rays: [urls[3]]},
+      officialDamageAssetsReady: false, decorateOfficialDamage() {}, layoutDamageFloatPreview() {}, requestAnimationFrame() {},
+      preloadImage: async url => {calls.push(url); if (fails) throw Error('unavailable');},
+    });
+    await f.c.loadOfficialDamageAssets();
+    assert.equal(f.$('#damageAssetStatus').textContent, fails ? '傷害特效暫時無法顯示，目前使用基本數字' : '傷害數字與暴擊特效已啟用');
+    assert.deepEqual(calls, urls);
+    assert.equal(f.c.officialDamageAssetsReady, !fails);
+  }
+  const html = parse(source('index.html'));
+  const status = findNode(html, node => node.attrs?.some(attr => attr.name === 'id' && attr.value === 'damageAssetStatus'));
+  assert.ok(status);
+  const copy = textOf(status.parentNode).replace(/\s+/g, ' ').trim();
+  assert.doesNotMatch(copy, /숫자|msg\.spr|\.spr|EF_HIT2|Sprite|字型|逐字元|素材|LOG/iu);
+  assert.match(copy, /拖曳/);
+  assert.match(copy, /暴擊/);
 });
