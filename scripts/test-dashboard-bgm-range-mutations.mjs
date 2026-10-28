@@ -9,7 +9,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
 const mutants = [
   ['MP3 bypasses Range', "extname(target).toLowerCase() === '.mp3' ||", 'false ||'],
-  ['audio has video MIME', "'content-type': mime[extname(target).toLowerCase()],", "'content-type': mime['.mp4'],"],
+  ['audio has video MIME', "'content-type': mime[target.toLowerCase().endsWith('.mp3') ? '.mp3' : '.mp4'],", "'content-type': mime['.mp4'],"],
   ['missing Accept-Ranges', "'accept-ranges': 'bytes',", "'x-missing-accept-ranges': 'bytes',"],
   ['missing partial Content-Length', "'content-length': end - start + 1", "'x-missing-content-length': end - start + 1"],
   ['missing full Content-Length', "response.writeHead(200, { ...headers, 'content-length': size });", 'response.writeHead(200, headers);'],

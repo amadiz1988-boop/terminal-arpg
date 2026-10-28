@@ -7789,7 +7789,7 @@ async function serveMediaRange(target, response, request) {
   const content = await readFile(target);
   const size = content.length;
   const headers = {
-    'content-type': mime[extname(target).toLowerCase()],
+    'content-type': mime[target.toLowerCase().endsWith('.mp3') ? '.mp3' : '.mp4'],
     'accept-ranges': 'bytes',
     'cache-control': 'public, max-age=86400',
     ...securityHeaders,
