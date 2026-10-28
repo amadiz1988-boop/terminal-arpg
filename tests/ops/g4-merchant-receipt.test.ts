@@ -48,7 +48,10 @@ function fixture(operation = 'BUY') {
     }});
   controller.snapshot = snapshot;
   controllers.push(controller);
-  return {controller, shop, snapshot, receipt, row, bus, saved, requests, events, post};
+  const nativeInventory = (gen: number, revision: number, amount: number, charId = 7) => context.StateDelta.project(
+    {rev: revision, zeny: 1000 + (gen - 10) * 25, inv: {gen, d: amount ? [{i: 4, id: 501, n: amount}] : []}},
+    charId, null, true, 'merchant-native');
+  return {controller, shop, snapshot, receipt, row, bus, saved, requests, events, post, nativeInventory};
 }
 
 // Independent authority: prompt Q20 / agents-connection.md rules 2, 8, 11;
@@ -73,6 +76,96 @@ it.each(['BUY', 'SELL'])('Q20 %s: pushed receipt finishes while POST and stale p
   expect(controller.snapshot.inventory).toEqual(h.snapshot.inventory); // no invented inventory delta
   expect(h.requests).toEqual(['/api/ro/agents/7/ownership/commands']);
   await controller.checkResult();
+  expect(h.requests).toHaveLength(1);
+  h.post.resolve({command: {...h.row, status: 'QUEUED'}});
+});
+
+const required = ['status', 'commandId', 'operation', 'npcName', 'targetMap', 'itemId', 'quantity',
+  'inventoryIndex', 'unitPrice', 'totalAmount', 'zenyBefore', 'zenyAfter',
+  'inventoryGenerationBefore', 'inventoryGenerationAfter', 'resultingRevision'];
+it.each(['absent', ...required])('Q20 malformed receipt (%s) keeps pending and never invents success', async field => {
+  const h = fixture();
+  h.controller.results = null;
+  const receipt: Record<string, unknown> = {...h.receipt};
+  delete receipt[field];
+  h.post.resolve({command: {...h.row, receipt: field === 'absent' ? null : receipt}});
+  await h.controller.submit(h.shop, h.shop.buy[0], 'BUY');
+  expect(h.controller.state).toBe('UNCERTAIN');
+  expect(h.controller.pending.commandId).toBe(commandId);
+  expect(h.saved.has('merchant-pending-7')).toBe(true);
+  expect(h.controller.snapshot.zeny).toBe(1000);
+  expect(h.requests).toEqual(['/api/ro/agents/7/ownership/commands']);
+});
+
+it.each(['receiptId', 'operation', 'commandId', 'action'])('Q20 mismatched %s cannot confirm the pending trade', async field => {
+  const h = fixture();
+  h.controller.results = null;
+  const row = {...h.row, receipt: {...h.receipt}};
+  if (field === 'receiptId') row.receipt.commandId = '00000000-0000-4000-8000-000000000007';
+  if (field === 'operation') row.receipt.operation = 'SELL';
+  if (field === 'commandId') row.commandId = '00000000-0000-4000-8000-000000000007';
+  if (field === 'action') row.action = 'service_shop_sell';
+  h.post.resolve({command: row});
+  await h.controller.submit(h.shop, h.shop.buy[0], 'BUY');
+  expect(h.controller.state).toBe('UNCERTAIN');
+  expect(h.controller.pending.commandId).toBe(commandId);
+  expect(h.saved.has('merchant-pending-7')).toBe(true);
+  expect(h.requests).toHaveLength(1);
+});
+
+it('Q20 delayed receipt completes without overwriting newer Native values or cached categories', async () => {
+  const h = fixture();
+  const work = h.controller.submit(h.shop, h.shop.buy[0], 'BUY');
+  const newer = {...h.snapshot, revision: 30, zeny: 2500, inventoryGeneration: 20};
+  h.controller.snapshot = newer;
+  h.controller.category = 'weapons';
+  h.controller.cache.set('fixture:weapons', h.shop.buy);
+  h.bus.deliver({command: h.row});
+  await work;
+  expect(h.controller.state).toBe('CONFIRMED');
+  expect(h.controller.snapshot).toBe(newer);
+  expect(h.controller.category).toBe('weapons');
+  expect(h.controller.cache.get('fixture:weapons')).toBe(h.shop.buy);
+  expect(h.requests).toHaveLength(1);
+  expect(h.controller.pending).toBeNull();
+  h.post.resolve({command: {...h.row, status: 'QUEUED'}});
+});
+
+it.each([false, true])('Q20 two consecutive SELLs use Native inventory pushes, not GET (inventory first=%s)', async inventoryFirst => {
+  const h = fixture('SELL');
+  const first = h.controller.submit(h.shop, h.shop.sell[0], 'SELL');
+  if (inventoryFirst) expect(h.controller.applyInventory(h.nativeInventory(11, 21, 1))).toBe(true);
+  h.bus.deliver({command: h.row});
+  await first;
+  expect(h.controller.state).toBe('CONFIRMED');
+  if (!inventoryFirst) expect(h.controller.applyInventory(h.nativeInventory(11, 21, 1))).toBe(true);
+  const nextId = '00000000-0000-4000-8000-000000000008';
+  h.controller.newId = () => nextId;
+  const shop = h.controller.snapshot.shops[0];
+  expect(shop.sell[0].amount).toBe(1);
+  expect(shop.sell[0].inventoryGeneration).toBe(11);
+  const second = h.controller.submit(shop, shop.sell[0], 'SELL');
+  h.bus.deliver({command: {...h.row, commandId: nextId, receipt: {...h.receipt, commandId: nextId,
+    zenyBefore: 1025, zenyAfter: 1050, inventoryGenerationBefore: 11, inventoryGenerationAfter: 12, resultingRevision: 22}}});
+  await second;
+  expect(h.controller.state).toBe('CONFIRMED');
+  expect(h.controller.pending).toBeNull();
+  expect(h.controller.applyInventory(h.nativeInventory(12, 22, 0))).toBe(true);
+  expect(h.controller.snapshot.inventory).toEqual([]);
+  expect(h.controller.snapshot.shops[0].sell).toEqual([]);
+  expect(h.controller.snapshot.zeny).toBe(1050);
+  expect(h.requests).toEqual(['/api/ro/agents/7/ownership/commands', '/api/ro/agents/7/ownership/commands']);
+  h.post.resolve({command: {...h.row, status: 'QUEUED'}});
+});
+
+it('Q20 detach discards a late receipt without clearing the stored unresolved identity', async () => {
+  const h = fixture();
+  const work = h.controller.submit(h.shop, h.shop.buy[0], 'BUY');
+  h.controller.detach();
+  h.bus.deliver({command: h.row});
+  await work;
+  expect(h.events).not.toContain('CONFIRMED');
+  expect(h.saved.has('merchant-pending-7')).toBe(true);
   expect(h.requests).toHaveLength(1);
   h.post.resolve({command: {...h.row, status: 'QUEUED'}});
 });
