@@ -53,10 +53,10 @@ test('hub down: the mirror is untrusted, pushed viewers get no periodic reload /
   const response = n.open();
   n.transport.emit(full(1, { mode: 'AUTO_FARM', owner: 'SERVER_AGENT', own: 'SERVER_AGENT', map: 'm', supply: { item: 1, amount: 2 }, hp: [9, 10], sp: [5, 6], zeny: 100, weight: [700, 2000] }));
   await sleep(10);
-  assert.ok(n.relay.mirror(7));
+  assert.ok(n.relay.position(7));
   assert.equal(frames(response, 'full').length, 1);
   n.transport.up(false);
-  assert.equal(n.relay.mirror(7), null, 'untrusted the moment the hub drops');
+  assert.equal(n.relay.position(7), null, 'untrusted the moment the hub drops');
   const loadsBefore = n.loads;
   now += 70_000;
   body.n = 1;
@@ -69,9 +69,9 @@ test('hub down: the mirror is untrusted, pushed viewers get no periodic reload /
   assert.equal(n.loads, loadsBefore, 'no /api/state read at all while the hub is down');
   assert.equal(frames(response, 'full').length, 1, 'no new full carrying the stale mirror');
   n.transport.up(true);
-  assert.equal(n.relay.mirror(7), null, 'still untrusted until the hub answers the re-SUB');
+  assert.equal(n.relay.position(7), null, 'still untrusted until the hub answers the re-SUB');
   n.transport.emit(full(9, { hp: [8, 10] }));
-  assert.equal(n.relay.mirror(7).seq, 9);
+  assert.equal(n.relay.position(7).seq, 9);
   closeAll(n.broker);
   delete body.n;
 });
@@ -158,11 +158,13 @@ test('a last id for another character is ignored and the connect gets a full', a
   await sleep(10);
   assert.equal(frames(same, 'full').length, 0, 'same character: replay');
   assert.equal(frames(same, 'delta').length, 2);
+  const snapshots = n.transport.snapshots.length;
   const other = n.open({ lastEventId: 'e1:3', lastCid: '8', token: 'tok-1-aaaaaa', resume: true });
-  assert.equal(frames(other, 'full').length, 1, 'mirror immediately supplies a full without replay');
+  assert.equal(frames(other, 'full').length, 0, 'no replay and no full put together by the web');
+  assert.equal(n.transport.snapshots.length, snapshots + 1, 'one SNAP asks Native for the baseline');
   n.transport.emit(full(6));
   await sleep(10);
-  assert.equal(frames(other, 'full').length, 2, 'later Native full also delivered');
+  assert.equal(frames(other, 'full').length, 1, 'the Native full is delivered');
   assert.equal(frames(other, 'delta').length, 0);
   closeAll(n.broker);
 });
@@ -360,14 +362,14 @@ test('hub reconnect re-sends SUB for the holder and receives a new full', async 
   const a = A.open({ token: 'tok-a-aaaaaa' });
   await sleep(10);
   A.transport.disconnect();
-  assert.equal(A.relay.mirror(7), null);
+  assert.equal(A.relay.position(7), null);
   hub.holders.set(7, { token: 'tok-other-xxxx', conn: hub.connect() }); // another node took it while we were away
   A.transport.reconnect();
   await sleep(10);
   assert.equal(A.transport.calls.at(-1)[0], 'SUB');
   assert.equal(frames(a, 'taken').length, 0);
   assert.equal(hub.holders.get(7).token, 'tok-a-aaaaaa');
-  assert.equal(A.relay.mirror(7).seq, 2);
+  assert.equal(A.relay.position(7).seq, 2);
   closeAll(A.broker);
   A.relay.stop();
 });

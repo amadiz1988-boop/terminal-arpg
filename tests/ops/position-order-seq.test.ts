@@ -18,6 +18,7 @@ const mutation = mutationJson ? JSON.parse(mutationJson) : null;
 const base = pathToFileURL(root + '/');
 const {PaNotifyRelay} = await import(new URL('ops/ro-stack/pa-notify-relay.mjs', base));
 const {writeFull} = await import(new URL('ops/ro-stack/state-sse-helpers.mjs', base));
+const {createLiveProjection} = await import(new URL('ops/ro-stack/pa-live-projection.mjs', base));
 let deltaSource = readFileSync(root + '/ops/ro-stack/dashboard/state-delta.js', 'utf8');
 if (mutation?.file.endsWith('.js')) {
   if (deltaSource.split(mutation.from).length !== 2) throw Error('MUTATION_TARGET_NOT_UNIQUE');
@@ -33,6 +34,7 @@ const client = ctx.StateDelta.createDeltaClient({apply: p => { if (p.derived?.pl
 const transport = {onEvent() {}, onTaken() {}, onReject() {}, subscribe() {}, unsubscribe() {}, requestSnapshot: () => true, onState() {}, drop() {}};
 let clock = 1_700_000_000_000;
 const relay = new PaNotifyRelay({transport, clock: () => (clock += 10)});
+const live = createLiveProjection({relay, clock: () => clock});
 const forwarded = [];
 relay.listeners.add(event => forwarded.push(event));
 relay.subscribe(7, 'token');
@@ -43,7 +45,7 @@ const lastX = () => shownX.at(-1);
 // The full that the state stream writes for a viewer from the relay mirror (connect / resume / refresh).
 function mirrorFull() {
   const frames = [];
-  const host = {relay, metrics: {frames: 0, fulls: 0, patches: 0, unchanged: 0}, clock: () => clock, write: (_viewer, frame) => frames.push(frame)};
+  const host = {relay, live, metrics: {frames: 0, fulls: 0, patches: 0, unchanged: 0}, clock: () => clock, write: (_viewer, frame) => frames.push(frame)};
   writeFull.call(host, {characterId: 7, wantFull: 'resume'}, null, 'h');
   return JSON.parse(/^data: (.*)$/m.exec(frames[0])[1]);
 }
@@ -55,7 +57,7 @@ if (scenario === 'A' || scenario === 'B' || scenario === 'C') {
   relay.handle(nativeFull(1, 19));
   if (scenario === 'A') {
     assert.equal(forwarded.length, before, 'relay drops a late full with an older seq');
-    assert.deepEqual([relay.mirror(7).seq, relay.mirror(7).f.x], [2, 40], 'mirror keeps the newer position');
+    assert.deepEqual([live.mirror(7).seq, live.mirror(7).f.x], [2, 40], 'mirror keeps the newer position');
   } else if (scenario === 'B') {
     const full = mirrorFull();
     assert.equal(full.seq, 2, 'mirror-built full carries the mirror seq');
@@ -112,8 +114,8 @@ for (const row of ['A', 'B', 'C', 'D', 'E', 'F'])
 const mutations = [
   {name:'relay-keeps-late-old-full', file:'/pa-notify-relay.mjs', scenario:'A',
     from:'event.seq < channel.seq ||', to:'false ||', assertion:'relay drops a late full with an older seq'},
-  {name:'relay-delta-skips-merge', file:'/pa-notify-relay.mjs', scenario:'B',
-    from:'channel.f = mergeFields(channel.f, event.f);', to:'', assertion:'mirror-built full does not move the character back'},
+  {name:'relay-delta-skips-merge', file:'/pa-live-projection.mjs', scenario:'B',
+    from:'entry.f = mergeFields(entry.f, event.f);', to:'', assertion:'mirror-built full does not move the character back'},
   {name:'browser-no-old-seq-drop', file:'/state-delta.js', scenario:'D',
     from:'epoch === data.epoch && data.seq < last', to:'epoch === data.epoch && false', assertion:'browser drops a full with an older seq'},
   {name:'browser-seq-ignores-epoch', file:'/state-delta.js', scenario:'E',

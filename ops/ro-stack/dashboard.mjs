@@ -440,7 +440,7 @@ const stateSseBroker = new StateSseBroker({
   trace: process.env.STATE_SSE_LATENCY_TRACE === '1',
   maximumConcurrentWakeLoads: wakeLoadLimit(process.env.RO_DB_POOL_SIZE),
 });
-const pushReadModel = createPushReadModel({mirror: id => stateSseBroker.relay?.mirror(id), classify: inventoryItemFacts});
+const pushReadModel = createPushReadModel({mirror: id => stateSseBroker.live.mirror(id), classify: inventoryItemFacts});
 // G8L-211 W-HUNT-a (M5, control ruling 5): the session capability cache. Read once when a session connects (the entry read), then
 // only Native pushes change it (relay onEvent below). Command handlers read it from memory; never the DB, never the relay mirror.
 const sessionCapabilities = createSessionCapabilityCache({ load: async (account) => {
@@ -459,7 +459,7 @@ if (!stateSseBroker.relay) console.warn('COMMAND_ADMISSION_RELAY_DISABLED set PE
 function awaitLiveRevision(charId, revision, timeoutMs) {
   assertHandlerNativeWaitAllowed("awaitLiveRevision");
   return withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::awaitLiveRevision::call:awaitLiveRevisionOnRelay", "(stateSseBroker.relay,charId,revision,timeoutMs,{onAbort:wake)", "awaitLiveRevisionOnRelay", () => awaitLiveRevisionOnRelay(stateSseBroker.relay, charId, revision, timeoutMs,
-    { onAbort: wake => farmOperations.onSuperseded(wake) }));
+    { onAbort: wake => farmOperations.onSuperseded(wake), live: stateSseBroker.live }));
 }
 // TODO(#55): reserved Native gameplay body, consumed directly without log/status reads.
 stateSseBroker.relay?.onEvent((event) => {
@@ -1271,7 +1271,7 @@ const commandAdmission = createCommandAdmission({ capabilities: sessionCapabilit
   mapRow: (kind, mapId) => (kind === 'farm' ? playerWorldMapProjection.farmRows : playerWorldMapProjection.townRows).get(mapId) ?? null,
   farmProfile: async (account) => withoutMap(await buildCanonicalFarmRules(account, HUNT_FARM_BASE)),
   // Town only: copy Native's revision for replace_blocked; no world decision, SQL, cache or revision wait.
-  currentRevision: (account) => stateSseBroker.relay?.healthy ? stateSseBroker.relay.mirror(Number(account.characterId))?.f?.rev : null,
+  currentRevision: (account) => stateSseBroker.relay?.healthy ? stateSseBroker.live.mirror(Number(account.characterId))?.f?.rev : null,
   enqueue: (account, charId, body, payload) => queueOwnershipCommand(account, charId, body, payload),
   allocateStat: (account, stat, body) => queueServerAgentStatPoint(account, stat, body),
   allocateSkill: (account, skillId, body) => queueServerAgentSkillPoint(account, skillId, body),
@@ -1551,7 +1551,7 @@ async function nativeDeathSupplyServicePlan(account) {
 // by the combat terminal to pick the native Event Ledger source instead of the
 // OpenKore worker text log. Tolerates a missing read model and never throws.
 function characterIsServerAgentControlled(account) {
-  const f = stateSseBroker.relay?.mirror(Number(account?.characterId))?.f;
+  const f = stateSseBroker.live.mirror(Number(account?.characterId))?.f;
   return Boolean(f && f.owner === SERVER_AGENT_OWNER && f.own === SERVER_AGENT_OWNER);
 }
 
@@ -1959,7 +1959,7 @@ async function applyLiveStatusToCharacter(account, character) {
 // Live observation is the accepted Native mirror, including pushed dialog/cold fields.
 // Missing Native fields stay unavailable (#55); a viewer never fans out into DB reads.
 function pushedControllerStatus(account) {
-  const f = stateSseBroker.relay?.mirror(Number(account.characterId))?.f;
+  const f = stateSseBroker.live.mirror(Number(account.characterId))?.f;
   const snapshot = pushReadModel.snapshot(account);
   return {available: Boolean(f), controller: f?.owner ?? null, agentMode: f?.mode ?? null,
     revision: f?.rev ?? null, liveStatus: snapshot ? {available: true, fresh: true,
@@ -1973,7 +1973,7 @@ function pushedControllerStatus(account) {
 // Command routing uses only an accepted, current relay mirror. Missing/gapped/down is unavailable, never a DB fallback.
 function commandControllerStatus(account) {
   const relay = stateSseBroker.relay;
-  const owner = relay?.healthy && relay.mirror(Number(account.characterId))?.f?.owner;
+  const owner = relay?.healthy && stateSseBroker.live.mirror(Number(account.characterId))?.f?.owner;
   return owner ? { available: true, controller: String(owner), source: 'mirror' }
     : { available: false, controller: null, unavailableReason: 'agent_status_unavailable' };
 }
@@ -1982,7 +1982,7 @@ function recordPushApplyMiss(characterId, event, now = Date.now()) {
   const id = Number(characterId);
   if (!Number.isSafeInteger(id) || now - (pushApplyMissAt.get(id) ?? 0) < 1_000) return false;
   pushApplyMissAt.set(id, now);
-  const mirror = stateSseBroker.relay?.mirror(id);
+  const mirror = stateSseBroker.relay?.position(id);
   try {
     stateSseBroker.log(safetyMissLine({characterId: id, field: 'client.push_apply', server: 'APPLY_FAILED',
       native: String(event?.errorCode ?? 'PUSH_APPLY_FAILED'), detectedAt: now, epoch: mirror?.epoch ?? null, seq: mirror?.seq ?? null}));
@@ -2230,7 +2230,7 @@ const jobChangeReaders = {
     return {...createLiveStatusView(row, {maxAgeMs: LIVE_STATUS_MAX_AGE_MS}), accountId: row?.accountId, charId: row?.charId};
   }, readModel: readServerAgentReadModel, decodeHex: decodeHexText,
 };
-const gachaLive = gachaHubLive((id) => stateSseBroker.relay?.mirror(id), jobChangeReaders.readLive, (id) => stateSseBroker.relay?.released(id) ?? null);
+const gachaLive = gachaHubLive((id) => stateSseBroker.live.mirror(id), jobChangeReaders.readLive, (id) => stateSseBroker.live.released(id) ?? null);
 
 async function readCardSynthesisSnapshot(account) {
   return readCardSynthesisModel(account, { readState: readAgentStateRow,
@@ -3138,7 +3138,7 @@ async function queueOwnershipCommand(
     }
   }
   const stateRevision = body.expectedRevision === STATE_REVISION;
-  const mirror = stateRevision && stateSseBroker.relay?.healthy ? stateSseBroker.relay.mirror(charId) : null;
+  const mirror = stateRevision && stateSseBroker.relay?.healthy ? stateSseBroker.live.mirror(charId) : null;
   const expectedRevision = stateRevision ? Number(mirror?.f?.rev) : Number(body.expectedRevision);
   // Nothing is written yet and the answer depends on memory state only: a refusal (command-admission-mark.mjs).
   if (stateRevision && (!mirror || mirror.f?.rev == null))
@@ -3421,7 +3421,7 @@ async function queueOwnershipCommand(
   // G8L-211 P-ASYNC-Q: the mirror revision is only good for the relay generation it came from. Every await above is
   // behind us, so check that generation once more; a new epoch is refused before anything is written.
   if (stateRevision) {
-    const currentMirror = stateSseBroker.relay?.healthy ? stateSseBroker.relay.mirror(charId) : null;
+    const currentMirror = stateSseBroker.relay?.healthy ? stateSseBroker.live.mirror(charId) : null;
     if (!currentMirror || currentMirror.epoch !== mirror.epoch ||
         ((action === 'allocate_stat_point' || action === 'allocate_skill_point') && currentMirror.f?.owner !== SERVER_AGENT_OWNER))
       throw new HttpError(503, '系統狀態暫時無法讀取，已停止操作以保護角色', 0, '', 'refused');
@@ -9736,7 +9736,7 @@ async function handleDashboardRequest(request, response) {
             status: playerGameplayLiveStatus({...controller.liveStatus,
               charId: account.characterId, accountId: account.accountId,
               controlOwner: controller.controller,
-              ownershipState: stateSseBroker.relay?.mirror(Number(account.characterId))?.f?.own,
+              ownershipState: stateSseBroker.live.mirror(Number(account.characterId))?.f?.own,
               agentMode: controller.agentMode, runtimePhase: rawLive?.runtimePhase}, account, LIVE_STATUS_MAX_AGE_MS),
           };
         }

@@ -77,17 +77,20 @@ for (const [label, extra] of [
   ['forceFull', { resume: true, forceFull: true }],
   ['epoch mismatch', { resume: true, lastEventId: 'old:1' }],
   ['ring miss', { resume: true, lastEventId: 'e1:0' }],
-]) test(`same-token replay-null + mirror sends hotFull immediately: ${label}`, () => {
+]) test(`same-token replay-null on a held channel requests one SNAP and takes the Native answer: ${label}`, () => {
   const h = brokerRig();
   try {
     h.open(); h.transport.emit(full(10, { hp: [8, 10] }));
     const calls = h.transport.calls.length, snaps = h.transport.snapshots.length;
     const r = h.open(extra);
-    const frames = r.writes.filter(f => f.includes('event: full\n'));
+    const fulls = () => r.writes.filter(f => f.includes('event: full\n'));
+    assert.equal(fulls().length, 0, 'no full put together by the web');
+    assert.equal(h.transport.snapshots.length, snaps + 1, 'one SNAP asks Native for the baseline');
+    h.transport.emit(full(11, { hp: [8, 10] }));
+    const frames = fulls();
     assert.equal(frames.length, 1);
     assert.deepEqual(JSON.parse(frames[0].match(/^data: (.+)$/m)[1]).f.hp, [8, 10]);
     assert.equal(h.transport.calls.length, calls, 'same-token channel reused');
-    assert.equal(h.transport.snapshots.length, snaps, 'mirror needs no SNAP');
     assert.equal(h.reads(), 0);
   } finally { h.close(); }
 });

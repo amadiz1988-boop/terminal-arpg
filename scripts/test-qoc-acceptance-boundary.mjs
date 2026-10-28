@@ -43,7 +43,7 @@ test('fresh acceptance must not read the command table after INSERT', async () =
 test('a missing push mirror must fail closed without a controller SQL read', async () => {
   let reads = 0;
   const controller = runInNewContext(`${fn('commandControllerStatus')}\ncommandControllerStatus`, {
-    stateSseBroker: { relay: { mirror: () => null } }, OPENKORE_OWNER: 'OPENKORE',
+    stateSseBroker: { relay: { position: () => null }, live: { mirror: () => null } }, OPENKORE_OWNER: 'OPENKORE',
     readAgentStateRow: async () => { reads += 1; return { controlOwner: 'SERVER_AGENT' }; },
     agentStateSchemaUnavailable: () => false,
   });

@@ -136,7 +136,7 @@ async function runScenarios(row, ex, env, page, counter) {
   // Non-delivery is committed by Web, not emitted by Native. Exercise its real existing command-frame producer.
   const webPush = abandonControl(row) ? createCommandResultPush({
     sql: () => {throw Error('A3_WORLD_READ:delivery push read the database');}, clock: () => 1,
-    broker: {relay: {mirror: () => ({epoch: 'e1'})}, publish: event => events.push(event)},
+    broker: {relay: {position: () => ({epoch: 'e1'})}, publish: event => events.push(event)},
   }) : null;
   const relayed = frame => {
     const before = events.length;

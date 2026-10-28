@@ -8,6 +8,7 @@ import {createPushReadModel, createConnectionChatCache, restrictChatCapability} 
 import {createQueryCounter, queryCounterResponse, queueFullResponse} from '../ops/ro-stack/dashboard-query-monitor.mjs';
 import {publicChatCapability} from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
 import {PaNotifyRelay} from '../ops/ro-stack/pa-notify-relay.mjs';
+import {createLiveProjection} from '../ops/ro-stack/pa-live-projection.mjs';
 import {StateSseBroker} from '../ops/ro-stack/state-sse.mjs';
 import {FakeTransport, full} from './g211-notify-fixtures.mjs';
 const baseline = process.env.G211_R14E7_BASELINE === '1';
@@ -62,9 +63,9 @@ test('r14e7 push supply alone renders the real title label; AUTO_FARM/IDLE clear
 });
 
 test('r14e7 currentCharacterLiveSnapshot reads only the trusted mirror, missing dialog/fields never hit SQL', async () => {
-  const transport = new FakeTransport(), relay = new PaNotifyRelay({transport});
+  const transport = new FakeTransport(), relay = new PaNotifyRelay({transport}), live = createLiveProjection({relay});
   relay.subscribe(7, 'fixture'); transport.up(true);
-  const model = createPushReadModel({mirror: id => relay.mirror(id)}); relay.onEvent(e => model.accept(e));
+  const model = createPushReadModel({mirror: id => live.mirror(id)}); relay.onEvent(e => model.accept(e));
   let reads = 0;
   const a = dashboard.indexOf('async function currentCharacterLiveSnapshot('), b = dashboard.indexOf('\n// ---------------------------------------------------------------------------', a);
   const snapshot = vm.runInNewContext(dashboard.slice(a,b) + '\ncurrentCharacterLiveSnapshot', {
@@ -77,7 +78,7 @@ test('r14e7 currentCharacterLiveSnapshot reads only the trusted mirror, missing 
       const live = await snapshot(account); assert.equal(live.hp, 10);
       assert.equal(live.inventory[0].inventoryGeneration, 4); assert.equal(live.npcDialog, undefined);
     }
-    transport.emit({v: 1, t: 'service', cid: 7, epoch: relay.mirror(7).epoch,
+    transport.emit({v: 1, t: 'service', cid: 7, epoch: relay.position(7).epoch,
       state: {derived: {npcDialog: {active: true, message: 'Native'}}, grindHubTransition: {authoritativeSavePoint: {map: 'g8l_hub', x: 1, y: 2}}}});
     assert.equal((await snapshot(account)).npcDialog.message, 'Native');
     assert.equal(model.savePoint(7).map, 'g8l_hub');
@@ -96,8 +97,8 @@ test('r14e7 inactive/unknown supply stage preserves the existing title-stage all
 });
 
 test('r14e7 N viewers x idle ticks produce zero extra DB reads; push/reconnect changes chat without per-request reads', async () => {
-  const transport = new FakeTransport(), relay = new PaNotifyRelay({transport});
-  const model = createPushReadModel({mirror: id => relay.mirror(id)}); relay.onEvent(e => model.accept(e));
+  const transport = new FakeTransport(), relay = new PaNotifyRelay({transport}), live = createLiveProjection({relay});
+  const model = createPushReadModel({mirror: id => live.mirror(id)}); relay.onEvent(e => model.accept(e));
   let reads = 0, stateReads = 0, idleNow = Date.now();
   const counter = createQueryCounter();
   const cache = createConnectionChatCache({load: async a => {
@@ -127,7 +128,7 @@ test('r14e7 N viewers x idle ticks produce zero extra DB reads; push/reconnect c
       }
     }
     assert.equal(reads - before, 0); assert.equal(stateReads, 0);
-    transport.emit({v: 1, t: 'delta', cid: 7, epoch: relay.mirror(7).epoch, seq: 2, f: {rev: 2, resident: false}});
+    transport.emit({v: 1, t: 'delta', cid: 7, epoch: relay.position(7).epoch, seq: 2, f: {rev: 2, resident: false}});
     assert.equal((await cache.read(viewers[0])).outbound, false);
     assert.equal((await cache.read(viewers[0])).stateRow.revision, 2); assert.equal(reads, before);
     await cache.connect({...account}); assert.equal(reads, before, 'reconnect shares the character baseline');

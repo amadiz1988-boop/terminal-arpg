@@ -1,7 +1,8 @@
 import { assertHandlerNativeWaitAllowed } from './persistent-agent/handler-native-wait-context.mjs';
 // G8L-211: Web side of the Native active-notify channel. Native (map-server) is
 // the subscription hub; this node subscribes per character that has a live SSE
-// viewer and mirrors the ordered plain-JSON stream. Wire format:
+// viewer and forwards the ordered plain-JSON stream, holding only sequence facts (epoch, seq, gone, ring); field values
+// live in the consumer projection (pa-live-projection.mjs). Wire format:
 // docs/g211/notify-wire-protocol.md. The transport is an interface
 // (start/stop/subscribe/unsubscribe/requestSnapshot/onEvent/onState) so Redis can replace TCP.
 // G8L-211 P0 (W-P0b): the relay stays thin. It never retries a REJECT (the page's gated reconnect does), forgets its reconnect backoff
@@ -26,24 +27,6 @@ const GACHA_HINT_KEYS = new Set(['v', 't', 'cid', 'epoch', 'serviceKind', 'rev',
 const uint = (n) => Number.isSafeInteger(n) && n >= 0;
 export const validGachaHint = (event) => Object.keys(event).every((key) => GACHA_HINT_KEYS.has(key)) &&
   uint(event.rev) && uint(event.gen) && uint(event.ts) && (event.lost === undefined || (Number.isSafeInteger(event.lost) && event.lost >= 1));
-
-// Inventory d contains changed slots, each the whole slot (Native item_json: i/id/n always, other fields absent = 0),
-// so a slot replaces the mirrored one; other objects merge one level and scalars/arrays replace.
-export function mergeFields(base, patch) {
-  const result = { ...(base ?? {}) };
-  for (const [key, value] of Object.entries(patch ?? {})) {
-    if (key === 'inv' && Array.isArray(value?.d)) {
-      const slots = new Map((result.inv?.d ?? []).map(item => [item.i ?? item.inventoryIndex, item]));
-      for (const item of value.d) {
-        const slot = item.i ?? item.inventoryIndex;
-        if ((item.n ?? item.amount) === 0) slots.delete(slot);
-        else slots.set(slot, item);
-      }
-      result.inv = { ...result.inv, ...value, d: [...slots.values()] };
-    } else result[key] = isObject(value) && isObject(result[key]) ? { ...result[key], ...value } : value;
-  }
-  return result;
-}
 
 const subLine = (verb, characterId, token) => (token ? `${verb} ${characterId} ${token}` : `${verb} ${characterId}`);
 
@@ -339,17 +322,10 @@ export class TcpHubTransport {
   }
 }
 
-// G8L-211 W2 fix3 (整合預演 r2 §1): the last pushed position of a character whose last viewer just left. A page that leaves
-// for another page (World Tree → gacha) closes its stream before the next page subscribes; for that gap the World Tree
-// check keeps the pushed map instead of the trailing live row. Bounded (newest kept, oldest dropped) and short-lived.
-export const RELEASED_POSITION_LIMIT = 1024;
-export const RELEASED_POSITION_TTL_MS = 10_000;
-
 export class PaNotifyRelay {
   constructor({ transport, ringSize = 64, snapshotRetryMs = 1_000, clock = Date.now, setTimer = setTimeout, clearTimer = clearTimeout, commandSource = 'web', random = Math.random }) {
     Object.assign(this, { transport, ringSize, snapshotRetryMs, clock, setTimer, clearTimer, random });
     this.channels = new Map();
-    this.releasedPositions = new Map(); // characterId -> { map, rev, at }
     this.listeners = new Set();
     this.healthy = false;
     this.metrics = { events: 0, gaps: 0, snapshots: 0, dropped: 0, resets: 0, droppedCommands: 0, commandEvents: 0, gachaHints: 0, rejects: 0 };
@@ -377,7 +353,7 @@ export class PaNotifyRelay {
   subscribe(characterId, token = null, { resume = false, lastSeq = null } = {}) {
     let channel = this.channels.get(characterId);
     if (!channel) {
-      channel = { cid: characterId, token, refs: 0, epoch: null, seq: 0, f: null, ring: [], awaitingFull: true, lastSnapshotAt: 0, updatedAt: 0 };
+      channel = { cid: characterId, token, refs: 0, epoch: null, seq: 0, ring: [], awaitingFull: true, lastSnapshotAt: 0 };
       this.channels.set(characterId, channel);
       this.transport.subscribe(characterId, token, resume, lastSeq);
     } else if (channel.token !== token) {
@@ -393,9 +369,9 @@ export class PaNotifyRelay {
     const channel = this.channels.get(characterId);
     if (!channel || --channel.refs > 0) return;
     this.channels.delete(characterId);
-    this.keepReleasedPosition(characterId, channel);
     this.transport.unsubscribe(characterId, channel.token);
-    this.emit({ type: 'released', cid: characterId });
+    // trusted: the channel was in step when it closed, so a consumer may keep its last pushed position for a moment.
+    this.emit({ type: 'released', cid: characterId, trusted: !channel.awaitingFull && !channel.gone && channel.epoch !== null });
   }
 
   // The hub says another connection holds the character now: forget our subscription, tell the broker.
@@ -422,26 +398,11 @@ export class PaNotifyRelay {
     this.emit({ type: 'reject', cid, token, retryMs: 5000 + Math.floor(this.random() * 5000) });
   }
 
-  // Current mirror, or null while it cannot be trusted (no full yet / gap / hub down).
-  mirror(characterId) {
+  // The last applied {epoch, seq}, or null while it cannot be trusted (no full yet / gap / hub down).
+  position(characterId) {
     const channel = this.channels.get(characterId);
     if (!channel || channel.awaitingFull || channel.epoch === null) return null;
-    return { epoch: channel.epoch, seq: channel.seq, f: channel.f, updatedAt: channel.updatedAt, changedAt: channel.changedAt, sentAt: channel.sentAt };
-  }
-
-  keepReleasedPosition(characterId, channel) {
-    this.releasedPositions.delete(characterId);
-    if (channel.awaitingFull || channel.gone || channel.epoch === null || typeof channel.f?.map !== 'string') return;
-    this.releasedPositions.set(characterId, { map: channel.f.map, rev: channel.f.rev ?? null, at: this.clock() });
-    while (this.releasedPositions.size > RELEASED_POSITION_LIMIT) this.releasedPositions.delete(this.releasedPositions.keys().next().value);
-  }
-
-  // The position kept when the last viewer left, while still recent and no newer full / gone of a new channel replaced it.
-  released(characterId) {
-    const entry = this.releasedPositions.get(characterId);
-    if (!entry) return null;
-    if (this.clock() - entry.at >= RELEASED_POSITION_TTL_MS) { this.releasedPositions.delete(characterId); return null; }
-    return { map: entry.map, rev: entry.rev };
+    return { epoch: channel.epoch, seq: channel.seq };
   }
 
   // A viewer holds this character's channel, so a full/delta can still arrive (W-SETTLE waits only then).
@@ -479,8 +440,8 @@ export class PaNotifyRelay {
 
   hubState(up) {
     this.healthy = up;
-    // Events are lost while the hub is away, so the mirror is untrusted from the moment it drops
-    // (mirror() is null, viewers fall back to the legacy state frame) until the hub answers the re-SUB with a full.
+    // Events are lost while the hub is away, so the position is untrusted from the moment it drops
+    // (position() is null, viewers fall back to the legacy state frame) until the hub answers the re-SUB with a full.
     for (const channel of this.channels.values()) { channel.awaitingFull = true; channel.lastSnapshotAt = 0; }
   }
 
@@ -492,14 +453,13 @@ export class PaNotifyRelay {
     this.emit({ type: 'resync', cid: channel.cid, epoch: channel.epoch, expected, got, reason });
   }
 
-  // The character is not on the map-server: nothing to mirror until the hub sends a full again (Native sends it by itself
+  // The character is not on the map-server: nothing to forward until the hub sends a full again (Native sends it by itself
   // once the character is resident). r tells the browser why: NOT_RESIDENT (not loaded yet) or FORGET (it left).
   handleGone(channel, event) {
     if (channel.epoch === event.epoch && event.seq <= channel.seq) { this.metrics.dropped += 1; return; }
     this.metrics.events += 1;
     const r = typeof event.r === 'string' && event.r ? event.r : undefined;
-    this.releasedPositions.delete(channel.cid);
-    Object.assign(channel, { awaitingFull: true, gone: true, goneReason: r, epoch: event.epoch, seq: event.seq, f: null, ring: [] });
+    Object.assign(channel, { awaitingFull: true, gone: true, goneReason: r, epoch: event.epoch, seq: event.seq, ring: [] });
     this.emit({ type: 'gone', cid: channel.cid, epoch: event.epoch, seq: event.seq, r });
   }
 
@@ -536,30 +496,25 @@ export class PaNotifyRelay {
     // Native send time (ms epoch) kept apart from the receive time: a late-arriving old sample must not look new.
     const sent = Number.isFinite(event.ts) && event.ts > 1e12 && event.ts <= now ? event.ts : now;
     if (event.t === 'full') {
-      // A full older than what the mirror already applied (same epoch) is stale.
+      // A full older than what the relay already applied (same epoch) is stale.
       if (channel.epoch === event.epoch && (event.seq < channel.seq || (channel.gone && event.seq === channel.seq))) { this.metrics.dropped += 1; return; }
-      // Native puts the slot list only in a fresh-baseline full (SUB, SNAP, epoch, after gone: d:[], then the slot records
-      // as deltas). A map-change full (r=MAP: warp, teleport, respawn) carries inv {gen,n} without d: the viewer already
-      // holds the bag (Native inventory_feed / set_resync_handler). Same epoch and a mirror in step keep their slots.
-      const slots = channel.epoch === event.epoch && !channel.awaitingFull && Array.isArray(channel.f?.inv?.d) ? channel.f.inv.d : null;
+      // inStep: same epoch and no full awaited, so a consumer's bag still belongs to this channel (a map-change full carries no
+      // inv.d; Native inventory_feed / set_resync_handler). A sequence fact only: the relay keeps no slot.
+      const inStep = channel.epoch === event.epoch && !channel.awaitingFull;
       channel.epoch = event.epoch;
       channel.seq = event.seq;
-      channel.f = { ...event.f };
-      if (slots && isObject(event.f.inv) && !('d' in event.f.inv)) channel.f.inv = { ...event.f.inv, d: slots };
-      this.releasedPositions.delete(channel.cid);
       channel.awaitingFull = false;
       channel.gone = false;
-      channel.updatedAt = now;
-      channel.changedAt = Object.fromEntries(Object.keys(event.f).map(key => [key, now]));
-      channel.sentAt = Object.fromEntries(Object.keys(event.f).map(key => [key, sent]));
       channel.ring = [];
-      // Viewers get the full as Native sent it (their client keeps its bag the same way); only the mirror holds the kept slots.
-      this.emit({ type: 'full', cid: channel.cid, epoch: event.epoch, seq: event.seq, ts: event.ts, reason: event.r ?? 'native', f: event.f, updatedAt: channel.updatedAt, changedAt: channel.changedAt, sentAt: channel.sentAt });
+      // Viewers get the full as Native sent it; the per-key times are computed here, never stored.
+      const changedAt = Object.fromEntries(Object.keys(event.f).map(key => [key, now]));
+      const sentAt = Object.fromEntries(Object.keys(event.f).map(key => [key, sent]));
+      this.emit({ type: 'full', cid: channel.cid, epoch: event.epoch, seq: event.seq, ts: event.ts, reason: event.r ?? 'native', f: event.f, updatedAt: now, changedAt, sentAt, inStep });
       return;
     }
     if (channel.gone) {
       // Logout: Native sends gone NOT_RESIDENT, the closing PHASE as the next seq (r=RELEASED, resident:false), then gone
-      // FORGET. Only that next-seq closing delta is forwarded as it is; the mirror stays empty (a full is still awaited). Any
+      // FORGET. Only that next-seq closing delta is forwarded as it is; a full is still awaited. Any
       // other delta, a gap, a duplicate or another epoch waits for the full as before.
       if (event.t === 'delta' && event.epoch === channel.epoch && event.seq === channel.seq + 1 && (event.r === 'RELEASED' || event.f?.resident === false)) {
         channel.seq = event.seq;
@@ -573,7 +528,6 @@ export class PaNotifyRelay {
       this.metrics.resets += 1;
       channel.epoch = event.epoch;
       channel.seq = 0;
-      channel.f = null;
       this.resync(channel, 'epoch', null, event.seq);
       this.metrics.dropped += 1;
       return;
@@ -586,10 +540,7 @@ export class PaNotifyRelay {
       this.resync(channel, 'gap', channel.seq + 1, event.seq);
       return;
     }
-    for (const key of Object.keys(event.f)) if (JSON.stringify(channel.f?.[key]) !== JSON.stringify(event.f[key])) { (channel.changedAt ??= {})[key] = now; (channel.sentAt ??= {})[key] = sent; }
-    channel.f = mergeFields(channel.f, event.f);
     channel.seq = event.seq;
-    channel.updatedAt = now;
     const delta = { type: 'delta', cid: channel.cid, epoch: event.epoch, seq: event.seq, ts: event.ts, u: event.u, r: event.r, f: event.f };
     channel.ring.push(delta);
     if (channel.ring.length > this.ringSize) channel.ring.shift();

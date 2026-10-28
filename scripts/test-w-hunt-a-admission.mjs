@@ -280,11 +280,12 @@ test('fix1 dashboard town revision wiring copies only a healthy accepted mirror 
   const begin = dashboard.indexOf('const commandAdmission = createCommandAdmission(');
   const end = dashboard.indexOf('\nconst commandRow =', begin);
   let deps, mirrorReads = 0, snapshotReads = 0;
-  const relay = { healthy: true, mirror: cid => { assert.equal(cid, CID); mirrorReads += 1; return mirror; } };
+  const read = cid => { assert.equal(cid, CID); mirrorReads += 1; return mirror; };
+  const relay = { healthy: true, position: read }, live = { mirror: read };
   let mirror = { f: { rev: 81 } };
   vm.runInNewContext(dashboard.slice(begin, end), {
     createCommandAdmission: value => { deps = value; return {}; }, sessionCapabilities: {},
-    stateSseBroker: { relay }, Number,
+    stateSseBroker: { relay, live }, Number,
     pushReadModel: { snapshot() { snapshotReads += 1; throw new Error('no world snapshot'); } },
   });
   assert.equal(deps.currentRevision(ACCOUNT), 81);

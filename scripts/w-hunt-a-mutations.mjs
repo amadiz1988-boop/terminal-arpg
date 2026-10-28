@@ -56,8 +56,8 @@ export const MUTANTS = [
   m('N1', DASH, 'farmRules.supplyServiceRoute = services.shopServiceRoute;', "farmRules.supplyServiceRoute = 'g8l_hub';", 'real builder emits the wrong Native route type'),
   m('N2', ADMIT, "row.id === 'travel.town' ? currentRevision(account) : UNCOMPARED_REVISION", 'UNCOMPARED_REVISION', 'town fixed revision zero'),
   m('N3', ADMIT, 'if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0)', 'if (false)', 'missing town revision admitted'),
-  m('N4', DASH, 'stateSseBroker.relay?.healthy ? stateSseBroker.relay.mirror(Number(account.characterId))?.f?.rev : null', '0', 'dashboard town revision wiring is constant'),
-  m('N5', DASH, 'stateSseBroker.relay?.healthy ? stateSseBroker.relay.mirror(Number(account.characterId))?.f?.rev : null', 'stateSseBroker.relay.mirror(Number(account.characterId))?.f?.rev', 'down relay donates stale revision'),
+  m('N4', DASH, 'stateSseBroker.relay?.healthy ? stateSseBroker.live.mirror(Number(account.characterId))?.f?.rev : null', '0', 'dashboard town revision wiring is constant'),
+  m('N5', DASH, 'stateSseBroker.relay?.healthy ? stateSseBroker.live.mirror(Number(account.characterId))?.f?.rev : null', 'stateSseBroker.live.mirror(Number(account.characterId))?.f?.rev', 'down relay donates stale revision'),
   m('N6', 'scripts/lib/w2-refused-codes.mjs', '...commandAdmissionSites()', '', 'new module disappears from refusal scan'),
   m('N7', 'ops/ro-stack/dashboard/reason-text.json', '"invalid_destination":', '"fix1_removed_destination":', 'new refusal has no single-table sentence'),
 ];
@@ -80,8 +80,17 @@ for (const mutant of selected) {
   writeFileSync(mutant.file, original.replace(from, from.includes('\r\n') ? mutant.to.replace(/\n/g, '\r\n') : mutant.to));
   try {
     const run = runTests();
+    // A kill is a TAP assertion failure (`code: 'ERR_ASSERTION'`). A mutant that does not parse,
+    // cannot be loaded, or times the runner out is not a kill (Stryker: compile/runtime error and
+    // timeout are not "killed"). Read those off the TAP diagnostic lines: a failing match prints
+    // the whole dashboard as bare lines, and that file contains `instanceof SyntaxError` as
+    // ordinary source. A load failure is a `# SyntaxError:` comment; a timeout names
+    // `testTimeoutFailure` as its failureType. The same words appended as their own line (the
+    // reporter self-test) count too.
+    const ownLine = /^# (SyntaxError|ERR_MODULE_NOT_FOUND)|^(testTimeoutFailure|SyntaxError: |ERR_MODULE_NOT_FOUND)/;
+    const diagnostics = run.stdout.split('\n').filter(line => /^ {2}(failureType|error|code|name): /.test(line) || ownLine.test(line)).join('\n');
     const failed = !run.error && run.status === 1 && /^# fail [1-9]\d*$/m.test(run.stdout) &&
-      /ERR_ASSERTION|AssertionError/.test(run.stdout) && !/testTimeoutFailure|SyntaxError|ERR_MODULE_NOT_FOUND/.test(run.stdout);
+      /^ {2}code: 'ERR_ASSERTION'$/m.test(diagnostics) && !/testTimeoutFailure|SyntaxError|ERR_MODULE_NOT_FOUND/.test(diagnostics);
     console.log(`${mutant.id} ${failed ? 'KILLED' : run.error || run.status ? 'INVALID' : 'SURVIVED'} ${mutant.why}`);
     for (const line of run.stdout.split('\n').filter(line => /^not ok\b/.test(line))) console.log('  ' + line);
     if (!failed) { survivors.push(mutant.id); console.log(`${run.error ?? ''}\n${run.stdout}\n${run.stderr}`); }

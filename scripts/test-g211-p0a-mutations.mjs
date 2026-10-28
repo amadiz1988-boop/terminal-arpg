@@ -13,7 +13,7 @@ const SSE = 'ops/ro-stack/state-sse.mjs', DELTA = 'ops/ro-stack/dashboard/state-
 const LIMIT = 'scripts/test-g211-viewer-limit.mjs', CONVERGE = 'scripts/test-g211-reconnect-converge.mjs', STORM = 'scripts/test-g211-full-storm.mjs', FACTS = 'scripts/test-g211-itemfacts-storm.mjs';
 const MUTANTS = [
   ['m1 over the cap: no close', SSE, `      this.close(viewer);\n      return false;\n    }\n    let accepted;`, `      return false;\n    }\n    let accepted;`, [LIMIT]],
-  ['m2 drain re-sends a full again', SSE, `        viewer.stalledAt = null;\n`, `        viewer.stalledAt = null;\n        if (!viewer.closed && this.relay.mirror(viewer.characterId)) this.hotFull(viewer, this.relay.mirror(viewer.characterId), 'drain');\n`, [LIMIT, STORM]],
+  ['m2 drain re-sends a full again', SSE, `        viewer.stalledAt = null;\n`, `        viewer.stalledAt = null;\n        if (!viewer.closed && this.live.mirror(viewer.characterId)) this.hotFull(viewer, this.live.mirror(viewer.characterId), 'drain');\n`, [LIMIT, STORM]],
   ['m3 cap boundary > becomes >=', SSE, `if (pending + bytes > this.maximumViewerBufferBytes)`, `if (pending + bytes >= this.maximumViewerBufferBytes)`, [LIMIT]],
   ['m4 frames dropped while waiting for drain', SSE, `    let accepted;\n    try { accepted = response.write(frame); }`, `    if (viewer.stalledAt !== null) return false;\n    let accepted;\n    try { accepted = response.write(frame); }`, [LIMIT, 'scripts/test-state-sse-command-replay.mjs']],
   ['m5 cap 16 KiB', SSE, `maximumViewerBufferBytes = 512 * 1024,`, `maximumViewerBufferBytes = 16 * 1024,`, [STORM]],
@@ -32,7 +32,7 @@ const MUTANTS = [
   ['m15 no keepalive', SSE, `response.socket?.setKeepAlive?.(true, 15_000); `, ``, ['scripts/test-state-sse.mjs']],
   ['m16 service page reconnects after giving up', PUSH, `if (!lock.isExpired()) retry.start(retryMs);`, `retry.start(retryMs);`, [CONVERGE]],
   ['m17 hidden drops counted', DELTA, `if (everUp && !locked && isVisible() && ++drops > maxDrops)`, `if (everUp && !locked && ++drops > maxDrops)`, [CONVERGE]],
-  ['m18 drops counted before the first full', DELTA, `if (everUp && !locked && isVisible() && ++drops > maxDrops)`, `if (!locked && isVisible() && ++drops > maxDrops)`, [CONVERGE]],
+  ['m18 drops counted before the first full', DELTA, `if (everUp && !locked && isVisible() && ++drops > maxDrops)`, `if (!locked && isVisible() && ++drops > maxDrops)`, [CONVERGE, 'scripts/test-g211-lock-drops-after-first-full.mjs']],
   ['m19 a stable connection does not restart the count', DELTA, `        if (stable) drops = 0;\n`, ``, [CONVERGE]],
   ['m21 failed tries counted as drops', DELTA, `if (everUp && !locked && isVisible() && ++drops > maxDrops)`, `if (everUp && isVisible() && ++drops > maxDrops)`, [CONVERGE, 'scripts/test-g211-snapback-r13b.mjs']],
   ['m22 coming back from the background keeps the backoff', DELTA, `      hidden() { attempt = 0; if`, `      hidden() { if`, ['scripts/test-g211-snapback-r14.mjs']],

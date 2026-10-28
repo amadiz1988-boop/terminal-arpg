@@ -90,7 +90,7 @@ for (const delayed of [false, true]) test(`r14e6 B88: ${delayed ? 'delayed' : 's
   } finally {for (const v of [...broker.viewers]) broker.close(v); relay.stop();}
 });
 
-test('r14e6 B88: reconnect sends the valid mirror immediately, then applies the new Native bag', async () => {
+test('r14e6 B88: reconnect requests one SNAP and applies the Native bag it answers with', async () => {
   const transport = new FakeTransport(), relay = new PaNotifyRelay({transport}); transport.up(true);
   let reads = 0;
   const broker = new StateSseBroker({relay, loadState: async () => {reads++; throw Error('forbidden connect read');}});
@@ -99,14 +99,14 @@ test('r14e6 B88: reconnect sends the valid mirror immediately, then applies the 
     const first = response();
     broker.subscribe({response: first, accountId: 1, characterId: 7, optIn: true, token: 'bag'});
     transport.emit(full(1, {inv: {g: 1, d: [[0,501,1]]}}));
-    const next = response();
+    const next = response(), snapshots = transport.snapshots.length;
     broker.subscribe({response: next, accountId: 1, characterId: 7, optIn: true, token: 'bag', forceFull: true});
     await settle();
     const cached = next.writes.filter(s => s.includes('event: full\n'));
-    assert.equal(cached.length, 1); assert.equal(JSON.parse(cached[0].split('data: ')[1]).f.inv.g, 1);
+    assert.equal(cached.length, 0); assert.equal(transport.snapshots.length, snapshots + 1);
     transport.emit(full(2, {inv: {g: 2, d: []}})); await settle();
     const frames = next.writes.filter(s => s.includes('event: full\n'));
-    assert.equal(frames.length, 2); assert.equal(JSON.parse(frames[1].split('data: ')[1]).f.inv.g, 2);
+    assert.equal(frames.length, 1); assert.equal(JSON.parse(frames[0].split('data: ')[1]).f.inv.g, 2);
     assert.equal(reads, 0);
   } finally {for (const v of [...broker.viewers]) broker.close(v); relay.stop();}
 });

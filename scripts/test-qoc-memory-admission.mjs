@@ -14,7 +14,7 @@ const account = { accountId: 1, characterId: 7 };
 test('controller admission rejects an unhealthy relay even if an old mirror remains', async () => {
   let reads = 0;
   const run = runInNewContext(`${fn('commandControllerStatus')}; commandControllerStatus`, {
-    stateSseBroker: { relay: { healthy: false, mirror: () => ({ epoch: 'old', f: { owner: 'SERVER_AGENT', rev: 5 } }) } },
+    stateSseBroker: { relay: { healthy: false, position: () => ({ epoch: 'old', f: { owner: 'SERVER_AGENT', rev: 5 } }) }, live: { mirror: () => ({ epoch: 'old', f: { owner: 'SERVER_AGENT', rev: 5 } }) } },
     readAgentStateRow: async () => { reads++; return {}; },
     agentStateSchemaUnavailable: () => false, OPENKORE_OWNER: 'OPENKORE',
   });

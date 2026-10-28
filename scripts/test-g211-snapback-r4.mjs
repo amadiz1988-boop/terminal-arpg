@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 import { PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
+import { createLiveProjection } from '../ops/ro-stack/pa-live-projection.mjs';
 import { StateSseBroker, freshestPosition } from '../ops/ro-stack/state-sse.mjs';
 import { FakeTransport, full } from './g211-notify-fixtures.mjs';
 
@@ -19,11 +20,12 @@ test('a delayed Native full remains authoritative over a newer API body timestam
   let now = T + 2500;
   const transport = new FakeTransport();
   const relay = new PaNotifyRelay({ transport, clock: () => now });
+  const live = createLiveProjection({ relay, clock: () => now });
   transport.up(true);
   relay.subscribe(7, 'tok-1-aaaaaa');
   transport.emit({ ...full(1, { map: 'field', x: 97, y: 174 }), ts: T + 1500 });
   const body = { character: { charId: 7, x: 120, y: 180 }, derived: { map: 'field', playerX: 120, playerY: 180, updatedAt: T + 2000 } };
-  const picked = freshestPosition(relay.mirror(7), body);
+  const picked = freshestPosition(live.mirror(7), body);
   assert.deepEqual([picked.f.x, picked.f.y, picked.pt], [97, 174, T + 1500], 'body timestamps never confer Native position authority');
 });
 

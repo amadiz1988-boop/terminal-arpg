@@ -131,7 +131,7 @@ test('W3a relay: logout forwards gone NOT_RESIDENT, delta RELEASED, gone FORGET 
     assert.deepEqual(label(frames), ['gone:NOT_RESIDENT', 'delta:RELEASED', 'gone:FORGET']);
     assert.equal(frames.find((x) => x.type === 'delta').data.f.resident, false);
     assert.equal(h.relay.metrics.dropped, dropped, 'the RELEASED delta is not dropped');
-    assert.equal(h.relay.mirror(7), null, 'still waiting for a full: the RELEASED delta does not make a mirror');
+    assert.equal(h.relay.position(7), null, 'still waiting for a full: the RELEASED delta does not make a mirror');
   } finally { h.close(); }
 });
 
@@ -152,7 +152,7 @@ test('W3a relay: after gone only the next seq of the same epoch is forwarded; ga
   transport.emit({ ...delta(3, { phase: 'IDLE', resident: false }), r: 'RELEASED' });
   transport.emit({ ...delta(3, { phase: 'IDLE', resident: false }), r: 'RELEASED' });
   assert.deepEqual(events.map((e) => e.type), ['full', 'gone', 'delta'], 'the next seq is forwarded once, a duplicate is not');
-  assert.equal(relay.mirror(7), null);
+  assert.equal(relay.position(7), null);
   assert.equal(relay.requestSnapshot(7), false, 'no SNAP while gone (Native sends the full itself)');
   transport.emit(delta(5, { phase: 'IDLE' }));
   assert.equal(events.length, 3, 'a later gap still waits');
@@ -160,7 +160,7 @@ test('W3a relay: after gone only the next seq of the same epoch is forwarded; ga
   assert.equal(events.at(-1).r, 'FORGET');
   transport.emit(full(5, { phase: 'AUTO_FARM' }));
   assert.equal(events.at(-1).type, 'full');
-  assert.notEqual(relay.mirror(7), null);
+  assert.notEqual(relay.position(7), null);
 });
 
 test('W3a broker: a waiting (gone) viewer still gets the stream heartbeat, so the page never thinks the stream died', async () => {
