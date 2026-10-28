@@ -350,6 +350,11 @@
   [
     "node",
     "--max-old-space-size=2048",
+    "scripts/test-await-live-revision-live-wiring.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
     "scripts/test-card-synthesis-reveal.mjs"
   ],
   [
