@@ -55,8 +55,6 @@
     "test:eden-equipment": "node scripts/test-eden-equipment.mjs",
     "test:item-command": "node scripts/test-item-command.mjs",
     "test:combat-equipment-ui": "node scripts/test-combat-equipment-ui.mjs",
-    "test:skill-automation-ui": "node scripts/test-skill-automation-ui.mjs",
-    "test:skill-automation-modes-ui": "node scripts/test-skill-automation-modes-ui.mjs",
     "test:class-attack-skills-ui": "node scripts/test-class-attack-skills-ui.mjs",
     "test:openkore-config-schema": "node scripts/test-openkore-config-schema.mjs",
     "test:supply-recovery": "node scripts/test-supply-interruption-recovery.mjs",

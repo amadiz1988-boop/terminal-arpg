@@ -50,7 +50,7 @@ function harness(){
  ${fn('settleStatIntent')} async ${fn('sendStatIntent')} ${fn('isStatCommandRejection')} async ${fn('processStatCommandQueue')}
  this.startStat=()=>{statAuthoritativeState={hasStatRevision:false};const intent={commandId:crypto.randomUUID(),characterId:7,stat:'str',resolve(){}};statCommandQueue.push(intent);
  void StateDelta.followResult(intent.commandId,{...appCommandScope(7),charId:7,deadlineMs:null});return processStatCommandQueue(intent);};
- ${between("$('#skillList').onclick =", "\n$('#skillList').onchange")}
+ ${between("$('#skillList').onclick =", "\n$('#firstJobChoices').onclick")}
  async ${fn('confirmItemAction')}
  ${between("document.addEventListener('dblclick', async (event) => {",'\n});')+'\n});'}
  this.cancel=()=>{taken=true;resetAppCommandScope();};

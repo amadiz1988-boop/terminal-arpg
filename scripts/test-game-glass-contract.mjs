@@ -26,7 +26,9 @@ test('protected login, character select, r017 shadow and shared styles are uncha
   // G8L-211 CI recovery (ISSUES I-20): styles.css moved from eb3d476d only through two merged G8L-211 cards, so it is
   // re-pinned to 715af323b: 095a75d56 (#211, +26 lines: .connection-lock push-drop overlay) and 715af323b (C-1, +14 lines:
   // #worldMapOverlay[data-travel-waiting] pending-travel layout). login-ambient.js is unchanged since eb3d476d.
-  const laterBaseline=p=>baseline(p,'715af323b');
+  // G8L-211 F052 RETIRE (G-d): the ref moves to c99ee2b9c, which only removes the .skill-automation* rules from styles.css
+  // (-46 lines) on top of 715af323b, as the eb3d476d precedent above did for .canary-*. login-ambient.js is unchanged.
+  const laterBaseline=p=>baseline(p,'c99ee2b9c');
   for(const f of ['styles.css','login-ambient.js'])assert.equal(read(web+f),laterBaseline(web+f),f);
   assert.ok(html.includes(dashboardAssetUrl('ro-ui-kit.css')+'"'));
 });

@@ -21,12 +21,9 @@ function browser() {
 const stored = ({charId = 7, accountId = 3, action = 'abandon', status = 'ABANDONED', reason = 'COMMAND_NOT_DELIVERED', hash = 'tombstone'} = {}) =>
   [id, charId, action, 0, status, reason, '', 42, '', 17, '', hash, accountId].join('\t');
 
-test('F052 belongs to N-SKILLCFG without changing its fail-closed contract or deadline', () => {
-  const row = COMMAND_TABLE.find(row => row.id === 'skill.automation');
-  assert.equal(row.owner, 'N-SKILLCFG');
-  assert.equal(row.until, '2026-11-06');
-  assert.equal(row.native, null);
-  assert.equal(row.status, 'legacy');
+test('F052 is retired: skill.automation left the command table with its route (G-d RETIRE)', () => {
+  assert.equal(COMMAND_TABLE.find(row => row.id === 'skill.automation'), undefined);
+  assert.equal(COMMAND_TABLE.some(row => row.path === '/api/skill-automation'), false);
 });
 test('I-54 registers a wired control in the existing ownership front door, never a Native game action', async () => {
   const gate = createCommandGate({mode: 'enforce'}), writes = [];

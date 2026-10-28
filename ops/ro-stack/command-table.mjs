@@ -89,7 +89,6 @@ export const COMMAND_TABLE = Object.freeze([
   row('social.emotion', 'POST', '/api/social', { action: 'emotion' }, 'native', 'social_emotion', 'F063', 'J3', '11-17', [G, N], { registryFlow: 'F061' }),
   row('stat.allocate', 'POST', '/api/status-point', null, 'native', 'allocate_stat_point', 'F040', 'J1', '11-17', [G, N], { cells: ['stat', 'statusPoint'] }),
   row('skill.allocate', 'POST', '/api/skill-point', null, 'native', 'allocate_skill_point', 'F050', 'J1', '11-17', [G, N], { cells: ['skillPoints', 'skills'] }),
-  row('skill.automation', 'POST', '/api/skill-automation', null, 'web', null, 'F052', 'N-SKILLCFG', '11-06', [G]),
   row('supply.cycle', 'POST', '/api/supply-cycle', null, 'native', 'configure_supply_policy', 'F108', 'J3', '11-17', [G, N], { cells: ['supplyRules', 'supplyForm'] }),
   row('hunt.target', 'POST', '/api/grind-target', null, 'native', 'world_map_teleport', 'F102', 'W-HUNT', '11-06', [G, N], { ...HUNT, cells: ['grind'] }),
   row('travel.town', 'POST', '/api/world-map-teleport', null, 'native', 'world_map_teleport', 'F101', 'W-HUNT', '11-06', [G, N], { ...HUNT, cells: ['location', 'minimap'] }),

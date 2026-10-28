@@ -339,7 +339,6 @@ const voiceRoot = join(runtime, 'social-voice');
 const webRoot = join(dirname(fileURLToPath(import.meta.url)), 'dashboard');
 const dashboardStaticTarget = createDashboardStaticTarget(webRoot);
 const publicRoot = join(root, 'public');
-const skillTreePath = join(publicRoot, 'ro', 'data', 'skill-trees.json');
 const mapInfoIndexPath = join(publicRoot, 'ro', 'data', 'map-info.json');
 const standardFarmMapRegistryPath = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -433,18 +432,6 @@ const jobQuestAdapters = createJobQuestAdapterRegistry([
   KNIGHT_JOB_ADAPTER,
   CRUSADER_JOB_ADAPTER,
 ]);
-// rAthena exports every Type: Ammo item as IT_AMMO (10) in the live inventory.
-const openKoreAmmoItemTypes = Object.freeze({
-  Arrow: 10,
-  Dagger: 10,
-  Bullet: 10,
-  Shell: 10,
-  Grenade: 10,
-  Shuriken: 10,
-  Kunai: 10,
-  Cannonball: 10,
-  Throwweapon: 10,
-});
 let databaseQueue = Promise.resolve();
 const accountGate = createSerializedAccountGate();
 const loginClientAttempts = new Map();
@@ -765,18 +752,6 @@ const webExperienceTelemetry = createProductionTelemetry({
 const webExperienceHealth = createExperienceHealth();
 const playerWebObservatory = createPlayerWebObservatory();
 
-async function loadSkillAutomationDefinitions() {
-  const data = JSON.parse(await readFile(skillTreePath, 'utf8'));
-  return new Map(
-    Object.entries(data.jobs ?? {}).flatMap(([jobId, job]) =>
-      (job.skills ?? [])
-        .filter((skill) => skill.automationMode)
-        .map((skill) => [`${jobId}:${skill.id}`, skill]),
-    ),
-  );
-}
-
-const skillAutomationDefinitions = await loadSkillAutomationDefinitions();
 logDashboardStartupTiming('preload_end');
 
 function localizedItemName(itemId, fallback) {
@@ -8554,108 +8529,6 @@ async function allocateStatusPoint(account, statName, input = {}) {
     });
   });
 }
-async function queueSkillAutomation(account, input) {
-  const mode = String(input.mode ?? ''),
-    enabled = input.enabled === true;
-  if (!['attack', 'selfRecovery', 'selfBuff'].includes(mode))
-    throw new Error('無效的技能自動化類型');
-  if (!enabled) {
-    const action =
-      mode === 'attack'
-        ? 'skill_auto_attack'
-        : mode === 'selfRecovery'
-          ? 'skill_auto_self'
-          : 'skill_auto_buff';
-    return await queueCharacterCommand(account, action, 'off');
-  }
-  const snapshot = await currentStatusSnapshot(instanceId(account.accountId));
-  if (!snapshot) throw new Error('角色目前不在線上');
-  const skillId = Number(input.skillId),
-    definition = skillAutomationDefinitions.get(
-      `${Number(snapshot.jobId)}:${skillId}`,
-    ),
-    live = snapshot.skills?.find((skill) => Number(skill.id) === skillId);
-  if (!definition || !live || Number(live.level) < 1)
-    throw new Error('角色尚未習得此技能');
-  const resolvedMode =
-    definition.automationMode === 'selfRecovery'
-      ? 'selfRecovery'
-      : definition.automationMode === 'selfBuff'
-        ? 'selfBuff'
-        : definition.automationMode
-          ? 'attack'
-          : '';
-  if (resolvedMode !== mode) throw new Error('技能自動化類型不符');
-  const level = Math.min(
-      Number(live.level),
-      Math.max(1, Math.trunc(Number(input.level) || Number(live.level))),
-    ),
-    minimumSp = Number.isFinite(Number(input.minimumSp))
-      ? Math.trunc(Number(input.minimumSp))
-      : 20;
-  if (minimumSp < 0 || minimumSp > 95)
-    throw new Error('最低 SP 必須介於 0% 至 95%');
-  if (mode === 'attack') {
-    const resources = definition.resources ?? {},
-      zenyCost = Number(resources.zenyCostByLevel?.[level - 1] ?? 0),
-      requiredWeapons = Array.isArray(resources.weapons)
-        ? resources.weapons
-        : [],
-      requiredAmmo = Array.isArray(resources.ammo) ? resources.ammo : [],
-      ammoAmount = Math.max(0, Number(resources.ammoAmount) || 0),
-      inventory = Array.isArray(snapshot.inventory) ? snapshot.inventory : [];
-    if (zenyCost > Number(snapshot.zeny ?? 0))
-      throw new Error(`Zeny 不足，此技能每次需要 ${zenyCost}`);
-    const equippedWeapon = requiredWeapons.length
-      ? inventory.find(
-          (item) =>
-            item.equipped && requiredWeapons.includes(String(item.weaponType)),
-        )
-      : null;
-    if (requiredWeapons.length && !equippedWeapon)
-      throw new Error(`技能需要裝備 ${requiredWeapons.join('／')}`);
-    const ammoTypes = requiredAmmo
-        .map((name) => openKoreAmmoItemTypes[name])
-        .filter(Number.isInteger),
-      equippedAmmo = ammoTypes.length
-        ? inventory.find(
-            (item) =>
-              item.equipped &&
-              ammoTypes.includes(Number(item.itemType)) &&
-              Number(item.amount) >= ammoAmount,
-          )
-        : null;
-    if (requiredAmmo.length && !equippedAmmo)
-      throw new Error(
-        `技能需要已裝備 ${requiredAmmo.join('／')} × ${ammoAmount}`,
-      );
-    return await queueCharacterCommand(
-      account,
-      'skill_auto_attack',
-      `${definition.handle},${level},${minimumSp},${definition.automationMode === 'attackSelf' ? 1 : 0},${zenyCost},${requiredWeapons.join('+')},${Number(equippedAmmo?.itemId ?? 0)},${ammoAmount}`,
-    );
-  }
-  if (mode === 'selfBuff') {
-    if (!/^EFST_[A-Z0-9_]+$/.test(definition.automationStatus ?? ''))
-      throw new Error('技能狀態來源不完整');
-    return await queueCharacterCommand(
-      account,
-      'skill_auto_buff',
-      `${definition.handle},${level},${minimumSp},${definition.automationStatus}`,
-    );
-  }
-  const hpBelow = Number.isFinite(Number(input.hpBelow))
-    ? Math.trunc(Number(input.hpBelow))
-    : 70;
-  if (hpBelow < 5 || hpBelow > 95)
-    throw new Error('恢復門檻必須介於 5% 至 95%');
-  return await queueCharacterCommand(
-    account,
-    'skill_auto_self',
-    `${definition.handle},${level},${minimumSp},${hpBelow}`,
-  );
-}
-
 const { serviceHealth, publicWorldHealth } = createWorldHealth({ sql });
 
 // OPENKORE_WEB_REACHABLE = NO.
@@ -11055,14 +10928,6 @@ async function handleDashboardRequest(request, response) {
           commandOptions,
         ),
       );
-    }
-    if (url.pathname === '/api/skill-automation' && request.method === 'POST') {
-      const body = await requestBody(request);
-      // F052 (2026-10-26): permanently disabled in production, not a controller capability probe.
-      // This invariant refusal also rejects resends without durable readback; no command can be stored here.
-      if (runtimeMode !== 'isolated-test')
-        throw new HttpError(409, '自動技能設定目前停用', 0, 'SKILL_AUTOMATION_DISABLED', 'invalid');
-      return json(response, 202, await queueSkillAutomation(account, body));
     }
     if (url.pathname === '/api/supply-cycle' && request.method === 'POST') {
       if (!account.characterId)
