@@ -13,10 +13,13 @@ const arrow = { itemId: 1750, displayItemId: 1750, unitPrice: 1, maxQuantityPerC
 const expected = new Map([...equipment, ...items].map(entry => [entry.itemId, entry]));
 const nameOf = (entry: Record<string, string>) => entry.canonicalZhHant ?? entry.zhHantName ?? entry.enName;
 
-function catalogRows() {
+type Row = { itemId: number; unitPrice: number; name?: string | null; icon?: string | null };
+const project = projectMerchantCategory as unknown as (snapshot: unknown, options: unknown) => { shops: { buy: Row[] }[] };
+
+function catalogRows(): Row[] {
   const native = categoryFixture();
   native.shops[0].buy = native.shops[0].buy.map(row => row.itemId === arrow.itemId ? arrow : row);
-  return MERCHANT_CATEGORIES.flatMap(({ id: category }) => projectMerchantCategory(native, {
+  return MERCHANT_CATEGORIES.flatMap(({ id: category }: { id: string }) => project(native, {
     accountId: 2000163, sessionScope: 'q10', params: new URLSearchParams({ category }),
     resolveMetadata: resolveItemAsset,
   }).shops[0].buy);
