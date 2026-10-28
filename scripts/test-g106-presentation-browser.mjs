@@ -23,7 +23,7 @@ const fixture=createFixture({realPage:{index,registry:fs.readFileSync(path.join(
 fixture.state.delayMs=100; fixture.state.job={classId:0,baseLevel:10,jobLevel:10,skillPoint:0};
 const serve=fixture.server.listeners('request')[0];fixture.server.removeAllListeners('request');
 const serverSource=fs.readFileSync(path.join(repo,'ops/ro-stack/dashboard.mjs'),'utf8');
-const mediaCode=serverSource.slice(serverSource.indexOf('async function serveMediaRange('),serverSource.indexOf('async function serveVoice('));
+const mediaCode=serverSource.slice(serverSource.indexOf('async function serveMediaRange('),serverSource.indexOf('\nfunction ',serverSource.indexOf('async function serveMediaRange(')));
 const mediaContext=vm.createContext({readFile:fs.promises.readFile,stat:fs.promises.stat,createReadStream:fs.createReadStream,pipeline,mime:{'.mp4':'video/mp4'},securityHeaders:{}});
 vm.runInContext(mediaCode+';this.serveMediaRange=serveMediaRange;',mediaContext);
 const types={'.mp4':'video/mp4','.mp3':'audio/mpeg','.wav':'audio/wav','.jpg':'image/jpeg','.png':'image/png','.json':'application/json'};
