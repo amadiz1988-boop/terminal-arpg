@@ -5,6 +5,7 @@ import vm from 'node:vm';
 
 const require = createRequire(import.meta.url);
 const {createMailPanel, mailMessage} = require('../../ops/ro-stack/dashboard/mail-panel.mjs');
+const {createAuctionClient} = require('../../ops/ro-stack/dashboard/auction-client.mjs');
 const dashboard = new URL('../../ops/ro-stack/dashboard/', import.meta.url);
 const panels: {detach: () => void}[] = [];
 afterEach(() => { for (const panel of panels.splice(0)) panel.detach(); vi.unstubAllGlobals(); });
@@ -35,7 +36,7 @@ function deferred() {
   const promise = new Promise(r => {resolve = r;});
   return {promise, resolve};
 }
-const rawMail = (capabilities: unknown = {textMail: false}, charId = 7) => ({
+const rawMail = (capabilities?: unknown, charId = 7) => ({
   accountId: 8, charId, capabilities, items: {}, attachments: [], market: [], myListings: [],
   orders: [], myOrders: [], inventory: [], watches: [], watchListings: [], watchOrders: [], mail: [],
 });
@@ -45,10 +46,25 @@ function mailFixture(initial = rawMail(), refresh = async () => {}) {
   vi.stubGlobal('CommandTracking', context.CommandTracking);
   vi.stubGlobal('document', {createElement: (tag: string) => new Element(tag)});
   const host = new Element();
-  const client = {raw: initial, refresh, detach() {}, acceptPush(snapshot: typeof initial) { this.raw = snapshot; return true; },
-    sendText: async (_fields: unknown) => {throw Error('MAIL_TEXT_DISABLED');}};
+  let snapshot = initial, reason = 'MAIL_TEXT_DISABLED';
+  const saved = new Map<string, string>();
+  const client = createAuctionClient({
+    storage: {getItem: (key: string) => saved.get(key) ?? null,
+      setItem: (key: string, value: string) => saved.set(key, value), removeItem: (key: string) => saved.delete(key)},
+    uuid: () => '00000000-0000-4000-8000-000000000007',
+    fetcher: async (url: string) => {
+      if (url.startsWith('/api/auction/snapshot?')) {
+        await refresh();
+        return {ok: true, status: 200, json: async () => snapshot};
+      }
+      if (url === '/api/auction/mail/text') return {ok: false, status: 403, json: async () => ({code: reason})};
+      throw Error(`Unexpected request: ${url}`);
+    },
+  });
   const panel = createMailPanel({host, client}); panels.push(panel);
-  return {host, panel, client, button: (text: string) => host.all().find(node => node.tagName === 'button' && node.textContent === text)};
+  return {host, panel, client, setFailure: (code: string) => { reason = code; },
+    refreshTo: (next: typeof initial) => { snapshot = next; },
+    button: (text: string) => host.all().find(node => node.tagName === 'button' && node.textContent === text)};
 }
 
 // V1 system-mail-only decision: capabilities.textMail is the only compose authority.
@@ -71,6 +87,18 @@ it('Q07 opening and manual refresh show loading, never a settled empty inbox dur
   await again;
 });
 
+it('Q07 a pushed snapshot during opening cannot leave loading stuck or block manual refresh', async () => {
+  const read = deferred();
+  const refresh = vi.fn(() => read.promise);
+  const f = mailFixture(rawMail(), refresh);
+  const opening = f.panel.load();
+  expect(f.panel.push(rawMail({textMail: true}))).toBe(true);
+  read.resolve(); await opening;
+  expect(f.host.querySelector('.mail-empty')?.textContent).toBe('信箱是空的');
+  await f.panel.load();
+  expect(refresh).toHaveBeenCalledTimes(2);
+});
+
 it('Q11 disabled text mail has the prescribed Chinese reason', () => {
   expect(mailMessage('MAIL_TEXT_DISABLED')).toBe('目前只提供系統信件，暫不開放玩家寫信。');
 });
@@ -82,7 +110,7 @@ it.each(['MAIL_TEXT_DISABLED', 'MAIL_TEXT_PENDING'])('Q11 %s keeps every draft f
     fields[name].value = value; fields[name].oninput?.();
   }
   fields.guild.checked = true; fields.guild.onchange?.();
-  f.client.sendText = async () => {throw Error(reason);};
+  f.setFailure(reason);
   f.host.querySelector('.mail-compose')!.onsubmit!({preventDefault() {}});
   await new Promise(resolve => setImmediate(resolve));
   const checkDraft = () => {
@@ -92,7 +120,9 @@ it.each(['MAIL_TEXT_DISABLED', 'MAIL_TEXT_PENDING'])('Q11 %s keeps every draft f
   };
   checkDraft();
   f.panel.push(rawMail({textMail: true})); checkDraft();
-  f.panel.push(rawMail({textMail: true}, 9));
+  expect(f.panel.push(rawMail({textMail: true}, 9))).toBe(false);
+  checkDraft();
+  f.refreshTo(rawMail({textMail: true}, 9)); await f.panel.load();
   expect(f.host.querySelector('.mail-compose')).toBeNull();
   f.button('寫信')!.onclick!();
   expect(f.host.all().find(node => node.name === 'body')?.value).toBe('');
