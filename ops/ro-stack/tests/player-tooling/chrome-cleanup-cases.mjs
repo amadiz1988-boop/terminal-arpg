@@ -72,7 +72,7 @@ function fixture(t,{graceful=false,busyPortFile=false,portState='closed',taskkil
 test('does not remove profile or finish before delayed exit',async t=>{
   const f=fixture(t),browser=await launchChrome(process.execPath);let completed=false;
   const closing=browser.cleanup().then(result=>{completed=true;return result;});
-  await advance(t,9750);
+  await advance(t,7750);
   assert.equal(f.kills,1);assert.deepEqual(f.removedWhileAlive,[]);assert.equal(completed,false);assert.equal(fs.existsSync(f.profile),true);
   f.exit();assert.deepEqual(await closing,{browser:true,listener:true,profile_removed:true});assert.equal(fs.existsSync(f.profile),false);
   assert.deepEqual(f.wmiCalls,[]);
@@ -140,7 +140,7 @@ for(const removal of ['error','hung']){
     const f=fixture(t),browser=await launchChrome(process.execPath),closing=browser.cleanup();
     await advance(t,15000);await closing;f.exit();
     t.mock.method(fs.promises,'rm',()=>removal==='hung'?new Promise(()=>{}):Promise.reject(Object.assign(Error('busy'),{code:'EBUSY'})));
-    const settled=browser.settleCleanup();await advance(t,4000);
+    const settled=browser.settleCleanup();await advance(t,6000);
     assert.deepEqual(await settled,{browser:false,listener:true,profile_removed:false,retained_profile:f.profile,
       cleanup_error:removal==='hung'?'BROWSER_CLEANUP_TIMEOUT:profile':'EBUSY'});
     assert.equal(fs.existsSync(f.profile),true);assert.equal(f.kills,1);assert.deepEqual(f.wmiCalls,[]);
@@ -155,11 +155,24 @@ test('settlement reports root exit and profile removal despite a prior taskkill 
   assert.equal(fs.existsSync(f.profile),false);assert.deepEqual(f.removedWhileAlive,[]);assert.equal(f.kills,1);assert.deepEqual(f.wmiCalls,[]);
 });
 
-test('bounds profile removal with its independent four-second deadline',async t=>{
+test('allows Node built-in rm backoff within the unchanged total cleanup budget',async t=>{
+  const f=fixture(t,{graceful:true}),browser=await launchChrome(process.execPath),remove=fs.rmSync.bind(fs);
+  t.mock.method(fs.promises,'rm',(file,options)=>{
+    assert.deepEqual(options,{recursive:true,force:true,maxRetries:10});
+    // Node's documented default linear backoff totals 100+200+...+1000 = 5500ms.
+    return new Promise(resolve=>setTimeout(()=>{remove(file,options);resolve();},5500));
+  });
+  let done=false;const closing=browser.cleanup().then(result=>{done=true;return result;});
+  await advance(t,5250);assert.equal(done,false);assert.equal(fs.existsSync(f.profile),true);
+  await advance(t,250);assert.deepEqual(await closing,{browser:true,listener:true,profile_removed:true});
+  assert.deepEqual(f.removedWhileAlive,[]);assert.equal(f.kills,1);
+});
+
+test('bounds profile removal with its independent six-second deadline',async t=>{
   const f=fixture(t,{graceful:true}),browser=await launchChrome(process.execPath);
   t.mock.method(fs.promises,'rm',()=>new Promise(()=>{}));
   let done=false;const closing=browser.cleanup().then(result=>{done=true;return result;});
-  await turn();await advance(t,3750);assert.equal(done,false);
+  await turn();await advance(t,5750);assert.equal(done,false);
   await advance(t,250);assert.equal(done,true);
   assert.deepEqual(await closing,{browser:false,listener:true,profile_removed:false,retained_profile:f.profile,cleanup_error:'BROWSER_CLEANUP_TIMEOUT:profile'});
   assert.equal(f.kills,1);assert.deepEqual(f.wmiCalls,[]);

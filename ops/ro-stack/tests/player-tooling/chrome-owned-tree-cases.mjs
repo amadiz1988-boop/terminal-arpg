@@ -135,8 +135,8 @@ test('hung taskkill stays in flight but cannot consume listener and profile stag
 });
 
 test('late successful taskkill permits truthful profile removal without rewriting initial browser timeout',async t=>{
-  // Listener closes at 10.75s, after tree proof at 10.5s but inside its independent 1s budget.
-  const f=fixture(t,{taskkill:{exitAfter:10500,code:0},listenerDelay:750}),browser=await launchChrome(process.execPath);
+  // Listener closes at 8.75s, after root exit at 8.5s but inside its independent 1s budget.
+  const f=fixture(t,{taskkill:{exitAfter:8500,code:0},listenerDelay:750}),browser=await launchChrome(process.execPath);
   let done=false;const closing=browser.cleanup().then(result=>{done=true;return result;});
   await advance(t,15000);assert.equal(done,true,'late completion cannot extend the initial 15s budget');const result=await closing;
   assert.equal(result.browser,false);assert.equal(result.listener,true);assert.equal(result.profile_removed,true);
