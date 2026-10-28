@@ -72,7 +72,7 @@ class FakeElement {
   append(...nodes: FakeElement[]) { for (const n of nodes) { n.parent = this; this.children.push(n); } }
   before(node: FakeElement) { const p = this.parent!; node.parent = p; p.children.splice(p.children.indexOf(this), 0, node); }
   after(node: FakeElement) { const p = this.parent!; node.parent = p; p.children.splice(p.children.indexOf(this) + 1, 0, node); }
-  closest(sel: string) { for (let n: FakeElement | null = this; n; n = n.parent) if (sel.startsWith('.') && n.classes.has(sel.slice(1))) return n; return null; }
+  closest(sel: string): FakeElement | null { return sel.startsWith('.') && this.classes.has(sel.slice(1)) ? this : (this.parent?.closest(sel) ?? null); }
   querySelector(sel: string) { return this.children.find((c) => c.tagName === sel.toUpperCase()) ?? null; }
   getContext() { return this.withContext ? fakeContext() : null; }
   toDataURL() { return 'data:image/png;base64,AAAA'; }
@@ -222,7 +222,7 @@ describe('奧丁之眼開關', () => {
     expect(eye.state().phase).toBe('closed');
     expect(p.rafCalls()).toBe(0);
     Object.assign(p.log, { offsetWidth: 390, offsetHeight: 410 });
-    for (const o of [...FakeObserver.live]) o.callback([]);
+    for (const o of FakeObserver.live.slice()) o.callback([]);
     expect(eye.state().phase).toBe('open');
     p.button.click();
     p.step(16, 80);
