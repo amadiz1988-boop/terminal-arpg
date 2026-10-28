@@ -164,6 +164,7 @@
     "scripts/test-pa-reader-origins.mjs",
     "scripts/test-pa-readers-integration.mjs",
     "scripts/test-pa-readers.mjs",
+    "scripts/test-private-media-etag-mutations.mjs",
     "scripts/test-push-inventory-shape.mjs",
     "scripts/test-server-command-admission.mjs",
     "scripts/test-service-entry-admission.mjs",
@@ -794,6 +795,7 @@
     "--max-old-space-size=1024",
     "--test-timeout=150000",
     "scripts/test-service-media-casekey.mjs",
+    "scripts/test-private-media-etag.mjs",
     "scripts/test-service-media-immutable-route.mjs",
     "scripts/test-service-media-immutable.mjs"
   ],

@@ -1,5 +1,7 @@
 import {SERVICE_HEIMDALL_MEDIA} from './service-entry-heimdall.mjs';
 import {createHash} from 'node:crypto';
+import {readFile} from 'node:fs/promises';
+import {join} from 'node:path';
 // Kafra Jensen films and posters use content-hash names; the name must match the bytes.
 const KAFRA_FILM = /^\/assets\/ui-themes\/kafra\/JENSEN\/jensen-[a-z0-9]+\.([0-9a-f]{16})\.(mp4|jpg|wav)$/;
 const KAFRA_TYPES = {mp4:'video/mp4', jpg:'image/jpeg', wav:'audio/wav'};
@@ -25,8 +27,26 @@ export function verifyServiceMedia(rows, readBytes, log = () => {}) {
   return verified.size;
 }
 export const isVerifiedServiceMedia = pathname => verified.has(pathname);
-// RFC 9110 13.1.2: If-None-Match is a list or "*", compared weakly.
-const etagMatches = (header, etag) => String(header ?? '').split(',').some(item => item.trim() === '*' || item.trim().replace(/^W\//, '') === etag);
+// RFC 9110 §13.1.2: If-None-Match is a list or "*", compared weakly. Shared with the private media routes.
+export const etagMatches = (header, etag) => String(header ?? '').split(',').some(item => item.trim() === '*' || item.trim().replace(/^W\//, '') === etag);
+
+// Logged-in media (gacha, auction). Each request still reads the file and digests it, so a swapped
+// file fails closed. The counter moves only when the cached ETag string differs; the bytes themselves
+// are not kept. Startup hashing of the whole root was measured and rejected: auction's 22 files are 51.9 MB.
+const privateEtags = new Map();
+export const privateMediaStats = {hashes: 0};
+export async function privateMediaEtag(root, relative, files) {
+  const row = files.get(relative);
+  if (!row) return undefined;
+  const bytes = await readFile(join(root, relative));
+  const key = root + '\0' + relative;
+  const etag = privateEtags.get(key);
+  const digest = createHash('sha256').update(bytes).digest('hex');
+  if (etag !== `"${digest}"`) privateMediaStats.hashes += 1;
+  if (bytes.length !== row.bytes || digest !== row.sha256) { privateEtags.delete(key); return null; }
+  privateEtags.set(key, `"${digest}"`);
+  return {etag: `"${digest}"`, bytes};
+}
 const kafraDigests = new Map();
 function kafraFilmAsset(pathname, content) {
   const match = KAFRA_FILM.exec(pathname);
