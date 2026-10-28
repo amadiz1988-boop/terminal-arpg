@@ -1,5 +1,7 @@
 // G8L-94: rollback regressions. Expectations: prompt items 1–5, roBrowser renderElement / scene cleanup.
-import { readFileSync } from 'node:fs';
+import { readFileSync as readSource } from 'node:fs';
+import { mutateOdinSource } from '../../scripts/lib/odin-eye-fix-mutation.mjs';
+const readFileSync = (file: URL, encoding: 'utf8') => mutateOdinSource(readSource(file, encoding), file.pathname);
 import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import ts from 'typescript';
