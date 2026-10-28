@@ -2585,7 +2585,8 @@ async function loadCharacterShowcase({ preload = true } = {}) {
         characterShowcase.manifest = manifest;
         return manifest;
       })
-      .catch(() => null);
+      .catch(() => null)
+      .finally(() => { characterShowcase.loading = null; });
   }
   const manifest = characterShowcase.manifest ?? (await characterShowcase.loading);
   if (preload && manifest) await preloadCharacterShowcase();
@@ -4912,8 +4913,9 @@ window.addEventListener('resize', () => {
   if (minimapLive && !minimapFrame)
     minimapFrame = requestAnimationFrame(paintMinimap);
 });
-// G8L-211 奧丁之眼 MVP: the LOG view reads only what this page already holds (no new request, stream event or field).
+// G8L-211 奧丁之眼: live state stays push-only; static appearance uses the shared asset loader on demand.
 globalThis.roOdinEye?.mount({
+  prepareHero: () => loadCharacterShowcase({ preload: false }),
   live: () => minimapLive,
   observed: () => minimapCombatObserved && !minimapPlayerStale,
   position: (key) => (minimapTracks.has(key) ? sampleMinimapTrack(minimapTracks.get(key), performance.now()) : null),
