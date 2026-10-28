@@ -10,26 +10,27 @@ const SUBJECTS = [
   'ops/ro-stack/gacha-media.mjs',
   'ops/ro-stack/auction-media.mjs',
 ];
+const FIXED = 'const etag = `"${entry.sha256}"`;';
+const FIXED_TO = 'const etag = \'"fixed"\';';
 const cases = [
   {name: '304-before-auth', file: 'ops/ro-stack/auction-media.mjs',
     edits: [['export async function handleAuctionAssetRequest(request, response, account, relative, root = process.env.G8L_AUCTION_ASSET_ROOT) {\n  if (!account) throw Object.assign(new Error(\'login_required\'), { status: 401 });\n  return serveAuctionMedia(request, response, relative, root);\n}',
       'export async function handleAuctionAssetRequest(request, response, account, relative, root = process.env.G8L_AUCTION_ASSET_ROOT) {\n  return serveAuctionMedia(request, response, relative, root);\n}']]},
-  {name: 'public-cache', file: 'ops/ro-stack/gacha-media.mjs',
+  {name: 'public-cache', files: ['ops/ro-stack/gacha-media.mjs', 'ops/ro-stack/auction-media.mjs'],
     edits: [["'Cache-Control': 'private, no-cache'", "'Cache-Control': 'public, no-cache'"]]},
-  {name: 'hash-every-request', file: 'ops/ro-stack/dashboard/service-entry-media-http.mjs',
-    edits: [['if (etag !== `"${digest}"`) privateMediaStats.hashes += 1;', 'privateMediaStats.hashes += 1;']]},
-  {name: 'fixed-etag', file: 'ops/ro-stack/dashboard/service-entry-media-http.mjs',
-    edits: [['privateEtags.set(key, `"${digest}"`);\n  return {etag: `"${digest}"`, bytes};',
-      'privateEtags.set(key, `"${digest}"`);\n  return {etag: \'"fixed"\', bytes};']]},
+  {name: 'fixed-etag-gacha', file: 'ops/ro-stack/gacha-media.mjs', edits: [[FIXED, FIXED_TO]]},
+  {name: 'fixed-etag-auction', file: 'ops/ro-stack/auction-media.mjs', edits: [[FIXED, FIXED_TO]]},
 ];
 for (const item of cases) {
   test(item.name + ' is killed', {timeout: 60_000}, () => {
     const urls = Object.fromEntries(SUBJECTS.map(file => [file, new URL('../' + file, import.meta.url).href]));
+    const targets = item.files ?? [item.file];
     const hook = `import {registerHooks} from 'node:module';
       registerHooks({load(url, context, next) {
         const loaded = next(url, context);
-        const file = ${JSON.stringify(item.file)};
-        if (url.split('?')[0] !== ${JSON.stringify(urls)}[file]) return loaded;
+        const targets = ${JSON.stringify(targets)};
+        const urls = ${JSON.stringify(urls)};
+        if (!targets.some(file => url.split('?')[0] === urls[file])) return loaded;
         let source = String(loaded.source);
         for (const [from, to] of ${JSON.stringify(item.edits)}) {
           if (source.split(from).length !== 2) throw Error('mutation anchor drift');

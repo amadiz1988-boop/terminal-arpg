@@ -2,13 +2,13 @@ import { readFile, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
-import { etagMatches, privateMediaEtag, privateMediaStats } from './dashboard/service-entry-media-http.mjs';
-export { privateMediaStats };
+import { etagMatches } from './dashboard/service-entry-media-http.mjs';
 
 // World Tree gacha private media (films, posters, costume icons, pool data). The bytes are user-owned private
-// assets and never enter Git; only the hash record below is tracked. The record is hashed once per root;
-// a request compares those bytes again and fails closed with 503 when they drifted. Logged-in only:
-// private, no-cache, so a shared cache never stores them and every reuse revalidates (RFC 9111 §5.2.2.1, §5.2.2.4).
+// assets and never enter Git; only the hash record below is tracked. Every response re-verifies size and
+// SHA-256 against that record, so a drifted or substituted file fails closed with 503 and sends no ETag.
+// The ETag is the record sha256 of the bytes that just matched. Logged-in only: private, no-cache, so a
+// shared cache never stores them and every reuse revalidates (RFC 9111 §5.2.2.1, §5.2.2.4).
 export const GACHA_ASSET_RECORD = new URL('../../docs/project-control/world-tree-gacha-v1-private-assets.json', import.meta.url);
 export const defaultGachaAssetRoot = () =>
   process.env.GACHA_PRIVATE_ASSET_ROOT || fileURLToPath(new URL('./gacha-private-assets/', import.meta.url));
@@ -23,7 +23,6 @@ export function mediaRange(header, length) {
 }
 
 let recordCache = null;
-export function useGachaRecord(files) { recordCache = Promise.resolve(files); }
 async function record() {
   recordCache ??= readFile(GACHA_ASSET_RECORD, 'utf8').then((text) => {
     const data = JSON.parse(text);
@@ -45,9 +44,10 @@ export async function serveGachaMedia(request, response, relative, root = defaul
   catch { fail('GACHA_PRIVATE_ASSETS_NOT_ADMITTED', 503); }
   const rel = path.relative(base, target);
   if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) fail('gacha_asset_path_invalid', 403);
-  const verified = await privateMediaEtag(base, relative, files);
-  if (!verified) fail('GACHA_PRIVATE_ASSET_DRIFT', 503);
-  const { etag, bytes } = verified;
+  const bytes = await readFile(target);
+  const digest = createHash('sha256').update(bytes).digest('hex');
+  if (bytes.length !== entry.bytes || digest !== entry.sha256) fail('GACHA_PRIVATE_ASSET_DRIFT', 503);
+  const etag = `"${entry.sha256}"`;
   const range = mediaRange(request.headers.range, bytes.length);
   const headers = { 'Cache-Control': 'private, no-cache', ETag: etag, 'Accept-Ranges': 'bytes', 'X-Content-Type-Options': 'nosniff' };
   if (etagMatches(request.headers['if-none-match'], etag)) {

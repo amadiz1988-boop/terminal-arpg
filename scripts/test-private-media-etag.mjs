@@ -1,8 +1,10 @@
 // G8L-211 media3. Logged-in gacha and auction media answers Cache-Control: private, no-cache
-// plus a strong ETag of the bytes. The bytes are hashed once before the first answer; a request
-// only compares. RFC 9110 §13.1.2 weak comparison. Login is checked by the route before this runs.
+// plus a strong ETag. Every response re-verifies the bytes against the record sha256 and
+// fails closed on drift; the ETag is that record sha256. RFC 9110 §13.1.2 weak comparison.
+// Login is checked by the route before a 304 can be sent.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {dirname, join, resolve} from 'node:path';
@@ -43,7 +45,41 @@ function stage(t, recordPath, names, source) {
     writeFileSync(target, bytes);
     return row;
   });
-  return {dir, rows};
+  return {dir, rows, record};
+}
+
+// The product reads the tracked record with readFile. A test that needs other bytes swaps
+// that one read, in its own process, through a load hook that points it at a temp copy.
+// The gacha record is larger than a Windows command line, so the swapped JSON stays in the
+// temp file and only the path is in the hook. The product has no test-only record setter.
+const RECORD_READ = {
+  'ops/ro-stack/gacha-media.mjs': "readFile(GACHA_ASSET_RECORD, 'utf8')",
+  'ops/ro-stack/auction-media.mjs': "readFile(new URL('../../docs/project-control/world-tree-auction-v1-private-assets.json', import.meta.url), 'utf8')",
+};
+function serveWithRecord(route, relative, dir, text) {
+  const recordFile = join(dir, 'swapped-record.json');
+  writeFileSync(recordFile, text);
+  const url = pathToFileURL(join(repo, route.module)).href.split('?')[0];
+  const replacement = `readFile(${JSON.stringify(recordFile)}, 'utf8')`;
+  const hook = `import {registerHooks} from 'node:module';
+    registerHooks({load(loadedUrl, context, next) {
+      const loaded = next(loadedUrl, context);
+      if (loadedUrl.split('?')[0] !== ${JSON.stringify(url)}) return loaded;
+      const from = ${JSON.stringify(RECORD_READ[route.module])};
+      const source = String(loaded.source);
+      if (source.split(from).length !== 2) throw Error('record read anchor drift');
+      return {...loaded, source: source.replace(from, () => ${JSON.stringify(replacement)})};
+    }});`;
+  const script = `const {pathToFileURL} = await import('node:url');
+    const mod = await import(pathToFileURL(${JSON.stringify(join(repo, route.module))}).href);
+    const out = {status: 0, headers: null, body: null};
+    const response = {writeHead(status, headers) { out.status = status; out.headers = headers; }, end(body) { out.body = body ?? null; }};
+    await mod.${route.name === 'gacha' ? 'serveGachaMedia' : 'serveAuctionMedia'}({method: 'GET', headers: {}}, response, ${JSON.stringify(relative)}, ${JSON.stringify(dir)});
+    process.stdout.write(JSON.stringify({status: out.status, etag: out.headers && out.headers.ETag, bytes: out.body ? out.body.length : 0}));`;
+  const child = spawnSync(process.execPath, ['--import', 'data:text/javascript,' + encodeURIComponent(hook), '--input-type=module', '-e', script],
+    {encoding: 'utf8', timeout: 20_000, windowsHide: true});
+  assert.equal(child.status, 0, (child.stdout ?? '') + (child.stderr ?? ''));
+  return JSON.parse(child.stdout);
 }
 
 test('etagMatches is the shared RFC 9110 weak comparison', () => {
@@ -63,8 +99,7 @@ const routes = [
     record: 'docs/project-control/world-tree-gacha-v1-private-assets.json',
     source: GACHA_COPY,
     files: ['gods/manifest.json', 'exchange/manifest.json'],
-    serve: (mod, req, res, relative, dir, files) => { if (files) mod.useGachaRecord(files); return mod.serveGachaMedia(req, res, relative, dir); },
-    reads: mod => mod.privateMediaStats.hashes,
+    serve: (mod, req, res, relative, dir) => mod.serveGachaMedia(req, res, relative, dir),
   },
   {
     name: 'auction',
@@ -72,8 +107,7 @@ const routes = [
     record: 'docs/project-control/world-tree-auction-v1-private-assets.json',
     source: AUCTION_COPY,
     files: ['manifest.json', 'films/sin-1-pride-poster.jpg'],
-    serve: (mod, req, res, relative, dir, files) => { if (files) mod.useAuctionRecord(files); return mod.serveAuctionMedia(req, res, relative, dir); },
-    reads: mod => mod.privateMediaStats.hashes,
+    serve: (mod, req, res, relative, dir) => mod.serveAuctionMedia(req, res, relative, dir),
   },
 ];
 
@@ -113,24 +147,6 @@ for (const route of routes) {
     assert.equal(out.body.length, rows[0].bytes);
   });
 
-  test(route.name + ': hashing happens once, not again on later requests', async t => {
-    const mod = await fresh(route.module);
-    const {dir, rows} = stage(t, route.record, route.files, route.source);
-    mod.privateMediaStats.hashes = 0;
-    const out = response();
-    await route.serve(mod, request(), out, rows[0].path, dir);
-    assert.equal(out.status, 200);
-    const hashed = route.reads(mod);
-    assert.equal(hashed, 1);
-    for (let n = 0; n < 4; n++) {
-      const again = response();
-      const headers = n % 2 ? {'if-none-match': `"${rows[0].sha256}"`} : {};
-      await route.serve(mod, request(headers), again, rows[0].path, dir);
-      assert.ok(again.status === 200 || again.status === 304);
-    }
-    assert.equal(route.reads(mod), hashed);
-  });
-
   test(route.name + ': replaced bytes are refused and no ETag is sent', async t => {
     const mod = await fresh(route.module);
     const {dir, rows} = stage(t, route.record, route.files, route.source);
@@ -149,23 +165,20 @@ for (const route of routes) {
   });
 
   test(route.name + ': changed bytes of the same file get a different ETag', async t => {
-    const mod = await fresh(route.module);
-    const {dir, rows} = stage(t, route.record, [route.files[0]], route.source);
+    const {dir, rows, record} = stage(t, route.record, [route.files[0]], route.source);
     const other = mkdtempSync(join(process.env.G211_TEST_TMP_ROOT ?? resolve(repo, '..'), 'private-media-etag-'));
     t.after(() => rmSync(other, {recursive: true, force: true}));
     const target = join(other, rows[0].path);
     mkdirSync(dirname(target), {recursive: true});
     const changed = Buffer.concat([readFileSync(join(dir, rows[0].path)), Buffer.from('-changed')]);
     writeFileSync(target, changed);
-    const record = JSON.parse(readFileSync(join(repo, route.record), 'utf8'));
     const row = record.files.find(file => file.path === rows[0].path);
     const rewritten = {...row, bytes: changed.length, sha256: sha(changed)};
-    const files = new Map(record.files.map(file => [file.path, file.path === row.path ? rewritten : file]));
-    const out = response();
-    await route.serve(mod, request(), out, rows[0].path, other, files);
+    const files = record.files.map(file => file.path === row.path ? rewritten : file);
+    const out = serveWithRecord(route, rows[0].path, other, JSON.stringify({...record, files}));
     assert.equal(out.status, 200);
-    assert.equal(out.headers.ETag, `"${rewritten.sha256}"`);
-    assert.notEqual(out.headers.ETag, `"${rows[0].sha256}"`);
+    assert.equal(out.etag, `"${rewritten.sha256}"`);
+    assert.notEqual(out.etag, `"${rows[0].sha256}"`);
   });
 
   test(route.name + ': a different recorded file gets its own ETag', async t => {

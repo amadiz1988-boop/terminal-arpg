@@ -1,7 +1,7 @@
 import { readFile, realpath } from 'node:fs/promises';
 import path from 'node:path';
-import { etagMatches, privateMediaEtag, privateMediaStats } from './dashboard/service-entry-media-http.mjs';
-export { privateMediaStats };
+import { createHash } from 'node:crypto';
+import { etagMatches } from './dashboard/service-entry-media-http.mjs';
 
 export function mediaRange(header, length) {
   if (!header) return { start: 0, end: length - 1, status: 200 };
@@ -12,30 +12,29 @@ export function mediaRange(header, length) {
   return [start, end].every(Number.isSafeInteger) && start >= 0 && start <= end && start < length ? { start, end, status: 206 } : null;
 }
 
-// Auth is enforced by the Dashboard route before this function. Explicit private
-// root admission is required; no fallback to a user directory or public copy.
-// Logged-in only: private, no-cache, so a shared cache never stores the bytes and every reuse revalidates.
+// Auth is checked here, before any 304. Explicit private root admission is required;
+// no fallback to a user directory or public copy. Every response re-verifies size and
+// SHA-256 against the record, so a drifted file fails closed with 503 and sends no ETag.
+// The ETag is the record sha256 of the bytes that just matched. Logged-in only:
+// private, no-cache, so a shared cache never stores the bytes and every reuse revalidates.
 export async function handleAuctionAssetRequest(request, response, account, relative, root = process.env.G8L_AUCTION_ASSET_ROOT) {
   if (!account) throw Object.assign(new Error('login_required'), { status: 401 });
   return serveAuctionMedia(request, response, relative, root);
 }
-let auctionRecordOverride = null;
-export function useAuctionRecord(files) { auctionRecordOverride = files; }
 export async function serveAuctionMedia(request, response, relative, root = process.env.G8L_AUCTION_ASSET_ROOT) {
   if (!root) throw Object.assign(new Error('AUCTION_PRIVATE_ASSETS_NOT_ADMITTED'), { status: 503 });
-  let files = auctionRecordOverride;
-  if (!files) {
-    const record = JSON.parse(await readFile(new URL('../../docs/project-control/world-tree-auction-v1-private-assets.json', import.meta.url), 'utf8'));
-    files = new Map(record.files.map((file) => [file.path, file]));
-  }
+  const record = JSON.parse(await readFile(new URL('../../docs/project-control/world-tree-auction-v1-private-assets.json', import.meta.url), 'utf8'));
+  const files = new Map(record.files.map((file) => [file.path, file]));
   const entry = files.get(relative);
   if (!entry) throw Object.assign(new Error('auction_asset_not_found'), { status: 404 });
   const base = await realpath(root), target = await realpath(path.join(base, relative));
   const rel = path.relative(base, target);
   if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) throw Object.assign(new Error('auction_asset_path_invalid'), { status: 403 });
-  const verified = await privateMediaEtag(base, relative, files);
-  if (!verified) throw Object.assign(new Error('AUCTION_PRIVATE_ASSET_DRIFT'), { status: 503 });
-  const { etag, bytes } = verified;
+  const bytes = await readFile(target);
+  const digest = createHash('sha256').update(bytes).digest('hex');
+  if (bytes.length !== entry.bytes || digest !== entry.sha256)
+    throw Object.assign(new Error('AUCTION_PRIVATE_ASSET_DRIFT'), { status: 503 });
+  const etag = `"${entry.sha256}"`;
   const range = mediaRange(request.headers.range, bytes.length);
   const headers = { 'Cache-Control': 'private, no-cache', ETag: etag, 'Accept-Ranges': 'bytes', 'X-Content-Type-Options': 'nosniff' };
   if (etagMatches(request.headers['if-none-match'], etag)) {
