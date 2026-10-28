@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import {parse} from 'parse5';
 import {spawnSync} from 'node:child_process';
-import {freemem} from 'node:os';
+import {ensureFreeMemory} from './lib/resource-wait.mjs';
 import {fileURLToPath} from 'node:url';
 
 const root = new URL('../ops/ro-stack/dashboard/', import.meta.url);
@@ -46,14 +46,21 @@ function fixture(names, bindings = {}) {
   vm.runInContext(parts(names), c);
   return {c, $, document};
 }
-function mapFixture({maps = {}, canonical = {}, npcs = [], readClassicAsset = async () => ({})} = {}) {
-  return fixture(['mapNames', 'hasHan', 'mapDisplayName', 'renderMapInfo', 'loadMapInfo'], {
+async function mapFixture({maps = {}, canonical = {}, npcs = [], readClassicAsset = async () => ({})} = {}) {
+  const f = fixture(['mapNames', 'hasHan', 'mapDisplayName', 'renderMapInfo', 'loadMapInfo'], {
     mapInfoData: {maps}, mapInfoCache: new Map(), mapInfoRenderedId: '', mapInfoLoadingId: '', mapInfoRequestId: 0,
     openMapMonsters: new Set(), openMapDrops: new Set(), minimapLive: null,
     currentMapInfoId: () => 'unknown_map', captureClassicAccountScope: () => ({isCurrent: () => true}),
-    roAssetResolver: {resolveMapAsset: id => ({name: id}), resolveMapDisplayName: id => canonical[id], resolveNpcAssetsForMap: () => npcs},
+    CommandTracking: {boundedAsset: action => action(new AbortController().signal)},
+    fetch: async () => ({ok: true, json: async () => ({version: 'fixture', indexes: {
+      maps: Object.entries(canonical).map(([mapId, canonicalZhHant]) => ({mapId, canonicalZhHant})),
+      npcs: npcs.map((npc, i) => ({...npc, npcId: i + 1, canonicalZhHant: npc.name})),
+    }})}),
     readClassicAsset,
   });
+  vm.runInContext(source('ro-asset-resolver.js'), f.c);
+  await f.c.roAssetResolver.load();
+  return f;
 }
 function textOf(node) {return node.nodeName === '#text' ? node.value : (node.childNodes ?? []).map(textOf).join('');}
 function findNode(node, predicate) {
@@ -95,19 +102,19 @@ test('Q14 map information uses existing Chinese names on empty, detail, NPC and 
     ['unknown_map', {}, {name: 'Unknown Field', monsters: [], totalMonsters: 0}, '未命名地圖'],
     ['unknown_map', {}, {name: '既有中文地圖', monsters: [], totalMonsters: 0}, '既有中文地圖'],
   ]) {
-    const f = mapFixture(options);
+    const f = await mapFixture(options);
     f.c.renderMapInfo(id, detail);
     assert.equal(f.$('#mapInfoTitle').textContent, expected);
     assert.doesNotMatch(f.$('#mapInfoSource').textContent, /g8l_hub|unknown_map|Unknown Field/);
     if (!detail) assert.equal(f.$('#mapInfoSource').textContent, `目前地圖 ${expected} 尚無已查核的固定怪物資料`);
   }
-  const npc = mapFixture({npcs: [{name: '服務人員', map: 'g8l_hub', position: {x: 19, y: 16}}]});
+  const npc = await mapFixture({npcs: [{name: '服務人員', map: 'g8l_hub', position: {x: 19, y: 16}}]});
   npc.c.renderMapInfo('g8l_hub', {monsters: [], totalMonsters: 0});
   assert.match(npc.$('#mapMonsterList').textContent, /伊格德拉希爾\(世界樹\) \(19, 16\)/);
   assert.doesNotMatch(npc.$('#mapMonsterList').textContent, /g8l_hub/);
   let resolveDetail;
   const calls = [];
-  const loading = mapFixture({maps: {unknown_map: {name: 'Unknown Field', detail: '/ro/data/map-info/unknown_map.json'}},
+  const loading = await mapFixture({maps: {unknown_map: {name: 'Unknown Field', detail: '/ro/data/map-info/unknown_map.json'}},
     readClassicAsset: (url, options) => {calls.push([url, options]); return new Promise(resolve => {resolveDetail = resolve;});}});
   const pending = loading.c.loadMapInfo('unknown_map');
   assert.equal(loading.$('#mapInfoTitle').textContent, '未命名地圖');
@@ -181,7 +188,7 @@ test('mutations: all G3 presentation regressions are killed by behavior assertio
   const childEnv = {...process.env};
   delete childEnv.NODE_TEST_CONTEXT;
   for (const [name, file, from, to] of mutants) {
-    assert.ok(freemem() >= 4 * 1024 ** 3, 'mutation child requires at least 4GB available memory');
+    ensureFreeMemory(4 * 1024 ** 3, {label: `QA G3 ${name}`, timeoutMs: 0});
     assert.equal(source(file).split(from).length, 2, `${name}: unique mutation anchor`);
     const replacement = `const source = name => {const value = readFileSync(new URL(name, root), 'utf8'); return name === ${JSON.stringify(file)} ? value.replace(${JSON.stringify(from)}, ${JSON.stringify(to)}) : value;};`;
     const hook = `import {registerHooks} from 'node:module'; registerHooks({load(url, context, nextLoad) {const loaded = nextLoad(url, context); if (url !== ${JSON.stringify(testUrl)}) return loaded; return {...loaded, source: String(loaded.source).replace(${JSON.stringify(marker)}, ${JSON.stringify(replacement)})};}});`;
