@@ -509,6 +509,7 @@
     }
     // 光束脈衝抓字：只看脈衝中的光束附近那幾行；被抓的字在 DOM 裡包成隱形 span（文字內容不變），關閉後還原。
     function captureText(t) {
+      st.taken = st.taken.filter((span) => log.contains(span));
       const f = st.field;
       if (!st.opened || !log.getBoundingClientRect || !doc.createRange) return;
       const active = f.beams.filter((b) => b.I > 0.12);
@@ -626,12 +627,31 @@
       p.svg?.remove?.(); p.glow?.remove?.();
     }
 
+    function visible() { return doc.visibilityState !== 'hidden' && log.offsetWidth > 0 && log.offsetHeight > 0; }
+    function pause() {
+      if (st.closeAt !== null) { finishClose(); return; }
+      postEnd(); restoreTaken();
+      st.flyers.length = st.dust.length = st.debris.length = st.runes.length = 0;
+      if (st.field) {
+        for (const s of st.field.shards) s.broken = s.rev;
+        st.t0 = now() - st.field.collapseMs - DUR;
+      }
+      for (const c of [st.under, st.over]) if (c) c.hidden = true;
+      setMask('');
+      if (st.frame !== null) (options.cancelAnimationFrame ?? root.cancelAnimationFrame?.bind(root))?.(st.frame);
+      st.frame = null;
+    }
+    function onVisibility() {
+      if (!visible()) { pause(); return; }
+      if (st.wanted && !st.opened) { start(false); return; }
+      if (st.opened || st.closeAt !== null) { prepare(); schedule(); }
+    }
     function frame() {
       st.frame = null;
       const t = now();
       if (!st.field) return;
       if (st.closeAt !== null && t - st.closeAt > 900) { finishClose(); return; }
-      if (!(log.offsetWidth > 0 && log.offsetHeight > 0)) return; // 分頁切走：停 rAF，尺寸回來時由 ResizeObserver 接續
+      if (!visible()) { pause(); return; } // 分頁／文件隱藏：暫態效果立即收掉，尺寸／可見事件接續
       st.frames += 1;
       const th = theme(t);
       paintButton(th);
@@ -644,6 +664,8 @@
     }
     function schedule() { if (!st.frame && raf) st.frame = raf(frame); }
     function onRows(records) {
+      st.taken = st.taken.filter((span) => log.contains(span));
+      if (!visible() || !st.opened) return;
       const t = now();
       for (const rec of records)
         for (const node of rec.addedNodes ?? []) {
@@ -657,9 +679,11 @@
     }
     function watch(on) {
       if (on) {
+        doc.addEventListener?.('visibilitychange', onVisibility);
         if (!st.observer && root.MutationObserver) { st.observer = new root.MutationObserver(onRows); st.observer.observe(log, { childList: true }); }
         if (!st.resize && root.ResizeObserver) {
           st.resize = new root.ResizeObserver(() => {
+            if (!visible()) { pause(); return; }
             if (st.wanted && !st.opened) { start(false); return; }
             if (!st.opened && st.closeAt === null) return;
             const m = measure();
@@ -668,17 +692,18 @@
               for (const s of st.field.shards) s.broken = s.rev;
               st.t0 = now() - st.field.collapseMs - DUR;
             }
-            schedule();
+            prepare(); schedule();
           });
           st.resize.observe(log);
         }
       } else {
+        doc.removeEventListener?.('visibilitychange', onVisibility);
         st.observer?.disconnect(); st.observer = null;
         st.resize?.disconnect(); st.resize = null;
       }
     }
     function start(animate) {
-      if (!prepare()) { watch(true); return false; } // LOG 還沒排版（例如在別的分頁）：等尺寸出現再開
+      if (!visible() || !prepare()) { watch(true); return false; } // LOG 還沒排版（例如在別的分頁）：等尺寸出現再開
       st.opened = true; st.closeAt = null;
       st.heroAt = -1e9;
       Promise.resolve(safe(options.prepareHero)).then(() => { st.heroAt = -1e9; }).catch(() => {});

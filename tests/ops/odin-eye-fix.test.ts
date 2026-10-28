@@ -120,8 +120,9 @@ describe('LOG visibility and bounded effects', () => {
   it('releases captured DOM spans as soon as their log row is removed', async () => {
     const p = game(async () => manifest); p.eye.toggle(); await settle(); p.step(2000);
     // Position one text glyph in a real capture beam; the rest of captureText executes unmodified.
-    const b = p.eye.field().beams[0];
-    p.document.createRange = () => ({ setStart() {}, setEnd() {}, getBoundingClientRect: () => ({ left: b.x - 1, right: b.x + 1, top: b.y - 2, bottom: b.y, width: 2 }) });
+    p.kill();
+    const b = p.eye.field().beams.find((b: {kick: number}) => b.kick > 0);
+    p.document.createRange = () => ({ setStart() {}, setEnd() {}, getBoundingClientRect: () => ({ left: b.x - 1, right: b.x + 1, top: b.y + 28, bottom: b.y + 30, width: 2 }) });
     p.log.getBoundingClientRect = () => ({ left: 0, top: 0, right: 390, bottom: 410, width: 390, height: 410 });
     const row = p.element('div'), text = p.element('#text'); text.nodeValue = '測試文字'; row.append(text); p.log.append(row);
     row.getBoundingClientRect = () => ({ left: b.x - 10, right: b.x + 10, top: b.y - 10, bottom: b.y + 10, width: 20, height: 20 });
