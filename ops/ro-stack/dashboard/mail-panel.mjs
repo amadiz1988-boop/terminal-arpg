@@ -51,7 +51,7 @@ export function createMailPanel({host, client = createAuctionClient()}) {
   const canCompose = () => identity !== null && client.raw?.capabilities?.textMail === true;
   function projectSnapshot() {
     const nextIdentity = `${client.raw.accountId}:${client.raw.charId}`, changed = identity !== nextIdentity;
-    if (changed) { identity = nextIdentity; generation += 1; view = {name:'list'}; }
+    if (changed) { if (identity !== null) generation += 1; identity = nextIdentity; view = {name:'list'}; }
     model = mailListModel(auctionProjection(client.raw));
     return changed;
   }
