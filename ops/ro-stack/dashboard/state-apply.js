@@ -99,6 +99,7 @@
     inventory: {compare: 'inventory'}, 'derived.inventory': {compare: 'inventory'},
     inventoryGeneration: {compare: 'inventory'}, 'derived.inventoryGeneration': {compare: 'inventory'},
     equipment: {compare: 'equipment'},
+    'character.look': {cells: ['paperdoll']},
     notice: {cells: ['notice']},
     world: {compare: 'incoming', when: incoming => Object.hasOwn(incoming, 'world'), cells: ['services']},
     items: {compare: 'incoming', when: incoming => Array.isArray(incoming.items), cells: ['loot']},
@@ -138,6 +139,7 @@
     stats: [...STAT_KEYS.flatMap(key => [`character.${key}`, `derived.${key}`]), 'character.statusPoint', 'derived.statusPoint',
       ...Object.keys(derivedStatPaths)], // stats.d (N-STATS2) -> derived.attack...
     equip: ['equipment'],
+    look: ['character.look'],
     exp: ['character.baseExp', 'character.jobExp', 'derived.baseExp', 'derived.jobExp'],
     lv: ['character.baseLevel', 'character.jobLevel', 'derived.baseLevel', 'derived.jobLevel'],
     nxt: ['derived.baseExpMax', 'derived.jobExpMax', 'derived.baseLevelMaxed', 'derived.jobLevelMaxed'],

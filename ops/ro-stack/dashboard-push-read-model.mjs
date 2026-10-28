@@ -3,7 +3,7 @@
 // P-IR-0: also the browser's per-frame supply overlay, so the wing check sees the supplyPhase the title bar shows.
 import './dashboard/state-delta.js';
 import { noteWorldRead } from './command-request-intent.mjs';
-const {nativeSlot, supplyOverlay, levelMaxedFromNext} = globalThis.StateDelta;
+const {nativeSlot, nativeLook, supplyOverlay, levelMaxedFromNext} = globalThis.StateDelta;
 
 // classify(itemId) -> the item facts (inventoryItemFacts: category, name, aegisName, slotCount, equipLocations, equipTarget) a Native slot does not carry (P-EQUIP).
 export function createPushReadModel({mirror, classify = () => undefined}) {
@@ -12,13 +12,15 @@ export function createPushReadModel({mirror, classify = () => undefined}) {
     const id = Number(event.cid), previous = cold.get(id);
     if (event.type === 'gone' || event.type === 'released') { cold.delete(id); return; }
     // A reconnect full replaces the old auxiliary baseline, including absent fields.
-    if (event.type === 'full') cold.set(id, {epoch: event.epoch});
+    if (event.type === 'full') cold.set(id, {epoch: event.epoch, look: previous?.epoch === event.epoch ? previous.look : undefined});
     const entry = cold.get(id) ?? {epoch: event.epoch};
     if (entry.epoch !== event.epoch) return;
     if (event.type === 'delta' && ['rev','owner','own','mode','resident'].some(key => event.f?.[key] !== undefined))
       delete entry.capabilities;
     // The merged mirror keeps an older phase next to a newer supply, so the overlay follows the frames in order (0 SQL).
     if ((event.type === 'full' || event.type === 'delta') && event.f) {
+      const look = nativeLook(event.f.look);
+      if (look) entry.look = look;
       const overlay = supplyOverlay(event.f, event.type === 'full', entry.supply?.supplyCycle);
       if (overlay) entry.supply = overlay;
     }
@@ -56,6 +58,8 @@ export function createPushReadModel({mirror, classify = () => undefined}) {
       baseExpGained: f.farm?.gainB, jobExpGained: f.farm?.gainJ, name: f.name,
       baseExpMax: Array.isArray(f.nxt) ? f.nxt[0] : undefined, jobExpMax: Array.isArray(f.nxt) ? f.nxt[1] : undefined}))
       if (value !== undefined && value !== null) result[key] = value;
+    const look = nativeLook(f.look) ?? extra(id)?.look;
+    if (look) result.look = look;
     Object.assign(result, levelMaxedFromNext(f.nxt)); // I-22: the same Native sentinels, no SQL query
     for (const [key, max, pair] of [['hp','maxHp',f.hp], ['sp','maxSp',f.sp], ['weight','maxWeight',f.weight]])
       if (Array.isArray(pair)) { result[key] = pair[0]; result[max] = pair[1]; }

@@ -64,9 +64,15 @@
       out = {supplyCycle: null, supplyPhase: null};
     return out;
   }
+  // LOOK-CONTRACT §1.2: packet order; invalid tuples never partially overwrite a prior look.
+  function nativeLook(value) {
+    if (!Array.isArray(value) || value.length !== 12 || !Array.from(value).every(Number.isInteger)) return undefined;
+    return Object.fromEntries(['job', 'hair', 'weapon', 'shield', 'headBottom', 'headTop', 'headMid', 'hairColor', 'clothesColor', 'robe', 'sex', 'body'].map((key, i) => [key, value[i]]));
+  }
   // Native fields (DESIGN 3.1) -> the partial /api/state shape mergeDashboardState accepts.
   function project(f, cid, previous, full = false, epoch = previous?.automationNative?.epoch, closeController = false) {
-    const character = { charId: cid };
+    const character = { charId: cid }, look = nativeLook(f.look);
+    if (look) character.look = look;
     const derived = {};
     // setCharacter reads derived.* before character.*, so a value from a previous full would
     // mask the pushed one; hp/sp/zeny/weight/position are written to both.
@@ -740,5 +746,5 @@
       : blockers.startFarm && !state?.running ? message(blockers.startFarm)
       : activeTask ? '目前正在執行任務，完成後會自動恢復掛機。' : state?.running || offline ? '' : held ?? knownReasonText(state?.derived?.standbyReason?.code) ?? '';
   }
-  root.StateDelta = { renderNativeBehavior, automationReasonText, knownReasonText, withAutomationController, syncAutomationControls, project, levelMaxedFromNext, supplyOverlay, nativeSlot, nativeEquipment, retryAfterMs, StateEventSource, patchPartial, removePaths, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createCommandBus, commandOutcome, outcomeRank, isSettled, isNotDelivered, COMMAND_OUTCOME_TEXT, commands: createCommandBus(), SUPPLY_LABEL };
+  root.StateDelta = { renderNativeBehavior, automationReasonText, knownReasonText, withAutomationController, syncAutomationControls, project, nativeLook, levelMaxedFromNext, supplyOverlay, nativeSlot, nativeEquipment, retryAfterMs, StateEventSource, patchPartial, removePaths, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createCommandBus, commandOutcome, outcomeRank, isSettled, isNotDelivered, COMMAND_OUTCOME_TEXT, commands: createCommandBus(), SUPPLY_LABEL };
 })(globalThis);

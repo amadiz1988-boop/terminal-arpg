@@ -335,6 +335,7 @@
     "refine-ui.css",
     "refine-ui.mjs",
     "ro-asset-resolver.js",
+    "ro-look-assets.mjs",
     "ro-floor-theme.css",
     "ro-floor-theme.js",
     "ro-ui-kit.css",

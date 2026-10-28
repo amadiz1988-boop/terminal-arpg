@@ -319,6 +319,7 @@ const browserFiles = [
   "ro-asset-resolver.js",
   "ro-floor-theme.css",
   "ro-floor-theme.js",
+  "ro-look-assets.mjs",
   "ro-ui-kit.css",
   "ro-ui-kit.js",
   "service-audio.css",
