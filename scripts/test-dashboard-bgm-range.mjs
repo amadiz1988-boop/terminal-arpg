@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
+import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import {request} from 'node:http';
 import {createServer} from 'node:net';
 import {dirname, join} from 'node:path';
@@ -12,13 +13,32 @@ import {copyDashboardStaticFixture} from '../tests/ops/dashboard-static-fixture.
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const bytes = Buffer.from('0123456789abcdef');
+const digest = createHash('sha256').update(bytes).digest('hex');
+const hashed = `/assets/ui-themes/test/bgm.${digest.slice(0, 16)}.mp3`;
+const badHash = '/assets/ui-themes/test/bgm.0000000000000000.mp3';
+const plain = '/ro/client/bgm/range-fixture.mp3';
+const paths = [hashed, badHash, '/assets/ui-themes/test/plain.mp3', '/other.mp3',
+  '/ro/maps/test.mp3', '/ro/client/bgm/large.mp3', '/assets/ui-themes/test/plain.mp4'];
 let work, child, port;
 
 test.before(async () => {
   work = mkdtempSync(join(process.env.G211_TEST_TMP_ROOT ?? tmpdir(), 'bgm-range-'));
   const fixture = copyDashboardStaticFixture(root, work);
   const put = (file, content) => { mkdirSync(dirname(file), {recursive: true}); writeFileSync(file, content, {flag: 'wx'}); };
-  put(join(work, 'public/ro/client/bgm/range-fixture.mp3'), bytes);
+  put(join(work, 'public', plain), bytes);
+  for (const path of paths) put(join(path.startsWith('/ro/') ? join(work, 'public') : fixture.webRoot, path),
+    path.endsWith('/large.mp3') ? Buffer.alloc(128 * 1024, 'x') : bytes);
+  put(join(fixture.webRoot, 'service-media-manifest.json'), JSON.stringify({schemaVersion: 1, assets: [hashed, badHash].map(path => ({
+    file: path.slice(1), sha256: digest, bytes: bytes.length, hashed: true, cache: 'public-immutable', type: 'audio/mpeg',
+  }))}));
+  const publication = join(work, 'publication.mjs');
+  put(publication, `import {createDashboardStaticTarget as real} from ${JSON.stringify(new URL('../ops/ro-stack/dashboard-static-files.mjs', import.meta.url).href)};
+import {join} from 'node:path';
+export function createDashboardStaticTarget(webRoot) {
+  const base = real(webRoot), key = p => process.platform === 'win32' ? p.toLowerCase() : p;
+  const extra = new Map(${JSON.stringify(paths.filter(p => !p.startsWith('/ro/')))}.map(p => [key(join(webRoot,p)),join(webRoot,p)]));
+  return target => base(target) ?? extra.get(key(target)) ?? null;
+}`);
   const db = join(work, 'db.mjs'), hook = join(work, 'hooks.mjs');
   put(db, `export function formatMysqlResult() { return ''; }
 export function isRetryableDatabaseError() { return false; }
@@ -26,8 +46,27 @@ export function createDashboardDatabase() {
   return {pool: new Proxy({}, {get: () => async () => [[], []]}), close: async () => {},
     config: Object.freeze({poolSize: 1}), async queryText() { return ''; }};
 }`);
-  put(hook, `import {registerHooks} from 'node:module';
+  put(hook, `import {registerHooks, syncBuiltinESMExports} from 'node:module';
+import fs from 'node:fs';
+import promises from 'node:fs/promises';
+const log = event => fs.appendFileSync(${JSON.stringify(join(work, 'fs-events.jsonl'))}, JSON.stringify(event)+'\\n');
+const readFile = promises.readFile, createReadStream = fs.createReadStream, read = fs.read;
+promises.readFile = function(path, ...args) {
+  if (/\\.(mp3|mp4)$/i.test(String(path))) log({op:'readFile',path:String(path)});
+  return readFile.call(this,path,...args);
+};
+fs.createReadStream = function(path, options = {}) {
+  log({op:'stream',path:String(path),start:options.start,end:options.end});
+  return createReadStream.call(this,path,{...options,fs:{...fs,read(fd,buffer,offset,length,position,callback) {
+    read(fd,buffer,offset,length,position,(error,n,...rest) => {
+      log({op:'read',path:String(path),position,bytes:n}); callback(error,n,...rest);
+    });
+  }}});
+};
+syncBuiltinESMExports();
 registerHooks({resolve(specifier, context, next) {
+  if (specifier === './dashboard-static-files.mjs' && context.parentURL?.endsWith('/dashboard.mjs'))
+    return {url: ${JSON.stringify(pathToFileURL(publication).href)}, shortCircuit: true};
   if (specifier === './dashboard-db.mjs' && context.parentURL?.endsWith('/dashboard.mjs'))
     return {url: ${JSON.stringify(pathToFileURL(db).href)}, shortCircuit: true};
   ${fixture.importRedirect}
@@ -65,8 +104,8 @@ test.after(async () => {
   if (work) rmSync(work, {recursive: true, force: true});
 });
 
-const call = (headers = {}, method = 'GET') => new Promise((done, fail) => {
-  const req = request({host: '127.0.0.1', port, path: '/ro/client/bgm/range-fixture.mp3', method, headers}, res => {
+const call = (headers = {}, method = 'GET', path = plain) => new Promise((done, fail) => {
+  const req = request({host: '127.0.0.1', port, path, method, headers}, res => {
     const chunks = [];
     res.on('data', chunk => chunks.push(chunk));
     res.on('error', fail);
@@ -128,3 +167,78 @@ for (const headers of [{}, {range: 'bytes=2-5'}])
     assert.equal(response.headers['content-range'], undefined);
     assert.equal(response.body.length, 0);
   });
+
+const events = () => {
+  try { return readFileSync(join(work, 'fs-events.jsonl'), 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse); }
+  catch (error) { if (error.code === 'ENOENT') return []; throw error; }
+};
+
+test('startup-verified MP3 keeps immutable and its original strong ETag', {timeout: 30_000}, async () => {
+  const response = await call({}, 'GET', hashed);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers['cache-control'], 'public, max-age=31536000, immutable');
+  assert.equal(response.headers.etag, `"${digest}"`);
+  assert.deepEqual(response.body, bytes);
+});
+
+test('MP3 If-None-Match wins over Range and returns 304 without disk reads', {timeout: 30_000}, async () => {
+  for (const tag of [`"${digest}"`, `"other", W/"${digest}"`, '*']) {
+    for (const method of ['GET', 'HEAD']) {
+      const before = events().length;
+      const response = await call({'if-none-match': tag, range: 'bytes=2-5'}, method, hashed);
+      assert.equal(response.status, 304);
+      assert.equal(response.headers.etag, `"${digest}"`);
+      assert.equal(response.headers['content-length'], undefined);
+      assert.equal(response.headers['content-range'], undefined);
+      assert.equal(response.body.length, 0);
+      assert.deepEqual(events().slice(before), []);
+    }
+  }
+});
+
+for (const [path, cache] of [[plain, 'public, max-age=3600'],
+  ['/ro/maps/test.mp3', 'no-store'], ['/other.mp3', 'no-store'],
+  [badHash, 'public, max-age=86400'], ['/assets/ui-themes/test/plain.mp3', 'public, max-age=86400']]) {
+  test(`${path} retains its original cache policy, without an invented ETag`, {timeout: 30_000}, async () => {
+    for (const headers of [{}, {range: 'bytes=2-5'}, {range: 'bytes=99-'}]) {
+      const response = await call(headers, 'GET', path);
+      assert.equal(response.status, headers.range === 'bytes=99-' ? 416 : headers.range ? 206 : 200);
+      assert.equal(response.headers['cache-control'], cache);
+      assert.equal(response.headers.etag, undefined);
+    }
+  });
+}
+
+for (const path of [plain, hashed, '/ro/client/bgm/large.mp3', '/assets/ui-themes/test/plain.mp4']) {
+  test(`${path} Range streams only four requested bytes, not readFile or a whole-file stream`, {timeout: 30_000}, async () => {
+    const before = events().length;
+    const response = await call({range: 'bytes=2-5'}, 'GET', path);
+    assert.equal(response.status, 206);
+    assert.equal(response.headers['content-length'], '4');
+    assert.equal(response.body.toString(), path.endsWith('/large.mp3') ? 'xxxx' : '2345');
+    if (path === hashed) {
+      assert.equal(response.headers['cache-control'], 'public, max-age=31536000, immutable');
+      assert.equal(response.headers.etag, `"${digest}"`);
+    }
+    const observed = events().slice(before);
+    assert.equal(observed.filter(e => e.op === 'readFile').length, 0);
+    const streams = observed.filter(e => e.op === 'stream');
+    assert.equal(streams.length, 1);
+    assert.equal(streams[0].start, 2);
+    assert.equal(streams[0].end, 5);
+    const reads = observed.filter(e => e.op === 'read');
+    assert.equal(reads.reduce((sum, e) => sum + e.bytes, 0), 4);
+    assert.equal(reads[0].position, 2);
+    console.log(`STREAM_EVIDENCE ${path} file=${path.endsWith('/large.mp3') ? 131072 : 16} readFile=0 stream=1 offsets=2..5 bytesRead=4`);
+  });
+}
+
+for (const [headers, method, status] of [[{}, 'HEAD', 200], [{range:'bytes=99-'}, 'GET', 416]]) {
+  test(`MP3 ${status}/${method} opens no stream`, {timeout: 30_000}, async () => {
+    const before = events().length;
+    const response = await call(headers, method, hashed);
+    assert.equal(response.status, status);
+    assert.equal(response.body.length, 0);
+    assert.deepEqual(events().slice(before), []);
+  });
+}
