@@ -90,7 +90,7 @@ test('auction: explicit HTTP 429 rejection clears unsent intent instead of waiti
  sent.catch(e=>{caught=e;});await flush();
  assert.equal(client.pending,null);assert.equal(caught?.status,429);assert.equal(h.bus.pending().length,0);assert.equal(h.timers.size,0);
 });
-const mailSnapshot = (charId=7) => ({accountId:8,charId,revision:10,consistent:true,map:'g8l_hub',name:'fixture',zeny:0,items:{},attachments:[{id:9,version:1,mailId:'1',kind:'ZENY',zeny:100,state:'UNCLAIMED'}],market:[],myListings:[],orders:[],myOrders:[],inventory:[],watches:[],watchListings:[],watchOrders:[],mail:[{id:'1',sender_kind:'PLAYER',sender_name:'fixture',title:'mail',body:'body',read:1,createdAt:1}]});
+const mailSnapshot = (charId=7) => ({accountId:8,charId,capabilities:{textMail:true},revision:10,consistent:true,map:'g8l_hub',name:'fixture',zeny:0,items:{},attachments:[{id:9,version:1,mailId:'1',kind:'ZENY',zeny:100,state:'UNCLAIMED'}],market:[],myListings:[],orders:[],myOrders:[],inventory:[],watches:[],watchListings:[],watchOrders:[],mail:[{id:'1',sender_kind:'PLAYER',sender_name:'fixture',title:'mail',body:'body',read:1,createdAt:1}]});
 const response = data => ({ok:true,json:async()=>data});
 test('auction: cancelled old HTTP cannot hold the next character busy',async()=>{
  const h=harness();globalThis.StateDelta={commands:h.bus};let snapshot=mailSnapshot(),resolvePost;

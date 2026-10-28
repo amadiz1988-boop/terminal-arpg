@@ -36,6 +36,7 @@
     <link rel="stylesheet" href="/login-register.css" />
     <link rel="stylesheet" href="/mail-panel.css" />
     <link rel="stylesheet" href="/world-tree-minimap.css" />
+    <link rel="stylesheet" href="/odin-eye.css" />
   </head>
   <body>
     <section id="auth" class="auth">
@@ -509,7 +510,11 @@
         <section class="window combat-window" data-pet-anchor="combat-log" data-subtab-group="monitor">
           <div class="titlebar log-titlebar">
             <span>LOG</span><span id="logMapPosition" class="log-map-position">等待角色位置</span
-            ><span id="logLatency">同步紀錄中</span>
+            ><span id="logLatency">同步紀錄中</span
+            ><button id="odinEyeToggle" class="odin-eye-toggle" type="button" aria-pressed="false" title="打開奧丁之眼"
+              ><span class="odin-eye-rune" aria-hidden="true">ᛟ</span><span class="odin-eye-label">奧丁之眼</span
+              ><i class="odin-eye-dot" aria-hidden="true"></i
+            ></button>
           </div>
           <div class="console" id="log">正在連接真實戰鬥紀錄...</div>
           <div
@@ -1106,9 +1111,7 @@
               <span class="damage-preview critical">99</span>
             </div>
             <p>
-              小黑窗即為 LOG 可見範圍；拖曳灰色數字可改變位置，拖曳右下角把手可改變大小，滑軌會同步更新。圓點依序標示起點、最高點與終點。原廠素材啟用時，數字不是系統字型，而是直接使用
-              RO 的逐字元 Sprite；暴擊同步使用原廠底圖與白色 EF_HIT2
-              放射動畫。<span id="damageAssetStatus">正在檢查原廠傷害素材</span>
+              小黑窗為傷害數字的預覽範圍；拖曳灰色數字可改變位置，拖曳右下角把手可改變大小，滑軌會同步更新。圓點依序標示起點、最高點與終點。暴擊時會顯示底圖與白色放射特效。<span id="damageAssetStatus">正在準備傷害特效</span>
             </p>
           </div>
         </div>
@@ -1373,6 +1376,7 @@
     <script src="/world-tree-frame.js" defer></script>
     <script src="/world-tree-minimap.js" defer></script>
     <script src="/minimap-presence.js" defer></script>
+    <script src="/odin-eye.js" defer></script>
     <script type="module" src="/hunt-settings.js"></script>
     <script src="/panel-subtabs.js" defer></script>
     <script src="/world-map-grid-config.js" defer></script>

@@ -1,4 +1,5 @@
 import vm from 'node:vm';
+import ts from 'typescript';
 import {readFileSync} from 'node:fs';
 import * as http from '../../ops/ro-stack/dashboard/http-read.mjs';
 import * as commandPost from '../../ops/ro-stack/dashboard/command-post.mjs';
@@ -25,6 +26,19 @@ export function runClassicAppInContext(source, context, appSource, options) {
     const end = appSource.indexOf('\nconst api = async', start);
     if (start < 0 || end <= start) throw new Error('Classic account lifecycle source missing');
     vm.runInContext(appSource.slice(start, end), context);
+  }
+  // Map information now shares the real display-name dependency, rather than a fixture-only substitute.
+  if (source.includes('mapDisplayName(') && !source.includes('function mapDisplayName(') &&
+      vm.runInContext('typeof mapDisplayName', context) === 'undefined') {
+    const ast = ts.createSourceFile('app.js', appSource, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+    const names = ['hasHan', 'mapDisplayName'];
+    const declarations = ast.statements.flatMap(node => {
+      if (ts.isFunctionDeclaration(node) && names.includes(node.name?.text)) return [node.getText(ast)];
+      if (!ts.isVariableStatement(node)) return [];
+      return node.declarationList.declarations.filter(d => names.includes(d.name.getText(ast))).map(d => `var ${d.getText(ast)};`);
+    }).join('\n');
+    context.window ??= context;
+    vm.runInContext(declarations, context);
   }
   const wired = source
     .replace(/import\('\/http-read\.mjs[^']*'\)/g, 'Promise.resolve(classicFixtureHttp)')

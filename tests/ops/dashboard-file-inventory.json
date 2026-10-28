@@ -468,6 +468,14 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-eye.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-eye.js",
+    "kind": "前端需要"
+  },
+  {
     "path": "original-minimap.js",
     "kind": "前端需要"
   },
