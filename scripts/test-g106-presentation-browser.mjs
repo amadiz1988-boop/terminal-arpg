@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import {pipeline} from 'node:stream/promises';
 import {createRequire} from 'node:module';
 import {spawn} from 'node:child_process';
 import {createFixture} from './world-tree-browser-fixture.mjs';
@@ -23,7 +24,7 @@ fixture.state.delayMs=100; fixture.state.job={classId:0,baseLevel:10,jobLevel:10
 const serve=fixture.server.listeners('request')[0];fixture.server.removeAllListeners('request');
 const serverSource=fs.readFileSync(path.join(repo,'ops/ro-stack/dashboard.mjs'),'utf8');
 const mediaCode=serverSource.slice(serverSource.indexOf('async function serveMediaRange('),serverSource.indexOf('async function serveVoice('));
-const mediaContext=vm.createContext({readFile:fs.promises.readFile,mime:{'.mp4':'video/mp4'},securityHeaders:{}});
+const mediaContext=vm.createContext({readFile:fs.promises.readFile,stat:fs.promises.stat,createReadStream:fs.createReadStream,pipeline,mime:{'.mp4':'video/mp4'},securityHeaders:{}});
 vm.runInContext(mediaCode+';this.serveMediaRange=serveMediaRange;',mediaContext);
 const types={'.mp4':'video/mp4','.mp3':'audio/mpeg','.wav':'audio/wav','.jpg':'image/jpeg','.png':'image/png','.json':'application/json'};
 const preferences={musicEnabled:true,soundEnabled:true,musicVolume:40,soundVolume:70,masterVolume:100};

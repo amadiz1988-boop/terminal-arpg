@@ -792,7 +792,7 @@
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/login-ambient.js","key":"raf::raf = requestAnimationFrame(frame);","flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/login-ambient.js","key":"trigger::document.addEventListener('visibilitychange', sync);","flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/login-ambient.js","key":"trigger::new MutationObserver(sync).observe(auth, { attributes: true, attributeFilter: ['class', 'style', 'hidden'] });","flow":"UI"},
-  {"kind":"client-timer","file":"ops/ro-stack/dashboard/mail-panel.mjs","key":"trigger-ref::bar.append(title, refresh, write); return bar;","flow":"UI"},
+  {"kind":"client-timer","file":"ops/ro-stack/dashboard/mail-panel.mjs","key":"trigger-ref::bar.append(title, refresh);","flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/mail-panel.mjs","key":"trigger::window.addEventListener('pagehide', () => panel.detach());","flow":"F180"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/map-zoom.js","key":"trigger::const observer = new ResizeObserver(run(sync));","flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/mobile-nav.js","key":"raf::chatFrame ||= requestAnimationFrame(keepChatVisible);","flow":"UI"},

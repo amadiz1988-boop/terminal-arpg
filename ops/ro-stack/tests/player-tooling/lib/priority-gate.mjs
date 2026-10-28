@@ -10,7 +10,7 @@ export function priorityGate(inventory, required, definitions, results, minimumS
     ['補給', /HP60補給往返/, 4], // G8L-270 removed the player-Web claim/start_farm/stop_farm controls; G8L-211 removed the legacy supply form (submit + callback workflows), so only the four phase projections remain.
     ['掛機開關／控制', /角色控制|自動操作/, 2],
     ['log與推送', /log |SSE /, 3], ['背包／裝備／技能／log頁籤', /玩家頁籤/, 4],
-    ['倉庫存取', /倉庫/, 5], ['商店買賣', /商店/, 7],
+    ['倉庫存取', /倉庫/, 5], ['商店買賣', /商店/, 6], // Q20 removes terminal state GET: open 1 + category 1 + BUY/SELL POST 2 + command GET 2.
   ].map(([name, pattern, minimum]) => ({ name, minimum,
     count: required.filter(d => pattern.test(d.name)).length }));
   for (const category of categories) if (category.count < category.minimum)
