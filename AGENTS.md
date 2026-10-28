@@ -7,7 +7,7 @@
 ### Linear 對應
 - 每個任務都要有 Linear 任務（編號格式 G8L-數字）。沒有 Linear 任務就不要開分支，要先請使用者建立任務。
 - 一個 Linear 任務只對應一條分支。
-- 分支命名：<類型>/G8L-<編號>-<簡短英文描述>，例如 feat/G8L-123-refine-ui、fix/G8L-456-login-crash。類型限 feat、fix、refactor、docs、test、chore。
+- 分支命名：<類型>/G8L-<編號>-<簡短英文描述>，例如 feat/G8L-123-refine-ui、fix/G8L-456-login-crash。類型限 feat、fix、refactor、docs、test、chore、ci（CI／建置流程）。
 - commit 訊息格式：G8L-<編號>: <中文說明>，例如 G8L-123: 修正精煉材料流程。
 - PR 標題也要以 G8L-<編號> 開頭。
 
