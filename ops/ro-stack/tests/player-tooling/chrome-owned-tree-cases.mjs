@@ -3,181 +3,256 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import cp from 'node:child_process';
 import net from 'node:net';
-import {EventEmitter} from 'node:events';
+import {EventEmitter,once} from 'node:events';
 import {syncBuiltinESMExports} from 'node:module';
 import {launchChrome} from '../../krm-test-player-browser.mjs';
 
 const turn=()=>new Promise(resolve=>setImmediate(resolve));
 // Advance mocked time in small steps so timers scheduled by settled promises also run.
-async function advance(t,ms,step=250){for(let at=0;at<ms;at+=step){t.mock.timers.tick(Math.min(step,ms-at));await turn();}}
-function fixture(t,{killThrows=false,descendantStuck=false,busy=false,taskkill={exitAfter:0,code:1},rootExitDelay=0,
-  launchRows=[],cleanupRows=[],launchInventoryFails=false}={}){
+async function advance(t,ms,step=250){await turn();for(let at=0;at<ms;at+=step){t.mock.timers.tick(Math.min(step,ms-at));await turn();}}
+function fixture(t,{killThrows=false,busy=false,taskkill={code:0},rootExitDelay=0,targetFails=false,
+  pid=2147483100,externalPids=[2147483102],listenerDelay=0}={}){
   t.mock.timers.enable({apis:['setTimeout','Date']});t.mock.property(process,'platform','win32');
-  let profile,alive=true,descendantAlive=true,inventoryCalls=0,launched=false,psMs=0;
-  const events=[],killLists=[],child=Object.assign(new EventEmitter(),{pid:2147483100,exitCode:null,signalCode:null});
+  let profile,alive=true,descendantAlive=true;
+  const events=[],killTargets=[],profileAttempts=[],wmiCalls=[];
+  const child=Object.assign(new EventEmitter(),{pid,exitCode:null,signalCode:null});
   const exit=()=>{if(!alive)return;alive=false;child.exitCode=0;events.push('root-exit');child.emit('exit',0,null);};
   child.kill=()=>{events.push('root-kill');if(killThrows)throw Error('ROOT_KILL_DENIED');
     if(rootExitDelay)setTimeout(exit,rootExitDelay);else queueMicrotask(exit);return true;};
-  const rows=()=>[
-    ...(alive?[{ProcessId:child.pid,ParentProcessId:99,CommandLine:'chrome.exe "--user-data-dir='+profile+'"',Created:'2026-10-24T00:00:00.0000000Z'}]:[]),
-    ...(descendantAlive?[{ProcessId:2147483101,ParentProcessId:child.pid,CommandLine:'chrome.exe --type=renderer',Created:'2026-10-24T00:00:01.0000000Z'}]:[]),
-    {ProcessId:2147483102,ParentProcessId:99,CommandLine:'chrome.exe "--user-data-dir='+profile+'-someone-else"',Created:'2026-10-24T00:00:02.0000000Z'},
-    ...(launched?cleanupRows:launchRows)];
-  t.mock.method(cp,'spawn',(executable,args)=>{
+  t.mock.method(cp,'spawn',(executable,args,options)=>{
     if(executable===process.execPath){profile=args.find(x=>x.startsWith('--user-data-dir=')).slice(16);
       fs.writeFileSync(profile+'/DevToolsActivePort','29996\n/devtools/browser/fixture\n');return child;}
-    assert.equal(executable,'taskkill.exe');assert.deepEqual(args,['/PID',String(child.pid),'/T','/F']);events.push('taskkill-tree');
+    assert.equal(executable,'taskkill.exe');assert.deepEqual(args,['/PID',String(child.pid),'/T','/F']);
+    assert.equal(options.windowsHide,true);assert.equal(alive,true,'never target an exited/reused root PID');
+    assert.ok(Number.isSafeInteger(child.pid)&&child.pid>0);assert.equal(externalPids.includes(Number(args[1])),false);
+    killTargets.push(Number(args[1]));events.push('taskkill-tree');
+    if(taskkill.throws)throw Error('TASKKILL_SPAWN_FAILED');
     const killer=Object.assign(new EventEmitter(),{exitCode:null,signalCode:null,kill(){events.push('stop-taskkill');return true;}});
-    // taskkill /T /F: a successful run terminates the root and, unless told otherwise, its descendants.
-    const finish=()=>{if(taskkill.code===0){exit();if(!taskkill.keepsDescendant)descendantAlive=false;}
-      events.push('taskkill-exit');killer.exitCode=taskkill.code;killer.emit('exit',taskkill.code,null);};
+    const finish=()=>{
+      if(taskkill.error){events.push('taskkill-error');killer.emit('error',Error('TASKKILL_NOT_FOUND'));return;}
+      if(taskkill.code===0){descendantAlive=false;if(taskkill.exitsRoot!==false)exit();}
+      events.push('taskkill-exit');killer.exitCode=taskkill.code;killer.emit('exit',taskkill.code,null);
+    };
     if(taskkill.exitAfter===Infinity)return killer;
     if(taskkill.exitAfter)setTimeout(finish,taskkill.exitAfter);else queueMicrotask(finish);return killer;
   });
-  // Native process boundary: the production PowerShell performs discovery and handle-based kill/wait.
-  // A slow PowerShell honours execFile's timeout the same way Node does: the call fails when it expires.
-  t.mock.method(cp,'execFile',(executable,args,options,callback)=>{
-    assert.equal(executable,'powershell.exe');inventoryCalls++;
-    const script=Buffer.from(args.at(-1),'base64').toString('utf16le');
-    const reply=()=>{
-      if(launchInventoryFails&&!launched){callback(Error('Get-CimInstance failed'),'','');return;}
-      if(script.includes('FromBase64String')){
-        const encoded=/FromBase64String\('([^']+)'\)/.exec(script)?.[1];
-        const owned=JSON.parse(Buffer.from(encoded,'base64').toString('utf8'));killLists.push(owned.map(p=>p.ProcessId));
-        assert.equal(owned.some(p=>p.ProcessId===2147483102),false);
-        events.push('descendant-kill-wait');if(!descendantStuck&&owned.some(p=>p.ProcessId===2147483101))descendantAlive=false;
-      }
-      callback(null,JSON.stringify(rows()),'');
-    };
-    if(!psMs)queueMicrotask(reply);
-    else if(options.timeout<psMs)setTimeout(()=>callback(Object.assign(Error('spawnSync powershell.exe ETIMEDOUT'),{killed:true}),'',''),options.timeout);
-    else setTimeout(reply,psMs);
-    return new EventEmitter();
+  // Guard the obsolete OS boundary, rather than simulate any CIM inventory or reaper protocol.
+  t.mock.method(cp,'execFile',(executable,_args,_options,callback)=>{
+    wmiCalls.push(executable);queueMicrotask(()=>callback(Error('WMI_NOT_ALLOWED'),'',''));return new EventEmitter();
   });
   t.mock.method(net,'createConnection',()=>{
     const socket=Object.assign(new EventEmitter(),{destroy(){}});
-    queueMicrotask(()=>socket.emit('error',Object.assign(Error('closed'),{code:'ECONNREFUSED'})));return socket;
+    const closed=()=>socket.emit('error',Object.assign(Error('closed'),{code:'ECONNREFUSED'}));
+    if(listenerDelay)setTimeout(closed,listenerDelay);else queueMicrotask(closed);return socket;
+  });
+  const remove=fs.promises.rm.bind(fs.promises);
+  t.mock.method(fs.promises,'rm',async(file,options)=>{
+    profileAttempts.push({alive,descendantAlive});assert.equal(alive,false);assert.equal(descendantAlive,false);
+    events.push('profile-remove');if(busy)throw Object.assign(Error('PROFILE_BUSY'),{code:'EBUSY'});
+    return remove(file,options);
   });
   syncBuiltinESMExports();
+  class Socket{
+    constructor(){queueMicrotask(()=>this.onopen?.());}
+    send(bytes){const m=JSON.parse(bytes);events.push(m.method);queueMicrotask(()=>this.onmessage?.({data:JSON.stringify({id:m.id,result:{}})}));}
+    close(){events.push('cdp-close');this.onclose?.();}
+  }
+  t.mock.property(globalThis,'WebSocket',Socket);
+  t.mock.method(globalThis,'fetch',async url=>{
+    if(url.endsWith('/json/new?about:blank')){
+      if(targetFails)throw Error('TARGET_CREATION_FAILED');
+      return {json:async()=>({webSocketDebuggerUrl:'ws://127.0.0.1:29996/page'})};
+    }
+    if(!alive)throw Error('LISTENER_CLOSED');return {ok:true};
+  });
+  t.after(()=>{t.mock.restoreAll();syncBuiltinESMExports();if(profile)fs.rmSync(profile,{recursive:true,force:true});});
+  return {events,killTargets,profileAttempts,wmiCalls,exit,get profile(){return profile;},get alive(){return alive;},
+    get descendantAlive(){return descendantAlive;}};
+}
+const clean={browser:true,listener:true,profile_removed:true};
+function retained(f,result,error){
+  assert.deepEqual(result,{browser:false,listener:true,profile_removed:false,retained_profile:f.profile,cleanup_error:error});
+  assert.equal(fs.existsSync(f.profile),true);assert.deepEqual(f.profileAttempts,[]);
+}
+
+test('taskkill failure cannot prove the owned tree clean even after root fallback exits',async t=>{
+  const f=fixture(t,{taskkill:{code:1}}),browser=await launchChrome(process.execPath),closing=browser.cleanup();
+  await advance(t,15000);const result=await closing;
+  retained(f,result,'BROWSER_CLEANUP_FAILED:tree');
+  assert.equal(f.alive,false);assert.equal(f.descendantAlive,true);assert.deepEqual(f.killTargets,[2147483100]);
+  assert.deepEqual(f.wmiCalls,[]);
+});
+
+test('a surviving descendant without tree proof prevents profile removal and reports tree failure',async t=>{
+  const f=fixture(t,{taskkill:{error:true}}),browser=await launchChrome(process.execPath),closing=browser.cleanup();
+  await advance(t,15000);retained(f,await closing,'BROWSER_CLEANUP_FAILED:tree');
+  assert.equal(f.descendantAlive,true);assert.equal(f.alive,false);assert.deepEqual(f.wmiCalls,[]);
+});
+
+for(const released of [false,true]){
+  test('settlement awaits the same owned-tree proof, late success='+released,{timeout:10000},async t=>{
+    const f=fixture(t,{taskkill:{exitAfter:released?12500:Infinity,code:0}}),browser=await launchChrome(process.execPath);
+    let initialDone=false;const closing=browser.cleanup().then(result=>{initialDone=true;return result;});
+    await advance(t,10000);assert.equal(initialDone,true,'tree timeout must not delay the initial report');
+    const initial=await closing;retained(f,initial,'BROWSER_CLEANUP_TIMEOUT:tree');
+    const settling=browser.settleCleanup();assert.equal(browser.settleCleanup(),settling);
+    await advance(t,5000);const final=await settling;
+    if(released)assert.deepEqual(final,clean);else retained(f,final,'BROWSER_CLEANUP_TIMEOUT:tree');
+    assert.equal(f.descendantAlive,!released);assert.equal(fs.existsSync(f.profile),!released);
+    assert.equal(initial.browser,false);assert.equal(initial.profile_removed,false);
+    assert.deepEqual(f.killTargets,[2147483100]);assert.equal(f.events.includes('stop-taskkill'),false);
+    assert.deepEqual(f.wmiCalls,[]);
+  });
+}
+
+test('throwing root fallback remains bounded and cannot manufacture tree proof',async t=>{
+  const f=fixture(t,{killThrows:true,taskkill:{code:1}}),browser=await launchChrome(process.execPath),closing=browser.cleanup();
+  await advance(t,15000);const result=await closing;
+  retained(f,result,'BROWSER_CLEANUP_TIMEOUT:exit');
+  assert.equal(f.events.filter(e=>e==='root-kill').length,1);assert.equal(f.descendantAlive,true);
+  assert.equal(f.alive,true);assert.deepEqual(f.wmiCalls,[]);
+});
+
+test('EBUSY is reported only after taskkill tree proof and root exit and retains the profile',async t=>{
+  const f=fixture(t,{busy:true}),browser=await launchChrome(process.execPath),closing=browser.cleanup();
+  await advance(t,15000);const result=await closing;
+  assert.deepEqual(result,{browser:true,listener:true,profile_removed:false,retained_profile:f.profile,cleanup_error:'EBUSY'});
+  assert.equal(f.descendantAlive,false);assert.deepEqual(f.profileAttempts,[{alive:false,descendantAlive:false}]);
+  assert.equal(fs.existsSync(f.profile),true);assert.deepEqual(f.wmiCalls,[]);
+});
+
+test('hung taskkill stays in flight but cannot consume listener and profile stage deadlines',async t=>{
+  const f=fixture(t,{taskkill:{exitAfter:Infinity},rootExitDelay:3000}),browser=await launchChrome(process.execPath);
+  let done=false;const closing=browser.cleanup().then(result=>{done=true;return result;});
+  await advance(t,15000);assert.equal(done,true,'initial cleanup must finish within 15s');
+  retained(f,await closing,'BROWSER_CLEANUP_TIMEOUT:tree');
+  assert.equal(f.events.includes('stop-taskkill'),false);assert.equal(f.descendantAlive,true);
+  assert.deepEqual(f.killTargets,[2147483100]);assert.deepEqual(f.wmiCalls,[]);
+});
+
+test('late successful taskkill permits truthful profile removal without rewriting initial browser timeout',async t=>{
+  // Listener closes at 10.75s, after tree proof at 10.5s but inside its independent 1s budget.
+  const f=fixture(t,{taskkill:{exitAfter:10500,code:0},listenerDelay:750}),browser=await launchChrome(process.execPath);
+  let done=false;const closing=browser.cleanup().then(result=>{done=true;return result;});
+  await advance(t,15000);assert.equal(done,true,'late completion cannot extend the initial 15s budget');const result=await closing;
+  assert.equal(result.browser,false);assert.equal(result.listener,true);assert.equal(result.profile_removed,true);
+  assert.equal(f.alive,false);assert.equal(f.descendantAlive,false);assert.equal(fs.existsSync(f.profile),false);
+  assert.ok(f.events.indexOf('taskkill-exit')<f.events.indexOf('profile-remove'));
+  const settling=browser.settleCleanup();await advance(t,5000);assert.deepEqual(await settling,clean);
+  assert.equal(result.browser,false);assert.deepEqual(f.killTargets,[2147483100]);assert.deepEqual(f.wmiCalls,[]);
+});
+
+test('a pre-existing external PID is never a separate taskkill target',async t=>{
+  // Former CIM predates-root case: OS /T owns tree selection; the caller supplies only its live root.
+  const f=fixture(t,{externalPids:[2147483102,2147483103]}),browser=await launchChrome(process.execPath),closing=browser.cleanup();
+  await advance(t,15000);assert.deepEqual(await closing,clean);
+  assert.deepEqual(f.killTargets,[2147483100]);assert.equal(f.descendantAlive,false);assert.deepEqual(f.wmiCalls,[]);
+  assert.equal(f.events.includes('Browser.close'),false,'Windows must retain the live taskkill /T root');
+});
+
+test('an exited root that may have been reused is never targeted by PID alone',async t=>{
+  // Former captured/reused-descendant case: no stale PID inventory or kill is allowed after root exit.
+  const f=fixture(t,{externalPids:[2147483104]}),browser=await launchChrome(process.execPath);f.exit();
+  const closing=browser.cleanup();await advance(t,15000);const result=await closing;
+  assert.equal(result.browser,false);assert.equal(result.listener,true);assert.equal(result.profile_removed,false);
+  assert.equal(fs.existsSync(f.profile),true);assert.equal(f.descendantAlive,true);
+  assert.deepEqual(f.killTargets,[]);assert.deepEqual(f.profileAttempts,[]);assert.deepEqual(f.wmiCalls,[]);
+});
+
+test('a partial launch with failed owned-tree proof never reports a clean teardown',async t=>{
+  // Launch inventory is retired; preserve launch-failure safety with an existing process and no tree proof.
+  const f=fixture(t,{targetFails:true,taskkill:{code:1}});
+  const rejected=assert.rejects(launchChrome(process.execPath),error=>{
+    assert.equal(error.message,'TARGET_CREATION_FAILED');retained(f,error.cleanup,'BROWSER_CLEANUP_FAILED:tree');
+    retained(f,error.cleanup_tail,'BROWSER_CLEANUP_FAILED:tree');return true;
+  }).catch(error=>error);
+  await advance(t,25000);const failure=await rejected;if(failure)throw failure;
+  assert.equal(f.alive,false);assert.equal(f.descendantAlive,true);assert.deepEqual(f.killTargets,[2147483100]);
+  assert.deepEqual(f.wmiCalls,[]);
+});
+
+test('cleanup waits for in-flight OS tree proof before deciding that profile removal is safe',async t=>{
+  const f=fixture(t,{taskkill:{exitAfter:6000,code:0}}),browser=await launchChrome(process.execPath);
+  let done=false;const closing=browser.cleanup().then(result=>{done=true;return result;});
+  await advance(t,5750);assert.equal(done,false);assert.equal(fs.existsSync(f.profile),true);assert.deepEqual(f.profileAttempts,[]);
+  await advance(t,250);assert.equal(done,true,'tree proof should release the profile stage at 6s');assert.deepEqual(await closing,clean);
+  assert.equal(f.descendantAlive,false);assert.deepEqual(f.killTargets,[2147483100]);assert.deepEqual(f.wmiCalls,[]);
+});
+
+test('taskkill exit zero alone does not replace the root exit barrier',async t=>{
+  const f=fixture(t,{taskkill:{code:0,exitsRoot:false},killThrows:true}),browser=await launchChrome(process.execPath);
+  const closing=browser.cleanup();await advance(t,15000);retained(f,await closing,'BROWSER_CLEANUP_TIMEOUT:exit');
+  assert.equal(f.alive,true);assert.deepEqual(f.killTargets,[2147483100]);assert.deepEqual(f.wmiCalls,[]);
+});
+
+// This uses real OS processes and the real tree-termination boundary, not a simulated CIM graph.
+// A 9s test bound fits the existing wrapper; every child also has a 9s orphan fail-safe.
+test('real OS tree cleanup exits root and descendant but leaves an external process alive',{timeout:9000},async t=>{
+  const nativeSpawn=cp.spawn.bind(cp),wmiCalls=[],targets=[];let root,profile,rootReady;
+  const external=nativeSpawn(process.execPath,['-e',"process.send('ready');setTimeout(()=>process.exit(),9000)"],
+    {windowsHide:true,stdio:['ignore','ignore','ignore','ipc']});
+  const externalExit=once(external,'exit');
+  let rootExit;
+  t.after(async()=>{
+    t.mock.restoreAll();syncBuiltinESMExports();
+    if(root&&root.exitCode===null&&root.signalCode===null){
+      if(process.platform==='win32'){
+        const rescue=nativeSpawn('taskkill.exe',['/PID',String(root.pid),'/T','/F'],{windowsHide:true,stdio:'ignore'});
+        await once(rescue,'exit');
+      }else{try{process.kill(-root.pid,'SIGKILL');}catch{root.kill('SIGKILL');}}
+      await rootExit;
+    }
+    if(external.exitCode===null&&external.signalCode===null)external.kill();await externalExit;
+    if(profile)fs.rmSync(profile,{recursive:true,force:true});
+  });
+  await once(external,'message');
+  const source=`const fs=require('node:fs'),net=require('node:net'),cp=require('node:child_process');
+    const profile=process.argv[1],descendant=cp.spawn(process.execPath,['-e',
+      "process.send('ready');setTimeout(()=>process.exit(),9000)"],{windowsHide:true,stdio:['ignore','ignore','ignore','ipc']});
+    descendant.once('message',()=>{const server=net.createServer(socket=>socket.end());server.listen(0,'127.0.0.1',()=>{
+      const port=server.address().port;process.send({descendantPid:descendant.pid,port});
+      fs.writeFileSync(profile+'/DevToolsActivePort',port+'\\n/devtools/browser/fixture\\n');
+      process.stderr.write('DevTools listening on ws://127.0.0.1:'+port+'/devtools/browser/fixture\\n');
+    });});setTimeout(()=>process.exit(),9000);`;
+  t.mock.method(cp,'spawn',(executable,args,options)=>{
+    if(executable===process.execPath&&args.includes('--headless=new')){
+      profile=args.find(arg=>arg.startsWith('--user-data-dir=')).slice(16);
+      root=nativeSpawn(process.execPath,['-e',source,profile],{...options,stdio:['ignore','ignore','pipe','ipc']});
+      rootReady=once(root,'message');rootExit=once(root,'exit');return root;
+    }
+    assert.equal(executable,'taskkill.exe');assert.deepEqual(args,['/PID',String(root.pid),'/T','/F']);
+    assert.equal(root.exitCode,null);assert.equal(root.signalCode,null);assert.notEqual(root.pid,external.pid);
+    targets.push(root.pid);return nativeSpawn(executable,args,options);
+  });
+  t.mock.method(cp,'execFile',(executable,_args,_options,callback)=>{
+    wmiCalls.push(executable);queueMicrotask(()=>callback(Error('WMI_NOT_ALLOWED'),'',''));return new EventEmitter();
+  });
   class Socket{
     constructor(){queueMicrotask(()=>this.onopen?.());}
     send(bytes){const m=JSON.parse(bytes);queueMicrotask(()=>this.onmessage?.({data:JSON.stringify({id:m.id,result:{}})}));}
     close(){this.onclose?.();}
   }
   t.mock.property(globalThis,'WebSocket',Socket);
-  t.mock.method(globalThis,'fetch',async url=>{if(url.endsWith('/json/new?about:blank')){launched=true;return {json:async()=>({webSocketDebuggerUrl:'ws://127.0.0.1:29996/page'})};}
-    if(!alive)throw Error('LISTENER_CLOSED');return {ok:true};});
-  if(busy)t.mock.method(fs.promises,'rm',async()=>{throw Object.assign(Error('PROFILE_BUSY'),{code:'EBUSY'});});
-  t.after(()=>{t.mock.restoreAll();syncBuiltinESMExports();if(profile)fs.rmSync(profile,{recursive:true,force:true});});
-  return {events,killLists,exit,releaseDescendants(){descendantStuck=false;},set psMs(ms){psMs=ms;},get profile(){return profile;},get alive(){return alive;},
-    get descendantAlive(){return descendantAlive;},get inventoryCalls(){return inventoryCalls;}};
-}
-
-test('taskkill failure reaps only profile-owned descendants before removing their profile',async t=>{
-  const f=fixture(t),browser=await launchChrome(process.execPath),closing=browser.cleanup();
-  await turn();t.mock.timers.tick(5000);await turn();
-  const result=await closing;
-  assert.deepEqual(result,{browser:true,listener:true,profile_removed:true});
-  assert.equal(f.descendantAlive,false);assert.ok(f.inventoryCalls>=2);
-  assert.ok(f.events.indexOf('taskkill-tree')<f.events.indexOf('descendant-kill-wait'));
-  assert.equal(fs.existsSync(f.profile),false);
+  t.mock.method(globalThis,'fetch',async url=>{
+    assert.ok(url.endsWith('/json/new?about:blank')||url.endsWith('/json/version'));
+    if(url.endsWith('/json/new?about:blank'))return {json:async()=>({webSocketDebuggerUrl:'ws://127.0.0.1/page'})};
+    if(root.exitCode!==null||root.signalCode!==null)throw Error('LISTENER_CLOSED');return {ok:true};
+  });
+  syncBuiltinESMExports();
+  const browser=await launchChrome(process.execPath),[{descendantPid}]=await rootReady;
+  const result=await browser.cleanup();await rootExit;
+  assert.throws(()=>process.kill(root.pid,0),{code:'ESRCH'});assert.throws(()=>process.kill(descendantPid,0),{code:'ESRCH'});
+  assert.equal(external.exitCode,null);assert.equal(external.signalCode,null);assert.equal(process.kill(external.pid,0),true);
+  if(process.platform==='win32')assert.deepEqual(targets,[root.pid]);
+  t.diagnostic('OS proof: root='+root.pid+' exited; descendant='+descendantPid+' exited; external='+external.pid+' still alive; taskkill targets='+JSON.stringify(targets));
+  assert.deepEqual(result,clean);assert.equal(fs.existsSync(profile),false);assert.deepEqual(wmiCalls,[]);
 });
 
-test('a surviving descendant prevents profile removal and reports its failure',async t=>{
-  const f=fixture(t,{descendantStuck:true}),browser=await launchChrome(process.execPath),closing=browser.cleanup();
-  await turn();t.mock.timers.tick(5000);await turn();
-  const result=await closing;
-  assert.equal(result.browser,false);assert.equal(result.profile_removed,false);
-  assert.equal(result.cleanup_error,'BROWSER_CLEANUP_FAILED:descendants');
-  assert.equal(f.descendantAlive,true);assert.equal(fs.existsSync(f.profile),true);
-});
-
-for(const released of [false,true]){
-  test('settlement rechecks owned descendants, released='+released,{timeout:10000},async t=>{
-    const f=fixture(t,{descendantStuck:true}),browser=await launchChrome(process.execPath),closing=browser.cleanup();
-    await advance(t,5000);const initial=await closing;
-    assert.equal(initial.cleanup_error,'BROWSER_CLEANUP_FAILED:descendants');assert.equal(fs.existsSync(f.profile),true);
-    if(released)f.releaseDescendants();
-    const final=await browser.settleCleanup();
-    assert.equal(final.browser,released);assert.equal(final.profile_removed,released);
-    assert.equal(f.descendantAlive,!released);assert.equal(fs.existsSync(f.profile),!released);
-    assert.equal(initial.profile_removed,false);
-    if(!released)assert.equal(final.cleanup_error,'BROWSER_CLEANUP_FAILED:descendants');
+for(const pid of [0,-1,1.5,NaN,Infinity]){
+  test('invalid owned root PID '+String(pid)+' never becomes a taskkill target',async t=>{
+    const f=fixture(t,{pid}),browser=await launchChrome(process.execPath),closing=browser.cleanup();
+    await advance(t,15000);const result=await closing;
+    assert.equal(result.browser,false);assert.equal(result.profile_removed,false);assert.equal(fs.existsSync(f.profile),true);
+    assert.deepEqual(f.killTargets,[]);assert.deepEqual(f.profileAttempts,[]);assert.deepEqual(f.wmiCalls,[]);
   });
 }
-
-test('throwing root kill remains bounded, reaps descendants and never issues an unawaited late kill',async t=>{
-  const f=fixture(t,{killThrows:true}),browser=await launchChrome(process.execPath),closing=browser.cleanup();
-  await turn();t.mock.timers.tick(5000);await turn();t.mock.timers.tick(10000);await turn();
-  const result=await closing;
-  assert.equal(result.browser,false);assert.equal(result.profile_removed,false);
-  assert.equal(result.cleanup_error,'BROWSER_CLEANUP_TIMEOUT:exit');assert.equal(fs.existsSync(f.profile),true);
-  assert.equal(f.events.filter(e=>e==='root-kill').length,1);assert.equal(f.descendantAlive,false);
-});
-
-test('EBUSY is reported only after owned descendants have exited and retains the profile',async t=>{
-  const f=fixture(t,{busy:true}),browser=await launchChrome(process.execPath),closing=browser.cleanup();
-  await turn();t.mock.timers.tick(5000);await turn();
-  const result=await closing;
-  assert.equal(result.browser,true);assert.equal(result.profile_removed,false);
-  assert.equal(result.cleanup_error,'EBUSY');assert.equal(f.descendantAlive,false);
-  assert.equal(fs.existsSync(f.profile),true);
-});
-
-test('taskkill still running at the deadline is never stopped; the root kill and owned reap that follow are awaited',async t=>{
-  const f=fixture(t,{taskkill:{exitAfter:Infinity},rootExitDelay:3000}),browser=await launchChrome(process.execPath);f.psMs=1000;
-  let done=false;const closing=browser.cleanup().then(result=>{done=true;return result;});
-  await advance(t,17500);
-  assert.equal(done,false);assert.equal(f.alive,true);
-  await advance(t,1500);
-  const result=await closing;
-  assert.equal(f.events.includes('stop-taskkill'),false);
-  assert.equal(f.alive,false);assert.equal(f.descendantAlive,false);
-  assert.ok(f.events.indexOf('taskkill-tree')<f.events.indexOf('root-kill'));
-  assert.ok(f.events.indexOf('root-kill')<f.events.indexOf('descendant-kill-wait'));
-  assert.deepEqual(result,{browser:true,listener:false,profile_removed:false,retained_profile:f.profile,cleanup_error:'BROWSER_CLEANUP_TIMEOUT:exit'});
-  assert.equal(fs.existsSync(f.profile),true);
-});
-
-test('a descendant left by a late successful taskkill is confirmed and reaped even when that runs past the deadline',async t=>{
-  const f=fixture(t,{taskkill:{exitAfter:9000,code:0,keepsDescendant:true}}),browser=await launchChrome(process.execPath);f.psMs=2000;
-  const closing=browser.cleanup();
-  await advance(t,20000);
-  const result=await closing;
-  assert.equal(f.alive,false);assert.equal(f.descendantAlive,false);
-  assert.ok(f.events.indexOf('taskkill-exit')<f.events.indexOf('descendant-kill-wait'));
-  assert.deepEqual(result,{browser:true,listener:false,profile_removed:false,retained_profile:f.profile,cleanup_error:'BROWSER_CLEANUP_TIMEOUT:tree'});
-  assert.equal(fs.existsSync(f.profile),true);
-});
-
-test('a reused PID under the root that predates the root is not treated as an owned descendant',async t=>{
-  const reused={ProcessId:2147483103,ParentProcessId:2147483100,CommandLine:'other.exe',Created:'2026-10-23T23:59:59.0000000Z'};
-  const f=fixture(t,{launchRows:[reused],cleanupRows:[reused]}),browser=await launchChrome(process.execPath),closing=browser.cleanup();
-  await advance(t,5000);
-  assert.deepEqual(await closing,{browser:true,listener:true,profile_removed:true});
-  assert.ok(f.killLists.length>0);assert.ok(f.killLists.every(list=>list.includes(2147483101)&&!list.includes(2147483103)));
-});
-
-test('a captured PID that now belongs to another process is not reaped by PID alone',async t=>{
-  const f=fixture(t,{launchRows:[{ProcessId:2147483104,ParentProcessId:2147483100,CommandLine:'chrome.exe --type=gpu-process',Created:'2026-10-24T00:00:03.0000000Z'}],
-    cleanupRows:[{ProcessId:2147483104,ParentProcessId:77,CommandLine:'notepad.exe',Created:'2026-10-24T00:09:00.0000000Z'}]});
-  const browser=await launchChrome(process.execPath),closing=browser.cleanup();
-  await advance(t,5000);
-  assert.deepEqual(await closing,{browser:true,listener:true,profile_removed:true});
-  assert.ok(f.killLists.length>0);assert.ok(f.killLists.every(list=>!list.includes(2147483104)));
-});
-
-test('a failed launch-time ownership inventory never reports a clean teardown',async t=>{
-  const f=fixture(t,{launchInventoryFails:true}),browser=await launchChrome(process.execPath),closing=browser.cleanup();
-  await advance(t,5000);
-  assert.deepEqual(await closing,{browser:false,listener:false,profile_removed:false,retained_profile:f.profile,cleanup_error:'BROWSER_CLEANUP_INVENTORY_EXEC_FAILED'});
-  assert.equal(f.alive,false);assert.equal(fs.existsSync(f.profile),true);
-});
-
-test('cleanup waits for the in-flight launch ownership capture before deciding which descendants it owns',async t=>{
-  const f=fixture(t,{killThrows:true});f.psMs=6000;const browser=await launchChrome(process.execPath);f.psMs=0;
-  const closing=browser.cleanup();
-  await advance(t,15000);
-  assert.deepEqual(await closing,{browser:false,listener:false,profile_removed:false,retained_profile:f.profile,cleanup_error:'BROWSER_CLEANUP_TIMEOUT:exit'});
-  assert.equal(f.descendantAlive,false);assert.ok(f.killLists.some(list=>list.includes(2147483101)));
-});

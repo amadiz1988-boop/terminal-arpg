@@ -88,9 +88,14 @@ test('spawn error closes partial launch without killing an unowned PID',{timeout
     assert.deepEqual(error.cleanup,clean);return true;
   });assert.equal(f.forceRequests,0);assert.equal(fs.existsSync(f.profile),false);
 });
-test('early browser exit cleans the profile without issuing a kill',{timeout:12000},async t=>{
+test('early browser exit retains an unproven tree profile without issuing a kill',{timeout:12000},async t=>{
   const f=fixture(t,{earlyExit:true});
   await assert.rejects(launchChrome(process.execPath),error=>{
-    assert.deepEqual(error.cleanup,clean);return true;
-  });assert.equal(f.forceRequests,0);assert.equal(fs.existsSync(f.profile),false);
+    for(const result of [error.cleanup,error.cleanup_tail]){
+      assert.equal(result.browser,false);assert.equal(result.listener,true);assert.equal(result.profile_removed,false);
+      assert.equal(result.retained_profile,f.profile);
+    }
+    return true;
+  });assert.equal(f.forceRequests,0);assert.equal(f.events.some(event=>event.startsWith('kill:')),false);
+  assert.equal(fs.existsSync(f.profile),true);
 });

@@ -3,12 +3,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import childProcess from 'node:child_process';
+import net from 'node:net';
 import {EventEmitter} from 'node:events';
 import {syncBuiltinESMExports} from 'node:module';
 import {launchChrome} from '../krm-test-player-browser.mjs';
 
+const turn=()=>new Promise(resolve=>setImmediate(resolve));
+async function finish(t,promise){
+  let done=false;const completed=promise.then(result=>{done=true;return result;});await turn();
+  for(let at=0;at<15000;at+=250){t.mock.timers.tick(250);await turn();}
+  assert.equal(done,true,'cleanup must report within the independent 15s total budget');return completed;
+}
 function fixture(t,{termination='nonzero',alreadyExited=false,fallback=true}={}){
-  const events=[],child=new EventEmitter();let profile,alive=true;
+  t.mock.timers.enable({apis:['setTimeout','Date']});
+  const events=[],wmiCalls=[],child=new EventEmitter();let profile,alive=true;
   child.pid=2147483001;child.exitCode=null;child.signalCode=null;
   const exit=()=>{if(!alive)return;alive=false;child.exitCode=0;events.push('exit');child.emit('exit',0,null);};
   child.kill=()=>{events.push('node-kill');if(fallback==='throw')throw Error('KILL_FAILED');
@@ -31,6 +39,13 @@ function fixture(t,{termination='nonzero',alreadyExited=false,fallback=true}={})
       else{killer.exitCode=1;killer.emit('exit',1,null);}
     });return killer;
   });
+  t.mock.method(childProcess,'execFile',(executable,_args,_options,callback)=>{
+    wmiCalls.push(executable);queueMicrotask(()=>callback(Error('WMI_NOT_ALLOWED'),'',''));return new EventEmitter();
+  });
+  t.mock.method(net,'createConnection',()=>{
+    const socket=Object.assign(new EventEmitter(),{destroy(){}});
+    queueMicrotask(()=>socket.emit(alive?'connect':'error',Object.assign(Error('closed'),{code:'ECONNREFUSED'})));return socket;
+  });
   syncBuiltinESMExports();
   t.after(()=>{t.mock.restoreAll();syncBuiltinESMExports();if(profile)fs.rmSync(profile,{recursive:true,force:true});});
   class Socket{
@@ -44,19 +59,22 @@ function fixture(t,{termination='nonzero',alreadyExited=false,fallback=true}={})
     if(String(url).endsWith('/json/new?about:blank'))return {json:async()=>({webSocketDebuggerUrl:'ws://127.0.0.1:29998/page'})};
     assert.ok(String(url).endsWith('/json/version'));if(!alive)throw Error('LISTENER_CLOSED');return {ok:true};
   });
-  return {events,get alive(){return alive;}};
+  return {events,wmiCalls,get profile(){return profile;},get alive(){return alive;}};
 }
-const clean={browser:true,listener:true,profile_removed:true};
+function unproven(f,result){
+  assert.deepEqual(result,{browser:false,listener:true,profile_removed:false,retained_profile:f.profile,cleanup_error:'BROWSER_CLEANUP_FAILED:tree'});
+  assert.equal(fs.existsSync(f.profile),true);assert.equal(f.alive,false);assert.deepEqual(f.wmiCalls,[]);
+}
 
-test('taskkill nonzero is successful when the owned child has already exited',{timeout:16000},async t=>{
+test('taskkill nonzero racing root exit cannot prove the owned tree clean',{timeout:16000},async t=>{
   const f=fixture(t,{alreadyExited:true}),browser=await launchChrome(process.execPath);
-  assert.deepEqual(await browser.cleanup(),clean);assert.equal(f.alive,false);
+  unproven(f,await finish(t,browser.cleanup()));
   assert.equal(f.events.includes('node-kill'),false);
 });
 for(const termination of ['nonzero','error','throw']){
-  test('taskkill '+termination+' falls back to Node kill and waits for exit',{timeout:16000},async t=>{
+  test('taskkill '+termination+' fallback root exit retains an unproven tree profile',{timeout:16000},async t=>{
     const f=fixture(t,{termination}),browser=await launchChrome(process.execPath);
-    assert.deepEqual(await browser.cleanup(),clean);assert.equal(f.alive,false);
+    unproven(f,await finish(t,browser.cleanup()));
     assert.equal(f.events.filter(x=>x==='node-kill').length,1);
     assert.ok(f.events.indexOf('taskkill')<f.events.indexOf('node-kill'));
     assert.ok(f.events.indexOf('node-kill')<f.events.indexOf('exit'));
@@ -66,7 +84,7 @@ for(const termination of ['nonzero','error','throw']){
 for(const fallback of [false,'throw']){
   test('failed Node fallback '+fallback+' remains bounded and never reports success',{timeout:16000},async t=>{
     const f=fixture(t,{fallback}),browser=await launchChrome(process.execPath);
-    const result=await browser.cleanup();assert.equal(result.browser,false);assert.equal(result.listener,false);
+    const result=await finish(t,browser.cleanup());assert.equal(result.browser,false);assert.equal(result.listener,false);
     assert.equal(result.profile_removed,false);assert.equal(fs.existsSync(result.retained_profile),true);
     assert.equal(result.cleanup_error,'BROWSER_CLEANUP_TIMEOUT:exit');assert.equal(f.alive,true);
     assert.equal(f.events.filter(x=>x==='node-kill').length,1);
