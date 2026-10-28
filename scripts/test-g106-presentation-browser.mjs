@@ -131,14 +131,14 @@ try{
  for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
   const context=await browser.newContext({viewport,hasTouch:viewport.width===390});const page=await context.newPage();currentPage=page;page.setDefaultTimeout(20000);page.on('pageerror',e=>errors.push({width:viewport.width,message:e.message}));
   await page.goto('http://127.0.0.1:18976/');await page.locator('.card-alchemist-film').waitFor();await page.waitForFunction(()=>document.querySelector('.card-alchemist-film').videoWidth===1280);
-  await page.getByRole('button',{name:'以可用卡片與 Zeny 設定最多次數並放入',exact:true}).click();await page.locator('.card-synthesis-submit').click();await page.locator('.town-service-quantity button[type=submit]').click();
+  await page.getByRole('button',{name:'以可用卡片設定最多次數並放入',exact:true}).click();await page.locator('.card-synthesis-submit').click();await page.locator('.town-service-quantity button[type=submit]').click();
   await page.waitForFunction(()=>document.querySelector('.csr-stage')?.dataset.phase==='LOADING');assert.equal(await page.locator('.csr-lane').count(),0);
-  await page.waitForFunction(()=>document.querySelectorAll('.csr-lane').length===8);
+  await page.waitForFunction(()=>document.querySelectorAll('.csr-lane').length===50);
   await page.screenshot({path:path.join(output,`${viewport.width}-card-reels.png`)});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   assert.ok(await page.locator('.card-alchemist-bgm').evaluate(a=>a.volume<.06));
   if(viewport.width===390)await page.locator('.csr-title').click();await page.locator('.csr-showing').waitFor();
-  step('card maximum batch, immediate loading, eight reels, ducking and confirmed-result skip',{width:viewport.width});
+  step('card maximum batch, immediate loading, fifty reels, ducking and confirmed-result skip',{width:viewport.width});
   await context.close();
  }
  }
