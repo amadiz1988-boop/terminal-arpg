@@ -441,7 +441,11 @@ test('frozen CSS, media compositions, Task/Farm IA and combat presentation prese
     const p=`ops/ro-stack/dashboard/${f}`,b=old(p,f==='merchant-frozen-ui.mjs'?merchantBase:base);
     // G8L-86 applies the Project Control Refine display name in the existing title slot only.
     // G8L-211 W2-B C13 (指令結果推送合約 v0.4 §1.1) adds only the CLOSED (UNKNOWN_CLOSED) notice; it is folded back here.
-    const a=read(p).replaceAll('\r\n','\n')
+    // G4 Q20 preserves the composition; receipt notices and inventory lifecycle are tested behaviorally.
+    const current=f==='merchant-frozen-ui.mjs'?read(p).replaceAll('\r\n','\n')
+      .replace("WAITING_CONFIRMATION:'等待伺服器確認',CONFIRMED:'伺服器已確認交易'", "WAITING_CONFIRMATION:'等待伺服器確認與資料更新',CONFIRMED:'伺服器已確認，資料已更新'")
+      .replace("  const inventoryChanged=event=>controller.applyInventory(event.detail);\n  window.addEventListener?.('inventory-state',inventoryChanged);\n  scene.dispose=()=>window.removeEventListener?.('inventory-state',inventoryChanged);\n", ''):read(p);
+    const a=current.replaceAll('\r\n','\n')
       .replace("roWindow('精煉','Sindri and Brok')", "roWindow('精煉','辛德里與布羅克')")
       // G8L-211 W2 fix4 (連線鐵律 8) adds only the CHECKING (結果確認中) notice; it is folded back here.
       .replace(",CHECKING:'結果確認中'", '')

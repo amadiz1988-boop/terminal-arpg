@@ -1,4 +1,4 @@
-import { merchantCommandPayload, merchantReadbackReady, merchantCatalogIdentity, parseMerchantReceipt } from './merchant-contract.mjs';
+import { merchantCommandPayload, merchantCatalogIdentity, parseMerchantReceipt } from './merchant-contract.mjs';
 import { followCommand, commandResults, commandOutcome } from './command-wait.mjs';
 import { COMMAND_OUTCOME_TEXT, isNotDelivered } from './command-outcome.mjs';
 import {stateFetch} from './state-write.mjs';
@@ -95,6 +95,26 @@ export class MerchantController {
       shops: (snapshot.shops ?? []).map(shop => ({ ...shop,
         buy: this.cache.get(`${scopeKey}:${this.category}`) ?? [] })) };
     return this.snapshot;
+  }
+
+  applyInventory(state) {
+    const snapshot = this.snapshot, generation = state?.inventoryGeneration;
+    const revision = state?.automationNative?.revision;
+    if (!snapshot?.consistent || state?.character?.charId !== snapshot.charId ||
+        !Number.isSafeInteger(generation) || generation < snapshot.inventoryGeneration ||
+        !Number.isSafeInteger(revision) || revision < snapshot.revision ||
+        !Array.isArray(state.inventory) || state.inventory.some(item => item.inventoryGeneration !== generation)) return false;
+    const slots = new Map(state.inventory.map(item => [item.inventoryIndex, item]));
+    // Retain Native quotes only for the same slot/item; amounts and generations come from the push.
+    this.snapshot = { ...snapshot, inventory: state.inventory, inventoryGeneration: generation, revision,
+      ...(Number.isSafeInteger(state.character.zeny) ? {zeny: state.character.zeny} : {}),
+      shops: snapshot.shops.map(shop => ({ ...shop, sell: shop.sell.flatMap(row => {
+        const item = slots.get(row.inventoryIndex);
+        return item?.itemId === row.itemId && item.amount > 0
+          ? [{ ...row, amount: item.amount, inventoryGeneration: generation }] : [];
+      }) })) };
+    this.emit(this.state, this.snapshot, this.detail);
+    return true;
   }
 
   async refresh({ category = this.category } = {}) {
@@ -253,9 +273,9 @@ export class MerchantController {
     return true;
   }
 
-  // G8L-211: no status polling. The POST response (or one explicit read), then the pushed `command` rows; after a confirmation
-  // the merchant state is read once. A lagging projection stays pending for an explicit check. W2-B: rows are classified by
-  // commandOutcome and the raw receipt is validated here (C6), with its commandId and operation.
+  // G8L-211: the POST response (or one explicit read), then pushed command rows.
+  // A valid authoritative receipt completes the trade; projections never gate its terminal result.
+  // W2-B: commandOutcome classifies rows; validate the raw receipt, commandId and operation here (C6).
   async checkResult(first = null, signal = this.waitAbort.signal, onTerminal = () => {}) {
     if (!this.pending || this.checking || this.busy && !this.snapshot) return;
     const owner = captureOwner(), life = this.lifecycle, current = () => life === this.lifecycle && owner() && !signal.aborted;
@@ -315,34 +335,15 @@ export class MerchantController {
       this.emit('UNCERTAIN', this.snapshot, '伺服器回執尚未可核對');
       return;
     }
-    {
-      if (!owner() || life !== this.lifecycle) return;
-      try {
-        const snapshot = await this.request('/api/merchant?view=state', {signal: this.waitAbort.signal});
-        if (!owner() || life !== this.lifecycle) return;
-        if (snapshot.charId !== charId || (this.identity && merchantCatalogIdentity(snapshot) !== this.identity)) {
-          this.reset(); return;
-        }
-        this.applyState(snapshot);
-      }
-      catch (error) {
-        if (!owner() || life !== this.lifecycle) return;
-        this.emit('UNCERTAIN', this.snapshot, error.message);
-        return;
-      }
-      if (this.snapshot.charId === charId &&
-          merchantReadbackReady(this.snapshot, receipt, commandId)) {
-        this.storage.removeItem(pendingKey(charId));
-        this.pending = null;
-        if (this.scopeKey) await this.selectCategory(this.category);
-        if (!owner() || life !== this.lifecycle) return;
-        this.emit('CONFIRMED', this.snapshot, receipt);
-        return;
-      }
-      this.emit('WAITING_CONFIRMATION', this.snapshot);
+    // Apply only receipt values, never derive inventory rows or relabel old sell slots.
+    // A newer Native snapshot must not be reversed by a delayed command receipt.
+    if (this.snapshot?.charId === charId && this.snapshot.revision <= receipt.resultingRevision) {
+      this.snapshot = { ...this.snapshot, zeny: receipt.zenyAfter,
+        revision: receipt.resultingRevision, inventoryGeneration: receipt.inventoryGenerationAfter };
     }
-    if (!owner() || life !== this.lifecycle) return;
-    this.emit('UNCERTAIN', this.snapshot, '等待最新的背包與 Zeny 資料');
+    this.storage.removeItem(pendingKey(charId));
+    this.pending = null;
+    this.emit('CONFIRMED', this.snapshot, receipt);
     } catch (error) { if (current()) this.emit('UNCERTAIN', this.snapshot, error.message); }
     finally { if (life === this.lifecycle && owner()) this.checking = false; }
   }
