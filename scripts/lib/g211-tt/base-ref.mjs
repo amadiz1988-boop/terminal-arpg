@@ -19,7 +19,12 @@ export const today = () => process.env.G211_TT_TODAY || new Date().toLocaleDateS
 
 const TABLE = 'ops/ro-stack/command-table.mjs', REGISTERS = 'scripts/g211-tt/registers.mjs';
 // True once origin/main (the base ref) has the command table: from then on the ratchet, not the Q1 pins, is the comparison.
-export const tableInBase = () => { try { const ref = baseRefName(); return refExists(ref) && gitShow(ref, TABLE) !== null; } catch { return false; } };
+// Only "the base commit has no such file" is false; an unresolvable base or any git failure THROWS (same fail-closed rule as loadBaseSnapshot).
+export const tableInBase = () => {
+  const ref = baseRefName();
+  if (!refExists(ref)) throw new Error(`RATCHET_BASE_MISSING:${ref} cannot be resolved (CI: git fetch origin main first)`);
+  return git(['ls-tree', '--name-only', ref, '--', TABLE]).trim() !== '';
+};
 export async function loadBaseSnapshot() {
   const ref = baseRefName();
   if (!refExists(ref)) throw new Error(`RATCHET_BASE_MISSING:${ref} cannot be resolved (CI: git fetch origin main first)`);
