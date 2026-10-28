@@ -107,6 +107,8 @@
     // Service frame state rows (job change NPC, grind hub move; r14e7). renderJobChange draws the NPC dialog and route.
     'derived.npcDialog': {cells: ['jobChange']}, 'derived.jobRoute': {cells: ['jobChange', 'jobRoute']},
     grindHubTransition: {cells: ['grind']},
+    // Retired screen fields: known model paths, no remaining cells to paint.
+    onboarding: {cells: [], serviceOnly: true}, questRuntime: {cells: [], serviceOnly: true},
     // Merge guard input (mergeDashboardState) and the command meta; no screen reads it.
     domainRevisions: {compare: 'meta'}, 'derived.domainRevisions': {compare: 'meta'},
     // gone frame / patch del (DESIGN §2.3): the model drops these paths; dirty = the cells of each deleted path.

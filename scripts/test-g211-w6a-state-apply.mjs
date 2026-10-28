@@ -327,6 +327,7 @@ const BODY_CASES = [
   ['ownership', null, {ownership: {owner: 'WEB'}, partial: true}, ['automation']],
   ['automationControllerEpoch', null, {automationControllerEpoch: 'e2', partial: true}, ['automation']],
   ['running', null, {running: true, partial: true}, ['afk', 'automation']],
+  ['retired fields in a partial', null, {onboarding: {step: 3}, questRuntime: {revision: 4}, partial: true}, []],
   ['inventoryGeneration alone', null, {inventoryGeneration: 9, partial: true}, []],
   ['account switch, same character', null, {account: {id: 2000999}, character: {charId: 7}, partial: true}, ALL],
   ['character switch', null, {character: {charId: 8}, partial: true}, ALL],
@@ -388,6 +389,13 @@ for (const [label, , incoming, expected] of BODY_CASES)
     expectCells(body(startState(), incoming, {onUnknown: paths => unknown.push(...paths)}).dirty, expected, label);
     assert.deepEqual(unknown, [], `EXTRA_CELL:unknown ${unknown.join(',')} (${label})`);
   });
+
+test('row: body unregisteredField in a partial -> all', () => {
+  const unknown = [];
+  const incoming = {unregisteredField: {value: 1}, partial: true};
+  expectCells(body(startState(), incoming, {onUnknown: paths => unknown.push(...paths)}).dirty, ALL, 'unregisteredField');
+  assert.deepEqual(unknown, ['unregisteredField'], `UNREPORTED:unregisteredField ${unknown.join(',')}`);
+});
 
 test('row: service frame state is painted cell by cell (not the whole page); an unchanged snapshot dirties nothing', () => {
   for (const [label, shape, expected] of SERVICE_CASES) {
