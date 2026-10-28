@@ -14,6 +14,8 @@ export function awaitLiveRevision(relay, charId, revision, timeoutMs = LIVE_REVI
   assertHandlerNativeWaitAllowed("awaitLiveRevisionOnRelay");
   const id = Number(charId), target = Number(revision);
   if (!relay || !Number.isSafeInteger(id) || !Number.isSafeInteger(target)) return Promise.resolve(false);
+  // A relay without the projection can never reach a revision: say so at once instead of idling to the cap.
+  if (!live) { console.warn('ALR_LIVE_MISSING awaitLiveRevision got a relay but no live projection; not waiting'); return Promise.resolve(false); }
   const reached = () => {
     const rev = Number(live?.mirror(id)?.f?.rev);
     return Number.isSafeInteger(rev) && rev >= target;

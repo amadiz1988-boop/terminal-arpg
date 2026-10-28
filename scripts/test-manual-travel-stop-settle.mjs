@@ -188,14 +188,14 @@ test('pushed live-revision helper cleans listeners on reach, loss, cap and super
   const never = () => ({ unref() {} });
   const counted = () => { const timers = []; return { timers, setTimer: (fn, ms) => { timers.push(ms); return { unref() {} }; } }; };
   const r1 = new FakeRelay(); r1.rev = 8;
-  assert.equal(await awaitLiveRevision(r1, 2, 8, undefined, { setTimer: never }), true, 'already reached');
+  assert.equal(await awaitLiveRevision(r1, 2, 8, undefined, { live: r1, setTimer: never }), true, 'already reached');
   assert.equal(r1.listeners.size, 0);
   assert.equal(await awaitLiveRevision(null, 2, 8), false, 'no relay');
-  assert.equal(await awaitLiveRevision(r1, 2, Number.NaN), false, 'invalid revision');
+  assert.equal(await awaitLiveRevision(r1, 2, Number.NaN, undefined, { live: r1 }), false, 'invalid revision');
   const r2 = new FakeRelay(false), c2 = counted();
-  assert.equal(await awaitLiveRevision(r2, 2, 8, undefined, c2), false, 'no channel'); assert.deepEqual(c2.timers, []);
+  assert.equal(await awaitLiveRevision(r2, 2, 8, undefined, { ...c2, live: r2 }), false, 'no channel'); assert.deepEqual(c2.timers, []);
   const r3 = new FakeRelay(), c3 = counted();
-  const p3 = awaitLiveRevision(r3, 2, 8, undefined, c3);
+  const p3 = awaitLiveRevision(r3, 2, 8, undefined, { ...c3, live: r3 });
   assert.deepEqual(c3.timers, [3000]); assert.equal(r3.listeners.size, 1);
   for (const listener of [...r3.listeners]) { // another character's frames never end this wait
     listener({ type: 'delta', cid: 3, f: { rev: 99 } }); listener({ type: 'gone', cid: 3 }); listener({ type: 'released', cid: 3 });
@@ -205,37 +205,39 @@ test('pushed live-revision helper cleans listeners on reach, loss, cap and super
   assert.equal(settled, false); r3.push(9);
   assert.equal(await p3, true); assert.equal(r3.listeners.size, 0);
   for (const type of ['gone', 'released']) {
-    const r = new FakeRelay(), p = awaitLiveRevision(r, 2, 8, undefined, { setTimer: never });
+    const r = new FakeRelay(), p = awaitLiveRevision(r, 2, 8, undefined, { live: r, setTimer: never });
     for (const listener of [...r.listeners]) listener({ type, cid: 2 });
     assert.equal(await p, false, type); assert.equal(r.listeners.size, 0);
   }
   const r4 = new FakeRelay(); let fire;
-  const p4 = awaitLiveRevision(r4, 2, 8, 3000, { setTimer: (fn) => { fire = fn; return { unref() {} }; } });
+  const p4 = awaitLiveRevision(r4, 2, 8, 3000, { live: r4, setTimer: (fn) => { fire = fn; return { unref() {} }; } });
   fire(); assert.equal(await p4, false, 'cap'); assert.equal(r4.listeners.size, 0);
   r4.push(8); // a late push after the cap is ignored
   // A transport whose onEvent returns no unsubscribe must not hang the wait: the cap still ends it.
   const r5 = new FakeRelay(); r5.onEvent = () => undefined;
-  let fire5; const p5x = awaitLiveRevision(r5, 2, 8, 3000, { setTimer: (fn) => { fire5 = fn; return { unref() {} }; } });
+  let fire5; const p5x = awaitLiveRevision(r5, 2, 8, 3000, { live: r5, setTimer: (fn) => { fire5 = fn; return { unref() {} }; } });
   fire5(); assert.equal(await p5x, false, 'cap without unsubscribe');
   // A superseded request ends its wait at once and leaves no listener or timer behind.
   const r6 = new FakeRelay(); let wake6, cleared6 = 0;
-  const p6x = awaitLiveRevision(r6, 2, 8, 3000, { setTimer: () => ({ unref() {} }), clearTimer: () => { cleared6++; },
+  const p6x = awaitLiveRevision(r6, 2, 8, 3000, { live: r6, setTimer: () => ({ unref() {} }), clearTimer: () => { cleared6++; },
     onAbort: (wake) => { wake6 = wake; return () => { wake6 = null; }; } });
   assert.equal(r6.listeners.size, 1); wake6();
   assert.equal(await p6x, false, 'superseded'); assert.equal(r6.listeners.size, 0); assert.equal(cleared6, 1); assert.equal(wake6, null);
   const r7 = new FakeRelay(); // already superseded when the wait starts: never subscribes
-  assert.equal(await awaitLiveRevision(r7, 2, 8, 3000, { setTimer: never, onAbort: (wake) => { wake(); return () => {}; } }), false);
+  assert.equal(await awaitLiveRevision(r7, 2, 8, 3000, { live: r7, setTimer: never, onAbort: (wake) => { wake(); return () => {}; } }), false);
   assert.equal(r7.listeners.size, 0);
   // Real relay: watching() is true only while a viewer channel exists and the character is not gone.
   const { PaNotifyRelay } = await import(pathToFileURL(join(stack, 'pa-notify-relay.mjs')));
   const transport = { onEvent(fn) { this.fn = fn; }, onState() {}, subscribe() {}, unsubscribe() {}, requestSnapshot() { return true; } };
   const relay = new PaNotifyRelay({ transport });
+  const { createLiveProjection } = await import(pathToFileURL(join(stack, 'pa-live-projection.mjs')));
+  const live = createLiveProjection({ relay }); // registers before the wait's listener, like the broker
   assert.equal(relay.watching(2), false); relay.subscribe(2, 'tok');
   assert.equal(relay.watching(2), true);
-  const p5 = awaitLiveRevision(relay, 2, 8, undefined, { setTimer: never });
+  const p5 = awaitLiveRevision(relay, 2, 8, undefined, { live, setTimer: never });
   transport.fn({ v: 1, t: 'full', cid: 2, epoch: 'e', seq: 1, f: { rev: 8 } });
   assert.equal(await p5, true);
-  const p6 = awaitLiveRevision(relay, 2, 9, undefined, { setTimer: never });
+  const p6 = awaitLiveRevision(relay, 2, 9, undefined, { live, setTimer: never });
   transport.fn({ v: 1, t: 'gone', cid: 2, epoch: 'e', seq: 2 });
   assert.equal(await p6, false); assert.equal(relay.watching(2), false);
   relay.unsubscribe(2); assert.equal(relay.watching(2), false);
