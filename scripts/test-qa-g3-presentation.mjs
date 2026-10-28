@@ -137,3 +137,25 @@ test('Q13 damage settings render player language on success and fallback without
   assert.match(copy, /拖曳/);
   assert.match(copy, /暴擊/);
 });
+
+test('Q06 ranking remainder reflects actual entries and uses the existing Taiwan clock', () => {
+  for (const count of [0, 1, 8, 10, 11, 12]) {
+    const f = fixture(['jobNames', 'renderRanking'], {
+      rankingState: {entries: Array.from({length: count}, (_, i) => entry(21, i + 1)), generatedAt: Date.parse('2026-10-28T16:02:03Z')},
+      // Character sprite painting is outside this count/time behavior; keep its card text visible.
+      rankingCard: value => {const card = new Element(); card.textContent = value.name; return card;},
+    });
+    vm.runInContext(source('native-log-presentation.js'), f.c);
+    f.c.formatLogTime = f.c.GhostIslandNativeLog.createPresentation({state: {}}).formatLogTime;
+    f.c.renderRanking();
+    assert.equal(f.$('#rankingPodium').children.length, count ? Math.min(count, 10) : 1);
+    assert.equal(f.$('#rankingRows').children.length, count > 10 ? count - 10 : 1);
+    if (count <= 10) assert.equal(f.$('#rankingRows').textContent, count ? `共 ${count} 名，皆已顯示於前十名展示區` : '目前沒有上榜角色');
+    else assert.equal(f.$('#rankingRows').children[0].children[0].textContent, '11');
+    assert.equal(f.$('#rankingUpdated').textContent, '榜單更新（台灣時間）00:02:03');
+    assert.match(f.$('#rankingStatus').textContent, new RegExp(`^共 ${count} 名`));
+    f.c.rankingState.generatedAt = '2026-10-28T15:59:59Z';
+    f.c.renderRanking();
+    assert.equal(f.$('#rankingUpdated').textContent, '榜單更新（台灣時間）23:59:59');
+  }
+});
