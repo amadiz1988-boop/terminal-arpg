@@ -9,11 +9,11 @@ import {expandNotifyCommand} from './lib/notify-command-fixture.mjs';
 
 const baseline = JSON.parse(readFileSync(new URL('./fixtures/notify-suite-migration-baseline.json', import.meta.url)));
 
-test('notify migration preserves all nine original stages, exact arguments, order and 210 file arguments', () => {
+test('notify migration preserves all nine original stages, exact arguments, order and 209 file arguments', () => {
   assert.equal(baseline.length, 9);
-  assert.equal(baseline.flat().filter(arg => arg.endsWith('.mjs')).length, 210);
+  assert.equal(baseline.flat().filter(arg => arg.endsWith('.mjs')).length, 209);
   assert.equal(createHash('sha256').update(JSON.stringify(baseline)).digest('hex'),
-    '5b53822c587c4aafeef4a4255500c1c7080519076a3cc8be6d221c28bce3f64e');
+    '550de2a57e6d9d6fb19b36601e19b47fb2ad1ab2b6ec7063e883af7cc9e43443');
   const command = JSON.parse(readFileSync(new URL('../package.json', import.meta.url))).scripts['test:g211-notify'];
   assert.ok(command.length < 8191);
   assert.match(command, /^node scripts\/run-notify-suite\.mjs/);

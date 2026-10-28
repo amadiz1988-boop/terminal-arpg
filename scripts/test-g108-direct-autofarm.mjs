@@ -53,7 +53,6 @@ await t('onboarding advance/graduate helpers and routes are gone, so they queue 
     assert.equal(source.includes(`async function ${fn}(`), false);
   assert.equal(source.includes("pathname === '/api/onboarding/advance'"), false);
   assert.equal(source.includes("pathname === '/api/onboarding/graduate'"), false);
-  assert.match(source, /complete: retired \|\| quests\.every/);
 });
 
 await t('historical first-job intent is ignored: job-target is absent, onboarding reconcile and academy route stay retired', () => {

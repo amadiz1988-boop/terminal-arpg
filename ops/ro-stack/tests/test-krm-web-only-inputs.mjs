@@ -168,12 +168,12 @@ for(const pin of ['live','web','release'])test('legacy sealed Web admission pres
 
 test('release ships every module a shipped runtime module statically imports',t=>{
   const {release:d}=derive(t,{'ops/ro-stack/dashboard.mjs':"import {status} from './http-error-status.mjs';\nimport fs from 'node:fs';\n",
-    'ops/ro-stack/http-error-status.mjs':"export {x} from './quest-runtime/contracts.mjs';\nexport const status=()=>import('./persistent-agent/map-route.mjs');\n",
-    'ops/ro-stack/quest-runtime/contracts.mjs':'export const x=1;\n','ops/ro-stack/persistent-agent/map-route.mjs':'export {};\n',
+    'ops/ro-stack/http-error-status.mjs':"export {x} from './persistent-agent/first-job-content.mjs';\nexport const status=()=>import('./persistent-agent/map-route.mjs');\n",
+    'ops/ro-stack/persistent-agent/first-job-content.mjs':'export const x=1;\n','ops/ro-stack/persistent-agent/map-route.mjs':'export {};\n',
     'ops/ro-stack/unrelated-tool.mjs':'export {};\n'});
   assert.equal(validateReleaseData(d).digest,d.digest);
   const ops=new Map(d.changes.map(r=>[r.path,r.operation]));
-  for(const p of ['ops/ro-stack/http-error-status.mjs','ops/ro-stack/quest-runtime/contracts.mjs','ops/ro-stack/persistent-agent/map-route.mjs'])
+  for(const p of ['ops/ro-stack/http-error-status.mjs','ops/ro-stack/persistent-agent/first-job-content.mjs','ops/ro-stack/persistent-agent/map-route.mjs'])
     assert.equal(ops.get(p),'ADD',p);
   assert.equal(ops.get('ops/ro-stack/dashboard.mjs'),'REPLACE');
   assert.ok(!d.inventory.some(r=>r.path==='ops/ro-stack/unrelated-tool.mjs'),'unimported modules stay out');
@@ -182,7 +182,7 @@ test('release ships every module a shipped runtime module statically imports',t=
 test('release retires imported modules and historical POC source outside the next shipped closure',t=>{
   const prod=production(t),src=sourceRepo(t,{'ops/ro-stack/gacha-media.mjs':'export {};\n'}),
     predecessor=readFinalizedPredecessor(prod,PRED);
-  const retired=['ops/ro-stack/gacha-media.mjs','ops/ro-stack/quest-runtime/contracts.mjs',
+  const retired=['ops/ro-stack/gacha-media.mjs','ops/ro-stack/persistent-agent/first-job-content.mjs',
     'ops/ro-stack/dashboard/poc/gacha-v1/preview-server.mjs'];
   for(const p of retired)predecessor.files.push({path:p,sha256:sha('old module'),size:10,source_class:'GIT_SOURCE'});
   const d=deriveWebRelease({predecessor,source:gitSourceTree(src.root,src.sha),webRef:'refs/heads/exact-web',

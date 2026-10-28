@@ -131,7 +131,7 @@ function qoc({ db = memoryDb(), gated = [], rollout = rolloutStub(), receiptActi
   assert.equal(context.enqueueCommand, enqueueCommand, 'QOC fixture uses the real authority writer');
   const api = runInNewContext([
     fn('ownershipCommandReadback'),
-    between('function buildAgentCommandInsertSql(', '\n// P2I canonical job-commit'),
+    between('function buildAgentCommandInsertSql(', '\nawait sql(`CREATE TABLE IF NOT EXISTS web_sessions ('),
     '({queueOwnershipCommand, STATE_REVISION: typeof STATE_REVISION === "undefined" ? undefined : STATE_REVISION})',
   ].join('\n'), context);
   const rawQueue = api.queueOwnershipCommand;

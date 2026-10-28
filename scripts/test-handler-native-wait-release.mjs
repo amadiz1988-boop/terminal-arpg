@@ -23,6 +23,9 @@ const ROOT_PATH = fileURLToPath(ROOT);
 const CONTEXT = 'ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 const SOURCE = 'ops/ro-stack/persistent-agent/handler-native-wait-source.mjs';
 const MANIFEST = 'ops/ro-stack/persistent-agent/handler-native-wait-manifest.json';
+// G8L-211 P4 W-b: dashboard.mjs also reads first-job.json at startup (krm WEB_ONLY ships only static imports), so the
+// reviewed asset list is exactly these two files; no wildcard and no other neighbor.
+const FIRST_JOB = 'ops/ro-stack/persistent-agent/first-job.json';
 const DASHBOARD = 'ops/ro-stack/dashboard.mjs';
 const ASSET_CLASS = 'DASHBOARD_WEB_RUNTIME_ASSET';
 const read = path => readFileSync(new URL(path, ROOT), 'utf8');
@@ -53,7 +56,7 @@ test('runtime guard module is an exact reviewed Web import, never tooling', () =
 test('runtime JSON pin has an exact data-asset category without admitting neighboring JSON', () => {
   const category = WEB_RUNTIME_SOURCE_CLASSES[ASSET_CLASS];
   assert.ok(category, 'readFileSync JSON is not discovered by the module import closure');
-  assert.deepEqual(category.paths, [MANIFEST], 'only this exact runtime asset is reviewed');
+  assert.deepEqual(category.paths, [MANIFEST, FIRST_JOB], 'only these exact runtime assets are reviewed');
   assert.equal(category.pattern, undefined, 'no JSON wildcard may broaden the release boundary');
   assert.equal(webRuntimeSourceClass(MANIFEST), ASSET_CLASS);
   assert.equal(webRuntimeReleaseClass(MANIFEST), ASSET_CLASS);

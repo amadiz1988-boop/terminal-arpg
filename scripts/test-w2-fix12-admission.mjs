@@ -189,18 +189,16 @@ test('opt-in (fix13): a marked resend with a verified empty lookup is unknown, n
 });
 
 // ---- m1: sites that come after a preceding side effect do not mark themselves -------------------------------------
-test('m1: the quest dispatch and quest commit 503s (after store.save / claimCommit) carry no mark', () => {
+test('m1: only the read-only 503 sites carry the mark; no unmarked unreadable-status 503 remains', () => {
   const unreadable = '系統狀態暫時無法讀取，已停止操作以保護角色';
   const marked = source.split(`HttpError(503, '${unreadable}', 0, '', 'refused')`).length - 1;
   const bare = source.split(`HttpError(503, '${unreadable}')`).length - 1;
   // G8L-211 P-ASYNC-Q adds two pre-write sites in queueOwnershipCommand (mirror missing, relay generation changed).
   // G8L-211 F098 removes queueEdenEnrollment and its pre-write site (main dashboard.mjs:7767): six become five.
-  assert.equal(marked, 5, 'only the sites that precede any write keep it (SERVER_AGENT status reads, P-ASYNC-Q mirror checks)');
-  assert.equal(bare, 2);
-  const dispatch = section('const questRuntimeDispatchBridge = {', '  consumeAccount:');
-  assert.doesNotMatch(dispatch, /'refused'/);
-  const commit = section('async function sendQuestCommitCommand(', '\n}\n');
-  assert.doesNotMatch(commit, /'refused'/);
+  // G8L-211 P4 W-b removes queueOnboardingResume and its pre-write site (main 33d3e1304 dashboard.mjs:7475): five become four.
+  assert.equal(marked, 4, 'only the sites that precede any write keep it (SERVER_AGENT status reads, P-ASYNC-Q mirror checks)');
+  // P4 W-b removes the only two unmarked sites, the quest dispatch bridge and the quest commit (main dashboard.mjs:1419,4128).
+  assert.equal(bare, 0);
 });
 
 // ---- every explicit mark stands directly behind read-only evidence --------------------------------------------------

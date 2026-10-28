@@ -482,34 +482,10 @@ function Setup-Stack {
   Copy-Item (Join-Path $scriptRoot 'templates\Headless.pm') (Join-Path $openkoreRoot 'src\Interface\Headless.pm') -Force
   $academyNpc = Join-Path $rathenaRoot 'npc\custom\terminal_academy_job_change.txt'
   Copy-Item (Join-Path $scriptRoot 'templates\terminal_academy_job_change.txt') $academyNpc -Force
-  $assassinNpc = Join-Path $rathenaRoot 'npc\custom\terminal_assassin_web.txt'
-  Copy-Item (Join-Path $scriptRoot 'templates\terminal_assassin_web.txt') $assassinNpc -Force
-  $rogueNpc = Join-Path $rathenaRoot 'npc\custom\terminal_rogue_web.txt'
-  Copy-Item (Join-Path $scriptRoot 'templates\terminal_rogue_web.txt') $rogueNpc -Force
-  $knightNpc = Join-Path $rathenaRoot 'npc\custom\terminal_knight_web.txt'
-  Copy-Item (Join-Path $scriptRoot 'templates\terminal_knight_web.txt') $knightNpc -Force
-  $crusaderNpc = Join-Path $rathenaRoot 'npc\custom\terminal_crusader_web.txt'
-  Copy-Item (Join-Path $scriptRoot 'templates\terminal_crusader_web.txt') $crusaderNpc -Force
   $customScripts = Join-Path $rathenaRoot 'npc\scripts_custom.conf'
   $academyNpcEntry = 'npc: npc/custom/terminal_academy_job_change.txt'
   if (-not (Select-String -LiteralPath $customScripts -SimpleMatch $academyNpcEntry -Quiet)) {
     Add-Content -LiteralPath $customScripts -Value "`r`n$academyNpcEntry" -Encoding utf8
-  }
-  $assassinNpcEntry = 'npc: npc/custom/terminal_assassin_web.txt'
-  if (-not (Select-String -LiteralPath $customScripts -SimpleMatch $assassinNpcEntry -Quiet)) {
-    Add-Content -LiteralPath $customScripts -Value "`r`n$assassinNpcEntry" -Encoding utf8
-  }
-  $rogueNpcEntry = 'npc: npc/custom/terminal_rogue_web.txt'
-  if (-not (Select-String -LiteralPath $customScripts -SimpleMatch $rogueNpcEntry -Quiet)) {
-    Add-Content -LiteralPath $customScripts -Value "`r`n$rogueNpcEntry" -Encoding utf8
-  }
-  $knightNpcEntry = 'npc: npc/custom/terminal_knight_web.txt'
-  if (-not (Select-String -LiteralPath $customScripts -SimpleMatch $knightNpcEntry -Quiet)) {
-    Add-Content -LiteralPath $customScripts -Value "`r`n$knightNpcEntry" -Encoding utf8
-  }
-  $crusaderNpcEntry = 'npc: npc/custom/terminal_crusader_web.txt'
-  if (-not (Select-String -LiteralPath $customScripts -SimpleMatch $crusaderNpcEntry -Quiet)) {
-    Add-Content -LiteralPath $customScripts -Value "`r`n$crusaderNpcEntry" -Encoding utf8
   }
   $dbPassword = [string]$secrets.databasePassword
   $createSql = "CREATE DATABASE IF NOT EXISTS $($config.MainDatabase) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; " +
@@ -637,13 +613,6 @@ function Start-Stack {
       $previousAgentServiceDestinations = $env:PERSISTENT_AGENT_SERVICE_DESTINATIONS
       $previousAgentServiceTimeout = $env:PERSISTENT_AGENT_SERVICE_TIMEOUT_MS
       $previousAgentServiceRetries = $env:PERSISTENT_AGENT_SERVICE_MAX_RETRIES
-      $previousAgentQuestEnabled = $env:PERSISTENT_AGENT_QUEST_ENABLED
-      $previousAgentQuestIds = $env:PERSISTENT_AGENT_QUEST_IDS
-      $previousAgentQuestTasks = $env:PERSISTENT_AGENT_QUEST_TASKS
-      $previousAgentQuestSequences = $env:PERSISTENT_AGENT_QUEST_SEQUENCES
-      $previousAgentQuestRewards = $env:PERSISTENT_AGENT_QUEST_REWARD_ITEMS
-      $previousAgentQuestTimeout = $env:PERSISTENT_AGENT_QUEST_TIMEOUT_MS
-      $previousAgentQuestRetries = $env:PERSISTENT_AGENT_QUEST_MAX_RETRIES
       $previousAgentSupplyEnabled = $env:PERSISTENT_AGENT_SUPPLY_ENABLED
       $previousAgentSupplyItem = $env:PERSISTENT_AGENT_SUPPLY_ITEM
       $previousAgentSupplyMin = $env:PERSISTENT_AGENT_SUPPLY_MIN
@@ -697,13 +666,6 @@ function Start-Stack {
         $env:PERSISTENT_AGENT_SERVICE_DESTINATIONS = (@($config.PersistentAgentServiceDestinationAllowlist) -join ',')
         $env:PERSISTENT_AGENT_SERVICE_TIMEOUT_MS = [string]$config.PersistentAgentServiceTimeoutMilliseconds
         $env:PERSISTENT_AGENT_SERVICE_MAX_RETRIES = [string]$config.PersistentAgentServiceMaxRetries
-        $env:PERSISTENT_AGENT_QUEST_ENABLED = if ($config.PersistentAgentQuestEnabled) { '1' } else { '0' }
-        $env:PERSISTENT_AGENT_QUEST_IDS = (@($config.PersistentAgentQuestIdAllowlist) -join ',')
-        $env:PERSISTENT_AGENT_QUEST_TASKS = (@($config.PersistentAgentQuestTaskAllowlist) -join ',')
-        $env:PERSISTENT_AGENT_QUEST_SEQUENCES = (@($config.PersistentAgentQuestSequenceAllowlist) -join ',')
-        $env:PERSISTENT_AGENT_QUEST_REWARD_ITEMS = (@($config.PersistentAgentQuestRewardItemAllowlist) -join ',')
-        $env:PERSISTENT_AGENT_QUEST_TIMEOUT_MS = [string]$config.PersistentAgentQuestTimeoutMilliseconds
-        $env:PERSISTENT_AGENT_QUEST_MAX_RETRIES = [string]$config.PersistentAgentQuestMaxRetries
         $env:PERSISTENT_AGENT_SUPPLY_ENABLED = if ($config.PersistentAgentSupplyEnabled) { '1' } else { '0' }
         $env:PERSISTENT_AGENT_SUPPLY_ITEM = [string]$config.PersistentAgentSupplyItem
         $env:PERSISTENT_AGENT_SUPPLY_MIN = [string]$config.PersistentAgentSupplyMin
@@ -762,13 +724,6 @@ function Start-Stack {
           if ($null -eq $previousAgentServiceDestinations) { Remove-Item Env:PERSISTENT_AGENT_SERVICE_DESTINATIONS -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_SERVICE_DESTINATIONS = $previousAgentServiceDestinations }
           if ($null -eq $previousAgentServiceTimeout) { Remove-Item Env:PERSISTENT_AGENT_SERVICE_TIMEOUT_MS -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_SERVICE_TIMEOUT_MS = $previousAgentServiceTimeout }
           if ($null -eq $previousAgentServiceRetries) { Remove-Item Env:PERSISTENT_AGENT_SERVICE_MAX_RETRIES -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_SERVICE_MAX_RETRIES = $previousAgentServiceRetries }
-          if ($null -eq $previousAgentQuestEnabled) { Remove-Item Env:PERSISTENT_AGENT_QUEST_ENABLED -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_QUEST_ENABLED = $previousAgentQuestEnabled }
-          if ($null -eq $previousAgentQuestIds) { Remove-Item Env:PERSISTENT_AGENT_QUEST_IDS -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_QUEST_IDS = $previousAgentQuestIds }
-          if ($null -eq $previousAgentQuestTasks) { Remove-Item Env:PERSISTENT_AGENT_QUEST_TASKS -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_QUEST_TASKS = $previousAgentQuestTasks }
-          if ($null -eq $previousAgentQuestSequences) { Remove-Item Env:PERSISTENT_AGENT_QUEST_SEQUENCES -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_QUEST_SEQUENCES = $previousAgentQuestSequences }
-          if ($null -eq $previousAgentQuestRewards) { Remove-Item Env:PERSISTENT_AGENT_QUEST_REWARD_ITEMS -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_QUEST_REWARD_ITEMS = $previousAgentQuestRewards }
-          if ($null -eq $previousAgentQuestTimeout) { Remove-Item Env:PERSISTENT_AGENT_QUEST_TIMEOUT_MS -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_QUEST_TIMEOUT_MS = $previousAgentQuestTimeout }
-          if ($null -eq $previousAgentQuestRetries) { Remove-Item Env:PERSISTENT_AGENT_QUEST_MAX_RETRIES -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_QUEST_MAX_RETRIES = $previousAgentQuestRetries }
           if ($null -eq $previousAgentSupplyEnabled) { Remove-Item Env:PERSISTENT_AGENT_SUPPLY_ENABLED -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_SUPPLY_ENABLED = $previousAgentSupplyEnabled }
           if ($null -eq $previousAgentSupplyItem) { Remove-Item Env:PERSISTENT_AGENT_SUPPLY_ITEM -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_SUPPLY_ITEM = $previousAgentSupplyItem }
           if ($null -eq $previousAgentSupplyMin) { Remove-Item Env:PERSISTENT_AGENT_SUPPLY_MIN -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_SUPPLY_MIN = $previousAgentSupplyMin }

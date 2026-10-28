@@ -8,19 +8,22 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { mainBaselineSha } from './lib/main-baseline.mjs';
 import { FIXED_GAPS, KNOWN_GAPS, LIMITS, comparePins, gapsFromSource, limitsFromSource } from './check-flow-registry.mjs';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
 const GUARD = 'scripts/check-flow-registry.mjs';
 const REGISTRY = 'docs/g211/flow-registry.json';
 const read = (rel) => readFileSync(join(REPO, rel), 'utf8');
-// origin/main's copy; null when main does not have the file yet. A missing origin/main ref fails (no silent skip).
+// the copy on the main commit this checkout was merged with (merge-base, see lib/main-baseline.mjs); null when main does not have the file yet.
+// A baseline that cannot be resolved fails (no silent skip).
 function onMain(rel) {
-  try { return execFileSync('git', ['-C', REPO, 'show', `origin/main:${rel}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 }); }
+  const base = mainBaselineSha(REPO);
+  try { return execFileSync('git', ['-C', REPO, 'show', `${base}:${rel}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 }); }
   catch (error) {
     const msg = String(error.stderr ?? error.message);
     if (/exists on disk, but not in|does not exist in|path '.*' does not exist/.test(msg)) return null;
-    throw new Error(`origin/main is not available (git fetch origin main first; ci.yml does): ${msg.trim()}`);
+    throw new Error(`main baseline ${base} is not readable (git fetch origin main first; ci.yml does): ${msg.trim()}`);
   }
 }
 // The snapshot this guard shipped with (round 3, 2026-10-18): the base while main has no copy.

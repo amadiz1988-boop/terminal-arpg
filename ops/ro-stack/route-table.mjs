@@ -21,7 +21,7 @@ export const NOT_COMMAND_ROUTES = Object.freeze([
   route('ANY /api/health', 'public world health read (publicWorldHealth)'),
   route('ANY /api/internal/probe', 'loopback-only probe: answers {ok:true}'),
   route('ANY /api/internal/state-sse-stats', 'loopback-only read of the push broker statistics (stateSseBroker.stats())'),
-  route('ANY /api/internal/health', 'loopback-only service/runtime health read; the scan sees the quest dispatch bridge only because the health report calls its watchedAccountCount()', { reviewedSinks: ['questRuntimeDispatchBridge'] }),
+  route('ANY /api/internal/health', 'loopback-only service/runtime health read'),
   route('ANY /api/admin/web-experience/summary', 'admin surface: web-experience telemetry snapshot (read)'),
   route('ANY /api/admin/web-experience/observatory', 'admin surface: player web observatory snapshot (read)'),
   route('ANY /api/admin/web-experience/health', 'admin surface: web-experience health snapshot (read)'),
@@ -32,7 +32,7 @@ export const NOT_COMMAND_ROUTES = Object.freeze([
   // measured debts (queues: true) - found by the route scan, not by the table. Owner/deadline are INFERENCE (the control confirms them).
   route('POST /api/characters', 'creates the character; the same request bootstraps the SERVER_AGENT claim (claim_agent) and the first hunt through bootstrapServerAgentOwnership - no row yet. m3: the write is already char.bootstrap (SERVER_SOURCES, J3, due 11-17); this debt keeps the W-GATE day because the ratchet refuses a later date', DEBT),
   route(String.raw`POST regex:^\/api\/admin\/characters\/(\d{1,10})\/agent\/(autonomy|farm)$`, 'admin surface: claim / farm of one character through runAdminAgentAction, which reaches the Native command queue (claim_agent, farm). m3: the write is already admin.agent (SERVER_SOURCES, J4, due 11-27); this debt keeps the W-GATE day because the ratchet refuses a later date', { ...DEBT, members: ['/api/admin/characters/:id/agent/autonomy', '/api/admin/characters/:id/agent/farm'] }),
-  route('ANY /api/state', 'state snapshot read with no method test; QUEST_PAGE only projects existing state. The existing mention-based reachGraph still reaches quest command sinks through shared service references; keep the original W-GATE debt and date until that static path is resolved, not as evidence of a runtime view write', DEBT),
+  route('ANY /api/state', 'state snapshot read with no method test; QUEST_PAGE only projects existing state'),
   route('POST /api/social/voice','voice message upload: stores the file, then queues social_voice through the injected queueOwnershipCommand (voice-message-service.mjs:89). m3: the write is already social.voice (SERVER_SOURCES, J3, due 11-17); this debt keeps the W-GATE day because the ratchet refuses a later date', DEBT),
 ]);
 

@@ -92,7 +92,6 @@ for (const pattern of [
   assert.match(questDb, pattern);
 
 for (const token of [
-  'queryEdenProgress',
   'not_available',
   'prerequisite_incomplete',
   'already_completed',
@@ -101,9 +100,6 @@ for (const token of [
   'target_unresolved',
   'inventory_full',
   'command_rejected',
-  'equipmentRecord === 1',
-  'equipment26: trainingStage >= 23',
-  'equipment26',
   'allowedFirstJobIds',
 ])
   assert.ok(dashboard.includes(token), `dashboard contract missing: ${token}`);

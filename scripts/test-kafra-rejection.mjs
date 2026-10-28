@@ -410,7 +410,7 @@ for (const reason of ['KAFRA_SELECTION_STALE', 'STALE_INVENTORY_GENERATION', 'ST
 // Review3 reproduction: run the full production admission function, not a synthetic rejection branch.
 const dashboardSource = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
 const admissionStart = dashboardSource.indexOf('async function queueOwnershipCommand(');
-const admissionEnd = dashboardSource.indexOf('// P2I canonical job-commit transport.', admissionStart);
+const admissionEnd = dashboardSource.indexOf('await sql(`CREATE TABLE IF NOT EXISTS web_sessions (', admissionStart);
 assert.ok(admissionStart > 0 && admissionEnd > admissionStart);
 const admissionSource = dashboardSource.slice(admissionStart, admissionEnd);
 class FixtureHttpError extends Error {

@@ -39,7 +39,7 @@ function between(start, end) {
 const extracted = [
   between('class HttpError extends Error {', '\nconst serviceEntryAdmission'),
   between('function parseOwnershipCommandRow(', '\nasync function getOwnershipStatusOrNull('),
-  between('async function queueServiceEntryCommand(', '\n// P2I canonical job-commit'),
+  between('async function queueServiceEntryCommand(', '\nawait sql(`CREATE TABLE IF NOT EXISTS web_sessions ('),
   between('const PLAYER_REFUSAL_CODES', '// END PLAYER_REFUSAL_CODES'),
   between('function publicErrorMessage(', '\nconst requestBodyCache'),
   'const requestBodyCache = new WeakMap();',

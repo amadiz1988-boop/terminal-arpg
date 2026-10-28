@@ -71,8 +71,7 @@ async function state(snapshot = base, { active = true, available = true,
     mergeLiveInventory: () => [], liveEquipment: () => [],
     // G8L-211: /api/state is push-fed. The cache read and the native farm stats come from the
     // push read model, so the doubles stand in for those instead of the old SQL/native reads.
-    connectionObservationCache: { read: async () => ({ world: {}, onboarding: {},
-      edenProgress: { milestones: [] }, questRuntime: {} }) },
+    connectionObservationCache: { read: async () => ({ world: {} }) },
     pushReadModel: { snapshot: () => ({ nativeFarm: { available, active, kills: 3, baseExp: 100, jobExp: 50 } }),
       savePoint: () => ({}) },
     pushedControllerStatus: () => controller,
@@ -80,15 +79,12 @@ async function state(snapshot = base, { active = true, available = true,
     combatStreamState: async () => ({}), json: (_res, code, body) => {
       assert.equal(code, 200); return body;
     },
-    queryOnboardingProgress: async () => ({}),
-    queryEdenProgress: async () => ({ milestones: [] }),
-    readQuestRuntimeForAccount: async () => ({}),
     readCharacterSavePoint: async () => ({}), getOwnershipStatusOrNull: async () => ({}),
     domainRevisionTracker: { observe: () => ({}) }, statDomainState: () => null,
     queryCharacter: async () => ({}), queryEquipment: async () => [], queryInventory: async () => [],
     applyLiveStatusToCharacter: async (_account, character) => ({ character, liveStatus: null }),
-    buildEdenCourseAQuestJournal: () => ({}), allowedFirstJobIds: new Set(),
-    localizedItemName: () => '', readEdenCourseARollout: async () => ({}), sql: () => {
+    allowedFirstJobIds: new Set(),
+    localizedItemName: () => '', sql: () => {
       throw new Error('No SQL transport is allowed');
     },
   };

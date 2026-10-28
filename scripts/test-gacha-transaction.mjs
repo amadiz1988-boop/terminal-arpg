@@ -87,7 +87,7 @@ function fixture() {
     }); },
   };
   let functions;
-  functions = runInNewContext(`(function() { ${section('async function readOwnershipCommand(', '// P2I canonical job-commit transport.')}
+  functions = runInNewContext(`(function() { ${section('async function readOwnershipCommand(', 'await sql(`CREATE TABLE IF NOT EXISTS web_sessions (')}
     return { queueOwnershipCommand, getOwnershipCommand }; })()`, { ...deps, AUCTION_ACTIONS, Object, JSON, commandWriteGrant, enqueueCommand });
   functions.queueOwnershipCommand = registeredQueue(functions.queueOwnershipCommand);
   return { ...functions, sql, rows, wakes, get inserts() { return inserts; }, get admissions() { return admissions; },

@@ -58,13 +58,6 @@
   PersistentAgentServiceDestinationAllowlist = @()
   PersistentAgentServiceTimeoutMilliseconds = 15000
   PersistentAgentServiceMaxRetries = 3
-  PersistentAgentQuestEnabled = $false
-  PersistentAgentQuestIdAllowlist = @()
-  PersistentAgentQuestTaskAllowlist = @()
-  PersistentAgentQuestSequenceAllowlist = @()
-  PersistentAgentQuestRewardItemAllowlist = @()
-  PersistentAgentQuestTimeoutMilliseconds = 60000
-  PersistentAgentQuestMaxRetries = 3
   # Gate2 supply (1:1 projection of PERSISTENT_AGENT_SUPPLY_*). Canary profile values.
   PersistentAgentSupplyEnabled = $true
   PersistentAgentSupplyItem = 501
