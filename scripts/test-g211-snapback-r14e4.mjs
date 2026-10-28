@@ -63,7 +63,7 @@ function fixture() {
   vm.runInContext(deltaView, c);
   c.stateStreamSession = c.StateDelta.createStreamSession(() => 'bag-token');
   // Load the actual renderer and loading transition when present, so the same tests run on the parent.
-  vm.runInContext(slice('function renderInventoryList(', 'const questStatusNames'), c);
+  vm.runInContext(slice('function renderInventoryList(', 'function taskInProgress('), c);
   c.applyPushed = body => {
     if (c.failApply) return false;
     c.lastState = {...c.lastState, ...body, character: {...c.lastState.character, ...body.character},

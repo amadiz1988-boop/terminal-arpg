@@ -105,40 +105,44 @@ const excludedTrace = traceScenarioResult({ scenario: 'combat-cycle', traceId: '
   result: 'PASS', events: excludedEvent });
 assert.equal(excludedTrace.trace.layers.find(row => row.layer === 'EVENT_LEDGER')?.result, 'NOT_RUN');
 
-function journal(agentMode, revision, owner = 'SERVER_AGENT') {
-  return { revision, ownership: { owner, agentMode } };
+// dashboard.mjs pushedControllerStatus: the Native push mirror, carried by /api/state?view=entry only.
+function pushed(agentMode, revision, owner = 'SERVER_AGENT') {
+  return { available: true, controller: owner, agentMode, revision };
 }
 
 const state = normalizeState({
   character: { charId: 150094, map: 'moc_pryd01', x: 192, y: 9 },
   liveStatus: { available: true, fresh: true, phase: 'COMBAT', map: 'moc_pryd01', x: 192, y: 9 },
-  questJournal: journal('AUTO_FARM', 12),
+  ownership: pushed('AUTO_FARM', 12),
   grindTarget: { mapId: 'moc_pryd01' },
   inventory: [{ itemId: 601, amount: 30, inventoryIndex: 4 }],
 });
 assert.equal(state.charId, 150094);
 assert.equal(state.mode, 'AUTO_FARM');
 assert.equal(state.modeRevision, 12);
-assert.equal(state.modeSource, 'questJournal.ownership.agentMode');
+assert.equal(state.modeSource, 'ownership.agentMode');
 assert.equal(state.farmTarget, 'moc_pryd01');
 assert.equal(positionChanged(state, { ...state, x: 193 }), true);
 
 // Mode observation contract: authoritative ownership projection only.
-const idle = normalizeState({ questJournal: journal('PERSISTENT_IDLE', 11) });
+const idle = normalizeState({ ownership: pushed('PERSISTENT_IDLE', 11) });
 assert.equal(idle.mode, 'PERSISTENT_IDLE');
 const liveOnly = normalizeState({ liveStatus: { phase: 'IDLE', mode: 'AUTO_FARM', agentMode: 'AUTO_FARM' } });
 assert.equal(liveOnly.mode, null, 'liveStatus is not a mode authority');
 assert.equal(liveOnly.modeReason, 'MODE_PROJECTION_MISSING');
-const defaulted = normalizeState({ questJournal: journal('PERSISTENT_IDLE', 0, 'OPENKORE') });
-assert.equal(defaulted.mode, null, 'journal default for a missing ownership row is not an observation');
+const defaulted = normalizeState({ ownership: pushed('PERSISTENT_IDLE', 0, 'OPENKORE') });
+assert.equal(defaulted.mode, null, 'a non SERVER_AGENT owner is not an observation');
+const noMirror = normalizeState({ ownership: { ...pushed('AUTO_FARM', 12), available: false } });
+assert.equal(noMirror.mode, null, 'no accepted push mirror is not an observation');
+assert.equal(noMirror.modeReason, 'MODE_PROJECTION_MISSING');
 assert.equal(defaulted.modeReason, 'MODE_PROJECTION_NOT_SERVER_AGENT');
-assert.equal(normalizeState({ questJournal: journal('', 3) }).modeReason, 'MODE_PROJECTION_EMPTY');
-assert.equal(normalizeState({ questJournal: journal('WEIRD_MODE', 3) }).mode, 'WEIRD_MODE');
+assert.equal(normalizeState({ ownership: pushed('', 3) }).modeReason, 'MODE_PROJECTION_EMPTY');
+assert.equal(normalizeState({ ownership: pushed('WEIRD_MODE', 3) }).mode, 'WEIRD_MODE');
 assert.equal(modeTransitionResult(idle, state, 'AUTO_FARM').ok, true);
-assert.equal(modeTransitionResult(state, normalizeState({ questJournal: journal('PERSISTENT_IDLE', 13) }), 'PERSISTENT_IDLE').ok, true);
-assert.match(modeTransitionResult(idle, normalizeState({ questJournal: journal('AUTO_FARM', 11) }), 'AUTO_FARM').reason, /mode_projection_stale/);
+assert.equal(modeTransitionResult(state, normalizeState({ ownership: pushed('PERSISTENT_IDLE', 13) }), 'PERSISTENT_IDLE').ok, true);
+assert.match(modeTransitionResult(idle, normalizeState({ ownership: pushed('AUTO_FARM', 11) }), 'AUTO_FARM').reason, /mode_projection_stale/);
 assert.equal(modeTransitionResult(idle, liveOnly, 'AUTO_FARM').reason, 'MODE_PROJECTION_MISSING');
-assert.equal(modeTransitionResult(idle, normalizeState({ questJournal: journal('WEIRD_MODE', 12) }), 'AUTO_FARM').reason, 'mode=WEIRD_MODE');
+assert.equal(modeTransitionResult(idle, normalizeState({ ownership: pushed('WEIRD_MODE', 12) }), 'AUTO_FARM').reason, 'mode=WEIRD_MODE');
 
 const multimodalGraph = buildWarpGraph([
   ['prt_fild08', 'prontera'], ['morocc', 'moc_ruins'], ['moc_ruins', 'moc_pryd01'],
@@ -186,13 +190,13 @@ async function withFakeDashboard(initial, onCommand, body) {
       response.end(JSON.stringify(payload));
     };
     for await (const _chunk of request) { /* drain */ }
-    const path = new URL(request.url, 'http://fake').pathname;
+    const url = new URL(request.url, 'http://fake'), path = url.pathname;
     if (path === '/api/account') return send(200, { ok: true }, { 'set-cookie': 'ro_session=fake; HttpOnly' });
     if (path === '/api/state') {
       return send(200, {
         character: { charId: 150094, map: 'moc_pryd01', x: 1, y: 1 },
         liveStatus: { available: true, fresh: true, phase: 'IDLE', map: 'moc_pryd01', x: 1, y: 1 },
-        ...(world.projection ? { questJournal: journal(world.mode, world.revision, world.owner) } : {}),
+        ...(world.projection && url.searchParams.get('view') === 'entry' ? { ownership: pushed(world.mode, world.revision, world.owner) } : {}),
       });
     }
     if (path === '/api/events') return send(200, { cursor: 0, lines: world.events });

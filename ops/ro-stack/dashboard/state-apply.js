@@ -44,9 +44,6 @@
     loot: {handler: 'setLoot', nodes: ['#lootSummary']},
     supplyForm: {handler: 'renderSupplyForm', nodes: []},
     grind: {handler: 'syncGrindTargetSummary', nodes: []},
-    // applyStateBody's !partial branch (app.js renderOnboarding / renderJobQuest).
-    onboarding: {handler: 'renderOnboarding', nodes: []},
-    jobQuest: {handler: 'renderJobQuest', nodes: []},
   });
 
   // Model path (what project()/an /api/state body writes; 'character.x' / 'derived.x' / top-level key) -> cells.
@@ -110,9 +107,6 @@
     // Service frame state rows (job change NPC, grind hub move; r14e7). renderJobChange draws the NPC dialog and route.
     'derived.npcDialog': {cells: ['jobChange']}, 'derived.jobRoute': {cells: ['jobChange', 'jobRoute']},
     grindHubTransition: {cells: ['grind']},
-    // Painted on a full and on a service frame state (both reach applyStateBody's !partial branch in main; r14e8);
-    // a partial push carrying them changes the model only.
-    onboarding: {cells: ['onboarding'], serviceOnly: true}, questRuntime: {cells: ['jobQuest'], serviceOnly: true},
     // Merge guard input (mergeDashboardState) and the command meta; no screen reads it.
     domainRevisions: {compare: 'meta'}, 'derived.domainRevisions': {compare: 'meta'},
     // gone frame / patch del (DESIGN §2.3): the model drops these paths; dirty = the cells of each deleted path.

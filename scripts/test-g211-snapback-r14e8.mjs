@@ -145,8 +145,15 @@ test('B08/B55 16 viewers x 20 lean/full/reset observations add zero DB reads; pu
     assert.equal(h.reads(), before);
     const a = h.accounts[0];
     h.transport.emit({v: 1, t: 'service', cid: a.characterId, epoch: 'e1',
-      state: {onboarding: {step: 2}, eden: {milestones: [], member: true}, questRuntime: {revision: 2}}});
-    assert.equal((await h.state(a, '/api/state?view=full&interest=QUEST_PAGE')).status, 200);
+      state: {onboarding: {step: 2}, eden: {milestones: [], member: true}, questRuntime: {revision: 2},
+        character: {name: 'pushed-hero'}, derived: {baseLevel: 42}}});
+    // The route answers with the pushed service/full fields, never the admission-time account row ('hero', no level).
+    const pushed = await h.state(a, '/api/state?view=full&interest=QUEST_PAGE');
+    assert.equal(pushed.status, 200);
+    assert.equal(pushed.body.character.name, 'pushed-hero'); assert.equal(pushed.body.character.baseLevel, 42);
+    assert.equal(pushed.body.derived.baseLevel, 42);
+    assert.deepEqual([pushed.body.character.hp, pushed.body.character.maxHp, pushed.body.character.map,
+      pushed.body.character.x, pushed.body.character.y], [10, 20, 'field', 3, 4]);
     assert.equal(h.reads(), before);
     await h.cache.connect({...a}); assert.equal(h.reads(), before, 'reconnect shares the character baseline');
     assert.equal((await h.cache.read({...a})).questRuntime.revision, 2, 'same identity receives the pushed projection');

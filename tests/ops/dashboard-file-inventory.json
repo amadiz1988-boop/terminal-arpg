@@ -452,10 +452,6 @@
     "kind": "前端需要"
   },
   {
-    "path": "mission-interaction-stage.js",
-    "kind": "前端需要"
-  },
-  {
     "path": "mobile-nav.css",
     "kind": "前端需要"
   },

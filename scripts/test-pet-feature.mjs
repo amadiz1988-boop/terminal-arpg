@@ -112,6 +112,5 @@ test('actual gameplay loader skips all pet scripts OFF and restores the four scr
     await context.load();
     assert.equal(loaded.filter(p => p.startsWith('/pet-')).length, enabled ? 4 : 0);
     assert(loaded.some(p => p.startsWith('/npc-visual-manifest.js')));
-    assert(loaded.some(p => p.startsWith('/mission-interaction-stage.js')));
   }
 });
