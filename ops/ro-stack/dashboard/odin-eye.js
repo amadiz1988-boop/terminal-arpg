@@ -335,7 +335,7 @@
         for (const pl of Array.isArray(live.players) ? live.players : []) {
           const p = rel(`player:${pl.id}`, pl);
           if (!inView(p)) continue;
-          figure(ctx, p.x, p.y, '#3d6fa8');
+          marker(ctx, p.x, p.y, '#3d6fa8'); // 只標位置：不畫替代外觀（10/15 定案）
           const name = String(pl.name ?? '').trim();
           if (name) { ctx.fillStyle = 'rgba(223,240,255,.85)'; ctx.fillText(name, p.x - name.length * 2.5, p.y + 7); }
         }
@@ -346,11 +346,10 @@
       }
       hero(ctx, t);
     }
-    function figure(ctx, x, y, col) {
-      ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(x, y + 2, 13, 4, 0, 0, TAU); ctx.fill();
-      ctx.fillStyle = col; ctx.fillRect(x - 7, y - 26, 14, 22);
-      ctx.fillStyle = '#e9c7a3'; ctx.beginPath(); ctx.arc(x, y - 33, 7.5, 0, TAU); ctx.fill();
-      ctx.fillStyle = '#cfd2dc'; ctx.beginPath(); ctx.arc(x, y - 36, 7.5, Math.PI, 0); ctx.fill();
+    function marker(ctx, x, y, col) {
+      ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(x, y + 2, 6, 2, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = col; ctx.strokeStyle = 'rgba(223,240,255,.85)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(x, y - 3, 3.5, 0, TAU); ctx.fill(); ctx.stroke();
     }
     function blob(ctx, x, y, t, c) {
       const b = Math.sin(t * 0.008 + x) * 2;
@@ -363,7 +362,9 @@
     function hero(ctx, t) {
       if (t - st.heroAt > 2000) { st.heroAt = t; st.hero = safe(source.hero); }
       const h = st.hero, layers = h?.layers, body = layers?.body, bodyImg = image(body?.src);
-      if (!bodyImg) { figure(ctx, 0, FEET, '#3b4a8c'); return; }
+      const hair = layers?.hair, hairImg = image(hair?.frontSrc ?? hair?.src ?? hair?.backSrc);
+      // 與排行榜同規則（ranking-appearance-unavailable）：身體或頭髮缺圖就不畫，不用替代外觀頂替（10/15 定案）。
+      if (!bodyImg || !hairImg) { unavailable(ctx); return; }
       const fw = Number(h.manifest?.frameWidth) || 96, fh = Number(h.manifest?.frameHeight) || 160, ox = Number(h.manifest?.originX) || 48, oy = Number(h.manifest?.originY) || 108;
       ctx.save(); ctx.translate(0, FEET); ctx.scale(0.5, 0.5); // 放大 2 倍後＝原圖 1:1
       ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(0, 0, 20, 6, 0, 0, TAU); ctx.fill();
@@ -375,6 +376,12 @@
         ctx.drawImage(im, 0, 0, fw, fh, -ox + a.x, -oy + a.y, fw, fh);
       }
       ctx.restore();
+    }
+    function unavailable(ctx) {
+      ctx.font = '6px "Noto Sans TC","Microsoft JhengHei",sans-serif'; ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(-26, FEET - 14, 52, 10);
+      ctx.fillStyle = 'rgba(223,240,255,.9)'; ctx.fillText('職業外觀製作中', 0, FEET - 7);
+      ctx.textAlign = 'start';
     }
     function safe(fn) { try { return typeof fn === 'function' ? fn() : null; } catch { return null; } }
 
