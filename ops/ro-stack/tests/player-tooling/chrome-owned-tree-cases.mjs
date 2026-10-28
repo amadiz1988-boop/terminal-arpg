@@ -75,6 +75,7 @@ const clean={browser:true,listener:true,profile_removed:true};
 function retained(f,result,error){
   assert.deepEqual(result,{browser:false,listener:true,profile_removed:false,retained_profile:f.profile,cleanup_error:error});
   assert.equal(fs.existsSync(f.profile),true);
+  if(error!=='EBUSY')assert.deepEqual(f.profileAttempts,[]);
 }
 
 test('taskkill nonzero with root exit and a released profile reports clean',async t=>{
