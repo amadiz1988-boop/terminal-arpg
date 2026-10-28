@@ -49,14 +49,15 @@ describe('G8L-184 browser last', () => {
     expect(missing.reason).toBe('BROWSER_ACTION_NOT_HEADLESS_VERIFIED');
   });
   it('cleans the owned browser when an actual connection operation fails', async () => {
-    let cleaned = 0;
+    let cleaned = 0, settled = 0;
     const result = await runBrowserLast({ protocol, latency, lease, scenario, origin: 'http://127.0.0.1:8788',
       execute: true, chrome: 'mock-only', output: process.cwd(), now: () => 0,
       verifyLease: async () => true,
       launch: async () => ({ cdp: { call: async () => { throw new Error('CDP_FAILURE'); } },
-        cleanup: async () => { cleaned++; return { browser: true, listener: true, profile_removed: true }; } }) });
+        cleanup: async () => { cleaned++; return { browser: true, listener: true, profile_removed: true }; },
+        settleCleanup: async () => { settled++; return { browser: true, listener: true, profile_removed: true }; } }) });
     expect(result.result).toBe('FAIL'); expect(result.reason).toBe('CDP_FAILURE');
-    expect(cleaned).toBe(1); expect(result.cleanup.profile_removed).toBe(true);
+    expect(cleaned).toBe(1); expect(settled).toBe(1); expect(result.cleanup.profile_removed).toBe(true);
   });
   it('admits only measured priority scope and preserves full uncovered coverage', () => {
     const records = Array.from({ length: 20 }, () => ({ actionId: 'inventory', sourceHash: 'current-action', name: '背包', result: 'SOURCE_PROTOCOL_PASS', assertions: { request: 1, response: 1, state: 1 } }));
