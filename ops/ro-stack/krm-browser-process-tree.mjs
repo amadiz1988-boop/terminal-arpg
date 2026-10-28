@@ -15,7 +15,8 @@ function NormalPath([string]$value) {
 function Inventory([string]$Profile,[string[]]$Captured) {
   $expected=$null
   if($Profile) { $expected='--user-data-dir='+(NormalPath $Profile) }
-  $all=@(Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,CommandLine,@{n='Created';e={$_.CreationDate.ToUniversalTime().ToString('o')}},@{n='At';e={$_.CreationDate.ToUniversalTime()}})
+  # Project at WMI, not after fetching every process property inside the cleanup deadline.
+  $all=@(Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,CommandLine,CreationDate | Select-Object ProcessId,ParentProcessId,CommandLine,@{n='Created';e={$_.CreationDate.ToUniversalTime().ToString('o')}},@{n='At';e={$_.CreationDate.ToUniversalTime()}})
   $selected=@{}
   foreach($row in $all) {
     $byProfile=$false
