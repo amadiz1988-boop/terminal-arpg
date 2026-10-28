@@ -17,6 +17,8 @@ type Api = {
 const odin = (globalThis as unknown as { roOdinEye: Api }).roOdinEye;
 
 // 2D context 替身：任何方法都吃、任何屬性都能寫；讓繪圖路徑真的跑過一遍（擲例外就會讓測試紅）。
+// 每次方法呼叫記在 drawCalls，供「畫了什麼」的斷言使用。
+let drawCalls: [string, unknown[]][] = [];
 function fakeContext(): unknown {
   const gradient = { addColorStop() {} };
   const target: Record<string, unknown> = {
@@ -25,7 +27,7 @@ function fakeContext(): unknown {
     createImageData: (w: number, h: number) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }),
     measureText: () => ({ width: 8 }),
   };
-  return new Proxy(target, { get: (t, k) => (k in t ? t[k as string] : () => undefined), set: (t, k, v) => { t[k as string] = v; return true; } });
+  return new Proxy(target, { get: (t, k) => (k in t ? t[k as string] : (...args: unknown[]) => { drawCalls.push([String(k), args]); }), set: (t, k, v) => { t[k as string] = v; return true; } });
 }
 
 class FakeElement {
@@ -123,6 +125,7 @@ function page({ width = 390, height = 410, withContext = true } = {}) {
 }
 
 beforeEach(() => {
+  drawCalls = [];
   FakeObserver.live = [];
   Object.assign(globalThis, { MutationObserver: FakeObserver, ResizeObserver: FakeObserver });
 });
@@ -270,6 +273,21 @@ describe('奧丁之眼開關', () => {
     p.step(1000, 1);
     FakeObserver.live[0].callback([{ addedNodes: [replay, row('你對 波利 造成 5 點傷害')] }]);
     expect(eye.field()!.beams.map((b) => b.kick)).toEqual(kicks); // 歷史重播與一般訊息不觸發
+  });
+});
+
+describe('缺圖不用替代外觀（10/15 定案，與排行榜同規則）', () => {
+  it('主角沒有身體／頭髮圖時只寫「職業外觀製作中」，附近玩家只畫位置標記，不畫替代人形', () => {
+    const p = page();
+    const live = { map: 'prt_fild08', playerX: 100, playerY: 100, monsters: [], players: [{ id: 9, x: 98, y: 102, name: '流浪的騎士' }] };
+    odin.mount({ ...p.options, live: () => live, hero: () => ({ layers: {} }), map: () => null, position: () => null })!;
+    p.button.click();
+    p.step(16, 150);
+    const texts = drawCalls.filter(([k]) => k === 'fillText').map(([, a]) => a[0]);
+    expect(texts).toContain('職業外觀製作中');
+    expect(texts).toContain('流浪的騎士');
+    // 舊替代人形的身體是 14×22 的 fillRect；主角與玩家都不得再出現
+    expect(drawCalls.some(([k, a]) => k === 'fillRect' && a[2] === 14 && a[3] === 22)).toBe(false);
   });
 });
 
