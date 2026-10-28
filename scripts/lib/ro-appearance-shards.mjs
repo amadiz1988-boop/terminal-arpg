@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { brotliCompressSync, constants } from 'node:zlib';
 import { makeWriter, writeAppearanceIndexes, sha256 } from './ro-appearance-pack.mjs';
-import { decodeStoredContent } from './ro-appearance-consumer.mjs';
+import { decodeStoredContent, parsePack } from './ro-appearance-consumer.mjs';
 
 const encodedSize = value => brotliCompressSync(Buffer.from(JSON.stringify(value)), { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } }).length;
 function merge(target, source) {
@@ -30,9 +30,9 @@ function partition(shard) {
 }
 function references(shard) {
   const expand = entry => entry.objects ? Object.values(entry.objects) : [entry];
-  if (shard.kind === 'jobsex') return [...Object.values(shard.robe).flatMap(expand), ...Object.values(shard.body).flatMap(Object.values)];
+  if (shard.kind === 'jobsex') return [...Object.values(shard.robe).flatMap(expand), ...Object.values(shard.body).flatMap(Object.values).flatMap(expand)];
   if (shard.kind === 'head') return Object.values(shard.entries).flatMap(Object.values).flatMap(expand);
-  return Object.values(shard.entries).flatMap(colors => Object.values(colors).flatMap(Object.values));
+  return Object.values(shard.entries).flatMap(colors => Object.values(colors).flatMap(Object.values)).flatMap(expand);
 }
 
 /** Private shard checkpoints carry indexes, never source bytes. Finalization is independent of invocation boundaries. */
@@ -50,7 +50,7 @@ export function assembleShards({ out, parts, client, jobMap = {}, hairMap = {} }
       else merge(target.entries, shard.entries);
     }
   }
-  const writer = makeWriter({ out, maxFiles: 20185, maxBytes: 856069509 });
+  const writer = makeWriter({ out, maxFiles: 40000, maxBytes: 1024 ** 3 });
   const shards = [...families.values()].flatMap(partition);
   // Canonical key order also makes separately produced body/robe inputs converge.
   for (const shard of shards) {
@@ -62,11 +62,13 @@ export function assembleShards({ out, parts, client, jobMap = {}, hairMap = {} }
       }
       const encoded = readFileSync(join(out, `${entry.obj}.br`));
       if (encoded.length !== entry.enc) throw Error('Object enc mismatch');
+      if (encoded.length > 524288) throw Error('CAP_EXCEEDED encoded object');
       const bytes = decodeStoredContent(encoded);
+      if (encoded.length > 262144 && parsePack(bytes).meta.v !== 2) throw Error('CAP_EXCEEDED encoded object');
       if (entry.obj !== `obj/${sha256(bytes).slice(0, 16)}.rap`) throw Error('Object hash mismatch');
       const info = { rel: entry.obj, enc: encoded.length, sha256: sha256(bytes) };
       writer.state.referenced.set(entry.obj, info); writer.state.files++; writer.state.bytes += encoded.length;
-      if (writer.state.files > 20185 || writer.state.bytes > 856069509) throw Error('CAP_EXCEEDED generation');
+      if (writer.state.files > 40000 || writer.state.bytes > 1024 ** 3) throw Error('CAP_EXCEEDED generation');
     }
   }
   return writeAppearanceIndexes({ writer, shards, client, jobMap, hairMap });

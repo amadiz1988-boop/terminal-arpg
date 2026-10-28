@@ -1,7 +1,9 @@
 import { it, expect } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { exceptionCase, rootCase, g5Case } from './fixtures/ro-appearance-r4-case.mjs';
+import { exceptionCase, coloredDirectionCase, rootCase, g5Case, cliCase } from './fixtures/ro-appearance-r4-case.mjs';
+it('r4 body/hair directions retain unique accounting and reject disguised or misbound exceptions', coloredDirectionCase, 60000);
+it('G5 existing CLI builds hair and corrected mounted jobsex, assembles v2, preserves missing colour and resumes', cliCase, 65000);
 it('r4 limits exceptions to metadata-v2 directions and reports bytes/splits through assembly', exceptionCase, 60000);
 it('root v2 strictly validates both sex tables, preserves numeric v1 and resolves G1 look IDs', rootCase, 60000);
 it('G5 selects 84 style-sex × 9 colours, mounted body PAL identity and decoded accounting', g5Case, 60000);
@@ -10,9 +12,10 @@ const mutations = [
   ['no direction exception', 'pack', 'return directional ? 524288 : LIMITS.objEncMax;', 'return LIMITS.objEncMax;', 'exception'],
   ['unbounded direction exception', 'pack', 'return directional ? 524288 : LIMITS.objEncMax;', 'return directional ? 1048576 : LIMITS.objEncMax;', 'exception'],
   ['lost exception report', 'pack', 'exceptions.push({ key:', 'false && exceptions.push({ key:', 'exception'],
+  ['skips exception preflight', 'pack', 'if (split) for (const pack of packs)', 'if (false) for (const pack of packs)', 'exception'],
   ['ignore female table', 'consumer', 'for (const table of Object.values(root.hairMap)) validateHairMap(table);', 'validateHairMap(root.hairMap.M);', 'root'],
   ['wrong sex lookup', 'consumer', "sex === 'male' ? 'M' : 'F'", "sex === 'male' ? 'M' : 'M'", 'root'],
-  ['flattened writer schema', 'pack', "hairMap.M && hairMap.F ? 'ro-appearance-root-v2' : 'ro-appearance-root-v1'", "'ro-appearance-root-v1'", 'root'],
+  ['flattened writer schema', 'pack', "if (hairMap.M && hairMap.F) root.schema = 'ro-appearance-root-v2';", "/* no schema migration */", 'root'],
   ['wrong PAL colour', 'inventory', 'endsWith(`_${color}.pal`)', 'endsWith(`_0.pal`)', 'g5'],
   ['external colour zero', 'inventory', 'color === 0 ? undefined :', 'false ? undefined :', 'g5'],
   ['missing ninth colour', 'inventory', 'palette?.colors ?? [0]', '(palette?.colors ?? [0]).filter(c => c !== 8)', 'g5'],

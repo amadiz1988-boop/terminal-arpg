@@ -106,7 +106,9 @@ async function stored(store, rel, encodedMax, outputMax) {
 
 /** Read ONLY rel + '.br'; identity and gzip files are never consulted. */
 export async function readStoreBytes(store, rel) {
-  return (await stored(store, rel, LIMITS.objEncMax, STORED_OUTPUT_MAX)).bytes;
+  const file = await stored(store, rel, 524288, STORED_OUTPUT_MAX);
+  if (file.encodedLength > LIMITS.objEncMax) check(parsePack(file.bytes).meta.v === 2, 'encoded object budget exceeded');
+  return file.bytes;
 }
 
 function validateSpr(bytes, limits) {
@@ -230,7 +232,7 @@ function range(value, label) {
 }
 function rootDescriptors(root) {
   keys(root, ['schema', 'assetSet', 'client', 'generator', 'profile', 'jobs', 'jobMap', 'hairMap', 'shards', 'limits'], [], 'root');
-  check(root.schema === 'ro-appearance-root-v1' && root.generator === 'ro-appearance-gen-v1', 'root schema/generator mismatch');
+  check(['ro-appearance-root-v1', 'ro-appearance-root-v2'].includes(root.schema) && root.generator === 'ro-appearance-gen-v1', 'root schema/generator mismatch');
   check(/^[0-9a-f]{64}$/.test(root.assetSet) && /^[0-9a-f]{64}$/.test(root.client), 'invalid assetSet/client fingerprint');
   equalShape(root.profile, PROFILE, 'profile');
   limitsPolicy(root.limits, true);
@@ -240,7 +242,14 @@ function rootDescriptors(root) {
   for (const [id, job] of Object.entries(root.jobMap)) {
     numericKey(id, 'jobMap'); check(typeof job === 'string' && /^[a-z0-9_-]+$/.test(job), 'invalid jobMap value');
   }
-  for (const [id, style] of Object.entries(root.hairMap)) { numericKey(id, 'hairMap'); integer(style, 1, Number.MAX_SAFE_INTEGER, 'hairMap style'); }
+  const validateHairMap = table => {
+    record(table, 'hairMap table');
+    for (const [id, style] of Object.entries(table)) { numericKey(id, 'hairMap'); integer(style, 1, Number.MAX_SAFE_INTEGER, 'hairMap style'); }
+  };
+  if (root.schema === 'ro-appearance-root-v2') {
+    keys(root.hairMap, ['M', 'F'], [], 'hairMap');
+    for (const table of Object.values(root.hairMap)) validateHairMap(table);
+  } else validateHairMap(root.hairMap);
   keys(root.shards, ['jobsex', 'hair', 'head', 'weapon', 'shield'], [], 'root.shards');
   check(root.shards.weapon === null && root.shards.shield === null, 'unsupported shard family');
   record(root.shards.jobsex, 'jobsex shards');
@@ -268,6 +277,15 @@ function rootDescriptors(root) {
   return descriptors;
 }
 
+/** Resolve only an explicit G1 look identity; never shift IDs or fall back to another style. */
+export function lookupHairStyle(root, sex, lookId) {
+  check(sex === 'male' || sex === 'female', 'invalid hair sex');
+  integer(lookId, 0, Number.MAX_SAFE_INTEGER, 'hair lookId');
+  rootDescriptors(root);
+  const table = root.schema === 'ro-appearance-root-v2' ? root.hairMap[sex === 'male' ? 'M' : 'F'] : root.hairMap;
+  return own(table, lookId) ? table[lookId] : undefined;
+}
+
 function shardReferences(shard, descriptor, limits) {
   const { kind } = descriptor;
   keys(shard, kind === 'jobsex' ? ['schema', 'kind', 'key', 'body', 'robe'] : ['schema', 'kind', 'range', 'entries'], [], 'shard');
@@ -278,7 +296,7 @@ function shardReferences(shard, descriptor, limits) {
   const ref = (entry, type, action) => {
     const extras = type === 'robe' ? ['groups', 'spr', 'pass', 'topLayer'] : type === 'head' ? ['groups'] : [];
     record(entry, 'object reference');
-    const split = extras.includes('groups') && own(entry, 'objects');
+    const split = own(entry, 'objects');
     keys(entry, [...(split ? ['objects'] : ['obj', 'enc', 'dec']), ...extras], [], 'object reference');
     let names = [action];
     if (extras.includes('groups')) {
@@ -294,7 +312,7 @@ function shardReferences(shard, descriptor, limits) {
     }
     const add = (value, groups, dir) => {
       pathKind(value.obj, 'obj');
-      integer(value.enc, 1, limits.objEncMax, 'object enc');
+      integer(value.enc, 1, dir === undefined ? limits.objEncMax : (limits.objEncMax === LIMITS.objEncMax ? 524288 : limits.objEncMax), 'object enc');
       integer(value.dec, 0, limits.objDecMax, 'object dec');
       references.push({ entry: value, names: groups, dir });
     };
@@ -382,7 +400,7 @@ export async function readAppearance(store, rootRel, { expectedRoot = rootRel, s
   let decodedBytes = 0;
   for (const { entry, names, dir } of selectedRefs) {
     if (!objects.has(entry.obj)) {
-      const file = await stored(store, entry.obj, limits.objEncMax, STORED_OUTPUT_MAX);
+      const file = await stored(store, entry.obj, dir === undefined ? limits.objEncMax : (limits.objEncMax === LIMITS.objEncMax ? 524288 : limits.objEncMax), STORED_OUTPUT_MAX);
       check(file.encodedLength === entry.enc, 'object enc does not match actual Brotli bytes');
       contentHash(entry.obj, file.bytes, 'obj');
       const object = parsePack(file.bytes, limits);

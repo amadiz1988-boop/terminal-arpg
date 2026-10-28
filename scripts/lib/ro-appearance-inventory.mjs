@@ -21,6 +21,49 @@ export function jobKey(key) {
   return key.replaceAll(':', '_').replaceAll('-', '_');
 }
 
+// G1b patch-inventory.py:21-73: Client FROG_NINJA is 두꺼비닌자, not PORING_NOVICE.
+// Only inventory-listed paths are candidates; source() still verifies archive precedence and SHA256.
+function clientBodyRecord(record, inventory) {
+  if (record.jobKey !== 'ninja:cash-mount' || ![...record.files, record.jobSprCandidate ?? ''].some(p => p.includes('노비스포링_'))) return record;
+  const fix = path => path?.replace(/노비스포링(?=_)/g, '두꺼비닌자');
+  const files = record.files.map(fix), jobSprCandidate = fix(record.jobSprCandidate);
+  if (jobSprCandidate) {
+    const act = files.find(p => p.endsWith('.act'));
+    files.splice(0, files.length, inventory.files[jobSprCandidate] ? jobSprCandidate : record.sharedSprCandidate, act);
+  }
+  return { ...record, files, jobSprCandidate, complete: files.every(p => inventory.files[p]) };
+}
+
+export function inventoryMaps(inventory) {
+  const jobMap = {}, hairMap = { M: {}, F: {} };
+  for (const record of inventory.categories.body.records) jobMap[record.jobId] = jobKey(record.jobKey);
+  // G1's arrays are indexed by raw lookId (including zero). High Client IDs retain their index.
+  for (const [sex, key] of [['male', 'M'], ['female', 'F']]) {
+    const table = inventory.hairMap?.[sex];
+    if (!Array.isArray(table)) throw Error('Inventory requires G1 sex hairMap tables');
+    const styles = new Set(inventory.categories.hair.records.filter(r => r.sex === sex).map(r => r.style));
+    for (let id = 0; id < table.length; id++) if (styles.has(table[id])) hairMap[key][id] = table[id];
+    for (const style of styles) if (style >= table.length) hairMap[key][style] = style;
+  }
+  return { jobMap, hairMap };
+}
+
+export function selectColorAssets(kind, records, inventory, source) {
+  if (kind !== 'body' && kind !== 'hair') throw Error('Invalid colored asset kind');
+  return records.flatMap(original => {
+    const record = clientBodyRecord(original, inventory);
+    const palette = inventory.paletteCounts[kind]?.find(p => p.sex === record.sex && (kind === 'body' ? p.jobKey === record.jobKey : p.style === record.style));
+    return (palette?.colors ?? [0]).map(color => ({ kind, id: record.style, job: kind === 'body' ? jobKey(record.jobKey) : undefined,
+      sex: record.sex, color, key: `${kind}:${record.jobKey ?? record.style}:${record.sex}:${color}`,
+      load: () => {
+        if (!record.complete) return {};
+        const path = color === 0 ? undefined : palette?.externalPalFiles.find(p => p.endsWith(`_${color}.pal`));
+        return { spr: source(record.files.find(p => p.endsWith('.spr'))), act: source(record.files.find(p => p.endsWith('.act'))),
+          palette: path ? source(path) : undefined, palettePath: path };
+      } }));
+  });
+}
+
 export function selectRobeAssets(records, source, topLayer) {
   return records.map(record => ({ kind: 'robe', id: record.view, job: jobKey(record.jobKey), sex: record.sex,
     key: `robe:${jobKey(record.jobKey)}:${record.view}:${record.sex}`,
@@ -60,21 +103,26 @@ export async function runInventoryBuild(args) {
   if (args.assemble) {
     const parts = readdirSync(checkpoints).filter(f => f.endsWith('.json')).sort().map(f => JSON.parse(readFileSync(join(checkpoints, f))));
     if (!parts.length) throw Error('No shard checkpoints');
-    const built = assembleShards({ out: store, parts, client });
+    const maps = inventory.hairMap ? inventoryMaps(inventory) : {};
+    const built = assembleShards({ out: store, parts, client, ...maps });
     const result = { rootRel: built.rootRel, files: built.state.files, bytes: built.state.bytes, written: built.state.written,
-      maxRss: process.resourceUsage().maxRSS * 1024, client, parts: parts.length, missing: parts.flatMap(p => p.missing) };
+      maxRss: process.resourceUsage().maxRSS * 1024, client, parts: parts.length, missing: parts.flatMap(p => p.missing),
+      exceptions: parts.flatMap(p => p.exceptions ?? []), splits: Object.fromEntries(['packs', 'groups', 'directions'].map(k => [k, parts.reduce((sum, p) => sum + (p.splits?.[k] ?? 0), 0)])) };
     await readAppearance(store, built.rootRel, { shardRels: [] });
     writeFileSync(join(out, 'generation.json'), JSON.stringify(result, null, 2) + '\n');
     console.log(JSON.stringify(result)); return result;
   }
   if (!args.raw || !args.shard) throw Error('--raw and --shard required');
   const match = /^head:([1-9][0-9]*)-([1-9][0-9]*)$/.exec(args.shard);
+  const hair = /^hair:([1-9][0-9]*)-([1-9][0-9]*)$/.exec(args.shard);
   const js = /^js:([a-z0-9_-]+)-(male|female)$/.exec(args.shard);
-  if ((!match && !js) || (match && Number(match[1]) > Number(match[2]))) throw Error('Invalid shard selection');
+  if ((!match && !js && !hair) || ([match, hair].some(m => m && Number(m[1]) > Number(m[2])))) throw Error('Invalid shard selection');
   const records = match ? inventory.categories.head.records.filter(r => r.view >= Number(match[1]) && r.view <= Number(match[2]))
-    : inventory.categories.robe.records.filter(r => jobKey(r.jobKey) === js[1] && r.sex === js[2]);
+    : hair ? inventory.categories.hair.records.filter(r => r.style >= Number(hair[1]) && r.style <= Number(hair[2]))
+    : inventory.categories.robe.records.filter(r => jobKey(r.jobKey) === js[1] && r.sex === js[2]).map(r => clientBodyRecord(r, inventory));
+  const bodies = js ? inventory.categories.body.records.filter(r => jobKey(r.jobKey) === js[1] && r.sex === js[2]) : [];
   if (new Set(records.map(r => r.view)).size > 2200) throw Error('CAP_EXCEEDED selected views');
-  if (!records.length) throw Error('Empty shard selection');
+  if (!records.length && !bodies.length) throw Error('Empty shard selection');
   const sources = new Map();
   function source(path, optional = false) {
     const row = inventory.files[path]; if (!row) { if (optional) return null; throw Error(`Inventory source missing: ${path}`); }
@@ -85,12 +133,14 @@ export async function runInventoryBuild(args) {
     if (sources.size > 4000) throw Error('CAP_EXCEEDED source files');
     return data;
   }
-  const assets = js ? selectRobeAssets(records, source, robeTopLayer(metadata, args.raw, sources))
+  const assets = js ? [...selectRobeAssets(records, source, records.length ? robeTopLayer(metadata, args.raw, sources) : new Set()), ...selectColorAssets('body', bodies, inventory, source)]
+    : hair ? selectColorAssets('hair', records, inventory, source)
     : records.map(record => ({ kind: 'head', id: record.view, sex: record.sex, key: `head:${record.view}:${record.sex}`,
       load: () => record.complete ? { spr: source(record.files.find(f => f.endsWith('.spr'))), act: source(record.files.find(f => f.endsWith('.act'))) } : {} }));
   const built = buildAppearance({ out: store, assets, client, deferIndexes: true });
   const result = { client, selection: args.shard, shards: built.shards, sources: built.sources, missing: built.missing,
-    sourceHashes: [...sources].sort(), files: built.state.files, bytes: built.state.bytes, written: built.state.written, maxRss: process.resourceUsage().maxRSS * 1024 };
+    sourceHashes: [...sources].sort(), files: built.state.files, bytes: built.state.bytes, written: built.state.written, maxRss: process.resourceUsage().maxRSS * 1024,
+    exceptions: built.exceptions, splits: built.splits, selectedAssets: assets.length };
   writeFileSync(join(checkpoints, args.shard.replaceAll(':', '_') + '.json'), JSON.stringify(result) + '\n');
   console.log(JSON.stringify({ ...result, shards: undefined, sources: undefined, sourceHashes: undefined, missing: result.missing.length }));
   return result;

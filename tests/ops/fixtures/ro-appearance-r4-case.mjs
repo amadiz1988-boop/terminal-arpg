@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, readFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, readFileSync, mkdirSync, writeFileSync, existsSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { fixture } from '../../../scripts/lib/ro-appearance-contract-case.mjs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -25,21 +28,53 @@ export async function exceptionCase() {
     assert.equal(loaded.objects.size, 11);
     assert.equal(loaded.decodedBytes, [...loaded.objects.values()].reduce((s, o) => s + o.dec, 0));
     const writer = producer.makeWriter({ out: dir });
+    const sharedAct = Buffer.from(data.act);
+    for (let a = 0; a < 40; a++) sharedAct.writeInt32LE(6, 16 + a * 92 + 48);
     for (const group of [undefined, ['stand']]) {
-      const pack = producer.makePack(data.spr, data.act, group);
-      assert(enc(pack.bytes) > 262144);
+      const pack = producer.makePack(data.spr, sharedAct, group);
+      assert(enc(pack.bytes) > 262144 && enc(pack.bytes) <= 524288);
       assert.throws(() => writer.put(`obj/${producer.sha256(pack.bytes).slice(0, 16)}.rap`, pack.bytes), /encoded/);
     }
     // Same high-entropy direction, enlarged beyond the absolute 512 KiB ceiling.
     const h = Buffer.from([83,80,1,2,0,0,9,0]), parts = [h]; let seed = 1931;
     for (let n = 0; n < 9; n++) {
-      const fh = Buffer.alloc(4); fh.writeUInt16LE(400); fh.writeUInt16LE(400,2);
-      const pixels = Buffer.alloc(640000); for (let p = 0; p < pixels.length; p++) { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; pixels[p] = seed & 255; }
+      const size = n >= 6 ? 400 : 40, fh = Buffer.alloc(4); fh.writeUInt16LE(size); fh.writeUInt16LE(size,2);
+      const pixels = Buffer.alloc(size * size * 4); for (let p = 0; p < pixels.length; p++) { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; pixels[p] = seed & 255; }
       parts.push(fh,pixels);
     }
-    const huge = producer.makePack(Buffer.concat(parts), data.act, ['stand'], undefined, 0);
+    const hugeSpr = Buffer.concat(parts), huge = producer.makePack(hugeSpr, data.act, ['stand'], undefined, 6);
     assert(enc(huge.bytes) > 524288);
     assert.throws(() => writer.put(`obj/${producer.sha256(huge.bytes).slice(0,16)}.rap`, huge.bytes), /encoded/);
+    const stopped=join(dir,'must-not-write');
+    assert.throws(()=>producer.buildAppearance({out:stopped,client,assets:[{kind:'head',id:1,sex:'male',spr:hugeSpr,act:data.act}]}),/CAP_EXCEEDED encoded object.*stand\|6/);
+    assert.equal(existsSync(stopped),false,'preflight every direction before writing any object');
+  });
+}
+export async function coloredDirectionCase() {
+  return temporary(async dir => {
+    const data = input(true), assets = ['body', 'hair'].map(kind => ({kind,id:1,job:kind === 'body' ? 'ninja_cash_mount' : undefined,sex:'male',key:`${kind}:1:male:0`,...data}));
+    const built = producer.buildAppearance({out:dir,client,assets,deferIndexes:true});
+    assert.deepEqual(built.splits,{packs:0,groups:2,directions:16});
+    assert.equal(built.exceptions.length,4);
+    const assembled = assembleShards({out:dir,parts:[built],client});
+    const loaded = await consumer.readAppearance(dir,assembled.rootRel);
+    assert.equal(loaded.objects.size,11,'identical body/hair streams share content identity');
+    assert.equal(loaded.decodedBytes,[...loaded.objects.values()].reduce((sum,p)=>sum+p.dec,0));
+    for (const row of built.exceptions) assert.equal(consumer.parsePack(await consumer.readStoreBytes(dir,row.obj)).meta.v,2);
+    const objectBytes = new Map();
+    for (const rel of loaded.objects.keys()) objectBytes.set(rel,await consumer.readStoreBytes(dir,rel));
+    const rewrite = shards => { const writer=producer.makeWriter({out:dir});for(const [rel,bytes] of objectBytes) writer.put(rel,bytes);return producer.writeAppearanceIndexes({writer,client,shards}).rootRel; };
+    const malformed = structuredClone([...loaded.shards.values()]), hair = malformed.find(s=>s.kind==='hair');
+    const directions = hair.entries['1-male'][0].stand.objects;
+    [directions['stand|6'],directions['stand|7']]=[directions['stand|7'],directions['stand|6']];
+    await assert.rejects(consumer.readAppearance(dir,rewrite(malformed)),/reference direction/);
+    const disguised = structuredClone([...loaded.shards.values()]), entry = disguised.find(s=>s.kind==='hair').entries['1-male'][0];
+    entry.stand = entry.stand.objects['stand|6'];
+    await assert.rejects(consumer.readAppearance(dir,rewrite(disguised)),/object enc/);
+    const sharedAct=Buffer.from(data.act);for(let a=0;a<40;a++) sharedAct.writeInt32LE(6,16+a*92+48);
+    const whole=producer.makePack(data.spr,sharedAct), rel=`obj/${producer.sha256(whole.bytes).slice(0,16)}.rap`;
+    writeFileSync(join(dir,rel+'.br'),brotliCompressSync(whole.bytes,{params:{[constants.BROTLI_PARAM_QUALITY]:5}}));
+    await assert.rejects(consumer.readStoreBytes(dir,rel),/encoded object/);
   });
 }
 export async function rootCase() {
@@ -95,4 +130,31 @@ export async function g5Case() {
     assert.equal((await consumer.readAppearance(dir,built.rootRel)).decodedBytes,loaded.decodedBytes);
   });
 }
-if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){const mode=process.argv[2];await ({exception:exceptionCase,root:rootCase,g5:g5Case}[mode])();console.log('R4_PUBLIC_CASE_PASS '+mode);}
+export async function cliCase() {
+  return temporary(async dir => {
+    const raw=join(dir,'raw'),out=join(dir,'out'); mkdirSync(join(raw,'fixture'),{recursive:true});
+    const data=fixture(),pal=Buffer.from(data.spr.subarray(-1024)); pal[4]^=37;
+    const files={};
+    for(const [path,bytes] of Object.entries({'hair.spr':data.spr,'hair.act':data.act,'두꺼비닌자_남.spr':data.spr,'두꺼비닌자_남.act':data.act,'color_1.pal':pal})){
+      writeFileSync(join(raw,'fixture',path),bytes);files[path]={variants:[{source:'fixture.grf',safePath:path,sha256:producer.sha256(bytes)}]};
+    }
+    const inventory={files,hairMap:{male:[2,2,1],female:[2,2,4]},categories:{head:{records:[]},robe:{records:[]},hair:{records:[{style:1,sex:'male',complete:true,files:['hair.spr','hair.act']}]},body:{records:[{jobId:4114,jobKey:'ninja:cash-mount',sex:'male',complete:true,files:['노비스포링_남.spr','노비스포링_남.act']}]}},paletteCounts:{hair:[{style:1,sex:'male',colors:[0,1,2],externalPalFiles:['color_1.pal']}],body:[{jobKey:'ninja:cash-mount',sex:'male',colors:[0,1],externalPalFiles:['color_1.pal']}]}};
+    const inv=join(dir,'inventory.json');writeFileSync(inv,JSON.stringify(inventory));
+    const cli=fileURLToPath(new URL('../../../scripts/build-ro-appearance.mjs',import.meta.url));
+    const run=(args)=>{const r=spawnSync(process.execPath,['--max-old-space-size=512',cli,'--inventory',inv,'--out',out,...args],{encoding:'utf8',timeout:60000});assert.equal(r.error,undefined);assert.equal(r.status,0,r.stderr);return JSON.parse(r.stdout);};
+    const hair=run(['--raw',raw,'--shard','hair:1-1']);assert.equal(hair.selectedAssets,3);assert.equal(hair.missing,1);
+    const body=run(['--raw',raw,'--shard','js:ninja_cash_mount-male']);assert.equal(body.selectedAssets,2);assert.equal(body.missing,0);
+    const result=run(['--assemble','true']);const loaded=await consumer.readAppearance(join(out,'store'),result.rootRel);
+    assert.equal(loaded.root.schema,'ro-appearance-root-v2');assert.equal(loaded.root.jobMap[4114],'ninja_cash_mount');
+    const hs=[...loaded.shards.values()].find(s=>s.kind==='hair');assert.equal(hs.entries['1-male'][2],undefined);
+    const bs=[...loaded.shards.values()].find(s=>s.kind==='jobsex');assert.equal(Object.keys(bs.body).length,2);
+    const repeat=run(['--raw',raw,'--shard','hair:1-1']);assert.equal(repeat.written,0);
+    assert.equal(run(['--assemble','true']).rootRel,result.rootRel);
+    const selection=join(dir,'selection.json');writeFileSync(selection,JSON.stringify({hair:{ids:[1],colors:[0,1]},body:{jobs:['ninja:cash-mount'],colors:[0,1]}}));
+    const oracle=fileURLToPath(new URL('../../../scripts/lib/ro-client-image.mjs',import.meta.url));
+    const acceptance=run(['--raw',raw,'--selection',selection,'--oracle',oracle,'--out',join(dir,'acceptance')]);
+    assert.equal(acceptance.assets,4);assert.equal(acceptance.goldenDirections,128);assert.equal(acceptance.deterministic,true);assert.equal(acceptance.written,0);
+    assert.equal((await consumer.readAppearance(join(dir,'acceptance','store-a'),acceptance.rootRel)).root.schema,'ro-appearance-root-v2');
+  });
+}
+if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){const mode=process.argv[2];await ({exception:exceptionCase,root:rootCase,g5:g5Case,cli:cliCase}[mode])();console.log('R4_PUBLIC_CASE_PASS '+mode);}

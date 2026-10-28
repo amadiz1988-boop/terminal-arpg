@@ -4,6 +4,15 @@ import { dirname, join } from 'node:path';
 import { brotliCompressSync, constants } from 'node:zlib';
 import { decodeAct } from './ro-client-image.mjs';
 import { robePass } from './ro-appearance-robe-policy.mjs';
+import { parsePack } from './ro-appearance-consumer.mjs';
+
+// Only a validated metadata-v2 single-action/direction object is a minimum-unit exception.
+function encodedLimit(bytes) {
+  let meta;
+  try { ({ meta } = parsePack(bytes)); } catch { return LIMITS.objEncMax; }
+  const directional = meta.v === 2;
+  return directional ? 524288 : LIMITS.objEncMax;
+}
 
 export const GROUPS = Object.freeze({ stand: 0, walk: 8, sit: 16, attack: 32 });
 export const LIMITS = Object.freeze({ objEncMax: 262144, objDecMax: 8388608, framesMax: 2048, layersPerFrameMax: 64, dimMax: 1024 });
@@ -29,7 +38,10 @@ export function makeWriter({ out, maxFiles = 40000, maxBytes = 1024 ** 3 }) {
     }
     checkRss();
     const encoded = encode(bytes);
-    if (rel.startsWith('obj/')) check(encoded.length <= LIMITS.objEncMax, 'CAP_EXCEEDED encoded object');
+    const directionException = rel.startsWith('obj/') && encoded.length > LIMITS.objEncMax && encoded.length <= encodedLimit(bytes);
+    if (!directionException) {
+      if (rel.startsWith('obj/')) check(encoded.length <= LIMITS.objEncMax, 'CAP_EXCEEDED encoded object');
+    }
     check(state.files + 1 <= maxFiles, 'CAP_EXCEEDED files');
     check(state.bytes + encoded.length <= maxBytes, 'CAP_EXCEEDED bytes');
     const info = { rel, sha256: digest, enc: encoded.length };
@@ -167,7 +179,8 @@ export function chooseRobeSprite(jobSpr, sharedSpr) {
 const letters = { stand: 'S', walk: 'W', sit: 'D', attack: 'A' };
 export function buildAppearance({ out, assets, client, jobMap = {}, hairMap = {}, deferIndexes = false }) {
   check(/^[a-f0-9]{64}$/.test(client), 'Invalid client fingerprint');
-  const writer = makeWriter({ out }), shards = new Map(), missing = [], sources = [];
+  const writer = makeWriter({ out }), shards = new Map(), missing = [], sources = [], exceptions = [];
+  const splits = { packs: 0, groups: 0, directions: 0 };
   const assetOrder = asset => JSON.stringify([asset.kind, asset.job ?? '', asset.id ?? 0, asset.sex, asset.color ?? 0]);
   const ordered = [...assets].sort((a, b) => assetOrder(a).localeCompare(assetOrder(b), 'en'));
   check(new Set(ordered.filter(a => a.kind === 'head' || a.kind === 'robe').map(a => `${a.kind}:${a.id}`)).size <= 2200, 'CAP_EXCEEDED selected views');
@@ -204,20 +217,26 @@ export function buildAppearance({ out, assets, client, jobMap = {}, hairMap = {}
     const combined = perGroup ? null : makePack(spr, asset.act, available, asset.palette);
     const split = combined !== null && encode(combined.bytes).length > LIMITS.objEncMax;
     let packs = perGroup || split ? available.map(g => makePack(spr, asset.act, [g], asset.palette)) : [combined];
-    if (split) packs = packs.flatMap(pack => encode(pack.bytes).length <= LIMITS.objEncMax ? [pack]
-      : Array.from({ length: 8 }, (_, dir) => makePack(spr, asset.act, pack.groups, asset.palette, dir)));
+    if (split) splits.packs++;
+    if (split || perGroup) packs = packs.flatMap(pack => encode(pack.bytes).length <= LIMITS.objEncMax ? [pack]
+      : (splits.groups++, splits.directions += 8, Array.from({ length: 8 }, (_, dir) => makePack(spr, asset.act, pack.groups, asset.palette, dir))));
     // Preflight every final direction/group before writing ANY part of this original pack.
     const oversized = [];
     if (split) for (const pack of packs) {
       const enc = encode(pack.bytes).length;
-      if (enc > LIMITS.objEncMax) oversized.push(`${pack.groups[0]}${pack.dir === undefined ? '' : `|${pack.dir}`} ${enc}`);
+      if (enc > LIMITS.objEncMax && enc > encodedLimit(pack.bytes)) oversized.push(`${pack.groups[0]}${pack.dir === undefined ? '' : `|${pack.dir}`} ${enc}`);
+    }
+    if (perGroup) for (const pack of packs) {
+      const enc = encode(pack.bytes).length;
+      if (enc > LIMITS.objEncMax && enc > encodedLimit(pack.bytes)) oversized.push(`${pack.groups[0]}|${pack.dir} ${enc}`);
     }
     check(!oversized.length, `CAP_EXCEEDED encoded object ${asset.kind}:${asset.id}:${asset.sex} ${oversized.join(', ')}`);
     const grouped = split ? { groups: available.map(g => letters[g]).join(''), objects: {} } : null;
     for (const pack of packs) {
       const groups = pack.groups;
       const rel = `obj/${sha256(pack.bytes).slice(0, 16)}.rap`;
-      const info = writer.put(rel, pack.bytes); check(info.enc <= LIMITS.objEncMax, 'CAP_EXCEEDED encoded object');
+      const info = writer.put(rel, pack.bytes);
+      if (info.enc > LIMITS.objEncMax) exceptions.push({ key: `${asset.key ?? identity}:${groups[0]}|${pack.dir}`, obj: rel, enc: info.enc });
       const entry = { obj: rel, enc: info.enc, dec: pack.dec };
       if (!perGroup) entry.groups = pack.groups.map(g => letters[g]).join('');
       if (split && pack.dir !== undefined) grouped.objects[`${groups[0]}|${pack.dir}`] = { obj: entry.obj, enc: entry.enc, dec: entry.dec };
@@ -231,14 +250,18 @@ export function buildAppearance({ out, assets, client, jobMap = {}, hairMap = {}
         }
         shard.robe[asset.id] = grouped ?? entry;
       } else if (asset.kind === 'head') (shard.entries[asset.id] ??= {})[asset.sex] = grouped ?? entry;
-      else if (asset.kind === 'body') (shard.body[asset.color ?? 0] ??= {})[groups[0]] = entry;
-      else ((shard.entries[`${asset.id}-${asset.sex}`] ??= {})[asset.color ?? 0] ??= {})[groups[0]] = entry;
-      sources.push({ key: asset.key, groups: pack.groups, ...(pack.dir === undefined ? {} : { dir: pack.dir }), obj: rel, spr: robe?.spr, actSha256: sha256(asset.act), sprSha256: sha256(spr) });
+      else {
+        const actions = asset.kind === 'body' ? (shard.body[asset.color ?? 0] ??= {})
+          : ((shard.entries[`${asset.id}-${asset.sex}`] ??= {})[asset.color ?? 0] ??= {});
+        if (pack.dir === undefined) actions[groups[0]] = entry;
+        else ((actions[groups[0]] ??= { objects: {} }).objects)[`${groups[0]}|${pack.dir}`] = entry;
+      }
+      sources.push({ key: asset.key, color: asset.color ?? 0, paletteSha256: asset.palette ? sha256(asset.palette) : null, palettePath: asset.palettePath ?? null, groups: pack.groups, ...(pack.dir === undefined ? {} : { dir: pack.dir }), obj: rel, spr: robe?.spr, actSha256: sha256(asset.act), sprSha256: sha256(spr) });
     }
     checkRss();
   }
-  if (deferIndexes) return { client, shards: [...shards.values()], state: writer.state, missing, sources };
-  return { ...writeAppearanceIndexes({ writer, shards: [...shards.values()], client, jobMap, hairMap }), missing, sources };
+  if (deferIndexes) return { client, shards: [...shards.values()], state: writer.state, missing, sources, exceptions, splits };
+  return { ...writeAppearanceIndexes({ writer, shards: [...shards.values()], client, jobMap, hairMap }), missing, sources, exceptions, splits };
 }
 
 export function writeAppearanceIndexes({ writer, shards: input, client, jobMap = {}, hairMap = {} }) {
@@ -254,6 +277,7 @@ export function writeAppearanceIndexes({ writer, shards: input, client, jobMap =
   const assetSet = sha256([...writer.state.referenced.keys()].sort().join('\n'));
   const root = { schema: 'ro-appearance-root-v1', assetSet, client, generator: 'ro-appearance-gen-v1', profile: PROFILE,
     jobs: [...new Set(Object.keys(pointers.jobsex).map(k => k.replace(/-(male|female)$/, '')))].sort(), jobMap, hairMap, shards: pointers, limits: LIMITS };
+  if (hairMap.M && hairMap.F) root.schema = 'ro-appearance-root-v2';
   const bytes = json(root), rootRel = `root.${sha256(bytes).slice(0, 16)}.json`;
   check(writer.put(rootRel, bytes).enc <= 16384, 'CAP_EXCEEDED root');
   return { rootRel, state: writer.state };
