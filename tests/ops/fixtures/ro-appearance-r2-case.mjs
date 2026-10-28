@@ -76,6 +76,11 @@ export async function splitCase() {
     const oversized = input(300, 300), oversizedOut = join(dir, 'group-too-large');
     assert.throws(() => buildAppearance({ out: oversizedOut, client, assets: [{ kind: 'head', id: 3, sex: 'male', ...oversized }] }), /CAP_EXCEEDED encoded object.*stand.*\d+/);
     assert.equal(readdirSync(dir).includes('group-too-large'), false);
+    const largeFrameBytes = 300 * 300 * 4 + 4;
+    const lateOversized = Buffer.concat([small.spr.subarray(0, 68), oversized.spr.subarray(8 + 3 * largeFrameBytes, 8 + 4 * largeFrameBytes), Buffer.alloc(1024)]);
+    const lateOut = join(dir, 'late-group-too-large');
+    assert.throws(() => buildAppearance({ out: lateOut, client, assets: [{ kind: 'head', id: 4, sex: 'male', spr: lateOversized, act: small.act }] }), /CAP_EXCEEDED encoded object.*attack.*\d+/);
+    assert.equal(readdirSync(dir).includes('late-group-too-large'), false);
     return { objects: loaded.objects.size, splitEntries: 2 };
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
@@ -95,21 +100,26 @@ export async function invalidSplitCase(mode) {
     const bytes = json(shard), rel = `shard/head-1-1.${sha256(bytes).slice(0, 16)}.json`;
     writer.put(rel, bytes);
     const root = structuredClone(loaded.root); root.shards.head = [[rel, 1, 1]];
-    root.assetSet = sha256([...new Set([rel, ...Object.values(entry.objects).map(ref => ref.obj)])].sort().join('\n'));
+    root.assetSet = sha256([...new Set([rel, ...Object.values(entry.objects).map(ref => ref.obj)])].sort((a, b) => a < b ? -1 : a > b ? 1 : 0).join('\n'));
     const rootBytes = json(root), rootRel = `root.${sha256(rootBytes).slice(0, 16)}.json`; writer.put(rootRel, rootBytes);
     await assert.rejects(() => readAppearance(dir, rootRel), /group/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 export function rgbaCase() {
-  for (const palette of [false, true]) {
-    const data = input(2, 2, palette), pack = makePack(data.spr, data.act), parsed = parsePack(pack.bytes);
+  for (const paletteBytes of [0, 822, 1024]) {
+    const data = input(2, 2, paletteBytes > 0);
+    if (paletteBytes === 822) data.spr = data.spr.subarray(0, data.spr.length - 202); // Real 1440's unused palette is only 822 bytes.
+    const pack = makePack(data.spr, data.act), parsed = parsePack(pack.bytes);
     assert.equal(parsed.sprite.indexedCount, 0); assert.equal(parsed.sprite.frames.length, 4);
+    const sourcePack = Buffer.concat([pack.bytes.subarray(0, 8 + pack.bytes.readUInt32LE(4)), data.spr]);
+    assert.deepEqual(parsePack(sourcePack).sprite, parsed.sprite);
     for (let f = 0; f < 4; f++) {
       const source = data.spr.subarray(12 + f * 20, 28 + f * 20), expected = Buffer.concat([source.subarray(8, 12), source.subarray(12, 16), source.subarray(0, 4), source.subarray(4, 8)].map(px => Buffer.from(px).reverse()));
       assert.deepEqual(parsed.sprite.frames[f].rgba, expected);
     }
-    assert.throws(() => makePack(data.spr.subarray(0, palette ? data.spr.length - 1025 : data.spr.length - 1), data.act), /SPR/);
-    const truncated = palette ? pack.bytes.subarray(0, pack.bytes.length - 1025) : pack.bytes.subarray(0, -1);
+    assert.throws(() => makePack(data.spr.subarray(0, data.spr.length - paletteBytes - 1), data.act), /SPR/);
+    const sprStart = 8 + pack.bytes.readUInt32LE(4), storedTail = pack.bytes.length - sprStart - 88;
+    const truncated = pack.bytes.subarray(0, pack.bytes.length - storedTail - 1);
     assert.throws(() => parsePack(truncated), /SPR/);
   }
 }

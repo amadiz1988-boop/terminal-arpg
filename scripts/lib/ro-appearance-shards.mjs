@@ -29,8 +29,9 @@ function partition(shard) {
   return result;
 }
 function references(shard) {
-  if (shard.kind === 'jobsex') return [...Object.values(shard.robe), ...Object.values(shard.body).flatMap(Object.values)];
-  if (shard.kind === 'head') return Object.values(shard.entries).flatMap(Object.values);
+  const expand = entry => entry.objects ? Object.values(entry.objects) : [entry];
+  if (shard.kind === 'jobsex') return [...Object.values(shard.robe).flatMap(expand), ...Object.values(shard.body).flatMap(Object.values)];
+  if (shard.kind === 'head') return Object.values(shard.entries).flatMap(Object.values).flatMap(expand);
   return Object.values(shard.entries).flatMap(colors => Object.values(colors).flatMap(Object.values));
 }
 

@@ -11,6 +11,7 @@ export const PROFILE = Object.freeze({ id: 'rbl-compat-1', groups: GROUPS, direc
   robePass: 'dir3-5-front', order: ['headBack', 'robe:B', 'body', 'hair', 'headMid', 'headTop', 'headBottom', 'robe:F', 'weapon', 'shield'] });
 export const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const json = value => Buffer.from(JSON.stringify(value));
+const encode = bytes => brotliCompressSync(bytes, { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } });
 function check(value, label) { if (!value) throw new Error(label); }
 function checkRss() { check(process.memoryUsage().rss <= 1536 * 1048576, 'CAP_EXCEEDED rss'); }
 
@@ -27,7 +28,7 @@ export function makeWriter({ out, maxFiles = 40000, maxBytes = 1024 ** 3 }) {
       return state.referenced.get(rel);
     }
     checkRss();
-    const encoded = brotliCompressSync(bytes, { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } });
+    const encoded = encode(bytes);
     if (rel.startsWith('obj/')) check(encoded.length <= LIMITS.objEncMax, 'CAP_EXCEEDED encoded object');
     check(state.files + 1 <= maxFiles, 'CAP_EXCEEDED files');
     check(state.bytes + encoded.length <= maxBytes, 'CAP_EXCEEDED bytes');
@@ -51,10 +52,14 @@ export function makeWriter({ out, maxFiles = 40000, maxBytes = 1024 ** 3 }) {
 function readSpr(input, wanted) {
   const b = Buffer.isBuffer(input) ? input : Buffer.from(input.buffer, input.byteOffset, input.byteLength), indexed = [], rgba = [];
   let selectedBytes = 0;
-  check(b.length >= 1030 && b[0] === 83 && b[1] === 80, 'Invalid SPR');
-  const version = b[3] + b[2] / 10, count = b.readUInt16LE(4), rc = version > 1.1 ? b.readUInt16LE(6) : 0;
+  check(b.length >= 6 && b[0] === 83 && b[1] === 80, 'Invalid SPR');
+  const version = b[3] + b[2] / 10, count = b.readUInt16LE(4);
+  check(b.length >= (version > 1.1 ? 8 : 6), 'Invalid SPR header');
+  const rc = version > 1.1 ? b.readUInt16LE(6) : 0;
   let offset = version > 1.1 ? 8 : 6;
-  const end = b.length - 1024;
+  // RGBA is read at its actual offset, not at EOF-1024 (roBrowser Sprite.readRgbaImage).
+  const end = count > 0 ? b.length - 1024 : b.length;
+  check(end >= offset, 'SPR missing palette');
   const range = n => check(n >= 0 && offset + n <= end, 'SPR range');
   for (let i = 0; i < count; i++) {
     range(4); const width = b.readUInt16LE(offset), height = b.readUInt16LE(offset + 2); offset += 4;
@@ -82,8 +87,9 @@ function readSpr(input, wanted) {
     if (wanted[1].has(i)) { selectedBytes += size; check(selectedBytes <= LIMITS.objDecMax, 'CAP_EXCEEDED decoded pixels'); }
     rgba.push({ width, height, pixels: wanted[1].has(i) ? b.subarray(offset, offset + size) : null }); offset += size;
   }
-  check(offset === end, 'SPR trailing bytes');
-  return { indexed, rgba, palette: b.subarray(end) };
+  check(offset === end || (count === 0 && b.length - offset <= 1024), 'SPR trailing bytes');
+  // RGBA-only sources may have an incomplete, unused palette (1440 has 822 bytes).
+  return { indexed, rgba, palette: count > 0 || b.length - offset === 1024 ? b.subarray(offset) : Buffer.alloc(0) };
 }
 function encodeRle(pixels) {
   const bytes = [];
@@ -191,17 +197,31 @@ export function buildAppearance({ out, assets, client, jobMap = {}, hairMap = {}
     const shard = shards.get(shardKey);
     if (shard.range) { shard.range[0] = Math.min(shard.range[0], asset.id); shard.range[1] = Math.max(shard.range[1], asset.id); }
     const perGroup = asset.kind === 'body' || asset.kind === 'hair';
-    for (const groups of perGroup ? available.map(g => [g]) : [available]) {
-      const pack = makePack(spr, asset.act, groups, asset.palette);
+    const combined = perGroup ? null : makePack(spr, asset.act, available, asset.palette);
+    const split = combined !== null && encode(combined.bytes).length > LIMITS.objEncMax;
+    const packs = perGroup || split ? available.map(g => makePack(spr, asset.act, [g], asset.palette)) : [combined];
+    // Check every split group before putting any of them, so an oversized later group leaves no partial pack.
+    if (split) for (const pack of packs) {
+      const enc = encode(pack.bytes).length;
+      check(enc <= LIMITS.objEncMax, `CAP_EXCEEDED encoded object ${asset.kind}:${asset.id}:${asset.sex} ${pack.groups[0]} ${enc}`);
+    }
+    const grouped = split ? { groups: available.map(g => letters[g]).join(''), objects: {} } : null;
+    for (const pack of packs) {
+      const groups = pack.groups;
       const rel = `obj/${sha256(pack.bytes).slice(0, 16)}.rap`;
       const info = writer.put(rel, pack.bytes); check(info.enc <= LIMITS.objEncMax, 'CAP_EXCEEDED encoded object');
       const entry = { obj: rel, enc: info.enc, dec: pack.dec };
       if (!perGroup) entry.groups = pack.groups.map(g => letters[g]).join('');
+      if (split) grouped.objects[groups[0]] = { obj: entry.obj, enc: entry.enc, dec: entry.dec };
       if (asset.kind === 'robe') {
         entry.spr = robe.spr; entry.topLayer = asset.topLayer ?? 0;
         entry.pass = Object.fromEntries(pack.groups.map(g => [g, asset.pass?.[g] ?? 'BBBFFFBB']));
-        shard.robe[asset.id] = entry;
-      } else if (asset.kind === 'head') (shard.entries[asset.id] ??= {})[asset.sex] = entry;
+        if (split) {
+          grouped.spr = entry.spr; grouped.topLayer = entry.topLayer;
+          Object.assign(grouped.pass ??= {}, entry.pass);
+        }
+        shard.robe[asset.id] = grouped ?? entry;
+      } else if (asset.kind === 'head') (shard.entries[asset.id] ??= {})[asset.sex] = grouped ?? entry;
       else if (asset.kind === 'body') (shard.body[asset.color ?? 0] ??= {})[groups[0]] = entry;
       else ((shard.entries[`${asset.id}-${asset.sex}`] ??= {})[asset.color ?? 0] ??= {})[groups[0]] = entry;
       sources.push({ key: asset.key, groups: pack.groups, obj: rel, spr: robe?.spr, actSha256: sha256(asset.act), sprSha256: sha256(spr) });

@@ -110,12 +110,13 @@ export async function readStoreBytes(store, rel) {
 }
 
 function validateSpr(bytes, limits) {
-  check(bytes.length >= 1032 && bytes[0] === 0x53 && bytes[1] === 0x50
+  check(bytes.length >= 8 && bytes[0] === 0x53 && bytes[1] === 0x50
     && bytes[2] === 1 && bytes[3] === 2, 'SPR must be v2.1');
   const indexedCount = bytes.readUInt16LE(4), rgbaCount = bytes.readUInt16LE(6);
   integer(indexedCount + rgbaCount, 0, limits.framesMax, 'SPR frame count');
   let offset = 8, dec = 0;
-  const end = bytes.length - 1024;
+  const end = indexedCount > 0 ? bytes.length - 1024 : bytes.length;
+  check(end >= offset, 'SPR missing palette');
   const need = (size) => check(offset + size <= end, 'SPR frame exceeds palette boundary');
   for (let i = 0; i < indexedCount + rgbaCount; i += 1) {
     need(4);
@@ -146,7 +147,7 @@ function validateSpr(bytes, limits) {
     }
     check(produced === pixels, 'SPR RLE pixel count mismatch');
   }
-  check(offset === end, 'SPR trailing bytes or misplaced palette');
+  check(offset === end || (indexedCount === 0 && bytes.length - offset <= 1024), 'SPR trailing bytes or misplaced palette');
   return { indexedCount, rgbaCount, dec };
 }
 
@@ -195,12 +196,15 @@ export function parsePack(input, policy = LIMITS) {
   const bytes = Buffer.isBuffer(input) ? input : Buffer.from(input.buffer, input.byteOffset, input.byteLength);
   check(bytes.length <= STORED_OUTPUT_MAX && bytes.length >= 8 && bytes.subarray(0, 4).equals(Buffer.from('RAP1')), 'invalid RAP1 header');
   const jsonLength = bytes.readUInt32LE(4);
-  check(jsonLength > 0 && jsonLength <= bytes.length - 8 - 1032, 'RAP1 jsonLen exceeds pack');
+  check(jsonLength > 0 && jsonLength <= bytes.length - 8 - 8, 'RAP1 jsonLen exceeds pack');
   const meta = json(bytes.subarray(8, 8 + jsonLength), 'pack metadata');
   const sprBytes = bytes.subarray(8 + jsonLength);
   const counts = validateSpr(sprBytes, limits);
   validateMeta(meta, limits, counts);
-  return { meta, sprite: decodeSpr(sprBytes), dec: counts.dec };
+  // #281's shared decoder has an unconditional whole-file >=1024 check. With no indexed
+  // frames the palette is never used; pad only its private input for tiny RGBA-only streams.
+  const decodeBytes = counts.indexedCount === 0 && sprBytes.length < 1024 ? Buffer.concat([sprBytes, Buffer.alloc(1024)]) : sprBytes;
+  return { meta, sprite: decodeSpr(decodeBytes), dec: counts.dec };
 }
 
 function equalShape(actual, expected, label) {
@@ -267,10 +271,9 @@ function shardReferences(shard, descriptor, limits) {
   const references = [];
   const ref = (entry, type, action) => {
     const extras = type === 'robe' ? ['groups', 'spr', 'pass', 'topLayer'] : type === 'head' ? ['groups'] : [];
-    keys(entry, ['obj', 'enc', 'dec', ...extras], [], 'object reference');
-    pathKind(entry.obj, 'obj');
-    integer(entry.enc, 1, limits.objEncMax, 'object enc');
-    integer(entry.dec, 0, limits.objDecMax, 'object dec');
+    record(entry, 'object reference');
+    const split = extras.includes('groups') && own(entry, 'objects');
+    keys(entry, [...(split ? ['objects'] : ['obj', 'enc', 'dec']), ...extras], [], 'object reference');
     let names = [action];
     if (extras.includes('groups')) {
       check(typeof entry.groups === 'string' && /^(?:S?W?D?A?)$/.test(entry.groups) && entry.groups.length > 0, 'invalid groups flags');
@@ -283,7 +286,20 @@ function shardReferences(shard, descriptor, limits) {
       const [, job, sex] = /^(.*)-(male|female)$/.exec(shard.key);
       for (const [group, value] of Object.entries(entry.pass)) check(value === robePass(action, job, sex, group), 'robe pass mismatch');
     }
-    references.push({ entry, names });
+    const add = (value, groups) => {
+      pathKind(value.obj, 'obj');
+      integer(value.enc, 1, limits.objEncMax, 'object enc');
+      integer(value.dec, 0, limits.objDecMax, 'object dec');
+      references.push({ entry: value, names: groups });
+    };
+    if (split) {
+      keys(entry.objects, names, [], 'group objects');
+      for (const group of names) {
+        const value = entry.objects[group];
+        keys(value, ['obj', 'enc', 'dec'], [], 'group reference');
+        add(value, [group]);
+      }
+    } else add(entry, names);
   };
   const colors = (value, type) => {
     record(value, `${type} colors`);
