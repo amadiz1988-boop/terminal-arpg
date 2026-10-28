@@ -680,6 +680,8 @@
     function start(animate) {
       if (!prepare()) { watch(true); return false; } // LOG 還沒排版（例如在別的分頁）：等尺寸出現再開
       st.opened = true; st.closeAt = null;
+      st.heroAt = -1e9;
+      Promise.resolve(safe(options.prepareHero)).then(() => { st.heroAt = -1e9; }).catch(() => {});
       st.t0 = animate ? now() : now() - st.field.collapseMs - DUR;
       for (const s of st.field.shards) s.broken = !animate && s.rev;
       win.classList.add('odin-eye-open');

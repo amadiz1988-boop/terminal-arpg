@@ -30,7 +30,7 @@ function game(read: () => Promise<unknown>) {
   const eye = realMount({ ...p.options, ...options });
   return { ...p, eye, ctx, characterShowcase };
 }
-const manifest = { body: { 'archer-male': { stand: { src: '/ro/client/showcase/body/archer.png' } } }, hair: { 'male-1': { stand: { frontSrc: '/ro/client/showcase/hair/male-1.png' } } } };
+const manifest = { body: { 'archer-male': { stand: { src: '/ro/client/showcase/body/archer.png' } } }, hair: { 'male-1': { stand: { src: '/ro/client/showcase/hair/male-1.png', frontSrc: '/ro/client/showcase/hair/male-1.png' } } } };
 const settle = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
 
 function telemetry() {
@@ -89,6 +89,46 @@ describe('direct LOG entry', () => {
     p.eye.toggle(); p.step(1000); p.eye.toggle(); await settle(); p.step(16);
     expect(reads).toBe(2);
     expect(p.characterShowcase.manifest).toEqual(manifest);
+  });
+});
+
+describe('LOG visibility and bounded effects', () => {
+  it.each(['resize', 'frame', 'document'])('cleans opening post effects on %s hide and resumes without replay', async (via) => {
+    const p = game(async () => manifest);
+    p.eye.toggle(); await settle(); p.step(16);
+    expect(p.panel.style.filter).toBe('url(#odinEyeRipple)');
+    expect(p.body.children.some(c => c.className === 'odin-eye-post')).toBe(true);
+    if (via === 'document') { p.document.visibilityState = 'hidden'; p.listeners.get('visibilitychange')?.(); }
+    else { p.log.offsetWidth = 0; if (via === 'resize') p.resize(); else p.step(16); }
+    expect(p.panel.style.filter).toBe('');
+    expect(p.win.style.transform).toBe('');
+    expect(p.body.children.some(c => c.className === 'odin-eye-post' || c.tagName === 'svg')).toBe(false);
+    expect(p.log.style.maskImage).toBe('');
+    p.log.offsetWidth = 390; p.document.visibilityState = 'visible'; p.resize(); p.step(16);
+    expect(p.eye.state().running).toBe(true);
+    expect(p.body.children.some(c => c.className === 'odin-eye-post')).toBe(false);
+  });
+  it('does not accumulate kills while LOG is hidden, including before the resize callback', async () => {
+    const p = game(async () => manifest); p.eye.toggle(); await settle(); p.step(2000);
+    const kicks = p.eye.field().beams.map((b: {kick: number}) => b.kick);
+    p.log.offsetWidth = 0;
+    for (let i = 0; i < 100; i++) { p.step(1000); p.kill(); }
+    expect(p.eye.field().beams.map((b: {kick: number}) => b.kick)).toEqual(kicks);
+    p.calls.length = 0; p.log.offsetWidth = 390; p.resize(); p.step(16);
+    expect(p.calls.filter(([k, a]) => k === 'fillText' && /^[ᚠ-ᛟ]$/.test(String(a[0])))).toHaveLength(0);
+  });
+  it('releases captured DOM spans as soon as their log row is removed', async () => {
+    const p = game(async () => manifest); p.eye.toggle(); await settle(); p.step(2000);
+    // Position one text glyph in a real capture beam; the rest of captureText executes unmodified.
+    const b = p.eye.field().beams[0];
+    p.document.createRange = () => ({ setStart() {}, setEnd() {}, getBoundingClientRect: () => ({ left: b.x - 1, right: b.x + 1, top: b.y - 2, bottom: b.y, width: 2 }) });
+    p.log.getBoundingClientRect = () => ({ left: 0, top: 0, right: 390, bottom: 410, width: 390, height: 410 });
+    const row = p.element('div'), text = p.element('#text'); text.nodeValue = '測試文字'; row.append(text); p.log.append(row);
+    row.getBoundingClientRect = () => ({ left: b.x - 10, right: b.x + 10, top: b.y - 10, bottom: b.y + 10, width: 20, height: 20 });
+    p.kill(); p.step(350);
+    expect(p.eye.state().taken).toBeGreaterThan(0);
+    row.remove(); p.step(16);
+    expect(p.eye.state().taken).toBe(0);
   });
 });
 
