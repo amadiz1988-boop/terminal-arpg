@@ -161,7 +161,7 @@ test('merchant category read is bounded, leaves no inflight cache and can be man
   } finally { h.restore(); }
 });
 
-for (const close of [false, true]) test(`merchant confirmed state readback ${close ? 'cancels on close' : 'deadline keeps pending'}`, async () => {
+for (const close of [false, true]) test(`merchant confirmed receipt completes without a state read ${close ? 'before close' : 'before the read deadline'}`, async () => {
   const h = rig(MerchantController, () => new Promise(() => {}));
   try {
     h.controller.pending = {...pending}; h.controller.snapshot = {...snapshot}; h.values.set('merchant-pending-7', JSON.stringify(pending));
@@ -169,12 +169,13 @@ for (const close of [false, true]) test(`merchant confirmed state readback ${clo
       itemId: 501, inventoryIndex: -1, quantity: 1, unitPrice: 50, totalAmount: 50, zenyBefore: 1000,
       zenyAfter: 950, inventoryGenerationBefore: 10, inventoryGenerationAfter: 11, resultingRevision: 21, status: 'CONFIRMED'};
     const state = observe(h.controller.checkResult({commandId: id, action: 'service_shop_buy', status: 'CONFIRMED', receipt}));
-    await flush(); assert.equal(h.requests[0].url, '/api/merchant?view=state'); const eventCount = h.events.length;
+    await flush(); assert.equal(state.done, true); assert.equal(h.requests.length, 0);
+    assert.equal(h.controller.state, 'CONFIRMED'); assert.equal(h.controller.pending, null);
+    assert.equal(h.values.has('merchant-pending-7'), false); const eventCount = h.events.length;
     if (close) h.controller.detach(); else h.expire(); await flush();
-    assert.equal(state.done, true); assert.equal(h.requests[0].options.signal.aborted, true);
-    assert.equal(h.controller.pending.commandId, id); assert.equal(h.tasks.size, 0); assert.equal(h.requests.length, 1);
-    if (close) assert.equal(h.events.length, eventCount);
-    else assert.equal(h.controller.detail, '讀取逾時，請手動重新讀取');
+    assert.equal(h.tasks.size, 0); assert.equal(h.requests.length, 0);
+    assert.equal(h.controller.state, 'CONFIRMED'); assert.equal(h.controller.pending, null);
+    assert.equal(h.events.length, eventCount); assert.deepEqual(h.controller.detail, receipt);
   } finally { h.restore(); }
 });
 

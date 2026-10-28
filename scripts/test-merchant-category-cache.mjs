@@ -129,13 +129,13 @@ test('category detects version changes during a request and fails closed until s
   assert.equal(h.controller.scopeKey, null); assert.equal(h.controller.cache.size, 0);
   await h.controller.refresh(); assert.equal(h.controller.snapshot.shops[0].buy.length, 8);
 });
-for (const operation of ['BUY','SELL']) test(`${operation} receipt updates Zeny/inventory, state-only readback and cached category`, async () => {
+for (const operation of ['BUY','SELL']) test(`${operation} receipt updates direct values with no readback and preserves cached category`, async () => {
   const h = harness(); await h.controller.resume(); await h.controller.selectCategory('weapons');
   const before = h.calls.length, shop = h.controller.snapshot.shops[0], row = shop[operation.toLowerCase()][0];
   await h.controller.submit(shop, row, operation);
   assert.equal(h.controller.state, 'CONFIRMED'); assert.equal(h.controller.pending, null);
   assert.equal(h.count('weapons'), 1); assert.equal(h.count('popular'), 1);
-  assert.deepEqual(h.calls.slice(before).filter(p => p.startsWith('/api/merchant')), ['/api/merchant?view=state']);
+  assert.deepEqual(h.calls.slice(before).filter(p => p.startsWith('/api/merchant')), []);
   assert.equal(h.payload.expectedRevision, 20); assert.equal('unitPrice' in h.payload, false);
   assert.equal(h.controller.snapshot.zeny, h.receipt.zenyAfter);
   assert.equal(h.controller.snapshot.inventoryGeneration, 11);

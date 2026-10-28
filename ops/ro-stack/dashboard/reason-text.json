@@ -926,6 +926,7 @@
    "READ_CANCELLED": "已停止讀取。",
    "EMPTY": "信箱是空的",
    "MAIL_TEXT_PENDING": "上次寄信結果待確認，請重新開啟寫信以確認同一封信。",
+   "MAIL_TEXT_DISABLED": "目前只提供系統信件，暫不開放玩家寫信。",
    "AUCTION_COMMAND_PENDING": "上一筆附件領取仍待確認，請稍後重新整理。",
    "AUCTION_READ_MODEL_STALE": "角色資料尚未同步，請重新整理。",
    "AUCTION_WORLD_TREE_REQUIRED": "領取附件需位於世界樹，請先回到世界樹並停止掛機。",
