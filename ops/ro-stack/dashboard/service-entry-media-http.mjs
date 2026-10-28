@@ -36,6 +36,15 @@ function kafraFilmAsset(pathname, content) {
   if (!sha256.startsWith(match[1])) return null;
   return {sha256, video: match[2] === 'mp4', type: KAFRA_TYPES[match[2]]};
 }
+function immutableMediaHeaders(asset, size, securityHeaders, video) {
+  return {...securityHeaders, 'content-type': asset.type,
+    'content-length': size, 'cache-control':'public, max-age=31536000, immutable',
+    'x-content-type-options':'nosniff', etag: `"${asset.sha256}"`, ...(video ? {'accept-ranges':'bytes'} : {})};
+}
+export function verifiedServiceMediaHeaders(pathname, size, securityHeaders = {}) {
+  const asset = verified.get(pathname);
+  return asset ? immutableMediaHeaders(asset, size, securityHeaders, asset.type === 'video/mp4') : null;
+}
 // Exact immutable names only (Heimdall included): the startup-verified list or a hash-named Kafra film.
 export function serveServiceEntryMedia(pathname, content, response, request = {}, securityHeaders = {}) {
   const listed = verified.get(pathname);
@@ -44,9 +53,7 @@ export function serveServiceEntryMedia(pathname, content, response, request = {}
   if (!asset) return false;
   const video = listed ? listed.type === 'video/mp4' : kafra.video;
   const etag = `"${asset.sha256}"`;
-  const headers = {...securityHeaders, 'content-type':listed ? listed.type : kafra.type,
-    'content-length':content.length, 'cache-control':'public, max-age=31536000, immutable',
-    'x-content-type-options':'nosniff', etag, ...(video ? {'accept-ranges':'bytes'} : {})};
+  const headers = immutableMediaHeaders(asset, content.length, securityHeaders, video);
   if (etagMatches(request.headers?.['if-none-match'], etag)) {
     delete headers['content-length']; response.writeHead(304,headers); response.end(); return true;
   }

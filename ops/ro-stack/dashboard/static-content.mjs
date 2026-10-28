@@ -7,6 +7,12 @@ const readonlyCatalogs = new Set([
   '/skill-tree-layouts.json', '/skill-ui-assets.json',
 ]);
 
+export function staticCacheControl(pathname, cacheableCode = false, catalog = false) {
+  return catalog ? 'public, max-age=0, must-revalidate' : cacheableCode ? 'public, max-age=300, must-revalidate' :
+    pathname.startsWith('/ro/') && !pathname.includes('/maps/') ? 'public, max-age=3600' :
+      pathname.startsWith('/assets/ui-themes/') ? 'public, max-age=86400' : 'no-store';
+}
+
 // Five minutes bounds code reuse; unversioned catalogs validate their content on reuse.
 export function serveStaticContent(pathname, target, content, response, request, mime, securityHeaders) {
   const extension = extname(target).toLowerCase();
@@ -17,9 +23,7 @@ export function serveStaticContent(pathname, target, content, response, request,
   const catalog = readonlyCatalogs.has(pathname);
   const headers = {
     'content-type': mime[extension] ?? 'application/octet-stream',
-    'cache-control': catalog ? 'public, max-age=0, must-revalidate' : cacheableCode ? 'public, max-age=300, must-revalidate' :
-      pathname.startsWith('/ro/') && !pathname.includes('/maps/') ? 'public, max-age=3600' :
-        pathname.startsWith('/assets/ui-themes/') ? 'public, max-age=86400' : 'no-store',
+    'cache-control': staticCacheControl(pathname, cacheableCode, catalog),
     ...securityHeaders,
   };
   // Import maps are inline by HTML specification. Authorize only the generated map's exact bytes.
