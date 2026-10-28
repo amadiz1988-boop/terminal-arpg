@@ -211,6 +211,25 @@ if (!mutation) test('fixture closes its real HTTP listener on every cleanup fail
   assert.equal(result.status, 0, result.stdout + result.stderr);
 });
 
+function assertMutationKilled(name, result) {
+  const output = result.stdout + result.stderr;
+  assert.equal(result.error, undefined, name + ': ' + output);
+  assert.equal(result.status, 1, name + ': mutation survived or runner failed\n' + output);
+  assert.match(output, /AssertionError.*ERR_ASSERTION/, name + ': not a behavior failure\n' + output);
+  assert.doesNotMatch(output, /MUTATION_ANCHOR_MISSING|UNKNOWN_MUTATION/, output);
+}
+
+if (!mutation) test('mutation oracle rejects unrelated assertions, cleanup errors and tool failures', () => {
+  const result = output => ({ status: 1, stdout: output, stderr: '' });
+  for (const unrelated of [
+    'AssertionError [ERR_ASSERTION]: fixture cleanup failed',
+    'AssertionError [ERR_ASSERTION]: Q22 visibility: unrelated to title',
+    'MUTATION_ANCHOR_MISSING: title',
+    'Error: browser crashed',
+  ]) assert.throws(() => assertMutationKilled('title', result(unrelated)), undefined, unrelated);
+  assertMutationKilled('title', result('AssertionError [ERR_ASSERTION]: Q16 initial title: site name before scripts'));
+});
+
 if (!mutation) test('Q16/Q22 all eight presentation mutations are killed by DOM assertions', { timeout: 600000 }, () => {
   const childEnv = { ...process.env };
   delete childEnv.NODE_TEST_CONTEXT;
@@ -219,11 +238,7 @@ if (!mutation) test('Q16/Q22 all eight presentation mutations are killed by DOM 
       '--max-old-space-size=512', '--test', '--test-timeout=120000',
       '--test-name-pattern=' + change[3], fileURLToPath(import.meta.url),
     ], { env: { ...childEnv, QA_G6_MUTATION: name }, encoding: 'utf8', timeout: 150000, maxBuffer: 1024 * 1024 });
-    const output = result.stdout + result.stderr;
-    assert.equal(result.error, undefined, name + ': ' + output);
-    assert.equal(result.status, 1, name + ': mutation survived or runner failed\n' + output);
-    assert.match(output, /AssertionError.*ERR_ASSERTION/, name + ': not a behavior failure\n' + output);
-    assert.doesNotMatch(output, /MUTATION_ANCHOR_MISSING|UNKNOWN_MUTATION/, output);
+    assertMutationKilled(name, result);
     console.log('KILLED ' + name);
   }
 });

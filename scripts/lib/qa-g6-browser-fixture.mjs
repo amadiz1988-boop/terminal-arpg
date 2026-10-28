@@ -56,11 +56,14 @@ export async function withPresentationPage(run, transform = (_name, source) => s
     assert.equal(await cdp.evaluate('window.fixtureLoaded.then(() => true)'), true);
     await run(cdp);
   } finally {
-    if (browser) {
-      const cleanup = await browser.cleanup();
-      const settled = await browser.settleCleanup();
-      assert.ok(settled.browser && settled.listener && settled.profile_removed, JSON.stringify({cleanup, settled}));
+    try {
+      if (browser) {
+        const cleanup = await browser.cleanup();
+        const settled = await browser.settleCleanup();
+        assert.ok(settled.browser && settled.listener && settled.profile_removed, JSON.stringify({cleanup, settled}));
+      }
+    } finally {
+      await new Promise(resolve => server.close(resolve));
     }
-    await new Promise(resolve => server.close(resolve));
   }
 }
