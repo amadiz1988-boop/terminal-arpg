@@ -49,9 +49,8 @@ function merchantDefinitions(actions) {
     }
     const role = ownerRole(action);
     for (const operation of ['BUY', 'SELL']) {
-      const after = { ...before, revision: 11, inventoryGeneration: 9, zeny: operation === 'BUY' ? 90 : 110,
-        inventory: [{ ...row, inventoryGeneration: 9, amount: operation === 'BUY' ? 3 : 1 }],
-        shops: [{ ...shop, sell: [{ ...row, inventoryGeneration: 9, amount: operation === 'BUY' ? 3 : 1 }] }] };
+      // Receipt values complete the trade; inventory rows await the independent Native push.
+      const after = { ...before, revision: 11, inventoryGeneration: 9, zeny: operation === 'BUY' ? 90 : 110 };
       const receipt = { commandId, status: 'CONFIRMED', operation, npcName: shop.npcName, targetMap: shop.targetMap,
         itemId: 501, quantity: 1, inventoryIndex: operation === 'BUY' ? -1 : 2, unitPrice: 10, totalAmount: 10,
         zenyBefore: 100, zenyAfter: after.zeny, inventoryGenerationBefore: 8, inventoryGenerationAfter: 9, resultingRevision: 11 };
@@ -59,15 +58,15 @@ function merchantDefinitions(actions) {
         expectedRevision: 10, npcName: shop.npcName, targetMap: shop.targetMap, itemId: 501, quantity: 1,
         ...(operation === 'SELL' ? { inventoryIndex: 2, inventoryGeneration: 8 } : {}) };
       const command = { commandId, action: payload.action, status: 'CONFIRMED', resultingRevision: 11, receipt };
-      const exchanges = [{ request: request(`/api/ro/agents/1/ownership/commands/${commandId}`), response: { command } },
-        { request: request('/api/merchant?view=state'), response: state(after) }];
+      const exchanges = [{ request: request(`/api/ro/agents/1/ownership/commands/${commandId}`), response: { command } }];
       if (role === 'submit') exchanges.unshift({ request: request('/api/ro/agents/1/ownership/commands', payload),
         response: { commandId, status: 'QUEUED' }, status: 202 });
       const d = definition(action, `商店${operation === 'BUY' ? '購買' : '販售'} ${role}`, 'merchant', declarations, files, before,
         role === 'submit' ? `subject.submit(subject.snapshot.shops[0],subject.snapshot.shops[0].${operation === 'BUY' ? 'buy' : 'sell'}[0],'${operation}',1)`
           : 'subject.checkResult()', exchanges,
         [['subject.state', 'CONFIRMED'], ['subject.pending', null], ['subject.busy', false], ['subject.snapshot.zeny', after.zeny],
-          ['subject.snapshot.inventory[0].amount', after.inventory[0].amount], ['subject.snapshot.inventoryGeneration', 9]],
+          ['subject.snapshot.revision', 11], ['subject.snapshot.inventory', before.inventory],
+          ['subject.snapshot.shops[0].sell[0].inventoryGeneration', 8], ['subject.snapshot.inventoryGeneration', 9]],
         { terminal: { commandId, beforeRevision: 10, receiptRequired: true, receipt, readback: after }, commandResult: command });
       d.initialize += "subject.applyState(before); subject.cache.set(subject.scopeKey + ':popular', before.shops[0].buy); subject.applyState(before);";
       if (role !== 'submit') d.initialize += `subject.pending=${JSON.stringify({ charId: 1, commandId, operation })};`;
