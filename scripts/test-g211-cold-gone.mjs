@@ -90,7 +90,7 @@ test('D08 cold gone and its replay keep loading without synthesizing Native beha
 });
 
 test('D08 initial HTML and bootstrap do not present a fabricated standby title', () => {
-  assert.equal(html.match(/<title>(.*?)<\/title>/)[1], '');
+  assert.equal(html.match(/<title>(.*?)<\/title>/)[1], '鬼島傳說');
   assert.match(html, /id="status"[^>]*hidden[^>]*><\/span>/);
   const b = browser();
   b.c.applyGameEntryBootstrap({account: {}, character: {charId: 7}});

@@ -8,14 +8,14 @@ import { withPresentationPage as withFixture } from './lib/qa-g6-browser-fixture
 
 // Mutations are served in memory; the checkout and existing tests stay untouched.
 const mutations = {
-  title: ['index.html', '<title>鬼島傳說</title>', '<title></title>', 'initial document'],
-  writer: ['app.js', 'if (text && document.title !== text)', 'if (document.title !== text)', 'empty Native'],
-  loginPseudo: ['ro-ui-kit.css', 'color: #fff;\n  box-shadow: 0 2px 6px rgb(10 20 40 / 25%);', 'color: #fff;\n  box-shadow: 0 2px 6px rgb(10 20 40 / 25%);\n}\n#loginForm #loginSubmit.ro-login-connect::after { content: "登入";', 'login/register/reset'],
-  registerPseudo: ['login-register.css', '/* Inputs at 16px', '#loginForm[data-login-mode="register"] #loginSubmit.ro-login-connect::after { content: "註冊"; }\n/* Inputs at 16px', 'login/register/reset'],
-  modeText: ['login-register.mjs', "submit.textContent = next === 'register' ? '註冊' : '登入';", "submit.textContent = '登入';", 'login/register/reset'],
-  modeAria: ['login-register.mjs', "submit.setAttribute('aria-label', submit.textContent);", "submit.setAttribute('aria-label', '登入');", 'login/register/reset'],
-  mounted: ['hunt-settings.css', "#hunt .supply-window:has(> #configEditor:not([data-hunt-settings-mounted='true'])),\n", '', 'Q22 settings'],
-  empty: ['hunt-settings.css', '#hunt .supply-window:has(> #configEditor:empty)', '#hunt .supply-window:has(> #configEditor[data-never-empty])', 'Q22 settings'],
+  title: ['index.html', '<title>鬼島傳說</title>', '<title></title>', 'initial document', 'Q16 initial title:'],
+  writer: ['app.js', "title = text || '鬼島傳說'", 'title = text', 'empty Native', 'Q16 title fallback:'],
+  writerStale: ['app.js', 'if (document.title !== title)', 'if (text && document.title !== title)', 'empty Native', 'Q16 title fallback:'],
+  initialAria: ['index.html', 'aria-label="登入"', 'aria-label="登入 登入"', 'login/register/reset', 'Q16 accessible name:'],
+  modeText: ['login-register.mjs', "submit.textContent = next === 'register' ? '註冊' : '登入';", "submit.textContent = '登入';", 'login/register/reset', 'Q16 mode text:'],
+  modeAria: ['login-register.mjs', 'submit.ariaLabel = submit.textContent;', "submit.ariaLabel = '登入';", 'login/register/reset', 'Q16 accessible name:'],
+  mounted: ['hunt-settings.css', "#hunt .supply-window:has(> #configEditor:not([data-hunt-settings-mounted='true'])),\n", '', 'Q22 settings', 'Q22 visibility:'],
+  empty: ['hunt-settings.css', '#hunt .supply-window:has(> #configEditor:empty)', '#hunt .supply-window:has(> #configEditor[data-never-empty])', 'Q22 settings', 'Q22 visibility:'],
 };
 const mutation = process.env.QA_G6_MUTATION;
 if (mutation && !mutations[mutation]) throw new Error('UNKNOWN_MUTATION');
@@ -37,7 +37,7 @@ test('Q16 initial document has the existing Chinese site name before any script 
   const doc = parse(html);
   const title = find(doc, node => node.tagName === 'title');
   const appName = find(doc, node => node.tagName === 'meta' && node.attrs.some(attr => attr.name === 'name' && attr.value === 'apple-mobile-web-app-title'));
-  assert.equal(text(title), appName.attrs.find(attr => attr.name === 'content').value);
+  assert.equal(text(title), appName.attrs.find(attr => attr.name === 'content').value, 'Q16 initial title: site name before scripts');
   assert.equal(text(title), '鬼島傳說');
 });
 
@@ -142,7 +142,7 @@ test('Q22 settings shell follows mounted content, subtabs, account scope and the
       return rows;
     })()`);
     for (const row of rows) {
-      assert.equal(row.display !== 'none', row.visible, JSON.stringify(row));
+      assert.equal(row.display !== 'none', row.visible, 'Q22 visibility: ' + JSON.stringify(row));
       if (row.visible) {
         assert.equal(row.mounted, 'true', JSON.stringify(row));
         assert.ok(row.text.length > 0, JSON.stringify(row));
@@ -157,6 +157,58 @@ test('Q22 settings shell follows mounted content, subtabs, account scope and the
       if (row.name.startsWith('load error')) assert.match(row.text, /設定讀取失敗/);
     }
   });
+});
+
+if (!mutation) test('fixture closes its real HTTP listener on every cleanup failure', { timeout: 120000 }, () => {
+  const probe = `
+    import assert from 'node:assert/strict';
+    import http from 'node:http';
+    import { registerHooks, syncBuiltinESMExports } from 'node:module';
+    const createServer = http.createServer;
+    let server;
+    http.createServer = (...args) => (server = createServer(...args));
+    syncBuiltinESMExports();
+    const hook = registerHooks({ resolve(specifier, context, next) {
+      if (specifier.endsWith('/krm-test-player-browser.mjs')) return {
+        url: 'data:text/javascript,export const launchChrome = async () => globalThis.qaG6Launch();', shortCircuit: true
+      };
+      return next(specifier, context);
+    }});
+    try {
+      const { withPresentationPage } = await import(${JSON.stringify(new URL('./lib/qa-g6-browser-fixture.mjs', import.meta.url).href)});
+      for (const failure of ['cleanup', 'settle', 'unsettled', 'run', 'launch', 'success']) {
+        const fail = () => { throw new Error('probe ' + failure); };
+        globalThis.qaG6Launch = () => {
+          if (failure === 'launch') fail();
+          return {
+            cdp: { call: async () => {}, evaluate: async () => true },
+            cleanup: async () => failure === 'cleanup' ? fail() : {},
+            settleCleanup: async () => failure === 'settle' ? fail() : {
+              browser: failure !== 'unsettled', listener: true, profile_removed: true
+            }
+          };
+        };
+        try {
+          const run = withPresentationPage(async () => { if (failure === 'run') fail(); });
+          if (failure === 'success') await run;
+          else await assert.rejects(run, failure === 'unsettled' ? /browser/ : new RegExp('probe ' + failure));
+          assert.equal(server.listening, false, 'fixture HTTP listener leaked: ' + failure);
+        } finally {
+          if (server?.listening) await new Promise(resolve => server.close(resolve));
+        }
+      }
+    } finally {
+      hook.deregister();
+      http.createServer = createServer;
+      syncBuiltinESMExports();
+    }
+  `;
+  const childEnv = { ...process.env };
+  delete childEnv.NODE_TEST_CONTEXT;
+  const result = spawnSync(process.execPath, ['--max-old-space-size=512', '--input-type=module', '-e', probe],
+    { env: childEnv, encoding: 'utf8', timeout: 90000, maxBuffer: 1024 * 1024 });
+  assert.equal(result.error, undefined);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
 });
 
 if (!mutation) test('Q16/Q22 all eight presentation mutations are killed by DOM assertions', { timeout: 600000 }, () => {
