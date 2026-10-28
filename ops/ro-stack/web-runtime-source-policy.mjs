@@ -124,9 +124,17 @@ export function webRuntimeReleaseClass(p) {
   if (c) return c;
   return safePath(p) && !excluded(p) && IMPORT_SET.has(p) ? WEB_RUNTIME_IMPORT_CLASS : null;
 }
-// Previously shipped POC source may be retired, while ADD/REPLACE keeps the
-// current exact allowlist. Builders require a GIT_SOURCE predecessor row.
+// Historical IMPORT_MODULES retired by P4 W-b. Deletion-only: these paths must
+// never re-enter the ADD/REPLACE allowlist. No directory sweep is authorized.
+export const RETIRED_WEB_RUNTIME_PATHS = Object.freeze((
+  'agent-events assassin-adapter assassin-service contracts crusader-adapter crusader-service ' +
+  'event-log first-job-content job-adapter-contract job-quest-service knight-adapter knight-service ' +
+  'mission-interaction-contract rogue-adapter rogue-service runtime server-agent-bridge service store'
+).split(' ').map(n => 'ops/ro-stack/quest-runtime/' + n + '.mjs'));
+// Previously shipped source may be retired, while ADD/REPLACE keeps the current
+// exact allowlist. Builders require a GIT_SOURCE predecessor row.
 export function webRuntimeDeletionClass(p) {
+  if (RETIRED_WEB_RUNTIME_PATHS.includes(p)) return WEB_RUNTIME_IMPORT_CLASS;
   return webRuntimeReleaseClass(p) || (safePath(p) && excluded(p) &&
     new RegExp(WEB_RUNTIME_SOURCE_CLASSES.DASHBOARD_WEB_SOURCE.pattern).test(p) ? 'DASHBOARD_WEB_SOURCE' : null);
 }
