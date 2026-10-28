@@ -26,9 +26,12 @@ test('protected login, character select, r017 shadow and shared styles are uncha
   // G8L-211 CI recovery (ISSUES I-20): styles.css moved from eb3d476d only through two merged G8L-211 cards, so it is
   // re-pinned to 715af323b: 095a75d56 (#211, +26 lines: .connection-lock push-drop overlay) and 715af323b (C-1, +14 lines:
   // #worldMapOverlay[data-travel-waiting] pending-travel layout). login-ambient.js is unchanged since eb3d476d.
-  // G8L-211 P4 W-c: the ref moves to f8e1889a5, which only removes the retired quest UI rules from styles.css (-401 lines:
-  // hidden task log, job-quest stage, mission interaction stage); login-ambient.js is unchanged.
-  const laterBaseline=p=>baseline(p,'f8e1889a5');
+  // G8L-211 P4 W-c + F052 RETIRE merge: two merged cards each removed a block from styles.css. W-c (f8e1889a5) removed the
+  // retired quest UI rules (-401 lines: hidden task log, job-quest stage, mission interaction stage); F052 RETIRE G-d
+  // (c99ee2b9c) removed the .skill-automation* rules (-46 lines). No existing commit has both removals, so the ref moves to
+  // the merge commit eaceab47d of origin/main into the W-c branch; git diff shows styles.css is exactly c99ee2b9c minus the
+  // 401 W-c lines and f8e1889a5 minus the 46 F052 lines, nothing else. login-ambient.js is unchanged.
+  const laterBaseline=p=>baseline(p,'eaceab47d');
   for(const f of ['styles.css','login-ambient.js'])assert.equal(read(web+f),laterBaseline(web+f),f);
   assert.ok(html.includes(dashboardAssetUrl('ro-ui-kit.css')+'"'));
 });
