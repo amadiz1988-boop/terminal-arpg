@@ -6292,7 +6292,7 @@ function setAfkStatus(label) {
 function writeAfkStatus(label) {
   const element = $('#status');
   const text = label ?? '';
-  if (document.title !== text) document.title = text;
+  if (text && document.title !== text) document.title = text;
   if (element) element.hidden = label === null;
   if (element && element.textContent !== text) element.textContent = text;
 }
