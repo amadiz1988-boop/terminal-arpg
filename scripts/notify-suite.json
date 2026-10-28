@@ -98,6 +98,7 @@
     "scripts/test-g211-item-rejected-push.mjs",
     "scripts/test-g211-itemfacts-storm.mjs",
     "scripts/test-g211-latency.mjs",
+    "scripts/test-g211-lock-drops-after-first-full.mjs",
     "scripts/test-g211-mirror-inv-across-full.mjs",
     "scripts/test-g211-native-reconnect.mjs",
     "scripts/test-g211-p-stat-0.mjs",

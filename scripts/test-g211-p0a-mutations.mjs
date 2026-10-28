@@ -32,7 +32,7 @@ const MUTANTS = [
   ['m15 no keepalive', SSE, `response.socket?.setKeepAlive?.(true, 15_000); `, ``, ['scripts/test-state-sse.mjs']],
   ['m16 service page reconnects after giving up', PUSH, `if (!lock.isExpired()) retry.start(retryMs);`, `retry.start(retryMs);`, [CONVERGE]],
   ['m17 hidden drops counted', DELTA, `if (everUp && !locked && isVisible() && ++drops > maxDrops)`, `if (everUp && !locked && ++drops > maxDrops)`, [CONVERGE]],
-  ['m18 drops counted before the first full', DELTA, `if (everUp && !locked && isVisible() && ++drops > maxDrops)`, `if (!locked && isVisible() && ++drops > maxDrops)`, [CONVERGE]],
+  ['m18 drops counted before the first full', DELTA, `if (everUp && !locked && isVisible() && ++drops > maxDrops)`, `if (!locked && isVisible() && ++drops > maxDrops)`, [CONVERGE, 'scripts/test-g211-lock-drops-after-first-full.mjs']],
   ['m19 a stable connection does not restart the count', DELTA, `        if (stable) drops = 0;\n`, ``, [CONVERGE]],
   ['m21 failed tries counted as drops', DELTA, `if (everUp && !locked && isVisible() && ++drops > maxDrops)`, `if (everUp && isVisible() && ++drops > maxDrops)`, [CONVERGE, 'scripts/test-g211-snapback-r13b.mjs']],
   ['m22 coming back from the background keeps the backoff', DELTA, `      hidden() { attempt = 0; if`, `      hidden() { if`, ['scripts/test-g211-snapback-r14.mjs']],
