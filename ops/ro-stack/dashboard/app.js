@@ -167,7 +167,7 @@ const jobNames = {
     6: '盜賊',
     12: '刺客',
     14: '十字軍',
-    21: '跆拳',
+    21: '十字軍',
     4046: '跆拳',
     23: '超級初心者',
     24: '神槍手',
@@ -846,10 +846,10 @@ async function loadOfficialDamageAssets() {
     document
       .querySelectorAll('.damage-preview, .damage-preview-reference')
       .forEach(decorateOfficialDamage);
-    if (status) status.textContent = '原廠 숫자.spr／msg.spr／EF_HIT2 已啟用';
+    if (status) status.textContent = '傷害數字與暴擊特效已啟用';
     requestAnimationFrame(layoutDamageFloatPreview);
   } catch {
-    if (status) status.textContent = '原廠傷害素材尚未匯入，目前保留相容顯示';
+    if (status) status.textContent = '傷害特效暫時無法顯示，目前使用基本數字';
   }
 }
 function setupFoldableWindows() {
@@ -3085,17 +3085,17 @@ function renderRanking() {
     empty.className = 'ranking-empty';
     empty.textContent = '這個職業目前還沒有上榜角色。';
     podium.append(empty);
-  } else if (rankingState.entries.length <= 10) {
+  }
+  if (rankingState.entries.length <= 10) {
     const row = document.createElement('tr');
     const cell = document.createElement('td');
     cell.colSpan = 5;
-    cell.textContent = '第11名後目前沒有角色';
+    cell.textContent = rankingState.entries.length ? `共 ${rankingState.entries.length} 名，皆已顯示於前十名展示區` : '目前沒有上榜角色';
     row.append(cell);
     rows.append(row);
   }
-  $('#rankingUpdated').textContent = new Date(
-    rankingState.generatedAt,
-  ).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' });
+  const updatedAt = new Date(rankingState.generatedAt);
+  $('#rankingUpdated').textContent = Number.isFinite(updatedAt.getTime()) ? `榜單更新（台灣時間）${formatLogTime(updatedAt.toISOString())}` : '尚未載入';
   $('#rankingStatus').textContent = `共 ${rankingState.entries.length} 名，資料快取60秒`;
 }
 
@@ -6386,21 +6386,19 @@ function settleWorldMapPressFailure(error) {
   else if (!$('#worldMapOverlay').classList.contains('hidden')) worldMapTravelPresentation.open();
 }
 function renderMapInfo(mapId, map = mapInfoCache.get(mapId)) {
-  const summary = mapInfoData?.maps?.[mapId];
-  const resolvedMap = window.roAssetResolver?.resolveMapAsset(mapId);
+  const displayName = mapDisplayName(mapId, hasHan(map?.name) ? map.name : '未命名地圖');
   const mapNpcs = window.roAssetResolver?.resolveNpcAssetsForMap(mapId) ?? [];
   mapInfoRenderedId = mapId;
-  $('#mapInfoTitle').textContent =
-    resolvedMap?.name ?? summary?.name ?? mapNames[mapId] ?? mapId ?? '地圖情報';
+  $('#mapInfoTitle').textContent = displayName;
   if (!map) {
     $('#mapInfoTotal').textContent = '無資料';
     $('#mapInfoSource').textContent = mapId
-      ? `目前地圖 ${mapId} 尚無已查核的固定怪物資料`
+      ? `目前地圖 ${displayName} 尚無已查核的固定怪物資料`
       : '角色地圖尚未同步';
     $('#mapMonsterList').replaceChildren();
     return;
   }
-  $('#mapInfoTitle').textContent = resolvedMap?.name ?? map.name;
+  $('#mapInfoTitle').textContent = displayName;
   $('#mapInfoTotal').textContent =
     `${map.monsters.length} 種／${map.totalMonsters} 隻`;
   $('#mapInfoSource').textContent =
@@ -6541,7 +6539,7 @@ function renderMapInfo(mapId, map = mapInfoCache.get(mapId)) {
       summary.append(portraitSlot, name, kind, role);
       const information = document.createElement('div');
       information.className = 'monster-stats';
-      information.textContent = `${npc.map} (${npc.position?.x ?? '?'}, ${npc.position?.y ?? '?'})`;
+      information.textContent = `${mapDisplayName(npc.map, '未命名地圖')} (${npc.position?.x ?? '?'}, ${npc.position?.y ?? '?'})`;
       details.append(summary, information);
       return details;
     }),
@@ -6570,9 +6568,9 @@ async function loadMapInfo(mapId = currentMapInfoId()) {
     return;
   }
   mapInfoLoadingId = targetMap;
-  $('#mapInfoTitle').textContent = summary.name ?? mapNames[targetMap] ?? targetMap;
+  $('#mapInfoTitle').textContent = mapDisplayName(targetMap, '未命名地圖');
   $('#mapInfoTotal').textContent = '讀取中';
-  $('#mapInfoSource').textContent = `正在讀取 ${targetMap} 地圖資料`;
+  $('#mapInfoSource').textContent = `正在讀取 ${mapDisplayName(targetMap, '未命名地圖')} 地圖資料`;
   try {
     const map = await readClassicAsset(summary.detail, { cache: 'no-store' });
     mapInfoCache.set(targetMap, map);

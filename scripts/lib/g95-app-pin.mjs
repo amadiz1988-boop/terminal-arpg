@@ -142,7 +142,8 @@ import assert from 'node:assert/strict';
 // G8L-211 F052 RETIRE (G-d): the skill-automation toggles in the skill tree and their change handler (the only caller of POST /api/skill-automation) are deleted with the route. Both changes are applied in this identity; exact LF identity.
 // Previous identities: 42489359084bceab50f48d5e3cd96fb4f406452cc89200b2d3c7646f062c6cdf (W-c alone, on main 4acd01416 / W-b), 676f4a11d967ca43007fa8d311e9615341602c1a59cde9a68d96ff54f4343448 (F052 alone, on main), af4ac27b7ee22199b741c8495f86a297161d37cf15caa3bb0ada4782dcaa1083 (common base), 38e6c3bdfa92c10847ddb48e835c969feb935cd3f60b4a1a1f1196e632ed4279 (main before pos-retire).
 // Recomputed 10/28 on the app.js merged with origin/main (LF-normalised sha256 of ops/ro-stack/dashboard/app.js).
-export const G95_APP_SHA256 = '827cb43d33d2cae6131734783dd254c825783467432c9f36ab0acb8e68bc9bcd';
+// G8L-211 QA G3: canonical job/map names and player copy; LF-normalised app identity.
+export const G95_APP_SHA256 = 'ad018b52154e64833468cd776a16b1c2d879d94bd7568371245f60c18ae31328';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

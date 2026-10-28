@@ -4,6 +4,9 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import {parse} from 'parse5';
+import {spawnSync} from 'node:child_process';
+import {freemem} from 'node:os';
+import {fileURLToPath} from 'node:url';
 
 const root = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const source = name => readFileSync(new URL(name, root), 'utf8');
@@ -158,4 +161,38 @@ test('Q06 ranking remainder reflects actual entries and uses the existing Taiwan
     f.c.renderRanking();
     assert.equal(f.$('#rankingUpdated').textContent, '榜單更新（台灣時間）23:59:59');
   }
+});
+
+test('mutations: all G3 presentation regressions are killed by behavior assertions', {timeout: 120_000}, () => {
+  const mutants = [
+    ['job-id', 'app.js', "21: '十字軍'", "21: '跆拳'"],
+    ['empty-map', 'app.js', '${displayName} 尚無', '${mapId} 尚無'],
+    ['map-title', 'app.js', "hasHan(map?.name) ? map.name : '未命名地圖'", "map?.name ?? mapId"],
+    ['npc-map', 'app.js', "${mapDisplayName(npc.map, '未命名地圖')}", '${npc.map}'],
+    ['loading-map', 'app.js', "`正在讀取 ${mapDisplayName(targetMap, '未命名地圖')} 地圖資料`", '`正在讀取 ${targetMap} 地圖資料`'],
+    ['damage-success', 'app.js', '傷害數字與暴擊特效已啟用', '숫자.spr／msg.spr／EF_HIT2 已啟用'],
+    ['damage-fallback', 'app.js', '傷害特效暫時無法顯示，目前使用基本數字', '原廠傷害素材尚未匯入，目前保留相容顯示'],
+    ['damage-help', 'index.html', '暴擊時會顯示底圖與白色放射特效。', '暴擊使用 EF_HIT2 Sprite。'],
+    ['ranking-count', 'app.js', '`共 ${rankingState.entries.length} 名，皆已顯示於前十名展示區`', "'第11名後目前沒有角色'"],
+    ['ranking-time', 'app.js', 'formatLogTime(updatedAt.toISOString())', "updatedAt.toLocaleTimeString('en-US', {timeZone: 'UTC'})"],
+  ];
+  const marker = "const source = name => readFileSync(new URL(name, root), 'utf8');";
+  const testUrl = import.meta.url;
+  const childEnv = {...process.env};
+  delete childEnv.NODE_TEST_CONTEXT;
+  for (const [name, file, from, to] of mutants) {
+    assert.ok(freemem() >= 4 * 1024 ** 3, 'mutation child requires at least 4GB available memory');
+    assert.equal(source(file).split(from).length, 2, `${name}: unique mutation anchor`);
+    const replacement = `const source = name => {const value = readFileSync(new URL(name, root), 'utf8'); return name === ${JSON.stringify(file)} ? value.replace(${JSON.stringify(from)}, ${JSON.stringify(to)}) : value;};`;
+    const hook = `import {registerHooks} from 'node:module'; registerHooks({load(url, context, nextLoad) {const loaded = nextLoad(url, context); if (url !== ${JSON.stringify(testUrl)}) return loaded; return {...loaded, source: String(loaded.source).replace(${JSON.stringify(marker)}, ${JSON.stringify(replacement)})};}});`;
+    const child = spawnSync(process.execPath, ['--max-old-space-size=512', '--import=data:text/javascript;base64,' + Buffer.from(hook).toString('base64'),
+      '--test', '--test-name-pattern=^Q', '--test-timeout=30000', fileURLToPath(testUrl)],
+      {encoding: 'utf8', env: childEnv, timeout: 30_000, maxBuffer: 1024 * 1024, windowsHide: true});
+    const output = child.stdout + child.stderr;
+    assert.equal(child.error, undefined, `${name}: child timeout/error is not a kill`);
+    assert.doesNotMatch(output, /SyntaxError|ReferenceError|TypeError/, `${name}: invalid fixture is not a kill`);
+    assert.ok(child.status !== 0 && /AssertionError/.test(output), `${name}: survived or failed outside assertions\n${output}`);
+    console.log(`KILLED ${name}`);
+  }
+  console.log(`mutations=${mutants.length} killed=${mutants.length} survived=0`);
 });
