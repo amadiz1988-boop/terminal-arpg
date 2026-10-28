@@ -158,6 +158,46 @@ it.each([false, true])('Q20 two consecutive SELLs use Native inventory pushes, n
   h.post.resolve({command: {...h.row, status: 'QUEUED'}});
 });
 
+it.each(['character', 'generation', 'revision', 'mixed rows', 'missing inventory'])('Q20 rejects %s inventory pushes without changing the confirmed trade', async kind => {
+  const h = fixture('SELL');
+  const work = h.controller.submit(h.shop, h.shop.sell[0], 'SELL');
+  h.bus.deliver({command: h.row}); await work;
+  const before = h.controller.snapshot, events = h.events.length;
+  const state = h.nativeInventory(11, 21, 1);
+  if (kind === 'character') state.character.charId = 8;
+  if (kind === 'generation') state.inventoryGeneration = 10;
+  if (kind === 'revision') state.automationNative.revision = 20;
+  if (kind === 'mixed rows') state.inventory[0].inventoryGeneration = 10;
+  if (kind === 'missing inventory') delete state.inventory;
+  expect(h.controller.applyInventory(state)).toBe(false);
+  expect(h.controller.snapshot).toBe(before);
+  expect(h.events).toHaveLength(events);
+  expect(h.controller.state).toBe('CONFIRMED');
+  expect(h.controller.detail).toEqual(h.receipt);
+  expect(h.controller.pending).toBeNull();
+  expect(h.requests).toHaveLength(1);
+  h.post.resolve({command: {...h.row, status: 'QUEUED'}});
+});
+
+it('Q20 inventory pushes update amounts but never transfer a Native quote to a different item or slot', () => {
+  const h = fixture('SELL');
+  h.controller.emit('CONFIRMED', h.snapshot, h.receipt);
+  const state = h.nativeInventory(11, 21, 1);
+  state.inventory.push({...state.inventory[0], inventoryIndex: 5, amount: 7});
+  expect(h.controller.applyInventory(state)).toBe(true);
+  expect(h.controller.snapshot.shops[0].sell).toEqual([
+    {...h.shop.sell[0], inventoryGeneration: 11, amount: 1},
+  ]);
+  const replacement = h.nativeInventory(12, 22, 1);
+  replacement.inventory[0].itemId = 502;
+  expect(h.controller.applyInventory(replacement)).toBe(true);
+  expect(h.controller.snapshot.inventory[0].itemId).toBe(502);
+  expect(h.controller.snapshot.shops[0].sell).toEqual([]);
+  expect(h.controller.state).toBe('CONFIRMED');
+  expect(h.controller.detail).toBe(h.receipt);
+  expect(h.requests).toEqual([]);
+});
+
 it('Q20 detach discards a late receipt without clearing the stored unresolved identity', async () => {
   const h = fixture();
   const work = h.controller.submit(h.shop, h.shop.buy[0], 'BUY');
