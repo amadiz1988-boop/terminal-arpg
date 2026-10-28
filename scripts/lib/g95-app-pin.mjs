@@ -138,8 +138,10 @@ import assert from 'node:assert/strict';
 // G8L-211 F028 W-B merged onto F018 cleanup: the text log follows the bottom only when it was already there (roBrowser 5px), sharing the combat log's function; exact LF identity.
 // Previous identities: abce0b6b63c6f7c01ee14912a4bab9b084ce86fc1efc8cb32005d5a5b21ed0f3 (F018 cleanup main), 9453142d60b952faba70e6141a011622231d18384808b2d7c4c5caa6c997eb76 (F028 W-B before merge), cc666e9ee7a8e9ff7f79d1432990694127a9010700b717b14607915919d4cdc5 (F091/F097 main).
 // G8L-211 pos-retire: app.js on the F156 base (position listener removed, 25c0445a...) plus a comment-only edit naming the epoch+seq rule; exact LF identity.
-// Previous identities: 38e6c3bdfa92c10847ddb48e835c969feb935cd3f60b4a1a1f1196e632ed4279 (main), 25c0445ad8722c374c82286b55a3512ff670cc022b695b892dece10ced4044a0 (F156/pos-seq base).
-export const G95_APP_SHA256 = 'af4ac27b7ee22199b741c8495f86a297161d37cf15caa3bb0ada4782dcaa1083';
+// G8L-211 F052 RETIRE (G-d): the skill-automation toggles in the skill tree and their change handler (the only caller of POST /api/skill-automation) are deleted with the route; exact LF identity.
+// Previous identities: af4ac27b7ee22199b741c8495f86a297161d37cf15caa3bb0ada4782dcaa1083 (main, pos-retire), 591f607b615d80c0c668bc2e71bf00927c138e0d27cb3492c09dfecd53a177b2 (F052 retire on the pre-pos-retire base).
+// Recomputed 10/28 on the app.js merged with origin/main 4acd01416 (LF-normalised sha256 of ops/ro-stack/dashboard/app.js).
+export const G95_APP_SHA256 = '676f4a11d967ca43007fa8d311e9615341602c1a59cde9a68d96ff54f4343448';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

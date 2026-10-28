@@ -13,7 +13,7 @@ const dashboard = 'ops/ro-stack/dashboard/';
 const consumers = [
   {
     file: 'app.js',
-    readonly: ['StateDelta', 'RainbowWorldMap', 'RainbowWorldMapConfig', 'SkillAutomationUI', 'chatChannelDefs',
+    readonly: ['StateDelta', 'RainbowWorldMap', 'RainbowWorldMapConfig', 'chatChannelDefs',
       'chatChannelBadges', 'defaultVisibleChatChannels', 'applyChatFilter', 'selectChatChannel',
       'chatPrerequisitesMet', 'chatCapabilityReady', 'chatChannelUnwired', 'chatErrorText',
       'applyChatReadiness', 'selectChatSendChannel', 'renderChatChannelSettings'],

@@ -126,13 +126,12 @@ test('the capacity refusal is claimed on a first attempt only; the per-character
 test('only body checks refuse malformed allocations before capabilities or SQL, with the original Chinese 400 and invalid mark', async () => {
   const invalid = [...source.matchAll(/HttpError\(\d+, '([^']*)', 0, '', 'invalid'\)/g)].map(match => match[1]).sort();
   assert.deepEqual(invalid, ['無效的技能', '無效的能力值', '無效的道具操作'].sort());
-  // No state-dependent invalid mark: only the three body checks and F052's permanent, state-free refusal (DECISIONS:1195).
+  // No state-dependent invalid mark: only the three body checks.
   const invalidSites = [...source.matchAll(/[^\n]*'invalid'\)[^\n]*/g)].map(match => match[0].trim()).sort();
   assert.deepEqual(invalidSites, [
     "throw new HttpError(400, '無效的技能', 0, '', 'invalid');",
     "throw new HttpError(400, '無效的能力值', 0, '', 'invalid');",
     "throw new HttpError(400, '無效的道具操作', 0, '', 'invalid');",
-    "throw new HttpError(409, '自動技能設定目前停用', 0, 'SKILL_AUTOMATION_DISABLED', 'invalid');",
   ].sort());
   const item = section('async function queueItemAction(', 'const id = instanceId(account.accountId)');
   assert.match(item, /HttpError\(400, '無效的道具操作', 0, '', 'invalid'\)/);

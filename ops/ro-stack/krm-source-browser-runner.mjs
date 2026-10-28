@@ -167,7 +167,7 @@ export async function runSourceBrowser(a){
   const started=Date.now(),deadline=started+300000,repo=path.resolve(a.repo),output=freshOutputDirectory(a.output);
   const scenario=assertScenario(readPinnedJson(a.scenario,a['scenario-sha256'])),scenarioRef={path:a.scenario,sha256:a['scenario-sha256'].toUpperCase()};
   const source=bindSource(repo,a['web-sha']),gacha=await loadGachaMedia(repo,source,process.env.GACHA_PRIVATE_ASSET_ROOT),fx=createSourceServer(source,gacha);
-  const results=[],errors=[],consoleEvents=[],ignoredConsole=[],blocked=[],cleanupRows=[],notApplicable=[];
+  const results=[],errors=[],consoleEvents=[],ignoredConsole=[],blocked=[],cleanupRows=[],initialCleanup=[],settlements=[],notApplicable=[];
   // F2: a check that cannot be measured from Web source is owed by the LIVE runner; the live consumers fail closed without it.
   for(const c of scenario.checks){const reason=sourceApplicability(c);if(reason)notApplicable.push({id:c.id,reason,required_live:true});}
   await new Promise((resolve,reject)=>{fx.server.once('error',reject);fx.server.listen(0,'127.0.0.1',resolve);});
@@ -206,8 +206,11 @@ export async function runSourceBrowser(a){
         // Failure evidence: the page's own error lines and a screenshot of the state that stopped the run.
         const page=await cdp?.evaluate(`[...document.querySelectorAll('#authError,#characterSelectError,#characterError')].map(x=>x.id+'='+x.textContent.trim()).filter(x=>!x.endsWith('='))`).catch(()=>null);
         if(cdp)await screenshot(cdp,output,viewport.width+'-failure.png').catch(()=>{});
-        errors.push({viewport:name,error:e.message,page_errors:page??[]});record('runner-complete',false);if(e.cleanup)cleanupRows.push(e.cleanup);}
-      finally{if(instance)cleanupRows.push(await instance.cleanup());}
+        errors.push({viewport:name,error:e.message,page_errors:page??[]});record('runner-complete',false);if(e.cleanup){cleanupRows.push(e.cleanup);
+          initialCleanup.push({...e.cleanup,viewport:name,diagnostics:e.cleanup_diagnostics});}
+        if(e.cleanup_tail)settlements.push(e.cleanup_tail);}
+      finally{if(instance){const initial=await instance.cleanup();cleanupRows.push(initial);
+        initialCleanup.push({...initial,viewport:name,diagnostics:instance.cleanupDiagnostics});settlements.push(await instance.settleCleanup());}}
       if(errors.length)break;
     }
   }finally{fx.server.closeAllConnections();await new Promise(r=>fx.server.close(r));gacha?.cleanup();}
@@ -216,7 +219,8 @@ export async function runSourceBrowser(a){
   const cleanup={browser:cleanupRows.length>0&&cleanupRows.every(r=>r.browser===true),
     listener:listenerClosed&&cleanupRows.length>0&&cleanupRows.every(r=>r.listener===true),
     profile_removed:cleanupRows.length>0&&cleanupRows.every(r=>r.profile_removed===true),
-    retained_profiles:cleanupRows.filter(r=>r.retained_profile).map(r=>r.retained_profile)};
+    settlements,retained_profiles:settlements.filter(r=>r.retained_profile).map(r=>r.retained_profile),
+    ...(cleanupRows.some(r=>r.browser!==true||r.listener!==true||r.profile_removed!==true)?{initial:initialCleanup}:{})};
   const screenshots=fs.readdirSync(output).filter(f=>f.endsWith('.png')).sort().map(f=>({path:path.join(output,f),sha256:bytesHash(fs.readFileSync(path.join(output,f)))}));
   const runner=fileURLToPath(import.meta.url);
   const result={schema_version:SOURCE_BROWSER_SCHEMA,source:source.sha,source_tree:source.tree,layer:SOURCE_LAYER,
@@ -232,7 +236,8 @@ export async function runSourceBrowser(a){
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   try{const r=await runSourceBrowser(parseSourceBrowserArgs(process.argv.slice(2)));
-    console.log(JSON.stringify({pass:r.pass,source:r.source,results:r.results.length,errors:r.errors,not_applicable:r.not_applicable,live_required_checks:r.live_required_checks,report:r.report}));
+    console.log(JSON.stringify({pass:r.pass,source:r.source,results:r.results.length,errors:r.errors,not_applicable:r.not_applicable,live_required_checks:r.live_required_checks,
+      ...(r.cleanup.initial?{cleanup:r.cleanup}:{}),report:r.report}));
     if(!r.pass)process.exitCode=1;}
   catch(e){console.log(JSON.stringify({result:'BLOCKED',error:e.message}));process.exitCode=1;}
 }

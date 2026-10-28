@@ -2,12 +2,6 @@
   "comment": "Single registry of identifiers shared across dashboard <script> tags (not ES imports). no-undef reads this list; do not add a name that has no defining file. writable = the listed file assigns it; readonly = the listed file only reads it.",
   "entries": [
     {
-      "name": "SkillAutomationUI",
-      "files": ["ops/ro-stack/dashboard/app.js"],
-      "mode": "readonly",
-      "definedIn": "ops/ro-stack/dashboard/skill-automation-ui.js"
-    },
-    {
       "name": "StateDelta",
       "files": ["ops/ro-stack/dashboard/app.js"],
       "mode": "readonly",

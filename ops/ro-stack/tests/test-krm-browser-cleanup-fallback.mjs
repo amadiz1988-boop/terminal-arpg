@@ -67,7 +67,8 @@ for(const fallback of [false,'throw']){
   test('failed Node fallback '+fallback+' remains bounded and never reports success',{timeout:16000},async t=>{
     const f=fixture(t,{fallback}),browser=await launchChrome(process.execPath);
     const result=await browser.cleanup();assert.equal(result.browser,false);assert.equal(result.listener,false);
-    assert.equal(result.profile_removed,true);assert.equal(f.alive,true);
+    assert.equal(result.profile_removed,false);assert.equal(fs.existsSync(result.retained_profile),true);
+    assert.equal(result.cleanup_error,'BROWSER_CLEANUP_TIMEOUT:exit');assert.equal(f.alive,true);
     assert.equal(f.events.filter(x=>x==='node-kill').length,1);
   });
 }
