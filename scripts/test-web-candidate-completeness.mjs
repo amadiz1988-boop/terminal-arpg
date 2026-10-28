@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import {
   parseFirstJobContent,
   firstJobRoute,
-} from '../ops/ro-stack/quest-runtime/first-job-content.mjs';
+} from '../ops/ro-stack/persistent-agent/first-job-content.mjs';
 import { coordinatorDeadlineMsForRouteSteps } from '../ops/ro-stack/persistent-agent/relocation-policy.mjs';
 import { gateCombatSseForServerAgent } from '../ops/ro-stack/combat-sse.mjs';
 import { CANARY_ACTIONS } from '../ops/ro-stack/web-experience/production-telemetry.mjs';
@@ -12,13 +12,9 @@ function readStartupJson(relativePath) {
   return JSON.parse(readFileSync(new URL(`../ops/ro-stack/${relativePath}`, import.meta.url), 'utf8'));
 }
 
-const firstJob = parseFirstJobContent(readStartupJson('persistent-agent/quest-content/first-job.json'));
+const firstJob = parseFirstJobContent(readStartupJson('persistent-agent/first-job.json'));
 assert.equal(firstJob.contentId, 'first_job_v1');
 assert.equal(firstJobRoute(firstJob, 'swordman').map, firstJob.academy.map);
-
-const edenCourseA = readStartupJson('persistent-agent/quest-sequences/eden-course-a.json');
-assert.equal(edenCourseA.sequenceId, 'eden_course_a_v1');
-assert.ok(Array.isArray(edenCourseA.steps) && edenCourseA.steps.length > 0);
 
 const registry = readStartupJson('web-experience/action-registry.json');
 assert.ok(Array.isArray(registry.actions) && registry.actions.length > 0);

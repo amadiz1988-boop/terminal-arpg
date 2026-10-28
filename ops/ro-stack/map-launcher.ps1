@@ -69,13 +69,6 @@ $paMap = [ordered]@{
   PERSISTENT_AGENT_SERVICE_DESTINATIONS       = 'PersistentAgentServiceDestinationAllowlist'
   PERSISTENT_AGENT_SERVICE_TIMEOUT_MS         = 'PersistentAgentServiceTimeoutMilliseconds'
   PERSISTENT_AGENT_SERVICE_MAX_RETRIES        = 'PersistentAgentServiceMaxRetries'
-  PERSISTENT_AGENT_QUEST_ENABLED              = 'PersistentAgentQuestEnabled'
-  PERSISTENT_AGENT_QUEST_IDS                  = 'PersistentAgentQuestIdAllowlist'
-  PERSISTENT_AGENT_QUEST_TASKS                = 'PersistentAgentQuestTaskAllowlist'
-  PERSISTENT_AGENT_QUEST_SEQUENCES            = 'PersistentAgentQuestSequenceAllowlist'
-  PERSISTENT_AGENT_QUEST_REWARD_ITEMS         = 'PersistentAgentQuestRewardItemAllowlist'
-  PERSISTENT_AGENT_QUEST_TIMEOUT_MS           = 'PersistentAgentQuestTimeoutMilliseconds'
-  PERSISTENT_AGENT_QUEST_MAX_RETRIES          = 'PersistentAgentQuestMaxRetries'
   PERSISTENT_AGENT_SUPPLY_ENABLED             = 'PersistentAgentSupplyEnabled'
   PERSISTENT_AGENT_SUPPLY_ITEM                = 'PersistentAgentSupplyItem'
   PERSISTENT_AGENT_SUPPLY_MIN                 = 'PersistentAgentSupplyMin'
@@ -98,6 +91,8 @@ foreach ($envName in $paMap.Keys) {
   Set-Item -Path "env:$envName" -Value $value
 }
 Set-Item -Path 'env:PERSISTENT_AGENT_GACHA_ENABLED' -Value '1'
+# Before N-c merges, keep a leftover parent-process variable from turning the Native quest engine on.
+Remove-Item Env:PERSISTENT_AGENT_QUEST_ENABLED -ErrorAction SilentlyContinue
 
 $stamp=(Get-Date -Format 'yyyyMMdd-HHmmss')+'-'+$runId
 $out=Join-Path $logsRoot ($stamp+'-map.out.log')

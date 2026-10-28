@@ -117,29 +117,13 @@ import {
   normalizeRuntimeMode,
   parseIdentityAllowlist,
 } from './isolated-runtime.mjs';
-import { QuestRuntimeService } from './quest-runtime/service.mjs';
-import { MariaDbQuestRuntimeStore } from './quest-runtime/store.mjs';
-import { ServerAgentQuestBridge } from './quest-runtime/server-agent-bridge.mjs';
 import {
   firstJobNavigationRoute,
   firstJobResumeTarget,
   firstJobRoute,
   parseFirstJobContent,
   resolveDefaultFarmTarget,
-} from './quest-runtime/first-job-content.mjs';
-import { AssassinQuestService } from './quest-runtime/assassin-service.mjs';
-import { ASSASSIN_JOB_ADAPTER } from './quest-runtime/assassin-adapter.mjs';
-import { RogueQuestService } from './quest-runtime/rogue-service.mjs';
-import { ROGUE_JOB_ADAPTER } from './quest-runtime/rogue-adapter.mjs';
-import { KnightQuestService } from './quest-runtime/knight-service.mjs';
-import { KNIGHT_JOB_ADAPTER } from './quest-runtime/knight-adapter.mjs';
-import { CrusaderQuestService } from './quest-runtime/crusader-service.mjs';
-import { CRUSADER_JOB_ADAPTER } from './quest-runtime/crusader-adapter.mjs';
-import {
-  createAuthoritativeJobChangeCommitter,
-  createJobQuestAdapterRegistry,
-} from './quest-runtime/job-adapter-contract.mjs';
-import { CommitType } from './quest-runtime/contracts.mjs';
+} from './persistent-agent/first-job-content.mjs';
 import { JOB_MAPPING_SOURCE, resolveJobName } from './job-name-resolver.mjs';
 import { createLoginFailureGate, adminTokenGate } from './web-auth-throttle.mjs';
 import { createWebAuthSession } from './web-auth-session.mjs';
@@ -148,7 +132,6 @@ import { createSerializedAccountGate } from './account-admission.mjs';
 import { httpErrorStatus } from './http-error-status.mjs';
 import {
   createRolloutGate,
-  readEdenCourseARollout,
   readPersistentAgentRollout,
   readRolloutTelemetry,
   recordRolloutEvent,
@@ -301,13 +284,7 @@ import {
   getRoAssetPublicSnapshot,
   resolveItemAsset,
   resolveMonsterDisplayName,
-  resolveNpcAsset,
 } from './ro-asset-resolver.mjs';
-
-const edenSecretaryName = () =>
-  resolveNpcAsset('eden-secretary-lime-evenor').name ?? '秘書萊茵 伊貝努勒';
-const edenInstructorName = () =>
-  resolveNpcAsset('eden-instructor-boya').name ?? '伊甸園教官 保亞';
 
 const execFileAsync = promisify(execFile);
 import {
@@ -364,28 +341,9 @@ const twroItemTablePath = join(
   'twRO',
   'items.txt',
 );
-const edenCourseASequencePath = join(
-  dirname(fileURLToPath(import.meta.url)),
-  'persistent-agent',
-  'quest-sequences',
-  'eden-course-a.json',
-);
-const noviceOnboardingSequencePath = join(
-  dirname(fileURLToPath(import.meta.url)),
-  'persistent-agent',
-  'quest-sequences',
-  'novice-onboarding.json',
-);
-const noviceOnboardingAllowlistPath = join(
-  dirname(fileURLToPath(import.meta.url)),
-  'persistent-agent',
-  'quest-content',
-  'novice-onboarding.allowlists.json',
-);
 const firstJobContentPath = join(
   dirname(fileURLToPath(import.meta.url)),
   'persistent-agent',
-  'quest-content',
   'first-job.json',
 );
 const port = Number(process.env.RO_DASHBOARD_PORT ?? 8788);
@@ -427,12 +385,6 @@ const accountPattern = /^[a-zA-Z0-9_]{4,23}$/;
 const passwordPattern = /^[a-zA-Z0-9!@#$%^&*_.-]{8,32}$/;
 const characterPattern = /^[\p{L}\p{N}_]{2,24}$/u;
 const automatedTestAccountPattern = /^(?:jobtest_|gate2_)/i;
-const jobQuestAdapters = createJobQuestAdapterRegistry([
-  ASSASSIN_JOB_ADAPTER,
-  ROGUE_JOB_ADAPTER,
-  KNIGHT_JOB_ADAPTER,
-  CRUSADER_JOB_ADAPTER,
-]);
 let databaseQueue = Promise.resolve();
 const accountGate = createSerializedAccountGate();
 const loginClientAttempts = new Map();
@@ -556,15 +508,6 @@ function logDashboardStartupTiming(stage) {
 }
 logDashboardStartupTiming('preload_start');
 const twroItemNames = await loadTwroItemNames();
-const edenCourseASequence = JSON.parse(
-  await readFile(edenCourseASequencePath, 'utf8'),
-);
-const noviceOnboardingSequence = JSON.parse(
-  await readFile(noviceOnboardingSequencePath, 'utf8'),
-);
-const noviceOnboardingAllowlist = JSON.parse(
-  await readFile(noviceOnboardingAllowlistPath, 'utf8'),
-);
 const firstJobContent = parseFirstJobContent(
   JSON.parse(await readFile(firstJobContentPath, 'utf8')),
 );
@@ -1258,260 +1201,6 @@ const opsControlPlane = createOpsControlPlane({
 });
 // Ops status is sampled on explicit Admin requests only (G8L-211).
 
-async function readQuestAuthority({ charId, accountId, questId, adapterId }) {
-  const requestedQuestId = Number.isSafeInteger(Number(questId)) && Number(questId) > 0
-    ? Number(questId)
-    : 0;
-  const adapter = adapterId
-    ? jobQuestAdapters.get(String(adapterId).toUpperCase())
-    : [...jobQuestAdapters.values()].find((candidate) =>
-        candidate.questStateMapping.questIds?.includes(requestedQuestId),
-      );
-  const questIds = [...new Set([
-    ...(adapter?.questStateMapping?.questIds ?? []),
-    ...(requestedQuestId ? [requestedQuestId] : []),
-  ])].filter((value) => Number.isSafeInteger(Number(value)) && Number(value) > 0);
-  const variableKeys = [...new Set(adapter?.questStateMapping?.variables ?? [])]
-    .filter((value) => /^[A-Za-z0-9_]{1,64}$/.test(value));
-  const itemIds = [...new Set([
-    ...(adapter?.requiredItems ?? []).map((item) => Number(item.itemId)),
-    ...(adapter?.equipmentRequirements ?? []).map((item) => Number(item.itemId)),
-  ])]
-    .filter((value) => Number.isSafeInteger(value) && value > 0);
-  const [output, questOutput, variableOutput, itemOutput, equippedItemOutput] = await Promise.all([
-    sql(
-      `SELECT c.class,c.base_level,c.job_level,c.hp,c.max_hp,c.sp,c.max_sp,c.skill_point,c.last_map,c.last_x,c.last_y,c.online,c.zeny,COALESCE(q.quest_id,''),COALESCE(q.state,'') FROM \`char\` c LEFT JOIN quest q ON q.char_id=c.char_id AND q.quest_id=${requestedQuestId} WHERE c.char_id=${Number(charId)} AND c.account_id=${Number(accountId)} LIMIT 1;`,
-    ),
-    questIds.length
-      ? sql(`SELECT quest_id,state FROM quest WHERE char_id=${Number(charId)} AND quest_id IN (${questIds.join(',')});`)
-      : '',
-    variableKeys.length
-      ? sql(`SELECT \`key\`,value FROM char_reg_num WHERE char_id=${Number(charId)} AND \`key\` IN (${variableKeys.map((key) => `'${key}'`).join(',')});`)
-      : '',
-    itemIds.length
-      ? sql(`SELECT nameid,SUM(amount) FROM inventory WHERE char_id=${Number(charId)} AND nameid IN (${itemIds.join(',')}) GROUP BY nameid;`)
-      : '',
-    itemIds.length
-      ? sql(`SELECT nameid,SUM(amount) FROM inventory WHERE char_id=${Number(charId)} AND equip<>0 AND nameid IN (${itemIds.join(',')}) GROUP BY nameid;`)
-      : '',
-  ]);
-  if (!output) throw new HttpError(404, '角色不存在');
-  const row = output.split('\t');
-  const liveStatus = row[11] === '1'
-    ? await currentStatusSnapshot(instanceId(accountId))
-    : null;
-  return {
-    currentJob: Number(row[0]),
-    baseLevel: Number(row[1]),
-    jobLevel: Number(row[2]),
-    hp: Number(liveStatus?.hp ?? row[3]),
-    maxHp: Number(liveStatus?.maxHp ?? row[4]),
-    sp: Number(liveStatus?.sp ?? row[5]),
-    maxSp: Number(liveStatus?.maxSp ?? row[6]),
-    skillPoint: Number(row[7]),
-    map: liveStatus?.map ?? row[8],
-    x: Number(liveStatus?.playerX ?? row[9]),
-    y: Number(liveStatus?.playerY ?? row[10]),
-    online: row[11] === '1',
-    zeny: Number(liveStatus?.zeny ?? row[12]),
-    questId: row[13] ? Number(row[13]) : null,
-    questState: row[14] ? Number(row[14]) : null,
-    questStates: Object.fromEntries(
-      questOutput ? questOutput.split(/\r?\n/).map((line) => line.split('\t').map(Number)) : [],
-    ),
-    variables: Object.fromEntries(
-      variableOutput ? variableOutput.split(/\r?\n/).map((line) => {
-        const [key, value] = line.split('\t');
-        return [key, Number(value)];
-      }) : [],
-    ),
-    items: Object.fromEntries(
-      itemOutput ? itemOutput.split(/\r?\n/).map((line) => line.split('\t').map(Number)) : [],
-    ),
-    equippedItems: Object.fromEntries(
-      equippedItemOutput ? equippedItemOutput.split(/\r?\n/).map((line) => line.split('\t').map(Number)) : [],
-    ),
-    dead: Number(liveStatus?.hp ?? row[3]) <= 0,
-    observedAt: new Date().toISOString(),
-  };
-}
-
-const jobChangeCommitters = new Map(
-  [...jobQuestAdapters].map(([adapterId, adapter]) => [
-    adapterId,
-    createAuthoritativeJobChangeCommitter({
-      adapter,
-      queueCharacterCommand,
-      sendCommitCommand: sendQuestCommitCommand,
-      authorityReader: readQuestAuthority,
-    }),
-  ]),
-);
-async function commitRegisteredJobChange(context) {
-  const adapterId = String(context.payload?.adapterId ?? '').toUpperCase();
-  const committer = jobChangeCommitters.get(adapterId);
-  if (!committer) throw new Error('JOB_QUEST_ADAPTER_NOT_REGISTERED');
-  return committer(context);
-}
-
-const questRuntimeStore = new MariaDbQuestRuntimeStore({ sql });
-const questRuntimeService = new QuestRuntimeService({
-  store: questRuntimeStore,
-  authorityReader: readQuestAuthority,
-  authoritativeCommitters: { [CommitType.JOB_CHANGE]: commitRegisteredJobChange },
-});
-// P2I: native SERVER_AGENT Quest Runtime transport. It enqueues the generic
-// `run_server_command` / `start_navigation` primitives on the canonical
-// `persistent_agent_command` queue. This is the only Quest Runtime transport.
-const serverAgentQuestBridge = new ServerAgentQuestBridge({
-  readAgentStateRevision: async (charId) => {
-    const row = await readAgentStateRow(charId);
-    return row ? Number(row.revision) : Number.NaN;
-  },
-  enqueueCommand: async ({ charId, accountId, action, payload, expectedRevision, commandId }) => {
-    await queueOwnershipCommand(
-      { accountId: Number(accountId), characterId: Number(charId) },
-      Number(charId),
-      { action, ...payload, expectedRevision, commandId },
-    );
-  },
-});
-// C4 / OPENKORE_BRIDGE_PRODUCTION_REACHABLE = NO: the legacy
-// `OpenKoreQuestBridge` is no longer imported or instantiated. Quest Runtime
-// dispatch is native-only. A non-SERVER_AGENT controller has no native Quest
-// Runtime primitive, so it fails closed (NATIVE_CAPABILITY_GAP) rather than
-// falling back to a filesystem `.cmd` transport.
-const questRuntimeWatch = new Map(); // accountId -> lease expiry (in-memory only)
-const questRuntimeDispatchBridge = {
-  async dispatch(state) {
-    const charId = Number(state.charId);
-    const account = { accountId: Number(state.accountId), characterId: charId };
-    const controller = await readCharacterControllerStatus(account, charId, {
-      includeFarmTarget: false,
-    });
-    if (controller.available && controller.controller === SERVER_AGENT_OWNER)
-      return await serverAgentQuestBridge.dispatch(state);
-    if (!controller.available && controller.unavailableReason === 'agent_status_unavailable')
-      throw new HttpError(503, '系統狀態暫時無法讀取，已停止操作以保護角色');
-    throw new HttpError(501, 'NATIVE_CAPABILITY_GAP');
-  },
-  consumeAccount: async () => [],
-  refreshWatchedAccounts: async () => questRuntimeWatch.size,
-  consumeWatchedAccounts: async () => [],
-  watchedAccountCount: () => questRuntimeWatch.size,
-  watchAccount: (accountId) => {
-    questRuntimeWatch.set(Number(accountId), Date.now() + 600_000);
-  },
-};
-const assassinQuestService = new AssassinQuestService({
-  runtimeService: questRuntimeService,
-  bridge: questRuntimeDispatchBridge,
-});
-const rogueQuestService = new RogueQuestService({
-  runtimeService: questRuntimeService,
-  bridge: questRuntimeDispatchBridge,
-});
-const knightQuestService = new KnightQuestService({
-  runtimeService: questRuntimeService,
-  bridge: questRuntimeDispatchBridge,
-});
-const crusaderQuestService = new CrusaderQuestService({
-  runtimeService: questRuntimeService,
-  bridge: questRuntimeDispatchBridge,
-});
-const jobQuestServices = new Map([
-  [ASSASSIN_JOB_ADAPTER.id, assassinQuestService],
-  [ROGUE_JOB_ADAPTER.id, rogueQuestService],
-  [KNIGHT_JOB_ADAPTER.id, knightQuestService],
-  [CRUSADER_JOB_ADAPTER.id, crusaderQuestService],
-]);
-
-function registeredJobQuestService(adapterId) {
-  const service = adapterId
-    ? jobQuestServices.get(String(adapterId).toUpperCase())
-    : null;
-  if (!service) throw new HttpError(422, '二轉職業 Adapter 尚未註冊');
-  return service;
-}
-
-// P2-OPENKORE-EXIT-MAINLINE: second-job automation is CLOSED_TEST only.
-// All registered Quest Runtime job adapters (ASSASSIN/ROGUE/KNIGHT/CRUSADER)
-// are second-job automation. The first-job / public native flow does NOT use
-// these adapters and is intentionally NOT covered by this gate.
-// Reuses existing authorization only: isolated automation allowlists and the
-// existing web_account_flags.is_test privileged-test flag.
-async function isSecondJobClosedTestAuthorized(account) {
-  const accountId = Number(account?.accountId);
-  const characterId = Number(account?.characterId);
-  if (Number.isSafeInteger(accountId) && accountId > 0 && isolatedAutomationAccountAllowlist.has(accountId))
-    return true;
-  if (Number.isSafeInteger(characterId) && characterId > 0 && isolatedAutomationCharacterAllowlist.has(characterId))
-    return true;
-  if (!Number.isSafeInteger(accountId) || accountId <= 0) return false;
-  const row = await sql(
-    `SELECT is_test FROM web_account_flags WHERE account_id=${accountId} LIMIT 1;`,
-  );
-  return String(row ?? '').split('\t')[0].trim() === '1';
-}
-// Second-job routes fail closed with HTTP 403 { code: 'CLOSED_TEST_ONLY' }
-// BEFORE any queueCharacterCommand / OpenKoreQuestBridge.dispatch / startWorker
-// / .cmd creation / OpenKore controller activation.
-let questCallbackPumpActive = false;
-let questCallbackRecoveryDiscoveryComplete = false;
-async function consumeQuestRuntimeCallbacks() {
-  if (questCallbackPumpActive) return;
-  questCallbackPumpActive = true;
-  try {
-    if (!questCallbackRecoveryDiscoveryComplete) {
-      await questRuntimeDispatchBridge.refreshWatchedAccounts();
-      questCallbackRecoveryDiscoveryComplete = true;
-    }
-    await questRuntimeDispatchBridge.consumeWatchedAccounts();
-  } catch (error) {
-    if (error?.code !== 'ENOENT')
-      console.error('Quest callback pump failed:', error);
-  } finally {
-    questCallbackPumpActive = false;
-  }
-}
-// Retired no-op Quest callback pump removed (G8L-211).
-
-// Viewing, including QUEST_PAGE, exposes saved state only: no reconcile, save or dispatch.
-async function readQuestRuntimeForAccount(account) {
-  try {
-    const identity = {
-      charId: Number(account.characterId),
-      accountId: Number(account.accountId),
-    };
-    const current = await questRuntimeService.peekPublicState(identity);
-    const initialProjection = await withAvailableCareerTargets(identity, current);
-    const detailAdapterId = initialProjection.careerDetail?.adapterId;
-    if (!detailAdapterId) return initialProjection;
-    const service = registeredJobQuestService(detailAdapterId);
-    const { state, authority } = await questRuntimeService.peekContext(identity);
-    const questRuntime = service.publicState({ ...state, authority });
-    return await withAvailableCareerTargets(identity, questRuntime, service.adapter.id);
-  } catch (error) {
-    if (/web_quest_runtime|doesn't exist|does not exist/i.test(String(error?.message ?? error))) {
-      return { available: false, reason: 'QUEST_RUNTIME_SCHEMA_NOT_INSTALLED' };
-    }
-    throw error;
-  }
-}
-
-async function withAvailableCareerTargets(identity, questRuntime, adapterId) {
-    const authority = await readQuestAuthority({
-      ...identity,
-      questId: questRuntime.questId,
-      adapterId,
-    });
-    const projection = jobQuestAdapters.careerProjection(authority, questRuntime);
-    return {
-      ...questRuntime,
-      ...projection,
-    };
-}
-
 // The accepted ownership actions come from the command table (command-table.mjs, G8L-211 TT-W); the World Tree, gacha and
 // emotion actions are added below.
 const ownershipActions = new Set(ownershipActionsFrom({ AUCTION_ACTIONS, CHAT_ACTIONS, VOICE_ACTION }));
@@ -1578,314 +1267,7 @@ const abandonOwnershipCommand = createCommandAbandon({sql, push: commandResultPu
 persistentAgentResultWake.listen((hint) => void commandResultPush.wake(hint));
 const commandIdPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const questSequenceStepTypes = new Set([
-  'GO_NPC', 'TALK_NPC', 'DIALOG_NEXT', 'DIALOG_MENU_SELECT',
-  'ACCEPT_QUEST', 'WAIT_QUEST_STATE', 'GO_MAP', 'USE_ITEM', 'KILL_MONSTER',
-  'COLLECT_ITEM', 'RETURN_NPC', 'COMPLETE_QUEST', 'CONFIRM_REWARD', 'FARM_UNTIL',
-  // Native Quest Engine CP1-1/CP1-2 control flow + generic skill allocation.
-  // Web is validator/dispatcher only; the native PA is the sole executor.
-  // Restores the lost last-good `sendAddSkillPoint` semantics on top of the
-  // existing native allocate_skill_point capability (skill-agnostic; NV_BASIC
-  // is content, not code).
-  'CONDITION', 'BRANCH', 'REPEAT_UNTIL', 'ALLOCATE_SKILL',
-]);
-const questSequenceStates = new Set(['ABSENT', 'ACTIVE', 'COMPLETE', 'HUNTING_COMPLETE']);
-// Mirrors native persistent_agent_quest_condition.inc readers/operators.
-const questConditionReaders = new Set([
-  'job_level', 'base_level', 'skill_level', 'skill_point',
-  'hp_percent', 'item_amount', 'quest_state',
-]);
-const questConditionOperators = new Set(['eq', 'ne', 'lt', 'lte', 'gt', 'gte']);
-// Mirrors native CP1-0/CP1-2 bounds
-// (persistent_agent_quest_sequence_step_parser.inc).
-const MAX_QUEST_SEQUENCE_NESTING_DEPTH = 4;
-const MAX_QUEST_NESTED_STEPS = 128;
-const MAX_QUEST_REPEAT_ITERATIONS = 1000;
-const MAX_QUEST_REPEAT_DEADLINE_MS = 3600000;
-const MAX_QUEST_ALLOCATE_SKILL_LEVEL = 10;
 const rAthenaNpcNamePattern = /^[\p{L}\p{N}_# ]{1,31}$/u;
-// rAthena map names may contain '-' (new_1-3) and '@' (instance maps); the
-// native executor resolves maps via map_mapname2mapid, so the Web validator
-// must not reject a legitimate map before dispatch.
-const sequenceMapPattern = /^[a-z0-9_@-]{1,31}$/;
-
-// Native CP1-1 CONDITION schema: { read, op, value, skillId?/itemId?/questId? }.
-function normalizeQuestCondition(input) {
-  if (!input || typeof input !== 'object' || Array.isArray(input))
-    throw new HttpError(422, 'invalid_transition');
-  const read = String(input.read ?? '');
-  const op = String(input.op ?? '');
-  const value = Number(input.value);
-  if (!questConditionReaders.has(read) || !questConditionOperators.has(op) ||
-      !Number.isSafeInteger(value))
-    throw new HttpError(422, 'invalid_transition');
-  const condition = { type: 'CONDITION', read, op, value };
-  if (read === 'skill_level') {
-    const skillId = Number(input.skillId);
-    if (!Number.isSafeInteger(skillId) || skillId <= 0 || skillId > 65535)
-      throw new HttpError(422, 'invalid_transition');
-    condition.skillId = skillId;
-  } else if (read === 'item_amount') {
-    const itemId = Number(input.itemId);
-    if (!Number.isSafeInteger(itemId) || itemId <= 0 || itemId > 4294967295)
-      throw new HttpError(422, 'invalid_transition');
-    condition.itemId = itemId;
-  } else if (read === 'quest_state') {
-    const questId = Number(input.questId);
-    if (!Number.isSafeInteger(questId) || questId <= 0)
-      throw new HttpError(422, 'invalid_transition');
-    condition.questId = questId;
-  }
-  return condition;
-}
-
-function normalizeQuestSequenceStep(input, depth = 0) {
-  if (!Number.isSafeInteger(depth) || depth < 0 || depth > MAX_QUEST_SEQUENCE_NESTING_DEPTH)
-    throw new HttpError(422, 'invalid_transition');
-  const type = String(input?.type ?? '');
-  if (!questSequenceStepTypes.has(type))
-    throw new HttpError(422, 'invalid_transition');
-  const step = { type };
-  const npcTypes = new Set(['GO_NPC', 'TALK_NPC', 'RETURN_NPC']);
-  if (npcTypes.has(type)) {
-    const npcName = String(input.npcName ?? '');
-    const map = String(input.map ?? '');
-    if (!rAthenaNpcNamePattern.test(npcName) || !/^[a-z0-9_@-]{1,31}$/.test(map))
-      throw new HttpError(422, 'invalid_transition');
-    step.npcName = npcName;
-    step.map = map;
-  }
-  if (type === 'DIALOG_NEXT' || type === 'DIALOG_MENU_SELECT') {
-    const expectedDialogState = String(input.expectedDialogState ?? '');
-    if (!/^[A-Z_]{1,32}$/.test(expectedDialogState))
-      throw new HttpError(422, 'invalid_transition');
-    step.expectedDialogState = expectedDialogState;
-  }
-  if (type === 'DIALOG_MENU_SELECT') {
-    const index = Number(input.index);
-    if (!Number.isSafeInteger(index) || index < 1 || index > 254)
-      throw new HttpError(422, 'invalid_transition');
-    step.index = index;
-  }
-  if (['ACCEPT_QUEST', 'WAIT_QUEST_STATE', 'COMPLETE_QUEST'].includes(type)) {
-    const questId = Number(input.questId);
-    const expectedState = String(input.expectedState ?? '');
-    if (!Number.isSafeInteger(questId) || questId <= 0 || !questSequenceStates.has(expectedState))
-      throw new HttpError(422, 'invalid_transition');
-    step.questId = questId;
-    step.expectedState = expectedState;
-  }
-  if (type === 'GO_MAP') {
-    const map = String(input.map ?? '');
-    const x = Number(input.x ?? 0);
-    const y = Number(input.y ?? 0);
-    if (!/^[a-z0-9_@-]{1,31}$/.test(map) || !Number.isSafeInteger(x) || x < 0 || x > 32767 ||
-        !Number.isSafeInteger(y) || y < 0 || y > 32767)
-      throw new HttpError(422, 'invalid_transition');
-    Object.assign(step, { map, x, y });
-  }
-  if (['GO_NPC', 'GO_MAP', 'RETURN_NPC'].includes(type)) {
-    const destinationType = String(input.destinationType ?? '');
-    const expectedArrivalCondition = String(input.expectedArrivalCondition ?? '');
-    const npcDestination = type !== 'GO_MAP';
-    if ((npcDestination && (destinationType !== 'NPC' || expectedArrivalCondition !== 'NPC_INTERACTION_RANGE')) ||
-        (!npcDestination && (destinationType !== 'MAP_POSITION' || expectedArrivalCondition !== 'MAP_POSITION')) ||
-        !Array.isArray(input.route) || input.route.length < 1 || input.route.length > 16)
-      throw new HttpError(422, 'invalid_transition');
-    const route = input.route.map((entry) => {
-      const map = String(entry?.map ?? '');
-      const x = Number(entry?.x);
-      const y = Number(entry?.y);
-      const portalTo = String(entry?.portalTo ?? '');
-      if (!/^[a-z0-9_@-]{1,31}$/.test(map) || !Number.isSafeInteger(x) || x < 0 || x > 32767 ||
-          !Number.isSafeInteger(y) || y < 0 || y > 32767 ||
-          (portalTo && !/^[a-z0-9_@-]{1,31}$/.test(portalTo)))
-        throw new HttpError(422, 'invalid_transition');
-      return portalTo ? { map, x, y, portalTo } : { map, x, y };
-    });
-    const maxRetries = Number(input.retryPolicy?.maxRetries);
-    const timeoutMs = Number(input.retryPolicy?.timeoutMs);
-    if (!Number.isSafeInteger(maxRetries) || maxRetries < 0 || maxRetries > 10 ||
-        !Number.isSafeInteger(timeoutMs) || timeoutMs < 1000 || timeoutMs > 120000)
-      throw new HttpError(422, 'invalid_transition');
-    Object.assign(step, {
-      destinationType,
-      route,
-      retryPolicy: { maxRetries, timeoutMs },
-      expectedArrivalCondition,
-    });
-  }
-  if (type === 'FARM_UNTIL') {
-    const map = String(input.map ?? '');
-    if (!sequenceMapPattern.test(map)) throw new HttpError(422, 'invalid_transition');
-    step.map = map;
-    step.condition = normalizeQuestCondition(input.condition);
-  }
-  if (type === 'KILL_MONSTER') {
-    const map = String(input.map ?? '');
-    const questId = Number(input.questId);
-    const mobId = Number(input.mobId);
-    const count = Number(input.count);
-    if (!/^[a-z0-9_@-]{1,31}$/.test(map) || !Number.isSafeInteger(questId) || questId <= 0 ||
-        !Number.isSafeInteger(mobId) || mobId <= 0 || !Number.isSafeInteger(count) || count < 1 || count > 1000)
-      throw new HttpError(422, 'invalid_transition');
-    Object.assign(step, { map, questId, mobId, count });
-    const hasLeash =
-      input.leashX !== undefined ||
-      input.leashY !== undefined ||
-      input.leashRange !== undefined;
-    if (hasLeash) {
-      const leashX = Number(input.leashX);
-      const leashY = Number(input.leashY);
-      const leashRange = Number(input.leashRange);
-      if (
-        !Number.isSafeInteger(leashX) || leashX < 0 || leashX > 32767 ||
-        !Number.isSafeInteger(leashY) || leashY < 0 || leashY > 32767 ||
-        !Number.isSafeInteger(leashRange) || leashRange < 1 || leashRange > 200
-      )
-        throw new HttpError(422, 'invalid_transition');
-      Object.assign(step, { leashX, leashY, leashRange });
-    }
-  }
-  if (type === 'USE_ITEM') {
-    const itemId = Number(input.itemId);
-    if (!Number.isSafeInteger(itemId) || itemId <= 0 || itemId > 4294967295)
-      throw new HttpError(422, 'invalid_transition');
-    step.itemId = itemId;
-  }
-  if (type === 'COLLECT_ITEM') {
-    const itemId = Number(input.itemId);
-    const count = Number(input.count);
-    if (!Number.isSafeInteger(itemId) || itemId <= 0 || itemId > 4294967295 ||
-        !Number.isSafeInteger(count) || count < 1 || count > 30000)
-      throw new HttpError(422, 'invalid_transition');
-    Object.assign(step, { itemId, count });
-  }
-  if (type === 'ALLOCATE_SKILL') {
-    // Generic: the executor reads the authoritative current level, confirms a
-    // real skill point, dispatches native allocate_skill_point, waits for the
-    // server-confirmed read-model change, and repeats until targetLevel or a
-    // blocked condition. No DB skill mutation is permitted.
-    const skillId = Number(input.skillId);
-    const targetLevel = Number(input.targetLevel);
-    if (!Number.isSafeInteger(skillId) || skillId <= 0 || skillId > 65535 ||
-        !Number.isSafeInteger(targetLevel) || targetLevel < 1 ||
-        targetLevel > MAX_QUEST_ALLOCATE_SKILL_LEVEL)
-      throw new HttpError(422, 'invalid_transition');
-    Object.assign(step, { skillId, targetLevel });
-  }
-  if (type === 'CONFIRM_REWARD') {
-    if (!Array.isArray(input.expectedRewards) || input.expectedRewards.length < 1 || input.expectedRewards.length > 16)
-      throw new HttpError(422, 'invalid_transition');
-    step.expectedRewards = input.expectedRewards.map((reward) => {
-      const itemId = Number(reward?.itemId);
-      const count = Number(reward?.count);
-      if (!Number.isSafeInteger(itemId) || itemId <= 0 || itemId > 4294967295 ||
-          !Number.isSafeInteger(count) || count < 1 || count > 30000)
-        throw new HttpError(422, 'invalid_transition');
-      return { itemId, count };
-    });
-    for (const field of ['minimumBaseExpDelta', 'minimumJobExpDelta', 'minimumZenyDelta']) {
-      const value = Number(input[field] ?? 0);
-      if (!Number.isSafeInteger(value) || value < 0)
-        throw new HttpError(422, 'invalid_transition');
-      step[field] = value;
-    }
-  }
-  if (input.expectedDestinationMap !== undefined) {
-    const expectedDestinationMap = String(input.expectedDestinationMap);
-    if (!sequenceMapPattern.test(expectedDestinationMap))
-      throw new HttpError(422, 'invalid_transition');
-    step.expectedDestinationMap = expectedDestinationMap;
-  }
-  // Native CP1-1 CONDITION: read authoritative PA/native state only.
-  if (type === 'CONDITION') return normalizeQuestCondition(input);
-  // Native CP1-2 BRANCH: nested children recurse through the SAME vocabulary.
-  if (type === 'BRANCH') {
-    if (!Array.isArray(input.thenSteps) || !Array.isArray(input.elseSteps) ||
-        input.thenSteps.length > MAX_QUEST_NESTED_STEPS ||
-        input.elseSteps.length > MAX_QUEST_NESTED_STEPS)
-      throw new HttpError(422, 'invalid_transition');
-    step.condition = normalizeQuestCondition(input.condition);
-    step.thenSteps = input.thenSteps.map((child) =>
-      normalizeQuestSequenceStep(child, depth + 1));
-    step.elseSteps = input.elseSteps.map((child) =>
-      normalizeQuestSequenceStep(child, depth + 1));
-    return step;
-  }
-  // Native CP1-2 REPEAT_UNTIL: bounded iterations + optional deadline; the
-  // native executor waits for authoritative state change between passes.
-  if (type === 'REPEAT_UNTIL') {
-    const maxIterations = Number(input.maxIterations);
-    if (!Number.isSafeInteger(maxIterations) || maxIterations < 1 ||
-        maxIterations > MAX_QUEST_REPEAT_ITERATIONS)
-      throw new HttpError(422, 'invalid_transition');
-    if (!Array.isArray(input.bodySteps) || input.bodySteps.length < 1 ||
-        input.bodySteps.length > MAX_QUEST_NESTED_STEPS)
-      throw new HttpError(422, 'invalid_transition');
-    step.condition = normalizeQuestCondition(input.condition);
-    step.bodySteps = input.bodySteps.map((child) =>
-      normalizeQuestSequenceStep(child, depth + 1));
-    step.maxIterations = maxIterations;
-    if (input.deadlineMs !== undefined) {
-      const deadlineMs = Number(input.deadlineMs);
-      if (!Number.isSafeInteger(deadlineMs) || deadlineMs < 0 ||
-          deadlineMs > MAX_QUEST_REPEAT_DEADLINE_MS)
-        throw new HttpError(422, 'invalid_transition');
-      step.deadlineMs = deadlineMs;
-    }
-    return step;
-  }
-  return step;
-}
-
-function noviceOnboardingPayload() {
-  const env = noviceOnboardingAllowlist?.env;
-  if (
-    noviceOnboardingSequence?.schema !== 'ro-quest-sequence/v1' ||
-    noviceOnboardingSequence.sequenceId !== 'novice_onboarding' ||
-    Number(noviceOnboardingSequence.taskId) !== 7100001 ||
-    noviceOnboardingSequence.enabled !== true ||
-    noviceOnboardingSequence.engineStatus !== 'READY' ||
-    !env ||
-    !Array.isArray(env.PERSISTENT_AGENT_QUEST_TASKS) ||
-    !env.PERSISTENT_AGENT_QUEST_TASKS.includes(7100001) ||
-    !Array.isArray(env.PERSISTENT_AGENT_QUEST_SEQUENCES) ||
-    !env.PERSISTENT_AGENT_QUEST_SEQUENCES.includes('novice_onboarding')
-  )
-    throw new HttpError(409, 'novice_sequence_unavailable');
-
-  const steps = noviceOnboardingSequence.steps.map((input) =>
-    normalizeQuestSequenceStep(input, 0),
-  );
-  const npcAllowlist = new Set(env.PERSISTENT_AGENT_NPCS ?? []);
-  const npcMapAllowlist = new Set(env.PERSISTENT_AGENT_NPC_MAPS ?? []);
-  const navigationMapAllowlist = new Set(env.PERSISTENT_AGENT_NAVIGATION_MAPS ?? []);
-  const farmMapAllowlist = new Set(env.PERSISTENT_AGENT_FARM_MAPS ?? []);
-  const questAllowlist = new Set(env.PERSISTENT_AGENT_QUEST_IDS ?? []);
-  for (const step of steps) {
-    if (step.npcName && !npcAllowlist.has(step.npcName))
-      throw new HttpError(409, 'novice_sequence_not_allowlisted');
-    if (step.type === 'FARM_UNTIL') {
-      if (!farmMapAllowlist.has(step.map))
-        throw new HttpError(409, 'novice_sequence_not_allowlisted');
-    } else if (step.map && !npcMapAllowlist.has(step.map) &&
-      !navigationMapAllowlist.has(step.map)) {
-      throw new HttpError(409, 'novice_sequence_not_allowlisted');
-    }
-    if (step.questId && !questAllowlist.has(step.questId))
-      throw new HttpError(409, 'novice_sequence_not_allowlisted');
-    if (step.expectedDestinationMap &&
-      !npcMapAllowlist.has(step.expectedDestinationMap) &&
-      !navigationMapAllowlist.has(step.expectedDestinationMap))
-      throw new HttpError(409, 'novice_sequence_not_allowlisted');
-  }
-  return {
-    taskId: 7100001,
-    sequenceId: 'novice_onboarding',
-    steps,
-  };
-}
 
 function parseOwnershipCommandRow(output) {
   if (!output) return null;
@@ -4072,44 +3454,6 @@ async function queueOwnershipCommand(
   return ownershipCommandReadback(account, charId, command);
 }
 
-// P2I canonical job-commit transport. For a SERVER_AGENT character the adapter's
-// resolved server command is executed natively through `run_server_command`; for
-// an OPENKORE character the incumbent `quest_server_command` transport is
-// preserved unchanged. A SERVER_AGENT character never falls back to OpenKore.
-async function sendQuestCommitCommand({ identity, command }) {
-  const charId = Number(identity.charId);
-  const account = { accountId: Number(identity.accountId), characterId: charId };
-  const controller = await readCharacterControllerStatus(account, charId, {
-    includeFarmTarget: false,
-  });
-  if (controller.available && controller.controller === SERVER_AGENT_OWNER) {
-    const stateRow = await readAgentStateRow(charId);
-    if (!stateRow) throw new HttpError(409, 'agent_state_unavailable');
-    const name = String(command?.name ?? '').replace(/^@/, '');
-    const args = Array.isArray(command?.arguments)
-      ? command.arguments.map((value) => String(value))
-      : [];
-    await queueOwnershipCommand(account, charId, {
-      action: 'run_server_command',
-      command: name,
-      ...(args.length ? { arguments: args.join(' ') } : {}),
-      expectedRevision: Number(stateRow.revision),
-    });
-    return { accepted: true, transport: 'persistent_agent_command' };
-  }
-  if (
-    !controller.available &&
-    controller.unavailableReason === 'agent_status_unavailable'
-  )
-    throw new HttpError(503, '系統狀態暫時無法讀取，已停止操作以保護角色');
-  await queueCharacterCommand(
-    { accountId: Number(identity.accountId) },
-    'quest_server_command',
-    JSON.stringify(command),
-  );
-  return { accepted: true, transport: 'openkore' };
-}
-
 await sql(`CREATE TABLE IF NOT EXISTS web_sessions (
   token_hash CHAR(64) NOT NULL PRIMARY KEY,
   account_id INT UNSIGNED NOT NULL,
@@ -6092,418 +5436,6 @@ async function queryClassRanking(classId) {
   return result;
 }
 
-const renewalNoviceQuests = Object.freeze([
-  { id: 21001, title: '逃離沉船', place: '沉船船艙' },
-  { id: 7471, title: '初次相遇', place: '漂流島' },
-  { id: 21008, title: '第一次戰鬥', place: '漂流島' },
-  { id: 7472, title: '新世界的第一步', place: '伊斯魯得島' },
-  { id: 7473, title: '清涼飲料', place: '伊斯魯得島' },
-  { id: 4269, title: '新生學院報到', place: '克里圖拉學院' },
-]);
-
-async function queryOnboardingProgress(charId) {
-  const [questOutput, graduationOutput, classOutput, stageOutput, retired] =
-    await Promise.all([
-      sql(
-        `SELECT quest_id,state,count1,count2,count3 FROM quest WHERE char_id=${Number(charId)} AND quest_id IN (${renewalNoviceQuests.map((quest) => quest.id).join(',')});`,
-      ),
-      sql(
-        `SELECT value FROM char_reg_num WHERE char_id=${Number(charId)} AND \`key\`='terminal_academy_graduated' AND \`index\`=0 LIMIT 1;`,
-      ),
-      sql(
-        `SELECT \`class\` FROM \`char\` WHERE char_id=${Number(charId)} LIMIT 1;`,
-      ),
-      sql(
-        `SELECT value FROM char_reg_num WHERE char_id=${Number(charId)} AND \`key\`='terminal_onboarding_stage' AND \`index\`=0 LIMIT 1;`,
-      ),
-      noviceOnboardingRetired(charId),
-    ]);
-  const alreadyFirstJob = Number(classOutput || 0) > 0;
-  const rows = new Map(
-    questOutput
-      ? questOutput.split(/\r?\n/).map((line) => {
-          const [id, state, count1, count2, count3] = line
-            .split('\t')
-            .map(Number);
-          return [id, { state, counts: [count1, count2, count3] }];
-        })
-      : [],
-  );
-  const quests = renewalNoviceQuests.map((quest) => {
-    const row = rows.get(quest.id);
-    return {
-      ...quest,
-      status:
-        alreadyFirstJob || row?.state === 2
-          ? 'complete'
-          : row
-            ? 'active'
-            : 'locked',
-      counts: row?.counts ?? [0, 0, 0],
-    };
-  });
-  quests.push({
-    id: 'graduation',
-    title: '一轉結業',
-    place: '克里圖拉學院',
-    status:
-      alreadyFirstJob || Number(graduationOutput || 0) > 0
-        ? 'complete'
-        : 'locked',
-    counts: [0, 0, 0],
-  });
-  const activeIndex = quests.findIndex((quest) => quest.status === 'active');
-  const nextIndex = quests.findIndex((quest) => quest.status === 'locked');
-  const onboardingStage = Number(stageOutput || 0);
-  const graduated = alreadyFirstJob || Number(graduationOutput || 0) > 0;
-  const checkpoint =
-    alreadyFirstJob || graduated || onboardingStage >= 3
-      ? 'FIRST_JOB_READY'
-      : onboardingStage >= 2
-        ? 'ACADEMY_TRANSPORTED'
-        : onboardingStage >= 1
-          ? 'ONBOARDING_STARTED'
-          : 'WEB_CHARACTER_CREATED';
-  return {
-    source: '遊戲伺服器任務資料',
-    quests,
-    currentIndex: activeIndex >= 0 ? activeIndex : nextIndex,
-    // A retired character has no onboarding to run: report complete so no client starts one.
-    complete: retired || quests.every((quest) => quest.status === 'complete'),
-    retired,
-    graduated,
-    stage: onboardingStage,
-    checkpoint,
-  };
-}
-
-// G8L-108 (PC: REMOVE_FIRST_JOB_INTENT_FROM_CHARACTER_CREATE): the novice quest flow and the
-// creation-time first-job intent are retired for every character. Historical terminal_target_job$
-// rows stay in the database but are ignored: no onboarding, AUTO_QUEST or automatic job change, and
-// the first job is chosen only at World Tree -> 轉職 (Native rule table, Base/Job Lv 10).
-async function noviceOnboardingRetired(_charId) {
-  return true;
-}
-
-const edenEquipment12Quests = Object.freeze({
-  7128: {
-    objective: '前往夢羅克南東方綠洲',
-    nextAction: '與 Talking Dog 對話',
-  },
-  7129: { mobId: 1009, mobName: 'Condor', goal: 10 },
-  7130: { mobId: 1107, mobName: 'Baby Desert Wolf', goal: 10 },
-  7131: { mobId: 1001, mobName: 'Scorpion', goal: 5 },
-  7132: { objective: '沙漠訓練完成', nextAction: `返回 ${edenInstructorName()} 回報` },
-});
-const edenEquipment12Rewards = Object.freeze([
-  { itemId: 5583, name: 'Eden Team Hat I' },
-  { itemId: 2560, name: 'Eden Team Manteau I' },
-  { itemId: 2456, name: 'Eden Team Boots I' },
-  { itemId: 15009, name: 'Eden Team Uniform I' },
-]);
-const edenEquipment26Quests = Object.freeze({
-  7138: {
-    objective: '前往斐揚洞穴入口',
-    nextAction: '與 Eden Member Karl 對話',
-  },
-  7139: { mobId: 1076, mobName: 'Skeleton', goal: 15 },
-  7140: { mobId: 1031, mobName: 'Poporing', goal: 10 },
-  7141: {
-    objective: '幽靈洞穴訓練完成',
-    nextAction: `返回 ${edenInstructorName()} 回報`,
-  },
-});
-const edenEquipment26Rewards = Object.freeze([
-  { itemId: 1747, name: 'Eden Bow I' },
-  { itemId: 2457, name: 'Eden Team Boots II' },
-  { itemId: 15010, name: 'Eden Team Uniform II' },
-]);
-const edenEquipment40Quests = Object.freeze({
-  7147: { objective: '前往獸人村據點', nextAction: '與 Eden Member Hooksha 對話' },
-  7148: { mobId: 1686, mobName: 'Orc Baby', goal: 10 },
-  7149: { mobId: 1023, mobName: 'Orc Warrior', goal: 10 },
-  7150: { mobId: 1273, mobName: 'Orc Lady', goal: 10 },
-  7151: { objective: '獸人村訓練完成', nextAction: `返回 ${edenInstructorName()} 回報` },
-});
-const edenEquipment40Rewards = Object.freeze([
-  { itemId: 2458, name: 'Eden Team Boots III' },
-  { itemId: 15011, name: 'Eden Team Uniform III' },
-]);
-const edenMilestones = Object.freeze([
-  { id: 'member', title: '加入伊甸園', minimumLevel: 1, implemented: true },
-  {
-    id: 'equipment12',
-    title: 'Lv.12 裝備訓練',
-    minimumLevel: 12,
-    implemented: true,
-  },
-  {
-    id: 'equipment26',
-    title: 'Lv.26 裝備訓練',
-    minimumLevel: 26,
-    implemented: true,
-  },
-  {
-    id: 'equipment40',
-    title: 'Lv.40 裝備訓練',
-    minimumLevel: 40,
-    implemented: true,
-  },
-]);
-
-async function queryEdenProgress(charId, baseLevel = 0) {
-  const [
-    markOutput,
-    progressOutput,
-    equipmentRecordOutput,
-    questOutput,
-    rewardOutput,
-  ] = await Promise.all([
-    sql(
-      `SELECT COALESCE(SUM(amount),0) FROM inventory WHERE char_id=${Number(charId)} AND nameid IN (6219,22508);`,
-    ),
-    sql(
-      `SELECT value FROM char_reg_num WHERE char_id=${Number(charId)} AND \`key\`='para_suv01' AND \`index\`=0 LIMIT 1;`,
-    ),
-    sql(
-      `SELECT value FROM char_reg_num WHERE char_id=${Number(charId)} AND \`key\`='para_suv02' AND \`index\`=0 LIMIT 1;`,
-    ),
-    sql(
-      `SELECT quest_id,state,count1,count2,count3 FROM quest WHERE char_id=${Number(charId)} AND quest_id IN (7128,7129,7130,7131,7132,7138,7139,7140,7141,7147,7148,7149,7150,7151);`,
-    ),
-    sql(
-      `SELECT nameid,SUM(amount) FROM inventory WHERE char_id=${Number(charId)} AND nameid IN (${[...edenEquipment12Rewards, ...edenEquipment26Rewards, ...edenEquipment40Rewards].map((item) => item.itemId).join(',')}) GROUP BY nameid;`,
-    ),
-  ]);
-  const member = Number(markOutput || 0) > 0;
-  const trainingStage = Number(progressOutput || 0);
-  const equipmentRecord = Number(equipmentRecordOutput || 0);
-  const questStates = new Map(
-    questOutput
-      ? questOutput.split(/\r?\n/).map((line) => {
-          const [questId, state, count1, count2, count3] = line
-            .split('\t')
-            .map(Number);
-          return [questId, { state, counts: [count1, count2, count3] }];
-        })
-      : [],
-  );
-  const rewardAmounts = new Map(
-    rewardOutput
-      ? rewardOutput.split(/\r?\n/).map((line) => line.split('\t').map(Number))
-      : [],
-  );
-  const reward = edenEquipment12Rewards.map((item) => ({
-    ...item,
-    name: localizedItemName(item.itemId, item.name),
-    amount: Number(rewardAmounts.get(item.itemId) || 0),
-  }));
-  const reward26 = edenEquipment26Rewards.map((item) => ({
-    ...item,
-    name: localizedItemName(item.itemId, item.name),
-    amount: Number(rewardAmounts.get(item.itemId) || 0),
-  }));
-  const reward40 = edenEquipment40Rewards.map((item) => ({
-    ...item,
-    name: localizedItemName(item.itemId, item.name),
-    amount: Number(rewardAmounts.get(item.itemId) || 0),
-  }));
-  const currentQuestId = [7128, 7129, 7130, 7131, 7132].find((questId) =>
-    questStates.has(questId),
-  );
-  const questDefinition = edenEquipment12Quests[currentQuestId];
-  const dbProgress = questDefinition?.mobId
-    ? {
-        mobId: questDefinition.mobId,
-        mobName: questDefinition.mobName,
-        count: Number(questStates.get(currentQuestId)?.counts?.[0] || 0),
-        goal: questDefinition.goal,
-        source: 'MariaDB quest',
-      }
-    : null;
-  const rewardComplete = reward.every((item) => item.amount > 0);
-  const rewardComplete26 = reward26.slice(1).every((item) => item.amount > 0);
-  const rewardComplete40 = reward40.every((item) => item.amount > 0);
-  const completionStages = Object.freeze({
-    member: member,
-    equipment12:
-      trainingStage === 12 || equipmentRecord === 1 || rewardComplete,
-    equipment26: trainingStage >= 23,
-    equipment40: trainingStage >= 38,
-  });
-  const milestones = edenMilestones.map((milestone) => {
-    if (milestone.id === 'member')
-      return {
-        ...milestone,
-        status: member ? 'complete' : 'available',
-        currentObjective: member
-          ? '已取得伊甸園徽章'
-          : `向 ${edenSecretaryName()} 辦理入團`,
-        nextAction: member ? '可進行裝備訓練' : '雙擊後自動前往伊甸園總部',
-        canReport: false,
-        reward: [
-          { itemId: 22508, name: localizedItemName(22508, 'Eden Group Mark') },
-        ],
-      };
-    if (milestone.id === 'equipment40') {
-      const questIds = [7147, 7148, 7149, 7150, 7151];
-      const milestoneQuestId = questIds.find((questId) => questStates.has(questId));
-      const milestoneQuest = edenEquipment40Quests[milestoneQuestId];
-      const progress = milestoneQuest?.mobId
-        ? {
-            mobId: milestoneQuest.mobId,
-            mobName: milestoneQuest.mobName,
-            count: Number(questStates.get(milestoneQuestId)?.counts?.[0] || 0),
-            goal: milestoneQuest.goal,
-            source: 'MariaDB quest',
-          }
-        : null;
-      const complete = completionStages.equipment40 || rewardComplete40;
-      const active = trainingStage >= 24 && trainingStage < 38;
-      const available = Number(baseLevel) >= 40 && trainingStage === 23;
-      return {
-        ...milestone,
-        status: complete
-          ? 'complete'
-          : active
-            ? 'active'
-            : available
-              ? 'available'
-              : 'locked',
-        questId: milestoneQuestId || 7147,
-        questState: milestoneQuestId
-          ? (questStates.get(milestoneQuestId)?.state ?? null)
-          : null,
-        currentObjective: complete
-          ? '第三套伊甸園裝備已領取'
-          : milestoneQuest?.mobId
-            ? `擊殺 ${milestoneQuest.mobName}`
-            : milestoneQuest?.objective || 'Base Lv.40 以上可補做獸人村訓練',
-        progress,
-        nextAction: complete
-          ? '無'
-          : progress
-            ? progress.count >= progress.goal
-              ? '返回 Eden Member Hooksha 回報'
-              : '前往 gef_fild10 完成擊殺'
-            : milestoneQuest?.nextAction || `向 ${edenInstructorName()} 接取任務`,
-        canReport:
-          milestoneQuestId === 7151 ||
-          Boolean(progress && progress.count >= progress.goal),
-        reward: reward40,
-      };
-    }
-
-    const isEquipment26 = milestone.id === 'equipment26';
-    const definitions = isEquipment26
-      ? edenEquipment26Quests
-      : edenEquipment12Quests;
-    const questIds = isEquipment26
-      ? [7138, 7139, 7140, 7141]
-      : [7128, 7129, 7130, 7131, 7132];
-    const milestoneQuestId = questIds.find((questId) =>
-      questStates.has(questId),
-    );
-    const milestoneQuest = definitions[milestoneQuestId];
-    const milestoneProgress = milestoneQuest?.mobId
-      ? {
-          mobId: milestoneQuest.mobId,
-          mobName: milestoneQuest.mobName,
-          count: Number(questStates.get(milestoneQuestId)?.counts?.[0] || 0),
-          goal: milestoneQuest.goal,
-          source: 'MariaDB quest',
-        }
-      : null;
-    const milestoneComplete = isEquipment26
-      ? completionStages.equipment26 || rewardComplete26
-      : completionStages.equipment12 || rewardComplete;
-    let status = 'locked';
-    if (milestoneComplete) status = 'complete';
-    else if (isEquipment26 && trainingStage >= 13 && trainingStage < 23)
-      status = 'active';
-    else if (!isEquipment26 && trainingStage > 0 && trainingStage < 12)
-      status = 'active';
-    else if (
-      isEquipment26 &&
-      Number(baseLevel) >= 26 &&
-      [0, 12].includes(trainingStage)
-    )
-      status = 'available';
-    else if (
-      !isEquipment26 &&
-      Number(baseLevel) >= 12 &&
-      trainingStage === 0
-    )
-      status = 'available';
-    let currentObjective = isEquipment26
-      ? 'Base Lv.26 後可進行幽靈洞穴訓練'
-      : 'Base Lv.12 後可進行沙漠訓練';
-    let nextAction = member
-      ? `向 ${edenInstructorName()} 接取任務`
-      : `先加入伊甸園，再向 ${edenInstructorName()} 接取任務`;
-    let canReport = false;
-    if (milestoneComplete) {
-      currentObjective = isEquipment26
-        ? '第二套伊甸園裝備已領取'
-        : '第一套伊甸園裝備已領取';
-      nextAction = '無';
-    } else if (!isEquipment26 && trainingStage >= 13) {
-      currentObjective = '已進入 Lv.26 訓練，第一套裝備未曾領取';
-      nextAction = '完成 Lv.26 訓練並領取第二套裝備';
-    } else if (
-      (!isEquipment26 && trainingStage === 11) ||
-      (isEquipment26 && trainingStage === 22)
-    ) {
-      currentObjective = '訓練回報完成，裝備待領取';
-      nextAction = '向 Administrator Michael 領取裝備';
-      canReport = true;
-    } else if (milestoneQuestId && milestoneQuest) {
-      currentObjective = milestoneQuest.mobId
-        ? `擊殺 ${milestoneQuest.mobName}`
-        : milestoneQuest.objective;
-      nextAction = milestoneQuest.mobId
-        ? milestoneProgress.count >= milestoneProgress.goal
-          ? isEquipment26
-            ? '返回 Eden Member Karl 回報'
-            : '返回 Talking Dog 回報'
-          : isEquipment26
-            ? '前往 pay_dun00 完成擊殺'
-            : '前往 moc_fild11 完成擊殺'
-        : milestoneQuest.nextAction;
-      canReport =
-        milestoneQuestId === (isEquipment26 ? 7141 : 7132) ||
-        Boolean(
-          milestoneProgress &&
-          milestoneProgress.count >= milestoneProgress.goal,
-        );
-    }
-    return {
-      ...milestone,
-      status,
-      questId: milestoneQuestId || (isEquipment26 ? 7138 : 7128),
-      questState: milestoneQuestId
-        ? (questStates.get(milestoneQuestId)?.state ?? null)
-        : null,
-      currentObjective,
-      progress: milestoneProgress,
-      nextAction,
-      canReport,
-      reward: isEquipment26 ? reward26 : reward,
-    };
-  });
-  return {
-    source: '遊戲伺服器伊甸園資料',
-    member,
-    trainingStage,
-    equipmentRecord,
-    rewardComplete,
-    rewardComplete26,
-    rewardComplete40,
-    questStates: Object.fromEntries(questStates),
-    milestones,
-  };
-}
-
 const equipmentCatalog = {
   1201: { aegisName: 'Knife_', name: '短劍 [3]' },
   1202: { aegisName: 'Knife_', name: '短劍 [4]' },
@@ -7142,14 +6074,11 @@ function enforceSocialRateLimit(accountId, action) {
 // Native rAthena accepts or rejects it; no optimistic success is produced here.
 const connectionObservationCache = createConnectionObservationCache({
   load: async account => {
-    const [world, onboarding, questRuntime, persistentAgentRollout, reset] = await Promise.all([
+    const [world, reset] = await Promise.all([
       publicWorldHealth(),
-      account.characterId ? queryOnboardingProgress(account.characterId) : null,
-      account.characterId ? readQuestRuntimeForAccount(account) : null,
-      account.characterId ? readEdenCourseARollout(sql, account.accountId, account.characterId) : null,
       account.characterId ? readCharacterResetCooldowns(account.characterId) : null,
     ]);
-    return {world, onboarding, questRuntime, persistentAgentRollout, reset};
+    return {world, reset};
   },
   state: id => pushReadModel.state(id),
 });
@@ -7401,56 +6330,6 @@ async function queueServerAgentJobChange(account, { action, job, choice, snapsho
     action,
     command: command.commandId,
   };
-}
-async function queueOnboardingResume(account, questId) {
-  if (!account.characterId) throw new Error('請先建立角色');
-  const [character, progress] = await Promise.all([
-    queryCharacter(account.accountId),
-    queryOnboardingProgress(account.characterId),
-  ]);
-  if (!character) throw new Error('找不到角色');
-  const questIndex = progress.quests.findIndex(
-    (entry) => String(entry.id) === String(questId),
-  );
-  if (questIndex < 0) throw new HttpError(409, 'not_available');
-  if (progress.quests[questIndex].status === 'complete')
-    throw new HttpError(409, 'already_completed');
-  const currentQuestIndex = progress.quests.findIndex(
-    (entry) => entry.status !== 'complete',
-  );
-  if (questIndex !== currentQuestIndex)
-    throw new HttpError(409, 'prerequisite_incomplete');
-  if (Number(character.classId) !== 0 || progress.graduated)
-    throw new Error('新生訓練已結束，無法再次傳送或領取獎勵');
-
-  // P2I native onboarding resume. The official resume relocation is already a
-  // bound rAthena NPC command (`terminal_onboarding_resume`); the SERVER_AGENT
-  // runs it directly through the generic server-command primitive. The bound
-  // script alone decides the real checkpoint from authoritative quest state.
-  const onboardingCharId = Number(account.characterId);
-  const controller = await readCharacterControllerStatus(account, onboardingCharId, {
-    includeFarmTarget: false,
-  });
-  if (controller.available && controller.controller === SERVER_AGENT_OWNER) {
-    const stateRow = await readAgentStateRow(onboardingCharId);
-    if (!stateRow) throw new HttpError(409, 'agent_state_unavailable');
-    return {
-      executor: 'SERVER_AGENT',
-      source: 'persistent_agent',
-      command: await queueOwnershipCommand(account, onboardingCharId, {
-        action: 'run_server_command',
-        command: 'terminal_onboarding_resume',
-        expectedRevision: Number(stateRow.revision),
-      }),
-    };
-  }
-  if (
-    !controller.available &&
-    controller.unavailableReason === 'agent_status_unavailable'
-  )
-    throw new HttpError(503, '系統狀態暫時無法讀取，已停止操作以保護角色', 0, '', 'refused');
-
-  throw new HttpError(409, 'SERVER_AGENT_REQUIRED');
 }
 async function readSocialEvents(id, fallbackSender = '') {
   let text = '';
@@ -7821,9 +6700,6 @@ async function saveGrindTarget(account, requestedMapId) {
   ]);
   if (!snapshot) throw new HttpError(409, '角色狀態尚未同步');
   if (
-    snapshot.onboarding?.active ||
-    snapshot.edenJourney?.active ||
-    snapshot.questRuntimeAgent?.active ||
     snapshot.grindHubTransition?.active
   )
     throw new HttpError(409, '任務執行中，暫時不能更換掛機地圖');
@@ -9683,10 +8559,6 @@ async function handleDashboardRequest(request, response) {
             intervalMs: 30_000,
             signal: 'state.json + pid',
           },
-          questCallbacks: {
-            intervalMs: 1_000,
-            watchedAccounts: questRuntimeDispatchBridge.watchedAccountCount(),
-          },
           logProjection: {
             ...logProjectionMetrics,
             cachedWorkers: logProjectionCache.size,
@@ -10562,16 +9434,13 @@ async function handleDashboardRequest(request, response) {
         questBundle = {...observation, authoritativeSavePoint: pushReadModel.savePoint(account.characterId),
           ownershipStatus: pushedControllerStatus(account)},
         {
-          onboarding,
-          questRuntime,
-          persistentAgentRollout,
           authoritativeSavePoint,
           ownershipStatus,
         } = questBundle,
         domainRevisions = domainRevisionTracker.observe(account.characterId, {
           quest: questRevision,
           ownership: String(ownershipStatus?.revision ?? 'none'),
-          journal: `${questRevision}:${questRuntime?.revision ?? 0}`,
+          journal: questRevision,
         }),
         statState = statDomainState(account.characterId, derived),
         parsed = logProjectionSummary(session.projection),
@@ -10640,8 +9509,6 @@ async function handleDashboardRequest(request, response) {
             : derived,
           derived,
         ),
-        onboarding,
-        persistentAgentRollout,
         grindTarget,
         grindHubTransition: derived?.grindHubTransition
           ? {
@@ -10653,7 +9520,6 @@ async function handleDashboardRequest(request, response) {
               authoritativeSavePoint,
             }
           : null,
-        questRuntime,
         world,
         domainRevisions: {
           ...(derived?.domainRevisions ?? {}),

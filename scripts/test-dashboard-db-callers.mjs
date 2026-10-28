@@ -117,24 +117,7 @@ try {
     fixture.done();
     checks += 1;
   }
-  {
-    const fixture = sqlFixture([[/^SELECT char_id,account_id,agent_enabled/, [[700, 501, 1, 'SERVER_AGENT', 'AGENT_OWNED', 'PERSISTENT_IDLE', 9, 'ACTIVE', '', '', '', '', '', '']]]]);
-    const commands = [];
-    const { sendQuestCommitCommand } = load(['parseAgentStateRow', 'readAgentStateRow', 'sendQuestCommitCommand'], {
-      sql: fixture.sql, SERVER_AGENT_OWNER: 'SERVER_AGENT',
-      readCharacterControllerStatus: async () => ({ available: true, controller: 'SERVER_AGENT' }),
-      queueOwnershipCommand: async (account, charId, body) => { commands.push({ account, charId, body }); },
-      queueCharacterCommand: async () => { throw new Error('unexpected legacy transport'); },
-    });
-    const result = await sendQuestCommitCommand({ identity: { accountId: 501, charId: 700 }, command: { name: '@fixture', arguments: [1, 3, 10] } });
-    assert.deepEqual(plain(result), { accepted: true, transport: 'persistent_agent_command' });
-    assert.deepEqual(plain(commands), [{ account: { accountId: 501, characterId: 700 }, charId: 700, body: {
-      action: 'run_server_command', command: 'fixture', arguments: '1 3 10', expectedRevision: 9,
-    } }]);
-    fixture.done();
-    checks += 1;
-  }
-  console.log(JSON.stringify({ result: 'PASS', firstBrokenLayer: null, checks, functions: ['sendQuestCommitCommand', 'assertRegistrationAllowed', 'releaseCharacter', 'readCharacterMeta', 'setCharacterMeta'], evidence: 'SOURCE_AND_OFFLINE_STUB_ONLY' }));
+  console.log(JSON.stringify({ result: 'PASS', firstBrokenLayer: null, checks, functions: ['assertRegistrationAllowed', 'releaseCharacter', 'readCharacterMeta', 'setCharacterMeta'], evidence: 'SOURCE_AND_OFFLINE_STUB_ONLY' }));
 } catch (error) {
   console.error(JSON.stringify({ result: 'FAIL', firstBrokenLayer: 'DATA_INDEX', checks, error: error.message }));
   throw error;

@@ -305,7 +305,7 @@ for (const action of ['next', 'close']) test('GATE_FANOUT: real first-job ' + ac
     },
   };
   assert.equal(typeof bindings.STATE_REVISION, 'symbol', 'first-job fixture supplies the mirror revision token');
-  const handler = extractProductionHelper('queueServerAgentJobChange', 'async function queueOnboardingResume(', bindings);
+  const handler = extractProductionHelper('queueServerAgentJobChange', 'async function readSocialEvents(', bindings);
   await run(gate(), 'POST', '/api/job-change', {}, () => handler({ characterId: 7 }, { action }));
   assert.equal(db.queries.length, 1);
 });

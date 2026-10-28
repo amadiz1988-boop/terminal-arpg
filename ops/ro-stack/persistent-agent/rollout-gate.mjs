@@ -116,12 +116,6 @@ export function createRolloutGate({ sql, now = Date.now, policyTtlMs = 5_000, al
   return { read, allow, stats: () => ({ ...stats, allowed: allowed.size, policyAgeMs: now() - policyAt }) };
 }
 
-export function readEdenCourseARollout(sql, accountId, charId) {
-  return readPersistentAgentRollout(sql, accountId, charId, {
-    requireEdenCourseA: true,
-  });
-}
-
 export async function recordRolloutEvent(sql, {
   accountId = 0,
   charId = 0,

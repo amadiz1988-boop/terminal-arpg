@@ -17,8 +17,6 @@
     "ops/ro-stack/krm-v2-authority.mjs": 989,
     "ops/ro-stack/krm-web-only-executor.mjs": 1156,
     "ops/ro-stack/openkore-plugins/status-export/status-export.pl": 5807,
-    "ops/ro-stack/quest-runtime/assassin-adapter.mjs": 890,
-    "ops/ro-stack/quest-runtime/runtime.mjs": 815,
     "ops/ro-stack/ro-stack.ps1": 866,
     "ops/ro-stack/web-experience/telemetry-aggregator.mjs": 1268,
     "ops/ro-stack/web-observation.mjs": 862,

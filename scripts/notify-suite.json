@@ -145,7 +145,6 @@
     "scripts/test-g211-t0-protocol-parity.mjs",
     "scripts/test-g211-telemetry-413.mjs",
     "scripts/test-g211-view-no-game-write-handler.mjs",
-    "scripts/test-g211-view-no-game-write.mjs",
     "scripts/test-g211-viewer-limit.mjs",
     "scripts/test-g211-w2b-asset-versions.mjs",
     "scripts/test-g211-w6a-state-apply.mjs",
@@ -632,16 +631,6 @@
     "node",
     "--max-old-space-size=2048",
     "scripts/test-native-supply-policy.mjs"
-  ],
-  [
-    "node",
-    "--max-old-space-size=2048",
-    "scripts/test-novice-onboarding-integration.mjs"
-  ],
-  [
-    "node",
-    "--max-old-space-size=2048",
-    "scripts/test-novice-onboarding-spawn-coverage.mjs"
   ],
   [
     "node",

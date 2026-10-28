@@ -129,7 +129,7 @@ for(const [name,mutate] of [
   mutate(p.release_admissions[f.body.release_id]);assert.throws(()=>validateToolingAuthority(f.release,p,f.facts));});
 test('actual bytes reproduce inventory, changes, and retained rollback',()=>{const f=fixture();assertWebPublicationBytes(f.release,f.baseline,f.source);});
 test('publication verifies retirement of unused imports and historical POC, rejecting retained stale inventory',()=>{
-  const f=fixture(),retired=['ops/ro-stack/gacha-media.mjs','ops/ro-stack/quest-runtime/contracts.mjs',
+  const f=fixture(),retired=['ops/ro-stack/gacha-media.mjs','ops/ro-stack/persistent-agent/first-job-content.mjs',
     'ops/ro-stack/dashboard/poc/gacha-v1/preview-server.mjs'];
   for(const p of retired){
     f.baseline.push({path:p,sha256:h('old module'),size:10,source_class:'GIT_SOURCE'});

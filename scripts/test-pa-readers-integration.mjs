@@ -11,7 +11,6 @@ const readers = [
   ['scripts/test-world-tree-entry-points.mjs', 1],
   ['scripts/test-service-entry-messages.mjs', 1],
   ['scripts/test-south-gate-spawn-source.mjs', 1],
-  ['scripts/test-novice-onboarding-integration.mjs', 1],
   ['ops/ro-stack/tests/test-native-command-contract-amendment.mjs', 1],
   ['ops/ro-stack/tests/test-krm-farm-restore-build.mjs', 1],
   ['ops/ro-stack/native-promotion-contract.mjs', 1],

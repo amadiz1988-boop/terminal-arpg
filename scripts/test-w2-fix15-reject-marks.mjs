@@ -254,7 +254,7 @@ function ownership(overrides = {}) {
     readMerchantSnapshot: async () => ({ consistent: true, available: true, revision: 9, map: 'prontera', shops: [], inventoryGeneration: 1 }),
     ...overrides };
   context.commandResultPush = createCommandResultPush({sql: text => context.sql(text), broker: {}});
-  return runInNewContext(section('async function queueOwnershipCommand(', '\n// P2I canonical job-commit transport.') + '\nqueueOwnershipCommand', context);
+  return runInNewContext(section('async function queueOwnershipCommand(', '\nawait sql(`CREATE TABLE IF NOT EXISTS web_sessions (') + '\nqueueOwnershipCommand', context);
 }
 const intent = (action, extra = {}) => ({ action, commandId: id(), expectedRevision: 9, npcName: 'Kafra', targetMap: 'prontera', itemId: 501, quantity: 1, ...extra });
 const ownershipFailure = (run, body) => failure(run(account, 7, body));

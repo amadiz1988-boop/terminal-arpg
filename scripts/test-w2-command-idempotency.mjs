@@ -139,7 +139,7 @@ function queueFixture() {
     stateSseBroker: { expectWake() {} }, notifyPersistentAgentCommand: () => { db.wakes++; },
     commandResultPush,
   };
-  const queue = registeredQueue(runInNewContext(section('function buildAgentCommandInsertSql(', '\n// P2I canonical job-commit') + '\nqueueOwnershipCommand', ctx));
+  const queue = registeredQueue(runInNewContext(section('function buildAgentCommandInsertSql(', '\nawait sql(`CREATE TABLE IF NOT EXISTS web_sessions (') + '\nqueueOwnershipCommand', ctx));
   const enqueue = async (action, payload, id = randomUUID(), viewer = account, { resend = false } = {}) => {
     const body = { action, commandId: id, expectedRevision: 20, ...payload };
     // Each call starts a fresh in-process admission instance: the test must prove

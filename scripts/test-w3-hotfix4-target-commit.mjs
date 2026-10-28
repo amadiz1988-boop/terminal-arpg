@@ -164,7 +164,7 @@ function world({ map = HUB, supply = false, preflight = { allowed: true }, targe
     conflictError: () => new HttpError(409, 'idempotency_conflict', 0, 'idempotency_conflict') });
   const queue = runInNewContext([
     between('function buildAgentCommandInsertSql(', '\nasync function queueOwnershipCommand('),
-    between('async function queueOwnershipCommand(', '\n// P2I canonical job-commit'),
+    between('async function queueOwnershipCommand(', '\nawait sql(`CREATE TABLE IF NOT EXISTS web_sessions ('),
     'queueOwnershipCommand',
   ].join('\n'), {
     assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit, HttpError, createHash, randomUUID, activeRequestIntent,

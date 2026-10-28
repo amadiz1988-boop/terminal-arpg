@@ -63,7 +63,6 @@
     "scripts/test-g211-gone-not-disconnect.mjs",
     "scripts/test-g211-i43-minimap-freshness.mjs",
     "scripts/test-g211-internal-loopback.mjs",
-    "scripts/test-g211-view-no-game-write.mjs",
     "scripts/test-g211-view-no-game-write-handler.mjs",
     "scripts/test-g211-sub-storm.mjs",
     "scripts/test-g211-item-name-index.mjs",
