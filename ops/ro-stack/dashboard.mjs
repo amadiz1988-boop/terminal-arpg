@@ -21,7 +21,8 @@ import {newCharacterSql}
   from './persistent-agent/south-gate-spawn.mjs';
 import {createServiceEntryAdmission, ENTRY_COOLDOWN_MS} from './service-entry-admission.mjs';
 import {passwordLoginEnabledFrom, passwordAccountRejection, codedErrorBody} from './password-account-gate.mjs';
-import {serveServiceEntryMedia} from './dashboard/service-entry-media-http.mjs';
+import {serveServiceEntryMedia, verifyServiceMedia, isVerifiedServiceMedia} from './dashboard/service-entry-media-http.mjs';
+import {readServiceMediaManifest} from './dashboard/service-media-list.mjs';
 import {serveStaticContent} from './dashboard/static-content.mjs';
 import {createDashboardStaticTarget} from './dashboard-static-files.mjs';
 import {compressReadonly} from './http-compression.mjs';
@@ -8898,9 +8899,10 @@ async function serveFile(pathname, response, request) {
   if (/^[\\/]admin[\\/:]/i.test(underWebRoot) && !adminActorFromRequest(request)) return false;
   try {
     // Theme films are streamed in byte ranges; iOS Safari requires 206 for video.
-    if (extname(target).toLowerCase() === '.mp4') return await serveMediaRange(target, response, request);
-    const content = await readFile(target);
     const cachePathname = underWebRoot ? underWebRoot.replaceAll('\\', '/') : pathname;
+    // Only films whose bytes matched their manifest hash at startup leave the plain Range path.
+    if (extname(target).toLowerCase() === '.mp4' && !isVerifiedServiceMedia(cachePathname)) return await serveMediaRange(target, response, request);
+    const content = await readFile(target);
     if (serveServiceEntryMedia(cachePathname, content, response, request, securityHeaders)) return true;
     return serveStaticContent(cachePathname, target, content, response, request, mime, securityHeaders);
   } catch {
@@ -11201,6 +11203,11 @@ async function shutdownDashboard() {
   await databasePool.close();
   process.exit(0);
 }
+// Service media bytes are hashed once here against the exact manifest list; a request never hashes.
+try {
+  const mediaManifest = readServiceMediaManifest(root);
+  verifyServiceMedia(mediaManifest?.assets ?? [], file => readFileSync(join(webRoot, file)), line => console.warn(line));
+} catch (error) { console.warn('SERVICE_MEDIA_MANIFEST_UNREADABLE ' + error.message); }
 const shutdownSafely = nonOverlappingTask(shutdownDashboard, 'DASHBOARD_SHUTDOWN_FAILED');
 process.once('SIGTERM', shutdownSafely);
 process.once('SIGINT', shutdownSafely);
