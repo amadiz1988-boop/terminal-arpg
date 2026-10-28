@@ -70,3 +70,37 @@ it('Q07 opening and manual refresh show loading, never a settled empty inbox dur
   expect(f.host.querySelector('.mail-empty')?.textContent).toBe('正在讀取信件…');
   await again;
 });
+
+it('Q11 disabled text mail has the prescribed Chinese reason', () => {
+  expect(mailMessage('MAIL_TEXT_DISABLED')).toBe('目前只提供系統信件，暫不開放玩家寫信。');
+});
+it.each(['MAIL_TEXT_DISABLED', 'MAIL_TEXT_PENDING'])('Q11 %s keeps every draft field through failure and pushed redraw', async reason => {
+  const f = mailFixture(rawMail({textMail: true})); await f.panel.load();
+  f.button('寫信')!.onclick!();
+  const fields = Object.fromEntries(f.host.all().filter(node => node.name).map(node => [node.name, node]));
+  for (const [name, value] of Object.entries({to: '阿修羅', title: '週末見', body: '保留信件內容'})) {
+    fields[name].value = value; fields[name].oninput?.();
+  }
+  fields.guild.checked = true; fields.guild.onchange?.();
+  f.client.sendText = async () => {throw Error(reason);};
+  f.host.querySelector('.mail-compose')!.onsubmit!({preventDefault() {}});
+  await new Promise(resolve => setImmediate(resolve));
+  const checkDraft = () => {
+    const current = Object.fromEntries(f.host.all().filter(node => node.name).map(node => [node.name, node]));
+    expect([current.to.value, current.title.value, current.body.value, current.guild.checked, current.to.disabled])
+      .toEqual(['阿修羅', '週末見', '保留信件內容', true, true]);
+  };
+  checkDraft();
+  f.panel.push(rawMail({textMail: true})); checkDraft();
+  f.panel.push(rawMail({textMail: true}, 9));
+  expect(f.host.querySelector('.mail-compose')).toBeNull();
+  f.button('寫信')!.onclick!();
+  expect(f.host.all().find(node => node.name === 'body')?.value).toBe('');
+});
+it('Q11 pushed capability revocation removes an already open compose form', async () => {
+  const f = mailFixture(rawMail({textMail: true})); await f.panel.load();
+  f.button('寫信')!.onclick!();
+  f.panel.push(rawMail({textMail: false}));
+  expect(f.button('寫信')).toBeUndefined();
+  expect(f.host.querySelector('.mail-compose')).toBeNull();
+});
