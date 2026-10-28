@@ -16,9 +16,9 @@ function fixture(t,{graceful=false,busyPortFile=false,portState='closed',taskkil
   const child=Object.assign(new EventEmitter(),{pid:2147483002,exitCode:null,signalCode:null,stderr:new PassThrough(),kill:t.mock.fn()});
   const removedWhileAlive=[],wmiCalls=[];let alive=true,profile='',kills=0;
   const exit=()=>{if(!alive)return;alive=false;child.exitCode=0;child.emit('exit',0,null);};
-  const remove=fs.rmSync.bind(fs),read=fs.readFileSync.bind(fs),removeAsync=fs.promises.rm.bind(fs.promises);
+  const remove=fs.rmSync.bind(fs),read=fs.readFileSync.bind(fs);
   t.mock.method(fs,'rmSync',(file,options)=>{if(alive)removedWhileAlive.push(String(file));return remove(file,options);});
-  t.mock.method(fs.promises,'rm',async(file,options)=>{if(alive)removedWhileAlive.push(String(file));return removeAsync(file,options);});
+  t.mock.method(fs.promises,'rm',async(file,options)=>{if(alive)removedWhileAlive.push(String(file));return remove(file,options);});
   if(busyPortFile)t.mock.method(fs,'readFileSync',(file,...args)=>{
     if(String(file).endsWith('DevToolsActivePort'))throw Object.assign(Error('Chrome is still writing the endpoint'),{code:'EBUSY'});
     return read(file,...args);

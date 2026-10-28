@@ -7,7 +7,6 @@ import {spawn} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {createInterface} from 'node:readline';
 import {createConnection} from 'node:net';
-import {captureBrowserTree,reapBrowserTree} from './krm-browser-process-tree.mjs';
 import {fixedDbRead,PRODUCTION_ROOT} from './dev-console/providers.mjs';
 import {bytesHash,same} from './krm-release-data.mjs';
 import {readAppliedPlayerIdentity} from './krm-player-live-binding.mjs';
@@ -52,8 +51,8 @@ export async function connectCdp(url,onEvent=()=>{}){
     need(!r.exceptionDetails,'PAGE_EVALUATION_FAILED');return r.result.value;};
   return {call,evaluate,close:()=>socket.close()};
 }
-// taskkill gets the same 10s the 15s deadline leaves after the 5s grace; the tail bounds owned reaping after it.
-const TASKKILL_WAIT_MS=10000,TERMINATION_TAIL_MS=10000;
+// Independent phase budgets preserve the 15s initial and 10s settlement bounds.
+const TREE_WAIT_MS=10000,SETTLEMENT_TREE_MS=5000,LISTENER_WAIT_MS=1000,PROFILE_WAIT_MS=4000;
 function within(promise,ms){
   let timer;return Promise.race([promise,new Promise(resolve=>{timer=setTimeout(()=>resolve(false),ms);})])
     .finally(()=>clearTimeout(timer));
@@ -94,107 +93,76 @@ function chromeDebugPort(child,profile){
     }catch(error){finish(error);}
   });
 }
-// Keep graceful shutdown separate from the forced-exit barrier (Puppeteer hasClosed()).
-// A 5s forced-exit deadline was shorter than measured Chrome shutdown under CPU load:
-// probe-exit-b10-wait recorded exits at 16.9-25.0s. Bound each forced phase at 30s;
-// taskkill completion alone never proves browser exit.
-const BROWSER_CLOSE_GRACE_MS=5000;
-const BROWSER_KILL_BOUND_MS=30000;
 export async function launchChrome(executable,onEvent){
   need(fs.existsSync(executable),'CHROME_REQUIRED');const profile=fs.mkdtempSync(path.join(os.tmpdir(),'krm-player-browser-'));
   const child=spawn(executable,['--headless=new','--remote-debugging-port=0','--remote-debugging-address=127.0.0.1',
     '--user-data-dir='+profile,'--no-first-run','--no-default-browser-check','about:blank'],{windowsHide:true,stdio:['ignore','ignore','pipe'],detached:process.platform!=='win32'});
-  let cdp,port=null,spawnError,exitObserved=false,exitAt,cleanupPromise,settlementPromise,captured=[],treeError;
-  const cleanupDiagnostics={root_pid:child.pid??null,root_exit_at:null,inventory:[]};
+  let cdp,port=null,spawnError,exitObserved=false,exitAt,cleanupPromise,settlementPromise,treePromise;
+  let treeProven=false,toolCompleted=false,profileRemoved=false;
+  const cleanupDiagnostics={root_pid:child.pid??null,root_exit_at:null,phases:[]};
   const exited=new Promise(resolve=>{child.once('exit',()=>{exitObserved=true;exitAt=Date.now();cleanupDiagnostics.root_exit_at=exitAt;resolve(true);});
-    child.once('error',e=>{spawnError=e;if(!child.pid)resolve(true);});});
-  const hasExited=()=>exitObserved||child.exitCode!==null||child.signalCode!==null||Boolean(spawnError&&!child.pid);
+    child.once('error',e=>{spawnError=e;if(child.pid===undefined)resolve(true);});});
+  const hasExited=()=>exitObserved||child.exitCode!==null||child.signalCode!==null||Boolean(spawnError&&child.pid===undefined);
+  const ownedPid=()=>Number.isSafeInteger(child.pid)&&child.pid>0;
   const cleanup=()=>cleanupPromise??=closeBrowser();
-  async function closeBrowser(){
-    const started=Date.now(),deadline=started+15000;
-    cleanupDiagnostics.started_at=started;cleanupDiagnostics.deadline=deadline;
-    let treeClosed=true,cleanupError=null;
-    const remaining=()=>Math.max(0,deadline-Date.now());
-    // Forced termination may run past the 15s report deadline (a late exit is still a deadline miss), but every step has its own
-    // explicit bound; taskkill completion alone never proves browser exit (#397).
-    const reap=async()=>{const until=Math.max(deadline,Date.now()+TERMINATION_TAIL_MS);
-      // The ownership capture runs alongside launch; without it descendants cannot be confirmed.
-      if(!await within(treeReady.then(()=>true),Math.max(0,until-Date.now())))treeError??='BROWSER_CLEANUP_TIMEOUT:inventory';
-      if(treeError){treeClosed=false;cleanupError=treeError;}
-      else try{await reapBrowserTree(profile,captured,child.pid,until,{phase:'initial',inventory:cleanupDiagnostics.inventory});}catch(e){treeClosed=false;cleanupError=e.message;}
-      if(!await within(exited,Math.max(0,until-Date.now())))treeClosed=false;};
-    // Puppeteer: request shutdown, then keep the actual exit barrier through forced termination.
-    if(!hasExited()&&cdp){void cdp.call('Browser.close').catch(()=>{});await within(exited,Math.min(BROWSER_CLOSE_GRACE_MS,remaining()));}
-    if(!hasExited()&&child.pid){
-      if(process.platform==='win32'){
-        // Puppeteer waits for taskkill /T /F; here the wait and the root-exit barrier are separately bounded.
-        let nonzeroAccepted=false;
-        const ok=await within(new Promise(resolve=>{
-          try{const killer=spawn('taskkill.exe',['/PID',String(child.pid),'/T','/F'],{windowsHide:true,stdio:'ignore'});
-            killer.once('error',()=>resolve(false));
-            killer.once('exit',code=>{nonzeroAccepted=code===128||code===255;resolve(code===0||nonzeroAccepted||hasExited());});}
-          catch{resolve(false);}
-        }),TASKKILL_WAIT_MS);
-        // 128/255 may race graceful shutdown (#397): they permit waiting for the root to exit, never count as success.
-        // A still-running taskkill is never stopped: cutting /T short could leave half of an owned tree alive.
-        const gentle=ok&&nonzeroAccepted&&!hasExited();
-        if(gentle){await within(exited,Math.max(0,Math.max(deadline,Date.now()+TERMINATION_TAIL_MS)-Date.now()));}
-        if(!hasExited()){try{if(ok)child.kill('SIGKILL');else child.kill();}catch{}}
-        await reap();
-      }else{
-        try{process.kill(-child.pid,'SIGKILL');}catch{try{child.kill('SIGKILL');}catch{}}
-        treeClosed=await within(exited,BROWSER_KILL_BOUND_MS);
-      }
-    }else if(process.platform==='win32'&&child.pid)await reap();
-    cdp?.close();const browser=hasExited()&&treeClosed;let listener=false,profileRemoved=false;
-    if(!browser||!remaining()){
-      // Root exit after the deadline is still a deadline miss even when the tree was reaped afterwards.
-      cleanupError=!hasExited()?'BROWSER_CLEANUP_TIMEOUT:exit':cleanupError??
-        (exitAt>=deadline?'BROWSER_CLEANUP_TIMEOUT:exit':'BROWSER_CLEANUP_TIMEOUT:tree');
-    }else{
-      try{if(port)await within(fetch('http://127.0.0.1:'+port+'/json/version',{signal:AbortSignal.timeout(Math.max(1,Math.min(500,remaining())))}),remaining());else listener=true;}
-      catch{listener=true;}
-      try{
-        if(!remaining())throw Error('BROWSER_CLEANUP_TIMEOUT:profile');
-        const removed=await within(fs.promises.rm(profile,{recursive:true,force:true,maxRetries:10,retryDelay:100}).then(()=>true),remaining());
-        if(!removed)throw Error('BROWSER_CLEANUP_TIMEOUT:profile');
-        profileRemoved=true;
-      }catch(e){cleanupError=e.code??e.message;}
+  async function terminateTree(){
+    if(spawnError&&child.pid===undefined){treeProven=true;return true;}
+    if(!ownedPid())return false;
+    if(process.platform==='win32'){
+      // Keep the live root as /T's ownership anchor. Browser.close first can orphan descendants.
+      // Never issue a kill against an exited (and possibly reused) root PID.
+      if(hasExited())return false;
+      const ok=await new Promise(resolve=>{
+        try{const killer=spawn('taskkill.exe',['/PID',String(child.pid),'/T','/F'],{windowsHide:true,stdio:'ignore'});
+          killer.once('error',()=>resolve(false));killer.once('exit',code=>resolve(code===0));}
+        catch{resolve(false);}
+      });
+      toolCompleted=true;
+      // Node's child handle may stop a failed root, but that is not proof of descendant exit.
+      if(!ok&&!hasExited()){try{child.kill();}catch{}}
+      if(!hasExited())await exited;
+      treeProven=ok&&hasExited();return treeProven;
     }
-    cleanupDiagnostics.initial_completed_at=Date.now();cleanupDiagnostics.initial_root_exit_at=exitAt??null;
-    return {browser,listener,profile_removed:profileRemoved,...(!profileRemoved?{retained_profile:profile,cleanup_error:cleanupError}:{})};
+    if(hasExited())return false;
+    let groupKilled=true;
+    try{process.kill(-child.pid,'SIGKILL');}catch{groupKilled=false;try{child.kill('SIGKILL');}catch{}}
+    toolCompleted=true;if(!hasExited())await exited;
+    treeProven=groupKilled&&hasExited();return treeProven;
   }
-  // Reporting the deadline miss does not abandon the owned resources. Callers await this second,
-  // independently bounded barrier; it never rewrites the first-stage result or starts another kill.
+  async function reportCleanup(treeMs,phase){
+    const started=Date.now();treePromise??=terminateTree();
+    const browser=Boolean(await within(treePromise,treeMs));
+    let cleanupError=browser?null:!hasExited()&&toolCompleted?'BROWSER_CLEANUP_TIMEOUT:exit':
+      !toolCompleted&&ownedPid()&&!hasExited()?'BROWSER_CLEANUP_TIMEOUT:tree':'BROWSER_CLEANUP_FAILED:tree';
+    const treeAt=Date.now();
+    // Tree timeout never consumes the listener's budget. Only TCP refusal proves closure.
+    const listener=await listenerClosed(port,Date.now()+LISTENER_WAIT_MS),listenerAt=Date.now();
+    if(!listener)cleanupError??='BROWSER_CLEANUP_TIMEOUT:listener';
+    // A late tree completion may make removal safe, without rewriting this report's browser flag.
+    if(!profileRemoved&&treeProven&&hasExited()&&listener){
+      try{
+        profileRemoved=Boolean(await within(fs.promises.rm(profile,{recursive:true,force:true}).then(()=>true),PROFILE_WAIT_MS));
+        if(!profileRemoved)cleanupError??='BROWSER_CLEANUP_TIMEOUT:profile';
+      }catch(e){cleanupError??=e.code??e.message;}
+    }
+    cleanupDiagnostics.phases.push({phase,started_at:started,tree_completed_at:treeAt,listener_completed_at:listenerAt,completed_at:Date.now()});
+    return {browser,listener,profile_removed:profileRemoved,...(!profileRemoved?{retained_profile:profile}:{}),
+      ...(cleanupError?{cleanup_error:cleanupError}:{})};
+  }
+  async function closeBrowser(){
+    cleanupDiagnostics.started_at=Date.now();cleanupDiagnostics.deadline=Date.now()+15000;
+    const result=await reportCleanup(TREE_WAIT_MS,'initial');cdp?.close();
+    cleanupDiagnostics.initial_completed_at=Date.now();cleanupDiagnostics.initial_root_exit_at=exitAt??null;return result;
+  }
+  // Await the same in-flight OS operation; do not retry kills or rewrite the initial result.
   const settleCleanup=()=>settlementPromise??=settleBrowser();
   async function settleBrowser(){
     const initial=await cleanup();
     if(initial.browser&&initial.listener&&initial.profile_removed)return initial;
-    const until=Date.now()+TERMINATION_TAIL_MS,remaining=()=>Math.max(0,until-Date.now());
-    let browser=false,listener=false;
-    const retained=error=>({browser,listener,profile_removed:false,retained_profile:profile,cleanup_error:error});
-    // Never remove a live root's profile, even when termination was already requested successfully.
-    if(!hasExited()&&!await within(exited,remaining()))return retained('BROWSER_CLEANUP_TIMEOUT:exit');
-    if(!hasExited())return retained('BROWSER_CLEANUP_TIMEOUT:exit');
-    if(!await within(treeReady.then(()=>true),remaining()))return retained('BROWSER_CLEANUP_TIMEOUT:inventory');
-    if(treeError)return retained(treeError);
-    try{
-      if(process.platform==='win32'&&child.pid)await reapBrowserTree(profile,captured,child.pid,until,{phase:'settlement',inventory:cleanupDiagnostics.inventory});
-      browser=true;
-      listener=await listenerClosed(port,until);
-      if(!listener)return retained('BROWSER_CLEANUP_TIMEOUT:tree');
-      if(!remaining())return retained('BROWSER_CLEANUP_TIMEOUT:profile');
-      const removed=await within(fs.promises.rm(profile,{recursive:true,force:true,maxRetries:10,retryDelay:100}).then(()=>true),remaining());
-      if(!removed)return retained('BROWSER_CLEANUP_TIMEOUT:profile');
-      return {browser,listener,profile_removed:true};
-    }catch(e){return retained(e.code??e.message);}
+    return reportCleanup(SETTLEMENT_TREE_MS,'settlement');
   }
-  let treeReady=Promise.resolve();
   try{
-    const portReady=chromeDebugPort(child,profile);
-    if(process.platform==='win32'&&child.pid)treeReady=captureBrowserTree(profile,Date.now()+10000,{phase:'capture',inventory:cleanupDiagnostics.inventory})
-      .then(rows=>{captured=rows;},e=>{treeError=e.message;});
-    port=await portReady;
+    port=await chromeDebugPort(child,profile);
     if(spawnError)throw spawnError;need(!hasExited(),'CHROME_EXITED');
     const target=await fetch('http://127.0.0.1:'+port+'/json/new?about:blank',{method:'PUT',signal:AbortSignal.timeout(5000)}).then(r=>r.json());
     cdp=await connectCdp(target.webSocketDebuggerUrl,onEvent);return {cdp,cleanup,settleCleanup,cleanupDiagnostics};

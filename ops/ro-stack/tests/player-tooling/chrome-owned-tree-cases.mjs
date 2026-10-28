@@ -45,7 +45,7 @@ function fixture(t,{killThrows=false,busy=false,taskkill={code:0},rootExitDelay=
     const closed=()=>socket.emit('error',Object.assign(Error('closed'),{code:'ECONNREFUSED'}));
     if(listenerDelay)setTimeout(closed,listenerDelay);else queueMicrotask(closed);return socket;
   });
-  const remove=fs.promises.rm.bind(fs.promises);
+  const remove=fs.rmSync.bind(fs);
   t.mock.method(fs.promises,'rm',async(file,options)=>{
     profileAttempts.push({alive,descendantAlive});assert.equal(alive,false);assert.equal(descendantAlive,false);
     events.push('profile-remove');if(busy)throw Object.assign(Error('PROFILE_BUSY'),{code:'EBUSY'});

@@ -79,7 +79,8 @@ test('disconnected CDP still tears down the owned browser',{timeout:18000},async
 });
 test('failed tree termination never manufactures successful browser cleanup',{timeout:18000},async t=>{
   const f=fixture(t,{graceful:false,force:false}),browser=await launchChrome(process.execPath);
-  const result=await browser.cleanup();assert.equal(result.browser,false);assert.equal(result.listener,false);assert.equal(f.alive,true);
+  const result=await browser.cleanup();assert.equal(result.browser,false);assert.equal(result.listener,true);assert.equal(f.alive,true);
+  assert.equal(result.profile_removed,false);assert.equal(fs.existsSync(f.profile),true);
   if(process.platform==='win32')assert.equal(f.forceRequests,1);
 });
 test('spawn error closes partial launch without killing an unowned PID',{timeout:12000},async t=>{
