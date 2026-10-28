@@ -43,3 +43,29 @@ test('Q16 empty Native labels do not clear an existing title; status still follo
     }
   });
 });
+
+test('Q16 login/register/reset use one visible DOM label matching the accessible name', { timeout: 120000 }, async () => {
+  await withPresentationPage(async cdp => {
+    const rows = await cdp.evaluate(`(async () => {
+      const button = $('#loginSubmit');
+      const read = mode => ({ mode, text: button.textContent.trim(), aria: button.getAttribute('aria-label'),
+        pseudo: getComputedStyle(button, '::after').content, color: getComputedStyle(button).color });
+      const rows = [read('initial')];
+      const { mountLoginRegister } = await import('/login-register.mjs');
+      const controller = mountLoginRegister(document, {adapter: { options: async () => ({ passwordLoginEnabled: true }) }});
+      rows.push(read('login'));
+      controller.handleError({ code: 'REGISTER_CONFIRM_REQUIRED' });
+      rows.push(read('register'));
+      $('#username').dispatchEvent(new Event('input'));
+      rows.push(read('reset'));
+      controller.dispose();
+      return rows;
+    })()`);
+    for (const row of rows) {
+      assert.equal(row.text, row.mode === 'register' ? '註冊' : '登入', JSON.stringify(row));
+      assert.equal(row.aria, row.text, JSON.stringify(row));
+      assert.ok(['none', 'normal', '""'].includes(row.pseudo), JSON.stringify(row));
+      assert.notEqual(row.color, 'rgba(0, 0, 0, 0)', JSON.stringify(row));
+    }
+  });
+});
