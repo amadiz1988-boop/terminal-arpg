@@ -178,10 +178,22 @@ if (!mutation) test('fixture closes its real HTTP listener on every cleanup fail
       const { withPresentationPage } = await import(${JSON.stringify(new URL('./lib/qa-g6-browser-fixture.mjs', import.meta.url).href)});
       for (const failure of ['cleanup', 'settle', 'unsettled', 'run', 'launch', 'success']) {
         const fail = () => { throw new Error('probe ' + failure); };
-        globalThis.qaG6Launch = () => {
+        globalThis.qaG6Launch = (_executable, onEvent) => {
           if (failure === 'launch') fail();
+          let documentLoaded = false;
           return {
-            cdp: { call: async () => {}, evaluate: async () => true },
+            cdp: {
+              call: async method => {
+                if (method === 'Page.navigate') setImmediate(() => {
+                  documentLoaded = true;
+                  onEvent?.({ method: 'Page.loadEventFired' });
+                });
+              },
+              evaluate: async () => {
+                assert.equal(documentLoaded, true, 'fixture evaluated before new document load');
+                return true;
+              }
+            },
             cleanup: async () => failure === 'cleanup' ? fail() : {},
             settleCleanup: async () => failure === 'settle' ? fail() : {
               browser: failure !== 'unsettled', listener: true, profile_removed: true
