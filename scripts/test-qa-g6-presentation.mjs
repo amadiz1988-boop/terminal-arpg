@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { parse } from 'parse5';
+import { withPresentationPage } from './lib/qa-g6-browser-fixture.mjs';
 
 const html = readFileSync(new URL('../ops/ro-stack/dashboard/index.html', import.meta.url), 'utf8');
 function find(node, predicate) {
@@ -16,4 +17,29 @@ test('Q16 initial document has the existing Chinese site name before any script 
   const appName = find(doc, node => node.tagName === 'meta' && node.attrs.some(attr => attr.name === 'name' && attr.value === 'apple-mobile-web-app-title'));
   assert.equal(text(title), appName.attrs.find(attr => attr.name === 'content').value);
   assert.equal(text(title), '鬼島傳說');
+});
+
+test('Q16 empty Native labels do not clear an existing title; status still follows the real writer', { timeout: 120000 }, async () => {
+  await withPresentationPage(async cdp => {
+    const rows = await cdp.evaluate(`(() => {
+      const rows = [];
+      for (const initial of ['鬼島傳說', '掛機中', '補給中', '待機中']) {
+        for (const label of [null, undefined, '']) {
+          document.title = initial;
+          writeAfkStatus(label);
+          rows.push({ initial, title: document.title, status: $('#status').textContent, hidden: $('#status').hidden, nullLabel: label === null });
+        }
+      }
+      for (const label of ['掛機中', '補給中', '待機中']) {
+        writeAfkStatus(label);
+        rows.push({ initial: label, title: document.title, status: $('#status').textContent, hidden: $('#status').hidden, active: true });
+      }
+      return rows;
+    })()`);
+    for (const row of rows) {
+      assert.equal(row.title, row.initial, JSON.stringify(row));
+      assert.equal(row.status, row.active ? row.initial : '');
+      assert.equal(row.hidden, row.nullLabel ?? false);
+    }
+  });
 });
