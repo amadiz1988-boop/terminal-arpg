@@ -12,6 +12,7 @@ const outputRequired = new Set([
 const allowed = new Set([...outputRequired,
   'scripts/test-command-seq-response-mutations.mjs',
   'scripts/test-g211-fix6-standalone-mutations.mjs',
+  'scripts/g211-qa-g1w-mutations.mjs',
 ]);
 const files = process.argv.slice(2);
 assert.ok(files.length && new Set(files).size === files.length);

@@ -144,7 +144,8 @@ import assert from 'node:assert/strict';
 // Recomputed 10/28 on the app.js merged with origin/main (LF-normalised sha256 of ops/ro-stack/dashboard/app.js).
 // G8L-211 奧丁之眼 MVP: app.js +9 lines only (globalThis.roOdinEye?.mount over minimapLive/tracks/mapField/paperdoll layers,
 // right after the minimap resize listener); exact LF identity. Previous identity (main 0d4c740aa): 827cb43d33d2cae6131734783dd254c825783467432c9f36ab0acb8e68bc9bcd.
-export const G95_APP_SHA256 = '71a465165fe2e9e4d26c6c318b226693b8202390ceb4da8535332dfabd74f014';
+// G8L-211 QA G1W: display Native farm upMs/pickups; LF-normalised app.js identity.
+export const G95_APP_SHA256 = 'd34dc5f7b359c1e96574518f99a7b099d70942c73402fe73b06cc9cd5c5eee7a';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }
