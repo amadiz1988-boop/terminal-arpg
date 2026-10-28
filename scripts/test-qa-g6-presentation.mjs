@@ -69,3 +69,71 @@ test('Q16 login/register/reset use one visible DOM label matching the accessible
     }
   });
 });
+
+test('Q22 settings shell follows mounted content, subtabs, account scope and the existing fold control', { timeout: 120000 }, async () => {
+  await withPresentationPage(async cdp => {
+    const rows = await cdp.evaluate(`(async () => {
+      $('#game').classList.remove('hidden');
+      const root = $('#configEditor'), group = root.parentElement;
+      const bar = $('#hunt [data-subtabs]');
+      const select = name => window.GhostIslandPanelSubtabs.select(bar, name);
+      const read = (name, visible) => ({ name, visible, display: getComputedStyle(group).display,
+        hidden: group.hidden, text: root.textContent.trim(), mounted: root.dataset.huntSettingsMounted });
+      const rows = [];
+      select('settings');
+      rows.push(read('unmounted placeholder', false));
+      mountCharacterConfigEditor(1);
+      rows.push(read('module not ready, editor empty', false));
+      account.abort();
+      await import('/hunt-settings.js');
+      rows.push(read('stale account ready callback cannot mount', false));
+      const { defaultCanonicalConfig } = await import('/config-schema.mjs');
+      let resolveConfig;
+      const pendingConfig = new Promise(resolve => { resolveConfig = resolve; });
+      const scope = { isCurrent: () => true };
+      const pending = window.GhostIslandHuntSettings.mount(root, {
+        getContext: () => ({characterId: 2, classId: 0, skills: [], inventory: []}), scope,
+        adapter: { getConfig: () => pendingConfig }
+      });
+      rows.push(read('mounted loading is real content', true));
+      select('monitor');
+      rows.push(read('monitor owns hidden even while mounted', false));
+      resolveConfig({ config: defaultCanonicalConfig(0), execution: {} });
+      await pending;
+      rows.push(read('completion cannot steal monitor selection', false));
+      select('settings');
+      rows.push(read('successful config without skills', true));
+      const fold = group.querySelector('.window-fold-button');
+      fold.click();
+      rows.push({ ...read('existing fold collapses content, not titlebar', true), collapsed: group.classList.contains('window-collapsed'), expanded: fold.getAttribute('aria-expanded') });
+      fold.click();
+      rows.push({ ...read('existing fold expands', true), collapsed: group.classList.contains('window-collapsed'), expanded: fold.getAttribute('aria-expanded') });
+      root.replaceChildren();
+      rows.push(read('mounted but cleared', false));
+      await window.GhostIslandHuntSettings.mount(root, {
+        getContext: () => ({characterId: 3}), scope,
+        adapter: { getConfig: async () => { throw new Error('fixture failure'); } }
+      });
+      rows.push(read('load error is real recoverable content', true));
+      root.replaceChildren();
+      await window.GhostIslandHuntSettings.mount(root, { scope: {isCurrent: () => false} });
+      rows.push(read('stale mount leaves no shell', false));
+      return rows;
+    })()`);
+    for (const row of rows) {
+      assert.equal(row.display !== 'none', row.visible, JSON.stringify(row));
+      if (row.visible) {
+        assert.equal(row.mounted, 'true', JSON.stringify(row));
+        assert.ok(row.text.length > 0, JSON.stringify(row));
+      }
+      if (row.name.includes('monitor')) assert.equal(row.hidden, true, JSON.stringify(row));
+      if ('collapsed' in row) {
+        const collapsed = row.name.includes('collapses');
+        assert.equal(row.collapsed, collapsed);
+        assert.equal(row.expanded, String(!collapsed));
+      }
+      if (row.name.startsWith('successful')) assert.match(row.text, /戰鬥/);
+      if (row.name.startsWith('load error')) assert.match(row.text, /設定讀取失敗/);
+    }
+  });
+});
