@@ -28,7 +28,7 @@ const firstPaint = await readAppearance(store, rootRel, {
 
 單物件 encoded ≤256 KiB、decoded pixels ≤8 MiB；ACT／SPR 畫格 ≤2,048、layer ≤64、尺寸 ≤1,024。writer 每次只解開選中 SPR 畫格、只壓縮一個 pack；來源未使用畫格只掃描驗證，不配置像素。store ≤40,000 檔／1 GiB，每次選取 head＋robe ≤2,200 view。RSS 安全檢查 1.5 GiB；離線 CLI 應分 shard 選材，不把全量原檔一次載入。
 
-96 MiB runtime 帳／pin／LRU、實際不收 br 的 HTTP serving、preload／CDN headers、範圍 shard 自動切割、候選部署與全量 G8 閘門不屬本片。超過 shard 預算就 STOP，不抬限制。
+96 MiB runtime 帳／pin／LRU、實際不收 br 的 HTTP serving、preload／CDN headers、候選部署不屬本片。G3 的 `--shard head:lo-hi` 逐筆唯讀載入來源，將物件寫入共用 `out/store`，私有 checkpoint 放 `out/checkpoints`；`--assemble true` 合併 checkpoint，依實際 Brotli 大小切成 ≤8 KiB 的範圍 shard，最後寫 root。相同 inventory 的呼叫邊界／順序不影響結果；重疊 entry 拒絕，不默默覆蓋。每次 ≤2,200 view、≤4,000 不同來源。產物不得放進 repo。
 
 ## 可重現驗收
 

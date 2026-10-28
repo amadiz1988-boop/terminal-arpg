@@ -7,6 +7,10 @@ import { buildAppearance, sha256, GROUPS } from './lib/ro-appearance-pack.mjs';
 import { readAppearance } from './lib/ro-appearance-consumer.mjs';
 
 const args = Object.fromEntries(Array.from({ length: (process.argv.length - 2) / 2 }, (_, i) => [process.argv[2 + i * 2].replace(/^--/, ''), process.argv[3 + i * 2]]));
+if (args.shard || args.assemble) {
+  const { runInventoryBuild } = await import('./lib/ro-appearance-inventory.mjs');
+  await runInventoryBuild(args); process.exit(0);
+}
 for (const key of ['inventory', 'raw', 'selection', 'out', 'oracle']) assert(args[key], `--${key} required`);
 const inventoryBytes = readFileSync(args.inventory), inventory = JSON.parse(inventoryBytes), selection = JSON.parse(readFileSync(args.selection));
 const { decodeAct, decodeSpr } = await import(pathToFileURL(resolve(args.oracle)));

@@ -153,14 +153,15 @@ export function chooseRobeSprite(jobSpr, sharedSpr) {
   return jobSpr ? { bytes: jobSpr, spr: 'job' } : sharedSpr ? { bytes: sharedSpr, spr: 'shared' } : null;
 }
 const letters = { stand: 'S', walk: 'W', sit: 'D', attack: 'A' };
-export function buildAppearance({ out, assets, client, jobMap = {}, hairMap = {} }) {
+export function buildAppearance({ out, assets, client, jobMap = {}, hairMap = {}, deferIndexes = false }) {
   check(/^[a-f0-9]{64}$/.test(client), 'Invalid client fingerprint');
   const writer = makeWriter({ out }), shards = new Map(), missing = [], sources = [];
   const assetOrder = asset => JSON.stringify([asset.kind, asset.job ?? '', asset.id ?? 0, asset.sex, asset.color ?? 0]);
   const ordered = [...assets].sort((a, b) => assetOrder(a).localeCompare(assetOrder(b), 'en'));
   check(new Set(ordered.filter(a => a.kind === 'head' || a.kind === 'robe').map(a => `${a.kind}:${a.id}`)).size <= 2200, 'CAP_EXCEEDED selected views');
   const assetKeys = new Set();
-  for (const asset of ordered) {
+  for (const descriptor of ordered) {
+    const asset = descriptor.load ? { ...descriptor, ...descriptor.load() } : descriptor;
     check(['head', 'robe', 'body', 'hair'].includes(asset.kind), 'Invalid kind');
     check(['male', 'female'].includes(asset.sex), 'Invalid sex');
     if (asset.kind !== 'body') check(Number.isSafeInteger(asset.id) && asset.id > 0, 'Invalid asset id');
@@ -201,6 +202,12 @@ export function buildAppearance({ out, assets, client, jobMap = {}, hairMap = {}
     }
     checkRss();
   }
+  if (deferIndexes) return { client, shards: [...shards.values()], state: writer.state, missing, sources };
+  return { ...writeAppearanceIndexes({ writer, shards: [...shards.values()], client, jobMap, hairMap }), missing, sources };
+}
+
+export function writeAppearanceIndexes({ writer, shards: input, client, jobMap = {}, hairMap = {} }) {
+  const shards = new Map(input.map(shard => [shard.kind === 'jobsex' ? `jobsex:${shard.key}` : `${shard.kind}:${String(shard.range[0]).padStart(12, '0')}`, shard]));
   const pointers = { jobsex: {}, hair: [], head: [], weapon: null, shield: null };
   for (const [, shard] of [...shards].sort(([a], [b]) => a.localeCompare(b, 'en'))) {
     const bytes = json(shard), stem = shard.kind === 'jobsex' ? `js-${shard.key}` : `${shard.kind}-${shard.range.join('-')}`;
@@ -214,5 +221,5 @@ export function buildAppearance({ out, assets, client, jobMap = {}, hairMap = {}
     jobs: [...new Set(Object.keys(pointers.jobsex).map(k => k.replace(/-(male|female)$/, '')))].sort(), jobMap, hairMap, shards: pointers, limits: LIMITS };
   const bytes = json(root), rootRel = `root.${sha256(bytes).slice(0, 16)}.json`;
   check(writer.put(rootRel, bytes).enc <= 16384, 'CAP_EXCEEDED root');
-  return { rootRel, state: writer.state, missing, sources };
+  return { rootRel, state: writer.state };
 }
