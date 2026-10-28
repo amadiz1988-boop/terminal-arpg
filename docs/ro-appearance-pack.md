@@ -1,4 +1,4 @@
-# A0 G2–G4 RAP1 離線工具
+# A0 G2–G5 RAP1 離線工具
 
 依據 ASSET-CONTRACT v1.1 與 2026-10-29 r3：內容身份是**未壓縮 bytes 的 SHA-256 前 16 hex**。store 只有 `.br`；不建立 identity／gzip 副本，不改 Dashboard 或遊戲渲染。
 
@@ -26,13 +26,13 @@ const firstPaint = await readAppearance(store, rootRel, {
 
 參考 reader 為驗證 assetSet 仍會檢查所有 shard；`shardRels` 只控制物件解碼與首畫預算，不是 production fetch loader。全目錄索引總量不受單一角色的 64 KiB 預算限制；每份 root ≤16 KiB、shard ≤8 KiB 仍一律檢查。
 
-單物件 encoded ≤256 KiB、decoded pixels ≤8 MiB；ACT／SPR 畫格 ≤2,048、layer ≤64、尺寸 ≤1,024。writer 在落檔前檢查物件 encoded 上限，超限不留孤兒物件。每次只解開選中 SPR 畫格、只壓縮一個 pack；來源未使用畫格只掃描驗證，不配置像素。一般 writer 預設 ≤40,000 檔／1 GiB；G3 assemble 採 r3 ≤20,185 檔／856,069,509 B。每次選取 head＋robe ≤2,200 view。RSS 安全檢查 1.5 GiB；離線 CLI 應分 shard 選材，不把全量原檔一次載入。
+單物件 encoded 目標 ≤256 KiB、decoded pixels ≤8 MiB；僅經驗證的單 group×dir metadata v2 可例外至512 KiB（§r6），整包／group 不得例外。ACT／SPR 畫格 ≤2,048、layer ≤64、尺寸 ≤1,024。writer 在落檔前檢查物件 encoded 上限，超限不留部分物件。每次只解開選中 SPR 畫格、只壓縮一個 pack；來源未使用畫格只掃描驗證，不配置像素。writer／assemble 均採 ≤40,000 檔／1 GiB 硬限；舊20,185檔／856,069,509 B只對照，不作STOP門檻。每次選取 head＋robe ≤2,200 view。RSS 安全檢查1.5 GiB；離線CLI應分shard選材，不把全量原檔一次載入。
 
 96 MiB runtime 帳／pin／LRU、實際不收 br 的 HTTP serving、preload／CDN headers、候選部署不屬本片。G3 的 `--shard head:lo-hi` 逐筆唯讀載入來源，將物件寫入共用 `out/store`，私有 checkpoint 放 `out/checkpoints`；`--assemble true` 合併 checkpoint，依實際 Brotli 大小切成 ≤8 KiB 的範圍 shard，最後寫 root。相同 inventory 的呼叫邊界／順序不影響結果；重疊 entry 拒絕，不默默覆蓋。每次 ≤2,200 view、≤4,000 不同來源。產物不得放進 repo。
 
 G4 的 `--shard js:<normalized-job>-<male|female>` 產該職業性別的全部 robe；另傳 `--metadata <原 G1 inventory.json>`，用其已記錄路徑／SHA 讀 Client robe tables。`--inventory` 仍用 G1b 修正清單。分片與 assemble 必須使用同一組 inventory／metadata（兩者雜湊共同進 client 身份），缺來源只記 missing，不跨職業／view 補件。輸出路徑依實際父目錄解析並正規化 Windows 大小寫，禁止把 store／checkpoint 放進 repo。
 
-G5 尚未提供 inventory CLI：現有 v1 `hairMap` 是數字 ID→style 的平面表，但原 G1 男女性別對照不同；不得只取單一性別或默默換 schema。全量也尚未通過：真實 head 2803 的 RAP1 Brotli 超過 256 KiB，依合約停止，不抬上限或跳過素材。
+G5：`--shard js:<job>-<sex>` 同時產 body 全色／四組與 robe；`--shard hair:lo-hi` 產 style 範圍的兩性全色／四組。color0用SPR內盤，其他色只用G1列出的真PAL，缺色不退回。G1b精簡清單沒有hairMap時，`--metadata <原G1 inventory.json>` 提供對照；選材與assemble須傳相同metadata。root依性別表升為`ro-appearance-root-v2`，`hairMap={M:{lookId:style},F:{lookId:style}}`；`lookupHairStyle(root,sex,lookId)`先取性別、再查原lookId，0-based與高ID依G1，不平移。v1 reader仍只收平面數字key；只改schema、不改hairMap會拒絕。全量是否完成以任務報告／實測為準，不由小樣本PASS推定。
 
 ## r3 超限組的方向拆包（ASSET-CONTRACT §r5）
 
@@ -42,7 +42,7 @@ G5 尚未提供 inventory CLI：現有 v1 `hairMap` 是數字 ID→style 的平�
 
 `makePack` 方向回傳與 `buildAppearance.sources` 額外帶 `dir`；`readAppearance.objects` 仍以實際 h16 為 key，每個值保留自己的 metadata。assetSet、enc／dec 與去重帳均依實際引用物件；assemble 既有多 ref 展開可直接沿用。CLI golden 依 sources.dir 對原 ACT 的對應方向比對。原創 `tests/ops/ro-appearance-r3-dir.test.ts` 走既有 Vitest 入口，包含 strict reader、writer→consumer／CLI、預檢及記憶體變異。
 
-真素材 2301 男女可產方向包；2803 sit 仍有單方向超限，必須 STOP，不能把該 view 當成完成或以其他組的成功代替。root v2／G5／全量仍另行處理。
+r3歷史：2301男女可產方向包；2803 sit當時仍超256 KiB而STOP。現行§r6允許最小方向單位至512 KiB，不再按格拆；`buildAppearance`及分片／assemble報告列`exceptions:[{key,obj,enc}]`、`splits:{packs,groups,directions}`。packs計原合包拆組數，groups計再拆方向的組數，directions計方向part數（非唯一h16數）。全部最終方向先預檢，任何>512 KiB仍整個原pack拒絕。body／hair原本單組一包，超256 KiB時同樣只對該組拆方向；consumer嚴格綁定其metadata，不把非方向pack偽裝成例外。
 
 ## 可重現驗收
 

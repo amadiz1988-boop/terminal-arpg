@@ -103,7 +103,8 @@ export async function runInventoryBuild(args) {
   if (args.assemble) {
     const parts = readdirSync(checkpoints).filter(f => f.endsWith('.json')).sort().map(f => JSON.parse(readFileSync(join(checkpoints, f))));
     if (!parts.length) throw Error('No shard checkpoints');
-    const maps = inventory.hairMap ? inventoryMaps(inventory) : {};
+    const mapInventory = inventory.hairMap ? inventory : metadata?.hairMap ? { ...inventory, hairMap: metadata.hairMap } : null;
+    const maps = mapInventory ? inventoryMaps(mapInventory) : {};
     const built = assembleShards({ out: store, parts, client, ...maps });
     const result = { rootRel: built.rootRel, files: built.state.files, bytes: built.state.bytes, written: built.state.written,
       maxRss: process.resourceUsage().maxRSS * 1024, client, parts: parts.length, missing: parts.flatMap(p => p.missing),
