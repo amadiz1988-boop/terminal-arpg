@@ -48,6 +48,13 @@ export function createMailPanel({host, client = createAuctionClient()}) {
   let lifetime = globalThis.CommandTracking.scope(), lifetimeOwner = captureOwner();
   function detach() { generation += 1; lifetime.abort(); client.detach?.(); loading = false; }
   const say = text => { status = text || ''; const s = host.querySelector('.mail-status'); if (s) s.textContent = status; };
+  const canCompose = () => identity !== null && client.raw?.capabilities?.textMail === true;
+  function projectSnapshot() {
+    const nextIdentity = `${client.raw.accountId}:${client.raw.charId}`, changed = identity !== nextIdentity;
+    if (changed) { identity = nextIdentity; generation += 1; view = {name:'list'}; }
+    model = mailListModel(auctionProjection(client.raw));
+    return changed;
+  }
   client.setUpdate?.(result => {
     if (lifetime.signal.aborted || !lifetimeOwner()) return;
     if (result.state === 'CHECKING') say('結果確認中');
@@ -61,10 +68,8 @@ export function createMailPanel({host, client = createAuctionClient()}) {
     try {
       await client.refresh(undefined, {signal: scope.signal});
       if (!current() || !client.raw) return;
-      const nextIdentity = `${client.raw.accountId}:${client.raw.charId}`;
-      const changed = identity !== nextIdentity;
-      if (changed) { identity = nextIdentity; generation += 1; started = generation; }
-      model = mailListModel(auctionProjection(client.raw));
+      const changed = projectSnapshot();
+      if (changed) started = generation;
       if (changed || status === MAIL_MESSAGES.LOADING) say('');
       // Opening/manual refresh recovers this account+character's saved ID once.
       // Do not hold the snapshot/UI load hostage to an indefinite continuation.
@@ -85,7 +90,8 @@ export function createMailPanel({host, client = createAuctionClient()}) {
     try {
       const result = await fn(current);
       if (result === null || !current()) return;
-      model = mailListModel(auctionProjection(client.raw)); if (done && canRender()) done();
+      if (projectSnapshot()) { render(); return; }
+      if (done && canRender()) done();
       if (canRender()) render(); say(status);
     } catch (error) { if (current()) { say(mailMessage(error.message)); if (canRender()) render(); } return; }
     finally { scope.abort(); }
@@ -94,9 +100,9 @@ export function createMailPanel({host, client = createAuctionClient()}) {
     const bar = el('div', 'mail-toolbar');
     const title = el('span', 'mail-count', model.total ? `${model.total} 封信${model.unread ? '・' + model.unread + ' 封未讀' : ''}` : '');
     const refresh = btn('重新整理'); refresh.onclick = () => void load();
-    const write = btn('寫信', 'mail-btn primary'); write.onclick = () => { view = {name:'compose'}; render(); };
+    const write = btn('寫信', 'mail-btn primary'); write.onclick = () => { view = {name:'compose', draft:{to:'', title:'', body:'', guild:false}}; render(); };
     bar.append(title, refresh);
-    if (identity !== null && client.raw?.capabilities?.textMail === true) bar.append(write);
+    if (canCompose()) bar.append(write);
     return bar;
   }
   function list() {
@@ -151,30 +157,34 @@ export function createMailPanel({host, client = createAuctionClient()}) {
     const form = el('form', 'mail-compose');
     const back = btn('← 信件列表'); back.onclick = () => { view = {name:'list'}; render(); };
     const field = (label, input) => { const l = el('label', 'mail-field'); l.append(el('span', '', label), input); return l; };
+    const draft = view.draft;
     const to = el('input'); to.name = 'to'; to.maxLength = 23; to.autocomplete = 'off';
     const title = el('input'); title.name = 'title'; title.maxLength = 40;
     const body = el('textarea'); body.name = 'body'; body.maxLength = 500; body.rows = 6;
-    const guild = el('input'); guild.type = 'checkbox'; guild.name = 'guild';
-    guild.onchange = () => { to.disabled = guild.checked; };
+    for (const input of [to, title, body]) { input.value = draft[input.name]; input.oninput = () => { draft[input.name] = input.value; }; }
+    const guild = el('input'); guild.type = 'checkbox'; guild.name = 'guild'; guild.checked = draft.guild; to.disabled = draft.guild;
+    guild.onchange = () => { draft.guild = guild.checked; to.disabled = guild.checked; };
     const g = el('label', 'mail-guild'); g.append(guild, el('span', '', '寄給全公會（會長限定）'));
     const send = btn('寄出', 'mail-btn primary'); send.type = 'submit';
     form.append(back, field('收件人', to), g, field('標題', title), field('內容', body), send);
-    form.onsubmit = event => { event.preventDefault(); void act(() => client.sendText({guild:guild.checked,
-      ...(guild.checked ? {} : {to:to.value.trim()}), title:title.value, body:body.value}), () => { view = {name:'list'}; say('信件已寄出'); }); };
+    form.onsubmit = event => { event.preventDefault();
+      if (!canCompose()) { say(mailMessage('MAIL_TEXT_DISABLED')); render(); return; }
+      void act(() => client.sendText({guild:draft.guild,
+        ...(draft.guild ? {} : {to:draft.to.trim()}), title:draft.title, body:draft.body}), () => { view = {name:'list'}; say('信件已寄出'); }); };
     return form;
   }
   function render() {
     host.replaceChildren();
     host.append(toolbar());
     const current = view.name === 'read' ? model.mails.find(m => m.id === view.id) : null;
-    host.append(view.name === 'compose' ? compose() : current ? reader(current) : list());
+    host.append(view.name === 'compose' && canCompose() ? compose() : current ? reader(current) : list());
     host.append(el('p', 'mail-status', status));
   }
   render();
   return {load, render, detach, push(snapshot) {
     if (lifetime.signal.aborted || !lifetimeOwner()) return false;
     if (!client.acceptPush(snapshot)) return false;
-    model = mailListModel(auctionProjection(client.raw));
+    projectSnapshot();
     render();
     return true;
   }, get model() { return model; }};
