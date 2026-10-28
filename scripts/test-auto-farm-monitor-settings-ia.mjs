@@ -44,7 +44,9 @@ test('hunt toolbar carries the three existing actions; LOG header shows map and 
   const logBar = hunt.slice(hunt.indexOf('log-titlebar'), hunt.indexOf('id="log"'));
   assert.match(logBar, /id="logMapPosition"/);
   assert.match(logBar, /id="logLatency"/);
-  assert.doesNotMatch(logBar, /<button/);
+  // G8L-211 SPEC 10/28: the 奧丁之眼 toggle lives in the LOG banner; no other control button there.
+  assert.match(logBar, /<button id="odinEyeToggle"/);
+  assert.doesNotMatch(logBar.replace(/<button id="odinEyeToggle"[\s\S]*?<\/button>/, ''), /<button/);
   assert.match(app, /\$\('#logMapPosition'\)\.textContent =/);
   for (const old of ['自動戰鬥控制', '開始指定掛機', '停止掛機', '更換掛機地圖', '本次掛機拾取統計'])
     assert.equal(html.includes(old) || app.includes(`'${old}'`), false, old);
