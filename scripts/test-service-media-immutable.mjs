@@ -1,4 +1,4 @@
-// G8L-211 media4: listed service media gets "private, immutable" + a strong ETag only after its bytes matched
+// G8L-211 media4: listed service media gets "public, immutable" + a strong ETag only after its bytes matched
 // the manifest hash once at startup. Offline: synthetic bytes in a temp folder, a fresh module instance per case.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,7 +15,7 @@ const moduleUrl = new URL('../ops/ro-stack/dashboard/service-entry-media-http.mj
 const sha = value => crypto.createHash('sha256').update(value).digest('hex');
 let instance = 0;
 const load = () => import(moduleUrl + '?case=' + ++instance);
-const IMMUTABLE = 'private, max-age=31536000, immutable';
+const IMMUTABLE = 'public, max-age=31536000, immutable';
 
 function response() {
   return {writeHead(status, headers) { this.status = status; this.headers = headers; }, end(body) { this.body = body; }};
@@ -41,7 +41,7 @@ const film = Buffer.from('0123456789abcdefghijklmnopqrstuvwxyz');
 const named = (bytes, len, ext = 'mp4', slot = 'slot') => `assets/ui-themes/test/${slot}.${sha(bytes).slice(0, len)}.${ext}`;
 
 for (const len of [16, 12]) {
-  test(`${len}-char hash name with matching bytes gets private immutable and a strong content ETag`, async t => {
+  test(`${len}-char hash name with matching bytes gets public immutable and a strong content ETag`, async t => {
     const name = named(film, len);
     const {rows, read} = fixture(t, [{name, bytes: film}]);
     const mod = await load();

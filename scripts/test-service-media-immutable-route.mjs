@@ -88,10 +88,10 @@ const call = (path, headers = {}, method = 'GET') => new Promise((done, fail) =>
   });
   req.on('error', fail); req.end();
 });
-const IMMUTABLE = 'private, max-age=31536000, immutable';
+const IMMUTABLE = 'public, max-age=31536000, immutable';
 
 for (const key of ['good16', 'good12']) {
-  test(`${key}: startup-verified film is private immutable, revalidates with 304, and Range still returns 206`, async () => {
+  test(`${key}: startup-verified film is public immutable, revalidates with 304, and Range still returns 206`, async () => {
     const {name} = files[key], etag = `"${sha(film)}"`;
     const full = await call(name);
     assert.equal(full.status, 200);

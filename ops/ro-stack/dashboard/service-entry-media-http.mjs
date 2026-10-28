@@ -46,7 +46,7 @@ export function serveServiceEntryMedia(pathname, content, response, request = {}
   const video = listed ? listed.type === 'video/mp4' : heimdall ? pathname.endsWith('.mp4') : kafra.video;
   const etag = `"${asset.sha256}"`;
   const headers = {...securityHeaders, 'content-type':listed ? listed.type : kafra ? kafra.type : video ? 'video/mp4' : 'image/webp',
-    'content-length':content.length, 'cache-control':listed ? 'private, max-age=31536000, immutable' : 'public, max-age=31536000, immutable',
+    'content-length':content.length, 'cache-control':'public, max-age=31536000, immutable',
     'x-content-type-options':'nosniff', etag, ...(video ? {'accept-ranges':'bytes'} : {})};
   if (etagMatches(request.headers?.['if-none-match'], etag)) {
     delete headers['content-length']; response.writeHead(304,headers); response.end(); return true;

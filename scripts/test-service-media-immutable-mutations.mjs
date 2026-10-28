@@ -16,7 +16,7 @@ const cases = [
   {name: 'unhashed-row-counts', edits: [['if (!row.hashed || row.cache', 'if (row.cache']]},
   {name: 'reverse-304', edits: [["if (etagMatches(request", "if (!etagMatches(request"]]},
   {name: 'weak-etag-compare-off', edits: [[".replace(/^W\\//, '')", '']]},
-  {name: 'public-instead-of-private', edits: [["'private, max-age=31536000, immutable'", "'public, max-age=31536000, immutable'"]]},
+  {name: 'private-instead-of-public', edits: [["'public, max-age=31536000, immutable'", "'private, max-age=31536000, immutable'"]]},
 ];
 for (const item of cases) {
   test(item.name + ' is killed', {timeout: 40_000}, () => {
