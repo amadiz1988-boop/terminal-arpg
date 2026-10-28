@@ -153,6 +153,9 @@ function routeEntries({ code, regexes }) {
 function clientLiteralEntries({ code }) {
   return [...code.matchAll(API_LITERAL)].map((m) => ({ kind: 'client-call', key: normalizePath(m[1]) }));
 }
+// Server files that write SSE frames: the basename starts a word with `sse` (state-sse.mjs, combat-sse.mjs). Anchored, so a name
+// that only contains the letters (ro-asset-resolver.mjs, whose `type === 'Weapon'` is an item type, not an event) is not scanned.
+export const SSE_SENDER_FILE = /(?:^|[/-])sse[\w-]*\.mjs$/;
 const quoted = (s) => [...s.matchAll(/['"]([\w:-]+)['"]/g)].map((m) => m[1]);
 function sseSendEntries({ code }) {
   const names = new Set();
@@ -401,7 +404,7 @@ export function scanRepo(root, opts = {}) {
   const serverTexts = serverFiles.map((rel) => ({ file: rel, t: load(rel), sf: ast(rel) }));
   for (const { file: rel, t, sf } of serverTexts) {
     add(rel, [...routeEntries(t), ...subRouteEntries(t, sf, methodNear), ...flows(rel, false), ...udpEntries(t), ...refsOf(rel).computed]);
-    if (/sse[\w-]*\.mjs$/.test(rel)) add(rel, [...sseSendEntries(t), ...sseTextSends(t, sf)]);
+    if (SSE_SENDER_FILE.test(rel)) add(rel, [...sseSendEntries(t), ...sseTextSends(t, sf)]);
     if (/pa-notify-relay\.mjs$/.test(rel)) add(rel, relayEntries(t));
   }
   const clientDir = join(root, CLIENT_ROOT);
