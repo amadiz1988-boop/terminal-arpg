@@ -6,6 +6,7 @@ import { resolve, sep } from 'node:path';
 import { brotliDecompressSync } from 'node:zlib';
 import { TextDecoder } from 'node:util';
 import { decodeSpr } from './ro-client-image.mjs';
+import { robePass } from './ro-appearance-robe-policy.mjs';
 
 export const LIMITS = Object.freeze({
   objEncMax: 262144, objDecMax: 8388608, framesMax: 2048, layersPerFrameMax: 64, dimMax: 1024,
@@ -279,7 +280,8 @@ function shardReferences(shard, descriptor, limits) {
       check(entry.spr === 'job' || entry.spr === 'shared', 'invalid robe SPR source');
       integer(entry.topLayer, 0, 2147483647, 'robe topLayer');
       keys(entry.pass, names, [], 'robe pass');
-      for (const value of Object.values(entry.pass)) check(value === 'BBBFFFBB', 'robe pass mismatch');
+      const [, job, sex] = /^(.*)-(male|female)$/.exec(shard.key);
+      for (const [group, value] of Object.entries(entry.pass)) check(value === robePass(action, job, sex, group), 'robe pass mismatch');
     }
     references.push({ entry, names });
   };
@@ -294,7 +296,7 @@ function shardReferences(shard, descriptor, limits) {
   };
   if (kind === 'jobsex') {
     colors(shard.body, 'body'); record(shard.robe, 'robe');
-    for (const [view, entry] of Object.entries(shard.robe)) { numericKey(view, 'robe view'); ref(entry, 'robe'); }
+    for (const [view, entry] of Object.entries(shard.robe)) { numericKey(view, 'robe view'); ref(entry, 'robe', view); }
   } else {
     record(shard.entries, 'entries');
     for (const [key, entry] of Object.entries(shard.entries)) {

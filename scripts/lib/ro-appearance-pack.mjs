@@ -3,6 +3,7 @@ import { existsSync, statSync, mkdirSync, writeFileSync, renameSync, readFileSyn
 import { dirname, join } from 'node:path';
 import { brotliCompressSync, constants } from 'node:zlib';
 import { decodeAct } from './ro-client-image.mjs';
+import { robePass } from './ro-appearance-robe-policy.mjs';
 
 export const GROUPS = Object.freeze({ stand: 0, walk: 8, sit: 16, attack: 32 });
 export const LIMITS = Object.freeze({ objEncMax: 262144, objDecMax: 8388608, framesMax: 2048, layersPerFrameMax: 64, dimMax: 1024 });
@@ -27,6 +28,7 @@ export function makeWriter({ out, maxFiles = 40000, maxBytes = 1024 ** 3 }) {
     }
     checkRss();
     const encoded = brotliCompressSync(bytes, { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } });
+    if (rel.startsWith('obj/')) check(encoded.length <= LIMITS.objEncMax, 'CAP_EXCEEDED encoded object');
     check(state.files + 1 <= maxFiles, 'CAP_EXCEEDED files');
     check(state.bytes + encoded.length <= maxBytes, 'CAP_EXCEEDED bytes');
     const info = { rel, sha256: digest, enc: encoded.length };
@@ -168,7 +170,11 @@ export function buildAppearance({ out, assets, client, jobMap = {}, hairMap = {}
     if (asset.kind === 'body' || asset.kind === 'robe') check(typeof asset.job === 'string' && /^[a-z0-9_-]+$/.test(asset.job), 'Invalid job');
     check(Number.isSafeInteger(asset.color ?? 0) && (asset.color ?? 0) >= 0, 'Invalid color');
     const identity = assetOrder(asset); check(!assetKeys.has(identity), 'Duplicate asset key'); assetKeys.add(identity);
-    if (asset.pass) check(Object.keys(asset.pass).every(group => group in GROUPS && asset.pass[group] === 'BBBFFFBB'), 'Unsupported robe pass override');
+    if (asset.kind === 'robe' && !asset.pass) {
+      const overrides = Object.fromEntries(Object.keys(GROUPS).map(group => [group, robePass(asset.id, asset.job, asset.sex, group)]).filter(([, pass]) => pass !== 'BBBFFFBB'));
+      if (Object.keys(overrides).length) asset.pass = overrides;
+    }
+    if (asset.pass) check(Object.keys(asset.pass).every(group => group in GROUPS && asset.pass[group] === robePass(asset.id, asset.job, asset.sex, group)), 'Unsupported robe pass override');
     const robe = asset.kind === 'robe' ? chooseRobeSprite(asset.jobSpr, asset.sharedSpr) : null;
     const spr = robe?.bytes ?? (asset.kind === 'robe' ? null : asset.spr);
     if (!spr || !asset.act || (asset.color > 0 && !asset.palette)) { missing.push({ key: asset.key, code: 'MISSING_RO_ASSET' }); continue; }
