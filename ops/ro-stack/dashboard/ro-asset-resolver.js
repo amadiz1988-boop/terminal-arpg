@@ -14,6 +14,16 @@
     entry.aegisName, entry.internalName, entry.scriptName, entry.zhHantName,
     entry.canonicalZhHant, entry.enName, ...(entry.aliases ?? []),
   ].filter((value) => value !== null && value !== undefined);
+  // G8L-211: items/equipment have two numeric id spaces that must never share a key space: itemId (the
+  // primary key) and viewId (a sprite number that often equals ANOTHER entry's itemId). Names/aliases live in
+  // the string lookup; ids live in byItemId/byViewId. A numeric query only ever reads byItemId.
+  const itemKinds = new Set(['items', 'equipment']);
+  const nameAliases = (kind, entry) => itemKinds.has(kind) ? aliases({ ...entry, itemId: null, viewId: null }) : aliases(entry);
+  const idKey = (value) => {
+    if (typeof value === 'number') return Number.isInteger(value) ? value : null;
+    const text = String(value ?? '').trim();
+    return /^[0-9]+$/u.test(text) ? Number(text) : null;
+  };
   // G8L-211 P-RENDER: name-fallback index for resolveItem, built once per loaded payload in the same
   // pass as the lookups. The old fallback re-normalized every alias of 5,558 catalog entries per call
   // (170-200 ms on a miss) and ran on every pushed frame. Candidate order (items, then equipment, catalog
@@ -26,6 +36,8 @@
   }
   function rebuild(payload) {
     const lookups = {};
+    const byItemId = { items: new Map(), equipment: new Map() };
+    const byViewId = { items: new Map(), equipment: new Map() };
     const itemNames = { exact: new Map(), loose: new Map() };
     for (const [kind, entries] of Object.entries(payload.indexes ?? {})) {
       const lookup = new Map();
@@ -33,7 +45,12 @@
       let order = kind === 'items' ? 0 : 1e7;
       for (const entry of entries) {
         const candidate = nameKind ? { entry, order: order++ } : null;
-        for (const value of aliases(entry)) {
+        if (itemKinds.has(kind)) {
+          const id = idKey(entry.itemId), view = idKey(entry.viewId);
+          if (id !== null && !byItemId[kind].has(id)) byItemId[kind].set(id, entry);
+          if (view !== null && !byViewId[kind].has(view)) byViewId[kind].set(view, entry);
+        }
+        for (const value of nameAliases(kind, entry)) {
           const key = normalize(value);
           if (key && !lookup.has(key)) lookup.set(key, entry);
           if (candidate) {
@@ -52,7 +69,7 @@
     }
     state = {
       version: payload.version, checkedAt: Date.now(), indexes: payload.indexes, lookups, npcsByMap,
-      itemNames, itemEntries: new Set(payload.indexes?.items ?? []), missNames: new Set(),
+      itemNames, itemEntries: new Set(payload.indexes?.items ?? []), missNames: new Set(), byItemId, byViewId,
     };
   }
   async function load(force = false) {
@@ -91,11 +108,20 @@
         'key', 'npcKey', 'aegisName', 'internalName', 'scriptName', 'name',
         'zhHantName', 'canonicalZhHant', 'enName',
       ];
-      for (const value of priority.map((key) => query[key])) {
-        const found = find(kind, value);
+      // A real itemId is authoritative for items/equipment: a miss must not fall through to viewId.
+      const hasItemId = itemKinds.has(kind) && idKey(query.itemId) > 0;
+      for (const field of priority) {
+        if (hasItemId && field === 'viewId') continue;
+        const found = itemKinds.has(kind) && (field === 'itemId' || field === 'viewId')
+          ? state[field === 'itemId' ? 'byItemId' : 'byViewId']?.[kind]?.get(idKey(query[field])) ?? null
+          : find(kind, query[field]);
         if (found) return found;
       }
       return null;
+    }
+    if (itemKinds.has(kind)) {
+      const id = idKey(query);
+      if (id !== null) return state.byItemId?.[kind]?.get(id) ?? null;
     }
     return state.lookups[kind]?.get(normalize(query)) ?? null;
   }
@@ -135,7 +161,12 @@
     const slotMatch = runtimeName.match(/^(.*?)\s+\[(\d+)\]\s*$/u);
     const baseName = slotMatch?.[1]?.trim() ?? runtimeName;
     const requestedSlots = slotMatch ? Number(slotMatch[2]) : null;
-    let indexed = find('items', query) ?? find('equipment', query);
+    // A real itemId is compared across items AND equipment first and is final (no viewId/name fallthrough).
+    const isObject = query && typeof query === 'object';
+    const queryId = idKey(isObject ? query.itemId : query);
+    let indexed = queryId !== null && (queryId > 0 || !isObject)
+      ? state.byItemId?.items?.get(queryId) ?? state.byItemId?.equipment?.get(queryId)
+      : find('items', query) ?? find('equipment', query);
     if (!indexed && baseName) {
       const normalizedBase = normalize(baseName);
       const candidates = state.missNames.has(normalizedBase) ? [] : itemNameCandidates(normalizedBase);

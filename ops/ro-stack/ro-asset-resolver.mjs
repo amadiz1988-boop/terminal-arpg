@@ -25,6 +25,19 @@ function valuesFor(entry) {
     entry.canonicalZhHant, entry.enName, ...(entry.aliases ?? []),
   ].filter((value) => value !== null && value !== undefined);
 }
+// G8L-211: items/equipment carry two numeric id spaces that must never share a key space: itemId
+// (the primary key; what inventory, auction and merchant rows carry) and viewId (a sprite number that
+// often equals ANOTHER entry's itemId). Names/aliases live in the string lookup; ids live in
+// byItemId/byViewId. A numeric query only ever reads byItemId.
+const itemKinds = new Set(['items', 'equipment']);
+function nameValuesFor(kind, entry) {
+  return itemKinds.has(kind) ? valuesFor({ ...entry, itemId: null, viewId: null }) : valuesFor(entry);
+}
+function idKey(value) {
+  if (typeof value === 'number') return Number.isInteger(value) ? value : null;
+  const text = String(value ?? '').trim();
+  return /^\d+$/u.test(text) ? Number(text) : null;
+}
 function signature() {
   return Object.values(indexFiles).map((name) => {
     const info = statSync(new URL(name, indexRoot));
@@ -39,14 +52,21 @@ function loadIndexes(force = false) {
   if (!force && cache?.sourceSignature === sourceSignature) return cache;
   const indexes = {};
   const lookups = {};
+  const byItemId = { items: new Map(), equipment: new Map() };
+  const byViewId = { items: new Map(), equipment: new Map() };
   for (const [kind, name] of Object.entries(indexFiles)) {
     const payload = JSON.parse(readFileSync(new URL(name, indexRoot), 'utf8'));
     const entries = payload.entries ?? [];
     const lookup = new Map();
     for (const entry of entries) {
-      for (const value of valuesFor(entry)) {
+      for (const value of nameValuesFor(kind, entry)) {
         const key = normalized(value);
         if (key && !lookup.has(key)) lookup.set(key, entry);
+      }
+      if (itemKinds.has(kind)) {
+        const id = idKey(entry.itemId), view = idKey(entry.viewId);
+        if (id !== null && !byItemId[kind].has(id)) byItemId[kind].set(id, entry);
+        if (view !== null && !byViewId[kind].has(view)) byViewId[kind].set(view, entry);
       }
     }
     indexes[kind] = entries;
@@ -58,23 +78,34 @@ function loadIndexes(force = false) {
     loadedAt: new Date().toISOString(),
     indexes: Object.freeze(indexes),
     lookups: Object.freeze(lookups),
+    byItemId, byViewId,
   });
   return cache;
 }
 function findEntry(kind, query) {
+  const state = loadIndexes();
   if (query && typeof query === 'object') {
     const priority = [
       'itemId', 'skillId', 'mobId', 'npcId', 'mapId', 'classId', 'viewId',
       'key', 'npcKey', 'aegisName', 'internalName', 'scriptName', 'name',
       'zhHantName', 'canonicalZhHant', 'enName',
     ];
-    for (const value of priority.map((key) => query[key])) {
-      const match = findEntry(kind, value);
+    // A real itemId is authoritative for items/equipment: a miss must not fall through to viewId.
+    const hasItemId = itemKinds.has(kind) && idKey(query.itemId) > 0;
+    for (const field of priority) {
+      if (hasItemId && field === 'viewId') continue;
+      const match = itemKinds.has(kind) && (field === 'itemId' || field === 'viewId')
+        ? state[field === 'itemId' ? 'byItemId' : 'byViewId'][kind].get(idKey(query[field])) ?? null
+        : findEntry(kind, query[field]);
       if (match) return match;
     }
     return null;
   }
-  return loadIndexes().lookups[kind].get(normalized(query)) ?? null;
+  if (itemKinds.has(kind)) {
+    const id = idKey(query);
+    if (id !== null) return state.byItemId[kind].get(id) ?? null;
+  }
+  return state.lookups[kind].get(normalized(query)) ?? null;
 }
 function assetFor(kind, entry) {
   let asset = null;
@@ -126,7 +157,7 @@ function itemNameIndex(state) {
   for (const kind of ['items', 'equipment']) {
     for (const entry of state.indexes[kind]) {
       const candidate = { kind, entry, order: order++ };
-      for (const value of valuesFor(entry)) {
+      for (const value of nameValuesFor(kind, entry)) {
         add(exact, normalized(value), candidate);
         add(loose, normalizedLooseItemName(value), candidate);
       }
@@ -145,6 +176,26 @@ function itemNameCandidates(state, normalizedBase, looseBase) {
     .map(({ kind, entry }) => ({ kind, entry }));
 }
 
+// Cross-kind lookup: a real itemId is compared across items AND equipment first and is final; only
+// a query without one may be answered by viewId/name keys.
+function findItemEntry(query) {
+  const state = loadIndexes();
+  const isObject = query && typeof query === 'object';
+  const id = idKey(isObject ? query.itemId : query);
+  if (id !== null && (id > 0 || !isObject)) {
+    for (const kind of ['items', 'equipment']) {
+      const entry = state.byItemId[kind].get(id);
+      if (entry) return { kind, entry };
+    }
+    return { kind: null, entry: null };
+  }
+  for (const kind of ['items', 'equipment']) {
+    const entry = findEntry(kind, query);
+    if (entry) return { kind, entry };
+  }
+  return { kind: null, entry: null };
+}
+
 export function resolveItemAsset(query) {
   const runtimeName = query && typeof query === 'object'
     ? String(query.name ?? '').trim()
@@ -152,8 +203,7 @@ export function resolveItemAsset(query) {
   const slotMatch = runtimeName.match(/^(.*?)\s+\[(\d+)\]\s*$/u);
   const baseName = slotMatch?.[1]?.trim() ?? runtimeName;
   const requestedSlots = slotMatch ? Number(slotMatch[2]) : null;
-  let kind = findEntry('items', query) ? 'items' : findEntry('equipment', query) ? 'equipment' : null;
-  let entry = kind ? findEntry(kind, query) : null;
+  let { kind, entry } = findItemEntry(query);
   if (!entry && baseName) {
     const normalizedBase = normalized(baseName);
     const looseBase = normalizedLooseItemName(baseName);
