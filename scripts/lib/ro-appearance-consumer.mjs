@@ -152,15 +152,21 @@ function validateSpr(bytes, limits) {
 }
 
 function validateMeta(meta, limits, counts) {
-  keys(meta, ['v', 'groups'], [], 'pack meta');
-  check(meta.v === 1, 'pack meta version mismatch');
+  const directional = meta.v === 2;
+  if (directional) keys(meta, ['v', 'group', 'dir', 'groups'], [], 'pack meta');
+  else keys(meta, ['v', 'groups'], [], 'pack meta');
+  check(meta.v === 1 || directional, 'pack meta version mismatch');
   record(meta.groups, 'meta.groups');
   const names = Object.keys(meta.groups);
   check(names.length > 0 && names.every((name) => own(GROUPS, name)), 'invalid action groups');
+  if (directional) {
+    integer(meta.dir, 0, 7, 'direction');
+    check(names.length === 1 && names[0] === meta.group, 'direction pack group mismatch');
+  }
   let frames = 0;
   for (const group of Object.values(meta.groups)) {
     keys(group, ['d'], [], 'action group');
-    check(Array.isArray(group.d) && group.d.length === 8, 'action group must have eight directions');
+    check(Array.isArray(group.d) && group.d.length === (directional ? 1 : 8), 'action group direction count mismatch');
     for (const direction of group.d) {
       keys(direction, ['iv', 'f'], [], 'direction');
       check(Number.isFinite(direction.iv) && direction.iv > 0, 'invalid interval iv');
@@ -286,13 +292,22 @@ function shardReferences(shard, descriptor, limits) {
       const [, job, sex] = /^(.*)-(male|female)$/.exec(shard.key);
       for (const [group, value] of Object.entries(entry.pass)) check(value === robePass(action, job, sex, group), 'robe pass mismatch');
     }
-    const add = (value, groups) => {
+    const add = (value, groups, dir) => {
       pathKind(value.obj, 'obj');
       integer(value.enc, 1, limits.objEncMax, 'object enc');
       integer(value.dec, 0, limits.objDecMax, 'object dec');
-      references.push({ entry: value, names: groups });
+      references.push({ entry: value, names: groups, dir });
     };
-    if (split) {
+    if (split && Object.keys(record(entry.objects, 'group objects')).some(key => key.includes('|'))) {
+      const expected = names.flatMap(group => Object.keys(entry.objects).some(key => key.startsWith(`${group}|`))
+        ? Array.from({ length: 8 }, (_, dir) => `${group}|${dir}`) : [group]);
+      keys(entry.objects, expected, [], 'direction group objects');
+      for (const key of expected) {
+        const [group, dir] = key.split('|'), value = entry.objects[key];
+        keys(value, ['obj', 'enc', 'dec'], [], 'direction group reference');
+        add(value, [group], dir === undefined ? undefined : Number(dir));
+      }
+    } else if (split) {
       keys(entry.objects, names, [], 'group objects');
       for (const group of names) {
         const value = entry.objects[group];
@@ -365,7 +380,7 @@ export async function readAppearance(store, rootRel, { expectedRoot = rootRel, s
   check(root.assetSet === hash([...allPaths].sort().join('\n')), 'assetSet mismatch');
   const objects = new Map();
   let decodedBytes = 0;
-  for (const { entry, names } of selectedRefs) {
+  for (const { entry, names, dir } of selectedRefs) {
     if (!objects.has(entry.obj)) {
       const file = await stored(store, entry.obj, limits.objEncMax, STORED_OUTPUT_MAX);
       check(file.encodedLength === entry.enc, 'object enc does not match actual Brotli bytes');
@@ -377,6 +392,8 @@ export async function readAppearance(store, rootRel, { expectedRoot = rootRel, s
     }
     const actual = Object.keys(objects.get(entry.obj).meta.groups).sort();
     check(actual.length === names.length && actual.every((name, i) => name === [...names].sort()[i]), 'reference groups do not match pack');
+    const meta = objects.get(entry.obj).meta;
+    check(dir === undefined ? meta.v === 1 : meta.v === 2 && meta.dir === dir && meta.group === names[0], 'reference direction does not match pack');
   }
   return { root, shards, objects, decodedBytes };
 }

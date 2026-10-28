@@ -73,8 +73,8 @@ for (const sourceRow of a.sources) {
     asset.palette.copy(originalSprBytes, originalSprBytes.length - 1024);
   }
   const originalSpr = decodeSpr(originalSprBytes);
-  for (const group of sourceRow.groups) for (let d = 0; d < 8; d++) {
-    const reference = original.actions[GROUPS[group] + d], actual = object.meta.groups[group].d[d];
+  for (const group of sourceRow.groups) for (const d of sourceRow.dir === undefined ? [0, 1, 2, 3, 4, 5, 6, 7] : [sourceRow.dir]) {
+    const reference = original.actions[GROUPS[group] + d], actual = object.meta.groups[group].d[sourceRow.dir === undefined ? d : 0];
     assert.equal(actual.f.length, reference.frames.length);
     // ACT <2.2 has no interval table; use #281's default delay converted back to ticks.
     const interval = original.version >= 2.2

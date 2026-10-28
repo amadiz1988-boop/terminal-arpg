@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, existsSync, readFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { pathToFileURL, fileURLToPath } from 'node:url';
 import { brotliCompressSync, constants } from 'node:zlib';
 import { buildAppearance, makePack, makeWriter, sha256, GROUPS } from '../../../scripts/lib/ro-appearance-pack.mjs';
 import { parsePack, readAppearance } from '../../../scripts/lib/ro-appearance-consumer.mjs';
@@ -63,7 +64,7 @@ export async function directionCase() {
         const actions = pack.meta.groups[group].d; assert.equal(actions.length, dirs.length);
         dirs.forEach((d, index) => {
           const action = actions[index]; assert.equal(action.iv, base + d + 0.25);
-          assert.deepEqual(action.f[0].l[0].slice(2, 8), [base + d, -(base + d), (base + d) % 2, 1, 1, base + d]);
+          assert.deepEqual(action.f[0].l[0].slice(2, 8), [base + d, 0 - (base + d), (base + d) % 2, 1, 1, base + d]);
           const srcFrame = group === 'stand' ? d : 8;
           const offset = 8 + srcFrame * (120 * 100 * 4 + 4) + 4;
           const width = srcFrame === 8 ? 2 : 120, height = srcFrame === 8 ? 2 : 100;
@@ -72,8 +73,9 @@ export async function directionCase() {
         });
       }
     }
-    assert.equal(entries[1].spr, 'job'); assert.equal(entries[1].topLayer, 3);
-    assert.deepEqual(entries[1].pass, { stand: 'BBBFFFBB', walk: 'BBBFFFBB', sit: 'BBBFFFBB', attack: 'BBBFFFBB' });
+    const robe = [...loaded.shards.values()].find(s => s.kind === 'jobsex').robe['1'];
+    assert.equal(robe.spr, 'job'); assert.equal(robe.topLayer, 3);
+    assert.deepEqual(robe.pass, { stand: 'BBBFFFBB', walk: 'BBBFFFBB', sit: 'BBBFFFBB', attack: 'BBBFFFBB' });
     assert.equal(loaded.objects.size, 11);
     assert.equal(loaded.decodedBytes, [...loaded.objects.values()].reduce((n, p) => n + p.dec, 0));
     assert.equal(built.state.files, 14); // 11 objects, two shards, one root; head/robe share h16s.
@@ -86,6 +88,40 @@ export async function directionCase() {
   });
 }
 
+export async function allDirectionsCase() {
+  return withStore(async dir => {
+    const data = input();
+    for (let a = 8; a < 40; a++) data.act.writeInt32LE(a % 8, 16 + a * 92 + 48);
+    const built = buildAppearance({ out: dir, client, assets: [{ kind: 'head', id: 1, sex: 'male', ...data }] });
+    const loaded = await readAppearance(dir, built.rootRel), entry = [...loaded.shards.values()][0].entries['1'].male;
+    assert.deepEqual(Object.keys(entry.objects), Object.keys(GROUPS).flatMap(g => Array.from({ length: 8 }, (_, d) => `${g}|${d}`)));
+    assert.equal(loaded.objects.size, 32);
+    assert.equal(built.sources.length, 32);
+    for (const row of built.sources) {
+      const pack = loaded.objects.get(row.obj); assert.equal(pack.meta.dir, row.dir);
+      assert.equal(pack.meta.groups[row.groups[0]].d[0].iv, GROUPS[row.groups[0]] + row.dir + 0.25);
+    }
+  });
+}
+export async function cliCase() {
+  return withStore(async dir => {
+    const data = input(), raw = join(dir, 'raw'); mkdirSync(join(raw, 'fixture'), { recursive: true });
+    const files = {};
+    for (const kind of ['spr', 'act']) {
+      writeFileSync(join(raw, 'fixture', `input.${kind}`), data[kind]);
+      files[`input.${kind}`] = { variants: [{ source: 'fixture.grf', safePath: `input.${kind}`, sha256: sha256(data[kind]) }] };
+    }
+    const inventory = { files, categories: Object.fromEntries(['head', 'robe', 'body', 'hair'].map(kind => [kind, { records: kind === 'head' ? [{ view: 1, sex: 'male', complete: true, files: Object.keys(files) }] : [] }])) };
+    const inv = join(dir, 'inventory.json'), selection = join(dir, 'selection.json');
+    writeFileSync(inv, JSON.stringify(inventory)); writeFileSync(selection, JSON.stringify({ head: { ids: [1] } }));
+    const cli = fileURLToPath(new URL('../../../scripts/build-ro-appearance.mjs', import.meta.url));
+    const oracle = fileURLToPath(new URL('../../../scripts/lib/ro-client-image.mjs', import.meta.url));
+    const result = spawnSync(process.execPath, ['--max-old-space-size=512', cli, '--inventory', inv, '--selection', selection, '--raw', raw, '--out', join(dir, 'out'), '--oracle', oracle], { encoding: 'utf8', timeout: 60000 });
+    assert.equal(result.error, undefined); assert.equal(result.signal, null); assert.equal(result.status, 0, result.stderr);
+    const report = JSON.parse(result.stdout); assert.equal(report.pass, true); assert.equal(report.goldenDirections, 32);
+    assert.equal(report.entries, 11); assert.equal(report.written, 0); assert.equal(report.deterministic, true);
+  });
+}
 export async function invalidCase(mode) {
   return withStore(async dir => {
     const built = buildAppearance({ out: dir, client, assets: [{ kind: 'head', id: 1, sex: 'male', ...input() }] });
@@ -97,13 +133,15 @@ export async function invalidCase(mode) {
     else if (mode === 'extra') entry.objects['stand|8'] = entry.objects['stand|0'];
     else if (mode === 'wrong-group') entry.objects['stand|0'] = entry.objects.walk;
     else if (mode === 'accounting') entry.objects['stand|1'].dec++;
+    else if (mode === 'reordered') entry.objects = Object.fromEntries(Object.entries(entry.objects).reverse());
     else throw Error('Unknown mode');
     const writer = makeWriter({ out: dir }), bytes = Buffer.from(JSON.stringify(shard)), rel = `shard/head-1-1.${sha256(bytes).slice(0, 16)}.json`;
     writer.put(rel, bytes);
     const root = structuredClone(loaded.root); root.shards.head = [[rel, 1, 1]];
     root.assetSet = sha256([...new Set([rel, ...Object.values(entry.objects).map(r => r.obj)])].sort((a, b) => a.localeCompare(b, 'en')).join('\n'));
     const rootBytes = Buffer.from(JSON.stringify(root)), rootRel = `root.${sha256(rootBytes).slice(0, 16)}.json`; writer.put(rootRel, rootBytes);
-    await assert.rejects(() => readAppearance(dir, rootRel), /direction|group|object dec/);
+    if (mode === 'reordered') assert.equal((await readAppearance(dir, rootRel)).objects.size, loaded.objects.size);
+    else await assert.rejects(() => readAppearance(dir, rootRel), /direction|group|object dec/);
   });
 }
 export async function stopCase() {

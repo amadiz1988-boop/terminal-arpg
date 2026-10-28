@@ -100,24 +100,28 @@ function encodeRle(pixels) {
   }
   return Buffer.from(bytes);
 }
-export function makePack(sprBytes, actBytes, groups = Object.keys(GROUPS), palette) {
+export function makePack(sprBytes, actBytes, groups = Object.keys(GROUPS), palette, direction) {
   check(groups.length > 0 && new Set(groups).size === groups.length && groups.every(g => g in GROUPS), 'Invalid groups');
+  check(direction === undefined || (groups.length === 1 && Number.isInteger(direction) && direction >= 0 && direction < 8), 'Invalid direction');
   check(actBytes.length >= 16 && actBytes[0] === 65 && actBytes[1] === 67, 'Invalid ACT magic');
   const act = decodeAct(actBytes), used = [new Map(), new Map()];
   const selected = Object.keys(GROUPS).filter(g => groups.includes(g) && act.actions.length >= GROUPS[g] + 8);
   const wanted = [new Set(), new Set()];
-  for (const group of selected) for (const action of act.actions.slice(GROUPS[group], GROUPS[group] + 8)) for (const frame of action.frames) for (const layer of frame.layers) {
+  const directions = group => direction === undefined ? act.actions.slice(GROUPS[group], GROUPS[group] + 8) : [act.actions[GROUPS[group] + direction]];
+  for (const group of selected) for (const action of directions(group)) for (const frame of action.frames) for (const layer of frame.layers) {
     if (layer.spriteIndex < 0) continue;
     check(layer.spriteType === 0 || layer.spriteType === 1, 'Invalid SPR type');
     wanted[layer.spriteType].add(layer.spriteIndex);
   }
   check(wanted[0].size + wanted[1].size <= LIMITS.framesMax, 'CAP_EXCEEDED sprite frames');
   const raw = readSpr(sprBytes, wanted);
-  const meta = { v: 1, groups: {} };
+  // v1 remains byte-compatible. Direction packs identify their source explicitly, never by key order.
+  const meta = direction === undefined ? { v: 1, groups: {} } : { v: 2, group: groups[0], dir: direction, groups: {} };
   let frames = 0;
   for (const name of selected) {
     const base = GROUPS[name];
-    meta.groups[name] = { d: act.actions.slice(base, base + 8).map((action, d) => {
+    meta.groups[name] = { d: directions(name).map((action, index) => {
+      const d = direction ?? index;
       // #281 rounds delay for its PNG preview. RAP1 keeps ACT v2.2+ raw interval, whose table is at EOF.
       const iv = act.version >= 2.2 ? actBytes.readFloatLE(actBytes.length - act.actions.length * 4 + (base + d) * 4) : action.delay / 25;
       check(Number.isFinite(iv) && iv > 0, 'Invalid ACT interval');
@@ -154,7 +158,7 @@ export function makePack(sprBytes, actBytes, groups = Object.keys(GROUPS), palet
   check(dec <= LIMITS.objDecMax, 'CAP_EXCEEDED decoded pixels');
   check(!palette || palette.length === 1024, 'Invalid palette'); parts.push(palette ?? raw.palette);
   const metadata = json(meta), h = Buffer.alloc(8); h.write('RAP1'); h.writeUInt32LE(metadata.length, 4);
-  return { bytes: Buffer.concat([h, metadata, ...parts]), dec, groups: selected };
+  return { bytes: Buffer.concat([h, metadata, ...parts]), dec, groups: selected, ...(direction === undefined ? {} : { dir: direction }) };
 }
 
 export function chooseRobeSprite(jobSpr, sharedSpr) {
@@ -199,12 +203,16 @@ export function buildAppearance({ out, assets, client, jobMap = {}, hairMap = {}
     const perGroup = asset.kind === 'body' || asset.kind === 'hair';
     const combined = perGroup ? null : makePack(spr, asset.act, available, asset.palette);
     const split = combined !== null && encode(combined.bytes).length > LIMITS.objEncMax;
-    const packs = perGroup || split ? available.map(g => makePack(spr, asset.act, [g], asset.palette)) : [combined];
-    // Check every split group before putting any of them, so an oversized later group leaves no partial pack.
+    let packs = perGroup || split ? available.map(g => makePack(spr, asset.act, [g], asset.palette)) : [combined];
+    if (split) packs = packs.flatMap(pack => encode(pack.bytes).length <= LIMITS.objEncMax ? [pack]
+      : Array.from({ length: 8 }, (_, dir) => makePack(spr, asset.act, pack.groups, asset.palette, dir)));
+    // Preflight every final direction/group before writing ANY part of this original pack.
+    const oversized = [];
     if (split) for (const pack of packs) {
       const enc = encode(pack.bytes).length;
-      check(enc <= LIMITS.objEncMax, `CAP_EXCEEDED encoded object ${asset.kind}:${asset.id}:${asset.sex} ${pack.groups[0]} ${enc}`);
+      if (enc > LIMITS.objEncMax) oversized.push(`${pack.groups[0]}${pack.dir === undefined ? '' : `|${pack.dir}`} ${enc}`);
     }
+    check(!oversized.length, `CAP_EXCEEDED encoded object ${asset.kind}:${asset.id}:${asset.sex} ${oversized.join(', ')}`);
     const grouped = split ? { groups: available.map(g => letters[g]).join(''), objects: {} } : null;
     for (const pack of packs) {
       const groups = pack.groups;
@@ -212,7 +220,8 @@ export function buildAppearance({ out, assets, client, jobMap = {}, hairMap = {}
       const info = writer.put(rel, pack.bytes); check(info.enc <= LIMITS.objEncMax, 'CAP_EXCEEDED encoded object');
       const entry = { obj: rel, enc: info.enc, dec: pack.dec };
       if (!perGroup) entry.groups = pack.groups.map(g => letters[g]).join('');
-      if (split) grouped.objects[groups[0]] = { obj: entry.obj, enc: entry.enc, dec: entry.dec };
+      if (split && pack.dir !== undefined) grouped.objects[`${groups[0]}|${pack.dir}`] = { obj: entry.obj, enc: entry.enc, dec: entry.dec };
+      else if (split) grouped.objects[groups[0]] = { obj: entry.obj, enc: entry.enc, dec: entry.dec };
       if (asset.kind === 'robe') {
         entry.spr = robe.spr; entry.topLayer = asset.topLayer ?? 0;
         entry.pass = Object.fromEntries(pack.groups.map(g => [g, asset.pass?.[g] ?? 'BBBFFFBB']));
@@ -224,7 +233,7 @@ export function buildAppearance({ out, assets, client, jobMap = {}, hairMap = {}
       } else if (asset.kind === 'head') (shard.entries[asset.id] ??= {})[asset.sex] = grouped ?? entry;
       else if (asset.kind === 'body') (shard.body[asset.color ?? 0] ??= {})[groups[0]] = entry;
       else ((shard.entries[`${asset.id}-${asset.sex}`] ??= {})[asset.color ?? 0] ??= {})[groups[0]] = entry;
-      sources.push({ key: asset.key, groups: pack.groups, obj: rel, spr: robe?.spr, actSha256: sha256(asset.act), sprSha256: sha256(spr) });
+      sources.push({ key: asset.key, groups: pack.groups, ...(pack.dir === undefined ? {} : { dir: pack.dir }), obj: rel, spr: robe?.spr, actSha256: sha256(asset.act), sprSha256: sha256(spr) });
     }
     checkRss();
   }

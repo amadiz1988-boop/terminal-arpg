@@ -4,7 +4,7 @@
 
 ## 模組
 
-- `scripts/lib/ro-appearance-pack.mjs`：`makePack(spr, act, groups?, palette?)`、`makeWriter({out})`、`buildAppearance({out, assets, client, jobMap?, hairMap?})`。
+- `scripts/lib/ro-appearance-pack.mjs`：`makePack(spr, act, groups?, palette?, direction?)`、`makeWriter({out})`、`buildAppearance({out, assets, client, jobMap?, hairMap?})`。
 - `scripts/lib/ro-appearance-consumer.mjs`：獨立 schema／limits 驗證、`parsePack(bytes)`、`decodeStoredContent(encoded, maxOutputLength?)`、`readAppearance(store, rootRel, options?)`。
 - `scripts/build-ro-appearance.mjs`：G1b inventory 選材、來源 SHA 驗證、真建置／原 ACT oracle／重跑／雙 store 比對。原始及衍生素材和建置報告一律留在 repo 外。
 
@@ -33,6 +33,16 @@ const firstPaint = await readAppearance(store, rootRel, {
 G4 的 `--shard js:<normalized-job>-<male|female>` 產該職業性別的全部 robe；另傳 `--metadata <原 G1 inventory.json>`，用其已記錄路徑／SHA 讀 Client robe tables。`--inventory` 仍用 G1b 修正清單。分片與 assemble 必須使用同一組 inventory／metadata（兩者雜湊共同進 client 身份），缺來源只記 missing，不跨職業／view 補件。輸出路徑依實際父目錄解析並正規化 Windows 大小寫，禁止把 store／checkpoint 放進 repo。
 
 G5 尚未提供 inventory CLI：現有 v1 `hairMap` 是數字 ID→style 的平面表，但原 G1 男女性別對照不同；不得只取單一性別或默默換 schema。全量也尚未通過：真實 head 2803 的 RAP1 Brotli 超過 256 KiB，依合約停止，不抬上限或跳過素材。
+
+## r3 超限組的方向拆包（ASSET-CONTRACT §r5）
+
+只有原 head／robe 合包 encoded >262,144 B 才改按原 group 拆；只有仍超限的 group 再按 dir 0–7 拆。未超組仍用 `group` key，同 entry 可有 `walk` 與 `stand|0`…`stand|7`，同 group 不可混用兩種 key，也不可漏方向。robe 的 `spr/pass/topLayer` 仍在 entry 外層。所有最終 group／direction pack 先一起預檢，再開始該原 pack 的任何落檔；單方向超限時錯誤列出該素材全部失敗的 `group|dir bytes`，不抬限、不記 missing。
+
+`direction` 只接受一個 group 與整數 0–7；依 roBrowser `Action.readActions` 原陣列順序及 `EntityRender` 的 action×8＋dir 讀取。未指定時沿用原 RAP1 metadata `{v:1,groups:{group:{d:[八方向]}}}`，single／group pack 內容格式不變。指定方向時仍為 RAP1 容器，metadata 改為 `{v:2,group:"stand",dir:3,groups:{stand:{d:[單方向]}}}`；`v:2` 是 pack metadata 版本，**不是 root v2**。consumer 嚴格驗 group、dir 與方向數，再把 shard ref key 綁到 metadata，不靠 key 列舉／排序猜方向。
+
+`makePack` 方向回傳與 `buildAppearance.sources` 額外帶 `dir`；`readAppearance.objects` 仍以實際 h16 為 key，每個值保留自己的 metadata。assetSet、enc／dec 與去重帳均依實際引用物件；assemble 既有多 ref 展開可直接沿用。CLI golden 依 sources.dir 對原 ACT 的對應方向比對。原創 `tests/ops/ro-appearance-r3-dir.test.ts` 走既有 Vitest 入口，包含 strict reader、writer→consumer／CLI、預檢及記憶體變異。
+
+真素材 2301 男女可產方向包；2803 sit 仍有單方向超限，必須 STOP，不能把該 view 當成完成或以其他組的成功代替。root v2／G5／全量仍另行處理。
 
 ## 可重現驗收
 
