@@ -18,7 +18,10 @@ function fixture(t,{graceful=false,busyPortFile=false,portState='closed',taskkil
   const exit=()=>{if(!alive)return;alive=false;child.exitCode=0;child.emit('exit',0,null);};
   const remove=fs.rmSync.bind(fs),read=fs.readFileSync.bind(fs);
   t.mock.method(fs,'rmSync',(file,options)=>{if(alive)removedWhileAlive.push(String(file));return remove(file,options);});
-  t.mock.method(fs.promises,'rm',async(file,options)=>{if(alive)removedWhileAlive.push(String(file));return remove(file,options);});
+  t.mock.method(fs.promises,'rm',async(file,options)=>{
+    assert.deepEqual(options,{recursive:true,force:true,maxRetries:10});
+    if(alive)removedWhileAlive.push(String(file));return remove(file,options);
+  });
   if(busyPortFile)t.mock.method(fs,'readFileSync',(file,...args)=>{
     if(String(file).endsWith('DevToolsActivePort'))throw Object.assign(Error('Chrome is still writing the endpoint'),{code:'EBUSY'});
     return read(file,...args);
@@ -92,8 +95,11 @@ test('reports independent root exit deadline and retains a profile still in use'
 
 test('reports native profile-removal failure instead of success',async t=>{
   const f=fixture(t,{graceful:true}),browser=await launchChrome(process.execPath);
-  t.mock.method(fs.promises,'rm',async()=>{throw Object.assign(Error('exclusive handle still open'),{code:'EBUSY'});});
-  assert.deepEqual(await browser.cleanup(),{browser:true,listener:true,profile_removed:false,retained_profile:f.profile,cleanup_error:'EBUSY'});
+  t.mock.method(fs.promises,'rm',async(_file,options)=>{
+    assert.deepEqual(options,{recursive:true,force:true,maxRetries:10});
+    throw Object.assign(Error('exclusive handle still open after maxRetries'),{code:'EBUSY'});
+  });
+  assert.deepEqual(await browser.cleanup(),{browser:false,listener:true,profile_removed:false,retained_profile:f.profile,cleanup_error:'EBUSY'});
   assert.equal(fs.existsSync(f.profile),true);assert.equal(f.kills,1);assert.deepEqual(f.wmiCalls,[]);
 });
 
@@ -124,7 +130,7 @@ for(const portState of ['open','error','hung']){
     const f=fixture(t,{portState}),browser=await launchChrome(process.execPath),closing=browser.cleanup();
     await advance(t,15000);await closing;f.exit();
     const settled=browser.settleCleanup();await advance(t,1000);
-    assert.deepEqual(await settled,{browser:true,listener:false,profile_removed:false,retained_profile:f.profile,cleanup_error:'BROWSER_CLEANUP_TIMEOUT:listener'});
+    assert.deepEqual(await settled,{browser:false,listener:false,profile_removed:false,retained_profile:f.profile,cleanup_error:'BROWSER_CLEANUP_TIMEOUT:listener'});
     assert.equal(fs.existsSync(f.profile),true);assert.deepEqual(f.removedWhileAlive,[]);assert.equal(f.kills,1);assert.deepEqual(f.wmiCalls,[]);
   });
 }
@@ -135,18 +141,18 @@ for(const removal of ['error','hung']){
     await advance(t,15000);await closing;f.exit();
     t.mock.method(fs.promises,'rm',()=>removal==='hung'?new Promise(()=>{}):Promise.reject(Object.assign(Error('busy'),{code:'EBUSY'})));
     const settled=browser.settleCleanup();await advance(t,4000);
-    assert.deepEqual(await settled,{browser:true,listener:true,profile_removed:false,retained_profile:f.profile,
+    assert.deepEqual(await settled,{browser:false,listener:true,profile_removed:false,retained_profile:f.profile,
       cleanup_error:removal==='hung'?'BROWSER_CLEANUP_TIMEOUT:profile':'EBUSY'});
     assert.equal(fs.existsSync(f.profile),true);assert.equal(f.kills,1);assert.deepEqual(f.wmiCalls,[]);
   });
 }
 
-test('settlement fails closed when OS tree proof failed despite a later root exit',{timeout:10000},async t=>{
+test('settlement reports root exit and profile removal despite a prior taskkill failure',{timeout:10000},async t=>{
   const f=fixture(t,{taskkillFails:true}),browser=await launchChrome(process.execPath),closing=browser.cleanup();
-  await advance(t,15000);await closing;f.exit();
-  assert.deepEqual(await browser.settleCleanup(),{browser:false,listener:true,profile_removed:false,retained_profile:f.profile,
-    cleanup_error:'BROWSER_CLEANUP_FAILED:tree'});
-  assert.equal(fs.existsSync(f.profile),true);assert.deepEqual(f.removedWhileAlive,[]);assert.equal(f.kills,1);assert.deepEqual(f.wmiCalls,[]);
+  await advance(t,15000);const initial=await closing;f.exit();
+  assert.deepEqual(await browser.settleCleanup(),{browser:true,listener:true,profile_removed:true});
+  assert.equal(initial.browser,false);assert.equal(initial.profile_removed,false);
+  assert.equal(fs.existsSync(f.profile),false);assert.deepEqual(f.removedWhileAlive,[]);assert.equal(f.kills,1);assert.deepEqual(f.wmiCalls,[]);
 });
 
 test('bounds profile removal with its independent four-second deadline',async t=>{
@@ -155,6 +161,6 @@ test('bounds profile removal with its independent four-second deadline',async t=
   let done=false;const closing=browser.cleanup().then(result=>{done=true;return result;});
   await turn();await advance(t,3750);assert.equal(done,false);
   await advance(t,250);assert.equal(done,true);
-  assert.deepEqual(await closing,{browser:true,listener:true,profile_removed:false,retained_profile:f.profile,cleanup_error:'BROWSER_CLEANUP_TIMEOUT:profile'});
+  assert.deepEqual(await closing,{browser:false,listener:true,profile_removed:false,retained_profile:f.profile,cleanup_error:'BROWSER_CLEANUP_TIMEOUT:profile'});
   assert.equal(f.kills,1);assert.deepEqual(f.wmiCalls,[]);
 });

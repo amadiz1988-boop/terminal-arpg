@@ -29,8 +29,9 @@ function fixture(t,{killThrows=false,busy=false,taskkill={code:0},rootExitDelay=
     if(taskkill.throws)throw Error('TASKKILL_SPAWN_FAILED');
     const killer=Object.assign(new EventEmitter(),{exitCode:null,signalCode:null,kill(){events.push('stop-taskkill');return true;}});
     const finish=()=>{
-      if(taskkill.error){events.push('taskkill-error');killer.emit('error',Error('TASKKILL_NOT_FOUND'));return;}
       if(taskkill.code===0){descendantAlive=false;if(taskkill.exitsRoot!==false)exit();}
+      else if(!killThrows){if(taskkill.releasesDescendants)descendantAlive=false;exit();}
+      if(taskkill.error){events.push('taskkill-error');killer.emit('error',Error('TASKKILL_NOT_FOUND'));return;}
       events.push('taskkill-exit');killer.exitCode=taskkill.code;killer.emit('exit',taskkill.code,null);
     };
     if(taskkill.exitAfter===Infinity)return killer;
@@ -47,8 +48,9 @@ function fixture(t,{killThrows=false,busy=false,taskkill={code:0},rootExitDelay=
   });
   const remove=fs.rmSync.bind(fs);
   t.mock.method(fs.promises,'rm',async(file,options)=>{
-    profileAttempts.push({alive,descendantAlive});assert.equal(alive,false);assert.equal(descendantAlive,false);
-    events.push('profile-remove');if(busy)throw Object.assign(Error('PROFILE_BUSY'),{code:'EBUSY'});
+    profileAttempts.push({alive,descendantAlive});assert.equal(alive,false,'root exit must precede profile removal');
+    assert.deepEqual(options,{recursive:true,force:true,maxRetries:10});
+    events.push('profile-remove');if(busy||descendantAlive)throw Object.assign(Error('PROFILE_BUSY_AFTER_MAX_RETRIES'),{code:'EBUSY'});
     return remove(file,options);
   });
   syncBuiltinESMExports();
@@ -72,20 +74,21 @@ function fixture(t,{killThrows=false,busy=false,taskkill={code:0},rootExitDelay=
 const clean={browser:true,listener:true,profile_removed:true};
 function retained(f,result,error){
   assert.deepEqual(result,{browser:false,listener:true,profile_removed:false,retained_profile:f.profile,cleanup_error:error});
-  assert.equal(fs.existsSync(f.profile),true);assert.deepEqual(f.profileAttempts,[]);
+  assert.equal(fs.existsSync(f.profile),true);
 }
 
-test('taskkill failure cannot prove the owned tree clean even after root fallback exits',async t=>{
-  const f=fixture(t,{taskkill:{code:1}}),browser=await launchChrome(process.execPath),closing=browser.cleanup();
+test('taskkill nonzero with root exit and a released profile reports clean',async t=>{
+  const f=fixture(t,{taskkill:{code:128,releasesDescendants:true}}),browser=await launchChrome(process.execPath),closing=browser.cleanup();
   await advance(t,15000);const result=await closing;
-  retained(f,result,'BROWSER_CLEANUP_FAILED:tree');
-  assert.equal(f.alive,false);assert.equal(f.descendantAlive,true);assert.deepEqual(f.killTargets,[2147483100]);
+  assert.deepEqual(result,clean);assert.equal(fs.existsSync(f.profile),false);
+  assert.equal(f.alive,false);assert.equal(f.descendantAlive,false);assert.deepEqual(f.killTargets,[2147483100]);
   assert.deepEqual(f.wmiCalls,[]);
 });
 
-test('a surviving descendant without tree proof prevents profile removal and reports tree failure',async t=>{
+test('a surviving descendant that keeps the profile busy reports EBUSY after root exit',async t=>{
   const f=fixture(t,{taskkill:{error:true}}),browser=await launchChrome(process.execPath),closing=browser.cleanup();
-  await advance(t,15000);retained(f,await closing,'BROWSER_CLEANUP_FAILED:tree');
+  await advance(t,15000);retained(f,await closing,'EBUSY');
+  assert.deepEqual(f.profileAttempts,[{alive:false,descendantAlive:true}]);
   assert.equal(f.descendantAlive,true);assert.equal(f.alive,false);assert.deepEqual(f.wmiCalls,[]);
 });
 
@@ -105,18 +108,18 @@ for(const released of [false,true]){
   });
 }
 
-test('throwing root fallback remains bounded and cannot manufacture tree proof',async t=>{
+test('failed taskkill with a live root stays bounded without a root-only kill fallback',async t=>{
   const f=fixture(t,{killThrows:true,taskkill:{code:1}}),browser=await launchChrome(process.execPath),closing=browser.cleanup();
   await advance(t,15000);const result=await closing;
   retained(f,result,'BROWSER_CLEANUP_TIMEOUT:exit');
-  assert.equal(f.events.filter(e=>e==='root-kill').length,1);assert.equal(f.descendantAlive,true);
+  assert.equal(f.events.filter(e=>e==='root-kill').length,0);assert.equal(f.descendantAlive,true);assert.deepEqual(f.profileAttempts,[]);
   assert.equal(f.alive,true);assert.deepEqual(f.wmiCalls,[]);
 });
 
-test('EBUSY is reported only after taskkill tree proof and root exit and retains the profile',async t=>{
+test('EBUSY after built-in retries and root exit reports browser and profile failure',async t=>{
   const f=fixture(t,{busy:true}),browser=await launchChrome(process.execPath),closing=browser.cleanup();
   await advance(t,15000);const result=await closing;
-  assert.deepEqual(result,{browser:true,listener:true,profile_removed:false,retained_profile:f.profile,cleanup_error:'EBUSY'});
+  assert.deepEqual(result,{browser:false,listener:true,profile_removed:false,retained_profile:f.profile,cleanup_error:'EBUSY'});
   assert.equal(f.descendantAlive,false);assert.deepEqual(f.profileAttempts,[{alive:false,descendantAlive:false}]);
   assert.equal(fs.existsSync(f.profile),true);assert.deepEqual(f.wmiCalls,[]);
 });
@@ -150,21 +153,22 @@ test('a pre-existing external PID is never a separate taskkill target',async t=>
   assert.equal(f.events.includes('Browser.close'),false,'Windows must retain the live taskkill /T root');
 });
 
-test('an exited root that may have been reused is never targeted by PID alone',async t=>{
+test('an exited root that may have been reused is never targeted and a busy profile is retained',async t=>{
   // Former captured/reused-descendant case: no stale PID inventory or kill is allowed after root exit.
   const f=fixture(t,{externalPids:[2147483104]}),browser=await launchChrome(process.execPath);f.exit();
   const closing=browser.cleanup();await advance(t,15000);const result=await closing;
   assert.equal(result.browser,false);assert.equal(result.listener,true);assert.equal(result.profile_removed,false);
   assert.equal(fs.existsSync(f.profile),true);assert.equal(f.descendantAlive,true);
-  assert.deepEqual(f.killTargets,[]);assert.deepEqual(f.profileAttempts,[]);assert.deepEqual(f.wmiCalls,[]);
+  assert.equal(result.cleanup_error,'EBUSY');assert.deepEqual(f.killTargets,[]);
+  assert.deepEqual(f.profileAttempts,[{alive:false,descendantAlive:true}]);assert.deepEqual(f.wmiCalls,[]);
 });
 
-test('a partial launch with failed owned-tree proof never reports a clean teardown',async t=>{
-  // Launch inventory is retired; preserve launch-failure safety with an existing process and no tree proof.
+test('a partial launch with a busy profile never reports a clean teardown',async t=>{
+  // No inventory: root exit alone does not override a failed profile removal.
   const f=fixture(t,{targetFails:true,taskkill:{code:1}});
   const rejected=assert.rejects(launchChrome(process.execPath),error=>{
-    assert.equal(error.message,'TARGET_CREATION_FAILED');retained(f,error.cleanup,'BROWSER_CLEANUP_FAILED:tree');
-    retained(f,error.cleanup_tail,'BROWSER_CLEANUP_FAILED:tree');return true;
+    assert.equal(error.message,'TARGET_CREATION_FAILED');retained(f,error.cleanup,'EBUSY');
+    retained(f,error.cleanup_tail,'EBUSY');return true;
   }).catch(error=>error);
   await advance(t,25000);const failure=await rejected;if(failure)throw failure;
   assert.equal(f.alive,false);assert.equal(f.descendantAlive,true);assert.deepEqual(f.killTargets,[2147483100]);

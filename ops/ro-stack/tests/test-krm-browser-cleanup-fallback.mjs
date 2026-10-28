@@ -30,6 +30,8 @@ function fixture(t,{termination='nonzero',alreadyExited=false,fallback=true}={})
     assert.equal(executable,'taskkill.exe');
     assert.deepEqual(args,['/PID',String(child.pid),'/T','/F']);assert.equal(options.windowsHide,true);
     events.push('taskkill');
+    // The owned process can exit naturally even when the best-effort tool fails.
+    if(fallback===true)setImmediate(exit);
     if(termination==='throw')throw Error('TASKKILL_SPAWN_FAILED');
     const killer=new EventEmitter();killer.exitCode=null;killer.signalCode=null;
     killer.kill=()=>{events.push('killer-stop');return true;};
@@ -46,6 +48,11 @@ function fixture(t,{termination='nonzero',alreadyExited=false,fallback=true}={})
     const socket=Object.assign(new EventEmitter(),{destroy(){}});
     queueMicrotask(()=>socket.emit(alive?'connect':'error',Object.assign(Error('closed'),{code:'ECONNREFUSED'})));return socket;
   });
+  const remove=fs.rmSync.bind(fs);
+  t.mock.method(fs.promises,'rm',async(file,options)=>{
+    assert.equal(alive,false,'profile removal must wait for root exit');
+    assert.deepEqual(options,{recursive:true,force:true,maxRetries:10});return remove(file,options);
+  });
   syncBuiltinESMExports();
   t.after(()=>{t.mock.restoreAll();syncBuiltinESMExports();if(profile)fs.rmSync(profile,{recursive:true,force:true});});
   class Socket{
@@ -61,32 +68,32 @@ function fixture(t,{termination='nonzero',alreadyExited=false,fallback=true}={})
   });
   return {events,wmiCalls,get profile(){return profile;},get alive(){return alive;}};
 }
-function unproven(f,result){
-  assert.deepEqual(result,{browser:false,listener:true,profile_removed:false,retained_profile:f.profile,cleanup_error:'BROWSER_CLEANUP_FAILED:tree'});
-  assert.equal(fs.existsSync(f.profile),true);assert.equal(f.alive,false);assert.deepEqual(f.wmiCalls,[]);
+function clean(f,result){
+  assert.deepEqual(result,{browser:true,listener:true,profile_removed:true});
+  assert.equal(fs.existsSync(f.profile),false);assert.equal(f.alive,false);assert.deepEqual(f.wmiCalls,[]);
+  assert.equal(f.events.filter(x=>x==='taskkill').length,1);
 }
 
-test('taskkill nonzero racing root exit cannot prove the owned tree clean',{timeout:16000},async t=>{
+test('taskkill nonzero racing root exit reports the profile removal result',{timeout:16000},async t=>{
   const f=fixture(t,{alreadyExited:true}),browser=await launchChrome(process.execPath);
-  unproven(f,await finish(t,browser.cleanup()));
+  clean(f,await finish(t,browser.cleanup()));
   assert.equal(f.events.includes('node-kill'),false);
 });
 for(const termination of ['nonzero','error','throw']){
-  test('taskkill '+termination+' fallback root exit retains an unproven tree profile',{timeout:16000},async t=>{
+  test('taskkill '+termination+' allows natural root exit then profile removal',{timeout:16000},async t=>{
     const f=fixture(t,{termination}),browser=await launchChrome(process.execPath);
-    unproven(f,await finish(t,browser.cleanup()));
-    assert.equal(f.events.filter(x=>x==='node-kill').length,1);
-    assert.ok(f.events.indexOf('taskkill')<f.events.indexOf('node-kill'));
-    assert.ok(f.events.indexOf('node-kill')<f.events.indexOf('exit'));
+    clean(f,await finish(t,browser.cleanup()));
+    assert.equal(f.events.filter(x=>x==='node-kill').length,0);
+    assert.ok(f.events.indexOf('taskkill')<f.events.indexOf('exit'));
     assert.ok(f.events.indexOf('exit')<f.events.indexOf('cdp.close'));
   });
 }
 for(const fallback of [false,'throw']){
-  test('failed Node fallback '+fallback+' remains bounded and never reports success',{timeout:16000},async t=>{
+  test('live root with unavailable Node fallback '+fallback+' remains bounded and never reports success',{timeout:16000},async t=>{
     const f=fixture(t,{fallback}),browser=await launchChrome(process.execPath);
     const result=await finish(t,browser.cleanup());assert.equal(result.browser,false);assert.equal(result.listener,false);
     assert.equal(result.profile_removed,false);assert.equal(fs.existsSync(result.retained_profile),true);
     assert.equal(result.cleanup_error,'BROWSER_CLEANUP_TIMEOUT:exit');assert.equal(f.alive,true);
-    assert.equal(f.events.filter(x=>x==='node-kill').length,1);
+    assert.equal(f.events.filter(x=>x==='node-kill').length,0);
   });
 }

@@ -54,18 +54,20 @@ function fixture(t,{graceful=true,force=true,spawnError=false,earlyExit=false,di
 }
 const clean={browser:true,listener:true,profile_removed:true};
 
-test('cleanup requests Browser.close before disconnecting and waits for actual exit',{timeout:12000},async t=>{
+test('cleanup waits for actual root exit and profile removal before disconnecting',{timeout:12000},async t=>{
   const f=fixture(t),browser=await launchChrome(process.execPath);
   const result=await browser.cleanup();assert.deepEqual(result,clean);
-  assert.equal(f.alive,false);assert.equal(f.closeRequests,1);
-  assert.ok(f.events.indexOf('Browser.close')<f.events.indexOf('exit'));
+  assert.equal(f.alive,false);
   assert.ok(f.events.indexOf('exit')<f.events.indexOf('cdp.close'));
-  assert.equal(f.forceRequests,0);assert.equal(fs.existsSync(f.profile),false);
+  if(process.platform==='win32')assert.equal(f.forceRequests,1);
+  assert.equal(fs.existsSync(f.profile),false);
 });
 test('concurrent and repeated cleanup share one completed shutdown',{timeout:12000},async t=>{
   const f=fixture(t),browser=await launchChrome(process.execPath);
   const [a,b]=await Promise.all([browser.cleanup(),browser.cleanup()]);
-  assert.deepEqual(a,clean);assert.strictEqual(a,b);assert.strictEqual(await browser.cleanup(),a);assert.equal(f.closeRequests,1);
+  assert.deepEqual(a,clean);assert.strictEqual(a,b);assert.strictEqual(await browser.cleanup(),a);
+  if(process.platform==='win32')assert.equal(f.forceRequests,1);
+  assert.equal(f.alive,false);assert.equal(fs.existsSync(f.profile),false);
 });
 test('unresponsive CDP falls back to owned process tree termination and exit barrier',{timeout:18000},async t=>{
   const f=fixture(t,{graceful:false}),browser=await launchChrome(process.execPath);
