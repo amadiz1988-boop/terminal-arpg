@@ -40,7 +40,7 @@ const rawMail = (capabilities?: unknown, charId = 7) => ({
   accountId: 8, charId, capabilities, items: {}, attachments: [], market: [], myListings: [],
   orders: [], myOrders: [], inventory: [], watches: [], watchListings: [], watchOrders: [], mail: [],
 });
-function mailFixture(initial = rawMail(), refresh = async () => {}) {
+function mailFixture(initial = rawMail(), refresh: () => Promise<unknown> = async () => {}) {
   const context = vm.createContext({AbortController, setTimeout, clearTimeout});
   vm.runInContext(readFileSync(new URL('command-tracking.js', dashboard), 'utf8'), context);
   vi.stubGlobal('CommandTracking', context.CommandTracking);
@@ -57,7 +57,9 @@ function mailFixture(initial = rawMail(), refresh = async () => {}) {
         await refresh();
         return {ok: true, status: 200, json: async () => snapshot};
       }
-      if (url === '/api/auction/mail/text') return {ok: false, status: 403, json: async () => ({code: reason})};
+      if (url === '/api/auction/mail/text') return reason === 'MAIL_TEXT_PENDING'
+        ? {ok: true, status: 200, json: async () => ({confirmed: false})}
+        : {ok: false, status: 403, json: async () => ({code: reason})};
       throw Error(`Unexpected request: ${url}`);
     },
   });
@@ -113,6 +115,9 @@ it.each(['MAIL_TEXT_DISABLED', 'MAIL_TEXT_PENDING'])('Q11 %s keeps every draft f
   f.setFailure(reason);
   f.host.querySelector('.mail-compose')!.onsubmit!({preventDefault() {}});
   await new Promise(resolve => setImmediate(resolve));
+  expect(f.host.querySelector('.mail-status')?.textContent).toBe(reason === 'MAIL_TEXT_DISABLED'
+    ? '目前只提供系統信件，暫不開放玩家寫信。' : '上次寄信結果待確認，請重新開啟寫信以確認同一封信。');
+  expect(Boolean(f.client.pendingText)).toBe(reason === 'MAIL_TEXT_PENDING');
   const checkDraft = () => {
     const current = Object.fromEntries(f.host.all().filter(node => node.name).map(node => [node.name, node]));
     expect([current.to.value, current.title.value, current.body.value, current.guild.checked, current.to.disabled])
