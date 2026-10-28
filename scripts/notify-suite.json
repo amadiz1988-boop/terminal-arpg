@@ -155,6 +155,7 @@
     "scripts/test-kafra-rejection.mjs",
     "scripts/test-kafra-ui-outcome.mjs",
     "scripts/test-local-admin-player-session.mjs",
+    "scripts/test-main-baseline.mjs",
     "scripts/test-pa-command-wakeup.mjs",
     "scripts/test-pa-notify-liveness.mjs",
     "scripts/test-pa-notify-relay-backoff.mjs",

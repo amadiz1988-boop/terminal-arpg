@@ -14,6 +14,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { MAIN_TIP, mainBaselineSha } from './lib/main-baseline.mjs';
 import { analyzeFiles, CODE_MODULES, LISTEN_NAMES, REQUIRE_MODULES, ROOT_EVENTS, ROOT_TEXT, ROUTER_MIN_ROUTES, WAIT_NAMES, WAIT_SEEDS }
   from './handler-native-wait-graph.mjs';
 
@@ -102,7 +103,8 @@ function main(argv) {
   const baseAt = argv.indexOf('--base');
   let base = null;
   if (baseAt >= 0) {
-    try { base = readBaseAllowlist(root, argv[baseAt + 1]); } catch (error) { console.error(error.message); return 2; }
+    try { const asked = argv[baseAt + 1]; base = readBaseAllowlist(root, asked === MAIN_TIP ? mainBaselineSha(root) : asked); } // a literal origin/main means the merge-base, not the tip
+    catch (error) { console.error(error.message); return 2; }
     if (base === null) console.log('check-no-handler-native-wait: base has no allowlist (first introduction), shrink check skipped');
   }
   const allowlist = JSON.parse(readFileSync(join(root, ALLOWLIST_PATH), 'utf8'));
