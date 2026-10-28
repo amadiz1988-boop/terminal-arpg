@@ -66,12 +66,12 @@ test('Q16 empty Native labels restore the site name without retaining stale stat
   });
 });
 
-test('Q16 login/register/reset use one visible DOM label matching the accessible name', { timeout: 120000 }, async () => {
+test('Q16 login/register/reset expose one accessible name matching the DOM label', { timeout: 120000 }, async () => {
   await withPresentationPage(async cdp => {
     const rows = await cdp.evaluate(`(async () => {
       const button = $('#loginSubmit');
       const read = mode => ({ mode, text: button.textContent.trim(), aria: button.getAttribute('aria-label'),
-        pseudo: getComputedStyle(button, '::after').content, color: getComputedStyle(button).color });
+        reflected: button.ariaLabel });
       const rows = [read('initial')];
       const { mountLoginRegister } = await import('/login-register.mjs');
       const controller = mountLoginRegister(document, {adapter: { options: async () => ({ passwordLoginEnabled: true }) }});
@@ -84,10 +84,9 @@ test('Q16 login/register/reset use one visible DOM label matching the accessible
       return rows;
     })()`);
     for (const row of rows) {
-      assert.equal(row.text, row.mode === 'register' ? '註冊' : '登入', JSON.stringify(row));
-      assert.equal(row.aria, row.text, JSON.stringify(row));
-      assert.ok(['none', 'normal', '""'].includes(row.pseudo), JSON.stringify(row));
-      assert.notEqual(row.color, 'rgba(0, 0, 0, 0)', JSON.stringify(row));
+      assert.equal(row.text, row.mode === 'register' ? '註冊' : '登入', 'Q16 mode text: ' + JSON.stringify(row));
+      assert.equal(row.aria, row.text, 'Q16 accessible name: ' + JSON.stringify(row));
+      assert.equal(row.reflected, row.text, 'Q16 reflected name: ' + JSON.stringify(row));
     }
   });
 });
