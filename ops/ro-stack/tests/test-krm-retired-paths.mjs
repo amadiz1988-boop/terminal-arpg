@@ -23,6 +23,7 @@ const {bytesHash,dataHash,sealReleaseData,validateReleaseData,V2_MODE}=await imp
 const {manifestDigest,mutationRows}=await import('../web-complete-manifest.mjs');
 const {assertWebPublicationBytes}=await import('../krm-web-authority-publication.mjs');
 const {KRM}=await import('../krm-release-identity.mjs');
+const {assertRetiredReceiptThroughApply}=await import('./fixtures/krm-retired-receipt.mjs');
 const hash=s=>bytesHash(Buffer.from(s)),sha=s=>hash(s).slice(0,40).toLowerCase();
 // Independent expectation: IMPORT_MODULES at 06db3ab58^, retired by P4 W-b.
 const retired=('agent-events assassin-adapter assassin-service contracts crusader-adapter crusader-service '+
@@ -68,12 +69,12 @@ function fixture(t){
   return {root,production,candidate,release,predecessor,source,m};
 }
 
-test('retired imports flow through release DELETE, real Web payload deletion and exact rollback',{timeout:120000},t=>{
+test('retired imports flow through release DELETE, real Web payload deletion and exact rollback',{timeout:120000},async t=>{
   const f=fixture(t),deletions=f.release.changes.filter(r=>r.operation==='DELETE');
   assert.deepEqual(deletions.map(r=>r.path).sort(),retired,'all retired imports become tombstones');
   for(const r of deletions)assert.deepEqual(r,{path:r.path,operation:'DELETE',before_sha256:hash(r.path),after_sha256:null});
   assert.deepEqual(f.release.inventory.map(r=>r.path).sort(),retained.filter(p=>!p.endsWith('README.md')&&!p.includes('quest-runtime-other/')).sort());
-  assert.doesNotThrow(()=>assertWebPublicationBytes(f.release,{files:f.predecessor.files},f.source));
+  assert.doesNotThrow(()=>assertWebPublicationBytes(f.release,f.predecessor.files,f.source));
   assert.deepEqual(mutationRows(f.m).filter(r=>r.operation==='DELETE'),deletions);
   for(const operation of ['ADD','REPLACE']){
     const d=structuredClone(f.release),p=retired[0];
@@ -87,17 +88,20 @@ test('retired imports flow through release DELETE, real Web payload deletion and
     ...(process.env.KRM_RETIRED_MUTANT==='delete'?['-OmitDeletion']:[])],{encoding:'utf8',windowsHide:true,timeout:110000});
   assert.equal(r.status,0,r.stderr||r.stdout);
   const evidence=JSON.parse(r.stdout.trim());
-  assert.deepEqual(evidence.before,[...retired,...retained].sort());
-  assert.deepEqual(evidence.after,[...retained].sort());
-  assert.deepEqual(evidence.restored,evidence.before);
+  assert.deepEqual([...evidence.before].sort(),[...retired,...retained].sort());
+  assert.deepEqual([...evidence.after].sort(),[...retained].sort());
+  assert.deepEqual([...evidence.restored].sort(),[...evidence.before].sort());
   assert.equal(evidence.pass,true);
+  await assertRetiredReceiptThroughApply(t,f.m,evidence.deploy_receipt);
+  delete evidence.deploy_receipt;
   console.log(JSON.stringify(evidence));
 });
 
 if(!process.env.KRM_RETIRED_MUTANT)for(const mutant of ['policy','delete'])
   test('retired paths behavior kills omitted '+mutant,{timeout:150000},()=>{
+    const env={...process.env,KRM_RETIRED_MUTANT:mutant};delete env.NODE_TEST_CONTEXT;
     const r=spawnSync(process.execPath,['--max-old-space-size=2048','--test',fileURLToPath(import.meta.url)],{
-      env:{...process.env,KRM_RETIRED_MUTANT:mutant},encoding:'utf8',windowsHide:true,timeout:140000,maxBuffer:4*1024*1024});
+      env,encoding:'utf8',windowsHide:true,timeout:140000,maxBuffer:4*1024*1024});
     assert.equal(r.signal,null);assert.equal(r.status,1,r.stderr||r.stdout);
     assert.match(r.stdout+r.stderr,/RETIRED_MUTANT_APPLIED/);
     assert.match(r.stdout,/AssertionError|ERR_ASSERTION/);

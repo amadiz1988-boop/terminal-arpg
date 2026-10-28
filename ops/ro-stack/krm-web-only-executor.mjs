@@ -14,7 +14,7 @@ import {verifyFailedClosureTerminal as verifyS16FailedClosureTerminal,failedClos
 import {lockExecutor} from './krm-release-executor.mjs';
 import {G95,assertG95WebOnlyScope,readV2InheritedAssetProof} from './krm-web-only-admission.mjs';
 import {releaseProfile,assertReleaseScope,V2_MODE,validateReleaseData,fixedExecutorIdentity,dataHash,isPrivateAddition,privateAdditionRow,validatePrivateAddition,validatePrivateAdditionPackage,G121_PRIVATE,G90_PRIVATE,privateAdditionProfile} from './krm-release-data.mjs';
-import {validateHeader,manifestDigest,readManifest,git} from './web-complete-manifest.mjs';
+import {validateHeader,manifestDigest,mutationRows,readManifest,git} from './web-complete-manifest.mjs';
 import {runtimeClosure} from './manifest-runtime-closure.mjs';
 import {prepareWebCandidateFiles,assertWebCandidateSourceRoot} from './krm-web-candidate-sources.mjs';
 import {verifyAbortSqlState} from './krm-abort.mjs';
@@ -635,14 +635,20 @@ export function webPayloadRecoveryInputs(c,p,a,m){
     s.lease_id===p.lease.lease_id&&s.fencing_generation===p.lease.fencing_generation&&sameHash(s.manifest_sha256,a.manifest.sha256)&&
     sameHash(hash(at(run,'manifest.json')),a.manifest.sha256)&&typeof s.watchdog?.enabled==='boolean'&&
     equal([...(s.before?.NativePids||[])].sort((x,y)=>x-y),Object.values(a.native_identity).map(x=>x.pid).sort((x,y)=>x-y)), 'G95_PAYLOAD_RECOVERY_SNAPSHOT_CHANGED');
-  for(const row of m.files){
-    check(sameHash(hash(at(run,'staged/'+row.path)),row.sha256),'G95_PAYLOAD_RECOVERY_STAGING_CHANGED');
+  const rows=m.promotion_mode===V2_MODE?mutationRows(m):m.files;
+  for(const row of rows){
+    const deleted=row.operation==='DELETE',preimage=deleted?row.before_sha256:row.production_preimage_sha256;
+    if(!deleted)check(sameHash(hash(at(run,'staged/'+row.path)),row.sha256),'G95_PAYLOAD_RECOVERY_STAGING_CHANGED');
     const absent=row.production_preimage==='ABSENT',target=at(c.root,row.path);
-    if(!absent)check(sameHash(hash(at(run,'backup/'+row.path)),row.production_preimage_sha256),'G95_PAYLOAD_RECOVERY_BACKUP_CHANGED');
+    if(!absent)check(sameHash(hash(at(run,'backup/'+row.path)),preimage),'G95_PAYLOAD_RECOVERY_BACKUP_CHANGED');
     if(exists(target))check(fs.lstatSync(target).isFile()&&!fs.lstatSync(target).isSymbolicLink()&&
-      (sameHash(hash(target),row.sha256)||!absent&&sameHash(hash(target),row.production_preimage_sha256)),'G95_PAYLOAD_RECOVERY_CURRENT_DRIFT');
-    else check(absent,'G95_PAYLOAD_RECOVERY_CURRENT_MISSING');
+      (!deleted&&sameHash(hash(target),row.sha256)||!absent&&sameHash(hash(target),preimage)),'G95_PAYLOAD_RECOVERY_CURRENT_DRIFT');
+    else check(absent||deleted,'G95_PAYLOAD_RECOVERY_CURRENT_MISSING');
   }
+  // Retained inventory has no staged/backup entry, but its live bytes stay bound.
+  const mutated=new Set(rows.map(row=>row.path));
+  for(const row of m.files.filter(row=>!mutated.has(row.path)))
+    check(sameHash(hash(at(c.root,row.path)),row.production_preimage_sha256),'G95_PAYLOAD_RECOVERY_CURRENT_DRIFT');
   check(Array.isArray(s.created_directories)&&new Set(s.created_directories).size===s.created_directories.length&&
     s.created_directories.every(dir=>m.files.some(row=>row.production_preimage==='ABSENT'&&row.path.startsWith(dir+'/'))&&at(c.root,dir)),'G95_PAYLOAD_RECOVERY_DIRECTORY_CHANGED');
   return {prechange,evidence:['web.intent.json','web.attempt.json','web.dispatch.json'].map(n=>reference(c.root,at(c.txRoot,n))).concat(prechange),intent:i};
@@ -672,7 +678,8 @@ async function verifiedPayloadRecoveryResult(c,p,a,m,facts,n){
     equal(r.payload_recovery?.prechange,facts.prechange)&&equal(r.payload_recovery.evidence,facts.evidence)&&
     equal(r.payload_recovery?.attempt,reference(c.root,recoveryFile(c,n,'attempt')))&&
     equal(read(recoveryFile(c,n,'dispatch')).attempt,r.payload_recovery.attempt),'G95_PAYLOAD_RECOVERY_RECEIPT_CHANGED');
-  observedFiles(c,m.files.map(row=>({path:row.path,sha256:row.production_preimage==='ABSENT'?null:row.production_preimage_sha256})));
+  const deleted=m.promotion_mode===V2_MODE?mutationRows(m).filter(row=>row.operation==='DELETE'):[];
+  observedFiles(c,[...m.files,...deleted].map(row=>({path:row.path,sha256:row.operation==='DELETE'?row.before_sha256:row.production_preimage==='ABSENT'?null:row.production_preimage_sha256})));
   const h=await unchanged(c,a);
   if(!c.testMode){const proof=r.recovery.dashboard_caller_job_proof,ctx={root:c.root,bundle:{dashboard_ownership:'krm-dashboard-caller-ownership-v2',
     dashboard_caller_helper:{path:'ops/ro-stack/dashboard-caller-job.ps1',sha256:hash(at(toolingRoot,'ops/ro-stack/dashboard-caller-job.ps1'))},files:a.baseline.baseline}};

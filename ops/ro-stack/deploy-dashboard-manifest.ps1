@@ -132,9 +132,13 @@ function Read-Plan {
   $data = Read-GovernanceJson $manifestPath
   $complete = $data.schema_version -eq 'web-complete-v1'
   if ($complete) {
-    Invoke-CompleteCheck 'schema' $manifestPath $ProductionRoot | Out-Null
+    $completeCheck = Invoke-CompleteCheck 'schema' $manifestPath $ProductionRoot
     $script:completePaths = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
     foreach ($f in $data.files) { $script:completePaths.Add([string]$f.path) | Out-Null }
+    if ($data.removed_files) {
+      if (-not $V2Transaction -or $data.promotion_mode -cne 'KRM_DECLARATIVE_WEB_V2') { throw 'REMOVALS_REQUIRE_V2_WEB' }
+      foreach ($r in $data.removed_files) { $script:completePaths.Add([string]$r.path) | Out-Null }
+    }
   } elseif (-not $TestMode -and -not $Rollback) { throw 'COMPLETE_MANIFEST_REQUIRED' }
   if ($data.candidate_commit -notmatch '^[0-9a-fA-F]{40}$' -or
       -not (Test-FullyQualifiedPath ([string]$data.candidate_root)) -or
@@ -241,6 +245,7 @@ function Read-Plan {
       CandidateHash = $candidateHash; PreimageHash = $preimageHash; PreimageAbsent = $preimageAbsent
     })
   }
+  foreach ($entry in (Read-WebOnlyRemovalEntries $data $production $seen $complete)) { $entries.Add($entry) }
   if (-not $TestMode -and -not $Rollback) {
     $gitRoot=if($V2Transaction -or $G95Transaction){[string]$data.source_root}else{$candidate}
     if(-not (Test-FullyQualifiedPath $gitRoot)){throw 'CANDIDATE_SOURCE_ROOT_REQUIRED'}
@@ -273,6 +278,7 @@ function Read-Plan {
     ManifestPath = $manifestPath; ManifestHash = Get-Sha256 $manifestPath
     Commit = ([string]$data.candidate_commit).ToLowerInvariant(); Closure = $closure
     Candidate = $candidate; Production = $production; Entries = $entries.ToArray(); Complete = $complete; Data = $data
+    MutationPaths = if ($complete) { @($completeCheck.mutation_paths) } else { $null }
   }
 }
 
@@ -463,6 +469,8 @@ function Copy-Validated([string]$Source, [string]$Target, [string]$Expected) {
 
 function Restore-All($Entries, [string]$RunRoot) {
   foreach ($entry in $Entries) {
+    Assert-KrmNoReparse $entry.Target
+    Assert-KrmNoReparse (Join-Path $RunRoot ('backup/' + $entry.Path))
     if ($entry.PreimageAbsent) {
       if (Test-Path -LiteralPath $entry.Target) {
         if ((Get-Sha256 $entry.Target) -ne $entry.CandidateHash) { throw "NEW_FILE_DRIFT:$($entry.Path)" }
@@ -472,7 +480,8 @@ function Restore-All($Entries, [string]$RunRoot) {
     } else {
       $backup = Join-Path $RunRoot ('backup\' + $entry.Path.Replace('/', '\'))
       if ((Get-Sha256 $backup) -ne $entry.PreimageHash) { throw "BACKUP_HASH_MISMATCH:$($entry.Path)" }
-      Replace-FileAtomic -Source $backup -Target $entry.Target
+      if ($entry.Deleted -and -not (Test-Path -LiteralPath $entry.Target)) { Place-NewFileAtomic -Source $backup -Target $entry.Target }
+      else { Replace-FileAtomic -Source $backup -Target $entry.Target }
       if ((Get-Sha256 $entry.Target) -ne $entry.PreimageHash) { throw "ROLLBACK_HASH_MISMATCH:$($entry.Path)" }
     }
     $script:restoredPaths += $entry.Path
