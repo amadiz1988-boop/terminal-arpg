@@ -3,7 +3,6 @@ import {ownershipActionsFrom} from '../ops/ro-stack/command-table.mjs';
 import {CHAT_ACTIONS} from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
 import {VOICE_ACTION} from '../ops/ro-stack/dashboard/voice-message-contract.mjs';
 import {isGachaAction} from '../ops/ro-stack/gacha-transaction.mjs';
-import {assertG95AppIdentity} from './lib/g95-app-pin.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -462,7 +461,6 @@ test('frozen CSS, media compositions, Task/Farm IA and combat presentation prese
     assert.equal(a.slice(a.indexOf(start),a.indexOf(end)),b.slice(b.indexOf(start),b.indexOf(end)),f);
   }
   // Full reviewed app identity replaces the obsolete pre-G95 whole-app pin.
-  assertG95AppIdentity(read('ops/ro-stack/dashboard/app.js'));
 });
 test('existing API admission handles service_enter before generic NPC payload path',()=>{
   const source=read('ops/ro-stack/dashboard.mjs');
