@@ -1,10 +1,11 @@
 import { it, expect } from 'vitest';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, readdirSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fixture } from '../../scripts/lib/ro-appearance-contract-case.mjs';
-import { selectRobeAssets } from '../../scripts/lib/ro-appearance-inventory.mjs';
-import { buildAppearance, sha256 } from '../../scripts/lib/ro-appearance-pack.mjs';
+import { selectRobeAssets, runInventoryBuild } from '../../scripts/lib/ro-appearance-inventory.mjs';
+import { buildAppearance, makeWriter, sha256 } from '../../scripts/lib/ro-appearance-pack.mjs';
 import { readAppearance } from '../../scripts/lib/ro-appearance-consumer.mjs';
 
 it('jobsex robe selection preserves job SPR, shared fallback, pass and original topLayer', async () => {
@@ -28,3 +29,18 @@ it('jobsex robe selection preserves job SPR, shared fallback, pass and original 
     expect(built.missing).toEqual([{ key: 'robe:knight_normal_mount:999:male', code: 'MISSING_RO_ASSET' }]);
   } finally { rmSync(root, { recursive: true, force: true }); }
 }, 60000);
+
+it('rejects a case-alias repository output before reading inputs', async () => {
+  const out = process.platform === 'win32' ? join(process.cwd().toLowerCase(), 'forbidden-output') : join(process.cwd(), 'forbidden-output');
+  await expect(runInventoryBuild({ out, inventory: 'missing-inventory.json', shard: 'head:1-1' })).rejects.toThrow('Build output must be outside the repository');
+});
+
+it('rejects an oversized object before writing any store file', () => {
+  const out = mkdtempSync(join(tmpdir(), 'rap-oversize-'));
+  try {
+    const bytes = randomBytes(300000), writer = makeWriter({ out });
+    expect(() => writer.put(`obj/${sha256(bytes).slice(0, 16)}.rap`, bytes)).toThrow('CAP_EXCEEDED encoded object');
+    expect(readdirSync(out, { recursive: true })).toEqual([]);
+    expect(writer.state.files).toBe(0);
+  } finally { rmSync(out, { recursive: true, force: true }); }
+});
