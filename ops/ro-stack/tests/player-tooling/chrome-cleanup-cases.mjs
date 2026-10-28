@@ -147,7 +147,7 @@ test('settlement fails closed when launch ownership capture failed',{timeout:100
   const f=fixture(t,{inventoryFails:true}),browser=await launchChrome(process.execPath),closing=browser.cleanup();
   t.mock.timers.tick(5000);await turn();t.mock.timers.tick(10000);await turn();await closing;f.exit();
   assert.deepEqual(await browser.settleCleanup(),{browser:false,listener:false,profile_removed:false,retained_profile:f.profile,
-    cleanup_error:'BROWSER_CLEANUP_INVENTORY_FAILED'});
+    cleanup_error:'BROWSER_CLEANUP_INVENTORY_EXEC_FAILED'});
   assert.equal(fs.existsSync(f.profile),true);
 });
 
