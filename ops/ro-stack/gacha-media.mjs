@@ -2,7 +2,10 @@ import { readFile, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
-import { etagMatches } from './dashboard/service-entry-media-http.mjs';
+
+// Node built-ins only: the KRM source Browser runner loads this module alone from a pinned commit and rejects any other import.
+// Same RFC 9110 §13.1.2 weak comparison as etagMatches in dashboard/service-entry-media-http.mjs (test-private-media-etag pins them equal).
+const etagMatches = (header, etag) => String(header ?? '').split(',').some(item => item.trim() === '*' || item.trim().replace(/^W\//, '') === etag);
 
 // World Tree gacha private media (films, posters, costume icons, pool data). The bytes are user-owned private
 // assets and never enter Git; only the hash record below is tracked. Every response re-verifies size and

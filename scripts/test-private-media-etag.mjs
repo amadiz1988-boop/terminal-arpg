@@ -92,6 +92,13 @@ test('etagMatches is the shared RFC 9110 weak comparison', () => {
   assert.equal(etagMatches(undefined, etag), false);
 });
 
+// gacha-media.mjs keeps its own copy (the KRM source runner admits Node built-ins only); it must stay the shared comparison.
+test('gacha-media etagMatches copy is identical to the shared comparison', () => {
+  const body = file => /etagMatches = (.*);\r?\n/.exec(readFileSync(join(repo, file), 'utf8'))?.[1];
+  assert.ok(body('ops/ro-stack/dashboard/service-entry-media-http.mjs'));
+  assert.equal(body('ops/ro-stack/gacha-media.mjs'), body('ops/ro-stack/dashboard/service-entry-media-http.mjs'));
+});
+
 const routes = [
   {
     name: 'gacha',
