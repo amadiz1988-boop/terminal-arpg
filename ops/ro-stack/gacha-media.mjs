@@ -3,9 +3,15 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 
+// Node built-ins only: the KRM source Browser runner loads this module alone from a pinned commit and rejects any other import.
+// Same RFC 9110 §13.1.2 weak comparison as etagMatches in dashboard/service-entry-media-http.mjs (test-private-media-etag pins them equal).
+const etagMatches = (header, etag) => String(header ?? '').split(',').some(item => item.trim() === '*' || item.trim().replace(/^W\//, '') === etag);
+
 // World Tree gacha private media (films, posters, costume icons, pool data). The bytes are user-owned private
 // assets and never enter Git; only the hash record below is tracked. Every response re-verifies size and
-// SHA-256 against that record, so a drifted or substituted file fails closed with 503.
+// SHA-256 against that record, so a drifted or substituted file fails closed with 503 and sends no ETag.
+// The ETag is the record sha256 of the bytes that just matched. Logged-in only: private, no-cache, so a
+// shared cache never stores them and every reuse revalidates (RFC 9111 §5.2.2.1, §5.2.2.4).
 export const GACHA_ASSET_RECORD = new URL('../../docs/project-control/world-tree-gacha-v1-private-assets.json', import.meta.url);
 export const defaultGachaAssetRoot = () =>
   process.env.GACHA_PRIVATE_ASSET_ROOT || fileURLToPath(new URL('./gacha-private-assets/', import.meta.url));
@@ -42,10 +48,17 @@ export async function serveGachaMedia(request, response, relative, root = defaul
   const rel = path.relative(base, target);
   if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) fail('gacha_asset_path_invalid', 403);
   const bytes = await readFile(target);
-  if (bytes.length !== entry.bytes || createHash('sha256').update(bytes).digest('hex') !== entry.sha256)
-    fail('GACHA_PRIVATE_ASSET_DRIFT', 503);
+  const digest = createHash('sha256').update(bytes).digest('hex');
+  if (bytes.length !== entry.bytes || digest !== entry.sha256) fail('GACHA_PRIVATE_ASSET_DRIFT', 503);
+  const etag = `"${entry.sha256}"`;
   const range = mediaRange(request.headers.range, bytes.length);
-  const headers = { 'Cache-Control': 'private, no-store', 'Accept-Ranges': 'bytes', 'X-Content-Type-Options': 'nosniff' };
+  const headers = { 'Cache-Control': 'private, no-cache', ETag: etag, 'Accept-Ranges': 'bytes', 'X-Content-Type-Options': 'nosniff' };
+  if (etagMatches(request.headers['if-none-match'], etag)) {
+    delete headers['Content-Length'];
+    response.writeHead(304, headers);
+    response.end();
+    return;
+  }
   if (!range) { response.writeHead(416, { ...headers, 'Content-Range': 'bytes */' + bytes.length }); response.end(); return; }
   const mime = { '.mp4': 'video/mp4', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json; charset=utf-8' };
   headers['Content-Type'] = mime[path.extname(relative).toLowerCase()] || 'application/octet-stream';

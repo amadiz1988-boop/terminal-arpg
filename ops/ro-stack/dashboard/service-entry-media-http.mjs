@@ -25,8 +25,9 @@ export function verifyServiceMedia(rows, readBytes, log = () => {}) {
   return verified.size;
 }
 export const isVerifiedServiceMedia = pathname => verified.has(pathname);
-// RFC 9110 13.1.2: If-None-Match is a list or "*", compared weakly.
-const etagMatches = (header, etag) => String(header ?? '').split(',').some(item => item.trim() === '*' || item.trim().replace(/^W\//, '') === etag);
+// RFC 9110 §13.1.2: If-None-Match is a list or "*", compared weakly. Shared with the private media routes.
+export const etagMatches = (header, etag) => String(header ?? '').split(',').some(item => item.trim() === '*' || item.trim().replace(/^W\//, '') === etag);
+
 const kafraDigests = new Map();
 function kafraFilmAsset(pathname, content) {
   const match = KAFRA_FILM.exec(pathname);
