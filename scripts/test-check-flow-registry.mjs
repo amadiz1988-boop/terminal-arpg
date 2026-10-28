@@ -513,3 +513,23 @@ test('CLI: --json carries result/firstBrokenLayer/unexpected, --print-inventory 
   assert.equal(parsed.firstBrokenLayer, 'route');
   assert.match(parsed.unexpected[0], /^UNREGISTERED_FLOW kind=route /);
 }));
+
+test('SSE sender scan: only sse-named server files; a resource catalog `type === \'Weapon\'` is not an SSE event', () => {
+  const resolver = 'ops/ro-stack/ro-asset-resolver.mjs';
+  const resolverText = "export const isWeapon = (item) => item.type === 'Weapon';\nexport const isArmor = (item) => item.type === 'Armor';\n";
+  const dash = FILES['ops/ro-stack/dashboard.mjs'];
+  const sendKeys = (root) => scanRepo(root, NATIVE(root)).entries.filter((e) => e.kind === 'sse-event' && e.key.startsWith('send:')).map((e) => e.key);
+  withRepo({ [resolver]: resolverText, 'ops/ro-stack/dashboard.mjs': `import './ro-asset-resolver.mjs';\n${dash}` }, (root) => {
+    const keys = sendKeys(root);
+    assert.deepEqual(keys.filter((k) => /Weapon|Armor/.test(k)), [], 'resource catalog type checks are not SSE events');
+    assert.ok(keys.includes('send:full'), 'the real SSE sender file is still scanned');
+  });
+  // The same lines in an sse-named file are SSE senders (the scan is narrowed by file, not switched off).
+  const sse = 'ops/ro-stack/state-sse.mjs';
+  withRepo({ [sse]: `${FILES[sse]}${resolverText}` }, (root) => {
+    assert.ok(sendKeys(root).includes('send:Weapon'), 'type === literal in an sse file still counts');
+  });
+  for (const [name, expected] of [['ops/ro-stack/state-sse.mjs', true], ['ops/ro-stack/combat-sse.mjs', true], ['ops/ro-stack/state-sse-helpers.mjs', true], ['ops/ro-stack/sse.mjs', true],
+    [resolver, false], ['ops/ro-stack/krm-private-asset-gate.mjs', false], ['ops/ro-stack/krm-gacha-private-assets.mjs', false], ['ops/ro-stack/private-asset-release-gate.mjs', false]])
+    assert.equal(guard.SSE_SENDER_FILE.test(name), expected, name);
+});
