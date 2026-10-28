@@ -65,6 +65,7 @@
     "files": [
       "scripts/test-auto-farm-monitor-settings-browser.mjs",
       "scripts/test-combat-attack-mode-readonly.mjs",
+      "scripts/test-g106-presentation-browser.mjs",
       "scripts/test-g108-job-audio-browser.mjs",
       "scripts/test-g108-new-character-browser.mjs",
       "scripts/test-g211-fix6-app-mutations.mjs",

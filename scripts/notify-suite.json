@@ -41,7 +41,6 @@
     "scripts/test-f018-presence-mutations.mjs",
     "scripts/test-f018-presence.mjs",
     "scripts/test-flow-ast.mjs",
-    "scripts/test-g106-presentation-browser.mjs",
     "scripts/test-g211-cli-shutdown.mjs",
     "scripts/test-g211-cold-gone.mjs",
     "scripts/test-g211-deadline-checking-fix5.mjs",
