@@ -85,7 +85,8 @@ export function fixture({ failInsert = false, pending = false, notify = () => {}
     HttpError, createHash, randomUUID, activeRequestIntent, buildCommandView, commandWriteGrant, enqueueCommand, allocationPayload, SERVER_AGENT_OWNER, statCommandLocks: new Map(),
     stateSseBroker: { expectWake() {}, clearWake() {}, // G8L-211 wake hints; not under test here
       // P-ASYNC-Q: the audit revision comes from the healthy relay mirror (Native f.rev).
-      relay: { healthy: true, mirror: () => ({ epoch: 'e1', f: { owner: 'SERVER_AGENT', rev: db.revision } }) } },
+      relay: { healthy: true, position: () => ({ epoch: 'e1', f: { owner: 'SERVER_AGENT', rev: db.revision } }) },
+      live: { mirror: () => ({ epoch: 'e1', f: { owner: 'SERVER_AGENT', rev: db.revision } }) } },
     farmOperations: { assertCurrent() {} }, AUCTION_ACTIONS: {}, CHAT_ACTIONS, VOICE_ACTION, EMOTION_ACTIONS,
     ownershipActions: new Set(['allocate_stat_point']), rolloutGatedActions: new Set(),
     commandIdPattern: /^[a-f0-9-]{36}$/,

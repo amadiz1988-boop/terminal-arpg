@@ -127,20 +127,6 @@
    ]
   },
   {
-   "id": "skill.automation",
-   "route": "POST /api/skill-automation",
-   "status": "legacy",
-   "until": "2026-11-06",
-   "legacy": [
-    "reads-world",
-    "not-gated"
-   ],
-   "packs": [
-    "W2-F",
-    "W-GATE"
-   ]
-  },
-  {
    "id": "supply.cycle",
    "route": "POST /api/supply-cycle",
    "status": "legacy",

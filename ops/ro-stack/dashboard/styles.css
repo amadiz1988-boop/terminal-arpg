@@ -654,52 +654,6 @@ button {
   background: linear-gradient(#fff, #ccd7df);
   font-weight: bold;
 }
-.skill-automation {
-  grid-column: 1 / -1;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 12px;
-  margin: 1px -2px -2px;
-  padding: 6px 7px;
-  border-top: 1px solid #bcc5ca;
-  background: #e7ecef;
-  color: #384956;
-  font-size: 13px;
-}
-.skill-automation label {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-.skill-automation-toggle {
-  color: #214f7b;
-  font-weight: bold;
-}
-.skill-automation input {
-  width: 16px;
-  height: 16px;
-  accent-color: #315f8c;
-}
-.skill-automation select {
-  min-width: 58px;
-  min-height: 27px;
-  border: 1px solid #7d8d99;
-  background: #fff;
-  color: #273640;
-}
-.skill-automation small {
-  margin-left: auto;
-}
-.skill-automation .skill-resource-requirement {
-  flex-basis: 100%;
-  margin-left: 0;
-  color: #425767;
-}
-.skill-automation .skill-resource-requirement.unmet {
-  color: #a12c24;
-  font-weight: bold;
-}
 .job-change-window {
   margin-top: 12px;
 }

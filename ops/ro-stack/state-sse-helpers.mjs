@@ -219,7 +219,7 @@ function reportSafetyMiss(id, missed, db, native, { epoch, seq }, serverVersion,
 export function checkSafetyNet(id, sample) {
   const pushed = [...(this.byCharacter.get(id) ?? [])].filter((viewer) => viewer.delta);
   if (!pushed.length) return;
-  const mirror = this.relay.mirror(id);
+  const mirror = this.live.mirror(id);
   if (!mirror) return;
   const dbFingerprint = safetyFingerprint(sample);
   const mirrored = mirrorFingerprint(mirror.f);
@@ -250,7 +250,7 @@ export function confirmSafetyPending() {
   for (const [id, entry] of [...this.safetyPending]) {
     if (now - entry.at < SAFETY_IN_FLIGHT_MS) continue;
     this.safetyPending.delete(id);
-    const mirror = this.byCharacter.has(id) ? this.relay?.mirror(id) : null;
+    const mirror = this.byCharacter.has(id) ? this.live.mirror(id) : null;
     const current = mirror ? mirrorFingerprint(mirror.f)?.split('|') : null;
     if (!current) continue;
     // The field still holds the value compared then: no push of it has landed since the sample. That is only a suspicion
@@ -263,7 +263,7 @@ export function confirmSafetyPending() {
 // A connect/action read supplies cold fields only alongside a trusted Native mirror.
 // A full is written only when one is required (a requested baseline, or no earlier body); otherwise only the changed fields.
 export function writeFull(viewer, body, hash, wakeAt = 0, previous = undefined) {
-  const mirror = this.relay.mirror(viewer.characterId);
+  const mirror = this.live.mirror(viewer.characterId);
   let reason = viewer.wantFull;
   if (!reason) {
     if (hash === viewer.hash) { this.metrics.unchanged += 1; return true; }

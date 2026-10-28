@@ -1443,7 +1443,7 @@ const api = async (url, options = {}) => {
     headers.set('x-state-token', stateStreamSession?.connect?.().token ?? '');
     requestOptions.headers = headers;
     if (requestOptions.method === 'POST' &&
-        /^\/api\/(?:ro\/agents\/\d+\/ownership\/commands|item-action|social|status-point|skill-point|skill-automation|supply-cycle|grind-target|world-map-teleport|saved-town|job-change|npc-dialog|character-reset|automation|gacha\/(?:draw|redeem))$/.test(url)) {
+        /^\/api\/(?:ro\/agents\/\d+\/ownership\/commands|item-action|social|status-point|skill-point|supply-cycle|grind-target|world-map-teleport|saved-town|job-change|npc-dialog|character-reset|automation|gacha\/(?:draw|redeem))$/.test(url)) {
       const body = JSON.parse(requestOptions.body ?? '{}');
       body.commandId ??= crypto.randomUUID();
       requestOptions.body = JSON.stringify(body);
@@ -5810,90 +5810,6 @@ function renderSkillTree(character, derived) {
         granted.textContent = '轉職自動取得';
         information.append(granted);
       }
-      if (level > 0 && skill.automationMode) {
-        const mode =
-            skill.automationMode === 'selfRecovery'
-              ? 'selfRecovery'
-              : skill.automationMode === 'selfBuff'
-                ? 'selfBuff'
-                : 'attack',
-          slotKey =
-            mode === 'attack'
-              ? 'attack'
-              : mode === 'selfRecovery'
-                ? 'self'
-                : 'buff',
-          active = derived?.skillAutomation?.[slotKey],
-          selected = active?.handle === skill.handle,
-          automation = document.createElement('div'),
-          resourceState = skillResourceState(skill, level, derived);
-        automation.className = 'skill-automation';
-        automation.dataset.skillAutomationRow = skill.handle;
-        const toggleLabel = document.createElement('label');
-        toggleLabel.className = 'skill-automation-toggle';
-        const toggle = document.createElement('input');
-        toggle.type = 'checkbox';
-        toggle.checked = selected;
-        toggle.disabled = !selected && !resourceState.ready;
-        toggle.dataset.skillAuto = mode;
-        toggle.dataset.autoSkillId = skill.id;
-        toggle.dataset.skillHandle = skill.handle;
-        const toggleText = document.createElement('span');
-        toggleText.textContent =
-          mode === 'selfRecovery'
-            ? '自動恢復'
-            : mode === 'selfBuff'
-              ? '自動維持'
-              : skill.automationMode === 'attackSelf'
-                ? '自動範圍攻擊'
-                : '自動攻擊';
-        toggleLabel.append(toggle, toggleText);
-        const spLabel = document.createElement('label');
-        spLabel.textContent = '最低 SP ';
-        const spSelect = document.createElement('select');
-        spSelect.dataset.skillAuto = mode;
-        spSelect.dataset.autoSkillId = skill.id;
-        spSelect.dataset.skillHandle = skill.handle;
-        spSelect.dataset.skillAutoSetting = 'minimumSp';
-        for (const value of [10, 20, 30, 40, 50]) {
-          const option = document.createElement('option');
-          option.value = value;
-          option.textContent = `${value}%`;
-          spSelect.append(option);
-        }
-        spSelect.value = String(selected ? active.minimumSp || 20 : 20);
-        spLabel.append(spSelect);
-        automation.append(toggleLabel, spLabel);
-        if (mode === 'selfRecovery') {
-          const hpLabel = document.createElement('label');
-          hpLabel.textContent = 'HP 低於 ';
-          const hpSelect = document.createElement('select');
-          hpSelect.dataset.skillAuto = mode;
-          hpSelect.dataset.autoSkillId = skill.id;
-          hpSelect.dataset.skillHandle = skill.handle;
-          hpSelect.dataset.skillAutoSetting = 'hpBelow';
-          for (const value of [40, 50, 60, 70, 80, 90]) {
-            const option = document.createElement('option');
-            option.value = value;
-            option.textContent = `${value}%`;
-            hpSelect.append(option);
-          }
-          hpSelect.value = String(selected ? active.hpBelow || 70 : 70);
-          hpLabel.append(hpSelect);
-          automation.append(hpLabel);
-        }
-        const levelNote = document.createElement('small');
-        levelNote.textContent = `使用目前技能 Lv.${level}`;
-        automation.append(levelNote);
-        if (resourceState.text) {
-          const resourceNote = document.createElement('small');
-          resourceNote.className = `skill-resource-requirement${resourceState.ready ? '' : ' unmet'}`;
-          resourceNote.dataset.skillResource = skill.handle;
-          resourceNote.textContent = `每次施放：${resourceState.text}`;
-          automation.append(resourceNote);
-        }
-        entry.append(automation);
-      }
       return entry;
     });
 
@@ -10091,72 +10007,6 @@ $('#skillList').onclick = async (event) => {
       $('#skillNotice').textContent = skillRefusalText(settled);
     }
   } finally { if (scope.isCurrent()) { skillCommandProjections.delete(commandId); button.disabled = false; } }
-};
-$('#skillList').onchange = async (event) => {
-  const control = event.target.closest('[data-skill-auto]');
-  if (!control) return;
-  const row = control.closest('.skill-automation'),
-    toggle = row.querySelector('input[type="checkbox"]'),
-    mode = control.dataset.skillAuto,
-    skillId = Number(control.dataset.autoSkillId),
-    skillHandle = control.dataset.skillHandle,
-    settingChange = Boolean(control.dataset.skillAutoSetting),
-    enabled = settingChange ? toggle.checked : control.checked,
-    minimumSp = Number(
-      row.querySelector('[data-skill-auto-setting="minimumSp"]')?.value ?? 20,
-    ),
-    hpBelow = Number(
-      row.querySelector('[data-skill-auto-setting="hpBelow"]')?.value ?? 70,
-    ),
-    liveSkill = lastState?.derived?.skills?.find(
-      (skill) => Number(skill.id) === skillId,
-    ),
-    level = Number(liveSkill?.level ?? 0);
-  if (settingChange && !enabled) return;
-  row.querySelectorAll('input, select').forEach((element) => {
-    element.disabled = true;
-  });
-  $('#skillNotice').textContent = enabled
-    ? '正在更新掛機技能設定'
-    : '正在關閉掛機技能';
-  try {
-    await api('/api/skill-automation', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        mode,
-        enabled,
-        skillId,
-        level,
-        minimumSp,
-        hpBelow,
-      }),
-    });
-    const slotKey =
-      mode === 'attack' ? 'attack' : mode === 'selfRecovery' ? 'self' : 'buff';
-    const confirmed = await awaitPushed(() => {
-      const live = lastState?.derived;
-      if (!live) return null;
-      const slot = live.skillAutomation?.[slotKey];
-      const matches = enabled
-        ? slot?.handle === skillHandle &&
-            Number(slot.minimumSp) === minimumSp &&
-            (mode !== 'selfRecovery' || Number(slot.hpBelow) === hpBelow)
-        : !slot;
-      return matches ? live : null;
-    }, 15_000);
-    if (confirmed) {
-      lastState = { ...lastState, derived: confirmed };
-      setCharacter(lastState.character, confirmed);
-      $('#skillNotice').textContent = enabled
-        ? '掛機技能已生效，角色保持在線'
-        : '掛機技能已關閉，角色保持在線';
-    } else $('#skillNotice').textContent = '遊戲伺服器尚未確認技能設定';
-  } catch (error) {
-    SkillAutomationUI.refuse(error, lastState, row, toggle, mode, skillHandle, $('#skillNotice'));
-  } finally {
-    row.querySelectorAll('input, select').forEach((element) => { element.disabled = false; });
-  }
 };
 $('#firstJobChoices').onclick = (event) => {
   const button = event.target.closest('[data-job-route]');

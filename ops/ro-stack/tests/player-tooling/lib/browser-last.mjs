@@ -69,7 +69,7 @@ export async function runBrowserLast({ protocol, latency, lease, scenario, origi
   if (destination.toLowerCase().split(path.sep).includes('ghost-island-production')) throw new Error('NON_PRODUCTION_OUTPUT_REQUIRED');
   if (!Number.isSafeInteger(sampleMs) || sampleMs < 1000 || sampleMs > 60000) throw new Error('BROWSER_SAMPLE_BOUND');
   const views = [], consoleErrors = [], requestStarts = new Map(), apiTimings = [];
-  let instance, cleanup;
+  let instance, cleanup, settlement;
   const onEvent = message => {
     const p = message.params ?? {};
     if (message.method === 'Runtime.exceptionThrown') consoleErrors.push(p.exceptionDetails?.text ?? 'exception');
@@ -147,12 +147,16 @@ export async function runBrowserLast({ protocol, latency, lease, scenario, origi
     }
     if (consoleErrors.length) throw new Error('BROWSER_CONSOLE_ERRORS');
   } catch (error) {
-    return { result: 'FAIL', reason: error.message, views, consoleErrors, browser: 'EXECUTED', get cleanup() { return cleanup; } };
+    return { result: 'FAIL', reason: error.message, views, consoleErrors, browser: 'EXECUTED', get cleanup() { return cleanup; }, get settlement() { return settlement; } };
   } finally {
-    if (instance) cleanup = await instance.cleanup();
+    if (instance) {
+      cleanup = await instance.cleanup();
+      // Second bounded stage releases owned resources after a deadline miss; the first-stage result is not rewritten.
+      settlement = await instance.settleCleanup?.();
+    }
   }
   if (!cleanup?.browser || !cleanup?.listener || !cleanup?.profile_removed)
-    return { result: 'FAIL', reason: 'BROWSER_CLEANUP_FAILED', views, cleanup };
+    return { result: 'FAIL', reason: 'BROWSER_CLEANUP_FAILED', views, cleanup, settlement };
   return { result: 'BROWSER_UI_PASS', views, consoleErrors, apiLatency: percentiles(apiTimings), cleanup,
     evidence: 'ACTUAL_BROWSER_EXPERIENCE; gameplay authority remains separate' };
 }

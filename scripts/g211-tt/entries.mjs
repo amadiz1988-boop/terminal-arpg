@@ -46,9 +46,9 @@ function abandonEntry({db}) {
 }
 function allocationEntry({db, native, boundary = {}}) {
   const gate = createCommandGate({mode: 'enforce'}), events = [];
-  const relay = {healthy: true, epoch: 'e1', owner: 'SERVER_AGENT', revision: 5,
-    mirror(cid) { boundary.mirror?.(relay); return {cid, epoch: relay.epoch, f: {owner: relay.owner, rev: relay.revision}}; }};
-  const broker = {relay, settings: {}, canWrite: () => boundary.holder !== false,
+  const read = cid => { boundary.mirror?.(relay); return {cid, epoch: relay.epoch, f: {owner: relay.owner, rev: relay.revision}}; };
+  const relay = {healthy: true, epoch: 'e1', owner: 'SERVER_AGENT', revision: 5, position: read}, live = {mirror: read};
+  const broker = {relay, live, settings: {}, canWrite: () => boundary.holder !== false,
     expectWake() { events.push('expectWake'); }, clearWake() {}, publish() {}};
   // The existing TT DB models ROW_COUNT. Extend only its DB boundary with the
   // same-batch insert sequence and exact command-view columns used by QOC.
@@ -98,7 +98,7 @@ function allocationEntry({db, native, boundary = {}}) {
     events.push('cap'); return events.filter(event => event === 'cap').length <= max;
   }});
   const statRoute = between(source, "    if (url.pathname === '/api/status-point' && request.method === 'POST') {", "    if (url.pathname === '/api/skill-point'");
-  const skillRoute = between(source, "    if (url.pathname === '/api/skill-point' && request.method === 'POST') {", "    if (url.pathname === '/api/skill-automation'");
+  const skillRoute = between(source, "    if (url.pathname === '/api/skill-point' && request.method === 'POST') {", "    if (url.pathname === '/api/supply-cycle'");
   const holder = between(source, '    if (account?.characterId && mutationMethods.has(', '    const dispatch = async () => {');
   const route = vm.runInContext(`(async (account, request, response, url, requestBody, json) => {${statRoute}\n${skillRoute}\nreturn json(response,404,{error:'not_found'});})`, vmContext);
   return {gate, relay, events, push,

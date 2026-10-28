@@ -47,7 +47,7 @@ class HttpError extends Error {
 function dashboard({ mirror = { epoch: 'e1', f: { rev: 100 } } } = {}) {
   const wakes = [];
   const broker = { settings: { commandSource: 'web' }, byCharacter: new Map(), // pa-notify-relay.mjs:350 default
-    relay: { get healthy() { return mirror !== null; }, mirror: () => mirror },
+    relay: { get healthy() { return mirror !== null; }, position: () => mirror }, live: { mirror: () => mirror },
     expectWake: (charId, commandId) => wakes.push(['expect', charId, commandId]),
     clearWake: (charId, commandId) => wakes.push(['clear', charId, commandId]) };
   const context = vm.createContext({

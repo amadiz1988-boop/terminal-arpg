@@ -21,7 +21,8 @@ import {newCharacterSql}
   from './persistent-agent/south-gate-spawn.mjs';
 import {createServiceEntryAdmission, ENTRY_COOLDOWN_MS} from './service-entry-admission.mjs';
 import {passwordLoginEnabledFrom, passwordAccountRejection, codedErrorBody} from './password-account-gate.mjs';
-import {serveServiceEntryMedia} from './dashboard/service-entry-media-http.mjs';
+import {serveServiceEntryMedia, verifyServiceMedia, isVerifiedServiceMedia} from './dashboard/service-entry-media-http.mjs';
+import {readServiceMediaManifest} from './dashboard/service-media-list.mjs';
 import {serveStaticContent} from './dashboard/static-content.mjs';
 import {createDashboardStaticTarget} from './dashboard-static-files.mjs';
 import {compressReadonly} from './http-compression.mjs';
@@ -316,7 +317,6 @@ const voiceRoot = join(runtime, 'social-voice');
 const webRoot = join(dirname(fileURLToPath(import.meta.url)), 'dashboard');
 const dashboardStaticTarget = createDashboardStaticTarget(webRoot);
 const publicRoot = join(root, 'public');
-const skillTreePath = join(publicRoot, 'ro', 'data', 'skill-trees.json');
 const mapInfoIndexPath = join(publicRoot, 'ro', 'data', 'map-info.json');
 const standardFarmMapRegistryPath = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -385,18 +385,6 @@ const accountPattern = /^[a-zA-Z0-9_]{4,23}$/;
 const passwordPattern = /^[a-zA-Z0-9!@#$%^&*_.-]{8,32}$/;
 const characterPattern = /^[\p{L}\p{N}_]{2,24}$/u;
 const automatedTestAccountPattern = /^(?:jobtest_|gate2_)/i;
-// rAthena exports every Type: Ammo item as IT_AMMO (10) in the live inventory.
-const openKoreAmmoItemTypes = Object.freeze({
-  Arrow: 10,
-  Dagger: 10,
-  Bullet: 10,
-  Shell: 10,
-  Grenade: 10,
-  Shuriken: 10,
-  Kunai: 10,
-  Cannonball: 10,
-  Throwweapon: 10,
-});
 let databaseQueue = Promise.resolve();
 const accountGate = createSerializedAccountGate();
 const loginClientAttempts = new Map();
@@ -440,7 +428,7 @@ const stateSseBroker = new StateSseBroker({
   trace: process.env.STATE_SSE_LATENCY_TRACE === '1',
   maximumConcurrentWakeLoads: wakeLoadLimit(process.env.RO_DB_POOL_SIZE),
 });
-const pushReadModel = createPushReadModel({mirror: id => stateSseBroker.relay?.mirror(id), classify: inventoryItemFacts});
+const pushReadModel = createPushReadModel({mirror: id => stateSseBroker.live.mirror(id), classify: inventoryItemFacts});
 // G8L-211 W-HUNT-a (M5, control ruling 5): the session capability cache. Read once when a session connects (the entry read), then
 // only Native pushes change it (relay onEvent below). Command handlers read it from memory; never the DB, never the relay mirror.
 const sessionCapabilities = createSessionCapabilityCache({ load: async (account) => {
@@ -459,7 +447,7 @@ if (!stateSseBroker.relay) console.warn('COMMAND_ADMISSION_RELAY_DISABLED set PE
 function awaitLiveRevision(charId, revision, timeoutMs) {
   assertHandlerNativeWaitAllowed("awaitLiveRevision");
   return withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::awaitLiveRevision::call:awaitLiveRevisionOnRelay", "(stateSseBroker.relay,charId,revision,timeoutMs,{onAbort:wake)", "awaitLiveRevisionOnRelay", () => awaitLiveRevisionOnRelay(stateSseBroker.relay, charId, revision, timeoutMs,
-    { onAbort: wake => farmOperations.onSuperseded(wake) }));
+    { onAbort: wake => farmOperations.onSuperseded(wake), live: stateSseBroker.live }));
 }
 // TODO(#55): reserved Native gameplay body, consumed directly without log/status reads.
 stateSseBroker.relay?.onEvent((event) => {
@@ -708,18 +696,6 @@ const webExperienceTelemetry = createProductionTelemetry({
 const webExperienceHealth = createExperienceHealth();
 const playerWebObservatory = createPlayerWebObservatory();
 
-async function loadSkillAutomationDefinitions() {
-  const data = JSON.parse(await readFile(skillTreePath, 'utf8'));
-  return new Map(
-    Object.entries(data.jobs ?? {}).flatMap(([jobId, job]) =>
-      (job.skills ?? [])
-        .filter((skill) => skill.automationMode)
-        .map((skill) => [`${jobId}:${skill.id}`, skill]),
-    ),
-  );
-}
-
-const skillAutomationDefinitions = await loadSkillAutomationDefinitions();
 logDashboardStartupTiming('preload_end');
 
 function localizedItemName(itemId, fallback) {
@@ -1271,7 +1247,7 @@ const commandAdmission = createCommandAdmission({ capabilities: sessionCapabilit
   mapRow: (kind, mapId) => (kind === 'farm' ? playerWorldMapProjection.farmRows : playerWorldMapProjection.townRows).get(mapId) ?? null,
   farmProfile: async (account) => withoutMap(await buildCanonicalFarmRules(account, HUNT_FARM_BASE)),
   // Town only: copy Native's revision for replace_blocked; no world decision, SQL, cache or revision wait.
-  currentRevision: (account) => stateSseBroker.relay?.healthy ? stateSseBroker.relay.mirror(Number(account.characterId))?.f?.rev : null,
+  currentRevision: (account) => stateSseBroker.relay?.healthy ? stateSseBroker.live.mirror(Number(account.characterId))?.f?.rev : null,
   enqueue: (account, charId, body, payload) => queueOwnershipCommand(account, charId, body, payload),
   allocateStat: (account, stat, body) => queueServerAgentStatPoint(account, stat, body),
   allocateSkill: (account, skillId, body) => queueServerAgentSkillPoint(account, skillId, body),
@@ -1551,7 +1527,7 @@ async function nativeDeathSupplyServicePlan(account) {
 // by the combat terminal to pick the native Event Ledger source instead of the
 // OpenKore worker text log. Tolerates a missing read model and never throws.
 function characterIsServerAgentControlled(account) {
-  const f = stateSseBroker.relay?.mirror(Number(account?.characterId))?.f;
+  const f = stateSseBroker.live.mirror(Number(account?.characterId))?.f;
   return Boolean(f && f.owner === SERVER_AGENT_OWNER && f.own === SERVER_AGENT_OWNER);
 }
 
@@ -1959,7 +1935,7 @@ async function applyLiveStatusToCharacter(account, character) {
 // Live observation is the accepted Native mirror, including pushed dialog/cold fields.
 // Missing Native fields stay unavailable (#55); a viewer never fans out into DB reads.
 function pushedControllerStatus(account) {
-  const f = stateSseBroker.relay?.mirror(Number(account.characterId))?.f;
+  const f = stateSseBroker.live.mirror(Number(account.characterId))?.f;
   const snapshot = pushReadModel.snapshot(account);
   return {available: Boolean(f), controller: f?.owner ?? null, agentMode: f?.mode ?? null,
     revision: f?.rev ?? null, liveStatus: snapshot ? {available: true, fresh: true,
@@ -1973,7 +1949,7 @@ function pushedControllerStatus(account) {
 // Command routing uses only an accepted, current relay mirror. Missing/gapped/down is unavailable, never a DB fallback.
 function commandControllerStatus(account) {
   const relay = stateSseBroker.relay;
-  const owner = relay?.healthy && relay.mirror(Number(account.characterId))?.f?.owner;
+  const owner = relay?.healthy && stateSseBroker.live.mirror(Number(account.characterId))?.f?.owner;
   return owner ? { available: true, controller: String(owner), source: 'mirror' }
     : { available: false, controller: null, unavailableReason: 'agent_status_unavailable' };
 }
@@ -1982,7 +1958,7 @@ function recordPushApplyMiss(characterId, event, now = Date.now()) {
   const id = Number(characterId);
   if (!Number.isSafeInteger(id) || now - (pushApplyMissAt.get(id) ?? 0) < 1_000) return false;
   pushApplyMissAt.set(id, now);
-  const mirror = stateSseBroker.relay?.mirror(id);
+  const mirror = stateSseBroker.relay?.position(id);
   try {
     stateSseBroker.log(safetyMissLine({characterId: id, field: 'client.push_apply', server: 'APPLY_FAILED',
       native: String(event?.errorCode ?? 'PUSH_APPLY_FAILED'), detectedAt: now, epoch: mirror?.epoch ?? null, seq: mirror?.seq ?? null}));
@@ -2230,7 +2206,7 @@ const jobChangeReaders = {
     return {...createLiveStatusView(row, {maxAgeMs: LIVE_STATUS_MAX_AGE_MS}), accountId: row?.accountId, charId: row?.charId};
   }, readModel: readServerAgentReadModel, decodeHex: decodeHexText,
 };
-const gachaLive = gachaHubLive((id) => stateSseBroker.relay?.mirror(id), jobChangeReaders.readLive, (id) => stateSseBroker.relay?.released(id) ?? null);
+const gachaLive = gachaHubLive((id) => stateSseBroker.live.mirror(id), jobChangeReaders.readLive, (id) => stateSseBroker.live.released(id) ?? null);
 
 async function readCardSynthesisSnapshot(account) {
   return readCardSynthesisModel(account, { readState: readAgentStateRow,
@@ -3138,7 +3114,7 @@ async function queueOwnershipCommand(
     }
   }
   const stateRevision = body.expectedRevision === STATE_REVISION;
-  const mirror = stateRevision && stateSseBroker.relay?.healthy ? stateSseBroker.relay.mirror(charId) : null;
+  const mirror = stateRevision && stateSseBroker.relay?.healthy ? stateSseBroker.live.mirror(charId) : null;
   const expectedRevision = stateRevision ? Number(mirror?.f?.rev) : Number(body.expectedRevision);
   // Nothing is written yet and the answer depends on memory state only: a refusal (command-admission-mark.mjs).
   if (stateRevision && (!mirror || mirror.f?.rev == null))
@@ -3421,7 +3397,7 @@ async function queueOwnershipCommand(
   // G8L-211 P-ASYNC-Q: the mirror revision is only good for the relay generation it came from. Every await above is
   // behind us, so check that generation once more; a new epoch is refused before anything is written.
   if (stateRevision) {
-    const currentMirror = stateSseBroker.relay?.healthy ? stateSseBroker.relay.mirror(charId) : null;
+    const currentMirror = stateSseBroker.relay?.healthy ? stateSseBroker.live.mirror(charId) : null;
     if (!currentMirror || currentMirror.epoch !== mirror.epoch ||
         ((action === 'allocate_stat_point' || action === 'allocate_skill_point') && currentMirror.f?.owner !== SERVER_AGENT_OWNER))
       throw new HttpError(503, '系統狀態暫時無法讀取，已停止操作以保護角色', 0, '', 'refused');
@@ -7430,108 +7406,6 @@ async function allocateStatusPoint(account, statName, input = {}) {
     });
   });
 }
-async function queueSkillAutomation(account, input) {
-  const mode = String(input.mode ?? ''),
-    enabled = input.enabled === true;
-  if (!['attack', 'selfRecovery', 'selfBuff'].includes(mode))
-    throw new Error('無效的技能自動化類型');
-  if (!enabled) {
-    const action =
-      mode === 'attack'
-        ? 'skill_auto_attack'
-        : mode === 'selfRecovery'
-          ? 'skill_auto_self'
-          : 'skill_auto_buff';
-    return await queueCharacterCommand(account, action, 'off');
-  }
-  const snapshot = await currentStatusSnapshot(instanceId(account.accountId));
-  if (!snapshot) throw new Error('角色目前不在線上');
-  const skillId = Number(input.skillId),
-    definition = skillAutomationDefinitions.get(
-      `${Number(snapshot.jobId)}:${skillId}`,
-    ),
-    live = snapshot.skills?.find((skill) => Number(skill.id) === skillId);
-  if (!definition || !live || Number(live.level) < 1)
-    throw new Error('角色尚未習得此技能');
-  const resolvedMode =
-    definition.automationMode === 'selfRecovery'
-      ? 'selfRecovery'
-      : definition.automationMode === 'selfBuff'
-        ? 'selfBuff'
-        : definition.automationMode
-          ? 'attack'
-          : '';
-  if (resolvedMode !== mode) throw new Error('技能自動化類型不符');
-  const level = Math.min(
-      Number(live.level),
-      Math.max(1, Math.trunc(Number(input.level) || Number(live.level))),
-    ),
-    minimumSp = Number.isFinite(Number(input.minimumSp))
-      ? Math.trunc(Number(input.minimumSp))
-      : 20;
-  if (minimumSp < 0 || minimumSp > 95)
-    throw new Error('最低 SP 必須介於 0% 至 95%');
-  if (mode === 'attack') {
-    const resources = definition.resources ?? {},
-      zenyCost = Number(resources.zenyCostByLevel?.[level - 1] ?? 0),
-      requiredWeapons = Array.isArray(resources.weapons)
-        ? resources.weapons
-        : [],
-      requiredAmmo = Array.isArray(resources.ammo) ? resources.ammo : [],
-      ammoAmount = Math.max(0, Number(resources.ammoAmount) || 0),
-      inventory = Array.isArray(snapshot.inventory) ? snapshot.inventory : [];
-    if (zenyCost > Number(snapshot.zeny ?? 0))
-      throw new Error(`Zeny 不足，此技能每次需要 ${zenyCost}`);
-    const equippedWeapon = requiredWeapons.length
-      ? inventory.find(
-          (item) =>
-            item.equipped && requiredWeapons.includes(String(item.weaponType)),
-        )
-      : null;
-    if (requiredWeapons.length && !equippedWeapon)
-      throw new Error(`技能需要裝備 ${requiredWeapons.join('／')}`);
-    const ammoTypes = requiredAmmo
-        .map((name) => openKoreAmmoItemTypes[name])
-        .filter(Number.isInteger),
-      equippedAmmo = ammoTypes.length
-        ? inventory.find(
-            (item) =>
-              item.equipped &&
-              ammoTypes.includes(Number(item.itemType)) &&
-              Number(item.amount) >= ammoAmount,
-          )
-        : null;
-    if (requiredAmmo.length && !equippedAmmo)
-      throw new Error(
-        `技能需要已裝備 ${requiredAmmo.join('／')} × ${ammoAmount}`,
-      );
-    return await queueCharacterCommand(
-      account,
-      'skill_auto_attack',
-      `${definition.handle},${level},${minimumSp},${definition.automationMode === 'attackSelf' ? 1 : 0},${zenyCost},${requiredWeapons.join('+')},${Number(equippedAmmo?.itemId ?? 0)},${ammoAmount}`,
-    );
-  }
-  if (mode === 'selfBuff') {
-    if (!/^EFST_[A-Z0-9_]+$/.test(definition.automationStatus ?? ''))
-      throw new Error('技能狀態來源不完整');
-    return await queueCharacterCommand(
-      account,
-      'skill_auto_buff',
-      `${definition.handle},${level},${minimumSp},${definition.automationStatus}`,
-    );
-  }
-  const hpBelow = Number.isFinite(Number(input.hpBelow))
-    ? Math.trunc(Number(input.hpBelow))
-    : 70;
-  if (hpBelow < 5 || hpBelow > 95)
-    throw new Error('恢復門檻必須介於 5% 至 95%');
-  return await queueCharacterCommand(
-    account,
-    'skill_auto_self',
-    `${definition.handle},${level},${minimumSp},${hpBelow}`,
-  );
-}
-
 const { serviceHealth, publicWorldHealth } = createWorldHealth({ sql });
 
 // OPENKORE_WEB_REACHABLE = NO.
@@ -7901,9 +7775,10 @@ async function serveFile(pathname, response, request) {
   if (/^[\\/]admin[\\/:]/i.test(underWebRoot) && !adminActorFromRequest(request)) return false;
   try {
     // Theme films are streamed in byte ranges; iOS Safari requires 206 for video.
-    if (extname(target).toLowerCase() === '.mp4') return await serveMediaRange(target, response, request);
-    const content = await readFile(target);
     const cachePathname = underWebRoot ? underWebRoot.replaceAll('\\', '/') : pathname;
+    // Only films whose bytes matched their manifest hash at startup leave the plain Range path.
+    if (extname(target).toLowerCase() === '.mp4' && !isVerifiedServiceMedia(cachePathname)) return await serveMediaRange(target, response, request);
+    const content = await readFile(target);
     if (serveServiceEntryMedia(cachePathname, content, response, request, securityHeaders)) return true;
     return serveStaticContent(cachePathname, target, content, response, request, mime, securityHeaders);
   } catch {
@@ -9736,7 +9611,7 @@ async function handleDashboardRequest(request, response) {
             status: playerGameplayLiveStatus({...controller.liveStatus,
               charId: account.characterId, accountId: account.accountId,
               controlOwner: controller.controller,
-              ownershipState: stateSseBroker.relay?.mirror(Number(account.characterId))?.f?.own,
+              ownershipState: stateSseBroker.live.mirror(Number(account.characterId))?.f?.own,
               agentMode: controller.agentMode, runtimePhase: rawLive?.runtimePhase}, account, LIVE_STATUS_MAX_AGE_MS),
           };
         }
@@ -9921,14 +9796,6 @@ async function handleDashboardRequest(request, response) {
           commandOptions,
         ),
       );
-    }
-    if (url.pathname === '/api/skill-automation' && request.method === 'POST') {
-      const body = await requestBody(request);
-      // F052 (2026-10-26): permanently disabled in production, not a controller capability probe.
-      // This invariant refusal also rejects resends without durable readback; no command can be stored here.
-      if (runtimeMode !== 'isolated-test')
-        throw new HttpError(409, '自動技能設定目前停用', 0, 'SKILL_AUTOMATION_DISABLED', 'invalid');
-      return json(response, 202, await queueSkillAutomation(account, body));
     }
     if (url.pathname === '/api/supply-cycle' && request.method === 'POST') {
       if (!account.characterId)
@@ -10202,6 +10069,11 @@ async function shutdownDashboard() {
   await databasePool.close();
   process.exit(0);
 }
+// Service media bytes are hashed once here against the exact manifest list; a request never hashes.
+try {
+  const mediaManifest = readServiceMediaManifest(root);
+  verifyServiceMedia(mediaManifest?.assets ?? [], file => readFileSync(join(webRoot, file)), line => console.warn(line));
+} catch (error) { console.warn('SERVICE_MEDIA_MANIFEST_UNREADABLE ' + error.message); }
 const shutdownSafely = nonOverlappingTask(shutdownDashboard, 'DASHBOARD_SHUTDOWN_FAILED');
 process.once('SIGTERM', shutdownSafely);
 process.once('SIGINT', shutdownSafely);

@@ -9,6 +9,7 @@
 import { randomUUID } from 'node:crypto';
 import { encodeSseEvent } from './combat-sse.mjs';
 import { hasStateLoadSlot, loadStateWithDeadline, stateLoadInterval } from './state-load-context.mjs';
+import { createLiveProjection } from './pa-live-projection.mjs';
 import {
   stateHash, heartbeatFrame, validToken, freshestPosition, coldBody, parseEventId,
   WAKE_HINT_TTL_MS, WAKE_HINT_GRACE_MS, MAXIMUM_WAKE_LOADS, writeFull, diffBody, patchFrame,
@@ -44,7 +45,7 @@ export class StateSseBroker {
     loadTimeoutMs = 10_000,
     maximumFailures = 3,
     clock = Date.now,
-    relay = null, itemFacts = null, itemFactsVersion = null, // itemId -> item facts for every pushed bag slot (cached per version()); none: the bare Native slot
+    relay = null, live = undefined, itemFacts = null, itemFactsVersion = null, // itemId -> item facts for every pushed bag slot (cached per version()); none: the bare Native slot
     settingsProvider = null,
     safetyGraceMs = 2_000,
     safetyBudget = 25,
@@ -66,6 +67,8 @@ export class StateSseBroker {
     this.safetySuspect = new Map(); // characterId -> held mismatch whose mirror never moved, decided by the next regular safety read (<= 1 per pushed character)
     this.safetyBudget = Math.max(1, Math.floor(Number(safetyBudget) || 25)); // characters compared per safety tick
     this.safetyCursor = 0;
+    // The consumer projection registers first (onEvent is an insertion-ordered Set): publish and every later listener read it updated.
+    this.live = live ?? createLiveProjection({ relay, clock });
     relay?.onEvent((event) => this.publish(event));
     relay?.onTaken?.(({ cid, token }) => this.markTaken(cid, token));
     this.loadState = loadState;
@@ -215,12 +218,12 @@ export class StateSseBroker {
     if (viewer.closed) return;
     const terminal = this.replayableGone(viewer.characterId);
     if (terminal) { viewer.gone = true; viewer.dirty = false; this.write(viewer, this.deltaFrame(terminal)); return; }
-    const mirror = this.relay.mirror(viewer.characterId);
-    const events = last && mirror && last.epoch === mirror.epoch ? this.relay.replay(viewer.characterId, last.epoch, last.seq) : null;
+    const position = this.relay.position(viewer.characterId);
+    const events = last && position && last.epoch === position.epoch ? this.relay.replay(viewer.characterId, last.epoch, last.seq) : null;
     if (events) {
       for (const event of events) this.write(viewer, this.deltaFrame(event, viewer));
       // Also acknowledge an empty replay so the client can restore hot authority immediately.
-      this.write(viewer, heartbeatFrame(this.clock(), mirror));
+      this.write(viewer, heartbeatFrame(this.clock(), position));
       this.metrics.replayed += events.length;
       viewer.dirty = false;
       viewer.lastLoadAt = this.clock();
@@ -228,7 +231,8 @@ export class StateSseBroker {
     }
     // A client that asks for a full (a locked screen resubscribing) gets one even when its ids are still covered.
     this.requireFull(viewer, last ? 'resume' : viewer.forceFull ? 'resubscribe' : 'connect');
-    if (viewer.attachingFull || mirror) this.hotFull(viewer, viewer.attachingFull || mirror, viewer.wantFull);
+    // Every baseline is Native's answer to this viewer's own SUB or SNAP, never one put together here (rAthena LoadEndAck).
+    if (viewer.attachingFull) this.hotFull(viewer, viewer.attachingFull, viewer.wantFull);
     else this.relay.requestSnapshot(viewer.characterId, { connect: true });
   }
   // The relay's copy of Native's last gone, only while the hub is up. With the hub down Native cannot be reached: the
@@ -405,13 +409,13 @@ export class StateSseBroker {
         }
         for (const viewer of [...this.viewers]) {
           if (viewer.presenceId && this.onViewerHeartbeat) { try { this.onViewerHeartbeat(viewer); } catch {} }
-          // While a full is pending the mirror seq is ahead of the client's; leave it out so no spurious tail-gap reconnect.
-          const mirror = viewer.delta && !viewer.wantFull ? this.relay.mirror(viewer.characterId) : null;
+          // While a full is pending the relay seq is ahead of the client's; leave it out so no spurious tail-gap reconnect.
+          const position = viewer.delta && !viewer.wantFull ? this.relay.position(viewer.characterId) : null;
           // Healthy waiting (including gone) is not transport failure. Omit seq/epoch until a baseline is held.
           // A dead hub is transport fact (rA set_eof): only the live hub vouches, never a recent write.
           const vouched = this.relay.healthy === true;
           if (vouched && viewer.stalledAt === null) {
-            try { this.write(viewer, heartbeatFrame(now, mirror)); } catch { this.metrics.staleClosed += 1; this.close(viewer); }
+            try { this.write(viewer, heartbeatFrame(now, position)); } catch { this.metrics.staleClosed += 1; this.close(viewer); }
           }
         }
       }, this.heartbeatMs);
@@ -728,7 +732,7 @@ export class StateSseBroker {
         return this.close(viewer);
       }
       viewer.failures = 0;
-      if ((viewer.hotRevision ?? 0) !== hotRevision && !this.relay?.mirror(viewer.characterId)) {
+      if ((viewer.hotRevision ?? 0) !== hotRevision && !this.live.mirror(viewer.characterId)) {
         viewer.dirty = false; // Reconnect owns the next initial read.
         return;
       }

@@ -45,9 +45,7 @@
     "scripts/test-g211-deadline-checking.mjs",
     "scripts/test-g211-entry-sharing.mjs",
     "scripts/test-g211-f028-wc-combat-page.mjs",
-    "scripts/test-g211-f052-browser.mjs",
-    "scripts/test-g211-f052-mutations.mjs",
-    "scripts/test-g211-f052-refusal.mjs",
+    "scripts/test-g211-f052-retire.mjs",
     "scripts/test-g211-f091-f097-retirement.mjs",
     "scripts/test-g211-f098-retirement.mjs",
     "scripts/test-g211-f106-savedtown-retire.mjs",
@@ -98,6 +96,7 @@
     "scripts/test-g211-item-rejected-push.mjs",
     "scripts/test-g211-itemfacts-storm.mjs",
     "scripts/test-g211-latency.mjs",
+    "scripts/test-g211-lock-drops-after-first-full.mjs",
     "scripts/test-g211-mirror-inv-across-full.mjs",
     "scripts/test-g211-native-reconnect.mjs",
     "scripts/test-g211-p-stat-0.mjs",
@@ -155,6 +154,7 @@
     "scripts/test-kafra-rejection.mjs",
     "scripts/test-kafra-ui-outcome.mjs",
     "scripts/test-local-admin-player-session.mjs",
+    "scripts/test-main-baseline.mjs",
     "scripts/test-pa-command-wakeup.mjs",
     "scripts/test-pa-notify-liveness.mjs",
     "scripts/test-pa-notify-relay-backoff.mjs",
@@ -170,6 +170,7 @@
     "scripts/test-service-entry-push.mjs",
     "scripts/test-service-entry-snapshot-race.mjs",
     "scripts/test-service-media-cache-mutations.mjs",
+    "scripts/test-service-media-immutable-mutations.mjs",
     "scripts/test-state-delta-client.mjs",
     "scripts/test-state-delta-takeover-client.mjs",
     "scripts/test-state-load-cancellation.mjs",
@@ -345,6 +346,11 @@
     "node",
     "--max-old-space-size=2048",
     "scripts/test-auto-farm-monitor-settings-ia.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-await-live-revision-live-wiring.mjs"
   ],
   [
     "node",
@@ -782,7 +788,9 @@
     "node",
     "--max-old-space-size=1024",
     "--test-timeout=150000",
-    "scripts/test-service-media-casekey.mjs"
+    "scripts/test-service-media-casekey.mjs",
+    "scripts/test-service-media-immutable-route.mjs",
+    "scripts/test-service-media-immutable.mjs"
   ],
   [
     "node",

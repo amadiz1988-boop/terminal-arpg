@@ -32,8 +32,7 @@ function rig() {
     $: node, cloneDashboardState: structuredClone, characterCommandMeta: () => ({}), setCharacter() {}, refresh: async () => {},
     api: async (url, options) => {
       calls.push(url);
-      assert.ok(['/api/skill-point', '/api/skill-automation'].includes(url));
-      if (url !== '/api/skill-point') return {};
+      assert.equal(url, '/api/skill-point');
       const body = JSON.parse(options.body);
       posted.push(body);
       return { command: { commandId: body.commandId, charId: 150001, action: 'skill_point', status: 'QUEUED', reasonCode: null } };
@@ -80,22 +79,6 @@ test('confirmed skill command waits for the pushed row, then keeps the applied l
   assert.deepEqual(h.calls, ['/api/skill-point']);
   assert.equal(button.disabled, false);
   assert.equal(h.c.projections.size, 0);
-});
-
-test('skill automation waits for pushed projection through the actual handler', async () => {
-  const h = rig(), toggle = { checked: true }, controls = [toggle];
-  const row = { querySelector: selector => selector.includes('checkbox') ? toggle : { value: '20' },
-    querySelectorAll: () => controls };
-  const control = { checked: true, dataset: { skillAuto: 'attack', autoSkillId: '1', skillHandle: 'AL_HEAL' },
-    closest: () => row };
-  const result = h.node('#skillList').onchange({ target: { closest: () => control } });
-  await Promise.resolve(); await Promise.resolve();
-  h.c.push({ skillPoint: 2, skills: [{ id: 1, level: 2 }],
-    skillAutomation: { attack: { handle: 'AL_HEAL', minimumSp: 20 } } });
-  await result;
-  assert.match(h.node('#skillNotice').textContent, /掛機技能已生效/);
-  assert.deepEqual(h.calls, ['/api/skill-automation']);
-  assert.equal(h.waiters.size, 0);
 });
 
 test('rejected skill command rolls back and reports the authority reason in player words, never the code', async () => {
