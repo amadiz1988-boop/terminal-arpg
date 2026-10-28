@@ -215,7 +215,8 @@ function assertMutationKilled(name, result) {
   const output = result.stdout + result.stderr;
   assert.equal(result.error, undefined, name + ': ' + output);
   assert.equal(result.status, 1, name + ': mutation survived or runner failed\n' + output);
-  assert.match(output, /AssertionError.*ERR_ASSERTION/, name + ': not a behavior failure\n' + output);
+  assert.ok(output.includes('AssertionError [ERR_ASSERTION]: ' + mutations[name][4]),
+    name + ': not the expected behavior assertion\n' + output);
   assert.doesNotMatch(output, /MUTATION_ANCHOR_MISSING|UNKNOWN_MUTATION/, output);
 }
 
