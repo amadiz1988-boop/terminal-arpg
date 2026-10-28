@@ -19,7 +19,7 @@ function screen() {
   const element = () => ({textContent: '', children: [], append(...nodes) {this.children.push(...nodes);},
     replaceChildren(...nodes) {this.children = nodes;}});
   const $ = selector => {if (!nodes.has(selector)) nodes.set(selector, element()); return nodes.get(selector);};
-  const context = vm.createContext({$, document: {createElement: element}, localizedItemDisplayName: item => item.name});
+  const context = vm.createContext({setTimeout, clearTimeout, $, document: {createElement: element}, localizedItemDisplayName: item => item.name});
   vm.runInContext(read('ops/ro-stack/dashboard/state-delta.js'), context);
   vm.runInContext(['duration', 'lootEmptyPlaceholder', 'setLoot'].map(declaration).join('\n') +
     '\nthis.duration = duration;', context);
