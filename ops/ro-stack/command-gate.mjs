@@ -21,7 +21,7 @@ export const SERVER_SOURCES = Object.freeze([
 ]);
 // Existing server-constructed secondary actions, NOT additional browser ownership actions. G1 removes these with each pipeline.
 // Source: dashboard.mjs@39efee1e9 queueCanaryAutomation, queueItemAction, queueJobChange, queueNpcDialog, queueCharacterReset,
-// sendQuestCommitCommand, prepareCanaryFarmTransition, queueCharacterRelease.
+// prepareCanaryFarmTransition, queueCharacterRelease.
 const FANOUT = Object.freeze({
   'farm.stop': ['configure_supply_policy'], 'item.use': ['stop_farm'],
   'job.first': ['start_navigation', 'dialog_select', 'dialog_next', 'dialog_close'],
