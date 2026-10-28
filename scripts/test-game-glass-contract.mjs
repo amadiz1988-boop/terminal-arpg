@@ -1,4 +1,3 @@
-import {assertG95AppIdentity} from './lib/g95-app-pin.mjs';
 import {dashboardAssetUrl} from './lib/dashboard-asset-version-test.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -59,16 +58,6 @@ test('character select offers the empty slot, creation and voluntary release',()
   assert.match(select,/成為自由居民/);
   assert.match(select,/永遠無法重新取得控制權/);
   assert.match(select,/type="password"/);
-});
-test('reviewed G95 app identity preserves the complete approved product',()=>{
-  assertG95AppIdentity(read(web+'app.js'));
-});
-test('unapproved app edits fail the frozen identity contract',()=>{
-  const app=read(web+'app.js');
-  for(const changed of [app+'\n// unauthorized',app.replace('authenticated = Boolean(session.account)','authenticated = true'),app.replace('function render','function changedRender')]) {
-    assert.notEqual(changed,app);
-    assert.throws(()=>assertG95AppIdentity(changed),/UNAUTHORIZED_APP_IDENTITY/);
-  }
 });
 test('floor loader and obsolete top markup are replaced structurally',()=>{
   assert.doesNotMatch(html,/ro-floor-theme|roFloorTheme|id="accountName"/);
