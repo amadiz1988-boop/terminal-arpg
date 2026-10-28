@@ -165,7 +165,7 @@ it.each(['character', 'generation', 'revision', 'mixed rows', 'missing inventory
   const before = h.controller.snapshot, events = h.events.length;
   const state = h.nativeInventory(11, 21, 1);
   if (kind === 'character') state.character.charId = 8;
-  if (kind === 'generation') state.inventoryGeneration = 10;
+  if (kind === 'generation') {state.inventoryGeneration = 10; state.inventory[0].inventoryGeneration = 10;}
   if (kind === 'revision') state.automationNative.revision = 20;
   if (kind === 'mixed rows') state.inventory[0].inventoryGeneration = 10;
   if (kind === 'missing inventory') delete state.inventory;

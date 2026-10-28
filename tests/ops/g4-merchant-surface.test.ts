@@ -55,13 +55,12 @@ it('Q20 failed surface mount disposes the inventory subscription', () => {
 it('Q20 mounted surface consumes existing inventory-state and dispose removes its listener', () => {
   const window = new EventTarget(); vi.stubGlobal('window', window);
   const request = vi.fn();
-  let scene: ReturnType<typeof merchantSurface>;
   const controller = new MerchantController({request, storage: {}, results: null,
     update: (...args: unknown[]) => scene?.render(...args)});
   controller.snapshot = {charId: 7, consistent: true, available: true, revision: 20, inventoryGeneration: 10,
     zeny: 1000, inventory: [], shops: [{npcName: 'ToolDealer', buy: [], sell: []}]};
-  controller.emit('CONFIRMED', controller.snapshot, {commandId: 'trade-a'});
-  scene = merchantSurface(controller);
+  controller.state = 'CONFIRMED'; controller.detail = {commandId: 'trade-a'};
+  const scene = merchantSurface(controller);
   const push = (amount: number, generation: number) => {
     const event = new Event('inventory-state');
     Object.assign(event, {detail: {character: {charId: 7, zeny: 1025}, automationNative: {revision: 21},
@@ -69,7 +68,7 @@ it('Q20 mounted surface consumes existing inventory-state and dispose removes it
     window.dispatchEvent(event);
   };
   push(1, 11);
-  expect(controller.snapshot.inventory[0].amount).toBe(1);
+  expect(controller.snapshot.inventory).toEqual([{inventoryIndex: 4, itemId: 501, amount: 1, inventoryGeneration: 11}]);
   expect(controller.state).toBe('CONFIRMED');
   expect(scene.querySelector('.town-service-notice').textContent).toBe('伺服器已確認交易');
   scene.dispose(); const before = controller.snapshot;
