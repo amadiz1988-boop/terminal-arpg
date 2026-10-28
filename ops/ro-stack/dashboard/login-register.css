@@ -27,10 +27,6 @@
   height: 15.7% !important;
 }
 
-#loginForm[data-login-mode="register"] #loginSubmit.ro-login-connect::after {
-  content: '註冊';
-}
-
 #loginForm[data-login-mode="register"] .ro-login-registration {
   color: #8a3b12;
 }

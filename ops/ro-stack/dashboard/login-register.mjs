@@ -97,6 +97,11 @@ export function mountLoginRegister(doc, { adapter, config = LOGIN_REGISTER_CONFI
   const setMode = (next) => {
     mode = next;
     form.dataset.loginMode = next;
+    const submit = doc.querySelector('#loginSubmit');
+    if (submit) {
+      submit.textContent = next === 'register' ? '註冊' : '登入';
+      submit.setAttribute('aria-label', submit.textContent);
+    }
     confirmField.classList.toggle('hidden', next !== 'register');
     confirm.disabled = next !== 'register';
     confirm.required = next === 'register';

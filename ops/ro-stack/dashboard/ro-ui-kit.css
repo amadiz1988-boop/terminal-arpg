@@ -1386,20 +1386,8 @@
   width: 20% !important;
   border: 1px solid rgb(255 255 255 / 70%);
   background: linear-gradient(#6f9ad6, #3f69a8) !important;
-  color: transparent;
-  box-shadow: 0 2px 6px rgb(10 20 40 / 25%);
-}
-
-#loginForm #loginSubmit.ro-login-connect::after {
-  content: '登入';
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
   color: #fff;
-  font: inherit;
-  font-size: clamp(15px, 3vw, 20px);
-  font-weight: 700;
+  box-shadow: 0 2px 6px rgb(10 20 40 / 25%);
 }
 
 #loginForm #loginSubmit.ro-login-connect:active {
