@@ -12,11 +12,12 @@ import {runInNewContext} from 'node:vm';
 import {ServiceEntrySession} from '../ops/ro-stack/dashboard/service-entry-session.mjs';
 import {serviceEntryPayload, parseServiceEntryReceipt, serviceEntryReady} from '../ops/ro-stack/dashboard/service-entry-contract.mjs';
 import {createWorldTreeServer} from '../ops/ro-stack/dashboard/world-tree/server.mjs';
-import {createServiceMedia, HEIMDALL_ASSETS, LEGACY_HEIMDALL_ASSETS, pickServiceFilm} from '../ops/ro-stack/dashboard/service-entry-heimdall.mjs';
+import {createServiceMedia, HEIMDALL_ASSETS, LEGACY_HEIMDALL_ASSETS, SERVICE_HEIMDALL_MEDIA, pickServiceFilm} from '../ops/ro-stack/dashboard/service-entry-heimdall.mjs';
 // G8L-86: service entry plays the Heim-Musk-dall films (random ending per transfer).
 const MUSK_FILMS = [...Object.values(HEIMDALL_ASSETS.videos), ...Object.values(HEIMDALL_ASSETS.wideVideos)].map(a => a.url);
 const SERVICE_FILM = HEIMDALL_ASSETS.videos.stern.url;
-import {serveServiceEntryMedia} from '../ops/ro-stack/dashboard/service-entry-media-http.mjs';
+import {serveServiceEntryMedia, verifyServiceMedia} from '../ops/ro-stack/dashboard/service-entry-media-http.mjs';
+import {createHash} from 'node:crypto';
 const commandId='123e4567-e89b-42d3-a456-426614174000';
 const body={action:'service_enter',commandId,expectedRevision:20,serviceKind:'MERCHANT'};
 const intent={charId:7,...body};
@@ -474,22 +475,39 @@ test('existing API admission handles service_enter before generic NPC payload pa
     stateSseBroker:{clearWake(){}}});// G8L-211: a ended command clears its push wake hint
   return fn({characterId:7,accountId:8},7,commandId).then(c=>assert.deepEqual(JSON.parse(JSON.stringify(c.receipt)),receipt));
 });
-function http(range,method='GET',pathname=SERVICE_FILM,extra={}){
-  const result={},content=Buffer.from('0123456789');
+// Heimdall URLs get public immutable only after the startup check matched the bytes to the sha. These file names carry the
+// hash of the fixture bytes, so the same verifyServiceMedia that checks the real manifest admits them.
+const FIXTURE_BYTES=Buffer.from('0123456789'),FIXTURE_SHA=createHash('sha256').update(FIXTURE_BYTES).digest('hex');
+const bound=url=>url.replace(/.[0-9a-f]{12}./,'.'+FIXTURE_SHA.slice(0,12)+'.');
+const heimdallRow=(url,file)=>({file:file.slice(1),hashed:true,cache:'public-immutable',sha256:FIXTURE_SHA,bytes:FIXTURE_BYTES.length,
+  type:url.endsWith('.mp4')?'video/mp4':'image/webp'});
+verifyServiceMedia(SERVICE_HEIMDALL_MEDIA.map(a=>heimdallRow(a.url,bound(a.url))),()=>FIXTURE_BYTES);
+function http(range,method='GET',pathname=bound(SERVICE_FILM),extra={}){
+  const result={},content=FIXTURE_BYTES;
   result.handled=serveServiceEntryMedia(pathname,content,{writeHead:(status,headers)=>Object.assign(result,{status,headers}),end:body=>result.body=body},{method,headers:{...(range?{range}:{}),...extra}});return result;
 }
 test('exact Heimdall immutable URLs serve correct MIME, length, full GET and HEAD',()=>{
   const r=http();assert.equal(r.status,200);assert.equal(r.headers['content-type'],'video/mp4');assert.equal(r.headers['content-length'],10);
   assert.equal(r.headers['cache-control'],'public, max-age=31536000, immutable');assert.equal(http(null,'HEAD').body,undefined);
-  assert.equal(http(null,'GET',HEIMDALL_ASSETS.art.url).headers['content-type'],'image/webp');assert.equal(http(null,'GET','/other.mp4').handled,false);
+  assert.equal(http(null,'GET',bound(HEIMDALL_ASSETS.art.url)).headers['content-type'],'image/webp');assert.equal(http(null,'GET','/other.mp4').handled,false);
 });
 test('MP4 bounded, open and suffix ranges return exact 206 bytes and lengths',()=>{
   for(const [range,want,cr] of [['bytes=2-5','2345','bytes 2-5/10'],['bytes=7-','789','bytes 7-9/10'],['bytes=-3','789','bytes 7-9/10']]){
     const r=http(range);assert.equal(r.status,206);assert.equal(r.body.toString(),want);assert.equal(r.headers['content-length'],want.length);assert.equal(r.headers['content-range'],cr);
   }
   for(const range of ['bytes=99-','bytes=4-2','bytes=-0','bytes=-','bytes=1-2,4-5'])assert.equal(http(range).status,416);
-  assert.equal(http('bytes=1-2','GET',SERVICE_FILM,{'if-range':'other'}).status,200);
-  for(const url of [...MUSK_FILMS,LEGACY_HEIMDALL_ASSETS.video.url])assert.equal(http('bytes=2-5','GET',url).status,206);
+  assert.equal(http('bytes=1-2','GET',bound(SERVICE_FILM),{'if-range':'other'}).status,200);
+  for(const url of [...MUSK_FILMS,LEGACY_HEIMDALL_ASSETS.video.url])assert.equal(http('bytes=2-5','GET',bound(url)).status,206);
+});
+test('Heimdall URLs whose bytes do not match the sha are not immutable, for every manifest-listed Heimdall file',()=>{
+  const logs=[];
+  verifyServiceMedia(SERVICE_HEIMDALL_MEDIA.map(a=>heimdallRow(a.url,a.url)),()=>FIXTURE_BYTES,line=>logs.push(line));
+  assert.equal(logs.length,SERVICE_HEIMDALL_MEDIA.length);
+  for(const a of SERVICE_HEIMDALL_MEDIA){
+    assert.ok(logs.some(line=>line.startsWith('SERVICE_MEDIA_NOT_IMMUTABLE '+a.url.slice(1)+' ')),a.url);
+    for(const method of ['GET','HEAD'])assert.equal(http(null,method,a.url).handled,false,method+' '+a.url);
+    assert.equal(http('bytes=2-5','GET',a.url).handled,false);
+  }
 });
 
 test('Kafra Jensen hashed films serve video/mp4 with exact ranges; renamed bytes are refused',async()=>{

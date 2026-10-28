@@ -1,4 +1,3 @@
-import {SERVICE_HEIMDALL_MEDIA} from './service-entry-heimdall.mjs';
 import {createHash} from 'node:crypto';
 // Kafra Jensen films and posters use content-hash names; the name must match the bytes.
 const KAFRA_FILM = /^\/assets\/ui-themes\/kafra\/JENSEN\/jensen-[a-z0-9]+\.([0-9a-f]{16})\.(mp4|jpg|wav)$/;
@@ -36,16 +35,15 @@ function kafraFilmAsset(pathname, content) {
   if (!sha256.startsWith(match[1])) return null;
   return {sha256, video: match[2] === 'mp4', type: KAFRA_TYPES[match[2]]};
 }
-// Exact immutable names only. Asset admission verifies bytes before promotion.
+// Exact immutable names only (Heimdall included): the startup-verified list or a hash-named Kafra film.
 export function serveServiceEntryMedia(pathname, content, response, request = {}, securityHeaders = {}) {
   const listed = verified.get(pathname);
-  const heimdall = listed ? null : SERVICE_HEIMDALL_MEDIA.find(a => a.url === pathname);
-  const kafra = listed || heimdall ? null : kafraFilmAsset(pathname, content);
-  const asset = listed ?? heimdall ?? kafra;
+  const kafra = listed ? null : kafraFilmAsset(pathname, content);
+  const asset = listed ?? kafra;
   if (!asset) return false;
-  const video = listed ? listed.type === 'video/mp4' : heimdall ? pathname.endsWith('.mp4') : kafra.video;
+  const video = listed ? listed.type === 'video/mp4' : kafra.video;
   const etag = `"${asset.sha256}"`;
-  const headers = {...securityHeaders, 'content-type':listed ? listed.type : kafra ? kafra.type : video ? 'video/mp4' : 'image/webp',
+  const headers = {...securityHeaders, 'content-type':listed ? listed.type : kafra.type,
     'content-length':content.length, 'cache-control':'public, max-age=31536000, immutable',
     'x-content-type-options':'nosniff', etag, ...(video ? {'accept-ranges':'bytes'} : {})};
   if (etagMatches(request.headers?.['if-none-match'], etag)) {
