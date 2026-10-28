@@ -1,0 +1,733 @@
+// G8L-211 奧丁之眼 MVP（Web 前端，只讀本頁已有的 state，不新增請求、串流事件或欄位）。
+// 效果與參數直接移植使用者定案的原型 g211-odin-eye-ui/shatter-v8.html（SPEC 10/28 v8～v10）：
+// 右上角震波＋水波、LOG 黑底沿邊界崩解露出約四成、重力波隆起（只有柔光沒有亮線）、
+// 垂直光束（呼吸柔光柱＋呼吸盧恩）、三色呼吸主題、碰到光束的字被拉走並分解成粒子、關閉反向復原。
+// 邊界與高度場只在開啟（或 LOG 尺寸改變）時算一次；沒開眼時不跑 rAF、不掛觀察者。
+(function attachOdinEye(root) {
+  'use strict';
+  const TAU = Math.PI * 2;
+  const D = { x: 0, y: -1 }; // 光束垂直向上（90°）
+  const NV = { x: 1, y: 0 };
+  const TH = [
+    { halo: [255, 196, 90], fringe: [255, 230, 150], core: [255, 248, 225], rune: [255, 214, 130] },
+    { halo: [110, 230, 240], fringe: [220, 214, 196], core: [240, 250, 250], rune: [140, 240, 255] },
+    { halo: [90, 190, 255], fringe: [200, 220, 255], core: [235, 248, 255], rune: [140, 220, 255] },
+  ];
+  const RUNES = 'ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ';
+  const RF = '"Segoe UI Historic","Noto Sans Runic",serif';
+  const PROTO_TOP = 326; // 原型 LOG 內容頂端的畫布 y；保留同一相位，讓 390 寬時邊界與原型一致
+  const CS = 24, RW_L = 34, RW_G = 52, FLOOR = -0.75, ZM = 2, CELL = 6, FEET = 18, DUR = 1600;
+  const STORAGE_KEY = 'ghostIsland.odinEye.open';
+  const KILL_LINE = /^\[擊倒\]/;
+  const sm = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+  const cl = (x, a, b) => Math.max(a, Math.min(b, x));
+  const rnd = (s) => { s = Math.sin(s * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+
+  // 三色呼吸主題：金鴉枝眼→符文石盤→星空符文，5 秒一輪（吸氣變亮、吐氣換色）。
+  function theme(t) {
+    const cyc = t / 5000, i = Math.floor(cyc) % 3, fr = cyc - Math.floor(cyc), f = sm((fr - 0.55) / 0.4);
+    const breath = 0.5 - 0.5 * Math.cos(cyc * TAU), th = { breath };
+    for (const k of ['halo', 'fringe', 'core', 'rune'])
+      th[k] = [0, 1, 2].map((j) => {
+        const v = TH[i][k][j] + (TH[(i + 1) % 3][k][j] - TH[i][k][j]) * f;
+        return Math.min(255, v * (0.82 + 0.18 * breath) + (255 - v) * 0.1 * breath) | 0;
+      }).join(',');
+    return th;
+  }
+
+  // 邊界、碎片、光束基點與高度場。座標＝#log 外框的 CSS px，原點左上、崩解中心在右上角。
+  // 距離場用 q（≥2）px 一格計算（約 6 萬格內），之後盒模糊＋平滑放大，與原型逐 px 的結果肉眼相同；公式仍以 px 為單位。
+  function buildField(width, height) {
+    const W = Math.max(8, Math.round(width)), H = Math.max(8, Math.round(height));
+    const corner = { x: W, y: 0 };
+    const P1 = { x: W * 0.1, y: 0 }, P2 = { x: W, y: H * 0.9 };
+    const LX = P2.x - P1.x, LY = P2.y - P1.y, LL = Math.hypot(LX, LY);
+    const rawSd = (x, y) => (LX * (y - P1.y) - LY * (x - P1.x)) / LL;
+    const SGN = rawSd(corner.x, corner.y) < 0 ? 1 : -1;
+    const S = (x, y) => { const yy = y + PROTO_TOP; return SGN * rawSd(x, y) + 14 * Math.sin(x * 0.045 + 1.3) + 9 * Math.sin(yy * 0.07 + 0.4) + 6 * Math.sin((x + yy) * 0.13); };
+    // 碎片：抖動網格三角化
+    const cols = Math.ceil(W / CS), rows = Math.ceil(H / CS), V = [];
+    for (let j = 0; j <= rows; j++)
+      for (let i = 0; i <= cols; i++) {
+        let x = Math.min(W, i * CS), y = j * CS;
+        if (i > 0 && i < cols) x += (rnd(i * 7 + j * 13) - 0.5) * CS * 0.75;
+        if (j > 0 && j < rows) y += (rnd(i * 11 + j * 5 + 3) - 0.5) * CS * 0.75;
+        V.push([x, Math.min(y, H)]);
+      }
+    const vi = (i, j) => j * (cols + 1) + i, shards = [], edgeMap = new Map();
+    let areaRev = 0, areaAll = 0;
+    for (let j = 0; j < rows; j++)
+      for (let i = 0; i < cols; i++) {
+        const a = vi(i, j), b = vi(i + 1, j), c = vi(i + 1, j + 1), d = vi(i, j + 1);
+        const tris = rnd(i * 3 + j * 17) < 0.5 ? [[a, b, c], [a, c, d]] : [[a, b, d], [b, c, d]];
+        for (const tr of tris) {
+          const p = tr.map((k) => V[k]), cx = (p[0][0] + p[1][0] + p[2][0]) / 3, cy = (p[0][1] + p[1][1] + p[2][1]) / 3;
+          const ar = Math.abs((p[1][0] - p[0][0]) * (p[2][1] - p[0][1]) - (p[2][0] - p[0][0]) * (p[1][1] - p[0][1])) / 2;
+          const s = { p, cx, cy, rev: S(cx, cy) < 0, dist: Math.hypot(cx - corner.x, cy - corner.y), jit: rnd(cx * 0.31 + cy * 0.71) * 0.14, broken: false, idx: shards.length };
+          areaAll += ar; if (s.rev) areaRev += ar;
+          shards.push(s);
+          for (let e = 0; e < 3; e++) {
+            const u = tr[e], w = tr[(e + 1) % 3], key = Math.min(u, w) + '-' + Math.max(u, w);
+            if (!edgeMap.has(key)) edgeMap.set(key, { a: u, b: w, s: [] });
+            edgeMap.get(key).s.push(s.idx);
+          }
+        }
+      }
+    const bEdges = [];
+    for (const e of edgeMap.values())
+      if (e.s.length === 2) {
+        const [s1, s2] = e.s.map((i) => shards[i]);
+        if (s1.rev !== s2.rev) bEdges.push({ rev: s1.rev ? s1 : s2, mx: (V[e.a][0] + V[e.b][0]) / 2, my: (V[e.a][1] + V[e.b][1]) / 2 });
+      }
+    const revShards = shards.filter((s) => s.rev);
+    const maxDist = Math.max(1, ...revShards.map((s) => s.dist));
+    // 原型 390 寬時崩解約 1.4 秒；寬桌面面板加快前沿，讓時長維持同一感受（速度下限＝原型 300 px/s）。
+    const speed = Math.max(300, maxDist / 1.25), collapseMs = (maxDist / speed + 0.14) * 1000;
+    const beams = [];
+    for (let k = 0; k < 7 && bEdges.length; k++) {
+      const u = 0.1 + (0.8 * k) / 6;
+      let best = bEdges[0], bd = 1e9;
+      for (const e of bEdges) {
+        const uu = ((e.mx - P1.x) * LX + (e.my - P1.y) * LY) / (LL * LL), dd = Math.abs(uu - u);
+        if (dd < bd) { bd = dd; best = e; }
+      }
+      const per = 2600 + rnd(k * 9) * 1800;
+      beams.push({ x: best.mx, y: best.my, per, ph: rnd(k * 5 + 1) * per, len: 190 + rnd(k * 3) * 90, sw: rnd(k) * 6, I: 0, kick: -1e9 });
+    }
+    // 重力波隆起高度場：LOG 平 → 邊界整塊推高 → 往遊戲側下坡 → 谷底平台。真實距離＝到 S=0 輪廓點（格網加速）。
+    const q = Math.max(2, Math.ceil(Math.sqrt((W * H) / 60000))), gw = Math.ceil(W / q), gh = Math.ceil(H / q), N = gw * gh;
+    const SG = new Float32Array(N), HF = new Float32Array(N), DF = new Float32Array(N), SIDE = new Uint8Array(N);
+    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) SG[y * gw + x] = S((x + 0.5) * q, (y + 0.5) * q);
+    const cp = [];
+    for (let y = 0; y < gh - 1; y++)
+      for (let x = 0; x < gw - 1; x++) {
+        const v = SG[y * gw + x], r = SG[y * gw + x + 1], dn = SG[(y + 1) * gw + x];
+        if (v < 0 !== r < 0) cp.push(x + 0.5 + v / (v - r), y + 0.5);
+        if (v < 0 !== dn < 0) cp.push(x + 0.5, y + 0.5 + v / (v - dn));
+      }
+    // 離邊界 150 px 以外隆起高度與柔光都已趨近 0（exp(-(150/52)²)≈2e-4），直接用 S 當距離，只在邊界帶做精確搜尋。
+    const FAR = 150, CG = 16, cgw = Math.ceil(gw / CG), cgh = Math.ceil(gh / CG), grid = Array.from({ length: cgw * cgh }, () => []);
+    for (let k = 0; k < cp.length; k += 2) grid[Math.min(cgh - 1, (cp[k + 1] / CG) | 0) * cgw + Math.min(cgw - 1, (cp[k] / CG) | 0)].push(cp[k], cp[k + 1]);
+    for (let y = 0; y < gh; y++)
+      for (let x = 0; x < gw; x++) {
+        const px = x + 0.5, py = y + 0.5, cx0 = (px / CG) | 0, cy0 = (py / CG) | 0, far = Math.abs(SG[y * gw + x]) > FAR;
+        let best = cp.length && !far ? 1e12 : (SG[y * gw + x] / q) ** 2;
+        for (let rr = 0; rr < Math.max(cgw, cgh) && cp.length && !far; rr++) {
+          if (best < ((rr - 1) * CG) ** 2) break;
+          for (let gy = cy0 - rr; gy <= cy0 + rr; gy++) {
+            if (gy < 0 || gy >= cgh) continue;
+            for (let gx = cx0 - rr; gx <= cx0 + rr; gx++) {
+              if (gx < 0 || gx >= cgw || (Math.abs(gx - cx0) !== rr && Math.abs(gy - cy0) !== rr)) continue;
+              const c = grid[gy * cgw + gx];
+              for (let k = 0; k < c.length; k += 2) { const dx = c[k] - px, dy = c[k + 1] - py, dd = dx * dx + dy * dy; if (dd < best) best = dd; }
+            }
+          }
+        }
+        const i = y * gw + x, d = (SG[i] < 0 ? -1 : 1) * Math.sqrt(best) * q;
+        DF[i] = d; SIDE[i] = d < 0 ? 1 : 0;
+        HF[i] = d < 0 ? FLOOR + (1 - FLOOR) * Math.exp(-((d / RW_G) ** 2)) : Math.exp(-((d / RW_L) ** 2));
+      }
+    const tmp = new Float32Array(N), R = Math.max(1, Math.round(5 / q)); // 水平＋垂直盒模糊兩次，磨掉折角
+    for (let pass = 0; pass < 2; pass++) {
+      for (let y = 0; y < gh; y++) {
+        let acc = 0;
+        for (let x = -R; x <= R; x++) acc += HF[y * gw + cl(x, 0, gw - 1)];
+        for (let x = 0; x < gw; x++) { tmp[y * gw + x] = acc / (2 * R + 1); acc += HF[y * gw + cl(x + R + 1, 0, gw - 1)] - HF[y * gw + cl(x - R, 0, gw - 1)]; }
+      }
+      for (let x = 0; x < gw; x++) {
+        let acc = 0;
+        for (let y = -R; y <= R; y++) acc += tmp[cl(y, 0, gh - 1) * gw + x];
+        for (let y = 0; y < gh; y++) { HF[y * gw + x] = acc / (2 * R + 1); acc += tmp[cl(y + R + 1, 0, gh - 1) * gw + x] - tmp[cl(y - R, 0, gh - 1) * gw + x]; }
+      }
+    }
+    // 看得到的谷底平台（扣掉下坡牆面）的重心＝主角的位置
+    let ax = 0, ay = 0, n = 0, minX = W, minY = H, maxX = 0, maxY = 0;
+    for (let y = 0; y < gh; y++)
+      for (let x = 0; x < gw; x++) {
+        const i = y * gw + x;
+        if (!SIDE[i] || (HF[i] - FLOOR) / (1 - FLOOR) >= 0.55) continue;
+        const px = (x + 0.5) * q, py = (y + 0.5) * q;
+        ax += px; ay += py; n++;
+        minX = Math.min(minX, px); minY = Math.min(minY, py); maxX = Math.max(maxX, px); maxY = Math.max(maxY, py);
+      }
+    const win = n ? { x: ax / n, y: ay / n, minX, minY, maxX, maxY } : { x: W * 0.75, y: H * 0.25, minX: W / 2, minY: 0, maxX: W, maxY: H / 2 };
+    return { W, H, q, gw, gh, S, corner, shards, revShards, bEdges, beams, maxDist, speed, collapseMs, revealRatio: areaAll ? areaRev / areaAll : 0, HF, DF, SIDE, win };
+  }
+
+  // 四張固定貼圖（牆面材質、陰影、受光、柔光）與文字遮罩，開啟時算一次。
+  function buildTextures(field, makeCanvas) {
+    const { gw, gh, q, HF, DF, SIDE } = field, out = {};
+    const mk = (name) => { const c = makeCanvas(gw, gh), g = c?.getContext?.('2d'); if (!g) return null; out[name] = c; return [g, g.createImageData(gw, gh)]; };
+    const parts = { hi: mk('ridgeHi'), sh: mk('ridgeSh'), wall: mk('wallTex'), glow: mk('glowTex') };
+    if (!parts.hi || !parts.sh || !parts.wall || !parts.glow) return null;
+    const Z = 26 / q, L = [-0.45, -0.6, 0.66], hi = parts.hi[1].data, sh = parts.sh[1].data, wa = parts.wall[1].data, gl = parts.glow[1].data; // 光從左上方
+    for (let y = 1; y < gh - 1; y++)
+      for (let x = 1; x < gw - 1; x++) {
+        const i = y * gw + x, gx = (HF[i + 1] - HF[i - 1]) * 0.5 * Z, gy = (HF[i + gw] - HF[i - gw]) * 0.5 * Z;
+        const lam = (-gx * L[0] - gy * L[1] + L[2]) / Math.hypot(gx, gy, 1) - L[2], d = DF[i];
+        let a = Math.max(0, lam) * 0.45, b = Math.max(0, -lam) * 0.55;
+        if (SIDE[i]) {
+          const u = cl((HF[i] - FLOOR) / (1 - FLOOR), 0, 1); // 0＝谷底 1＝隆起頂
+          wa[i * 4] = 21; wa[i * 4 + 1] = 19; wa[i * 4 + 2] = 30; wa[i * 4 + 3] = 255 * Math.pow(u, 2.2); // 下坡牆面：LOG 黑色材質往下延伸，到谷底變透明
+          if (u < 0.35) b = 0; // 谷底平台不加任何陰影
+        }
+        const g = 0.75 * Math.exp(-((d / 14) ** 2)) + 0.25 * Math.exp(-((d / 40) ** 2)); // 純光：沒有線，只是一團沿邊界的柔光
+        gl[i * 4] = gl[i * 4 + 1] = gl[i * 4 + 2] = 255; gl[i * 4 + 3] = Math.min(255, g * 255);
+        hi[i * 4] = hi[i * 4 + 1] = hi[i * 4 + 2] = 255; hi[i * 4 + 3] = Math.min(255, a * 255);
+        sh[i * 4 + 3] = Math.min(255, b * 255);
+      }
+    for (const name of ['hi', 'sh', 'wall', 'glow']) parts[name][0].putImageData(parts[name][1], 0, 0);
+    out.tint = makeCanvas(gw, gh);
+    // 文字遮罩：未崩的碎片＝看得到 LOG（黑底與文字），崩掉的碎片＝挖空露出遊戲畫面。
+    const mask = makeCanvas(field.W, field.H), mg = mask?.getContext?.('2d');
+    if (mg) {
+      mg.fillStyle = '#000';
+      mg.beginPath();
+      for (const s of field.shards) if (!s.rev) { mg.moveTo(s.p[0][0], s.p[0][1]); mg.lineTo(s.p[1][0], s.p[1][1]); mg.lineTo(s.p[2][0], s.p[2][1]); mg.closePath(); }
+      mg.fill();
+      try { out.maskUrl = mask.toDataURL('image/png'); } catch { out.maskUrl = ''; }
+    }
+    return out;
+  }
+
+  function beamIntensity(b, t) {
+    const p = ((t + b.ph) % b.per) / b.per;
+    let I = p < 0.3 ? Math.pow(Math.sin((p / 0.3) * Math.PI), 2) : 0;
+    const kk = (t - b.kick) / 700;
+    if (kk >= 0 && kk < 1) I = Math.max(I, Math.sin(kk * Math.PI));
+    return I;
+  }
+  function rune(x, y, t, along) {
+    const sp = along ? 40 + Math.random() * 30 : 10 + Math.random() * 12;
+    return { x, y, vx: along ? D.x * sp : (Math.random() - 0.3) * 8, vy: along ? D.y * sp : -(14 + Math.random() * 16), sway: Math.random() * 6.28, born: t, life: 2000 + Math.random() * 1500, size: 12 + Math.random() * 6, peak: 0.6 + Math.random() * 0.3, g: pick(RUNES) };
+  }
+  function readStored(storage) { try { return storage?.getItem(STORAGE_KEY) === '1'; } catch { return false; } }
+  function writeStored(storage, on) { try { storage?.setItem(STORAGE_KEY, on ? '1' : '0'); } catch { /* 無痕或停用儲存：只影響下次開頁是否記得 */ } }
+
+  function mount(options = {}) {
+    const doc = options.document ?? root.document;
+    if (!doc) return null;
+    const button = options.button ?? doc.getElementById?.('odinEyeToggle');
+    const log = options.log ?? doc.getElementById?.('log');
+    const win = options.window ?? log?.closest?.('.combat-window');
+    if (!button || !log || !win) return null;
+    const now = options.now ?? (() => root.performance?.now?.() ?? Date.now());
+    const raf = options.requestAnimationFrame ?? root.requestAnimationFrame?.bind(root);
+    const storage = options.storage !== undefined ? options.storage : (() => { try { return root.localStorage; } catch { return null; } })();
+    const makeCanvas = options.makeCanvas ?? ((w, h) => { const c = doc.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; });
+    const source = { live: options.live ?? (() => null), observed: options.observed ?? (() => true), position: options.position ?? (() => null), map: options.map ?? (() => null), hero: options.hero ?? (() => null) };
+    const reduceMotion = () => { try { return Boolean(root.matchMedia?.('(prefers-reduced-motion: reduce)').matches); } catch { return false; } };
+    const st = { opened: false, wanted: false, t0: -1e9, closeAt: null, field: null, tex: null, frame: null, under: null, over: null, post: null, observer: null, resize: null, taken: [], flyers: [], dust: [], debris: [], runes: [], lastR: 0, lastKill: -1e9, heroAt: -1e9, hero: null, size: '', dpr: 1, frames: 0, mask: '' };
+    const images = new Map();
+    const image = (src) => {
+      if (!src || !root.Image) return null;
+      let rec = images.get(src);
+      if (!rec) { const img = new root.Image(); rec = { img, ok: false }; img.onload = () => { rec.ok = true; }; img.onerror = () => { rec.ok = false; }; img.src = src; images.set(src, rec); }
+      return rec.ok ? rec.img : null;
+    };
+
+    function paintButton(th) {
+      const on = st.opened || st.wanted;
+      button.setAttribute('aria-pressed', on ? 'true' : 'false');
+      button.title = on ? '關閉奧丁之眼' : '打開奧丁之眼';
+      button.classList.toggle('is-on', on);
+      if (th && win.style?.setProperty) {
+        win.style.setProperty('--odin-eye-halo', `rgb(${th.halo})`);
+        win.style.setProperty('--odin-eye-rune', `rgb(${th.rune})`);
+        win.style.setProperty('--odin-eye-breath', th.breath.toFixed(3));
+      }
+    }
+    function layer(cls) {
+      const c = doc.createElement('canvas');
+      c.className = `odin-eye-layer ${cls}`;
+      c.setAttribute('aria-hidden', 'true');
+      if (cls === 'odin-eye-under') log.before?.(c); else log.after?.(c);
+      return c;
+    }
+    function measure() {
+      const w = log.offsetWidth || 0, h = log.offsetHeight || 0;
+      return { w, h, left: log.offsetLeft || 0, top: log.offsetTop || 0 };
+    }
+    function prepare() {
+      const m = measure();
+      if (!(m.w > 40 && m.h > 40)) return false;
+      const key = `${m.w}x${m.h}`;
+      if (!st.field || st.size !== key) {
+        st.field = buildField(m.w, m.h);
+        st.tex = buildTextures(st.field, makeCanvas);
+        st.size = key;
+      }
+      st.dpr = Math.min(2, Math.max(1, root.devicePixelRatio || 1));
+      st.under ??= layer('odin-eye-under');
+      st.over ??= layer('odin-eye-over');
+      for (const c of [st.under, st.over]) {
+        Object.assign(c.style, { left: `${m.left}px`, top: `${m.top}px`, width: `${m.w}px`, height: `${m.h}px` });
+        const cw = Math.round(m.w * st.dpr), ch = Math.round(m.h * st.dpr);
+        if (c.width !== cw) c.width = cw;
+        if (c.height !== ch) c.height = ch;
+        c.hidden = false;
+      }
+      return true;
+    }
+    // #log 遮罩：靜態碎片遮罩 ∪ 震波前沿外圈；崩解中前沿往外推、復原時往內收。
+    function applyMask(t) {
+      const f = st.field;
+      if (!f || (!st.opened && st.closeAt === null)) { setMask(''); return; }
+      let R = st.opened ? ((t - st.t0 - 80) / 1000) * f.speed : f.maxDist + 60;
+      if (st.closeAt !== null) R = Math.min(R, f.maxDist * (1 - (t - st.closeAt - 200) / 450));
+      const base = st.tex?.maskUrl ? `url("${st.tex.maskUrl}")` : 'linear-gradient(#000,#000)';
+      const value = R >= f.maxDist + 40 ? base : `${base}, radial-gradient(circle at ${f.W}px 0px, transparent ${Math.max(0, R).toFixed(1)}px, #000 ${(Math.max(0, R) + 1).toFixed(1)}px)`;
+      setMask(value);
+    }
+    function setMask(value) {
+      if (st.mask === value) return;
+      st.mask = value;
+      log.style.maskImage = log.style.webkitMaskImage = value;
+      log.style.maskSize = log.style.webkitMaskSize = value ? '100% 100%' : '';
+      log.style.maskRepeat = log.style.webkitMaskRepeat = value ? 'no-repeat' : '';
+    }
+    function revealRadius(t) {
+      const f = st.field;
+      let R = st.opened ? ((t - st.t0) / 1000) * f.speed : 1e9;
+      if (st.closeAt !== null) R = Math.min(R, f.maxDist * (1 - (t - st.closeAt - 200) / 450));
+      return R;
+    }
+    const breakT = (s) => st.t0 + (s.dist / st.field.speed + s.jit) * 1000;
+    const fxLevel = (t) => (!st.opened && st.closeAt === null ? 0 : st.closeAt !== null ? 1 - sm((t - st.closeAt) / 350) : 1);
+
+    // 主角視角：主角＝世界原點，放大 2 倍放在谷底平台重心；地面＝原版小地圖以主角為中心裁切（同 roBrowser MiniMap 縮放模式）。
+    function battleView(ctx, t, th) {
+      const live = safe(source.live), observed = safe(source.observed) !== false;
+      const f = st.field, halfW = (f.win.maxX - f.win.minX) / ZM / 2 + 40, halfH = (f.win.maxY - f.win.minY) / ZM / 2 + 60;
+      const ext = Math.max(halfW, halfH) + Math.hypot(f.win.x - (f.win.minX + f.win.maxX) / 2, f.win.y - (f.win.minY + f.win.maxY) / 2) / ZM;
+      const map = live ? safe(source.map) : null, self = live ? (safe(() => source.position('self')) ?? { x: live.playerX, y: live.playerY }) : null;
+      const bg = map?.background, img = bg?.mode === 'RO_ORIGINAL' ? bg.image : null;
+      ctx.fillStyle = '#1d2a1e';
+      ctx.fillRect(-ext, -ext, ext * 2, ext * 2);
+      ctx.save(); ctx.translate(0, FEET); // 主角腳下那一格＝地面中心；身體中心落在谷底平台重心
+      if (img && map?.width && map?.height && Number.isFinite(Number(self?.x))) {
+        const iw = Number(img.naturalWidth || img.width), ih = Number(img.naturalHeight || img.height);
+        const kx = CELL / (iw / map.width), ky = CELL / (ih / map.height);
+        const px = (Number(self.x) / map.width) * iw, py = ((map.height - Number(self.y)) / map.height) * ih;
+        const sx = cl(px - ext / kx, 0, iw), sy = cl(py - ext / ky, 0, ih), sw = Math.min(iw - sx, (ext * 2) / kx), sh = Math.min(ih - sy, (ext * 2) / ky);
+        ctx.imageSmoothingEnabled = true;
+        if (sw > 0 && sh > 0) ctx.drawImage(img, sx, sy, sw, sh, (sx - px) * kx, (sy - py) * ky, sw * kx, sh * ky);
+      } else {
+        const g = ctx.createLinearGradient(0, -80, 0, 80);
+        g.addColorStop(0, '#2c3a2a'); g.addColorStop(1, '#1d2a1e');
+        ctx.fillStyle = g; ctx.fillRect(-ext, -ext, ext * 2, ext * 2);
+        ctx.strokeStyle = 'rgba(255,255,255,.05)'; ctx.lineWidth = 0.35;
+        for (let k = -Math.ceil(ext / 11); k <= Math.ceil(ext / 11); k++) {
+          ctx.beginPath(); ctx.moveTo(k * 11 - ext, -ext); ctx.lineTo(k * 11 + ext, ext); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(k * 11 + ext, -ext); ctx.lineTo(k * 11 - ext, ext); ctx.stroke();
+        }
+      }
+      ctx.restore();
+      const rg = ctx.createRadialGradient(10, -6, 3, 10, -6, 80);
+      rg.addColorStop(0, `rgba(${th.halo},${0.1 + 0.08 * th.breath})`); rg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = rg; ctx.fillRect(-ext, -ext, ext * 2, ext * 2);
+      if (!live || !self) return;
+      const rel = (key, e) => { const p = safe(() => source.position(key)) ?? e; return { x: (Number(p?.x) - Number(self.x)) * CELL, y: FEET - (Number(p?.y) - Number(self.y)) * CELL }; };
+      const inView = (p) => Number.isFinite(p.x) && Number.isFinite(p.y) && Math.abs(p.x) <= ext && Math.abs(p.y) <= ext;
+      if (observed) {
+        ctx.font = '5px "Noto Sans TC","Microsoft JhengHei",sans-serif';
+        for (const pl of Array.isArray(live.players) ? live.players : []) {
+          const p = rel(`player:${pl.id}`, pl);
+          if (!inView(p)) continue;
+          marker(ctx, p.x, p.y, '#3d6fa8'); // 只標位置：不畫替代外觀（10/15 定案）
+          const name = String(pl.name ?? '').trim();
+          if (name) { ctx.fillStyle = 'rgba(223,240,255,.85)'; ctx.fillText(name, p.x - name.length * 2.5, p.y + 7); }
+        }
+        for (const mo of Array.isArray(live.monsters) ? live.monsters : []) {
+          const p = rel(`monster:${mo.id}`, mo);
+          if (inView(p)) blob(ctx, p.x, p.y, t, mo.engaged ? '#ff4f62' : '#f4a7d2');
+        }
+      }
+      hero(ctx, t);
+    }
+    function marker(ctx, x, y, col) {
+      ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(x, y + 2, 6, 2, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = col; ctx.strokeStyle = 'rgba(223,240,255,.85)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(x, y - 3, 3.5, 0, TAU); ctx.fill(); ctx.stroke();
+    }
+    function blob(ctx, x, y, t, c) {
+      const b = Math.sin(t * 0.008 + x) * 2;
+      ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(x, y + 2, 12, 4, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(x, y - 9 + b, 14, 12, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#3a1a24'; ctx.fillRect(x - 5, y - 12 + b, 2, 3); ctx.fillRect(x + 3, y - 12 + b, 2, 3);
+    }
+    // 主角紙娃娃：與排行榜／選角同一套圖層（rankingLayerAsset）與錨點（layerAnchorOffset），站姿第 0 格、朝南。
+    const HERO_ORDER = [['headTop', 'backSrc'], ['headMid', 'backSrc'], ['headLow', 'backSrc'], ['weapon', 'backSrc'], ['hair', 'backSrc'], ['body', 'src'], ['weapon', 'frontSrc'], ['hair', 'frontSrc'], ['headLow', 'frontSrc'], ['headMid', 'frontSrc'], ['headTop', 'frontSrc']];
+    function hero(ctx, t) {
+      if (t - st.heroAt > 2000) { st.heroAt = t; st.hero = safe(source.hero); }
+      const h = st.hero, layers = h?.layers, body = layers?.body, bodyImg = image(body?.src);
+      const hair = layers?.hair, hairImg = image(hair?.frontSrc ?? hair?.src ?? hair?.backSrc);
+      // 與排行榜同規則（ranking-appearance-unavailable）：身體或頭髮缺圖就不畫，不用替代外觀頂替（10/15 定案）。
+      if (!bodyImg || !hairImg) { unavailable(ctx); return; }
+      const fw = Number(h.manifest?.frameWidth) || 96, fh = Number(h.manifest?.frameHeight) || 160, ox = Number(h.manifest?.originX) || 48, oy = Number(h.manifest?.originY) || 108;
+      ctx.save(); ctx.translate(0, FEET); ctx.scale(0.5, 0.5); // 放大 2 倍後＝原圖 1:1
+      ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(0, 0, 20, 6, 0, 0, TAU); ctx.fill();
+      ctx.imageSmoothingEnabled = false;
+      for (const [name, key] of HERO_ORDER) {
+        const asset = layers[name], im = image(key === 'frontSrc' ? asset?.frontSrc ?? asset?.src : asset?.[key]);
+        if (!asset || !im) continue;
+        const a = typeof h.anchor === 'function' && name !== 'body' ? safe(() => h.anchor(asset, body, 0, 0, 0)) ?? { x: 0, y: 0 } : { x: 0, y: 0 };
+        ctx.drawImage(im, 0, 0, fw, fh, -ox + a.x, -oy + a.y, fw, fh);
+      }
+      ctx.restore();
+    }
+    function unavailable(ctx) {
+      ctx.font = '6px "Noto Sans TC","Microsoft JhengHei",sans-serif'; ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(-26, FEET - 14, 52, 10);
+      ctx.fillStyle = 'rgba(223,240,255,.9)'; ctx.fillText('職業外觀製作中', 0, FEET - 7);
+      ctx.textAlign = 'start';
+    }
+    function safe(fn) { try { return typeof fn === 'function' ? fn() : null; } catch { return null; } }
+
+    function shardPath(ctx, list) {
+      ctx.beginPath();
+      for (const s of list) { ctx.moveTo(s.p[0][0], s.p[0][1]); ctx.lineTo(s.p[1][0], s.p[1][1]); ctx.lineTo(s.p[2][0], s.p[2][1]); ctx.closePath(); }
+    }
+    function drawUnder(t, th) {
+      const c = st.under, ctx = c?.getContext?.('2d'), f = st.field;
+      if (!ctx) return;
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, c.width, c.height);
+      ctx.setTransform(st.dpr, 0, 0, st.dpr, 0, 0);
+      const R = revealRadius(t);
+      if (R <= 0) return;
+      ctx.save();
+      shardPath(ctx, f.revShards); ctx.clip();
+      if (R < f.maxDist + 40) { ctx.beginPath(); ctx.arc(f.corner.x, f.corner.y, R, 0, TAU); ctx.clip(); }
+      ctx.translate(f.win.x, f.win.y); ctx.scale(ZM, ZM);
+      battleView(ctx, t, th);
+      ctx.restore();
+    }
+    function drawOver(t, th) {
+      const c = st.over, ctx = c?.getContext?.('2d'), f = st.field, fx = fxLevel(t), tex = st.tex;
+      if (!ctx) return;
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, c.width, c.height);
+      ctx.setTransform(st.dpr, 0, 0, st.dpr, 0, 0);
+      const beamOn = st.opened ? sm((t - st.t0 - f.collapseMs) / 600) * fx : 0;
+      for (const b of f.beams) b.I = beamIntensity(b, t) * beamOn * (0.75 + 0.25 * th.breath);
+      // 碎片崩解：到時就掉落（往外拋＋重力），前沿前 320 ms 預裂光
+      if (st.opened)
+        for (const s of f.revShards) {
+          const bt = breakT(s);
+          if (!s.broken && t >= bt) {
+            s.broken = true;
+            const dx = s.cx - f.corner.x, dy = s.cy - f.corner.y, dl = Math.hypot(dx, dy) || 1, sp = 60 + Math.random() * 90;
+            st.debris.push({ s, x: s.cx, y: s.cy, vx: (dx / dl) * sp + (Math.random() - 0.5) * 40, vy: (dy / dl) * sp - 60 - Math.random() * 60, w: (Math.random() - 0.5) * 7, born: t });
+          }
+        }
+      if (st.opened) {
+        ctx.save(); ctx.lineWidth = 1; ctx.shadowColor = `rgb(${th.halo})`; ctx.shadowBlur = 8;
+        for (const s of f.revShards) { const dt = breakT(s) - t; if (dt < 0 || dt > 320) continue; ctx.strokeStyle = `rgba(${th.core},${(1 - dt / 320) * 0.9})`; shardPath(ctx, [s]); ctx.stroke(); }
+        ctx.restore();
+      }
+      if (fx > 0 && tex) {
+        // 隆起：牆面材質→陰影→受光→柔光（跟著震波前沿出現）
+        ctx.save();
+        if (st.opened && t - st.t0 < f.collapseMs + 400) { ctx.beginPath(); ctx.arc(f.corner.x, f.corner.y, Math.max(0, ((t - st.t0) / 1000) * f.speed - 20), 0, TAU); ctx.clip(); }
+        ctx.globalAlpha = fx; ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(tex.wallTex, 0, 0, f.W, f.H); ctx.drawImage(tex.ridgeSh, 0, 0, f.W, f.H);
+        const tc = tex.tint?.getContext?.('2d');
+        if (tc) {
+          const tint = (src, col) => { tc.globalCompositeOperation = 'copy'; tc.drawImage(src, 0, 0); tc.globalCompositeOperation = 'source-in'; tc.fillStyle = col; tc.fillRect(0, 0, f.gw, f.gh); ctx.drawImage(tex.tint, 0, 0, f.W, f.H); };
+          ctx.globalCompositeOperation = 'lighter';
+          tint(tex.ridgeHi, `rgba(${th.fringe},${0.5 + 0.2 * th.breath})`);
+          tint(tex.glowTex, `rgba(${th.halo},${0.18 + 0.22 * th.breath})`);
+        }
+        ctx.restore();
+        // 光束（垂直向上）：呼吸柔光柱＋沿光束升起的呼吸盧恩，沒有光粒子
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        for (const b of f.beams) {
+          const E = Math.max(beamOn * (0.18 + 0.24 * th.breath), b.I);
+          if (E < 0.01) continue;
+          const bx = b.x + Math.sin(t * 0.0015 + b.sw) * 3, by = b.y, L = b.len * (0.5 + 0.5 * E), bw = 4 + 8 * b.I + 4 * th.breath;
+          for (const [k, al] of [[3.4, 0.05], [1.9, 0.08], [0.8, 0.13]]) {
+            const g = ctx.createLinearGradient(0, by, 0, by - L);
+            g.addColorStop(0, `rgba(${th.halo},${al * E * 1.6})`); g.addColorStop(0.6, `rgba(${th.halo},${al * E * 0.6})`); g.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = g; ctx.fillRect(bx - bw * k, by - L, bw * k * 2, L);
+          }
+          const bg = ctx.createRadialGradient(bx, by, 0, bx, by, 20 + 10 * th.breath);
+          bg.addColorStop(0, `rgba(${th.core},${0.3 * E})`); bg.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = bg; ctx.fillRect(bx - 32, by - 32, 64, 64);
+          if (Math.random() < (0.025 + 0.22 * b.I) * E) { const r = rune(bx + (Math.random() - 0.5) * bw, by, t, true); r.size = 11 + Math.random() * 7; st.runes.push(r); }
+        }
+        ctx.restore();
+      }
+      drawFlyers(ctx, t, th);
+      // 崩落碎片
+      ctx.save();
+      for (let i = st.debris.length - 1; i >= 0; i--) {
+        const d = st.debris[i], a = (t - d.born) / 1000;
+        if (a > 1) { st.debris.splice(i, 1); continue; }
+        ctx.save(); ctx.translate(d.x + d.vx * a, d.y + d.vy * a + 380 * a * a); ctx.rotate(d.w * a); ctx.scale(1 - a * 0.35, 1 - a * 0.35); ctx.globalAlpha = 1 - a;
+        ctx.beginPath(); d.s.p.forEach((q, j) => (j ? ctx.lineTo(q[0] - d.s.cx, q[1] - d.s.cy) : ctx.moveTo(q[0] - d.s.cx, q[1] - d.s.cy))); ctx.closePath();
+        ctx.fillStyle = '#1c1828'; ctx.fill(); ctx.strokeStyle = `rgba(${th.core},${0.9 * (1 - a)})`; ctx.lineWidth = 0.9; ctx.shadowColor = `rgb(${th.halo})`; ctx.shadowBlur = 8; ctx.stroke(); ctx.restore();
+      }
+      ctx.restore();
+      // 邊界盧恩（崩解時密、之後間歇）
+      if (fx > 0 && st.opened && f.bEdges.length) {
+        const gap = t - st.t0 < f.collapseMs ? 60 : 220;
+        if (t - st.lastR > gap) { st.lastR = t; const e = pick(f.bEdges); if (t > breakT(e.rev)) st.runes.push(rune(e.mx, e.my, t, false)); }
+      }
+      ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      for (let i = st.runes.length - 1; i >= 0; i--) {
+        const r = st.runes[i], age = t - r.born;
+        if (age > r.life) { st.runes.splice(i, 1); continue; }
+        const k = age / r.life, s = age / 1000, al = r.peak * Math.min(1, k * 6) * Math.min(1, (1 - k) * 2.2) * fx * (0.5 + 0.5 * th.breath);
+        if (al <= 0.01) continue;
+        const px = r.x + r.vx * s + Math.sin(s * 1.6 + r.sway) * 2, py = r.y + r.vy * s;
+        ctx.font = `bold ${r.size}px ${RF}`; ctx.shadowColor = `rgb(${th.rune})`; ctx.shadowBlur = 10; ctx.fillStyle = `rgba(${th.rune},${Math.min(0.95, al)})`; ctx.fillText(r.g, px, py);
+        ctx.shadowBlur = 0; ctx.fillStyle = `rgba(255,255,255,${Math.min(0.7, al * 0.55)})`; ctx.fillText(r.g, px, py);
+      }
+      ctx.restore();
+    }
+    // 被吸走的字：先被拉向光束軸並往上加速拉長，接著從字形散成細粒子消逝（原型參數）
+    function drawFlyers(ctx, t, th) {
+      ctx.save(); ctx.textBaseline = 'middle';
+      for (let i = st.flyers.length - 1; i >= 0; i--) {
+        const f = st.flyers[i], a = (t - f.born) / 1100;
+        if (a > 1) { st.flyers.splice(i, 1); continue; }
+        const pull = sm(a / 0.45), dist = f.along + 40 * a + 460 * a * a, pp = f.perp * (1 - pull);
+        const x = f.b.x + Math.sin(t * 0.0015 + f.b.sw) * 3 + NV.x * pp, y = f.b.y + D.y * dist;
+        const sz = 1 + pull * 1.4 + a * 1.5, sq = Math.max(0.2, 1 - pull * 0.55), al = a < 0.42 ? 1 : Math.max(0, 1 - (a - 0.42) / 0.25);
+        if (a > 0.36 && a < 0.72) for (let k = 0; k < (a < 0.5 ? 3 : 1); k++) st.dust.push({ x: x + (Math.random() - 0.5) * f.w * sq, y: y + (Math.random() - 0.5) * 10 * sz, vx: (Math.random() - 0.5) * 26, vy: -(50 + Math.random() * 120), born: t, life: 450 + Math.random() * 500, r: 0.6 + Math.random() * 1.1, c: Math.random() < 0.5 ? f.c : `rgb(${th.rune})` });
+        if (al <= 0) continue;
+        ctx.save(); ctx.translate(x, y); ctx.scale(sq, sz); ctx.globalAlpha = al; ctx.font = f.font; ctx.fillStyle = f.c; ctx.fillText(f.ch, -f.w / 2, 0);
+        ctx.shadowColor = `rgb(${th.rune})`; ctx.shadowBlur = 8; ctx.fillStyle = `rgba(${th.rune},${Math.min(1, 0.2 + pull * 0.8)})`; ctx.fillText(f.ch, -f.w / 2, 0); ctx.restore();
+      }
+      for (let i = st.dust.length - 1; i >= 0; i--) {
+        const p = st.dust[i], a = (t - p.born) / p.life;
+        if (a > 1) { st.dust.splice(i, 1); continue; }
+        const s2 = (t - p.born) / 1000;
+        ctx.globalAlpha = (1 - a) * 0.9; ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(p.x + p.vx * s2, p.y + p.vy * s2 - 90 * s2 * s2, p.r * (1 - a * 0.5), 0, TAU); ctx.fill();
+      }
+      ctx.globalAlpha = 1; ctx.restore();
+    }
+    // 光束脈衝抓字：只看脈衝中的光束附近那幾行；被抓的字在 DOM 裡包成隱形 span（文字內容不變），關閉後還原。
+    function captureText(t) {
+      const f = st.field;
+      if (!st.opened || !log.getBoundingClientRect || !doc.createRange) return;
+      const active = f.beams.filter((b) => b.I > 0.12);
+      if (!active.length) return;
+      const lr = log.getBoundingClientRect(), range = doc.createRange();
+      let budget = 600, taken = 0;
+      for (const b of active) {
+        for (const row of log.children) {
+          if (budget <= 0 || taken >= 16) return;
+          const rr = row.getBoundingClientRect(), top = rr.top - lr.top, bottom = rr.bottom - lr.top;
+          if (bottom < b.y - 40 || top > b.y + 90 || rr.right - lr.left < b.x - 60 || rr.left - lr.left > b.x + 60) continue;
+          const walker = doc.createTreeWalker(row, 4);
+          const nodes = [];
+          for (let n = walker.nextNode(); n; n = walker.nextNode()) if (!n.parentElement?.classList?.contains('odin-eye-taken')) nodes.push(n);
+          for (const node of nodes) {
+            const text = node.nodeValue ?? '';
+            for (let i = 0; i < text.length && budget > 0; i++) {
+              if (!text[i].trim()) continue;
+              budget--;
+              range.setStart(node, i); range.setEnd(node, i + 1);
+              const cr = range.getBoundingClientRect(), cx = (cr.left + cr.right) / 2 - lr.left, cy = (cr.top + cr.bottom) / 2 - lr.top;
+              if (f.S(cx, cy) < 0) continue;
+              const along = (cx - b.x) * D.x + (cy - b.y) * D.y, perp = (cx - b.x) * NV.x + (cy - b.y) * NV.y;
+              if (along < -90 || along > 40) continue;
+              if (b.I * Math.exp(-((perp / 34) ** 2)) * sm((along + 90) / 90) <= 0.12) continue;
+              const cs = root.getComputedStyle?.(node.parentElement);
+              const span = doc.createElement('span');
+              span.className = 'odin-eye-taken';
+              const rest = node.splitText(i);
+              rest.splitText(1);
+              rest.replaceWith(span); span.append(rest);
+              st.taken.push(span);
+              st.flyers.push({ ch: text[i], c: cs?.color || '#e8eef6', font: cs ? `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}` : '14px sans-serif', b, along, perp, born: t, w: cr.width || 8 });
+              taken++;
+              break; // 這個文字節點已切開，下一輪再看剩下的字
+            }
+          }
+        }
+      }
+    }
+    function restoreTaken() {
+      for (const span of st.taken.splice(0)) {
+        const parent = span.parentNode;
+        if (!parent) continue;
+        span.replaceWith(...span.childNodes);
+        parent.normalize?.();
+      }
+    }
+
+    // 震波：整個遊戲畫面水波扭曲（SVG 位移濾鏡只在開啟 1.6 秒內掛上）＋開頭震動＋中心閃光＋外擴光環。
+    function postStart() {
+      if (reduceMotion() || !doc.body) return;
+      const host = win.closest?.('.panel') ?? win;
+      const hostRect = host.getBoundingClientRect?.(), logRect = log.getBoundingClientRect?.();
+      if (!hostRect || !logRect) return;
+      const NS = 'http://www.w3.org/2000/svg', svg = doc.createElementNS?.(NS, 'svg');
+      let map = null, fe = null;
+      if (svg) {
+        svg.setAttribute('width', '0'); svg.setAttribute('height', '0'); svg.setAttribute('aria-hidden', 'true');
+        svg.style.position = 'absolute';
+        svg.innerHTML = '<filter id="odinEyeRipple" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%"><feFlood flood-color="rgb(128,128,128)" result="n"/><feImage result="i" preserveAspectRatio="none"/><feMerge result="m"><feMergeNode in="n"/><feMergeNode in="i"/></feMerge><feDisplacementMap in="SourceGraphic" in2="m" scale="48" xChannelSelector="R" yChannelSelector="G"/></filter>';
+        doc.body.append(svg);
+        fe = svg.querySelector('feImage');
+        fe?.setAttribute('width', String(hostRect.width)); fe?.setAttribute('height', String(hostRect.height));
+        map = makeCanvas(Math.ceil(hostRect.width / 4), Math.ceil(hostRect.height / 4));
+      }
+      const glow = doc.createElement('canvas');
+      glow.className = 'odin-eye-post'; glow.setAttribute('aria-hidden', 'true');
+      glow.width = Math.round((root.innerWidth || hostRect.width) * st.dpr); glow.height = Math.round((root.innerHeight || hostRect.height) * st.dpr);
+      doc.body.append(glow);
+      st.post = { host, svg, fe, map, glow, cx: logRect.right, cy: logRect.top, hx: logRect.right - hostRect.left, hy: logRect.top - hostRect.top, hw: hostRect.width, hh: hostRect.height };
+    }
+    function postFrame(t, th) {
+      const p = st.post;
+      if (!p) return;
+      const k = (t - st.t0) / DUR;
+      if (k >= 1 || !st.opened) { postEnd(); return; }
+      const a = k < 0.3 ? Math.pow(1 - k / 0.3, 2) * 8 : 0;
+      win.style.transform = a ? `translate(${((Math.random() - 0.5) * a).toFixed(1)}px,${((Math.random() - 0.5) * a).toFixed(1)}px)` : '';
+      const Rf = 950 * (1 - Math.pow(1 - k, 2.4)), w = 44 + 80 * k, lam = 28 + 30 * k, amp = 16 * Math.pow(1 - k, 1.3);
+      const wave = (r) => { const x = r - Rf, env = Math.exp(-((x / w) ** 2)); return { d: amp * Math.sin((x / lam) * Math.PI) * env, env, ph: (x / lam) * Math.PI }; };
+      const mg = p.map?.getContext?.('2d');
+      if (mg && p.fe) {
+        const mw = p.map.width, mh = p.map.height, data = mg.createImageData(mw, mh), px = data.data;
+        for (let y = 0; y < mh; y++)
+          for (let x = 0; x < mw; x++) {
+            const dx = x * 4 - p.hx, dy = y * 4 - p.hy, r = Math.hypot(dx, dy) || 1, { d } = wave(r), i = (y * mw + x) * 4;
+            px[i] = 128 - ((d * dx) / r / 48) * 255; px[i + 1] = 128 - ((d * dy) / r / 48) * 255; px[i + 2] = 128; px[i + 3] = 255;
+          }
+        mg.putImageData(data, 0, 0);
+        try { p.fe.setAttribute('href', p.map.toDataURL()); p.host.style.filter = 'url(#odinEyeRipple)'; } catch { /* 濾鏡失敗就只剩光環 */ }
+      }
+      const g = p.glow.getContext?.('2d');
+      if (!g) return;
+      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, p.glow.width, p.glow.height); g.setTransform(st.dpr, 0, 0, st.dpr, 0, 0);
+      for (let r = Math.max(2, Rf - 2.4 * w); r < Rf + 1.1 * w; r += 6) {
+        const { env, ph } = wave(r + 3), shd = Math.cos(ph) * env * (1 - k);
+        g.beginPath(); g.arc(p.cx, p.cy, r + 6, 0, TAU); g.arc(p.cx, p.cy, r, 0, TAU, true);
+        g.fillStyle = shd > 0 ? `rgba(${th.core},${shd * 0.13})` : `rgba(0,0,0,${-shd * 0.22})`; g.fill();
+      }
+      g.beginPath(); g.arc(p.cx, p.cy, Rf, 0, TAU); g.strokeStyle = `rgba(${th.halo},${0.5 * (1 - k)})`; g.lineWidth = 2; g.shadowColor = `rgb(${th.halo})`; g.shadowBlur = 18; g.stroke(); g.shadowBlur = 0;
+      if (k < 0.2) {
+        g.globalCompositeOperation = 'lighter';
+        const fl = g.createRadialGradient(p.cx, p.cy, 0, p.cx, p.cy, 170);
+        fl.addColorStop(0, `rgba(${th.core},${0.6 * (1 - k / 0.2)})`); fl.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = fl; g.fillRect(0, 0, p.glow.width, p.glow.height); g.globalCompositeOperation = 'source-over';
+      }
+    }
+    function postEnd() {
+      const p = st.post;
+      if (!p) return;
+      st.post = null;
+      p.host.style.filter = '';
+      win.style.transform = '';
+      p.svg?.remove?.(); p.glow?.remove?.();
+    }
+
+    function frame() {
+      st.frame = null;
+      const t = now();
+      if (!st.field) return;
+      if (st.closeAt !== null && t - st.closeAt > 900) { finishClose(); return; }
+      if (!(log.offsetWidth > 0 && log.offsetHeight > 0)) return; // 分頁切走：停 rAF，尺寸回來時由 ResizeObserver 接續
+      st.frames += 1;
+      const th = theme(t);
+      paintButton(th);
+      applyMask(t);
+      drawUnder(t, th);
+      drawOver(t, th);
+      captureText(t);
+      postFrame(t, th);
+      schedule();
+    }
+    function schedule() { if (!st.frame && raf) st.frame = raf(frame); }
+    function onRows(records) {
+      const t = now();
+      for (const rec of records)
+        for (const node of rec.addedNodes ?? []) {
+          if (!node.classList?.contains('event') || node.classList.contains('combat-replay')) continue;
+          if (!KILL_LINE.test(node.querySelector?.('span')?.textContent ?? '')) continue;
+          if (t - st.lastKill < 400 || !st.field) continue;
+          st.lastKill = t; // 擊殺：邊界盧恩閃現＋隨機一道光束脈衝
+          for (let k = 0; k < 6 && st.field.bEdges.length; k++) { const e = pick(st.field.bEdges); st.runes.push(rune(e.mx, e.my, t, true)); }
+          if (st.field.beams.length) pick(st.field.beams).kick = t;
+        }
+    }
+    function watch(on) {
+      if (on) {
+        if (!st.observer && root.MutationObserver) { st.observer = new root.MutationObserver(onRows); st.observer.observe(log, { childList: true }); }
+        if (!st.resize && root.ResizeObserver) {
+          st.resize = new root.ResizeObserver(() => {
+            if (st.wanted && !st.opened) { start(false); return; }
+            if (!st.opened && st.closeAt === null) return;
+            const m = measure();
+            if (st.opened && m.w > 40 && m.h > 40 && `${m.w}x${m.h}` !== st.size) { // 尺寸變了：重算一次邊界，直接回到開眼後的樣子
+              restoreTaken(); postEnd(); prepare(); st.mask = null;
+              for (const s of st.field.shards) s.broken = s.rev;
+              st.t0 = now() - st.field.collapseMs - DUR;
+            }
+            schedule();
+          });
+          st.resize.observe(log);
+        }
+      } else {
+        st.observer?.disconnect(); st.observer = null;
+        st.resize?.disconnect(); st.resize = null;
+      }
+    }
+    function start(animate) {
+      if (!prepare()) { watch(true); return false; } // LOG 還沒排版（例如在別的分頁）：等尺寸出現再開
+      st.opened = true; st.closeAt = null;
+      st.t0 = animate ? now() : now() - st.field.collapseMs - DUR;
+      for (const s of st.field.shards) s.broken = !animate && s.rev;
+      win.classList.add('odin-eye-open');
+      win.dataset.odinEye = 'open';
+      watch(true);
+      if (animate) postStart();
+      schedule();
+      return true;
+    }
+    function open(animate = true) {
+      if (st.opened || st.closeAt !== null) return;
+      st.wanted = true; // 按鈕狀態立即反映；LOG 還沒排版時，畫面等尺寸出現才開始
+      writeStored(storage, true);
+      start(animate);
+      paintButton(null);
+    }
+    function close() {
+      st.wanted = false;
+      writeStored(storage, false);
+      if (!st.opened) { finishClose(); return; }
+      st.opened = false; st.closeAt = now(); st.flyers.length = 0;
+      win.dataset.odinEye = 'closing';
+      postEnd();
+      paintButton(null);
+      schedule();
+    }
+    function finishClose() {
+      st.opened = false; st.closeAt = null;
+      postEnd(); restoreTaken(); watch(false);
+      st.flyers.length = st.dust.length = st.debris.length = st.runes.length = 0;
+      if (st.field) for (const s of st.field.shards) s.broken = false;
+      for (const c of [st.under, st.over]) if (c) { c.hidden = true; c.getContext?.('2d')?.clearRect(0, 0, c.width, c.height); }
+      setMask('');
+      win.classList.remove('odin-eye-open');
+      delete win.dataset.odinEye;
+      win.style.removeProperty?.('--odin-eye-halo'); win.style.removeProperty?.('--odin-eye-rune'); win.style.removeProperty?.('--odin-eye-breath');
+      paintButton(null);
+    }
+    function toggle() { if (st.opened || st.wanted) close(); else open(true); }
+    button.addEventListener('click', toggle);
+    paintButton(null);
+    if (readStored(storage)) open(false); // 上次開著：直接回到開眼後的樣子，不重播震波
+    return {
+      toggle, open, close,
+      state: () => ({ open: st.opened || st.wanted, phase: st.closeAt !== null ? 'closing' : st.opened ? 'open' : 'closed', running: st.frame !== null, observing: st.observer !== null, revealRatio: st.field?.revealRatio ?? 0, taken: st.taken.length, frames: st.frames }),
+      field: () => st.field,
+    };
+  }
+
+  root.roOdinEye = Object.freeze({ mount, buildField, theme, STORAGE_KEY });
+})(typeof globalThis === 'object' ? globalThis : this);

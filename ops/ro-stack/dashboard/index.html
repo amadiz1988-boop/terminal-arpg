@@ -36,6 +36,7 @@
     <link rel="stylesheet" href="/login-register.css" />
     <link rel="stylesheet" href="/mail-panel.css" />
     <link rel="stylesheet" href="/world-tree-minimap.css" />
+    <link rel="stylesheet" href="/odin-eye.css" />
   </head>
   <body>
     <section id="auth" class="auth">
@@ -509,7 +510,11 @@
         <section class="window combat-window" data-pet-anchor="combat-log" data-subtab-group="monitor">
           <div class="titlebar log-titlebar">
             <span>LOG</span><span id="logMapPosition" class="log-map-position">等待角色位置</span
-            ><span id="logLatency">同步紀錄中</span>
+            ><span id="logLatency">同步紀錄中</span
+            ><button id="odinEyeToggle" class="odin-eye-toggle" type="button" aria-pressed="false" title="打開奧丁之眼"
+              ><span class="odin-eye-rune" aria-hidden="true">ᛟ</span><span class="odin-eye-label">奧丁之眼</span
+              ><i class="odin-eye-dot" aria-hidden="true"></i
+            ></button>
           </div>
           <div class="console" id="log">正在連接真實戰鬥紀錄...</div>
           <div
@@ -1371,6 +1376,7 @@
     <script src="/world-tree-frame.js" defer></script>
     <script src="/world-tree-minimap.js" defer></script>
     <script src="/minimap-presence.js" defer></script>
+    <script src="/odin-eye.js" defer></script>
     <script type="module" src="/hunt-settings.js"></script>
     <script src="/panel-subtabs.js" defer></script>
     <script src="/world-map-grid-config.js" defer></script>

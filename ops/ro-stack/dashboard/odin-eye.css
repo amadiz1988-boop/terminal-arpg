@@ -1,0 +1,79 @@
+/* G8L-211 奧丁之眼 MVP：LOG 標題列的 ᛟ 開關＋開眼時的上下兩層畫布（odin-eye.js）。 */
+#game .log-titlebar .odin-eye-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  align-self: center;
+  height: 20px;
+  margin-left: 7px;
+  padding: 0 8px 0 7px;
+  border: 1px solid #4a4458;
+  border-radius: 10px;
+  background: #2a2636;
+  color: #cfc6ad;
+  font: 12px/1 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+}
+#game .log-titlebar .odin-eye-toggle:focus-visible {
+  outline: 2px solid #3c78a8;
+  outline-offset: 1px;
+}
+.odin-eye-toggle .odin-eye-rune {
+  color: #9a90b0;
+  font: bold 13px/1 'Segoe UI Historic', 'Noto Sans Runic', serif;
+}
+.odin-eye-toggle .odin-eye-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #555;
+}
+#game .log-titlebar .odin-eye-toggle.is-on {
+  border-color: rgb(255 255 255 / 70%);
+  background: color-mix(in srgb, var(--odin-eye-halo, #ffc45a) calc(18% + 14% * var(--odin-eye-breath, 0.5)), #2a2636);
+  box-shadow: 0 0 calc(6px + 6px * var(--odin-eye-breath, 0.5)) var(--odin-eye-halo, #ffc45a);
+  color: #fff;
+}
+.odin-eye-toggle.is-on .odin-eye-rune,
+.odin-eye-toggle.is-on .odin-eye-dot {
+  color: var(--odin-eye-rune, #ffd682);
+  background-color: transparent;
+}
+.odin-eye-toggle.is-on .odin-eye-dot {
+  background: var(--odin-eye-rune, #ffd682);
+}
+
+/* 開眼時：#log 疊在下層畫布（主角視角）之上、上層畫布（隆起柔光、光束、盧恩、碎片）之下。 */
+#game .combat-window.odin-eye-open > #log {
+  position: relative;
+  z-index: 1;
+}
+#game .combat-window > canvas.odin-eye-layer {
+  position: absolute;
+  z-index: 0;
+  background: transparent !important;
+  pointer-events: none;
+}
+#game .combat-window > canvas.odin-eye-over {
+  z-index: 2;
+}
+#log .odin-eye-taken {
+  color: transparent;
+  text-shadow: none;
+}
+.odin-eye-post {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+}
+
+/* 手機：標題列窄，只留符文與燈號。 */
+@media (max-width: 420px) {
+  #game .log-titlebar .odin-eye-toggle .odin-eye-label {
+    display: none;
+  }
+}

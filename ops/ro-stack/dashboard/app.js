@@ -4912,6 +4912,15 @@ window.addEventListener('resize', () => {
   if (minimapLive && !minimapFrame)
     minimapFrame = requestAnimationFrame(paintMinimap);
 });
+// G8L-211 奧丁之眼 MVP: the LOG view reads only what this page already holds (no new request, stream event or field).
+globalThis.roOdinEye?.mount({
+  live: () => minimapLive,
+  observed: () => minimapCombatObserved && !minimapPlayerStale,
+  position: (key) => (minimapTracks.has(key) ? sampleMinimapTrack(minimapTracks.get(key), performance.now()) : null),
+  map: () => mapField && { width: mapField.width, height: mapField.height, background: ensureOriginalMinimapManager()?.state(mapFieldName) },
+  hero: () => characterShowcase.character && characterShowcase.manifest ? { manifest: characterShowcase.manifest, anchor: layerAnchorOffset,
+    layers: rankingLayerAsset({ classId: characterShowcase.character.classId, appearance: characterShowcase.character, equipment: characterShowcase.equipment }, 'stand') } : null,
+});
 function renderMinimap(live, options = {}) {
   if (!live) return;
   ensureMap(live.map);
