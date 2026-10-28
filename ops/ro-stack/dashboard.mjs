@@ -7774,10 +7774,10 @@ async function serveFile(pathname, response, request) {
   const underWebRoot = target.startsWith(webRoot) ? target.slice(webRoot.length) : '';
   if (/^[\\/]admin[\\/:]/i.test(underWebRoot) && !adminActorFromRequest(request)) return false;
   try {
-    // Theme films are streamed in byte ranges; iOS Safari requires 206 for video.
+    // Audio and unverified films share the byte-range delivery path.
     const cachePathname = underWebRoot ? underWebRoot.replaceAll('\\', '/') : pathname;
     // Only films whose bytes matched their manifest hash at startup leave the plain Range path.
-    if (extname(target).toLowerCase() === '.mp4' && !isVerifiedServiceMedia(cachePathname)) return await serveMediaRange(target, response, request);
+    if (extname(target).toLowerCase() === '.mp3' || (extname(target).toLowerCase() === '.mp4' && !isVerifiedServiceMedia(cachePathname))) return await serveMediaRange(target, response, request);
     const content = await readFile(target);
     if (serveServiceEntryMedia(cachePathname, content, response, request, securityHeaders)) return true;
     return serveStaticContent(cachePathname, target, content, response, request, mime, securityHeaders);
@@ -7789,12 +7789,12 @@ async function serveMediaRange(target, response, request) {
   const content = await readFile(target);
   const size = content.length;
   const headers = {
-    'content-type': mime['.mp4'],
+    'content-type': mime[extname(target).toLowerCase()],
     'accept-ranges': 'bytes',
     'cache-control': 'public, max-age=86400',
     ...securityHeaders,
   };
-  const match = /^bytes=(\d*)-(\d*)$/.exec(String(request?.headers?.range ?? '').trim());
+  const match = request?.method === 'HEAD' ? null : /^bytes=(\d*)-(\d*)$/.exec(String(request?.headers?.range ?? '').trim());
   if (!match || (!match[1] && !match[2])) {
     response.writeHead(200, { ...headers, 'content-length': size });
     response.end(content);

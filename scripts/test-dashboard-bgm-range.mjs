@@ -85,3 +85,46 @@ test('BGM GET bytes=2-5 returns only the requested bytes with audio MIME and ran
   assert.equal(response.headers['content-encoding'], undefined);
   assert.equal(response.body.toString(), '2345');
 });
+
+for (const [range, contentRange, body] of [
+  ['bytes=12-', 'bytes 12-15/16', 'cdef'],
+  ['bytes=-4', 'bytes 12-15/16', 'cdef'],
+  ['bytes=14-99', 'bytes 14-15/16', 'ef'],
+  ['bytes=0-0', 'bytes 0-0/16', '0'],
+]) test(`BGM ${range} has inclusive, bounded offsets`, {timeout: 30_000}, async () => {
+  const response = await call({range});
+  assert.equal(response.status, 206);
+  assert.equal(response.headers['content-range'], contentRange);
+  assert.equal(response.headers['content-length'], String(body.length));
+  assert.equal(response.body.toString(), body);
+});
+
+for (const range of ['bytes=16-', 'bytes=99-100', 'bytes=5-2', 'bytes=-0'])
+  test(`BGM unsatisfiable ${range} returns 416 and the representation size`, {timeout: 30_000}, async () => {
+    const response = await call({range});
+    assert.equal(response.status, 416);
+    assert.equal(response.headers['accept-ranges'], 'bytes');
+    assert.equal(response.headers['content-range'], 'bytes */16');
+    assert.equal(response.body.length, 0);
+  });
+
+for (const range of [undefined, 'invalid', 'bytes=0-1,4-5'])
+  test(`BGM ${range ?? 'without Range'} returns the complete representation`, {timeout: 30_000}, async () => {
+    const response = await call(range === undefined ? {} : {range});
+    assert.equal(response.status, 200);
+    assert.equal(response.headers['content-type'], 'audio/mpeg');
+    assert.equal(response.headers['accept-ranges'], 'bytes');
+    assert.equal(response.headers['content-length'], '16');
+    assert.equal(response.headers['content-range'], undefined);
+    assert.deepEqual(response.body, bytes);
+  });
+
+for (const headers of [{}, {range: 'bytes=2-5'}])
+  test(`BGM HEAD ignores Range=${headers.range ?? 'absent'} and never sends a body`, {timeout: 30_000}, async () => {
+    const response = await call(headers, 'HEAD');
+    assert.equal(response.status, 200);
+    assert.equal(response.headers['content-type'], 'audio/mpeg');
+    assert.equal(response.headers['content-length'], '16');
+    assert.equal(response.headers['content-range'], undefined);
+    assert.equal(response.body.length, 0);
+  });

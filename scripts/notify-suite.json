@@ -33,6 +33,7 @@
     "scripts/test-dashboard-activity-writer.mjs",
     "scripts/test-dashboard-asset-build.mjs",
     "scripts/test-dashboard-asset-versions.mjs",
+    "scripts/test-dashboard-bgm-range-mutations.mjs",
     "scripts/test-dashboard-bgm-range.mjs",
     "scripts/test-dashboard-module-csp.mjs",
     "scripts/test-dashboard-module-versions.mjs",
