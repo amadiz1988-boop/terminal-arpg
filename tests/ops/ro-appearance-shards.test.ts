@@ -18,7 +18,7 @@ it('head partitions converge to the same bounded immutable generation', async ()
     const a = assembleShards({ out: join(dir, 'one'), parts: [one], client });
     const b = assembleShards({ out: join(dir, 'split'), parts: split.reverse(), client });
     expect(a.rootRel).toBe(b.rootRel);
-    const snapshot = (root: string) => readdirSync(root, { recursive: true, withFileTypes: true }).filter(f => f.isFile()).map(f => [f.name, sha256(readFileSync(join(f.parentPath, f.name)))]).sort();
+    const snapshot = (root: string) => readdirSync(root, { recursive: true, withFileTypes: true }).filter(f => f.isFile()).map(f => [f.name, sha256(readFileSync(join(f.parentPath, f.name)))]).sort(([a], [b]) => a.localeCompare(b, 'en'));
     expect(snapshot(join(dir, 'one'))).toEqual(snapshot(join(dir, 'split')));
     expect((await readAppearance(join(dir, 'one'), a.rootRel)).shards.size).toBe(1);
     expect(assembleShards({ out: join(dir, 'one'), parts: [one], client }).state.written).toBe(0);

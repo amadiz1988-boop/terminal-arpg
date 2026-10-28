@@ -13,11 +13,12 @@ it('jobsex robe selection preserves job SPR, shared fallback, pass and original 
   const root = mkdtempSync(join(tmpdir(), 'rap-robe-'));
   try {
     const input = fixture(), shared = Buffer.from(input.spr); shared[shared.length - 1020] ^= 7;
-    const files = { 'job.spr': input.spr, 'shared.spr': shared, 'job.act': input.act };
+    const files: Record<string, Buffer> = { 'job.spr': input.spr, 'shared.spr': shared, 'job.act': input.act };
     const records = [28, 16, 999].map(view => ({ view, jobKey: 'knight:normal-mount', sex: 'male', complete: view !== 999,
       files: ['job.act'], jobSprCandidate: view === 28 ? 'job.spr' : 'absent.spr', sharedSprCandidate: 'shared.spr' }));
     const assets = selectRobeAssets(records, (p: string) => files[p] ?? null, new Set([28]));
     const built = buildAppearance({ out: root, assets, client: sha256('robe selection') });
+    if (!('rootRel' in built)) throw Error('Expected indexed generation');
     const loaded = await readAppearance(root, built.rootRel), shard = [...loaded.shards.values()][0];
     expect(shard.key).toBe('knight_normal_mount-male');
     expect(shard.robe['28'].spr).toBe('job');
