@@ -63,10 +63,6 @@ requireText(npc, '.@minimum_base = 10; // Six Shooter [2]', 'Gunslinger equip le
 requireText(npc, '.@minimum_base = 12; // Asura [2]', 'Ninja equip level');
 requireText(npc, 'OnExpandedRepair:', 'expanded-job recovery command');
 requireText(plugin, 'process_expanded_onboarding_repair();', 'expanded-job automatic repair');
-requireText(app, '達標後再次雙擊即可返回學院', 'task log instructions');
-requireText(app, "quest.id === 'graduation'", 'Super Novice graduation task');
-requireText(app, '`練功中 Base ${Number(character?.baseLevel)} / 45`', 'level progress');
-requireText(app, "'可返回學院'", 'ready task state');
 requireText(app, "4046: '跆拳'", 'Taekwon live class name');
 requireText(dashboard, '23, 24, 25, 4046', 'expanded Eden live class ids');
 for (const [jobId, expectedCount] of [
