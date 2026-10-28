@@ -2,9 +2,31 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { parse } from 'parse5';
-import { withPresentationPage } from './lib/qa-g6-browser-fixture.mjs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { withPresentationPage as withFixture } from './lib/qa-g6-browser-fixture.mjs';
 
-const html = readFileSync(new URL('../ops/ro-stack/dashboard/index.html', import.meta.url), 'utf8');
+// Mutations are served in memory; the checkout and existing tests stay untouched.
+const mutations = {
+  title: ['index.html', '<title>鬼島傳說</title>', '<title></title>', 'initial document'],
+  writer: ['app.js', 'if (text && document.title !== text)', 'if (document.title !== text)', 'empty Native'],
+  loginPseudo: ['ro-ui-kit.css', 'color: #fff;\n  box-shadow: 0 2px 6px rgb(10 20 40 / 25%);', 'color: #fff;\n  box-shadow: 0 2px 6px rgb(10 20 40 / 25%);\n}\n#loginForm #loginSubmit.ro-login-connect::after { content: "登入";', 'login/register/reset'],
+  registerPseudo: ['login-register.css', '/* Inputs at 16px', '#loginForm[data-login-mode="register"] #loginSubmit.ro-login-connect::after { content: "註冊"; }\n/* Inputs at 16px', 'login/register/reset'],
+  modeText: ['login-register.mjs', "submit.textContent = next === 'register' ? '註冊' : '登入';", "submit.textContent = '登入';", 'login/register/reset'],
+  modeAria: ['login-register.mjs', "submit.setAttribute('aria-label', submit.textContent);", "submit.setAttribute('aria-label', '登入');", 'login/register/reset'],
+  mounted: ['hunt-settings.css', "#hunt .supply-window:has(> #configEditor:not([data-hunt-settings-mounted='true'])),\n", '', 'Q22 settings'],
+  empty: ['hunt-settings.css', '#hunt .supply-window:has(> #configEditor:empty)', '#hunt .supply-window:has(> #configEditor[data-never-empty])', 'Q22 settings'],
+};
+const mutation = process.env.QA_G6_MUTATION;
+if (mutation && !mutations[mutation]) throw new Error('UNKNOWN_MUTATION');
+const transform = (name, source) => {
+  const change = mutations[mutation];
+  if (!change || name !== change[0]) return source;
+  if (!source.includes(change[1])) throw new Error('MUTATION_ANCHOR_MISSING: ' + mutation);
+  return source.replace(change[1], change[2]);
+};
+const withPresentationPage = run => withFixture(run, transform);
+const html = transform('index.html', readFileSync(new URL('../ops/ro-stack/dashboard/index.html', import.meta.url), 'utf8'));
 function find(node, predicate) {
   if (predicate(node)) return node;
   for (const child of node.childNodes ?? []) { const match = find(child, predicate); if (match) return match; }
@@ -136,4 +158,21 @@ test('Q22 settings shell follows mounted content, subtabs, account scope and the
       if (row.name.startsWith('load error')) assert.match(row.text, /設定讀取失敗/);
     }
   });
+});
+
+if (!mutation) test('Q16/Q22 all eight presentation mutations are killed by DOM assertions', { timeout: 600000 }, () => {
+  const childEnv = { ...process.env };
+  delete childEnv.NODE_TEST_CONTEXT;
+  for (const [name, change] of Object.entries(mutations)) {
+    const result = spawnSync(process.execPath, [
+      '--max-old-space-size=512', '--test', '--test-timeout=120000',
+      '--test-name-pattern=' + change[3], fileURLToPath(import.meta.url),
+    ], { env: { ...childEnv, QA_G6_MUTATION: name }, encoding: 'utf8', timeout: 150000, maxBuffer: 1024 * 1024 });
+    const output = result.stdout + result.stderr;
+    assert.equal(result.error, undefined, name + ': ' + output);
+    assert.equal(result.status, 1, name + ': mutation survived or runner failed\n' + output);
+    assert.match(output, /AssertionError.*ERR_ASSERTION/, name + ': not a behavior failure\n' + output);
+    assert.doesNotMatch(output, /MUTATION_ANCHOR_MISSING|UNKNOWN_MUTATION/, output);
+    console.log('KILLED ' + name);
+  }
 });
