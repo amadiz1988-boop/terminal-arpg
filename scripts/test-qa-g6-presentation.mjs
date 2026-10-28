@@ -170,7 +170,7 @@ if (!mutation) test('fixture closes its real HTTP listener on every cleanup fail
     syncBuiltinESMExports();
     const hook = registerHooks({ resolve(specifier, context, next) {
       if (specifier.endsWith('/krm-test-player-browser.mjs')) return {
-        url: 'data:text/javascript,export const launchChrome = async () => globalThis.qaG6Launch();', shortCircuit: true
+        url: 'data:text/javascript,export const launchChrome = async (...args) => globalThis.qaG6Launch(...args);', shortCircuit: true
       };
       return next(specifier, context);
     }});
