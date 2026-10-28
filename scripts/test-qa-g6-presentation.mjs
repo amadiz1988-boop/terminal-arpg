@@ -41,7 +41,7 @@ test('Q16 initial document has the existing Chinese site name before any script 
   assert.equal(text(title), '鬼島傳說');
 });
 
-test('Q16 empty Native labels do not clear an existing title; status still follows the real writer', { timeout: 120000 }, async () => {
+test('Q16 empty Native labels restore the site name without retaining stale status', { timeout: 120000 }, async () => {
   await withPresentationPage(async cdp => {
     const rows = await cdp.evaluate(`(() => {
       const rows = [];
@@ -59,7 +59,7 @@ test('Q16 empty Native labels do not clear an existing title; status still follo
       return rows;
     })()`);
     for (const row of rows) {
-      assert.equal(row.title, row.initial, JSON.stringify(row));
+      assert.equal(row.title, row.active ? row.initial : '鬼島傳說', 'Q16 title fallback: ' + JSON.stringify(row));
       assert.equal(row.status, row.active ? row.initial : '');
       assert.equal(row.hidden, row.nullLabel ?? false);
     }
