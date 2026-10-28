@@ -174,6 +174,7 @@ test('mutations: all G3 presentation regressions are killed by behavior assertio
   const mutants = [
     ['job-id', 'app.js', "21: '十字軍'", "21: '跆拳'"],
     ['empty-map', 'app.js', '${displayName} 尚無', '${mapId} 尚無'],
+    ['canonical-map', 'app.js', 'window.roAssetResolver?.resolveMapAsset?.(id)?.name', 'window.roAssetResolver?.resolveMapDisplayName?.(id)'],
     ['map-title', 'app.js', "hasHan(map?.name) ? map.name : '未命名地圖'", "map?.name ?? mapId"],
     ['npc-map', 'app.js', "${mapDisplayName(npc.map, '未命名地圖')}", '${npc.map}'],
     ['loading-map', 'app.js', "`正在讀取 ${mapDisplayName(targetMap, '未命名地圖')} 地圖資料`", '`正在讀取 ${targetMap} 地圖資料`'],

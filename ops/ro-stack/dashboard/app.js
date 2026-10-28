@@ -3801,7 +3801,7 @@ function monsterDisplayName(name, mobId) {
 const hasHan = (value) => /[\u3400-\u9fff]/u.test(String(value ?? ''));
 // Single shared map display name for every player-facing surface. Reuses the
 // existing project name table first, then the generated map-info index, then
-// the canonical Web map-name index exposed by resolveMapDisplayName, and only
+// the canonical Web map-name index exposed by resolveMapAsset, and only
 // then the raw English/OpenKore label.
 function mapDisplayName(mapId, englishName) {
   const id = String(mapId ?? '').trim();
@@ -3809,7 +3809,7 @@ function mapDisplayName(mapId, englishName) {
   if (mapNames[id]) return mapNames[id];
   const info = mapInfoData?.maps?.[id];
   if (info?.name && info.name !== id && hasHan(info.name)) return info.name;
-  const canonical = window.roAssetResolver?.resolveMapDisplayName?.(id);
+  const canonical = window.roAssetResolver?.resolveMapAsset?.(id)?.name;
   if (canonical && hasHan(canonical)) return canonical;
   return englishName ?? id;
 }
