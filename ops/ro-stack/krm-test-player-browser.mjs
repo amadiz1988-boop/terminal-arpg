@@ -52,7 +52,8 @@ export async function connectCdp(url,onEvent=()=>{}){
   return {call,evaluate,close:()=>socket.close()};
 }
 // Independent phase budgets preserve the 15s initial and 10s settlement bounds.
-const TREE_WAIT_MS=10000,SETTLEMENT_TREE_MS=5000,LISTENER_WAIT_MS=1000,PROFILE_WAIT_MS=4000;
+// Node's ten default linear rm backoffs alone can take 5.5s.
+const TREE_WAIT_MS=8000,SETTLEMENT_TREE_MS=3000,LISTENER_WAIT_MS=1000,PROFILE_WAIT_MS=6000;
 function within(promise,ms){
   let timer;return Promise.race([promise,new Promise(resolve=>{timer=setTimeout(()=>resolve(false),ms);})])
     .finally(()=>clearTimeout(timer));
