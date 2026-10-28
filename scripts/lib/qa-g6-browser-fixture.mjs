@@ -44,15 +44,27 @@ export async function withPresentationPage(run, transform = (_name, source) => s
     res.writeHead(204).end();
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  let browser;
+  let browser, onLoad;
   try {
-    browser = await launchChrome('C:/Program Files/Google/Chrome/Application/chrome.exe');
+    browser = await launchChrome('C:/Program Files/Google/Chrome/Application/chrome.exe', event => {
+      if (event.method === 'Page.loadEventFired') onLoad?.();
+    });
     const cdp = browser.cdp;
     // Page lifecycle event, not a sleep/retry/readiness polling loop.
     await cdp.call('Page.enable');
     await cdp.call('Runtime.enable');
     await cdp.call('Page.addScriptToEvaluateOnNewDocument', { source: 'window.fixtureLoaded = new Promise(resolve => window.addEventListener("load", resolve, {once:true}));' });
-    await cdp.call('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/` });
+    let loadTimer;
+    const loaded = new Promise((resolve, reject) => {
+      onLoad = resolve;
+      loadTimer = setTimeout(() => reject(new Error('FIXTURE_LOAD_TIMEOUT')), 15000);
+    });
+    try {
+      await Promise.all([cdp.call('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/` }), loaded]);
+    } finally {
+      clearTimeout(loadTimer);
+      onLoad = undefined;
+    }
     assert.equal(await cdp.evaluate('window.fixtureLoaded.then(() => true)'), true);
     await run(cdp);
   } finally {

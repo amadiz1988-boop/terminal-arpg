@@ -176,7 +176,7 @@ if (!mutation) test('fixture closes its real HTTP listener on every cleanup fail
     }});
     try {
       const { withPresentationPage } = await import(${JSON.stringify(new URL('./lib/qa-g6-browser-fixture.mjs', import.meta.url).href)});
-      for (const failure of ['cleanup', 'settle', 'unsettled', 'run', 'launch', 'success']) {
+      for (const failure of ['cleanup', 'settle', 'unsettled', 'run', 'launch', 'success', 'success-early-load']) {
         const fail = () => { throw new Error('probe ' + failure); };
         globalThis.qaG6Launch = (_executable, onEvent) => {
           if (failure === 'launch') fail();
@@ -184,10 +184,14 @@ if (!mutation) test('fixture closes its real HTTP listener on every cleanup fail
           return {
             cdp: {
               call: async method => {
-                if (method === 'Page.navigate') setImmediate(() => {
-                  documentLoaded = true;
-                  onEvent?.({ method: 'Page.loadEventFired' });
-                });
+                if (method === 'Page.navigate') {
+                  const load = () => {
+                    documentLoaded = true;
+                    onEvent?.({ method: 'Page.loadEventFired' });
+                  };
+                  if (failure === 'success-early-load') load();
+                  else setImmediate(load);
+                }
               },
               evaluate: async () => {
                 assert.equal(documentLoaded, true, 'fixture evaluated before new document load');
@@ -202,7 +206,7 @@ if (!mutation) test('fixture closes its real HTTP listener on every cleanup fail
         };
         try {
           const run = withPresentationPage(async () => { if (failure === 'run') fail(); });
-          if (failure === 'success') await run;
+          if (failure.startsWith('success')) await run;
           else await assert.rejects(run, failure === 'unsettled' ? /browser/ : new RegExp('probe ' + failure));
           assert.equal(server.listening, false, 'fixture HTTP listener leaked: ' + failure);
         } finally {
@@ -248,7 +252,7 @@ if (!mutation) test('Q16/Q22 all eight presentation mutations are killed by DOM 
   delete childEnv.NODE_TEST_CONTEXT;
   for (const [name, change] of Object.entries(mutations)) {
     const result = spawnSync(process.execPath, [
-      '--max-old-space-size=512', '--test', '--test-timeout=120000',
+      '--max-old-space-size=512', '--test', '--test-reporter=spec', '--test-timeout=120000',
       '--test-name-pattern=' + change[3], fileURLToPath(import.meta.url),
     ], { env: { ...childEnv, QA_G6_MUTATION: name }, encoding: 'utf8', timeout: 150000, maxBuffer: 1024 * 1024 });
     assertMutationKilled(name, result);

@@ -205,7 +205,7 @@ function assertColdLoading(a) {
   load(c, 'const afkStatusSupplyPhases', '// G8L-211: supply is a fixed part');
   load(c, 'function syncAutomationControls(', 'function applyAutomationController(');
   vm.runInContext('renderAfkStatus(lastState); syncAutomationControls(lastState)', c);
-  assert.equal(c.document.title, '');
+  assert.equal(c.document.title, '鬼島傳說');
   assert.equal(query('#status').textContent, '');
   assert.equal(query('#status').hidden, true);
   assert.equal(query('#automationNotice').textContent, '正在讀取角色即時狀態');
