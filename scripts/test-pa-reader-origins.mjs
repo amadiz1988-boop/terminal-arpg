@@ -42,6 +42,6 @@ test('FarmRestore production source expressions read current, tested and parent 
     blob: (root, ref, file) => git(root, 'show', `${ref}:${file}`),
     // Capture reader outputs only; this is not a substitute for the historical artifact verifier.
     verifyFarmRestoreTestSources: (...values) => { actual = values; },
-  }, { timeout: 1000 });
+  }, { timeout: 60000 }); // covers the synchronous git subprocesses (30s each cap); 1s flaked under CI load
   assert.deepEqual(actual, ['current body\n', 'tested body\n', 'parent body\n']);
 });
