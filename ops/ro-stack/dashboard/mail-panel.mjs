@@ -55,7 +55,7 @@ export function createMailPanel({host, client = createAuctionClient()}) {
   });
   async function load() {
     if (lifetime.signal.aborted || !lifetimeOwner()) { generation += 1; loading = false; lifetime.abort(); client.detach?.(); lifetime = globalThis.CommandTracking.scope(); lifetimeOwner = captureOwner(); }
-    if (loading) return; loading = true; say(MAIL_MESSAGES.LOADING);
+    if (loading) return; loading = true; say(MAIL_MESSAGES.LOADING); render();
     let started = generation; const owner = lifetimeOwner, scope = globalThis.CommandTracking.scope(lifetime.signal);
     const current = () => !scope.signal.aborted && owner() && started === generation;
     try {
@@ -95,7 +95,9 @@ export function createMailPanel({host, client = createAuctionClient()}) {
     const title = el('span', 'mail-count', model.total ? `${model.total} 封信${model.unread ? '・' + model.unread + ' 封未讀' : ''}` : '');
     const refresh = btn('重新整理'); refresh.onclick = () => void load();
     const write = btn('寫信', 'mail-btn primary'); write.onclick = () => { view = {name:'compose'}; render(); };
-    bar.append(title, refresh, write); return bar;
+    bar.append(title, refresh);
+    if (identity !== null && client.raw?.capabilities?.textMail === true) bar.append(write);
+    return bar;
   }
   function list() {
     const box = el('div', 'mail-list');
