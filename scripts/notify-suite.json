@@ -105,6 +105,7 @@
     "scripts/test-g211-p4-quest-web-close.mjs",
     "scripts/test-g211-position-single-source-mutations.mjs",
     "scripts/test-g211-position-single-source.mjs",
+    "scripts/test-g211-qa-g1w-mutations.mjs",
     "scripts/test-g211-qa-g1w.mjs",
     "scripts/test-g211-reconnect-converge.mjs",
     "scripts/test-g211-reconnect-flap.mjs",
@@ -865,8 +866,7 @@
     "scripts/test-card-synthesis-free-mutations.mjs",
     "scripts/test-card-synthesis-refresh-mutations.mjs",
     "scripts/test-command-seq-response-mutations.mjs",
-    "scripts/test-g211-fix6-standalone-mutations.mjs",
-    "scripts/g211-qa-g1w-mutations.mjs"
+    "scripts/test-g211-fix6-standalone-mutations.mjs"
   ],
   [
     "node",
