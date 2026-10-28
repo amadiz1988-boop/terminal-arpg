@@ -14,7 +14,11 @@ const mutants = [
   ['missing partial Content-Length', "'content-length': end - start + 1", "'x-missing-content-length': end - start + 1"],
   ['missing full Content-Length', "response.writeHead(200, { ...headers, 'content-length': size });", 'response.writeHead(200, headers);'],
   ['wrong range offsets', "'content-range': `bytes ${start}-${end}/${size}`", "'content-range': `bytes 0-${end}/${size}`"],
-  ['wrong body bytes', 'response.end(content.subarray(start, end + 1));', 'response.end(Buffer.from(content.subarray(start, end + 1)).reverse());'],
+  ['wrong body bytes', 'createReadStream(target, { start, end })', 'createReadStream(target, { start: 0, end: end - start })'],
+  ['whole-file readFile', 'await pipeline(createReadStream(target, { start, end }), response);', 'response.end((await readFile(target)).subarray(start, end + 1));'],
+  ['audio loses original cache policy', "'cache-control': audio ? staticCacheControl(pathname) : 'public, max-age=86400',", "'cache-control': 'public, max-age=86400',"],
+  ['verified audio loses immutable metadata', 'const immutable = audio ? verifiedServiceMediaHeaders(pathname, size, securityHeaders) : null;', 'const immutable = null;'],
+  ['If-None-Match ignored', "if (immutable && etagMatches(request?.headers?.['if-none-match'], immutable.etag))", 'if (false)'],
   ['unsatisfiable returns success', "response.writeHead(416, { ...headers, 'content-range': `bytes */${size}` });", "response.writeHead(200, { ...headers, 'content-range': `bytes */${size}` });"],
   ['HEAD obeys Range', "request?.method === 'HEAD' ? null :", ''],
 ];
@@ -32,8 +36,8 @@ test('BGM range regressions are killed through HTTP, not by load errors or timeo
   const baseline = run();
   assert.equal(baseline.error, undefined);
   assert.equal(baseline.status, 0, baseline.stdout + baseline.stderr);
-  assert.match(baseline.stdout, /^# tests 14$/m);
-  assert.match(baseline.stdout, /^# pass 14$/m);
+  assert.match(baseline.stdout, /^# tests 27$/m);
+  assert.match(baseline.stdout, /^# pass 27$/m);
   let killed = 0;
   for (const [name, from, to] of mutants) {
     assert.equal(source.split(from).length, 2, `${name}: unique anchor`);

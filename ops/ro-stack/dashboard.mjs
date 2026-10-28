@@ -21,9 +21,9 @@ import {newCharacterSql}
   from './persistent-agent/south-gate-spawn.mjs';
 import {createServiceEntryAdmission, ENTRY_COOLDOWN_MS} from './service-entry-admission.mjs';
 import {passwordLoginEnabledFrom, passwordAccountRejection, codedErrorBody} from './password-account-gate.mjs';
-import {serveServiceEntryMedia, verifyServiceMedia, isVerifiedServiceMedia} from './dashboard/service-entry-media-http.mjs';
+import {serveServiceEntryMedia, verifyServiceMedia, isVerifiedServiceMedia, verifiedServiceMediaHeaders, etagMatches} from './dashboard/service-entry-media-http.mjs';
 import {readServiceMediaManifest} from './dashboard/service-media-list.mjs';
-import {serveStaticContent} from './dashboard/static-content.mjs';
+import {serveStaticContent, staticCacheControl} from './dashboard/static-content.mjs';
 import {createDashboardStaticTarget} from './dashboard-static-files.mjs';
 import {compressReadonly} from './http-compression.mjs';
 import {petRouteDisabled, petPreferenceRequest, petsDisabledBody} from './pet-feature.mjs';
@@ -82,7 +82,8 @@ import { createGoogleAccountAuth, createGoogleRouteHandler } from './google-acco
 import { characterAutonomyEligibility } from './oauth-account-auth.mjs';
 import { createServer } from 'node:http';
 import { createFarmOperationLifecycle } from './dashboard/farm-operation-lifecycle.mjs';
-import { closeSync, openSync, readFileSync } from 'node:fs';
+import { closeSync, createReadStream, openSync, readFileSync } from 'node:fs';
+import { pipeline } from 'node:stream/promises';
 import {
   mkdir,
   open as openFile,
@@ -7786,30 +7787,42 @@ async function serveFile(pathname, response, request) {
   }
 }
 async function serveMediaRange(target, response, request) {
-  const content = await readFile(target);
-  const size = content.length;
+  const { size } = await stat(target);
+  const audio = target.toLowerCase().endsWith('.mp3');
+  const pathname = audio ? (target.startsWith(webRoot) ? target.slice(webRoot.length) : '/' + relative(publicRoot, target)).replaceAll('\\', '/') : '';
+  const immutable = audio ? verifiedServiceMediaHeaders(pathname, size, securityHeaders) : null;
   const headers = {
     'content-type': mime[target.toLowerCase().endsWith('.mp3') ? '.mp3' : '.mp4'],
     'accept-ranges': 'bytes',
-    'cache-control': 'public, max-age=86400',
+    'cache-control': audio ? staticCacheControl(pathname) : 'public, max-age=86400',
     ...securityHeaders,
+    ...immutable,
   };
-  const match = request?.method === 'HEAD' ? null : /^bytes=(\d*)-(\d*)$/.exec(String(request?.headers?.range ?? '').trim());
+  delete headers['content-length'];
+  if (immutable && etagMatches(request?.headers?.['if-none-match'], immutable.etag)) {
+    response.writeHead(304, headers); response.end(); return true;
+  }
+  const rangeAllowed = !immutable || !request?.headers?.['if-range'] || request.headers['if-range'] === immutable.etag;
+  const match = request?.method === 'HEAD' ? null : /^bytes=(\d*)-(\d*)$/.exec(String(rangeAllowed ? request?.headers?.range ?? '' : '').trim());
+  let start = 0, end = size - 1;
   if (!match || (!match[1] && !match[2])) {
     response.writeHead(200, { ...headers, 'content-length': size });
-    response.end(content);
-    return true;
+  } else {
+    start = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]));
+    end = match[1] && match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
+    if (!(start <= end && start < size)) {
+      response.writeHead(416, { ...headers, 'content-range': `bytes */${size}` });
+      response.end();
+      return true;
+    }
+    response.writeHead(206, { ...headers, 'content-range': `bytes ${start}-${end}/${size}`,
+      'content-length': end - start + 1 });
   }
-  let start = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]));
-  let end = match[1] && match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
-  if (!(start <= end && start < size)) {
-    response.writeHead(416, { ...headers, 'content-range': `bytes */${size}` });
-    response.end();
-    return true;
+  if (request?.method === 'HEAD' || !size) response.end();
+  else {
+    try { await pipeline(createReadStream(target, { start, end }), response); }
+    catch (error) { response.destroy(error); }
   }
-  response.writeHead(206, { ...headers, 'content-range': `bytes ${start}-${end}/${size}`,
-    'content-length': end - start + 1 });
-  response.end(content.subarray(start, end + 1));
   return true;
 }
 function sessionCookie(token, request, maxAgeSeconds = 604800) {
