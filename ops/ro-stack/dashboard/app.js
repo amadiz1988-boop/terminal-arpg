@@ -2479,7 +2479,7 @@ function renderCharacterShowcase(now = performance.now()) {
     hairAsset,
     pose,
     hairAsset?.frontSrc,
-  );
+  ) || c.look?.hair === 0;
   const headTopAsset = showcaseAsset(headTop, pose.action);
   const headMidAsset = showcaseAsset(headMid, pose.action);
   const headLowAsset = showcaseAsset(headLow, pose.action);

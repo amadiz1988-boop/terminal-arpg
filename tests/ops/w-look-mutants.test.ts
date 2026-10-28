@@ -9,7 +9,7 @@ it('W-LOOK projection and drawing mutations have no survivors or tool errors', (
   });
   expect(result.status, result.stdout + result.stderr).toBe(0);
   const report = JSON.parse(result.stdout.trim().split('\n').at(-1)!);
-  expect(report.total).toBe(16);
-  expect(report.killed).toBe(16);
+  expect(report.total).toBe(17);
+  expect(report.killed).toBe(17);
   expect(report.survived).toEqual([]);
 }, 60_000);

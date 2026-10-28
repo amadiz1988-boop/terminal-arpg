@@ -141,8 +141,8 @@ import assert from 'node:assert/strict';
 // G8L-211 P4 W-c: retired quest client removed (hidden task log, job-quest renderers, onboarding resume, mission stage loader); taskInProgress keeps only the command hold.
 // G8L-211 F052 RETIRE (G-d): the skill-automation toggles in the skill tree and their change handler (the only caller of POST /api/skill-automation) are deleted with the route. Both changes are applied in this identity; exact LF identity.
 // Previous identities: 42489359084bceab50f48d5e3cd96fb4f406452cc89200b2d3c7646f062c6cdf (W-c alone, on main 4acd01416 / W-b), 676f4a11d967ca43007fa8d311e9615341602c1a59cde9a68d96ff54f4343448 (F052 alone, on main), af4ac27b7ee22199b741c8495f86a297161d37cf15caa3bb0ada4782dcaa1083 (common base), 38e6c3bdfa92c10847ddb48e835c969feb935cd3f60b4a1a1f1196e632ed4279 (main before pos-retire).
-// G8L-211 W-LOOK L0: shared look assets, Native appearance and invisible/preload handling; exact LF identity.
-export const G95_APP_SHA256 = 'c97f73bc07e751da6f1d09e3b1efb00d95ad6d2e5b7ea5703a1c3d2a556e5217';
+// G8L-211 W-LOOK L0: shared look assets, Native appearance, invisible/preload and hair-zero rendering; exact LF identity.
+export const G95_APP_SHA256 = '00e05d3d56f02142594c49cd5d1bd793cccb07be4edc55ee114d3b29750ca493';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

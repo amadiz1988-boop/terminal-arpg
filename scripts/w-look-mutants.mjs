@@ -22,6 +22,7 @@ const mutants = [
   ['look preload identity', 'dashboard/app.js', '${JSON.stringify(c.look)}', 'cold'],
   ['hair zero rig', 'dashboard/paperdoll-fit.js', 'look?.hair === 0', 'false'],
   ['hair zero passed to rig', 'dashboard/app.js', 'look: c.look, sources:', 'sources:'],
+  ['hair zero renderer', 'dashboard/app.js', ') || c.look?.hair === 0;', ');'],
   ['cancel pending rig on cache hit', 'dashboard/app.js', 'const generation = ++characterShowcase.preloadGeneration;', 'const generation = characterShowcase.preloadGeneration;'],
   ['hidden full stage', 'dashboard/app.js', "stage.style.visibility = c.look?.job === 32767 ? 'hidden' : '';", "stage.style.visibility = '';"],
 ];

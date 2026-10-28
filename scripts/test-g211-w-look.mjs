@@ -157,6 +157,36 @@ test('W-LOOK-15 shipped renderer hides the complete stage including fallback, th
   vm.runInContext('renderCharacterShowcase();',ctx);
   assert.equal(stage.style.visibility,'');
 });
+for (const [name,look,hasBody,hasHair,fallback] of [
+  ['Native hair zero', {job:0,hair:0}, true, false, false],
+  ['Native missing nonzero hair', {job:0,hair:23}, true, false, true],
+  ['cold missing hair', undefined, true, false, true],
+  ['Native hair zero missing body', {job:0,hair:0}, false, false, true],
+  ['Native loaded hair', {job:0,hair:23}, true, true, false],
+  ['cold loaded hair', undefined, true, true, false],
+]) test(`shipped renderer readiness: ${name}`, () => {
+  const {fn} = declarations('ops/ro-stack/dashboard/app.js'), elements = new Map(), classes = new Set();
+  const element = selector => {
+    if (!elements.has(selector)) elements.set(selector,{style:{backgroundImage:'stale'},dataset:{showcaseFrame:'stale'},
+      setAttribute(){},classList:{add:key => classes.add(key),toggle:(key,on) => on ? classes.add(key) : classes.delete(key)}});
+    return elements.get(selector);
+  };
+  const layers = {body:hasBody ? {stand:{src:'body.png'}} : null,
+    hair:hasHair ? {stand:{backSrc:'hair-back.png',frontSrc:'hair-front.png'}} : null};
+  const characterShowcase = {manifest:{},character:{name:'fixture',look},assetsReady:true,action:'stand',direction:0};
+  let confirmedReady;
+  const ctx = vm.createContext({performance:{now:() => 0},characterShowcase,$:element,
+    currentShowcaseLayers:() => layers,showcaseAsset:(layer,action) => layer?.[action],
+    showcaseActionLabels:{stand:'stand'},showcaseDirectionLabels:['front'],document:{querySelectorAll:() => []},
+    playConfirmedJobChangeSound:(_c,ready) => {confirmedReady=ready;}});
+  vm.runInContext(['layerAnchorOffset','paintShowcaseLayer','showcasePose','renderCharacterShowcase'].map(fn).join('\n'),ctx);
+  vm.runInContext('renderCharacterShowcase()',ctx);
+  assert.equal(classes.has('showcase-fallback'),fallback);
+  assert.equal(confirmedReady,!fallback);
+  assert.equal(element('#paperdollBodyLayer').style.backgroundImage,hasBody ? 'url("body.png")' : '');
+  assert.equal(element('#paperdollHairFrontLayer').style.backgroundImage,hasHair ? 'url("hair-front.png")' : '');
+  assert.equal(element('#paperdollHairBackLayer').style.backgroundImage,hasHair ? 'url("hair-back.png")' : '');
+});
 test('look-only delta invalidates shipped preload identity', async () => {
   const {fn} = declarations('ops/ro-stack/dashboard/app.js');
   let calls = 0;
