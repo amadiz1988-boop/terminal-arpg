@@ -169,6 +169,7 @@
     "scripts/test-pa-readers.mjs",
     "scripts/test-private-media-etag-mutations.mjs",
     "scripts/test-push-inventory-shape.mjs",
+    "scripts/test-qa-g3-presentation.mjs",
     "scripts/test-server-command-admission.mjs",
     "scripts/test-service-entry-admission.mjs",
     "scripts/test-service-entry-push.mjs",
