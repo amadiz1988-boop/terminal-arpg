@@ -5,8 +5,10 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import vm from 'node:vm';
 import {syncBuiltinESMExports} from 'node:module';
-import {readFile} from 'node:fs/promises';
-import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {readFile, stat} from 'node:fs/promises';
+import {createReadStream, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {Writable} from 'node:stream';
+import {pipeline} from 'node:stream/promises';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
@@ -18,7 +20,10 @@ const load = () => import(moduleUrl + '?case=' + ++instance);
 const IMMUTABLE = 'public, max-age=31536000, immutable';
 
 function response() {
-  return {writeHead(status, headers) { this.status = status; this.headers = headers; }, end(body) { this.body = body; }};
+  const chunks = [];
+  const out = new Writable({write(chunk, encoding, callback) { chunks.push(Buffer.from(chunk)); this.body = Buffer.concat(chunks); callback(); }});
+  out.writeHead = function(status, headers) { this.status = status; this.headers = headers; };
+  return out;
 }
 function serve(mod, name, bytes, headers = {}, method = 'GET') {
   const out = response();
@@ -187,7 +192,7 @@ test('the existing presentation caller of serveMediaRange(file, res, req) still 
   const end = source.indexOf('\nfunction ', start);
   assert.ok(start > 0 && end > start);
   assert.ok(source.slice(start, start + 60).includes('serveMediaRange(target, response, request)'));
-  const context = vm.createContext({readFile, mime: {'.mp4': 'video/mp4'}, securityHeaders: {}});
+  const context = vm.createContext({readFile, stat, createReadStream, pipeline, mime: {'.mp4': 'video/mp4'}, securityHeaders: {}});
   vm.runInContext(source.slice(start, end) + ';this.media=serveMediaRange;', context);
   const dir = mkdtempSync(join(process.env.G211_TEST_TMP_ROOT ?? resolve(root, '..'), 'service-media-range-'));
   t.after(() => rmSync(dir, {recursive: true, force: true}));
