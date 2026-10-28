@@ -104,3 +104,51 @@ it('Q11 pushed capability revocation removes an already open compose form', asyn
   expect(f.button('寫信')).toBeUndefined();
   expect(f.host.querySelector('.mail-compose')).toBeNull();
 });
+
+class HuntElement extends Element {
+  innerHTML = '';
+  isConnected = true;
+  listeners = new Map<string, (event: unknown) => void>();
+  addEventListener(type: string, fn: (event: unknown) => void) { this.listeners.set(type, fn); }
+  querySelectorAll() { return []; }
+  remove() { this.isConnected = false; }
+}
+const {defaultCanonicalConfig} = require('../../ops/ro-stack/dashboard/config-schema.mjs');
+let huntUI: {mount: (root: HuntElement, options: unknown) => Promise<void>};
+async function huntFixture(applied: boolean) {
+  const window = {addEventListener() {}, dispatchEvent() {}, GhostIslandHuntSettings: undefined};
+  vi.stubGlobal('window', window);
+  vi.stubGlobal('document', {createElement: () => new HuntElement(), body: new Element()});
+  vi.stubGlobal('CommandTracking', {readClassicAsset: async () => ({jobs: {}})});
+  if (!huntUI) {
+    require('../../ops/ro-stack/dashboard/hunt-settings.js');
+    huntUI = window.GhostIslandHuntSettings!;
+  }
+  const execution = {editable: true, applied, capabilities: {'supply.weightTriggerPercent': 'SUPPORTED'}};
+  const root = new HuntElement();
+  await huntUI.mount(root, {getContext: () => ({characterId: 7}), adapter: {
+    getConfig: async () => ({config: defaultCanonicalConfig(0), execution}),
+    putConfig: async (body: {config: unknown}) => ({config: body.config, execution}),
+  }});
+  const click = (dataset: Record<string, string>) => root.listeners.get('click')!({target: {
+    matches: () => false, closest: () => ({disabled: false, dataset}),
+  }});
+  return {root, click};
+}
+// configure_supply_policy CONFIRMED attests supply only; combat is next-start.
+it.each([true, false])('Q12 load separates combat and supply execution (applied=%s)', async applied => {
+  const f = await huntFixture(applied);
+  expect(f.root.innerHTML).toContain('戰鬥設定下次開始掛機時生效');
+  expect(f.root.innerHTML).toContain(applied ? '補給設定已由伺服器確認' : '補給設定尚未經伺服器確認');
+});
+it.each([['combat', true], ['supply', true], ['mixed', true], ['combat', false], ['supply', false], ['mixed', false]] as const)
+('Q12 %s save never expands applied=%s into whole-current execution', async (kind, applied) => {
+  const f = await huntFixture(applied);
+  if (kind !== 'supply') f.root.listeners.get('change')!({target: {type: 'checkbox', dataset: {k: 'combat.flySearch'}, checked: false}});
+  if (kind !== 'combat') f.click({k: 'supply.potionBelow', step: '1', min: '0', max: '100'});
+  f.click({save: ''});
+  await new Promise(resolve => setImmediate(resolve));
+  expect(f.root.innerHTML).toContain('已儲存；戰鬥設定下次開始掛機時生效；');
+  expect(f.root.innerHTML).toContain(applied ? '補給設定已由伺服器確認' : '補給設定尚未經伺服器確認');
+  expect(f.root.innerHTML).not.toContain('套用到目前掛機');
+});
