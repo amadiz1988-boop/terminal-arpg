@@ -327,6 +327,8 @@ export async function topBarChecks({transform} = {}) {
         const r = await box(pwa, sheet), bar = await box(pwa, '#topBar');
         assert.ok(r.top >= bar.bottom + 4, `${sheet}: starts below actual top group at inset ${inset}`);
         assert.ok(r.bottom <= 316 - 34, `${sheet}: clears Home inset on a short PWA viewport (${r.bottom} <= 282, inset ${inset})`);
+        const maxHeight = await pwa.locator(sheet).evaluate(e => parseFloat(getComputedStyle(e).maxHeight));
+        assert.ok(r.top + maxHeight <= 316 - 34, `${sheet}: its full scroll budget clears Home inset (${r.top} + ${maxHeight} <= 282, inset ${inset})`);
         await pwa.locator(trigger).click();
       }
     }
