@@ -65,10 +65,28 @@ describe('ACT scene and controller', () => {
     const bounds = measureAppearanceBounds({plan:[{role:'headTop',value:hat}],profile,action:'stand',dir:0,headDir:0});
     expect(bounds).toMatchObject({left:-2,right:102,top:-103,bottom:3});
   });
+  it('paints ACT transforms and alpha to the real drawing boundary, and never paints deferred parts', async () => {
+    const { createAppearancePaperdoll } = await import(modulePath);
+    const body = ready(3); body.objects[0].meta.groups.stand.d[0].f[0].l = [layer(0,4,5,1,2,3,90,[255,255,255,128])];
+    const loader = {snapshot:()=>({root}),request:vi.fn(async()=>{}),release:vi.fn(),peek:(key:any)=>key.kind==='body' ? body : {status:'missing',diagnosticCode:'MISSING_RO_ASSET'},subscribe:()=>()=>{}};
+    const ctx = {clearRect:vi.fn(),save:vi.fn(),restore:vi.fn(),translate:vi.fn(),rotate:vi.fn(),scale:vi.fn(),drawImage:vi.fn(),globalAlpha:1};
+    const canvas = {width:200,height:200,clientWidth:200,clientHeight:200,getContext:()=>ctx,dataset:{}};
+    const fit = {fitLayout:vi.fn(()=>({left:10,top:20,scale:2}))};
+    const controller = createAppearancePaperdoll({loader,lookApi,canvas,fit,ownRaf:false});
+    await controller.update({look}); await controller.setVisible(true);
+    const scene = controller.draw(100);
+    expect(scene.frames).toEqual({body:0}); // 1658/deferred or missing never uses another view.
+    expect(ctx.translate.mock.calls).toEqual([[10,20],[4,5]]);
+    expect(ctx.scale.mock.calls).toEqual([[2,2],[-2,3]]);
+    expect(ctx.rotate).toHaveBeenCalledWith(Math.PI/2);
+    expect(ctx.drawImage).toHaveBeenCalledExactlyOnceWith('image',-2,-3);
+    expect(ctx.globalAlpha).toBe(128/255);
+    controller.destroy();
+  });
   it('releases hidden consumer, cancels RAF and ignores stale generations; no substitute image', async () => {
     const { createAppearancePaperdoll } = await import(modulePath);
     let changed: any; const callbacks = new Map(); let id = 0;
-    const loader = {snapshot:()=>({root}),request:vi.fn(async()=>{}),release:vi.fn(),peek:()=>({status:'missing',diagnosticCode:'MISSING_RO_ASSET'}), subscribe:vi.fn((cb:any)=>{changed=cb;return vi.fn();})};
+    const loader = {snapshot:()=>({root}),request:vi.fn(async()=>{}),release:vi.fn(),peek:()=>ready(3), subscribe:vi.fn((cb:any)=>{changed=cb;return vi.fn();})};
     const context = {clearRect:vi.fn(), save:vi.fn(), restore:vi.fn()};
     const canvas = {width:200,height:200,clientWidth:200,clientHeight:200,getContext:()=>context,dataset:{}};
     const controller = createAppearancePaperdoll({loader,lookApi,canvas,requestFrame:(cb:any)=>{callbacks.set(++id,cb);return id;},cancelFrame:(n:number)=>callbacks.delete(n),fit:{fitLayout:()=>({scale:1,left:0,top:0})}});
