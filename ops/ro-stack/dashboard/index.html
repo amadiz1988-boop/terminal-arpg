@@ -282,7 +282,7 @@
     <main id="game" class="desktop hidden">
       <header id="topBar" class="brand top-bar">
         <div class="top-bar-id">
-          <span id="topBarAvatar" class="top-bar-avatar glass-pane" aria-hidden="true"></span>
+          <button id="topBarAvatar" class="top-bar-avatar glass-pane" type="button" aria-label="角色" title="角色" aria-haspopup="dialog" aria-expanded="false" aria-controls="topBarCharacter"></button>
           <span class="top-bar-who"><b id="topBarName" class="top-bar-name glass-pane">讀取中</b></span>
         </div>
         <div class="top-bar-chips">
@@ -334,6 +334,181 @@
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
           </button>
         </div>
+        <div id="topBarCharacter" class="top-bar-sheet glass-pane" role="dialog" aria-label="角色" hidden>
+          <div class="ro-subtabs" role="tablist" aria-label="角色" data-subtabs="character">
+            <button type="button" role="tab" data-subtab="info">基本訊息</button>
+            <button type="button" role="tab" data-subtab="stats">能力</button>
+            <button type="button" role="tab" data-subtab="skills">技能</button>
+          </div>
+          <section class="window" data-subtab-group="info" data-pet-anchor="character-summary">
+            <div class="titlebar"><span>基本訊息</span><span>●</span></div>
+            <div class="basic">
+              <div class="identity">
+                <b id="name">讀取中</b><span id="jobName">初心者</span
+                ><small id="location">位置讀取中</small>
+              </div>
+              <div class="vitals">
+                <label>HP <span id="hpText">0 / 0</span></label>
+                <div class="bar"><i id="hpBar" class="hp"></i></div>
+                <label>SP <span id="spText">0 / 0</span></label>
+                <div class="bar"><i id="spBar" class="sp"></i></div>
+                <label>Base Lv. <span id="base">0</span></label>
+                <div class="bar exp-bar">
+                  <i id="baseBar" class="level"></i
+                  ><span id="baseExp">0 / 0 EXP</span>
+                </div>
+                <label>Job Lv. <span id="jobLevel">0</span></label>
+                <div class="bar exp-bar">
+                  <i id="jobBar" class="level"></i
+                  ><span id="jobExp">0 / 0 EXP</span>
+                </div>
+              </div>
+              <div class="money">
+                Weight：<b id="weight">—</b>　Zeny：<b id="zeny">0</b>
+              </div>
+            </div>
+          </section>
+          <section id="character" data-subtab-group="stats" data-pet-anchor="status">
+            <div
+              class="window ro-status-window"
+              data-ro-primitive="RoWindow"
+              data-ro-source-state="SOURCE_VERIFIED"
+            >
+              <div class="titlebar" data-ro-primitive="RoTitleBar">
+                <span>人物能力屬性狀態欄</span
+                ><span id="points" aria-hidden="true">Status Point 0</span>
+              </div>
+              <div class="ro-status-scale-shell">
+                <div class="ro-status-scale-content">
+                  <div
+                    class="status-layout"
+                    role="group"
+                    aria-label="人物能力與衍生能力"
+                  >
+                    <div class="base-stats" id="stats"></div>
+                    <div class="derived-stats" id="derivedStats">
+                      <div data-derived-row="attack"><span>Atk</span><b>同步中</b></div>
+                      <div data-derived-row="def"><span>Def</span><b>同步中</b></div>
+                      <div data-derived-row="matk"><span>Matk</span><b>同步中</b></div>
+                      <div data-derived-row="mdef"><span>Mdef</span><b>同步中</b></div>
+                      <div data-derived-row="hit"><span>Hit</span><b>同步中</b></div>
+                      <div data-derived-row="flee"><span>Flee</span><b>同步中</b></div>
+                      <div data-derived-row="critical"><span>Critical</span><b>同步中</b></div>
+                      <div data-derived-row="aspd"><span>Aspd</span><b>同步中</b></div>
+                    </div>
+                    <output
+                      id="statusPointValue"
+                      class="ro-status-point-value"
+                      aria-label="剩餘能力點數"
+                    >0</output>
+                  </div>
+                  <div class="stat-actions">
+                    <button
+                      id="resetStats"
+                      type="button"
+                      aria-label="重置能力值"
+                      data-ro-primitive="RoButton"
+                      data-ro-source-state="SOURCE_VERIFIED"
+                      disabled
+                    >重置能力值</button>
+                    <div class="reset-copy">
+                      <small>重置能力值 · 免費 · 冷卻：8 小時</small>
+                      <output id="statResetState">狀態讀取中</output>
+                      <p id="statNotice" class="notice">
+                        點擊增加 1 點，長按可連續配點。
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+          <section id="skills" data-subtab-group="skills" data-pet-anchor="skills">
+            <div class="window">
+              <div class="titlebar">
+                <span>技能欄</span><span id="skillPoints">Skill Point 0</span>
+              </div>
+              <div id="skillList" class="skill-list"></div>
+              <div class="skill-reset-action">
+                <button
+                  id="resetSkills"
+                  type="button"
+                  data-ro-primitive="RoButton"
+                  data-ro-source-state="SOURCE_VERIFIED"
+                  disabled
+                >重置技能點</button>
+                <span>重置技能點 · 免費 · 冷卻：8 小時</span>
+                <output id="skillResetState">狀態讀取中</output>
+              </div>
+              <p id="skillNotice" class="notice">
+                技能樹、前置條件、說明、等級與可加點狀態均由遊戲伺服器同步。
+              </p>
+            </div>
+            <div class="window job-change-window legacy-retired" hidden aria-hidden="true">
+              <div class="titlebar">
+                <span>Criatura Academy 新生訓練</span
+                ><span id="jobChangeState">資格確認中</span>
+              </div>
+              <p id="jobEligibility" class="notice"></p>
+              <div id="firstJobChoices" class="first-job-choices">
+                <div class="job-group-heading">標準一轉</div>
+                <button type="button" data-job-route="swordman">
+                  <b>劍士</b><small>近戰與高 HP</small>
+                </button>
+                <button type="button" data-job-route="mage">
+                  <b>魔法師</b><small>元素魔法</small>
+                </button>
+                <button type="button" data-job-route="archer">
+                  <b>弓箭手</b><small>遠距物理</small>
+                </button>
+                <button type="button" data-job-route="acolyte">
+                  <b>服事</b><small>治療與支援</small>
+                </button>
+                <button type="button" data-job-route="merchant">
+                  <b>商人</b><small>交易與製造</small>
+                </button>
+                <button type="button" data-job-route="thief">
+                  <b>盜賊</b><small>迴避與爆擊</small>
+                </button>
+                <div class="job-group-heading">擴充一轉</div>
+                <button type="button" data-job-route="supernovice">
+                  <b>超級初心者</b><small>多系技能與自由配點 · Base Lv.45</small>
+                </button>
+                <button type="button" data-job-route="taekwon">
+                  <b>跆拳</b><small>踢技與姿勢</small>
+                </button>
+                <button type="button" data-job-route="gunslinger">
+                  <b>神槍手</b><small>槍械與遠距離</small>
+                </button>
+                <button type="button" data-job-route="ninja">
+                  <b>忍者</b><small>忍術與飛刀</small>
+                </button>
+              </div>
+              <div id="jobRoutePanel" class="job-route-panel hidden">
+                <p id="jobRouteStatus"></p>
+                <div class="controls">
+                  <button id="jobTalk" type="button">與學院結業導師對話</button>
+                  <button
+                    id="jobResume"
+                    class="official-skin-button official-back"
+                    type="button"
+                    aria-label="返回掛機"
+                  >
+                    返回掛機
+                  </button>
+                </div>
+              </div>
+              <div id="npcDialog" class="npc-dialog hidden">
+                <div class="npc-name" id="npcName">轉職 NPC</div>
+                <p id="npcMessage"></p>
+                <div id="npcActions" class="npc-actions"></div>
+              </div>
+              <p id="jobChangeNotice" class="notice">
+                選擇職業後，角色保持在線並優先使用卡普拉傳送服務；免費利用券來自新生訓練獎勵。
+              </p>
+            </div>
+          </section>
+        </div>
         <div id="topBarMenu" class="top-bar-menu glass-pane" hidden>
           <span id="worldLamp" class="lamp">連線確認中</span>
           <button id="logout" class="logout">登出</button>
@@ -344,34 +519,6 @@
         <span id="supportDebugDetails"></span>
         <button id="supportDebugEnd" type="button">結束偵錯</button>
       </div>
-      <section class="window" data-pet-anchor="character-summary">
-        <div class="titlebar"><span>基本訊息視窗</span><span>●</span></div>
-        <div class="basic">
-          <div class="identity">
-            <b id="name">讀取中</b><span id="jobName">初心者</span
-            ><small id="location">位置讀取中</small>
-          </div>
-          <div class="vitals">
-            <label>HP <span id="hpText">0 / 0</span></label>
-            <div class="bar"><i id="hpBar" class="hp"></i></div>
-            <label>SP <span id="spText">0 / 0</span></label>
-            <div class="bar"><i id="spBar" class="sp"></i></div>
-            <label>Base Lv. <span id="base">0</span></label>
-            <div class="bar exp-bar">
-              <i id="baseBar" class="level"></i
-              ><span id="baseExp">0 / 0 EXP</span>
-            </div>
-            <label>Job Lv. <span id="jobLevel">0</span></label>
-            <div class="bar exp-bar">
-              <i id="jobBar" class="level"></i
-              ><span id="jobExp">0 / 0 EXP</span>
-            </div>
-          </div>
-          <div class="money">
-            Weight：<b id="weight">—</b>　Zeny：<b id="zeny">0</b>
-          </div>
-        </div>
-      </section>
       <section class="window social-window" aria-label="玩家對話欄">
         <div class="titlebar">
           <span>對話欄</span><span id="chatChannel">檢視：全部訊息</span>
@@ -513,8 +660,6 @@
       <nav class="tabs">
         <button class="active" data-tab="hunt">掛機</button
         ><button data-tab="quests">世界樹</button
-        ><button data-tab="character">能力</button
-        ><button data-tab="skills">技能</button
         ><button data-tab="equipment">裝備</button
         ><button data-tab="inventory">道具</button
         ><button data-tab="mapInfo">地圖情報</button
@@ -621,146 +766,6 @@
             <button type="button" class="world-tree-service" data-tab="auction" data-world-tree-service="auction"><span class="world-tree-service-icon"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3l7 7-3 3-7-7zM12 9l-8 8 3 3 8-8M13 21h8"/></svg></span><span class="world-tree-service-text"><b>拍賣場</b><small>寄售、收購與交易郵件</small></span></button>
             <!-- world-tree:tabs:begin @generated world-tree-service-gen@1 inputs=04f1b58029740a73 body=e3b0c44298fc1c14 --><!-- world-tree:tabs:end -->
           </div>
-        </div>
-      </section>
-      <section id="character" class="panel" data-pet-anchor="status">
-        <div
-          class="window ro-status-window"
-          data-ro-primitive="RoWindow"
-          data-ro-source-state="SOURCE_VERIFIED"
-        >
-          <div class="titlebar" data-ro-primitive="RoTitleBar">
-            <span>人物能力屬性狀態欄</span
-            ><span id="points" aria-hidden="true">Status Point 0</span>
-          </div>
-          <div class="ro-status-scale-shell">
-            <div class="ro-status-scale-content">
-              <div
-                class="status-layout"
-                role="group"
-                aria-label="人物能力與衍生能力"
-              >
-                <div class="base-stats" id="stats"></div>
-                <div class="derived-stats" id="derivedStats">
-                  <div data-derived-row="attack"><span>Atk</span><b>同步中</b></div>
-                  <div data-derived-row="def"><span>Def</span><b>同步中</b></div>
-                  <div data-derived-row="matk"><span>Matk</span><b>同步中</b></div>
-                  <div data-derived-row="mdef"><span>Mdef</span><b>同步中</b></div>
-                  <div data-derived-row="hit"><span>Hit</span><b>同步中</b></div>
-                  <div data-derived-row="flee"><span>Flee</span><b>同步中</b></div>
-                  <div data-derived-row="critical"><span>Critical</span><b>同步中</b></div>
-                  <div data-derived-row="aspd"><span>Aspd</span><b>同步中</b></div>
-                </div>
-                <output
-                  id="statusPointValue"
-                  class="ro-status-point-value"
-                  aria-label="剩餘能力點數"
-                >0</output>
-              </div>
-              <div class="stat-actions">
-                <button
-                  id="resetStats"
-                  type="button"
-                  aria-label="重置能力值"
-                  data-ro-primitive="RoButton"
-                  data-ro-source-state="SOURCE_VERIFIED"
-                  disabled
-                >重置能力值</button>
-                <div class="reset-copy">
-                  <small>重置能力值 · 免費 · 冷卻：8 小時</small>
-                  <output id="statResetState">狀態讀取中</output>
-                  <p id="statNotice" class="notice">
-                    點擊增加 1 點，長按可連續配點。
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-      <section id="skills" class="panel" data-pet-anchor="skills">
-        <div class="window">
-          <div class="titlebar">
-            <span>技能欄</span><span id="skillPoints">Skill Point 0</span>
-          </div>
-          <div id="skillList" class="skill-list"></div>
-          <div class="skill-reset-action">
-            <button
-              id="resetSkills"
-              type="button"
-              data-ro-primitive="RoButton"
-              data-ro-source-state="SOURCE_VERIFIED"
-              disabled
-            >重置技能點</button>
-            <span>重置技能點 · 免費 · 冷卻：8 小時</span>
-            <output id="skillResetState">狀態讀取中</output>
-          </div>
-          <p id="skillNotice" class="notice">
-            技能樹、前置條件、說明、等級與可加點狀態均由遊戲伺服器同步。
-          </p>
-        </div>
-        <div class="window job-change-window legacy-retired" hidden aria-hidden="true">
-          <div class="titlebar">
-            <span>Criatura Academy 新生訓練</span
-            ><span id="jobChangeState">資格確認中</span>
-          </div>
-          <p id="jobEligibility" class="notice"></p>
-          <div id="firstJobChoices" class="first-job-choices">
-            <div class="job-group-heading">標準一轉</div>
-            <button type="button" data-job-route="swordman">
-              <b>劍士</b><small>近戰與高 HP</small>
-            </button>
-            <button type="button" data-job-route="mage">
-              <b>魔法師</b><small>元素魔法</small>
-            </button>
-            <button type="button" data-job-route="archer">
-              <b>弓箭手</b><small>遠距物理</small>
-            </button>
-            <button type="button" data-job-route="acolyte">
-              <b>服事</b><small>治療與支援</small>
-            </button>
-            <button type="button" data-job-route="merchant">
-              <b>商人</b><small>交易與製造</small>
-            </button>
-            <button type="button" data-job-route="thief">
-              <b>盜賊</b><small>迴避與爆擊</small>
-            </button>
-            <div class="job-group-heading">擴充一轉</div>
-            <button type="button" data-job-route="supernovice">
-              <b>超級初心者</b><small>多系技能與自由配點 · Base Lv.45</small>
-            </button>
-            <button type="button" data-job-route="taekwon">
-              <b>跆拳</b><small>踢技與姿勢</small>
-            </button>
-            <button type="button" data-job-route="gunslinger">
-              <b>神槍手</b><small>槍械與遠距離</small>
-            </button>
-            <button type="button" data-job-route="ninja">
-              <b>忍者</b><small>忍術與飛刀</small>
-            </button>
-          </div>
-          <div id="jobRoutePanel" class="job-route-panel hidden">
-            <p id="jobRouteStatus"></p>
-            <div class="controls">
-              <button id="jobTalk" type="button">與學院結業導師對話</button>
-              <button
-                id="jobResume"
-                class="official-skin-button official-back"
-                type="button"
-                aria-label="返回掛機"
-              >
-                返回掛機
-              </button>
-            </div>
-          </div>
-          <div id="npcDialog" class="npc-dialog hidden">
-            <div class="npc-name" id="npcName">轉職 NPC</div>
-            <p id="npcMessage"></p>
-            <div id="npcActions" class="npc-actions"></div>
-          </div>
-          <p id="jobChangeNotice" class="notice">
-            選擇職業後，角色保持在線並優先使用卡普拉傳送服務；免費利用券來自新生訓練獎勵。
-          </p>
         </div>
       </section>
       <section id="equipment" class="panel" data-pet-anchor="equipment">

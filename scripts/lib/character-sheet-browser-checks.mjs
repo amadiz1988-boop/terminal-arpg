@@ -13,7 +13,7 @@ const skillTrees = path.resolve(import.meta.dirname, '../../public/ro/data/skill
 const CHAR = {charId: 150001, name: 'Aria', classId: 0, baseLevel: 99, jobLevel: 50, statusPoint: 10, skillPoint: 3, str: 5, agi: 5, vit: 5, int: 5, dex: 5, luk: 5};
 const DERIVED = {baseLevel: 99, jobLevel: 50, jobId: 0, hp: 850, maxHp: 1000, sp: 30, maxSp: 120, zeny: 1234567, baseExp: 12345, baseExpMax: 100000, jobExp: 500, jobExpMax: 1000,
   statusPoint: 10, skillPoint: 3, str: 5, agi: 5, vit: 5, int: 5, dex: 5, luk: 5, map: 'prontera', playerX: 150, playerY: 180, weight: 120, maxWeight: 2000,
-  skills: [{id: 1, handle: 'NV_BASIC', level: 0, lv: 0}]};
+  skills: [{id: 1, handle: 'NV_BASIC', level: 0, lv: 0, upgradable: 1}]};
 
 const SUBTABS = [['info', '基本訊息'], ['stats', '能力'], ['skills', '技能']];
 
@@ -21,12 +21,11 @@ export async function characterSheetChecks({transform, shots} = {}) {
   const server = await startServer(transform), browser = await chromium.launch();
   try {
     const phone = await openPage(browser, server, PHONE);
-    const seen = {tree: 0, assets: 0, stat: [], skill: []};
+    const seen = {tree: 0, assets: 0};
+    await phone.route(/\/(ro\/.*\.json|api\/ro-assets)$/, route => route.fulfill({status: 200, contentType: 'application/json', body: '{}'})); // asset indexes the login path reads; registered first so the specific routes below win
     await phone.route('**/ro/data/skill-trees.json', route => { seen.tree++; route.fulfill({status: 200, contentType: 'application/json', body: fs.readFileSync(skillTrees)}); });
-    await phone.route('**/skill-ui-assets.json', route => { seen.assets++; route.fulfill({status: 200, contentType: 'application/json', body: '{}'}); });
-    await phone.route('**/api/status-point', route => { seen.stat.push(JSON.parse(route.request().postData() ?? '{}')); route.fulfill({status: 200, contentType: 'application/json', body: '{}'}); });
-    await phone.route('**/api/skill-point', route => { seen.skill.push(JSON.parse(route.request().postData() ?? '{}')); route.fulfill({status: 200, contentType: 'application/json', body: '{}'}); });
-    await phone.evaluate(({c, d}) => { lastState = {character: c, derived: d}; authenticated = true; setCharacter(c, d); }, {c: CHAR, d: DERIVED});
+    await phone.route('**/skill-ui-assets.json', route => { seen.assets++; route.fulfill({status: 200, contentType: 'application/json', body: JSON.stringify({skills: {}, emptySlot: {dataUrl: 'data:image/gif;base64,R0lGODlhAQABAAAAACw='}})}); });
+    await phone.evaluate(({c, d}) => { lastState = {character: c, derived: d}; setCharacter(c, d); }, {c: CHAR, d: DERIVED});
 
     const q = (sel, fn = 'e => e') => phone.evaluate(([s, f]) => { const e = document.querySelector(s); return e ? (0, eval)(f)(e) : null; }, [sel, fn]);
     const shown = sel => q(sel, 'e => !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== "hidden"');
@@ -43,6 +42,9 @@ export async function characterSheetChecks({transform, shots} = {}) {
     assert.equal(await phone.evaluate(() => document.getElementById('topBarAvatar').tagName), 'BUTTON', 'the avatar is a real button');
 
     // 2. Nothing of the skill tree is requested before the 技能 sub page is first opened (before this change: loaded at login).
+    // The login path (loadGameplayModules) is what used to fetch it; run it for real.
+    await phone.evaluate(() => loadGameplayModules().catch(() => {}));
+    await phone.waitForTimeout(1500);
     assert.equal(seen.tree, 0, 'skill tree not requested at login');
     await phone.evaluate(({c, d}) => setCharacter(c, d), {c: CHAR, d: DERIVED});
     assert.equal(seen.tree, 0, 'a character push does not request it either');
@@ -57,7 +59,7 @@ export async function characterSheetChecks({transform, shots} = {}) {
     assert.equal(await q('#hpText', 'e => e.textContent'), '850 / 1000', 'HP text on the 基本訊息 page');
     assert.equal(await q('#spText', 'e => e.textContent'), '30 / 120');
     assert.equal(await q('#zeny', 'e => e.textContent'), (1234567).toLocaleString());
-    assert.match(await q('#location', 'e => e.textContent'), /(150, 180)$/, 'location line carries the pushed coordinates');
+    assert.match(await q('#location', 'e => e.textContent'), /\(150, 180\)$/, 'location line carries the pushed coordinates');
     assert.equal(seen.tree, 0, 'opening the overlay on 基本訊息 loads no skill data');
     assert.equal(await phone.evaluate(() => ['character', 'skills'].every(id => document.getElementById('topBarCharacter').contains(document.getElementById(id)))), true, '#character and #skills DOM live inside the overlay');
     if (shots) await phone.screenshot({path: path.join(shots, 'phone-393x852-info.png')});
@@ -68,27 +70,35 @@ export async function characterSheetChecks({transform, shots} = {}) {
     assert.equal(seen.tree, 0, 'still no skill request on the 能力 page');
     assert.equal(await q('#statusPointValue', 'e => e.textContent'), '10');
     const plus = '#stats [data-stat="str"]';
+    const hit = await phone.evaluate(() => { const b = document.querySelector('#stats [data-stat="str"]'), r = b.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      return {corners: [[-21, -21], [21, -21], [-21, 21], [21, 21]].every(([dx, dy]) => b.contains(document.elementFromPoint(cx + dx, cy + dy))), reset: document.getElementById('resetStats').getBoundingClientRect().height}; });
+    assert.equal(hit.corners, true, 'the Str + answers taps across a 44x44 area');
+    assert.ok(hit.reset >= 44, `重置能力值 is >= 44px tall (${hit.reset})`);
     assert.equal(await q(plus, 'e => e.disabled'), false, 'Str + is enabled with 10 points');
+    // The command layer needs a live session, which a static page has none of: the original handler is seen through what it writes synchronously
+    // (the notice line), not through a POST. Before the tap the notice reads 點擊增加 1 點.
+    await phone.evaluate(() => { window.__notices = []; for (const id of ['statNotice', 'skillNotice']) new MutationObserver(() => window.__notices.push(document.getElementById(id).textContent)).observe(document.getElementById(id), {childList: true, characterData: true, subtree: true}); });
     await phone.hover(plus); await phone.mouse.down(); await phone.mouse.up();
-    for (let i = 0; i < 100 && !seen.stat.length; i++) await phone.waitForTimeout(20);
-    assert.equal(seen.stat.length >= 1 && seen.stat[0].stat, 'str', 'the + button posted /api/status-point for str through the original handler');
+    const notices = () => phone.evaluate(() => window.__notices);
+    await phone.waitForFunction(() => window.__notices.some(n => n.startsWith('能力配點確認中')), null, {timeout: 20000});
+    assert.ok((await notices()).includes('能力配點確認中（1）'), `the + button reached the original stat handler: ${JSON.stringify(await notices())}`);
     assert.equal(await sheet(), true, 'tapping + does not close the overlay (the list re-renders under the pointer)');
     if (shots) await phone.screenshot({path: path.join(shots, 'phone-393x852-stats.png')});
 
-    // 5. 技能: first open loads the tree exactly once; reopening never loads it again; the original skill handler posts.
+    // 5. 技能: first open loads the tree exactly once; reopening never loads it again; the original skill handler runs.
     await phone.click('#topBarCharacter [data-subtab="skills"]');
     assert.deepEqual(await groups(), {info: false, stats: false, skills: true}, '技能 page');
-    await phone.waitForFunction(() => document.querySelector('#skillList [data-skill-id]'), null, {timeout: 20000});
+    await phone.waitForFunction(() => document.querySelector('#skillList [data-skill-id]'), null, {timeout: 20000}).catch(() => {});
+    assert.equal(await phone.evaluate(() => Boolean(document.querySelector('#skillList [data-skill-id]'))), true, 'the first open of 技能 loads and draws the tree');
     assert.equal(seen.tree, 1, 'skill tree requested exactly once, at the first open of 技能');
     await phone.click('#topBarCharacter [data-subtab="info"]');
     await phone.click('#topBarCharacter [data-subtab="skills"]');
     assert.equal(seen.tree, 1, 'switching back to 技能 does not request it again');
     const skillBtn = '#skillList [data-skill-id]:not([disabled])';
-    await phone.waitForSelector(skillBtn, {timeout: 20000});
+    await phone.waitForSelector(skillBtn, {state: 'attached', timeout: 20000});
     if (shots) await phone.screenshot({path: path.join(shots, 'phone-393x852-skills.png')});
     await phone.evaluate(sel => document.querySelector(sel).click(), skillBtn);
-    for (let i = 0; i < 100 && !seen.skill.length; i++) await phone.waitForTimeout(20);
-    assert.equal(seen.skill.length >= 1 && typeof seen.skill[0].skillId, 'number', 'the skill button posted /api/skill-point through the original handler');
+    await phone.waitForFunction(() => window.__notices.includes('技能配點確認中'), null, {timeout: 20000});
     assert.equal(await sheet(), true, 'a skill tap (list re-render) does not close the overlay');
 
     // 6. Esc / tap outside close; taps inside never do. Focus returns to the avatar after Esc.
@@ -113,6 +123,12 @@ export async function characterSheetChecks({transform, shots} = {}) {
     assert.deepEqual([await sheet(), await shown('#topBarMenu')], [true, false], 'opening 角色 closes 更多');
     await phone.keyboard.press('Escape');
 
+    // 7b. Leaving the game screen (logout / back to character select) takes an open overlay with it, and the page stops watching it as the inventory page.
+    await open();
+    await phone.evaluate(() => show(document.getElementById('game'), false));
+    assert.equal(await phone.evaluate(() => characterSheetOpen), false, 'the page knows it is closed');
+    await phone.evaluate(() => show(document.getElementById('game'), true));
+
     // 8. Phone geometry (DESIGN 6.4): flush left/right, every tap target >= 44px, on screen under the bar, long pages scroll inside.
     await open();
     const geo = await phone.evaluate(() => {
@@ -134,7 +150,7 @@ export async function characterSheetChecks({transform, shots} = {}) {
 
     // 9. Desktop 1440x900: inside the 980px column, fully on screen; one screenshot.
     const desk = await openPage(browser, server, DESKTOP);
-    await desk.evaluate(({c, d}) => { lastState = {character: c, derived: d}; authenticated = true; setCharacter(c, d); }, {c: CHAR, d: DERIVED});
+    await desk.evaluate(({c, d}) => { lastState = {character: c, derived: d}; setCharacter(c, d); }, {c: CHAR, d: DERIVED});
     await desk.click('#topBarAvatar');
     await desk.click('#topBarCharacter [data-subtab="stats"]');
     const dm = await desk.evaluate(() => { const r = document.getElementById('topBarCharacter').getBoundingClientRect(); return {left: r.left, right: r.right, top: r.top, bottom: r.bottom, vw: innerWidth, vh: innerHeight, shown: r.width > 0}; });

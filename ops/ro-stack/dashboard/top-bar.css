@@ -215,3 +215,49 @@
   #game #topBar .top-bar-chip { font-size: 12px; }
   #game > #topBar.top-bar { gap: 8px; }
 }
+
+/* G8L-211 P1-F: the avatar is the 角色 button (RO BasicInfo "info" -> WinStats / SkillList). Same 40px disc as before; the 44px tap area
+ * extends past it with a pseudo element, so nothing in the bar moves. */
+#topBar button.top-bar-avatar { padding: 0; cursor: pointer; }
+#topBar .top-bar-avatar::after { content: ''; position: absolute; inset: -2px; }
+#topBar .top-bar-avatar[aria-expanded='true'] { outline: 2px solid #fff; }
+/* The 角色 overlay: a sheet under the bar with the same geometry as the 更多 menu (flush left/right at max(4px, inset), every control 44px,
+ * scrolls inside the screen). It holds the existing #character / #skills DOM, nothing is copied; only one sheet is open at a time. */
+#topBar .top-bar-sheet {
+  --sheet-edge-l: max(4px, env(safe-area-inset-left));
+  --sheet-edge-r: max(4px, env(safe-area-inset-right));
+  position: absolute;
+  top: 100%;
+  left: var(--sheet-edge-l);
+  right: var(--sheet-edge-r);
+  box-sizing: border-box;
+  display: grid;
+  gap: 6px;
+  max-height: calc(100dvh - var(--top-bar-group-h) - env(safe-area-inset-top) - 4px - max(8px, env(safe-area-inset-bottom)));
+  margin-top: 4px;
+  padding: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 16px;
+  color: #1b2a41;
+  font: 13px/1.4 'Microsoft JhengHei', sans-serif;
+}
+@media (min-width: 721px) {
+  #topBar .top-bar-sheet { left: max(var(--sheet-edge-l), calc((100% - 980px) / 2)); right: auto; width: min(560px, calc(100% - 8px)); }
+}
+#topBar .top-bar-sheet[hidden] { display: none; }
+#topBar .top-bar-sheet > * { min-width: 0; }
+#topBar .top-bar-sheet .ro-subtabs > button { flex: 1 1 0; min-height: 44px; }
+#game #topBar .top-bar-sheet :is(#resetStats, #resetSkills) { min-height: 44px !important; }
+/* The 28px + keeps its look; its tap area grows to 44px around it (rows are 44px tall so neighbours never overlap). */
+#game #topBar .top-bar-sheet .base-stats > [data-stat-row] { min-height: 44px; }
+#game #topBar .top-bar-sheet .ro-status-increase { position: relative !important; }
+#game #topBar .top-bar-sheet .ro-status-increase::after { content: ''; position: absolute; inset: -9px; }
+/* header.brand carries a blanket glass rule for its buttons (game-glass.css, "#game .brand button"), which also lands on the sub page tabs; the shared active look wins again here. */
+#game #topBar .top-bar-sheet .ro-subtabs > button.active,
+#game #topBar .top-bar-sheet .ro-subtabs > button[aria-selected='true'] {
+  border-color: rgb(255 255 255 / 75%) !important;
+  background: var(--glass-blue) !important;
+  color: #fff !important;
+  text-shadow: 0 1px 2px rgb(10 20 40 / 35%);
+}

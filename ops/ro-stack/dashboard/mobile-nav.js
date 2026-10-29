@@ -74,8 +74,6 @@
   const icons = {
     hunt: svg('<path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/><path d="M14.5 6.5L18 3h3v3l-3.5 3.5M5 14l4 4M7 17l-3 3M3 19l2 2"/>'),
     quests: svg('<path d="M12 21v-8"/><path d="M12 13c-4 0-7-2.5-7-6 2 .3 3.5-.5 4.5-2C10.5 6 11 6 12 3c1 3 1.5 3 2.5 2 1 1.5 2.5 2.3 4.5 2 0 3.5-3 6-7 6z"/><path d="M8 21h8"/>'),
-    character: svg('<circle cx="12" cy="8" r="3.5"/><path d="M5 20c1.2-3.8 4-5.5 7-5.5s5.8 1.7 7 5.5"/>'),
-    skills: svg('<path d="M12 3l2.2 5.3L20 9l-4.4 3.8L17 19l-5-3-5 3 1.4-6.2L4 9l5.8-.7z"/>'),
     equipment: svg('<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/>'),
     inventory: svg('<path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>'),
     refine: svg('<path d="M14 4l6 6-3 3-6-6z"/><path d="M11 7l-7 7 3 3 7-7"/><path d="M4 21h8"/>'),

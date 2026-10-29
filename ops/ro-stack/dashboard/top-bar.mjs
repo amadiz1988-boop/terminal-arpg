@@ -34,11 +34,32 @@ export function createTopBar(doc) {
   let zeny = null, zenyFull = false;
   const paintZeny = () => set('topBarZeny', zeny === null ? '—' : zenyFull ? zeny.toLocaleString('en-US') : formatZeny(zeny));
   $('topBarZeny').addEventListener('click', () => { zenyFull = !zenyFull; $('topBarZeny').setAttribute('aria-expanded', String(zenyFull)); paintZeny(); });
-  const menu = $('topBarMenu'), more = $('topBarMore');
-  const toggleMenu = open => { menu.hidden = !open; more.setAttribute('aria-expanded', String(open)); };
-  more.addEventListener('click', () => toggleMenu(menu.hidden));
-  doc.addEventListener('click', event => { if (!menu.hidden && !bar.contains(event.target)) toggleMenu(false); });
-  doc.addEventListener('keydown', event => { if (event.key === 'Escape' && !menu.hidden) { toggleMenu(false); more.focus(); } });
+  // One overlay at a time (RO BasicInfo opens one window): 更多 and 角色 are both a panel under the bar with a trigger button, and a tap on the other's trigger is a tap outside. A tap outside (or Esc,
+  // focus back on the trigger) closes it. composedPath() is read at dispatch, so a tap on a list that re-renders under the finger is still inside.
+  const sheets = [];
+  const sheet = (panel, trigger, {onChange, focusOnOpen} = {}) => {
+    const self = {
+      set(open, restoreFocus = false) {
+        panel.hidden = !open; trigger.setAttribute('aria-expanded', String(open));
+        if (open) focusOnOpen?.()?.focus({preventScroll: true});
+        else if (restoreFocus) trigger.focus({preventScroll: true});
+        onChange?.(open);
+      },
+      panel, trigger,
+    };
+    trigger.addEventListener('click', () => self.set(panel.hidden));
+    doc.addEventListener('click', event => { const path = event.composedPath(); if (!panel.hidden && !path.includes(panel) && !path.includes(trigger)) self.set(false); });
+    sheets.push(self);
+    return self;
+  };
+  doc.addEventListener('keydown', event => { if (event.key === 'Escape') for (const open of sheets.filter(item => !item.panel.hidden)) open.set(false, true); });
+  sheet($('topBarMenu'), $('topBarMore'));
+  // 角色 = BasicInfo's info button (WinStats / SkillList): 基本訊息, 能力, 技能 sub pages (panel-subtabs.js switches them). The page learns of it from
+  // one window event, the way the mail dot does (app.js: presence report, full read, skill data on the first open of 技能).
+  const characterPanel = $('topBarCharacter'), subtabs = characterPanel.querySelector('[data-subtabs]');
+  const announce = subtab => doc.defaultView.dispatchEvent(new CustomEvent('top-bar:character', {detail: {open: !characterPanel.hidden, subtab}}));
+  sheet(characterPanel, $('topBarAvatar'), {onChange: () => announce(subtabs.dataset.activeSubtab), focusOnOpen: () => subtabs.querySelector('[role=tab].active')});
+  subtabs.addEventListener('click', event => { const tab = event.target.closest('[data-subtab]'); if (tab) announce(tab.dataset.subtab); });
   doc.defaultView.addEventListener('auction:mail-summary', ({detail}) => {
     const text = mailDot(detail);
     if (text === null) return;
@@ -46,6 +67,7 @@ export function createTopBar(doc) {
     $('topBarMailDot').hidden = text === '';
   });
   return {
+    closeSheets() { for (const open of sheets.filter(item => !item.panel.hidden)) open.set(false); }, // app.js show(#game, false): logout / back to character select
     render(m) {
       set('topBarName', m.name ?? '');
       $('topBarName').title = m.name ?? ''; // the ellipsis hides the tail; long press / hover shows it

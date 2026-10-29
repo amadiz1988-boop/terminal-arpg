@@ -137,7 +137,7 @@ test('theme only styles the listed windows and leaves the page floor alone', () 
   const selectors = rules.match(/[^{}]+(?=\{)/g).map((selector) => selector.trim());
   assert.ok(selectors.every((selector) => !/^body\b|^\.auth\b|::before|::after/.test(selector)));
   assert.doesNotMatch(rules, /ro-floor|--ro-floor/);
-  for (const surface of ["#game > .window[data-pet-anchor='character-summary']", '#game > .social-window',
+  for (const surface of ['#game > .social-window',
     '#hunt > .window:not(.map-window, .combat-window)', '#system > .window', '.combat-window .console'])
     assert.ok(rules.includes(surface), surface);
   assert.match(rules, /#game \.titlebar \{\s*background: linear-gradient\(var\(--ui-theme-bar-top\), var\(--ui-theme-bar-bottom\)\)/);

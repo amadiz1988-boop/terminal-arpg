@@ -70,7 +70,6 @@ function loadGameplayModules() {
   if (!gameplayModulesPromise) {
     gameplayModulesPromise = (async () => {
       await loadCharacterSelectionAssets();
-      void loadSkillTrees().catch(() => null);
       await Promise.all([
         ...(petsEnabled ? [loadDeferredScript('/pet-showcase.js?v=r001-g271'),
           loadDeferredScript('/pet-companion-settings.js?v=r003-size-aware-g271'),
@@ -587,6 +586,7 @@ let authenticated = false,
   mapInfoRequestId = 0,
   selectedWorldMapId = '',
   selectedWorldMapCategory = 'towns',
+  characterSheetOpen = false,
   skillTreeData = null,
   skillTreeLayouts = null,
   skillUiAssets = null,
@@ -741,6 +741,7 @@ function equipmentTooltip(resolved, fallback = {}, slot = null) {
 }
 const show = (el, on = true) => {
   el.classList.toggle('hidden', !on);
+  if (el.id === 'game' && !on) globalThis.TopBar?.closeSheets();
   if (el.id === 'game' && on) void ensureHeimdallMedia().then(media =>
     media.scheduleLogin(navigator.connection, () => !el.classList.contains('hidden')));
 };
@@ -4947,6 +4948,7 @@ function applyObservationPolicy(policy) {
 function closeCombatStream() {}
 function restartCombatDelivery() {}
 
+// G8L-211 P1-F: while the 角色 overlay (top-bar.mjs, the old 能力 / 技能 pages) is open the page is watched as the inventory page.
 function currentWebInterest() {
   if (!authenticated || $('#game').classList.contains('hidden'))
     return ObservationInterest.NO_WEB;
@@ -4955,7 +4957,7 @@ function currentWebInterest() {
   if (activeTab === 'hunt' && $('#worldMapOverlay').classList.contains('hidden'))
     return ObservationInterest.COMBAT_PAGE;
   if (activeTab === 'quests') return ObservationInterest.QUEST_PAGE;
-  if (['character', 'skills', 'equipment', 'inventory'].includes(activeTab))
+  if (characterSheetOpen || ['equipment', 'inventory'].includes(activeTab))
     return ObservationInterest.INVENTORY_PAGE;
   if (activeTab) return ObservationInterest.OTHER_GAME_PAGE;
   return ObservationInterest.IDLE_PAGE;
@@ -9280,10 +9282,6 @@ document.querySelectorAll('[data-tab]').forEach((button) =>
       void loadMapInfo().catch((error) => {
         $('#mapInfoSource').textContent = error.message;
       });
-    if (button.dataset.tab === 'skills')
-      void loadSkillTrees().catch((error) => {
-        $('#skillNotice').textContent = error.message;
-      });
     if (button.dataset.tab === 'rankings' && !rankingState.loaded) {
       const currentClassId = Number(
         lastState?.derived?.jobId ?? lastState?.character?.classId ?? 0,
@@ -9294,6 +9292,20 @@ document.querySelectorAll('[data-tab]').forEach((button) =>
     }
   }),
 );
+// Opening / closing the overlay is what a 能力 / 技能 tab click used to be; the skill data waits for the first time 技能 is shown.
+window.addEventListener('top-bar:character', async ({ detail }) => {
+  const changed = detail.open !== characterSheetOpen;
+  characterSheetOpen = detail.open;
+  if (detail.open && detail.subtab === 'skills')
+    void loadSkillTrees().catch((error) => {
+      $('#skillNotice').textContent = error.message;
+    });
+  if (!changed) return;
+  void reportWebPresence();
+  restartCombatDelivery();
+  restartStatePolling();
+  if (detail.open) await refresh({ full: true });
+});
 document.addEventListener('visibilitychange', async () => {
   if (document.hidden) webLatencyTrace.hiddenAt = performance.now();
   const resumeTrace = !document.hidden
