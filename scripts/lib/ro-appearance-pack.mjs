@@ -177,9 +177,10 @@ export function chooseRobeSprite(jobSpr, sharedSpr) {
   return jobSpr ? { bytes: jobSpr, spr: 'job' } : sharedSpr ? { bytes: sharedSpr, spr: 'shared' } : null;
 }
 const letters = { stand: 'S', walk: 'W', sit: 'D', attack: 'A' };
-export function buildAppearance({ out, assets, client, jobMap = {}, hairMap = {}, deferIndexes = false }) {
+export function buildAppearance({ out, assets, client, jobMap = {}, hairMap = {}, deferIndexes = false, deferOversize = false }) {
   check(/^[a-f0-9]{64}$/.test(client), 'Invalid client fingerprint');
-  const writer = makeWriter({ out }), shards = new Map(), missing = [], sources = [], exceptions = [];
+  check(typeof deferOversize === 'boolean', 'Invalid oversize policy');
+  const writer = makeWriter({ out }), shards = new Map(), missing = [], sources = [], exceptions = [], oversizeDeferred = [];
   const splits = { packs: 0, groups: 0, directions: 0 };
   const assetOrder = asset => JSON.stringify([asset.kind, asset.job ?? '', asset.id ?? 0, asset.sex, asset.color ?? 0]);
   const ordered = [...assets].sort((a, b) => assetOrder(a).localeCompare(assetOrder(b), 'en'));
@@ -205,14 +206,7 @@ export function buildAppearance({ out, assets, client, jobMap = {}, hairMap = {}
     const available = Object.keys(GROUPS).filter(group => actionCount >= GROUPS[group] + 8);
     for (const group of Object.keys(GROUPS).filter(group => !available.includes(group))) missing.push({ key: asset.key, code: 'ACTION_MISSING', group });
     if (!available.length) continue;
-    const family = ['body', 'robe'].includes(asset.kind) ? 'jobsex' : asset.kind;
-    const key = family === 'jobsex' ? `${asset.job}-${asset.sex}` : family;
-    const shardKey = `${family}:${key}`;
-    if (!shards.has(shardKey)) shards.set(shardKey, family === 'jobsex'
-      ? { schema: 'ro-appearance-shard-v1', kind: family, key, body: {}, robe: {} }
-      : { schema: 'ro-appearance-shard-v1', kind: family, range: [asset.id, asset.id], entries: {} });
-    const shard = shards.get(shardKey);
-    if (shard.range) { shard.range[0] = Math.min(shard.range[0], asset.id); shard.range[1] = Math.max(shard.range[1], asset.id); }
+    const beforeSplits = { ...splits };
     const perGroup = asset.kind === 'body' || asset.kind === 'hair';
     const combined = perGroup ? null : makePack(spr, asset.act, available, asset.palette);
     const split = combined !== null && encode(combined.bytes).length > LIMITS.objEncMax;
@@ -230,7 +224,24 @@ export function buildAppearance({ out, assets, client, jobMap = {}, hairMap = {}
       const enc = encode(pack.bytes).length;
       if (enc > LIMITS.objEncMax && enc > encodedLimit(pack.bytes)) oversized.push(`${pack.groups[0]}|${pack.dir} ${enc}`);
     }
+    if (deferOversize && oversized.length) {
+      // Inventory builds defer the entire asset-sex, never a partial animation or a missing source.
+      const directions = available.flatMap(group => Array.from({ length: 8 }, (_, dir) => ({
+        group, dir, enc: encode(makePack(spr, asset.act, [group], asset.palette, dir).bytes).length,
+      })));
+      oversizeDeferred.push({ key: asset.key ?? identity, directions });
+      Object.assign(splits, beforeSplits);
+      continue;
+    }
     check(!oversized.length, `CAP_EXCEEDED encoded object ${asset.kind}:${asset.id}:${asset.sex} ${oversized.join(', ')}`);
+    const family = ['body', 'robe'].includes(asset.kind) ? 'jobsex' : asset.kind;
+    const key = family === 'jobsex' ? `${asset.job}-${asset.sex}` : family;
+    const shardKey = `${family}:${key}`;
+    if (!shards.has(shardKey)) shards.set(shardKey, family === 'jobsex'
+      ? { schema: 'ro-appearance-shard-v1', kind: family, key, body: {}, robe: {} }
+      : { schema: 'ro-appearance-shard-v1', kind: family, range: [asset.id, asset.id], entries: {} });
+    const shard = shards.get(shardKey);
+    if (shard.range) { shard.range[0] = Math.min(shard.range[0], asset.id); shard.range[1] = Math.max(shard.range[1], asset.id); }
     const grouped = split ? { groups: available.map(g => letters[g]).join(''), objects: {} } : null;
     for (const pack of packs) {
       const groups = pack.groups;
@@ -260,8 +271,8 @@ export function buildAppearance({ out, assets, client, jobMap = {}, hairMap = {}
     }
     checkRss();
   }
-  if (deferIndexes) return { client, shards: [...shards.values()], state: writer.state, missing, sources, exceptions, splits };
-  return { ...writeAppearanceIndexes({ writer, shards: [...shards.values()], client, jobMap, hairMap }), missing, sources, exceptions, splits };
+  if (deferIndexes) return { client, shards: [...shards.values()], state: writer.state, missing, sources, exceptions, splits, oversizeDeferred };
+  return { ...writeAppearanceIndexes({ writer, shards: [...shards.values()], client, jobMap, hairMap }), missing, sources, exceptions, splits, oversizeDeferred };
 }
 
 export function writeAppearanceIndexes({ writer, shards: input, client, jobMap = {}, hairMap = {} }) {

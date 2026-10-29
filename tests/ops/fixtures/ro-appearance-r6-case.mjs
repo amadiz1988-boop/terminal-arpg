@@ -66,6 +66,7 @@ export async function cliCase() {
     const cli = fileURLToPath(new URL('../../../scripts/build-ro-appearance.mjs', import.meta.url)), out = join(dir, 'generation');
     const run = extra => {
       const r = spawnSync(process.execPath, ['--max-old-space-size=512', cli, '--inventory', inventory, '--out', out, ...extra], { encoding: 'utf8', timeout: 60000 });
+      if (r.stderr) process.stderr.write(r.stderr);
       assert.equal(r.error, undefined); assert.equal(r.signal, null); assert.equal(r.status, 0, r.stderr); return JSON.parse(r.stdout);
     };
     const wanted = [expected(data, 'head:1:male')];

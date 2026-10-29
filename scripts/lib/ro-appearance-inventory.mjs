@@ -108,6 +108,7 @@ export async function runInventoryBuild(args) {
     const built = assembleShards({ out: store, parts, client, ...maps });
     const result = { rootRel: built.rootRel, files: built.state.files, bytes: built.state.bytes, written: built.state.written,
       maxRss: process.resourceUsage().maxRSS * 1024, client, parts: parts.length, missing: parts.flatMap(p => p.missing),
+      oversizeDeferred: parts.flatMap(p => p.oversizeDeferred ?? []),
       exceptions: parts.flatMap(p => p.exceptions ?? []), splits: Object.fromEntries(['packs', 'groups', 'directions'].map(k => [k, parts.reduce((sum, p) => sum + (p.splits?.[k] ?? 0), 0)])) };
     await readAppearance(store, built.rootRel, { shardRels: [] });
     writeFileSync(join(out, 'generation.json'), JSON.stringify(result, null, 2) + '\n');
@@ -138,8 +139,9 @@ export async function runInventoryBuild(args) {
     : hair ? selectColorAssets('hair', records, inventory, source)
     : records.map(record => ({ kind: 'head', id: record.view, sex: record.sex, key: `head:${record.view}:${record.sex}`,
       load: () => record.complete ? { spr: source(record.files.find(f => f.endsWith('.spr'))), act: source(record.files.find(f => f.endsWith('.act'))) } : {} }));
-  const built = buildAppearance({ out: store, assets, client, deferIndexes: true });
+  const built = buildAppearance({ out: store, assets, client, deferIndexes: true, deferOversize: true });
   const result = { client, selection: args.shard, shards: built.shards, sources: built.sources, missing: built.missing,
+    oversizeDeferred: built.oversizeDeferred,
     sourceHashes: [...sources].sort(), files: built.state.files, bytes: built.state.bytes, written: built.state.written, maxRss: process.resourceUsage().maxRSS * 1024,
     exceptions: built.exceptions, splits: built.splits, selectedAssets: assets.length };
   writeFileSync(join(checkpoints, args.shard.replaceAll(':', '_') + '.json'), JSON.stringify(result) + '\n');

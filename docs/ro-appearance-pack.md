@@ -1,6 +1,6 @@
 # A0 G2–G5 RAP1 離線工具
 
-依據 ASSET-CONTRACT v1.1 與 2026-10-29 r4（§r6）：內容身份是**未壓縮 bytes 的 SHA-256 前 16 hex**。store 只有 `.br`；不建立 identity／gzip 副本，不改 Dashboard 或遊戲渲染。
+依據 ASSET-CONTRACT v1.1 與 2026-10-29 r6（§r8）：內容身份是**未壓縮 bytes 的 SHA-256 前 16 hex**。store 只有 `.br`；不建立 identity／gzip 副本，不改 Dashboard 或遊戲渲染。
 
 ## 模組
 
@@ -43,6 +43,12 @@ G5：`--shard js:<job>-<sex>` 同時產 body 全色／四組與 robe；`--shard 
 `makePack` 方向回傳與 `buildAppearance.sources` 額外帶 `dir`；`readAppearance.objects` 仍以實際 h16 為 key，每個值保留自己的 metadata。assetSet、enc／dec 與去重帳均依實際引用物件；assemble 既有多 ref 展開可直接沿用。CLI golden 依 sources.dir 對原 ACT 的對應方向比對。原創 `tests/ops/ro-appearance-r3-dir.test.ts` 走既有 Vitest 入口，包含 strict reader、writer→consumer／CLI、預檢及記憶體變異。
 
 r3歷史：2301男女可產方向包；2803 sit當時仍超256 KiB而STOP。現行§r6允許最小方向單位至512 KiB，不再按格拆；`buildAppearance`及分片／assemble報告列`exceptions:[{key,obj,enc}]`、`splits:{packs,groups,directions}`。packs計原合包拆組數，groups計再拆方向的組數，directions計方向part數（非唯一h16數）。全部最終方向先預檢，任何>512 KiB仍整個原pack拒絕。body／hair原本單組一包，超256 KiB時同樣只對該組拆方向；consumer嚴格綁定其metadata，不把非方向pack偽裝成例外。
+
+## r6 超大 view 延後（ASSET-CONTRACT §r8）
+
+inventory 分片 CLI 一律以 `buildAppearance({deferOversize:true})` 建置：若最終單方向仍 >524,288 B，整個素材鍵（含性別）的所有組在任何落檔前延後，`oversizeDeferred:[{key,directions:[{group,dir,enc}]}]` 記錄所有可用組的八方向實際 encoded bytes。該鍵不進 shard／sources／exceptions／splits，不冒充來源 missing；同 view 的另一性別及其後素材照常處理。每個 checkpoint、CLI 結果與 assembled generation.json 均保留清單。量測用 splits 只計實際接受的拆分，不含延後嘗試。
+
+`makeWriter` 的 >512 KiB 拒絕不變；低階 `buildAppearance` 預設維持嚴格拒絕（`deferOversize:false`），供明確要求全選材皆成功的 oracle 驗收使用。這是公開建置政策，不是 view 白名單或測試旁路；全量 CLI 無須旗標即採延後政策。不將 deferred 填回別的 view／色號、不改像素、不再按格細拆。消費端因無 entry 而省略該層，無新 fallback。
 
 ## 可重現驗收
 
