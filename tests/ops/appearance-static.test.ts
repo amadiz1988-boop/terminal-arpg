@@ -1,0 +1,113 @@
+// ASSET-CONTRACT §2 / r3: public names omit .br; the store contains only .br.
+// Exercise the actual Dashboard route and filesystem; replace only unrelated DB I/O.
+import {afterAll, beforeAll, expect, it} from 'vitest';
+import {spawn, type ChildProcess} from 'node:child_process';
+import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
+import {request, type IncomingHttpHeaders} from 'node:http';
+import {createServer} from 'node:net';
+import {tmpdir} from 'node:os';
+import {dirname, join} from 'node:path';
+import {fileURLToPath, pathToFileURL} from 'node:url';
+import {brotliCompressSync} from 'node:zlib';
+import {createHash} from 'node:crypto';
+import {copyDashboardStaticFixture} from './dashboard-static-fixture';
+
+const repo = fileURLToPath(new URL('../../', import.meta.url));
+const prefix = '/ro/client/appearance/';
+const raw = Buffer.from('{"appearance":"immutable fixture"}');
+const hash = createHash('sha256').update(raw).digest('hex').slice(0, 16);
+const encoded = brotliCompressSync(raw);
+const names = [`root.${hash}.json`, `shard/js-knight_riding-male.${hash}.json`,
+  `shard/hair-1-6.${hash}.json`, `shard/head-1-236.${hash}.json`, `obj/${hash}.rap`];
+let work = '', port = 0;
+let child: ChildProcess | undefined;
+
+beforeAll(async () => {
+  work = mkdtempSync(join(process.env.G211_TEST_TMP_ROOT ?? tmpdir(), 'appearance-http-'));
+  const fixture = copyDashboardStaticFixture(repo, work);
+  for (const name of names) {
+    const target = join(work, 'public/ro/client/appearance', name + '.br');
+    mkdirSync(dirname(target), {recursive: true});
+    writeFileSync(target, encoded);
+  }
+  const fake = join(work, 'db.mjs'), hook = join(work, 'hooks.mjs');
+  writeFileSync(fake, `
+export function formatMysqlResult() { return ''; }
+export function isRetryableDatabaseError() { return false; }
+export function createDashboardDatabase() {
+  return {pool: new Proxy({}, {get: () => async () => [[], []]}), close: async () => {},
+    config: Object.freeze({poolSize: 1}), async queryText() { return ''; }};
+}`);
+  writeFileSync(hook, `
+import {registerHooks} from 'node:module';
+registerHooks({resolve(specifier, context, next) {
+  if (specifier === './dashboard-db.mjs' && context.parentURL?.endsWith('/dashboard.mjs'))
+    return {url: ${JSON.stringify(pathToFileURL(fake).href)}, shortCircuit: true};
+  ${fixture.importRedirect}
+  return next(specifier, context);
+}});`);
+  port = await new Promise<number>(done => {
+    const listener = createServer().listen(0, '127.0.0.1', () => {
+      const chosen = (listener.address() as {port: number}).port;
+      listener.close(() => done(chosen));
+    });
+  });
+  child = spawn(process.execPath, ['--max-old-space-size=1024',
+    ...process.execArgv.filter(arg => arg.startsWith('--import=')),
+    '--import', pathToFileURL(hook).href, fixture.entry], {
+    cwd: work, windowsHide: true,
+    env: {...process.env, RO_DASHBOARD_HOST: '127.0.0.1', RO_DASHBOARD_PORT: String(port),
+      RO_RUNTIME_MODE: 'isolated-test', RO_INSTANCE_ROOT: join(work, 'instances'),
+      RO_DB_NAME: 'appearance_http_fixture', RO_DB_PASSWORD: 'fixture',
+      RO_ADMIN_HOSTS: 'admin.g8land.com', RO_LOCAL_ADMIN_TOKEN: 'appearance-fixture-token',
+      RO_LOCAL_ADMIN_ACTOR_ID: 'appearance-operator', RO_CF_ACCESS_TEAM_DOMAIN: '', RO_CF_ACCESS_AUD: ''},
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const running = child;
+  await new Promise<void>((done, fail) => {
+    let output = '';
+    const check = (chunk: Buffer) => {
+      output = (output + chunk).slice(-8192);
+      if (/listening on/.test(output)) done();
+    };
+    running.stdout!.on('data', check);
+    running.stderr!.on('data', check);
+    running.once('error', fail);
+    running.once('exit', code => fail(new Error(`dashboard exited ${code}: ${output}`)));
+  });
+}, 60_000);
+
+afterAll(async () => {
+  if (child && child.exitCode === null) {
+    const stopped = new Promise<void>(done => child!.once('exit', () => done()));
+    child.kill();
+    await stopped;
+  }
+  if (work) rmSync(work, {recursive: true, force: true});
+}, 30_000);
+
+function call(path: string, method = 'GET', acceptEncoding?: string) {
+  return new Promise<{status: number; body: Buffer; headers: IncomingHttpHeaders}>((done, fail) => {
+    const req = request({host: '127.0.0.1', port, path, method,
+      headers: {host: 'play.g8land.com', ...(acceptEncoding === undefined ? {} : {'accept-encoding': acceptEncoding})}}, res => {
+      const chunks: Buffer[] = [];
+      res.on('data', chunk => chunks.push(chunk));
+      res.on('end', () => done({status: res.statusCode ?? 0, body: Buffer.concat(chunks), headers: res.headers}));
+    });
+    req.on('error', fail);
+    req.end();
+  });
+}
+
+it('serves every immutable contract family from br-only storage with encoded lengths', async () => {
+  for (const name of names) {
+    const result = await call(prefix + name, 'GET', 'gzip, br');
+    expect(result.status, name).toBe(200);
+    expect(result.body, name).toEqual(encoded);
+    expect(result.headers['content-encoding']).toBe('br');
+    expect(result.headers['content-length']).toBe(String(encoded.length));
+    expect(result.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+    expect(result.headers.vary).toBe('Accept-Encoding');
+    expect(result.headers['content-type']).toBe(name.endsWith('.json') ? 'application/json; charset=utf-8' : 'application/octet-stream');
+  }
+}, 30_000);
