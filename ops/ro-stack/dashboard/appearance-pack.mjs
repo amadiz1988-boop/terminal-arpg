@@ -127,7 +127,10 @@ function validateMeta(meta, limits, indexedCount, rgbaCount) {
   }
 }
 
-/** Inspection reserves no pixels. decode() is synchronous, creates exactly one RGBA array/frame. */
+/** Inspection reserves no pixels. decode() is synchronous, creates exactly one RGBA array/frame.
+ * @param {Uint8Array} input
+ * @param {Partial<Record<keyof typeof LIMITS,number>>} [policy]
+ */
 export function inspectAppearancePack(input, policy = LIMITS) {
   const limits = validateLimits(policy);
   check(input instanceof Uint8Array && input.byteLength >= 16 && input.byteLength <= 64 * 1048576, 'invalid RAP1 bytes');
