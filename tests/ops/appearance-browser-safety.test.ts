@@ -48,7 +48,7 @@ it('validates schema/profile/v1-v2 hairMap and encoded headers once, marks entir
           if (mode === 'profile') json.profile.msPerTick = 24;
           if (mode === 'hairMap') json.hairMap = { 2: 1 };
           const bytes = Buffer.from(JSON.stringify(json));
-          return new Response(bytes, { headers: { 'content-length': String(brotliCompressSync(bytes).length) } });
+          return new Response(bytes, { headers: { 'content-length': String(brotliCompressSync(bytes).length), 'content-encoding': 'br' } });
         }
         if (mode === 'rootBudget' && String(url).includes('/root.')) response.headers.set('content-length', '16385');
         if (mode === 'shardBudget' && String(url).includes('/shard/')) response.headers.set('content-length', '8193');
@@ -73,7 +73,7 @@ it('rejects mismatched direction metadata before any image factory call and neve
       if (!String(url).includes('/shard/')) return response;
       const json = await response.json() as { entries: Record<string, { male: { objects: Record<string, unknown> } }> }, entry = json.entries[1].male.objects;
       [entry['stand|3'], entry['stand|4']] = [entry['stand|4'], entry['stand|3']];
-      const bytes = Buffer.from(JSON.stringify(json)); return new Response(bytes, { headers: { 'content-length': String(brotliCompressSync(bytes).length) } });
+      const bytes = Buffer.from(JSON.stringify(json)); return new Response(bytes, { headers: { 'content-length': String(brotliCompressSync(bytes).length), 'content-encoding': 'br' } });
     } });
     const n = { ...need('head'), dir: 3 }; await loader.request('paperdoll', [n], 1);
     expect(loader.peek(n).diagnosticCode).toBe('INVALID_RO_ASSET');
@@ -105,7 +105,7 @@ it('keeps a missing action distinct from a missing color without fetching a subs
       if (!String(url).includes('/shard/js-')) return response;
       const json = await response.json() as { body: Record<string, Record<string, unknown>> }; delete json.body[0].walk;
       const bytes = Buffer.from(JSON.stringify(json));
-      return new Response(bytes, { headers: { 'content-length': String(brotliCompressSync(bytes).length) } });
+      return new Response(bytes, { headers: { 'content-length': String(brotliCompressSync(bytes).length), 'content-encoding': 'br' } });
     };
     const loader = createAppearanceLoader({ rootUrl: f.rootUrl, fetch });
     await loader.request('paperdoll', [need('body', 0, 'walk'), need('body', 9)], 1);

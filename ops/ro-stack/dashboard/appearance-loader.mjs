@@ -54,22 +54,32 @@ export function createAppearanceLoader({ rootUrl, expectedRoot = rootUrl, fetch:
     return schedule(async () => {
       if (!live()) return undefined;
       const response = await fetchFn(url, signal ? { signal } : undefined);
-      check(response.ok, `HTTP ${response.status}`);
-      const header = response.headers.get('content-length');
-      check(header !== null && /^\d+$/.test(header), 'encoded Content-Length required');
-      const enc = Number(header); check(Number.isSafeInteger(enc) && enc > 0 && enc <= encodedMax, 'encoded budget exceeded');
-      if (expectedEnc !== undefined) check(enc === expectedEnc, 'encoded bytes mismatch');
-      // Native fetch already decompressed Brotli. Never compare raw byte length to enc.
       check(typeof response.body?.getReader === 'function', 'streaming response required'); const reader = response.body.getReader(), chunks = []; let length = 0;
       try {
+        if (!live() || signal?.aborted || absent) { await reader.cancel(); return undefined; }
+        check(response.ok, `HTTP ${response.status}`);
+        const coding = response.headers.get('content-encoding')?.trim().toLowerCase() ?? 'identity';
+        check(coding === 'br' || coding === 'identity', 'unsupported Content-Encoding');
+        const header = response.headers.get('content-length');
+        check(header !== null && /^\d+$/.test(header), 'Content-Length required');
+        const contentLength = Number(header);
+        check(Number.isSafeInteger(contentLength) && contentLength > 0, 'invalid Content-Length');
+        // Fetch decodes br but retains its encoded Content-Length. Identity length is raw;
+        // only object refs supply a trusted br size. Indexes must use br, not invented metadata.
+        check(coding === 'br' || expectedEnc !== undefined, 'Brotli required for index encoded accounting');
+        const enc = coding === 'br' ? contentLength : expectedEnc;
+        check(Number.isSafeInteger(enc) && enc > 0 && enc <= encodedMax, 'encoded budget exceeded');
+        if (expectedEnc !== undefined) check(enc === expectedEnc, 'encoded bytes mismatch');
+        if (coding === 'identity') check(contentLength <= rawMax, 'raw response budget exceeded');
         for (;;) {
-          if (!live() || absent) { await reader.cancel(); return undefined; }
+          if (!live() || signal?.aborted || absent) { await reader.cancel(); return undefined; }
           const { value, done } = await reader.read(); if (done) break;
-          length += value.byteLength; check(length <= rawMax, 'raw response budget exceeded'); chunks.push(value);
+          length += value.byteLength; check(length <= rawMax && (coding === 'br' || length <= contentLength), 'raw response budget exceeded'); chunks.push(value);
         }
+        if (coding === 'identity') check(length === contentLength, 'raw bytes mismatch');
+        const bytes = new Uint8Array(length); let offset = 0; for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
+        return { bytes, enc };
       } catch (error) { await reader.cancel().catch(() => {}); throw error; } finally { reader.releaseLock(); }
-      const bytes = new Uint8Array(length); let offset = 0; for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
-      return { bytes, enc };
     }, live, priority);
   }
   function loadRoot() {
