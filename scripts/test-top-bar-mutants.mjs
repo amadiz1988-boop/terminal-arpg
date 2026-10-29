@@ -5,12 +5,14 @@ import test from 'node:test';
 import {topBarChecks} from './lib/top-bar-browser-checks.mjs';
 import {systemMenuChecks} from './lib/system-menu-browser-checks.mjs';
 
+/** @type {Array<[name: string, file: string, from: string, to: string, checks?: typeof topBarChecks]>} */
 const MUTANTS = [ // [name, file, from, to, checks]; checks defaults to the top bar test
   ['plate behind the pieces comes back', 'top-bar.css', '  background: none !important;\n  box-shadow: none !important;', '  box-shadow: none !important;'],
   ['avatar left margin 11px -> 30px', 'top-bar.css', 'max(11px, env(safe-area-inset-left)', 'max(30px, env(safe-area-inset-left)'],
   ['pieces ignore the notch', 'top-bar.css', 'var(--top-edge) max(0px', '5px max(0px'],
   ['PWA loses the approved 5px top margin', 'game-glass.css', '--top-edge: max(5px, env(safe-area-inset-top));', '--top-edge: env(safe-area-inset-top);'],
   ['PWA gets a fake 59px top safe area', 'game-glass.css', '--top-edge: max(5px, env(safe-area-inset-top));', '--top-edge: max(59px, env(safe-area-inset-top));'],
+  ['PWA page content keeps the old top inset (F2-a)', 'top-bar.css', '#game.desktop { padding-top: calc(var(--top-bar-group-h, 58px) + var(--top-edge) + var(--card-gap)); }', '#game.desktop { padding-top: calc(var(--top-bar-group-h, 58px) + env(safe-area-inset-top) + var(--card-gap)); }'],
   ['side rail keeps the old top inset', 'side-rail.css', '+ var(--top-edge) + 8px', '+ env(safe-area-inset-top) + 8px'],
   ['left controls keep the old top inset', 'lobby-stage.css', '+ var(--top-edge) + 8px', '+ env(safe-area-inset-top) + 8px'],
   ['system menu height ignores the actual top edge', 'top-bar.css', '  --menu-edge-l: max(4px,', '  --top-edge: env(safe-area-inset-top);\n  --menu-edge-l: max(4px,'],
@@ -63,7 +65,7 @@ const MUTANTS = [ // [name, file, from, to, checks]; checks defaults to the top 
 ];
 
 for (const [name, file, from, to, checks = topBarChecks] of MUTANTS) {
-  test(`mutant killed: ${name}`, {timeout: 240000}, async () => {
+  await test(`mutant killed: ${name}`, {timeout: 240000}, async () => {
     let hits = 0;
     const transform = (served, body) => {
       if (served !== file) return body;

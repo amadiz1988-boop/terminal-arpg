@@ -108,6 +108,35 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
     }, selector);
     const CHROME = ['#game .tabs > button[data-tab="hunt"]', '#chatDockToggle', RAIL + ' .side-rail-item', TOP + ' #topBarMore', '.lobby-show'];
 
+    // F2-b / r3d-7: the installed PWA's 0px inset and a 5px browser inset have the same approved top edge.
+    // Fill the real second-layer scroller on a short portrait viewport; a tall, two-row first layer never reaches
+    // max-height. Larger top insets move its top down and must consume exactly that much scroll space, not move its
+    // bottom down too. Compare physical list edges, not CSS text or a copy of the product's height formula.
+    {
+      const vp = {name: 'pwa-list-393x400', width: 393, height: 400, mobile: true, insets: {top: 0, bottom: 34, left: 0, right: 0}};
+      const {context, page, login} = await session(vp);
+      try {
+        await login(); await showing(page, 'envy'); await park(page, 2.0);
+        await enterGroup(page, '七大罪');
+        const cdp = await context.newCDPSession(page);
+        let bottom;
+        for (const inset of [5, 0, 24, 59]) {
+          await cdp.send('Emulation.setSafeAreaInsetsOverride', {insets: {...vp.insets, top: inset}});
+          const geometry = await page.locator('.lobby-list').evaluate(e => {
+            const r = e.getBoundingClientRect();
+            return {top: r.top, bottom: r.bottom, height: r.height, scrolls: e.scrollHeight > e.clientHeight};
+          });
+          assert.ok(geometry.scrolls, `PWA inset ${inset}: the seven-sin list fills and scrolls within its height budget`);
+          bottom ??= geometry.bottom;
+          assert.equal(geometry.bottom, bottom, `PWA list keeps the same bottom edge at inset ${inset}: the top edge and scroll budget agree`);
+          const last = page.locator('.lobby-list .lobby-item').last();
+          await last.scrollIntoViewIfNeeded();
+          assert.ok(await last.evaluate(e => { const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }), `PWA inset ${inset}: the last sin remains hit-testable after scrolling`);
+          console.log('PWA-LIST', JSON.stringify({inset, ...geometry}));
+        }
+      } finally { await context.close(); }
+    }
+
     for (const vp of viewports) {
       const label = `${vp.name}: `;
       // ---- default rotation, menu list, pin, remember, rotate again, background mode, 我的角色 grey ---------------------------
@@ -424,7 +453,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
       }
 
       // ---- damaged manifest: the list is the NPCs only, the stage stays empty, nothing stands in --------------------------------
-      for (const [name, body] of [['not found', null], ['not JSON', 'oops'], ['no timeline', manifest({timeline: undefined})]]) {
+      for (const {name, body} of [{name: 'not found', body: null}, {name: 'not JSON', body: 'oops'}, {name: 'no timeline', body: manifest({timeline: undefined})}]) {
         const {context, page, login} = await session(vp, {manifestBody: body});
         await login();
         assert.deepEqual(await firstLayer(page), ['隨機'], label + `manifest ${name}: no 七大罪 group, nothing else is listed`);

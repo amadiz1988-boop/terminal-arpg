@@ -39,10 +39,11 @@ const MUTANTS = [
   ['Kafra rows are labelled by a name of our own', '/lobby-npc-registry.mjs', 'label: film.id, poster: kafraImageUrl', "label: '卡普拉', poster: kafraImageUrl"],
   // The eye closes through the shared outside-click handler now, not the retired eye-only closeFlyout call.
   ['the eye leaves the flyout open', '/lobby-stage.mjs', 'if (!path.includes(ui.flyout) && !path.includes(ui.show)) closeFlyout();', 'if (!path.includes(ui.flyout) && !path.includes(ui.show) && !path.includes(ui.eye)) closeFlyout();'],
+  ['list scroll budget keeps the old top inset (F2-b)', '/lobby-stage.css', 'max-height: min(60dvh, calc(100dvh - var(--top-bar-h) - var(--bottom-bar-h) - var(--top-edge) - env(safe-area-inset-bottom) - 120px));', 'max-height: min(60dvh, calc(100dvh - var(--top-bar-h) - var(--bottom-bar-h) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 120px));'],
 ];
 
 for (const [name, pathname, from, to] of MUTANTS) {
-  test(`mutant killed: ${name}`, {timeout: 420000}, async () => {
+  await test(`mutant killed: ${name}`, {timeout: 420000}, async () => {
     let applied = 0;
     const transform = (p, text) => {
       if (p !== pathname) return text;

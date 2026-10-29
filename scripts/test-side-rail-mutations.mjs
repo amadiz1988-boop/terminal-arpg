@@ -25,12 +25,13 @@ const MUTANTS = [
   ['rail ignores the right safe-area inset', '/side-rail.css', 'right: max(4px, var(--edge-x-right), env(safe-area-inset-right));', 'right: 4px;'],
   ['rail does not scroll on a short screen', '/side-rail.css', 'overflow-y: auto;', 'overflow-y: visible;'],
   ['rail may run over the bottom bar', '/side-rail.css', 'max-height: calc(100dvh - var(--top-bar-group-h, 58px) - var(--nav-strip-h, 0px) - var(--bottom-bar-h) - var(--top-edge) - env(safe-area-inset-bottom) - 16px);', 'max-height: none;'],
+  ['rail scroll budget keeps the old top inset (F2-d)', '/side-rail.css', 'max-height: calc(100dvh - var(--top-bar-group-h, 58px) - var(--nav-strip-h, 0px) - var(--bottom-bar-h) - var(--top-edge) - env(safe-area-inset-bottom) - 16px);', 'max-height: calc(100dvh - var(--top-bar-group-h, 58px) - var(--nav-strip-h, 0px) - var(--bottom-bar-h) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px);'],
   ['bar no longer follows a page entered from the rail', '/mobile-nav.js', "const page = document.querySelector('[data-tab].active')?.dataset.tab;", 'const page = undefined;'],
   ['lobby stage mount wipes the rail', '/lobby-stage.mjs', 'panel.prepend(stage, ui.bar);', 'panel.replaceChildren(stage, ui.bar);'],
 ];
 
 for (const [name, pathname, from, to] of MUTANTS) {
-  test(`mutant killed: ${name}`, {timeout: 300000}, async () => {
+  await test(`mutant killed: ${name}`, {timeout: 300000}, async () => {
     let applied = 0;
     const transform = (p, text) => {
       if (p !== pathname && !(pathname === '/' && p.endsWith('index.html'))) return text;
