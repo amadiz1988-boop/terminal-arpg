@@ -8,7 +8,7 @@ import {runLobbyStageChecks, VIEWPORTS} from './lib/lobby-stage-check.mjs';
 
 const mediaDir = process.env.LOBBY_OUT || path.resolve(import.meta.dirname, '../.local/lobby-stage');
 const MUTANTS = [
-  ['default is not today\'s rotation', '/lobby-stage.mjs', "{ mode: 'npc', sin: 'rotate' }", "{ mode: 'npc', sin: 'pride' }"],
+  ['default is not today\'s rotation', '/lobby-stage.mjs', "const DEFAULT = 'rotate';", "const DEFAULT = 'pride';"],
   ['the choice is never saved', '/lobby-stage.mjs', 'setItem(KEY, JSON.stringify(choice))', 'getItem(KEY)'],
   ['a storage error escapes', '/lobby-stage.mjs', '} catch { /* storage unavailable or not JSON: use the default */ }', '} catch (error) { throw error; }'],
   ['a mode that is not selectable is accepted from storage', '/lobby-stage.mjs', "const MODES = ['npc', 'background'];", "const MODES = ['npc', 'background', 'character'];"],
@@ -23,6 +23,21 @@ const MUTANTS = [
   ['the stepped-back bar keeps a faint gradient box', '/lobby-stage.css', 'body.lobby-shock-back #game .tabs::after { opacity: 0; }', 'body.lobby-shock-back #game .tabs::after { opacity: 1; }'],
   ['the lobby gives the bar container back its taps', '/lobby-stage.css', '  visibility: var(--lobby-chrome-visibility, visible);\n  transition:', '  visibility: var(--lobby-chrome-visibility, visible);\n  pointer-events: var(--lobby-chrome-events, auto);\n  transition:'],
   ['the step-back does not dim the UI', '/lobby-stage.css', '--lobby-chrome-opacity: 0.55;', '--lobby-chrome-opacity: 1;'],
+  // r3c: the 展示 flyout, 隨機 and the random pool
+  ['隨機 plays the same version every visit', '/lobby-stage.mjs', 'return options[Math.min(options.length - 1, Math.floor(random() * options.length))] ?? null;', 'return pool[0] ?? null;'],
+  ['隨機 is not remembered', '/lobby-stage.mjs', "choose({ mode: 'npc', sin: item.dataset.show }); closeFlyout();", "choose({ mode: 'npc', sin: item.dataset.show === RANDOM ? DEFAULT : item.dataset.show }); closeFlyout();"],
+  ['a pinned version is not remembered', '/lobby-stage.mjs', "choose({ mode: 'npc', sin: item.dataset.show }); closeFlyout();", "choice = { mode: 'npc', sin: item.dataset.show }; closeFlyout();"],
+  ['返回 does nothing', '/lobby-stage.mjs', 'view = null; renderList();\n    } else if (item?.dataset.group)', 'renderList();\n    } else if (item?.dataset.group)'],
+  ['a single-version group opens a second layer', '/lobby-stage.mjs', 'const single = item.versions.length === 1;', 'const single = false;'],
+  ['隨機 ignores the unchecked versions', '/lobby-stage.mjs', 'versionIds(groups).filter(id => !off.includes(id));', 'versionIds(groups).filter(() => true);'],
+  ['the last checked version can be unchecked', '/lobby-stage.mjs', "if (!poolOf(groups, off).length) { announce('至少要留一個'); return; }", ''],
+  ['the exclusion list is not stored', '/lobby-stage.mjs', 'if (!choice.off?.length) delete choice.off;', 'delete choice.off;'],
+  ['a partly checked group shows a full ring', '/lobby-stage.mjs', "checked ? 'some' : 'none'", "checked ? 'all' : 'none'"],
+  ['a tap outside does not fold the flyout', '/lobby-stage.mjs', 'if (!path.includes(ui.flyout) && !path.includes(ui.show)) closeFlyout();', ''],
+  ['thumbnails load eagerly', '/lobby-stage.mjs', "img.loading = 'lazy';", ''],
+  ['thumbnails have no fixed box', '/lobby-stage.mjs', 'img.width = 44; img.height = 28;', ''],
+  ['Kafra rows are labelled by a name of our own', '/lobby-npc-registry.mjs', 'label: film.id, poster: kafraImageUrl', "label: '卡普拉', poster: kafraImageUrl"],
+  ['the eye leaves the flyout open', '/lobby-stage.mjs', 'if (off) closeFlyout();', ''],
 ];
 
 for (const [name, pathname, from, to] of MUTANTS) {

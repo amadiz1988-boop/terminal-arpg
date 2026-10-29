@@ -16,20 +16,22 @@ const KEY = 'ghost-island.lobby-showcase.v1';
 const MODES = ['npc', 'background'];
 const DEFAULT = 'rotate'; // nothing chosen: the sin of today's Taipei weekday (registry pick('rotate'))
 const RANDOM = 'random';
-const DEFAULT_CHOICE = Object.freeze({ mode: 'npc', sin: DEFAULT, off: Object.freeze([]) });
+const DEFAULT_CHOICE = Object.freeze({ mode: 'npc', sin: DEFAULT });
 const icon = name => globalThis.UiIcons?.svg(name) ?? '';
 
 // The saved choice is {mode, sin, off}: mode 'npc' (a film) or 'background' (empty stage); sin is 'rotate' (nothing chosen, the default), 'random'
-// or a version id; off lists the versions left out of the random pool (so a new version is in the pool until the player unchecks it).
+// or a version id; off (only present when not empty) lists the versions left out of the random pool, so a new version is in the pool until
+// the player unchecks it.
 // An old value ({mode, sin} with 'rotate' or a sin id) reads the same way. Anything unreadable, malformed or throwing gives the default.
 export function readChoice(storage) {
   try {
     const saved = JSON.parse((storage ?? localStorage).getItem(KEY));
     if (MODES.includes(saved?.mode) && typeof saved.sin === 'string' && saved.sin) {
-      return { mode: saved.mode, sin: saved.sin, off: Array.isArray(saved.off) ? saved.off.filter(id => typeof id === 'string') : [] };
+      const off = Array.isArray(saved.off) ? saved.off.filter(id => typeof id === 'string') : [];
+      return { mode: saved.mode, sin: saved.sin, ...(off.length ? { off } : {}) };
     }
   } catch { /* storage unavailable or not JSON: use the default */ }
-  return { ...DEFAULT_CHOICE, off: [] };
+  return { ...DEFAULT_CHOICE };
 }
 export function saveChoice(choice, storage) {
   try { (storage ?? localStorage).setItem(KEY, JSON.stringify(choice)); } catch { /* storage unavailable: the choice lasts this page only */ }
@@ -37,13 +39,13 @@ export function saveChoice(choice, storage) {
 
 // The versions the random pick may take: every version of every group except the unchecked ones. The pick avoids `last` when it has another.
 export const versionIds = groups => groups.flatMap(group => group.versions.map(version => version.id));
-export const poolOf = (groups, off) => versionIds(groups).filter(id => !off.includes(id));
+export const poolOf = (groups, off = []) => versionIds(groups).filter(id => !off.includes(id));
 export function chooseRandom(pool, last, random = Math.random) {
   const options = pool.length > 1 ? pool.filter(id => id !== last) : pool;
   return options[Math.min(options.length - 1, Math.floor(random() * options.length))] ?? null;
 }
 // A group's check ring: every version checked, some, or none.
-export const ringState = (group, off) => {
+export const ringState = (group, off = []) => {
   const checked = group.versions.filter(version => !off.includes(version.id)).length;
   return checked === group.versions.length ? 'all' : checked ? 'some' : 'none';
 };
@@ -147,7 +149,7 @@ export function mountLobbyStage(panel) {
         const row = el('div', 'lobby-row'), item = el('button', 'lobby-item'); item.type = 'button'; item.dataset.show = version.id;
         item.append(thumb(version), el('span', 'lobby-item-label', version.label));
         if (version.id === current) { item.setAttribute('aria-current', 'true'); item.append(el('span', 'lobby-item-now', '目前')); }
-        row.append(item, ring(choice.off.includes(version.id) ? 'none' : 'all', `${version.label} 放進隨機`, 'check', version.id));
+        row.append(item, ring(choice.off?.includes(version.id) ? 'none' : 'all', `${version.label} 放進隨機`, 'check', version.id));
         rows.push(row);
       }
     } else {
@@ -172,11 +174,15 @@ export function mountLobbyStage(panel) {
   const openList = async () => {
     groups = await listGroups(); view = null; ui.list.hidden = false; renderList();
   };
-  const choose = (patch) => { choice = { ...choice, ...patch }; saveChoice(choice); };
+  const choose = patch => {
+    choice = { ...choice, ...patch };
+    if (!choice.off?.length) delete choice.off;
+    saveChoice(choice);
+  };
   // A ring toggles one version (or a whole group): never down to an empty pool.
   const toggle = ids => {
-    const allOn = ids.every(id => !choice.off.includes(id));
-    const off = allOn ? [...new Set([...choice.off, ...ids])] : choice.off.filter(id => !ids.includes(id));
+    const was = choice.off ?? [], allOn = ids.every(id => !was.includes(id));
+    const off = allOn ? [...new Set([...was, ...ids])] : was.filter(id => !ids.includes(id));
     if (!poolOf(groups, off).length) { announce('至少要留一個'); return; }
     choose({ off }); renderList();
   };

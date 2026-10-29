@@ -14,8 +14,11 @@ const repo = path.resolve(import.meta.dirname, '../..');
 const read = r => fs.readFileSync(path.join(repo, r), 'utf8');
 // Independent sources: the task statement (DESIGN 3 P2-C, DECISIONS 2026-10-29 "大廳＋全站介面改版" and "七大罪破框").
 const KEY = 'ghost-island.lobby-showcase.v1';
-const MENU = ['今日輪替', ...NAMES, '卡普拉', '五疼遊戲', '女武神', '川普'];
-const BAD_VALUES = ['{bad', 'null', '[]', '""', '{"mode":"npc"}', '{"mode":"npc","sin":5}', '{"mode":"character","sin":"pride"}', '{"mode":"npc","sin":""}'];
+const MENU = ['隨機', '七大罪', '卡普拉', '五疼遊戲', '女武神', '川普']; // first layer (r3c): 隨機, then the groups
+// Second-layer labels of the groups that come from data: Kafra's film ids (kafra-themes-manifest.json) and the valkyries (valkyrie-film.mjs codes).
+const KAFRA_IDS = JSON.parse(read('ops/ro-stack/dashboard/kafra-themes-manifest.json')).themes.find(t => t.kind === 'film').films.map(f => f.id);
+const VALKYRIE_IDS = ['v1', 'v2', 'v3', 'v4', 'v5'];
+const BAD_VALUES = ['{bad', 'null', '[]', '""', '{"mode":"npc"}', '{"mode":"npc","sin":5}', '{"mode":"character","sin":"pride"}', '{"mode":"npc","sin":""}', '{"mode":"npc","sin":"rotate","off":"x"}'];
 export const VIEWPORTS = [
   {name: 'iphone-393x852', width: 393, height: 852, mobile: true, insets: {top: 59, bottom: 34, left: 0, right: 0}},
   {name: 'android-412x915', width: 412, height: 915, mobile: true, insets: {top: 0, bottom: 0, left: 0, right: 0}},
@@ -57,15 +60,24 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
     const showing = (page, id) => page.waitForFunction(want => document.querySelector('.lobby-stage video.lobby-film')?.dataset.film === want, id, {timeout: 20000});
     const stored = page => page.evaluate(key => localStorage.getItem(key), KEY);
     const stage = page => page.evaluate(() => { const s = document.querySelector('.lobby-stage'); return s && {mode: s.dataset.lobbyMode, children: s.children.length, media: s.querySelectorAll('video,img,canvas').length}; });
-    const menuLabels = async page => {
-      if (await page.locator('.lobby-menu').isHidden()) await page.locator('.lobby-switch').click();
-      await page.locator('.lobby-menu button').first().waitFor();
-      return page.locator('.lobby-menu button').allTextContents();
+    // The flyout (展示 key -> panel -> 清單 list). Every helper opens only what is closed, so the checks do not depend on the previous state.
+    const openFlyout = async page => { if (await page.locator('.lobby-flyout').isHidden()) await page.locator('.lobby-show').click(); };
+    const modeButton = async (page, mode) => { await openFlyout(page); return page.locator('.lobby-modes [data-lobby-mode-btn="' + mode + '"]'); };
+    const openList = async page => {
+      await openFlyout(page);
+      if (await page.locator('.lobby-list').isHidden()) await page.locator('.lobby-modes [data-lobby-mode-btn="npc"]').click();
+      await page.locator('.lobby-list .lobby-item').first().waitFor();
+      if (await page.locator('[data-lobby-back]').count()) await page.locator('[data-lobby-back]').click();
+      await page.locator('.lobby-random').waitFor();
     };
-    const choose = async (page, label) => {
-      await menuLabels(page);
-      await page.locator('.lobby-menu button', {hasText: new RegExp('^' + label + '$')}).click();
-    };
+    const labels = page => page.locator('.lobby-list .lobby-item .lobby-item-label').allTextContents();
+    const item = (page, label) => page.locator('.lobby-list .lobby-item', {has: page.locator('.lobby-item-label', {hasText: new RegExp('^' + label + '$')})});
+    const firstLayer = async page => { await openList(page); return labels(page); };
+    const enterGroup = async (page, group) => { await openList(page); await item(page, group).click(); await page.locator('[data-lobby-back]').waitFor(); return labels(page); };
+    // pin = the player's way: 展示 -> 清單 -> a group -> a version (a group with one version is pinned by its own name).
+    const pin = async (page, group, version) => { await openList(page); await item(page, group).click(); if (version) { await page.locator('[data-lobby-back]').waitFor(); await item(page, version).click(); } };
+    const poolRings = page => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.lobby-list .lobby-check')].map(r => [r.dataset.check ?? r.dataset.checkGroup, r.dataset.state])));
+    const saved = async page => JSON.parse(await stored(page));
     const bodyClasses = page => page.evaluate(() => [...document.body.classList].filter(c => c.startsWith('lobby-')).sort());
     // Park the (paused) lobby video at time t on a presented frame. Every wait is bounded so a stuck player fails loudly.
     const park = (page, t) => page.evaluate(time => (async () => {
@@ -90,7 +102,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
       const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
       return !!t && e.contains(t);
     }, selector);
-    const CHROME = ['#game .tabs > button[data-tab="hunt"]', '#chatDockToggle', RAIL + ' .side-rail-item', TOP + ' #topBarMore', '.lobby-switch', '.lobby-modes button'];
+    const CHROME = ['#game .tabs > button[data-tab="hunt"]', '#chatDockToggle', RAIL + ' .side-rail-item', TOP + ' #topBarMore', '.lobby-show'];
 
     for (const vp of viewports) {
       const label = `${vp.name}: `;
@@ -118,36 +130,58 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
           await page.evaluate(() => document.querySelector('.lobby-stage video').play());
         }
 
-        assert.deepEqual(await menuLabels(page), MENU, label + 'menu: 今日輪替, the seven sins by weekday, then the other NPCs');
-        await choose(page, '憤怒');
+        // 展示 key -> panel (清單, 我的角色, 背景) -> 清單 -> first layer; the pre-r3c 今日輪替 row is gone, nothing chosen = the weekday default (above).
+        assert.ok(await page.locator('.lobby-flyout').isHidden(), label + 'the flyout is folded at rest');
+        assert.equal(await page.locator('.lobby-show').getAttribute('aria-expanded'), 'false');
+        await page.locator('.lobby-show').click();
+        assert.equal(await page.locator('.lobby-show').getAttribute('aria-expanded'), 'true', label + '展示 opens the flyout');
+        assert.deepEqual(await page.locator('.lobby-modes button').allTextContents(), ['清單', '我的角色', '背景'], label + 'panel: 清單, 我的角色, 背景 in a row');
+        await page.locator('.lobby-show').click();
+        assert.ok(await page.locator('.lobby-flyout').isHidden(), label + '展示 again folds it');
+        await openFlyout(page); await page.mouse.click(vp.width / 2, vp.height / 2);
+        assert.ok(await page.locator('.lobby-flyout').isHidden(), label + 'a tap outside folds it');
+        assert.deepEqual(await firstLayer(page), MENU, label + 'first layer: 隨機, 七大罪, 卡普拉, 五疼遊戲, 女武神, 川普');
+        assert.deepEqual(await enterGroup(page, '七大罪'), NAMES, label + '七大罪 second layer: the seven sins by weekday');
+        const thumbs = await page.locator('.lobby-list .lobby-thumb').evaluateAll(imgs => imgs.map(i => ({loading: i.loading, w: i.width, h: i.height, boxW: Math.round(i.getBoundingClientRect().width), boxH: Math.round(i.getBoundingClientRect().height), src: i.getAttribute('src')})));
+        assert.deepEqual(thumbs, manifest().sins.map(sin => ({loading: 'lazy', w: 44, h: 28, boxW: 44, boxH: 28, src: '/api/auction/assets/' + sin.poster})), label + 'thumbnails: lazy, a fixed 44x28 box, the manifest poster of each sin');
+        await page.locator('[data-lobby-back]').click();
+        assert.deepEqual(await labels(page), MENU, label + '返回 goes back to the first layer');
+        assert.deepEqual(await enterGroup(page, '卡普拉'), KAFRA_IDS, label + 'Kafra second layer: one row per film, labelled with the manifest id');
+        assert.deepEqual(await enterGroup(page, '女武神'), VALKYRIE_IDS, label + 'Valkyrie second layer: one row per film, labelled with its code');
+        await pin(page, '七大罪', '憤怒');
         await showing(page, 'wrath');
-        assert.deepEqual(JSON.parse(await stored(page)), {mode: 'npc', sin: 'wrath'}, label + 'pin is stored');
-        assert.ok(await page.locator('.lobby-menu').isHidden(), label + 'menu closes after a choice');
+        assert.deepEqual(await saved(page), {mode: 'npc', sin: 'wrath'}, label + 'pin is stored (no empty off list)');
+        assert.ok(await page.locator('.lobby-flyout').isHidden(), label + 'the flyout folds after a choice');
+        await openList(page);
+        assert.equal(await item(page, '七大罪').getAttribute('aria-current'), 'true', label + 'the group of the current film is marked');
+        assert.match(await item(page, '七大罪').textContent(), /目前在這群/);
 
         await context.clock.setFixedTime(new Date(SUNDAY));
         await login();
         await showing(page, 'wrath');
         assert.equal((await film(page)).id, 'wrath', label + 'pinned film survives a reload and another weekday');
-        await choose(page, '今日輪替');
-        await showing(page, 'sloth');
-        assert.deepEqual(JSON.parse(await stored(page)), {mode: 'npc', sin: 'rotate'}, label + 'rotation chosen again');
+        await pin(page, '五疼遊戲');
+        assert.deepEqual(await saved(page), {mode: 'npc', sin: 'card-alchemist'}, label + 'a group with one version is pinned by tapping its name, no second layer');
+        assert.equal(await page.locator('[data-lobby-back]').count(), 0);
+        await pin(page, '隨機');
+        assert.deepEqual(await saved(page), {mode: 'npc', sin: 'random'}, label + '隨機 is stored');
 
-        await page.locator('.lobby-modes [data-lobby-mode-btn="background"]').click();
+        await (await modeButton(page, 'background')).click();
         await page.waitForFunction(() => !document.querySelector('.lobby-stage video'));
         assert.deepEqual(await stage(page), {mode: 'background', children: 0, media: 0}, label + 'background mode: empty stage');
-        assert.equal(JSON.parse(await stored(page)).mode, 'background');
+        assert.equal((await saved(page)).mode, 'background');
         await login();
         assert.deepEqual(await stage(page), {mode: 'background', children: 0, media: 0}, label + 'background mode is remembered');
-        await page.locator('.lobby-modes [data-lobby-mode-btn="npc"]').click();
-        await showing(page, 'sloth');
+        await (await modeButton(page, 'npc')).click();
+        await page.waitForFunction(() => document.querySelector('.lobby-stage video'));
 
         // 我的角色 is announced grey: no mode change, no storage write, no request, no panel.
-        const character = page.locator('.lobby-modes [data-lobby-mode-btn="character"]');
-        assert.equal(await character.getAttribute('aria-disabled'), 'true', label + '我的角色 button is grey');
+        const character = await modeButton(page, 'character');
+        assert.equal(await character.getAttribute('aria-disabled'), 'true', label + '我的角色 button is announced only (aria-disabled), not dimmed');
         const before = {stored: await stored(page), requests: requests.length, stage: await stage(page)};
         await character.click({force: true}); // Playwright treats aria-disabled as not enabled
         await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
-        assert.match(await page.locator('.lobby-hint').textContent(), /我的角色.*即將開放/, label + 'the grey button only announces 即將開放');
+        assert.match(await page.locator('.lobby-hint').textContent(), /我的角色.*即將開放/, label + 'the button only announces 即將開放');
         assert.deepEqual({stored: await stored(page), requests: requests.length, stage: await stage(page)}, before, label + 'nothing changed: no mode, no storage, no request');
         await context.close();
       }
@@ -171,9 +205,69 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
           Storage.prototype.setItem = function (k, v) { if (k === key) throw new Error('denied'); return set.call(this, k, v); }; })();`});
         await login();
         await showing(page, 'sloth');
-        await choose(page, '憤怒');
+        await pin(page, '七大罪', '憤怒');
         await showing(page, 'wrath');
         assert.equal((await film(page)).id, 'wrath', label + 'a storage that throws on read and write still lets the player switch for this page');
+        await context.close();
+      }
+
+      // ---- 隨機 and the check rings: the pool, "at least one stays", memory across a reload, a new roll on every visit ----------------
+      {
+        const {context, page, login} = await session(vp);
+        await login();
+        await showing(page, 'envy');
+        await openList(page);
+        assert.deepEqual(Object.values(await poolRings(page)).filter(state => state !== 'all'), [], label + 'by default every group is fully checked');
+        // leave only the seven sins in the pool: uncheck Kafra, 五疼遊戲, 女武神 and 川普 (group rings)
+        for (const group of ['kafra', 'card-alchemist', 'valkyrie', 'merchant']) await page.locator('.lobby-list [data-check-group="' + group + '"]').click();
+        assert.equal((await poolRings(page)).kafra, 'none', label + 'a group ring unchecks the whole group');
+        assert.deepEqual((await saved(page)).off.length, KAFRA_IDS.length + 1 + VALKYRIE_IDS.length + 1, label + 'the unchecked versions are stored as an exclusion list');
+        // one sin unchecked -> its group ring is half; checking it again -> full
+        await item(page, '七大罪').click(); await page.locator('[data-lobby-back]').waitFor();
+        await page.locator('.lobby-list [data-check="gluttony"]').click();
+        await page.locator('[data-lobby-back]').click();
+        assert.equal((await poolRings(page)).sins, 'some', label + 'a partly checked group shows a half ring');
+        await item(page, '七大罪').click();
+        await page.locator('.lobby-list [data-check="gluttony"]').click();
+        await page.locator('[data-lobby-back]').click();
+        assert.equal((await poolRings(page)).sins, 'all');
+        await page.locator('.lobby-random').click(); // pin 隨機
+        assert.equal((await saved(page)).sin, 'random');
+        await page.waitForFunction(() => document.querySelector('.lobby-stage video.lobby-film')?.dataset.film);
+        const seen = [(await film(page)).id];
+        assert.ok(IDS.includes(seen[0]), label + 'random takes a version that is checked (a sin here)');
+        // the pool survives a reload and so does 隨機; every later visit to the lobby plays a different film than the visit before
+        await login();
+        assert.equal((await saved(page)).sin, 'random', label + '隨機 is remembered after a reload');
+        await page.waitForFunction(() => document.querySelector('.lobby-stage video.lobby-film')?.dataset.film);
+        seen[0] = (await film(page)).id;
+        assert.ok(IDS.includes(seen[0]), label + 'after the reload random still plays a checked version');
+        await openList(page);
+        assert.equal((await poolRings(page)).kafra, 'none', label + 'the exclusion list survives a reload');
+        for (let visit = 0; visit < 4; visit++) {
+          await page.evaluate(() => document.querySelector('#game .tabs [data-tab="hunt"]').click());
+          await page.locator('#hunt.active').waitFor();
+          await page.evaluate(() => document.querySelector('#game .tabs [data-tab="lobby"]').click());
+          await page.waitForFunction(prev => { const id = document.querySelector('.lobby-stage video.lobby-film')?.dataset.film; return id && id !== prev; }, seen.at(-1), {timeout: 20000});
+          seen.push((await film(page)).id);
+        }
+        assert.ok(seen.every(id => IDS.includes(id)), label + 'every visit plays a checked version: ' + seen);
+        // the pool shrinks to one sin: every visit plays it, and the last check cannot be removed
+        await openList(page);
+        await item(page, '七大罪').click(); await page.locator('[data-lobby-back]').waitFor();
+        for (const id of IDS.filter(id => id !== 'greed')) await page.locator('.lobby-list [data-check="' + id + '"]').click();
+        const before = await saved(page);
+        await page.locator('.lobby-list [data-check="greed"]').click();
+        await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+        assert.match(await page.locator('.lobby-hint').textContent(), /至少要留一個/, label + 'unchecking the last version is refused with a notice');
+        assert.deepEqual(await saved(page), before, label + 'the refused toggle stored nothing');
+        assert.equal((await poolRings(page)).greed, 'all', label + 'the last version stays checked');
+        for (let visit = 0; visit < 2; visit++) {
+          await page.evaluate(() => document.querySelector('#game .tabs [data-tab="hunt"]').click());
+          await page.locator('#hunt.active').waitFor();
+          await page.evaluate(() => document.querySelector('#game .tabs [data-tab="lobby"]').click());
+          await showing(page, 'greed');
+        }
         await context.close();
       }
 
@@ -190,6 +284,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
         assert.ok((await bodyClasses(page)).includes('lobby-eye-off'), label + 'the eye marks the body');
         for (const selector of CHROME) assert.equal(await hit(page, selector), false, label + selector + ' is not reachable while the eye is closed');
         assert.equal(await hit(page, '.lobby-eye'), true, label + 'the eye itself stays reachable');
+        assert.equal(await page.locator('.lobby-eye').getAttribute('aria-pressed'), 'true', label + 'the eye is pressed (solid icon) while the UI is hidden');
         assert.equal((await film(page)).id, 'envy', label + 'the film keeps playing under a closed eye');
         if (shotDir) await page.screenshot({path: path.join(shotDir, `${vp.name}-eye-closed.png`)});
         await page.locator('.lobby-eye').click();
@@ -281,7 +376,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
       {
         const {context, page, login} = await session(vp);
         await login();
-        await choose(page, '女武神');
+        await pin(page, '女武神', 'v1');
         await page.waitForFunction(() => document.querySelector('.lobby-stage video.valkyrie-film')?.currentTime > 5.5, null, {timeout: 20000});
         const npc = await page.evaluate(() => ({t: document.querySelector('.lobby-stage video').currentTime, classes: [...document.body.classList].filter(c => c.startsWith('lobby-'))}));
         assert.ok(npc.t >= 5.5 && npc.t < 7.35, label + 'Valkyrie is inside its own shock segment');
@@ -293,9 +388,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
       for (const [name, body] of [['not found', null], ['not JSON', 'oops'], ['no timeline', manifest({timeline: undefined})]]) {
         const {context, page, login} = await session(vp, {manifestBody: body});
         await login();
-        await page.locator('.lobby-switch').click();
-        await page.locator('.lobby-menu button').first().waitFor();
-        assert.deepEqual(await menuLabels(page), ['卡普拉', '五疼遊戲', '女武神', '川普'], label + `manifest ${name}: only the NPCs are offered`);
+        assert.deepEqual(await firstLayer(page), ['隨機', '卡普拉', '五疼遊戲', '女武神', '川普'], label + `manifest ${name}: no 七大罪 group, only the others are offered`);
         assert.deepEqual(await stage(page), {mode: 'npc', children: 0, media: 0}, label + `manifest ${name}: empty stage, no poster, no stand-in`);
         await page.evaluate(([key]) => localStorage.setItem(key, JSON.stringify({mode: 'npc', sin: 'pride'})), [KEY]);
         await login();
