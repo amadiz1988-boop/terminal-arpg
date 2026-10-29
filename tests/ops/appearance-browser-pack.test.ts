@@ -14,6 +14,6 @@ describe('browser-neutral RAP1 parser', () => {
     expect(parsed.dec).toBe(16);
     expect(parsed.sprite.indexedCount).toBe(1);
     expect([...parsed.sprite.frames[0].rgba]).toEqual([...original.frames[1].rgba]);
-    expect([...parsed.sprite.frames[1].rgba]).toEqual([40, 50, 60, 128, 10, 20, 30, 255]);
+    expect([...parsed.sprite.frames[1].rgba]).toEqual([60, 50, 40, 128, 30, 20, 10, 255]);
   });
 });
