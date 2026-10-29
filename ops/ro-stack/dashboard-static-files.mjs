@@ -222,6 +222,7 @@ const browserFiles = [
   "chat-unread.js",
   "combat-frame.mjs",
   "combat-log-push.mjs",
+  "combat-timeline.mjs",
   "command-outcome.mjs",
   "command-post.mjs",
   "command-tracking.js",

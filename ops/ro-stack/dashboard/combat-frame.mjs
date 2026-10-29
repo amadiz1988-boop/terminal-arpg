@@ -1,6 +1,6 @@
 // G8L-285. Pure consumer of the I-17 Native combat contract, independent of state seq.
 export const COMBAT_FRAME_LIMITS = Object.freeze({ events: 8, bytes: 4096, replay: 64 });
-const eventTypes = ['COMBAT_HIT', 'MONSTER_KILL', 'LOOT_ACQUIRED', 'MONSTER_ZENY'];
+const eventTypes = ['COMBAT_HIT', 'MONSTER_KILL', 'LOOT_ACQUIRED', 'MONSTER_ZENY', 'ATTACK_ACT'];
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const uint = value => Number.isSafeInteger(value) && value >= 0;
 const id = value => uint(value) && value > 0 && value <= 0xffffffff;
