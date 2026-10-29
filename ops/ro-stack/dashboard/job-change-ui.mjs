@@ -9,9 +9,36 @@ import {create, openSurface, closeSurface, roWindow} from './krm-frozen-shared.m
 import {valkyrieStage} from './valkyrie-film.mjs';
 import {ReasonText} from './reason-text.generated.mjs';
 
-export const JOB_NAMES = Object.freeze({0: '初心者', 1: '劍士', 2: '魔法師', 3: '弓箭手', 4: '服事', 5: '商人', 6: '盜賊',
-  7: '騎士', 8: '祭司', 9: '巫師', 10: '鐵匠', 11: '獵人', 12: '刺客', 14: '十字軍', 15: '武道家', 16: '賢者',
-  17: '流氓', 18: '鍊金術師', 19: '吟遊詩人', 20: '舞孃'});
+export const JOB_NAMES = Object.freeze({
+  // job-table:begin names
+  0: '初心者',
+  1: '劍士',
+  2: '魔法師',
+  3: '弓箭手',
+  4: '服事',
+  5: '商人',
+  6: '盜賊',
+  7: '騎士',
+  8: '祭司',
+  9: '巫師',
+  10: '鐵匠',
+  11: '獵人',
+  12: '刺客',
+  13: '騎士',
+  14: '十字軍',
+  15: '武道家',
+  16: '賢者',
+  17: '流氓',
+  18: '鍊金術師',
+  19: '吟遊詩人',
+  20: '舞孃',
+  21: '十字軍',
+  23: '超級初心者',
+  24: '神槍手',
+  25: '忍者',
+  4046: '跆拳',
+  // job-table:end names
+});
 export const jobName = id => id == null ? '讀取中' : JOB_NAMES[id] ?? `職業 ${id}`;
 const reasonText = r => ReasonText.known(r, 'jobChange') ?? '轉職未完成，職業沒有變更';
 

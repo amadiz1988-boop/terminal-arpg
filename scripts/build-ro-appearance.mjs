@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { buildAppearance, sha256, GROUPS } from './lib/ro-appearance-pack.mjs';
 import { readAppearance } from './lib/ro-appearance-consumer.mjs';
-import { inventoryMaps, selectColorAssets } from './lib/ro-appearance-inventory.mjs';
+import { inventoryMaps, selectColorAssets, jobKey } from './lib/ro-appearance-inventory.mjs';
 import { chooseVariant, variantFile, sourceRecord } from './lib/ro-appearance-source.mjs';
 
 const args = Object.fromEntries(Array.from({ length: (process.argv.length - 2) / 2 }, (_, i) => [process.argv[2 + i * 2].replace(/^--/, ''), process.argv[3 + i * 2]]));
@@ -37,7 +37,8 @@ for (const kind of ['body', 'hair', 'head', 'robe']) for (const record of invent
     for (const a of selected) assets.push({ ...a, ...a.load(), load: undefined });
     continue;
   }
-  const base = { kind, id: record.view ?? record.style, job: record.jobKey, sex: record.sex };
+  // Same normalization as the inventory shard entry (mount keys carry ':' / '-').
+  const base = { kind, id: record.view ?? record.style, job: record.jobKey === undefined ? undefined : jobKey(record.jobKey), sex: record.sex };
   const colors = spec.colors ?? [0];
   const keyFor = color => `${kind}:${record.jobKey ?? ''}:${record.view ?? record.style ?? ''}:${record.sex}:${color}`;
   if (!record.complete) { for (const color of colors) assets.push({ ...base, key: keyFor(color), color }); continue; }

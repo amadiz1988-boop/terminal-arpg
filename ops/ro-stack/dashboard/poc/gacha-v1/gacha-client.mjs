@@ -9,7 +9,7 @@ import { requestCommandJson } from '../../command-post.mjs';
 // Final spec 2026-10-15 00:04 / 00:12 Taipei. These are presentation rules;
 // Native still validates eligibility, price, capacity and every value movement.
 export const GACHA_POLICY = Object.freeze({
-  currencyItemId: 60000, poolVersion: 'g8l125-pools-v1',
+  currencyItemId: 60000, poolVersion: 'g8l125-pools-v4',
   sources: Object.freeze(['inventory', 'storage']),
   rates: Object.freeze({ NORMAL: 1, BOSS: 10, MVP: 50 }),
   confirmedCounts: Object.freeze({ NORMAL: 592, BOSS: 60, MVP: 57 }),

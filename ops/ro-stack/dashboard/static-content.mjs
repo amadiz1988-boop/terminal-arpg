@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { extname } from 'node:path';
 import { petFeatureHtml } from '../pet-feature.mjs';
 import { auctionAssetHtml } from '../auction-media.mjs';
+import { isAppearanceStaticPath } from './appearance-static.mjs';
 
 const readonlyCatalogs = new Set([
   '/ro/client/showcase/manifest.json', '/ro/data/skill-trees.json', '/ro/data/map-info.json',
@@ -9,6 +10,7 @@ const readonlyCatalogs = new Set([
 ]);
 
 export function staticCacheControl(pathname, cacheableCode = false, catalog = false) {
+  if (isAppearanceStaticPath(pathname)) return 'public, max-age=31536000, immutable';
   return catalog ? 'public, max-age=0, must-revalidate' : cacheableCode ? 'public, max-age=300, must-revalidate' :
     pathname.startsWith('/ro/') && !pathname.includes('/maps/') ? 'public, max-age=3600' :
       pathname.startsWith('/assets/ui-themes/') ? 'public, max-age=86400' : 'no-store';

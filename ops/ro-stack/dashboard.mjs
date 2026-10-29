@@ -24,6 +24,7 @@ import {passwordLoginEnabledFrom, passwordAccountRejection, codedErrorBody} from
 import {serveServiceEntryMedia, verifyServiceMedia, isVerifiedServiceMedia, verifiedServiceMediaHeaders, etagMatches} from './dashboard/service-entry-media-http.mjs';
 import {readServiceMediaManifest} from './dashboard/service-media-list.mjs';
 import {serveStaticContent, staticCacheControl} from './dashboard/static-content.mjs';
+import {serveAppearanceStatic} from './dashboard/appearance-static.mjs';
 import {createDashboardStaticTarget} from './dashboard-static-files.mjs';
 import {compressReadonly} from './http-compression.mjs';
 import {petRouteDisabled, petPreferenceRequest, petsDisabledBody} from './pet-feature.mjs';
@@ -471,7 +472,11 @@ stateSseBroker.relay?.onEvent((event) => {
 });
 let rathenaMapCachePromise = null;
 const mutationMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
-const rankingClassIds = new Set([0, 1, 2, 3, 4, 5, 6, 21, 23, 24, 25, 4046]);
+const rankingClassIds = new Set([
+  // job-table:begin ranking
+  0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20, 23, 24, 25, 4046,
+  // job-table:end ranking
+]);
 const rankingCacheDurationMs = 60000;
 const webViewerLeaseMs = OBSERVATION_POLICY.leaseMs;
 const logProjectionLineLimit = 100;
@@ -6058,7 +6063,11 @@ const allowedFirstJobs = new Set([
   'gunslinger',
   'ninja',
 ]);
-const allowedFirstJobIds = new Set([1, 2, 3, 4, 5, 6, 21, 23, 24, 25, 4046]);
+const allowedFirstJobIds = new Set([
+  // job-table:begin first-job
+  1, 2, 3, 4, 5, 6, 23, 24, 25, 4046,
+  // job-table:end first-job
+]);
 const renewalStartPoints = Object.freeze([
   { map: 'iz_int', x: 18, y: 26 },
   { map: 'iz_int01', x: 18, y: 26 },
@@ -8389,7 +8398,9 @@ async function handleDashboardRequest(request, response) {
     // W2 fix11: from here on a failed command POST says in one field whether it was refused before anything was stored.
     response.playerCommandRoute = isPlayerCommandRoute(url.pathname, request.method);
     if (!url.pathname.startsWith('/api/')) {
-      if (await serveFile(url.pathname, response, request)) return;
+      // Appearance namespace is routed before serveFile (null = not ours; false = reserved but absent -> 404, never falls through).
+      const appearance = await serveAppearanceStatic(url.pathname, publicRoot, response, request, securityHeaders);
+      if (appearance !== null ? appearance : await serveFile(url.pathname, response, request)) return;
       return json(response, 404, { error: 'not_found' });
     }
     if (!mutationOriginAllowed(request))

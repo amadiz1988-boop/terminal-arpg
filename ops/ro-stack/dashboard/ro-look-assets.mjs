@@ -73,7 +73,7 @@ export function createLookAssets(source) {
 
   const result = (kind, value, fields) => ({
     kind, value, valid: true, found: true, spriteId: null, space: null, itemId: null,
-    weaponType: null, invisible: false, diagnosticCode: null, ...fields,
+    weaponType: null, invisible: false, diagnosticCode: null, assetKind: kind === 'shield' ? 'shield' : kind === 'weapon' ? 'weapon' : null, ...fields,
   });
   const invalid = (kind, value) => result(kind, value, { valid: false, found: false, diagnosticCode: 'INVALID_LOOK_VALUE' });
   const miss = (fields) => ({ ...fields, found: false, diagnosticCode: 'MISSING_RO_ASSET' });
@@ -93,7 +93,9 @@ export function createLookAssets(source) {
     };
   }
   // RBL getWeaponViewID: 0 -> 0; < MAX -> the number is a sprite; else ClassNum (viewId), else weapon type.
+  const assetResult = result;
   function weaponConversion(kind, value) {
+    const result = (kind, value, fields) => assetResult(kind, value, { ...fields, assetKind: 'weapon' });
     if (value === 0) return result(kind, value, { found: false, spriteId: 0, space: 'empty', weaponType: 0 });
     if (value < WEAPON_TYPE_MAX) {
       return result(kind, value, { spriteId: value, space: 'sprite', weaponType: value <= 30 ? value : null });

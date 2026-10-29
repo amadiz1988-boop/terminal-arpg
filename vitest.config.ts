@@ -26,6 +26,7 @@ export default defineConfig({
         'tests/ops/ro-look-asset-mutants.test.ts',
         'tests/ops/odin-eye-mutants.test.ts',
         'tests/ops/world-tree-fixture-process.test.ts',
+        'tests/ops/krm-browser-cleanup-under-delay.test.ts',
         'tests/ops/latency-validity-process.test.ts',
       ] } },
       { test: { name: 'process', environment: 'node', include: [
@@ -46,6 +47,7 @@ export default defineConfig({
         'tests/ops/ro-look-asset-mutants.test.ts',
         'tests/ops/odin-eye-mutants.test.ts',
         'tests/ops/world-tree-fixture-process.test.ts',
+        'tests/ops/krm-browser-cleanup-under-delay.test.ts',
         'tests/ops/latency-validity-process.test.ts',
       ], testTimeout: 120_000, hookTimeout: 120_000 } },
     ],

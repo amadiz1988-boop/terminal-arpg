@@ -34,6 +34,8 @@ G4 的 `--shard js:<normalized-job>-<male|female>` 產該職業性別的全部 r
 
 G5：`--shard js:<job>-<sex>` 同時產 body 全色／四組與 robe；`--shard hair:lo-hi` 產 style 範圍的兩性全色／四組。color0用SPR內盤，其他色只用G1列出的真PAL，缺色不退回。G1b精簡清單沒有hairMap時，`--metadata <原G1 inventory.json>` 提供對照；選材與assemble須傳相同metadata。root依性別表升為`ro-appearance-root-v2`，`hairMap={M:{lookId:style},F:{lookId:style}}`；`lookupHairStyle(root,sex,lookId)`先取性別、再查原lookId，0-based與高ID依G1，不平移。v1 reader仍只收平面數字key；只改schema、不改hairMap會拒絕。全量是否完成以任務報告／實測為準，不由小樣本PASS推定。
 
+職業身份全集：`scripts/data/ro-player-job-universe.json` 由 `node scripts/build-ro-job-universe.mjs --native <rAthena 根> --commit <sha>` 產生（`--check` 驗是否過期），不手寫。來源＝Native `conf/world_tree_job_change.json` 的開放職業（Bard／Dancer 依 `pc_mapid2jobid` 分性別）、已退休學院路由的舊一轉（`terminal_academy_job_change.txt`）、`status_set_viewdata` 的騎乘身體；鍵沿用 Web `ro-asset-resolver.js` 的 body 鍵，與 rAthena id 不符的 Web 鍵列入 `ignoredWebIds`。G1 inventory 產生器以 `--jobs` 讀同一檔決定職業與性別（坐騎照 roBrowser MountTable／AllMountTable 附加）；inventory CLI 傳 `--job-universe <該檔>` 時，任何身份性別缺 body 紀錄即 `JOB_UNIVERSE_UNCOVERED`，不產半套 jobMap。
+
 ## r3 超限組的方向拆包（ASSET-CONTRACT §r5）
 
 只有原 head／robe 合包 encoded >262,144 B 才改按原 group 拆；只有仍超限的 group 再按 dir 0–7 拆。未超組仍用 `group` key，同 entry 可有 `walk` 與 `stand|0`…`stand|7`，同 group 不可混用兩種 key，也不可漏方向。robe 的 `spr/pass/topLayer` 仍在 entry 外層。所有最終 group／direction pack 先一起預檢，再開始該原 pack 的任何落檔；單方向超限時錯誤列出該素材全部失敗的 `group|dir bytes`，不抬限、不記 missing。
@@ -73,3 +75,5 @@ inventory 的 `files[path].variants[]` 可帶 `origin:'kr'`（沒有 `origin`＝
 `--raw-kr <韓版拆包根>`：第二來源檔位於 `<root>/<safePath>`（韓文 UTF-8 路徑，與 `ro-client-kr-feb2026/MANIFEST.csv` 的 `utf8_path` 相同）。選到 `origin:'kr'` 的檔卻沒給 `--raw-kr` 直接失敗；SHA-256 一樣以 inventory 為準。
 
 provenance：驗收 CLI 的 `build-report.json` 的 `sources[]` 每列有 `origin`；分片 checkpoint 有 `sourceOrigins:[[path, origin]]`，assemble 的 `generation.json` 有 `sourceOrigins:{primary:n, kr:m}`（不同路徑計數）。`client` 指紋含 inventory 雜湊，所以加入第二來源會換代。
+
+韓版補件的覆蓋範圍要跟著職業身份全集走：職業專屬披風 ACT（`로브/<披風名>/<性別>/<職業>_<性別>.act`）只有該職業鍵被列入需求時才會被拆出。身份全集擴充後，用同一支產生器（`--jobs <身份全集> --second-source <韓版根>`）重產 inventory，列出 `robe` 記錄 `complete:false` 且缺件路徑存在於韓版 GRF 目錄表者，以 GRF 讀序（`new.grf` 先於 `data.grf`）逐檔 zlib 解到 `<韓版根>/<utf8_path>` 並追加 `MANIFEST.csv`（sha256 重算）；GRF 沒有的不補、不畫替代圖，維持 `MISSING_SOURCE`。
