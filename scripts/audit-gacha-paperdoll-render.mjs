@@ -160,17 +160,17 @@ try {
 
   // ---- renderers -------------------------------------------------------------------------------------------------------------
   const sharp = (await import('sharp')).default;
-  async function renderRap1(lookValue) {
-    return page.evaluate(async (lk) => {
+  async function renderRap1(lookValue, _fields, dir = 0) {
+    return page.evaluate(async ([lk, dir]) => {
       const mount = window.RoAppearancePaperdoll, canvas = document.querySelector('#paperdollAppearance');
       if (!mount || canvas.hidden) return { error: 'appearance paperdoll not mounted' };
-      await mount.update({ look: lk });
+      await mount.update({ look: lk, dir });
       // update() resolves before any rAF callback runs, so draw() starts its own clock at this tick: deterministic frame 0.
       const t = performance.now(); mount.draw(t); mount.draw(t); // 1st call may resize the canvas (clears it); 2nd paints at the same tick
       const w = canvas.width, h = canvas.height;
       let frames = null; try { frames = JSON.parse(canvas.dataset.appearanceFrames); } catch { /* none */ }
       return { w, h, b64: canvas.toDataURL('image/png').split(',')[1], frames };
-    }, lookValue);
+    }, [lookValue, dir]);
   }
   const LEGACY_LAYERS = { headTop: ['paperdollHeadFrontLayer', 'paperdollHeadBackLayer'], headMid: ['paperdollHeadMidFrontLayer', 'paperdollHeadMidBackLayer'], headBottom: ['paperdollHeadLowFrontLayer', 'paperdollHeadLowBackLayer'] };
   async function renderLegacy(lookValue, fields = []) {
@@ -191,9 +191,9 @@ try {
     return { b64: png.toString('base64'), layers, signature };
   }
   const renderOnce = values.mode === 'rap1' ? renderRap1 : (lk, fields) => renderLegacy(lk, fields);
-  async function render(lk, fields) {
+  async function render(lk, fields, dir = 0) {
     for (let attempt = 1; ; attempt += 1) {
-      try { return await renderOnce(lk, fields); } catch (error) {
+      try { return await renderOnce(lk, fields, dir); } catch (error) {
         if (!/crash|closed|disconnected/i.test(String(error)) || attempt >= 3) throw error;
         crashes += 1; await newPage(); await startPage(); await prepareLegacy();
       }
@@ -215,10 +215,10 @@ try {
   }
   await render({ ...NAKED }); await render({ ...NAKED, sex: 0 }); // warm-up: first draws settle the canvas/layout size
   const nakedCache = new Map();
-  async function naked(sex, job) {
-    const key = `${sex}:${job}`;
+  async function naked(sex, job, dir = 0) {
+    const key = `${sex}:${job}:${dir}`;
     if (!nakedCache.has(key)) {
-      const r = await render({ ...NAKED, sex, job });
+      const r = await render({ ...NAKED, sex, job }, [], dir);
       nakedCache.set(key, r.error ? { error: r.error } : { ...r, px: await decode(r.b64) });
     }
     return nakedCache.get(key);
@@ -256,17 +256,25 @@ try {
           if (skipRender) { rec.sexes[sexName] = { status: 'NO_LAYER', resolver: res, diff: 0 }; continue; }
         }
       }
-      const base = await naked(sex, job);
-      const worn = await render(wornLook, fields);
+      // Garments are drawn behind the body on the front-facing directions (original pass 'B'), so a robe counts as drawn when ANY of
+      // the 8 directions shows it (rap1 only; dir 0 first, the other 7 only when dir 0 does not already pass).
+      const dirs = isRobe && values.mode === 'rap1' ? [0, 1, 2, 3, 4, 5, 6, 7] : [0];
+      let base, worn, px, diff, dirUsed = 0;
+      for (const dir of dirs) {
+        base = await naked(sex, job, dir); worn = await render(wornLook, fields, dir); dirUsed = dir;
+        if (worn.error || base.error) break;
+        px = await decode(worn.b64); diff = diffPixels(base.px, px);
+        if (diff > threshold) break;
+      }
       let entry;
       if (worn.error || base.error) entry = { status: 'RENDER_ERROR', error: worn.error ?? base.error, diff: -1 };
       else {
-        const px = await decode(worn.b64), diff = diffPixels(base.px, px);
         const roleFrames = values.mode === 'rap1' ? fields.map((f) => worn.frames?.[f]).filter((v) => Number.isInteger(v) && v >= 0).length : null;
         const drawn = values.mode === 'rap1' ? roleFrames > 0 : null;
         // legacy: the pixel diff only counts when the worn slot's own layer actually painted a sheet (rules out timing noise elsewhere on the doll)
         const paintedLegacy = values.mode === 'legacy' ? !fields.includes('robe') && fields.filter((x) => LEGACY_LAYERS[x]).some((x) => LEGACY_LAYERS[x].some((id) => worn.layers?.[id])) : null;
         entry = { status: diff > threshold && (drawn ?? paintedLegacy ?? true) ? 'DRAWN' : 'NOT_DRAWN', diff, frames: worn.frames ?? null, layers: worn.layers ?? null };
+        if (isRobe) entry.dir = dirUsed;
         const keep = !isRobe || job === 0;
         if (keep || entry.status !== 'DRAWN') {
           const file = path.join('shots', `${row.id}-${sexName}${isRobe ? `-j${job}` : ''}.png`);
