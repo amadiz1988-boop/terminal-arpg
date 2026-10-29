@@ -99,6 +99,23 @@ it('cancels a replaced shard only when the replacement needs a different shard',
   } finally { paused.finish(); await Promise.all(requests); f.cleanup(); }
 });
 
+it('does not let an unrelated bootstrap consumer retain an unneeded stalled shard', async () => {
+  const f = store(), paused = stalled(f, 'shard', 'body');
+  let pending: Promise<unknown> | undefined;
+  try {
+    const loader = createAppearanceLoader({ rootUrl: f.rootUrl, fetch: paused.fetch });
+    pending = loader.request('paperdoll', [need()], 1); await paused.gate;
+    await loader.request('creator', [], 1);
+    loader.release('paperdoll');
+    expect(paused.rows[0].signal?.aborted).toBe(true);
+    await pending;
+    expect(loader.snapshot().root?.schema).toBe('ro-appearance-root-v2');
+    expect(loader.snapshot().consumers).toBe(1);
+    expect(loader.snapshot().absent).toBe(false);
+    expect(f.calls.filter((url: string) => url.startsWith('obj/'))).toHaveLength(0);
+  } finally { paused.finish(); await pending; f.cleanup(); }
+});
+
 it('frees all six occupied shard slots on release while their bodies are stalled', async () => {
   const data = fixture(), assets = Array.from({ length: 6 }, (_, i) => ({ kind: 'body', id: `job${i}`, job: `job${i}`, sex: 'male', ...data }));
   const f = store({ data, assets }), paused = stalled(f, 'shard', 'body', 6);

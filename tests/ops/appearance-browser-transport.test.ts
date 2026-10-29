@@ -1,6 +1,7 @@
 import { it, expect, vi } from 'vitest';
 import { store, need } from './fixtures/appearance-browser-store.mjs';
 import { createAppearanceLoader } from '../../ops/ro-stack/dashboard/appearance-loader.mjs';
+import { fixture } from '../../scripts/lib/ro-appearance-contract-case.mjs';
 
 it.each(['absent', 'identity'])('reads identity object bytes with %s Content-Encoding without confusing raw Content-Length with ref.enc', async coding => {
   const f = store();
@@ -48,6 +49,25 @@ it.each(['gzip', 'br, identity'])('rejects unsupported object Content-Encoding %
     expect(loader.peek(need()).diagnosticCode).toBe('INVALID_RO_ASSET');
     expect(loader.snapshot().totalBytes).toBe(0);
   } finally { f.cleanup(); }
+});
+
+// Header lengths here are encoded lengths retained by native Fetch after br decoding.
+// 16 KiB root + 6 * 8 KiB shards is exactly 64 KiB; one more legal shard must fail.
+it.each([6, 7])('keeps the shared index encoded budget at exactly 64 KiB for %s maximal shards', async count => {
+  const data = fixture(), assets = Array.from({ length: count }, (_, i) => ({ kind: 'body', id: `job${i}`, job: `job${i}`, sex: 'male', ...data }));
+  const f = store({ data, assets }), warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  try {
+    const loader = createAppearanceLoader({ rootUrl: f.rootUrl, fetch: async (url: string, init?: RequestInit) => {
+      const response = await f.fetch(url, init);
+      if (!url.includes('/obj/')) response.headers.set('content-length', url.includes('/root.') ? '16384' : '8192');
+      return response;
+    } });
+    const needs = assets.map(asset => ({ ...need('body'), id: asset.id }));
+    await loader.request('paperdoll', needs, 1);
+    expect(loader.snapshot().absent).toBe(count === 7);
+    if (count === 6) for (const n of needs) expect(loader.peek(n).status).toBe('ready');
+    else expect(f.calls.filter((url: string) => url.startsWith('obj/'))).toHaveLength(0);
+  } finally { warn.mockRestore(); f.cleanup(); }
 });
 
 it.each(['br-mismatch', 'identity-short', 'identity-long'])('enforces representation-specific object lengths for %s', async mode => {
