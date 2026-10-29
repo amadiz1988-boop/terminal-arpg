@@ -24,6 +24,7 @@ import {passwordLoginEnabledFrom, passwordAccountRejection, codedErrorBody} from
 import {serveServiceEntryMedia, verifyServiceMedia, isVerifiedServiceMedia, verifiedServiceMediaHeaders, etagMatches} from './dashboard/service-entry-media-http.mjs';
 import {readServiceMediaManifest} from './dashboard/service-media-list.mjs';
 import {serveStaticContent, staticCacheControl} from './dashboard/static-content.mjs';
+import {serveAppearanceStatic} from './dashboard/appearance-static.mjs';
 import {createDashboardStaticTarget} from './dashboard-static-files.mjs';
 import {compressReadonly} from './http-compression.mjs';
 import {petRouteDisabled, petPreferenceRequest, petsDisabledBody} from './pet-feature.mjs';
@@ -7753,6 +7754,8 @@ function isAdminSurfaceHost(request) {
   return adminSurfaceHosts.has(host);
 }
 async function serveFile(pathname, response, request) {
+  const appearance = await serveAppearanceStatic(pathname, publicRoot, response, request, securityHeaders);
+  if (appearance !== null) return appearance;
   const isPublic = pathname.startsWith('/ro/');
   // Admin host root must redirect to the Server Ops document at its REAL url so
   // that the document's relative assets (./server-ops.js, styles) resolve under
