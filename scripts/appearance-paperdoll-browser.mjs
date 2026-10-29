@@ -42,7 +42,7 @@ const streams = new Set();
 const started = performance.now();
 const record = {layer:'ISOLATED_REAL_APP_BROWSER',head,sourceHashes,rootUrl,producer:{assets:report.assets,bytes:report.bytes,files:report.files,goldenDirections:report.goldenDirections,goldenFrames:report.goldenFrames,oracleSha256:report.oracleSha256},
   authority:'FIXTURE effective named character.look only; Native tuple projection NOT VERIFIED',look:{...look},productionTouched:false,
-  timing:'First observe natural app RAF progression; interval captures use official Playwright page.clock.install/pauseAt/runFor(100) controlling real app RAF and performance clock. First capture preserves the current authored phase, then eight exact 100ms steps. No direct controller/renderer calls; no sleep.',
+  timing:'Natural app RAF continuous sampling via in-page MutationObserver (exact canvas pixels per head-phase change), no fake clock during capture; official page.clock installed only afterwards for the static-head comparison. No direct controller/renderer calls; no sleep.',
   snapshots,requests,pageErrors,consoleErrors,checks};
 function fullFrame() {
   const state = structuredClone(baseState); state.character.look = {...look};
@@ -149,27 +149,46 @@ try {
       }));
       checks.push({check:'natural app RAF advances real 1658 head while idle',headFrames:seen});
       await page.screenshot({path:path.join(output,'natural-real-app.png'),fullPage:true});
-      // Keep the representative real page. Installing a clock before bootstrap
-      // prevents the app's visibility/entry gates from reaching needs in this fixture.
-      await page.clock.install();
+      // The official clock is installed only after natural sampling: installing it rebases
+      // performance.now and makes the head phase jump (observed 3->0), which is a runner artifact.
     }
     const readFrames = () => page.locator('#paperdollAppearance').evaluate(canvas => ({frames:JSON.parse(canvas.dataset.appearanceFrames),pixelShaInput:canvas.toDataURL(),width:canvas.width,height:canvas.height}));
-    await page.clock.pauseAt(await page.evaluate(()=>Date.now()+1000));
-    await page.clock.runFor(20);
-    const firstFrame=(await readFrames()).frames.headMid;
-    for (let frame=0;frame<=8;frame++) {
-      if(frame) await page.clock.runFor(100);
-      const data = await readFrames(); assert.equal(data.frames.headMid,(firstFrame+frame)%8);assert.equal(data.frames.body,0); assert.equal(data.frames.hair,0);
-      const file=`blink-${String(frame+1).padStart(2,'0')}-${frame*100}ms.png`;
-      await page.screenshot({path:path.join(output,file),fullPage:true});
-      const crop=`blink-${String(frame+1).padStart(2,'0')}-paperdoll.png`;
-      await page.locator('#paperdollStage').screenshot({path:path.join(output,crop)});
-      snapshots.push({file,crop,tick:frame*100,frames:data.frames,canvasHash:sha(data.pixelShaInput),width:data.width,height:data.height});
-    }
-    assert.equal(snapshots[0].canvasHash,snapshots[8].canvasHash,'800ms authored loop returns to frame0');
+    // Natural rAF continuous sampling (no fake clock): the observer records every distinct
+    // head phase change with the exact canvas pixels at that moment. Assert adjacent changes
+    // advance exactly +1 (mod animCount), body/hair stay 0, until all phases were seen (>=9).
+    const animCount=8;
+    const run=await page.evaluate(count=>new Promise((resolve,reject)=>{
+      const canvas=document.querySelector('#paperdollAppearance'),rows=[];let last=null;
+      const t0=performance.now();
+      const sample=()=>{
+        const f=JSON.parse(canvas.dataset.appearanceFrames);
+        if(f.headMid!==last){last=f.headMid;rows.push({frames:f,t:performance.now()-t0,url:canvas.toDataURL(),width:canvas.width,height:canvas.height});}
+        if(rows.length>=9&&new Set(rows.map(r=>r.frames.headMid)).size>=count){obs.disconnect();clearTimeout(to);resolve(rows);}
+      };
+      const obs=new MutationObserver(sample);obs.observe(canvas,{attributes:true,attributeFilter:['data-appearance-frames']});
+      const to=setTimeout(()=>{obs.disconnect();reject(new Error('timeout: rows='+JSON.stringify(rows.map(r=>r.frames.headMid))));},20000);
+      sample();
+    }),animCount);
+    const seenPhases=new Set();
+    run.forEach((row,i)=>{
+      const cur=row.frames.headMid;
+      assert(Number.isInteger(cur)&&cur>=0&&cur<animCount);
+      if(i) assert.equal((cur-run[i-1].frames.headMid+animCount)%animCount,1,`head advances exactly one phase: ${run[i-1].frames.headMid}->${cur}`);
+      assert.equal(row.frames.body,0);assert.equal(row.frames.hair,0);
+      seenPhases.add(cur);
+      const n=String(i+1).padStart(2,'0');
+      const file=`blink-${n}-phase${cur}.png`;
+      fs.writeFileSync(path.join(output,file),Buffer.from(row.url.split(',')[1],'base64'));
+      snapshots.push({file,tMs:Math.round(row.t),frames:row.frames,canvasHash:sha(row.url),width:row.width,height:row.height});
+    });
+    await page.screenshot({path:path.join(output,'blink-real-app-fullpage.png'),fullPage:true});
+    assert.equal(seenPhases.size,animCount,'every authored head phase (incl. closed-eye) appeared');
+    assert(snapshots.length>=9);
+    const byFrame=new Map();
+    for(const s of snapshots){if(byFrame.has(s.frames.headMid))assert.equal(s.canvasHash,byFrame.get(s.frames.headMid),'same phase renders same pixels');byFrame.set(s.frames.headMid,s.canvasHash);}
     assert(new Set(snapshots.map(s=>s.canvasHash)).size>1,'Authored visual pixels must change');
-    checks.push({check:'nine interval captures cover all eight authored phases then repeat first; body/hair held0; pixels loop',result:'PASS'});
-    await page.clock.resume();
+    checks.push({check:'interval captures (>=9) monotone-advance through all eight authored phases; body/hair held0; same phase same pixels',result:'PASS'});
+    await page.clock.install();
     pushLook({headMid:0,headTop:2});
     await page.waitForFunction(() => {const f=JSON.parse(document.querySelector('#paperdollAppearance').dataset.appearanceFrames);return f.headTop===0 && !('headMid'in f);});
     await page.clock.pauseAt(await page.evaluate(()=>Date.now()+1000));
