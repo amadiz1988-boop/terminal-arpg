@@ -20,6 +20,10 @@ const cases = [
     edits: [["'Cache-Control': 'private, no-cache'", "'Cache-Control': 'public, no-cache'"]]},
   {name: 'fixed-etag-gacha', file: 'ops/ro-stack/gacha-media.mjs', edits: [[FIXED, FIXED_TO]]},
   {name: 'fixed-etag-auction', file: 'ops/ro-stack/auction-media.mjs', edits: [[FIXED, FIXED_TO]]},
+  {name: 'auction-always-rehash', file: 'ops/ro-stack/auction-media.mjs', edits: [['if (!known || known.key !== statKey(st)', 'if (true || !known || known.key !== statKey(st)']]},
+  {name: 'auction-stat-ignores-mtime', file: 'ops/ro-stack/auction-media.mjs', edits: [['[st.size, st.mtimeMs, st.ctimeMs, st.ino]', '[st.size, st.ino]']]},
+  {name: 'auction-rehash-accepts-drift', file: 'ops/ro-stack/auction-media.mjs', edits: [['await hashHandle(handle, st.size) !== entry.sha256', '(await hashHandle(handle, st.size), false)']]},
+  {name: 'auction-cache-ignores-record', file: 'ops/ro-stack/auction-media.mjs', edits: [['known.sha256 !== entry.sha256 || ', '']]},
 ];
 for (const item of cases) {
   test(item.name + ' is killed', {timeout: 60_000}, () => {
