@@ -3,6 +3,31 @@ import { store, need } from './fixtures/appearance-browser-store.mjs';
 import { createAppearanceLoader } from '../../ops/ro-stack/dashboard/appearance-loader.mjs';
 import { fixture } from '../../scripts/lib/ro-appearance-contract-case.mjs';
 
+it('reserves CPU plus bitmap overlap before factories run, then retains only bitmap pixels', async () => {
+  const f = store();
+  try {
+    let started!: () => void, unblock!: () => void;
+    const gate = new Promise<void>(r => { started = r; }), barrier = new Promise<void>(r => { unblock = r; });
+    const frames: Array<{ rgba: Uint8ClampedArray | null }> = [];
+    const loader = createAppearanceLoader({ rootUrl: f.rootUrl, fetch: f.fetch, budgetBytes: 32, decode: async frame => {
+      frames.push(frame); started(); await barrier;
+      return { close() {} };
+    } });
+    const pending = loader.request('paperdoll', [need()], 1); await gate;
+    try {
+      // The real producer fixture has 16 decoded bytes; the copying image factory may own another 16.
+      expect(loader.snapshot().reservedBytes).toBe(32);
+      expect(loader.snapshot().totalBytes).toBe(loader.snapshot().budgetBytes);
+    } finally { unblock(); await pending; }
+    const object = loader.peek(need()).objects[0];
+    expect(object.dec).toBe(16); expect(object.images).toHaveLength(2);
+    expect(frames.map(frame => frame.rgba)).toEqual([null, null]);
+    expect(object.sprite.frames.map((frame: { rgba: unknown }) => frame.rgba)).toEqual([null, null]);
+    expect(loader.snapshot().reservedBytes).toBe(0);
+    expect(loader.snapshot().decodedBytes).toBe(16);
+  } finally { f.cleanup(); }
+});
+
 it('bounds rejected-need metadata over consumer generations and requires explicit release at saturation', async () => {
   const data = fixture(), f = store({ assets: Array.from({ length: 1025 }, (_, i) => ({ kind: 'head', id: i + 1, sex: 'male', ...data })) });
   try {
