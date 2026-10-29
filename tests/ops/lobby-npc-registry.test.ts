@@ -202,12 +202,41 @@ describe('subject (the character the lobby holds in the middle; our layout file,
   });
 });
 
+describe('shockCutout (the transparent shock frame laid over the UI; in our layout file, the manifest is never edited)', () => {
+  const LAYOUT_URL = '/lobby-showcase-layout.json';
+  const layoutWith = (cutout: unknown) => ({sins: Object.fromEntries(IDS.map(id => [id, {idle: {point: [0.6, 0.3]}, shock: {point: [0.55, 0.4]}, ...(id === 'lust' ? {shockCutout: cutout} : {})}]))});
+  const cutoutOf = async () => { const {pick} = await registry(); await (await pick('lust'))!.mount(scene() as never); return calls.film[0][1].cutout; };
+  it('hands the layout path to filmStage under the asset root', async () => {
+    served[SINS_URL] = manifest(); served[LAYOUT_URL] = layoutWith('frames/lust-shock-cutout.png');
+    expect(await cutoutOf()).toEqual({src: '/api/auction/assets/frames/lust-shock-cutout.png'});
+  });
+  it("ignores a manifest shockCutout: only the layout counts", async () => {
+    served[SINS_URL] = manifest({sins: [0, 1, 2, 3, 4, 5, 6].map(i => ({...sinEntry(i), shockCutout: 'frames/x.png'} as Sin))}); served[LAYOUT_URL] = layoutWith(undefined);
+    expect(await cutoutOf()).toBeUndefined();
+  });
+  it.each([['a path that climbs out', '../secret.png'], ['not a string', 7], ['an absolute path', '/etc/passwd']])('%s: no cutout, the sin still mounts', async (_label, bad) => {
+    served[SINS_URL] = manifest(); served[LAYOUT_URL] = layoutWith(bad);
+    expect(await cutoutOf()).toBeUndefined();
+    expect(calls.film[0][1].focus).toBeDefined();
+  });
+});
+
 describe('the shipped layout file', () => {
   const read = (path: string) => JSON.parse(readFileSync(new URL('../../' + path, import.meta.url), 'utf8'));
   const shipped = read('ops/ro-stack/dashboard/lobby-showcase-layout.json'), record = read('docs/project-control/world-tree-auction-v1-private-assets.json');
   it('was measured against the manifest the private asset record holds (a new manifest means measure again)', () => {
     expect(shipped.manifestSha256).toBe(record.manifestSha256);
     expect(record.files.find((f: {path: string}) => f.path === 'manifest.json').sha256).toBe(shipped.manifestSha256);
+  });
+  it('gives each of the seven sins its own cutout: a safe relative path, frames/<id>-shock-cutout*.png', () => {
+    const SAFE_PATH = /^(?!.*\.\.)[A-Za-z0-9_][A-Za-z0-9_./-]*$/;
+    for (const id of IDS) {
+      const path = shipped.sins[id].shockCutout;
+      expect(typeof path, id).toBe('string');
+      expect(SAFE_PATH.test(path), id).toBe(true);
+      expect(path, id).toMatch(new RegExp('^frames/' + id + '-shock-cutout[A-Za-z0-9_-]*\\.png$'));
+    }
+    expect(shipped.sins.pride.shockCutout).toBe('frames/pride-shock-cutout-v3.png');   // SAM-gated redo; v1 / v2 files stay untouched
   });
   it('has a valid idle and shock face and box (and no second copy of the point) for each of the seven sins, and nothing else', () => {
     expect(Object.keys(shipped.sins)).toEqual(IDS);

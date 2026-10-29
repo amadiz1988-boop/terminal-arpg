@@ -8,6 +8,7 @@
 //     film-stage plays them as ambient 'full-loop' (native 8 s loop, a click calls shock()). Framing is focusMode 'subject': where the
 //     character is (face rectangle per segment, centred by its middle; the file also holds the body box, which nothing reads yet) comes from our own
 //     lobby-showcase-layout.json keyed by sin id, and is held in the middle of the cover-fitted frame; a sin the layout does not list (or no layout) falls back to the focus points alone.
+//     The optional shockCutout in that same layout entry is the transparent shock frame film-stage lays over the UI during the shock segment.
 //   Draconia: read npcs/draconia-manifest.json through the same private route and film adapter;
 //     our layout.npcs holds their measured framing and defaultShowcase selects the no-choice default.
 //   Other NPCs: 卡普拉, 五疼遊戲, 女武神, 川普 reuse their existing stage and their own timeline.
@@ -72,8 +73,11 @@ function filmShowcase(item, layout, kind, tl) {
   if (subject === null) return null;
   const film = {id: item.id, src: ASSET_ROOT + item.video, poster: ASSET_ROOT + item.poster};
   const timing = Object.freeze({shockAt: tl.shockAt, hitAt: tl.shockHit, shockEnd: tl.returnAt});
+  // Optional breakout cutout: a missing or malformed path means no overlay, not a dropped showcase.
+  const id = item.id, cutoutPath = layout?.sins?.[id]?.shockCutout;
+  const cutout = typeof cutoutPath === 'string' && SAFE_PATH.test(cutoutPath) ? {src: ASSET_ROOT + cutoutPath} : undefined;
   return {id: item.id, kind, label: item.name, poster: film.poster,
-    mount: async (scene, {onShockWindow} = {}) => bindShock(scene, filmStage(scene, {film, timing, ambient: 'full-loop', music: false, className: 'lobby', focus: {idle: item.idleFocus, shock: item.shockFocus}, focusMode: 'subject', subject, onShockWindow})),
+    mount: async (scene, {onShockWindow} = {}) => bindShock(scene, filmStage(scene, {film, timing, ambient: 'full-loop', music: false, className: 'lobby', focus: {idle: item.idleFocus, shock: item.shockFocus}, focusMode: 'subject', subject, onShockWindow, cutout})),
   };
 }
 function sinShowcases(manifest, layout) {

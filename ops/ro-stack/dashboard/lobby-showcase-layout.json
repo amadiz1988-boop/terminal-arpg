@@ -1,8 +1,9 @@
 {
- "comment": "Where the character is on each sin film (0-1 of the source frame): face = the face rectangle [left, top, right, bottom] (hairline to chin, cheek to cheek), box = head to lowest visible point. The lobby centres the FACE (the middle of the face rectangle) horizontally in the cover-fitted frame, not the body; the body box is kept for later and nothing reads it yet. Face rectangles were read by eye on the stills in the private asset folder with a 0.02 grid and checked by overlay (no anime face detector ships with the focus package); box = anime-segmentation isnetis mask. Layout data of ours; the user-provided manifest is never edited. manifestSha256 = the manifest these were measured against (docs/project-control/world-tree-auction-v1-private-assets.json); a test fails when the record moves on.",
+ "comment": "Where the character is on each sin film (0-1 of the source frame): face = the face rectangle [left, top, right, bottom] (hairline to chin, cheek to cheek), box = head to lowest visible point. The lobby centres the FACE (the middle of the face rectangle) horizontally in the cover-fitted frame, not the body; the body box is kept for later and nothing reads it yet. Face rectangles were read by eye on the stills in the private asset folder with a 0.02 grid and checked by overlay (no anime face detector ships with the focus package); box = anime-segmentation isnetis mask. shockCutout = the transparent shock character laid over the UI by the shared film-stage. Layout data of ours; the user-provided manifest is never edited. manifestSha256 = the manifest these were measured against (docs/project-control/world-tree-auction-v1-private-assets.json); a test fails when the record moves on.",
  "manifestSha256": "83efbf99ca436e9753f80fd2dae12167efd624f1ddb293d02e269efbc11e31d7",
  "sins": {
   "pride": {
+   "shockCutout": "frames/pride-shock-cutout-v3.png",
    "idle": {
     "face": [
      0.6,
@@ -33,6 +34,7 @@
    }
   },
   "wrath": {
+   "shockCutout": "frames/wrath-shock-cutout-v3.png",
    "idle": {
     "face": [
      0.54,
@@ -63,6 +65,7 @@
    }
   },
   "envy": {
+   "shockCutout": "frames/envy-shock-cutout-v3.png",
    "idle": {
     "face": [
      0.545,
@@ -93,6 +96,7 @@
    }
   },
   "greed": {
+   "shockCutout": "frames/greed-shock-cutout-v3.png",
    "idle": {
     "face": [
      0.6,
@@ -123,6 +127,7 @@
    }
   },
   "lust": {
+   "shockCutout": "frames/lust-shock-cutout-v3.png",
    "idle": {
     "face": [
      0.575,
@@ -153,6 +158,7 @@
    }
   },
   "gluttony": {
+   "shockCutout": "frames/gluttony-shock-cutout-v3.png",
    "idle": {
     "face": [
      0.585,
@@ -183,6 +189,7 @@
    }
   },
   "sloth": {
+   "shockCutout": "frames/sloth-shock-cutout-v3.png",
    "idle": {
     "face": [
      0.665,
