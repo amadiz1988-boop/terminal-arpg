@@ -33,8 +33,10 @@ body:has(#game:not(.hidden)) {
   box-shadow: 0 12px 34px rgb(10 20 40 / 28%), inset 0 1px 0 rgb(255 255 255 / 70%);
 }
 
-/* Edge-hugging layout variables (DESIGN 6.3). Defined only; no rule reads them yet (P1-A/C/E/G do).
- * Right-side twin of --edge-x is --edge-x-right because one variable cannot follow both insets. */
+/* Edge-hugging layout variables (DESIGN 6.3). P1-G reads them for the function pages: page edge, card gap, card radius, bottom reserve.
+ * Right-side twin of --edge-x is --edge-x-right because one variable cannot follow both insets.
+ * --bottom-reserve is the one bottom padding every phone page and the pet layer share: the bottom bar, the Home-indicator inset and one card gap
+ * (the bar is 2px taller than --bottom-bar-h because of its border, so the extra gap keeps the last card clear of it). */
 :root {
   --edge-x: 0px;
   --edge-x-right: 0px;
@@ -42,6 +44,7 @@ body:has(#game:not(.hidden)) {
   --card-radius: 10px;
   --top-bar-h: 48px;
   --bottom-bar-h: 60px;
+  --bottom-reserve: calc(var(--bottom-bar-h) + env(safe-area-inset-bottom) + var(--card-gap));
 }
 @media (max-width: 720px) {
   :root {
@@ -72,7 +75,7 @@ body:has(#game:not(.hidden)) {
 
 #game .window:not(.ro-ui-primitive) {
   border: 1px solid var(--glass-line) !important;
-  border-radius: 10px;
+  border-radius: var(--card-radius);
   overflow: hidden;
   background: var(--glass-fill) !important;
   background-image: none !important;
@@ -216,6 +219,9 @@ body:has(#game:not(.hidden)) {
   backdrop-filter: blur(16px) saturate(140%);
   box-shadow: 0 6px 18px rgb(10 20 40 / 18%);
 }
+@media (max-width: 720px) {
+  #game .hunt-toolbar { border-radius: var(--card-radius) !important; }
+}
 #game .hunt-toolbar .ro-subtabs > button,
 #game .hunt-toolbar .hunt-action {
   min-height: 34px;
@@ -342,7 +348,7 @@ body:has(#game:not(.hidden)) {
 #game .ro-status-window,
 #game .ro-equipment-window {
   border: 1px solid var(--glass-line) !important;
-  border-radius: 10px;
+  border-radius: var(--card-radius);
   overflow: hidden;
   background: var(--glass-fill) !important;
   background-image: none !important;

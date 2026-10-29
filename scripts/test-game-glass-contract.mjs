@@ -38,8 +38,14 @@ test('protected login, character select, r017 shadow and shared styles are uncha
   // STYLES_CSS_SHA256 is the sha256 of the whole file with CRLF normalised to LF. It equals 743b696b1 (the previous pin,
   // 96d9b30a...) minus exactly one block: the retired <=650px fixed bottom-bar rule, ".tabs { position: fixed; left: 0;
   // right: 0; bottom: 0; margin: 0; padding: 5px 4px; background: #d9dedb; z-index: 10; }" (10 lines, formerly styles.css:1562-1571).
+  // G8L-211 P1-G (D31 rule-authorised): values only, nothing else in styles.css moved. Lines are P1-C head 34b5f23ed numbers:
+  //   :5 root background #2d4926 -> #1e1238 (status-bar colour, DESIGN 6.2); :13-15 body green gradient removed (body rule :10-16 keeps margin/min-height);
+  //   :25 .desktop gap 8px -> var(--card-gap); :997 .panel.active gap 8px -> var(--card-gap);
+  //   :1529 (<=650px) .desktop padding 5px 4px 76px -> 5px var(--edge-x-right) var(--bottom-reserve) var(--edge-x);
+  //   :1855 and :1862 (<=650px pet layer / reaction bubble) bottom calc(94px + inset) -> var(--bottom-reserve);
+  //   :4666 (<=650px) .desktop padding-bottom calc(92px + inset) -> var(--bottom-reserve).
   // Any other edit to styles.css still fails here.
-  const STYLES_CSS_SHA256='ff526662757759a472bd4c064f52ced827ee6546d1bb09df5412178a26228aab';
+  const STYLES_CSS_SHA256='2efef034be467a8f3e1dbfa8e3d024f26a23002e7acfcd4d135bce375b386498';
   assert.equal(createHash('sha256').update(read(web+'styles.css')).digest('hex'),STYLES_CSS_SHA256,'styles.css');
   assert.ok(html.includes(dashboardAssetUrl('ro-ui-kit.css')+'"'));
 });
