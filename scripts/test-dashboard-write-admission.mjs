@@ -320,10 +320,11 @@ test('character creation retains admission through its necessary starter invento
   t.after(() => { firstRelease.resolve(); otherRelease.resolve(); });
   const statements = [];
   const create = vm.runInNewContext(functionsNamed(['createCharacterOnce']) + '\ncreateCharacterOnce', {
-    databaseWriteAdmission: queue, newCharacterSql,
+    newCharacterSql,
     characterPattern: /^[a-z]+$/, characterNameMaxBytes: 23, reservedCharacterNames: new Set(['server']),
     Buffer, Date, renewalStartStatusPoints: 48, escapeSql: value => value,
-    sql: statement => /^SELECT/.test(statement) ? Promise.resolve('') : queue.run('account:10', async () => {
+    sql: (statement, _category, key) => /^SELECT/.test(statement) ? Promise.resolve('') : queue.run(key, async () => {
+      assert.equal(key, 'account:10');
       statements.push(statement);
       if (statements.length === 1) { firstStarted.resolve(); await firstRelease.promise; }
       return '';
@@ -341,10 +342,10 @@ test('character creation retains admission through its necessary starter invento
   const reply = await result;
   assert.equal(reply.error, undefined, 'saved character must not lose its necessary initialization to admission');
   assert.equal(reply.value, true);
-  assert.equal(statements.length, 2);
+  assert.equal(statements.length, 1, 'necessary initialization must not need a second admission');
   assert.match(statements[0], /INSERT INTO `char`/);
-  assert.match(statements[1], /INSERT INTO inventory/);
-  assert.match(statements[1], /web_character_grants/);
+  assert.match(statements[0], /INSERT INTO inventory/);
+  assert.match(statements[0], /web_character_grants/);
   await flush();
   assert.equal(queue.stats().active, 0);
   assert.equal(queue.stats().waiting, 0);

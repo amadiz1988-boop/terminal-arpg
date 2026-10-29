@@ -4529,10 +4529,7 @@ async function createCharacterOnce(account, name, hair, hairColor, sex) {
   const statements = newCharacterSql({accountId: account.accountId, name, hair, hairColor, sex,
     statusPoints: renewalStartStatusPoints,
     now: Date.now(), escape: escapeSql});
-  await databaseWriteAdmission.run(`account:${Number(account.accountId)}`, async () => {
-    await sql(statements.slice(0, 2).join('\n'));
-    await sql(statements.slice(2).join('\n'));
-  });
+  await sql(statements.join('\n'), 'player_required', `account:${Number(account.accountId)}`);
   return true;
 }
 
