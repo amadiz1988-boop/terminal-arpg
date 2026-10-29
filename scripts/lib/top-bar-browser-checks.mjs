@@ -304,6 +304,22 @@ export async function topBarChecks({transform} = {}) {
     assert.deepEqual(phone.errors, [], 'no page errors on the phone');
     await phone.close();
 
+    // r3e / r3d-7: installed iOS web app starts BELOW its opaque status bar. The content viewport is 393x805,
+    // with top inset 0; the approved 5px margin is not an extra 59px pretend safe area. Notched browsers still respect their inset.
+    const pwa = await openPage(browser, server, {...PHONE, height: 805, insets: {top: 0, bottom: 34, left: 0, right: 0}});
+    await push(pwa, PUSH_A);
+    for (const [inset, expected] of [[0, 5], [59, 59], [24, 24]]) {
+      await (await pwa.context().newCDPSession(pwa)).send('Emulation.setSafeAreaInsetsOverride', {insets: {top: inset, bottom: 34, left: 0, right: 0}});
+      const m = await measure(pwa);
+      assert.equal(m.topBarAvatar.top, expected, `avatar top is max(5px, safe area ${inset})`);
+      assert.equal(m.actions.top, expected, `right actions share the avatar top at inset ${inset}`);
+      const rails = await pwa.evaluate(() => ['.lobby-controls', '.side-rail'].map(selector => {
+        const e = document.querySelector(selector); return {selector, top: e.getBoundingClientRect().top};
+      }));
+      for (const rail of rails) assert.equal(rail.top, m.bar.bottom + 8, `${rail.selector} follows the actual top group at inset ${inset}, without a second safe-area margin`);
+    }
+    await pwa.close();
+
     // 12. Android 412x915 (inset 24) and desktop 1440x900 (no inset, pieces in the 980px column).
     const android = await openPage(browser, server, ANDROID); await push(android, PUSH_A);
     const a = await measure(android);
