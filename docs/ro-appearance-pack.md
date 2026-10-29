@@ -75,3 +75,5 @@ inventory 的 `files[path].variants[]` 可帶 `origin:'kr'`（沒有 `origin`＝
 `--raw-kr <韓版拆包根>`：第二來源檔位於 `<root>/<safePath>`（韓文 UTF-8 路徑，與 `ro-client-kr-feb2026/MANIFEST.csv` 的 `utf8_path` 相同）。選到 `origin:'kr'` 的檔卻沒給 `--raw-kr` 直接失敗；SHA-256 一樣以 inventory 為準。
 
 provenance：驗收 CLI 的 `build-report.json` 的 `sources[]` 每列有 `origin`；分片 checkpoint 有 `sourceOrigins:[[path, origin]]`，assemble 的 `generation.json` 有 `sourceOrigins:{primary:n, kr:m}`（不同路徑計數）。`client` 指紋含 inventory 雜湊，所以加入第二來源會換代。
+
+韓版補件的覆蓋範圍要跟著職業身份全集走：職業專屬披風 ACT（`로브/<披風名>/<性別>/<職業>_<性別>.act`）只有該職業鍵被列入需求時才會被拆出。身份全集擴充後，用同一支產生器（`--jobs <身份全集> --second-source <韓版根>`）重產 inventory，列出 `robe` 記錄 `complete:false` 且缺件路徑存在於韓版 GRF 目錄表者，以 GRF 讀序（`new.grf` 先於 `data.grf`）逐檔 zlib 解到 `<韓版根>/<utf8_path>` 並追加 `MANIFEST.csv`（sha256 重算）；GRF 沒有的不補、不畫替代圖，維持 `MISSING_SOURCE`。
