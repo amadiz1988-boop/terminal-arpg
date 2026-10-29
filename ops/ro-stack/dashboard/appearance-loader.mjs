@@ -95,7 +95,10 @@ export function createAppearanceLoader({ rootUrl, expectedRoot = rootUrl, fetch:
   }
   function selection(k, shard) {
     const entry = k.kind === 'body' ? shard.body[k.color]?.[k.group] : k.kind === 'hair' ? shard.entries[`${k.id}-${k.sex}`]?.[k.color]?.[k.group] : k.kind === 'robe' ? shard.robe[k.id] : shard.entries[k.id]?.[k.sex];
-    if (!entry) return { error: 'MISSING_RO_ASSET' };
+    if (!entry) {
+      const colorExists = k.kind === 'body' ? shard.body[k.color] : k.kind === 'hair' ? shard.entries[`${k.id}-${k.sex}`]?.[k.color] : undefined;
+      return { error: colorExists ? 'ACTION_MISSING' : 'MISSING_RO_ASSET' };
+    }
     const names = entry.groups ? Object.keys(GROUPS).filter(g => entry.groups.includes(GROUPS[g])) : [k.group];
     if (!names.includes(k.group)) return { error: 'ACTION_MISSING' };
     if (!entry.objects) return { entry, refs: [{ entry, names }] };
