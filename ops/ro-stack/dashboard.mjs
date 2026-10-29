@@ -463,6 +463,12 @@ stateSseBroker.relay?.onEvent((event) => {
 persistentAgentResultWake.listen((hint) => {
   stateSseBroker.wake({ characterId: hint?.characterId ?? null });
 });
+// Readiness is a projection of accepted state, not a raw-frame capability. Register after all cache consumers.
+stateSseBroker.relay?.onEvent((event) => {
+  if (['full', 'gone', 'resync', 'social'].includes(event.type) ||
+      (event.type === 'delta' && ['rev', 'owner', 'own', 'mode', 'resident'].some(key => event.f?.[key] !== undefined)))
+    stateSseBroker.publishChatReadiness(event.cid, pushedChatCapabilities);
+});
 let rathenaMapCachePromise = null;
 const mutationMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const rankingClassIds = new Set([0, 1, 2, 3, 4, 5, 6, 21, 23, 24, 25, 4046]);
@@ -6100,6 +6106,17 @@ const connectionChatCache = createConnectionChatCache({
       guild: restrictChatCapability(guildChatCapability(input), pushed?.guildText)};
   },
 });
+function pushedChatCapabilities(account) {
+  const capability = connectionChatCache.current(account);
+  return {
+    publicText: {outbound: capability.outbound, inbound: true, reason: capability.reason},
+    systemText: {outbound: false, inbound: true, reason: null},
+    partyText: capability.party, privateText: capability.whisper, globalText: capability.global, guildText: capability.guild,
+    emotion: emotionCapability(capability), voice: voiceMessages.outbound(capability),
+    voiceMaxDurationMs: voiceMessages.config.maxDurationMs,
+    voiceRecorder: {audioBitsPerSecond: voiceMessages.config.audioBitsPerSecond, stopLeadMs: voiceMessages.config.stopLeadMs, maxBytes: voiceMessages.config.maxBytes},
+  };
+}
 async function readPublicChatCapability(account) {
   return connectionChatCache.read(account);
 }

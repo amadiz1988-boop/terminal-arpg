@@ -112,6 +112,10 @@ function createCharacterBaseline(load) {
       if (generation !== undefined)
         entry.subscribedGeneration = Math.max(entry.subscribedGeneration ?? 0, generation);
     },
+    current(account) {
+      const entry = cache.get(key(account));
+      return entry && !entry.invalidated ? entry : null;
+    },
     async read(account) {
       const entry = cache.get(key(account));
       if (!entry) return null;
@@ -151,6 +155,8 @@ export function createConnectionChatCache({load, input, project}) {
       await cache.connect(account);
     },
     accept: event => cache.accept(event),
+    // Accepted pushes project synchronously after the mirror/cache update; never await an admission or read SQL here.
+    current: account => project(account, input(account, cache.current(account)?.value)),
     async read(account) {
       const baseline = (await cache.read(account))?.value;
       return project(account, input(account, baseline));
