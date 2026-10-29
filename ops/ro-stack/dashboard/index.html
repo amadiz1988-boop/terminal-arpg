@@ -29,6 +29,7 @@
     <link rel="stylesheet" href="/game-glass.css" />
     <link rel="stylesheet" href="/hunt-settings.css" />
     <link rel="stylesheet" href="/mobile-nav.css" />
+    <link rel="stylesheet" href="/lobby-stage.css" />
     <link rel="stylesheet" href="/game-background.css" />
     <link rel="stylesheet" href="/compact-bar.css" />
     <link rel="stylesheet" href="/chat-emotes.css" />
@@ -483,18 +484,20 @@
         >
       </section>
       <nav class="tabs">
-        <button class="active" data-tab="hunt">掛機</button
+        <button data-tab="hunt">掛機</button
         ><button data-tab="quests">世界樹</button
-        ><button data-tab="character">能力</button
-        ><button data-tab="skills">技能</button
+        ><button class="active" data-tab="lobby">大廳</button
         ><button data-tab="equipment">裝備</button
         ><button data-tab="inventory">道具</button
+        ><button data-tab="character">能力</button
+        ><button data-tab="skills">技能</button
         ><button data-tab="mapInfo">地圖情報</button
         ><button data-tab="rankings">排行榜</button
         ><button data-tab="mail">郵件<span id="mainMailBadge" aria-label="郵件提醒"></span></button
         ><button data-tab="system">系統</button>
       </nav>
-      <section id="hunt" class="panel active" data-pet-anchor="automation">
+      <section id="lobby" class="panel active" aria-label="大廳"></section>
+      <section id="hunt" class="panel" data-pet-anchor="automation">
         <div class="hunt-toolbar">
           <div class="ro-subtabs" role="tablist" aria-label="掛機" data-subtabs="hunt">
             <button type="button" role="tab" class="active" data-subtab="monitor">監控</button
@@ -1378,6 +1381,7 @@
     <script src="/minimap-presence.js" defer></script>
     <script src="/odin-eye.js" defer></script>
     <script type="module" src="/hunt-settings.js"></script>
+    <script type="module" src="/lobby-stage.mjs"></script>
     <script src="/panel-subtabs.js" defer></script>
     <script src="/world-map-grid-config.js" defer></script>
     <script src="/world-map-grid.js" defer></script>

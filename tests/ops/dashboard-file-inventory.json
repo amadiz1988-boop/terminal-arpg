@@ -396,6 +396,14 @@
     "kind": "伺服器專用"
   },
   {
+    "path": "lobby-stage.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "lobby-stage.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "login-ambient.js",
     "kind": "前端需要"
   },

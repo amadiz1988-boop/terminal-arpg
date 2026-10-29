@@ -517,6 +517,21 @@
   [
     "node",
     "--max-old-space-size=2048",
+    "scripts/test-glass-pane-browser.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-lobby-bottom-bar-browser.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-lobby-bottom-bar-mutations.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
     "scripts/test-google-oauth-account.mjs"
   ],
   [
