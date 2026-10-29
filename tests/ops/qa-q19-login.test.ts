@@ -32,7 +32,7 @@ describe.each(viewports)('Q19 login card $width×$height', viewport => {
       expect([...heights.keys()]).toHaveLength(expectedFields);
       for (const [role, height] of heights) expect.soft(height, `${role} height`).toBeGreaterThanOrEqual(INPUT_BASELINE_PX);
       for (const [role, {contrast, background, pixel}] of lowest)
-        expect.soft(contrast, `${role} contrast on ${background} pixel ${pixel}`).toBeGreaterThanOrEqual(MIN_CONTRAST);
+        expect.soft(contrast, `${role} contrast on ${background} pixel ${pixel.join(",")}`).toBeGreaterThanOrEqual(MIN_CONTRAST);
       expect(session.errors).toEqual([]);
     } finally { await session.close(); }
   }, 120_000);
