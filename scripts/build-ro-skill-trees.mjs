@@ -1,5 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import yaml from 'js-yaml';
+import { loadJobTable } from './build-ro-job-table.mjs';
 
 const rathenaRoot = '.local/ro-stack/rathena';
 const openkoreRoot = '.local/ro-stack/openkore';
@@ -29,32 +30,9 @@ const jobIds = {
   Gunslinger: 24,
   Ninja: 25,
 };
-const jobNames = {
-  Novice: '初心者',
-  Swordman: '劍士',
-  Mage: '魔法師',
-  Archer: '弓箭手',
-  Acolyte: '服事',
-  Merchant: '商人',
-  Thief: '盜賊',
-  Knight: '騎士',
-  Priest: '祭司',
-  Wizard: '巫師',
-  Blacksmith: '鐵匠',
-  Hunter: '獵人',
-  Assassin: '刺客',
-  Crusader: '十字軍',
-  Monk: '武僧',
-  Sage: '賢者',
-  Rogue: '流氓',
-  Alchemist: '鍊金術師',
-  Bard: '詩人',
-  Dancer: '舞孃',
-  Taekwon: '跆拳',
-  Supernovice: '超級初心者',
-  Gunslinger: '神槍手',
-  Ninja: '忍者',
-};
+// zh-TW job names come from the shared job table (scripts/data/ro-job-table.json), never a local copy.
+const zhById = new Map(loadJobTable().map((job) => [job.id, job.zh]));
+const jobNames = Object.fromEntries(Object.entries(jobIds).map(([key, id]) => [key, zhById.get(id)]));
 const selfBuffStatuses = new Map([
   ['SM_ENDURE', 'EFST_ENDURE'],
   ['AL_ANGELUS', 'EFST_ANGELUS'],

@@ -465,7 +465,11 @@ persistentAgentResultWake.listen((hint) => {
 });
 let rathenaMapCachePromise = null;
 const mutationMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
-const rankingClassIds = new Set([0, 1, 2, 3, 4, 5, 6, 21, 23, 24, 25, 4046]);
+const rankingClassIds = new Set([
+  // job-table:begin ranking
+  0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20, 23, 24, 25, 4046,
+  // job-table:end ranking
+]);
 const rankingCacheDurationMs = 60000;
 const webViewerLeaseMs = OBSERVATION_POLICY.leaseMs;
 const logProjectionLineLimit = 100;
@@ -6052,7 +6056,11 @@ const allowedFirstJobs = new Set([
   'gunslinger',
   'ninja',
 ]);
-const allowedFirstJobIds = new Set([1, 2, 3, 4, 5, 6, 21, 23, 24, 25, 4046]);
+const allowedFirstJobIds = new Set([
+  // job-table:begin first-job
+  1, 2, 3, 4, 5, 6, 23, 24, 25, 4046,
+  // job-table:end first-job
+]);
 const renewalStartPoints = Object.freeze([
   { map: 'iz_int', x: 18, y: 26 },
   { map: 'iz_int01', x: 18, y: 26 },

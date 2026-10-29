@@ -6,6 +6,37 @@
   let loading = null, lookFactory = null, lookQueries = null;
   let legacyItemIcons = new Set();
 
+  // rAthena job id -> showcase body key (generated from scripts/data/ro-job-table.json).
+  const jobBodyKeys = Object.freeze({
+    // job-table:begin keys
+    0: 'novice',
+    1: 'swordsman',
+    2: 'mage',
+    3: 'archer',
+    4: 'acolyte',
+    5: 'merchant',
+    6: 'thief',
+    7: 'knight',
+    8: 'priest',
+    9: 'wizard',
+    10: 'blacksmith',
+    11: 'hunter',
+    12: 'assassin',
+    13: 'knight',
+    14: 'crusader',
+    15: 'monk',
+    16: 'sage',
+    17: 'rogue',
+    18: 'alchemist',
+    19: 'bard',
+    20: 'dancer',
+    21: 'crusader',
+    23: 'supernovice',
+    24: 'gunslinger',
+    25: 'ninja',
+    4046: 'taekwon',
+    // job-table:end keys
+  });
   const normalize = (value) => String(value ?? '').trim().toLocaleLowerCase('zh-Hant');
   const looseItemNameSeparators = /[\s_'’-]+/gu;
   const aliases = (entry) => [
@@ -206,12 +237,7 @@
     // G8L-203: rAthena job IDs -> showcase body keys for every 1st and 2nd job.
     // A key without a manifest body (see docs) resolves to no body layer, which
     // keeps the novice fallback instead of a wrong job.
-    const jobs = {
-      0: 'novice', 1: 'swordsman', 2: 'mage', 3: 'archer', 4: 'acolyte', 5: 'merchant', 6: 'thief',
-      7: 'knight', 8: 'priest', 9: 'wizard', 10: 'blacksmith', 11: 'hunter', 12: 'assassin',
-      14: 'crusader', 15: 'monk', 16: 'sage', 17: 'rogue', 18: 'alchemist', 19: 'bard', 20: 'dancer',
-      21: 'taekwon', 4046: 'taekwon', 23: 'supernovice', 24: 'gunslinger', 25: 'ninja',
-    };
+    const jobs = jobBodyKeys;
     const job = jobs[Number(character.classId)];
     const hair = Math.max(1, Math.min(42, Number(character.hair) || 1));
     const equipmentAt = (bit, slots, excluded = []) => equipment.find((item) =>
@@ -267,7 +293,7 @@
   function resolveLookPaperDoll(look, equipment, manifest) {
     const query = (kind, options) => lookQueries.lookAsset(kind, look[kind], options);
     const invisible = query('job').invisible, sex = query('sex').spriteId === 0 ? 'female' : 'male';
-    const jobs = {0:'novice',1:'swordsman',2:'mage',3:'archer',4:'acolyte',5:'merchant',6:'thief',7:'knight',8:'priest',9:'wizard',10:'blacksmith',11:'hunter',12:'assassin',14:'crusader',15:'monk',16:'sage',17:'rogue',18:'alchemist',19:'bard',20:'dancer',21:'taekwon',4046:'taekwon',23:'supernovice',24:'gunslinger',25:'ninja'};
+    const jobs = jobBodyKeys;
     const job = jobs[query('job').spriteId], bodyKey = `${job}-${sex}`;
     const weaponKeys = {1:'dagger',2:'sword',3:'twoHandSword',4:'spear',5:'twoHandSpear',6:'axe',7:'twoHandAxe',8:'club',10:'rod',11:'bow',17:'revolver'};
     const weaponLayer = result => {
