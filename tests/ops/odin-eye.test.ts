@@ -307,6 +307,10 @@ describe('缺圖不用替代外觀（10/15 定案，與排行榜同規則）', (
           return heroDraw.test(k) && !allowed.has(`${String(index)}:${k}:${args}`);
         });
         expect(drawn).toBe(false);
+        // 同一影格在 battleView restore 之後、下一張畫布 clearRect 之前仍屬缺圖觀測：不准再補人形繪製。
+        const tailEnd = drawCalls.findIndex(([k], i) => i > end && k === 'clearRect');
+        expect(tailEnd).toBeGreaterThan(end);
+        expect(drawCalls.slice(end + 1, tailEnd).some(([k]) => heroDraw.test(k))).toBe(false);
       }
     };
     assertUnavailableHero();
