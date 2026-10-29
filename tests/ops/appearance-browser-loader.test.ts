@@ -1,5 +1,25 @@
 import { it, expect } from 'vitest';
 import { store, need } from './fixtures/appearance-browser-store.mjs';
+import { input } from './fixtures/ro-appearance-r3-dir-case.mjs';
+import { createAppearanceLoader } from '../../ops/ro-stack/dashboard/appearance-loader.mjs';
+
+it('starts all selected shards together, then shares one six-slot event-driven object queue', async () => {
+  const data = input(), f = store({ data, assets: [{ kind: 'head', id: 1, sex: 'male', ...data }] });
+  try {
+    let unblock, sixStarted, starts = 0;
+    const barrier = new Promise(r => { unblock = r; }), six = new Promise(r => { sixStarted = r; });
+    const fetch = async url => { if (String(url).includes('/obj/')) { if (++starts === 6) sixStarted(); await barrier; } return f.fetch(url); };
+    const loader = createAppearanceLoader({ rootUrl: f.rootUrl, fetch });
+    const n = { ...need('head'), dir: undefined }, p = loader.request('paperdoll', [n], 1);
+    await six;
+    expect(loader.snapshot().inFlight).toBe(6); expect(loader.snapshot().queued).toBe(2);
+    expect(loader.snapshot().decodedBytes).toBe(0); expect(loader.snapshot().reservedBytes).toBe(384000);
+    unblock(); await p;
+    expect(loader.peek(n).objects).toHaveLength(8);
+    expect(loader.peek(n).objects.map(o => o.meta.dir)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    expect(loader.snapshot().peakInFlight).toBe(6);
+  } finally { f.cleanup(); }
+}, 30000);
 
 it('loads real producer Brotli through one lazy shared browser cache, only the current body/hair group', async () => {
   const f = store();

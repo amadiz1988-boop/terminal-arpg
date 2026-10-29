@@ -14,7 +14,7 @@ export function store(options = {}) {
     { kind: 'head', id: 1, sex: 'male', ...data },
     { kind: 'robe', id: 1, job: 'novice', sex: 'male', act: data.act, sharedSpr: data.spr },
   ];
-  const built = buildAppearance({ out: dir, assets, client: sha256('browser contract fixture'), hairMap: { M: { 2: 1 }, F: { 2: 4 } } });
+  const built = buildAppearance({ out: dir, assets, client: sha256('browser contract fixture'), hairMap: options.hairMap ?? { M: { 2: 1 }, F: { 2: 4 } } });
   const rootUrl = `https://assets.example/appearance/${built.rootRel}`, calls = [];
   const fetch = async (url, options) => {
     const rel = new URL(url).pathname.split('/appearance/')[1]; calls.push(rel);

@@ -1,6 +1,21 @@
 import { it, expect } from 'vitest';
 import { store, need } from './fixtures/appearance-browser-store.mjs';
 import { createAppearanceLoader } from '../../ops/ro-stack/dashboard/appearance-loader.mjs';
+import { fixture } from '../../scripts/lib/ro-appearance-contract-case.mjs';
+
+it('bounds rejected-need metadata over consumer generations and requires explicit release at saturation', async () => {
+  const data = fixture(), f = store({ assets: Array.from({ length: 1025 }, (_, i) => ({ kind: 'head', id: i + 1, sex: 'male', ...data })) });
+  try {
+    const loader = createAppearanceLoader({ rootUrl: f.rootUrl, fetch: f.fetch, budgetBytes: 8 });
+    const n = id => ({ ...need('head'), id });
+    for (let id = 1; id <= 1024; id++) await loader.request('paperdoll', [n(id)], id);
+    await expect(loader.request('paperdoll', [n(1025)], 1025)).rejects.toThrow('consumer lifetime needs budget');
+    expect(loader.snapshot().views).toBeLessThanOrEqual(640);
+    loader.release('paperdoll'); await loader.request('paperdoll', [n(1025)], 1026);
+    expect(loader.peek(n(1025)).diagnosticCode).toBe('MEMORY_BUDGET');
+    expect(f.calls.filter(x => x.startsWith('obj/'))).toHaveLength(0);
+  } finally { f.cleanup(); }
+}, 30000);
 
 it('accounts different palette identities separately and identical objects only once', async () => {
   const f = store(); try {
