@@ -4317,12 +4317,15 @@ async function loadSocialOnce() {
   const scope = captureClassicAccountScope();
   const current = () => socialLoadActive === scope && scope.isCurrent();
   socialLoadActive = scope;
+  const pushesAtStart = globalThis.socialCapabilityPushes;
   try {
     const query = socialCursor === null ? '' : `?cursor=${socialCursor}`,
       data = await api(`/api/social${query}`, {...scope, isCurrent: current});
     if (!current()) return;
     socialCursor = data.cursor;
     renderSocialDelta(data.events, data.reset);
+    // A push accepted during this request is newer than its HTTP capability snapshot.
+    if (globalThis.socialCapabilityPushes !== pushesAtStart) return;
     // Outbound capability can change while the inbound feed stays readable (for example, the character goes offline).
     const previousReady = chatReady, previousStatus = $('#chatStatus').textContent;
     chatCapabilities = data.capabilities ?? null;
@@ -4330,7 +4333,7 @@ async function loadSocialOnce() {
     // Keep send/receipt feedback while readiness is unchanged.
     if (previousReady && chatReady) $('#chatStatus').textContent = previousStatus;
   } catch (error) {
-    if (!current()) return;
+    if (!current() || globalThis.socialCapabilityPushes !== pushesAtStart) return;
     applyChatReadiness(
       false,
       /登入/.test(error.message) ? '請重新登入後使用對話' : '對話暫時無法讀取',
@@ -5226,7 +5229,11 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       seen();
       if (type === 'social') {
         socialCursor = data.cursor ?? socialCursor;
-        if (data.capabilities) { chatCapabilities = data.capabilities; applyChatReadiness(true); }
+        if (data.capabilities) {
+          // The in-flight HTTP read now carries an older capability snapshot; mark it by counting the push (globalThis keeps loadSocialOnce free of extra top-level names).
+          globalThis.socialCapabilityPushes = (globalThis.socialCapabilityPushes ?? 0) + 1;
+          chatCapabilities = data.capabilities; applyChatReadiness(true, null, true);
+        }
         renderSocialDelta(data.events ?? [], data.reset === true);
       }
       if (type === 'gameplay') renderEventDelta(data.lines ?? [], data.reset === true);

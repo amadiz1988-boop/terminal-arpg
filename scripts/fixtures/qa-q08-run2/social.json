@@ -1,0 +1,50 @@
+{
+  "cursor": "0.00000000-0000-0000-0000-000000000000~0",
+  "reset": true,
+  "events": [],
+  "socialRevision": 1,
+  "capabilities": {
+    "publicText": {
+      "outbound": false,
+      "inbound": true,
+      "reason": "CHAT_CHARACTER_OFFLINE"
+    },
+    "systemText": {
+      "outbound": false,
+      "inbound": true,
+      "reason": null
+    },
+    "partyText": {
+      "outbound": false,
+      "inbound": false,
+      "reason": "CAPABILITY_NOT_NATIVE"
+    },
+    "privateText": {
+      "outbound": false,
+      "reason": "CHAT_CHARACTER_OFFLINE",
+      "inbound": true
+    },
+    "globalText": {
+      "outbound": false,
+      "inbound": false,
+      "reason": "CAPABILITY_NOT_NATIVE"
+    },
+    "guildText": {
+      "outbound": false,
+      "inbound": false,
+      "reason": "CAPABILITY_NOT_NATIVE"
+    },
+    "emotion": {
+      "outbound": false,
+      "inbound": false,
+      "reason": "CAPABILITY_NOT_NATIVE"
+    },
+    "voice": false,
+    "voiceMaxDurationMs": 15000,
+    "voiceRecorder": {
+      "audioBitsPerSecond": 32000,
+      "stopLeadMs": 300,
+      "maxBytes": 120000
+    }
+  }
+}
