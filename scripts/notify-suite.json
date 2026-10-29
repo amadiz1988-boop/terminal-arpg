@@ -437,6 +437,11 @@
   [
     "node",
     "--max-old-space-size=2048",
+    "scripts/test-emotion-contract.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
     "scripts/test-expanded-first-job.mjs"
   ],
   [

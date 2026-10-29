@@ -149,7 +149,6 @@
     "files": [
       "scripts/test-canonical-web-offline.mjs",
       "scripts/test-costume-equipment-browser.mjs",
-      "scripts/test-emotion-contract.mjs",
       "scripts/test-g211-fix7-gacha-get-mutations.mjs",
       "scripts/test-project-schema-reproducible.mjs",
       "scripts/test-ro-item-detail.mjs",
