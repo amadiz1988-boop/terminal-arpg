@@ -111,6 +111,23 @@ export async function runNavNikkeChecks({transform = (_p, text) => text, shotDir
           assert.equal(k.shadow, 'none', label + `${k.tab}: key has no shadow`);
         }
 
+        // r3e: every floating key shares the HUD outline/halo, never its own button panel.
+        const hud = await page.evaluate(() => [...document.querySelectorAll('.ui-key, #game .tabs > button')].filter(e => e.getClientRects().length).map(e => ({
+          label: e.textContent.trim(), bg: getComputedStyle(e).backgroundColor, image: getComputedStyle(e).backgroundImage,
+          text: getComputedStyle(e.querySelector('.nav-lbl')).textShadow, icon: getComputedStyle(e.querySelector('svg')).filter,
+        })));
+        assert.equal(hud.length, 10, label + 'five side keys and five bottom keys share the HUD rule');
+        for (const key of hud) {
+          assert.ok(transparent(key.bg) && key.image === 'none', `${key.label}: no key panel`);
+          const lengths = value => value.replace(/rgba?\([^)]*\)/g, '').trim().split(/\s+/).map(parseFloat);
+          const textShadows = key.text.replace(/rgba?\([^)]*\)/g, '').split(',').map(lengths);
+          const iconShadows = [...key.icon.replace(/rgba?\([^)]*\)/g, '').matchAll(/drop-shadow\(([^)]*)\)/g)].map(m => lengths(m[1]));
+          for (const [kind, shadows] of [['text', textShadows], ['icon', iconShadows]]) {
+            assert.ok(shadows.some(([x, y, blur]) => Math.max(Math.abs(x), Math.abs(y)) >= 1 && Math.max(Math.abs(x), Math.abs(y)) <= 2 && blur === 0), `${key.label}: 1-2px hard ${kind} halo`);
+            assert.ok(shadows.some(([, , blur]) => blur >= 4 && blur <= 8), `${key.label}: 4-8px soft ${kind} halo`);
+          }
+        }
+
         // Sizes against the NIKKE screenshot (393 wide numbers; x scales with the screen width, y does not).
         assert.ok(Math.abs(lobby.top - (H - inset - 64)) <= TOLERANCE, label + `line y ${lobby.top} vs ${H - inset - 64}`);
         for (const k of m.keys) {

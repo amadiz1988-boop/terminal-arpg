@@ -12,7 +12,7 @@
   position: fixed;
   z-index: 15;
   left: max(4px, var(--edge-x), env(safe-area-inset-left));
-  top: calc(var(--top-bar-group-h, 58px) + var(--nav-strip-h, 0px) + env(safe-area-inset-top) + 8px); /* under the top bar's real height (two capsule rows), not the 44px --top-bar-h */
+  top: calc(var(--top-bar-group-h, 58px) + var(--nav-strip-h, 0px) + var(--top-edge) + 8px); /* under the top bar's real height (two capsule rows), not the 44px --top-bar-h */
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -53,7 +53,7 @@
 .lobby-list {
   box-sizing: border-box;
   width: min(264px, calc(100vw - 64px - 6px - 64px - 20px));
-  max-height: min(60dvh, calc(100dvh - var(--top-bar-h) - var(--bottom-bar-h) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 120px));
+  max-height: min(60dvh, calc(100dvh - var(--top-bar-h) - var(--bottom-bar-h) - var(--top-edge) - env(safe-area-inset-bottom) - 120px));
   padding: 4px;
   border-radius: 22px;
   overflow-y: auto;

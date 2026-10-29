@@ -13,7 +13,7 @@ const KEY = 'ghost-island.chat-dock.v1';
 const WHISPER = '密語內容-只該在打開後看到';
 const PUBLIC = '一般頻道訊息';
 // Independent source: DESIGN 6.3/6.4 numbers (bar 56px on phones, 60px on desktop; 44px touch targets; 60dvh cap).
-const PHONE = {w: 393, h: 852, insets: {top: 59, bottom: 34, left: 0, right: 0}, bar: 64};
+const PHONE = {w: 393, h: 805, insets: {top: 0, bottom: 34, left: 0, right: 0}, bar: 64};
 const DESK = {w: 1440, h: 900, insets: null, bar: 60};
 
 function serve(transform) {
@@ -35,6 +35,10 @@ export async function chatDockChecks({transform} = {}) {
     const open = async (env) => {
       const ctx = await browser.newContext({viewport: {width: env.w, height: env.h}, isMobile: env === PHONE || !!env.insets, hasTouch: env === PHONE});
       const page = await ctx.newPage();
+      if (env.visual) await page.addInitScript(() => {
+        window.__chatViewport = {height: innerHeight, offsetTop: 0};
+        for (const key of ['height', 'offsetTop']) Object.defineProperty(visualViewport, key, {get: () => window.__chatViewport[key]});
+      });
       await page.goto(url, {waitUntil: 'load'});
       if (env.insets) await (await ctx.newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', {insets: env.insets});
       await showGame(page);
@@ -53,6 +57,134 @@ export async function chatDockChecks({transform} = {}) {
     const dockState = page => page.evaluate(() => document.getElementById('chatDock').dataset.dock);
     const dotHidden = page => page.evaluate(() => document.getElementById('chatDockDot').hidden);
     const activeTab = page => page.evaluate(() => document.querySelector('#chatChannels .active')?.dataset.chatChannel);
+
+    // r3e §9: the chat uses the SAME shared glass surface, dark header, light tabs and blue active/send.
+    // Expectations come from r3d-pending.md:15, not the product implementation.
+    {
+      const page = await open(PHONE);
+      assert.equal(await dockState(page), 'closed', 'first visit is collapsed');
+      assert.ok(await hit(page, '#chatDockToggle'), 'collapsed chat icon is tappable above the bar');
+      await page.click('#chatDockToggle');
+      const skin = await page.evaluate(() => {
+        const dock = document.getElementById('chatDock');
+        const probe = document.createElement('div'); probe.className = 'glass-pane';
+        probe.style.setProperty('--glass-pane-fill', getComputedStyle(dock).getPropertyValue('--glass-pane-fill'));
+        dock.parentElement.append(probe);
+        const style = el => { const s = getComputedStyle(el); return {background: s.backgroundColor, image: s.backgroundImage, blur: s.backdropFilter, color: s.color, radius: s.borderRadius}; };
+        const result = {glass: dock.classList.contains('glass-pane'), dock: style(dock), shared: style(probe),
+          title: style(dock.querySelector('.titlebar')), tab: style(document.querySelector('[data-chat-channel="public"]')),
+          active: style(document.querySelector('#chatChannels .active')), send: style(document.getElementById('chatSend')),
+          minimize: document.getElementById('chatDockMinimize').textContent,
+          iconHidden: getComputedStyle(document.getElementById('chatDockToggle')).display === 'none'};
+        probe.remove(); return result;
+      });
+      assert.equal(skin.glass, true, 'chat shares glass-pane');
+      assert.deepEqual([skin.dock.background, skin.dock.blur], [skin.shared.background, skin.shared.blur], 'chat renders shared glass, not a second surface');
+      assert.equal(skin.title.image, 'none', 'no dark blue title gradient');
+      assert.equal(skin.title.color, 'rgb(28, 42, 58)', 'dark readable title');
+      assert.equal(skin.tab.radius, '18px', 'light capsule channel tabs');
+      assert.equal(skin.active.color, 'rgb(255, 255, 255)', 'active channel white text');
+      assert.equal(skin.active.background, 'rgb(31, 84, 143)', 'active channel blue fill');
+      assert.equal(skin.send.background, 'rgb(31, 84, 143)', 'send shares the accessible blue fill');
+      assert.equal(skin.minimize, '▾', 'round glass minimise chevron');
+      assert.equal(skin.iconHidden, true, 'expanded chat hides collapsed icon');
+      await page.context().close();
+    }
+
+    // r3e §10: inject only browser viewport geometry, not a replacement chat implementation.
+    {
+      const page = await open({...PHONE, visual: true});
+      await page.click('#chatDockToggle');
+      await page.evaluate(() => { const input = document.getElementById('chatInput'); input.disabled = false; input.focus(); });
+      for (const [height, offsetTop, event] of [[420, 0, 'resize'], [320, 0, 'resize'], [360, 22, 'scroll']]) {
+        await page.evaluate(([height, offsetTop, event]) => {
+          Object.assign(window.__chatViewport, {height, offsetTop}); visualViewport.dispatchEvent(new Event(event));
+        }, [height, offsetTop, event]);
+        await page.waitForFunction(edge => document.getElementById('chatDock').getBoundingClientRect().bottom <= edge + 1, height + offsetTop);
+        const box = await rect(page, '#chatDock'), top = await rect(page, '#topBar');
+        const input = await rect(page, '#chatInput'), tabs = await rect(page, '#chatChannels');
+        assert.ok(box.top >= top.bottom - 1, `keyboard max-height clears actual top bar: ${box.top} >= ${top.bottom}`);
+        assert.ok(input.bottom <= height + offsetTop + 1 && input.top >= box.top, 'input stays above visible keyboard edge');
+        assert.ok(tabs.top >= box.top && tabs.bottom <= box.bottom, 'channel tabs remain visible with keyboard');
+        assert.ok(await hit(page, '#chatInput'), 'keyboard input is hittable');
+        assert.ok(await hit(page, '#chatChannels button.active'), 'keyboard channel tab is hittable');
+        const overflowing = await page.evaluate(() => [...document.querySelectorAll('#chatDock > *')].filter(e => {
+          const s = getComputedStyle(e); return s.display !== 'none' && ['auto', 'scroll'].includes(s.overflowY) && e.scrollHeight > e.clientHeight;
+        }).map(e => e.id));
+        assert.ok(overflowing.every(id => id === 'chatFeed'), 'only messages scroll vertically');
+      }
+      await page.evaluate(() => {
+        document.getElementById('chatInput').blur();
+        Object.assign(window.__chatViewport, {height: innerHeight, offsetTop: 0}); visualViewport.dispatchEvent(new Event('resize'));
+      });
+      await page.waitForFunction(() => !document.body.classList.contains('chat-typing'));
+      assert.equal((await rect(page, '#chatDock')).bottom, PHONE.h - PHONE.bar - PHONE.insets.bottom, 'keyboard close restores bar anchor');
+      await page.context().close();
+    }
+
+    // r3e §11: page content keeps its width/flow; only trailing scroll space follows the real sheet height.
+    {
+      const page = await open(PHONE);
+      const layout = () => page.evaluate(() => {
+        const panel = document.querySelector('#game > .panel.active'), dock = document.getElementById('chatDock');
+        const r = panel.getBoundingClientRect();
+        return {padding: parseFloat(getComputedStyle(panel).paddingBottom), height: dock.getBoundingClientRect().height, left: r.left, width: r.width};
+      });
+      // Real product panels and their bottom-most cards: the hunt minimap and map-information service.
+      for (const [tab, target] of [['hunt', '#hunt .map-window'], ['mapInfo', '#mapInfo > .window']]) {
+        await page.evaluate(t => document.querySelector(`[data-tab="${t}"]`).click(), tab);
+        // A static server has no map snapshot. Feed presentation data into the real renderer (no service,
+        // chat, scroll, or observer logic is mocked) so this case exercises an actually long service page.
+        if (tab === 'mapInfo') await page.evaluate(() => renderMapInfo('prontera', {
+          id: 'prontera', name: '普隆德拉', totalMonsters: 12,
+          monsters: Array.from({length: 12}, (_, i) => ({id: 1002 + i, name: `測試魔物 ${i + 1}`, level: 1,
+            count: 1, hp: 50, element: '無', size: '小', race: '植物', baseExp: 1, jobExp: 1,
+            attackMin: 1, attackMax: 2, respawnMinMs: 1000, respawnMaxMs: 1000, drops: []})),
+        }));
+        const closed = await layout();
+        await page.click('#chatDockToggle');
+        await page.evaluate(() => new Promise(requestAnimationFrame));
+        const opened = await layout();
+        assert.ok(Math.abs(opened.padding - opened.height) < 1, `${tab}: scroll reserve equals measured dock height (${opened.padding} / ${opened.height})`);
+        assert.deepEqual([opened.left, opened.width], [closed.left, closed.width], `${tab}: opening preserves page layout`);
+        // Content changes after opening must resize the reservation, not use the initial/canned height.
+        await page.evaluate(() => { document.getElementById('chatDock').style.maxHeight = '300px'; });
+        // ResizeObserver deliveries occur after layout, before paint; two rendering opportunities let
+        // the browser deliver the real event without waiting for the expected product value to appear.
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        const resized = await layout();
+        assert.ok(resized.height < opened.height, 'test actually resizes the sheet');
+        assert.ok(Math.abs(resized.padding - resized.height) < 1, `${tab}: reserve follows ResizeObserver size changes`);
+        await page.evaluate(() => scrollTo(0, document.scrollingElement.scrollHeight));
+        const card = await rect(page, target), sheet = await rect(page, '#chatDock');
+        assert.ok(card.bottom <= sheet.top + 1, `${tab}: last card clears chat (${card.bottom} <= ${sheet.top})`);
+        assert.ok(await page.evaluate(s => {
+          const el = document.querySelector(s), r = el.getBoundingClientRect();
+          return el.contains(document.elementFromPoint(r.left + r.width / 2, r.bottom - 2));
+        }, target), `${tab}: elementFromPoint hits the uncovered last card`);
+        // Real user scroll outside the sheet stays a document scroll, with no chat interception.
+        const before = await page.evaluate(() => scrollY);
+        assert.ok(before > 0, `${tab}: test page is genuinely scrollable (${before})`);
+        // The minimap intentionally owns zoom gestures; use the page edge, outside both it and chat.
+        await page.mouse.move(1, Math.max(80, sheet.top - 30)); await page.mouse.wheel(0, -120);
+        await page.waitForFunction(y => scrollY < y, before);
+        await page.click('#chatDockMinimize');
+        await page.evaluate(() => new Promise(requestAnimationFrame));
+        assert.equal((await layout()).padding, closed.padding, `${tab}: collapse removes scroll reserve`);
+        await page.evaluate(() => { document.getElementById('chatDock').style.removeProperty('max-height'); });
+      }
+      // The same reservation is inherited by every registered page, including empty data-driven services.
+      await page.click('#chatDockToggle');
+      const pageIds = await page.evaluate(() => [...document.querySelectorAll('#game > .panel')].map(p => p.id));
+      for (const tab of pageIds) {
+        await page.evaluate(t => document.querySelector(`[data-tab="${t}"]`)?.click(), tab);
+        const active = await page.evaluate(() => document.querySelector('#game > .panel.active')?.id);
+        assert.equal(active, tab, `${tab}: real navigation activates page`);
+        const state = await layout();
+        assert.ok(Math.abs(state.padding - state.height) < 1, `${tab}: all-site measured scroll reserve`);
+      }
+      await page.context().close();
+    }
 
     // 1. Every page keeps the dock (collapsed icon, then the open window), service pages included.
     {

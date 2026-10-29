@@ -43,6 +43,7 @@ body:has(#game:not(.hidden)) {
   --card-gap: 8px;
   --card-radius: 10px;
   --top-bar-h: 48px;
+  --top-edge: max(5px, env(safe-area-inset-top));
   --bottom-bar-h: 60px;
   --bottom-reserve: calc(var(--bottom-bar-h) + env(safe-area-inset-bottom) + var(--card-gap));
 }

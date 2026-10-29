@@ -61,6 +61,8 @@ const MUTANTS = [
   ['the film does not ease back before the return', '/film-stage.mjs', 'RECEDE_OUT = 0.2', 'RECEDE_OUT = 0.0001'],
   ['the film jumps back at the hit', '/film-stage.mjs', 'RECEDE_IN = 0.12', 'RECEDE_IN = 0.0001'],
   ['the cutout has no shadow', '/lobby-stage.css', '.lobby-cutout { filter: drop-shadow(var(--breakout-shadow)); }', '.lobby-cutout { filter: none; }'],
+  // The eye closes through the shared outside-click handler now, not the retired eye-only closeFlyout call.
+  ['the eye leaves the flyout open', '/lobby-stage.mjs', 'if (!path.includes(ui.flyout) && !path.includes(ui.show)) closeFlyout();', 'if (!path.includes(ui.flyout) && !path.includes(ui.show) && !path.includes(ui.eye)) closeFlyout();'],
 ];
 
 for (const [name, pathname, from, to] of MUTANTS) {

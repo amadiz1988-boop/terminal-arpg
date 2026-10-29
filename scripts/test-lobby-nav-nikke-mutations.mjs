@@ -17,6 +17,9 @@ const MUTANTS = [
   ['keys drop under the Home indicator', '/mobile-nav.css', 'padding: 0 max(6.25vw, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(6.25vw', 'padding: 0 max(6.25vw, env(safe-area-inset-right)) 0 max(6.25vw'],
   ['old tall keys with spare space above and below', '/mobile-nav.css', '  height: 64px;\n  min-height: 64px;', '  height: 76px;\n  min-height: 76px;'],
   ['keys squeezed against the screen sides', '/mobile-nav.css', 'padding: 0 max(6.25vw, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(6.25vw, env(safe-area-inset-left))', 'padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)'],
+  ['the text loses its HUD halo', '/mobile-nav.css', '  text-shadow: -1px -1px 0 #000,', '  text-shadow: none !important;\n  --removed-text-shadow: -1px -1px 0 #000,'],
+  ['the icons lose their HUD halo', '/mobile-nav.css', 'svg { width: 38px; height: 38px; filter:', 'svg { width: 38px; height: 38px; filter: none; --removed-filter:'],
+  ['a solid panel returns behind the floating keys', '/mobile-nav.css', '  color: #aeb3bd !important;', '  background: #222 !important;\n  color: #aeb3bd !important;'],
   ['icons go back to the small size', '/mobile-nav.css', 'svg { width: 38px; height: 38px;', 'svg { width: 25px; height: 25px;'],
 ];
 

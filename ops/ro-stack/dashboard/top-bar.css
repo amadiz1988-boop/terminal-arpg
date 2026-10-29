@@ -19,9 +19,9 @@
   display: flex !important;
   align-items: flex-start;
   gap: 5px;
-  height: calc(var(--top-bar-group-h) + env(safe-area-inset-top));
+  height: calc(var(--top-bar-group-h) + var(--top-edge));
   margin: 0 !important;
-  padding: calc(env(safe-area-inset-top) + 1px) max(0px, env(safe-area-inset-right), calc((100% - 980px) / 2)) 0
+  padding: var(--top-edge) max(0px, env(safe-area-inset-right), calc((100% - 980px) / 2)) 0
     max(11px, env(safe-area-inset-left), calc((100% - 980px) / 2)) !important;
   border: 0 !important;
   border-radius: 0;
@@ -37,10 +37,10 @@
 #topBar > * { pointer-events: auto; }
 /* The bar leaves the flow, so the page starts below the pieces. */
 @media (max-width: 720px) {
-  #game.desktop { padding-top: calc(var(--top-bar-group-h, 58px) + env(safe-area-inset-top) + var(--card-gap)); }
+  #game.desktop { padding-top: calc(var(--top-bar-group-h, 58px) + var(--top-edge) + var(--card-gap)); }
 }
 @media (min-width: 721px) {
-  #game.desktop { padding-top: calc(var(--top-bar-group-h, 58px) + env(safe-area-inset-top) + 10px); }
+  #game.desktop { padding-top: calc(var(--top-bar-group-h, 58px) + var(--top-edge) + 10px); }
 }
 #game { --top-bar-group-h: 58px; }
 /* A glass piece: lighter shadow and smaller radius than the bottom bar's full-size pane. */
@@ -181,7 +181,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  max-height: calc(100dvh - var(--top-bar-group-h) - env(safe-area-inset-top) - 4px - max(8px, env(safe-area-inset-bottom)));
+  max-height: calc(100dvh - var(--top-bar-group-h) - var(--top-edge) - 4px - max(8px, env(safe-area-inset-bottom)));
   margin-top: 4px;
   padding: 6px;
   overflow-y: auto;
@@ -245,7 +245,7 @@
   box-sizing: border-box;
   display: grid;
   gap: 6px;
-  max-height: calc(100dvh - var(--top-bar-group-h) - env(safe-area-inset-top) - 4px - max(8px, env(safe-area-inset-bottom)));
+  max-height: calc(100dvh - var(--top-bar-group-h) - var(--top-edge) - 4px - max(8px, env(safe-area-inset-bottom)));
   margin-top: 4px;
   padding: 6px;
   overflow-y: auto;

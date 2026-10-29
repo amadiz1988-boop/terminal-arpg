@@ -12,7 +12,7 @@ const MUTANTS = [
   ['排行榜 no longer switches page (no data-tab)', '/', 'data-tab="rankings" data-icon="rankings"', 'data-go="rankings" data-icon="rankings"'],
   ['拍賣場 opens the World Tree page instead of being announced only', '/', SOON, 'data-tab="quests" data-icon="auction">'],
   ['the order on screen is 排行榜, 拍賣場, 組隊 again', '/', '<nav class="side-rail" aria-label="大廳捷徑">', '<nav class="side-rail" aria-label="大廳捷徑" style="flex-direction: column-reverse">'],
-  ['the rail covers the nav strip again (no --nav-strip-h)', '/side-rail.css', 'var(--top-bar-group-h, 58px) + var(--nav-strip-h, 0px) + env(safe-area-inset-top) + 8px', 'var(--top-bar-group-h, 58px) + env(safe-area-inset-top) + 8px'],
+  ['the rail covers the nav strip again (no --nav-strip-h)', '/side-rail.css', 'var(--top-bar-group-h, 58px) + var(--nav-strip-h, 0px) + var(--top-edge) + 8px', 'var(--top-bar-group-h, 58px) + var(--top-edge) + 8px'],
   ['tapping an announced entry shows no notice', '/side-rail.mjs', "hint.classList.add('show');", ''],
   ['the announced entries are dimmed and grey again (r3c: all equally bright)', '/side-rail.css', KEYS, KEYS + '\n.side-rail-item[aria-disabled="true"] { opacity: 0.5; filter: grayscale(1); }'],
   ['a glass panel is back behind the rail', '/side-rail.css', KEYS, KEYS + '\n.side-rail { background: rgb(255 255 255 / 30%); backdrop-filter: blur(12px); }'],
@@ -24,7 +24,7 @@ const MUTANTS = [
   ['rail floats 20px off the right edge', '/side-rail.css', 'right: max(4px, var(--edge-x-right), env(safe-area-inset-right));', 'right: 20px;'],
   ['rail ignores the right safe-area inset', '/side-rail.css', 'right: max(4px, var(--edge-x-right), env(safe-area-inset-right));', 'right: 4px;'],
   ['rail does not scroll on a short screen', '/side-rail.css', 'overflow-y: auto;', 'overflow-y: visible;'],
-  ['rail may run over the bottom bar', '/side-rail.css', 'max-height: calc(100dvh - var(--top-bar-group-h, 58px) - var(--nav-strip-h, 0px) - var(--bottom-bar-h) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px);', 'max-height: none;'],
+  ['rail may run over the bottom bar', '/side-rail.css', 'max-height: calc(100dvh - var(--top-bar-group-h, 58px) - var(--nav-strip-h, 0px) - var(--bottom-bar-h) - var(--top-edge) - env(safe-area-inset-bottom) - 16px);', 'max-height: none;'],
   ['bar no longer follows a page entered from the rail', '/mobile-nav.js', "const page = document.querySelector('[data-tab].active')?.dataset.tab;", 'const page = undefined;'],
   ['lobby stage mount wipes the rail', '/lobby-stage.mjs', 'panel.prepend(stage, ui.bar);', 'panel.replaceChildren(stage, ui.bar);'],
 ];

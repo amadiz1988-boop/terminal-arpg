@@ -17,14 +17,24 @@ export function mountChatDock({ doc = document, win = window, storage = win.loca
   const tabs = doc.getElementById('chatChannels');
   const feed = doc.getElementById('chatFeed');
   if (!dock || !toggle || !minimize || !dot || !tabs || !feed) return null;
+  // Opt out of legacy .window chrome; all frosting is the existing shared .glass-pane.
+  dock.classList.add('glass-pane', 'ro-ui-primitive');
+  minimize.classList.add('glass-pane');
+  minimize.textContent = '▾';
   const unread = () => win.GhostIslandChatUnread;
   let open = false;
+  const game = dock.parentElement;
+  const reserveSpace = () => {
+    game.style.setProperty('--chat-dock-height', `${open ? dock.getBoundingClientRect().height : 0}px`);
+  };
+  if (win.ResizeObserver) new win.ResizeObserver(reserveSpace).observe(dock);
 
   const render = () => {
     dock.dataset.dock = open ? 'open' : 'closed';
     toggle.hidden = open;
     toggle.setAttribute('aria-expanded', String(open));
     dot.hidden = open || !(unread()?.count(WHISPER) > 0);
+    reserveSpace();
   };
   // Opening lands on the whisper tab when one is waiting; the tab click is app.js's own channel switch.
   const jumpToWhisper = () => {
@@ -47,11 +57,19 @@ export function mountChatDock({ doc = document, win = window, storage = win.loca
   // The sheet sits above the on-screen keyboard: lift it by what the visual viewport lost (iOS and Android
   // overlay the keyboard on the layout viewport, so a bottom-fixed sheet would end up behind it).
   const view = win.visualViewport;
+  const topBar = doc.getElementById('topBar');
   const followKeyboard = () => {
-    const lost = Math.max(0, win.innerHeight - view.height - view.offsetTop);
+    const height = view?.height ?? win.innerHeight;
+    const offset = view?.offsetTop ?? 0;
+    const lost = Math.max(0, win.innerHeight - height - offset);
     dock.style.setProperty('--chat-dock-kb', `${lost}px`);
+    dock.style.setProperty('--chat-dock-view-height', `${height}px`);
+    dock.style.setProperty('--chat-dock-top', `${Math.max(0, (topBar?.getBoundingClientRect().bottom ?? 0) - offset)}px`);
   };
   if (view) for (const type of ['resize', 'scroll']) view.addEventListener(type, followKeyboard);
+  win.addEventListener('resize', followKeyboard);
+  if (topBar && win.ResizeObserver) new win.ResizeObserver(followKeyboard).observe(topBar);
+  followKeyboard();
 
   setOpen(readOpen(storage), { remember: false });
   return { setOpen, isOpen: () => open };
