@@ -58,22 +58,25 @@ export function subjectAt(subject, pivot, T, duration, t, aspect) {
   return {point: lerp(shock.point, idle.point, w), box: lerp(shock.box, idle.box, w)};
 }
 
-// The part of a scene {w,h} the body may use: each avoided rect (scene coordinates) takes the cheapest strip it sits in (all of the
-// top, bottom, left or right side up to its far edge, plus margin), so no rect can touch what is left. Biggest rects first.
-export function clearRegion(size, rects, margin = 0) {
-  const area = r => (r.right - r.left) * (r.bottom - r.top);
-  const at = {x0: 0, y0: 0, x1: size.w, y1: size.h};
-  for (const r of [...rects].sort((a, b) => area(b) - area(a))) {
-    const w = at.x1 - at.x0, h = at.y1 - at.y0;
-    const strips = [
-      [Math.max(0, r.bottom + margin - at.y0) * w, () => { at.y0 = Math.max(at.y0, r.bottom + margin); }],
-      [Math.max(0, at.y1 - (r.top - margin)) * w, () => { at.y1 = Math.min(at.y1, r.top - margin); }],
-      [Math.max(0, r.right + margin - at.x0) * h, () => { at.x0 = Math.max(at.x0, r.right + margin); }],
-      [Math.max(0, at.x1 - (r.left - margin)) * h, () => { at.x1 = Math.min(at.x1, r.left - margin); }],
-    ];
-    strips.reduce((best, strip) => strip[0] < best[0] ? strip : best)[1]();
+// The part of a scene {w,h} the body may use: the free rectangle (touching no avoided rect, each one grown by margin) with the best
+// score, ties to the larger one. Edges come from the screen and from the avoided rects, so the best rectangle is always among them.
+// score(region) is the character scale the lobby gets there; the default is the area. Rects are in scene coordinates.
+export function clearRegion(size, rects, margin = 0, score = r => (r.x1 - r.x0) * (r.y1 - r.y0)) {
+  const pad = rects.map(r => ({left: r.left - margin, top: r.top - margin, right: r.right + margin, bottom: r.bottom + margin}));
+  const edges = (base, from, keep) => [...new Set([base, ...pad.map(from)])].filter(keep);
+  const xs0 = edges(0, r => r.right, v => v >= 0 && v < size.w), xs1 = edges(size.w, r => r.left, v => v > 0 && v <= size.w);
+  const ys0 = edges(0, r => r.bottom, v => v >= 0 && v < size.h), ys1 = edges(size.h, r => r.top, v => v > 0 && v <= size.h);
+  let best = {region: {x0: 0, y0: 0, x1: size.w, y1: size.h}, value: -Infinity};
+  for (const x0 of xs0) for (const x1 of xs1) {
+    if (!(x1 - x0 > 2)) continue;
+    const beside = pad.filter(r => r.right > x0 && r.left < x1);
+    for (const y0 of ys0) for (const y1 of ys1) {
+      if (!(y1 - y0 > 2) || beside.some(r => r.bottom > y0 && r.top < y1)) continue;
+      const region = {x0, y0, x1, y1}, value = score(region);
+      if (value > best.value || value === best.value && (x1 - x0) * (y1 - y0) > (best.region.x1 - best.region.x0) * (best.region.y1 - best.region.y0)) best = {region, value};
+    }
   }
-  return at.x1 - at.x0 > 0 && at.y1 - at.y0 > 0 ? at : {x0: 0, y0: 0, x1: size.w, y1: size.h};
+  return best.region;
 }
 
 // How far the body reaches from its subject point, in film pixels, over both segments: left, right, up (to the head), down (to the lowest
@@ -191,10 +194,11 @@ export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music 
     if (!(film.w > 0 && film.h > 0 && rect.width > 0 && rect.height > rect.width && rect.width <= PORTRAIT_MAX_W)) { fit = null; return; }
     const rects = [...document.querySelectorAll(avoid)].map(e => e.getBoundingClientRect()).filter(r => r.width > 0 && r.height > 0)
       .map(r => ({left: r.left - rect.left, top: r.top - rect.top, right: r.right - rect.left, bottom: r.bottom - rect.top}));
-    const region = clearRegion({w: rect.width, h: rect.height}, rects, MARGIN);
-    const centerX = clamp(rect.width / 2, region.x0 + 1, region.x1 - 1);
-    const s = subjectScale({w: rect.width, h: rect.height}, region, film, subject, centerX);
-    fit = {film, centerX, s, centerY: subjectCenterY(region, film, s, subject)};
+    const size = {w: rect.width, h: rect.height}, key = [size.w, size.h, film.w, film.h, ...rects.flatMap(r => [r.left, r.top, r.right, r.bottom].map(Math.round))].join();
+    if (fit?.key === key) return;   // nothing moved since the last measure
+    const centreOf = region => clamp(size.w / 2, region.x0 + 1, region.x1 - 1), scaleIn = region => subjectScale(size, region, film, subject, centreOf(region));
+    const region = clearRegion(size, rects, MARGIN, scaleIn), s = scaleIn(region);
+    fit = {key, film, centerX: centreOf(region), s, centerY: subjectCenterY(region, film, s, subject)};
   };
   let frameTime = 0;
   const followSubject = time => {

@@ -309,6 +309,11 @@ describe('clearRegion (the part of the screen the body may use)', () => {
     const {clearRegion} = await import('../../ops/ro-stack/dashboard/film-stage.mjs');
     expect(clearRegion({w: 360, h: 640}, [{left: 4, top: 76, right: 70, bottom: 500}], 8)).toEqual({x0: 78, y0: 0, x1: 360, y1: 640});
   });
+  it('the score picks the rectangle (here: the widest, so the body may run under the rail instead of beside it); ties go to the bigger one', async () => {
+    const {clearRegion} = await import('../../ops/ro-stack/dashboard/film-stage.mjs');
+    expect(clearRegion(SIZE, [{left: 331, top: 111, right: 389, bottom: 273}], 8, r => r.x1 - r.x0)).toEqual({x0: 0, y0: 281, x1: 393, y1: 852});
+    expect(clearRegion(SIZE, [{left: 331, top: 111, right: 389, bottom: 273}], 8, r => r.y1 - r.y0)).toEqual({x0: 0, y0: 0, x1: 323, y1: 852});
+  });
   it('no rectangle at all is the whole scene; a scene that would be eaten up is also the whole scene', async () => {
     const {clearRegion} = await import('../../ops/ro-stack/dashboard/film-stage.mjs');
     expect(clearRegion(SIZE, [])).toEqual({x0: 0, y0: 0, x1: 393, y1: 852});
