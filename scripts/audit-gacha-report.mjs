@@ -71,7 +71,7 @@ function formalAsset(row, rec) {
 }
 
 const header = ['id', '中文名', '機台', '等級', '版本', '在池版本', 'W結果', 'W原因', 'A整合-資產', 'A整合-渲染男', 'A整合-渲染女', '整合差異像素男', '整合差異像素女',
-  'A正式-資產', 'A正式-渲染男', 'A正式-渲染女', '正式差異像素男', '正式差異像素女', '整合截圖男', '整合截圖女', '備註'];
+  'A正式-資產', 'A正式-渲染男', 'A正式-渲染女', '正式差異像素男', '正式差異像素女', '整合截圖男', '整合截圖女', '備註', 'Doram限制(Doram未開放,不計失敗)'];
 const auditRows = [header], fail = [['id', '中文名', '機台', '版本', '分類', '原因']], failFormal = [['id', '中文名', '機台', '版本', '分類', '原因']];
 const cells = new Map(); // machine -> [{id, shotM, shotF, ok}]
 const counts = {};
@@ -80,7 +80,7 @@ for (const [id, u] of [...universe].sort((a, b) => a[0] - b[0])) {
   const [w, wWhy] = wearText(row);
   const a = integratedAsset(row, rec), f = formalAsset(row, frec);
   const machines = row.machines.join('+'), tiers = row.tiers.join('+');
-  auditRows.push([id, row.name, machines, tiers, u.v, u.inVersions.join('+'), w, wWhy, a.asset, a.male, a.female, a.diffM, a.diffF, f.asset, f.male, f.female, f.diffM, f.diffF, a.shotM, a.shotF, a.note ?? '']);
+  auditRows.push([id, row.name, machines, tiers, u.v, u.inVersions.join('+'), w, wWhy, a.asset, a.male, a.female, a.diffM, a.diffF, f.asset, f.male, f.female, f.diffM, f.diffF, a.shotM, a.shotF, a.note ?? '', row.doram.join(' ; ')]);
   for (const r of row.wearReasons) fail.push([id, row.name, machines, u.v, r.category.startsWith('不能穿') || ['職業限制', '性別限制', '等級限制'].includes(r.category) ? r.category : `不能穿-${r.category}`, r.detail]);
   const aFail = !row.invisible && (a.asset !== 'OK' || a.male !== 'OK' || a.female !== 'OK');
   if (aFail) {
