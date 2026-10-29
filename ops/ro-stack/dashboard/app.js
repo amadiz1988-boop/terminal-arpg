@@ -338,34 +338,6 @@ const musicSources = Object.freeze({
 });
 const officialCombatSoundRoot = '/ro/client/sfx/official';
 const combatSounds = {
-  daggerAttack: `${officialCombatSoundRoot}/_attack_dagger.wav`,
-  daggerHit: `${officialCombatSoundRoot}/_hit_dagger.wav`,
-  swordAttack: `${officialCombatSoundRoot}/_attack_sword.wav`,
-  swordHit: `${officialCombatSoundRoot}/_hit_sword.wav`,
-  maceAttack: `${officialCombatSoundRoot}/_attack_mace.wav`,
-  maceHit: `${officialCombatSoundRoot}/_hit_mace.wav`,
-  rodAttack: `${officialCombatSoundRoot}/_attack_rod.wav`,
-  rodHit: `${officialCombatSoundRoot}/_hit_rod.wav`,
-  bowAttack: `${officialCombatSoundRoot}/_attack_bow.wav`,
-  arrowHit: `${officialCombatSoundRoot}/_hit_arrow.wav`,
-  axeAttack: `${officialCombatSoundRoot}/_attack_axe.wav`,
-  axeHit: `${officialCombatSoundRoot}/_hit_axe.wav`,
-  fistHit1: `${officialCombatSoundRoot}/_hit_fist1.wav`,
-  fistHit2: `${officialCombatSoundRoot}/_hit_fist2.wav`,
-  fistHit3: `${officialCombatSoundRoot}/_hit_fist3.wav`,
-  fistHit4: `${officialCombatSoundRoot}/_hit_fist4.wav`,
-  poringAttack: `${officialCombatSoundRoot}/poring_attack.wav`,
-  poringDamage: `${officialCombatSoundRoot}/poring_damage.wav`,
-  poringDie: `${officialCombatSoundRoot}/poring_die.wav`,
-  lunaticAttack: `${officialCombatSoundRoot}/lunatic_attack.wav`,
-  lunaticDie: `${officialCombatSoundRoot}/lunatic_die.wav`,
-  fabreAttack: `${officialCombatSoundRoot}/fabre_attack.wav`,
-  fabreDamage: `${officialCombatSoundRoot}/fabre_damage.wav`,
-  fabreDie: `${officialCombatSoundRoot}/fabre_die.wav`,
-  monsterInsect: `${officialCombatSoundRoot}/monster_insect.wav`,
-  monsterShell: `${officialCombatSoundRoot}/monster_shell.wav`,
-  pecoEggHeartbeat: `${officialCombatSoundRoot}/peco_egg_heartbeat.wav`,
-  pupaDie: `${officialCombatSoundRoot}/pupa_die.wav`,
   playerDamageMale: `${officialCombatSoundRoot}/damage_male.wav`,
   playerDieMale: `${officialCombatSoundRoot}/die_male.wav`,
   playerDamageNoviceFemale: `${officialCombatSoundRoot}/damage_novice_female.wav`,
@@ -410,56 +382,6 @@ const combatSounds = {
   failure: `${officialCombatSoundRoot}/failure.wav`,
   getCoin: `${officialCombatSoundRoot}/get_coin.wav`,
 };
-const weaponSoundProfiles = Object.freeze({
-  dagger: { attack: 'daggerAttack', hits: ['daggerHit'] },
-  sword: { attack: 'swordAttack', hits: ['swordHit'] },
-  mace: { attack: 'maceAttack', hits: ['maceHit'] },
-  rod: { attack: 'rodAttack', hits: ['rodHit'] },
-  bow: { attack: 'bowAttack', hits: ['arrowHit'] },
-  axe: { attack: 'axeAttack', hits: ['axeHit'] },
-  fist: {
-    attack: null,
-    hits: ['fistHit1', 'fistHit2', 'fistHit3', 'fistHit4'],
-  },
-});
-const monsterSoundProfiles = Object.freeze({
-  Poring: {
-    attack: [['poringAttack', 0]],
-    damage: [['poringDamage', 100]],
-    death: [['poringDie', 25]],
-  },
-  Lunatic: {
-    attack: [['lunaticAttack', 0]],
-    damage: [],
-    death: [['lunaticDie', 75]],
-  },
-  Fabre: {
-    attack: [['fabreAttack', 0]],
-    damage: [
-      ['monsterInsect', 0],
-      ['fabreDamage', 100],
-    ],
-    death: [['fabreDie', 100]],
-  },
-  Pupa: {
-    attack: [],
-    damage: [
-      ['monsterShell', 100],
-      ['pecoEggHeartbeat', 400],
-    ],
-    death: [['pupaDie', 0]],
-  },
-  Drops: {
-    attack: [['poringAttack', 0]],
-    damage: [['poringDamage', 100]],
-    death: [['poringDie', 25]],
-  },
-  'Little Poring': {
-    attack: [['poringAttack', 0]],
-    damage: [['poringDamage', 100]],
-    death: [],
-  },
-});
 const travelCueKeys = new Set(['readyPortal', 'portal', 'warp', 'flyWing']);
 const combatAudio = Object.fromEntries(Object.keys(combatSounds).map(key => [
   key, Array.from({ length: 4 }, () => {
@@ -4072,14 +3994,6 @@ function damageEvent(line) {
     miss: false,
   };
 }
-const resolveWeaponSfx = globalThis.GhostIslandAttackSfx.createWeaponSfxResolver(
-  (item) => window.roAssetResolver?.resolveEquipmentAsset(item),
-);
-function currentWeaponSoundProfile() {
-  return weaponSoundProfiles[
-    resolveWeaponSfx(lastState?.equipment, lastState?.character?.classId)
-  ];
-}
 function playerCombatVoice(event) {
   if (lastState?.character?.sex !== 'F')
     return event === 'death' ? 'playerDieMale' : 'playerDamageMale';
@@ -4095,17 +4009,6 @@ function playerCombatVoice(event) {
       }[Number(lastState?.character?.classId)] ?? 'Novice',
     prefix = event === 'death' ? 'playerDie' : 'playerDamage';
   return `${prefix}${job}Female`;
-}
-function playMonsterSoundSequence(
-  monsterName,
-  event,
-  baseDelay = 0,
-  combatEventId = '',
-  hitIndex = 0,
-) {
-  const sequence = monsterSoundProfiles[monsterName]?.[event] ?? [];
-  for (const [key, offset] of sequence)
-    playCombatSound(key, baseDelay + offset, combatEventId, hitIndex, 0.88);
 }
 function playInterfaceEventSound(line) {
   if (/^(?:蒼蠅翅膀傳送完成|Fly Wing relocated)$/.test(line)) {
@@ -4149,9 +4052,6 @@ function monsterNameFromLine(line, suffix) {
   if (native) return native[1];
   const match = line.match(new RegExp(`Monster (.+?)${suffix}`));
   return match?.[1]?.replace(/\s+\(\d+\)$/, '') ?? '';
-}
-function combatHitInterval(line) {
-  return passiveProcName(line) === '二刀連擊' ? 347 : 75;
 }
 function createDamageFloat(
   text,
@@ -4213,46 +4113,10 @@ function spawnDamageFloats(row, event, combatEventId, hitInterval = 75) {
       event.parts.length,
     );
 }
+// Sound is not played here: combat-audio.mjs is the only exit and takes its cues from combat-timeline.mjs.
 function presentCombatEvent(row, line) {
   const damage = damageEvent(line);
-  if (damage) {
-    const combatEventId = `hit-${Date.now()}-${damageFloatSequence}`,
-      audibleHits = Math.max(1, damage.parts.length),
-      hitInterval = combatHitInterval(line),
-      weapon = currentWeaponSoundProfile(),
-      isSkill = /You use /.test(line);
-    spawnDamageFloats(row, damage, combatEventId, hitInterval);
-    if (!isSkill) playCombatSound(weapon.attack, 0, combatEventId, 0, 0.82);
-    if (!damage.miss)
-      for (let hitIndex = 0; hitIndex < audibleHits; hitIndex += 1) {
-        const delay = hitIndex * hitInterval;
-        if (!isSkill)
-          playCombatSound(
-            weapon.hits[hitIndex % weapon.hits.length],
-            delay,
-            combatEventId,
-            hitIndex,
-          );
-        playMonsterSoundSequence(
-          damage.targetName,
-          'damage',
-          delay,
-          combatEventId,
-          hitIndex,
-        );
-      }
-    return;
-  }
-  if (/Monster .+ attacks you/.test(line)) {
-    const combatEventId = `hurt-${Date.now()}-${damageFloatSequence}`,
-      monsterName = monsterNameFromLine(line, ' attacks you');
-    playMonsterSoundSequence(monsterName, 'attack', 0, combatEventId, 0);
-    playCombatSound(playerCombatVoice('damage'), 0, combatEventId, 0, 0.72);
-  } else if (/Target Monster .+ died|^擊倒 /.test(line)) {
-    const monsterName = monsterNameFromLine(line, ' died');
-    playMonsterSoundSequence(monsterName, 'death');
-  } else if (/You have died/.test(line))
-    playCombatSound(playerCombatVoice('death'));
+  if (damage) spawnDamageFloats(row, damage, `hit-${Date.now()}-${damageFloatSequence}`);
 }
 function renderEventDelta(lines, reset = false) {
   const log = $('#log');

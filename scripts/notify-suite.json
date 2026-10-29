@@ -43,6 +43,8 @@
     "scripts/test-flow-ast.mjs",
     "scripts/test-g211-cli-shutdown.mjs",
     "scripts/test-g211-cold-gone.mjs",
+    "scripts/test-g211-combat-audio-mutations.mjs",
+    "scripts/test-g211-combat-audio.mjs",
     "scripts/test-g211-deadline-checking-fix5.mjs",
     "scripts/test-g211-deadline-checking.mjs",
     "scripts/test-g211-entry-sharing.mjs",
