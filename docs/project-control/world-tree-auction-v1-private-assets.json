@@ -11,7 +11,8 @@
   "redistributionLicense": {
     "films_posters_manifest": "USER_CREATED",
     "films_posters_manifest_basis": "使用者 2026-10-29：「七大罪本來就是我們自製的沒有授權問題」",
-    "bgm": "NOT_VERIFIED"
+    "bgm": "USER_CONFIRMED_USABLE",
+    "bgm_basis": "使用者 2026-10-29：「1.維持 2.可以用不要再問」（維持私有限制；6 首 BGM 可用）"
   },
   "weekdayTimezone": "Asia/Taipei",
   "weekdays": [
