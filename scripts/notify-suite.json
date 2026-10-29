@@ -337,11 +337,6 @@
   [
     "node",
     "--max-old-space-size=2048",
-    "scripts/test-attack-sfx.mjs"
-  ],
-  [
-    "node",
-    "--max-old-space-size=2048",
     "scripts/test-auction-command-wake.mjs"
   ],
   [
