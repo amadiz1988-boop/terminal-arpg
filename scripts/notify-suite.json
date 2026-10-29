@@ -38,6 +38,7 @@
     "scripts/test-dashboard-module-csp.mjs",
     "scripts/test-dashboard-module-versions.mjs",
     "scripts/test-dashboard-service-wake-env.mjs",
+    "scripts/test-dashboard-write-admission.mjs",
     "scripts/test-f018-presence-mutations.mjs",
     "scripts/test-f018-presence.mjs",
     "scripts/test-flow-ast.mjs",
