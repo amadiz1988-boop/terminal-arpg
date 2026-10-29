@@ -60,7 +60,8 @@ function persistRememberedAccount(username) {
 }
 function loadDeferredScript(source) { return globalThis.CommandTracking.loadDeferredScript(source); }
 async function loadCharacterSelectionAssets() {
-  await loadDeferredScript('/ro-asset-resolver.js?v=r007-g211-item-name-index');
+  await loadDeferredScript('/ro-asset-resolver.js?v=r008-g211-look-l0');
+  window.roAssetResolver?.configureLookAssets((await import('./ro-look-assets.mjs')).createLookAssets);
   await window.roAssetResolver?.load();
   void prefetchMapInfo();
 }
@@ -2339,12 +2340,13 @@ function preloadShowcaseSource(source) {
 async function preloadCharacterShowcase() {
   const c = characterShowcase.character;
   if (!characterShowcase.manifest || !c) return;
-  const signature = `${c.classId}|${c.sex}|${c.hair}|${characterShowcase.equipment.map((item) => `${item.slot}:${item.itemId}`).join(',')}`;
+  const signature = `${c.classId}|${c.sex}|${c.hair}|${JSON.stringify(c.look)}|${characterShowcase.equipment.map((item) => `${item.slot}:${item.itemId}`).join(',')}`;
+  const generation = ++characterShowcase.preloadGeneration;
   if (characterShowcase.loadedSignature === signature) {
     characterShowcase.assetsReady = true;
     return;
   }
-  const generation = ++characterShowcase.preloadGeneration;
+  if (c.look?.job === 32767) { renderCharacterShowcase(); return; }
   characterShowcase.assetsReady = false;
   $('#paperdollStage')?.classList.add('showcase-fallback');
   const sources = new Set();
@@ -2356,7 +2358,7 @@ async function preloadCharacterShowcase() {
     }
   }
   // G8L-203: optional sheets may fail (body+hair required); measure the rig for the integer fit.
-  const rig = await window.RoPaperdollFit?.loadRig({ ...characterShowcase.manifest, sources: [...sources], layers: currentShowcaseLayers(),
+  const rig = await window.RoPaperdollFit?.loadRig({ ...characterShowcase.manifest, look: c.look, sources: [...sources], layers: currentShowcaseLayers(),
     actions: Object.keys(showcaseActionLabels), assetFor: showcaseAsset, anchorOffset: layerAnchorOffset, loadImage: preloadShowcaseSource,
     isCurrent: () => generation === characterShowcase.preloadGeneration });
   if (!rig?.ready) return;
@@ -2452,6 +2454,8 @@ function renderCharacterShowcase(now = performance.now()) {
   const manifest = characterShowcase.manifest;
   const c = characterShowcase.character;
   if (!stage || !manifest || !c) return;
+  stage.style.visibility = c.look?.job === 32767 ? 'hidden' : '';
+  if (c.look?.job === 32767) return;
   if (!characterShowcase.assetsReady) {
     stage.classList.add('showcase-fallback');
     return;
@@ -2475,7 +2479,7 @@ function renderCharacterShowcase(now = performance.now()) {
     hairAsset,
     pose,
     hairAsset?.frontSrc,
-  );
+  ) || c.look?.hair === 0;
   const headTopAsset = showcaseAsset(headTop, pose.action);
   const headMidAsset = showcaseAsset(headMid, pose.action);
   const headLowAsset = showcaseAsset(headLow, pose.action);
@@ -6119,10 +6123,11 @@ async function jobChangeAction(body, pendingText, experienceTrace = null) {
 }
 // G8L-203: the doll follows the live job (derived.jobId), not the trailing SQL snapshot;
 // the novice fallback is only shown for a novice or a job with no showcase body.
-const noviceFallbackAllowed = (c) => Number(c.classId) === 0 || Boolean(characterShowcase.manifest && !showcaseLayersFor(c).body);
+const noviceFallbackAllowed = (c) => !c.look && (Number(c.classId) === 0 || Boolean(characterShowcase.manifest && !showcaseLayersFor(c).body));
 function setEquipment(c, items = [], derived = lastState?.derived) {
   if (!c) return;
   c = window.RoPaperdollFit?.liveCharacter(c, derived) ?? c;
+  if (c.look) c = {...c, hair:c.look.hair, hairColor:c.look.hairColor, sex:c.look.sex === 0 ? 'F' : 'M'};
   const job = jobNames[c.classId] ?? `職業 ${c.classId}`;
   window.RoPaperdollFit?.setFallbackBody($('#paperdollBody'), c, noviceFallbackAllowed(c), paperdollAsset);
   characterShowcase.character = c;

@@ -151,6 +151,7 @@
     "scripts/test-g211-tt-base-ref.mjs",
     "scripts/test-g211-view-no-game-write-handler.mjs",
     "scripts/test-g211-viewer-limit.mjs",
+    "scripts/test-g211-w-look.mjs",
     "scripts/test-g211-w2b-asset-versions.mjs",
     "scripts/test-g211-w6a-state-apply.mjs",
     "scripts/test-g211-wake-bound.mjs",
