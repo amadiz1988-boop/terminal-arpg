@@ -45,11 +45,11 @@ try {
       await navigate(id);await navigate(id);
       await page.locator('#'+id).scrollIntoViewIfNeeded();
       await page.waitForTimeout(250);
-      const result=await page.evaluate(({width,theme,id})=>{
+      const result=await page.evaluate(({width,id})=>{
         const nav=document.querySelector('#game .tabs');
         const panel=document.getElementById(id), r=panel.getBoundingClientRect();
         const visibleKeys=[...nav.querySelectorAll('button')].filter(b=>b.getClientRects().length);
-        return {width,theme,id,overflow:document.documentElement.scrollWidth>innerWidth+1,panelWidth:r.width,
+        return {width,id,overflow:document.documentElement.scrollWidth>innerWidth+1,panelWidth:r.width,
           visibleTabs:visibleKeys.length, visibleTabIds:visibleKeys.map(b=>b.dataset.tab),
           bodyBackground:getComputedStyle(document.body).backgroundImage,
           theme:document.documentElement.dataset.uiTheme};
