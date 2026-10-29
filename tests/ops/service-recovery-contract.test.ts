@@ -25,11 +25,14 @@ async function run(caller: string, scenario = 'silence', mutation?: typeof mutat
     '--input-type=module', '-e', script, caller, scenario], {cwd: root, timeout: 30000, windowsHide: true, maxBuffer: 1024 * 1024});
 }
 for (const caller of ['service', 'main', 'auction', 'gacha', 'combat']) {
-  for (const scenario of ['silence', 'disconnect', 'valid-receive', 'foreign-receive', ...(caller === 'main' ? ['malformed-receive'] : [])])
+  for (const scenario of ['silence', 'disconnect', 'valid-receive', 'foreign-receive', ...(caller === 'main' ? ['malformed-receive', 'itemfacts-receive'] : []), ...(caller === 'gacha' ? ['restored-disconnect'] : [])])
     it(`${caller}: ${scenario} uses shared health and its own landing`, async () => {
       const result = await run(caller, scenario); console.log(result.stdout.trim());
     }, 40000);
 }
+it('N=1000 preserves one existing silence timer per connection and zero new requests', async () => {
+  const result = await run('service', 'cost'); console.log(result.stdout.trim());
+}, 40000);
 for (const mutation of mutations) it(`recovery reverse mutation killed: ${mutation.name}`, async () => {
   const result = await run(mutation.caller, 'silence', mutation).then(r => ({code: 0, stderr: r.stderr}), e => ({code: e.code, stderr: String(e.stderr)}));
   expect(result.code).toBe(1);

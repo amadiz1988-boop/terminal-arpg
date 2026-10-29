@@ -115,6 +115,21 @@ export async function recoveryScenario(caller, scenario = 'silence') {
   } else if (caller === 'service') {
     const {connectServicePush} = await load('service-push.mjs');
     const control = connectServicePush({characterId: 7}); stop = control.stop; locked = control.isLocked;
+    if (scenario === 'cost') {
+      const controls = [control];
+      for (let n = 1; n < 1000; n++) controls.push(connectServicePush({characterId: 7}));
+      const openTimers = timers.size, openScheduled = scheduled;
+      for (const stream of streams) stream.emit('full', full(1, {map: 'g8l_hub', x: 19, y: 16}));
+      const fullTimers = timers.size, fullScheduled = scheduled;
+      for (const item of controls) item.stop();
+      assert.equal(streams.length, 1000, 'one existing SSE per viewer');
+      assert.equal(openTimers, 1000, 'one existing silence timer per viewer at open');
+      assert.equal(fullTimers, 1000, 'full replaces silence timer rather than adding another');
+      assert.equal(openScheduled, 1000); assert.equal(fullScheduled, 2000);
+      assert.equal(requests.length, 0, '1000 viewers add zero HTTP or SQL reads');
+      assert.equal(timers.size, 0, '1000 stopped viewers leave zero timers');
+      return {caller, scenario, viewers: 1000, openTimers, fullTimers, openScheduled, fullScheduled, requests: requests.length, activeAfterStop: timers.size};
+    }
   } else {
     await load('poc/' + caller + '-v1/' + (caller === 'gacha' ? 'app.js' : 'live-bootstrap.mjs'));
     await drain();
@@ -123,18 +138,26 @@ export async function recoveryScenario(caller, scenario = 'silence') {
   }
   try {
     await drain(); assert.equal(streams.length, 1, 'real caller opens one stream');
-    const initial = streams[0]; initial.emit('full', full(1, {map: 'g8l_hub', x: 19, y: 16})); await drain();
+    let initial = streams[0]; initial.emit('full', full(1, {map: 'g8l_hub', x: 19, y: 16})); await drain();
     assert.equal(locked(), false, 'accepted full unlocks caller');
+    if (scenario === 'restored-disconnect') {
+      for (const type of ['pagehide', 'pageshow']) window.dispatchEvent(Object.assign(new Event(type), {persisted: true}));
+      await drain(); initial = streams.at(-1);
+      initial.emit('full', full(1, {map: 'g8l_hub', x: 19, y: 16})); await drain();
+      assert.equal(locked(), false, 'BFCache restore accepts a fresh baseline');
+    }
     const reads = requests.length;
-    if (scenario === 'valid-receive') {
-      await advance(20000); initial.emit('heartbeat', {timestamp: now});
+    if (scenario === 'valid-receive' || scenario === 'itemfacts-receive') {
+      await advance(20000);
+      if (scenario === 'itemfacts-receive') initial.emit('itemfacts', {v: 1, t: 'itemfacts', items: [{id: 501, name: '紅色藥水'}]});
+      else initial.emit('heartbeat', {timestamp: now});
       await advance(20000); assert.equal(locked(), false, 'valid transport frame refreshes silence');
       await advance(10000);
     } else if (scenario === 'foreign-receive') {
       await advance(20000); initial.emit('command', {characterId: 99, command: {}}); await advance(10000);
     } else if (scenario === 'malformed-receive' && caller === 'main') {
       await advance(20000); initial.emit('heartbeat', '{', true); await advance(10000);
-    } else if (scenario === 'disconnect') {initial.onerror({}); await drain();}
+    } else if (scenario === 'disconnect' || scenario === 'restored-disconnect') {initial.onerror({}); await drain();}
     else await advance(30000);
     assert.equal(locked(), true, 'shared 30s silence locks caller');
     const lostAt = now;
@@ -147,6 +170,9 @@ export async function recoveryScenario(caller, scenario = 'silence') {
       assert.deepEqual(navigations, [], 'embedded combat never navigates');
     } else assert.deepEqual(navigations, ['/?disconnected=1'], 'full page timeout has disconnected marker');
     assert.equal(requests.length, reads, 'recovery adds no HTTP reads or writes');
+    const expiredStreams = streams.length; await advance(120000);
+    assert.equal(streams.length, expiredStreams, 'deadline cancels all reconnects even for embedded caller');
+    assert.ok(streams.every(stream => stream.readyState === 2), 'deadline closes expired transport');
     stop(); const count = streams.length, afterStop = [...navigations]; await advance(120000);
     assert.equal(streams.length, count, 'stop cancels reconnect'); assert.deepEqual(navigations, afterStop, 'stop has no late navigation');
     return {caller, scenario, lostAt, streams: count, requests: requests.length, scheduled, activeAfterStop: timers.size};
