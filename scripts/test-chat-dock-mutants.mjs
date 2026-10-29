@@ -6,6 +6,10 @@ import test from 'node:test';
 import {chatDockChecks} from './lib/chat-dock-browser-checks.mjs';
 
 const MUTANTS = [
+  ['m1 non-typing height ignores top bar', 'chat-dock.css', 'calc(100dvh - var(--chat-dock-base) - var(--chat-dock-top, 0px))', 'calc(100dvh - var(--chat-dock-base))', /non-typing max-height clears actual top bar/],
+  ['m2 window resize never follows geometry', 'chat-dock.mjs', "  win.addEventListener('resize', followKeyboard);", '', /window resize refreshes top budget without visualViewport/],
+  ['m3 late top-bar resize never follows geometry', 'chat-dock.mjs', '  if (topBar && win.ResizeObserver) new win.ResizeObserver(followKeyboard).observe(topBar);', '', /late top-bar resize refreshes chat budget/],
+  ['m4 initial mount never follows geometry', 'chat-dock.mjs', '  followKeyboard();\n', '', /initial mount clears already-visible top bar/],
   ['page gets no chat reserve', 'chat-dock.css', 'padding-bottom: var(--chat-dock-height, 0px);', 'padding-bottom: 0px;', /scroll reserve equals measured dock height/],
   ['page reserve is hardcoded', 'chat-dock.css', 'padding-bottom: var(--chat-dock-height, 0px);', 'padding-bottom: 340px;', /reserve follows ResizeObserver size changes/],
   ['collapse keeps the reserve', 'chat-dock.mjs', '  const reserveSpace = () => {\n    game.style', '  const reserveSpace = () => {\n    if (!open) return;\n    game.style', /collapse removes scroll reserve/],
@@ -38,3 +42,13 @@ for (const [name, file, from, to, expected] of MUTANTS)
       return true;
     });
   });
+
+// F2 m6 candidate functional equivalence, not a killed mutant: the title may shrink from 53px to 44px
+// while its 44px control remains visible. Pixel equality is not the user contract. Require the SAME full
+// behavior suite (including short-screen input/tabs/hit tests) to pass; revalidate after the F1 repair.
+test('m6 equivalence candidate: title flex removal preserves public chat behavior', {timeout: 240000}, async () => {
+  const from = "#game > .social-window[data-dock='open'] > .titlebar { flex: 0 0 auto; }";
+  const source = readFileSync(new URL('../ops/ro-stack/dashboard/chat-dock.css', import.meta.url), 'utf8');
+  assert.equal(source.split(from).length, 2, 'm6 mutation anchor must match exactly once');
+  await chatDockChecks({transform: (file, text) => file === 'chat-dock.css' ? text.replace(from, '') : text});
+});
