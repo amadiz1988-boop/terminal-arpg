@@ -53,7 +53,9 @@ function once(key, load) {
   return cached.get(key);
 }
 const fetchJson = async url => { const response = await fetch(url); if (!response.ok) throw new Error(url); return response.json(); };
-export const loadSinManifest = () => ASSET_ROOT ? once('sins', () => fetchJson(ASSET_ROOT + 'manifest.json')) : Promise.resolve(null);
+// Sins and Draconia share this: without the server-provided asset root there is no URL and no fetch.
+const loadAuctionJson = (key, file) => ASSET_ROOT ? once(key, () => fetchJson(ASSET_ROOT + file)) : Promise.resolve(null);
+export const loadSinManifest = () => loadAuctionJson('sins', 'manifest.json');
 const loadLayout = () => once('layout', () => fetchJson(LAYOUT));
 
 // Click anywhere on the scene (not on a control) plays the shock segment at once.
@@ -129,7 +131,7 @@ export const LOBBY_LIST = Object.freeze([
 // Version ids only: display names, posters, camera pivots and timing belong to the private manifest.
 const DRACONIA = Object.freeze(['draconia:v2', 'draconia:v3']);
 async function draconiaShowcases(layout) {
-  const manifest = await once('draconia', () => fetchJson(ASSET_ROOT + 'npcs/draconia-manifest.json'));
+  const manifest = await loadAuctionJson('draconia', 'npcs/draconia-manifest.json');
   if (!Array.isArray(manifest?.npcs)) return [];
   return DRACONIA.flatMap(id => {
     const entries = manifest.npcs.filter(item => item?.id === id);
