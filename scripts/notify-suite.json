@@ -105,6 +105,7 @@
     "scripts/test-g211-lock-drops-after-first-full.mjs",
     "scripts/test-g211-mirror-inv-across-full.mjs",
     "scripts/test-g211-native-reconnect.mjs",
+    "scripts/test-g211-odin-audio-sfxpack.mjs",
     "scripts/test-g211-p-stat-0.mjs",
     "scripts/test-g211-p4-quest-web-close.mjs",
     "scripts/test-g211-position-single-source-mutations.mjs",
