@@ -22,6 +22,25 @@ it('bootstraps root maps with an empty registered consumer without fetching any 
   } finally { f.cleanup(); }
 });
 
+it('can bootstrap again after the last consumer cancels an unfinished root read', async () => {
+  const f = store();
+  try {
+    let started!: () => void, unblock!: () => void;
+    const gate = new Promise<void>(r => { started = r; }), barrier = new Promise<void>(r => { unblock = r; });
+    let roots = 0;
+    const loader = createAppearanceLoader({ rootUrl: f.rootUrl, fetch: async url => {
+      if (++roots === 1) { started(); await barrier; }
+      return f.fetch(url);
+    } });
+    const first = loader.request('paperdoll', [], 1); await gate;
+    loader.release('paperdoll'); unblock(); await first;
+    expect(loader.snapshot().root).toBeUndefined(); expect(loader.snapshot().consumers).toBe(0);
+    await loader.request('paperdoll', [], 2);
+    expect(loader.snapshot().root?.schema).toBe('ro-appearance-root-v2');
+    expect(f.calls).toEqual([f.built.rootRel, f.built.rootRel]);
+  } finally { f.cleanup(); }
+});
+
 it('starts all selected shards together, then shares one six-slot event-driven object queue', async () => {
   const data = input(), f = store({ data, assets: [{ kind: 'head', id: 1, sex: 'male', ...data }] });
   try {
