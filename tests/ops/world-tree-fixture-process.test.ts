@@ -1,6 +1,7 @@
 import { it, expect } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import { launchChrome, click, waitFor } from '../../ops/ro-stack/krm-test-player-browser.mjs';
+import { click, waitFor } from '../../ops/ro-stack/krm-test-player-browser.mjs';
+import { launchChrome } from './helpers/chrome-settled.mjs';
 import { readFileSync } from 'node:fs';
 import { get, type ClientRequest } from 'node:http';
 import type { AddressInfo } from 'node:net';
