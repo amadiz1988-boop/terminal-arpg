@@ -3,6 +3,25 @@ import { store, need } from './fixtures/appearance-browser-store.mjs';
 import { input } from './fixtures/ro-appearance-r3-dir-case.mjs';
 import { createAppearanceLoader } from '../../ops/ro-stack/dashboard/appearance-loader.mjs';
 
+it('bootstraps root maps with an empty registered consumer without fetching any appearance objects', async () => {
+  const f = store();
+  try {
+    const loader = createAppearanceLoader({ rootUrl: f.rootUrl, fetch: f.fetch });
+    expect(f.calls).toEqual([]); expect(loader.snapshot().consumers).toBe(0);
+    await Promise.all([loader.request('paperdoll', [], 1), loader.request('creator', [], 1)]);
+    expect(loader.snapshot().root?.jobMap).toEqual({});
+    expect(loader.snapshot().root?.hairMap).toEqual({ M: { 2: 1 }, F: { 2: 4 } });
+    expect(f.calls).toEqual([f.built.rootRel]);
+    expect(loader.snapshot().consumers).toBe(2);
+    expect(loader.snapshot().totalBytes).toBe(0);
+    await loader.request('paperdoll', [need()], 2);
+    expect(loader.peek(need()).status).toBe('ready');
+    expect(f.calls.filter(x => x.startsWith('root.'))).toHaveLength(1);
+    loader.release('paperdoll'); loader.release('creator');
+    expect(loader.snapshot().consumers).toBe(0);
+  } finally { f.cleanup(); }
+});
+
 it('starts all selected shards together, then shares one six-slot event-driven object queue', async () => {
   const data = input(), f = store({ data, assets: [{ kind: 'head', id: 1, sex: 'male', ...data }] });
   try {
