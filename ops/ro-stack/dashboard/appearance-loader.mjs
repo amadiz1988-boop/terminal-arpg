@@ -191,7 +191,6 @@ export function createAppearanceLoader({ rootUrl, expectedRoot = rootUrl, fetch:
     const rejected = old?.rejected ?? new Set(); release(consumer);
     const s = { consumer, generation, needs: normalized, rejected }; consumers.set(consumer, s);
     s.promise = (async () => {
-      if (!needs.length) return;
       if (absent || !await loadRoot()) { if (alive(s) && !absent) rootPromise = undefined; return; }
       if (!alive(s) || absent) return;
       const rels = [...new Set([...normalized.values()].map(shardFor).filter(Boolean))];
