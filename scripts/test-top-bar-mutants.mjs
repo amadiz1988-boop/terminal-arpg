@@ -17,7 +17,15 @@ const MUTANTS = [ // [name, file, from, to, checks]; checks defaults to the top 
   ['status never pushed to the bar', 'app.js', '  globalThis.TopBar?.setStatus(label);\n', ''],
   ['header never rendered from the push', 'app.js', '  globalThis.TopBar?.render({', '  void ({'],
   ['HP text is no longer red', 'top-bar.css', '--top-bar-hp: #8f1a14;', '--top-bar-hp: #ffffff;'],
-  ['JLv gold back to the r4 light gold (unreadable on light glass)', 'top-bar.css', '--top-bar-jlv: #6b4400;', '--top-bar-jlv: #f2c14e;'],
+  ['Job label turns dark gold (unreadable on the dark capsule)', 'top-bar.css', '--top-bar-exp-job: #ffdf86;', '--top-bar-exp-job: #6b4400;'],
+  ['Lv label turns dark green (unreadable on the dark capsule)', 'top-bar.css', '--top-bar-exp-lv: #9af0ae;', '--top-bar-exp-lv: #0b5220;'],
+  ['the level capsule is light glass again', 'top-bar.css', '--glass-pane-fill: rgb(10 18 34 / 72%);', '--glass-pane-fill: rgb(255 255 255 / 30%);'],
+  ['the level capsule blurs on its own', 'top-bar.css', '  --glass-pane-fill: rgb(10 18 34 / 72%);', '  --glass-pane-fill: rgb(10 18 34 / 72%);\n  -webkit-backdrop-filter: blur(4px) !important;\n  backdrop-filter: blur(4px) !important;'],
+  ['a folded capsule shows the percentages', 'top-bar.css', "#game #topBar .top-bar-exp[aria-expanded='false'] .top-bar-pct { display: none; }", "#game #topBar .top-bar-exp[aria-expanded='false'] .top-bar-pct { display: inline; }"],
+  ['a tap never unfolds the capsule', 'top-bar.mjs', "String(expCap.getAttribute('aria-expanded') !== 'true')", "'false'"],
+  ['a tap elsewhere does not fold the capsule', 'top-bar.mjs', "if (!event.composedPath().includes(expCap)) expCap.setAttribute('aria-expanded', 'false');", ''],
+  ['the EXP bars are a fixed width', 'top-bar.mjs', "$('topBarBaseBar').style.width = expRatio(m.baseExp, m.baseExpMax, m.baseMaxed) + '%';", "$('topBarBaseBar').style.width = '50%';"],
+  ['the Job bar never moves', 'top-bar.mjs', "$('topBarJobBar').style.width = expRatio(m.jobExp, m.jobExpMax, m.jobMaxed) + '%';", ''],
   ['r4 dark fill comes back on the capsules', 'top-bar.css', '  color: var(--glass-ink, #1c2a3a) !important;', `  background: rgb(12 20 36 / 85%) !important;
   color: var(--glass-ink, #1c2a3a) !important;`],
   ['capsules get their own blur instead of the shared glass', 'top-bar.css', '  color: var(--glass-ink, #1c2a3a) !important;', `  -webkit-backdrop-filter: blur(4px) !important;

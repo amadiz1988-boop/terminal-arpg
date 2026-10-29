@@ -75,7 +75,7 @@ export async function topBarChecks({transform} = {}) {
     await push(phone, PUSH_A);
     assert.equal(await text(phone, '#topBarName'), 'Aria', 'name follows the push');
     assert.equal(await text(phone, '#topBarBaseLabel'), 'Lv 99', 'EXP row label is the base level');
-    assert.equal(await text(phone, '#topBarJobLabel'), 'JLv 50', 'JOB row label is the job level');
+    assert.equal(await text(phone, '#topBarJobLabel'), 'Job 50', 'JOB row label is the job level (r3d: the word Job)');
     assert.equal(await phone.evaluate(() => document.getElementById('topBarLevel')), null, 'no separate Lv / JLv spot any more');
     assert.equal(await text(phone, '#topBarHp'), '85%', 'HP 850/1000');
     assert.equal(await text(phone, '#topBarSp'), '25%', 'SP 30/120');
@@ -85,12 +85,27 @@ export async function topBarChecks({transform} = {}) {
     const words = () => phone.evaluate(() => document.getElementById('topBar').innerText);
     const chip = id => phone.evaluate(i => document.getElementById(i)?.innerText.replace(/\s+/g, ' ').trim(), id);
     assert.equal(await chip('topBarVitals'), 'HP 85% SP 25%', 'capsule 1 holds HP and SP');
-    assert.equal(await chip('topBarExp'), 'Lv 99 12.3% JLv 50 50.0%', 'capsule 2 holds Lv + EXP and JLv + JEXP');
+    // r3d (user 10/30, mock4): the level capsule is folded by default: Lv and Job only, the percentages stay out of sight (but in the DOM and the accessible name);
+    // a tap unfolds them, a tap anywhere else folds it again.
+    assert.equal(await phone.evaluate(() => document.getElementById('topBarExp').tagName), 'BUTTON', 'the level capsule is a button');
+    assert.equal(await phone.evaluate(() => document.getElementById('topBarExp').getAttribute('aria-expanded')), 'false', 'folded by default');
+    assert.equal(await chip('topBarExp'), 'Lv 99 Job 50', 'folded: capsule 2 shows Lv and Job only, no percentage');
+    assert.match(await phone.evaluate(() => document.getElementById('topBarExp').getAttribute('aria-label')), /Lv 99 12\.3%.*Job 50 50\.0%/, 'the percentages are in the accessible name while folded');
+    await phone.locator('#topBarExp').click();
+    assert.equal(await phone.evaluate(() => document.getElementById('topBarExp').getAttribute('aria-expanded')), 'true', 'a tap unfolds the capsule');
+    assert.equal(await chip('topBarExp'), 'Lv 99 12.3% Job 50 50.0%', 'unfolded: capsule 2 holds Lv + EXP and Job + JEXP');
+    const bars = await phone.evaluate(() => ['topBarBaseBar', 'topBarJobBar'].map(id => { const bar = document.getElementById(id); return Math.round(bar.getBoundingClientRect().width / bar.parentElement.getBoundingClientRect().width * 1000) / 10; }));
+    assert.deepEqual(bars, [12.3, 50], 'each bar is as full as its EXP ratio (12345/100000, 500/1000)');
+    await phone.locator('#topBarName').click({force: true});
+    assert.equal(await phone.evaluate(() => document.getElementById('topBarExp').getAttribute('aria-expanded')), 'false', 'a tap anywhere else folds it again');
+    await phone.locator('#topBarExp').click(); await phone.mouse.click(200, 400);
+    assert.equal(await phone.evaluate(() => document.getElementById('topBarExp').getAttribute('aria-expanded')), 'false', 'a tap on the page folds it too');
+    assert.equal(await chip('topBarExp'), 'Lv 99 Job 50', 'folded again: percentages gone');
     assert.doesNotMatch(await words(), /EXP|JOB/, 'the old EXP / JOB label words are gone');
     await push(phone, PUSH_B);
     assert.equal(await text(phone, '#topBarName'), 'Bram', 'name replaced by the next push');
     assert.equal(await text(phone, '#topBarBaseLabel'), 'Lv 12', 'label follows a level change');
-    assert.equal(await text(phone, '#topBarJobLabel'), 'JLv 7', 'label follows a job level change');
+    assert.equal(await text(phone, '#topBarJobLabel'), 'Job 7', 'label follows a job level change');
     assert.equal(await text(phone, '#topBarHp'), '0%', 'dead HP shows 0%');
     assert.equal(await text(phone, '#topBarSp'), '100%');
     assert.equal(await text(phone, '#topBarBaseExp'), 'MAX', 'max level shows MAX, not a percent');
@@ -98,7 +113,7 @@ export async function topBarChecks({transform} = {}) {
     assert.equal(await text(phone, '#topBarZeny'), '999');
     await push(phone, PUSH_BIG);
     assert.equal(await text(phone, '#topBarBaseLabel'), 'Lv 175', 'three-digit base level');
-    assert.equal(await text(phone, '#topBarJobLabel'), 'JLv 120', 'three-digit job level');
+    assert.equal(await text(phone, '#topBarJobLabel'), 'Job 120', 'three-digit job level');
 
     // 2. Zeny: tap shows the full number, tap again shortens.
     await push(phone, PUSH_A);
@@ -194,7 +209,7 @@ export async function topBarChecks({transform} = {}) {
     await push(phone, {c: PUSH_A.c, derived: {...PUSH_A.derived, gachaTokens: 12}});
     const look = await phone.evaluate(() => ['topBarVitals', 'topBarExp', 'topBarZeny', 'topBarTokens'].map(id => { const e = document.getElementById(id), cs = getComputedStyle(e);
       return {h: e.getBoundingClientRect().height, radius: cs.borderTopLeftRadius, glass: cs.backdropFilter, fill: cs.backgroundColor, size: cs.fontSize, weight: cs.fontWeight, ink: cs.color}; }));
-    for (const [i, id] of ['topBarVitals', 'topBarExp', 'topBarZeny', 'topBarTokens'].entries()) assert.deepEqual(look[i], look[2], `${id} capsule looks like the zeny capsule`);
+    for (const [i, id] of ['topBarVitals', 'topBarExp', 'topBarZeny', 'topBarTokens'].entries()) assert.deepEqual(id === 'topBarExp' ? {...look[i], fill: look[2].fill, ink: look[2].ink} : look[i], look[2], `${id} capsule looks like the zeny capsule (the level capsule only differs in the dark fill and the light ink, r3d)`);
     assert.equal(look[2].h, 24, 'capsules are 24px tall like the NIKKE resource bar');
     // r5: all four capsules carry .glass-pane and compute to exactly what a bare .glass-pane element (the side rail's material) computes to.
     const pane = await phone.evaluate(() => { const probe = document.createElement('div'); probe.className = 'glass-pane'; document.getElementById('game').append(probe); const cs = getComputedStyle(probe);
@@ -202,6 +217,13 @@ export async function topBarChecks({transform} = {}) {
     const classes = await phone.evaluate(() => ['topBarVitals', 'topBarExp', 'topBarZeny', 'topBarTokens'].map(id => document.getElementById(id).classList.contains('glass-pane')));
     assert.deepEqual(classes, [true, true, true, true], 'HP/SP, EXP, Zeny and token capsules all use .glass-pane');
     for (const [i, id] of ['topBarVitals', 'topBarExp', 'topBarZeny', 'topBarTokens'].entries()) {
+      if (id === 'topBarExp') { // r3d: the same glass with a darker --glass-pane-fill: a dark translucent fill, white ink, and the very same blur
+        const [r, g, b, a] = rgba(look[i].fill);
+        assert.ok(r < 60 && g < 60 && b < 70 && a >= 0.55 && a <= 0.85, `the level capsule fill is the dark glass fill (${look[i].fill})`);
+        assert.deepEqual(rgba(look[i].ink).slice(0, 3), [255, 255, 255], 'the level capsule ink is white');
+        assert.equal(look[i].glass, pane.glass, 'the level capsule blur is the shared glass');
+        continue;
+      }
       assert.equal(look[i].fill, pane.fill, `${id} background is the shared glass (${look[i].fill}), not a dark fill`);
       assert.equal(look[i].glass, pane.glass, `${id} backdrop-filter is the shared glass`);
     }
@@ -209,15 +231,16 @@ export async function topBarChecks({transform} = {}) {
     const onWhite = [255, 255, 255]; // glass over the lightest stage is white: the ceiling a dark ink must clear; darker stages are measured in REPORT
     const colored = await phone.evaluate(o => Object.fromEntries(Object.entries(o).map(([k, s]) => [k, getComputedStyle(document.querySelector(s)).color])),
       {hp: '#topBarHp', sp: '#topBarSp', lv: '#topBarBaseLabel', jlv: '#topBarJobLabel'});
-    const hue = {hp: ([r, g, b]) => r > 120 && r > g + 70 && r > b + 70, sp: ([r, g, b]) => b > 110 && b > r + 80 && b > g + 40, lv: ([r, g, b]) => g > 70 && g > r + 40 && g > b + 30, jlv: ([r, g, b]) => r > 90 && g > 50 && b < 40 && r > g + 20};
-    const names = {hp: 'red', sp: 'blue', lv: 'green', jlv: 'gold'}, contrasts = {};
+    const fillOnWhite = (([r, g, b, a]) => [r, g, b].map(c => c * a + 255 * (1 - a)))(rgba(look[1].fill)); // the dark capsule over the lightest stage: its lightest possible look
+    const hue = {hp: ([r, g, b]) => r > 120 && r > g + 70 && r > b + 70, sp: ([r, g, b]) => b > 110 && b > r + 80 && b > g + 40, lv: ([r, g, b]) => g > 200 && g > r + 40 && g > b + 30, jlv: ([r, g, b]) => r > 230 && g > 190 && b < 170 && r > b + 80};
+    const names = {hp: 'red', sp: 'blue', lv: 'light green', jlv: 'light gold'}, contrasts = {};
     for (const [k, css] of Object.entries(colored)) {
       const rgb = rgba(css).slice(0, 3);
       assert.ok(hue[k](rgb), `${k} text is ${names[k]}: ${css}`);
-      contrasts[k] = +contrast(rgb, onWhite).toFixed(2);
-      assert.ok(contrasts[k] >= 4.5, `${k} contrast ${contrasts[k]} >= 4.5 on the glass over the lightest stage`);
+      contrasts[k] = +contrast(rgb, k === 'lv' || k === 'jlv' ? fillOnWhite : onWhite).toFixed(2); // lv / jlv: light ink on the dark capsule
+      assert.ok(contrasts[k] >= 4.5, `${k} contrast ${contrasts[k]} >= 4.5 on its glass over the lightest stage`);
     }
-    const vars = await phone.evaluate(() => ['--top-bar-hp', '--top-bar-sp', '--top-bar-lv', '--top-bar-jlv'].map(v => getComputedStyle(document.getElementById('topBar')).getPropertyValue(v).trim()));
+    const vars = await phone.evaluate(() => ['--top-bar-hp', '--top-bar-sp', '--top-bar-exp-lv', '--top-bar-exp-job'].map(v => getComputedStyle(document.getElementById('topBar')).getPropertyValue(v).trim()));
     assert.ok(vars.every(v => /^#[0-9a-f]{6}$/i.test(v)), `the four colors live in CSS variables: ${vars}`);
     const plain = +contrast(rgba(look[2].ink).slice(0, 3), onWhite).toFixed(2);
     assert.ok(plain >= 4.5, `zeny / token text contrast ${plain}`);

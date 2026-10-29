@@ -8,7 +8,6 @@
   --top-bar-group-h: 58px;
   --top-bar-hp: #8f1a14; /* r5: one step darker than the hue so it reads on the light glass (contrast measured in REPORT) */
   --top-bar-sp: #0b3a8c;
-  --top-bar-lv: #0b5220;
   --top-bar-jlv: #6b4400;
   --top-bar-exp-lv: #9af0ae; /* r3d: the level capsule is dark glass with light labels */
   --top-bar-exp-job: #ffdf86;
@@ -110,7 +109,6 @@
 }
 #game #topBar .top-bar-hp { color: var(--top-bar-hp); }
 #game #topBar .top-bar-sp { color: var(--top-bar-sp); }
-#game #topBar .top-bar-lv { color: var(--top-bar-lv); }
 #game #topBar .top-bar-jlv { color: var(--top-bar-jlv); }
 #game #topBar .top-bar-chip b { font: inherit; } /* #game b would otherwise set its own size */
 #game #topBar .top-bar-zeny { cursor: pointer; }

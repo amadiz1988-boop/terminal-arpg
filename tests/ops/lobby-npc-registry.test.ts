@@ -30,7 +30,8 @@ const SINS_URL = '/api/auction/assets/manifest.json';
 let served: Record<string, unknown>, fetches: string[];
 type Handle = {shock: () => void; dispose: () => void};
 type Show = {id: string; kind: string; label: string; mount: (scene: never) => Promise<Handle | null>};
-type Registry = {pick: (id: string, options?: {now?: Date}) => Promise<Show | null>; listGroups: () => Promise<Group[]>};
+const ALL = ['sins', 'kafra', 'card-alchemist', 'valkyrie', 'merchant'].map(id => ({id})); // every group the registry can build (the lobby lists only LOBBY_LIST)
+type Registry = {LOBBY_LIST: Array<{id: string; versions?: string[]}>; pick: (id: string, options?: {now?: Date}) => Promise<Show | null>; listGroups: (list?: Array<{id: string}>) => Promise<Group[]>};
 const registry = async () => { vi.resetModules(); return await import('../../ops/ro-stack/dashboard/lobby-npc-registry.mjs') as unknown as Registry; };
 const scene = () => {
   const handlers: Record<string, Array<(e: unknown) => void>> = {};
@@ -74,7 +75,7 @@ describe('pinning and the list', () => {
 
   it('lists the groups in menu order: the seven sins in weekday order, Kafra, 五疼遊戲, the valkyries, 川普; there is no 今日輪替 row', async () => {
     const {listGroups} = await registry();
-    const groups = await listGroups();
+    const groups = await listGroups(ALL);
     expect(groups.map(group => group.id)).toEqual(['sins', ...GROUPS_WITHOUT_SINS]);
     expect(groups.map(group => group.label)).toEqual(['七大罪', '卡普拉', '五疼遊戲', '女武神', '川普']);
     expect(groups[0].versions.map(version => version.id)).toEqual(IDS);
@@ -83,10 +84,25 @@ describe('pinning and the list', () => {
     expect(versionIds(groups)).not.toContain('rotate');
   });
 
+  it('the lobby lists only 七大罪 and Draconia (user 10/30); the two Draconia versions are named, its films are not in this branch so the group is left out; the other shows keep their ids but are not listed', async () => {
+    const {LOBBY_LIST, listGroups, pick} = await registry();
+    expect(LOBBY_LIST).toEqual([{id: 'draconia', versions: ['draconia:v2', 'draconia:v3']}, {id: 'sins'}]);
+    expect((await listGroups()).map(group => group.id)).toEqual(['sins']);
+    expect(versionIds(await listGroups())).toEqual(IDS);
+    for (const id of ['kafra:k1', 'card-alchemist', 'valkyrie:v1', 'merchant']) expect(await pick(id), id).not.toBeNull(); // still playable, just not offered
+    expect(await pick('draconia:v2')).toBeNull();
+  });
+
+  it('a list can narrow a group to the versions it names', async () => {
+    const {listGroups} = await registry();
+    const groups = await listGroups([{id: 'valkyrie', versions: ['valkyrie:v2', 'valkyrie:v4']} as never]);
+    expect(groups.map(group => group.versions.map(version => version.id))).toEqual([['valkyrie:v2', 'valkyrie:v4']]);
+  });
+
   it('versions without a name of their own are labelled by their code (the manifest id), never an invented name; each has a poster for the thumbnail', async () => {
     served['/kafra-themes-manifest.json'] = {defaultTheme: 'jensen', webRoot: '/assets/ui-themes/kafra', themes: [{id: 'jensen', kind: 'film', films: [{id: 'k01', label: 'x', file: 'a.mp4', poster: 'a.jpg'}, {id: 'k02', label: 'y', file: 'b.mp4', poster: 'b.jpg'}]}]};
     const {listGroups} = await registry();
-    const groups = await listGroups(), by = (id: string) => groups.find(group => group.id === id)!;
+    const groups = await listGroups(ALL), by = (id: string) => groups.find(group => group.id === id)!;
     expect(by('kafra').versions.map(version => [version.id, version.label])).toEqual([['kafra:k01', 'k01'], ['kafra:k02', 'k02']]);
     expect(by('kafra').versions.map(version => version.poster)).toEqual(['/assets/ui-themes/kafra/jensen/a.jpg', '/assets/ui-themes/kafra/jensen/b.jpg']);
     expect(by('valkyrie').versions.map(version => version.label)).toEqual(['v1', 'v2', 'v3', 'v4', 'v5']);
@@ -105,9 +121,9 @@ describe('pinning and the list', () => {
   it('a failed read is not kept: the next call tries again', async () => {
     delete served[SINS_URL];
     const {listGroups} = await registry();
-    expect((await listGroups()).map(group => group.id)).toEqual(GROUPS_WITHOUT_SINS);
+    expect((await listGroups(ALL)).map(group => group.id)).toEqual(GROUPS_WITHOUT_SINS);
     served[SINS_URL] = manifest();
-    expect((await listGroups())[0].id).toBe('sins');
+    expect((await listGroups(ALL))[0].id).toBe('sins');
   });
 });
 
@@ -141,7 +157,7 @@ describe('fail closed on a damaged manifest', () => {
     const {pick, listGroups} = await registry();
     expect(await pick('rotate', {now: WEDNESDAY})).toBeNull();
     expect(await pick('pride')).toBeNull();
-    expect((await listGroups()).map(group => group.id)).toEqual(GROUPS_WITHOUT_SINS);
+    expect((await listGroups(ALL)).map(group => group.id)).toEqual(GROUPS_WITHOUT_SINS);
   });
 });
 
