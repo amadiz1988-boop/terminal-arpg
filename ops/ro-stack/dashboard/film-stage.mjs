@@ -6,13 +6,27 @@
 //   ambient 'full-loop': the file loops natively end to end and passes the shock segment every
 //     lap; shock() seeks to timing.shockAt at once.
 //   music true (default): open serviceMusic(bgm). false: never touch any music function.
+//   focus {idle:[x,y], shock:[x,y]} (fractions of the frame, optional): keeps that point of the
+//     object-fit:cover frame in the middle of the video box; the shock point applies from
+//     timing.shockAt to timing.shockEnd, driven by the video's own clock (requestVideoFrameCallback,
+//     else timeupdate). No timer of its own. Without focus nothing changes (Valkyrie).
 // className is the CSS prefix: <className>-film / -banner / -scene / -quake / -bgm and the
 // --<className>-poster / --<className>-accent variables.
 import {create} from './krm-frozen-shared.mjs';
 import {serviceMusic} from './service-audio.mjs';
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music = true, banner, bgm, className = 'film', preload = 'auto'}) {
+// object-position (percent) that puts frame point [fx,fy] in the middle of a cover-fitted box.
+// Per axis: the frame overflows the box by (rendered - box); shifting it by p of that overflow puts
+// the point at f*rendered - p*(rendered-box), which equals box/2 at p = (f*rendered - box/2)/(rendered-box).
+export function coverFocusPosition([fx, fy], box, size) {
+  if (!(box.w > 0 && box.h > 0 && size.w > 0 && size.h > 0)) return [fx * 100, fy * 100];
+  const k = Math.max(box.w / size.w, box.h / size.h);
+  const axis = (f, b, rendered) => rendered - b > 0.5 ? 100 * Math.min(1, Math.max(0, (f * rendered - b / 2) / (rendered - b))) : 50;
+  return [axis(fx, box.w, size.w * k), axis(fy, box.h, size.h * k)];
+}
+
+export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music = true, banner, bgm, className = 'film', preload = 'auto', focus}) {
   const fullLoop = ambient === 'full-loop';
   const video = create('video', className + '-film');
   Object.assign(video, {loop: fullLoop, playsInline: true, preload, poster: film.poster, muted: true});
@@ -62,9 +76,32 @@ export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music 
     frameId = requestAnimationFrame(tick);
   };
   frameId = requestAnimationFrame(tick);
+  let focusPoint = null, vfcId = 0, resizeWatch = null;
+  const placeFocus = () => {
+    if (!focusPoint) return;
+    const [x, y] = coverFocusPosition(focusPoint, {w: video.clientWidth, h: video.clientHeight}, {w: video.videoWidth, h: video.videoHeight});
+    video.style.objectPosition = x.toFixed(2) + '% ' + y.toFixed(2) + '%';
+  };
+  const followFocus = time => {
+    const next = time >= T.shockAt && time < T.shockEnd ? focus.shock : focus.idle;
+    if (next !== focusPoint) { focusPoint = next; placeFocus(); }
+  };
+  if (focus) {
+    const read = () => followFocus(video.currentTime);
+    if (video.requestVideoFrameCallback) {
+      const onFrame = (_now, meta) => { followFocus(meta.mediaTime); vfcId = video.requestVideoFrameCallback(onFrame); };
+      vfcId = video.requestVideoFrameCallback(onFrame);
+    } else video.addEventListener('timeupdate', read);
+    video.addEventListener('seeked', read);
+    video.addEventListener('loadedmetadata', () => { read(); placeFocus(); });
+    if (typeof ResizeObserver === 'function') { resizeWatch = new ResizeObserver(placeFocus); resizeWatch.observe(video); }
+    read();
+  }
   play();
   return {video, pick: film, shock, dispose: () => {
     disposed = true; cancelAnimationFrame(frameId); document.removeEventListener('visibilitychange', onVisibility);
+    if (vfcId) video.cancelVideoFrameCallback?.(vfcId);
+    resizeWatch?.disconnect();
     video.pause(); video.removeAttribute('src'); video.load();
     audio?.dispose();
   }};

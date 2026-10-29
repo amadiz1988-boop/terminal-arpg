@@ -400,6 +400,10 @@
     "kind": "伺服器專用"
   },
   {
+    "path": "lobby-npc-registry.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "login-ambient.js",
     "kind": "前端需要"
   },

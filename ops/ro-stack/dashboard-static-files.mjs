@@ -254,6 +254,7 @@ const browserFiles = [
   "kafra-ui.mjs",
   "krm-frozen-shared.mjs",
   "krm-frozen.css",
+  "lobby-npc-registry.mjs",
   "login-ambient.js",
   "login-register.css",
   "login-register.mjs",

@@ -36,6 +36,7 @@
 | test-job-quest-skill-autogrant.mjs | 固定讀 `.local/ro-stack/rathena/db/re/skill_db.yml`（:7），無參數 | 備妥 `.local/ro-stack/rathena`（Native source 副本）後 `node scripts/test-job-quest-skill-autogrant.mjs` | 腳本無 root 參數；不得改測試加參數（D31） |
 | test-kafra-browser.mjs | Playwright（:5） | `PLAYWRIGHT_MODULE=$PW node scripts/test-kafra-browser.mjs` | `KAFRA_BROWSER_ORIGIN` 只接受 `127.0.0.1:8926` 隔離 fixture |
 | test-kafra-film-browser.mjs | Playwright（:10） | `PLAYWRIGHT_MODULE=$PW node scripts/test-kafra-film-browser.mjs` | 合成 storage transport |
+| test-lobby-npc-registry-browser.mjs | Playwright（:13）、`sharp`、Playwright 內建 ffmpeg；七大罪私有素材不在 Git，改用合成片 | `PLAYWRIGHT_MODULE=$PW LOBBY_OUT=$OUT node scripts/test-lobby-npc-registry-browser.mjs` | 約 20 秒；輸出手機直式 idle／shock 截圖（標出焦點） |
 | test-krm-frozen-browser.mjs | Playwright（:8）＋凍結 reference（:10-15） | `PLAYWRIGHT_MODULE=$PW KRM_FROZEN_REFERENCE_ROOT=<凍結參考根> node scripts/test-krm-frozen-browser.mjs` | reference 內 `town-service-ui.js` 有固定 SHA256 |
 | test-krm-release-browser.mjs | Playwright（:11） | `PLAYWRIGHT_MODULE=$PW node scripts/test-krm-release-browser.mjs` | 隔離埠 18930-18933 |
 | test-map-bgm.mjs | `public/ro/client/bgm/*.mp3` 私有、`.gitignore:53`（:72-78） | 只驗映射：`node scripts/test-map-bgm.mjs --playlist-only`；完整：`RO_CLIENT_DIR=<授權客戶端> RO_MP3NAMETABLE=<mp3nametable> node scripts/test-map-bgm.mjs` | 完整模式需私有客戶端 |

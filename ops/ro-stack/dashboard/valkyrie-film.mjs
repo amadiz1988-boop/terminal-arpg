@@ -37,9 +37,9 @@ export function pickValkyrie(storage = globalThis.localStorage, random = Math.ra
   return pick;
 }
 
-export function valkyrieStage(scene, {pick = pickValkyrie()} = {}) {
+export function valkyrieStage(scene, {pick = pickValkyrie(), music = true} = {}) {
   return filmStage(scene, {
-    film: pick, timing: VALKYRIE_TIMING, bgm: VALKYRIE_BGM, className: 'valkyrie',
+    film: pick, timing: VALKYRIE_TIMING, bgm: VALKYRIE_BGM, music, className: 'valkyrie',
     banner: [{tag: 'span', cls: 'role', text: '轉職導師'}, {tag: 'strong', cls: 'name', text: '女武神'}, {tag: 'span', cls: 'style', text: pick.label}],
   });
 }
