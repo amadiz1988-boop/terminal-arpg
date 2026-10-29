@@ -224,6 +224,14 @@
     "kind": "前端需要"
   },
   {
+    "path": "combat-act-data.generated.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "combat-act-profile.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "combat-audio.mjs",
     "kind": "前端需要"
   },

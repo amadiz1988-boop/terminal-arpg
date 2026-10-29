@@ -3948,6 +3948,9 @@ const combatLogReady = import('/combat-log-push.mjs?v=g285-v1').then(({ createCo
     monsterName: id => monsterDisplayName('', id),
     itemName: id => localizedItemDisplayName({ itemId: id }),
   }),
+  // G8L-211 W4: the page's one combat-timeline; LOG rows land on its logRow cues, sound and numbers on the others.
+  timing: { profile: (entity, facts) => combatActorProfile(entity, facts),
+    clock: { now: () => performance.now(), requestFrame: callback => requestAnimationFrame(callback) } },
 }));
 function shouldRenderPlayerLog(line) {
   const text = String(line ?? '');
@@ -4117,6 +4120,68 @@ function spawnDamageFloats(row, event, combatEventId, hitInterval = 75) {
 function presentCombatEvent(row, line) {
   const damage = damageEvent(line);
   if (damage) spawnDamageFloats(row, damage, `hit-${Date.now()}-${damageFloatSequence}`);
+}
+// G8L-211 odin-audio W4: the sound exit (combat-audio.mjs) and the looks the timeline asks for (combat-act-profile.mjs)
+// subscribe to the timeline combatLogReady made. Files are /ro/client/sfx/official/<lower-case name> (sfxpack).
+let combatCueSinks = null;
+function combatActorProfile(entity, facts) { return combatCueSinks?.profile(entity, facts) ?? null; }
+function combatSoundBuffer(file) {
+  const context = combatAudioContext;
+  if (!context) return null; // no user gesture yet: nothing is kept, the next cue asks again
+  return readClassicAsset(`${officialCombatSoundRoot}/${encodeURIComponent(file.toLowerCase())}`, { cache: 'default', decode: 'blob' })
+    .then(blob => blob.arrayBuffer()).then(bytes => context.decodeAudioData(bytes));
+}
+function connectCombatCues(timeline, { createCombatAudio, createSoundOutput, createWeaponTypeOf }, { createCombatActProfile }) {
+  const diagnose = (metric, count, context) => globalThis.playerWebObservability?.record('BROWSER_RENDER_HEALTH', metric, count, 'count', context);
+  const lookAsset = (kind, value, options) => { try { return window.roAssetResolver.lookAsset(kind, value, options); } catch { return { valid: false }; } };
+  // ATTACK_ACT names a player by its block id, the account id; only the own look is known (state look, decision q5).
+  const lookOf = id => id > 0 && id === Number(gameEntryBootstrap?.character?.accountId) ? lastState?.character?.look ?? null : null;
+  const record = (cue, detail) => reportCombatSound({ combatEventId: cue?.eventId ?? '', cueIndex: cue?.cueIndex, cueKind: cue?.kind,
+    hitIndex: cue?.segment ?? 0, ...detail });
+  const output = createSoundOutput({ context: () => combatAudioContext, loadBuffer: combatSoundBuffer, now: () => performance.now(),
+    volume: () => audioPrefs.soundEnabled && !audioPrefs.muted ? Math.max(0, Math.min(1, audioPrefs.soundVolume / 100 * masterGain())) : 0,
+    diagnose, onStart: ({ file, whenMs, gain, tag }) => record(tag, { key: file, whenMs, backend: 'web-audio', volume: gain, started: true }) });
+  let cue = null; // the cue being handed to combat-audio; its playAt calls are synchronous
+  const audio = createCombatAudio({ lookOf, lookAsset, diagnose, output: { playAt(file, whenMs, position) {
+    record(cue, { key: file, whenMs, requested: true });
+    output.playAt(file, whenMs, position, cue);
+  } } });
+  combatCueSinks = { profile: createCombatActProfile({ lookOf, weaponTypeOf: createWeaponTypeOf(lookAsset), diagnose }) };
+  timeline.subscribe(next => {
+    cue = next;
+    try { audio.onCue(next); } finally { cue = null; }
+    presentCombatCue(next);
+  });
+}
+function startCombatCues() {
+  return Promise.all([combatLogReady, import('/combat-audio.mjs?v=g211-odin-audio-w4'), import('/combat-act-profile.mjs?v=g211-odin-audio-w4')])
+    .then(([log, audio, profile]) => connectCombatCues(log.timeline, audio, profile))
+    .catch(error => console.error('combat cue wiring failed', error));
+}
+void startCombatCues();
+// An own ATTACK_ACT number appears on its hit cue, together with its sound; the total follows the last one (as before).
+const combatCueTotals = new Map(); // eventId -> { hits, segments, critical, target }
+function presentCombatCue(cue) {
+  if (cue.kind !== 'hit' && cue.kind !== 'logRow') return;
+  if (cue.kind === 'hit' && !(cue.facts?.sk === 'pc' && cue.facts.tk === 'mob')) return; // the rows the LOG shows
+  if (cue.kind === 'logRow' && !combatCueTotals.has(cue.eventId)) return;
+  const entry = combatCueTotals.get(cue.eventId) ?? { hits: 0, segments: null, critical: false, target: '', total: 0 };
+  combatCueTotals.set(cue.eventId, entry);
+  while (combatCueTotals.size > 200) combatCueTotals.delete(combatCueTotals.keys().next().value);
+  const layer = $('#damageFloatLayer')?.getBoundingClientRect(), log = $('#log')?.getBoundingClientRect();
+  const visible = layer && log && log.bottom >= layer.top;
+  if (cue.kind === 'hit') {
+    entry.hits += 1; entry.total += cue.damage; entry.critical = cue.facts.ty === 10; entry.target = `native:${cue.facts.t}`;
+    if (visible && cue.damage > 0) createDamageFloat(String(cue.damage), entry.critical ? 'critical' : 'segment', 0, cue.segment, cue.eventId, cue.segment);
+  } else entry.segments = cue.segments;
+  if (entry.segments === null || entry.hits < entry.segments) return;
+  combatCueTotals.delete(cue.eventId);
+  if (!entry.total) return;
+  const now = performance.now(), previous = damageAccumulation.get(entry.target), continuing = previous && now - previous.at <= 1200;
+  const accumulated = (continuing ? previous.total : 0) + entry.total;
+  damageAccumulation.set(entry.target, { at: now, total: accumulated });
+  if (visible && !entry.critical && (entry.segments > 1 || continuing))
+    createDamageFloat(String(accumulated), 'total', 130, 1, cue.eventId, entry.segments);
 }
 function renderEventDelta(lines, reset = false) {
   const log = $('#log');

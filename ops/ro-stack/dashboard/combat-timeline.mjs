@@ -266,6 +266,7 @@ export function createCombatTimeline({ clock = defaultClock(), delayMs = COMBAT_
         queue(event.eventId, built.cues.map(cue => cue.kind === 'logRow' ? { ...cue, row } : cue));
       } else {
         const cues = [];
+        let rowAt = T0;
         if (event.eventType === 'MONSTER_KILL') { // RBL Entity.js:370-391 death lands with the killing hit
           const sync = deathSync.get(event.facts.entityId) ?? 0;
           deathSync.delete(event.facts.entityId);
@@ -273,8 +274,9 @@ export function createCombatTimeline({ clock = defaultClock(), delayMs = COMBAT_
           cues.push({ kind: 'die', t, entity: event.facts.entityId, action: 'die' });
           const dieLook = profile(event.facts.entityId, event.facts);
           for (const s of actSoundCues({ entity: event.facts.entityId, at: 0, motionKind: 'die' }, dieLook, 'mob')) cues.push({ ...s, t: t + s.at, motionAt: t });
+          rowAt = t; // W4: the kill row shows when the monster dies, not before the killing number
         }
-        if (row) cues.push({ kind: 'logRow', t: T0, row, segments: 0 });
+        if (row) cues.push({ kind: 'logRow', t: rowAt, row, segments: 0 });
         if (cues.length) queue(event.eventId, cues.sort(byTime));
       }
     }

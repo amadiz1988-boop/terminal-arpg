@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
-  COMBAT_AUDIO, createActSoundTable, createCombatAudio, createEntitySound, createSoundOutput, distanceVolume,
+  COMBAT_AUDIO, createCombatAudio, createEntitySound, createSoundOutput, distanceVolume,
 } from '../ops/ro-stack/dashboard/combat-audio.mjs';
 import {
   JOB_HIT_SOUNDS, RBL_SOUND_TABLES_SHA, WEAPON_HIT_SOUNDS, WEAPON_SWING_SOUNDS, WEAPON_TYPE_EXPANSION,
@@ -201,6 +201,7 @@ test('EntitySound: freeOnAnimationEnd lets a looping frame sound again once per 
 
 // ---- 4. cues -> files -----------------------------------------------------------------------------------------
 const ME = 2000001, MOB = 110000123;
+const soundCue = (entity, file, patch = {}) => ({ kind: 'sound', t: 1000, motionAt: 600, entity, layer: 'body', action: 84, frame: 4, file, ...patch });
 const shortSwords = [1201, 1210, 1222, 1245, 1247, 1248, 1249, 13000, 13003, 13035];
 const index = JSON.parse(readFileSync(new URL('../docs/ro-asset-index/equipment.json', import.meta.url), 'utf8').replace(/^﻿/, ''));
 const withIndex = createLookAssets({ equipment: index.entries }).lookAsset;
@@ -259,24 +260,22 @@ test('short sword: every input DESIGN §2.2 lists gives the short sword files an
     for (const id of shortSwords) {
       const g = game({ looks: { [ME]: { weapon: id, job: 4013 } }, lookAsset }); // P1 absent, second-class job: below
       g.hit(1000);
-      g.audio.onCue({ kind: 'actSound', t: 1000, entity: ME, entityKind: 'pc', layer: 'body', key: 'assassin', action: 'attack', frame: 3 });
+      g.audio.onCue(soundCue(ME, 'atk', { facts: g.facts() }));
       const files = await g.files();
       assert.ok(files.includes(HS), `hit ${id} index=${lookAsset === withIndex}`);
       assert.ok(!files.some(f => /fist/i.test(f)), `${id}: ${files}`);
     }
   }
   const g = game({ looks: { [ME]: { weapon: 1201, job: 4013 } }, lookAsset: withoutIndex });
-  const table = createActSoundTable({ body: { assassin: { attack: [{ frame: 3, file: 'atk' }] } } });
-  const swung = createCombatAudio({ output: g.output, lookOf: () => ({ weapon: 1245, job: 4013 }), lookAsset: withIndex, actSounds: table });
-  swung.onCue({ kind: 'actSound', t: 1000, entity: ME, entityKind: 'pc', layer: 'body', key: 'assassin', action: 'attack', frame: 3 });
+  const swung = createCombatAudio({ output: g.output, lookOf: () => ({ weapon: 1245, job: 4013 }), lookAsset: withIndex });
+  swung.onCue(soundCue(ME, 'atk', { facts: g.facts() }));
   assert.deepEqual(await g.files(), [swing]);
 });
 test('look not arrived (P1): no weapon sound at all, one diagnostic per skipped sound, never a fist (decision q5)', async () => {
   const g = game({ looks: {} });
   g.hit(1000);
-  const table = createActSoundTable({ body: { assassin: { attack: [{ frame: 3, file: 'atk' }] } } });
-  const swung = createCombatAudio({ output: g.output, lookOf: () => null, lookAsset: withIndex, actSounds: table, diagnose: (m, c, d) => g.diag.push([m, d]) });
-  swung.onCue({ kind: 'actSound', t: 1000, entity: ME, entityKind: 'pc', layer: 'body', key: 'assassin', action: 'attack', frame: 3 });
+  const swung = createCombatAudio({ output: g.output, lookOf: () => null, lookAsset: withIndex, diagnose: (m, c, d) => g.diag.push([m, d]) });
+  swung.onCue(soundCue(ME, 'atk', { facts: g.facts() }));
   assert.deepEqual(await g.files(), []);
   assert.deepEqual(g.diag.map(d => d[0]), ['combat_audio_look_missing', 'combat_audio_look_missing']);
   assert.deepEqual(g.diag[0][1], { entity: ME, for: 'weapon-hit' });
@@ -284,9 +283,8 @@ test('look not arrived (P1): no weapon sound at all, one diagnostic per skipped 
 test('guns have no swing file (RBL WeaponSoundTable.js:32-36), so an atk frame stays silent and does not fall to a fist', async () => {
   for (const weapon of [17, 18, 19, 20, 21]) {
     const g = game({ looks: { [ME]: { weapon, job: 4013 } } });
-    const table = createActSoundTable({ body: { gun: { attack: [{ frame: 3, file: 'atk' }] } } });
-    const audio = createCombatAudio({ output: g.output, lookOf: () => ({ weapon, job: 4013 }), lookAsset: withIndex, actSounds: table });
-    audio.onCue({ kind: 'actSound', t: 1000, entity: ME, entityKind: 'pc', layer: 'body', key: 'gun', action: 'attack', frame: 3 });
+    const audio = createCombatAudio({ output: g.output, lookOf: () => ({ weapon, job: 4013 }), lookAsset: withIndex });
+    audio.onCue(soundCue(ME, 'atk', { facts: g.facts() }));
     assert.deepEqual(await g.files(), [], 'weapon ' + weapon);
   }
 });
@@ -308,16 +306,20 @@ test('a monster attacker has no weapon (RBL Entity.js:584) and a monster ACT sou
   g.audio.onCue({ kind: 'hit', t: 1000, damage: 5, segment: 0, hand: 'right', entity: ME + 1, facts: g.facts({ s: MOB, t: ME + 1, sk: 'mob', tk: 'hom', sc: 1002, tc: 0 }) });
   assert.deepEqual(await g.files(), ['_hit_fist1.wav']);
 });
-test('ACT sound table: any layer x key x action x frame; the table is data, nothing in it is built in', async () => {
-  const table = createActSoundTable({
-    body: { 1002: { attack: [{ frame: 11, file: 'poring_attack.wav' }, { frame: 12, file: 'atk' }], die: [{ frame: 1, file: 'poring_die.wav' }] } },
-    weapon: { 1201: { attack2: [{ frame: 4, file: 'sw.wav' }] } },
-  });
+test('ACT sound cue: the file the drawn frame carries plays as is; a monster atk stays silent (RBL EntitySound.js:57-63)', async () => {
   const g = game({ positions: { 5: [10, 10] } });
-  const audio = createCombatAudio({ output: g.output, lookOf: () => null, lookAsset: withIndex, actSounds: table, positionOf: () => [10, 10] });
-  const cue = patch => audio.onCue({ kind: 'actSound', t: 1000, entity: 5, entityKind: 'mob', layer: 'body', key: 1002, action: 'attack', frame: 11, ...patch });
-  cue({}); cue({ frame: 12 }); cue({ frame: 13 }); cue({ layer: 'weapon', key: 1201, action: 'attack2', frame: 4 }); cue({ layer: 'cape', key: 1, action: 'x', frame: 0 });
-  assert.deepEqual(await g.files(), ['poring_attack.wav', 'sw.wav'], "a monster's 'atk' has no weapon file in RBL and stays silent");
+  const mob = { s: 5, t: ME, sk: 'mob', tk: 'pc', sc: 1002, tc: 0 };
+  const cue = (file, patch = {}) => g.audio.onCue(soundCue(5, file, { action: 20, facts: g.facts(mob), ...patch }));
+  cue('poring_attack.wav', { frame: 11, t: 875 }); cue('atk', { frame: 12, t: 900 }); cue('sw.wav', { layer: 'weapon', frame: 4, t: 1000 });
+  g.audio.onCue(soundCue(5, 'poring_die.wav', { action: 36, frame: 1, t: 2000, motionAt: 1975 })); // MONSTER_KILL: no facts, a monster
+  assert.deepEqual(await g.files(), ['poring_attack.wav', 'sw.wav', 'poring_die.wav']);
+});
+test('ACT sound cue: one setAction plays a frame once, the next setAction (new motionAt) frees it (EntityAction.js:145)', async () => {
+  const g = game({ looks: { [ME]: { weapon: 1201, job: 6, sex: 1 } } });
+  const swing = (t, motionAt) => g.audio.onCue(soundCue(ME, 'attack_short_sword.wav', { t, motionAt, facts: g.facts() }));
+  swing(1000, 600); swing(1000, 600); // the same drawn frame again in one setAction
+  swing(1600, 1200); // the next attack draws the same frame of the same action again
+  assert.deepEqual(await g.files(), ['attack_short_sword.wav', 'attack_short_sword.wav']);
 });
 test('cues that are not sounds are ignored', async () => {
   const g = game({ looks: { [ME]: { weapon: 1201, job: 12 } } });

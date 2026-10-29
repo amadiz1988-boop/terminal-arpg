@@ -1,6 +1,6 @@
 import { applyCombatFrame, createCombatFrameState } from './combat-frame.mjs';
 import { projectPlayerCombatEvent } from './player-combat-event.mjs';
-import { expandAttackAct } from './combat-timeline.mjs';
+import { createCombatTimeline, expandAttackAct } from './combat-timeline.mjs';
 
 // The frozen damage grammar damageEvent reads: equal segments as v*n, otherwise a + b, nothing landed as Miss.
 function damageExpression(facts) {
@@ -23,11 +23,28 @@ export function combatEventLine(event, { monsterName = () => '', itemName = () =
   return null;
 }
 
-// timeline (combat-timeline.mjs) receives every accepted frame; ATTACK_ACT rows reach the LOG only through its
-// logRow cue (decision q1), so without a timeline the LOG shows exactly what it showed before ATTACK_ACT.
-export function createCombatLog({ renderEvent, renderMarker, renderBatch, diagnose = () => {}, lineForEvent = combatEventLine, timeline = null }) {
+// timeline (combat-timeline.mjs) receives every accepted frame, and with one every event row reaches the LOG through its
+// logRow cue (W4): ATTACK_ACT when its first number lands, the other rows at their play time, replays at once, COMBAT_HIT
+// never (decision q1). timing ({ profile, clock, diagnose }) makes the page's one timeline here; log.timeline is it, for
+// the sound exit and Odin's Eye to subscribe. Without a timeline the LOG shows exactly what it showed before ATTACK_ACT.
+export function createCombatLog({ renderEvent, renderMarker, renderBatch, diagnose = () => {}, lineForEvent = combatEventLine,
+  timeline = null, timing = null }) {
   let state = createCombatFrameState(), generation;
+  timeline ??= timing && createCombatTimeline({ diagnose, ...timing });
+  const show = entries => {
+    if (renderBatch) renderBatch(entries);
+    else for (const entry of entries) {
+      if (entry.kind === 'event') renderEvent(entry.row, entry.row.replay);
+      else renderMarker(entry, entry.replay);
+    }
+  };
+  // The LOG is a timeline subscriber like the others; it keeps no clock of its own (DESIGN §3.3).
+  timeline?.subscribe(cue => {
+    if (cue.kind === 'logRow' && cue.row) show([{ kind: 'event', row: cue.row, timed: true, at: cue.t, historical: cue.historical === true,
+      segments: cue.segments ?? 0 }]);
+  });
   return {
+    timeline,
     handle(frame, context) {
       if (context.taken || Number(frame.cid) !== Number(context.characterId)) return 'ignored';
       if (generation !== context.generation) {
@@ -43,7 +60,7 @@ export function createCombatLog({ renderEvent, renderMarker, renderBatch, diagno
           const row = projectPlayerCombatEvent(entry.event, lineForEvent, { pushed: true });
           const replay = entry.event.replay === true;
           timed.push({ event: entry.event, row: row && { ...row, replay }, replay });
-          if (row && row.eventType !== 'ATTACK_ACT') batch.push({ kind: 'event', row: { ...row, replay } });
+          if (row && !timeline && row.eventType !== 'ATTACK_ACT') batch.push({ kind: 'event', row: { ...row, replay } });
         } else {
           if (entry.unexplained) diagnose('combat_unexplained_gap', entry.count,
             { cid: entry.cid, epoch: entry.epoch, from: entry.from, to: entry.to });
@@ -54,11 +71,7 @@ export function createCombatLog({ renderEvent, renderMarker, renderBatch, diagno
         }
       }
       if (timeline && !result.error) timeline.ingest({ frameTs: frame.ts, events: timed });
-      if (renderBatch) renderBatch(batch);
-      else for (const entry of batch) {
-        if (entry.kind === 'event') renderEvent(entry.row, entry.row.replay);
-        else renderMarker(entry, entry.replay);
-      }
+      show(batch);
       // Keep every displayed ID, bounded above the LOG's 220 DOM rows.
       const character = state.characters[frame.cid];
       if (character?.events.length > 5000) character.events = character.events.slice(-5000);

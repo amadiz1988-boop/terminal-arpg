@@ -219,6 +219,8 @@ const browserFiles = [
   "chat-emotes.css",
   "chat-emotes.mjs",
   "chat-unread.js",
+  "combat-act-data.generated.mjs",
+  "combat-act-profile.mjs",
   "combat-audio.mjs",
   "combat-frame.mjs",
   "combat-log-push.mjs",

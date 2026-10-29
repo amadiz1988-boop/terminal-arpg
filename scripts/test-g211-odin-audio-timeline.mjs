@@ -132,7 +132,7 @@ function expectRows(arrivals, profile = () => null) {
         const die = s > T ? s + RBL.DEATH_SYNC : T;
         rows.picture.push([die, f.entityId, 'die']);
         for (const [d, , , file] of rblLayerSounds(profile(f.entityId, f), { kind: 'die', action: 'die' }, 'mob')) voiced.push([die + d, f.entityId, die, e.eventId, file]);
-        rows.log.push([T, line]);
+        rows.log.push([die, line]); // W4: the kill row shows with the death, never before the killing number
       }
     }
   }
@@ -150,14 +150,15 @@ function runProduct(arrivals, { profile = () => null, hidden = [], subscriptions
   const got = { log: [], sound: [], picture: [], cues: [], eye: [] };
   timeline.subscribe(cue => {
     got.cues.push(cue);
-    if (cue.kind === 'logRow' && cue.row) got.log.push([cue.t, cue.row.line]);
     if (cue.kind === 'sound') got.sound.push([cue.t, 'sound', cue.eventId, cue.entity, cue.file]);
     if (cue.kind === 'hit') got.sound.push([cue.t, 'hit', cue.eventId, cue.entity, cue.damage]);
   });
   const picture = cue => { got.eye.push(cue.t); if (['motion', 'hurt', 'die'].includes(cue.kind)) got.picture.push([cue.t, cue.entity, cue.action]); };
   let unsubscribe = subscriptions ? null : timeline.subscribe(picture);
   const legacy = [];
-  const log = createCombatLog({ renderBatch: batch => legacy.push(...batch), lineForEvent: (e) => combatLine(e), timeline });
+  // The LOG row is what the LOG renderer gets, when it gets it (createCombatLog's own logRow subscription).
+  const log = createCombatLog({ renderBatch: batch => { legacy.push(...batch);
+    for (const e of batch) if (e.kind === 'event') got.log.push([e.timed ? e.at : clock.t, e.row.line]); }, lineForEvent: (e) => combatLine(e), timeline });
   const isHidden = t => hidden.some(([from, to]) => t >= from && t < to);
   const advance = to => {
     while (clock.t < to) {
@@ -193,7 +194,7 @@ function check(arrivals, options = {}) {
   const keys = got.cues.map(c => `${c.eventId}#${c.cueIndex}`);
   assert.equal(new Set(keys).size, keys.length, 'every (eventId, cueIndex) is emitted exactly once');
   assert.equal(timeline.pendingCount(), 0, 'nothing left scheduled');
-  assert.equal(legacy.filter(e => e.kind === 'event' && e.row.eventType === 'ATTACK_ACT').length, 0, 'ATTACK_ACT reaches the LOG only as a logRow cue (q1)');
+  assert.equal(legacy.filter(e => e.kind === 'event' && !e.timed).length, 0, 'every event row reaches the LOG only as a logRow cue (W4)');
   return { got, want };
 }
 
@@ -336,9 +337,9 @@ test('ATTACK_ACT projection rejects a source that does not match the packet kind
   assert.equal(epoch.length, 36);
 });
 
-test('q1 COMBAT_HIT keeps its legacy LOG row and gives the timeline no cue', () => {
+test('q1 COMBAT_HIT draws no LOG row and gives the timeline no cue (hits come from ATTACK_ACT only)', () => {
   const at = A + 1000;
   const { got, legacy } = runProduct([opening(), send(at + 40, [item(++cs, { atMs: at })])]);
   assert.deepEqual(got.cues, []);
-  assert.deepEqual(legacy.filter(e => e.kind === 'event').map(e => e.row.line), ['攻擊 波利 (110000123) 造成 37 傷害']);
+  assert.deepEqual(legacy.filter(e => e.kind === 'event'), []);
 });

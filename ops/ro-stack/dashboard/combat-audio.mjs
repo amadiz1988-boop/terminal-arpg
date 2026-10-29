@@ -22,8 +22,9 @@ export function distanceVolume(source, listener) {
 }
 
 // context(): the page's AudioContext or null; loadBuffer(file): Promise<AudioBuffer|null>; now(): local ms on the
-// clock the cues use; volume(): 0..1 master (0 when muted); listener(): [x, y] of the player.
-export function createSoundOutput({ context, loadBuffer, now, volume, listener = () => null, diagnose = () => {} }) {
+// clock the cues use; volume(): 0..1 master (0 when muted); listener(): [x, y] of the player; onStart({ file, whenMs, gain,
+// tag }) reports each sound that really started (tag is the caller's, passed through playAt).
+export function createSoundOutput({ context, loadBuffer, now, volume, listener = () => null, diagnose = () => {}, onStart = () => {} }) {
   const playing = new Map(); // file -> { instances, lastTick }
   const buffers = new Map(); // file -> Promise<AudioBuffer|null>
   function bufferOf(file) {
@@ -35,7 +36,7 @@ export function createSoundOutput({ context, loadBuffer, now, volume, listener =
     }
     return buffers.get(file);
   }
-  function playAt(file, whenMs, position = null) {
+  function playAt(file, whenMs, position = null, tag = null) {
     const ctx = context();
     if (!file || !ctx) return;
     if (now() - whenMs > COMBAT_AUDIO.lateCueMs) { diagnose('combat_audio_cue_late', 1, { file }); return; }
@@ -66,6 +67,7 @@ export function createSoundOutput({ context, loadBuffer, now, volume, listener =
       entry.lastTick = whenMs;
       const wait = whenMs - now();
       source.start(wait > 0 ? ctx.currentTime + wait / 1000 : 0);
+      onStart({ file, whenMs, gain, tag });
     });
   }
   return { playAt };
@@ -75,7 +77,10 @@ export function createSoundOutput({ context, loadBuffer, now, volume, listener =
 export function createEntitySound({ output, attackFileOf }) {
   const last = new Map(); // entity -> { action, animation, fileName, counter }
   const stateOf = entity => {
-    if (!last.has(entity)) last.set(entity, { action: -1, animation: -1, fileName: null, counter: -1 });
+    if (!last.has(entity)) {
+      last.set(entity, { action: -1, animation: -1, fileName: null, counter: -1 });
+      if (last.size > 5000) last.delete(last.keys().next().value); // bounded, oldest entity first
+    }
     return last.get(entity);
   };
   return {
@@ -92,22 +97,12 @@ export function createEntitySound({ output, attackFileOf }) {
       }
       output.playAt(file, whenMs, entity.position ?? null);
     },
-    free(entityId) { last.set(entityId, { action: -1, animation: -1, fileName: null, counter: -1 }); },
+    free(entityId) { last.delete(entityId); stateOf(entityId); },
     // EntitySound.js:84-95 lets a looping animation sound again once per loop.
     freeOnAnimationEnd(entityId, animation, size) {
       if (animation < size) return;
       const count = Math.floor(animation / size), state = stateOf(entityId);
       if (state.counter !== count) { this.free(entityId); stateOf(entityId).counter = count; }
-    },
-  };
-}
-
-// The ACT sound table is data, not rules: layer ('body' | 'weapon' | 'shield' | 'robe' | 'head' ...) x key x action,
-// each a list of { frame, file } exactly as the offline extraction writes `events` (mob-act-sounds.json, body-act-atk.json).
-export function createActSoundTable(layers) {
-  return {
-    soundAt(layer, key, action, frame) {
-      return layers?.[layer]?.[key]?.[action]?.find(event => event.frame === frame)?.file ?? null;
     },
   };
 }
@@ -126,7 +121,7 @@ export function createWeaponTypeOf(lookAsset) {
 }
 
 // lookOf(entityId) -> { weapon, job } | null; positionOf(entityId) -> [x, y] | null; kindOf is the cue's facts (sk / tk).
-export function createCombatAudio({ output, lookOf, lookAsset, positionOf = () => null, actSounds = createActSoundTable({}),
+export function createCombatAudio({ output, lookOf, lookAsset, positionOf = () => null,
   random = Math.random, diagnose = () => {} }) {
   const weaponTypeOf = createWeaponTypeOf(lookAsset);
   const swingFileOf = entity => {
@@ -155,18 +150,27 @@ export function createCombatAudio({ output, lookOf, lookAsset, positionOf = () =
     return files?.length ? files[Math.floor(random() * files.length)] : null; // DB.getWeaponHitSound
   }
 
+  // The setAction a sound cue belongs to (cue.motionAt): a new one frees the entity's sound memory (EntityAction.js:145).
+  const motionOf = new Map();
+  // ATTACK_ACT names the kind of both sides; a cue without facts is a monster's death (MONSTER_KILL).
+  const kindOf = cue => !cue.facts ? 'mob' : cue.entity === cue.facts.s ? cue.facts.sk : cue.facts.tk;
+
   return {
     entitySound,
-    // The single subscriber function for combat-timeline: 'hit' (a number lands) and 'actSound' (an ACT frame carries a
-    // sound) make noise; swing / hurt / die / motion / logRow cues are for the LOG and the picture.
+    // The single subscriber function for combat-timeline: 'hit' (a number lands) and 'sound' (a drawn ACT frame carries
+    // a sound, combat-timeline actSoundCues) make noise; hurt / die / motion / logRow cues are for the LOG and the picture.
     onCue(cue) {
       if (cue.kind === 'hit') {
         const file = hitFile(cue);
         if (file) output.playAt(file, cue.t, positionOf(cue.entity));
-      } else if (cue.kind === 'actSound') {
-        // { entity, entityKind, layer, key, action, frame }: the picture's (or the LOG's) walk through an ACT.
-        const file = actSounds.soundAt(cue.layer, cue.key, cue.action, cue.frame);
-        if (file) entitySound.play({ id: cue.entity, kind: cue.entityKind, position: positionOf(cue.entity) }, file, cue.action, cue.frame, cue.t);
+      } else if (cue.kind === 'sound') {
+        if (motionOf.get(cue.entity) !== cue.motionAt) {
+          entitySound.free(cue.entity);
+          motionOf.delete(cue.entity);
+          motionOf.set(cue.entity, cue.motionAt);
+          if (motionOf.size > 5000) motionOf.delete(motionOf.keys().next().value);
+        }
+        entitySound.play({ id: cue.entity, kind: kindOf(cue), position: positionOf(cue.entity) }, cue.file, cue.action, cue.frame, cue.t);
       }
     },
   };
