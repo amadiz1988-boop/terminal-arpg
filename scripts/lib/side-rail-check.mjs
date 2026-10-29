@@ -113,7 +113,7 @@ export async function runSideRailChecks({transform = (_p, text) => text, shotDir
         // The look is the bottom bar's key look (phone), with no plate anywhere: not behind the rail, not behind a key.
         assert.equal(m.rail.plate, 'rgba(0, 0, 0, 0)|none|none|0px', label + 'no panel behind the rail: ' + m.rail.plate);
         assert.ok(m.items.every(i => i.plate.startsWith('rgba(0, 0, 0, 0)|none|none|0px')), label + 'no plate behind a key: ' + m.items.map(i => i.plate));
-        if (vp.mobile) {
+        if (m.innerWidth <= 720) { // the phone layout: the bottom bar is the floating keys; from 721px the page nav is a strip with its own look
           const key = m.bottomKey;
           assert.ok(key, label + 'the bottom bar key to compare with exists');
           for (const i of m.items) assert.deepEqual({color: i.color, shadow: i.labelShadow, label: i.labelSize, icon: i.iconSize}, {color: key.color, shadow: key.labelShadow, label: key.labelSize, icon: key.iconSize}, label + i.name + ': colour, label shadow, label and icon size are the bottom keys\'');
@@ -121,6 +121,7 @@ export async function runSideRailChecks({transform = (_p, text) => text, shotDir
         // Outline at rest; the pair is two different drawings (not one filled in by code).
         assert.ok(m.items.every(i => i.pair && i.outline !== 'none' && i.solid === 'none'), label + 'each icon is a pair of drawings, outline shown at rest');
         {
+          await page.locator('.side-rail-item').last().scrollIntoViewIfNeeded(); // a short screen scrolls the rail
           const rect = await page.locator('.side-rail-item').last().boundingBox();
           await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2);
           await page.mouse.down();
