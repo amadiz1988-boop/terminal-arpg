@@ -64,6 +64,26 @@
     "kind": "前端需要"
   },
   {
+    "path": "appearance-loader.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "appearance-pack.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "appearance-paperdoll.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "appearance-static.mjs",
+    "kind": "伺服器專用"
+  },
+  {
+    "path": "ro-look-assets.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "assets/pets/angeling/manifest.json",
     "kind": "前端需要"
   },

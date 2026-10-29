@@ -65,7 +65,9 @@ function moduleReferences(code, path) {
   return refs;
 }
 
-export function renderDashboardAssetVersions(dashboardDir = DASHBOARD, { repoRoot = REPO, overlayRoot, removedPaths = [] } = {}) {
+export function renderDashboardAssetVersions(dashboardDir = DASHBOARD, { repoRoot = REPO, overlayRoot, removedPaths = [], appearanceRootUrl } = {}) {
+  if (appearanceRootUrl !== undefined && !/^\/ro\/client\/appearance\/root\.[a-f0-9]{16}\.json$/.test(appearanceRootUrl))
+    throw new Error('Invalid appearance root URL: require a pinned same-origin content identity');
   const root = resolve(dashboardDir);
   const repo = resolve(repoRoot);
   const overlay = overlayRoot && resolve(overlayRoot);
@@ -131,6 +133,11 @@ export function renderDashboardAssetVersions(dashboardDir = DASHBOARD, { repoRoo
     if (removed.has(pathKey(resolve(root, document)))) continue;
     const source = read(document).toString('utf8');
     let html = source.replace(generatedMap, '');
+    if (document === 'index.html' && appearanceRootUrl !== undefined) {
+      html = html.replace(/<link\b[^>]*\bdata-appearance-root\b[^>]*>\n?/gi, '');
+      if (!/<\/head\s*>/i.test(html)) throw new Error('Appearance root preload requires a document head');
+      html = html.replace(/<\/head\s*>/i, `<link rel="preload" as="fetch" href="${appearanceRootUrl}" crossorigin="anonymous" data-appearance-root>\n</head>`);
+    }
     const base = `${origin}/${document}`;
     const imports = new Map(), visited = new Set();
     const alias = url => {
@@ -206,7 +213,7 @@ export function syncDashboardAssetVersions(dashboardDir = DASHBOARD, { write = f
 }
 
 export function dashboardAssetSource(source) {
-  return source.replace(generatedMap, '').replace(elements, element => {
+  return source.replace(generatedMap, '').replace(/<link\b[^>]*\bdata-appearance-root\b[^>]*>\n?/gi, '').replace(elements, element => {
     if (element.startsWith('<!--')) return element;
     const tag = element.slice(0, element.indexOf('>') + 1);
     const name = /^<script\b/i.test(tag) ? 'src' : 'href';
@@ -234,14 +241,14 @@ export function checkDashboardAssetSources(dashboardDir = DASHBOARD, options = {
   return { changed: false, assets: result.assets, pages: result.documents.length };
 }
 
-export function buildDashboardAssetVersions({ repoRoot = REPO, overlayRoot, outputDir, removedPaths = [] } = {}) {
+export function buildDashboardAssetVersions({ repoRoot = REPO, overlayRoot, outputDir, removedPaths = [], appearanceRootUrl } = {}) {
   if (!outputDir) throw new Error('Build requires --output-dir outside source');
   const repo = resolve(repoRoot), output = resolve(outputDir);
   const sourceDashboard = resolve(repo, 'ops/ro-stack/dashboard');
   const outputDashboard = resolve(output, 'ops/ro-stack/dashboard');
   if (output === repo || output.startsWith(repo + sep) || repo.startsWith(output + sep))
     throw new Error('Build output must not overlap source');
-  const result = renderDashboardAssetVersions(sourceDashboard, { repoRoot: repo, overlayRoot, removedPaths });
+  const result = renderDashboardAssetVersions(sourceDashboard, { repoRoot: repo, overlayRoot, removedPaths, appearanceRootUrl });
   // Plan all dependencies before emitting anything. The caller seals HTML + assets together.
   for (const { document, html, source } of result.documents) {
     const target = join(outputDashboard, document);
@@ -253,8 +260,8 @@ export function buildDashboardAssetVersions({ repoRoot = REPO, overlayRoot, outp
   return { assets: result.assets, pages: result.documents.length };
 }
 
-export function checkDashboardCandidateVersions(repoRoot, candidateRoot, removedPaths = []) {
-  return syncDashboardAssetVersions(join(repoRoot, 'ops/ro-stack/dashboard'), { repoRoot, overlayRoot: candidateRoot, removedPaths });
+export function checkDashboardCandidateVersions(repoRoot, candidateRoot, removedPaths = [], { appearanceRootUrl } = {}) {
+  return syncDashboardAssetVersions(join(repoRoot, 'ops/ro-stack/dashboard'), { repoRoot, overlayRoot: candidateRoot, removedPaths, appearanceRootUrl });
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -263,14 +270,15 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       write: { type: 'boolean' }, check: { type: 'boolean' }, 'dashboard-dir': { type: 'string' },
       'repo-root': { type: 'string' }, 'overlay-root': { type: 'string' },
       'output-dir': { type: 'string' }, 'check-candidate': { type: 'string' }, 'removed-path': { type: 'string', multiple: true },
+      'appearance-root-url': { type: 'string' },
     } });
     if (values.write && values.check) throw new Error('Use --write or --check, not both');
     const repoRoot = values['repo-root'] ?? REPO;
     const removedPaths = values['removed-path'] ?? [];
-    const options = { repoRoot, overlayRoot: values['overlay-root'], removedPaths };
+    const options = { repoRoot, overlayRoot: values['overlay-root'], removedPaths, appearanceRootUrl: values['appearance-root-url'] };
     let result;
     if (values['output-dir']) result = buildDashboardAssetVersions({ ...options, outputDir: values['output-dir'] });
-    else if (values['check-candidate']) result = checkDashboardCandidateVersions(repoRoot, values['check-candidate'], removedPaths);
+    else if (values['check-candidate']) result = checkDashboardCandidateVersions(repoRoot, values['check-candidate'], removedPaths, options);
     else if (values['dashboard-dir'] || values.write)
       result = syncDashboardAssetVersions(values['dashboard-dir'], { ...options, write: values.write });
     else result = checkDashboardAssetSources(join(repoRoot, 'ops/ro-stack/dashboard'), options);

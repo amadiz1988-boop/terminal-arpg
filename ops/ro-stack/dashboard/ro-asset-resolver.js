@@ -261,8 +261,19 @@
     };
   }
 
+  let appearanceSource, appearanceApi;
+  async function appearanceLookAssets() {
+    const { createLookAssets } = await import('./ro-look-assets.mjs');
+    if (appearanceSource !== state.indexes) {
+      appearanceSource = state.indexes;
+      appearanceApi = createLookAssets(appearanceSource);
+    }
+    return appearanceApi;
+  }
+
   window.roAssetResolver = Object.freeze({
     load, reload: () => load(true), version: () => state.version,
+    appearanceLookAssets,
     registerItemManifest(keys) { legacyItemIcons = new Set(keys ?? []); },
     resolveItemAsset: resolveItem,
     resolveEquipmentAsset: (query) => resolve('equipment', query),
