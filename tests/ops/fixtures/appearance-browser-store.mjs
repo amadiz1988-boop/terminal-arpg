@@ -5,10 +5,10 @@ import { brotliDecompressSync } from 'node:zlib';
 import { buildAppearance, sha256 } from '../../../scripts/lib/ro-appearance-pack.mjs';
 import { fixture } from '../../../scripts/lib/ro-appearance-contract-case.mjs';
 
-export function store() {
-  const dir = mkdtempSync(join(tmpdir(), 'appearance-browser-')), data = fixture();
+export function store(options = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'appearance-browser-')), data = options.data ?? fixture();
   const palette = Buffer.from(data.spr.subarray(-1024)); palette[4] = 199;
-  const assets = [
+  const assets = options.assets ?? [
     ...[0, 1].map(color => ({ kind: 'hair', id: 1, sex: 'male', color, ...data, ...(color ? { palette } : {}) })),
     { kind: 'body', id: 'novice', job: 'novice', sex: 'male', ...data },
     { kind: 'head', id: 1, sex: 'male', ...data },
