@@ -3,6 +3,11 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { etagMatches } from './dashboard/service-entry-media-http.mjs';
 
+export const AUCTION_ASSET_PATH = '/api/auction/assets/';
+export function auctionAssetHtml(content) {
+  return Buffer.from(content.toString().replace(/(<head\b[^>]*>)/i, `$1<meta name="auction-asset-root" content="${AUCTION_ASSET_PATH}">`));
+}
+
 export function mediaRange(header, length) {
   if (!header) return { start: 0, end: length - 1, status: 200 };
   const match = /^bytes=(\d*)-(\d*)$/.exec(header);

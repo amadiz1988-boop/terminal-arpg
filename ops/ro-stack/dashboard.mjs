@@ -73,7 +73,7 @@ import { createAdminRescueRoute } from './dashboard/admin-rescue.mjs';
 import { createExternalIdentityStore, hasPasswordCredential, IdentityError } from './account-external-identity.mjs';
 import { AUCTION_ACTIONS, auctionCommandRequest, parseAuctionReceipt } from './dashboard/auction-contract.mjs';
 import { createAuctionService, readAuctionCharacter, readAuctionEntry } from './auction-service.mjs';
-import { handleAuctionAssetRequest } from './auction-media.mjs';
+import { AUCTION_ASSET_PATH, handleAuctionAssetRequest } from './auction-media.mjs';
 import {
   createDiscordAccountAuth,
   createDiscordRouteHandler,
@@ -8893,8 +8893,8 @@ async function handleDashboardRequest(request, response) {
       try {
         if (url.pathname === '/api/auction/mail/summary' && request.method === 'GET')
           return json(response, 200, await auctionService.summary(account));
-        if (url.pathname.startsWith('/api/auction/assets/') && ['GET', 'HEAD'].includes(request.method))
-          return await handleAuctionAssetRequest(request, response, account, decodeURIComponent(url.pathname.slice('/api/auction/assets/'.length)));
+        if (url.pathname.startsWith(AUCTION_ASSET_PATH) && ['GET', 'HEAD'].includes(request.method))
+          return await handleAuctionAssetRequest(request, response, account, decodeURIComponent(url.pathname.slice(AUCTION_ASSET_PATH.length)));
         if (url.pathname === '/api/auction/snapshot' && request.method === 'GET') {
           let filter;
           try { filter = JSON.parse(url.searchParams.get('filter') || '{}'); }

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { extname } from 'node:path';
 import { petFeatureHtml } from '../pet-feature.mjs';
+import { auctionAssetHtml } from '../auction-media.mjs';
 
 const readonlyCatalogs = new Set([
   '/ro/client/showcase/manifest.json', '/ro/data/skill-trees.json', '/ro/data/map-info.json',
@@ -16,7 +17,7 @@ export function staticCacheControl(pathname, cacheableCode = false, catalog = fa
 // Five minutes bounds code reuse; unversioned catalogs validate their content on reuse.
 export function serveStaticContent(pathname, target, content, response, request, mime, securityHeaders) {
   const extension = extname(target).toLowerCase();
-  if (extension === '.html') content = petFeatureHtml(content);
+  if (extension === '.html') content = auctionAssetHtml(petFeatureHtml(content));
   const cacheableCode = pathname === '/world-tree-v3b.png' ||
     (!pathname.startsWith('/admin/') && !pathname.startsWith('/ro/') &&
       ['.js', '.mjs', '.css'].includes(extension));

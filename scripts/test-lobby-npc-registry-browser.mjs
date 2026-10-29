@@ -10,6 +10,7 @@ import path from 'node:path';
 import {createServer} from 'node:http';
 import {spawn} from 'node:child_process';
 import {createRequire} from 'node:module';
+import {auctionAssetHtml} from '../ops/ro-stack/auction-media.mjs';
 const require = createRequire(import.meta.url);
 const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const sharp = require('sharp');
@@ -47,18 +48,18 @@ const manifest = (patch = {}) => ({weekdayTimezone: 'Asia/Taipei', timeline: {gr
 const WEDNESDAY = '2026-10-28T15:59:59Z', SUNDAY = '2026-11-01T15:59:59Z', MONDAY = '2026-11-01T16:00:00Z';
 
 // ---- server -----------------------------------------------------------------------------------
-const harness = `<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">
+const harness = `<!doctype html><html><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>html,body{margin:0;height:100%;background:#000}#scene{position:fixed;inset:0;overflow:hidden}
 .lobby-film{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #mark{position:fixed;inset:0;pointer-events:none;display:none;font:14px/1.2 Arial;color:#0ff}
 #mark i{position:absolute;background:#0ff}#mark .v{left:50%;top:0;bottom:0;width:2px}#mark .h{top:50%;left:0;right:0;height:2px}
 #mark .top{position:absolute;left:0;right:0;top:0;height:env(safe-area-inset-top,0px);background:#f008}#mark .bottom{position:absolute;left:0;right:0;bottom:0;height:env(safe-area-inset-bottom,0px);background:#f008}
 #mark b{position:absolute;left:8px;bottom:calc(env(safe-area-inset-bottom,0px) + 8px);background:#000a;padding:2px 6px}</style>
-<div id=scene></div><div id=mark><i class=v></i><i class=h></i><div class=top></div><div class=bottom></div><b></b></div>
+</head><body><div id=scene></div><div id=mark><i class=v></i><i class=h></i><div class=top></div><div class=bottom></div><b></b></div>
 <script type=module>
 import {pick, listGroups} from '/d/lobby-npc-registry.mjs';
 window.api = {pick, listGroups}; window.ready = true;
-</script>`;
+</script></body></html>`;
 const types = {'.css': 'text/css', '.mjs': 'text/javascript', '.js': 'text/javascript', '.json': 'application/json', '.html': 'text/html; charset=utf-8'};
 function sendRanged(req, res, body, type) {
   const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '');
@@ -70,7 +71,7 @@ function sendRanged(req, res, body, type) {
 const server = createServer(async (req, res) => {
   try {
     const p = new URL(req.url, 'http://x').pathname;
-    if (p === '/') { res.writeHead(200, {'content-type': types['.html']}); res.end(harness); return; }
+    if (p === '/') { res.writeHead(200, {'content-type': types['.html']}); res.end(auctionAssetHtml(harness)); return; }
     if (p === '/api/auction/assets/manifest.json') { res.writeHead(200, {'content-type': types['.json']}); res.end(JSON.stringify(manifest())); return; }
     if (p.startsWith('/api/auction/assets/films/')) { if (p.endsWith('.mp4')) sendRanged(req, res, film, 'video/webm'); else { res.writeHead(200, {'content-type': 'image/jpeg'}); res.end(poster); } return; }
     if (!p.startsWith('/d/')) throw new Error('not found');
