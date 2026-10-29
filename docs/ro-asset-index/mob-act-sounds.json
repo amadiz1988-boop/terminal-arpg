@@ -1,0 +1,6204 @@
+{
+ "schema": "mob-act-sounds-1",
+ "source": {
+  "manifestSha256": "dfcbb9a05970b2591035491c1e6bb07a3cef5b9ff070e7dbe98ef5ef35a78538",
+  "manifestRows": 241604,
+  "actCount": 111450
+ },
+ "motions": {
+  "attack": 2,
+  "hurt": 3,
+  "die": 4
+ },
+ "note": "ms＝格號×ACT 每格毫秒（RBL Action.js:58-60 float×25）；file 為 ACT 聲音表原字串，\"atk\" 是揮擊音佔位。",
+ "unresolved": [],
+ "monsters": {
+  "1001": {
+   "aegisName": "SCORPION",
+   "act": "data/sprite/몬스터/Scorpion.act",
+   "actSha256": "6147ede446f985c4bd2dba50760939cd8dd74e3577f06ac481a8de93d920ff72",
+   "attack": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "atk"
+     },
+     {
+      "frame": 5,
+      "ms": 500,
+      "file": "scorpion_attack.wav"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 10,
+    "frameMs": 62.5,
+    "events": [
+     {
+      "frame": 0,
+      "ms": 0,
+      "file": "monster_shell.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "scorpion_die.wav"
+     }
+    ]
+   }
+  },
+  "1002": {
+   "aegisName": "PORING",
+   "act": "data/sprite/몬스터/Poring.act",
+   "actSha256": "ed8c6c2fd100547e60dba40702fbed3224a15ec0d316dbefe9bf2f57ba2c72dc",
+   "attack": {
+    "frames": 28,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 11,
+      "ms": 275,
+      "file": "poring_attack.wav"
+     },
+     {
+      "frame": 12,
+      "ms": 300,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "poring_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 17,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 25,
+      "file": "poring_die.wav"
+     }
+    ]
+   }
+  },
+  "1004": {
+   "aegisName": "HORNET",
+   "act": "data/sprite/몬스터/Hornet.act",
+   "actSha256": "7a61d8bb39288e85af5449ec524226cc60ea7d713f891fea5bfd16d878747482",
+   "attack": {
+    "frames": 11,
+    "frameMs": 75,
+    "events": [
+     {
+      "frame": 0,
+      "ms": 0,
+      "file": "hornet_attack1.wav"
+     },
+     {
+      "frame": 7,
+      "ms": 525,
+      "file": "hornet_attack2.wav"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 6,
+    "frameMs": 37.5,
+    "events": [
+     {
+      "frame": 0,
+      "ms": 0,
+      "file": "monster_insect.wav"
+     },
+     {
+      "frame": 1,
+      "ms": 37.5,
+      "file": "hornet_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 12,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 50,
+      "file": "hornet_die.wav"
+     }
+    ]
+   }
+  },
+  "1005": {
+   "aegisName": "FARMILIAR",
+   "act": "data/sprite/몬스터/Farmiliar.act",
+   "actSha256": "7fc0ad1c76eca2eba3e456847c6d3d7795b4cb4e5e4e1f0e1dadf1239ea4794d",
+   "attack": {
+    "frames": 8,
+    "frameMs": 75,
+    "events": [
+     {
+      "frame": 3,
+      "ms": 225,
+      "file": "farmiliar_attack.wav"
+     },
+     {
+      "frame": 4,
+      "ms": 300,
+      "file": "monster_feather_s.wav"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 4,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "monster_feather_s.wav"
+     },
+     {
+      "frame": 2,
+      "ms": 200,
+      "file": "farmiliar_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 13,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 2,
+      "ms": 50,
+      "file": "farmiliar_die.wav"
+     }
+    ]
+   }
+  },
+  "1007": {
+   "aegisName": "FABRE",
+   "act": "data/sprite/몬스터/Fabre.act",
+   "actSha256": "3e7ec5faac8be1e8476cd160da385214a01bf43028f8ea41c9d6028d2827831c",
+   "attack": {
+    "frames": 7,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 2,
+      "ms": 200,
+      "file": "atk"
+     },
+     {
+      "frame": 3,
+      "ms": 300,
+      "file": "fabre_attack.wav"
+     }
+    ],
+    "dirDiff": {
+     "4": {
+      "frames": 7,
+      "frameMs": 100,
+      "events": [
+       {
+        "frame": 0,
+        "ms": 0,
+        "file": "atk"
+       },
+       {
+        "frame": 2,
+        "ms": 200,
+        "file": "atk"
+       },
+       {
+        "frame": 3,
+        "ms": 300,
+        "file": "fabre_attack.wav"
+       }
+      ]
+     },
+     "5": {
+      "frames": 7,
+      "frameMs": 100,
+      "events": [
+       {
+        "frame": 2,
+        "ms": 200,
+        "file": "atk"
+       },
+       {
+        "frame": 4,
+        "ms": 400,
+        "file": "fabre_attack.wav"
+       }
+      ]
+     }
+    }
+   },
+   "hurt": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 0,
+      "ms": 0,
+      "file": "monster_insect.wav"
+     },
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "fabre_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 11,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "fabre_die.wav"
+     }
+    ]
+   }
+  },
+  "1008": {
+   "aegisName": "PUPA",
+   "act": "data/sprite/몬스터/Pupa.act",
+   "actSha256": "eeaa4a0815ab18f4e095a11f7f63c4fcc5fef2eaefc965f6d0fc84939ed384ea",
+   "attack": {
+    "frames": 10,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "peco_egg_heartbeat.wav"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 10,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "monster_shell.wav"
+     },
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "peco_egg_heartbeat.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 11,
+    "frameMs": 75,
+    "events": [
+     {
+      "frame": 0,
+      "ms": 0,
+      "file": "pupa_die.wav"
+     }
+    ]
+   }
+  },
+  "1009": {
+   "aegisName": "CONDOR",
+   "act": "data/sprite/몬스터/Condor.act",
+   "actSha256": "4e63afcefe18b21126db7fa78a7b3a4448e1927819a59b26969feb08e2d924dd",
+   "attack": {
+    "frames": 9,
+    "frameMs": 75,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 300,
+      "file": "condor_die.wav"
+     }
+    ],
+    "dirDiff": {
+     "7": {
+      "frames": 9,
+      "frameMs": 75,
+      "events": [
+       {
+        "frame": 4,
+        "ms": 300,
+        "file": "condor_attack.wav"
+       }
+      ]
+     }
+    }
+   },
+   "hurt": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 0,
+      "ms": 0,
+      "file": "monster_feather.wav"
+     },
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "condor_damage.wav"
+     }
+    ],
+    "dirDiff": {
+     "7": {
+      "frames": 5,
+      "frameMs": 100,
+      "events": [
+       {
+        "frame": 0,
+        "ms": 0,
+        "file": "monster_feather_s.wav"
+       },
+       {
+        "frame": 1,
+        "ms": 100,
+        "file": "condor_damage.wav"
+       }
+      ]
+     }
+    }
+   },
+   "die": {
+    "frames": 10,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 50,
+      "file": "condor_die.wav"
+     }
+    ]
+   }
+  },
+  "1010": {
+   "aegisName": "WILOW",
+   "act": "data/sprite/몬스터/Wilow.act",
+   "actSha256": "c98683c25dce4d0592b8a6b0b444363fd7389b21e4807730accf23a2c227d34e",
+   "attack": {
+    "frames": 7,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 3,
+      "ms": 300,
+      "file": "atk"
+     },
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "elder_wilow_attack.wav"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 6,
+    "frameMs": 75,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 75,
+      "file": "monster_woodenmail.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 22,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 25,
+      "file": "elder_wilow_die.wav"
+     },
+     {
+      "frame": 20,
+      "ms": 500,
+      "file": "atk"
+     }
+    ]
+   }
+  },
+  "1011": {
+   "aegisName": "CHONCHON",
+   "act": "data/sprite/몬스터/Chocho.act",
+   "actSha256": "0df027578e1e2ecdcd3c831f2b03ab466099ee7ca9d69660727017ff51ccfc7d",
+   "attack": {
+    "frames": 6,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 2,
+      "ms": 200,
+      "file": "chocho_attack.wav"
+     },
+     {
+      "frame": 3,
+      "ms": 300,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "chocho_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 26,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 25,
+      "file": "chocho_die.wav"
+     }
+    ]
+   }
+  },
+  "1012": {
+   "aegisName": "RODA_FROG",
+   "act": "data/sprite/몬스터/Roda_frog.act",
+   "actSha256": "4469915052f30de320a66e8144f5cc300db8f65f180b20349ed7678b75fbb9b1",
+   "attack": {
+    "frames": 17,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 2,
+      "ms": 100,
+      "file": "roda_frog_attack1.wav"
+     },
+     {
+      "frame": 7,
+      "ms": 350,
+      "file": "atk"
+     },
+     {
+      "frame": 8,
+      "ms": 400,
+      "file": "roda_frog_attack2.wav"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 6,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 0,
+      "ms": 0,
+      "file": "monster_flesh.wav"
+     },
+     {
+      "frame": 1,
+      "ms": 50,
+      "file": "roda_frog_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 3,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "roda_frog_die.wav"
+     }
+    ]
+   }
+  },
+  "1015": {
+   "aegisName": "ZOMBIE",
+   "act": "data/sprite/몬스터/Zombie.act",
+   "actSha256": "41a0da26f812da62e7a6516a4be2f009ee79809f6d4490ab8e8578634d81bb6c",
+   "attack": {
+    "frames": 19,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 2,
+      "ms": 100,
+      "file": "ghoul_attack3.wav"
+     },
+     {
+      "frame": 16,
+      "ms": 800,
+      "file": "ghoul_attack4.wav"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 6,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 50,
+      "file": "ghoul_die3.wav"
+     },
+     {
+      "frame": 2,
+      "ms": 100,
+      "file": "ghoul_damage.wav"
+     }
+    ],
+    "dirDiff": {
+     "3": {
+      "frames": 6,
+      "frameMs": 50,
+      "events": [
+       {
+        "frame": 1,
+        "ms": 50,
+        "file": "monster_zombie.wav"
+       },
+       {
+        "frame": 2,
+        "ms": 100,
+        "file": "ghoul_damage.wav"
+       }
+      ]
+     },
+     "4": {
+      "frames": 6,
+      "frameMs": 50,
+      "events": [
+       {
+        "frame": 1,
+        "ms": 50,
+        "file": "monster_zombie.wav"
+       },
+       {
+        "frame": 2,
+        "ms": 100,
+        "file": "ghoul_damage.wav"
+       }
+      ]
+     },
+     "5": {
+      "frames": 6,
+      "frameMs": 50,
+      "events": [
+       {
+        "frame": 1,
+        "ms": 50,
+        "file": "monster_zombie.wav"
+       },
+       {
+        "frame": 2,
+        "ms": 100,
+        "file": "ghoul_damage.wav"
+       }
+      ]
+     },
+     "6": {
+      "frames": 6,
+      "frameMs": 50,
+      "events": [
+       {
+        "frame": 1,
+        "ms": 50,
+        "file": "monster_zombie.wav"
+       },
+       {
+        "frame": 2,
+        "ms": 100,
+        "file": "ghoul_damage.wav"
+       }
+      ]
+     },
+     "7": {
+      "frames": 6,
+      "frameMs": 50,
+      "events": [
+       {
+        "frame": 1,
+        "ms": 50,
+        "file": "monster_zombie.wav"
+       },
+       {
+        "frame": 2,
+        "ms": 100,
+        "file": "ghoul_damage.wav"
+       }
+      ]
+     }
+    }
+   },
+   "die": {
+    "frames": 14,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 50,
+      "file": "ghoul_die1.wav"
+     },
+     {
+      "frame": 6,
+      "ms": 300,
+      "file": "ghoul_die2.wav"
+     },
+     {
+      "frame": 10,
+      "ms": 500,
+      "file": "ghoul_die3.wav"
+     }
+    ]
+   }
+  },
+  "1016": {
+   "aegisName": "ARCHER_SKELETON",
+   "act": "data/sprite/몬스터/Skel_archer.act",
+   "actSha256": "4279c372c3cc3347168a87a225476048807ba26db1154707d98a0476b881f4ce",
+   "attack": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 7,
+      "ms": 700,
+      "file": "atk"
+     },
+     {
+      "frame": 8,
+      "ms": 800,
+      "file": "skel_archer_attack.wav"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 6,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "monster_skelton.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 22,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 50,
+      "file": "skel_archer_die.wav"
+     }
+    ]
+   }
+  },
+  "1018": {
+   "aegisName": "CREAMY",
+   "act": "data/sprite/몬스터/Creamy.act",
+   "actSha256": "fb816e438169d446a7fc54e9b2839079b2d675aec3c4067360de1f425e557801",
+   "attack": {
+    "frames": 13,
+    "frameMs": 75,
+    "events": [
+     {
+      "frame": 5,
+      "ms": 375,
+      "file": "creamy_attack.wav"
+     },
+     {
+      "frame": 6,
+      "ms": 450,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 35,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 2,
+      "ms": 50,
+      "file": "monster_feather_s.wav"
+     },
+     {
+      "frame": 7,
+      "ms": 175,
+      "file": "creamy_move.wav"
+     },
+     {
+      "frame": 14,
+      "ms": 350,
+      "file": "creamy_move.wav"
+     },
+     {
+      "frame": 24,
+      "ms": 600,
+      "file": "creamy_move.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 14,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 2,
+      "ms": 50,
+      "file": "creamy_die.wav"
+     }
+    ]
+   }
+  },
+  "1019": {
+   "aegisName": "PECOPECO",
+   "act": "data/sprite/몬스터/Pecopeco.act",
+   "actSha256": "a48ff1d64851442d5004d8bf9cad3f2b8c42d73d05ada3401de1608467535ec3",
+   "attack": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "kocot_attack.wav"
+     },
+     {
+      "frame": 5,
+      "ms": 500,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 6,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "kocot_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 4,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "kocot_die.wav"
+     }
+    ]
+   }
+  },
+  "1020": {
+   "aegisName": "MANDRAGORA",
+   "act": "data/sprite/몬스터/Mandragora.act",
+   "actSha256": "7e6debecf489f16fbeaff9ab861fec23918aca2fe9d82c0f666cddeb881617cc",
+   "attack": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 3,
+      "ms": 300,
+      "file": "mandragora_attack.wav"
+     },
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 6,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 0,
+      "ms": 0,
+      "file": "monster_flesh.wav"
+     },
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "mandragora_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 4,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "mandragora_die.wav"
+     }
+    ]
+   }
+  },
+  "1026": {
+   "aegisName": "MUNAK",
+   "act": "data/sprite/몬스터/Munak.act",
+   "actSha256": "dd59ebe33083c2232ab1b50d483440246ef0cba3a83b62297e1e37f716b85130",
+   "attack": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "munak_attack.wav"
+     },
+     {
+      "frame": 5,
+      "ms": 500,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 3,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "munak_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "munak_die.wav"
+     }
+    ]
+   }
+  },
+  "1028": {
+   "aegisName": "SOLDIER_SKELETON",
+   "act": "data/sprite/몬스터/Skel_soldier.act",
+   "actSha256": "0838776ba1abdab59943542c590bdce5ae6d9e4e0cce53f165a9f8054fe5e6e9",
+   "attack": {
+    "frames": 8,
+    "frameMs": 75,
+    "events": [
+     {
+      "frame": 3,
+      "ms": 225,
+      "file": "atk"
+     },
+     {
+      "frame": 4,
+      "ms": 300,
+      "file": "skel_soldier_attack.wav"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 6,
+    "frameMs": 75,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 75,
+      "file": "monster_skelton.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 27,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 2,
+      "ms": 100,
+      "file": "skel_archer_die.wav"
+     }
+    ]
+   }
+  },
+  "1029": {
+   "aegisName": "ISIS",
+   "act": "data/sprite/몬스터/Isis.act",
+   "actSha256": "a69d9269610a8de7d9b8e16ce7eed606c78477ebfd81444161da19b23a107ddd",
+   "attack": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "isis_attack.wav"
+     },
+     {
+      "frame": 5,
+      "ms": 500,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 6,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "isis_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "isis_die.wav"
+     }
+    ]
+   }
+  },
+  "1031": {
+   "aegisName": "POPORING",
+   "act": "data/sprite/몬스터/Poporing.act",
+   "actSha256": "412578f4cf49b33bf93ca9c8607df695493e457910e6ca53e22ba9437aa16e4b",
+   "attack": {
+    "frames": 28,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 11,
+      "ms": 275,
+      "file": "poring_attack.wav"
+     },
+     {
+      "frame": 12,
+      "ms": 300,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "poring_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 17,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 25,
+      "file": "poring_die.wav"
+     }
+    ]
+   }
+  },
+  "1032": {
+   "aegisName": "VERIT",
+   "act": "data/sprite/몬스터/Vorit.act",
+   "actSha256": "b523c1c1cb81cb3674f7020b9abc2815b87c824e9ef3283f214d79e9300f35a7",
+   "attack": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "virot_attack.wav"
+     },
+     {
+      "frame": 5,
+      "ms": 500,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 0,
+      "ms": 0,
+      "file": "monster_feather.wav"
+     },
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "virot_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 3,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "virot_die.wav"
+     }
+    ]
+   }
+  },
+  "1041": {
+   "aegisName": "MUMMY",
+   "act": "data/sprite/몬스터/Mummy.act",
+   "actSha256": "f3ea76a3943b113d926095bd668c5f57415b5b19449aa008682df595d175c508",
+   "attack": {
+    "frames": 10,
+    "frameMs": 75,
+    "events": [
+     {
+      "frame": 3,
+      "ms": 225,
+      "file": "mummy_attack.wav"
+     },
+     {
+      "frame": 4,
+      "ms": 300,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 4,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 0,
+      "ms": 0,
+      "file": "monster_clothes.wav"
+     },
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "mummy_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "mummy_die.wav"
+     }
+    ]
+   }
+  },
+  "1044": {
+   "aegisName": "OBEAUNE",
+   "act": "data/sprite/몬스터/Obeaune.act",
+   "actSha256": "b079b7c20da75740173f545e5bfff86c95a7368e2f7304f7bb523b241240f873",
+   "attack": {
+    "frames": 7,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 3,
+      "ms": 300,
+      "file": "obeaune_attack.wav"
+     },
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 3,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 0,
+      "ms": 0,
+      "file": "monster_flesh.wav"
+     },
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "obeaune_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 4,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 0,
+      "ms": 0,
+      "file": "obeaune_damage.wav"
+     }
+    ]
+   }
+  },
+  "1045": {
+   "aegisName": "MARC",
+   "act": "data/sprite/몬스터/Marc.act",
+   "actSha256": "4913f8a68e7f5ce4f16e6c2fae0fb8c7a2da599da190b0cd4cf5033a06c321e0",
+   "attack": {
+    "frames": 10,
+    "frameMs": 75,
+    "events": [
+     {
+      "frame": 3,
+      "ms": 225,
+      "file": "atk"
+     },
+     {
+      "frame": 4,
+      "ms": 300,
+      "file": "marc_attack.wav"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 0,
+      "ms": 0,
+      "file": "marc_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 15,
+    "frameMs": 75,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 75,
+      "file": "marc_die.wav"
+     }
+    ]
+   }
+  },
+  "1047": {
+   "aegisName": "PECOPECO_EGG",
+   "act": "data/sprite/몬스터/Peco_egg.act",
+   "actSha256": "efca7fe77109d1b3fb6f0c677fb20cb9076aa2a62341ff34597d4eab7c1baa30",
+   "attack": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 3,
+      "ms": 300,
+      "file": "peco_egg_heartbeat.wav"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 0,
+      "ms": 0,
+      "file": "monster_shell.wav"
+     },
+     {
+      "frame": 3,
+      "ms": 300,
+      "file": "peco_egg_heartbeat.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 12,
+    "frameMs": 62.5,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 250,
+      "file": "peco_egg_crash.wav"
+     }
+    ]
+   }
+  },
+  "1048": {
+   "aegisName": "THIEF_BUG_EGG",
+   "act": "data/sprite/몬스터/Thief_bug_egg.act",
+   "actSha256": "b084c9feb1d42311775628e1aa15e506ebfa50ea3c9824683268526a475508c9",
+   "attack": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "hurt": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "monster_shell.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 6,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 0,
+      "ms": 0,
+      "file": "pupa_die.wav"
+     }
+    ]
+   }
+  },
+  "1051": {
+   "aegisName": "THIEF_BUG",
+   "act": "data/sprite/몬스터/Thief_bug_larva.act",
+   "actSha256": "7c55a67fe5490eac1fad7f642b245a1f2a7c34bde6ee7f0535fff66e37d6ae8a",
+   "attack": {
+    "frames": 32,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 12,
+      "ms": 300,
+      "file": "hornet_damage.wav"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 4,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "monster_insect.wav"
+     },
+     {
+      "frame": 2,
+      "ms": 200,
+      "file": "thief_bug_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 4,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "pupa_die.wav"
+     }
+    ]
+   }
+  },
+  "1055": {
+   "aegisName": "MUKA",
+   "act": "data/sprite/몬스터/Muka.act",
+   "actSha256": "f426201f5fe9f96625ae6ad5b0f1d27b2e6e082975a7c5a104ad5826cc49f37f",
+   "attack": {
+    "frames": 16,
+    "frameMs": 62.5,
+    "events": [
+     {
+      "frame": 7,
+      "ms": 437.5,
+      "file": "muka_attack.wav"
+     },
+     {
+      "frame": 8,
+      "ms": 500,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 8,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 50,
+      "file": "monster_plant.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 9,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 3,
+      "ms": 150,
+      "file": "muka_die.wav"
+     }
+    ]
+   }
+  },
+  "1056": {
+   "aegisName": "SMOKIE",
+   "act": "data/sprite/몬스터/Smokie.act",
+   "actSha256": "838b0684e6589aba0cbc4d66b1a1a55c186055aa1c6a57725ff7e44c2e586784",
+   "attack": {
+    "frames": 12,
+    "frameMs": 50,
+    "events": []
+   },
+   "hurt": {
+    "frames": 7,
+    "frameMs": 62.5,
+    "events": []
+   },
+   "die": {
+    "frames": 47,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 19,
+      "ms": 475,
+      "file": "ork_warrior_die2.wav"
+     },
+     {
+      "frame": 29,
+      "ms": 725,
+      "file": "ork_warrior_die2.wav"
+     }
+    ]
+   }
+  },
+  "1063": {
+   "aegisName": "LUNATIC",
+   "act": "data/sprite/몬스터/Lunatic.act",
+   "actSha256": "da7506d7febb5f577c02fef33fa0abf4a11489e8620f4c8b6cc72f3ef31e5f44",
+   "attack": {
+    "frames": 19,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 7,
+      "ms": 175,
+      "file": "lunatic_attack.wav"
+     },
+     {
+      "frame": 11,
+      "ms": 275,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 7,
+    "frameMs": 50,
+    "events": []
+   },
+   "die": {
+    "frames": 34,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 3,
+      "ms": 75,
+      "file": "lunatic_die.wav"
+     },
+     {
+      "frame": 22,
+      "ms": 550,
+      "file": "kocot_foot2.wav"
+     },
+     {
+      "frame": 33,
+      "ms": 825,
+      "file": "bigfoot_step1.wav"
+     }
+    ],
+    "dirDiff": {
+     "2": {
+      "frames": 34,
+      "frameMs": 25,
+      "events": [
+       {
+        "frame": 3,
+        "ms": 75,
+        "file": "lunatic_die.wav"
+       },
+       {
+        "frame": 22,
+        "ms": 550,
+        "file": "kocot_foot1.wav"
+       },
+       {
+        "frame": 33,
+        "ms": 825,
+        "file": "bigfoot_step2.wav"
+       }
+      ]
+     },
+     "3": {
+      "frames": 34,
+      "frameMs": 25,
+      "events": [
+       {
+        "frame": 3,
+        "ms": 75,
+        "file": "lunatic_die.wav"
+       },
+       {
+        "frame": 22,
+        "ms": 550,
+        "file": "kocot_foot1.wav"
+       },
+       {
+        "frame": 33,
+        "ms": 825,
+        "file": "bigfoot_step2.wav"
+       }
+      ]
+     },
+     "4": {
+      "frames": 34,
+      "frameMs": 25,
+      "events": [
+       {
+        "frame": 3,
+        "ms": 75,
+        "file": "lunatic_die.wav"
+       },
+       {
+        "frame": 22,
+        "ms": 550,
+        "file": "kocot_foot1.wav"
+       },
+       {
+        "frame": 33,
+        "ms": 825,
+        "file": "bigfoot_step2.wav"
+       }
+      ]
+     },
+     "5": {
+      "frames": 34,
+      "frameMs": 25,
+      "events": [
+       {
+        "frame": 3,
+        "ms": 75,
+        "file": "lunatic_die.wav"
+       },
+       {
+        "frame": 22,
+        "ms": 550,
+        "file": "kocot_foot1.wav"
+       },
+       {
+        "frame": 33,
+        "ms": 825,
+        "file": "bigfoot_step2.wav"
+       }
+      ]
+     }
+    }
+   }
+  },
+  "1065": {
+   "aegisName": "STROUF",
+   "act": "data/sprite/몬스터/STROUF.act",
+   "actSha256": "e72f23b7265577d1cf45c37bdd2114ddca2a4b82d0ca234c31ecda7f5c699e72",
+   "attack": {
+    "frames": 7,
+    "frameMs": 37.5,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 37.5,
+      "file": "strouf_attack.wav"
+     },
+     {
+      "frame": 3,
+      "ms": 112.5,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 4,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 25,
+      "file": "monster_flesh.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 16,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 50,
+      "file": "strouf_die.wav"
+     }
+    ]
+   }
+  },
+  "1066": {
+   "aegisName": "VADON",
+   "act": "data/sprite/몬스터/VADON.act",
+   "actSha256": "c2edc60d89276c2af9505cce173d92c9a58381dd91b19df6063f8ece3bbd6ece",
+   "attack": {
+    "frames": 9,
+    "frameMs": 62.5,
+    "events": [
+     {
+      "frame": 6,
+      "ms": 375,
+      "file": "vadon_attack.wav"
+     },
+     {
+      "frame": 7,
+      "ms": 437.5,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 6,
+    "frameMs": 75,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 75,
+      "file": "vadon_die3.wav"
+     }
+    ],
+    "dirDiff": {
+     "4": {
+      "frames": 6,
+      "frameMs": 75,
+      "events": [
+       {
+        "frame": 1,
+        "ms": 75,
+        "file": "monster_shell.wav"
+       }
+      ]
+     },
+     "5": {
+      "frames": 6,
+      "frameMs": 75,
+      "events": [
+       {
+        "frame": 1,
+        "ms": 75,
+        "file": "monster_shell.wav"
+       }
+      ]
+     },
+     "6": {
+      "frames": 6,
+      "frameMs": 75,
+      "events": [
+       {
+        "frame": 1,
+        "ms": 75,
+        "file": "monster_shell.wav"
+       }
+      ]
+     },
+     "7": {
+      "frames": 6,
+      "frameMs": 75,
+      "events": [
+       {
+        "frame": 1,
+        "ms": 75,
+        "file": "monster_shell.wav"
+       }
+      ]
+     }
+    }
+   },
+   "die": {
+    "frames": 30,
+    "frameMs": 37.5,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 37.5,
+      "file": "vadon_die1.wav"
+     },
+     {
+      "frame": 5,
+      "ms": 187.5,
+      "file": "vadon_die3.wav"
+     },
+     {
+      "frame": 22,
+      "ms": 825,
+      "file": "vadon_die2.wav"
+     },
+     {
+      "frame": 23,
+      "ms": 862.5,
+      "file": "vadon_die3.wav"
+     },
+     {
+      "frame": 28,
+      "ms": 1050,
+      "file": "vadon_die2.wav"
+     },
+     {
+      "frame": 29,
+      "ms": 1087.5,
+      "file": "vadon_die3.wav"
+     }
+    ]
+   }
+  },
+  "1067": {
+   "aegisName": "CORNUTUS",
+   "act": "data/sprite/몬스터/CORNUTUS.act",
+   "actSha256": "ee7f9844afdb7ffac9c3ba6b3d8f8bdce43f1b5b60a4b981a1d196e32bbaf148",
+   "attack": {
+    "frames": 10,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 3,
+      "ms": 150,
+      "file": "cornutus_attack.wav"
+     },
+     {
+      "frame": 4,
+      "ms": 200,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 10,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 50,
+      "file": "cornutus_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 30,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 25,
+      "file": "cornutus_die.wav"
+     },
+     {
+      "frame": 26,
+      "ms": 650,
+      "file": "cornutus_die2.wav"
+     }
+    ]
+   }
+  },
+  "1068": {
+   "aegisName": "HYDRA",
+   "act": "data/sprite/몬스터/HYDRA.act",
+   "actSha256": "a16c5b1c6d3df024ec33855fd7204028bdd19ed881b637d1428836fafa158f7c",
+   "attack": {
+    "frames": 18,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 12,
+      "ms": 300,
+      "file": "hydra_attack.wav"
+     },
+     {
+      "frame": 14,
+      "ms": 350,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 25,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 25,
+      "file": "hydra_die3.wav"
+     },
+     {
+      "frame": 2,
+      "ms": 50,
+      "file": "hydra_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 27,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 8,
+      "ms": 200,
+      "file": "hydra_die.wav"
+     },
+     {
+      "frame": 19,
+      "ms": 475,
+      "file": "hydra_die2.wav"
+     },
+     {
+      "frame": 26,
+      "ms": 650,
+      "file": "hydra_die3.wav"
+     }
+    ]
+   }
+  },
+  "1069": {
+   "aegisName": "SWORD_FISH",
+   "act": "data/sprite/몬스터/SWORD_FISH.act",
+   "actSha256": "4640d89a43294abef3c11a3294772f1488096f0af17b1fe3bd390f122c6ec191",
+   "attack": {
+    "frames": 13,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 3,
+      "ms": 150,
+      "file": "sword_fish_attack.wav"
+     },
+     {
+      "frame": 4,
+      "ms": 200,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 4,
+    "frameMs": 37.5,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 37.5,
+      "file": "monster_flesh.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 8,
+    "frameMs": 62.5,
+    "events": []
+   }
+  },
+  "1070": {
+   "aegisName": "KUKRE",
+   "act": "data/sprite/몬스터/KUKRE.act",
+   "actSha256": "0adb972f2e124d8ff5bdf9d57281a1860804df970463eecd54b27ba42934add3",
+   "attack": {
+    "frames": 12,
+    "frameMs": 50,
+    "events": []
+   },
+   "hurt": {
+    "frames": 8,
+    "frameMs": 37.5,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 37.5,
+      "file": "monster_insect.wav"
+     }
+    ],
+    "dirDiff": {
+     "2": {
+      "frames": 8,
+      "frameMs": 25,
+      "events": [
+       {
+        "frame": 1,
+        "ms": 25,
+        "file": "monster_insect.wav"
+       }
+      ]
+     },
+     "3": {
+      "frames": 8,
+      "frameMs": 25,
+      "events": [
+       {
+        "frame": 1,
+        "ms": 25,
+        "file": "monster_insect.wav"
+       }
+      ]
+     },
+     "4": {
+      "frames": 8,
+      "frameMs": 25,
+      "events": [
+       {
+        "frame": 1,
+        "ms": 25,
+        "file": "monster_insect.wav"
+       }
+      ]
+     },
+     "5": {
+      "frames": 8,
+      "frameMs": 25,
+      "events": [
+       {
+        "frame": 1,
+        "ms": 25,
+        "file": "monster_insect.wav"
+       }
+      ]
+     }
+    }
+   },
+   "die": {
+    "frames": 16,
+    "frameMs": 37.5,
+    "events": []
+   }
+  },
+  "1076": {
+   "aegisName": "SKELETON",
+   "act": "data/sprite/몬스터/SKELETON.act",
+   "actSha256": "ce9ae5c3f4076f5b046c8c968a0ca8fd27607eebce3cd62c8091276cdfe9b970",
+   "attack": {
+    "frames": 11,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 7,
+      "ms": 350,
+      "file": "atk"
+     },
+     {
+      "frame": 8,
+      "ms": 400,
+      "file": "skel_soldier_attack.wav"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 6,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "skel_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 27,
+    "frameMs": 75,
+    "events": [
+     {
+      "frame": 2,
+      "ms": 150,
+      "file": "skel_archer_die.wav"
+     }
+    ],
+    "dirDiff": {
+     "2": {
+      "frames": 27,
+      "frameMs": 50,
+      "events": []
+     },
+     "3": {
+      "frames": 27,
+      "frameMs": 50,
+      "events": []
+     },
+     "4": {
+      "frames": 27,
+      "frameMs": 50,
+      "events": []
+     },
+     "5": {
+      "frames": 27,
+      "frameMs": 50,
+      "events": []
+     }
+    }
+   }
+  },
+  "1077": {
+   "aegisName": "POISON_SPORE",
+   "act": "data/sprite/몬스터/POISON_SPORE.act",
+   "actSha256": "42fb77abbd81f0ebd63f16b959b0cbb9da482907433f4173e710ec1a716dde6e",
+   "attack": {
+    "frames": 14,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 10,
+      "ms": 500,
+      "file": "spore_attack.wav"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 6,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 50,
+      "file": "spore_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 7,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 2,
+      "ms": 200,
+      "file": "spore_die.wav"
+     }
+    ]
+   }
+  },
+  "1078": {
+   "aegisName": "RED_PLANT",
+   "act": "data/sprite/몬스터/RED_PLANT.act",
+   "actSha256": "a38637e8723b31661dc7aa53b25b06dd4c1212298f5fb0f1fcf964853eb9b55b",
+   "attack": {
+    "frames": 12,
+    "frameMs": 100,
+    "events": []
+   },
+   "hurt": {
+    "frames": 12,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 0,
+      "ms": 0,
+      "file": "monster_plant.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 13,
+    "frameMs": 50,
+    "events": []
+   }
+  },
+  "1079": {
+   "aegisName": "BLUE_PLANT",
+   "act": "data/sprite/몬스터/BLUE_PLANT.act",
+   "actSha256": "7709d4970e81b8ad088f482ca7e52cc2013a5f410dd5f69b7e581524bb4c038a",
+   "attack": {
+    "frames": 12,
+    "frameMs": 100,
+    "events": []
+   },
+   "hurt": {
+    "frames": 12,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 0,
+      "ms": 0,
+      "file": "monster_plant.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 13,
+    "frameMs": 50,
+    "events": []
+   }
+  },
+  "1080": {
+   "aegisName": "GREEN_PLANT",
+   "act": "data/sprite/몬스터/GREEN_PLANT.act",
+   "actSha256": "98b743dccdf21c50299f75f6bf9d4c19400ed66a296cef23f898a8f805e97db0",
+   "attack": {
+    "frames": 12,
+    "frameMs": 100,
+    "events": []
+   },
+   "hurt": {
+    "frames": 12,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "monster_plant.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 13,
+    "frameMs": 50,
+    "events": []
+   }
+  },
+  "1081": {
+   "aegisName": "YELLOW_PLANT",
+   "act": "data/sprite/몬스터/YELLOW_PLANT.act",
+   "actSha256": "98b743dccdf21c50299f75f6bf9d4c19400ed66a296cef23f898a8f805e97db0",
+   "attack": {
+    "frames": 12,
+    "frameMs": 100,
+    "events": []
+   },
+   "hurt": {
+    "frames": 12,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "monster_plant.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 13,
+    "frameMs": 50,
+    "events": []
+   }
+  },
+  "1082": {
+   "aegisName": "WHITE_PLANT",
+   "act": "data/sprite/몬스터/WHITE_PLANT.act",
+   "actSha256": "98b743dccdf21c50299f75f6bf9d4c19400ed66a296cef23f898a8f805e97db0",
+   "attack": {
+    "frames": 12,
+    "frameMs": 100,
+    "events": []
+   },
+   "hurt": {
+    "frames": 12,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "monster_plant.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 13,
+    "frameMs": 50,
+    "events": []
+   }
+  },
+  "1083": {
+   "aegisName": "SHINING_PLANT",
+   "act": "data/sprite/몬스터/SHINING_PLANT.act",
+   "actSha256": "387f22982cfcc01cf4442ed8b006dca59a37babafff1ba57712598d33d799667",
+   "attack": {
+    "frames": 23,
+    "frameMs": 100,
+    "events": []
+   },
+   "hurt": {
+    "frames": 23,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 0,
+      "ms": 0,
+      "file": "monster_plant.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 13,
+    "frameMs": 50,
+    "events": []
+   }
+  },
+  "1084": {
+   "aegisName": "BLACK_MUSHROOM",
+   "act": "data/sprite/몬스터/BLACK_MUSHROOM.act",
+   "actSha256": "fdddb79d753e975fda4fc6ab2efefd7d0905f9973ae0220b8cb9f820db835513",
+   "attack": {
+    "frames": 1,
+    "frameMs": 100,
+    "events": []
+   },
+   "hurt": {
+    "frames": 1,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 0,
+      "ms": 0,
+      "file": "monster_plant.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 22,
+    "frameMs": 50,
+    "events": []
+   }
+  },
+  "1085": {
+   "aegisName": "RED_MUSHROOM",
+   "act": "data/sprite/몬스터/RED_MUSHROOM.act",
+   "actSha256": "fdddb79d753e975fda4fc6ab2efefd7d0905f9973ae0220b8cb9f820db835513",
+   "attack": {
+    "frames": 1,
+    "frameMs": 100,
+    "events": []
+   },
+   "hurt": {
+    "frames": 1,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 0,
+      "ms": 0,
+      "file": "monster_plant.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 22,
+    "frameMs": 50,
+    "events": []
+   }
+  },
+  "1090": {
+   "aegisName": "MASTERING",
+   "act": "data/sprite/몬스터/MASTERING.act",
+   "actSha256": "b2b00bcbcb8552e1067c9aca92562a37d420c6ffc1876cd59b85297394665dd7",
+   "attack": {
+    "frames": 28,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 11,
+      "ms": 275,
+      "file": "poring_attack.wav"
+     },
+     {
+      "frame": 12,
+      "ms": 300,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 0,
+      "ms": 0,
+      "file": "monster_poring.wav"
+     },
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "poring_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 17,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 25,
+      "file": "poring_die.wav"
+     }
+    ]
+   }
+  },
+  "1094": {
+   "aegisName": "AMBERNITE",
+   "act": "data/sprite/몬스터/AMBERNITE.act",
+   "actSha256": "2562959280637c995f72d8b9872edb5ea6616255f54d855f021ac1ce41762474",
+   "attack": {
+    "frames": 27,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 11,
+      "ms": 275,
+      "file": "ambernite_attack.wav"
+     },
+     {
+      "frame": 13,
+      "ms": 325,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 27,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 2,
+      "ms": 50,
+      "file": "monster_shell.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 33,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 5,
+      "ms": 125,
+      "file": "marine_sphere_die2.wav"
+     },
+     {
+      "frame": 13,
+      "ms": 325,
+      "file": "hydra_die2.wav"
+     },
+     {
+      "frame": 21,
+      "ms": 525,
+      "file": "ambernite_die.wav"
+     }
+    ]
+   }
+  },
+  "1096": {
+   "aegisName": "ANGELING",
+   "act": "data/sprite/몬스터/ANGELING.act",
+   "actSha256": "125fb7058b6d3b52e88f83a0a993fee45017c0b491e100034d46d674087bc08b",
+   "attack": {
+    "frames": 28,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 12,
+      "ms": 300,
+      "file": "poring_attack.wav"
+     },
+     {
+      "frame": 13,
+      "ms": 325,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 14,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 0,
+      "ms": 0,
+      "file": "monster_poring.wav"
+     },
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "poring_damage.wav"
+     }
+    ],
+    "dirDiff": {
+     "1": {
+      "frames": 14,
+      "frameMs": 50,
+      "events": [
+       {
+        "frame": 0,
+        "ms": 0,
+        "file": "monster_poring.wav"
+       },
+       {
+        "frame": 1,
+        "ms": 50,
+        "file": "poring_damage.wav"
+       }
+      ]
+     },
+     "2": {
+      "frames": 14,
+      "frameMs": 50,
+      "events": [
+       {
+        "frame": 0,
+        "ms": 0,
+        "file": "monster_poring.wav"
+       },
+       {
+        "frame": 1,
+        "ms": 50,
+        "file": "poring_damage.wav"
+       }
+      ]
+     },
+     "3": {
+      "frames": 14,
+      "frameMs": 50,
+      "events": [
+       {
+        "frame": 0,
+        "ms": 0,
+        "file": "monster_poring.wav"
+       },
+       {
+        "frame": 1,
+        "ms": 50,
+        "file": "poring_damage.wav"
+       }
+      ]
+     },
+     "4": {
+      "frames": 14,
+      "frameMs": 50,
+      "events": [
+       {
+        "frame": 0,
+        "ms": 0,
+        "file": "monster_poring.wav"
+       },
+       {
+        "frame": 1,
+        "ms": 50,
+        "file": "poring_damage.wav"
+       }
+      ]
+     },
+     "5": {
+      "frames": 14,
+      "frameMs": 50,
+      "events": [
+       {
+        "frame": 0,
+        "ms": 0,
+        "file": "monster_poring.wav"
+       },
+       {
+        "frame": 1,
+        "ms": 50,
+        "file": "poring_damage.wav"
+       }
+      ]
+     },
+     "6": {
+      "frames": 14,
+      "frameMs": 50,
+      "events": [
+       {
+        "frame": 0,
+        "ms": 0,
+        "file": "monster_poring.wav"
+       },
+       {
+        "frame": 1,
+        "ms": 50,
+        "file": "poring_damage.wav"
+       }
+      ]
+     },
+     "7": {
+      "frames": 14,
+      "frameMs": 50,
+      "events": [
+       {
+        "frame": 0,
+        "ms": 0,
+        "file": "monster_poring.wav"
+       },
+       {
+        "frame": 1,
+        "ms": 50,
+        "file": "poring_damage.wav"
+       }
+      ]
+     }
+    }
+   },
+   "die": {
+    "frames": 17,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 25,
+      "file": "poring_die.wav"
+     }
+    ]
+   }
+  },
+  "1107": {
+   "aegisName": "DESERT_WOLF_B",
+   "act": "data/sprite/몬스터/DESERT_WOLF_B.act",
+   "actSha256": "6c80c169fd79ab18457af62d69862a653b7755fc2f71e8857ef214610f086575",
+   "attack": {
+    "frames": 15,
+    "frameMs": 37.5,
+    "events": [
+     {
+      "frame": 7,
+      "ms": 262.5,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 5,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 2,
+      "ms": 50,
+      "file": "desert_wolf_b_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 7,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 50,
+      "file": "desert_wolf_b_die.wav"
+     }
+    ]
+   }
+  },
+  "1108": {
+   "aegisName": "DEVIACE",
+   "act": "data/sprite/몬스터/DEVIACE.act",
+   "actSha256": "d9f08fc58c0e8498294661104532fdfa3e647e307dedcc9f76ede27250e91a3e",
+   "attack": {
+    "frames": 10,
+    "frameMs": 37.5,
+    "events": [
+     {
+      "frame": 7,
+      "ms": 262.5,
+      "file": "deviace_attack.wav"
+     },
+     {
+      "frame": 8,
+      "ms": 300,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 9,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 50,
+      "file": "monster_flesh.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 22,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 5,
+      "ms": 250,
+      "file": "deviace_die.wav"
+     }
+    ]
+   }
+  },
+  "1110": {
+   "aegisName": "DOKEBI",
+   "act": "data/sprite/몬스터/DOKEBI.act",
+   "actSha256": "0c661738e876e11413ea72209d2d9a2457519e795d549d2945e6f8be1865ae1c",
+   "attack": {
+    "frames": 19,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 100,
+      "file": "dokebi_attack.wav"
+     },
+     {
+      "frame": 12,
+      "ms": 300,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 8,
+    "frameMs": 50,
+    "events": []
+   },
+   "die": {
+    "frames": 15,
+    "frameMs": 50,
+    "events": []
+   }
+  },
+  "1111": {
+   "aegisName": "DRAINLIAR",
+   "act": "data/sprite/몬스터/DRAINLIAR.act",
+   "actSha256": "6b48766febf631dc4f04f0f3fef446d2d7a82316b83417df6593172c6e3261c8",
+   "attack": {
+    "frames": 8,
+    "frameMs": 75,
+    "events": [
+     {
+      "frame": 3,
+      "ms": 225,
+      "file": "farmiliar_attack.wav"
+     },
+     {
+      "frame": 4,
+      "ms": 300,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 4,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "monster_feather_s.wav"
+     },
+     {
+      "frame": 2,
+      "ms": 200,
+      "file": "farmiliar_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 13,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 2,
+      "ms": 50,
+      "file": "farmiliar_die.wav"
+     }
+    ]
+   }
+  },
+  "1113": {
+   "aegisName": "DROPS",
+   "act": "data/sprite/몬스터/DROPS.act",
+   "actSha256": "c1ab437f85e7aa4b2d838fa07d449806ead71f361883120e3547e219261788bc",
+   "attack": {
+    "frames": 28,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 11,
+      "ms": 275,
+      "file": "poring_attack.wav"
+     },
+     {
+      "frame": 12,
+      "ms": 300,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "poring_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 17,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 25,
+      "file": "poring_die.wav"
+     }
+    ]
+   }
+  },
+  "1116": {
+   "aegisName": "EGGYRA",
+   "act": "data/sprite/몬스터/EGGYRA.act",
+   "actSha256": "b7441dfa6c0362999266416c5010a6d46f395bc7c268c7bf75c1c51dcd73dfb3",
+   "attack": {
+    "frames": 17,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 10,
+      "ms": 500,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 12,
+    "frameMs": 37.5,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 37.5,
+      "file": "monster_shell.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 28,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 3,
+      "ms": 75,
+      "file": "eggyra_die.wav"
+     }
+    ]
+   }
+  },
+  "1118": {
+   "aegisName": "FLORA",
+   "act": "data/sprite/몬스터/FLORA.act",
+   "actSha256": "d1d5328715ff89e13a9c49ae2b93147f0c783d8110a5bbbf21c8ad24b866378a",
+   "attack": {
+    "frames": 12,
+    "frameMs": 37.5,
+    "events": [
+     {
+      "frame": 5,
+      "ms": 187.5,
+      "file": "atk"
+     },
+     {
+      "frame": 6,
+      "ms": 225,
+      "file": "flora_damage.wav"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 12,
+    "frameMs": 37.5,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 37.5,
+      "file": "monster_plant.wav"
+     },
+     {
+      "frame": 2,
+      "ms": 75,
+      "file": "flora_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 35,
+    "frameMs": 37.5,
+    "events": [
+     {
+      "frame": 13,
+      "ms": 487.5,
+      "file": "flora_die.wav"
+     }
+    ]
+   }
+  },
+  "1120": {
+   "aegisName": "GHOSTRING",
+   "act": "data/sprite/몬스터/GHOSTRING.act",
+   "actSha256": "62200b45ef6822fa953e2d015f75f5c0594c318ae08c3d766858b1b6280dddbc",
+   "attack": {
+    "frames": 15,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 7,
+      "ms": 350,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 18,
+    "frameMs": 37.5,
+    "events": [
+     {
+      "frame": 2,
+      "ms": 75,
+      "file": "poring_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 34,
+    "frameMs": 25,
+    "events": []
+   }
+  },
+  "1129": {
+   "aegisName": "HORONG",
+   "act": "data/sprite/몬스터/HORONG.act",
+   "actSha256": "6f0e607f1c5cd1d60f5c76008f173804bc371299aa8322188ac0e3eaea5d9434",
+   "attack": {
+    "frames": 37,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 21,
+      "ms": 525,
+      "file": "horong_attack.wav"
+     },
+     {
+      "frame": 23,
+      "ms": 575,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 23,
+    "frameMs": 37.5,
+    "events": [
+     {
+      "frame": 2,
+      "ms": 75,
+      "file": "horong_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 12,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 5,
+      "ms": 250,
+      "file": "horong_die.wav"
+     }
+    ]
+   }
+  },
+  "1141": {
+   "aegisName": "MARINA",
+   "act": "data/sprite/몬스터/MARINA.act",
+   "actSha256": "f3b7c413521d9aa695e231d48e45fab823f17b8d6c6e1601239d5a55107910da",
+   "attack": {
+    "frames": 19,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 14,
+      "ms": 700,
+      "file": "marina_attack.wav"
+     },
+     {
+      "frame": 15,
+      "ms": 750,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 7,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 50,
+      "file": "monster_poring.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 12,
+    "frameMs": 50,
+    "events": []
+   }
+  },
+  "1142": {
+   "aegisName": "MARINE_SPHERE",
+   "act": "data/sprite/몬스터/MARINE_SPHERE.act",
+   "actSha256": "0849a82dabfae4c50bc9fd37ccea8a830afb6238488fb35dd8eb59f800f99992",
+   "attack": {
+    "frames": 18,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 5,
+      "ms": 250,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 8,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 0,
+      "ms": 0,
+      "file": "monster_poring.wav"
+     },
+     {
+      "frame": 1,
+      "ms": 50,
+      "file": "marine_sphere_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 40,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 6,
+      "ms": 150,
+      "file": "marine_sphere_die1.wav"
+     },
+     {
+      "frame": 28,
+      "ms": 700,
+      "file": "marine_sphere_die2.wav"
+     }
+    ]
+   }
+  },
+  "1144": {
+   "aegisName": "MARSE",
+   "act": "data/sprite/몬스터/MARSE.act",
+   "actSha256": "a4f6793905e56014b74f9fde0d5c92879bbf3b2f22c0858d89aef383aacea87e",
+   "attack": {
+    "frames": 21,
+    "frameMs": 37.5,
+    "events": [
+     {
+      "frame": 12,
+      "ms": 450,
+      "file": "marse_attack.wav"
+     },
+     {
+      "frame": 13,
+      "ms": 487.5,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 11,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 50,
+      "file": "monster_flesh.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 21,
+    "frameMs": 50,
+    "events": []
+   }
+  },
+  "1146": {
+   "aegisName": "MATYR",
+   "act": "data/sprite/몬스터/MATYR.act",
+   "actSha256": "d0020327bd1dcfd0cd0650b1094a257bb6aff2d1f9a2df4050cdfdc3dc83b985",
+   "attack": {
+    "frames": 9,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 2,
+      "ms": 100,
+      "file": "matyr_attack.wav"
+     },
+     {
+      "frame": 3,
+      "ms": 150,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 5,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 0,
+      "ms": 0,
+      "file": "monster_feather.wav"
+     },
+     {
+      "frame": 1,
+      "ms": 50,
+      "file": "matyr_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 15,
+    "frameMs": 62.5,
+    "events": [
+     {
+      "frame": 3,
+      "ms": 187.5,
+      "file": "matyr_die.wav"
+     }
+    ]
+   }
+  },
+  "1149": {
+   "aegisName": "MINOROUS",
+   "act": "data/sprite/몬스터/MINOROUS.act",
+   "actSha256": "7564a28ac57146ec28ad3bbca5f53783252bc68af3102d5cd3d67284edaef177",
+   "attack": {
+    "frames": 20,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 11,
+      "ms": 550,
+      "file": "minorous_attack.wav"
+     },
+     {
+      "frame": 12,
+      "ms": 600,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 9,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 50,
+      "file": "monster_feather.wav"
+     },
+     {
+      "frame": 2,
+      "ms": 100,
+      "file": "minorous_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 30,
+    "frameMs": 87.5,
+    "events": [
+     {
+      "frame": 8,
+      "ms": 700,
+      "file": "minorous_die.wav"
+     }
+    ]
+   }
+  },
+  "1158": {
+   "aegisName": "PHEN",
+   "act": "data/sprite/몬스터/PHEN.act",
+   "actSha256": "aa174c08f032a4d5ad8d5a90d5e0f7f12f86c4bb7f9b49253e70308f062d0a50",
+   "attack": {
+    "frames": 24,
+    "frameMs": 37.5,
+    "events": [
+     {
+      "frame": 11,
+      "ms": 412.5,
+      "file": "phen_attack.wav"
+     },
+     {
+      "frame": 12,
+      "ms": 450,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 24,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 50,
+      "file": "monster_flesh.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 23,
+    "frameMs": 25,
+    "events": []
+   }
+  },
+  "1161": {
+   "aegisName": "PLANKTON",
+   "act": "data/sprite/몬스터/PLANKTON.act",
+   "actSha256": "354652aafe693acec6e129eb682b3cda04277ce5e5ee461f2a2412ca04aff13e",
+   "attack": {
+    "frames": 21,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 12,
+      "ms": 600,
+      "file": "atk"
+     }
+    ],
+    "dirDiff": {
+     "2": {
+      "frames": 21,
+      "frameMs": 50,
+      "events": [
+       {
+        "frame": 6,
+        "ms": 300,
+        "file": "atk"
+       }
+      ]
+     },
+     "3": {
+      "frames": 21,
+      "frameMs": 50,
+      "events": [
+       {
+        "frame": 6,
+        "ms": 300,
+        "file": "atk"
+       }
+      ]
+     },
+     "4": {
+      "frames": 21,
+      "frameMs": 50,
+      "events": [
+       {
+        "frame": 6,
+        "ms": 300,
+        "file": "atk"
+       }
+      ]
+     },
+     "5": {
+      "frames": 21,
+      "frameMs": 50,
+      "events": [
+       {
+        "frame": 6,
+        "ms": 300,
+        "file": "atk"
+       }
+      ]
+     }
+    }
+   },
+   "hurt": {
+    "frames": 9,
+    "frameMs": 37.5,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 37.5,
+      "file": "monster_poring.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 19,
+    "frameMs": 75,
+    "events": []
+   }
+  },
+  "1166": {
+   "aegisName": "SAVAGE",
+   "act": "data/sprite/몬스터/SAVAGE.act",
+   "actSha256": "956e78c4c9d3e6e30117c356c9dff9cd79648c790f34c4b4aa931dfd8235f068",
+   "attack": {
+    "frames": 20,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 7,
+      "ms": 175,
+      "file": "savage_attack.wav"
+     },
+     {
+      "frame": 8,
+      "ms": 200,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 8,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 50,
+      "file": "monster_feather.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 16,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 5,
+      "ms": 250,
+      "file": "savage_die.wav"
+     }
+    ]
+   }
+  },
+  "1167": {
+   "aegisName": "SAVAGE_BABE",
+   "act": "data/sprite/몬스터/SAVAGE_BABE.act",
+   "actSha256": "6d443e69a6878db6c85eda42f795ce6ce73f46003c125bbc09c53119e4c9d6fd",
+   "attack": {
+    "frames": 26,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 12,
+      "ms": 300,
+      "file": "savage_babe_attack.wav"
+     },
+     {
+      "frame": 13,
+      "ms": 325,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 8,
+    "frameMs": 75,
+    "events": []
+   },
+   "die": {
+    "frames": 25,
+    "frameMs": 25,
+    "events": []
+   }
+  },
+  "1170": {
+   "aegisName": "SOHEE",
+   "act": "data/sprite/몬스터/SOHEE.act",
+   "actSha256": "a4d0fc266f470399772db88ee78305733f03640095395a7fe90eaf2ac49e5e4d",
+   "attack": {
+    "frames": 19,
+    "frameMs": 37.5,
+    "events": [
+     {
+      "frame": 3,
+      "ms": 112.5,
+      "file": "sohee_attack.wav"
+     },
+     {
+      "frame": 9,
+      "ms": 337.5,
+      "file": "atk"
+     },
+     {
+      "frame": 10,
+      "ms": 375,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 8,
+    "frameMs": 50,
+    "events": []
+   },
+   "die": {
+    "frames": 20,
+    "frameMs": 50,
+    "events": []
+   }
+  },
+  "1180": {
+   "aegisName": "NINE_TAIL",
+   "act": "data/sprite/몬스터/NINE_TAIL.act",
+   "actSha256": "8c3a5b2d3d1bd2e0499c953bf0f5a00f5d4d46bc04de0e511bdfade884312834",
+   "attack": {
+    "frames": 9,
+    "frameMs": 62.5,
+    "events": [
+     {
+      "frame": 5,
+      "ms": 312.5,
+      "file": "nine_tail_attack.wav"
+     },
+     {
+      "frame": 6,
+      "ms": 375,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 8,
+    "frameMs": 37.5,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 37.5,
+      "file": "monster_feather.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 16,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 3,
+      "ms": 150,
+      "file": "nine_tail_die.wav"
+     }
+    ]
+   }
+  },
+  "1185": {
+   "aegisName": "WHISPER_",
+   "act": "data/sprite/몬스터/WHISPER.act",
+   "actSha256": "0819a16500b69c10b031ac3f9dcab34a9cb75e1b33af709bfd2c50e2a7ed68dc",
+   "attack": {
+    "frames": 16,
+    "frameMs": 62.5,
+    "events": [
+     {
+      "frame": 12,
+      "ms": 750,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 7,
+    "frameMs": 50,
+    "events": []
+   },
+   "die": {
+    "frames": 20,
+    "frameMs": 62.5,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 250,
+      "file": "whisper_die.wav"
+     }
+    ]
+   }
+  },
+  "1186": {
+   "aegisName": "WHISPER_BOSS",
+   "act": "data/sprite/몬스터/WHISPER_BOSS.act",
+   "actSha256": "167592adeb2272c502f809d3cb39801c657ef5ba198473df91cce7a758c9a931",
+   "attack": {
+    "frames": 16,
+    "frameMs": 100,
+    "events": []
+   },
+   "hurt": {
+    "frames": 7,
+    "frameMs": 100,
+    "events": []
+   },
+   "die": {
+    "frames": 20,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "1188": {
+   "aegisName": "BON_GUN",
+   "act": "data/sprite/몬스터/BON_GUN.act",
+   "actSha256": "5b7c0d1069da0860b540cbeb5a6e9c6482811361d8ee66e4ccbf5ec14f7949e5",
+   "attack": {
+    "frames": 12,
+    "frameMs": 100,
+    "events": []
+   },
+   "hurt": {
+    "frames": 7,
+    "frameMs": 100,
+    "events": []
+   },
+   "die": {
+    "frames": 16,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "1191": {
+   "aegisName": "MIMIC",
+   "act": "data/sprite/몬스터/MIMIC.act",
+   "actSha256": "cdb9246498f26f72f85a01c6a5d75353b2e6b089535c45bd3b663b00cfb0820e",
+   "attack": {
+    "frames": 14,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 9,
+      "ms": 450,
+      "file": "mimic_attack.wav"
+     },
+     {
+      "frame": 10,
+      "ms": 500,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 4,
+    "frameMs": 75,
+    "events": [
+     {
+      "frame": 0,
+      "ms": 0,
+      "file": "monster_metal.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 13,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "mimic_die2.wav"
+     },
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "mimic_die1.wav"
+     }
+    ]
+   }
+  },
+  "1194": {
+   "aegisName": "ARCLOUSE",
+   "act": "data/sprite/몬스터/ARCLOUSE.act",
+   "actSha256": "e049555a6b56189674370f8f31c92769cb5b635f7fe40472ad71ea7bc8e66707",
+   "attack": {
+    "frames": 10,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 3,
+      "ms": 300,
+      "file": "arclouse_attack.wav"
+     },
+     {
+      "frame": 5,
+      "ms": 500,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "monster_insect.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 14,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 8,
+      "ms": 800,
+      "file": "arclouse_die.wav"
+     }
+    ]
+   }
+  },
+  "1242": {
+   "aegisName": "MARIN",
+   "act": "data/sprite/몬스터/MARIN.act",
+   "actSha256": "ed8c6c2fd100547e60dba40702fbed3224a15ec0d316dbefe9bf2f57ba2c72dc",
+   "attack": {
+    "frames": 28,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 11,
+      "ms": 275,
+      "file": "poring_attack.wav"
+     },
+     {
+      "frame": 12,
+      "ms": 300,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "poring_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 17,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 25,
+      "file": "poring_die.wav"
+     }
+    ]
+   }
+  },
+  "1264": {
+   "aegisName": "MERMAN",
+   "act": "data/sprite/몬스터/Merman.act",
+   "actSha256": "8e598d92dc9e6ca82f6a41ff05e2693cd6d860adcb184e9545b546cdee25f161",
+   "attack": {
+    "frames": 17,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 6,
+      "ms": 300,
+      "file": "merman_attack.wav"
+     },
+     {
+      "frame": 8,
+      "ms": 400,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 7,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 50,
+      "file": "monster_reptiles.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 48,
+    "frameMs": 62.5,
+    "events": []
+   }
+  },
+  "1277": {
+   "aegisName": "GREATEST_GENERAL",
+   "act": "data/sprite/몬스터/Greatest_General.act",
+   "actSha256": "a78aec06cc96a115c8ca649ed8010487496a96afa01a178fbc68dc7c5134b413",
+   "attack": {
+    "frames": 24,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 16,
+      "ms": 800,
+      "file": "greatest_general_attack.wav"
+     },
+     {
+      "frame": 17,
+      "ms": 850,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 8,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 2,
+      "ms": 100,
+      "file": "monster_woodenmail.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 29,
+    "frameMs": 75,
+    "events": [
+     {
+      "frame": 8,
+      "ms": 600,
+      "file": "greatest_general_die.wav"
+     }
+    ]
+   }
+  },
+  "1290": {
+   "aegisName": "SKELETON_GENERAL",
+   "act": "data/sprite/몬스터/SKELETON_GENERAL.act",
+   "actSha256": "2c115bd5091c4eb254e54709e8efdeb383d20b4ecaa0b73be526980a7472535e",
+   "attack": {
+    "frames": 8,
+    "frameMs": 75,
+    "events": [
+     {
+      "frame": 3,
+      "ms": 225,
+      "file": "atk"
+     },
+     {
+      "frame": 4,
+      "ms": 300,
+      "file": "skel_soldier_attack.wav"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 6,
+    "frameMs": 75,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 75,
+      "file": "skel_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 27,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 2,
+      "ms": 200,
+      "file": "skel_archer_die.wav"
+     }
+    ]
+   }
+  },
+  "1297": {
+   "aegisName": "ANCIENT_MUMMY",
+   "act": "data/sprite/몬스터/ANCIENT_MUMMY.act",
+   "actSha256": "a4d46ca3613c2e94d64f43648af71fac81dc15531736bc12ffa041d326636f41",
+   "attack": {
+    "frames": 10,
+    "frameMs": 75,
+    "events": [
+     {
+      "frame": 3,
+      "ms": 225,
+      "file": "mummy_attack.wav"
+     },
+     {
+      "frame": 4,
+      "ms": 300,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 4,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 0,
+      "ms": 0,
+      "file": "mummy_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "mummy_die.wav"
+     }
+    ]
+   }
+  },
+  "1301": {
+   "aegisName": "AM_MUT",
+   "act": "data/sprite/몬스터/AM_MUT.act",
+   "actSha256": "4196a87711d0239c6ee6fbca2a4c9c6de69c850d19b56cf012afd3f034836afe",
+   "attack": {
+    "frames": 19,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 100,
+      "file": "dokebi_attack.wav"
+     },
+     {
+      "frame": 12,
+      "ms": 300,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 8,
+    "frameMs": 50,
+    "events": []
+   },
+   "die": {
+    "frames": 15,
+    "frameMs": 50,
+    "events": []
+   }
+  },
+  "1307": {
+   "aegisName": "CAT_O_NINE_TAIL",
+   "act": "data/sprite/몬스터/CAT_O_NINE_TAIL.act",
+   "actSha256": "80580c2a64e44b5c5174daa9f0c31de9051f88d269871417495ec3c3e989628a",
+   "attack": {
+    "frames": 12,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 5,
+      "ms": 125,
+      "file": "atk"
+     },
+     {
+      "frame": 6,
+      "ms": 150,
+      "file": "moonlight_attack.wav"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 4,
+    "frameMs": 50,
+    "events": []
+   },
+   "die": {
+    "frames": 16,
+    "frameMs": 62.5,
+    "events": [
+     {
+      "frame": 3,
+      "ms": 187.5,
+      "file": "moonlight_die.wav"
+     }
+    ]
+   }
+  },
+  "1494": {
+   "aegisName": "KIND_OF_BEETLE",
+   "act": "data/sprite/몬스터/KIND_OF_BEETLE.act",
+   "actSha256": "337f4bc4eb452ce15045b15824a7a047365370f3069ac3c595c312ec963fa132",
+   "attack": {
+    "frames": 8,
+    "frameMs": 62.5,
+    "events": [
+     {
+      "frame": 3,
+      "ms": 187.5,
+      "file": "scorpion_attack.wav"
+     },
+     {
+      "frame": 4,
+      "ms": 250,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 6,
+    "frameMs": 62.5,
+    "events": []
+   },
+   "die": {
+    "frames": 21,
+    "frameMs": 62.5,
+    "events": [
+     {
+      "frame": 7,
+      "ms": 437.5,
+      "file": "stainer_die.wav"
+     }
+    ]
+   }
+  },
+  "1582": {
+   "aegisName": "DEVILING",
+   "act": "data/sprite/몬스터/DEVILING.act",
+   "actSha256": "416ea1793c960070a5d87f27f7cc045b6d896246904ff97f1493c1259c222ae3",
+   "attack": {
+    "frames": 11,
+    "frameMs": 100,
+    "events": []
+   },
+   "hurt": {
+    "frames": 4,
+    "frameMs": 100,
+    "events": []
+   },
+   "die": {
+    "frames": 12,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "1918": {
+   "aegisName": "MOROCC_1",
+   "act": "data/sprite/몬스터/MOROCC_1.act",
+   "actSha256": "e63646091844ea1cf0d0b9aa67f5a2b3cf81b7716e006bf646a13d1e54197c25",
+   "attack": {
+    "frames": 10,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 3,
+      "ms": 150,
+      "file": "minorous_attack.wav"
+     },
+     {
+      "frame": 7,
+      "ms": 350,
+      "file": "minorous_die.wav"
+     },
+     {
+      "frame": 9,
+      "ms": 450,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 6,
+    "frameMs": 75,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 75,
+      "file": "randgris_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 10,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "randgris_die.wav"
+     }
+    ],
+    "dirDiff": {
+     "2": {
+      "frames": 9,
+      "frameMs": 100,
+      "events": [
+       {
+        "frame": 1,
+        "ms": 100,
+        "file": "randgris_die.wav"
+       }
+      ]
+     },
+     "3": {
+      "frames": 9,
+      "frameMs": 100,
+      "events": [
+       {
+        "frame": 1,
+        "ms": 100,
+        "file": "randgris_die.wav"
+       }
+      ]
+     },
+     "4": {
+      "frames": 9,
+      "frameMs": 100,
+      "events": [
+       {
+        "frame": 1,
+        "ms": 100,
+        "file": "randgris_die.wav"
+       }
+      ]
+     },
+     "5": {
+      "frames": 9,
+      "frameMs": 100,
+      "events": [
+       {
+        "frame": 1,
+        "ms": 100,
+        "file": "randgris_die.wav"
+       }
+      ]
+     }
+    }
+   }
+  },
+  "1919": {
+   "aegisName": "MOROCC_2",
+   "act": "data/sprite/몬스터/MOROCC_2.act",
+   "actSha256": "d7cd1268104af3ef3c2194c9d26e4696149f1d596c708108c34a929c5e352d49",
+   "attack": {
+    "frames": 9,
+    "frameMs": 75,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 75,
+      "file": "retribution_attack.wav"
+     },
+     {
+      "frame": 5,
+      "ms": 375,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 5,
+    "frameMs": 62.5,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 62.5,
+      "file": "morocc_2_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 21,
+    "frameMs": 150,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 150,
+      "file": "morocc_2_damage.wav"
+     },
+     {
+      "frame": 5,
+      "ms": 750,
+      "file": "morocc_2_die.wav"
+     }
+    ],
+    "dirDiff": {
+     "1": {
+      "frames": 21,
+      "frameMs": 150,
+      "events": [
+       {
+        "frame": 1,
+        "ms": 150,
+        "file": "morocc_2_damage.wav"
+       }
+      ]
+     },
+     "2": {
+      "frames": 21,
+      "frameMs": 150,
+      "events": [
+       {
+        "frame": 1,
+        "ms": 150,
+        "file": "morocc_2_damage.wav"
+       }
+      ]
+     },
+     "3": {
+      "frames": 21,
+      "frameMs": 150,
+      "events": [
+       {
+        "frame": 1,
+        "ms": 150,
+        "file": "morocc_2_damage.wav"
+       }
+      ]
+     },
+     "4": {
+      "frames": 21,
+      "frameMs": 150,
+      "events": [
+       {
+        "frame": 1,
+        "ms": 150,
+        "file": "morocc_2_damage.wav"
+       }
+      ]
+     },
+     "5": {
+      "frames": 21,
+      "frameMs": 150,
+      "events": [
+       {
+        "frame": 1,
+        "ms": 150,
+        "file": "morocc_2_damage.wav"
+       }
+      ]
+     },
+     "6": {
+      "frames": 21,
+      "frameMs": 150,
+      "events": [
+       {
+        "frame": 1,
+        "ms": 150,
+        "file": "morocc_2_damage.wav"
+       }
+      ]
+     },
+     "7": {
+      "frames": 21,
+      "frameMs": 150,
+      "events": [
+       {
+        "frame": 1,
+        "ms": 150,
+        "file": "morocc_2_damage.wav"
+       }
+      ]
+     }
+    }
+   }
+  },
+  "1920": {
+   "aegisName": "MOROCC_3",
+   "act": "data/sprite/몬스터/MOROCC_3.act",
+   "actSha256": "b3c66fb03cb42e2680589fdcafe3962607c435cab784891418cde0f00460042e",
+   "attack": {
+    "frames": 12,
+    "frameMs": 37.5,
+    "events": [
+     {
+      "frame": 5,
+      "ms": 187.5,
+      "file": "morocc_3_attack.wav"
+     },
+     {
+      "frame": 6,
+      "ms": 225,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 5,
+    "frameMs": 75,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 75,
+      "file": "morocc_3_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 16,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "morocc_3_damage.wav"
+     },
+     {
+      "frame": 6,
+      "ms": 600,
+      "file": "morocc_3_die.wav"
+     }
+    ]
+   }
+  },
+  "1921": {
+   "aegisName": "MOROCC_4",
+   "act": "data/sprite/몬스터/MOROCC_4.act",
+   "actSha256": "048b2c963b951fafd05e22d3ce57b1d820d7fd3ccb3e38f31a2d94b2acbd74d3",
+   "attack": {
+    "frames": 9,
+    "frameMs": 75,
+    "events": [
+     {
+      "frame": 5,
+      "ms": 375,
+      "file": "morocc_4_attack.wav"
+     },
+     {
+      "frame": 6,
+      "ms": 450,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 5,
+    "frameMs": 62.5,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 62.5,
+      "file": "morocc_4_stand.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 2,
+      "ms": 200,
+      "file": "morocc_4_die.wav"
+     }
+    ]
+   }
+  },
+  "2198": {
+   "aegisName": "KING_DRAMOH",
+   "act": "data/sprite/몬스터/KING_DRAMOH.act",
+   "actSha256": "d4945ce4bb0cc8386ce24c587f7a7c6f5187e34dfe833cbf665d303b0f1801cf",
+   "attack": {
+    "frames": 10,
+    "frameMs": 62.5,
+    "events": [
+     {
+      "frame": 5,
+      "ms": 312.5,
+      "file": "king_dramoh_attack.wav"
+     },
+     {
+      "frame": 6,
+      "ms": 375,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 10,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 50,
+      "file": "king_dramoh_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 21,
+    "frameMs": 75,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 75,
+      "file": "king_dramoh_damage.wav"
+     }
+    ]
+   }
+  },
+  "2201": {
+   "aegisName": "SROPHO",
+   "act": "data/sprite/몬스터/SROPHO.act",
+   "actSha256": "717c11f1900246a6257a456174084d70c19b92b653f643d9686dafe6cabbdacf",
+   "attack": {
+    "frames": 11,
+    "frameMs": 75,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 300,
+      "file": "sropho_attack.wav"
+     },
+     {
+      "frame": 5,
+      "ms": 375,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 6,
+    "frameMs": 75,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 75,
+      "file": "sropho_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 22,
+    "frameMs": 75,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 75,
+      "file": "sropho_damage.wav"
+     }
+    ]
+   }
+  },
+  "2203": {
+   "aegisName": "POT_DOFLE",
+   "act": "data/sprite/몬스터/POT_DOFLE.act",
+   "actSha256": "28610e41ffd8cbd31687659581c2b80b6522f0ba9b87cf7a6c2131dc2dd42469",
+   "attack": {
+    "frames": 13,
+    "frameMs": 75,
+    "events": []
+   },
+   "hurt": {
+    "frames": 6,
+    "frameMs": 75,
+    "events": []
+   },
+   "die": {
+    "frames": 25,
+    "frameMs": 75,
+    "events": []
+   }
+  },
+  "2204": {
+   "aegisName": "SEDORA",
+   "act": "data/sprite/몬스터/SEDORA.act",
+   "actSha256": "82020f2744f1f1e237b47ed8a76e7ce18d11c1e9fdf700b156ff42a600be1ccb",
+   "attack": {
+    "frames": 11,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 5,
+      "ms": 250,
+      "file": "sedora_attack.wav"
+     },
+     {
+      "frame": 6,
+      "ms": 300,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 6,
+    "frameMs": 75,
+    "events": []
+   },
+   "die": {
+    "frames": 26,
+    "frameMs": 75,
+    "events": [
+     {
+      "frame": 2,
+      "ms": 150,
+      "file": "sedora_die.wav"
+     }
+    ]
+   }
+  },
+  "2398": {
+   "aegisName": "LITTLE_PORING",
+   "act": "data/sprite/몬스터/LITTLE_PORING.act",
+   "actSha256": "2700d49ea6a4ec1b10e35b38d63f7953d3b53d97e1fbc911d3f4a5aa54e27889",
+   "attack": {
+    "frames": 28,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 11,
+      "ms": 275,
+      "file": "poring_attack.wav"
+     },
+     {
+      "frame": 12,
+      "ms": 300,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "poring_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 17,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "2401": {
+   "aegisName": "G_PORING",
+   "act": "data/sprite/몬스터/PORING.act",
+   "actSha256": "ed8c6c2fd100547e60dba40702fbed3224a15ec0d316dbefe9bf2f57ba2c72dc",
+   "attack": {
+    "frames": 28,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 11,
+      "ms": 275,
+      "file": "poring_attack.wav"
+     },
+     {
+      "frame": 12,
+      "ms": 300,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "poring_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 17,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 25,
+      "file": "poring_die.wav"
+     }
+    ]
+   }
+  },
+  "2408": {
+   "aegisName": "DUMMY_10",
+   "act": "data/sprite/몬스터/PECO_EGG.act",
+   "actSha256": "efca7fe77109d1b3fb6f0c677fb20cb9076aa2a62341ff34597d4eab7c1baa30",
+   "attack": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 3,
+      "ms": 300,
+      "file": "peco_egg_heartbeat.wav"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 0,
+      "ms": 0,
+      "file": "monster_shell.wav"
+     },
+     {
+      "frame": 3,
+      "ms": 300,
+      "file": "peco_egg_heartbeat.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 12,
+    "frameMs": 62.5,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 250,
+      "file": "peco_egg_crash.wav"
+     }
+    ]
+   }
+  },
+  "2413": {
+   "aegisName": "DUMMY_10_FIRE",
+   "act": "data/sprite/몬스터/ANT_EGG.act",
+   "actSha256": "e425db37c703d4fdcbf3b4231033698b55a745a62a14bfba92305fecd9df4c08",
+   "attack": {
+    "frames": 16,
+    "frameMs": 50,
+    "events": []
+   },
+   "hurt": {
+    "frames": 16,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 0,
+      "ms": 0,
+      "file": "monster_shell.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 29,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 20,
+      "ms": 500,
+      "file": "ant_egg_die.wav"
+     }
+    ]
+   }
+  },
+  "2606": {
+   "aegisName": "C4_ZOMBIE",
+   "act": "data/sprite/몬스터/ZOMBIE.act",
+   "actSha256": "41a0da26f812da62e7a6516a4be2f009ee79809f6d4490ab8e8578634d81bb6c",
+   "attack": {
+    "frames": 19,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 2,
+      "ms": 100,
+      "file": "ghoul_attack3.wav"
+     },
+     {
+      "frame": 16,
+      "ms": 800,
+      "file": "ghoul_attack4.wav"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 6,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 50,
+      "file": "ghoul_die3.wav"
+     },
+     {
+      "frame": 2,
+      "ms": 100,
+      "file": "ghoul_damage.wav"
+     }
+    ],
+    "dirDiff": {
+     "3": {
+      "frames": 6,
+      "frameMs": 50,
+      "events": [
+       {
+        "frame": 1,
+        "ms": 50,
+        "file": "monster_zombie.wav"
+       },
+       {
+        "frame": 2,
+        "ms": 100,
+        "file": "ghoul_damage.wav"
+       }
+      ]
+     },
+     "4": {
+      "frames": 6,
+      "frameMs": 50,
+      "events": [
+       {
+        "frame": 1,
+        "ms": 50,
+        "file": "monster_zombie.wav"
+       },
+       {
+        "frame": 2,
+        "ms": 100,
+        "file": "ghoul_damage.wav"
+       }
+      ]
+     },
+     "5": {
+      "frames": 6,
+      "frameMs": 50,
+      "events": [
+       {
+        "frame": 1,
+        "ms": 50,
+        "file": "monster_zombie.wav"
+       },
+       {
+        "frame": 2,
+        "ms": 100,
+        "file": "ghoul_damage.wav"
+       }
+      ]
+     },
+     "6": {
+      "frames": 6,
+      "frameMs": 50,
+      "events": [
+       {
+        "frame": 1,
+        "ms": 50,
+        "file": "monster_zombie.wav"
+       },
+       {
+        "frame": 2,
+        "ms": 100,
+        "file": "ghoul_damage.wav"
+       }
+      ]
+     },
+     "7": {
+      "frames": 6,
+      "frameMs": 50,
+      "events": [
+       {
+        "frame": 1,
+        "ms": 50,
+        "file": "monster_zombie.wav"
+       },
+       {
+        "frame": 2,
+        "ms": 100,
+        "file": "ghoul_damage.wav"
+       }
+      ]
+     }
+    }
+   },
+   "die": {
+    "frames": 14,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 50,
+      "file": "ghoul_die1.wav"
+     },
+     {
+      "frame": 6,
+      "ms": 300,
+      "file": "ghoul_die2.wav"
+     },
+     {
+      "frame": 10,
+      "ms": 500,
+      "file": "ghoul_die3.wav"
+     }
+    ]
+   }
+  },
+  "2628": {
+   "aegisName": "C2_VADON",
+   "act": "data/sprite/몬스터/VADON.act",
+   "actSha256": "c2edc60d89276c2af9505cce173d92c9a58381dd91b19df6063f8ece3bbd6ece",
+   "attack": {
+    "frames": 9,
+    "frameMs": 62.5,
+    "events": [
+     {
+      "frame": 6,
+      "ms": 375,
+      "file": "vadon_attack.wav"
+     },
+     {
+      "frame": 7,
+      "ms": 437.5,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 6,
+    "frameMs": 75,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 75,
+      "file": "vadon_die3.wav"
+     }
+    ],
+    "dirDiff": {
+     "4": {
+      "frames": 6,
+      "frameMs": 75,
+      "events": [
+       {
+        "frame": 1,
+        "ms": 75,
+        "file": "monster_shell.wav"
+       }
+      ]
+     },
+     "5": {
+      "frames": 6,
+      "frameMs": 75,
+      "events": [
+       {
+        "frame": 1,
+        "ms": 75,
+        "file": "monster_shell.wav"
+       }
+      ]
+     },
+     "6": {
+      "frames": 6,
+      "frameMs": 75,
+      "events": [
+       {
+        "frame": 1,
+        "ms": 75,
+        "file": "monster_shell.wav"
+       }
+      ]
+     },
+     "7": {
+      "frames": 6,
+      "frameMs": 75,
+      "events": [
+       {
+        "frame": 1,
+        "ms": 75,
+        "file": "monster_shell.wav"
+       }
+      ]
+     }
+    }
+   },
+   "die": {
+    "frames": 30,
+    "frameMs": 37.5,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 37.5,
+      "file": "vadon_die1.wav"
+     },
+     {
+      "frame": 5,
+      "ms": 187.5,
+      "file": "vadon_die3.wav"
+     },
+     {
+      "frame": 22,
+      "ms": 825,
+      "file": "vadon_die2.wav"
+     },
+     {
+      "frame": 23,
+      "ms": 862.5,
+      "file": "vadon_die3.wav"
+     },
+     {
+      "frame": 28,
+      "ms": 1050,
+      "file": "vadon_die2.wav"
+     },
+     {
+      "frame": 29,
+      "ms": 1087.5,
+      "file": "vadon_die3.wav"
+     }
+    ]
+   }
+  },
+  "2648": {
+   "aegisName": "C3_SOLDIER_SKELETON",
+   "act": "data/sprite/몬스터/SKEL_SOLDIER.act",
+   "actSha256": "0838776ba1abdab59943542c590bdce5ae6d9e4e0cce53f165a9f8054fe5e6e9",
+   "attack": {
+    "frames": 8,
+    "frameMs": 75,
+    "events": [
+     {
+      "frame": 3,
+      "ms": 225,
+      "file": "atk"
+     },
+     {
+      "frame": 4,
+      "ms": 300,
+      "file": "skel_soldier_attack.wav"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 6,
+    "frameMs": 75,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 75,
+      "file": "monster_skelton.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 27,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 2,
+      "ms": 100,
+      "file": "skel_archer_die.wav"
+     }
+    ]
+   }
+  },
+  "2649": {
+   "aegisName": "C4_SOLDIER_SKELETON",
+   "act": "data/sprite/몬스터/SKEL_SOLDIER.act",
+   "actSha256": "0838776ba1abdab59943542c590bdce5ae6d9e4e0cce53f165a9f8054fe5e6e9",
+   "attack": {
+    "frames": 8,
+    "frameMs": 75,
+    "events": [
+     {
+      "frame": 3,
+      "ms": 225,
+      "file": "atk"
+     },
+     {
+      "frame": 4,
+      "ms": 300,
+      "file": "skel_soldier_attack.wav"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 6,
+    "frameMs": 75,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 75,
+      "file": "monster_skelton.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 27,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 2,
+      "ms": 100,
+      "file": "skel_archer_die.wav"
+     }
+    ]
+   }
+  },
+  "2651": {
+   "aegisName": "C1_SOHEE",
+   "act": "data/sprite/몬스터/SOHEE.act",
+   "actSha256": "a4d0fc266f470399772db88ee78305733f03640095395a7fe90eaf2ac49e5e4d",
+   "attack": {
+    "frames": 19,
+    "frameMs": 37.5,
+    "events": [
+     {
+      "frame": 3,
+      "ms": 112.5,
+      "file": "sohee_attack.wav"
+     },
+     {
+      "frame": 9,
+      "ms": 337.5,
+      "file": "atk"
+     },
+     {
+      "frame": 10,
+      "ms": 375,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 8,
+    "frameMs": 50,
+    "events": []
+   },
+   "die": {
+    "frames": 20,
+    "frameMs": 50,
+    "events": []
+   }
+  },
+  "2669": {
+   "aegisName": "C4_SEDORA",
+   "act": "data/sprite/몬스터/SEDORA.act",
+   "actSha256": "82020f2744f1f1e237b47ed8a76e7ce18d11c1e9fdf700b156ff42a600be1ccb",
+   "attack": {
+    "frames": 11,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 5,
+      "ms": 250,
+      "file": "sedora_attack.wav"
+     },
+     {
+      "frame": 6,
+      "ms": 300,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 6,
+    "frameMs": 75,
+    "events": []
+   },
+   "die": {
+    "frames": 26,
+    "frameMs": 75,
+    "events": [
+     {
+      "frame": 2,
+      "ms": 150,
+      "file": "sedora_die.wav"
+     }
+    ]
+   }
+  },
+  "2671": {
+   "aegisName": "C1_SAVAGE_BABE",
+   "act": "data/sprite/몬스터/SAVAGE_BABE.act",
+   "actSha256": "6d443e69a6878db6c85eda42f795ce6ce73f46003c125bbc09c53119e4c9d6fd",
+   "attack": {
+    "frames": 26,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 12,
+      "ms": 300,
+      "file": "savage_babe_attack.wav"
+     },
+     {
+      "frame": 13,
+      "ms": 325,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 8,
+    "frameMs": 75,
+    "events": []
+   },
+   "die": {
+    "frames": 25,
+    "frameMs": 25,
+    "events": []
+   }
+  },
+  "2673": {
+   "aegisName": "C3_SAVAGE",
+   "act": "data/sprite/몬스터/SAVAGE.act",
+   "actSha256": "956e78c4c9d3e6e30117c356c9dff9cd79648c790f34c4b4aa931dfd8235f068",
+   "attack": {
+    "frames": 20,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 7,
+      "ms": 175,
+      "file": "savage_attack.wav"
+     },
+     {
+      "frame": 8,
+      "ms": 200,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 8,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 50,
+      "file": "monster_feather.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 16,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 5,
+      "ms": 250,
+      "file": "savage_die.wav"
+     }
+    ]
+   }
+  },
+  "2678": {
+   "aegisName": "C3_RODA_FROG",
+   "act": "data/sprite/몬스터/RODA_FROG.act",
+   "actSha256": "4469915052f30de320a66e8144f5cc300db8f65f180b20349ed7678b75fbb9b1",
+   "attack": {
+    "frames": 17,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 2,
+      "ms": 100,
+      "file": "roda_frog_attack1.wav"
+     },
+     {
+      "frame": 7,
+      "ms": 350,
+      "file": "atk"
+     },
+     {
+      "frame": 8,
+      "ms": 400,
+      "file": "roda_frog_attack2.wav"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 6,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 0,
+      "ms": 0,
+      "file": "monster_flesh.wav"
+     },
+     {
+      "frame": 1,
+      "ms": 50,
+      "file": "roda_frog_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 3,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "roda_frog_die.wav"
+     }
+    ]
+   }
+  },
+  "2696": {
+   "aegisName": "C3_PORING",
+   "act": "data/sprite/몬스터/PORING.act",
+   "actSha256": "ed8c6c2fd100547e60dba40702fbed3224a15ec0d316dbefe9bf2f57ba2c72dc",
+   "attack": {
+    "frames": 28,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 11,
+      "ms": 275,
+      "file": "poring_attack.wav"
+     },
+     {
+      "frame": 12,
+      "ms": 300,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "poring_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 17,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 25,
+      "file": "poring_die.wav"
+     }
+    ]
+   }
+  },
+  "2697": {
+   "aegisName": "C4_PORING",
+   "act": "data/sprite/몬스터/PORING.act",
+   "actSha256": "ed8c6c2fd100547e60dba40702fbed3224a15ec0d316dbefe9bf2f57ba2c72dc",
+   "attack": {
+    "frames": 28,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 11,
+      "ms": 275,
+      "file": "poring_attack.wav"
+     },
+     {
+      "frame": 12,
+      "ms": 300,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "poring_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 17,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 25,
+      "file": "poring_die.wav"
+     }
+    ]
+   }
+  },
+  "2698": {
+   "aegisName": "C5_PORING",
+   "act": "data/sprite/몬스터/PORING.act",
+   "actSha256": "ed8c6c2fd100547e60dba40702fbed3224a15ec0d316dbefe9bf2f57ba2c72dc",
+   "attack": {
+    "frames": 28,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 11,
+      "ms": 275,
+      "file": "poring_attack.wav"
+     },
+     {
+      "frame": 12,
+      "ms": 300,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "poring_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 17,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 25,
+      "file": "poring_die.wav"
+     }
+    ]
+   }
+  },
+  "2699": {
+   "aegisName": "C1_PORING",
+   "act": "data/sprite/몬스터/PORING.act",
+   "actSha256": "ed8c6c2fd100547e60dba40702fbed3224a15ec0d316dbefe9bf2f57ba2c72dc",
+   "attack": {
+    "frames": 28,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 11,
+      "ms": 275,
+      "file": "poring_attack.wav"
+     },
+     {
+      "frame": 12,
+      "ms": 300,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "poring_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 17,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 25,
+      "file": "poring_die.wav"
+     }
+    ]
+   }
+  },
+  "2703": {
+   "aegisName": "C5_POPORING",
+   "act": "data/sprite/몬스터/POPORING.act",
+   "actSha256": "412578f4cf49b33bf93ca9c8607df695493e457910e6ca53e22ba9437aa16e4b",
+   "attack": {
+    "frames": 28,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 11,
+      "ms": 275,
+      "file": "poring_attack.wav"
+     },
+     {
+      "frame": 12,
+      "ms": 300,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "poring_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 17,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 25,
+      "file": "poring_die.wav"
+     }
+    ]
+   }
+  },
+  "2705": {
+   "aegisName": "C2_POISON_SPORE",
+   "act": "data/sprite/몬스터/POISON_SPORE.act",
+   "actSha256": "42fb77abbd81f0ebd63f16b959b0cbb9da482907433f4173e710ec1a716dde6e",
+   "attack": {
+    "frames": 14,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 10,
+      "ms": 500,
+      "file": "spore_attack.wav"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 6,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 50,
+      "file": "spore_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 7,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 2,
+      "ms": 200,
+      "file": "spore_die.wav"
+     }
+    ]
+   }
+  },
+  "2707": {
+   "aegisName": "C4_PLANKTON",
+   "act": "data/sprite/몬스터/PLANKTON.act",
+   "actSha256": "354652aafe693acec6e129eb682b3cda04277ce5e5ee461f2a2412ca04aff13e",
+   "attack": {
+    "frames": 21,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 12,
+      "ms": 600,
+      "file": "atk"
+     }
+    ],
+    "dirDiff": {
+     "2": {
+      "frames": 21,
+      "frameMs": 50,
+      "events": [
+       {
+        "frame": 6,
+        "ms": 300,
+        "file": "atk"
+       }
+      ]
+     },
+     "3": {
+      "frames": 21,
+      "frameMs": 50,
+      "events": [
+       {
+        "frame": 6,
+        "ms": 300,
+        "file": "atk"
+       }
+      ]
+     },
+     "4": {
+      "frames": 21,
+      "frameMs": 50,
+      "events": [
+       {
+        "frame": 6,
+        "ms": 300,
+        "file": "atk"
+       }
+      ]
+     },
+     "5": {
+      "frames": 21,
+      "frameMs": 50,
+      "events": [
+       {
+        "frame": 6,
+        "ms": 300,
+        "file": "atk"
+       }
+      ]
+     }
+    }
+   },
+   "hurt": {
+    "frames": 9,
+    "frameMs": 37.5,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 37.5,
+      "file": "monster_poring.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 19,
+    "frameMs": 75,
+    "events": []
+   }
+  },
+  "2713": {
+   "aegisName": "C5_PHEN",
+   "act": "data/sprite/몬스터/PHEN.act",
+   "actSha256": "aa174c08f032a4d5ad8d5a90d5e0f7f12f86c4bb7f9b49253e70308f062d0a50",
+   "attack": {
+    "frames": 24,
+    "frameMs": 37.5,
+    "events": [
+     {
+      "frame": 11,
+      "ms": 412.5,
+      "file": "phen_attack.wav"
+     },
+     {
+      "frame": 12,
+      "ms": 450,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 24,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 50,
+      "file": "monster_flesh.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 23,
+    "frameMs": 25,
+    "events": []
+   }
+  },
+  "2718": {
+   "aegisName": "C5_PECOPECO",
+   "act": "data/sprite/몬스터/PECOPECO.act",
+   "actSha256": "a48ff1d64851442d5004d8bf9cad3f2b8c42d73d05ada3401de1608467535ec3",
+   "attack": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "kocot_attack.wav"
+     },
+     {
+      "frame": 5,
+      "ms": 500,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 6,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "kocot_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 4,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "kocot_die.wav"
+     }
+    ]
+   }
+  },
+  "2739": {
+   "aegisName": "C1_MUMMY",
+   "act": "data/sprite/몬스터/MUMMY.act",
+   "actSha256": "f3ea76a3943b113d926095bd668c5f57415b5b19449aa008682df595d175c508",
+   "attack": {
+    "frames": 10,
+    "frameMs": 75,
+    "events": [
+     {
+      "frame": 3,
+      "ms": 225,
+      "file": "mummy_attack.wav"
+     },
+     {
+      "frame": 4,
+      "ms": 300,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 4,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 0,
+      "ms": 0,
+      "file": "monster_clothes.wav"
+     },
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "mummy_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "mummy_die.wav"
+     }
+    ]
+   }
+  },
+  "2740": {
+   "aegisName": "C2_MUMMY",
+   "act": "data/sprite/몬스터/MUMMY.act",
+   "actSha256": "f3ea76a3943b113d926095bd668c5f57415b5b19449aa008682df595d175c508",
+   "attack": {
+    "frames": 10,
+    "frameMs": 75,
+    "events": [
+     {
+      "frame": 3,
+      "ms": 225,
+      "file": "mummy_attack.wav"
+     },
+     {
+      "frame": 4,
+      "ms": 300,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 4,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 0,
+      "ms": 0,
+      "file": "monster_clothes.wav"
+     },
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "mummy_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "mummy_die.wav"
+     }
+    ]
+   }
+  },
+  "2741": {
+   "aegisName": "C3_MUKA",
+   "act": "data/sprite/몬스터/MUKA.act",
+   "actSha256": "f426201f5fe9f96625ae6ad5b0f1d27b2e6e082975a7c5a104ad5826cc49f37f",
+   "attack": {
+    "frames": 16,
+    "frameMs": 62.5,
+    "events": [
+     {
+      "frame": 7,
+      "ms": 437.5,
+      "file": "muka_attack.wav"
+     },
+     {
+      "frame": 8,
+      "ms": 500,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 8,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 50,
+      "file": "monster_plant.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 9,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 3,
+      "ms": 150,
+      "file": "muka_die.wav"
+     }
+    ]
+   }
+  },
+  "2744": {
+   "aegisName": "C1_MOROCC_1",
+   "act": "data/sprite/몬스터/MOROCC_1.act",
+   "actSha256": "e63646091844ea1cf0d0b9aa67f5a2b3cf81b7716e006bf646a13d1e54197c25",
+   "attack": {
+    "frames": 10,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 3,
+      "ms": 150,
+      "file": "minorous_attack.wav"
+     },
+     {
+      "frame": 7,
+      "ms": 350,
+      "file": "minorous_die.wav"
+     },
+     {
+      "frame": 9,
+      "ms": 450,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 6,
+    "frameMs": 75,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 75,
+      "file": "randgris_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 10,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "randgris_die.wav"
+     }
+    ],
+    "dirDiff": {
+     "2": {
+      "frames": 9,
+      "frameMs": 100,
+      "events": [
+       {
+        "frame": 1,
+        "ms": 100,
+        "file": "randgris_die.wav"
+       }
+      ]
+     },
+     "3": {
+      "frames": 9,
+      "frameMs": 100,
+      "events": [
+       {
+        "frame": 1,
+        "ms": 100,
+        "file": "randgris_die.wav"
+       }
+      ]
+     },
+     "4": {
+      "frames": 9,
+      "frameMs": 100,
+      "events": [
+       {
+        "frame": 1,
+        "ms": 100,
+        "file": "randgris_die.wav"
+       }
+      ]
+     },
+     "5": {
+      "frames": 9,
+      "frameMs": 100,
+      "events": [
+       {
+        "frame": 1,
+        "ms": 100,
+        "file": "randgris_die.wav"
+       }
+      ]
+     }
+    }
+   }
+  },
+  "2748": {
+   "aegisName": "C5_MINOROUS",
+   "act": "data/sprite/몬스터/MINOROUS.act",
+   "actSha256": "7564a28ac57146ec28ad3bbca5f53783252bc68af3102d5cd3d67284edaef177",
+   "attack": {
+    "frames": 20,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 11,
+      "ms": 550,
+      "file": "minorous_attack.wav"
+     },
+     {
+      "frame": 12,
+      "ms": 600,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 9,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 50,
+      "file": "monster_feather.wav"
+     },
+     {
+      "frame": 2,
+      "ms": 100,
+      "file": "minorous_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 30,
+    "frameMs": 87.5,
+    "events": [
+     {
+      "frame": 8,
+      "ms": 700,
+      "file": "minorous_die.wav"
+     }
+    ]
+   }
+  },
+  "2753": {
+   "aegisName": "C5_MIMIC",
+   "act": "data/sprite/몬스터/MIMIC.act",
+   "actSha256": "cdb9246498f26f72f85a01c6a5d75353b2e6b089535c45bd3b663b00cfb0820e",
+   "attack": {
+    "frames": 14,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 9,
+      "ms": 450,
+      "file": "mimic_attack.wav"
+     },
+     {
+      "frame": 10,
+      "ms": 500,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 4,
+    "frameMs": 75,
+    "events": [
+     {
+      "frame": 0,
+      "ms": 0,
+      "file": "monster_metal.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 13,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "mimic_die2.wav"
+     },
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "mimic_die1.wav"
+     }
+    ]
+   }
+  },
+  "2757": {
+   "aegisName": "C4_MERMAN",
+   "act": "data/sprite/몬스터/MERMAN.act",
+   "actSha256": "8e598d92dc9e6ca82f6a41ff05e2693cd6d860adcb184e9545b546cdee25f161",
+   "attack": {
+    "frames": 17,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 6,
+      "ms": 300,
+      "file": "merman_attack.wav"
+     },
+     {
+      "frame": 8,
+      "ms": 400,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 7,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 50,
+      "file": "monster_reptiles.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 48,
+    "frameMs": 62.5,
+    "events": []
+   }
+  },
+  "2770": {
+   "aegisName": "C2_LUNATIC",
+   "act": "data/sprite/몬스터/LUNATIC.act",
+   "actSha256": "da7506d7febb5f577c02fef33fa0abf4a11489e8620f4c8b6cc72f3ef31e5f44",
+   "attack": {
+    "frames": 19,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 7,
+      "ms": 175,
+      "file": "lunatic_attack.wav"
+     },
+     {
+      "frame": 11,
+      "ms": 275,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 7,
+    "frameMs": 50,
+    "events": []
+   },
+   "die": {
+    "frames": 34,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 3,
+      "ms": 75,
+      "file": "lunatic_die.wav"
+     },
+     {
+      "frame": 22,
+      "ms": 550,
+      "file": "kocot_foot2.wav"
+     },
+     {
+      "frame": 33,
+      "ms": 825,
+      "file": "bigfoot_step1.wav"
+     }
+    ],
+    "dirDiff": {
+     "2": {
+      "frames": 34,
+      "frameMs": 25,
+      "events": [
+       {
+        "frame": 3,
+        "ms": 75,
+        "file": "lunatic_die.wav"
+       },
+       {
+        "frame": 22,
+        "ms": 550,
+        "file": "kocot_foot1.wav"
+       },
+       {
+        "frame": 33,
+        "ms": 825,
+        "file": "bigfoot_step2.wav"
+       }
+      ]
+     },
+     "3": {
+      "frames": 34,
+      "frameMs": 25,
+      "events": [
+       {
+        "frame": 3,
+        "ms": 75,
+        "file": "lunatic_die.wav"
+       },
+       {
+        "frame": 22,
+        "ms": 550,
+        "file": "kocot_foot1.wav"
+       },
+       {
+        "frame": 33,
+        "ms": 825,
+        "file": "bigfoot_step2.wav"
+       }
+      ]
+     },
+     "4": {
+      "frames": 34,
+      "frameMs": 25,
+      "events": [
+       {
+        "frame": 3,
+        "ms": 75,
+        "file": "lunatic_die.wav"
+       },
+       {
+        "frame": 22,
+        "ms": 550,
+        "file": "kocot_foot1.wav"
+       },
+       {
+        "frame": 33,
+        "ms": 825,
+        "file": "bigfoot_step2.wav"
+       }
+      ]
+     },
+     "5": {
+      "frames": 34,
+      "frameMs": 25,
+      "events": [
+       {
+        "frame": 3,
+        "ms": 75,
+        "file": "lunatic_die.wav"
+       },
+       {
+        "frame": 22,
+        "ms": 550,
+        "file": "kocot_foot1.wav"
+       },
+       {
+        "frame": 33,
+        "ms": 825,
+        "file": "bigfoot_step2.wav"
+       }
+      ]
+     }
+    }
+   }
+  },
+  "2776": {
+   "aegisName": "C3_LITTLE_PORING",
+   "act": "data/sprite/몬스터/LITTLE_PORING.act",
+   "actSha256": "2700d49ea6a4ec1b10e35b38d63f7953d3b53d97e1fbc911d3f4a5aa54e27889",
+   "attack": {
+    "frames": 28,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 11,
+      "ms": 275,
+      "file": "poring_attack.wav"
+     },
+     {
+      "frame": 12,
+      "ms": 300,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "poring_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 17,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "2790": {
+   "aegisName": "C2_ISIS",
+   "act": "data/sprite/몬스터/ISIS.act",
+   "actSha256": "a69d9269610a8de7d9b8e16ce7eed606c78477ebfd81444161da19b23a107ddd",
+   "attack": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "isis_attack.wav"
+     },
+     {
+      "frame": 5,
+      "ms": 500,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 6,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "isis_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "isis_die.wav"
+     }
+    ]
+   }
+  },
+  "2798": {
+   "aegisName": "C5_HORNET",
+   "act": "data/sprite/몬스터/HORNET.act",
+   "actSha256": "7a61d8bb39288e85af5449ec524226cc60ea7d713f891fea5bfd16d878747482",
+   "attack": {
+    "frames": 11,
+    "frameMs": 75,
+    "events": [
+     {
+      "frame": 0,
+      "ms": 0,
+      "file": "hornet_attack1.wav"
+     },
+     {
+      "frame": 7,
+      "ms": 525,
+      "file": "hornet_attack2.wav"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 6,
+    "frameMs": 37.5,
+    "events": [
+     {
+      "frame": 0,
+      "ms": 0,
+      "file": "monster_insect.wav"
+     },
+     {
+      "frame": 1,
+      "ms": 37.5,
+      "file": "hornet_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 12,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 50,
+      "file": "hornet_die.wav"
+     }
+    ]
+   }
+  },
+  "2851": {
+   "aegisName": "C4_DOKEBI",
+   "act": "data/sprite/몬스터/DOKEBI.act",
+   "actSha256": "0c661738e876e11413ea72209d2d9a2457519e795d549d2945e6f8be1865ae1c",
+   "attack": {
+    "frames": 19,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 100,
+      "file": "dokebi_attack.wav"
+     },
+     {
+      "frame": 12,
+      "ms": 300,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 8,
+    "frameMs": 50,
+    "events": []
+   },
+   "die": {
+    "frames": 15,
+    "frameMs": 50,
+    "events": []
+   }
+  },
+  "2856": {
+   "aegisName": "C4_DESERT_WOLF_B",
+   "act": "data/sprite/몬스터/DESERT_WOLF_B.act",
+   "actSha256": "6c80c169fd79ab18457af62d69862a653b7755fc2f71e8857ef214610f086575",
+   "attack": {
+    "frames": 15,
+    "frameMs": 37.5,
+    "events": [
+     {
+      "frame": 7,
+      "ms": 262.5,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 5,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 2,
+      "ms": 50,
+      "file": "desert_wolf_b_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 7,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 50,
+      "file": "desert_wolf_b_die.wav"
+     }
+    ]
+   }
+  },
+  "2864": {
+   "aegisName": "C2_CORNUTUS",
+   "act": "data/sprite/몬스터/CORNUTUS.act",
+   "actSha256": "ee7f9844afdb7ffac9c3ba6b3d8f8bdce43f1b5b60a4b981a1d196e32bbaf148",
+   "attack": {
+    "frames": 10,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 3,
+      "ms": 150,
+      "file": "cornutus_attack.wav"
+     },
+     {
+      "frame": 4,
+      "ms": 200,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 10,
+    "frameMs": 50,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 50,
+      "file": "cornutus_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 30,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 25,
+      "file": "cornutus_die.wav"
+     },
+     {
+      "frame": 26,
+      "ms": 650,
+      "file": "cornutus_die2.wav"
+     }
+    ]
+   }
+  },
+  "2872": {
+   "aegisName": "C5_CHONCHON",
+   "act": "data/sprite/몬스터/CHOCHO.act",
+   "actSha256": "0df027578e1e2ecdcd3c831f2b03ab466099ee7ca9d69660727017ff51ccfc7d",
+   "attack": {
+    "frames": 6,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 2,
+      "ms": 200,
+      "file": "chocho_attack.wav"
+     },
+     {
+      "frame": 3,
+      "ms": 300,
+      "file": "atk"
+     }
+    ]
+   },
+   "hurt": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "chocho_damage.wav"
+     }
+    ]
+   },
+   "die": {
+    "frames": 26,
+    "frameMs": 25,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 25,
+      "file": "chocho_die.wav"
+     }
+    ]
+   }
+  }
+ }
+}
