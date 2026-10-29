@@ -706,6 +706,7 @@
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/app.js","key":"loop::void reloadWorldMapAvailability().then(() => selectTownWorldMap(mapId), () => null);","flow":"F104"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/app.js","key":"raf::if (!minimapFrame) minimapFrame = requestAnimationFrame(paintMinimap);","flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/app.js","key":"raf::if (!reset) requestAnimationFrame(() => presentCombatEvent(row, line));","flow":"UI"},
+  {"kind":"client-timer","file":"ops/ro-stack/dashboard/combat-timeline.mjs","key":"raf::return { now: () => globalThis.performance.now(), requestFrame: callback => globalThis.requestAnimationFrame(callback) };","flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/app.js","key":"raf::minimapFrame = requestAnimationFrame(paintMinimap);","n":5,"flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/app.js","key":"raf::requestAnimationFrame: (...args) => requestAnimationFrame(...args),","flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/app.js","key":"raf::requestAnimationFrame(() => requestAnimationFrame(resolve)),","n":4,"flow":"UI"},

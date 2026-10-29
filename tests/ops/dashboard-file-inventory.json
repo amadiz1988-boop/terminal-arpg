@@ -240,6 +240,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "combat-timeline.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "command-outcome.mjs",
     "kind": "前端需要"
   },

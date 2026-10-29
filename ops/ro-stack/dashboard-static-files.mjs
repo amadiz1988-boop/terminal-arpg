@@ -223,6 +223,7 @@ const browserFiles = [
   "combat-frame.mjs",
   "combat-log-push.mjs",
   "combat-sound-tables.mjs",
+  "combat-timeline.mjs",
   "command-outcome.mjs",
   "command-post.mjs",
   "command-tracking.js",
