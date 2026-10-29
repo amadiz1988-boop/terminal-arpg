@@ -2,9 +2,16 @@
  * stage, hugging the left/top/right edges, so the eye stays on the lobby animation. Glass comes from .glass-pane
  * (game-glass.css); this file only places and sizes. Replaces compact-bar.css.
  * Measured on the 393x852 reference with safe-area top 59: avatar x 11 / y 60 / 40px, name under it, group bottom y117,
- * zeny chip y66-90, buttons flush right. --top-bar-h (44/48) is pinned by test-glass-pane-browser, so the group height is local. */
+ * zeny chip y66-90, buttons flush right. r4: HP/SP and Lv/JLv+EXP are two more capsules of the same chip as Zeny (user 10/29 21:4x).
+ * --top-bar-h (44/48) is pinned by test-glass-pane-browser, so the group height is local. */
 #game > #topBar.top-bar {
   --top-bar-group-h: 58px;
+  --top-bar-chip-fill: rgb(12 20 36 / 85%); /* worst case over a white backdrop: ~#303745, all four number colors stay >= 4.5:1 */
+  --top-bar-chip-ink: #f4f7fb;
+  --top-bar-hp: #ff7a7a;
+  --top-bar-sp: #6ab7ff;
+  --top-bar-lv: #5fe08a;
+  --top-bar-jlv: #f2c14e;
   position: fixed;
   top: 0;
   left: 0;
@@ -51,12 +58,12 @@
   color: #fff;
   font: 700 18px/1 -apple-system, 'PingFang TC', 'Microsoft JhengHei', sans-serif;
 }
-/* Name under the avatar, status label beside the name; the name never widens the piece (ellipsis). */
+/* Name under the avatar, inside the avatar's column (the second capsule row starts right of it); the name never widens the piece (ellipsis). */
 #topBar .top-bar-who { position: absolute; top: 41px; left: 0; display: flex; align-items: center; gap: 4px; white-space: nowrap; }
 #topBar .top-bar-name {
   display: block;
   box-sizing: border-box;
-  max-width: 76px;
+  max-width: 43px;
   height: 16px;
   padding: 0 5px;
   overflow: hidden;
@@ -66,46 +73,51 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Status label: right under the button group (the capsule rows own the space under the avatar). */
 #topBar .top-bar-status {
-  flex: none;
-  padding: 1px 5px;
+  position: absolute;
+  top: 45px;
+  right: 2px;
+  padding: 0 5px;
   border-radius: 8px;
   background: rgb(255 255 255 / 75%);
   color: #14532d;
   font-size: 9px;
   font-weight: 700;
   line-height: 12px;
-}
-#topBar .top-bar-status[hidden] { display: none; }
-#topBar .top-bar-stats {
-  display: grid;
-  flex: none;
-  box-sizing: border-box;
-  grid-template-columns: auto auto;
-  gap: 2px 8px;
-  height: 36px;
-  margin: 0;
-  padding: 3px 7px;
-  border-radius: 10px;
-  font-size: 10px;
   white-space: nowrap;
 }
-#topBar .top-bar-stats > div { display: flex; gap: 3px; }
-#topBar .top-bar-stats dt { opacity: 0.75; }
-#topBar .top-bar-stats dd { margin: 0; font-variant-numeric: tabular-nums; }
-#game #topBar .top-bar-zeny {
+#topBar .top-bar-status[hidden] { display: none; }
+/* Two rows of capsules beside the avatar: HP/SP + Zeny + gacha tokens, then Lv/JLv + EXP. Every capsule is the same chip
+ * (.top-bar-chip: 24px tall, dark glass so the colored numbers stay readable on any stage background). */
+#topBar .top-bar-chips { display: flex; flex: 0 1 auto; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; margin-top: 6px; }
+#topBar .top-bar-row { display: flex; gap: 5px; min-width: 0; }
+#game #topBar .top-bar-chip {
+  display: flex;
   flex: none;
+  align-items: center;
   box-sizing: border-box;
+  gap: 8px;
   min-width: 0;
   height: 24px;
-  margin-top: 6px;
+  margin: 0;
   padding: 0 8px !important;
   border-radius: 12px !important;
-  color: #1b2a41 !important;
+  background: var(--top-bar-chip-fill) !important;
+  color: var(--top-bar-chip-ink) !important;
   font: 700 11px/1 -apple-system, 'PingFang TC', 'Microsoft JhengHei', sans-serif;
-  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
-#topBar .top-bar-actions { display: flex; flex: none; align-items: center; margin-left: auto; }
+#game #topBar .top-bar-hp { color: var(--top-bar-hp); }
+#game #topBar .top-bar-sp { color: var(--top-bar-sp); }
+#game #topBar .top-bar-lv { color: var(--top-bar-lv); }
+#game #topBar .top-bar-jlv { color: var(--top-bar-jlv); }
+#game #topBar .top-bar-chip b { font: inherit; } /* #game b would otherwise set its own size */
+#game #topBar .top-bar-zeny { cursor: pointer; }
+#topBar .top-bar-tokens[hidden] { display: none; }
+#topBar .top-bar-tokens::before { content: ''; flex: none; width: 10px; height: 10px; margin-right: -4px; border-radius: 50%; background: var(--top-bar-jlv); } /* coin dot instead of a word: the row is narrow */
+#topBar .top-bar-actions { position: relative; display: flex; flex: none; align-items: center; margin-left: auto; }
 #game #topBar .top-bar-icon,
 #game #topBar .quick-audio {
   position: relative;
@@ -199,8 +211,7 @@
   box-shadow: none !important;
 }
 @media (min-width: 721px) {
-  #topBar .top-bar-stats { gap: 2px 12px; font-size: 11px; }
   #topBar .top-bar-name { font-size: 11px; }
-  #game #topBar .top-bar-zeny { font-size: 12px; }
+  #game #topBar .top-bar-chip { font-size: 12px; }
   #game > #topBar.top-bar { gap: 8px; }
 }

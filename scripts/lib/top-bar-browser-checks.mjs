@@ -46,18 +46,23 @@ const text = (page, sel) => page.evaluate(s => document.querySelector(s)?.textCo
 const box = (page, sel) => page.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return {top: r.top, left: r.left, right: r.right, bottom: r.bottom, width: r.width, height: r.height}; }, sel);
 
 export const PUSH_LONG = {c: {name: 'Aaaaaaaaaabbbbbbbbbbcccc', classId: 0}, derived: PUSH_A.derived}; // 24 characters
-export const PUSH_BIG = {c: {name: 'Aria', classId: 0}, derived: {...PUSH_A.derived, baseLevel: 175, jobLevel: 120, baseExp: 99900, jobExp: 999}};
+export const PUSH_BIG = {c: {name: 'Aria', classId: 0}, derived: {...PUSH_A.derived, baseLevel: 175, jobLevel: 120, baseExp: 99900, jobExp: 999, gachaTokens: 1234}};
+
+// WCAG 2.x contrast, computed here from the resolved CSS colors (the standard formula, not read from the code under test).
+const lum = ([r, g, b]) => { const f = v => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+const contrast = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
+const rgba = css => css.match(/[\d.]+/g).map(Number); // 'rgb(1, 2, 3)' / 'rgba(1, 2, 3, 0.5)'
 
 // The user's NIKKE reference, measured on 393x852 with safe-area top 59 (user 10/29 20:3x). The top bar must land within TOL of it.
 export const NIKKE = {avatarLeft: 11, avatarTop: 60, avatarSize: 40, groupBottom: 117, zenyTop: 66, zenyBottom: 90, rightEdgeGap: 0, tol: 4};
-const PIECES = ['topBarAvatar', 'topBarName', 'topBarStatus', 'topBarZeny', 'quickAudio', 'topBarMail', 'topBarMore'];
+const PIECES = ['topBarAvatar', 'topBarName', 'topBarStatus', 'topBarVitals', 'topBarExp', 'topBarTokens', 'topBarZeny', 'quickAudio', 'topBarMail', 'topBarMore'];
 
-// Rects of every visible piece of the bar (the stats block has no id, so it is looked up by class).
+// Rects of every visible piece of the bar.
 export const measure = page => page.evaluate(pieces => {
   const r = el => { const b = el.getBoundingClientRect(); return {top: b.top, left: b.left, right: b.right, bottom: b.bottom, width: b.width, height: b.height}; };
-  const out = {vw: innerWidth, bar: r(document.getElementById('topBar')), stats: r(document.querySelector('#topBar .top-bar-stats')), actions: r(document.querySelector('#topBar .top-bar-actions'))};
+  const out = {vw: innerWidth, bar: r(document.getElementById('topBar')), actions: r(document.querySelector('#topBar .top-bar-actions'))};
   for (const id of pieces) { const el = document.getElementById(id); if (el && el.getClientRects().length) out[id] = r(el); }
-  out.groupBottom = Math.max(...pieces.map(id => out[id]?.bottom ?? 0), out.stats.bottom);
+  out.groupBottom = Math.max(...pieces.map(id => out[id]?.bottom ?? 0));
   return out;
 }, PIECES);
 
@@ -78,6 +83,9 @@ export async function topBarChecks({transform} = {}) {
     assert.equal(await text(phone, '#topBarJobExp'), '50.0%', 'job EXP 500/1000');
     assert.equal(await text(phone, '#topBarZeny'), '1.2M', 'zeny 1234567 abbreviated');
     const words = () => phone.evaluate(() => document.getElementById('topBar').innerText);
+    const chip = id => phone.evaluate(i => document.getElementById(i)?.innerText.replace(/\s+/g, ' ').trim(), id);
+    assert.equal(await chip('topBarVitals'), 'HP 85% SP 25%', 'capsule 1 holds HP and SP');
+    assert.equal(await chip('topBarExp'), 'Lv 99 12.3% JLv 50 50.0%', 'capsule 2 holds Lv + EXP and JLv + JEXP');
     assert.doesNotMatch(await words(), /EXP|JOB/, 'the old EXP / JOB label words are gone');
     await push(phone, PUSH_B);
     assert.equal(await text(phone, '#topBarName'), 'Bram', 'name replaced by the next push');
@@ -100,6 +108,18 @@ export async function topBarChecks({transform} = {}) {
     assert.equal(await text(phone, '#topBarZeny'), '2,345,678', 'a push keeps the expanded view');
     await phone.click('#topBarZeny');
     assert.equal(await text(phone, '#topBarZeny'), '2.3M', 'tap again shortens');
+
+    // 2b. Gacha tokens (reserved chip): hidden while the push has no number, shown with the number once it has one (a real 0 is a number).
+    const tokens = () => phone.evaluate(() => { const el = document.getElementById('topBarTokens'); return {shown: !el.hidden && el.getClientRects().length > 0, text: el.innerText.replace(/\s+/g, ' ').trim()}; });
+    assert.equal((await tokens()).shown, false, 'no gachaTokens in the push: no chip');
+    await push(phone, {c: PUSH_A.c, derived: {...PUSH_A.derived, gachaTokens: 0}});
+    assert.deepEqual(await tokens(), {shown: true, text: '0'}, 'a real 0 from the push is shown (only a missing value hides the chip)');
+    await push(phone, {c: PUSH_A.c, derived: {...PUSH_A.derived, gachaTokens: 12}});
+    assert.deepEqual(await tokens(), {shown: true, text: '12'}, 'gachaTokens 12 shows the chip');
+    await push(phone, {c: PUSH_A.c, derived: {...PUSH_A.derived, gachaTokens: '12'}});
+    assert.equal((await tokens()).shown, false, 'a non-number is not shown');
+    await push(phone, PUSH_A);
+    assert.equal((await tokens()).shown, false, 'the next push without a number hides it again');
 
     // 3. Status: only the three player labels ever appear; internal strings never reach the bar.
     const status = () => phone.evaluate(() => { const el = document.getElementById('topBarStatus'); return {text: el.textContent.trim(), hidden: el.hidden || getComputedStyle(el).display === 'none'}; });
@@ -152,12 +172,13 @@ export async function topBarChecks({transform} = {}) {
     // 7. Safe-area top 59: every piece sits below the notch. The bar itself has no plate: no background, blur, shadow, border.
     const at59 = await measure(phone);
     for (const id of PIECES) if (at59[id]) assert.ok(at59[id].top >= 59, `${id} top ${at59[id].top} is below the 59px safe area`);
-    assert.ok(at59.stats.top >= 59, 'stats block is below the notch');
+    assert.ok(at59.topBarVitals.top >= 59 && at59.topBarExp.top >= 59, 'chips are below the notch');
     const plate = await phone.evaluate(() => { const cs = getComputedStyle(document.getElementById('topBar')); return {bg: cs.backgroundColor, bgImage: cs.backgroundImage, bf: cs.backdropFilter, shadow: cs.boxShadow, border: cs.borderTopWidth, pe: cs.pointerEvents}; });
     assert.deepEqual(plate, {bg: 'rgba(0, 0, 0, 0)', bgImage: 'none', bf: 'none', shadow: 'none', border: '0px', pe: 'none'}, 'no full-width plate behind the pieces; the gaps between them pass taps');
-    const glass = await phone.evaluate(() => ['#topBarAvatar', '#topBarName', '#topBar .top-bar-stats', '#topBarZeny'].map(s => { const el = document.querySelector(s); return el.classList.contains('glass-pane') && getComputedStyle(el).backdropFilter !== 'none'; }));
-    assert.deepEqual(glass, [true, true, true, true], 'each floating piece carries the shared glass look');
-    assert.ok(at59.stats.right <= at59.topBarZeny.left && at59.topBarZeny.right <= at59.actions.left, `stats / zeny / buttons do not overlap (${at59.stats.right} ${at59.topBarZeny.left} ${at59.topBarZeny.right} ${at59.actions.left})`);
+    const glass = await phone.evaluate(() => ['#topBarAvatar', '#topBarName', '#topBarVitals', '#topBarExp', '#topBarZeny'].map(s => { const el = document.querySelector(s); return el.classList.contains('glass-pane') && getComputedStyle(el).backdropFilter !== 'none'; }));
+    assert.deepEqual(glass, [true, true, true, true, true], 'each floating piece carries the shared glass look');
+    assert.ok(at59.topBarVitals.right <= at59.topBarZeny.left && at59.topBarZeny.right <= at59.actions.left, `vitals / zeny / buttons do not overlap (${at59.topBarVitals.right} ${at59.topBarZeny.left} ${at59.topBarZeny.right} ${at59.actions.left})`);
+    assert.ok(at59.topBarExp.top >= at59.topBarVitals.bottom && at59.topBarExp.left === at59.topBarVitals.left, 'the exp capsule is the second row under the vitals capsule');
     // Icon buttons: 32px glyph inside a hit area of at least 40x44; the hit area must answer clicks at its corners.
     for (const id of ['quickAudio', 'topBarMail', 'topBarMore']) {
       const r = at59[id];
@@ -167,6 +188,30 @@ export async function topBarChecks({transform} = {}) {
       assert.ok(ok, `${id} answers taps across its whole hit area`);
     }
     assert.ok(at59.topBarZeny.height >= 24, 'zeny chip is at least 24px tall');
+
+    // 7b. The HP/SP and EXP capsules are the Zeny capsule's twins (user r4): same height, radius, glass, font; colored numbers readable.
+    await push(phone, {c: PUSH_A.c, derived: {...PUSH_A.derived, gachaTokens: 12}});
+    const look = await phone.evaluate(() => ['topBarVitals', 'topBarExp', 'topBarZeny', 'topBarTokens'].map(id => { const e = document.getElementById(id), cs = getComputedStyle(e);
+      return {h: e.getBoundingClientRect().height, radius: cs.borderTopLeftRadius, glass: cs.backdropFilter, fill: cs.backgroundColor, size: cs.fontSize, weight: cs.fontWeight, ink: cs.color}; }));
+    for (const [i, id] of ['topBarVitals', 'topBarExp', 'topBarZeny', 'topBarTokens'].entries()) assert.deepEqual(look[i], look[2], `${id} capsule looks like the zeny capsule`);
+    assert.equal(look[2].h, 24, 'capsules are 24px tall like the NIKKE resource bar');
+    const fill = rgba(look[2].fill), alpha = fill[3] ?? 1, onWhite = fill.slice(0, 3).map(v => alpha * v + (1 - alpha) * 255); // the lightest stage the glass can sit on
+    const colored = await phone.evaluate(o => Object.fromEntries(Object.entries(o).map(([k, s]) => [k, getComputedStyle(document.querySelector(s)).color])),
+      {hp: '#topBarHp', sp: '#topBarSp', lv: '#topBarBaseLabel', jlv: '#topBarJobLabel'});
+    const hue = {hp: ([r, g, b]) => r > 200 && r > g + 60 && r > b + 60, sp: ([r, g, b]) => b > 200 && b > r + 60, lv: ([r, g, b]) => g > 180 && g > r + 40 && g > b + 40, jlv: ([r, g, b]) => r > 200 && g > 160 && b < 120 && r > g};
+    const names = {hp: 'red', sp: 'blue', lv: 'green', jlv: 'gold'}, contrasts = {};
+    for (const [k, css] of Object.entries(colored)) {
+      const rgb = rgba(css).slice(0, 3);
+      assert.ok(hue[k](rgb), `${k} text is ${names[k]}: ${css}`);
+      contrasts[k] = +contrast(rgb, onWhite).toFixed(2);
+      assert.ok(contrasts[k] >= 4.5, `${k} contrast ${contrasts[k]} >= 4.5 on the glass (worst case over white)`);
+    }
+    const vars = await phone.evaluate(() => ['--top-bar-hp', '--top-bar-sp', '--top-bar-lv', '--top-bar-jlv'].map(v => getComputedStyle(document.getElementById('topBar')).getPropertyValue(v).trim()));
+    assert.ok(vars.every(v => /^#[0-9a-f]{6}$/i.test(v)), `the four colors live in CSS variables: ${vars}`);
+    const plain = +contrast(rgba(look[2].ink).slice(0, 3), onWhite).toFixed(2);
+    assert.ok(plain >= 4.5, `zeny / token text contrast ${plain}`);
+    console.log('CONTRAST', JSON.stringify({...contrasts, plainInk: plain, worstCaseFill: onWhite.map(Math.round)}));
+    await push(phone, PUSH_A);
 
     // 8. Edge spacing equals the user's NIKKE reference (393x852, safe-area top 59), within 4px.
     const near = (actual, want, what) => assert.ok(Math.abs(actual - want) <= NIKKE.tol, `${what}: ${actual} vs NIKKE ${want} (tolerance ${NIKKE.tol})`);
@@ -188,13 +233,23 @@ export async function topBarChecks({transform} = {}) {
     assert.deepEqual(longName, {cut: true, overflow: 'ellipsis', wrap: 'nowrap'}, '24-character name is shortened with an ellipsis, one line');
     const longM = await measure(phone);
     assert.equal(longM.topBarName.height, before.topBarName.height, 'long name does not grow the pill');
-    assert.ok(longM.topBarName.width <= 76 + 0.5, `long name pill stays at most 76px wide (${longM.topBarName.width})`);
+    assert.ok(longM.topBarName.width <= 43 + 0.5, `long name pill stays inside the avatar column, at most 43px (${longM.topBarName.width})`);
+    assert.equal(await phone.evaluate(() => document.getElementById('topBarName').title), 'Aaaaaaaaaabbbbbbbbbbcccc', 'the full name stays reachable as the tooltip');
     for (const id of ['topBarAvatar', 'topBarZeny', 'quickAudio']) assert.deepEqual([longM[id].left, longM[id].top], [before[id].left, before[id].top], `${id} does not move for a long name`);
     assert.equal(longM.groupBottom, before.groupBottom, 'group height unchanged by a long name');
     await push(phone, PUSH_BIG); await phone.evaluate(() => writeAfkStatus('補給中'));
     const big = await measure(phone);
-    assert.ok(big.stats.right <= big.topBarZeny.left && big.topBarZeny.right <= big.actions.left && big.actions.right <= big.vw, `three-digit levels fit without overlap (${JSON.stringify([big.stats.right, big.topBarZeny.left, big.topBarZeny.right, big.actions.left])})`);
-    assert.equal(await phone.evaluate(() => { const b = document.getElementById('topBarStats') ?? document.querySelector('#topBar .top-bar-stats'); return b.scrollWidth - b.clientWidth; }), 0, 'stats block does not overflow itself');
+    assert.ok(big.topBarVitals.right <= big.topBarZeny.left && big.topBarZeny.right <= big.topBarTokens.left && big.topBarTokens.right <= big.actions.left && big.actions.right <= big.vw, `three-digit levels and a token chip fit without overlap (${JSON.stringify([big.topBarVitals.right, big.topBarZeny.left, big.topBarZeny.right, big.topBarTokens.left, big.topBarTokens.right, big.actions.left])})`);
+    assert.ok(big.topBarExp.right <= big.actions.left, 'the exp capsule with Lv 175 / JLv 120 stays left of the buttons');
+    for (const id of ['topBarVitals', 'topBarExp', 'topBarZeny', 'topBarTokens']) assert.equal(await phone.evaluate(i => { const b = document.getElementById(i); return b.scrollWidth - b.clientWidth; }, id), 0, `${id} does not overflow itself`);
+    // No two pieces overlap in the most crowded state: long name + three-digit levels + token chip + the longest status.
+    await push(phone, {c: PUSH_LONG.c, derived: PUSH_BIG.derived});
+    const crowd = await measure(phone), shown = PIECES.filter(id => crowd[id]);
+    assert.ok(['topBarAvatar', 'topBarName', 'topBarStatus', 'topBarVitals', 'topBarExp', 'topBarTokens', 'topBarZeny', 'quickAudio', 'topBarMail', 'topBarMore'].every(id => shown.includes(id)), `every piece is on screen in the crowded state: ${shown}`);
+    for (const [i, x] of shown.entries()) for (const y of shown.slice(i + 1)) {
+      const a = crowd[x], b = crowd[y], apart = a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5;
+      assert.ok(apart, `${x} and ${y} overlap: ${JSON.stringify([a.left, a.top, a.right, a.bottom])} vs ${JSON.stringify([b.left, b.top, b.right, b.bottom])}`);
+    }
     await push(phone, PUSH_A);
 
     // 10. 更多 entry keeps the existing logout and server lamp reachable.
@@ -226,7 +281,7 @@ export async function topBarChecks({transform} = {}) {
     assert.deepEqual([d.bar.top, d.bar.left, d.bar.width], [0, 0, 1440], 'desktop bar spans the top edge');
     assert.ok(d.topBarAvatar.left >= 230 && d.actions.right <= 1210, `desktop pieces stay in the 980px column: ${d.topBarAvatar.left} ${d.actions.right}`);
     assert.equal(await desk.evaluate(() => getComputedStyle(document.getElementById('topBar')).backdropFilter), 'none', 'desktop has no plate either');
-    assert.equal(await desk.evaluate(() => getComputedStyle(document.querySelector('#topBar .top-bar-stats')).backdropFilter !== 'none'), true, 'desktop pieces are glass');
+    assert.equal(await desk.evaluate(() => ['topBarVitals', 'topBarExp'].every(i => getComputedStyle(document.getElementById(i)).backdropFilter !== 'none')), true, 'desktop pieces are glass');
     assert.deepEqual(desk.errors, [], 'no page errors on the desktop');
     await desk.close();
   } finally { await browser.close(); server.close(); }
