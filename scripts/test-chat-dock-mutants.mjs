@@ -1,0 +1,32 @@
+// G8L-211 P1-E: mutation check for the chat dock. Each mutant is applied in memory to the bytes the test server
+// sends (nothing is written to the product directory) and the browser checks must fail with the named reason.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import test from 'node:test';
+import {chatDockChecks} from './lib/chat-dock-browser-checks.mjs';
+
+const MUTANTS = [
+  ['persistence is never written', 'chat-dock.mjs', "try { storage?.setItem(KEY, JSON.stringify({ open })); } catch { /* storage unavailable */ }", '', /null/],
+  ['remembered key renamed', 'chat-dock.mjs', "'ghost-island.chat-dock.v1'", "'ghost-island.chat-dock.v2'", /null/],
+  ['first visit opens the chat', 'chat-dock.mjs', 'open === true', 'open !== false', /first visit is collapsed|collapsed chat icon/],
+  ['dot counts every channel', 'chat-dock.mjs', '!(unread()?.count(WHISPER) > 0)', '!(unread()?.count() > 0)', /whisper dot/],
+  ['open never jumps to whispers', 'chat-dock.mjs', '    jumpToWhisper();\n', '', /whisper tab/],
+  ['unread changes never reach the dock', 'chat-unread.js', 'listeners.forEach((listener) => listener());', '', /Timeout/],
+  ['collapsed chat stays on screen', 'chat-dock.css', "[data-dock='closed'] { display: none !important; }", "[data-dock='closed'] { display: block !important; }", /not shown/],
+  ['sheet is not flush to the edges', 'chat-dock.css', '  left: 0;\n  right: 0;\n', '  left: 8px;\n  right: 8px;\n', /flush left and right/],
+  ['sheet ignores the Home-bar inset', 'chat-dock.css', '--chat-dock-base: calc(var(--bottom-bar-h) + env(safe-area-inset-bottom));', '--chat-dock-base: var(--bottom-bar-h);', /tappable|bar/],
+  ['minimise below the 44px target', 'chat-dock.css', '  min-width: 44px;\n  min-height: 44px;\n  margin: 0 0 0 7px;', '  min-width: 30px;\n  min-height: 30px;\n  margin: 0 0 0 7px;', /touch target/],
+  ['typing keeps the sheet above a hidden bar', 'chat-dock.css', 'body.chat-typing #game > .social-window', 'body.chat-typing-off #game > .social-window', /Timeout/],
+  ['chat window gets the generic fold again', 'app.js', '.world-map-confirm-card, .social-window)', '.world-map-confirm-card)', /generic fold button|hugs the right edge/],
+];
+
+for (const [name, file, from, to, expected] of MUTANTS)
+  test(`mutant killed: ${name}`, {timeout: 240000}, async () => {
+    const source = readFileSync(new URL(`../ops/ro-stack/dashboard/${file}`, import.meta.url), 'utf8');
+    assert.equal(source.split(from).length, 2, `mutation anchor must match exactly once in ${file}`);
+    const transform = (served, text) => served === file ? text.replace(from, () => to) : text;
+    await assert.rejects(chatDockChecks({transform}), error => {
+      assert.match(error.message, expected, `killed for the wrong reason: ${error.message.slice(0, 200)}`);
+      return true;
+    });
+  });

@@ -562,6 +562,16 @@
   [
     "node",
     "--max-old-space-size=2048",
+    "scripts/test-chat-dock-browser.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-chat-dock-mutants.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
     "scripts/test-google-oauth-account.mjs"
   ],
   [

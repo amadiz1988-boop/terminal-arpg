@@ -217,6 +217,8 @@ const browserFiles = [
   "card-synthesis-ui.mjs",
   "character-create-glass.css",
   "chat-channels.js",
+  "chat-dock.css",
+  "chat-dock.mjs",
   "chat-emotes.css",
   "chat-emotes.mjs",
   "chat-unread.js",

@@ -854,7 +854,7 @@ async function loadOfficialDamageAssets() {
   }
 }
 function setupFoldableWindows() {
-  document.querySelectorAll('#game .window:not(.world-map-confirm-card) > .titlebar').forEach((titlebar) => {
+  document.querySelectorAll('#game .window:not(.world-map-confirm-card, .social-window) > .titlebar').forEach((titlebar) => {
     const windowElement = titlebar.parentElement;
     if (!windowElement || titlebar.querySelector('.window-fold-button')) return;
     const title = titlebar.querySelector('span')?.textContent?.trim() || '視窗';
