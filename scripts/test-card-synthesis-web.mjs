@@ -463,7 +463,7 @@ t('server routes, actions and page wiring exist', () => {
   const nav = html.match(/<nav class="tabs">([\s\S]*?)<\/nav>/)[1];
   assert.doesNotMatch(nav, /card_synthesis/);
   assert.deepEqual([...nav.matchAll(/data-tab="([^"]+)"/g)].map(match => match[1]),
-    ['hunt', 'quests', 'character', 'skills', 'equipment', 'inventory', 'mapInfo', 'rankings', 'mail', 'system']);
+    ['hunt', 'quests', 'character', 'skills', 'equipment', 'inventory', 'mapInfo', 'rankings', 'mail']);
   for (const f of ['card-synthesis-ui.mjs', 'card-synthesis-session.mjs', 'card-synthesis-contract.mjs'])
     assert.doesNotMatch(readFileSync(file('ops/ro-stack/dashboard/' + f), 'utf8'), /Math\.random\s*\(/);
 

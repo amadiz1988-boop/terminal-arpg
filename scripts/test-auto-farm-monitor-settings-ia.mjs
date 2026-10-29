@@ -9,14 +9,14 @@ const read = (path) => readFile(new URL(path, root), 'utf8');
 const html = await read('ops/ro-stack/dashboard/index.html');
 const app = await read('ops/ro-stack/dashboard/app.js');
 
-function panel(id) {
-  const start = html.indexOf(`<section id="${id}" class="panel`);
+function panel(id, until = '<section id="') { // 系統 moved from a page panel into the 更多 menu (G8L-211 P1-B): same section, ends at the menu's </header>
+  const start = html.indexOf(`<section id="${id}" class="`);
   assert.ok(start >= 0, `panel ${id} exists`);
-  const end = html.indexOf('<section id="', start + 20);
+  const end = html.indexOf(until, start + 20);
   return html.slice(start, end < 0 ? undefined : end);
 }
 const hunt = panel('hunt');
-const system = panel('system');
+const system = panel('system', '</header>');
 const tabs = (block, name) => [...block.matchAll(/data-subtab="([^"]+)"[^>]*>([^<]+)</g)]
   .filter((match) => block.indexOf(`data-subtabs="${name}"`) >= 0).map((match) => match[2]);
 const groupOrder = (block) => [...block.matchAll(/data-subtab-group="([^"]+)"/g)].map((match) => match[1]);

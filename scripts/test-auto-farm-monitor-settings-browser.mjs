@@ -162,7 +162,7 @@ try {
       await align('.hunt-toolbar');
       await shot(`farm-${id}`);
     }
-    await page.locator('[data-tab="system"]').click();
+    await page.locator('#topBarMore').click(); // 系統 is the 更多 menu now (G8L-211 P1-B)
     const systemTabs = await page.locator('[data-subtabs="system"] button').allTextContents();
     assert.deepEqual(systemTabs, ['聲音', '戰鬥顯示', '介面／主題', '寵物', '帳號', '伺服器']);
     for (const id of ['sound', 'combat-display', 'interface', 'pet', 'account', 'server']) {
@@ -174,6 +174,7 @@ try {
       await align('[data-subtabs="system"]');
       await shot(`system-${id}`);
     }
+    await page.keyboard.press('Escape');
     await page.locator('[data-tab="hunt"]').click();
     assert.equal(await page.locator('[data-subtabs="hunt"]').getAttribute('data-active-subtab'), 'monitor');
     await page.locator('[data-tab="quests"]').click();await align('#quests');

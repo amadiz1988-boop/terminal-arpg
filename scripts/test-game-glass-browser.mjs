@@ -16,7 +16,7 @@ let completed=false;
 // --themes limits the matrix when the private UI-theme package is not materialised (themes then
 // fall back to default by design); the default remains the full matrix.
 const themes=(args.themes??'default,heroine-roxy').split(',').filter(Boolean);
-const ids=['hunt','quests','character','skills','equipment','inventory','mapInfo','rankings','system'];
+const ids=['hunt','quests','character','skills','equipment','inventory','mapInfo','rankings']; // 系統 is the 更多 menu now (G8L-211 P1-B)
 try {
   for (const width of [1440,390,360]) for (const theme of themes) {
     const context=await browser.newContext({viewport:{width,height:width===1440?1000:844},deviceScaleFactor:1});
@@ -38,8 +38,7 @@ try {
     await page.evaluate(()=>{ window.getServiceEntryIdentity=()=>150001; });
     const navigate=async id=>{
       const button=page.locator('#game .tabs > button[data-tab="'+id+'"]');
-      if(!await button.isVisible())await page.locator('.nav-more-button').click();
-      await button.click();
+      if(await button.isVisible())await button.click();else await button.evaluate(el=>el.click()); // off-bar pages have no phone entrance until P1-C/D/F (P1-B retired the 更多 drawer): reach them by DOM click
       await page.locator('#'+id+'.active').waitFor();
     };
     for(const id of ids){
@@ -68,16 +67,18 @@ try {
       }
       await page.screenshot({path:path.join(args.evidence,`${width}-${theme}-${id}.png`)});
     }
-    if(width<720){
-      await page.locator('.nav-more-button').click();
-      assert.equal(await page.locator('#game .tabs > button[data-tab]:visible').count(),9);
+    { // 更多 is the top bar's system menu (G8L-211 P1-B, replaces the bottom 更多 sheet): Esc and an outside tap close it
+      await page.locator('#topBarMore').click();
+      assert.equal(await page.locator('#topBarMenu').isVisible(),true);
+      assert.equal(await page.locator('#topBarMenu [data-subtabs="system"] button:visible').count(),6);
       await page.screenshot({path:path.join(args.evidence,`${width}-${theme}-more.png`)});
       await page.keyboard.press('Escape');
-      assert.equal(await page.locator('.nav-more-button').getAttribute('aria-expanded'),'false');
-      await page.locator('.nav-more-button').click();
-      await page.locator('.nav-backdrop').click({position:{x:4,y:4}});
-      assert.equal(await page.locator('.nav-more-button').getAttribute('aria-expanded'),'false');
+      assert.equal(await page.locator('#topBarMore').getAttribute('aria-expanded'),'false');
+      await page.locator('#topBarMore').click();
+      await page.mouse.click(1,Math.round(page.viewportSize().height/2));
+      assert.equal(await page.locator('#topBarMore').getAttribute('aria-expanded'),'false');
     }
+    await page.locator('#topBarMore').click();
     await page.locator('[data-subtabs="system"] button[data-subtab="interface"]').click();
     await page.locator('.game-bg-tile[data-scene="05"]').click();
     assert.equal(await page.evaluate(()=>localStorage.getItem('ghost-island.game-background.v1')),'05');

@@ -80,7 +80,7 @@ test('game navigation is the ten G8L-108 destinations plus G8L-112 mail with Wor
   const nav=s=>s.match(/<nav class="tabs">([\s\S]*?)<\/nav>/)[1];
   const tabs=[...nav(html).matchAll(/data-tab="([^"]+)">([^<]+)</g)].map(m=>[m[1],m[2]]);
   assert.deepEqual(tabs,[['hunt','掛機'],['quests','世界樹'],['character','能力'],['skills','技能'],['equipment','裝備'],
-    ['inventory','道具'],['mapInfo','地圖情報'],['rankings','排行榜'],['mail','郵件'],['system','系統']]);
+    ['inventory','道具'],['mapInfo','地圖情報'],['rankings','排行榜'],['mail','郵件']]); // 系統 moved into the 更多 menu (G8L-211 P1-B)
   assert.match(html,/<section id="mail" class="panel">[\s\S]*?id="mailPanel"/,'mail tab is an in-page panel');
   assert.ok(!html.includes('id="mailOpen"'),'no auction redirect button in the mail panel');
   for(const id of ['merchant','refine','kafra','card_synthesis','job_change']){

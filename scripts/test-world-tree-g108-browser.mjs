@@ -64,7 +64,6 @@ try {
     const tap = async locator => { await locator.evaluate(e => e.scrollIntoView({block: 'center'})); await locator.click(); };
     const worldTree = async () => {
       const tab = page.locator('#game .tabs > button[data-tab="quests"]');
-      if (!await tab.isVisible()) await page.locator('.nav-more-button').click();
       await tab.click(); await page.locator('#quests.active .world-tree-portal').waitFor();
     };
     const open = async (id, scene) => {
@@ -116,7 +115,7 @@ try {
       }
       // Independent of index.html: a copied declaration that the product later drifts from still fails.
       // Order is the shipped document order of #game .tabs (G8L-108). Mail stays; it is a destination, not a stale extra.
-      const pageNav = ['hunt', 'quests', 'character', 'skills', 'equipment', 'inventory', 'mapInfo', 'rankings', 'mail', 'system'];
+      const pageNav = ['hunt', 'quests', 'character', 'skills', 'equipment', 'inventory', 'mapInfo', 'rankings', 'mail']; // 系統 is the 更多 menu (G8L-211 P1-B)
       const nav = await page.locator('#game .tabs > button[data-tab]').evaluateAll(b => b.map(x => x.dataset.tab));
       assert.deepEqual(nav, pageNav);
       for (const id of ['merchant', 'refine', 'kafra', 'card_synthesis', 'job_change'])
@@ -126,20 +125,20 @@ try {
       else {
         const bar = await page.locator('#game .tabs > button:visible').evaluateAll(b =>
           b.map(x => [Math.round(x.getBoundingClientRect().left), x.textContent.trim()]).sort((a, c) => a[0] - c[0]).map(x => x[1]));
-        assert.deepEqual(bar, ['掛機', '世界樹', '道具', '裝備', '更多']);
-        await page.locator('.nav-more-button').click();
-        assert.equal(await page.locator('#game .tabs > button[data-tab]:visible').count(), pageNav.length);
-        await noOverflow('more sheet'); await shot('more-sheet');
+        assert.deepEqual(bar, ['掛機', '世界樹', '道具', '裝備']);
+        await page.locator('#topBarMore').click(); // 更多 is the top bar's system menu now (G8L-211 P1-B)
+        assert.equal(await page.locator('#topBarMenu').isVisible(), true);
+        await noOverflow('system menu'); await shot('system-menu');
         await page.keyboard.press('Escape');
-        assert.equal(await page.locator('.nav-more-button').getAttribute('aria-expanded'), 'false');
+        assert.equal(await page.locator('#topBarMore').getAttribute('aria-expanded'), 'false');
       }
-      step('top navigation exactly matches the page source; mobile bar is 掛機/世界樹/道具/裝備/更多');
+      step('top navigation exactly matches the page source; mobile bar is 掛機/世界樹/道具/裝備; 更多 opens the system menu');
       for (const id of ['inventory', 'character']) {
         const tab = page.locator(`#game .tabs > button[data-tab="${id}"]`);
-        if (!await tab.isVisible()) await page.locator('.nav-more-button').click();
-        await tab.click(); await focused(id);
+        if (await tab.isVisible()) await tab.click(); else await tab.evaluate(el => el.click()); // off-bar pages have no phone entrance until P1-C/D/F (P1-B retired the 更多 drawer): DOM click
+        await focused(id);
       }
-      step('any function tab, from the bar or 更多, scrolls its panel to the top');
+      step('any function tab, from the bar or off the bar, scrolls its panel to the top');
       await worldTree();
       const wt = await focused('quests');
       if (w < 720) { assert.ok(wt.top > 120, 'chat stays visible above World Tree'); await shot('world-tree-focused'); }
@@ -162,7 +161,7 @@ try {
       assert.equal(await page.locator('#game .tabs > button[data-tab="quests"]').getAttribute('aria-selected'), 'true');
       if (w < 720) {
         assert.equal(await page.locator('#game .tabs > button[data-tab="quests"]').isVisible(), true);
-        assert.match(await page.locator('.nav-more-button').textContent(), /更多/);
+        assert.equal(await page.locator('.nav-more-button').count(), 0); // the bottom bar has no 更多 any more (G8L-211 P1-B)
       }
       await noOverflow('job blocked'); await shot('job-change-level-required');
       step('Hub job change opens without animation; shows only the Base Lv gap');
