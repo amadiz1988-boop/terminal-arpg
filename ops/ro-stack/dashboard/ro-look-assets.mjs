@@ -153,4 +153,3 @@ export function createLookAssets(source) {
   }
   return { lookAsset, itemView };
 }
-

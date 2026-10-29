@@ -4,7 +4,8 @@ const modulePath = '../../ops/ro-stack/dashboard/appearance-paperdoll.mjs';
 // Independent examples from RBL calcAnimation:918–1043 and LOOK-CONTRACT §1.2.
 const profile = { id: 'rbl-compat-1', msPerTick: 25, order: ['headBack','robe:B','body','hair','headMid','headTop','headBottom','robe:F','weapon','shield'] };
 const layer = (idx = 0, x = 0, y = 0, mirror = 0, sx = 1, sy = 1, rot = 0, color?: number[]) => [idx, 0, x, y, mirror, sx, sy, rot, ...(color ? [color] : [])];
-const frames = (count: number, anchor = [0, 0]) => Array.from({ length: count }, () => ({ l: [layer()], a: anchor }));
+type Frame = {l: ReturnType<typeof layer>[]; a: number[]; s?: number};
+const frames = (count: number, anchor = [0, 0]): Frame[] => Array.from({ length: count }, () => ({ l: [layer()], a: anchor }));
 const ready = (count: number, iv = 4, anchor = [0, 0], extra = {}) => ({ status: 'ready', profile, entry: {}, objects: [{ meta: { v: 1, groups: { stand: { d: Array.from({length: 8}, () => ({ iv, f: frames(count, anchor) })) } } }, sprite: { indexedCount: 1, frames: [{ width: 4, height: 6 }] }, images: ['image'], ...extra }] });
 const look = { job: 0, hair: 2, weapon: 0, shield: 0, headBottom: 0, headTop: 1658, headMid: 0, hairColor: 3, clothesColor: 7, robe: 16, sex: 1, body: 0 };
 const root = { schema: 'ro-appearance-root-v2', jobMap: {0: 'novice'}, hairMap: { M: {2: 1}, F: {2: 4} }, profile, shards: { jobsex: {'novice-male': 'js'}, hair: [['hair',1,6]], head: [['head',1600,1700]] } };
@@ -40,7 +41,7 @@ describe('authoritative look resolution only', () => {
     ]);
     expect(resolveAppearance({...look, sex:0}, root, lookApi).needs[1].id).toBe(4);
     expect(resolveAppearance({...look, job:32767}, root, lookApi).needs).toEqual([]);
-    expect(resolveAppearance({...look, job:9999}, root, lookApi).needs.some((n: any) => n.kind === 'body')).toBe(false);
+    expect(resolveAppearance({...look, job:9999}, root, lookApi).needs.some((n: {kind: string}) => n.kind === 'body')).toBe(false);
   });
 });
 
@@ -49,14 +50,14 @@ describe('ACT scene and controller', () => {
     const { buildAppearanceScene } = await import(modulePath);
     const body = ready(3,4,[10,20]);
     const hat = ready(24,4,[2,3]);
-    hat.objects[0].meta.groups.stand.d[3].f[9] = {l:[layer(0), layer(0,4,5,1,2,1,90,[128,255,64,200])], a:[2,3], s:1} as any;
-    const robe = ready(3); robe.entry = {pass:{stand:'BBBFFFBB'}} as any;
+    hat.objects[0].meta.groups.stand.d[3].f[9] = {l:[layer(0), layer(0,4,5,1,2,1,90,[128,255,64,200])], a:[2,3], s:1};
+    const robe = ready(3); robe.entry = {pass:{stand:'BBBFFFBB'}};
     const scene = buildAppearanceScene({plan:[{role:'headTop',value:hat},{role:'robe',value:robe},{role:'body',value:body},{role:'headMid',value:{status:'missing'}}], profile, action:'stand', dir:3, headDir:1, tick:100});
-    expect(scene.commands.map((c: any) => c.role)).toEqual(['headTop','body','headTop','robe']);
+    expect(scene.commands.map((c: {role: string}) => c.role)).toEqual(['headTop','body','headTop','robe']);
     expect(scene.frames).toEqual({headTop:9, robe:1, body:1});
     const command = scene.commands[2];
     expect(command).toMatchObject({x:12,y:22,mirror:true,scaleX:2,scaleY:1,rotation:90,color:[128,255,64,200],image:'image'});
-    const directionPack = ready(24); directionPack.objects[0].meta = {v:2,group:'stand',dir:4,groups:{stand:{d:[{iv:4,f:frames(24)}]}}} as any;
+    const directionPack = ready(24); Object.assign(directionPack.objects[0].meta, {v:2,group:'stand',dir:4,groups:{stand:{d:[{iv:4,f:frames(24)}]}}});
     expect(buildAppearanceScene({plan:[{role:'headTop',value:directionPack}],profile,action:'stand',dir:3,tick:0}).commands).toEqual([]);
   });
   it('fits all action frames rather than just the visible pose, including independent head motion', async () => {
@@ -68,7 +69,7 @@ describe('ACT scene and controller', () => {
   it('paints ACT transforms and alpha to the real drawing boundary, and never paints deferred parts', async () => {
     const { createAppearancePaperdoll } = await import(modulePath);
     const body = ready(3); body.objects[0].meta.groups.stand.d[0].f[0].l = [layer(0,4,5,1,2,3,90,[255,255,255,128])];
-    const loader = {snapshot:()=>({root}),request:vi.fn(async()=>{}),release:vi.fn(),peek:(key:any)=>key.kind==='body' ? body : {status:'missing',diagnosticCode:'MISSING_RO_ASSET'},subscribe:()=>()=>{}};
+    const loader = {snapshot:()=>({root}),request:vi.fn(async()=>{}),release:vi.fn(),peek:(key:{kind:string})=>key.kind==='body' ? body : {status:'missing',diagnosticCode:'MISSING_RO_ASSET'},subscribe:()=>()=>{}};
     const ctx = {clearRect:vi.fn(),save:vi.fn(),restore:vi.fn(),translate:vi.fn(),rotate:vi.fn(),scale:vi.fn(),drawImage:vi.fn(),globalAlpha:1};
     const canvas = {width:200,height:200,clientWidth:200,clientHeight:200,getContext:()=>ctx,dataset:{}};
     const fit = {fitLayout:vi.fn(()=>({left:10,top:20,scale:2}))};
@@ -85,11 +86,12 @@ describe('ACT scene and controller', () => {
   });
   it('releases hidden consumer, cancels RAF and ignores stale generations; no substitute image', async () => {
     const { createAppearancePaperdoll } = await import(modulePath);
-    let changed: any; const callbacks = new Map(); let id = 0;
-    const loader = {snapshot:()=>({root}),request:vi.fn(async()=>{}),release:vi.fn(),peek:()=>ready(3), subscribe:vi.fn((cb:any)=>{changed=cb;return vi.fn();})};
+    type Change = {consumer:string; generation:number};
+    let changed = (_event: Change) => {}; const callbacks = new Map<number, (tick:number) => void>(); let id = 0;
+    const loader = {snapshot:()=>({root}),request:vi.fn(async()=>{}),release:vi.fn(),peek:()=>ready(3), subscribe:vi.fn((cb:(event:Change)=>void)=>{changed=cb;return vi.fn();})};
     const context = {clearRect:vi.fn(), save:vi.fn(), restore:vi.fn()};
     const canvas = {width:200,height:200,clientWidth:200,clientHeight:200,getContext:()=>context,dataset:{}};
-    const controller = createAppearancePaperdoll({loader,lookApi,canvas,requestFrame:(cb:any)=>{callbacks.set(++id,cb);return id;},cancelFrame:(n:number)=>callbacks.delete(n),fit:{fitLayout:()=>({scale:1,left:0,top:0})}});
+    const controller = createAppearancePaperdoll({loader,lookApi,canvas,requestFrame:(cb:(tick:number)=>void)=>{callbacks.set(++id,cb);return id;},cancelFrame:(n:number)=>callbacks.delete(n),fit:{fitLayout:()=>({scale:1,left:0,top:0})}});
     await controller.update({look,action:'stand',dir:0});
     expect(loader.request).not.toHaveBeenCalled(); // hidden by default
     await controller.setVisible(true);
