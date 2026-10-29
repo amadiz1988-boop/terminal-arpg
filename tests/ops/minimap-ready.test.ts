@@ -1,11 +1,9 @@
 import {describe, it, expect} from 'vitest';
 import {visualSession, viewports} from '../../scripts/lib/qa-g6b-visual-fixture.mjs';
 
-// Hold only the minimap painter, not layout/ResizeObserver, Playwright's frame
-// checks or the real entry/network path. This is scheduler fault injection only.
-const holdAnimations = `
-  const scheduleFrame = window.requestAnimationFrame.bind(window);
-  window.requestAnimationFrame = callback => callback.name === 'paintMinimap' ? 0 : scheduleFrame(callback);
+// MutationObserver runs at the visibility task's microtask checkpoint, before
+// the browser can paint. No delay or interception of the renderer is needed.
+const recordReadiness = `
   window.__minimapReadySamples = [];
   new MutationObserver(records => {
     for (const record of records) {
@@ -21,20 +19,63 @@ const holdAnimations = `
   }).observe(document.documentElement, {subtree: true, attributes: true, attributeFilter: ['data-hydration-state']});
 `;
 
+// Mutations exist only in the served response, never in product files on disk.
+function transformAsset(path: string, source: string) {
+  if (path !== '/app.js') return source;
+  const mutant = process.env.MINIMAP_READY_MUTANT;
+  if (mutant === 'defer-to-paint') {
+    source = source.replaceAll("  syncMinimapCanvas($('#minimap'));\n", '');
+  } else if (mutant === 'no-resize-callback') {
+    source = source.replace("new ResizeObserver(() => {\n  cancelAnimationFrame(minimapFrame);\n  minimapFrame = requestAnimationFrame((now) => {\n    minimapLastPaint = 0;\n    paintMinimap(now);\n  });",
+      'new ResizeObserver(() => {');
+  } else if (mutant) throw new Error(`Unknown minimap mutant: ${mutant}`);
+  return recordReadiness + source;
+}
+
+const sessionOptions = {anonymous: false, transformAsset};
+
 describe.each(viewports)('minimap ready $width×$height', viewport => {
-  it('has its final square fallback dimensions at first-playable, before any animation callback', async () => {
-    const session = await visualSession(viewport, {
-      transformAsset: (path: string, source: string) => path === '/app.js' ? holdAnimations + source : source,
-    });
+  it('has square fallback dimensions when made visible, before first paint, and at first-playable', async () => {
+    const session = await visualSession(viewport, sessionOptions);
     try {
       const samples = await session.page.evaluate('window.__minimapReadySamples');
-      const first = samples.find((sample: {ready: string}) => sample.ready === 'first-playable');
-      expect(first).toBeDefined();
-      console.log('MINIMAP_FIRST_PLAYABLE', JSON.stringify({viewport, first}));
-      // The fixture has no map field/original image: the fallback must be square,
-      // with a matching backing store and displayed height before readiness.
-      expect(first.height).toBe(first.width);
-      expect(first.displayHeight).toBe(first.height);
+      // Bootstrap is recorded in the same task that makes the game visible;
+      // first-playable follows the real asynchronous entry response.
+      for (const ready of ['bootstrap', 'first-playable']) {
+        const first = samples.find((sample: {ready: string}) => sample.ready === ready);
+        expect(first).toBeDefined();
+        console.log('MINIMAP_READY', JSON.stringify({viewport, first}));
+        // This fixture has no field/original image: fallback is square, with
+        // a matching backing store and displayed height before readiness.
+        expect(first.height).toBe(first.width);
+        expect(first.displayHeight).toBe(first.height);
+      }
+      expect(session.errors).toEqual([]);
+    } finally { await session.close(); }
+  }, 90_000);
+
+  it('tracks container-only resizes without a window resize or push', async () => {
+    const session = await visualSession(viewport, sessionOptions);
+    try {
+      for (const width of [300, 340]) {
+        const size = await session.page.evaluate((width: number) => new Promise(resolve => {
+          const wrap = document.querySelector<HTMLElement>('.minimap-wrap')!;
+          const canvas = document.querySelector<HTMLCanvasElement>('#minimap')!;
+          const observer = new ResizeObserver(() => {
+            observer.disconnect();
+            // Product's observer registered first: its resize frame precedes
+            // this measurement frame, without a duration-based wait.
+            requestAnimationFrame(() => resolve({width: canvas.width, height: canvas.height,
+              displayWidth: canvas.getBoundingClientRect().width,
+              displayHeight: canvas.getBoundingClientRect().height}));
+          });
+          observer.observe(wrap);
+          wrap.style.boxSizing = 'content-box';
+          wrap.style.width = `${width}px`;
+        }), width);
+        console.log('MINIMAP_CONTAINER_RESIZE', JSON.stringify({viewport, width, size}));
+        expect(size).toEqual({width, height: width, displayWidth: width, displayHeight: width});
+      }
       expect(session.errors).toEqual([]);
     } finally { await session.close(); }
   }, 90_000);

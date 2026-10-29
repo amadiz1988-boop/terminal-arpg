@@ -4963,12 +4963,13 @@ function paintMinimap(now) {
   if (moving || now < damageFlashUntil)
     minimapFrame = requestAnimationFrame(paintMinimap);
 }
-window.addEventListener('resize', () => {
-  minimapTerrain = null;
-  minimapTerrainKey = '';
-  if (minimapLive && !minimapFrame)
-    minimapFrame = requestAnimationFrame(paintMinimap);
-});
+new ResizeObserver(() => {
+  cancelAnimationFrame(minimapFrame);
+  minimapFrame = requestAnimationFrame((now) => {
+    minimapLastPaint = 0;
+    paintMinimap(now);
+  });
+}).observe($('#minimap').closest('.minimap-wrap'));
 // G8L-211 奧丁之眼: live state stays push-only; static appearance uses the shared asset loader on demand.
 globalThis.roOdinEye?.mount({
   prepareHero: () => loadCharacterShowcase({ preload: false }),
@@ -8374,6 +8375,7 @@ async function enterGameUnguarded(latencyTrace = null, intent = captureClassicAc
   resetNativeLog(gameEntryBootstrap?.character?.charId);
   show($('#auth'), false);
   show($('#game'));
+  syncMinimapCanvas($('#minimap'));
   applyGameEntryBootstrap(gameEntryBootstrap);
   activateDeferredGameImages({ includeWorldMap: false });
   void loadGameplayModules()
