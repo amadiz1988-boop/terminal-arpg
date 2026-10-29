@@ -11,6 +11,14 @@ const changes = {
   close: ['image?.close?.();', 'void image;'],
   duplicate: ['let o = objects.get(rel);', 'let o = undefined;'],
   pin: ["const victim = [...objects.values()].filter(o => objectPriority(o) < PRIORITY[s.consumer])", "const victim = [...objects.values()].filter(o => false)"],
+  root: ['if (absent || !await loadRoot()) return;', 'if (!needs.length || absent || !await loadRoot()) return;'],
+  rootcancel: ['if (!file) { rootPromise = undefined; return undefined; }', 'if (!file) return undefined;'],
+  overlap: ['o.reserved += entry.dec; reservedBytes += entry.dec;', 'o.reserved += 0; reservedBytes += 0;'],
+  discard: ['object.images.push(await decode(frame)); frame.rgba = null;', 'object.images.push(await decode(frame));'],
+  overlapcap: ['if (!owner || !admit(entry.dec, owner)) {', 'if (!owner) {'],
+  partial: ['for (const image of object.images ?? []) { try { image?.close?.(); } catch { /* finish all partial-image cleanup */ } }', 'for (const image of []) { void image; }'],
+  failurecpu: ['for (const frame of object.sprite.frames) frame.rgba = null;', 'void object.sprite.frames;'],
+  cancelled: ['if (o.cancelled && o.decoding) { reservedBytes -= o.reserved; o.reserved = 0; o.decoding = false; }', 'if (o.cancelled && o.decoding) { o.decoding = false; }'],
 };
 if (mutation !== 'baseline') registerHooks({ load(url, context, next) {
   const result = next(url, context);
@@ -23,7 +31,73 @@ if (mutation !== 'baseline') registerHooks({ load(url, context, next) {
 const { createAppearanceLoader } = await import('../../../ops/ro-stack/dashboard/appearance-loader.mjs');
 const f = store();
 try {
-  if (mode === 'colors' || mode === 'duplicate') {
+  if (mode === 'root') {
+    const loader = createAppearanceLoader({ rootUrl: f.rootUrl, fetch: f.fetch });
+    assert.equal(f.calls.length, 0);
+    await Promise.all([loader.request('paperdoll', [], 1), loader.request('creator', [], 1)]);
+    assert.equal(loader.snapshot().root?.schema, 'ro-appearance-root-v2');
+    assert.deepEqual(loader.snapshot().root.hairMap, { M: { 2: 1 }, F: { 2: 4 } });
+    assert.deepEqual(f.calls, [f.built.rootRel]);
+    assert.equal(loader.snapshot().totalBytes, 0);
+  } else if (mode === 'rootcancel') {
+    let started, unblock, count = 0;
+    const gate = new Promise(r => { started = r; }), barrier = new Promise(r => { unblock = r; });
+    const loader = createAppearanceLoader({ rootUrl: f.rootUrl, fetch: async url => {
+      if (++count === 1) { started(); await barrier; }
+      return f.fetch(url);
+    } });
+    const first = loader.request('paperdoll', [], 1); await gate;
+    loader.release('paperdoll'); unblock(); await first;
+    await loader.request('paperdoll', [], 2);
+    assert.equal(loader.snapshot().root?.schema, 'ro-appearance-root-v2');
+    assert.equal(f.calls.length, 2);
+  } else if (mode === 'overlap') {
+    const frames = [], loader = createAppearanceLoader({ rootUrl: f.rootUrl, fetch: f.fetch, budgetBytes: 32, decode: frame => {
+      frames.push(frame); assert.equal(loader.snapshot().reservedBytes, 32);
+      assert.equal(loader.snapshot().decodedBytes, 0); return { close() {} };
+    } });
+    await loader.request('paperdoll', [need()], 1);
+    assert.equal(loader.peek(need()).status, 'ready');
+    assert.equal(loader.snapshot().totalBytes, 16); assert.equal(frames.length, 2);
+    assert.deepEqual(frames.map(frame => frame.rgba), [null, null]);
+  } else if (mode === 'overlapcap') {
+    let decodes = 0;
+    const dropped = [], loader = createAppearanceLoader({ rootUrl: f.rootUrl, fetch: f.fetch, budgetBytes: 16, decode: () => { decodes++; return { close() {} }; } });
+    loader.subscribe(undefined, event => dropped.push(event.diagnosticCode));
+    await loader.request('paperdoll', [need()], 1);
+    assert.equal(decodes, 0); assert.equal(loader.peek(need()).diagnosticCode, 'MEMORY_BUDGET');
+    assert.deepEqual(dropped, ['MEMORY_BUDGET']); assert.equal(loader.snapshot().totalBytes, 0);
+    assert.equal(loader.snapshot().objects, 0);
+    const calls = f.calls.length; await loader.request('paperdoll', [need()], 2);
+    assert.equal(f.calls.length, calls); assert.equal(decodes, 0);
+  } else if (mode === 'partial') {
+    const frames = [], closed = [], loader = createAppearanceLoader({ rootUrl: f.rootUrl, fetch: f.fetch, budgetBytes: 32, decode: frame => {
+      frames.push(frame); if (frames.length === 2) throw new Error('factory failure');
+      return { close() { closed.push(1); throw new Error('close failure'); } };
+    } });
+    await loader.request('paperdoll', [need()], 1);
+    assert.deepEqual(closed, [1]); assert.deepEqual(frames.map(frame => frame.rgba), [null, null]);
+    assert.equal(loader.peek(need()).diagnosticCode, 'INVALID_RO_ASSET');
+    assert.equal(loader.snapshot().totalBytes, 0); assert.equal(loader.snapshot().objects, 0);
+    assert.equal(loader.snapshot().failures, 1);
+    const calls = f.calls.length; await loader.request('paperdoll', [need()], 2);
+    assert.equal(f.calls.length, calls); assert.equal(frames.length, 2);
+  } else if (mode === 'cancelled') {
+    let started, unblock;
+    const gate = new Promise(r => { started = r; }), barrier = new Promise(r => { unblock = r; });
+    const frames = [], closed = [], loader = createAppearanceLoader({ rootUrl: f.rootUrl, fetch: f.fetch, budgetBytes: 32, decode: async frame => {
+      frames.push(frame); started(); await barrier; return { close() { closed.push(1); } };
+    } });
+    const pending = loader.request('paperdoll', [need()], 1); await gate;
+    loader.release('paperdoll'); assert.equal(loader.snapshot().reservedBytes, 32);
+    await loader.request('creator', [need('hair', 1)], 1);
+    assert.equal(loader.peek(need('hair', 1)).diagnosticCode, 'MEMORY_BUDGET');
+    assert.equal(frames.length, 1); assert.equal(loader.snapshot().totalBytes, 32);
+    unblock(); await pending;
+    assert.deepEqual(closed, [1]); assert.deepEqual(frames.map(frame => frame.rgba), [null]);
+    assert.equal(loader.snapshot().totalBytes, 0); assert.equal(loader.snapshot().objects, 0);
+    assert.equal(loader.peek(need()), undefined);
+  } else if (mode === 'colors' || mode === 'duplicate') {
     const loader = createAppearanceLoader({ rootUrl: f.rootUrl, fetch: f.fetch });
     if (mode === 'colors') {
       await loader.request('paperdoll', [need('hair', 0), need('hair', 1)], 1);
