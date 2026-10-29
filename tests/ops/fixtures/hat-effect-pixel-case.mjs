@@ -6,7 +6,8 @@ import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { deflateSync, inflateSync, crc32 } from 'node:zlib';
-import { key, rfxMeta, strBytes } from './hat-effect-str-case.mjs';
+import { key, strBytes } from './hat-effect-str-case.mjs';
+import { parseRfx, strToRfx } from '../../../scripts/lib/ro-hateffect-str.mjs';
 
 const root = new URL('../../../', import.meta.url);
 const vendor = new URL('third_party/robrowserlegacy/', root);
@@ -110,8 +111,8 @@ export function pixelCase(variant = 'saturating') {
     ],
   };
   const textures = [glow, panel, spark];
-  const meta = rfxMeta(spec);
-  return { variant, spec, meta, str: strBytes(spec), textures, rgba: textures.map(removeMagenta), originX: 160, originY: 150, scale: 1, startTick: 1000,
+  const str = strBytes(spec), meta = parseRfx(strToRfx(str)); // our player reads what the W0 packer writes
+  return { variant, spec, meta, str, textures, rgba: textures.map(removeMagenta), originX: 160, originY: 150, scale: 1, startTick: 1000,
     ticks: [1000, 1125, 1254.2, 1462], backdrop: backdrop(bright ? 1 : 0.5) };
 }
 
@@ -170,10 +171,22 @@ const position = [-0.5, -0.5, 0];
 const effect = new StrEffect('case.str', position, c.startTick, '');
 effect.ownerEntity = { position, direction: 0, xSize: c.spec.xSize, ySize: c.spec.ySize };
 effect.persistent = true; effect.xOffset = c.spec.xOffset; effect.yOffset = c.spec.yOffset;
+// Clamp oracle: a second, identically driven StrEffect draws the same frame into an unclamped RGBA16F buffer with the
+// canvas's own multisample count (alpha write off: the canvas has no alpha, DST_ALPHA stays 1). Where the resolved
+// unclamped value U and the canvas C disagree, or U > 1, roBrowser's [0,1] clamp changed the pixel.
+const probe = new StrEffect('case.str', position, c.startTick, '');
+probe.ownerEntity = effect.ownerEntity; probe.persistent = true; probe.xOffset = c.spec.xOffset; probe.yOffset = c.spec.yOffset;
+if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('EXT_color_buffer_float missing');
+const target = samples => { const fb = gl.createFramebuffer(), rb = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, rb);
+  if (samples) gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, gl.RGBA16F, ${WIDTH}, ${HEIGHT}); else gl.renderbufferStorage(gl.RENDERBUFFER, gl.RGBA16F, ${WIDTH}, ${HEIGHT});
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, rb);
+  if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('probe framebuffer incomplete'); return fb; };
+const canvasSamples = gl.getParameter(gl.SAMPLES), multisampled = target(canvasSamples), resolved = target(0);
+gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 const k = 35 * c.scale, W = ${WIDTH}, H = ${HEIGHT};
 const modelView = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 const projection = new Float32Array([2 * k / W, 0, 0, 0, 0, 2 * k / H, 0, 0, 0, 0, 1, 0, 2 * c.originX / W - 1, 1 - 2 * c.originY / H, 0, 1]);
-window.drawAt = tick => {
+function drawScene(strEffect, tick) {
   gl.viewport(0, 0, W, H); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
   gl.useProgram(quad); gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer);
   gl.enableVertexAttribArray(quad.attribute.aPosition); gl.vertexAttribPointer(quad.attribute.aPosition, 2, gl.FLOAT, false, 0, 0);
@@ -181,8 +194,23 @@ window.drawAt = tick => {
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   gl.enable(gl.BLEND);
   StrEffect.beforeRender(gl, modelView, projection, { near: 0, far: 0, color: [0, 0, 0] }, tick, true);
-  effect.render(gl, tick);
+  strEffect.render(gl, tick);
   StrEffect.afterRender(gl);
+}
+window.drawAt = tick => {
+  gl.bindFramebuffer(gl.FRAMEBUFFER, multisampled); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.colorMask(true, true, true, false);
+  drawScene(probe, tick);
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, multisampled); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, resolved);
+  gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, resolved);
+  const unclamped = new Float32Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.FLOAT, unclamped);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.colorMask(true, true, true, true);
+  drawScene(effect, tick);
+  const canvas = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+  // Both readbacks in screen order (top row first) for the Node side (clampProbe below).
+  const rows = (a, Type) => { const out = new Type(a.length); for (let y = 0; y < H; y++) out.set(a.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4); return new Uint8Array(out.buffer); };
+  const base64 = bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
+  window.clampProbe = { samples: canvasSamples, unclamped: base64(rows(unclamped, Float32Array)), canvas: base64(rows(canvas, Uint8Array)) };
 };
 window.ready = true;
 </script>`;
@@ -234,4 +262,59 @@ export function compare(a, b, limit = 2) {
   }
   const pixels = a.data.length / 4;
   return { max, over, overRatio: over / pixels, changedRatio: changed / pixels };
+}
+
+/**
+ * roBrowser's clamp, from the ref page's `clampProbe` (U = the same frame in an unclamped float buffer, C = its 8-bit
+ * canvas): a pixel is clamped when a channel of C is 255, U exceeds 1, or U - C exceeds `loss`/255 (a multisample edge
+ * where only some samples hit 1). `noise` counts channels where C exceeds U by more than `loss` (8-bit rounding).
+ */
+export function clampMask(probe, loss = 1) {
+  const u = new Float32Array(Uint8Array.from(Buffer.from(probe.unclamped, 'base64')).buffer), c = Buffer.from(probe.canvas, 'base64');
+  const mask = new Uint8Array(c.length / 4);
+  let clamped = 0, noise = 0;
+  for (let p = 0; p < mask.length; p++) {
+    for (let ch = 0; ch < 3; ch++) {
+      const unclamped = u[p * 4 + ch] * 255, canvas = c[p * 4 + ch];
+      if (canvas === 255 || unclamped > 255.5 || unclamped - canvas > loss) mask[p] = 1;
+      if (canvas - unclamped > loss) noise++;
+    }
+    clamped += mask[p];
+  }
+  return { mask, ratio: clamped / mask.length, noise };
+}
+
+/**
+ * Draw case `c` at every tick: the backdrop alone, roBrowser's page (with its clamp probe) and our page with `playerPath`.
+ * `ref: false` skips roBrowser (the mutation run reuses one reference for every mutant).
+ */
+export async function renderCase(browser, c, playerPath, { ref = true } = {}) {
+  const server = await startPixelServer(c, playerPath), errors = [];
+  const open = async path => {
+    const page = await browser.newPage();
+    page.on('pageerror', e => errors.push(`${path}: ${e.message}`));
+    page.on('console', m => { if (m.type() === 'error') errors.push(`${path}: ${m.text()}`); });
+    await page.setViewportSize({ width: 400, height: 360 });
+    await page.goto(server.base + path);
+    return page;
+  };
+  const drawEach = async (path, probe) => {
+    const page = await open(path), images = [], probes = [];
+    await page.waitForFunction(() => window.ready === true, null, { timeout: 30_000 });
+    for (const tick of c.ticks) {
+      await page.evaluate(t => window.drawAt(t), tick);
+      images.push(decodePng(await page.locator('#stage').screenshot()));
+      if (probe) probes.push(await page.evaluate(() => window.clampProbe));
+    }
+    await page.close();
+    return { images, probes };
+  };
+  try {
+    const page = await open('/backdrop.html');
+    server.shots.backdrop = await page.locator('#stage').screenshot();
+    await page.close();
+    const reference = ref ? await drawEach('/ref.html', true) : { images: [], probes: [] };
+    const ours = await drawEach('/ours.html', false);
+    return { errors, backdrop: decodePng(server.shots.backdrop), ref: reference.images, probes: reference.probes, ours: ours.images };
+  } finally { await server.close(); }
 }

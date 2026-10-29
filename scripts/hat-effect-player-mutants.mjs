@@ -1,7 +1,9 @@
 // G8L-211 W1 mutation check for ops/ro-stack/dashboard/hat-effect-player.mjs (not a test-* file: run by
 // tests/ops/hat-effect-player-mutants.test.ts). Each mutant is a copy of the module with one change, written to a temp
 // folder (nothing in the product tree changes); tests/ops/hat-effect-player-structure.test.ts loads it through
-// HATFX_PLAYER_MODULE and must fail.
+// HATFX_PLAYER_MODULE and must fail. Pixel mutants (shader, blend, canvas) are drawn in a browser against the `unsaturated`
+// case of tests/ops/fixtures/hat-effect-pixel-case.mjs and must exceed its 2/255-on-0.1% bound (run by
+// tests/ops/hat-effect-player-pixel-mutants.test.ts).
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -39,11 +41,28 @@ export const mutants = [
   ['delta key +Infinity delay lost', 'delay: r[DELAY] ?? Infinity,', 'delay: r[DELAY] ?? 0,'],
 ];
 
-function run(dir, [name, from, to]) {
+// "Texture not resized to a power of two" survives these (1:1 UVs, LINEAR: near-identical pixels); W2's memory accounting covers it.
+export const pixelMutants = [
+  ['pure black not discarded', ' || (fragColor.r == 0.0 && fragColor.g == 0.0 && fragColor.b == 0.0)', ''],
+  ['additive writes alpha', 'return [srcRgb, GL.ONE, GL.ZERO, GL.ONE];', 'return [srcRgb, GL.ONE, GL.ONE, GL.ONE];'],
+  ['additive drawn as normal blend', 'return [srcRgb, GL.ONE, GL.ZERO, GL.ONE];', 'return [srcRgb, GL.ONE_MINUS_SRC_ALPHA, GL.ONE, GL.ONE_MINUS_SRC_ALPHA];'],
+  ['normal blend alpha factor SRC_ALPHA', 'return [srcRgb, GL.ONE_MINUS_SRC_ALPHA, GL.ONE, GL.ONE_MINUS_SRC_ALPHA];', 'return [srcRgb, GL.ONE_MINUS_SRC_ALPHA, GL.SRC_ALPHA, GL.ONE_MINUS_SRC_ALPHA];'],
+  ['layer not premultiplied', 'premultipliedAlpha: true', 'premultipliedAlpha: false'],
+  ['shader angle sign', 'float r = radians(-uSpriteAngle);', 'float r = radians(uSpriteAngle);'],
+];
+
+// Writes the mutant to `dir`, or returns null when the anchor is missing or not unique.
+function mutate(dir, list, [name, from, to]) {
   const at = source.indexOf(from);
-  if (at < 0 || source.indexOf(from, at + 1) >= 0) return Promise.resolve({ name, code: -1, out: `MUTANT_ANCHOR ${at < 0 ? 'missing' : 'ambiguous'}` });
-  const file = join(dir, `${mutants.findIndex(m => m[0] === name)}.mjs`);
+  if (at < 0 || source.indexOf(from, at + 1) >= 0) return null;
+  const file = join(dir, `${list.findIndex(m => m[0] === name)}.mjs`);
   writeFileSync(file, source.slice(0, at) + to + source.slice(at + from.length));
+  return file;
+}
+
+function run(dir, mutant) {
+  const name = mutant[0], file = mutate(dir, mutants, mutant);
+  if (!file) return Promise.resolve({ name, code: -1, out: 'MUTANT_ANCHOR missing or ambiguous' });
   return new Promise(resolve => {
     const child = spawn(process.execPath, ['--max-old-space-size=1024', vitest, 'run', 'tests/ops/hat-effect-player-structure.test.ts'], {
       cwd: root, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, HATFX_PLAYER_MODULE: file },
@@ -67,4 +86,30 @@ export async function runMutants(parallel = 4) {
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) console.log(JSON.stringify(await runMutants(), null, 1));
+/** One browser, one roBrowser reference; each mutant (and the unmutated module as control) is drawn on our page. */
+export async function runPixelMutants() {
+  const { compare, launchBrowser, pixelCase, renderCase } = await import('../tests/ops/fixtures/hat-effect-pixel-case.mjs');
+  const c = pixelCase('unsaturated'), bound = 0.001;
+  const dir = mkdtempSync(join(tmpdir(), 'hatfx-pixel-mutants-'));
+  const browser = await launchBrowser();
+  try {
+    const reference = await renderCase(browser, c, fileURLToPath(new URL('../ops/ro-stack/dashboard/hat-effect-player.mjs', import.meta.url)));
+    const judge = (name, rendered) => {
+      const overRatio = Math.max(...rendered.ours.map((image, i) => compare(reference.ref[i], image).overRatio));
+      return { name, overRatio, errors: rendered.errors.length, killed: rendered.errors.length > 0 || overRatio > bound };
+    };
+    const control = judge('control', reference);
+    const results = [], toolErrors = reference.errors.slice();
+    for (const mutant of pixelMutants) {
+      const file = mutate(dir, pixelMutants, mutant);
+      if (!file) { toolErrors.push(`${mutant[0]}: MUTANT_ANCHOR missing or ambiguous`); continue; }
+      results.push(judge(mutant[0], await renderCase(browser, c, file, { ref: false })));
+    }
+    return { total: results.length, control, results, survived: results.filter(r => !r.killed).map(r => r.name), toolErrors };
+  } finally {
+    await browser.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) console.log(JSON.stringify(process.argv[2] === '--pixels' ? await runPixelMutants() : await runMutants(), null, 1));

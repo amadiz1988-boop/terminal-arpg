@@ -1,12 +1,13 @@
 // G8L-211 W1 (PLAN §4 layer 2): the hat-effect player issues the same draws as roBrowserLegacy's StrEffect at 43c73a22.
 // The pinned StrEffect runs unmodified in a Node child (tests/ops/fixtures/hat-effect-robrowser-oracle.mjs) on original STR
-// fixtures; our module gets the same STR as a W0 RFX1 meta and is driven with the same ticks (0..2 x maxKey every 1/60 s).
+// fixtures; our module gets the same STR through the W0 packer (strToRfx -> parseRfx, RFX1) and is driven with the same ticks (0..2 x maxKey every 1/60 s).
 import { beforeAll, describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { rfxMeta, sampleTicks, strBytes, structureCases } from './fixtures/hat-effect-str-case.mjs';
+import { sampleTicks, strBytes, structureCases } from './fixtures/hat-effect-str-case.mjs';
+import { parseRfx, strToRfx } from '../../scripts/lib/ro-hateffect-str.mjs';
 
 const playerPath = process.env.HATFX_PLAYER_MODULE ?? fileURLToPath(new URL('../../ops/ro-stack/dashboard/hat-effect-player.mjs', import.meta.url));
 const oracle = fileURLToPath(new URL('./fixtures/hat-effect-robrowser-oracle.mjs', import.meta.url));
@@ -68,7 +69,7 @@ describe('hat-effect player vs roBrowserLegacy StrEffect (43c73a22)', () => {
 
   it.each(cases.map((c, i) => [c.name, i] as const))('%s: same draws and clock at every sampled tick', (_name, index) => {
     const c = cases[index];
-    const effect = new player.HatEffect(player.strFromRfx(rfxMeta(c)), { startTick: START, xOffset: c.xOffset, yOffset: c.yOffset, xSize: c.xSize, ySize: c.ySize });
+    const effect = new player.HatEffect(player.strFromRfx(parseRfx(strToRfx(strBytes(c)))), { startTick: START, xOffset: c.xOffset, yOffset: c.yOffset, xSize: c.xSize, ySize: c.ySize });
     const frames = reference[index];
     const mismatches: string[] = [];
     let draws = 0;
