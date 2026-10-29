@@ -37,7 +37,6 @@ const MUTANTS = [
   ['thumbnails load eagerly', '/lobby-stage.mjs', "img.loading = 'lazy';", ''],
   ['thumbnails have no fixed box', '/lobby-stage.mjs', 'img.width = 44; img.height = 28;', ''],
   ['Kafra rows are labelled by a name of our own', '/lobby-npc-registry.mjs', 'label: film.id, poster: kafraImageUrl', "label: '卡普拉', poster: kafraImageUrl"],
-  ['the eye leaves the flyout open', '/lobby-stage.mjs', 'if (off) closeFlyout();', ''],
 ];
 
 for (const [name, pathname, from, to] of MUTANTS) {

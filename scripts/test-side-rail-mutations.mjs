@@ -24,7 +24,7 @@ const MUTANTS = [
   ['rail floats 20px off the right edge', '/side-rail.css', 'right: max(4px, var(--edge-x-right), env(safe-area-inset-right));', 'right: 20px;'],
   ['rail ignores the right safe-area inset', '/side-rail.css', 'right: max(4px, var(--edge-x-right), env(safe-area-inset-right));', 'right: 4px;'],
   ['rail does not scroll on a short screen', '/side-rail.css', 'overflow-y: auto;', 'overflow-y: visible;'],
-  ['rail may run over the bottom bar', '/side-rail.css', 'max-height: calc(100dvh - var(--top-bar-group-h, 58px) - var(--bottom-bar-h) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px);', 'max-height: none;'],
+  ['rail may run over the bottom bar', '/side-rail.css', 'max-height: calc(100dvh - var(--top-bar-group-h, 58px) - var(--nav-strip-h, 0px) - var(--bottom-bar-h) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px);', 'max-height: none;'],
   ['bar no longer follows a page entered from the rail', '/mobile-nav.js', "const page = document.querySelector('[data-tab].active')?.dataset.tab;", 'const page = undefined;'],
   ['lobby stage mount wipes the rail', '/lobby-stage.mjs', 'panel.prepend(stage, ui.bar);', 'panel.replaceChildren(stage, ui.bar);'],
 ];
