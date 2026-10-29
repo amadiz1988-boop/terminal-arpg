@@ -1,12 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { fixture, assertGolden } from '../../..//scripts/lib/ro-appearance-contract-case.mjs';
-import { makePack } from '../../../scripts/lib/ro-appearance-pack.mjs';
-import { decodeSpr } from '../../../scripts/lib/ro-client-image.mjs';
+import { fixture, assertGolden } from '../../scripts/lib/ro-appearance-contract-case.mjs';
+import { makePack } from '../../scripts/lib/ro-appearance-pack.mjs';
+import { decodeSpr } from '../../scripts/lib/ro-client-image.mjs';
 
 // The original SPR/ACT decoder, rather than a second RAP1 implementation, is the oracle.
 describe('browser-neutral RAP1 parser', () => {
   it('preserves original ACT metadata and indexed/RGBA pixel semantics', async () => {
-    const { parseAppearancePack } = await import('../../../ops/ro-stack/dashboard/appearance-pack.mjs');
+    const { parseAppearancePack } = await import('../../ops/ro-stack/dashboard/appearance-pack.mjs');
     const data = fixture(), pack = makePack(data.spr, data.act);
     const parsed = parseAppearancePack(new Uint8Array(pack.bytes));
     assertGolden(parsed, data.act);
