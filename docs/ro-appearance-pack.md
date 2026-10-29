@@ -1,16 +1,16 @@
-# A0 G2 RAP1 離線工具
+# A0 G2–G5 RAP1 離線工具
 
-依據 ASSET-CONTRACT v1.1 與 2026-10-29 r3：內容身份是**未壓縮 bytes 的 SHA-256 前 16 hex**。store 只有 `.br`；不建立 identity／gzip 副本，不改 Dashboard 或遊戲渲染。
+依據 ASSET-CONTRACT v1.1 與 2026-10-29 r6（§r8）：內容身份是**未壓縮 bytes 的 SHA-256 前 16 hex**。store 只有 `.br`；不建立 identity／gzip 副本，不改 Dashboard 或遊戲渲染。
 
 ## 模組
 
-- `scripts/lib/ro-appearance-pack.mjs`：`makePack(spr, act, groups?, palette?)`、`makeWriter({out})`、`buildAppearance({out, assets, client, jobMap?, hairMap?})`。
+- `scripts/lib/ro-appearance-pack.mjs`：`makePack(spr, act, groups?, palette?, direction?)`、`makeWriter({out})`、`buildAppearance({out, assets, client, jobMap?, hairMap?})`。
 - `scripts/lib/ro-appearance-consumer.mjs`：獨立 schema／limits 驗證、`parsePack(bytes)`、`decodeStoredContent(encoded, maxOutputLength?)`、`readAppearance(store, rootRel, options?)`。
 - `scripts/build-ro-appearance.mjs`：G1b inventory 選材、來源 SHA 驗證、真建置／原 ACT oracle／重跑／雙 store 比對。原始及衍生素材和建置報告一律留在 repo 外。
 
 `assets` 可列舉；共用欄位為 `kind, id, sex, job?, color?, key?, act`。body 不需 id；head／hair／robe 需正整數 id。body／robe 需 job。非 robe 傳 `spr`；robe 傳 `jobSpr`／`sharedSpr`，專屬優先。非零色需 1,024-byte `palette`，不得退回原盤。`client` 是 64 hex 的來源清單指紋。
 
-輸入列舉會依素材鍵排序；同一素材鍵重複直接拒絕。job 可含底線（騎乘職業）。`topLayer` 預設 0，只攜帶、不影響 pack 身份。目前例外表為空，只接受預設 `BBBFFFBB` pass；非預設 override 明確拒絕，後續 G4 加例外表時需同步 consumer 的獨立預期。
+輸入列舉會依素材鍵排序；同一素材鍵重複直接拒絕。job 可含底線（騎乘職業）；inventory 入口將冒號／連字號轉底線，先驗證全清單無碰撞。`topLayer` 只攜帶、不影響 pack 身份；G4 入口用 #281 的 table-only Lua 5.1 reader 讀原 Client `RobeTopLayer`，不執行任意 Lua。`scripts/data/costume-robe-layer-overrides.json` 沿用 #281 的已核准例外表（目前為空）；producer 與 consumer 同讀此表，無例外時八方向固定 `BBBFFFBB`。非表列 pass 拒絕，不自行發明視覺例外。
 
 回傳 `rootRel, state, missing, sources`。`state` 以本代 referenced 檔案計算，包含 root／shard／obj 的實際 Brotli bytes，和重跑實際寫入數 `written`。缺來源／缺色為 `MISSING_RO_ASSET`；缺完整八方向動作組為 `ACTION_MISSING`，不產該組、不猜替代。CLI 驗收選材有任何 missing 就 FAIL。
 
@@ -26,9 +26,31 @@ const firstPaint = await readAppearance(store, rootRel, {
 
 參考 reader 為驗證 assetSet 仍會檢查所有 shard；`shardRels` 只控制物件解碼與首畫預算，不是 production fetch loader。全目錄索引總量不受單一角色的 64 KiB 預算限制；每份 root ≤16 KiB、shard ≤8 KiB 仍一律檢查。
 
-單物件 encoded ≤256 KiB、decoded pixels ≤8 MiB；ACT／SPR 畫格 ≤2,048、layer ≤64、尺寸 ≤1,024。writer 每次只解開選中 SPR 畫格、只壓縮一個 pack；來源未使用畫格只掃描驗證，不配置像素。store ≤40,000 檔／1 GiB，每次選取 head＋robe ≤2,200 view。RSS 安全檢查 1.5 GiB；離線 CLI 應分 shard 選材，不把全量原檔一次載入。
+單物件 encoded 目標 ≤256 KiB、decoded pixels ≤8 MiB；僅經驗證的單 group×dir metadata v2 可例外至512 KiB（§r6），整包／group 不得例外。ACT／SPR 畫格 ≤2,048、layer ≤64、尺寸 ≤1,024。writer 在落檔前檢查物件 encoded 上限，超限不留部分物件。每次只解開選中 SPR 畫格、只壓縮一個 pack；來源未使用畫格只掃描驗證，不配置像素。writer／assemble 均採 ≤40,000 檔／1 GiB 硬限；舊20,185檔／856,069,509 B只對照，不作STOP門檻。每次選取 head＋robe ≤2,200 view。RSS 安全檢查1.5 GiB；離線CLI應分shard選材，不把全量原檔一次載入。
 
-96 MiB runtime 帳／pin／LRU、實際不收 br 的 HTTP serving、preload／CDN headers、範圍 shard 自動切割、候選部署與全量 G8 閘門不屬本片。超過 shard 預算就 STOP，不抬限制。
+96 MiB runtime 帳／pin／LRU、實際不收 br 的 HTTP serving、preload／CDN headers、候選部署不屬本片。G3 的 `--shard head:lo-hi` 逐筆唯讀載入來源，將物件寫入共用 `out/store`，私有 checkpoint 放 `out/checkpoints`；`--assemble true` 合併 checkpoint，依實際 Brotli 大小切成 ≤8 KiB 的範圍 shard，最後寫 root。相同 inventory 的呼叫邊界／順序不影響結果；重疊 entry 拒絕，不默默覆蓋。每次 ≤2,200 view、≤4,000 不同來源。產物不得放進 repo。
+
+G4 的 `--shard js:<normalized-job>-<male|female>` 產該職業性別的全部 robe；另傳 `--metadata <原 G1 inventory.json>`，用其已記錄路徑／SHA 讀 Client robe tables。`--inventory` 仍用 G1b 修正清單。分片與 assemble 必須使用同一組 inventory／metadata（兩者雜湊共同進 client 身份），缺來源只記 missing，不跨職業／view 補件。輸出路徑依實際父目錄解析並正規化 Windows 大小寫，禁止把 store／checkpoint 放進 repo。
+
+G5：`--shard js:<job>-<sex>` 同時產 body 全色／四組與 robe；`--shard hair:lo-hi` 產 style 範圍的兩性全色／四組。color0用SPR內盤，其他色只用G1列出的真PAL，缺色不退回。G1b精簡清單沒有hairMap時，`--metadata <原G1 inventory.json>` 提供對照；選材與assemble須傳相同metadata。root依性別表升為`ro-appearance-root-v2`，`hairMap={M:{lookId:style},F:{lookId:style}}`；`lookupHairStyle(root,sex,lookId)`先取性別、再查原lookId，0-based與高ID依G1，不平移。v1 reader仍只收平面數字key；只改schema、不改hairMap會拒絕。全量是否完成以任務報告／實測為準，不由小樣本PASS推定。
+
+## r3 超限組的方向拆包（ASSET-CONTRACT §r5）
+
+只有原 head／robe 合包 encoded >262,144 B 才改按原 group 拆；只有仍超限的 group 再按 dir 0–7 拆。未超組仍用 `group` key，同 entry 可有 `walk` 與 `stand|0`…`stand|7`，同 group 不可混用兩種 key，也不可漏方向。robe 的 `spr/pass/topLayer` 仍在 entry 外層。所有最終 group／direction pack 先一起預檢，再開始該原 pack 的任何落檔；單方向超限時錯誤列出該素材全部失敗的 `group|dir bytes`，不抬限、不記 missing。
+
+`direction` 只接受一個 group 與整數 0–7；依 roBrowser `Action.readActions` 原陣列順序及 `EntityRender` 的 action×8＋dir 讀取。未指定時沿用原 RAP1 metadata `{v:1,groups:{group:{d:[八方向]}}}`，single／group pack 內容格式不變。指定方向時仍為 RAP1 容器，metadata 改為 `{v:2,group:"stand",dir:3,groups:{stand:{d:[單方向]}}}`；`v:2` 是 pack metadata 版本，**不是 root v2**。consumer 嚴格驗 group、dir 與方向數，再把 shard ref key 綁到 metadata，不靠 key 列舉／排序猜方向。
+
+`makePack` 方向回傳與 `buildAppearance.sources` 額外帶 `dir`；`readAppearance.objects` 仍以實際 h16 為 key，每個值保留自己的 metadata。assetSet、enc／dec 與去重帳均依實際引用物件；assemble 既有多 ref 展開可直接沿用。CLI golden 依 sources.dir 對原 ACT 的對應方向比對。原創 `tests/ops/ro-appearance-r3-dir.test.ts` 走既有 Vitest 入口，包含 strict reader、writer→consumer／CLI、預檢及記憶體變異。
+
+r3歷史：2301男女可產方向包；2803 sit當時仍超256 KiB而STOP。現行§r6允許最小方向單位至512 KiB，不再按格拆；`buildAppearance`及分片／assemble報告列`exceptions:[{key,obj,enc}]`、`splits:{packs,groups,directions}`。packs計原合包拆組數，groups計再拆方向的組數，directions計方向part數（非唯一h16數）。全部最終方向先預檢，任何>512 KiB仍整個原pack拒絕。body／hair原本單組一包，超256 KiB時同樣只對該組拆方向；consumer嚴格綁定其metadata，不把非方向pack偽裝成例外。
+
+## r6 超大 view 延後（ASSET-CONTRACT §r8）
+
+inventory 分片 CLI 一律以 `buildAppearance({deferOversize:true})` 建置：若最終單方向仍 >524,288 B，整個素材鍵（含性別）的所有組在任何落檔前延後，`oversizeDeferred:[{key,directions:[{group,dir,enc}]}]` 記錄所有可用組的八方向實際 encoded bytes。該鍵不進 shard／sources／exceptions／splits，不冒充來源 missing；同 view 的另一性別及其後素材照常處理。每個 checkpoint、CLI 結果與 assembled generation.json 均保留清單。量測用 splits 只計實際接受的拆分，不含延後嘗試。
+
+`makeWriter` 的 >512 KiB 拒絕不變；低階 `buildAppearance` 預設維持嚴格拒絕（`deferOversize:false`），供明確要求全選材皆成功的 oracle 驗收使用。這是公開建置政策，不是 view 白名單或測試旁路；全量 CLI 無須旗標即採延後政策。不將 deferred 填回別的 view／色號、不改像素、不再按格細拆。消費端因無 entry 而省略該層，無新 fallback。
+
+完整八方向動作組須每方向至少一格；ACT 有足夠 action slots 但空 frames 仍列 `ACTION_MISSING`，不產該組；全組皆缺則不產 entry。這是既有缺動作語意，不以空動畫繞過 consumer。容量延後前會驗證全部方向 metadata／像素格式，格式錯誤仍拒絕；只有實際方向 encoded >524,288 B 才能延後。若聚合 pack 先撞 decoded cap，僅在每個方向都合法且確有 encoded 超硬限時建立整鍵延後診斷，否則保留原錯誤；不儲存超限聚合物件、不放寬最小單位上限。
 
 ## 可重現驗收
 
