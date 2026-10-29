@@ -43,19 +43,13 @@
   body.nav-sheet-mode #game .tabs .nav-ico svg { width: 25px; height: 25px; }
   body.nav-sheet-mode #game .tabs .nav-lbl { font-size: 10.5px; line-height: 1.1; letter-spacing: 0.02em; }
 
-  /* Floating glass capsule with a bright highlight under the active tab. */
+  /* Floating capsule: the glass itself is .glass-pane (game-glass.css), toggled on by mobile-nav.js. */
   body.nav-float #game .tabs {
     position: fixed;
     left: max(14px, env(safe-area-inset-left)) !important;
     right: max(14px, env(safe-area-inset-right)) !important;
     bottom: calc(14px + env(safe-area-inset-bottom)) !important;
     padding: 5px !important;
-    border: 1px solid rgb(255 255 255 / 60%) !important;
-    border-radius: 30px !important;
-    background: rgb(255 255 255 / 30%) !important;
-    -webkit-backdrop-filter: blur(24px) saturate(190%);
-    backdrop-filter: blur(24px) saturate(190%);
-    box-shadow: 0 12px 34px rgb(10 20 40 / 28%), inset 0 1px 0 rgb(255 255 255 / 70%);
   }
   body.nav-float #game .tabs > button { color: #23324a !important; border-radius: 24px !important; }
   body.nav-float #game .tabs > button.active,

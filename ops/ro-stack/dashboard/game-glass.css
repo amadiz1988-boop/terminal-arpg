@@ -22,6 +22,38 @@ body:has(#game:not(.hidden)) {
   --glass-font: 'Microsoft JhengHei', 'PingFang TC', 'Noto Sans TC', sans-serif;
 }
 
+/* Shared liquid-glass surface (G8L-211 P1-0). Values are the approved bottom-nav glass, moved here unchanged
+ * from mobile-nav.css; any surface that wants the same look adds class="glass-pane". */
+.glass-pane {
+  border: 1px solid rgb(255 255 255 / 60%);
+  border-radius: 30px;
+  background: rgb(255 255 255 / 30%);
+  -webkit-backdrop-filter: blur(24px) saturate(190%);
+  backdrop-filter: blur(24px) saturate(190%);
+  box-shadow: 0 12px 34px rgb(10 20 40 / 28%), inset 0 1px 0 rgb(255 255 255 / 70%);
+}
+
+/* Edge-hugging layout variables (DESIGN 6.3). Defined only; no rule reads them yet (P1-A/C/E/G do).
+ * Right-side twin of --edge-x is --edge-x-right because one variable cannot follow both insets. */
+:root {
+  --edge-x: 0px;
+  --edge-x-right: 0px;
+  --card-gap: 8px;
+  --card-radius: 10px;
+  --top-bar-h: 48px;
+  --bottom-bar-h: 60px;
+}
+@media (max-width: 720px) {
+  :root {
+    --edge-x: max(2px, env(safe-area-inset-left));
+    --edge-x-right: max(2px, env(safe-area-inset-right));
+    --card-gap: 4px;
+    --card-radius: 8px;
+    --top-bar-h: 44px;
+    --bottom-bar-h: 56px;
+  }
+}
+
 #game .brand {
   padding: 8px 12px;
   border: 1px solid rgb(255 255 255 / 45%);
@@ -66,7 +98,7 @@ body:has(#game:not(.hidden)) {
 }
 
 /* Main and sub tabs */
-#game .tabs,
+#game .tabs:not(.glass-pane),
 #game .ro-subtabs {
   gap: 6px;
   background: transparent !important;

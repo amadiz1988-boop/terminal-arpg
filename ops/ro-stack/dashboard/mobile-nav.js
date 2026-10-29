@@ -41,6 +41,9 @@
   const primary = ['hunt', 'quests', 'inventory', 'equipment'];
   const mobile = matchMedia('(max-width: 720px)');
   document.body.classList.add('nav-float', 'nav-sheet-mode');
+  const paintGlass = () => tabs.classList.toggle('glass-pane', mobile.matches);
+  paintGlass();
+  mobile.addEventListener('change', paintGlass);
   // G8L-243: while the chat input has focus on a phone, hide the floating bar and keep the compose
   // row inside visualViewport, above the on-screen keyboard (iOS overlays it, Android resizes).
   const chatInput = document.querySelector('#chatInput');
