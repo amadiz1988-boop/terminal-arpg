@@ -138,19 +138,17 @@ function playMerchantVoice(video) {
   void voice.play().catch(() => {});
 }
 
-function merchantFilm() {
+function merchantFilm({ music = true } = {}) {
   const video = create('video', 'merchant-film');
   Object.assign(video, { loop: true, playsInline: true, preload: 'auto', poster: MERCHANT_FILM.poster });
   video.setAttribute('playsinline', '');
   video.setAttribute('disablepictureinpicture', '');
   video.src = MERCHANT_FILM.src;
-  video.voice = new Audio(MERCHANT_VOICE);
-  video.voice.preload = 'auto';
-  video.voice.hidden = true;
-  video.muted = !forgeSoundAllowed();
+  if (music) { video.voice = new Audio(MERCHANT_VOICE); video.voice.preload = 'auto'; video.voice.hidden = true; }
+  video.muted = !music || !forgeSoundAllowed();
   video.volume = forgeVolume();
   const syncSound = () => {
-    if (video.muted) video.voice.pause();
+    if (video.muted) video.voice?.pause();
     else playMerchantVoice(video);
   };
   video.addEventListener('volumechange', syncSound);
@@ -183,9 +181,7 @@ function merchantFilm() {
     resize.disconnect();
     video.removeEventListener('volumechange', syncSound);
     video.removeEventListener('playing', syncSound);
-    video.voice.pause();
-    video.voice.removeAttribute('src');
-    video.voice.load();
+    if (video.voice) { video.voice.pause(); video.voice.removeAttribute('src'); video.voice.load(); }
     for (const sound of video.merchantEffects ?? []) { sound.pause(); sound.removeAttribute('src'); sound.load(); }
     video.merchantEffects?.clear();
   };
