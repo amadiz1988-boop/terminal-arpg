@@ -30,7 +30,7 @@
     <link rel="stylesheet" href="/hunt-settings.css" />
     <link rel="stylesheet" href="/mobile-nav.css" />
     <link rel="stylesheet" href="/game-background.css" />
-    <link rel="stylesheet" href="/compact-bar.css" />
+    <link rel="stylesheet" href="/top-bar.css" />
     <link rel="stylesheet" href="/chat-emotes.css" />
     <link rel="stylesheet" href="/character-create-glass.css" />
     <link rel="stylesheet" href="/login-register.css" />
@@ -280,8 +280,19 @@
       </div>
     </section>
     <main id="game" class="desktop hidden">
-      <header class="brand">
-        <div class="game-status-cluster">
+      <header id="topBar" class="brand top-bar">
+        <div class="top-bar-id">
+          <span id="topBarAvatar" class="top-bar-avatar glass-pane" aria-hidden="true"></span>
+          <span class="top-bar-who"><b id="topBarName" class="top-bar-name glass-pane">讀取中</b><span id="topBarStatus" class="top-bar-status" hidden></span></span>
+        </div>
+        <dl class="top-bar-stats glass-pane" aria-label="角色數值">
+          <div><dt>HP</dt><dd id="topBarHp">—</dd></div>
+          <div><dt id="topBarBaseLabel">Lv —</dt><dd id="topBarBaseExp">—</dd></div>
+          <div><dt>SP</dt><dd id="topBarSp">—</dd></div>
+          <div><dt id="topBarJobLabel">JLv —</dt><dd id="topBarJobExp">—</dd></div>
+        </dl>
+        <button id="topBarZeny" class="top-bar-zeny glass-pane" type="button" aria-expanded="false" title="Zeny（點一下看完整數字）">—</button>
+        <div class="top-bar-actions">
           <button
             id="quickAudio"
             class="quick-audio"
@@ -306,9 +317,18 @@
                 d="M9.6 5.4a3.4 3.4 0 0 1 0 5.2M11.8 3.8a6 6 0 0 1 0 8.4"
               />
               <path class="quick-audio-mute" d="M9.8 6l4 4M13.8 6l-4 4" />
-            </svg></button
-          ><span id="worldLamp" class="lamp">連線確認中</span
-          ><button id="logout" class="logout">登出</button>
+            </svg></button>
+          <button id="topBarMail" class="top-bar-icon" type="button" data-tab="mail" aria-label="郵件" title="郵件">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
+            <span id="topBarMailDot" class="top-bar-dot" role="status" aria-label="郵件提醒" hidden></span>
+          </button>
+          <button id="topBarMore" class="top-bar-icon" type="button" aria-label="更多" title="更多" aria-haspopup="true" aria-expanded="false" aria-controls="topBarMenu">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+          </button>
+        </div>
+        <div id="topBarMenu" class="top-bar-menu glass-pane" hidden>
+          <span id="worldLamp" class="lamp">連線確認中</span>
+          <button id="logout" class="logout">登出</button>
         </div>
       </header>
       <div id="supportDebugBanner" class="support-debug-banner hidden" role="status" aria-live="polite">
@@ -1403,6 +1423,7 @@
     <script src="/state-delta-view.js" defer></script>
     <script src="/command-tracking.js" defer></script>
     <script src="/state-delta-commands.js" defer></script>
+    <script type="module" src="/top-bar.mjs"></script>
     <script
       src="/app.js"
       defer

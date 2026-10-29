@@ -33,7 +33,7 @@ export async function openPage(browser, server, {width, height, mobile, insets})
   await page.goto(`http://127.0.0.1:${server.address().port}/`, {waitUntil: 'load'});
   if (insets) await (await page.context().newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', {insets});
   await page.evaluate(() => { document.getElementById('auth')?.classList.add('hidden'); document.getElementById('game').classList.remove('hidden'); });
-  await page.waitForFunction(() => document.querySelector('#game .tabs .nav-more-button') && typeof setCharacterHeader === 'function' && document.getElementById('topBar'));
+  await page.waitForFunction(() => document.querySelector('#game .tabs .nav-more-button') && typeof setCharacterHeader === 'function'); // not waiting for #topBar: a build without it must fail an assertion, not time out
   page.errors = errors;
   return page;
 }
@@ -45,28 +45,52 @@ const push = (page, p) => page.evaluate(({c, derived}) => setCharacterHeader(c, 
 const text = (page, sel) => page.evaluate(s => document.querySelector(s)?.textContent.trim(), sel);
 const box = (page, sel) => page.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return {top: r.top, left: r.left, right: r.right, bottom: r.bottom, width: r.width, height: r.height}; }, sel);
 
+export const PUSH_LONG = {c: {name: 'Aaaaaaaaaabbbbbbbbbbcccc', classId: 0}, derived: PUSH_A.derived}; // 24 characters
+export const PUSH_BIG = {c: {name: 'Aria', classId: 0}, derived: {...PUSH_A.derived, baseLevel: 175, jobLevel: 120, baseExp: 99900, jobExp: 999}};
+
+// The user's NIKKE reference, measured on 393x852 with safe-area top 59 (user 10/29 20:3x). The top bar must land within TOL of it.
+export const NIKKE = {avatarLeft: 11, avatarTop: 60, avatarSize: 40, groupBottom: 117, zenyTop: 66, zenyBottom: 90, rightEdgeGap: 0, tol: 4};
+const PIECES = ['topBarAvatar', 'topBarName', 'topBarStatus', 'topBarZeny', 'quickAudio', 'topBarMail', 'topBarMore'];
+
+// Rects of every visible piece of the bar (the stats block has no id, so it is looked up by class).
+export const measure = page => page.evaluate(pieces => {
+  const r = el => { const b = el.getBoundingClientRect(); return {top: b.top, left: b.left, right: b.right, bottom: b.bottom, width: b.width, height: b.height}; };
+  const out = {vw: innerWidth, bar: r(document.getElementById('topBar')), stats: r(document.querySelector('#topBar .top-bar-stats')), actions: r(document.querySelector('#topBar .top-bar-actions'))};
+  for (const id of pieces) { const el = document.getElementById(id); if (el && el.getClientRects().length) out[id] = r(el); }
+  out.groupBottom = Math.max(...pieces.map(id => out[id]?.bottom ?? 0), out.stats.bottom);
+  return out;
+}, PIECES);
+
 export async function topBarChecks({transform} = {}) {
   const server = await startServer(transform), browser = await chromium.launch();
   try {
     const phone = await openPage(browser, server, PHONE);
 
-    // 1. Native push drives name / level / vitals / exp / zeny; a second push replaces them.
+    // 1. Native push drives name / Lv+EXP / JLv+JEXP / vitals / zeny; a second push replaces them. The level word replaces the EXP / JOB label.
     await push(phone, PUSH_A);
     assert.equal(await text(phone, '#topBarName'), 'Aria', 'name follows the push');
-    assert.equal(await text(phone, '#topBarLevel'), 'Lv.99 / JLv.50', 'base and job level');
+    assert.equal(await text(phone, '#topBarBaseLabel'), 'Lv 99', 'EXP row label is the base level');
+    assert.equal(await text(phone, '#topBarJobLabel'), 'JLv 50', 'JOB row label is the job level');
+    assert.equal(await phone.evaluate(() => document.getElementById('topBarLevel')), null, 'no separate Lv / JLv spot any more');
     assert.equal(await text(phone, '#topBarHp'), '85%', 'HP 850/1000');
     assert.equal(await text(phone, '#topBarSp'), '25%', 'SP 30/120');
     assert.equal(await text(phone, '#topBarBaseExp'), '12.3%', 'base EXP 12345/100000 truncated to 0.1');
     assert.equal(await text(phone, '#topBarJobExp'), '50.0%', 'job EXP 500/1000');
     assert.equal(await text(phone, '#topBarZeny'), '1.2M', 'zeny 1234567 abbreviated');
+    const words = () => phone.evaluate(() => document.getElementById('topBar').innerText);
+    assert.doesNotMatch(await words(), /EXP|JOB/, 'the old EXP / JOB label words are gone');
     await push(phone, PUSH_B);
     assert.equal(await text(phone, '#topBarName'), 'Bram', 'name replaced by the next push');
-    assert.equal(await text(phone, '#topBarLevel'), 'Lv.12 / JLv.7');
+    assert.equal(await text(phone, '#topBarBaseLabel'), 'Lv 12', 'label follows a level change');
+    assert.equal(await text(phone, '#topBarJobLabel'), 'JLv 7', 'label follows a job level change');
     assert.equal(await text(phone, '#topBarHp'), '0%', 'dead HP shows 0%');
     assert.equal(await text(phone, '#topBarSp'), '100%');
     assert.equal(await text(phone, '#topBarBaseExp'), 'MAX', 'max level shows MAX, not a percent');
     assert.equal(await text(phone, '#topBarJobExp'), '—', 'unknown exp requirement shows a dash');
     assert.equal(await text(phone, '#topBarZeny'), '999');
+    await push(phone, PUSH_BIG);
+    assert.equal(await text(phone, '#topBarBaseLabel'), 'Lv 175', 'three-digit base level');
+    assert.equal(await text(phone, '#topBarJobLabel'), 'JLv 120', 'three-digit job level');
 
     // 2. Zeny: tap shows the full number, tap again shortens.
     await push(phone, PUSH_A);
@@ -88,8 +112,7 @@ export async function topBarChecks({transform} = {}) {
     await phone.evaluate(() => writeAfkStatus('掛機中'));
     await phone.evaluate(() => writeAfkStatus(null));
     assert.equal((await status()).hidden, true, 'no status after the push is gone');
-    const words = await phone.evaluate(() => document.getElementById('topBar').innerText);
-    assert.doesNotMatch(words, /AUTO_FARM|IDLE|SUPPLY|STUCK|PERSISTENT|RESPAWN|DEAD/, 'no internal state code leaks into the bar');
+    assert.doesNotMatch(await words(), /AUTO_FARM|IDLE|SUPPLY|STUCK|PERSISTENT|RESPAWN|DEAD/, 'no internal state code leaks into the bar');
 
     // 4. No new request: rendering reads only what the push already carried.
     const calls = await phone.evaluate(({a, b}) => {
@@ -106,44 +129,75 @@ export async function topBarChecks({transform} = {}) {
     assert.equal(await dot({count: 2, unread: 0}), '', 'read mail hides it');
     assert.equal(await dot({count: 150, unread: 0}), '!', 'a full mailbox shows !');
 
-    // 6. Every bottom tab keeps the bar on screen, in place, on top, and the page starts below it.
-    await push(phone, PUSH_A);
+    // 6. Every bottom tab keeps the pieces on screen, in place, on top, and the page starts below them.
+    await push(phone, PUSH_A); await phone.evaluate(() => writeAfkStatus('掛機中'));
     const tabs = await phone.evaluate(() => [...document.querySelectorAll('#game .tabs [data-tab]')].map(b => b.dataset.tab));
     assert.ok(tabs.length >= 5, `bottom tabs found: ${tabs}`);
     for (const tab of tabs) {
       await phone.evaluate(t => document.querySelector(`#game .tabs [data-tab="${t}"]`).click(), tab);
       await phone.waitForFunction(t => document.getElementById(t)?.classList.contains('active'), tab);
       const m = await phone.evaluate(() => {
-        const bar = document.getElementById('topBar'), r = bar.getBoundingClientRect(), n = document.getElementById('topBarName').getBoundingClientRect();
-        const hit = document.elementFromPoint(n.left + n.width / 2, n.top + n.height / 2);
+        scrollTo(0, 0);
+        const bar = document.getElementById('topBar'), cs = getComputedStyle(bar), r = bar.getBoundingClientRect();
+        const onTop = ['topBarAvatar', 'topBarName', 'topBarZeny', 'quickAudio', 'topBarMore'].every(id => { const b = document.getElementById(id).getBoundingClientRect(); return document.getElementById(id).contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)); });
         const first = [...document.getElementById('game').children].filter(e => e !== bar && getComputedStyle(e).position !== 'fixed' && e.getClientRects().length).map(e => e.getBoundingClientRect().top).sort((a, b) => a - b)[0];
-        return {top: r.top, left: r.left, width: r.width, height: r.height, onTop: bar.contains(hit), visible: getComputedStyle(bar).visibility === 'visible' && getComputedStyle(bar).display !== 'none', firstContent: first, vw: innerWidth};
+        return {top: r.top, left: r.left, width: r.width, onTop, visible: cs.visibility === 'visible' && cs.display !== 'none', position: cs.position, firstContent: first, vw: innerWidth};
       });
-      assert.ok(m.visible && m.onTop, `top bar visible and on top at tab ${tab}`);
-      assert.deepEqual([m.top, m.left, m.width, m.height], [0, 0, m.vw, 44 + 59], `top bar is flush top/left/right and 44px + 59px inset tall at tab ${tab}`);
-      assert.ok(m.firstContent >= m.height - 0.5, `page content starts below the bar at tab ${tab} (${m.firstContent} < ${m.height})`);
+      const g = (await measure(phone)).groupBottom;
+      assert.ok(m.visible && m.onTop, `top bar pieces visible and on top at tab ${tab}`);
+      assert.deepEqual([m.position, m.top, m.left, m.width], ['fixed', 0, 0, m.vw], `top bar is anchored to the top/left/right edges at tab ${tab}`);
+      assert.ok(m.firstContent >= g - 0.5, `page content starts below the pieces at tab ${tab} (${m.firstContent} < ${g})`);
     }
 
-    // 7. Safe-area top 59: the background reaches y=0 while every piece of content sits below the notch.
-    const content = await phone.evaluate(() => ['topBarName', 'topBarLevel', 'topBarHp', 'topBarZeny', 'quickAudio', 'topBarMail', 'topBarMore'].map(id => [id, document.getElementById(id).getBoundingClientRect().top]));
-    for (const [id, top] of content) assert.ok(top >= 59, `${id} top ${top} is below the 59px safe area`);
-    const glass = await phone.evaluate(() => { const cs = getComputedStyle(document.getElementById('topBar')); return {pane: document.getElementById('topBar').classList.contains('glass-pane'), bf: cs.backdropFilter, radius: cs.borderTopLeftRadius, shadowWidth: cs.borderLeftWidth}; });
-    assert.ok(glass.pane && glass.bf !== 'none', 'same glass as the bottom bar');
-    assert.equal(glass.radius, '0px', 'flush bar has no corner radius');
-    const over = await phone.evaluate(() => { const b = document.getElementById('topBar'); return b.scrollWidth - b.clientWidth; });
-    assert.ok(over <= 0, `no horizontal overflow at 393px (${over})`);
-    for (const id of ['quickAudio', 'topBarMail', 'topBarMore', 'topBarZeny']) {
-      const r = await box(phone, '#' + id);
-      assert.ok(r.width >= 32 && r.height >= 32, `${id} icon target >= 32px (${r.width}x${r.height})`);
-    }
-    // Tap target 44px: the button's hit area reaches 44px even though the icon is 32px.
+    // 7. Safe-area top 59: every piece sits below the notch. The bar itself has no plate: no background, blur, shadow, border.
+    const at59 = await measure(phone);
+    for (const id of PIECES) if (at59[id]) assert.ok(at59[id].top >= 59, `${id} top ${at59[id].top} is below the 59px safe area`);
+    assert.ok(at59.stats.top >= 59, 'stats block is below the notch');
+    const plate = await phone.evaluate(() => { const cs = getComputedStyle(document.getElementById('topBar')); return {bg: cs.backgroundColor, bgImage: cs.backgroundImage, bf: cs.backdropFilter, shadow: cs.boxShadow, border: cs.borderTopWidth, pe: cs.pointerEvents}; });
+    assert.deepEqual(plate, {bg: 'rgba(0, 0, 0, 0)', bgImage: 'none', bf: 'none', shadow: 'none', border: '0px', pe: 'none'}, 'no full-width plate behind the pieces; the gaps between them pass taps');
+    const glass = await phone.evaluate(() => ['#topBarAvatar', '#topBarName', '#topBar .top-bar-stats', '#topBarZeny'].map(s => { const el = document.querySelector(s); return el.classList.contains('glass-pane') && getComputedStyle(el).backdropFilter !== 'none'; }));
+    assert.deepEqual(glass, [true, true, true, true], 'each floating piece carries the shared glass look');
+    assert.ok(at59.stats.right <= at59.topBarZeny.left && at59.topBarZeny.right <= at59.actions.left, `stats / zeny / buttons do not overlap (${at59.stats.right} ${at59.topBarZeny.left} ${at59.topBarZeny.right} ${at59.actions.left})`);
+    // Icon buttons: 32px glyph inside a hit area of at least 40x44; the hit area must answer clicks at its corners.
     for (const id of ['quickAudio', 'topBarMail', 'topBarMore']) {
-      const ok = await phone.evaluate(i => { const r = document.getElementById(i).getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-        return [[-21, 0], [21, 0], [0, -21], [0, 21]].every(([dx, dy]) => document.getElementById(i).contains(document.elementFromPoint(cx + dx, cy + dy))); }, id);
-      assert.ok(ok, `${id} is tappable within 44px`);
+      const r = at59[id];
+      assert.ok(r.width >= 40 && r.height >= 44, `${id} hit area >= 40x44 (${r.width}x${r.height})`);
+      const ok = await phone.evaluate(i => { const e = document.getElementById(i), r = e.getBoundingClientRect();
+        return [[3, 3], [r.width - 3, 3], [3, r.height - 3], [r.width - 3, r.height - 3]].every(([dx, dy]) => e.contains(document.elementFromPoint(r.left + dx, r.top + dy))); }, id);
+      assert.ok(ok, `${id} answers taps across its whole hit area`);
     }
+    assert.ok(at59.topBarZeny.height >= 24, 'zeny chip is at least 24px tall');
 
-    // 8. 更多 entry keeps the existing logout and server lamp reachable.
+    // 8. Edge spacing equals the user's NIKKE reference (393x852, safe-area top 59), within 4px.
+    const near = (actual, want, what) => assert.ok(Math.abs(actual - want) <= NIKKE.tol, `${what}: ${actual} vs NIKKE ${want} (tolerance ${NIKKE.tol})`);
+    near(at59.topBarAvatar.left, NIKKE.avatarLeft, 'avatar left edge x');
+    near(at59.topBarAvatar.top, NIKKE.avatarTop, 'avatar top edge y');
+    near(at59.topBarAvatar.width, NIKKE.avatarSize, 'avatar diameter');
+    near(at59.groupBottom, NIKKE.groupBottom, 'bottom edge of the whole top group');
+    near(at59.topBarZeny.top, NIKKE.zenyTop, 'zeny chip top');
+    near(at59.topBarZeny.bottom, NIKKE.zenyBottom, 'zeny chip bottom');
+    near(at59.vw - at59.actions.right, NIKKE.rightEdgeGap, 'right button group distance to the screen right edge');
+    console.log('NIKKE-COMPARE', JSON.stringify({avatarLeft: at59.topBarAvatar.left, avatarTop: at59.topBarAvatar.top, groupBottom: at59.groupBottom, zenyTop: at59.topBarZeny.top, zenyBottom: at59.topBarZeny.bottom, rightGap: at59.vw - at59.actions.right}));
+    // The name sits directly under the avatar (same column, touching), as in the reference.
+    assert.ok(at59.topBarName.left >= at59.topBarAvatar.left - 1 && at59.topBarName.top >= at59.topBarAvatar.bottom - 1 && at59.topBarName.top - at59.topBarAvatar.bottom <= 4, 'name sits right under the avatar');
+
+    // 9. Long name (24 chars) is cut with an ellipsis and never widens or moves the pieces; three-digit levels still fit.
+    const before = await measure(phone);
+    await push(phone, PUSH_LONG);
+    const longName = await phone.evaluate(() => { const b = document.getElementById('topBarName'); return {cut: b.scrollWidth > b.clientWidth, overflow: getComputedStyle(b).textOverflow, wrap: getComputedStyle(b).whiteSpace}; });
+    assert.deepEqual(longName, {cut: true, overflow: 'ellipsis', wrap: 'nowrap'}, '24-character name is shortened with an ellipsis, one line');
+    const longM = await measure(phone);
+    assert.equal(longM.topBarName.height, before.topBarName.height, 'long name does not grow the pill');
+    assert.ok(longM.topBarName.width <= 76 + 0.5, `long name pill stays at most 76px wide (${longM.topBarName.width})`);
+    for (const id of ['topBarAvatar', 'topBarZeny', 'quickAudio']) assert.deepEqual([longM[id].left, longM[id].top], [before[id].left, before[id].top], `${id} does not move for a long name`);
+    assert.equal(longM.groupBottom, before.groupBottom, 'group height unchanged by a long name');
+    await push(phone, PUSH_BIG); await phone.evaluate(() => writeAfkStatus('補給中'));
+    const big = await measure(phone);
+    assert.ok(big.stats.right <= big.topBarZeny.left && big.topBarZeny.right <= big.actions.left && big.actions.right <= big.vw, `three-digit levels fit without overlap (${JSON.stringify([big.stats.right, big.topBarZeny.left, big.topBarZeny.right, big.actions.left])})`);
+    assert.equal(await phone.evaluate(() => { const b = document.getElementById('topBarStats') ?? document.querySelector('#topBar .top-bar-stats'); return b.scrollWidth - b.clientWidth; }), 0, 'stats block does not overflow itself');
+    await push(phone, PUSH_A);
+
+    // 10. 更多 entry keeps the existing logout and server lamp reachable.
     assert.equal(await phone.evaluate(() => document.getElementById('topBarMenu').hidden), true, 'menu starts closed');
     await phone.click('#topBarMore');
     const menu = await phone.evaluate(() => { const m = document.getElementById('topBarMenu'), r = m.getBoundingClientRect(), l = document.getElementById('logout').getBoundingClientRect();
@@ -153,23 +207,26 @@ export async function topBarChecks({transform} = {}) {
     await phone.click('#topBarMore');
     assert.equal(await phone.evaluate(() => document.getElementById('topBarMenu').hidden), true, '更多 toggles closed');
 
-    // 9. Side insets (landscape notch): content leaves the inset, background stays flush.
+    // 11. Side insets (landscape notch): pieces leave the inset.
     await (await phone.context().newCDPSession(phone)).send('Emulation.setSafeAreaInsetsOverride', {insets: {top: 0, bottom: 0, left: 20, right: 30}});
-    const side = await phone.evaluate(() => ({left: document.getElementById('topBarName').getBoundingClientRect().left, right: document.getElementById('topBarMore').getBoundingClientRect().right, bar: document.getElementById('topBar').getBoundingClientRect().width, vw: innerWidth}));
-    assert.ok(side.left >= 20 && side.right <= side.vw - 30 && side.bar === side.vw, `side insets respected: ${JSON.stringify(side)}`);
+    const side = await measure(phone);
+    assert.ok(side.topBarAvatar.left >= 20 && side.actions.right <= side.vw - 30 + 0.5, // 0.5px: device-pixel rounding of the injected inset
+     `side insets respected: ${JSON.stringify([side.topBarAvatar.left, side.actions.right, side.vw])}`);
     assert.deepEqual(phone.errors, [], 'no page errors on the phone');
     await phone.close();
 
-    // 10. Android 412x915 (inset 24) and desktop 1440x900 (no inset, 48px bar).
+    // 12. Android 412x915 (inset 24) and desktop 1440x900 (no inset, pieces in the 980px column).
     const android = await openPage(browser, server, ANDROID); await push(android, PUSH_A);
-    const a = await box(android, '#topBar'); assert.deepEqual([a.top, a.left, a.width, a.height], [0, 0, 412, 44 + 24], 'android bar');
-    assert.ok((await box(android, '#topBarName')).top >= 24, 'android content below the status bar inset');
+    const a = await measure(android);
+    assert.ok(a.topBarAvatar.top >= 24 && Math.abs(a.topBarAvatar.top - 25) <= 4 && Math.abs(a.groupBottom - 82) <= 4, `android pieces start right below the 24px inset: ${a.topBarAvatar.top} / ${a.groupBottom}`);
+    assert.equal(412 - a.actions.right, 0, 'android buttons flush right');
     await android.close();
     const desk = await openPage(browser, server, DESKTOP); await push(desk, PUSH_A);
-    const d = await box(desk, '#topBar'); assert.deepEqual([d.top, d.left, d.width, d.height], [0, 0, 1440, 48], 'desktop bar is full width, 48px');
-    const dm = await desk.evaluate(() => ['topBarName', 'topBarMore'].map(id => document.getElementById(id).getBoundingClientRect()).map(r => [r.left, r.right]));
-    assert.ok(dm[0][0] >= 230 && dm[1][1] <= 1210, `desktop content stays in the 980px column: ${JSON.stringify(dm)}`);
-    assert.equal(await desk.evaluate(() => getComputedStyle(document.getElementById('topBar')).backdropFilter !== 'none'), true, 'desktop bar is glass too');
+    const d = await measure(desk);
+    assert.deepEqual([d.bar.top, d.bar.left, d.bar.width], [0, 0, 1440], 'desktop bar spans the top edge');
+    assert.ok(d.topBarAvatar.left >= 230 && d.actions.right <= 1210, `desktop pieces stay in the 980px column: ${d.topBarAvatar.left} ${d.actions.right}`);
+    assert.equal(await desk.evaluate(() => getComputedStyle(document.getElementById('topBar')).backdropFilter), 'none', 'desktop has no plate either');
+    assert.equal(await desk.evaluate(() => getComputedStyle(document.querySelector('#topBar .top-bar-stats')).backdropFilter !== 'none'), true, 'desktop pieces are glass');
     assert.deepEqual(desk.errors, [], 'no page errors on the desktop');
     await desk.close();
   } finally { await browser.close(); server.close(); }

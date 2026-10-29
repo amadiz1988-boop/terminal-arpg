@@ -5424,6 +5424,7 @@ function setCharacterHeader(c, derived) {
     ? `${Number(derived.weight)} / ${Number(derived.maxWeight)}` : '—';
   $('#zeny').textContent = zeny === null ? '—' : zeny.toLocaleString();
   $('#location').textContent = `${mapNames[map] ?? map ?? '—'} (${x ?? '—'}, ${y ?? '—'})`;
+  globalThis.TopBar?.render({ name: c.name, baseLevel, jobLevel, hp, maxHp, sp, maxSp, zeny, baseExp, baseExpMax, jobExp, jobExpMax, baseMaxed: derived?.baseLevelMaxed === true, jobMaxed: derived?.jobLevelMaxed === true });
 }
 function expProgressText(current, required, maxed = false) {
   if (!finiteNumber(current)) return '—';
@@ -6305,6 +6306,7 @@ function writeAfkStatus(label) {
   if (document.title !== title) document.title = title;
   if (element) element.hidden = label === null;
   if (element && element.textContent !== text) element.textContent = text;
+  globalThis.TopBar?.setStatus(label);
 }
 const afkLabelHold = globalThis.StateDelta?.createLabelHold({ write: writeAfkStatus }); // 補給中 is shown at least 1.5 s so a short supply is never skipped (G8L-211, single helper).
 // G8L-211: supply is a fixed part of the farm loop (no player switch), so the summary cell always shows the
