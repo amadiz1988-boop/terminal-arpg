@@ -1,6 +1,6 @@
 # A0 G2–G5 RAP1 離線工具
 
-依據 ASSET-CONTRACT v1.1 與 2026-10-29 r3：內容身份是**未壓縮 bytes 的 SHA-256 前 16 hex**。store 只有 `.br`；不建立 identity／gzip 副本，不改 Dashboard 或遊戲渲染。
+依據 ASSET-CONTRACT v1.1 與 2026-10-29 r4（§r6）：內容身份是**未壓縮 bytes 的 SHA-256 前 16 hex**。store 只有 `.br`；不建立 identity／gzip 副本，不改 Dashboard 或遊戲渲染。
 
 ## 模組
 

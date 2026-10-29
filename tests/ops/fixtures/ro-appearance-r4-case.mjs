@@ -157,7 +157,7 @@ export async function cliCase() {
     assert.equal((await consumer.readAppearance(join(dir,'acceptance','store-a'),acceptance.rootRel)).root.schema,'ro-appearance-root-v2');
     // G1b intentionally preserves only categories/files/palettes; G1 metadata owns the lookup tables.
     const patched=join(dir,'inventory-g1b.json'),patchedOut=join(dir,'patched');
-    const {hairMap: omitted,...withoutMaps}=inventory;writeFileSync(patched,JSON.stringify(withoutMaps));
+    const {hairMap: _omitted,...withoutMaps}=inventory;writeFileSync(patched,JSON.stringify(withoutMaps));
     const patchedRun=args=>{const r=spawnSync(process.execPath,['--max-old-space-size=512',cli,'--inventory',patched,'--metadata',inv,'--out',patchedOut,...args],{encoding:'utf8',timeout:60000});assert.equal(r.error,undefined);assert.equal(r.status,0,r.stderr);return JSON.parse(r.stdout);};
     patchedRun(['--raw',raw,'--shard','hair:1-1']);patchedRun(['--raw',raw,'--shard','js:ninja_cash_mount-male']);
     const patchedResult=patchedRun(['--assemble','true']),patchedLoaded=await consumer.readAppearance(join(patchedOut,'store'),patchedResult.rootRel);
