@@ -2,15 +2,16 @@
 // Sources, independent of the implementation: DESIGN 6.1/6.3/6.4 (E:/codex-task-data/g211-lobby-design/DESIGN.md) and
 // DECISIONS 2026-10-29 16:57 ("上下列都可以很貼邊緣"): page edge 2px, card gap 4px, card radius 8px, last card sits right above the bar.
 import assert from 'node:assert/strict';
-import {measureEdges} from './lobby-edge-measure.mjs';
+import {measureEdges, VIEWPORTS} from './lobby-edge-measure.mjs';
 
 // Desktop baseline measured on origin/feat/G8L-211-lobby-p1-c (34b5f23ed) with the same fixture: nothing may move on a desktop.
 // Hunt is 240 normally and 100 while the enlarged World Tree minimap is shown (world-tree-minimap.css:2-4, appears after the state push, timing varies).
 const DESKTOP_BEFORE = {left: [240], right: [240], hunt: [240, 100]};
 const channels = css => css.match(/\d+(\.\d+)?/g).slice(0, 3).map(Number);
 
-export async function runEdgeChecks({transform, shotDir = null} = {}) {
-  const results = await measureEdges({transform, shotDir});
+// `only` narrows the run to named viewports (the mutation test needs just the viewport its mutant lives in).
+export async function runEdgeChecks({transform, shotDir = null, only = null} = {}) {
+  const results = await measureEdges({transform, shotDir, viewports: only ? VIEWPORTS.filter(v => only.includes(v.name)) : VIEWPORTS});
   for (const {vp, html, rows, pets} of results) {
     const label = id => `${vp.name} ${id}: `;
     // html background is what iOS 26 Safari samples for the status bar: dark, and not the old green.

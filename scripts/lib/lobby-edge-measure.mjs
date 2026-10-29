@@ -76,6 +76,7 @@ export async function measureEdges({transform = (_p, text) => text, viewports = 
       await new Promise(resolve => fixture.server.listen(0, '127.0.0.1', resolve));
       const context = await browser.newContext({viewport: {width: vp.width, height: vp.height}, isMobile: vp.mobile, hasTouch: vp.mobile});
       try {
+        context.setDefaultTimeout(120000); // real browser on a shared CI box: never rely on the 30s default
         await context.route(SERVED, async route => {
           const pathname = new URL(route.request().url()).pathname;
           const response = await route.fetch();
