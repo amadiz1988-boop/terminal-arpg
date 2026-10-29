@@ -65,6 +65,7 @@
     'derived.weight': {cells: ['weight']}, 'derived.maxWeight': {cells: ['weight']},
     'derived.inventorySlots': {cells: []}, // F038: model only, no slot-count field on screen
     'character.zeny': {cells: ['zeny', 'skills']}, 'derived.zeny': {cells: ['zeny', 'skills']},
+    'derived.gachaTokens': {cells: []}, // model only until the top bar (P1-A) adds its cell
     'character.map': {cells: ['location', 'minimap', 'music', 'jobRoute']},
     'derived.map': {cells: ['location', 'minimap', 'music', 'jobRoute']},
     'character.x': {cells: ['location', 'minimap']}, 'character.y': {cells: ['location', 'minimap']},
@@ -131,6 +132,7 @@
     hp: ['character.hp', 'character.maxHp', 'derived.hp', 'derived.maxHp'],
     sp: ['character.sp', 'character.maxSp', 'derived.sp', 'derived.maxSp'],
     zeny: ['character.zeny', 'derived.zeny'],
+    wallet: ['derived.gachaTokens'],
     weight: ['derived.weight', 'derived.maxWeight'],
     slots: ['derived.inventorySlots'],
     supply: ['derived.supplyCycle', 'derived.supplyPhase', 'derived.supplyItemId', 'derived.supplyItemAmount', 'running'],

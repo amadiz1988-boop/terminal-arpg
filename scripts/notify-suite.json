@@ -157,6 +157,7 @@
     "scripts/test-g211-w2b-asset-versions.mjs",
     "scripts/test-g211-w6a-state-apply.mjs",
     "scripts/test-g211-wake-bound.mjs",
+    "scripts/test-g211-wallet-push.mjs",
     "scripts/test-g285-combat-push.mjs",
     "scripts/test-item-supply-wing-guard.mjs",
     "scripts/test-kafra-rejection.mjs",

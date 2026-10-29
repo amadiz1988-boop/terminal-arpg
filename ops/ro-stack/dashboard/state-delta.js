@@ -85,6 +85,8 @@
     pair(f.sp, 'sp', 'maxSp', derived);
     pair(f.weight, 'weight', 'maxWeight', derived);
     if (f.zeny !== undefined) { character.zeny = f.zeny; derived.zeny = f.zeny; }
+    // Gacha token balance (Native SUPPLY bit, pa_gacha::wallet). Never received stays undefined: the top bar hides the cell.
+    if (Number.isSafeInteger(f.wallet) && f.wallet >= 0) derived.gachaTokens = f.wallet;
     if (f.map !== undefined) character.map = f.map;
     if (f.x !== undefined) { character.x = f.x; derived.playerX = f.x; }
     if (f.y !== undefined) { character.y = f.y; derived.playerY = f.y; }
