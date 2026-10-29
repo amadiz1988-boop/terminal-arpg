@@ -38,11 +38,21 @@ export function createCombatLog({ renderEvent, renderMarker, renderBatch, diagno
       else renderMarker(entry, entry.replay);
     }
   };
-  // The LOG is a timeline subscriber like the others; it keeps no clock of its own (DESIGN §3.3).
+  // The LOG is a timeline subscriber like the others; it keeps no clock of its own (DESIGN §3.3). Rows are drawn one
+  // batch per pass, like one frame was before the timeline (G8L-285: one layout read and one scroll), and a gap marker
+  // waits for the live row that follows it in its frame, so it is never shown ahead of that row.
+  let due = [], handling = false;
+  const leads = new WeakMap(); // row -> markers drawn just before it
+  const drawDue = () => {
+    if (handling || !due.length) return;
+    const entries = due.flatMap(entry => [...(leads.get(entry.row) ?? []), entry]);
+    due = [];
+    show(entries);
+  };
   timeline?.subscribe(cue => {
-    if (cue.kind === 'logRow' && cue.row) show([{ kind: 'event', row: cue.row, timed: true, at: cue.t, historical: cue.historical === true,
-      segments: cue.segments ?? 0 }]);
-  });
+    if (cue.kind === 'logRow' && cue.row) due.push({ kind: 'event', row: cue.row, timed: true, at: cue.t,
+      historical: cue.historical === true, segments: cue.segments ?? 0 });
+  }, drawDue);
   return {
     timeline,
     handle(frame, context) {
@@ -60,7 +70,8 @@ export function createCombatLog({ renderEvent, renderMarker, renderBatch, diagno
           const row = projectPlayerCombatEvent(entry.event, lineForEvent, { pushed: true });
           const replay = entry.event.replay === true;
           timed.push({ event: entry.event, row: row && { ...row, replay }, replay });
-          if (row && !timeline && row.eventType !== 'ATTACK_ACT') batch.push({ kind: 'event', row: { ...row, replay } });
+          if (timeline) batch.push({ kind: 'timed', item: timed.at(-1) });
+          else if (row && row.eventType !== 'ATTACK_ACT') batch.push({ kind: 'event', row: { ...row, replay } });
         } else {
           if (entry.unexplained) diagnose('combat_unexplained_gap', entry.count,
             { cid: entry.cid, epoch: entry.epoch, from: entry.from, to: entry.to });
@@ -70,8 +81,26 @@ export function createCombatLog({ renderEvent, renderMarker, renderBatch, diagno
           batch.push({ ...entry, cursor: entry.cursor ?? next?.event.cursor, replay });
         }
       }
-      if (timeline && !result.error) timeline.ingest({ frameTs: frame.ts, events: timed });
-      show(batch);
+      if (!timeline) show(batch);
+      else {
+        // Rows the timeline emits now (replays) stay in frame order with the markers; one draw for the frame.
+        handling = true;
+        let waiting;
+        try { waiting = result.error ? new Set() : timeline.ingest({ frameTs: frame.ts, events: timed }); }
+        finally { handling = false; }
+        const now = new Map(due.map(entry => [entry.row, entry]));
+        due = [];
+        const entries = [];
+        let markers = [];
+        for (const entry of batch) {
+          if (entry.kind !== 'timed') { markers.push(entry); continue; }
+          const { item } = entry;
+          if (item.row && waiting.has(item.event.eventId)) { leads.set(item.row, [...(leads.get(item.row) ?? []), ...markers]); markers = []; }
+          else if (now.has(item.row)) { entries.push(...markers, now.get(item.row)); markers = []; }
+        }
+        entries.push(...markers);
+        if (entries.length) show(entries);
+      }
       // Keep every displayed ID, bounded above the LOG's 220 DOM rows.
       const character = state.characters[frame.cid];
       if (character?.events.length > 5000) character.events = character.events.slice(-5000);

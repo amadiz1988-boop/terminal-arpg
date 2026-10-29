@@ -30,7 +30,7 @@ const cases = [
   { name: 'miss-on-target', pattern: '^C9 miss', edits: [['const on = f.dmg ? f.t : f.s;', 'const on = f.t;']] },
   { name: 'skill-single-number', pattern: '^C9 miss', edits: [['for (let i = 0; i < count; i++) hit(f.dmg / count, attackMT + C_MULTIHIT_DELAY * i', 'for (let i = 0; i < 1; i++) hit(f.dmg / count, attackMT + C_MULTIHIT_DELAY * i']] },
   { name: 'resubscribe-replays', pattern: '^C6 a picture', edits: [['const emit = cue => { for (const fn of subscribers) fn(cue); };', 'const sent = []; const emit = cue => { sent.push(cue); for (const fn of subscribers) fn(cue); };'],
-    ['subscribe(fn) { subscribers.add(fn); return', 'subscribe(fn) { for (const cue of sent) if (cue.kind === \'hit\') fn(cue); subscribers.add(fn); return']] },
+    ['subscribe(fn, passEnd) {', 'subscribe(fn, passEnd) { for (const cue of sent) if (cue.kind === \'hit\') fn(cue);']] },
   { name: 'late-cues-replayed', pattern: '^q2 hidden tab', edits: [["if (late && cue.kind !== 'logRow') {", 'if (false) {']] },
   { name: 'combat-hit-cued', pattern: '^q1 COMBAT_HIT', edits: [["if (event.eventType === 'COMBAT_HIT') continue;", '']] },
   { name: 'cue-twice', pattern: '^C2 double attack', edits: [['pending = pending.filter(cue => cue.t > now);', 'pending = pending.filter(cue => cue.t >= now - 16);']] },

@@ -205,6 +205,7 @@ export function createCombatTimeline({ clock = defaultClock(), delayMs = COMBAT_
   historyMs = COMBAT_TIMELINE.historyMs, profile = () => null, diagnose = () => {} } = {}) {
   const serverClock = createServerClock();
   const subscribers = new Set();
+  const passEnds = new Set(); // called once after each dispatch pass, so a subscriber can draw that pass in one batch
   const seen = new Set();
   const attackSpeed = new Map(); // RBL srcEntity.attack_speed
   const deathSync = new Map(); // RBL dstEntity._deathSyncTick, local ms
@@ -240,10 +241,13 @@ export function createCombatTimeline({ clock = defaultClock(), delayMs = COMBAT_
       if (cut(cue)) continue;
       emit(late ? { ...cue, late: true } : cue);
     }
+    if (due.length) for (const fn of passEnds) fn();
     wake();
   }
+  // Returns the eventIds whose LOG row now waits for a later logRow cue (the others were emitted at once or have none).
   function ingest({ frameTs, events, receivedAt = clock.now(), historical = false }) {
     serverClock.observe(frameTs, receivedAt);
+    const waiting = new Set();
     for (const { event, row = null, replay = false } of events) {
       if (!event || seen.has(event.eventId)) continue;
       seen.add(event.eventId);
@@ -264,6 +268,7 @@ export function createCombatTimeline({ clock = defaultClock(), delayMs = COMBAT_
         if (built.plan.lastHitDelay !== null)
           deathSync.set(facts.t, Math.max(deathSync.get(facts.t) ?? 0, T0 + built.plan.lastHitDelay));
         queue(event.eventId, built.cues.map(cue => cue.kind === 'logRow' ? { ...cue, row } : cue));
+        if (row) waiting.add(event.eventId);
       } else {
         const cues = [];
         let rowAt = T0;
@@ -276,15 +281,20 @@ export function createCombatTimeline({ clock = defaultClock(), delayMs = COMBAT_
           for (const s of actSoundCues({ entity: event.facts.entityId, at: 0, motionKind: 'die' }, dieLook, 'mob')) cues.push({ ...s, t: t + s.at, motionAt: t });
           rowAt = t; // W4: the kill row shows when the monster dies, not before the killing number
         }
-        if (row) cues.push({ kind: 'logRow', t: rowAt, row, segments: 0 });
+        if (row) { cues.push({ kind: 'logRow', t: rowAt, row, segments: 0 }); waiting.add(event.eventId); }
         if (cues.length) queue(event.eventId, cues.sort(byTime));
       }
     }
     wake();
+    return waiting;
   }
   return {
     ingest,
-    subscribe(fn) { subscribers.add(fn); return () => subscribers.delete(fn); },
+    subscribe(fn, passEnd) {
+      subscribers.add(fn);
+      if (passEnd) passEnds.add(passEnd);
+      return () => { subscribers.delete(fn); passEnds.delete(passEnd); };
+    },
     reset() { pending = []; seen.clear(); actions.clear(); attackSpeed.clear(); deathSync.clear(); serverClock.reset(); },
     offset: () => serverClock.offset(),
     pendingCount: () => pending.length,

@@ -7,15 +7,18 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const D = 'ops/ro-stack/dashboard/';
+const WIRING = './test-g211-odin-audio-w4-wiring.mjs', G285 = './test-g285-combat-push.mjs';
 const cases = [
   // the three DESIGN §5 / task mutants
   { name: 'log-own-timer', file: D + 'combat-log-push.mjs', pattern: '^C1 thief|^C10', edits: [
-    ["if (row && !timeline && row.eventType !== 'ATTACK_ACT') batch.push(", "if (row && row.eventType !== 'COMBAT_HIT') batch.push("],
-    ["if (cue.kind === 'logRow' && cue.row) show(", 'if (false) show(']] },
+    ["if (timeline) batch.push({ kind: 'timed', item: timed.at(-1) });",
+      "if (timeline && row && row.eventType !== 'COMBAT_HIT') batch.push({ kind: 'event', row: { ...row, replay } });"],
+    ["if (cue.kind === 'logRow' && cue.row) due.push(", 'if (false) due.push(']] },
   { name: 'replay-makes-sound', file: D + 'combat-timeline.mjs', pattern: '^C7 reconnect', edits: [
     ['if (historical || replay || event.replay === true || receivedAt - local > historyMs) {', 'if (receivedAt - local > historyMs) {']] },
   { name: 'combat-hit-logged', file: D + 'combat-log-push.mjs', pattern: '^q1 COMBAT_HIT', edits: [
-    ["if (row && !timeline && row.eventType !== 'ATTACK_ACT') batch.push(", "if (row && (!timeline || row.eventType === 'COMBAT_HIT')) batch.push("]] },
+    ["if (timeline) batch.push({ kind: 'timed', item: timed.at(-1) });",
+      "if (timeline) batch.push(row?.eventType === 'COMBAT_HIT' ? { kind: 'event', row: { ...row, replay } } : { kind: 'timed', item: timed.at(-1) });"]] },
   // the same three one layer further: the page script
   { name: 'page-replay-plays', file: D + 'app.js', pattern: '^C7 reconnect', edits: [
     ['    try { audio.onCue(next); } finally { cue = null; }', '    try { audio.onCue(next.historical ? { ...next, kind: \'hit\', damage: 1, facts: { s: 2000001, t: 1, sk: \'pc\', tk: \'mob\' } } : next); } finally { cue = null; }']] },
@@ -49,41 +52,56 @@ const cases = [
     ["createDamageFloat(String(cue.damage), entry.critical ? 'critical' : 'segment', 0, cue.segment, cue.eventId, cue.segment);",
       "createDamageFloat(String(cue.damage), entry.critical ? 'critical' : 'segment', cue.segment * 75, cue.segment, cue.eventId, cue.segment);"],
     ["if (entry.segments === null || entry.hits < entry.segments) return;", 'if (entry.segments === null) return;']] },
+  // r2 (D31): the G8L-285 LOG rules on the timeline path, killed by the migrated test-g285-combat-push.mjs
+  // A repeated eventId reaches the LOG twice only if all three of its dedups fail: frame, timeline and LOG node set.
+  { name: 'duplicate-event-two-rows', test: G285, pattern: '^missing combat cursor|^each 8-event frame|^older marker', mutations: [
+    { file: D + 'combat-frame.mjs', edits: [['      if (duplicate) { counters.dedup += 1; continue; }\n', '']] },
+    { file: D + 'combat-timeline.mjs', edits: [['if (!event || seen.has(event.eventId)) continue;', 'if (!event) continue;']] },
+    { file: D + 'native-log-presentation.js', edits: [['if (deps.nativeCombatEventIds.has(event.eventId)) continue;', '']] }] },
+  { name: 'log-row-per-cue', test: G285, pattern: '^each 8-event frame|^a missing marker', file: D + 'combat-log-push.mjs', edits: [
+    ["if (cue.kind === 'logRow' && cue.row) due.push(", "if (cue.kind === 'logRow' && cue.row) show("]] },
+  { name: 'marker-ahead-of-row', test: G285, pattern: '^a missing marker', file: D + 'combat-log-push.mjs', edits: [
+    ['if (item.row && waiting.has(item.event.eventId)) {', 'if (false) {']] },
 ];
 
 for (const item of cases) {
-  test(item.name + ' is killed by the W4 wiring harness', { timeout: 60_000 }, () => {
-    const path = new URL('../' + item.file, import.meta.url);
+  test(item.name + ' is killed by ' + (item.test === G285 ? 'the G8L-285 LOG test' : 'the W4 wiring harness'), { timeout: 60_000 }, () => {
+    const mutations = (item.mutations ?? [{ file: item.file, edits: item.edits }]).map(({ file, edits }) => {
+      const path = new URL('../' + file, import.meta.url);
+      return { file, href: path.href, target: fileURLToPath(path).toLowerCase().replaceAll('/', '\\'), edits };
+    });
     const hook = `import {registerHooks, syncBuiltinESMExports} from 'node:module';
       import fs from 'node:fs';
-      const edits = ${JSON.stringify(item.edits)}, target = ${JSON.stringify(fileURLToPath(path))}.toLowerCase();
-      const mutate = source => {
+      const mutations = ${JSON.stringify(mutations)};
+      const mutate = (source, { file, edits }) => {
         for (const [from, to] of edits) {
           if (source.split(from).length !== 2) throw Error('mutation anchor drift: ' + from.slice(0, 60));
           source = source.replace(from, to);
         }
-        console.log('MUTANT_APPLIED ${item.name}');
+        console.log('MUTANT_APPLIED ${item.name} ' + file);
         return source;
       };
       registerHooks({load(url, context, next) {
         const loaded = next(url, context);
-        return url === ${JSON.stringify(path.href)} ? {...loaded, source: mutate(String(loaded.source))} : loaded;
+        const m = mutations.find(m => m.href === url);
+        return m ? {...loaded, source: mutate(String(loaded.source), m)} : loaded;
       }});
       const read = fs.readFileSync;
       fs.readFileSync = function (file, ...rest) {
         const out = read.call(this, file, ...rest);
         const name = file instanceof URL ? file.pathname.replace(/^\\/([A-Za-z]:)/, '$1') : String(file);
-        return name.replaceAll('/', '\\\\').toLowerCase() === target.replaceAll('/', '\\\\') && typeof out === 'string' ? mutate(out) : out;
+        const m = mutations.find(m => m.target === name.replaceAll('/', '\\\\').toLowerCase());
+        return m && typeof out === 'string' ? mutate(out, m) : out;
       };
       syncBuiltinESMExports();`;
     const child = spawnSync(process.execPath, ['--max-old-space-size=1024', '--import',
       'data:text/javascript,' + encodeURIComponent(hook), '--test', '--test-timeout=40000',
-      '--test-name-pattern', item.pattern, fileURLToPath(new URL('./test-g211-odin-audio-w4-wiring.mjs', import.meta.url))],
+      '--test-name-pattern', item.pattern, fileURLToPath(new URL(item.test ?? WIRING, import.meta.url))],
     { encoding: 'utf8', timeout: 55_000, windowsHide: true, maxBuffer: 4 * 1024 * 1024,
       env: { ...process.env, NODE_TEST_CONTEXT: undefined } });
     const output = (child.stdout ?? '') + (child.stderr ?? '');
     assert.equal(child.error, undefined, output);
-    assert.match(output, new RegExp('MUTANT_APPLIED ' + item.name));
+    for (const { file } of mutations) assert.ok(output.includes('MUTANT_APPLIED ' + item.name + ' ' + file), file + ' not mutated\n' + output);
     assert.doesNotMatch(output, /SyntaxError|ReferenceError|mutation anchor drift|testTimeoutFailure|cancelledByParent/);
     assert.equal(child.status, 1, 'mutant survived\n' + output);
     assert.match(output, /AssertionError/);
