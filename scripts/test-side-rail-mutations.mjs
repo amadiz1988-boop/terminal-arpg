@@ -17,7 +17,7 @@ const MUTANTS = [
   ['rail does not scroll on a short screen', '/side-rail.css', 'overflow-y: auto;', 'overflow-y: visible;'],
   ['rail may run over the bottom bar', '/side-rail.css', 'max-height: calc(100dvh - var(--top-bar-h) - var(--bottom-bar-h) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px);', 'max-height: none;'],
   ['更多 / bar no longer follow a page entered from the rail', '/mobile-nav.js', "const page = document.querySelector('[data-tab].active')?.dataset.tab;", 'const page = undefined;'],
-  ['lobby stage mount wipes the rail', '/lobby-stage.mjs', 'panel.prepend(stage);', 'panel.replaceChildren(stage);'],
+  ['lobby stage mount wipes the rail', '/lobby-stage.mjs', 'panel.prepend(stage, ui.bar);', 'panel.replaceChildren(stage, ui.bar);'],
 ];
 
 for (const [name, pathname, from, to] of MUTANTS) {

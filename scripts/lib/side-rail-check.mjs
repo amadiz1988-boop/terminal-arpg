@@ -68,7 +68,8 @@ export async function runSideRailChecks({transform = (_p, text) => text, shotDir
         const inset = vp.insets ?? {top: 0, bottom: 0, left: 0, right: 0};
         const goLobby = async () => {
           await page.locator('#game .tabs > button[data-tab="lobby"]').click();
-          await page.locator('#lobby.active').waitFor();
+          // attached, not visible: once the stage is fixed (P2-C) the panel itself has no box
+          await page.locator('#lobby.active').waitFor({state: 'attached'});
         };
         const railButton = name => page.locator('.side-rail button', {hasText: name});
         await login();

@@ -33,7 +33,7 @@ export async function openPage(browser, server, {width, height, mobile, insets})
   await page.goto(`http://127.0.0.1:${server.address().port}/`, {waitUntil: 'load'});
   if (insets) await (await page.context().newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', {insets});
   await page.evaluate(() => { document.getElementById('auth')?.classList.add('hidden'); document.getElementById('game').classList.remove('hidden'); });
-  await page.waitForFunction(() => document.querySelector('#game .tabs .nav-more-button') && typeof setCharacterHeader === 'function'); // not waiting for #topBar: a build without it must fail an assertion, not time out
+  await page.waitForFunction(() => document.querySelector('#game > .nav-more-button') && typeof setCharacterHeader === 'function'); // not waiting for #topBar: a build without it must fail an assertion, not time out
   page.errors = errors;
   return page;
 }

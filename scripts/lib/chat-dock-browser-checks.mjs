@@ -42,7 +42,7 @@ export async function chatDockChecks({transform} = {}) {
     };
     const showGame = async (page) => {
       await page.evaluate(() => { document.getElementById('auth')?.classList.add('hidden'); document.getElementById('game').classList.remove('hidden'); });
-      await page.waitForFunction(() => document.querySelector('#game .tabs .nav-more-button') && window.GhostIslandChatUnread && document.getElementById('chatDock').dataset.dock);
+      await page.waitForFunction(() => document.querySelector('#game > .nav-more-button') && window.GhostIslandChatUnread && document.getElementById('chatDock').dataset.dock);
     };
     const rect = (page, sel) => page.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return {left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height}; }, sel);
     // Is the element's centre really what a finger would hit?
