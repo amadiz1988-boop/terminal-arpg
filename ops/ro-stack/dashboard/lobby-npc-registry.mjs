@@ -6,8 +6,8 @@
 //   Seven sins: read at run time from /api/auction/assets/manifest.json (same path as
 //     poc/auction-v1/app.js). Video, poster, timeline, weekday and focus come from the manifest (the user's asset, never edited);
 //     film-stage plays them as ambient 'full-loop' (native 8 s loop, a click calls shock()). Framing is focusMode 'subject': where the
-//     character is (point and box per segment) comes from our own lobby-showcase-layout.json keyed by sin id, and is held in the middle
-//     and clear of the chrome (AVOID); a sin the layout does not list (or no layout) falls back to the focus points alone.
+//     character is (point per segment; the file also holds the body box, which nothing reads yet) comes from our own
+//     lobby-showcase-layout.json keyed by sin id, and is held in the middle of the cover-fitted frame; a sin the layout does not list (or no layout) falls back to the focus points alone.
 //   NPCs: 卡普拉, 五疼遊戲, 女武神, 川普 reuse their existing stage and their own timeline.
 //     Excluded: 精煉兄弟 (the user said so) and 海姆達爾 (one-shot transition, not an idle loop).
 // Fail closed: a manifest with a missing or malformed field drops that sin (a bad shared field drops
@@ -25,11 +25,8 @@ const LAYOUT = '/lobby-showcase-layout.json';
 const WEEKDAYS = Object.freeze({Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7});
 const SAFE_PATH = /^(?!.*\.\.)[A-Za-z0-9_][A-Za-z0-9_./-]*$/;
 const finite = value => typeof value === 'number' && Number.isFinite(value);
-// The lobby chrome that must not cover the character (the same parts lobby-stage.css steps back and hides; the menu and hint are transient).
-export const AVOID = ['#game > #topBar :is(.glass-pane, .top-bar-actions > button)', '#game .tabs', '#game > .nav-more-button', '#chatDockToggle', '#lobby .side-rail', '#lobby .lobby-controls > :not(.lobby-hint, .lobby-menu)'].join(', ');
 const isPoint = value => Array.isArray(value) && value.length === 2 && value.every(v => finite(v) && v >= 0 && v <= 1);
-const isBox = value => Array.isArray(value) && value.length === 4 && value.every(v => finite(v) && v >= 0 && v <= 1) && value[0] < value[2] && value[1] < value[3];
-const segment = value => isPoint(value?.point) && isBox(value?.box) ? {point: value.point, box: value.box} : null;
+const segment = value => isPoint(value?.point) ? {point: value.point} : null;
 // undefined: the layout has nothing for this sin (focus only); null: it has an entry but malformed or partial (the sin is dropped); else the subject.
 function subjectOf(layout, id) {
   const entry = layout?.sins?.[id];
@@ -79,7 +76,7 @@ function sinShowcases(manifest, layout) {
     const film = {id, src: ASSET_ROOT + sin.video, poster: ASSET_ROOT + sin.poster};
     shows.push({
       id, kind: 'sin', label: sin.name, weekday,
-      mount: async (scene, {onShockWindow} = {}) => bindShock(scene, filmStage(scene, {film, timing, ambient: 'full-loop', music: false, className: 'lobby', focus: {idle: sin.idleFocus, shock: sin.shockFocus}, focusMode: 'subject', subject, avoid: AVOID, onShockWindow})),
+      mount: async (scene, {onShockWindow} = {}) => bindShock(scene, filmStage(scene, {film, timing, ambient: 'full-loop', music: false, className: 'lobby', focus: {idle: sin.idleFocus, shock: sin.shockFocus}, focusMode: 'subject', subject, onShockWindow})),
     });
   }
   return shows.sort((a, b) => a.weekday - b.weekday);

@@ -4,11 +4,11 @@
 // film.py's shock camera burnt into the frames. Where the body and the dot really land is read back from screenshot pixels taken with
 // the chrome hidden; the chrome rectangles are read from the DOM at the same moment. The clock is the video's own (seek, then a
 // presented frame); nothing sleeps.
-// Rules checked (user 10/29 r1 to r5):
-//   phone portrait: the subject point stays still and in the middle 40 to 60 percent of the width through idle and the whole shock
-//     segment (the film's own camera is compensated); the body box (late shock and idle) touches no chrome rectangle; the frame is
-//     scaled below cover, the same in idle and shock (no push-in); one video only, a blurred poster fills the rest.
-//   desktop: object-fit cover. A manifest without subject fields plays on the old focus fit.
+// Rules checked (user 10/29 r1 to r3, r7: no blur, no shrink, cover everywhere):
+//   phone portrait: the video covers the whole screen (object-fit cover, nothing scaled below it), no blurred backdrop, one video only; the
+//     subject point stays still in x and in the middle 40 to 60 percent of the width through idle and the whole shock segment (the film's own
+//     camera is compensated); its y is on the visible stage. A frame that is as tall as the screen has no spare height, so y follows the film.
+//   desktop: object-fit cover too. A layout-less sin plays on the old focus fit.
 // `transform(pathname, text)` lets the mutation test change a served file in memory (nothing is written to the product tree).
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -45,7 +45,6 @@ async function pixels(png) {
   }
   return {body: n > 200 ? {n, left: x0, top: y0, right: x1 + 1, bottom: y1 + 1} : null, dot: c > 8 ? {x: cx / c, y: cy / c} : null};
 }
-const overlap = (a, r) => Math.max(0, Math.min(a.right, r.right) - Math.max(a.left, r.left)) * Math.max(0, Math.min(a.bottom, r.bottom) - Math.max(a.top, r.top));
 
 export async function runSubjectChecks({transform = (_p, text) => text, viewports = VIEWPORTS, mediaDir = process.env.LOBBY_OUT || path.join(repo, '.local/lobby-subject'), sins = IDS, shotDir = null, onlyOneSin = false, legacy = true} = {}) {
   const films = await ensureSubjectFilms(mediaDir);
@@ -94,11 +93,15 @@ export async function runSubjectChecks({transform = (_p, text) => text, viewport
     // One sample: body and dot from pixels (chrome hidden), chrome rectangles and the video box from the DOM.
     const sample = async (page, label, t) => {
       const parked = await park(page, t);
-      const dom = await page.evaluate(sel => {
-        const rects = [...document.querySelectorAll(sel)].map(e => e.getBoundingClientRect()).filter(r => r.width > 0 && r.height > 0).map(r => ({left: r.left, top: r.top, right: r.right, bottom: r.bottom}));
-        const v = document.querySelector('.lobby-stage video.lobby-film').getBoundingClientRect();
-        return {rects, video: {w: v.width, h: v.height, style: document.querySelector('.lobby-stage video.lobby-film').style.cssText.slice(-150)}, top: Math.max(0, ...[...document.querySelectorAll('#game > #topBar .glass-pane')].map(e => e.getBoundingClientRect().bottom)), bottom: document.querySelector('#game .tabs').getBoundingClientRect().top};
-      }, UI);
+      const dom = await page.evaluate(() => {
+        // Where the film is really painted: the element's box (transforms included) with object-fit applied, as a rectangle of the page.
+        const v = document.querySelector('.lobby-stage video.lobby-film'), r = v.getBoundingClientRect(), fit = getComputedStyle(v).objectFit;
+        const k = fit === 'cover' ? Math.max(r.width / v.videoWidth, r.height / v.videoHeight) : fit === 'contain' ? Math.min(r.width / v.videoWidth, r.height / v.videoHeight) : null;
+        const w = k === null ? r.width : v.videoWidth * k, h = k === null ? r.height : v.videoHeight * k;
+        const left = r.left + (r.width - w) * 0.5, top = r.top + (r.height - h) * 0.5;   // only the covering extent matters, see the checks below
+        return {video: {w: r.width, h: r.height, fit, painted: {left: Math.min(r.left, left), top: Math.min(r.top, top), right: Math.max(r.right, left + w), bottom: Math.max(r.bottom, top + h)}, covered: {left: Math.max(r.left, left), top: Math.max(r.top, top), right: Math.min(r.right, left + w), bottom: Math.min(r.bottom, top + h)}, style: v.style.cssText.slice(-150)},
+          top: Math.max(0, ...[...document.querySelectorAll('#game > #topBar .glass-pane')].map(e => e.getBoundingClientRect().bottom)), bottom: document.querySelector('#game .tabs').getBoundingClientRect().top};
+      });
       await page.addStyleTag({content: HIDE_UI}).then(h => h.evaluate(e => { e.id = 'hide-ui'; }));
       const png = await page.screenshot();
       if (shotDir) { fs.mkdirSync(shotDir, {recursive: true}); fs.writeFileSync(path.join(shotDir, `${label.replace(/[^a-z0-9.=-]+/gi, "_")}.png`), png); }
@@ -125,36 +128,28 @@ export async function runSubjectChecks({transform = (_p, text) => text, viewport
           // 1. The subject point is in the middle 40 to 60 percent of the width and inside the clear height, in idle and in every shock sample.
           for (const s of [idle, ...early, ...settled]) {
             assert.ok(s.dot.x >= W * 0.4 && s.dot.x <= W * 0.6, `${s.label}: subject x ${s.dot.x.toFixed(1)} (${s.video.style}) is not in ${W * 0.4}..${W * 0.6}`);
-            assert.ok(s.dot.y > s.top && s.dot.y < s.bottom, `${s.label}: subject y ${s.dot.y.toFixed(1)} is not between the top bar (${s.top}) and the bottom bar (${s.bottom})`);
+            assert.ok(s.dot.y > 0 && s.dot.y < vp.height, `${s.label}: subject y ${s.dot.y.toFixed(1)} is off the screen`);
+            if (s === idle || settled.includes(s)) assert.ok(s.dot.y > s.top && s.dot.y < s.bottom, `${s.label}: subject y ${s.dot.y.toFixed(1)} is not between the top bar (${s.top}) and the bottom bar (${s.bottom})`);
           }
-          // 2. The film's own camera pushes in and shakes right after the hit; the frame compensates, so the point does not move.
+          // 2. The film's own camera pushes in and shakes right after the hit; the frame compensates sideways, so the point does not move in x.
+          //    (A cover frame is as tall as the screen: it has no spare height to slide, so y is the film's own and only has to stay on the stage.)
           for (const s of [...early, ...settled]) {
-            const first = settled[0];
-            assert.ok(Math.abs(s.dot.x - first.dot.x) <= 2 && Math.abs(s.dot.y - first.dot.y) <= 2, `${s.label}: subject moved (${s.dot.x.toFixed(1)}, ${s.dot.y.toFixed(1)}) vs (${first.dot.x.toFixed(1)}, ${first.dot.y.toFixed(1)}) after the hit`);
+            assert.ok(Math.abs(s.dot.x - idle.dot.x) <= 2, `${s.label}: subject x ${s.dot.x.toFixed(1)} moved from idle ${idle.dot.x.toFixed(1)} after the hit`);
           }
-          // 3. The body box (idle and settled shock) is clear of every chrome rectangle.
-          for (const s of [idle, ...settled]) {
-            for (const r of s.rects) assert.equal(overlap(s.body, r), 0, `${s.label}: chrome rect ${JSON.stringify(r)} covers the body ${JSON.stringify(s.body)} (${s.video.style})`);
+          // 3. Cover, everywhere in the segment: the painted film (object-fit applied to the element's real box) covers all four edges of the
+          //    screen, no scaling below it, no push-in (one frame size for idle and shock), no blurred backdrop, a single video.
+          for (const s of [idle, ...early, ...settled]) {
+            const c = s.video.covered;
+            assert.ok(c.left <= 0.5 && c.top <= 0.5 && c.right >= vp.width - 0.5 && c.bottom >= vp.height - 0.5, `${s.label}: the film does not cover the screen: ${JSON.stringify(c)} (${s.video.fit}; ${s.video.style})`);
+            assert.ok(Math.abs(s.video.w - idle.video.w) < 0.5 && Math.abs(s.video.h - idle.video.h) < 0.5, `${s.label}: frame ${s.video.w}x${s.video.h} differs from idle ${idle.video.w}x${idle.video.h} (push-in)`);
           }
-          // 4. One scale for idle and shock (no push-in), smaller than cover.
-          const cover = Math.max(vp.width / 1280, vp.height / 720) * 1280;
-          for (const s of [idle, ...early, ...settled]) assert.ok(Math.abs(s.video.w - idle.video.w) < 0.5, `${s.label}: frame width ${s.video.w} differs from idle ${idle.video.w} (push-in)`);
-          assert.ok(idle.video.w < cover - 1, `${label}: frame width ${idle.video.w} is not below the cover width ${cover}`);
-          // 5. Blurred poster, one video, no bare edge.
-          const fill = await page.evaluate(() => {
-            const b = document.querySelector('.lobby-stage .lobby-backdrop'), r = b?.getBoundingClientRect(), cs = b && getComputedStyle(b);
-            return {videos: document.querySelectorAll('.lobby-stage video').length, backdrops: document.querySelectorAll('.lobby-stage .lobby-backdrop').length, filter: cs?.filter, image: cs?.backgroundImage, display: cs?.display, covers: !!r && r.left <= 0 && r.top <= 0 && r.right >= innerWidth && r.bottom >= innerHeight, poster: document.querySelector('.lobby-stage video.lobby-film').getAttribute('poster')};
-          });
-          assert.equal(fill.videos, 1, `${label}: exactly one video element on the stage`);
-          assert.equal(fill.backdrops, 1, `${label}: one blurred backdrop`);
-          assert.match(fill.filter, /blur\(/, `${label}: the backdrop is blurred`);
-          assert.ok(fill.image.includes(fill.poster), `${label}: the backdrop is the same film's poster (${fill.image} vs ${fill.poster})`);
-          assert.ok(fill.display !== 'none' && fill.covers, `${label}: the backdrop is shown and covers the screen`);
-          evidence.push({view: vp.name, sin, point: idle.dot, frameW: Math.round(idle.video.w), bodyW: idle.body.right - idle.body.left, settledBody: settled.map(s => [s.body.left, s.body.top, s.body.right, s.body.bottom])});
+          const fill = await page.evaluate(() => ({videos: document.querySelectorAll('.lobby-stage video').length, backdrops: document.querySelectorAll('.lobby-stage [class*=backdrop]').length, blurred: [...document.querySelectorAll('.lobby-stage *')].filter(e => /blur/.test(getComputedStyle(e).filter + getComputedStyle(e).backdropFilter)).length}));
+          assert.deepEqual(fill, {videos: 1, backdrops: 0, blurred: 0}, `${label}: one video, no backdrop, nothing blurred on the stage`);
+          evidence.push({view: vp.name, sin, point: idle.dot, shockPoints: settled.map(s => s.dot)});
         } else {
           // Desktop keeps the cover fit: the video fills the screen with object-fit cover and nothing is sized by hand.
-          const probe = await page.evaluate(() => { const v = document.querySelector('.lobby-stage video.lobby-film'), r = v.getBoundingClientRect(), b = document.querySelector('.lobby-stage .lobby-backdrop'); return {w: r.width, h: r.height, fit: getComputedStyle(v).objectFit, width: v.style.width, backdrop: b ? getComputedStyle(b).display : 'none'}; });
-          assert.deepEqual([probe.w, probe.h, probe.fit, probe.width, probe.backdrop], [vp.width, vp.height, 'cover', '', 'none'], `${label}: desktop keeps the cover fit`);
+          const probe = await page.evaluate(() => { const v = document.querySelector('.lobby-stage video.lobby-film'), r = v.getBoundingClientRect(); return {w: r.width, h: r.height, fit: getComputedStyle(v).objectFit, width: v.style.width, extras: document.querySelectorAll('.lobby-stage [class*=backdrop]').length}; });
+          assert.deepEqual([probe.w, probe.h, probe.fit, probe.width, probe.extras], [vp.width, vp.height, 'cover', '', 0], `${label}: desktop keeps the cover fit`);
           for (const s of [idle, ...early, ...settled]) assert.ok(Math.abs(s.video.w - vp.width) < 0.5, `${s.label}: desktop frame is the screen`);
         }
         if (shotDir) await fs.promises.mkdir(shotDir, {recursive: true});
@@ -163,12 +158,12 @@ export async function runSubjectChecks({transform = (_p, text) => text, viewport
     }
 
     if (legacy) {
-      // Without a layout (file missing) the sins play on the old focus fit: no sizing by hand, no backdrop, still centred.
+      // Without a layout (file missing) the sins play on the old focus fit: no sizing by hand, still centred.
       const vp = VIEWPORTS[0], {context, page} = await session(vp, subjectManifest(), {noLayout: true});
       await choose(page, 'envy');
       await park(page, IDLE_T);
-      const old = await page.evaluate(() => { const v = document.querySelector('.lobby-stage video.lobby-film'); return {width: v.style.width, objectPosition: v.style.objectPosition, backdrops: document.querySelectorAll('.lobby-backdrop').length}; });
-      assert.deepEqual([old.width, old.backdrops], ['', 0], 'no layout keeps the focus fit');
+      const old = await page.evaluate(() => { const v = document.querySelector('.lobby-stage video.lobby-film'); return {width: v.style.width, objectPosition: v.style.objectPosition}; });
+      assert.equal(old.width, '', 'no layout keeps the focus fit');
       assert.match(old.objectPosition, /%/, 'and still centres on the focus point');
       await context.close();
     }

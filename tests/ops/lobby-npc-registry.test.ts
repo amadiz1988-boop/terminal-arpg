@@ -127,24 +127,24 @@ describe('fail closed on a damaged manifest', () => {
 
 describe('subject (the character the lobby holds in the middle; our layout file, the manifest is never edited)', () => {
   const LAYOUT_URL = '/lobby-showcase-layout.json';
-  type Segment = {point?: number[]; box?: number[]};
+  type Segment = {point?: number[]; box?: number[]};   // the box is in the file for later; the registry hands on the point only
   type Layout = {sins: Record<string, {idle?: Segment; shock?: Segment}>};
-  const idle = {point: [0.6, 0.3], box: [0.5, 0.05, 0.7, 1]}, shock = {point: [0.55, 0.4], box: [0.4, 0.2, 0.65, 1]};
+  const idle = {point: [0.6, 0.3], box: [0.5, 0.05, 0.7, 1]}, shock = {point: [0.55, 0.4], box: [0.4, 0.2, 0.65, 1]}, only = (s: Segment) => ({point: s.point});
   const layout = (): Layout => ({sins: Object.fromEntries(IDS.map(id => [id, {idle: structuredClone(idle), shock: structuredClone(shock)}]))});
-  it('hands the layout entry to filmStage as focusMode subject, with the chrome to keep clear, and keeps the manifest focus as the camera pivot', async () => {
+  it('hands the layout points to filmStage as focusMode subject (no box, no chrome list: the frame is always cover), and keeps the manifest focus as the camera pivot', async () => {
     const m = manifest(); served[SINS_URL] = m; served[LAYOUT_URL] = layout();
-    const {pick, AVOID} = await registry() as unknown as Registry & {AVOID: string};
+    const {pick} = await registry();
     await (await pick('lust'))!.mount(scene() as never);
     const [, opts] = calls.film[0];
-    expect(opts).toMatchObject({focusMode: 'subject', avoid: AVOID, focus: {idle: m.sins[4].idleFocus, shock: m.sins[4].shockFocus}, subject: {idle, shock}});
-    for (const part of ['#topBar', '.tabs', '.nav-more-button', '#chatDockToggle', '.side-rail', '.lobby-controls']) expect(AVOID).toContain(part);
+    expect(opts).toMatchObject({focusMode: 'subject', focus: {idle: m.sins[4].idleFocus, shock: m.sins[4].shockFocus}, subject: {idle: only(idle), shock: only(shock)}});
+    expect(opts).not.toHaveProperty('avoid');
   });
   it("the manifest's own subject-looking fields are ignored: only the layout counts", async () => {
     const m = manifest({sins: [0, 1, 2, 3, 4, 5, 6].map(i => ({...sinEntry(i), idleSubject: [0.1, 0.1], idleSubjectBox: [0, 0, 0.2, 0.2], shockSubject: [0.1, 0.1], shockSubjectBox: [0, 0, 0.2, 0.2]} as Sin))});
     served[SINS_URL] = m; served[LAYOUT_URL] = layout();
     const {pick} = await registry();
     await (await pick('lust'))!.mount(scene() as never);
-    expect(calls.film[0][1].subject).toEqual({idle, shock});
+    expect(calls.film[0][1].subject).toEqual({idle: only(idle), shock: only(shock)});
   });
   it.each([['no layout file', () => { delete served[LAYOUT_URL]; }], ['a layout without this sin', () => { delete (served[LAYOUT_URL] as Layout).sins.lust; }]])('%s: the sin still plays on the focus alone', async (_label, patch) => {
     served[LAYOUT_URL] = layout(); patch();
@@ -155,8 +155,7 @@ describe('subject (the character the lobby holds in the middle; our layout file,
   });
   it.each([
     ['one segment missing', (s: Layout['sins'][string]) => { delete s.shock; }], ['a point outside 0..1', (s: Layout['sins'][string]) => { s.idle!.point = [1.2, 0.3]; }],
-    ['a box that is not four numbers', (s: Layout['sins'][string]) => { s.idle!.box = [0.5, 0.05, 0.7]; }], ['a box with no area', (s: Layout['sins'][string]) => { s.shock!.box = [0.5, 0.2, 0.5, 1]; }],
-    ['a box with its corners swapped', (s: Layout['sins'][string]) => { s.idle!.box = [0.7, 1, 0.5, 0.05]; }],
+    ['a point that is not two numbers', (s: Layout['sins'][string]) => { s.shock!.point = [0.5]; }],
   ])('%s: that sin is dropped, never half-framed', async (_label, patch) => {
     const l = layout(); patch(l.sins.envy); served[LAYOUT_URL] = l;
     const {pick, listShowcases} = await registry();
