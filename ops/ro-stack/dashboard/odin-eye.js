@@ -711,7 +711,7 @@
       st.heroAt = -1e9;
       const prepared = Promise.resolve(safe(options.prepareHero)).then(() => { st.heroAt = -1e9; }).catch(() => {});
       st.heroLoading = prepared;
-      prepared.then(() => { if (st.heroLoading === prepared) st.heroLoading = null; });
+      void prepared.then(() => { if (st.heroLoading === prepared) st.heroLoading = null; });
       st.t0 = animate ? now() : now() - st.field.collapseMs - DUR;
       for (const s of st.field.shards) s.broken = !animate && s.rev;
       win.classList.add('odin-eye-open');
