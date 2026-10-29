@@ -114,7 +114,7 @@ export function createAppearanceLoader({ rootUrl, expectedRoot = rootUrl, fetch:
     if (objects.get(o.rel) !== o) return;
     objects.delete(o.rel); o.cancelled = true;
     if (o.status === 'ready') { decodedBytes -= o.entry.dec; for (const image of o.object.images ?? []) { try { image?.close?.(); } catch { /* debit is unconditional */ } } }
-    else if (!o.decoding) reservedBytes -= o.entry.dec; // A pending image factory still owns these pixels.
+    else if (!o.decoding) { reservedBytes -= o.reserved; o.reserved = 0; } // A pending image factory still owns these pixels.
     o.controller?.abort();
     for (const [key, value] of views) if (value.objects?.includes(o.object)) views.delete(key);
   }
@@ -149,7 +149,7 @@ export function createAppearanceLoader({ rootUrl, expectedRoot = rootUrl, fetch:
     if (!o) {
       if (failures.has(rel)) return Promise.resolve(undefined);
       if (!admit(entry.dec, s)) { rejectNeed(s, key); return Promise.resolve(undefined); }
-      o = { rel, entry, pins: new Map(), used: ++clock, status: 'loading', cancelled: false, controller: new AbortController() };
+      o = { rel, entry, reserved: entry.dec, pins: new Map(), used: ++clock, status: 'loading', cancelled: false, controller: new AbortController() };
       reservedBytes += entry.dec; objects.set(rel, o);
     }
     if (!o.pins.has(s)) o.pins.set(s, new Set()); o.pins.get(s).add(key); o.used = ++clock;
@@ -159,17 +159,37 @@ export function createAppearanceLoader({ rootUrl, expectedRoot = rootUrl, fetch:
       if (!file || o.cancelled || !hasPins(o) || absent) { evict(o); return undefined; }
       const inspected = inspectAppearancePack(file.bytes, root.limits); bind(inspected, ref);
       if (!hasPins(o) || o.cancelled || absent) { evict(o); return undefined; }
+      if (decode) {
+        // CPU RGBA and copying image factories can overlap. Reserve their full upper
+        // bound BEFORE allocating either; successful factories relinquish frame.rgba.
+        const owner = [...o.pins.keys()].filter(alive).sort((a, b) => PRIORITY[b.consumer] - PRIORITY[a.consumer])[0];
+        if (!owner || !admit(entry.dec, owner)) {
+          for (const [owner, keys] of o.pins) for (const key of Array.from(keys)) rejectNeed(owner, key);
+          evict(o); return undefined;
+        }
+        o.reserved += entry.dec; reservedBytes += entry.dec;
+      }
       o.decoding = true;
       const object = inspected.decode();
-      if (decode) {
-        object.images = [];
-        try { for (const frame of object.sprite.frames) { if (!hasPins(o) || o.cancelled || absent) break; object.images.push(await decode(frame)); } }
-        catch (error) { for (const image of object.images) image?.close?.(); throw error; }
+      try {
+        if (decode) {
+          object.images = [];
+          for (const frame of object.sprite.frames) {
+            if (!hasPins(o) || o.cancelled || absent) break;
+            object.images.push(await decode(frame)); frame.rgba = null;
+          }
+        }
+        if (!hasPins(o) || o.cancelled || absent) { evict(o); return undefined; }
+        o.object = object; o.status = 'ready'; o.decoding = false;
+        reservedBytes -= o.reserved; o.reserved = 0; decodedBytes += entry.dec; return object;
+      } finally {
+        if (o.status !== 'ready') {
+          for (const frame of object.sprite.frames) frame.rgba = null;
+          for (const image of object.images ?? []) { try { image?.close?.(); } catch { /* finish all partial-image cleanup */ } }
+        }
       }
-      if (!hasPins(o) || o.cancelled || absent) { for (const image of object.images ?? []) image?.close?.(); evict(o); return undefined; }
-      o.object = object; o.status = 'ready'; o.decoding = false; reservedBytes -= entry.dec; decodedBytes += entry.dec; return object;
     })().catch(error => { if (!o.cancelled) boundedSet(failures, rel, error.message, MAX_FAILURES); evict(o); return undefined; }).finally(() => {
-      if (o.cancelled && o.decoding) { reservedBytes -= entry.dec; o.decoding = false; }
+      if (o.cancelled && o.decoding) { reservedBytes -= o.reserved; o.reserved = 0; o.decoding = false; }
     });
     return o.promise.then(object => { if (object && !o.cancelled) { bind(object, ref); return object; } return undefined; });
   }

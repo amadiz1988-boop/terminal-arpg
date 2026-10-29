@@ -42,7 +42,7 @@ try {
     await loader.request('paperdoll', [need('hair', 0)], 1);
     assert.deepEqual(events, ['odin']); assert.equal(loader.peek(need('hair', 0)).status, 'ready');
   } else if (mode === 'lru') {
-    const closed = [], loader = createAppearanceLoader({ rootUrl: f.rootUrl, fetch: f.fetch, budgetBytes: 16, decode: () => ({ close: () => closed.push(1) }) });
+    const closed = [], loader = createAppearanceLoader({ rootUrl: f.rootUrl, fetch: f.fetch, budgetBytes: 32, decode: () => ({ close: () => closed.push(1) }) });
     await loader.request('paperdoll', [need('hair', 0)], 1); loader.release('paperdoll');
     await loader.request('creator', [need('hair', 1)], 1);
     assert.equal(loader.peek(need('hair', 1)).status, 'ready'); assert.equal(loader.snapshot().totalBytes, 16); assert.equal(closed.length, 2);

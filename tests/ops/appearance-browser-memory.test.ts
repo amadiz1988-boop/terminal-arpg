@@ -78,7 +78,7 @@ it('high priority can displace low pins, not the reverse, with dropped events an
 });
 it('LRU closes images and immediately debits before admitting another reservation', async () => {
   const f = store(); try {
-    const closed: unknown[] = [], loader = createAppearanceLoader({ rootUrl: f.rootUrl, fetch: f.fetch, budgetBytes: 16, decode: frame => ({ close: () => closed.push(frame) }) });
+    const closed: unknown[] = [], loader = createAppearanceLoader({ rootUrl: f.rootUrl, fetch: f.fetch, budgetBytes: 32, decode: frame => ({ close: () => closed.push(frame) }) });
     await loader.request('paperdoll', [need('hair', 0)], 1);
     loader.release('paperdoll');
     expect(loader.snapshot().decodedBytes).toBe(16);
@@ -95,10 +95,10 @@ it('keeps cancelled asynchronous image allocations reserved until the factory re
     let unblock!: () => void, started!: () => void;
     const barrier = new Promise<void>(r => { unblock = r; }), gate = new Promise<void>(r => { started = r; });
     const closed: number[] = [];
-    const loader = createAppearanceLoader({ rootUrl: f.rootUrl, fetch: f.fetch, budgetBytes: 16, decode: async () => { started(); await barrier; return { close: () => closed.push(1) }; } });
+    const loader = createAppearanceLoader({ rootUrl: f.rootUrl, fetch: f.fetch, budgetBytes: 32, decode: async () => { started(); await barrier; return { close: () => closed.push(1) }; } });
     const pending = loader.request('odin', [need()], 1); await gate;
     loader.release('odin');
-    expect(loader.snapshot().totalBytes).toBe(16);
+    expect(loader.snapshot().totalBytes).toBe(32);
     unblock(); await pending;
     expect(closed).toHaveLength(1); expect(loader.snapshot().totalBytes).toBe(0);
   } finally { f.cleanup(); }
@@ -109,9 +109,9 @@ it('reserves before decoding, shares a reservation and never installs released/s
     let resolveImage!: () => void, started!: () => void;
     const gate = new Promise<void>(r => { started = r; });
     const held = new Promise<void>(r => { resolveImage = r; });
-    const closed: unknown[] = [], loader = createAppearanceLoader({ rootUrl: f.rootUrl, fetch: f.fetch, budgetBytes: 16, decode: async frame => { started(); await held; return { close: () => closed.push(frame) }; } });
+    const closed: unknown[] = [], loader = createAppearanceLoader({ rootUrl: f.rootUrl, fetch: f.fetch, budgetBytes: 32, decode: async frame => { started(); await held; return { close: () => closed.push(frame) }; } });
     const p = loader.request('paperdoll', [need('hair', 0)], 1); await gate;
-    expect(loader.snapshot().reservedBytes).toBe(16);
+    expect(loader.snapshot().reservedBytes).toBe(32);
     expect(loader.snapshot().decodedBytes).toBe(0);
     loader.release('paperdoll'); resolveImage(); await p;
     expect(loader.peek(need('hair', 0))).toBeUndefined();
