@@ -29,7 +29,7 @@ const source = fs.readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.m
 const section = (start, end) => source.slice(source.indexOf(start), source.indexOf(end, source.indexOf(start)));
 const account = { accountId: 2000001, characterId: 150001 };
 const draw = (overrides = {}) => ({ commandId: randomUUID(), expectedRevision: 7,
-  machineId: 'refine', drawCount: 1, poolVersion: 'g8l125-pools-v1', inventoryGeneration: 9, ...overrides });
+  machineId: 'refine', drawCount: 1, poolVersion: 'g8l125-pools-v2', inventoryGeneration: 9, ...overrides });
 class HttpError extends Error { constructor(status, message) { super(message); this.statusCode = status; } }
 function fixture() {
   const rows = new Map(), wakes = []; let inserts = 0, admissions = 0;
@@ -103,7 +103,7 @@ function rejected(row) {
 
 test('payload exactly matches Native draw/redeem contract and ignores no unexpected fields', () => {
   const body = draw(); assert.deepEqual(gacha.normalizeGachaIntent('service_gacha_draw', body).payload,
-    { machineId: 'refine', drawCount: 1, poolVersion: 'g8l125-pools-v1', inventoryGeneration: 9 });
+    { machineId: 'refine', drawCount: 1, poolVersion: 'g8l125-pools-v2', inventoryGeneration: 9 });
   for (const change of [{ drawCount: 2 }, { inventoryGeneration: 0 }, { machineId: 'fake' }, { poolVersion: 'fake' }, { price: 5 }, { action: 'run_server_command' }]) {
     const input = { ...body, ...change };
     assert.throws(() => gacha.normalizeGachaIntent('service_gacha_draw', input));
@@ -482,7 +482,7 @@ const pageStorage = () => {
   const saved = new Map();
   return { getItem: k => saved.get(k), setItem: (k, v) => saved.set(k, v), removeItem: k => saved.delete(k) };
 };
-const pagePayload = { machineId: 'refine', drawCount: 1, poolVersion: 'g8l125-pools-v1', inventoryGeneration: 9 };
+const pagePayload = { machineId: 'refine', drawCount: 1, poolVersion: 'g8l125-pools-v2', inventoryGeneration: 9 };
 const pageButtons = (page) => { const buttons = []; page.pendingControls({ append: (...nodes) => buttons.push(...nodes) }); return buttons; };
 
 // Render the actual LIVE draw/exchange functions; only DOM and asset edges are injected.
