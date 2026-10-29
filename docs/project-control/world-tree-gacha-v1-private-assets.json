@@ -1,8 +1,8 @@
 {
  "schema": "world-tree-gacha-private-assets/1",
  "source": "User-approved private assets (AI-generated films/frames, RO Client icons). Not for public Git.",
- "fileCount": 2928,
- "totalBytes": 27021782,
+ "fileCount": 2929,
+ "totalBytes": 27023885,
  "files": [
   {
    "path": "exchange/films/exchange-zerofuku-papiyas-poster.jpg",
@@ -843,21 +843,6 @@
    "path": "gods/item-icons/19601.png",
    "bytes": 703,
    "sha256": "17b010611b6b4c0ae2a9a368a3a7f4ae4e01db4811eaf564f63fc005a0bd6f31"
-  },
-  {
-   "path": "gods/item-icons/19602.png",
-   "bytes": 572,
-   "sha256": "43905ce318d9cd5c4652ad1acb2379359ee2b1d4d6820d69bdc813391b4d3f64"
-  },
-  {
-   "path": "gods/item-icons/19603.png",
-   "bytes": 461,
-   "sha256": "9ce36342be96993a5acbde34e632dcd152169ffd9e376dc9d1695da4bdb0cf03"
-  },
-  {
-   "path": "gods/item-icons/19604.png",
-   "bytes": 346,
-   "sha256": "3b4f87189d7e03fde07b45781dd5e3dab54821bd7fb66a7709c58fb86caa912e"
   },
   {
    "path": "gods/item-icons/19605.png",
@@ -4355,11 +4340,6 @@
    "sha256": "f0d23d476a6e8b023a21dfa38141b775ae39dcdaa78966d5eb71ca66deb5ecee"
   },
   {
-   "path": "gods/item-icons/20323.png",
-   "bytes": 950,
-   "sha256": "dc993657cc3d1f0e889ff39006b3ca69d64dcfc27b20f757f5bc3db2d0f5fbc7"
-  },
-  {
    "path": "gods/item-icons/20324.png",
    "bytes": 764,
    "sha256": "89d99ed48b4f44832bf50094e36a572813d3a595d47e0b3d3fff0eb3897438ad"
@@ -5235,11 +5215,6 @@
    "sha256": "66da5ec0f1b57fc7811e56909727f59d376745e3bd5f8f365a23dbf1934fd8b0"
   },
   {
-   "path": "gods/item-icons/20506.png",
-   "bytes": 446,
-   "sha256": "54865364983c1c6f745f6ba82ff2306621cdd4a280440aded47f19b62dc99eb3"
-  },
-  {
    "path": "gods/item-icons/20507.png",
    "bytes": 623,
    "sha256": "2a7677b4acc82f77413f2292955643517f0cf4f109a2bf03c609ba342272c385"
@@ -5358,11 +5333,6 @@
    "path": "gods/item-icons/20530.png",
    "bytes": 757,
    "sha256": "17536518d07a253f4644d6475fe027c286ff4512fac85d5fcb22f95f115a6c64"
-  },
-  {
-   "path": "gods/item-icons/20531.png",
-   "bytes": 446,
-   "sha256": "54865364983c1c6f745f6ba82ff2306621cdd4a280440aded47f19b62dc99eb3"
   },
   {
    "path": "gods/item-icons/20533.png",
@@ -7008,11 +6978,6 @@
    "path": "gods/item-icons/31291.png",
    "bytes": 607,
    "sha256": "7114cdfe66c95d0cb9e9dd8a5c0e3a9630434aa32f6c904757760e93eb01f55d"
-  },
-  {
-   "path": "gods/item-icons/31292.png",
-   "bytes": 346,
-   "sha256": "3b4f87189d7e03fde07b45781dd5e3dab54821bd7fb66a7709c58fb86caa912e"
   },
   {
    "path": "gods/item-icons/31294.png",
@@ -11175,6 +11140,11 @@
    "sha256": "ee0dd4a09b749ad6a1fd3d9efec630e1f3a01aff0b2867c82e7db4d86b3cc82f"
   },
   {
+   "path": "gods/item-icons/400717.png",
+   "bytes": 788,
+   "sha256": "7d165d9598f908996bf44a6fa59c7f381f0a18af6bb2b1417bd00d2fe43713f0"
+  },
+  {
    "path": "gods/item-icons/400725.png",
    "bytes": 994,
    "sha256": "a7a61d863e49e07a733db718238fcef0a4e34fce77bfd0be459039aab21f6c26"
@@ -11198,6 +11168,11 @@
    "path": "gods/item-icons/400739.png",
    "bytes": 673,
    "sha256": "fdc566723d2885510831eaac47505b8619aac71c0c1232f584a96ef39fce5658"
+  },
+  {
+   "path": "gods/item-icons/400743.png",
+   "bytes": 870,
+   "sha256": "3a305ac2ddc0bfbb9c17ced02ca8b82d4ae6f86ba034336cf6746fff5ec12f26"
   },
   {
    "path": "gods/item-icons/400744.png",
@@ -11365,9 +11340,19 @@
    "sha256": "1fb94954abddff3df31e87be30a08fee19dd265afe356c337a41e0961bc10661"
   },
   {
+   "path": "gods/item-icons/401014.png",
+   "bytes": 630,
+   "sha256": "94660907cd289b1bdda6597dc12e74eacc35816b19731f093ae8784092738b3e"
+  },
+  {
    "path": "gods/item-icons/401046.png",
    "bytes": 967,
    "sha256": "d81698412a6a5e09ca915cae3d51e4f4ed83acbd035436f21b74d6c40249e648"
+  },
+  {
+   "path": "gods/item-icons/401062.png",
+   "bytes": 689,
+   "sha256": "53b144adf9d60a4310ac68572645cb670f9cfc48cd87db0a242e8955dba0a664"
   },
   {
    "path": "gods/item-icons/401113.png",
@@ -11378,6 +11363,11 @@
    "path": "gods/item-icons/401114.png",
    "bytes": 726,
    "sha256": "b2724352a06461be2745b5665c389e0af723e165f9211c386339d682d6b2dca6"
+  },
+  {
+   "path": "gods/item-icons/401194.png",
+   "bytes": 624,
+   "sha256": "2ec712f6f3770cd80a4dcb8e98126bc70fd934fc407280e4a13da21a62f401f1"
   },
   {
    "path": "gods/item-icons/401207.png",
@@ -12165,6 +12155,11 @@
    "sha256": "992c741e1c47a34af1d5e0fbf91677ea5e36f8d781c22c243814c3648142d34a"
   },
   {
+   "path": "gods/item-icons/410315.png",
+   "bytes": 677,
+   "sha256": "acfd4348888cfa2c97562796de5320ac06b6f9a2d4c7c39aed22e19404318e35"
+  },
+  {
    "path": "gods/item-icons/410316.png",
    "bytes": 1194,
    "sha256": "f991f1fc94385d5456293ef23981a4c131ea0b15c2ad4924ec63aceffd09c2f0"
@@ -12358,6 +12353,11 @@
    "path": "gods/item-icons/410491.png",
    "bytes": 387,
    "sha256": "7c0eaac9605143e4105670ca9a9171dc32ca7aef1496160c7b9b69d2f6daff79"
+  },
+  {
+   "path": "gods/item-icons/410573.png",
+   "bytes": 645,
+   "sha256": "f771a9664553be863da8c92d1879534df7d45b76a8f8e5716fd338b9030e9479"
   },
   {
    "path": "gods/item-icons/420010.png",
@@ -13830,6 +13830,11 @@
    "sha256": "4dc34b7509825fd0cc659b2d8822e44e9ed090940b9af58be486c2b7e1460656"
   },
   {
+   "path": "gods/item-icons/480059.png",
+   "bytes": 676,
+   "sha256": "3e8362eb8174a6d39b5a8c2f4523295dd27eb73dc0eda49212dfdffe1144251e"
+  },
+  {
    "path": "gods/item-icons/480060.png",
    "bytes": 670,
    "sha256": "9b637a75b9349666b705eedee61f65ae85327734f9eb24a1be8bc822e65f4304"
@@ -14641,8 +14646,8 @@
   },
   {
    "path": "gods/pools.json",
-   "bytes": 148691,
-   "sha256": "b43192841fd0a9c34c699e3a4080b821cf9c6f820e9085856cfc8178107ebb21"
+   "bytes": 148762,
+   "sha256": "25207110fc09b694dc600db80c99bed8e7d8894d6d3b058268e1d58ddea9a8cf"
   }
  ]
 }
