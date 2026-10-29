@@ -30,7 +30,9 @@ test('protected login, character select, r017 shadow and shared styles are uncha
   // (c99ee2b9c) removed the .skill-automation* rules (-46 lines). No existing commit has both removals, so the ref moves to
   // the merge commit eaceab47d of origin/main into the W-c branch; git diff shows styles.css is exactly c99ee2b9c minus the
   // 401 W-c lines and f8e1889a5 minus the 46 F052 lines, nothing else. login-ambient.js is unchanged.
-  const laterBaseline=p=>baseline(p,'eaceab47d');
+  // G8L-211 QA G6b r2: 743b696b1 only reserves the hunt notice line and removes the two empty-hide rules.
+  // Re-pin styles.css to that product-only commit; keep login-ambient.js at its existing baseline.
+  const laterBaseline=p=>baseline(p,p===web+'styles.css'?'743b696b1':'eaceab47d');
   for(const f of ['styles.css','login-ambient.js'])assert.equal(read(web+f),laterBaseline(web+f),f);
   assert.ok(html.includes(dashboardAssetUrl('ro-ui-kit.css')+'"'));
 });
