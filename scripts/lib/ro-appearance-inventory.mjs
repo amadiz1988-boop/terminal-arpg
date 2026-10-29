@@ -48,6 +48,15 @@ export function inventoryMaps(inventory) {
   return { jobMap, hairMap };
 }
 
+// Every player job identity (scripts/data/ro-player-job-universe.json) needs a body record for each of its sexes,
+// so jobMap can never silently drop a job the server can send.
+export function jobUniverseGaps(universe, inventory) {
+  if (universe?.schema !== 'ro-player-job-universe-v1' || !Array.isArray(universe.jobs)) throw Error('Invalid job universe');
+  const bodies = inventory.categories.body.records;
+  return universe.jobs.flatMap(job => job.sexes.filter(sex => !bodies.some(r => r.jobId === job.id && r.sex === sex && jobKey(r.jobKey) === jobKey(job.key)))
+    .map(sex => `${job.id}:${job.key}:${sex}`));
+}
+
 export function selectColorAssets(kind, records, inventory, source) {
   if (kind !== 'body' && kind !== 'hair') throw Error('Invalid colored asset kind');
   return records.flatMap(original => {
@@ -98,6 +107,10 @@ export async function runInventoryBuild(args) {
   const client = metadataBytes ? sha256(`${sha256(bytes)}\n${sha256(metadataBytes)}`) : sha256(bytes);
   const jobs = [...new Set(inventory.categories.body.records.map(r => r.jobKey))];
   if (new Set(jobs.map(jobKey)).size !== jobs.length) throw Error('Colliding normalized job keys');
+  if (args['job-universe']) {
+    const gaps = jobUniverseGaps(JSON.parse(readFileSync(args['job-universe'])), inventory);
+    if (gaps.length) throw Error(`JOB_UNIVERSE_UNCOVERED ${gaps.join(' ')}`);
+  }
   const store = join(out, 'store'), checkpoints = join(out, 'checkpoints');
   mkdirSync(checkpoints, { recursive: true });
   if (args.assemble) {
