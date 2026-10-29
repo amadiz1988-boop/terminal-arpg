@@ -147,13 +147,43 @@ export async function invalidCase(mode) {
 export async function stopCase() {
   return withStore(async dir => {
     const data = input(true), expected = [6, 7].map(d => ({ d, enc: enc(makePack(data.spr, data.act, ['stand'], undefined, d).bytes) }));
-    assert(expected.every(r => r.enc > 262144));
+    assert(expected.every(r => r.enc > 262144 && r.enc <= 524288));
+    const acceptedOut = join(dir, 'direction-exceptions');
+    const accepted = buildAppearance({ out: acceptedOut, client, assets: [{ kind: 'head', id: 1, sex: 'male', key: 'r3-exception', ...data }] });
+    assert.deepEqual(accepted.missing, []);
+    const loaded = await readAppearance(acceptedOut, accepted.rootRel), entry = [...loaded.shards.values()][0].entries['1'].male;
+    assert.deepEqual(Object.keys(entry.objects), [...Array.from({ length: 8 }, (_, d) => `stand|${d}`), 'walk', 'sit', 'attack']);
+    assert.equal(loaded.objects.size, 11);
+    assert.deepEqual(accepted.exceptions, expected.map(({ d, enc: size }) => ({ key: `r3-exception:stand|${d}`, obj: entry.objects[`stand|${d}`].obj, enc: size })));
+    for (const { d, enc: size } of expected) {
+      const ref = entry.objects[`stand|${d}`], pack = loaded.objects.get(ref.obj);
+      assert.equal(ref.enc, size); assert.equal(readFileSync(join(acceptedOut, `${ref.obj}.br`)).length, size);
+      assert.equal(pack.meta.v, 2); assert.equal(pack.meta.group, 'stand'); assert.equal(pack.meta.dir, d);
+      assert.equal(pack.meta.groups.stand.d.length, 1); assert.equal(pack.meta.groups.stand.d[0].iv, d + 0.25);
+      assert.equal(pack.meta.groups.stand.d[0].f[0].l[0][2], d);
+    }
+    // Keep the original input() intact; enlarge only the two late SPR frames locally.
+    const frames = [data.spr.subarray(0, 8)];
+    let offset = 8, seed = 17319;
+    for (let f = 0; f < 9; f++) {
+      const end = offset + 4 + data.spr.readUInt16LE(offset) * data.spr.readUInt16LE(offset + 2) * 4;
+      if (f === 6 || f === 7) {
+        const header = Buffer.alloc(4); header.writeUInt16LE(384); header.writeUInt16LE(384, 2);
+        const pixels = Buffer.alloc(384 * 384 * 4);
+        for (let n = 0; n < pixels.length; n++) { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; pixels[n] = seed & 255; }
+        frames.push(header, pixels);
+      } else frames.push(data.spr.subarray(offset, end));
+      offset = end;
+    }
+    const oversized = { spr: Buffer.concat(frames), act: data.act };
+    const rejected = [6, 7].map(d => ({ d, enc: enc(makePack(oversized.spr, oversized.act, ['stand'], undefined, d).bytes) }));
+    assert(rejected.every(r => r.enc > 524288));
     const out = join(dir, 'must-not-exist');
     let error;
-    try { buildAppearance({ out, client, assets: [{ kind: 'head', id: 1, sex: 'male', ...data }] }); } catch (e) { error = e; }
+    try { buildAppearance({ out, client, assets: [{ kind: 'head', id: 1, sex: 'male', ...oversized }] }); } catch (e) { error = e; }
     assert.match(error?.message ?? '', /CAP_EXCEEDED encoded object/);
-    for (const { d, enc: size } of expected) assert((error.message).includes(`stand|${d} ${size}`), error.message);
     assert.equal(existsSync(out), false, 'all directions must be preflighted before any object is written');
+    for (const { d, enc: size } of rejected) assert((error.message).includes(`stand|${d} ${size}`), error.message);
   });
 }
 export function metadataCase() {
