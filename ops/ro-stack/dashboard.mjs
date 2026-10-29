@@ -24,6 +24,7 @@ import {passwordLoginEnabledFrom, passwordAccountRejection, codedErrorBody} from
 import {serveServiceEntryMedia, verifyServiceMedia, isVerifiedServiceMedia, verifiedServiceMediaHeaders, etagMatches} from './dashboard/service-entry-media-http.mjs';
 import {readServiceMediaManifest} from './dashboard/service-media-list.mjs';
 import {serveStaticContent, staticCacheControl} from './dashboard/static-content.mjs';
+import {serveAppearanceStatic} from './dashboard/appearance-static.mjs';
 import {createDashboardStaticTarget} from './dashboard-static-files.mjs';
 import {compressReadonly} from './http-compression.mjs';
 import {petRouteDisabled, petPreferenceRequest, petsDisabledBody} from './pet-feature.mjs';
@@ -8389,7 +8390,9 @@ async function handleDashboardRequest(request, response) {
     // W2 fix11: from here on a failed command POST says in one field whether it was refused before anything was stored.
     response.playerCommandRoute = isPlayerCommandRoute(url.pathname, request.method);
     if (!url.pathname.startsWith('/api/')) {
-      if (await serveFile(url.pathname, response, request)) return;
+      // Appearance namespace is routed before serveFile (null = not ours; false = reserved but absent -> 404, never falls through).
+      const appearance = await serveAppearanceStatic(url.pathname, publicRoot, response, request, securityHeaders);
+      if (appearance !== null ? appearance : await serveFile(url.pathname, response, request)) return;
       return json(response, 404, { error: 'not_found' });
     }
     if (!mutationOriginAllowed(request))
