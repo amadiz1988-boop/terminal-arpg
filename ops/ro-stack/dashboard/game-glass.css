@@ -140,7 +140,7 @@ body:has(#game:not(.hidden)) {
 
 /* Buttons, fields. Buttons drawn from client bitmaps keep their skin. */
 #game .window:not(.ro-ui-primitive) button:not([role='tab']):not(.tab):not(.active):not(.window-fold-button):not(.official-skin-button):not(.card-art-preview-close):not(.ro-ui-primitive),
-#game .brand button:not(.quick-audio) {
+#game .brand button:not(.quick-audio):not(.glass-pane) { /* r5: a glass-pane button (top bar Zeny capsule) keeps the shared glass */
   border: 1px solid rgb(255 255 255 / 70%) !important;
   border-radius: 6px !important;
   background: rgb(255 255 255 / 50%) !important;

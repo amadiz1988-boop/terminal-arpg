@@ -10,6 +10,13 @@
 //     object-fit:cover frame in the middle of the video box; the shock point applies from
 //     timing.shockAt to timing.shockEnd, driven by the video's own clock (requestVideoFrameCallback,
 //     else timeupdate). No timer of its own. Without focus nothing changes (Valkyrie).
+//   focusMode 'subject' + subject (optional, the lobby): hold the character, not an action point, in the middle of the screen
+//     and never push in. subject {idle:{point}, shock:{point}} are fractions of the frame as drawn in film.py's idle image and shock
+//     image; focus.shock stays the camera pivot. Per media time the subject is where film.py's own camera (shockCamera below) puts it:
+//     idle image until timing.hitAt, the shock image under that camera until timing.shockEnd, then the crossfade back to idle over the
+//     rest of the file. The frame stays object-fit:cover (it always fills the screen, no blur, no bare edge) and only its object-position
+//     moves to keep that point in the middle, as far as the frame edges allow; the scale is never changed to chase the action.
+//     Without subject (or focusMode) the focus behaviour above is untouched, which is what the service pages keep.
 //   onShockWindow(active) (optional): called from that same clock when the video enters (true) or leaves
 //     (false) timing.shockAt to timing.shockEnd, also after a seek. The lobby uses it to step its UI back.
 // className is the CSS prefix: <className>-film / -banner / -scene / -quake / -bgm and the
@@ -17,6 +24,34 @@
 import {create} from './krm-frozen-shared.mjs';
 import {serviceMusic} from './service-audio.mjs';
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// The camera film.py applies to the shock image from the hit frame on (u = seconds after timing.hitAt), in 1280-wide film
+// pixels: a punch-in that settles, a wobble, a decaying shake, and the white flash that opacity mirrors (1 at the hit frame,
+// back to 0 after 0.28 s; the cutout fades in out of it instead of showing at full contrast on a washed-out frame).
+// Source: film.py (private asset folder, next to the films): punch 1.0+0.16*exp(-7u)+0.008*sin(5u), shake 18*exp(-4.5u)
+// along (sin 63u, cos 51u), flash max(0, 1-u/0.28)*0.9; the pivot is the manifest shockFocus.
+const FILM_W = 1280;
+export function shockCamera(u) {
+  const shake = 18 * Math.exp(-4.5 * u);
+  return {scale: 1 + 0.16 * Math.exp(-7 * u) + 0.008 * Math.sin(5 * u), dx: shake * Math.sin(63 * u), dy: shake * Math.cos(51 * u), opacity: 1 - 0.9 * Math.max(0, 1 - u / 0.28)};
+}
+
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const ease = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };   // film.py ease()
+const lerp = (a, b, w) => a.map((v, i) => v + (b[i] - v) * w);
+
+// Where the subject point ([x,y], frame fractions) is on the film at media time t: the idle image until the hit, then the shock image
+// under shockCamera about the pivot (aspect = frame height / width; dy is in the same pixels as dx), then film.py's crossfade (ease
+// from timing.shockEnd to the end of the file, `duration`) back to the idle image.
+export function subjectAt(subject, pivot, T, duration, t, aspect) {
+  const idle = subject.idle.point;
+  if (t < T.hitAt) return idle;
+  const cam = shockCamera(t - T.hitAt);
+  const shock = subject.shock.point.map((v, i) => pivot[i] + cam.scale * (v - pivot[i]) + (i ? cam.dy / (FILM_W * aspect) : cam.dx / FILM_W));
+  if (t < T.shockEnd) return shock;
+  if (!(duration > T.shockEnd)) return idle;
+  return lerp(shock, idle, ease((t - T.shockEnd) / (duration - T.shockEnd)));
+}
 
 // object-position (percent) that puts frame point [fx,fy] in the middle of a cover-fitted box.
 // Per axis: the frame overflows the box by (rendered - box); shifting it by p of that overflow puts
@@ -28,12 +63,13 @@ export function coverFocusPosition([fx, fy], box, size) {
   return [axis(fx, box.w, size.w * k), axis(fy, box.h, size.h * k)];
 }
 
-export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music = true, banner, bgm, className = 'film', preload = 'auto', focus, onShockWindow}) {
+export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music = true, banner, bgm, className = 'film', preload = 'auto', focus, onShockWindow, focusMode = 'cover', subject}) {
   const fullLoop = ambient === 'full-loop';
   const video = create('video', className + '-film');
   Object.assign(video, {loop: fullLoop, playsInline: true, preload, poster: film.poster, muted: true});
   video.setAttribute('playsinline', ''); video.setAttribute('muted', ''); video.setAttribute('disablepictureinpicture', ''); video.setAttribute('aria-hidden', 'true');
   video.src = film.src; video.dataset.film = film.id;
+  const subjectOn = focusMode === 'subject' && !!subject && !!focus;
   const nodes = [video];
   if (banner) {
     const box = create('div', className + '-banner');
@@ -80,20 +116,32 @@ export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music 
   frameId = requestAnimationFrame(tick);
   let focusPoint = null, vfcId = 0, resizeWatch = null, shockWindow = false;
   const placeFocus = () => {
+    if (subjectOn) { followSubject(frameTime); return; }   // a resize: paint the last frame's subject again
     if (!focusPoint) return;
     const [x, y] = coverFocusPosition(focusPoint, {w: video.clientWidth, h: video.clientHeight}, {w: video.videoWidth, h: video.videoHeight});
     video.style.objectPosition = x.toFixed(2) + '% ' + y.toFixed(2) + '%';
   };
-  const followFocus = time => {
+  // Subject mode: the cover fit centred on the subject point where the film has it at this media time.
+  let frameTime = 0;
+  const followSubject = time => {
+    frameTime = time;
+    const at = subjectAt(subject, focus.shock, T, video.duration, time, (video.videoHeight || 9) / (video.videoWidth || 16));
+    const [x, y] = coverFocusPosition(at, {w: video.clientWidth, h: video.clientHeight}, {w: video.videoWidth, h: video.videoHeight});
+    video.style.objectPosition = x.toFixed(2) + '% ' + y.toFixed(2) + '%';
+  };
+  // fromFrame: the time is the presented frame's own (requestVideoFrameCallback). A seeked or timeupdate read only carries currentTime, which
+  // can be a frame off the picture shown, so with frame callbacks it paints the subject only once, before the first frame is there.
+  const followFocus = (time, fromFrame = true) => {
     const inShock = time >= T.shockAt && time < T.shockEnd;
-    if (focus) {
+    if (subjectOn) { if (fromFrame || !video.requestVideoFrameCallback || !video.style.objectPosition) followSubject(time); }
+    else if (focus) {
       const next = inShock ? focus.shock : focus.idle;
       if (next !== focusPoint) { focusPoint = next; placeFocus(); }
     }
     if (inShock !== shockWindow) { shockWindow = inShock; onShockWindow?.(inShock); }
   };
   if (focus || onShockWindow) {
-    const read = () => followFocus(video.currentTime);
+    const read = () => followFocus(video.currentTime, false);
     if (video.requestVideoFrameCallback) {
       const onFrame = (_now, meta) => { followFocus(meta.mediaTime); vfcId = video.requestVideoFrameCallback(onFrame); };
       vfcId = video.requestVideoFrameCallback(onFrame);

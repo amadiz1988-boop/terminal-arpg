@@ -4,8 +4,10 @@
 // have the manifest timeline; the NPC stages ignore it). Every showcase mounts with music off: the lobby never touches a music function (the
 // background music follows the map, not the lobby).
 //   Seven sins: read at run time from /api/auction/assets/manifest.json (same path as
-//     poc/auction-v1/app.js). Video, poster, timeline, weekday and focus all come from the manifest;
-//     film-stage plays them as ambient 'full-loop' (native 8 s loop, a click calls shock()).
+//     poc/auction-v1/app.js). Video, poster, timeline, weekday and focus come from the manifest (the user's asset, never edited);
+//     film-stage plays them as ambient 'full-loop' (native 8 s loop, a click calls shock()). Framing is focusMode 'subject': where the
+//     character is (point per segment; the file also holds the body box, which nothing reads yet) comes from our own
+//     lobby-showcase-layout.json keyed by sin id, and is held in the middle of the cover-fitted frame; a sin the layout does not list (or no layout) falls back to the focus points alone.
 //   NPCs: 卡普拉, 五疼遊戲, 女武神, 川普 reuse their existing stage and their own timeline.
 //     Excluded: 精煉兄弟 (the user said so) and 海姆達爾 (one-shot transition, not an idle loop).
 // Fail closed: a manifest with a missing or malformed field drops that sin (a bad shared field drops
@@ -19,10 +21,19 @@ import {merchantFilm, merchantCheer} from './krm-frozen-shared.mjs';
 
 const ASSET_ROOT = '/api/auction/assets/';
 const KAFRA_MANIFEST = '/kafra-themes-manifest.json';
+const LAYOUT = '/lobby-showcase-layout.json';
 const WEEKDAYS = Object.freeze({Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7});
 const SAFE_PATH = /^(?!.*\.\.)[A-Za-z0-9_][A-Za-z0-9_./-]*$/;
 const finite = value => typeof value === 'number' && Number.isFinite(value);
 const isPoint = value => Array.isArray(value) && value.length === 2 && value.every(v => finite(v) && v >= 0 && v <= 1);
+const segment = value => isPoint(value?.point) ? {point: value.point} : null;
+// undefined: the layout has nothing for this sin (focus only); null: it has an entry but malformed or partial (the sin is dropped); else the subject.
+function subjectOf(layout, id) {
+  const entry = layout?.sins?.[id];
+  if (entry === undefined) return undefined;
+  const idle = segment(entry?.idle), shock = segment(entry?.shock);
+  return idle && shock ? {idle, shock} : null;
+}
 
 // Weekday 1 (Mon) to 7 (Sun) of `now` in `timeZone`; null for an unknown time zone.
 export function weekdayIn(timeZone, now = new Date()) {
@@ -38,6 +49,7 @@ function once(key, load) {
 }
 const fetchJson = async url => { const response = await fetch(url); if (!response.ok) throw new Error(url); return response.json(); };
 export const loadSinManifest = () => once('sins', () => fetchJson(ASSET_ROOT + 'manifest.json'));
+const loadLayout = () => once('layout', () => fetchJson(LAYOUT));
 
 // Click anywhere on the scene (not on a control) plays the shock segment at once.
 function bindShock(scene, handle) {
@@ -47,7 +59,7 @@ function bindShock(scene, handle) {
 }
 const releaseVideo = video => { video.pause(); video.removeAttribute('src'); video.load(); video.remove?.(); };
 
-function sinShowcases(manifest) {
+function sinShowcases(manifest, layout) {
   const tl = manifest?.timeline, zone = manifest?.weekdayTimezone;
   if (!Array.isArray(manifest?.sins) || typeof zone !== 'string' || weekdayIn(zone) === null) return [];
   if (!tl || ![tl.shockAt, tl.shockHit, tl.returnAt].every(finite) || !(tl.shockAt > 0 && tl.shockAt < tl.shockHit && tl.shockHit < tl.returnAt)) return [];
@@ -59,10 +71,12 @@ function sinShowcases(manifest) {
     if (!sin || !Number.isInteger(weekday) || weekday < 1 || weekday > 7 || typeof sin.name !== 'string' || !sin.name) continue;
     if (![sin.video, sin.poster].every(path => typeof path === 'string' && SAFE_PATH.test(path)) || !isPoint(sin.idleFocus) || !isPoint(sin.shockFocus)) continue;
     const id = typeof sin.id === 'string' && sin.id ? sin.id : 'sin-' + weekday;
+    const subject = subjectOf(layout, id);
+    if (subject === null) continue;
     const film = {id, src: ASSET_ROOT + sin.video, poster: ASSET_ROOT + sin.poster};
     shows.push({
       id, kind: 'sin', label: sin.name, weekday,
-      mount: async (scene, {onShockWindow} = {}) => bindShock(scene, filmStage(scene, {film, timing, ambient: 'full-loop', music: false, className: 'lobby', focus: {idle: sin.idleFocus, shock: sin.shockFocus}, onShockWindow})),
+      mount: async (scene, {onShockWindow} = {}) => bindShock(scene, filmStage(scene, {film, timing, ambient: 'full-loop', music: false, className: 'lobby', focus: {idle: sin.idleFocus, shock: sin.shockFocus}, focusMode: 'subject', subject, onShockWindow})),
     });
   }
   return shows.sort((a, b) => a.weekday - b.weekday);
@@ -90,7 +104,7 @@ const NPCS = Object.freeze([
 // Showcases in menu order: today's rotation first, then the seven sins by weekday, then the NPCs.
 // No sins at all (manifest missing or broken) means no rotation entry either.
 export async function listShowcases() {
-  const sins = sinShowcases(await loadSinManifest());
+  const sins = sinShowcases(await loadSinManifest(), await loadLayout());
   return [...(sins.length ? [{id: 'rotate', kind: 'rotate', label: '今日輪替'}] : []), ...sins, ...NPCS];
 }
 
@@ -98,7 +112,7 @@ export async function listShowcases() {
 // showcase; anything unknown or not valid right now = null (the caller shows an empty stage).
 export async function pick(id, {now = new Date()} = {}) {
   const manifest = await loadSinManifest();
-  const sins = sinShowcases(manifest);
+  const sins = sinShowcases(manifest, await loadLayout());
   if (id === 'rotate') { const day = weekdayIn(manifest?.weekdayTimezone, now); return sins.find(sin => sin.weekday === day) ?? null; }
   return sins.find(sin => sin.id === id) ?? NPCS.find(npc => npc.id === id) ?? null;
 }

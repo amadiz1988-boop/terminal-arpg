@@ -1,5 +1,6 @@
 // Lobby NPC registry: weekday rotation, pinning, fail-closed manifest handling, music off, shock on click.
 // The stages themselves are replaced by recorders (film-stage has its own tests); fetch serves fake manifests.
+import {readFileSync} from 'node:fs';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 const calls = vi.hoisted(() => ({film: [] as Array<[unknown, Record<string, unknown>]>, valkyrie: [] as unknown[][], alchemist: [] as unknown[][], kafra: [] as unknown[][], merchant: [] as unknown[][]}));
@@ -121,6 +122,63 @@ describe('fail closed on a damaged manifest', () => {
     expect(await pick('rotate', {now: WEDNESDAY})).toBeNull();
     expect(await pick('pride')).toBeNull();
     expect((await listShowcases()).map(e => e.id)).toEqual(NPC_IDS);
+  });
+});
+
+describe('subject (the character the lobby holds in the middle; our layout file, the manifest is never edited)', () => {
+  const LAYOUT_URL = '/lobby-showcase-layout.json';
+  type Segment = {point?: number[]; box?: number[]};   // the box is in the file for later; the registry hands on the point only
+  type Layout = {sins: Record<string, {idle?: Segment; shock?: Segment}>};
+  const idle = {point: [0.6, 0.3], box: [0.5, 0.05, 0.7, 1]}, shock = {point: [0.55, 0.4], box: [0.4, 0.2, 0.65, 1]}, only = (s: Segment) => ({point: s.point});
+  const layout = (): Layout => ({sins: Object.fromEntries(IDS.map(id => [id, {idle: structuredClone(idle), shock: structuredClone(shock)}]))});
+  it('hands the layout points to filmStage as focusMode subject (no box, no chrome list: the frame is always cover), and keeps the manifest focus as the camera pivot', async () => {
+    const m = manifest(); served[SINS_URL] = m; served[LAYOUT_URL] = layout();
+    const {pick} = await registry();
+    await (await pick('lust'))!.mount(scene() as never);
+    const [, opts] = calls.film[0];
+    expect(opts).toMatchObject({focusMode: 'subject', focus: {idle: m.sins[4].idleFocus, shock: m.sins[4].shockFocus}, subject: {idle: only(idle), shock: only(shock)}});
+    expect(opts).not.toHaveProperty('avoid');
+  });
+  it("the manifest's own subject-looking fields are ignored: only the layout counts", async () => {
+    const m = manifest({sins: [0, 1, 2, 3, 4, 5, 6].map(i => ({...sinEntry(i), idleSubject: [0.1, 0.1], idleSubjectBox: [0, 0, 0.2, 0.2], shockSubject: [0.1, 0.1], shockSubjectBox: [0, 0, 0.2, 0.2]} as Sin))});
+    served[SINS_URL] = m; served[LAYOUT_URL] = layout();
+    const {pick} = await registry();
+    await (await pick('lust'))!.mount(scene() as never);
+    expect(calls.film[0][1].subject).toEqual({idle: only(idle), shock: only(shock)});
+  });
+  it.each([['no layout file', () => { delete served[LAYOUT_URL]; }], ['a layout without this sin', () => { delete (served[LAYOUT_URL] as Layout).sins.lust; }]])('%s: the sin still plays on the focus alone', async (_label, patch) => {
+    served[LAYOUT_URL] = layout(); patch();
+    const {pick} = await registry();
+    await (await pick('lust'))!.mount(scene() as never);
+    expect(calls.film[0][1].subject).toBeUndefined();
+    expect(calls.film[0][1].focus).toBeDefined();
+  });
+  it.each([
+    ['one segment missing', (s: Layout['sins'][string]) => { delete s.shock; }], ['a point outside 0..1', (s: Layout['sins'][string]) => { s.idle!.point = [1.2, 0.3]; }],
+    ['a point that is not two numbers', (s: Layout['sins'][string]) => { s.shock!.point = [0.5]; }],
+  ])('%s: that sin is dropped, never half-framed', async (_label, patch) => {
+    const l = layout(); patch(l.sins.envy); served[LAYOUT_URL] = l;
+    const {pick, listShowcases} = await registry();
+    expect(await pick('rotate', {now: WEDNESDAY})).toBeNull();
+    expect((await listShowcases()).map(e => e.id)).toContain('pride');
+  });
+});
+
+describe('the shipped layout file', () => {
+  const read = (path: string) => JSON.parse(readFileSync(new URL('../../' + path, import.meta.url), 'utf8'));
+  const shipped = read('ops/ro-stack/dashboard/lobby-showcase-layout.json'), record = read('docs/project-control/world-tree-auction-v1-private-assets.json');
+  it('was measured against the manifest the private asset record holds (a new manifest means measure again)', () => {
+    expect(shipped.manifestSha256).toBe(record.manifestSha256);
+    expect(record.files.find((f: {path: string}) => f.path === 'manifest.json').sha256).toBe(shipped.manifestSha256);
+  });
+  it('has a valid idle and shock point and box for each of the seven sins, and nothing else', () => {
+    expect(Object.keys(shipped.sins)).toEqual(IDS);
+    for (const id of IDS) for (const seg of ['idle', 'shock']) {
+      const {point, box} = shipped.sins[id][seg];
+      expect(point).toHaveLength(2); expect(box).toHaveLength(4);
+      for (const v of [...point, ...box]) expect(v >= 0 && v <= 1).toBe(true);
+      expect(box[0] < point[0] && point[0] < box[2] && box[1] < point[1] && point[1] < box[3]).toBe(true);
+    }
   });
 });
 

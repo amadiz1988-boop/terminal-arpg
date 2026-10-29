@@ -249,3 +249,95 @@ describe('filmStage onShockWindow (the lobby steps its UI back while a sin film 
     expect(plain.video.listeners.seeked).toBeUndefined();
   });
 });
+
+// Subject framing (the lobby): film.py's camera moves the subject, the frame follows it, nothing scales up for the action.
+describe('subjectAt (where the character is on the film at a media time)', () => {
+  const SUBJECT = {idle: {point: [0.6, 0.3]}, shock: {point: [0.4, 0.4]}};
+  const PIVOT = [0.45, 0.15], T = {shockAt: 5, hitAt: 5.18, shockEnd: 7.35}, ASPECT = 0.5625;
+  const at = async (t: number, duration = 8) => (await import('../../ops/ro-stack/dashboard/film-stage.mjs')).subjectAt(SUBJECT, PIVOT, T, duration, t, ASPECT);
+
+  it('idle image until the hit frame, including the windup after shockAt', async () => {
+    expect(await at(2)).toBe(SUBJECT.idle.point);
+    expect(await at(5.1)).toBe(SUBJECT.idle.point);
+  });
+  it("after the hit it is film.py's camera about the pivot: scale 1.16 right at the hit, settling onto the plain shock point", async () => {
+    const hit = await at(5.18), settled = await at(7.0);
+    // u=0: scale 1.16 (sin 0 = 0), shake 18 px along (0, 1) in 1280-wide pixels: dy = 18 / (1280 * ASPECT) of the frame height.
+    expect(hit[0]).toBeCloseTo(0.45 + 1.16 * (0.4 - 0.45), 6);
+    expect(hit[1]).toBeCloseTo(0.15 + 1.16 * (0.4 - 0.15) + 18 / 720, 6);
+    expect(settled[0]).toBeCloseTo(0.4, 2);
+    expect(settled[1]).toBeCloseTo(0.4, 2);
+  });
+  it("crossfades back to idle by film.py's ease over returnAt..end of file, without a jump at returnAt or at the loop point", async () => {
+    const before = await at(7.3499), start = await at(7.35), mid = await at(7.675), end = await at(7.9999);
+    expect(Math.abs(start[0] - before[0])).toBeLessThan(1e-3);
+    expect(mid[0]).toBeCloseTo((start[0] + SUBJECT.idle.point[0]) / 2, 3);   // ease(0.5) = 0.5
+    expect(end[0]).toBeCloseTo(SUBJECT.idle.point[0], 2);
+  });
+  it('without a known duration the return is the idle subject at once', async () => {
+    expect(await at(7.5, Number.NaN)).toBe(SUBJECT.idle.point);
+  });
+});
+
+describe('filmStage focusMode subject, and what it leaves alone', () => {
+  const SUBJECT = {idle: {point: [0.6, 0.3]}, shock: {point: [0.55, 0.4]}};
+  it('without focusMode (the service pages) a subject is ignored: the shock focus is followed as before', async () => {
+    const filmStage = await loaded(), scene = node('div');
+    const stage = filmStage(scene, {film: FILM, timing: TIMING, ambient: 'full-loop', music: false, className: 'lobby', focus: {idle: [0.3, 0.55], shock: [0.7, 0.45]}, subject: SUBJECT});
+    expect(scene.children.map(c => c.tag)).toEqual(['video']);
+    Object.assign(stage.video, {clientWidth: 393, clientHeight: 852, videoWidth: 1280, videoHeight: 720});
+    stage.video.listeners.loadedmetadata[0]({});
+    const idle = stage.video.style.objectPosition;
+    stage.video.currentTime = 6; stage.video.listeners.seeked[0]({});
+    expect(stage.video.style.objectPosition).not.toBe(idle);
+    expect((stage.video.style as unknown as Record<string, unknown>).width).toBeUndefined();
+  });
+  it('focusMode subject without a subject (older manifest) is the focus behaviour too', async () => {
+    const filmStage = await loaded(), scene = node('div');
+    const stage = filmStage(scene, {film: FILM, timing: TIMING, ambient: 'full-loop', music: false, className: 'lobby', focus: {idle: [0.3, 0.55], shock: [0.7, 0.45]}, focusMode: 'subject'});
+    expect(scene.children.map(c => c.tag)).toEqual(['video']);
+    Object.assign(stage.video, {clientWidth: 393, clientHeight: 852, videoWidth: 1280, videoHeight: 720});
+    stage.video.listeners.loadedmetadata[0]({});
+    expect(stage.video.style.objectPosition).toMatch(/%/);
+  });
+});
+
+describe('filmStage focusMode subject on the lobby: always the cover fit, centred on the character, never scaled', () => {
+  const SUBJECT = {idle: {point: [0.6, 0.3]}, shock: {point: [0.4, 0.4]}};
+  type Style = Record<string, string | undefined>;
+  const mount = async (subject = SUBJECT) => {
+    const filmStage = await loaded(), scene = node('div');
+    const stage = filmStage(scene, {film: FILM, timing: TIMING, ambient: 'full-loop', music: false, className: 'lobby', focus: {idle: [0.3, 0.55], shock: [0.7, 0.45]}, focusMode: 'subject', subject});
+    Object.assign(stage.video, {clientWidth: 393, clientHeight: 852, videoWidth: 1280, videoHeight: 720, duration: 8});
+    stage.video.listeners.loadedmetadata[0]({});
+    const at = (t: number) => { stage.video.currentTime = t; stage.video.listeners.seeked[0]({}); return stage.video.style as unknown as Style; };
+    return {scene, stage, at};
+  };
+  const percentX = (style: Style) => parseFloat((style.objectPosition ?? '').split(' ')[0]);
+  const RENDERED = 852 / 720 * 1280;   // cover on a 393x852 box: the frame is as tall as the box and wider than it
+  it('adds no element besides the video (no blurred backdrop) and never sizes, moves, filters or masks the frame by hand', async () => {
+    const {scene, at} = await mount();
+    for (const t of [2, 5.1, 5.2, 6.5, 7.6]) {
+      const style = at(t);
+      for (const key of ['width', 'height', 'transform', 'position', 'objectFit', 'maskImage', 'filter']) expect(style[key], `${key} at ${t}`).toBeUndefined();
+    }
+    expect(scene.children.map(c => c.tag)).toEqual(['video']);
+  });
+  it('puts the idle subject point on the screen middle', async () => {
+    const {at} = await mount();
+    expect(0.6 * RENDERED - (percentX(at(2)) / 100) * (RENDERED - 393)).toBeCloseTo(393 / 2, 1);
+  });
+  it("in the shock segment the point stays on the middle (film.py's camera is compensated), still without any scale", async () => {
+    const {at} = await mount();
+    const {subjectAt} = await import('../../ops/ro-stack/dashboard/film-stage.mjs');
+    for (const t of [5.19, 5.5, 6.5, 7.0]) {
+      const style = at(t), point = subjectAt(SUBJECT, [0.7, 0.45], TIMING, 8, t, 720 / 1280);
+      expect(point[0] * RENDERED - (percentX(style) / 100) * (RENDERED - 393), `x at ${t}`).toBeCloseTo(393 / 2, 1);
+      expect(style.width).toBeUndefined();
+    }
+  });
+  it('a point the frame edge cannot centre stops at the edge instead of showing bare space', async () => {
+    const {at} = await mount({idle: {point: [0.02, 0.3]}, shock: {point: [0.98, 0.4]}});
+    expect(percentX(at(2))).toBe(0);
+  });
+});
