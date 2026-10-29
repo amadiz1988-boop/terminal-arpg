@@ -1,5 +1,5 @@
 // G8L-211 W1: the one combat scheduler (odin-audio DESIGN §3). Native combat events become timed cues
-// (logRow / swing / hit / motion); LOG, combat-audio and Odin's Eye subscribe and never keep their own timers.
+// (logRow / sound / hit / motion); LOG, combat-audio and Odin's Eye subscribe and never keep their own timers.
 // Rules are roBrowserLegacy b6ee6af5 (RBL) src/Engine/MapEngine/Entity.js. The single project-specific rule
 // (DESIGN §7) is the time base: atMs + one-way minimum offset instead of RBL's "packet received now" (Entity.js:604-617),
 // because events arrive batched through the Native ring, hub, relay and SSE.
@@ -19,6 +19,13 @@ const DEFAULT_ATTACK_MOTION = 6; // RBL DBManager.js getPCAttackMotion fallback
 const ACT_TYPES = new Set([0, 4, 8, 9, 10, 11, 13]); // RBL Entity.js:588-604 damage cases of onEntityAction
 const NO_HURT_TYPES = new Set([4, 9, 11]); // RBL Entity.js:2700 endure, multi-hit endure, lucky
 const SKILL_ACTION_SKILL = 6; // RBL SkillAction.SKILL; self-cast does not show damage (Entity.js:1647)
+// Layers whose ACT frame sounds RBL plays (EntityRender.js:340-550 renderElement -> :779-780 entity.sound.play).
+export const ACT_SOUND_LAYERS = Object.freeze(['body', 'head', 'accessory1', 'accessory2', 'accessory3', 'weapon', 'weapon_trail', 'shield', 'robe']);
+const ATTACK_MOTIONS = new Set(['attack', 'attackLeft']);
+// setAction action of each motion when the look gives none: ACTION.ATTACK, the left hand's ATTACK3 (Entity.js:832-840),
+// ACTION.HURT (Entity.js:2712), ACTION.DIE (Entity.js:470). A PC's ATTACK -> ATTACK1/2/3 with its slice frame/length
+// (EntityAction.js:92-108, DB WeaponAction / getAttackSlice) and the Kagerou/Oboro left hand come in the look.
+const DEFAULT_ACTION = { attack: 'attack', attackLeft: 'attack3', hurt: 'hurt', die: 'die' };
 
 // ST rift-core createServerClock: the smallest (local arrival - server ts) seen in the window bounds skew plus
 // transport delay, so server ordering and spacing are kept and only one constant shift is applied.
@@ -40,19 +47,20 @@ export function createServerClock({ windowMs = COMBAT_TIMELINE.clockWindowMs, ma
 }
 
 // One ATTACK_ACT as RBL draws it, in ms after the packet would have been received (RBL Renderer.tick).
-// profile (W2/W3, optional): { attackMotion, bow, swingFrame, actDelayMs } of the attacker's current look.
-// Without it the attacker is treated like RBL's srcEntity.weapon = 0: motion 6, no bow, no swing sound.
+// profile (W2/W3, optional): the attacker's look; attackMotion and bow are DB.getPCAttackMotion / DB.isBow.
+// Without it the attacker is treated like RBL's srcEntity.weapon = 0: motion 6, no bow.
 export function expandAttackAct(facts, { lastAttackSpeed = 0, profile = null } = {}) {
   const f = facts, left = f.dmg2 || 0, pc = f.sk === 'pc';
   const hits = [], hurts = [];
   const hit = (damage, at, hand, on) => { if (damage >= 0) hits.push({ at, damage: Math.floor(damage), hand, on }); };
-  let attackMT, attackedMT, animSpeed = 0, motion, lastHitDelay = null;
+  let attackMT, attackedMT, animSpeed = 0, delayTime, motion, lastHitDelay = null;
   const willBeHit = (count, leftDamage) => { // RBL Entity.js:2698-2758 onEntityWillBeHitSub
     if (!((f.dmg > 0 || leftDamage > 0) && !NO_HURT_TYPES.has(f.ty))) return;
     lastHitDelay = attackMT + C_MULTIHIT_DELAY * (leftDamage ? 1.75 : 1) * (count - 1);
     for (let i = 0; i < count; i++) {
       if (f.dmg) hurts.push({ at: attackMT + C_MULTIHIT_DELAY * i, entity: f.t, next: attackedMT });
       if (leftDamage) hurts.push({ at: attackMT + C_MULTIHIT_DELAY * 1.75 * i, entity: f.t, next: attackedMT });
+      // each hurt is its own setAction; READYFIGHT follows after attackedMT (Entity.js:2712-2724)
     }
   };
   if (f.skl > 0) { // ZC_NOTIFY_SKILL, RBL Entity.js:1540-1691
@@ -64,19 +72,22 @@ export function expandAttackAct(facts, { lastAttackSpeed = 0, profile = null } =
       willBeHit(count, 0);
       for (let i = 0; i < count; i++) hit(f.dmg / count, attackMT + C_MULTIHIT_DELAY * i, 'right', f.t);
     }
-    return { attackMT, hits, hurts, motion, swing: null, lastHitDelay };
+    return { attackMT, hits, hurts, motion, lastHitDelay };
   }
   if (!ACT_TYPES.has(f.ty)) return null;
   // ZC_NOTIFY_ACT, RBL Entity.js:604-866
   const base = Math.min(f.amo > 0 ? f.amo : lastAttackSpeed || AVG_ATTACK_SPEED, MAX_ATTACKMT);
   attackMT = base;
   attackedMT = f.dmo > 0 ? f.dmo : AVG_ATTACKED_SPEED;
+  delayTime = base; // Entity.js:619
   if (pc) {
     const attackMotion = profile?.attackMotion > 0 ? profile.attackMotion : DEFAULT_ATTACK_MOTION;
+    const motionSpeed = base / AVG_ATTACK_SPEED;
+    delayTime = attackMotion * motionSpeed * 24.0; // Entity.js:641
     animSpeed = base / attackMotion; // Entity.js:642
     if (profile?.bow) { // Entity.js:645-647 arrow flight
-      const motionSpeed = base / AVG_ATTACK_SPEED;
-      attackMT += (attackMotion + 8 / motionSpeed) * motionSpeed * 24.0;
+      delayTime = (attackMotion + 8 / motionSpeed) * motionSpeed * 24.0;
+      attackMT += delayTime;
     }
   }
   const count = f.div > 0 ? f.div : 1;
@@ -93,24 +104,92 @@ export function expandAttackAct(facts, { lastAttackSpeed = 0, profile = null } =
       hit(left, attackMT + C_MULTIHIT_DELAY * 1.75, 'left', on);
     } else hit(f.dmg / div, attackMT + C_MULTIHIT_DELAY, 'right', on);
   }
-  // Entity.js:832-868: the left-hand swing has no speed override and runs on the ACT delay.
-  motion = { entity: f.s, action: 'attack', hand: left ? 'left' : 'right', at: 0, speed: left ? 0 : animSpeed, until: attackMT };
-  const frameDelay = pc && !left ? animSpeed : profile?.actDelayMs;
-  const swing = Number.isSafeInteger(profile?.swingFrame) && profile.swingFrame >= 0 && frameDelay > 0
-    ? { at: profile.swingFrame * frameDelay, entity: f.s } : null; // EntityRender.js:778-781 ACT `atk` frame
-  return { attackMT: base, hits, hurts, motion, swing, lastHitDelay };
+  // Entity.js:832-868: the left hand has no speed override (ACT delay) and turns to READYFIGHT at attackMT + delayTime;
+  // the right hand runs at animSpeed and turns at attackMT.
+  motion = { entity: f.s, action: 'attack', hand: left ? 'left' : 'right', at: 0, speed: left ? 0 : animSpeed,
+    until: left ? attackMT + delayTime : attackMT };
+  return { attackMT: base, hits, hurts, motion, lastHitDelay };
 }
 
-const KIND_RANK = { motion: 0, swing: 1, hit: 2, hurt: 3, die: 4, logRow: 5 };
+// RBL EntityRender.js:891-916 getAnimationDelay for a non-walk action of one layer (act: that layer's ACT action).
+function animationDelay(motionKind, act, attackSpeed) {
+  if (ATTACK_MOTIONS.has(motionKind)) {
+    if (act.delayMs > 0) return act.delayMs;
+    if (attackSpeed && act.frames > 0) return Math.max(attackSpeed / act.frames, 100);
+    return 150;
+  }
+  return act.delayMs || 150;
+}
+
+// Frames one layer draws for one setAction, as RBL calcAnimation's no-repeat branch (EntityRender.js:918-1052):
+// index = (frame + min(floor(tick / delay), count - 1)) % size with delay = animation.speed or the ACT delay and
+// count = animation.length or the layer's frame count. The body stops play at its last frame (:1044-1049), after which
+// the other layers draw animation.frame (:965-971); next (READYFIGHT) is only taken there, so it cuts no frame. A later
+// setAction on the same entity does (EntityAction.js:130-145); the timeline drops those sounds at dispatch.
+function drawnFrames(m, act, body) {
+  const size = act.frames, count = m.length || size;
+  const delay = m.speed || animationDelay(m.motionKind, act, m.attackSpeed);
+  const out = [];
+  for (let k = 0; k < count; k++) {
+    const ms = k * delay;
+    if (body && ms >= body.freezeMs) { out.push({ ms: body.freezeMs, index: body.frozenFrame % size }); break; }
+    out.push({ ms, index: (m.frame + k) % size });
+  }
+  return out;
+}
+
+// RBL EntityRender.js:779-780 + EntitySound.js:41-66: each drawn layer whose frame carries a sound plays it, once per
+// (action, frame, file) within one setAction (sound.free() on every setAction, EntityAction.js:145); pets are silent
+// (EntitySound.js:43). motion: { entity, at, motionKind, speed?, attackSpeed? }. look (W2/W3 data):
+// { motions?: { [motionKind]: { action, frame?, length? } }, layers: { [layer]: { [action]: { frames, delayMs, events: [{ frame, file }] } } } }.
+// The file goes out as is; 'atk' -> attackFile is the audio exit's (W2) job.
+export function actSoundCues(motion, look, kind) {
+  if (!look?.layers || kind === 'pet') return [];
+  const pick = look.motions?.[motion.motionKind] ?? {};
+  const action = pick.action ?? DEFAULT_ACTION[motion.motionKind];
+  const m = { ...motion, frame: pick.frame || 0, length: pick.length || 0 };
+  const bodyAct = look.layers.body?.[action];
+  let body = null;
+  if (bodyAct?.frames > 0) {
+    const count = m.length || bodyAct.frames;
+    body = { freezeMs: (count - 1) * (m.speed || animationDelay(m.motionKind, bodyAct, m.attackSpeed)),
+      frozenFrame: Math.min(m.frame + count - 1, bodyAct.frames - 1) };
+  }
+  const played = new Set(), cues = [];
+  for (const layer of ACT_SOUND_LAYERS) {
+    const act = look.layers[layer]?.[action];
+    if (!(act?.frames > 0) || !act.events?.length) continue;
+    for (const { ms, index } of drawnFrames(m, act, layer === 'body' ? null : body)) {
+      for (const event of act.events) {
+        if (event.frame !== index || !event.file) continue;
+        const key = `${index}|${event.file}`;
+        if (played.has(key)) continue;
+        played.add(key);
+        cues.push({ kind: 'sound', at: m.at + ms, motionAt: m.at, entity: m.entity, layer, action, frame: index, file: event.file });
+      }
+    }
+  }
+  return cues;
+}
+
+const KIND_RANK = { motion: 0, sound: 1, hit: 2, hurt: 3, die: 4, logRow: 5 };
+const SET_ACTION = new Set(['motion', 'hurt', 'die']);
 const byTime = (a, b) => a.t - b.t || KIND_RANK[a.kind] - KIND_RANK[b.kind];
 
 // Cues of one event, sorted; cueIndex is the position in this order. T0 is the event's local play time.
-export function attackActCues(event, T0, options) {
+// look(entityId): that entity's look (W2/W3) or null; its sounds come from the same ACT frames as its picture.
+export function attackActCues(event, T0, { lastAttackSpeed = 0, look = () => null } = {}) {
   const facts = attackActFacts(event);
-  const plan = facts && expandAttackAct(facts, options);
+  const plan = facts && expandAttackAct(facts, { lastAttackSpeed, profile: look(facts.s) });
   if (!plan) return null;
   const cues = [{ kind: 'motion', t: T0 + plan.motion.at, ...plan.motion }];
-  if (plan.swing) cues.push({ kind: 'swing', t: T0 + plan.swing.at, entity: plan.swing.entity, facts });
+  const sounds = (motion, entityLook, kind) => {
+    for (const s of actSoundCues(motion, entityLook, kind)) cues.push({ ...s, t: T0 + s.at, motionAt: T0 + s.motionAt, facts });
+  };
+  if (plan.motion.action === 'attack') sounds({ ...plan.motion, motionKind: plan.motion.hand === 'left' ? 'attackLeft' : 'attack',
+    attackSpeed: plan.attackMT }, look(facts.s), facts.sk);
+  const targetLook = plan.hurts.length ? look(facts.t) : null;
+  for (const h of plan.hurts) sounds({ entity: h.entity, at: h.at, motionKind: 'hurt' }, targetLook, facts.tk);
   plan.hits.forEach((h, segment) => cues.push({ kind: 'hit', t: T0 + h.at, segment, damage: h.damage, hand: h.hand, entity: h.on, facts }));
   for (const h of plan.hurts) cues.push({ kind: 'hurt', t: T0 + h.at, entity: h.entity, action: 'hurt', next: h.next });
   // The LOG row lands with the first number (DESIGN §3.1); no number means the swing end.
@@ -119,8 +198,8 @@ export function attackActCues(event, T0, options) {
   return { cues: cues.sort(byTime), plan };
 }
 
-// clock: { now(): local ms, requestFrame(cb) }. Default is the page's performance clock and animation frame, the
-// same per-frame check RBL's renderer does for numbers and sounds (Damage.js:550-622); a frame is only asked for
+// profile(entityId, facts): that entity's look (W2/W3) or null. clock: { now(): local ms, requestFrame(cb) }. Default
+// is the page's performance clock and animation frame, the same per-frame check RBL's renderer does for numbers and sounds (Damage.js:550-622); a frame is only asked for
 // while a cue is pending.
 export function createCombatTimeline({ clock = defaultClock(), delayMs = COMBAT_TIMELINE.playbackDelayMs,
   historyMs = COMBAT_TIMELINE.historyMs, profile = () => null, diagnose = () => {} } = {}) {
@@ -129,12 +208,22 @@ export function createCombatTimeline({ clock = defaultClock(), delayMs = COMBAT_
   const seen = new Set();
   const attackSpeed = new Map(); // RBL srcEntity.attack_speed
   const deathSync = new Map(); // RBL dstEntity._deathSyncTick, local ms
+  const actions = new Map(); // entity -> local times of its setAction cues (motion / hurt / die)
   let pending = [], sequence = 0, framePending = false;
   const emit = cue => { for (const fn of subscribers) fn(cue); };
   const queue = (eventId, cues) => {
     const order = sequence++;
     cues.forEach((cue, cueIndex) => pending.push({ ...cue, eventId, cueIndex, order }));
+    for (const cue of cues) if (SET_ACTION.has(cue.kind)) {
+      const times = actions.get(cue.entity) ?? [];
+      times.push(cue.t);
+      if (times.length > 64) times.shift();
+      actions.set(cue.entity, times);
+      if (actions.size > 5000) actions.delete(actions.keys().next().value);
+    }
   };
+  // A later setAction on the same entity replaces the animation and frees its sounds (EntityAction.js:130-145).
+  const cut = cue => cue.kind === 'sound' && (actions.get(cue.entity) ?? []).some(t => t > cue.motionAt && t <= cue.t);
   function wake() {
     if (framePending || !pending.length) return;
     framePending = true;
@@ -148,6 +237,7 @@ export function createCombatTimeline({ clock = defaultClock(), delayMs = COMBAT_
     for (const cue of due) {
       const late = now - cue.t > historyMs;
       if (late && cue.kind !== 'logRow') { diagnose('combat_cue_late', 1, { eventId: cue.eventId, kind: cue.kind }); continue; }
+      if (cut(cue)) continue;
       emit(late ? { ...cue, late: true } : cue);
     }
     wake();
@@ -168,7 +258,7 @@ export function createCombatTimeline({ clock = defaultClock(), delayMs = COMBAT_
       const T0 = local + delayMs;
       if (event.eventType === 'ATTACK_ACT') {
         const facts = attackActFacts(event);
-        const built = facts && attackActCues(event, T0, { lastAttackSpeed: attackSpeed.get(facts.s) ?? 0, profile: profile(facts) });
+        const built = facts && attackActCues(event, T0, { lastAttackSpeed: attackSpeed.get(facts.s) ?? 0, look: entity => profile(entity, facts) });
         if (!built) { diagnose('combat_attack_unexpanded', 1, { eventId: event.eventId }); continue; }
         attackSpeed.set(facts.s, built.plan.attackMT);
         if (built.plan.lastHitDelay !== null)
@@ -179,7 +269,10 @@ export function createCombatTimeline({ clock = defaultClock(), delayMs = COMBAT_
         if (event.eventType === 'MONSTER_KILL') { // RBL Entity.js:370-391 death lands with the killing hit
           const sync = deathSync.get(event.facts.entityId) ?? 0;
           deathSync.delete(event.facts.entityId);
-          cues.push({ kind: 'die', t: sync > T0 ? sync + C_DEATH_SYNC_OFFSET : T0, entity: event.facts.entityId, action: 'die' });
+          const t = sync > T0 ? sync + C_DEATH_SYNC_OFFSET : T0;
+          cues.push({ kind: 'die', t, entity: event.facts.entityId, action: 'die' });
+          const dieLook = profile(event.facts.entityId, event.facts);
+          for (const s of actSoundCues({ entity: event.facts.entityId, at: 0, motionKind: 'die' }, dieLook, 'mob')) cues.push({ ...s, t: t + s.at, motionAt: t });
         }
         if (row) cues.push({ kind: 'logRow', t: T0, row, segments: 0 });
         if (cues.length) queue(event.eventId, cues.sort(byTime));
@@ -190,7 +283,7 @@ export function createCombatTimeline({ clock = defaultClock(), delayMs = COMBAT_
   return {
     ingest,
     subscribe(fn) { subscribers.add(fn); return () => subscribers.delete(fn); },
-    reset() { pending = []; seen.clear(); attackSpeed.clear(); deathSync.clear(); serverClock.reset(); },
+    reset() { pending = []; seen.clear(); actions.clear(); attackSpeed.clear(); deathSync.clear(); serverClock.reset(); },
     offset: () => serverClock.offset(),
     pendingCount: () => pending.length,
   };

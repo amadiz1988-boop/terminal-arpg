@@ -33,6 +33,9 @@ const kill = (at, patch = {}) => item(++cs, { eventType: 'MONSTER_KILL', atMs: a
 const send = (ts, ev, { lag = 40, skew = 0, frame = {} } = {}) => ({ local: ts + skew + lag, frame: events(ev, { ts, ...frame }) });
 const opening = ({ skew = 0, lag = 20, replay = 0 } = {}) => { cs = 0; return { local: A + 100 + skew + lag, frame: base({ ts: A + 100, replay }) }; };
 
+// Same-time sounds of different layers have no order of their own (RBL plays them in one render frame).
+const soundOrder = (a, b) => a[0] - b[0] || String(a).localeCompare(String(b));
+
 // ---- independent expectation (RBL rules R15-R21, DESIGN §1.4) ----
 function rblSegments(f, last, profile) {
   if (f.skl > 0) { // Entity.js:1544-1545 clamp, :1687-1691 one number per div at +200*i
@@ -40,7 +43,7 @@ function rblSegments(f, last, profile) {
     const shown = f.dmg && !(f.s === f.t && f.ty === 6);
     const segs = shown ? Array.from({ length: f.div }, (_, i) => [mt + RBL.MULTIHIT * i, Math.floor(f.dmg / f.div), 'right', f.t]) : [];
     const hurt = shown && ![4, 9, 11].includes(f.ty) ? Array.from({ length: f.div }, (_, i) => mt + RBL.MULTIHIT * i) : [];
-    return { mt, speed: mt, segs, hurt, last: hurt.length ? mt + RBL.MULTIHIT * (f.div - 1) : null, motion: 'skill', swing: null };
+    return { mt, speed: mt, segs, hurt, last: hurt.length ? mt + RBL.MULTIHIT * (f.div - 1) : null, motion: 'skill', attack: null };
   }
   const speed = Math.min(f.amo > 0 ? f.amo : last || RBL.AVG_ATTACK, RBL.MAX_ATTACK); // Entity.js:609-613
   const motion = profile?.attackMotion ?? RBL.MOTION;
@@ -60,12 +63,43 @@ function rblSegments(f, last, profile) {
     if (f.dmg) hurt.push(mt + 200 * i);
     if (L) hurt.push(mt + 350 * i);
   }
-  const frameMs = f.sk === 'pc' && !L ? speed / motion : profile?.actDelayMs; // Entity.js:642, :832-848
-  const swing = Number.isInteger(profile?.swingFrame) && frameMs > 0 ? profile.swingFrame * frameMs : null;
-  return { mt, speed, segs, hurt, last: hurts ? mt + (L ? 350 : 200) * (f.div - 1) : null, motion: 'attack', swing };
+  // Entity.js:642, :832-848: the right hand of a PC runs at speed/motion, the left hand (ATTACK3) and others on the ACT delay.
+  const attack = L ? { kind: 'attackLeft', action: 'attack3', speed: 0 }
+    : { kind: 'attack', action: 'attack', speed: f.sk === 'pc' ? speed / motion : 0 };
+  return { mt, speed, segs, hurt, last: hurts ? mt + (L ? 350 : 200) * (f.div - 1) : null, motion: 'attack',
+    attack: { ...attack, attackSpeed: speed } };
+}
+// RBL EntityRender.js:918-1052 calcAnimation (no repeat) per layer + :779-780 / EntitySound.js:41-66 play-once per
+// (frame, file) in one setAction. Returns [ms, layer, frame, file].
+const LAYERS = ['body', 'head', 'accessory1', 'accessory2', 'accessory3', 'weapon', 'weapon_trail', 'shield', 'robe'];
+function rblLayerSounds(look, { kind, action, speed = 0, attackSpeed = 0 }, entityKind) {
+  if (!look?.layers || entityKind === 'pet') return [];
+  const pick = look.motions?.[kind] ?? { action };
+  const name = pick.action ?? action, start = pick.frame ?? 0;
+  const delayOf = a => speed || (kind.startsWith('attack') // EntityRender.js:891-916
+    ? (a.delayMs > 0 ? a.delayMs : attackSpeed ? Math.max(attackSpeed / a.frames, 100) : 150) : a.delayMs || 150);
+  const body = look.layers.body?.[name];
+  const bodyCount = body && (pick.length || body.frames);
+  const freeze = body ? (bodyCount - 1) * delayOf(body) : Infinity;
+  const out = [], heard = new Set();
+  for (const layer of LAYERS) {
+    const a = look.layers[layer]?.[name];
+    if (!a) continue;
+    const count = pick.length || a.frames, d = delayOf(a);
+    for (let k = 0; k < count; k++) {
+      let t = k * d, frame = (start + k) % a.frames;
+      if (layer !== 'body' && t >= freeze) { t = freeze; frame = Math.min(start + bodyCount - 1, body.frames - 1) % a.frames; k = count; }
+      for (const e of a.events) if (e.frame === frame && !heard.has(frame + '|' + e.file)) {
+        heard.add(frame + '|' + e.file);
+        out.push([t, layer, frame, e.file]);
+      }
+    }
+  }
+  return out;
 }
 function expectRows(arrivals, profile = () => null) {
   const rows = { log: [], sound: [], picture: [] };
+  const voiced = []; // [t, entity, motion start, eventId, file]
   const lags = [], lastSpeed = new Map(), sync = new Map();
   for (const { local, frame } of arrivals) {
     lags.push({ local, lag: local - frame.ts });
@@ -85,20 +119,28 @@ function expectRows(arrivals, profile = () => null) {
         if (plan.last !== null) sync.set(f.t, Math.max(sync.get(f.t) ?? 0, T0 + plan.last));
         if (text) rows.log.push([T0 + (plan.segs[0]?.[0] ?? plan.mt), text]);
         rows.picture.push([T0, f.s, plan.motion]);
-        if (plan.swing !== null) rows.sound.push([T0 + plan.swing, 'swing', e.eventId, f.s, null]);
+        if (plan.attack) for (const [ms, , , file] of rblLayerSounds(profile(f.s, f), plan.attack, f.sk)) voiced.push([T0 + ms, f.s, T0, e.eventId, file]);
         for (const [ms, dmg, , on] of plan.segs) rows.sound.push([T0 + ms, 'hit', e.eventId, on, dmg]);
-        for (const ms of plan.hurt) rows.picture.push([T0 + ms, f.t, 'hurt']);
+        for (const ms of plan.hurt) {
+          rows.picture.push([T0 + ms, f.t, 'hurt']);
+          for (const [d, , , file] of rblLayerSounds(profile(f.t, f), { kind: 'hurt', action: 'hurt' }, f.tk)) voiced.push([T0 + ms + d, f.t, T0 + ms, e.eventId, file]);
+        }
       } else if (e.eventType === 'MONSTER_KILL') {
         if (historical) { rows.log.push([local, line]); continue; }
         const T = at + PLAY_DELAY, s = sync.get(f.entityId) ?? 0; // Entity.js:370-391
         sync.delete(f.entityId);
-        rows.picture.push([s > T ? s + RBL.DEATH_SYNC : T, f.entityId, 'die']);
+        const die = s > T ? s + RBL.DEATH_SYNC : T;
+        rows.picture.push([die, f.entityId, 'die']);
+        for (const [d, , , file] of rblLayerSounds(profile(f.entityId, f), { kind: 'die', action: 'die' }, 'mob')) voiced.push([die + d, f.entityId, die, e.eventId, file]);
         rows.log.push([T, line]);
       }
     }
   }
+  // EntityAction.js:130-145: a later setAction of the same entity (picture row) cuts the sounds of the earlier one.
+  for (const [t, who, start, id, file] of voiced)
+    if (!rows.picture.some(([at, entity]) => entity === who && at > start && at <= t)) rows.sound.push([t, 'sound', id, who, file]);
   const order = (a, b) => a[0] - b[0];
-  return { log: rows.log.sort(order), sound: rows.sound.sort(order), picture: rows.picture.sort(order) };
+  return { log: rows.log.sort(order), sound: rows.sound.sort(soundOrder), picture: rows.picture.sort(order) };
 }
 
 // ---- product run on a virtual page clock: animation frames every 16 ms, none while hidden ----
@@ -109,7 +151,7 @@ function runProduct(arrivals, { profile = () => null, hidden = [], subscriptions
   timeline.subscribe(cue => {
     got.cues.push(cue);
     if (cue.kind === 'logRow' && cue.row) got.log.push([cue.t, cue.row.line]);
-    if (cue.kind === 'swing') got.sound.push([cue.t, 'swing', cue.eventId, cue.entity, null]);
+    if (cue.kind === 'sound') got.sound.push([cue.t, 'sound', cue.eventId, cue.entity, cue.file]);
     if (cue.kind === 'hit') got.sound.push([cue.t, 'hit', cue.eventId, cue.entity, cue.damage]);
   });
   const picture = cue => { got.eye.push(cue.t); if (['motion', 'hurt', 'die'].includes(cue.kind)) got.picture.push([cue.t, cue.entity, cue.action]); };
@@ -146,7 +188,7 @@ function check(arrivals, options = {}) {
   const { got, legacy, timeline } = runProduct(arrivals, options);
   const want = expectRows(arrivals, options.profile);
   assert.deepEqual(got.log, want.log, 'LOG row');
-  assert.deepEqual(got.sound, want.sound, 'sound row');
+  assert.deepEqual(got.sound.sort(soundOrder), want.sound, 'sound row');
   if (!options.subscriptions) assert.deepEqual(got.picture, want.picture, 'picture row');
   const keys = got.cues.map(c => `${c.eventId}#${c.cueIndex}`);
   assert.equal(new Set(keys).size, keys.length, 'every (eventId, cueIndex) is emitted exactly once');
@@ -155,12 +197,23 @@ function check(arrivals, options = {}) {
   return { got, want };
 }
 
-test('C1 thief dagger single hit: swing at T0+atk frame x amo/6, number at T0+amo', () => {
+// Looks (W3 r2 shape: layer x action -> frames, ACT delay, [{frame, file}]); values are fixtures, not client data.
+const layerAct = (frames, delayMs, ...events) => ({ frames, delayMs, events: events.map(([frame, file]) => ({ frame, file })) });
+const THIEF = { attackMotion: 6, motions: { attack: { action: 'attack2' } }, layers: {
+  body: { attack2: layerAct(8, 75, [2, 'atk'], [7, 'body_7.wav']), attack3: layerAct(6, 90, [2, 'atk']) },
+  head: { attack2: layerAct(8, 75, [2, 'atk']) }, // same frame + same file as the body: played once
+  weapon: { attack2: layerAct(8, 75, [4, '_hit_dagger.wav']) },
+} };
+const PORING_LOOK = { layers: { body: { hurt: layerAct(3, 100, [1, 'poring_damage.wav'], [2, 'poring_damage2.wav']),
+  die: layerAct(4, 120, [0, 'poring_die.wav'], [3, 'poring_die3.wav']) } } };
+const looks = (entity) => (entity === SELF ? THIEF : entity === MOB ? PORING_LOOK : null);
+
+test('C1 thief dagger, body + head + weapon layers: each ACT frame sound at T0 + frame x amo/6, number at T0+amo', () => {
   const at = A + 1000;
-  const profile = f => (f.s === SELF ? { attackMotion: 6, swingFrame: 3 } : null);
-  const { got } = check([opening(), send(at + 50, [act(at, { amo: 500, dmg: 77 })])], { profile });
+  const { got } = check([opening(), send(at + 50, [act(at, { amo: 480, dmg: 77 })])], { profile: looks });
   const T0 = got.picture[0][0];
-  assert.deepEqual(got.sound.map(r => [r[0] - T0, r[1], r[4]]), [[250, 'swing', null], [500, 'hit', 77]]);
+  assert.deepEqual(got.sound.map(r => [r[0] - T0, r[1], r[4]]), [[160, 'sound', 'atk'], [320, 'sound', '_hit_dagger.wav'],
+    [480, 'hit', 77], [560, 'sound', 'body_7.wav'], [580, 'sound', 'poring_damage.wav'], [680, 'sound', 'poring_damage2.wav']]);
 });
 
 test('C1b bow adds the arrow flight to the impact (RBL Entity.js:645-647)', () => {
@@ -174,6 +227,11 @@ test('C2 double attack: two numbers 50 and 50 at T0+amo and +200, one LOG row 50
   const { got } = check([opening(), send(at + 80, [act(at, { ty: 8, div: 2, dmg: 100, amo: 480 })])]);
   const T0 = got.picture[0][0];
   assert.deepEqual(got.sound.map(r => [r[0] - T0, r[4]]), [[480, 50], [680, 50]]);
+  // The second hurt setAction at +680 frees the first one's sounds (EntityAction.js:130-145): its +680 frame is not heard twice.
+  const looked = check([opening(), send(at + 80, [act(at + 10, { ty: 8, div: 2, dmg: 100, amo: 480 })])], { profile: looks }).got;
+  const L0 = looked.picture[0][0];
+  assert.deepEqual(looked.sound.filter(r => r[1] === 'sound' && r[3] === MOB).map(r => [r[0] - L0, r[4]]),
+    [[580, 'poring_damage.wav'], [780, 'poring_damage.wav'], [880, 'poring_damage2.wav']]);
   assert.deepEqual(got.log.map(r => [r[0] - T0, r[1]]), [[480, '攻擊 波利 (110000123) 造成 50*2 傷害']]);
 });
 
@@ -190,6 +248,9 @@ test('C3 dual wield: left hand at +350; double attack with left at +0/+100/+350'
   ]);
   const T0 = got.picture[0][0];
   assert.deepEqual(got.sound.map(r => [r[0] - T0, r[4]]), [[400, 60], [750, 30], [2400, 30], [2500, 30], [2750, 30]]);
+  // The left hand plays ATTACK3 on its ACT delay (Entity.js:832-848), not at amo/motion.
+  const left = check([opening(), send(at + 40, [act(at, { dmg: 60, dmg2: 30, amo: 400 })])], { profile: e => (e === SELF ? THIEF : null) }).got;
+  assert.deepEqual(left.sound.filter(r => r[1] === 'sound').map(r => [r[0] - left.picture[0][0], r[4]]), [[180, 'atk']]);
 });
 
 test('C4 monster hits the thief: number on the player at T0+amo; endure ty4 has no hurt motion', () => {
@@ -204,6 +265,10 @@ test('C5 player kills a monster: death lands 200 ms after the last hit when the 
   const at = A + 1000;
   check([opening(), send(at + 50, [act(at, { ty: 8, div: 2, dmg: 100, amo: 500 }), kill(at + 300)])]);
   check([opening(), send(at + 50, [act(at, { amo: 300, dmg: 10 })]), send(at + 3050, [kill(at + 3000)])]);
+  // The monster's die ACT sounds start with the death (frames 0 and 3 x 120 ms).
+  const { got } = check([opening(), send(at + 50, [act(at, { ty: 8, div: 2, dmg: 100, amo: 500 }), kill(at + 300)])], { profile: looks });
+  const die = got.picture.find(r => r[2] === 'die')[0];
+  assert.deepEqual(got.sound.filter(r => r[4]?.startsWith?.('poring_die')).map(r => [r[0] - die, r[4]]), [[0, 'poring_die.wav'], [360, 'poring_die3.wav']]);
 });
 
 test('C7 replay, and events older than 5 s on the corrected clock, give LOG rows only', () => {
