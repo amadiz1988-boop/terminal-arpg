@@ -4,7 +4,8 @@
 // have the manifest timeline; the NPC stages ignore it). Every showcase mounts with music off: the lobby never touches a music function (the
 // background music follows the map, not the lobby).
 //   Seven sins: read at run time from /api/auction/assets/manifest.json (same path as
-//     poc/auction-v1/app.js). Video, poster, timeline, weekday and focus all come from the manifest;
+//     poc/auction-v1/app.js). Video, poster, timeline, weekday and focus all come from the manifest (and the optional
+//     shockCutout, the transparent shock frame film-stage lays over the UI during the shock segment);
 //     film-stage plays them as ambient 'full-loop' (native 8 s loop, a click calls shock()).
 //   NPCs: 卡普拉, 五疼遊戲, 女武神, 川普 reuse their existing stage and their own timeline.
 //     Excluded: 精煉兄弟 (the user said so) and 海姆達爾 (one-shot transition, not an idle loop).
@@ -60,9 +61,11 @@ function sinShowcases(manifest) {
     if (![sin.video, sin.poster].every(path => typeof path === 'string' && SAFE_PATH.test(path)) || !isPoint(sin.idleFocus) || !isPoint(sin.shockFocus)) continue;
     const id = typeof sin.id === 'string' && sin.id ? sin.id : 'sin-' + weekday;
     const film = {id, src: ASSET_ROOT + sin.video, poster: ASSET_ROOT + sin.poster};
+    // Optional breakout cutout (P3): a missing or malformed shockCutout only means no overlay, never a dropped sin.
+    const cutout = typeof sin.shockCutout === 'string' && SAFE_PATH.test(sin.shockCutout) ? {src: ASSET_ROOT + sin.shockCutout} : undefined;
     shows.push({
       id, kind: 'sin', label: sin.name, weekday,
-      mount: async (scene, {onShockWindow} = {}) => bindShock(scene, filmStage(scene, {film, timing, ambient: 'full-loop', music: false, className: 'lobby', focus: {idle: sin.idleFocus, shock: sin.shockFocus}, onShockWindow})),
+      mount: async (scene, {onShockWindow} = {}) => bindShock(scene, filmStage(scene, {film, timing, ambient: 'full-loop', music: false, className: 'lobby', focus: {idle: sin.idleFocus, shock: sin.shockFocus}, onShockWindow, cutout})),
     });
   }
   return shows.sort((a, b) => a.weekday - b.weekday);

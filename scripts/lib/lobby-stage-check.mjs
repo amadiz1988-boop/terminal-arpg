@@ -8,8 +8,8 @@ import path from 'node:path';
 import fs from 'node:fs';
 import {createRequire} from 'node:module';
 import {createFixture} from '../world-tree-browser-fixture.mjs';
-import {ensureFilm, installLobbyAssets, manifest, IDS, NAMES, WEDNESDAY, SUNDAY} from './lobby-film-fixture.mjs';
-const require = createRequire(import.meta.url), {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+import {ensureFilm, installLobbyAssets, manifest, IDS, NAMES, WEDNESDAY, SUNDAY, MONDAY, CUTOUT_PATH} from './lobby-film-fixture.mjs';
+const require = createRequire(import.meta.url), {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright'), sharp = require('sharp');
 const repo = path.resolve(import.meta.dirname, '../..');
 const read = r => fs.readFileSync(path.join(repo, r), 'utf8');
 // Independent sources: the task statement (DESIGN 3 P2-C, DECISIONS 2026-10-29 "大廳＋全站介面改版" and "七大罪破框").
@@ -21,6 +21,17 @@ export const VIEWPORTS = [
   {name: 'android-412x915', width: 412, height: 915, mobile: true, insets: {top: 0, bottom: 0, left: 0, right: 0}},
   {name: 'desktop-1440x900', width: 1440, height: 900, mobile: false, insets: null},
 ];
+
+// Centre and size of the magenta stand-in character in a screenshot (the film and the cutout both draw it in #ff00ff; while the
+// cutout fades in out of the flash it is magenta blended into the page, still far redder and bluer than green).
+export async function magenta(png) {
+  const {data, info} = await sharp(png).raw().toBuffer({resolveWithObject: true});
+  let n = 0, sx = 0, sy = 0;
+  for (let i = 0; i < data.length; i += info.channels) {
+    if (data[i] - data[i + 1] > 60 && data[i + 2] - data[i + 1] > 60) { const p = i / info.channels; n++; sx += p % info.width; sy += Math.floor(p / info.width); }
+  }
+  return {n, x: sx / n, y: sy / n};
+}
 
 export async function runLobbyStageChecks({transform = (_p, text) => text, shotDir = null, viewports = VIEWPORTS, mediaDir = process.env.LOBBY_OUT || path.join(repo, '.local/lobby-stage')} = {}) {
   const media = await ensureFilm(mediaDir);
@@ -98,6 +109,80 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
 
     for (const vp of viewports) {
       const label = `${vp.name}: `;
+      // ---- P3 breakout: the pride cutout is over the UI from the hit frame to returnAt, on the video's character pixel for pixel ----
+      {
+        const {context, page, login} = await session(vp, {now: MONDAY});
+        const pngs = [];
+        page.on('request', r => { if (/shock-cutout|missing/.test(r.url())) pngs.push(r.url()); });
+        await login();
+        await showing(page, 'pride');
+        await page.waitForFunction(() => document.querySelector('.lobby-stage video').readyState >= 2);
+        await page.locator('.lobby-eye').click(); // chrome out of the way: only the film and the cutout are left to compare
+        const cutout = () => page.evaluate(() => { const e = document.querySelector('.lobby-cutout'); return e && {shown: getComputedStyle(e).display !== 'none', opacity: +getComputedStyle(e).opacity, parent: e.parentElement.tagName}; });
+        const shot = async hide => { // hide: the layer taken out of the picture ('film' or 'cutout')
+          const set = h => page.evaluate(h => { document.querySelector('.lobby-stage').style.visibility = h === 'film' ? 'hidden' : ''; document.querySelector('.lobby-cutout').style.visibility = h === 'cutout' ? 'hidden' : ''; }, h);
+          await set(hide); const png = await page.screenshot(); await set('');
+          return magenta(png);
+        };
+        for (const [t, want] of [[2.0, false], [5.0, false], [5.3, true], [5.5, true], [6.0, true], [7.0, true], [7.34, true], [7.4, false]]) {
+          await park(page, t);
+          const c = await cutout();
+          assert.ok(c, label + 'the pride film (manifest shockCutout) mounts a cutout');
+          assert.equal(c.shown, want, label + `cutout ${want ? 'shown' : 'hidden'} at t=${t} (hit 5.18, returnAt 7.35)`);
+          assert.equal(c.parent, 'BODY', label + 'the cutout lives outside the stage, whose stacking context would trap it under the UI');
+          if (!want) continue;
+          const film = await shot('cutout'), over = await shot('film');
+          assert.ok(film.n > 200 && over.n > 200, label + `both layers draw the character at t=${t} (${film.n}/${over.n} px)`);
+          assert.ok(Math.hypot(film.x - over.x, film.y - over.y) <= 2.5, label + `t=${t}: cutout centre within 2.5 px of the video's (video ${film.x.toFixed(1)},${film.y.toFixed(1)} cutout ${over.x.toFixed(1)},${over.y.toFixed(1)})`);
+          assert.ok(Math.abs(over.n / film.n - 1) < (c.opacity > 0.99 ? 0.03 : 0.06), label + `t=${t}: cutout size matches the video's character (${over.n} vs ${film.n} px)`);
+          // (the bound is looser while the cutout is still fading in out of the flash: its edge pixels blend into the page)
+        }
+        // Above the whole UI: a stand-in as high as the bottom bar (z 20) under the character is still covered. The cutout takes no taps.
+        await park(page, 6.0);
+        const top = await page.evaluate(() => {
+          const e = document.querySelector('.lobby-cutout'), r = e.getBoundingClientRect(), x = r.left + r.width * 0.7, y = r.top + r.height * 0.45;
+          const under = Object.assign(document.createElement('div'), {id: 'standInUnder'});
+          under.style.cssText = `position:fixed;z-index:20;left:${x - 40}px;top:${y - 40}px;width:80px;height:80px;background:#fff`; document.body.append(under);
+          const taps = getComputedStyle(e).pointerEvents, hitNormal = document.elementFromPoint(x, y)?.id;
+          e.style.pointerEvents = 'auto'; const hitCutout = document.elementFromPoint(x, y) === e; e.style.pointerEvents = ''; under.remove();
+          return {taps, hitNormal, hitCutout};
+        });
+        assert.equal(top.hitCutout, true, label + 'the cutout is above a z-index 20 element (the bottom bar level)');
+        assert.equal(top.taps, 'none', label + 'the cutout takes no taps: the buttons behind it stay usable');
+        assert.equal(top.hitNormal, 'standInUnder', label + 'a tap goes to the element under the cutout');
+        assert.equal(new Set(pngs).size, 1, label + 'one cutout request per mount');
+        // Leaving the lobby takes the cutout with it.
+        await page.evaluate(() => document.querySelector('#game .tabs [data-tab="hunt"]').click());
+        await page.locator('#hunt.active').waitFor();
+        assert.equal(await page.locator('.lobby-cutout').count(), 0, label + 'on another tab the cutout is gone');
+        await context.close();
+      }
+      // No requestVideoFrameCallback: no cutout at all (not even requested); the film and the UI step-back are as before.
+      // A sin without shockCutout, a malformed one and one that fails to load: no cutout, the film still plays.
+      const withCutout = cutoutPath => manifest({sins: manifest().sins.map((s, i) => i ? s : {...s, shockCutout: cutoutPath})});
+      for (const [name, init, manifestBody, now, id, loadFails] of [
+        ['no requestVideoFrameCallback', 'HTMLVideoElement.prototype.requestVideoFrameCallback = undefined;', undefined, MONDAY, 'pride', false],
+        ['a sin without shockCutout', '', undefined, WEDNESDAY, 'envy', false],
+        ['a malformed shockCutout', '', withCutout('../' + CUTOUT_PATH), MONDAY, 'pride', false],
+        ['a cutout that fails to load', '', withCutout('frames/missing-cutout.png'), MONDAY, 'pride', true],
+      ]) {
+        const {context, page, login} = await session(vp, {now, manifestBody, initScript: init || undefined});
+        const requested = [];
+        page.on('request', r => { if (/shock-cutout|missing/.test(r.url())) requested.push(r.url()); });
+        const seen = loadFails ? page.waitForRequest(/missing/) : null;
+        await login();
+        await showing(page, id);
+        await page.evaluate(() => { document.querySelector('.lobby-stage video').currentTime = 6.0; });
+        await page.waitForFunction(() => document.body.classList.contains('lobby-shock-back'), null, {timeout: 10000});
+        if (loadFails) await seen; // the 404 arrives, then the failed image drops itself
+        await page.waitForFunction(() => !document.querySelector('.lobby-cutout'), null, {timeout: 10000}).catch(() => {}); // asserted next
+        await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+        assert.equal(await page.locator('.lobby-cutout').count(), 0, label + `${name}: no cutout in the page`);
+        assert.equal(requested.length, loadFails ? 1 : 0, label + `${name}: ${loadFails ? 'asked for the cutout once' : 'never asked for a cutout'}`);
+        assert.equal((await film(page)).id, id, label + `${name}: the film is still there`);
+        await context.close();
+      }
+
       // ---- default rotation, menu list, pin, remember, rotate again, background mode, 我的角色 grey ---------------------------
       {
         const {context, page, login} = await session(vp);

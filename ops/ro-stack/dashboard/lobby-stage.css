@@ -77,3 +77,8 @@ body.lobby-eye-off #lobby .lobby-controls > .lobby-eye {
 @media (prefers-reduced-motion: reduce) {
   body.lobby-shock-back { --lobby-chrome-transform: none; }
 }
+
+/* P3 breakout: the cutout of a sin's shock frame sits over the whole UI (above the bottom bar, z 20, below sheets, z 1000) for the
+ * shock segment only, so the buttons stay behind it. Geometry and transform are set by film-stage from the film's own camera. */
+.lobby-cutout { position: fixed; z-index: 40; max-width: none; pointer-events: none; user-select: none; }
+.lobby-cutout[hidden] { display: none; }

@@ -21,6 +21,18 @@ const MUTANTS = [
   ['the UI never comes back after returnAt', '/film-stage.mjs', 'const inShock = time >= T.shockAt && time < T.shockEnd;', 'const inShock = time >= T.shockAt;'],
   ['reduced motion still scales', '/lobby-stage.css', 'body.lobby-shock-back { --lobby-chrome-transform: none; }', 'body.lobby-shock-back { --lobby-chrome-transform: scale(0.82); }'],
   ['the step-back does not dim the UI', '/lobby-stage.css', '--lobby-chrome-opacity: 0.55;', '--lobby-chrome-opacity: 1;'],
+  // P3 breakout (the cutout over the UI during the shock segment)
+  ['the cutout stays after returnAt', '/film-stage.mjs', 'front.hidden = !(time >= T.hitAt && time < T.shockEnd);', 'front.hidden = !(time >= T.hitAt);'],
+  ['the cutout appears before the hit frame', '/film-stage.mjs', 'front.hidden = !(time >= T.hitAt', 'front.hidden = !(time >= T.shockAt'],
+  ['the cutout pivots about the idle focus', '/film-stage.mjs', 'transformOrigin: focus.shock[0] * w', 'transformOrigin: focus.idle[0] * w'],
+  ['the cutout punch is much weaker than the film camera', '/film-stage.mjs', '0.16 * Math.exp(-7 * u)', '0.10 * Math.exp(-7 * u)'],
+  ['the cutout is under the UI', '/lobby-stage.css', '.lobby-cutout { position: fixed; z-index: 40;', '.lobby-cutout { position: fixed; z-index: 10;'],
+  ['the cutout lives inside the stage', '/film-stage.mjs', '(cutout.host ?? document.body).append(front)', 'scene.append(front)'],
+  ['a cutout is built without requestVideoFrameCallback', '/film-stage.mjs', 'focus && cutout && video.requestVideoFrameCallback ?', 'focus && cutout ?'],
+  ['leaving the lobby keeps the cutout', '/film-stage.mjs', 'resizeWatch?.disconnect(); front?.remove();', 'resizeWatch?.disconnect();'],
+  ['a cutout that fails to load stays', '/film-stage.mjs', "front.addEventListener('error', () => front.remove());", ''],
+  ['the registry never hands the cutout over', '/lobby-npc-registry.mjs', 'onShockWindow, cutout})),', 'onShockWindow})),'],
+  ['a malformed shockCutout path is requested', '/lobby-npc-registry.mjs', "typeof sin.shockCutout === 'string' && SAFE_PATH.test(sin.shockCutout) ?", "typeof sin.shockCutout === 'string' ?"],
 ];
 
 for (const [name, pathname, from, to] of MUTANTS) {

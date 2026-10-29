@@ -12,11 +12,26 @@
 //     else timeupdate). No timer of its own. Without focus nothing changes (Valkyrie).
 //   onShockWindow(active) (optional): called from that same clock when the video enters (true) or leaves
 //     (false) timing.shockAt to timing.shockEnd, also after a seek. The lobby uses it to step its UI back.
-// className is the CSS prefix: <className>-film / -banner / -scene / -quake / -bgm and the
+//   cutout {src, host?} (optional, needs focus and requestVideoFrameCallback; without either nothing is added): a transparent
+//     PNG of the shock frame's character, laid over the page (host, default body: above the UI, which sits outside the scene)
+//     from timing.hitAt to timing.shockEnd. Each presented frame it takes film.py's own camera (shockCamera below) about the
+//     shock focus, so it sits on the video's character pixel for pixel. A cutout that fails to load is dropped.
+// className is the CSS prefix: <className>-film / -banner / -scene / -quake / -bgm / -cutout and the
 // --<className>-poster / --<className>-accent variables.
 import {create} from './krm-frozen-shared.mjs';
 import {serviceMusic} from './service-audio.mjs';
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// The camera film.py applies to the shock image from the hit frame on (u = seconds after timing.hitAt), in 1280-wide film
+// pixels: a punch-in that settles, a wobble, a decaying shake, and the white flash that opacity mirrors (1 at the hit frame,
+// back to 0 after 0.28 s; the cutout fades in out of it instead of showing at full contrast on a washed-out frame).
+// Source: film.py (private asset folder, next to the films): punch 1.0+0.16*exp(-7u)+0.008*sin(5u), shake 18*exp(-4.5u)
+// along (sin 63u, cos 51u), flash max(0, 1-u/0.28)*0.9; the pivot is the manifest shockFocus.
+const FILM_W = 1280;
+export function shockCamera(u) {
+  const shake = 18 * Math.exp(-4.5 * u);
+  return {scale: 1 + 0.16 * Math.exp(-7 * u) + 0.008 * Math.sin(5 * u), dx: shake * Math.sin(63 * u), dy: shake * Math.cos(51 * u), opacity: 1 - 0.9 * Math.max(0, 1 - u / 0.28)};
+}
 
 // object-position (percent) that puts frame point [fx,fy] in the middle of a cover-fitted box.
 // Per axis: the frame overflows the box by (rendered - box); shifting it by p of that overflow puts
@@ -28,7 +43,7 @@ export function coverFocusPosition([fx, fy], box, size) {
   return [axis(fx, box.w, size.w * k), axis(fy, box.h, size.h * k)];
 }
 
-export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music = true, banner, bgm, className = 'film', preload = 'auto', focus, onShockWindow}) {
+export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music = true, banner, bgm, className = 'film', preload = 'auto', focus, onShockWindow, cutout}) {
   const fullLoop = ambient === 'full-loop';
   const video = create('video', className + '-film');
   Object.assign(video, {loop: fullLoop, playsInline: true, preload, poster: film.poster, muted: true});
@@ -79,10 +94,34 @@ export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music 
   };
   frameId = requestAnimationFrame(tick);
   let focusPoint = null, vfcId = 0, resizeWatch = null, shockWindow = false;
+  const front = focus && cutout && video.requestVideoFrameCallback ? create('img', className + '-cutout') : null;
+  let frontTime = -1;
+  if (front) {
+    front.alt = ''; front.decoding = 'async'; front.hidden = true; front.setAttribute('aria-hidden', 'true');
+    front.addEventListener('error', () => front.remove());
+    front.src = cutout.src; (cutout.host ?? document.body).append(front);
+  }
+  // The cutout covers the video's rendered frame exactly (same cover fit, same object-position) and is moved by the film's camera.
+  const placeFront = ([px, py]) => {
+    const box = video.getBoundingClientRect(), k = Math.max(box.width / video.videoWidth, box.height / video.videoHeight);
+    const w = video.videoWidth * k, h = video.videoHeight * k;
+    Object.assign(front.style, {left: box.left + (box.width - w) * px / 100 + 'px', top: box.top + (box.height - h) * py / 100 + 'px', width: w + 'px', height: h + 'px',
+      transformOrigin: focus.shock[0] * w + 'px ' + focus.shock[1] * h + 'px'});
+    showFront(frontTime);
+  };
+  const showFront = time => {
+    frontTime = time;
+    front.hidden = !(time >= T.hitAt && time < T.shockEnd);
+    if (front.hidden) return;
+    const cam = shockCamera(time - T.hitAt), unit = parseFloat(front.style.width) / FILM_W;
+    front.style.transform = 'translate(' + cam.dx * unit + 'px, ' + cam.dy * unit + 'px) scale(' + cam.scale + ')';
+    front.style.opacity = cam.opacity;
+  };
   const placeFocus = () => {
     if (!focusPoint) return;
-    const [x, y] = coverFocusPosition(focusPoint, {w: video.clientWidth, h: video.clientHeight}, {w: video.videoWidth, h: video.videoHeight});
-    video.style.objectPosition = x.toFixed(2) + '% ' + y.toFixed(2) + '%';
+    const at = coverFocusPosition(focusPoint, {w: video.clientWidth, h: video.clientHeight}, {w: video.videoWidth, h: video.videoHeight});
+    video.style.objectPosition = at[0].toFixed(2) + '% ' + at[1].toFixed(2) + '%';
+    if (front && video.videoWidth > 0) placeFront(at);
   };
   const followFocus = time => {
     const inShock = time >= T.shockAt && time < T.shockEnd;
@@ -95,7 +134,7 @@ export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music 
   if (focus || onShockWindow) {
     const read = () => followFocus(video.currentTime);
     if (video.requestVideoFrameCallback) {
-      const onFrame = (_now, meta) => { followFocus(meta.mediaTime); vfcId = video.requestVideoFrameCallback(onFrame); };
+      const onFrame = (_now, meta) => { followFocus(meta.mediaTime); if (front) showFront(meta.mediaTime); vfcId = video.requestVideoFrameCallback(onFrame); };
       vfcId = video.requestVideoFrameCallback(onFrame);
     } else video.addEventListener('timeupdate', read);
     video.addEventListener('seeked', read);
@@ -107,7 +146,7 @@ export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music 
   return {video, pick: film, shock, dispose: () => {
     disposed = true; cancelAnimationFrame(frameId); document.removeEventListener('visibilitychange', onVisibility);
     if (vfcId) video.cancelVideoFrameCallback?.(vfcId);
-    resizeWatch?.disconnect();
+    resizeWatch?.disconnect(); front?.remove();
     video.pause(); video.removeAttribute('src'); video.load();
     audio?.dispose();
   }};
