@@ -42,12 +42,9 @@
   const primary = ['hunt', 'quests', 'lobby', 'equipment', 'inventory'];
   const mobile = matchMedia('(max-width: 720px)');
   document.body.classList.add('nav-sheet-mode');
-  const paintGlass = () => {
-    tabs.classList.toggle('glass-pane', mobile.matches);
-    document.body.classList.toggle('nav-float', mobile.matches); // phone: bar glued to the bottom edge
-  };
-  paintGlass();
-  mobile.addEventListener('change', paintGlass);
+  const paintBar = () => document.body.classList.toggle('nav-float', mobile.matches); // phone: keys float over the page, no bar panel
+  paintBar();
+  mobile.addEventListener('change', paintBar);
   // G8L-243: while the chat input has focus on a phone, hide the floating bar and keep the compose
   // row inside visualViewport, above the on-screen keyboard (iOS overlays it, Android resizes).
   const chatInput = document.querySelector('#chatInput');

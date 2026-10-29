@@ -540,6 +540,16 @@
   [
     "node",
     "--max-old-space-size=2048",
+    "scripts/test-lobby-nav-nikke-browser.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-lobby-nav-nikke-mutations.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
     "scripts/test-google-oauth-account.mjs"
   ],
   [

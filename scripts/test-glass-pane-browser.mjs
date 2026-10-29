@@ -50,22 +50,21 @@ test('glass pane and edge variables', {timeout: 120000}, async () => {
 
     const phone = await open(393, 852, true, {top: 59, bottom: 34, left: 0, right: 0});
     const m = await phone.evaluate(([props, read]) => { const f = new Function('el', 'props', 'return (' + read + ')(el, props)');
-      const tabs = document.querySelector('#game .tabs'); return {nav: f(tabs, props), probe: f(document.getElementById('probe'), props), cls: tabs.classList.contains('glass-pane')}; },
+      const tabs = document.querySelector('#game .tabs'); return {probe: f(document.getElementById('probe'), props), cls: tabs.classList.contains('glass-pane')}; },
       [PROPS, read.toString()]);
-    assert.ok(m.cls, 'phone nav carries glass-pane');
-    // P1-C glues the bar to the bottom edge: only the radius changes (DESIGN 6.4: top corners 16px, bottom corners square).
-    assert.deepEqual(m.nav, {...GLASS, borderTopLeftRadius: '16px', borderBottomRightRadius: '0px'}, 'phone nav keeps the approved glass values except the edge-glued radius');
+    // P1-I (user 10/29 rejected the glass bar): the phone nav has no glass panel any more; its panel-free look is asserted in test-lobby-nav-nikke-browser.mjs.
+    assert.ok(!m.cls, 'phone nav does not carry glass-pane');
     assert.deepEqual(m.probe, GLASS, 'a bare .glass-pane element gets the same values');
-    assert.deepEqual(await vars(phone), {left: '2px', right: '2px', gap: '4px', radius: '8px', top: '44px', bottom: '56px'}, 'phone variables');
+    assert.deepEqual(await vars(phone), {left: '2px', right: '2px', gap: '4px', radius: '8px', top: '44px', bottom: '64px'}, 'phone variables');
     await phone.evaluate(() => {});
     await (await phone.context().newCDPSession(phone)).send('Emulation.setSafeAreaInsetsOverride', {insets: {top: 0, bottom: 0, left: 20, right: 30}});
     const wide = await vars(phone);
     assert.equal(wide.left, '20px', '--edge-x follows the left safe-area inset when larger than 2px');
     assert.equal(wide.right, '30px', '--edge-x-right follows the right inset');
 
-    // Crossing the breakpoint toggles the glass without a reload.
+    // Crossing the breakpoint keeps the nav unglassed without a reload.
     await phone.setViewportSize({width: 1440, height: 900});
-    await phone.waitForFunction(() => !document.querySelector('#game .tabs').classList.contains('glass-pane'));
+    await phone.waitForFunction(() => !document.body.classList.contains('nav-float'));
     const d = await phone.evaluate(() => { const cs = getComputedStyle(document.querySelector('#game .tabs')); return {bf: cs.backdropFilter, bg: cs.backgroundColor, border: cs.borderTopWidth}; });
     assert.deepEqual(d, {bf: 'none', bg: 'rgba(0, 0, 0, 0)', border: '0px'}, 'desktop nav stays unglassed');
     assert.deepEqual(await vars(phone), {left: '0px', right: '0px', gap: '8px', radius: '10px', top: '48px', bottom: '60px'}, 'desktop variables');

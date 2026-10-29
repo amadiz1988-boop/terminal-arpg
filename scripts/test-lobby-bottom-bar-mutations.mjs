@@ -8,7 +8,7 @@ const MUTANTS = [
   ['bar keeps the old four-key list (大廳 not a bar key)', '/mobile-nav.js', "const primary = ['hunt', 'quests', 'lobby', 'equipment', 'inventory'];", "const primary = ['hunt', 'quests', 'inventory', 'equipment'];"],
   ['更多 button goes back inside the bar', '/mobile-nav.js', 'game.append(more);', 'tabs.append(more);'],
   ['phone bar floats above the bottom edge again', '/mobile-nav.css', '  bottom: 0 !important;\n  z-index: 20 !important;', '  bottom: 14px !important;\n  z-index: 20 !important;'],
-  ['phone bar ignores the Home-indicator inset', '/mobile-nav.css', 'calc(5px + env(safe-area-inset-bottom)) max(5px, env(safe-area-inset-left))', '5px max(5px, env(safe-area-inset-left))'],
+  ['phone bar ignores the Home-indicator inset', '/mobile-nav.css', 'env(safe-area-inset-bottom) max(6.25vw, env(safe-area-inset-left))', '0 max(6.25vw, env(safe-area-inset-left))'],
   ['login lands on hunt again', '/', '<section id="lobby" class="panel active"', '<section id="lobby" class="panel"'],
   ['lobby panel stays visible on every page', '/lobby-stage.css', '#lobby.panel.active { display: block; }', '#lobby.panel { display: block; }'],
   ['lobby stage is never mounted', '/lobby-stage.mjs', 'if (panel) mountLobbyStage(panel);', ''],
