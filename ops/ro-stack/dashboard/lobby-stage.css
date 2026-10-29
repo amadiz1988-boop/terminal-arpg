@@ -1,3 +1,79 @@
-/* G8L-211 P1-C lobby: no cards, so the player's game background (body, fixed) is the whole page. */
+/* G8L-211 P2-C lobby: the stage is the whole page, the player's game background (body, fixed) shows through where no film is. */
 #lobby.panel.active { display: block; }
-#lobby .lobby-stage { min-height: 45dvh; }
+.lobby-stage { position: fixed; inset: 0; z-index: 0; overflow: hidden; }
+/* A click on the film plays its shock segment, so the stage must be hit-testable: it sits above unpositioned content, and the
+ * status cluster at the top (not positioned, unlike the bar and the other chrome) is lifted over it while the lobby is up. */
+body.lobby-live #game .brand { position: relative; z-index: 16; }
+.lobby-stage.lobby-scene { background: center / cover no-repeat var(--lobby-poster, none); }
+/* Every showcase video (sin films and NPC stages) fills the stage; a sin film also carries its own object-position. */
+.lobby-stage > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+
+/* Controls: top left, under the top bar. */
+.lobby-controls {
+  position: fixed;
+  z-index: 15;
+  left: max(4px, var(--edge-x), env(safe-area-inset-left));
+  top: calc(var(--top-bar-h) + env(safe-area-inset-top) + 8px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--card-gap);
+}
+.lobby-modes { display: flex; padding: 3px; border-radius: 22px; }
+.lobby-controls button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  color: var(--glass-ink, #1c2a3a);
+  font: 600 13px/1.1 var(--glass-font, sans-serif);
+  cursor: pointer;
+}
+/* Buttons inside a glass group are flat; the 換展示 and eye buttons are glass panes themselves. */
+.lobby-controls .lobby-mode-btn, .lobby-controls .lobby-menu-item { border: 0; border-radius: 20px; background: transparent; }
+.lobby-controls .lobby-switch { border-radius: 24px; }
+.lobby-controls .lobby-eye { display: grid; place-items: center; padding: 0; border-radius: 24px; }
+.lobby-controls .is-on { background: rgb(255 255 255 / 75%); }
+.lobby-controls button[aria-disabled="true"] { opacity: 0.5; filter: grayscale(1); }
+.lobby-controls button:active { background: rgb(255 255 255 / 45%); }
+.lobby-switch[hidden] { display: none; }
+.lobby-menu { display: flex; flex-direction: column; min-width: 140px; max-height: 50dvh; padding: 4px; border-radius: 22px; overflow-y: auto; overscroll-behavior: contain; }
+.lobby-menu[hidden] { display: none; }
+.lobby-controls .lobby-menu-item { justify-content: flex-start; text-align: left; border-radius: 16px; }
+.lobby-controls .lobby-menu-item[aria-current="true"] { background: rgb(255 255 255 / 75%); }
+.lobby-hint { margin: 0; padding: 8px 14px; border-radius: 20px; font: 600 12px/1.2 var(--glass-font, sans-serif); color: var(--glass-ink, #1c2a3a); opacity: 0; pointer-events: none; }
+.lobby-hint.show { animation: lobby-hint-fade 2.4s ease-out forwards; }
+@keyframes lobby-hint-fade { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+
+/* The lobby's chrome: top bar, chat icon (expanded or not), bottom bar with 更多, right rail, and the controls above.
+ * Two states act on it through variables set on <body>: the eye (hidden) and the shock segment (stepped back: smaller and
+ * darker, "buttons in the background, the film in front"). Defaults are `none`/1 so nothing is touched outside those states
+ * (a filter, or opacity below 1, on a container would turn it into the backdrop root of its glass children).
+ * Prefers-reduced-motion dims but does not scale. P1-A/D/E name their parts: #chatDock(Toggle), .side-rail; the top bar is
+ * .brand until P1-A replaces it, so add its selector here when it lands. */
+body.lobby-live :is(#game .brand, #game .tabs, #game > .nav-more-button, #chatDock, #chatDockToggle, #lobby .side-rail, #lobby .lobby-controls > :not(.lobby-hint)) {
+  transform: var(--lobby-chrome-transform, none);
+  filter: var(--lobby-chrome-filter, none);
+  opacity: var(--lobby-chrome-opacity, 1);
+  visibility: var(--lobby-chrome-visibility, visible);
+  pointer-events: var(--lobby-chrome-events, auto);
+  transition: transform 0.35s ease, filter 0.35s ease, opacity 0.35s ease;
+}
+body.lobby-shock-back {
+  --lobby-chrome-transform: scale(0.82);
+  --lobby-chrome-filter: brightness(0.6);
+  --lobby-chrome-opacity: 0.55;
+}
+body.lobby-eye-off {
+  --lobby-chrome-opacity: 0;
+  --lobby-chrome-visibility: hidden;
+  --lobby-chrome-events: none;
+}
+/* The eye is the way back: it stays reachable and visible while the rest is hidden. */
+body.lobby-eye-off #lobby .lobby-controls > .lobby-eye {
+  --lobby-chrome-opacity: 0.8;
+  --lobby-chrome-visibility: visible;
+  --lobby-chrome-events: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  body.lobby-shock-back { --lobby-chrome-transform: none; }
+}

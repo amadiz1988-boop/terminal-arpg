@@ -1,6 +1,7 @@
 // Lobby NPC registry (P2-B): which films the lobby can show and how to start each one. It only
 // hands out data and adapters; the lobby shell (P2-C) owns the UI, the saved choice and dispose
-// timing. Every showcase mounts with music off: the lobby never touches a music function (the
+// timing. mount(scene, {onShockWindow}) forwards the shock-segment signal (seven sins only: only they
+// have the manifest timeline; the NPC stages ignore it). Every showcase mounts with music off: the lobby never touches a music function (the
 // background music follows the map, not the lobby).
 //   Seven sins: read at run time from /api/auction/assets/manifest.json (same path as
 //     poc/auction-v1/app.js). Video, poster, timeline, weekday and focus all come from the manifest;
@@ -61,7 +62,7 @@ function sinShowcases(manifest) {
     const film = {id, src: ASSET_ROOT + sin.video, poster: ASSET_ROOT + sin.poster};
     shows.push({
       id, kind: 'sin', label: sin.name, weekday,
-      mount: async scene => bindShock(scene, filmStage(scene, {film, timing, ambient: 'full-loop', music: false, className: 'lobby', focus: {idle: sin.idleFocus, shock: sin.shockFocus}})),
+      mount: async (scene, {onShockWindow} = {}) => bindShock(scene, filmStage(scene, {film, timing, ambient: 'full-loop', music: false, className: 'lobby', focus: {idle: sin.idleFocus, shock: sin.shockFocus}, onShockWindow})),
     });
   }
   return shows.sort((a, b) => a.weekday - b.weekday);

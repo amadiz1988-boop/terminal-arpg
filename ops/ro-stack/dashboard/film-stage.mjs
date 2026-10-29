@@ -10,6 +10,8 @@
 //     object-fit:cover frame in the middle of the video box; the shock point applies from
 //     timing.shockAt to timing.shockEnd, driven by the video's own clock (requestVideoFrameCallback,
 //     else timeupdate). No timer of its own. Without focus nothing changes (Valkyrie).
+//   onShockWindow(active) (optional): called from that same clock when the video enters (true) or leaves
+//     (false) timing.shockAt to timing.shockEnd, also after a seek. The lobby uses it to step its UI back.
 // className is the CSS prefix: <className>-film / -banner / -scene / -quake / -bgm and the
 // --<className>-poster / --<className>-accent variables.
 import {create} from './krm-frozen-shared.mjs';
@@ -26,7 +28,7 @@ export function coverFocusPosition([fx, fy], box, size) {
   return [axis(fx, box.w, size.w * k), axis(fy, box.h, size.h * k)];
 }
 
-export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music = true, banner, bgm, className = 'film', preload = 'auto', focus}) {
+export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music = true, banner, bgm, className = 'film', preload = 'auto', focus, onShockWindow}) {
   const fullLoop = ambient === 'full-loop';
   const video = create('video', className + '-film');
   Object.assign(video, {loop: fullLoop, playsInline: true, preload, poster: film.poster, muted: true});
@@ -76,17 +78,21 @@ export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music 
     frameId = requestAnimationFrame(tick);
   };
   frameId = requestAnimationFrame(tick);
-  let focusPoint = null, vfcId = 0, resizeWatch = null;
+  let focusPoint = null, vfcId = 0, resizeWatch = null, shockWindow = false;
   const placeFocus = () => {
     if (!focusPoint) return;
     const [x, y] = coverFocusPosition(focusPoint, {w: video.clientWidth, h: video.clientHeight}, {w: video.videoWidth, h: video.videoHeight});
     video.style.objectPosition = x.toFixed(2) + '% ' + y.toFixed(2) + '%';
   };
   const followFocus = time => {
-    const next = time >= T.shockAt && time < T.shockEnd ? focus.shock : focus.idle;
-    if (next !== focusPoint) { focusPoint = next; placeFocus(); }
+    const inShock = time >= T.shockAt && time < T.shockEnd;
+    if (focus) {
+      const next = inShock ? focus.shock : focus.idle;
+      if (next !== focusPoint) { focusPoint = next; placeFocus(); }
+    }
+    if (inShock !== shockWindow) { shockWindow = inShock; onShockWindow?.(inShock); }
   };
-  if (focus) {
+  if (focus || onShockWindow) {
     const read = () => followFocus(video.currentTime);
     if (video.requestVideoFrameCallback) {
       const onFrame = (_now, meta) => { followFocus(meta.mediaTime); vfcId = video.requestVideoFrameCallback(onFrame); };
