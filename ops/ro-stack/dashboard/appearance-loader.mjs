@@ -178,6 +178,9 @@ export function createAppearanceLoader({ rootUrl, expectedRoot = rootUrl, fetch:
     check(Object.hasOwn(PRIORITY, consumer), 'invalid consumer'); check(Array.isArray(needs) && needs.length <= MAX_NEEDS, 'needs budget exceeded');
     const normalized = new Map(needs.map(n => { const k = normalize(n); return [assetKey(k), k]; }));
     const old = consumers.get(consumer);
+    // Admission metadata is bounded for the entire consumer lifetime, not just one generation.
+    // Never forget a refusal (and thereby accidentally retry it) to make room for another key.
+    check(new Set([...(old?.rejected ?? []), ...normalized.keys()]).size <= MAX_NEEDS, 'consumer lifetime needs budget exceeded; release required');
     if (old && old.generation === generation && normalized.size === old.needs.size && [...normalized.keys()].every(k => old.needs.has(k))) return old.promise;
     // Rejections survive changes within one consumer lifetime; release explicitly opens admission again.
     const rejected = old?.rejected ?? new Set(); release(consumer);
