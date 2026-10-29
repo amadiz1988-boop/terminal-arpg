@@ -252,10 +252,6 @@
     "kind": "前端需要"
   },
   {
-    "path": "compact-bar.css",
-    "kind": "前端需要"
-  },
-  {
     "path": "config-capabilities.mjs",
     "kind": "伺服器專用"
   },
@@ -850,6 +846,14 @@
   {
     "path": "test-character-lifecycle.mjs",
     "kind": "伺服器專用"
+  },
+  {
+    "path": "top-bar.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "top-bar.mjs",
+    "kind": "前端需要"
   },
   {
     "path": "ui-theme.css",

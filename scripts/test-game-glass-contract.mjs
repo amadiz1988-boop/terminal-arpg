@@ -76,9 +76,9 @@ test('character select offers the empty slot, creation and voluntary release',()
 });
 test('floor loader and obsolete top markup are replaced structurally',()=>{
   assert.doesNotMatch(html,/ro-floor-theme|roFloorTheme|id="accountName"/);
-  assert.match(html,/class="game-status-cluster"/);
+  assert.match(html,/class="top-bar-actions"/); // G8L-211 P1-A (D31): the status cluster became the top bar actions
   assert.match(html,/class="game-background-settings"/);
-  for(const f of ['game-background.css','compact-bar.css','game-background.js'])assert.ok(html.includes(dashboardAssetUrl(f)+'"'));
+  for(const f of ['game-background.css','top-bar.css','game-background.js'] /* G8L-211 P1-A (D31): compact-bar.css retired */)assert.ok(html.includes(dashboardAssetUrl(f)+'"'));
   // G8L-211 controller D31: cache identities follow the actual asset bytes.
   assert.ok(html.includes(dashboardAssetUrl('game-glass.css')+'"'));
   assert.ok(html.includes(dashboardAssetUrl('mobile-nav.js')+'"')); assert.ok(html.includes(dashboardAssetUrl('mobile-nav.css')+'"'));

@@ -832,6 +832,16 @@
   [
     "node",
     "--max-old-space-size=2048",
+    "scripts/test-top-bar-browser.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-top-bar-mutants.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
     "scripts/test-ui-theme-private-asset-release.mjs"
   ],
   [
