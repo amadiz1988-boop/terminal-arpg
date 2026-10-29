@@ -3,9 +3,9 @@
   "schemaVersion": 1,
   "publicGitTracked": false,
   "manifestSha256": "83efbf99ca436e9753f80fd2dae12167efd624f1ddb293d02e269efbc11e31d7",
-  "fileCount": 31,
-  "totalBytes": 68720110,
-  "assetTreeSha256": "083c6a7eaba8485a4718d693f347f76aa967a2409b139dff2395726e0e64744d",
+  "fileCount": 40,
+  "totalBytes": 102532139,
+  "assetTreeSha256": "1723b9205cdaea94fc152a7de98af10b91ceecb94314a1c6ff2456c1833c220f",
   "verification": "FILE_EXISTENCE_SIZE_SHA256_AND_WEEKDAY_PLAYLIST_ONLY",
   "mediaDecode": "NOT_MEASURED",
   "redistributionLicense": {
@@ -264,6 +264,55 @@
       "sourceKind": "USER_PROVIDED_GENERATED_VISUAL"
     },
     {
+      "path": "frames/envy-shock-cutout-v3.png",
+      "bytes": 4159923,
+      "sha256": "e56756418ceb4710d53474abb8b50db5553f55e8aac42e2a73345fd072fc1712",
+      "role": "frame",
+      "sourceKind": "PROJECT_GENERATED_SAM_CUTOUT"
+    },
+    {
+      "path": "frames/gluttony-shock-cutout-v3.png",
+      "bytes": 3589034,
+      "sha256": "de355319a594801cf1f9424e7c7502239987df6d5ffc283dab8af207bdfb261e",
+      "role": "frame",
+      "sourceKind": "PROJECT_GENERATED_SAM_CUTOUT"
+    },
+    {
+      "path": "frames/greed-shock-cutout-v3.png",
+      "bytes": 3782702,
+      "sha256": "865992e52c3f660b22cf2c3dba28ac36acaf5ee9d5ae006e410e342954b7ad6e",
+      "role": "frame",
+      "sourceKind": "PROJECT_GENERATED_SAM_CUTOUT"
+    },
+    {
+      "path": "frames/lust-shock-cutout-v3.png",
+      "bytes": 3688870,
+      "sha256": "339bab1eb1d9679822fc5b7b108d86d9a394b2a0c99bab23c917b5e29366e0fe",
+      "role": "frame",
+      "sourceKind": "PROJECT_GENERATED_SAM_CUTOUT"
+    },
+    {
+      "path": "frames/pride-shock-cutout-v3.png",
+      "bytes": 3732584,
+      "sha256": "cee198eda2384941801172179015158e9a95a11250969270a492ede5a43ffc93",
+      "role": "frame",
+      "sourceKind": "PROJECT_GENERATED_SAM_CUTOUT"
+    },
+    {
+      "path": "frames/sloth-shock-cutout-v3.png",
+      "bytes": 3694049,
+      "sha256": "ff9ecd827ffeaf46de380da7f04703be1de3fde2dec79141da5bc963ee07cbbd",
+      "role": "frame",
+      "sourceKind": "PROJECT_GENERATED_SAM_CUTOUT"
+    },
+    {
+      "path": "frames/wrath-shock-cutout-v3.png",
+      "bytes": 3626702,
+      "sha256": "6433d9cb6ff08eda0d25895bd67812c1b9de033a9b76304d2179991b7491ff0b",
+      "role": "frame",
+      "sourceKind": "PROJECT_GENERATED_SAM_CUTOUT"
+    },
+    {
       "path": "manifest.json",
       "role": "manifest",
       "bytes": 5791,
@@ -276,6 +325,20 @@
       "sha256": "719f2db37e1dc7e0959a41cece1984b3efb3b32a251010faf91758a4c080d1e9",
       "role": "manifest",
       "sourceKind": "PROJECT_AUTHORED_NPC_MANIFEST"
+    },
+    {
+      "path": "npcs/makeup-breakout-r2/draconia-v2-shock-cutout-v3.png",
+      "bytes": 3743006,
+      "sha256": "492193807662e3488209a5b2a3b7ae0722606b54edeb67000e29432fe42a100e",
+      "role": "frame",
+      "sourceKind": "PROJECT_GENERATED_SAM_CUTOUT"
+    },
+    {
+      "path": "npcs/makeup-breakout-r2/draconia-v3-shock-cutout-v3.png",
+      "bytes": 3795159,
+      "sha256": "03620ffc000b1620cb2e550c96e1d554b949cc06c9e42d84630812c78eeb8cc0",
+      "role": "frame",
+      "sourceKind": "PROJECT_GENERATED_SAM_CUTOUT"
     },
     {
       "path": "npcs/makeup-v2/glam-poster.jpg",

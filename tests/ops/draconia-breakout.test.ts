@@ -7,7 +7,7 @@ import type {Page} from 'playwright';
 async function checkBreakout(page: Page, version: string) {
   const front = page.locator('body > .lobby-cutout');
   assert.equal(await front.count(), 1, 'the shared player must mount the Draconia cutout');
-  assert.equal(await front.getAttribute('src'), `/api/auction/assets/npcs/makeup-${version}/draconia-${version}-shock-cutout-v3.png`);
+  assert.equal(await front.getAttribute('src'), `/api/auction/assets/npcs/makeup-breakout-r2/draconia-${version}-shock-cutout-v3.png`);
   await front.evaluate((image: HTMLImageElement) => image.decode());
   await page.evaluate(async () => {
     const video = document.querySelector<HTMLVideoElement>('.lobby-stage video')!;
@@ -50,6 +50,6 @@ it.each([
   await assert.rejects(withDraconia(page => checkBreakout(page, 'v3'), {transform: (pathname, text) => {
     if (pathname !== target) return text;
     const changed = mutate(text); assert.notEqual(changed, text, 'mutation must change the served response'); applied++; return changed;
-  }}), error => error?.name === 'AssertionError');
+  }}), error => error instanceof Error && error.name === 'AssertionError');
   assert.ok(applied > 0, 'mutant was served');
 }, 60000);

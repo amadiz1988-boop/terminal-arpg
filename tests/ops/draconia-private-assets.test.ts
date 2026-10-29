@@ -11,15 +11,19 @@ const record: Inventory = JSON.parse(readFileSync(new URL('../../docs/project-co
 const root = process.env.G8L_AUCTION_ASSET_ROOT || 'C:/Users/Administrator/Pictures/ROIMG/auction-sins';
 const sha = (bytes: string | Buffer) => createHash('sha256').update(bytes).digest('hex');
 const out = () => ({status: 0, headers: {} as Record<string, string>, body: undefined as Buffer | undefined, writeHead(status: number, headers: Record<string, string>) { this.status = status; this.headers = headers; }, end(body?: Buffer) { this.body = body; }});
-const added = record.files.filter(row => row.path.startsWith('npcs/'));
+const isBreakout = (row: Inventory['files'][number]) => row.path.endsWith('-shock-cutout-v3.png');
+const added = record.files.filter(row => row.path.startsWith('npcs/') || isBreakout(row));
 
-it('inventory preserves the original 22 rows and admits exactly the new nine files with exact bytes/hash', () => {
-  const original = record.files.filter(row => !row.path.startsWith('npcs/'));
-  assert.equal(original.length, 22); assert.equal(record.fileCount, 31); assert.equal(record.files.length, 31); assert.equal(added.length, 9);
+it('inventory preserves the original 22 and r1 31 rows and admits exactly nine r2 cutouts with exact bytes/hash', () => {
+  const r1 = record.files.filter(row => !isBreakout(row));
+  const original = r1.filter(row => !row.path.startsWith('npcs/'));
+  assert.equal(original.length, 22); assert.equal(r1.length, 31); assert.equal(record.fileCount, 40); assert.equal(record.files.length, 40); assert.equal(added.length, 18);
+  assert.equal(sha(r1.map(row => `${row.path}\0${row.bytes}\0${row.sha256}\n`).join('')), '083c6a7eaba8485a4718d693f347f76aa967a2409b139dff2395726e0e64744d');
+  assert.equal(record.files.filter(isBreakout).length, 9);
   assert.equal(sha(original.map(row => `${row.path}\0${row.bytes}\0${row.sha256}\n`).join('')), '67f45d8dd6640620b4723bb404eaa2bae132cf0564794070c0d390679c4b1cc1');
   assert.equal(record.manifestSha256, '83efbf99ca436e9753f80fd2dae12167efd624f1ddb293d02e269efbc11e31d7');
   for (const row of record.files) { const bytes = readFileSync(join(root, row.path)); assert.equal(bytes.length, row.bytes, row.path); assert.equal(sha(bytes), row.sha256, row.path); }
-  assert.equal(record.totalBytes, 68720110);
+  assert.equal(record.totalBytes, 102532139);
   assert.equal(sha(record.files.map(row => `${row.path}\0${row.bytes}\0${row.sha256}\n`).join('')), record.assetTreeSha256);
   assert.ok(added.every(row => !/gen\.py|film\.py|check|greet/.test(row.path)));
 });
@@ -32,7 +36,7 @@ it('the materializer admits the new content-addressed private package without we
     return {relative_path: prefix + row.path, size: row.bytes, sha256: row.sha256, extension: extension[0], required_for_web_runtime: true, source_class: 'PRIVATE_PACKAGE_REQUIRED', source_provenance: {kind: 'AUCTION_PRIVATE_RECORD_V1'}};
   });
   const tree = sha(assets.map(row => `${row.relative_path}\0${row.size}\0${row.sha256}\n`).join(''));
-  const manifest = {schema_version: 1, assets, asset_count: 31, package_required_asset_count: 31, source_class_counts: {AUTHORIZED_CLIENT_SOURCE: 0, PRIVATE_PACKAGE_REQUIRED: 31}, expected_package_tree_sha256: tree};
+  const manifest = {schema_version: 1, assets, asset_count: 40, package_required_asset_count: 40, source_class_counts: {AUTHORIZED_CLIENT_SOURCE: 0, PRIVATE_PACKAGE_REQUIRED: 40}, expected_package_tree_sha256: tree};
   assert.equal(validateManifest(manifest), tree);
   const wrong = structuredClone(manifest); wrong.assets[0].source_provenance.kind = 'UNVERIFIED';
   assert.throws(() => validateManifest(wrong), /auction_asset_identity/);

@@ -36,10 +36,10 @@ export async function withDraconia(check, {transform = (_p, text) => text, saved
     await context.route('**/api/auction/assets/npcs/**', route => {
       const url = route.request().url();
       if (url.endsWith('draconia-manifest.json')) return route.fulfill({contentType: 'application/json', body: JSON.stringify(manifest)});
-      const body = url.endsWith('.mp4') ? media.film : media.poster;
+      const body = url.endsWith('.mp4') ? media.film : url.endsWith('.png') ? media.cutout : media.poster;
       const match = /^bytes=(\d+)-(\d*)$/.exec(route.request().headers().range || '');
       if (match) { const start = +match[1], end = match[2] ? Math.min(+match[2], body.length - 1) : body.length - 1; return route.fulfill({status: 206, headers: {'content-type': 'video/webm', 'accept-ranges': 'bytes', 'content-range': `bytes ${start}-${end}/${body.length}`}, body: body.subarray(start, end + 1)}); }
-      return route.fulfill({contentType: url.endsWith('.mp4') ? 'video/webm' : 'image/jpeg', body});
+      return route.fulfill({contentType: url.endsWith('.mp4') ? 'video/webm' : url.endsWith('.png') ? 'image/png' : 'image/jpeg', body});
     });
     await context.clock.setFixedTime(new Date(day));
     if (saved !== null) await context.addInitScript(value => localStorage.setItem('ghost-island.lobby-showcase.v1', value), saved);
