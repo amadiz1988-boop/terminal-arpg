@@ -32,7 +32,9 @@ test('protected login, character select, r017 shadow and shared styles are uncha
   // 401 W-c lines and f8e1889a5 minus the 46 F052 lines, nothing else. login-ambient.js is unchanged.
   // G8L-211 QA G6b r2: 743b696b1 only reserves the hunt notice line and removes the two empty-hide rules.
   // Re-pin styles.css to that product-only commit; keep login-ambient.js at its existing baseline.
-  const laterBaseline=p=>baseline(p,p===web+'styles.css'?'743b696b1':'eaceab47d');
+  // 743b696b1 lived only on the deleted G6b branch, so CI clones cannot see it; the #462 squash 5cfc56c9d on main has the
+  // identical styles.css (git diff 743b696b1 5cfc56c9d -- styles.css is empty).
+  const laterBaseline=p=>baseline(p,p===web+'styles.css'?'5cfc56c9d':'eaceab47d');
   for(const f of ['styles.css','login-ambient.js'])assert.equal(read(web+f),laterBaseline(web+f),f);
   assert.ok(html.includes(dashboardAssetUrl('ro-ui-kit.css')+'"'));
 });
