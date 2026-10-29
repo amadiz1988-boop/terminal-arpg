@@ -213,7 +213,6 @@ export function mountLobbyStage(panel) {
       const off = body.classList.toggle('lobby-eye-off');
       ui.eye.setAttribute('aria-pressed', String(off)); ui.eye.setAttribute('aria-label', off ? '顯示介面' : '隱藏介面');
       ui.eye.querySelector('.nav-lbl').textContent = off ? '顯示' : '隱藏';
-      if (off) closeFlyout();
     }
   };
   // A tap outside the keys and the flyout folds it. composedPath() is read at dispatch, so a tap on a list that re-renders under the finger is still inside.

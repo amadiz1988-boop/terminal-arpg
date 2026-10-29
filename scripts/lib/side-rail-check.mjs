@@ -97,6 +97,10 @@ export async function runSideRailChecks({transform = (_p, text) => text, shotDir
         // Wherever the nav keys are (bottom bar on a phone, a strip under the top bar from 721px), nothing of the rail or the left keys covers one of them.
         const covered = await page.evaluate(() => [...document.querySelectorAll('#game .tabs > button[data-tab]')].filter(b => b.getClientRects().length).map(b => { const r = b.getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!t && b.contains(t) ? null : b.dataset.tab; }).filter(Boolean));
         assert.deepEqual(covered, [], label + 'no nav key is covered by the rail or the lobby keys');
+        // A nav strip under the top bar (from 721px) must not even share space with the rail or the left keys.
+        const overlap = await page.evaluate(() => { const bar = document.querySelector('#game .tabs').getBoundingClientRect(); if (bar.top > innerHeight / 2) return []; // bar at the bottom: the ceiling check above covers it
+          return ['#lobby .side-rail', '.lobby-show', '.lobby-eye'].filter(sel => { const r = document.querySelector(sel).getBoundingClientRect(); return r.left < bar.right && r.right > bar.left && r.top < bar.bottom && r.bottom > bar.top; }); });
+        assert.deepEqual(overlap, [], label + 'the rail and the left keys stay clear of the nav strip');
         assert.deepEqual([...m.items].sort((a, b) => a.top - b.top).map(i => i.name), RAIL, label + 'on screen the order is 拍賣場, 組隊, 排行榜 from top to bottom');
         if (vp.short) {
           // Not enough height for three entries: the rail scrolls by itself and the last entry is still reachable.
