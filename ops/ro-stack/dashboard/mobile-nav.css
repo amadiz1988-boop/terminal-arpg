@@ -1,39 +1,16 @@
 /* Bottom navigation (G8L-211 P1-C, restyled P1-I). Five keys on every width: 掛機, 世界樹, 大廳, 裝備, 道具. On a phone the
- * keys float over the page with no bar panel (NIKKE lobby look); every other page is reached through the 更多 button beside them. */
-#game .nav-ico, .nav-backdrop { display: none; }
-body.nav-sheet-mode:not(.nav-sheet-open) #game .tabs > button:not(.nav-primary) { display: none !important; }
-
-/* 更多: a round glass button beside the bar (not one of the five keys). It opens the sheet below on any width. */
-#game > .nav-more-button {
-  position: fixed;
-  right: max(8px, env(safe-area-inset-right));
-  bottom: 16px;
-  z-index: 20;
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  padding: 0;
-  border-radius: 24px;
-  color: #23324a;
-  cursor: pointer;
-}
-#game > .nav-more-button .nav-ico { display: grid; place-items: center; }
-#game > .nav-more-button .nav-ico svg { width: 25px; height: 25px; }
-#game > .nav-more-button .nav-lbl { display: none; }
-#game > .nav-more-button.active { color: #0a66d8; }
-body.nav-sheet-open #game > .nav-more-button { display: none; }
+ * keys float over the page with no bar panel (NIKKE lobby look); the pages left out are reached from the 角色 sheet, the side rail and the top bar's system menu (更多 is retired, P1-B). */
+#game .nav-ico { display: none; }
+body.nav-sheet-mode #game .tabs > button:not(.nav-primary) { display: none !important; }
 
 @media (max-width: 720px) {
   body.nav-sheet-mode #game { padding-bottom: var(--bottom-reserve) !important; }
-  #game > .nav-more-button { bottom: calc(var(--bottom-bar-h) + env(safe-area-inset-bottom) + 8px); }
   /* G8L-243: the bar would cover the chat input above the on-screen keyboard. */
-  body.nav-sheet-mode.chat-typing #game .tabs, body.nav-sheet-mode.chat-typing #game > .nav-more-button { display: none !important; }
+  body.nav-sheet-mode.chat-typing #game .tabs { display: none !important; }
 }
 
-/* Phone bar and the 更多 sheet share the icon-over-label key look. */
-body.nav-float #game .tabs > button,
-body.nav-sheet-open #game .tabs > button {
+/* Phone bar: icon-over-label key look. */
+body.nav-float #game .tabs > button {
   display: flex !important;
   flex-direction: column;
   align-items: center;
@@ -52,9 +29,8 @@ body.nav-sheet-open #game .tabs > button {
   font-weight: 600 !important;
   transition: background 0.25s ease, color 0.25s ease, transform 0.15s ease;
 }
-body.nav-float #game .tabs > button:active,
-body.nav-sheet-open #game .tabs > button:active { transform: scale(0.94); }
-body.nav-float #game .tabs .nav-ico, body.nav-sheet-open #game .tabs .nav-ico { display: grid; place-items: center; }
+body.nav-float #game .tabs > button:active { transform: scale(0.94); }
+body.nav-float #game .tabs .nav-ico { display: grid; place-items: center; }
 body.nav-float #game .tabs .nav-ico svg { width: 25px; height: 25px; }
 body.nav-float #game .tabs .nav-lbl { font-size: 10.5px; line-height: 1.1; letter-spacing: 0.02em; }
 
@@ -62,7 +38,7 @@ body.nav-float #game .tabs .nav-lbl { font-size: 10.5px; line-height: 1.1; lette
  * free below them. Sizes follow the NIKKE screenshot on a 393px screen: hit area 64px tall (the selected line on its top edge), icon 38px, label
  * 13px bold ending 2px above the inset, first/last key centres 24.6px + half a key in from the edge (6.25vw side padding). The container ignores
  * taps; only the keys take them. Only the ::after gradient darkens the page bottom so the labels stay readable. */
-body.nav-float:not(.nav-sheet-open) #game .tabs {
+body.nav-float #game .tabs {
   display: grid !important;
   grid-template-columns: repeat(5, 1fr) !important;
   gap: 0;
@@ -83,7 +59,7 @@ body.nav-float:not(.nav-sheet-open) #game .tabs {
   pointer-events: none;
   font-family: -apple-system, 'SF Pro Text', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
 }
-body.nav-float:not(.nav-sheet-open) #game .tabs::after {
+body.nav-float #game .tabs::after {
   content: '';
   position: absolute;
   left: 0;
@@ -94,7 +70,7 @@ body.nav-float:not(.nav-sheet-open) #game .tabs::after {
   pointer-events: none;
   background: linear-gradient(to top, rgb(6 4 16 / 80%) 0%, rgb(6 4 16 / 58%) 40%, rgb(6 4 16 / 22%) 75%, rgb(6 4 16 / 0%) 100%);
 }
-body.nav-float:not(.nav-sheet-open) #game .tabs > button {
+body.nav-float #game .tabs > button {
   position: relative;
   justify-content: flex-start;
   gap: 4px;
@@ -108,12 +84,12 @@ body.nav-float:not(.nav-sheet-open) #game .tabs > button {
   text-shadow: 0 1px 3px rgb(0 0 0 / 75%) !important;
   pointer-events: auto;
 }
-body.nav-float:not(.nav-sheet-open) #game .tabs .nav-ico svg { width: 38px; height: 38px; filter: drop-shadow(0 1px 2px rgb(0 0 0 / 60%)); }
-body.nav-float:not(.nav-sheet-open) #game .tabs .nav-lbl { font-size: 13px; line-height: 16px; letter-spacing: 0; }
-body.nav-float:not(.nav-sheet-open) #game .tabs > button.active,
-body.nav-float:not(.nav-sheet-open) #game .tabs > button[aria-selected='true'] { color: #fff !important; }
-body.nav-float:not(.nav-sheet-open) #game .tabs > button.active::before,
-body.nav-float:not(.nav-sheet-open) #game .tabs > button[aria-selected='true']::before {
+body.nav-float #game .tabs .nav-ico svg { width: 38px; height: 38px; filter: drop-shadow(0 1px 2px rgb(0 0 0 / 60%)); }
+body.nav-float #game .tabs .nav-lbl { font-size: 13px; line-height: 16px; letter-spacing: 0; }
+body.nav-float #game .tabs > button.active,
+body.nav-float #game .tabs > button[aria-selected='true'] { color: #fff !important; }
+body.nav-float #game .tabs > button.active::before,
+body.nav-float #game .tabs > button[aria-selected='true']::before {
   content: '';
   position: absolute;
   top: 0;
@@ -122,65 +98,6 @@ body.nav-float:not(.nav-sheet-open) #game .tabs > button[aria-selected='true']::
   height: 1px;
   margin-left: -27px;
   background: #fff;
-}
-
-/* 更多 sheet: grabber, app style icon tiles, dimmed page. */
-body.nav-sheet-open .nav-backdrop {
-  display: block;
-  position: fixed;
-  inset: 0;
-  z-index: 19;
-  background: rgb(8 14 26 / 38%);
-  -webkit-backdrop-filter: blur(2px);
-  backdrop-filter: blur(2px);
-}
-body.nav-sheet-open #game .tabs {
-  display: grid !important;
-  grid-template-columns: repeat(4, 1fr) !important;
-  gap: 14px 6px !important;
-  position: fixed;
-  z-index: 20 !important;
-  left: 8px !important;
-  right: 8px !important;
-  bottom: calc(8px + env(safe-area-inset-bottom)) !important;
-  box-sizing: border-box;
-  max-width: 520px;
-  margin: 0 auto !important;
-  padding: 10px 14px 20px !important;
-  max-height: calc(100dvh - 32px - env(safe-area-inset-bottom));
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  border: 1px solid rgb(255 255 255 / 60%) !important;
-  border-radius: 28px !important;
-  background: rgb(246 247 251 / 84%) !important;
-  -webkit-backdrop-filter: blur(26px) saturate(180%);
-  backdrop-filter: blur(26px) saturate(180%);
-  box-shadow: 0 -6px 30px rgb(10 20 40 / 25%);
-}
-body.nav-sheet-open #game .tabs::before {
-  content: '';
-  grid-column: 1 / -1;
-  justify-self: center;
-  width: 38px;
-  height: 5px;
-  margin-bottom: 4px;
-  border-radius: 3px;
-  background: rgb(60 60 67 / 28%);
-}
-body.nav-sheet-open #game .tabs > button { gap: 6px; color: #1c2533 !important; min-height: 0; background: transparent !important; box-shadow: none !important; }
-body.nav-sheet-open #game .tabs .nav-ico {
-  width: 56px;
-  height: 56px;
-  border-radius: 16px;
-  background: rgb(255 255 255 / 92%);
-  color: #3a6fd8;
-  box-shadow: 0 2px 8px rgb(10 20 40 / 10%);
-}
-body.nav-sheet-open #game .tabs .nav-ico svg { width: 27px; height: 27px; }
-body.nav-sheet-open #game .tabs .nav-lbl { display: inline !important; font-size: 12px; }
-body.nav-sheet-open #game .tabs > button.active .nav-ico {
-  background: linear-gradient(160deg, #5aa2ff, #1f6ae0);
-  color: #fff;
 }
 
 /* G8L-212 iPhone Safari: inputs under 16px trigger a focus zoom that persists across the

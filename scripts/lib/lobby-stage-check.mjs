@@ -90,7 +90,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
       const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
       return !!t && e.contains(t);
     }, selector);
-    const CHROME = ['#game .tabs > button[data-tab="hunt"]', '#game > .nav-more-button', '#chatDockToggle', RAIL + ' .side-rail-item', TOP + ' #topBarMore', '.lobby-switch', '.lobby-modes button'];
+    const CHROME = ['#game .tabs > button[data-tab="hunt"]', '#chatDockToggle', RAIL + ' .side-rail-item', TOP + ' #topBarMore', '.lobby-switch', '.lobby-modes button'];
 
     for (const vp of viewports) {
       const label = `${vp.name}: `;

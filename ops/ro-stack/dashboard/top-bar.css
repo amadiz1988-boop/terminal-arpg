@@ -167,19 +167,35 @@
   text-align: center;
 }
 #topBar .top-bar-dot:not([hidden]) { display: block; }
-/* 更多 opens the existing 登出 / server lamp here until the system menu (P1-B) replaces it. */
+/* 更多 = the system menu (P1-B, RO Escape window): 登出, the server lamp and the existing 系統 page. Phone: flush left/right
+ * (max(4px, inset)), every tap target 44px, scrolls inside the screen instead of overflowing. */
 #topBar .top-bar-menu {
+  --menu-edge-l: max(4px, env(safe-area-inset-left));
+  --menu-edge-r: max(4px, env(safe-area-inset-right));
   position: absolute;
   top: 100%;
-  right: max(4px, env(safe-area-inset-right));
+  left: var(--menu-edge-l);
+  right: var(--menu-edge-r);
+  box-sizing: border-box;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+  max-height: calc(100dvh - var(--top-bar-group-h) - env(safe-area-inset-top) - 4px - max(8px, env(safe-area-inset-bottom)));
   margin-top: 4px;
   padding: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   border-radius: 16px;
-  white-space: nowrap;
 }
+@media (min-width: 721px) {
+  #topBar .top-bar-menu { left: auto; right: max(var(--menu-edge-r), calc((100% - 980px) / 2)); width: min(440px, calc(100% - 8px)); }
+}
+#topBar .top-bar-menu > * { min-width: 0; }
+#topBar .top-bar-menu #worldLamp { flex: 1 1 auto; }
+#topBar .top-bar-menu #system { flex: 1 0 100%; display: grid; gap: 6px; color: #1b2a41; }
+#topBar .top-bar-menu :is(button, select, [role='tab']) { min-height: 44px; }
+#topBar .top-bar-menu :is(input[type='range'], .audio-check) { min-height: 44px; }
 #topBar .top-bar-menu[hidden] { display: none; }
 #game #topBar #worldLamp {
   display: inline-flex;
@@ -197,11 +213,10 @@
 #topBar #worldLamp::before { content: ''; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #c9a227; }
 #topBar #worldLamp.online::before { background: #2fb45a; }
 #game #topBar #logout {
-  height: 30px;
   margin: 0 !important;
   padding: 0 14px !important;
   border: 0 !important;
-  border-radius: 15px !important;
+  border-radius: 22px !important;
   background: linear-gradient(#6f9ad6, #3f69a8) !important;
   color: #fff !important;
   font: 700 12px/1 'Microsoft JhengHei', sans-serif;

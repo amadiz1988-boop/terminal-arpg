@@ -40,8 +40,8 @@ function measurePage(panelId) {
     lastBottom: tr ? tr.bottom : null, barTop: br.top, innerHeight,
     // Space between the last card's bottom edge and the top of the bottom bar after scrolling to the end.
     bottomGap: tr ? br.top - tr.bottom : null,
-    // Covered = the bottom bar or the 更多 button is what a tap at the card's lower edge hits (transient toasts are not layout).
-    tailHit: !!hit && !bar.contains(hit) && !document.querySelector('.nav-more-button')?.contains(hit), hitBy: hit ? hit.tagName + '.' + String(hit.className).slice(0, 40) : null, probe: tr ? [tr.left + tr.width / 2, probeY] : null,
+    // Covered = the bottom bar is what a tap at the card's lower edge hits (transient toasts are not layout).
+    tailHit: !!hit && !bar.contains(hit), hitBy: hit ? hit.tagName + '.' + String(hit.className).slice(0, 40) : null, probe: tr ? [tr.left + tr.width / 2, probeY] : null,
     scrollable: document.documentElement.scrollHeight > innerHeight + 1,
   };
 }
@@ -94,9 +94,8 @@ export async function measureEdges({transform = (_p, text) => text, viewports = 
         const rows = {};
         for (const id of pages) {
           if (!await page.evaluate(i => !!document.getElementById(i), id)) continue;
-          // Navigate the way a player does: the bar for its five keys, the 更多 sheet for the rest.
-          if (!await page.locator(`#game .tabs > button[data-tab="${id}"]:visible`).count()) await page.locator('.nav-more-button').click();
-          await page.locator(`#game .tabs > button[data-tab="${id}"]`).click();
+          // The bar for its five keys; the other pages have no bar key any more (G8L-211 P1-B retired 更多), so their hidden switcher button is clicked.
+          await page.locator(`#game .tabs > button[data-tab="${id}"]`).evaluate(b => b.click());
           await page.locator(`#${id}.active`).waitFor();
           if (!await stable(page, id)) throw new Error(`layout of #${id} never settled`);
           await page.evaluate(() => window.scrollTo(0, 0));

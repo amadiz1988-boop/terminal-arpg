@@ -52,8 +52,22 @@ export function createTopBar(doc) {
     sheets.push(self);
     return self;
   };
-  doc.addEventListener('keydown', event => { if (event.key === 'Escape') for (const open of sheets.filter(item => !item.panel.hidden)) open.set(false, true); });
-  sheet($('topBarMenu'), $('topBarMore'));
+  const focusable = panel => [...panel.querySelectorAll('button, [href], input, select, textarea')].filter(el => !el.disabled && el.getClientRects().length);
+  doc.addEventListener('keydown', event => {
+    const open = sheets.filter(item => !item.panel.hidden);
+    if (event.key === 'Escape') { for (const item of open) item.set(false, true); return; }
+    if (event.key !== 'Tab') return;
+    for (const {panel} of open) { // Tab wraps inside an open sheet
+      const items = focusable(panel), first = items[0], last = items.at(-1);
+      if (!first || !panel.contains(doc.activeElement)) { event.preventDefault(); first?.focus(); }
+      else if (event.shiftKey && doc.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && doc.activeElement === last) { event.preventDefault(); first.focus(); }
+    }
+  });
+  // 更多 = the RO Escape window: the existing 系統 page, 登出 and the server lamp live in #topBarMenu (index.html), nothing is copied.
+  // Opening focuses the active tab, never 登出: a second Enter must not log the player out.
+  const menu = $('topBarMenu');
+  sheet(menu, $('topBarMore'), {focusOnOpen: () => menu.querySelector('[role=tab].active') ?? focusable(menu)[0]});
   // 角色 = BasicInfo's info button (WinStats / SkillList): 基本訊息, 能力, 技能 sub pages (panel-subtabs.js switches them). The page learns of it from
   // one window event, the way the mail dot does (app.js: presence report, full read, skill data on the first open of 技能).
   const characterPanel = $('topBarCharacter'), subtabs = characterPanel.querySelector('[data-subtabs]');

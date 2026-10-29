@@ -53,13 +53,12 @@ export async function runSideRailChecks({transform = (_p, text) => text, shotDir
           const bar = document.querySelector('#game .tabs'), rail = document.querySelector('.side-rail');
           const items = rail ? [...rail.querySelectorAll('button')].map(b => ({name: b.textContent.trim(), shown: shown(b), hit: shown(b) && hits(b),
             ariaDisabled: b.getAttribute('aria-disabled'), opacity: Number(getComputedStyle(b).opacity), disabledAttr: b.disabled, ...box(b)})) : [];
-          const more = document.querySelector('.nav-more-button');
           return {
             active: [...document.querySelectorAll('.panel')].filter(shown).map(p => p.id),
             activeTab: document.querySelector('.tabs [data-tab].active')?.dataset.tab,
             bar: box(bar), barShown: shown(bar), innerWidth, innerHeight,
             rail: rail && {shown: shown(rail), ...box(rail), scrolls: rail.scrollHeight > rail.clientHeight + 1},
-            items, moreLabel: more?.textContent.trim(),
+            items,
             current: [...document.querySelectorAll('.tabs [aria-current="page"]')].map(b => b.dataset.tab),
             hint: [...document.querySelectorAll('.side-rail-hint,[role="status"]')].filter(shown).map(e => e.textContent.trim()).filter(Boolean),
           };
@@ -140,9 +139,8 @@ export async function runSideRailChecks({transform = (_p, text) => text, shotDir
           assert.deepEqual(m.active, [tab], label + `${name}: shows only its own page`);
           assert.ok(!m.rail?.shown, label + `${name}: the rail disappears with the lobby`);
           assert.ok(m.barShown, label + `${name}: the bottom bar stays`);
-          // The page was entered through data-tab, so 更多 reports it the same way as when it is picked from the sheet.
-          assert.ok(m.moreLabel.includes(name), label + `${name}: 更多 shows the current page`);
-          assert.deepEqual(m.current, [tab], label + `${name}: its sheet entry is the current page`);
+          // The page was entered through data-tab, so the switcher marks it as the current page.
+          assert.deepEqual(m.current, [tab], label + `${name}: its switcher entry is the current page`);
           const rect = {x: vp.width - 24, y: vp.height / 2};
           const stray = await page.evaluate(({x, y}) => !!document.elementFromPoint(x, y)?.closest('.side-rail'), rect);
           assert.ok(!stray, label + `${name}: nothing of the rail is hit on this page`);

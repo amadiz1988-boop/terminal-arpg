@@ -65,8 +65,7 @@ try {
       // G8L-108: template services are World Tree portal entries; G95 nav keeps its slots.
       const navTab = async id => {
         const tab = page.locator(`#game .tabs > button[data-tab="${id}"]`);
-        if (!await tab.isVisible()) await page.locator('.nav-more-button').click();
-        await tab.click();
+        if (await tab.isVisible()) await tab.click(); else await tab.evaluate(el => el.click()); // off-bar pages have no phone entrance until P1-C/D/F (P1-B retired the 更多 drawer): DOM click
       };
       const enter = async id => {
         await navTab('quests'); await page.locator(`.world-tree-portal [data-tab="${id}"]`).click();

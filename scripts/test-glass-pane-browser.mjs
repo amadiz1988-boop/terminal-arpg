@@ -38,7 +38,7 @@ test('glass pane and edge variables', {timeout: 120000}, async () => {
         probe.style.cssText = 'position:fixed;top:0;left:0;width:10px;height:10px';
         document.getElementById('game').append(probe);
       });
-      await page.waitForFunction(() => document.querySelector('#game .nav-more-button'));
+      await page.waitForFunction(() => document.querySelector('#game #gameNavigation'));
       return page;
     };
     const vars = page => page.evaluate(() => {

@@ -30,8 +30,8 @@ export const VIEWPORTS = [
 // only judge where the subject point is; the box checks use the settled ones (after hit + 0.6 s).
 const IDLE_T = 2.0, SHOCK_EARLY = [TIMELINE.shockHit + 0.1, TIMELINE.shockHit + 0.35], SHOCK_SETTLED = [TIMELINE.shockHit + 0.9, (TIMELINE.shockHit + TIMELINE.returnAt) / 2, TIMELINE.returnAt - 0.15];
 // Visible chrome, named from the design (top bar parts, left control column, right rail, chat icon, more button, bottom bar), not from the product's list.
-const UI = '#game > #topBar .glass-pane, #game > #topBar .top-bar-actions button, #game .tabs, #game > .nav-more-button, #chatDockToggle, #lobby .side-rail, #lobby .lobby-controls > :not(.lobby-hint):not(.lobby-menu)';
-const CHROME = '#game > #topBar, #game .tabs, #game > .nav-more-button, #chatDock, #chatDockToggle, #lobby .side-rail, #lobby .lobby-controls';
+const UI = '#game > #topBar .glass-pane, #game > #topBar .top-bar-actions button, #game .tabs, #chatDockToggle, #lobby .side-rail, #lobby .lobby-controls > :not(.lobby-hint):not(.lobby-menu)';
+const CHROME = '#game > #topBar, #game .tabs, #chatDock, #chatDockToggle, #lobby .side-rail, #lobby .lobby-controls';
 const HIDE_UI = `:is(${CHROME}), :is(${CHROME}) * { visibility: hidden !important; }`;
 
 // Magenta bounding box and cyan centroid of a PNG screenshot.

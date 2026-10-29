@@ -512,9 +512,281 @@
             </div>
           </section>
         </div>
-        <div id="topBarMenu" class="top-bar-menu glass-pane" hidden>
+        <div id="topBarMenu" class="top-bar-menu glass-pane" role="dialog" aria-label="系統選單" hidden>
           <span id="worldLamp" class="lamp">連線確認中</span>
           <button id="logout" class="logout">登出</button>
+      <section id="system" class="system-menu-page">
+        <div class="ro-subtabs" role="tablist" aria-label="系統設定" data-subtabs="system">
+          <button type="button" role="tab" class="active" data-subtab="sound">聲音</button
+          ><button type="button" role="tab" data-subtab="combat-display">戰鬥顯示</button
+          ><button type="button" role="tab" data-subtab="interface">介面／主題</button
+          ><button type="button" role="tab" data-subtab="pet" data-pet-feature>寵物</button
+          ><button type="button" role="tab" data-subtab="account">帳號</button
+          ><button type="button" role="tab" data-subtab="server">伺服器</button>
+        </div>
+        <div class="window" id="accountSettings" data-subtab-group="account" hidden>
+          <div class="titlebar"><span>帳號設定</span><span>登入方式</span></div>
+          <div class="discord-account-settings" aria-live="polite">
+            <strong>Discord</strong>
+            <div id="discordIdentitySummary">未綁定</div>
+            <div class="login-actions">
+              <button id="discordLinkButton" class="official-skin-button official-ok" type="button">綁定 Discord</button>
+              <button id="discordUnlinkButton" class="official-skin-button official-cancel hidden" type="button">解除綁定</button>
+            </div>
+            <small id="discordSettingsNotice">Discord 名稱與頭像只用於顯示。</small>
+          </div>
+          <div class="discord-account-settings google-account-settings" aria-live="polite">
+            <strong>Google</strong>
+            <div id="googleIdentitySummary">未綁定</div>
+            <div class="login-actions">
+              <button id="googleLinkButton" class="official-skin-button official-ok" type="button">綁定 Google</button>
+              <button id="googleUnlinkButton" class="official-skin-button official-cancel hidden" type="button">解除綁定</button>
+            </div>
+            <small id="googleSettingsNotice">Google 名稱與頭像只用於顯示。</small>
+          </div>
+          <small id="characterAutonomyNotice" class="character-autonomy-notice">同時綁定 Google 與 Discord，才能使用未來開放的角色自主。</small>
+        </div>
+        <div class="window" data-subtab-group="sound">
+          <div class="titlebar"><span>聲音設定</span><span>帳號共用</span></div>
+          <div class="audio-settings">
+            <label
+              >背景音樂
+              <input
+                id="musicVolume"
+                type="range"
+                min="0"
+                max="100"
+                value="20"
+              /><output id="musicValue">20%</output></label
+            ><label
+              >音效
+              <input
+                id="soundVolume"
+                type="range"
+                min="0"
+                max="100"
+                value="35"
+              /><output id="soundValue">35%</output></label
+            ><label class="audio-check"
+              ><input id="musicToggle" type="checkbox" checked />
+              <span>播放背景音樂</span></label
+            ><label class="audio-check"
+              ><input id="soundToggle" type="checkbox" checked />
+              <span>播放音效</span></label
+            >
+          </div>
+        </div>
+        <div class="window" data-subtab-group="combat-display" hidden>
+          <div class="titlebar"><span>戰鬥顯示</span><span>帳號共用</span></div>
+          <div class="audio-settings combat-visual-settings">
+            <label
+              >傷害大小
+              <input
+                id="damageFloatScale"
+                type="range"
+                min="10"
+                max="1000"
+                step="10"
+                value="500"
+              /><output id="damageFloatScaleValue">500%</output></label
+            ><label
+              >透明度
+              <input
+                id="damageFloatOpacity"
+                type="range"
+                min="10"
+                max="100"
+                step="5"
+                value="100"
+              /><output id="damageFloatOpacityValue">100%</output></label
+            ><label class="visual-select"
+              >字體粗細
+              <select id="damageFloatWeight">
+                <option value="400">一般</option>
+                <option value="500">中等</option>
+                <option value="600">半粗</option>
+                <option value="700">粗體</option>
+                <option value="800" selected>特粗</option>
+                <option value="900">最粗</option>
+              </select></label
+            ><label class="visual-select"
+              >傷害字體
+              <select id="damageFloatFont">
+                <option value="classic" selected>
+                  RO 原廠 Sprite（備援：Tahoma）
+                </option>
+                <option value="traditional">繁體黑體</option>
+                <option value="arial">Arial</option>
+                <option value="consolas">Consolas</option>
+                <option value="system">系統字體</option>
+              </select></label
+            ><label
+              >水平位置
+              <input
+                id="damageFloatPositionX"
+                type="range"
+                min="0"
+                max="100"
+                step="1"
+                value="72"
+              /><output id="damageFloatPositionXValue">72%</output></label
+            ><label
+              >垂直位置
+              <input
+                id="damageFloatPositionY"
+                type="range"
+                min="0"
+                max="100"
+                step="1"
+                value="72"
+              /><output id="damageFloatPositionYValue">72%</output></label
+            ><label
+              >跳動範圍
+              <input
+                id="damageFloatArc"
+                type="range"
+                min="0"
+                max="200"
+                step="5"
+                value="100"
+              /><output id="damageFloatArcValue">100%</output></label
+            ><label class="audio-check"
+              ><input id="damageFloatToggle" type="checkbox" checked />
+              <span>顯示傷害跳字</span></label
+            >
+            <div
+              id="damageFloatPreview"
+              class="damage-float-preview"
+              aria-label="傷害跳字預覽"
+            >
+              <span class="damage-preview-boundary">戰鬥黑窗可見範圍</span>
+              <svg class="damage-preview-path" aria-hidden="true">
+                <polyline id="damagePreviewPathLine"></polyline>
+              </svg>
+              <span
+                class="damage-preview-marker start"
+                data-preview-marker="start"
+                aria-hidden="true"
+              ></span>
+              <span
+                class="damage-preview-marker apex"
+                data-preview-marker="apex"
+                aria-hidden="true"
+              ></span>
+              <span
+                class="damage-preview-marker end"
+                data-preview-marker="end"
+                aria-hidden="true"
+              ></span>
+              <span
+                id="damagePreviewPositionHandle"
+                class="damage-preview-reference"
+                role="button"
+                tabindex="0"
+                aria-label="拖曳調整傷害位置"
+                >60</span
+              >
+              <span
+                id="damagePreviewResizeHandle"
+                class="damage-preview-resize-handle"
+                role="slider"
+                tabindex="0"
+                aria-label="拖曳調整傷害大小"
+                aria-valuemin="10"
+                aria-valuemax="1000"
+                aria-valuenow="50"
+              ></span>
+              <span class="damage-preview segment">60</span>
+              <span class="damage-preview total">120</span>
+              <span class="damage-preview critical">99</span>
+            </div>
+            <p>
+              小黑窗為傷害數字的預覽範圍；拖曳灰色數字可改變位置，拖曳右下角把手可改變大小，滑軌會同步更新。圓點依序標示起點、最高點與終點。暴擊時會顯示底圖與白色放射特效。<span id="damageAssetStatus">正在準備傷害特效</span>
+            </p>
+          </div>
+        </div>
+        <div class="window" data-subtab-group="pet" data-pet-feature hidden>
+          <div class="titlebar"><span>桌面寵物</span><span>帳號共用</span></div>
+          <div class="audio-settings pet-settings">
+            <label class="audio-check pet-setting-toggle"
+              ><input id="petCompanionToggle" type="checkbox" checked />
+              <span>顯示桌面寵物</span></label
+            ><label class="visual-select"
+              >寵物選擇
+              <select id="petCompanionSpecies">
+                <optgroup label="現有寵物">
+                  <option value="bulbasaur" selected>妙蛙種子</option>
+                  <option value="terasoid">帖拉所伊朵</option>
+                  <option value="baphomet">巴風特</option>
+                  <option value="angeling">天使波利</option>
+                  <option value="moonlight">月夜貓</option>
+                </optgroup>
+                <optgroup label="JRO × Puzzle &amp; Dragons">
+                  <option value="tamadora">たまドラ</option>
+                </optgroup>
+              </select></label
+            ><label class="pet-size-setting"
+              >寵物大小
+              <input
+                id="petCompanionSize"
+                type="range"
+                min="48"
+                max="1200"
+                step="1"
+                value="72"
+                list="petCompanionSizePresets"
+              /><output id="petCompanionSizeValue">標準 72px</output></label
+            ><datalist id="petCompanionSizePresets">
+              <option value="56" label="小"></option>
+              <option value="72" label="標準"></option>
+              <option value="88" label="大"></option>
+              <option value="104" label="特大"></option>
+              <option value="1200" label="最大"></option>
+            </datalist>
+            <label class="visual-select"
+              >寵物活躍程度
+              <select id="petActivityLevel">
+                <option value="quiet">安靜</option>
+                <option value="normal" selected>一般</option>
+                <option value="lively">活潑</option>
+              </select></label
+            ><label class="audio-check"
+              ><input id="petIdleSleepToggle" type="checkbox" checked />
+              <span>閒置睡眠</span></label
+            ><label class="audio-check"
+              ><input
+                id="petReduceActivityInLog"
+                type="checkbox"
+                checked
+              />
+              <span>戰鬥 Log 時降低活動</span></label
+            >
+            <p class="pet-settings-note">
+              只調整這個帳號的 Dashboard 顯示。寵物資料、能力與排行榜公開展示設定維持獨立。
+            </p>
+            <p id="petShowcaseSizeNote" class="pet-settings-note pet-showcase-size-note" hidden>
+              超大尺寸將使用「展示模式」，寵物會降低移動頻率並優先停靠畫面邊緣。
+            </p>
+          </div>
+        </div>
+        <div class="window" data-subtab-group="interface" hidden>
+          <div class="titlebar"><span>UI 主題</span><span>此裝置</span></div>
+          <div class="ui-theme-settings">
+            <div id="uiTheme" class="ui-theme-options" role="radiogroup" aria-label="UI 主題"></div>
+            <small id="uiThemeStatus" class="ui-theme-status" aria-live="polite" hidden></small>
+          </div>
+        </div>
+        <div class="window" data-subtab-group="interface" hidden>
+          <div class="titlebar"><span>背景設定</span><span>此裝置</span></div>
+          <div class="game-background-settings" aria-label="遊戲背景"></div>
+        </div>
+        <div class="window" data-subtab-group="server" hidden>
+          <div class="titlebar">
+            <span>伺服器狀態</span><span id="onlinePlayers">0 人在線</span>
+          </div>
+          <div class="service-grid" id="services"></div>
+        </div>
+      </section>
         </div>
       </header>
       <div id="supportDebugBanner" class="support-debug-banner hidden" role="status" aria-live="polite">
@@ -673,8 +945,7 @@
         ><button data-tab="inventory">道具</button
         ><button data-tab="mapInfo">地圖情報</button
         ><button data-tab="rankings">排行榜</button
-        ><button data-tab="mail">郵件<span id="mainMailBadge" aria-label="郵件提醒"></span></button
-        ><button data-tab="system">系統</button>
+        ><button data-tab="mail">郵件<span id="mainMailBadge" aria-label="郵件提醒"></span></button>
       </nav>
       <section id="lobby" class="panel active" aria-label="大廳"><nav class="side-rail glass-pane" aria-label="大廳捷徑"><button type="button" class="side-rail-item" data-tab="rankings"><span class="side-rail-ico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3"/></svg></span><span class="side-rail-lbl">排行榜</span></button><button type="button" class="side-rail-item" aria-disabled="true"><span class="side-rail-ico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4l6 6M4 20l8-8M9 9l6 6M12 6l6 6-3 3-6-6z"/></svg></span><span class="side-rail-lbl">拍賣場</span></button><button type="button" class="side-rail-item" aria-disabled="true"><span class="side-rail-ico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M15 14.5c3 0 6 1.5 6 5.5"/></svg></span><span class="side-rail-lbl">組隊</span></button></nav><p class="side-rail-hint glass-pane" role="status"></p></section>
       <section id="hunt" class="panel" data-pet-anchor="automation">
@@ -969,278 +1240,6 @@
         </div>
       </section>
       <section id="mail" class="panel"><div class="window"><div class="titlebar">郵件</div><div id="mailPanel" class="mail-panel" aria-live="polite"></div></div></section>
-      <section id="system" class="panel" data-pet-anchor="system">
-        <div class="ro-subtabs" role="tablist" aria-label="系統設定" data-subtabs="system">
-          <button type="button" role="tab" class="active" data-subtab="sound">聲音</button
-          ><button type="button" role="tab" data-subtab="combat-display">戰鬥顯示</button
-          ><button type="button" role="tab" data-subtab="interface">介面／主題</button
-          ><button type="button" role="tab" data-subtab="pet" data-pet-feature>寵物</button
-          ><button type="button" role="tab" data-subtab="account">帳號</button
-          ><button type="button" role="tab" data-subtab="server">伺服器</button>
-        </div>
-        <div class="window" id="accountSettings" data-subtab-group="account" hidden>
-          <div class="titlebar"><span>帳號設定</span><span>登入方式</span></div>
-          <div class="discord-account-settings" aria-live="polite">
-            <strong>Discord</strong>
-            <div id="discordIdentitySummary">未綁定</div>
-            <div class="login-actions">
-              <button id="discordLinkButton" class="official-skin-button official-ok" type="button">綁定 Discord</button>
-              <button id="discordUnlinkButton" class="official-skin-button official-cancel hidden" type="button">解除綁定</button>
-            </div>
-            <small id="discordSettingsNotice">Discord 名稱與頭像只用於顯示。</small>
-          </div>
-          <div class="discord-account-settings google-account-settings" aria-live="polite">
-            <strong>Google</strong>
-            <div id="googleIdentitySummary">未綁定</div>
-            <div class="login-actions">
-              <button id="googleLinkButton" class="official-skin-button official-ok" type="button">綁定 Google</button>
-              <button id="googleUnlinkButton" class="official-skin-button official-cancel hidden" type="button">解除綁定</button>
-            </div>
-            <small id="googleSettingsNotice">Google 名稱與頭像只用於顯示。</small>
-          </div>
-          <small id="characterAutonomyNotice" class="character-autonomy-notice">同時綁定 Google 與 Discord，才能使用未來開放的角色自主。</small>
-        </div>
-        <div class="window" data-subtab-group="sound">
-          <div class="titlebar"><span>聲音設定</span><span>帳號共用</span></div>
-          <div class="audio-settings">
-            <label
-              >背景音樂
-              <input
-                id="musicVolume"
-                type="range"
-                min="0"
-                max="100"
-                value="20"
-              /><output id="musicValue">20%</output></label
-            ><label
-              >音效
-              <input
-                id="soundVolume"
-                type="range"
-                min="0"
-                max="100"
-                value="35"
-              /><output id="soundValue">35%</output></label
-            ><label class="audio-check"
-              ><input id="musicToggle" type="checkbox" checked />
-              <span>播放背景音樂</span></label
-            ><label class="audio-check"
-              ><input id="soundToggle" type="checkbox" checked />
-              <span>播放音效</span></label
-            >
-          </div>
-        </div>
-        <div class="window" data-subtab-group="combat-display" hidden>
-          <div class="titlebar"><span>戰鬥顯示</span><span>帳號共用</span></div>
-          <div class="audio-settings combat-visual-settings">
-            <label
-              >傷害大小
-              <input
-                id="damageFloatScale"
-                type="range"
-                min="10"
-                max="1000"
-                step="10"
-                value="500"
-              /><output id="damageFloatScaleValue">500%</output></label
-            ><label
-              >透明度
-              <input
-                id="damageFloatOpacity"
-                type="range"
-                min="10"
-                max="100"
-                step="5"
-                value="100"
-              /><output id="damageFloatOpacityValue">100%</output></label
-            ><label class="visual-select"
-              >字體粗細
-              <select id="damageFloatWeight">
-                <option value="400">一般</option>
-                <option value="500">中等</option>
-                <option value="600">半粗</option>
-                <option value="700">粗體</option>
-                <option value="800" selected>特粗</option>
-                <option value="900">最粗</option>
-              </select></label
-            ><label class="visual-select"
-              >傷害字體
-              <select id="damageFloatFont">
-                <option value="classic" selected>
-                  RO 原廠 Sprite（備援：Tahoma）
-                </option>
-                <option value="traditional">繁體黑體</option>
-                <option value="arial">Arial</option>
-                <option value="consolas">Consolas</option>
-                <option value="system">系統字體</option>
-              </select></label
-            ><label
-              >水平位置
-              <input
-                id="damageFloatPositionX"
-                type="range"
-                min="0"
-                max="100"
-                step="1"
-                value="72"
-              /><output id="damageFloatPositionXValue">72%</output></label
-            ><label
-              >垂直位置
-              <input
-                id="damageFloatPositionY"
-                type="range"
-                min="0"
-                max="100"
-                step="1"
-                value="72"
-              /><output id="damageFloatPositionYValue">72%</output></label
-            ><label
-              >跳動範圍
-              <input
-                id="damageFloatArc"
-                type="range"
-                min="0"
-                max="200"
-                step="5"
-                value="100"
-              /><output id="damageFloatArcValue">100%</output></label
-            ><label class="audio-check"
-              ><input id="damageFloatToggle" type="checkbox" checked />
-              <span>顯示傷害跳字</span></label
-            >
-            <div
-              id="damageFloatPreview"
-              class="damage-float-preview"
-              aria-label="傷害跳字預覽"
-            >
-              <span class="damage-preview-boundary">戰鬥黑窗可見範圍</span>
-              <svg class="damage-preview-path" aria-hidden="true">
-                <polyline id="damagePreviewPathLine"></polyline>
-              </svg>
-              <span
-                class="damage-preview-marker start"
-                data-preview-marker="start"
-                aria-hidden="true"
-              ></span>
-              <span
-                class="damage-preview-marker apex"
-                data-preview-marker="apex"
-                aria-hidden="true"
-              ></span>
-              <span
-                class="damage-preview-marker end"
-                data-preview-marker="end"
-                aria-hidden="true"
-              ></span>
-              <span
-                id="damagePreviewPositionHandle"
-                class="damage-preview-reference"
-                role="button"
-                tabindex="0"
-                aria-label="拖曳調整傷害位置"
-                >60</span
-              >
-              <span
-                id="damagePreviewResizeHandle"
-                class="damage-preview-resize-handle"
-                role="slider"
-                tabindex="0"
-                aria-label="拖曳調整傷害大小"
-                aria-valuemin="10"
-                aria-valuemax="1000"
-                aria-valuenow="50"
-              ></span>
-              <span class="damage-preview segment">60</span>
-              <span class="damage-preview total">120</span>
-              <span class="damage-preview critical">99</span>
-            </div>
-            <p>
-              小黑窗為傷害數字的預覽範圍；拖曳灰色數字可改變位置，拖曳右下角把手可改變大小，滑軌會同步更新。圓點依序標示起點、最高點與終點。暴擊時會顯示底圖與白色放射特效。<span id="damageAssetStatus">正在準備傷害特效</span>
-            </p>
-          </div>
-        </div>
-        <div class="window" data-subtab-group="pet" data-pet-feature hidden>
-          <div class="titlebar"><span>桌面寵物</span><span>帳號共用</span></div>
-          <div class="audio-settings pet-settings">
-            <label class="audio-check pet-setting-toggle"
-              ><input id="petCompanionToggle" type="checkbox" checked />
-              <span>顯示桌面寵物</span></label
-            ><label class="visual-select"
-              >寵物選擇
-              <select id="petCompanionSpecies">
-                <optgroup label="現有寵物">
-                  <option value="bulbasaur" selected>妙蛙種子</option>
-                  <option value="terasoid">帖拉所伊朵</option>
-                  <option value="baphomet">巴風特</option>
-                  <option value="angeling">天使波利</option>
-                  <option value="moonlight">月夜貓</option>
-                </optgroup>
-                <optgroup label="JRO × Puzzle &amp; Dragons">
-                  <option value="tamadora">たまドラ</option>
-                </optgroup>
-              </select></label
-            ><label class="pet-size-setting"
-              >寵物大小
-              <input
-                id="petCompanionSize"
-                type="range"
-                min="48"
-                max="1200"
-                step="1"
-                value="72"
-                list="petCompanionSizePresets"
-              /><output id="petCompanionSizeValue">標準 72px</output></label
-            ><datalist id="petCompanionSizePresets">
-              <option value="56" label="小"></option>
-              <option value="72" label="標準"></option>
-              <option value="88" label="大"></option>
-              <option value="104" label="特大"></option>
-              <option value="1200" label="最大"></option>
-            </datalist>
-            <label class="visual-select"
-              >寵物活躍程度
-              <select id="petActivityLevel">
-                <option value="quiet">安靜</option>
-                <option value="normal" selected>一般</option>
-                <option value="lively">活潑</option>
-              </select></label
-            ><label class="audio-check"
-              ><input id="petIdleSleepToggle" type="checkbox" checked />
-              <span>閒置睡眠</span></label
-            ><label class="audio-check"
-              ><input
-                id="petReduceActivityInLog"
-                type="checkbox"
-                checked
-              />
-              <span>戰鬥 Log 時降低活動</span></label
-            >
-            <p class="pet-settings-note">
-              只調整這個帳號的 Dashboard 顯示。寵物資料、能力與排行榜公開展示設定維持獨立。
-            </p>
-            <p id="petShowcaseSizeNote" class="pet-settings-note pet-showcase-size-note" hidden>
-              超大尺寸將使用「展示模式」，寵物會降低移動頻率並優先停靠畫面邊緣。
-            </p>
-          </div>
-        </div>
-        <div class="window" data-subtab-group="interface" hidden>
-          <div class="titlebar"><span>UI 主題</span><span>此裝置</span></div>
-          <div class="ui-theme-settings">
-            <div id="uiTheme" class="ui-theme-options" role="radiogroup" aria-label="UI 主題"></div>
-            <small id="uiThemeStatus" class="ui-theme-status" aria-live="polite" hidden></small>
-          </div>
-        </div>
-        <div class="window" data-subtab-group="interface" hidden>
-          <div class="titlebar"><span>背景設定</span><span>此裝置</span></div>
-          <div class="game-background-settings" aria-label="遊戲背景"></div>
-        </div>
-        <div class="window" data-subtab-group="server" hidden>
-          <div class="titlebar">
-            <span>伺服器狀態</span><span id="onlinePlayers">0 人在線</span>
-          </div>
-          <div class="service-grid" id="services"></div>
-        </div>
-      </section>
       <section
         id="worldMapOverlay"
         class="world-map-overlay hidden"

@@ -6,7 +6,7 @@ import {runLobbyBarChecks} from './lib/lobby-bar-check.mjs';
 
 const MUTANTS = [
   ['bar keeps the old four-key list (大廳 not a bar key)', '/mobile-nav.js', "const primary = ['hunt', 'quests', 'lobby', 'equipment', 'inventory'];", "const primary = ['hunt', 'quests', 'inventory', 'equipment'];"],
-  ['更多 button goes back inside the bar', '/mobile-nav.js', 'game.append(more);', 'tabs.append(more);'],
+  ['更多 button comes back beside the bar', '/mobile-nav.js', "tabs.id = 'gameNavigation';", "tabs.id = 'gameNavigation'; game.insertAdjacentHTML('beforeend', '<button class=\"nav-more-button\" type=\"button\">更多</button>');"],
   ['phone bar floats above the bottom edge again', '/mobile-nav.css', '  bottom: 0 !important;\n  z-index: 20 !important;', '  bottom: 14px !important;\n  z-index: 20 !important;'],
   ['phone bar ignores the Home-indicator inset', '/mobile-nav.css', 'env(safe-area-inset-bottom) max(6.25vw, env(safe-area-inset-left))', '0 max(6.25vw, env(safe-area-inset-left))'],
   ['login lands on hunt again', '/', '<section id="lobby" class="panel active"', '<section id="lobby" class="panel"'],

@@ -51,7 +51,7 @@
  * (a filter, or opacity below 1, on a container would turn it into the backdrop root of its glass children).
  * Prefers-reduced-motion dims but does not scale. P1-A/D/E name their parts: the top bar #topBar.top-bar, #chatDock(Toggle),
  * .side-rail. */
-body.lobby-live :is(#game > #topBar.top-bar, #game .tabs, #game > .nav-more-button, #chatDock, #chatDockToggle, #lobby .side-rail, #lobby .lobby-controls > :not(.lobby-hint)) {
+body.lobby-live :is(#game > #topBar.top-bar, #game .tabs, #chatDock, #chatDockToggle, #lobby .side-rail, #lobby .lobby-controls > :not(.lobby-hint)) {
   transform: var(--lobby-chrome-transform, none);
   filter: var(--lobby-chrome-filter, none);
   opacity: var(--lobby-chrome-opacity, 1);
@@ -60,7 +60,7 @@ body.lobby-live :is(#game > #topBar.top-bar, #game .tabs, #game > .nav-more-butt
 }
 /* pointer-events is set only while the eye is closed: a default `auto` here would outrank (the :is() above weighs as its heaviest part, two ids)
  * the bar's and the top bar's own `pointer-events: none` containers, and give them back the taps they pass to the page. */
-body.lobby-live.lobby-eye-off :is(#game > #topBar.top-bar, #game .tabs, #game > .nav-more-button, #chatDock, #chatDockToggle, #lobby .side-rail, #lobby .lobby-controls > :not(.lobby-hint)) { pointer-events: var(--lobby-chrome-events, auto); }
+body.lobby-live.lobby-eye-off :is(#game > #topBar.top-bar, #game .tabs, #chatDock, #chatDockToggle, #lobby .side-rail, #lobby .lobby-controls > :not(.lobby-hint)) { pointer-events: var(--lobby-chrome-events, auto); }
 body.lobby-shock-back {
   --lobby-chrome-transform: scale(0.82);
   --lobby-chrome-filter: brightness(0.6);

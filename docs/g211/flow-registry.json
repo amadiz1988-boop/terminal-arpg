@@ -804,7 +804,6 @@
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/mobile-nav.js","key":"trigger::const observer = new MutationObserver(sync);","flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/mobile-nav.js","key":"trigger::const observer = new ResizeObserver(() => { if (initial) { initial = false; return; } align(panel, false); });","flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/mobile-nav.js","key":"trigger::for (const type of ['focus', 'blur']) chatInput.addEventListener(type, scheduleChat);","flow":"UI"},
-  {"kind":"client-timer","file":"ops/ro-stack/dashboard/mobile-nav.js","key":"trigger::new MutationObserver(() => { if (game.classList.contains('hidden')) close(); })","flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/native-log-presentation.js","key":"raf::deps.requestAnimationFrame(() => deps.presentCombatEvent(row, event.line));","flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/paperdoll-fit.js","key":"timeout::await new Promise((resolve) => setTimeout(resolve));","flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/pet-companion.js","key":"interval::setInterval(updateInactivity, 1000);","flow":"UI"},
