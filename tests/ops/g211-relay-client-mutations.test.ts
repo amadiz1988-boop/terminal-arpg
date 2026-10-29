@@ -41,9 +41,9 @@ const cases = [
     to: '', // Filled below with the former public requestBase option.
     suite: 'test-g285-combat-push.mjs', pattern: 'explained gaps and unexplained jumps', expected: 'missing base'},
   {name: 'service-expired-open', file: 'service-push.mjs',
-    from: 'stopped || session.isTaken() || !visible() || stream || retry.waiting()',
-    to: 'stopped || session.isTaken() || lock.isExpired() || !visible() || stream || retry.waiting()',
-    suite: 'test-g211-reconnect-converge.mjs', pattern: 'T-F012-4', expected: 'drop 6: reopened by the backoff'},
+    from: 'onTimeout: () => {close(); retry.reset(); onTimeout();}',
+    to: 'onTimeout: () => {close(); onTimeout();}',
+    suite: 'test-g211-reconnect-converge.mjs', pattern: 'T-F012-4', expected: 'no reconnect at the recovery deadline'},
   {name: 'watchdog-ignore-heard', file: 'app.js',
     from: '(stateStream.heard || Date.now() - stateStream.openedAt >= globalThis.StateDelta.connectionHealth.silenceMs)',
     to: 'Date.now() - stateStream.openedAt >= globalThis.StateDelta.connectionHealth.silenceMs',
