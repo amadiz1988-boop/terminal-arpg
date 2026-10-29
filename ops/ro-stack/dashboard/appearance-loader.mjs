@@ -15,6 +15,8 @@ export function assetKey(key) { const k = normalize(key); return JSON.stringify(
 const missing = code => ({ status: 'missing', diagnosticCode: code, missing: true });
 
 /** One cache and one decoded-byte ledger per browser. No consumer means no network or decode.
+ * A decode factory borrows frame.rgba until its result settles; it must not retain
+ * that CPU buffer afterward. The loader clears RGBA and closes the returned image.
  * @param {{rootUrl:string, expectedRoot?:string, fetch?:(url:string,init?:RequestInit)=>Promise<Response>, decode?:(frame:{width:number,height:number,rgba:Uint8ClampedArray})=>unknown, budgetBytes?:number}} options
  */
 export function createAppearanceLoader({ rootUrl, expectedRoot = rootUrl, fetch: fetchFn = globalThis.fetch, decode, budgetBytes = 96 * 1048576 } = {}) {

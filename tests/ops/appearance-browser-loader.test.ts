@@ -11,7 +11,7 @@ it('bootstraps root maps with an empty registered consumer without fetching any 
     await Promise.all([loader.request('paperdoll', [], 1), loader.request('creator', [], 1)]);
     expect(loader.snapshot().root?.jobMap).toEqual({});
     expect(loader.snapshot().root?.hairMap).toEqual({ M: { 2: 1 }, F: { 2: 4 } });
-    expect(f.calls).toEqual([f.built.rootRel]);
+    expect(f.calls).toEqual([f.rootUrl.split('/appearance/')[1]]);
     expect(loader.snapshot().consumers).toBe(2);
     expect(loader.snapshot().totalBytes).toBe(0);
     await loader.request('paperdoll', [need()], 2);
@@ -37,7 +37,7 @@ it('can bootstrap again after the last consumer cancels an unfinished root read'
     expect(loader.snapshot().root).toBeUndefined(); expect(loader.snapshot().consumers).toBe(0);
     await loader.request('paperdoll', [], 2);
     expect(loader.snapshot().root?.schema).toBe('ro-appearance-root-v2');
-    expect(f.calls).toEqual([f.built.rootRel, f.built.rootRel]);
+    expect(f.calls).toEqual([f.rootUrl.split('/appearance/')[1], f.rootUrl.split('/appearance/')[1]]);
   } finally { f.cleanup(); }
 });
 
