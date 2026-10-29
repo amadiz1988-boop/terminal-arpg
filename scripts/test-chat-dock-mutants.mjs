@@ -33,7 +33,7 @@ const MUTANTS = [
 ];
 
 for (const [name, file, from, to, expected] of MUTANTS)
-  test(`mutant killed: ${name}`, {timeout: 240000}, async () => {
+  await test(`mutant killed: ${name}`, {timeout: 240000}, async () => {
     const source = readFileSync(new URL(`../ops/ro-stack/dashboard/${file}`, import.meta.url), 'utf8');
     assert.equal(source.split(from).length, 2, `mutation anchor must match exactly once in ${file}`);
     const transform = (served, text) => served === file ? text.replace(from, () => to) : text;
@@ -46,7 +46,7 @@ for (const [name, file, from, to, expected] of MUTANTS)
 // F2 m6 candidate functional equivalence, not a killed mutant: the title may shrink from 53px to 44px
 // while its 44px control remains visible. Pixel equality is not the user contract. Require the SAME full
 // behavior suite (including short-screen input/tabs/hit tests) to pass; revalidate after the F1 repair.
-test('m6 equivalence candidate: title flex removal preserves public chat behavior', {timeout: 240000}, async () => {
+await test('m6 equivalence candidate: title flex removal preserves public chat behavior', {timeout: 240000}, async () => {
   const from = "#game > .social-window[data-dock='open'] > .titlebar { flex: 0 0 auto; }";
   const source = readFileSync(new URL('../ops/ro-stack/dashboard/chat-dock.css', import.meta.url), 'utf8');
   assert.equal(source.split(from).length, 2, 'm6 mutation anchor must match exactly once');
