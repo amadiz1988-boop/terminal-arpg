@@ -8,7 +8,11 @@ import {systemMenuChecks} from './lib/system-menu-browser-checks.mjs';
 const MUTANTS = [ // [name, file, from, to, checks]; checks defaults to the top bar test
   ['plate behind the pieces comes back', 'top-bar.css', '  background: none !important;\n  box-shadow: none !important;', '  box-shadow: none !important;'],
   ['avatar left margin 11px -> 30px', 'top-bar.css', 'max(11px, env(safe-area-inset-left)', 'max(30px, env(safe-area-inset-left)'],
-  ['pieces ignore the notch', 'top-bar.css', 'calc(env(safe-area-inset-top) + 1px) max(0px', '1px max(0px'],
+  ['pieces ignore the notch', 'top-bar.css', 'var(--top-edge) max(0px', '5px max(0px'],
+  ['PWA loses the approved 5px top margin', 'game-glass.css', '--top-edge: max(5px, env(safe-area-inset-top));', '--top-edge: env(safe-area-inset-top);'],
+  ['PWA gets a fake 59px top safe area', 'game-glass.css', '--top-edge: max(5px, env(safe-area-inset-top));', '--top-edge: max(59px, env(safe-area-inset-top));'],
+  ['side rail keeps the old top inset', 'side-rail.css', '+ var(--top-edge) + 8px', '+ env(safe-area-inset-top) + 8px'],
+  ['left controls keep the old top inset', 'lobby-stage.css', '+ var(--top-edge) + 8px', '+ env(safe-area-inset-top) + 8px'],
   ['long name widens the pill', 'top-bar.css', '  max-width: 43px;\n  height: 16px;', '  max-width: none;\n  height: 16px;'],
   ['gaps between pieces swallow taps', 'top-bar.css', '  pointer-events: none; /* the gaps', '  /* the gaps'],
   ['EXP label word comes back', 'top-bar.mjs', "set('topBarBaseLabel', `Lv ${m.baseLevel ?? '—'}`)", "set('topBarBaseLabel', 'EXP')"],
