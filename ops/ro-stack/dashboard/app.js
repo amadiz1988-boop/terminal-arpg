@@ -2,7 +2,7 @@ const $ = (s) => document.querySelector(s) ?? window.ServiceEntryContext?.query(
 const petsEnabled = document.documentElement.dataset.petsEnabled === 'true';
 window.RoAppearanceEnabled = Boolean(document.querySelector('link[rel="preload"][as="fetch"][href*="/ro/client/appearance/root."]'));
 if (window.RoAppearanceEnabled) void import('./appearance-paperdoll.mjs').then(async module => {
-  await window.roAssetResolver.load();
+  await loadRoAssetResolver();
   window.RoAppearancePaperdoll = module.mountAppearancePaperdoll({lookApi: await window.roAssetResolver.appearanceLookAssets()});
   renderCharacterShowcase();
 }).catch(error => console.warn('Appearance paperdoll unavailable', error));
@@ -65,9 +65,14 @@ function persistRememberedAccount(username) {
   } catch {}
 }
 function loadDeferredScript(source) { return globalThis.CommandTracking.loadDeferredScript(source); }
-async function loadCharacterSelectionAssets() {
-  await loadDeferredScript('/ro-asset-resolver.js?v=r007-g211-item-name-index');
+// The classic resolver script is deferred-loaded (memoized); every consumer waits for it here.
+async function loadRoAssetResolver() {
+  await loadDeferredScript('/ro-asset-resolver.js?v=r008-g211-look-l0');
+  window.roAssetResolver?.configureLookAssets((await import('./ro-look-assets.mjs')).createLookAssets);
   await window.roAssetResolver?.load();
+}
+async function loadCharacterSelectionAssets() {
+  await loadRoAssetResolver();
   void prefetchMapInfo();
 }
 let gameplayModulesPromise = null;
@@ -173,7 +178,7 @@ const jobNames = {
     6: '盜賊',
     12: '刺客',
     14: '十字軍',
-    21: '跆拳',
+    21: '十字軍',
     4046: '跆拳',
     23: '超級初心者',
     24: '神槍手',
@@ -852,10 +857,10 @@ async function loadOfficialDamageAssets() {
     document
       .querySelectorAll('.damage-preview, .damage-preview-reference')
       .forEach(decorateOfficialDamage);
-    if (status) status.textContent = '原廠 숫자.spr／msg.spr／EF_HIT2 已啟用';
+    if (status) status.textContent = '傷害數字與暴擊特效已啟用';
     requestAnimationFrame(layoutDamageFloatPreview);
   } catch {
-    if (status) status.textContent = '原廠傷害素材尚未匯入，目前保留相容顯示';
+    if (status) status.textContent = '傷害特效暫時無法顯示，目前使用基本數字';
   }
 }
 function setupFoldableWindows() {
@@ -2346,12 +2351,13 @@ async function preloadCharacterShowcase() {
   if (window.RoAppearanceEnabled) return;
   const c = characterShowcase.character;
   if (!characterShowcase.manifest || !c) return;
-  const signature = `${c.classId}|${c.sex}|${c.hair}|${characterShowcase.equipment.map((item) => `${item.slot}:${item.itemId}`).join(',')}`;
+  const signature = `${c.classId}|${c.sex}|${c.hair}|${JSON.stringify(c.look)}|${characterShowcase.equipment.map((item) => `${item.slot}:${item.itemId}`).join(',')}`;
+  const generation = ++characterShowcase.preloadGeneration;
   if (characterShowcase.loadedSignature === signature) {
     characterShowcase.assetsReady = true;
     return;
   }
-  const generation = ++characterShowcase.preloadGeneration;
+  if (c.look?.job === 32767) { renderCharacterShowcase(); return; }
   characterShowcase.assetsReady = false;
   $('#paperdollStage')?.classList.add('showcase-fallback');
   const sources = new Set();
@@ -2363,7 +2369,7 @@ async function preloadCharacterShowcase() {
     }
   }
   // G8L-203: optional sheets may fail (body+hair required); measure the rig for the integer fit.
-  const rig = await window.RoPaperdollFit?.loadRig({ ...characterShowcase.manifest, sources: [...sources], layers: currentShowcaseLayers(),
+  const rig = await window.RoPaperdollFit?.loadRig({ ...characterShowcase.manifest, look: c.look, sources: [...sources], layers: currentShowcaseLayers(),
     actions: Object.keys(showcaseActionLabels), assetFor: showcaseAsset, anchorOffset: layerAnchorOffset, loadImage: preloadShowcaseSource,
     isCurrent: () => generation === characterShowcase.preloadGeneration });
   if (!rig?.ready) return;
@@ -2463,6 +2469,8 @@ function renderCharacterShowcase(now = performance.now()) {
   const manifest = characterShowcase.manifest;
   const c = characterShowcase.character;
   if (!stage || !manifest || !c) return;
+  stage.style.visibility = c.look?.job === 32767 ? 'hidden' : '';
+  if (c.look?.job === 32767) return;
   if (!characterShowcase.assetsReady) {
     stage.classList.add('showcase-fallback');
     return;
@@ -2486,7 +2494,7 @@ function renderCharacterShowcase(now = performance.now()) {
     hairAsset,
     pose,
     hairAsset?.frontSrc,
-  );
+  ) || c.look?.hair === 0;
   const headTopAsset = showcaseAsset(headTop, pose.action);
   const headMidAsset = showcaseAsset(headMid, pose.action);
   const headLowAsset = showcaseAsset(headLow, pose.action);
@@ -2596,7 +2604,8 @@ async function loadCharacterShowcase({ preload = true } = {}) {
         characterShowcase.manifest = manifest;
         return manifest;
       })
-      .catch(() => null);
+      .catch(() => null)
+      .finally(() => { characterShowcase.loading = null; });
   }
   const manifest = characterShowcase.manifest ?? (await characterShowcase.loading);
   if (preload && manifest) await preloadCharacterShowcase();
@@ -3098,17 +3107,17 @@ function renderRanking() {
     empty.className = 'ranking-empty';
     empty.textContent = '這個職業目前還沒有上榜角色。';
     podium.append(empty);
-  } else if (rankingState.entries.length <= 10) {
+  }
+  if (rankingState.entries.length <= 10) {
     const row = document.createElement('tr');
     const cell = document.createElement('td');
     cell.colSpan = 5;
-    cell.textContent = '第11名後目前沒有角色';
+    cell.textContent = rankingState.entries.length ? `共 ${rankingState.entries.length} 名，皆已顯示於前十名展示區` : '目前沒有上榜角色';
     row.append(cell);
     rows.append(row);
   }
-  $('#rankingUpdated').textContent = new Date(
-    rankingState.generatedAt,
-  ).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' });
+  const updatedAt = new Date(rankingState.generatedAt);
+  $('#rankingUpdated').textContent = Number.isFinite(updatedAt.getTime()) ? `榜單更新（台灣時間）${formatLogTime(updatedAt.toISOString())}` : '尚未載入';
   $('#rankingStatus').textContent = `共 ${rankingState.entries.length} 名，資料快取60秒`;
 }
 
@@ -3183,12 +3192,10 @@ function setupRankings() {
   };
   requestAnimationFrame(animate);
 }
-// Farm Stats elapsed clock. `end` is an authoritative session end time (ms):
-// while a farm session is ACTIVE the clock follows wall time, and once
-// STOP_FARM ends it the clock freezes instead of growing against a stale start.
-const duration = (s, end) => {
-  if (!s) return '00:00:00';
-  const n = Math.max(0, Math.floor(((end || Date.now()) - s) / 1000));
+// Native uptime is authoritative; only legacy sessions use start/end wall time.
+const duration = (s, end, upMs) => {
+  if (!s && !Number.isFinite(upMs)) return '00:00:00';
+  const n = Math.max(0, Math.floor((Number.isFinite(upMs) ? upMs : (end || Date.now()) - s) / 1000));
   return [Math.floor(n / 3600), Math.floor((n % 3600) / 60), n % 60]
     .map((v) => String(v).padStart(2, '0'))
     .join(':');
@@ -3814,7 +3821,7 @@ function monsterDisplayName(name, mobId) {
 const hasHan = (value) => /[\u3400-\u9fff]/u.test(String(value ?? ''));
 // Single shared map display name for every player-facing surface. Reuses the
 // existing project name table first, then the generated map-info index, then
-// the canonical Web map-name index exposed by resolveMapDisplayName, and only
+// the canonical Web map-name index exposed by resolveMapAsset, and only
 // then the raw English/OpenKore label.
 function mapDisplayName(mapId, englishName) {
   const id = String(mapId ?? '').trim();
@@ -3822,7 +3829,7 @@ function mapDisplayName(mapId, englishName) {
   if (mapNames[id]) return mapNames[id];
   const info = mapInfoData?.maps?.[id];
   if (info?.name && info.name !== id && hasHan(info.name)) return info.name;
-  const canonical = window.roAssetResolver?.resolveMapDisplayName?.(id);
+  const canonical = window.roAssetResolver?.resolveMapAsset?.(id)?.name;
   if (canonical && hasHan(canonical)) return canonical;
   return englishName ?? id;
 }
@@ -4925,8 +4932,9 @@ window.addEventListener('resize', () => {
   if (minimapLive && !minimapFrame)
     minimapFrame = requestAnimationFrame(paintMinimap);
 });
-// G8L-211 奧丁之眼 MVP: the LOG view reads only what this page already holds (no new request, stream event or field).
+// G8L-211 奧丁之眼: live state stays push-only; static appearance uses the shared asset loader on demand.
 globalThis.roOdinEye?.mount({
+  prepareHero: () => loadCharacterShowcase({ preload: false }),
   live: () => minimapLive,
   observed: () => minimapCombatObserved && !minimapPlayerStale,
   position: (key) => (minimapTracks.has(key) ? sampleMinimapTrack(minimapTracks.get(key), performance.now()) : null),
@@ -6133,10 +6141,11 @@ async function jobChangeAction(body, pendingText, experienceTrace = null) {
 }
 // G8L-203: the doll follows the live job (derived.jobId), not the trailing SQL snapshot;
 // the novice fallback is only shown for a novice or a job with no showcase body.
-const noviceFallbackAllowed = (c) => Number(c.classId) === 0 || Boolean(characterShowcase.manifest && !showcaseLayersFor(c).body);
+const noviceFallbackAllowed = (c) => !c.look && (Number(c.classId) === 0 || Boolean(characterShowcase.manifest && !showcaseLayersFor(c).body));
 function setEquipment(c, items = [], derived = lastState?.derived) {
   if (!c) return;
   c = window.RoPaperdollFit?.liveCharacter(c, derived) ?? c;
+  if (c.look) c = {...c, hair:c.look.hair, hairColor:c.look.hairColor, sex:c.look.sex === 0 ? 'F' : 'M'};
   const job = jobNames[c.classId] ?? `職業 ${c.classId}`;
   if (!window.RoAppearanceEnabled) window.RoPaperdollFit?.setFallbackBody($('#paperdollBody'), c, noviceFallbackAllowed(c), paperdollAsset);
   characterShowcase.character = c;
@@ -6231,6 +6240,11 @@ function setServices(s) {
 }
 const lootEmptyPlaceholder = Object.freeze({ name: '尚未撿取物品', amount: '' });
 function setLoot(items) {
+  if (Number.isFinite(items)) { // farm.pickups counts successful floor pickups, not item kinds/amounts.
+    $('#itemKinds').textContent = '—'; $('#lootTotal').textContent = `${items} 次`;
+    const label = document.createElement('span'), row = document.createElement('div');
+    label.textContent = `已撿取 ${items} 次`; row.append(label); $('#lootSummary').replaceChildren(row); return;
+  }
   $('#itemKinds').textContent = items.length;
   $('#lootTotal').textContent =
     `${items.reduce((sum, item) => sum + item.amount, 0)} 件`;
@@ -6306,8 +6320,8 @@ function setAfkStatus(label) {
 }
 function writeAfkStatus(label) {
   const element = $('#status');
-  const text = label ?? '';
-  if (document.title !== text) document.title = text;
+  const text = label ?? '', title = text || '鬼島傳說';
+  if (document.title !== title) document.title = title;
   if (element) element.hidden = label === null;
   if (element && element.textContent !== text) element.textContent = text;
 }
@@ -6410,21 +6424,19 @@ function settleWorldMapPressFailure(error) {
   else if (!$('#worldMapOverlay').classList.contains('hidden')) worldMapTravelPresentation.open();
 }
 function renderMapInfo(mapId, map = mapInfoCache.get(mapId)) {
-  const summary = mapInfoData?.maps?.[mapId];
-  const resolvedMap = window.roAssetResolver?.resolveMapAsset(mapId);
+  const displayName = mapDisplayName(mapId, hasHan(map?.name) ? map.name : '未命名地圖');
   const mapNpcs = window.roAssetResolver?.resolveNpcAssetsForMap(mapId) ?? [];
   mapInfoRenderedId = mapId;
-  $('#mapInfoTitle').textContent =
-    resolvedMap?.name ?? summary?.name ?? mapNames[mapId] ?? mapId ?? '地圖情報';
+  $('#mapInfoTitle').textContent = displayName;
   if (!map) {
     $('#mapInfoTotal').textContent = '無資料';
     $('#mapInfoSource').textContent = mapId
-      ? `目前地圖 ${mapId} 尚無已查核的固定怪物資料`
+      ? `目前地圖 ${displayName} 尚無已查核的固定怪物資料`
       : '角色地圖尚未同步';
     $('#mapMonsterList').replaceChildren();
     return;
   }
-  $('#mapInfoTitle').textContent = resolvedMap?.name ?? map.name;
+  $('#mapInfoTitle').textContent = displayName;
   $('#mapInfoTotal').textContent =
     `${map.monsters.length} 種／${map.totalMonsters} 隻`;
   $('#mapInfoSource').textContent =
@@ -6565,7 +6577,7 @@ function renderMapInfo(mapId, map = mapInfoCache.get(mapId)) {
       summary.append(portraitSlot, name, kind, role);
       const information = document.createElement('div');
       information.className = 'monster-stats';
-      information.textContent = `${npc.map} (${npc.position?.x ?? '?'}, ${npc.position?.y ?? '?'})`;
+      information.textContent = `${mapDisplayName(npc.map, '未命名地圖')} (${npc.position?.x ?? '?'}, ${npc.position?.y ?? '?'})`;
       details.append(summary, information);
       return details;
     }),
@@ -6594,9 +6606,9 @@ async function loadMapInfo(mapId = currentMapInfoId()) {
     return;
   }
   mapInfoLoadingId = targetMap;
-  $('#mapInfoTitle').textContent = summary.name ?? mapNames[targetMap] ?? targetMap;
+  $('#mapInfoTitle').textContent = mapDisplayName(targetMap, '未命名地圖');
   $('#mapInfoTotal').textContent = '讀取中';
-  $('#mapInfoSource').textContent = `正在讀取 ${targetMap} 地圖資料`;
+  $('#mapInfoSource').textContent = `正在讀取 ${mapDisplayName(targetMap, '未命名地圖')} 地圖資料`;
   try {
     const map = await readClassicAsset(summary.detail, { cache: 'no-store' });
     mapInfoCache.set(targetMap, map);
@@ -7788,7 +7800,7 @@ function applyStateBody(incoming) {
     if (Number.isFinite(Number(value)) && value !== null && value !== '')
       $(selector).textContent = selector === '#kills' ? Number(value) : Number(value).toLocaleString();
   $('#deaths').textContent = '—'; // no Native deaths counter yet: always a dash
-  $('#duration').textContent = duration(state.startedAt, state.endedAt);
+  $('#duration').textContent = duration(state.startedAt, state.endedAt, state.derived?.farmUpMs);
   setCharacter(state.character, state.derived);
   if (statCommandQueue.length) void reconcilePendingStatCommands();
   renderMinimap(state.derived, {
@@ -7802,6 +7814,7 @@ function applyStateBody(incoming) {
   }
   if (state.world) setServices(state.world); // G8L-211: a pushed body without world/items keeps what is shown
   if (Array.isArray(state.items)) setLoot(state.items);
+  if (Number.isFinite(state.derived?.pickups)) setLoot(state.derived.pickups);
   setSupplyCycle(state.derived);
   syncGrindTargetSummary(state.grindTarget);
 }
@@ -10107,7 +10120,7 @@ addEventListener('keydown', (event) => {
 addEventListener('pagehide', () => { clearWorldMapTravelBlockTimer(); worldMapTravelLifetime.abort(); worldMapTravelLifetime = new AbortController(); worldMapTravelPresentation?.dispose(); heimdallMedia?.dispose(); });
 setInterval(() => {
   if (!$('#game').classList.contains('hidden'))
-    $('#duration').textContent = duration(sessionStartedAt, sessionEndedAt);
+    $('#duration').textContent = duration(sessionStartedAt, sessionEndedAt, lastState?.derived?.farmUpMs);
   if (nativeLogSyncedAt) renderNativeLogFreshness();
   else if (lastEventAt && performance.now() - lastEventAt > 2000 && currentRunning)
     $('#logLatency').textContent = '等待戰鬥事件';

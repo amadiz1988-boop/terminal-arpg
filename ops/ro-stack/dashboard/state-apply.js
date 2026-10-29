@@ -30,7 +30,7 @@
     stat: {handler: 'renderStatRow', nodes: ['[data-stat-row]'], keyed: true},
     statusPoint: {handler: 'renderStatusPoint', nodes: ['#points', '#statusPointValue']},
     derivedStats: {handler: 'renderDerivedStats', nodes: ['[data-derived-row]']},
-    counters: {handler: 'renderCounters', nodes: ['#kills', '#baseExpGained', '#jobExpGained']},
+    counters: {handler: 'renderCounters', nodes: ['#kills', '#baseExpGained', '#jobExpGained', '#duration']},
     afk: {handler: 'renderAfkStatus', nodes: []},
     automation: {handler: 'syncAutomationControls', nodes: []},
     supplyStage: {handler: 'renderSupplyStage', nodes: ['#supplyStage']},
@@ -41,7 +41,7 @@
     equip: {handler: 'renderEquipSlot', nodes: ['.equip-slot'], keyed: true},
     notice: {handler: 'renderRestartNotice', nodes: ['#supportDebugBanner']},
     services: {handler: 'setServices', nodes: ['#services']},
-    loot: {handler: 'setLoot', nodes: ['#lootSummary']},
+    loot: {handler: 'setLoot', nodes: ['#lootSummary', '#itemKinds', '#lootTotal']},
     supplyForm: {handler: 'renderSupplyForm', nodes: []},
     grind: {handler: 'syncGrindTargetSummary', nodes: []},
   });
@@ -86,6 +86,7 @@
     'character.statusPoint': {cells: allStatCells}, 'derived.statusPoint': {cells: allStatCells},
     ...derivedStatPaths,
     kills: {cells: ['counters']}, baseExpGained: {cells: ['counters']}, jobExpGained: {cells: ['counters']},
+    'derived.farmUpMs': {cells: ['counters']}, 'derived.pickups': {cells: ['loot']},
     'derived.runtimePhase': {cells: ['afk', 'automation', 'supplyStage']},
     'derived.agentMode': {cells: ['afk', 'automation']},
     running: {cells: ['afk', 'automation']},
@@ -99,6 +100,7 @@
     inventory: {compare: 'inventory'}, 'derived.inventory': {compare: 'inventory'},
     inventoryGeneration: {compare: 'inventory'}, 'derived.inventoryGeneration': {compare: 'inventory'},
     equipment: {compare: 'equipment'},
+    'character.look': {cells: ['paperdoll']},
     notice: {cells: ['notice']},
     world: {compare: 'incoming', when: incoming => Object.hasOwn(incoming, 'world'), cells: ['services']},
     items: {compare: 'incoming', when: incoming => Array.isArray(incoming.items), cells: ['loot']},
@@ -138,6 +140,7 @@
     stats: [...STAT_KEYS.flatMap(key => [`character.${key}`, `derived.${key}`]), 'character.statusPoint', 'derived.statusPoint',
       ...Object.keys(derivedStatPaths)], // stats.d (N-STATS2) -> derived.attack...
     equip: ['equipment'],
+    look: ['character.look'],
     exp: ['character.baseExp', 'character.jobExp', 'derived.baseExp', 'derived.jobExp'],
     lv: ['character.baseLevel', 'character.jobLevel', 'derived.baseLevel', 'derived.jobLevel'],
     nxt: ['derived.baseExpMax', 'derived.jobExpMax', 'derived.baseLevelMaxed', 'derived.jobLevelMaxed'],
@@ -145,7 +148,7 @@
     job: ['character.classId', 'derived.jobId'],
     skp: ['character.skillPoint', 'derived.skillPoint'],
     sk: ['derived.skills'], // N-SKILL
-    farm: ['kills', 'baseExpGained', 'jobExpGained'],
+    farm: ['kills', 'baseExpGained', 'jobExpGained', 'derived.farmUpMs', 'derived.pickups'],
     kills: ['kills'],
     near: ['derived.monsters', 'derived.players', 'derived.mapPlayerCount'], // F119
     notice: ['notice'], // restart-notice N-A / W-A

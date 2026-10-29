@@ -3,7 +3,7 @@
   const refreshAfterMs = 60000;
   const loggedMissing = new Set();
   let state = { version: '', checkedAt: 0, indexes: {}, lookups: {}, npcsByMap: new Map(), itemNames: null, itemEntries: new Set(), missNames: new Set() };
-  let loading = null;
+  let loading = null, lookFactory = null, lookQueries = null;
   let legacyItemIcons = new Set();
 
   const normalize = (value) => String(value ?? '').trim().toLocaleLowerCase('zh-Hant');
@@ -35,6 +35,7 @@
     else if (list[list.length - 1] !== candidate) list.push(candidate);
   }
   function rebuild(payload) {
+    if (lookFactory) lookQueries = lookFactory(payload.indexes ?? {});
     const lookups = {};
     const byItemId = { items: new Map(), equipment: new Map() };
     const byViewId = { items: new Map(), equipment: new Map() };
@@ -200,6 +201,7 @@
     const character = characterState?.character ?? characterState;
     const equipment = characterState?.equipment ?? [];
     if (!character || !manifest) return { layers: [], missing: ['character-or-manifest'], source: null, verification: 'X' };
+    if (character.look && lookQueries) return resolveLookPaperDoll(character.look, equipment, manifest);
     const sex = character.sex === 'F' ? 'female' : 'male';
     // G8L-203: rAthena job IDs -> showcase body keys for every 1st and 2nd job.
     // A key without a manifest body (see docs) resolves to no body layer, which
@@ -261,6 +263,43 @@
     };
   }
 
+  // Only asset lookup here: Native has already resolved every appearance rule.
+  function resolveLookPaperDoll(look, equipment, manifest) {
+    const query = (kind, options) => lookQueries.lookAsset(kind, look[kind], options);
+    const invisible = query('job').invisible, sex = query('sex').spriteId === 0 ? 'female' : 'male';
+    const jobs = {0:'novice',1:'swordsman',2:'mage',3:'archer',4:'acolyte',5:'merchant',6:'thief',7:'knight',8:'priest',9:'wizard',10:'blacksmith',11:'hunter',12:'assassin',14:'crusader',15:'monk',16:'sage',17:'rogue',18:'alchemist',19:'bard',20:'dancer',21:'taekwon',4046:'taekwon',23:'supernovice',24:'gunslinger',25:'ninja'};
+    const job = jobs[query('job').spriteId], bodyKey = `${job}-${sex}`;
+    const weaponKeys = {1:'dagger',2:'sword',3:'twoHandSword',4:'spear',5:'twoHandSpear',6:'axe',7:'twoHandAxe',8:'club',10:'rod',11:'bow',17:'revolver'};
+    const weaponLayer = result => {
+      if (!result.spriteId) return null;
+      const asset = state.byItemId?.equipment?.get(result.itemId)?.paperDollAsset;
+      return manifest.equipment?.weaponByView?.[result.spriteId]?.[bodyKey]
+        ?? manifest.equipment?.weapon?.[asset?.key ?? weaponKeys[result.spriteId]]?.[bodyKey]
+        ?? manifest.equipment?.weapon?.[asset?.fallbackKey]?.[bodyKey] ?? null;
+    };
+    const headLayer = (kind, slot) => {
+      const result = query(kind);
+      if (!result.spriteId) return null;
+      const byView = manifest.equipment?.headgearByView?.[result.spriteId];
+      return byView?.slot === slot ? byView[sex] ?? null : manifest.equipment?.[slot]?.[result.itemId]?.[sex] ?? null;
+    };
+    const left = equipment.find(item => item.slot === 'leftHand' || (Number(item.equipMask) & 32) !== 0);
+    const shield = query('shield', {leftItemId:left?.itemId});
+    const leftWeapon = lookQueries.itemView(left?.itemId).type === 'Weapon';
+    const shieldKeys = {1:'guard',2:'buckler',3:'shield',4:'mirrorShield'};
+    const layers = {
+      body: manifest.body?.[bodyKey] ?? null, hair: look.hair === 0 ? null : manifest.hair?.[`${sex}-${query('hair').spriteId}`] ?? null,
+      head: headLayer('headTop','headTop'), headTop: headLayer('headTop','headTop'),
+      headMid: headLayer('headMid','headMid'), headLow: headLayer('headBottom','headLow'),
+      weapon: weaponLayer(query('weapon')),
+      shield: leftWeapon ? weaponLayer(shield) : shield.spriteId ? manifest.equipment?.shield?.[shieldKeys[shield.spriteId]]?.[bodyKey] ?? null : null,
+      garment: null, costume: null,
+    };
+    if (invisible) for (const key of Object.keys(layers)) layers[key] = null;
+    return {layers, invisible, layerOrder:manifest.layerOrder, missing:Object.entries(layers).filter(([,v]) => !v).map(([key]) => key),
+      source:'/ro/client/showcase/manifest.json',verification:'A'};
+  }
+
   let appearanceSource, appearanceApi;
   async function appearanceLookAssets() {
     const { createLookAssets } = await import('./ro-look-assets.mjs');
@@ -272,6 +311,8 @@
   }
 
   window.roAssetResolver = Object.freeze({
+    configureLookAssets(factory) { lookFactory = factory; lookQueries = factory(state.indexes); },
+    lookAsset: (kind, value, options) => lookQueries.lookAsset(kind, value, options),
     load, reload: () => load(true), version: () => state.version,
     appearanceLookAssets,
     registerItemManifest(keys) { legacyItemIcons = new Set(keys ?? []); },

@@ -80,10 +80,6 @@
     "kind": "伺服器專用"
   },
   {
-    "path": "ro-look-assets.mjs",
-    "kind": "前端需要"
-  },
-  {
     "path": "assets/pets/angeling/manifest.json",
     "kind": "前端需要"
   },
@@ -721,6 +717,10 @@
   },
   {
     "path": "ro-floor-theme.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "ro-look-assets.mjs",
     "kind": "前端需要"
   },
   {

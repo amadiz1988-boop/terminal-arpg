@@ -8,11 +8,7 @@ export default defineConfig({
     name: 'ro-look-mutant',
     enforce: 'pre',
     transform(code, id) {
-      // Also exercise the same factory after its browser-neutral extraction; keep the original host case.
-      const path = id.replaceAll('\\', '/');
-      if (path.endsWith('/ops/ro-stack/ro-asset-resolver.mjs') && code.includes('export { createLookAssets };')) return null;
-      if (path.endsWith('/ops/ro-stack/dashboard/ro-look-assets.mjs')) id = '/ops/ro-stack/ro-asset-resolver.mjs';
-      if (!id.replaceAll('\\', '/').endsWith('/ops/ro-stack/ro-asset-resolver.mjs')) return null;
+      if (!id.replaceAll('\\', '/').endsWith('/ops/ro-stack/dashboard/ro-look-assets.mjs')) return null;
       const at = code.indexOf(mutant.from);
       if (at < 0 || code.indexOf(mutant.from, at + 1) >= 0) {
         throw new Error(`MUTANT_ANCHOR ${at < 0 ? 'missing' : 'ambiguous'}: ${mutant.from.slice(0, 60)}`);

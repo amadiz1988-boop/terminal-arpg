@@ -1,5 +1,4 @@
-import { createLookAssets } from './dashboard/ro-look-assets.mjs';
-export { createLookAssets };
+import {createLookAssets} from './dashboard/ro-look-assets.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
 
@@ -226,6 +225,8 @@ export function resolveItemAsset(query) {
     ? result
     : { ...result, name: `${result.name} [${requestedSlots}]` };
 }
+// G8L-211: browser and Node share the same value-space queries.
+export {createLookAssets} from './dashboard/ro-look-assets.mjs';
 
 const lookApis = new WeakMap();
 function liveLookApi() {

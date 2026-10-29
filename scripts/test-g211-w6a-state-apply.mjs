@@ -286,6 +286,8 @@ const NATIVE_CASES = [
   ['farm', {farm: {kills: 3, gainB: 10, gainJ: 5}}, ['counters']],
   ['farm base exp gain only', {farm: {gainB: 10}}, ['counters']],
   ['farm job exp gain only', {farm: {gainJ: 5}}, ['counters']],
+  ['derived.farmUpMs (Native milliseconds)', {farm: {upMs: 3723987}}, ['counters']],
+  ['derived.pickups (Native successful pickups)', {farm: {pickups: 7}}, ['loot']],
   ['kills', {kills: 9}, ['counters']],
   ['phase', {phase: 'AUTO_FARM'}, ['afk', 'automation', 'supplyStage']],
   ['rev', {rev: 5}, ['automation']],
@@ -297,6 +299,7 @@ const NATIVE_CASES = [
   ['inv worn ammo amount (skill tree reads it)', {inv: {gen: 2, d: [slot(5, 1750, 199, {eq: 32768})]}}, ['inv:5', 'skills']],
   ['inv unequip weapon (skill tree reads worn weapons)', {inv: {gen: 2, d: [slot(2, 1201, 1)]}}, ['inv:2', 'skills']],
   ['inv new item id', {inv: {gen: 2, d: [slot(7, 607, 1)]}}, ['inv:7', 'invTotal', 'supplyRules']],
+  ['look', {look: [4008,23,1201,1,0,5016,0,8,2,10,1,0]}, ['paperdoll']],
   ['equip refine', {equip: [[2, 1201, 0], [16, 2301, 5], [64, 2401, 0]]}, ['equip:armor']],
   ['equip swap', {equip: [[2, 1201, 0], [16, 2301, 4], [64, 2402, 0]]}, ['equip:shoes', 'paperdoll']],
 ];
