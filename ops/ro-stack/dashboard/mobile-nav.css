@@ -1,119 +1,144 @@
-/* Approved mobile floating glass navigation. */
-#game .nav-ico, #game .nav-more-button, .nav-backdrop { display: none; }
+/* Bottom navigation (G8L-211 P1-C). Five keys on every width: 掛機, 世界樹, 大廳, 裝備, 道具. On a phone the bar is
+ * glued to the bottom edge (glass = .glass-pane); every other page is reached through the 更多 button beside the bar. */
+#game .nav-ico, .nav-backdrop { display: none; }
+body.nav-sheet-mode:not(.nav-sheet-open) #game .tabs > button:not(.nav-primary) { display: none !important; }
+
+/* 更多: a round glass button beside the bar (not one of the five keys). It opens the sheet below on any width. */
+#game > .nav-more-button {
+  position: fixed;
+  right: max(8px, env(safe-area-inset-right));
+  bottom: 16px;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border-radius: 24px;
+  color: #23324a;
+  cursor: pointer;
+}
+#game > .nav-more-button .nav-ico { display: grid; place-items: center; }
+#game > .nav-more-button .nav-ico svg { width: 25px; height: 25px; }
+#game > .nav-more-button .nav-lbl { display: none; }
+#game > .nav-more-button.active { color: #0a66d8; }
+body.nav-sheet-open #game > .nav-more-button { display: none; }
+
 @media (max-width: 720px) {
   body.nav-sheet-mode #game { padding-bottom: calc(96px + env(safe-area-inset-bottom)) !important; }
-  body.nav-sheet-mode #game .tabs {
-    display: grid !important;
-    grid-template-columns: repeat(5, 1fr) !important;
-    gap: 2px;
-    z-index: 20 !important;
-    font-family: -apple-system, 'SF Pro Text', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
-  }
-  body.nav-sheet-mode:not(.nav-sheet-open) #game .tabs > button:not(.nav-primary):not(.nav-more-button) { display: none !important; }
-  /* G8L-243: the floating bar would cover the chat input above the on-screen keyboard. */
-  body.nav-sheet-mode.chat-typing #game .tabs { display: none !important; }
-  body.nav-sheet-mode #game .tabs > .nav-more-button { order: 99; }
-  /* G8L-108 bar order: 掛機, 世界樹, 道具, 裝備, then the rest inside 更多. */
-  body.nav-sheet-mode #game .tabs > button:not(.nav-more-button) { order: 10; }
-  body.nav-sheet-mode #game .tabs > button[data-nav-order="0"] { order: 0; }
-  body.nav-sheet-mode #game .tabs > button[data-nav-order="1"] { order: 1; }
-  body.nav-sheet-mode #game .tabs > button[data-nav-order="2"] { order: 2; }
-  body.nav-sheet-mode #game .tabs > button[data-nav-order="3"] { order: 3; }
-  body.nav-sheet-mode #game .tabs > button {
-    display: flex !important;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 2px;
-    min-height: 50px;
-    padding: 4px 0 !important;
-    border: 0 !important;
-    border-radius: 14px !important;
-    background: transparent !important;
-    box-shadow: none !important;
-    -webkit-backdrop-filter: none !important;
-    backdrop-filter: none !important;
-    color: #6b7280 !important;
-    text-shadow: none !important;
-    font-weight: 600 !important;
-    transition: background 0.25s ease, color 0.25s ease, transform 0.15s ease;
-  }
-  body.nav-sheet-mode #game .tabs > button:active { transform: scale(0.94); }
-  body.nav-sheet-mode #game .tabs .nav-ico { display: grid; place-items: center; }
-  body.nav-sheet-mode #game .tabs .nav-ico svg { width: 25px; height: 25px; }
-  body.nav-sheet-mode #game .tabs .nav-lbl { font-size: 10.5px; line-height: 1.1; letter-spacing: 0.02em; }
+  #game > .nav-more-button { bottom: calc(var(--bottom-bar-h) + env(safe-area-inset-bottom) + 8px); }
+  /* G8L-243: the bar would cover the chat input above the on-screen keyboard. */
+  body.nav-sheet-mode.chat-typing #game .tabs, body.nav-sheet-mode.chat-typing #game > .nav-more-button { display: none !important; }
+}
 
-  /* Floating capsule: the glass itself is .glass-pane (game-glass.css), toggled on by mobile-nav.js. */
-  body.nav-float #game .tabs {
-    position: fixed;
-    left: max(14px, env(safe-area-inset-left)) !important;
-    right: max(14px, env(safe-area-inset-right)) !important;
-    bottom: calc(14px + env(safe-area-inset-bottom)) !important;
-    padding: 5px !important;
-  }
-  body.nav-float #game .tabs > button { color: #23324a !important; border-radius: 24px !important; }
-  body.nav-float #game .tabs > button.active,
-  body.nav-float #game .tabs > button[aria-selected='true'] {
-    background: rgb(255 255 255 / 82%) !important;
-    color: #0a66d8 !important;
-    box-shadow: 0 3px 10px rgb(10 20 40 / 16%) !important;
-  }
+/* Phone bar and the 更多 sheet share the icon-over-label key look. */
+body.nav-float #game .tabs > button,
+body.nav-sheet-open #game .tabs > button {
+  display: flex !important;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: calc(var(--bottom-bar-h) - 10px);
+  padding: 4px 0 !important;
+  border: 0 !important;
+  border-radius: 14px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  color: #6b7280 !important;
+  text-shadow: none !important;
+  font-weight: 600 !important;
+  transition: background 0.25s ease, color 0.25s ease, transform 0.15s ease;
+}
+body.nav-float #game .tabs > button:active,
+body.nav-sheet-open #game .tabs > button:active { transform: scale(0.94); }
+body.nav-float #game .tabs .nav-ico, body.nav-sheet-open #game .tabs .nav-ico { display: grid; place-items: center; }
+body.nav-float #game .tabs .nav-ico svg { width: 25px; height: 25px; }
+body.nav-float #game .tabs .nav-lbl { font-size: 10.5px; line-height: 1.1; letter-spacing: 0.02em; }
 
-  /* 更多 sheet: grabber, app style icon tiles, dimmed page. */
-  .nav-backdrop { display: none; }
-  body.nav-sheet-open .nav-backdrop {
-    display: block;
-    position: fixed;
-    inset: 0;
-    z-index: 19;
-    background: rgb(8 14 26 / 38%);
-    -webkit-backdrop-filter: blur(2px);
-    backdrop-filter: blur(2px);
-  }
-  body.nav-sheet-open #game .tabs {
-    display: grid !important;
-    grid-template-columns: repeat(4, 1fr) !important;
-    gap: 14px 6px !important;
-    left: 8px !important;
-    right: 8px !important;
-    bottom: calc(8px + env(safe-area-inset-bottom)) !important;
-    padding: 10px 14px 20px !important;
-    max-height: calc(100dvh - 32px - env(safe-area-inset-bottom));
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    border: 1px solid rgb(255 255 255 / 60%) !important;
-    border-radius: 28px !important;
-    background: rgb(246 247 251 / 84%) !important;
-    -webkit-backdrop-filter: blur(26px) saturate(180%);
-    backdrop-filter: blur(26px) saturate(180%);
-    box-shadow: 0 -6px 30px rgb(10 20 40 / 25%);
-  }
-  body.nav-sheet-open #game .tabs::before {
-    content: '';
-    grid-column: 1 / -1;
-    justify-self: center;
-    width: 38px;
-    height: 5px;
-    margin-bottom: 4px;
-    border-radius: 3px;
-    background: rgb(60 60 67 / 28%);
-  }
-  body.nav-sheet-open #game .tabs > .nav-more-button { display: none !important; }
-  body.nav-sheet-open #game .tabs > button { gap: 6px; color: #1c2533 !important; min-height: 0; background: transparent !important; box-shadow: none !important; }
-  body.nav-sheet-open #game .tabs .nav-ico {
-    width: 56px;
-    height: 56px;
-    border-radius: 16px;
-    background: rgb(255 255 255 / 92%);
-    color: #3a6fd8;
-    box-shadow: 0 2px 8px rgb(10 20 40 / 10%);
-  }
-  body.nav-sheet-open #game .tabs .nav-ico svg { width: 27px; height: 27px; }
-  body.nav-sheet-open #game .tabs .nav-lbl { display: inline !important; font-size: 12px; }
-  body.nav-sheet-open #game .tabs > button.active .nav-ico {
-    background: linear-gradient(160deg, #5aa2ff, #1f6ae0);
-    color: #fff;
-  }
+/* Phone bar: full width, glued to the bottom edge, Home-indicator area padded; .glass-pane only gets its radius and position overridden. */
+body.nav-float #game .tabs {
+  display: grid !important;
+  grid-template-columns: repeat(5, 1fr) !important;
+  gap: 2px;
+  position: fixed;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  z-index: 20 !important;
+  box-sizing: border-box;
+  margin: 0 !important;
+  padding: 5px max(5px, env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom)) max(5px, env(safe-area-inset-left)) !important;
+  border-radius: 16px 16px 0 0;
+  font-family: -apple-system, 'SF Pro Text', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+}
+body.nav-float #game .tabs > button { color: #23324a !important; border-radius: 24px !important; }
+body.nav-float #game .tabs > button.active,
+body.nav-float #game .tabs > button[aria-selected='true'] {
+  background: rgb(255 255 255 / 82%) !important;
+  color: #0a66d8 !important;
+  box-shadow: 0 3px 10px rgb(10 20 40 / 16%) !important;
+}
+
+/* 更多 sheet: grabber, app style icon tiles, dimmed page. */
+body.nav-sheet-open .nav-backdrop {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 19;
+  background: rgb(8 14 26 / 38%);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+}
+body.nav-sheet-open #game .tabs {
+  display: grid !important;
+  grid-template-columns: repeat(4, 1fr) !important;
+  gap: 14px 6px !important;
+  position: fixed;
+  z-index: 20 !important;
+  left: 8px !important;
+  right: 8px !important;
+  bottom: calc(8px + env(safe-area-inset-bottom)) !important;
+  box-sizing: border-box;
+  max-width: 520px;
+  margin: 0 auto !important;
+  padding: 10px 14px 20px !important;
+  max-height: calc(100dvh - 32px - env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid rgb(255 255 255 / 60%) !important;
+  border-radius: 28px !important;
+  background: rgb(246 247 251 / 84%) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(180%);
+  backdrop-filter: blur(26px) saturate(180%);
+  box-shadow: 0 -6px 30px rgb(10 20 40 / 25%);
+}
+body.nav-sheet-open #game .tabs::before {
+  content: '';
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: 38px;
+  height: 5px;
+  margin-bottom: 4px;
+  border-radius: 3px;
+  background: rgb(60 60 67 / 28%);
+}
+body.nav-sheet-open #game .tabs > button { gap: 6px; color: #1c2533 !important; min-height: 0; background: transparent !important; box-shadow: none !important; }
+body.nav-sheet-open #game .tabs .nav-ico {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  background: rgb(255 255 255 / 92%);
+  color: #3a6fd8;
+  box-shadow: 0 2px 8px rgb(10 20 40 / 10%);
+}
+body.nav-sheet-open #game .tabs .nav-ico svg { width: 27px; height: 27px; }
+body.nav-sheet-open #game .tabs .nav-lbl { display: inline !important; font-size: 12px; }
+body.nav-sheet-open #game .tabs > button.active .nav-ico {
+  background: linear-gradient(160deg, #5aa2ff, #1f6ae0);
+  color: #fff;
 }
 
 /* G8L-212 iPhone Safari: inputs under 16px trigger a focus zoom that persists across the
@@ -169,4 +194,4 @@ body { min-height: 100dvh; }
 /* Mail reminders survive navigation icon redecoration. */
 .nav-mail-badge { position:absolute; top:2px; right:5px; color:#d23b47; font-size:14px; font-weight:700; line-height:18px; pointer-events:none; }
 .nav-mail-badge[hidden] { display:none; }
-#game .tabs > button[data-tab="mail"], #game .tabs > .nav-more-button { position:relative; }
+#game .tabs > button[data-tab="mail"] { position:relative; }

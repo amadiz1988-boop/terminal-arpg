@@ -38,7 +38,7 @@ test('glass pane and edge variables', {timeout: 120000}, async () => {
         probe.style.cssText = 'position:fixed;top:0;left:0;width:10px;height:10px';
         document.getElementById('game').append(probe);
       });
-      await page.waitForFunction(() => document.querySelector('#game .tabs .nav-more-button'));
+      await page.waitForFunction(() => document.querySelector('#game .nav-more-button'));
       return page;
     };
     const vars = page => page.evaluate(() => {
@@ -53,7 +53,8 @@ test('glass pane and edge variables', {timeout: 120000}, async () => {
       const tabs = document.querySelector('#game .tabs'); return {nav: f(tabs, props), probe: f(document.getElementById('probe'), props), cls: tabs.classList.contains('glass-pane')}; },
       [PROPS, read.toString()]);
     assert.ok(m.cls, 'phone nav carries glass-pane');
-    assert.deepEqual(m.nav, GLASS, 'phone nav keeps the approved glass values');
+    // P1-C glues the bar to the bottom edge: only the radius changes (DESIGN 6.4: top corners 16px, bottom corners square).
+    assert.deepEqual(m.nav, {...GLASS, borderTopLeftRadius: '16px', borderBottomRightRadius: '0px'}, 'phone nav keeps the approved glass values except the edge-glued radius');
     assert.deepEqual(m.probe, GLASS, 'a bare .glass-pane element gets the same values');
     assert.deepEqual(await vars(phone), {left: '2px', right: '2px', gap: '4px', radius: '8px', top: '44px', bottom: '56px'}, 'phone variables');
     await phone.evaluate(() => {});

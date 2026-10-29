@@ -1,7 +1,7 @@
 (() => {
   const game = document.querySelector('#game');
   const tabs = game?.querySelector('.tabs');
-  if (!tabs || tabs.querySelector('.nav-more-button')) return;
+  if (!tabs || game.querySelector('.nav-more-button')) return;
   // G8L-108: a selected function page rests directly above the nav bar, so the player can tap it
   // at once while the chat above stays visible. A page taller than the room keeps its title in view.
   // Late-mounting service windows are re-aligned until the player scrolls on their own.
@@ -20,7 +20,7 @@
   const focusPanel = id => {
     stopFollow();
     const panel = document.getElementById(id);
-    if (!panel || id === 'hunt' || !panel.classList.contains('active')) return;
+    if (!panel || id === 'hunt' || id === 'lobby' || !panel.classList.contains('active')) return;
     align(panel, true);
     let initial = true; // observe() reports the current size once; only real size changes re-align
     const observer = new ResizeObserver(() => { if (initial) { initial = false; return; } align(panel, false); });
@@ -37,11 +37,15 @@
     else if (target.closest('.tabs')) parent?.removeAttribute('aria-selected');
     requestAnimationFrame(() => focusPanel(target.dataset.tab));
   });
-  // Mobile bar order (G8L-108): 掛機, 世界樹, 道具, 裝備, 更多. Desktop keeps document order.
-  const primary = ['hunt', 'quests', 'inventory', 'equipment'];
+  // Bar order (G8L-211 P1-C, phone and desktop): 掛機, 世界樹, 大廳, 裝備, 道具. The other pages stay reachable through
+  // the 更多 button until P1-B/D/F give them their own entries.
+  const primary = ['hunt', 'quests', 'lobby', 'equipment', 'inventory'];
   const mobile = matchMedia('(max-width: 720px)');
-  document.body.classList.add('nav-float', 'nav-sheet-mode');
-  const paintGlass = () => tabs.classList.toggle('glass-pane', mobile.matches);
+  document.body.classList.add('nav-sheet-mode');
+  const paintGlass = () => {
+    tabs.classList.toggle('glass-pane', mobile.matches);
+    document.body.classList.toggle('nav-float', mobile.matches); // phone: bar glued to the bottom edge
+  };
   paintGlass();
   mobile.addEventListener('change', paintGlass);
   // G8L-243: while the chat input has focus on a phone, hide the floating bar and keep the compose
@@ -74,6 +78,7 @@
   const icons = {
     hunt: svg('<path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/><path d="M14.5 6.5L18 3h3v3l-3.5 3.5M5 14l4 4M7 17l-3 3M3 19l2 2"/>'),
     quests: svg('<path d="M12 21v-8"/><path d="M12 13c-4 0-7-2.5-7-6 2 .3 3.5-.5 4.5-2C10.5 6 11 6 12 3c1 3 1.5 3 2.5 2 1 1.5 2.5 2.3 4.5 2 0 3.5-3 6-7 6z"/><path d="M8 21h8"/>'),
+    lobby: svg('<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>'),
     character: svg('<circle cx="12" cy="8" r="3.5"/><path d="M5 20c1.2-3.8 4-5.5 7-5.5s5.8 1.7 7 5.5"/>'),
     skills: svg('<path d="M12 3l2.2 5.3L20 9l-4.4 3.8L17 19l-5-3-5 3 1.4-6.2L4 9l5.8-.7z"/>'),
     equipment: svg('<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/>'),
@@ -100,7 +105,7 @@
   window.addEventListener('auction:mail-summary', event => {
     if (![event.detail?.count,event.detail?.unread].every(n => Number.isSafeInteger(n) && n >= 0)) return;
     mailSummary = event.detail;
-    for (const button of tabs.querySelectorAll('button')) paintMailBadge(button);
+    for (const button of game.querySelectorAll('.tabs button, .nav-more-button')) paintMailBadge(button);
   });
   const decorate = (button, key, label) => {
     button.innerHTML = '<span class="nav-ico">' + (icons[key] || icons.more) + '</span><span class="nav-lbl">' + label + '</span>';
@@ -112,15 +117,15 @@
   tabs.setAttribute('aria-label', '遊戲分頁');
   for (const b of buttons) {
     decorate(b, b.dataset.tab, labels.get(b));
-    if (primary.includes(b.dataset.tab)) { b.classList.add('nav-primary'); b.dataset.navOrder = String(primary.indexOf(b.dataset.tab)); }
+    if (primary.includes(b.dataset.tab)) b.classList.add('nav-primary');
   }
   const more = document.createElement('button');
   more.type = 'button';
-  more.className = 'nav-more-button';
+  more.className = 'nav-more-button glass-pane';
   more.setAttribute('aria-controls', tabs.id);
   more.setAttribute('aria-expanded', 'false');
   more.setAttribute('aria-label', '更多遊戲分頁');
-  tabs.append(more);
+  game.append(more); // beside the bar, not one of its five keys
   const backdrop = document.createElement('div');
   backdrop.className = 'nav-backdrop';
   backdrop.setAttribute('aria-hidden', 'true');

@@ -116,24 +116,24 @@ try {
       }
       // Independent of index.html: a copied declaration that the product later drifts from still fails.
       // Order is the shipped document order of #game .tabs (G8L-108). Mail stays; it is a destination, not a stale extra.
-      const pageNav = ['hunt', 'quests', 'character', 'skills', 'equipment', 'inventory', 'mapInfo', 'rankings', 'mail', 'system'];
+      const pageNav = ['hunt', 'quests', 'lobby', 'equipment', 'inventory', 'character', 'skills', 'mapInfo', 'rankings', 'mail', 'system'];
       const nav = await page.locator('#game .tabs > button[data-tab]').evaluateAll(b => b.map(x => x.dataset.tab));
       assert.deepEqual(nav, pageNav);
       for (const id of ['merchant', 'refine', 'kafra', 'card_synthesis', 'job_change'])
         assert.equal(await page.locator(`#game .tabs > [data-tab="${id}"]`).count(), 0, id + ' not top-level');
       assert.match(await page.locator('#game .tabs > button[data-tab="quests"]').textContent(), /世界樹/);
-      if (w >= 720) assert.equal(await page.locator('#game .tabs > button[data-tab]:visible').count(), pageNav.length);
-      else {
+      {
+        assert.equal(await page.locator('#game .tabs > button[data-tab]:visible').count(), 5, 'five bar keys on every width');
         const bar = await page.locator('#game .tabs > button:visible').evaluateAll(b =>
           b.map(x => [Math.round(x.getBoundingClientRect().left), x.textContent.trim()]).sort((a, c) => a[0] - c[0]).map(x => x[1]));
-        assert.deepEqual(bar, ['掛機', '世界樹', '道具', '裝備', '更多']);
+        assert.deepEqual(bar, ['掛機', '世界樹', '大廳', '裝備', '道具']);
         await page.locator('.nav-more-button').click();
         assert.equal(await page.locator('#game .tabs > button[data-tab]:visible').count(), pageNav.length);
         await noOverflow('more sheet'); await shot('more-sheet');
         await page.keyboard.press('Escape');
         assert.equal(await page.locator('.nav-more-button').getAttribute('aria-expanded'), 'false');
       }
-      step('top navigation exactly matches the page source; mobile bar is 掛機/世界樹/道具/裝備/更多');
+      step('top navigation exactly matches the page source; the bar is 掛機/世界樹/大廳/裝備/道具 with 更多 beside it');
       for (const id of ['inventory', 'character']) {
         const tab = page.locator(`#game .tabs > button[data-tab="${id}"]`);
         if (!await tab.isVisible()) await page.locator('.nav-more-button').click();

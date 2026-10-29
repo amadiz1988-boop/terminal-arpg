@@ -1,0 +1,3 @@
+/* G8L-211 P1-C lobby: no cards, so the player's game background (body, fixed) is the whole page. */
+#lobby.panel.active { display: block; }
+#lobby .lobby-stage { min-height: 45dvh; }
