@@ -18,6 +18,9 @@ const prefix = '/ro/client/appearance/';
 const raw = Buffer.from('{"appearance":"immutable fixture"}');
 const hash = createHash('sha256').update(raw).digest('hex').slice(0, 16);
 const encoded = brotliCompressSync(raw);
+const largeRaw = Buffer.from('appearance identity representation\n'.repeat(128));
+const largeHash = createHash('sha256').update(largeRaw).digest('hex').slice(0, 16);
+const largeName = `root.${largeHash}.json`;
 const names = [`root.${hash}.json`, `shard/js-knight_riding-male.${hash}.json`,
   `shard/hair-1-6.${hash}.json`, `shard/head-1-236.${hash}.json`, `obj/${hash}.rap`];
 let work = '', port = 0;
@@ -34,6 +37,7 @@ beforeAll(async () => {
   for (const [name, content] of [
     ['root.json', raw], ['build-report.json', raw], ['root.0000000000000000.json', raw],
     ['root.json.br', encoded], ['build-report.json.br', encoded],
+    [largeName + '.br', brotliCompressSync(largeRaw)],
     ['root.1111111111111111.json.br', Buffer.alloc(16385)],
     ['shard/head-1-2.1111111111111111.json.br', Buffer.alloc(8193)],
     ['obj/1111111111111111.rap.br', Buffer.alloc(524289)],
@@ -165,6 +169,17 @@ it('reserves the namespace: no aliases, direct br files, identity fallback, trav
     expect((await call(path, method, 'br')).status, `${method} ${path}`).toBe(404);
   expect((await call(canonical, 'POST', 'br')).status).toBe(404);
   expect((await call(canonical + '?v=unneeded', 'GET', 'br')).body).toEqual(encoded);
+}, 30_000);
+
+it('keeps large identity fallback uncompressed by the outer HTTP middleware, including gzip-only clients', async () => {
+  expect(largeRaw.length).toBeGreaterThan(1024);
+  for (const encoding of ['identity', 'gzip', 'gzip, br;q=0']) for (const method of ['GET', 'HEAD']) {
+    const result = await call(prefix + largeName, method, encoding);
+    expect(result.status).toBe(200);
+    expect(result.headers['content-encoding'], `${method} ${encoding}`).toBeUndefined();
+    expect(result.headers['content-length']).toBe(String(largeRaw.length));
+    expect(result.body).toEqual(method === 'HEAD' ? Buffer.alloc(0) : largeRaw);
+  }
 }, 30_000);
 
 it('bounds encoded reads and identity output, and does not cache missing or corrupt assets as immutable', async () => {
