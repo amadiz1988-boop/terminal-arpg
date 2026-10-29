@@ -218,12 +218,12 @@
     const makeCanvas = options.makeCanvas ?? ((w, h) => { const c = doc.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; });
     const source = { live: options.live ?? (() => null), observed: options.observed ?? (() => true), position: options.position ?? (() => null), map: options.map ?? (() => null), hero: options.hero ?? (() => null) };
     const reduceMotion = () => { try { return Boolean(root.matchMedia?.('(prefers-reduced-motion: reduce)').matches); } catch { return false; } };
-    const st = { opened: false, wanted: false, t0: -1e9, closeAt: null, field: null, tex: null, frame: null, under: null, over: null, post: null, observer: null, resize: null, taken: [], flyers: [], dust: [], debris: [], runes: [], lastR: 0, lastKill: -1e9, heroAt: -1e9, hero: null, size: '', dpr: 1, frames: 0, mask: '' };
+    const st = { opened: false, wanted: false, t0: -1e9, closeAt: null, field: null, tex: null, frame: null, under: null, over: null, post: null, observer: null, resize: null, taken: [], flyers: [], dust: [], debris: [], runes: [], lastR: 0, lastKill: -1e9, heroAt: -1e9, hero: null, heroLoading: null, size: '', dpr: 1, frames: 0, mask: '' };
     const images = new Map();
     const image = (src) => {
       if (!src || !root.Image) return null;
       let rec = images.get(src);
-      if (!rec) { const img = new root.Image(); rec = { img, ok: false }; img.onload = () => { rec.ok = true; }; img.onerror = () => { rec.ok = false; }; img.src = src; images.set(src, rec); }
+      if (!rec) { const img = new root.Image(); rec = { img, ok: false, pending: true }; img.onload = () => { rec.ok = true; rec.pending = false; }; img.onerror = () => { rec.ok = false; rec.pending = false; }; img.src = src; images.set(src, rec); }
       return rec.ok ? rec.img : null;
     };
 
@@ -362,7 +362,10 @@
     function hero(ctx, t) {
       if (t - st.heroAt > 2000) { st.heroAt = t; st.hero = safe(source.hero); }
       const h = st.hero, layers = h?.layers, body = layers?.body, bodyImg = image(body?.src);
-      const hair = layers?.hair, hairImg = image(hair?.frontSrc ?? hair?.src ?? hair?.backSrc);
+      if (!h && st.heroLoading) return; // manifest 在途尚不能判定缺圖（同 roBrowser 等 sprite ready）。
+      const hair = layers?.hair, hairSrc = hair?.frontSrc ?? hair?.src ?? hair?.backSrc, hairImg = image(hairSrc);
+      const required = [images.get(body?.src), images.get(hairSrc)];
+      if (required.every((rec) => rec && (rec.ok || rec.pending)) && required.some((rec) => rec.pending)) return;
       // 與排行榜同規則（ranking-appearance-unavailable）：身體或頭髮缺圖就不畫，不用替代外觀頂替（10/15 定案）。
       if (!bodyImg || !hairImg) { unavailable(ctx); return; }
       const fw = Number(h.manifest?.frameWidth) || 96, fh = Number(h.manifest?.frameHeight) || 160, ox = Number(h.manifest?.originX) || 48, oy = Number(h.manifest?.originY) || 108;
@@ -706,7 +709,9 @@
       if (!visible() || !prepare()) { watch(true); return false; } // LOG 還沒排版（例如在別的分頁）：等尺寸出現再開
       st.opened = true; st.closeAt = null;
       st.heroAt = -1e9;
-      Promise.resolve(safe(options.prepareHero)).then(() => { st.heroAt = -1e9; }).catch(() => {});
+      const prepared = Promise.resolve(safe(options.prepareHero)).then(() => { st.heroAt = -1e9; }).catch(() => {});
+      st.heroLoading = prepared;
+      prepared.then(() => { if (st.heroLoading === prepared) st.heroLoading = null; });
       st.t0 = animate ? now() : now() - st.field.collapseMs - DUR;
       for (const s of st.field.shards) s.broken = !animate && s.rev;
       win.classList.add('odin-eye-open');
@@ -734,6 +739,8 @@
       schedule();
     }
     function finishClose() {
+      if (st.frame !== null) (options.cancelAnimationFrame ?? root.cancelAnimationFrame?.bind(root))?.(st.frame);
+      st.frame = null;
       st.opened = false; st.closeAt = null;
       postEnd(); restoreTaken(); watch(false);
       st.flyers.length = st.dust.length = st.debris.length = st.runes.length = 0;
