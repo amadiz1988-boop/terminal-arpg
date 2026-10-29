@@ -1,4 +1,4 @@
-// G8L-211 P1-A: top bar (the RO BasicInfo "mini" row: name, HP/SP, Lv+EXP / JLv+JEXP, Zeny). It only shows what the Native push
+// G8L-211 P1-A: top bar (the RO BasicInfo "mini" row: name, HP/SP, Lv+EXP / JLv+JEXP, Zeny, gacha tokens). It only shows what the Native push
 // already put into setCharacterHeader / writeAfkStatus: no fetch, no timer, no state of its own beyond the last zeny.
 const STATUS_LABELS = Object.freeze(['掛機中', '補給中', '待機中']); // the only words a player sees (LESSONS E)
 const finite = value => typeof value === 'number' && Number.isFinite(value);
@@ -48,6 +48,7 @@ export function createTopBar(doc) {
   return {
     render(m) {
       set('topBarName', m.name ?? '');
+      $('topBarName').title = m.name ?? ''; // the ellipsis hides the tail; long press / hover shows it
       const initial = String(m.name ?? '').codePointAt(0); // first character, not first UTF-16 unit
       set('topBarAvatar', initial === undefined ? '' : String.fromCodePoint(initial));
       set('topBarBaseLabel', `Lv ${m.baseLevel ?? '—'}`); // the level replaces the EXP / JOB label words (user 10/29)
@@ -58,6 +59,9 @@ export function createTopBar(doc) {
       set('topBarJobExp', expPercent(m.jobExp, m.jobExpMax, m.jobMaxed));
       zeny = finite(m.zeny) ? m.zeny : null;
       paintZeny();
+      // Gacha tokens: a chip like Zeny, but only while the push carries a number (nothing yet -> no chip, never a "0").
+      $('topBarTokens').hidden = !finite(m.gachaTokens);
+      if (finite(m.gachaTokens)) set('topBarTokenCount', formatZeny(m.gachaTokens));
     },
     setStatus(label) {
       const el = $('topBarStatus'), known = STATUS_LABELS.includes(label);

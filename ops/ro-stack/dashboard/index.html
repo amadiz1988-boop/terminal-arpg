@@ -286,16 +286,24 @@
       <header id="topBar" class="brand top-bar">
         <div class="top-bar-id">
           <span id="topBarAvatar" class="top-bar-avatar glass-pane" aria-hidden="true"></span>
-          <span class="top-bar-who"><b id="topBarName" class="top-bar-name glass-pane">讀取中</b><span id="topBarStatus" class="top-bar-status" hidden></span></span>
+          <span class="top-bar-who"><b id="topBarName" class="top-bar-name glass-pane">讀取中</b></span>
         </div>
-        <dl class="top-bar-stats glass-pane" aria-label="角色數值">
-          <div><dt>HP</dt><dd id="topBarHp">—</dd></div>
-          <div><dt id="topBarBaseLabel">Lv —</dt><dd id="topBarBaseExp">—</dd></div>
-          <div><dt>SP</dt><dd id="topBarSp">—</dd></div>
-          <div><dt id="topBarJobLabel">JLv —</dt><dd id="topBarJobExp">—</dd></div>
-        </dl>
-        <button id="topBarZeny" class="top-bar-zeny glass-pane" type="button" aria-expanded="false" title="Zeny（點一下看完整數字）">—</button>
+        <div class="top-bar-chips">
+          <div class="top-bar-row">
+            <p id="topBarVitals" class="top-bar-chip top-bar-vitals glass-pane" aria-label="角色數值">
+              <span class="top-bar-hp">HP <b id="topBarHp">—</b></span>
+              <span class="top-bar-sp">SP <b id="topBarSp">—</b></span>
+            </p>
+            <button id="topBarZeny" class="top-bar-chip top-bar-zeny glass-pane" type="button" aria-expanded="false" title="Zeny（點一下看完整數字）">—</button>
+            <span id="topBarTokens" class="top-bar-chip top-bar-tokens glass-pane" title="轉蛋代幣" aria-label="轉蛋代幣" hidden><b id="topBarTokenCount">—</b></span>
+          </div>
+          <p id="topBarExp" class="top-bar-chip top-bar-exp glass-pane" aria-label="等級與經驗">
+            <span class="top-bar-lv"><span id="topBarBaseLabel">Lv —</span> <b id="topBarBaseExp">—</b></span>
+            <span class="top-bar-jlv"><span id="topBarJobLabel">JLv —</span> <b id="topBarJobExp">—</b></span>
+          </p>
+        </div>
         <div class="top-bar-actions">
+          <span id="topBarStatus" class="top-bar-status" hidden></span>
           <button
             id="quickAudio"
             class="quick-audio"
