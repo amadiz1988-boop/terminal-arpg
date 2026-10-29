@@ -189,22 +189,33 @@ export async function topBarChecks({transform} = {}) {
     }
     assert.ok(at59.topBarZeny.height >= 24, 'zeny chip is at least 24px tall');
 
-    // 7b. The HP/SP and EXP capsules are the Zeny capsule's twins (user r4): same height, radius, glass, font; colored numbers readable.
+    // 7b. The HP/SP and EXP capsules are the Zeny capsule's twins (user r4): same height, radius, glass, font. r5: the glass is the shared .glass-pane (the
+    // side rail's material), never a dark fill; the colored numbers are darker hues that read on that light glass.
     await push(phone, {c: PUSH_A.c, derived: {...PUSH_A.derived, gachaTokens: 12}});
     const look = await phone.evaluate(() => ['topBarVitals', 'topBarExp', 'topBarZeny', 'topBarTokens'].map(id => { const e = document.getElementById(id), cs = getComputedStyle(e);
       return {h: e.getBoundingClientRect().height, radius: cs.borderTopLeftRadius, glass: cs.backdropFilter, fill: cs.backgroundColor, size: cs.fontSize, weight: cs.fontWeight, ink: cs.color}; }));
     for (const [i, id] of ['topBarVitals', 'topBarExp', 'topBarZeny', 'topBarTokens'].entries()) assert.deepEqual(look[i], look[2], `${id} capsule looks like the zeny capsule`);
     assert.equal(look[2].h, 24, 'capsules are 24px tall like the NIKKE resource bar');
-    const fill = rgba(look[2].fill), alpha = fill[3] ?? 1, onWhite = fill.slice(0, 3).map(v => alpha * v + (1 - alpha) * 255); // the lightest stage the glass can sit on
+    // r5: all four capsules carry .glass-pane and compute to exactly what a bare .glass-pane element (the side rail's material) computes to.
+    const pane = await phone.evaluate(() => { const probe = document.createElement('div'); probe.className = 'glass-pane'; document.getElementById('game').append(probe); const cs = getComputedStyle(probe);
+      const out = {fill: cs.backgroundColor, glass: cs.backdropFilter, border: cs.borderTopColor}; probe.remove(); return out; });
+    const classes = await phone.evaluate(() => ['topBarVitals', 'topBarExp', 'topBarZeny', 'topBarTokens'].map(id => document.getElementById(id).classList.contains('glass-pane')));
+    assert.deepEqual(classes, [true, true, true, true], 'HP/SP, EXP, Zeny and token capsules all use .glass-pane');
+    for (const [i, id] of ['topBarVitals', 'topBarExp', 'topBarZeny', 'topBarTokens'].entries()) {
+      assert.equal(look[i].fill, pane.fill, `${id} background is the shared glass (${look[i].fill}), not a dark fill`);
+      assert.equal(look[i].glass, pane.glass, `${id} backdrop-filter is the shared glass`);
+    }
+    assert.ok(rgba(pane.fill)[3] <= 0.6 && rgba(pane.fill).slice(0, 3).every(v => v >= 200), 'the shared glass is the light translucent one (no r4 dark fill such as rgb(12 20 36 / 85%))');
+    const onWhite = [255, 255, 255]; // glass over the lightest stage is white: the ceiling a dark ink must clear; darker stages are measured in REPORT
     const colored = await phone.evaluate(o => Object.fromEntries(Object.entries(o).map(([k, s]) => [k, getComputedStyle(document.querySelector(s)).color])),
       {hp: '#topBarHp', sp: '#topBarSp', lv: '#topBarBaseLabel', jlv: '#topBarJobLabel'});
-    const hue = {hp: ([r, g, b]) => r > 200 && r > g + 60 && r > b + 60, sp: ([r, g, b]) => b > 200 && b > r + 60, lv: ([r, g, b]) => g > 180 && g > r + 40 && g > b + 40, jlv: ([r, g, b]) => r > 200 && g > 160 && b < 120 && r > g};
+    const hue = {hp: ([r, g, b]) => r > 120 && r > g + 70 && r > b + 70, sp: ([r, g, b]) => b > 110 && b > r + 80 && b > g + 40, lv: ([r, g, b]) => g > 70 && g > r + 40 && g > b + 30, jlv: ([r, g, b]) => r > 90 && g > 50 && b < 40 && r > g + 20};
     const names = {hp: 'red', sp: 'blue', lv: 'green', jlv: 'gold'}, contrasts = {};
     for (const [k, css] of Object.entries(colored)) {
       const rgb = rgba(css).slice(0, 3);
       assert.ok(hue[k](rgb), `${k} text is ${names[k]}: ${css}`);
       contrasts[k] = +contrast(rgb, onWhite).toFixed(2);
-      assert.ok(contrasts[k] >= 4.5, `${k} contrast ${contrasts[k]} >= 4.5 on the glass (worst case over white)`);
+      assert.ok(contrasts[k] >= 4.5, `${k} contrast ${contrasts[k]} >= 4.5 on the glass over the lightest stage`);
     }
     const vars = await phone.evaluate(() => ['--top-bar-hp', '--top-bar-sp', '--top-bar-lv', '--top-bar-jlv'].map(v => getComputedStyle(document.getElementById('topBar')).getPropertyValue(v).trim()));
     assert.ok(vars.every(v => /^#[0-9a-f]{6}$/i.test(v)), `the four colors live in CSS variables: ${vars}`);

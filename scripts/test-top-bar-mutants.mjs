@@ -15,9 +15,16 @@ const MUTANTS = [
   ['internal state string shown', 'top-bar.mjs', "known = STATUS_LABELS.includes(label);", 'known = true;'],
   ['status never pushed to the bar', 'app.js', '  globalThis.TopBar?.setStatus(label);\n', ''],
   ['header never rendered from the push', 'app.js', '  globalThis.TopBar?.render({', '  void ({'],
-  ['HP text is no longer red', 'top-bar.css', '--top-bar-hp: #ff7a7a;', '--top-bar-hp: #ffffff;'],
-  ['JLv gold too dark to read', 'top-bar.css', '--top-bar-jlv: #f2c14e;', '--top-bar-jlv: #7a5a00;'],
-  ['capsule glass too light for the colored text', 'top-bar.css', '--top-bar-chip-fill: rgb(12 20 36 / 85%);', '--top-bar-chip-fill: rgb(255 255 255 / 30%);'],
+  ['HP text is no longer red', 'top-bar.css', '--top-bar-hp: #8f1a14;', '--top-bar-hp: #ffffff;'],
+  ['JLv gold back to the r4 light gold (unreadable on light glass)', 'top-bar.css', '--top-bar-jlv: #6b4400;', '--top-bar-jlv: #f2c14e;'],
+  ['r4 dark fill comes back on the capsules', 'top-bar.css', '  color: var(--glass-ink, #1c2a3a) !important;', `  background: rgb(12 20 36 / 85%) !important;
+  color: var(--glass-ink, #1c2a3a) !important;`],
+  ['capsules get their own blur instead of the shared glass', 'top-bar.css', '  color: var(--glass-ink, #1c2a3a) !important;', `  -webkit-backdrop-filter: blur(4px) !important;
+  backdrop-filter: blur(4px) !important;
+  color: var(--glass-ink, #1c2a3a) !important;`],
+  ['zeny capsule loses the shared glass', 'index.html', 'top-bar-chip top-bar-zeny glass-pane', 'top-bar-chip top-bar-zeny'],
+  ['HP/SP capsule loses the shared glass', 'index.html', 'top-bar-chip top-bar-vitals glass-pane', 'top-bar-chip top-bar-vitals'],
+  ['capsule text ignores the glass ink', 'top-bar.css', '  color: var(--glass-ink, #1c2a3a) !important;', '  color: #ffffff !important;'],
   ['exp capsule loses the shared glass', 'index.html', 'top-bar-chip top-bar-exp glass-pane', 'top-bar-chip top-bar-exp'],
   ['exp capsule taller than the zeny capsule', 'top-bar.css', '  height: 24px;\n  margin: 0;\n  padding: 0 8px !important;', '  height: 28px;\n  margin: 0;\n  padding: 0 8px !important;'],
   ['status label slides under the buttons', 'top-bar.css', '  top: 45px;\n  right: 2px;', '  top: 38px;\n  right: 2px;'],
