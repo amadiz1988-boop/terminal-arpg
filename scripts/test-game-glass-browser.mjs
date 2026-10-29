@@ -16,7 +16,7 @@ let completed=false;
 // --themes limits the matrix when the private UI-theme package is not materialised (themes then
 // fall back to default by design); the default remains the full matrix.
 const themes=(args.themes??'default,heroine-roxy').split(',').filter(Boolean);
-const ids=['hunt','quests','character','skills','equipment','inventory','mapInfo','rankings','system'];
+const ids=['hunt','quests','equipment','inventory','mapInfo','rankings','system'];
 try {
   for (const width of [1440,390,360]) for (const theme of themes) {
     const context=await browser.newContext({viewport:{width,height:width===1440?1000:844},deviceScaleFactor:1});

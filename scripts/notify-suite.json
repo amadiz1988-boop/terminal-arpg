@@ -872,6 +872,16 @@
   [
     "node",
     "--max-old-space-size=2048",
+    "scripts/test-character-sheet-browser.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-character-sheet-mutants.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
     "scripts/test-ui-theme-private-asset-release.mjs"
   ],
   [

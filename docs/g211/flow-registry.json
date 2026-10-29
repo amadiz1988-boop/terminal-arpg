@@ -601,6 +601,7 @@
   {"kind":"client-call","file":"ops/ro-stack/dashboard/app.js","key":"refresh({ full: false }","n":2,"flow":"F017"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/app.js","key":"refresh({ full: false, latencyTrace: resumeTrace }","flow":"F017"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/app.js","key":"refresh({ full: true }","flow":"F017"},
+  {"kind":"client-call","file":"ops/ro-stack/dashboard/app.js","key":"refresh({ full: true }","flow":"F017"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/app.js","key":"refresh({ full: true, latencyTrace }","flow":"F017"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/app.js","key":"refresh(options","flow":"F017"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/app.js","key":"refreshOnce(false","flow":"F017"},
