@@ -24,9 +24,9 @@ function transformAsset(path: string, source: string) {
   if (path !== '/app.js') return source;
   const mutant = process.env.MINIMAP_READY_MUTANT;
   if (mutant === 'defer-to-paint') {
-    source = source.replaceAll("  syncMinimapCanvas($('#minimap'));\n", '');
+    source = source.replaceAll("    syncMinimapCanvas($('#minimap'));\n", '');
   } else if (mutant === 'no-resize-callback') {
-    source = source.replace("new ResizeObserver(() => {\n  cancelAnimationFrame(minimapFrame);\n  minimapFrame = requestAnimationFrame((now) => {\n    minimapLastPaint = 0;\n    paintMinimap(now);\n  });",
+    source = source.replace("new ResizeObserver(() => {\n  cancelAnimationFrame(minimapFrame);\n  minimapFrame = requestAnimationFrame((now) => {\n    minimapLastPaint = 0;\n    if (!minimapLive) syncMinimapCanvas($('#minimap'));\n    paintMinimap(now);\n  });",
       'new ResizeObserver(() => {');
   } else if (mutant) throw new Error(`Unknown minimap mutant: ${mutant}`);
   return recordReadiness + source;
@@ -50,6 +50,38 @@ describe.each(viewports)('minimap ready $width×$height', viewport => {
         expect(first.height).toBe(first.width);
         expect(first.displayHeight).toBe(first.height);
       }
+      expect(session.errors).toEqual([]);
+    } finally { await session.close(); }
+  }, 90_000);
+
+  it('sizes a container resize during entry before any live state arrives', async () => {
+    const options = {anonymous: false, transformAsset(path: string, source: string) {
+      const asset = transformAsset(path, source);
+      if (path !== '/app.js') return asset;
+      // Yield at the real visibility boundary, before entry HTTP or SSE starts.
+      return asset.replace("  show($('#game'));\n", `  show($('#game'));
+  await new Promise(resolve => {
+    const wrap = $('#minimap').closest('.minimap-wrap');
+    const observer = new ResizeObserver(() => {
+      observer.disconnect();
+      requestAnimationFrame(() => {
+        const canvas = $('#minimap');
+        window.__entryResizeSample = {live: minimapLive, width: canvas.width,
+          height: canvas.height, displayHeight: canvas.getBoundingClientRect().height};
+        resolve();
+      });
+    });
+    observer.observe(wrap);
+    wrap.style.boxSizing = 'content-box';
+    wrap.style.width = '300px';
+  });
+`);
+    }};
+    const session = await visualSession(viewport, options);
+    try {
+      const sample = await session.page.evaluate('window.__entryResizeSample');
+      console.log('MINIMAP_ENTRY_RESIZE', JSON.stringify({viewport, sample}));
+      expect(sample).toEqual({live: null, width: 300, height: 300, displayHeight: 300});
       expect(session.errors).toEqual([]);
     } finally { await session.close(); }
   }, 90_000);
