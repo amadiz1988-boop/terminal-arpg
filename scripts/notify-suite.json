@@ -530,6 +530,16 @@
   [
     "node",
     "--max-old-space-size=2048",
+    "scripts/test-side-rail-browser.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-side-rail-mutations.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
     "scripts/test-google-oauth-account.mjs"
   ],
   [

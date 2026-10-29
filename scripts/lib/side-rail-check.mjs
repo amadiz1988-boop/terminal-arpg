@@ -1,0 +1,170 @@
+// G8L-211 P1-D behaviour checks, shared by test-side-rail-browser.mjs and test-side-rail-mutations.mjs.
+// Real index.html/app.js in a real Chromium against the synthetic fixture server; real login (character select -> enter).
+// Positions are judged with getBoundingClientRect and elementFromPoint only, never by reading CSS or source text.
+// `transform(pathname, text)` lets the mutation test change a served file in memory.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import {createRequire} from 'node:module';
+import {createFixture} from '../world-tree-browser-fixture.mjs';
+const require = createRequire(import.meta.url), {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const repo = path.resolve(import.meta.dirname, '../..');
+const read = r => fs.readFileSync(path.join(repo, r), 'utf8');
+// Independent source: DECISIONS 2026-10-29 "大廳＋全站介面改版" (right-side icons only in the lobby; 地圖情報／排行榜 switch to
+// their page, 拍賣場／組隊 are greyed and only announce 即將開放) and DESIGN 6.4 (right edge max(4px, inset), 44px tap area,
+// between the top bar and the bottom bar, scrolls vertically when it does not fit).
+const RAIL = ['地圖情報', '排行榜', '拍賣場', '組隊'];
+const VIEWPORTS = [
+  {name: 'iphone-393x852', width: 393, height: 852, mobile: true, insets: {top: 59, bottom: 34, left: 0, right: 0}},
+  {name: 'android-412x915', width: 412, height: 915, mobile: true, insets: {top: 0, bottom: 0, left: 0, right: 0}},
+  {name: 'phone-landscape-740x300', width: 740, height: 300, mobile: true, insets: {top: 0, bottom: 21, left: 47, right: 47}, short: true},
+  {name: 'desktop-1440x900', width: 1440, height: 900, mobile: false, insets: null},
+];
+
+export async function runSideRailChecks({transform = (_p, text) => text, shotDir = null} = {}) {
+  const realPage = {index: read('ops/ro-stack/dashboard/index.html'), registry: read('ops/ro-stack/dashboard/world-tree/registry.generated.mjs')};
+  const browser = await chromium.launch();
+  try {
+    for (const vp of VIEWPORTS) {
+      const fixture = createFixture({realPage, services: []});
+      await new Promise(resolve => fixture.server.listen(0, '127.0.0.1', resolve));
+      const context = await browser.newContext({viewport: {width: vp.width, height: vp.height}, isMobile: vp.mobile, hasTouch: vp.mobile});
+      try {
+        await context.route(/\/(index\.html)?$|\/(side-rail\.(mjs|css)|lobby-stage\.(mjs|css)|mobile-nav\.(js|css))(\?.*)?$/, async route => {
+          const pathname = new URL(route.request().url()).pathname;
+          const response = await route.fetch();
+          await route.fulfill({response, body: transform(pathname, await response.text())});
+        });
+        const page = await context.newPage();
+        page.setDefaultTimeout(8000); // a missing element or notice must fail fast, not after 30 s
+        const origin = `http://127.0.0.1:${fixture.server.address().port}/`;
+        const login = async () => {
+          await page.goto(origin);
+          await page.locator('#selectEnter').waitFor({state: 'visible'});
+          await page.locator('#selectEnter').click();
+          await page.locator('#game:not(.hidden)').waitFor();
+          if (vp.insets) await (await context.newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', {insets: vp.insets});
+        };
+        // Everything about the rail as a player sees it: which items are on screen, where, and whether a tap reaches them.
+        const probe = () => page.evaluate(() => {
+          const box = e => { const r = e.getBoundingClientRect(); return {left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height}; };
+          const shown = e => !!e && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden' && e.getClientRects().length > 0;
+          const hits = e => { const r = e.getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!t && e.contains(t); };
+          const bar = document.querySelector('#game .tabs'), rail = document.querySelector('.side-rail');
+          const items = rail ? [...rail.querySelectorAll('button')].map(b => ({name: b.textContent.trim(), shown: shown(b), hit: shown(b) && hits(b),
+            ariaDisabled: b.getAttribute('aria-disabled'), opacity: Number(getComputedStyle(b).opacity), disabledAttr: b.disabled, ...box(b)})) : [];
+          const more = document.querySelector('.nav-more-button');
+          return {
+            active: [...document.querySelectorAll('.panel')].filter(shown).map(p => p.id),
+            activeTab: document.querySelector('.tabs [data-tab].active')?.dataset.tab,
+            bar: box(bar), barShown: shown(bar), innerWidth, innerHeight,
+            rail: rail && {shown: shown(rail), ...box(rail), scrolls: rail.scrollHeight > rail.clientHeight + 1},
+            items, moreLabel: more?.textContent.trim(),
+            current: [...document.querySelectorAll('.tabs [aria-current="page"]')].map(b => b.dataset.tab),
+            hint: [...document.querySelectorAll('.side-rail-hint,[role="status"]')].filter(shown).map(e => e.textContent.trim()).filter(Boolean),
+          };
+        });
+        const label = `${vp.name}: `;
+        const inset = vp.insets ?? {top: 0, bottom: 0, left: 0, right: 0};
+        const goLobby = async () => {
+          await page.locator('#game .tabs > button[data-tab="lobby"]').click();
+          await page.locator('#lobby.active').waitFor();
+        };
+        const railButton = name => page.locator('.side-rail button', {hasText: name});
+        await login();
+
+        // Lobby: the rail is there with the four entries in order, every one tappable, in the right place.
+        let m = await probe();
+        assert.deepEqual(m.active, ['lobby'], label + 'login lands in the lobby');
+        assert.ok(m.rail?.shown, label + 'the right-side rail is shown in the lobby');
+        assert.deepEqual(m.items.map(i => i.name), RAIL, label + 'rail entries in order');
+        // On a screen too short for all four, the ones scrolled out of the rail are checked after scrolling (below).
+        assert.ok(m.items.slice(0, vp.short ? 1 : 4).every(i => i.shown && i.hit), label + 'every rail entry is hit by a tap at its centre');
+        assert.ok(m.items.every(i => i.width >= 44 && i.height >= 44), label + 'every rail entry tap area is at least 44x44');
+        assert.ok(m.items.every(i => i.left >= 0 && i.right <= m.innerWidth), label + 'rail entries stay on screen horizontally');
+        const edge = m.innerWidth - m.rail.right;
+        assert.ok(edge >= Math.max(4, inset.right) - 0.5, label + `rail keeps max(4px, right inset) from the edge (got ${edge})`);
+        assert.ok(edge <= Math.max(4, inset.right) + 0.5, label + `rail hugs the right edge (got ${edge})`);
+        assert.ok(m.rail.top >= inset.top + 44, label + 'rail starts below the top bar area');
+        assert.ok(m.rail.bottom <= (vp.mobile ? m.bar.top : m.innerHeight) - 8 + 0.5, label + 'rail stops 8px above the bottom bar');
+        if (vp.short) {
+          // Not enough height for four entries: the rail scrolls by itself and the last entry is still reachable.
+          assert.ok(m.rail.scrolls, label + 'a short screen makes the rail scroll vertically');
+          await railButton('組隊').scrollIntoViewIfNeeded();
+          assert.ok((await probe()).items.at(-1).hit, label + 'the last entry is reachable after scrolling the rail');
+          await page.locator('.side-rail').evaluate(r => { r.scrollTop = 0; });
+        }
+        // Greyed entries look disabled but are not the `disabled` attribute (a tap must still produce the notice).
+        assert.deepEqual(m.items.map(i => i.ariaDisabled), [null, null, 'true', 'true'], label + 'only 拍賣場 and 組隊 are marked unavailable');
+        assert.ok(m.items.slice(2).every(i => i.opacity < 1) && m.items.slice(0, 2).every(i => i.opacity === 1), label + 'unavailable entries are greyed');
+        if (shotDir) await page.screenshot({path: path.join(shotDir, `${vp.name}-lobby.png`)});
+
+        // 拍賣場／組隊: only a 即將開放 notice. No panel opens, the lobby stays, and no request goes to the server.
+        for (const name of ['拍賣場', '組隊']) {
+          // Requests made while the click is being dispatched. The page keeps loading its own art and config after login,
+          // so a network log of the whole window would blame the click for them; this only counts what the click's
+          // handlers start (fetch, XHR, beacon, EventSource) between the capture and the last bubble listener.
+          await page.evaluate(() => {
+            if (!window.__clickNet) {
+              window.__clickNet = {open: false, urls: []};
+              const note = u => { if (window.__clickNet.open) window.__clickNet.urls.push(String(u)); };
+              const f = window.fetch; window.fetch = function (u, ...a) { note(u?.url ?? u); return f.call(this, u, ...a); };
+              const o = XMLHttpRequest.prototype.open; XMLHttpRequest.prototype.open = function (mth, u, ...a) { note(u); return o.call(this, mth, u, ...a); };
+              const b = navigator.sendBeacon; navigator.sendBeacon = function (u, ...a) { note(u); return b.call(this, u, ...a); };
+              const E = window.EventSource; window.EventSource = function (u, ...a) { note(u); return new E(u, ...a); };
+              addEventListener('click', () => { window.__clickNet.open = true; window.__clickNet.urls = []; }, true);
+              addEventListener('click', () => { window.__clickNet.open = false; });
+            }
+          });
+          // aria-disabled makes Playwright refuse the click; force still sends the real mouse click at the entry's centre.
+          await railButton(name).click({force: true});
+          await page.waitForFunction(n => [...document.querySelectorAll('[role="status"]')].some(e => getComputedStyle(e).visibility === 'visible' && e.getClientRects().length && e.textContent.includes(n + '即將開放')), name);
+          const requests = await page.evaluate(() => window.__clickNet.urls);
+          m = await probe();
+          assert.deepEqual(m.active, ['lobby'], label + `${name}: no panel opens`);
+          assert.equal(m.activeTab, 'lobby', label + `${name}: the bar still says 大廳`);
+          assert.ok(m.rail.shown, label + `${name}: the rail stays`);
+          assert.deepEqual(requests, [], label + `${name}: no network request`);
+          if (shotDir && name === '拍賣場') await page.screenshot({path: path.join(shotDir, `${vp.name}-lobby-soon.png`)});
+          await page.waitForFunction(() => ![...document.querySelectorAll('[role="status"]')].some(e => getComputedStyle(e).visibility === 'visible' && e.getClientRects().length && e.textContent.includes('即將開放')));
+        }
+
+        // 地圖情報／排行榜: switch to that page, show its original content only, and the rail goes away with the lobby.
+        for (const [name, tab] of [['地圖情報', 'mapInfo'], ['排行榜', 'rankings']]) {
+          await goLobby();
+          assert.ok((await probe()).rail.shown, label + `${name}: rail is back in the lobby`);
+          await railButton(name).click();
+          await page.locator(`#${tab}.active`).waitFor();
+          m = await probe();
+          assert.deepEqual(m.active, [tab], label + `${name}: shows only its own page`);
+          assert.ok(!m.rail?.shown, label + `${name}: the rail disappears with the lobby`);
+          assert.ok(m.barShown, label + `${name}: the bottom bar stays`);
+          // The page was entered through data-tab, so 更多 reports it the same way as when it is picked from the sheet.
+          assert.ok(m.moreLabel.includes(name), label + `${name}: 更多 shows the current page`);
+          assert.deepEqual(m.current, [tab], label + `${name}: its sheet entry is the current page`);
+          const rect = {x: vp.width - 24, y: vp.height / 2};
+          const stray = await page.evaluate(({x, y}) => !!document.elementFromPoint(x, y)?.closest('.side-rail'), rect);
+          assert.ok(!stray, label + `${name}: nothing of the rail is hit on this page`);
+          if (shotDir && tab === 'mapInfo') await page.screenshot({path: path.join(shotDir, `${vp.name}-mapInfo.png`)});
+        }
+
+        // Other bar pages never show the rail either, and coming back to the lobby brings it back.
+        for (const tab of ['hunt', 'quests', 'equipment', 'inventory']) {
+          await page.locator(`#game .tabs > button[data-tab="${tab}"]`).click();
+          await page.locator(`#${tab}.active`).waitFor();
+          m = await probe();
+          assert.ok(!m.rail?.shown, label + `${tab}: no rail`);
+        }
+        await goLobby();
+        assert.ok((await probe()).rail.shown, label + 'rail returns with the lobby');
+
+        // Not remembered: log in again after visiting another page and the lobby (with its rail) is back.
+        await page.locator('#game .tabs > button[data-tab="hunt"]').click();
+        await login();
+        m = await probe();
+        assert.deepEqual(m.active, ['lobby'], label + 're-login lands in the lobby');
+        assert.ok(m.rail?.shown, label + 're-login shows the rail');
+      } finally { await context.close(); fixture.server.close(); }
+    }
+  } finally { await browser.close(); }
+}
