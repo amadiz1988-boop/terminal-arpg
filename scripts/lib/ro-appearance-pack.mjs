@@ -202,18 +202,33 @@ export function buildAppearance({ out, assets, client, jobMap = {}, hairMap = {}
     const robe = asset.kind === 'robe' ? chooseRobeSprite(asset.jobSpr, asset.sharedSpr) : null;
     const spr = robe?.bytes ?? (asset.kind === 'robe' ? null : asset.spr);
     if (!spr || !asset.act || (asset.color > 0 && !asset.palette)) { missing.push({ key: asset.key, code: 'MISSING_RO_ASSET' }); continue; }
-    const actionCount = decodeAct(asset.act).actions.length;
-    const available = Object.keys(GROUPS).filter(group => actionCount >= GROUPS[group] + 8);
+    const actions = decodeAct(asset.act).actions;
+    const available = Object.keys(GROUPS).filter(group => actions.length >= GROUPS[group] + 8
+      && actions.slice(GROUPS[group], GROUPS[group] + 8).every(action => action.frames.length > 0));
     for (const group of Object.keys(GROUPS).filter(group => !available.includes(group))) missing.push({ key: asset.key, code: 'ACTION_MISSING', group });
     if (!available.length) continue;
     const beforeSplits = { ...splits };
     const perGroup = asset.kind === 'body' || asset.kind === 'hair';
-    const combined = perGroup ? null : makePack(spr, asset.act, available, asset.palette);
-    const split = combined !== null && encode(combined.bytes).length > LIMITS.objEncMax;
-    let packs = perGroup || split ? available.map(g => makePack(spr, asset.act, [g], asset.palette)) : [combined];
-    if (split) splits.packs++;
-    if (split || perGroup) packs = packs.flatMap(pack => encode(pack.bytes).length <= LIMITS.objEncMax ? [pack]
-      : (splits.groups++, splits.directions += 8, Array.from({ length: 8 }, (_, dir) => makePack(spr, asset.act, pack.groups, asset.palette, dir))));
+    const directionalPacks = () => available.flatMap(group => Array.from({ length: 8 }, (_, dir) => {
+      const directional = makePack(spr, asset.act, [group], asset.palette, dir);
+      parsePack(directional.bytes);
+      return directional;
+    }));
+    let packs, split;
+    try {
+      const combined = perGroup ? null : makePack(spr, asset.act, available, asset.palette);
+      split = combined !== null && encode(combined.bytes).length > LIMITS.objEncMax;
+      packs = perGroup || split ? available.map(g => makePack(spr, asset.act, [g], asset.palette)) : [combined];
+      if (split) splits.packs++;
+      if (split || perGroup) packs = packs.flatMap(pack => encode(pack.bytes).length <= LIMITS.objEncMax ? [pack]
+        : (splits.groups++, splits.directions += 8, Array.from({ length: 8 }, (_, dir) => makePack(spr, asset.act, pack.groups, asset.palette, dir))));
+    } catch (error) {
+      if (!deferOversize || error.message !== 'CAP_EXCEEDED decoded pixels') throw error;
+      // A rejected aggregate is never stored; only valid minimum units can establish deferral.
+      packs = directionalPacks();
+      if (!packs.some(pack => encode(pack.bytes).length > 524288)) throw error;
+      split = true;
+    }
     // Preflight every final direction/group before writing ANY part of this original pack.
     const oversized = [];
     if (split) for (const pack of packs) {
@@ -226,9 +241,8 @@ export function buildAppearance({ out, assets, client, jobMap = {}, hairMap = {}
     }
     if (deferOversize && oversized.length) {
       // Inventory builds defer the entire asset-sex, never a partial animation or a missing source.
-      const directions = available.flatMap(group => Array.from({ length: 8 }, (_, dir) => ({
-        group, dir, enc: encode(makePack(spr, asset.act, [group], asset.palette, dir).bytes).length,
-      })));
+      const directions = directionalPacks().map(pack => ({ group: pack.groups[0], dir: pack.dir, enc: encode(pack.bytes).length }));
+      check(directions.some(direction => direction.enc > 524288), `CAP_EXCEEDED encoded object ${asset.kind}:${asset.id}:${asset.sex} ${oversized.join(', ')}`);
       oversizeDeferred.push({ key: asset.key ?? identity, directions });
       Object.assign(splits, beforeSplits);
       continue;

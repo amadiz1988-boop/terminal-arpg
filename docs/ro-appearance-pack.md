@@ -50,6 +50,8 @@ inventory 分片 CLI 一律以 `buildAppearance({deferOversize:true})` 建置：
 
 `makeWriter` 的 >512 KiB 拒絕不變；低階 `buildAppearance` 預設維持嚴格拒絕（`deferOversize:false`），供明確要求全選材皆成功的 oracle 驗收使用。這是公開建置政策，不是 view 白名單或測試旁路；全量 CLI 無須旗標即採延後政策。不將 deferred 填回別的 view／色號、不改像素、不再按格細拆。消費端因無 entry 而省略該層，無新 fallback。
 
+完整八方向動作組須每方向至少一格；ACT 有足夠 action slots 但空 frames 仍列 `ACTION_MISSING`，不產該組；全組皆缺則不產 entry。這是既有缺動作語意，不以空動畫繞過 consumer。容量延後前會驗證全部方向 metadata／像素格式，格式錯誤仍拒絕；只有實際方向 encoded >524,288 B 才能延後。若聚合 pack 先撞 decoded cap，僅在每個方向都合法且確有 encoded 超硬限時建立整鍵延後診斷，否則保留原錯誤；不儲存超限聚合物件、不放寬最小單位上限。
+
 ## 可重現驗收
 
 ```sh
