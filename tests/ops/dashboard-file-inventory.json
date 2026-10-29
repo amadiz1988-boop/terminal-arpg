@@ -156,10 +156,6 @@
     "kind": "前端需要"
   },
   {
-    "path": "attack-sfx.js",
-    "kind": "前端需要"
-  },
-  {
     "path": "attack-skill-profile.mjs",
     "kind": "伺服器專用"
   },
@@ -244,11 +240,31 @@
     "kind": "前端需要"
   },
   {
+    "path": "combat-act-data.generated.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "combat-act-profile.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "combat-audio.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "combat-frame.mjs",
     "kind": "前端需要"
   },
   {
     "path": "combat-log-push.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "combat-sound-tables.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "combat-timeline.mjs",
     "kind": "前端需要"
   },
   {

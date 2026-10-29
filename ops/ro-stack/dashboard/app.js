@@ -362,34 +362,6 @@ const musicSources = Object.freeze({
 });
 const officialCombatSoundRoot = '/ro/client/sfx/official';
 const combatSounds = {
-  daggerAttack: `${officialCombatSoundRoot}/_attack_dagger.wav`,
-  daggerHit: `${officialCombatSoundRoot}/_hit_dagger.wav`,
-  swordAttack: `${officialCombatSoundRoot}/_attack_sword.wav`,
-  swordHit: `${officialCombatSoundRoot}/_hit_sword.wav`,
-  maceAttack: `${officialCombatSoundRoot}/_attack_mace.wav`,
-  maceHit: `${officialCombatSoundRoot}/_hit_mace.wav`,
-  rodAttack: `${officialCombatSoundRoot}/_attack_rod.wav`,
-  rodHit: `${officialCombatSoundRoot}/_hit_rod.wav`,
-  bowAttack: `${officialCombatSoundRoot}/_attack_bow.wav`,
-  arrowHit: `${officialCombatSoundRoot}/_hit_arrow.wav`,
-  axeAttack: `${officialCombatSoundRoot}/_attack_axe.wav`,
-  axeHit: `${officialCombatSoundRoot}/_hit_axe.wav`,
-  fistHit1: `${officialCombatSoundRoot}/_hit_fist1.wav`,
-  fistHit2: `${officialCombatSoundRoot}/_hit_fist2.wav`,
-  fistHit3: `${officialCombatSoundRoot}/_hit_fist3.wav`,
-  fistHit4: `${officialCombatSoundRoot}/_hit_fist4.wav`,
-  poringAttack: `${officialCombatSoundRoot}/poring_attack.wav`,
-  poringDamage: `${officialCombatSoundRoot}/poring_damage.wav`,
-  poringDie: `${officialCombatSoundRoot}/poring_die.wav`,
-  lunaticAttack: `${officialCombatSoundRoot}/lunatic_attack.wav`,
-  lunaticDie: `${officialCombatSoundRoot}/lunatic_die.wav`,
-  fabreAttack: `${officialCombatSoundRoot}/fabre_attack.wav`,
-  fabreDamage: `${officialCombatSoundRoot}/fabre_damage.wav`,
-  fabreDie: `${officialCombatSoundRoot}/fabre_die.wav`,
-  monsterInsect: `${officialCombatSoundRoot}/monster_insect.wav`,
-  monsterShell: `${officialCombatSoundRoot}/monster_shell.wav`,
-  pecoEggHeartbeat: `${officialCombatSoundRoot}/peco_egg_heartbeat.wav`,
-  pupaDie: `${officialCombatSoundRoot}/pupa_die.wav`,
   playerDamageMale: `${officialCombatSoundRoot}/damage_male.wav`,
   playerDieMale: `${officialCombatSoundRoot}/die_male.wav`,
   playerDamageNoviceFemale: `${officialCombatSoundRoot}/damage_novice_female.wav`,
@@ -434,56 +406,6 @@ const combatSounds = {
   failure: `${officialCombatSoundRoot}/failure.wav`,
   getCoin: `${officialCombatSoundRoot}/get_coin.wav`,
 };
-const weaponSoundProfiles = Object.freeze({
-  dagger: { attack: 'daggerAttack', hits: ['daggerHit'] },
-  sword: { attack: 'swordAttack', hits: ['swordHit'] },
-  mace: { attack: 'maceAttack', hits: ['maceHit'] },
-  rod: { attack: 'rodAttack', hits: ['rodHit'] },
-  bow: { attack: 'bowAttack', hits: ['arrowHit'] },
-  axe: { attack: 'axeAttack', hits: ['axeHit'] },
-  fist: {
-    attack: null,
-    hits: ['fistHit1', 'fistHit2', 'fistHit3', 'fistHit4'],
-  },
-});
-const monsterSoundProfiles = Object.freeze({
-  Poring: {
-    attack: [['poringAttack', 0]],
-    damage: [['poringDamage', 100]],
-    death: [['poringDie', 25]],
-  },
-  Lunatic: {
-    attack: [['lunaticAttack', 0]],
-    damage: [],
-    death: [['lunaticDie', 75]],
-  },
-  Fabre: {
-    attack: [['fabreAttack', 0]],
-    damage: [
-      ['monsterInsect', 0],
-      ['fabreDamage', 100],
-    ],
-    death: [['fabreDie', 100]],
-  },
-  Pupa: {
-    attack: [],
-    damage: [
-      ['monsterShell', 100],
-      ['pecoEggHeartbeat', 400],
-    ],
-    death: [['pupaDie', 0]],
-  },
-  Drops: {
-    attack: [['poringAttack', 0]],
-    damage: [['poringDamage', 100]],
-    death: [['poringDie', 25]],
-  },
-  'Little Poring': {
-    attack: [['poringAttack', 0]],
-    damage: [['poringDamage', 100]],
-    death: [],
-  },
-});
 const travelCueKeys = new Set(['readyPortal', 'portal', 'warp', 'flyWing']);
 const combatAudio = Object.fromEntries(Object.keys(combatSounds).map(key => [
   key, Array.from({ length: 4 }, () => {
@@ -4080,6 +4002,9 @@ const combatLogReady = import('/combat-log-push.mjs?v=g285-v1').then(({ createCo
     monsterName: id => monsterDisplayName('', id),
     itemName: id => localizedItemDisplayName({ itemId: id }),
   }),
+  // G8L-211 W4: the page's one combat-timeline; LOG rows land on its logRow cues, sound and numbers on the others.
+  timing: { profile: (entity, facts) => combatActorProfile(entity, facts),
+    clock: { now: () => performance.now(), requestFrame: callback => requestAnimationFrame(callback) } },
 }));
 function shouldRenderPlayerLog(line) {
   const text = String(line ?? '');
@@ -4126,14 +4051,6 @@ function damageEvent(line) {
     miss: false,
   };
 }
-const resolveWeaponSfx = globalThis.GhostIslandAttackSfx.createWeaponSfxResolver(
-  (item) => window.roAssetResolver?.resolveEquipmentAsset(item),
-);
-function currentWeaponSoundProfile() {
-  return weaponSoundProfiles[
-    resolveWeaponSfx(lastState?.equipment, lastState?.character?.classId)
-  ];
-}
 function playerCombatVoice(event) {
   if (lastState?.character?.sex !== 'F')
     return event === 'death' ? 'playerDieMale' : 'playerDamageMale';
@@ -4149,17 +4066,6 @@ function playerCombatVoice(event) {
       }[Number(lastState?.character?.classId)] ?? 'Novice',
     prefix = event === 'death' ? 'playerDie' : 'playerDamage';
   return `${prefix}${job}Female`;
-}
-function playMonsterSoundSequence(
-  monsterName,
-  event,
-  baseDelay = 0,
-  combatEventId = '',
-  hitIndex = 0,
-) {
-  const sequence = monsterSoundProfiles[monsterName]?.[event] ?? [];
-  for (const [key, offset] of sequence)
-    playCombatSound(key, baseDelay + offset, combatEventId, hitIndex, 0.88);
 }
 function playInterfaceEventSound(line) {
   if (/^(?:蒼蠅翅膀傳送完成|Fly Wing relocated)$/.test(line)) {
@@ -4203,9 +4109,6 @@ function monsterNameFromLine(line, suffix) {
   if (native) return native[1];
   const match = line.match(new RegExp(`Monster (.+?)${suffix}`));
   return match?.[1]?.replace(/\s+\(\d+\)$/, '') ?? '';
-}
-function combatHitInterval(line) {
-  return passiveProcName(line) === '二刀連擊' ? 347 : 75;
 }
 function createDamageFloat(
   text,
@@ -4267,46 +4170,72 @@ function spawnDamageFloats(row, event, combatEventId, hitInterval = 75) {
       event.parts.length,
     );
 }
+// Sound is not played here: combat-audio.mjs is the only exit and takes its cues from combat-timeline.mjs.
 function presentCombatEvent(row, line) {
   const damage = damageEvent(line);
-  if (damage) {
-    const combatEventId = `hit-${Date.now()}-${damageFloatSequence}`,
-      audibleHits = Math.max(1, damage.parts.length),
-      hitInterval = combatHitInterval(line),
-      weapon = currentWeaponSoundProfile(),
-      isSkill = /You use /.test(line);
-    spawnDamageFloats(row, damage, combatEventId, hitInterval);
-    if (!isSkill) playCombatSound(weapon.attack, 0, combatEventId, 0, 0.82);
-    if (!damage.miss)
-      for (let hitIndex = 0; hitIndex < audibleHits; hitIndex += 1) {
-        const delay = hitIndex * hitInterval;
-        if (!isSkill)
-          playCombatSound(
-            weapon.hits[hitIndex % weapon.hits.length],
-            delay,
-            combatEventId,
-            hitIndex,
-          );
-        playMonsterSoundSequence(
-          damage.targetName,
-          'damage',
-          delay,
-          combatEventId,
-          hitIndex,
-        );
-      }
-    return;
-  }
-  if (/Monster .+ attacks you/.test(line)) {
-    const combatEventId = `hurt-${Date.now()}-${damageFloatSequence}`,
-      monsterName = monsterNameFromLine(line, ' attacks you');
-    playMonsterSoundSequence(monsterName, 'attack', 0, combatEventId, 0);
-    playCombatSound(playerCombatVoice('damage'), 0, combatEventId, 0, 0.72);
-  } else if (/Target Monster .+ died|^擊倒 /.test(line)) {
-    const monsterName = monsterNameFromLine(line, ' died');
-    playMonsterSoundSequence(monsterName, 'death');
-  } else if (/You have died/.test(line))
-    playCombatSound(playerCombatVoice('death'));
+  if (damage) spawnDamageFloats(row, damage, `hit-${Date.now()}-${damageFloatSequence}`);
+}
+// G8L-211 odin-audio W4: the sound exit (combat-audio.mjs) and the looks the timeline asks for (combat-act-profile.mjs)
+// subscribe to the timeline combatLogReady made. Files are /ro/client/sfx/official/<lower-case name> (sfxpack).
+let combatCueSinks = null;
+function combatActorProfile(entity, facts) { return combatCueSinks?.profile(entity, facts) ?? null; }
+function combatSoundBuffer(file) {
+  const context = combatAudioContext;
+  if (!context) return null; // no user gesture yet: nothing is kept, the next cue asks again
+  return readClassicAsset(`${officialCombatSoundRoot}/${encodeURIComponent(file.toLowerCase())}`, { cache: 'default', decode: 'blob' })
+    .then(blob => blob.arrayBuffer()).then(bytes => context.decodeAudioData(bytes));
+}
+function connectCombatCues(timeline, { createCombatAudio, createSoundOutput, createWeaponTypeOf }, { createCombatActProfile }) {
+  const diagnose = (metric, count, context) => globalThis.playerWebObservability?.record('BROWSER_RENDER_HEALTH', metric, count, 'count', context);
+  const lookAsset = (kind, value, options) => { try { return window.roAssetResolver.lookAsset(kind, value, options); } catch { return { valid: false }; } };
+  // ATTACK_ACT names a player by its block id, the account id; only the own look is known (state look, decision q5).
+  const lookOf = id => id > 0 && id === Number(gameEntryBootstrap?.character?.accountId) ? lastState?.character?.look ?? null : null;
+  const record = (cue, detail) => reportCombatSound({ combatEventId: cue?.eventId ?? '', cueIndex: cue?.cueIndex, cueKind: cue?.kind,
+    hitIndex: cue?.segment ?? 0, ...detail });
+  const output = createSoundOutput({ context: () => combatAudioContext, loadBuffer: combatSoundBuffer, now: () => performance.now(),
+    volume: () => audioPrefs.soundEnabled && !audioPrefs.muted ? Math.max(0, Math.min(1, audioPrefs.soundVolume / 100 * masterGain())) : 0,
+    diagnose, onStart: ({ file, whenMs, gain, tag }) => record(tag, { key: file, whenMs, backend: 'web-audio', volume: gain, started: true }) });
+  let cue = null; // the cue being handed to combat-audio; its playAt calls are synchronous
+  const audio = createCombatAudio({ lookOf, lookAsset, diagnose, output: { playAt(file, whenMs, position) {
+    record(cue, { key: file, whenMs, requested: true });
+    output.playAt(file, whenMs, position, cue);
+  } } });
+  combatCueSinks = { profile: createCombatActProfile({ lookOf, weaponTypeOf: createWeaponTypeOf(lookAsset), diagnose }) };
+  timeline.subscribe(next => {
+    cue = next;
+    try { audio.onCue(next); } finally { cue = null; }
+    presentCombatCue(next);
+  });
+}
+function startCombatCues() {
+  return Promise.all([combatLogReady, import('/combat-audio.mjs?v=g211-odin-audio-w4'), import('/combat-act-profile.mjs?v=g211-odin-audio-w4')])
+    .then(([log, audio, profile]) => connectCombatCues(log.timeline, audio, profile))
+    .catch(error => console.error('combat cue wiring failed', error));
+}
+void startCombatCues();
+// An own ATTACK_ACT number appears on its hit cue, together with its sound; the total follows the last one (as before).
+const combatCueTotals = new Map(); // eventId -> { hits, segments, critical, target }
+function presentCombatCue(cue) {
+  if (cue.kind !== 'hit' && cue.kind !== 'logRow') return;
+  if (cue.kind === 'hit' && !(cue.facts?.sk === 'pc' && cue.facts.tk === 'mob')) return; // the rows the LOG shows
+  if (cue.kind === 'logRow' && !combatCueTotals.has(cue.eventId)) return;
+  const entry = combatCueTotals.get(cue.eventId) ?? { hits: 0, segments: null, critical: false, target: '', total: 0 };
+  combatCueTotals.set(cue.eventId, entry);
+  while (combatCueTotals.size > 200) combatCueTotals.delete(combatCueTotals.keys().next().value);
+  const layer = $('#damageFloatLayer')?.getBoundingClientRect(), log = $('#log')?.getBoundingClientRect();
+  const visible = layer && log && log.bottom >= layer.top;
+  if (cue.kind === 'hit') {
+    entry.hits += 1; entry.total += cue.damage; entry.critical = cue.facts.ty === 10; entry.target = `native:${cue.facts.t}`;
+    if (visible && cue.damage > 0) createDamageFloat(String(cue.damage), entry.critical ? 'critical' : 'segment', 0, cue.segment, cue.eventId, cue.segment);
+  } else entry.segments = cue.segments;
+  if (entry.segments === null || entry.hits < entry.segments) return;
+  combatCueTotals.delete(cue.eventId);
+  if (!entry.total) return;
+  const now = performance.now(), previous = damageAccumulation.get(entry.target), continuing = previous && now - previous.at <= 1200;
+  const accumulated = (continuing ? previous.total : 0) + entry.total;
+  damageAccumulation.set(entry.target, { at: now, total: accumulated });
+  if (visible && !entry.critical && (entry.segments > 1 || continuing))
+    createDamageFloat(String(accumulated), 'total', 130, 1, cue.eventId, entry.segments);
 }
 function renderEventDelta(lines, reset = false) {
   const log = $('#log');

@@ -50,6 +50,10 @@ const inventoryCall=(profile,captured=[])=>{
 };
 const errorDetails=error=>({name:error.name,message:error.message,stack:error.stack,code:error.code,
   errno:error.errno,syscall:error.syscall,signal:error.signal,killed:error.killed});
+// One PowerShell query has no partial progress to observe, so its dead-man bound is for a hung WMI call, not for a slow one: measured on a
+// CPU-saturated host `powershell -NoProfile exit` alone takes 4-6s (0.2s idle) and the Win32_Process query 4-17s (0.5s idle), so the
+// caller's 10s step deadline killed healthy queries (INVENTORY_EXEC_FAILED) and, on a failed launch capture, closed settlement for good.
+const POWERSHELL_HANG_BOUND_MS=60000;
 function powershell(script,deadline,diagnostics,operation){
   return new Promise((resolve,reject)=>{
     const started=Date.now(),timeout=deadline-started;
@@ -59,7 +63,7 @@ function powershell(script,deadline,diagnostics,operation){
     if(timeout<=0){const error=Error('BROWSER_CLEANUP_TIMEOUT:inventory');
       try{row.error=errorDetails(error);}catch{}reject(error);return;}
     execFile('powershell.exe',['-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from(script,'utf16le').toString('base64')],
-      {windowsHide:true,encoding:'utf8',timeout,maxBuffer:4*1024*1024},(error,stdout,stderr)=>{
+      {windowsHide:true,encoding:'utf8',timeout:Math.max(timeout,POWERSHELL_HANG_BOUND_MS),maxBuffer:4*1024*1024},(error,stdout,stderr)=>{
         try{row.callback_at=Date.now();row.error=error?errorDetails(error):null;row.stderr=stderr??'';}catch{}
         if(error){reject(Error('BROWSER_CLEANUP_INVENTORY_EXEC_FAILED'));return;}
         try{const rows=JSON.parse(stdout.replace(/^﻿/,''));if(!Array.isArray(rows)||rows.length>32768)throw Error('PROCESS_LIMIT');resolve(rows);}
