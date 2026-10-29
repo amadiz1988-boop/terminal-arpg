@@ -11,6 +11,7 @@ import {fileURLToPath, pathToFileURL} from 'node:url';
 import {brotliCompressSync} from 'node:zlib';
 import {createHash} from 'node:crypto';
 import {copyDashboardStaticFixture} from './dashboard-static-fixture';
+import {staticCacheControl} from '../../ops/ro-stack/dashboard/static-content.mjs';
 
 const repo = fileURLToPath(new URL('../../', import.meta.url));
 const prefix = '/ro/client/appearance/';
@@ -29,6 +30,19 @@ beforeAll(async () => {
     const target = join(work, 'public/ro/client/appearance', name + '.br');
     mkdirSync(dirname(target), {recursive: true});
     writeFileSync(target, encoded);
+  }
+  for (const [name, content] of [
+    ['root.json', raw], ['build-report.json', raw], ['root.0000000000000000.json', raw],
+    ['root.json.br', encoded], ['build-report.json.br', encoded],
+    ['root.1111111111111111.json.br', Buffer.alloc(16385)],
+    ['shard/head-1-2.1111111111111111.json.br', Buffer.alloc(8193)],
+    ['obj/1111111111111111.rap.br', Buffer.alloc(524289)],
+    ['root.2222222222222222.json.br', Buffer.from('not brotli')],
+    ['root.3333333333333333.json.br', brotliCompressSync(Buffer.alloc(4 * 1024 * 1024 + 1))],
+  ] as const) {
+    const target = join(work, 'public/ro/client/appearance', name);
+    mkdirSync(dirname(target), {recursive: true});
+    writeFileSync(target, content);
   }
   const fake = join(work, 'db.mjs'), hook = join(work, 'hooks.mjs');
   writeFileSync(fake, `
@@ -134,4 +148,34 @@ it('negotiates br quality and identity; HEAD describes the same representation w
     expect(result.status).toBe(406);
     expect(result.headers.vary).toBe('Accept-Encoding');
   }
+}, 30_000);
+
+it('reserves the namespace: no aliases, direct br files, identity fallback, traversal or alternate views', async () => {
+  const canonical = prefix + names[0];
+  const invalid = [prefix, prefix + 'root.json', prefix + 'build-report.json',
+    prefix + 'root.0000000000000000.json', prefix + names[0] + '.br',
+    canonical.toUpperCase(), canonical + '/', canonical + '.', canonical + '%20',
+    canonical + '::$DATA', prefix + '../appearance/' + names[0],
+    prefix + 'shard/../' + names[0], prefix + '%2e%2e/appearance/' + names[0],
+    prefix + '%2f' + names[0], prefix + '%5c' + names[0], prefix + './' + names[0],
+    prefix + 'obj/' + hash + '.png', prefix + 'obj/' + hash.slice(1) + '.rap',
+    prefix + `shard/js-novice-other.${hash}.json`, prefix + `shard/weapon-1-2.${hash}.json`,
+    '/dashboard/appearance-static.mjs', '/appearance-static.mjs', '/static-content.mjs'];
+  for (const path of invalid) for (const method of ['GET', 'HEAD'])
+    expect((await call(path, method, 'br')).status, `${method} ${path}`).toBe(404);
+  expect((await call(canonical, 'POST', 'br')).status).toBe(404);
+  expect((await call(canonical + '?v=unneeded', 'GET', 'br')).body).toEqual(encoded);
+}, 30_000);
+
+it('bounds encoded reads and identity output, and does not cache missing or corrupt assets as immutable', async () => {
+  for (const name of ['root.1111111111111111.json', 'shard/head-1-2.1111111111111111.json',
+    'obj/1111111111111111.rap', 'root.2222222222222222.json', 'root.3333333333333333.json']) {
+    const result = await call(prefix + name, 'GET', 'identity');
+    expect(result.status, name).toBe(404);
+    expect(result.headers['cache-control']).not.toContain('immutable');
+    if (name.includes('1111111111111111')) expect((await call(prefix + name, 'GET', 'br')).status).toBe(404);
+  }
+  for (const name of names) expect(staticCacheControl(prefix + name)).toBe('public, max-age=31536000, immutable');
+  expect(staticCacheControl('/ro/data/map-info.json')).toBe('public, max-age=3600');
+  expect((await call('/ro/data/map-info.json')).status).toBe(200);
 }, 30_000);
