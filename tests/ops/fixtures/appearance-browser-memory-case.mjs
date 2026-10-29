@@ -12,7 +12,7 @@ const changes = {
   duplicate: ['let o = objects.get(rel);', 'let o = undefined;'],
   pin: ["const victim = [...objects.values()].filter(o => objectPriority(o) < PRIORITY[s.consumer])", "const victim = [...objects.values()].filter(o => false)"],
   root: ['if (absent || !await loadRoot()) return;', 'if (!needs.length || absent || !await loadRoot()) return;'],
-  rootcancel: ['if (!file) { rootPromise = undefined; return undefined; }', 'if (!file) return undefined;'],
+  rootcancel: ['if (!file || task.controller.signal.aborted || rootTask !== task) return undefined;', "if (!file || task.controller.signal.aborted || rootTask !== task) { markAbsent(new Error('cancelled root cannot retry')); return undefined; }"],
   overlap: ['o.reserved += entry.dec; reservedBytes += entry.dec;', 'o.reserved += 0; reservedBytes += 0;'],
   discard: ['object.images.push(await decode(frame)); frame.rgba = null;', 'object.images.push(await decode(frame));'],
   overlapcap: ['if (!owner || !admit(entry.dec, owner)) {', 'if (!owner) {'],

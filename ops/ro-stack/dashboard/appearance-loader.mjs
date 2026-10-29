@@ -25,7 +25,7 @@ export function createAppearanceLoader({ rootUrl, expectedRoot = rootUrl, fetch:
   const base = new URL(rootUrl, globalThis.location?.href ?? 'https://appearance.invalid/');
   storePath(base.pathname.split('/').pop(), 'root');
   const consumers = new Map(), objects = new Map(), shards = new Map(), views = new Map(), failures = new Map(), listeners = new Set(), queue = [];
-  let root, descriptors, rootPromise, rootEncoded = 0, absent = false, logged = false, active = 0, peakActive = 0, decodedBytes = 0, reservedBytes = 0, clock = 0;
+  let root, descriptors, rootTask, rootEncoded = 0, absent = false, logged = false, active = 0, peakActive = 0, decodedBytes = 0, reservedBytes = 0, clock = 0;
   const alive = s => consumers.get(s.consumer) === s;
   const wanted = (s, key) => alive(s) && s.needs.has(key) && !s.rejected.has(key);
   const emit = (type, event) => { for (const l of Array.from(listeners)) { try { l[type]?.(event); } catch { /* observer cannot break accounting */ } } };
@@ -83,27 +83,39 @@ export function createAppearanceLoader({ rootUrl, expectedRoot = rootUrl, fetch:
     }, live, priority);
   }
   function loadRoot() {
-    if (!rootPromise) rootPromise = (async () => {
-      check(rootUrl === expectedRoot, 'root generation mismatch');
-      const file = await fetchBytes(base.href, 16384, 4 * 1048576, () => consumers.size > 0, () => 6);
-      if (!file) { rootPromise = undefined; return undefined; }
-      const value = parseJson(file.bytes); descriptors = validateAppearanceRoot(value); root = value; rootEncoded = file.enc; return root;
-    })().catch(error => { markAbsent(error); return undefined; });
-    return rootPromise;
+    if (root) return Promise.resolve(root);
+    if (!rootTask) {
+      const task = { controller: new AbortController(), done: false }; rootTask = task;
+      task.promise = (async () => {
+        check(rootUrl === expectedRoot, 'root generation mismatch');
+        const file = await fetchBytes(base.href, 16384, 4 * 1048576, () => rootTask === task && consumers.size > 0, () => 6, undefined, task.controller.signal);
+        if (!file || task.controller.signal.aborted || rootTask !== task) return undefined;
+        const value = parseJson(file.bytes); descriptors = validateAppearanceRoot(value); root = value; rootEncoded = file.enc; return root;
+      })().catch(error => { if (!task.controller.signal.aborted && rootTask === task) markAbsent(error); return undefined; }).finally(() => {
+        task.done = true; if (rootTask === task && !root) rootTask = undefined;
+      });
+    }
+    return rootTask.promise;
   }
   function shardFor(k) {
     if (k.kind === 'body' || k.kind === 'robe') return root.shards.jobsex[`${k.kind === 'body' ? k.id : k.job}-${k.sex}`];
     return root.shards[k.kind]?.find(([, lo, hi]) => k.id >= lo && k.id <= hi)?.[0];
   }
+  const shardWanted = rel => [...consumers.values()].some(s => [...s.needs].some(([key, k]) => wanted(s, key) && shardFor(k) === rel));
+  function pruneIndexes() {
+    // Detach before abort: a new request must never inherit the cancelled promise,
+    // and the old task's completion must never remove a replacement task.
+    if (!consumers.size && rootTask && !rootTask.done) { const task = rootTask; rootTask = undefined; task.controller.abort(); }
+    for (const [rel, row] of shards) if (!row.done && !shardWanted(rel)) { shards.delete(rel); row.controller.abort(); }
+  }
   function loadShard(rel) {
     if (shards.has(rel)) { const row = shards.get(rel); shards.delete(rel); shards.set(rel, row); return row.promise; }
-    const row = { done: false };
+    const row = { done: false, controller: new AbortController() }; shards.set(rel, row);
     row.promise = (async () => {
-      const file = await fetchBytes(new URL(rel, base).href, 8192, 4 * 1048576, () => [...consumers.values()].some(s => [...s.needs.values()].some(k => shardFor(k) === rel)), () => 6);
-      if (!file) { shards.delete(rel); return undefined; }
+      const file = await fetchBytes(new URL(rel, base).href, 8192, 4 * 1048576, () => shards.get(rel) === row && shardWanted(rel), () => 6, undefined, row.controller.signal);
+      if (!file || row.controller.signal.aborted || shards.get(rel) !== row) { if (shards.get(rel) === row) shards.delete(rel); return undefined; }
       const value = parseJson(file.bytes); validateAppearanceShard(value, descriptors.get(rel), root.limits); return { shard: value, enc: file.enc };
-    })().catch(error => { markAbsent(error); return undefined; }).finally(() => { row.done = true; });
-    shards.set(rel, row);
+    })().catch(error => { if (!row.controller.signal.aborted && shards.get(rel) === row) markAbsent(error); return undefined; }).finally(() => { row.done = true; });
     if (shards.size > MAX_SHARDS) for (const [key, value] of shards) if (value.done && key !== rel) { shards.delete(key); if (shards.size <= MAX_SHARDS) break; }
     return row.promise;
   }
@@ -205,11 +217,13 @@ export function createAppearanceLoader({ rootUrl, expectedRoot = rootUrl, fetch:
     });
     return o.promise.then(object => { if (object && !o.cancelled) { bind(object, ref); return object; } return undefined; });
   }
+  function unpin(s) {
+    for (const o of Array.from(objects.values())) { o.pins.delete(s); if (o.status !== 'ready' && !hasPins(o)) evict(o); }
+    pruneIndexes(); pump();
+  }
   function release(consumer) {
     const s = consumers.get(consumer); if (!s) return;
-    consumers.delete(consumer);
-    for (const o of Array.from(objects.values())) { o.pins.delete(s); if (o.status !== 'ready' && !hasPins(o)) evict(o); }
-    pump();
+    consumers.delete(consumer); unpin(s);
   }
   async function request(consumer, needs, generation) {
     check(Object.hasOwn(PRIORITY, consumer), 'invalid consumer'); check(Array.isArray(needs) && needs.length <= MAX_NEEDS, 'needs budget exceeded');
@@ -220,8 +234,10 @@ export function createAppearanceLoader({ rootUrl, expectedRoot = rootUrl, fetch:
     check(new Set([...(old?.rejected ?? []), ...normalized.keys()]).size <= MAX_NEEDS, 'consumer lifetime needs budget exceeded; release required');
     if (old && old.generation === generation && normalized.size === old.needs.size && [...normalized.keys()].every(k => old.needs.has(k))) return old.promise;
     // Rejections survive changes within one consumer lifetime; release explicitly opens admission again.
-    const rejected = old?.rejected ?? new Set(); release(consumer);
+    const rejected = old?.rejected ?? new Set();
+    // Install replacement interest atomically before pruning the previous generation.
     const s = { consumer, generation, needs: normalized, rejected }; consumers.set(consumer, s);
+    if (old) unpin(old);
     s.promise = (async () => {
       if (absent || !await loadRoot()) return;
       if (!alive(s) || absent) return;
