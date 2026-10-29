@@ -1,0 +1,64 @@
+// Synthetic lobby assets for browser tests: the private sin films are not in Git, so an 8 s stand-in film, its poster and an
+// /api/auction/assets/manifest.json are served through Playwright routes. The film draws a magenta "character" at the manifest
+// idleFocus (0 to 5.0 s and after 7.35 s) and at shockFocus (5.0 to 7.35 s), with the clock burnt in.
+// Needs `sharp` and the ffmpeg that ships with Playwright (FFMPEG overrides the path).
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {spawn} from 'node:child_process';
+import {createRequire} from 'node:module';
+const require = createRequire(import.meta.url), sharp = require('sharp');
+
+export const IDLE = [0.3, 0.55], SHOCK = [0.7, 0.45];
+const W = 640, H = 360, FPS = 30;
+export const NAMES = ['傲慢', '憤怒', '嫉妒', '貪婪', '色慾', '暴食', '怠惰'];
+export const IDS = ['pride', 'wrath', 'envy', 'greed', 'lust', 'gluttony', 'sloth'];
+// Taipei weekday: Wednesday 23:59:59 and Sunday 23:59:59 (UTC+8).
+export const WEDNESDAY = '2026-10-28T15:59:59Z', SUNDAY = '2026-11-01T15:59:59Z';
+
+const frameSvg = t => {
+  const shock = t >= 5.0 && t < 7.35, [fx, fy] = shock ? SHOCK : IDLE, cx = fx * W, cy = fy * H;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><rect width="${W}" height="${H}" fill="${shock ? '#1d3b2a' : '#1c2433'}"/>` +
+    Array.from({length: 15}, (_, i) => `<line x1="${i * 46}" y1="0" x2="${i * 46}" y2="${H}" stroke="#ffffff22"/>`).join('') +
+    `<circle cx="${cx}" cy="${cy - 45}" r="22" fill="#ff00ff"/><rect x="${cx - 24}" y="${cy - 20}" width="48" height="90" rx="8" fill="#ff00ff"/>` +
+    `<text x="10" y="24" font-size="20" fill="#fff" font-family="Arial">t=${t.toFixed(2)}</text></svg>`;
+};
+
+// Encodes the film once per directory; later runs (the mutation test runs many) reuse the file.
+export async function ensureFilm(dir) {
+  await fs.mkdir(dir, {recursive: true});
+  const file = path.join(dir, 'film.webm');
+  const have = await fs.stat(file).then(s => s.size > 0, () => false);
+  if (!have) {
+    const ffmpeg = process.env.FFMPEG || path.join(process.env.LOCALAPPDATA || '', 'ms-playwright/ffmpeg-1013/ffmpeg-win64.exe');
+    const part = file + '.part';
+    const proc = spawn(ffmpeg, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', String(FPS), '-i', 'pipe:0', '-c:v', 'libvpx-vp9', '-g', '15', '-b:v', '600k', '-pix_fmt', 'yuv420p', '-f', 'webm', part], {stdio: ['pipe', 'inherit', 'inherit']});
+    const closed = new Promise((resolve, reject) => proc.on('close', code => code === 0 ? resolve() : reject(new Error('ffmpeg ' + code))));
+    for (let i = 0; i < 8 * FPS; i++) {
+      const jpeg = await sharp(Buffer.from(frameSvg(i / FPS))).jpeg({quality: 92}).toBuffer();
+      if (!proc.stdin.write(jpeg)) await new Promise(r => proc.stdin.once('drain', r));
+    }
+    proc.stdin.end(); await closed;
+    await fs.rename(part, file);
+  }
+  return {film: await fs.readFile(file), poster: await sharp(Buffer.from(frameSvg(0))).jpeg().toBuffer()};
+}
+
+const sinEntry = i => ({weekday: i + 1, id: IDS[i], name: NAMES[i], video: `films/sin-${i + 1}-${IDS[i]}.mp4`, poster: `films/sin-${i + 1}-${IDS[i]}-poster.jpg`, idleFocus: IDLE, shockFocus: SHOCK});
+export const manifest = (patch = {}) => ({weekdayTimezone: 'Asia/Taipei', timeline: {greetFrom: 1.6, greetTo: 4.1, shockAt: 5, shockHit: 5.18, returnAt: 7.35}, sins: IDS.map((_id, i) => sinEntry(i)), ...patch});
+
+// Range-aware fulfil: a video element seeks with Range requests.
+function ranged(route, body, type) {
+  const range = /^bytes=(\d+)-(\d*)$/.exec(route.request().headers().range || '');
+  if (!range) return route.fulfill({status: 200, headers: {'content-type': type, 'accept-ranges': 'bytes'}, body});
+  const start = +range[1], end = range[2] ? Math.min(+range[2], body.length - 1) : body.length - 1;
+  return route.fulfill({status: 206, headers: {'content-type': type, 'accept-ranges': 'bytes', 'content-range': `bytes ${start}-${end}/${body.length}`}, body: body.subarray(start, end + 1)});
+}
+
+// manifestBody: an object (served as JSON), a string (served raw, for malformed bodies) or null (404).
+export async function installLobbyAssets(context, {film, poster}, {manifestBody = manifest()} = {}) {
+  await context.route('**/api/auction/assets/manifest.json', route => manifestBody === null ? route.fulfill({status: 404, body: ''})
+    : route.fulfill({contentType: 'application/json', body: typeof manifestBody === 'string' ? manifestBody : JSON.stringify(manifestBody)}));
+  await context.route('**/api/auction/assets/films/*', route => /\.mp4$/.test(route.request().url()) ? ranged(route, film, 'video/webm') : route.fulfill({contentType: 'image/jpeg', body: poster}));
+  // The Valkyrie NPC showcase plays through the same stand-in.
+  await context.route('**/assets/ui-themes/valkyrie/*', route => /\.mp4$/.test(route.request().url()) ? ranged(route, film, 'video/webm') : route.fulfill({contentType: 'image/jpeg', body: poster}));
+}

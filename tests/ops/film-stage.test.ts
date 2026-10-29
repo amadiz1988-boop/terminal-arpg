@@ -211,3 +211,41 @@ describe('coverFocusPosition (object-position that centres a point of a cover-fi
     expect([x, y]).toEqual([30, expect.closeTo(55, 5)]);
   });
 });
+
+describe('filmStage onShockWindow (the lobby steps its UI back while a sin film is in its shock segment)', () => {
+  const open = async (extra: Record<string, unknown> = {}) => {
+    const filmStage = await loaded(), seen: boolean[] = [];
+    const stage = filmStage(node('div'), {film: FILM, timing: TIMING, ambient: 'full-loop', music: false, className: 'lobby', onShockWindow: (active: boolean) => seen.push(active), ...extra});
+    return {stage, seen};
+  };
+
+  it('reports entering at shockAt and leaving at shockEnd from the video clock, once per crossing', async () => {
+    const {stage, seen} = await open();
+    const at = (time: number) => { stage.video.currentTime = time; stage.video.listeners.timeupdate[0]({}); };
+    at(0.5); at(4.99);
+    expect(seen).toEqual([]);
+    at(5.0); at(6.2); at(7.34);
+    expect(seen).toEqual([true]);
+    at(7.35); at(7.9); at(0.2);
+    expect(seen).toEqual([true, false]);
+    at(5.4);
+    expect(seen).toEqual([true, false, true]);
+  });
+
+  it('reports a seek into the shock segment (a click calls shock())', async () => {
+    const {stage, seen} = await open();
+    stage.video.readyState = 1; stage.shock();
+    stage.video.listeners.seeked[0]({});
+    expect(seen).toEqual([true]);
+  });
+
+  it('needs no focus, and without the option nothing is watched (Valkyrie unchanged)', async () => {
+    const {stage, seen} = await open({focus: undefined});
+    stage.video.currentTime = 6; stage.video.listeners.timeupdate[0]({});
+    expect(seen).toEqual([true]);
+    const filmStage = await loaded();
+    const plain = filmStage(node('div'), {film: FILM, timing: TIMING, className: 'lobby'});
+    expect(plain.video.listeners.timeupdate).toBeUndefined();
+    expect(plain.video.listeners.seeked).toBeUndefined();
+  });
+});
