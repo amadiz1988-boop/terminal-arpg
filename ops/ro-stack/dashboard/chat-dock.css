@@ -1,0 +1,91 @@
+/* G8L-211 P1-E chat dock (chat-dock.mjs). Every rule needs [data-dock], which only the script sets, so a page
+   without it keeps the in-flow chat window. The window itself stays the shared glass .window; the collapsed
+   icon is the shared .glass-pane. Positions follow DESIGN 6.4 through the P1-0 variables. */
+#game {
+  /* Top edge of the bottom bar; the dock rests on it. */
+  --chat-dock-base: calc(var(--bottom-bar-h) + env(safe-area-inset-bottom));
+}
+
+.chat-dock-toggle[hidden], .chat-dock-dot[hidden] { display: none; }
+.chat-dock-minimize { display: none; }
+
+/* Collapsed: a 40px glass icon inside a 44px touch target, 8px above the bottom bar. */
+.chat-dock-toggle {
+  position: fixed;
+  z-index: 18;
+  left: max(4px, env(safe-area-inset-left));
+  bottom: calc(var(--chat-dock-base) + 8px);
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #23324a;
+  cursor: pointer;
+}
+.chat-dock-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin: 2px;
+  border-radius: 50%;
+}
+.chat-dock-icon svg { width: 22px; height: 22px; }
+.chat-dock-dot {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #e0312f;
+  box-shadow: 0 0 0 2px #fff;
+}
+
+/* Open: the chat window leaves the page flow. */
+#game > .social-window[data-dock='closed'] { display: none !important; }
+#game > .social-window[data-dock='open'] {
+  position: fixed;
+  z-index: 18;
+  left: 0;
+  right: 0;
+  bottom: var(--chat-dock-base);
+  display: flex;
+  flex-direction: column;
+  max-height: 60dvh;
+  border-radius: 12px 12px 0 0;
+}
+/* While typing on a phone the bottom bar is hidden (mobile-nav.css), so the sheet drops to the Home bar or
+   sits on the keyboard, whichever is higher. */
+body.chat-typing #game > .social-window[data-dock='open'] {
+  bottom: max(var(--chat-dock-kb, 0px), env(safe-area-inset-bottom));
+}
+#game > .social-window[data-dock='open'] .chat-feed { flex: 1 1 138px; height: auto; min-height: 96px; }
+#game > .social-window[data-dock='open'] > :not(.titlebar, .chat-feed) { flex: 0 0 auto; }
+#game > .social-window[data-dock] > .titlebar { min-height: 44px; }
+#game > .social-window[data-dock] .chat-dock-minimize {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0 0 0 7px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+@media (min-width: 721px) {
+  .chat-dock-toggle { left: 16px; bottom: calc(var(--bottom-bar-h) + 8px); }
+  #game > .social-window[data-dock='open'] {
+    left: 16px;
+    right: auto;
+    width: min(440px, calc(100vw - 32px));
+    bottom: calc(var(--bottom-bar-h) + 8px);
+    border-radius: 12px;
+  }
+}

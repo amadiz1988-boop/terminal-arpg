@@ -216,6 +216,14 @@
     "kind": "前端需要"
   },
   {
+    "path": "chat-dock.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "chat-dock.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "chat-emotes.css",
     "kind": "前端需要"
   },

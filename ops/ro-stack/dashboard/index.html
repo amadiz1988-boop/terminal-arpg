@@ -35,6 +35,7 @@
     <link rel="stylesheet" href="/character-create-glass.css" />
     <link rel="stylesheet" href="/login-register.css" />
     <link rel="stylesheet" href="/mail-panel.css" />
+    <link rel="stylesheet" href="/chat-dock.css" />
     <link rel="stylesheet" href="/world-tree-minimap.css" />
     <link rel="stylesheet" href="/odin-eye.css" />
   </head>
@@ -344,9 +345,10 @@
           </div>
         </div>
       </section>
-      <section class="window social-window" aria-label="玩家對話欄">
+      <section id="chatDock" class="window social-window" aria-label="玩家對話欄">
         <div class="titlebar">
           <span>對話欄</span><span id="chatChannel">檢視：全部訊息</span>
+          <button id="chatDockMinimize" class="chat-dock-minimize" type="button" aria-label="縮小對話欄">縮小</button>
         </div>
         <div
           id="chatChannels"
@@ -482,6 +484,10 @@
           >文字由遊戲伺服器回送後顯示；語音最長 30 秒、最大 1 MB。</small
         >
       </section>
+      <button id="chatDockToggle" class="chat-dock-toggle" type="button" aria-label="開啟對話欄" aria-expanded="false" aria-controls="chatDock" hidden>
+        <span class="chat-dock-icon glass-pane"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg></span>
+        <span id="chatDockDot" class="chat-dock-dot" role="status" aria-label="有未讀密語" hidden></span>
+      </button>
       <nav class="tabs">
         <button class="active" data-tab="hunt">掛機</button
         ><button data-tab="quests">世界樹</button
@@ -1422,6 +1428,7 @@
     <script type="module" src="/teleport-reason-messages.mjs"></script>
     <script type="module" src="/gacha-shell.mjs"></script>
     <script src="/chat-unread.js" defer></script>
+    <script type="module" src="/chat-dock.mjs"></script>
     <script type="module" src="/chat-emotes.mjs"></script>
     <script src="/mobile-nav.js" defer></script>
     <script src="/game-background.js" defer></script>

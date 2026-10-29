@@ -158,13 +158,14 @@ try {
     allVisibility.dispatchEvent(new Event('change',{bubbles:true}));
     const allCanClose=document.querySelector('[data-chat-channel=all]').hidden;
     const visibleCount=buttons.filter((button)=>!button.hidden).length;
-    const fold=document.querySelector('.social-window .window-fold-button');
-    fold.click();
-    const collapsed=document.querySelector('.social-window').classList.contains('window-collapsed');
-    const collapsedIcon=getComputedStyle(fold).backgroundImage;
-    fold.click();
-    const expanded=!document.querySelector('.social-window').classList.contains('window-collapsed');
-    const expandedIcon=getComputedStyle(fold).backgroundImage;
+    const dock=document.querySelector('#chatDock'),toggle=document.querySelector('#chatDockToggle'),minimize=document.querySelector('#chatDockMinimize');
+    if(dock.dataset.dock!=='open')toggle.click();
+    minimize.click();
+    const collapsed=dock.dataset.dock==='closed'&&getComputedStyle(dock).display==='none';
+    const collapsedIcon=getComputedStyle(toggle).display;
+    toggle.click();
+    const expanded=dock.dataset.dock==='open'&&getComputedStyle(dock).display!=='none';
+    const expandedIcon=getComputedStyle(minimize).display;
     const badgeRows=Object.keys(chatChannelBadges).map((channel)=>{
       const row=socialNode({
         at:Date.now(),
@@ -295,8 +296,8 @@ try {
     channelUi.visibleCount >= 1 &&
     channelUi.collapsed &&
     channelUi.expanded &&
-    channelUi.collapsedIcon.includes('chat_open.png') &&
-    channelUi.expandedIcon.includes('chat_close.png') &&
+    channelUi.collapsedIcon!=='none' &&
+    channelUi.expandedIcon!=='none' &&
     channelUi.badgeRows.every((row)=>expectedLabels[row.channel]===row.label) &&
     Object.entries(expectedCustomColors).every(([channel,color])=>
       channelUi.badgeRows.some((row)=>row.channel===channel && row.background===color)

@@ -311,6 +311,7 @@ try {
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
   const layout = await evaluate(`(() => {
+    if (document.querySelector('#chatDock').dataset.dock !== 'open') document.querySelector('#chatDockToggle').click();
     const basic = document.querySelector('.basic').closest('.window');
     const chat = document.querySelector('.social-window');
     const feed = document.querySelector('#chatFeed');
