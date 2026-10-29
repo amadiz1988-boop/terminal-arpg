@@ -35,10 +35,24 @@ export function createTopBar(doc) {
   const paintZeny = () => set('topBarZeny', zeny === null ? '—' : zenyFull ? zeny.toLocaleString('en-US') : formatZeny(zeny));
   $('topBarZeny').addEventListener('click', () => { zenyFull = !zenyFull; $('topBarZeny').setAttribute('aria-expanded', String(zenyFull)); paintZeny(); });
   const menu = $('topBarMenu'), more = $('topBarMore');
-  const toggleMenu = open => { menu.hidden = !open; more.setAttribute('aria-expanded', String(open)); };
+  // 更多 = the RO Escape window: the existing 系統 page, 登出 and the server lamp live in #topBarMenu (index.html), nothing is copied.
+  const focusable = () => [...menu.querySelectorAll('button, [href], input, select, textarea')].filter(el => !el.disabled && el.getClientRects().length);
+  const toggleMenu = (open, restoreFocus = false) => {
+    menu.hidden = !open; more.setAttribute('aria-expanded', String(open));
+    if (open) (menu.querySelector('[role=tab].active') ?? focusable()[0])?.focus({preventScroll: true}); // never 登出: a second Enter must not log the player out
+    else if (restoreFocus) more.focus({preventScroll: true});
+  };
   more.addEventListener('click', () => toggleMenu(menu.hidden));
   doc.addEventListener('click', event => { if (!menu.hidden && !bar.contains(event.target)) toggleMenu(false); });
-  doc.addEventListener('keydown', event => { if (event.key === 'Escape' && !menu.hidden) { toggleMenu(false); more.focus(); } });
+  doc.addEventListener('keydown', event => {
+    if (menu.hidden) return;
+    if (event.key === 'Escape') { event.preventDefault(); toggleMenu(false, true); return; }
+    if (event.key !== 'Tab') return;
+    const items = focusable(), first = items[0], last = items.at(-1); // Tab wraps inside the open menu
+    if (!first || !menu.contains(doc.activeElement)) { event.preventDefault(); first?.focus(); }
+    else if (event.shiftKey && doc.activeElement === first) { event.preventDefault(); last.focus(); }
+    else if (!event.shiftKey && doc.activeElement === last) { event.preventDefault(); first.focus(); }
+  });
   doc.defaultView.addEventListener('auction:mail-summary', ({detail}) => {
     const text = mailDot(detail);
     if (text === null) return;

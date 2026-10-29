@@ -1,20 +1,18 @@
 /* Approved mobile floating glass navigation. */
-#game .nav-ico, #game .nav-more-button, .nav-backdrop { display: none; }
+#game .nav-ico { display: none; }
 @media (max-width: 720px) {
   body.nav-sheet-mode #game { padding-bottom: calc(96px + env(safe-area-inset-bottom)) !important; }
   body.nav-sheet-mode #game .tabs {
     display: grid !important;
-    grid-template-columns: repeat(5, 1fr) !important;
+    grid-template-columns: repeat(4, 1fr) !important;
     gap: 2px;
     z-index: 20 !important;
     font-family: -apple-system, 'SF Pro Text', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
   }
-  body.nav-sheet-mode:not(.nav-sheet-open) #game .tabs > button:not(.nav-primary):not(.nav-more-button) { display: none !important; }
+  body.nav-sheet-mode #game .tabs > button:not(.nav-primary) { display: none !important; }
   /* G8L-243: the floating bar would cover the chat input above the on-screen keyboard. */
   body.nav-sheet-mode.chat-typing #game .tabs { display: none !important; }
-  body.nav-sheet-mode #game .tabs > .nav-more-button { order: 99; }
-  /* G8L-108 bar order: 掛機, 世界樹, 道具, 裝備, then the rest inside 更多. */
-  body.nav-sheet-mode #game .tabs > button:not(.nav-more-button) { order: 10; }
+  /* G8L-108 bar order: 掛機, 世界樹, 道具, 裝備. */
   body.nav-sheet-mode #game .tabs > button[data-nav-order="0"] { order: 0; }
   body.nav-sheet-mode #game .tabs > button[data-nav-order="1"] { order: 1; }
   body.nav-sheet-mode #game .tabs > button[data-nav-order="2"] { order: 2; }
@@ -57,62 +55,6 @@
     background: rgb(255 255 255 / 82%) !important;
     color: #0a66d8 !important;
     box-shadow: 0 3px 10px rgb(10 20 40 / 16%) !important;
-  }
-
-  /* 更多 sheet: grabber, app style icon tiles, dimmed page. */
-  .nav-backdrop { display: none; }
-  body.nav-sheet-open .nav-backdrop {
-    display: block;
-    position: fixed;
-    inset: 0;
-    z-index: 19;
-    background: rgb(8 14 26 / 38%);
-    -webkit-backdrop-filter: blur(2px);
-    backdrop-filter: blur(2px);
-  }
-  body.nav-sheet-open #game .tabs {
-    display: grid !important;
-    grid-template-columns: repeat(4, 1fr) !important;
-    gap: 14px 6px !important;
-    left: 8px !important;
-    right: 8px !important;
-    bottom: calc(8px + env(safe-area-inset-bottom)) !important;
-    padding: 10px 14px 20px !important;
-    max-height: calc(100dvh - 32px - env(safe-area-inset-bottom));
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    border: 1px solid rgb(255 255 255 / 60%) !important;
-    border-radius: 28px !important;
-    background: rgb(246 247 251 / 84%) !important;
-    -webkit-backdrop-filter: blur(26px) saturate(180%);
-    backdrop-filter: blur(26px) saturate(180%);
-    box-shadow: 0 -6px 30px rgb(10 20 40 / 25%);
-  }
-  body.nav-sheet-open #game .tabs::before {
-    content: '';
-    grid-column: 1 / -1;
-    justify-self: center;
-    width: 38px;
-    height: 5px;
-    margin-bottom: 4px;
-    border-radius: 3px;
-    background: rgb(60 60 67 / 28%);
-  }
-  body.nav-sheet-open #game .tabs > .nav-more-button { display: none !important; }
-  body.nav-sheet-open #game .tabs > button { gap: 6px; color: #1c2533 !important; min-height: 0; background: transparent !important; box-shadow: none !important; }
-  body.nav-sheet-open #game .tabs .nav-ico {
-    width: 56px;
-    height: 56px;
-    border-radius: 16px;
-    background: rgb(255 255 255 / 92%);
-    color: #3a6fd8;
-    box-shadow: 0 2px 8px rgb(10 20 40 / 10%);
-  }
-  body.nav-sheet-open #game .tabs .nav-ico svg { width: 27px; height: 27px; }
-  body.nav-sheet-open #game .tabs .nav-lbl { display: inline !important; font-size: 12px; }
-  body.nav-sheet-open #game .tabs > button.active .nav-ico {
-    background: linear-gradient(160deg, #5aa2ff, #1f6ae0);
-    color: #fff;
   }
 }
 
@@ -169,4 +111,4 @@ body { min-height: 100dvh; }
 /* Mail reminders survive navigation icon redecoration. */
 .nav-mail-badge { position:absolute; top:2px; right:5px; color:#d23b47; font-size:14px; font-weight:700; line-height:18px; pointer-events:none; }
 .nav-mail-badge[hidden] { display:none; }
-#game .tabs > button[data-tab="mail"], #game .tabs > .nav-more-button { position:relative; }
+#game .tabs > button[data-tab="mail"] { position:relative; }

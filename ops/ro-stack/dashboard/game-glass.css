@@ -836,10 +836,6 @@ body:has(#game:not(.hidden)) {
 :root[data-ui-theme]:not([data-ui-theme='default']) body.nav-sheet-mode #game .tabs > button.active .nav-ico {
   color: var(--ui-theme-bar-bottom) !important;
 }
-:root[data-ui-theme]:not([data-ui-theme='default']) body.nav-sheet-open #game .tabs > button.active .nav-ico {
-  background: linear-gradient(160deg, var(--ui-theme-bar-top), var(--ui-theme-bar-bottom));
-  color: #fff !important;
-}
 :root[data-ui-theme]:not([data-ui-theme='default']) #game .window-fold-button::after {
   border-color: var(--ui-theme-bar-bottom);
 }
