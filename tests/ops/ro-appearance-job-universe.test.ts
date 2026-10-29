@@ -1,5 +1,10 @@
 import { it, expect } from 'vitest';
-import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { fixture } from '../../scripts/lib/ro-appearance-contract-case.mjs';
+import { sha256 } from '../../scripts/lib/ro-appearance-pack.mjs';
+import { readAppearance } from '../../scripts/lib/ro-appearance-consumer.mjs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { deriveUniverse, UNIVERSE_PATH } from '../../scripts/build-ro-job-universe.mjs';
@@ -63,3 +68,26 @@ it('universe is derived from Native rules, the retired academy route and riding 
   expect(ignoredWebIds).toEqual([{ id: 3, key: 'ninja' }]);
   expect(() => deriveUniverse({ ...native, runtime: 'row.next_job = row.next_job;' }, resolver)).toThrow(/sex branch/);
 });
+
+it('oracle acceptance selection builds robes for a riding body key', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'rap-jobs-sel-'));
+  try {
+    const raw = join(dir, 'raw'), data = fixture(); mkdirSync(join(raw, 'fixture'), { recursive: true });
+    const files: Record<string, unknown> = {};
+    for (const [path, bytes] of Object.entries({ 'robe.spr': data.spr, 'robe.act': data.act })) {
+      writeFileSync(join(raw, 'fixture', path), bytes); files[path] = { variants: [{ source: 'fixture.grf', safePath: path, sha256: sha256(bytes) }] };
+    }
+    const robe = { view: 16, sex: 'male', jobId: 21, jobKey: 'crusader:normal-mount', complete: true, files: ['robe.spr', 'robe.act'], jobSprCandidate: 'robe.spr', sharedSprCandidate: 'shared.spr' };
+    writeFileSync(join(dir, 'inventory.json'), JSON.stringify({ files, categories: { head: { records: [] }, hair: { records: [] }, body: { records: [] }, robe: { records: [robe] } }, paletteCounts: {} }));
+    writeFileSync(join(dir, 'selection.json'), JSON.stringify({ robe: { jobs: ['crusader:normal-mount'], ids: [16] }, jobMap: { 21: 'crusader_normal_mount' } }));
+    const cli = fileURLToPath(new URL('../../scripts/build-ro-appearance.mjs', import.meta.url)), oracle = fileURLToPath(new URL('../../scripts/lib/ro-client-image.mjs', import.meta.url));
+    const r = spawnSync(process.execPath, ['--max-old-space-size=512', cli, '--inventory', join(dir, 'inventory.json'), '--raw', raw, '--selection', join(dir, 'selection.json'), '--oracle', oracle, '--out', join(dir, 'out')], { encoding: 'utf8', timeout: 60000 });
+    expect(r.error).toBeUndefined();
+    expect(r.status, r.stderr).toBe(0);
+    const result = JSON.parse(r.stdout);
+    expect(result.entries).toBe(1);
+    expect(result.goldenDirections).toBeGreaterThan(0);
+    const { root, shards } = await readAppearance(join(dir, 'out', 'store-a'), result.rootRel);
+    expect(shards.get(root.shards.jobsex['crusader_normal_mount-male']).robe['16'].spr).toBe('job');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}, 65000);
