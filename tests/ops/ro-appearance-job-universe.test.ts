@@ -10,29 +10,31 @@ import { join } from 'node:path';
 import { deriveUniverse, UNIVERSE_PATH } from '../../scripts/build-ro-job-universe.mjs';
 import { inventoryMaps, jobUniverseGaps, jobKey, runInventoryBuild } from '../../scripts/lib/ro-appearance-inventory.mjs';
 
-const universe = JSON.parse(readFileSync(UNIVERSE_PATH, 'utf8'));
+type Job = { id: number; key: string; sexes: string[]; kind: string };
+type Body = { jobId: number; jobKey: string; sex: string };
+const universe: { jobs: Job[]; ignoredWebIds: { id: number }[] } = JSON.parse(readFileSync(UNIVERSE_PATH, 'utf8'));
 const web = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
-const inventoryFor = (jobs: typeof universe.jobs) => ({
-  categories: { hair: { records: [] }, body: { records: jobs.flatMap((j: { id: number; key: string; sexes: string[] }) => j.sexes.map(sex => ({ jobId: j.id, jobKey: j.key, sex }))) } },
+const inventoryFor = (jobs: Job[]): { hairMap: object; categories: { hair: { records: never[] }; body: { records: Body[] } } } => ({
+  categories: { hair: { records: [] }, body: { records: jobs.flatMap((j: Job) => j.sexes.map(sex => ({ jobId: j.id, jobKey: j.key, sex }))) } },
   hairMap: { male: [], female: [] }, });
-const identities = universe.jobs.flatMap((j: { id: number; key: string; sexes: string[] }) => j.sexes.map(sex => ({ ...j, sex })));
+const identities = universe.jobs.flatMap((j: Job) => j.sexes.map(sex => ({ ...j, sex })));
 
 it('job universe covers every job the Web job change surface and body key table name', () => {
-  const ids = new Set(universe.jobs.map((j: { id: number }) => j.id));
+  const ids = new Set(universe.jobs.map((j: Job) => j.id));
   const changeIds = [...web('ops/ro-stack/dashboard/job-change-ui.mjs').match(/JOB_NAMES = Object\.freeze\(\{([\s\S]*?)\}\)/)![1].matchAll(/(\d+): '/g)].map(m => Number(m[1]));
   expect(changeIds.length).toBeGreaterThan(19);
   for (const id of changeIds) expect(ids.has(id), `job ${id}`).toBe(true);
-  const keys = [...web('ops/ro-stack/dashboard/ro-asset-resolver.js').match(/const jobs = \{([\s\S]*?)\};/)![1].matchAll(/(\d+): '([a-z]+)'/g)].map(m => [Number(m[1]), m[2]]);
+  const keys = [...web('ops/ro-stack/dashboard/ro-asset-resolver.js').match(/const jobs = \{([\s\S]*?)\};/)![1].matchAll(/(\d+): '([a-z]+)'/g)].map(m => [Number(m[1]), m[2]] as [number, string]);
   const ignored = universe.ignoredWebIds.map((r: { id: number }) => r.id);
-  for (const [id, key] of keys) if (!ignored.includes(id)) expect(universe.jobs.find((j: { id: number }) => j.id === id)?.key, `job ${id}`).toBe(key);
-  expect(new Set(universe.jobs.map((j: { key: string }) => jobKey(j.key))).size).toBe(universe.jobs.length);
-  expect(universe.jobs.every((j: { sexes: string[] }) => j.sexes.length > 0)).toBe(true);
+  for (const [id, key] of keys) if (!ignored.includes(id)) expect(universe.jobs.find((j: Job) => j.id === id)?.key, `job ${id}`).toBe(key);
+  expect(new Set(universe.jobs.map((j: Job) => jobKey(j.key))).size).toBe(universe.jobs.length);
+  expect(universe.jobs.every((j: Job) => j.sexes.length > 0)).toBe(true);
 });
 
 it('jobMap covers the whole universe and removing any identity is reported', () => {
   const full = inventoryFor(universe.jobs);
   expect(jobUniverseGaps(universe, full)).toEqual([]);
-  const { jobMap } = inventoryMaps(full);
+  const { jobMap } = inventoryMaps(full) as unknown as { jobMap: Record<number, string> };
   for (const job of universe.jobs) expect(jobMap[job.id], `job ${job.id}`).toBe(jobKey(job.key));
   for (const gone of identities) {
     const inventory = { ...full, categories: { ...full.categories, body: { records: full.categories.body.records.filter(r => !(r.jobId === gone.id && r.sex === gone.sex)) } } };
@@ -45,7 +47,7 @@ it('jobMap covers the whole universe and removing any identity is reported', () 
 it('inventory build refuses an inventory that misses a universe identity', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'rap-jobs-'));
   try {
-    const inventory = inventoryFor(universe.jobs.filter((j: { id: number }) => j.id !== 20));
+    const inventory = inventoryFor(universe.jobs.filter((j: Job) => j.id !== 20));
     writeFileSync(join(dir, 'inventory.json'), JSON.stringify(inventory));
     await expect(runInventoryBuild({ inventory: join(dir, 'inventory.json'), out: join(dir, 'out'), assemble: 'true', 'job-universe': UNIVERSE_PATH }))
       .rejects.toThrow('JOB_UNIVERSE_UNCOVERED 20:dancer:female');

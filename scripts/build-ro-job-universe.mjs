@@ -45,7 +45,7 @@ export function deriveUniverse(native, resolverText) {
   rules.forEach((rule, i) => { for (const id of [rule.currentJob, rule.nextJob])
     add(id, { kind: 'base', status: 'open', evidence: [`${NATIVE.rules}:${lineOf(native.rules, at[i])}`] }); });
   if (!/pc_mapid2jobid\(map_job, sd\.status\.sex\)/.test(native.runtime)) throw Error('World Tree sex branch rule changed');
-  for (const job of [...jobs.values()]) {
+  for (const job of Array.from(jobs.values())) { // copied: add() inserts the other branch
     const branch = SEX_BRANCH[job.const]; if (!branch) continue;
     const other = ids.get(branch[0]);
     job.sexes = [branch[1]];
@@ -70,7 +70,7 @@ export function deriveUniverse(native, resolverText) {
   const rows = [...jobs.values()].sort((a, b) => a.id - b.id).map(job => {
     const baseKey = keys.get(job.kind === 'base' ? job.id : job.baseId);
     if (!baseKey) throw Error(`Web body key missing for job ${job.id}`);
-    return { ...job, key: job.kind === 'base' ? baseKey : `${baseKey}:${job.kind}`, evidence: [...new Set(job.evidence)].sort().concat(`${RESOLVER}:${tableLine}`) };
+    return { ...job, key: job.kind === 'base' ? baseKey : `${baseKey}:${job.kind}`, evidence: [...new Set(job.evidence)].sort((a, b) => a.localeCompare(b, 'en')).concat(`${RESOLVER}:${tableLine}`) };
   });
   if (new Set(rows.map(r => r.key)).size !== rows.length) throw Error('Duplicate job key');
   // Web keys whose id is not a player body (e.g. a mounted id keyed as a base job) are reported, not used.
