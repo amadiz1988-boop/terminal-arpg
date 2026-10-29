@@ -6,7 +6,7 @@
 //   Seven sins: read at run time from /api/auction/assets/manifest.json (same path as
 //     poc/auction-v1/app.js). Video, poster, timeline, weekday and focus come from the manifest (the user's asset, never edited);
 //     film-stage plays them as ambient 'full-loop' (native 8 s loop, a click calls shock()). Framing is focusMode 'subject': where the
-//     character is (point per segment; the file also holds the body box, which nothing reads yet) comes from our own
+//     character is (face rectangle per segment, centred by its middle; the file also holds the body box, which nothing reads yet) comes from our own
 //     lobby-showcase-layout.json keyed by sin id, and is held in the middle of the cover-fitted frame; a sin the layout does not list (or no layout) falls back to the focus points alone.
 //   NPCs: 卡普拉, 五疼遊戲, 女武神, 川普 reuse their existing stage and their own timeline.
 //     Excluded: 精煉兄弟 (the user said so) and 海姆達爾 (one-shot transition, not an idle loop).
@@ -26,7 +26,9 @@ const WEEKDAYS = Object.freeze({Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, 
 const SAFE_PATH = /^(?!.*\.\.)[A-Za-z0-9_][A-Za-z0-9_./-]*$/;
 const finite = value => typeof value === 'number' && Number.isFinite(value);
 const isPoint = value => Array.isArray(value) && value.length === 2 && value.every(v => finite(v) && v >= 0 && v <= 1);
-const segment = value => isPoint(value?.point) ? {point: value.point} : null;
+// The layout stores the FACE rectangle [left, top, right, bottom]; the lobby holds its middle (not the body) on the screen middle, so the subject point is the face centre.
+const isFace = v => Array.isArray(v) && v.length === 4 && v.every(n => finite(n) && n >= 0 && n <= 1) && v[0] < v[2] && v[1] < v[3];
+const segment = value => isFace(value?.face) ? {point: [(value.face[0] + value.face[2]) / 2, (value.face[1] + value.face[3]) / 2]} : null;
 // undefined: the layout has nothing for this sin (focus only); null: it has an entry but malformed or partial (the sin is dropped); else the subject.
 function subjectOf(layout, id) {
   const entry = layout?.sins?.[id];

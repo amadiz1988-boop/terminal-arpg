@@ -8,7 +8,12 @@ import {runSubjectChecks, VIEWPORTS} from './lib/lobby-subject-check.mjs';
 
 const mediaDir = process.env.LOBBY_OUT || path.resolve(import.meta.dirname, '../.local/lobby-subject');
 const [IPHONE] = VIEWPORTS;
+// A layout mutant edits the served JSON in memory: `to` may be a function of the file text.
+const moveFace = (sin, seg, bodyCentreX) => text => { const layout = JSON.parse(text), f = layout.sins[sin][seg].face, half = (f[2] - f[0]) / 2; layout.sins[sin][seg].face = [bodyCentreX - half, f[1], bodyCentreX + half, f[3]]; return JSON.stringify(layout); };
 const MUTANTS = [
+  ['the sloth idle face goes back to the old body-centre x 0.62 (the face is pushed under the right rail)', '/lobby-showcase-layout.json', null, moveFace('sloth', 'idle', 0.62), [IPHONE]],
+  ['the sloth shock face goes back to the old body-centre x 0.682', '/lobby-showcase-layout.json', null, moveFace('sloth', 'shock', 0.682), [IPHONE]],
+  ['the registry centres the face left edge, not its middle', '/lobby-npc-registry.mjs', '{point: [(value.face[0] + value.face[2]) / 2, (value.face[1] + value.face[3]) / 2]}', '{point: [value.face[0], (value.face[1] + value.face[3]) / 2]}', [IPHONE]],
   ['the shock segment follows shockFocus (the camera pivot) instead of the character', '/film-stage.mjs', 'const shock = subject.shock.point.map(', 'const shock = pivot.map(', [IPHONE]],
   ['the film camera is not applied to the shock subject', '/film-stage.mjs', 'const cam = shockCamera(t - T.hitAt);', 'const cam = {scale: 1, dx: 0, dy: 0};', [IPHONE]],
   ['a sin the layout does not list breaks', '/lobby-npc-registry.mjs', 'if (entry === undefined) return undefined;', 'if (entry === undefined) return null;', [IPHONE]],
@@ -26,8 +31,9 @@ for (const [name, pathname, from, to, viewports] of MUTANTS) {
     let applied = 0;
     const transform = (p, text) => {
       if (p !== pathname) return text;
-      assert.ok(text.includes(from), `mutation anchor not found in ${p}: ${from}`);
       applied++;
+      if (typeof to === 'function') return to(text);
+      assert.ok(text.includes(from), `mutation anchor not found in ${p}: ${from}`);
       return text.replace(from, () => to);
     };
     // A kill is a failed behaviour check: an assertion, or the bounded wait for the behaviour that the mutant removed.

@@ -1,5 +1,5 @@
 // Synthetic sin films for the lobby subject-framing checks (the private films are not in Git). Each of the seven films draws a magenta
-// "body" exactly on the manifest subject box and a cyan dot on the subject point, so where the character really is on the screen is
+// "body" exactly on the layout body box, a yellow "face" on the layout face rectangle and a cyan dot on the face centre, so where the character really is on the screen is
 // read back from screenshot pixels, not from the implementation. The numbers are the ones measured on the real stills
 // (lobby-showcase-layout.json; REPORT.md of g211-lobby-focus).
 // The shock segment burns in film.py's own camera (film.py, private asset folder, function frame(): after the hit frame the shock image
@@ -11,11 +11,12 @@ import fs from 'node:fs/promises';
 import {readFileSync} from 'node:fs';
 import path from 'node:path';
 import {spawn} from 'node:child_process';
+import {createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {IDS, NAMES} from './lobby-film-fixture.mjs';
 const require = createRequire(import.meta.url), sharp = require('sharp');
 
-// Where the characters are: the product's own layout file (so the real numbers are what gets drawn and checked). The focus points are the
+// Where the characters are: the product's own layout file (so the real numbers are what gets drawn and checked; the face rectangle is the subject, its middle is where the lobby holds the screen middle). The focus points are the
 // manifest's (the camera pivot of the shock segment); they are the test's own here.
 export const LAYOUT = JSON.parse(readFileSync(new URL('../../ops/ro-stack/dashboard/lobby-showcase-layout.json', import.meta.url), 'utf8'));
 const FOCUS = {
@@ -29,27 +30,27 @@ const FOCUS = {
 };
 export const SUBJECTS = Object.fromEntries(Object.entries(FOCUS).map(([id, focus]) => {
   const {idle, shock} = LAYOUT.sins[id];
-  return [id, {...focus, idleSubject: idle.point, idleSubjectBox: idle.box, shockSubject: shock.point, shockSubjectBox: shock.box}];
+  return [id, {...focus, idleFace: idle.face, idleSubjectBox: idle.box, shockFace: shock.face, shockSubjectBox: shock.box}];
 }));
 export const TIMELINE = {greetFrom: 1.6, greetTo: 4.1, shockAt: 5, shockHit: 5.18, returnAt: 7.35};
 const W = 640, H = 360, FPS = 10, DUR = 8;
 const ease = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
 
-function layer(box, point, camera, fill, opacity) {
-  const [x0, y0, x1, y1] = box.map((v, i) => v * (i % 2 ? H : W)), [px, py] = [point[0] * W, point[1] * H];
+function layer(box, face, camera, fill, opacity) {
+  const [x0, y0, x1, y1] = box.map((v, i) => v * (i % 2 ? H : W)), [fx0, fy0, fx1, fy1] = face.map((v, i) => v * (i % 2 ? H : W)), [px, py] = [(fx0 + fx1) / 2, (fy0 + fy1) / 2];
   const transform = camera ? `translate(${camera.cx + camera.dx} ${camera.cy + camera.dy}) scale(${camera.s}) translate(${-camera.cx} ${-camera.cy})` : '';
   return `<g opacity="${opacity}" transform="${transform}"><rect width="${W}" height="${H}" fill="${fill}"/>` +
-    `<rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" fill="#ff00ff"/><circle cx="${px}" cy="${py}" r="5" fill="#00ffff"/></g>`;
+    `<rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" fill="#ff00ff"/><rect x="${fx0}" y="${fy0}" width="${fx1 - fx0}" height="${fy1 - fy0}" fill="#ffff00"/><circle cx="${px}" cy="${py}" r="3" fill="#00ffff"/></g>`;
 }
 export function frameSvg(sin, t) {
   const s = SUBJECTS[sin], pivot = [s.shockFocus[0] * W, s.shockFocus[1] * H];
-  const idle = o => layer(s.idleSubjectBox, s.idleSubject, null, '#1c2433', o);
+  const idle = o => layer(s.idleSubjectBox, s.idleFace, null, '#1c2433', o);
   let body;
   if (t < TIMELINE.shockHit) body = idle(1);
   else {
     const u = t - TIMELINE.shockHit, shake = 18 * Math.exp(-4.5 * u) * W / 1280;
     const camera = {cx: pivot[0], cy: pivot[1], s: 1 + 0.16 * Math.exp(-7 * u) + 0.008 * Math.sin(5 * u), dx: shake * Math.sin(63 * u), dy: shake * Math.cos(51 * u)};
-    const shock = o => layer(s.shockSubjectBox, s.shockSubject, camera, '#1d3b2a', o);
+    const shock = o => layer(s.shockSubjectBox, s.shockFace, camera, '#1d3b2a', o);
     if (t < TIMELINE.returnAt) body = shock(1);
     else { const w = ease((t - TIMELINE.returnAt) / (DUR - TIMELINE.returnAt)); body = shock(1) + idle(w); }
   }
@@ -73,7 +74,7 @@ export async function ensureSubjectFilms(dir) {
   await fs.mkdir(dir, {recursive: true});
   const films = {};
   for (const sin of IDS) {
-    const file = path.join(dir, `subject-${sin}.webm`);
+    const file = path.join(dir, `subject-${sin}-${createHash('sha1').update(frameSvg(sin, 0) + frameSvg(sin, 6)).digest('hex').slice(0, 10)}.webm`);   // the layout is part of the name: a moved face never reuses an old film
     if (!(await fs.stat(file).then(s => s.size > 0, () => false))) await encode(sin, file);
     films[sin] = {film: await fs.readFile(file), poster: await sharp(Buffer.from(frameSvg(sin, 0))).jpeg().toBuffer()};
   }

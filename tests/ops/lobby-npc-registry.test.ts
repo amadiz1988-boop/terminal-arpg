@@ -147,11 +147,11 @@ describe('fail closed on a damaged manifest', () => {
 
 describe('subject (the character the lobby holds in the middle; our layout file, the manifest is never edited)', () => {
   const LAYOUT_URL = '/lobby-showcase-layout.json';
-  type Segment = {point?: number[]; box?: number[]};   // the box is in the file for later; the registry hands on the point only
+  type Segment = {face?: number[]; box?: number[]};   // the box is in the file for later; the registry hands on the face centre only
   type Layout = {sins: Record<string, {idle?: Segment; shock?: Segment}>};
-  const idle = {point: [0.6, 0.3], box: [0.5, 0.05, 0.7, 1]}, shock = {point: [0.55, 0.4], box: [0.4, 0.2, 0.65, 1]}, only = (s: Segment) => ({point: s.point});
+  const idle = {face: [0.5, 0.25, 0.75, 0.5], box: [0.4, 0.05, 0.8, 1]}, shock = {face: [0.25, 0.25, 0.5, 0.75], box: [0.2, 0.2, 0.65, 1]}, only = (s: Segment) => ({point: [(s.face![0] + s.face![2]) / 2, (s.face![1] + s.face![3]) / 2]});
   const layout = (): Layout => ({sins: Object.fromEntries(IDS.map(id => [id, {idle: structuredClone(idle), shock: structuredClone(shock)}]))});
-  it('hands the layout points to filmStage as focusMode subject (no box, no chrome list: the frame is always cover), and keeps the manifest focus as the camera pivot', async () => {
+  it('hands the face centres of the layout to filmStage as focusMode subject (no box, no chrome list: the frame is always cover), and keeps the manifest focus as the camera pivot', async () => {
     const m = manifest(); served[SINS_URL] = m; served[LAYOUT_URL] = layout();
     const {pick} = await registry();
     await (await pick('lust'))!.mount(scene() as never);
@@ -174,8 +174,10 @@ describe('subject (the character the lobby holds in the middle; our layout file,
     expect(calls.film[0][1].focus).toBeDefined();
   });
   it.each([
-    ['one segment missing', (s: Layout['sins'][string]) => { delete s.shock; }], ['a point outside 0..1', (s: Layout['sins'][string]) => { s.idle!.point = [1.2, 0.3]; }],
-    ['a point that is not two numbers', (s: Layout['sins'][string]) => { s.shock!.point = [0.5]; }],
+    ['one segment missing', (s: Layout['sins'][string]) => { delete s.shock; }], ['a face outside 0..1', (s: Layout['sins'][string]) => { s.idle!.face = [0.5, 0.3, 1.2, 0.6]; }],
+    ['a face that is not four numbers', (s: Layout['sins'][string]) => { s.shock!.face = [0.5, 0.3, 0.6]; }],
+    ['a face turned inside out', (s: Layout['sins'][string]) => { s.shock!.face = [0.6, 0.3, 0.5, 0.6]; }],
+    ['the old body point and no face', (s: Layout['sins'][string]) => { delete s.idle!.face; (s.idle as Record<string, unknown>).point = [0.6, 0.3]; }],
   ])('%s: that sin is dropped, never half-framed', async (_label, patch) => {
     const l = layout(); patch(l.sins.envy); served[LAYOUT_URL] = l;
     const {pick, listGroups} = await registry();
@@ -191,13 +193,16 @@ describe('the shipped layout file', () => {
     expect(shipped.manifestSha256).toBe(record.manifestSha256);
     expect(record.files.find((f: {path: string}) => f.path === 'manifest.json').sha256).toBe(shipped.manifestSha256);
   });
-  it('has a valid idle and shock point and box for each of the seven sins, and nothing else', () => {
+  it('has a valid idle and shock face and box (and no second copy of the point) for each of the seven sins, and nothing else', () => {
     expect(Object.keys(shipped.sins)).toEqual(IDS);
     for (const id of IDS) for (const seg of ['idle', 'shock']) {
-      const {point, box} = shipped.sins[id][seg];
-      expect(point).toHaveLength(2); expect(box).toHaveLength(4);
-      for (const v of [...point, ...box]) expect(v >= 0 && v <= 1).toBe(true);
-      expect(box[0] < point[0] && point[0] < box[2] && box[1] < point[1] && point[1] < box[3]).toBe(true);
+      const {face, box, ...rest} = shipped.sins[id][seg];
+      expect(Object.keys(rest)).toEqual([]);
+      expect(face).toHaveLength(4); expect(box).toHaveLength(4);
+      for (const v of [...face, ...box]) expect(v >= 0 && v <= 1).toBe(true);
+      expect(face[0] < face[2] && face[1] < face[3]).toBe(true);
+      const [cx, cy] = [(face[0] + face[2]) / 2, (face[1] + face[3]) / 2];
+      expect(box[0] < cx && cx < box[2] && box[1] < cy && cy < box[3]).toBe(true);
     }
   });
 });

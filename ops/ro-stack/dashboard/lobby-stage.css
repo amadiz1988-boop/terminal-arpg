@@ -12,7 +12,7 @@
   position: fixed;
   z-index: 15;
   left: max(4px, var(--edge-x), env(safe-area-inset-left));
-  top: calc(var(--top-bar-h) + env(safe-area-inset-top) + 8px);
+  top: calc(var(--top-bar-group-h, 58px) + env(safe-area-inset-top) + 8px); /* under the top bar's real height (two capsule rows), not the 44px --top-bar-h */
   display: flex;
   flex-direction: column;
   align-items: flex-start;

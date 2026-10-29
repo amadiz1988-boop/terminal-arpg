@@ -1,12 +1,14 @@
 {
- "comment": "Where the character is on each sin film (0-1 of the source frame): point = face and upper body center, box = head to lowest visible point. Measured on the stills in the private asset folder (anime-segmentation isnetis mask). Layout data of ours; the user-provided manifest is never edited. manifestSha256 = the manifest these were measured against (docs/project-control/world-tree-auction-v1-private-assets.json); a test fails when the record moves on.",
+ "comment": "Where the character is on each sin film (0-1 of the source frame): face = the face rectangle [left, top, right, bottom] (hairline to chin, cheek to cheek), box = head to lowest visible point. The lobby centres the FACE (the middle of the face rectangle) horizontally in the cover-fitted frame, not the body; the body box is kept for later and nothing reads it yet. Face rectangles were read by eye on the stills in the private asset folder with a 0.02 grid and checked by overlay (no anime face detector ships with the focus package); box = anime-segmentation isnetis mask. Layout data of ours; the user-provided manifest is never edited. manifestSha256 = the manifest these were measured against (docs/project-control/world-tree-auction-v1-private-assets.json); a test fails when the record moves on.",
  "manifestSha256": "83efbf99ca436e9753f80fd2dae12167efd624f1ddb293d02e269efbc11e31d7",
  "sins": {
   "pride": {
    "idle": {
-    "point": [
-     0.669,
-     0.303
+    "face": [
+     0.6,
+     0.115,
+     0.67,
+     0.26
     ],
     "box": [
      0.58,
@@ -16,9 +18,11 @@
     ]
    },
    "shock": {
-    "point": [
-     0.537,
-     0.324
+    "face": [
+     0.55,
+     0.275,
+     0.63,
+     0.4
     ],
     "box": [
      0.437,
@@ -30,9 +34,11 @@
   },
   "wrath": {
    "idle": {
-    "point": [
-     0.617,
-     0.283
+    "face": [
+     0.54,
+     0.15,
+     0.62,
+     0.285
     ],
     "box": [
      0.505,
@@ -42,9 +48,11 @@
     ]
    },
    "shock": {
-    "point": [
-     0.647,
-     0.199
+    "face": [
+     0.545,
+     0.17,
+     0.625,
+     0.31
     ],
     "box": [
      0.522,
@@ -56,9 +64,11 @@
   },
   "envy": {
    "idle": {
-    "point": [
-     0.6,
-     0.26
+    "face": [
+     0.545,
+     0.135,
+     0.61,
+     0.3
     ],
     "box": [
      0.516,
@@ -68,9 +78,11 @@
     ]
    },
    "shock": {
-    "point": [
+    "face": [
+     0.485,
+     0.355,
      0.55,
-     0.471
+     0.45
     ],
     "box": [
      0.44,
@@ -82,9 +94,11 @@
   },
   "greed": {
    "idle": {
-    "point": [
-     0.62,
-     0.25
+    "face": [
+     0.6,
+     0.15,
+     0.7,
+     0.31
     ],
     "box": [
      0.5,
@@ -94,9 +108,11 @@
     ]
    },
    "shock": {
-    "point": [
-     0.601,
-     0.378
+    "face": [
+     0.587,
+     0.28,
+     0.67,
+     0.41
     ],
     "box": [
      0.478,
@@ -108,9 +124,11 @@
   },
   "lust": {
    "idle": {
-    "point": [
-     0.639,
-     0.283
+    "face": [
+     0.575,
+     0.14,
+     0.655,
+     0.275
     ],
     "box": [
      0.553,
@@ -120,9 +138,11 @@
     ]
    },
    "shock": {
-    "point": [
-     0.583,
-     0.394
+    "face": [
+     0.553,
+     0.23,
+     0.63,
+     0.355
     ],
     "box": [
      0.398,
@@ -134,9 +154,11 @@
   },
   "gluttony": {
    "idle": {
-    "point": [
-     0.65,
-     0.259
+    "face": [
+     0.585,
+     0.175,
+     0.665,
+     0.315
     ],
     "box": [
      0.547,
@@ -146,9 +168,11 @@
     ]
    },
    "shock": {
-    "point": [
-     0.682,
-     0.342
+    "face": [
+     0.54,
+     0.365,
+     0.65,
+     0.465
     ],
     "box": [
      0.557,
@@ -160,9 +184,11 @@
   },
   "sloth": {
    "idle": {
-    "point": [
-     0.62,
-     0.35
+    "face": [
+     0.665,
+     0.19,
+     0.775,
+     0.365
     ],
     "box": [
      0.28,
@@ -172,9 +198,11 @@
     ]
    },
    "shock": {
-    "point": [
-     0.682,
-     0.362
+    "face": [
+     0.575,
+     0.27,
+     0.7,
+     0.44
     ],
     "box": [
      0.448,
