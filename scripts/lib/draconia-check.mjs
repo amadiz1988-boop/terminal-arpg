@@ -26,13 +26,13 @@ export async function withDraconia(check, {transform = (_p, text) => text, saved
   try {
     await new Promise(resolve => fixture.server.listen(0, '127.0.0.1', resolve));
     context = await browser.newContext({viewport: {width: 393, height: 805}, isMobile: true, hasTouch: true});
+    await installLobbyAssets(context, media);
     await context.route(/\/(lobby-stage\.mjs|film-stage\.mjs|lobby-npc-registry\.mjs|lobby-showcase-layout\.json)(\?.*)?$/, async route => {
       const pathname = new URL(route.request().url()).pathname, response = await route.fetch();
       let body = await response.text();
       if (layoutPatch && pathname.endsWith('layout.json')) { const value = JSON.parse(body); layoutPatch(value); body = JSON.stringify(value); }
       await route.fulfill({response, body: transform(pathname, body)});
     });
-    await installLobbyAssets(context, media);
     await context.route('**/api/auction/assets/npcs/**', route => {
       const url = route.request().url();
       if (url.endsWith('draconia-manifest.json')) return route.fulfill({contentType: 'application/json', body: JSON.stringify(manifest)});

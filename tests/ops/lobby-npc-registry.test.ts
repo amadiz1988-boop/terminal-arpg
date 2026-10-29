@@ -204,7 +204,7 @@ describe('subject (the character the lobby holds in the middle; our layout file,
 
 describe('shockCutout (the transparent shock frame laid over the UI; in our layout file, the manifest is never edited)', () => {
   const LAYOUT_URL = '/lobby-showcase-layout.json';
-  const layoutWith = (cutout: unknown) => ({sins: Object.fromEntries(IDS.map(id => [id, {idle: {point: [0.6, 0.3]}, shock: {point: [0.55, 0.4]}, ...(id === 'lust' ? {shockCutout: cutout} : {})}]))});
+  const layoutWith = (cutout: unknown) => ({sins: Object.fromEntries(IDS.map(id => [id, {idle: {face: [0.59, 0.29, 0.61, 0.31]}, shock: {face: [0.54, 0.39, 0.56, 0.41]}, ...(id === 'lust' ? {shockCutout: cutout} : {})}]))});
   const cutoutOf = async () => { const {pick} = await registry(); await (await pick('lust'))!.mount(scene() as never); return calls.film[0][1].cutout; };
   it('hands the layout path to filmStage under the asset root', async () => {
     served[SINS_URL] = manifest(); served[LAYOUT_URL] = layoutWith('frames/lust-shock-cutout.png');

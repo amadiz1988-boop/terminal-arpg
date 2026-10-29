@@ -73,9 +73,10 @@ function ranged(route, body, type) {
 export async function installLobbyAssets(context, {film, poster, cutout}, {manifestBody = manifest(), cutoutPath} = {}) {
   await context.route('**/lobby-showcase-layout.json', async route => {
     const layout = await (await route.fetch()).json();
-    // the stand-in character is drawn at IDLE / SHOCK, so every sin's layout points are those (the shipped ones describe the real artwork)
+    // The stand-in face centre is IDLE / SHOCK; the shipped rectangles describe the real artwork.
+    const face = ([x, y]) => [x - 0.01, y - 0.01, x + 0.01, y + 0.01];
     for (const id of IDS) {
-      Object.assign(layout.sins[id].idle, {point: IDLE}); Object.assign(layout.sins[id].shock, {point: SHOCK});
+      Object.assign(layout.sins[id].idle, {face: face(IDLE)}); Object.assign(layout.sins[id].shock, {face: face(SHOCK)});
       if (cutoutPath === null) delete layout.sins[id].shockCutout; else if (cutoutPath !== undefined) layout.sins[id].shockCutout = cutoutPath;
     }
     await route.fulfill({contentType: 'application/json', body: JSON.stringify(layout)});
