@@ -38,6 +38,11 @@ const SLOT_FIELD = { Costume_Head_Top: 'headTop', Costume_Head_Mid: 'headMid', C
 const NAKED = { job: 0, hair: 2, weapon: 0, shield: 0, headBottom: 0, headTop: 0, headMid: 0, hairColor: 0, clothesColor: 0, robe: 0, sex: 1, body: 0 };
 // Web paper-doll job identities (class ids) for robe checks; one per distinct EAJ job is enough for the job-file lookup but the
 // task asks for all 25 identities x 2 sexes, so every key of PLAYER_JOBS is rendered.
+// Bard (19) is male-only and Dancer (20) female-only (rAthena pc_mapid2jobid): the other sex is not a reachable identity, so it is not rendered
+// and does not count (list from scripts/data/ro-player-job-universe.json when the repo has it; otherwise every job has both sexes).
+let UNIVERSE_JOBS = [];
+try { UNIVERSE_JOBS = JSON.parse(fs.readFileSync(path.join(repo, 'scripts/data/ro-player-job-universe.json'), 'utf8')).jobs; } catch { /* no job universe in this tree */ }
+const sexesOf = (job) => UNIVERSE_JOBS.find((u) => u.id === job)?.sexes ?? ['male', 'female'];
 const ROBE_JOBS = values['robe-jobs'] ? values['robe-jobs'].split(',').map(Number) : Object.keys(PLAYER_JOBS).map(Number);
 
 // ---- items to audit --------------------------------------------------------------------------------------------------------
@@ -245,6 +250,7 @@ try {
     const rec = { id: row.id, name: row.name, machines: row.machines, view: row.view, fields, sexes: {}, robe: isRobe ? {} : null };
     const jobs = isRobe ? ROBE_JOBS : [0];
     for (const [sexName, sex] of sexes) for (const job of jobs) {
+      if (isRobe && !sexesOf(job).includes(sexName)) continue;
       const wornLook = { ...NAKED, sex, job, ...Object.fromEntries(fields.map((f) => [f, row.view])) };
       let skipRender = false;
       if (values.mode === 'legacy') {
@@ -286,8 +292,9 @@ try {
     }
     if (isRobe) {
       for (const [sexName] of sexes) {
-        const per = ROBE_JOBS.map((j) => rec.robe[`${sexName}:${j}`]);
-        const bad = ROBE_JOBS.filter((j, i) => per[i]?.status !== 'DRAWN');
+        const reachable = ROBE_JOBS.filter((j) => sexesOf(j).includes(sexName));
+        const per = reachable.map((j) => rec.robe[`${sexName}:${j}`]);
+        const bad = reachable.filter((j, i) => per[i]?.status !== 'DRAWN');
         rec.sexes[sexName] = { status: bad.length ? 'NOT_DRAWN' : 'DRAWN', diff: per[0]?.diff ?? -1, failedJobs: bad, shot: rec.robe[`${sexName}:0`]?.shot ?? null };
       }
     }
