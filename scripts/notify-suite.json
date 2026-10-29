@@ -206,6 +206,7 @@
     "scripts/test-state-sse-delta.mjs",
     "scripts/test-state-sse-takeover.mjs",
     "scripts/test-state-sse.mjs",
+    "scripts/test-static-file-content-cache-mutations.mjs",
     "scripts/test-static-file-content-cache.mjs",
     "scripts/test-supply-switch-migration-script.mjs",
     "scripts/test-supply-switch-w2-migration.mjs",
