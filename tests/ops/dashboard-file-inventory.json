@@ -308,6 +308,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "hat-effect-player.mjs",
+    "kind": "伺服器專用"
+  },
+  {
     "path": "heimdall-media.mjs",
     "kind": "前端需要"
   },
