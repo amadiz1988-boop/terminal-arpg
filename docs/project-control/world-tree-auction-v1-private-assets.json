@@ -3,9 +3,9 @@
   "schemaVersion": 1,
   "publicGitTracked": false,
   "manifestSha256": "83efbf99ca436e9753f80fd2dae12167efd624f1ddb293d02e269efbc11e31d7",
-  "fileCount": 40,
-  "totalBytes": 102532139,
-  "assetTreeSha256": "1723b9205cdaea94fc152a7de98af10b91ceecb94314a1c6ff2456c1833c220f",
+  "fileCount": 42,
+  "totalBytes": 110070036,
+  "assetTreeSha256": "888d48dfeddd893c421df6d220bc30912b917d392bc4a04a64e8959b7f27d4e5",
   "verification": "FILE_EXISTENCE_SIZE_SHA256_AND_WEEKDAY_PLAYLIST_ONLY",
   "mediaDecode": "NOT_MEASURED",
   "redistributionLicense": {
@@ -337,6 +337,20 @@
       "path": "npcs/makeup-breakout-r2/draconia-v3-shock-cutout-v3.png",
       "bytes": 3795159,
       "sha256": "03620ffc000b1620cb2e550c96e1d554b949cc06c9e42d84630812c78eeb8cc0",
+      "role": "frame",
+      "sourceKind": "PROJECT_GENERATED_SAM_CUTOUT"
+    },
+    {
+      "path": "npcs/makeup-breakout-r3/draconia-v2-shock-cutout-v4.png",
+      "bytes": 3744141,
+      "sha256": "4727653e1dcdf4db3149d6a18ecb9ce7e96ee13d6d18705b5391c72253ecfa96",
+      "role": "frame",
+      "sourceKind": "PROJECT_GENERATED_SAM_CUTOUT"
+    },
+    {
+      "path": "npcs/makeup-breakout-r3/draconia-v3-shock-cutout-v4.png",
+      "bytes": 3793756,
+      "sha256": "38d79f685820f0c52b60cdf2998d04d7952047e9ab68ffb1bfa275b958f22ac9",
       "role": "frame",
       "sourceKind": "PROJECT_GENERATED_SAM_CUTOUT"
     },

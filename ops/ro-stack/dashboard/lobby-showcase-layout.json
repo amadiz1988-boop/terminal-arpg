@@ -223,7 +223,7 @@
  "defaultShowcase": "draconia:v3",
  "npcs": {
   "draconia:v2": {
-   "shockCutout": "npcs/makeup-breakout-r2/draconia-v2-shock-cutout-v3.png",
+   "shockCutout": "npcs/makeup-breakout-r3/draconia-v2-shock-cutout-v4.png",
    "idle": {
     "face": [
      0.625,
@@ -256,7 +256,7 @@
    }
   },
   "draconia:v3": {
-   "shockCutout": "npcs/makeup-breakout-r2/draconia-v3-shock-cutout-v3.png",
+   "shockCutout": "npcs/makeup-breakout-r3/draconia-v3-shock-cutout-v4.png",
    "idle": {
     "face": [
      0.555,
