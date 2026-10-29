@@ -21,7 +21,7 @@ function client(character: number | null) {
     close() { this.readyState = 2; }
   }
   let now = 1000;
-  const log = createCombatLog({renderEvent: row => rows.push(row), renderMarker() {}});
+  const log = createCombatLog({renderEvent: (row: unknown) => {rows.push(row);}, renderMarker() {}, renderBatch: undefined});
   const c = vm.createContext({console, EventSource: Source, AbortController, TextDecoder,
     setTimeout: () => {throw Error('combat must not schedule a timer');}, clearTimeout() {},
     Date: class extends Date {static now() {return now;}}, combatLogReady: Promise.resolve(log), character});
