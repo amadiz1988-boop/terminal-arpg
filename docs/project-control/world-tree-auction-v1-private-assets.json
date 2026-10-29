@@ -8,7 +8,11 @@
   "assetTreeSha256": "67f45d8dd6640620b4723bb404eaa2bae132cf0564794070c0d390679c4b1cc1",
   "verification": "FILE_EXISTENCE_SIZE_SHA256_AND_WEEKDAY_PLAYLIST_ONLY",
   "mediaDecode": "NOT_MEASURED",
-  "redistributionLicense": "NOT_VERIFIED",
+  "redistributionLicense": {
+    "films_posters_manifest": "USER_CREATED",
+    "films_posters_manifest_basis": "使用者 2026-10-29：「七大罪本來就是我們自製的沒有授權問題」",
+    "bgm": "NOT_VERIFIED"
+  },
   "weekdayTimezone": "Asia/Taipei",
   "weekdays": [
     {
