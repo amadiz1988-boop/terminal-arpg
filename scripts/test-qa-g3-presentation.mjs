@@ -80,7 +80,9 @@ test('Q15 canonical job IDs render correct names and unique ranking choices', ()
   const choices = f.$('#rankingJob').children.map(option => [option.value, option.textContent]);
   assert.deepEqual(choices, [
     ['0', '初心者'], ['1', '劍士'], ['2', '魔法師'], ['3', '弓箭手'], ['4', '服事'],
-    ['5', '商人'], ['6', '盜賊'], ['21', '十字軍'], ['23', '超級初心者'],
+    ['5', '商人'], ['6', '盜賊'], ['7', '騎士'], ['8', '祭司'], ['9', '巫師'], ['10', '鐵匠'],
+    ['11', '獵人'], ['12', '刺客'], ['14', '十字軍'], ['15', '武道家'], ['16', '賢者'], ['17', '流氓'],
+    ['18', '鍊金術師'], ['19', '吟遊詩人'], ['20', '舞孃'], ['23', '超級初心者'],
     ['24', '神槍手'], ['25', '忍者'], ['4046', '跆拳'],
   ]);
   assert.equal(new Set(choices.map(([, label]) => label)).size, choices.length);

@@ -169,6 +169,7 @@ function localizedItemDisplayName(item) {
   return resolved?.name ?? names[runtimeName] ?? runtimeName;
 }
 const jobNames = {
+    // job-table:begin names
     0: '初心者',
     1: '劍士',
     2: '魔法師',
@@ -176,13 +177,26 @@ const jobNames = {
     4: '服事',
     5: '商人',
     6: '盜賊',
+    7: '騎士',
+    8: '祭司',
+    9: '巫師',
+    10: '鐵匠',
+    11: '獵人',
     12: '刺客',
+    13: '騎士',
     14: '十字軍',
+    15: '武道家',
+    16: '賢者',
+    17: '流氓',
+    18: '鍊金術師',
+    19: '吟遊詩人',
+    20: '舞孃',
     21: '十字軍',
-    4046: '跆拳',
     23: '超級初心者',
     24: '神槍手',
     25: '忍者',
+    4046: '跆拳',
+    // job-table:end names
   },
   firstJobs = {
     swordman: {
@@ -1769,6 +1783,7 @@ const paperdollAsset = (sex, hair = 1) => {
   return `/ro/client/paperdoll/novice-${sex === 'F' ? 'female' : 'male'}-hair-${style}.png`;
 };
 const showcaseJobKeys = Object.freeze({
+  // job-table:begin keys
   0: 'novice',
   1: 'swordsman',
   2: 'mage',
@@ -1776,11 +1791,26 @@ const showcaseJobKeys = Object.freeze({
   4: 'acolyte',
   5: 'merchant',
   6: 'thief',
-  21: 'taekwon',
-  4046: 'taekwon',
+  7: 'knight',
+  8: 'priest',
+  9: 'wizard',
+  10: 'blacksmith',
+  11: 'hunter',
+  12: 'assassin',
+  13: 'knight',
+  14: 'crusader',
+  15: 'monk',
+  16: 'sage',
+  17: 'rogue',
+  18: 'alchemist',
+  19: 'bard',
+  20: 'dancer',
+  21: 'crusader',
   23: 'supernovice',
   24: 'gunslinger',
   25: 'ninja',
+  4046: 'taekwon',
+  // job-table:end keys
 });
 const showcaseActionLabels = Object.freeze({
   stand: '站立',
@@ -1817,7 +1847,11 @@ const characterShowcase = {
   preloadGeneration: 0,
   loadedSignature: '',
 };
-const rankingJobIds = Object.freeze([0, 1, 2, 3, 4, 5, 6, 21, 23, 24, 25, 4046]);
+const rankingJobIds = Object.freeze([
+  // job-table:begin ranking
+  0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20, 23, 24, 25, 4046,
+  // job-table:end ranking
+]);
 const rankingState = {
   classId: null,
   loading: false,
