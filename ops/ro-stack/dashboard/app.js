@@ -1,5 +1,11 @@
 const $ = (s) => document.querySelector(s) ?? window.ServiceEntryContext?.query(s);
 const petsEnabled = document.documentElement.dataset.petsEnabled === 'true';
+window.RoAppearanceEnabled = Boolean(document.querySelector('link[rel="preload"][as="fetch"][href*="/ro/client/appearance/root."]'));
+if (window.RoAppearanceEnabled) void import('./appearance-paperdoll.mjs').then(async module => {
+  await window.roAssetResolver.load();
+  window.RoAppearancePaperdoll = module.mountAppearancePaperdoll({lookApi: await window.roAssetResolver.appearanceLookAssets()});
+  renderCharacterShowcase();
+}).catch(error => console.warn('Appearance paperdoll unavailable', error));
 window.getServiceEntryIdentity = () => lastState?.character?.charId;
 window.getServiceEntryAudio = () => ({muted: !audioPrefs.soundEnabled || audioPrefs.muted, volume: audioPrefs.soundVolume / 100 * masterGain()});
 function masterGain() { return Math.max(0, Math.min(1, (audioPrefs.masterVolume ?? 100) / 100)); }
@@ -2337,6 +2343,7 @@ function preloadShowcaseSource(source) {
 }
 
 async function preloadCharacterShowcase() {
+  if (window.RoAppearanceEnabled) return;
   const c = characterShowcase.character;
   if (!characterShowcase.manifest || !c) return;
   const signature = `${c.classId}|${c.sex}|${c.hair}|${characterShowcase.equipment.map((item) => `${item.slot}:${item.itemId}`).join(',')}`;
@@ -2448,6 +2455,10 @@ function showcasePose(now = performance.now()) {
 }
 
 function renderCharacterShowcase(now = performance.now()) {
+  if (window.RoAppearanceEnabled) {
+    void window.RoAppearancePaperdoll?.update({look: characterShowcase.character?.look, action: characterShowcase.action, dir: characterShowcase.direction, showEquipment: $('#paperdollEquipmentVisible')?.checked !== false});
+    return;
+  }
   const stage = $('#paperdollStage');
   const manifest = characterShowcase.manifest;
   const c = characterShowcase.character;
@@ -2763,7 +2774,9 @@ function setupCharacterShowcase() {
       'ro-showcase-equipment-visible',
       equipmentVisible.checked ? '1' : '0',
     );
+    if (window.RoAppearanceEnabled) renderCharacterShowcase();
   });
+  if (window.RoAppearanceEnabled) return; // RAP controller owns the visible-only RAF.
   const cycle = ['stand', 'sit', 'stand', 'walk', 'attack'];
   let cycleIndex = 0;
   const animate = (now) => {
@@ -5354,6 +5367,7 @@ function restartStatePolling({ loadQuest = true } = {}) {
     void refresh({ full: true });
 }
 function setCharacterHeader(c, derived) {
+  if (window.RoAppearanceEnabled) { characterShowcase.character = c; renderCharacterShowcase(); }
   if (window.RoPaperdollFit?.jobChanged(characterShowcase.character, c, derived)) setEquipment(c, characterShowcase.equipment, derived);
   if (Number(c.charId) > 0 && Number(c.charId) !== nativeLogCharacterId) resetNativeLog(c.charId);
   updateNativeLogMap(derived?.map);
@@ -6124,10 +6138,11 @@ function setEquipment(c, items = [], derived = lastState?.derived) {
   if (!c) return;
   c = window.RoPaperdollFit?.liveCharacter(c, derived) ?? c;
   const job = jobNames[c.classId] ?? `職業 ${c.classId}`;
-  window.RoPaperdollFit?.setFallbackBody($('#paperdollBody'), c, noviceFallbackAllowed(c), paperdollAsset);
+  if (!window.RoAppearanceEnabled) window.RoPaperdollFit?.setFallbackBody($('#paperdollBody'), c, noviceFallbackAllowed(c), paperdollAsset);
   characterShowcase.character = c;
   characterShowcase.equipment = items;
-  void preloadCharacterShowcase();
+  if (window.RoAppearanceEnabled) renderCharacterShowcase();
+  else void preloadCharacterShowcase();
   $('#paperdollName').textContent = c.name;
   $('#appearanceMeta').textContent =
     `${job} · ${c.sex === 'F' ? '女性' : '男性'}`;

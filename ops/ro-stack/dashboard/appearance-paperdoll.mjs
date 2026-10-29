@@ -1,0 +1,244 @@
+import { createAppearanceLoader } from './appearance-loader.mjs';
+
+// LOOK-CONTRACT §1.2: Native effective packet values, never equipment priority.
+const LOOK_FIELDS = ['job','hair','weapon','shield','headBottom','headTop','headMid','hairColor','clothesColor','robe','sex','body'];
+const HEAD = new Set(['hair','headTop','headMid','headBottom']);
+const EQUIPMENT = new Set(['headTop','headMid','headBottom','robe','weapon','shield']);
+const ACTIONS = new Set(['stand','walk','sit','attack']);
+export function normalizeAppearanceLook(input) {
+  const look = Array.isArray(input) && input.length === 12 ? Object.fromEntries(LOOK_FIELDS.map((k,i) => [k,input[i]])) : input;
+  if (!look || !LOOK_FIELDS.every(k => Number.isSafeInteger(look[k]) && look[k] >= 0) || look.sex > 1 || look.body > 1) return null;
+  return Object.fromEntries(LOOK_FIELDS.map(k => [k,look[k]]));
+}
+
+/** Pure look→needs adapter; only the injected shared look API interprets value spaces. */
+export function resolveAppearance(input, root, lookApi, {action = 'stand', dir = 0, leftItemId} = {}) {
+  const needs = [], plan = [], missing = [], shards = new Set();
+  const look = normalizeAppearanceLook(input);
+  if (!look || !root || !lookApi?.lookAsset || !ACTIONS.has(action)) return {needs, plan, missing, shards:[]};
+  const values = Object.fromEntries(LOOK_FIELDS.map(k => [k,lookApi.lookAsset(k,look[k],k === 'shield' ? {leftItemId} : undefined)]));
+  if (values.job.invisible) return {needs, plan, missing, shards:[]};
+  const sex = values.sex.valid !== false && values.sex.found ? (values.sex.spriteId === 1 ? 'male' : values.sex.spriteId === 0 ? 'female' : null) : null;
+  if (!sex) return {needs, plan, missing:[{role:'sex',diagnosticCode:'INVALID_LOOK_VALUE'}], shards:[]};
+  const job = values.job.found ? root.jobMap[values.job.spriteId] : undefined;
+  function add(role, key, value = values[role]) {
+    if (value?.valid === false || !value?.found || key.id === undefined || key.id === null) { missing.push({role,diagnosticCode:value?.diagnosticCode ?? 'MISSING_RO_ASSET'}); return; }
+    const need = {...key,sex,group:action,dir};
+    needs.push(need); plan.push({role,need});
+    const rel = key.kind === 'body' || key.kind === 'robe' ? root.shards.jobsex[`${key.kind === 'body' ? key.id : key.job}-${sex}`] : root.shards[key.kind]?.find(([,lo,hi]) => key.id >= lo && key.id <= hi)?.[0];
+    if (rel) shards.add(rel);
+  }
+  // body2 has no producer key in A0: omit, never silently use the base costume.
+  if (look.body === 0 && values.clothesColor.found) add('body',{kind:'body',id:job,color:values.clothesColor.spriteId},values.job);
+  else missing.push({role:'body',diagnosticCode:'MISSING_RO_ASSET'});
+  const hairMap = root.schema === 'ro-appearance-root-v2' ? root.hairMap[sex === 'male' ? 'M' : 'F'] : root.hairMap;
+  if (values.hairColor.found) add('hair',{kind:'hair',id:hairMap?.[values.hair.spriteId],color:values.hairColor.spriteId});
+  for (const role of ['headMid','headTop','headBottom']) if (look[role] !== 0) add(role,{kind:'head',id:values[role].spriteId});
+  if (look.robe !== 0 && job) add('robe',{kind:'robe',id:values.robe.spriteId,job});
+  for (const role of ['weapon','shield']) if (look[role] !== 0 && job) add(role,{kind:role === 'shield' ? values.shield.assetKind : 'weapon',id:values[role].spriteId,job,hand:role === 'weapon' ? 'right' : 'left'});
+  return {needs,plan,missing,shards:[...shards]};
+}
+
+/** RBL EntityRender.calcAnimation:918–1043, including idle doridori thirds. */
+export function selectAppearanceFrame({role,action,count,interval,tick,headDir = 0,bodyFrame = 0,profile}) {
+  if (!(count > 0)) return -1;
+  const idle = action === 'stand' || action === 'sit';
+  if (idle && (role === 'body' || role === 'robe')) return Math.min(headDir,count - 1);
+  if (idle && HEAD.has(role)) {
+    const animCount = Math.max(1,Math.floor(count / 3));
+    const phase = Math.floor(Math.max(0,tick) / Math.max(1,interval * profile.msPerTick)) % animCount;
+    return Math.min(count - 1,animCount * Math.min(2,headDir) + phase);
+  }
+  return Math.min(bodyFrame,count - 1);
+}
+function directionFor(value,action,dir) {
+  if (value?.status !== 'ready') return null;
+  for (const object of value.objects) {
+    const directions = object.meta.groups[action]?.d;
+    if (!directions) continue;
+    if (object.meta.v === 2) { if (object.meta.group === action && object.meta.dir === dir) return {object,direction:directions[0]}; }
+    else if (directions[dir]) return {object,direction:directions[dir]};
+  }
+  return null;
+}
+function resolvedParts({plan,action,dir,headDir = 0,tick = 0,profile,indices}) {
+  const available = plan.map(p => ({...p,...directionFor(p.value,action,dir)})).filter(p => p.direction?.f.length);
+  const body = available.find(p => p.role === 'body');
+  const bodyCount = body?.direction.f.length ?? 1;
+  const bodyPhase = Math.floor(Math.max(0,tick) / Math.max(1,(body?.direction.iv ?? 4) * profile.msPerTick)) % bodyCount;
+  return available.map(p => {
+    const index = indices?.[p.role] ?? selectAppearanceFrame({role:p.role,action,count:p.direction.f.length,interval:p.direction.iv,tick,headDir,bodyFrame:bodyPhase,profile});
+    return {...p,index,frame:p.direction.f[index]};
+  });
+}
+function commandFor(part, layer, target) {
+  const [idx,type,x,y,mirror,scaleX,scaleY,rotation,color = [255,255,255,255]] = layer;
+  if (idx < 0) return null;
+  const spriteIndex = idx + (type ? part.object.sprite.indexedCount : 0);
+  const sprite = part.object.sprite.frames[spriteIndex];
+  if (!sprite?.width || !sprite?.height) return null;
+  const own = part.role !== 'body' && part.frame.a && target ? part.frame.a : null;
+  return {role:part.role,frame:part.index,image:part.object.images?.[spriteIndex],sprite,
+    x:x + (own ? target[0] - own[0] : 0), y:y + (own ? target[1] - own[1] : 0),
+    mirror:Boolean(mirror),scaleX,scaleY,rotation,color};
+}
+export function buildAppearanceScene(options) {
+  const {profile,action,dir,showEquipment = true} = options;
+  const parts = resolvedParts(options), body = parts.find(p => p.role === 'body'), commands = [];
+  const frames = Object.fromEntries(parts.map(p => [p.role,p.index]));
+  for (const pass of profile.order) for (const part of parts) {
+    if (!showEquipment && EQUIPMENT.has(part.role)) continue;
+    let layers = part.frame.l;
+    if (pass === 'headBack') { if (!part.role.startsWith('head')) continue; layers = layers.slice(0,part.frame.s ?? 0); }
+    else if (pass.startsWith('robe:')) { if (part.role !== 'robe' || part.value.entry.pass?.[action]?.[dir] !== pass.slice(-1)) continue; }
+    else { if (part.role !== pass) continue; if (part.role.startsWith('head')) layers = layers.slice(part.frame.s ?? 0); }
+    for (const layer of layers) { const command = commandFor(part,layer,body?.frame.a); if (command) commands.push(command); }
+  }
+  return {commands,frames};
+}
+function growBounds(bounds,c) {
+  const angle = c.rotation * Math.PI / 180, cos = Math.cos(angle), sin = Math.sin(angle);
+  for (const x of [-c.sprite.width/2,c.sprite.width/2]) for (const y of [-c.sprite.height/2,c.sprite.height/2]) {
+    const sx = x * c.scaleX * (c.mirror ? -1 : 1), sy = y * c.scaleY;
+    const px = c.x + sx*cos - sy*sin, py = c.y + sx*sin + sy*cos;
+    bounds.left = Math.min(bounds.left,px); bounds.right = Math.max(bounds.right,px);
+    bounds.top = Math.min(bounds.top,py); bounds.bottom = Math.max(bounds.bottom,py);
+  }
+}
+/** Union every authored layer frame in the current action/direction. Independent clocks
+ * may align any head frame with any body frame; the union reserves all such anchors. */
+export function measureAppearanceBounds(options) {
+  const {action,dir} = options, bounds = {left:Infinity,right:-Infinity,top:Infinity,bottom:-Infinity};
+  const parts = resolvedParts(options), bodyFrames = parts.find(p => p.role === 'body')?.direction.f ?? [];
+  const anchors = bodyFrames.map(f => f.a).filter(Boolean);
+  // Only anchor extrema matter for a union; avoid a frames×frames fit scan.
+  const bodies = anchors.length ? [
+    {a:[Math.min(...anchors.map(a => a[0])),Math.min(...anchors.map(a => a[1]))]},
+    {a:[Math.max(...anchors.map(a => a[0])),Math.max(...anchors.map(a => a[1]))]},
+  ] : [null];
+  for (const part of parts) for (let index = 0; index < part.direction.f.length; index++) {
+    const frame = part.direction.f[index];
+    for (const body of bodies) for (const layer of frame.l) {
+      if (part.role === 'robe' && !part.value.entry.pass?.[action]?.[dir]) continue;
+      const c = commandFor({...part,index,frame},layer,body?.a); if (c) growBounds(bounds,c);
+    }
+  }
+  return Number.isFinite(bounds.left) ? bounds : null;
+}
+
+// Decode exactly once inside the loader's ledger. ImageBitmap.close is owned by LRU.
+export async function decodeAppearanceImage(frame) {
+  return createImageBitmap(new ImageData(frame.rgba,frame.width,frame.height));
+}
+function paintCommand(ctx,c,getScratch) {
+  if (!c.image) return;
+  ctx.save(); ctx.translate(c.x,c.y); ctx.rotate(c.rotation * Math.PI/180);
+  ctx.scale(c.scaleX * (c.mirror ? -1 : 1),c.scaleY); ctx.globalAlpha = c.color[3]/255;
+  let image = c.image, scratch;
+  if (c.color.slice(0,3).some(v => v !== 255)) {
+    // One bounded reusable render surface, never a second decoded-frame cache.
+    scratch = getScratch(); scratch.width = c.sprite.width; scratch.height = c.sprite.height;
+    const tint = scratch.getContext('2d'); tint.drawImage(image,0,0); tint.globalCompositeOperation = 'multiply';
+    tint.fillStyle = `rgb(${c.color.slice(0,3).join(',')})`; tint.fillRect(0,0,scratch.width,scratch.height);
+    tint.globalCompositeOperation = 'destination-in'; tint.drawImage(image,0,0); image = scratch;
+  }
+  ctx.drawImage(image,-c.sprite.width/2,-c.sprite.height/2);
+  ctx.restore(); if (scratch) { scratch.width = 0; scratch.height = 0; }
+}
+
+/** Only paperdoll owns this controller. Hidden starts with no pin, fetch, or RAF. */
+export function createAppearancePaperdoll({loader,lookApi,canvas,fit = globalThis.RoPaperdollFit,document:documentRef = globalThis.document,
+  requestFrame = cb => globalThis.requestAnimationFrame(cb),cancelFrame = id => globalThis.cancelAnimationFrame(id),ownRaf = true} = {}) {
+  let visible = false, destroyed = false, generation = 0, raf = null, state = {}, signature = '', plan = [], profile, bounds, startedAt = null;
+  const ctx = canvas.getContext('2d');
+  let tintSurface;
+  const getScratch = () => tintSurface ??= documentRef.createElement('canvas');
+  const releaseScratch = () => { if (tintSurface) { tintSurface.width=0;tintSurface.height=0; } };
+  const wake = () => { if (ownRaf && visible && !destroyed && bounds && raf === null) raf = requestFrame(tick => { raf = null; draw(tick); wake(); }); };
+  function clear() { ctx.clearRect(0,0,canvas.width,canvas.height); }
+  function materialize() {
+    plan = plan.map(p => ({...p,value:loader.peek(p.need)}));
+    bounds = profile ? measureAppearanceBounds({plan,profile,action:state.action,dir:state.dir,headDir:state.headDir}) : null;
+  }
+  const unsubscribe = loader.subscribe(event => {
+    if (event.consumer !== 'paperdoll' || event.generation !== generation || !visible || destroyed) return;
+    materialize(); wake();
+  },event => { if (event.consumer === 'paperdoll' && event.generation === generation && visible) { materialize(); wake(); } });
+  async function refresh() {
+    const current = ++generation;
+    plan = []; bounds = null; clear();
+    if (raf !== null) { cancelFrame(raf); raf=null; }
+    if (!visible || destroyed || !normalizeAppearanceLook(state.look)) { loader.release('paperdoll'); return; }
+    if (!loader.snapshot().root) await loader.request('paperdoll',[],current);
+    if (!visible || destroyed || current !== generation) return;
+    const root = loader.snapshot().root; if (!root) return;
+    profile = root.profile;
+    const resolved = resolveAppearance(state.look,root,lookApi,state); plan = resolved.plan;
+    await loader.request('paperdoll',resolved.needs,current);
+    if (!visible || destroyed || current !== generation) return;
+    materialize(); wake();
+  }
+  function draw(tick) {
+    clear();
+    if (!visible || destroyed || !profile || !bounds) return {commands:[],frames:{}};
+    if (startedAt === null) startedAt = tick;
+    const scene = buildAppearanceScene({plan,profile,...state,tick:tick-startedAt});
+    const width = canvas.clientWidth || canvas.width, height = canvas.clientHeight || canvas.height;
+    if (canvas.width !== width || canvas.height !== height) {canvas.width=width;canvas.height=height;}
+    const layout = fit.fitLayout(bounds,width,height,{x:0,y:0},fit.SHADOW,Boolean(globalThis.matchMedia?.('(max-width: 720px)').matches));
+    ctx.save(); ctx.imageSmoothingEnabled = false; ctx.translate(layout.left,layout.top); ctx.scale(layout.scale,layout.scale);
+    for (const c of scene.commands) paintCommand(ctx,c,getScratch);
+    ctx.restore();
+    canvas.dataset.appearanceFrames = JSON.stringify(scene.frames);
+    return scene;
+  }
+  return {draw,async update(next) {
+    state = {action:'stand',dir:0,headDir:0,...state,...next};
+    const key = JSON.stringify([normalizeAppearanceLook(state.look),state.action,state.dir,state.headDir,state.leftItemId]);
+    if (key === signature) return; signature = key; startedAt = null;
+    await refresh();
+  },async setVisible(value) {
+    value = Boolean(value); if (value === visible || destroyed) return;
+    visible = value; startedAt = null;
+    if (!visible) { generation++; loader.release('paperdoll'); plan=[];bounds=null;clear();releaseScratch(); if (raf !== null) cancelFrame(raf);raf=null; }
+    else {await refresh();wake();}
+  },destroy() { visible=false;destroyed=true;generation++;if(raf !== null)cancelFrame(raf);raf=null;loader.release('paperdoll');unsubscribe();plan=[];bounds=null;clear();releaseScratch(); }};
+}
+
+export function appearanceRootUrl(documentRef = globalThis.document) {
+  const links = documentRef.querySelectorAll('link[rel="preload"][as="fetch"]');
+  return [...links].map(link => link.href).find(href => /\/ro\/client\/appearance\/root\.[a-f0-9]{16}\.json$/.test(new URL(href,documentRef.baseURI).pathname)) ?? null;
+}
+export function createBrowserAppearancePaperdoll({lookApi,canvas,rootUrl = appearanceRootUrl(),...options}) {
+  return createAppearancePaperdoll({loader:createAppearanceLoader({rootUrl,decode:decodeAppearanceImage}),lookApi,canvas,...options});
+}
+
+/** Visibility observers touch presentation and static pins only, never game state. */
+export function mountAppearancePaperdoll({lookApi,document:documentRef = globalThis.document,window:windowRef = globalThis.window} = {}) {
+  const rootUrl = appearanceRootUrl(documentRef), stage = documentRef.querySelector('#paperdollStage');
+  if (!rootUrl || !stage) return null;
+  const canvas = documentRef.querySelector('#paperdollAppearance');
+  if (!canvas) return null;
+  canvas.hidden = false;
+  stage.classList.remove('showcase-fallback');
+  documentRef.querySelector('#paperdollSprite').style.display = 'none';
+  const legacyBody = documentRef.querySelector('#paperdollBody');
+  legacyBody.style.display = 'none'; legacyBody.removeAttribute('src'); legacyBody.onerror = null;
+  Object.assign(canvas.style,{position:'absolute',inset:'0',width:'100%',height:'100%',imageRendering:'pixelated'});
+  const controller = createBrowserAppearancePaperdoll({rootUrl,lookApi,canvas,document:documentRef,fit:windowRef.RoPaperdollFit});
+  let intersecting = true;
+  const syncVisibility = () => controller.setVisible(!documentRef.hidden && intersecting && stage.getClientRects().length > 0 && !stage.closest('.hidden,[hidden]'));
+  const intersection = new windowRef.IntersectionObserver(entries => {
+    intersecting = entries[0]?.isIntersecting ?? false; void syncVisibility();
+  });
+  intersection.observe(stage);
+  const mutation = new windowRef.MutationObserver(() => { void syncVisibility(); });
+  for (let node = stage; node; node = node.parentElement) mutation.observe(node,{attributes:true,attributeFilter:['class','hidden','style']});
+  const resize = new windowRef.ResizeObserver(() => controller.draw(windowRef.performance.now()));
+  resize.observe(canvas.parentElement);
+  documentRef.addEventListener('visibilitychange',syncVisibility);
+  void syncVisibility();
+  return {active:true,update:next => controller.update(next),draw:controller.draw,destroy() {
+    controller.destroy();intersection.disconnect();mutation.disconnect();resize.disconnect();documentRef.removeEventListener('visibilitychange',syncVisibility);
+  }};
+}
