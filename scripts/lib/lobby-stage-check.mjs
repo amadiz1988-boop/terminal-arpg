@@ -220,20 +220,25 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
         await page.waitForFunction(() => document.querySelector('.lobby-stage video').readyState >= 2);
         const measure = () => page.evaluate(() => {
           const bar = document.querySelector('#game .tabs'), rail = document.querySelector('#lobby .side-rail');
-          return {barWidth: bar.getBoundingClientRect().width, railWidth: rail.getBoundingClientRect().width, railOpacity: +getComputedStyle(rail).opacity, classes: [...document.body.classList].filter(c => c.startsWith('lobby-')).sort(), innerWidth};
+          return {barWidth: bar.getBoundingClientRect().width, railWidth: rail.getBoundingClientRect().width, railOpacity: +getComputedStyle(rail).opacity, barEvents: getComputedStyle(bar).pointerEvents, shade: getComputedStyle(bar, "::after").content === "none" ? null : +getComputedStyle(bar, "::after").opacity, classes: [...document.body.classList].filter(c => c.startsWith('lobby-')).sort(), innerWidth};
         });
         await park(page, 2.0);
         const idle = await measure();
         assert.deepEqual(idle.classes, ['lobby-live'], label + `idle: no recede class (${reducedMotion})`);
         assert.equal(idle.railOpacity, 1);
+        assert.ok(idle.shade === null || idle.barEvents === 'none', label + `idle: the phone bar container passes taps to the page, only its keys take them (${idle.barEvents})`);
+        assert.ok(idle.shade === null || idle.shade === 1, label + `idle: the bar's bottom gradient is on (${idle.shade})`);
         await park(page, 6.0);
         await page.waitForFunction(() => document.body.classList.contains('lobby-shock-back'));
         // let the CSS transition finish: opacity first (both modes), then size (only without reduced motion)
         await page.waitForFunction(() => +getComputedStyle(document.querySelector('#lobby .side-rail')).opacity < 0.9, null, {timeout: 5000});
         if (reducedMotion === 'no-preference') await page.waitForFunction(w => document.querySelector('#lobby .side-rail').getBoundingClientRect().width < w * 0.9, idle.railWidth, {timeout: 5000});
         else await page.evaluate(() => new Promise(r => setTimeout(r, 600)));
+        // the bar's page-darkening gradient is a child of the scaled bar: left on, it would show as a faint box under the stepped-back keys
+        await page.waitForFunction(() => { const s = getComputedStyle(document.querySelector("#game .tabs"), "::after"); return s.content === "none" || +s.opacity < 0.05; }, null, {timeout: 5000});
         const shock = await measure();
         assert.ok(shock.classes.includes('lobby-shock-back'), label + `shock segment: UI has the step-back class (${reducedMotion})`);
+        assert.ok(shock.shade === null || shock.shade < 0.05, label + `shock segment: the bottom gradient is off, no box behind the keys (${shock.shade})`);
         assert.ok(shock.railOpacity < 0.9, label + `shock segment: UI is dimmed (${reducedMotion}) ${shock.railOpacity}`);
         if (reducedMotion === 'no-preference') {
           assert.ok(shock.railWidth < idle.railWidth * 0.9 && shock.barWidth < idle.barWidth * 0.9, label + `shock segment: UI shrinks (rail ${idle.railWidth}->${shock.railWidth}, bar ${idle.barWidth}->${shock.barWidth})`);

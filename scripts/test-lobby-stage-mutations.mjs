@@ -20,6 +20,8 @@ const MUTANTS = [
   ['the UI never steps back at the shock segment', '/film-stage.mjs', 'shockWindow = inShock; onShockWindow?.(inShock);', 'shockWindow = inShock;'],
   ['the UI never comes back after returnAt', '/film-stage.mjs', 'const inShock = time >= T.shockAt && time < T.shockEnd;', 'const inShock = time >= T.shockAt;'],
   ['reduced motion still scales', '/lobby-stage.css', 'body.lobby-shock-back { --lobby-chrome-transform: none; }', 'body.lobby-shock-back { --lobby-chrome-transform: scale(0.82); }'],
+  ['the stepped-back bar keeps a faint gradient box', '/lobby-stage.css', 'body.lobby-shock-back #game .tabs::after { opacity: 0; }', 'body.lobby-shock-back #game .tabs::after { opacity: 1; }'],
+  ['the lobby gives the bar container back its taps', '/lobby-stage.css', '  visibility: var(--lobby-chrome-visibility, visible);\n  transition:', '  visibility: var(--lobby-chrome-visibility, visible);\n  pointer-events: var(--lobby-chrome-events, auto);\n  transition:'],
   ['the step-back does not dim the UI', '/lobby-stage.css', '--lobby-chrome-opacity: 0.55;', '--lobby-chrome-opacity: 1;'],
 ];
 

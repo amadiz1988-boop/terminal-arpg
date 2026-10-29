@@ -18,6 +18,8 @@
   align-items: flex-start;
   gap: var(--card-gap);
 }
+/* Short landscape screens (height <= 300px): a column of three would run under the bottom bar, so the same controls sit in one row. */
+@media (max-height: 300px) { .lobby-controls { flex-direction: row; align-items: center; } }
 .lobby-modes { display: flex; padding: 3px; border-radius: 22px; }
 .lobby-controls button {
   min-width: 44px;
@@ -54,14 +56,19 @@ body.lobby-live :is(#game > #topBar.top-bar, #game .tabs, #game > .nav-more-butt
   filter: var(--lobby-chrome-filter, none);
   opacity: var(--lobby-chrome-opacity, 1);
   visibility: var(--lobby-chrome-visibility, visible);
-  pointer-events: var(--lobby-chrome-events, auto);
   transition: transform 0.35s ease, filter 0.35s ease, opacity 0.35s ease;
 }
+/* pointer-events is set only while the eye is closed: a default `auto` here would outrank (the :is() above weighs as its heaviest part, two ids)
+ * the bar's and the top bar's own `pointer-events: none` containers, and give them back the taps they pass to the page. */
+body.lobby-live.lobby-eye-off :is(#game > #topBar.top-bar, #game .tabs, #game > .nav-more-button, #chatDock, #chatDockToggle, #lobby .side-rail, #lobby .lobby-controls > :not(.lobby-hint)) { pointer-events: var(--lobby-chrome-events, auto); }
 body.lobby-shock-back {
   --lobby-chrome-transform: scale(0.82);
   --lobby-chrome-filter: brightness(0.6);
   --lobby-chrome-opacity: 0.55;
 }
+/* The bar's bottom gradient (P1-I, ::after) is a child of the scaled bar: stepped back it would show as a faint box. It fades out instead. */
+body.lobby-live #game .tabs::after { transition: opacity 0.35s ease; }
+body.lobby-shock-back #game .tabs::after { opacity: 0; }
 body.lobby-eye-off {
   --lobby-chrome-opacity: 0;
   --lobby-chrome-visibility: hidden;

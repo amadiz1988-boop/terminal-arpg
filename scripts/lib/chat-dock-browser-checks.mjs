@@ -13,7 +13,7 @@ const KEY = 'ghost-island.chat-dock.v1';
 const WHISPER = '密語內容-只該在打開後看到';
 const PUBLIC = '一般頻道訊息';
 // Independent source: DESIGN 6.3/6.4 numbers (bar 56px on phones, 60px on desktop; 44px touch targets; 60dvh cap).
-const PHONE = {w: 393, h: 852, insets: {top: 59, bottom: 34, left: 0, right: 0}, bar: 56};
+const PHONE = {w: 393, h: 852, insets: {top: 59, bottom: 34, left: 0, right: 0}, bar: 64};
 const DESK = {w: 1440, h: 900, insets: null, bar: 60};
 
 function serve(transform) {
