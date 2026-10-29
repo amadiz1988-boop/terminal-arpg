@@ -3171,12 +3171,10 @@ function setupRankings() {
   };
   requestAnimationFrame(animate);
 }
-// Farm Stats elapsed clock. `end` is an authoritative session end time (ms):
-// while a farm session is ACTIVE the clock follows wall time, and once
-// STOP_FARM ends it the clock freezes instead of growing against a stale start.
-const duration = (s, end) => {
-  if (!s) return '00:00:00';
-  const n = Math.max(0, Math.floor(((end || Date.now()) - s) / 1000));
+// Native uptime is authoritative; only legacy sessions use start/end wall time.
+const duration = (s, end, upMs) => {
+  if (!s && !Number.isFinite(upMs)) return '00:00:00';
+  const n = Math.max(0, Math.floor((Number.isFinite(upMs) ? upMs : (end || Date.now()) - s) / 1000));
   return [Math.floor(n / 3600), Math.floor((n % 3600) / 60), n % 60]
     .map((v) => String(v).padStart(2, '0'))
     .join(':');
@@ -6218,6 +6216,11 @@ function setServices(s) {
 }
 const lootEmptyPlaceholder = Object.freeze({ name: '尚未撿取物品', amount: '' });
 function setLoot(items) {
+  if (Number.isFinite(items)) { // farm.pickups counts successful floor pickups, not item kinds/amounts.
+    $('#itemKinds').textContent = '—'; $('#lootTotal').textContent = `${items} 次`;
+    const label = document.createElement('span'), row = document.createElement('div');
+    label.textContent = `已撿取 ${items} 次`; row.append(label); $('#lootSummary').replaceChildren(row); return;
+  }
   $('#itemKinds').textContent = items.length;
   $('#lootTotal').textContent =
     `${items.reduce((sum, item) => sum + item.amount, 0)} 件`;
@@ -7773,7 +7776,7 @@ function applyStateBody(incoming) {
     if (Number.isFinite(Number(value)) && value !== null && value !== '')
       $(selector).textContent = selector === '#kills' ? Number(value) : Number(value).toLocaleString();
   $('#deaths').textContent = '—'; // no Native deaths counter yet: always a dash
-  $('#duration').textContent = duration(state.startedAt, state.endedAt);
+  $('#duration').textContent = duration(state.startedAt, state.endedAt, state.derived?.farmUpMs);
   setCharacter(state.character, state.derived);
   if (statCommandQueue.length) void reconcilePendingStatCommands();
   renderMinimap(state.derived, {
@@ -7787,6 +7790,7 @@ function applyStateBody(incoming) {
   }
   if (state.world) setServices(state.world); // G8L-211: a pushed body without world/items keeps what is shown
   if (Array.isArray(state.items)) setLoot(state.items);
+  if (Number.isFinite(state.derived?.pickups)) setLoot(state.derived.pickups);
   setSupplyCycle(state.derived);
   syncGrindTargetSummary(state.grindTarget);
 }
@@ -10092,7 +10096,7 @@ addEventListener('keydown', (event) => {
 addEventListener('pagehide', () => { clearWorldMapTravelBlockTimer(); worldMapTravelLifetime.abort(); worldMapTravelLifetime = new AbortController(); worldMapTravelPresentation?.dispose(); heimdallMedia?.dispose(); });
 setInterval(() => {
   if (!$('#game').classList.contains('hidden'))
-    $('#duration').textContent = duration(sessionStartedAt, sessionEndedAt);
+    $('#duration').textContent = duration(sessionStartedAt, sessionEndedAt, lastState?.derived?.farmUpMs);
   if (nativeLogSyncedAt) renderNativeLogFreshness();
   else if (lastEventAt && performance.now() - lastEventAt > 2000 && currentRunning)
     $('#logLatency').textContent = '等待戰鬥事件';
