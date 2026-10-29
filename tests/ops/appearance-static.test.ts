@@ -111,3 +111,27 @@ it('serves every immutable contract family from br-only storage with encoded len
     expect(result.headers['content-type']).toBe(name.endsWith('.json') ? 'application/json; charset=utf-8' : 'application/octet-stream');
   }
 }, 30_000);
+
+it('negotiates br quality and identity; HEAD describes the same representation without a body', async () => {
+  const choices: Array<[string | undefined, boolean]> = [
+    [undefined, false], ['identity', false], ['gzip', false], ['br;q=0', false],
+    ['gzip, br;q=0.5', true], ['BR;Q=1', true], ['*;q=0.5', true],
+    ['*;q=1, br;q=0', false], ['br;q=0.5, identity;q=1', false], ['xbr', false],
+  ];
+  for (const name of names) for (const [accept, compressed] of choices) {
+    const body = compressed ? encoded : raw;
+    for (const method of ['GET', 'HEAD']) {
+      const result = await call(prefix + name, method, accept);
+      expect(result.status, `${method} ${accept}`).toBe(200);
+      expect(result.body).toEqual(method === 'HEAD' ? Buffer.alloc(0) : body);
+      expect(result.headers['content-length']).toBe(String(body.length));
+      expect(result.headers['content-encoding']).toBe(compressed ? 'br' : undefined);
+      expect(result.headers.vary).toBe('Accept-Encoding');
+    }
+  }
+  for (const accept of ['identity;q=0, br;q=0', '*;q=0', 'gzip, identity;q=0']) {
+    const result = await call(prefix + names[0], 'GET', accept);
+    expect(result.status).toBe(406);
+    expect(result.headers.vary).toBe('Accept-Encoding');
+  }
+}, 30_000);
