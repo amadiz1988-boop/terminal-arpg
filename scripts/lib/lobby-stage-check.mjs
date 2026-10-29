@@ -8,7 +8,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import {createRequire} from 'node:module';
 import {createFixture} from '../world-tree-browser-fixture.mjs';
-import {ensureFilm, installLobbyAssets, manifest, IDS, NAMES, WEDNESDAY, SUNDAY, MONDAY, CUTOUT_PATH} from './lobby-film-fixture.mjs';
+import {ensureFilm, installLobbyAssets, manifest, IDS, NAMES, WEDNESDAY, SUNDAY, MONDAY, CUTOUT_PATH, dayOf} from './lobby-film-fixture.mjs';
 const require = createRequire(import.meta.url), {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright'), sharp = require('sharp');
 const repo = path.resolve(import.meta.dirname, '../..');
 const read = r => fs.readFileSync(path.join(repo, r), 'utf8');
@@ -82,7 +82,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
     const park = (page, t) => page.evaluate(time => (async () => {
       const v = document.querySelector('.lobby-stage video'), within = (what, wait) => Promise.race([wait, new Promise((_r, rej) => setTimeout(() => rej(new Error('stuck waiting for ' + what + ' at t=' + time)), 15000))]);
       v.pause();
-      const seeked = new Promise(r => v.addEventListener('seeked', r, {once: true})), frame = new Promise(r => v.requestVideoFrameCallback(r));
+      const seeked = new Promise(r => v.addEventListener('seeked', r, {once: true})), frame = new Promise(r => { const on = (_now, meta) => Math.abs(meta.mediaTime - time) < 0.1 ? r() : v.requestVideoFrameCallback(on); v.requestVideoFrameCallback(on); }); // the frame of THIS time, not a stale one in flight
       v.currentTime = time;
       await within('seeked', seeked); await within('a presented frame', frame);
       return v.currentTime;
@@ -102,8 +102,9 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
       return !!t && e.contains(t);
     }, selector);
     // How the video itself is framed (its box, object-fit/position, any transform): the cutout must change none of it.
-    const framing = page => page.evaluate(() => { const v = document.querySelector('.lobby-stage video'), r = v.getBoundingClientRect(), c = getComputedStyle(v);
-      return {box: [r.x, r.y, r.width, r.height].map(n => +n.toFixed(2)), fit: c.objectFit, position: v.style.objectPosition, transform: c.transform, scale: c.scale}; });
+    const framing = page => page.evaluate(() => { const v = document.querySelector('.lobby-stage video'), recede = v.classList.contains('lobby-film-recede'); v.classList.remove('lobby-film-recede'); // depth separation scales the film on purpose: judged on its own below
+      const r = v.getBoundingClientRect(), c = getComputedStyle(v), out = {box: [r.x, r.y, r.width, r.height].map(n => +n.toFixed(2)), fit: c.objectFit, position: v.style.objectPosition, transform: c.transform, scale: c.scale};
+      if (recede) v.classList.add('lobby-film-recede'); return out; });
     let framedWithCutout = null;
     const CHROME = ['#game .tabs > button[data-tab="hunt"]', '#game > .nav-more-button', '#chatDockToggle', RAIL + ' .side-rail-item', TOP + ' #topBarMore', '.lobby-switch', '.lobby-modes button'];
 
@@ -118,6 +119,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
         await showing(page, 'pride');
         await page.waitForFunction(() => document.querySelector('.lobby-stage video').readyState >= 2);
         await page.locator('.lobby-eye').click(); // chrome out of the way: only the film and the cutout are left to compare
+        await page.addStyleTag({content: '.lobby-film-recede { scale: none !important; filter: none !important; } .lobby-cutout { filter: none !important; }'}); // geometry only; depth separation has its own block
         const cutout = () => page.evaluate(() => { const e = document.querySelector('.lobby-cutout'); return e && {shown: getComputedStyle(e).display !== 'none', opacity: +getComputedStyle(e).opacity, parent: e.parentElement.tagName}; });
         const shot = async hide => { // hide: the layer taken out of the picture ('film' or 'cutout')
           const set = h => page.evaluate(h => { document.querySelector('.lobby-stage').style.visibility = h === 'film' ? 'hidden' : ''; document.querySelector('.lobby-cutout').style.visibility = h === 'cutout' ? 'hidden' : ''; }, h);
@@ -162,7 +164,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
       // A sin without shockCutout, a malformed one and one that fails to load: no cutout, the film still plays.
       for (const [name, init, cutoutPath, now, id, loadFails] of [
         ['no requestVideoFrameCallback', 'HTMLVideoElement.prototype.requestVideoFrameCallback = undefined;', undefined, MONDAY, 'pride', false],
-        ['a sin without shockCutout', '', undefined, WEDNESDAY, 'envy', false],
+        ['a sin without shockCutout', '', null, WEDNESDAY, 'envy', false],
         ['a pride layout entry without shockCutout', '', null, MONDAY, 'pride', false],
         ['a malformed shockCutout', '', '../' + CUTOUT_PATH, MONDAY, 'pride', false],
         ['a cutout that fails to load', '', 'frames/missing-cutout.png', MONDAY, 'pride', true],
@@ -181,6 +183,48 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
         assert.equal(await page.locator('.lobby-cutout').count(), 0, label + `${name}: no cutout in the page`);
         assert.equal(requested.length, loadFails ? 1 : 0, label + `${name}: ${loadFails ? 'asked for the cutout once' : 'never asked for a cutout'}`);
         assert.equal((await film(page)).id, id, label + `${name}: the film is still there`);
+        await context.close();
+      }
+
+      // ---- every sin: a cutout over the shock segment, depth separation with it (film steps back, cutout stays), none after the return ----
+      for (const id of IDS) {
+        const {context, page, login} = await session(vp, {now: dayOf(id)});
+        await login();
+        await showing(page, id);
+        await page.waitForFunction(() => document.querySelector('.lobby-stage video').readyState >= 2);
+        const look = () => page.evaluate(() => { const v = document.querySelector('.lobby-stage video'), c = document.querySelector('.lobby-cutout'), vs = getComputedStyle(v);
+          return {cutout: c && {shown: getComputedStyle(c).display !== 'none', src: new URL(c.src).pathname, scale: getComputedStyle(c).scale, shadow: getComputedStyle(c).filter},
+            recede: v.classList.contains('lobby-film-recede'), scale: vs.scale, filter: vs.filter, k: v.style.getPropertyValue('--breakout-k')}; });
+        const want = new RegExp('^/api/auction/assets/frames/' + id + '-shock-cutout[A-Za-z0-9_-]*\\.png$');
+        await park(page, 2.0);
+        let l = await look();
+        assert.ok(l.cutout && !l.cutout.shown, label + id + ': the cutout is mounted and hidden in the idle');
+        assert.ok(want.test(l.cutout.src), label + id + ': the cutout is its own frames/' + id + '-shock-cutout* file (' + l.cutout.src + ')');
+        assert.ok(!l.recede && l.scale === 'none' && l.filter === 'none', label + id + ': idle: the film is not set back');
+        await park(page, 6.0);
+        l = await look();
+        assert.equal(l.cutout.shown, true, label + id + ': the cutout is up at t=6.0');
+        assert.equal(l.recede, true, label + id + ': the film steps back behind its cutout');
+        assert.equal(+l.scale, 0.97, label + id + ': set back to --breakout-recede-scale (0.97)');
+        assert.equal(l.filter, 'brightness(0.8)', label + id + ': darkened to --breakout-recede-brightness (0.8), never blurred');
+        assert.ok(/drop-shadow/.test(l.cutout.shadow), label + id + ': the cutout has its soft shadow');
+        assert.equal(l.cutout.scale, 'none', label + id + ': the cutout is not scaled down with the film');
+        await park(page, 5.24); l = await look();
+        assert.ok(l.recede && +l.k > 0 && +l.k < 1, label + id + ': 60 ms after the hit the step-back is on its way (k=' + l.k + ')');
+        await park(page, 7.2); l = await look();
+        assert.ok(l.recede && +l.k > 0 && +l.k < 1, label + id + ': 150 ms before the return the film is coming back (k=' + l.k + ')');
+        await park(page, 7.4); l = await look();
+        assert.ok(!l.cutout.shown && !l.recede && l.scale === 'none' && l.filter === 'none' && l.k === '', label + id + ': after the return the film is as before and the cutout is gone');
+        await context.close();
+      }
+      // No cutout, no depth separation: a sin whose layout has none is not set back.
+      {
+        const {context, page, login} = await session(vp, {now: dayOf('envy'), cutoutPath: null});
+        await login();
+        await showing(page, 'envy');
+        await page.waitForFunction(() => document.querySelector('.lobby-stage video').readyState >= 2);
+        await park(page, 6.0);
+        assert.deepEqual(await page.evaluate(() => { const v = document.querySelector('.lobby-stage video'); return [v.classList.contains('lobby-film-recede'), getComputedStyle(v).scale, getComputedStyle(v).filter]; }), [false, 'none', 'none'], label + 'a sin without a cutout is not set back');
         await context.close();
       }
 

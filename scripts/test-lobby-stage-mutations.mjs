@@ -24,8 +24,8 @@ const MUTANTS = [
   ['the lobby gives the bar container back its taps', '/lobby-stage.css', '  visibility: var(--lobby-chrome-visibility, visible);\n  transition:', '  visibility: var(--lobby-chrome-visibility, visible);\n  pointer-events: var(--lobby-chrome-events, auto);\n  transition:'],
   ['the step-back does not dim the UI', '/lobby-stage.css', '--lobby-chrome-opacity: 0.55;', '--lobby-chrome-opacity: 1;'],
   // P3 breakout (the cutout over the UI during the shock segment)
-  ['the cutout stays after returnAt', '/film-stage.mjs', 'front.hidden = !(time >= T.hitAt && time < T.shockEnd);', 'front.hidden = !(time >= T.hitAt);'],
-  ['the cutout appears before the hit frame', '/film-stage.mjs', 'front.hidden = !(time >= T.hitAt', 'front.hidden = !(time >= T.shockAt'],
+  ['the cutout stays after returnAt', '/film-stage.mjs', 'front.hidden = !(front.isConnected && time >= T.hitAt && time < T.shockEnd);', 'front.hidden = !(front.isConnected && time >= T.hitAt);'],
+  ['the cutout appears before the hit frame', '/film-stage.mjs', 'front.hidden = !(front.isConnected && time >= T.hitAt', 'front.hidden = !(front.isConnected && time >= T.shockAt'],
   ['the cutout pivots about the idle focus', '/film-stage.mjs', 'transformOrigin: focus.shock[0] * w', 'transformOrigin: focus.idle[0] * w'],
   ['the cutout punch is much weaker than the film camera', '/film-stage.mjs', '0.16 * Math.exp(-7 * u)', '0.10 * Math.exp(-7 * u)'],
   ['the cutout is under the UI', '/lobby-stage.css', '.lobby-cutout { position: fixed; z-index: 40;', '.lobby-cutout { position: fixed; z-index: 10;'],
@@ -37,6 +37,16 @@ const MUTANTS = [
   ['the cutout shrinks the cover frame', '/film-stage.mjs', 'if (front && video.videoWidth > 0) placeFront([+x, +y], video.getBoundingClientRect());', "if (front && video.videoWidth > 0) { placeFront([+x, +y], video.getBoundingClientRect()); video.style.scale = '0.9'; }"],
   ['the cutout sits in the middle instead of at the video position', '/film-stage.mjs', "left: box.left + (box.width - w) * px / 100 + 'px'", "left: box.left + (box.width - w) * 50 / 100 + 'px'"],
   ['a malformed shockCutout path is requested', '/lobby-npc-registry.mjs', "typeof cutoutPath === 'string' && SAFE_PATH.test(cutoutPath) ?", "typeof cutoutPath === 'string' ?"],
+  // Seven sins and depth separation (the film steps back behind the cutout)
+  ['envy gets the shockCutout of another sin (wrong layout entry)', '/lobby-npc-registry.mjs', 'layout?.sins?.[id]?.shockCutout', "layout?.sins?.[id === 'envy' ? 'wrath' : id]?.shockCutout"],
+  ['the cutout is not removed after returnAt', '/film-stage.mjs', 'if (front) showFront(meta.mediaTime); vfcId', 'if (front) showFront(meta.mediaTime); if (front && meta.mediaTime >= T.shockEnd) front.hidden = false; vfcId'],
+  ['the film stays set back after returnAt', '/film-stage.mjs', 'recede(front.hidden ? 0 :', 'recede(front.hidden && time < T.hitAt ? 0 : time >= T.shockEnd ? 1 :'],
+  ['depth separation on a sin without a cutout', '/film-stage.mjs', 'if (front) showFront(meta.mediaTime); vfcId', 'if (front) showFront(meta.mediaTime); else if (meta.mediaTime >= T.hitAt && meta.mediaTime < T.shockEnd) recede(1); vfcId'],
+  ['the cutout shrinks and darkens with the film', '/film-stage.mjs', "video.classList.toggle(className + '-film-recede', k > 0);", "video.classList.toggle(className + '-film-recede', k > 0); front?.classList.toggle(className + '-film-recede', k > 0); front?.style.setProperty('--breakout-k', k);"],
+  ['the film is blurred while it steps back', '/lobby-stage.css', 'filter: brightness(calc(1 - (1 - var(--breakout-recede-brightness)) * var(--breakout-k, 0)));', 'filter: blur(2px) brightness(calc(1 - (1 - var(--breakout-recede-brightness)) * var(--breakout-k, 0)));'],
+  ['the film does not ease back before the return', '/film-stage.mjs', 'RECEDE_OUT = 0.2', 'RECEDE_OUT = 0.0001'],
+  ['the film jumps back at the hit', '/film-stage.mjs', 'RECEDE_IN = 0.12', 'RECEDE_IN = 0.0001'],
+  ['the cutout has no shadow', '/lobby-stage.css', '.lobby-cutout { filter: drop-shadow(var(--breakout-shadow)); }', '.lobby-cutout { filter: none; }'],
 ];
 
 for (const [name, pathname, from, to] of MUTANTS) {

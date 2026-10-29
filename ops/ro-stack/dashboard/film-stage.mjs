@@ -19,6 +19,7 @@
 //     Without subject (or focusMode) the focus behaviour above is untouched, which is what the service pages keep.
 //   onShockWindow(active) (optional): called from that same clock when the video enters (true) or leaves
 //     (false) timing.shockAt to timing.shockEnd, also after a seek. The lobby uses it to step its UI back.
+//   (cutout also sets the video back, see recede below.)
 //   cutout {src, host?} (optional, needs focus and requestVideoFrameCallback; without either nothing is added): a transparent
 //     PNG of the shock frame's character, laid over the page (host, default body: above the UI, which sits outside the scene)
 //     from timing.hitAt to timing.shockEnd. Each presented frame it takes film.py's own camera (shockCamera below) about the
@@ -66,6 +67,8 @@ export function coverFocusPosition([fx, fy], box, size) {
   const axis = (f, b, rendered) => rendered - b > 0.5 ? 100 * Math.min(1, Math.max(0, (f * rendered - b / 2) / (rendered - b))) : 50;
   return [axis(fx, box.w, size.w * k), axis(fy, box.h, size.h * k)];
 }
+const RECEDE_IN = 0.12, RECEDE_OUT = 0.2;
+const easeOut = x => 1 - (1 - Math.min(1, Math.max(0, x))) ** 2;
 // The rendered size of a cover-fitted frame: the one scale the video and the cutout both use.
 export const coverSize = (box, size) => { const k = Math.max(box.w / size.w, box.h / size.h); return {w: size.w * k, h: size.h * k}; };
 
@@ -134,8 +137,15 @@ export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music 
     Object.assign(front.style, {left: box.left + (box.width - w) * px / 100 + 'px', top: box.top + (box.height - h) * py / 100 + 'px', width: w + 'px', height: h + 'px',
       transformOrigin: focus.shock[0] * w + 'px ' + focus.shock[1] * h + 'px'});
   };
+  // Depth separation: while the cutout is up the video steps back (className-film-recede, drawn by CSS from --breakout-k: 0 to 1), in over RECEDE_IN s
+  // from the hit and out over the RECEDE_OUT s before the return, both from the video's own clock. No cutout shown, no recede.
+  const recede = k => {
+    video.classList.toggle(className + '-film-recede', k > 0);
+    if (k > 0) video.style.setProperty('--breakout-k', k.toFixed(3)); else video.style.removeProperty('--breakout-k');
+  };
   const showFront = time => {
-    front.hidden = !(time >= T.hitAt && time < T.shockEnd);
+    front.hidden = !(front.isConnected && time >= T.hitAt && time < T.shockEnd);
+    recede(front.hidden ? 0 : easeOut(Math.min((time - T.hitAt) / RECEDE_IN, (T.shockEnd - time) / RECEDE_OUT)));
     if (front.hidden) return;
     const cam = shockCamera(time - T.hitAt), unit = parseFloat(front.style.width) / FILM_W;
     front.style.transform = 'translate(' + cam.dx * unit + 'px, ' + cam.dy * unit + 'px) scale(' + cam.scale + ')';
@@ -186,7 +196,7 @@ export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music 
   return {video, pick: film, shock, dispose: () => {
     disposed = true; cancelAnimationFrame(frameId); document.removeEventListener('visibilitychange', onVisibility);
     if (vfcId) video.cancelVideoFrameCallback?.(vfcId);
-    resizeWatch?.disconnect(); front?.remove();
+    resizeWatch?.disconnect(); front?.remove(); if (front) recede(0);
     video.pause(); video.removeAttribute('src'); video.load();
     audio?.dispose();
   }};

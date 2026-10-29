@@ -190,9 +190,15 @@ describe('the shipped layout file', () => {
     expect(shipped.manifestSha256).toBe(record.manifestSha256);
     expect(record.files.find((f: {path: string}) => f.path === 'manifest.json').sha256).toBe(shipped.manifestSha256);
   });
-  it('names the pride cutout as a safe relative path, for pride only (the one sin with a cutout)', () => {
-    expect(shipped.sins.pride.shockCutout).toBe('frames/pride-shock-cutout.png');
-    for (const id of IDS.filter(i => i !== 'pride')) expect(shipped.sins[id]).not.toHaveProperty('shockCutout');
+  it('gives each of the seven sins its own cutout: a safe relative path, frames/<id>-shock-cutout*.png', () => {
+    const SAFE_PATH = /^(?!.*\.\.)[A-Za-z0-9_][A-Za-z0-9_./-]*$/;
+    for (const id of IDS) {
+      const path = shipped.sins[id].shockCutout;
+      expect(typeof path, id).toBe('string');
+      expect(SAFE_PATH.test(path), id).toBe(true);
+      expect(path, id).toMatch(new RegExp('^frames/' + id + '-shock-cutout[A-Za-z0-9_-]*\\.png$'));
+    }
+    expect(shipped.sins.pride.shockCutout).toBe('frames/pride-shock-cutout-v2.png');   // the ToonOut redo; the first file stays untouched
   });
   it('has a valid idle and shock point and box for each of the seven sins, and nothing else', () => {
     expect(Object.keys(shipped.sins)).toEqual(IDS);

@@ -16,7 +16,9 @@ export const NAMES = ['傲慢', '憤怒', '嫉妒', '貪婪', '色慾', '暴食'
 export const IDS = ['pride', 'wrath', 'envy', 'greed', 'lust', 'gluttony', 'sloth'];
 // Taipei weekday: Wednesday 23:59:59 and Sunday 23:59:59 (UTC+8).
 export const WEDNESDAY = '2026-10-28T15:59:59Z', SUNDAY = '2026-11-01T15:59:59Z', MONDAY = '2026-10-26T04:00:00Z';
-export const CUTOUT_PATH = 'frames/pride-shock-cutout.png';
+export const CUTOUT_PATH = 'frames/pride-shock-cutout-v2.png';
+// The Taipei weekday of each sin (MONDAY + i days).
+export const dayOf = id => new Date(Date.parse(MONDAY) + IDS.indexOf(id) * 864e5).toISOString();
 // film.py after the hit frame, written out again here as the oracle (u seconds after 5.18; film pixels are 1280 wide, this frame 640).
 export const cameraAt = u => {
   const shake = 18 * Math.exp(-4.5 * u);
@@ -67,13 +69,15 @@ function ranged(route, body, type) {
 }
 
 // manifestBody: an object (served as JSON), a string (served raw, for malformed bodies) or null (404).
-// cutoutPath: the shockCutout the layout file gets for pride (null: none); the rest of the shipped layout file stays as it is.
-export async function installLobbyAssets(context, {film, poster, cutout}, {manifestBody = manifest(), cutoutPath = CUTOUT_PATH} = {}) {
+// cutoutPath: a shockCutout to give every sin in the layout file (null: none for all; undefined: the shipped paths); the rest of the shipped layout file stays as it is.
+export async function installLobbyAssets(context, {film, poster, cutout}, {manifestBody = manifest(), cutoutPath} = {}) {
   await context.route('**/lobby-showcase-layout.json', async route => {
     const layout = await (await route.fetch()).json();
-    // the stand-in character is drawn at IDLE / SHOCK, so pride's layout points are those (the shipped ones describe the real artwork)
-    Object.assign(layout.sins.pride.idle, {point: IDLE}); Object.assign(layout.sins.pride.shock, {point: SHOCK});
-    if (cutoutPath === null) delete layout.sins.pride.shockCutout; else layout.sins.pride.shockCutout = cutoutPath;
+    // the stand-in character is drawn at IDLE / SHOCK, so every sin's layout points are those (the shipped ones describe the real artwork)
+    for (const id of IDS) {
+      Object.assign(layout.sins[id].idle, {point: IDLE}); Object.assign(layout.sins[id].shock, {point: SHOCK});
+      if (cutoutPath === null) delete layout.sins[id].shockCutout; else if (cutoutPath !== undefined) layout.sins[id].shockCutout = cutoutPath;
+    }
     await route.fulfill({contentType: 'application/json', body: JSON.stringify(layout)});
   });
   await context.route('**/api/auction/assets/manifest.json', route => manifestBody === null ? route.fulfill({status: 404, body: ''})
