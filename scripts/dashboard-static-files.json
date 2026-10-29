@@ -273,6 +273,8 @@
     "krm-frozen.css",
     "lobby-stage.css",
     "lobby-stage.mjs",
+    "side-rail.css",
+    "side-rail.mjs",
     "login-ambient.js",
     "login-register.css",
     "login-register.mjs",

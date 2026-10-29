@@ -132,7 +132,9 @@
   game.append(backdrop);
   const sync = () => {
     // A World Tree service keeps its parent slot selected while its own panel is open.
-    const active = buttons.find(b => b.classList.contains('active')) || buttons.find(b => b.getAttribute('aria-selected') === 'true');
+    // The lobby rail (P1-D) also carries data-tab, so the current page is the one whose data-tab button is active anywhere.
+    const page = document.querySelector('[data-tab].active')?.dataset.tab;
+    const active = buttons.find(b => b.dataset.tab === page) || buttons.find(b => b.getAttribute('aria-selected') === 'true');
     const secondary = active && !primary.includes(active.dataset.tab);
     decorate(more, secondary ? active.dataset.tab : 'more', secondary ? labels.get(active) : '更多');
     more.classList.toggle('active', Boolean(secondary));

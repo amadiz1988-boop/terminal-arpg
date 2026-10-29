@@ -404,6 +404,14 @@
     "kind": "前端需要"
   },
   {
+    "path": "side-rail.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "side-rail.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "login-ambient.js",
     "kind": "前端需要"
   },
