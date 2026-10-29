@@ -105,6 +105,9 @@ export function decodeSpr(input) {
   return { version, indexedCount, frames };
 }
 
+// ACT 聲音檔名是 CP949（韓文檔名如 _hit_권총.wav）；WHATWG 'euc-kr' 即 CP949。
+const ACT_SOUND_DECODER = new TextDecoder('euc-kr');
+
 export function decodeAct(input) {
   const buffer = Buffer.from(input);
   assertRange(buffer, 0, 16, 'ACT 標頭');
@@ -168,7 +171,8 @@ export function decodeAct(input) {
           spriteType,
         });
       }
-      if (version >= 2) offset += 4;
+      // 每格聲音索引（RBL Action.js:144）；-1＝無聲音，>=0 指向 sounds[]。
+      const sound = version >= 2 ? int32('ACT 音效索引') : -1;
       const anchors = [];
       if (version >= 2.3) {
         const anchorCount = int32('ACT 錨點數');
@@ -182,22 +186,31 @@ export function decodeAct(input) {
           });
         }
       }
-      frames.push({ layers, anchors });
+      frames.push({ layers, anchors, sound });
     }
     actions.push({ frames, delay: 100 });
   }
 
+  const sounds = [];
   if (version >= 2.1) {
     const soundCount = int32('ACT 音效數');
     assertRange(buffer, offset, soundCount * 40, 'ACT 音效');
+    // 40 byte 定長字串，遇 NUL 截斷（RBL Action.js:53-55 readBinaryString(40)）。
+    for (let index = 0; index < soundCount; index += 1) {
+      const field = buffer.subarray(offset + index * 40, offset + (index + 1) * 40);
+      const end = field.indexOf(0);
+      sounds.push(ACT_SOUND_DECODER.decode(field.subarray(0, end < 0 ? 40 : end)));
+    }
     offset += soundCount * 40;
     if (version >= 2.2) {
       for (const action of actions) {
-        action.delay = Math.max(25, Math.round(float32('ACT 動畫速度') * 25));
+        // interval＝ACT 原始每格間隔（RBL Action.js:60 delay＝interval×25 ms），delay 為既有的夾限整數版。
+        action.interval = float32('ACT 動畫速度');
+        action.delay = Math.max(25, Math.round(action.interval * 25));
       }
     }
   }
-  return { version, actions };
+  return { version, actions, sounds };
 }
 
 function tgaColor(bytes, depth, grayscale = false) {
