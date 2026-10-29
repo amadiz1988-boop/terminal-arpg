@@ -1,8 +1,8 @@
 {
  "schema": "world-tree-gacha-private-assets/1",
  "source": "User-approved private assets (AI-generated films/frames, RO Client icons). Not for public Git.",
- "fileCount": 2929,
- "totalBytes": 27023885,
+ "fileCount": 2935,
+ "totalBytes": 27026790,
  "files": [
   {
    "path": "exchange/films/exchange-zerofuku-papiyas-poster.jpg",
@@ -843,6 +843,21 @@
    "path": "gods/item-icons/19601.png",
    "bytes": 703,
    "sha256": "17b010611b6b4c0ae2a9a368a3a7f4ae4e01db4811eaf564f63fc005a0bd6f31"
+  },
+  {
+   "path": "gods/item-icons/19602.png",
+   "bytes": 572,
+   "sha256": "43905ce318d9cd5c4652ad1acb2379359ee2b1d4d6820d69bdc813391b4d3f64"
+  },
+  {
+   "path": "gods/item-icons/19603.png",
+   "bytes": 461,
+   "sha256": "9ce36342be96993a5acbde34e632dcd152169ffd9e376dc9d1695da4bdb0cf03"
+  },
+  {
+   "path": "gods/item-icons/19604.png",
+   "bytes": 346,
+   "sha256": "3b4f87189d7e03fde07b45781dd5e3dab54821bd7fb66a7709c58fb86caa912e"
   },
   {
    "path": "gods/item-icons/19605.png",
@@ -5215,6 +5230,11 @@
    "sha256": "66da5ec0f1b57fc7811e56909727f59d376745e3bd5f8f365a23dbf1934fd8b0"
   },
   {
+   "path": "gods/item-icons/20506.png",
+   "bytes": 446,
+   "sha256": "54865364983c1c6f745f6ba82ff2306621cdd4a280440aded47f19b62dc99eb3"
+  },
+  {
    "path": "gods/item-icons/20507.png",
    "bytes": 623,
    "sha256": "2a7677b4acc82f77413f2292955643517f0cf4f109a2bf03c609ba342272c385"
@@ -5333,6 +5353,11 @@
    "path": "gods/item-icons/20530.png",
    "bytes": 757,
    "sha256": "17536518d07a253f4644d6475fe027c286ff4512fac85d5fcb22f95f115a6c64"
+  },
+  {
+   "path": "gods/item-icons/20531.png",
+   "bytes": 446,
+   "sha256": "54865364983c1c6f745f6ba82ff2306621cdd4a280440aded47f19b62dc99eb3"
   },
   {
    "path": "gods/item-icons/20533.png",
@@ -6978,6 +7003,11 @@
    "path": "gods/item-icons/31291.png",
    "bytes": 607,
    "sha256": "7114cdfe66c95d0cb9e9dd8a5c0e3a9630434aa32f6c904757760e93eb01f55d"
+  },
+  {
+   "path": "gods/item-icons/31292.png",
+   "bytes": 346,
+   "sha256": "3b4f87189d7e03fde07b45781dd5e3dab54821bd7fb66a7709c58fb86caa912e"
   },
   {
    "path": "gods/item-icons/31294.png",
@@ -14646,8 +14676,8 @@
   },
   {
    "path": "gods/pools.json",
-   "bytes": 148762,
-   "sha256": "25207110fc09b694dc600db80c99bed8e7d8894d6d3b058268e1d58ddea9a8cf"
+   "bytes": 149050,
+   "sha256": "0a8f807987401ed8dbb749879b4d5f9ce5c31dd5dddd194a327a7049ad9a1333"
   }
  ]
 }
