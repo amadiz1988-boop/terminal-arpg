@@ -6,7 +6,7 @@ import test from 'node:test';
 import {chatDockChecks} from './lib/chat-dock-browser-checks.mjs';
 
 const MUTANTS = [
-  ['m1 non-typing height ignores top bar', 'chat-dock.css', 'calc(100dvh - var(--chat-dock-base) - var(--chat-dock-top, 0px))', 'calc(100dvh - var(--chat-dock-base))', /non-typing max-height clears actual top bar/],
+  ['m1 non-typing height ignores top bar', 'chat-dock.css', 'calc(100dvh - var(--chat-dock-base) - var(--chat-dock-top, 0px))', 'calc(100dvh - var(--chat-dock-base))', /initial mount clears already-visible top bar/],
   ['m2 window resize never follows geometry', 'chat-dock.mjs', "  win.addEventListener('resize', followKeyboard);", '', /window resize refreshes top budget without visualViewport/],
   ['m3 late top-bar resize never follows geometry', 'chat-dock.mjs', '  if (topBar && win.ResizeObserver) new win.ResizeObserver(followKeyboard).observe(topBar);', '', /late top-bar resize refreshes chat budget/],
   ['m4 initial mount never follows geometry', 'chat-dock.mjs', '  followKeyboard();\n', '', /initial mount clears already-visible top bar/],

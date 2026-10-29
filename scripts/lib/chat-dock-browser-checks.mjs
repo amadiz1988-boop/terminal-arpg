@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import {createRequire} from 'node:module';
+import {auctionAssetHtml} from '../../ops/ro-stack/auction-media.mjs';
 const require = createRequire(import.meta.url), {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const dash = path.resolve(import.meta.dirname, '../../ops/ro-stack/dashboard');
 const types = {'.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json'};
@@ -22,12 +23,12 @@ function serve(transform) {
     if (!f.startsWith(dash) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end(); }
     const type = types[path.extname(f)] || 'application/octet-stream';
     res.writeHead(200, {'content-type': type});
-    if (!transform || !/\.(html|css|m?js)$/.test(f)) return fs.createReadStream(f).pipe(res);
-    res.end(transform(name, fs.readFileSync(f, 'utf8')));
+    if (name !== 'index.html' && (!transform || !/\.(html|css|m?js)$/.test(f))) return fs.createReadStream(f).pipe(res);
+    const content = fs.readFileSync(f, 'utf8'), configured = name === 'index.html' ? auctionAssetHtml(content).toString() : content;
+    res.end(transform ? transform(name, configured) : configured);
   }).listen(0, '127.0.0.1');
   return new Promise(resolve => server.once('listening', () => resolve(server)));
 }
-
 export async function chatDockChecks({transform} = {}) {
   const server = await serve(transform), browser = await chromium.launch(), url = `http://127.0.0.1:${server.address().port}/`;
   try {
@@ -73,7 +74,7 @@ export async function chatDockChecks({transform} = {}) {
     const hit = (page, sel) => page.evaluate(s => { const el = document.querySelector(s), r = el.getBoundingClientRect(); if (!r.width || !r.height) return false;
       return !!document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest(s); }, sel);
     const say = (page, channel, message) => page.evaluate(([channel, message]) =>
-      renderSocialDelta([{at: Date.now(), type: 'chat', channel, sender: '小明', message}]), [channel, message]);
+      window.renderSocialDelta([{at: Date.now(), type: 'chat', channel, sender: '小明', message}]), [channel, message]);
     const dockState = page => page.evaluate(() => document.getElementById('chatDock').dataset.dock);
     const dotHidden = page => page.evaluate(() => document.getElementById('chatDockDot').hidden);
     const activeTab = page => page.evaluate(() => document.querySelector('#chatChannels .active')?.dataset.chatChannel);
@@ -155,7 +156,7 @@ export async function chatDockChecks({transform} = {}) {
         await page.evaluate(t => document.querySelector(`[data-tab="${t}"]`).click(), tab);
         // A static server has no map snapshot. Feed presentation data into the real renderer (no service,
         // chat, scroll, or observer logic is mocked) so this case exercises an actually long service page.
-        if (tab === 'mapInfo') await page.evaluate(() => renderMapInfo('prontera', {
+        if (tab === 'mapInfo') await page.evaluate(() => window.renderMapInfo('prontera', {
           id: 'prontera', name: '普隆德拉', totalMonsters: 12,
           monsters: Array.from({length: 12}, (_, i) => ({id: 1002 + i, name: `測試魔物 ${i + 1}`, level: 1,
             count: 1, hp: 50, element: '無', size: '小', race: '植物', baseExp: 1, jobExp: 1,
