@@ -1469,10 +1469,10 @@ button {
 .hunt-action[hidden] {
   display: none !important;
 }
-.hunt-stats-window .notice:empty {
-  display: none !important;
-  margin: 0;
-  padding: 0;
+.hunt-stats-window .notice {
+  /* Keep the status row in flow while admission/Native messages change. */
+  line-height: 1.5;
+  min-block-size: calc(1lh + 20px);
 }
 .loot {
   display: grid;
@@ -4948,9 +4948,6 @@ html {
   border-top: 0;
 }
 /* 本次掛機統計: target lives in the titlebar; eight stats in two rows of four. */
-.hunt-stats-window .notice:empty {
-  display: none;
-}
 #game .hunt-stats-window .titlebar > .hunt-target {
   min-width: 0;
   overflow: hidden;
