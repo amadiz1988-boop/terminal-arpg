@@ -12,7 +12,7 @@ const MUTANTS = [
   ['the gradient layer takes taps', '/mobile-nav.css', '  pointer-events: none;\n  background: linear-gradient', '  pointer-events: auto;\n  background: linear-gradient'],
   ['the key container takes taps beside the keys', '/mobile-nav.css', '  pointer-events: none;\n  font-family', '  pointer-events: auto;\n  font-family'],
   ['the selected line vanishes', '/mobile-nav.css', '  width: 54px;\n  height: 1px;', '  width: 54px;\n  height: 0;'],
-  ['the selected key is blue again', '/mobile-nav.css', "button[aria-selected='true'] { color: #fff !important; }", "button[aria-selected='true'] { color: #0a66d8 !important; }"],
+  ['the selected key is blue again', '/mobile-nav.css', "#game .ui-key[aria-pressed='true'] { color: #fff !important; }", "#game .ui-key[aria-pressed='true'] { color: #0a66d8 !important; }"],
   ['unselected keys are white too', '/mobile-nav.css', 'color: #aeb3bd !important;', 'color: #fff !important;'],
   ['keys drop under the Home indicator', '/mobile-nav.css', 'padding: 0 max(6.25vw, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(6.25vw', 'padding: 0 max(6.25vw, env(safe-area-inset-right)) 0 max(6.25vw'],
   ['old tall keys with spare space above and below', '/mobile-nav.css', '  height: 64px;\n  min-height: 64px;', '  height: 76px;\n  min-height: 76px;'],

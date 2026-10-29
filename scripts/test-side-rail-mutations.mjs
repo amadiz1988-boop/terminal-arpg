@@ -2,7 +2,7 @@
 // Nothing is written to the product directory (LESSONS C8); the browser is served the mutated text via request interception.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {runSideRailChecks, VIEWPORTS} from './lib/side-rail-check.mjs';
+import {runSideRailChecks} from './lib/side-rail-check.mjs';
 
 const SOON = 'aria-disabled="true" data-icon="auction">';
 const KEYS = '.side-rail-item { flex: none; }';
@@ -11,12 +11,13 @@ const MUTANTS = [
   ['地圖情報 is back in the rail (P1-H moved it to the 掛機 toolbar)', '/', '</nav><p class="side-rail-hint', '<button type="button" class="ui-key ui-swap side-rail-item" data-tab="mapInfo"><span class="nav-ico"></span><span class="nav-lbl side-rail-lbl">地圖情報</span></button></nav><p class="side-rail-hint'],
   ['排行榜 no longer switches page (no data-tab)', '/', 'data-tab="rankings" data-icon="rankings"', 'data-go="rankings" data-icon="rankings"'],
   ['拍賣場 opens the World Tree page instead of being announced only', '/', SOON, 'data-tab="quests" data-icon="auction">'],
-  ['the order is 排行榜, 拍賣場, 組隊 again', '/', '<nav class="side-rail" aria-label="大廳捷徑">', '<nav class="side-rail" aria-label="大廳捷徑" style="flex-direction: column-reverse">'],
+  ['the order on screen is 排行榜, 拍賣場, 組隊 again', '/', '<nav class="side-rail" aria-label="大廳捷徑">', '<nav class="side-rail" aria-label="大廳捷徑" style="flex-direction: column-reverse">'],
+  ['the rail covers the nav strip again (no --nav-strip-h)', '/side-rail.css', 'var(--top-bar-group-h, 58px) + var(--nav-strip-h, 0px) + env(safe-area-inset-top) + 8px', 'var(--top-bar-group-h, 58px) + env(safe-area-inset-top) + 8px'],
   ['tapping an announced entry shows no notice', '/side-rail.mjs', "hint.classList.add('show');", ''],
   ['the announced entries are dimmed and grey again (r3c: all equally bright)', '/side-rail.css', KEYS, KEYS + '\n.side-rail-item[aria-disabled="true"] { opacity: 0.5; filter: grayscale(1); }'],
   ['a glass panel is back behind the rail', '/side-rail.css', KEYS, KEYS + '\n.side-rail { background: rgb(255 255 255 / 30%); backdrop-filter: blur(12px); }'],
-  ['the keys get a plate of their own', '/side-rail.css', KEYS, KEYS + '\n.side-rail .side-rail-item { background: rgb(255 255 255 / 30%) !important; }'],
-  ['the keys have a colour of their own instead of the bottom keys\'', '/side-rail.css', KEYS, KEYS + '\n.side-rail .side-rail-item { color: #1c2a3a !important; }'],
+  ['the keys get a plate of their own', '/side-rail.css', KEYS, KEYS + '\n#game .side-rail .side-rail-item { background: rgb(255 255 255 / 30%) !important; }'],
+  ['the keys have a colour of their own instead of the bottom keys\'', '/side-rail.css', KEYS, KEYS + '\n#game .side-rail .side-rail-item { color: #1c2a3a !important; }'],
   ['a finger on a key keeps the outline icon', '/mobile-nav.css', "[aria-expanded='true'], :active) .ui-ico .ico-r { display: none; }", "[aria-expanded='true']) .ui-ico .ico-r { display: none; }"],
   ['a finger on a key shows no solid icon', '/mobile-nav.css', "[aria-expanded='true'], :active) .ui-ico .ico-f { display: inline; }", "[aria-expanded='true']) .ui-ico .ico-f { display: inline; }"],
   ['the solid drawing is shown at rest too', '/mobile-nav.css', '.ui-ico .ico-f { display: none; }', '.ui-ico .ico-f { display: inline; }'],
@@ -37,8 +38,7 @@ for (const [name, pathname, from, to] of MUTANTS) {
       applied++;
       return text.replace(from, to);
     };
-    // one phone viewport per mutant: the 740x230 size is red on its own (REPORT I9), so a failure there would not prove a kill
-    await assert.rejects(runSideRailChecks({transform, viewports: [VIEWPORTS[0]]}), error => {
+    await assert.rejects(runSideRailChecks({transform}), error => {
       console.log(`  killed by: ${String(error.message).split('\n')[0]}`);
       return !/mutation anchor not found/.test(error.message);
     }, 'the behaviour checks must fail on this mutant');

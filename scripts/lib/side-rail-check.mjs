@@ -92,7 +92,12 @@ export async function runSideRailChecks({transform = (_p, text) => text, shotDir
         assert.ok(edge >= Math.max(4, inset.right) - 0.5, label + `rail keeps max(4px, right inset) from the edge (got ${edge})`);
         assert.ok(edge <= Math.max(4, inset.right) + 0.5, label + `rail hugs the right edge (got ${edge})`);
         assert.ok(m.rail.top >= inset.top + 44, label + 'rail starts below the top bar area');
-        assert.ok(m.rail.bottom <= (vp.mobile ? m.bar.top : m.innerHeight) - 8 + 0.5, label + `rail stops 8px above the bottom bar (rail bottom ${m.rail.bottom}, bar top ${m.bar.top})`);
+        assert.ok(m.rail.bottom <= (m.bar.top > m.innerHeight / 2 ? m.bar.top : m.innerHeight) - 8 + 0.5, // the bar is a ceiling only where it sits at the bottom (phone layout); from 721px it is a strip under the top bar, see the covered-keys check below
+           label + `rail stops 8px above the bottom bar (rail bottom ${m.rail.bottom}, bar top ${m.bar.top})`);
+        // Wherever the nav keys are (bottom bar on a phone, a strip under the top bar from 721px), nothing of the rail or the left keys covers one of them.
+        const covered = await page.evaluate(() => [...document.querySelectorAll('#game .tabs > button[data-tab]')].filter(b => b.getClientRects().length).map(b => { const r = b.getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!t && b.contains(t) ? null : b.dataset.tab; }).filter(Boolean));
+        assert.deepEqual(covered, [], label + 'no nav key is covered by the rail or the lobby keys');
+        assert.deepEqual([...m.items].sort((a, b) => a.top - b.top).map(i => i.name), RAIL, label + 'on screen the order is 拍賣場, 組隊, 排行榜 from top to bottom');
         if (vp.short) {
           // Not enough height for three entries: the rail scrolls by itself and the last entry is still reachable.
           assert.ok(m.rail.scrolls, label + 'a short screen makes the rail scroll vertically');

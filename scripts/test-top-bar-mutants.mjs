@@ -12,7 +12,7 @@ const MUTANTS = [ // [name, file, from, to, checks]; checks defaults to the top 
   ['long name widens the pill', 'top-bar.css', '  max-width: 43px;\n  height: 16px;', '  max-width: none;\n  height: 16px;'],
   ['gaps between pieces swallow taps', 'top-bar.css', '  pointer-events: none; /* the gaps', '  /* the gaps'],
   ['EXP label word comes back', 'top-bar.mjs', "set('topBarBaseLabel', `Lv ${m.baseLevel ?? '—'}`)", "set('topBarBaseLabel', 'EXP')"],
-  ['job level label never updates', 'top-bar.mjs', "set('topBarJobLabel', `JLv ${m.jobLevel ?? '—'}`)", "set('topBarJobLabel', 'JLv —')"],
+  ['job level label never updates', 'top-bar.mjs', "set('topBarJobLabel', `Job ${m.jobLevel ?? '—'}`)", "set('topBarJobLabel', 'Job —')"],
   ['internal state string shown', 'top-bar.mjs', "known = STATUS_LABELS.includes(label);", 'known = true;'],
   ['status never pushed to the bar', 'app.js', '  globalThis.TopBar?.setStatus(label);\n', ''],
   ['header never rendered from the push', 'app.js', '  globalThis.TopBar?.render({', '  void ({'],

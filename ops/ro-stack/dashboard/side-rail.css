@@ -5,8 +5,8 @@
   position: fixed;
   z-index: 15;
   right: max(4px, var(--edge-x-right), env(safe-area-inset-right));
-  top: calc(var(--top-bar-group-h, 58px) + env(safe-area-inset-top) + 8px);
-  max-height: calc(100dvh - var(--top-bar-group-h, 58px) - var(--bottom-bar-h) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px);
+  top: calc(var(--top-bar-group-h, 58px) + var(--nav-strip-h, 0px) + env(safe-area-inset-top) + 8px);
+  max-height: calc(100dvh - var(--top-bar-group-h, 58px) - var(--nav-strip-h, 0px) - var(--bottom-bar-h) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px);
   display: flex;
   flex-direction: column;
   gap: var(--card-gap);

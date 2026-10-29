@@ -146,8 +146,8 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
         assert.ok(await page.locator('.lobby-flyout').isHidden(), label + 'a tap outside folds it');
         assert.deepEqual(await firstLayer(page), MENU, label + 'first layer: 隨機 and 七大罪 (the only listed group; no 卡普拉, 五疼遊戲, 女武神, 川普)');
         assert.deepEqual(await enterGroup(page, '七大罪'), NAMES, label + '七大罪 second layer: the seven sins by weekday');
-        const thumbs = await page.locator('.lobby-list .lobby-thumb').evaluateAll(imgs => imgs.map(i => ({loading: i.loading, w: i.width, h: i.height, boxW: i.offsetWidth, boxH: i.offsetHeight, src: i.getAttribute('src')})));
-        assert.deepEqual(thumbs, manifest().sins.map(sin => ({loading: 'lazy', w: 44, h: 28, boxW: 44, boxH: 28, src: '/api/auction/assets/' + sin.poster})), label + 'thumbnails: lazy, a fixed 44x28 box, the manifest poster of each sin');
+        const thumbs = await page.locator('.lobby-list .lobby-thumb').evaluateAll(imgs => imgs.map(i => ({loading: i.loading, w: i.getAttribute('width'), h: i.getAttribute('height'), boxW: i.offsetWidth, boxH: i.offsetHeight, src: i.getAttribute('src')})));
+        assert.deepEqual(thumbs, manifest().sins.map(sin => ({loading: 'lazy', w: '44', h: '28', boxW: 44, boxH: 28, src: '/api/auction/assets/' + sin.poster})), label + 'thumbnails: lazy, width/height attributes and a fixed 44x28 box (no jump when the poster arrives), the manifest poster of each sin');
         await page.locator('[data-lobby-back]').click();
         assert.deepEqual(await labels(page), MENU, label + '返回 goes back to the first layer');
         await pin(page, '七大罪', '憤怒');
@@ -286,8 +286,10 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
         await page.evaluate(() => { window.firstVideo = document.querySelector('.lobby-stage video'); });
         for (const selector of CHROME) assert.equal(await hit(page, selector), true, label + selector + ' is hit before the eye');
 
+        await openFlyout(page);
         await page.locator('.lobby-eye').click();
         assert.ok((await bodyClasses(page)).includes('lobby-eye-off'), label + 'the eye marks the body');
+        assert.equal(await page.evaluate(() => document.querySelector('.lobby-flyout').hidden), true, label + 'closing the eye folds an open flyout');
         for (const selector of CHROME) assert.equal(await hit(page, selector), false, label + selector + ' is not reachable while the eye is closed');
         assert.equal(await hit(page, '.lobby-eye'), true, label + 'the eye itself stays reachable');
         assert.equal(await page.locator('.lobby-eye').getAttribute('aria-pressed'), 'true', label + 'the eye is pressed (solid icon) while the UI is hidden');
