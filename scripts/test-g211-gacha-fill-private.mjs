@@ -12,6 +12,7 @@ const root = process.env.GACHA_PRIVATE_ASSET_ROOT;
 assert.ok(root, 'GACHA_PRIVATE_ASSET_ROOT is required');
 const read = (file) => fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8');
 const fill = JSON.parse(read('scripts/fixtures/g211-gacha-fill.json'));
+const second = JSON.parse(read('scripts/fixtures/g211-gacha-fill2.json')).items; // gacha-fill2 (pool v3) on top of this batch
 const record = JSON.parse(read('docs/project-control/world-tree-gacha-v1-private-assets.json'));
 const recorded = new Map(record.files.map((f) => [f.path, f]));
 const poolsBytes = fs.readFileSync(path.join(root, 'gods/pools.json'));
@@ -32,7 +33,7 @@ test('all 621 items are in their machine/tier (D/E) or shared tier/weight with t
       location.set(entry.id, { machine, tier, name: entry.n });
     }
   const shared = new Map(pools.shared.map((entry) => [entry.id, entry]));
-  assert.equal(shared.size, 74);
+  assert.equal(shared.size, 74 + second.filter((r) => r[2] === 'shared').length);
   for (const [id, name, machine, tier, weight] of fill.items) {
     if (machine === 'shared') {
       const entry = shared.get(id);
@@ -43,7 +44,7 @@ test('all 621 items are in their machine/tier (D/E) or shared tier/weight with t
     } else assert.deepEqual(location.get(id), { machine, tier, name });
   }
   const total = [...location.keys()].length;
-  assert.equal(total, 2089 + 576);
+  assert.equal(total, 2089 + 576 + second.filter((r) => r[2] !== 'shared').length);
 });
 
 test('621 icons: 24x24 PNG, bytes and sha256 equal the Git record', () => {

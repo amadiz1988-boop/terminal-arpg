@@ -9,6 +9,8 @@ import { resolveItemAsset, resolveEquipmentAsset } from '../ops/ro-stack/ro-asse
 
 const read = (file) => fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8');
 const fill = JSON.parse(read('scripts/fixtures/g211-gacha-fill.json'));
+// Items appended later by gacha-fill2 (pool v3) sit on top of this batch and are excluded from the v2 comparison.
+const second = new Set(JSON.parse(read('scripts/fixtures/g211-gacha-fill2.json')).items.map((r) => r[0]));
 const record = JSON.parse(read('docs/project-control/world-tree-gacha-v1-private-assets.json'));
 const pool = new Map(readPool(read('docs/ro-asset-index/gacha-costume-pool.tsv')));
 const equipment = new Map(JSON.parse(read('docs/ro-asset-index/equipment.json')).entries.map((e) => [e.itemId, e]));
@@ -31,8 +33,8 @@ test('fixture is the audited 621: per-machine and shared counts', () => {
 test('the 2118 earlier pool IDs are all still listed, and the table is exactly old + new', () => {
   assert.equal(fill.previousIds.length, 2118);
   for (const id of fill.previousIds) assert.ok(pool.has(id), `lost pool id ${id}`);
-  assert.equal(pool.size, 2739);
-  assert.deepEqual([...pool.keys()].sort((a, b) => a - b),
+  assert.equal(pool.size, 2739 + second.size);
+  assert.deepEqual([...pool.keys()].filter((id) => !second.has(id)).sort((a, b) => a - b),
     [...fill.previousIds, ...fill.items.map((r) => r[0])].sort((a, b) => a - b));
 });
 

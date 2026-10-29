@@ -44,7 +44,7 @@ const cases = [
   ['equipment', 'equip_item', { itemId: 1201, inventoryIndex: 3, inventoryGeneration: 9 }],
   ['stat', 'allocate_stat_point', { stat: 'str' }],
   ['skill', 'allocate_skill_point', { skillId: 1 }],
-  ['gacha draw', 'service_gacha_draw', { machineId: 'refine', drawCount: 1, poolVersion: 'g8l125-pools-v2', inventoryGeneration: 9 }],
+  ['gacha draw', 'service_gacha_draw', { machineId: 'refine', drawCount: 1, poolVersion: 'g8l125-pools-v3', inventoryGeneration: 9 }],
   ['gacha redeem', 'service_gacha_redeem', { inventoryGeneration: 9 }],
   ['merchant', 'service_shop_buy', { npcName: 'Tool Dealer', targetMap: 'g8l_hub', itemId: 501, quantity: 1 }],
   ['kafra', 'service_storage_deposit', { itemId: 501, quantity: 1, inventoryIndex: 2, inventoryGeneration: 9 }],

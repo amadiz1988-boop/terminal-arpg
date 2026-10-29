@@ -61,9 +61,10 @@
   },
   {
     "disposition": "manual",
-    "reason": "G8L-211 gacha-fill: needs the private gods/pools.json and item-icons (never in public Git). Run with GACHA_PRIVATE_ASSET_ROOT=<staging dir>; the tracked-index half is the automatic scripts/test-g211-gacha-fill.mjs.",
+    "reason": "G8L-211 gacha-fill: needs the private gods/pools.json and item-icons (never in public Git). Run with GACHA_PRIVATE_ASSET_ROOT=<staging dir>; the tracked-index half is the automatic scripts/test-g211-gacha-fill.mjs (fill2: test-g211-gacha-fill2.mjs).",
     "files": [
-      "scripts/test-g211-gacha-fill-private.mjs"
+      "scripts/test-g211-gacha-fill-private.mjs",
+      "scripts/test-g211-gacha-fill2-private.mjs"
     ]
   },
   {

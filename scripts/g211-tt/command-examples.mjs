@@ -35,7 +35,7 @@ export const COMMAND_EXAMPLES = Object.freeze({
   'char.reset': example({ type: 'stat' }),
   'farm.start': example({ action: 'start' }),
   'farm.stop': example({ action: 'stop' }),
-  'gacha.draw': example({ machineId: 'refine', drawCount: 1, poolVersion: 'g8l125-pools-v2', inventoryGeneration: 9 }),
+  'gacha.draw': example({ machineId: 'refine', drawCount: 1, poolVersion: 'g8l125-pools-v3', inventoryGeneration: 9 }),
   'gacha.redeem': example({ inventoryGeneration: 9 }),
   'svc.enter': example({ action: 'service_enter', expectedRevision: 20, serviceKind: 'MERCHANT' }),
   'svc.savePoint': example({ action: 'service_save_point', ...SERVICE }),
