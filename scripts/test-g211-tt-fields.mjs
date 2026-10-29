@@ -29,8 +29,8 @@ test('B2 on every key the page knows: only that key\'s cells turn dirty; a known
   const designed = new Set(['near', 'notice', 'sk']);
   const keys = [...Object.keys(NATIVE_FIELDS), ...Object.keys(KNOWN_NOT_DRAWN)].filter(key => !designed.has(key));
   // +1 standbyReason (DECISIONS 2026-10-20「目前待機原因」欄位 M3 一小片; W1 hotfix v2 draws it, arv is now known-not-drawn history)
-  // LOOK-CONTRACT §4.2 adds look to the 37 existing keys; keep the exact closed-table count.
-  assert.equal(keys.length, 38, 'Native56a1 + LOOK: exactly 38 keys, including standbyReason, closedThrough, dest and look');
+  // LOOK-CONTRACT §4.2 adds look to the 37 existing keys; G8L-211 wallet push adds wallet (gacha tokens); keep the exact closed-table count.
+  assert.equal(keys.length, 39, 'Native56a1 + LOOK + wallet: exactly 39 keys, including standbyReason, closedThrough, dest, look and wallet');
   const failures = await checkB2(keys.map(key => ({ key, shape: null })), createRealEnv());
   assert.deepEqual(failures, [], failures.join('\n'));
 });
