@@ -8,6 +8,8 @@ import { parsePack } from './ro-appearance-consumer.mjs';
 
 // Only a validated metadata-v2 single-action/direction object is a minimum-unit exception.
 function encodedLimit(bytes) {
+  // W0 hat effects: a texture is the smallest unit (it cannot be split), same hard limit as a direction pack.
+  if (bytes.length > 4 && bytes.subarray(0, 4).toString('latin1') === 'RTX1') return 524288;
   let meta;
   try { ({ meta } = parsePack(bytes)); } catch { return LIMITS.objEncMax; }
   const directional = meta.v === 2;
@@ -21,6 +23,7 @@ export const PROFILE = Object.freeze({ id: 'rbl-compat-1', groups: GROUPS, direc
 export const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const json = value => Buffer.from(JSON.stringify(value));
 const encode = bytes => brotliCompressSync(bytes, { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } });
+export const encodeStored = encode;
 function check(value, label) { if (!value) throw new Error(label); }
 function checkRss() { check(process.memoryUsage().rss <= 1536 * 1048576, 'CAP_EXCEEDED rss'); }
 
@@ -29,7 +32,7 @@ function checkRss() { check(process.memoryUsage().rss <= 1536 * 1048576, 'CAP_EX
 export function makeWriter({ out, maxFiles = 40000, maxBytes = 1024 ** 3 }) {
   const state = { files: 0, bytes: 0, written: 0, referenced: new Map() };
   const put = (rel, bytes) => {
-    check(/^(obj\/[a-f0-9]{16}\.rap|shard\/[a-z0-9_-]+\.[a-f0-9]{16}\.json|root\.[a-f0-9]{16}\.json)$/.test(rel), 'Invalid store rel');
+    check(/^(obj\/[a-f0-9]{16}\.(?:rap|rfx|rtx)|shard\/[a-z0-9_-]+\.[a-f0-9]{16}\.json|root\.[a-f0-9]{16}\.json)$/.test(rel), 'Invalid store rel');
     const digest = sha256(bytes);
     check(rel.includes(digest.slice(0, 16)), 'Content hash mismatch');
     if (state.referenced.has(rel)) {
@@ -117,7 +120,8 @@ export function makePack(sprBytes, actBytes, groups = Object.keys(GROUPS), palet
   check(direction === undefined || (groups.length === 1 && Number.isInteger(direction) && direction >= 0 && direction < 8), 'Invalid direction');
   check(actBytes.length >= 16 && actBytes[0] === 65 && actBytes[1] === 67, 'Invalid ACT magic');
   const act = decodeAct(actBytes), used = [new Map(), new Map()];
-  const selected = Object.keys(GROUPS).filter(g => groups.includes(g) && act.actions.length >= GROUPS[g] + 8);
+  // A single-direction pack needs only that action (non-directional effect ACTs have one action); full groups need all 8.
+  const selected = Object.keys(GROUPS).filter(g => groups.includes(g) && act.actions.length >= GROUPS[g] + (direction === undefined ? 8 : direction + 1));
   const wanted = [new Set(), new Set()];
   const directions = group => direction === undefined ? act.actions.slice(GROUPS[group], GROUPS[group] + 8) : [act.actions[GROUPS[group] + direction]];
   for (const group of selected) for (const action of directions(group)) for (const frame of action.frames) for (const layer of frame.layers) {
