@@ -12,7 +12,7 @@ const root = process.env.GACHA_PRIVATE_ASSET_ROOT;
 assert.ok(root, 'GACHA_PRIVATE_ASSET_ROOT is required');
 const read = (file) => fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8');
 const fill = JSON.parse(read('scripts/fixtures/g211-gacha-fill.json'));
-const second = JSON.parse(read('scripts/fixtures/g211-gacha-fill2.json')).items; // gacha-fill2 (pool v3) on top of this batch
+const second = ['g211-gacha-fill2', 'g211-gacha-fill2-invisible'].flatMap((n) => JSON.parse(read(`scripts/fixtures/${n}.json`)).items); // gacha-fill2 (pool v3) on top of this batch
 const record = JSON.parse(read('docs/project-control/world-tree-gacha-v1-private-assets.json'));
 const recorded = new Map(record.files.map((f) => [f.path, f]));
 const poolsBytes = fs.readFileSync(path.join(root, 'gods/pools.json'));

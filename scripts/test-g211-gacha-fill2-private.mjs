@@ -10,7 +10,7 @@ import { test } from 'node:test';
 
 const root = process.env.GACHA_PRIVATE_ASSET_ROOT;
 assert.ok(root, 'GACHA_PRIVATE_ASSET_ROOT is required');
-const NATIVE_SOURCE_SHA256 = '1ab83989e649a669f828660a4a9b30a053791bf1b00bb67a56b679654e66e907'; // conf/gacha_*.json sourceSha256
+const NATIVE_SOURCE_SHA256 = 'b43192841fd0a9c34c699e3a4080b821cf9c6f820e9085856cfc8178107ebb21'; // conf/gacha_*.json sourceSha256
 const read = (file) => fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8');
 const fill = JSON.parse(read('scripts/fixtures/g211-gacha-fill2.json'));
 const record = JSON.parse(read('docs/project-control/world-tree-gacha-v1-private-assets.json'));
@@ -44,7 +44,7 @@ test('all 156 items are in their machine/tier (D/E) or shared tier/weight with t
       assert.ok(!location.has(id));
     } else assert.deepEqual(location.get(id), { machine, tier, name });
   }
-  assert.equal(location.size, 2089 + 576 + 155);
+  assert.equal(location.size, 2089 + 576 + 155 + 6); // + the invisible 6, see test-g211-gacha-fill2-invisible-private.mjs
 });
 
 test('156 icons: 24x24 PNG, bytes and sha256 equal the Git record', () => {

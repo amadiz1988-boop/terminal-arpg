@@ -82,6 +82,7 @@
     "scripts/test-g211-g6-hub-return-settled.mjs",
     "scripts/test-g211-g6-terminal-guard.mjs",
     "scripts/test-g211-gacha-fill.mjs",
+    "scripts/test-g211-gacha-fill2-invisible.mjs",
     "scripts/test-g211-gacha-fill2.mjs",
     "scripts/test-g211-gacha-onhub-page.mjs",
     "scripts/test-g211-gacha-onhub-push.mjs",

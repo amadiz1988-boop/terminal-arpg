@@ -10,7 +10,7 @@ import { resolveItemAsset, resolveEquipmentAsset } from '../ops/ro-stack/ro-asse
 const read = (file) => fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8');
 const fill = JSON.parse(read('scripts/fixtures/g211-gacha-fill.json'));
 // Items appended later by gacha-fill2 (pool v3) sit on top of this batch and are excluded from the v2 comparison.
-const second = new Set(JSON.parse(read('scripts/fixtures/g211-gacha-fill2.json')).items.map((r) => r[0]));
+const second = new Set(['g211-gacha-fill2', 'g211-gacha-fill2-invisible'].flatMap((n) => JSON.parse(read(`scripts/fixtures/${n}.json`)).items.map((r) => r[0])));
 const record = JSON.parse(read('docs/project-control/world-tree-gacha-v1-private-assets.json'));
 const pool = new Map(readPool(read('docs/ro-asset-index/gacha-costume-pool.tsv')));
 const equipment = new Map(JSON.parse(read('docs/ro-asset-index/equipment.json')).entries.map((e) => [e.itemId, e]));
