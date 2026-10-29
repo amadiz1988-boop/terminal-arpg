@@ -3,8 +3,20 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
+import { AsyncResource } from 'node:async_hooks';
 import { createDashboardDatabase } from '../ops/ro-stack/dashboard-db.mjs';
 import { databaseQueueFull, queueFullResponse } from '../ops/ro-stack/dashboard-query-monitor.mjs';
+import { requestIntent, withRequestIntent, currentDatabaseWriteKey, noteWrite } from '../ops/ro-stack/command-request-intent.mjs';
+import { createItemActionAdmission } from '../ops/ro-stack/item-action-admission.mjs';
+import { admissionVerdict } from '../ops/ro-stack/command-admission-mark.mjs';
+import { createCommandGate } from '../ops/ro-stack/command-gate.mjs';
+import { createWebAuthSession } from '../ops/ro-stack/web-auth-session.mjs';
+import { newCharacterSql } from '../ops/ro-stack/persistent-agent/south-gate-spawn.mjs';
+
+function functionsNamed(names) {
+  return ast.statements.filter(n => ts.isFunctionDeclaration(n) && names.includes(n.name?.text))
+    .map(n => source.slice(n.getStart(ast), n.end)).join('\n');
+}
 
 // Extract actual functions without importing Dashboard's DB/server startup.
 const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
@@ -24,6 +36,7 @@ async function fixture(t) {
     async query(statement) {
       statements.push(statement);
       if (statement === 'UPDATE blocker') { started.resolve(); await release.promise; }
+      if (statement === 'UPDATE uncertain') throw Object.assign(new Error('connection lost'), { code: 'ECONNRESET' });
       return [[['stored']], []];
     },
   });
@@ -32,9 +45,9 @@ async function fixture(t) {
   let writes = 0;
   const bindings = {
     databaseQueue: Promise.resolve(), databaseWriteAdmission: queue,
-    currentDatabaseWriteKey: () => null,
+    currentDatabaseWriteKey,
     databasePool: database, databaseMetrics: metrics, databaseQueryCounter: { count() {} },
-    databaseQueueFull, noteWorldRead() {}, noteWrite() { writes++; },
+    databaseQueueFull, noteWorldRead() {}, noteWrite() { writes++; noteWrite(); },
     webHotPathDiagnosticEnabled: false, withWebLatencyStage: (_stage, op) => op(),
     performance: { now: () => Date.now() }, dashboardStartupTiming: new Set(['first_sql_start']),
     recordRate() {}, setTimeout, clearTimeout,
@@ -90,4 +103,289 @@ test('started SQL is never rejected or released at the waiting deadline', async 
   f.release.resolve();
   assert.deepEqual(await running, { value: 'stored' });
   assert.equal(f.writes(), 1);
+});
+
+test('one waiting write per character, distinct characters remain independent', async t => {
+  const f = await fixture(t);
+  const first = settle(f.sql('UPDATE first', 'player_required', 'char:2'));
+  const duplicate = settle(f.sql('UPDATE duplicate', 'player_required', 'char:2'));
+  const other = settle(f.sql('UPDATE other', 'player_required', 'char:3'));
+  await flush();
+  f.release.resolve();
+  assert.ok((await duplicate).error);
+  assert.deepEqual(await first, { value: 'stored' });
+  assert.deepEqual(await other, { value: 'stored' });
+  await f.blocker;
+  assert.deepEqual(f.statements, ['UPDATE blocker', 'UPDATE first', 'UPDATE other']);
+  await flush();
+  assert.deepEqual(f.queue.stats(), { admitted: 3, full: 0, keyed: 1, expired: 0, started: 3, completed: 3, failed: 0, peak: 3, active: 0, waiting: 0, keys: 0 });
+});
+
+test('a late timer cannot let an overdue write start; expired keys and slots are reusable', async () => {
+  let time = 0;
+  const queue = admission.createDatabaseWriteAdmission({ now: () => time });
+  const release = deferred(), begun = deferred();
+  const active = queue.run('char:1', () => { begun.resolve(); return release.promise; });
+  await begun.promise;
+  let executions = 0;
+  const expired = settle(queue.run('char:2', () => { executions++; }));
+  time = 250; // Move the monotonic clock without running a timer callback.
+  release.resolve();
+  await active;
+  assert.ok((await expired).error);
+  assert.equal(executions, 0);
+  assert.equal(await queue.run('char:2', () => 'new'), 'new');
+  await flush();
+  assert.equal(queue.stats().waiting, 0);
+  assert.equal(queue.stats().keys, 0);
+});
+
+test('N=1000 burst retains exactly 64 jobs and rejects 936 with zero executions', async t => {
+  const f = await fixture(t);
+  const burst = Array.from({ length: 999 }, (_, i) => settle(f.sql(`UPDATE burst_${i}`, 'player_required', `char:${i + 2}`)));
+  await flush();
+  assert.equal(f.queue.stats().active, 1);
+  assert.equal(f.queue.stats().waiting, 63);
+  assert.equal(f.queue.stats().full, 936);
+  assert.equal(f.queue.stats().peak, 64);
+  assert.deepEqual(f.statements, ['UPDATE blocker']);
+  t.mock.timers.tick(250);
+  await Promise.all(burst);
+  assert.equal(f.queue.stats().expired, 63);
+  assert.equal(f.queue.stats().waiting, 0);
+  assert.equal(f.queue.stats().keys, 0);
+  f.release.resolve();
+  await f.blocker;
+});
+
+test('SELECT bypasses write admission and a started mutation error is uncertain, never retrying SQL', async t => {
+  const f = await fixture(t);
+  assert.equal(await f.sql('SELECT fixture'), 'stored');
+  const pending = settle(f.sql('UPDATE uncertain', 'player_required', 'char:2'));
+  f.release.resolve();
+  const error = (await pending).error;
+  await f.blocker;
+  assert.equal(databaseQueueFull(error), false);
+  assert.equal(error.code, 'ECONNRESET');
+  assert.equal(f.statements.filter(s => s === 'UPDATE uncertain').length, 1);
+  assert.equal(f.writes(), 2);
+  await flush();
+  assert.equal(f.queue.stats().failed, 1);
+  assert.equal(f.queue.stats().active, 0);
+});
+
+test('request intent provides the character key; first refusal and resend keep existing admission semantics', async t => {
+  const f = await fixture(t);
+  const account = { accountId: 10, characterId: 2 };
+  const body = { commandId: '00000000-0000-4000-8000-000000000001' };
+  const intent = requestIntent(account, body, '/api/automation');
+  const first = withRequestIntent(intent, () => settle(f.sql('UPDATE first')));
+  await flush();
+  assert.equal(withRequestIntent(intent, currentDatabaseWriteKey), 'char:2');
+  for (const [resend, expected] of [[false, 'refused'], [true, 'unknown']]) {
+    const submit = createItemActionAdmission({ HttpError: Error });
+    let finished = false;
+    const pending = settle(submit(account, body, () => f.sql('UPDATE refused'), '/api/automation', { resend }))
+      .then(result => { finished = true; return result; });
+    await flush();
+    assert.equal(finished, true, 'same-key refusal must settle before the active SQL completes');
+    const { error } = await pending;
+    assert.equal(admissionVerdict(error), expected);
+    assert.equal(f.statements.includes('UPDATE refused'), false);
+  }
+  f.release.resolve();
+  await Promise.all([first, f.blocker]);
+});
+
+test('authenticated non-command requests use account keys without merging different accounts', async t => {
+  const f = await fixture(t);
+  const gate = createCommandGate();
+  const session = createWebAuthSession({
+    cookie: request => request.token, tokenHash: token => token,
+    sessionCache: new Map(['a', 'b'].map((token, i) => [token, { account: { accountId: i + 10 }, expiresAt: 1000 }])),
+    clock: () => 0,
+  });
+  const submit = token => gate.dispatch({ method: 'GET', path: '/api/account' }, async () => {
+    const account = await session.sessionAccount({ token });
+    assert.equal(currentDatabaseWriteKey(), `account:${account.accountId}`);
+    return f.sql(`UPDATE account_${token}`);
+  });
+  const a = settle(submit('a')), b = settle(submit('b')), duplicate = settle(submit('a'));
+  await flush();
+  assert.equal(f.queue.stats().waiting, 2);
+  assert.equal(f.queue.stats().keyed, 1);
+  f.release.resolve();
+  assert.ok((await duplicate).error);
+  assert.equal((await a).value, 'stored');
+  assert.equal((await b).value, 'stored');
+  await f.blocker;
+  assert.equal(currentDatabaseWriteKey(), null);
+});
+
+test('login uses its own key and unowned maintenance writes only share the total bound', async t => {
+  const f = await fixture(t);
+  const session = createWebAuthSession({
+    clientAddress: () => 'fixture', consumeRateLimit: () => true,
+    loginFailures: { isBlocked: () => false },
+  });
+  const login = name => session.attemptLogin({}, name, () => {
+    assert.equal(currentDatabaseWriteKey(), `login:${name.toLowerCase()}`);
+    return f.sql(`UPDATE login_${name}`);
+  });
+  const first = settle(login('Alice')), other = settle(login('Bob')), duplicate = settle(login('ALICE'));
+  const maintenance = [settle(f.sql('UPDATE maintenance_a')), settle(f.sql('UPDATE maintenance_b'))];
+  await flush();
+  assert.equal(f.queue.stats().waiting, 4);
+  assert.equal(f.queue.stats().keyed, 1);
+  f.release.resolve();
+  assert.ok((await duplicate).error);
+  assert.equal((await first).value.result, 'stored');
+  assert.equal((await other).value.result, 'stored');
+  await Promise.all([f.blocker, ...maintenance]);
+  assert.equal(currentDatabaseWriteKey(), null);
+});
+
+test('queued operations preserve their own async request context, not the preceding writer context', async () => {
+  const queue = admission.createDatabaseWriteAdmission();
+  const release = deferred(), begun = deferred();
+  const a = requestIntent({ accountId: 1, characterId: 1 }, {}, 'fixture');
+  const b = requestIntent({ accountId: 2, characterId: 2 }, {}, 'fixture');
+  const first = withRequestIntent(a, () => queue.run('char:1', () => { begun.resolve(); return release.promise; }));
+  await begun.promise;
+  const second = withRequestIntent(b, () => queue.run('char:2', () => currentDatabaseWriteKey()));
+  release.resolve();
+  await first;
+  assert.equal(await second, 'char:2');
+});
+
+test('an async callback outliving a completed logical write cannot reuse its slot', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 });
+  const queue = admission.createDatabaseWriteAdmission();
+  const later = await queue.run('login:alice', () => AsyncResource.bind(() => queue.run('char:2', () => 'unsafe')));
+  await flush();
+  const hold = deferred(), begun = deferred();
+  t.after(() => hold.resolve());
+  const active = queue.run('char:1', () => { begun.resolve(); return hold.promise; });
+  await begun.promise;
+  const first = settle(queue.run('char:2', () => 'stored'));
+  const pending = settle(later());
+  await flush();
+  hold.resolve();
+  await Promise.all([active, first]);
+  assert.ok((await pending).error, 'completed lease must not grant unbounded future writes');
+});
+
+test('local HTTP catches preserve pre-start overload for the common 503 response', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 });
+  const catches = [];
+  const visit = node => {
+    if (ts.isCatchClause(node) && ["'admin_agent_action_failed'", "'fixture_navigation_failed'", "'AUCTION_UNAVAILABLE'"]
+      .some(marker => node.block.getText(ast).includes(marker))) catches.push(node.getText(ast));
+    ts.forEachChild(node, visit);
+  };
+  visit(ast);
+  assert.equal(catches.length, 4);
+  const queue = admission.createDatabaseWriteAdmission();
+  const hold = deferred(), begun = deferred();
+  t.after(() => hold.resolve());
+  const active = queue.run('block', () => { begun.resolve(); return hold.promise; });
+  await begun.promise;
+  const first = settle(queue.run('char:1', () => 'stored'));
+  let executed = false;
+  const refused = settle(queue.run('char:1', () => { executed = true; }));
+  await flush();
+  hold.resolve();
+  await Promise.all([active, first]);
+  const { error } = await refused;
+  assert.equal(executed, false, 'refused work must not execute');
+  assert.ok(error);
+  for (const clause of catches) {
+    const handler = vm.runInNewContext(`(async function(input) { try { throw input; } ${clause} })`, {
+      HttpError: class extends Error {}, console: { error() {} }, response: {},
+      agentCharId: 1, agentAction: 'farm', requestedCharId: 1,
+      recordRolloutEvent: async () => {}, sql() {}, json: (_r, status, body) => ({ status, body }),
+    });
+    const result = await settle(handler(error));
+    assert.equal(result.error, error, 'local catch must not turn overload into a 500 or discard Retry-After');
+    assert.equal(queueFullResponse(result.error, new URL('http://fixture/api/admin/characters/1/agent/farm'), 'POST').status, 503);
+  }
+  hold.resolve();
+  await Promise.all([active, first]);
+});
+
+test('character creation retains admission through its necessary starter inventory and grants', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 });
+  const queue = admission.createDatabaseWriteAdmission({ now: () => Date.now() });
+  const firstStarted = deferred(), firstRelease = deferred(), otherRelease = deferred();
+  t.after(() => { firstRelease.resolve(); otherRelease.resolve(); });
+  const statements = [];
+  const create = vm.runInNewContext(functionsNamed(['createCharacterOnce']) + '\ncreateCharacterOnce', {
+    databaseWriteAdmission: queue, newCharacterSql,
+    characterPattern: /^[a-z]+$/, characterNameMaxBytes: 23, reservedCharacterNames: new Set(['server']),
+    Buffer, Date, renewalStartStatusPoints: 48, escapeSql: value => value,
+    sql: statement => /^SELECT/.test(statement) ? Promise.resolve('') : queue.run('account:10', async () => {
+      statements.push(statement);
+      if (statements.length === 1) { firstStarted.resolve(); await firstRelease.promise; }
+      return '';
+    }),
+  });
+  const result = settle(create({ accountId: 10 }, 'alice', 0, 0, 'F'));
+  await firstStarted.promise;
+  const other = settle(queue.run('char:99', () => otherRelease.promise));
+  firstRelease.resolve();
+  await flush();
+  t.mock.timers.tick(250);
+  await flush();
+  otherRelease.resolve();
+  await other;
+  const reply = await result;
+  assert.equal(reply.error, undefined, 'saved character must not lose its necessary initialization to admission');
+  assert.equal(reply.value, true);
+  assert.equal(statements.length, 2);
+  assert.match(statements[0], /INSERT INTO `char`/);
+  assert.match(statements[1], /INSERT INTO inventory/);
+  assert.match(statements[1], /web_character_grants/);
+  await flush();
+  assert.equal(queue.stats().active, 0);
+  assert.equal(queue.stats().waiting, 0);
+});
+
+test('registration retains its admitted slot through password hashing and necessary credential writes', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 });
+  const queue = admission.createDatabaseWriteAdmission({ now: () => Date.now() });
+  const digestStarted = deferred(), digestRelease = deferred(), hold = deferred();
+  const statements = [];
+  let created = false;
+  const login = vm.runInNewContext(functionsNamed(['loginOrRegister', 'serializedLoginOrRegister', 'createWebPassword']) + '\nserializedLoginOrRegister', {
+    databaseWriteAdmission: queue,
+    accountGate: { run: async (_key, operation) => ({ result: await operation() }) },
+    passwordAccountRejection: () => null, passwordLoginEnabled: true,
+    accountPattern: /^[a-z]+$/, passwordPattern: /^.{8,}$/, automatedTestAccountPattern: /^jobtest_/,
+    escapeSql: value => value, internalGamePassword: () => 'Ro_random',
+    assertRegistrationAllowed: async () => {},
+    randomBytes: () => Buffer.from('fixture'), Buffer, Date, HttpError: Error,
+    tokenHash: token => token,
+    webPasswordDigest: async () => { digestStarted.resolve(); await digestRelease.promise; return Buffer.from('digest'); },
+    sql: statement => /^SELECT/.test(statement)
+      ? Promise.resolve(created ? '10\tRo_random\tM\t0\tNULL\tNULL' : '')
+      : queue.run('login:alice', () => { statements.push(statement); if (statement.startsWith('INSERT INTO login')) created = true; return ''; }),
+  });
+  const result = settle(login('alice', 'password1', 'F', 'fixture', true, 'password1'));
+  await digestStarted.promise;
+  t.mock.timers.tick(2500); // A started logical write keeps its slot, including required SQL after hashing.
+  const burst = Array.from({ length: 64 }, (_, i) => settle(queue.run(`char:${i}`, () => hold.promise)));
+  digestRelease.resolve();
+  await flush();
+  t.mock.timers.tick(250);
+  await flush();
+  hold.resolve();
+  await Promise.all(burst);
+  const reply = await result;
+  assert.equal(reply.error, undefined, 'admission must not interrupt an already started account creation');
+  assert.equal(reply.value.registered, true);
+  assert.equal(statements.filter(s => s.startsWith('INSERT INTO web_accounts')).length, 1);
+  assert.equal(statements.filter(s => s.includes('INSERT INTO web_sessions')).length, 1);
+  await flush();
+  assert.equal(queue.stats().active, 0);
+  assert.equal(queue.stats().waiting, 0);
 });
