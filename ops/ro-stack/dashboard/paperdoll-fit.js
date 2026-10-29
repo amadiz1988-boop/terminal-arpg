@@ -258,8 +258,9 @@
   }
 
   // Body and hair are the required rig; optional weapon/headgear sheets may fail.
-  function rigLoaded(layers, failed, assetFor) {
-    return [layers?.body, layers?.hair].every((layer) => {
+  function rigLoaded(layers, failed, assetFor, look) {
+    const required = look?.hair === 0 ? [layers?.body] : [layers?.body, layers?.hair];
+    return required.every((layer) => {
       const asset = assetFor(layer, 'stand');
       return Boolean(asset) && [asset.src, asset.backSrc, asset.frontSrc].filter(Boolean).every((src) => !failed.has(src));
     });
@@ -272,7 +273,7 @@
     const results = await Promise.allSettled(sources.map(rig.loadImage));
     if (!isCurrent()) return null;
     const failed = new Set(sources.filter((_, index) => results[index].status === 'rejected'));
-    if (!rigLoaded(rig.layers, failed, rig.assetFor)) return { ready: false, fitBounds: null };
+    if (!rigLoaded(rig.layers, failed, rig.assetFor, rig.look)) return { ready: false, fitBounds: null };
     const fitBounds = await measureRig(rig).catch(() => null);
     return isCurrent() ? { ready: true, fitBounds } : null;
   }

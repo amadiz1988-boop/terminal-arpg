@@ -1,0 +1,5 @@
+{
+  "schema": "ro-costume-robe-layer-overrides-v1",
+  "note": "Key <view>|<job>-<sex>|<action>|<direction 0-7> -> {layer: front|back, evidence: <screenshot file>}. Default rule: directions 3,4,5 front, others back. Add an entry only after a visual check shows the default is wrong.",
+  "overrides": {}
+}

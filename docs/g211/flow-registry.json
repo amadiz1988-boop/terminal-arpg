@@ -683,7 +683,7 @@
   {"kind":"client-call","file":"ops/ro-stack/dashboard/state-delta.js","key":"alias::constructor(url, {fetcher = fetch} = {}) {","flow":"F001"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/state-delta.js","key":"alias::this.run(url, fetcher);","flow":"F001"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/state-delta.js","key":"fetcher(url","flow":"F001"},
-  {"kind":"client-call","file":"ops/ro-stack/dashboard/state-delta.js","key":"alias::root.StateDelta = { renderNativeBehavior, automationReasonText, knownReasonText, withAutomationController, syncAutomationControls, project, levelMaxedFromNext, ","flow":"F001"},
+  {"kind":"client-call","file":"ops/ro-stack/dashboard/state-delta.js","key":"alias::root.StateDelta = { renderNativeBehavior, automationReasonText, knownReasonText, withAutomationController, syncAutomationControls, project, nativeLook, levelMax","flow":"F001"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/state-write.mjs","key":"fetch(path","flow":"F142"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/supply-weight-api.mjs","key":"/api/config","flow":"F109"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/supply-weight-api.mjs","key":"request('GET'","flow":"F109"},
