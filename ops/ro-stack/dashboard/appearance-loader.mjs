@@ -15,7 +15,7 @@ export function assetKey(key) { const k = normalize(key); return JSON.stringify(
 const missing = code => ({ status: 'missing', diagnosticCode: code, missing: true });
 
 /** One cache and one decoded-byte ledger per browser. No consumer means no network or decode.
- * @param {{rootUrl:string, expectedRoot?:string, fetch?:(url:string)=>Promise<Response>, decode?:(frame:{width:number,height:number,rgba:Uint8ClampedArray})=>unknown, budgetBytes?:number}} options
+ * @param {{rootUrl:string, expectedRoot?:string, fetch?:(url:string,init?:RequestInit)=>Promise<Response>, decode?:(frame:{width:number,height:number,rgba:Uint8ClampedArray})=>unknown, budgetBytes?:number}} options
  */
 export function createAppearanceLoader({ rootUrl, expectedRoot = rootUrl, fetch: fetchFn = globalThis.fetch, decode, budgetBytes = 96 * 1048576 } = {}) {
   check(typeof rootUrl === 'string' && typeof fetchFn === 'function', 'rootUrl/fetch required');
@@ -48,10 +48,10 @@ export function createAppearanceLoader({ rootUrl, expectedRoot = rootUrl, fetch:
     check(queue.length < MAX_NEEDS * 5 + MAX_SHARDS, 'network queue budget exceeded');
     return new Promise((resolve, reject) => { queue.push({ run, live, priority, resolve, reject }); pump(); });
   }
-  async function fetchBytes(url, encodedMax, rawMax, live, priority, expectedEnc) {
+  async function fetchBytes(url, encodedMax, rawMax, live, priority, expectedEnc, signal) {
     return schedule(async () => {
       if (!live()) return undefined;
-      const response = await fetchFn(url);
+      const response = await fetchFn(url, signal ? { signal } : undefined);
       check(response.ok, `HTTP ${response.status}`);
       const header = response.headers.get('content-length');
       check(header !== null && /^\d+$/.test(header), 'encoded Content-Length required');
@@ -149,13 +149,13 @@ export function createAppearanceLoader({ rootUrl, expectedRoot = rootUrl, fetch:
     if (!o) {
       if (failures.has(rel)) return Promise.resolve(undefined);
       if (!admit(entry.dec, s)) { rejectNeed(s, key); return Promise.resolve(undefined); }
-      o = { rel, entry, pins: new Map(), used: ++clock, status: 'loading', cancelled: false };
+      o = { rel, entry, pins: new Map(), used: ++clock, status: 'loading', cancelled: false, controller: new AbortController() };
       reservedBytes += entry.dec; objects.set(rel, o);
     }
     if (!o.pins.has(s)) o.pins.set(s, new Set()); o.pins.get(s).add(key); o.used = ++clock;
     if (!o.promise) o.promise = (async () => {
       const file = await fetchBytes(new URL(rel, base).href, ref.dir === undefined || root.limits.objEncMax < LIMITS.objEncMax ? root.limits.objEncMax : 524288, 64 * 1048576,
-        () => !o.cancelled && hasPins(o), () => objectPriority(o), entry.enc);
+        () => !o.cancelled && hasPins(o), () => objectPriority(o), entry.enc, o.controller.signal);
       if (!file || o.cancelled || !hasPins(o) || absent) { evict(o); return undefined; }
       const inspected = inspectAppearancePack(file.bytes, root.limits); bind(inspected, ref);
       if (!hasPins(o) || o.cancelled || absent) { evict(o); return undefined; }
