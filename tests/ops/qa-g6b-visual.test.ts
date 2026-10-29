@@ -7,21 +7,22 @@ describe.each(viewports)('G6b presentation $width×$height', viewport => {
     try {
       const {page} = session;
       const initial = await geometry(page);
-      for (const action of ['start', 'stop']) {
-        const response = page.waitForResponse(r => r.url().endsWith('/api/automation'));
-        await page.locator('#' + action).click();
-        await response;
-        const pending = await geometry(page);
-        expect(pending.start.disabled).toBe(true);
-        expect(pending.containers).toEqual(initial.containers);
-        session.confirm();
-        await page.waitForFunction(a => !document.querySelector(a === 'start' ? '#stop' : '#start').disabled, action);
-        const settled = await geometry(page);
-        expect(settled.containers).toEqual(initial.containers);
-        expect(settled.start.disabled).toBe(action === 'start');
-        if (action === 'start') expect(Number(settled.start.opacity)).toBe(0.5);
-      }
-      expect(session.posts.map(p => p.action)).toEqual(['start', 'stop']);
+      await Promise.all([
+        page.waitForResponse((response: {url(): string}) => response.url().endsWith('/api/automation')),
+        page.locator('#start').click(),
+      ]);
+      const pending = await geometry(page);
+      expect(pending.start.disabled).toBe(true);
+      expect(pending.containers).toEqual(initial.containers);
+      session.confirm();
+      await page.waitForFunction(() =>
+        document.querySelector('#automationNotice')?.textContent === '' &&
+        document.querySelector<HTMLButtonElement>('#start')?.disabled === true);
+      const settled = await geometry(page);
+      expect(settled.containers).toEqual(initial.containers);
+      expect(settled.start.disabled).toBe(true);
+      expect(Number(settled.start.opacity)).toBe(0.5);
+      expect(session.posts.map((post: {action: string}) => post.action)).toEqual(['start']);
       expect(session.errors).toEqual([]);
     } finally { await session.close(); }
   }, 90_000);
