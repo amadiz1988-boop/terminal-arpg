@@ -2,7 +2,7 @@ import { it, expect } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 const child = fileURLToPath(new URL('./fixtures/appearance-browser-memory-case.mjs', import.meta.url));
-function run(mode, mutation = 'baseline') {
+function run(mode: string, mutation = 'baseline') {
   const result = spawnSync(process.execPath, ['--max-old-space-size=512', child, mode, mutation], { encoding: 'utf8', timeout: 30000 });
   expect(result.error).toBeUndefined();
   expect(result.signal).toBeNull();

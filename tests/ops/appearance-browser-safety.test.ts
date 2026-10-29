@@ -40,10 +40,10 @@ it('validates schema/profile/v1-v2 hairMap and encoded headers once, marks entir
   for (const mode of ['schema', 'profile', 'hairMap', 'generation', 'rootBudget', 'shardBudget']) {
     const f = store(), warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {
-      const fetch = async url => {
+      const fetch = async (url: string) => {
         const response = await f.fetch(url);
         if (String(url).includes('/root.') && ['schema', 'profile', 'hairMap'].includes(mode)) {
-          const json = await response.json();
+          const json = await response.json() as { schema: string; profile: { msPerTick: number }; hairMap: unknown };
           if (mode === 'schema') json.schema = 'bad';
           if (mode === 'profile') json.profile.msPerTick = 24;
           if (mode === 'hairMap') json.hairMap = { 2: 1 };
@@ -68,10 +68,10 @@ it('validates schema/profile/v1-v2 hairMap and encoded headers once, marks entir
 it('rejects mismatched direction metadata before any image factory call and never falls back to a neighbor', async () => {
   const data = directionInput(), f = store({ data, assets: [{ kind: 'head', id: 1, sex: 'male', ...data }] });
   try {
-    const decode = vi.fn(), loader = createAppearanceLoader({ rootUrl: f.rootUrl, decode, fetch: async url => {
+    const decode = vi.fn(), loader = createAppearanceLoader({ rootUrl: f.rootUrl, decode, fetch: async (url: string) => {
       const response = await f.fetch(url);
       if (!String(url).includes('/shard/')) return response;
-      const json = await response.json(), entry = json.entries[1].male.objects;
+      const json = await response.json() as { entries: Record<string, { male: { objects: Record<string, unknown> } }> }, entry = json.entries[1].male.objects;
       [entry['stand|3'], entry['stand|4']] = [entry['stand|4'], entry['stand|3']];
       const bytes = Buffer.from(JSON.stringify(json)); return new Response(bytes, { headers: { 'content-length': String(brotliCompressSync(bytes).length) } });
     } });
@@ -84,9 +84,9 @@ it('rejects mismatched direction metadata before any image factory call and neve
 
 it('ignores replaced-generation object responses, retains no reservation, and never calls the image factory', async () => {
   const f = store(); try {
-    let releaseOld, started;
-    const blocked = new Promise(r => { releaseOld = r; }), gate = new Promise(r => { started = r; });
-    const decode = vi.fn(), loader = createAppearanceLoader({ rootUrl: f.rootUrl, decode, fetch: async url => {
+    let releaseOld!: () => void, started!: () => void;
+    const blocked = new Promise<void>(r => { releaseOld = r; }), gate = new Promise<void>(r => { started = r; });
+    const decode = vi.fn(), loader = createAppearanceLoader({ rootUrl: f.rootUrl, decode, fetch: async (url: string) => {
       if (String(url).includes('/obj/')) { started(); await blocked; } return f.fetch(url);
     } });
     const old = loader.request('paperdoll', [need()], 1); await gate;
@@ -100,10 +100,10 @@ it('ignores replaced-generation object responses, retains no reservation, and ne
 
 it('keeps a missing action distinct from a missing color without fetching a substitute', async () => {
   const f = store(); try {
-    const fetch = async url => {
+    const fetch = async (url: string) => {
       const response = await f.fetch(url);
       if (!String(url).includes('/shard/js-')) return response;
-      const json = await response.json(); delete json.body[0].walk;
+      const json = await response.json() as { body: Record<string, Record<string, unknown>> }; delete json.body[0].walk;
       const bytes = Buffer.from(JSON.stringify(json));
       return new Response(bytes, { headers: { 'content-length': String(brotliCompressSync(bytes).length) } });
     };

@@ -7,7 +7,7 @@ it('bounds rejected-need metadata over consumer generations and requires explici
   const data = fixture(), f = store({ assets: Array.from({ length: 1025 }, (_, i) => ({ kind: 'head', id: i + 1, sex: 'male', ...data })) });
   try {
     const loader = createAppearanceLoader({ rootUrl: f.rootUrl, fetch: f.fetch, budgetBytes: 8 });
-    const n = id => ({ ...need('head'), id });
+    const n = (id: number) => ({ ...need('head'), id });
     for (let id = 1; id <= 1024; id++) await loader.request('paperdoll', [n(id)], id);
     await expect(loader.request('paperdoll', [n(1025)], 1025)).rejects.toThrow('consumer lifetime needs budget');
     expect(loader.snapshot().views).toBeLessThanOrEqual(640);
@@ -33,7 +33,7 @@ it('accounts different palette identities separately and identical objects only 
 it('high priority can displace low pins, not the reverse, with dropped events and no retry until release', async () => {
   const f = store(); try {
     const loader = createAppearanceLoader({ rootUrl: f.rootUrl, fetch: f.fetch, budgetBytes: 16 });
-    const events = []; loader.subscribe(undefined, event => events.push(event));
+    const events: Array<{ consumer: string }> = []; loader.subscribe(undefined, event => events.push(event));
     await loader.request('odin', [need('hair', 1)], 1);
     await loader.request('paperdoll', [need('hair', 0)], 1);
     expect(loader.peek(need('hair', 0)).status).toBe('ready');
@@ -53,7 +53,7 @@ it('high priority can displace low pins, not the reverse, with dropped events an
 });
 it('LRU closes images and immediately debits before admitting another reservation', async () => {
   const f = store(); try {
-    const closed = [], loader = createAppearanceLoader({ rootUrl: f.rootUrl, fetch: f.fetch, budgetBytes: 16, decode: frame => ({ close: () => closed.push(frame) }) });
+    const closed: unknown[] = [], loader = createAppearanceLoader({ rootUrl: f.rootUrl, fetch: f.fetch, budgetBytes: 16, decode: frame => ({ close: () => closed.push(frame) }) });
     await loader.request('paperdoll', [need('hair', 0)], 1);
     loader.release('paperdoll');
     expect(loader.snapshot().decodedBytes).toBe(16);
@@ -65,12 +65,26 @@ it('LRU closes images and immediately debits before admitting another reservatio
     expect(loader.snapshot().totalBytes).toBe(16);
   } finally { f.cleanup(); }
 });
+it('keeps cancelled asynchronous image allocations reserved until the factory releases them', async () => {
+  const f = store(); try {
+    let unblock!: () => void, started!: () => void;
+    const barrier = new Promise<void>(r => { unblock = r; }), gate = new Promise<void>(r => { started = r; });
+    const closed: number[] = [];
+    const loader = createAppearanceLoader({ rootUrl: f.rootUrl, fetch: f.fetch, budgetBytes: 16, decode: async () => { started(); await barrier; return { close: () => closed.push(1) }; } });
+    const pending = loader.request('odin', [need()], 1); await gate;
+    loader.release('odin');
+    expect(loader.snapshot().totalBytes).toBe(16);
+    unblock(); await pending;
+    expect(closed).toHaveLength(1); expect(loader.snapshot().totalBytes).toBe(0);
+  } finally { f.cleanup(); }
+});
+
 it('reserves before decoding, shares a reservation and never installs released/stale image completions', async () => {
   const f = store(); try {
-    let resolveImage, started;
-    const gate = new Promise(r => { started = r; });
-    const held = new Promise(r => { resolveImage = r; });
-    const closed = [], loader = createAppearanceLoader({ rootUrl: f.rootUrl, fetch: f.fetch, budgetBytes: 16, decode: async frame => { started(); await held; return { close: () => closed.push(frame) }; } });
+    let resolveImage!: () => void, started!: () => void;
+    const gate = new Promise<void>(r => { started = r; });
+    const held = new Promise<void>(r => { resolveImage = r; });
+    const closed: unknown[] = [], loader = createAppearanceLoader({ rootUrl: f.rootUrl, fetch: f.fetch, budgetBytes: 16, decode: async frame => { started(); await held; return { close: () => closed.push(frame) }; } });
     const p = loader.request('paperdoll', [need('hair', 0)], 1); await gate;
     expect(loader.snapshot().reservedBytes).toBe(16);
     expect(loader.snapshot().decodedBytes).toBe(0);
