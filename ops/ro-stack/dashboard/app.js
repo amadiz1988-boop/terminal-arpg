@@ -5296,12 +5296,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       seen();
       if (type === 'social') {
         socialCursor = data.cursor ?? socialCursor;
-        if (data.capabilities) {
-          const previousReady = chatReady, previousStatus = $('#chatStatus').textContent;
-          chatCapabilities = data.capabilities;
-          applyChatReadiness(true);
-          if (previousReady && chatReady) $('#chatStatus').textContent = previousStatus;
-        }
+        if (data.capabilities) { chatCapabilities = data.capabilities; applyChatReadiness(true, null, true); }
         renderSocialDelta(data.events ?? [], data.reset === true);
       }
       if (type === 'gameplay') renderEventDelta(data.lines ?? [], data.reset === true);

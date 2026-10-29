@@ -15,7 +15,7 @@ const specs = [
   ['bypass ownership guard', 'ops/ro-stack/dashboard/public-chat-contract.mjs', "stateRow.ownershipState !== 'SERVER_AGENT'", 'false'],
   ['ignore Native revocation', 'ops/ro-stack/dashboard-push-read-model.mjs', 'pushed?.outbound === false', 'false'],
   ['overwrite newer push with late HTTP', 'ops/ro-stack/dashboard/app.js', 'if (chatCapabilities !== capabilitiesAtStart) return;', 'void 0;'],
-  ['clear pushed send feedback', 'ops/ro-stack/dashboard/app.js', "          if (previousReady && chatReady) $('#chatStatus').textContent = previousStatus;", '          void 0;'],
+  ['clear pushed send feedback', 'ops/ro-stack/dashboard/chat-channels.js', "  if (preserveFeedback && wasReady && chatReady) $('#chatStatus').textContent = previousStatus;", '  void 0;'],
 ];
 const data = text => 'data:text/javascript;base64,' + Buffer.from(text).toString('base64');
 const hook = data(`import {registerHooks, syncBuiltinESMExports} from 'node:module';
