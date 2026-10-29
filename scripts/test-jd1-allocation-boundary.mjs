@@ -15,6 +15,7 @@ import { enqueueCommand } from '../ops/ro-stack/command-queue-writer.mjs';
 import { buildCommandView, createCommandResultPush } from '../ops/ro-stack/command-result-push.mjs';
 import { activeRequestIntent } from '../ops/ro-stack/command-request-intent.mjs';
 import { databaseQueueFull } from '../ops/ro-stack/dashboard-query-monitor.mjs';
+import { VOICE_ACTION } from '../ops/ro-stack/dashboard/voice-message-contract.mjs';
 
 const text = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
 const ast = ts.createSourceFile('dashboard.mjs', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
@@ -58,7 +59,7 @@ async function fixture({ mirror = null, healthy = true } = {}) {
     commandResultPush: push, farmOperations: { assertCurrent() {} }, SERVER_AGENT_OWNER: 'SERVER_AGENT',
     ownershipActions: new Set(['allocate_stat_point', 'allocate_skill_point']), rolloutGatedActions: new Set(),
     runtimeMode: 'production', worldTree: { ownsAction: () => false }, AUCTION_ACTIONS: {},
-    CHAT_ACTIONS: new Set(), EMOTION_ACTIONS: new Set(), isKafraAction: () => false, isGachaAction: () => false,
+    CHAT_ACTIONS: new Set(), EMOTION_ACTIONS: new Set(), VOICE_ACTION, isKafraAction: () => false, isGachaAction: () => false,
     commandIdPattern: /^[0-9a-f-]{36}$/, baseStats: new Set(['str','agi','vit','int','dex','luk']),
     escapeSql: value => String(value).replaceAll("'", "''"), sql, notifyPersistentAgentCommand() {},
     playerWorldMapProjection: {},
