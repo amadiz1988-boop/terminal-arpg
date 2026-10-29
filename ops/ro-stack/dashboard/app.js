@@ -7969,6 +7969,7 @@ function normalizeGameEntryState(incoming) {
 }
 
 function applyGameEntryBootstrap(bootstrap) {
+  syncMinimapCanvas($('#minimap'));
   if (!bootstrap?.account || !bootstrap?.character) return;
 
   renderAfkStatus({character: bootstrap.character});
@@ -8375,7 +8376,6 @@ async function enterGameUnguarded(latencyTrace = null, intent = captureClassicAc
   resetNativeLog(gameEntryBootstrap?.character?.charId);
   show($('#auth'), false);
   show($('#game'));
-  syncMinimapCanvas($('#minimap'));
   applyGameEntryBootstrap(gameEntryBootstrap);
   activateDeferredGameImages({ includeWorldMap: false });
   void loadGameplayModules()
