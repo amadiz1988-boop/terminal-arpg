@@ -302,25 +302,29 @@ async function refreshEntry(scope = captureLiveScope(), {fresh = false} = {}) {
     readbackFailed = false;
     if (!olderEntry(next)) liveEntry = next;
     gachaHub.adopt(liveEntry);
-    if (!servicePush) servicePush = connectServicePush({characterId: liveEntry.charId, accountId: liveEntry.accountId,
-      onLock: ({locked}) => {$('#win').inert = locked;},
-      onTaken: () => abortLiveScope(),
-      onPosition: ({map}) => gachaHub.pushed(map),
-      // Native hint (no snapshot) or a re-entered push (reconnect, new epoch, a hint dropped for this slow reader): one entry read.
-      onReenter: () => gachaHub.hinted(),
-      onService: data => {
-        if (data.serviceKind === 'GACHA' && data.snapshot == null) { gachaHub.hinted(); return; }
-        if (data.serviceKind !== 'GACHA' || data.snapshot?.charId !== liveEntry?.charId || olderEntry(data.snapshot)) return;
-        liveEntry = data.snapshot;
-        if (data.readback?.consistent && data.readback.accountId === liveEntry.accountId && data.readback.charId === liveEntry.charId) {
-          redeemSnapshot = data.readback; readbackFailed = false;
-        } else if (data.readback != null) {
-          redeemSnapshot = null; readbackFailed = true;
-        }
-        gachaHub.adopt(liveEntry);
-        if (readbackFailed) gachaHub.readFailed();
-        if (pools) renderPages();
-      }});
+    if (!servicePush) {
+      const push = connectServicePush({characterId: liveEntry.charId, accountId: liveEntry.accountId,
+        onLock: ({locked}) => {$('#win').inert = locked;},
+        onTimeout: () => {if (servicePush === push) {abortLiveScope(); push.stop(); location.assign('/?disconnected=1');}},
+        onTaken: () => abortLiveScope(),
+        onPosition: ({map}) => gachaHub.pushed(map),
+        // Native hint (no snapshot) or a re-entered push (reconnect, new epoch, a hint dropped for this slow reader): one entry read.
+        onReenter: () => gachaHub.hinted(),
+        onService: data => {
+          if (data.serviceKind === 'GACHA' && data.snapshot == null) { gachaHub.hinted(); return; }
+          if (data.serviceKind !== 'GACHA' || data.snapshot?.charId !== liveEntry?.charId || olderEntry(data.snapshot)) return;
+          liveEntry = data.snapshot;
+          if (data.readback?.consistent && data.readback.accountId === liveEntry.accountId && data.readback.charId === liveEntry.charId) {
+            redeemSnapshot = data.readback; readbackFailed = false;
+          } else if (data.readback != null) {
+            redeemSnapshot = null; readbackFailed = true;
+          }
+          gachaHub.adopt(liveEntry);
+          if (readbackFailed) gachaHub.readFailed();
+          if (pools) renderPages();
+        }});
+      servicePush = push;
+    }
     redeemSnapshot = null;
     if (liveEntry.onHub && (page === 'exchange' || client.pending?.operation === 'redeem')) {
       readingReadback = true;

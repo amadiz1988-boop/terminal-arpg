@@ -5026,7 +5026,7 @@ for (const type of ['click', 'dblclick', 'pointerdown', 'submit', 'keydown', 'ke
     true,
   );
 function stateStreamHealthy() {
-  return Boolean(stateStream?.readyState === 1 && Date.now() - stateStreamSeenAt < 2 * stateStreamHeartbeatMs);
+  return Boolean(stateStream?.readyState === 1 && Date.now() - stateStreamSeenAt < globalThis.StateDelta.connectionHealth.silenceMs);
 }
 function closeStateStream() {
   if (typeof commandReplayClient === 'function') commandReplayClient.value?.closed?.(); stateStream?.close(); stateStream = null;
@@ -5038,7 +5038,6 @@ const stateStreamWaiting = globalThis.StateDelta.createFullWait({
   onWaiting: () => { connectionLock?.waiting(); },
 });
 // A dropped push stream locks the screen and backs off; full unlocks, 30 s returns to login.
-const CONNECTION_LOCK_DEADLINE_MS = 30_000;
 function paintConnectionLock({ locked, attempts }) {
   const overlay = $('#connectionLock');
   if (!overlay) return;
@@ -5068,7 +5067,6 @@ function setConnectionLockInert(on) {
 connectionLock = globalThis.StateDelta?.createConnectionLock({
   setTimer: (fn, ms) => setTimeout(fn, ms),
   clearTimer: (id) => clearTimeout(id),
-  deadlineMs: CONNECTION_LOCK_DEADLINE_MS,
   isVisible: () => document.visibilityState !== 'hidden',
   onChange: paintConnectionLock,
   onTimeout: () => { closeStateStream(); stateStreamResubscribe?.reset(); location.assign('/?disconnected=1'); },
@@ -5177,16 +5175,19 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   stream.openedAt = Date.now(); // watchdog grace only; never a receive/liveness watermark
   stateStreamInterest = interest;
   (typeof commandReplayClient === 'function' ? commandReplayClient() : null)?.opened();
-  const seen = () => {
+  const seen = (type, event) => {
+    const data = globalThis.StateDelta.connectionHealth.receive(type, event.data, lastState?.character?.charId);
+    if (!data) return null;
     stateStreamSeenAt = Date.now();
     stateStreamSeenStream = stream;
     stream.heard = true;
+    return data;
   };
   stream.addEventListener('heartbeat', (event) => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
-    seen();
     try {
-      const data = JSON.parse(event.data);
+      const data = seen('heartbeat', event);
+      if (!data) return;
       stateDeltaClient?.handle('heartbeat', data);
       if (Number.isFinite(data.timestamp) && data.epoch === undefined && data.seq === undefined) {
         stateStreamSession.degrade?.(); stateStreamWaiting.start(stream);
@@ -5203,13 +5204,13 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   for (const type of ['full', 'delta', 'resync', 'gone'])
     stream.addEventListener(type, (event) => {
       if (stateStream !== stream || stateStreamSession.isTaken() || (type === 'full' && stateStreamWaiting.expireIfDue())) return;
-      seen();
       const receivedAt = Date.now();
       let result = null;
       let data = null;
       pushApplyFailed = false;
       try {
-        data = JSON.parse(event.data);
+        data = seen(type, event);
+        if (!data) return;
         result = stateDeltaClient?.handle(type, data);
         if (!pushApplyFailed && type === 'full' && result === 'full' &&
             Array.isArray(data.f?.inv?.d))
@@ -5232,18 +5233,20 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
     });
   stream.addEventListener('patch', (event) => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
-    seen();
     try {
-      stateDeltaClient?.handle('patch', JSON.parse(event.data));
+      const data = seen('patch', event);
+      if (data) stateDeltaClient?.handle('patch', data);
     } catch {}
   });
   stream.addEventListener('combat', (event) => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
-    seen();
+    let data;
+    try {data = seen('combat', event);} catch {return;}
+    if (!data) return;
     const generation = nativeLogGeneration;
     void combatLogReady.then(log => {
       if (stateStream !== stream || stateStreamSession.isTaken() || generation !== nativeLogGeneration) return;
-      const result = log.handle(JSON.parse(event.data), {
+      const result = log.handle(data, {
         characterId: nativeLogCharacterId, generation, taken: stateStreamSession.isTaken(),
       });
       if (['base', 'ev', 'gap'].includes(result)) {
@@ -5255,18 +5258,17 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   // Item facts of the bag slots (P-INVHYDRATE): remembered by item id, no seq and no render of their own unless a shown slot lacks them.
   stream.addEventListener('itemfacts', (event) => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
-    seen();
     try {
-      stateDeltaClient?.handle('itemfacts', JSON.parse(event.data));
+      const data = seen('itemfacts', event);
+      if (data) stateDeltaClient?.handle('itemfacts', data);
     } catch {}
   });
   // Native #55 command rows go directly to the transaction waiters.
   stream.addEventListener('command', (event) => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
-    seen();
     try {
-      const data = JSON.parse(event.data);
-      if (Number(data.characterId) !== Number(lastState?.character?.charId)) return;
+      const data = seen('command', event);
+      if (!data) return;
       globalThis.StateDelta?.commands?.deliver(data);
       if (Number(data.lost) > 0) (typeof commandReplayClient === 'function' ? commandReplayClient() : null)?.lost();
       void reconcilePendingStatCommands();
@@ -5275,9 +5277,8 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   for (const type of ['social','gameplay','voice','service','mail','diary']) stream.addEventListener(type, event => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
     try {
-      const data = JSON.parse(event.data);
-      if (Number(data.characterId) !== Number(lastState?.character?.charId)) return;
-      seen();
+      const data = seen(type, event);
+      if (!data) return;
       if (type === 'social') {
         socialCursor = data.cursor ?? socialCursor;
         if (data.capabilities) {
@@ -5334,7 +5335,7 @@ function restartStatePolling({ loadQuest = true } = {}) {
   // G8L-211: nothing here reads /api/state on a timer; silence detection only.
   streamWatchdog = setInterval(() => {
     if (stateStreamSession.isTaken() || (connectionLock?.isLocked() && !stateStreamWaiting.waiting())) return;
-    if (stateStream?.readyState === 1 && (stateStream.heard || Date.now() - stateStream.openedAt >= 2 * stateStreamHeartbeatMs) && !stateStreamHealthy()) {
+    if (stateStream?.readyState === 1 && (stateStream.heard || Date.now() - stateStream.openedAt >= globalThis.StateDelta.connectionHealth.silenceMs) && !stateStreamHealthy()) {
       stateDeltaClient?.suspend();
       closeStateStreamTemporarily();
       connectionDropped();
