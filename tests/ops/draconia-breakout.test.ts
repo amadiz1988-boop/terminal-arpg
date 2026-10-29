@@ -7,7 +7,7 @@ import type {Page} from 'playwright';
 async function checkBreakout(page: Page, version: string) {
   const front = page.locator('body > .lobby-cutout');
   assert.equal(await front.count(), 1, 'the shared player must mount the Draconia cutout');
-  assert.equal(await front.getAttribute('src'), `/api/auction/assets/npcs/makeup-breakout-r2/draconia-${version}-shock-cutout-v3.png`);
+  assert.equal(await front.getAttribute('src'), `/api/auction/assets/npcs/makeup-breakout-r3/draconia-${version}-shock-cutout-v4.png`);
   await front.evaluate((image: HTMLImageElement) => image.decode());
   await page.evaluate(async () => {
     const video = document.querySelector<HTMLVideoElement>('.lobby-stage video')!;
