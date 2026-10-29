@@ -286,6 +286,8 @@ const NATIVE_CASES = [
   ['farm', {farm: {kills: 3, gainB: 10, gainJ: 5}}, ['counters']],
   ['farm base exp gain only', {farm: {gainB: 10}}, ['counters']],
   ['farm job exp gain only', {farm: {gainJ: 5}}, ['counters']],
+  ['derived.farmUpMs (Native milliseconds)', {farm: {upMs: 3723987}}, ['counters']],
+  ['derived.pickups (Native successful pickups)', {farm: {pickups: 7}}, ['loot']],
   ['kills', {kills: 9}, ['counters']],
   ['phase', {phase: 'AUTO_FARM'}, ['afk', 'automation', 'supplyStage']],
   ['rev', {rev: 5}, ['automation']],
