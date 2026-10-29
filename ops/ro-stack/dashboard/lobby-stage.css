@@ -1,9 +1,8 @@
 /* G8L-211 P2-C lobby: the stage is the whole page, the player's game background (body, fixed) shows through where no film is. */
 #lobby.panel.active { display: block; }
 .lobby-stage { position: fixed; inset: 0; z-index: 0; overflow: hidden; }
-/* A click on the film plays its shock segment, so the stage must be hit-testable: it sits above unpositioned content, and the
- * status cluster at the top (not positioned, unlike the bar and the other chrome) is lifted over it while the lobby is up. */
-body.lobby-live #game .brand { position: relative; z-index: 16; }
+/* A click on the film plays its shock segment, so the stage must be hit-testable: it sits at z-index 0 beneath the chrome,
+ * which is all positioned (the top bar is fixed at z-index 30, P1-A), so nothing needs lifting. */
 .lobby-stage.lobby-scene { background: center / cover no-repeat var(--lobby-poster, none); }
 /* Every showcase video (sin films and NPC stages) fills the stage; a sin film also carries its own object-position. */
 .lobby-stage > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
@@ -48,9 +47,9 @@ body.lobby-live #game .brand { position: relative; z-index: 16; }
  * Two states act on it through variables set on <body>: the eye (hidden) and the shock segment (stepped back: smaller and
  * darker, "buttons in the background, the film in front"). Defaults are `none`/1 so nothing is touched outside those states
  * (a filter, or opacity below 1, on a container would turn it into the backdrop root of its glass children).
- * Prefers-reduced-motion dims but does not scale. P1-A/D/E name their parts: #chatDock(Toggle), .side-rail; the top bar is
- * .brand until P1-A replaces it, so add its selector here when it lands. */
-body.lobby-live :is(#game .brand, #game .tabs, #game > .nav-more-button, #chatDock, #chatDockToggle, #lobby .side-rail, #lobby .lobby-controls > :not(.lobby-hint)) {
+ * Prefers-reduced-motion dims but does not scale. P1-A/D/E name their parts: the top bar #topBar.top-bar, #chatDock(Toggle),
+ * .side-rail. */
+body.lobby-live :is(#game > #topBar.top-bar, #game .tabs, #game > .nav-more-button, #chatDock, #chatDockToggle, #lobby .side-rail, #lobby .lobby-controls > :not(.lobby-hint)) {
   transform: var(--lobby-chrome-transform, none);
   filter: var(--lobby-chrome-filter, none);
   opacity: var(--lobby-chrome-opacity, 1);

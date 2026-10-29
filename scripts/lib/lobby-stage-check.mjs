@@ -76,17 +76,13 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
       await within('seeked', seeked); await within('a presented frame', frame);
       return v.currentTime;
     })(), t);
-    // Real chrome elements of this branch plus stand-ins for the ones other P1 packages add (chat icon P1-E, right rail P1-D),
-    // placed under the selectors those packages use, so the eye and the recede reach them once merged.
-    const standIns = page => page.evaluate(() => {
-      const lobby = document.getElementById('lobby'), game = document.getElementById('game');
-      const rail = Object.assign(document.createElement('nav'), {className: 'side-rail glass-pane', id: 'standInRail'});
-      rail.style.cssText = 'position:fixed;right:4px;top:200px;width:56px;height:160px;z-index:15';
-      lobby.append(rail);
-      const chat = Object.assign(document.createElement('button'), {id: 'chatDockToggle', type: 'button'});
-      chat.style.cssText = 'position:fixed;left:4px;bottom:150px;width:44px;height:44px;z-index:15';
-      game.append(chat);
-    });
+    // The chrome is the real thing from every P1 package (top bar P1-A, bottom bar P1-C/I, right rail P1-D, chat icon P1-E). The
+    // chat icon shows only while the dock is minimised, so this minimises it.
+    const RAIL = '#lobby .side-rail', TOP = '#game > #topBar.top-bar';
+    const chromeReady = async page => {
+      if (await page.locator('#chatDockToggle').isHidden()) await page.locator('#chatDockMinimize').click();
+      await page.locator('#chatDockToggle').waitFor({state: 'visible'});
+    };
     const hit = (page, selector) => page.evaluate(sel => {
       const e = document.querySelector(sel);
       if (!e) return 'missing';
@@ -94,7 +90,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
       const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
       return !!t && e.contains(t);
     }, selector);
-    const CHROME = ['#game .tabs > button[data-tab="hunt"]', '#game > .nav-more-button', '#chatDockToggle', '#standInRail', '#game .brand .game-status-cluster', '.lobby-switch', '.lobby-modes button'];
+    const CHROME = ['#game .tabs > button[data-tab="hunt"]', '#game > .nav-more-button', '#chatDockToggle', RAIL + ' .side-rail-item', TOP + ' #topBarMore', '.lobby-switch', '.lobby-modes button'];
 
     for (const vp of viewports) {
       const label = `${vp.name}: `;
@@ -186,7 +182,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
         const {context, page, login} = await session(vp);
         await login();
         await showing(page, 'envy');
-        await standIns(page);
+        await chromeReady(page);
         await page.evaluate(() => { window.firstVideo = document.querySelector('.lobby-stage video'); });
         for (const selector of CHROME) assert.equal(await hit(page, selector), true, label + selector + ' is hit before the eye');
 
@@ -220,10 +216,10 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
         const {context, page, login} = await session(vp, {reducedMotion});
         await login();
         await showing(page, 'envy');
-        await standIns(page);
+        await chromeReady(page);
         await page.waitForFunction(() => document.querySelector('.lobby-stage video').readyState >= 2);
         const measure = () => page.evaluate(() => {
-          const bar = document.querySelector('#game .tabs'), rail = document.getElementById('standInRail');
+          const bar = document.querySelector('#game .tabs'), rail = document.querySelector('#lobby .side-rail');
           return {barWidth: bar.getBoundingClientRect().width, railWidth: rail.getBoundingClientRect().width, railOpacity: +getComputedStyle(rail).opacity, classes: [...document.body.classList].filter(c => c.startsWith('lobby-')).sort(), innerWidth};
         });
         await park(page, 2.0);
@@ -233,8 +229,8 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
         await park(page, 6.0);
         await page.waitForFunction(() => document.body.classList.contains('lobby-shock-back'));
         // let the CSS transition finish: opacity first (both modes), then size (only without reduced motion)
-        await page.waitForFunction(() => +getComputedStyle(document.getElementById('standInRail')).opacity < 0.9, null, {timeout: 5000});
-        if (reducedMotion === 'no-preference') await page.waitForFunction(() => document.getElementById('standInRail').getBoundingClientRect().width < 56 * 0.9, null, {timeout: 5000});
+        await page.waitForFunction(() => +getComputedStyle(document.querySelector('#lobby .side-rail')).opacity < 0.9, null, {timeout: 5000});
+        if (reducedMotion === 'no-preference') await page.waitForFunction(w => document.querySelector('#lobby .side-rail').getBoundingClientRect().width < w * 0.9, idle.railWidth, {timeout: 5000});
         else await page.evaluate(() => new Promise(r => setTimeout(r, 600)));
         const shock = await measure();
         assert.ok(shock.classes.includes('lobby-shock-back'), label + `shock segment: UI has the step-back class (${reducedMotion})`);
@@ -245,11 +241,11 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
         assert.equal(await hit(page, '#game .tabs > button[data-tab="hunt"]'), true, label + 'a stepped-back key can still be tapped');
         await park(page, 7.5);
         await page.waitForFunction(() => !document.body.classList.contains('lobby-shock-back'));
-        await page.waitForFunction(() => +getComputedStyle(document.getElementById('standInRail')).opacity === 1, null, {timeout: 5000});
+        await page.waitForFunction(() => +getComputedStyle(document.querySelector('#lobby .side-rail')).opacity === 1, null, {timeout: 5000});
         const after = await measure();
         assert.deepEqual(after.classes, ['lobby-live'], label + 'after returnAt the class is removed');
         if (reducedMotion === 'no-preference') {
-          await page.waitForFunction(() => document.getElementById('standInRail').getBoundingClientRect().width === 56, null, {timeout: 5000});
+          await page.waitForFunction(w => document.querySelector('#lobby .side-rail').getBoundingClientRect().width === w, idle.railWidth, {timeout: 5000});
           // Boundaries come from the manifest timeline: shockAt 5 (in), returnAt 7.35 (out).
           await park(page, 5.0); await page.waitForFunction(() => document.body.classList.contains('lobby-shock-back'));
           await park(page, 7.34); assert.ok((await bodyClasses(page)).includes('lobby-shock-back'), label + 'still back just before returnAt');
