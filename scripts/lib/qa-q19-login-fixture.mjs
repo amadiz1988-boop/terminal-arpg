@@ -90,12 +90,14 @@ export async function measureLogin(session) {
   const {page, context} = session;
   const targets = await page.evaluate(selectors => {
     const rect = e => {const r = e.getBoundingClientRect(); return {x: r.x, y: r.y, width: r.width, height: r.height};};
+    // The border and the focus ring are drawn on the field edge; the text lives inside them.
+    const inset = (r, d) => ({x: r.x + d, y: r.y + d, width: r.width - 2 * d, height: r.height - 2 * d});
     const visible = e => e && e.getClientRects().length > 0;
     const out = [];
     for (const selector of selectors) {
       const input = document.querySelector(selector);
       if (!visible(input)) continue;
-      out.push({role: `${selector} text`, rect: rect(input), color: getComputedStyle(input).color, height: input.getBoundingClientRect().height});
+      out.push({role: `${selector} text`, rect: inset(rect(input), 3), color: getComputedStyle(input).color, height: input.getBoundingClientRect().height});
       if (input.placeholder) out.push({role: `${selector} placeholder`, rect: rect(input), color: getComputedStyle(input, '::placeholder').color, height: null});
       const label = input.closest('label')?.querySelector('.sr-only');
       if (visible(label)) out.push({role: `${selector} label`, rect: rect(label), color: getComputedStyle(label).color, height: null});
