@@ -91,3 +91,35 @@ export function wavNames() {
   }
   return rows;
 }
+
+// ── r2：RBL 每個被畫的圖層都播 ACT 格上的 sound（EntityRender.js:778-780 → EntitySound.play）──
+// 圖層分類（客戶端路徑）：body／head＝인간족\몸통／머리통，weapon＝인간족\<職業>\（含武器與劍光 trail），
+// shield＝방패，robe＝로브，accessory＝악세사리（頭飾）。
+export const LAYER_CATEGORIES = Object.freeze(['body', 'head', 'weapon', 'shield', 'robe', 'accessory']);
+export function layerCategory(path) {
+  const parts = path.split('\\');
+  if (parts[1] !== 'sprite') return null;
+  if (parts[2] === '인간족') return parts[3] === '몸통' ? 'body' : parts[3] === '머리통' ? 'head' : 'weapon';
+  return { 방패: 'shield', 로브: 'robe', 악세사리: 'accessory' }[parts[2]] ?? null;
+}
+
+// 一個 ACT 的全部聲音事件，依 (每格毫秒, 事件) 相同的動作索引分組。action＝動作索引（＝motion×8＋方向，EntityRender.js:752）。
+// 聲音索引超出聲音表時 RBL 取到 undefined 不會播；這裡視為資料錯誤直接丟出，不靜默吞掉。
+export function groupedActionEvents(act) {
+  const byKey = new Map();
+  act.actions.forEach((action, actionIndex) => {
+    const events = [];
+    action.frames.forEach((frame, index) => {
+      if (frame.sound < 0) return;
+      const file = act.sounds[frame.sound];
+      if (file === undefined) throw new Error(`ACT 音效索引 ${frame.sound} 超出聲音表 ${act.sounds.length}`);
+      events.push([index, file]);
+    });
+    if (!events.length) return;
+    const frameMs = (action.interval ?? 6) * 25;
+    const key = JSON.stringify([frameMs, action.frames.length, events]);
+    if (!byKey.has(key)) byKey.set(key, { actions: [], frameMs, frames: action.frames.length, events });
+    byKey.get(key).actions.push(actionIndex);
+  });
+  return [...byKey.values()].sort((a, b) => a.actions[0] - b.actions[0]);
+}
