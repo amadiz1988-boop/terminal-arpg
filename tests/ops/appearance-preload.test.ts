@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest';
 import {mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
-import {buildDashboardAssetVersions, checkDashboardAssetSources} from '../../scripts/gen-dashboard-asset-versions.mjs';
+import {buildDashboardAssetVersions, checkDashboardAssetSources, checkDashboardCandidateVersions} from '../../scripts/gen-dashboard-asset-versions.mjs';
 
 // ASSET-CONTRACT §2: root and app start in the same wave; no mutable alias in source.
 describe('appearance candidate preload', () => {
@@ -20,6 +20,9 @@ describe('appearance candidate preload', () => {
       expect(html).toContain(`<link rel="preload" as="fetch" href="${rootUrl}" crossorigin="anonymous" data-appearance-root>`);
       expect(readFileSync(join(dashboard, 'index.html'), 'utf8')).toBe(source);
       expect(checkDashboardAssetSources(dashboard, {repoRoot: repo}).changed).toBe(false);
+      expect(checkDashboardCandidateVersions(repo, out, [], {appearanceRootUrl: rootUrl}).changed).toBe(false);
+      writeFileSync(join(out, 'ops/ro-stack/dashboard/index.html'), html.replace(rootUrl, rootUrl.replace('0123', 'abcd')));
+      expect(() => checkDashboardCandidateVersions(repo, out, [], {appearanceRootUrl: rootUrl})).toThrow(/STALE/);
       for (const bad of ['/ro/client/appearance/root.json', 'https://other.invalid/root.0123456789abcdef.json', rootUrl + '?v=x', '/ro/client/appearance/../root.0123456789abcdef.json']) {
         expect(() => buildDashboardAssetVersions({repoRoot: repo, outputDir: out, appearanceRootUrl: bad})).toThrow(/appearance root/i);
       }
