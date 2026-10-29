@@ -21,6 +21,24 @@ it('starts all selected shards together, then shares one six-slot event-driven o
   } finally { f.cleanup(); }
 }, 30000);
 
+it('aborts an unshared object transfer immediately when the last consumer releases it', async () => {
+  const f = store();
+  let unblock!: () => void, started!: () => void;
+  const barrier = new Promise<void>(r => { unblock = r; }), gate = new Promise<void>(r => { started = r; });
+  const signals: Array<AbortSignal | null | undefined> = [];
+  try {
+    const loader = createAppearanceLoader({ rootUrl: f.rootUrl, fetch: async (url: string, init?: RequestInit) => {
+      if (url.includes('/obj/')) { signals.push(init?.signal); started(); await barrier; }
+      return f.fetch(url, init);
+    } });
+    const pending = loader.request('paperdoll', [need()], 1); await gate;
+    loader.release('paperdoll');
+    try { expect(signals[0]?.aborted).toBe(true); }
+    finally { unblock(); await pending; }
+    expect(loader.snapshot().totalBytes).toBe(0);
+  } finally { f.cleanup(); }
+});
+
 it('loads real producer Brotli through one lazy shared browser cache, only the current body/hair group', async () => {
   const f = store();
   try {
