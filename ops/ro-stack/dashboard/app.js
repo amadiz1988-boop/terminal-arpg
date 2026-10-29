@@ -5175,12 +5175,15 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   stream.openedAt = Date.now(); // watchdog grace only; never a receive/liveness watermark
   stateStreamInterest = interest;
   (typeof commandReplayClient === 'function' ? commandReplayClient() : null)?.opened();
-  const seen = (type, event) => {
-    const data = globalThis.StateDelta.connectionHealth.receive(type, event.data, lastState?.character?.charId);
-    if (!data) return null;
+  const heard = () => {
     stateStreamSeenAt = Date.now();
     stateStreamSeenStream = stream;
     stream.heard = true;
+  };
+  const seen = (type, event) => {
+    const data = globalThis.StateDelta.connectionHealth.receive(type, event.data, lastState?.character?.charId);
+    if (!data) return null;
+    heard();
     return data;
   };
   stream.addEventListener('heartbeat', (event) => {
@@ -5240,9 +5243,9 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   });
   stream.addEventListener('combat', (event) => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
+    // Combat can precede the state full; its own projection validates the character and generation.
     let data;
-    try {data = seen('combat', event);} catch {return;}
-    if (!data) return;
+    try {data = JSON.parse(event.data);} catch {return;}
     const generation = nativeLogGeneration;
     void combatLogReady.then(log => {
       if (stateStream !== stream || stateStreamSession.isTaken() || generation !== nativeLogGeneration) return;
@@ -5250,6 +5253,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
         characterId: nativeLogCharacterId, generation, taken: stateStreamSession.isTaken(),
       });
       if (['base', 'ev', 'gap'].includes(result)) {
+        heard();
         nativeLogSyncedAt = Date.now();
         renderNativeLogFreshness();
       }
