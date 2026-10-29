@@ -22,7 +22,7 @@ const server = ast('ops/ro-stack/dashboard.mjs'), app = ast('ops/ro-stack/dashbo
 const functions = (tree, names) => tree.statements.filter(node => ts.isFunctionDeclaration(node) && names.includes(node.name?.text)).map(node => node.getText(tree)).join('\n');
 // AST selects executable production wiring, never a substitute implementation or a source-text assertion.
 const cacheDeclaration = server.statements.find(node => ts.isVariableStatement(node) && node.declarationList.declarations.some(d => d.name.getText(server) === 'connectionChatCache')).getText(server);
-const relayListener = server.statements.find(node => ts.isExpressionStatement(node) && ts.isCallExpression(node.expression) && node.expression.expression.getText(server) === 'stateSseBroker.relay?.onEvent').getText(server);
+const relayListener = server.statements.filter(node => ts.isExpressionStatement(node) && ts.isCallExpression(node.expression) && node.expression.expression.getText(server) === 'stateSseBroker.relay?.onEvent').map(node => node.getText(server)).join('\n');
 let auxiliary;
 function visit(node) {
   if (ts.isForOfStatement(node) && ts.isArrayLiteralExpression(node.expression) && node.expression.elements.map(e => e.text).join(',') === 'social,gameplay,voice,service,mail,diary') auxiliary = node.getText(app);
@@ -126,5 +126,62 @@ test('Q08 run2: social offline then original full/delta sequence converges throu
     assert.deepEqual(h.errors, []);
     assert.deepEqual({...h.counts(), wireFrames: 0}, {entryReads: 2, stateReads: 0, httpReads: 1, wireFrames: 0});
     assert.ok(h.applied.length > 1800, 'real StateDelta apply consumed the recorded state updates');
+    console.log('Q08 replay', JSON.stringify({records: records.length, applied: h.applied.length, ...h.counts()}));
+  } finally {h.close();}
+});
+
+for (const [name, fields, reason] of [
+  ['resident false', {resident: false}, 'CHAT_CHARACTER_OFFLINE'],
+  ['control owner revoked', {owner: 'NONE'}, 'CAPABILITY_NOT_NATIVE'],
+  ['ownership revoked', {own: 'NONE'}, 'CAPABILITY_NOT_NATIVE'],
+  ['invalid revision', {rev: -1}, 'CHAT_REVISION_UNAVAILABLE'],
+]) test(`Q08 reverse: ${name} disables both gate and controls`, async () => {
+  const h = await rig();
+  try {
+    for (const row of records.slice(0, 4)) h.feed(row);
+    assert.equal(h.ready(), true);
+    h.feed({event: 'delta', ms: records[2].ms + 1, payload: {v: 1, t: 'delta', cid: account.characterId,
+      epoch: records[0].payload.epoch, seq: 2043, ts: records[2].ms + 1, f: fields}});
+    const gate = await h.cache.read(account);
+    assert.equal(gate.outbound, false);
+    assert.equal(gate.reason, reason);
+    assert.equal(h.ready(), false);
+    assert.deepEqual(h.errors, []);
+    assert.equal(h.counts().httpReads, 1);
+    assert.equal(h.counts().entryReads, 2);
+  } finally {h.close();}
+});
+
+test('Q08 reverse: Native social revocation reaches controls and a grant cannot bypass disabled agent gate', async () => {
+  for (const agentEnabled of [true, false]) {
+    const h = await rig({agentEnabled});
+    try {
+      for (const row of records.slice(0, 4)) h.feed(row);
+      assert.equal(h.ready(), agentEnabled);
+      h.feed({event: 'social', ms: records[2].ms + 1, payload: {v: 1, t: 'social', cid: account.characterId,
+        epoch: records[0].payload.epoch, capabilities: {publicText: {outbound: false, inbound: true, reason: 'CHAT_MUTED_BY_NATIVE_POLICY'}}}});
+      assert.equal((await h.cache.read(account)).outbound, false);
+      assert.equal(h.ready(), false);
+      h.feed({event: 'social', ms: records[2].ms + 2, payload: {v: 1, t: 'social', cid: account.characterId,
+        epoch: records[0].payload.epoch, capabilities: {publicText: {outbound: true, inbound: true, reason: null}}}});
+      assert.equal((await h.cache.read(account)).outbound, agentEnabled);
+      assert.equal(h.ready(), agentEnabled, 'pushed grant cannot replace the existing enabled/ownership/residency gate');
+      assert.deepEqual(h.errors, []);
+    } finally {h.close();}
+  }
+});
+
+test('Q08 reverse: gone closes chat without a reread; another character cannot revoke this one', async () => {
+  const h = await rig();
+  try {
+    for (const row of records.slice(0, 4)) h.feed(row);
+    assert.equal(h.ready(), true);
+    h.receive('social', {characterId: 999, capabilities: {publicText: {outbound: false, inbound: true}}});
+    assert.equal(h.ready(), true);
+    h.feed({event: 'gone', ms: records[2].ms + 1, payload: {v: 1, t: 'gone', cid: account.characterId,
+      epoch: records[0].payload.epoch, seq: 2043, r: 'NOT_RESIDENT'}});
+    assert.equal((await h.cache.read(account)).outbound, false);
+    assert.equal(h.ready(), false);
+    assert.equal(h.counts().httpReads, 1);
   } finally {h.close();}
 });

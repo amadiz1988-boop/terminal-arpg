@@ -305,6 +305,15 @@ export class StateSseBroker {
     this.latency.set(hop, entry);
   }
 
+  // Chat is an account-scoped projection, sent only after accepted state updates have reached its gate.
+  publishChatReadiness(characterId, capabilities) {
+    for (const viewer of this.byCharacter.get(characterId) ?? []) {
+      if (!viewer.delta || viewer.closed) continue;
+      this.write(viewer, encodeSseEvent({event: 'social', data: {v: 1, t: 'social', cid: characterId,
+        characterId, capabilities: capabilities(viewer)}}));
+    }
+  }
+
   // Index by character: one full visits only its viewers, with no global recompute fan-out.
   publish(event) {
     if (event.type === 'released') return; // Local cache lifecycle, never a Native wire frame.
