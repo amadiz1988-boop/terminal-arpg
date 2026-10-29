@@ -37,6 +37,8 @@ const MUTANTS = [
   ['thumbnails load eagerly', '/lobby-stage.mjs', "img.loading = 'lazy';", ''],
   ['thumbnails have no fixed box', '/lobby-stage.mjs', 'img.width = 44; img.height = 28;', ''],
   ['Kafra rows are labelled by a name of our own', '/lobby-npc-registry.mjs', 'label: film.id, poster: kafraImageUrl', "label: '卡普拉', poster: kafraImageUrl"],
+  // The eye closes through the shared outside-click handler now, not the retired eye-only closeFlyout call.
+  ['the eye leaves the flyout open', '/lobby-stage.mjs', 'if (!path.includes(ui.flyout) && !path.includes(ui.show)) closeFlyout();', 'if (!path.includes(ui.flyout) && !path.includes(ui.show) && !path.includes(ui.eye)) closeFlyout();'],
 ];
 
 for (const [name, pathname, from, to] of MUTANTS) {

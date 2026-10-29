@@ -72,7 +72,12 @@ body.nav-float #game .tabs > button,
   backdrop-filter: none !important;
   color: #aeb3bd !important;
   font-weight: 700 !important;
-  text-shadow: 0 1px 3px rgb(0 0 0 / 75%) !important;
+  /* RO HUD: tight dark outline plus a soft halo, not a button panel (r3e). */
+  text-shadow: -1px -1px 0 #000, 0 -1px 0 #000, 1px -1px 0 #000,
+    -1px 0 0 #000, 1px 0 0 #000, -1px 1px 0 #000, 0 1px 0 #000, 1px 1px 0 #000,
+    -2px -2px 0 #000, 0 -2px 0 #000, 2px -2px 0 #000,
+    -2px 0 0 #000, 2px 0 0 #000, -2px 2px 0 #000, 0 2px 0 #000, 2px 2px 0 #000,
+    0 0 6px rgb(0 0 0 / 85%) !important;
   pointer-events: auto;
   cursor: pointer;
   transition: color 0.25s ease, transform 0.15s ease;
@@ -80,7 +85,7 @@ body.nav-float #game .tabs > button,
 #game .ui-key { width: 64px; font-family: -apple-system, 'SF Pro Text', 'PingFang TC', 'Microsoft JhengHei', sans-serif; }
 body.nav-float #game .tabs > button:active, #game .ui-key:active { transform: scale(0.94); }
 body.nav-float #game .tabs .nav-ico, #game .ui-key .nav-ico { display: grid; place-items: center; }
-body.nav-float #game .tabs .nav-ico svg, #game .ui-key .nav-ico svg { width: 38px; height: 38px; filter: drop-shadow(0 1px 2px rgb(0 0 0 / 60%)); }
+body.nav-float #game .tabs .nav-ico svg, #game .ui-key .nav-ico svg { width: 38px; height: 38px; filter: drop-shadow(-1px 0 0 #000) drop-shadow(1px 0 0 #000) drop-shadow(0 -1px 0 #000) drop-shadow(0 1px 0 #000) drop-shadow(0 0 6px rgb(0 0 0 / 85%)); }
 body.nav-float #game .tabs .nav-lbl, #game .ui-key .nav-lbl { font-size: 13px; line-height: 16px; letter-spacing: 0; }
 /* The current page / mode / open flyout, same on all keys: white text, a line on the top edge. */
 body.nav-float #game .tabs > button.active,
@@ -135,7 +140,7 @@ body { min-height: 100dvh; }
     right: calc(58px + env(safe-area-inset-right));
   }
   #game.desktop {
-    padding-top: max(5px, env(safe-area-inset-top));
+    padding-top: var(--top-edge);
     padding-left: var(--edge-x);
     padding-right: var(--edge-x-right);
   }

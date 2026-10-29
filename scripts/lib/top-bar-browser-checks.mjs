@@ -318,6 +318,18 @@ export async function topBarChecks({transform} = {}) {
       }));
       for (const rail of rails) assert.equal(rail.top, m.bar.bottom + 8, `${rail.selector} follows the actual top group at inset ${inset}, without a second safe-area margin`);
     }
+    // The sheets start below that same group and must keep clear of the Home inset, even on short screens.
+    await pwa.setViewportSize({width: 393, height: 316});
+    for (const inset of [0, 24, 59]) {
+      await (await pwa.context().newCDPSession(pwa)).send('Emulation.setSafeAreaInsetsOverride', {insets: {top: inset, bottom: 34, left: 0, right: 0}});
+      for (const [trigger, sheet] of [['#topBarMore', '#topBarMenu'], ['#topBarAvatar', '#topBarCharacter']]) {
+        await pwa.locator(trigger).click();
+        const r = await box(pwa, sheet), bar = await box(pwa, '#topBar');
+        assert.ok(r.top >= bar.bottom + 4, `${sheet}: starts below actual top group at inset ${inset}`);
+        assert.ok(r.bottom <= 316 - 34, `${sheet}: clears Home inset on a short PWA viewport (${r.bottom} <= 282, inset ${inset})`);
+        await pwa.locator(trigger).click();
+      }
+    }
     await pwa.close();
 
     // 12. Android 412x915 (inset 24) and desktop 1440x900 (no inset, pieces in the 980px column).

@@ -12,7 +12,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH 
 fs.mkdirSync(args.evidence,{recursive:true});
 const results=[], errors=[], requests=[];
 let completed=false;
-// G8L-108: services moved into World Tree; nine top-level destinations remain.
+// G8L-211 P1-C: five top-level keys on phone and desktop; off-bar destinations keep their own entrances.
 // --themes limits the matrix when the private UI-theme package is not materialised (themes then
 // fall back to default by design); the default remains the full matrix.
 const themes=(args.themes??'default,heroine-roxy').split(',').filter(Boolean);
@@ -48,14 +48,16 @@ try {
       const result=await page.evaluate(({width,theme,id})=>{
         const nav=document.querySelector('#game .tabs');
         const panel=document.getElementById(id), r=panel.getBoundingClientRect();
+        const visibleKeys=[...nav.querySelectorAll('button')].filter(b=>b.getClientRects().length);
         return {width,theme,id,overflow:document.documentElement.scrollWidth>innerWidth+1,panelWidth:r.width,
-          visibleTabs:[...nav.querySelectorAll('button')].filter(b=>b.getClientRects().length).length,
+          visibleTabs:visibleKeys.length, visibleTabIds:visibleKeys.map(b=>b.dataset.tab),
           bodyBackground:getComputedStyle(document.body).backgroundImage,
           theme:document.documentElement.dataset.uiTheme};
       },{width,theme,id});
       results.push(result);
       assert.equal(result.overflow,false,`overflow ${width} ${theme} ${id}`);
-      assert.equal(result.visibleTabs,width===1440?9:5);
+      assert.equal(result.visibleTabs,5);
+      assert.deepEqual(result.visibleTabIds,['hunt','quests','lobby','equipment','inventory']);
       assert.equal(result.theme,theme);
       if(id==='equipment'){
         const alignment=await page.evaluate(()=>{

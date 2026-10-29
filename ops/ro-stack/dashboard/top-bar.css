@@ -181,7 +181,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  max-height: calc(100dvh - var(--top-bar-group-h) - env(safe-area-inset-top) - 4px - max(8px, env(safe-area-inset-bottom)));
+  max-height: calc(100dvh - var(--top-bar-group-h) - var(--top-edge) - 4px - max(8px, env(safe-area-inset-bottom)));
   margin-top: 4px;
   padding: 6px;
   overflow-y: auto;
@@ -245,7 +245,7 @@
   box-sizing: border-box;
   display: grid;
   gap: 6px;
-  max-height: calc(100dvh - var(--top-bar-group-h) - env(safe-area-inset-top) - 4px - max(8px, env(safe-area-inset-bottom)));
+  max-height: calc(100dvh - var(--top-bar-group-h) - var(--top-edge) - 4px - max(8px, env(safe-area-inset-bottom)));
   margin-top: 4px;
   padding: 6px;
   overflow-y: auto;

@@ -286,10 +286,14 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
         await page.evaluate(() => { window.firstVideo = document.querySelector('.lobby-stage video'); });
         for (const selector of CHROME) assert.equal(await hit(page, selector), true, label + selector + ' is hit before the eye');
 
-        await openFlyout(page);
+        await openList(page);
+        assert.equal(await page.locator('.lobby-flyout').isVisible(), true, label + 'the flyout is visibly open before hiding the UI');
+        assert.equal(await page.locator('.lobby-list').isVisible(), true, label + 'the list is visibly open before hiding the UI');
+        assert.equal(await page.locator('.lobby-show').getAttribute('aria-expanded'), 'true');
         await page.locator('.lobby-eye').click();
         assert.ok((await bodyClasses(page)).includes('lobby-eye-off'), label + 'the eye marks the body');
         assert.equal(await page.evaluate(() => document.querySelector('.lobby-flyout').hidden), true, label + 'closing the eye folds an open flyout');
+        assert.equal(await page.locator('.lobby-show').getAttribute('aria-expanded'), 'false', label + 'the hidden UI announces a folded flyout');
         for (const selector of CHROME) assert.equal(await hit(page, selector), false, label + selector + ' is not reachable while the eye is closed');
         assert.equal(await hit(page, '.lobby-eye'), true, label + 'the eye itself stays reachable');
         assert.equal(await page.locator('.lobby-eye').getAttribute('aria-pressed'), 'true', label + 'the eye is pressed (solid icon) while the UI is hidden');
@@ -298,6 +302,9 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
         await page.locator('.lobby-eye').click();
         for (const selector of CHROME) assert.equal(await hit(page, selector), true, label + selector + ' is back after one more click');
         assert.ok(!(await bodyClasses(page)).includes('lobby-eye-off'));
+        assert.equal(await page.locator('.lobby-flyout').isVisible(), false, label + 'restoring the UI does not reopen the flyout');
+        assert.equal(await page.locator('.lobby-list').isVisible(), false, label + 'restoring the UI does not reopen the list');
+        assert.equal(await page.locator('.lobby-show').getAttribute('aria-expanded'), 'false');
 
         // Closed eye, then another tab (programmatic: the bar is hidden): everything is back, the film is released.
         await page.locator('.lobby-eye').click();

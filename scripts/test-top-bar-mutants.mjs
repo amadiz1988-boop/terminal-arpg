@@ -13,6 +13,8 @@ const MUTANTS = [ // [name, file, from, to, checks]; checks defaults to the top 
   ['PWA gets a fake 59px top safe area', 'game-glass.css', '--top-edge: max(5px, env(safe-area-inset-top));', '--top-edge: max(59px, env(safe-area-inset-top));'],
   ['side rail keeps the old top inset', 'side-rail.css', '+ var(--top-edge) + 8px', '+ env(safe-area-inset-top) + 8px'],
   ['left controls keep the old top inset', 'lobby-stage.css', '+ var(--top-edge) + 8px', '+ env(safe-area-inset-top) + 8px'],
+  ['system menu height ignores the actual top edge', 'top-bar.css', '  --menu-edge-l: max(4px,', '  --top-edge: env(safe-area-inset-top);\n  --menu-edge-l: max(4px,'],
+  ['character sheet height ignores the actual top edge', 'top-bar.css', '  --sheet-edge-l: max(4px,', '  --top-edge: env(safe-area-inset-top);\n  --sheet-edge-l: max(4px,'],
   ['long name widens the pill', 'top-bar.css', '  max-width: 43px;\n  height: 16px;', '  max-width: none;\n  height: 16px;'],
   ['gaps between pieces swallow taps', 'top-bar.css', '  pointer-events: none; /* the gaps', '  /* the gaps'],
   ['EXP label word comes back', 'top-bar.mjs', "set('topBarBaseLabel', `Lv ${m.baseLevel ?? '—'}`)", "set('topBarBaseLabel', 'EXP')"],
