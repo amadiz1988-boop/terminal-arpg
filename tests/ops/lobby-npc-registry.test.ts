@@ -198,7 +198,7 @@ describe('the shipped layout file', () => {
       expect(SAFE_PATH.test(path), id).toBe(true);
       expect(path, id).toMatch(new RegExp('^frames/' + id + '-shock-cutout[A-Za-z0-9_-]*\\.png$'));
     }
-    expect(shipped.sins.pride.shockCutout).toBe('frames/pride-shock-cutout-v2.png');   // the ToonOut redo; the first file stays untouched
+    expect(shipped.sins.pride.shockCutout).toBe('frames/pride-shock-cutout-v3.png');   // SAM-gated redo; v1 / v2 files stay untouched
   });
   it('has a valid idle and shock point and box for each of the seven sins, and nothing else', () => {
     expect(Object.keys(shipped.sins)).toEqual(IDS);

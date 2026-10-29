@@ -3,7 +3,7 @@
  "manifestSha256": "83efbf99ca436e9753f80fd2dae12167efd624f1ddb293d02e269efbc11e31d7",
  "sins": {
   "pride": {
-   "shockCutout": "frames/pride-shock-cutout-v2.png",
+   "shockCutout": "frames/pride-shock-cutout-v3.png",
    "idle": {
     "point": [
      0.669,
@@ -30,7 +30,7 @@
    }
   },
   "wrath": {
-   "shockCutout": "frames/wrath-shock-cutout.png",
+   "shockCutout": "frames/wrath-shock-cutout-v3.png",
    "idle": {
     "point": [
      0.617,
@@ -57,7 +57,7 @@
    }
   },
   "envy": {
-   "shockCutout": "frames/envy-shock-cutout.png",
+   "shockCutout": "frames/envy-shock-cutout-v3.png",
    "idle": {
     "point": [
      0.6,
@@ -84,7 +84,7 @@
    }
   },
   "greed": {
-   "shockCutout": "frames/greed-shock-cutout.png",
+   "shockCutout": "frames/greed-shock-cutout-v3.png",
    "idle": {
     "point": [
      0.62,
@@ -111,7 +111,7 @@
    }
   },
   "lust": {
-   "shockCutout": "frames/lust-shock-cutout.png",
+   "shockCutout": "frames/lust-shock-cutout-v3.png",
    "idle": {
     "point": [
      0.639,
@@ -138,7 +138,7 @@
    }
   },
   "gluttony": {
-   "shockCutout": "frames/gluttony-shock-cutout.png",
+   "shockCutout": "frames/gluttony-shock-cutout-v3.png",
    "idle": {
     "point": [
      0.65,
@@ -165,7 +165,7 @@
    }
   },
   "sloth": {
-   "shockCutout": "frames/sloth-shock-cutout.png",
+   "shockCutout": "frames/sloth-shock-cutout-v3.png",
    "idle": {
     "point": [
      0.62,

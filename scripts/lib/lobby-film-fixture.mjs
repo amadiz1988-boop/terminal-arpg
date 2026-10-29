@@ -16,7 +16,7 @@ export const NAMES = ['傲慢', '憤怒', '嫉妒', '貪婪', '色慾', '暴食'
 export const IDS = ['pride', 'wrath', 'envy', 'greed', 'lust', 'gluttony', 'sloth'];
 // Taipei weekday: Wednesday 23:59:59 and Sunday 23:59:59 (UTC+8).
 export const WEDNESDAY = '2026-10-28T15:59:59Z', SUNDAY = '2026-11-01T15:59:59Z', MONDAY = '2026-10-26T04:00:00Z';
-export const CUTOUT_PATH = 'frames/pride-shock-cutout-v2.png';
+export const CUTOUT_PATH = 'frames/pride-shock-cutout-v3.png';
 // The Taipei weekday of each sin (MONDAY + i days).
 export const dayOf = id => new Date(Date.parse(MONDAY) + IDS.indexOf(id) * 864e5).toISOString();
 // film.py after the hit frame, written out again here as the oracle (u seconds after 5.18; film pixels are 1280 wide, this frame 640).
