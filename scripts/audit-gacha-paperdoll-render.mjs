@@ -273,6 +273,10 @@ try {
       // Garments are drawn behind the body on the front-facing directions (original pass 'B'), so a robe counts as drawn when ANY of
       // the 8 directions shows it (rap1 only; dir 0 first, the other 7 only when dir 0 does not already pass).
       const dirs = isRobe && values.mode === 'rap1' ? [0, 1, 2, 3, 4, 5, 6, 7] : [0];
+      // A cell that is not drawn is rendered up to 3 times in total: a harness flake (layer object not loaded yet) draws on a retry, a data
+      // problem never does. The number of tries is kept on the entry so a retry-pass stays visible.
+      let entry;
+      for (let attempt = 1; ; attempt += 1) {
       let base, worn, px, diff, dirUsed = 0;
       for (const dir of dirs) {
         base = await naked(sex, job, dir); worn = await render(wornLook, fields, dir); dirUsed = dir;
@@ -280,7 +284,6 @@ try {
         px = await decode(worn.b64); diff = diffPixels(base.px, px);
         if (diff > threshold) break;
       }
-      let entry;
       if (worn.error || base.error) entry = { status: 'RENDER_ERROR', error: worn.error ?? base.error, diff: -1 };
       else {
         const roleFrames = values.mode === 'rap1' ? fields.map((f) => worn.frames?.[f]).filter((v) => Number.isInteger(v) && v >= 0).length : null;
@@ -289,12 +292,15 @@ try {
         const paintedLegacy = values.mode === 'legacy' ? !fields.includes('robe') && fields.filter((x) => LEGACY_LAYERS[x]).some((x) => LEGACY_LAYERS[x].some((id) => worn.layers?.[id])) : null;
         entry = { status: diff > threshold && (drawn ?? paintedLegacy ?? true) ? 'DRAWN' : 'NOT_DRAWN', diff, frames: worn.frames ?? null, layers: worn.layers ?? null };
         if (isRobe) entry.dir = dirUsed;
+        if (attempt > 1) entry.tries = attempt;
         const keep = !isRobe || job === 0;
         if (keep || entry.status !== 'DRAWN') {
           const file = path.join('shots', `${row.id}-${sexName}${isRobe ? `-j${job}` : ''}.png`);
           fs.writeFileSync(path.join(out, file), Buffer.from(worn.b64, 'base64'));
           entry.shot = file;
         }
+      }
+      if (entry.status === 'DRAWN' || entry.status === 'RENDER_ERROR' || attempt >= 3) break;
       }
       if (isRobe) rec.robe[`${sexName}:${job}`] = entry; else rec.sexes[sexName] = entry;
     }
