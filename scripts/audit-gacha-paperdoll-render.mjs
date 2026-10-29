@@ -327,6 +327,14 @@ try {
   fs.rmSync(temporary, { recursive: true, force: true });
 }
 
+// Costumes with View=0 have no appearance number at all (effect-only items): they are never rendered above, but they must not vanish from
+// the verdict - record them as NO_VIEW (counted as not drawn). The 6 intentionally invisible costumes stay out (user rule).
+if (!values.ids && !values.limit && !values['probe-only']) {
+  for (const r of audit.rows.filter((x) => !x.invisible && !x.view)) {
+    results.push({ id: r.id, name: r.name, machines: r.machines, view: 0, fields: fieldsFor(r), sexes: { male: { status: 'NO_VIEW', diff: 0 }, female: { status: 'NO_VIEW', diff: 0 } }, robe: null });
+  }
+}
+
 const summary = {
   equipmentPath, mode: values.mode, label: values.label, repoHead: null, poolVersion: audit.poolVersion, audited: results.length,
   drawnBothSexes: results.filter((r) => r.sexes.male?.status === 'DRAWN' && r.sexes.female?.status === 'DRAWN').length,
