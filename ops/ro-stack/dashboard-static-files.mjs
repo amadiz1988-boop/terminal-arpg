@@ -230,6 +230,7 @@ const browserFiles = [
   "command-wait.mjs",
   "config-schema.mjs",
   "emotion-contract.mjs",
+  "film-stage.mjs",
   "gacha-shell.mjs",
   "game-background.css",
   "game-background.js",
