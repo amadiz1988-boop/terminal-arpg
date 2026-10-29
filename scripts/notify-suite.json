@@ -520,6 +520,16 @@
   [
     "node",
     "--max-old-space-size=2048",
+    "scripts/test-lobby-edge-browser.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-lobby-edge-mutations.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
     "scripts/test-lobby-bottom-bar-browser.mjs"
   ],
   [
