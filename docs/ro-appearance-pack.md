@@ -67,3 +67,11 @@ node --max-old-space-size=512 scripts/build-ro-appearance.mjs \
 selection 的 body 用 `jobs, sexes, colors`，hair 用 `ids, sexes, colors`，head 用 `ids, sexes`，robe 用 `ids, jobs, sexes`，另可傳 `jobMap, hairMap`。腳本產生 `store-a/`、`store-b/`、`build-report.json`；輸出目錄應專屬該次輸入，避免把上一代未引用檔誤算為本代。
 
 CI 小 fixture 是原創二進位產生碼，不含 Client 素材。golden 直接讀原 ACT，實物驗收再指定獨立固定版本的 #281 decoder；變異透過 Node `registerHooks` 在子程序記憶體改碼，沒有 mutant 來源檔落入產品目錄。兩個 `.test.ts` 由既有 Vitest `tests/**/*.test.ts` 自動入口發現，不另建 test runner。
+
+## 第二來源根（kRO 補件）
+
+inventory 的 `files[path].variants[]` 可帶 `origin:'kr'`（沒有 `origin`＝主來源，即台服拆包）。選用規則在 `scripts/lib/ro-appearance-source.mjs`：主來源永遠優先，不論 inventory 內的排列順序；只有主來源沒有該路徑時才取第二來源；同一 origin 內仍照 G1 宣告的 archive 順序（variants[0]）。未知 origin 直接拒絕。這是原廠讀序（DATA.INI 序號小者先，先找到的檔案不被後面的來源取代），韓版同路徑檔只列在 inventory 的 `inputs.secondSource.shadowed`，不進 variants。
+
+`--raw-kr <韓版拆包根>`：第二來源檔位於 `<root>/<safePath>`（韓文 UTF-8 路徑，與 `ro-client-kr-feb2026/MANIFEST.csv` 的 `utf8_path` 相同）。選到 `origin:'kr'` 的檔卻沒給 `--raw-kr` 直接失敗；SHA-256 一樣以 inventory 為準。
+
+provenance：驗收 CLI 的 `build-report.json` 的 `sources[]` 每列有 `origin`；分片 checkpoint 有 `sourceOrigins:[[path, origin]]`，assemble 的 `generation.json` 有 `sourceOrigins:{primary:n, kr:m}`（不同路徑計數）。`client` 指紋含 inventory 雜湊，所以加入第二來源會換代。

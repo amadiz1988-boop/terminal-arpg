@@ -5,6 +5,7 @@ import { buildAppearance, sha256 } from './ro-appearance-pack.mjs';
 import { assembleShards } from './ro-appearance-shards.mjs';
 import { readAppearance } from './ro-appearance-consumer.mjs';
 import { runLuaTables, numericEntries, isLuaTable } from './ro-lua51.mjs';
+import { chooseVariant, variantFile, sourceOriginCounts } from './ro-appearance-source.mjs';
 
 function physicalPath(value) {
   let parent = resolve(value); const suffix = [];
@@ -121,6 +122,7 @@ export async function runInventoryBuild(args) {
     const built = assembleShards({ out: store, parts, client, ...maps });
     const result = { rootRel: built.rootRel, files: built.state.files, bytes: built.state.bytes, written: built.state.written,
       maxRss: process.resourceUsage().maxRSS * 1024, client, parts: parts.length, missing: parts.flatMap(p => p.missing),
+      sourceOrigins: sourceOriginCounts(parts),
       oversizeDeferred: parts.flatMap(p => p.oversizeDeferred ?? []),
       exceptions: parts.flatMap(p => p.exceptions ?? []), splits: Object.fromEntries(['packs', 'groups', 'directions'].map(k => [k, parts.reduce((sum, p) => sum + (p.splits?.[k] ?? 0), 0)])) };
     await readAppearance(store, built.rootRel, { shardRels: [] });
@@ -138,13 +140,13 @@ export async function runInventoryBuild(args) {
   const bodies = js ? inventory.categories.body.records.filter(r => jobKey(r.jobKey) === js[1] && r.sex === js[2]) : [];
   if (new Set(records.map(r => r.view)).size > 2200) throw Error('CAP_EXCEEDED selected views');
   if (!records.length && !bodies.length) throw Error('Empty shard selection');
-  const sources = new Map();
+  const sources = new Map(), origins = new Map();
   function source(path, optional = false) {
     const row = inventory.files[path]; if (!row) { if (optional) return null; throw Error(`Inventory source missing: ${path}`); }
-    const variant = row.variants[0], file = join(args.raw, variant.source.replace(/\.grf$/, ''), ...variant.safePath.split(/[\\/]/));
+    const variant = chooseVariant(path, row), file = variantFile({ raw: args.raw, rawKr: args['raw-kr'] }, path, variant);
     const data = readFileSync(file);
     if (sha256(data) !== variant.sha256) throw Error(`Source SHA256 mismatch ${path}`);
-    sources.set(path, variant.sha256);
+    sources.set(path, variant.sha256); origins.set(path, variant.origin ?? 'primary');
     if (sources.size > 4000) throw Error('CAP_EXCEEDED source files');
     return data;
   }
@@ -155,9 +157,9 @@ export async function runInventoryBuild(args) {
   const built = buildAppearance({ out: store, assets, client, deferIndexes: true, deferOversize: true });
   const result = { client, selection: args.shard, shards: built.shards, sources: built.sources, missing: built.missing,
     oversizeDeferred: built.oversizeDeferred,
-    sourceHashes: [...sources].sort(), files: built.state.files, bytes: built.state.bytes, written: built.state.written, maxRss: process.resourceUsage().maxRSS * 1024,
+    sourceHashes: [...sources].sort(), sourceOrigins: [...origins].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)), files: built.state.files, bytes: built.state.bytes, written: built.state.written, maxRss: process.resourceUsage().maxRSS * 1024,
     exceptions: built.exceptions, splits: built.splits, selectedAssets: assets.length };
   writeFileSync(join(checkpoints, args.shard.replaceAll(':', '_') + '.json'), JSON.stringify(result) + '\n');
-  console.log(JSON.stringify({ ...result, shards: undefined, sources: undefined, sourceHashes: undefined, missing: result.missing.length }));
+  console.log(JSON.stringify({ ...result, shards: undefined, sources: undefined, sourceHashes: undefined, sourceOrigins: undefined, missing: result.missing.length }));
   return result;
 }
