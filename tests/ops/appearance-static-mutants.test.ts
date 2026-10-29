@@ -5,7 +5,6 @@ import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const source = readFileSync(new URL('../../ops/ro-stack/dashboard/appearance-static.mjs', import.meta.url), 'utf8');
 const mutations = [
   ['missing br encoding', "...(selected === 'br' ? { 'content-encoding': 'br' } : {}),", ''],
   ['missing representation length', "'content-length': content.length,", ''],
@@ -19,6 +18,7 @@ const mutations = [
   ['POST reads files', "!['GET', 'HEAD'].includes(request.method)", 'false'],
   ['encoded read caps lifted', "const encodedMax = pathname.includes('/obj/') ? 524288 : pathname.includes('/shard/') ? 8192 : 16384;", 'const encodedMax = 1048576;'],
   ['index decompression cap lifted', "pathname.includes('/obj/') ? 64 * 1024 * 1024 : 4 * 1024 * 1024", '64 * 1024 * 1024'],
+  ['outer compression re-enabled', 'if (isAppearanceStaticPath(path)) return false;', '', 'http-compression.mjs'],
 ];
 
 function run(hook = '') {
@@ -34,12 +34,13 @@ it('kills HTTP representation and boundary mutations without load errors or time
   const baseline = run();
   expect(baseline.error).toBeUndefined();
   expect(baseline.status, baseline.stdout + baseline.stderr).toBe(0);
-  for (const [name, from, to] of mutations) {
+  for (const [name, from, to, target = 'dashboard/appearance-static.mjs'] of mutations) {
+    const source = readFileSync(new URL('../../ops/ro-stack/' + target, import.meta.url), 'utf8');
     expect(source.split(from), `${name}: unique anchor`).toHaveLength(2);
     const hook = `import {registerHooks} from 'node:module';
 registerHooks({load(url, context, next) {
   const result = next(url, context);
-  if (!url.endsWith('/dashboard/appearance-static.mjs')) return result;
+  if (!url.endsWith(${JSON.stringify('/' + target)})) return result;
   const source = String(result.source), from = ${JSON.stringify(from)};
   if (source.split(from).length !== 2) throw Error('mutation anchor drift');
   return {...result, source: source.replace(from, () => ${JSON.stringify(to)})};
