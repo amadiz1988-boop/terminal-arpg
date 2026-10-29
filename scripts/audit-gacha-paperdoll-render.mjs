@@ -196,7 +196,15 @@ try {
     return { b64: png.toString('base64'), layers, signature };
   }
   const renderOnce = values.mode === 'rap1' ? renderRap1 : (lk, fields) => renderLegacy(lk, fields);
+  // A transient failure to fetch one .rap object (observed: 480362 male priest, 31064 female) leaves a layer unloaded; that is a harness flake,
+  // not a data verdict, so the render is repeated (max 3 tries) when a .rap request failed during it. Verdict-relevant failures repeat identically.
   async function render(lk, fields, dir = 0) {
+    for (let tries = 1; ; tries += 1) {
+      const before = failedRequests.length, result = await renderGuarded(lk, fields, dir);
+      if (tries >= 3 || !failedRequests.slice(before).some((u) => /[.]rap([?]|$)/.test(u))) return result;
+    }
+  }
+  async function renderGuarded(lk, fields, dir = 0) {
     for (let attempt = 1; ; attempt += 1) {
       try { return await renderOnce(lk, fields, dir); } catch (error) {
         if (!/crash|closed|disconnected/i.test(String(error)) || attempt >= 3) throw error;
