@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import {createRequire} from 'node:module';
+import {auctionAssetHtml} from '../../ops/ro-stack/auction-media.mjs';
 const require = createRequire(import.meta.url), {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const dash = path.resolve(import.meta.dirname, '../../ops/ro-stack/dashboard');
 const types = {'.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json'};
@@ -20,7 +21,9 @@ export async function startServer(transform = (_name, text) => text) {
     if (!f.startsWith(dash) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end(); }
     const ext = path.extname(f);
     res.writeHead(200, {'content-type': types[ext] || 'application/octet-stream'});
-    res.end(types[ext] ? transform(name, fs.readFileSync(f, 'utf8')) : fs.readFileSync(f));
+    // Match the production HTML sender: the registry receives its asset-root configuration from the shared helper.
+    const content = types[ext] ? fs.readFileSync(f, 'utf8') : fs.readFileSync(f);
+    res.end(types[ext] ? transform(name, name === 'index.html' ? auctionAssetHtml(content).toString() : content) : content);
   }).listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
   return server;
@@ -41,7 +44,7 @@ export async function openPage(browser, server, {width, height, mobile, insets})
 // What a Native push hands to setCharacterHeader (c = character row, derived = live fields).
 export const PUSH_A = {c: {name: 'Aria', classId: 0}, derived: {baseLevel: 99, jobLevel: 50, jobId: 0, hp: 850, maxHp: 1000, sp: 30, maxSp: 120, zeny: 1234567, baseExp: 12345, baseExpMax: 100000, jobExp: 500, jobExpMax: 1000}};
 export const PUSH_B = {c: {name: 'Bram', classId: 0}, derived: {baseLevel: 12, jobLevel: 7, jobId: 0, hp: 0, maxHp: 400, sp: 400, maxSp: 400, zeny: 999, baseExp: 1, baseExpMax: 3, jobExp: 0, jobExpMax: 0, baseLevelMaxed: true}};
-const push = (page, p) => page.evaluate(({c, derived}) => setCharacterHeader(c, derived), p);
+const push = (page, p) => page.evaluate(({c, derived}) => window.setCharacterHeader(c, derived), p);
 const text = (page, sel) => page.evaluate(s => document.querySelector(s)?.textContent.trim(), sel);
 const box = (page, sel) => page.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return {top: r.top, left: r.left, right: r.right, bottom: r.bottom, width: r.width, height: r.height}; }, sel);
 
@@ -139,21 +142,25 @@ export async function topBarChecks({transform} = {}) {
     // 3. Status: only the three player labels ever appear; internal strings never reach the bar.
     const status = () => phone.evaluate(() => { const el = document.getElementById('topBarStatus'); return {text: el.textContent.trim(), hidden: el.hidden || getComputedStyle(el).display === 'none'}; });
     for (const label of ['掛機中', '補給中', '待機中']) {
-      await phone.evaluate(l => writeAfkStatus(l), label);
+      await phone.evaluate(l => window.writeAfkStatus(l), label);
       assert.deepEqual(await status(), {text: label, hidden: false}, `status ${label}`);
     }
-    await phone.evaluate(() => writeAfkStatus('SUPPLY_TRAVEL'));
+    await phone.evaluate(() => window.writeAfkStatus('SUPPLY_TRAVEL'));
     assert.equal((await status()).hidden, true, 'an internal state string is not shown');
-    await phone.evaluate(() => writeAfkStatus('掛機中'));
-    await phone.evaluate(() => writeAfkStatus(null));
+    await phone.evaluate(() => window.writeAfkStatus('掛機中'));
+    await phone.evaluate(() => window.writeAfkStatus(null));
     assert.equal((await status()).hidden, true, 'no status after the push is gone');
     assert.doesNotMatch(await words(), /AUTO_FARM|IDLE|SUPPLY|STUCK|PERSISTENT|RESPAWN|DEAD/, 'no internal state code leaks into the bar');
 
     // 4. No new request: rendering reads only what the push already carried.
     const calls = await phone.evaluate(({a, b}) => {
-      let n = 0; const f = window.fetch, x = XMLHttpRequest.prototype.send;
-      window.fetch = (...args) => { n++; return f.apply(window, args); }; XMLHttpRequest.prototype.send = function (...args) { n++; return x.apply(this, args); };
-      try { for (const p of [a, b, a]) { setCharacterHeader(p.c, p.derived); writeAfkStatus('掛機中'); } } finally { window.fetch = f; XMLHttpRequest.prototype.send = x; }
+      let n = 0; const f = window.fetch;
+      // Preserve the original method for restoration; forward through an arrow with the actual XHR receiver,
+      // never an unbound method or a method bound to XMLHttpRequest.prototype instead of the instance.
+      const descriptor = Object.getOwnPropertyDescriptor(XMLHttpRequest.prototype, 'send');
+      const send = (xhr, args) => Reflect.apply(descriptor.value, xhr, args);
+      window.fetch = (...args) => { n++; return f.apply(window, args); }; XMLHttpRequest.prototype.send = function (...args) { n++; return send(this, args); };
+      try { for (const p of [a, b, a]) { window.setCharacterHeader(p.c, p.derived); window.writeAfkStatus('掛機中'); } } finally { window.fetch = f; Object.defineProperty(XMLHttpRequest.prototype, 'send', descriptor); }
       return n;
     }, {a: PUSH_A, b: PUSH_B});
     assert.equal(calls, 0, 'rendering the top bar does not fetch');
@@ -165,7 +172,7 @@ export async function topBarChecks({transform} = {}) {
     assert.equal(await dot({count: 150, unread: 0}), '!', 'a full mailbox shows !');
 
     // 6. Every bottom tab keeps the pieces on screen, in place, on top, and the page starts below them.
-    await push(phone, PUSH_A); await phone.evaluate(() => writeAfkStatus('掛機中'));
+    await push(phone, PUSH_A); await phone.evaluate(() => window.writeAfkStatus('掛機中'));
     const tabs = await phone.evaluate(() => [...document.querySelectorAll('#game .tabs [data-tab]')].map(b => b.dataset.tab));
     assert.ok(tabs.length >= 5, `bottom tabs found: ${tabs}`);
     for (const tab of tabs) {
@@ -271,7 +278,7 @@ export async function topBarChecks({transform} = {}) {
     assert.equal(await phone.evaluate(() => document.getElementById('topBarName').title), 'Aaaaaaaaaabbbbbbbbbbcccc', 'the full name stays reachable as the tooltip');
     for (const id of ['topBarAvatar', 'topBarZeny', 'quickAudio']) assert.deepEqual([longM[id].left, longM[id].top], [before[id].left, before[id].top], `${id} does not move for a long name`);
     assert.equal(longM.groupBottom, before.groupBottom, 'group height unchanged by a long name');
-    await push(phone, PUSH_BIG); await phone.evaluate(() => writeAfkStatus('補給中'));
+    await push(phone, PUSH_BIG); await phone.evaluate(() => window.writeAfkStatus('補給中'));
     const big = await measure(phone);
     assert.ok(big.topBarVitals.right <= big.topBarZeny.left && big.topBarZeny.right <= big.topBarTokens.left && big.topBarTokens.right <= big.actions.left && big.actions.right <= big.vw, `three-digit levels and a token chip fit without overlap (${JSON.stringify([big.topBarVitals.right, big.topBarZeny.left, big.topBarZeny.right, big.topBarTokens.left, big.topBarTokens.right, big.actions.left])})`);
     assert.ok(big.topBarExp.right <= big.actions.left, 'the exp capsule with Lv 175 / JLv 120 stays left of the buttons');
@@ -279,7 +286,7 @@ export async function topBarChecks({transform} = {}) {
     // No two pieces overlap in the most crowded state: long name + three-digit levels + token chip + the longest status.
     await push(phone, {c: PUSH_LONG.c, derived: PUSH_BIG.derived});
     const crowd = await measure(phone), shown = PIECES.filter(id => crowd[id]);
-    assert.ok(['topBarAvatar', 'topBarName', 'topBarStatus', 'topBarVitals', 'topBarExp', 'topBarTokens', 'topBarZeny', 'quickAudio', 'topBarMail', 'topBarMore'].every(id => shown.includes(id)), `every piece is on screen in the crowded state: ${shown}`);
+    assert.ok(['topBarAvatar', 'topBarName', 'topBarStatus', 'topBarVitals', 'topBarExp', 'topBarTokens', 'topBarZeny', 'quickAudio', 'topBarMail', 'topBarMore'].every(id => shown.includes(id)), `every piece is on screen in the crowded state: ${shown.join(',')}`);
     for (const [i, x] of shown.entries()) for (const y of shown.slice(i + 1)) {
       const a = crowd[x], b = crowd[y], apart = a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5;
       assert.ok(apart, `${x} and ${y} overlap: ${JSON.stringify([a.left, a.top, a.right, a.bottom])} vs ${JSON.stringify([b.left, b.top, b.right, b.bottom])}`);
@@ -317,6 +324,16 @@ export async function topBarChecks({transform} = {}) {
         const e = document.querySelector(selector); return {selector, top: e.getBoundingClientRect().top};
       }));
       for (const rail of rails) assert.equal(rail.top, m.bar.bottom + 8, `${rail.selector} follows the actual top group at inset ${inset}, without a second safe-area margin`);
+      // F2-a: a fixed lobby stage cannot reveal a missing flow offset. Enter a real scrolling page and measure its
+      // content edge instead: at inset 0 the old env-only padding put it at 62px, underneath the 63px top group.
+      await pwa.locator('#game .tabs [data-tab="equipment"]').click();
+      await pwa.waitForFunction(() => document.getElementById('equipment').classList.contains('active'));
+      await pwa.evaluate(() => scrollTo({top: 0, behavior: 'instant'}));
+      await pwa.waitForFunction(() => scrollY === 0);
+      const content = await box(pwa, '#equipment');
+      assert.ok(content.top >= m.bar.bottom, `PWA page content clears the actual top group at inset ${inset}: ${content.top} >= ${m.bar.bottom}`);
+      console.log('PWA-CONTENT', JSON.stringify({inset, contentTop: content.top, topGroupBottom: m.bar.bottom}));
+      await pwa.locator('#game .tabs [data-tab="lobby"]').click();
     }
     // The sheets start below that same group and must keep clear of the Home inset, even on short screens.
     await pwa.setViewportSize({width: 393, height: 316});

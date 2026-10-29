@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import {createRequire} from 'node:module';
+import {auctionAssetHtml} from '../../ops/ro-stack/auction-media.mjs';
 const require = createRequire(import.meta.url), {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const dash = path.resolve(import.meta.dirname, '../../ops/ro-stack/dashboard');
 const types = {'.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json'};
@@ -22,12 +23,12 @@ function serve(transform) {
     if (!f.startsWith(dash) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end(); }
     const type = types[path.extname(f)] || 'application/octet-stream';
     res.writeHead(200, {'content-type': type});
-    if (!transform || !/\.(html|css|m?js)$/.test(f)) return fs.createReadStream(f).pipe(res);
-    res.end(transform(name, fs.readFileSync(f, 'utf8')));
+    if (name !== 'index.html' && (!transform || !/\.(html|css|m?js)$/.test(f))) return fs.createReadStream(f).pipe(res);
+    const content = fs.readFileSync(f, 'utf8'), configured = name === 'index.html' ? auctionAssetHtml(content).toString() : content;
+    res.end(transform ? transform(name, configured) : configured);
   }).listen(0, '127.0.0.1');
   return new Promise(resolve => server.once('listening', () => resolve(server)));
 }
-
 export async function chatDockChecks({transform} = {}) {
   const server = await serve(transform), browser = await chromium.launch(), url = `http://127.0.0.1:${server.address().port}/`;
   try {
@@ -39,7 +40,27 @@ export async function chatDockChecks({transform} = {}) {
         window.__chatViewport = {height: innerHeight, offsetTop: 0};
         for (const key of ['height', 'offsetTop']) Object.defineProperty(visualViewport, key, {get: () => window.__chatViewport[key]});
       });
-      await page.goto(url, {waitUntil: 'load'});
+      // Exercise the supported browser fallback without visualViewport/ResizeObserver. Nothing replaces
+      // chat logic: viewport changes and (when available) ResizeObserver deliveries remain browser events.
+      if (env.fallback) await page.addInitScript(() => {
+        Object.defineProperty(window, 'visualViewport', {value: null, configurable: true});
+        window.ResizeObserver = undefined;
+      });
+      if (env.beforeMount) {
+        let release;
+        const ready = new Promise(resolve => { release = resolve; });
+        await page.route('**/chat-dock.mjs', async route => { await ready; await route.continue(); });
+        await page.goto(url, {waitUntil: 'commit', timeout: 30000});
+        try {
+          await page.locator('#game').waitFor({state: 'attached', timeout: 30000});
+          await page.evaluate(style => {
+            document.getElementById('auth')?.classList.add('hidden');
+            document.getElementById('game').classList.remove('hidden');
+            Object.assign(document.getElementById('topBar').style, style);
+          }, env.beforeMount);
+        } finally { release(); }
+        await page.waitForLoadState('load', {timeout: 30000});
+      } else await page.goto(url, {waitUntil: 'load'});
       if (env.insets) await (await ctx.newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', {insets: env.insets});
       await showGame(page);
       return page;
@@ -53,7 +74,7 @@ export async function chatDockChecks({transform} = {}) {
     const hit = (page, sel) => page.evaluate(s => { const el = document.querySelector(s), r = el.getBoundingClientRect(); if (!r.width || !r.height) return false;
       return !!document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest(s); }, sel);
     const say = (page, channel, message) => page.evaluate(([channel, message]) =>
-      renderSocialDelta([{at: Date.now(), type: 'chat', channel, sender: '小明', message}]), [channel, message]);
+      window.renderSocialDelta([{at: Date.now(), type: 'chat', channel, sender: '小明', message}]), [channel, message]);
     const dockState = page => page.evaluate(() => document.getElementById('chatDock').dataset.dock);
     const dotHidden = page => page.evaluate(() => document.getElementById('chatDockDot').hidden);
     const activeTab = page => page.evaluate(() => document.querySelector('#chatChannels .active')?.dataset.chatChannel);
@@ -135,7 +156,7 @@ export async function chatDockChecks({transform} = {}) {
         await page.evaluate(t => document.querySelector(`[data-tab="${t}"]`).click(), tab);
         // A static server has no map snapshot. Feed presentation data into the real renderer (no service,
         // chat, scroll, or observer logic is mocked) so this case exercises an actually long service page.
-        if (tab === 'mapInfo') await page.evaluate(() => renderMapInfo('prontera', {
+        if (tab === 'mapInfo') await page.evaluate(() => window.renderMapInfo('prontera', {
           id: 'prontera', name: '普隆德拉', totalMonsters: 12,
           monsters: Array.from({length: 12}, (_, i) => ({id: 1002 + i, name: `測試魔物 ${i + 1}`, level: 1,
             count: 1, hp: 50, element: '無', size: '小', race: '植物', baseExp: 1, jobExp: 1,
@@ -295,6 +316,84 @@ export async function chatDockChecks({transform} = {}) {
       assert.equal(await page.evaluate(() => document.querySelectorAll('#chatDock .window-fold-button').length), 0, 'chat has no generic fold button');
       assert.ok(await page.evaluate(() => document.querySelectorAll('#game .window:not(.social-window) > .titlebar .window-fold-button').length > 0), 'other windows still fold');
       await page.context().close();
+    }
+
+    // r3f F2 m4: with no observer or visual viewport, the mount itself must budget the already-visible bar.
+    // Hold only the module's network response until the real DOM is visible; do not invoke/mimic its helpers.
+    {
+      const page = await open({w: 393, h: 600, fallback: true, beforeMount: {height: '250px'}});
+      await page.click('#chatDockToggle');
+      const box = await rect(page, '#chatDock'), top = await rect(page, '#topBar');
+      console.log('r3f initial-mount', JSON.stringify({box, top}));
+      assert.ok(box.top >= top.bottom - 1, `initial mount clears already-visible top bar: ${box.top} >= ${top.bottom}`);
+      await page.context().close();
+    }
+
+    // r3f F2 m2: resizing the real layout viewport is the fallback when visualViewport/RO do not exist.
+    // The fixture bar moves with viewport height, so a stale top budget cannot pass by being conservative.
+    {
+      const page = await open({w: 393, h: 500, fallback: true, beforeMount: {top: 'calc(50vh - 100px)'}});
+      await page.click('#chatDockToggle');
+      const before = await rect(page, '#chatDock'), oldTop = await rect(page, '#topBar');
+      assert.ok(before.top >= oldTop.bottom - 1, 'window resize fixture starts clear of top bar');
+      await page.setViewportSize({width: 393, height: 600});
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      const box = await rect(page, '#chatDock'), top = await rect(page, '#topBar');
+      console.log('r3f window-resize', JSON.stringify({before, oldTop, box, top}));
+      assert.ok(top.bottom > oldTop.bottom, 'window resize really moves the fixture top bar');
+      assert.ok(box.top >= top.bottom - 1, `window resize refreshes top budget without visualViewport: ${box.top} >= ${top.bottom}`);
+      assert.ok(await hit(page, '#chatInput'), 'window resize keeps input hittable');
+      await page.context().close();
+    }
+
+    // r3f F2 m3: a late bar size change is not a viewport resize. Let the real ResizeObserver deliver it.
+    {
+      const page = await open({w: 393, h: 600});
+      await page.click('#chatDockToggle');
+      const before = await rect(page, '#chatDock');
+      await page.evaluate(() => { document.getElementById('topBar').style.height = '250px'; });
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      const box = await rect(page, '#chatDock'), top = await rect(page, '#topBar');
+      console.log('r3f late-topbar', JSON.stringify({before, box, top}));
+      assert.ok(box.top >= top.bottom - 1, `late top-bar resize refreshes chat budget: ${box.top} >= ${top.bottom}`);
+      assert.ok(box.height < before.height, 'late top-bar resize actually shrinks chat');
+      assert.ok(await hit(page, '#chatInput'), 'late top-bar resize keeps input hittable');
+      await page.context().close();
+    }
+
+    // r3f F1/m1. Source: prompt.txt r3f §1 and r3d §10: no intrusion above the actual top bar;
+    // input + channel tabs must stay inside the dock and remain hittable without entering typing mode.
+    // Include both sides of 721px, a top inset, the reported wide/short case and a taller desktop control.
+    {
+      const failures = [];
+      for (const env of [
+        {w: 393, h: 300},
+        {w: 393, h: 360, insets: {top: 24, bottom: 0, left: 0, right: 0}},
+        {w: 720, h: 400}, {w: 721, h: 400},
+        {w: 1440, h: 300}, {w: 1280, h: 400},
+      ]) {
+        const page = await open(env), label = `${env.w}x${env.h}`;
+        await page.click('#chatDockToggle');
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        const box = await rect(page, '#chatDock'), top = await rect(page, '#topBar');
+        const input = await rect(page, '#chatInput'), tabs = await rect(page, '#chatChannels');
+        const title = await rect(page, '#chatDock > .titlebar'), minimize = await rect(page, '#chatDockMinimize');
+        const inputHit = await hit(page, '#chatInput'), tabHit = await hit(page, '#chatChannels button.active');
+        const typing = await page.evaluate(() => document.body.classList.contains('chat-typing'));
+        console.log('r3f non-typing-geometry', JSON.stringify({label, insets: env.insets, box, top, input, tabs, title, minimize, inputHit, tabHit, typing}));
+        const check = (condition, message) => { if (!condition) failures.push(`${label}: ${message}`); };
+        check(!typing, 'geometry is measured outside typing mode');
+        check(box.top >= top.bottom - 1, `non-typing max-height clears actual top bar (${box.top} >= ${top.bottom})`);
+        check(input.top >= box.top && input.bottom <= box.bottom + 1, `non-typing input stays inside dock (${input.bottom} <= ${box.bottom})`);
+        check(tabs.top >= box.top && tabs.bottom <= box.bottom + 1, 'non-typing channel tabs stay inside dock');
+        check(inputHit, 'non-typing input is hittable');
+        check(tabHit, 'non-typing active channel tab is hittable');
+        check(minimize.width >= 44 && minimize.height >= 44, 'non-typing minimise retains 44px touch target');
+        check(minimize.top >= box.top && minimize.bottom <= box.bottom, 'non-typing minimise stays inside dock');
+        check(await hit(page, '#chatDockMinimize'), 'non-typing minimise is hittable');
+        await page.context().close();
+      }
+      assert.equal(failures.length, 0, failures.join('\n'));
     }
   } finally { await browser.close(); server.close(); }
 }

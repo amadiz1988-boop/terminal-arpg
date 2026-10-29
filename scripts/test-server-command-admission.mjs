@@ -22,6 +22,7 @@ import { createCommandGate } from '../ops/ro-stack/command-gate.mjs';
 import { codedErrorBody } from '../ops/ro-stack/password-account-gate.mjs';
 import { httpErrorStatus } from '../ops/ro-stack/http-error-status.mjs';
 import { petPreferenceRequest, petsDisabledBody } from '../ops/ro-stack/pet-feature.mjs';
+import { AUCTION_ASSET_PATH } from '../ops/ro-stack/auction-media.mjs';
 import { createVoiceMessageService } from '../ops/ro-stack/voice-message-service.mjs';
 import { createSessionCapabilityCache } from '../ops/ro-stack/session-capability-cache.mjs';
 import { createCommandAdmission, HUNT_FARM_BASE } from '../ops/ro-stack/command-admission.mjs';
@@ -250,7 +251,7 @@ function liveHandler(broker, gets = {}, extra = {}) {
     },
   });
   const ctx = {
-    ...guardApi, ...errorApi, URL, performance, HttpError,
+    ...guardApi, ...errorApi, URL, performance, HttpError, AUCTION_ASSET_PATH,
     sessionCapabilities, commandAdmission, commandRow: id => COMMAND_TABLE.find(row => row.id === id), OPENKORE_OWNER,
     console: { error: (...args) => { if (args.at(-1)?.name === 'ReferenceError') throw args.at(-1); } },
     mutationMethods: new Set(['POST', 'PUT', 'DELETE', 'PATCH']), petRouteDisabled: () => false,

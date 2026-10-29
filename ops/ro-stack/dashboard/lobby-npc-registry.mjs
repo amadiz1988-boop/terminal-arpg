@@ -22,7 +22,7 @@ import {kafraFilm} from './kafra-film.mjs';
 import {resolveKafraTheme, isKafraFilmTheme, takeKafraFilm, kafraThemes, kafraImageUrl} from './kafra-themes.mjs';
 import {merchantFilm, merchantCheer} from './krm-frozen-shared.mjs';
 
-const ASSET_ROOT = '/api/auction/assets/';
+const ASSET_ROOT = globalThis.document?.querySelector('meta[name="auction-asset-root"]')?.content || null;
 const KAFRA_MANIFEST = '/kafra-themes-manifest.json';
 const LAYOUT = '/lobby-showcase-layout.json';
 const WEEKDAYS = Object.freeze({Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7});
@@ -53,7 +53,7 @@ function once(key, load) {
   return cached.get(key);
 }
 const fetchJson = async url => { const response = await fetch(url); if (!response.ok) throw new Error(url); return response.json(); };
-export const loadSinManifest = () => once('sins', () => fetchJson(ASSET_ROOT + 'manifest.json'));
+export const loadSinManifest = () => ASSET_ROOT ? once('sins', () => fetchJson(ASSET_ROOT + 'manifest.json')) : Promise.resolve(null);
 const loadLayout = () => once('layout', () => fetchJson(LAYOUT));
 
 // Click anywhere on the scene (not on a control) plays the shock segment at once.

@@ -1,7 +1,9 @@
 // Lobby NPC registry: weekday rotation, pinning, fail-closed manifest handling, music off, shock on click.
 // The stages themselves are replaced by recorders (film-stage has its own tests); fetch serves fake manifests.
 import {readFileSync} from 'node:fs';
+import {parse, type DefaultTreeAdapterTypes} from 'parse5';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {serveStaticContent} from '../../ops/ro-stack/dashboard/static-content.mjs';
 
 const calls = vi.hoisted(() => ({film: [] as Array<[unknown, Record<string, unknown>]>, valkyrie: [] as unknown[][], alchemist: [] as unknown[][], kafra: [] as unknown[][], merchant: [] as unknown[][]}));
 const stub = (name: string) => (...args: unknown[]) => {
@@ -27,6 +29,26 @@ const manifest = (patch: Partial<Manifest> = {}): Manifest => ({weekdayTimezone:
 const KAFRA = {defaultTheme: 'jensen', themes: [{id: 'jensen', kind: 'film', films: [{id: 'k1', file: 'k1.mp4', poster: 'k1.jpg'}]}]};
 const SINS_URL = '/api/auction/assets/manifest.json';
 
+// Read only HEAD metadata, just as a browser does; the default fixture goes through the
+// real static HTML delivery, so its configuration must come from the server's injector.
+const INDEX_HTML = '<!doctype html><html data-pets-enabled="false"><head><title>Lobby fixture</title></head><body></body></html>';
+function servedIndexHtml() {
+  let html = '';
+  serveStaticContent('/', 'index.html', Buffer.from(INDEX_HTML), {
+    writeHead() {}, end(body?: Buffer) { html = body?.toString() ?? ''; },
+  }, {method: 'GET', headers: {}}, {'.html': 'text/html'}, {});
+  return html;
+}
+function documentFixture(html: string) {
+  const element = (name: string) => (node: DefaultTreeAdapterTypes.ChildNode): node is DefaultTreeAdapterTypes.Element => 'tagName' in node && node.tagName === name;
+  const head = parse(html).childNodes.find(element('html'))?.childNodes.find(element('head'));
+  const meta = head?.childNodes.filter(element('meta')).find(node => node.attrs.some(attr => attr.name === 'name' && attr.value === 'auction-asset-root'));
+  return {querySelector(selector: string) {
+    if (selector !== 'meta[name="auction-asset-root"]' || !meta) return null;
+    return {content: meta.attrs.find(attr => attr.name === 'content')?.value ?? '', getAttribute: (name: string) => meta.attrs.find(attr => attr.name === name)?.value ?? null};
+  }};
+}
+
 let served: Record<string, unknown>, fetches: string[];
 type Handle = {shock: () => void; dispose: () => void};
 type Show = {id: string; kind: string; label: string; mount: (scene: never) => Promise<Handle | null>};
@@ -40,9 +62,55 @@ const scene = () => {
 beforeEach(() => {
   for (const list of Object.values(calls)) list.length = 0;
   served = {[SINS_URL]: manifest(), '/kafra-themes-manifest.json': KAFRA}; fetches = [];
+  vi.stubGlobal('document', documentFixture(servedIndexHtml()));
   vi.stubGlobal('fetch', async (url: string) => { fetches.push(url); const body = served[url]; return body === undefined ? {ok: false, json: async () => null} : {ok: true, json: async () => structuredClone(body)}; });
 });
 afterEach(() => vi.unstubAllGlobals());
+
+describe('server-provided auction asset configuration (r3f §3)', () => {
+  it('static index delivery puts the unchanged asset route in HEAD before the registry loads', async () => {
+    expect(document.querySelector('meta[name="auction-asset-root"]')?.getAttribute('content')).toBe('/api/auction/assets/');
+    const {pick} = await registry();
+    expect((await pick('rotate', {now: WEDNESDAY}))?.id).toBe('envy');
+    expect(fetches.filter(url => url === SINS_URL)).toEqual([SINS_URL]);
+  });
+
+  it('uses a non-default configured root for the manifest, thumbnails and mounted video, never the old route', async () => {
+    const root = '/fixture/sin-media/';
+    vi.stubGlobal('document', documentFixture(INDEX_HTML.replace('</head>', `<meta name="auction-asset-root" content="${root}"></head>`)));
+    // Keep the old manifest available: a hard-coded fallback must not silently pass.
+    served[root + 'manifest.json'] = manifest();
+    const {pick, listGroups} = await registry();
+    const groups = await listGroups();
+    expect(fetches).toContain(root + 'manifest.json');
+    expect(fetches).not.toContain(SINS_URL);
+    expect(groups[0].versions.map(version => version.poster)).toEqual(IDS.map((id, i) => root + `films/sin-${i + 1}-${id}-poster.jpg`));
+    const show = await pick('envy');
+    expect(show?.id).toBe('envy');
+    await show!.mount(scene() as never);
+    expect(calls.film[0][1].film).toEqual({id: 'envy', src: root + 'films/sin-3-envy.mp4', poster: root + 'films/sin-3-envy-poster.jpg'});
+  });
+
+  it('missing configuration fails closed for sins without a URL fallback, while every other NPC still mounts', async () => {
+    vi.stubGlobal('document', documentFixture(INDEX_HTML));
+    const {pick, listGroups} = await registry();
+    expect(await pick('rotate', {now: WEDNESDAY})).toBeNull();
+    expect(await pick('pride')).toBeNull();
+    expect((await listGroups(ALL)).map(group => group.id)).toEqual(GROUPS_WITHOUT_SINS);
+    for (const id of ['kafra:k1', 'card-alchemist', 'valkyrie:v1', 'merchant']) {
+      const show = await pick(id);
+      expect(show, id).not.toBeNull();
+      expect(await show!.mount(scene() as never), id).not.toBeNull();
+    }
+    expect(calls.film).toHaveLength(0);
+    expect(calls.kafra).toHaveLength(1);
+    expect(calls.alchemist).toHaveLength(1);
+    expect(calls.valkyrie).toHaveLength(1);
+    expect(calls.merchant).toHaveLength(1);
+    expect(fetches).not.toContain(SINS_URL);
+    expect(fetches.filter(url => url.endsWith('manifest.json'))).toEqual(['/kafra-themes-manifest.json']);
+  });
+});
 
 describe('today rotation follows the manifest weekday zone', () => {
   // Taipei is UTC+8: 16:00Z is Taipei midnight, so the day changes exactly there.

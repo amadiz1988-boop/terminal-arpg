@@ -138,13 +138,20 @@ body.chat-typing #game > .social-window[data-dock='open'] {
 #game > .social-window[data-dock] #chatInput { color: #1c2a3a; background: rgb(255 255 255 / 65%); }
 #game > .social-window[data-dock] #chatInput::placeholder { color: #42536a; opacity: 1; }
 
+/* On short layout viewports, remove vertical chrome spacing rather than hide controls or scroll the
+   whole dock. Fixed rows keep their content/touch sizes; only the message feed gives up its height. */
+@media (max-height: 400px) {
+  #game > .social-window[data-dock='open'] > :is(.titlebar, .chat-channels, .chat-toolbar, .chat-compose, .chat-status) { padding-block: 0; }
+  #game > .social-window[data-dock='open'] .chat-feed { margin-block: 0; padding-block: 0; }
+}
+
 @media (min-width: 721px) {
-  .chat-dock-toggle { left: 16px; bottom: calc(var(--bottom-bar-h) + 8px); }
+  #game { --chat-dock-base: calc(var(--bottom-bar-h) + 8px); }
+  .chat-dock-toggle { left: 16px; bottom: var(--chat-dock-base); }
   #game > .social-window[data-dock='open'] {
     left: 16px;
     right: auto;
     width: min(440px, calc(100vw - 32px));
-    bottom: calc(var(--bottom-bar-h) + 8px);
     border-radius: 12px;
   }
 }

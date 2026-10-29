@@ -20,6 +20,9 @@ export const VIEWPORTS = [
   {name: 'iphone-393x852', width: 393, height: 852, mobile: true, insets: {top: 59, bottom: 34, left: 0, right: 0}},
   {name: 'android-412x915', width: 412, height: 915, mobile: true, insets: {top: 0, bottom: 0, left: 0, right: 0}},
   {name: 'phone-landscape-740x230', width: 740, height: 230, mobile: true, insets: {top: 0, bottom: 21, left: 47, right: 47}, short: true},
+  // F2-d: portrait PWA, no top inset but a real 5px top margin. Saturate the rail's scroll budget so an extra 5px
+  // from env-only max-height physically enters the required 8px clearance above the bottom keys (DESIGN 6.4).
+  {name: 'pwa-393x300', width: 393, height: 300, mobile: true, insets: {top: 0, bottom: 34, left: 0, right: 0}, short: true},
   {name: 'desktop-1440x900', width: 1440, height: 900, mobile: false, insets: null},
 ];
 
@@ -105,6 +108,7 @@ export async function runSideRailChecks({transform = (_p, text) => text, shotDir
         if (vp.short) {
           // Not enough height for three entries: the rail scrolls by itself and the last entry is still reachable.
           assert.ok(m.rail.scrolls, label + 'a short screen makes the rail scroll vertically');
+          console.log('SHORT-RAIL', JSON.stringify({viewport: vp.name, railTop: m.rail.top, railBottom: m.rail.bottom, navTop: m.bar.top, clearance: m.bar.top - m.rail.bottom}));
           await railButton('排行榜').scrollIntoViewIfNeeded();
           assert.ok((await probe()).items.at(-1).hit, label + 'the last entry is reachable after scrolling the rail');
           await page.locator('.side-rail').evaluate(r => { r.scrollTop = 0; });
@@ -147,8 +151,11 @@ export async function runSideRailChecks({transform = (_p, text) => text, shotDir
               window.__clickNet = {open: false, urls: []};
               const note = u => { if (window.__clickNet.open) window.__clickNet.urls.push(String(u)); };
               const f = window.fetch; window.fetch = function (u, ...a) { note(u?.url ?? u); return f.call(this, u, ...a); };
-              const o = XMLHttpRequest.prototype.open; XMLHttpRequest.prototype.open = function (mth, u, ...a) { note(u); return o.call(this, mth, u, ...a); };
-              const b = navigator.sendBeacon; navigator.sendBeacon = function (u, ...a) { note(u); return b.call(this, u, ...a); };
+              // Forward with the real XHR instance; capturing the descriptor does not bind the method to its prototype.
+              const openDescriptor = Object.getOwnPropertyDescriptor(XMLHttpRequest.prototype, 'open');
+              const open = (xhr, args) => Reflect.apply(openDescriptor.value, xhr, args);
+              XMLHttpRequest.prototype.open = function (mth, u, ...a) { note(u); return open(this, [mth, u, ...a]); };
+              const b = navigator.sendBeacon.bind(navigator); navigator.sendBeacon = (u, ...a) => { note(u); return b(u, ...a); };
               const E = window.EventSource; window.EventSource = function (u, ...a) { note(u); return new E(u, ...a); };
               addEventListener('click', () => { window.__clickNet.open = true; window.__clickNet.urls = []; }, true);
               addEventListener('click', () => { window.__clickNet.open = false; });
