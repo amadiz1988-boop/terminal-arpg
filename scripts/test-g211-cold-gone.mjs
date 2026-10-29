@@ -69,7 +69,7 @@ function assertCold(b) {
   assert.equal(b.c.lastState.derived.runtimePhase, undefined, 'cold gone must not synthesize OFFLINE');
   assert.equal(b.node('#status').textContent, '', 'cold page must not claim standby');
   assert.equal(b.node('#status').hidden, true);
-  assert.equal(b.c.document.title, '');
+  assert.equal(b.c.document.title, '鬼島傳說');
   assert.equal(b.node('#start').disabled, true);
   assert.equal(b.node('#stop').disabled, true);
   assert.equal(b.node('#automationNotice').textContent, '正在讀取角色即時狀態');
@@ -90,7 +90,7 @@ test('D08 cold gone and its replay keep loading without synthesizing Native beha
 });
 
 test('D08 initial HTML and bootstrap do not present a fabricated standby title', () => {
-  assert.equal(html.match(/<title>(.*?)<\/title>/)[1], '');
+  assert.equal(html.match(/<title>(.*?)<\/title>/)[1], '鬼島傳說');
   assert.match(html, /id="status"[^>]*hidden[^>]*><\/span>/);
   const b = browser();
   b.c.applyGameEntryBootstrap({account: {}, character: {charId: 7}});

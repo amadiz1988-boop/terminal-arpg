@@ -6296,8 +6296,8 @@ function setAfkStatus(label) {
 }
 function writeAfkStatus(label) {
   const element = $('#status');
-  const text = label ?? '';
-  if (document.title !== text) document.title = text;
+  const text = label ?? '', title = text || '鬼島傳說';
+  if (document.title !== title) document.title = title;
   if (element) element.hidden = label === null;
   if (element && element.textContent !== text) element.textContent = text;
 }
