@@ -270,6 +270,9 @@ test('near-limit Native envelope survives relay and broker metadata through the 
     const wire = response.frames.filter(f => f.includes('event: combat\n')).at(-1);
     const payload = JSON.parse(wire.match(/^data: (.+)$/m)[1]);
     assert.ok(Buffer.byteLength(JSON.stringify(payload)) > 4096);
+    // OPTION C (D31 10/29 中控裁定方案 C): the 4096-byte frame is COMBAT_HIT (no LOG row, decision q1); eight ATTACK_ACT stay below
+    // 4096 even at their widest fields (int32 damage, Native clif.cpp:5245), so its eight LOG rows ride the next frame.
+    h.transport.emit(live(Array.from({ length: 8 }, (_, i) => act(i + 9, { map: 'a'.repeat(31) })))); await b.settle();
     assert.equal(b.nodes['#log'].children.filter(row => row.dataset.combatEventId).length, 8);
     assert.equal(h.reads(), 0);
     assert.equal(b.sources.length, 1);
