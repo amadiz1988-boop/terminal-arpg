@@ -7,7 +7,7 @@ import {runSideRailChecks} from './lib/side-rail-check.mjs';
 const SOON = '<button type="button" class="side-rail-item" aria-disabled="true">';
 const MUTANTS = [
   ['rail is shown on every page, not only in the lobby', '/', '<section id="lobby" class="panel active" aria-label="大廳">', '<section id="lobby" class="panel active" aria-label="大廳"></section><section>'],
-  ['地圖情報 no longer switches page (no data-tab)', '/', 'class="side-rail-item" data-tab="mapInfo"', 'class="side-rail-item" data-go="mapInfo"'],
+  ['地圖情報 is back in the rail (P1-H moved it to the 掛機 toolbar)', '/', '<button type="button" class="side-rail-item" data-tab="rankings">', '<button type="button" class="side-rail-item" data-tab="mapInfo"><span class="side-rail-lbl">地圖情報</span></button><button type="button" class="side-rail-item" data-tab="rankings">'],
   ['排行榜 no longer switches page (no data-tab)', '/', 'class="side-rail-item" data-tab="rankings"', 'class="side-rail-item" data-go="rankings"'],
   ['拍賣場 opens the World Tree page instead of being greyed', '/', SOON, '<button type="button" class="side-rail-item" data-tab="quests">'],
   ['tapping a greyed entry shows no notice', '/side-rail.mjs', "hint.classList.add('show');", ''],

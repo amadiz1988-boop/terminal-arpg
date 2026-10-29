@@ -80,7 +80,7 @@ describe('G8L-257 gacha result X', () => {
       gameEntryBootstrap: true,
       $: () => ({ classList: { contains: () => false } }),
       enterGame: async () => {}, CustomEvent,
-      document: { querySelector: (selector: string) => selector === '#returnWorldTree' ? null : entry,
+      document: { querySelector: (selector: string) => selector === '#hubReturnService' ? null : entry,
         querySelectorAll: () => [entry] },
       window: Object.assign(new EventTarget(), { getServiceEntryIdentity: () => 150111 }),
       teleportLock: { held: false, claim: () => ({}), owns: () => true, release() {} },

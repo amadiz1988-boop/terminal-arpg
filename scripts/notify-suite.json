@@ -552,6 +552,16 @@
   [
     "node",
     "--max-old-space-size=2048",
+    "scripts/test-hub-return-card-browser.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-hub-return-card-mutations.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
     "scripts/test-google-oauth-account.mjs"
   ],
   [

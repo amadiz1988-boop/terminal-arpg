@@ -10,14 +10,14 @@ import {createFixture} from '../world-tree-browser-fixture.mjs';
 const require = createRequire(import.meta.url), {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const repo = path.resolve(import.meta.dirname, '../..');
 const read = r => fs.readFileSync(path.join(repo, r), 'utf8');
-// Independent source: DECISIONS 2026-10-29 "大廳＋全站介面改版" (right-side icons only in the lobby; 地圖情報／排行榜 switch to
-// their page, 拍賣場／組隊 are greyed and only announce 即將開放) and DESIGN 6.4 (right edge max(4px, inset), 44px tap area,
+// Independent source: DECISIONS 2026-10-29 "大廳＋全站介面改版" (right-side icons only in the lobby; 排行榜 switches to its
+// page, 拍賣場／組隊 are greyed and only announce 即將開放) and "追加 P1-H" (地圖情報 moved to the 掛機 toolbar, so the rail has three) and DESIGN 6.4 (right edge max(4px, inset), 44px tap area,
 // between the top bar and the bottom bar, scrolls vertically when it does not fit).
-const RAIL = ['地圖情報', '排行榜', '拍賣場', '組隊'];
+const RAIL = ['排行榜', '拍賣場', '組隊'];
 const VIEWPORTS = [
   {name: 'iphone-393x852', width: 393, height: 852, mobile: true, insets: {top: 59, bottom: 34, left: 0, right: 0}},
   {name: 'android-412x915', width: 412, height: 915, mobile: true, insets: {top: 0, bottom: 0, left: 0, right: 0}},
-  {name: 'phone-landscape-740x300', width: 740, height: 300, mobile: true, insets: {top: 0, bottom: 21, left: 47, right: 47}, short: true},
+  {name: 'phone-landscape-740x230', width: 740, height: 230, mobile: true, insets: {top: 0, bottom: 21, left: 47, right: 47}, short: true},
   {name: 'desktop-1440x900', width: 1440, height: 900, mobile: false, insets: null},
 ];
 
@@ -73,13 +73,13 @@ export async function runSideRailChecks({transform = (_p, text) => text, shotDir
         const railButton = name => page.locator('.side-rail button', {hasText: name});
         await login();
 
-        // Lobby: the rail is there with the four entries in order, every one tappable, in the right place.
+        // Lobby: the rail is there with the three entries in order, every one tappable, in the right place.
         let m = await probe();
         assert.deepEqual(m.active, ['lobby'], label + 'login lands in the lobby');
         assert.ok(m.rail?.shown, label + 'the right-side rail is shown in the lobby');
         assert.deepEqual(m.items.map(i => i.name), RAIL, label + 'rail entries in order');
-        // On a screen too short for all four, the ones scrolled out of the rail are checked after scrolling (below).
-        assert.ok(m.items.slice(0, vp.short ? 1 : 4).every(i => i.shown && i.hit), label + 'every rail entry is hit by a tap at its centre');
+        // On a screen too short for all three, the ones scrolled out of the rail are checked after scrolling (below).
+        assert.ok(m.items.slice(0, vp.short ? 1 : 3).every(i => i.shown && i.hit), label + 'every rail entry is hit by a tap at its centre');
         assert.ok(m.items.every(i => i.width >= 44 && i.height >= 44), label + 'every rail entry tap area is at least 44x44');
         assert.ok(m.items.every(i => i.left >= 0 && i.right <= m.innerWidth), label + 'rail entries stay on screen horizontally');
         const edge = m.innerWidth - m.rail.right;
@@ -88,15 +88,15 @@ export async function runSideRailChecks({transform = (_p, text) => text, shotDir
         assert.ok(m.rail.top >= inset.top + 44, label + 'rail starts below the top bar area');
         assert.ok(m.rail.bottom <= (vp.mobile ? m.bar.top : m.innerHeight) - 8 + 0.5, label + 'rail stops 8px above the bottom bar');
         if (vp.short) {
-          // Not enough height for four entries: the rail scrolls by itself and the last entry is still reachable.
+          // Not enough height for three entries: the rail scrolls by itself and the last entry is still reachable.
           assert.ok(m.rail.scrolls, label + 'a short screen makes the rail scroll vertically');
           await railButton('組隊').scrollIntoViewIfNeeded();
           assert.ok((await probe()).items.at(-1).hit, label + 'the last entry is reachable after scrolling the rail');
           await page.locator('.side-rail').evaluate(r => { r.scrollTop = 0; });
         }
         // Greyed entries look disabled but are not the `disabled` attribute (a tap must still produce the notice).
-        assert.deepEqual(m.items.map(i => i.ariaDisabled), [null, null, 'true', 'true'], label + 'only 拍賣場 and 組隊 are marked unavailable');
-        assert.ok(m.items.slice(2).every(i => i.opacity < 1) && m.items.slice(0, 2).every(i => i.opacity === 1), label + 'unavailable entries are greyed');
+        assert.deepEqual(m.items.map(i => i.ariaDisabled), [null, 'true', 'true'], label + 'only 拍賣場 and 組隊 are marked unavailable');
+        assert.ok(m.items.slice(1).every(i => i.opacity < 1) && m.items.slice(0, 1).every(i => i.opacity === 1), label + 'unavailable entries are greyed');
         if (shotDir) await page.screenshot({path: path.join(shotDir, `${vp.name}-lobby.png`)});
 
         // 拍賣場／組隊: only a 即將開放 notice. No panel opens, the lobby stays, and no request goes to the server.
@@ -129,8 +129,8 @@ export async function runSideRailChecks({transform = (_p, text) => text, shotDir
           await page.waitForFunction(() => ![...document.querySelectorAll('[role="status"]')].some(e => getComputedStyle(e).visibility === 'visible' && e.getClientRects().length && e.textContent.includes('即將開放')));
         }
 
-        // 地圖情報／排行榜: switch to that page, show its original content only, and the rail goes away with the lobby.
-        for (const [name, tab] of [['地圖情報', 'mapInfo'], ['排行榜', 'rankings']]) {
+        // 排行榜: switch to that page, show its original content only, and the rail goes away with the lobby.
+        for (const [name, tab] of [['排行榜', 'rankings']]) {
           await goLobby();
           assert.ok((await probe()).rail.shown, label + `${name}: rail is back in the lobby`);
           await railButton(name).click();
@@ -145,7 +145,7 @@ export async function runSideRailChecks({transform = (_p, text) => text, shotDir
           const rect = {x: vp.width - 24, y: vp.height / 2};
           const stray = await page.evaluate(({x, y}) => !!document.elementFromPoint(x, y)?.closest('.side-rail'), rect);
           assert.ok(!stray, label + `${name}: nothing of the rail is hit on this page`);
-          if (shotDir && tab === 'mapInfo') await page.screenshot({path: path.join(shotDir, `${vp.name}-mapInfo.png`)});
+          if (shotDir) await page.screenshot({path: path.join(shotDir, `${vp.name}-rankings.png`)});
         }
 
         // Other bar pages never show the rail either, and coming back to the lobby brings it back.
