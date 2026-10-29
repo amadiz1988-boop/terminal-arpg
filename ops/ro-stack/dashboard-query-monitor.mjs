@@ -18,16 +18,23 @@ export function databaseQueueFull(error) {
   return error?.message === 'Queue limit reached.' || error?.message === 'Queue limit reached';
 }
 
+// Entry and the character-select equipment read are the two session views a login or reconnect makes.
 export function connectionAttemptPath(url, method) {
   if (!url) return false;
   return (method === 'POST' && url.pathname === '/api/account') || (method === 'GET' &&
     (['/api/state-stream', '/api/combat-stream'].includes(url.pathname) ||
-      (url.pathname === '/api/session' && url.searchParams.get('view') === 'entry')));
+      (url.pathname === '/api/session' && ['entry', 'equipment'].includes(url.searchParams.get('view')))));
 }
 
+// One shape for "the pool is at its limit": raised by the pool itself or refused up front by admission.
+export const DB_QUEUE_FULL_REPLY = Object.freeze({
+  status: 503,
+  body: Object.freeze({error: 'DB_QUEUE_FULL', code: 'DB_QUEUE_FULL'}),
+  headers: Object.freeze({'retry-after': '1'}),
+});
+
 export function queueFullResponse(error, url, method) {
-  return databaseQueueFull(error) && connectionAttemptPath(url, method)
-    ? {status: 503, body: {error: 'DB_QUEUE_FULL', code: 'DB_QUEUE_FULL'}, headers: {'retry-after': '1'}} : null;
+  return databaseQueueFull(error) && connectionAttemptPath(url, method) ? DB_QUEUE_FULL_REPLY : null;
 }
 
 // G8L-211: one rule for "really local". A loopback socket alone is not enough: the
