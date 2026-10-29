@@ -1,8 +1,9 @@
 {
- "comment": "Where the character is on each sin film (0-1 of the source frame): point = face and upper body center, box = head to lowest visible point. Measured on the stills in the private asset folder (anime-segmentation isnetis mask). Layout data of ours; the user-provided manifest is never edited. manifestSha256 = the manifest these were measured against (docs/project-control/world-tree-auction-v1-private-assets.json); a test fails when the record moves on.",
+ "comment": "Where the character is on each sin film (0-1 of the source frame): point = face and upper body center, box = head to lowest visible point. Measured on the stills in the private asset folder (anime-segmentation isnetis mask); shockCutout = a transparent PNG of the shock frame's character in the private asset folder, laid over the UI during the shock segment. Layout data of ours; the user-provided manifest is never edited. manifestSha256 = the manifest these were measured against (docs/project-control/world-tree-auction-v1-private-assets.json); a test fails when the record moves on.",
  "manifestSha256": "83efbf99ca436e9753f80fd2dae12167efd624f1ddb293d02e269efbc11e31d7",
  "sins": {
   "pride": {
+   "shockCutout": "frames/pride-shock-cutout.png",
    "idle": {
     "point": [
      0.669,

@@ -8,6 +8,7 @@
 //     film-stage plays them as ambient 'full-loop' (native 8 s loop, a click calls shock()). Framing is focusMode 'subject': where the
 //     character is (point per segment; the file also holds the body box, which nothing reads yet) comes from our own
 //     lobby-showcase-layout.json keyed by sin id, and is held in the middle of the cover-fitted frame; a sin the layout does not list (or no layout) falls back to the focus points alone.
+//     The optional shockCutout in that same layout entry is the transparent shock frame film-stage lays over the UI during the shock segment.
 //   NPCs: 卡普拉, 五疼遊戲, 女武神, 川普 reuse their existing stage and their own timeline.
 //     Excluded: 精煉兄弟 (the user said so) and 海姆達爾 (one-shot transition, not an idle loop).
 // Fail closed: a manifest with a missing or malformed field drops that sin (a bad shared field drops
@@ -74,9 +75,12 @@ function sinShowcases(manifest, layout) {
     const subject = subjectOf(layout, id);
     if (subject === null) continue;
     const film = {id, src: ASSET_ROOT + sin.video, poster: ASSET_ROOT + sin.poster};
+    // Optional breakout cutout (P3): a missing or malformed shockCutout only means no overlay, never a dropped sin.
+    const cutoutPath = layout?.sins?.[id]?.shockCutout;
+    const cutout = typeof cutoutPath === 'string' && SAFE_PATH.test(cutoutPath) ? {src: ASSET_ROOT + cutoutPath} : undefined;
     shows.push({
       id, kind: 'sin', label: sin.name, weekday,
-      mount: async (scene, {onShockWindow} = {}) => bindShock(scene, filmStage(scene, {film, timing, ambient: 'full-loop', music: false, className: 'lobby', focus: {idle: sin.idleFocus, shock: sin.shockFocus}, focusMode: 'subject', subject, onShockWindow})),
+      mount: async (scene, {onShockWindow} = {}) => bindShock(scene, filmStage(scene, {film, timing, ambient: 'full-loop', music: false, className: 'lobby', focus: {idle: sin.idleFocus, shock: sin.shockFocus}, focusMode: 'subject', subject, onShockWindow, cutout})),
     });
   }
   return shows.sort((a, b) => a.weekday - b.weekday);

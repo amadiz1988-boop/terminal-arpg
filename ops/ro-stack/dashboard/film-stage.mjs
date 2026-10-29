@@ -19,7 +19,11 @@
 //     Without subject (or focusMode) the focus behaviour above is untouched, which is what the service pages keep.
 //   onShockWindow(active) (optional): called from that same clock when the video enters (true) or leaves
 //     (false) timing.shockAt to timing.shockEnd, also after a seek. The lobby uses it to step its UI back.
-// className is the CSS prefix: <className>-film / -banner / -scene / -quake / -bgm and the
+//   cutout {src, host?} (optional, needs focus and requestVideoFrameCallback; without either nothing is added): a transparent
+//     PNG of the shock frame's character, laid over the page (host, default body: above the UI, which sits outside the scene)
+//     from timing.hitAt to timing.shockEnd. Each presented frame it takes film.py's own camera (shockCamera below) about the
+//     shock focus, so it sits on the video's character pixel for pixel. A cutout that fails to load is dropped.
+// className is the CSS prefix: <className>-film / -banner / -scene / -quake / -bgm / -cutout and the
 // --<className>-poster / --<className>-accent variables.
 import {create} from './krm-frozen-shared.mjs';
 import {serviceMusic} from './service-audio.mjs';
@@ -62,8 +66,10 @@ export function coverFocusPosition([fx, fy], box, size) {
   const axis = (f, b, rendered) => rendered - b > 0.5 ? 100 * Math.min(1, Math.max(0, (f * rendered - b / 2) / (rendered - b))) : 50;
   return [axis(fx, box.w, size.w * k), axis(fy, box.h, size.h * k)];
 }
+// The rendered size of a cover-fitted frame: the one scale the video and the cutout both use.
+export const coverSize = (box, size) => { const k = Math.max(box.w / size.w, box.h / size.h); return {w: size.w * k, h: size.h * k}; };
 
-export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music = true, banner, bgm, className = 'film', preload = 'auto', focus, onShockWindow, focusMode = 'cover', subject}) {
+export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music = true, banner, bgm, className = 'film', preload = 'auto', focus, onShockWindow, focusMode = 'cover', subject, cutout}) {
   const fullLoop = ambient === 'full-loop';
   const video = create('video', className + '-film');
   Object.assign(video, {loop: fullLoop, playsInline: true, preload, poster: film.poster, muted: true});
@@ -115,19 +121,44 @@ export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music 
   };
   frameId = requestAnimationFrame(tick);
   let focusPoint = null, vfcId = 0, resizeWatch = null, shockWindow = false;
+  const front = focus && cutout && video.requestVideoFrameCallback ? create('img', className + '-cutout') : null;
+  let frontTime = -1;
+  if (front) {
+    front.alt = ''; front.decoding = 'async'; front.hidden = true; front.setAttribute('aria-hidden', 'true');
+    front.addEventListener('error', () => front.remove());
+    front.src = cutout.src; (cutout.host ?? document.body).append(front);
+  }
+  // The cutout covers the video's rendered frame exactly (same cover size, same object-position, which setPosition hands over) and is moved by the film's camera.
+  const placeFront = ([px, py], box) => {
+    const {w, h} = coverSize({w: box.width, h: box.height}, {w: video.videoWidth, h: video.videoHeight});
+    Object.assign(front.style, {left: box.left + (box.width - w) * px / 100 + 'px', top: box.top + (box.height - h) * py / 100 + 'px', width: w + 'px', height: h + 'px',
+      transformOrigin: focus.shock[0] * w + 'px ' + focus.shock[1] * h + 'px'});
+  };
+  const showFront = time => {
+    front.hidden = !(time >= T.hitAt && time < T.shockEnd);
+    if (front.hidden) return;
+    const cam = shockCamera(time - T.hitAt), unit = parseFloat(front.style.width) / FILM_W;
+    front.style.transform = 'translate(' + cam.dx * unit + 'px, ' + cam.dy * unit + 'px) scale(' + cam.scale + ')';
+    front.style.opacity = cam.opacity;
+  };
+  // The one place the video's object-position is written: the cutout takes the very same (rounded) position.
+  const setPosition = at => {
+    const [x, y] = at.map(v => v.toFixed(2));
+    video.style.objectPosition = x + '% ' + y + '%';
+    if (front && video.videoWidth > 0) placeFront([+x, +y], video.getBoundingClientRect());
+    if (front) showFront(frontTime);   // the camera shift is in the cutout's own pixels, so a new size needs it again
+  };
   const placeFocus = () => {
     if (subjectOn) { followSubject(frameTime); return; }   // a resize: paint the last frame's subject again
     if (!focusPoint) return;
-    const [x, y] = coverFocusPosition(focusPoint, {w: video.clientWidth, h: video.clientHeight}, {w: video.videoWidth, h: video.videoHeight});
-    video.style.objectPosition = x.toFixed(2) + '% ' + y.toFixed(2) + '%';
+    setPosition(coverFocusPosition(focusPoint, {w: video.clientWidth, h: video.clientHeight}, {w: video.videoWidth, h: video.videoHeight}));
   };
   // Subject mode: the cover fit centred on the subject point where the film has it at this media time.
   let frameTime = 0;
   const followSubject = time => {
     frameTime = time;
     const at = subjectAt(subject, focus.shock, T, video.duration, time, (video.videoHeight || 9) / (video.videoWidth || 16));
-    const [x, y] = coverFocusPosition(at, {w: video.clientWidth, h: video.clientHeight}, {w: video.videoWidth, h: video.videoHeight});
-    video.style.objectPosition = x.toFixed(2) + '% ' + y.toFixed(2) + '%';
+    setPosition(coverFocusPosition(at, {w: video.clientWidth, h: video.clientHeight}, {w: video.videoWidth, h: video.videoHeight}));
   };
   // fromFrame: the time is the presented frame's own (requestVideoFrameCallback). A seeked or timeupdate read only carries currentTime, which
   // can be a frame off the picture shown, so with frame callbacks it paints the subject only once, before the first frame is there.
@@ -143,7 +174,7 @@ export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music 
   if (focus || onShockWindow) {
     const read = () => followFocus(video.currentTime, false);
     if (video.requestVideoFrameCallback) {
-      const onFrame = (_now, meta) => { followFocus(meta.mediaTime); vfcId = video.requestVideoFrameCallback(onFrame); };
+      const onFrame = (_now, meta) => { frontTime = meta.mediaTime; followFocus(meta.mediaTime); if (front) showFront(meta.mediaTime); vfcId = video.requestVideoFrameCallback(onFrame); };
       vfcId = video.requestVideoFrameCallback(onFrame);
     } else video.addEventListener('timeupdate', read);
     video.addEventListener('seeked', read);
@@ -155,7 +186,7 @@ export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music 
   return {video, pick: film, shock, dispose: () => {
     disposed = true; cancelAnimationFrame(frameId); document.removeEventListener('visibilitychange', onVisibility);
     if (vfcId) video.cancelVideoFrameCallback?.(vfcId);
-    resizeWatch?.disconnect();
+    resizeWatch?.disconnect(); front?.remove();
     video.pause(); video.removeAttribute('src'); video.load();
     audio?.dispose();
   }};
