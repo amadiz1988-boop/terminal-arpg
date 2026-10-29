@@ -130,7 +130,7 @@ export function createCombatTimeline({ clock = defaultClock(), delayMs = COMBAT_
   const attackSpeed = new Map(); // RBL srcEntity.attack_speed
   const deathSync = new Map(); // RBL dstEntity._deathSyncTick, local ms
   let pending = [], sequence = 0, framePending = false;
-  const emit = cue => { for (const fn of [...subscribers]) fn(cue); };
+  const emit = cue => { for (const fn of subscribers) fn(cue); };
   const queue = (eventId, cues) => {
     const order = sequence++;
     cues.forEach((cue, cueIndex) => pending.push({ ...cue, eventId, cueIndex, order }));
