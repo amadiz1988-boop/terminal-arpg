@@ -106,7 +106,7 @@ export async function runLobbyBarChecks({transform = (_p, text) => text, shotDir
         });
         assert.deepEqual(hunt.subtabs, ['監控', '設定'], label + 'hunt monitor/settings tabs');
         // 角色自主 is only shown while a player hunt runs, so it is not part of the idle row.
-        assert.deepEqual(hunt.actions, ['玩家狩獵', '彩虹橋', '回世界樹'], label + 'hunt action row');
+        assert.deepEqual(hunt.actions, ['玩家狩獵', '彩虹橋', '地圖情報'], label + 'hunt action row');
         assert.ok(hunt.log && hunt.stats && hunt.map, label + 'hunt log, statistics and minimap are shown');
         if (shotDir) await page.screenshot({path: path.join(shotDir, `${vp.name}-hunt.png`)});
 

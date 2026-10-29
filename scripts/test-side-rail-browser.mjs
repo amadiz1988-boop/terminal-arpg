@@ -1,4 +1,4 @@
-// G8L-211 P1-D: lobby-only right-side rail (地圖情報／排行榜 switch page, 拍賣場／組隊 are greyed "即將開放").
+// G8L-211 P1-D: lobby-only right-side rail (排行榜 switches page, 拍賣場／組隊 are greyed "即將開放").
 import test from 'node:test';
 import {runSideRailChecks} from './lib/side-rail-check.mjs';
 
