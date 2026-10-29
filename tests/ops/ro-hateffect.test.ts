@@ -9,6 +9,8 @@ it('texture decode: BMP threshold key, TGA exact-magenta key, origins, RLE, powe
 it('producer -> store -> reference consumer: directory resolution, priority, TW-first/KR-fill, dedupe, deferral, determinism', () => modes.build(), 120000);
 it('consumer rejects every tampered generation (schema, limits, assetSet, accounting, hash chain, dependencies, texture list)', () => modes.consumer(), 120000);
 it('writer hard limit: texture <= 512 KiB accepted, larger refused before any write', () => modes.writer(), 60000);
+it('RTX1 q11: a compressible texture that is >512 KiB at q5 is stored; a build keeps its STR instead of deferring it', () => modes.buildq11(), 120000);
+it('only RTX1 gets q11: other object types keep the q5 representation', () => modes.q5others(), 60000);
 it('shard cap: more entries than fit 8 KiB stops the build and publishes no shard/root', () => modes.caps(), 120000);
 
 type Mutant = [label: string, file: string, from: string, to: string, mode: string];
@@ -42,8 +44,12 @@ const mutants: Mutant[] = [
   ['pow2 account dropped', 'pack', 'dec: accountedBytes(image.width, image.height)', 'dec: image.width * image.height * 4', 'build'],
   ['shard cap raised', 'pack', 'shardEncMax: 8192', 'shardEncMax: 1048576', 'caps'],
   ['shard cap unchecked', 'pack', "check(encodeStored(shardBytes).length <= HATFX_LIMITS.shardEncMax, 'CAP_EXCEEDED shard');", '', 'caps'],
-  ['texture hard limit raised', 'appearance-pack', "RTX1') return 524288;", "RTX1') return 1048576;", 'writer'],
-  ['texture hard limit lowered', 'appearance-pack', "RTX1') return 524288;", "RTX1') return 262144;", 'writer'],
+  ['texture hard limit raised', 'appearance-pack', "if (isRtx(bytes)) return 524288;", "if (isRtx(bytes)) return 1048576;", 'writer'],
+  ['texture hard limit lowered', 'appearance-pack', "if (isRtx(bytes)) return 524288;", "if (isRtx(bytes)) return 262144;", 'writer'],
+  // RTX1 compression quality: the 512 KiB limit is unchanged, q11 is what lets a large compressible texture fit under it
+  ['RTX1 back to q5', 'appearance-pack', 'isRtx(bytes) ? 11 : 5', 'isRtx(bytes) ? 5 : 5', 'writer'],
+  ['RTX1 back to q5 (build defers the STR)', 'appearance-pack', 'isRtx(bytes) ? 11 : 5', 'isRtx(bytes) ? 5 : 5', 'buildq11'],
+  ['non-RTX1 objects raised to q11', 'appearance-pack', 'isRtx(bytes) ? 11 : 5', 'isRtx(bytes) ? 11 : 11', 'q5others'],
   // source order
   ['archive priority reversed', 'source', 'a.priority - b.priority || a.variant - b.variant', 'b.priority - a.priority || a.variant - b.variant', 'build'],
   ['KR before TW', 'source', 'for (const source of sources) {', 'for (const source of [...sources].reverse()) {', 'build'],

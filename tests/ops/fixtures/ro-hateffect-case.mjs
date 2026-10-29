@@ -2,11 +2,11 @@
 // every expected value is a literal declared in this file, then encoded into STR/BMP/TGA/Lua bytes.
 // Also the probe entry for the in-memory mutation children: `node ro-hateffect-case.mjs <mode>`.
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readdirSync, readFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
-import { brotliCompressSync, brotliDecompressSync } from 'node:zlib';
+import { brotliCompressSync, brotliDecompressSync, constants as zconstants } from 'node:zlib';
 import { pathToFileURL } from 'node:url';
 
 const root = new URL('../../../scripts/lib/', import.meta.url);
@@ -182,6 +182,23 @@ export function hugeTga() {
   return Buffer.concat([head, pixels]);
 }
 
+// Structured, compressible 1024x512 texture: ~546 KB at Brotli q5 (over the 512 KiB hard limit), ~443 KB at q11 (under it).
+const COMPRESSIBLE = { w: 1024, h: 512 };
+export function compressiblePixels() {
+  const { w, h } = COMPRESSIBLE, px = Buffer.alloc(w * h * 4); let seed = 12345;
+  for (let i = 0; i < w * h; i++) {
+    seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
+    const v = ((i % w) * 3 + Math.floor(i / w) * 5 + ((seed >>> 16) & 15)) & 255;
+    px[4 * i] = v; px[4 * i + 1] = v ^ 0x55; px[4 * i + 2] = v >> 1; px[4 * i + 3] = 255;
+  }
+  return px;
+}
+export function compressibleTga() {
+  const { w, h } = COMPRESSIBLE, px = compressiblePixels();
+  const head = Buffer.alloc(18); head[2] = 2; head.writeUInt16LE(w, 12); head.writeUInt16LE(h, 14); head[16] = 32; head[17] = 8;
+  return Buffer.concat([head, px]);
+}
+
 const TABLES = `data${BS}luafiles514${BS}lua files${BS}hateffectinfo${BS}`;
 const EFFECT = `data${BS}texture${BS}effect${BS}`;
 export function buildClients(base, { big = hugeTga() } = {}) {
@@ -216,11 +233,11 @@ export function buildClients(base, { big = hugeTga() } = {}) {
   return { tw, kr, lubs: { twIds: idsLub(twIds), twInfo: infoLub(twInfo), krIds: idsLub(krIds), krInfo: infoLub(krInfo) }, spr };
 }
 
-export async function buildStore(base, { ids = [1, 2, 3, 4, 5, 6, 8], useKr = true, out, deferOversize = true } = {}) {
+export async function buildStore(base, { ids = [1, 2, 3, 4, 5, 6, 8], useKr = true, out, deferOversize = true, big } = {}) {
   const { manifestSource, chainSources } = await lib('ro-hateffect-source.mjs');
   const { readHatTables } = await lib('ro-hateffect-tables.mjs');
   const { buildHatEffects } = await lib('ro-hateffect-pack.mjs');
-  const c = buildClients(base);
+  const c = buildClients(base, big ? { big } : undefined);
   const sources = chainSources([manifestSource({ origin: 'tw', ...c.tw }), ...(useKr ? [manifestSource({ origin: 'kr', ...c.kr })] : [])]);
   const tables = readHatTables([{ origin: 'tw', ids: c.lubs.twIds, info: c.lubs.twInfo }, ...(useKr ? [{ origin: 'kr', ids: c.lubs.krIds, info: c.lubs.krInfo }] : [])]);
   const built = buildHatEffects({ out, ids, tables, sources, client: sha('fixture'), deferOversize });
@@ -429,11 +446,55 @@ async function modeWriter() {
     const ok = makeRtx(256, 256, randomBytes(256 * 256 * 4)); // ~256 KiB incompressible: above the 256 KiB object target, below the texture hard limit
     assert(brotliCompressSync(ok).length > 262144 && brotliCompressSync(ok).length <= 524288);
     assert.doesNotThrow(() => writer.put(`obj/${sha256(ok).slice(0, 16)}.rtx`, ok));
+    // q11: structured texture that is over the hard limit at q5 (546 KB) and under it at q11 (443 KB) is accepted
+    const dense = makeRtx(COMPRESSIBLE.w, COMPRESSIBLE.h, compressiblePixels());
+    assert(brotliCompressSync(dense, { params: { [zconstants.BROTLI_PARAM_QUALITY]: 5 } }).length > 524288);
+    assert.doesNotThrow(() => writer.put(`obj/${sha256(dense).slice(0, 16)}.rtx`, dense));
+    assert(statSync(join(base, 'w', `obj/${sha256(dense).slice(0, 16)}.rtx.br`)).size <= 524288);
     console.log('HATFX_WRITER_OK');
   } finally { rmSync(base, { recursive: true, force: true }); }
 }
 
-const modes = { texture: modeTexture, str: modeStr, build: modeBuild, consumer: modeConsumer, writer: modeWriter, caps: modeCaps };
+async function modeBuildQ11() {
+  const base = mkdtempSync(join(tmpdir(), 'hatfx-q-')), out = join(base, 'o');
+  try {
+    const { readHatEffects } = await lib('ro-hateffect-consumer.mjs');
+    const { sha256 } = await lib('ro-appearance-pack.mjs');
+    const big = compressibleTga();
+    const q = (bytes, n) => brotliCompressSync(bytes, { params: { [zconstants.BROTLI_PARAM_QUALITY]: n } }).length;
+    const { built } = await buildStore(base, { out, big });
+    // the same STR that is deferred at q5 is built at q11 (the 420512 case): not deferred, shard lists it, consumer reads it
+    assert.deepEqual(built.oversizeDeferred, []);
+    assert.deepEqual(built.details.map(d => d.id), [1, 2, 3, 6, 8]);
+    const loaded = await readHatEffects(out, built.rootRel);
+    assert(loaded.entries.has(6));
+    const rtxFiles = readdirSync(join(out, 'obj')).filter(f => f.endsWith('.rtx.br')).map(f => join(out, 'obj', f));
+    const largest = rtxFiles.map(f => ({ f, enc: statSync(f).size })).sort((a, b) => b.enc - a.enc)[0];
+    const raw = brDecode(largest.f);
+    assert(q(raw, 5) > 524288 && largest.enc <= 524288 && largest.enc === q(raw, 11)); // q5 would have been refused
+    assert.equal(sha256(raw).slice(0, 16), largest.f.match(/([a-f0-9]{16})\.rtx\.br$/)[1]);
+    console.log('HATFX_Q11_OK');
+  } finally { rmSync(base, { recursive: true, force: true }); }
+}
+
+async function modeQ5Others() {
+  const base = mkdtempSync(join(tmpdir(), 'hatfx-o-')), out = join(base, 'o');
+  try {
+    await buildStore(base, { out });
+    const q = (bytes, n) => brotliCompressSync(bytes, { params: { [zconstants.BROTLI_PARAM_QUALITY]: n } });
+    const seen = { rfx: 0, rap: 0, rtx: 0 };
+    for (const f of readdirSync(join(out, 'obj'))) {
+      const kind = f.split('.')[1], file = join(out, 'obj', f), raw = brDecode(file);
+      seen[kind]++;
+      assert(readFileSync(file).equals(q(raw, kind === 'rtx' ? 11 : 5)), `${f}: unexpected compression quality`);
+      if (kind !== 'rtx') assert(!q(raw, 11).equals(q(raw, 5)), `${f}: q5 and q11 must differ here so the check can see a change`);
+    }
+    assert(seen.rfx > 0 && seen.rap > 0 && seen.rtx > 0);
+    console.log('HATFX_Q5_OTHERS_OK');
+  } finally { rmSync(base, { recursive: true, force: true }); }
+}
+
+const modes = { texture: modeTexture, str: modeStr, build: modeBuild, consumer: modeConsumer, writer: modeWriter, caps: modeCaps, buildq11: modeBuildQ11, q5others: modeQ5Others };
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const run = modes[process.argv[2]];
   if (!run) { console.error('unknown mode'); process.exit(2); }

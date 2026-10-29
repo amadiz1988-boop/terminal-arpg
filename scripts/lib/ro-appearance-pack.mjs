@@ -9,7 +9,7 @@ import { parsePack } from './ro-appearance-consumer.mjs';
 // Only a validated metadata-v2 single-action/direction object is a minimum-unit exception.
 function encodedLimit(bytes) {
   // W0 hat effects: a texture is the smallest unit (it cannot be split), same hard limit as a direction pack.
-  if (bytes.length > 4 && bytes.subarray(0, 4).toString('latin1') === 'RTX1') return 524288;
+  if (isRtx(bytes)) return 524288;
   let meta;
   try { ({ meta } = parsePack(bytes)); } catch { return LIMITS.objEncMax; }
   const directional = meta.v === 2;
@@ -22,7 +22,9 @@ export const PROFILE = Object.freeze({ id: 'rbl-compat-1', groups: GROUPS, direc
   robePass: 'dir3-5-front', order: ['headBack', 'robe:B', 'body', 'hair', 'headMid', 'headTop', 'headBottom', 'robe:F', 'weapon', 'shield'] });
 export const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const json = value => Buffer.from(JSON.stringify(value));
-const encode = bytes => brotliCompressSync(bytes, { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } });
+// RTX1 (W0 hat-effect textures, new object type) uses q11 so the 512 KiB single-texture limit holds without raising it; every other type stays q5.
+const isRtx = bytes => bytes.length > 4 && bytes.subarray(0, 4).toString('latin1') === 'RTX1';
+const encode = bytes => brotliCompressSync(bytes, { params: { [constants.BROTLI_PARAM_QUALITY]: isRtx(bytes) ? 11 : 5 } });
 export const encodeStored = encode;
 function check(value, label) { if (!value) throw new Error(label); }
 function checkRss() { check(process.memoryUsage().rss <= 1536 * 1048576, 'CAP_EXCEEDED rss'); }
