@@ -107,6 +107,7 @@
     "scripts/test-g211-position-single-source.mjs",
     "scripts/test-g211-qa-g1w-mutations.mjs",
     "scripts/test-g211-qa-g1w.mjs",
+    "scripts/test-g211-qa-q08.mjs",
     "scripts/test-g211-reconnect-converge.mjs",
     "scripts/test-g211-reconnect-flap.mjs",
     "scripts/test-g211-reconnect-immediate.mjs",
