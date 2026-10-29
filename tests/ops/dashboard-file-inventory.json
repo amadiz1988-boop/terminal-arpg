@@ -704,6 +704,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "ro-look-assets.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "ro-ui-kit.css",
     "kind": "前端需要"
   },

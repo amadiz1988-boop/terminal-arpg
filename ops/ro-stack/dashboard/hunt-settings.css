@@ -1,3 +1,9 @@
+/* The subtab owns hidden; only expose its shell once the existing editor has content. */
+#hunt .supply-window:has(> #configEditor:not([data-hunt-settings-mounted='true'])),
+#hunt .supply-window:has(> #configEditor:empty) {
+  display: none;
+}
+
 /* Hunt Settings V3. Scoped to .hunt-settings; reuses the Game UI Glass V1 tokens
  * (--glass-*) so player UI themes recolour it. Buttons carry .ro-ui-primitive to
  * opt out of the generic glass button skin in game-glass.css. */

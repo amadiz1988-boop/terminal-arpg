@@ -17,6 +17,8 @@ let skillTreePromise;
 const loadSkillTree = () => (skillTreePromise ??= (globalThis.CommandTracking?.readClassicAsset('/ro/data/skill-trees.json') ??
   readJson(fetch, '/ro/data/skill-trees.json', {cache: 'default'})).catch(() => null));
 const mounts = new WeakMap();
+const executionScopeText = (execution) => '戰鬥設定下次開始掛機時生效；' +
+  (execution?.applied === true ? '補給設定已由伺服器確認' : '補給設定尚未經伺服器確認');
 
 function itemIconPath(itemId) {
   const indexed = window.roAssetResolver?.resolveItemAsset?.({ itemId: Number(itemId) });
@@ -301,7 +303,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
       view = withWeights(viewFromConfig(config), weightsFromConfig(config)); saved = clone(view);
       const seed = weightsEnabled() ? migrationSeed(config, execution) : null;
       if (seed?.weights) view = withWeights(view, seed.weights); // unsaved, so the panel is dirty until the player saves
-      status = editable() ? '設定在下次開始掛機時生效' : '角色由伺服器代理控制時才能修改設定'; tone = editable() ? '' : 'is-warn';
+      status = editable() ? executionScopeText(execution) : '角色由伺服器代理控制時才能修改設定'; tone = editable() ? '' : 'is-warn';
       // Carried items heavier than at the last save: shrink proportionally so the total stays below the threshold.
       const fitted = fitToBudget(view.supplyWeights, weightState().budget);
       if (weightsEnabled() && JSON.stringify(fitted) !== JSON.stringify(view.supplyWeights)) {
@@ -336,8 +338,8 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
       pendingSave = null;
       config = body.config; execution = body.execution ?? execution;
       view = withWeights(viewFromConfig(config), weightsFromConfig(config)); saved = clone(view);
-      // Only execution.applied === true is a Native confirmation.
-      status = body.execution?.applied === true ? '已儲存並套用到目前掛機' : writeWeights ? '已儲存，等待伺服器套用' : '已儲存，下次開始掛機時生效';
+      // configure_supply_policy confirms supply only, never the saved combat intent.
+      status = '已儲存；' + executionScopeText(body.execution);
       if (notices.includes('NO_ATTACK_SKILL_FALLBACK_MELEE')) status += '；沒有啟用的攻擊技能，已改為只用普攻';
       tone = 'is-ok';
     } catch (error) {

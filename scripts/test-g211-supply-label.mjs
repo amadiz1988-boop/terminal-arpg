@@ -66,7 +66,7 @@ function titlePage() {
 
 test('r14e8 actual title writer and StateDelta projection keep document.title and #status in the three-label set', () => {
   const html = readFileSync(new URL('../ops/ro-stack/dashboard/index.html', import.meta.url), 'utf8');
-  assert.equal(html.match(/<title>(.*?)<\/title>/)[1], '');
+  assert.equal(html.match(/<title>(.*?)<\/title>/)[1], '鬼島傳說');
   assert.match(html, /id="status"[^>]*hidden[^>]*><\/span>/);
   for (const phase of phases) {
     const p = titlePage();

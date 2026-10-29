@@ -218,12 +218,12 @@
     const makeCanvas = options.makeCanvas ?? ((w, h) => { const c = doc.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; });
     const source = { live: options.live ?? (() => null), observed: options.observed ?? (() => true), position: options.position ?? (() => null), map: options.map ?? (() => null), hero: options.hero ?? (() => null) };
     const reduceMotion = () => { try { return Boolean(root.matchMedia?.('(prefers-reduced-motion: reduce)').matches); } catch { return false; } };
-    const st = { opened: false, wanted: false, t0: -1e9, closeAt: null, field: null, tex: null, frame: null, under: null, over: null, post: null, observer: null, resize: null, taken: [], flyers: [], dust: [], debris: [], runes: [], lastR: 0, lastKill: -1e9, heroAt: -1e9, hero: null, size: '', dpr: 1, frames: 0, mask: '' };
+    const st = { opened: false, wanted: false, t0: -1e9, closeAt: null, field: null, tex: null, frame: null, under: null, over: null, post: null, observer: null, resize: null, taken: [], flyers: [], dust: [], debris: [], runes: [], lastR: 0, lastKill: -1e9, heroAt: -1e9, hero: null, heroLoading: null, size: '', dpr: 1, frames: 0, mask: '' };
     const images = new Map();
     const image = (src) => {
       if (!src || !root.Image) return null;
       let rec = images.get(src);
-      if (!rec) { const img = new root.Image(); rec = { img, ok: false }; img.onload = () => { rec.ok = true; }; img.onerror = () => { rec.ok = false; }; img.src = src; images.set(src, rec); }
+      if (!rec) { const img = new root.Image(); rec = { img, ok: false, pending: true }; img.onload = () => { rec.ok = true; rec.pending = false; }; img.onerror = () => { rec.ok = false; rec.pending = false; }; img.src = src; images.set(src, rec); }
       return rec.ok ? rec.img : null;
     };
 
@@ -362,7 +362,10 @@
     function hero(ctx, t) {
       if (t - st.heroAt > 2000) { st.heroAt = t; st.hero = safe(source.hero); }
       const h = st.hero, layers = h?.layers, body = layers?.body, bodyImg = image(body?.src);
-      const hair = layers?.hair, hairImg = image(hair?.frontSrc ?? hair?.src ?? hair?.backSrc);
+      if (!h && st.heroLoading) return; // manifest 在途尚不能判定缺圖（同 roBrowser 等 sprite ready）。
+      const hair = layers?.hair, hairSrc = hair?.frontSrc ?? hair?.src ?? hair?.backSrc, hairImg = image(hairSrc);
+      const required = [images.get(body?.src), images.get(hairSrc)];
+      if (required.every((rec) => rec && (rec.ok || rec.pending)) && required.some((rec) => rec.pending)) return;
       // 與排行榜同規則（ranking-appearance-unavailable）：身體或頭髮缺圖就不畫，不用替代外觀頂替（10/15 定案）。
       if (!bodyImg || !hairImg) { unavailable(ctx); return; }
       const fw = Number(h.manifest?.frameWidth) || 96, fh = Number(h.manifest?.frameHeight) || 160, ox = Number(h.manifest?.originX) || 48, oy = Number(h.manifest?.originY) || 108;
@@ -509,6 +512,7 @@
     }
     // 光束脈衝抓字：只看脈衝中的光束附近那幾行；被抓的字在 DOM 裡包成隱形 span（文字內容不變），關閉後還原。
     function captureText(t) {
+      st.taken = st.taken.filter((span) => log.contains(span));
       const f = st.field;
       if (!st.opened || !log.getBoundingClientRect || !doc.createRange) return;
       const active = f.beams.filter((b) => b.I > 0.12);
@@ -626,12 +630,31 @@
       p.svg?.remove?.(); p.glow?.remove?.();
     }
 
+    function visible() { return doc.visibilityState !== 'hidden' && log.offsetWidth > 0 && log.offsetHeight > 0; }
+    function pause() {
+      if (st.closeAt !== null) { finishClose(); return; }
+      postEnd(); restoreTaken();
+      st.flyers.length = st.dust.length = st.debris.length = st.runes.length = 0;
+      if (st.field) {
+        for (const s of st.field.shards) s.broken = s.rev;
+        st.t0 = now() - st.field.collapseMs - DUR;
+      }
+      for (const c of [st.under, st.over]) if (c) c.hidden = true;
+      setMask('');
+      if (st.frame !== null) (options.cancelAnimationFrame ?? root.cancelAnimationFrame?.bind(root))?.(st.frame);
+      st.frame = null;
+    }
+    function onVisibility() {
+      if (!visible()) { pause(); return; }
+      if (st.wanted && !st.opened) { start(false); return; }
+      if (st.opened || st.closeAt !== null) { prepare(); schedule(); }
+    }
     function frame() {
       st.frame = null;
       const t = now();
       if (!st.field) return;
       if (st.closeAt !== null && t - st.closeAt > 900) { finishClose(); return; }
-      if (!(log.offsetWidth > 0 && log.offsetHeight > 0)) return; // 分頁切走：停 rAF，尺寸回來時由 ResizeObserver 接續
+      if (!visible()) { pause(); return; } // 分頁／文件隱藏：暫態效果立即收掉，尺寸／可見事件接續
       st.frames += 1;
       const th = theme(t);
       paintButton(th);
@@ -644,6 +667,8 @@
     }
     function schedule() { if (!st.frame && raf) st.frame = raf(frame); }
     function onRows(records) {
+      st.taken = st.taken.filter((span) => log.contains(span));
+      if (!visible() || !st.opened) return;
       const t = now();
       for (const rec of records)
         for (const node of rec.addedNodes ?? []) {
@@ -657,9 +682,11 @@
     }
     function watch(on) {
       if (on) {
+        doc.addEventListener?.('visibilitychange', onVisibility);
         if (!st.observer && root.MutationObserver) { st.observer = new root.MutationObserver(onRows); st.observer.observe(log, { childList: true }); }
         if (!st.resize && root.ResizeObserver) {
           st.resize = new root.ResizeObserver(() => {
+            if (!visible()) { pause(); return; }
             if (st.wanted && !st.opened) { start(false); return; }
             if (!st.opened && st.closeAt === null) return;
             const m = measure();
@@ -668,18 +695,23 @@
               for (const s of st.field.shards) s.broken = s.rev;
               st.t0 = now() - st.field.collapseMs - DUR;
             }
-            schedule();
+            prepare(); schedule();
           });
           st.resize.observe(log);
         }
       } else {
+        doc.removeEventListener?.('visibilitychange', onVisibility);
         st.observer?.disconnect(); st.observer = null;
         st.resize?.disconnect(); st.resize = null;
       }
     }
     function start(animate) {
-      if (!prepare()) { watch(true); return false; } // LOG 還沒排版（例如在別的分頁）：等尺寸出現再開
+      if (!visible() || !prepare()) { watch(true); return false; } // LOG 還沒排版（例如在別的分頁）：等尺寸出現再開
       st.opened = true; st.closeAt = null;
+      st.heroAt = -1e9;
+      const prepared = Promise.resolve(safe(options.prepareHero)).then(() => { st.heroAt = -1e9; }).catch(() => {});
+      st.heroLoading = prepared;
+      void prepared.then(() => { if (st.heroLoading === prepared) st.heroLoading = null; });
       st.t0 = animate ? now() : now() - st.field.collapseMs - DUR;
       for (const s of st.field.shards) s.broken = !animate && s.rev;
       win.classList.add('odin-eye-open');
@@ -707,6 +739,8 @@
       schedule();
     }
     function finishClose() {
+      if (st.frame !== null) (options.cancelAnimationFrame ?? root.cancelAnimationFrame?.bind(root))?.(st.frame);
+      st.frame = null;
       st.opened = false; st.closeAt = null;
       postEnd(); restoreTaken(); watch(false);
       st.flyers.length = st.dust.length = st.debris.length = st.runes.length = 0;

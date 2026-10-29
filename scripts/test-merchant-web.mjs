@@ -152,19 +152,22 @@ test('Native rejection stays rejected and never changes displayed balance', asyn
   assert.equal(saved.getItem('merchant-pending-7'), null);
 });
 
-test('confirmed receipt without matching readback remains uncertain with same ID', async () => {
-  const saved = storage();
+test('confirmed receipt completes independently of stale projection and clears its ID', async () => {
+  const saved = storage(), reads = [];
   const controller = new MerchantController({ storage: saved, newId: () => commandId,
+    results: { wait: async () => ({ commandId, action: 'service_shop_buy', status: 'CONFIRMED', receipt }) },
     wait: async () => {}, request: async (path, options) => {
       if (options?.method === 'POST') return { command: { commandId, action: 'service_shop_buy', status: 'QUEUED' } };
+      reads.push(path);
       if (path === '/api/merchant?view=state') return snapshot;
       return { command: { commandId, action: 'service_shop_buy', status: 'CONFIRMED', receipt } };
     } });
   controller.snapshot = snapshot;
   await controller.submit(snapshot.shops[0], snapshot.shops[0].buy[0], 'BUY');
-  assert.equal(controller.state, 'UNCERTAIN');
-  assert.equal(controller.snapshot.zeny, 1000);
-  assert.equal(saved.getItem('merchant-pending-7') !== null, true);
+  assert.equal(controller.state, 'CONFIRMED');
+  assert.equal(controller.snapshot.zeny, 950);
+  assert.equal(saved.getItem('merchant-pending-7'), null);
+  assert.deepEqual(reads, []);
 });
 
 test('reload resumes pending identity by GET without replaying POST', async () => {
@@ -184,7 +187,7 @@ test('reload resumes pending identity by GET without replaying POST', async () =
   assert.equal(controller.state, 'CONFIRMED');
   assert.equal(saved.getItem('merchant-pending-7'), null);
   assert.deepEqual(reads, ['/api/merchant?view=state',
-    `/api/ro/agents/7/ownership/commands/${commandId}`, '/api/merchant?view=state']);
+    `/api/ro/agents/7/ownership/commands/${commandId}`]);
 });
 
 test('verified service entry readback avoids the extra catalog GET without a pending transaction', async () => {
@@ -210,7 +213,7 @@ test('verified service entry readback avoids the extra catalog GET without a pen
   assert.deepEqual([reloadReads.length, reads.length], [1, 0]);
 });
 
-test('verified entry resume preserves pending command identity and waits for receipt readback', async () => {
+test('verified entry resume completes on receipt with no post-terminal state or category reads', async () => {
   const saved = storage(), reads = [], waits = [], events = [];
   saved.setItem('merchant-pending-7', JSON.stringify({ charId: 7, commandId, operation: 'BUY' }));
   let catalogReads = 0;
@@ -229,17 +232,16 @@ test('verified entry resume preserves pending command identity and waits for rec
     } });
   controller.snapshot = snapshot;
   await controller.resume(snapshot);
-  // v0.4.1 + connection rules 1/2/8 replace the historical automatic 1000ms readback retry.
-  assert.deepEqual(reads, [`/api/ro/agents/7/ownership/commands/${commandId}`, '/api/merchant?view=state']);
+  // Q20 / connection rules 2 and 11: the receipt, not a projection readback, is final.
+  assert.deepEqual(reads, [`/api/ro/agents/7/ownership/commands/${commandId}`]);
   assert.deepEqual(waits, []);
-  assert.equal(controller.state, 'UNCERTAIN');
-  assert.equal(controller.pending.commandId, commandId);
-  assert.notEqual(saved.getItem('merchant-pending-7'), null, 'stale readback still blocks completion');
-  await controller.checkResult(); // explicit player check, never an automatic refresh
-  assert.deepEqual(reads, [`/api/ro/agents/7/ownership/commands/${commandId}`, '/api/merchant?view=state',
-    `/api/ro/agents/7/ownership/commands/${commandId}`, '/api/merchant?view=state']);
-  assert.ok(events.includes('IDLE'));assert.equal(events.at(-1), 'CONFIRMED');
-  assert.deepEqual(controller.snapshot, { ...after, category:'popular', shops:after.shops.map(shop=>({...shop,buy:[]})) });
+  assert.equal(controller.state, 'CONFIRMED');
   assert.equal(controller.pending, null);
   assert.equal(saved.getItem('merchant-pending-7'), null);
+  await controller.checkResult(); // already terminal: no second result path
+  assert.deepEqual(reads, [`/api/ro/agents/7/ownership/commands/${commandId}`]);
+  assert.ok(events.includes('IDLE'));assert.equal(events.at(-1), 'CONFIRMED');
+  assert.deepEqual(controller.snapshot, { ...snapshot, zeny:950, revision:21, inventoryGeneration:11,
+    category:'popular', shops:snapshot.shops.map(shop=>({...shop,buy:[]})) });
+  assert.equal(catalogReads, 0);
 });

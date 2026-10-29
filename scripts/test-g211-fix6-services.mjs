@@ -164,7 +164,7 @@ for(const kind of ['card','job','merchant','tree'])test(`${kind}: UNCERTAIN cont
  h.c.pending=p;let readbacks=0;h.c.request=async path=>{if(path.includes('/commands/'))return {command:{...h.row('ACCEPTED'),reasonCode:'RUNTIME_RESTARTED_RESULT_UNKNOWN'}};readbacks++;return s;};
  const running=h.start();await flush();assert.equal(h.bus.pending().length,1);assert.equal(readbacks,0);
  h.bus.deliver({command:{...h.row('CONFIRMED'),resultingRevision:r.resultingRevision,receipt:r}});await within(running);
- assert.equal(kind==='job'?h.events.at(-1):h.c.state,'CONFIRMED');if(kind!=='job')assert.equal(h.c.pending,null);assert.equal(readbacks,kind==='job'?0:1);assert.equal(h.bus.pending().length,0);
+ assert.equal(kind==='job'?h.events.at(-1):h.c.state,'CONFIRMED');if(kind!=='job')assert.equal(h.c.pending,null);assert.equal(readbacks,kind==='job'||kind==='merchant'?0:1);assert.equal(h.bus.pending().length,0);
  if(kind==='card'){
   const bad=harness('card');bad.c.pending={...p};let badReads=0;bad.c.request=async()=>{badReads++;return s;};
   await bad.c.checkResult({...bad.row('CONFIRMED'),resultingRevision:r.resultingRevision,receipt:{...r,zenyAfter:r.zenyBefore-1}});
