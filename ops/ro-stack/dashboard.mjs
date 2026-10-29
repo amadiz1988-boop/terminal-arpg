@@ -7754,8 +7754,6 @@ function isAdminSurfaceHost(request) {
   return adminSurfaceHosts.has(host);
 }
 async function serveFile(pathname, response, request) {
-  const appearance = await serveAppearanceStatic(pathname, publicRoot, response, request, securityHeaders);
-  if (appearance !== null) return appearance;
   const isPublic = pathname.startsWith('/ro/');
   // Admin host root must redirect to the Server Ops document at its REAL url so
   // that the document's relative assets (./server-ops.js, styles) resolve under
@@ -8375,7 +8373,9 @@ async function handleDashboardRequest(request, response) {
     // W2 fix11: from here on a failed command POST says in one field whether it was refused before anything was stored.
     response.playerCommandRoute = isPlayerCommandRoute(url.pathname, request.method);
     if (!url.pathname.startsWith('/api/')) {
-      if (await serveFile(url.pathname, response, request)) return;
+      // Appearance namespace is routed before serveFile (null = not ours; false = reserved but absent -> 404, never falls through).
+      const appearance = await serveAppearanceStatic(url.pathname, publicRoot, response, request, securityHeaders);
+      if (appearance !== null ? appearance : await serveFile(url.pathname, response, request)) return;
       return json(response, 404, { error: 'not_found' });
     }
     if (!mutationOriginAllowed(request))

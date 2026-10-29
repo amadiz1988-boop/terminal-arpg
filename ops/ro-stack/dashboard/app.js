@@ -2461,8 +2461,8 @@ function showcasePose(now = performance.now()) {
 }
 
 function renderCharacterShowcase(now = performance.now()) {
-  if (window.RoAppearanceEnabled) {
-    void window.RoAppearancePaperdoll?.update({look: characterShowcase.character?.look, action: characterShowcase.action, dir: characterShowcase.direction, showEquipment: $('#paperdollEquipmentVisible')?.checked !== false});
+  if (globalThis.RoAppearanceEnabled) { // globalThis: this function is sliced into window-less VM contexts by W-LOOK tests
+    void globalThis.RoAppearancePaperdoll?.update({look: characterShowcase.character?.look, action: characterShowcase.action, dir: characterShowcase.direction, showEquipment: $('#paperdollEquipmentVisible')?.checked !== false});
     return;
   }
   const stage = $('#paperdollStage');
