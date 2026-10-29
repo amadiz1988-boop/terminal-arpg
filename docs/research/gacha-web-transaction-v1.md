@@ -10,7 +10,7 @@ Web 旗標 GACHA_TRANSACTIONS_ENABLED 僅字串 true 開啟，預設關閉。Nat
 
 G8L-171 公告修正：LIVE 抽取與兌換各自讀取 `/api/gacha` 的 `available`、`reason` 及 `native.admission.service_gacha_draw`／`service_gacha_redeem`。抽取另讀選定機台的 `available`、`reason`／`tenReason`；可用時清除停用公告，缺少訊號顯示狀態待同步。Pending 僅限制新指令，不代表服務停用。Web 未使用 `decisionSource` 決定可用性；`GACHA_COSTUME_LOCKED` 僅在機台實際不可用且 API 回傳該原因時顯示。離線測試重播真實 render 函式，覆蓋全開、全關、雙向部分開放、服飾解鎖與貨幣不足。此為來源修正，部署及正式 Browser／Player 驗收未執行。
 
-Draw 精確 payload：machineId、drawCount（1／10）、poolVersion（g8l125-pools-v1）、非零 inventoryGeneration。Redeem 保留 legacy placeholder 供舊指令讀回；新 UI 傳單一來源格位：inventoryGeneration、source、itemId、amount（1～50）、itemIdentity，再帶 inventoryIndex 或 storageIndex／storageGeneration。Web 拒絕額外價格、獎品、結果欄位。Native 再核 resident／account／revision／generation／實際位置／live freshness。
+Draw 精確 payload：machineId、drawCount（1／10）、poolVersion（g8l125-pools-v4）、非零 inventoryGeneration。Redeem 保留 legacy placeholder 供舊指令讀回；新 UI 傳單一來源格位：inventoryGeneration、source、itemId、amount（1～50）、itemIdentity，再帶 inventoryIndex 或 storageIndex／storageGeneration。Web 拒絕額外價格、獎品、結果欄位。Native 再核 resident／account／revision／generation／實際位置／live freshness。
 
 來源為 inventory／storage，倉庫卡片直接扣用。清單沿 `dashboard/card-synthesis-pools.json` 的 709 張：NORMAL 592／BOSS 60／MVP 57；顯示比例 1／10／50。`GACHA_POLICY` 記錄 60000、1～50 張、無每日與每週上限、已鑲卡裝備／綁定／租借排除。前端由同帳號 `/api/kafra` 的 consistent snapshot 選格位，Native 再決定資格、容量、幣額及扣卡／發幣；Web 不先領卡或組合兩筆交易。預覽十抽逐抽累計跨 70／140 級距，週一 00:00 台灣時間重置；LIVE 不計算應付價格。
 
@@ -20,7 +20,7 @@ LIVE 錢包／價格／計數只顯示 Native 欄位，缺值顯示待同步；P
 
 ## 29 件能力時裝參考清單
 
-來源為私有 ROIMG/gacha-lucky-gods/pools.json。schemaVersion=1；Native 參考 poolVersion=g8l125-pools-v1；原檔 bytes=107855；SHA-256=ea021868d4e828e359c2bdbc04db498c3abe1f159f3ba9fcd531ea31f0e98cf9。本文件僅記錄 ID／等級／評分，無圖片、整份時裝池或啟用決策。A 9 件、B 9 件、C 11 件。
+來源為私有 ROIMG/gacha-lucky-gods/pools.json。schemaVersion=1；Native 參考 poolVersion=g8l125-pools-v4；原檔 bytes=140579；SHA-256=ded8ffdfaf06dc8f99b8aaea6cf19e8c93aa3bdb8ce0f4a1bb7294d5bd801813。本文件僅記錄 ID／等級／評分，無圖片、整份時裝池或啟用決策。A 9 件、B 9 件、C 11 件。
 
 | 道具 ID | 等級 | 評分 |
 |---|---|---|
@@ -64,7 +64,7 @@ LIVE 錢包／價格／計數只顯示 Native 欄位，缺值顯示待同步；P
 
 ## 工程缺口
 
-G8L-235 將 /api/gacha GET 與 queue admission 同接 persistent_agent_live_gacha。SQL server 時鐘核 0 至 15000ms 年齡與台灣週界，並與 Native owner／live status／live character／inventory 核身分、revision、generation 與 wallet。單抽／十連依各自 Native admission 開啟，Native 另發布 draw／redeem 頂層准入。Source／offline fixture 不代表部署或 Player 驗收。背包容量沿 Native 既有預檢與拒絕規則；私有池沿 SHA-256 `ea021868d4e828e359c2bdbc04db498c3abe1f159f3ba9fcd531ea31f0e98cf9`，不重新選池或改獎品。
+G8L-235 將 /api/gacha GET 與 queue admission 同接 persistent_agent_live_gacha。SQL server 時鐘核 0 至 15000ms 年齡與台灣週界，並與 Native owner／live status／live character／inventory 核身分、revision、generation 與 wallet。單抽／十連依各自 Native admission 開啟，Native 另發布 draw／redeem 頂層准入。Source／offline fixture 不代表部署或 Player 驗收。背包容量沿 Native 既有預檢與拒絕規則；私有池沿 SHA-256 `ded8ffdfaf06dc8f99b8aaea6cf19e8c93aa3bdb8ce0f4a1bb7294d5bd801813`，不重新選池或改獎品。
 
 #25 唯讀查證：此 Web main 未含 ops/ro-stack/auction-service.mjs；無法確認舊文件所述 NoAuction 行為，維持 UNKNOWN，修正另開卡。#26 屬 Native run。#27 精鍊 UI 不在範圍。#28 測試貨幣由 GM 另發給測試帳號並記 CONTROL_LOG；本 run 不操作正式機。
 
