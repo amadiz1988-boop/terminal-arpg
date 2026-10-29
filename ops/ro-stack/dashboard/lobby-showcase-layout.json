@@ -212,5 +212,80 @@
     ]
    }
   }
- }
+ },
+ "defaultShowcase": "draconia:v3",
+ "npcs": {
+  "draconia:v2": {
+   "idle": {
+    "face": [
+     0.625,
+     0.075,
+     0.69,
+     0.225
+    ],
+    "box": [
+     0.519,
+     0.002,
+     0.739,
+     1
+    ],
+    "sourceSha256": "dcd4f4b76306424bb49de0c0995caace957f8ab715e1c8094a1ffa0681c47704"
+   },
+   "shock": {
+    "face": [
+     0.65,
+     0.125,
+     0.715,
+     0.25
+    ],
+    "box": [
+     0.113,
+     0.071,
+     0.701,
+     1
+    ],
+    "sourceSha256": "a741c469b4fb03d5ee239f358830c7daeaf4289204449557f706e5d980e24570"
+   }
+  },
+  "draconia:v3": {
+   "idle": {
+    "face": [
+     0.555,
+     0.125,
+     0.645,
+     0.275
+    ],
+    "box": [
+     0.502,
+     0.038,
+     0.72,
+     1
+    ],
+    "sourceSha256": "b189a4880b57e7ad4a98097bfa49a79a49d81878f84bf98861753f571035fa79"
+   },
+   "shock": {
+    "face": [
+     0.55,
+     0.13,
+     0.635,
+     0.275
+    ],
+    "box": [
+     0.491,
+     0.062,
+     0.72,
+     1
+    ],
+    "sourceSha256": "6608e2787042b70472071971d01d92ee5529926a9f863cee55e93f41db92f627",
+    "measurementMethod": "toonout-measure4-body-core",
+    "originalFailure": {
+     "method": "isnetis-measure4-body-core",
+     "maskMax": 5,
+     "foregroundPixelsAbove127": 0
+    }
+   }
+  }
+ },
+ "npcManifestSha256": "719f2db37e1dc7e0959a41cece1984b3efb3b32a251010faf91758a4c080d1e9",
+ "npcMeasurementComment": "NPC faces use the same manual 0.02 grid/overlay as sins; body boxes use the same measure4 body-core algorithm, not full-body bounds. v2 idle/shock and v3 idle use isnetis. v3 shock isnetis failed (mask max 5); one authorized ToonOut attempt succeeded with the unchanged >127 threshold. Per-segment sourceSha256 pins the original stills."
 }

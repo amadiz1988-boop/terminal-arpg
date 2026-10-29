@@ -42,41 +42,42 @@ function layer(box, face, camera, fill, opacity) {
   return `<g opacity="${opacity}" transform="${transform}"><rect width="${W}" height="${H}" fill="${fill}"/>` +
     `<rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" fill="#ff00ff"/><rect x="${fx0}" y="${fy0}" width="${fx1 - fx0}" height="${fy1 - fy0}" fill="#ffff00"/><circle cx="${px}" cy="${py}" r="3" fill="#00ffff"/></g>`;
 }
-export function frameSvg(sin, t) {
-  const s = SUBJECTS[sin], pivot = [s.shockFocus[0] * W, s.shockFocus[1] * H];
+// Optional subject data lets NPCs use this exact renderer/camera, without changing the sin fixture.
+export function frameSvg(sin, t, subjects = SUBJECTS) {
+  const s = subjects[sin], timeline = s.timeline || TIMELINE, pivot = [s.shockFocus[0] * W, s.shockFocus[1] * H];
   const idle = o => layer(s.idleSubjectBox, s.idleFace, null, '#1c2433', o);
   let body;
-  if (t < TIMELINE.shockHit) body = idle(1);
+  if (t < timeline.shockHit) body = idle(1);
   else {
-    const u = t - TIMELINE.shockHit, shake = 18 * Math.exp(-4.5 * u) * W / 1280;
+    const u = t - timeline.shockHit, shake = 18 * Math.exp(-4.5 * u) * W / 1280;
     const camera = {cx: pivot[0], cy: pivot[1], s: 1 + 0.16 * Math.exp(-7 * u) + 0.008 * Math.sin(5 * u), dx: shake * Math.sin(63 * u), dy: shake * Math.cos(51 * u)};
     const shock = o => layer(s.shockSubjectBox, s.shockFace, camera, '#1d3b2a', o);
-    if (t < TIMELINE.returnAt) body = shock(1);
-    else { const w = ease((t - TIMELINE.returnAt) / (DUR - TIMELINE.returnAt)); body = shock(1) + idle(w); }
+    if (t < timeline.returnAt) body = shock(1);
+    else { const w = ease((t - timeline.returnAt) / (DUR - timeline.returnAt)); body = shock(1) + idle(w); }
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">${body}</svg>`;
 }
 
 // Encodes each film once per directory; later runs (the mutation test runs many) reuse the files.
-async function encode(sin, file) {
+async function encode(sin, file, subjects = SUBJECTS) {
   const ffmpeg = process.env.FFMPEG || path.join(process.env.LOCALAPPDATA || '', 'ms-playwright/ffmpeg-1013/ffmpeg-win64.exe');
   const part = file + '.part';
   const proc = spawn(ffmpeg, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', String(FPS), '-i', 'pipe:0', '-c:v', 'libvpx-vp9', '-g', '5', '-b:v', '500k', '-pix_fmt', 'yuv420p', '-f', 'webm', part], {stdio: ['pipe', 'inherit', 'inherit']});
   const closed = new Promise((resolve, reject) => proc.on('close', code => code === 0 ? resolve() : reject(new Error('ffmpeg ' + code))));
   for (let i = 0; i < DUR * FPS; i++) {
-    const jpeg = await sharp(Buffer.from(frameSvg(sin, i / FPS))).jpeg({quality: 95}).toBuffer();
+    const jpeg = await sharp(Buffer.from(frameSvg(sin, i / FPS, subjects))).jpeg({quality: 95}).toBuffer();
     if (!proc.stdin.write(jpeg)) await new Promise(r => proc.stdin.once('drain', r));
   }
   proc.stdin.end(); await closed;
   await fs.rename(part, file);
 }
-export async function ensureSubjectFilms(dir) {
+export async function ensureSubjectFilms(dir, {subjects = SUBJECTS, ids = Object.keys(subjects)} = {}) {
   await fs.mkdir(dir, {recursive: true});
   const films = {};
-  for (const sin of IDS) {
-    const file = path.join(dir, `subject-${sin}-${createHash('sha1').update(frameSvg(sin, 0) + frameSvg(sin, 6)).digest('hex').slice(0, 10)}.webm`);   // the layout is part of the name: a moved face never reuses an old film
-    if (!(await fs.stat(file).then(s => s.size > 0, () => false))) await encode(sin, file);
-    films[sin] = {film: await fs.readFile(file), poster: await sharp(Buffer.from(frameSvg(sin, 0))).jpeg().toBuffer()};
+  for (const sin of ids) {
+    const file = path.join(dir, `subject-${sin.replace(/[^a-z0-9_-]/gi, '_')}-${createHash('sha1').update(frameSvg(sin, 0, subjects) + frameSvg(sin, 6, subjects)).digest('hex').slice(0, 10)}.webm`);   // the layout is part of the name: a moved face never reuses an old film
+    if (!(await fs.stat(file).then(s => s.size > 0, () => false))) await encode(sin, file, subjects);
+    films[sin] = {film: await fs.readFile(file), poster: await sharp(Buffer.from(frameSvg(sin, 0, subjects))).jpeg().toBuffer()};
   }
   return films;
 }
@@ -96,10 +97,23 @@ function ranged(route, body, type) {
   const start = +range[1], end = range[2] ? Math.min(+range[2], body.length - 1) : body.length - 1;
   return route.fulfill({status: 206, headers: {'content-type': type, 'accept-ranges': 'bytes', 'content-range': `bytes ${start}-${end}/${body.length}`}, body: body.subarray(start, end + 1)});
 }
-export async function installSubjectAssets(context, films, {manifestBody = subjectManifest()} = {}) {
+/**
+ * @param {import('playwright').BrowserContext} context
+ * @param {Awaited<ReturnType<typeof ensureSubjectFilms>>} films
+ * @param {{manifestBody?: ReturnType<typeof subjectManifest>, npcManifest?: typeof import('./draconia-check.mjs').NPC_MANIFEST | null}} [options]
+ */
+export async function installSubjectAssets(context, films, {manifestBody = subjectManifest(), npcManifest = null} = {}) {
   await context.route('**/api/auction/assets/manifest.json', route => route.fulfill({contentType: 'application/json', body: JSON.stringify(manifestBody)}));
   await context.route('**/api/auction/assets/films/*', route => {
     const url = route.request().url(), sin = IDS.find(id => url.includes(`-${id}`));
+    if (!films[sin] && npcManifest) return route.fallback();
     return /\.mp4$/.test(url) ? ranged(route, films[sin].film, 'video/webm') : route.fulfill({contentType: 'image/jpeg', body: films[sin].poster});
+  });
+  if (npcManifest) await context.route('**/api/auction/assets/npcs/**', route => {
+    const pathname = new URL(route.request().url()).pathname, root = '/api/auction/assets/';
+    if (pathname === root + 'npcs/draconia-manifest.json') return route.fulfill({contentType: 'application/json', body: JSON.stringify(npcManifest)});
+    const item = npcManifest.npcs.find(npc => pathname === root + npc.video || pathname === root + npc.poster), media = item && films[item.id];
+    if (!media) return route.fallback();
+    return pathname === root + item.video ? ranged(route, media.film, 'video/webm') : route.fulfill({contentType: 'image/jpeg', body: media.poster});
   });
 }

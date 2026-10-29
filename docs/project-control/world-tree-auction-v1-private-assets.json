@@ -3,9 +3,9 @@
   "schemaVersion": 1,
   "publicGitTracked": false,
   "manifestSha256": "83efbf99ca436e9753f80fd2dae12167efd624f1ddb293d02e269efbc11e31d7",
-  "fileCount": 22,
-  "totalBytes": 51926082,
-  "assetTreeSha256": "67f45d8dd6640620b4723bb404eaa2bae132cf0564794070c0d390679c4b1cc1",
+  "fileCount": 31,
+  "totalBytes": 68720110,
+  "assetTreeSha256": "083c6a7eaba8485a4718d693f347f76aa967a2409b139dff2395726e0e64744d",
   "verification": "FILE_EXISTENCE_SIZE_SHA256_AND_WEEKDAY_PLAYLIST_ONLY",
   "mediaDecode": "NOT_MEASURED",
   "redistributionLicense": {
@@ -269,6 +269,69 @@
       "bytes": 5791,
       "sha256": "83efbf99ca436e9753f80fd2dae12167efd624f1ddb293d02e269efbc11e31d7",
       "sourceKind": "USER_PROVIDED_MANIFEST"
+    },
+    {
+      "path": "npcs/draconia-manifest.json",
+      "bytes": 773,
+      "sha256": "719f2db37e1dc7e0959a41cece1984b3efb3b32a251010faf91758a4c080d1e9",
+      "role": "manifest",
+      "sourceKind": "PROJECT_AUTHORED_NPC_MANIFEST"
+    },
+    {
+      "path": "npcs/makeup-v2/glam-poster.jpg",
+      "bytes": 206920,
+      "sha256": "49f402435f6e0cc2c290d624e46328a01d735a23ca511ee52c83930d2e74182d",
+      "role": "poster",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/makeup-v2/glam.mp4",
+      "bytes": 2178979,
+      "sha256": "411d6d2218d58abc9f752af0f7d4d7cf3197acefea2ae5d2790577b8d1e7e914",
+      "role": "film",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/makeup-v2/idle.png",
+      "bytes": 2754445,
+      "sha256": "dcd4f4b76306424bb49de0c0995caace957f8ab715e1c8094a1ffa0681c47704",
+      "role": "frame",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/makeup-v2/shock.png",
+      "bytes": 3201107,
+      "sha256": "a741c469b4fb03d5ee239f358830c7daeaf4289204449557f706e5d980e24570",
+      "role": "frame",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/makeup-v3/draconia-poster.jpg",
+      "bytes": 201278,
+      "sha256": "b412250ab2915d033d180bb9a96f76c34ca79e2eee29dab83cd92f8d24854d66",
+      "role": "poster",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/makeup-v3/draconia.mp4",
+      "bytes": 2117406,
+      "sha256": "d97f291e28de4adee7c217e41f9e89f21d1875169595c1e4ca0723391d0a3a98",
+      "role": "film",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/makeup-v3/idle.png",
+      "bytes": 2862840,
+      "sha256": "b189a4880b57e7ad4a98097bfa49a79a49d81878f84bf98861753f571035fa79",
+      "role": "frame",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/makeup-v3/shock.png",
+      "bytes": 3270280,
+      "sha256": "6608e2787042b70472071971d01d92ee5529926a9f863cee55e93f41db92f627",
+      "role": "frame",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
       "path": "테일즈위버 OST - Good Evening,Narvik_320k.mp3",

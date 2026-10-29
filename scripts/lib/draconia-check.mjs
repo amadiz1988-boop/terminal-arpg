@@ -13,6 +13,11 @@ export const NPC_MANIFEST = {npcs: [
   {id: 'draconia:v2', name: 'Draconia', video: 'npcs/makeup-v2/glam.mp4', poster: 'npcs/makeup-v2/glam-poster.jpg', timeline: {shockAt: 5, shockHit: 5.18, returnAt: 7.35}, idleFocus: [0.66, 0.42], shockFocus: [0.68, 0.40]},
   {id: 'draconia:v3', name: 'Draconia', video: 'npcs/makeup-v3/draconia.mp4', poster: 'npcs/makeup-v3/draconia-poster.jpg', timeline: {shockAt: 5, shockHit: 5.18, returnAt: 7.35}, idleFocus: [0.62, 0.42], shockFocus: [0.62, 0.40]},
 ]};
+/**
+ * @typedef {Omit<typeof import('../../ops/ro-stack/dashboard/lobby-showcase-layout.json'), 'defaultShowcase'> & {defaultShowcase?: string}} ShowcaseLayout
+ * @param {(page: import('playwright').Page) => Promise<void>} check
+ * @param {{transform?: (pathname: string, text: string) => string, saved?: string | null, day?: string, layoutPatch?: (layout: ShowcaseLayout) => void, manifest?: typeof NPC_MANIFEST}} [options]
+ */
 export async function withDraconia(check, {transform = (_p, text) => text, saved = null, day = '2026-10-28T15:59:59Z', layoutPatch, manifest = NPC_MANIFEST} = {}) {
   const media = await ensureFilm(process.env.LOBBY_OUT || path.join(repo, '.local/draconia'));
   const fixture = createFixture({realPage: {index: read('ops/ro-stack/dashboard/index.html'), registry: read('ops/ro-stack/dashboard/world-tree/registry.generated.mjs')}, services: []});
@@ -50,7 +55,9 @@ export async function withDraconia(check, {transform = (_p, text) => text, saved
     assert.deepEqual(errors, [], 'real page has no JavaScript errors');
   } finally { await context?.close(); await browser.close(); await new Promise(resolve => fixture.server.close(resolve)); }
 }
+/** @param {import('playwright').Page} page */
 export const filmSource = page => page.locator('.lobby-stage video').getAttribute('src');
+/** @param {import('playwright').Page} page */
 export async function checkDefault(page) {
   assert.equal(await filmSource(page), '/api/auction/assets/npcs/makeup-v3/draconia.mp4');
 }

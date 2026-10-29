@@ -50,8 +50,13 @@ async function pixels(png) {
   return {body: n > 200 ? {n, left: x0, top: y0, right: x1 + 1, bottom: y1 + 1} : null, dot: c > 4 ? {x: cx / c, y: cy / c} : null, face: f > 100 ? {left: fx0, top: fy0, right: fx1 + 1, bottom: fy1 + 1} : null};
 }
 
-export async function runSubjectChecks({transform = (_p, text) => text, viewports = VIEWPORTS, mediaDir = process.env.LOBBY_OUT || path.join(repo, '.local/lobby-subject'), sins = IDS, shotDir = null, onlyOneSin = false, legacy = true} = {}) {
-  const films = await ensureSubjectFilms(mediaDir);
+// `ids` selects checks; `subjects` supplies measured rectangles and independent pivots/timing.
+// Omitting NPC data preserves the original sin menu/assets, legacy probe and all check tolerances.
+/**
+ * @param {{transform?: (pathname: string, text: string) => string, viewports?: typeof VIEWPORTS, mediaDir?: string, sins?: string[], shotDir?: string | null, onlyOneSin?: boolean, legacy?: boolean, subjects?: typeof SUBJECTS, ids?: string[], npcManifest?: typeof import('./draconia-check.mjs').NPC_MANIFEST | null}} [options]
+ */
+export async function runSubjectChecks({transform = (_p, text) => text, viewports = VIEWPORTS, mediaDir = process.env.LOBBY_OUT || path.join(repo, '.local/lobby-subject'), sins = IDS, shotDir = null, onlyOneSin = false, legacy = true, subjects = SUBJECTS, ids = sins, npcManifest = null} = {}) {
+  const films = await ensureSubjectFilms(mediaDir, {subjects});
   const realPage = {index: read('ops/ro-stack/dashboard/index.html'), registry: read('ops/ro-stack/dashboard/world-tree/registry.generated.mjs')};
   const browser = await chromium.launch({args: ['--autoplay-policy=no-user-gesture-required']});
   const fixture = createFixture({realPage, services: []});
@@ -66,7 +71,7 @@ export async function runSubjectChecks({transform = (_p, text) => text, viewport
         await route.fulfill({response, body: transform(pathname, await response.text())});
       });
       if (noLayout) await context.route('**/lobby-showcase-layout.json', route => route.fulfill({status: 404, body: ''}));
-      await installSubjectAssets(context, films, manifestBody ? {manifestBody} : {});
+      await installSubjectAssets(context, films, {...(manifestBody ? {manifestBody} : {}), ...(npcManifest ? {npcManifest} : {})});
       await context.clock.setFixedTime(new Date(WEDNESDAY));
       const page = await context.newPage();
       page.on('pageerror', e => errors.push(`${vp.name}: ${e.message}`));
@@ -82,8 +87,14 @@ export async function runSubjectChecks({transform = (_p, text) => text, viewport
     const choose = async (page, id) => {
       if (await page.locator('.lobby-flyout').isHidden()) await page.locator('.lobby-show').click();
       if (await page.locator('.lobby-list').isHidden()) await page.locator('.lobby-modes [data-lobby-mode-btn="npc"]').click();
-      if (!await page.locator('[data-lobby-back]').count()) await page.locator('.lobby-list .lobby-item', {hasText: '七大罪'}).click();
-      await page.locator('.lobby-list .lobby-item', {hasText: new RegExp('^' + NAMES[IDS.indexOf(id)] + '$')}).click();
+      if (npcManifest?.npcs.some(npc => npc.id === id)) {
+        // Same-name NPC versions must be selected by group/id, never by their shared label.
+        if (!await page.locator('[data-lobby-back]').count()) await page.locator(`[data-group="${id.split(':')[0]}"]`).click();
+        await page.locator(`[data-show="${id}"]`).click();
+      } else {
+        if (!await page.locator('[data-lobby-back]').count()) await page.locator('.lobby-list .lobby-item', {hasText: '七大罪'}).click();
+        await page.locator('.lobby-list .lobby-item', {hasText: new RegExp('^' + NAMES[IDS.indexOf(id)] + '$')}).click();
+      }
       await page.waitForFunction(want => document.querySelector('.lobby-stage video.lobby-film')?.dataset.film === want && document.querySelector('.lobby-stage video.lobby-film').readyState >= 2, id, {timeout: 20000});
       // The chrome eases back from the previous shock step-back over 0.35 s; wait until the bar is back at its layout width (no transform left).
       await page.waitForFunction(() => !document.body.classList.contains('lobby-shock-back') && Math.abs(document.querySelector('#game .tabs').getBoundingClientRect().width - document.querySelector('#game .tabs').offsetWidth) < 1, null, {timeout: 20000});
@@ -122,21 +133,24 @@ export async function runSubjectChecks({transform = (_p, text) => text, viewport
     for (const vp of viewports) {
       const phone = vp.width < 600;
       const {context, page} = await session(vp, subjectManifest());
-      for (const sin of onlyOneSin ? sins.slice(0, 1) : sins) {
+      for (const sin of onlyOneSin ? ids.slice(0, 1) : ids) {
         await choose(page, sin);
+        const timeline = subjects[sin].timeline;
+        const earlyTimes = timeline ? [timeline.shockHit + 0.1, timeline.shockHit + 0.35] : SHOCK_EARLY;
+        const settledTimes = timeline ? [timeline.shockHit + 0.9, (timeline.shockHit + timeline.returnAt) / 2, timeline.returnAt - 0.15] : SHOCK_SETTLED;
         const shots = {};
         const take = async (name, t) => { shots[name] = await sample(page, `${vp.name} ${sin} ${name} t=${t}`, t); return shots[name]; };
         const idle = await take('idle', IDLE_T);
         const early = [], settled = [];
-        for (const t of SHOCK_EARLY) early.push(await take('shock t=' + t.toFixed(2), t));
-        for (const t of SHOCK_SETTLED) settled.push(await take('shock t=' + t.toFixed(2), t));
+        for (const t of earlyTimes) early.push(await take('shock t=' + t.toFixed(2), t));
+        for (const t of settledTimes) settled.push(await take('shock t=' + t.toFixed(2), t));
         const label = `${vp.name} ${sin}`;
         if (phone) {
           const W = vp.width;
           // 1. The face centre is on the screen middle (FACE_TOL px) and inside the clear height, in idle and in every shock sample. A cover frame
           //    that is too narrow to put the face there holds the face on its edge instead (expected position computed from the layout; listed in the evidence).
           const coverW = vp.height * 16 / 9, expectX = fraction => Math.min(Math.max(W / 2, W - coverW * (1 - fraction)), coverW * fraction);   // 16:9 films
-          const segFace = {idle: SUBJECTS[sin].idleFace, shock: SUBJECTS[sin].shockFace};
+          const segFace = {idle: subjects[sin].idleFace, shock: subjects[sin].shockFace};
           const edgeLimited = {};
           for (const seg of ['idle', 'shock']) { const f = (segFace[seg][0] + segFace[seg][2]) / 2; edgeLimited[seg] = Math.abs(expectX(f) - W / 2) > 0.5 ? expectX(f) : null; }
           for (const s of [idle, ...early, ...settled]) {
