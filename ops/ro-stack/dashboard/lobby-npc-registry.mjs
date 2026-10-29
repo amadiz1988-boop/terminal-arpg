@@ -107,21 +107,38 @@ const NPCS = Object.freeze([
 ].map(npc => Object.freeze({...npc, kind: 'npc'})));
 const VALKYRIES = Object.freeze(VALKYRIE_FILMS.map(valkyrieShow));
 
-// The list's groups in menu order (r3c): 七大罪, 卡普拉, 五疼遊戲, 女武神, 川普. Each group lists its versions {id, label, poster?} (poster = the thumbnail on the
-// second layer). A group the data cannot give right now (no sins manifest, no Kafra film theme) is left out; nothing is substituted.
-// Draconia is not here: its films are not in this branch yet (they come with the makeup package).
-export async function listGroups() {
-  const sins = sinShowcases(await loadSinManifest(), await loadLayout());
-  const manifest = await once('kafra', () => fetchJson(KAFRA_MANIFEST)), kafra = kafraFilms(manifest);
-  const version = show => ({id: show.id, label: show.label, ...(show.poster ? {poster: show.poster} : {})});
-  const [alchemist, merchant] = ['card-alchemist', 'merchant'].map(id => version(NPCS.find(npc => npc.id === id)));
-  return [
-    ...(sins.length ? [{id: 'sins', label: '七大罪', versions: sins.map(version)}] : []),
-    ...(kafra ? [{id: 'kafra', label: '卡普拉', versions: kafra.films.map(film => ({id: 'kafra:' + film.id, label: film.id, poster: kafraImageUrl(manifest, kafra.theme, {file: film.poster})}))}] : []),
-    {id: 'card-alchemist', label: '五疼遊戲', versions: [alchemist]},
-    {id: 'valkyrie', label: '女武神', versions: VALKYRIES.map(version)},
-    {id: 'merchant', label: '川普', versions: [merchant]},
-  ];
+// What the lobby's list shows (user 10/30: "先放七大罪跟兩個Draconia就好"): these groups in this order, each limited to the versions named here (no
+// versions named = every version the group has). The other showcases below keep their stages and their pick() ids, they are just not listed, so they are
+// not in the random pool either. A stored choice that points at a version that is not listed reads as "nothing chosen" (lobby-stage.mjs).
+export const LOBBY_LIST = Object.freeze([
+  Object.freeze({id: 'draconia', versions: Object.freeze(['draconia:v2', 'draconia:v3'])}),
+  Object.freeze({id: 'sins'}),
+]);
+// Draconia's films are not in this branch yet (they arrive with the makeup package): put its two shows here and the group appears in the list.
+const DRACONIA = Object.freeze([]);
+
+// Every group the registry can build; only the listed ones are asked for. Each gives its versions {id, label, poster?} (poster = the thumbnail on the second
+// layer). A group the data cannot give right now (no sins manifest, no films yet) has no versions and is left out; nothing is substituted.
+const version = show => ({id: show.id, label: show.label, ...(show.poster ? {poster: show.poster} : {})});
+const GROUPS = Object.freeze({
+  draconia: async () => ({label: 'Draconia', versions: DRACONIA.map(version)}),
+  sins: async () => ({label: '七大罪', versions: sinShowcases(await loadSinManifest(), await loadLayout()).map(version)}),
+  kafra: async () => {
+    const manifest = await once('kafra', () => fetchJson(KAFRA_MANIFEST)), kafra = kafraFilms(manifest);
+    return {label: '卡普拉', versions: (kafra?.films ?? []).map(film => ({id: 'kafra:' + film.id, label: film.id, poster: kafraImageUrl(manifest, kafra.theme, {file: film.poster})}))};
+  },
+  'card-alchemist': async () => ({label: '五疼遊戲', versions: [version(NPCS.find(npc => npc.id === 'card-alchemist'))]}),
+  valkyrie: async () => ({label: '女武神', versions: VALKYRIES.map(version)}),
+  merchant: async () => ({label: '川普', versions: [version(NPCS.find(npc => npc.id === 'merchant'))]}),
+});
+export async function listGroups(list = LOBBY_LIST) {
+  const groups = [];
+  for (const {id, versions: wanted} of list) {
+    const group = await GROUPS[id]?.();
+    const versions = group?.versions.filter(item => !wanted || wanted.includes(item.id)) ?? [];
+    if (versions.length) groups.push({id, label: group.label, versions});
+  }
+  return groups;
 }
 
 // pick('rotate') = the sin of today's Taipei weekday (the manifest's weekdayTimezone; the default while the player has chosen nothing);
@@ -134,5 +151,5 @@ export async function pick(id, {now = new Date()} = {}) {
     const found = kafraFilms(await once('kafra', () => fetchJson(KAFRA_MANIFEST))), index = found?.films.findIndex(film => 'kafra:' + film.id === id) ?? -1;
     return index < 0 ? null : kafraShow(id.slice(6), index, found.films.length);
   }
-  return sins.find(sin => sin.id === id) ?? VALKYRIES.find(film => film.id === id) ?? NPCS.find(npc => npc.id === id) ?? null;
+  return sins.find(sin => sin.id === id) ?? DRACONIA.find(show => show.id === id) ?? VALKYRIES.find(film => film.id === id) ?? NPCS.find(npc => npc.id === id) ?? null;
 }

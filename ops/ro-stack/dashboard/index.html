@@ -297,10 +297,10 @@
             <button id="topBarZeny" class="top-bar-chip top-bar-zeny glass-pane" type="button" aria-expanded="false" title="Zeny（點一下看完整數字）">—</button>
             <span id="topBarTokens" class="top-bar-chip top-bar-tokens glass-pane" title="轉蛋代幣" aria-label="轉蛋代幣" hidden><b id="topBarTokenCount">—</b></span>
           </div>
-          <p id="topBarExp" class="top-bar-chip top-bar-exp glass-pane" aria-label="等級與經驗">
-            <span class="top-bar-lv"><span id="topBarBaseLabel">Lv —</span> <b id="topBarBaseExp">—</b></span>
-            <span class="top-bar-jlv"><span id="topBarJobLabel">JLv —</span> <b id="topBarJobExp">—</b></span>
-          </p>
+          <button id="topBarExp" class="top-bar-chip top-bar-exp glass-pane" type="button" aria-label="等級與經驗" aria-expanded="false">
+            <span class="top-bar-lv"><span class="top-bar-seg"><span id="topBarBaseLabel">Lv —</span> <b id="topBarBaseExp" class="top-bar-pct">—</b></span><i class="top-bar-bar"><u id="topBarBaseBar"></u></i></span>
+            <span class="top-bar-jlv"><span class="top-bar-seg"><span id="topBarJobLabel">Job —</span> <b id="topBarJobExp" class="top-bar-pct">—</b></span><i class="top-bar-bar"><u id="topBarJobBar"></u></i></span>
+          </button>
         </div>
         <div class="top-bar-actions">
           <span id="topBarStatus" class="top-bar-status" hidden></span>
