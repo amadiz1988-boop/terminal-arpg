@@ -16,18 +16,18 @@ const read = r => fs.readFileSync(path.join(repo, r), 'utf8');
 // r3c (user 10/30): the rail is 拍賣場, 組隊, 排行榜 in this order, drawn exactly like the bottom bar's keys (no panel, no key plate, the same
 // colour/shadow/size, an outline icon that turns solid while pressed) and every entry is equally bright: 即將開放 is only the notice on tap.
 const RAIL = ['拍賣場', '組隊', '排行榜'];
-const VIEWPORTS = [
+export const VIEWPORTS = [
   {name: 'iphone-393x852', width: 393, height: 852, mobile: true, insets: {top: 59, bottom: 34, left: 0, right: 0}},
   {name: 'android-412x915', width: 412, height: 915, mobile: true, insets: {top: 0, bottom: 0, left: 0, right: 0}},
   {name: 'phone-landscape-740x230', width: 740, height: 230, mobile: true, insets: {top: 0, bottom: 21, left: 47, right: 47}, short: true},
   {name: 'desktop-1440x900', width: 1440, height: 900, mobile: false, insets: null},
 ];
 
-export async function runSideRailChecks({transform = (_p, text) => text, shotDir = null} = {}) {
+export async function runSideRailChecks({transform = (_p, text) => text, shotDir = null, viewports = VIEWPORTS} = {}) {
   const realPage = {index: read('ops/ro-stack/dashboard/index.html'), registry: read('ops/ro-stack/dashboard/world-tree/registry.generated.mjs')};
   const browser = await chromium.launch();
   try {
-    for (const vp of VIEWPORTS) {
+    for (const vp of viewports) {
       const fixture = createFixture({realPage, services: []});
       await new Promise(resolve => fixture.server.listen(0, '127.0.0.1', resolve));
       const context = await browser.newContext({viewport: {width: vp.width, height: vp.height}, isMobile: vp.mobile, hasTouch: vp.mobile});
@@ -92,7 +92,7 @@ export async function runSideRailChecks({transform = (_p, text) => text, shotDir
         assert.ok(edge >= Math.max(4, inset.right) - 0.5, label + `rail keeps max(4px, right inset) from the edge (got ${edge})`);
         assert.ok(edge <= Math.max(4, inset.right) + 0.5, label + `rail hugs the right edge (got ${edge})`);
         assert.ok(m.rail.top >= inset.top + 44, label + 'rail starts below the top bar area');
-        assert.ok(m.rail.bottom <= (vp.mobile ? m.bar.top : m.innerHeight) - 8 + 0.5, label + 'rail stops 8px above the bottom bar');
+        assert.ok(m.rail.bottom <= (vp.mobile ? m.bar.top : m.innerHeight) - 8 + 0.5, label + `rail stops 8px above the bottom bar (rail bottom ${m.rail.bottom}, bar top ${m.bar.top})`);
         if (vp.short) {
           // Not enough height for three entries: the rail scrolls by itself and the last entry is still reachable.
           assert.ok(m.rail.scrolls, label + 'a short screen makes the rail scroll vertically');

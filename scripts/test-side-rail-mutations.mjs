@@ -2,7 +2,7 @@
 // Nothing is written to the product directory (LESSONS C8); the browser is served the mutated text via request interception.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {runSideRailChecks} from './lib/side-rail-check.mjs';
+import {runSideRailChecks, VIEWPORTS} from './lib/side-rail-check.mjs';
 
 const SOON = 'aria-disabled="true" data-icon="auction">';
 const KEYS = '.side-rail-item { flex: none; }';
@@ -37,7 +37,8 @@ for (const [name, pathname, from, to] of MUTANTS) {
       applied++;
       return text.replace(from, to);
     };
-    await assert.rejects(runSideRailChecks({transform}), error => {
+    // one phone viewport per mutant: the 740x230 size is red on its own (REPORT I9), so a failure there would not prove a kill
+    await assert.rejects(runSideRailChecks({transform, viewports: [VIEWPORTS[0]]}), error => {
       console.log(`  killed by: ${String(error.message).split('\n')[0]}`);
       return !/mutation anchor not found/.test(error.message);
     }, 'the behaviour checks must fail on this mutant');
