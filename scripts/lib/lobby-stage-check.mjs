@@ -102,7 +102,8 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
       {
         const {context, page, login} = await session(vp);
         const requests = [];
-        page.on('request', r => requests.push(r.url()));
+        // The playing film keeps issuing media range requests by itself; only script-visible traffic (fetch, XHR, navigation) counts.
+        page.on('request', r => { if (['fetch', 'xhr', 'document'].includes(r.resourceType())) requests.push(r.url()); });
         await login();
         await showing(page, 'envy');
         const first = await film(page);
