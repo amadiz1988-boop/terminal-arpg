@@ -13,10 +13,10 @@
 // Fail closed: a manifest with a missing or malformed field drops that sin (a bad shared field drops
 // all seven); nothing is substituted, so the lobby shows an empty stage instead of a wrong film.
 import {filmStage} from './film-stage.mjs';
-import {valkyrieStage} from './valkyrie-film.mjs';
+import {valkyrieStage, VALKYRIE_FILMS} from './valkyrie-film.mjs';
 import {cardAlchemistStage} from './card-alchemist-film.mjs';
 import {kafraFilm} from './kafra-film.mjs';
-import {resolveKafraTheme, isKafraFilmTheme, takeKafraFilm} from './kafra-themes.mjs';
+import {resolveKafraTheme, isKafraFilmTheme, takeKafraFilm, kafraThemes, kafraImageUrl} from './kafra-themes.mjs';
 import {merchantFilm, merchantCheer} from './krm-frozen-shared.mjs';
 
 const ASSET_ROOT = '/api/auction/assets/';
@@ -75,44 +75,62 @@ function sinShowcases(manifest, layout) {
     if (subject === null) continue;
     const film = {id, src: ASSET_ROOT + sin.video, poster: ASSET_ROOT + sin.poster};
     shows.push({
-      id, kind: 'sin', label: sin.name, weekday,
+      id, kind: 'sin', label: sin.name, weekday, poster: film.poster,
       mount: async (scene, {onShockWindow} = {}) => bindShock(scene, filmStage(scene, {film, timing, ambient: 'full-loop', music: false, className: 'lobby', focus: {idle: sin.idleFocus, shock: sin.shockFocus}, focusMode: 'subject', subject, onShockWindow})),
     });
   }
   return shows.sort((a, b) => a.weekday - b.weekday);
 }
 
+// Versions inside a group (r3c): one id each. Kafra's films are 'kafra:<film id>' (the manifest's own ids), the valkyries 'valkyrie:<id>'; a group with one
+// version keeps its plain id ('card-alchemist', 'merchant'). Labels are the manifest's id (a code): the user has not named them, so nothing here invents a name.
+const kafraFilms = manifest => { const theme = resolveKafraTheme(manifest, null); return isKafraFilmTheme(manifest, theme) ? {theme, films: kafraThemes(manifest).find(t => t.id === theme).films} : null; };
+const kafraShow = (filmId, index, count) => Object.freeze({id: 'kafra:' + filmId, kind: 'npc', label: filmId, mount: async scene => {
+  const manifest = await once('kafra', () => fetchJson(KAFRA_MANIFEST));
+  const found = kafraFilms(manifest);
+  const pick = found ? takeKafraFilm(manifest, found.theme, null, () => (index + 0.5) / count) : null; // rotation null: the index is exactly the film asked for
+  if (!pick || pick.film.id !== filmId) return null;
+  const video = kafraFilm(pick, scene, {music: false});
+  scene.classList.add('kafra-film-scene'); scene.prepend(video);
+  return bindShock(scene, {video, shock: () => video.kafraShock(), dispose: () => { video.merchantCleanup(); releaseVideo(video); }});
+}});
+const valkyrieShow = film => Object.freeze({id: 'valkyrie:' + film.id, kind: 'npc', label: film.id, poster: film.poster, mount: async scene => bindShock(scene, valkyrieStage(scene, {pick: film, music: false}))});
 const NPCS = Object.freeze([
-  {id: 'kafra', label: '卡普拉', mount: async scene => {
-    const manifest = await once('kafra', () => fetchJson(KAFRA_MANIFEST));
-    const theme = resolveKafraTheme(manifest, null);
-    const pick = isKafraFilmTheme(manifest, theme) ? takeKafraFilm(manifest, theme, null) : null;
-    if (!pick) return null;
-    const video = kafraFilm(pick, scene, {music: false});
-    scene.classList.add('kafra-film-scene'); scene.prepend(video);
-    return bindShock(scene, {video, shock: () => video.kafraShock(), dispose: () => { video.merchantCleanup(); releaseVideo(video); }});
-  }},
   {id: 'card-alchemist', label: '五疼遊戲', mount: async scene => bindShock(scene, cardAlchemistStage(scene, {music: false}))},
-  {id: 'valkyrie', label: '女武神', mount: async scene => bindShock(scene, valkyrieStage(scene, {music: false}))},
   {id: 'merchant', label: '川普', mount: async scene => {
     const video = merchantFilm({music: false});
     scene.prepend(video);
     return bindShock(scene, {video, shock: () => merchantCheer(video), dispose: () => { video.merchantCleanup(); releaseVideo(video); }});
   }},
 ].map(npc => Object.freeze({...npc, kind: 'npc'})));
+const VALKYRIES = Object.freeze(VALKYRIE_FILMS.map(valkyrieShow));
 
-// Showcases in menu order: today's rotation first, then the seven sins by weekday, then the NPCs.
-// No sins at all (manifest missing or broken) means no rotation entry either.
-export async function listShowcases() {
+// The list's groups in menu order (r3c): 七大罪, 卡普拉, 五疼遊戲, 女武神, 川普. Each group lists its versions {id, label, poster?} (poster = the thumbnail on the
+// second layer). A group the data cannot give right now (no sins manifest, no Kafra film theme) is left out; nothing is substituted.
+// Draconia is not here: its films are not in this branch yet (they come with the makeup package).
+export async function listGroups() {
   const sins = sinShowcases(await loadSinManifest(), await loadLayout());
-  return [...(sins.length ? [{id: 'rotate', kind: 'rotate', label: '今日輪替'}] : []), ...sins, ...NPCS];
+  const manifest = await once('kafra', () => fetchJson(KAFRA_MANIFEST)), kafra = kafraFilms(manifest);
+  const version = show => ({id: show.id, label: show.label, ...(show.poster ? {poster: show.poster} : {})});
+  const [alchemist, merchant] = ['card-alchemist', 'merchant'].map(id => version(NPCS.find(npc => npc.id === id)));
+  return [
+    ...(sins.length ? [{id: 'sins', label: '七大罪', versions: sins.map(version)}] : []),
+    ...(kafra ? [{id: 'kafra', label: '卡普拉', versions: kafra.films.map(film => ({id: 'kafra:' + film.id, label: film.id, poster: kafraImageUrl(manifest, kafra.theme, {file: film.poster})}))}] : []),
+    {id: 'card-alchemist', label: '五疼遊戲', versions: [alchemist]},
+    {id: 'valkyrie', label: '女武神', versions: VALKYRIES.map(version)},
+    {id: 'merchant', label: '川普', versions: [merchant]},
+  ];
 }
 
-// pick('rotate') = the sin of today's Taipei weekday (the manifest's weekdayTimezone); pick(id) = that
-// showcase; anything unknown or not valid right now = null (the caller shows an empty stage).
+// pick('rotate') = the sin of today's Taipei weekday (the manifest's weekdayTimezone; the default while the player has chosen nothing);
+// pick(id) = that version; anything unknown or not valid right now = null (the caller shows an empty stage).
 export async function pick(id, {now = new Date()} = {}) {
   const manifest = await loadSinManifest();
   const sins = sinShowcases(manifest, await loadLayout());
   if (id === 'rotate') { const day = weekdayIn(manifest?.weekdayTimezone, now); return sins.find(sin => sin.weekday === day) ?? null; }
-  return sins.find(sin => sin.id === id) ?? NPCS.find(npc => npc.id === id) ?? null;
+  if (typeof id === 'string' && id.startsWith('kafra:')) {
+    const found = kafraFilms(await once('kafra', () => fetchJson(KAFRA_MANIFEST))), index = found?.films.findIndex(film => 'kafra:' + film.id === id) ?? -1;
+    return index < 0 ? null : kafraShow(id.slice(6), index, found.films.length);
+  }
+  return sins.find(sin => sin.id === id) ?? VALKYRIES.find(film => film.id === id) ?? NPCS.find(npc => npc.id === id) ?? null;
 }

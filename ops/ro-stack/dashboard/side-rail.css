@@ -1,5 +1,6 @@
-/* G8L-211 P1-D lobby side rail (DESIGN 6.4). Fixed to the right edge, between the top bar area and the bottom bar; scrolls
- * itself when the screen is too short. Glass comes from .glass-pane; edge and gap come from the shared variables. */
+/* G8L-211 P1-D lobby side rail (DESIGN 6.4), r3c: three keys (拍賣場, 組隊, 排行榜) on the right edge with NO panel behind them. They are the same
+ * keys as the bottom bar on a phone (.ui-key in mobile-nav.css: colour, shadow, sizes, outline/solid icon), so this file only places them.
+ * Between the top bar area and the bottom bar; scrolls itself when the screen is too short. Edge and gap come from the shared variables. */
 .side-rail {
   position: fixed;
   z-index: 15;
@@ -9,32 +10,12 @@
   display: flex;
   flex-direction: column;
   gap: var(--card-gap);
-  padding: 4px;
-  border-radius: 24px;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
 }
 .side-rail::-webkit-scrollbar { display: none; }
-.side-rail-item {
-  flex: none;
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: 1px;
-  width: 48px;
-  min-height: 48px;
-  padding: 2px 0;
-  border: 0;
-  border-radius: 20px;
-  background: transparent;
-  color: var(--glass-ink, #1c2a3a);
-  font: 600 10px/1.1 var(--glass-font, sans-serif);
-  cursor: pointer;
-}
-.side-rail-item:active { background: rgb(255 255 255 / 45%); }
-.side-rail-item[aria-disabled="true"] { opacity: 0.5; filter: grayscale(1); }
-.side-rail-ico svg { display: block; }
+.side-rail-item { flex: none; }
 .side-rail-hint {
   position: fixed;
   z-index: 16;

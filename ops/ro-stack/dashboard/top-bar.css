@@ -143,7 +143,7 @@
   height: 32px;
   border: 1px solid rgb(255 255 255 / 60%);
   border-radius: 50%;
-  background: rgb(255 255 255 / 45%);
+  background: var(--glass-pane-fill, rgb(255 255 255 / 45%));
   -webkit-backdrop-filter: blur(12px) saturate(160%);
   backdrop-filter: blur(12px) saturate(160%);
   box-shadow: 0 2px 8px rgb(10 20 40 / 25%);

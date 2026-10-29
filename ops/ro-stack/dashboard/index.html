@@ -947,7 +947,7 @@
         ><button data-tab="rankings">排行榜</button
         ><button data-tab="mail">郵件<span id="mainMailBadge" aria-label="郵件提醒"></span></button>
       </nav>
-      <section id="lobby" class="panel active" aria-label="大廳"><nav class="side-rail glass-pane" aria-label="大廳捷徑"><button type="button" class="side-rail-item" data-tab="rankings"><span class="side-rail-ico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3"/></svg></span><span class="side-rail-lbl">排行榜</span></button><button type="button" class="side-rail-item" aria-disabled="true"><span class="side-rail-ico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4l6 6M4 20l8-8M9 9l6 6M12 6l6 6-3 3-6-6z"/></svg></span><span class="side-rail-lbl">拍賣場</span></button><button type="button" class="side-rail-item" aria-disabled="true"><span class="side-rail-ico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M15 14.5c3 0 6 1.5 6 5.5"/></svg></span><span class="side-rail-lbl">組隊</span></button></nav><p class="side-rail-hint glass-pane" role="status"></p></section>
+      <section id="lobby" class="panel active" aria-label="大廳"><nav class="side-rail" aria-label="大廳捷徑"><button type="button" class="ui-key ui-swap side-rail-item" aria-disabled="true" data-icon="auction"><span class="nav-ico side-rail-ico"></span><span class="nav-lbl side-rail-lbl">拍賣場</span></button><button type="button" class="ui-key ui-swap side-rail-item" aria-disabled="true" data-icon="party"><span class="nav-ico side-rail-ico"></span><span class="nav-lbl side-rail-lbl">組隊</span></button><button type="button" class="ui-key ui-swap side-rail-item" data-tab="rankings" data-icon="rankings"><span class="nav-ico side-rail-ico"></span><span class="nav-lbl side-rail-lbl">排行榜</span></button></nav><p class="side-rail-hint glass-pane" role="status"></p></section>
       <section id="hunt" class="panel" data-pet-anchor="automation">
         <div class="hunt-toolbar">
           <div class="ro-subtabs" role="tablist" aria-label="掛機" data-subtabs="hunt">
@@ -1421,6 +1421,7 @@
     <script src="/minimap-presence.js" defer></script>
     <script src="/odin-eye.js" defer></script>
     <script type="module" src="/hunt-settings.js"></script>
+    <script src="/ui-icons.js" defer></script>
     <script type="module" src="/lobby-stage.mjs"></script>
     <script type="module" src="/side-rail.mjs"></script>
     <script src="/panel-subtabs.js" defer></script>

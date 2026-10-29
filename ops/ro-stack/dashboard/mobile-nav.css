@@ -9,35 +9,9 @@ body.nav-sheet-mode #game .tabs > button:not(.nav-primary) { display: none !impo
   body.nav-sheet-mode.chat-typing #game .tabs { display: none !important; }
 }
 
-/* Phone bar: icon-over-label key look. */
-body.nav-float #game .tabs > button {
-  display: flex !important;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  min-height: calc(var(--bottom-bar-h) - 10px);
-  padding: 4px 0 !important;
-  border: 0 !important;
-  border-radius: 14px !important;
-  background: transparent !important;
-  box-shadow: none !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-  color: #6b7280 !important;
-  text-shadow: none !important;
-  font-weight: 600 !important;
-  transition: background 0.25s ease, color 0.25s ease, transform 0.15s ease;
-}
-body.nav-float #game .tabs > button:active { transform: scale(0.94); }
-body.nav-float #game .tabs .nav-ico { display: grid; place-items: center; }
-body.nav-float #game .tabs .nav-ico svg { width: 25px; height: 25px; }
-body.nav-float #game .tabs .nav-lbl { font-size: 10.5px; line-height: 1.1; letter-spacing: 0.02em; }
-
-/* Phone keys (P1-I): no panel behind them (no background, border, radius or shadow), five keys over the page, the Home-indicator inset kept
- * free below them. Sizes follow the NIKKE screenshot on a 393px screen: hit area 64px tall (the selected line on its top edge), icon 38px, label
- * 13px bold ending 2px above the inset, first/last key centres 24.6px + half a key in from the edge (6.25vw side padding). The container ignores
- * taps; only the keys take them. Only the ::after gradient darkens the page bottom so the labels stay readable. */
+/* Phone bar (P1-I): five keys over the page, the Home-indicator inset kept free below them. The container ignores taps; only the keys take them.
+ * First/last key centres are 24.6px + half a key in from the edge on a 393px screen (6.25vw side padding). Only the ::after gradient darkens the
+ * page bottom so the labels stay readable. The key look itself is the shared block below. */
 body.nav-float #game .tabs {
   display: grid !important;
   grid-template-columns: repeat(5, 1fr) !important;
@@ -70,26 +44,51 @@ body.nav-float #game .tabs::after {
   pointer-events: none;
   background: linear-gradient(to top, rgb(6 4 16 / 80%) 0%, rgb(6 4 16 / 58%) 40%, rgb(6 4 16 / 22%) 75%, rgb(6 4 16 / 0%) 100%);
 }
-body.nav-float #game .tabs > button {
+/* The key look, one rule set (P1-I NIKKE look, r3c shared): the five bottom keys on a phone AND every lobby key (right rail 拍賣場/組隊/排行榜,
+ * left 展示/隱藏) are this. No panel behind them (no background, border, radius or shadow); hit area 64px tall (the selected line on its top
+ * edge), icon 38px, label 13px bold, colours/shadows below. Lobby keys carry class ui-key; the bottom keys are the .tabs buttons. The icon is a
+ * paired outline/solid drawing (ui-icons.js): outline normally, solid while the key is the current page / current mode / pressed (finger down). */
+body.nav-float #game .tabs > button,
+#game .ui-key {
   position: relative;
+  display: flex !important;
+  flex-direction: column;
+  align-items: center;
   justify-content: flex-start;
   gap: 4px;
   height: 64px;
   min-height: 64px;
   box-sizing: border-box;
   padding: 4px 0 2px !important;
+  border: 0 !important;
   border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
   color: #aeb3bd !important;
   font-weight: 700 !important;
   text-shadow: 0 1px 3px rgb(0 0 0 / 75%) !important;
   pointer-events: auto;
+  cursor: pointer;
+  transition: color 0.25s ease, transform 0.15s ease;
 }
-body.nav-float #game .tabs .nav-ico svg { width: 38px; height: 38px; filter: drop-shadow(0 1px 2px rgb(0 0 0 / 60%)); }
-body.nav-float #game .tabs .nav-lbl { font-size: 13px; line-height: 16px; letter-spacing: 0; }
+#game .ui-key { width: 64px; font-family: -apple-system, 'SF Pro Text', 'PingFang TC', 'Microsoft JhengHei', sans-serif; }
+body.nav-float #game .tabs > button:active, #game .ui-key:active { transform: scale(0.94); }
+body.nav-float #game .tabs .nav-ico, #game .ui-key .nav-ico { display: grid; place-items: center; }
+body.nav-float #game .tabs .nav-ico svg, #game .ui-key .nav-ico svg { width: 38px; height: 38px; filter: drop-shadow(0 1px 2px rgb(0 0 0 / 60%)); }
+body.nav-float #game .tabs .nav-lbl, #game .ui-key .nav-lbl { font-size: 13px; line-height: 16px; letter-spacing: 0; }
+/* The current page / mode / open flyout, same on all keys: white text, a line on the top edge. */
 body.nav-float #game .tabs > button.active,
-body.nav-float #game .tabs > button[aria-selected='true'] { color: #fff !important; }
+body.nav-float #game .tabs > button[aria-selected='true'],
+#game .ui-key.is-on,
+#game .ui-key[aria-expanded='true'],
+#game .ui-key[aria-pressed='true'] { color: #fff !important; }
 body.nav-float #game .tabs > button.active::before,
-body.nav-float #game .tabs > button[aria-selected='true']::before {
+body.nav-float #game .tabs > button[aria-selected='true']::before,
+#game .ui-key.is-on::before,
+#game .ui-key[aria-expanded='true']::before,
+#game .ui-key[aria-pressed='true']::before {
   content: '';
   position: absolute;
   top: 0;
@@ -99,6 +98,11 @@ body.nav-float #game .tabs > button[aria-selected='true']::before {
   margin-left: -27px;
   background: #fff;
 }
+/* Outline <-> solid: an element with class ui-swap shows the solid drawing of its icon pair while it is the current page / mode, open, pressed
+ * (:active covers a finger or mouse held down) and the outline drawing otherwise; never one painted over the other. */
+.ui-ico .ico-f { display: none; }
+.ui-swap:is(.active, .is-on, [aria-selected='true'], [aria-current='page'], [aria-pressed='true'], [aria-expanded='true'], :active) .ui-ico .ico-r { display: none; }
+.ui-swap:is(.active, .is-on, [aria-selected='true'], [aria-current='page'], [aria-pressed='true'], [aria-expanded='true'], :active) .ui-ico .ico-f { display: inline; }
 
 /* G8L-212 iPhone Safari: inputs under 16px trigger a focus zoom that persists across the
    single-page login, select and game views; keep page edges inside the safe area. */

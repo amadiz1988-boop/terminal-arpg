@@ -876,6 +876,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "ui-icons.js",
+    "kind": "前端需要"
+  },
+  {
     "path": "ui-theme.css",
     "kind": "前端需要"
   },

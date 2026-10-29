@@ -358,6 +358,7 @@ const browserFiles = [
   "teleport-reason-messages.mjs",
   "top-bar.css",
   "top-bar.mjs",
+  "ui-icons.js",
   "ui-theme.css",
   "ui-theme.js",
   "valkyrie-film.css",

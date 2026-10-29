@@ -71,20 +71,7 @@
     for (const type of ['focus', 'blur']) chatInput.addEventListener(type, scheduleChat);
     for (const type of ['resize', 'scroll']) window.visualViewport?.addEventListener(type, scheduleChat);
   }
-  const svg = (d) => '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>';
-  const icons = {
-    hunt: svg('<path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/><path d="M14.5 6.5L18 3h3v3l-3.5 3.5M5 14l4 4M7 17l-3 3M3 19l2 2"/>'),
-    quests: svg('<path d="M12 21v-8"/><path d="M12 13c-4 0-7-2.5-7-6 2 .3 3.5-.5 4.5-2C10.5 6 11 6 12 3c1 3 1.5 3 2.5 2 1 1.5 2.5 2.3 4.5 2 0 3.5-3 6-7 6z"/><path d="M8 21h8"/>'),
-    lobby: svg('<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>'),
-    equipment: svg('<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/>'),
-    inventory: svg('<path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>'),
-    refine: svg('<path d="M14 4l6 6-3 3-6-6z"/><path d="M11 7l-7 7 3 3 7-7"/><path d="M4 21h8"/>'),
-    merchant: svg('<path d="M3 4h2l2.2 10.5h10.3L20 7H6.2"/><circle cx="9" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>'),
-    kafra: svg('<path d="M4 8l8-4 8 4v9l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v9"/>'),
-    mapInfo: svg('<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>'),
-    rankings: svg('<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7"/>'),
-    mail: svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 6l9 7 9-7"/>'),
-  };
+  // Icons are the paired outline/solid set in ui-icons.js (shared with the lobby keys); a key shows its solid drawing while current or pressed (mobile-nav.css .ui-swap).
   let mailSummary = {count:Number(game.dataset.auctionMailCount) || 0, unread:Number(game.dataset.auctionMailUnread) || 0};
   const paintMailBadge = button => {
     if (button.dataset.tab !== 'mail') return;
@@ -101,7 +88,8 @@
     for (const button of game.querySelectorAll('.tabs button')) paintMailBadge(button);
   });
   const decorate = (button, key, label) => {
-    button.innerHTML = '<span class="nav-ico">' + (icons[key] || '') + '</span><span class="nav-lbl">' + label + '</span>';
+    button.classList.add('ui-swap');
+    button.innerHTML = '<span class="nav-ico">' + (globalThis.UiIcons?.svg(key) ?? '') + '</span><span class="nav-lbl">' + label + '</span>';
     paintMailBadge(button);
   };
   const buttons = [...tabs.querySelectorAll('button[data-tab]')];

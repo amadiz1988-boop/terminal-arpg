@@ -7,7 +7,7 @@
 /* Every showcase video (sin films and NPC stages) fills the stage; a sin film also carries its own object-position. */
 .lobby-stage > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
 
-/* Controls: top left, under the top bar. */
+/* Controls: top left, under the top bar. Two keys (展示, 隱藏) drawn like the bottom bar's keys (.ui-key, mobile-nav.css); 展示 unfolds the glass flyout to its right. */
 .lobby-controls {
   position: fixed;
   z-index: 15;
@@ -18,32 +18,130 @@
   align-items: flex-start;
   gap: var(--card-gap);
 }
-/* Short landscape screens (height <= 300px): a column of three would run under the bottom bar, so the same controls sit in one row. */
+/* Short landscape screens (height <= 300px): a column of two would run under the bottom bar, so the same keys sit in one row. */
 @media (max-height: 300px) { .lobby-controls { flex-direction: row; align-items: center; } }
-.lobby-modes { display: flex; padding: 3px; border-radius: 22px; }
-.lobby-controls button {
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0 12px;
+.lobby-flyout {
+  position: absolute;
+  left: calc(64px + 6px);
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--card-gap);
+}
+.lobby-flyout[hidden], .lobby-list[hidden] { display: none; }
+/* The three mode buttons: dark text on the glass (the keys on the film are light text; the glass is light). */
+.lobby-panel { display: flex; padding: 4px; border-radius: 22px; }
+.lobby-pane-btn {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  width: 58px;
+  min-height: 52px;
+  padding: 2px 0;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
   color: var(--glass-ink, #1c2a3a);
-  font: 600 13px/1.1 var(--glass-font, sans-serif);
+  font: 600 11px/1.1 var(--glass-font, sans-serif);
   cursor: pointer;
 }
-/* Buttons inside a glass group are flat; the 換展示 and eye buttons are glass panes themselves. */
-.lobby-controls .lobby-mode-btn, .lobby-controls .lobby-menu-item { border: 0; border-radius: 20px; background: transparent; }
-.lobby-controls .lobby-switch { border-radius: 24px; }
-.lobby-controls .lobby-eye { display: grid; place-items: center; padding: 0; border-radius: 24px; }
-.lobby-controls .is-on { background: rgb(255 255 255 / 75%); }
-.lobby-controls button[aria-disabled="true"] { opacity: 0.5; filter: grayscale(1); }
-.lobby-controls button:active { background: rgb(255 255 255 / 45%); }
-.lobby-switch[hidden] { display: none; }
-.lobby-menu { display: flex; flex-direction: column; min-width: 140px; max-height: 50dvh; padding: 4px; border-radius: 22px; overflow-y: auto; overscroll-behavior: contain; }
-.lobby-menu[hidden] { display: none; }
-.lobby-controls .lobby-menu-item { justify-content: flex-start; text-align: left; border-radius: 16px; }
-.lobby-controls .lobby-menu-item[aria-current="true"] { background: rgb(255 255 255 / 75%); }
-.lobby-hint { margin: 0; padding: 8px 14px; border-radius: 20px; font: 600 12px/1.2 var(--glass-font, sans-serif); color: var(--glass-ink, #1c2a3a); opacity: 0; pointer-events: none; }
+.lobby-pane-ico svg { display: block; width: 28px; height: 28px; }
+.lobby-pane-btn.is-on { background: rgb(255 255 255 / 55%); }
+/* A greyed-out look is gone (r3c): 我的角色 is as bright as the others and only announces 即將開放 when tapped. */
+.lobby-list {
+  box-sizing: border-box;
+  width: min(264px, calc(100vw - 64px - 6px - 64px - 20px));
+  max-height: min(60dvh, calc(100dvh - var(--top-bar-h) - var(--bottom-bar-h) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 120px));
+  padding: 4px;
+  border-radius: 22px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  color: var(--glass-ink, #1c2a3a);
+  font: 600 14px/1.2 var(--glass-font, sans-serif);
+}
+.lobby-row { display: flex; align-items: center; border-radius: 14px; }
+.lobby-item, .lobby-back {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.lobby-item:active, .lobby-back:active, .lobby-pane-btn:active { background: rgb(255 255 255 / 45%); }
+.lobby-item[aria-current="true"] { background: rgb(255 255 255 / 55%); }
+.lobby-item-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lobby-item-now { flex: none; font-size: 11px; font-weight: 700; opacity: 0.8; }
+.lobby-item-more { flex: none; font-size: 18px; opacity: 0.7; }
+.lobby-back { gap: 10px; min-height: 40px; }
+.lobby-back-arrow { flex: none; font-size: 12px; opacity: 0.8; }
+.lobby-back-name { font-weight: 700; }
+.lobby-note { margin: 0; padding: 0 8px 4px; font-size: 11px; font-weight: 500; opacity: 0.8; }
+/* Fixed size so a late-loading poster never moves the rows. */
+.lobby-thumb { flex: none; display: block; width: 44px; height: 28px; border-radius: 6px; object-fit: cover; background: rgb(28 42 58 / 20%); }
+/* The check ring: solid with a tick = every version in the random pool, half = some, empty = none. */
+.lobby-check {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.lobby-check::before {
+  content: '';
+  position: absolute;
+  inset: 12px;
+  box-sizing: border-box;
+  border: 2px solid var(--glass-ink, #1c2a3a);
+  border-radius: 50%;
+}
+.lobby-check[data-state='all']::before { background: #2f6fd6; border-color: #2f6fd6; }
+.lobby-check[data-state='some']::before { background: linear-gradient(90deg, #2f6fd6 50%, transparent 50%); border-color: #2f6fd6; }
+.lobby-check[data-state='all']::after {
+  content: '';
+  position: absolute;
+  left: 17px;
+  top: 15px;
+  width: 6px;
+  height: 11px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.lobby-hint {
+  position: fixed;
+  z-index: 16;
+  left: 50%;
+  bottom: calc(var(--bottom-bar-h) + env(safe-area-inset-bottom) + 16px);
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 20px;
+  font: 600 12px/1.2 var(--glass-font, sans-serif);
+  color: var(--glass-ink, #1c2a3a);
+  opacity: 0;
+  pointer-events: none;
+}
 .lobby-hint.show { animation: lobby-hint-fade 2.4s ease-out forwards; }
 @keyframes lobby-hint-fade { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+/* Glass that floats over the film is more see-through than the shared 30%: the one shared fill (--glass-pane-fill, game-glass.css) is set here
+ * and nowhere else, on the lobby's glass pieces only (top bar capsules and buttons, the flyout, the chat icon). Other pages keep the default. */
+body.lobby-live :is(#game > #topBar :is(.top-bar-avatar, .top-bar-name, .top-bar-chip, .top-bar-icon, .quick-audio), .lobby-panel, .lobby-list, .lobby-hint, .chat-dock-icon) {
+  --glass-pane-fill: rgb(255 255 255 / 16%);
+}
 
 /* The lobby's chrome: top bar, chat icon (expanded or not), bottom bar with 更多, right rail, and the controls above.
  * Two states act on it through variables set on <body>: the eye (hidden) and the shock segment (stepped back: smaller and
