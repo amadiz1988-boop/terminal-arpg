@@ -5,7 +5,7 @@ export function mountLobbyStage(panel) {
   const stage = document.createElement('div');
   stage.className = 'lobby-stage';
   stage.dataset.lobbyMode = 'background';
-  panel.replaceChildren(stage);
+  panel.prepend(stage); // the side rail (P1-D) lives in the same panel
   return { stage, dispose: () => stage.remove() };
 }
 const panel = typeof document === 'undefined' ? null : document.getElementById('lobby');

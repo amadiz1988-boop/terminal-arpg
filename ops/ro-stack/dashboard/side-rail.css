@@ -1,0 +1,53 @@
+/* G8L-211 P1-D lobby side rail (DESIGN 6.4). Fixed to the right edge, between the top bar area and the bottom bar; scrolls
+ * itself when the screen is too short. Glass comes from .glass-pane; edge and gap come from the shared variables. */
+.side-rail {
+  position: fixed;
+  z-index: 15;
+  right: max(4px, var(--edge-x-right), env(safe-area-inset-right));
+  top: calc(var(--top-bar-h) + env(safe-area-inset-top) + 8px);
+  max-height: calc(100dvh - var(--top-bar-h) - var(--bottom-bar-h) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px);
+  display: flex;
+  flex-direction: column;
+  gap: var(--card-gap);
+  padding: 4px;
+  border-radius: 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.side-rail::-webkit-scrollbar { display: none; }
+.side-rail-item {
+  flex: none;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 1px;
+  width: 48px;
+  min-height: 48px;
+  padding: 2px 0;
+  border: 0;
+  border-radius: 20px;
+  background: transparent;
+  color: var(--glass-ink, #1c2a3a);
+  font: 600 10px/1.1 var(--glass-font, sans-serif);
+  cursor: pointer;
+}
+.side-rail-item:active { background: rgb(255 255 255 / 45%); }
+.side-rail-item[aria-disabled="true"] { opacity: 0.5; filter: grayscale(1); }
+.side-rail-ico svg { display: block; }
+.side-rail-hint {
+  position: fixed;
+  z-index: 16;
+  left: 50%;
+  bottom: calc(var(--bottom-bar-h) + env(safe-area-inset-bottom) + 16px);
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 8px 18px;
+  border-radius: 20px;
+  color: var(--glass-ink, #1c2a3a);
+  font: 600 14px/1.2 var(--glass-font, sans-serif);
+  pointer-events: none;
+  visibility: hidden;
+}
+.side-rail-hint.show { animation: side-rail-hint 2.4s steps(1, end) forwards; }
+@keyframes side-rail-hint { from { visibility: visible; } to { visibility: hidden; } }
