@@ -56,12 +56,13 @@ export async function runSubjectChecks({transform = (_p, text) => text, viewport
   const origin = `http://127.0.0.1:${fixture.server.address().port}/`;
   const errors = [], evidence = [];
   try {
-    const session = async (vp, manifestBody) => {
+    const session = async (vp, manifestBody, {noLayout = false} = {}) => {
       const context = await browser.newContext({viewport: {width: vp.width, height: vp.height}, isMobile: vp.mobile, hasTouch: vp.mobile});
       await context.route(/\/(index\.html)?$|\/(lobby-stage\.(mjs|css)|film-stage\.mjs|lobby-npc-registry\.mjs)(\?.*)?$/, async route => {
         const pathname = new URL(route.request().url()).pathname, response = await route.fetch();
         await route.fulfill({response, body: transform(pathname, await response.text())});
       });
+      if (noLayout) await context.route('**/lobby-showcase-layout.json', route => route.fulfill({status: 404, body: ''}));
       await installSubjectAssets(context, films, manifestBody ? {manifestBody} : {});
       await context.clock.setFixedTime(new Date(WEDNESDAY));
       const page = await context.newPage();
@@ -162,12 +163,12 @@ export async function runSubjectChecks({transform = (_p, text) => text, viewport
     }
 
     if (legacy) {
-      // A manifest without the four subject fields (older private asset) plays on the old focus fit: no sizing by hand, no backdrop, still centred.
-      const vp = VIEWPORTS[0], {context, page} = await session(vp, subjectManifest({subject: false}));
+      // Without a layout (file missing) the sins play on the old focus fit: no sizing by hand, no backdrop, still centred.
+      const vp = VIEWPORTS[0], {context, page} = await session(vp, subjectManifest(), {noLayout: true});
       await choose(page, 'envy');
       await park(page, IDLE_T);
       const old = await page.evaluate(() => { const v = document.querySelector('.lobby-stage video.lobby-film'); return {width: v.style.width, objectPosition: v.style.objectPosition, backdrops: document.querySelectorAll('.lobby-backdrop').length}; });
-      assert.deepEqual([old.width, old.backdrops], ['', 0], 'a manifest without subject keeps the focus fit');
+      assert.deepEqual([old.width, old.backdrops], ['', 0], 'no layout keeps the focus fit');
       assert.match(old.objectPosition, /%/, 'and still centres on the focus point');
       await context.close();
     }

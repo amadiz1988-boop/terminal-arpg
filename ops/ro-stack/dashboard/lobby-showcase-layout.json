@@ -1,0 +1,188 @@
+{
+ "comment": "Where the character is on each sin film (0-1 of the source frame): point = face and upper body center, box = head to lowest visible point. Measured on the stills in the private asset folder (anime-segmentation isnetis mask). Layout data of ours; the user-provided manifest is never edited. manifestSha256 = the manifest these were measured against (docs/project-control/world-tree-auction-v1-private-assets.json); a test fails when the record moves on.",
+ "manifestSha256": "83efbf99ca436e9753f80fd2dae12167efd624f1ddb293d02e269efbc11e31d7",
+ "sins": {
+  "pride": {
+   "idle": {
+    "point": [
+     0.669,
+     0.303
+    ],
+    "box": [
+     0.58,
+     0.056,
+     0.818,
+     1
+    ]
+   },
+   "shock": {
+    "point": [
+     0.537,
+     0.324
+    ],
+    "box": [
+     0.437,
+     0.022,
+     0.762,
+     1
+    ]
+   }
+  },
+  "wrath": {
+   "idle": {
+    "point": [
+     0.617,
+     0.283
+    ],
+    "box": [
+     0.505,
+     0.063,
+     0.743,
+     1
+    ]
+   },
+   "shock": {
+    "point": [
+     0.647,
+     0.199
+    ],
+    "box": [
+     0.522,
+     0.039,
+     0.781,
+     0.712
+    ]
+   }
+  },
+  "envy": {
+   "idle": {
+    "point": [
+     0.6,
+     0.26
+    ],
+    "box": [
+     0.516,
+     0.054,
+     0.681,
+     1
+    ]
+   },
+   "shock": {
+    "point": [
+     0.55,
+     0.471
+    ],
+    "box": [
+     0.44,
+     0.3,
+     0.711,
+     1
+    ]
+   }
+  },
+  "greed": {
+   "idle": {
+    "point": [
+     0.62,
+     0.25
+    ],
+    "box": [
+     0.5,
+     0.005,
+     0.78,
+     1
+    ]
+   },
+   "shock": {
+    "point": [
+     0.601,
+     0.378
+    ],
+    "box": [
+     0.478,
+     0.192,
+     0.699,
+     0.999
+    ]
+   }
+  },
+  "lust": {
+   "idle": {
+    "point": [
+     0.639,
+     0.283
+    ],
+    "box": [
+     0.553,
+     0.074,
+     0.739,
+     1
+    ]
+   },
+   "shock": {
+    "point": [
+     0.583,
+     0.394
+    ],
+    "box": [
+     0.398,
+     0.205,
+     0.679,
+     1
+    ]
+   }
+  },
+  "gluttony": {
+   "idle": {
+    "point": [
+     0.65,
+     0.259
+    ],
+    "box": [
+     0.547,
+     0.044,
+     0.796,
+     1
+    ]
+   },
+   "shock": {
+    "point": [
+     0.682,
+     0.342
+    ],
+    "box": [
+     0.557,
+     0.101,
+     0.818,
+     1
+    ]
+   }
+  },
+  "sloth": {
+   "idle": {
+    "point": [
+     0.62,
+     0.35
+    ],
+    "box": [
+     0.28,
+     0.07,
+     0.95,
+     1
+    ]
+   },
+   "shock": {
+    "point": [
+     0.682,
+     0.362
+    ],
+    "box": [
+     0.448,
+     0.125,
+     0.879,
+     1
+    ]
+   }
+  }
+ }
+}

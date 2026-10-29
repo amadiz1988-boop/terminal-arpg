@@ -887,7 +887,7 @@ export const AUCTION_HUB_UPDATE=Object.freeze({
   preimage_sha256:'bb382f3bdf34aaf64ebf86973100a3e575945d21ea0dbe0013c2d75f7787d68f',
   sha256:'8ccf7f5e4dc2d915ec59ff660880ce69b8d5f8d479b6b130835ed254ea56afc7'
 });
-export const AUCTION_MEDIA_ROOT='.local/ro-stack/private-assets/auction/adbc58260267288654e17fd483f254d17d7f809405bae178630c29a290bc5924';
+export const AUCTION_MEDIA_ROOT='.local/ro-stack/private-assets/auction/67f45d8dd6640620b4723bb404eaa2bae132cf0564794070c0d390679c4b1cc1';
 export function auctionMediaConfig(input) {
   const text=input.toString('utf8'),matches=[...text.matchAll(/^  StackVersion = '0\.1\.0'(\r?\n)/gm)];
   check(matches.length===1&&!/AuctionAssetRootRelative/.test(text),'KRM_AUCTION_MEDIA_CONFIG_PREIMAGE');

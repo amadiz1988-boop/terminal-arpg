@@ -11,7 +11,8 @@ const [IPHONE, ANDROID] = VIEWPORTS;
 const MUTANTS = [
   ['the shock segment follows shockFocus (the camera pivot) instead of the character', '/film-stage.mjs', 'const shock = {point: move(subject.shock.point),', 'const shock = {point: pivot,', [IPHONE]],
   ['the film camera is not applied to the shock subject', '/film-stage.mjs', 'const cam = shockCamera(t - T.hitAt);', 'const cam = {scale: 1, dx: 0, dy: 0};', [IPHONE]],
-  ['a manifest without subject fields breaks the sin', '/lobby-npc-registry.mjs', 'if (SUBJECT_KEYS.every(key => sin[key] === undefined)) return undefined;', 'if (SUBJECT_KEYS.every(key => sin[key] === undefined)) return null;', [IPHONE]],
+  ['a sin the layout does not list breaks', '/lobby-npc-registry.mjs', 'if (entry === undefined) return undefined;', 'if (entry === undefined) return null;', [IPHONE]],
+  ['the layout is not read (focus only)', '/lobby-npc-registry.mjs', 'const entry = layout?.sins?.[id];', 'const entry = undefined;', [IPHONE]],
   ['the lobby shock segment still scales up', '/film-stage.mjs', 'size = [fit.film.w * fit.s, fit.film.h * fit.s];', 'size = [fit.film.w * fit.s * (time >= T.hitAt && time < T.shockEnd ? 1.25 : 1), fit.film.h * fit.s * (time >= T.hitAt && time < T.shockEnd ? 1.25 : 1)];', [IPHONE]],
   ['the scale stays cover', '/film-stage.mjs', 'export function subjectScale(scene, region, film, subject, centerX) {\n', 'export function subjectScale(scene, region, film, subject, centerX) {\n  return Math.max(scene.w / film.w, scene.h / film.h);\n', [IPHONE]],
   ['the blurred backdrop is not blurred', '/film-stage.mjs', "filter: 'blur(24px) brightness(0.6)'", "filter: 'none'", [IPHONE]],

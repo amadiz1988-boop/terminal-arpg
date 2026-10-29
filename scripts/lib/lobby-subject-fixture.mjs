@@ -1,28 +1,36 @@
 // Synthetic sin films for the lobby subject-framing checks (the private films are not in Git). Each of the seven films draws a magenta
 // "body" exactly on the manifest subject box and a cyan dot on the subject point, so where the character really is on the screen is
 // read back from screenshot pixels, not from the implementation. The numbers are the ones measured on the real stills
-// (private manifest, E:/codex-task-data/g211-lobby-focus/REPORT.md).
+// (lobby-showcase-layout.json; REPORT.md of g211-lobby-focus).
 // The shock segment burns in film.py's own camera (film.py, private asset folder, function frame(): after the hit frame the shock image
 // is scaled about the shockFocus pivot by 1+0.16*exp(-7u)+0.008*sin(5u) and shaken by 18*exp(-4.5u) along (sin 63u, cos 51u), in
 // 1280-wide pixels), written here again from film.py so the expectation does not depend on the product's copy of it.
 // Timeline = the manifest's: windup shockAt 5.0 shows the idle image, hit 5.18, return 7.35, then film.py's ease crossfade to 8.0 s.
 // Needs `sharp` and the ffmpeg that ships with Playwright (FFMPEG overrides the path).
 import fs from 'node:fs/promises';
+import {readFileSync} from 'node:fs';
 import path from 'node:path';
 import {spawn} from 'node:child_process';
 import {createRequire} from 'node:module';
 import {IDS, NAMES} from './lobby-film-fixture.mjs';
 const require = createRequire(import.meta.url), sharp = require('sharp');
 
-export const SUBJECTS = {
-  pride: {idleFocus: [0.62, 0.38], shockFocus: [0.43, 0.12], idleSubject: [0.669, 0.303], idleSubjectBox: [0.58, 0.056, 0.818, 1], shockSubject: [0.537, 0.324], shockSubjectBox: [0.437, 0.022, 0.762, 1]},
-  wrath: {idleFocus: [0.62, 0.4], shockFocus: [0.35, 0.68], idleSubject: [0.617, 0.283], idleSubjectBox: [0.505, 0.063, 0.743, 1], shockSubject: [0.647, 0.199], shockSubjectBox: [0.522, 0.039, 0.781, 0.712]},
-  envy: {idleFocus: [0.6, 0.4], shockFocus: [0.45, 0.15], idleSubject: [0.6, 0.26], idleSubjectBox: [0.516, 0.054, 0.681, 1], shockSubject: [0.55, 0.471], shockSubjectBox: [0.44, 0.3, 0.711, 1]},
-  greed: {idleFocus: [0.65, 0.4], shockFocus: [0.45, 0.22], idleSubject: [0.62, 0.25], idleSubjectBox: [0.5, 0.005, 0.78, 1], shockSubject: [0.601, 0.378], shockSubjectBox: [0.478, 0.192, 0.699, 0.999]},
-  lust: {idleFocus: [0.6, 0.4], shockFocus: [0.4, 0.15], idleSubject: [0.639, 0.283], idleSubjectBox: [0.553, 0.074, 0.739, 1], shockSubject: [0.583, 0.394], shockSubjectBox: [0.398, 0.205, 0.679, 1]},
-  gluttony: {idleFocus: [0.62, 0.4], shockFocus: [0.35, 0.15], idleSubject: [0.65, 0.259], idleSubjectBox: [0.547, 0.044, 0.796, 1], shockSubject: [0.682, 0.342], shockSubjectBox: [0.557, 0.101, 0.818, 1]},
-  sloth: {idleFocus: [0.7, 0.45], shockFocus: [0.42, 0.22], idleSubject: [0.62, 0.35], idleSubjectBox: [0.28, 0.07, 0.95, 1], shockSubject: [0.682, 0.362], shockSubjectBox: [0.448, 0.125, 0.879, 1]},
+// Where the characters are: the product's own layout file (so the real numbers are what gets drawn and checked). The focus points are the
+// manifest's (the camera pivot of the shock segment); they are the test's own here.
+export const LAYOUT = JSON.parse(readFileSync(new URL('../../ops/ro-stack/dashboard/lobby-showcase-layout.json', import.meta.url), 'utf8'));
+const FOCUS = {
+  pride: {idleFocus: [0.62, 0.38], shockFocus: [0.43, 0.12]},
+  wrath: {idleFocus: [0.62, 0.4], shockFocus: [0.35, 0.68]},
+  envy: {idleFocus: [0.6, 0.4], shockFocus: [0.45, 0.15]},
+  greed: {idleFocus: [0.65, 0.4], shockFocus: [0.45, 0.22]},
+  lust: {idleFocus: [0.6, 0.4], shockFocus: [0.4, 0.15]},
+  gluttony: {idleFocus: [0.62, 0.4], shockFocus: [0.35, 0.15]},
+  sloth: {idleFocus: [0.7, 0.45], shockFocus: [0.42, 0.22]},
 };
+export const SUBJECTS = Object.fromEntries(Object.entries(FOCUS).map(([id, focus]) => {
+  const {idle, shock} = LAYOUT.sins[id];
+  return [id, {...focus, idleSubject: idle.point, idleSubjectBox: idle.box, shockSubject: shock.point, shockSubjectBox: shock.box}];
+}));
 export const TIMELINE = {greetFrom: 1.6, greetTo: 4.1, shockAt: 5, shockHit: 5.18, returnAt: 7.35};
 const W = 640, H = 360, FPS = 10, DUR = 8;
 const ease = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
@@ -72,11 +80,12 @@ export async function ensureSubjectFilms(dir) {
   return films;
 }
 
-export const subjectManifest = ({subject = true, patch = {}} = {}) => ({
+// The manifest is the user's asset: focus only, no subject fields (they live in the layout file).
+export const subjectManifest = ({patch = {}} = {}) => ({
   weekdayTimezone: 'Asia/Taipei', timeline: TIMELINE,
   sins: IDS.map((id, i) => {
-    const {idleFocus, shockFocus, ...rest} = SUBJECTS[id];
-    return {weekday: i + 1, id, name: NAMES[i], video: `films/sin-${i + 1}-${id}.mp4`, poster: `films/sin-${i + 1}-${id}-poster.jpg`, idleFocus, shockFocus, ...(subject ? rest : {}), ...patch};
+    const {idleFocus, shockFocus} = FOCUS[id];
+    return {weekday: i + 1, id, name: NAMES[i], video: `films/sin-${i + 1}-${id}.mp4`, poster: `films/sin-${i + 1}-${id}-poster.jpg`, idleFocus, shockFocus, ...patch};
   }),
 });
 
