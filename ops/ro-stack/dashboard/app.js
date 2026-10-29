@@ -4384,12 +4384,15 @@ async function loadSocialOnce() {
   const scope = captureClassicAccountScope();
   const current = () => socialLoadActive === scope && scope.isCurrent();
   socialLoadActive = scope;
+  const capabilitiesAtStart = chatCapabilities;
   try {
     const query = socialCursor === null ? '' : `?cursor=${socialCursor}`,
       data = await api(`/api/social${query}`, {...scope, isCurrent: current});
     if (!current()) return;
     socialCursor = data.cursor;
     renderSocialDelta(data.events, data.reset);
+    // A push accepted during this request is newer than its HTTP capability snapshot.
+    if (chatCapabilities !== capabilitiesAtStart) return;
     // Outbound capability can change while the inbound feed stays readable (for example, the character goes offline).
     const previousReady = chatReady, previousStatus = $('#chatStatus').textContent;
     chatCapabilities = data.capabilities ?? null;
@@ -4397,7 +4400,7 @@ async function loadSocialOnce() {
     // Keep send/receipt feedback while readiness is unchanged.
     if (previousReady && chatReady) $('#chatStatus').textContent = previousStatus;
   } catch (error) {
-    if (!current()) return;
+    if (!current() || chatCapabilities !== capabilitiesAtStart) return;
     applyChatReadiness(
       false,
       /登入/.test(error.message) ? '請重新登入後使用對話' : '對話暫時無法讀取',
@@ -5293,7 +5296,12 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       seen();
       if (type === 'social') {
         socialCursor = data.cursor ?? socialCursor;
-        if (data.capabilities) { chatCapabilities = data.capabilities; applyChatReadiness(true); }
+        if (data.capabilities) {
+          const previousReady = chatReady, previousStatus = $('#chatStatus').textContent;
+          chatCapabilities = data.capabilities;
+          applyChatReadiness(true);
+          if (previousReady && chatReady) $('#chatStatus').textContent = previousStatus;
+        }
         renderSocialDelta(data.events ?? [], data.reset === true);
       }
       if (type === 'gameplay') renderEventDelta(data.lines ?? [], data.reset === true);

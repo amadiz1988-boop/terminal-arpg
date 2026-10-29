@@ -30,7 +30,7 @@ function visit(node) {
 }
 visit(app);
 
-async function rig(stateOverrides = {}) {
+async function rig(stateOverrides = {}, {deferSocial = false, socialBody = social} = {}) {
   let now = records[0].ms, entryReads = 0, stateReads = 0, httpReads = 0;
   const transport = new FakeTransport(), relay = new PaNotifyRelay({transport, clock: () => now});
   const broker = new StateSseBroker({relay, clock: () => now, loadState: async () => {stateReads++; throw new Error('UNEXPECTED_STATE_READ');}});
@@ -50,23 +50,31 @@ async function rig(stateOverrides = {}) {
   ctx.cache.claim(account);
   const els = new Map();
   const $ = id => {
-    if (!els.has(id)) els.set(id, {disabled: true, textContent: '', classList: {contains: () => false}});
+    if (!els.has(id)) {
+      const el = {disabled: true, textContent: '', classList: {contains: () => false}, childElementCount: 0,
+        querySelector: () => null, append() {this.childElementCount++;}, replaceChildren() {this.childElementCount = 0;}};
+      el.firstElementChild = {remove: () => el.childElementCount--};
+      els.set(id, el);
+    }
     return els.get(id);
   };
   const listeners = new Map(), applied = [], errors = [];
   const stream = {addEventListener: (type, fn) => listeners.set(type, fn)};
+  let resolveSocial;
+  const socialResponse = new Promise(resolve => {resolveSocial = resolve;});
   const browser = vm.createContext({setTimeout, clearTimeout, AbortController, console: {error: (...args) => errors.push(args)}, $, stream, stateStream: stream,
-    stateStreamSession: {isTaken: () => false}, seen() {}, renderSocialDelta() {}, renderEventDelta() {},
+    stateStreamSession: {isTaken: () => false}, seen() {}, renderEventDelta() {}, socialNode: () => ({dataset: {}}),
     window: {dispatchEvent() {}}, CustomEvent: class {},
-    api: async () => {httpReads++; return structuredClone(social);},
+    api: async () => {httpReads++; if (deferSocial) await socialResponse; return structuredClone(socialBody);},
     currentWebInterest: () => 'COMBAT_PAGE', ObservationInterest: {NO_WEB: 'NO_WEB'},
     captureClassicAccountScope: () => ({isCurrent: () => true}),
   });
   vm.runInContext(`let authenticated=true,currentCharacterName=${JSON.stringify(account.characterName)},chatReady=false,chatTransportReady=false,chatCapabilities=null,
-    currentChatSendChannel='public',socialLoadActive=false,socialCursor=null,lastState={character:{charId:${account.characterId}},derived:{}};`, browser);
+    currentChatSendChannel='public',socialLoadActive=false,socialCursor=null,socialEvents=[],pendingChatRows=new Map(),lastState={character:{charId:${account.characterId}},derived:{}};`, browser);
   vm.runInContext(read('ops/ro-stack/dashboard/state-delta.js'), browser);
   vm.runInContext(read('ops/ro-stack/dashboard/chat-channels.js'), browser);
-  vm.runInContext(functions(app, ['loadSocialOnce']) + '\n' + auxiliary, browser);
+  // Keep the receipt renderer real; only feed-node creation/filter layout are DOM seams.
+  vm.runInContext('applyChatFilter = () => {};\n' + functions(app, ['loadSocialOnce', 'renderSocialDelta', 'isInternalChatEvent', 'pendingChatKey']) + '\n' + auxiliary, browser);
   browser.applyPushed = partial => {
     browser.partial = partial;
     vm.runInContext('lastState={...lastState,...partial,character:{...lastState.character,...partial.character},derived:{...lastState.derived,...partial.derived}};', browser);
@@ -89,7 +97,8 @@ async function rig(stateOverrides = {}) {
   broker.applySettings({delta: true});
   broker.subscribe({response, accountId: account.accountId, characterId: account.characterId, optIn: true, token: 'qa-q08-replay'});
   transport.up(true);
-  await vm.runInContext('loadSocialOnce()', browser);
+  const loadingSocial = vm.runInContext('loadSocialOnce()', browser);
+  if (!deferSocial) await loadingSocial;
   const feed = row => {
     now = row.ms;
     // These three are Dashboard/SSE envelopes, not Native hub frames. Keep their recorded positions in the sequence.
@@ -97,6 +106,7 @@ async function rig(stateOverrides = {}) {
     else transport.emit(structuredClone(row.payload));
   };
   return {broker, relay, model, cache: ctx.cache, browser, $, applied, errors, feed, receive,
+    completeSocial: async () => {resolveSocial(); await loadingSocial;},
     counts: () => ({entryReads, stateReads, httpReads, wireFrames}),
     ready: () => !$('#chatInput').disabled && !$('#chatSend').disabled,
     close() {for (const viewer of [...broker.viewers]) broker.close(viewer); relay.stop();},
@@ -169,6 +179,43 @@ test('Q08 reverse: Native social revocation reaches controls and a grant cannot 
       assert.deepEqual(h.errors, []);
     } finally {h.close();}
   }
+});
+
+for (const staleAllowed of [false, true]) test(`Q08 race: late HTTP ${staleAllowed ? 'grant' : 'offline'} cannot replace newer pushed readiness`, async () => {
+  const socialBody = structuredClone(social);
+  socialBody.capabilities.publicText = {outbound: staleAllowed, inbound: true, reason: staleAllowed ? null : 'CHAT_CHARACTER_OFFLINE'};
+  const h = await rig({}, {deferSocial: true, socialBody});
+  try {
+    for (const row of records.slice(0, 4)) h.feed(row);
+    if (staleAllowed) h.feed({event: 'social', ms: records[2].ms + 1, payload: {v: 1, t: 'social', cid: account.characterId,
+      epoch: records[0].payload.epoch, capabilities: {publicText: {outbound: false, inbound: true, reason: 'CHAT_MUTED_BY_NATIVE_POLICY'}}}});
+    assert.equal(h.ready(), !staleAllowed);
+    await h.completeSocial();
+    assert.equal(h.ready(), !staleAllowed, 'stale HTTP must not overwrite the capability already accepted from SSE');
+    if (staleAllowed) assert.match(h.$('#chatStatus').textContent, /禁言/);
+    assert.deepEqual(h.errors, []);
+    assert.equal(h.counts().httpReads, 1);
+  } finally {h.close();}
+});
+
+test('Q08 feedback: real social receipt and pending text survive unchanged readiness pushes', async () => {
+  const h = await rig();
+  try {
+    for (const row of records.slice(0, 4)) h.feed(row);
+    h.feed({event: 'social', ms: records[2].ms + 1, payload: {v: 1, t: 'social', cid: account.characterId,
+      epoch: records[0].payload.epoch, cursor: 1, events: [{id: 1, commandId: 'q08-receipt', own: true, type: 'chat', channel: 'public', message: 'ok'}]}});
+    assert.equal(h.$('#chatStatus').textContent, '遊戲伺服器已確認送出。');
+    h.feed(records.find(row => row.event === 'full' && row.payload.seq === 2044));
+    assert.equal(h.$('#chatStatus').textContent, '遊戲伺服器已確認送出。');
+    let seq = 2045;
+    for (const status of ['送出中', '等待遊戲伺服器確認', '錄音中']) {
+      h.$('#chatStatus').textContent = status;
+      h.feed({event: 'delta', ms: records[2].ms + seq, payload: {v: 1, t: 'delta', cid: account.characterId,
+        epoch: records[0].payload.epoch, seq: seq++, ts: records[2].ms + seq, f: {rev: seq}}});
+      assert.equal(h.$('#chatStatus').textContent, status);
+    }
+    assert.deepEqual(h.errors, []);
+  } finally {h.close();}
 });
 
 test('Q08 reverse: gone closes chat without a reread; another character cannot revoke this one', async () => {
