@@ -76,8 +76,10 @@ export async function runSubjectChecks({transform = (_p, text) => text, viewport
       return {context, page};
     };
     const choose = async (page, id) => {
-      if (await page.locator('.lobby-menu').isHidden()) await page.locator('.lobby-switch').click();
-      await page.locator('.lobby-menu button', {hasText: new RegExp('^' + NAMES[IDS.indexOf(id)] + '$')}).click();
+      if (await page.locator('.lobby-flyout').isHidden()) await page.locator('.lobby-show').click();
+      if (await page.locator('.lobby-list').isHidden()) await page.locator('.lobby-modes [data-lobby-mode-btn="npc"]').click();
+      if (!await page.locator('[data-lobby-back]').count()) await page.locator('.lobby-list .lobby-item', {hasText: '七大罪'}).click();
+      await page.locator('.lobby-list .lobby-item', {hasText: new RegExp('^' + NAMES[IDS.indexOf(id)] + '$')}).click();
       await page.waitForFunction(want => document.querySelector('.lobby-stage video.lobby-film')?.dataset.film === want && document.querySelector('.lobby-stage video.lobby-film').readyState >= 2, id, {timeout: 20000});
       // The chrome eases back from the previous shock step-back over 0.35 s; wait until the bar is back at its layout width (no transform left).
       await page.waitForFunction(() => !document.body.classList.contains('lobby-shock-back') && Math.abs(document.querySelector('#game .tabs').getBoundingClientRect().width - document.querySelector('#game .tabs').offsetWidth) < 1, null, {timeout: 20000});

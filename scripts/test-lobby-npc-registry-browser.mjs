@@ -56,8 +56,8 @@ const harness = `<!doctype html><meta charset=utf-8><meta name=viewport content=
 #mark b{position:absolute;left:8px;bottom:calc(env(safe-area-inset-bottom,0px) + 8px);background:#000a;padding:2px 6px}</style>
 <div id=scene></div><div id=mark><i class=v></i><i class=h></i><div class=top></div><div class=bottom></div><b></b></div>
 <script type=module>
-import {pick, listShowcases} from '/d/lobby-npc-registry.mjs';
-window.api = {pick, listShowcases}; window.ready = true;
+import {pick, listGroups} from '/d/lobby-npc-registry.mjs';
+window.api = {pick, listGroups}; window.ready = true;
 </script>`;
 const types = {'.css': 'text/css', '.mjs': 'text/javascript', '.js': 'text/javascript', '.json': 'application/json', '.html': 'text/html; charset=utf-8'};
 function sendRanged(req, res, body, type) {
@@ -229,8 +229,8 @@ try {
     const {page, context} = await open({width: 393, height: 852}, {routes: {[MANIFEST_URL]: body}});
     assert.equal(await page.evaluate(inPage.mount, ['rotate', WEDNESDAY]), null, label + ': no film');
     assert.deepEqual(await page.evaluate(() => [document.getElementById('scene').children.length, document.querySelectorAll('video,img,canvas').length]), [0, 0], label + ': empty stage, no poster, no stand-in');
-    const ids = await page.evaluate(() => api.listShowcases().then(l => l.map(e => e.id)));
-    assert.equal(ids.includes('rotate'), otherSinsStay, label + ': ' + ids);
+    const ids = await page.evaluate(() => api.listGroups().then(groups => groups.flatMap(g => g.versions.map(v => v.id))));
+    assert.equal(ids.includes('pride'), otherSinsStay, label + ': the 七大罪 group is offered only while some sin is usable: ' + ids);
     assert.equal(ids.includes('pride'), otherSinsStay, label + ': other sins stay only when only one is damaged');
     assert.ok(!ids.includes('envy'), label + ': the damaged day is not offered');
     await context.close();

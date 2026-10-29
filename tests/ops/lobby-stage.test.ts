@@ -2,7 +2,7 @@
 // unreadable, malformed or throwing storage gives the default. The shell itself is checked in a real browser
 // (scripts/test-lobby-stage-browser.mjs); this file covers the storage rules without a DOM.
 import {afterEach, describe, expect, it, vi} from 'vitest';
-import {readChoice, saveChoice} from '../../ops/ro-stack/dashboard/lobby-stage.mjs';
+import {chooseRandom, poolOf, readChoice, ringState, saveChoice, versionIds} from '../../ops/ro-stack/dashboard/lobby-stage.mjs';
 
 const KEY = 'ghost-island.lobby-showcase.v1';
 const memory = (initial?: string) => {
@@ -45,5 +45,57 @@ describe('lobby saved choice', () => {
       expect(readChoice()).toEqual({mode: 'npc', sin: 'rotate'});
       expect(() => saveChoice({mode: 'npc', sin: 'wrath'})).not.toThrow();
     } finally { delete (globalThis as {localStorage?: unknown}).localStorage; }
+  });
+});
+
+describe('lobby 隨機 and the random pool (r3c)', () => {
+  const groups = [
+    {id: 'sins', label: '七大罪', versions: [{id: 'pride', label: '傲慢'}, {id: 'wrath', label: '憤怒'}, {id: 'envy', label: '嫉妒'}]},
+    {id: 'merchant', label: '川普', versions: [{id: 'merchant', label: '川普'}]},
+  ];
+  it('an old value reads as before: rotate means nothing chosen, a sin id stays valid, no exclusion list appears', () => {
+    expect(readChoice(memory('{"mode":"npc","sin":"rotate"}'))).toEqual({mode: 'npc', sin: 'rotate'});
+    expect(readChoice(memory('{"mode":"npc","sin":"wrath"}'))).toEqual({mode: 'npc', sin: 'wrath'});
+  });
+  it('the exclusion list round-trips; a malformed one is ignored, non-string entries are dropped', () => {
+    const store = memory();
+    saveChoice({mode: 'npc', sin: 'random', off: ['pride', 'wrath']}, store);
+    expect(store.data.get(KEY)).toBe('{"mode":"npc","sin":"random","off":["pride","wrath"]}');
+    expect(readChoice(store)).toEqual({mode: 'npc', sin: 'random', off: ['pride', 'wrath']});
+    expect(readChoice(memory('{"mode":"npc","sin":"random","off":"pride"}'))).toEqual({mode: 'npc', sin: 'random'});
+    expect(readChoice(memory('{"mode":"npc","sin":"random","off":["pride",5,null]}'))).toEqual({mode: 'npc', sin: 'random', off: ['pride']});
+  });
+  it('the pool is every version that is not unchecked; a version the list does not know yet is in the pool', () => {
+    expect(versionIds(groups)).toEqual(['pride', 'wrath', 'envy', 'merchant']);
+    expect(poolOf(groups, [])).toEqual(['pride', 'wrath', 'envy', 'merchant']);
+    expect(poolOf(groups, ['wrath', 'merchant'])).toEqual(['pride', 'envy']);
+    expect(poolOf(groups, ['gone-version'])).toEqual(['pride', 'wrath', 'envy', 'merchant']);
+  });
+  it('a group ring is all, some or none', () => {
+    expect(ringState(groups[0], [])).toBe('all');
+    expect(ringState(groups[0], ['pride'])).toBe('some');
+    expect(ringState(groups[0], ['pride', 'wrath', 'envy'])).toBe('none');
+  });
+  it('the random pick comes from the pool only, and never repeats the last pick while the pool has another', () => {
+    const pool = ['pride', 'wrath', 'envy'];
+    for (let seed = 0; seed < 30; seed++) {
+      const last = pool[seed % 3];
+      for (const r of [0, 0.34, 0.67, 0.999]) {
+        const pick = chooseRandom(pool, last, () => r);
+        expect(pool).toContain(pick);
+        expect(pick).not.toBe(last);
+      }
+    }
+    expect(chooseRandom(['pride'], 'pride', () => 0.5)).toBe('pride'); // a pool of one has nothing else to give
+    expect(chooseRandom([], null)).toBeNull();
+    const spread = new Set([0, 0.5, 0.99].map(r => chooseRandom(pool, null, () => r)));
+    expect(spread.size).toBe(3); // different random numbers reach every entry
+  });
+  it('with Math.random replaced, two visits in a row play different versions', () => {
+    const values = [0.1, 0.1, 0.1, 0.1];
+    vi.spyOn(Math, 'random').mockImplementation(() => values.shift() ?? 0);
+    const first = chooseRandom(['a', 'b', 'c'], null), second = chooseRandom(['a', 'b', 'c'], first);
+    expect(second).not.toBe(first);
+    vi.restoreAllMocks();
   });
 });

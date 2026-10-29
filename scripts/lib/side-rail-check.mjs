@@ -11,9 +11,11 @@ const require = createRequire(import.meta.url), {chromium} = require(process.env
 const repo = path.resolve(import.meta.dirname, '../..');
 const read = r => fs.readFileSync(path.join(repo, r), 'utf8');
 // Independent source: DECISIONS 2026-10-29 "大廳＋全站介面改版" (right-side icons only in the lobby; 排行榜 switches to its
-// page, 拍賣場／組隊 are greyed and only announce 即將開放) and "追加 P1-H" (地圖情報 moved to the 掛機 toolbar, so the rail has three) and DESIGN 6.4 (right edge max(4px, inset), 44px tap area,
+// page, 拍賣場／組隊 only announce 即將開放) and "追加 P1-H" (地圖情報 moved to the 掛機 toolbar, so the rail has three) and DESIGN 6.4 (right edge max(4px, inset), 44px tap area,
 // between the top bar and the bottom bar, scrolls vertically when it does not fit).
-const RAIL = ['排行榜', '拍賣場', '組隊'];
+// r3c (user 10/30): the rail is 拍賣場, 組隊, 排行榜 in this order, drawn exactly like the bottom bar's keys (no panel, no key plate, the same
+// colour/shadow/size, an outline icon that turns solid while pressed) and every entry is equally bright: 即將開放 is only the notice on tap.
+const RAIL = ['拍賣場', '組隊', '排行榜'];
 const VIEWPORTS = [
   {name: 'iphone-393x852', width: 393, height: 852, mobile: true, insets: {top: 59, bottom: 34, left: 0, right: 0}},
   {name: 'android-412x915', width: 412, height: 915, mobile: true, insets: {top: 0, bottom: 0, left: 0, right: 0}},
@@ -49,15 +51,19 @@ export async function runSideRailChecks({transform = (_p, text) => text, shotDir
         const probe = () => page.evaluate(() => {
           const box = e => { const r = e.getBoundingClientRect(); return {left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height}; };
           const shown = e => !!e && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden' && e.getClientRects().length > 0;
+          const look = b => { const cs = getComputedStyle(b), icon = b.querySelector('svg.ui-ico'), part = sel => icon?.querySelector(sel);
+            return {color: cs.color, filter: cs.filter, plate: cs.backgroundColor + '|' + cs.backdropFilter + '|' + cs.boxShadow + '|' + cs.borderTopWidth, labelShadow: getComputedStyle(b.querySelector('.nav-lbl')).textShadow, labelSize: getComputedStyle(b.querySelector('.nav-lbl')).fontSize, iconSize: icon ? icon.getBoundingClientRect().width : 0,
+              pair: !!icon && !!part('.ico-r') && !!part('.ico-f') && part('.ico-r').innerHTML !== part('.ico-f').innerHTML, outline: part('.ico-r') ? getComputedStyle(part('.ico-r')).display : null, solid: part('.ico-f') ? getComputedStyle(part('.ico-f')).display : null}; };
           const hits = e => { const r = e.getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!t && e.contains(t); };
           const bar = document.querySelector('#game .tabs'), rail = document.querySelector('.side-rail');
           const items = rail ? [...rail.querySelectorAll('button')].map(b => ({name: b.textContent.trim(), shown: shown(b), hit: shown(b) && hits(b),
-            ariaDisabled: b.getAttribute('aria-disabled'), opacity: Number(getComputedStyle(b).opacity), disabledAttr: b.disabled, ...box(b)})) : [];
+            ariaDisabled: b.getAttribute('aria-disabled'), opacity: Number(getComputedStyle(b).opacity), disabledAttr: b.disabled, ...look(b), ...box(b)})) : [];
           return {
             active: [...document.querySelectorAll('.panel')].filter(shown).map(p => p.id),
             activeTab: document.querySelector('.tabs [data-tab].active')?.dataset.tab,
             bar: box(bar), barShown: shown(bar), innerWidth, innerHeight,
-            rail: rail && {shown: shown(rail), ...box(rail), scrolls: rail.scrollHeight > rail.clientHeight + 1},
+            rail: rail && {shown: shown(rail), ...box(rail), scrolls: rail.scrollHeight > rail.clientHeight + 1, plate: getComputedStyle(rail).backgroundColor + '|' + getComputedStyle(rail).backdropFilter + '|' + getComputedStyle(rail).boxShadow + '|' + getComputedStyle(rail).borderTopWidth},
+            bottomKey: (() => { const k = document.querySelector('#game .tabs > button[data-tab="equipment"]'); return k && look(k); })(),
             items,
             current: [...document.querySelectorAll('.tabs [aria-current="page"]')].map(b => b.dataset.tab),
             hint: [...document.querySelectorAll('.side-rail-hint,[role="status"]')].filter(shown).map(e => e.textContent.trim()).filter(Boolean),
@@ -90,13 +96,35 @@ export async function runSideRailChecks({transform = (_p, text) => text, shotDir
         if (vp.short) {
           // Not enough height for three entries: the rail scrolls by itself and the last entry is still reachable.
           assert.ok(m.rail.scrolls, label + 'a short screen makes the rail scroll vertically');
-          await railButton('組隊').scrollIntoViewIfNeeded();
+          await railButton('排行榜').scrollIntoViewIfNeeded();
           assert.ok((await probe()).items.at(-1).hit, label + 'the last entry is reachable after scrolling the rail');
           await page.locator('.side-rail').evaluate(r => { r.scrollTop = 0; });
         }
-        // Greyed entries look disabled but are not the `disabled` attribute (a tap must still produce the notice).
-        assert.deepEqual(m.items.map(i => i.ariaDisabled), [null, 'true', 'true'], label + 'only 拍賣場 and 組隊 are marked unavailable');
-        assert.ok(m.items.slice(1).every(i => i.opacity < 1) && m.items.slice(0, 1).every(i => i.opacity === 1), label + 'unavailable entries are greyed');
+        // Unavailable entries are announced (aria-disabled), not the `disabled` attribute (a tap must still produce the notice), and are NOT dimmed.
+        assert.deepEqual(m.items.map(i => i.ariaDisabled), ['true', 'true', null], label + 'only 拍賣場 and 組隊 are marked unavailable');
+        assert.deepEqual(m.items.map(i => i.disabledAttr), [false, false, false], label + 'none is the disabled attribute');
+        assert.ok(m.items.every(i => i.opacity === 1 && i.filter === 'none'), label + 'every entry is equally bright: no opacity, no grey filter');
+        assert.equal(new Set(m.items.map(i => i.color)).size, 1, label + 'one colour for all three entries: ' + m.items.map(i => i.color));
+        // The look is the bottom bar's key look (phone), with no plate anywhere: not behind the rail, not behind a key.
+        assert.equal(m.rail.plate, 'rgba(0, 0, 0, 0)|none|none|0px', label + 'no panel behind the rail: ' + m.rail.plate);
+        assert.ok(m.items.every(i => i.plate.startsWith('rgba(0, 0, 0, 0)|none|none|0px')), label + 'no plate behind a key: ' + m.items.map(i => i.plate));
+        if (vp.mobile) {
+          const key = m.bottomKey;
+          assert.ok(key, label + 'the bottom bar key to compare with exists');
+          for (const i of m.items) assert.deepEqual({color: i.color, shadow: i.labelShadow, label: i.labelSize, icon: i.iconSize}, {color: key.color, shadow: key.labelShadow, label: key.labelSize, icon: key.iconSize}, label + i.name + ': colour, label shadow, label and icon size are the bottom keys\'');
+        }
+        // Outline at rest; the pair is two different drawings (not one filled in by code).
+        assert.ok(m.items.every(i => i.pair && i.outline !== 'none' && i.solid === 'none'), label + 'each icon is a pair of drawings, outline shown at rest');
+        {
+          const rect = await page.locator('.side-rail-item').last().boundingBox();
+          await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2);
+          await page.mouse.down();
+          const pressed = (await probe()).items.at(-1);
+          assert.ok(pressed.outline === 'none' && pressed.solid !== 'none', label + 'a finger on the key turns its icon from outline to solid');
+          await page.mouse.move(rect.x - 120, rect.y + rect.height / 2); await page.mouse.up(); // released elsewhere: not a tap
+          const released = (await probe()).items.at(-1);
+          assert.ok(released.outline !== 'none' && released.solid === 'none', label + 'released, it is an outline again');
+        }
         if (shotDir) await page.screenshot({path: path.join(shotDir, `${vp.name}-lobby.png`)});
 
         // 拍賣場／組隊: only a 即將開放 notice. No panel opens, the lobby stays, and no request goes to the server.

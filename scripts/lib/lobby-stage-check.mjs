@@ -142,7 +142,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
         assert.ok(await page.locator('.lobby-flyout').isHidden(), label + 'a tap outside folds it');
         assert.deepEqual(await firstLayer(page), MENU, label + 'first layer: 隨機, 七大罪, 卡普拉, 五疼遊戲, 女武神, 川普');
         assert.deepEqual(await enterGroup(page, '七大罪'), NAMES, label + '七大罪 second layer: the seven sins by weekday');
-        const thumbs = await page.locator('.lobby-list .lobby-thumb').evaluateAll(imgs => imgs.map(i => ({loading: i.loading, w: i.width, h: i.height, boxW: Math.round(i.getBoundingClientRect().width), boxH: Math.round(i.getBoundingClientRect().height), src: i.getAttribute('src')})));
+        const thumbs = await page.locator('.lobby-list .lobby-thumb').evaluateAll(imgs => imgs.map(i => ({loading: i.loading, w: i.width, h: i.height, boxW: i.offsetWidth, boxH: i.offsetHeight, src: i.getAttribute('src')})));
         assert.deepEqual(thumbs, manifest().sins.map(sin => ({loading: 'lazy', w: 44, h: 28, boxW: 44, boxH: 28, src: '/api/auction/assets/' + sin.poster})), label + 'thumbnails: lazy, a fixed 44x28 box, the manifest poster of each sin');
         await page.locator('[data-lobby-back]').click();
         assert.deepEqual(await labels(page), MENU, label + '返回 goes back to the first layer');

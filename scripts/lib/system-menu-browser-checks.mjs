@@ -100,8 +100,8 @@ export async function systemMenuChecks({transform} = {}) {
           dataTabs: [...tabs.querySelectorAll('[data-tab]')].map(b => b.dataset.tab)};
       });
       assert.equal(nav.more || nav.moreText || nav.moreLabel || nav.systemTab || nav.sheet, false, `${name}: no 更多 in the bottom navigation and no 系統 tab ${JSON.stringify(nav)}`);
-      assert.deepEqual(nav.dataTabs, ['hunt', 'quests', 'character', 'skills', 'equipment', 'inventory', 'mapInfo', 'rankings', 'mail'], `${name}: page tabs without 系統`);
-      if (vp.mobile) assert.deepEqual(nav.labels, ['掛機', '世界樹', '道具', '裝備'], `${name}: the bar shows the four primary keys`);
+      assert.deepEqual(nav.dataTabs, ['hunt', 'quests', 'lobby', 'equipment', 'inventory', 'mapInfo', 'rankings', 'mail'], `${name}: page tabs without 系統 (能力/技能 are the 角色 sheet's, P1-F)`);
+      if (vp.mobile) assert.deepEqual(nav.labels, ['掛機', '世界樹', '大廳', '裝備', '道具'], `${name}: the bar shows the five keys`);
       assert.deepEqual(page.errors, [], `no page errors on the ${name}`);
       if (vp !== PHONE) {
         // 8. Other viewports: the menu opens right under the bar, inside the screen, with 44px targets.
