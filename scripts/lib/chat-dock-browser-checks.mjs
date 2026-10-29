@@ -109,6 +109,22 @@ export async function chatDockChecks({transform} = {}) {
       assert.equal(skin.send.background, 'rgb(31, 84, 143)', 'send shares the accessible blue fill');
       assert.equal(skin.minimize, '▾', 'round glass minimise chevron');
       assert.equal(skin.iconHidden, true, 'expanded chat hides collapsed icon');
+      // Contrast follow-up: the full-width colon after a sender name is body text, so it takes the message's own colour
+      // (it was a fixed grey #778089 = 3.7:1). Expectation = the message span's computed colour, per channel and type.
+      const colons = await page.evaluate(() => {
+        const rows = [['public', 'chat'], ['system', 'chat'], ['private', 'chat'], ['party', 'chat'], ['guild', 'chat'], ['public', 'emotion'], ['public', 'error']];
+        window.renderSocialDelta(rows.map(([channel, type]) => ({at: Date.now(), type, channel, sender: channel === 'system' ? '系統' : '小明', message: '一起出發吧'})), true);
+        return [...document.querySelectorAll('#chatFeed .chat-line')].map(line => {
+          const body = line.querySelector('span'), name = line.querySelector('b');
+          const marks = [getComputedStyle(name, '::after'), getComputedStyle(body, '::before')].filter(s => s.content.includes('：'));
+          return {cls: line.className, marks: marks.length, colon: marks[0]?.color, body: getComputedStyle(body).color};
+        });
+      });
+      assert.equal(colons.length, 7, 'every channel and type rendered');
+      for (const row of colons) {
+        assert.equal(row.marks, 1, `exactly one colon after the name: ${row.cls}`);
+        assert.equal(row.colon, row.body, `colon has the message body colour: ${row.cls}`);
+      }
       await page.context().close();
     }
 

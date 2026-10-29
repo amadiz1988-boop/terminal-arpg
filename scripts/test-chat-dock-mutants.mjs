@@ -29,6 +29,8 @@ const MUTANTS = [
   ['sheet ignores the Home-bar inset', 'chat-dock.css', '--chat-dock-base: calc(var(--bottom-bar-h) + env(safe-area-inset-bottom));', '--chat-dock-base: var(--bottom-bar-h);', /tappable|bar/],
   ['minimise below the 44px target', 'chat-dock.css', '  min-width: 44px;\n  min-height: 44px;\n  margin: 0 0 0 7px;', '  min-width: 30px;\n  min-height: 30px;\n  margin: 0 0 0 7px;', /touch target/],
   ['typing keeps the sheet above a hidden bar', 'chat-dock.css', 'body.chat-typing #game > .social-window', 'body.chat-typing-off #game > .social-window', /Timeout/],
+  ['colon is grey again', 'chat-dock.css', "b:not(:empty) + span::before { content: '：'; font-weight: normal; }", "b:not(:empty) + span::before { content: '：'; font-weight: normal; color: #778089; }", /colon has the message body colour/],
+  ['colon is dropped', 'chat-dock.css', "b:not(:empty) + span::before { content: '：'; font-weight: normal; }", "b:not(:empty) + span::before { content: none; }", /exactly one colon after the name/],
   ['chat window gets the generic fold again', 'app.js', '.world-map-confirm-card, .social-window)', '.world-map-confirm-card)', /generic fold button|hugs the right edge/],
 ];
 

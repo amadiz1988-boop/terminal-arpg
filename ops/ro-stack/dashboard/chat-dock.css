@@ -132,7 +132,13 @@ body.chat-typing #game > .social-window[data-dock='open'] {
   border-radius: 8px;
   background: rgb(255 255 255 / 40%);
 }
-#game > .social-window[data-dock] :is(.chat-line time, .chat-empty, .chat-line b::after) { color: #42536a; }
+#game > .social-window[data-dock] :is(.chat-line time, .chat-empty) { color: #42536a; }
+/* The full-width colon after a name is body text: it hangs on the message span so it always has the message's own
+   colour (one source; the old grey #778089 was 3.7:1). Voice lines have no text body and keep the name colour. */
+#game > .social-window[data-dock] .chat-line b:not(:empty)::after { content: none; }
+#game > .social-window[data-dock] .chat-line b:not(:empty) + span::before { content: '：'; font-weight: normal; }
+#game > .social-window[data-dock] .chat-line.voice b:not(:empty)::after { content: '：'; color: inherit; font-weight: normal; }
+#game > .social-window[data-dock] .chat-line.voice b:not(:empty) + span::before { content: none; }
 #game > .social-window[data-dock] .chat-line.system :is(b, span) { color: #79500f; }
 #game > .social-window[data-dock] .chat-line.ally .chat-channel-badge { background: #286439; }
 #game > .social-window[data-dock] #chatInput { color: #1c2a3a; background: rgb(255 255 255 / 65%); }
