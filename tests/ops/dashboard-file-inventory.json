@@ -292,6 +292,10 @@
     "kind": "伺服器專用"
   },
   {
+    "path": "film-stage.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "gacha-shell.mjs",
     "kind": "前端需要"
   },
@@ -394,6 +398,10 @@
   {
     "path": "krm-ui-assets.json",
     "kind": "伺服器專用"
+  },
+  {
+    "path": "lobby-npc-registry.mjs",
+    "kind": "前端需要"
   },
   {
     "path": "lobby-stage.css",

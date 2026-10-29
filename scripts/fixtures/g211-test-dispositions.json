@@ -76,6 +76,7 @@
       "scripts/test-job-quest-skill-autogrant.mjs",
       "scripts/test-kafra-browser.mjs",
       "scripts/test-kafra-film-browser.mjs",
+      "scripts/test-lobby-npc-registry-browser.mjs",
       "scripts/test-krm-frozen-browser.mjs",
       "scripts/test-krm-release-browser.mjs",
       "scripts/test-map-bgm.mjs",

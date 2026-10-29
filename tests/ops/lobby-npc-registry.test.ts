@@ -1,0 +1,165 @@
+// Lobby NPC registry: weekday rotation, pinning, fail-closed manifest handling, music off, shock on click.
+// The stages themselves are replaced by recorders (film-stage has its own tests); fetch serves fake manifests.
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+
+const calls = vi.hoisted(() => ({film: [] as Array<[unknown, Record<string, unknown>]>, valkyrie: [] as unknown[][], alchemist: [] as unknown[][], kafra: [] as unknown[][], merchant: [] as unknown[][]}));
+const stub = (name: string) => (...args: unknown[]) => {
+  (calls as Record<string, unknown[][]>)[name].push(args);
+  return {video: {pause() {}, removeAttribute() {}, load() {}, kafraShock() {}, merchantCleanup() {}}, shock: vi.fn(), dispose: vi.fn()};
+};
+vi.mock('../../ops/ro-stack/dashboard/film-stage.mjs', () => ({filmStage: (...args: [unknown, Record<string, unknown>]) => { calls.film.push(args); return {video: {}, shock: vi.fn(), dispose: vi.fn()}; }}));
+vi.mock('../../ops/ro-stack/dashboard/valkyrie-film.mjs', () => ({valkyrieStage: stub('valkyrie')}));
+vi.mock('../../ops/ro-stack/dashboard/card-alchemist-film.mjs', () => ({cardAlchemistStage: stub('alchemist')}));
+vi.mock('../../ops/ro-stack/dashboard/kafra-film.mjs', () => ({kafraFilm: stub('kafra')}));
+vi.mock('../../ops/ro-stack/dashboard/krm-frozen-shared.mjs', () => ({merchantFilm: stub('merchant'), merchantCheer: vi.fn()}));
+
+const NAMES = ['傲慢', '憤怒', '嫉妒', '貪婪', '色慾', '暴食', '怠惰'], IDS = ['pride', 'wrath', 'envy', 'greed', 'lust', 'gluttony', 'sloth'];
+const NPC_IDS = ['kafra', 'card-alchemist', 'valkyrie', 'merchant'];
+const WEDNESDAY = new Date('2026-10-28T15:59:59Z'); // Taipei Wednesday 23:59:59 = weekday 3 = envy
+type Sin = {weekday?: number; id?: string; name?: string; video?: string; poster?: string; idleFocus?: number[]; shockFocus?: number[]};
+type Manifest = {weekdayTimezone?: string; timeline?: {greetFrom?: number; greetTo?: number; shockAt?: number | string; shockHit?: number; returnAt?: number}; sins: Sin[]};
+const sinEntry = (i: number): Sin => ({weekday: i + 1, id: IDS[i], name: NAMES[i], video: `films/sin-${i + 1}-${IDS[i]}.mp4`, poster: `films/sin-${i + 1}-${IDS[i]}-poster.jpg`, idleFocus: [0.2 + i * 0.05, 0.5], shockFocus: [0.6, 0.45]});
+const manifest = (patch: Partial<Manifest> = {}): Manifest => ({weekdayTimezone: 'Asia/Taipei', timeline: {greetFrom: 1.6, greetTo: 4.1, shockAt: 5, shockHit: 5.18, returnAt: 7.35}, sins: [0, 1, 2, 3, 4, 5, 6].map(sinEntry), ...patch});
+const KAFRA = {defaultTheme: 'jensen', themes: [{id: 'jensen', kind: 'film', films: [{id: 'k1', file: 'k1.mp4', poster: 'k1.jpg'}]}]};
+const SINS_URL = '/api/auction/assets/manifest.json';
+
+let served: Record<string, unknown>, fetches: string[];
+type Handle = {shock: () => void; dispose: () => void};
+type Show = {id: string; kind: string; label: string; mount: (scene: never) => Promise<Handle | null>};
+type Registry = {pick: (id: string, options?: {now?: Date}) => Promise<Show | null>; listShowcases: () => Promise<Array<{id: string; kind: string; label: string}>>};
+const registry = async () => { vi.resetModules(); return await import('../../ops/ro-stack/dashboard/lobby-npc-registry.mjs') as unknown as Registry; };
+const scene = () => {
+  const handlers: Record<string, Array<(e: unknown) => void>> = {};
+  return {handlers, classList: {add() {}}, prepend() {}, addEventListener: (t: string, f: (e: unknown) => void) => (handlers[t] ??= []).push(f), removeEventListener: (t: string, f: (e: unknown) => void) => { handlers[t] = (handlers[t] ?? []).filter(h => h !== f); }};
+};
+beforeEach(() => {
+  for (const list of Object.values(calls)) list.length = 0;
+  served = {[SINS_URL]: manifest(), '/kafra-themes-manifest.json': KAFRA}; fetches = [];
+  vi.stubGlobal('fetch', async (url: string) => { fetches.push(url); const body = served[url]; return body === undefined ? {ok: false, json: async () => null} : {ok: true, json: async () => structuredClone(body)}; });
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe('today rotation follows the manifest weekday zone', () => {
+  // Taipei is UTC+8: 16:00Z is Taipei midnight, so the day changes exactly there.
+  it.each([
+    ['2026-11-01T15:59:59Z', 7], ['2026-11-01T16:00:00Z', 1], ['2026-10-28T15:59:59Z', 3], ['2026-10-28T16:00:00Z', 4], ['2026-10-31T16:00:00Z', 7],
+  ])('%s is weekday %i in Taipei', async (instant, weekday) => {
+    const {pick} = await registry();
+    const today = await pick('rotate', {now: new Date(instant)});
+    expect(today?.id).toBe(IDS[weekday - 1]);
+    expect(today?.label).toBe(NAMES[weekday - 1]);
+  });
+
+  it('uses the zone written in the manifest, not a hard-coded one', async () => {
+    served[SINS_URL] = manifest({weekdayTimezone: 'America/Los_Angeles'});
+    const {pick} = await registry();
+    // 2026-11-01T16:00Z is Sunday 08:00 in Los Angeles (DST ended that morning) but Monday in Taipei.
+    expect((await pick('rotate', {now: new Date('2026-11-01T16:00:00Z')}))?.id).toBe('sloth');
+  });
+});
+
+describe('pinning and the list', () => {
+  it('pick(id) returns that showcase whatever the day; unknown ids give null', async () => {
+    const {pick} = await registry();
+    expect((await pick('greed', {now: new Date('2026-11-01T16:00:00Z')}))?.label).toBe('貪婪');
+    expect((await pick('valkyrie'))?.kind).toBe('npc');
+    expect(await pick('refine-brothers')).toBeNull();
+    expect(await pick('heimdall')).toBeNull();
+    expect(await pick('nope')).toBeNull();
+  });
+
+  it('lists rotation first, the seven sins in weekday order, then exactly the four NPCs', async () => {
+    const {listShowcases} = await registry();
+    const list = await listShowcases();
+    expect(list.map(entry => entry.id)).toEqual(['rotate', ...IDS, ...NPC_IDS]);
+    expect(list[0].label).toBe('今日輪替');
+  });
+
+  it('reads the sin manifest once per page life, however many calls', async () => {
+    const {listShowcases, pick} = await registry();
+    await listShowcases(); await pick('rotate'); await pick('pride'); await listShowcases();
+    expect(fetches.filter(url => url === SINS_URL)).toHaveLength(1);
+  });
+
+  it('a failed read is not kept: the next call tries again', async () => {
+    delete served[SINS_URL];
+    const {listShowcases} = await registry();
+    expect((await listShowcases()).map(e => e.id)).toEqual(NPC_IDS);
+    served[SINS_URL] = manifest();
+    expect((await listShowcases())[0].id).toBe('rotate');
+  });
+});
+
+describe('fail closed on a damaged manifest', () => {
+  const broken = (label: string, patch: (m: Manifest) => void) => [label, patch] as const;
+  it.each([
+    broken('no video', m => delete m.sins[2].video), broken('no poster', m => delete m.sins[2].poster),
+    broken('video climbs out of the asset root', m => { m.sins[2].video = '../secret.mp4'; }),
+    broken('absolute video url', m => { m.sins[2].video = 'https://evil.example/x.mp4'; }),
+    broken('no idleFocus', m => delete m.sins[2].idleFocus), broken('no shockFocus', m => delete m.sins[2].shockFocus),
+    broken('focus outside 0..1', m => { m.sins[2].shockFocus = [1.5, 0.5]; }), broken('focus not a pair', m => { m.sins[2].idleFocus = [0.5]; }),
+    broken('no name', m => delete m.sins[2].name), broken('weekday missing', m => delete m.sins[2].weekday),
+    broken('weekday duplicated', m => { m.sins[3].weekday = 3; }),
+  ])('%s: that sin is gone and its day shows nothing (no stand-in), the others stay', async (_label, patch) => {
+    const m = manifest(); patch(m); served[SINS_URL] = m;
+    const {pick, listShowcases} = await registry();
+    expect(await pick('rotate', {now: WEDNESDAY})).toBeNull();
+    const ids = (await listShowcases()).map(e => e.id);
+    expect(ids).not.toContain('envy');
+    expect(ids).toContain('pride');
+    expect(ids).toContain('sloth');
+  });
+
+  it.each([
+    broken('no timeline', m => delete m.timeline), broken('shockAt missing', m => delete m.timeline!.shockAt),
+    broken('returnAt before shockHit', m => { m.timeline!.returnAt = 5; }), broken('timeline value is a string', m => { m.timeline!.shockAt = '5'; }),
+    broken('no weekdayTimezone', m => delete m.weekdayTimezone), broken('unknown time zone', m => { m.weekdayTimezone = 'Mars/Base'; }),
+    broken('sins is not a list', m => { m.sins = {} as never; }),
+  ])('%s: no sin at all, no rotation entry, rotate is null', async (_label, patch) => {
+    const m = manifest(); patch(m); served[SINS_URL] = m;
+    const {pick, listShowcases} = await registry();
+    expect(await pick('rotate', {now: WEDNESDAY})).toBeNull();
+    expect(await pick('pride')).toBeNull();
+    expect((await listShowcases()).map(e => e.id)).toEqual(NPC_IDS);
+  });
+});
+
+describe('mounting', () => {
+  it('a sin mounts filmStage from the manifest values: ambient full-loop, music off, focus and timeline from the manifest', async () => {
+    const m = manifest({timeline: {shockAt: 4.5, shockHit: 4.7, returnAt: 6.9}}); served[SINS_URL] = m;
+    const {pick} = await registry();
+    await (await pick('lust'))!.mount(scene() as never);
+    const [, opts] = calls.film[0];
+    expect(opts).toMatchObject({ambient: 'full-loop', music: false, timing: {shockAt: 4.5, hitAt: 4.7, shockEnd: 6.9}, focus: {idle: m.sins[4].idleFocus, shock: m.sins[4].shockFocus}});
+    expect(opts.film).toEqual({id: 'lust', src: '/api/auction/assets/films/sin-5-lust.mp4', poster: '/api/auction/assets/films/sin-5-lust-poster.jpg'});
+    expect(opts.bgm).toBeUndefined();
+  });
+
+  it('every NPC mounts on its existing stage with music off', async () => {
+    const {pick} = await registry();
+    for (const id of NPC_IDS) await (await pick(id))!.mount(scene() as never);
+    expect(calls.kafra[0][2]).toEqual({music: false});
+    expect(calls.alchemist[0][1]).toEqual({music: false});
+    expect(calls.valkyrie[0][1]).toEqual({music: false});
+    expect(calls.merchant[0][0]).toEqual({music: false});
+  });
+
+  it('kafra with no usable film theme mounts nothing', async () => {
+    served['/kafra-themes-manifest.json'] = {defaultTheme: 'x', themes: []};
+    const {pick} = await registry();
+    expect(await (await pick('kafra'))!.mount(scene() as never)).toBeNull();
+    expect(calls.kafra).toHaveLength(0);
+  });
+
+  it('a click on the stage shocks at once; a click on a control does not; dispose unhooks and disposes the stage', async () => {
+    const {pick} = await registry();
+    const target = scene(), handle = (await (await pick('valkyrie'))!.mount(target as never))!;
+    const click = target.handlers.click[0];
+    click({target: {closest: () => null}});
+    expect(handle.shock).toHaveBeenCalledTimes(1);
+    click({target: {closest: () => ({})}});
+    expect(handle.shock).toHaveBeenCalledTimes(1);
+    handle.dispose();
+    expect(target.handlers.click).toHaveLength(0);
+  });
+});
