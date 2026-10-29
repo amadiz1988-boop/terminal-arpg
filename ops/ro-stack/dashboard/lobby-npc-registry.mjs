@@ -4,8 +4,10 @@
 // have the manifest timeline; the NPC stages ignore it). Every showcase mounts with music off: the lobby never touches a music function (the
 // background music follows the map, not the lobby).
 //   Seven sins: read at run time from /api/auction/assets/manifest.json (same path as
-//     poc/auction-v1/app.js). Video, poster, timeline, weekday and focus all come from the manifest;
-//     film-stage plays them as ambient 'full-loop' (native 8 s loop, a click calls shock()).
+//     poc/auction-v1/app.js). Video, poster, timeline, weekday, focus and subject all come from the manifest;
+//     film-stage plays them as ambient 'full-loop' (native 8 s loop, a click calls shock()). Framing is focusMode 'subject': the
+//     character (manifest idleSubject/idleSubjectBox, shockSubject/shockSubjectBox) is held in the middle and clear of the chrome
+//     (AVOID); a manifest without those four fields falls back to the focus points alone.
 //   NPCs: 卡普拉, 五疼遊戲, 女武神, 川普 reuse their existing stage and their own timeline.
 //     Excluded: 精煉兄弟 (the user said so) and 海姆達爾 (one-shot transition, not an idle loop).
 // Fail closed: a manifest with a missing or malformed field drops that sin (a bad shared field drops
@@ -22,7 +24,17 @@ const KAFRA_MANIFEST = '/kafra-themes-manifest.json';
 const WEEKDAYS = Object.freeze({Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7});
 const SAFE_PATH = /^(?!.*\.\.)[A-Za-z0-9_][A-Za-z0-9_./-]*$/;
 const finite = value => typeof value === 'number' && Number.isFinite(value);
+// The lobby chrome that must not cover the character (the same parts lobby-stage.css steps back and hides; the menu and hint are transient).
+export const AVOID = ['#game > #topBar :is(.glass-pane, .top-bar-actions > button)', '#game .tabs', '#game > .nav-more-button', '#chatDockToggle', '#lobby .side-rail', '#lobby .lobby-controls > :not(.lobby-hint, .lobby-menu)'].join(', ');
 const isPoint = value => Array.isArray(value) && value.length === 2 && value.every(v => finite(v) && v >= 0 && v <= 1);
+const isBox = value => Array.isArray(value) && value.length === 4 && value.every(v => finite(v) && v >= 0 && v <= 1) && value[0] < value[2] && value[1] < value[3];
+const SUBJECT_KEYS = ['idleSubject', 'idleSubjectBox', 'shockSubject', 'shockSubjectBox'];
+// undefined: none of the four fields (older manifest, focus only); null: some but malformed or partial (the sin is dropped); else the subject.
+function subjectOf(sin) {
+  if (SUBJECT_KEYS.every(key => sin[key] === undefined)) return undefined;
+  if (!isPoint(sin.idleSubject) || !isBox(sin.idleSubjectBox) || !isPoint(sin.shockSubject) || !isBox(sin.shockSubjectBox)) return null;
+  return {idle: {point: sin.idleSubject, box: sin.idleSubjectBox}, shock: {point: sin.shockSubject, box: sin.shockSubjectBox}};
+}
 
 // Weekday 1 (Mon) to 7 (Sun) of `now` in `timeZone`; null for an unknown time zone.
 export function weekdayIn(timeZone, now = new Date()) {
@@ -58,11 +70,13 @@ function sinShowcases(manifest) {
   for (const [weekday, sin] of days) {
     if (!sin || !Number.isInteger(weekday) || weekday < 1 || weekday > 7 || typeof sin.name !== 'string' || !sin.name) continue;
     if (![sin.video, sin.poster].every(path => typeof path === 'string' && SAFE_PATH.test(path)) || !isPoint(sin.idleFocus) || !isPoint(sin.shockFocus)) continue;
+    const subject = subjectOf(sin);
+    if (subject === null) continue;
     const id = typeof sin.id === 'string' && sin.id ? sin.id : 'sin-' + weekday;
     const film = {id, src: ASSET_ROOT + sin.video, poster: ASSET_ROOT + sin.poster};
     shows.push({
       id, kind: 'sin', label: sin.name, weekday,
-      mount: async (scene, {onShockWindow} = {}) => bindShock(scene, filmStage(scene, {film, timing, ambient: 'full-loop', music: false, className: 'lobby', focus: {idle: sin.idleFocus, shock: sin.shockFocus}, onShockWindow})),
+      mount: async (scene, {onShockWindow} = {}) => bindShock(scene, filmStage(scene, {film, timing, ambient: 'full-loop', music: false, className: 'lobby', focus: {idle: sin.idleFocus, shock: sin.shockFocus}, focusMode: 'subject', subject, avoid: AVOID, onShockWindow})),
     });
   }
   return shows.sort((a, b) => a.weekday - b.weekday);

@@ -249,3 +249,121 @@ describe('filmStage onShockWindow (the lobby steps its UI back while a sin film 
     expect(plain.video.listeners.seeked).toBeUndefined();
   });
 });
+
+// Subject framing (the lobby): film.py's camera moves the subject, the frame follows it, nothing scales up for the action.
+describe('subjectAt (where the character is on the film at a media time)', () => {
+  const SUBJECT = {idle: {point: [0.6, 0.3], box: [0.5, 0.05, 0.7, 1]}, shock: {point: [0.4, 0.4], box: [0.3, 0.2, 0.5, 1]}};
+  const PIVOT = [0.45, 0.15], T = {shockAt: 5, hitAt: 5.18, shockEnd: 7.35}, ASPECT = 0.5625;
+  const at = async (t: number, duration = 8) => (await import('../../ops/ro-stack/dashboard/film-stage.mjs')).subjectAt(SUBJECT, PIVOT, T, duration, t, ASPECT);
+
+  it('idle image until the hit frame, including the windup after shockAt', async () => {
+    expect(await at(2)).toBe(SUBJECT.idle);
+    expect(await at(5.1)).toBe(SUBJECT.idle);
+  });
+  it("after the hit it is film.py's camera about the pivot: scale 1.16 right at the hit, settling onto the plain shock point", async () => {
+    const hit = await at(5.18), settled = await at(7.0);
+    // u=0: scale 1.16 (sin 0 = 0), shake 18 px along (0, 1) in 1280-wide pixels: dy = 18 / (1280 * ASPECT) of the frame height.
+    expect(hit.point[0]).toBeCloseTo(0.45 + 1.16 * (0.4 - 0.45), 6);
+    expect(hit.point[1]).toBeCloseTo(0.15 + 1.16 * (0.4 - 0.15) + 18 / 720, 6);
+    expect(settled.point[0]).toBeCloseTo(0.4, 2);
+    expect(settled.point[1]).toBeCloseTo(0.4, 2);
+  });
+  it('the shock box moves with the same camera (both corners)', async () => {
+    const hit = await at(5.18);
+    expect(hit.box[0]).toBeCloseTo(0.45 + 1.16 * (0.3 - 0.45), 6);
+    expect(hit.box[2]).toBeCloseTo(0.45 + 1.16 * (0.5 - 0.45), 6);
+  });
+  it("crossfades back to idle by film.py's ease over returnAt..end of file, without a jump at returnAt or at the loop point", async () => {
+    const before = await at(7.3499), start = await at(7.35), mid = await at(7.675), end = await at(7.9999);
+    expect(Math.abs(start.point[0] - before.point[0])).toBeLessThan(1e-3);
+    expect(mid.point[0]).toBeCloseTo((start.point[0] + SUBJECT.idle.point[0]) / 2, 3);   // ease(0.5) = 0.5
+    expect(end.point[0]).toBeCloseTo(SUBJECT.idle.point[0], 2);
+  });
+  it('without a known duration the return is the idle subject at once', async () => {
+    expect(await at(7.5, Number.NaN)).toBe(SUBJECT.idle);
+  });
+});
+
+describe('clearRegion (the part of the screen the body may use)', () => {
+  const SIZE = {w: 393, h: 852};
+  const CHROME = [
+    {left: 0, top: 754, right: 393, bottom: 852},      // bottom bar
+    {left: 4, top: 111, right: 188, bottom: 163},      // mode pill, top left
+    {left: 331, top: 111, right: 389, bottom: 273},    // right rail
+    {left: 4, top: 167, right: 69, bottom: 259},       // left column
+    {left: 337, top: 698, right: 385, bottom: 746},    // more button
+    {left: 56, top: 66, right: 268, bottom: 116},      // top bar capsules
+  ];
+  const touch = (a: {x0: number; y0: number; x1: number; y1: number}, r: {left: number; top: number; right: number; bottom: number}) =>
+    Math.min(a.x1, r.right) > Math.max(a.x0, r.left) && Math.min(a.y1, r.bottom) > Math.max(a.y0, r.top);
+  it('touches no avoided rectangle, whatever order they come in, and keeps the margin', async () => {
+    const {clearRegion} = await import('../../ops/ro-stack/dashboard/film-stage.mjs');
+    for (const order of [CHROME, [...CHROME].reverse(), [CHROME[3], CHROME[0], CHROME[5], CHROME[2], CHROME[4], CHROME[1]]]) {
+      const region = clearRegion(SIZE, order, 8);
+      for (const r of CHROME) expect(touch(region, {left: r.left - 7.9, top: r.top - 7.9, right: r.right + 7.9, bottom: r.bottom + 7.9}), JSON.stringify([region, r])).toBe(false);
+      expect(region.x1 - region.x0).toBeGreaterThan(200);
+      expect(region.y1 - region.y0).toBeGreaterThan(300);
+    }
+  });
+  it('a side column is left out by its side when that is the cheaper cut', async () => {
+    const {clearRegion} = await import('../../ops/ro-stack/dashboard/film-stage.mjs');
+    expect(clearRegion({w: 360, h: 640}, [{left: 4, top: 76, right: 70, bottom: 500}], 8)).toEqual({x0: 78, y0: 0, x1: 360, y1: 640});
+  });
+  it('no rectangle at all is the whole scene; a scene that would be eaten up is also the whole scene', async () => {
+    const {clearRegion} = await import('../../ops/ro-stack/dashboard/film-stage.mjs');
+    expect(clearRegion(SIZE, [])).toEqual({x0: 0, y0: 0, x1: 393, y1: 852});
+    expect(clearRegion({w: 100, h: 100}, [{left: 0, top: 0, right: 100, bottom: 100}], 8)).toEqual({x0: 0, y0: 0, x1: 100, y1: 100});
+  });
+});
+
+describe('subjectScale / subjectCenterY / subjectPlacement (the portrait fit)', () => {
+  const FILM = {w: 1280, h: 720}, SCENE = {w: 393, h: 852}, REGION = {x0: 8, y0: 200, x1: 385, y1: 700};
+  const SUBJECT = {idle: {point: [0.6, 0.3], box: [0.5, 0.05, 0.7, 1]}, shock: {point: [0.55, 0.4], box: [0.4, 0.2, 0.65, 1]}};
+  const lib = async () => import('../../ops/ro-stack/dashboard/film-stage.mjs');
+  it('is never above cover, fits each side of the point on its own side, and never passes 70 percent of the width', async () => {
+    const {subjectScale} = await lib();
+    const s = subjectScale(SCENE, REGION, FILM, SUBJECT, 196.5);
+    expect(s).toBeLessThan(Math.max(393 / 1280, 852 / 720));
+    expect(196.5 - 0.15 * 1280 * s).toBeGreaterThanOrEqual(REGION.x0 - 1e-6);   // widest reach left of the point: shock 0.55 - 0.4
+    expect(196.5 + 0.15 * 1280 * s).toBeLessThanOrEqual(REGION.x1 + 1e-6);
+    expect(0.25 * 1280 * s).toBeLessThanOrEqual(0.7 * 393 + 1e-6);              // widest box: shock 0.25
+  });
+  it('is one number for the whole film: swapping the two segments changes nothing', async () => {
+    const {subjectScale} = await lib();
+    expect(subjectScale(SCENE, REGION, FILM, SUBJECT, 196.5)).toBe(subjectScale(SCENE, REGION, FILM, {idle: SUBJECT.shock, shock: SUBJECT.idle}, 196.5));
+  });
+  it('puts the point on the middle column and on one row in both segments, the body centred down the region', async () => {
+    const {subjectScale, subjectCenterY, subjectPlacement} = await lib();
+    const s = subjectScale(SCENE, REGION, FILM, SUBJECT, 196.5), cy = subjectCenterY(REGION, FILM, s, SUBJECT);
+    for (const seg of [SUBJECT.idle, SUBJECT.shock]) {
+      const [left, top] = subjectPlacement(seg, FILM, s, 196.5, cy);
+      expect(left + seg.point[0] * 1280 * s).toBeCloseTo(196.5, 6);
+      expect(top + seg.point[1] * 720 * s).toBeCloseTo(cy, 6);
+    }
+    const up = Math.max(0.3 - 0.05, 0.4 - 0.2) * 720 * s, down = Math.max(1 - 0.3, 1 - 0.4) * 720 * s;
+    expect(cy - up - REGION.y0).toBeCloseTo(REGION.y1 - (cy + down), 6);
+  });
+});
+
+describe('filmStage focusMode subject, and what it leaves alone', () => {
+  const SUBJECT = {idle: {point: [0.6, 0.3], box: [0.5, 0.05, 0.7, 1]}, shock: {point: [0.55, 0.4], box: [0.4, 0.2, 0.65, 1]}};
+  it('without focusMode (the service pages) a subject is ignored: the shock focus is followed as before and no backdrop is made', async () => {
+    const filmStage = await loaded(), scene = node('div');
+    const stage = filmStage(scene, {film: FILM, timing: TIMING, ambient: 'full-loop', music: false, className: 'lobby', focus: {idle: [0.3, 0.55], shock: [0.7, 0.45]}, subject: SUBJECT, avoid: '#x'});
+    expect(scene.children.map(c => c.tag)).toEqual(['video']);
+    Object.assign(stage.video, {clientWidth: 393, clientHeight: 852, videoWidth: 1280, videoHeight: 720});
+    stage.video.listeners.loadedmetadata[0]({});
+    const idle = stage.video.style.objectPosition;
+    stage.video.currentTime = 6; stage.video.listeners.seeked[0]({});
+    expect(stage.video.style.objectPosition).not.toBe(idle);
+    expect((stage.video.style as unknown as Record<string, unknown>).width).toBeUndefined();
+  });
+  it('focusMode subject without a subject (older manifest) is the focus behaviour too', async () => {
+    const filmStage = await loaded(), scene = node('div');
+    const stage = filmStage(scene, {film: FILM, timing: TIMING, ambient: 'full-loop', music: false, className: 'lobby', focus: {idle: [0.3, 0.55], shock: [0.7, 0.45]}, focusMode: 'subject'});
+    expect(scene.children.map(c => c.tag)).toEqual(['video']);
+    Object.assign(stage.video, {clientWidth: 393, clientHeight: 852, videoWidth: 1280, videoHeight: 720});
+    stage.video.listeners.loadedmetadata[0]({});
+    expect(stage.video.style.objectPosition).toMatch(/%/);
+  });
+});

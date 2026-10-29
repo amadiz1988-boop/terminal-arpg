@@ -2,10 +2,10 @@
   "record": "WORLD_TREE_AUCTION_V1_PRIVATE_ASSETS",
   "schemaVersion": 1,
   "publicGitTracked": false,
-  "manifestSha256": "83efbf99ca436e9753f80fd2dae12167efd624f1ddb293d02e269efbc11e31d7",
+  "manifestSha256": "e30d856d414019bfa8a36432d47dea271b5f020ef05da4fa1e510a33ea5ad637",
   "fileCount": 22,
-  "totalBytes": 51926082,
-  "assetTreeSha256": "67f45d8dd6640620b4723bb404eaa2bae132cf0564794070c0d390679c4b1cc1",
+  "totalBytes": 51928199,
+  "assetTreeSha256": "adbc58260267288654e17fd483f254d17d7f809405bae178630c29a290bc5924",
   "verification": "FILE_EXISTENCE_SIZE_SHA256_AND_WEEKDAY_PLAYLIST_ONLY",
   "mediaDecode": "NOT_MEASURED",
   "redistributionLicense": {
@@ -266,8 +266,8 @@
     {
       "path": "manifest.json",
       "role": "manifest",
-      "bytes": 5791,
-      "sha256": "83efbf99ca436e9753f80fd2dae12167efd624f1ddb293d02e269efbc11e31d7",
+      "bytes": 7908,
+      "sha256": "e30d856d414019bfa8a36432d47dea271b5f020ef05da4fa1e510a33ea5ad637",
       "sourceKind": "USER_PROVIDED_MANIFEST"
     },
     {

@@ -16,7 +16,7 @@ vi.mock('../../ops/ro-stack/dashboard/krm-frozen-shared.mjs', () => ({merchantFi
 const NAMES = ['傲慢', '憤怒', '嫉妒', '貪婪', '色慾', '暴食', '怠惰'], IDS = ['pride', 'wrath', 'envy', 'greed', 'lust', 'gluttony', 'sloth'];
 const NPC_IDS = ['kafra', 'card-alchemist', 'valkyrie', 'merchant'];
 const WEDNESDAY = new Date('2026-10-28T15:59:59Z'); // Taipei Wednesday 23:59:59 = weekday 3 = envy
-type Sin = {weekday?: number; id?: string; name?: string; video?: string; poster?: string; idleFocus?: number[]; shockFocus?: number[]};
+type Sin = {weekday?: number; id?: string; name?: string; video?: string; poster?: string; idleFocus?: number[]; shockFocus?: number[]; idleSubject?: number[]; idleSubjectBox?: number[]; shockSubject?: number[]; shockSubjectBox?: number[]};
 type Manifest = {weekdayTimezone?: string; timeline?: {greetFrom?: number; greetTo?: number; shockAt?: number | string; shockHit?: number; returnAt?: number}; sins: Sin[]};
 const sinEntry = (i: number): Sin => ({weekday: i + 1, id: IDS[i], name: NAMES[i], video: `films/sin-${i + 1}-${IDS[i]}.mp4`, poster: `films/sin-${i + 1}-${IDS[i]}-poster.jpg`, idleFocus: [0.2 + i * 0.05, 0.5], shockFocus: [0.6, 0.45]});
 const manifest = (patch: Partial<Manifest> = {}): Manifest => ({weekdayTimezone: 'Asia/Taipei', timeline: {greetFrom: 1.6, greetTo: 4.1, shockAt: 5, shockHit: 5.18, returnAt: 7.35}, sins: [0, 1, 2, 3, 4, 5, 6].map(sinEntry), ...patch});
@@ -121,6 +121,37 @@ describe('fail closed on a damaged manifest', () => {
     expect(await pick('rotate', {now: WEDNESDAY})).toBeNull();
     expect(await pick('pride')).toBeNull();
     expect((await listShowcases()).map(e => e.id)).toEqual(NPC_IDS);
+  });
+});
+
+describe('subject (the character the lobby holds in the middle)', () => {
+  const withSubject = (i: number): Sin => ({...sinEntry(i), idleSubject: [0.6, 0.3], idleSubjectBox: [0.5, 0.05, 0.7, 1], shockSubject: [0.55, 0.4], shockSubjectBox: [0.4, 0.2, 0.65, 1]});
+  const subjectManifest = () => manifest({sins: [0, 1, 2, 3, 4, 5, 6].map(withSubject)});
+  it('hands the four manifest fields to filmStage as focusMode subject, with the chrome to keep clear, and keeps focus as the camera pivot', async () => {
+    const m = subjectManifest(); served[SINS_URL] = m;
+    const {pick, AVOID} = await registry() as unknown as Registry & {AVOID: string};
+    await (await pick('lust'))!.mount(scene() as never);
+    const [, opts] = calls.film[0];
+    expect(opts).toMatchObject({focusMode: 'subject', avoid: AVOID, focus: {idle: m.sins[4].idleFocus, shock: m.sins[4].shockFocus},
+      subject: {idle: {point: [0.6, 0.3], box: [0.5, 0.05, 0.7, 1]}, shock: {point: [0.55, 0.4], box: [0.4, 0.2, 0.65, 1]}}});
+    for (const part of ['#topBar', '.tabs', '.nav-more-button', '#chatDockToggle', '.side-rail', '.lobby-controls']) expect(AVOID).toContain(part);
+  });
+  it('a manifest without any subject field still plays on the focus alone', async () => {
+    served[SINS_URL] = manifest();
+    const {pick} = await registry();
+    await (await pick('lust'))!.mount(scene() as never);
+    expect(calls.film[0][1].subject).toBeUndefined();
+    expect(calls.film[0][1].focus).toBeDefined();
+  });
+  it.each([
+    ['one field missing', (s: Sin) => { delete s.shockSubjectBox; }], ['a point outside 0..1', (s: Sin) => { s.idleSubject = [1.2, 0.3]; }],
+    ['a box that is not four numbers', (s: Sin) => { s.idleSubjectBox = [0.5, 0.05, 0.7]; }], ['a box with no area', (s: Sin) => { s.shockSubjectBox = [0.5, 0.2, 0.5, 1]; }],
+    ['a box with its corners swapped', (s: Sin) => { s.idleSubjectBox = [0.7, 1, 0.5, 0.05]; }],
+  ])('%s: that sin is dropped, never half-framed', async (_label, patch) => {
+    const m = subjectManifest(); patch(m.sins[2]); served[SINS_URL] = m;
+    const {pick, listShowcases} = await registry();
+    expect(await pick('rotate', {now: WEDNESDAY})).toBeNull();
+    expect((await listShowcases()).map(e => e.id)).toContain('pride');
   });
 });
 

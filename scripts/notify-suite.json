@@ -552,6 +552,16 @@
   [
     "node",
     "--max-old-space-size=2048",
+    "scripts/test-lobby-subject-browser.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-lobby-subject-mutations.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
     "scripts/test-side-rail-browser.mjs"
   ],
   [
