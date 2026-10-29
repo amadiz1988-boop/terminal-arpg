@@ -74,7 +74,7 @@ export function createAppearanceLoader({ rootUrl, expectedRoot = rootUrl, fetch:
     if (!rootPromise) rootPromise = (async () => {
       check(rootUrl === expectedRoot, 'root generation mismatch');
       const file = await fetchBytes(base.href, 16384, 4 * 1048576, () => consumers.size > 0, () => 6);
-      if (!file) return undefined;
+      if (!file) { rootPromise = undefined; return undefined; }
       const value = parseJson(file.bytes); descriptors = validateAppearanceRoot(value); root = value; rootEncoded = file.enc; return root;
     })().catch(error => { markAbsent(error); return undefined; });
     return rootPromise;
@@ -211,7 +211,7 @@ export function createAppearanceLoader({ rootUrl, expectedRoot = rootUrl, fetch:
     const rejected = old?.rejected ?? new Set(); release(consumer);
     const s = { consumer, generation, needs: normalized, rejected }; consumers.set(consumer, s);
     s.promise = (async () => {
-      if (absent || !await loadRoot()) { if (alive(s) && !absent) rootPromise = undefined; return; }
+      if (absent || !await loadRoot()) return;
       if (!alive(s) || absent) return;
       const rels = [...new Set([...normalized.values()].map(shardFor).filter(Boolean))];
       const loaded = await Promise.all(rels.map(loadShard));
