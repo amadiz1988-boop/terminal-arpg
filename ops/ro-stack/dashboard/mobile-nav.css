@@ -1,5 +1,5 @@
-/* Bottom navigation (G8L-211 P1-C). Five keys on every width: 掛機, 世界樹, 大廳, 裝備, 道具. On a phone the bar is
- * glued to the bottom edge (glass = .glass-pane); every other page is reached through the 更多 button beside the bar. */
+/* Bottom navigation (G8L-211 P1-C, restyled P1-I). Five keys on every width: 掛機, 世界樹, 大廳, 裝備, 道具. On a phone the
+ * keys float over the page with no bar panel (NIKKE lobby look); every other page is reached through the 更多 button beside them. */
 #game .nav-ico, .nav-backdrop { display: none; }
 body.nav-sheet-mode:not(.nav-sheet-open) #game .tabs > button:not(.nav-primary) { display: none !important; }
 
@@ -58,11 +58,14 @@ body.nav-float #game .tabs .nav-ico, body.nav-sheet-open #game .tabs .nav-ico { 
 body.nav-float #game .tabs .nav-ico svg { width: 25px; height: 25px; }
 body.nav-float #game .tabs .nav-lbl { font-size: 10.5px; line-height: 1.1; letter-spacing: 0.02em; }
 
-/* Phone bar: full width, glued to the bottom edge, Home-indicator area padded; .glass-pane only gets its radius and position overridden. */
-body.nav-float #game .tabs {
+/* Phone keys (P1-I): no panel behind them (no background, border, radius or shadow), five keys over the page, the Home-indicator inset kept
+ * free below them. Sizes follow the NIKKE screenshot on a 393px screen: hit area 64px tall (the selected line on its top edge), icon 38px, label
+ * 13px bold ending 2px above the inset, first/last key centres 24.6px + half a key in from the edge (6.25vw side padding). The container ignores
+ * taps; only the keys take them. Only the ::after gradient darkens the page bottom so the labels stay readable. */
+body.nav-float:not(.nav-sheet-open) #game .tabs {
   display: grid !important;
   grid-template-columns: repeat(5, 1fr) !important;
-  gap: 2px;
+  gap: 0;
   position: fixed;
   left: 0 !important;
   right: 0 !important;
@@ -70,16 +73,55 @@ body.nav-float #game .tabs {
   z-index: 20 !important;
   box-sizing: border-box;
   margin: 0 !important;
-  padding: 5px max(5px, env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom)) max(5px, env(safe-area-inset-left)) !important;
-  border-radius: 16px 16px 0 0;
+  padding: 0 max(6.25vw, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(6.25vw, env(safe-area-inset-left)) !important;
+  border: 0 !important;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  pointer-events: none;
   font-family: -apple-system, 'SF Pro Text', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
 }
-body.nav-float #game .tabs > button { color: #23324a !important; border-radius: 24px !important; }
-body.nav-float #game .tabs > button.active,
-body.nav-float #game .tabs > button[aria-selected='true'] {
-  background: rgb(255 255 255 / 82%) !important;
-  color: #0a66d8 !important;
-  box-shadow: 0 3px 10px rgb(10 20 40 / 16%) !important;
+body.nav-float:not(.nav-sheet-open) #game .tabs::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(100% + 28px);
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(to top, rgb(6 4 16 / 80%) 0%, rgb(6 4 16 / 58%) 40%, rgb(6 4 16 / 22%) 75%, rgb(6 4 16 / 0%) 100%);
+}
+body.nav-float:not(.nav-sheet-open) #game .tabs > button {
+  position: relative;
+  justify-content: flex-start;
+  gap: 4px;
+  height: 64px;
+  min-height: 64px;
+  box-sizing: border-box;
+  padding: 4px 0 2px !important;
+  border-radius: 0 !important;
+  color: #aeb3bd !important;
+  font-weight: 700 !important;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 75%) !important;
+  pointer-events: auto;
+}
+body.nav-float:not(.nav-sheet-open) #game .tabs .nav-ico svg { width: 38px; height: 38px; filter: drop-shadow(0 1px 2px rgb(0 0 0 / 60%)); }
+body.nav-float:not(.nav-sheet-open) #game .tabs .nav-lbl { font-size: 13px; line-height: 16px; letter-spacing: 0; }
+body.nav-float:not(.nav-sheet-open) #game .tabs > button.active,
+body.nav-float:not(.nav-sheet-open) #game .tabs > button[aria-selected='true'] { color: #fff !important; }
+body.nav-float:not(.nav-sheet-open) #game .tabs > button.active::before,
+body.nav-float:not(.nav-sheet-open) #game .tabs > button[aria-selected='true']::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 54px;
+  height: 1px;
+  margin-left: -27px;
+  background: #fff;
 }
 
 /* 更多 sheet: grabber, app style icon tiles, dimmed page. */

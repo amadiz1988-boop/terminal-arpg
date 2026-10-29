@@ -36,7 +36,7 @@ body:has(#game:not(.hidden)) {
 /* Edge-hugging layout variables (DESIGN 6.3). P1-G reads them for the function pages: page edge, card gap, card radius, bottom reserve.
  * Right-side twin of --edge-x is --edge-x-right because one variable cannot follow both insets.
  * --bottom-reserve is the one bottom padding every phone page and the pet layer share: the bottom bar, the Home-indicator inset and one card gap
- * (the bar is 2px taller than --bottom-bar-h because of its border, so the extra gap keeps the last card clear of it). */
+ * (P1-I: the keys have no panel, so the bar is exactly --bottom-bar-h tall above the inset). */
 :root {
   --edge-x: 0px;
   --edge-x-right: 0px;
@@ -53,7 +53,7 @@ body:has(#game:not(.hidden)) {
     --card-gap: 4px;
     --card-radius: 8px;
     --top-bar-h: 44px;
-    --bottom-bar-h: 56px;
+    --bottom-bar-h: 64px;
   }
 }
 
@@ -838,8 +838,8 @@ body:has(#game:not(.hidden)) {
 :root[data-ui-theme]:not([data-ui-theme='default']) #game .brand #logout {
   background: linear-gradient(var(--ui-theme-bar-top), var(--ui-theme-bar-bottom)) !important;
 }
-:root[data-ui-theme]:not([data-ui-theme='default']) body.nav-sheet-mode #game .tabs > button.active,
-:root[data-ui-theme]:not([data-ui-theme='default']) body.nav-sheet-mode #game .tabs > button.active .nav-ico {
+:root[data-ui-theme]:not([data-ui-theme='default']) body.nav-sheet-open #game .tabs > button.active,
+:root[data-ui-theme]:not([data-ui-theme='default']) body.nav-sheet-open #game .tabs > button.active .nav-ico {
   color: var(--ui-theme-bar-bottom) !important;
 }
 :root[data-ui-theme]:not([data-ui-theme='default']) body.nav-sheet-open #game .tabs > button.active .nav-ico {
