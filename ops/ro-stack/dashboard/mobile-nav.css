@@ -25,7 +25,7 @@ body.nav-sheet-mode:not(.nav-sheet-open) #game .tabs > button:not(.nav-primary) 
 body.nav-sheet-open #game > .nav-more-button { display: none; }
 
 @media (max-width: 720px) {
-  body.nav-sheet-mode #game { padding-bottom: calc(96px + env(safe-area-inset-bottom)) !important; }
+  body.nav-sheet-mode #game { padding-bottom: var(--bottom-reserve) !important; }
   #game > .nav-more-button { bottom: calc(var(--bottom-bar-h) + env(safe-area-inset-bottom) + 8px); }
   /* G8L-243: the bar would cover the chat input above the on-screen keyboard. */
   body.nav-sheet-mode.chat-typing #game .tabs, body.nav-sheet-mode.chat-typing #game > .nav-more-button { display: none !important; }
@@ -169,8 +169,8 @@ body { min-height: 100dvh; }
   }
   #game.desktop {
     padding-top: max(5px, env(safe-area-inset-top));
-    padding-left: max(4px, env(safe-area-inset-left));
-    padding-right: max(4px, env(safe-area-inset-right));
+    padding-left: var(--edge-x);
+    padding-right: var(--edge-x-right);
   }
 }
 
