@@ -1,0 +1,389 @@
+{
+ "schema": "grf-wav-presence-1",
+ "source": {
+  "manifestSha256": "dfcbb9a05970b2591035491c1e6bb07a3cef5b9ff070e7dbe98ef5ef35a78538",
+  "manifestRows": 241604,
+  "actCount": 111450
+ },
+ "tables": [
+  {
+   "table": "R6",
+   "file": "attack_fist.wav",
+   "present": true,
+   "exactCase": true,
+   "sources": [
+    "data0.grf"
+   ],
+   "size": 14644,
+   "sha256": "3838bbc07c3906489e0fbed3647e594c25799bf12556309bbda5a2a774e6c096"
+  },
+  {
+   "table": "R6",
+   "file": "attack_short_sword.wav",
+   "present": true,
+   "exactCase": true,
+   "sources": [
+    "data0.grf"
+   ],
+   "size": 10086,
+   "sha256": "eb3291c5052114b5dd48695f40a1706f7c61bf1af087573387837e545ddff7a9"
+  },
+  {
+   "table": "R6",
+   "file": "attack_short_sword_.wav",
+   "present": true,
+   "exactCase": true,
+   "sources": [
+    "data0.grf"
+   ],
+   "size": 6972,
+   "sha256": "e409962404ed8c3145410e030ee9fd5f28191bcf17f6f171edd3d8ea0085cfc0"
+  },
+  {
+   "table": "R6",
+   "file": "attack_sword.wav",
+   "present": true,
+   "exactCase": true,
+   "sources": [
+    "data0.grf"
+   ],
+   "size": 10768,
+   "sha256": "ab012146c9af9e5727550a2a4521cad25fdc5e7759c6f074a01a36391adda654"
+  },
+  {
+   "table": "R6",
+   "file": "attack_twohand_sword.wav",
+   "present": true,
+   "exactCase": true,
+   "sources": [
+    "data0.grf"
+   ],
+   "size": 17072,
+   "sha256": "d4c7893b8870027a94712c5b107a6a0e567f4722109f94adf2fc4cc5da04cf58"
+  },
+  {
+   "table": "R6",
+   "file": "attack_spear.wav",
+   "present": true,
+   "exactCase": true,
+   "sources": [
+    "data0.grf"
+   ],
+   "size": 8588,
+   "sha256": "0741af6fdfe6b77c4ae8ab48da5bd5ee78c0efbd378d7123e19c1d25f36f07a8"
+  },
+  {
+   "table": "R6",
+   "file": "attack_axe.wav",
+   "present": true,
+   "exactCase": true,
+   "sources": [
+    "data0.grf"
+   ],
+   "size": 20990,
+   "sha256": "f020aea8f64c632a1149c4f790301510b1b0d4e037684ac87f92d405d05d28f2"
+  },
+  {
+   "table": "R6",
+   "file": "attack_mace.wav",
+   "present": true,
+   "exactCase": true,
+   "sources": [
+    "data0.grf"
+   ],
+   "size": 14274,
+   "sha256": "e61712264b9bfeba3a804ceeedf40b124665093c570b5d0fe4a27b3454b5aa66"
+  },
+  {
+   "table": "R6",
+   "file": "attack_rod.wav",
+   "present": true,
+   "exactCase": true,
+   "sources": [
+    "data0.grf"
+   ],
+   "size": 9556,
+   "sha256": "b63b90e96c622fc10c5b2a341644afc5012ab0473eeb1c35679ab29882e24f80"
+  },
+  {
+   "table": "R6",
+   "file": "attack_bow1.wav",
+   "present": true,
+   "exactCase": true,
+   "sources": [
+    "data0.grf"
+   ],
+   "size": 14214,
+   "sha256": "d06ce701dd7ee7af60ae638aa509985e7fdd24748939307a7fa114245a8fbb83"
+  },
+  {
+   "table": "R6",
+   "file": "attack_bow2.wav",
+   "present": true,
+   "exactCase": true,
+   "sources": [
+    "data0.grf"
+   ],
+   "size": 12354,
+   "sha256": "1f0de320e5e6fd3eea94c1cb9083dfa905a24314eaa91791c21ee6365881424f"
+  },
+  {
+   "table": "R6",
+   "file": "attack_whip.wav",
+   "present": true,
+   "exactCase": true,
+   "sources": [
+    "data0.grf"
+   ],
+   "size": 9392,
+   "sha256": "9ac4d2d1877ec2fb4a444444dee703f9d4a4db7554531a2ed08dfd7d1c79884e"
+  },
+  {
+   "table": "R6",
+   "file": "attack_book.wav",
+   "present": true,
+   "exactCase": true,
+   "sources": [
+    "data0.grf"
+   ],
+   "size": 12684,
+   "sha256": "49f72ad968636599fbe994594e5d1da36da914f00f3cdb2c9d9d3a99eb644fbe"
+  },
+  {
+   "table": "R6",
+   "file": "attack_katar.wav",
+   "present": true,
+   "exactCase": true,
+   "sources": [
+    "data0.grf"
+   ],
+   "size": 10114,
+   "sha256": "902bb03044a9af22c267321d1c6461022436884c70ac8926ecee3534f8a51f9b"
+  },
+  {
+   "table": "R9",
+   "file": "_hit_fist1.wav",
+   "present": true,
+   "exactCase": true,
+   "sources": [
+    "data0.grf"
+   ],
+   "size": 11216,
+   "sha256": "9a188d3b22777d91b3e6e1460430fbe55e9f9bbe805d40944f18441e4bbff1a7"
+  },
+  {
+   "table": "R9",
+   "file": "_hit_fist2.wav",
+   "present": true,
+   "exactCase": true,
+   "sources": [
+    "data0.grf"
+   ],
+   "size": 10608,
+   "sha256": "81b20afd4ffd0c6437e703ace45eb66403fae5702494978159c813617900f5c5"
+  },
+  {
+   "table": "R9",
+   "file": "_hit_fist3.wav",
+   "present": true,
+   "exactCase": true,
+   "sources": [
+    "data0.grf"
+   ],
+   "size": 10400,
+   "sha256": "cd10e1fa4cb185280015c95db6d86df71fdb18104445693b758695302b0c3bbc"
+  },
+  {
+   "table": "R9",
+   "file": "_hit_fist4.wav",
+   "present": true,
+   "exactCase": true,
+   "sources": [
+    "data0.grf"
+   ],
+   "size": 9200,
+   "sha256": "4cbe3ac2a13fa9e11e1faa5192e269ac18518b52edce8f128935c132ab32acec"
+  },
+  {
+   "table": "R9",
+   "file": "_hit_sword.wav",
+   "present": true,
+   "exactCase": true,
+   "sources": [
+    "data0.grf"
+   ],
+   "size": 24866,
+   "sha256": "1dfbdbd2f441b4dfda85282cc84b49407ea138f834d8a182ba1b15c9bcd98caa"
+  },
+  {
+   "table": "R9",
+   "file": "_hit_spear.wav",
+   "present": true,
+   "exactCase": true,
+   "sources": [
+    "data0.grf"
+   ],
+   "size": 8816,
+   "sha256": "51cf3557e5fe5ff700b8d884f9e44af4175f8b1ebc3a8185d8069f399ffd382a"
+  },
+  {
+   "table": "R9",
+   "file": "_hit_axe.wav",
+   "present": true,
+   "exactCase": true,
+   "sources": [
+    "data0.grf"
+   ],
+   "size": 16114,
+   "sha256": "0aa9becf023ffb18355314e071871d7bcf3fba479329f46868171791c83d1c1d"
+  },
+  {
+   "table": "R9",
+   "file": "_hit_mace.wav",
+   "present": true,
+   "exactCase": true,
+   "sources": [
+    "data0.grf"
+   ],
+   "size": 16114,
+   "sha256": "54aef95af378a442c4b500f7b5535dfbe76c593ce6a614a48baa04637c47e72c"
+  },
+  {
+   "table": "R9",
+   "file": "_hit_rod.wav",
+   "present": true,
+   "exactCase": true,
+   "sources": [
+    "data0.grf"
+   ],
+   "size": 12576,
+   "sha256": "eae40a60273ca176bf22e0bcd253108c9ba6a01bc34a047be9d3d3a7b73db45d"
+  },
+  {
+   "table": "R9",
+   "file": "_hit_arrow.wav",
+   "present": true,
+   "exactCase": true,
+   "sources": [
+    "data0.grf"
+   ],
+   "size": 13360,
+   "sha256": "d3d1df59ef78251d4f4327a628c3f1a482ed1b70b072a4602fc8c2f3d5cacbe2"
+  },
+  {
+   "table": "R9",
+   "file": "_HIT_FIST2.wav",
+   "present": true,
+   "exactCase": false,
+   "sources": [
+    "data0.grf"
+   ],
+   "size": 10608,
+   "sha256": "81b20afd4ffd0c6437e703ace45eb66403fae5702494978159c813617900f5c5"
+  },
+  {
+   "table": "R9",
+   "file": "_hit_권총.wav",
+   "present": true,
+   "exactCase": true,
+   "sources": [
+    "data0.grf"
+   ],
+   "size": 14012,
+   "sha256": "d5ae937e810b3cda2bb5a2b2483ca819115e956aa14a0a1f08a5957ea3dc99b0"
+  },
+  {
+   "table": "R9",
+   "file": "_hit_라이플.wav",
+   "present": true,
+   "exactCase": true,
+   "sources": [
+    "data0.grf"
+   ],
+   "size": 21948,
+   "sha256": "1bd9f6350fb66873f593032a337ac13bf3399df7cc14ea45792807d01984f50f"
+  },
+  {
+   "table": "R9",
+   "file": "_hit_개틀링한발.wav",
+   "present": true,
+   "exactCase": true,
+   "sources": [
+    "data0.grf"
+   ],
+   "size": 8768,
+   "sha256": "3d4a195fc5bfdb00ba7b15bc8ca77f99d28427a09667016c35e807edb59656a2"
+  },
+  {
+   "table": "R9",
+   "file": "_hit_샷건.wav",
+   "present": true,
+   "exactCase": true,
+   "sources": [
+    "data0.grf"
+   ],
+   "size": 50502,
+   "sha256": "9db561482b8442935f41f1fa510a99c4203c8ff17dcaff09e0842d727661d811"
+  },
+  {
+   "table": "R9",
+   "file": "_hit_그레네이드런쳐.wav",
+   "present": true,
+   "exactCase": true,
+   "sources": [
+    "data0.grf"
+   ],
+   "size": 38844,
+   "sha256": "5f264ed5f4404381cd5e790f8e504ff1e7a5a42d25ff23b49913dcea4066a10a"
+  },
+  {
+   "table": "R8",
+   "file": "player_clothes.wav",
+   "present": true,
+   "exactCase": true,
+   "sources": [
+    "data0.grf"
+   ],
+   "size": 8540,
+   "sha256": "7a0bb1ee75e5431f2486c08c46a0da130ee67acf2d9b470bfb9c8b4b34679635"
+  },
+  {
+   "table": "R8",
+   "file": "player_metal.wav",
+   "present": true,
+   "exactCase": true,
+   "sources": [
+    "data0.grf"
+   ],
+   "size": 13612,
+   "sha256": "b07b3044f920aee324b477bfdce76d570e68d0039ddb6c570b95d3a526d17910"
+  },
+  {
+   "table": "R8",
+   "file": "player_wooden_male.wav",
+   "present": true,
+   "exactCase": true,
+   "sources": [
+    "data0.grf"
+   ],
+   "size": 13420,
+   "sha256": "7b06ed7e9233cd0f6d474c7a85ce31487fbe14029df46efad188ae8823bb6cd9"
+  },
+  {
+   "table": "R10",
+   "file": "player_metal.wav",
+   "present": true,
+   "exactCase": true,
+   "sources": [
+    "data0.grf"
+   ],
+   "size": 13612,
+   "sha256": "b07b3044f920aee324b477bfdce76d570e68d0039ddb6c570b95d3a526d17910"
+  }
+ ],
+ "actSoundMissing": [
+  "chunithm_die.wav",
+  "spore_move.wav"
+ ],
+ "actSoundCount": 2145
+}

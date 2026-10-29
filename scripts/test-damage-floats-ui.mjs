@@ -405,68 +405,71 @@ try {
     'tmp/damage-floats-total-mobile.png',
     Buffer.from(totalScreenshot.result.data, 'base64'),
   );
+  // G8L-211 odin-audio W4: combat sound is no longer read from LOG text. An ATTACK_ACT goes through the page's own
+  // combat listener path (combatLogReady.handle -> combat-timeline -> combat-audio.mjs); the character must hold a
+  // short sword and its state look must have arrived (decision q5). Files: attack_short_sword.wav / _hit_sword.wav
+  // (decision q4), the double attack's second number 200 ms after the first (RBL Entity.js:96, :785-814).
+  const injectCombat = (events) =>
+    evaluate(`(async () => {
+      const log = await combatLogReady;
+      const cid = nativeLogCharacterId, aid = Number(gameEntryBootstrap?.character?.accountId), now = Date.now();
+      const epoch = window.__w4Epoch ||= '00000000-0000-4000-8000-' + String(now).padStart(12, '0').slice(-12);
+      // Until N-LOOK (#177) puts the look in the state stream the page has none (decision q5: silent); the manual run
+      // gives the logged-in character the thief + Knife look the assertions are about.
+      lastState.character.look ??= { job: 6, sex: 1, weapon: 1201, shield: 0 };
+      const context = { characterId: cid, generation: nativeLogGeneration, taken: false };
+      if (!window.__w4Base) { log.handle({ v: 1, t: 'combat', cid, aid, epoch, ts: now, k: 'base', cs: 0, replay: 0, older: 0 }, context); window.__w4Base = true; }
+      const ids = [];
+      const ev = ${JSON.stringify(events)}.map(([eventType, facts]) => {
+        const cs = window.__w4Cs = (window.__w4Cs || 0) + 1;
+        ids.push(epoch + ':' + cs);
+        return { cs, cursor: String(cs), eventId: epoch + ':' + cs, producerSequence: String(cs), executionEpoch: '3', eventType,
+          map: nativeLogMap, atMs: now, source: eventType === 'ATTACK_ACT' ? 'rathena.clif.damage' : 'rathena.mob.dead',
+          facts: eventType === 'ATTACK_ACT' ? { s: aid, t: 110000123, sk: 'pc', tk: 'mob', sc: 0, tc: 1002, amo: 432, dmo: 288,
+            dmg: 100, dmg2: 0, div: 1, ty: 0, skl: 0, lv: 0, ...facts, ...(facts.sk === 'mob' ? { t: aid } : {}) } : facts };
+      });
+      log.handle({ v: 1, t: 'combat', cid, aid, epoch, ts: now, k: 'ev', ev }, context);
+      return ids;
+    })()`);
+  const soundsOf = (eventId) =>
+    evaluate(`window.__combatSoundEvents.filter(entry=>entry.combatEventId===${JSON.stringify(eventId)})
+      .map(entry=>({key:entry.key,combatEventId:entry.combatEventId,hitIndex:entry.hitIndex,cueIndex:entry.cueIndex,
+        backend:entry.backend,volume:entry.volume,started:entry.started===true,whenMs:entry.whenMs,at:entry.at}))`);
+  await evaluate('window.__combatSoundEvents=[]');
+  const [singleAttackId] = await injectCombat([['ATTACK_ACT', { dmg: 169 }]]);
   const attackAudio = await waitFor(
-    () =>
-      evaluate(`window.__combatSoundEvents
-        .filter(entry=>entry.key==='daggerHit')
-        .map(entry=>({combatEventId:entry.combatEventId,hitIndex:entry.hitIndex,backend:entry.backend,volume:entry.volume,started:entry.started}))`),
+    () => soundsOf(singleAttackId).then(entries => entries.filter(entry => entry.key === '_hit_sword.wav')),
     (entries) => entries.some((entry) => entry.started === true),
+  );
+  const attackFloat = await waitFor(
+    () => evaluate(`(() => { const node=document.querySelector('.damage-float[data-combat-event-id=${JSON.stringify(singleAttackId)}]');
+      return node ? {combatEventId:node.dataset.combatEventId,hitIndex:Number(node.dataset.hitIndex)} : null; })()`),
+    Boolean,
   );
   const soundSyncedToFloat = attackAudio.some(
     (entry) =>
       entry.started === true &&
-      entry.combatEventId === firstDamage.combatEventId &&
-      Number(entry.hitIndex) === Number(firstDamage.hitIndex),
+      entry.combatEventId === attackFloat.combatEventId &&
+      Number(entry.hitIndex) === Number(attackFloat.hitIndex),
   );
-  await evaluate(`(() => {
-    window.__combatSoundEvents=[];
-    renderEventDelta(['[100/100] You attack Monster Poring (1002) (Dmg: 12*2) (Delay: 340ms)'],false);
-  })()`);
+  await evaluate('window.__combatSoundEvents=[]');
+  const [doubleAttackEventId] = await injectCombat([['ATTACK_ACT', { ty: 8, div: 2, dmg: 24 }]]);
   const doubleAttackAudio = await waitFor(
-    () =>
-      evaluate(`window.__combatSoundEvents.map(entry=>({
-        key:entry.key,combatEventId:entry.combatEventId,hitIndex:entry.hitIndex,
-        backend:entry.backend,volume:entry.volume,started:entry.started,at:entry.at
-      }))`),
-    (entries) => {
-      const eventIds = entries
-        .filter((entry) => entry.key === 'daggerAttack' && entry.started)
-        .map((entry) => entry.combatEventId);
-      return eventIds.some(
-        (combatEventId) =>
-          entries.filter(
-            (entry) =>
-              entry.combatEventId === combatEventId &&
-              entry.key === 'daggerHit' &&
-              entry.started,
-          ).length >= 2 &&
-          entries.filter(
-            (entry) =>
-              entry.combatEventId === combatEventId &&
-              entry.key === 'poringDamage' &&
-              entry.started,
-          ).length >= 2,
-      );
-    },
+    () => soundsOf(doubleAttackEventId),
+    (entries) =>
+      entries.some((entry) => entry.key === 'attack_short_sword.wav' && entry.started) &&
+      entries.filter((entry) => entry.key === '_hit_sword.wav' && entry.started).length >= 2 &&
+      entries.filter((entry) => entry.key === 'poring_damage.wav' && entry.started).length >= 2,
   );
-  const doubleAttackEventId = doubleAttackAudio.find(
-      (entry) => entry.key === 'daggerAttack' && entry.started,
-    ).combatEventId,
-    doubleDaggerHits = doubleAttackAudio.filter(
-      (entry) =>
-        entry.combatEventId === doubleAttackEventId &&
-        entry.key === 'daggerHit' &&
-        entry.started,
+  const doubleDaggerHits = doubleAttackAudio.filter(
+      (entry) => entry.key === '_hit_sword.wav' && entry.started,
     ),
     doublePoringHits = doubleAttackAudio.filter(
-      (entry) =>
-        entry.combatEventId === doubleAttackEventId &&
-        entry.key === 'poringDamage' &&
-        entry.started,
+      (entry) => entry.key === 'poring_damage.wav' && entry.started,
     ),
     doubleAttackIntervals = {
-      dagger: doubleDaggerHits[1].at - doubleDaggerHits[0].at,
-      poring: doublePoringHits[1].at - doublePoringHits[0].at,
+      dagger: doubleDaggerHits[1].whenMs - doubleDaggerHits[0].whenMs,
+      poring: doublePoringHits[1].whenMs - doublePoringHits[0].whenMs,
     },
     doubleAttackEventIds = new Set(
       [...doubleDaggerHits, ...doublePoringHits].map(
@@ -474,26 +477,19 @@ try {
       ),
     );
   const combatTimingSource = await evaluate(
-    "fetch('/app.js?v=r045-official-combat-audio').then(response=>response.text()).then(source=>source.includes(\"passiveProcName(line) === '二刀連擊' ? 347 : 75\"))",
+    "fetch('/combat-timeline.mjs').then(response=>response.text()).then(source=>source.includes('const C_MULTIHIT_DELAY = 200;'))",
   );
-  await evaluate(`(() => {
-    window.__combatSoundEvents=[];
-    renderEventDelta([
-      '[100/100] Monster Fabre (1007) attacks you (Dmg: 8)',
-      '[100/100] Target Monster Poring (1002) died'
-    ],false);
-  })()`);
+  await evaluate('window.__combatSoundEvents=[]');
+  const [monsterAttackId, killId] = await injectCombat([
+    ['ATTACK_ACT', { s: 110000124, sk: 'mob', tk: 'pc', sc: 1007, tc: 0, dmg: 8 }],
+    ['MONSTER_KILL', { mobId: 1002, entityId: 110000123, attribution: 'RATHENA_FINAL_KILL_CREDIT', evidenceKind: 'MOB_DEAD_FINAL' }],
+  ]);
   const monsterCombatAudio = await waitFor(
-    () =>
-      evaluate(`window.__combatSoundEvents.map(entry=>({
-        key:entry.key,backend:entry.backend,started:entry.started
-      }))`),
+    () => Promise.all([soundsOf(monsterAttackId), soundsOf(killId)]).then(([a, b]) => [...a, ...b]),
     (entries) =>
-      entries.some((entry) => entry.key === 'fabreAttack' && entry.started) &&
-      entries.some(
-        (entry) => /^playerDamage/.test(entry.key) && entry.started,
-      ) &&
-      entries.some((entry) => entry.key === 'poringDie' && entry.started),
+      entries.some((entry) => entry.key === 'fabre_attack.wav' && entry.started) &&
+      entries.some((entry) => /^player_.*\.wav$/.test(entry.key) && entry.started) &&
+      entries.some((entry) => entry.key === 'poring_die.wav' && entry.started),
   );
   await evaluate(`(() => {
     window.__combatSoundEvents=[];
@@ -685,7 +681,7 @@ try {
     doubleAttackAudio.filter(
       (entry) =>
         entry.combatEventId === doubleAttackEventId &&
-        entry.key === 'daggerAttack' &&
+        entry.key === 'attack_short_sword.wav' &&
         entry.started,
     ).length === 1 &&
     doubleDaggerHits.length === 2 &&
@@ -696,18 +692,16 @@ try {
       '0,1' &&
     doubleAttackEventIds.size === 1 &&
     combatTimingSource === true &&
-    doubleAttackIntervals.dagger >= 60 &&
-    doubleAttackIntervals.dagger <= 500 &&
-    doubleAttackIntervals.poring >= 60 &&
-    doubleAttackIntervals.poring <= 500 &&
+    doubleAttackIntervals.dagger === 200 &&
+    doubleAttackIntervals.poring === 200 &&
     monsterCombatAudio.some(
-      (entry) => entry.key === 'fabreAttack' && entry.started,
+      (entry) => entry.key === 'fabre_attack.wav' && entry.started,
     ) &&
     monsterCombatAudio.some(
-      (entry) => /^playerDamage/.test(entry.key) && entry.started,
+      (entry) => /^player_.*.wav$/.test(entry.key) && entry.started,
     ) &&
     monsterCombatAudio.some(
-      (entry) => entry.key === 'poringDie' && entry.started,
+      (entry) => entry.key === 'poring_die.wav' && entry.started,
     ) &&
     interfaceAudio.some((entry) => entry.key === 'uiTab' && entry.started) &&
     interfaceAudio.some(

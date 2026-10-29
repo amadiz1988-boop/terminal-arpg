@@ -7,7 +7,7 @@ import { PaNotifyRelay, TcpHubTransport } from '../ops/ro-stack/pa-notify-relay.
 import { StateSseBroker } from '../ops/ro-stack/state-sse.mjs';
 import { createCombatLog, combatEventLine } from '../ops/ro-stack/dashboard/combat-log-push.mjs';
 import { FakeTransport, full } from './g211-notify-fixtures.mjs';
-import { base, events, item, gap, epoch } from './fixtures/g285-combat-frame.mjs';
+import { base, events, item, gap, epoch, atMs } from './fixtures/g285-combat-frame.mjs';
 
 const read = file => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
 const app = read('ops/ro-stack/dashboard/app.js');
@@ -119,6 +119,16 @@ test('explained gaps and unexplained jumps continue live, missing base never req
   assert.equal(subs, 0);
 });
 
+// D31 (G8L-211 odin-audio W4, decisions q1/q6): the page's LOG rows come from ATTACK_ACT through its one combat-timeline,
+// on the timeline's animation frames. act() is item()'s own attack on Poring 1002 for 37 as Native's clif_damage sends it
+// (DESIGN 4.1); its atMs and the frame ts follow the page's virtual clock, so a live fact stays live.
+const clock = { t: 1, frames: [] };
+const serverNow = () => atMs + clock.t;
+const act = (cs, patch = {}) => item(cs, { eventType: 'ATTACK_ACT', source: 'rathena.clif.damage', atMs: serverNow(),
+  facts: { s: 2000001, t: 110000123, sk: 'pc', tk: 'mob', sc: 0, tc: 1002, amo: 288, dmo: 288, dmg: 37, dmg2: 0,
+    div: 1, ty: 0, skl: 0, lv: 0 }, ...patch });
+const live = (ev, patch = {}) => events(ev, { ts: serverNow() + 100, ...patch });
+
 class Node {
   children = []; dataset = {}; textContent = ''; className = '';
   classList = { add() {}, contains: () => false, toggle() {} };
@@ -132,6 +142,7 @@ class Node {
 }
 function browser() {
   const sources = [], diagnostics = [], nodes = { '#log': new Node(), '#logLatency': new Node() };
+  clock.t = 1; clock.frames = [];
   class Source {
     listeners = new Map(); readyState = 1;
     constructor(url) { this.url = url; sources.push(this); }
@@ -143,7 +154,7 @@ function browser() {
     playerWebObservability: { record: (...args) => diagnostics.push(args) },
     Promise, EventSource: Source, setTimeout, clearTimeout,
     document: { hidden: false, createElement: () => new Node() },
-    performance: { now: () => 1 }, $: key => nodes[key],
+    performance: { now: () => clock.t }, $: key => nodes[key], frame: callback => clock.frames.push(callback),
   });
   vm.runInContext(read('ops/ro-stack/dashboard/native-log-presentation.js'), c);
   const start = app.indexOf('const nativeLogPresentationState =');
@@ -156,7 +167,8 @@ function browser() {
     let gameplayStatusKey = null, nativeCombatEventId = '0', lastEventAt = 0, eventPollFailures = 0;
     const eventClass = () => '', localize = x => x, mapDisplayName = x => x;
     const shouldRenderPlayerLog = () => true, renderEventDelta = () => {};
-    const playInterfaceEventSound = () => {}, requestAnimationFrame = () => {}, presentCombatEvent = () => {};
+    const playInterfaceEventSound = () => {}, requestAnimationFrame = frame, presentCombatEvent = () => {};
+    const combatActorProfile = () => null; // look not known (decision q5): LOG rows only, no sound
     const monsterDisplayName = () => '波利', localizedItemDisplayName = () => '道具';
     ${presentation}
     let stateStream = null, stateStreamInterest = null, stateStreamSeenAt = 0;
@@ -176,7 +188,11 @@ function browser() {
     this.take = () => { taken = true; };
     this.reopen = () => { closeStateStream(); openStateStream(); };
   `, c);
-  return { c, sources, nodes, diagnostics, async settle() { await vm.runInContext('combatLogReady', c); await Promise.resolve(); } };
+  return { c, sources, nodes, diagnostics, async settle() {
+    await vm.runInContext('combatLogReady', c); await Promise.resolve();
+    // The animation frames the timeline asked for, a second apart, until it asks for none.
+    for (let i = 0; clock.frames.length && i < 100; i++) { clock.t += 1000; for (const callback of clock.frames.splice(0)) callback(clock.t); }
+  } };
 }
 
 test('actual app listener + projection + LOG DOM render combat while state is awaiting full', async () => {
@@ -184,19 +200,19 @@ test('actual app listener + projection + LOG DOM render combat while state is aw
   const source = b.sources[0];
   assert.ok(!source.url.includes('combat=base'));
   source.emit('combat', base({ replay: 1 })); await b.settle();
-  source.emit('combat', events([item(1, { replay: true })])); await b.settle();
+  source.emit('combat', live([act(1, { replay: true })])); await b.settle();
   assert.ok(b.nodes['#log'].children.some(row => row.children[1]?.textContent.includes('造成 37 傷害')));
   source.emit('combat', gap(2, 3)); await b.settle();
   source.emit('combat', gap(4, 5)); await b.settle();
   assert.equal(b.nodes['#log'].lastElementChild.children[1].textContent, '略過 4 筆');
   assert.equal(b.sources.length, 1, 'explained gaps do not reconnect');
-  source.emit('combat', events([item(7)])); await b.settle();
+  source.emit('combat', live([act(7)])); await b.settle();
   assert.equal(b.sources.length, 1, 'unexplained gap never reopens the shared stream');
   const count = b.nodes['#log'].children.length;
-  source.emit('combat', events([item(8)])); await b.settle();
+  source.emit('combat', live([act(8)])); await b.settle();
   assert.equal(b.nodes['#log'].children.length, count + 1, 'subsequent live facts continue');
   b.c.reopen();
-  source.emit('combat', events([item(9)])); await b.settle();
+  source.emit('combat', live([act(9)])); await b.settle();
   assert.equal(b.nodes['#log'].children.length, count + 1, 'stale transport cannot append');
   b.c.take(); b.c.reopen();
   b.sources[1].emit('combat', base()); await b.settle();
@@ -214,10 +230,10 @@ test('missing combat cursor stays marked, subsequent live cursors render exactly
   const b = browser(); await b.settle();
   let source = b.sources[0];
   source.emit('combat', base()); await b.settle();
-  source.emit('combat', events([item(1)])); await b.settle();
-  source.emit('combat', events([item(3)])); await b.settle();
-  source.emit('combat', events([item(4)])); await b.settle();
-  source.emit('combat', events([item(5, {producerSequence: '4', eventId: `${epoch}:4`})])); await b.settle();
+  source.emit('combat', live([act(1)])); await b.settle();
+  source.emit('combat', live([act(3)])); await b.settle();
+  source.emit('combat', live([act(4)])); await b.settle();
+  source.emit('combat', live([act(5, {producerSequence: '4', eventId: `${epoch}:4`})])); await b.settle();
   const rows = b.nodes['#log'].children.filter(row => row.children[1]?.textContent.includes('造成 37 傷害'));
   assert.equal(rows.length, 3);
   assert.deepEqual(rows.map(row => row.dataset.combatCursor), ['1', '3', '4']);
@@ -254,6 +270,9 @@ test('near-limit Native envelope survives relay and broker metadata through the 
     const wire = response.frames.filter(f => f.includes('event: combat\n')).at(-1);
     const payload = JSON.parse(wire.match(/^data: (.+)$/m)[1]);
     assert.ok(Buffer.byteLength(JSON.stringify(payload)) > 4096);
+    // OPTION C (D31 10/29 中控裁定方案 C): the 4096-byte frame is COMBAT_HIT (no LOG row, decision q1); eight ATTACK_ACT stay below
+    // 4096 even at their widest fields (int32 damage, Native clif.cpp:5245), so its eight LOG rows ride the next frame.
+    h.transport.emit(live(Array.from({ length: 8 }, (_, i) => act(i + 9, { map: 'a'.repeat(31) })))); await b.settle();
     assert.equal(b.nodes['#log'].children.filter(row => row.dataset.combatEventId).length, 8);
     assert.equal(h.reads(), 0);
     assert.equal(b.sources.length, 1);
@@ -346,7 +365,7 @@ test('offline hub -> relay -> broker -> actual app -> LOG has zero missed rows a
     h.transport.emit(base()); await b.settle();
     for (let cs = 1; cs <= 64; cs++) {
       const before = performance.now();
-      h.transport.emit(events([item(cs)])); await b.settle();
+      h.transport.emit(live([act(cs)])); await b.settle();
       latencies.push(performance.now() - before);
     }
     const rendered = b.nodes['#log'].children.filter(row => row.children[1]?.textContent.includes('造成 37 傷害'));
@@ -401,15 +420,15 @@ test('older marker precedes the actual insertion point of a complete replay into
   const b = browser(); await b.settle();
   let source = b.sources[0];
   source.emit('combat', base({ replay: 64 })); await b.settle();
-  source.emit('combat', events([item(64, { cursor: '100', producerSequence: '100', eventId: `${epoch}:100`, replay: true })])); await b.settle();
+  source.emit('combat', live([act(64, { cursor: '100', producerSequence: '100', eventId: `${epoch}:100`, replay: true })])); await b.settle();
   assert.equal(b.sources.length, 1, 'combat gaps do not reopen');
   b.c.reopen(); // A genuine transport re-entry may still deliver a bounded replay.
   source = b.sources[1];
   source.emit('combat', base({ replay: 64, older: 36 })); await b.settle();
   for (let cs = 1; cs <= 64; cs += 8) {
-    source.emit('combat', events(Array.from({ length: 8 }, (_, i) => {
+    source.emit('combat', live(Array.from({ length: 8 }, (_, i) => {
       const cursor = String(72 + cs + i);
-      return item(cs + i, { cursor, producerSequence: cursor, eventId: `${epoch}:${cursor}`, replay: true });
+      return act(cs + i, { cursor, producerSequence: cursor, eventId: `${epoch}:${cursor}`, replay: true });
     })));
     await b.settle();
   }
@@ -476,7 +495,7 @@ test('each 8-event frame trims and scrolls once, including a 64-row replay and s
   source.emit('combat', base({ replay: 64, older: 36 })); await b.settle();
   for (let cs = 1; cs <= 240; cs += 8) {
     const before = [heights, scrolls];
-    source.emit('combat', events(Array.from({ length: 8 }, (_, i) => item(cs + i, cs <= 64 ? { replay: true } : {}))));
+    source.emit('combat', live(Array.from({ length: 8 }, (_, i) => act(cs + i, cs <= 64 ? { replay: true } : {}))));
     await b.settle();
     assert.deepEqual([heights - before[0], scrolls - before[1]], [1, 1]);
     if (cs === 57) assert.equal(node.children.filter(n => n.dataset.combatEventId).length, 64);
@@ -490,10 +509,10 @@ test('a missing marker and event segment retain DOM order within one frame scrol
   const b = browser(); await b.settle();
   const source = b.sources[0], node = b.nodes['#log'];
   source.emit('combat', base()); await b.settle();
-  source.emit('combat', events([item(1)])); await b.settle();
+  source.emit('combat', live([act(1)])); await b.settle();
   let scrolls = 0;
   Object.defineProperty(node, 'scrollTop', { set() { scrolls++; } });
-  source.emit('combat', events([item(3), item(4)])); await b.settle();
+  source.emit('combat', live([act(3), act(4)])); await b.settle();
   const marker = node.children.findIndex(n => n.children[1]?.textContent === '漏推 1 筆');
   const third = node.children.findIndex(n => n.dataset.combatCursor === '3');
   assert.ok(marker >= 0 && marker < third);
