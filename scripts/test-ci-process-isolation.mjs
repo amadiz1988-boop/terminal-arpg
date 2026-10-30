@@ -22,6 +22,15 @@ function foreign(t) {
   return {child, profile, ready};
 }
 
+test('P2 D6 failure cleanup preserves a foreign process after the original Chrome exited and its PID was reused', {timeout: 120_000}, async t => {
+  const p = foreign(t); await p.ready;
+  const result = await exec(process.execPath, ['--max-old-space-size=512', '--test-name-pattern=D6', probe, 'snapback', String(p.child.pid)],
+    {windowsHide: true, timeout: 90_000}).then(value => ({...value, code: 0}), error => error);
+  assert.equal(result.code, 1, 'the fixture deliberately exits before subscribing');
+  assert.match(result.stdout + result.stderr, /the page subscribed/, 'exercise the real D6 finally after its page failure');
+  assert.doesNotThrow(() => process.kill(p.child.pid, 0), 'cleanup must not kill a reused foreign PID');
+});
+
 test('P5 public progressChild must not claim a foreign PID reused after inventory', {timeout: 120_000}, async t => {
   const p = foreign(t); await p.ready;
   const {stdout, stderr} = await exec(process.execPath, ['--max-old-space-size=256', probe, 'progress', String(p.child.pid)],
