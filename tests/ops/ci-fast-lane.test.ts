@@ -160,7 +160,11 @@ describe('ci.yml fast lane then parallel lanes: nothing that ran before is dropp
       expect(step.if, name).toContain('success()');
       expect(step.if, name).toContain('!cancelled()');
       expect(step.if, name).toContain("steps.native-snapshot.outcome == 'success'");
+      expect(step.if, `${name}: main pushes keep running after a red, to list every failure`).toContain("github.event_name == 'push'");
     }
+    const guard = workflow.jobs.test.steps.find(candidate => candidate.name?.startsWith('Handler Native-wait guard'))!;
+    expect(guard.if).toContain('success()');
+    expect(guard.if).toContain("github.event_name == 'push'");
   });
 
   it('every job that touches the Native snapshot cleans up its own, uniquely named one', () => {

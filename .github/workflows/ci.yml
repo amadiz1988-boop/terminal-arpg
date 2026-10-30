@@ -169,7 +169,7 @@ jobs:
 
   # 並行群組：兩台執行器各領一組。兩組跑同一份步驟，差異只在參數：
   #   notify：同一份 132 個 stage 依序切成兩段（run-notify-suite --shard i/2，各 stage 只在一段跑一次）；
-  #   npm test：vitest 內建 --shard i/2（依檔案雜湊排序後取連續區段，不重疊、不遺漏）；
+  #   npm test：vitest 內建 --shard i/2（依檔案雜湊排序後取連續區段，不重疊、不遺漏；兩段與 notify 段交叉配對以平衡時間）；
   #   Handler Native-wait guard 只在 a 組。
   # PR：快道綠且為 full 才放行，兩組 fail-fast（任一紅就取消另一組，省下紅燈後的執行器時間）。
   # push main：不等快道、不 fail-fast，維持原本「全部跑完、全部列出」。
@@ -184,12 +184,13 @@ jobs:
       fail-fast: ${{ github.event_name == 'pull_request' }}
       matrix:
         include:
+          # vitest 兩段本機實測 186 秒／353 秒（61／60 檔），所以較重的 vitest 2/2 配給較輕的 notify 1/2。
           - lane: a
             notify: 1/2
-            vitest: 1/2
+            vitest: 2/2
           - lane: b
             notify: 2/2
-            vitest: 2/2
+            vitest: 1/2
     defaults:
       run:
         shell: C:/PROGRA~1/Git/bin/bash.exe --noprofile --norc -eo pipefail {0}
@@ -282,13 +283,14 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      # 群組內也是先紅就停（success()）；!cancelled() 保留原本「快照成功才跑、取消就不跑」的判斷。
+      # PR：群組內先紅就停（success()）；push main 維持原本「紅了仍跑完、全部列出」。
+      # !cancelled() 與快照成功判斷保留原樣（ci-native-snapshot.test.ts 逐字釘住；快照判斷排在 github 內容之前才不會被求值）。
       - name: notify（test:g211-notify）
-        if: ${{ !cancelled() && success() && steps.native-snapshot.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.native-snapshot.outcome == 'success' && (success() || github.event_name == 'push') }}
         run: npm run test:g211-notify -- --shard ${{ matrix.notify }}
 
       - name: Handler Native-wait guard（allowlist 只能比 base 縮小）
-        if: ${{ !cancelled() && success() && matrix.lane == 'a' }}
+        if: ${{ !cancelled() && (success() || github.event_name == 'push') && matrix.lane == 'a' }}
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
@@ -297,7 +299,7 @@ jobs:
           node --max-old-space-size=2048 --test --test-concurrency=1 scripts/test-handler-native-wait-runtime.mjs scripts/test-handler-native-wait-release.mjs
 
       - name: npmtest（npm test）
-        if: ${{ !cancelled() && success() && steps.native-snapshot.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.native-snapshot.outcome == 'success' && (success() || github.event_name == 'push') }}
         run: npm test -- --maxWorkers=2 --shard=${{ matrix.vitest }}
 
       - name: 移除 Native 快照
