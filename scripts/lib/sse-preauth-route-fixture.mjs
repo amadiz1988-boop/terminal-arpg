@@ -68,6 +68,8 @@ export function routeFixture({concurrency = '2', poolSize = 8, auth, cache = asy
     getOwnershipCommandView: async () => null, readGachaNativeModel: async () => null,
     gachaLive: async () => null, jobChangeReaders: {readLive: async () => null},
     discordAccountAuth: {requiresAccessCheck: false, view: async () => ({})},
+    // main 的 sessionAccount 另載角色設定（失敗只警告）；夾具不碰檔案系統。
+    prepareCanonicalConfig: async () => null, instancesRoot: "",
     googleAccountAuth: {view: async () => ({})},
     stateSseBroker: broker, stateSseRollout: {settings: async () => ({enabled: true, delta: true})},
     securityHeaders: {}, cookie: () => null, tokenHash: token => token, validWebViewerId: () => false,

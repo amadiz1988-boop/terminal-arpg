@@ -125,14 +125,14 @@ const fakeResponse = () => {
 
 test('a 429 does not take the character from the old window; a replacing window is not counted against the limit', () => {
   const broker = new StateSseBroker({
-    relay: nativeTestRelay(), heartbeatMs: 60_000, changeCheckMs: 60_000, refreshMs: 60_000, maximumViewersPerAccount: 1,
+    relay: nativeTestRelay(), heartbeatMs: 60_000, changeCheckMs: 60_000, refreshMs: 60_000, maximumViewers: 1,
     loadState: async () => ({ status: 200, body: {} }),
   });
   broker.applySettings({delta: true});
   const first = fakeResponse();
   assert.equal(broker.subscribe({ response: first, accountId: 1, characterId: 7, optIn: true, token: 'tok-1-aaaaaa' }), true);
   const other = fakeResponse();
-  assert.equal(broker.subscribe({ response: other, accountId: 1, characterId: 8, optIn: true, token: 'tok-2-aaaaaa' }), false);
+  assert.equal(broker.subscribe({ response: other, accountId: 2, characterId: 8, optIn: true, token: 'tok-2-aaaaaa' }), false);
   assert.equal(other.status, 429);
   assert.equal(first.writableEnded, undefined, 'old window untouched by the rejected request');
   assert.equal(broker.metrics.taken, 0);

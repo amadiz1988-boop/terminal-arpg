@@ -8,7 +8,7 @@ import { activeRequestIntent, noteWorldRead, noteWrite, currentDatabaseWriteKey 
 import { createDatabaseWriteAdmission } from './database-write-admission.mjs';
 import { admissionVerdict, withAdmission } from './command-admission-mark.mjs';
 import { createCommandReplay } from './command-replay.mjs';
-import {createQueryCounter, createSsePreauthAdmission, databaseQueueFull, directLoopbackRequest, queryCounterResponse, queueFullResponse} from './dashboard-query-monitor.mjs';
+import {createQueryCounter, createSsePreauthAdmission, databaseQueueFull, DB_QUEUE_FULL_REPLY, directLoopbackRequest, queryCounterResponse, queueFullResponse} from './dashboard-query-monitor.mjs';
 import {createPushReadModel, createConnectionChatCache, createConnectionObservationCache, restrictChatCapability} from './dashboard-push-read-model.mjs';
 // P-IR-0: the shared 補給中 wing check, also loaded by the browser (globalThis.SupplyTravelGuard).
 // P-ASYNC-1: the same check refuses town travel (not the hub) and character reset.
@@ -76,6 +76,7 @@ import { createAdminRescueRoute } from './dashboard/admin-rescue.mjs';
 import { createExternalIdentityStore, hasPasswordCredential, IdentityError } from './account-external-identity.mjs';
 import { AUCTION_ACTIONS, auctionCommandRequest, parseAuctionReceipt } from './dashboard/auction-contract.mjs';
 import { createAuctionService, readAuctionCharacter, readAuctionEntry } from './auction-service.mjs';
+import { WEB_OWN_ACTIONS } from './web-own-command-executor.mjs';
 import { handleAuctionAssetRequest } from './auction-media.mjs';
 import {
   createDiscordAccountAuth,
@@ -228,6 +229,8 @@ import {
 } from './dashboard/config-schema.mjs';
 import {
   loadCanonicalConfig,
+  prepareCanonicalConfig,
+  readPreparedCanonicalConfig,
   saveCanonicalConfig,
 } from './dashboard/config-storage.mjs';
 import { resolveFarmExecutionProfile } from './dashboard/farm-execution-profile.mjs';
@@ -1262,7 +1265,12 @@ const rolloutGate = createRolloutGate({ sql });
 // G8L-211 W-HUNT-a (P-ASYNC-5 §3.3): the one admission of the hunt / travel command-table rows. Native decides everything else.
 const commandAdmission = createCommandAdmission({ capabilities: sessionCapabilities,
   mapRow: (kind, mapId) => (kind === 'farm' ? playerWorldMapProjection.farmRows : playerWorldMapProjection.townRows).get(mapId) ?? null,
-  farmProfile: async (account) => withoutMap(await buildCanonicalFarmRules(account, HUNT_FARM_BASE)),
+  farmProfile: async (account) => {
+    const prepared = readPreparedCanonicalConfig({ instancesRoot,
+      accountId: account.accountId, characterId: account.characterId });
+    if (!prepared) throw new HttpError(503, 'PLAYER_CONFIG_UNAVAILABLE');
+    return withoutMap(await buildCanonicalFarmRules(account, HUNT_FARM_BASE, prepared.config));
+  },
   // Town only: copy Native's revision for replace_blocked; no world decision, SQL, cache or revision wait.
   currentRevision: (account) => stateSseBroker.relay?.healthy ? stateSseBroker.live.mirror(Number(account.characterId))?.f?.rev : null,
   enqueue: (account, charId, body, payload) => queueOwnershipCommand(account, charId, body, payload),
@@ -1495,11 +1503,11 @@ async function loadNativeSupplyPolicy(account) {
   }
 }
 
-async function buildCanonicalFarmRules(account, base) {
+async function buildCanonicalFarmRules(account, base, preparedConfig) {
   const charId = Number(account.characterId);
-  const { config } = await loadCanonicalConfig({ instancesRoot,
+  const config = preparedConfig ?? (await loadCanonicalConfig({ instancesRoot,
     accountId: Number(account.accountId), characterId: charId,
-    persistMigration: false });
+    persistMigration: false })).config;
   const requested = { ...base };
   if (requested.skillEnabled === undefined)
     requested.skillEnabled = ['SKILL_CAST', 'HYBRID_DAMAGE'].includes(config.combat.profile);
@@ -2959,7 +2967,7 @@ async function commitGrindTarget(account, decide, { rollback = false } = {}) {
 
 
 const auctionService = createAuctionService({ sql, pool: databasePool.pool,
-  wake: notifyPersistentAgentCommand,
+  push: commandResultPush, wake: notifyPersistentAgentCommand,
   character: (account) => readAuctionCharacter(sql, account, LIVE_STATUS_MAX_AGE_MS) });
 
 async function queueServiceEntryCommand(
@@ -3075,6 +3083,7 @@ async function getOwnershipCommandView(account, charId, commandId) {
     throw new HttpError(403, 'ownership_conflict');
   const command = await commandResultPush.readView(account, charId, commandId);
   if (!command) throw new HttpError(404, 'command_not_found');
+  if (WEB_OWN_ACTIONS.includes(command.action) && command.status === 'QUEUED') void auctionService.kick(charId);
   return ownershipCommandReadback(account, charId, command);
 }
 async function ownershipCommandReadback(account, charId, command) {
@@ -3130,9 +3139,17 @@ async function queueOwnershipCommand(
       throw new HttpError(403, gate.reason);
     }
   }
-  const stateRevision = body.expectedRevision === STATE_REVISION;
+  const allocation = action === 'allocate_stat_point' || action === 'allocate_skill_point';
+  if (allocation) {
+    const capability = sessionCapabilities.read(account);
+    if (!capability) throw new HttpError(503, 'PLAYER_STATE_UNAVAILABLE', 0, '', 'refused');
+    if (capability.controller !== SERVER_AGENT_OWNER)
+      throw new HttpError(409, 'SERVER_AGENT_REQUIRED', 0, '', 'refused');
+  }
+  // Native allocation uses domain admission; expected_revision is audit only, not a world CAS.
+  const stateRevision = !allocation && body.expectedRevision === STATE_REVISION;
   const mirror = stateRevision && stateSseBroker.relay?.healthy ? stateSseBroker.live.mirror(charId) : null;
-  const expectedRevision = stateRevision ? Number(mirror?.f?.rev) : Number(body.expectedRevision);
+  const expectedRevision = allocation ? 0 : stateRevision ? Number(mirror?.f?.rev) : Number(body.expectedRevision);
   // Nothing is written yet and the answer depends on memory state only: a refusal (command-admission-mark.mjs).
   if (stateRevision && (!mirror || mirror.f?.rev == null))
     throw new HttpError(503, '系統狀態暫時無法讀取，已停止操作以保護角色', 0, '', 'refused');
@@ -3928,7 +3945,7 @@ function playerRefusalCode(error, status) {
   // a refusal the player can retry shortly answers 503: only these refused sites carry a code with it
   const listed = status >= 400 && status < 500 ? PLAYER_REFUSAL_CODES.has(code)
     : status === 503 && (code === 'agent_position_unavailable' || code === 'SERVICE_ENTRY_ADMISSION_UNAVAILABLE' ||
-      code === 'GRIND_TARGET_BUSY');
+      code === 'GRIND_TARGET_BUSY' || code === 'PLAYER_STATE_UNAVAILABLE');
   return listed ? { code } : {};
 }
 // END PLAYER_REFUSAL_CODES
@@ -4247,7 +4264,10 @@ async function sessionAccount(request, connect = false) {
     // A failed branch cannot return the preauth slot while sibling SQL is running.
     const results = await Promise.allSettled([
       () => connectionChatCache.connect(account), () => connectionObservationCache.connect(account),
-      () => sessionCapabilities.connect(account), () => discordAccountAuth.requiresAccessCheck ? discordAccountAuth.view(account) : null,
+      () => sessionCapabilities.connect(account),
+      () => account.characterId ? prepareCanonicalConfig({ instancesRoot, accountId: account.accountId,
+        characterId: account.characterId }).catch(error => console.warn(`PLAYER_CONFIG_UNAVAILABLE char=${account.characterId}: ${error?.message ?? error}`)) : null,
+      () => discordAccountAuth.requiresAccessCheck ? discordAccountAuth.view(account) : null,
     ].map(load => Promise.resolve().then(load)));
     const failed = results.find(result => result.status === 'rejected');
     if (failed) throw failed.reason;
@@ -8223,8 +8243,11 @@ async function revokeSupportSession(request, supportSessionId) {
     supportSessionId: row[0], actorAdminId: row[1], accountId: Number(row[2]), characterId: Number(row[3]),
     reason: row[4], mode: row[5], createdFrom: row[6], createdAt: Number(row[7]), expiresAt: Number(row[8]),
   };
-  if (!row[9] || row[9] === 'NULL') {
+  if (!row[9] || row[9] === 'NULL')
     await sql(`UPDATE web_sessions SET support_revoked_at=${now} WHERE support_session_id='${escapeSql(supportSessionId)}' AND support_revoked_at IS NULL;`);
+  for (const [hash, cached] of sessionCache)
+    if (cached.account?.supportSessionId === supportSessionId) webAuthSession.invalidate(hash);
+  if (!row[9] || row[9] === 'NULL') {
     await recordSupportSessionEvent({
       ...context,
       effectiveAccountId: context.accountId,
@@ -8234,8 +8257,6 @@ async function revokeSupportSession(request, supportSessionId) {
       occurredAt: now,
     });
   }
-  for (const [hash, cached] of sessionCache)
-    if (cached.account?.supportSessionId === supportSessionId) webAuthSession.invalidate(hash);
   return { revoked: true, supportSessionId, revokedAt: now };
 }
 
@@ -8836,37 +8857,48 @@ async function handleDashboardRequest(request, response) {
     }
     supportRequestContext ??= supportContextFromAccount(account);
     if (url.pathname === '/api/session') {
-      const discord = await discordAccountAuth.view(account);
-      const google = await googleAccountAuth.view(account);
       const sessionView = String(url.searchParams.get('view') ?? 'full');
       const entryView = sessionView === 'entry';
-      const character = entryView && account?.characterId
+      const accountView = account
+        ? {
+            accountId: account.accountId,
+            username: account.username,
+            sex: account.sex,
+            characterId: account.characterId,
+            characterName: account.characterName,
+            classId: account.classId,
+            hair: account.hair,
+            hairColor: account.hairColor,
+            baseLevel: account.baseLevel,
+            jobLevel: account.jobLevel,
+            adminSurface: isAdminSurfaceHost(request),
+          }
+        : null;
+      const supportSession = supportRequestContext
+        ? supportContextView(supportRequestContext)
+        : null;
+      if (!entryView) {
+        // F146: only entry carries the login bootstrap (links, credentials, rollout, policy). Any other view is the
+        // character-select equipment read: classify first, admit against the pool's own limit, then one inventory read.
+        // The character comes from the session only, never from the request.
+        let equipment = [];
+        if (account?.characterId) {
+          if (databasePool.saturated())
+            return json(response, DB_QUEUE_FULL_REPLY.status, DB_QUEUE_FULL_REPLY.body, DB_QUEUE_FULL_REPLY.headers);
+          equipment = await queryEquipment(account.characterId);
+        }
+        return json(response, 200, { account: accountView, supportSession, equipment });
+      }
+      const discord = await discordAccountAuth.view(account);
+      const google = await googleAccountAuth.view(account);
+      const character = account?.characterId
         ? await queryCharacter(account.accountId, account.characterId)
         : null;
-      const equipment = !entryView && account?.characterId
-        ? await queryEquipment(account.characterId)
-        : [];
       return json(response, 200, {
-        account: account
-          ? {
-              accountId: account.accountId,
-              username: account.username,
-              sex: account.sex,
-              characterId: account.characterId,
-              characterName: account.characterName,
-              classId: account.classId,
-              hair: account.hair,
-              hairColor: account.hairColor,
-              baseLevel: account.baseLevel,
-              jobLevel: account.jobLevel,
-              adminSurface: isAdminSurfaceHost(request),
-            }
-          : null,
-        supportSession: supportRequestContext
-          ? supportContextView(supportRequestContext)
-          : null,
-        ...(entryView ? { character } : {}),
-        ...(entryView && account
+        account: accountView,
+        supportSession,
+        character,
+        ...(account
           ? {
               characterRelease: { used: await accountCharacterReleaseUsed(account.accountId) },
               credentials: {
@@ -8877,9 +8909,8 @@ async function handleDashboardRequest(request, response) {
               characterAutonomy: characterAutonomyEligibility({ google, discord }),
             }
           : {}),
-        ...(entryView ? {} : { equipment }),
         observationPolicy: publicObservationPolicy(),
-        combatSse: entryView ? null : await combatSseStateForAccount(account, null),
+        combatSse: null,
 
         webExperienceTelemetry: webExperienceTelemetry.publicConfig(account ?? {}),
         discord,
@@ -8932,11 +8963,17 @@ async function handleDashboardRequest(request, response) {
           return json(response, 200, await auctionService.snapshot(account, filter));
         }
         const method = { '/api/auction/watch': 'watch', '/api/auction/mail/meta': 'mailMeta', '/api/auction/mail/text': 'sendText' }[url.pathname];
-        if (method && request.method === 'POST') return json(response, 200, await auctionService[method](account, await requestBody(request)));
+        if (method && request.method === 'POST') {
+          const value = await auctionService[method](account, await requestBody(request));
+          return json(response, method === 'sendText' ? 200 : 202, method === 'sendText' ? value : { command: value });
+        }
         throw new HttpError(404, 'auction_route_not_found');
       } catch (error) {
         if (error?.databaseWriteNotStarted === true) throw error;
-        throw new HttpError(error.status || error.statusCode || 503, error.status || error.statusCode ? error.message : 'AUCTION_UNAVAILABLE');
+        if (error.status || error.statusCode) throw error;
+        const unavailable = new HttpError(503, 'AUCTION_UNAVAILABLE');
+        if (error.commandMayBeStored) unavailable.commandMayBeStored = true;
+        throw unavailable;
       }
     }
     if (url.pathname === '/api/config' && request.method === 'GET')
@@ -9751,8 +9788,10 @@ async function handleDashboardRequest(request, response) {
       if (Number.isSafeInteger(statPointCharId) && statPointCharId > 0) {
         // Controller-specific routing: a SERVER_AGENT character MUST use the
         // rAthena-native Persistent Agent path. Never silently fall back to
-        // OpenKore when the agent state cannot be read. G8L-211 P-ASYNC-Q: routed from the Native mirror (0 SQL).
-        const controllerStatus = await commandControllerStatus(account);
+        // OpenKore when session authority is unavailable. J-D1: route from session capability (0 SQL).
+        const capability = sessionCapabilities.read(account);
+        const controllerStatus = { available: Boolean(capability), controller: capability?.controller,
+          unavailableReason: capability ? null : 'agent_status_unavailable' };
         if (
           controllerStatus.available &&
           controllerStatus.controller === SERVER_AGENT_OWNER
@@ -9805,8 +9844,10 @@ async function handleDashboardRequest(request, response) {
         throw new HttpError(400, '無效的技能', 0, '', 'invalid');
       const skillPointCharId = Number(account.characterId);
       if (Number.isSafeInteger(skillPointCharId) && skillPointCharId > 0) {
-        // G8L-211 P-ASYNC-Q: routed from the Native mirror (0 SQL).
-        const controllerStatus = await commandControllerStatus(account);
+        // J-D1: session authority, not the world projection (0 SQL).
+        const capability = sessionCapabilities.read(account);
+        const controllerStatus = { available: Boolean(capability), controller: capability?.controller,
+          unavailableReason: capability ? null : 'agent_status_unavailable' };
         if (
           controllerStatus.available &&
           controllerStatus.controller === SERVER_AGENT_OWNER
@@ -10088,7 +10129,10 @@ async function handleDashboardRequest(request, response) {
       : await dispatch();
     if (reply) {
       response.admissionVerdict = admissionVerdict(reply);
-      return json(response, reply.status, reply.data, reply.headers);
+      const sent = json(response, reply.status, reply.data, reply.headers);
+      if (reply.status === 202 && ['/api/auction/watch', '/api/auction/mail/meta'].includes(url.pathname))
+        void auctionService.kick(account.characterId);
+      return sent;
     }
   } catch (error) {
     response.admissionVerdict = admissionVerdict(error);
@@ -10129,6 +10173,7 @@ async function shutdownDashboard() {
   dashboardShuttingDown = true;
   dashboardServer.closeAllConnections?.();
   await new Promise((resolve) => dashboardServer.close(() => resolve()));
+  await auctionService.idle();
   await databasePool.close();
   process.exit(0);
 }
@@ -10140,8 +10185,10 @@ try {
 const shutdownSafely = nonOverlappingTask(shutdownDashboard, 'DASHBOARD_SHUTDOWN_FAILED');
 process.once('SIGTERM', shutdownSafely);
 process.once('SIGINT', shutdownSafely);
+// One bounded startup QUEUED scan after listen; later work is event-driven, never a timer.
 dashboardServer.listen(port, host, () => {
   console.log(`RO multiplayer dashboard listening on http://${host}:${port}`);
+  void auctionService.recover().catch(error => console.warn('WEB_OWN_RECOVER_FAILED ' + String(error?.code ?? error?.message).slice(0, 160)));
   // G8L-211 W-HUNT-a: no Web background reconciliation. Native owns the hunt journey
   // (supply first, travel, arrival start) and pushes the result; the Web does not restore it.
 

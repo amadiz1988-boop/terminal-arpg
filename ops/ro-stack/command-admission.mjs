@@ -22,7 +22,9 @@ export const ADMITTED_ROWS = Object.freeze({ 'farm.start': 'hunt', 'hunt.target'
 export function allocationPayload(action, body) {
   if (action === 'allocate_stat_point') {
     const stat = String(body?.stat ?? '').toLowerCase();
-    return ['str', 'agi', 'vit', 'int', 'dex', 'luk'].includes(stat) ? { stat } : null;
+    if (!['str', 'agi', 'vit', 'int', 'dex', 'luk'].includes(stat)) return null;
+    if (body?.amount === undefined) return { stat };
+    return Number.isSafeInteger(body.amount) && body.amount >= 1 && body.amount <= 100 ? { stat, amount: body.amount } : null;
   }
   if (action === 'allocate_skill_point') {
     const skillId = Number(body?.skillId);

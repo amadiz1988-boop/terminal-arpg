@@ -5,6 +5,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import * as http from '../ops/ro-stack/dashboard/http-read.mjs';
+import {ReasonText} from '../ops/ro-stack/dashboard/reason-text.generated.mjs';
 import {dashboardModuleScriptUrl, dashboardModuleUrl, readDashboardTestFile} from './lib/dashboard-asset-version-test.mjs';
 
 const root = process.env.AUCTION_ENTRY_TEST_ROOT || fileURLToPath(new URL('../ops/ro-stack',import.meta.url));
@@ -45,8 +46,8 @@ test('auction registers through the shared service entry with the g8l_hub AUCTIO
 test('fixture shape unchanged',()=>{assert.equal(fixture().controller.liveStatus.phase,'IDLE');});
 
 async function live(raw, pending=null) {
- const client={raw,pending,refresh:async()=>{}};
- const context={...http,createAuctionClient:()=>client,auctionProjection:value=>value,
+ const client={raw,pending,refresh:async()=>{},detach(){},acceptPush(value){this.raw=value;return true;}};
+ const context={...http,ReasonText,createAuctionClient:()=>client,auctionProjection:value=>value,
  CommandTracking:globalThis.CommandTracking,connectServicePush:()=>({stop(){}}),
  localStorage:{getItem:()=>null},fetch:async()=>({ok:false,json:async()=>({})}),location:{assign(){}},window:new EventTarget(),
  document:{createElement:()=>({}),body:{append(){}},querySelector(){throw Error('unexpected error branch');}},setTimeout,clearTimeout};

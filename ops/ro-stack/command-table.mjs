@@ -30,7 +30,8 @@
 // The Native action names of a row: [] for a web row (or a dead route with none), else the one name or the family list.
 export const nativeActionsOf = row => (Array.isArray(row.native) ? [...row.native] : row.native ? [row.native] : []);
 // I-54 closes delivery, not gameplay: its only write is an already-terminal tombstone, never a Native queue entry.
-export const writeActionsOf = row => row.protocol === 'abandon' ? ['abandon'] : nativeActionsOf(row);
+export const writeActionsOf = row => row.protocol === 'abandon' ? ['abandon']
+  : row.kind === 'web' && row.protocol === 'web-own' ? [...(row.webActions ?? [])] : nativeActionsOf(row);
 export const isAbandonIntent = (path, body) => body?.action === 'abandon' && /^\/api\/ro\/agents\/\d+\/ownership\/commands$/.test(path);
 
 export const LEGACY_REASONS = Object.freeze(['waits-native', 'reads-world', 'not-gated', 'no-native-result', 'stop-first-in-web',
@@ -76,7 +77,21 @@ const row = (id, method, path, match, kind, native, flow, owner, until, legacy, 
   });
 };
 
+// Web-owned commands share the admission writer and result channel, but never enter the Native contract.
+const webOwn = (id, path, match, action, flow, cell, reasons) => Object.freeze({
+  id, method: 'POST', path, match: Object.freeze(match), kind: 'web', native: null, protocol: 'web-own',
+  webActions: Object.freeze([action]), entry: Object.freeze({gate: true}), stopFarm: false,
+  cells: Object.freeze([cell]), reasons: Object.freeze([]),
+  webReasons: Object.freeze([...reasons, 'ownership_conflict', 'WEB_COMMAND_EXPIRED', 'WEB_COMMAND_FAILED']),
+  replaces: Object.freeze([]), routeSet: true, flow, owner: 'J2', status: 'wired', film: null, filmFollow: null,
+});
+
 export const COMMAND_TABLE = Object.freeze([
+  webOwn('mail.read', '/api/auction/mail/meta', {action: 'read'}, 'web_mail_read', 'F072', 'mailMeta', ['MAIL_PROTECTED_OR_MISSING']),
+  webOwn('mail.star', '/api/auction/mail/meta', {action: 'star'}, 'web_mail_star', 'F072', 'mailMeta', ['MAIL_PROTECTED_OR_MISSING']),
+  webOwn('mail.delete', '/api/auction/mail/meta', {action: 'delete'}, 'web_mail_delete', 'F072', 'mailMeta', ['MAIL_PROTECTED_OR_MISSING']),
+  webOwn('watch.add', '/api/auction/watch', {enabled: true}, 'web_watch_add', 'F078', 'watchMeta', ['WATCH_LIMIT', 'WATCH_TARGET_NOT_FOUND']),
+  webOwn('watch.remove', '/api/auction/watch', {enabled: false}, 'web_watch_remove', 'F078', 'watchMeta', []),
   Object.freeze({id: 'command.abandon', method: 'POST', path: OWNERSHIP, match: Object.freeze({action: 'abandon'}),
     kind: 'web', native: null, protocol: 'abandon', entry: Object.freeze({gate: true}), stopFarm: false,
     cells: Object.freeze([]), reasons: Object.freeze([]), replaces: Object.freeze([]), routeSet: false,
@@ -121,6 +136,8 @@ export const COMMAND_TABLE = Object.freeze([
   row('config.save', 'PUT', '/api/config', null, 'native', 'configure_supply_policy', 'F109', 'J3', '11-17', [W, G, N], { cells: ['supplyRules', 'supplyForm'] }),
   row('char.release', 'POST', '/api/characters/release', null, 'native', 'release_agent', 'F023', 'J3', '11-17', [W, G, N, S, C], { stopFarm: true, routeSet: false }),
 ]);
+
+export const WEB_OWN_ACTIONS = Object.freeze(COMMAND_TABLE.filter(row => row.kind === 'web' && row.protocol === 'web-own').flatMap(writeActionsOf));
 
 // The literal paths of POST command routes (rows with routeSet) and the two regexes isPlayerCommandRoute() also accepts.
 export const commandRoutes = new Set(COMMAND_TABLE.filter(entry => entry.routeSet && entry.method === 'POST').map(entry => entry.path));

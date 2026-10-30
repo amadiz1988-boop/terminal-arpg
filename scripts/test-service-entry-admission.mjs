@@ -27,6 +27,7 @@ import { VOICE_ACTION } from '../ops/ro-stack/dashboard/voice-message-contract.m
 import { buildCommandView, commandViewSql, createCommandResultPush } from '../ops/ro-stack/command-result-push.mjs';
 import { activeRequestIntent, requestIntent, withRequestIntent } from '../ops/ro-stack/command-request-intent.mjs';
 import { allocationPayload } from '../ops/ro-stack/command-admission.mjs';
+import { WEB_OWN_ACTIONS } from '../ops/ro-stack/web-own-command-executor.mjs';
 
 // Execute the actual Dashboard HTTP handler and command functions. Only external
 // auth/rollout/SQL/I/O dependencies are injected; no Dashboard/runtime is started.
@@ -136,7 +137,7 @@ function dashboard(db = database(), { gateMode = 'log', ...limits } = {}) {
     Error, Number, Buffer, URL, httpErrorStatus, codedErrorBody, handleCrSupplyConfigTest: async () => false, performance, createHash, randomUUID, ENTRY_COOLDOWN_MS,
     activeRequestIntent, commandWriteGrant, enqueueCommand, allocationPayload, admissionVerdict, assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
     createServiceEntryAdmission: options => createServiceEntryAdmission({ ...options, now: () => db.time, ...limits }),
-    AUCTION_ACTIONS, serviceEntryPayload, parseServiceEntryReceipt, sql: db.sql,
+    AUCTION_ACTIONS, WEB_OWN_ACTIONS, serviceEntryPayload, parseServiceEntryReceipt, sql: db.sql,
     escapeSql: s => String(s).replaceAll("'", "''"), decodeHexText: hex => Buffer.from(hex, 'hex').toString('utf8'),
     farmOperations: { assertCurrent() {db.fenceChecks=(db.fenceChecks||0)+1;if(db.fenceError)throw db.fenceError;}, recordActivation() {} },
     readAuctionEntry: async (sql, actor) => { db.entryActors ??= [];db.entryActors.push(plain(actor));return {charId:actor.characterId, available:false, services:[], consistent:false}; },
