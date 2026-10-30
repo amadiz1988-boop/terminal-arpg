@@ -6,7 +6,8 @@ import { wakeForAction } from './g211-notify-fixtures.mjs';
 //  C1 backoff incl. jitter <= 30 s (F8/Rb)  C2 hidden tab (F7/F5)           C3 unlock only on a valid Native full (F2/F4)
 //  D6 real on-screen latency in headless Chrome (state label, HP, zeny, item count) against an in-process SSE server.
 import assert from 'node:assert/strict';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
+import { captureBrowserTree, reapBrowserTree } from '../ops/ro-stack/krm-browser-process-tree.mjs';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -567,6 +568,11 @@ test('D6 [R4]: headless Chrome: server publish -> DOM text change < 1 s for stat
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const port = server.address().port;
   const chrome = spawn(CHROME, ['--headless', '--disable-gpu', '--no-sandbox', '--no-first-run', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', `--user-data-dir=${join(dir, 'profile')}`, `http://127.0.0.1:${port}/page.html`], { stdio: 'ignore', windowsHide: true });
+  const rootPid = chrome.pid, profile = join(dir, 'profile');
+  const exited = new Promise(resolve => { chrome.once('exit', resolve); chrome.once('error', resolve); });
+  const treeReady = process.platform === 'win32'
+    ? captureBrowserTree(profile, Date.now() + 60_000).then(rows => ({ rows }), error => ({ error }))
+    : Promise.resolve({ rows: [] });
   try {
     for (let i = 0; i < 400 && !broker.viewers.size; i += 1) await sleep(25);
     assert.ok(broker.viewers.size, 'the page subscribed');
@@ -604,11 +610,18 @@ test('D6 [R4]: headless Chrome: server publish -> DOM text change < 1 s for stat
       assert.ok(Math.max(...list) < 1000, `${key}: worst ${Math.max(...list)} ms`);
     }
   } finally {
-    try { spawnSync('taskkill', ['/PID', String(chrome.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }); } catch {}
-    for (const viewer of [...broker.viewers]) broker.close(viewer);
-    await new Promise((resolve) => server.close(resolve));
-    server.closeAllConnections?.();
-    await sleep(300);
-    try { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* chrome may hold the profile briefly */ }
+    try {
+      const captured = await treeReady;
+      // Node uses its original handle; after exit kill is a no-op, never reopening a PID.
+      chrome.kill();
+      await exited;
+      if (process.platform === 'win32') await reapBrowserTree(profile, captured.rows ?? [], rootPid, Date.now() + 60_000);
+      if (captured.error) throw captured.error;
+      rmSync(dir, { recursive: true, force: true });
+    } finally {
+      for (const viewer of [...broker.viewers]) broker.close(viewer);
+      server.closeAllConnections?.();
+      await new Promise((resolve) => server.close(resolve));
+    }
   }
 });

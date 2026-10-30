@@ -32,31 +32,40 @@ $ErrorActionPreference='Stop'
 $root=[int]$env:G211_WAIT_PID
 $start=[DateTime]::Parse($env:G211_WAIT_START).ToUniversalTime()
 $end=[DateTime]::Parse($env:G211_WAIT_EXIT).ToUniversalTime()
-$all=@(Get-CimInstance Win32_Process)
-$ids=@{$root=$start}
-$owned=@()
+$ids=@{$root=$start}; $ends=@{$root=$end}; $handles=@{}
 try {
   do {
-    $changed=$false
-    foreach($row in $all) {
-      $id=[int]$row.ProcessId; $parent=[int]$row.ParentProcessId
-      if ($ids.ContainsKey($id) -or !$ids.ContainsKey($parent)) { continue }
-      $created=$row.CreationDate.ToUniversalTime()
-      if ($created -lt $ids[$parent] -or ($parent -eq $root -and $created -gt $end)) { continue }
-      $p=$null
-      try {
-        $p=[Diagnostics.Process]::GetProcessById($id)
-        # Pin the handle BEFORE reading birth time; Kill must use this same handle, never /T.
-        [void]$p.Handle
-        if ($p.StartTime.ToUniversalTime().ToString('yyyyMMddHHmmssffffff') -ne $created.ToString('yyyyMMddHHmmssffffff')) { continue }
-        $ids[$id]=$created; $owned+=,$p; $p=$null; $changed=$true
-      } catch [ArgumentException] { } finally { if ($p) { $p.Dispose() } }
+    $all=@(Get-CimInstance Win32_Process); $added=0
+    do {
+      $changed=$false
+      foreach($row in $all) {
+        $id=[int]$row.ProcessId; $parent=[int]$row.ParentProcessId
+        if ($ids.ContainsKey($id) -or !$ids.ContainsKey($parent)) { continue }
+        $created=$row.CreationDate.ToUniversalTime()
+        if ($created -lt $ids[$parent] -or ($ends.ContainsKey($parent) -and $created -gt $ends[$parent])) { continue }
+        $p=$null
+        try {
+          $p=[Diagnostics.Process]::GetProcessById($id)
+          # Pin the handle BEFORE reading birth time; Kill must use this same handle, never /T.
+          [void]$p.Handle
+          if ($p.StartTime.ToUniversalTime().ToString('yyyyMMddHHmmssffffff') -ne $created.ToString('yyyyMMddHHmmssffffff')) { continue }
+          if ($handles.Count -ge 512) { throw 'OWNED_PROCESS_LIMIT' }
+          $ids[$id]=$created; $handles[$id]=$p
+          if ($p.HasExited) { $ends[$id]=$p.ExitTime.ToUniversalTime() }
+          $p=$null; $changed=$true; $added++
+        } catch [ArgumentException] { } finally { if ($p) { $p.Dispose() } }
+      }
+    } while($changed)
+    foreach($p in $handles.Values) { if (!$p.HasExited) { $p.Kill() } }
+    foreach($id in @($handles.Keys)) {
+      $p=$handles[$id]
+      if (!$p.WaitForExit(10000)) { throw 'OWNED_PROCESS_EXIT_TIMEOUT' }
+      $ends[$id]=$p.ExitTime.ToUniversalTime()
     }
-  } while($changed)
-  foreach($p in $owned) { if (!$p.HasExited) { $p.Kill() } }
-  foreach($p in $owned) { if (!$p.WaitForExit(10000)) { throw 'OWNED_PROCESS_EXIT_TIMEOUT' } }
-} finally { foreach($p in $owned) { $p.Dispose() } }
-# The root is terminated by Node through its original ChildProcess handle.
+    # Inventory again only after the owned exit barriers, retaining every ancestor handle.
+  } while($added -gt 0)
+} finally { foreach($p in $handles.Values) { $p.Dispose() } }
+# Node has already stopped the root through its original ChildProcess handle.
 
 `;
 
@@ -95,7 +104,10 @@ export function progressChild(command, args, options = {}) {
     let stalledSince = null, nextProbeAt = started, exitedAt;
     const probe = new AbortController();
     const child = spawn(command, args, {...spawnOptions, detached: process.platform !== 'win32', encoding: undefined, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe']});
-    child.once('exit', () => {exitedAt = new Date().toISOString();});
+    const exited = new Promise(resolve => {
+      child.once('exit', () => {exitedAt = new Date().toISOString(); resolve();});
+      child.once('error', () => {if (!child.pid) resolve();});
+    });
     let timer, stopDone = Promise.resolve();
     const stop = (code, message) => {
       if (stopping || closed) return;
@@ -104,18 +116,18 @@ export function progressChild(command, args, options = {}) {
       probe.abort();
       // Keep owning inherited pipes after root exit; kill only this tree/group.
       if (process.platform === 'win32' && child.pid) {
-        stopDone = new Promise(done => execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', windowsStop], {
+        child.kill();
+        stopDone = exited.then(() => new Promise(done => execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', windowsStop], {
           windowsHide: true, timeout: 30_000,
           env: {...process.env, G211_WAIT_PID: String(child.pid), G211_WAIT_START: startedAt,
             G211_WAIT_EXIT: exitedAt ?? new Date().toISOString()},
         }, killError => {
-          child.kill();
           if (killError) {
             error.message += '; process-tree cleanup failed: ' + killError.message;
             child.stdout.destroy(); child.stderr.destroy();
           }
           done();
-        }));
+        })));
       } else if (child.pid) {
         try {process.kill(-child.pid, 'SIGKILL');} catch (cause) {
           if (cause.code !== 'ESRCH') error.message += '; process-group cleanup failed: ' + cause.message;
