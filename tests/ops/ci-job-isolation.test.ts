@@ -10,6 +10,11 @@ const exec = promisify(execFile);
 const {load} = createRequire(import.meta.url)('js-yaml');
 const workflow = load(readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8'));
 
+function jobEnv(values: Record<string, string>) {
+  // Windows names are case-insensitive; Node otherwise keeps the first sorted spelling.
+  return Object.fromEntries(Object.entries({...process.env, ...values}).map(([key, value]) => [key.toUpperCase(), value]));
+}
+
 it('two jobs execute the real bootstrap and inherit private TEMP and npm cache without deleting foreign state', async () => {
   const root = mkdtempSync(join(process.env.G211_TEST_TMP_ROOT ?? tmpdir(), 'ci jobs with spaces-'));
   const ownedRoots: string[] = [];
@@ -25,8 +30,8 @@ it('two jobs execute the real bootstrap and inherit private TEMP and npm cache w
       const envFile = join(home, 'env'); writeFileSync(envFile, '');
       await exec('powershell.exe', ['-NoProfile', '-NonInteractive', '-File', script], {
         windowsHide: true, timeout: 60_000,
-        env: {...process.env, RUNNER_TEMP: runnerTemp, GITHUB_WORKSPACE: workspace,
-          GITHUB_RUN_ID: '123', GITHUB_RUN_ATTEMPT: '2', GITHUB_ENV: envFile},
+        env: jobEnv({RUNNER_TEMP: runnerTemp, GITHUB_WORKSPACE: workspace,
+          GITHUB_RUN_ID: '123', GITHUB_RUN_ATTEMPT: '2', GITHUB_ENV: envFile}),
       });
       const env = Object.fromEntries(readFileSync(envFile, 'utf8').replace(/^﻿/, '').trim().split(/\r?\n/).map(line => {
         const equal = line.indexOf('='); return [line.slice(0, equal), line.slice(equal + 1)];
@@ -40,7 +45,7 @@ it('two jobs execute the real bootstrap and inherit private TEMP and npm cache w
       expect(resolve(env.TEMP).startsWith(resolve(runnerTemp) + '\\')).toBe(false);
       const {stdout} = await exec(process.execPath, ['--max-old-space-size=128', '-e',
         'console.log(JSON.stringify({tmp:require("node:os").tmpdir(),cache:process.env.npm_config_cache,root:process.env.G211_TEST_TMP_ROOT,TMP:process.env.TMP,TMPDIR:process.env.TMPDIR}))'],
-      {env: {...process.env, ...env}, windowsHide: true, timeout: 10_000});
+      {env: jobEnv(env), windowsHide: true, timeout: 10_000});
       const actual = JSON.parse(stdout);
       for (const value of [actual.tmp, actual.root, actual.TMP, actual.TMPDIR]) expect(resolve(value)).toBe(resolve(env.TEMP));
       for (const value of [actual.tmp, actual.cache]) expect(resolve(value).startsWith(resolve(env.G211_CI_JOB_ROOT) + '\\')).toBe(true);
@@ -60,7 +65,7 @@ it('two jobs execute the real bootstrap and inherit private TEMP and npm cache w
     const cleanupScript = join(root, 'cleanup.ps1'); writeFileSync(cleanupScript, cleanup.run);
     for (const [index, {env}] of jobs.entries()) {
       await exec('powershell.exe', ['-NoProfile', '-NonInteractive', '-File', cleanupScript], {
-        windowsHide: true, timeout: 60_000, env: {...process.env, ...env},
+        windowsHide: true, timeout: 60_000, env: jobEnv(env),
       });
       expect(existsSync(env.G211_CI_JOB_ROOT)).toBe(false);
       if (index === 0) {
