@@ -90,16 +90,16 @@ const CHROME = '#game > #topBar, #game .tabs, #chatDock, #chatDockToggle, #lobby
 export const HIDE_UI = `:is(${CHROME}), :is(${CHROME}) * { visibility: hidden !important; }`;
 
 /**
- * @typedef {{vp?: typeof VIEWPORTS[number], manifest?: ReturnType<typeof manifestWith>, saved?: string | null, transform?: (pathname: string, text: string) => string, layoutPatch?: (layout: any) => void, regions?: Record<string, number[]>, mediaDir?: string}} LobbyOptions
+ * @typedef {{vp?: typeof VIEWPORTS[number], manifest?: ReturnType<typeof manifestWith>, saved?: string | null, transform?: (pathname: string, text: string) => string, layoutPatch?: (layout: any) => void, regions?: Record<string, number[]>, mediaDir?: string, media?: Awaited<ReturnType<typeof ensureReactionMedia>> & {clips?: Record<string, Buffer>}}} LobbyOptions
  */
 /**
  * Runs `check({page, vp, requests})` on the real lobby with the stand-in media. `saved` is the stored showcase choice; `regions` maps each film path to the green rectangle it paints.
  * @param {(ctx: {page: import('playwright').Page, vp: typeof VIEWPORTS[number], requests: string[], media: Awaited<ReturnType<typeof ensureReactionMedia>>}) => Promise<void>} check
  * @param {LobbyOptions} [options]
  */
-export async function withReactionLobby(check, {vp = VIEWPORTS[0], manifest = manifestWith(), saved = null, transform = (_p, text) => text, layoutPatch, regions, mediaDir = process.env.LOBBY_OUT || path.join(repo, '.local/lobby-reactions')} = {}) {
+export async function withReactionLobby(check, {vp = VIEWPORTS[0], manifest = manifestWith(), saved = null, transform = (_p, text) => text, layoutPatch, regions, mediaDir = process.env.LOBBY_OUT || path.join(repo, '.local/lobby-reactions'), media: given} = {}) {
   const byVideo = regions ?? Object.fromEntries(manifest.npcs.map(npc => [npc.video, regionOf(npc.id in LAYOUT.npcs && LAYOUT.npcs[npc.id].reactions ? npc.id : 'draconia:v3')]));
-  const media = await ensureReactionMedia(mediaDir, byVideo);
+  const media = given ?? await ensureReactionMedia(mediaDir, byVideo);   // `media`: real films for the screenshots; the checks use the stand-ins
   const fixture = createFixture({realPage: {index: read('ops/ro-stack/dashboard/index.html'), registry: read('ops/ro-stack/dashboard/world-tree/registry.generated.mjs')}, services: []});
   const browser = await chromium.launch({args: ['--autoplay-policy=no-user-gesture-required']});
   let context;
@@ -117,7 +117,7 @@ export async function withReactionLobby(check, {vp = VIEWPORTS[0], manifest = ma
       const rel = new URL(route.request().url()).pathname.replace('/api/auction/assets/', '');
       if (rel === 'npcs/draconia-manifest.json') return route.fulfill({contentType: 'application/json', body: JSON.stringify(manifestFiles(manifest).base)});
       if (rel === 'npcs/draconia-manifest-r4.json') return route.fulfill({contentType: 'application/json', body: JSON.stringify(manifestFiles(manifest).extra)});
-      if (rel.endsWith('wobble-bust-shy.mp4')) return ranged(route, media.clip, 'video/webm');
+      if (rel.endsWith('wobble-bust-shy.mp4')) return ranged(route, media.clips?.[rel] ?? media.clip, 'video/webm');
       if (media.films[rel]) return ranged(route, media.films[rel], 'video/webm');
       return route.fulfill({contentType: rel.endsWith('.png') ? 'image/png' : 'image/jpeg', body: media.poster});
     });
