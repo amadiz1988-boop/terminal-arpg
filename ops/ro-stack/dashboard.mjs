@@ -3938,7 +3938,7 @@ function playerRefusalCode(error, status) {
   // a refusal the player can retry shortly answers 503: only these refused sites carry a code with it
   const listed = status >= 400 && status < 500 ? PLAYER_REFUSAL_CODES.has(code)
     : status === 503 && (code === 'agent_position_unavailable' || code === 'SERVICE_ENTRY_ADMISSION_UNAVAILABLE' ||
-      code === 'GRIND_TARGET_BUSY');
+      code === 'GRIND_TARGET_BUSY' || code === 'PLAYER_STATE_UNAVAILABLE');
   return listed ? { code } : {};
 }
 // END PLAYER_REFUSAL_CODES
