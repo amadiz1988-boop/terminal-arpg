@@ -15,8 +15,56 @@ export function validateTextMail(body) {
   return body;
 }
 
-// Only Web-owned bookkeeping plus player plain-text mail/meta. Never accesses
-// inventory, char Zeny, attachments, escrow or Native ledger for writes.
+// Applied only by the common executor, using its already-open transaction.
+export function createAuctionWebHandlers() {
+  async function owner(db, { charId, accountId }) {
+    const [rows] = await db.query('SELECT name,guild_id FROM `char` WHERE char_id=? AND account_id=?', [charId, accountId]);
+    if (!rows.length) fail('ownership_conflict', 403);
+  }
+  async function watch(db, context) {
+    await owner(db, context);
+    const { charId: cid, payload: body } = context;
+    // Shared with any overlapping Web process, so the eleventh watch cannot race.
+    await db.query('INSERT IGNORE INTO web_auction_player(char_id) VALUES (?)', [cid]);
+    await db.query('SELECT char_id FROM web_auction_player WHERE char_id=? FOR UPDATE', [cid]);
+    const [rows] = await db.query('SELECT target_id FROM web_auction_watch WHERE char_id=? AND kind=?', [cid, body.kind]);
+    const exists = rows.some(row => String(row[0]) === String(body.id));
+    if (body.enabled && !exists) {
+      if (rows.length >= 10) fail('WATCH_LIMIT', 409);
+      const table = body.kind === 'market' ? 'g8l_auction_listing' : 'g8l_auction_order';
+      const key = body.kind === 'market' ? 'listing_id' : 'order_id';
+      const [target] = await db.query(`SELECT ${key} FROM ${table} WHERE ${key}=?`, [body.id]);
+      if (!target.length) fail('WATCH_TARGET_NOT_FOUND', 404);
+      await db.query('INSERT INTO web_auction_watch(char_id,kind,target_id) VALUES (?,?,?)', [cid, body.kind, body.id]);
+    } else if (!body.enabled) {
+      await db.query('DELETE FROM web_auction_watch WHERE char_id=? AND kind=? AND target_id=?', [cid, body.kind, body.id]);
+    }
+    return { kind: body.kind, id: body.id, enabled: body.enabled, count: rows.length + (body.enabled && !exists ? 1 : !body.enabled && exists ? -1 : 0) };
+  }
+  async function mailMeta(db, context) {
+    await owner(db, context);
+    const { charId, payload: body } = context;
+    if (body.action === 'delete') {
+      const [r] = await db.query("DELETE FROM g8l_mail WHERE mail_id=? AND dest_char_id=? AND NOT EXISTS (SELECT 1 FROM g8l_mail_attachment a WHERE a.mail_id=g8l_mail.mail_id AND a.state<>'CLAIMED')", [body.id, charId]);
+      if (r.affectedRows !== 1) fail('MAIL_PROTECTED_OR_MISSING', 409);
+    } else {
+      const [existing] = await db.query('SELECT mail_id FROM g8l_mail WHERE mail_id=? AND dest_char_id=? FOR UPDATE', [body.id, charId]);
+      if (!existing.length) fail('MAIL_PROTECTED_OR_MISSING', 409);
+      const field = body.action === 'read' ? 'is_read' : 'is_starred';
+      await db.query(`UPDATE g8l_mail SET ${field}=? WHERE mail_id=? AND dest_char_id=?`, [Number(body.value), body.id, charId]);
+    }
+    if (body.action === 'delete') {
+      const [[summary]] = await db.query('SELECT COUNT(*),COALESCE(SUM(is_read=0),0) FROM g8l_mail WHERE dest_char_id=?', [charId]);
+      return { mailId: body.id, deleted: true, unread: Number(summary[1]), count: Number(summary[0]) };
+    }
+    const [[unread]] = await db.query('SELECT COUNT(*) FROM g8l_mail WHERE dest_char_id=? AND is_read=0', [charId]);
+    return { mailId: body.id, ...(body.action === 'read' ? { isRead: body.value } : { isStarred: body.value }), unread: Number(unread[0]) };
+  }
+  return Object.freeze({ web_mail_read: mailMeta, web_mail_star: mailMeta, web_mail_delete: mailMeta, web_watch_add: watch, web_watch_remove: watch });
+}
+
+// Plain-text delivery is disabled in the production service. Internal cleanup
+// commands remain in this transaction; no inventory or Native ledger writes.
 export function createAuctionWebStore(pool, { textCleanupQueue = false, playerTextMail = true, newId = randomUUID, wake = () => {} } = {}) {
   async function transaction(account, work) {
     if (!int(account?.accountId) || !int(account?.characterId)) fail('login_required', 401);
@@ -33,42 +81,6 @@ export function createAuctionWebStore(pool, { textCleanupQueue = false, playerTe
     finally { db.release(); }
   }
   return {
-    async watch(account, body) {
-      if (!body || Object.keys(body).some((k) => !['kind', 'id', 'enabled'].includes(k)) ||
-          !['market', 'orders'].includes(body.kind) || !int(body.id) || typeof body.enabled !== 'boolean') fail('WATCH_INVALID');
-      return transaction(account, async (db) => {
-        const cid = account.characterId;
-        if (!body.enabled) await db.query('DELETE FROM web_auction_watch WHERE char_id=? AND kind=? AND target_id=?', [cid, body.kind, body.id]);
-        else {
-          const [rows] = await db.query('SELECT target_id FROM web_auction_watch WHERE char_id=? AND kind=?', [cid, body.kind]);
-          if (!rows.some((r) => String(r[0]) === String(body.id))) {
-            if (rows.length >= 10) fail('WATCH_LIMIT', 409);
-            const table = body.kind === 'market' ? 'g8l_auction_listing' : 'g8l_auction_order';
-            const key = body.kind === 'market' ? 'listing_id' : 'order_id';
-            const [target] = await db.query(`SELECT ${key} FROM ${table} WHERE ${key}=?`, [body.id]);
-            if (!target.length) fail('WATCH_TARGET_NOT_FOUND', 404);
-            await db.query('INSERT INTO web_auction_watch(char_id,kind,target_id) VALUES (?,?,?)', [cid, body.kind, body.id]);
-          }
-        }
-        return { confirmed: true };
-      });
-    },
-    async mailMeta(account, body) {
-      if (!body || Object.keys(body).some((k) => !['id', 'action', 'value'].includes(k)) || !int(body.id) ||
-          !['read', 'star', 'delete'].includes(body.action) || (body.action !== 'delete' && typeof body.value !== 'boolean')) fail('MAIL_META_INVALID');
-      return transaction(account, async (db) => {
-        if (body.action === 'delete') {
-          const [r] = await db.query("DELETE FROM g8l_mail WHERE mail_id=? AND dest_char_id=? AND NOT EXISTS (SELECT 1 FROM g8l_mail_attachment a WHERE a.mail_id=g8l_mail.mail_id AND a.state<>'CLAIMED')", [body.id, account.characterId]);
-          if (r.affectedRows !== 1) fail('MAIL_PROTECTED_OR_MISSING', 409);
-        } else {
-          const [existing] = await db.query('SELECT mail_id FROM g8l_mail WHERE mail_id=? AND dest_char_id=? FOR UPDATE', [body.id, account.characterId]);
-          if (!existing.length) fail('MAIL_PROTECTED_OR_MISSING', 409);
-          const field = body.action === 'read' ? 'is_read' : 'is_starred';
-          await db.query(`UPDATE g8l_mail SET ${field}=? WHERE mail_id=? AND dest_char_id=?`, [Number(body.value), body.id, account.characterId]);
-        }
-        return { confirmed: true };
-      });
-    },
     async sendText(account, input) {
       if (!playerTextMail) fail('MAIL_TEXT_DISABLED', 403); // DECISIONS_2239 #16: V1 system mail only
       const body = validateTextMail(input);

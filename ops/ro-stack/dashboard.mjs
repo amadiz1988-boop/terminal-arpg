@@ -76,6 +76,7 @@ import { createAdminRescueRoute } from './dashboard/admin-rescue.mjs';
 import { createExternalIdentityStore, hasPasswordCredential, IdentityError } from './account-external-identity.mjs';
 import { AUCTION_ACTIONS, auctionCommandRequest, parseAuctionReceipt } from './dashboard/auction-contract.mjs';
 import { createAuctionService, readAuctionCharacter, readAuctionEntry } from './auction-service.mjs';
+import { WEB_OWN_ACTIONS } from './web-own-command-executor.mjs';
 import { handleAuctionAssetRequest } from './auction-media.mjs';
 import {
   createDiscordAccountAuth,
@@ -2962,7 +2963,7 @@ async function commitGrindTarget(account, decide, { rollback = false } = {}) {
 
 
 const auctionService = createAuctionService({ sql, pool: databasePool.pool,
-  wake: notifyPersistentAgentCommand,
+  push: commandResultPush, wake: notifyPersistentAgentCommand,
   character: (account) => readAuctionCharacter(sql, account, LIVE_STATUS_MAX_AGE_MS) });
 
 async function queueServiceEntryCommand(
@@ -3078,6 +3079,7 @@ async function getOwnershipCommandView(account, charId, commandId) {
     throw new HttpError(403, 'ownership_conflict');
   const command = await commandResultPush.readView(account, charId, commandId);
   if (!command) throw new HttpError(404, 'command_not_found');
+  if (WEB_OWN_ACTIONS.includes(command.action) && command.status === 'QUEUED') void auctionService.kick(charId);
   return ownershipCommandReadback(account, charId, command);
 }
 async function ownershipCommandReadback(account, charId, command) {
@@ -8947,11 +8949,17 @@ async function handleDashboardRequest(request, response) {
           return json(response, 200, await auctionService.snapshot(account, filter));
         }
         const method = { '/api/auction/watch': 'watch', '/api/auction/mail/meta': 'mailMeta', '/api/auction/mail/text': 'sendText' }[url.pathname];
-        if (method && request.method === 'POST') return json(response, 200, await auctionService[method](account, await requestBody(request)));
+        if (method && request.method === 'POST') {
+          const value = await auctionService[method](account, await requestBody(request));
+          return json(response, method === 'sendText' ? 200 : 202, method === 'sendText' ? value : { command: value });
+        }
         throw new HttpError(404, 'auction_route_not_found');
       } catch (error) {
         if (error?.databaseWriteNotStarted === true) throw error;
-        throw new HttpError(error.status || error.statusCode || 503, error.status || error.statusCode ? error.message : 'AUCTION_UNAVAILABLE');
+        if (error.status || error.statusCode) throw error;
+        const unavailable = new HttpError(503, 'AUCTION_UNAVAILABLE');
+        if (error.commandMayBeStored) unavailable.commandMayBeStored = true;
+        throw unavailable;
       }
     }
     if (url.pathname === '/api/config' && request.method === 'GET')
@@ -10107,7 +10115,10 @@ async function handleDashboardRequest(request, response) {
       : await dispatch();
     if (reply) {
       response.admissionVerdict = admissionVerdict(reply);
-      return json(response, reply.status, reply.data, reply.headers);
+      const sent = json(response, reply.status, reply.data, reply.headers);
+      if (reply.status === 202 && ['/api/auction/watch', '/api/auction/mail/meta'].includes(url.pathname))
+        void auctionService.kick(account.characterId);
+      return sent;
     }
   } catch (error) {
     response.admissionVerdict = admissionVerdict(error);
@@ -10148,6 +10159,7 @@ async function shutdownDashboard() {
   dashboardShuttingDown = true;
   dashboardServer.closeAllConnections?.();
   await new Promise((resolve) => dashboardServer.close(() => resolve()));
+  await auctionService.idle();
   await databasePool.close();
   process.exit(0);
 }
@@ -10159,8 +10171,10 @@ try {
 const shutdownSafely = nonOverlappingTask(shutdownDashboard, 'DASHBOARD_SHUTDOWN_FAILED');
 process.once('SIGTERM', shutdownSafely);
 process.once('SIGINT', shutdownSafely);
+// One bounded startup QUEUED scan after listen; later work is event-driven, never a timer.
 dashboardServer.listen(port, host, () => {
   console.log(`RO multiplayer dashboard listening on http://${host}:${port}`);
+  void auctionService.recover().catch(error => console.warn('WEB_OWN_RECOVER_FAILED ' + String(error?.code ?? error?.message).slice(0, 160)));
   // G8L-211 W-HUNT-a: no Web background reconciliation. Native owns the hunt journey
   // (supply first, travel, arrival start) and pushes the result; the Web does not restore it.
 

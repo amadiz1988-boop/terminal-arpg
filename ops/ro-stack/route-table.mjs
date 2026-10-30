@@ -9,7 +9,7 @@ export const NOT_COMMAND_ROUTES = Object.freeze([
   route('POST /api/account', 'web login / registration (serializedLoginOrRegister); an account, not a character command'),
   route(String.raw`POST regex:^\/api\/admin\/characters\/(\d{1,10})\/meta$`, 'admin surface: character metadata edit; not a player command'),
   route(String.raw`POST regex:^\/api\/admin\/server\/(status|start|stop|restart)$`, 'admin surface: stack control (status is read inside, start/stop/restart act on the stack); not a player command', { members: ['/api/admin/server/status', '/api/admin/server/start', '/api/admin/server/stop', '/api/admin/server/restart'] }),
-  route('POST prefix:/api/auction/', 'auction watch list and mail meta/text (auctionService); auction trades are the service_auction_* rows of the generic ownership route', { members: ['/api/auction/watch', '/api/auction/mail/meta', '/api/auction/mail/text'] }),
+  route('POST /api/auction/mail/text', 'playerTextMail=false: always rejects MAIL_TEXT_DISABLED; no player write is admitted'),
   route(String.raw`POST regex:^\/api\/ro\/agents\/(\d+)\/persistent-life\/latest\/seen$`, 'marks the latest life summary as seen (one UPDATE on a web table); no Native command'),
   route('POST /api/web-experience/telemetry', 'client telemetry; changes no game state'),
   route('POST /api/web-presence', 'updates live SSE viewer interest; changes no game state'),

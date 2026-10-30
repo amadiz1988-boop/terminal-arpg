@@ -6,6 +6,8 @@ import { spawnSync } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 import { runInNewContext } from 'node:vm';
 import { createDashboardDatabase } from '../ops/ro-stack/dashboard-db.mjs';
+import { createAuctionService } from '../ops/ro-stack/auction-service.mjs';
+import { WEB_OWN_ACTIONS } from '../ops/ro-stack/web-own-command-executor.mjs';
 import {
   nonOverlappingTask, installUnhandledRejectionLogging, isPoolCapacityError,
 } from '../ops/ro-stack/dashboard-background.mjs';
@@ -122,11 +124,25 @@ test('lease release, read retry and single-attempt mutation on actual queryText'
   } finally { await db.close(); }
 });
 
-test('startup leaves reconciliation to Native and performs zero background reads or timers', () => {
+test('startup leaves world-state reconciliation to Native and only recovers bounded queued Web commands without timers', async () => {
   assert.equal((source.match(/\bsetInterval\(/g) ?? []).length, 1);
   assert.ok(!/setTimeout\(\s*async/.test(source));
   const forbidden = () => assert.fail('startup must not schedule reconciliation or query world state');
-  let listens = 0, messages = 0;
+  let listens = 0, messages = 0, leases = 0, releases = 0;
+  const queries = [];
+  let recovered;
+  const recoveryReleased = new Promise(resolve => { recovered = resolve; });
+  const pool = {async getConnection() {
+    assert.equal(listens, 1, 'recovery must start after listen');
+    leases++;
+    return {
+      async query(statement, values) { queries.push({statement, values}); return [[], []]; },
+      release() { releases++; recovered(); },
+      beginTransaction:forbidden, commit:forbidden, rollback:forbidden,
+    };
+  }};
+  const auctionService = createAuctionService({sql:forbidden, pool, character:forbidden,
+    wake:forbidden, push:{publishSettled:forbidden}, catalog:forbidden});
   const context = {
     console: {log() { messages++; }}, port:18771, host:'127.0.0.1',
     dashboardServer: {listen(port, host, ready) {
@@ -137,11 +153,19 @@ test('startup leaves reconciliation to Native and performs zero background reads
     reconcilePersistedRelocations:forbidden, reconcileRelocations:forbidden,
     reconcileNoviceOnboarding:forbidden, reconcileDirectAutoFarm:forbidden,
     reconcileDeferredFarmRestores:forbidden, reconcileAutomationWorkers:forbidden,
-    restoreAutomationWorkers:forbidden,
+    restoreAutomationWorkers:forbidden, auctionService,
   };
   const start = source.indexOf('dashboardServer.listen(port, host,');
   assert.ok(start > 0);
   runInNewContext(source.slice(start), context);
+  await recoveryReleased;
+  await auctionService.idle();
+  assert.equal(leases,1); assert.equal(releases,1);
+  assert.equal(queries.length,1, 'empty recovery must not dispatch work or run cleanup');
+  const [{statement, values}] = queries;
+  assert.match(statement, /^SELECT .+ FROM persistent_agent_command WHERE command_status='QUEUED' AND action IN \('[a-z_,']+'\) ORDER BY command_seq LIMIT \?$/);
+  assert.deepEqual(statement.match(/action IN \(([^)]+)\)/)[1].split(',').map(action => action.slice(1, -1)), [...WEB_OWN_ACTIONS]);
+  assert.deepEqual(values, [2000]);
   assert.equal(listens,1); assert.equal(messages,1);
   assert.doesNotMatch(source, /(?:async )?function reconcile(?:Relocations|DeferredFarmRestores|DirectAutoFarm)\(/);
 });

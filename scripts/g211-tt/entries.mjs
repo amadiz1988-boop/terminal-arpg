@@ -2,6 +2,7 @@
 import vm from 'node:vm';
 import {createCommandGate} from '../../ops/ro-stack/command-gate.mjs';
 import {createCommandAbandon} from '../../ops/ro-stack/command-abandon.mjs';
+import {createAuctionService} from '../../ops/ro-stack/auction-service.mjs';
 import {createCommandResultPush, buildCommandView, commandViewSql} from '../../ops/ro-stack/command-result-push.mjs';
 import {createCommandAdmission, allocationPayload} from '../../ops/ro-stack/command-admission.mjs';
 import {createSessionCapabilityCache} from '../../ops/ro-stack/session-capability-cache.mjs';
@@ -132,7 +133,29 @@ function allocationEntry({db, native, boundary = {}}) {
     },
   };
 }
+function webOwnEntry({db}) {
+  const gate = createCommandGate({mode: 'enforce'}), admission = createItemActionAdmission({HttpError});
+  const push = createCommandResultPush({sql: db.sql, broker: {publish() {}, clearWake() {}}});
+  // No business work is allowed on admission. The real service's injected executor remains idle until after HTTP 202.
+  const forbidden = () => {throw Error('Web-owned admission must not acquire a business connection');};
+  const service = createAuctionService({sql: db.sql, pool: {getConnection: forbidden}, push,
+    executor: {kick() {}, async recover() {}, async idle() {}}});
+  return {
+    async submit({account, method, path, body, resend}) {
+      try {
+        const reply = await gate.dispatch({method, path, body}, () => admission(account, body, async (_account, input) => {
+          const command = await (path === '/api/auction/mail/meta' ? service.mailMeta(_account, input) : service.watch(_account, input));
+          return {status: 202, data: {command}};
+        }, path, {resend}));
+        return {status: reply.status, data: reply.data?.command ?? reply.body};
+      } catch (error) {
+        return {status: error.statusCode ?? error.status, data: {code: error.publicCode || error.message}, mark: error.admission};
+      }
+    },
+  };
+}
 export function entryFactoryFor(row) {
+  if (row.kind === 'web' && row.protocol === 'web-own' && COMMAND_TABLE.some(registered => registered.id === row.id && registered.protocol === 'web-own')) return webOwnEntry;
   if (row.id === 'stat.allocate' || row.id === 'skill.allocate') return allocationEntry;
   return row.id === 'command.abandon' && row.protocol === 'abandon' && row.entry?.gate === true ? abandonEntry : null;
 }

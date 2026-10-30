@@ -10,7 +10,7 @@ import { createMemoryDb } from './memory-db.mjs';
 import { createRealPage, CID } from './page.mjs';
 import { reasonText as defaultReasonText } from './reason-text.mjs';
 import { mutant } from './mutant.mjs';
-import { nativeActionsOf } from '../../../ops/ro-stack/command-table.mjs';
+import { COMMAND_TABLE, nativeActionsOf, writeActionsOf } from '../../../ops/ro-stack/command-table.mjs';
 import { runCommandPage as runCommandPageProcess } from './command-page.mjs';
 
 export const ACCOUNT = Object.freeze({ accountId: 3, characterId: CID });
@@ -23,6 +23,12 @@ const same = (a, b) => JSON.stringify(stable(a)) === JSON.stringify(stable(b));
 const base = cell => String(cell).split(':')[0];
 export const concretePath = (path, charId = 1) => path.replace(':id', String(charId));
 const abandonControl = row => row.id === 'command.abandon' && row.protocol === 'abandon' && row.kind === 'web' && row.native === null;
+const webOwnControl = row => row.kind === 'web' && row.protocol === 'web-own' && row.native === null &&
+  COMMAND_TABLE.some(registered => registered.id === row.id && registered.protocol === 'web-own' &&
+    writeActionsOf(registered).every(action => /^web_[a-z_]+$/.test(action)) && same(writeActionsOf(row), writeActionsOf(registered)));
+const actionOf = row => webOwnControl(row) ? writeActionsOf(row)[0] : abandonControl(row) ? 'abandon' : nativeActionsOf(row)[0] ?? 'web';
+const reasonsOf = (row, env) => [...expandReasons(row, env), ...(webOwnControl(row) ? row.webReasons ?? [] : [])];
+const kindOf = (row, env, code) => webOwnControl(row) && row.webReasons?.includes(code) ? 'REJECT' : env.kindOf(code);
 const bytesOf = value => Buffer.byteLength(JSON.stringify(value));
 
 // ---------- environment ----------
@@ -106,6 +112,12 @@ export async function checkA2(row, ex, entryFactory) {
       if (write?.action !== 'abandon' || !terminalInsert.test(write?.text ?? '') || db.reads().length ||
           reply.data?.status !== 'ABANDONED' || reply.data?.reasonCode !== 'COMMAND_NOT_DELIVERED')
         failures.push(`A2_ACTION:${label} delivery control did not write/return exactly one terminal tombstone`);
+    } else if (webOwnControl(row)) {
+      const write = writes[0];
+      const queuedInsert = /^INSERT IGNORE INTO persistent_agent_command \(command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at\) VALUES \('[0-9a-f-]+',\d+,'web_[a-z_]+','(?:[^']|'')*','[0-9a-f]{64}',0,'QUEUED',CURRENT_TIMESTAMP\(3\)\); SELECT ROW_COUNT\(\);$/;
+      if (writes.length !== 1 || !writeActionsOf(row).includes(write?.action) || !queuedInsert.test(write?.text ?? '') ||
+          db.reads().length || reply.data?.status !== 'QUEUED')
+        failures.push(`A2_ACTION:${label} Web-owned admission must write its registered QUEUED action once with zero reads`);
     } else if (writes.some(entry => entry.table === 'persistent_agent_command')) failures.push(`A2_ACTION:${label} a web row wrote a Native command`);
     // A2b: the same commandId again. Nothing more is written and the same receipt comes back.
     const afterFirst = db.log.length;
@@ -120,7 +132,7 @@ export async function checkA2(row, ex, entryFactory) {
 
 // ---------- A3 / A4: pushed results ----------
 const commandFrame = (row, id, status, reasonCode = null, receipt = null, stage = undefined) =>
-  ({ v: 1, t: 'command', cid: CID, epoch: 'e1', command: { commandId: id, charId: CID, action: abandonControl(row) ? 'abandon' : nativeActionsOf(row)[0] ?? 'web', status, reasonCode, receipt, ...(stage ? { stage } : {}) } });
+  ({ v: 1, t: 'command', cid: CID, epoch: 'e1', command: { commandId: id, charId: CID, action: actionOf(row), status, reasonCode, receipt, ...(stage ? { stage } : {}) } });
 const withoutType = event => { const { type: _type, ...rest } = event; return rest; };
 
 function expandReasons(row, env) {
@@ -134,13 +146,14 @@ async function runScenarios(row, ex, env, page, counter) {
   const next = () => uid(++counter.n);
   const { relay: _relay, transport, events } = env.makeRelay();
   // Non-delivery is committed by Web, not emitted by Native. Exercise its real existing command-frame producer.
-  const webPush = abandonControl(row) ? createCommandResultPush({
+  const webPush = abandonControl(row) || webOwnControl(row) ? createCommandResultPush({
     sql: () => {throw Error('A3_WORLD_READ:delivery push read the database');}, clock: () => 1,
-    broker: {relay: {position: () => ({epoch: 'e1'})}, publish: event => events.push(event)},
+    broker: {byCharacter: new Map([[CID, [{delta: true, closed: false}]]]),
+      relay: {position: () => ({epoch: 'e1'})}, publish: event => events.push(event)},
   }) : null;
   const relayed = frame => {
     const before = events.length;
-    if (webPush) webPush.publishAbandoned(frame.command);
+    if (webPush) webPush.publishSettled(frame.command, JSON.stringify(frame.command.receipt));
     else transport.emit(frame);
     return events.slice(before).find(event => event.type === 'command');
   };
@@ -152,7 +165,7 @@ async function runScenarios(row, ex, env, page, counter) {
   const event = relayed(frame);
   if (!event) failures.push(`A3_RELAY_BYTES:${row.id} the relay dropped a valid command frame`);
   else {
-    const expectedFrame = control ? {...frame, ts: 1, mt: 1} : frame;
+    const expectedFrame = webPush ? {...frame, ts: 1, mt: 1} : frame;
     if (!mutant('M6') && !same(withoutType(event), expectedFrame)) failures.push(`A3_RELAY_BYTES:${row.id} relayed=${bytesOf(withoutType(event))}B sent=${bytesOf(expectedFrame)}B`);
     const delivered = page.deliver(event.command);
     if (!delivered.accepted || page.outcome(event.command) !== resultOutcome) failures.push(`A3_RESULT:${row.id} the page did not finish the command (outcome=${page.outcome(event.command)})`);
@@ -172,11 +185,11 @@ async function runScenarios(row, ex, env, page, counter) {
     const older = page.deliver({ ...event.command, status: 'ACCEPTED', reasonCode: null, receipt: null });
     if (!mutant('M10') && (older.accepted || older.notifications !== 1)) failures.push(`A3_DUP:${row.id} an older state replaced the result`);
   }
-  if (row.kind === 'web') return failures;
-  // A3b refusals / A3c unknown results: every reason code of the row.
-  const reasons = expandReasons(row, env);
+  if (row.kind === 'web' && !webOwnControl(row)) return failures;
+  // A3b refusals / A3c unknown results: every pinned reason and each explicitly registered Web-owned refusal.
+  const reasons = reasonsOf(row, env);
   for (const code of reasons) {
-    const kind = env.kindOf(code);
+    const kind = kindOf(row, env, code);
     if (!kind) { failures.push(`A3_KIND:${row.id} ${code} is not in the pinned reason-codes copy`); continue; }
     const cid = next();
     if (kind === 'REJECT') {
@@ -211,12 +224,12 @@ export async function checkA3(row, ex, env) {
 // 5 virtual seconds. Any API read after the first result is A4_REFRESH (GET /api/state, service reads, /ownership/commands/:id...), and
 // so is the fixture's own IDLE_REPEAT_READ verdict (the same endpoint read twice). Not seeing the result at all is A4_RESULT.
 export async function checkA4(row, ex, env) {
-  const view = (n, status, reasonCode = null, receipt = null) => ({ commandId: uid(n), charId: CID, action: abandonControl(row) ? 'abandon' : nativeActionsOf(row)[0] ?? 'web', status, reasonCode, receipt });
+  const view = (n, status, reasonCode = null, receipt = null) => ({ commandId: uid(n), charId: CID, action: actionOf(row), status, reasonCode, receipt });
   const views = [abandonControl(row) ? view(900, 'ABANDONED', 'COMMAND_NOT_DELIVERED')
     : view(900, 'CONFIRMED', null, ex.push?.confirmed?.receipt ?? null)];
   let reasons = [];
-  try { reasons = row.kind === 'web' ? [] : expandReasons(row, env); } catch { /* A3 reports A3_NOREASONS; A4 still checks the success result */ }
-  const refusal = reasons.find(code => env.kindOf(code) === 'REJECT'), unknown = reasons.find(code => env.kindOf(code) === 'UNCERTAIN');
+  try { reasons = row.kind === 'web' && !webOwnControl(row) ? [] : reasonsOf(row, env); } catch { /* A3 reports A3_NOREASONS; A4 still checks the success result */ }
+  const refusal = reasons.find(code => kindOf(row, env, code) === 'REJECT'), unknown = reasons.find(code => kindOf(row, env, code) === 'UNCERTAIN');
   if (refusal) views.push(view(901, 'REJECTED', refusal));
   if (unknown) views.push(view(902, 'ACCEPTED', unknown));
   const result = await env.commandPage({ path: concretePath(row.path, CID), body: ex.valid[0], views });
