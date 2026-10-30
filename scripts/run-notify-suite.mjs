@@ -23,5 +23,29 @@ export function runNotifySuite(commands = stages) {
     return 0;
   } finally {rmSync(cache, {recursive: true, force: true});}
 }
-if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1]))
-  process.exitCode = runNotifySuite();
+
+// CI lanes: `--shard i/n` runs the i-th of n contiguous slices of the same stage list. Every stage lands in exactly one
+// slice, in order; the slice only decides which job runs it, never which stages run. n=3 isolates the serial Native-wait
+// lane (the heaviest single stage, --test-concurrency=1) so it runs beside the rest instead of behind it.
+const SERIAL_LANE = 'scripts/test-check-no-handler-native-wait.mjs';
+export function parseShard(argv) {
+  const at = argv.findIndex(arg => arg === '--shard' || arg.startsWith('--shard='));
+  if (at < 0) { if (argv.length) throw new Error(`unknown notify argument: ${argv[0]}`); return null; }
+  const value = argv[at].includes('=') ? argv[at].slice(argv[at].indexOf('=') + 1) : argv[at + 1];
+  const match = /^([1-9]\d*)\/([1-9]\d*)$/.exec(value ?? '');
+  if (!match || Number(match[1]) > Number(match[2]) || Number(match[2]) > 3) throw new Error(`invalid --shard "${value}" (want i/n, n<=3)`);
+  return {index: Number(match[1]), count: Number(match[2])};
+}
+export function shardStages(all, index, count) {
+  const serial = all.findIndex(args => args.includes(SERIAL_LANE));
+  const cuts = serial >= 0 ? [serial, serial + 1] : [Math.ceil(all.length / 3), Math.ceil(2 * all.length / 3)];
+  const bounds = count === 1 ? [0, all.length]
+    : count === 2 ? [0, serial >= 0 ? serial : Math.ceil(all.length / 2), all.length]
+    : [0, ...cuts, all.length];
+  return all.slice(bounds[index - 1], bounds[index]);
+}
+if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
+  const shard = parseShard(process.argv.slice(2));
+  if (shard) console.log(`notify shard ${shard.index}/${shard.count}: ${shardStages(stages, shard.index, shard.count).length} of ${stages.length} stages`);
+  process.exitCode = runNotifySuite(shard ? shardStages(stages, shard.index, shard.count) : stages);
+}

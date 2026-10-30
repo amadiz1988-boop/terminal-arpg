@@ -93,7 +93,6 @@ export async function captureBrowserTree(profile,deadline,diagnostics){
   return ownedRows(await powershell(inventoryScript+inventoryCall(profile),deadline,diagnostics,'capture'),profile);
 }
 export async function reapBrowserTree(profile,captured,rootPid,deadline,diagnostics){
-  if(!captured.length)return;
   const current=ownedRows(await powershell(inventoryScript+inventoryCall(profile,captured),deadline,diagnostics,'inventory'),profile,captured);
   if(!current.length)return;
   const residual=ownedRows(await killOwnedDescendants(current,rootPid,deadline,diagnostics,profile),profile,current);
@@ -111,6 +110,7 @@ try {
     if($row.ProcessId -eq ${Number(rootPid)||0}) { continue }
     try {
       $p=[Diagnostics.Process]::GetProcessById([int]$row.ProcessId)
+      [void]$p.Handle
       $expected=[DateTime]::Parse($row.Created).ToUniversalTime().ToString('yyyyMMddHHmmssffffff')
       # A reused PID is neither killed nor waited for.
       if($p.StartTime.ToUniversalTime().ToString('yyyyMMddHHmmssffffff') -ne $expected) { $p.Dispose(); continue }
