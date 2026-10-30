@@ -142,6 +142,33 @@ describe('the two manifests (the first is shared and never edited; v4, Dracolina
     const {base, extra} = split(); served[NPC_URL] = {npcs: [base.npcs[0], npc('draconia:v3', 'makeup-v3', {reactions: [{clip: 'npcs/own/clip.mp4'}]})]}; served[R4_URL] = extra;
     expect(((await mountOptions(await registry(), 'draconia:v3')).reactions as Array<{clip: {src: string}}>)[0].clip.src).toBe(ROOT + 'npcs/own/clip.mp4');
   });
+  // The second file is optional: not being there is an answer (kept for the page life), server trouble is not (asked again at the next action).
+  const OUTCOMES: Array<[string, (url: string) => unknown, number]> = [
+    ['a 404', () => ({ok: false, status: 404, json: async () => null}), 1],
+    ['a body that is not JSON', () => ({ok: true, status: 200, json: async () => { throw new SyntaxError('not json'); }}), 1],
+    ['a 503', () => ({ok: false, status: 503, json: async () => null}), 6],   // asked again by each of the two groups, on each of the three reads
+  ];
+  const askedHowOften = async (answer: (url: string) => unknown, reg?: Registry) => {
+    const asked: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => { asked.push(url); if (url === R4_URL) return answer(url); const body = served[url]; return body === undefined ? {ok: false, status: 404, json: async () => null} : {ok: true, status: 200, json: async () => structuredClone(body)}; });
+    const registryUnderTest = reg ?? await registry();
+    for (let i = 0; i < 3; i++) await registryUnderTest.listGroups([{id: 'draconia'}, {id: 'dracolina'}]);
+    return asked.filter(url => url === R4_URL).length;
+  };
+  it.each(OUTCOMES)('the second file answers %s: it is asked as often as the answer allows over three list reads, and v2/v3 show either way', async (_name, answer, times) => {
+    const {base} = split(); served[NPC_URL] = base;
+    expect(await askedHowOften(answer)).toBe(times);
+    expect(await ids(await registry())).toEqual(['draconia:v2', 'draconia:v3']);
+  });
+  it.each([
+    ['a 404 is forgotten and asked again', 'return response.ok ? response.json().catch(() => null) : null;', 'if (!response.ok) throw new Error(file); return response.json().catch(() => null);', 0],
+    ['a body that is not JSON is forgotten and asked again', 'return response.ok ? response.json().catch(() => null) : null;', 'return response.ok ? response.json() : null;', 1],
+    ['server trouble is kept as an answer', 'if (response.status >= 500) throw new Error(file);', '', 2],
+  ] as const)('negative control: %s', async (_name, from, to, which) => {
+    const {base} = split(); served[NPC_URL] = base;
+    const reg = await registry([from, to]);
+    await assert.rejects(async () => { expect(await askedHowOften(OUTCOMES[which][1], reg)).toBe(OUTCOMES[which][2]); }, isAssertion);
+  });
   it.each([
     ['the second file is never read', "[base, extra].flatMap", "[base].flatMap"],
     ['the reactions map is ignored', 'entries[0].reactions ?? extra?.reactions?.[id]', 'entries[0].reactions'],

@@ -59,6 +59,13 @@ const fetchJson = async url => { const response = await fetch(url); if (!respons
 // Sins and Draconia share this: without the server-provided asset root there is no URL and no fetch.
 const loadAuctionJson = (key, file) => ASSET_ROOT ? once(key, () => fetchJson(ASSET_ROOT + file)) : Promise.resolve(null);
 export const loadSinManifest = () => loadAuctionJson('sins', 'manifest.json');
+// An optional manifest (the Draconia second file): that it is not there (404, or something that is not JSON) is an answer and is kept for the page life, so the lobby does not ask again on every
+// action; only server trouble (5xx) or no answer at all is forgotten like the others and tried again.
+const loadOptionalJson = (key, file) => ASSET_ROOT ? once(key, async () => {
+  const response = await fetch(ASSET_ROOT + file);
+  if (response.status >= 500) throw new Error(file);
+  return response.ok ? response.json().catch(() => null) : null;
+}) : Promise.resolve(null);
 const loadLayout = () => once('layout', () => fetchJson(LAYOUT));
 
 // Click anywhere on the scene (not on a control) plays the shock segment at once, unless the film has a reaction there (handle.react takes the click).
@@ -154,7 +161,7 @@ const DRACOLINA = Object.freeze(['dracolina:v1']);
 // Two manifests, because the first is shared and never edited: npcs/draconia-manifest.json (v2, v3) and npcs/draconia-manifest-r4.json (v4, Dracolina). The second one's top-level
 // reactions {id: [{clip}]} names the chest-tap clip of a version the first file defines (v3). A file that cannot be read adds nothing; an id that both files define is dropped.
 async function draconiaShowcases(layout, ids = [...DRACONIA, ...DRACOLINA]) {
-  const base = await loadAuctionJson('draconia', 'npcs/draconia-manifest.json'), extra = await loadAuctionJson('draconia-r4', 'npcs/draconia-manifest-r4.json');
+  const base = await loadAuctionJson('draconia', 'npcs/draconia-manifest.json'), extra = await loadOptionalJson('draconia-r4', 'npcs/draconia-manifest-r4.json');
   const npcs = [base, extra].flatMap(manifest => Array.isArray(manifest?.npcs) ? manifest.npcs : []);
   return ids.flatMap(id => {
     const entries = npcs.filter(item => item?.id === id);
