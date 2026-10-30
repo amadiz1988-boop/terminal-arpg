@@ -292,9 +292,106 @@
      "maskMax": 5,
      "foregroundPixelsAbove127": 0
     }
-   }
+   },
+   "reactions": [
+    {
+     "region": [
+      0.525,
+      0.385,
+      0.63,
+      0.475
+     ],
+     "startAt": 0.4
+    }
+   ]
+  },
+  "draconia:v4": {
+   "idle": {
+    "face": [
+     0.45,
+     0.105,
+     0.565,
+     0.24
+    ],
+    "box": [
+     0.403,
+     0.014,
+     0.618,
+     1
+    ],
+    "sourceSha256": "dd71d0990d3cfc9c51a3fed01b26ae6f2c2396fefbe0e44610b70c06423ecfe0"
+   },
+   "shock": {
+    "face": [
+     0.465,
+     0.13,
+     0.545,
+     0.275
+    ],
+    "box": [
+     0.232,
+     0.033,
+     0.615,
+     1
+    ],
+    "sourceSha256": "059cc87fbc8cccef14b6984f7d2c20ee9a146c05c3173f7bba198bbe69b10275"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.483,
+      0.355,
+      0.62,
+      0.445
+     ],
+     "startAt": 0.4
+    }
+   ]
+  },
+  "dracolina:v1": {
+   "idle": {
+    "face": [
+     0.43,
+     0.2,
+     0.53,
+     0.345
+    ],
+    "box": [
+     0.403,
+     0.135,
+     0.586,
+     1
+    ],
+    "sourceSha256": "f54b59cfef8e2414f72c0a8cf8016da453dd10c8ea9882446ae29951e53a1a6a"
+   },
+   "shock": {
+    "face": [
+     0.435,
+     0.27,
+     0.53,
+     0.425
+    ],
+    "box": [
+     0.421,
+     0.017,
+     0.712,
+     1
+    ],
+    "sourceSha256": "a3cb1ebcd2cb12b7e8edc53bce0694578f082800879fe1100a480a3c0ba503fe"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.41,
+      0.37,
+      0.55,
+      0.465
+     ],
+     "startAt": 0.4
+    }
+   ]
   }
  },
  "npcManifestSha256": "719f2db37e1dc7e0959a41cece1984b3efb3b32a251010faf91758a4c080d1e9",
- "npcMeasurementComment": "NPC faces use the same manual 0.02 grid/overlay as sins; body boxes use the same measure4 body-core algorithm, not full-body bounds. v2 idle/shock and v3 idle use isnetis. v3 shock isnetis failed (mask max 5); one authorized ToonOut attempt succeeded with the unchanged >127 threshold. Per-segment sourceSha256 pins the original stills."
+ "npcMeasurementComment": "NPC faces use the same manual 0.02 grid/overlay as sins; body boxes use the same measure4 body-core algorithm, not full-body bounds. v2 idle/shock and v3 idle use isnetis. v3 shock isnetis failed (mask max 5); one authorized ToonOut attempt succeeded with the unchanged >127 threshold. Per-segment sourceSha256 pins the original stills. Draconia v4 and Dracolina v1 (10/30): faces read by eye on the same 0.02 grid and checked by overlay; boxes use the same measure4 body-core algorithm on the isnetis mask (maskMax 254, foreground present in all four); no breakout cutout exists for them yet, so the shock plays without the overlay. reactions[i] = the default hot region (fractions of the film frame) and startAt (s) of the manifest's reactions[i]; region = the bounding box of the two bust-wobble ellipses (centre and radius from the wobble scripts' own parameters in the private asset folders, cross-checked against the clip's measured motion box); startAt 0.4 = the wobble clips' own start (T = 0.4 in wobble.py/wobble2.py). Draconia v2 has no reactions."
 }

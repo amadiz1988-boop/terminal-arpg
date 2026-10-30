@@ -9,8 +9,11 @@
 //     character is (face rectangle per segment, centred by its middle; the file also holds the body box, which nothing reads yet) comes from our own
 //     lobby-showcase-layout.json keyed by sin id, and is held in the middle of the cover-fitted frame; a sin the layout does not list (or no layout) falls back to the focus points alone.
 //     The optional shockCutout in that same layout entry is the transparent shock frame film-stage lays over the UI during the shock segment.
-//   Draconia: read npcs/draconia-manifest.json through the same private route and film adapter;
+//   Draconia (v2, v3, v4) and Dracolina (v1, her own group): read npcs/draconia-manifest.json and npcs/draconia-manifest-r4.json through the same private route and film adapter;
 //     our layout.npcs holds their measured framing and defaultShowcase selects the no-choice default.
+//     Reactions (v3, v4, Dracolina; never v2): an optional manifest entry reactions [{clip, region?, startAt?}] names the clip; the layout's npcs[id].reactions[i]
+//     gives the default region ([x0,y0,x1,y1], fractions of the film frame) and startAt (seconds) where the manifest leaves them out. A reaction that does not
+//     validate is dropped on its own (the showcase stays). A click on the scene goes to the film's react(x, y) first; only when that declines does the old shock play.
 //   Other NPCs: 卡普拉, 五疼遊戲, 女武神, 川普 reuse their existing stage and their own timeline.
 //     Excluded: 精煉兄弟 (the user said so) and 海姆達爾 (one-shot transition, not an idle loop).
 // Fail closed: a manifest with a missing or malformed field drops that sin (a bad shared field drops
@@ -58,13 +61,29 @@ const loadAuctionJson = (key, file) => ASSET_ROOT ? once(key, () => fetchJson(AS
 export const loadSinManifest = () => loadAuctionJson('sins', 'manifest.json');
 const loadLayout = () => once('layout', () => fetchJson(LAYOUT));
 
-// Click anywhere on the scene (not on a control) plays the shock segment at once.
+// Click anywhere on the scene (not on a control) plays the shock segment at once, unless the film has a reaction there (handle.react takes the click).
 function bindShock(scene, handle) {
-  const onClick = event => { if (!event.target?.closest?.('button,a,input,select,textarea,[role=button]')) handle.shock(); };
+  const onClick = event => {
+    if (event.target?.closest?.('button,a,input,select,textarea,[role=button]')) return;
+    if (handle.react?.(event.clientX, event.clientY)) return;
+    handle.shock();
+  };
   scene.addEventListener('click', onClick);
   return {...handle, dispose: () => { scene.removeEventListener('click', onClick); handle.dispose(); }};
 }
 const releaseVideo = video => { video.pause(); video.removeAttribute('src'); video.load(); video.remove?.(); };
+
+const isRegion = v => Array.isArray(v) && v.length === 4 && v.every(n => finite(n) && n >= 0 && n <= 1) && v[0] < v[2] && v[1] < v[3];
+// The manifest's reactions with the layout's defaults filled in by position; one that is not a full valid {region, clip, startAt} is dropped alone.
+function reactionsOf(item, defaults, root) {
+  if (!Array.isArray(item?.reactions)) return [];
+  return item.reactions.flatMap((entry, i) => {
+    const base = Array.isArray(defaults) ? defaults[i] : undefined;
+    const region = entry?.region ?? base?.region, startAt = entry?.startAt ?? base?.startAt;
+    if (!isRegion(region) || !finite(startAt) || startAt < 0 || typeof entry?.clip !== 'string' || !SAFE_PATH.test(entry.clip)) return [];
+    return [Object.freeze({region: Object.freeze([...region]), clip: Object.freeze({src: root + entry.clip}), startAt})];
+  });
+}
 
 // Sins and Draconia use the same manifest-to-film adapter and the same click/dispose path.
 function filmShowcase(item, layout, kind, tl) {
@@ -78,8 +97,9 @@ function filmShowcase(item, layout, kind, tl) {
   // Optional breakout cutout: a missing or malformed path means no overlay, not a dropped showcase.
   const id = item.id, cutoutPath = layout?.sins?.[id]?.shockCutout;
   const cutout = typeof cutoutPath === 'string' && SAFE_PATH.test(cutoutPath) ? {src: ASSET_ROOT + cutoutPath} : undefined;
+  const reactions = reactionsOf(item, layout?.sins?.[id]?.reactions, ASSET_ROOT);
   return {id: item.id, kind, label: item.name, poster: film.poster,
-    mount: async (scene, {onShockWindow} = {}) => bindShock(scene, filmStage(scene, {film, timing, ambient: 'full-loop', music: false, className: 'lobby', focus: {idle: item.idleFocus, shock: item.shockFocus}, focusMode: 'subject', subject, onShockWindow, cutout})),
+    mount: async (scene, {onShockWindow} = {}) => bindShock(scene, filmStage(scene, {film, timing, ambient: 'full-loop', music: false, className: 'lobby', focus: {idle: item.idleFocus, shock: item.shockFocus}, focusMode: 'subject', subject, onShockWindow, cutout, reactions})),
   };
 }
 function sinShowcases(manifest, layout) {
@@ -129,13 +149,17 @@ export const LOBBY_LIST = Object.freeze([
   Object.freeze({id: 'sins'}),
 ]);
 // Version ids only: display names, posters, camera pivots and timing belong to the private manifest.
-const DRACONIA = Object.freeze(['draconia:v2', 'draconia:v3']);
-async function draconiaShowcases(layout) {
-  const manifest = await loadAuctionJson('draconia', 'npcs/draconia-manifest.json');
-  if (!Array.isArray(manifest?.npcs)) return [];
-  return DRACONIA.flatMap(id => {
-    const entries = manifest.npcs.filter(item => item?.id === id);
-    const show = entries.length === 1 ? filmShowcase(entries[0], {sins: layout?.npcs}, 'npc', entries[0].timeline) : null;
+const DRACONIA = Object.freeze(['draconia:v2', 'draconia:v3', 'draconia:v4']);
+const DRACOLINA = Object.freeze(['dracolina:v1']);
+// Two manifests, because the first is shared and never edited: npcs/draconia-manifest.json (v2, v3) and npcs/draconia-manifest-r4.json (v4, Dracolina). The second one's top-level
+// reactions {id: [{clip}]} names the chest-tap clip of a version the first file defines (v3). A file that cannot be read adds nothing; an id that both files define is dropped.
+async function draconiaShowcases(layout, ids = [...DRACONIA, ...DRACOLINA]) {
+  const base = await loadAuctionJson('draconia', 'npcs/draconia-manifest.json'), extra = await loadAuctionJson('draconia-r4', 'npcs/draconia-manifest-r4.json');
+  const npcs = [base, extra].flatMap(manifest => Array.isArray(manifest?.npcs) ? manifest.npcs : []);
+  return ids.flatMap(id => {
+    const entries = npcs.filter(item => item?.id === id);
+    const item = entries.length === 1 ? {...entries[0], reactions: entries[0].reactions ?? extra?.reactions?.[id]} : null;
+    const show = item ? filmShowcase(item, {sins: layout?.npcs}, 'npc', item.timeline) : null;
     return show ? [show] : [];
   });
 }
@@ -143,8 +167,10 @@ async function draconiaShowcases(layout) {
 // Every group the registry can build; only the listed ones are asked for. Each gives its versions {id, label, poster?} (poster = the thumbnail on the second
 // layer). A group the data cannot give right now (no sins manifest, no films yet) has no versions and is left out; nothing is substituted.
 const version = show => ({id: show.id, label: show.label, ...(show.poster ? {poster: show.poster} : {})});
+// tag = the category written beside the group's name in the first layer of the list (Dracolina: the party matchmaking is not open yet, she is shown only).
 const GROUPS = Object.freeze({
-  draconia: async () => ({label: 'Draconia', versions: (await draconiaShowcases(await loadLayout())).map(version)}),
+  draconia: async () => ({label: 'Draconia', tag: '美容', versions: (await draconiaShowcases(await loadLayout(), DRACONIA)).map(version)}),
+  dracolina: async () => ({label: 'Dracolina', tag: '組隊（即將開放）', versions: (await draconiaShowcases(await loadLayout(), DRACOLINA)).map(version)}),
   sins: async () => ({label: '七大罪', versions: sinShowcases(await loadSinManifest(), await loadLayout()).map(version)}),
   kafra: async () => {
     const manifest = await once('kafra', () => fetchJson(KAFRA_MANIFEST)), kafra = kafraFilms(manifest);
@@ -159,7 +185,7 @@ export async function listGroups(list = LOBBY_LIST) {
   for (const {id, versions: wanted} of list) {
     const group = await GROUPS[id]?.();
     const versions = group?.versions.filter(item => !wanted || wanted.includes(item.id)) ?? [];
-    if (versions.length) groups.push({id, label: group.label, versions});
+    if (versions.length) groups.push({id, label: group.label, ...(group.tag ? {tag: group.tag} : {}), versions});
   }
   return groups;
 }
