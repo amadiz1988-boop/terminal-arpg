@@ -5246,7 +5246,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
     // Combat has its own character before state full. Receipt must not wait for module loading or rendering.
     let data;
     try {data = JSON.parse(event.data);} catch {return;}
-    if (!data || typeof data !== 'object' || Array.isArray(data) || Number(data.cid) !== Number(nativeLogCharacterId)) return;
+    if (!data || typeof data !== 'object' || Array.isArray(data) || !(nativeLogCharacterId > 0) || Number(data.cid) !== Number(nativeLogCharacterId)) return;
     heard();
     const generation = nativeLogGeneration;
     void combatLogReady.then(log => {
