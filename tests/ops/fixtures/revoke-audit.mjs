@@ -16,6 +16,7 @@ import {httpErrorStatus} from '../../../ops/ro-stack/http-error-status.mjs';
 
 const scenario = process.argv[2] ?? 'audit-failure';
 const mutation = process.argv[3] ?? '';
+const auditFailure = ['audit-failure', 'reconnect-during-update'].includes(scenario);
 const id = '11111111-1111-4111-8111-111111111111';
 const otherId = '22222222-2222-4222-8222-222222222222';
 const adminToken = 'synthetic-revoke-admin';
@@ -36,9 +37,15 @@ async function sql(query) {
       supportId, supportId ? 'operator' : null, supportId ? 22 : null, 'synthetic support', 'OBSERVE_ONLY',
       'ADMIN_SUPPORT_UI', now - 100, supportId === id ? revoked : null]);
   }
-  if (query.startsWith('UPDATE web_sessions SET support_revoked_at=')) { revoked = now; return ''; }
+  if (query.startsWith('UPDATE web_sessions SET support_revoked_at=')) {
+    // A real reconnect can materialize the still-valid row while UPDATE is pending.
+    if (scenario === 'reconnect-during-update')
+      assert.ok(await webAuthSession.connectAccount({headers: {cookie: 'ro_session=target-a'}}));
+    revoked = now;
+    return '';
+  }
   if (query.startsWith('INSERT INTO web_support_session_events')) {
-    if (scenario === 'audit-failure') throw new Error('synthetic audit INSERT failed');
+    if (auditFailure) throw new Error('synthetic audit INSERT failed');
     return '';
   }
   assert.fail('unexpected SQL: ' + query);
@@ -149,7 +156,7 @@ try {
       assert.ok(await webAuthSession.sessionAccount({headers: {cookie: 'ro_session=' + token}}),
         'unrelated grant stays usable: ' + token);
     assert.deepEqual(closed.sort(), ['target-a', 'target-b'].map(production.tokenHash).sort());
-    if (scenario === 'audit-failure') {
+    if (auditFailure) {
       assert.equal(response.status, 400, 'keep the existing generic Error response status');
       assert.equal(response.body.error, '伺服器操作失敗');
       assert.ok(errors.some(line => line.includes('Dashboard request failed:') && line.includes('synthetic audit INSERT failed')),

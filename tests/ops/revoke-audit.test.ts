@@ -13,7 +13,7 @@ it('admin revoke denies warmed support cookies even when audit INSERT fails, and
   expect(stdout).toContain('REVOKE_AUDIT_PASS audit-failure');
 }, 40000);
 
-it.each(['audit-success', 'already-revoked', 'not-found', 'unauthorized'])(
+it.each(['reconnect-during-update', 'audit-success', 'already-revoked', 'not-found', 'unauthorized'])(
   'admin revoke preserves existing behavior: %s', async scenario => {
     const {stdout} = await run(process.execPath, ['--max-old-space-size=512', fixture, scenario],
       {timeout: 30000, maxBuffer: 1024 * 1024});
