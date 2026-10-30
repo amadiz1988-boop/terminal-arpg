@@ -234,13 +234,13 @@ for(const leave of [false,true]) test(`mail recovery keeps one original observer
  try{
    const panel=createMailPanel({host,client});await panel.load();await flush();
    assert.deepEqual(Array.from(h.bus.pending()),[id]);await panel.load();await flush();
-   assert.equal(calls.filter(url=>url.includes('/ownership/commands/')).length,1,'refresh cannot replace an existing observer or reread the command');
+   assert.equal(calls.filter(url=>url.includes('/ownership/commands/')).length,2,'each explicit refresh reads the original command once without replacing its observer');
    h.bus.deliver({command:{...row('REJECTED','AUCTION_NOT_FOUND'),action:'service_mail_claim',charId:9}});await flush();
    assert.equal(client.pending.commandId,id,'another character cannot close the original ID');
    if(leave){globalThis.CommandTracking.cancelAll();await flush();assert.equal(client.pending.commandId,id);assert.equal(h.bus.pending().length,0);}
    else{h.bus.deliver({command:{...row('REJECTED','AUCTION_NOT_FOUND'),action:'service_mail_claim'}});await flush();assert.equal(client.pending,null);assert.equal(h.bus.pending().length,0);assert.notEqual(host.querySelector('.mail-status').textContent,'');}
    assert.equal(saved.getItem('auction-command:99:7'),intent);assert.equal(saved.getItem('auction-command:8:9'),intent);
-   assert.equal(calls.filter(url=>url.includes('/ownership/commands/')).length,1,'late terminal or departure triggers no reread');
+   assert.equal(calls.filter(url=>url.includes('/ownership/commands/')).length,2,'late terminal or departure adds no read after the two explicit refreshes');
  }finally{client.detach();delete globalThis.document;}
 });
 
