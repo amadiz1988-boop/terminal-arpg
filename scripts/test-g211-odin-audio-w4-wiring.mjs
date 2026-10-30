@@ -116,12 +116,13 @@ function page({ look = { job: THIEF, sex: 1, weapon: 1201, shield: 0 }, context 
   const document = { hidden: false, createElement: () => new Node(), documentElement: { dataset: {} },
     dispatchEvent(event) { if (event.type === 'ro-combat-sound') (event.detail.requested ? rows.sound : rows.started).push(event.detail); } };
   const c = vm.createContext({ console, createCombatLog, combatEventLine, URLSearchParams, Date, Promise, Map, Set, Number, JSON, Math,
-    EventSource: Source, document, setTimeout: () => 0, clearTimeout() {},
+    EventSource: Source, document, setTimeout: () => 0, clearTimeout() {}, AbortController, TextDecoder,
     CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init.detail; } },
     performance: { now: () => clock.t }, $: key => nodes[key], playerWebObservability: { record() {} },
     requestAnimationFrame: callback => clock.frames.push(callback),
     __audio: combatAudioModule, __profile: combatProfileModule, __lookAsset: lookAssets.lookAsset, __context: audioContext,
     __look: look, __rows: rows, sessionStorage: { getItem: () => null, setItem() {} } });
+  vm.runInContext(read('ops/ro-stack/dashboard/state-delta.js'), c);
   vm.runInContext(read('ops/ro-stack/dashboard/native-log-presentation.js'), c);
   const start = app.indexOf('const nativeLogPresentationState =');
   const presentation = app.slice(start, app.indexOf('function shouldRenderPlayerLog(', start))
@@ -145,7 +146,7 @@ function page({ look = { job: THIEF, sex: 1, weapon: 1201, shield: 0 }, context 
     const masterGain = () => 1, officialCombatSoundRoot = '/ro/client/sfx/official';
     let combatAudioContext = __context, damageFloatSequence = 0;
     const damageAccumulation = new Map();
-    const gameEntryBootstrap = { character: { accountId: ${SELF}, charId: ${CID} } }, lastState = { character: { look: __look } };
+    const gameEntryBootstrap = { character: { accountId: ${SELF}, charId: ${CID} } }, lastState = { character: { charId: ${CID}, look: __look } };
     const readClassicAsset = async url => { __rows.urls.push(url); return { arrayBuffer: async () => new ArrayBuffer(4) }; };
     const decorateOfficialDamage = () => {}, applyDamageFloatMotion = () => ({}), createOfficialHitRays = () => {};
     ${presentation}

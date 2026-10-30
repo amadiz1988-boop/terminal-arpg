@@ -176,7 +176,7 @@ test('flash() replays a missed supply for the minimum time, then shows the curre
 test('app.js wiring: full/delta/resync listeners, reopen with the last id, #status only through the hold', () => {
   const source = read('../ops/ro-stack/dashboard/app.js');
   assert.match(source, /for \(const type of \['full', 'delta', 'resync', 'gone'\]\)/);
-  assert.match(source, /data = JSON\.parse\(event\.data\);\s*result = stateDeltaClient\?\.handle\(type, data\)/);
+  assert.match(source, /const data = globalThis\.StateDelta\.connectionHealth\.receive\(type, event\.data, lastState\?\.character\?\.charId\);[\s\S]*?data = seen\(type, event\);\s*if \(!data\) return;\s*result = stateDeltaClient\?\.handle\(type, data\)/);
   assert.match(source, /&lastEventId=\$\{encodeURIComponent\(lastId\)\}/);
   assert.match(source, /document\.addEventListener\('visibilitychange', \(\) => \{\s*if \(!document\.hidden && stateStream && !stateStreamSession\.isTaken\(\) && !connectionLock\?\.isLocked\(\)\)\s*reopenStateStream/);
   assert.match(source, /createLabelHold\(\{ write: writeAfkStatus \}\)/);
