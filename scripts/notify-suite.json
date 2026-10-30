@@ -43,6 +43,7 @@
     "scripts/test-f018-presence-mutations.mjs",
     "scripts/test-f018-presence.mjs",
     "scripts/test-flow-ast.mjs",
+    "scripts/test-g211-account-viewer-takeover-mutations.mjs",
     "scripts/test-g211-account-viewer-takeover.mjs",
     "scripts/test-g211-act-sounds.mjs",
     "scripts/test-g211-cli-shutdown.mjs",
