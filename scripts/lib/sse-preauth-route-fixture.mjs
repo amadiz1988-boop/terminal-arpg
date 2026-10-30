@@ -46,7 +46,9 @@ export function routeFixture({concurrency = '2', poolSize = 8, auth, cache = asy
   });
   const cacheDep = domain => ({connect: account => cache(domain, account), claim() {}});
   const c = vm.createContext({...queryMonitor, URL, URLSearchParams, performance, Error,
-    process: {env: concurrency === undefined ? {} : {G211_SSE_PREAUTH_CONCURRENCY: concurrency}},
+    process: {env: concurrency === null ? {} : {G211_SSE_PREAUTH_CONCURRENCY: concurrency}},
+    createSsePreauthAdmission: options => queryMonitor.createSsePreauthAdmission({...options,
+      warn: line => warnings.push(line)}),
     databaseHost: '', databasePort: 0, databaseUser: '', databasePassword: '', databaseName: '',
     createDashboardDatabase: () => ({config: {connectionLimit: poolSize}}),
     console: {warn: (...args) => warnings.push(args.join(' ')), error: (...args) => {
@@ -61,7 +63,8 @@ export function routeFixture({concurrency = '2', poolSize = 8, auth, cache = asy
     supportContextFromAccount: () => null, handleAdminRescueRequest: async () => false,
     handleAdminTestFixtureCommand: async () => false, handleCrSupplyConfigTest: async () => false,
     handleAdminFixtureNavigationRequest: async () => false, handleGachaRequest: async () => false,
-    worldTree: {serviceForRoute: () => null}, getOwnershipCommand: async () => null,
+    worldTree: {serviceForRoute: () => null}, requestBody: async () => ({}),
+    queueOwnershipCommand: async () => {throw Error('unexpected command');}, getOwnershipCommand: async () => null,
     getOwnershipCommandView: async () => null, readGachaNativeModel: async () => null,
     gachaLive: async () => null, jobChangeReaders: {readLive: async () => null},
     discordAccountAuth: {requiresAccessCheck: false, view: async () => ({})},

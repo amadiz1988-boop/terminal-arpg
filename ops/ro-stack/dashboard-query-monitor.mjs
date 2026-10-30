@@ -1,3 +1,5 @@
+import {withStateLoadSignal} from './state-load-context.mjs';
+
 // G8L-211: process-local counts, grouped by SQL operation/table, never by values.
 export function queryType(statement) {
   const text = String(statement).replace(/^\s*(?:\/\*[\s\S]*?\*\/\s*)*/, '').trimStart();
@@ -25,7 +27,28 @@ export function connectionAttemptPath(url, method) {
       (url.pathname === '/api/session' && url.searchParams.get('view') === 'entry')));
 }
 
+// D5-A: bound connect work before auth SQL; never queue unauthenticated attempts.
+export function createSsePreauthAdmission({poolSize = 8, concurrency, warn = console.warn} = {}) {
+  const fallback = 2 * poolSize;
+  const parsed = Number(concurrency);
+  const valid = /^\d+$/.test(String(concurrency)) && Number.isInteger(parsed) && parsed >= 1 && parsed <= 64;
+  const limit = valid ? parsed : fallback;
+  if (concurrency !== undefined && !valid) warn('G211_SSE_PREAUTH_CONCURRENCY invalid; using 2 * DB poolSize');
+  let inFlight = 0;
+  return {
+    async run(operation) {
+      if (inFlight >= limit) throw Object.assign(new Error('SSE_ADMISSION_BUSY'), {code: 'SSE_ADMISSION_BUSY', statusCode: 503});
+      inFlight += 1;
+      // Reuse SQL lifetime tracking: an inner Promise.all may fail before sibling queries settle.
+      try { return await withStateLoadSignal(undefined, operation); }
+      finally { inFlight -= 1; }
+    },
+  };
+}
+
 export function queueFullResponse(error, url, method) {
+  if (error?.code === 'SSE_ADMISSION_BUSY')
+    return {status: 503, body: {error: 'SSE_ADMISSION_BUSY', code: 'SSE_ADMISSION_BUSY'}, headers: {'retry-after': '1'}};
   return databaseQueueFull(error) && (error?.databaseWriteNotStarted === true || connectionAttemptPath(url, method))
     ? {status: 503, body: {error: 'DB_QUEUE_FULL', code: 'DB_QUEUE_FULL'}, headers: {'retry-after': '1'}} : null;
 }

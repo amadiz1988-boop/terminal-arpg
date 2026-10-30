@@ -8,7 +8,7 @@ import { activeRequestIntent, noteWorldRead, noteWrite, currentDatabaseWriteKey 
 import { createDatabaseWriteAdmission } from './database-write-admission.mjs';
 import { admissionVerdict, withAdmission } from './command-admission-mark.mjs';
 import { createCommandReplay } from './command-replay.mjs';
-import {createQueryCounter, databaseQueueFull, directLoopbackRequest, queryCounterResponse, queueFullResponse} from './dashboard-query-monitor.mjs';
+import {createQueryCounter, createSsePreauthAdmission, databaseQueueFull, directLoopbackRequest, queryCounterResponse, queueFullResponse} from './dashboard-query-monitor.mjs';
 import {createPushReadModel, createConnectionChatCache, createConnectionObservationCache, restrictChatCapability} from './dashboard-push-read-model.mjs';
 // P-IR-0: the shared 補給中 wing check, also loaded by the browser (globalThis.SupplyTravelGuard).
 // P-ASYNC-1: the same check refuses town travel (not the hub) and character reset.
@@ -964,6 +964,10 @@ const databasePool = createDashboardDatabase({
   connectTimeoutMs: process.env.RO_DB_CONNECT_TIMEOUT_MS,
   acquireTimeoutMs: process.env.RO_DB_ACQUIRE_TIMEOUT_MS,
   idleTimeoutMs: process.env.RO_DB_IDLE_TIMEOUT_MS,
+});
+const ssePreauthAdmission = createSsePreauthAdmission({
+  poolSize: databasePool.config.connectionLimit,
+  concurrency: process.env.G211_SSE_PREAUTH_CONCURRENCY,
 });
 
 // Development side (user decision 2026-10-02) keeps absolute account
@@ -4238,9 +4242,15 @@ function supportContextFromAccount(account) {
 async function sessionAccount(request, connect = false) {
   if (!connect) return webAuthSession.sessionAccount(request);
   const account = await webAuthSession.connectAccount(request);
+  if (request.aborted || request.socket?.destroyed) return null;
   if (account) {
-    await Promise.all([connectionChatCache.connect(account), connectionObservationCache.connect(account), sessionCapabilities.connect(account),
-      discordAccountAuth.requiresAccessCheck ? discordAccountAuth.view(account) : null]);
+    // A failed branch cannot return the preauth slot while sibling SQL is running.
+    const results = await Promise.allSettled([
+      () => connectionChatCache.connect(account), () => connectionObservationCache.connect(account),
+      () => sessionCapabilities.connect(account), () => discordAccountAuth.requiresAccessCheck ? discordAccountAuth.view(account) : null,
+    ].map(load => Promise.resolve().then(load)));
+    const failed = results.find(result => result.status === 'rejected');
+    if (failed) throw failed.reason;
   }
   return account;
 }
@@ -8419,7 +8429,9 @@ async function handleDashboardRequest(request, response) {
         const connect = request.method === 'GET' && (
           (url.pathname === '/api/session' && url.searchParams.get('view') === 'entry') ||
           url.pathname === '/api/state-stream' || url.pathname === '/api/combat-stream');
-        resolvedAccount = await sessionAccount(request, connect);
+        resolvedAccount = connect
+          ? await ssePreauthAdmission.run(() => sessionAccount(request, connect))
+          : await sessionAccount(request, connect);
         accountResolved = true;
       }
       return resolvedAccount;
@@ -8778,6 +8790,7 @@ async function handleDashboardRequest(request, response) {
       });
     }
     const account = await resolveRequestAccount();
+    if (response.destroyed || request.aborted || request.socket?.destroyed) return;
     // Check takeover before every player write, including cached command replies. Web presence is keyed by
     // viewerId and the live stream token, not game state; a pre-stream report cannot create presence.
     if (account?.characterId && mutationMethods.has(request.method ?? 'GET') && url.pathname !== '/api/web-presence' &&
