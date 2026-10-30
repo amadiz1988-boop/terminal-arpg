@@ -896,6 +896,11 @@
   [
     "node",
     "--max-old-space-size=2048",
+    "scripts/test-top-bar-follow-mutants.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
     "scripts/test-character-sheet-browser.mjs"
   ],
   [
