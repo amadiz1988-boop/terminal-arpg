@@ -8230,6 +8230,8 @@ async function revokeSupportSession(request, supportSessionId) {
     supportSessionId: row[0], actorAdminId: row[1], accountId: Number(row[2]), characterId: Number(row[3]),
     reason: row[4], mode: row[5], createdFrom: row[6], createdAt: Number(row[7]), expiresAt: Number(row[8]),
   };
+  for (const [hash, cached] of sessionCache)
+    if (cached.account?.supportSessionId === supportSessionId) webAuthSession.invalidate(hash);
   if (!row[9] || row[9] === 'NULL') {
     await sql(`UPDATE web_sessions SET support_revoked_at=${now} WHERE support_session_id='${escapeSql(supportSessionId)}' AND support_revoked_at IS NULL;`);
     await recordSupportSessionEvent({
@@ -8241,8 +8243,6 @@ async function revokeSupportSession(request, supportSessionId) {
       occurredAt: now,
     });
   }
-  for (const [hash, cached] of sessionCache)
-    if (cached.account?.supportSessionId === supportSessionId) webAuthSession.invalidate(hash);
   return { revoked: true, supportSessionId, revokedAt: now };
 }
 

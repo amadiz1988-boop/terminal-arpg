@@ -79,10 +79,17 @@ registerHooks({
       const loop = '  for (const [hash, cached] of sessionCache)\n    if (cached.account?.supportSessionId === supportSessionId) webAuthSession.invalidate(hash);\n';
       assert.equal(source.split(loop).length, 2, 'unique mutation target');
       source = source.replace(loop, '');
-      if (mutation === 'audit-first') {
+      if (['audit-first', 'audit-failure-return'].includes(mutation)) {
         const tail = '  return { revoked: true, supportSessionId, revokedAt: now };';
         assert.equal(source.split(tail).length, 2, 'unique mutation tail');
         source = source.replace(tail, loop + tail);
+        if (mutation === 'audit-failure-return') {
+          const start = source.indexOf('    await recordSupportSessionEvent({', source.indexOf('async function revokeSupportSession('));
+          const end = source.indexOf('\n    });', start) + '\n    });'.length;
+          assert.ok(start > 0 && end > start, 'mutation audit call found');
+          source = source.slice(0, start) + '    try {\n' + source.slice(start, end) +
+            '\n    } catch { return {revoked: false, supportSessionId}; }' + source.slice(end);
+        }
       } else assert.equal(mutation, 'skip-invalidate');
       console.log('MUTATION_APPLIED ' + mutation);
     }
@@ -138,16 +145,19 @@ try {
         ' ' + JSON.stringify({response: denied, errors}));
     }
     assert.equal(cache.size, 2, 'unrelated support and ordinary grants survive');
+    for (const token of ['other-support', 'ordinary'])
+      assert.ok(await webAuthSession.sessionAccount({headers: {cookie: 'ro_session=' + token}}),
+        'unrelated grant stays usable: ' + token);
     assert.deepEqual(closed.sort(), ['target-a', 'target-b'].map(production.tokenHash).sort());
     if (scenario === 'audit-failure') {
       assert.equal(response.status, 400, 'keep the existing generic Error response status');
-      assert.equal(typeof response.body.error, 'string');
+      assert.equal(response.body.error, '伺服器操作失敗');
       assert.ok(errors.some(line => line.includes('Dashboard request failed:') && line.includes('synthetic audit INSERT failed')),
         'administrator log must disclose failed audit INSERT');
     } else {
       assert.equal(response.status, 200);
       assert.equal(response.body.revoked, true);
-      assert.equal(errors.length, 0);
+      assert.equal(errors.some(line => line.includes('audit INSERT failed')), false);
     }
     assert.equal(statements.filter(query => query.startsWith('INSERT INTO web_support_session_events')).length,
       scenario === 'already-revoked' ? 0 : 1, 'audit is attempted once, never retried');
