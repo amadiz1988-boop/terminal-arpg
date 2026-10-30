@@ -1,4 +1,6 @@
 # 合併測試：取代 merge.ps1／localci.sh 閘門。群組與指令照 localci.sh run_groups 原樣搬移。
+# G8L-211 web-fast：快道（fast）先跑，綠了才放行並行群組（test matrix）；兩台 Web 執行器可同時吃同一個 PR 的不同群組。
+# 只改編排：每個原指令仍在，且各只跑一次（tests/ops/ci-fast-lane.test.ts 釘住）；push main 不看快道結果、不縮減。
 name: ci
 
 on:
@@ -12,9 +14,12 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  test:
+  # 快道：幾分鐘內的靜態檢查＋短測試群組（tooling／gacha／krm 近 24 次紅燈有 4 次先紅在這裡，卻照跑 25～30 分鐘才收）。
+  fast:
     if: github.event_name != 'pull_request' || (github.event.pull_request.draft == false && contains(github.event.pull_request.labels.*.name, 'ci'))
     runs-on: [self-hosted, g211-web]
+    outputs:
+      mode: ${{ steps.skip.outputs.mode }}
     defaults:
       run:
         shell: C:/PROGRA~1/Git/bin/bash.exe --noprofile --norc -eo pipefail {0}
@@ -25,8 +30,15 @@ jobs:
       GIT_CONFIG_KEY_0: core.autocrlf
       GIT_CONFIG_VALUE_0: 'false'
       NATIVE_SOURCE_REPO: C:/Users/Administrator/source/ghost-island-rathena
+      # 同一個 run 的各 job 會同時動共用的 Native 來源 repo；快照目錄／ref 帶 job 標籤才不互相覆蓋或誤刪。
+      NATIVE_SNAPSHOT_TAG: fast
+      G211_CI_JOB_LABEL: fast
     steps:
-      - name: 隔離 job TEMP 與 runner npm cache
+      # #488 隔離步驟只定義這一份，test job 以別名引用（GitHub Actions 2025-09 起支援 YAML anchor／alias，不支援 merge key）。
+      # 各 job 用 G211_CI_JOB_LABEL（fast／test-a／test-b）把標籤放進 job root 路徑，兩台執行器同機同 run 的 job 才不撞名；
+      # 未設定時退回 test（#488 的 tests/ops/ci-job-isolation.test.ts 不設此變數）。
+      - &job-isolation-bootstrap
+        name: 隔離 job TEMP 與 runner npm cache
         id: job-isolation
         shell: powershell -NoProfile -Command "& '{0}'"
         run: |
@@ -42,7 +54,9 @@ jobs:
           }
           # E: runner temp has 8.3 disabled; retain short-path coverage on the system volume.
           $volume = [IO.Path]::GetPathRoot($env:SystemRoot)
-          $jobRoot = Join-Path $volume "g211-ci-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT-test-$([Guid]::NewGuid().ToString('N'))"
+          $label = if ($env:G211_CI_JOB_LABEL) { $env:G211_CI_JOB_LABEL } else { 'test' }
+          if ($label -notmatch '^[a-z0-9-]+$') { throw "Invalid G211_CI_JOB_LABEL: $label" }
+          $jobRoot = Join-Path $volume "g211-ci-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT-$label-$([Guid]::NewGuid().ToString('N'))"
           if (Test-Path -LiteralPath $jobRoot) { throw 'Job root already exists; inspect owned leftovers first' }
           New-Item -ItemType Directory -Path $jobRoot | Out-Null
           $temp = Join-Path $jobRoot 'temp'
@@ -64,6 +78,24 @@ jobs:
         with:
           fetch-depth: 0   # 測試要比對 origin/main
 
+      - name: 變更分類（只有 docs-only 的 PR 才縮減；push main 一律全跑）
+        id: skip
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          out=$(node scripts/ci-skip-decision.mjs --event "$GITHUB_EVENT_NAME" --base "$BASE_SHA")
+          echo "$out"
+          mode=$(echo "$out" | sed -n 's/^mode=//p')
+          reason=$(echo "$out" | sed -n 's/^reason=//p')
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          {
+            echo "### CI 變更分類：$mode"
+            echo "原因：\`$reason\`"
+            if [ "$mode" = docs ]; then
+              echo "只改 docs/**/*.md（非 control／project-control、未被任何程式引用）：靜態檢查照跑，**跳過** tooling／gacha／krm／notify／Native-wait／npm test。"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: LFS 素材（共用本機 LFS 快取，只下載缺的，省 GitHub LFS 流量）
         run: |
           S="C:/Users/Administrator/.codex/.chatgpt-projects/g-p-6a9bcb57afdc8191966436643af8acdf/terminal-arpg/.git/lfs"
@@ -75,25 +107,13 @@ jobs:
       - name: npm ci
         run: npm ci --no-audit --no-fund
 
-      - name: tooling（player-tooling vitest）
-        if: ${{ !cancelled() }}
-        run: node node_modules/vitest/vitest.mjs run --config ops/ro-stack/tests/player-tooling/vitest.config.mjs
-
-      - name: gacha
-        if: ${{ !cancelled() }}
-        run: node --test scripts/test-gacha-transaction.mjs scripts/test-gacha-exchange-ui.mjs scripts/test-gacha-adapter.mjs scripts/test-gacha-preview.mjs
-
-      - name: krm
-        if: ${{ !cancelled() }}
-        run: node --test --test-skip-pattern="isolated PowerShell checks" --test-skip-pattern="executable token port preserves" --test-skip-pattern="real isolated Chrome" --test-skip-pattern="PowerShell stderr isolation" ops/ro-stack/tests/test-krm*.mjs
-
       - name: Native 原始碼快照（manifest.nativeSha detached worktree，每個 run 專屬）
         id: native-snapshot
-        if: ${{ !cancelled() }}
         run: |
+          tag="${NATIVE_SNAPSHOT_TAG:+-$NATIVE_SNAPSHOT_TAG}"
           native_sha=$(node -e 'const m=JSON.parse(require("node:fs").readFileSync("docs/g211/native-contract/manifest.json","utf8")); if(typeof m.nativeSha!=="string" || !/^[0-9a-f]{40}$/.test(m.nativeSha)) throw new Error("Native lock requires manifest.nativeSha: full commit SHA; no main fallback"); process.stdout.write(m.nativeSha)')
-          native_ref="refs/ci/native-main-$GITHUB_RUN_ID"
-          native_root="$RUNNER_TEMP/native-main-$GITHUB_RUN_ID"
+          native_ref="refs/ci/native-main-$GITHUB_RUN_ID$tag"
+          native_root="$RUNNER_TEMP/native-main-$GITHUB_RUN_ID$tag"
           if ! git -C "$NATIVE_SOURCE_REPO" cat-file -e "$native_sha^{commit}"; then
             git -C "$NATIVE_SOURCE_REPO" fetch --no-write-fetch-head --no-tags origin "$native_sha"
           fi
@@ -105,14 +125,14 @@ jobs:
             rm -rf "$native_root"
             git -C "$NATIVE_SOURCE_REPO" worktree prune
           fi
-          rm -rf "$RUNNER_TEMP/native-hub-$GITHUB_RUN_ID"
+          rm -rf "$RUNNER_TEMP/native-hub-$GITHUB_RUN_ID$tag"
           git -C "$NATIVE_SOURCE_REPO" update-ref -d "$native_ref"
-          git -C "$NATIVE_SOURCE_REPO" update-ref -d "refs/ci/native-drift-$GITHUB_RUN_ID"
+          git -C "$NATIVE_SOURCE_REPO" update-ref -d "refs/ci/native-drift-$GITHUB_RUN_ID$tag"
           git -C "$NATIVE_SOURCE_REPO" update-ref "$native_ref" "$native_sha"
           git -C "$NATIVE_SOURCE_REPO" worktree add --detach "$native_root" "$native_ref"
           # Hub cache 不在 Git：用鎖定來源既有的離線產生器重建，不能偷讀主 checkout 的產物。
           if [ ! -f "$native_root/db/import/map_cache.dat" ] && [ -f "$native_root/tools/shared-service-hub/build.py" ]; then
-            native_hub="$RUNNER_TEMP/native-hub-$GITHUB_RUN_ID"
+            native_hub="$RUNNER_TEMP/native-hub-$GITHUB_RUN_ID$tag"
             python -B "$native_root/tools/shared-service-hub/build.py" --output "$native_hub"
             mkdir -p "$native_root/db/import"
             cp "$native_hub/db/import/map_cache.dat" "$native_root/db/import/map_cache.dat"
@@ -124,42 +144,7 @@ jobs:
           echo "NATIVE_REF=HEAD" >> "$GITHUB_ENV"
           echo "W_HUNT_NATIVE_VALIDATOR=" >> "$GITHUB_ENV"
 
-      - name: Native 漂移提醒（latest main advisory，不擋合併）
-        if: ${{ !cancelled() && steps.native-snapshot.outcome == 'success' }}
-        continue-on-error: true
-        run: |
-          drift_ref="refs/ci/native-drift-$GITHUB_RUN_ID"
-          if ! git -C "$NATIVE_SOURCE_REPO" fetch --no-write-fetch-head --no-tags origin "refs/heads/main:$drift_ref"; then
-            echo "::warning::WARN Native main unavailable; required checks retain the manifest lock"
-            echo "WARN Native main unavailable; required checks retain the manifest lock" >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          locked_sha=$(git -C "$NATIVE_REPO" rev-parse "$NATIVE_REF")
-          latest_sha=$(git -C "$NATIVE_SOURCE_REPO" rev-parse "$drift_ref")
-          if [ "$locked_sha" != "$latest_sha" ]; then
-            echo "::warning::WARN Native drift: locked $locked_sha; latest main $latest_sha. Sync explicitly; required checks retain the lock."
-            {
-              echo "### WARN Native drift (advisory only)"
-              echo "Locked: $locked_sha; latest main: $latest_sha. Required checks retain the lock."
-              echo '```text'
-              git -C "$NATIVE_SOURCE_REPO" diff --name-only "$locked_sha" "$latest_sha"
-              echo '```'
-            } >> "$GITHUB_STEP_SUMMARY"
-          fi
-
-      - name: notify（test:g211-notify）
-        if: ${{ !cancelled() && steps.native-snapshot.outcome == 'success' }}
-        run: npm run test:g211-notify
-
-      - name: Handler Native-wait guard（allowlist 只能比 base 縮小）
-        if: ${{ !cancelled() }}
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          git fetch --no-tags --depth=1 origin "$BASE_SHA"
-          node --max-old-space-size=2048 scripts/check-no-handler-native-wait.mjs --base "$BASE_SHA"
-          node --max-old-space-size=2048 --test --test-concurrency=1 scripts/test-handler-native-wait-runtime.mjs scripts/test-handler-native-wait-release.mjs
-
+      # 秒級靜態檢查：全部跑完再一起報（不互相擋），整個快道約一分鐘內。notify 內同名檢查保留不動（重複只多幾秒）。
       - name: debugreg
         if: ${{ !cancelled() }}
         run: node scripts/check-debug-tool-evidence.mjs --registry-only --repository-paths-only
@@ -167,6 +152,15 @@ jobs:
       - name: budget（structure budget）
         if: ${{ !cancelled() }}
         run: node scripts/check-structure-budget.mjs
+
+      - name: 語法與登記檢查（dashboard 語法／輪詢／原因文字／flow-registry／測試處置）
+        if: ${{ !cancelled() && steps.native-snapshot.outcome == 'success' }}
+        run: |
+          node scripts/check-dashboard-syntax.mjs
+          node scripts/check-no-state-polling.mjs
+          node scripts/gen-reason-text.mjs --check
+          node scripts/check-flow-registry.mjs
+          node --max-old-space-size=2048 scripts/test-g211-test-dispositions.mjs
 
       - name: exp
         if: ${{ !cancelled() }}
@@ -189,22 +183,182 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm run lint
 
-      - name: npmtest（npm test）
-        if: ${{ !cancelled() && steps.native-snapshot.outcome == 'success' }}
-        run: npm test -- --maxWorkers=2
+      # 以下短測試群組（合計約 2.5 分鐘）docs-only 縮減時跳過。
+      - name: tooling（player-tooling vitest）
+        if: ${{ !cancelled() && steps.skip.outputs.mode == 'full' }}
+        run: node node_modules/vitest/vitest.mjs run --config ops/ro-stack/tests/player-tooling/vitest.config.mjs
+
+      - name: gacha
+        if: ${{ !cancelled() && steps.skip.outputs.mode == 'full' }}
+        run: node --test scripts/test-gacha-transaction.mjs scripts/test-gacha-exchange-ui.mjs scripts/test-gacha-adapter.mjs scripts/test-gacha-preview.mjs
+
+      - name: krm
+        if: ${{ !cancelled() && steps.skip.outputs.mode == 'full' }}
+        run: node --test --test-skip-pattern="isolated PowerShell checks" --test-skip-pattern="executable token port preserves" --test-skip-pattern="real isolated Chrome" --test-skip-pattern="PowerShell stderr isolation" ops/ro-stack/tests/test-krm*.mjs
 
       - name: 移除 Native 快照
         if: always()
         run: |
-          git -C "$NATIVE_SOURCE_REPO" worktree remove --force "$RUNNER_TEMP/native-main-$GITHUB_RUN_ID" || true
-          git -C "$NATIVE_SOURCE_REPO" update-ref -d "refs/ci/native-main-$GITHUB_RUN_ID"
-          git -C "$NATIVE_SOURCE_REPO" update-ref -d "refs/ci/native-drift-$GITHUB_RUN_ID"
-          rm -rf "$RUNNER_TEMP/native-hub-$GITHUB_RUN_ID"
+          tag="${NATIVE_SNAPSHOT_TAG:+-$NATIVE_SNAPSHOT_TAG}"
+          git -C "$NATIVE_SOURCE_REPO" worktree remove --force "$RUNNER_TEMP/native-main-$GITHUB_RUN_ID$tag" || true
+          git -C "$NATIVE_SOURCE_REPO" update-ref -d "refs/ci/native-main-$GITHUB_RUN_ID$tag"
+          git -C "$NATIVE_SOURCE_REPO" update-ref -d "refs/ci/native-drift-$GITHUB_RUN_ID$tag"
+          rm -rf "$RUNNER_TEMP/native-hub-$GITHUB_RUN_ID$tag"
 
-      - name: 移除 job TEMP 與 npm cache
+      - &job-isolation-cleanup
+        name: 移除 job TEMP 與 npm cache
         if: ${{ always() && steps.job-isolation.outcome == 'success' }}
         shell: powershell -NoProfile -Command "& '{0}'"
         run: |
           # Node removes junctions themselves, not the directory trees they target.
           node -e "require('node:fs').rmSync(process.env.G211_CI_JOB_ROOT, {recursive:true, force:true})"
           if ($LASTEXITCODE -ne 0) { throw 'Failed to remove owned job TEMP/cache' }
+
+  # 並行群組：兩台執行器各領一組。兩組跑同一份步驟，差異只在參數：
+  #   notify：同一份 132 個 stage 依序切成兩段（run-notify-suite --shard i/2，各 stage 只在一段跑一次）；
+  #   npm test：vitest 內建 --shard i/2（依檔案雜湊排序後取連續區段，不重疊、不遺漏；兩段與 notify 段交叉配對以平衡時間）；
+  #   Handler Native-wait guard 只在 a 組。
+  # PR：快道綠且為 full 才放行，兩組 fail-fast（任一紅就取消另一組，省下紅燈後的執行器時間）。
+  # push main：不等快道、不 fail-fast，維持原本「全部跑完、全部列出」。
+  test:
+    needs: fast
+    if: >-
+      ${{ !cancelled()
+      && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && contains(github.event.pull_request.labels.*.name, 'ci')))
+      && (github.event_name == 'push' || (needs.fast.result == 'success' && needs.fast.outputs.mode == 'full')) }}
+    runs-on: [self-hosted, g211-web]
+    strategy:
+      fail-fast: ${{ github.event_name == 'pull_request' }}
+      matrix:
+        include:
+          # vitest 兩段本機實測 186 秒／353 秒（61／60 檔），所以較重的 vitest 2/2 配給較輕的 notify 1/2。
+          - lane: a
+            notify: 1/2
+            vitest: 2/2
+          - lane: b
+            notify: 2/2
+            vitest: 1/2
+    defaults:
+      run:
+        shell: C:/PROGRA~1/Git/bin/bash.exe --noprofile --norc -eo pipefail {0}
+    env:
+      NODE_OPTIONS: --max-old-space-size=3072
+      # Windows 預設 autocrlf=true 會改 blob 位元組（pa-unit 雜湊紅）；只對本 job 的 git 生效，不動機器設定
+      GIT_CONFIG_COUNT: '1'
+      GIT_CONFIG_KEY_0: core.autocrlf
+      GIT_CONFIG_VALUE_0: 'false'
+      NATIVE_SOURCE_REPO: C:/Users/Administrator/source/ghost-island-rathena
+      NATIVE_SNAPSHOT_TAG: ${{ matrix.lane }}
+      G211_CI_JOB_LABEL: test-${{ matrix.lane }}
+    steps:
+      - *job-isolation-bootstrap
+
+      - name: 清空工作區（自架執行器會重用目錄，舊檔可能帶 CRLF）
+        run: find "$GITHUB_WORKSPACE" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # 測試要比對 origin/main
+
+      - name: LFS 素材（共用本機 LFS 快取，只下載缺的，省 GitHub LFS 流量）
+        run: |
+          S="C:/Users/Administrator/.codex/.chatgpt-projects/g-p-6a9bcb57afdc8191966436643af8acdf/terminal-arpg/.git/lfs"
+          # a missing shared cache would silently fall back to a full GitHub LFS download; fail loudly instead
+          [ -d "$S" ] || { echo "::error::shared LFS storage $S not found"; exit 1; }
+          git config lfs.storage "$S"
+          git lfs pull
+
+      - name: npm ci
+        run: npm ci --no-audit --no-fund
+
+      - name: Native 原始碼快照（manifest.nativeSha detached worktree，每個 run 專屬）
+        id: native-snapshot
+        run: |
+          tag="${NATIVE_SNAPSHOT_TAG:+-$NATIVE_SNAPSHOT_TAG}"
+          native_sha=$(node -e 'const m=JSON.parse(require("node:fs").readFileSync("docs/g211/native-contract/manifest.json","utf8")); if(typeof m.nativeSha!=="string" || !/^[0-9a-f]{40}$/.test(m.nativeSha)) throw new Error("Native lock requires manifest.nativeSha: full commit SHA; no main fallback"); process.stdout.write(m.nativeSha)')
+          native_ref="refs/ci/native-main-$GITHUB_RUN_ID$tag"
+          native_root="$RUNNER_TEMP/native-main-$GITHUB_RUN_ID$tag"
+          if ! git -C "$NATIVE_SOURCE_REPO" cat-file -e "$native_sha^{commit}"; then
+            git -C "$NATIVE_SOURCE_REPO" fetch --no-write-fetch-head --no-tags origin "$native_sha"
+          fi
+          test "$(git -C "$NATIVE_SOURCE_REPO" rev-parse "$native_sha^{commit}")" = "$native_sha"
+          # 同 RUN_ID 重跑（runner 被取消、移除步驟沒跑到）會留下同名目錄／worktree 登記／ref，先清掉再建。
+          git -C "$NATIVE_SOURCE_REPO" worktree prune
+          if [ -e "$native_root" ]; then
+            git -C "$NATIVE_SOURCE_REPO" worktree remove --force "$native_root" || true
+            rm -rf "$native_root"
+            git -C "$NATIVE_SOURCE_REPO" worktree prune
+          fi
+          rm -rf "$RUNNER_TEMP/native-hub-$GITHUB_RUN_ID$tag"
+          git -C "$NATIVE_SOURCE_REPO" update-ref -d "$native_ref"
+          git -C "$NATIVE_SOURCE_REPO" update-ref -d "refs/ci/native-drift-$GITHUB_RUN_ID$tag"
+          git -C "$NATIVE_SOURCE_REPO" update-ref "$native_ref" "$native_sha"
+          git -C "$NATIVE_SOURCE_REPO" worktree add --detach "$native_root" "$native_ref"
+          # Hub cache 不在 Git：用鎖定來源既有的離線產生器重建，不能偷讀主 checkout 的產物。
+          if [ ! -f "$native_root/db/import/map_cache.dat" ] && [ -f "$native_root/tools/shared-service-hub/build.py" ]; then
+            native_hub="$RUNNER_TEMP/native-hub-$GITHUB_RUN_ID$tag"
+            python -B "$native_root/tools/shared-service-hub/build.py" --output "$native_hub"
+            mkdir -p "$native_root/db/import"
+            cp "$native_hub/db/import/map_cache.dat" "$native_root/db/import/map_cache.dat"
+          fi
+          # 所有現行 Native 比對同源；失敗不匯出任何 fallback，亦不讀 runner 的 ambient root。
+          for key in NATIVE_REPO G108_NATIVE_ROOT GHOST_ISLAND_NATIVE_ROOT STANDBY_NATIVE_ROOT RO_RATHENA_ROOT CARD_SYNTHESIS_NATIVE_ROOT WORLD_TREE_NATIVE_ROOT; do
+            echo "$key=$native_root" >> "$GITHUB_ENV"
+          done
+          echo "NATIVE_REF=HEAD" >> "$GITHUB_ENV"
+          echo "W_HUNT_NATIVE_VALIDATOR=" >> "$GITHUB_ENV"
+
+      # 漂移提醒只在 a 組跑一次（各群組用同一個鎖定 SHA，重複提醒沒有資訊）。
+      - name: Native 漂移提醒（latest main advisory，不擋合併）
+        if: ${{ !cancelled() && steps.native-snapshot.outcome == 'success' && matrix.lane == 'a' }}
+        continue-on-error: true
+        run: |
+          tag="${NATIVE_SNAPSHOT_TAG:+-$NATIVE_SNAPSHOT_TAG}"
+          drift_ref="refs/ci/native-drift-$GITHUB_RUN_ID$tag"
+          if ! git -C "$NATIVE_SOURCE_REPO" fetch --no-write-fetch-head --no-tags origin "refs/heads/main:$drift_ref"; then
+            echo "::warning::WARN Native main unavailable; required checks retain the manifest lock"
+            echo "WARN Native main unavailable; required checks retain the manifest lock" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          locked_sha=$(git -C "$NATIVE_REPO" rev-parse "$NATIVE_REF")
+          latest_sha=$(git -C "$NATIVE_SOURCE_REPO" rev-parse "$drift_ref")
+          if [ "$locked_sha" != "$latest_sha" ]; then
+            echo "::warning::WARN Native drift: locked $locked_sha; latest main $latest_sha. Sync explicitly; required checks retain the lock."
+            {
+              echo "### WARN Native drift (advisory only)"
+              echo "Locked: $locked_sha; latest main: $latest_sha. Required checks retain the lock."
+              echo '```text'
+              git -C "$NATIVE_SOURCE_REPO" diff --name-only "$locked_sha" "$latest_sha"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # PR：群組內先紅就停（success()）；push main 維持原本「紅了仍跑完、全部列出」。
+      # !cancelled() 與快照成功判斷保留原樣（ci-native-snapshot.test.ts 逐字釘住；快照判斷排在 github 內容之前才不會被求值）。
+      - name: notify（test:g211-notify）
+        if: ${{ !cancelled() && steps.native-snapshot.outcome == 'success' && (success() || github.event_name == 'push') }}
+        run: npm run test:g211-notify -- --shard ${{ matrix.notify }}
+
+      - name: Handler Native-wait guard（allowlist 只能比 base 縮小）
+        if: ${{ !cancelled() && (success() || github.event_name == 'push') && matrix.lane == 'a' }}
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          node --max-old-space-size=2048 scripts/check-no-handler-native-wait.mjs --base "$BASE_SHA"
+          node --max-old-space-size=2048 --test --test-concurrency=1 scripts/test-handler-native-wait-runtime.mjs scripts/test-handler-native-wait-release.mjs
+
+      - name: npmtest（npm test）
+        if: ${{ !cancelled() && steps.native-snapshot.outcome == 'success' && (success() || github.event_name == 'push') }}
+        run: npm test -- --maxWorkers=2 --shard=${{ matrix.vitest }}
+
+      - name: 移除 Native 快照
+        if: always()
+        run: |
+          tag="${NATIVE_SNAPSHOT_TAG:+-$NATIVE_SNAPSHOT_TAG}"
+          git -C "$NATIVE_SOURCE_REPO" worktree remove --force "$RUNNER_TEMP/native-main-$GITHUB_RUN_ID$tag" || true
+          git -C "$NATIVE_SOURCE_REPO" update-ref -d "refs/ci/native-main-$GITHUB_RUN_ID$tag"
+          git -C "$NATIVE_SOURCE_REPO" update-ref -d "refs/ci/native-drift-$GITHUB_RUN_ID$tag"
+          rm -rf "$RUNNER_TEMP/native-hub-$GITHUB_RUN_ID$tag"
+
+      - *job-isolation-cleanup
