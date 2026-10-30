@@ -30,7 +30,7 @@ const MUTANTS = [
   ['m13 only 503 carries Retry-After', APP, `connectionDropped(error?.retryAfterMs ?? 0, error?.status === 429 || error?.status === 503);`, `connectionDropped(error?.status === 503 ? error.retryAfterMs : 0, error?.status === 503);`, ['scripts/test-g211-stream-waiting.mjs']],
   ['m14 drain does not clear the wait', SSE, `        viewer.stalledAt = null;\n`, ``, ['scripts/test-state-sse-takeover.mjs']],
   ['m15 no keepalive', SSE, `response.socket?.setKeepAlive?.(true, 15_000); `, ``, ['scripts/test-state-sse.mjs']],
-  ['m16 service page reconnects after giving up', PUSH, `if (!lock.isExpired()) retry.start(retryMs);`, `retry.start(retryMs);`, [CONVERGE]],
+  ['m16 service page reconnects after giving up', PUSH, `onTimeout: () => {close(); retry.reset(); onTimeout();}`, `onTimeout: () => {close(); onTimeout();}`, [CONVERGE], 'no reconnect at the recovery deadline'],
   ['m17 hidden drops counted', DELTA, `if (everUp && !locked && isVisible() && ++drops > maxDrops)`, `if (everUp && !locked && ++drops > maxDrops)`, [CONVERGE]],
   ['m18 drops counted before the first full', DELTA, `if (everUp && !locked && isVisible() && ++drops > maxDrops)`, `if (!locked && isVisible() && ++drops > maxDrops)`, [CONVERGE, 'scripts/test-g211-lock-drops-after-first-full.mjs']],
   ['m19 a stable connection does not restart the count', DELTA, `        if (stable) drops = 0;\n`, ``, [CONVERGE]],
@@ -65,7 +65,7 @@ const all = [...new Set(MUTANTS.flatMap((m) => m[4]))];
 const baseline = run(all);
 console.log(`baseline (unmutated, ${all.length} files) ${baseline.status === 0 ? 'PASS' : 'FAIL'}`);
 if (baseline.status !== 0) { console.log((baseline.stdout ?? '').slice(-3000)); process.exit(1); }
-  for (const [name, rel, find, replace, tests] of MUTANTS) {
+  for (const [name, rel, find, replace, tests, expected] of MUTANTS) {
     if (filter && !name.includes(filter)) continue;
     const file = join(root, rel);
     const text = readFileSync(file, 'utf8');
@@ -83,6 +83,7 @@ if (baseline.status !== 0) { console.log((baseline.stdout ?? '').slice(-3000)); 
     ran += 1;
     const output = (result.stdout ?? '') + (result.stderr ?? '');
     const killed = result.status === 1 && !result.error && !result.signal && /AssertionError|ERR_ASSERTION/.test(output)
+      && (!expected || output.includes(expected))
       && !/SyntaxError|ReferenceError|TypeError|RangeError|mutation anchor drift|testTimeoutFailure|cancelledByParent|ERR_TEST_TIMEOUT/.test(output);
     if (!killed) console.log(output.slice(-3000), result.error?.message ?? '');
     if (!killed) survived += 1;

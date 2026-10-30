@@ -171,10 +171,15 @@ test('T-F012-4: service pages: the page closing its own stream (load, hidden) is
       streams.at(-1).onerror();
       if (n === 7) break;
       for (let waited = 0; streams.length === count && waited < 30_000; waited += 100) run(now + 100);
-      assert.equal(streams.length, count + 1, `drop ${n}: reopened by the backoff`);
-      fullNow();
+      if (n === 6) {
+        assert.equal(timeouts, 1, 'drop 6: recovery deadline cancels the 30s backoff');
+        assert.equal(streams.length, count, 'no reconnect at the recovery deadline');
+      } else {
+        assert.equal(streams.length, count + 1, `drop ${n}: reopened by the backoff`);
+        fullNow();
+      }
     }
-    assert.equal(timeouts, 1, 'the 7th drop of a flapping server');
+    assert.equal(timeouts, 1, 'a flapping server exits once at the recovery deadline or drop limit');
     const count = streams.length;
     run(now + 120_000);
     assert.equal(streams.length, count, 'no reconnect after the exit');

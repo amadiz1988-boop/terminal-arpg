@@ -1,8 +1,14 @@
 // G8L-211 round7: real admission/load wiring, fake mysql pool, no sockets or Browser.
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, {after} from 'node:test';
 import vm from 'node:vm';
-import {readFileSync} from 'node:fs';
+import {mkdtempSync, readFileSync, rmSync} from 'node:fs';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {prepareCanonicalConfig} from '../ops/ro-stack/dashboard/config-storage.mjs';
+
+const fixtureRoot = mkdtempSync(fileURLToPath(new URL('../../r3-d31-entry-', import.meta.url)));
+after(() => rmSync(fixtureRoot, {recursive: true, force: true}));
 import {createWebAuthSession} from '../ops/ro-stack/web-auth-session.mjs';
 import {PaNotifyRelay} from '../ops/ro-stack/pa-notify-relay.mjs';
 import {createPushReadModel, createConnectionChatCache, createConnectionObservationCache,
@@ -41,6 +47,7 @@ function rig() {
     return {controlOwner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT', resident: true, rolloutAllowed: true};
   }});
   const context = vm.createContext({createConnectionChatCache, createConnectionObservationCache, sessionCapabilities,
+    prepareCanonicalConfig, instancesRoot: mkdtempSync(join(fixtureRoot, 'instances-')),
     restrictChatCapability, pushReadModel: model, webAuthSession: auth,
     stateSseBroker: {relay: {onEvent(fn) {listener = fn;}}}, combatSseBroker: {publish() {}},
     discordAccountAuth: {requiresAccessCheck: false},

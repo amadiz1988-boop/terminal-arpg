@@ -452,8 +452,17 @@
       waiting: () => timer !== null || paused,
     };
   }
+  // Transport receipt is not a Native baseline. Silence starts at open/receipt; recovery starts only at lost().
+  const connectionHealth = Object.freeze({
+    silenceMs: 30_000, recoveryMs: 30_000,
+    receive(type, raw, characterId) {
+      const data = JSON.parse(raw);
+      if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
+      return type === 'heartbeat' || type === 'itemfacts' || Number(data.cid ?? data.characterId) === Number(characterId) ? data : null;
+    },
+  });
   // Real disconnect deadlines/drop history stay here; healthy admission is factored into command-tracking.js.
-  function createConnectionLock({ setTimer = setTimeout, clearTimer = clearTimeout, now = () => Date.now(), deadlineMs = 30_000, stableMs = 10_000, maxDrops = 6, isVisible = () => true, onChange = () => {}, onTimeout = () => {}, admissionPolicy = (...args) => root.CommandTracking.streamAdmission(...args) } = {}) {
+  function createConnectionLock({ setTimer = setTimeout, clearTimer = clearTimeout, now = () => Date.now(), deadlineMs = connectionHealth.recoveryMs, stableMs = 10_000, maxDrops = 6, isVisible = () => true, onChange = () => {}, onTimeout = () => {}, admissionPolicy = (...args) => root.CommandTracking.streamAdmission(...args) } = {}) {
     let locked = false, attempts = 0, timer = null, probing = false, expired = false, immediate = false, down = false, upAt = -Infinity, drops = 0, everUp = false, capacity = false;
     const arm = () => {
       clearTimer(timer);
@@ -766,5 +775,5 @@
       : blockers.startFarm && !state?.running ? message(blockers.startFarm)
       : activeTask ? '目前正在執行任務，完成後會自動恢復掛機。' : state?.running || offline ? '' : held ?? knownReasonText(state?.derived?.standbyReason?.code) ?? '';
   }
-  root.StateDelta = { renderNativeBehavior, automationReasonText, knownReasonText, withAutomationController, syncAutomationControls, project, nativeLook, levelMaxedFromNext, supplyOverlay, nativeSlot, nativeEquipment, retryAfterMs, StateEventSource, patchPartial, removePaths, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createCommandBus, commandOutcome, outcomeRank, isSettled, isNotDelivered, COMMAND_OUTCOME_TEXT, commands: createCommandBus(), SUPPLY_LABEL };
+  root.StateDelta = { connectionHealth, renderNativeBehavior, automationReasonText, knownReasonText, withAutomationController, syncAutomationControls, project, nativeLook, levelMaxedFromNext, supplyOverlay, nativeSlot, nativeEquipment, retryAfterMs, StateEventSource, patchPartial, removePaths, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createCommandBus, commandOutcome, outcomeRank, isSettled, isNotDelivered, COMMAND_OUTCOME_TEXT, commands: createCommandBus(), SUPPLY_LABEL };
 })(globalThis);

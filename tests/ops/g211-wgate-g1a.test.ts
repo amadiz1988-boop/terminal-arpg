@@ -29,16 +29,20 @@ it.each(['stat.allocate', 'skill.allocate'] as const)('%s admits through its rea
   expect(await checkA2(row, COMMAND_EXAMPLES[id], factory)).toEqual([]);
 }, 30_000);
 
-it.each(['stat.allocate', 'skill.allocate'] as const)('T4 %s revalidates the mirror owner after the last await and before INSERT', async id => {
+it.each(['stat.allocate', 'skill.allocate'] as const)('T4 %s rejects revoked session control after the route check and before INSERT', async id => {
   const row = COMMAND_TABLE.find(candidate => candidate.id === id);
   const factory = entryFactoryFor(row);
   expect(factory).toBeTypeOf('function');
   if (!row || !factory) throw new Error('allocation entry is required');
   const db = createMemoryDb();
-  let reads = 0;
-  const entry = factory({ db, native: null, boundary: { mirror(relay: { owner: string }) { if (++reads === 3) relay.owner = 'TRANSITION'; } } });
+  const entry = factory({ db, native: null, boundary: {
+    assertCurrent(_relay: unknown, capabilities: { accept: (event: unknown) => void }) {
+      capabilities.accept({ type: 'delta', cid: ACCOUNT.characterId, f: { owner: 'SERVER_AGENT', own: 'TRANSITION' } });
+    },
+  } });
   const reply = await entry.submit({ account: ACCOUNT, method: row.method, path: row.path, body: COMMAND_EXAMPLES[id].valid[0], resend: false });
-  expect(reply.status).toBe(503);
+  expect(reply.status).toBe(409);
+  expect(reply.data.code).toBe('SERVER_AGENT_REQUIRED');
   expect(db.log).toEqual([]);
   const observed = entry as typeof entry & { events: string[] };
   expect(observed.events.filter(event => ['watch', 'insert', 'wake'].includes(event))).toEqual([]);
