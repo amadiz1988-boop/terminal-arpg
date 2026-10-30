@@ -16,14 +16,15 @@ export function mountChatDock({ doc = document, win = window, storage = win.loca
   const dot = doc.getElementById('chatDockDot');
   const tabs = doc.getElementById('chatChannels');
   const feed = doc.getElementById('chatFeed');
-  if (!dock || !toggle || !minimize || !dot || !tabs || !feed) return null;
+  // The page reserve lives on #game (chat-dock.css); look it up by id, not dock.parentElement.
+  const game = doc.getElementById('game');
+  if (!dock || !toggle || !minimize || !dot || !tabs || !feed || !game) return null;
   // Opt out of legacy .window chrome; all frosting is the existing shared .glass-pane.
   dock.classList.add('glass-pane', 'ro-ui-primitive');
   minimize.classList.add('glass-pane');
   minimize.textContent = '▾';
   const unread = () => win.GhostIslandChatUnread;
   let open = false;
-  const game = dock.parentElement;
   const reserveSpace = () => {
     game.style.setProperty('--chat-dock-height', `${open ? dock.getBoundingClientRect().height : 0}px`);
   };
