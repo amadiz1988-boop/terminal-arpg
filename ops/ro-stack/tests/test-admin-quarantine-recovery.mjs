@@ -3,6 +3,8 @@ import test from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
 import { randomUUID } from 'node:crypto';
+import ts from 'typescript';
+import { unwrap } from '../../../scripts/handler-native-wait-ast.mjs';
 import {
   AdminRecoveryError,
   authorizeAdminRecovery,
@@ -16,6 +18,30 @@ import { normalizeSupportActor } from '../support-session.mjs';
 import { directLoopbackRequest } from '../dashboard-query-monitor.mjs';
 import { ACCESS_EDGE, createAdminAuth } from '../admin-access-auth.mjs';
 import { localAdminPlayerActor } from '../local-admin-player-session.mjs';
+
+function uniqueNode(source, predicate) {
+  const matches = [];
+  function visit(node) {
+    if (predicate(node)) matches.push(node);
+    ts.forEachChild(node, visit);
+  }
+  visit(source);
+  assert.equal(matches.length, 1, 'exactly one dashboard source anchor');
+  return matches[0];
+}
+
+function callWithoutPermit(expression) {
+  const call = unwrap(expression);
+  if (!call || !ts.isCallExpression(call)) return null;
+  if (!ts.isIdentifier(call.expression) || call.expression.text !== 'withLegacyHandlerNativeWaitPermit') return call;
+  const callback = call.arguments[3];
+  assert.equal(call.arguments.length, 4);
+  assert.ok(callback && ts.isArrowFunction(callback) && callback.parameters.length === 0);
+  return callWithoutPermit(callback.body);
+}
+
+const dashboardAst = (text) => ts.createSourceFile('dashboard.mjs', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+const calls = (call, name) => call && ts.isIdentifier(call.expression) && call.expression.text === name;
 
 const actor = { actorAdminId: 'CLOUDFLARE_ACCESS_EDGE', authMethod: 'CLOUDFLARE_ACCESS_EDGE' };
 const quarantined = '2000021\t7\tSERVER_AGENT\tQUARANTINED\tQUARANTINED\t1\t0\t0\tprontera\t100\tPERSISTENT_IDLE\t\t\tlast_error\t0\t0\t7\t0';
@@ -91,8 +117,12 @@ test('Admin recovery HTTP route forwards the injected wake after admission', asy
   assert.equal(result.status, 202);
   assert.deepEqual(f.order, ['ADMITTED', 'insert', 'wake', 'QUEUED']);
   const dashboard = await readFile(new URL('../dashboard.mjs', import.meta.url), 'utf8');
-  const start = dashboard.indexOf('const handleAdminRescueRequest = createAdminRescueRoute({');
-  assert.match(dashboard.slice(start, dashboard.indexOf('\n});', start)), /wake: notifyPersistentAgentCommand/);
+  const source = dashboardAst(dashboard);
+  const declaration = uniqueNode(source, (node) => ts.isVariableDeclaration(node) &&
+    ts.isIdentifier(node.name) && node.name.text === 'handleAdminRescueRequest');
+  const factory = callWithoutPermit(declaration.initializer);
+  assert.ok(calls(factory, 'createAdminRescueRoute'));
+  assert.match(factory.getText(source), /wake: notifyPersistentAgentCommand/);
 });
 
 test('public, normal Player, localhost without Admin authority, and support session are denied', async () => {
@@ -268,7 +298,14 @@ test('Dashboard recovery route and Fleet action preserve the Access host boundar
   assert.equal(contextFor(request('play.g8land.com', 'fixture-token')), null);
   assert.equal(contextFor(request('admin.evil.example')), null);
   const gate = dashboard.indexOf("url.pathname.startsWith('/api/admin/') && !adminRecoveryTransportContext(request)");
-  const route = dashboard.indexOf('if (await handleAdminRescueRequest(url, request, response)) return');
+  const source = dashboardAst(dashboard);
+  const dispatch = uniqueNode(source, (node) => ts.isIfStatement(node) &&
+    calls(callWithoutPermit(node.expression), 'handleAdminRescueRequest'));
+  const call = callWithoutPermit(dispatch.expression);
+  assert.deepEqual(call.arguments.map((argument) => argument.getText(source)), ['url', 'request', 'response']);
+  assert.ok(ts.isAwaitExpression(dispatch.expression));
+  assert.ok(ts.isReturnStatement(dispatch.thenStatement) && !dispatch.thenStatement.expression);
+  const route = dispatch.getStart(source);
   const rescue = await readFile(new URL('../dashboard/admin-rescue.mjs', import.meta.url), 'utf8');
   assert.ok(gate > 0 && route > gate, 'Admin host gate precedes recovery API');
   assert.match(rescue, /recovery\.submit\(/);
