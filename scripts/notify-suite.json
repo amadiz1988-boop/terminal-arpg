@@ -24,6 +24,7 @@
     "scripts/test-character-backup.mjs",
     "scripts/test-check-flow-registry.mjs",
     "scripts/test-check-no-state-polling.mjs",
+    "scripts/test-ci-isolation-mutations.mjs",
     "scripts/test-ci-notify-scheduling.mjs",
     "scripts/test-ci-process-isolation.mjs",
     "scripts/test-command-bus-rank.mjs",

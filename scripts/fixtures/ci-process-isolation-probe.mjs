@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import cp from 'node:child_process';
 import {syncBuiltinESMExports} from 'node:module';
+import {existsSync} from 'node:fs';
+import {join} from 'node:path';
 
 const [mode, foreignPid, scenario = 'stale'] = process.argv.slice(2);
 const execFile = cp.execFile, spawn = cp.spawn;
@@ -17,11 +19,19 @@ if (mode === 'snapback') {
   await import('../test-g211-snapback-r14b.mjs');
 } else if (mode === 'progress') {
   cp.execFile = function(command, args, options, callback) {
-    if (options?.env?.G211_WAIT_START) {
+    if (options?.env?.G211_WAIT_START && scenario !== 'respawn-root') {
       const root = Number(options.env.G211_WAIT_PID);
       // Inventory says this PID belonged to the root, but the live process has another birth time.
       // The entire cleanup script still runs in real PowerShell against real process handles.
-      const prefix = `function Get-CimInstance {
+      const prefix = scenario === 'older-grandchild' ? `function Get-CimInstance {
+        if (!$script:fixtureRows) {
+          $parent=CimCmdlets\\Get-CimInstance Win32_Process -Filter 'ParentProcessId=${root}' | Select-Object -First 1
+          if (!$parent) { throw 'fixture owned descendant missing' }
+          $foreign=CimCmdlets\\Get-CimInstance Win32_Process -Filter 'ProcessId=${Number(foreignPid)}'
+          $script:fixtureRows=@($parent,[pscustomobject]@{ProcessId=${Number(foreignPid)};ParentProcessId=$parent.ProcessId;CreationDate=$foreign.CreationDate})
+        }
+        $script:fixtureRows
+      }\n` : `function Get-CimInstance {
         $created=[DateTime]::Parse($env:G211_WAIT_START).ToUniversalTime()
         [pscustomobject]@{ProcessId=${Number(foreignPid)};ParentProcessId=${root};CreationDate=$created}
       }\n`;
@@ -31,11 +41,23 @@ if (mode === 'snapback') {
   };
   syncBuiltinESMExports();
   const {progressChild} = await import('../lib/progress-child.mjs');
+  const marker = join(process.argv[5] ?? process.cwd(), 'respawned.txt');
+  const source = scenario === 'respawn-root'
+    ? `const {spawn}=require('node:child_process');const c=spawn(process.execPath,['--max-old-space-size=128','-e','console.log("ready");setInterval(()=>{},1000)'],{windowsHide:true,detached:true,stdio:['ignore','pipe',2]});c.on('exit',()=>{require('node:fs').writeFileSync(${JSON.stringify(marker)},'respawned');spawn(process.execPath,['--max-old-space-size=128','-e','process.exit(0)'],{windowsHide:true,detached:true,stdio:['ignore',1,2]})});c.stdout.once('data',()=>process.stdout.write('x'.repeat(4096)));c.stdout.resume();setInterval(()=>{},1000)`
+    : scenario === 'older-grandchild'
+    ? `const {spawn}=require('node:child_process');const c=spawn(process.execPath,['--max-old-space-size=128','-e','console.log("ready");setInterval(()=>{},1000)'],{windowsHide:true,detached:true,stdio:['ignore','pipe',2]});c.stdout.once('data',()=>process.stdout.write('x'.repeat(4096)));c.stdout.resume();setInterval(()=>{},1000)`
+    : 'setInterval(()=>process.stdout.write("x".repeat(4096)),10)';
   const result = await progressChild(process.execPath,
-    ['--max-old-space-size=128', '-e', 'setInterval(()=>process.stdout.write("x".repeat(4096)),10)'],
+    ['--max-old-space-size=128', '-e', source],
     {maxBuffer: 1024, idleMs: 10_000, safetyMs: 60_000});
   assert.equal(result.error?.code, 'ENOBUFS');
+  assert.doesNotMatch(result.error.message, /cleanup failed/, 'owned cleanup must settle successfully');
+  if (scenario === 'respawn-root') assert.equal(existsSync(marker), false, 'stop the root before reaping descendants, so it cannot respawn them');
   assert.doesNotThrow(() => process.kill(Number(foreignPid), 0), scenario + ': foreign PID must survive cleanup');
+} else if (mode === 'browser-empty') {
+  const {reapBrowserTree} = await import('../../ops/ro-stack/krm-browser-process-tree.mjs');
+  await reapBrowserTree(process.argv[4], [], 0, Date.now() + 60_000);
+  assert.throws(() => process.kill(Number(foreignPid), 0), {code: 'ESRCH'}, 'empty launch inventory must not abandon later owned processes');
 } else if (mode === 'browser-identity') {
   const {captureBrowserTree, killOwnedDescendants} = await import('../../ops/ro-stack/krm-browser-process-tree.mjs');
   const profile = process.argv[4];
