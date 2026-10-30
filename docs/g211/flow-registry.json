@@ -631,7 +631,7 @@
   {"kind":"client-call","file":"ops/ro-stack/dashboard/auction-client.mjs","key":"request(path","flow":"F075"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/auction-client.mjs","key":"request('/api/auction/mail/text'","flow":"F072"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/auction-client.mjs","key":"request('/api/auction/snapshot","flow":"F075"},
-  {"kind":"client-call","file":"ops/ro-stack/dashboard/auction-client.mjs","key":"request(`/api/ro/agents/:param/ownership/commands/:param`","flow":"F076"},
+  {"kind":"client-call","file":"ops/ro-stack/dashboard/auction-client.mjs","key":"request(`/api/ro/agents/:param/ownership/commands/:param`","flow":"F076","note":"信件開窗／手動重新整理：pending（含 following／CHECKING）只查原 commandId 一次；後續仍等統推，不自動重送或輪詢"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/auction-client.mjs","key":"request(path","flow":"F076","note":"既有共用 POST 包裝：Native 交易與 F072/F078 Web-own；結果仍走同一 command bus"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/auction-client.mjs","key":"refresh(filter","flow":"F075"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/auction-shell.mjs","key":"/api/auction/mail/summary","flow":"F071"},
