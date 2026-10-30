@@ -135,6 +135,26 @@ it('duplicate and older receipts cannot overwrite newer values or unread totals'
   expect(update).toHaveBeenCalledTimes(1); // Both duplicate and older values are silent.
   expect(fetcher).not.toHaveBeenCalled();
 });
+it('F6 late receipts for a different watch target cannot regress the kind count', () => {
+  const {client,deliver,fetcher}=listeningClient();
+  deliver('new-watch',3,{kind:'market',id:21,enabled:true,count:3},{action:'web_watch_add'});
+  deliver('older-other-watch',2,{kind:'market',id:22,enabled:true,count:2},{action:'web_watch_add'});
+  expect(client.raw.watchCounts.market).toBe(3);
+  expect(client.raw.watches).toHaveLength(2); // Per-target freshness differs from summary freshness.
+  expect(fetcher).not.toHaveBeenCalled();
+});
+it('F6 changing identity on reentry resets history before lower-seq receipts arrive', async () => {
+  const commands=bus(),fetcher=vi.fn(async()=>new Response(JSON.stringify({...fixture(),charId:8})));
+  const client=createClient({storage:storage(),fetcher});clients.push(client);client.acceptPush(fixture());
+  const deliver=(commandId:string,charId:number,seq:number)=>commands.deliver({command:{commandId,charId,seq,action:'web_mail_read',status:'CONFIRMED',receipt:{mailId:11,isRead:true,unread:0}}});
+  deliver('old-identity',7,100);
+  client.detach();await client.refresh(); // One actual reentry read, not acceptPush (which fences identity changes).
+  expect(client.raw.charId).toBe(8);expect(client.raw.mail[0].read).toBe(false);
+  deliver('new-identity',8,1);
+  expect(client.raw.mail[0].read).toBe(true);
+  expect(client.raw.mailSummary[0].unread).toBe(0);
+  expect(fetcher).toHaveBeenCalledTimes(1);
+});
 it('other character, rejected, queued and invalid receipts never mutate the model', () => {
   const {client, deliver, fetcher} = listeningClient();
   deliver('foreign', 9, {mailId: 11, isRead: true, unread: 0}, {charId: 8});
@@ -302,6 +322,8 @@ it('in-memory client mutations fail behavioral assertions, never syntax/anchor/t
     ['receipt-not-applied', 'if (!receipt || applied.has(command.commandId)) return;', 'if (true) return;'],
     ['receipt-triggers-read', 'latestRead += 1; // A response begun before this result must not overwrite its values.', 'void refresh(); latestRead += 1; // mutation: reread after a receipt'],
     ['writer-fence-removed', "if (life !== generation || !owner() || command.status !== 'CONFIRMED' ||", "if (life !== generation || command.status !== 'CONFIRMED' ||"],
+    ['watch-count-seq-removed', 'if (newer(`watch:${receipt.kind}:count`))', 'if (true)'],
+    ['identity-history-not-cleared', 'versions.clear(); applied.clear();', ''],
   ];
   const program = (from = '', to = '') => `
     import assert from 'node:assert/strict';
@@ -341,6 +363,17 @@ it('in-memory client mutations fail behavioral assertions, never syntax/anchor/t
       globalThis.stateWriter = {token: () => 1, isCurrent: () => true};
       StateDelta.commands.deliver({command: {commandId: 'late-writer', charId: 7, action: 'web_mail_read', status: 'CONFIRMED', seq: 2, receipt: {mailId: 11, isRead: true, unread: 0}}});
       assert.equal(other.raw.mail[0].read, false, 'JD2_OWNER'); other.detach();
+      globalThis.stateWriter=undefined;
+      const fresh=createAuctionClient({storage,fetcher:async()=>new Response(JSON.stringify({...snapshot(),charId:8}))});fresh.acceptPush(snapshot());
+      const deliver=(commandId,seq,action,receipt,charId=7)=>StateDelta.commands.deliver({command:{commandId,charId,seq,action,receipt,status:'CONFIRMED'}});
+      deliver('watch-new',3,'web_watch_add',{kind:'market',id:21,enabled:true,count:3});
+      deliver('watch-old-other',2,'web_watch_add',{kind:'market',id:22,enabled:true,count:2});
+      assert.equal(fresh.raw.watchCounts.market,3,'JD2_WATCH_COUNT_SEQUENCE');
+      deliver('identity-before',100,'web_mail_read',{mailId:11,isRead:true,unread:0});
+      fresh.detach();await fresh.refresh();
+      assert.equal(fresh.raw.charId,8,'JD2_REENTRY_IDENTITY');
+      deliver('identity-after',1,'web_mail_read',{mailId:11,isRead:true,unread:0},8);
+      assert.equal(fresh.raw.mail[0].read,true,'JD2_IDENTITY_HISTORY');fresh.detach();
     } catch (error) {
       if (error.code === 'ERR_ASSERTION') {console.error('JD2_BEHAVIOR_ASSERTION', error.message); process.exitCode = 1;}
       else throw error;

@@ -13,6 +13,7 @@ import { EMOTION_ACTIONS } from '../ops/ro-stack/dashboard/emotion-contract.mjs'
 import { VOICE_ACTION } from '../ops/ro-stack/dashboard/voice-message-contract.mjs';
 import { isGachaAction, normalizeGachaIntent, admitGachaIntent } from '../ops/ro-stack/gacha-transaction.mjs';
 import { buildCommandView, createCommandResultPush, commandViewSql } from '../ops/ro-stack/command-result-push.mjs';
+import { WEB_OWN_ACTIONS } from '../ops/ro-stack/web-own-command-executor.mjs';
 import { activeRequestIntent, requestIntent, withRequestIntent } from '../ops/ro-stack/command-request-intent.mjs';
 import { createCommandReplay } from '../ops/ro-stack/command-replay.mjs';
 import * as intentModule from '../ops/ro-stack/command-request-intent.mjs';
@@ -341,7 +342,7 @@ test('actual known-ID GET recovery is owner-scoped, returns authority and never 
   const execute = runInNewContext(`${view}\n(async (account, commandId) => {
     const ownershipCommandMatch = ['', '7', commandId], request = { method: 'GET' }, response = {};
     ${block}
-  })`, { commandResultPush, HttpError, AUCTION_ACTIONS, commandIdPattern: /^[0-9a-f-]{36}$/i,
+  })`, { commandResultPush, HttpError, AUCTION_ACTIONS, WEB_OWN_ACTIONS, commandIdPattern: /^[0-9a-f-]{36}$/i,
     json: (_response, status, data) => ({ status, data }),
   });
   const found = await execute(account, id);

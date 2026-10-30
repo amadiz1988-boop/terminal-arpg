@@ -82,7 +82,7 @@ const webOwn = (id, path, match, action, flow, cell, reasons) => Object.freeze({
   id, method: 'POST', path, match: Object.freeze(match), kind: 'web', native: null, protocol: 'web-own',
   webActions: Object.freeze([action]), entry: Object.freeze({gate: true}), stopFarm: false,
   cells: Object.freeze([cell]), reasons: Object.freeze([]),
-  webReasons: Object.freeze([...reasons, 'ownership_conflict', 'WEB_COMMAND_EXPIRED']),
+  webReasons: Object.freeze([...reasons, 'ownership_conflict', 'WEB_COMMAND_EXPIRED', 'WEB_COMMAND_FAILED']),
   replaces: Object.freeze([]), routeSet: true, flow, owner: 'J2', status: 'wired', film: null, filmFollow: null,
 });
 

@@ -9,6 +9,13 @@ const executor='web-own-command-executor.mjs', store='auction-web-store.mjs';
 // anchor AND the intended public-behavior AssertionError; parse/tool errors
 // cannot be counted as a kill. Each process has its own heap and explicit timeout.
 const mutations=[
+  {name:'F1 remove C8 kick',file:'dashboard.mjs',scenario:'c8-recovery',from:"if (WEB_OWN_ACTIONS.includes(command.action) && command.status === 'QUEUED') void auctionService.kick(charId);",to:'',expected:'C8 GET must kick pending Web work'},
+  {name:'F1 omit permanent failure settlement',file:executor,scenario:'failed-handler',from:"return execute(command, 'WEB_COMMAND_FAILED');",to:'throw error;',expected:'nonretry handler error must settle REJECTED'},
+  {name:'F2 recovery blocks listen',file:'dashboard.mjs',scenario:'startup',from:'dashboardServer.listen(port, host, () => {',to:'await auctionService.recover(); dashboardServer.listen(port, host, () => {',expected:'recovery must begin only after listen without blocking it'},
+  {name:'F2 remove cleanup character fence',file:executor,scenario:'retention',from:'WHERE char_id=? AND action IN (${actionSql()}) AND command_status IN',to:'WHERE action IN (${actionSql()}) AND command_status IN',expected:'cleanup must not touch another character'},
+  {name:'F2 remove cleanup bound',file:executor,scenario:'retention',from:'INTERVAL ? DAY) LIMIT ?`, [cid, retentionDays, recoverMax]',to:'INTERVAL ? DAY)`, [cid, retentionDays, recoverMax]',expected:'character cleanup has a fixed batch bound'},
+  {name:'F5 remove POST kick',file:'dashboard.mjs',scenario:'route',from:'void auctionService.kick(account.characterId);',to:';',expected:'HTTP response must precede executor work'},
+  {name:'F5 kick in inner capture',file:'dashboard.mjs',scenario:'route',from:'const value = await auctionService[method](account, await requestBody(request));',to:'const value = await auctionService[method](account, await requestBody(request)); void auctionService.kick(account.characterId);',expected:'HTTP response must precede executor work'},
   {name:'M1 remove row lock',file:executor,scenario:'row-lock',from:'AND char_id=? FOR UPDATE`, [command[0], command[1]])',to:'AND char_id=?`, [command[0], command[1]])',expected:'row lock permits exactly one handler application across processes'},
   {name:'M1 remove terminal status CAS',file:executor,scenario:'terminal-cas',from:`AND command_status='QUEUED'", [status, reason, raw, command[0], command[1]])`,to:'", [status, reason, raw, command[0], command[1]])',expected:'terminal CAS must fail closed'},
   {name:'M2 terminal update outside transaction',file:executor,scenario:'atomic',from:'const [changed] = await db.query(',to:'await db.commit(); const [changed] = await db.query(',expected:'business and terminal must roll back atomically'},
@@ -40,20 +47,30 @@ const dashboardAdapter=`function dashboardAdapter(source) {
   const sendStart=source.indexOf('    if (reply) {',source.indexOf('async function handleDashboardRequest'));
   const sendEnd=source.indexOf('  } catch (error) {',sendStart);
   if(start<0||end<start||sendStart<0||sendEnd<sendStart)throw Error('ANCHOR_TOOL_ERROR dashboard adapter');
-  return 'export async function auctionRoute(ctx){const {url,request,auctionService,account,requestBody,json,response,HttpError}=ctx;'+source.slice(start,end)+'}'+
-    'export async function sendReply(ctx){const {reply,response,account,url,auctionService,admissionVerdict,json}=ctx;'+source.slice(sendStart,sendEnd)+'}';
+  const readStart=source.indexOf('async function getOwnershipCommandView('), readEnd=source.indexOf('async function ownershipCommandReadback(',readStart);
+  const bootStart=source.indexOf('// One bounded startup'), bootEnd=source.indexOf(String.fromCharCode(10)+'});',bootStart)+4;
+  if(readStart<0||readEnd<readStart||bootStart<0||bootEnd<bootStart)throw Error('ANCHOR_TOOL_ERROR lifecycle adapter');
+  return 'import {WEB_OWN_ACTIONS} from "./web-own-command-executor.mjs";'+
+    'export async function auctionRoute(ctx){const {url,request,auctionService,account,requestBody,json,response,HttpError}=ctx;'+source.slice(start,end)+'}'+
+    'export async function sendReply(ctx){const {reply,response,account,url,auctionService,admissionVerdict,json}=ctx;'+source.slice(sendStart,sendEnd)+'}'+
+    'export async function readCommandView(ctx,...args){const {commandResultPush,auctionService,HttpError,ownershipCommandReadback}=ctx;const commandIdPattern=/^[a-f0-9-]{36}$/;'+source.slice(readStart,readEnd)+'return getOwnershipCommandView(...args);}' +
+    'export async function startDashboard(ctx){const {auctionService,dashboardServer,port,host,console}=ctx;'+source.slice(bootStart,bootEnd)+'}';
 }`;
 const fixtureUrl=new URL('./fixtures/jd2-web-own-scenarios.mjs',import.meta.url).href;
-function execute(mutation: typeof mutations[number] | null) {
+function execute(mutation: typeof mutations[number] | null, scenario?: string) {
   const target=mutation?moduleUrl(mutation.file):'';
   const hook=`import {registerHooks} from 'node:module';${dashboardAdapter}
     registerHooks({load(url,context,next){const result=next(url,context);let source=String(result.source??'');
       if(url===${JSON.stringify(target)}){const from=${JSON.stringify(mutation?.from??'')};if(source.split(from).length!==2)throw Error('ANCHOR_TOOL_ERROR mutant');source=source.replace(from,${JSON.stringify(mutation?.to??'')});}
       if(url===${JSON.stringify(moduleUrl('dashboard.mjs'))})source=dashboardAdapter(source);
       return source===String(result.source??'')?result:{...result,source};}});`;
-  const exercise=`import {runScenario,scenarioNames} from ${JSON.stringify(fixtureUrl)};for(const name of ${mutation?JSON.stringify([mutation.scenario]):'scenarioNames'})await runScenario(name);console.log('SCENARIOS_PASS');`;
+  const exercise=`import {runScenario,scenarioNames} from ${JSON.stringify(fixtureUrl)};for(const name of ${mutation?JSON.stringify([mutation.scenario]):scenario?JSON.stringify([scenario]):'scenarioNames'})await runScenario(name);console.log('SCENARIOS_PASS');`;
   return spawnSync(process.execPath,['--max-old-space-size=512','--import=data:text/javascript;base64,'+Buffer.from(hook).toString('base64'),'--input-type=module','-e',exercise],{cwd:root,encoding:'utf8',timeout:15_000,windowsHide:true});
 }
+it.each(['c8-recovery','failed-handler','startup','retention'])('r6 public behavior control %s',scenario=>{
+  const child=execute(null,scenario),output=(child.stdout??'')+(child.stderr??'');
+  expect(child.error).toBeUndefined();expect(child.status,output).toBe(0);expect(output).toContain('SCENARIOS_PASS');
+},20_000);
 it('mutation control: all real public behavior scenarios pass without edits',()=>{
   const child=execute(null),output=(child.stdout??'')+(child.stderr??'');
   expect(child.error).toBeUndefined();expect(child.status,output).toBe(0);expect(output).toContain('SCENARIOS_PASS');

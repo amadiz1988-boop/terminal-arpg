@@ -88,11 +88,12 @@ export function createDatabase(options = {}) {
           put('commands',id,{...hit,status,reasonCode,resultJson,confirmedAt:NOW}); histories.push([status]); return [{affectedRows:1}];
         }
         if (s.startsWith('DELETE FROM persistent_agent_command WHERE ')) {
-          const cutoff = NOW - Number(values[0])*86400_000; let removed = 0;
+          const scoped = /char_id=\?/.test(s);
+          const cutoff = NOW - Number(values[scoped ? 1 : 0])*86400_000; let removed = 0;
           const listed = s.match(/action IN \(([^)]+)\)/)?.[1].match(/'([^']+)'/g)?.map(value=>value.slice(1,-1));
           const statuses = s.match(/command_status IN \(([^)]+)\)/)?.[1].match(/'([^']+)'/g)?.map(value=>value.slice(1,-1));
           const limit = /LIMIT \?/.test(s) ? Number(values.at(-1)) : Number(s.match(/LIMIT (\d+)/)?.[1] ?? Infinity);
-          for (const [id,r] of current().commands) if ((!listed || listed.includes(r.action)) && (!statuses || statuses.includes(r.status)) && r.confirmedAt < cutoff && removed < limit) { remove('commands',id); removed++; }
+          for (const [id,r] of current().commands) if ((!scoped || r.charId === Number(values[0])) && (!listed || listed.includes(r.action)) && (!statuses || statuses.includes(r.status)) && r.confirmedAt < cutoff && removed < limit) { remove('commands',id); removed++; }
           return [{affectedRows:removed}];
         }
         if (s === 'SELECT name,guild_id FROM `char` WHERE char_id=? AND account_id=?')

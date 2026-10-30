@@ -5,7 +5,7 @@ import {account, commandId, deferred, harness, NOW} from './jd2-web-own-db.mjs';
 const require=createRequire(import.meta.url);
 const read={id:42,action:'read',value:true,commandId:commandId()};
 const check=f=>assert.deepEqual(f.boundaryErrors,[],'fixture rejects unknown SQL');
-export const scenarioNames=['admission','atomic','publish','cap','accepted','watch-limit','owner','recipient','attachment','expiry-cas','row-lock','terminal-cas','split','timer','route'];
+export const scenarioNames=['admission','atomic','publish','cap','accepted','watch-limit','owner','recipient','attachment','expiry-cas','row-lock','terminal-cas','split','timer','route','c8-recovery','failed-handler','startup','retention'];
 
 export async function runScenario(name) {
   if(name==='timer') {
@@ -22,16 +22,68 @@ export async function runScenario(name) {
     const {auctionRoute,sendReply}=await import('../../../ops/ro-stack/dashboard.mjs');
     const f=harness(), body={kind:'market',id:42,enabled:true,commandId:commandId()}, events=[], gate=deferred();
     const url={pathname:'/api/auction/watch'}, request={method:'POST'}, response={};
+    const kick=f.service.kick; let work=Promise.resolve();
+    f.service.kick=cid=>{events.push('kick');work=gate.promise.then(()=>kick(cid));return work;};
     const reply=await f.gate.dispatch({method:'POST',path:url.pathname,body},()=>auctionRoute({url,request,auctionService:f.service,account,requestBody:async()=>body,
       json:(_response,status,data)=>({status,data}),response,HttpError:Error}));
-    const kick=f.service.kick; f.service.kick=cid=>{events.push('kick');return gate.promise.then(()=>kick(cid));};
     const pending=sendReply({reply,response,account,url,auctionService:f.service,admissionVerdict:()=> 'accepted',json:(_response,status,data)=>{events.push('sent');return {status,data};}});
     try {
-      assert.equal(events[0],'sent','HTTP response must precede executor work');
       assert.equal(reply.status,202,'writes must respond HTTP 202, never synchronous 200');
+      assert.deepEqual(events,['sent','kick'],'HTTP response must precede executor work');
       assert.equal(reply.data.command.status,'QUEUED','HTTP response is a queued command');
-    } finally { gate.resolve(); await pending; await f.service.idle(); }
+    } finally { gate.resolve(); await pending; await work; await f.service.idle(); }
+    assert.equal(f.state.commands.get(commandId()).status,'CONFIRMED','post-response kick must complete durable work');
+    assert.equal(f.frames.length,1,'post-response kick must publish a terminal');
     check(f); return;
+  }
+  if(name==='c8-recovery') {
+    const {readCommandView}=await import('../../../ops/ro-stack/dashboard.mjs');
+    const f=harness(); await f.submit('mailMeta',read);
+    f.setBeforeQuery(({sql})=>{if(sql.startsWith('SELECT name,guild_id')) throw Object.assign(Error('database disconnected'),{code:'ECONNRESET'});});
+    await f.service.kick(7);
+    assert.equal(f.state.commands.get(commandId()).status,'QUEUED','transient failure stays pending');
+    assert.equal(f.frames.length,0,'transient failure is not a false rejection');
+    f.setBeforeQuery(null);
+    const ctx={commandResultPush:f.push,auctionService:f.service,HttpError:Error,ownershipCommandReadback:async(_a,_c,command)=>command};
+    const view=await readCommandView(ctx,account,7,commandId());
+    assert.equal(view.status,'QUEUED','C8 returns its single persisted view without waiting');
+    await f.service.idle();
+    assert.equal(f.state.commands.get(commandId()).status,'CONFIRMED','C8 GET must kick pending Web work');
+    assert.equal(f.frames.length,1,'C8 recovery must use the existing command push');
+    let kicks=0; const service={kick(){kicks++;}};
+    for(const [action,status] of [['web_mail_read','CONFIRMED'],['start_farm','QUEUED'],['web_not_registered','QUEUED']]) {
+      await readCommandView({...ctx,auctionService:service,commandResultPush:{readView:async()=>({action,status})}},account,7,commandId());
+    }
+    assert.equal(kicks,0,'C8 kick is limited to registered pending Web actions');check(f);return;
+  }
+  if(name==='failed-handler') {
+    const f=harness();f.seed(1,{payload:{accountId:8,id:42,action:'read',value:true}});f.seed(2,{action:'web_mail_star',payload:{accountId:8,id:42,action:'star',value:true}});
+    f.setBeforeQuery(({sql})=>{if(sql.startsWith('UPDATE g8l_mail SET is_read'))throw Object.assign(Error('handler defect'),{status:500});});
+    await f.service.kick(7);check(f);
+    assert.equal(f.state.commands.get(commandId()).status,'REJECTED','nonretry handler error must settle REJECTED');
+    assert.equal(f.state.commands.get(commandId()).reasonCode,'WEB_COMMAND_FAILED','failed handler has a registered plain-language reason');
+    assert.equal(f.state.commands.get(commandId(2)).status,'CONFIRMED','bad row must not block the next command');
+    assert.deepEqual(f.frames.map(frame=>frame.command.status),['REJECTED','CONFIRMED'],'failure and next success both push');return;
+  }
+  if(name==='startup') {
+    const {startDashboard}=await import('../../../ops/ro-stack/dashboard.mjs');
+    const gate=deferred(),events=[];
+    const ctx={port:0,host:'fixture',console:{log(){},warn(){}},dashboardServer:{listen(_port,_host,ready){events.push('listen');ready();}},
+      auctionService:{async recover(){events.push('recover');await gate.promise;}}};
+    const starting=startDashboard(ctx);
+    try {assert.deepEqual(events,['listen','recover'],'recovery must begin only after listen without blocking it');}
+    finally {gate.resolve();await starting;}return;
+  }
+  if(name==='retention') {
+    const f=harness({}, {recoverMax:2}),old=NOW-8*86400_000;
+    f.seed(4,{charId:9,status:'REJECTED',confirmedAt:old});
+    for(let n=1;n<=3;n++) f.seed(n,{status:'CONFIRMED',confirmedAt:old});
+    await f.service.recover();
+    assert.equal(f.state.commands.size,4,'startup cannot globally delete receipts');
+    await f.service.kick(7);check(f);
+    assert.equal(f.state.commands.has(commandId(1)),false,'drain cleans its own old receipts');
+    assert.equal(f.state.commands.has(commandId(3)),true,'character cleanup has a fixed batch bound');
+    assert.equal(f.state.commands.has(commandId(4)),true,'cleanup must not touch another character');return;
   }
   if(name==='row-lock') {
     const f=harness(); f.seed(1); const entered=deferred(),release=deferred(),secondSelect=deferred();let calls=0,selects=0;

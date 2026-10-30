@@ -76,6 +76,7 @@ import { createAdminRescueRoute } from './dashboard/admin-rescue.mjs';
 import { createExternalIdentityStore, hasPasswordCredential, IdentityError } from './account-external-identity.mjs';
 import { AUCTION_ACTIONS, auctionCommandRequest, parseAuctionReceipt } from './dashboard/auction-contract.mjs';
 import { createAuctionService, readAuctionCharacter, readAuctionEntry } from './auction-service.mjs';
+import { WEB_OWN_ACTIONS } from './web-own-command-executor.mjs';
 import { handleAuctionAssetRequest } from './auction-media.mjs';
 import {
   createDiscordAccountAuth,
@@ -3071,6 +3072,7 @@ async function getOwnershipCommandView(account, charId, commandId) {
     throw new HttpError(403, 'ownership_conflict');
   const command = await commandResultPush.readView(account, charId, commandId);
   if (!command) throw new HttpError(404, 'command_not_found');
+  if (WEB_OWN_ACTIONS.includes(command.action) && command.status === 'QUEUED') void auctionService.kick(charId);
   return ownershipCommandReadback(account, charId, command);
 }
 async function ownershipCommandReadback(account, charId, command) {
@@ -10137,11 +10139,10 @@ try {
 const shutdownSafely = nonOverlappingTask(shutdownDashboard, 'DASHBOARD_SHUTDOWN_FAILED');
 process.once('SIGTERM', shutdownSafely);
 process.once('SIGINT', shutdownSafely);
-// One bounded startup recovery/retention pass; later work is triggered by POSTs, never a timer.
-try { await auctionService.recover(); }
-catch (error) { console.warn('WEB_OWN_RECOVER_FAILED ' + String(error?.code ?? error?.message).slice(0, 160)); }
+// One bounded startup QUEUED scan after listen; later work is event-driven, never a timer.
 dashboardServer.listen(port, host, () => {
   console.log(`RO multiplayer dashboard listening on http://${host}:${port}`);
+  void auctionService.recover().catch(error => console.warn('WEB_OWN_RECOVER_FAILED ' + String(error?.code ?? error?.message).slice(0, 160)));
   // G8L-211 W-HUNT-a: no Web background reconciliation. Native owns the hunt journey
   // (supply first, travel, arrival start) and pushes the result; the Web does not restore it.
 

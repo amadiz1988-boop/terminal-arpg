@@ -94,18 +94,21 @@ it('T4 a stale expiry scan cannot overwrite a command settled by another worker'
   expect(f.frames).toEqual([]); expect(f.statements.filter(s=>s.sql.startsWith('UPDATE persistent_agent_command'))).toHaveLength(0); assertBoundary(f);
 });
 
-it('T4 startup retention deletes only old terminal registered web rows and is bounded', async () => {
+it('F2 retention is bounded per draining character, never a global startup delete', async () => {
   const f=harness({}, {recoverMax:2}); const old=NOW-8*86400_000;
   f.seed(1,{status:'CONFIRMED',confirmedAt:old}); f.seed(2,{status:'REJECTED',confirmedAt:old});
   f.seed(3,{status:'CONFIRMED',confirmedAt:old}); f.seed(4,{status:'CONFIRMED',confirmedAt:NOW});
   f.seed(5,{status:'CONFIRMED',action:'start_farm',confirmedAt:old});
-  f.seed(6,{requestedAt:NOW,confirmedAt:old}); await f.service.recover();
+  f.seed(6,{status:'REJECTED',charId:9,confirmedAt:old});
+  await f.service.recover();
+  expect(f.state.commands.size).toBe(6); // No QUEUED work means recovery has nothing to drain or clean.
+  await f.service.kick(7);
   expect(f.state.commands.has(commandId(1))).toBe(false); expect(f.state.commands.has(commandId(2))).toBe(false);
   for(const n of [3,4,5,6]) expect(f.state.commands.has(commandId(n))).toBe(true);
   expect(f.state.commands.get(commandId(5))?.action).toBe('start_farm'); assertBoundary(f);
 });
 
-it('startup cleanup failure is observable but cannot discard recoverable queued work', async () => {
+it('per-character cleanup failure is observable but cannot discard recoverable queued work', async () => {
   const f=harness(); f.seed(1);
   f.setBeforeQuery(({sql}: {sql: string})=>{if(sql.startsWith('DELETE FROM persistent_agent_command')) throw Error('cleanup unavailable');});
   await f.service.recover();
@@ -154,12 +157,32 @@ it.each(['ER_LOCK_DEADLOCK','ER_LOCK_WAIT_TIMEOUT'])('T6 %s retries immediately 
   expect(settled(f)).toHaveLength(1); assertBoundary(f);
 });
 
-it('T6 persistent storage failure is bounded and remains pending until a new explicit kick', async () => {
+it('T6 exhausted transient deadlocks remain pending, bounded to three attempts per kick', async () => {
   const f=harness(); f.seed(1); let failures=0;
   f.setBeforeQuery(({sql}: {sql: string})=>{if(sql.startsWith('UPDATE persistent_agent_command')) {failures++;throw Object.assign(Error('deadlock'),{code:'ER_LOCK_DEADLOCK'});}});
   await f.executor.kick(7); await f.executor.idle();
   expect(failures).toBe(3); expect(f.state.commands.get(commandId())?.status).toBe('QUEUED');
   expect(f.state.mails.get(42)?.isRead).toBe(false); expect(f.frames).toEqual([]); assertBoundary(f);
+});
+
+it.each([
+  ['unknown 4xx',Object.assign(Error('UNREGISTERED_REASON'),{status:409})],
+  ['non-4xx',Object.assign(Error('broken handler'),{status:500})],
+  ['non-transient DB error',Object.assign(Error('invalid data'),{code:'ER_BAD_FIELD_ERROR'})],
+])('F1 %s rolls back business, settles a generic rejection and runs the next row', async (_label,error) => {
+  const f=harness(); f.seed(1); f.seed(2,{action:'web_mail_star',payload:{accountId:8,id:42,action:'star',value:true}});
+  const {createAuctionWebHandlers}=require('../../ops/ro-stack/auction-web-store.mjs');
+  const handlers={...createAuctionWebHandlers()}, apply=handlers.web_mail_read;
+  handlers.web_mail_read=async (db: unknown,context: unknown)=>{await apply(db,context);throw error;};
+  const executor=loadExecutor()({pool:f.pool,push:f.push,handlers,clock:()=>NOW,log:()=>{}});
+  await executor.kick(7);
+  expect(f.state.mails.get(42)).toMatchObject({isRead:false,isStarred:true});
+  expect(settled(f)).toEqual([
+    expect.objectContaining({commandId:commandId(1),status:'REJECTED',reasonCode:'WEB_COMMAND_FAILED',receipt:null}),
+    expect.objectContaining({commandId:commandId(2),status:'CONFIRMED'}),
+  ]);
+  expect(f.publishedDurable.every(c=>['CONFIRMED','REJECTED'].includes(c.status))).toBe(true);
+  assertBoundary(f);
 });
 
 it.each(['before','after'])('T6 ambiguous COMMIT %s durability is resolved by PK reread, not duplicate application', async mode => {

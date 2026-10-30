@@ -8,6 +8,9 @@ const actionSql = () => WEB_OWN_ACTIONS.map(action => `'${action}'`).join(',');
 const scanFields = 'command_id,char_id,action,payload,command_seq,ROUND(UNIX_TIMESTAMP(requested_at)*1000)';
 const lockedFields = 'command_status,action,payload,command_seq,ROUND(UNIX_TIMESTAMP(requested_at)*1000),result_json,reason_code';
 const retryable = error => ['ER_LOCK_DEADLOCK', 'ER_LOCK_WAIT_TIMEOUT'].includes(error?.code);
+const temporary = error => retryable(error) || ['ECONNRESET', 'ECONNREFUSED', 'ECONNABORTED', 'ETIMEDOUT', 'EPIPE',
+  'EHOSTUNREACH', 'ENETUNREACH', 'EAI_AGAIN', 'PROTOCOL_CONNECTION_LOST', 'PROTOCOL_SEQUENCE_TIMEOUT',
+  'ER_CON_COUNT_ERROR', 'ER_TOO_MANY_USER_CONNECTIONS', 'ER_SERVER_SHUTDOWN', 'ER_SERVER_OFFLINE_MODE'].includes(error?.code);
 const positive = value => Number.isSafeInteger(value) && value > 0;
 
 export function createWebOwnCommandExecutor({ pool, push, handlers, clock = Date.now, log = console.warn,
@@ -29,27 +32,31 @@ export function createWebOwnCommandExecutor({ pool, push, handlers, clock = Date
     try { const [rows] = await db.query(sql, values); return rows; }
     finally { db.release(); }
   }
-  async function execute(command) {
+  async function execute(command, failureReason = null) {
     for (let attempt = 0; attempt < 3; attempt++) {
       const db = await pool.getConnection();
-      let committing = false, released = false;
+      let committing = false, released = false, applying = false;
       try {
         await db.beginTransaction();
         const [rows] = await db.query(`SELECT ${lockedFields} FROM persistent_agent_command WHERE command_id=? AND char_id=? FOR UPDATE`, [command[0], command[1]]);
         const stored = rows[0];
         if (!stored || stored[0] !== 'QUEUED') {
           await db.rollback();
-          if (attempt > 0 && stored && terminal(stored[0])) publish(rowView([command[0], command[1], stored[1], stored[2], stored[3]], stored[0], stored[6] ?? null), stored[5]);
+          if ((attempt > 0 || failureReason) && stored && terminal(stored[0])) publish(rowView([command[0], command[1], stored[1], stored[2], stored[3]], stored[0], stored[6] ?? null), stored[5]);
           return;
         }
         const action = stored[1];
-        if (!WEB_OWN_ACTIONS.includes(action) || typeof handlers[action] !== 'function') throw Error('unregistered_web_own_action');
+        if (!WEB_OWN_ACTIONS.includes(action)) throw Error('unregistered_web_own_action');
         command = [command[0], command[1], action, stored[2], stored[3], stored[4]];
-        const payload = typeof stored[2] === 'string' ? JSON.parse(stored[2]) : stored[2];
         let status = 'CONFIRMED', reason = null, receipt = null;
-        if (clock() - Number(stored[4]) >= webOwnExpireMs) {
+        if (failureReason) {
+          status = 'REJECTED'; reason = failureReason;
+        } else if (clock() - Number(stored[4]) >= webOwnExpireMs) {
           status = 'REJECTED'; reason = 'WEB_COMMAND_EXPIRED';
         } else {
+          applying = true;
+          if (typeof handlers[action] !== 'function') throw Error('unregistered_web_own_handler');
+          const payload = typeof stored[2] === 'string' ? JSON.parse(stored[2]) : stored[2];
           await db.query('SAVEPOINT web_own_apply');
           try {
             receipt = await handlers[action](db, { charId: Number(command[1]), accountId: payload.accountId,
@@ -63,6 +70,7 @@ export function createWebOwnCommandExecutor({ pool, push, handlers, clock = Date
           }
         }
         const raw = receipt === null ? null : JSON.stringify(receipt);
+        applying = false;
         const [changed] = await db.query("UPDATE persistent_agent_command SET command_status=?,reason_code=?,result_json=?,resulting_revision=NULL,confirmed_at=CURRENT_TIMESTAMP(3) WHERE command_id=? AND char_id=? AND command_status='QUEUED'", [status, reason, raw, command[0], command[1]]);
         if (changed.affectedRows !== 1) throw Error('web_own_terminal_cas');
         committing = true;
@@ -87,11 +95,22 @@ export function createWebOwnCommandExecutor({ pool, push, handlers, clock = Date
           if (stored?.[0] === 'QUEUED' && attempt < 2) { metrics.retries++; continue; }
         }
         if (retryable(error) && attempt < 2) { metrics.retries++; continue; }
+        if (applying && !temporary(error) && !failureReason) {
+          // The failed business transaction is gone. Claim again in a fresh
+          // transaction before rejecting; never overwrite a concurrent result.
+          report('WEB_OWN_HANDLER_FAILED', error);
+          db.release(); released = true;
+          return execute(command, 'WEB_COMMAND_FAILED');
+        }
         throw error;
       } finally { if (!released) db.release(); }
     }
   }
   async function drainCharacter(cid, state) {
+    try {
+      const deleted = await query(`DELETE FROM persistent_agent_command WHERE char_id=? AND action IN (${actionSql()}) AND command_status IN ('CONFIRMED','REJECTED') AND confirmed_at<DATE_SUB(CURRENT_TIMESTAMP(3), INTERVAL ? DAY) LIMIT ?`, [cid, retentionDays, recoverMax]);
+      metrics.cleaned += deleted.affectedRows;
+    } catch (error) { metrics.errors++; report('WEB_OWN_CLEANUP_FAILED', error); }
     do {
       state.again = false;
       const rows = state.rows ?? await query(`SELECT ${scanFields} FROM persistent_agent_command WHERE char_id=? AND command_status='QUEUED' AND action IN (${actionSql()}) ORDER BY command_seq LIMIT ?`, [cid, 16]);
@@ -130,10 +149,6 @@ export function createWebOwnCommandExecutor({ pool, push, handlers, clock = Date
   return { kick, drain: kick, metrics,
     idle: () => chains.size ? new Promise(resolve => idleWaiters.push(resolve)) : Promise.resolve(),
     async recover() {
-      try {
-        const deleted = await query(`DELETE FROM persistent_agent_command WHERE action IN (${actionSql()}) AND command_status IN ('CONFIRMED','REJECTED') AND confirmed_at<DATE_SUB(CURRENT_TIMESTAMP(3), INTERVAL ? DAY) LIMIT ?`, [retentionDays, recoverMax]);
-        metrics.cleaned += deleted.affectedRows;
-      } catch (error) { metrics.errors++; report('WEB_OWN_CLEANUP_FAILED', error); }
       const rows = await query(`SELECT ${scanFields} FROM persistent_agent_command WHERE command_status='QUEUED' AND action IN (${actionSql()}) ORDER BY command_seq LIMIT ?`, [recoverMax]);
       const groups = new Map();
       for (const row of rows) { const cid = Number(row[1]); if (!groups.has(cid)) groups.set(cid, []); groups.get(cid).push(row); }
