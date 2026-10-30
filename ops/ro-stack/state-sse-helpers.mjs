@@ -165,21 +165,49 @@ export function takenFrame(characterId) {
   return encodeSseEvent({ event: 'taken', data: { v: 1, cid: characterId } });
 }
 
+// A terminal write still obeys Node backpressure. Once detached, no viewer sweep owns this
+// response: one deadline bounds the wait, and drain/close/error remove all of its resources.
+function finishTaken(response, frame) {
+  if (response.destroyed) return;
+  if ((response.writableLength ?? 0) + Buffer.byteLength(frame) > this.maximumViewerBufferBytes) {
+    this.metrics.overLimitClosed += 1;
+    this.log('STATE_SSE_OVER_LIMIT taken');
+    response.destroy?.();
+    return;
+  }
+  try {
+    if (response.write(frame) !== false) { response.end(); return; }
+  } catch { response.destroy?.(); return; }
+  let timer;
+  const cleanup = () => {
+    clearTimeout(timer);
+    response.removeListener?.('drain', drained);
+    response.removeListener?.('close', cleanup);
+    response.removeListener?.('error', failed);
+  };
+  const drained = () => { cleanup(); if (!response.destroyed && !response.writableEnded) response.end(); };
+  const failed = () => { cleanup(); response.destroy?.(); };
+  response.once?.('drain', drained);
+  response.once?.('close', cleanup);
+  response.once?.('error', failed);
+  timer = setTimeout(failed, this.congestedCloseMs);
+  timer.unref?.();
+}
+
 // A connection that lost the character gets `taken` and is ended; its token is remembered so a
 // later resume (phone screen back on) is answered with `taken` instead of stealing it back.
 export function takeFrom(viewer, byToken = null) {
   this.metrics.taken += 1;
   // A shared token still loses its old viewer, but must remain usable by the new one.
   if (viewer.token !== byToken) this.rememberTaken(viewer.characterId, viewer.token);
-  try { viewer.response.write(this.takenFrame(viewer.characterId)); } catch {}
-  this.close(viewer);
+  this.close(viewer, false); // Releases ownership; an already stalled reader is destroyed here.
+  finishTaken.call(this, viewer.response, this.takenFrame(viewer.characterId));
 }
 
 // Answer a connection that already lost the character: one `taken` event, then the stream ends.
 export function rejectTaken(response, characterId, headers) {
   response.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-cache, no-store', connection: 'keep-alive', 'x-accel-buffering': 'no', ...headers });
-  response.write(`retry: 5000\n${this.takenFrame(characterId)}`);
-  response.end();
+  finishTaken.call(this, response, `retry: 5000\n${this.takenFrame(characterId)}`);
 }
 
 // The hub reports that another node took the character over (or answered a RESUME with TAKEN).

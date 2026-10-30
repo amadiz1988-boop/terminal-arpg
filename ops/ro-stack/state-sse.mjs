@@ -368,7 +368,7 @@ export class StateSseBroker {
     for (const viewer of [...this.viewers]) if (viewer.sessionHash === sessionHash) this.close(viewer);
   }
 
-  close(viewer) {
+  close(viewer, endResponse = true) {
     if (viewer.closed) return;
     viewer.closed = true;
     viewer.loadController?.abort(new Error('state_load_closed'));
@@ -388,7 +388,7 @@ export class StateSseBroker {
       this.wakeQueue.delete(viewer.characterId);
     }
     this.detach(viewer);
-    if (!viewer.response.writableEnded) viewer.response.end();
+    if (endResponse && !viewer.response.writableEnded) viewer.response.end();
     // A reader still waiting for drain (byte cap, 30 s stall, takeover, logout ...) is cut off like rA set_eof: its queued bytes go with
     // the socket instead of staying in an ended, undrained response outside every viewer limit.
     if (viewer.stalledAt !== null) viewer.response.destroy?.();
