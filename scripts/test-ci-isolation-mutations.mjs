@@ -8,7 +8,7 @@ const exec = promisify(execFile);
 const hook = new URL('./fixtures/ci-isolation-mutation-hook.mjs', import.meta.url).href;
 const suite = fileURLToPath(new URL('./test-ci-process-isolation.mjs', import.meta.url));
 const {NODE_TEST_CONTEXT: _context, ...childEnv} = process.env;
-for (const kind of ['p1-temp', 'p1-cache']) {
+for (const kind of ['p1-temp', 'p1-cache', 'p1-volume', 'p1-cleanup']) {
   test('job isolation mutation killed: ' + kind, {timeout: 120_000}, async () => {
     const result = await exec(process.execPath, ['--max-old-space-size=512',
       fileURLToPath(new URL('../node_modules/vitest/vitest.mjs', import.meta.url)), 'run', 'tests/ops/ci-job-isolation.test.ts'],

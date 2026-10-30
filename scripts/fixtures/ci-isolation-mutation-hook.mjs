@@ -5,10 +5,15 @@ import {fileURLToPath} from 'node:url';
 
 const kind = process.env.G211_ISOLATION_MUTANT;
 const root = fileURLToPath(new URL('../../', import.meta.url));
-if (kind === 'p1-temp' || kind === 'p1-cache') {
+const workflowChanges = {
+  'p1-temp': ['TEMP = $temp;', 'TEMP = $env:TEMP;'],
+  'p1-cache': ['npm_config_cache = $cache', 'npm_config_cache = $env:TEMP'],
+  'p1-volume': ['[IO.Path]::GetPathRoot($env:SystemRoot)', '$env:RUNNER_TEMP'],
+  'p1-cleanup': ['.rmSync(process.env.G211_CI_JOB_ROOT, {recursive:true, force:true})', '.existsSync(process.env.G211_CI_JOB_ROOT)'],
+};
+if (workflowChanges[kind]) {
   const read = fs.readFileSync;
-  const anchor = kind === 'p1-temp' ? 'TEMP = $temp;' : 'npm_config_cache = $cache';
-  const replacement = kind === 'p1-temp' ? 'TEMP = $env:TEMP;' : 'npm_config_cache = $env:TEMP';
+  const [anchor, replacement] = workflowChanges[kind];
   fs.readFileSync = function(path, ...args) {
     const value = read(path, ...args);
     if (String(path).replaceAll('\\\\', '/').endsWith('/.github/workflows/ci.yml') && typeof value === 'string') {
