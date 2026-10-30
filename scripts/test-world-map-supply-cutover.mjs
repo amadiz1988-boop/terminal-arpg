@@ -46,7 +46,43 @@ assert.match(nativeSource, /SUPPLY_RETURN_FUNDS_BLOCKED/);
 assert.match(nativeSource, /supply_shop_purchase_cost\(sd, nd, supply_item_id, quantity\)/);
 assert.match(nativeSource, /SUPPLY_RETURN_TELEPORT_CONFIRMED/);
 assert.match(nativeSource, /process_supply_return_pending\(runtime\)/);
-assert.match(nativeSource, /if \(!persistent_agent_state_confirm_command\(command.command_id, record.revision\)\) \{\s*if \(cost > 0\)\s*pc_getzeny\(sd, cost, LOG_TYPE_OTHER\)/);
+// G8L-207: confirmation UNKNOWN preserves possibly durable effects; only the same command may reconcile.
+const teleportSource = nativeFunctionSource(nativeSource, 'void process_world_map_teleport(');
+assert.match(teleportSource, /const bool atomic_v2 = true;/, 'atomic V2 remains permanent');
+assert.match(teleportSource, /chrif_teleport_prepare\(sd,intent\)/);
+const unknownConfirmation = nativeFunctionSource(teleportSource,
+  'if (!persistent_agent_state_confirm_legacy_teleport(command, record.revision))');
+assert.doesNotMatch(unknownConfirmation, /\bpc_\w+\s*\(/,
+  'unknown confirmation must preserve the arrived balance, position and cooldown');
+assert.match(unknownConfirmation, /runtime->teleport_command = command;\s*runtime->legacy_teleport_confirm_pending = true;\s*runtime->legacy_teleport_revision = record.revision;/,
+  'unknown confirmation retains the original command and revision');
+assert.match(unknownConfirmation, /return;\s*}$/);
+const legacyConfirmation = nativeFunctionSource(nativeSource,
+  'bool persistent_agent_state_confirm_legacy_teleport(');
+assert.equal((legacyConfirmation.match(/WHERE `command_id`='%s' AND `char_id`='%u' AND `action`='world_map_teleport'/g) ?? []).length, 2,
+  'legacy confirmation update and readback are scoped to the same command and character');
+assert.equal((legacyConfirmation.match(/escape_sql\(command.command_id\)\.c_str\(\), command.char_id/g) ?? []).length, 2,
+  'legacy confirmation binds the original command in both queries');
+assert.match(legacyConfirmation, /sql_text\(0\) == "CONFIRMED" && sql_u64\(1\) == resulting_revision/);
+const confirmedTeleport = nativeFunctionSource(nativeSource, 'bool persistent_agent_teleport_confirmed(');
+assert.match(confirmedTeleport, /if\(!persistent_agent_state_confirm_teleport\(marker\)\)return false;/,
+  'V2 confirmation UNKNOWN returns without projecting local effects');
+assert.doesNotMatch(confirmedTeleport, /\bpc_\w+\s*\(/,
+  'V2 confirmation must preserve the arrived balance, position and cooldown');
+const receiptConfirmation = nativeFunctionSource(nativeSource,
+  'bool persistent_agent_state_confirm_teleport(');
+assert.match(receiptConfirmation, /const auto cid=marker.at\("commandId"\).get<std::string>\(\);/,
+  'V2 reconciliation uses the receipt command');
+assert.equal((receiptConfirmation.match(/WHERE `command_id`='%s'/g) ?? []).length, 2,
+  'V2 confirmation update and readback are scoped to the same command');
+assert.equal((receiptConfirmation.match(/escape_sql\(cid\)\.c_str\(\)/g) ?? []).length, 2,
+  'V2 confirmation binds the receipt command in both queries');
+assert.match(receiptConfirmation, /AND `char_id`='%u' AND `resulting_revision`='/);
+assert.match(receiptConfirmation, /escape_sql\(cid\)\.c_str\(\),marker.at\("charId"\).get<uint32>\(\),marker.at\("revision"\).get<uint64>\(\)/);
+assert.match(receiptConfirmation, /AND `char_id`='%u' AND `command_status`='CONFIRMED'",escape_sql\(cid\)\.c_str\(\),\s*marker.at\("charId"\).get<uint32>\(\)/);
+assert.match(receiptConfirmation, /JSON_EXTRACT\(`result_json`,'\$\.receipt'\)=JSON_EXTRACT\('%s','\$\.receipt'\)/);
+assert.match(receiptConfirmation, /pa_tp::same_intent\(marker,current\)&&\s*current.at\("committed"\)==true&&current.at\("receipt"\)==marker.at\("receipt"\)/,
+  'V2 readback requires the same committed intent and immutable receipt');
 assert.ok(nativeSource.indexOf('requested_supply_npc_name = candidate') <
   nativeSource.indexOf('runtime.farm_active = true'), 'supply NPC validated before farm activation');
 const useItemSource = nativeFunctionSource(nativeSource, 'void process_use_item(');
