@@ -4,7 +4,8 @@ import { COMMAND_TABLE, ownershipActionsFrom } from './command-table.mjs';
 import { createSessionCapabilityCache } from './session-capability-cache.mjs';
 import { createCommandAdmission, allocationPayload, HUNT_FARM_BASE, withoutMap } from './command-admission.mjs';
 import { commandGate, commandWriteGrant } from './command-gate.mjs'; import { enqueueCommand } from './command-queue-writer.mjs';
-import { activeRequestIntent, noteWorldRead, noteWrite } from './command-request-intent.mjs';
+import { activeRequestIntent, noteWorldRead, noteWrite, currentDatabaseWriteKey } from './command-request-intent.mjs';
+import { createDatabaseWriteAdmission } from './database-write-admission.mjs';
 import { admissionVerdict, withAdmission } from './command-admission-mark.mjs';
 import { createCommandReplay } from './command-replay.mjs';
 import {createQueryCounter, databaseQueueFull, DB_QUEUE_FULL_REPLY, directLoopbackRequest, queryCounterResponse, queueFullResponse} from './dashboard-query-monitor.mjs';
@@ -29,6 +30,7 @@ import {createDashboardStaticTarget} from './dashboard-static-files.mjs';
 import {compressReadonly} from './http-compression.mjs';
 import {petRouteDisabled, petPreferenceRequest, petsDisabledBody} from './pet-feature.mjs';
 import {productionItemDropFile} from './production-item-drop-files.mjs';
+import {readFile} from './static-file-content-cache.mjs';
 import {validFld2, parseRathenaMapCache} from './dashboard/map-field-format.mjs';
 import {
   createHmac,
@@ -88,7 +90,6 @@ import { pipeline } from 'node:stream/promises';
 import {
   mkdir,
   open as openFile,
-  readFile,
   readdir,
   rename,
   stat,
@@ -387,7 +388,6 @@ const accountPattern = /^[a-zA-Z0-9_]{4,23}$/;
 const passwordPattern = /^[a-zA-Z0-9!@#$%^&*_.-]{8,32}$/;
 const characterPattern = /^[\p{L}\p{N}_]{2,24}$/u;
 const automatedTestAccountPattern = /^(?:jobtest_|gate2_)/i;
-let databaseQueue = Promise.resolve();
 const accountGate = createSerializedAccountGate();
 const loginClientAttempts = new Map();
 const loginFailures = createLoginFailureGate();
@@ -1158,12 +1158,13 @@ const databaseMetrics = {
   rates: newRateBuckets(),
   latencies: [],
 };
+const databaseWriteAdmission = createDatabaseWriteAdmission({ metrics: databaseMetrics });
 
 function escapeSql(value) {
   return String(value).replaceAll('\\', '\\\\').replaceAll("'", "''");
 }
-async function executeSql(statement) {
-  return await withWebLatencyStage('db', async () => {
+async function executeSql(statement, { write = false, key } = {}) {
+  const execute = () => withWebLatencyStage('db', async () => {
   const started = performance.now();
   const firstSql = !dashboardStartupTiming.has('first_sql_start');
   if (firstSql) logDashboardStartupTiming('first_sql_start');
@@ -1185,16 +1186,16 @@ async function executeSql(statement) {
       );
   }
   });
+  return await (write ? databaseWriteAdmission.run(key ?? currentDatabaseWriteKey(), execute) : execute());
 }
-async function sql(statement, category = 'player_required') {
+async function sql(statement, category = 'player_required', key) {
   noteWorldRead(); // W2 fix11: a refusal after any SQL may be the world answering an earlier copy
   if (webHotPathDiagnosticEnabled)
     recordWebDiagnosticQuery(category === 'player_required' &&
       currentWebLatencyTrace()?.endpoint.startsWith('/api/admin/')
       ? 'admin_data' : category);
   if (/^\s*SELECT\b/i.test(statement)) return await executeSql(statement);
-  const task = databaseQueue.then(() => executeSql(statement));
-  databaseQueue = task.catch(() => {});
+  const task = executeSql(statement, { write: true, key });
   // A statement the pool refused ("Queue limit reached") never reached the database; any other outcome may have.
   try { const value = await task; noteWrite(); return value; }
   catch (error) { if (!databaseQueueFull(error)) noteWrite(); throw error; }
@@ -3422,7 +3423,7 @@ async function queueOwnershipCommand(
   // W3-HF4 (review3 M2): from the INSERT on, a failure may hide a stored command (sql(): only a pool queue-full never reached
   // the database). Such an error carries commandMayBeStored; a caller undoes its own side effects only for an unmarked one.
   let writeResult;
-  try { writeResult = String(await sql(buildAgentCommandInsertSql(commandId, charId, action, payload, payloadHash, expectedRevision))).trim(); }
+  try { writeResult = String(await sql(buildAgentCommandInsertSql(commandId, charId, action, payload, payloadHash, expectedRevision), 'player_required', `char:${charId}`)).trim(); }
   catch (error) {
     commandResultPush.unregister(charId, commandId);
     throw databaseQueueFull(error) ? error : Object.assign(error, { commandMayBeStored: true });
@@ -4331,8 +4332,10 @@ async function serializedLoginOrRegister(
   developerRegistration = false,
   passwordConfirm = undefined,
 ) {
-  const outcome = await accountGate.run(registrationClient, () =>
-    loginOrRegister(username, password, sex, registrationClient, developerRegistration, passwordConfirm),
+  // Account creation is one logical write: credentials/session must not lose
+  // admission after the login row has already been stored (including hashing).
+  const outcome = await accountGate.run(registrationClient, () => databaseWriteAdmission.run(`login:${username.toLowerCase()}`, () =>
+    loginOrRegister(username, password, sex, registrationClient, developerRegistration, passwordConfirm)),
   );
   if (outcome.busy)
     throw new HttpError(429, '帳號服務忙碌，請稍後再試', 10);
@@ -4526,8 +4529,7 @@ async function createCharacterOnce(account, name, hair, hairColor, sex) {
   const statements = newCharacterSql({accountId: account.accountId, name, hair, hairColor, sex,
     statusPoints: renewalStartStatusPoints,
     now: Date.now(), escape: escapeSql});
-  await sql(statements.slice(0, 2).join('\n'));
-  await sql(statements.slice(2).join('\n'));
+  await sql(statements.join('\n'), 'player_required', `account:${Number(account.accountId)}`);
   return true;
 }
 
@@ -8024,6 +8026,7 @@ async function handleAdminFixtureNavigationRequest(url, request, response) {
     );
     json(response, 202, result);
   } catch (error) {
+    if (error?.databaseWriteNotStarted === true) throw error;
     const blocker =
       error instanceof HttpError ? error.message : 'fixture_navigation_failed';
     await recordRolloutEvent(sql, {
@@ -8520,7 +8523,7 @@ async function handleDashboardRequest(request, response) {
       if (token) {
         const hash = tokenHash(token);
         webAuthSession.invalidate(hash);
-        await sql(`DELETE FROM web_sessions WHERE token_hash='${hash}';`);
+        await sql(`DELETE FROM web_sessions WHERE token_hash='${hash}';`, 'player_required', `session:${hash}`);
       }
       return json(
         response,
@@ -8586,6 +8589,7 @@ async function handleDashboardRequest(request, response) {
           database: {
             total: databaseMetrics.total,
             errors: databaseMetrics.errors,
+            writeAdmission: databaseWriteAdmission.stats(),
             ...summarizeRate(databaseMetrics.rates),
             p50Ms: percentile(databaseMetrics.latencies, 0.5),
             p95Ms: percentile(databaseMetrics.latencies, 0.95),
@@ -8727,6 +8731,7 @@ async function handleDashboardRequest(request, response) {
         const result = await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::handleDashboardRequest::call:runAdminAgentAction", "(agentCharId,agentAction) @try>if(adminCharacterAgentMatch)>try", "runAdminAgentAction", () => runAdminAgentAction(agentCharId, agentAction));
         return json(response, result.ok ? 200 : 409, result);
       } catch (error) {
+        if (error?.databaseWriteNotStarted === true) throw error;
         const blocker =
           error instanceof HttpError ? error.message : 'admin_agent_action_failed';
         console.error(
@@ -8908,7 +8913,7 @@ async function handleDashboardRequest(request, response) {
     }
     if (url.pathname === '/api/auction' && request.method === 'GET') {
       try { return json(response, 200, await readAuctionEntry(sql, account), { 'cache-control': 'private, no-store' }); }
-      catch (error) { throw new HttpError(error.status || error.statusCode || 503, error.status || error.statusCode ? error.message : 'AUCTION_UNAVAILABLE'); }
+      catch (error) { if (error?.databaseWriteNotStarted === true) throw error; throw new HttpError(error.status || error.statusCode || 503, error.status || error.statusCode ? error.message : 'AUCTION_UNAVAILABLE'); }
     }
     if (url.pathname.startsWith('/api/auction/')) {
       try {
@@ -8927,6 +8932,7 @@ async function handleDashboardRequest(request, response) {
         if (method && request.method === 'POST') return json(response, 200, await auctionService[method](account, await requestBody(request)));
         throw new HttpError(404, 'auction_route_not_found');
       } catch (error) {
+        if (error?.databaseWriteNotStarted === true) throw error;
         throw new HttpError(error.status || error.statusCode || 503, error.status || error.statusCode ? error.message : 'AUCTION_UNAVAILABLE');
       }
     }

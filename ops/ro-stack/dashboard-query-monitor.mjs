@@ -15,7 +15,7 @@ export function createQueryCounter() {
 }
 
 export function databaseQueueFull(error) {
-  return error?.message === 'Queue limit reached.' || error?.message === 'Queue limit reached';
+  return error?.databaseWriteNotStarted === true || error?.message === 'Queue limit reached.' || error?.message === 'Queue limit reached';
 }
 
 // Entry and the character-select equipment read are the two session views a login or reconnect makes.
@@ -34,7 +34,8 @@ export const DB_QUEUE_FULL_REPLY = Object.freeze({
 });
 
 export function queueFullResponse(error, url, method) {
-  return databaseQueueFull(error) && connectionAttemptPath(url, method) ? DB_QUEUE_FULL_REPLY : null;
+  return databaseQueueFull(error) && (error?.databaseWriteNotStarted === true || connectionAttemptPath(url, method))
+    ? DB_QUEUE_FULL_REPLY : null;
 }
 
 // G8L-211: one rule for "really local". A loopback socket alone is not enough: the

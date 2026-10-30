@@ -63,7 +63,9 @@ export function deriveUniverse(native, resolverText) {
     add(ids.get(m[2]), { kind: 'normal-mount', status: 'mount', baseId: base, sexes: jobs.get(base).sexes,
       evidence: [`${NATIVE.riding}:${lineOf(native.riding, m.index)}`] });
   }
-  const table = /const jobs = \{([\s\S]*?)\};/.exec(resolverText);
+  // #468 stores body keys in frozen jobBodyKeys. A literal `const jobs = { ... }` remains valid input.
+  const table = /const jobBodyKeys = Object\.freeze\(\{([\s\S]*?)\}\)/.exec(resolverText)
+    ?? /const jobs = \{([\s\S]*?)\};/.exec(resolverText);
   if (!table) throw Error('Web body key table not found');
   const keys = new Map([...table[1].matchAll(/(\d+): '([a-z]+)'/g)].map(m => [Number(m[1]), m[2]]));
   const tableLine = lineOf(resolverText, table.index);
