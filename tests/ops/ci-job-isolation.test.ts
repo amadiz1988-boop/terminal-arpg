@@ -11,8 +11,15 @@ const {load} = createRequire(import.meta.url)('js-yaml');
 const workflow = load(readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8'));
 
 function jobEnv(values: Record<string, string>) {
+  const env = {...process.env};
   // Windows names are case-insensitive; Node otherwise keeps the first sorted spelling.
-  return Object.fromEntries(Object.entries({...process.env, ...values}).map(([key, value]) => [key.toUpperCase(), value]));
+  for (const [key, value] of Object.entries(values)) {
+    for (const inherited of Object.keys(env)) {
+      if (inherited.toUpperCase() === key.toUpperCase()) delete env[inherited];
+    }
+    env[key] = value;
+  }
+  return env;
 }
 
 it('two jobs execute the real bootstrap and inherit private TEMP and npm cache without deleting foreign state', async () => {
