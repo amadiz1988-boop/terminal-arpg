@@ -9,7 +9,7 @@ import {decideSkip} from '../../scripts/ci-skip-decision.mjs';
 
 const {load} = createRequire(import.meta.url)('js-yaml') as {load: (input: string) => unknown};
 type Step = {name?: string; run?: string; if?: string; 'continue-on-error'?: boolean};
-type Job = {needs?: string | string[]; if?: string; steps: Step[];
+type Job = {needs?: string | string[]; if?: string; env?: Record<string, string>; steps: Step[];
   strategy?: {'fail-fast'?: boolean | string; matrix: {include: Record<string, string>[]}}};
 const workflow = load(readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8')) as {
   jobs: Record<string, Job>;
@@ -177,5 +177,25 @@ describe('ci.yml fast lane then parallel lanes: nothing that ran before is dropp
       expect(cleanup?.if, name).toBe('always()');
       expect(cleanup?.run, name).toContain('NATIVE_SNAPSHOT_TAG');
     }
+  });
+
+  it('every job runs the #488 private TEMP/npm-cache bootstrap first and removes its own job root last, each under its own lane label', () => {
+    const labels = new Map<string, string>();
+    for (const [name, job] of Object.entries(workflow.jobs)) {
+      expect(job.steps[0].name, name).toBe('隔離 job TEMP 與 runner npm cache');
+      expect(job.steps[0].run, `${name}: same bootstrap as the test job`).toBe(workflow.jobs.test.steps[0].run);
+      expect(job.steps[0].run, name).toContain('$env:G211_CI_JOB_LABEL');
+      expect(job.steps[0].run, `${name}: the lane label is part of the job root path`).toContain('$env:GITHUB_RUN_ATTEMPT-$label-');
+      const last = job.steps[job.steps.length - 1];
+      expect(last.name, name).toBe('移除 job TEMP 與 npm cache');
+      expect(last.if, name).toBe("${{ always() && steps.job-isolation.outcome == 'success' }}");
+      expect(last.run, name).toContain('G211_CI_JOB_ROOT');
+      const label = job.env?.G211_CI_JOB_LABEL ?? '';
+      expect(label, `${name}: lane label feeds the job root path`).toMatch(/^(fast|test-\$\{\{ matrix\.lane \}\})$/);
+      labels.set(name, label);
+    }
+    expect(new Set(labels.values()).size, 'fast and the matrix lanes must not share a job root name').toBe(labels.size);
+    const lanes = workflow.jobs.test.strategy!.matrix.include.map(entry => entry.lane);
+    expect(new Set(lanes).size, 'matrix lanes feed the label, so they must differ').toBe(lanes.length);
   });
 });
