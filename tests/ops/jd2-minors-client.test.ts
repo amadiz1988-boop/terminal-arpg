@@ -30,7 +30,7 @@ it.each([
 const clients: ReturnType<typeof createAuctionClient>[] = [];
 afterEach(() => {
   clients.splice(0).forEach(client => client.detach());
-  globalThis.CommandTracking.cancelAll(); vi.useRealTimers(); vi.unstubAllGlobals();
+  (globalThis as typeof globalThis & {CommandTracking: {cancelAll(): void}}).CommandTracking.cancelAll(); vi.useRealTimers(); vi.unstubAllGlobals();
 });
 const snapshot = () => ({accountId: 1, charId: 7, consistent: true, map: 'g8l_hub', revision: 1, items: {},
   mail: [{id: '11', read: false, starred: false, title: 'test'}], mailSummary: [{count: 1, unread: 1, unclaimed: 0}],
@@ -45,7 +45,8 @@ it.each([0, 30_000])('mail toolbar refresh reads the saved ID once while followi
   const commands = context.StateDelta.createCommandBus(); vi.stubGlobal('StateDelta', {commands});
   vi.stubGlobal('document', {createElement: () => new Element()});
   const values = new Map<string, string>();
-  const storage = {getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => values.set(key, value), removeItem: (key: string) => values.delete(key)};
+  const storage: Storage = {get length() {return values.size;}, clear: () => values.clear(), key: index => [...values.keys()][index] ?? null,
+    getItem: key => values.get(key) ?? null, setItem: (key, value) => {values.set(key, value);}, removeItem: key => {values.delete(key);}};
   const id = '11111111-1111-4111-8111-111111111111';
   const calls: {url: string; method: string}[] = [];
   const client = createAuctionClient({storage, uuid: () => id, fetcher: async (url: string, options?: RequestInit) => {
@@ -68,6 +69,6 @@ it.each([0, 30_000])('mail toolbar refresh reads the saved ID once while followi
   const before = calls.length;
   commands.deliver({command: {commandId: id, charId: 7, seq: 1, action: 'web_mail_read', status: 'CONFIRMED', receipt: {mailId: 11, isRead: true, unread: 0}}});
   await vi.advanceTimersByTimeAsync(0);
-  expect(panel.model.mails[0].read).toBe(true); expect(client.pending).toBeNull();
+  expect(panel.model.mails[0]).toMatchObject({read: true}); expect(client.pending).toBeNull();
   expect(calls).toHaveLength(before); panel.detach();
 });

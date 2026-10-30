@@ -18,7 +18,7 @@ export async function manualRefresh() {
   const context = vm.createContext({setTimeout, clearTimeout, ReasonText, console});
   vm.runInContext(readFileSync(new URL('../../../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), context);
   globalThis.StateDelta = {commands: context.StateDelta.createCommandBus()};
-  globalThis.document = {createElement: () => new Element()};
+  Object.assign(globalThis, {document: {createElement: () => new Element()}});
   const values = new Map(), id = '11111111-1111-4111-8111-111111111111'; let gets = 0;
   const snapshot = {accountId: 1, charId: 7, consistent: true, map: 'g8l_hub', items: {}, mail: [], attachments: [],
     watches: [], market: [], orders: [], myListings: [], myOrders: [], inventory: [], watchListings: [], watchOrders: []};
