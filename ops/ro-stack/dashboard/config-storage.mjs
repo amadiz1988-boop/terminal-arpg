@@ -11,6 +11,39 @@ const accountIdPattern = /^[0-9]+$/;
 const characterIdPattern = /^[0-9]+$/;
 let legacySkillIdsPromise;
 
+// F102: prepare on session entry/config load or save, never on command admission.
+// Same bound as session capabilities; eviction means unavailable until explicit re-entry.
+const preparedConfigs = new Map();
+const PREPARED_CONFIG_MAX = 4096;
+function preparedEntry(path) {
+  let entry = preparedConfigs.get(path);
+  if (!entry) {
+    entry = { generation: 0, result: null, loading: null };
+    preparedConfigs.set(path, entry);
+    while (preparedConfigs.size > PREPARED_CONFIG_MAX)
+      preparedConfigs.delete(preparedConfigs.keys().next().value);
+  }
+  return entry;
+}
+function publishPrepared(path, entry, generation, result) {
+  // A load that began before a completed save cannot restore the previous intent.
+  if (preparedConfigs.get(path) === entry && entry.generation === generation)
+    entry.result = clone(result);
+  return result;
+}
+export function readPreparedCanonicalConfig({ instancesRoot, accountId, characterId }) {
+  const result = preparedConfigs.get(canonicalConfigPath(instancesRoot, accountId, characterId))?.result;
+  return result ? clone(result) : null;
+}
+export async function prepareCanonicalConfig(options) {
+  const path = canonicalConfigPath(options.instancesRoot, options.accountId, options.characterId);
+  const entry = preparedEntry(path);
+  if (entry.result) return clone(entry.result);
+  entry.loading ??= loadCanonicalConfig({ ...options, persistMigration: false })
+    .finally(() => { entry.loading = null; });
+  return entry.loading;
+}
+
 function legacyAttackSkillIds() {
   legacySkillIdsPromise ??= readFile(new URL('../../../public/ro/data/skill-trees.json', import.meta.url), 'utf8')
     .then((text) => {
@@ -93,10 +126,12 @@ async function readLegacy(instancesRoot, accountId) {
 
 export async function loadCanonicalConfig({ instancesRoot, accountId, characterId, persistMigration = true }) {
   const path = canonicalConfigPath(instancesRoot, accountId, characterId);
+  const entry = preparedEntry(path), generation = entry.generation;
   const existing = await readJson(path);
   if (existing) {
     assertCanonicalConfig(existing);
-    return { config: existing, migration: existing.migration ?? null, source: 'canonical', path };
+    return publishPrepared(path, entry, generation,
+      { config: existing, migration: existing.migration ?? null, source: 'canonical', path });
   }
   const legacy = await readLegacy(instancesRoot, accountId);
   const hasLegacy = Boolean(legacy.configText.trim()) || Object.keys(legacy.supplyCycle).length > 0;
@@ -108,7 +143,8 @@ export async function loadCanonicalConfig({ instancesRoot, accountId, characterI
   const config = { ...migrated.config, migration: migrated.migration };
   assertCanonicalConfig(config);
   if (persistMigration && hasLegacy) await atomicJsonWrite(path, config);
-  return { config, migration: migrated.migration, source: hasLegacy ? 'migrated' : 'default', path };
+  return publishPrepared(path, entry, generation,
+    { config, migration: migrated.migration, source: hasLegacy ? 'migrated' : 'default', path });
 }
 
 export async function saveCanonicalConfig({ instancesRoot, accountId, characterId, config, expectedRevision }) {
@@ -130,7 +166,9 @@ export async function saveCanonicalConfig({ instancesRoot, accountId, characterI
   assertCanonicalConfig(next);
   next.migration = current.migration ?? null;
   await atomicJsonWrite(current.path, next);
-  return { config: next, migration: next.migration, source: 'canonical', path: current.path };
+  const entry = preparedEntry(current.path);
+  return publishPrepared(current.path, entry, ++entry.generation,
+    { config: next, migration: next.migration, source: 'canonical', path: current.path });
 }
 
 export { atomicJsonWrite, readLegacy };

@@ -4,6 +4,7 @@ import { COMMAND_TABLE, nativeActionsOf } from '../../ops/ro-stack/command-table
 import { createCommandGate, commandWriteGrant } from '../../ops/ro-stack/command-gate.mjs';
 import { enqueueCommand } from '../../ops/ro-stack/command-queue-writer.mjs';
 export { commandWriteGrant, enqueueCommand };
+export { createSessionCapabilityCache } from '../../ops/ro-stack/session-capability-cache.mjs';
 export const commandGate = createCommandGate({ mode: 'enforce' });
 // W-HUNT-a: start_farm / prepare_farm_switch lost their player rows (the hunt rows send hunt / world_map_teleport v2); the old
 // rainbow coordinator that still writes them is reached only from the admin rescue grind-target route (W-HUNT-b removes it).

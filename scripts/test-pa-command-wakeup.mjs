@@ -1,4 +1,4 @@
-import { commandWriteGrant, enqueueCommand, registeredQueue } from './fixtures/command-gate-runtime.mjs';
+import { commandWriteGrant, enqueueCommand, registeredQueue, createSessionCapabilityCache } from './fixtures/command-gate-runtime.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -76,13 +76,19 @@ export function fixture({ failInsert = false, pending = false, notify = () => {}
     }
     return read(account, charId, id);
   };
+  const sessionCapabilities = createSessionCapabilityCache({ load: viewer => {
+    assert.equal(viewer.accountId, 1, 'fixture session account binding');
+    assert.equal(viewer.characterId, 7, 'fixture session character binding');
+    return { controlOwner: SERVER_AGENT_OWNER, ownershipState: SERVER_AGENT_OWNER, resident: true, rolloutAllowed: true };
+  } });
+  const ready = sessionCapabilities.connect({ accountId: 1, characterId: 7 });
   const api = runInNewContext([
     between('async function withStatCommandLock(', '\nfunction rejectedStatResult('),
     between('function buildAgentCommandInsertSql(', '\nasync function queueOwnershipCommand('),
     between('async function queueOwnershipCommand(', '\nawait sql(`CREATE TABLE IF NOT EXISTS web_sessions ('),
     '({withStatCommandLock, queueOwnershipCommand, STATE_REVISION})',
   ].join('\n'), {
-    HttpError, createHash, randomUUID, activeRequestIntent, buildCommandView, commandWriteGrant, enqueueCommand, allocationPayload, SERVER_AGENT_OWNER, statCommandLocks: new Map(),
+    HttpError, createHash, randomUUID, activeRequestIntent, buildCommandView, commandWriteGrant, enqueueCommand, allocationPayload, SERVER_AGENT_OWNER, sessionCapabilities, statCommandLocks: new Map(),
     stateSseBroker: { expectWake() {}, clearWake() {}, // G8L-211 wake hints; not under test here
       // P-ASYNC-Q: the audit revision comes from the healthy relay mirror (Native f.rev).
       relay: { healthy: true, position: () => ({ epoch: 'e1', f: { owner: 'SERVER_AGENT', rev: db.revision } }) },
@@ -107,7 +113,8 @@ export function fixture({ failInsert = false, pending = false, notify = () => {}
     recordRolloutEvent: async () => {},
     notifyPersistentAgentCommand: () => { db.wakes++; notify(); },
   });
-  api.queueOwnershipCommand = registeredQueue(api.queueOwnershipCommand);
+  const rawQueue = api.queueOwnershipCommand;
+  api.queueOwnershipCommand = registeredQueue(async (...args) => { await ready; return rawQueue(...args); });
   // P-ASYNC-Q: the real wiring passes only these; the old wait/lock/read dependencies stay here to prove they are unused.
   const queue = createServerAgentStatQueue({ ...api, HttpError,
     baseStats: new Set(['str', 'agi', 'vit', 'int', 'dex', 'luk']),
@@ -165,12 +172,12 @@ test('100 concurrent stat requests are each accepted at once: 100 INSERTs and wa
   assert.deepEqual([f.db.inserts, f.db.wakes, f.db.waits, f.db.stale, f.db.pendingReads], [100, 100, 0, 0, 0]);
 });
 
-test('ten stat points are accepted with the push mirror revision (N-STAT ignores it), one INSERT each', async () => {
+test('ten stat points are accepted with audit revision zero regardless of the push mirror, one INSERT each', async () => {
   const f = fixture();
   f.db.revision = 41;
   const results = [];
   for (let i = 0; i < 10; i++) results.push(await f.queue(account, 'str'));
-  assert.deepEqual(results.map(r => [r.command.status, r.command.expectedRevision]), Array.from({ length: 10 }, () => ['QUEUED', 41]));
+  assert.deepEqual(results.map(r => [r.command.status, r.command.expectedRevision]), Array.from({ length: 10 }, () => ['QUEUED', 0]));
   assert.equal(f.db.inserts, 10);
 });
 
