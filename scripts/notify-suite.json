@@ -217,6 +217,7 @@
     "scripts/test-state-load-cancellation.mjs",
     "scripts/test-state-load-db-cancellation.mjs",
     "scripts/test-state-load-mutation-verdict.mjs",
+    "scripts/test-state-sse-capacity-mutations.mjs",
     "scripts/test-state-sse-capacity.mjs",
     "scripts/test-state-sse-command-replay.mjs",
     "scripts/test-state-sse-delta.mjs",

@@ -5,7 +5,7 @@ import {WEB_ADMISSION_REASONS} from './g211-tt/registers.mjs';
 import {ObservationInterest} from '../ops/ro-stack/web-observation.mjs';
 import {createHook} from 'node:async_hooks';
 import {createServer, request as httpRequest} from 'node:http';
-import {once} from 'node:events';
+import {EventEmitter, once} from 'node:events';
 import {trackStateLoadQuery} from '../ops/ro-stack/state-load-context.mjs';
 import mysql from 'mysql2/promise';
 import {createDashboardDatabase} from '../ops/ro-stack/dashboard-db.mjs';
@@ -204,6 +204,24 @@ for (const event of ['close', 'error']) test(`client ${event} after cold cache r
   held.resolve(); await first.done;
   assert.deepEqual([h.combat.presence, h.combat.subscribed], [['viewer-1'], ['viewer-1']], 'disconnected request adds nothing');
   const next = h.attempt(); await next.done; assert.equal(next.response.statusCode, 200);
+});
+
+for (const closed of ['aborted', 'destroyed', 'writableEnded']) test(`broker admission after ${closed} cannot evict the live route holder`, {timeout: 15_000}, async t => {
+  const h = routeFixture(); t.after(() => h.close());
+  const token = 'preauth-live-holder';
+  const live = h.attempt(`/api/state-stream?delta=1&token=${token}`); await live.done;
+  assert.equal(live.response.statusCode, 200);
+  assert.equal(h.broker.canWrite(1, token), true);
+  const request = Object.assign(new EventEmitter(), {aborted: closed === 'aborted'});
+  const response = Object.assign(new EventEmitter(), {
+    destroyed: closed === 'destroyed', writableEnded: closed === 'writableEnded',
+    writeHead() {}, write() {return true;}, end() {this.writableEnded = true;},
+  });
+  // Public broker boundary also covers disconnects after the route guard, while rollout settings await.
+  const accepted = h.broker.subscribe({request, response, accountId: 1, characterId: 1,
+    optIn: true, token: 'preauth-closed-replacement'});
+  assert.equal(accepted, false);
+  assert.equal(h.broker.canWrite(1, token), true, 'closed replacement must preserve the live holder');
 });
 
 test('ordinary session reads do not consume connect slots', {timeout: 15_000}, async t => {

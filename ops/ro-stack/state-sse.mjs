@@ -77,7 +77,10 @@ export class StateSseBroker {
     this.heartbeatMs = heartbeatMs;
     this.changeCheckMs = changeCheckMs;
     this.refreshMs = refreshMs;
-    this.maximumViewers = maximumViewers;
+    const capacity = Number(maximumViewers);
+    if (!['number', 'string'].includes(typeof maximumViewers) || !/^\d+$/.test(String(maximumViewers)) || !Number.isSafeInteger(capacity) || capacity < 1)
+      throw new RangeError('STATE_SSE_MAXIMUM_VIEWERS must be a positive safe integer');
+    this.maximumViewers = capacity;
     this.minimumLoadIntervalMs = minimumLoadIntervalMs;
     // A command-result wake is a real change signal: its load may follow the previous one after this short gap.
     this.wakeLoadIntervalMs = wakeLoadIntervalMs;
@@ -378,6 +381,8 @@ export class StateSseBroker {
     siblings?.delete(viewer);
     if (!siblings?.size) {
       this.byCharacter.delete(viewer.characterId);
+      // In-flight reads retain their closed viewer/abort signal, not a reusable cid generation.
+      this.bodyGen.delete(viewer.characterId);
       this.reportedMisses.delete(viewer.characterId);
       this.safetyPending.delete(viewer.characterId); this.safetySuspect.delete(viewer.characterId);
       this.fingerprints.delete(viewer.characterId);

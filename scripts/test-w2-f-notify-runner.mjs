@@ -25,6 +25,7 @@ test('scheduled notify retains every frozen file and names every added file exac
   assert.equal(files.filter(file => file === 'scripts/test-g211-account-viewer-takeover-mutations.mjs').length, 1);
   assert.equal(files.filter(file => file === 'scripts/test-pa-command-hint.mjs').length, 1);
   assert.equal(files.filter(file => file === 'scripts/test-pa-command-hint-mutations.mjs').length, 1);
+  assert.equal(files.filter(file => file === 'scripts/test-state-sse-capacity-mutations.mjs').length, 1);
   assert.equal(files.filter(file => file === 'scripts/test-state-sse-capacity.mjs').length, 1);
   const frozen = new Set(baseline.flat().filter(arg => arg.endsWith('.mjs')));
   assert.equal(files.length, new Set(files).size, 'no repeated files across stages');
