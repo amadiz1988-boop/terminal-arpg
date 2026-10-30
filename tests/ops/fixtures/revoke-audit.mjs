@@ -52,7 +52,6 @@ async function sql(query) {
 }
 const adminAuth = createAdminAuth({localActor: request =>
   localAdminPlayerActor(request, 'operator', adminToken, request.socket.remoteAddress)});
-let webAuthSession;
 const bindings = {
   webAuthSession: {invalidate: hash => webAuthSession.invalidate(hash)},
   sessionAccount: (...args) => webAuthSession.sessionAccount(...args),
@@ -112,7 +111,7 @@ registerHooks({
 });
 globalThis.revokeAuditBindings = bindings;
 const production = await import('revoke-audit:dashboard');
-webAuthSession = createWebAuthSession({
+const webAuthSession = createWebAuthSession({
   cookie: production.cookie, tokenHash: production.tokenHash, sessionCache: cache, sql, clock: () => now,
   supportContextFromAccount: production.supportContextFromAccount,
   recordSupportSessionEvent: production.recordSupportSessionEvent,
@@ -155,7 +154,8 @@ try {
     for (const token of ['other-support', 'ordinary'])
       assert.ok(await webAuthSession.sessionAccount({headers: {cookie: 'ro_session=' + token}}),
         'unrelated grant stays usable: ' + token);
-    assert.deepEqual(closed.sort(), ['target-a', 'target-b'].map(production.tokenHash).sort());
+    assert.deepEqual(closed.sort((a, b) => a.localeCompare(b)),
+      ['target-a', 'target-b'].map(production.tokenHash).sort((a, b) => a.localeCompare(b)));
     if (auditFailure) {
       assert.equal(response.status, 400, 'keep the existing generic Error response status');
       assert.equal(response.body.error, '伺服器操作失敗');
