@@ -21,6 +21,7 @@ test('notify migration preserves all nine original stages, exact arguments, orde
 
 test('scheduled notify retains every frozen file and names every added file exactly once', () => {
   const files = stages.flat().filter(arg => arg.endsWith('.mjs'));
+  assert.equal(files.filter(file => file === 'scripts/test-g211-account-viewer-takeover.mjs').length, 1);
   const frozen = new Set(baseline.flat().filter(arg => arg.endsWith('.mjs')));
   assert.equal(files.length, new Set(files).size, 'no repeated files across stages');
   for (const file of frozen) assert.ok(files.includes(file), `missing frozen file: ${file}`);
