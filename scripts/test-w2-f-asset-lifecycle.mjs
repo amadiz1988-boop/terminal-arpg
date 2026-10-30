@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import * as http from '../ops/ro-stack/dashboard/http-read.mjs';
+import {ReasonText} from '../ops/ro-stack/dashboard/reason-text.generated.mjs';
 import '../ops/ro-stack/dashboard/command-tracking.js';
 
 const read = name => readFileSync(new URL(`../ops/ro-stack/dashboard/${name}`, import.meta.url), 'utf8');
@@ -40,8 +41,8 @@ for (const stage of ['headers', 'body']) test(`auction preferences ${stage} is b
   t.mock.timers.enable({apis: ['setTimeout']});
   const pending = deferred(), requests = [], scripts = [], window = new EventTarget();
   const saved = {musicVolume: 37, muted: true}, storage = new Map([['ro-audio', JSON.stringify(saved)]]);
-  const client = {raw: {charId: 7}, refresh: async () => {}, detach() {}};
-  const context = {console, ...http, CommandTracking: globalThis.CommandTracking, window, Event, setTimeout, clearTimeout,
+  const client = {raw: {charId: 7}, refresh: async () => {}, detach() {}, acceptPush() {}};
+  const context = {console, ...http, ReasonText, CommandTracking: globalThis.CommandTracking, window, Event, setTimeout, clearTimeout,
     createAuctionClient: () => client, auctionProjection: value => value, connectServicePush: () => ({stop() {}}),
     localStorage: {getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value)},
     document: {createElement: () => ({}), body: {append: node => scripts.push(node)}, querySelector() {throw Error('unexpected error UI');}},
@@ -62,8 +63,8 @@ for (const end of ['deadline', 'pagehide', 'debounce', 'success']) test(`auction
   t.mock.timers.enable({apis: ['setTimeout']});
   const requests = [], pending = deferred(), window = new EventTarget();
   let bodyReads = 0;
-  const context = {console, ...http, CommandTracking: globalThis.CommandTracking, window, Event, setTimeout, clearTimeout,
-    createAuctionClient: () => ({raw: {charId: 7}, refresh: async () => {}, detach() {}}),
+  const context = {console, ...http, ReasonText, CommandTracking: globalThis.CommandTracking, window, Event, setTimeout, clearTimeout,
+    createAuctionClient: () => ({raw: {charId: 7}, refresh: async () => {}, detach() {}, acceptPush() {}}),
     auctionProjection: value => value, connectServicePush: () => ({stop() {}}),
     localStorage: {getItem: () => null, setItem() {}}, document: {createElement: () => ({}), body: {append() {}},
       querySelector() {throw Error('unexpected error UI');}}, location: {assign() {}},

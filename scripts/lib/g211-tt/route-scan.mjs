@@ -174,6 +174,25 @@ function membersOf(route, textLines) {
       for (const method of methods) if (method === route.method || route.method === 'ANY') members.set(`${method} ${path}`, { method, path });
     }
   });
+  // A literal lookup is a route only when its selected method is tested and invoked.
+  // Read the whole map, not the four-line lookahead used for literal if branches.
+  const text = textLines.join('\n');
+  for (const lookup of text.matchAll(/\b(?:const|let)\s+(\w+)\s*=\s*\{([^{}]*)\}\s*\[\s*url\.pathname\s*\]\s*;/g)) {
+    const name = lookup[1], after = text.slice(lookup.index + lookup[0].length).split('\n');
+    const start = after.findIndex(line => new RegExp(`^\\s*if \\(\\s*${name}\\s*&&`).test(line));
+    if (start < 0) continue;
+    const condition = conditionOf(after, start);
+    const indent = /^ */.exec(after[start])[0].length;
+    const dispatch = after.slice(start, blockEnd(after, start, after.length, indent)).join('\n');
+    if (!condition || !new RegExp(`\\[\\s*${name}\\s*\\]\\s*\\(`).test(dispatch)) continue;
+    const { methods, unknown, view } = methodsOf(condition, dispatch);
+    if (unknown || view || methods.includes('ANY')) continue;
+    for (const item of lookup[2].matchAll(/(['"`])(\/api\/[^'"`$\\]*)\1\s*:\s*(['"`])\w+\3/g)) {
+      const path = item[2];
+      if (!path.startsWith(route.path) || path === route.path) continue;
+      for (const method of methods) if (method === route.method || route.method === 'ANY') members.set(`${method} ${path}`, { method, path, lookup: true, text: dispatch });
+    }
+  }
   return [...members.values()];
 }
 
@@ -276,6 +295,12 @@ export function scanHandler(source, handlerName, graph = reachGraph(source)) {
         continue;
       }
       routes.push(route);
+      // Exact routes derived from real lookup dispatches also serve consumers of routes.map(routeKey).
+      // Never synthesize these from commandRoutes / the command table.
+      for (const member of route.members.filter(member => member.lookup)) routes.push({
+        method: member.method, kind: 'exact', path: member.path, line: route.line,
+        text: member.text, sinks: reachedSinks(member.text, graph), members: [],
+      });
     }
   }
   return { routes, unparsed, delegations };
@@ -301,8 +326,19 @@ export function rowsOfRoute(route, rows) {
 const memberRow = (member, rows) => rows.some(row => methodOk(member.method, row.method) && row.path === member.path);
 export function checkRoutes({ routes, unparsed = [], delegations = [], rows, notCommand, delegated = [] }) {
   const failures = unparsed.map(entry => `ROUTE_UNPARSED:line ${entry.line} ${entry.why}: the scan cannot classify it (extend route-scan.mjs, do not skip)`);
-  const keys = new Set(routes.map(routeKey));
+  const keys = new Set(routes.flatMap(route => [routeKey(route), ...route.members.map(member => `${member.method} ${member.path}`)]));
   const listed = new Map(notCommand.map(entry => [entry.key, entry]));
+  const checkedEntries = new Set();
+  const checkEntry = (route, entry, key) => {
+    if (checkedEntries.has(key)) return;
+    checkedEntries.add(key);
+    if (!String(entry.why ?? '').trim()) failures.push(`NOT_COMMAND_WHY:${key} has no reason`);
+    // reviewedSinks covers exactly the measured names of this route, including exact members.
+    const reviewed = new Set(entry.reviewedSinks ?? []), unreviewed = route.sinks.filter(sink => !reviewed.has(sink) && !mutant('M74'));
+    if (unreviewed.length && entry.queues !== true && !mutant('M40')) failures.push(`NOT_COMMAND_QUEUES:${key} reaches the Native command queue (${unreviewed.slice(0, 3).join(', ')}) but is not declared queues:true (a command route needs a row; queues:true is a debt with an owner and a deadline; reviewedSinks only covers names a human reviewed)`);
+    for (const name of reviewed) if (!route.sinks.includes(name) && !mutant('M57')) failures.push(`NOT_COMMAND_REVIEWED_STALE:${key} lists ${name} but the route does not reach it any more: delete it from reviewedSinks`);
+    if (!route.sinks.length && entry.queues === true) failures.push(`STALE_LEGACY:Q ${key} no longer reaches the Native command queue: delete queues:true`);
+  };
   const reported = new Set();
   for (const route of routes) {
     const key = routeKey(route);
@@ -316,9 +352,15 @@ export function checkRoutes({ routes, unparsed = [], delegations = [], rows, not
       let allRows = true;
       for (const member of route.members) {
         const hasRow = memberRow(member, rows);
-        if (hasRow && named.has(member.path) && !mutant('M39')) failures.push(`NOT_COMMAND_CONFLICT:${key} member ${member.path} has a table row and is also named in the list entry: delete it from members`);
+        const memberKey = `${member.method} ${member.path}`, exactEntry = listed.get(memberKey);
+        if (hasRow && (named.has(member.path) || exactEntry) && !mutant('M39')) failures.push(`NOT_COMMAND_CONFLICT:${key} member ${member.path} has a table row and is also named as not a command: delete the non-command entry`);
         if (hasRow) continue;
         allRows = false;
+        if (exactEntry) {
+          const exactRoute = routes.find(candidate => routeKey(candidate) === memberKey);
+          checkEntry(exactRoute ?? route, exactEntry, memberKey);
+          continue;
+        }
         if (named.has(member.path)) continue;
         const where = `(in ${key}, line ${route.line})`;
         if (entry) { if (!mutant('M73')) failures.push(`ROUTE_MEMBER_UNLISTED:${member.method} ${member.path} ${where} is a member of a NOT_COMMAND group but has neither a table row nor a place in the entry's members: decide it (row, or list it with the others)`); }
@@ -342,12 +384,7 @@ export function checkRoutes({ routes, unparsed = [], delegations = [], rows, not
         continue;
       }
     }
-    if (!String(entry.why ?? '').trim()) failures.push(`NOT_COMMAND_WHY:${key} has no reason`);
-    // reviewedSinks: a human looked at each measured sink name of THIS entry and decided it is only a read (the call graph is mention-based); the review covers exactly those names
-    const reviewed = new Set(entry.reviewedSinks ?? []), unreviewed = route.sinks.filter(sink => !reviewed.has(sink) && !mutant('M74'));
-    if (unreviewed.length && entry.queues !== true && !mutant('M40')) failures.push(`NOT_COMMAND_QUEUES:${key} reaches the Native command queue (${unreviewed.slice(0, 3).join(', ')}) but is not declared queues:true (a command route needs a row; queues:true is a debt with an owner and a deadline; reviewedSinks only covers names a human reviewed)`);
-    for (const name of reviewed) if (!route.sinks.includes(name) && !mutant('M57')) failures.push(`NOT_COMMAND_REVIEWED_STALE:${key} lists ${name} but the route does not reach it any more: delete it from reviewedSinks`);
-    if (!via && entry.queues === true) failures.push(`STALE_LEGACY:Q ${key} no longer reaches the Native command queue: delete queues:true`);
+    checkEntry(route, entry, key);
   }
   for (const entry of notCommand) if (!keys.has(entry.key) && !mutant('M41')) failures.push(`NOT_COMMAND_STALE:${entry.key} is not a mutation route of the request handlers any more: delete the list entry`);
   // every row's route is in the program (the other half: a row whose route vanished)
@@ -389,6 +426,11 @@ export const DISCRIMINATOR_SOURCES = Object.freeze({
   // the route sends `emotion` to submitEmotion and everything else to submitPublicChat, which accepts only `chat` (normalizePublicChatRequest)
   '/api/social': sources => need(new Set([...[...routeText(sources, '/api/social').matchAll(/body\?\.action === '(\w+)'/g)].map(match => match[1]),
     ...[...sources.chatContract.matchAll(/body\.action !== '(\w+)'/g)].map(match => match[1])]), '/api/social'),
+  // The mailMeta validator rejects actions outside this literal list. Not the command table's match.action values.
+  '/api/auction/mail/meta': sources => {
+    const validator = /\basync mailMeta\(account, body\)\s*\{([\s\S]*?)\n    \},/.exec(sources.auctionService ?? '')?.[1] ?? '';
+    return need(new Set(quoted(/!\[([^\]]*)\]\.includes\(body\.action\)/.exec(validator)?.[1] ?? '')), '/api/auction/mail/meta validator');
+  },
 });
 export const discriminatorsOf = (path, sources) => {
   if (mutant('M43')) return new Set();
