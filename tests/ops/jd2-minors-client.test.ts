@@ -36,6 +36,34 @@ const snapshot = () => ({accountId: 1, charId: 7, consistent: true, map: 'g8l_hu
   mail: [{id: '11', read: false, starred: false, title: 'test'}], mailSummary: [{count: 1, unread: 1, unclaimed: 0}],
   attachments: [], watches: [], watchListings: [], watchOrders: [], market: [], orders: [], myListings: [], myOrders: [], inventory: []});
 
+it('manual refresh preserves the original POST and observer while the result GET is in flight', async () => {
+  vi.useFakeTimers();
+  const context = vm.createContext({setTimeout, clearTimeout, ReasonText, console});
+  vm.runInContext(readFileSync(new URL('../../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), context);
+  vi.stubGlobal('StateDelta', {commands: context.StateDelta.createCommandBus()});
+  vi.stubGlobal('document', {createElement: () => new Element()});
+  const values = new Map<string, string>();
+  const storage: Storage = {get length() {return values.size;}, clear: () => values.clear(), key: index => [...values.keys()][index] ?? null,
+    getItem: key => values.get(key) ?? null, setItem: (key, value) => {values.set(key, value);}, removeItem: key => {values.delete(key);}};
+  const id = '22222222-2222-4222-8222-222222222222';
+  let postSignal: AbortSignal | null | undefined, resolvePost!: (value: Response) => void, resolveGet!: (value: Response) => void;
+  const client = createAuctionClient({storage, uuid: () => id, fetcher: async (url: string, options?: RequestInit) => {
+    if (options?.method === 'POST') { postSignal = options.signal; return new Promise<Response>(resolve => {resolvePost = resolve;}); }
+    if (url.includes('/ownership/commands/')) return new Promise<Response>(resolve => {resolveGet = resolve;});
+    return new Response(JSON.stringify(snapshot()));
+  }}); clients.push(client);
+  const host = new Element(), panel = createMailPanel({host, client}); await panel.load();
+  host.querySelector('.mail-row')!.onclick(); await vi.advanceTimersByTimeAsync(0);
+  host.button('重新整理')!.onclick(); await vi.advanceTimersByTimeAsync(0);
+  try {
+    expect(postSignal?.aborted, 'JD2_REFRESH_PRESERVES_OBSERVER').toBe(false);
+    resolvePost(new Response(JSON.stringify({command: {commandId: id, charId: 7, seq: 1, action: 'web_mail_read', status: 'REJECTED', reasonCode: 'WEB_COMMAND_FAILED'}})));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(client.pending).toBeNull();
+    expect(host.querySelector('.mail-status')?.textContent).toBe('操作失敗，請再試一次');
+  } finally { resolveGet(new Response(JSON.stringify({command: {commandId: id, charId: 7, action: 'web_mail_read', status: 'QUEUED'}}))); panel.detach(); }
+});
+
 // Explicit refresh is a user action (agents-connection §exceptions), not an automatic deadline read.
 // rAthena clif.cpp:16327-16329 / roBrowser Mail.js:88-91 both honor explicit refresh.
 it.each([0, 30_000])('mail toolbar refresh reads the saved ID once while following at +%dms, then waits for push', async elapsed => {
