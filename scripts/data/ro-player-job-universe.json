@@ -12,14 +12,18 @@
       }
     },
     "web": {
-      "ops/ro-stack/dashboard/ro-asset-resolver.js": "b8bc7557bef1c538a95846f69924c24d0bb8ce34bf677ffc2ee40f86e203b0df"
+      "ops/ro-stack/dashboard/ro-asset-resolver.js": "ddf60f05de1f6c2bcbe859523296502317feb4bb82c1a01657bc3e3315d8e365"
     }
   },
   "rule": "open = World Tree rules (current/next, sex branch via pc_mapid2jobid); legacy = retired academy first-job targets; mount = rAthena status_set_viewdata riding body of a listed base job; key = Web body key",
   "ignoredWebIds": [
     {
+      "id": 13,
+      "key": "knight"
+    },
+    {
       "id": 21,
-      "key": "taekwon"
+      "key": "crusader"
     }
   ],
   "jobs": [
@@ -39,7 +43,7 @@
         "conf/world_tree_job_change.json:35",
         "conf/world_tree_job_change.json:42",
         "conf/world_tree_job_change.json:49",
-        "ops/ro-stack/dashboard/ro-asset-resolver.js:209"
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
       ],
       "key": "novice"
     },
@@ -56,7 +60,7 @@
         "conf/world_tree_job_change.json:14",
         "conf/world_tree_job_change.json:56",
         "conf/world_tree_job_change.json:63",
-        "ops/ro-stack/dashboard/ro-asset-resolver.js:209"
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
       ],
       "key": "swordsman"
     },
@@ -73,7 +77,7 @@
         "conf/world_tree_job_change.json:21",
         "conf/world_tree_job_change.json:70",
         "conf/world_tree_job_change.json:77",
-        "ops/ro-stack/dashboard/ro-asset-resolver.js:209"
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
       ],
       "key": "mage"
     },
@@ -90,7 +94,7 @@
         "conf/world_tree_job_change.json:28",
         "conf/world_tree_job_change.json:84",
         "conf/world_tree_job_change.json:91",
-        "ops/ro-stack/dashboard/ro-asset-resolver.js:209"
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
       ],
       "key": "archer"
     },
@@ -107,7 +111,7 @@
         "conf/world_tree_job_change.json:105",
         "conf/world_tree_job_change.json:35",
         "conf/world_tree_job_change.json:98",
-        "ops/ro-stack/dashboard/ro-asset-resolver.js:209"
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
       ],
       "key": "acolyte"
     },
@@ -124,7 +128,7 @@
         "conf/world_tree_job_change.json:112",
         "conf/world_tree_job_change.json:119",
         "conf/world_tree_job_change.json:42",
-        "ops/ro-stack/dashboard/ro-asset-resolver.js:209"
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
       ],
       "key": "merchant"
     },
@@ -141,7 +145,7 @@
         "conf/world_tree_job_change.json:126",
         "conf/world_tree_job_change.json:133",
         "conf/world_tree_job_change.json:49",
-        "ops/ro-stack/dashboard/ro-asset-resolver.js:209"
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
       ],
       "key": "thief"
     },
@@ -156,7 +160,7 @@
       "status": "open",
       "evidence": [
         "conf/world_tree_job_change.json:56",
-        "ops/ro-stack/dashboard/ro-asset-resolver.js:209"
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
       ],
       "key": "knight"
     },
@@ -171,7 +175,7 @@
       "status": "open",
       "evidence": [
         "conf/world_tree_job_change.json:98",
-        "ops/ro-stack/dashboard/ro-asset-resolver.js:209"
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
       ],
       "key": "priest"
     },
@@ -186,7 +190,7 @@
       "status": "open",
       "evidence": [
         "conf/world_tree_job_change.json:70",
-        "ops/ro-stack/dashboard/ro-asset-resolver.js:209"
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
       ],
       "key": "wizard"
     },
@@ -201,7 +205,7 @@
       "status": "open",
       "evidence": [
         "conf/world_tree_job_change.json:112",
-        "ops/ro-stack/dashboard/ro-asset-resolver.js:209"
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
       ],
       "key": "blacksmith"
     },
@@ -216,7 +220,7 @@
       "status": "open",
       "evidence": [
         "conf/world_tree_job_change.json:84",
-        "ops/ro-stack/dashboard/ro-asset-resolver.js:209"
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
       ],
       "key": "hunter"
     },
@@ -231,7 +235,7 @@
       "status": "open",
       "evidence": [
         "conf/world_tree_job_change.json:126",
-        "ops/ro-stack/dashboard/ro-asset-resolver.js:209"
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
       ],
       "key": "assassin"
     },
@@ -247,7 +251,7 @@
       "baseId": 7,
       "evidence": [
         "src/map/status.cpp:9457",
-        "ops/ro-stack/dashboard/ro-asset-resolver.js:209"
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
       ],
       "key": "knight:normal-mount"
     },
@@ -262,7 +266,7 @@
       "status": "open",
       "evidence": [
         "conf/world_tree_job_change.json:63",
-        "ops/ro-stack/dashboard/ro-asset-resolver.js:209"
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
       ],
       "key": "crusader"
     },
@@ -277,7 +281,7 @@
       "status": "open",
       "evidence": [
         "conf/world_tree_job_change.json:105",
-        "ops/ro-stack/dashboard/ro-asset-resolver.js:209"
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
       ],
       "key": "monk"
     },
@@ -292,7 +296,7 @@
       "status": "open",
       "evidence": [
         "conf/world_tree_job_change.json:77",
-        "ops/ro-stack/dashboard/ro-asset-resolver.js:209"
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
       ],
       "key": "sage"
     },
@@ -307,7 +311,7 @@
       "status": "open",
       "evidence": [
         "conf/world_tree_job_change.json:133",
-        "ops/ro-stack/dashboard/ro-asset-resolver.js:209"
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
       ],
       "key": "rogue"
     },
@@ -322,7 +326,7 @@
       "status": "open",
       "evidence": [
         "conf/world_tree_job_change.json:119",
-        "ops/ro-stack/dashboard/ro-asset-resolver.js:209"
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
       ],
       "key": "alchemist"
     },
@@ -336,7 +340,7 @@
       "status": "open",
       "evidence": [
         "conf/world_tree_job_change.json:91",
-        "ops/ro-stack/dashboard/ro-asset-resolver.js:209"
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
       ],
       "key": "bard"
     },
@@ -350,7 +354,7 @@
       "status": "open",
       "evidence": [
         "src/map/world_tree_job_change_runtime.hpp:15",
-        "ops/ro-stack/dashboard/ro-asset-resolver.js:209"
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
       ],
       "key": "dancer"
     },
@@ -366,7 +370,7 @@
       "baseId": 14,
       "evidence": [
         "src/map/status.cpp:9460",
-        "ops/ro-stack/dashboard/ro-asset-resolver.js:209"
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
       ],
       "key": "crusader:normal-mount"
     },
@@ -381,7 +385,7 @@
       "status": "legacy",
       "evidence": [
         "npc/custom/terminal_academy_job_change.txt:60",
-        "ops/ro-stack/dashboard/ro-asset-resolver.js:209"
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
       ],
       "key": "supernovice"
     },
@@ -396,7 +400,7 @@
       "status": "legacy",
       "evidence": [
         "npc/custom/terminal_academy_job_change.txt:68",
-        "ops/ro-stack/dashboard/ro-asset-resolver.js:209"
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
       ],
       "key": "gunslinger"
     },
@@ -411,7 +415,7 @@
       "status": "legacy",
       "evidence": [
         "npc/custom/terminal_academy_job_change.txt:72",
-        "ops/ro-stack/dashboard/ro-asset-resolver.js:209"
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
       ],
       "key": "ninja"
     },
@@ -426,7 +430,7 @@
       "status": "legacy",
       "evidence": [
         "npc/custom/terminal_academy_job_change.txt:64",
-        "ops/ro-stack/dashboard/ro-asset-resolver.js:209"
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
       ],
       "key": "taekwon"
     }

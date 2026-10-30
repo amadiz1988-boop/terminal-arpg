@@ -24,7 +24,7 @@ it('job universe covers every job the Web job change surface and body key table 
   const changeIds = [...web('ops/ro-stack/dashboard/job-change-ui.mjs').match(/JOB_NAMES = Object\.freeze\(\{([\s\S]*?)\}\)/)![1].matchAll(/(\d+): '/g)].map(m => Number(m[1]));
   expect(changeIds.length).toBeGreaterThan(19);
   for (const id of changeIds) expect(ids.has(id), `job ${id}`).toBe(true);
-  const keys = [...web('ops/ro-stack/dashboard/ro-asset-resolver.js').match(/const jobs = \{([\s\S]*?)\};/)![1].matchAll(/(\d+): '([a-z]+)'/g)].map(m => [Number(m[1]), m[2]] as [number, string]);
+  const keys = [...web('ops/ro-stack/dashboard/ro-asset-resolver.js').match(/const jobBodyKeys = Object\.freeze\(\{([\s\S]*?)\}\)/)![1].matchAll(/(\d+): '([a-z]+)'/g)].map(m => [Number(m[1]), m[2]] as [number, string]);
   const ignored = universe.ignoredWebIds.map((r: { id: number }) => r.id);
   for (const [id, key] of keys) if (!ignored.includes(id)) expect(universe.jobs.find((j: Job) => j.id === id)?.key, `job ${id}`).toBe(key);
   expect(new Set(universe.jobs.map((j: Job) => jobKey(j.key))).size).toBe(universe.jobs.length);
