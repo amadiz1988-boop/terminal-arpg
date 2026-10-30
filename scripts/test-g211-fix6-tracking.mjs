@@ -282,3 +282,37 @@ test('RV67 mail reopening must recover the persisted original command',async()=>
  assert.equal(client.pending,null,'opening/manual refresh must recover and close the original terminal ID');
  }finally{client.detach();delete globalThis.document;}
 });
+
+// r6: a request of an ended scope must not publish into the screen that replaced it. Every layer is redundant on
+// the cancelAll path, so each case ends the scope without aborting the transport (writer swap / identity change)
+// and lets the late response arrive: one case per guard, so removing any one guard turns exactly its case red.
+test('auction client: an error from a request whose writer ended publishes nothing and settles null',async()=>{
+ const h=harness();globalThis.StateDelta={commands:h.bus};const updates=[];let resolvePost;
+ const writer=token=>({token:()=>token,isCurrent:()=>true});
+ globalThis.stateWriter=writer('character-7');
+ const client=createAuctionClient({storage:storage(),uuid:()=>id,update:v=>updates.push(v),fetcher:async(url,opts)=>opts?.method==='POST'?new Promise(resolve=>{resolvePost=resolve;}):response(mailSnapshot())});
+ try{
+   await client.refresh();const sent=client.command('auction_order_cancel',{orderId:5});await flush();
+   globalThis.stateWriter=writer('character-8');
+   resolvePost({ok:false,status:500,json:async()=>({code:'INTERNAL'})});
+   assert.equal(await sent,null,'the ended scope settles null instead of an UNCERTAIN result');
+   assert.ok(!updates.some(v=>v.state==='UNCERTAIN'),'the old scope cannot publish its transport error');
+ }finally{delete globalThis.stateWriter;delete globalThis.document;}
+});
+for(const outcome of ['failure','success']) test(`mail: a text send of the previous character that ends in ${outcome} cannot touch the new character screen`,async()=>{
+ const h=harness();globalThis.StateDelta={commands:h.bus};globalThis.document={createElement:()=>new MailElement()};
+ const host=new MailElement();let snapshot=mailSnapshot(),resolvePost;
+ const client=createAuctionClient({storage:storage(),uuid:()=>id,fetcher:async(url,opts)=>opts?.method==='POST'?new Promise(resolve=>{resolvePost=resolve;}):response(snapshot)});
+ try{
+   const panel=createMailPanel({host,client});await panel.load();
+   host.querySelector('.mail-toolbar').querySelector('.primary').onclick();
+   host.querySelector('.mail-compose').onsubmit({preventDefault(){}});await flush();
+   snapshot=mailSnapshot(8);await panel.load();await flush();
+   // A new draft stays open after a failure; after a success the new character sits on its list, where a stray done() would show.
+   let draft=null;if(outcome==='failure'){host.querySelector('.mail-toolbar').querySelector('.primary').onclick();draft=host.querySelector('.mail-compose');draft.children[1].children[1].value='unsent-new-character-draft';}
+   resolvePost(outcome==='failure'?{ok:false,status:500,json:async()=>({code:'INTERNAL'})}:response({confirmed:true,requestId:id}));await flush();
+   assert.equal(host.querySelector('.mail-status').textContent,'','the previous character send cannot publish feedback');
+   if(draft){assert.equal(host.querySelector('.mail-compose'),draft,'the previous character send cannot rerender the new draft');assert.equal(draft.children[1].children[1].value,'unsent-new-character-draft');}
+   else assert.ok(host.querySelector('.mail-list'),'the new character list stays in place');
+ }finally{delete globalThis.document;}
+});
