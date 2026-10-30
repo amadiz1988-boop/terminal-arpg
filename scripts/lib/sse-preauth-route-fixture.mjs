@@ -97,7 +97,7 @@ export function routeFixture({concurrency = '2', poolSize = 8, auth, cache = asy
   };
   return {calls, warnings, broker, requests, run,
     async drain() { await Promise.allSettled(completions); },
-    close() { for (const viewer of [...broker.viewers]) broker.close(viewer); },
+    close() { for (const viewer of broker.viewers) broker.close(viewer); },
     attempt(path = '/api/state-stream?delta=1', {token = 'ok'} = {}) {
       const request = Object.assign(new EventEmitter(), {method: 'GET', url: path,
         headers: token ? {cookie: 'ro_session=' + token} : {}, socket: {destroyed: false, setKeepAlive() {}}});
