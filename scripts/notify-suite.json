@@ -25,6 +25,7 @@
     "scripts/test-check-flow-registry.mjs",
     "scripts/test-check-no-state-polling.mjs",
     "scripts/test-ci-notify-scheduling.mjs",
+    "scripts/test-ci-process-isolation.mjs",
     "scripts/test-command-bus-rank.mjs",
     "scripts/test-command-result-push.mjs",
     "scripts/test-command-seq-response.mjs",
