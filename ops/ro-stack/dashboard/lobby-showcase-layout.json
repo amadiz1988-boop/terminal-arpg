@@ -306,6 +306,7 @@
    ]
   },
   "draconia:v4": {
+   "shockCutout": "npcs/makeup-v4/shock-cutout.png",
    "idle": {
     "face": [
      0.45,
@@ -349,6 +350,7 @@
    ]
   },
   "dracolina:v1": {
+   "shockCutout": "npcs/dracolina/shock-cutout.png",
    "idle": {
     "face": [
      0.43,

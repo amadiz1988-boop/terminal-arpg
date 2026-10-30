@@ -26,7 +26,7 @@ function probe({mutate = false, badCount = 0} = {}) {
   } finally { rmSync(root, {recursive: true, force: true}); }
 }
 
-it('the repo config and real PowerShell launcher admit the new 54-file private tree', () => {
+it('the repo config and real PowerShell launcher admit the new 56-file private tree', () => {
   const result = probe();
   assert.equal(result.status, 0, result.stderr);
   const parsed = JSON.parse(result.stdout) as {root: string; relative: string};
@@ -38,7 +38,7 @@ it('kills the old launcher-tree pin and rejects the old inventory count', () => 
   const oldPin = probe({mutate: true});
   assert.notEqual(oldPin.status, 0);
   assert.match(oldPin.stderr, /Auction private root is not admitted/);
-  for (const badCount of [22, 31, 40, 42]) {
+  for (const badCount of [22, 31, 40, 42, 54]) {
     const wrongCount = probe({badCount});
     assert.notEqual(wrongCount.status, 0);
     assert.match(wrongCount.stderr, /Auction private record identity failed/);

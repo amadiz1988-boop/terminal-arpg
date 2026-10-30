@@ -3,9 +3,9 @@
   "schemaVersion": 1,
   "publicGitTracked": false,
   "manifestSha256": "83efbf99ca436e9753f80fd2dae12167efd624f1ddb293d02e269efbc11e31d7",
-  "fileCount": 54,
-  "totalBytes": 127468071,
-  "assetTreeSha256": "e5be1e5ac67cedfd243ec5e7d040ef83ae4e19348965badefacd287255293d72",
+  "fileCount": 56,
+  "totalBytes": 133259046,
+  "assetTreeSha256": "c1f73ac6a264bf68df358d128ad99a40f9885f9d98e680d3d5a4a954950e4477",
   "verification": "FILE_EXISTENCE_SIZE_SHA256_AND_WEEKDAY_PLAYLIST_ONLY",
   "mediaDecode": "NOT_MEASURED",
   "redistributionLicense": {
@@ -341,6 +341,13 @@
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
+      "path": "npcs/dracolina/shock-cutout.png",
+      "bytes": 2843429,
+      "sha256": "3c995c076adcea80eb4ad5748941220b4805fbf1b814411f2e1abcecf1974bbf",
+      "role": "frame",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
       "path": "npcs/dracolina/shock.png",
       "bytes": 2495881,
       "sha256": "a3cb1ebcd2cb12b7e8edc53bce0694578f082800879fe1100a480a3c0ba503fe",
@@ -478,6 +485,13 @@
       "bytes": 210952,
       "sha256": "853c526ea7d3cf9eae92be7e4643e7eb865ee037c6b78956f11fbce83f1c36b7",
       "role": "poster",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/makeup-v4/shock-cutout.png",
+      "bytes": 2947546,
+      "sha256": "391874bc49c8924a743c9671d3fadf6ea54bb27ac33b34de852c7d6da210c504",
+      "role": "frame",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
