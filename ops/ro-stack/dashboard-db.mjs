@@ -114,6 +114,17 @@ export function createDashboardDatabase({
     return trackStateLoadQuery(() => executeQueryText(statement, options));
   }
 
+  // Statements running or waiting for a connection (a cancelled one still holds its slot until it settles). The
+  // pool rejects the next one once this reaches connectionLimit + queueLimit, so callers can refuse a cold read
+  // before issuing it.
+  let inFlight = 0;
+  const capacity = connectionLimit + boundedQueueLimit;
+  const saturated = () => inFlight >= capacity;
+  const countedQueryText = (statement, options) => {
+    inFlight += 1;
+    return queryText(statement, options).finally(() => { inFlight -= 1; });
+  };
+
   async function executeQueryText(statement, { signal = currentStateLoadSignal() } = {}) {
     signal?.throwIfAborted();
     if (closed) throw new Error('DB_POOL_CLOSED');
@@ -155,7 +166,8 @@ export function createDashboardDatabase({
 
   return Object.freeze({
     pool,
-    queryText,
+    queryText: countedQueryText,
+    saturated,
     close,
     config: Object.freeze({
       connectionLimit,
