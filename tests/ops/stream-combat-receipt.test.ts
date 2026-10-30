@@ -6,7 +6,7 @@ import {createCombatLog} from '../../ops/ro-stack/dashboard/combat-log-push.mjs'
 import {base, events, item} from '../../scripts/fixtures/g285-combat-frame.mjs';
 
 // Combat has its own character/generation, including before the state full arrives.
-function client(character: number | null) {
+function client(character: number | null, {delay = false, renderFails = false} = {}) {
   const app = readFileSync('ops/ro-stack/dashboard/app.js', 'utf8');
   const ast = ts.createSourceFile('app.js', app, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
   const functions = ast.statements.filter(s => ts.isFunctionDeclaration(s) &&
@@ -21,18 +21,25 @@ function client(character: number | null) {
     close() { this.readyState = 2; }
   }
   let now = 1000;
-  const log = createCombatLog({renderEvent: (row: unknown) => {rows.push(row);}, renderMarker() {}, renderBatch: undefined});
-  const c = vm.createContext({console, EventSource: Source, AbortController, TextDecoder,
+  const log = createCombatLog({renderEvent: (row: unknown) => {
+    if (renderFails) throw Error('render failed');
+    rows.push(row);
+  }, renderMarker() {}, renderBatch: undefined});
+  let resolve!: (value: typeof log) => void, reject!: (error: Error) => void;
+  const ready = new Promise<typeof log>((yes, no) => {resolve = yes; reject = no;});
+  if (!delay) resolve(log);
+  const errors: unknown[][] = [];
+  const c = vm.createContext({console: {error: (...args: unknown[]) => errors.push(args)}, EventSource: Source, AbortController, TextDecoder,
     setTimeout: () => {throw Error('combat must not schedule a timer');}, clearTimeout() {},
-    Date: class extends Date {static now() {return now;}}, combatLogReady: Promise.resolve(log), character});
+    Date: class extends Date {static now() {return now;}}, combatLogReady: ready, character});
   vm.runInContext(readFileSync('ops/ro-stack/dashboard/state-delta.js', 'utf8'), c);
   vm.runInContext(`
     let lastState = character === null ? null : {character: {charId: character}};
     let stateStream = null, stateStreamInterest = null, stateStreamSeenAt = 0, stateStreamSeenStream = null;
-    let inventoryLoading = false, nativeLogGeneration = 1, nativeLogSyncedAt = 0;
+    let inventoryLoading = false, nativeLogGeneration = 1, nativeLogSyncedAt = 0, taken = false;
     const nativeLogCharacterId = 150001, webViewerId = 'receipt-test', document = {hidden: false};
     const stateStreamWaiting = {expireIfDue: () => false, waiting: () => true};
-    const stateStreamSession = {isTaken: () => false, connect: () => ({token: 'receipt', resume: false})};
+    const stateStreamSession = {isTaken: () => taken, connect: () => ({token: 'receipt', resume: false})};
     const stateStreamResubscribe = {waiting: () => false};
     const connectionLock = {isExpired: () => false, isLocked: () => false};
     const stateDeltaClient = {lastCid: () => null, lastId: () => null};
@@ -43,9 +50,11 @@ function client(character: number | null) {
     this.received = () => stateStreamSeenAt;
     this.reopen = () => {closeStateStream(); openStateStream();};
     this.nextGeneration = () => {nativeLogGeneration++;};
+    this.take = () => {taken = true;};
   `, c);
-  const settle = async () => {await c.combatLogReady; await Promise.resolve();};
-  return {c, rows, sources, settle, tick: () => {now += 1000;}};
+  const settle = async () => {await ready.catch(() => {}); await Promise.resolve(); await Promise.resolve();};
+  return {c, rows, sources, errors, settle, resolve: () => resolve(log), reject,
+    tick: (ms = 1000) => {now += ms;}};
 }
 
 for (const character of [null, 7]) it(`combat renders and refreshes health independently of state character ${character}`, async () => {
@@ -58,13 +67,45 @@ for (const character of [null, 7]) it(`combat renders and refreshes health indep
   expect(h.c.received()).toBe(2000);
 });
 
-it('foreign, stale transport and stale generation combat cannot render or refresh health', async () => {
+it('receipt is synchronous and a delayed module cannot extend the silence clock', async () => {
+  const h = client(null, {delay: true});
+  h.sources[0].emit(base());
+  expect(h.c.received()).toBe(1000);
+  h.tick(20_000); h.resolve(); await h.settle();
+  expect(h.c.received()).toBe(1000);
+});
+
+it('a failed LOG render cannot suppress transport receipt', async () => {
+  const h = client(null, {renderFails: true});
+  h.sources[0].emit(base()); await h.settle();
+  h.tick(); h.sources[0].emit(events([item(1)])); await h.settle();
+  expect(h.c.received()).toBe(2000);
+  expect(h.errors).toHaveLength(1);
+});
+
+it('a failed LOG module cannot suppress transport receipt', async () => {
+  const h = client(null, {delay: true});
+  h.sources[0].emit(base()); h.reject(Error('module failed')); await h.settle();
+  expect(h.c.received()).toBe(1000);
+  expect(h.errors).toHaveLength(1);
+});
+
+it('foreign events, stale transport and TAKEN cannot render or refresh health', async () => {
   const h = client(null), source = h.sources[0];
-  source.emit(base({cid: 99})); await h.settle();
-  expect(h.c.received()).toBe(0);
-  source.emit(base()); h.c.nextGeneration(); await h.settle();
-  expect(h.c.received()).toBe(0);
-  h.c.reopen(); source.emit(base()); await h.settle();
-  expect(h.c.received()).toBe(0);
+  source.emit(base()); await h.settle();
+  h.tick(); source.emit(events([item(1)], {cid: 99})); await h.settle();
+  expect(h.c.received()).toBe(1000);
+  h.c.reopen(); source.emit(events([item(1)])); await h.settle();
+  expect(h.c.received()).toBe(1000);
+  h.c.take(); h.sources[1].emit(events([item(1)])); await h.settle();
+  expect(h.c.received()).toBe(1000);
+  expect(h.rows).toHaveLength(0);
+});
+
+it('late generation callbacks cannot render or rewrite their earlier receipt', async () => {
+  const h = client(null, {delay: true});
+  h.sources[0].emit(base()); h.sources[0].emit(events([item(1)]));
+  h.c.nextGeneration(); h.tick(); h.resolve(); await h.settle();
+  expect(h.c.received()).toBe(1000);
   expect(h.rows).toHaveLength(0);
 });
