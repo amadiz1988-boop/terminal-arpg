@@ -19,11 +19,13 @@ export async function manualRefresh() {
   vm.runInContext(readFileSync(new URL('../../../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), context);
   globalThis.StateDelta = {commands: context.StateDelta.createCommandBus()};
   Object.assign(globalThis, {document: {createElement: () => new Element()}});
-  const values = new Map(), id = '11111111-1111-4111-8111-111111111111'; let gets = 0;
+  const values = new Map(), id = '11111111-1111-4111-8111-111111111111'; let gets = 0, resolvePost;
+  const posted = new Promise(resolve => {resolvePost = resolve;});
   const snapshot = {accountId: 1, charId: 7, consistent: true, map: 'g8l_hub', items: {}, mail: [], attachments: [],
     watches: [], market: [], orders: [], myListings: [], myOrders: [], inventory: [], watchListings: [], watchOrders: []};
   const storage = {getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key)};
   const client = createAuctionClient({storage, uuid: () => id, fetcher: async (url, options) => {
+    if (options?.method === 'POST') return posted;
     if (url.includes('/ownership/commands/')) gets++;
     return url.includes('/snapshot') ? new Response(JSON.stringify(snapshot)) :
       new Response(JSON.stringify({command: {commandId: id, charId: 7, action: 'web_mail_read', status: 'QUEUED'}}), {status: options?.method === 'POST' ? 202 : 200});
@@ -33,6 +35,9 @@ export async function manualRefresh() {
     await panel.load(); const writing = client.write('mail/meta', {id: 11, action: 'read', value: true});
     assert.equal(client.following, true); await panel.load();
     assert.equal(gets, 1, 'JD2_MANUAL_REFRESH_GET');
-    panel.detach(); await writing;
+    resolvePost(new Response(JSON.stringify({command: {commandId: id, charId: 7, seq: 1, action: 'web_mail_read', status: 'REJECTED', reasonCode: 'WEB_COMMAND_FAILED'}})));
+    assert.equal((await writing)?.state, 'REJECTED', 'JD2_REFRESH_PRESERVES_OBSERVER');
+    assert.equal(client.pending, null);
+    panel.detach();
   } finally { panel.detach(); globalThis.CommandTracking.cancelAll(); delete globalThis.StateDelta; delete globalThis.document; }
 }
