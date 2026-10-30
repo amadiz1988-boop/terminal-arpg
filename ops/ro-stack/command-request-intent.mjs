@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
+import { currentDatabaseWriteScopeKey } from './database-write-admission.mjs';
 
 const current = new AsyncLocalStorage();
 const stable = value => Array.isArray(value) ? value.map(stable)
@@ -19,6 +20,12 @@ export function requestIntent(account, body, namespace, { resend = false } = {})
     ])).digest('hex') };
 }
 export function withRequestIntent(intent, operation) { return current.run(intent, operation); }
+export function currentDatabaseWriteKey() {
+  const intent = current.getStore();
+  if (intent?.charId > 0) return `char:${intent.charId}`;
+  if (intent?.accountId > 0) return `account:${intent.accountId}`;
+  return currentDatabaseWriteScopeKey();
+}
 // W2 fix11 m2/M3: what this request's operation has consulted (any SQL statement or the live read model) and whether a
 // write statement may have reached the database. A refusal before any world read is a function of the body alone and
 // needs no durable lookup even on a marked resend; a refusal before any write stored nothing. Outside a request: no-ops.

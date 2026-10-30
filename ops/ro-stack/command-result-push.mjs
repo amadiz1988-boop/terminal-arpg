@@ -9,6 +9,10 @@
 import { commandOutcome, isTerminalOutcome, outcomeRank } from './dashboard/command-outcome.mjs';
 import { AUCTION_ACTIONS } from './dashboard/auction-contract.mjs';
 import { GACHA_ACTIONS } from './gacha-transaction.mjs';
+import { WEB_OWN_ACTIONS } from './command-table.mjs';
+
+const webOwnActions = new Set(WEB_OWN_ACTIONS);
+const isWebOwnSettled = row => webOwnActions.has(row.action) && ['CONFIRMED', 'REJECTED'].includes(row.status);
 
 export const COMMAND_PUSH_TTL_MS = 150_000;
 const REGISTER_REJECT_LOG_MAX = 32; // log lines per TTL window only; metrics.registerRejected keeps counting
@@ -22,7 +26,7 @@ export const RECEIPT_OMIT_KEYS = Object.freeze({ service_storage_deposit: STORAG
 export const STATIC_RECEIPT_ACTIONS = Object.freeze(['allocate_stat_point', 'allocate_skill_point',
   'service_job_change', 'service_shop_buy', 'service_shop_sell',
   'service_refine_item', 'service_card_synthesis', 'service_enter', ...Object.keys(RECEIPT_OMIT_KEYS), ...GACHA_ACTIONS,
-  ...Object.keys(AUCTION_ACTIONS)]);
+  ...Object.keys(AUCTION_ACTIONS), ...WEB_OWN_ACTIONS]);
 // G8L-211 W-HUNT-a (P-ASYNC-5 §2.3, §6; control ruling 2): the go-farm route receipt. Key = action + kind + version: `hunt`, and
 // `world_map_teleport` intentVersion 2 kind 'farm' (v1 and town keep NULL: their result_json holds the TP fence marker). Only these
 // keys leave the DB; `stage` is not a receipt key, it is the command frame's own field (command.stage, the one film signal).
@@ -171,7 +175,7 @@ export function createCommandResultPush({ sql, broker, resultWake = null,
   }
   // One terminal per side per commandId; the second side compares. Returns the entry, or null when not comparing or full.
   function observe(side, command) {
-    if (!comparing() || isAbandonTombstone(command)) return null; // tombstone: onSettled still runs, nothing is compared or counted
+    if (!comparing() || isAbandonTombstone(command) || isWebOwnSettled(command)) return null; // Web-only terminals have no Native counterpart
     const id = String(command.commandId).toLowerCase(), now = clock();
     sweep(now);
     // A re-read of a result older than the TTL is history, not a live result of either side (it would count as WEB_ONLY).
@@ -212,7 +216,7 @@ export function createCommandResultPush({ sql, broker, resultWake = null,
   broker.relay?.onEvent?.((event) => { if (event?.type === 'command') observeNative(event.command); });
   function register(charId, commandId, action = null) {
     const cid = Number(charId), id = String(commandId ?? '').toLowerCase();
-    if (!active() || !Number.isSafeInteger(cid) || cid <= 0 || !COMMAND_ID.test(id)) return false;
+    if ((!active() && !webOwnActions.has(action)) || !Number.isSafeInteger(cid) || cid <= 0 || !COMMAND_ID.test(id)) return false;
     const now = clock(), existing = prune(cid, now)?.get(id);
     if (existing) { existing.since = now; if (action) existing.action = action; return true; }
     if (count >= globalLimit) for (const other of [...inflight.keys()]) prune(other, now);
@@ -320,11 +324,16 @@ export function createCommandResultPush({ sql, broker, resultWake = null,
 
   return {
     metrics,
-    // The INSERT result proves non-delivery; publish that same committed value without a world read or Native wake.
+    // Only explicit Web-owned registrations (or the exact abandon tombstone) may publish committed values directly.
+    publishSettled(row, rawResultJson = '') {
+      if (!isAbandonTombstone(row) && !isWebOwnSettled(row)) throw Error('invalid_web_settled_result');
+      try { if (isAbandonTombstone(row) || viewers(row.charId).length) publish(row, rawResultJson); }
+      finally { settle(row); }
+    },
+    // Compatibility entry: keep the original strict abandon contract and delegate to the same channel.
     publishAbandoned(row) {
-      if (row.action !== 'abandon' || row.status !== 'ABANDONED' || row.reasonCode !== 'COMMAND_NOT_DELIVERED')
-        throw Error('invalid_abandon_result');
-      publish(row, ''); settle(row);
+      if (!isAbandonTombstone(row)) throw Error('invalid_abandon_result');
+      return this.publishSettled(row);
     },
     readAbandon(account, charId, commandId) { return this.readAdmission(account, charId, commandId, null, {abandon: true}); },
     limits: { ttlMs, perCharacterLimit, globalLimit, v1WindowMs, v1RowLimit },

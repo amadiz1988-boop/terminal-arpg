@@ -1,4 +1,5 @@
 import { ACTIVE_ACCOUNT_SQL } from './web-auth-throttle.mjs';
+import { setDatabaseWriteAccount, withDatabaseWriteContext } from './database-write-admission.mjs';
 import {directLoopbackRequest} from './dashboard-query-monitor.mjs';
 import {LOCAL_ADMIN_CLI} from './local-admin-player-session.mjs';
 import {
@@ -22,6 +23,7 @@ export function createWebAuthSession(deps) {
     if (!cached) return null;
     if (cached.expiresAt <= clock()) { invalidate(hash); return null; }
     if (cached.account?.supportCreatedFrom === LOCAL_ADMIN_CLI && !directLoopbackRequest(request)) return null;
+    setDatabaseWriteAccount(cached.account);
     if (cached.account?.supportSessionId)
       await deps.recordSupportUsed(deps.supportContextFromAccount(cached.account), request);
     return cached.account;
@@ -101,6 +103,7 @@ export function createWebAuthSession(deps) {
       account.supportCreatedAt = Number(row[19]);
       account.supportExpiresAt = expiresAt;
     }
+    setDatabaseWriteAccount(account);
     deps.sessionCache.set(hash, { account, expiresAt });
     if (account.supportSessionId) await deps.recordSupportUsed(deps.supportContextFromAccount(account), request);
     else if (!cached) deps.noteWebActivity(account.accountId);
@@ -110,7 +113,7 @@ export function createWebAuthSession(deps) {
   async function attemptLogin(request, username, runLogin) {
     if (!allowLogin(request, username)) return { limited: true };
     try {
-      return { limited: false, result: await runLogin() };
+      return { limited: false, result: await withDatabaseWriteContext(runLogin, `login:${String(username).toLowerCase()}`) };
     } catch (error) {
       if (error instanceof Error && error.message === '帳號或密碼錯誤')
         deps.loginFailures.recordFailure(deps.clientAddress(request), username);

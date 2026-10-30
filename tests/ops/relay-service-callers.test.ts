@@ -174,7 +174,7 @@ try {
       assert.equal(streams.length,i+1,'refusal Retry-After floor');
       await advance(1);assert.equal(streams.length,i+2,'two automatic retry opportunities');await refuse();
     }
-    assert.deepEqual(navigations,['/'],'third capacity refusal terminates the shared allowance');
+    assert.deepEqual(navigations,['/?disconnected=1'],'third capacity refusal terminates the shared allowance');
     await advance(120000);assert.equal(streams.length,3,'capacity refusal retries are bounded');
   } else if(scenario==='healthy-reconnect') {
     await pushFull();streams[0].response.end();await drain();assert.equal(panel.inert,true);
@@ -206,12 +206,12 @@ try {
     assert.equal(streams.length,1,'taken caller never auto-reclaims ownership');
   } else if(scenario==='hub-down') {
     transport.up(false);await advance(4000);await broker.tick();await drain();
-    await advance(41000); // reach the existing 45s silence boundary exactly; the following 30s deadline is unchanged
+    await advance(context.StateDelta.connectionHealth.silenceMs - 4000); // silence and the following recovery deadline are separate clocks
     assert.equal(streams[0].aborted,true,'actual unavailable hub must lose transport liveness');assert.equal(panel.inert,true);
-    await advance(29999);assert.deepEqual(navigations,[]);await advance(1);assert.deepEqual(navigations,['/'],'hub loss retains the true-disconnect deadline');
+    await advance(29999);assert.deepEqual(navigations,[]);await advance(1);assert.deepEqual(navigations,['/?disconnected=1'],'hub loss retains the true-disconnect deadline');
   } else if(scenario==='disconnect') {
     await pushFull();streams[0].response.end();await drain();assert.equal(panel.inert,true);
-    await advance(29999);assert.deepEqual(navigations,[]);await advance(1);assert.deepEqual(navigations,['/'],'genuine disconnect retains the 30s deadline');
+    await advance(29999);assert.deepEqual(navigations,[]);await advance(1);assert.deepEqual(navigations,['/?disconnected=1'],'genuine disconnect retains the 30s deadline');
   } else if(scenario==='native-map') {
     const pulls=()=>{const walk=n=>n&&typeof n==='object'?[n,...(n.children??[]).flatMap(walk)]:[];return walk(node('#page')).filter(n=>n.className==='pull');};
     await pushFull();assert.equal(panel.inert,false);assert.deepEqual(pulls().map(n=>n.disabled),[false,false]);

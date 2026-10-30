@@ -5033,7 +5033,7 @@ for (const type of ['click', 'dblclick', 'pointerdown', 'submit', 'keydown', 'ke
     true,
   );
 function stateStreamHealthy() {
-  return Boolean(stateStream?.readyState === 1 && Date.now() - stateStreamSeenAt < 2 * stateStreamHeartbeatMs);
+  return Boolean(stateStream?.readyState === 1 && Date.now() - stateStreamSeenAt < globalThis.StateDelta.connectionHealth.silenceMs);
 }
 function closeStateStream() {
   if (typeof commandReplayClient === 'function') commandReplayClient.value?.closed?.(); stateStream?.close(); stateStream = null;
@@ -5045,7 +5045,6 @@ const stateStreamWaiting = globalThis.StateDelta.createFullWait({
   onWaiting: () => { connectionLock?.waiting(); },
 });
 // A dropped push stream locks the screen and backs off; full unlocks, 30 s returns to login.
-const CONNECTION_LOCK_DEADLINE_MS = 30_000;
 function paintConnectionLock({ locked, attempts }) {
   const overlay = $('#connectionLock');
   if (!overlay) return;
@@ -5075,7 +5074,6 @@ function setConnectionLockInert(on) {
 connectionLock = globalThis.StateDelta?.createConnectionLock({
   setTimer: (fn, ms) => setTimeout(fn, ms),
   clearTimer: (id) => clearTimeout(id),
-  deadlineMs: CONNECTION_LOCK_DEADLINE_MS,
   isVisible: () => document.visibilityState !== 'hidden',
   onChange: paintConnectionLock,
   onTimeout: () => { closeStateStream(); stateStreamResubscribe?.reset(); location.assign('/?disconnected=1'); },
@@ -5184,16 +5182,22 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   stream.openedAt = Date.now(); // watchdog grace only; never a receive/liveness watermark
   stateStreamInterest = interest;
   (typeof commandReplayClient === 'function' ? commandReplayClient() : null)?.opened();
-  const seen = () => {
+  const heard = () => {
     stateStreamSeenAt = Date.now();
     stateStreamSeenStream = stream;
     stream.heard = true;
   };
+  const seen = (type, event) => {
+    const data = globalThis.StateDelta.connectionHealth.receive(type, event.data, lastState?.character?.charId);
+    if (!data) return null;
+    heard();
+    return data;
+  };
   stream.addEventListener('heartbeat', (event) => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
-    seen();
     try {
-      const data = JSON.parse(event.data);
+      const data = seen('heartbeat', event);
+      if (!data) return;
       stateDeltaClient?.handle('heartbeat', data);
       if (Number.isFinite(data.timestamp) && data.epoch === undefined && data.seq === undefined) {
         stateStreamSession.degrade?.(); stateStreamWaiting.start(stream);
@@ -5210,13 +5214,13 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   for (const type of ['full', 'delta', 'resync', 'gone'])
     stream.addEventListener(type, (event) => {
       if (stateStream !== stream || stateStreamSession.isTaken() || (type === 'full' && stateStreamWaiting.expireIfDue())) return;
-      seen();
       const receivedAt = Date.now();
       let result = null;
       let data = null;
       pushApplyFailed = false;
       try {
-        data = JSON.parse(event.data);
+        data = seen(type, event);
+        if (!data) return;
         result = stateDeltaClient?.handle(type, data);
         if (!pushApplyFailed && type === 'full' && result === 'full' &&
             Array.isArray(data.f?.inv?.d))
@@ -5239,18 +5243,22 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
     });
   stream.addEventListener('patch', (event) => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
-    seen();
     try {
-      stateDeltaClient?.handle('patch', JSON.parse(event.data));
+      const data = seen('patch', event);
+      if (data) stateDeltaClient?.handle('patch', data);
     } catch {}
   });
   stream.addEventListener('combat', (event) => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
-    seen();
+    // Combat has its own character before state full. Receipt must not wait for module loading or rendering.
+    let data;
+    try {data = JSON.parse(event.data);} catch {return;}
+    if (!data || typeof data !== 'object' || Array.isArray(data) || !(nativeLogCharacterId > 0) || Number(data.cid) !== Number(nativeLogCharacterId)) return;
+    heard();
     const generation = nativeLogGeneration;
     void combatLogReady.then(log => {
       if (stateStream !== stream || stateStreamSession.isTaken() || generation !== nativeLogGeneration) return;
-      const result = log.handle(JSON.parse(event.data), {
+      const result = log.handle(data, {
         characterId: nativeLogCharacterId, generation, taken: stateStreamSession.isTaken(),
       });
       if (['base', 'ev', 'gap'].includes(result)) {
@@ -5262,18 +5270,17 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   // Item facts of the bag slots (P-INVHYDRATE): remembered by item id, no seq and no render of their own unless a shown slot lacks them.
   stream.addEventListener('itemfacts', (event) => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
-    seen();
     try {
-      stateDeltaClient?.handle('itemfacts', JSON.parse(event.data));
+      const data = seen('itemfacts', event);
+      if (data) stateDeltaClient?.handle('itemfacts', data);
     } catch {}
   });
   // Native #55 command rows go directly to the transaction waiters.
   stream.addEventListener('command', (event) => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
-    seen();
     try {
-      const data = JSON.parse(event.data);
-      if (Number(data.characterId) !== Number(lastState?.character?.charId)) return;
+      const data = seen('command', event);
+      if (!data) return;
       globalThis.StateDelta?.commands?.deliver(data);
       if (Number(data.lost) > 0) (typeof commandReplayClient === 'function' ? commandReplayClient() : null)?.lost();
       void reconcilePendingStatCommands();
@@ -5282,9 +5289,8 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   for (const type of ['social','gameplay','voice','service','mail','diary']) stream.addEventListener(type, event => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
     try {
-      const data = JSON.parse(event.data);
-      if (Number(data.characterId) !== Number(lastState?.character?.charId)) return;
-      seen();
+      const data = seen(type, event);
+      if (!data) return;
       if (type === 'social') {
         socialCursor = data.cursor ?? socialCursor;
         if (data.capabilities) {
@@ -5341,7 +5347,7 @@ function restartStatePolling({ loadQuest = true } = {}) {
   // G8L-211: nothing here reads /api/state on a timer; silence detection only.
   streamWatchdog = setInterval(() => {
     if (stateStreamSession.isTaken() || (connectionLock?.isLocked() && !stateStreamWaiting.waiting())) return;
-    if (stateStream?.readyState === 1 && (stateStream.heard || Date.now() - stateStream.openedAt >= 2 * stateStreamHeartbeatMs) && !stateStreamHealthy()) {
+    if (stateStream?.readyState === 1 && (stateStream.heard || Date.now() - stateStream.openedAt >= globalThis.StateDelta.connectionHealth.silenceMs) && !stateStreamHealthy()) {
       stateDeltaClient?.suspend();
       closeStateStreamTemporarily();
       connectionDropped();
@@ -9646,6 +9652,7 @@ async function sendStatIntent(intent, latencyTrace = null) {
   return api('/api/status-point', {
     method: 'POST', command: true, ...scope, headers: { 'content-type': 'application/json' }, latencyTrace,
     body: JSON.stringify({ commandId: intent.commandId, characterId: intent.characterId, stat: intent.stat,
+      ...(intent.amount === undefined ? {} : { amount: intent.amount }),
       ...(statAuthoritativeState.hasStatRevision ? { expectedRevision: statAuthoritativeState.statRevision } : {}) }),
   });
 }
@@ -9700,7 +9707,7 @@ async function processStatCommandQueue(intent) {
   }
   if (scope.isCurrent()) renderStatQueueProjection();
 }
-function addStatusPoint(stat) {
+function addStatusPoint(stat, amount) {
   if (!['str', 'agi', 'vit', 'int', 'dex', 'luk'].includes(stat))
     return Promise.resolve({ accepted: false, reason: 'invalid_stat' });
   const charId = Number(lastState?.character?.charId ?? lastState?.character?.characterId);
@@ -9726,7 +9733,7 @@ function addStatusPoint(stat) {
     }),
     intent = {
       commandId: crypto.randomUUID(),
-      stat,
+      stat, ...(amount === undefined ? {} : { amount }),
       characterId: statCharacterId,
       resolve: resolveIntent,
       experience: statExperience,
@@ -9746,6 +9753,21 @@ function addStatusPoint(stat) {
   void processStatCommandQueue(intent);
   return completion;
 }
+let statInputBatch = null, statInputTimer = null;
+function flushStatInput() {
+  clearTimeout(statInputTimer); statInputTimer = null;
+  const batch = statInputBatch; statInputBatch = null;
+  if (batch?.scope.isCurrent()) void addStatusPoint(batch.stat, batch.amount);
+}
+function collectStatPoint(stat) {
+  const charId = Number(lastState?.character?.charId ?? lastState?.character?.characterId);
+  if (!Number.isSafeInteger(charId)) return;
+  clearTimeout(statInputTimer); statInputTimer = null;
+  if (statInputBatch && (statInputBatch.stat !== stat || !statInputBatch.scope.isCurrent())) flushStatInput();
+  statInputBatch ??= { stat, amount: 0, scope: appCommandScope(charId) };
+  statInputBatch.amount = Math.min(100, statInputBatch.amount + 1);
+  $('#statNotice').textContent = `準備配點（${statInputBatch.amount}）`;
+}
 function stopStatHold() {
   statHoldToken += 1;
   clearTimeout(statHoldDelay);
@@ -9761,6 +9783,7 @@ function stopStatHold() {
   }
   statHoldPointerId = null;
   statHoldButton = null;
+  if (statInputBatch) { clearTimeout(statInputTimer); statInputTimer = setTimeout(flushStatInput, 250); }
 }
 function statHoldInterval(elapsedMs) {
   return Math.max(
@@ -9770,7 +9793,8 @@ function statHoldInterval(elapsedMs) {
 }
 async function continueStatHold(stat, token) {
   if (token !== statHoldToken) return;
-  void addStatusPoint(stat);
+  if (!statInputBatch?.scope.isCurrent()) { stopStatHold(); return; }
+  collectStatPoint(stat);
   if (token !== statHoldToken) return;
   statHoldTimer = setTimeout(
     () => continueStatHold(stat, token),
@@ -9791,7 +9815,7 @@ $('#stats').addEventListener('pointerdown', (event) => {
   try {
     button.setPointerCapture?.(event.pointerId);
   } catch {}
-  addStatusPoint(stat);
+  collectStatPoint(stat);
   statHoldDelay = setTimeout(() => {
     statHoldStartedAt = performance.now();
     continueStatHold(stat, token);

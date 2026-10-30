@@ -127,13 +127,18 @@ test('ends the stream when the session no longer authorizes /api/state', async (
   h.server.close();
 });
 
-test('per-account cap rejects extra streams', async () => {
-  const broker = new StateSseBroker({ relay: nativeTestRelay(), loadState: async () => ({ status: 200, body: {} }), maximumViewersPerAccount: 0 });
-  let status = 0;
-  const response = { writeHead: (code) => { status = code; }, end() {} };
+test('Q7: a new account observer replaces the old stream even for another cid', () => {
+  const broker = new StateSseBroker({ relay: nativeTestRelay(), loadState: async () => ({ status: 200, body: {} }) });
   broker.applySettings({delta: true});
-  assert.equal(broker.subscribe({ response, accountId: 1, characterId: 7, optIn: true }), false);
-  assert.equal(status, 429);
+  const old = fakeResponse(), response = fakeResponse();
+  try {
+    assert.equal(broker.subscribe({ response: old, accountId: 1, characterId: 7, optIn: true, token: 'old-device' }), true);
+    assert.equal(broker.subscribe({ response, accountId: 1, characterId: 8, optIn: true, token: 'new-device' }), true);
+    assert.equal(old.writableEnded, true);
+    assert.equal(old.writes.filter(chunk => chunk.includes('event: taken')).length, 1);
+    assert.equal(broker.viewers.size, 1);
+    assert.equal([...broker.viewers][0].response, response);
+  } finally { for (const viewer of [...broker.viewers]) broker.close(viewer); }
 });
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -165,7 +170,7 @@ test('M1: concurrent explicit result loads are capped globally', async () => {
   let active = 0, peak = 0, done = 0;
   const allDone = Promise.withResolvers(); // 10/23 D31: wait for completion, not wall clock (PR321 gate 9 !== 10 under CPU load)
   const broker = new StateSseBroker({ relay: nativeTestRelay(),
-    minimumLoadIntervalMs: 0, maximumConcurrentWakeLoads: 3, maximumViewersPerAccount: 99, refreshMs: 60_000, heartbeatMs: 60_000,
+    minimumLoadIntervalMs: 0, maximumConcurrentWakeLoads: 3, refreshMs: 60_000, heartbeatMs: 60_000,
     loadState: async (viewer) => {
       active += 1; peak = Math.max(peak, active);
       await sleep(40);

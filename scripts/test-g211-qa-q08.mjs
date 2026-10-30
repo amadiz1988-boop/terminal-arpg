@@ -63,7 +63,7 @@ async function rig(stateOverrides = {}, {deferSocial = false, socialBody = socia
   let resolveSocial;
   const socialResponse = new Promise(resolve => {resolveSocial = resolve;});
   const browser = vm.createContext({setTimeout, clearTimeout, AbortController, console: {error: (...args) => errors.push(args)}, $, stream, stateStream: stream,
-    stateStreamSession: {isTaken: () => false}, seen() {}, renderEventDelta() {}, socialNode: () => ({dataset: {}}),
+    stateStreamSession: {isTaken: () => false}, renderEventDelta() {}, socialNode: () => ({dataset: {}}),
     window: {dispatchEvent() {}}, CustomEvent: class {},
     api: async () => {httpReads++; if (deferSocial) await socialResponse; return structuredClone(socialBody);},
     currentWebInterest: () => 'COMBAT_PAGE', ObservationInterest: {NO_WEB: 'NO_WEB'},
@@ -72,6 +72,7 @@ async function rig(stateOverrides = {}, {deferSocial = false, socialBody = socia
   vm.runInContext(`let authenticated=true,currentCharacterName=${JSON.stringify(account.characterName)},chatReady=false,chatTransportReady=false,chatCapabilities=null,
     currentChatSendChannel='public',socialLoadActive=false,socialCursor=null,socialEvents=[],pendingChatRows=new Map(),lastState={character:{charId:${account.characterId}},derived:{}};`, browser);
   vm.runInContext(read('ops/ro-stack/dashboard/state-delta.js'), browser);
+  vm.runInContext('globalThis.seen = (type, event) => StateDelta.connectionHealth.receive(type, event.data, lastState?.character?.charId);', browser);
   vm.runInContext(read('ops/ro-stack/dashboard/chat-channels.js'), browser);
   // Keep the receipt renderer real; only feed-node creation/filter layout are DOM seams.
   vm.runInContext('applyChatFilter = () => {};\n' + functions(app, ['loadSocialOnce', 'renderSocialDelta', 'isInternalChatEvent', 'pendingChatKey']) + '\n' + auxiliary, browser);

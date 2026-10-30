@@ -112,7 +112,8 @@ export function commonActionDefinitions(inventory, { mutation, stateBindings, st
   if (auxAction) {
     const pushDefinition = (type, name, expectedEvent, declarations, bindings, stateChecks) => ({
       actionId: auxAction.id, sourceHash: auxAction.sourceHash, status: 'READY', name, event: type, expectedEvent, declarations,
-      bindings: { ...stateScreenBindings(), type, stateStream: 'same', stream: 'same', seen() {},
+      initialize: 'globalThis.seen = (type, event) => StateDelta.connectionHealth.receive(type, event.data, lastState?.character?.charId);',
+      bindings: { ...stateScreenBindings(), type, stateStream: 'same', stream: 'same',
         window: { dispatchEvent() {} }, CustomEvent: class { constructor(kind, init) { this.type = kind; this.detail = init?.detail; } },
         ...bindings }, stateChecks });
     definitions.push(

@@ -523,7 +523,14 @@ async function moduleWritePaths() {
       return run;
     },
     huntSettings: () => quiet(createFetchAdapter().putConfig({ expectedRevision: 4, config: {} })),
-    auction: () => quiet(createAuctionClient({ storage: memoryStorage() }).write('watch', { auctionId: 1 })),
+    auction: async server => {
+      const client = createAuctionClient({ storage: memoryStorage() }), before = server.replies.length;
+      client.acceptPush({ accountId: account.accountId, charId: 30, mail: [], attachments: [], items: {} });
+      const run = quiet(client.write('watch', { kind: 'market', id: 1, enabled: true }));
+      for (let turn = 0; turn < 400 && server.replies.length === before; turn += 1) await new Promise(resolve => setImmediate(resolve));
+      client.detach();
+      return run;
+    },
     gacha: () => quiet(createGachaClient({ storage: memoryStorage() }).submit('draw', gachaEntry, { machine: 'x', count: 1 })),
     // voice-message-ui and live-bootstrap keep their transport private; the static check above binds both to stateFetch.
     voiceReport: () => quiet(stateFetch(`/api/social/voice/${randomUUID()}/report`, postJson({ reason: 'spam' }))),
