@@ -328,8 +328,13 @@ export async function topBarChecks({transform} = {}) {
       // content edge instead: at inset 0 the old env-only padding put it at 62px, underneath the 63px top group.
       await pwa.locator('#game .tabs [data-tab="equipment"]').click();
       await pwa.waitForFunction(() => document.getElementById('equipment').classList.contains('active'));
+      // mobile-nav.js aligns the opened page in the next frame (smooth scroll, then follows size changes for 4s until the player scrolls).
+      // Let that frame run, end the follow the way a player does (a wheel), then pin to the top and assert it directly: waiting for
+      // scrollY === 0 raced the late alignment and, under a mutant, timed out instead of failing an assertion.
+      await pwa.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+      await pwa.mouse.wheel(0, -1);
       await pwa.evaluate(() => scrollTo({top: 0, behavior: 'instant'}));
-      await pwa.waitForFunction(() => scrollY === 0);
+      assert.equal(await pwa.evaluate(() => scrollY), 0, `page pinned to the top before measuring its content edge at inset ${inset}`);
       const content = await box(pwa, '#equipment');
       assert.ok(content.top >= m.bar.bottom, `PWA page content clears the actual top group at inset ${inset}: ${content.top} >= ${m.bar.bottom}`);
       console.log('PWA-CONTENT', JSON.stringify({inset, contentTop: content.top, topGroupBottom: m.bar.bottom}));
