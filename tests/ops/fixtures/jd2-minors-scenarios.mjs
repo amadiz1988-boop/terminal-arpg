@@ -17,3 +17,18 @@ export async function cleanupLast() {
   } finally { release.resolve(); await work; }
   assert.deepEqual(f.boundaryErrors, []);
 }
+
+export async function kickDuringCleanup() {
+  const f = harness(), entered = deferred(), release = deferred(); let first = true;
+  f.seed(1);
+  f.setBeforeQuery(async ({sql}) => {
+    if (first && sql.startsWith('DELETE FROM persistent_agent_command')) {
+      first = false; entered.resolve(); await release.promise;
+    }
+  });
+  const work = f.executor.kick(7); await entered.promise;
+  f.seed(2); const again = f.executor.kick(7); release.resolve();
+  await Promise.all([work, again]); await f.executor.idle();
+  assert.deepEqual(f.frames.map(frame => frame.command.commandId), [commandId(1), commandId(2)], 'JD2_KICK_DURING_CLEANUP');
+  assert.deepEqual(f.boundaryErrors, []);
+}

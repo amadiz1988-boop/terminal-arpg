@@ -107,19 +107,23 @@ export function createWebOwnCommandExecutor({ pool, push, handlers, clock = Date
     }
   }
   async function drainCharacter(cid, state) {
-    try {
-      const deleted = await query(`DELETE FROM persistent_agent_command WHERE char_id=? AND action IN (${actionSql()}) AND command_status IN ('CONFIRMED','REJECTED') AND confirmed_at<DATE_SUB(CURRENT_TIMESTAMP(3), INTERVAL ? DAY) LIMIT ?`, [cid, retentionDays, recoverMax]);
-      metrics.cleaned += deleted.affectedRows;
-    } catch (error) { metrics.errors++; report('WEB_OWN_CLEANUP_FAILED', error); }
     do {
-      state.again = false;
-      const rows = state.rows ?? await query(`SELECT ${scanFields} FROM persistent_agent_command WHERE char_id=? AND command_status='QUEUED' AND action IN (${actionSql()}) ORDER BY command_seq LIMIT ?`, [cid, 16]);
-      const recovering = state.rows !== null;
-      state.rows = null;
-      for (const command of rows) await execute(command);
-      // Continue a full batch, but never turn a persistent SQL failure into an
-      // unbounded retry. The next kick/reconnect/startup owns recovery instead.
-      if (!recovering && rows.length === 16) state.again = true;
+      do {
+        state.again = false;
+        const rows = state.rows ?? await query(`SELECT ${scanFields} FROM persistent_agent_command WHERE char_id=? AND command_status='QUEUED' AND action IN (${actionSql()}) ORDER BY command_seq LIMIT ?`, [cid, 16]);
+        const recovering = state.rows !== null;
+        state.rows = null;
+        for (const command of rows) await execute(command);
+        // Continue a full batch, but never turn a persistent SQL failure into an
+        // unbounded retry. The next kick/reconnect/startup owns recovery instead.
+        if (!recovering && rows.length === 16) state.again = true;
+      } while (state.again);
+      // Maintenance cannot hold this drain's results hostage. A kick received
+      // during cleanup still owns another pass before the chain is released.
+      try {
+        const deleted = await query(`DELETE FROM persistent_agent_command WHERE char_id=? AND action IN (${actionSql()}) AND command_status IN ('CONFIRMED','REJECTED') AND confirmed_at<DATE_SUB(CURRENT_TIMESTAMP(3), INTERVAL ? DAY) LIMIT ?`, [cid, retentionDays, recoverMax]);
+        metrics.cleaned += deleted.affectedRows;
+      } catch (error) { metrics.errors++; report('WEB_OWN_CLEANUP_FAILED', error); }
     } while (state.again);
   }
   function finishIdle() {
