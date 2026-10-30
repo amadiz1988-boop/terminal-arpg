@@ -5243,9 +5243,11 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   });
   stream.addEventListener('combat', (event) => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
-    // Combat can precede the state full; its own projection validates the character and generation.
+    // Combat has its own character before state full. Receipt must not wait for module loading or rendering.
     let data;
     try {data = JSON.parse(event.data);} catch {return;}
+    if (!data || typeof data !== 'object' || Array.isArray(data) || Number(data.cid) !== Number(nativeLogCharacterId)) return;
+    heard();
     const generation = nativeLogGeneration;
     void combatLogReady.then(log => {
       if (stateStream !== stream || stateStreamSession.isTaken() || generation !== nativeLogGeneration) return;
@@ -5253,7 +5255,6 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
         characterId: nativeLogCharacterId, generation, taken: stateStreamSession.isTaken(),
       });
       if (['base', 'ev', 'gap'].includes(result)) {
-        heard();
         nativeLogSyncedAt = Date.now();
         renderNativeLogFreshness();
       }

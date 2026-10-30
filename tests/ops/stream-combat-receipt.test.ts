@@ -102,6 +102,15 @@ it('foreign events, stale transport and TAKEN cannot render or refresh health', 
   expect(h.rows).toHaveLength(0);
 });
 
+it('malformed JSON and non-object combat cannot refresh health', async () => {
+  const h = client(null), source = h.sources[0];
+  source.listeners.get('combat')!({data: '{'});
+  for (const frame of [null, [], 1, 'text', {cid: 99}]) source.emit(frame);
+  await h.settle();
+  expect(h.c.received()).toBe(0);
+  expect(h.rows).toHaveLength(0);
+});
+
 it('late generation callbacks cannot render or rewrite their earlier receipt', async () => {
   const h = client(null, {delay: true});
   h.sources[0].emit(base()); h.sources[0].emit(events([item(1)]));
