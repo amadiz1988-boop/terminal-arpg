@@ -60,7 +60,7 @@ export class TcpHubTransport {
     // Re-SUB pacing after a (re)connect: ids still to send, and the SUBs sent but not answered yet (id -> time sent).
     this.resubQueue = new Set();
     this.inFlight = new Map();
-    this.metrics = { reconnects: 0, connects: 0, badLines: 0, pings: 0, silenceResets: 0, subTimeouts: 0 };
+    this.metrics = { reconnects: 0, connects: 0, badLines: 0, pings: 0, silenceResets: 0, subTimeouts: 0, hintsUnsent: 0, hintsDropped: 0 };
   }
 
   onEvent(listener) {
@@ -150,6 +150,13 @@ export class TcpHubTransport {
   }
 
   requestSnapshot(characterId) { return this.connected ? this.send(`SNAP ${characterId}`) : false; }
+
+  hintCommand(characterId) {
+    if (!Number.isSafeInteger(characterId) || characterId < 1 || characterId > 4294967295) return false;
+    if (!this.connected || !this.socket) { this.metrics.hintsUnsent += 1; return false; }
+    if (this.blocked) { this.metrics.hintsDropped += 1; return false; }
+    return this.send(`CMD ${characterId}`);
+  }
 
   send(line) {
     if (!this.connected || !this.socket) return false;
@@ -443,6 +450,8 @@ export class PaNotifyRelay {
     if (!first || first.seq > lastSeq + 1) return null;
     return channel.ring.filter((entry) => entry.seq > lastSeq);
   }
+
+  hintCommand(characterId) { return this.transport.hintCommand(characterId); }
 
   requestSnapshot(characterId, { connect = false } = {}) {
     const channel = this.channels.get(characterId);

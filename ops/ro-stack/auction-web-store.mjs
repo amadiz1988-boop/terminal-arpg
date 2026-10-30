@@ -107,14 +107,14 @@ export function createAuctionWebStore(pool, { textCleanupQueue = false, playerTe
         for (const c of cleanup) {
           const payload = JSON.stringify({ accountId: account.accountId, requestId: body.requestId, recipientId: c.recipientId });
           const hash = createHash('sha256').update(`auction_mail_prune\0${account.characterId}\0${payload}`).digest('hex');
-          await enqueueCommand(serverCommandGrant('auction.prune', 'auction_mail_prune'), {
+          const [inserted] = await enqueueCommand(serverCommandGrant('auction.prune', 'auction_mail_prune'), {
             commandId: c.commandId, charId: account.characterId, action: 'auction_mail_prune', payload, payloadHash: hash, expectedRevision: 0,
           }, { sql: db.query.bind(db), parameterized: true });
+          if (inserted.affectedRows === 1) queuedCleanup = true;
         }
-        queuedCleanup = cleanup.length > 0;
         return receipt;
       });
-      if (queuedCleanup) wake();
+      if (queuedCleanup) wake(account.characterId);
       // Delivered mail remains delivered even if cleanup/readback is unavailable.
       let cleanupPending = true;
       let db;
