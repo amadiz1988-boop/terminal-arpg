@@ -6,6 +6,8 @@ import {createHook} from 'node:async_hooks';
 import {createServer, request as httpRequest} from 'node:http';
 import {once} from 'node:events';
 import {trackStateLoadQuery} from '../ops/ro-stack/state-load-context.mjs';
+import mysql from 'mysql2/promise';
+import {createDashboardDatabase} from '../ops/ro-stack/dashboard-db.mjs';
 
 // D5-A: DECISIONS.md 2026-10-30, SQL-preauth C is not the viewer limit.
 const busy = response => {
@@ -83,6 +85,30 @@ test('nested cache loader failure cannot release a still-running tracked SQL que
 });
 
 const row = id => [id, 'user', 'M', id, 'hero', 0, 0, 0, 1000000, 'NULL', 0, 1, 1, 'NULL'].join('\t');
+
+test('real acquisition timeout cannot return a slot before the raw pool waiter settles', {timeout: 15_000}, async t => {
+  const held = barrier(); let acquisitions = 0, queries = 0, releases = 0;
+  const connection = {query: async () => {queries++; return [[row(1).split('\t')]];}, release() {releases++;}};
+  t.mock.method(mysql, 'createPool', () => ({
+    getConnection: () => ++acquisitions === 1 ? held.promise : Promise.resolve(connection), end: async () => {},
+  }));
+  t.mock.timers.enable({apis: ['setTimeout']});
+  const db = createDashboardDatabase({acquireTimeoutMs: 5});
+  const h = routeFixture({concurrency: '1', auth: statement => db.queryText(statement)});
+  t.after(async () => {held.resolve(connection); await h.drain(); h.close(); await db.close();});
+  const first = h.attempt(); await new Promise(setImmediate);
+  assert.equal(acquisitions, 1);
+  t.mock.timers.tick(5); await new Promise(setImmediate);
+  const refused = h.attempt(); await new Promise(setImmediate); busy(refused.response);
+  assert.equal(acquisitions, 1, 'expired acquire still owns admission until the driver settles');
+  held.resolve(connection); await first.done; await refused.done;
+  assert.equal(first.response.statusCode, 400);
+  assert.equal(queries, 0, 'expired acquisition must never execute late SQL');
+  assert.equal(releases, 1);
+  const next = h.attempt(); await next.done;
+  assert.equal(next.response.statusCode, 200);
+  assert.equal(queries, 1);
+});
 
 test('N=1000 overlapping public route attempts start exactly C SQL, with no timer or waiting chain', {timeout: 15_000}, async t => {
   const held = barrier(); let cold = 0, timers = 0;
