@@ -5,6 +5,7 @@ import {functionSource, between} from './g211-tt/dashboard-slice.mjs';
 import * as queryMonitor from '../../ops/ro-stack/dashboard-query-monitor.mjs';
 import {createWebAuthSession} from '../../ops/ro-stack/web-auth-session.mjs';
 import {StateSseBroker} from '../../ops/ro-stack/state-sse.mjs';
+import {ObservationInterest} from '../../ops/ro-stack/web-observation.mjs';
 import {nativeTestRelay} from '../g211-notify-fixtures.mjs';
 import {httpErrorStatus} from '../../ops/ro-stack/http-error-status.mjs';
 import {codedErrorBody} from '../../ops/ro-stack/password-account-gate.mjs';
@@ -31,6 +32,8 @@ export function barrier() {
 
 export function routeFixture({concurrency = '2', poolSize = 8, auth, cache = async () => {}} = {}) {
   const calls = [], warnings = [], completions = [], requests = [];
+  // combat-stream sinks: the only side effects a late (already disconnected) request could still cause.
+  const combat = {presence: [], subscribed: []};
   let nextId = 1;
   const broker = new StateSseBroker({relay: nativeTestRelay(), heartbeatMs: 60_000,
     loadState: async () => { throw Error('unexpected state SQL'); }});
@@ -72,11 +75,14 @@ export function routeFixture({concurrency = '2', poolSize = 8, auth, cache = asy
     prepareCanonicalConfig: async () => null, instancesRoot: "",
     googleAccountAuth: {view: async () => ({})},
     stateSseBroker: broker, stateSseRollout: {settings: async () => ({enabled: true, delta: true})},
-    securityHeaders: {}, cookie: () => null, tokenHash: token => token, validWebViewerId: () => false,
+    securityHeaders: {}, cookie: () => null, tokenHash: token => token, validWebViewerId: value => String(value ?? '').startsWith('viewer-'),
     isAdminSurfaceHost: () => false, publicObservationPolicy: () => ({}),
     queryCharacter: async () => ({}), queryEquipment: async () => [],
     accountCharacterReleaseUsed: async () => false, accountHasPassword: async () => true,
-    characterAutonomyEligibility: () => ({}), combatSseStateForAccount: async () => ({}),
+    characterAutonomyEligibility: () => ({}), combatSseStateForAccount: async () => ({eligible: true}),
+    instanceId: accountId => 'instance-' + accountId,
+    ObservationInterest, updateWebPresence: async (account, viewerId) => {combat.presence.push(viewerId);},
+    combatSseBroker: {subscribe: async options => {combat.subscribed.push(options.viewerId); return true;}},
     webExperienceTelemetry: {publicConfig: () => ({})},
     admissionVerdict, httpErrorStatus, codedErrorBody, withLegacyHandlerNativeWaitPermit, assertHandlerNativeWaitAllowed,
     json(response, status, body, headers = {}) {
@@ -97,7 +103,7 @@ export function routeFixture({concurrency = '2', poolSize = 8, auth, cache = asy
     completions.push(done);
     return done;
   };
-  return {calls, warnings, broker, requests, run,
+  return {calls, warnings, broker, combat, requests, run,
     async drain() { await Promise.allSettled(completions); },
     close() { for (const viewer of broker.viewers) broker.close(viewer); },
     attempt(path = '/api/state-stream?delta=1', {token = 'ok'} = {}) {

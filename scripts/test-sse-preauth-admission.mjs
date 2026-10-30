@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {barrier, routeFixture} from './lib/sse-preauth-route-fixture.mjs';
 import {WEB_ADMISSION_REASONS} from './g211-tt/registers.mjs';
+import {ObservationInterest} from '../ops/ro-stack/web-observation.mjs';
 import {createHook} from 'node:async_hooks';
 import {createServer, request as httpRequest} from 'node:http';
 import {once} from 'node:events';
@@ -183,6 +184,25 @@ for (const event of ['close', 'error']) test(`client ${event} during cold cache 
   const refused = h.attempt(); await new Promise(setImmediate); busy(refused.response); await refused.done;
   held.resolve(); await first.done;
   assert.equal(h.broker.viewers.size, 0);
+  const next = h.attempt(); await next.done; assert.equal(next.response.statusCode, 200);
+});
+
+// state-sse.mjs subscribe() now refuses a closed request itself (#490), so only combat-stream, whose broker has
+// no such guard, still depends on the route-level disconnect check after sessionAccount returns.
+const combatPath = '/api/combat-stream?viewer=viewer-1&interest=' + ObservationInterest.COMBAT_PAGE;
+for (const event of ['close', 'error']) test(`client ${event} after cold cache returns cannot write presence or subscribe combat-stream`, {timeout: 15_000}, async t => {
+  const held = barrier(), entered = barrier(); let hold = false;
+  // C=2 so a leaked slot fails the final assertion quickly instead of hanging the held attempt.
+  const h = routeFixture({concurrency: '2', cache: () => hold ? (entered.resolve(), held.promise) : undefined});
+  t.after(async () => {held.resolve(); await h.drain(); h.close();});
+  const live = h.attempt(combatPath); await live.done;
+  assert.deepEqual([h.combat.presence, h.combat.subscribed], [['viewer-1'], ['viewer-1']], 'a connected client does subscribe');
+  hold = true;
+  const first = h.attempt(combatPath); await entered.promise;
+  first.request.socket.destroyed = true; first.response.destroyed = true;
+  first.response.on('error', () => {}); first.response.emit(event, Error('disconnect'));
+  held.resolve(); await first.done;
+  assert.deepEqual([h.combat.presence, h.combat.subscribed], [['viewer-1'], ['viewer-1']], 'disconnected request adds nothing');
   const next = h.attempt(); await next.done; assert.equal(next.response.statusCode, 200);
 });
 
