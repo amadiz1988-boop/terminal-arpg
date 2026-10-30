@@ -8,7 +8,7 @@ import { activeRequestIntent, noteWorldRead, noteWrite, currentDatabaseWriteKey 
 import { createDatabaseWriteAdmission } from './database-write-admission.mjs';
 import { admissionVerdict, withAdmission } from './command-admission-mark.mjs';
 import { createCommandReplay } from './command-replay.mjs';
-import {createQueryCounter, databaseQueueFull, directLoopbackRequest, queryCounterResponse, queueFullResponse} from './dashboard-query-monitor.mjs';
+import {createQueryCounter, databaseQueueFull, DB_QUEUE_FULL_REPLY, directLoopbackRequest, queryCounterResponse, queueFullResponse} from './dashboard-query-monitor.mjs';
 import {createPushReadModel, createConnectionChatCache, createConnectionObservationCache, restrictChatCapability} from './dashboard-push-read-model.mjs';
 // P-IR-0: the shared 補給中 wing check, also loaded by the browser (globalThis.SupplyTravelGuard).
 // P-ASYNC-1: the same check refuses town travel (not the hub) and character reset.
@@ -8823,37 +8823,48 @@ async function handleDashboardRequest(request, response) {
     }
     supportRequestContext ??= supportContextFromAccount(account);
     if (url.pathname === '/api/session') {
-      const discord = await discordAccountAuth.view(account);
-      const google = await googleAccountAuth.view(account);
       const sessionView = String(url.searchParams.get('view') ?? 'full');
       const entryView = sessionView === 'entry';
-      const character = entryView && account?.characterId
+      const accountView = account
+        ? {
+            accountId: account.accountId,
+            username: account.username,
+            sex: account.sex,
+            characterId: account.characterId,
+            characterName: account.characterName,
+            classId: account.classId,
+            hair: account.hair,
+            hairColor: account.hairColor,
+            baseLevel: account.baseLevel,
+            jobLevel: account.jobLevel,
+            adminSurface: isAdminSurfaceHost(request),
+          }
+        : null;
+      const supportSession = supportRequestContext
+        ? supportContextView(supportRequestContext)
+        : null;
+      if (!entryView) {
+        // F146: only entry carries the login bootstrap (links, credentials, rollout, policy). Any other view is the
+        // character-select equipment read: classify first, admit against the pool's own limit, then one inventory read.
+        // The character comes from the session only, never from the request.
+        let equipment = [];
+        if (account?.characterId) {
+          if (databasePool.saturated())
+            return json(response, DB_QUEUE_FULL_REPLY.status, DB_QUEUE_FULL_REPLY.body, DB_QUEUE_FULL_REPLY.headers);
+          equipment = await queryEquipment(account.characterId);
+        }
+        return json(response, 200, { account: accountView, supportSession, equipment });
+      }
+      const discord = await discordAccountAuth.view(account);
+      const google = await googleAccountAuth.view(account);
+      const character = account?.characterId
         ? await queryCharacter(account.accountId, account.characterId)
         : null;
-      const equipment = !entryView && account?.characterId
-        ? await queryEquipment(account.characterId)
-        : [];
       return json(response, 200, {
-        account: account
-          ? {
-              accountId: account.accountId,
-              username: account.username,
-              sex: account.sex,
-              characterId: account.characterId,
-              characterName: account.characterName,
-              classId: account.classId,
-              hair: account.hair,
-              hairColor: account.hairColor,
-              baseLevel: account.baseLevel,
-              jobLevel: account.jobLevel,
-              adminSurface: isAdminSurfaceHost(request),
-            }
-          : null,
-        supportSession: supportRequestContext
-          ? supportContextView(supportRequestContext)
-          : null,
-        ...(entryView ? { character } : {}),
-        ...(entryView && account
+        account: accountView,
+        supportSession,
+        character,
+        ...(account
           ? {
               characterRelease: { used: await accountCharacterReleaseUsed(account.accountId) },
               credentials: {
@@ -8864,9 +8875,8 @@ async function handleDashboardRequest(request, response) {
               characterAutonomy: characterAutonomyEligibility({ google, discord }),
             }
           : {}),
-        ...(entryView ? {} : { equipment }),
         observationPolicy: publicObservationPolicy(),
-        combatSse: entryView ? null : await combatSseStateForAccount(account, null),
+        combatSse: null,
 
         webExperienceTelemetry: webExperienceTelemetry.publicConfig(account ?? {}),
         discord,
