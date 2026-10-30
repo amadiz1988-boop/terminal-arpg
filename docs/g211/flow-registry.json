@@ -737,6 +737,7 @@
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/app.js","key":"timeout::setTimeout(() => rays.remove(), delay + 450);","flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/app.js","key":"timeout::setTimeout(() => toast.classList.add('hidden'), 3000);","flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/app.js","key":"timeout::setTimer: (fn, ms) => setTimeout(fn, ms),","n":2,"flow":"F012"},
+  {"kind":"client-timer","file":"ops/ro-stack/dashboard/app.js","key":"timeout::if (statInputBatch) { clearTimeout(statInputTimer); statInputTimer = setTimeout(flushStatInput, 250); }","flow":"F040"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/app.js","key":"timeout::statHoldDelay = setTimeout(() => {","flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/app.js","key":"timeout::statHoldTimer = setTimeout(","flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/app.js","key":"timeout::worldMapTravelBlockTimer = setTimeout(releaseWorldMapTravelBlock, 3000);","flow":"UI"},

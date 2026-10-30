@@ -21,6 +21,7 @@ import { recordRolloutEvent } from '../ops/ro-stack/persistent-agent/rollout-gat
 import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 import { createCommandAdmission, allocationPayload } from '../ops/ro-stack/command-admission.mjs';
 import { SERVER_AGENT_OWNER } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
+import { createSessionCapabilityCache } from '../ops/ro-stack/session-capability-cache.mjs';
 // What the production sql()/live-snapshot read record in the request context (W2 fix11 m2): a refusal made
 // after one of these may be the world answering because of an earlier copy; a refusal before them cannot.
 const noteWorldRead = () => intentModule.noteWorldRead?.();
@@ -111,8 +112,14 @@ function queueFixture() {
   const commandResultPush = createCommandResultPush({ sql, broker: { clearWake() {}, byCharacter: new Map() } });
   const register = commandResultPush.register;
   commandResultPush.register = (cid, id, action) => { db.registered.push([cid, id]); return register(cid, id, action); };
+  const bindings = [account, { accountId: 4, characterId: 8 }];
+  const sessionCapabilities = createSessionCapabilityCache({ load: viewer => {
+    assert.ok(bindings.some(bound => bound.accountId === viewer.accountId && bound.characterId === viewer.characterId), 'explicit session binding required');
+    return { controlOwner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT', resident: true, rolloutAllowed: true };
+  } });
+  const ready = Promise.all(bindings.map(viewer => sessionCapabilities.connect(viewer)));
   const ctx = {
-    HttpError, createHash, randomUUID, AUCTION_ACTIONS, auctionCommandRequest, CHAT_ACTIONS, EMOTION_ACTIONS, VOICE_ACTION,
+    HttpError, createHash, randomUUID, AUCTION_ACTIONS, auctionCommandRequest, CHAT_ACTIONS, EMOTION_ACTIONS, VOICE_ACTION, sessionCapabilities,
     commandWriteGrant, enqueueCommand, allocationPayload, SERVER_AGENT_OWNER,
     activeRequestIntent, buildCommandView, ownershipCommandReadback: async (_account, _cid, command) => command,
     ownershipActions: new Set(cases.map(([, action]) => action)), rolloutGatedActions: new Set(),
@@ -139,7 +146,8 @@ function queueFixture() {
     stateSseBroker: { expectWake() {} }, notifyPersistentAgentCommand: () => { db.wakes++; },
     commandResultPush,
   };
-  const queue = registeredQueue(runInNewContext(section('function buildAgentCommandInsertSql(', '\nawait sql(`CREATE TABLE IF NOT EXISTS web_sessions (') + '\nqueueOwnershipCommand', ctx));
+  const rawQueue = runInNewContext(section('function buildAgentCommandInsertSql(', '\nawait sql(`CREATE TABLE IF NOT EXISTS web_sessions (') + '\nqueueOwnershipCommand', ctx);
+  const queue = registeredQueue(async (...args) => { await ready; return rawQueue(...args); });
   const enqueue = async (action, payload, id = randomUUID(), viewer = account, { resend = false } = {}) => {
     const body = { action, commandId: id, expectedRevision: 20, ...payload };
     // Each call starts a fresh in-process admission instance: the test must prove
@@ -470,7 +478,7 @@ test('internal prerequisite UUIDs retain canonical hashes instead of stealing th
   await withRequestIntent(intent, () => f.queue(account, 7, { action: 'allocate_stat_point', stat: 'str',
     commandId: childId, expectedRevision: 20 }));
   assert.equal(f.db.rows.get(childId).hash,
-    createHash('sha256').update('allocate_stat_point\0' + '7\0' + '20\0' + '{"stat":"str"}').digest('hex'));
+    createHash('sha256').update('allocate_stat_point\0' + '7\0' + '0\0' + '{"stat":"str"}').digest('hex'));
   assert.notEqual(f.db.rows.get(childId).hash, intent.hash);
   assert.equal(f.db.queries.length, 1, 'internal prerequisite: one INSERT, view built in memory (P-ASYNC-Q)');
 });

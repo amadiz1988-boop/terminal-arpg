@@ -4,7 +4,10 @@
 // (docs/g211/native-contract/persistent_agent_commands.json, strictUnknownFields), the same rule Native applies.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { canonicalConfigPath, prepareCanonicalConfig, readPreparedCanonicalConfig } from '../ops/ro-stack/dashboard/config-storage.mjs';
 import { createHash, randomUUID } from 'node:crypto';
 import vm from 'node:vm';
 import { COMMAND_TABLE } from '../ops/ro-stack/command-table.mjs';
@@ -245,11 +248,51 @@ for (const [path, id] of [['/api/grind-target', 'hunt.target'], ['/api/world-map
   });
 }
 
-test('connect loads the cache and the relay pushes update it (dashboard wiring)', () => {
+test('connect loads the cache and the relay pushes update it (dashboard wiring)', async () => {
   assert.match(dashboard, /sessionCapabilities\.connect\(account\)/);
   assert.match(dashboard, /sessionCapabilities\.accept\(event\)/);
   assert.match(dashboard, /enqueue: \(account, charId, body, payload\) => queueOwnershipCommand\(account, charId, body, payload\),/);
-  assert.match(dashboard, /farmProfile: async \(account\) => withoutMap\(await buildCanonicalFarmRules\(account, HUNT_FARM_BASE\)\)/);
+  const instancesRoot = mkdtempSync(fileURLToPath(new URL('../../r3-d31-hunt-', import.meta.url)));
+  try {
+    const options = { instancesRoot, accountId: AID, characterId: CID };
+    const config = defaultCanonicalConfig();
+    config.combat.attack.distance = 7;
+    config.combat.attack.maxDistance = 9;
+    const path = canonicalConfigPath(instancesRoot, AID, CID);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, JSON.stringify(config));
+    let deps;
+    class HttpError extends Error { constructor(statusCode, message) { super(message); this.statusCode = statusCode; } }
+    const begin = dashboard.indexOf('const commandAdmission = createCommandAdmission(');
+    const end = dashboard.indexOf('\nconst commandRow =', begin);
+    const builder = dashboard.indexOf('async function buildCanonicalFarmRules(');
+    const builderEnd = dashboard.indexOf('\nasync function nativeSupplyServicePlan(', builder);
+    assert.ok(begin > 0 && end > begin && builder > 0 && builderEnd > builder);
+    vm.runInNewContext(`${dashboard.slice(builder, builderEnd)}\n${dashboard.slice(begin, end)}`, {
+      createCommandAdmission: value => { deps = value; return {}; }, sessionCapabilities: {},
+      instancesRoot, readPreparedCanonicalConfig, HttpError, withoutMap, HUNT_FARM_BASE, resolveFarmExecutionProfile,
+      loadCanonicalConfig: () => assert.fail('admission must consume prepared memory, not load config'),
+      nativeSupplyPolicyCommandEnabled: true, nativeSupplyPolicy: () => ({}),
+      nativeSupplyServicePlan: async () => ({ shopServiceRoute: [{ map: 'g8l_hub', x: 14, y: 19 }], shopNpcName: 'G8L_HubMerchant' }),
+      nativeDeathSupplyServicePlan: async () => ({}),
+    });
+    await assert.rejects(deps.farmProfile(ACCOUNT), { statusCode: 503, message: 'PLAYER_CONFIG_UNAVAILABLE' });
+    await prepareCanonicalConfig(options);
+    config.combat.attack.distance = 8;
+    writeFileSync(path, JSON.stringify(config)); // The press must use prepared 7, not the now-different disk value.
+    const profile = await deps.farmProfile(ACCOUNT);
+    assert.deepEqual({ lootEnabled: profile.lootEnabled, skillEnabled: profile.skillEnabled, skillId: profile.skillId,
+      survivalEnabled: profile.survivalEnabled, deathRecoveryEnabled: profile.deathRecoveryEnabled,
+      attackDistance: profile.attackDistance, attackMaxDistance: profile.attackMaxDistance },
+    { lootEnabled: true, skillEnabled: false, skillId: 0, survivalEnabled: true, deathRecoveryEnabled: true,
+      attackDistance: 7, attackMaxDistance: 9 });
+    assert.equal(profile.targetMap, undefined, 'the prepared farm profile carries no map');
+    nativeAccepts('hunt', { intentVersion: 2, farmProfile: profile });
+    await assert.rejects(deps.farmProfile({ ...ACCOUNT, accountId: AID + 1 }),
+      { statusCode: 503, message: 'PLAYER_CONFIG_UNAVAILABLE' });
+  } finally {
+    rmSync(instancesRoot, { recursive: true, force: true });
+  }
   assert.deepEqual({ ...HUNT_FARM_BASE }, { lootEnabled: true, skillEnabled: undefined, skillId: 0, survivalEnabled: true, deathRecoveryEnabled: true });
 });
 
