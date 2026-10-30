@@ -4,9 +4,7 @@ import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:
 import {tmpdir} from 'node:os';
 import {dirname, join} from 'node:path';
 import {createRequire} from 'node:module';
-// @ts-expect-error plain .mjs runner
 import {parseShard, shardStages, stages} from '../../scripts/run-notify-suite.mjs';
-// @ts-expect-error plain .mjs decision script
 import {decideSkip} from '../../scripts/ci-skip-decision.mjs';
 
 const {load} = createRequire(import.meta.url)('js-yaml') as {load: (input: string) => unknown};
@@ -139,14 +137,30 @@ describe('ci.yml fast lane then parallel lanes: nothing that ran before is dropp
     expect(String(lanes.strategy?.['fail-fast'])).toContain("github.event_name == 'pull_request'");
   });
 
-  it('the matrix covers npm test and every notify shard exactly once', () => {
-    const include = workflow.jobs.test.strategy!.matrix.include;
-    const shards = include.map(row => row.shard).filter(Boolean);
-    const count = Number(shards[0].split('/')[1]);
-    expect([...shards].sort()).toEqual(Array.from({length: count}, (_, i) => `${i + 1}/${count}`));
-    expect(include.filter(row => row.lane === 'npmtest')).toHaveLength(1);
+  it('the two lanes are complementary halves: every notify shard and every vitest shard runs exactly once', () => {
+    const job = workflow.jobs.test;
+    const include = job.strategy!.matrix.include;
+    for (const key of ['notify', 'vitest']) {
+      const shards = include.map(row => row[key]);
+      const count = Number(shards[0].split('/')[1]);
+      expect(count).toBe(include.length);
+      expect([...shards].sort()).toEqual(Array.from({length: count}, (_, i) => `${i + 1}/${count}`));
+    }
     expect(new Set(include.map(row => row.lane)).size).toBe(include.length);
-    expect(allRuns.some(run => run.includes('npm run test:g211-notify -- --shard ${{ matrix.shard }}'))).toBe(true);
+    expect(allRuns.some(run => run.includes('npm run test:g211-notify -- --shard ${{ matrix.notify }}'))).toBe(true);
+    expect(allRuns.some(run => run.includes('npm test -- --maxWorkers=2 --shard=${{ matrix.vitest }}'))).toBe(true);
+    const guard = job.steps.find(step => step.name?.startsWith('Handler Native-wait guard'))!;
+    const lane = /matrix\.lane == '(\w+)'/.exec(guard.if!)![1];
+    expect(include.filter(row => row.lane === lane)).toHaveLength(1);
+  });
+
+  it('a lane stops at its first red step but still honours cancellation and the snapshot gate', () => {
+    for (const name of ['notify（test:g211-notify）', 'npmtest（npm test）']) {
+      const step = workflow.jobs.test.steps.find(candidate => candidate.name === name)!;
+      expect(step.if, name).toContain('success()');
+      expect(step.if, name).toContain('!cancelled()');
+      expect(step.if, name).toContain("steps.native-snapshot.outcome == 'success'");
+    }
   });
 
   it('every job that touches the Native snapshot cleans up its own, uniquely named one', () => {
@@ -154,6 +168,7 @@ describe('ci.yml fast lane then parallel lanes: nothing that ran before is dropp
       const snapshot = job.steps.find(step => step.name?.startsWith('Native 原始碼快照'));
       if (!snapshot) continue;
       expect(snapshot.run, name).toContain('NATIVE_SNAPSHOT_TAG');
+      expect(snapshot.run, `${name}: same snapshot script as the test job`).toBe(workflow.jobs.test.steps.find(step => step.name?.startsWith('Native 原始碼快照'))!.run);
       const cleanup = job.steps.find(step => step.name === '移除 Native 快照');
       expect(cleanup?.if, name).toBe('always()');
       expect(cleanup?.run, name).toContain('NATIVE_SNAPSHOT_TAG');
