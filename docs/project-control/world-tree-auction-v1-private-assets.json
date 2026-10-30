@@ -3,9 +3,9 @@
   "schemaVersion": 1,
   "publicGitTracked": false,
   "manifestSha256": "83efbf99ca436e9753f80fd2dae12167efd624f1ddb293d02e269efbc11e31d7",
-  "fileCount": 42,
-  "totalBytes": 110070036,
-  "assetTreeSha256": "888d48dfeddd893c421df6d220bc30912b917d392bc4a04a64e8959b7f27d4e5",
+  "fileCount": 54,
+  "totalBytes": 127468071,
+  "assetTreeSha256": "e5be1e5ac67cedfd243ec5e7d040ef83ae4e19348965badefacd287255293d72",
   "verification": "FILE_EXISTENCE_SIZE_SHA256_AND_WEEKDAY_PLAYLIST_ONLY",
   "mediaDecode": "NOT_MEASURED",
   "redistributionLicense": {
@@ -320,6 +320,48 @@
       "sourceKind": "USER_PROVIDED_MANIFEST"
     },
     {
+      "path": "npcs/dracolina/anim.mp4",
+      "bytes": 2180679,
+      "sha256": "1aebce463669a40211dc33c1454de45289dbf5c4ad3a8a38e0995cf59a63ae1e",
+      "role": "film",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/dracolina/idle.png",
+      "bytes": 2424864,
+      "sha256": "f54b59cfef8e2414f72c0a8cf8016da453dd10c8ea9882446ae29951e53a1a6a",
+      "role": "frame",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/dracolina/poster.jpg",
+      "bytes": 223720,
+      "sha256": "1dbf06b3534694ef51cd0359002c812d22fe0a60873a7bf1dff642dbcfdd780f",
+      "role": "poster",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/dracolina/shock.png",
+      "bytes": 2495881,
+      "sha256": "a3cb1ebcd2cb12b7e8edc53bce0694578f082800879fe1100a480a3c0ba503fe",
+      "role": "frame",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/dracolina/wobble-bust-shy.mp4",
+      "bytes": 277796,
+      "sha256": "dd3c8dbec7d77da2f2261c28be783e5a9633c0adc04b24689ad896cb92cad207",
+      "role": "film",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/draconia-manifest-r4.json",
+      "bytes": 1085,
+      "sha256": "eb38fbe98868d44c64dc28dc6b59f3177be819affe231741c87a6a6ec3354010",
+      "role": "manifest",
+      "sourceKind": "PROJECT_AUTHORED_NPC_MANIFEST"
+    },
+    {
       "path": "npcs/draconia-manifest.json",
       "bytes": 773,
       "sha256": "719f2db37e1dc7e0959a41cece1984b3efb3b32a251010faf91758a4c080d1e9",
@@ -408,6 +450,48 @@
       "bytes": 3270280,
       "sha256": "6608e2787042b70472071971d01d92ee5529926a9f863cee55e93f41db92f627",
       "role": "frame",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/makeup-v3/wobble-bust-shy.mp4",
+      "bytes": 283162,
+      "sha256": "d80a5d23eddddc807704aaf156a806acee27968c5e191103cecfc82eb4c1cbec",
+      "role": "film",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/makeup-v4/anim.mp4",
+      "bytes": 2080782,
+      "sha256": "29aeb4235d747e341647a23d09dd704299be9b0aaee3815efe8078148a4d7e81",
+      "role": "film",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/makeup-v4/idle.png",
+      "bytes": 2549944,
+      "sha256": "dd71d0990d3cfc9c51a3fed01b26ae6f2c2396fefbe0e44610b70c06423ecfe0",
+      "role": "frame",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/makeup-v4/poster.jpg",
+      "bytes": 210952,
+      "sha256": "853c526ea7d3cf9eae92be7e4643e7eb865ee037c6b78956f11fbce83f1c36b7",
+      "role": "poster",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/makeup-v4/shock.png",
+      "bytes": 4398559,
+      "sha256": "059cc87fbc8cccef14b6984f7d2c20ee9a146c05c3173f7bba198bbe69b10275",
+      "role": "frame",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/makeup-v4/wobble-bust-shy.mp4",
+      "bytes": 270611,
+      "sha256": "51987467718011871d031623609374080340fdecd61652524f2521f24690baa1",
+      "role": "film",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {

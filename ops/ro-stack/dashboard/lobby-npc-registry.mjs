@@ -152,7 +152,8 @@ const VALKYRIES = Object.freeze(VALKYRIE_FILMS.map(valkyrieShow));
 // versions named = every version the group has). The other showcases below keep their stages and their pick() ids, they are just not listed, so they are
 // not in the random pool either. A stored choice that points at a version that is not listed reads as "nothing chosen" (lobby-stage.mjs).
 export const LOBBY_LIST = Object.freeze([
-  Object.freeze({id: 'draconia', versions: Object.freeze(['draconia:v2', 'draconia:v3'])}),
+  Object.freeze({id: 'draconia', versions: Object.freeze(['draconia:v2', 'draconia:v3', 'draconia:v4'])}),
+  Object.freeze({id: 'dracolina'}),
   Object.freeze({id: 'sins'}),
 ]);
 // Version ids only: display names, posters, camera pivots and timing belong to the private manifest.
