@@ -187,6 +187,34 @@ for (const terminalBeforeRead of [false,true]) test(`mail: same-character refres
    assert.notEqual(host.querySelector('.mail-status').textContent,'正在讀取信件…');assert.equal(client.pending,null);
  }finally{delete globalThis.document;}
 });
+test('mail: same-character refresh retains the original successful claim feedback',async()=>{
+ const h=harness();globalThis.StateDelta={commands:h.bus};globalThis.document={createElement:()=>new MailElement()};
+ const host=new MailElement(),calls=[];let snapshot=mailSnapshot(),resolvePost;
+ const client=createAuctionClient({storage:storage(),uuid:()=>id,fetcher:async(url,opts)=>{
+   calls.push([url,opts?.method??'GET']);
+   if(opts?.method==='POST')return new Promise(resolve=>{resolvePost=resolve;});
+   return response(url.includes('/ownership/commands/')?{command:{...row('QUEUED'),action:'service_mail_claim'}}:snapshot);
+ }});
+ try{
+   const panel=createMailPanel({host,client});await panel.load();host.querySelector('.mail-row').onclick();
+   host.querySelector('.mail-reader').querySelector('.primary').onclick();await flush();
+   snapshot={...mailSnapshot(),revision:11,inventoryGeneration:1,zeny:100,
+     attachments:[{...mailSnapshot().attachments[0],state:'CLAIMED'}]};
+   await panel.load();await flush();
+   const command={...row('CONFIRMED'),action:'service_mail_claim',resultingRevision:11,receipt:{
+     commandId:id,accountId:8,charId:7,action:'service_mail_claim',operation:'MAIL_CLAIM',
+     outcome:'CONFIRMED',status:'CONFIRMED',resultingRevision:11,inventoryGenerationBefore:0,inventoryGenerationAfter:1,
+     ops:[{intentId:id,kind:'MAIL_CLAIM',outcome:'CONFIRMED',params:{},itemId:0,
+       itemAmountBefore:0,itemAmountAfter:0,zenyBefore:0,zenyAfter:100,resultId:9}],
+   }};
+   h.bus.deliver({command});await flush();resolvePost(response({command}));await flush();
+   assert.equal(client.pending,null,'the original successful command must settle');
+   assert.equal(host.querySelector('.mail-status').textContent,'附件已領取','JD2_REFRESH_CLAIM_FEEDBACK: refresh cannot invalidate the original claim action');
+   assert.equal(calls.filter(([,method])=>method==='POST').length,1);
+   assert.equal(calls.filter(([url])=>url.includes('/ownership/commands/')).length,1,'only the explicit refresh reads the existing command');
+   assert.equal(calls.filter(([url])=>url.includes('/snapshot?')).length,2,'terminal push does not trigger another snapshot read');
+ }finally{client.detach();delete globalThis.document;}
+});
 test('mail: recovered auction command reports a neutral completion, not a claimed attachment',async()=>{
  const h=harness();globalThis.StateDelta={commands:h.bus};globalThis.document={createElement:()=>new MailElement()};
  const saved=storage(),host=new MailElement();

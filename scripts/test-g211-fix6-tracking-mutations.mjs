@@ -14,8 +14,9 @@ const mutations = [
   ['auction-downgrades-uncertain', 'auction-client.mjs', "if (result.state !== 'UNCERTAIN')", 'if (true)'],
   ['auction-waits-after-http-rejection', 'auction-client.mjs', 'if (commandAdmissionRefused(error)) { storage.removeItem(pendingKey)', 'if (commandAdmissionRefused(error) && error.status !== 429) { storage.removeItem(pendingKey)'],
   ['mail-cancelled-action-rerenders', 'mail-panel.mjs', 'if (result === null || !current()) return;', 'if (false) return;'],
-  ['mail-stale-error-publishes', 'mail-panel.mjs', 'catch (error) { if (current()) { say(mailMessage(error.message));', 'catch (error) { if (true) { say(mailMessage(error.message));'],
-  ['mail-refresh-invalidates-command', 'mail-panel.mjs', 'if (changed) { identity = nextIdentity; generation += 1; }', 'if (true) { identity = nextIdentity; generation += 1; }'],
+  // D31 r4: mail-stale-error-publishes retired; it also survives unchanged main.
+  // The client swallows stale transport errors before act()'s catch; keep its behavior test.
+  ['mail-refresh-invalidates-command', 'mail-panel.mjs', "if (changed) { if (identity !== null) generation += 1; identity = nextIdentity; view = {name:'list'}; }", "if (true) { if (identity !== null) generation += 1; identity = nextIdentity; view = {name:'list'}; }"],
   ['mail-refresh-erases-terminal', 'mail-panel.mjs', "if (changed || status === MAIL_MESSAGES.LOADING) say('');", "say('');"],
 ];
 let killed = 0;
