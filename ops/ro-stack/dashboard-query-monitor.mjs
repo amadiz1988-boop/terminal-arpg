@@ -15,7 +15,7 @@ export function createQueryCounter() {
 }
 
 export function databaseQueueFull(error) {
-  return error?.message === 'Queue limit reached.' || error?.message === 'Queue limit reached';
+  return error?.databaseWriteNotStarted === true || error?.message === 'Queue limit reached.' || error?.message === 'Queue limit reached';
 }
 
 export function connectionAttemptPath(url, method) {
@@ -26,7 +26,7 @@ export function connectionAttemptPath(url, method) {
 }
 
 export function queueFullResponse(error, url, method) {
-  return databaseQueueFull(error) && connectionAttemptPath(url, method)
+  return databaseQueueFull(error) && (error?.databaseWriteNotStarted === true || connectionAttemptPath(url, method))
     ? {status: 503, body: {error: 'DB_QUEUE_FULL', code: 'DB_QUEUE_FULL'}, headers: {'retry-after': '1'}} : null;
 }
 
