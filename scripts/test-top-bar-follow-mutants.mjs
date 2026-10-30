@@ -10,7 +10,8 @@ const STOP = 'const stopFollow = () => {';
 const MUTANTS = [ // [name, from, to]
   ['alignment ignores the top group again', FIX, 'r.top - GAP'],
   ['alignment moves the page the wrong way past the top group', FIX, 'r.top - GAP + barBottom'],
-  ['a tall page takes the fits-above-the-nav branch', 'r.height <= navTop - GAP * 2 ?', 'true ?'],
+  ['a tall page takes the fits-above-the-nav branch', 'r.height <= navTop - barBottom - GAP * 2 ?', 'true ?'],
+  ['the fits check ignores the fixed top group', 'r.height <= navTop - barBottom - GAP * 2 ?', 'r.height <= navTop - GAP * 2 ?'],
   ['no top bar crashes the alignment instead of falling back', "document.getElementById('topBar')?.getBoundingClientRect().bottom ?? 0", "document.getElementById('topBar').getBoundingClientRect().bottom"],
   ['the end of the follow scrolls the page to the bottom', STOP, `${STOP} if (follow) scrollTo({top: 99999, behavior: 'instant'});`],
   ['the end of the follow closes the open page', STOP, `${STOP} if (follow) document.querySelector('.panel.active[id]:not(#lobby)')?.classList.remove('active');`],

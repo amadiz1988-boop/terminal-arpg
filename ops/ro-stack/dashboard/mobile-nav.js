@@ -13,7 +13,7 @@
     const navTop = mobile.matches ? tabs.getBoundingClientRect().top : innerHeight;
     const r = panel.getBoundingClientRect();
     const barBottom = document.getElementById('topBar')?.getBoundingClientRect().bottom ?? 0; // the fixed top group covers this much of the viewport
-    const delta = r.height <= navTop - GAP * 2 ? r.bottom - (navTop - GAP) : r.top - (barBottom + GAP);
+    const delta = r.height <= navTop - barBottom - GAP * 2 ? r.bottom - (navTop - GAP) : r.top - (barBottom + GAP);
     if (Math.abs(delta) < 2) return;
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     scrollBy({ top: delta, behavior: smooth && !reduce ? 'smooth' : 'auto' });

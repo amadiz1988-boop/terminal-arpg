@@ -26,9 +26,11 @@ export async function topBarFollowChecks({transform} = {}) {
       const read = id => page.evaluate(id => {
         const panel = document.getElementById(id), bar = document.getElementById('topBar').getBoundingClientRect();
         const title = [...panel.querySelectorAll('span, h2, h3')].find(e => e.getClientRects().length && e.textContent.trim())?.getBoundingClientRect();
-        return {active: panel.classList.contains('active'), barBottom: bar.bottom, panelTop: panel.getBoundingClientRect().top, titleTop: title?.top, titleBottom: title?.bottom, navTop: document.getElementById('gameNavigation').getBoundingClientRect().top, scrollY};
+        return {active: panel.classList.contains('active'), barBottom: bar.bottom, panelTop: panel.getBoundingClientRect().top, panelBottom: panel.getBoundingClientRect().bottom, height: panel.getBoundingClientRect().height, titleTop: title?.top, titleBottom: title?.bottom, navTop: document.getElementById('gameNavigation').getBoundingClientRect().top, scrollY};
       }, id);
-      const open = async id => { // the player taps the nav key and does nothing else for the whole follow
+      const open = async (id, pinHeight) => { // the player taps the nav key and does nothing else for the whole follow
+        // Test setup only (never the player): pin the page to a given height so it lands between "fits with margins" and "does not fit".
+        if (pinHeight) await page.evaluate(({id, pinHeight}) => { const p = document.getElementById(id); p.style.setProperty('height', `${pinHeight}px`, 'important'); p.style.setProperty('overflow', 'hidden', 'important'); p.style.setProperty('margin-bottom', '600px', 'important'); }, {id, pinHeight}); // the margin keeps the document long enough that the alignment is never limited by the scroll range
         await page.evaluate(t => document.querySelector(`#game .tabs [data-tab="${t}"]`).click(), id);
         await page.waitForFunction(t => document.getElementById(t).classList.contains('active'), id);
         await page.evaluate(() => { window.__armed.length = 0; }); // timers armed by the click itself are not the follow
@@ -57,6 +59,26 @@ export async function topBarFollowChecks({transform} = {}) {
         assert.equal(aligned.scrollY, 0, `inset ${inset}: ${id} fits above the nav bar and is not scrolled`);
         assert.equal(after.scrollY, 0, `inset ${inset}: ${id} stays unscrolled after the follow`);
         assert.ok(after.panelTop >= after.barBottom, `inset ${inset}: ${id} starts below the top group (${after.panelTop} >= ${after.barBottom})`);
+      }
+      // Pages whose height falls between "fits above the nav bar with margins" and "taller than the room". The fixed top group takes room from
+      // the page, so the room that counts is R, between the top group's bottom and the nav bar's top. None of these may leave its title behind the top group.
+      const {navTop, barBottom} = await read('equipment'), room = navTop - barBottom;
+      for (const [label, extra, endsAboveNav] of [
+        ['a little shorter than the room, with a margin to spare', -12, true], // fits between the top group and the nav bar: it must not stick out below either
+        ['a little shorter than the room', -4, false],
+        ['slightly taller than the room', 24, false],
+      ]) {
+        await page.evaluate(() => scrollTo(0, 0)); // a programmatic jump, not a wheel/touch: the follow stays armed
+        const {aligned, after} = await open('equipment', room + extra);
+        assert.equal(after.height, room + extra, `inset ${inset}: the page is ${room + extra}px tall (${label})`);
+        for (const [when, seen] of [['once aligned', aligned], ['after the follow', after]]) {
+          assert.ok(seen.active, `inset ${inset}: ${label}: the page stays open ${when}`);
+          assert.ok(seen.panelTop >= seen.barBottom, `inset ${inset}: ${label}: the page starts below the top group ${when} (${seen.panelTop} >= ${seen.barBottom})`);
+          assert.ok(seen.titleTop >= seen.barBottom, `inset ${inset}: ${label}: the page title is not behind the top group ${when} (${seen.titleTop} >= ${seen.barBottom})`);
+          if (endsAboveNav) assert.ok(seen.panelBottom <= seen.navTop, `inset ${inset}: ${label}: the page ends above the nav bar ${when} (${seen.panelBottom} <= ${seen.navTop})`);
+        }
+        assert.equal(after.scrollY, aligned.scrollY, `inset ${inset}: ${label}: the page does not move once the follow has ended`);
+        await page.evaluate(() => { const p = document.getElementById('equipment'); p.style.removeProperty('height'); p.style.removeProperty('overflow'); p.style.removeProperty('margin-bottom'); });
       }
       assert.deepEqual(page.errors, [], `no page errors at inset ${inset}`);
       await page.close();
