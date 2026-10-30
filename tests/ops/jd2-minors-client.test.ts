@@ -2,7 +2,7 @@ import {afterEach, expect, it, vi} from 'vitest';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {createAuctionClient} from '../../ops/ro-stack/dashboard/auction-client.mjs';
-import {createMailPanel} from '../../ops/ro-stack/dashboard/mail-panel.mjs';
+import {createMailPanel, mailMessage} from '../../ops/ro-stack/dashboard/mail-panel.mjs';
 import {ReasonText} from '../../ops/ro-stack/dashboard/reason-text.generated.mjs';
 
 class Element {
@@ -18,6 +18,15 @@ class Element {
     return this.children.find(node => node.textContent === text) ?? this.children.map(node => node.button(text)).find(Boolean);
   }
 }
+// Match the existing shared registry sentences, not a second panel-local dictionary.
+it.each([
+  ['WEB_COMMAND_FAILED', '操作失敗，請再試一次'],
+  ['WEB_COMMAND_EXPIRED', '這次操作等候過久，尚未執行，請重新操作'],
+])('mail displays the registered Chinese result for %s', (code, sentence) => {
+  expect(mailMessage(code), 'JD2_MAIL_REASON_TEXT').toBe(sentence);
+  expect(ReasonText.display(code)).toBe(sentence); // Auction/watch use the default chain.
+  expect(mailMessage('UNREGISTERED_REASON')).toBe(ReasonText.GENERIC);
+});
 const clients: ReturnType<typeof createAuctionClient>[] = [];
 afterEach(() => {
   clients.splice(0).forEach(client => client.detach());
