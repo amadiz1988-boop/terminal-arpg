@@ -51,6 +51,25 @@ function liveFilterChanged() {
 }
 function liveApply() { const data = LIVE.project(); FX.items = data.items; FX.me = data.me; FX.guildLeader = data.guildLeader; Object.assign(S, data); }
 if (LIVE) window.addEventListener('auction:native-update', () => {if (LIVE.isCurrent?.() === false) return; liveApply(); render();});
+if (LIVE) LIVE.applyMetadata = result => {
+  if (LIVE.isCurrent?.() === false) return;
+  if (result.state !== 'CONFIRMED') {
+    toast(result.state === 'REJECTED' ? LIVE.message(result.reason) :
+      result.state === 'UNCERTAIN' ? '結果未定，持續確認中，請勿重送。' :
+      result.state === 'CHECKING' ? '結果確認中' : result.state === 'CLOSED' ? '原指令已結案' : '處理中');
+    return;
+  }
+  liveApply();
+  if (result.cells.includes('mailMeta')) {
+    mailBadge();
+    if (S.tab === 'mail') renderMail($('#panel'));
+    if (!$('#homeMail').hidden) renderMail($('#homeMail'));
+  }
+  if (result.cells.includes('watchMeta')) {
+    if (S.tab === 'market' && result.receipt.kind === 'market') renderMarket($('#panel'));
+    if (S.tab === 'orders' && result.receipt.kind === 'orders') renderOrders($('#panel'));
+  }
+};
 async function liveWork(btn, work) {
   if (btn?.disabled || btn?.classList.contains('busy') || LIVE.isCurrent?.() === false) return;
   const scope = LIVE.scope(), view = liveView, tab = S.tab, writer = globalThis.stateWriter, token = writer?.token();
@@ -61,6 +80,10 @@ async function liveWork(btn, work) {
   let completed = false;
   try {
     const result = await work(); if (!current() || result === null) return;
+    if (result?.cells?.some(cell => cell === 'mailMeta' || cell === 'watchMeta')) {
+      if (result.state === 'CONFIRMED' && result.receipt?.deleted) closeSheet();
+      return;
+    }
     completed = true; liveApply(); closeSheet(); render(); if (result?.state) LIVE.showResult(result);
     if (result?.confirmed && result?.requestId) toast(result.cleanupPending ? '信件已寄達，信箱整理待完成' : '信件已寄達');
   } catch (error) { if (current()) toast(LIVE.message(error.message)); }
@@ -77,6 +100,16 @@ async function liveWork(btn, work) {
 const liveInventory = (v) => ({ itemId: Number(v.item), inventoryIndex: v.idx, inventoryGeneration: v.inventoryGeneration, itemIdentity: v.itemIdentity });
 function liveClaim(atts) { return LIVE.client.command('service_mail_claim', { attachments: LIVE.client.claims(atts) }); }
 function liveWatch(kind, id, enabled) { void liveWork(null, () => LIVE.client.write('watch', { kind, id, enabled })); return '更新追蹤中…'; }
+function liveClearWatches(kind, ids) {
+  return liveWork(null, async () => {
+    let result = null;
+    for (const id of ids) {
+      result = await LIVE.client.write('watch', {kind, id, enabled: false});
+      if (result?.state !== 'CONFIRMED') break;
+    }
+    return result;
+  });
+}
 const label = (k, refine, cards) => (refine ? '+' + refine + ' ' : '') + item(k).zh + (item(k).slots ? '[' + item(k).slots + ']' : '') + (cards && cards.length ? ' · ' + cards.map((c) => item(c).zh.replace('卡片', '')).join('、') : '');
 
 // Equipment slots and socketed card effects, so players see exactly what they buy.
@@ -304,11 +337,11 @@ function renderWatch(p, head) {
   const ids = S.watch || [], gone = ids.filter((id) => !(LIVE ? Object.values(S.watchSnap).filter((l) => l.state === 'ACTIVE' && l.left > 0) : S.listings).some((l) => l.id === id));
   p.innerHTML = head + '<div class="section-title"><span>追蹤 ' + ids.length + ' / ' + WATCH_MAX + '</span>' + (gone.length ? '<button class="pill small" id="clearGone" type="button">清除已下架（' + gone.length + '）</button>' : '') + '</div>' +
     '<div class="list">' + (ids.length ? ids.map((id) => { const l = (LIVE && S.mview === 'watch' ? Object.values(S.watchSnap).filter((x) => x.state === 'ACTIVE' && x.left > 0) : S.listings).find((x) => x.id === id); return l ? marketRow(l, false) : marketRow({ id, ...S.watchSnap[id] }, true); }).join('') : '<p class="empty">在商品旁點 ☆ 就能追蹤，錢夠了再回來買。</p>') + '</div>';
-  p.querySelector('#clearGone')?.addEventListener('click', () => { if (LIVE) return liveWork(null, async () => { for (const id of gone) await LIVE.client.write('watch', { kind: 'market', id, enabled: false }); }); for (const id of gone) delete S.watchSnap[id]; S.watch = ids.filter((id) => !gone.includes(id)); save(); renderMarket(p); });
+  p.querySelector('#clearGone')?.addEventListener('click', () => { if (LIVE) return liveClearWatches('market', gone); for (const id of gone) delete S.watchSnap[id]; S.watch = ids.filter((id) => !gone.includes(id)); save(); renderMarket(p); });
 }
 function renderMarket(p) {
   const f = S.filter, view = S.mview || 'all';
-  const head = '<nav class="seg small" role="tablist" id="mview"><button role="tab" data-v="all" aria-selected="' + (view === 'all') + '">全部商品</button><button role="tab" data-v="watch" aria-selected="' + (view === 'watch') + '">追蹤 ' + (S.watch || []).length + '/' + WATCH_MAX + '</button></nav>';
+  const head = '<nav class="seg small" role="tablist" id="mview"><button role="tab" data-v="all" aria-selected="' + (view === 'all') + '">全部商品</button><button role="tab" data-v="watch" aria-selected="' + (view === 'watch') + '">追蹤 ' + (S.watchCounts?.market ?? (S.watch || []).length) + '/' + WATCH_MAX + '</button></nav>';
   const bindView = () => p.querySelectorAll('#mview button').forEach((b) => (b.onclick = () => { S.mview = b.dataset.v; save(); renderMarket(p); }));
   if (view === 'watch') { renderWatch(p, head); bindView(); bindMarketRows(p); return; }
   p.innerHTML = head + '<div class="toolbar"><div class="search"><input id="q" type="search" placeholder="搜尋道具名稱" value="' + esc(f.q) + '" enterkeyhint="search"><select id="sort" aria-label="排序"><option value="new">最新上架</option><option value="low">價格低</option><option value="high">價格高</option><option value="end">即將結束</option></select>' + refreshBtn() + '</div>' +
@@ -451,7 +484,7 @@ function toggleOWatch(o) {
 }
 function renderOrders(p) {
   const view = S.orderView || 'market';
-  p.innerHTML = '<nav class="seg small" role="tablist" id="oview"><button role="tab" data-v="market" aria-selected="' + (view === 'market') + '">收購市場</button><button role="tab" data-v="watch" aria-selected="' + (view === 'watch') + '">追蹤 ' + (S.owatch || []).length + '/' + OWATCH_MAX + '</button><button role="tab" data-v="mine" aria-selected="' + (view === 'mine') + '">我的收購</button></nav>' +
+  p.innerHTML = '<nav class="seg small" role="tablist" id="oview"><button role="tab" data-v="market" aria-selected="' + (view === 'market') + '">收購市場</button><button role="tab" data-v="watch" aria-selected="' + (view === 'watch') + '">追蹤 ' + (S.watchCounts?.orders ?? (S.owatch || []).length) + '/' + OWATCH_MAX + '</button><button role="tab" data-v="mine" aria-selected="' + (view === 'mine') + '">我的收購</button></nav>' +
     (view === 'mine' ? '<div class="actions"><button class="pill primary" id="newOrder" type="button">刊登收購</button></div><div class="list">' + (S.myOrders.length ? S.myOrders.map((o) => orderRow(o, 'mine')).join('') : '<p class="empty">尚未刊登收購</p>') + '</div>'
       : view === 'watch' ? orderWatchHtml()
       : orderToolbar() + '<p class="hint">' + refreshedText() + '・可直接把背包裡符合的道具賣給收購者，成交後 Zeny 會寄到郵件。</p><div class="list" id="olist"></div>');
@@ -459,7 +492,7 @@ function renderOrders(p) {
   p.querySelector('#newOrder')?.addEventListener('click', orderSheet);
   if (view === 'market') bindOrderToolbar(p);
   if (view === 'watch') {
-    p.querySelector('#clearOGone')?.addEventListener('click', () => { const gone = (S.owatch || []).filter(orderGone); if (LIVE) return liveWork(null, async () => { for (const id of gone) await LIVE.client.write('watch', { kind: 'orders', id, enabled: false }); }); for (const id of gone) delete S.owatchSnap[id]; S.owatch = S.owatch.filter((id) => !gone.includes(id)); save(); renderOrders(p); });
+    p.querySelector('#clearOGone')?.addEventListener('click', () => { const gone = (S.owatch || []).filter(orderGone); if (LIVE) return liveClearWatches('orders', gone); for (const id of gone) delete S.owatchSnap[id]; S.owatch = S.owatch.filter((id) => !gone.includes(id)); save(); renderOrders(p); });
   }
   bindOrderRows(p);
   p.querySelectorAll('[data-ocancel]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); cancelOrderSheet(S.myOrders.find((o) => o.id === Number(b.dataset.ocancel))); }));
@@ -628,9 +661,8 @@ function renderMail(p) {
 function readMail(m) {
   if (LIVE) {
     const scope = LIVE.scope();
-    LIVE.client.write('mail/meta', {id: m.id, action: 'read', value: true}).then(result => {
-      if (result !== null && !scope.signal.aborted && LIVE.isCurrent?.() !== false) { liveApply(); mailBadge(); }
-    }).catch(error => { if (!scope.signal.aborted && LIVE.isCurrent?.() !== false) toast(LIVE.message(error.message)); }).finally(() => scope.abort());
+    LIVE.client.write('mail/meta', {id: m.id, action: 'read', value: true})
+      .catch(error => { if (!scope.signal.aborted && LIVE.isCurrent?.() !== false) toast(LIVE.message(error.message)); }).finally(() => scope.abort());
   } else { m.read = true; save(); mailBadge(); }
   const a = m.attach;
   const att = a ? (a.zeny ? '<div class="card kv"><span>附件</span><b>' + Z(a.zeny) + '</b></div>' : '<div class="card kv"><span>附件</span><b>' + esc(label(a.item, a.refine, a.cards)) + ' ×' + a.amount + '</b></div>') : '';
