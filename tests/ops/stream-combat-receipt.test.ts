@@ -6,7 +6,7 @@ import {createCombatLog} from '../../ops/ro-stack/dashboard/combat-log-push.mjs'
 import {base, events, item} from '../../scripts/fixtures/g285-combat-frame.mjs';
 
 // Combat has its own character/generation, including before the state full arrives.
-function client(character: number | null, {delay = false, renderFails = false} = {}) {
+function client(character: number | null, {delay = false, renderFails = false, nativeCharacter = 150001} = {}) {
   const app = readFileSync('ops/ro-stack/dashboard/app.js', 'utf8');
   const ast = ts.createSourceFile('app.js', app, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
   const functions = ast.statements.filter(s => ts.isFunctionDeclaration(s) &&
@@ -31,13 +31,13 @@ function client(character: number | null, {delay = false, renderFails = false} =
   const errors: unknown[][] = [];
   const c = vm.createContext({console: {error: (...args: unknown[]) => errors.push(args)}, EventSource: Source, AbortController, TextDecoder,
     setTimeout: () => {throw Error('combat must not schedule a timer');}, clearTimeout() {},
-    Date: class extends Date {static now() {return now;}}, combatLogReady: ready, character});
+    Date: class extends Date {static now() {return now;}}, combatLogReady: ready, character, nativeCharacter});
   vm.runInContext(readFileSync('ops/ro-stack/dashboard/state-delta.js', 'utf8'), c);
   vm.runInContext(`
     let lastState = character === null ? null : {character: {charId: character}};
     let stateStream = null, stateStreamInterest = null, stateStreamSeenAt = 0, stateStreamSeenStream = null;
     let inventoryLoading = false, nativeLogGeneration = 1, nativeLogSyncedAt = 0, taken = false;
-    const nativeLogCharacterId = 150001, webViewerId = 'receipt-test', document = {hidden: false};
+    const nativeLogCharacterId = nativeCharacter, webViewerId = 'receipt-test', document = {hidden: false};
     const stateStreamWaiting = {expireIfDue: () => false, waiting: () => true};
     const stateStreamSession = {isTaken: () => taken, connect: () => ({token: 'receipt', resume: false})};
     const stateStreamResubscribe = {waiting: () => false};
@@ -106,6 +106,14 @@ it('malformed JSON and non-object combat cannot refresh health', async () => {
   const h = client(null), source = h.sources[0];
   source.listeners.get('combat')!({data: '{'});
   for (const frame of [null, [], 1, 'text', {cid: 99}]) source.emit(frame);
+  await h.settle();
+  expect(h.c.received()).toBe(0);
+  expect(h.rows).toHaveLength(0);
+});
+
+it('an unselected combat character cannot accept zero-coercing ids as receipt', async () => {
+  const h = client(null, {nativeCharacter: 0});
+  for (const cid of [null, '', false, [], 0]) h.sources[0].emit({cid});
   await h.settle();
   expect(h.c.received()).toBe(0);
   expect(h.rows).toHaveLength(0);
