@@ -13,7 +13,7 @@ const mutations = [
   ['drain does not end', 'response.writableEnded) response.end();', 'response.writableEnded) void 0;'],
   ['deadline survives drain', 'clearTimeout(timer);', 'void timer;'],
   ['drain listener retained', "response.removeListener?.('drain', drained);", ''],
-  ['write error leaves socket', '} catch { response.destroy?.(); return; }', '} catch { return; }'],
+  ['write error leaves socket', 'try { response.end(); } finally { response.destroy?.(); }', 'response.end();'],
   ['no final byte cap', '(response.writableLength ?? 0) + Buffer.byteLength(frame) > this.maximumViewerBufferBytes', 'false'],
   ['takeover ignores final backpressure', 'finishTaken.call(this, viewer.response, this.takenFrame(viewer.characterId));', 'viewer.response.write(this.takenFrame(viewer.characterId)); viewer.response.end();'],
   ['resume ignores final backpressure', 'finishTaken.call(this, response, `retry: 5000\\n${this.takenFrame(characterId)}`);', 'response.write(`retry: 5000\\n${this.takenFrame(characterId)}`); response.end();'],

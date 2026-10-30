@@ -177,7 +177,10 @@ function finishTaken(response, frame) {
   }
   try {
     if (response.write(frame) !== false) { response.end(); return; }
-  } catch { response.destroy?.(); return; }
+  } catch {
+    try { response.end(); } finally { response.destroy?.(); }
+    return;
+  }
   let timer;
   const cleanup = () => {
     clearTimeout(timer);
