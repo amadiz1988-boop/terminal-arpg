@@ -106,7 +106,7 @@ function filmShowcase(item, layout, kind, tl) {
   const cutout = typeof cutoutPath === 'string' && SAFE_PATH.test(cutoutPath) ? {src: ASSET_ROOT + cutoutPath} : undefined;
   const reactions = reactionsOf(item, layout?.sins?.[id]?.reactions, ASSET_ROOT);
   return {id: item.id, kind, label: item.name, poster: film.poster,
-    mount: async (scene, {onShockWindow} = {}) => bindShock(scene, filmStage(scene, {film, timing, ambient: 'full-loop', music: false, className: 'lobby', focus: {idle: item.idleFocus, shock: item.shockFocus}, focusMode: 'subject', subject, onShockWindow, cutout, reactions})),
+    mount: async (scene, {onShockWindow} = {}) => bindShock(scene, filmStage(scene, {film, timing, ambient: 'full-loop', music: false, className: 'lobby', focus: {idle: item.idleFocus, shock: item.shockFocus}, focusMode: 'subject', subject, reactions, onShockWindow, cutout})),
   };
 }
 function sinShowcases(manifest, layout) {

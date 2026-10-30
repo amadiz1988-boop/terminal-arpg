@@ -102,7 +102,7 @@ describe('which reactions a showcase gets', () => {
     ['startAt may be negative', '!finite(startAt) || startAt < 0 || ', '!finite(startAt) || '],
     ['the layout default is ignored', 'entry?.region ?? base?.region, startAt = entry?.startAt ?? base?.startAt', 'entry?.region, startAt = entry?.startAt'],
     ['the layout wins over the manifest', 'entry?.region ?? base?.region, startAt = entry?.startAt ?? base?.startAt', 'base?.region ?? entry?.region, startAt = base?.startAt ?? entry?.startAt'],
-    ['reactions are never passed to the film', 'onShockWindow, cutout, reactions}', 'onShockWindow, cutout}'],
+    ['reactions are never passed to the film', 'subject, reactions, onShockWindow, cutout}', 'subject, onShockWindow, cutout}'],
   ] as const)('negative control: %s', async (_name, from, to) => {
     const reg = await registry([from, to]);
     let failed = 0;
