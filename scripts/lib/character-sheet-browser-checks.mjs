@@ -44,7 +44,9 @@ export async function characterSheetChecks({transform, shots} = {}) {
     // 2. Nothing of the skill tree is requested before the 技能 sub page is first opened (before this change: loaded at login).
     // The login path (loadGameplayModules) is what used to fetch it; run it for real.
     await phone.evaluate(() => loadGameplayModules().catch(() => {}));
-    await phone.waitForTimeout(1500);
+    // The evaluate above resolves when the login path has finished; then wait for the page's own network to go idle (an event, not a delay)
+    // so a request fired by that path has reached the route handler before the negative assertion.
+    await phone.waitForLoadState('networkidle');
     assert.equal(seen.tree, 0, 'skill tree not requested at login');
     await phone.evaluate(({c, d}) => setCharacter(c, d), {c: CHAR, d: DERIVED});
     assert.equal(seen.tree, 0, 'a character push does not request it either');
