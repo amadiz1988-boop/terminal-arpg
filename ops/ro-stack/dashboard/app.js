@@ -687,8 +687,11 @@ function equipmentTooltip(resolved, fallback = {}, slot = null) {
 }
 const show = (el, on = true) => {
   el.classList.toggle('hidden', !on);
-  if (el.id === 'game' && on) void ensureHeimdallMedia().then(media =>
-    media.scheduleLogin(navigator.connection, () => !el.classList.contains('hidden')));
+  if (el.id === 'game' && on) {
+    syncMinimapCanvas($('#minimap'));
+    void ensureHeimdallMedia().then(media =>
+      media.scheduleLogin(navigator.connection, () => !el.classList.contains('hidden')));
+  }
 };
 async function readClassicAsset(url, options = {}) { return globalThis.CommandTracking.readClassicAsset(url, options); }
 async function loadItemIconManifest() {
@@ -4892,12 +4895,14 @@ function paintMinimap(now) {
   if (moving || now < damageFlashUntil)
     minimapFrame = requestAnimationFrame(paintMinimap);
 }
-window.addEventListener('resize', () => {
-  minimapTerrain = null;
-  minimapTerrainKey = '';
-  if (minimapLive && !minimapFrame)
-    minimapFrame = requestAnimationFrame(paintMinimap);
-});
+new ResizeObserver(() => {
+  cancelAnimationFrame(minimapFrame);
+  minimapFrame = requestAnimationFrame((now) => {
+    minimapLastPaint = 0;
+    if (!minimapLive) syncMinimapCanvas($('#minimap'));
+    paintMinimap(now);
+  });
+}).observe($('#minimap').closest('.minimap-wrap'));
 // G8L-211 奧丁之眼: live state stays push-only; static appearance uses the shared asset loader on demand.
 globalThis.roOdinEye?.mount({
   prepareHero: () => loadCharacterShowcase({ preload: false }),
