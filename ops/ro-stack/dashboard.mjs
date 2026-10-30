@@ -29,6 +29,7 @@ import {createDashboardStaticTarget} from './dashboard-static-files.mjs';
 import {compressReadonly} from './http-compression.mjs';
 import {petRouteDisabled, petPreferenceRequest, petsDisabledBody} from './pet-feature.mjs';
 import {productionItemDropFile} from './production-item-drop-files.mjs';
+import {readFile} from './static-file-content-cache.mjs';
 import {validFld2, parseRathenaMapCache} from './dashboard/map-field-format.mjs';
 import {
   createHmac,
@@ -88,7 +89,6 @@ import { pipeline } from 'node:stream/promises';
 import {
   mkdir,
   open as openFile,
-  readFile,
   readdir,
   rename,
   stat,
