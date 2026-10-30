@@ -39,7 +39,7 @@ async function sql(query) {
   }
   if (query.startsWith('UPDATE web_sessions SET support_revoked_at=')) {
     // A real reconnect can materialize the still-valid row while UPDATE is pending.
-    if (scenario === 'reconnect-during-update')
+    if (scenario === 'reconnect-during-update' && revoked === null)
       assert.ok(await webAuthSession.connectAccount({headers: {cookie: 'ro_session=target-a'}}));
     revoked = now;
     return '';
