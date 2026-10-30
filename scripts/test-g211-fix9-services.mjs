@@ -9,6 +9,7 @@ import {RefineController} from '../ops/ro-stack/dashboard/refine-session.mjs';
 import {CardSynthesisController} from '../ops/ro-stack/dashboard/card-synthesis-session.mjs';
 import {createAuctionClient} from '../ops/ro-stack/dashboard/auction-client.mjs';
 import {createMailPanel} from '../ops/ro-stack/dashboard/mail-panel.mjs';
+import {ReasonText} from '../ops/ro-stack/dashboard/reason-text.generated.mjs';
 import {snapshot as kafraSnapshot,syntheticTransfer} from './kafra-test-data.mjs';
 import {refineSnapshot} from '../ops/ro-stack/dashboard/refine-contract.mjs';
 import {input as refineInput} from './fixtures/refine.mjs';
@@ -162,9 +163,9 @@ for(const mode of ['identity','token','inactive']) {
 
 async function bootstrapRig() {
   const events=new Map(),elements=new Map(),scripts=[];let reads=0,connections=0,callbacks;
-  const client={raw:auctionSnapshot(),refresh:async()=>{reads++;},detach(){},pending:null};
+  const client={raw:auctionSnapshot(),refresh:async()=>{reads++;},detach(){},acceptPush(value){this.raw=value;return true;},pending:null};
   const element=()=>({children:[],replaceChildren(){this.children=[];},append(...v){this.children.push(...v);}});
-  const context={CommandTracking:globalThis.CommandTracking,console,Event,setTimeout,clearTimeout,
+  const context={CommandTracking:globalThis.CommandTracking,ReasonText,console,Event,setTimeout,clearTimeout,
     createAuctionClient:()=>client,auctionProjection:x=>x,auctionResultLines:()=>[],stateFetch:async()=>reply({}),
     connectServicePush:options=>{connections++;callbacks=options;return{stop(){}};},
     fetch:async()=>reply({preferences:{}}),localStorage:storage(),location:{assign(){}},

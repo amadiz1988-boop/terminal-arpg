@@ -355,7 +355,7 @@ test('W-GATE E1-prefix-get-lookahead: sibling GET cannot hide POST', () => runti
 
 // ---------- the real handlers ----------
 const dashboardSource = readRepo('ops/ro-stack/dashboard.mjs'), gachaSource = readRepo('ops/ro-stack/gacha-transaction.mjs');
-const sources = { dashboard: dashboardSource, chatContract: readRepo('ops/ro-stack/dashboard/public-chat-contract.mjs') };
+const sources = { dashboard: dashboardSource, chatContract: readRepo('ops/ro-stack/dashboard/public-chat-contract.mjs'), auctionService: readRepo('ops/ro-stack/auction-service.mjs') };
 const scanned = () => {
   const dashboard = scanHandler(dashboardSource, 'handleDashboardRequest'), gacha = scanHandler(gachaSource, 'handleGachaRequest');
   return { routes: [...dashboard.routes, ...gacha.routes], unparsed: [...dashboard.unparsed, ...gacha.unparsed], delegations: [...dashboard.delegations, ...gacha.delegations] };
@@ -468,9 +468,9 @@ test('M1 actions (synthetic): a generic-route action the route does not accept, 
   assert.deepEqual(bad([...rowsOk, row('solo', 'POST', '/api/solo')]), [], 'a single row without a match is the whole route');
 });
 
-test('M1 actions (real code): the discriminators the handlers accept are read from the code - item-action, automation, social', () => {
+test('M1 actions (real code): the discriminators the handlers accept are read from the code - item-action, automation, social, auction mail/meta', () => {
   const found = Object.fromEntries(Object.keys(DISCRIMINATOR_SOURCES).map(path => [path, [...discriminatorsOf(path, sources)].sort()]));
-  assert.deepEqual(found, { '/api/item-action': ['card', 'equip', 'unequip', 'use'], '/api/automation': ['start', 'stop'], '/api/social': ['chat', 'emotion'] });
+  assert.deepEqual(found, { '/api/item-action': ['card', 'equip', 'unequip', 'use'], '/api/automation': ['start', 'stop'], '/api/social': ['chat', 'emotion'], '/api/auction/mail/meta': ['delete', 'read', 'star'] });
 });
 
 test('M1 actions (real table): ownership rows carry accepted actions; every dispatched value of the multi-row routes has exactly one row', () => {

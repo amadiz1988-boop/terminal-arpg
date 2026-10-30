@@ -73,20 +73,22 @@ for (const stage of ['fetch', 'body']) test(`auction bootstrap ${stage}: opening
   assert.deepEqual(h.navigations, []); assert.ok(h.requests.every(c => c.options.method !== 'POST'));
 });
 
-test('auction bootstrap: close cancels manual opening without late error UI, SSE, script or navigation replay', async t => {
-  let opened = false;
-  const h = rig(t, 'fetch'), opening = h.load().then(value => { opened = true; return value; });
+for (const stage of ['fetch', 'body']) test(`auction bootstrap ${stage}: close cancels manual opening without late error UI, SSE, script or navigation replay`, async t => {
+  let opened = false, retrySettled = false;
+  const h = rig(t, stage), opening = h.load().then(value => { opened = true; return value; });
   await flush(); t.mock.timers.tick(12_000); await flush();
   assert.equal(opened, true, 'opening GET must settle at its deadline'); await opening;
   assert.equal(h.buttons().length, 1, 'manual recovery must be available before closing');
-  const button = h.buttons()[0], retry = button.onclick(); await flush();
+  const button = h.buttons()[0], retry = button.onclick().then(() => { retrySettled = true; }); await flush();
   h.elements.get('#closeBtn').onclick(); const note = h.elements.get('.preview-note').textContent;
+  await flush();
+  assert.equal(retrySettled, true, 'close must release manual opening without waiting for its deadline');
   await retry; await flush();
   assert.equal(h.requests.at(-1).options.signal.aborted, true);
   assert.equal(h.elements.get('.preview-note').textContent, note, 'canceled generation must not redraw the error UI');
   const disabled = button.disabled;
   button.onclick(); assert.equal(button.disabled, disabled, 'closed view must not acquire opening busy state'); h.recover();
-  for (const resolve of h.late) resolve(response(snapshot));
+  for (const resolve of h.late) resolve(stage === 'fetch' ? response(snapshot) : snapshot);
   t.mock.timers.tick(60_000); await flush();
   assert.equal(h.requests.length, 2); assert.equal(h.streams.length, 0); assert.equal(h.document.body.children.length, 0);
   assert.deepEqual(h.navigations, ['/?return=world-tree']); assert.equal(h.window.AUCTION_LIVE, undefined);

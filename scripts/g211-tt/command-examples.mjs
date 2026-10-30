@@ -17,7 +17,13 @@ const example = (body, { code = 'invalid_command_id' } = {}) => {
 };
 const SERVICE = { npcName: 'Tool Dealer', targetMap: 'g8l_hub' };
 const AUCTION = { listingId: 4, listingVersion: 2, expectedTotal: 20 };
+const webExample = (body, receipt) => Object.freeze({...example(body), push: Object.freeze({confirmed: Object.freeze({receipt: Object.freeze(receipt)})})});
 export const COMMAND_EXAMPLES = Object.freeze({
+  'mail.read': webExample({id: 9, action: 'read', value: true}, {mailId: 9, isRead: true, unread: 2}),
+  'mail.star': webExample({id: 9, action: 'star', value: true}, {mailId: 9, isStarred: true, unread: 2}),
+  'mail.delete': webExample({id: 9, action: 'delete'}, {mailId: 9, deleted: true, unread: 2, count: 2}),
+  'watch.add': webExample({kind: 'market', id: 4, enabled: true}, {kind: 'market', id: 4, enabled: true, count: 1}),
+  'watch.remove': webExample({kind: 'market', id: 4, enabled: false}, {kind: 'market', id: 4, enabled: false, count: 0}),
   'command.abandon': Object.freeze({...example({action: 'abandon'}), push: Object.freeze({confirmed: Object.freeze({})})}),
   'item.use': example({ action: 'use', inventoryIndex: 2, itemId: 501, inventoryGeneration: 9 }),
   'item.equip': example({ action: 'equip', inventoryIndex: 3, itemId: 1201, inventoryGeneration: 9 }),
