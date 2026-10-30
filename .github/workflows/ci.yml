@@ -32,7 +32,45 @@ jobs:
       NATIVE_SOURCE_REPO: C:/Users/Administrator/source/ghost-island-rathena
       # 同一個 run 的各 job 會同時動共用的 Native 來源 repo；快照目錄／ref 帶 job 標籤才不互相覆蓋或誤刪。
       NATIVE_SNAPSHOT_TAG: fast
+      G211_CI_JOB_LABEL: fast
     steps:
+      # #488 隔離步驟只定義這一份，test job 以別名引用（GitHub Actions 2025-09 起支援 YAML anchor／alias，不支援 merge key）。
+      # 各 job 用 G211_CI_JOB_LABEL（fast／test-a／test-b）把標籤放進 job root 路徑，兩台執行器同機同 run 的 job 才不撞名；
+      # 未設定時退回 test（#488 的 tests/ops/ci-job-isolation.test.ts 不設此變數）。
+      - &job-isolation-bootstrap
+        name: 隔離 job TEMP 與 runner npm cache
+        id: job-isolation
+        shell: powershell -NoProfile -Command "& '{0}'"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $roots = @($env:GITHUB_WORKSPACE, (Join-Path $env:GITHUB_WORKSPACE 'node_modules'))
+          foreach ($path in $roots) {
+            if (Test-Path -LiteralPath $path) {
+              $item = Get-Item -Force -LiteralPath $path
+              if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+                throw 'CI workspace/node_modules must not be a shared reparse point'
+              }
+            }
+          }
+          # E: runner temp has 8.3 disabled; retain short-path coverage on the system volume.
+          $volume = [IO.Path]::GetPathRoot($env:SystemRoot)
+          $label = if ($env:G211_CI_JOB_LABEL) { $env:G211_CI_JOB_LABEL } else { 'test' }
+          if ($label -notmatch '^[a-z0-9-]+$') { throw "Invalid G211_CI_JOB_LABEL: $label" }
+          $jobRoot = Join-Path $volume "g211-ci-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT-$label-$([Guid]::NewGuid().ToString('N'))"
+          if (Test-Path -LiteralPath $jobRoot) { throw 'Job root already exists; inspect owned leftovers first' }
+          New-Item -ItemType Directory -Path $jobRoot | Out-Null
+          $temp = Join-Path $jobRoot 'temp'
+          $cache = Join-Path $jobRoot 'npm-cache'
+          New-Item -ItemType Directory -Path $temp, $cache | Out-Null
+          $values = @{
+            TEMP = $temp; TMP = $temp; TMPDIR = $temp
+            G211_TEST_TMP_ROOT = $temp; npm_config_cache = $cache
+            G211_CI_JOB_ROOT = $jobRoot
+          }
+          foreach ($key in $values.Keys) {
+            "$key=$($values[$key])" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          }
+
       - name: 清空工作區（自架執行器會重用目錄，舊檔可能帶 CRLF）
         run: find "$GITHUB_WORKSPACE" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
@@ -167,6 +205,15 @@ jobs:
           git -C "$NATIVE_SOURCE_REPO" update-ref -d "refs/ci/native-drift-$GITHUB_RUN_ID$tag"
           rm -rf "$RUNNER_TEMP/native-hub-$GITHUB_RUN_ID$tag"
 
+      - &job-isolation-cleanup
+        name: 移除 job TEMP 與 npm cache
+        if: ${{ always() && steps.job-isolation.outcome == 'success' }}
+        shell: powershell -NoProfile -Command "& '{0}'"
+        run: |
+          # Node removes junctions themselves, not the directory trees they target.
+          node -e "require('node:fs').rmSync(process.env.G211_CI_JOB_ROOT, {recursive:true, force:true})"
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to remove owned job TEMP/cache' }
+
   # 並行群組：兩台執行器各領一組。兩組跑同一份步驟，差異只在參數：
   #   notify：同一份 132 個 stage 依序切成兩段（run-notify-suite --shard i/2，各 stage 只在一段跑一次）；
   #   npm test：vitest 內建 --shard i/2（依檔案雜湊排序後取連續區段，不重疊、不遺漏；兩段與 notify 段交叉配對以平衡時間）；
@@ -202,7 +249,10 @@ jobs:
       GIT_CONFIG_VALUE_0: 'false'
       NATIVE_SOURCE_REPO: C:/Users/Administrator/source/ghost-island-rathena
       NATIVE_SNAPSHOT_TAG: ${{ matrix.lane }}
+      G211_CI_JOB_LABEL: test-${{ matrix.lane }}
     steps:
+      - *job-isolation-bootstrap
+
       - name: 清空工作區（自架執行器會重用目錄，舊檔可能帶 CRLF）
         run: find "$GITHUB_WORKSPACE" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
@@ -310,3 +360,5 @@ jobs:
           git -C "$NATIVE_SOURCE_REPO" update-ref -d "refs/ci/native-main-$GITHUB_RUN_ID$tag"
           git -C "$NATIVE_SOURCE_REPO" update-ref -d "refs/ci/native-drift-$GITHUB_RUN_ID$tag"
           rm -rf "$RUNNER_TEMP/native-hub-$GITHUB_RUN_ID$tag"
+
+      - *job-isolation-cleanup
