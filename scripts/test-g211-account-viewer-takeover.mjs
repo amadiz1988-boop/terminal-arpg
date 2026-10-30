@@ -137,7 +137,10 @@ for (const stalled of [false, true]) test(`takeover cleans old listeners; stalle
   old.response.write = chunk => { old.response.writes.push(String(chunk)); return false; };
   h.transport.emit(delta(2, { zeny: 1 }));
   const late = ['close', 'error', 'drain'].flatMap(name => old.response.listeners(name));
-  if (!stalled) old.response.emit('drain');
+  if (!stalled) {
+    old.response.emit('drain');
+    old.response.write = Response.prototype.write;
+  }
   const fresh = h.open();
   assert.equal(old.response.destroyed, stalled);
   assert.equal(old.response.writableEnded, true);
@@ -148,6 +151,43 @@ for (const stalled of [false, true]) test(`takeover cleans old listeners; stalle
   h.transport.emit(delta(4, { zeny: 9 }));
   assert.equal(h.broker.viewers.size, 1);
   assert.equal(h.relay.channels.get(7).refs, 1);
+  assert.equal(frames(fresh.response, 'delta').length, 1);
+});
+
+// D31 r3: unlike a successful terminal write, write(false) must wait for drain or bounded destroy.
+for (const outcome of ['drain', 'deadline']) test(`takeover terminal backpressure cleans old listeners after ${outcome}`, t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const h = harness(t, { congestedCloseMs: 30_000 }), old = h.open();
+  h.transport.emit(full(1));
+  old.response.write = chunk => { old.response.writes.push(String(chunk)); return false; };
+  h.transport.emit(delta(2, { zeny: 1 }));
+  const late = ['close', 'error', 'drain'].flatMap(name => old.response.listeners(name));
+  old.response.emit('drain');
+  const fresh = h.open();
+  assert.equal(frames(old.response, 'taken').length, 1);
+  assert.equal(old.response.writableEnded, false, 'false terminal write must not end before drain');
+  assert.equal(old.response.destroyed, false);
+  assert.equal(old.request.eventNames().length, 0);
+  for (const name of ['close', 'error', 'drain']) assert.equal(old.response.listenerCount(name), 1, 'only terminal cleanup remains');
+  assert.equal(h.broker.viewers.size, 1, 'terminal wait is outside the viewer quota');
+  assert.equal(h.relay.channels.get(7).refs, 1);
+  t.mock.timers.tick(29_999);
+  assert.equal(old.response.writableEnded, false);
+  assert.equal(old.response.destroyed, false, 'deadline must not fire early');
+  if (outcome === 'drain') old.response.emit('drain');
+  else t.mock.timers.tick(1);
+  assert.equal(old.response.writableEnded, outcome === 'drain');
+  assert.equal(old.response.destroyed, outcome === 'deadline');
+  assert.equal(old.response.eventNames().length, 0);
+  assert.equal(old.request.eventNames().length, 0);
+  t.mock.timers.tick(30_000);
+  assert.equal(old.response.destroyed, outcome === 'deadline', 'drain cancels the terminal deadline');
+  for (const callback of late) callback();
+  h.transport.emit(full(3));
+  h.transport.emit(delta(4, { zeny: 9 }));
+  assert.equal(h.broker.viewers.size, 1);
+  assert.equal(h.relay.channels.get(7).refs, 1);
+  assert.equal(fresh.response.destroyed, false);
   assert.equal(frames(fresh.response, 'delta').length, 1);
 });
 

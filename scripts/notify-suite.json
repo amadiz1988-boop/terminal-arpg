@@ -213,6 +213,8 @@
     "scripts/test-state-load-mutation-verdict.mjs",
     "scripts/test-state-sse-command-replay.mjs",
     "scripts/test-state-sse-delta.mjs",
+    "scripts/test-state-sse-taken-backpressure-mutations.mjs",
+    "scripts/test-state-sse-taken-backpressure.mjs",
     "scripts/test-state-sse-takeover.mjs",
     "scripts/test-state-sse.mjs",
     "scripts/test-static-file-content-cache-mutations.mjs",
