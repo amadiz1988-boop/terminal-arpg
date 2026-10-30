@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import ts from 'typescript';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
+import { registerHooks } from 'node:module';
 import { createHash, randomUUID } from 'node:crypto';
 import { createSessionCapabilityCache } from '../ops/ro-stack/session-capability-cache.mjs';
 import { allocationPayload, createCommandAdmission } from '../ops/ro-stack/command-admission.mjs';
@@ -17,7 +18,31 @@ import { activeRequestIntent } from '../ops/ro-stack/command-request-intent.mjs'
 import { databaseQueueFull } from '../ops/ro-stack/dashboard-query-monitor.mjs';
 import { VOICE_ACTION } from '../ops/ro-stack/dashboard/voice-message-contract.mjs';
 
-const text = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
+const dashboardUrl = new URL('../ops/ro-stack/dashboard.mjs', import.meta.url);
+const mutant = process.env.JD1_ALLOCATION_MUTANT;
+const hooks = registerHooks({ load(url, context, nextLoad) {
+  if (url !== `${dashboardUrl.href}?jd1-allocation-source`) return nextLoad(url, context);
+  let source = readFileSync(dashboardUrl, 'utf8');
+  const replace = (before, after) => {
+    assert.equal(source.split(before).length, 2, 'mutation must match exactly one product site');
+    source = source.replace(before, after);
+  };
+  if (mutant === 'revision-gate') {
+    replace('const stateRevision = !allocation && body.expectedRevision === STATE_REVISION;',
+      'const stateRevision = body.expectedRevision === STATE_REVISION;');
+    replace('const expectedRevision = allocation ? 0 : stateRevision ? Number(mirror?.f?.rev) : Number(body.expectedRevision);',
+      'const expectedRevision = stateRevision ? Number(mirror?.f?.rev) : Number(body.expectedRevision);');
+  } else if (mutant === 'capability-removed') {
+    const start = source.indexOf('  if (allocation) {\n    const capability = sessionCapabilities.read(account);');
+    assert.notEqual(start, -1, 'allocation capability site exists');
+    const end = source.indexOf('\n  // Native allocation uses domain admission;', start);
+    assert.notEqual(end, -1, 'allocation capability site ends');
+    replace(source.slice(start, end), '');
+  } else assert.equal(mutant, undefined, 'known mutation required');
+  return { shortCircuit: true, format: 'module', source: `export default ${JSON.stringify(source)};` };
+} });
+const { default: text } = await import(`${dashboardUrl.href}?jd1-allocation-source`);
+test.after(() => hooks.deregister());
 const ast = ts.createSourceFile('dashboard.mjs', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
 const declaration = name => ast.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === name)?.getText(ast)
   ?? ast.statements.find(node => ts.isVariableStatement(node) && node.declarationList.declarations.some(d => d.name.getText(ast) === name))?.getText(ast)
@@ -32,7 +57,7 @@ function route(path) {
   return found ?? assert.fail(`missing route: ${path}`);
 }
 const account = { accountId: 3, characterId: 7 };
-async function fixture({ mirror = null, healthy = true } = {}) {
+export async function fixture({ mirror = null, healthy = true, revokeAtQueue = false } = {}) {
   const statements = [], rows = [], caps = createSessionCapabilityCache({ load: async a => ({
     controlOwner: a.accountId === account.accountId ? 'SERVER_AGENT' : null,
     ownershipState: a.accountId === account.accountId ? 'SERVER_AGENT' : null,
@@ -56,7 +81,10 @@ async function fixture({ mirror = null, healthy = true } = {}) {
   const context = vm.createContext({ HttpError, createHash, randomUUID, allocationPayload, createCommandAdmission,
     createServerAgentStatQueue, sessionCapabilities: caps, stateSseBroker: broker, COMMAND_TABLE,
     commandWriteGrant, enqueueCommand, activeRequestIntent, buildCommandView, databaseQueueFull,
-    commandResultPush: push, farmOperations: { assertCurrent() {} }, SERVER_AGENT_OWNER: 'SERVER_AGENT',
+    commandResultPush: push, farmOperations: { assertCurrent() {
+      if (revokeAtQueue) caps.accept({ type: 'delta', cid: account.characterId,
+        f: { owner: 'SERVER_AGENT', own: 'TRANSITION' } });
+    } }, SERVER_AGENT_OWNER: 'SERVER_AGENT',
     ownershipActions: new Set(['allocate_stat_point', 'allocate_skill_point']), rolloutGatedActions: new Set(),
     runtimeMode: 'production', worldTree: { ownsAction: () => false }, AUCTION_ACTIONS: {},
     CHAT_ACTIONS: new Set(), EMOTION_ACTIONS: new Set(), VOICE_ACTION, isKafraAction: () => false, isGachaAction: () => false,
@@ -89,6 +117,21 @@ for (const [path, intent] of [['/api/status-point', { stat: 'str' }], ['/api/ski
       assert.equal(h.statements.length, 1);
       assert.equal(h.rows[0].revision, 0, 'uncompared audit revision, not a projection fence');
     }
+  });
+  test(`J-D1 ${path}: healthy mirror cannot authorize another account`, async () => {
+    const h = await fixture({ mirror: { epoch: 'current', f: { owner: 'SERVER_AGENT', rev: 999 } }, healthy: true });
+    const reply = await h.send(path, { ...intent, commandId: randomUUID(), expectedRevision: 999 }, { accountId: 4, characterId: 7 });
+    assert.equal(reply.status, 503);
+    assert.equal(h.rows.length, 0);
+    assert.equal(h.statements.length, 0);
+  });
+  test(`J-D1 ${path}: revoked session controller is refused at queue before INSERT`, async () => {
+    const h = await fixture({ mirror: { epoch: 'current', f: { owner: 'SERVER_AGENT', rev: 999 } }, healthy: true, revokeAtQueue: true });
+    const reply = await h.send(path, { ...intent, commandId: randomUUID(), expectedRevision: 999 });
+    assert.equal(reply.status, 409);
+    assert.equal(reply.data.error, 'SERVER_AGENT_REQUIRED');
+    assert.equal(h.rows.length, 0);
+    assert.equal(h.statements.length, 0);
   });
   test(`J-D1 ${path}: another account has no session capability and cannot write`, async () => {
     const h = await fixture({ healthy: false });

@@ -227,6 +227,8 @@ import {
 } from './dashboard/config-schema.mjs';
 import {
   loadCanonicalConfig,
+  prepareCanonicalConfig,
+  readPreparedCanonicalConfig,
   saveCanonicalConfig,
 } from './dashboard/config-storage.mjs';
 import { resolveFarmExecutionProfile } from './dashboard/farm-execution-profile.mjs';
@@ -1257,7 +1259,12 @@ const rolloutGate = createRolloutGate({ sql });
 // G8L-211 W-HUNT-a (P-ASYNC-5 §3.3): the one admission of the hunt / travel command-table rows. Native decides everything else.
 const commandAdmission = createCommandAdmission({ capabilities: sessionCapabilities,
   mapRow: (kind, mapId) => (kind === 'farm' ? playerWorldMapProjection.farmRows : playerWorldMapProjection.townRows).get(mapId) ?? null,
-  farmProfile: async (account) => withoutMap(await buildCanonicalFarmRules(account, HUNT_FARM_BASE)),
+  farmProfile: async (account) => {
+    const prepared = readPreparedCanonicalConfig({ instancesRoot,
+      accountId: account.accountId, characterId: account.characterId });
+    if (!prepared) throw new HttpError(503, 'PLAYER_CONFIG_UNAVAILABLE');
+    return withoutMap(await buildCanonicalFarmRules(account, HUNT_FARM_BASE, prepared.config));
+  },
   // Town only: copy Native's revision for replace_blocked; no world decision, SQL, cache or revision wait.
   currentRevision: (account) => stateSseBroker.relay?.healthy ? stateSseBroker.live.mirror(Number(account.characterId))?.f?.rev : null,
   enqueue: (account, charId, body, payload) => queueOwnershipCommand(account, charId, body, payload),
@@ -1490,11 +1497,11 @@ async function loadNativeSupplyPolicy(account) {
   }
 }
 
-async function buildCanonicalFarmRules(account, base) {
+async function buildCanonicalFarmRules(account, base, preparedConfig) {
   const charId = Number(account.characterId);
-  const { config } = await loadCanonicalConfig({ instancesRoot,
+  const config = preparedConfig ?? (await loadCanonicalConfig({ instancesRoot,
     accountId: Number(account.accountId), characterId: charId,
-    persistMigration: false });
+    persistMigration: false })).config;
   const requested = { ...base };
   if (requested.skillEnabled === undefined)
     requested.skillEnabled = ['SKILL_CAST', 'HYBRID_DAMAGE'].includes(config.combat.profile);
@@ -4247,6 +4254,8 @@ async function sessionAccount(request, connect = false) {
   const account = await webAuthSession.connectAccount(request);
   if (account) {
     await Promise.all([connectionChatCache.connect(account), connectionObservationCache.connect(account), sessionCapabilities.connect(account),
+      account.characterId ? prepareCanonicalConfig({ instancesRoot, accountId: account.accountId,
+        characterId: account.characterId }).catch(error => console.warn(`PLAYER_CONFIG_UNAVAILABLE char=${account.characterId}: ${error?.message ?? error}`)) : null,
       discordAccountAuth.requiresAccessCheck ? discordAccountAuth.view(account) : null]);
   }
   return account;

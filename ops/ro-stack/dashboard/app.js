@@ -9627,6 +9627,7 @@ async function sendStatIntent(intent, latencyTrace = null) {
   return api('/api/status-point', {
     method: 'POST', command: true, ...scope, headers: { 'content-type': 'application/json' }, latencyTrace,
     body: JSON.stringify({ commandId: intent.commandId, characterId: intent.characterId, stat: intent.stat,
+      ...(intent.amount === undefined ? {} : { amount: intent.amount }),
       ...(statAuthoritativeState.hasStatRevision ? { expectedRevision: statAuthoritativeState.statRevision } : {}) }),
   });
 }
@@ -9681,7 +9682,7 @@ async function processStatCommandQueue(intent) {
   }
   if (scope.isCurrent()) renderStatQueueProjection();
 }
-function addStatusPoint(stat) {
+function addStatusPoint(stat, amount) {
   if (!['str', 'agi', 'vit', 'int', 'dex', 'luk'].includes(stat))
     return Promise.resolve({ accepted: false, reason: 'invalid_stat' });
   const charId = Number(lastState?.character?.charId ?? lastState?.character?.characterId);
@@ -9707,7 +9708,7 @@ function addStatusPoint(stat) {
     }),
     intent = {
       commandId: crypto.randomUUID(),
-      stat,
+      stat, ...(amount === undefined ? {} : { amount }),
       characterId: statCharacterId,
       resolve: resolveIntent,
       experience: statExperience,
@@ -9727,6 +9728,21 @@ function addStatusPoint(stat) {
   void processStatCommandQueue(intent);
   return completion;
 }
+let statInputBatch = null, statInputTimer = null;
+function flushStatInput() {
+  clearTimeout(statInputTimer); statInputTimer = null;
+  const batch = statInputBatch; statInputBatch = null;
+  if (batch?.scope.isCurrent()) void addStatusPoint(batch.stat, batch.amount);
+}
+function collectStatPoint(stat) {
+  const charId = Number(lastState?.character?.charId ?? lastState?.character?.characterId);
+  if (!Number.isSafeInteger(charId)) return;
+  clearTimeout(statInputTimer); statInputTimer = null;
+  if (statInputBatch && (statInputBatch.stat !== stat || !statInputBatch.scope.isCurrent())) flushStatInput();
+  statInputBatch ??= { stat, amount: 0, scope: appCommandScope(charId) };
+  statInputBatch.amount = Math.min(100, statInputBatch.amount + 1);
+  $('#statNotice').textContent = `準備配點（${statInputBatch.amount}）`;
+}
 function stopStatHold() {
   statHoldToken += 1;
   clearTimeout(statHoldDelay);
@@ -9742,6 +9758,7 @@ function stopStatHold() {
   }
   statHoldPointerId = null;
   statHoldButton = null;
+  if (statInputBatch) { clearTimeout(statInputTimer); statInputTimer = setTimeout(flushStatInput, 250); }
 }
 function statHoldInterval(elapsedMs) {
   return Math.max(
@@ -9751,7 +9768,8 @@ function statHoldInterval(elapsedMs) {
 }
 async function continueStatHold(stat, token) {
   if (token !== statHoldToken) return;
-  void addStatusPoint(stat);
+  if (!statInputBatch?.scope.isCurrent()) { stopStatHold(); return; }
+  collectStatPoint(stat);
   if (token !== statHoldToken) return;
   statHoldTimer = setTimeout(
     () => continueStatHold(stat, token),
@@ -9772,7 +9790,7 @@ $('#stats').addEventListener('pointerdown', (event) => {
   try {
     button.setPointerCapture?.(event.pointerId);
   } catch {}
-  addStatusPoint(stat);
+  collectStatPoint(stat);
   statHoldDelay = setTimeout(() => {
     statHoldStartedAt = performance.now();
     continueStatHold(stat, token);
