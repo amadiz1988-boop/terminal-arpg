@@ -176,7 +176,7 @@ for (const [name, take, viewers] of entries) {
     t.mock.timers.tick(1);
     assert.equal(response.destroyed, true);
     assert.equal(response.listenerCount('drain'), 0);
-    assert.equal(response.listenerCount('error'), name === 'rejected resume' ? 0 : 1);
+    assert.equal(response.listenerCount('error'), 0, 'S1 removes the old viewer listener; the terminal deadline removes its own');
   });
 
   test(`${name}: a successful last write ends normally`, {timeout: 10_000}, async (t) => {
@@ -198,8 +198,11 @@ for (const [name, take, viewers] of entries) {
   });
 
   test(`${name}: the final frame cannot exceed the viewer byte cap`, {timeout: 10_000}, (t) => {
-    const n = setup(t, {maximumViewerBufferBytes: 1, log: () => {}});
+    // S1 also caps the initial connected frame (25 bytes). Admit it, but not
+    // the 36-byte taken frame (48 bytes with the rejected-resume retry prefix).
+    const n = setup(t, {maximumViewerBufferBytes: 32, log: () => {}});
     const response = take(n, {});
+    if (name !== 'rejected resume') assert.equal(response.chunks[0], 'retry: 5000\n: connected\n\n', 'reach takeover after a real admitted connection');
     assert.equal(response.destroyed, true);
     assert.equal(response.chunks.some(chunk => chunk.includes('event: taken\n')), false);
     assert.equal(n.broker.stats().overLimitClosed, name === 'rejected resume' ? 2 : 1,
