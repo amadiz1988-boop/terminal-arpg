@@ -39,8 +39,8 @@ export function createSsePreauthAdmission({poolSize = 8, concurrency, warn = con
     async run(operation) {
       if (inFlight >= limit) throw Object.assign(new Error('SSE_ADMISSION_BUSY'), {code: 'SSE_ADMISSION_BUSY', statusCode: 503});
       inFlight += 1;
-      // Reuse SQL lifetime tracking: an inner Promise.all may fail before sibling queries settle.
-      try { return await withStateLoadSignal(undefined, operation); }
+      // Track sibling SQL and raw pool waits; an acquisition timeout is not driver completion.
+      try { return await withStateLoadSignal(new AbortController().signal, operation); }
       finally { inFlight -= 1; }
     },
   };
