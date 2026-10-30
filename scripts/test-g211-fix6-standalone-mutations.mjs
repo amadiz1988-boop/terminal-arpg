@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {readFileSync, writeFileSync} from 'node:fs';
 import {ensureFreeMemory} from './lib/resource-wait.mjs';
+import {HANG_CEILING_MS} from './lib/hang-ceiling.mjs';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 
@@ -19,7 +20,7 @@ const cases = [
   ['preview-missing-commands', 'poc/gacha-v1/preview-server.mjs', "'/state-delta-commands.js', ", '', 'must resolve to real Dashboard module'],
 ];
 for (const [name, filename, from, to, expected] of cases) {
-  test(`standalone mutation ${name} must fail the targeted assertion`, {timeout: 15000}, () => {
+  test(`standalone mutation ${name} must fail the targeted assertion`, {timeout: HANG_CEILING_MS + 5000}, () => {
     ensureFreeMemory(6.4 * 2 ** 30);
     const target = new URL(filename, dashboard), source = readFileSync(target, 'utf8');
     assert.equal(source.split(from).length, 2, `${name}: unique mutation anchor`);
@@ -43,8 +44,8 @@ for (const [name, filename, from, to, expected] of cases) {
     delete env.NODE_TEST_CONTEXT; // This is a separate bounded test run, not a recursive test-runner invocation.
     const child = spawnSync(process.execPath, ['--max-old-space-size=2048',
       '--import=data:text/javascript;base64,' + Buffer.from(hook).toString('base64'),
-      '--test', '--test-timeout=15000', fileURLToPath(new URL('./test-g211-fix6-standalone.mjs', import.meta.url))],
-      {encoding: 'utf8', timeout: 10000, windowsHide: true, maxBuffer: 2 * 1024 * 1024, env});
+      '--test', `--test-timeout=${HANG_CEILING_MS}`, fileURLToPath(new URL('./test-g211-fix6-standalone.mjs', import.meta.url))],
+      {encoding: 'utf8', timeout: HANG_CEILING_MS, windowsHide: true, maxBuffer: 2 * 1024 * 1024, env});
     const output = (child.stdout ?? '') + (child.stderr ?? '');
     if (process.env.G211_STANDALONE_LOG_DIR)
       writeFileSync(path.join(process.env.G211_STANDALONE_LOG_DIR, `standalone-mutation-${name}.log`), output);

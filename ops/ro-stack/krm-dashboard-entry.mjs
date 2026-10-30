@@ -2,6 +2,11 @@
 import {spawnSync} from 'node:child_process';
 import {windowsPowerShellEnv} from './legacy-production-baseline.mjs';
 
+// Hang ceiling only: a loaded host starts Windows PowerShell in 4-17 s (0.2-0.5 s idle), and a deploy precheck must not fail a
+// healthy entry script because of that. The answer is the parsed parameter list; this decides that none will ever come.
+// Same 120 s as scripts/lib/hang-ceiling.mjs (not imported: deploy tooling does not depend on scripts/).
+const INSPECTION_HANG_CEILING_MS=120000;
+
 export function dashboardManifestArgs({manifest,root,owner,transactionId,v2,rollback=false,
   rollbackContinuation=false,payloadRecovery=false,receiptPath}) {
   const args=[rollback?'-Rollback':'-Deploy','-Manifest',manifest,'-ProductionRoot',root,
@@ -19,7 +24,7 @@ export function readDashboardEntryParameters(scriptFile) {
     `if($parseErrors.Count -or -not $ast.ParamBlock){throw 'DASHBOARD_ENTRY_PARSE_FAILED'}; `+
     `ConvertTo-Json -Compress -InputObject @($ast.ParamBlock.Parameters | ForEach-Object {$_.Name.VariablePath.UserPath})`;
   const result=spawnSync('powershell.exe',['-NoProfile','-Command',command],{
-    windowsHide:true,encoding:'utf8',env:windowsPowerShellEnv(),timeout:10000,maxBuffer:65536});
+    windowsHide:true,encoding:'utf8',env:windowsPowerShellEnv(),timeout:INSPECTION_HANG_CEILING_MS,maxBuffer:65536});
   if(result.error||result.status!==0)throw Error('G95_DASHBOARD_ENTRY_INSPECTION_FAILED');
   let names;
   try{names=JSON.parse(result.stdout.replace(/^\uFEFF/,'').trim());}catch{throw Error('G95_DASHBOARD_ENTRY_INSPECTION_FAILED');}
