@@ -170,7 +170,7 @@ test('M1: concurrent explicit result loads are capped globally', async () => {
   let active = 0, peak = 0, done = 0;
   const allDone = Promise.withResolvers(); // 10/23 D31: wait for completion, not wall clock (PR321 gate 9 !== 10 under CPU load)
   const broker = new StateSseBroker({ relay: nativeTestRelay(),
-    minimumLoadIntervalMs: 0, maximumConcurrentWakeLoads: 3, maximumViewersPerAccount: 99, refreshMs: 60_000, heartbeatMs: 60_000,
+    minimumLoadIntervalMs: 0, maximumConcurrentWakeLoads: 3, refreshMs: 60_000, heartbeatMs: 60_000,
     loadState: async (viewer) => {
       active += 1; peak = Math.max(peak, active);
       await sleep(40);

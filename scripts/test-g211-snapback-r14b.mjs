@@ -53,7 +53,7 @@ async function rig(characters, { delay = { ms: 0 }, bodyOf = null, brokerOptions
   const reads = new Map(), values = new Map(characters.map((cid) => [cid, { kills: 1 }]));
   let activeReads = 0, peakReads = 0;
   const broker = new StateSseBroker({
-    relay, clock, heartbeatMs: 600_000, changeCheckMs: 600_000, minimumLoadIntervalMs: 1000, wakeLoadIntervalMs: 200, maximumViewers: 5000, maximumViewersPerAccount: 5000, maximumConcurrentLoads: 8,
+    relay, clock, heartbeatMs: 600_000, changeCheckMs: 600_000, minimumLoadIntervalMs: 1000, wakeLoadIntervalMs: 200, maximumViewers: 5000, maximumConcurrentLoads: 8,
     loadState: async (viewer) => {
       const cid = viewer.characterId;
       reads.set(cid, (reads.get(cid) ?? 0) + 1);
@@ -173,7 +173,7 @@ test('S2 [D3]: one woken character is one read regardless of the other viewers',
   const relay = new PaNotifyRelay({ transport, clock: () => state.now });
   transport.up(true);
   let reads = 0;
-  const broker = new StateSseBroker({ relay, clock: () => state.now, heartbeatMs: 600_000, changeCheckMs: 600_000, maximumViewersPerAccount: 8, log: () => {}, loadState: async (viewer) => { reads += 1; await sleep(5); return { status: 200, body: { character: { charId: viewer.characterId }, kills: reads } }; } });
+  const broker = new StateSseBroker({ relay, clock: () => state.now, heartbeatMs: 600_000, changeCheckMs: 600_000, log: () => {}, loadState: async (viewer) => { reads += 1; await sleep(5); return { status: 200, body: { character: { charId: viewer.characterId }, kills: reads } }; } });
   broker.applySettings({ delta: true, safetyNetMs: 5000 });
   const response = fakeResponse();
   broker.subscribe({ response, accountId: 1, characterId: 3, optIn: true, token: 'tok-3-aaaaaa' });
