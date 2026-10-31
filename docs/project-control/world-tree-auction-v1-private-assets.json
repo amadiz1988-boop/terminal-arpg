@@ -4,8 +4,8 @@
   "publicGitTracked": false,
   "manifestSha256": "83efbf99ca436e9753f80fd2dae12167efd624f1ddb293d02e269efbc11e31d7",
   "fileCount": 56,
-  "totalBytes": 133259046,
-  "assetTreeSha256": "c1f73ac6a264bf68df358d128ad99a40f9885f9d98e680d3d5a4a954950e4477",
+  "totalBytes": 133853980,
+  "assetTreeSha256": "d435646b7842e5468208ec58f8bfcef65633de1920981798deccce7339cf439f",
   "verification": "FILE_EXISTENCE_SIZE_SHA256_AND_WEEKDAY_PLAYLIST_ONLY",
   "mediaDecode": "NOT_MEASURED",
   "redistributionLicense": {
@@ -461,8 +461,8 @@
     },
     {
       "path": "npcs/makeup-v3/wobble-bust-shy.mp4",
-      "bytes": 283162,
-      "sha256": "d80a5d23eddddc807704aaf156a806acee27968c5e191103cecfc82eb4c1cbec",
+      "bytes": 878096,
+      "sha256": "a84ae28b2f0ae3fb63c023f9997459f64f0a0a2e471b564d79a8abeab9248668",
       "role": "film",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
