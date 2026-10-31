@@ -63,6 +63,14 @@
       "requires": [{"text": "HANG_CEILING_MS", "count": 2}], "forbids": ["timeout:\\s*1000\\b"]
     },
     {
+      "id": "S1", "file": "scripts/lib/side-rail-check.mjs",
+      "tests": ["scripts/test-side-rail-browser.mjs", "scripts/test-side-rail-mutations.mjs (21 mutants)"],
+      "wait": "Playwright auto-waits of a real Chromium (page load, enter button enabled after the character list arrives, click actionability) and the 2.4 s CSS notice; page.setDefaultTimeout(8000) bounded all of them. Each now ends on its state: presence of static elements and the tab-handler state (set before its first await) are asserted at once (a missing element still fails fast), the 即將開放 notice is read inside the click task, the fade-out is awaited as a state; 120 s is the hang ceiling only",
+      "before": "page.setDefaultTimeout(8000)", "after": "page.setDefaultTimeout(HANG_CEILING_MS)",
+      "evidence": {"localHeavy": "6 parallel runs with 36 CPU burners: 31 of 37 rounds red with locator.click Timeout 8000ms (g211-siderail-flake/result.md)", "injected": "first page load stalled 9 s: before 10/10 red (page.goto Timeout 8000ms), after 20/20 green; page stalled 3 s after the tap (notice already gone when polled): before 10/10 red (waitForFunction Timeout 8000ms), after 20/20 green", "naturalTwoParallel": "not reproducible (0 of 20 rounds red before, see result.md)"},
+      "requires": [{"text": "HANG_CEILING_MS", "count": 2}], "forbids": ["setDefaultTimeout\\(8000\\)", "waitForFunction\\(n =>"]
+    },
+    {
       "id": "V1", "file": "vitest.config.ts",
       "tests": ["tests/ops/jd2-mail-watch-client.test.ts (in-memory client mutations ...)", "tests/ops/odin-eye.test.ts (缺圖不用替代外觀 ...)", "tests/ops/ci-hang-ceiling.test.ts"],
       "wait": "vitest 5 s default (unit project) -> 120 s (process project, vitest.config.ts existing rule: tests that start a real process get an explicit ceiling)",
