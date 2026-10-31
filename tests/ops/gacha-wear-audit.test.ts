@@ -173,25 +173,28 @@ describe('gacha pool gate (real Native snapshot + real RAP1 store, no allow-all)
   const nativeRoot = process.env.GHOST_ISLAND_NATIVE_ROOT ?? process.env.G108_NATIVE_ROOT ?? '';
   const storeDir = process.env.GHOST_ISLAND_RAP1_STORE ?? '';
   const webRoot = join(import.meta.dirname, '../..');
-  let audit: { poolVersion: string; rows: Row[] } | undefined;
-  const load = async () => {
-    expect(nativeRoot, 'set GHOST_ISLAND_NATIVE_ROOT to a Native checkout/snapshot that has conf/gacha_*.json and db/').not.toBe('');
+  let wearAudit: { poolVersion: string; rows: Row[] } | undefined, assetAudit: { poolVersion: string; rows: Row[] } | undefined;
+  const needNative = () => expect(nativeRoot, 'set GHOST_ISLAND_NATIVE_ROOT to a Native checkout/snapshot that has conf/gacha_*.json and db/').not.toBe('');
+  // W and the invisible rule need only Native (CI has it); check A also needs the RAP1 store.
+  const loadWear = async () => { needNative(); wearAudit ??= await api.auditPool({ nativeRoot, webRoot }); return wearAudit; };
+  const loadAsset = async () => {
+    needNative();
     expect(storeDir, 'set GHOST_ISLAND_RAP1_STORE to the RAP1 store directory (the one that holds root.<h16>.json.br)').not.toBe('');
-    audit ??= await api.auditPool({ nativeRoot, webRoot, rap1: await api.loadRap1Store(storeDir) });
-    return audit;
+    assetAudit ??= await api.auditPool({ nativeRoot, webRoot, rap1: await api.loadRap1Store(storeDir) });
+    return assetAudit;
   };
   const describeFailures = (rows: Row[], pick: (row: Row) => string) =>
     `${rows.length} item(s)${rows.length > 80 ? ' (first 80 listed)' : ''}:\n${rows.slice(0, 80).map((r) => `${r.id} ${r.name} [${r.machines.join('+')}] ${pick(r)}`).join('\n')}`;
 
   it('invisible costumes that are in the pool are checked for W only (no asset requirement)', async () => {
-    for (const row of (await load()).rows.filter((r) => api.INVISIBLE_IDS.includes(r.id))) {
+    for (const row of (await loadWear()).rows.filter((r) => api.INVISIBLE_IDS.includes(r.id))) {
       expect(row.invisible).toBe(true);
       expect(row.formalAsset).toBeNull();
     }
   }, 120_000);
 
   it('every pool item (invisible included) can be worn by every job, both genders, level 1 (check W); only the sourced exceptions fail, and they all do', async () => {
-    const rows = (await load()).rows;
+    const rows = (await loadWear()).rows;
     const result = api.checkWearExceptions(rows);
     const detail = describeFailures(rows.filter((r) => !r.wearOk), (r) => r.wearReasons.map((x) => `${x.category}:${x.detail}`).join('; '));
     expect(result.unexpected, `unexpected W failures (not in the exception table)\n${detail}`).toEqual([]);
@@ -199,7 +202,7 @@ describe('gacha pool gate (real Native snapshot + real RAP1 store, no allow-all)
   }, 120_000);
 
   it('every visible pool item resolves a RAP1 store entry for both genders (garment: every job identity) (check A, resolver level)', async () => {
-    const failed = (await load()).rows.filter((r) => !r.invisible && !r.formalAsset?.ok);
+    const failed = (await loadAsset()).rows.filter((r) => !r.invisible && !r.formalAsset?.ok);
     expect(failed.length, describeFailures(failed, (r) => r.formalAsset?.problems?.[0] ?? 'unresolved')).toBe(0);
   }, 120_000);
 });
