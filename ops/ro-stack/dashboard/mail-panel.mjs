@@ -79,8 +79,8 @@ export function createMailPanel({host, client = createAuctionClient()}) {
       if (changed || status === MAIL_MESSAGES.LOADING) say('');
       // Opening/manual refresh recovers this account+character's saved ID once.
       // Do not hold the snapshot/UI load hostage to an indefinite continuation.
-      if (client.pending && !client.following) void act(async current => {
-        const result = await client.reconcile();
+      if (client.pending) void act(async current => {
+        const result = await client.reconcile({followExisting: true});
         if (!result || !current()) return null;
         say(result.state === 'CONFIRMED' ? '原指令已完成' : result.reason ? mailMessage(result.reason) : '原指令結果待確認');
         return result;

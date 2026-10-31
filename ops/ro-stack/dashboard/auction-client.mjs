@@ -218,17 +218,21 @@ export function createAuctionClient({ fetcher = stateFetch, storage = sessionSto
     finally { scope.abort(); if (active === scope) active = null; }
     return result;
   }
-  async function reconcile() {
+  async function reconcile({followExisting = false} = {}) {
     const p = pending(); if (!p) return null;
-    const scope = begin();
+    const observer = followExisting && active && !active.signal.aborted && active.owner() ? active : null;
+    // A manual read supplements the existing observer; it must not abort its POST.
+    const scope = observer ? globalThis.CommandTracking.scope(observer.signal) : begin();
+    const current = () => !scope.signal.aborted && active === (observer ?? scope) && (observer ?? scope).owner();
     try {
       // One read for an explicit result check or page opening; later results are pushed.
       const {command} = await request(`/api/ro/agents/${raw.charId}/ownership/commands/${p.commandId}`, null, scope.signal);
-      if (scope.signal.aborted || active !== scope || !scope.owner()) return null;
-      if (META_CELLS[p.action]) commandResults()?.deliver?.({command});
+      if (!current()) return null;
+      if (observer || META_CELLS[p.action]) commandResults()?.deliver?.({command});
+      if (observer) return null;
       return await settle(command, scope);
     } catch (error) {
-      if (scope.signal.aborted || active !== scope || !scope.owner()) return null;
+      if (!current()) return null;
       return {state: 'PENDING', commandId: p.commandId, reason: error.message, ops: []};
     } finally { scope.abort(); if (active === scope) active = null; }
   }
