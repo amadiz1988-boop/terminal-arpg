@@ -124,3 +124,22 @@ describe('the injected load behaves as documented (it is the evidence tool for t
     expect(JSON.parse(out.stdout.trim())).toEqual({nodeLate: true, gitOnTime: true, timerLate: true});
   });
 });
+
+describe('the world-tree hub navigation test survives a stalled process', () => {
+  const script = new URL('scripts/test-world-tree-hub-navigation.mjs', root).pathname.replace(/^\/(\w:)/, '$1');
+  it('still passes when the host does not schedule the vm script for 1.5 s (the old 1 s watchdog threw ERR_SCRIPT_EXECUTION_TIMEOUT)', () => {
+    const out = node(['--import', helper('inject-load.mjs'), script], {G211_INJECT_VM_STALL_MS: '1500'});
+    expect(out.stderr).not.toContain('ERR_SCRIPT_EXECUTION_TIMEOUT');
+    expect(out.status).toBe(0);
+    expect(out.stdout).toContain('"result":"PASS"');
+  });
+
+  it('the stall injection really lands inside the vm timeout window (a 1 s watchdog does throw)', () => {
+    const program = `import vm from 'node:vm';
+      let code = null;
+      try { vm.runInNewContext('1', {}, {timeout: 1000}); } catch (e) { code = e.code; }
+      console.log(JSON.stringify({code}));`;
+    const out = node(['--input-type=module', '--import', helper('inject-load.mjs'), '-e', program], {G211_INJECT_VM_STALL_MS: '1500'});
+    expect(JSON.parse(out.stdout.trim())).toEqual({code: 'ERR_SCRIPT_EXECUTION_TIMEOUT'});
+  });
+});

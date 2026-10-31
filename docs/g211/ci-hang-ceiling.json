@@ -55,6 +55,14 @@
       "requires": [{"text": "HANG_CEILING_MS", "count": 2}], "forbids": ["timeout:10000"]
     },
     {
+      "id": "W1", "file": "scripts/test-world-tree-hub-navigation.mjs",
+      "tests": ["world-tree hub navigation: 5 buttonCases (runInNewContext of the shipped nav handler + return-module wiring)"],
+      "wait": "vm.runInNewContext timeout = V8 wall-clock watchdog on a synchronous script that only defines and wires handlers (no loop, ~ms of work); a guard against a hung script, not a speed assertion",
+      "before": "{timeout: 1000}", "after": "{timeout: HANG_CEILING_MS}",
+      "evidence": {"idleTestMs": 794, "failedIn": "#503 round 3 (10/31 busy period): ERR_SCRIPT_EXECUTION_TIMEOUT", "note": "the script itself takes milliseconds; a 1 s wall-clock window only trips when the process is not scheduled; modelled with G211_INJECT_VM_STALL_MS"},
+      "requires": [{"text": "HANG_CEILING_MS", "count": 2}], "forbids": ["timeout:\\s*1000\\b"]
+    },
+    {
       "id": "V1", "file": "vitest.config.ts",
       "tests": ["tests/ops/jd2-mail-watch-client.test.ts (in-memory client mutations ...)", "tests/ops/odin-eye.test.ts (缺圖不用替代外觀 ...)", "tests/ops/ci-hang-ceiling.test.ts"],
       "wait": "vitest 5 s default (unit project) -> 120 s (process project, vitest.config.ts existing rule: tests that start a real process get an explicit ceiling)",
