@@ -16,7 +16,8 @@ const cases = [
     '? await sessionAccount(request, connect).then(account => ssePreauthAdmission.run(() => account))'],
   ['release-before-sibling-cache-settles', 'dashboard.mjs', 'await Promise.allSettled([', 'await Promise.all(['],
   ['cold-cache-after-disconnect', 'dashboard.mjs', 'if (request.aborted || request.socket?.destroyed) return null;', ''],
-  ['late-subscribe-after-disconnect', 'dashboard.mjs', 'if (response.destroyed || request.aborted || request.socket?.destroyed) return;', ''],
+  // S1 moved the authoritative pre-takeover disconnect fence into the real broker.
+  ['late-subscribe-after-disconnect', 'state-sse.mjs', 'if (request?.aborted || response.destroyed || response.writableEnded) return false;', ''],
 ];
 for (const [name, file, from, to] of cases) test(`${name} is killed by public route behavior`, {timeout: 45_000}, () => {
   assert.ok(freemem() >= 4 * 1024 ** 3, 'mutation requires 4GiB free memory');
