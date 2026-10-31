@@ -128,17 +128,22 @@
   border: 0 !important;
   border-radius: 0 !important;
   background: transparent !important;
-  color: #1b2a41 !important;
+  color: var(--glass-icon-ink) !important;
   box-shadow: none !important;
   cursor: pointer;
 }
-/* 32px glyph disc inside the 40x44 hit area (the disc is the visible piece, so it carries the glass look). */
+/* 32px glyph disc inside the 40x44 hit area (the disc is the visible piece, so it carries the glass look).
+   The look (border, fill, blur, shadow) is shared with the chat dock icon (chat-dock.css); only the position is the bar's own. */
 #topBar .top-bar-icon::before,
 #topBar .quick-audio::before {
   content: '';
   position: absolute;
   top: 6px;
   left: 4px;
+}
+#topBar .top-bar-icon::before,
+#topBar .quick-audio::before,
+.chat-dock-icon {
   width: 32px;
   height: 32px;
   border: 1px solid rgb(255 255 255 / 60%);

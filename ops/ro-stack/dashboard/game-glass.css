@@ -18,6 +18,7 @@ body:has(#game:not(.hidden)) {
   --glass-fill: rgb(255 255 255 / 58%);
   --glass-line: rgb(255 255 255 / 62%);
   --glass-ink: #1c2a3a;
+  --glass-icon-ink: #1b2a41; /* glyph colour of the round glass icon buttons (top bar, chat dock) */
   --glass-blue: linear-gradient(#6f9ad6, #3f69a8);
   --glass-font: 'Microsoft JhengHei', 'PingFang TC', 'Noto Sans TC', sans-serif;
 }
