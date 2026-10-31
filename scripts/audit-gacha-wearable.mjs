@@ -1,6 +1,7 @@
 // G8L-211 gacha pool audit, check W (wearable) + cheap asset resolution (no browser, no raw client).
 // Usage: node scripts/audit-gacha-wearable.mjs --native <ghost-island-rathena root> [--web <repo root>]
 //          [--label P0] [--out <dir>] [--store <RAP1 store dir that holds root.<h16>.json.br>]   (no --store = W only, A not checked)
+//          [--require-store]  pre-deploy mode: refuse to run without --store. Exit 1 when W has an unexcused failure / stale exception or any visible item fails A.
 // Rules mirrored from rAthena (Native copy: src/map/itemdb.cpp parseBodyNode:332-476, itemdb_jobid2mapid:3207,
 // src/map/pc.cpp pc_isequip:1871, pc_job_can_use_item:1784, pc_isItemClass:1817):
 //   - db/re/item_db*.yml first, then db/import/item_db.yml on top (Footer.Imports order, Mode Renewal);
@@ -328,6 +329,14 @@ export function summarize(result) {
   };
 }
 
+/** Pre-deploy gate verdict: W must be clean after the sourced exceptions; with a store, A must pass for every visible item. */
+export function gateVerdict(summary) {
+  const problems = [];
+  if (!summary.wExceptionsClean) problems.push(`W: ${summary.wExceptionUnexpected.length} unexcused failure(s), ${summary.wExceptionStale.length} stale exception(s)`);
+  if (summary.assetChecked && summary.assetFail > 0) problems.push(`A: ${summary.assetFail} visible item(s) have no RAP1 store entry`);
+  return { ok: problems.length === 0, problems };
+}
+
 function arg(name, fallback = null) {
   const i = process.argv.indexOf(`--${name}`);
   return i > 0 ? process.argv[i + 1] : fallback;
@@ -336,6 +345,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const nativeRoot = resolve(arg('native') ?? (() => { throw new Error('--native <root> required'); })());
   const webRoot = resolve(arg('web', process.cwd()));
   const store = arg('store');
+  if (process.argv.includes('--require-store') && !store) { console.error('--require-store: pass --store <deployed RAP1 store dir>; A cannot be skipped in the pre-deploy gate'); process.exit(2); }
   const result = await auditPool({ nativeRoot, webRoot, rap1: store ? await loadRap1Store(store) : null });
   const summary = summarize(result);
   const out = arg('out');
@@ -344,4 +354,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     writeFileSync(join(resolve(out), `wear-${arg('label', 'run')}.json`),JSON.stringify({ summary, rows: result.rows }, null, 1));
   }
   console.log(JSON.stringify(summary, null, 1));
+  const verdict = gateVerdict(summary);
+  if (!verdict.ok) { console.error(`GACHA_AUDIT_FAIL ${verdict.problems.join(' | ')}`); process.exitCode = 1; }
 }

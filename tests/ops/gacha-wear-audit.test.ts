@@ -1,14 +1,17 @@
 // G8L-211 gacha pool gate: every pool item must be wearable (check W) and resolve a paper-doll asset (check A, RAP1 store resolver level).
-// The pool tests read the REAL Native snapshot and the REAL RAP1 store. W has no allow-all: only the sourced W_EXCEPTIONS table is excused and it
-// must equal the actual failure set (an extra or a missing entry is red). A has no exceptions. Invisible costumes (19602/19603/19604/20506/20531/31292) are W only.
+// W / invisible / exception-table tests read the REAL Native snapshot. W has no allow-all: only the sourced W_EXCEPTIONS table is excused and it
+// must equal the actual failure set (an extra or a missing entry is red). Invisible costumes (19602/19603/19604/20506/20531/31292) are W only.
 // Native source: GHOST_ISLAND_NATIVE_ROOT (or G108_NATIVE_ROOT) = a checkout/snapshot that holds conf/gacha_*.json and db/.
-// RAP1 store: GHOST_ISLAND_RAP1_STORE = directory holding root.<h16>.json.br (output of scripts/build-ro-appearance.mjs).
+// Check A (RAP1 store resolver level) is tested here against a small fixture store built by the repo's own writer (tests/ops/fixtures/gacha-wear-rap1-store.mjs),
+// including missing-entry negatives. The full-pool A check against the DEPLOYED store is the pre-deploy step `npm run audit:gacha-predeploy`.
 // Browser pixel check is the manual tool scripts/audit-gacha-paperdoll-render.mjs (pre-deploy), not this test.
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import * as wear from '../../scripts/audit-gacha-wearable.mjs';
+import { FIXTURE_JOBS, HEAD_VIEWS, ROBE_VIEW, buildFixtureStore } from './fixtures/gacha-wear-rap1-store.mjs';
 
 type Reason = { category: string; detail: string };
 type Row = {
@@ -169,20 +172,12 @@ describe('audit-gacha-wearable: invisible costumes', () => {
   }, 60_000);
 });
 
-describe('gacha pool gate (real Native snapshot + real RAP1 store, no allow-all)', () => {
+describe('gacha pool gate (real Native snapshot, no allow-all)', () => {
   const nativeRoot = process.env.GHOST_ISLAND_NATIVE_ROOT ?? process.env.G108_NATIVE_ROOT ?? '';
-  const storeDir = process.env.GHOST_ISLAND_RAP1_STORE ?? '';
   const webRoot = join(import.meta.dirname, '../..');
-  let wearAudit: { poolVersion: string; rows: Row[] } | undefined, assetAudit: { poolVersion: string; rows: Row[] } | undefined;
+  let wearAudit: { poolVersion: string; rows: Row[] } | undefined;
   const needNative = () => expect(nativeRoot, 'set GHOST_ISLAND_NATIVE_ROOT to a Native checkout/snapshot that has conf/gacha_*.json and db/').not.toBe('');
-  // W and the invisible rule need only Native (CI has it); check A also needs the RAP1 store.
   const loadWear = async () => { needNative(); wearAudit ??= await api.auditPool({ nativeRoot, webRoot }); return wearAudit; };
-  const loadAsset = async () => {
-    needNative();
-    expect(storeDir, 'set GHOST_ISLAND_RAP1_STORE to the RAP1 store directory (the one that holds root.<h16>.json.br)').not.toBe('');
-    assetAudit ??= await api.auditPool({ nativeRoot, webRoot, rap1: await api.loadRap1Store(storeDir) });
-    return assetAudit;
-  };
   const describeFailures = (rows: Row[], pick: (row: Row) => string) =>
     `${rows.length} item(s)${rows.length > 80 ? ' (first 80 listed)' : ''}:\n${rows.slice(0, 80).map((r) => `${r.id} ${r.name} [${r.machines.join('+')}] ${pick(r)}`).join('\n')}`;
 
@@ -200,9 +195,95 @@ describe('gacha pool gate (real Native snapshot + real RAP1 store, no allow-all)
     expect(result.unexpected, `unexpected W failures (not in the exception table)\n${detail}`).toEqual([]);
     expect(result.stale, 'stale W exceptions (listed but not failing / not in pool)').toEqual([]);
   }, 120_000);
+});
 
-  it('every visible pool item resolves a RAP1 store entry for both genders (garment: every job identity) (check A, resolver level)', async () => {
-    const failed = (await loadAsset()).rows.filter((r) => !r.invisible && !r.formalAsset?.ok);
-    expect(failed.length, describeFailures(failed, (r) => r.formalAsset?.problems?.[0] ?? 'unresolved')).toBe(0);
+describe('audit-gacha-wearable: check A on a repo fixture RAP1 store (no env var, no skip)', () => {
+  const tool = join(import.meta.dirname, '../../scripts/audit-gacha-wearable.mjs');
+  const exceptionIds = wear.W_EXCEPTIONS.map((e: { id: number }) => e.id);
+  const VIEWS = { top: HEAD_VIEWS.headTop, mid: HEAD_VIEWS.headMid, low: HEAD_VIEWS.headBottom };
+  // Pool: one visible item per slot (ids 7001..7004), one invisible (19602), one with a view the store never had (7005),
+  // plus the six sourced W exceptions (Swordman-only head tops on a store view) so the CLI gate sees the real exception table.
+  const poolIds = { top: 7001, mid: 7002, low: 7003, robe: 7004, unknown: 7005 };
+  const makeNative = () => {
+    const equip = [
+      costume(poolIds.top, '').replace(`View: ${poolIds.top}`, `View: ${VIEWS.top}`),
+      costume(poolIds.mid, '', 'Costume_Head_Mid').replace(`View: ${poolIds.mid}`, `View: ${VIEWS.mid}`),
+      costume(poolIds.low, '', 'Costume_Head_Low').replace(`View: ${poolIds.low}`, `View: ${VIEWS.low}`),
+      costume(poolIds.robe, '', 'Costume_Garment').replace(`View: ${poolIds.robe}`, `View: ${ROBE_VIEW}`),
+      costume(poolIds.unknown, '').replace(`View: ${poolIds.unknown}`, 'View: 555'),
+      costume(19602),
+      ...exceptionIds.map((id: number) => costume(id, '    Jobs:\n      Swordman: true\n').replace(`View: ${id}`, `View: ${VIEWS.top}`)),
+    ].join('');
+    const root = fakeNative(equip);
+    mkdirSync(join(root, 'conf'), { recursive: true });
+    const byMachine: Record<string, number[]> = { head_top_a: [poolIds.top, poolIds.unknown, 19602, ...exceptionIds], head_mid: [poolIds.mid], head_low: [poolIds.low], garment: [poolIds.robe] };
+    const machines = Object.fromEntries(['head_top_a', 'head_top_b', 'head_mid', 'head_low', 'multi', 'garment'].map((m) => [m, { tiers: {}, D: [], E: byMachine[m] ?? [] }]));
+    writeFileSync(join(root, 'conf/gacha_costume_pools.json'), JSON.stringify({ poolVersion: 'fixture', machines }));
+    writeFileSync(join(root, 'conf/gacha_shared_rewards.json'), JSON.stringify({ poolVersion: 'fixture', rewards: [] }));
+    return root;
+  };
+  // Web root whose job universe is exactly the fixture store's identities (novice, knight; both sexes).
+  const webRoot = (() => {
+    const dir = mkdtempSync(join(tmpdir(), 'gacha-wear-fx-web-')); temps.push(dir);
+    mkdirSync(join(dir, 'scripts/data'), { recursive: true });
+    writeFileSync(join(dir, 'scripts/data/ro-player-job-universe.json'), JSON.stringify({ jobs: FIXTURE_JOBS.map((j) => ({ id: j.id, sexes: ['male', 'female'] })) }));
+    return dir;
+  })();
+  const lookApi = { lookAsset: (_kind: string, value: number) => ({ found: true, valid: true, spriteId: value }) };
+  const store = (options = {}) => {
+    const dir = mkdtempSync(join(tmpdir(), 'gacha-wear-fx-store-')); temps.push(dir);
+    buildFixtureStore(dir, options);
+    return dir;
+  };
+  const audit = async (storeDir: string) => {
+    const { resolveAppearance } = await import('../../ops/ro-stack/dashboard/appearance-paperdoll.mjs');
+    const result = await api.auditPool({ nativeRoot: makeNative(), webRoot, rap1: await api.loadRap1Store(storeDir), deps: { resolveAppearance, lookApi } } as never);
+    const failed = new Map(result.rows.filter((r) => !r.invisible && !r.formalAsset?.ok).map((r) => [r.id, r.formalAsset?.problems?.[0] ?? '']));
+    return { result, failed };
+  };
+  const summarize = wear.summarize as (r: unknown) => { assetPass: number; assetFail: number; wExceptionsClean: boolean };
+
+  it('a complete fixture store: every visible item resolves (head both sexes, robe for every job identity); only the unknown view fails', async () => {
+    const { result, failed } = await audit(store());
+    expect([...failed.keys()]).toEqual([poolIds.unknown]);
+    expect(failed.get(poolIds.unknown)).toContain('555');
+    expect(result.rows.find((r) => r.id === 19602)?.formalAsset).toBeNull();
+    expect(summarize(result)).toMatchObject({ assetFail: 1, assetPass: result.rows.length - 2, wExceptionsClean: true });
   }, 120_000);
+  it('fixture store missing a head entry (one sex) turns that item red and only that item', async () => {
+    const { failed } = await audit(store({ omitHead: [[VIEWS.mid, 'female']] }));
+    expect([...failed.keys()].sort((a, b) => a - b)).toEqual([poolIds.mid, poolIds.unknown]);
+    expect(failed.get(poolIds.mid)).toContain('headMid');
+  }, 120_000);
+  it('fixture store missing a robe for one job identity turns the garment red (a cape needs every identity)', async () => {
+    const { failed } = await audit(store({ omitRobe: [['knight', 'female']] }));
+    expect([...failed.keys()].sort((a, b) => a - b)).toEqual([poolIds.robe, poolIds.unknown]);
+    expect(failed.get(poolIds.robe)).toContain(`robe ${ROBE_VIEW}`);
+  }, 120_000);
+  it('fixture store missing a head view that the exception items share turns every one of them red', async () => {
+    const { failed } = await audit(store({ omitHead: [[VIEWS.top, 'male']] }));
+    for (const id of [poolIds.top, ...exceptionIds]) expect(failed.has(id), `item ${id}`).toBe(true);
+  }, 120_000);
+
+  it('CLI gate: exit 0 when only A-clean items remain, exit 1 when the store lacks an entry, exit 2 without --store in pre-deploy mode', () => {
+    // The unknown-view item is a deliberate A failure, so the CLI runs on a pool without it.
+    const run = (storeDir: string | null, extra: string[] = []) => spawnSync(process.execPath, [tool, '--native', makeNativeWithoutUnknown(), '--web', webRoot, ...(storeDir ? ['--store', storeDir] : []), ...extra], { encoding: 'utf8', timeout: 110_000 });
+    const clean = run(store());
+    expect(clean.status, clean.stderr).toBe(0);
+    expect(JSON.parse(clean.stdout)).toMatchObject({ assetChecked: true, assetFail: 0, wExceptionsClean: true });
+    const broken = run(store({ omitRobe: [['novice', 'male']] }));
+    expect(broken.status).toBe(1);
+    expect(broken.stderr).toContain('GACHA_AUDIT_FAIL');
+    expect(broken.stderr).toContain('A: 1 visible');
+    const noStore = run(null, ['--require-store']);
+    expect(noStore.status).toBe(2);
+  }, 120_000);
+  function makeNativeWithoutUnknown() {
+    const root = makeNative();
+    const file = join(root, 'conf/gacha_costume_pools.json');
+    const pools = JSON.parse(readFileSync(file, 'utf8'));
+    pools.machines.head_top_a.E = pools.machines.head_top_a.E.filter((id: number) => id !== poolIds.unknown);
+    writeFileSync(file, JSON.stringify(pools));
+    return root;
+  }
 });
