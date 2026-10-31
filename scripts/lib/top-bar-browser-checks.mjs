@@ -212,7 +212,7 @@ export async function topBarChecks({transform} = {}) {
     assert.ok(at59.topBarZeny.height >= 24, 'zeny chip is at least 24px tall');
 
     // 7b. The HP/SP and EXP capsules are the Zeny capsule's twins (user r4): same height, radius, glass, font. r5: the glass is the shared .glass-pane (the
-    // side rail's material), never a dark fill; the colored numbers are darker hues that read on that light glass.
+    // side rail's material). r3 (user 10/31): the text capsules carry the shared dark fill (--glass-chip-fill) and light inks, because dark inks on light glass fell below 4.5:1 over dark art.
     await push(phone, {c: PUSH_A.c, derived: {...PUSH_A.derived, gachaTokens: 12}});
     const look = await phone.evaluate(() => ['topBarVitals', 'topBarExp', 'topBarZeny', 'topBarTokens'].map(id => { const e = document.getElementById(id), cs = getComputedStyle(e);
       return {h: e.getBoundingClientRect().height, radius: cs.borderTopLeftRadius, glass: cs.backdropFilter, fill: cs.backgroundColor, size: cs.fontSize, weight: cs.fontWeight, ink: cs.color}; }));
@@ -224,34 +224,28 @@ export async function topBarChecks({transform} = {}) {
     const classes = await phone.evaluate(() => ['topBarVitals', 'topBarExp', 'topBarZeny', 'topBarTokens'].map(id => document.getElementById(id).classList.contains('glass-pane')));
     assert.deepEqual(classes, [true, true, true, true], 'HP/SP, EXP, Zeny and token capsules all use .glass-pane');
     for (const [i, id] of ['topBarVitals', 'topBarExp', 'topBarZeny', 'topBarTokens'].entries()) {
-      if (id === 'topBarExp') { // r3d: the same glass with a darker --glass-pane-fill: a dark translucent fill, white ink, and the very same blur
-        const [r, g, b, a] = rgba(look[i].fill);
-        assert.ok(r < 60 && g < 60 && b < 70 && a >= 0.55 && a <= 0.85, `the level capsule fill is the dark glass fill (${look[i].fill})`);
-        assert.deepEqual(rgba(look[i].ink).slice(0, 3), [255, 255, 255], 'the level capsule ink is white');
-        assert.equal(look[i].glass, pane.glass, 'the level capsule blur is the shared glass');
-        continue;
-      }
-      assert.equal(look[i].fill, pane.fill, `${id} background is the shared glass (${look[i].fill}), not a dark fill`);
+      const [r, g, b, a] = rgba(look[i].fill); // r3: every text capsule (level capsule since r3d) is the same dark translucent fill, white ink, and the very same blur
+      assert.ok(r < 60 && g < 60 && b < 70 && a >= 0.55 && a <= 0.85, `${id} fill is the dark glass fill (${look[i].fill})`);
+      assert.deepEqual(rgba(look[i].ink).slice(0, 3), [255, 255, 255], `${id} ink is the shared white`);
       assert.equal(look[i].glass, pane.glass, `${id} backdrop-filter is the shared glass`);
     }
-    assert.ok(rgba(pane.fill)[3] <= 0.6 && rgba(pane.fill).slice(0, 3).every(v => v >= 200), 'the shared glass is the light translucent one (no r4 dark fill such as rgb(12 20 36 / 85%))');
-    const onWhite = [255, 255, 255]; // glass over the lightest stage is white: the ceiling a dark ink must clear; darker stages are measured in REPORT
+    assert.ok(rgba(pane.fill)[3] <= 0.6 && rgba(pane.fill).slice(0, 3).every(v => v >= 200), 'a bare .glass-pane stays the light translucent one (only the top bar text capsules take the dark fill)');
     const colored = await phone.evaluate(o => Object.fromEntries(Object.entries(o).map(([k, s]) => [k, getComputedStyle(document.querySelector(s)).color])),
       {hp: '#topBarHp', sp: '#topBarSp', lv: '#topBarBaseLabel', jlv: '#topBarJobLabel'});
-    const fillOnWhite = (([r, g, b, a]) => [r, g, b].map(c => c * a + 255 * (1 - a)))(rgba(look[1].fill)); // the dark capsule over the lightest stage: its lightest possible look
-    const hue = {hp: ([r, g, b]) => r > 120 && r > g + 70 && r > b + 70, sp: ([r, g, b]) => b > 110 && b > r + 80 && b > g + 40, lv: ([r, g, b]) => g > 200 && g > r + 40 && g > b + 30, jlv: ([r, g, b]) => r > 230 && g > 190 && b < 170 && r > b + 80};
+    const fillOnWhite = (([r, g, b, a]) => [r, g, b].map(c => c * a + 255 * (1 - a)))(rgba(look[1].fill)); // the dark capsule over the lightest stage (white): its lightest possible look, the floor every ink must clear
+    const hue = {hp: ([r, g, b]) => r > 200 && r > g + 60 && r > b + 60, sp: ([r, g, b]) => b > 200 && b > r + 60 && b > g + 30, lv: ([r, g, b]) => g > 200 && g > r + 40 && g > b + 30, jlv: ([r, g, b]) => r > 230 && g > 190 && b < 170 && r > b + 80};
     const names = {hp: 'red', sp: 'blue', lv: 'light green', jlv: 'light gold'}, contrasts = {};
     for (const [k, css] of Object.entries(colored)) {
       const rgb = rgba(css).slice(0, 3);
       assert.ok(hue[k](rgb), `${k} text is ${names[k]}: ${css}`);
-      contrasts[k] = +contrast(rgb, k === 'lv' || k === 'jlv' ? fillOnWhite : onWhite).toFixed(2); // lv / jlv: light ink on the dark capsule
+      contrasts[k] = +contrast(rgb, fillOnWhite).toFixed(2);
       assert.ok(contrasts[k] >= 4.5, `${k} contrast ${contrasts[k]} >= 4.5 on its glass over the lightest stage`);
     }
     const vars = await phone.evaluate(() => ['--top-bar-hp', '--top-bar-sp', '--top-bar-exp-lv', '--top-bar-exp-job'].map(v => getComputedStyle(document.getElementById('topBar')).getPropertyValue(v).trim()));
     assert.ok(vars.every(v => /^#[0-9a-f]{6}$/i.test(v)), `the four colors live in CSS variables: ${vars}`);
-    const plain = +contrast(rgba(look[2].ink).slice(0, 3), onWhite).toFixed(2);
+    const plain = +contrast(rgba(look[2].ink).slice(0, 3), fillOnWhite).toFixed(2);
     assert.ok(plain >= 4.5, `zeny / token text contrast ${plain}`);
-    console.log('CONTRAST', JSON.stringify({...contrasts, plainInk: plain, worstCaseFill: onWhite.map(Math.round)}));
+    console.log('CONTRAST', JSON.stringify({...contrasts, plainInk: plain, worstCaseFill: fillOnWhite.map(Math.round)}));
     await push(phone, PUSH_A);
 
     // 8. Edge spacing equals the user's NIKKE reference (393x852, safe-area top 59), within 4px.

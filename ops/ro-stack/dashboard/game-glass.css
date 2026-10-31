@@ -18,6 +18,9 @@ body:has(#game:not(.hidden)) {
   --glass-fill: rgb(255 255 255 / 58%);
   --glass-line: rgb(255 255 255 / 62%);
   --glass-ink: #1c2a3a;
+  --glass-icon-ink: #fff; /* glyph colour of the round glass icon buttons (top bar, chat dock): white like the bottom/side nav glyphs */
+  --glass-icon-fill: rgb(12 20 38 / 58%); /* their dark glass disc: keeps the glyph >=3:1 on light and dark art alike (the level capsule's dark glass, lighter) */
+  --glass-chip-fill: rgb(10 18 34 / 78%); /* the same dark glass for the capsules that carry text (top bar HP/SP, zeny, name, level): light inks keep >=4.5:1 on any art */
   --glass-blue: linear-gradient(#6f9ad6, #3f69a8);
   --glass-font: 'Microsoft JhengHei', 'PingFang TC', 'Noto Sans TC', sans-serif;
 }
