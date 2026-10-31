@@ -50,7 +50,7 @@ export function createServerAgentStatQueue({
       throw new HttpError(409, 'character_required');
     if (input.characterId !== undefined && Number(input.characterId) !== charId)
       throw new HttpError(409, 'character_mismatch');
-    const payload = allocationPayload('allocate_stat_point', { stat: statName });
+    const payload = allocationPayload('allocate_stat_point', { stat: statName, amount: input.amount });
     if (!payload) throw new HttpError(400, '無效的能力值');
     const stat = payload.stat;
     const commandId = String(input.commandId ?? randomUUID()).toLowerCase();
@@ -58,7 +58,7 @@ export function createServerAgentStatQueue({
     // Acceptance ends at the INSERT. Native owns ordering and point validation;
     // terminal results and their values arrive on the command push pipeline.
     const command = await queueOwnershipCommand(account, charId, {
-      action: 'allocate_stat_point', stat, commandId, expectedRevision: STATE_REVISION,
+      action: 'allocate_stat_point', ...payload, commandId, expectedRevision: STATE_REVISION,
     });
     // G8L-211 L5 (指令結果推送合約 v0.4 §3.6.3): an unknown result that Native closed is not an ordinary rejection.
     const outcome = commandOutcome(command), rejected = outcome === 'REJECTED', closed = outcome === 'UNKNOWN_CLOSED';

@@ -304,6 +304,7 @@ async function refreshEntry(scope = captureLiveScope(), {fresh = false} = {}) {
     gachaHub.adopt(liveEntry);
     if (!servicePush) servicePush = connectServicePush({characterId: liveEntry.charId, accountId: liveEntry.accountId,
       onLock: ({locked}) => {$('#win').inert = locked;},
+      onTimeout: () => {abortLiveScope(); servicePush?.stop(); location.assign('/?disconnected=1');},
       onTaken: () => abortLiveScope(),
       onPosition: ({map}) => gachaHub.pushed(map),
       // Native hint (no snapshot) or a re-entered push (reconnect, new epoch, a hint dropped for this slow reader): one entry read.

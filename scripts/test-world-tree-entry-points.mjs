@@ -93,9 +93,11 @@ assert.ok(/if \(entry\?\.onHub\) \{ location\.assign\('\/poc\/gacha-v1\/live\.ht
 assert.ok(/worldTreeReturn\.run\(currentCharId\(\)\)[\s\S]*entry = await readEntry\(\);\s*if \(entry\?\.onHub\)/.test(gacha),
   'GACHA_OPENS_ONLY_AFTER_SERVER_ONHUB');
 const hunt = html.slice(html.indexOf('<section id="hunt"'), html.indexOf('<section class="window combat-window"'));
-assert.match(hunt, /<button id="returnWorldTree" type="button" class="hunt-action">回世界樹<\/button>/);
+assert.match(hunt, /<button id="openMapInfo" type="button" class="hunt-action" data-tab="mapInfo">地圖情報<\/button>/);
+assert.ok(!/回世界樹/.test(hunt), 'the hunt toolbar no longer carries 回世界樹');
+assert.match(portal, /<button type="button" id="hubReturnService" class="world-tree-service" data-world-tree-service="hub">[\s\S]*?<b>回世界樹<\/b>/);
 assert.match(hunt, /<button id="stop" type="button" class="hunt-action">角色自主<\/button/);
-assert.match(read(dash, 'world-tree-return.mjs'), /querySelector\('#returnWorldTree'\)/);
+assert.match(read(dash, 'world-tree-return.mjs'), /querySelector\('#hubReturnService'\)/);
 ok('gacha and return button wiring');
 
 // 4. ServiceEntrySession presentation: at hub no film; away film first, UI after confirmation; failures bounded.

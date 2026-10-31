@@ -1,6 +1,8 @@
 import { auctionReadQuery, decodeAuctionRows } from './auction-read-model.mjs';
 import { getRoAssetPublicSnapshot } from './ro-asset-resolver.mjs';
-import { createAuctionWebStore } from './auction-web-store.mjs';
+import { createAuctionWebStore, createAuctionWebHandlers } from './auction-web-store.mjs';
+import { createWebOwnCommandAdmission, webOwnRefuse } from './web-own-command-admission.mjs';
+import { createWebOwnCommandExecutor } from './web-own-command-executor.mjs';
 
 const error = (code, status = 503) => { throw Object.assign(new Error(code), { status }); };
 const ores = [756, 757, 984, 985, 6223, 6224], boxes = [603, 616, 617, 644, 12106, 12246, 23817];
@@ -16,15 +18,30 @@ export function auctionCatalog(entries) {
       icon: x.icon?.webPath ?? null, effect: kind === 'card' ? x.description || '效果資料缺漏' : null }];
   }));
 }
-export function createAuctionService({ sql, pool, character, wake, catalog = () => {
+export function createAuctionService({ sql, pool, character, wake, push, executor: suppliedExecutor, catalog = () => {
   const { indexes } = getRoAssetPublicSnapshot(); return auctionCatalog([...indexes.equipment, ...indexes.items]);
 } }) {
   const store = createAuctionWebStore(pool, { textCleanupQueue: true, playerTextMail: false, wake });
+  const executor = suppliedExecutor ?? createWebOwnCommandExecutor({ pool, push, handlers: createAuctionWebHandlers() });
+  const admit = createWebOwnCommandAdmission({ sql, push });
   const rows = async (query) => decodeAuctionRows(await sql(query));
   const validate = (account) => {
     if (!Number.isSafeInteger(account?.accountId) || !Number.isSafeInteger(account?.characterId) || account.accountId < 1 || account.characterId < 1) error('login_required', 401);
   };
   return { ...store,
+    kick: charId => executor.kick(charId), recover: () => executor.recover(), idle: () => executor.idle(),
+    async watch(account, body) {
+      if (!body || Array.isArray(body) || Object.keys(body).some(key => !['commandId', 'kind', 'id', 'enabled'].includes(key)) ||
+          !['market', 'orders'].includes(body.kind) || !Number.isSafeInteger(body.id) || body.id <= 0 || typeof body.enabled !== 'boolean') webOwnRefuse('WATCH_INVALID');
+      return admit(account, body.enabled ? 'web_watch_add' : 'web_watch_remove', { kind: body.kind, id: body.id, enabled: body.enabled }, body.commandId);
+    },
+    async mailMeta(account, body) {
+      if (!body || Array.isArray(body) || Object.keys(body).some(key => !['commandId', 'id', 'action', 'value'].includes(key)) ||
+          !Number.isSafeInteger(body.id) || body.id <= 0 || !['read', 'star', 'delete'].includes(body.action) ||
+          (body.action !== 'delete' && typeof body.value !== 'boolean')) webOwnRefuse('MAIL_META_INVALID');
+      return admit(account, `web_mail_${body.action}`, { id: body.id, action: body.action,
+        ...(body.action === 'delete' ? {} : { value: body.value }) }, body.commandId);
+    },
     async summary(account) { validate(account); return (await rows(auctionReadQuery(account, 'mailSummary')))[0]; },
     async snapshot(account, filter = {}) {
       validate(account);

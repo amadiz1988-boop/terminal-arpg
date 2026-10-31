@@ -198,10 +198,10 @@ export function createTestFixtureCommandTransport({ sql, escapeSql, audit, nativ
     // Fail closed when the existing audit store cannot record admission.
     await auditAttempt('admission_checked');
     await nativeGrant(normalized);
-    await enqueueCommand(serverCommandGrant('admin.fixture', queueAction), {
+    const inserted = await enqueueCommand(serverCommandGrant('admin.fixture', queueAction), {
       commandId: requestId, charId: normalized.charId, action: queueAction, payload, payloadHash, expectedRevision: revision,
-    }, { sql, escapeSql, rowCount: false });
-    wake();
+    }, { sql, escapeSql });
+    if (inserted === '1') wake(normalized.charId);
     const command = await readCommand(normalized, requestId);
     if (!matchesRequest(command)) {
       await auditAttempt('idempotency_conflict');
@@ -326,10 +326,10 @@ export function createM1AcceptanceFixtureTransport({ sql, escapeSql, audit, nati
       eventType: 'M1_FIXTURE_REQUEST', errorCode: 'admission_checked', commandId: requestId });
     await nativeGrant({ adminSessionId: context.sessionId, adminActorId: context.actorAdminId,
       adminAuthMethod: context.authMethod, createdFrom: profile });
-    await enqueueCommand(serverCommandGrant('admin.fixture', action), {
+    const inserted = await enqueueCommand(serverCommandGrant('admin.fixture', action), {
       commandId: requestId, charId: targetCharId, action, payload, payloadHash, expectedRevision: revision,
-    }, { sql, escapeSql, rowCount: false });
-    wake();
+    }, { sql, escapeSql });
+    if (inserted === '1') wake(targetCharId);
     const command = await readCommand(requestId);
     if (!command || command.action !== action || command.expectedRevision !== revision ||
         command.payloadHash !== payloadHash)

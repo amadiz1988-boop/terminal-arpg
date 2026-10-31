@@ -89,7 +89,8 @@ function fakeTransport({ testFlag = 1, accountOverride = null, revision = 7,
       assert.ok(match, 'native queue schema and payload hash');
       queued = { requestId: match[1], charId: Number(match[2]), payload: JSON.parse(match[3]), hash: match[4] };
       wakeOrder.push('insert');
-      return '';
+      assert.ok(statement.endsWith('SELECT ROW_COUNT();'));
+      return '1';
     }
     if (statement.includes('FROM persistent_agent_command c')) {
       if (!queued) return '';

@@ -139,7 +139,7 @@ export function createAdminQuarantineRecoveryTransport({ sql, audit, issueGrant,
         recovery: { sessionId, accountId: beforeState.accountId },
       }, { sql });
       if (inserted !== '1') throw new AdminRecoveryError(409, 'COMMAND_ADMISSION_FAILED');
-      wake();
+      wake(charId);
       await audit({ adminIdentity: actor, source, requestId, charId, commandId,
         action: ADMIN_RECOVERY_ACTION, beforeState, result: 'QUEUED', afterState: null, timestamp });
       return { status: 202, body: { ok: true, charId, commandId, requestId, state: 'QUEUED', backupId } };

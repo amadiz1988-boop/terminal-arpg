@@ -44,6 +44,8 @@
     loot: {handler: 'setLoot', nodes: ['#lootSummary', '#itemKinds', '#lootTotal']},
     supplyForm: {handler: 'renderSupplyForm', nodes: []},
     grind: {handler: 'syncGrindTargetSummary', nodes: []},
+    mailMeta: {handler: 'renderMailMeta', nodes: ['#mailPanel']},
+    watchMeta: {handler: 'renderWatchMeta', nodes: ['#market', '#orders']},
   });
 
   // Model path (what project()/an /api/state body writes; 'character.x' / 'derived.x' / top-level key) -> cells.
@@ -294,6 +296,8 @@
   // (shop, refine, Kafra, ...) are painted by their own window, and their bag/zeny change arrives as f.inv/f.zeny.
   function commandCells(command, target = {}) {
     const action = String(command?.action ?? '');
+    if (['web_mail_read', 'web_mail_star', 'web_mail_delete'].includes(action)) return ['mailMeta'];
+    if (['web_watch_add', 'web_watch_remove'].includes(action)) return ['watchMeta'];
     if (action === 'allocate_stat_point')
       return STAT_KEYS.includes(target.stat) ? [`stat:${target.stat}`, 'statusPoint'] : [];
     if (action === 'reset_character_stat') return [...allStatCells];

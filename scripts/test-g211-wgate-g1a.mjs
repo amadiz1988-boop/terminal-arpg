@@ -133,7 +133,7 @@ for (const [id, action, payload, normalized] of cases) {
     assert.equal(reply.status, 202);
     assert.deepEqual(f.row.legacy, ['not-gated', 'no-native-result']);
     const stored = f.db.rows.get(commandId);
-    assert.equal(stored.action, action); assert.equal(stored.revision, 5);
+    assert.equal(stored.action, action); assert.equal(stored.revision, 0);
     assert.deepEqual(plain(stored.payload), normalized);
     assert.equal(f.db.log.length, 1, 'normal first acceptance is one DB call, not a SQL-token count');
     assert.deepEqual(f.entry.events, ['cap', 'watch', 'insert', 'expectWake', 'wake']);
@@ -196,36 +196,53 @@ for (const [id, action, payload, normalized] of cases) {
       assert.equal(reply.mark, 'invalid'); assert.deepEqual(f.db.log, []);
     }
     const admission = createCommandAdmission({
-      capabilities: { read() { throw Error('allocation must not consult resident/rollout capability'); } },
+      capabilities: fixture(id).entry.sessionCapabilities,
       allocateStat: (_account, stat) => ({ stat }), allocateSkill: (_account, skillId) => ({ skillId }),
       refuse: (statusCode, message) => Object.assign(new Error(message), { statusCode }),
     });
     assert.deepEqual(await admission.admitCommandRow(fixture(id).row, account,
       { ...payload, resident: false, rolloutAllowed: false, points: 0, level: 0 }), normalized);
     await assert.rejects(admission.admitCommandRow({ id: 'unknown' }, account, payload), /command_not_registered/);
-    for (const [owner, healthy, status] of [['SERVER_AGENT', false, 503], [null, true, 503], ['TRANSITION', true, 409], ['OPENKORE', true, 409]]) {
-      const f = fixture(id); f.entry.relay.owner = owner; f.entry.relay.healthy = healthy;
-      const reply = await f.send({ ...payload, commandId: randomUUID() });
-      assert.equal(reply.status, status);
-      assert.notEqual(reply.mark ?? reply.data.admission, ADMISSION_INVALID, 'controller state is not pure format');
+    for (const [viewer, controller, status, code] of [
+      [{ accountId: 4, characterId: 7 }, null, 503, '系統狀態暫時無法讀取，已停止操作以保護角色'],
+      [{ accountId: 3, characterId: 9 }, null, 503, '系統狀態暫時無法讀取，已停止操作以保護角色'],
+      [account, 'TRANSITION', 409, 'LEGACY_OPENKORE_MIGRATION_REQUIRED'],
+      [account, 'OPENKORE', 409, 'LEGACY_OPENKORE_MIGRATION_REQUIRED'],
+    ]) {
+      const f = fixture(id);
+      await f.entry.ready;
+      if (controller) f.entry.sessionCapabilities.accept({ type: 'delta', cid: 7, f: { owner: controller, own: controller } });
+      assert.equal(f.entry.relay.healthy, true, 'healthy mirror cannot grant session permission');
+      assert.equal(f.entry.relay.owner, 'SERVER_AGENT');
+      const reply = await f.send({ ...payload, commandId: randomUUID() }, { account: viewer });
+      assert.equal(reply.status, status); assert.equal(reply.data.code ?? reply.data.error, code);
+      assert.notEqual(reply.mark ?? reply.data.admission, ADMISSION_INVALID, 'session controller state is not pure format');
       assert.equal(f.db.log.length, 0, 'no SQL/OpenKore fallback');
     }
   });
 
-  test(`T4 ${id}: final epoch/healthy/owner fences refuse before watcher and INSERT`, { timeout: 30_000 }, async () => {
+  test(`T4 ${id}: final session controller refusal precedes watcher/INSERT regardless of mirror epoch/healthy/owner`, { timeout: 30_000 }, async () => {
     for (const fault of ['epoch', 'owner', 'healthy']) {
-      let reads = 0;
-      const f = fixture(id, { mirror(relay) {
-        reads++;
-        if (fault === 'healthy' && reads === 2) relay.healthy = false;
-        if (reads === 3 && fault === 'epoch') relay.epoch = 'e2';
-        if (reads === 3 && fault === 'owner') relay.owner = 'TRANSITION';
-      } });
-      const reply = await f.send({ ...payload, commandId: randomUUID() });
-      assert.equal(reply.status, 503, fault);
-      assert.notEqual(reply.mark, ADMISSION_INVALID, `${fault}: live-state refusal is not pure format`);
-      assert.equal(f.db.log.length, 0, fault);
-      assert.deepEqual(f.entry.events, ['cap'], fault);
+      for (const revoked of [false, true]) {
+        const f = fixture(id, { assertCurrent(relay, capabilities) {
+          if (fault === 'epoch') relay.epoch = 'e2';
+          if (fault === 'owner') relay.owner = 'TRANSITION';
+          if (fault === 'healthy') relay.healthy = false;
+          // Runs on queue entry, after the route's capability check.
+          if (revoked) capabilities.accept({ type: 'delta', cid: 7, f: { owner: 'SERVER_AGENT', own: 'TRANSITION' } });
+        } });
+        const reply = await f.send({ ...payload, commandId: randomUUID() });
+        assert.equal(reply.status, revoked ? 409 : 202, fault);
+        if (revoked) {
+          assert.equal(reply.data.code, 'SERVER_AGENT_REQUIRED');
+          assert.notEqual(reply.mark, ADMISSION_INVALID, `${fault}: session-state refusal is not pure format`);
+          assert.equal(f.db.log.length, 0, fault);
+          assert.deepEqual(f.entry.events, ['cap'], fault);
+        } else {
+          assert.equal(f.db.log.length, 1, fault);
+          assert.equal(f.db.rows.values().next().value.revision, 0, fault);
+        }
+      }
     }
   });
 

@@ -209,8 +209,10 @@ export async function runSourceBrowser(a){
         errors.push({viewport:name,error:e.message,page_errors:page??[]});record('runner-complete',false);if(e.cleanup){cleanupRows.push(e.cleanup);
           initialCleanup.push({...e.cleanup,viewport:name,diagnostics:e.cleanup_diagnostics});}
         if(e.cleanup_tail)settlements.push(e.cleanup_tail);}
-      finally{if(instance){const initial=await instance.cleanup();cleanupRows.push(initial);
-        initialCleanup.push({...initial,viewport:name,diagnostics:instance.cleanupDiagnostics});settlements.push(await instance.settleCleanup());}}
+      finally{if(instance){const initial=await instance.cleanup();
+        initialCleanup.push({...initial,viewport:name,diagnostics:instance.cleanupDiagnostics});const settled=await instance.settleCleanup();settlements.push(settled);
+        // The first-stage 15s report is timing evidence under load; the settled state decides whether every owned resource was released.
+        cleanupRows.push(settled);}}
       if(errors.length)break;
     }
   }finally{fx.server.closeAllConnections();await new Promise(r=>fx.server.close(r));gacha?.cleanup();}
@@ -220,7 +222,7 @@ export async function runSourceBrowser(a){
     listener:listenerClosed&&cleanupRows.length>0&&cleanupRows.every(r=>r.listener===true),
     profile_removed:cleanupRows.length>0&&cleanupRows.every(r=>r.profile_removed===true),
     settlements,retained_profiles:settlements.filter(r=>r.retained_profile).map(r=>r.retained_profile),
-    ...(cleanupRows.some(r=>r.browser!==true||r.listener!==true||r.profile_removed!==true)?{initial:initialCleanup}:{})};
+    ...(initialCleanup.some(r=>r.browser!==true||r.listener!==true||r.profile_removed!==true)?{initial:initialCleanup}:{})};
   const screenshots=fs.readdirSync(output).filter(f=>f.endsWith('.png')).sort().map(f=>({path:path.join(output,f),sha256:bytesHash(fs.readFileSync(path.join(output,f)))}));
   const runner=fileURLToPath(import.meta.url);
   const result={schema_version:SOURCE_BROWSER_SCHEMA,source:source.sha,source_tree:source.tree,layer:SOURCE_LAYER,

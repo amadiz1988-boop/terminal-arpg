@@ -1,7 +1,6 @@
 {
   "ordinary": [
     "scripts/test-account-admission.mjs",
-    "scripts/test-attack-sfx.mjs",
     "scripts/test-auction-command-wake.mjs",
     "scripts/test-auction-entry-phase.mjs",
     "scripts/test-auction-read-model-flags.mjs",
