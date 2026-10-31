@@ -8,6 +8,7 @@ import path from 'node:path';
 import {createRequire} from 'node:module';
 import {createFixture} from '../world-tree-browser-fixture.mjs';
 import {auctionAssetHtml} from '../../ops/ro-stack/auction-media.mjs';
+import {HANG_CEILING_MS} from './hang-ceiling.mjs';
 const require = createRequire(import.meta.url), {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const repo = path.resolve(import.meta.dirname, '../..');
 const read = r => fs.readFileSync(path.join(repo, r), 'utf8');
@@ -47,12 +48,18 @@ export async function runSideRailChecks({transform = (_p, text) => text, shotDir
           await route.fulfill({status: 200, contentType: CONTENT_TYPE[path.extname(file)], body: transform(pathname, text)});
         });
         const page = await context.newPage();
-        page.setDefaultTimeout(8000); // a missing element or notice must fail fast, not after 30 s
+        // Hang ceiling only (scripts/lib/hang-ceiling.mjs): Playwright's auto-waits (page load, enabled, stable, hit-testable) end on the
+        // state they wait for, however slow the host is. A missing element or notice still fails fast: it is asserted in the state the
+        // page is in right after the step that must have produced it (`here`, `attached`, the notice read inside the click), not by a
+        // clock that a loaded host overruns (8 s did).
+        page.setDefaultTimeout(HANG_CEILING_MS);
+        const here = async (locator, what) => assert.ok(await locator.count() > 0 && await locator.first().isVisible(), `${vp.name}: ${what} is there`);
+        const attached = async (locator, what) => assert.equal(await locator.count(), 1, `${vp.name}: ${what} is there`);
         const origin = `http://127.0.0.1:${fixture.server.address().port}/`;
         const login = async () => {
-          await page.goto(origin);
-          await page.locator('#selectEnter').waitFor({state: 'visible'});
-          await page.locator('#selectEnter').click();
+          await page.goto(origin); // resolves on the load event: the static markup and the module scripts are in
+          await attached(page.locator('#selectEnter'), 'the enter button');
+          await page.locator('#selectEnter').click(); // waits until it is visible and enabled (the character list arrives over the network)
           await page.locator('#game:not(.hidden)').waitFor();
           if (vp.insets) await (await context.newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', {insets: vp.insets});
         };
@@ -81,9 +88,11 @@ export async function runSideRailChecks({transform = (_p, text) => text, shotDir
         const label = `${vp.name}: `;
         const inset = vp.insets ?? {top: 0, bottom: 0, left: 0, right: 0};
         const goLobby = async () => {
+          await attached(page.locator('#game .tabs > button[data-tab="lobby"]'), 'the lobby key');
           await page.locator('#game .tabs > button[data-tab="lobby"]').click();
+          // The tab handler marks the panel before its first await, so the state is there when the click returns.
           // attached, not visible: once the stage is fixed (P2-C) the panel itself has no box
-          await page.locator('#lobby.active').waitFor({state: 'attached'});
+          await attached(page.locator('#lobby.active'), 'the lobby panel');
         };
         const railButton = name => page.locator('.side-rail button', {hasText: name});
         await login();
@@ -163,20 +172,25 @@ export async function runSideRailChecks({transform = (_p, text) => text, shotDir
               XMLHttpRequest.prototype.open = function (mth, u, ...a) { note(u); return open(this, [mth, u, ...a]); };
               const b = navigator.sendBeacon.bind(navigator); navigator.sendBeacon = (u, ...a) => { note(u); return b(u, ...a); };
               const E = window.EventSource; window.EventSource = function (u, ...a) { note(u); return new E(u, ...a); };
-              addEventListener('click', () => { window.__clickNet.open = true; window.__clickNet.urls = []; }, true);
-              addEventListener('click', () => { window.__clickNet.open = false; });
+              // The notice is read where the tap produced it, not polled for afterwards: it is on screen for 2.4 s only, and a host that
+              // stalls the page for longer would miss a notice that was shown.
+              const status = () => [...document.querySelectorAll('[role="status"]')].filter(e => getComputedStyle(e).visibility === 'visible' && e.getClientRects().length).map(e => e.textContent);
+              addEventListener('click', () => { window.__clickNet.open = true; window.__clickNet.urls = []; window.__clickNet.notice = null; }, true);
+              addEventListener('click', () => { window.__clickNet.open = false; window.__clickNet.notice = status(); });
             }
           });
           // aria-disabled makes Playwright refuse the click; force still sends the real mouse click at the entry's centre.
+          await attached(railButton(name), name + ' in the rail');
           await railButton(name).click({force: true});
-          await page.waitForFunction(n => [...document.querySelectorAll('[role="status"]')].some(e => getComputedStyle(e).visibility === 'visible' && e.getClientRects().length && e.textContent.includes(n + '即將開放')), name);
-          const requests = await page.evaluate(() => window.__clickNet.urls);
+          const {urls: requests, notice} = await page.evaluate(() => window.__clickNet);
+          assert.ok(notice?.some(t => t.includes(name + '即將開放')), label + `${name}: tapping it shows the 即將開放 notice (on screen: ${JSON.stringify(notice)})`);
           m = await probe();
           assert.deepEqual(m.active, ['lobby'], label + `${name}: no panel opens`);
           assert.equal(m.activeTab, 'lobby', label + `${name}: the bar still says 大廳`);
           assert.ok(m.rail.shown, label + `${name}: the rail stays`);
           assert.deepEqual(requests, [], label + `${name}: no network request`);
           if (shotDir && name === '拍賣場') await page.screenshot({path: path.join(shotDir, `${vp.name}-lobby-soon.png`)});
+          // The notice fades by itself (a 2.4 s CSS animation) and stays hidden once it has: wait for that state.
           await page.waitForFunction(() => ![...document.querySelectorAll('[role="status"]')].some(e => getComputedStyle(e).visibility === 'visible' && e.getClientRects().length && e.textContent.includes('即將開放')));
         }
 
@@ -184,8 +198,9 @@ export async function runSideRailChecks({transform = (_p, text) => text, shotDir
         for (const [name, tab] of [['排行榜', 'rankings']]) {
           await goLobby();
           assert.ok((await probe()).rail.shown, label + `${name}: rail is back in the lobby`);
+          await attached(railButton(name), name + ' in the rail');
           await railButton(name).click();
-          await page.locator(`#${tab}.active`).waitFor();
+          await here(page.locator(`#${tab}.active`), `the ${name} page`); // the tab handler marks the panel before its first await
           m = await probe();
           assert.deepEqual(m.active, [tab], label + `${name}: shows only its own page`);
           assert.ok(!m.rail?.shown, label + `${name}: the rail disappears with the lobby`);
@@ -200,8 +215,9 @@ export async function runSideRailChecks({transform = (_p, text) => text, shotDir
 
         // Other bar pages never show the rail either, and coming back to the lobby brings it back.
         for (const tab of ['hunt', 'quests', 'equipment', 'inventory']) {
+          await attached(page.locator(`#game .tabs > button[data-tab="${tab}"]`), `the ${tab} key`);
           await page.locator(`#game .tabs > button[data-tab="${tab}"]`).click();
-          await page.locator(`#${tab}.active`).waitFor();
+          await here(page.locator(`#${tab}.active`), `the ${tab} page`);
           m = await probe();
           assert.ok(!m.rail?.shown, label + `${tab}: no rail`);
         }
