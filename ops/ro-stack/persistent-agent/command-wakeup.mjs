@@ -1,15 +1,20 @@
 import { assertHandlerNativeWaitAllowed } from './handler-native-wait-context.mjs';
 import { createSocket } from 'node:dgram';
 
-export function createCommandWakeNotifier(value = process.env.PERSISTENT_AGENT_WAKE_PORT) {
+export function createCommandWakeNotifier(value = process.env.PERSISTENT_AGENT_WAKE_PORT, {
+  relay = () => null, commandHint = process.env.PERSISTENT_AGENT_CMD_HINT,
+  createSocket: socketFactory = createSocket,
+} = {}) {
   const port = /^\d+$/.test(String(value ?? '')) ? Number(value) : 0;
   const enabled = Number.isSafeInteger(port) && port >= 1 && port <= 65535;
-  if (!enabled) return Object.assign(() => {}, { enabled });
   let socket;
-  const notify = () => {
+  const notify = (cid) => {
+    // A hint is disposable: never let its failure prevent the incumbent UDP wake.
+    if (commandHint !== '0') { try { relay()?.hintCommand(cid); } catch {} }
+    if (!enabled) return;
     try {
       if (!socket) {
-        socket = createSocket('udp4');
+        socket = socketFactory('udp4');
         socket.on('error', () => {});
         socket.unref();
       }

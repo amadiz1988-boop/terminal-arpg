@@ -8,7 +8,7 @@ import { activeRequestIntent, noteWorldRead, noteWrite, currentDatabaseWriteKey 
 import { createDatabaseWriteAdmission } from './database-write-admission.mjs';
 import { admissionVerdict, withAdmission } from './command-admission-mark.mjs';
 import { createCommandReplay } from './command-replay.mjs';
-import {createQueryCounter, databaseQueueFull, DB_QUEUE_FULL_REPLY, directLoopbackRequest, queryCounterResponse, queueFullResponse} from './dashboard-query-monitor.mjs';
+import {createQueryCounter, createSsePreauthAdmission, databaseQueueFull, DB_QUEUE_FULL_REPLY, directLoopbackRequest, queryCounterResponse, queueFullResponse} from './dashboard-query-monitor.mjs';
 import {createPushReadModel, createConnectionChatCache, createConnectionObservationCache, restrictChatCapability} from './dashboard-push-read-model.mjs';
 // P-IR-0: the shared 補給中 wing check, also loaded by the browser (globalThis.SupplyTravelGuard).
 // P-ASYNC-1: the same check refuses town travel (not the hub) and character reset.
@@ -53,7 +53,7 @@ import { createServerAgentStatQueue, waitForCommandResult } from './persistent-a
 import { buildCommandView, createCommandResultPush, STATIC_RECEIPT_ACTIONS } from './command-result-push.mjs';
 import { createCommandAbandon } from './command-abandon.mjs';
 import { awaitLiveRevision as awaitLiveRevisionOnRelay } from './persistent-agent/await-live-revision.mjs';
-const notifyPersistentAgentCommand = createCommandWakeNotifier(), persistentAgentResultWake = createCommandResultWakeReceiver();
+const notifyPersistentAgentCommand = createCommandWakeNotifier(undefined, { relay: () => stateSseBroker.relay }), persistentAgentResultWake = createCommandResultWakeReceiver();
 if (!notifyPersistentAgentCommand.enabled) console.warn('COMMAND_WAKE_DISABLED');
 import { merchantSnapshot, parseMerchantReceipt } from './dashboard/merchant-contract.mjs';
 import { projectMerchantCategory, merchantSessionScope } from './merchant-category-projection.mjs';
@@ -77,7 +77,7 @@ import { createExternalIdentityStore, hasPasswordCredential, IdentityError } fro
 import { AUCTION_ACTIONS, auctionCommandRequest, parseAuctionReceipt } from './dashboard/auction-contract.mjs';
 import { createAuctionService, readAuctionCharacter, readAuctionEntry } from './auction-service.mjs';
 import { WEB_OWN_ACTIONS } from './web-own-command-executor.mjs';
-import { handleAuctionAssetRequest } from './auction-media.mjs';
+import { AUCTION_ASSET_PATH, handleAuctionAssetRequest } from './auction-media.mjs';
 import {
   createDiscordAccountAuth,
   createDiscordRouteHandler,
@@ -967,6 +967,10 @@ const databasePool = createDashboardDatabase({
   connectTimeoutMs: process.env.RO_DB_CONNECT_TIMEOUT_MS,
   acquireTimeoutMs: process.env.RO_DB_ACQUIRE_TIMEOUT_MS,
   idleTimeoutMs: process.env.RO_DB_IDLE_TIMEOUT_MS,
+});
+const ssePreauthAdmission = createSsePreauthAdmission({
+  poolSize: databasePool.config.connectionLimit,
+  concurrency: process.env.G211_SSE_PREAUTH_CONCURRENCY,
 });
 
 // Development side (user decision 2026-10-02) keeps absolute account
@@ -3451,7 +3455,7 @@ async function queueOwnershipCommand(
   // Only the request that stored the row wakes Native; the PK makes that decision race-free.
   if (affected === '1') {
     stateSseBroker.expectWake(charId, commandId);
-    notifyPersistentAgentCommand();
+    notifyPersistentAgentCommand(charId);
   }
   // G8L-211 P-ASYNC-Q (design v3.2 §2.8): ROW_COUNT 1 means this request stored the row just now, so its first view is
   // known without reading it back (QUEUED, same fields as the W2 view). Native moves it on through the result push,
@@ -4255,11 +4259,18 @@ function supportContextFromAccount(account) {
 async function sessionAccount(request, connect = false) {
   if (!connect) return webAuthSession.sessionAccount(request);
   const account = await webAuthSession.connectAccount(request);
+  if (request.aborted || request.socket?.destroyed) return null;
   if (account) {
-    await Promise.all([connectionChatCache.connect(account), connectionObservationCache.connect(account), sessionCapabilities.connect(account),
-      account.characterId ? prepareCanonicalConfig({ instancesRoot, accountId: account.accountId,
+    // A failed branch cannot return the preauth slot while sibling SQL is running.
+    const results = await Promise.allSettled([
+      () => connectionChatCache.connect(account), () => connectionObservationCache.connect(account),
+      () => sessionCapabilities.connect(account),
+      () => account.characterId ? prepareCanonicalConfig({ instancesRoot, accountId: account.accountId,
         characterId: account.characterId }).catch(error => console.warn(`PLAYER_CONFIG_UNAVAILABLE char=${account.characterId}: ${error?.message ?? error}`)) : null,
-      discordAccountAuth.requiresAccessCheck ? discordAccountAuth.view(account) : null]);
+      () => discordAccountAuth.requiresAccessCheck ? discordAccountAuth.view(account) : null,
+    ].map(load => Promise.resolve().then(load)));
+    const failed = results.find(result => result.status === 'rejected');
+    if (failed) throw failed.reason;
   }
   return account;
 }
@@ -8439,7 +8450,9 @@ async function handleDashboardRequest(request, response) {
         const connect = request.method === 'GET' && (
           (url.pathname === '/api/session' && url.searchParams.get('view') === 'entry') ||
           url.pathname === '/api/state-stream' || url.pathname === '/api/combat-stream');
-        resolvedAccount = await sessionAccount(request, connect);
+        resolvedAccount = connect
+          ? await ssePreauthAdmission.run(() => sessionAccount(request, connect))
+          : await sessionAccount(request, connect);
         accountResolved = true;
       }
       return resolvedAccount;
@@ -8798,6 +8811,7 @@ async function handleDashboardRequest(request, response) {
       });
     }
     const account = await resolveRequestAccount();
+    if (response.destroyed || request.aborted || request.socket?.destroyed) return;
     // Check takeover before every player write, including cached command replies. Web presence is keyed by
     // viewerId and the live stream token, not game state; a pre-stream report cannot create presence.
     if (account?.characterId && mutationMethods.has(request.method ?? 'GET') && url.pathname !== '/api/web-presence' &&
@@ -8939,8 +8953,8 @@ async function handleDashboardRequest(request, response) {
       try {
         if (url.pathname === '/api/auction/mail/summary' && request.method === 'GET')
           return json(response, 200, await auctionService.summary(account));
-        if (url.pathname.startsWith('/api/auction/assets/') && ['GET', 'HEAD'].includes(request.method))
-          return await handleAuctionAssetRequest(request, response, account, decodeURIComponent(url.pathname.slice('/api/auction/assets/'.length)));
+        if (url.pathname.startsWith(AUCTION_ASSET_PATH) && ['GET', 'HEAD'].includes(request.method))
+          return await handleAuctionAssetRequest(request, response, account, decodeURIComponent(url.pathname.slice(AUCTION_ASSET_PATH.length)));
         if (url.pathname === '/api/auction/snapshot' && request.method === 'GET') {
           let filter;
           try { filter = JSON.parse(url.searchParams.get('filter') || '{}'); }

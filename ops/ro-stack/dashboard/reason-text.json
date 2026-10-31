@@ -926,6 +926,8 @@
    "ITEM_EXCHANGE_PARAMS_INVALID": "兌換設定無效"
   },
   "mail": {
+   "WEB_COMMAND_EXPIRED": "這次操作等候過久，尚未執行，請重新操作",
+   "WEB_COMMAND_FAILED": "操作失敗，請再試一次",
    "LOADING": "正在讀取信件…",
    "READ_TIMEOUT": "讀取逾時，請按「重新整理」手動再讀一次。",
    "READ_CANCELLED": "已停止讀取。",

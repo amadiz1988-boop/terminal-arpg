@@ -3,9 +3,8 @@
 //   5.0 to 8.0 s  shock segment (flash, light wings, feather burst), then back to idle.
 // Each open picks a random Valkyrie, never the same one twice in a row (stored per browser),
 // matching the Kafra rotation. Shock plays on open and after a confirmed job change.
-// Presentation only: never reads or changes job change state.
-import {create} from './krm-frozen-shared.mjs';
-import {serviceMusic} from './service-audio.mjs';
+// Presentation only: never reads or changes job change state. Playback lives in film-stage.mjs.
+import {filmStage} from './film-stage.mjs';
 const ROOT = '/assets/ui-themes/valkyrie/';
 // SHA256 prefix of the private bytes (not in Git). The HTTP handler refuses the
 // immutable cache unless the file's digest still starts with this prefix.
@@ -29,7 +28,6 @@ export const VALKYRIE_TIMING = Object.freeze({loopEnd: 4.92, shockAt: 5.0, hitAt
 // once in script (not baked into the file) so later loops restart at full level.
 export const VALKYRIE_BGM = Object.freeze({src: ROOT + 'valkyrie-bgm.' + VALKYRIE_HASH.bgm + '.mp3', fadeMs: 2000});
 const LAST_KEY = 'valkyrie-film-last';
-const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function pickValkyrie(storage = globalThis.localStorage, random = Math.random) {
   let last = null; try { last = storage?.getItem(LAST_KEY); } catch { /* storage unavailable */ }
@@ -39,47 +37,9 @@ export function pickValkyrie(storage = globalThis.localStorage, random = Math.ra
   return pick;
 }
 
-export function valkyrieStage(scene, {pick = pickValkyrie()} = {}) {
-  const T = VALKYRIE_TIMING;
-  const video = create('video', 'valkyrie-film');
-  Object.assign(video, {loop: false, playsInline: true, preload: 'auto', poster: pick.poster, muted: true});
-  video.setAttribute('playsinline', ''); video.setAttribute('muted', ''); video.setAttribute('disablepictureinpicture', ''); video.setAttribute('aria-hidden', 'true');
-  video.src = pick.src; video.dataset.film = pick.id;
-  const banner = create('div', 'valkyrie-banner');
-  banner.append(create('span', 'valkyrie-role', '轉職導師'), create('strong', 'valkyrie-name', '女武神'), create('span', 'valkyrie-style', pick.label));
-  scene.prepend(video, banner); scene.classList.add('valkyrie-scene'); scene.dataset.valkyrie = pick.id;
-  scene.style.setProperty('--valkyrie-poster', 'url("' + pick.poster + '")');
-  scene.style.setProperty('--valkyrie-accent', pick.accent);
-  let mode = 'shock', hitDone = false, frameId = 0, disposed = false, shockStarted = performance.now();
-  const music = serviceMusic(scene, {src: VALKYRIE_BGM.src, fadeMs: VALKYRIE_BGM.fadeMs, className: 'valkyrie-bgm'});
-  const quake = () => {
-    if (reducedMotion()) return;
-    scene.classList.remove('valkyrie-quake'); void scene.offsetWidth; scene.classList.add('valkyrie-quake');
-  };
-  scene.addEventListener('animationend', e => { if (e.target === scene) scene.classList.remove('valkyrie-quake'); });
-  const play = () => void video.play().catch(() => {});
-  const shock = () => {
-    if (disposed) return;
-    mode = 'shock'; hitDone = false; shockStarted = performance.now();
-    if (video.readyState >= 1) video.currentTime = T.shockAt;
-    play();
-  };
-  video.addEventListener('loadedmetadata', () => { if (mode === 'shock') video.currentTime = T.shockAt; }, {once: true});
-  video.addEventListener('ended', () => { mode = 'ambient'; video.currentTime = 0; play(); });
-  const onVisibility = () => { if (document.hidden) video.pause(); else play(); };
-  document.addEventListener('visibilitychange', onVisibility);
-  const tick = () => {
-    if (disposed) return;
-    const now = video.currentTime;
-    if (mode === 'ambient' && now >= T.loopEnd) video.currentTime = 0;
-    if (mode === 'shock' && !hitDone && (now >= T.hitAt && now < T.shockEnd || performance.now() - shockStarted > 1500)) { hitDone = true; quake(); }
-    frameId = requestAnimationFrame(tick);
-  };
-  frameId = requestAnimationFrame(tick);
-  play();
-  return {video, pick, shock, dispose: () => {
-    disposed = true; cancelAnimationFrame(frameId); document.removeEventListener('visibilitychange', onVisibility);
-    video.pause(); video.removeAttribute('src'); video.load();
-    music.dispose();
-  }};
+export function valkyrieStage(scene, {pick = pickValkyrie(), music = true} = {}) {
+  return filmStage(scene, {
+    film: pick, timing: VALKYRIE_TIMING, bgm: VALKYRIE_BGM, music, className: 'valkyrie',
+    banner: [{tag: 'span', cls: 'role', text: '轉職導師'}, {tag: 'strong', cls: 'name', text: '女武神'}, {tag: 'span', cls: 'style', text: pick.label}],
+  });
 }

@@ -3,7 +3,13 @@ import {visualSession, viewports} from '../../scripts/lib/qa-g6b-visual-fixture.
 
 // MutationObserver runs at the visibility task's microtask checkpoint, before
 // the browser can paint. No delay or interception of the renderer is needed.
+//
+// G8L-211 P1-C: login lands in the lobby, where the hunt page is hidden. Before
+// login the prelude switches to hunt through the product's own tab button, so
+// entry makes the hunt page visible exactly as these measurements assume.
 const recordReadiness = `
+  document.addEventListener('DOMContentLoaded', () =>
+    document.querySelector('#game .tabs > button[data-tab="hunt"]').click());
   window.__minimapReadySamples = [];
   new MutationObserver(records => {
     for (const record of records) {
@@ -35,7 +41,7 @@ function transformAsset(path: string, source: string) {
 const sessionOptions = {anonymous: false, transformAsset};
 
 describe.each(viewports)('minimap ready $width×$height', viewport => {
-  it('has square fallback dimensions when made visible, before first paint, and at first-playable', async () => {
+  it('has square fallback dimensions when made visible after switching to hunt, before first paint, and at first-playable', async () => {
     const session = await visualSession(viewport, sessionOptions);
     try {
       const samples = await session.page.evaluate('window.__minimapReadySamples');
@@ -54,7 +60,7 @@ describe.each(viewports)('minimap ready $width×$height', viewport => {
     } finally { await session.close(); }
   }, 90_000);
 
-  it('sizes a container resize during entry before any live state arrives', async () => {
+  it('sizes a container resize during entry before any live state arrives, after switching to hunt', async () => {
     const options = {anonymous: false, transformAsset(path: string, source: string) {
       const asset = transformAsset(path, source);
       if (path !== '/app.js') return asset;

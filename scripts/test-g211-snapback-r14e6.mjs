@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {createWebAuthSession as currentAuth} from '../ops/ro-stack/web-auth-session.mjs';
+import {createSsePreauthAdmission} from '../ops/ro-stack/dashboard-query-monitor.mjs';
 import {StateSseBroker as currentBroker} from '../ops/ro-stack/state-sse.mjs';
 import {FakeTransport, full, nativeTestRelay} from './g211-notify-fixtures.mjs';
 import {PaNotifyRelay} from '../ops/ro-stack/pa-notify-relay.mjs';
@@ -61,6 +62,7 @@ test('r14e6 B04: Dashboard validates only entry/connect routes, once per request
     const calls = [], expected = {};
     const resolve = vm.runInNewContext(`(async () => {${source.slice(start,end)} return resolveRequestAccount;})()`, {
       url: new URL(path, 'http://fixture'), request: {method}, sessionAccount: async (_request, validate) => {calls.push(validate); return expected;},
+      ssePreauthAdmission: createSsePreauthAdmission(),
     });
     const account = await resolve;
     assert.equal(await account(), expected); assert.equal(await account(), expected);

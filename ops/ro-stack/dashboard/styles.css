@@ -2,7 +2,7 @@
   --pet-size: 72px;
   font-family: Tahoma, 'Microsoft JhengHei', sans-serif;
   color: #1d2934;
-  background: #2d4926;
+  background: #1e1238;
 }
 * {
   box-sizing: border-box;
@@ -10,9 +10,6 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background:
-    linear-gradient(#294820cc, #294820cc),
-    repeating-linear-gradient(0deg, #416438 0 1px, #36592e 1px 24px);
 }
 button {
   font: inherit;
@@ -22,7 +19,7 @@ button {
   margin: auto;
   padding: 10px;
   display: grid;
-  gap: 8px;
+  gap: var(--card-gap);
 }
 .brand {
   display: flex;
@@ -994,7 +991,7 @@ button {
 }
 .panel.active {
   display: grid;
-  gap: 8px;
+  gap: var(--card-gap);
 }
 .ranking-controls {
   display: flex;
@@ -1526,7 +1523,7 @@ button {
 }
 @media (max-width: 650px) {
   .desktop {
-    padding: 5px 4px 76px;
+    padding: 5px var(--edge-x-right) var(--bottom-reserve) var(--edge-x);
   }
   .brand small {
     display: none;
@@ -1558,16 +1555,6 @@ button {
   .chat-compose button {
     min-width: 46px;
     padding-inline: 4px;
-  }
-  .tabs {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    margin: 0;
-    padding: 5px 4px;
-    background: #d9dedb;
-    z-index: 10;
   }
   .tabs button {
     flex: 1;
@@ -1862,14 +1849,14 @@ button {
 @media (max-width: 650px) {
   .pet-companion-layer {
     --pet-size-effective: min(var(--pet-size, 72px), 160px, calc(100vw - 32px));
-    bottom: calc(94px + env(safe-area-inset-bottom));
+    bottom: var(--bottom-reserve);
   }
   .pet-facing {
     margin-bottom: 3px;
   }
   .pet-reaction-message {
     right: 6px;
-    bottom: calc(94px + env(safe-area-inset-bottom));
+    bottom: var(--bottom-reserve);
     font-size: 11px;
   }
 }
@@ -4673,7 +4660,7 @@ html {
     padding: 8px 2px;
   }
   .desktop {
-    padding-bottom: calc(92px + env(safe-area-inset-bottom));
+    padding-bottom: var(--bottom-reserve);
   }
   .monster-stats {
     grid-template-columns: repeat(2, 1fr);

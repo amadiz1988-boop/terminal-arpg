@@ -187,6 +187,8 @@
     "scripts/test-local-admin-player-session.mjs",
     "scripts/test-main-baseline.mjs",
     "scripts/test-odin-eye-fix-mutations.mjs",
+    "scripts/test-pa-command-hint-mutations.mjs",
+    "scripts/test-pa-command-hint.mjs",
     "scripts/test-pa-command-wakeup.mjs",
     "scripts/test-pa-notify-liveness.mjs",
     "scripts/test-pa-notify-relay-backoff.mjs",
@@ -208,6 +210,8 @@
     "scripts/test-service-entry-snapshot-race.mjs",
     "scripts/test-service-media-cache-mutations.mjs",
     "scripts/test-service-media-immutable-mutations.mjs",
+    "scripts/test-sse-preauth-admission-mutations.mjs",
+    "scripts/test-sse-preauth-admission.mjs",
     "scripts/test-state-delta-client.mjs",
     "scripts/test-state-delta-takeover-client.mjs",
     "scripts/test-state-load-cancellation.mjs",
@@ -541,6 +545,81 @@
   [
     "node",
     "--max-old-space-size=2048",
+    "scripts/test-glass-pane-browser.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-lobby-edge-browser.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-lobby-edge-mutations.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-lobby-bottom-bar-browser.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-lobby-bottom-bar-mutations.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-lobby-nav-nikke-browser.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-lobby-nav-nikke-mutations.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-lobby-subject-browser.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-lobby-subject-mutations.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-side-rail-browser.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-side-rail-mutations.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-hub-return-card-browser.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-hub-return-card-mutations.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-chat-dock-browser.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-chat-dock-mutants.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
     "scripts/test-google-oauth-account.mjs"
   ],
   [
@@ -807,6 +886,26 @@
     "node",
     "--max-old-space-size=2048",
     "scripts/test-test-fixture-command.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-top-bar-browser.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-top-bar-mutants.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-character-sheet-browser.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-character-sheet-mutants.mjs"
   ],
   [
     "node",

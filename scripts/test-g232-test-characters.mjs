@@ -22,6 +22,8 @@ function backend(flag) {
       writes.push(q);
       const id=q.match(/VALUES \('([^']+)'/)[1], hash=q.match(/','([a-f0-9]{64})',18/)[1];
       command={id, hash, payload:q.match(/'test_fixture_atcommand',\s*'([^']+)'/)[1]};
+      assert.ok(q.trimEnd().endsWith('SELECT ROW_COUNT();'));
+      return '1';
     }
     if (q.includes('SELECT c.command_id')) return command
       ? `${command.id}\t150112\ttest_fixture_atcommand\t18\t${status}\t\t\t\t\t${command.hash}\t${command.payload}` : '';

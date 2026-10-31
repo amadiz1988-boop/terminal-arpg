@@ -149,7 +149,7 @@ try {
     body:JSON.stringify({damageFloatsEnabled:true,damageFloatScale:50,damageFloatOpacity:100,damageFloatWeight:800,damageFloatFont:'classic',damageFloatPositionX:72,damageFloatPositionY:72,damageFloatArc:100})
   })`);
   await evaluate('loadAccountAudio()');
-  await evaluate("document.querySelector('[data-tab=system]').click()");
+  await evaluate("document.getElementById('topBarMore').click()");
   await waitFor(() =>
     evaluate("Boolean(document.querySelector('#damageFloatScale'))"),
   );
@@ -493,7 +493,7 @@ try {
   );
   await evaluate(`(() => {
     window.__combatSoundEvents=[];
-    document.querySelector('[data-tab=system]').click();
+    document.getElementById('topBarMore').click();
     document.querySelector('[data-tab=hunt]').click();
     renderEventDelta([
       '[100/100] You use Red Potion',
@@ -548,7 +548,7 @@ try {
     Buffer.from(screenshot.result.data, 'base64'),
   );
   await evaluate(`(() => {
-    document.querySelector('[data-tab=system]').click();
+    document.getElementById('topBarMore').click();
     const scale=document.querySelector('#damageFloatScale');
     scale.value='1000';
     scale.dispatchEvent(new Event('input',{bubbles:true}));

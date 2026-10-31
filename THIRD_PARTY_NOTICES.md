@@ -31,4 +31,11 @@ This project consults roBrowser as a behavior reference for how the Ragnarok Onl
 
 We thank the roBrowser authors and contributors for their work.
 
+## Phosphor Icons
+
+The lobby and bottom-bar key icons (outline and solid pairs, inline in `ops/ro-stack/dashboard/ui-icons.js`) are copied from Phosphor Icons 2.1.1 (`@phosphor-icons/core`, assets/regular and assets/fill).
+
+- Upstream: https://github.com/phosphor-icons/core
+- License: MIT, Copyright (c) 2023 Phosphor Icons
+
 Ragnarok Online names and identifiers referenced by compatibility data belong to their respective rights holders. This repository contains no official client artwork, sprites, music or sound effects.
