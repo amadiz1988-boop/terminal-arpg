@@ -144,8 +144,8 @@
 .lobby-hint.show { animation: lobby-hint-fade 2.4s ease-out forwards; }
 @keyframes lobby-hint-fade { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
 /* Glass that floats over the film is more see-through than the shared 30%: the one shared fill (--glass-pane-fill, game-glass.css) is set here
- * and nowhere else, on the lobby's glass pieces only (top bar capsules, the flyout; the round icon buttons use --glass-icon-fill). Other pages keep the default. */
-body.lobby-live :is(#game > #topBar :is(.top-bar-avatar, .top-bar-name, .top-bar-chip:not(.top-bar-exp)), .lobby-panel, .lobby-list, .lobby-hint) {
+ * and nowhere else, on the lobby's glass pieces only (the avatar, the flyout; the top bar's round buttons and text capsules use the dark --glass-icon-fill / --glass-chip-fill). Other pages keep the default. */
+body.lobby-live :is(#game > #topBar .top-bar-avatar, .lobby-panel, .lobby-list, .lobby-hint) {
   --glass-pane-fill: rgb(255 255 255 / 16%);
 }
 

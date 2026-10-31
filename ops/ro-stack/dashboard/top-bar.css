@@ -6,9 +6,9 @@
  * --top-bar-h (44/48) is pinned by test-glass-pane-browser, so the group height is local. */
 #game > #topBar.top-bar {
   --top-bar-group-h: 58px;
-  --top-bar-hp: #8f1a14; /* r5: one step darker than the hue so it reads on the light glass (contrast measured in REPORT) */
-  --top-bar-sp: #0b3a8c;
-  --top-bar-jlv: #6b4400;
+  --top-bar-hp: #ff9d94; /* r3: light hues for the dark capsules (same family as the level capsule's light green / gold); contrast measured in REPORT */
+  --top-bar-sp: #9fcaff;
+  --top-bar-jlv: #ffdf86;
   --top-bar-exp-lv: #9af0ae; /* r3d: the level capsule is dark glass with light labels */
   --top-bar-exp-job: #ffdf86;
   position: fixed;
@@ -60,6 +60,7 @@
 /* Name under the avatar, inside the avatar's column (the second capsule row starts right of it); the name never widens the piece (ellipsis). */
 #topBar .top-bar-who { position: absolute; top: 41px; left: 0; display: flex; align-items: center; gap: 4px; white-space: nowrap; }
 #topBar .top-bar-name {
+  --glass-pane-fill: var(--glass-chip-fill);
   display: block;
   box-sizing: border-box;
   max-width: 43px;
@@ -67,6 +68,7 @@
   padding: 0 5px;
   overflow: hidden;
   border-radius: 8px;
+  color: var(--glass-icon-ink);
   font-size: 10px;
   line-height: 14px;
   text-overflow: ellipsis;
@@ -92,6 +94,7 @@
 #topBar .top-bar-chips { display: flex; flex: 0 1 auto; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; margin-top: 6px; }
 #topBar .top-bar-row { display: flex; gap: 5px; min-width: 0; }
 #game #topBar .top-bar-chip {
+  --glass-pane-fill: var(--glass-chip-fill);
   display: flex;
   flex: none;
   align-items: center;
@@ -102,7 +105,7 @@
   margin: 0;
   padding: 0 8px !important;
   border-radius: 12px !important;
-  color: var(--glass-ink, #1c2a3a) !important;
+  color: var(--glass-icon-ink) !important;
   font: 700 11px/1 -apple-system, 'PingFang TC', 'Microsoft JhengHei', sans-serif;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -283,7 +286,6 @@
  * numbers and a light green Lv / light gold Job label. Folded: "Lv 99  Job 50" and a thin bar under each (how full the EXP is); unfolded (tap, aria-expanded):
  * the percentages join the labels and the bars grow with them. */
 #game #topBar .top-bar-exp {
-  --glass-pane-fill: rgb(10 18 34 / 72%);
   align-items: flex-start;
   gap: 10px;
   padding: 3px 9px 0 !important;
