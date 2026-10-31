@@ -13,20 +13,26 @@ const sha = (bytes: string | Buffer) => createHash('sha256').update(bytes).diges
 const out = () => ({status: 0, headers: {} as Record<string, string>, body: undefined as Buffer | undefined, writeHead(status: number, headers: Record<string, string>) { this.status = status; this.headers = headers; }, end(body?: Buffer) { this.body = body; }});
 const isBreakout = (row: Inventory['files'][number]) => /-shock-cutout-v[34]\.png$/.test(row.path);
 const added = record.files.filter(row => row.path.startsWith('npcs/') || isBreakout(row));
+// 10/30 package (Draconia v4, Dracolina, the v3 chest-tap clip, and their own manifest npcs/draconia-manifest-r4.json): new rows only, nothing existing is touched. The older groups below stay
+// pinned on the 42-row tree they were written for, so every older hash still has to hold with the new rows left out.
+const isNewPackage = (row: Inventory['files'][number]) => /^npcs\/(makeup-v4|dracolina)\//.test(row.path) || row.path === 'npcs/makeup-v3/wobble-bust-shy.mp4' || row.path === 'npcs/draconia-manifest-r4.json';
+const before = record.files.filter(row => !isNewPackage(row));
+const addedBefore = before.filter(row => row.path.startsWith('npcs/') || isBreakout(row));
 
 it('inventory preserves original 22, r1 31 and r2 40 rows and admits exactly two r3 cutouts with exact bytes/hash', () => {
-  const r1 = record.files.filter(row => !isBreakout(row));
-  const r2 = record.files.filter(row => !row.path.endsWith('-shock-cutout-v4.png'));
+  const r1 = before.filter(row => !isBreakout(row));
+  const r2 = before.filter(row => !row.path.endsWith('-shock-cutout-v4.png'));
   const original = r1.filter(row => !row.path.startsWith('npcs/'));
   assert.equal(r2.length, 40);
   assert.equal(sha(r2.map(row => `${row.path}\0${row.bytes}\0${row.sha256}\n`).join('')), '1723b9205cdaea94fc152a7de98af10b91ceecb94314a1c6ff2456c1833c220f');
-  assert.equal(original.length, 22); assert.equal(r1.length, 31); assert.equal(record.fileCount, 42); assert.equal(record.files.length, 42); assert.equal(added.length, 20);
+  assert.equal(original.length, 22); assert.equal(r1.length, 31); assert.equal(before.length, 42); assert.equal(record.fileCount, 56); assert.equal(record.files.length, 56); assert.equal(record.files.filter(isNewPackage).length, 14); assert.equal(addedBefore.length, 20); assert.equal(added.length, 34);
   assert.equal(sha(r1.map(row => `${row.path}\0${row.bytes}\0${row.sha256}\n`).join('')), '083c6a7eaba8485a4718d693f347f76aa967a2409b139dff2395726e0e64744d');
   assert.equal(record.files.filter(isBreakout).length, 11);
+  assert.equal(record.files.find(row => row.path === 'npcs/draconia-manifest-r4.json')?.sha256, 'eb38fbe98868d44c64dc28dc6b59f3177be819affe231741c87a6a6ec3354010');
   assert.equal(sha(original.map(row => `${row.path}\0${row.bytes}\0${row.sha256}\n`).join('')), '67f45d8dd6640620b4723bb404eaa2bae132cf0564794070c0d390679c4b1cc1');
   assert.equal(record.manifestSha256, '83efbf99ca436e9753f80fd2dae12167efd624f1ddb293d02e269efbc11e31d7');
   for (const row of record.files) { const bytes = readFileSync(join(root, row.path)); assert.equal(bytes.length, row.bytes, row.path); assert.equal(sha(bytes), row.sha256, row.path); }
-  assert.equal(record.totalBytes, 110070036);
+  assert.equal(record.totalBytes, 133259046);
   assert.equal(sha(record.files.map(row => `${row.path}\0${row.bytes}\0${row.sha256}\n`).join('')), record.assetTreeSha256);
   assert.ok(added.every(row => !/gen\.py|film\.py|check|greet/.test(row.path)));
 });
@@ -39,7 +45,7 @@ it('the materializer admits the new content-addressed private package without we
     return {relative_path: prefix + row.path, size: row.bytes, sha256: row.sha256, extension: extension[0], required_for_web_runtime: true, source_class: 'PRIVATE_PACKAGE_REQUIRED', source_provenance: {kind: 'AUCTION_PRIVATE_RECORD_V1'}};
   });
   const tree = sha(assets.map(row => `${row.relative_path}\0${row.size}\0${row.sha256}\n`).join(''));
-  const manifest = {schema_version: 1, assets, asset_count: 42, package_required_asset_count: 42, source_class_counts: {AUTHORIZED_CLIENT_SOURCE: 0, PRIVATE_PACKAGE_REQUIRED: 42}, expected_package_tree_sha256: tree};
+  const manifest = {schema_version: 1, assets, asset_count: assets.length, package_required_asset_count: assets.length, source_class_counts: {AUTHORIZED_CLIENT_SOURCE: 0, PRIVATE_PACKAGE_REQUIRED: assets.length}, expected_package_tree_sha256: tree};
   assert.equal(validateManifest(manifest), tree);
   const wrong = structuredClone(manifest); wrong.assets[0].source_provenance.kind = 'UNVERIFIED';
   assert.throws(() => validateManifest(wrong), /auction_asset_identity/);

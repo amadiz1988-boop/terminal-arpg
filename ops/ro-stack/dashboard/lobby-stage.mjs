@@ -161,7 +161,9 @@ export function mountLobbyStage(panel) {
         const line = el('div', 'lobby-row'), name = el('button', 'lobby-item'); name.type = 'button';
         const single = item.versions.length === 1;
         if (single) name.dataset.show = item.versions[0].id; else name.dataset.group = item.id;
-        name.append(el('span', 'lobby-item-label', item.label));
+        const label = el('span', 'lobby-item-label', item.label);
+        if (item.tag) { const text = el('span', 'lobby-item-text'); text.append(label, el('span', 'lobby-item-tag', item.tag)); name.append(text); } // the category under the name
+        else name.append(label);
         if (item.versions.some(version => version.id === current)) { name.setAttribute('aria-current', 'true'); name.append(el('span', 'lobby-item-now', single ? '目前' : '目前在這群')); }
         if (!single) name.append(el('span', 'lobby-item-more', '›'));
         line.append(name, ring(ringState(item, choice.off), `${item.label} 放進隨機`, 'checkGroup', item.id));

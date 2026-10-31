@@ -154,7 +154,7 @@ describe('pinning and the list', () => {
 
   it('the lobby lists only 七大罪 and Draconia (user 10/30); the two Draconia versions are named, its films are not in this branch so the group is left out; the other shows keep their ids but are not listed', async () => {
     const {LOBBY_LIST, listGroups, pick} = await registry();
-    expect(LOBBY_LIST).toEqual([{id: 'draconia', versions: ['draconia:v2', 'draconia:v3']}, {id: 'sins'}]);
+    expect(LOBBY_LIST).toEqual([{id: 'draconia', versions: ['draconia:v2', 'draconia:v3', 'draconia:v4']}, {id: 'dracolina'}, {id: 'sins'}]);
     expect((await listGroups()).map(group => group.id)).toEqual(['sins']);
     expect(versionIds(await listGroups())).toEqual(IDS);
     for (const id of ['kafra:k1', 'card-alchemist', 'valkyrie:v1', 'merchant']) expect(await pick(id), id).not.toBeNull(); // still playable, just not offered

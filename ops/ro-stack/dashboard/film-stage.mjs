@@ -24,6 +24,12 @@
 //     PNG of the shock frame's character, laid over the page (host, default body: above the UI, which sits outside the scene)
 //     from timing.hitAt to timing.shockEnd. Each presented frame it takes film.py's own camera (shockCamera below) about the
 //     shock focus, so it sits on the video's character pixel for pixel. A cutout that fails to load is dropped.
+//   reactions [{region:[x0,y0,x1,y1], clip:{src}, startAt}] (optional, the lobby's chest tap; region = fractions of the frame): the returned react(x, y) takes a
+//     click's client point, converts it back to a frame fraction through the cover fit (frameFractionAt: the very box, frame size and object-position the video is drawn
+//     with) and, when it falls inside a region while the film is in its idle part (before timing.shockAt), plays that clip from startAt on a second video laid over the
+//     same stage (one extra <video>, same cover fit, no controls, no button layer). The film pauses under it; when the clip ends the film restarts from 0 (the idle image
+//     the clip ends on) and the clip fades out, the fades being the stage's own recede times (RECEDE_IN / RECEDE_OUT). react returns true when it took the click (started,
+//     or ignored because a reaction is already playing: never queued) and false when the caller should shock instead; a clip that has not loaded yet is a false.
 // className is the CSS prefix: <className>-film / -banner / -scene / -quake / -bgm / -cutout and the
 // --<className>-poster / --<className>-accent variables.
 import {create} from './krm-frozen-shared.mjs';
@@ -71,8 +77,16 @@ const RECEDE_IN = 0.12, RECEDE_OUT = 0.2;
 const easeOut = x => 1 - (1 - Math.min(1, Math.max(0, x))) ** 2;
 // The rendered size of a cover-fitted frame: the one scale the video and the cutout both use.
 export const coverSize = (box, size) => { const k = Math.max(box.w / size.w, box.h / size.h); return {w: size.w * k, h: size.h * k}; };
+// Where a client point [x, y] is on the film frame (fractions 0-1) when the frame is cover-fitted in `box` (a DOMRect: left, top, width, height) at object-position [px, py]
+// percent: the inverse of the placement placeFront uses (left = box.left + (box.width - w) * px / 100). null while the frame size is not known.
+export function frameFractionAt([x, y], box, size, [px, py] = [50, 50]) {
+  if (!(box.width > 0 && box.height > 0 && size.w > 0 && size.h > 0)) return null;
+  const {w, h} = coverSize({w: box.width, h: box.height}, size);
+  return [(x - box.left - (box.width - w) * px / 100) / w, (y - box.top - (box.height - h) * py / 100) / h];
+}
+const positionOf = video => { const [x, y] = (video.style.objectPosition || '50% 50%').split(/\s+/).map(parseFloat); return [Number.isFinite(x) ? x : 50, Number.isFinite(y) ? y : 50]; };
 
-export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music = true, banner, bgm, className = 'film', preload = 'auto', focus, onShockWindow, focusMode = 'cover', subject, cutout}) {
+export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music = true, banner, bgm, className = 'film', preload = 'auto', focus, onShockWindow, focusMode = 'cover', subject, cutout, reactions = []}) {
   const fullLoop = ambient === 'full-loop';
   const video = create('video', className + '-film');
   Object.assign(video, {loop: fullLoop, playsInline: true, preload, poster: film.poster, muted: true});
@@ -88,7 +102,7 @@ export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music 
   scene.prepend(...nodes); scene.classList.add(className + '-scene'); scene.dataset[className] = film.id;
   scene.style.setProperty('--' + className + '-poster', 'url("' + film.poster + '")');
   if (film.accent) scene.style.setProperty('--' + className + '-accent', film.accent);
-  let mode = fullLoop ? 'ambient' : 'shock', hitDone = false, frameId = 0, disposed = false, shockStarted = performance.now(), lastTime = 0;
+  let mode = fullLoop ? 'ambient' : 'shock', hitDone = false, frameId = 0, disposed = false, shockStarted = performance.now(), lastTime = 0, reacting = false, reactionRun = 0;
   const audio = music && bgm ? serviceMusic(scene, {src: bgm.src, fadeMs: bgm.fadeMs, className: className + '-bgm'}) : null;
   const quakeClass = className + '-quake';
   const quake = () => {
@@ -96,9 +110,9 @@ export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music 
     scene.classList.remove(quakeClass); void scene.offsetWidth; scene.classList.add(quakeClass);
   };
   scene.addEventListener('animationend', e => { if (e.target === scene) scene.classList.remove(quakeClass); });
-  const play = () => void video.play().catch(() => {});
+  const play = () => { if (!reacting) void video.play().catch(() => {}); };   // the film stays paused under a playing reaction
   const shock = () => {
-    if (disposed) return;
+    if (disposed || reacting) return;
     mode = 'shock'; hitDone = false; shockStarted = performance.now();
     if (video.readyState >= 1) video.currentTime = T.shockAt;
     play();
@@ -107,7 +121,9 @@ export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music 
     video.addEventListener('loadedmetadata', () => { if (mode === 'shock') video.currentTime = T.shockAt; }, {once: true});
     video.addEventListener('ended', () => { mode = 'ambient'; video.currentTime = 0; play(); });
   }
-  const onVisibility = () => { if (document.hidden) video.pause(); else play(); };
+  const onVisibility = () => {
+    if (document.hidden) { video.pause(); playing?.pause(); } else if (reacting) void playing?.play().catch(() => {}); else play();
+  };
   document.addEventListener('visibilitychange', onVisibility);
   const tick = () => {
     if (disposed) return;
@@ -192,9 +208,53 @@ export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music 
     if (typeof ResizeObserver === 'function') { resizeWatch = new ResizeObserver(placeFocus); resizeWatch.observe(video); }
     read();
   }
+  // Reactions: one extra video per clip over the stage, preloaded, hidden (opacity 0) until its reaction plays. The fades are CSS transitions on .is-on whose length is set here.
+  const clips = new Map(), fade = seconds => reducedMotion() ? '0s' : seconds + 's';
+  let playing = null;
+  const endReaction = () => {
+    if (!reacting || disposed) return;
+    const node = playing;
+    reactionRun++; reacting = false; playing = null;
+    video.currentTime = 0; play();   // the clip ends on the idle image, which is also where the film's loop starts
+    node.style.transitionDuration = fade(RECEDE_OUT); node.classList.remove('is-on');
+    delete scene.dataset[className + 'Reaction'];
+  };
+  const beginReaction = (hit, node) => {
+    const run = ++reactionRun;
+    reacting = true; playing = node; scene.dataset[className + 'Reaction'] = 'playing';
+    node.style.objectPosition = video.style.objectPosition;   // framed exactly as the film is right now (idle: the subject held in the middle)
+    // Show only once the clip sits on its first frame; a failure to seek or play gives the film back untouched.
+    node.addEventListener('seeked', () => {
+      if (run !== reactionRun) return;
+      video.pause(); node.style.transitionDuration = fade(RECEDE_IN); node.classList.add('is-on');
+      void node.play().catch(endReaction);
+    }, {once: true});
+    node.currentTime = hit.startAt;
+  };
+  for (const {clip} of Array.isArray(reactions) ? reactions : []) {
+    if (clips.has(clip.src)) continue;
+    const node = create('video', className + '-film ' + className + '-film-reaction');
+    Object.assign(node, {loop: false, playsInline: true, preload: 'metadata', muted: true});   // metadata only: the tap range-reads the clip; a second fully decoded video beside the film crashed headless Chromium under screenshots
+    for (const name of ['playsinline', 'muted', 'disablepictureinpicture']) node.setAttribute(name, '');
+    node.setAttribute('aria-hidden', 'true');
+    for (const type of ['ended', 'error']) node.addEventListener(type, () => { if (node === playing) endReaction(); });
+    node.src = clip.src; scene.append(node); clips.set(clip.src, node);
+  }
+  const react = (x, y) => {
+    if (disposed || !clips.size) return false;
+    if (reacting) return true;   // playing: the click is dropped, not queued
+    if (video.videoWidth <= 0 || !(video.currentTime < T.shockAt)) return false;
+    const at = frameFractionAt([x, y], video.getBoundingClientRect(), {w: video.videoWidth, h: video.videoHeight}, positionOf(video));
+    const hit = at && reactions.find(item => at[0] >= item.region[0] && at[0] < item.region[2] && at[1] >= item.region[1] && at[1] < item.region[3]);
+    const node = hit && clips.get(hit.clip.src);
+    if (!node || node.readyState < 1 || !(hit.startAt < node.duration)) return false;
+    beginReaction(hit, node);
+    return true;
+  };
   play();
-  return {video, pick: film, shock, dispose: () => {
-    disposed = true; cancelAnimationFrame(frameId); document.removeEventListener('visibilitychange', onVisibility);
+  return {video, pick: film, shock, react, dispose: () => {
+    disposed = true; reactionRun++; cancelAnimationFrame(frameId); document.removeEventListener('visibilitychange', onVisibility);
+    for (const node of clips.values()) { node.pause(); node.removeAttribute('src'); node.load(); node.remove(); }
     if (vfcId) video.cancelVideoFrameCallback?.(vfcId);
     resizeWatch?.disconnect(); front?.remove(); if (front) recede(0);
     video.pause(); video.removeAttribute('src'); video.load();
