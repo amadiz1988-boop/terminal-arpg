@@ -146,17 +146,17 @@
 .chat-dock-icon {
   width: 32px;
   height: 32px;
-  border: 1px solid rgb(255 255 255 / 60%);
+  border: 1px solid rgb(255 255 255 / 50%);
   border-radius: 50%;
-  background: var(--glass-pane-fill, rgb(255 255 255 / 45%));
+  background: var(--glass-icon-fill);
   -webkit-backdrop-filter: blur(12px) saturate(160%);
   backdrop-filter: blur(12px) saturate(160%);
-  box-shadow: 0 2px 8px rgb(10 20 40 / 25%);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 35%);
 }
 #topBar .top-bar-icon > svg,
 #topBar .quick-audio > svg { position: relative; width: 18px; height: 18px; }
-#topBar .quick-audio[data-audio-state='muted']::before { background: rgb(255 235 235 / 70%); }
-#topBar .quick-audio[data-audio-state='muted'] { color: #8a4f4f !important; }
+#topBar .quick-audio[data-audio-state='muted']::before { background: rgb(96 30 38 / 72%); }
+#topBar .quick-audio[data-audio-state='muted'] { color: #ffd9d9 !important; }
 #topBar .top-bar-dot {
   position: absolute;
   top: 6px;
