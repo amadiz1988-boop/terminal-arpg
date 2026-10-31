@@ -47,7 +47,7 @@ const ROBE_JOBS = values['robe-jobs'] ? values['robe-jobs'].split(',').map(Numbe
 
 // ---- items to audit --------------------------------------------------------------------------------------------------------
 const nativeRoot = path.resolve(values.native);
-const audit = auditPool({ nativeRoot, webRoot: repo });
+const audit = await auditPool({ nativeRoot, webRoot: repo });
 let rows = audit.rows.filter((r) => !r.invisible && r.view);
 if (values.ids) { const want = new Set(values.ids.split(',').map(Number)); rows = rows.filter((r) => want.has(r.id)); }
 if (values.limit) rows = rows.slice(0, Number(values.limit));

@@ -1,14 +1,15 @@
 // G8L-211 gacha pool audit, check W (wearable) + cheap asset resolution (no browser, no raw client).
 // Usage: node scripts/audit-gacha-wearable.mjs --native <ghost-island-rathena root> [--web <repo root>]
-//          [--label P0] [--out <dir>] [--asset-root <dir with showcase PNGs>]
+//          [--label P0] [--out <dir>] [--store <RAP1 store dir that holds root.<h16>.json.br>]   (no --store = W only, A not checked)
 // Rules mirrored from rAthena (Native copy: src/map/itemdb.cpp parseBodyNode:332-476, itemdb_jobid2mapid:3207,
 // src/map/pc.cpp pc_isequip:1871, pc_job_can_use_item:1784, pc_isItemClass:1817):
 //   - db/re/item_db*.yml first, then db/import/item_db.yml on top (Footer.Imports order, Mode Renewal);
 //   - an imported `Jobs` node RESETS the job mask and then applies its keys; `Classes` and `Locations` merge key by key;
 //   - equip order: EquipLevelMin/Max -> Gender -> class_base (job) -> class_upper.
+// W exceptions: W_EXCEPTIONS (explicit, sourced, must equal the real failure set). Check A: RAP1 store, see resolveRap1Asset.
 // Players: every job in PLAYER_JOBS, both genders, base level 1 (Normal class, no upper/baby/third); Doram is not
 // opened, so it is reported in `doram` but never fails W.
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import yaml from 'js-yaml';
@@ -179,96 +180,149 @@ export function auditWear(item, memberships) {
   return { exists: true, reasons, doram };
 }
 
-function loadManifest(webRoot) {
-  const path = join(webRoot, 'public/ro/client/showcase/manifest.json');
-  return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : null;
-}
-function slotOf(location) {
-  return { Costume_Head_Top: 'headTop', Costume_Head_Mid: 'headMid', Costume_Head_Low: 'headLow', Costume_Garment: 'garment' }[location];
-}
-function srcFiles(layer) {
-  const out = [];
-  for (const act of Object.values(layer ?? {})) {
-    if (!act || typeof act !== 'object') continue;
-    for (const k of ['src', 'backSrc', 'frontSrc']) if (act[k]) out.push(act[k]);
+/**
+ * Explicit W exceptions (user ruling, DECISIONS 10/31 "轉蛋稽核工具 #499 裁定" (b)). Not an allow-all: the table must equal the actual
+ * failure set exactly (checkWearExceptions), each row names the categories it excuses, and a changed reason is a new failure.
+ * Source: Novice cannot wear these six; the user kept them in the pool ("那七件就維持原設定", quote at DECISIONS.md:1352, ruling :1388;
+ * the dispatch cited :1369, the file's current line for the ruling is :1388).
+ */
+export const W_EXCEPTIONS = Object.freeze([20525, 20577, 20579, 21300, 31737, 400055].map((id) => Object.freeze({
+  id, categories: Object.freeze(['職業限制']), reason: 'Novice 不能穿（轉職後可穿）；使用者維持原設定、留池',
+  source: 'DECISIONS:1388 (quote :1352)',
+})));
+
+/** Compare the exception table with the real failure set. Clean = no unexpected failure and no stale (not-failing) exception. */
+export function checkWearExceptions(rows, table = W_EXCEPTIONS) {
+  const declared = new Map(table.map((e) => [e.id, e]));
+  const unexpected = [], stale = [];
+  const failed = rows.filter((r) => !r.wearOk);
+  for (const r of failed) {
+    const ex = declared.get(r.id);
+    const cats = [...new Set(r.wearReasons.map((x) => x.category))];
+    if (!ex) unexpected.push({ id: r.id, categories: cats, why: 'not in exception table' });
+    else if (!cats.every((c) => ex.categories.includes(c))) unexpected.push({ id: r.id, categories: cats, why: `reason outside excused categories ${ex.categories.join('/')}` });
   }
-  return out;
+  const failedIds = new Set(failed.map((r) => r.id));
+  for (const e of table) if (!failedIds.has(e.id)) stale.push({ id: e.id, why: rows.some((r) => r.id === e.id) ? 'passes W (exception not needed)' : 'not in pool' });
+  return { clean: !unexpected.length && !stale.length, unexpected, stale, excused: failed.length - unexpected.length };
+}
+
+// ---- check A: RAP1 store (the current browser paper doll data source) ------------------------------------------------------------
+// Original-client macro behavior: the client draws a character by looking each worn part up in its sprite/act tables
+// (roBrowser Entity/EntityRender + the data tables). The web page does the same against the RAP1 store: appearance-paperdoll.mjs
+// resolveAppearance(look, root, lookApi) maps the look value to asset keys, the store root/shards say whether that key exists.
+// This tool asks exactly that, without a browser. Pixels are NOT compared here (that stays in audit-gacha-paperdoll-render.mjs).
+const LOOK_FIELD = { Costume_Head_Top: 'headTop', Costume_Head_Mid: 'headMid', Costume_Head_Low: 'headBottom', Costume_Garment: 'robe' };
+const NAKED_LOOK = { job: 0, hair: 2, weapon: 0, shield: 0, headBottom: 0, headTop: 0, headMid: 0, hairColor: 0, clothesColor: 0, robe: 0, sex: 1, body: 0 };
+const UNIVERSE_PATH = 'scripts/data/ro-player-job-universe.json';
+
+/** Read root + every shard of a store directory (the directory that holds root.<h16>.json.br). Objects (pixels) are not decoded. */
+export async function loadRap1Store(storeDir) {
+  const { readAppearance } = await import('./lib/ro-appearance-consumer.mjs');
+  const dir = resolve(storeDir);
+  const rootRel = readdirSync(dir).find((f) => /^root\.[a-f0-9]{16}\.json(\.br)?$/.test(f))?.replace(/\.br$/, '');
+  if (!rootRel) throw new Error(`no root.*.json in RAP1 store ${dir}`);
+  const { root, shards } = await readAppearance(dir, rootRel, { shardRels: [] });
+  return { dir, rootRel, root, shards };
+}
+
+function loadUniverse(webRoot) {
+  const path = join(webRoot, UNIVERSE_PATH);
+  if (existsSync(path)) return JSON.parse(readFileSync(path, 'utf8')).jobs.map((j) => ({ id: j.id, sexes: j.sexes }));
+  return Object.keys(PLAYER_JOBS).map((id) => ({ id: Number(id), sexes: ['male', 'female'] }));
+}
+
+function storeEntry(rap1, need) {
+  const { root, shards } = rap1;
+  if (need.kind === 'robe') return shards.get(root.shards.jobsex[`${need.job}-${need.sex}`])?.robe?.[String(need.id)];
+  const rel = root.shards[need.kind]?.find(([, lo, hi]) => need.id >= lo && need.id <= hi)?.[0];
+  return shards.get(rel)?.entries?.[String(need.id)]?.[need.sex];
+}
+
+/** One worn part for one identity: look value -> resolveAppearance (the adapter the page calls) -> store entry with a stand group. Null = resolves. */
+function resolvePart(rap1, deps, field, view, job, sex) {
+  const look = { ...NAKED_LOOK, job, sex: sex === 'male' ? 1 : 0, [field]: view };
+  const r = deps.resolveAppearance(look, rap1.root, deps.lookApi, { action: 'stand', dir: 0 });
+  const planned = r.plan.find((p) => p.role === field);
+  if (!planned) return `${field}: resolveAppearance 沒有產生需求 (${r.missing.find((m) => m.role === field)?.diagnosticCode ?? 'no need'})`;
+  const entry = storeEntry(rap1, planned.need);
+  if (!entry) return `${field}: RAP1 store 無 ${planned.need.kind} ${planned.need.id}${planned.need.job ? ` (job ${planned.need.job})` : ''} ${sex}`;
+  if (!String(entry.groups).includes('S')) return `${field}: 無 stand 動作組`;
+  return null;
 }
 
 /**
- * Formal web path = ro-asset-resolver.js resolveLookPaperDoll: the look value (view id) goes through createLookAssets
- * (view -> equipment index entry, plain slot first, costume slot second), then headgear = manifest.equipment.headgearByView[view]
- * when its slot matches, else manifest.equipment[slot][<index entry itemId>]. garment/costume layers are hard-coded null there.
- * The index entry's itemId is not necessarily the pool item (costume and plain headgear share the accname view space).
+ * Check A at resolver level against the RAP1 store (same source as the browser paper doll; replaces the legacy showcase manifest).
+ * Head slots: both sexes (job-independent). Garment (robe): every reachable job identity x sex of scripts/data/ro-player-job-universe.json
+ * (robe entries are per job, so no layer is hard-coded to null). A multi-location costume passes when at least one slot resolves.
  */
-const LOOK_KIND = { headTop: 'headTop', headMid: 'headMid', headLow: 'headBottom' };
-let lookApi = null;
-function defaultLookApi() {
-  lookApi ??= createLookAssets(getRoAssetPublicSnapshot().indexes);
-  return lookApi;
-}
-export function resolveFormalAsset(item, manifest, assetRoot, api = defaultLookApi()) {
-  const slots = [...item.locations].map(slotOf).filter(Boolean);
+export async function resolveRap1Asset(item, rap1, webRoot, deps = null) {
+  const slots = [...item.locations].map((l) => LOOK_FIELD[l]).filter(Boolean);
+  if (!rap1) return { ok: false, slots, problems: ['沒有 RAP1 store'] };
+  if (!item.view) return { ok: false, slots, problems: ['View=0(無外觀編號)'] };
+  const d = deps ?? await defaultDeps();
+  const universe = loadUniverse(webRoot);
   const problems = [];
-  const files = [];
-  if (!manifest) return { ok: false, slots, problems: ['沒有 showcase manifest'], files };
-  if (!item.view) return { ok: false, slots, problems: ['View=0(無外觀編號)'], files };
-  // A multi-location costume (Top+Mid, ...) is drawn once by the slot its index entry matches; it has an appearance when at least one
-  // worn slot resolves BOTH sexes. Slots that do not resolve stay in `problems` (and `partial` is set) for the report.
   let resolvedSlots = 0;
-  for (const slot of slots) {
-    if (slot === 'garment') { problems.push('garment: 正式解析器 resolvePaperDoll 的 garment 層固定為 null'); continue; }
-    const before = problems.length, filesBefore = files.length;
-    const result = api.lookAsset(LOOK_KIND[slot], item.view);
-    const byView = manifest.equipment?.headgearByView?.[result.spriteId];
-    for (const sex of ['male', 'female']) {
-      const layer = byView?.slot === slot ? byView[sex] : manifest.equipment?.[slot]?.[result.itemId]?.[sex];
-      if (!layer) { problems.push(`${slot}: manifest 缺 view ${item.view}${result.itemId ? ` (索引 item ${result.itemId})` : ' (equipment 索引無此 view)'} 的 ${sex}`); continue; }
-      const list = srcFiles(layer);
-      if (!list.length) problems.push(`${slot}/${sex}: 沒有 src`);
-      files.push(...list);
+  for (const field of slots) {
+    const before = problems.length;
+    const value = d.lookApi.lookAsset(field, item.view);
+    if (!value?.found) { problems.push(`${field}: 外觀編號 ${item.view} 查無 (${value?.diagnosticCode ?? 'not found'})`); continue; }
+    for (const { id, sexes } of field === 'robe' ? universe : [{ id: 0, sexes: ['male', 'female'] }]) {
+      for (const sex of sexes) {
+        const why = resolvePart(rap1, d, field, item.view, id, sex);
+        if (why) problems.push(field === 'robe' ? `${why} [job ${id}]` : why);
+      }
     }
-    if (problems.length === before && files.length > filesBefore) resolvedSlots++;
+    if (problems.length === before) resolvedSlots++;
   }
-  if (assetRoot) {
-    for (const f of new Set(files)) {
-      const rel = f.split('?')[0].replace(new RegExp('^/ro/client/'), '');
-      if (!existsSync(join(assetRoot, rel))) problems.push(`素材檔不存在: ${rel}`);
-    }
+  return { ok: resolvedSlots > 0, partial: resolvedSlots > 0 && resolvedSlots < slots.length, slots, problems };
+}
+let depsCache = null;
+async function defaultDeps() {
+  if (!depsCache) {
+    const { resolveAppearance } = await import('../ops/ro-stack/dashboard/appearance-paperdoll.mjs');
+    depsCache = { resolveAppearance, lookApi: createLookAssets(getRoAssetPublicSnapshot().indexes) };
   }
-  const fileProblem = problems.some((p) => p.startsWith('素材檔不存在'));
-  return { ok: resolvedSlots > 0 && !fileProblem, partial: resolvedSlots > 0 && resolvedSlots < slots.length, slots, problems, files: [...new Set(files)] };
+  return depsCache;
 }
 
-export function auditPool({ nativeRoot, webRoot, assetRoot = null }) {
+export async function auditPool({ nativeRoot, webRoot, rap1 = null, deps = null }) {
   const db = loadItemDb(nativeRoot);
   const pool = loadPool(nativeRoot);
   const names = loadNames(webRoot);
-  const manifest = loadManifest(webRoot);
-  const rows = pool.entries.map((e) => {
+  const rows = [];
+  for (const e of pool.entries) {
     const item = db.get(e.id) ?? null;
     const w = auditWear(item, e.memberships);
     const invisible = INVISIBLE_IDS.includes(e.id);
-    const asset = item && !invisible ? resolveFormalAsset(item, manifest, assetRoot) : null;
-    return {
+    const asset = item && !invisible && rap1 ? await resolveRap1Asset(item, rap1, webRoot, deps) : null;
+    rows.push({
       id: e.id, name: names.get(e.id) ?? item?.name ?? '', memberships: e.memberships,
       machines: [...new Set(e.memberships.map((m) => m.machine))], tiers: [...new Set(e.memberships.map((m) => m.tier))],
       invisible, view: item?.view ?? null, type: item?.type ?? null, locations: item ? [...item.locations] : [],
       elvMin: item?.elvMin ?? null, elvMax: item?.elvMax ?? null, gender: item?.gender ?? null,
       wearOk: w.reasons.length === 0, wearReasons: w.reasons, doram: w.doram,
       formalAsset: asset,
-    };
-  });
-  return { poolVersion: pool.poolVersion, sharedPoolVersion: pool.sharedPoolVersion, rows };
+    });
+  }
+  return { poolVersion: pool.poolVersion, sharedPoolVersion: pool.sharedPoolVersion, assetChecked: !!rap1, rows };
 }
+
 
 export function summarize(result) {
   const byCat = {};
   for (const r of result.rows) for (const c of new Set(r.wearReasons.map((x) => x.category))) (byCat[c] ??= []).push(r.id);
+  const exceptions = checkWearExceptions(result.rows);
+  const visible = result.rows.filter((r) => !r.invisible);
   return {
     poolVersion: result.poolVersion, total: result.rows.length,
     wFail: result.rows.filter((r) => !r.wearOk).length,
-    assetFail: result.rows.filter((r) => !r.invisible && !r.formalAsset?.ok).length,
+    wFailUnexcused: exceptions.unexpected.length, wExceptionsClean: exceptions.clean,
+    wExceptionUnexpected: exceptions.unexpected, wExceptionStale: exceptions.stale,
+    assetChecked: result.assetChecked,
+    assetPass: result.assetChecked ? visible.filter((r) => r.formalAsset?.ok).length : null,
+    assetFail: result.assetChecked ? visible.filter((r) => !r.formalAsset?.ok).length : null,
     wByCategory: Object.fromEntries(Object.entries(byCat).map(([k, v]) => [k, v.length])),
     doramRestricted: result.rows.filter((r) => r.doram.length).length,
   };
@@ -281,13 +335,13 @@ function arg(name, fallback = null) {
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const nativeRoot = resolve(arg('native') ?? (() => { throw new Error('--native <root> required'); })());
   const webRoot = resolve(arg('web', process.cwd()));
-  const assetRoot = arg('asset-root');
-  const result = auditPool({ nativeRoot, webRoot, assetRoot: assetRoot ? resolve(assetRoot) : null });
+  const store = arg('store');
+  const result = await auditPool({ nativeRoot, webRoot, rap1: store ? await loadRap1Store(store) : null });
   const summary = summarize(result);
   const out = arg('out');
   if (out) {
     mkdirSync(resolve(out), { recursive: true });
-    writeFileSync(join(resolve(out), `wear-${arg('label', 'run')}.json`), JSON.stringify({ summary, rows: result.rows }, null, 1));
+    writeFileSync(join(resolve(out), `wear-${arg('label', 'run')}.json`),JSON.stringify({ summary, rows: result.rows }, null, 1));
   }
   console.log(JSON.stringify(summary, null, 1));
 }

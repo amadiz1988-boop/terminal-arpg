@@ -1,7 +1,8 @@
-// G8L-211 gacha pool gate: every pool item must be wearable (check W) and resolve a paper-doll asset (check A, resolver level).
-// The pool tests read the REAL Native snapshot and are deliberately not allow-listed: an item that fails stays red and is listed in
-// the failure message. Invisible costumes (19602/19603/19604/20506/20531/31292) are checked for W only.
+// G8L-211 gacha pool gate: every pool item must be wearable (check W) and resolve a paper-doll asset (check A, RAP1 store resolver level).
+// The pool tests read the REAL Native snapshot and the REAL RAP1 store. W has no allow-all: only the sourced W_EXCEPTIONS table is excused and it
+// must equal the actual failure set (an extra or a missing entry is red). A has no exceptions. Invisible costumes (19602/19603/19604/20506/20531/31292) are W only.
 // Native source: GHOST_ISLAND_NATIVE_ROOT (or G108_NATIVE_ROOT) = a checkout/snapshot that holds conf/gacha_*.json and db/.
+// RAP1 store: GHOST_ISLAND_RAP1_STORE = directory holding root.<h16>.json.br (output of scripts/build-ro-appearance.mjs).
 // Browser pixel check is the manual tool scripts/audit-gacha-paperdoll-render.mjs (pre-deploy), not this test.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -18,7 +19,9 @@ const api = wear as unknown as {
   INVISIBLE_IDS: readonly number[];
   loadItemDb(root: string): Map<number, Record<string, unknown>>;
   auditWear(item: unknown, memberships: { machine: string; tier: string }[]): { exists: boolean; reasons: Reason[]; doram: string[] };
-  auditPool(options: { nativeRoot: string; webRoot: string }): { poolVersion: string; rows: Row[] };
+  auditPool(options: { nativeRoot: string; webRoot: string; rap1?: unknown }): Promise<{ poolVersion: string; rows: Row[] }>;
+  loadRap1Store(dir: string): Promise<unknown>;
+  checkWearExceptions(rows: Row[]): { clean: boolean; unexpected: { id: number }[]; stale: { id: number }[] };
 };
 
 const temps: string[] = [];
@@ -60,38 +63,103 @@ describe('audit-gacha-wearable: item_db semantics (synthetic db)', () => {
   });
 });
 
-describe('audit-gacha-wearable: type and formal asset resolution', () => {
-  const formal = wear as unknown as {
-    resolveFormalAsset: (item: unknown, manifest: unknown, assetRoot: string | null, lookApi: unknown) => { ok: boolean; problems: string[] };
+describe('audit-gacha-wearable: type and RAP1 store asset resolution (synthetic store)', () => {
+  // Real resolveAppearance (the adapter the page calls) over a tiny in-memory store; the look API only maps ids 1:1.
+  const lookApi = { lookAsset: (_kind: string, value: number) => ({ found: true, valid: true, spriteId: value }) };
+  const entry = { female: { obj: 'obj/f.rap', enc: 1, dec: 1, groups: 'SWDA' }, male: { obj: 'obj/m.rap', enc: 1, dec: 1, groups: 'SWDA' } };
+  const robe = { obj: 'obj/r.rap', enc: 1, dec: 1, groups: 'SWDA', spr: 'shared', topLayer: 0, pass: {} };
+  const makeStore = (over: { head?: Record<string, unknown>; robes?: Record<string, Record<string, unknown>> } = {}) => {
+    const shards = new Map<string, unknown>([
+      ['hd', { kind: 'head', entries: over.head ?? { 7: entry } }],
+      ['js-novice-male', { kind: 'jobsex', robe: over.robes?.['novice-male'] ?? { 9: robe } }],
+      ['js-novice-female', { kind: 'jobsex', robe: over.robes?.['novice-female'] ?? { 9: robe } }],
+    ]);
+    const root = {
+      schema: 'ro-appearance-root-v1', jobMap: { 0: 'novice' }, hairMap: { 2: 5 },
+      shards: { head: [['hd', 1, 100]], jobsex: { 'novice-male': 'js-novice-male', 'novice-female': 'js-novice-female' } },
+    };
+    return { root, shards };
   };
-  const resolve = (item: unknown, manifest: unknown, assetRoot: string | null, lookApi: unknown) => formal.resolveFormalAsset(item, manifest, assetRoot, lookApi);
-  const lookApi = { lookAsset: (_kind: string, value: number) => ({ spriteId: value, itemId: 900 + value }) };
-  const entry = { male: { stand: { src: '/ro/client/showcase/equipment/a.png?v=1' } }, female: { stand: { src: '/ro/client/showcase/equipment/b.png?v=1' } } };
-  const manifest = { equipment: { headTop: { 907: entry }, headgearByView: {} } };
+  const mod = wear as unknown as {
+    resolveRap1Asset: (item: unknown, rap1: unknown, webRoot: string, deps: unknown) => Promise<{ ok: boolean; problems: string[] }>;
+  };
+  // PLAYER universe in the repo has 26 jobs; the synthetic store only has novice, so the robe tests use a one-job web root.
+  const oneJobWeb = (() => {
+    const dir = mkdtempSync(join(tmpdir(), 'gacha-wear-web-')); temps.push(dir);
+    mkdirSync(join(dir, 'scripts/data'), { recursive: true });
+    writeFileSync(join(dir, 'scripts/data/ro-player-job-universe.json'), JSON.stringify({ jobs: [{ id: 0, sexes: ['male', 'female'] }] }));
+    return dir;
+  })();
+  const resolve = async (item: unknown, store: unknown, web = oneJobWeb) => {
+    const { resolveAppearance } = await import('../../ops/ro-stack/dashboard/appearance-paperdoll.mjs');
+    return mod.resolveRap1Asset(item, store, web, { resolveAppearance, lookApi });
+  };
+  const head = (view: number) => ({ id: 1, view, locations: new Set(['Costume_Head_Top']) });
+
   it('only Armor can be worn', () => {
     const root = fakeNative('  - Id: 5\n    AegisName: E_5\n    Name: Etc 5\n    Type: Etc\n    Locations:\n      Costume_Head_Top: true\n');
     expect(api.auditWear(api.loadItemDb(root).get(5), [{ machine: 'head_top_a', tier: 'E' }]).reasons.map((r) => r.category)).toEqual(['不能穿-類型']);
   });
-  it('View=0 has no appearance, a manifest entry for both sexes resolves, one sex is not enough', () => {
-    const item = (view: number) => ({ id: 7, view, locations: new Set(['Costume_Head_Top']) });
-    expect(resolve(item(0), manifest, null, lookApi).problems[0]).toContain('View=0');
-    expect(resolve(item(7), manifest, null, lookApi).ok).toBe(true);
-    expect(resolve(item(8), manifest, null, lookApi).ok).toBe(false);
-    expect(resolve(item(7), { equipment: { headTop: { 907: { male: entry.male } }, headgearByView: {} } }, null, lookApi).ok).toBe(false);
+  it('View=0 and a missing store fail; a head entry with both sexes resolves; one sex or no stand group does not', async () => {
+    expect((await resolve(head(0), makeStore())).problems[0]).toContain('View=0');
+    expect((await resolve(head(7), null)).problems[0]).toContain('沒有 RAP1 store');
+    expect((await resolve(head(7), makeStore())).ok).toBe(true);
+    expect((await resolve(head(8), makeStore())).ok).toBe(false);
+    expect((await resolve(head(7), makeStore({ head: { 7: { male: entry.male } } }))).ok).toBe(false);
+    expect((await resolve(head(7), makeStore({ head: { 7: { male: entry.male, female: { ...entry.female, groups: 'WDA' } } } }))).ok).toBe(false);
   });
-  it('garment never resolves through the formal path (resolver hard-codes the layer to null)', () => {
-    expect(resolve({ id: 9, view: 9, locations: new Set(['Costume_Garment']) }, manifest, null, lookApi).ok).toBe(false);
+  it('garment resolves through the job robe entries (not hard-coded null) and fails when one identity lacks it', async () => {
+    const garment = { id: 2, view: 9, locations: new Set(['Costume_Garment']) };
+    expect((await resolve(garment, makeStore())).ok).toBe(true);
+    const missing = await resolve(garment, makeStore({ robes: { 'novice-female': {} } }));
+    expect(missing.ok).toBe(false);
+    expect(missing.problems[0]).toContain('robe 9');
+    expect((await resolve({ id: 3, view: 10, locations: new Set(['Costume_Garment']) }, makeStore())).ok).toBe(false);
+  });
+});
+
+describe('audit-gacha-wearable: W exception table must equal the real failure set', () => {
+  const fail = (id: number, category = '職業限制') => ({ id, wearOk: false, wearReasons: [{ category, detail: 'x' }] });
+  const pass = (id: number) => ({ id, wearOk: true, wearReasons: [] });
+  const check = wear as unknown as {
+    W_EXCEPTIONS: readonly { id: number; categories: readonly string[]; source: string; reason: string }[];
+    checkWearExceptions: (rows: unknown[], table?: unknown[]) => { clean: boolean; unexpected: { id: number }[]; stale: { id: number }[] };
+  };
+  const table = check.W_EXCEPTIONS.map((e) => ({ ...e }));
+  const rows = [...table.map((e) => fail(e.id)), pass(1), pass(2)];
+  it('the declared table is the six Novice-restricted items, every row carries its source', () => {
+    expect(table.map((e) => e.id)).toEqual([20525, 20577, 20579, 21300, 31737, 400055]);
+    for (const e of table) { expect(e.source).toMatch(/^DECISIONS:1388/); expect(e.reason.length).toBeGreaterThan(0); }
+  });
+  it('is clean when the table equals the failure set', () => {
+    expect(check.checkWearExceptions(rows, table)).toMatchObject({ clean: true, unexpected: [], stale: [] });
+  });
+  it('is red when the table has one item too many (stale exception)', () => {
+    const result = check.checkWearExceptions(rows, [...table, { ...table[0], id: 1 }]);
+    expect(result.clean).toBe(false);
+    expect(result.stale.map((s) => s.id)).toEqual([1]);
+  });
+  it('is red when the table has one item too few (a real failure is not excused)', () => {
+    const result = check.checkWearExceptions(rows, table.slice(1));
+    expect(result.clean).toBe(false);
+    expect(result.unexpected.map((s) => s.id)).toEqual([table[0].id]);
+  });
+  it('is red when an excused item now fails for another reason', () => {
+    const result = check.checkWearExceptions([fail(table[0].id, '性別限制'), ...rows.slice(1)], table);
+    expect(result.clean).toBe(false);
+    expect(result.unexpected.map((s) => s.id)).toEqual([table[0].id]);
   });
 });
 
 describe('audit-gacha-wearable: invisible costumes', () => {
-  it('requires W but never an asset for the six invisible ids, and still requires one for a normal id', () => {
+  it('requires W but never an asset for the six invisible ids, and still requires one for a normal id', async () => {
     const root = fakeNative(costume(19602) + costume(19600));
     mkdirSync(join(root, 'conf'), { recursive: true });
     const machines = Object.fromEntries(['head_top_a', 'head_top_b', 'head_mid', 'head_low', 'multi', 'garment'].map((m) => [m, { tiers: {}, D: [], E: m === 'head_top_a' ? [19602, 19600] : [] }]));
     writeFileSync(join(root, 'conf/gacha_costume_pools.json'), JSON.stringify({ poolVersion: 'synthetic', machines }));
     writeFileSync(join(root, 'conf/gacha_shared_rewards.json'), JSON.stringify({ poolVersion: 'synthetic', rewards: [] }));
-    const rows = api.auditPool({ nativeRoot: root, webRoot: join(import.meta.dirname, '../..') }).rows;
+    const emptyStore = { root: { jobMap: {}, hairMap: {}, shards: { head: [], jobsex: {} } }, shards: new Map() };
+    const rows = (await api.auditPool({ nativeRoot: root, webRoot: join(import.meta.dirname, '../..'), rap1: emptyStore })).rows;
     const invisible = rows.find((r) => r.id === 19602)!, normal = rows.find((r) => r.id === 19600)!;
     expect(invisible.invisible).toBe(true);
     expect(invisible.formalAsset).toBeNull();
@@ -101,32 +169,37 @@ describe('audit-gacha-wearable: invisible costumes', () => {
   }, 60_000);
 });
 
-describe('gacha pool gate (real Native snapshot, no allow-list)', () => {
+describe('gacha pool gate (real Native snapshot + real RAP1 store, no allow-all)', () => {
   const nativeRoot = process.env.GHOST_ISLAND_NATIVE_ROOT ?? process.env.G108_NATIVE_ROOT ?? '';
+  const storeDir = process.env.GHOST_ISLAND_RAP1_STORE ?? '';
   const webRoot = join(import.meta.dirname, '../..');
-  let audit: { poolVersion: string; rows: Row[] };
-  const load = () => {
+  let audit: { poolVersion: string; rows: Row[] } | undefined;
+  const load = async () => {
     expect(nativeRoot, 'set GHOST_ISLAND_NATIVE_ROOT to a Native checkout/snapshot that has conf/gacha_*.json and db/').not.toBe('');
-    audit ??= api.auditPool({ nativeRoot, webRoot });
+    expect(storeDir, 'set GHOST_ISLAND_RAP1_STORE to the RAP1 store directory (the one that holds root.<h16>.json.br)').not.toBe('');
+    audit ??= await api.auditPool({ nativeRoot, webRoot, rap1: await api.loadRap1Store(storeDir) });
     return audit;
   };
   const describeFailures = (rows: Row[], pick: (row: Row) => string) =>
     `${rows.length} item(s)${rows.length > 80 ? ' (first 80 listed)' : ''}:\n${rows.slice(0, 80).map((r) => `${r.id} ${r.name} [${r.machines.join('+')}] ${pick(r)}`).join('\n')}`;
 
-  it('invisible costumes that are in the pool are checked for W only (no asset requirement)', () => {
-    for (const row of load().rows.filter((r) => api.INVISIBLE_IDS.includes(r.id))) {
+  it('invisible costumes that are in the pool are checked for W only (no asset requirement)', async () => {
+    for (const row of (await load()).rows.filter((r) => api.INVISIBLE_IDS.includes(r.id))) {
       expect(row.invisible).toBe(true);
       expect(row.formalAsset).toBeNull();
     }
   }, 120_000);
 
-  it('every pool item (invisible included) can be worn by every job, both genders, level 1 (check W)', () => {
-    const failed = load().rows.filter((r) => !r.wearOk);
-    expect(failed.length, describeFailures(failed, (r) => r.wearReasons.map((x) => `${x.category}:${x.detail}`).join('; '))).toBe(0);
+  it('every pool item (invisible included) can be worn by every job, both genders, level 1 (check W); only the sourced exceptions fail, and they all do', async () => {
+    const rows = (await load()).rows;
+    const result = api.checkWearExceptions(rows);
+    const detail = describeFailures(rows.filter((r) => !r.wearOk), (r) => r.wearReasons.map((x) => `${x.category}:${x.detail}`).join('; '));
+    expect(result.unexpected, `unexpected W failures (not in the exception table)\n${detail}`).toEqual([]);
+    expect(result.stale, 'stale W exceptions (listed but not failing / not in pool)').toEqual([]);
   }, 120_000);
 
-  it('every visible pool item resolves a paper-doll asset for both genders through the formal look path (check A, asset level)', () => {
-    const failed = load().rows.filter((r) => !r.invisible && !r.formalAsset?.ok);
+  it('every visible pool item resolves a RAP1 store entry for both genders (garment: every job identity) (check A, resolver level)', async () => {
+    const failed = (await load()).rows.filter((r) => !r.invisible && !r.formalAsset?.ok);
     expect(failed.length, describeFailures(failed, (r) => r.formalAsset?.problems?.[0] ?? 'unresolved')).toBe(0);
   }, 120_000);
 });
