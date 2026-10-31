@@ -1,0 +1,67 @@
+// Exercises the existing authenticated private-media handler; no new media route or production reads.
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {readFileSync, mkdtempSync, mkdirSync, copyFileSync, writeFileSync, rmSync} from 'node:fs';
+import {dirname, join, resolve} from 'node:path';
+import {it} from 'vitest';
+import {handleAuctionAssetRequest} from '../../ops/ro-stack/auction-media.mjs';
+import {validateManifest} from '../../scripts/materialize-web-runtime-assets.mjs';
+type Inventory = typeof import('../../docs/project-control/world-tree-auction-v1-private-assets.json');
+const record: Inventory = JSON.parse(readFileSync(new URL('../../docs/project-control/world-tree-auction-v1-private-assets.json', import.meta.url), 'utf8'));
+const root = process.env.G8L_AUCTION_ASSET_ROOT || 'C:/Users/Administrator/Pictures/ROIMG/auction-sins';
+const sha = (bytes: string | Buffer) => createHash('sha256').update(bytes).digest('hex');
+const out = () => ({status: 0, headers: {} as Record<string, string>, body: undefined as Buffer | undefined, writeHead(status: number, headers: Record<string, string>) { this.status = status; this.headers = headers; }, end(body?: Buffer) { this.body = body; }});
+const isBreakout = (row: Inventory['files'][number]) => /-shock-cutout-v[34]\.png$/.test(row.path);
+const added = record.files.filter(row => row.path.startsWith('npcs/') || isBreakout(row));
+
+it('inventory preserves original 22, r1 31 and r2 40 rows and admits exactly two r3 cutouts with exact bytes/hash', () => {
+  const r1 = record.files.filter(row => !isBreakout(row));
+  const r2 = record.files.filter(row => !row.path.endsWith('-shock-cutout-v4.png'));
+  const original = r1.filter(row => !row.path.startsWith('npcs/'));
+  assert.equal(r2.length, 40);
+  assert.equal(sha(r2.map(row => `${row.path}\0${row.bytes}\0${row.sha256}\n`).join('')), '1723b9205cdaea94fc152a7de98af10b91ceecb94314a1c6ff2456c1833c220f');
+  assert.equal(original.length, 22); assert.equal(r1.length, 31); assert.equal(record.fileCount, 42); assert.equal(record.files.length, 42); assert.equal(added.length, 20);
+  assert.equal(sha(r1.map(row => `${row.path}\0${row.bytes}\0${row.sha256}\n`).join('')), '083c6a7eaba8485a4718d693f347f76aa967a2409b139dff2395726e0e64744d');
+  assert.equal(record.files.filter(isBreakout).length, 11);
+  assert.equal(sha(original.map(row => `${row.path}\0${row.bytes}\0${row.sha256}\n`).join('')), '67f45d8dd6640620b4723bb404eaa2bae132cf0564794070c0d390679c4b1cc1');
+  assert.equal(record.manifestSha256, '83efbf99ca436e9753f80fd2dae12167efd624f1ddb293d02e269efbc11e31d7');
+  for (const row of record.files) { const bytes = readFileSync(join(root, row.path)); assert.equal(bytes.length, row.bytes, row.path); assert.equal(sha(bytes), row.sha256, row.path); }
+  assert.equal(record.totalBytes, 110070036);
+  assert.equal(sha(record.files.map(row => `${row.path}\0${row.bytes}\0${row.sha256}\n`).join('')), record.assetTreeSha256);
+  assert.ok(added.every(row => !/gen\.py|film\.py|check|greet/.test(row.path)));
+});
+
+it('the materializer admits the new content-addressed private package without weakening provenance', () => {
+  const prefix = `.local/ro-stack/private-assets/auction/${record.assetTreeSha256}/`;
+  const assets = record.files.map(row => {
+    const extension = /\.[^.]+$/.exec(row.path);
+    assert.ok(extension, `${row.path}: inventory asset has an extension`);
+    return {relative_path: prefix + row.path, size: row.bytes, sha256: row.sha256, extension: extension[0], required_for_web_runtime: true, source_class: 'PRIVATE_PACKAGE_REQUIRED', source_provenance: {kind: 'AUCTION_PRIVATE_RECORD_V1'}};
+  });
+  const tree = sha(assets.map(row => `${row.relative_path}\0${row.size}\0${row.sha256}\n`).join(''));
+  const manifest = {schema_version: 1, assets, asset_count: 42, package_required_asset_count: 42, source_class_counts: {AUTHORIZED_CLIENT_SOURCE: 0, PRIVATE_PACKAGE_REQUIRED: 42}, expected_package_tree_sha256: tree};
+  assert.equal(validateManifest(manifest), tree);
+  const wrong = structuredClone(manifest); wrong.assets[0].source_provenance.kind = 'UNVERIFIED';
+  assert.throws(() => validateManifest(wrong), /auction_asset_identity/);
+});
+
+it.each(added.map(row => [row.path, row] as const))('%s keeps login, private no-cache, strong ETag and Range on the existing route', async (name, row) => {
+  const req = {method: 'GET', headers: {}};
+  await assert.rejects(handleAuctionAssetRequest(req, out(), null, name, root), error => typeof error === 'object' && error !== null && 'status' in error && error.status === 401);
+  const response = out(); await handleAuctionAssetRequest(req, response, {id: 1}, name, root);
+  assert.equal(response.status, 200); assert.equal(response.headers['Cache-Control'], 'private, no-cache'); assert.equal(response.headers.ETag, `"${row.sha256}"`); assert.ok(response.body, 'successful asset response has a body'); assert.equal(response.body.length, row.bytes);
+  const cached = out(); await handleAuctionAssetRequest({method: 'GET', headers: {'if-none-match': `W/"${row.sha256}"`}}, cached, {id: 1}, name, root);
+  assert.equal(cached.status, 304); assert.equal(cached.body, undefined);
+  const range = out(); await handleAuctionAssetRequest({method: 'GET', headers: {range: 'bytes=0-31'}}, range, {id: 1}, name, root);
+  assert.equal(range.status, 206); assert.ok(range.body, 'partial asset response has a body'); assert.equal(range.body.length, 32); assert.equal(range.headers['Content-Range'], `bytes 0-31/${row.bytes}`);
+});
+
+it('changed Draconia bytes fail closed with 503, not a false 304', async () => {
+  const temp = mkdtempSync(join(process.env.G211_TEST_TMP_ROOT || resolve('..'), 'draconia-drift-'));
+  try {
+    const name = 'npcs/draconia-manifest.json', file = join(temp, name); mkdirSync(dirname(file), {recursive: true}); copyFileSync(join(root, name), file);
+    const first = out(); await handleAuctionAssetRequest({method: 'GET', headers: {}}, first, {id: 1}, name, temp);
+    writeFileSync(file, 'changed');
+    await assert.rejects(handleAuctionAssetRequest({method: 'GET', headers: {'if-none-match': first.headers.ETag}}, out(), {id: 1}, name, temp), error => typeof error === 'object' && error !== null && 'status' in error && error.status === 503);
+  } finally { rmSync(temp, {recursive: true, force: true}); }
+});

@@ -80,7 +80,6 @@ function loadGameplayModules() {
   if (!gameplayModulesPromise) {
     gameplayModulesPromise = (async () => {
       await loadCharacterSelectionAssets();
-      void loadSkillTrees().catch(() => null);
       await Promise.all([
         ...(petsEnabled ? [loadDeferredScript('/pet-showcase.js?v=r001-g271'),
           loadDeferredScript('/pet-companion-settings.js?v=r003-size-aware-g271'),
@@ -533,6 +532,7 @@ let authenticated = false,
   mapInfoRequestId = 0,
   selectedWorldMapId = '',
   selectedWorldMapCategory = 'towns',
+  characterSheetOpen = false,
   skillTreeData = null,
   skillTreeLayouts = null,
   skillUiAssets = null,
@@ -687,6 +687,7 @@ function equipmentTooltip(resolved, fallback = {}, slot = null) {
 }
 const show = (el, on = true) => {
   el.classList.toggle('hidden', !on);
+  if (el.id === 'game' && !on) globalThis.TopBar?.closeSheets();
   if (el.id === 'game' && on) {
     syncMinimapCanvas($('#minimap'));
     void ensureHeimdallMedia().then(media =>
@@ -803,7 +804,7 @@ async function loadOfficialDamageAssets() {
   }
 }
 function setupFoldableWindows() {
-  document.querySelectorAll('#game .window:not(.world-map-confirm-card) > .titlebar').forEach((titlebar) => {
+  document.querySelectorAll('#game .window:not(.world-map-confirm-card, .social-window) > .titlebar').forEach((titlebar) => {
     const windowElement = titlebar.parentElement;
     if (!windowElement || titlebar.querySelector('.window-fold-button')) return;
     const title = titlebar.querySelector('span')?.textContent?.trim() || '視窗';
@@ -4935,6 +4936,7 @@ function applyObservationPolicy(policy) {
 function closeCombatStream() {}
 function restartCombatDelivery() {}
 
+// G8L-211 P1-F: while the 角色 overlay (top-bar.mjs, the old 能力 / 技能 pages) is open the page is watched as the inventory page.
 function currentWebInterest() {
   if (!authenticated || $('#game').classList.contains('hidden'))
     return ObservationInterest.NO_WEB;
@@ -4943,7 +4945,7 @@ function currentWebInterest() {
   if (activeTab === 'hunt' && $('#worldMapOverlay').classList.contains('hidden'))
     return ObservationInterest.COMBAT_PAGE;
   if (activeTab === 'quests') return ObservationInterest.QUEST_PAGE;
-  if (['character', 'skills', 'equipment', 'inventory'].includes(activeTab))
+  if (characterSheetOpen || ['equipment', 'inventory'].includes(activeTab))
     return ObservationInterest.INVENTORY_PAGE;
   if (activeTab) return ObservationInterest.OTHER_GAME_PAGE;
   return ObservationInterest.IDLE_PAGE;
@@ -5423,6 +5425,7 @@ function setCharacterHeader(c, derived) {
     ? `${Number(derived.weight)} / ${Number(derived.maxWeight)}` : '—';
   $('#zeny').textContent = zeny === null ? '—' : zeny.toLocaleString();
   $('#location').textContent = `${mapNames[map] ?? map ?? '—'} (${x ?? '—'}, ${y ?? '—'})`;
+  globalThis.TopBar?.render({ name: c.name, baseLevel, jobLevel, hp, maxHp, sp, maxSp, zeny, baseExp, baseExpMax, jobExp, jobExpMax, gachaTokens: derived?.gachaTokens, baseMaxed: derived?.baseLevelMaxed === true, jobMaxed: derived?.jobLevelMaxed === true });
 }
 function expProgressText(current, required, maxed = false) {
   if (!finiteNumber(current)) return '—';
@@ -6305,6 +6308,7 @@ function writeAfkStatus(label) {
   if (document.title !== title) document.title = title;
   if (element) element.hidden = label === null;
   if (element && element.textContent !== text) element.textContent = text;
+  globalThis.TopBar?.setStatus(label);
 }
 const afkLabelHold = globalThis.StateDelta?.createLabelHold({ write: writeAfkStatus }); // 補給中 is shown at least 1.5 s so a short supply is never skipped (G8L-211, single helper).
 // G8L-211: supply is a fixed part of the farm loop (no player switch), so the summary cell always shows the
@@ -9278,10 +9282,6 @@ document.querySelectorAll('[data-tab]').forEach((button) =>
       void loadMapInfo().catch((error) => {
         $('#mapInfoSource').textContent = error.message;
       });
-    if (button.dataset.tab === 'skills')
-      void loadSkillTrees().catch((error) => {
-        $('#skillNotice').textContent = error.message;
-      });
     if (button.dataset.tab === 'rankings' && !rankingState.loaded) {
       const currentClassId = Number(
         lastState?.derived?.jobId ?? lastState?.character?.classId ?? 0,
@@ -9292,6 +9292,20 @@ document.querySelectorAll('[data-tab]').forEach((button) =>
     }
   }),
 );
+// Opening / closing the overlay is what a 能力 / 技能 tab click used to be; the skill data waits for the first time 技能 is shown.
+window.addEventListener('top-bar:character', async ({ detail }) => {
+  const changed = detail.open !== characterSheetOpen;
+  characterSheetOpen = detail.open;
+  if (detail.open && detail.subtab === 'skills')
+    void loadSkillTrees().catch((error) => {
+      $('#skillNotice').textContent = error.message;
+    });
+  if (!changed) return;
+  void reportWebPresence();
+  restartCombatDelivery();
+  restartStatePolling();
+  if (detail.open) await refresh({ full: true });
+});
 document.addEventListener('visibilitychange', async () => {
   if (document.hidden) webLatencyTrace.hiddenAt = performance.now();
   const resumeTrace = !document.hidden

@@ -1,0 +1,183 @@
+// Lobby NPC registry (P2-B): which films the lobby can show and how to start each one. It only
+// hands out data and adapters; the lobby shell (P2-C) owns the UI, the saved choice and dispose
+// timing. mount(scene, {onShockWindow}) forwards the manifest shock-segment signal for sins and
+// Draconia. Every showcase mounts with music off: the lobby never touches a music function (the
+// background music follows the map, not the lobby).
+//   Seven sins: read at run time from /api/auction/assets/manifest.json (same path as
+//     poc/auction-v1/app.js). Video, poster, timeline, weekday and focus come from the manifest (the user's asset, never edited);
+//     film-stage plays them as ambient 'full-loop' (native 8 s loop, a click calls shock()). Framing is focusMode 'subject': where the
+//     character is (face rectangle per segment, centred by its middle; the file also holds the body box, which nothing reads yet) comes from our own
+//     lobby-showcase-layout.json keyed by sin id, and is held in the middle of the cover-fitted frame; a sin the layout does not list (or no layout) falls back to the focus points alone.
+//     The optional shockCutout in that same layout entry is the transparent shock frame film-stage lays over the UI during the shock segment.
+//   Draconia: read npcs/draconia-manifest.json through the same private route and film adapter;
+//     our layout.npcs holds their measured framing and defaultShowcase selects the no-choice default.
+//   Other NPCs: 卡普拉, 五疼遊戲, 女武神, 川普 reuse their existing stage and their own timeline.
+//     Excluded: 精煉兄弟 (the user said so) and 海姆達爾 (one-shot transition, not an idle loop).
+// Fail closed: a manifest with a missing or malformed field drops that sin (a bad shared field drops
+// all seven); nothing is substituted, so the lobby shows an empty stage instead of a wrong film.
+import {filmStage} from './film-stage.mjs';
+import {valkyrieStage, VALKYRIE_FILMS} from './valkyrie-film.mjs';
+import {cardAlchemistStage} from './card-alchemist-film.mjs';
+import {kafraFilm} from './kafra-film.mjs';
+import {resolveKafraTheme, isKafraFilmTheme, takeKafraFilm, kafraThemes, kafraImageUrl} from './kafra-themes.mjs';
+import {merchantFilm, merchantCheer} from './krm-frozen-shared.mjs';
+
+const ASSET_ROOT = globalThis.document?.querySelector('meta[name="auction-asset-root"]')?.content || null;
+const KAFRA_MANIFEST = '/kafra-themes-manifest.json';
+const LAYOUT = '/lobby-showcase-layout.json';
+const WEEKDAYS = Object.freeze({Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7});
+const SAFE_PATH = /^(?!.*\.\.)[A-Za-z0-9_][A-Za-z0-9_./-]*$/;
+const finite = value => typeof value === 'number' && Number.isFinite(value);
+const isPoint = value => Array.isArray(value) && value.length === 2 && value.every(v => finite(v) && v >= 0 && v <= 1);
+// The layout stores the FACE rectangle [left, top, right, bottom]; the lobby holds its middle (not the body) on the screen middle, so the subject point is the face centre.
+const isFace = v => Array.isArray(v) && v.length === 4 && v.every(n => finite(n) && n >= 0 && n <= 1) && v[0] < v[2] && v[1] < v[3];
+const segment = value => isFace(value?.face) ? {point: [(value.face[0] + value.face[2]) / 2, (value.face[1] + value.face[3]) / 2]} : null;
+// undefined: the layout has nothing for this sin (focus only); null: it has an entry but malformed or partial (the sin is dropped); else the subject.
+function subjectOf(layout, id) {
+  const entry = layout?.sins?.[id];
+  if (entry === undefined) return undefined;
+  const idle = segment(entry?.idle), shock = segment(entry?.shock);
+  return idle && shock ? {idle, shock} : null;
+}
+
+// Weekday 1 (Mon) to 7 (Sun) of `now` in `timeZone`; null for an unknown time zone.
+export function weekdayIn(timeZone, now = new Date()) {
+  if (typeof timeZone !== 'string') return null;
+  try { return WEEKDAYS[new Intl.DateTimeFormat('en-US', {timeZone, weekday: 'short'}).format(now)] ?? null; } catch { return null; }
+}
+
+// One fetch per page life: a good answer is kept, a failure is forgotten so the next user action may retry.
+const cached = new Map();
+function once(key, load) {
+  if (!cached.has(key)) cached.set(key, load().catch(() => { cached.delete(key); return null; }));
+  return cached.get(key);
+}
+const fetchJson = async url => { const response = await fetch(url); if (!response.ok) throw new Error(url); return response.json(); };
+// Sins and Draconia share this: without the server-provided asset root there is no URL and no fetch.
+const loadAuctionJson = (key, file) => ASSET_ROOT ? once(key, () => fetchJson(ASSET_ROOT + file)) : Promise.resolve(null);
+export const loadSinManifest = () => loadAuctionJson('sins', 'manifest.json');
+const loadLayout = () => once('layout', () => fetchJson(LAYOUT));
+
+// Click anywhere on the scene (not on a control) plays the shock segment at once.
+function bindShock(scene, handle) {
+  const onClick = event => { if (!event.target?.closest?.('button,a,input,select,textarea,[role=button]')) handle.shock(); };
+  scene.addEventListener('click', onClick);
+  return {...handle, dispose: () => { scene.removeEventListener('click', onClick); handle.dispose(); }};
+}
+const releaseVideo = video => { video.pause(); video.removeAttribute('src'); video.load(); video.remove?.(); };
+
+// Sins and Draconia use the same manifest-to-film adapter and the same click/dispose path.
+function filmShowcase(item, layout, kind, tl) {
+  if (typeof item?.id !== 'string' || !item.id || typeof item.name !== 'string' || !item.name) return null;
+  if (![item.video, item.poster].every(path => typeof path === 'string' && SAFE_PATH.test(path)) || !isPoint(item.idleFocus) || !isPoint(item.shockFocus)) return null;
+  if (!tl || ![tl.shockAt, tl.shockHit, tl.returnAt].every(finite) || !(tl.shockAt > 0 && tl.shockAt < tl.shockHit && tl.shockHit < tl.returnAt)) return null;
+  const subject = subjectOf(layout, item.id);
+  if (subject === null) return null;
+  const film = {id: item.id, src: ASSET_ROOT + item.video, poster: ASSET_ROOT + item.poster};
+  const timing = Object.freeze({shockAt: tl.shockAt, hitAt: tl.shockHit, shockEnd: tl.returnAt});
+  // Optional breakout cutout: a missing or malformed path means no overlay, not a dropped showcase.
+  const id = item.id, cutoutPath = layout?.sins?.[id]?.shockCutout;
+  const cutout = typeof cutoutPath === 'string' && SAFE_PATH.test(cutoutPath) ? {src: ASSET_ROOT + cutoutPath} : undefined;
+  return {id: item.id, kind, label: item.name, poster: film.poster,
+    mount: async (scene, {onShockWindow} = {}) => bindShock(scene, filmStage(scene, {film, timing, ambient: 'full-loop', music: false, className: 'lobby', focus: {idle: item.idleFocus, shock: item.shockFocus}, focusMode: 'subject', subject, onShockWindow, cutout})),
+  };
+}
+function sinShowcases(manifest, layout) {
+  const tl = manifest?.timeline, zone = manifest?.weekdayTimezone;
+  if (!Array.isArray(manifest?.sins) || typeof zone !== 'string' || weekdayIn(zone) === null) return [];
+  if (!tl || ![tl.shockAt, tl.shockHit, tl.returnAt].every(finite) || !(tl.shockAt > 0 && tl.shockAt < tl.shockHit && tl.shockHit < tl.returnAt)) return [];
+  const days = new Map();
+  for (const sin of manifest.sins) days.set(sin?.weekday, days.has(sin?.weekday) ? null : sin);
+  const shows = [];
+  for (const [weekday, sin] of days) {
+    if (!sin || !Number.isInteger(weekday) || weekday < 1 || weekday > 7 || typeof sin.name !== 'string' || !sin.name) continue;
+    const id = typeof sin.id === 'string' && sin.id ? sin.id : 'sin-' + weekday;
+    const show = filmShowcase({...sin, id}, layout, 'sin', tl);
+    if (show) shows.push({...show, weekday});
+  }
+  return shows.sort((a, b) => a.weekday - b.weekday);
+}
+
+// Versions inside a group (r3c): one id each. Kafra's films are 'kafra:<film id>' (the manifest's own ids), the valkyries 'valkyrie:<id>'; a group with one
+// version keeps its plain id ('card-alchemist', 'merchant'). Labels are the manifest's id (a code): the user has not named them, so nothing here invents a name.
+const kafraFilms = manifest => { const theme = resolveKafraTheme(manifest, null); return isKafraFilmTheme(manifest, theme) ? {theme, films: kafraThemes(manifest).find(t => t.id === theme).films} : null; };
+const kafraShow = (filmId, index, count) => Object.freeze({id: 'kafra:' + filmId, kind: 'npc', label: filmId, mount: async scene => {
+  const manifest = await once('kafra', () => fetchJson(KAFRA_MANIFEST));
+  const found = kafraFilms(manifest);
+  const pick = found ? takeKafraFilm(manifest, found.theme, null, () => (index + 0.5) / count) : null; // rotation null: the index is exactly the film asked for
+  if (!pick || pick.film.id !== filmId) return null;
+  const video = kafraFilm(pick, scene, {music: false});
+  scene.classList.add('kafra-film-scene'); scene.prepend(video);
+  return bindShock(scene, {video, shock: () => video.kafraShock(), dispose: () => { video.merchantCleanup(); releaseVideo(video); }});
+}});
+const valkyrieShow = film => Object.freeze({id: 'valkyrie:' + film.id, kind: 'npc', label: film.id, poster: film.poster, mount: async scene => bindShock(scene, valkyrieStage(scene, {pick: film, music: false}))});
+const NPCS = Object.freeze([
+  {id: 'card-alchemist', label: '五疼遊戲', mount: async scene => bindShock(scene, cardAlchemistStage(scene, {music: false}))},
+  {id: 'merchant', label: '川普', mount: async scene => {
+    const video = merchantFilm({music: false});
+    scene.prepend(video);
+    return bindShock(scene, {video, shock: () => merchantCheer(video), dispose: () => { video.merchantCleanup(); releaseVideo(video); }});
+  }},
+].map(npc => Object.freeze({...npc, kind: 'npc'})));
+const VALKYRIES = Object.freeze(VALKYRIE_FILMS.map(valkyrieShow));
+
+// What the lobby's list shows (user 10/30: "先放七大罪跟兩個Draconia就好"): these groups in this order, each limited to the versions named here (no
+// versions named = every version the group has). The other showcases below keep their stages and their pick() ids, they are just not listed, so they are
+// not in the random pool either. A stored choice that points at a version that is not listed reads as "nothing chosen" (lobby-stage.mjs).
+export const LOBBY_LIST = Object.freeze([
+  Object.freeze({id: 'draconia', versions: Object.freeze(['draconia:v2', 'draconia:v3'])}),
+  Object.freeze({id: 'sins'}),
+]);
+// Version ids only: display names, posters, camera pivots and timing belong to the private manifest.
+const DRACONIA = Object.freeze(['draconia:v2', 'draconia:v3']);
+async function draconiaShowcases(layout) {
+  const manifest = await loadAuctionJson('draconia', 'npcs/draconia-manifest.json');
+  if (!Array.isArray(manifest?.npcs)) return [];
+  return DRACONIA.flatMap(id => {
+    const entries = manifest.npcs.filter(item => item?.id === id);
+    const show = entries.length === 1 ? filmShowcase(entries[0], {sins: layout?.npcs}, 'npc', entries[0].timeline) : null;
+    return show ? [show] : [];
+  });
+}
+
+// Every group the registry can build; only the listed ones are asked for. Each gives its versions {id, label, poster?} (poster = the thumbnail on the second
+// layer). A group the data cannot give right now (no sins manifest, no films yet) has no versions and is left out; nothing is substituted.
+const version = show => ({id: show.id, label: show.label, ...(show.poster ? {poster: show.poster} : {})});
+const GROUPS = Object.freeze({
+  draconia: async () => ({label: 'Draconia', versions: (await draconiaShowcases(await loadLayout())).map(version)}),
+  sins: async () => ({label: '七大罪', versions: sinShowcases(await loadSinManifest(), await loadLayout()).map(version)}),
+  kafra: async () => {
+    const manifest = await once('kafra', () => fetchJson(KAFRA_MANIFEST)), kafra = kafraFilms(manifest);
+    return {label: '卡普拉', versions: (kafra?.films ?? []).map(film => ({id: 'kafra:' + film.id, label: film.id, poster: kafraImageUrl(manifest, kafra.theme, {file: film.poster})}))};
+  },
+  'card-alchemist': async () => ({label: '五疼遊戲', versions: [version(NPCS.find(npc => npc.id === 'card-alchemist'))]}),
+  valkyrie: async () => ({label: '女武神', versions: VALKYRIES.map(version)}),
+  merchant: async () => ({label: '川普', versions: [version(NPCS.find(npc => npc.id === 'merchant'))]}),
+});
+export async function listGroups(list = LOBBY_LIST) {
+  const groups = [];
+  for (const {id, versions: wanted} of list) {
+    const group = await GROUPS[id]?.();
+    const versions = group?.versions.filter(item => !wanted || wanted.includes(item.id)) ?? [];
+    if (versions.length) groups.push({id, label: group.label, versions});
+  }
+  return groups;
+}
+
+// 'rotate' is the legacy no-choice sentinel: use the layout's valid default, otherwise the original weekday sin.
+// An explicit id always wins over the default; unknown ids remain null (the shell handles an invalid saved choice).
+export async function pick(id, {now = new Date()} = {}) {
+  const manifest = await loadSinManifest(), layout = await loadLayout();
+  const sins = sinShowcases(manifest, layout), draconia = await draconiaShowcases(layout);
+  if (id === 'rotate') {
+    const defaultShowcase = layout?.defaultShowcase;
+    const preferred = [...draconia, ...sins].find(show => show.id === defaultShowcase);
+    if (preferred) return preferred;
+    const day = weekdayIn(manifest?.weekdayTimezone, now); return sins.find(sin => sin.weekday === day) ?? null;
+  }
+  if (typeof id === 'string' && id.startsWith('kafra:')) {
+    const found = kafraFilms(await once('kafra', () => fetchJson(KAFRA_MANIFEST))), index = found?.films.findIndex(film => 'kafra:' + film.id === id) ?? -1;
+    return index < 0 ? null : kafraShow(id.slice(6), index, found.films.length);
+  }
+  return sins.find(sin => sin.id === id) ?? draconia.find(show => show.id === id) ?? VALKYRIES.find(film => film.id === id) ?? NPCS.find(npc => npc.id === id) ?? null;
+}

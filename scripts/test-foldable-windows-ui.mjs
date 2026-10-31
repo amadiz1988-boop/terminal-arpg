@@ -102,7 +102,7 @@ try {
     evaluate("!document.querySelector('#game')?.classList.contains('hidden')"),
   );
   const result = await evaluate(`(() => {
-    const titlebars=[...document.querySelectorAll('#game .window > .titlebar')];
+    const titlebars=[...document.querySelectorAll('#game .window:not(.social-window) > .titlebar')];
     const panelChecks=[];
     for (const panel of document.querySelectorAll('#game .panel')) {
       document.querySelector('[data-tab="'+panel.id+'"]')?.click();

@@ -58,6 +58,8 @@ export async function visualSession(viewport, {anonymous = false, transformAsset
     await page.goto(origin);
     if(anonymous)await page.locator('#username').waitFor({state:'visible'});
     else {await page.locator('#selectEnter').click();await page.waitForFunction(()=>document.querySelector('#game')?.dataset.hydrationState==='background-ready');
+      // G8L-211 P1-C: login lands in the lobby; these checks are about the hunt page, so open it like a player would.
+      await page.locator('#game .tabs > button[data-tab="hunt"]').click();
       await page.waitForFunction(()=>!document.querySelector('#start').disabled);}
     await page.evaluate(()=>document.fonts.ready);
   }catch(error){await close();throw error;}

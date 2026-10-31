@@ -158,13 +158,35 @@ try {
     allVisibility.dispatchEvent(new Event('change',{bubbles:true}));
     const allCanClose=document.querySelector('[data-chat-channel=all]').hidden;
     const visibleCount=buttons.filter((button)=>!button.hidden).length;
-    const fold=document.querySelector('.social-window .window-fold-button');
-    fold.click();
-    const collapsed=document.querySelector('.social-window').classList.contains('window-collapsed');
-    const collapsedIcon=getComputedStyle(fold).backgroundImage;
-    fold.click();
-    const expanded=!document.querySelector('.social-window').classList.contains('window-collapsed');
-    const expandedIcon=getComputedStyle(fold).backgroundImage;
+    // dock-probe:begin — the product's own state markers (chat-dock.mjs render): data-dock, toggle.hidden, toggle aria-expanded.
+    // Collapsed icon = the toggle's chat-bubble svg (#chatDockToggle .chat-dock-icon); expanded icon = the minimise button's ▾.
+    const dock=document.querySelector('#chatDock'),toggle=document.querySelector('#chatDockToggle'),minimize=document.querySelector('#chatDockMinimize');
+    const shownBox=(node)=>!!node&&getComputedStyle(node).display!=='none'&&node.getBoundingClientRect().width>0&&node.getBoundingClientRect().height>0;
+    const dockState=()=>({
+      dock:dock.dataset.dock,
+      dockDisplay:getComputedStyle(dock).display,
+      toggleHidden:toggle.hidden,
+      toggleExpanded:toggle.getAttribute('aria-expanded'),
+      toggleIconShown:shownBox(toggle.querySelector('.chat-dock-icon svg')),
+      minimizeShown:shownBox(minimize),
+      minimizeText:minimize.textContent.trim(),
+    });
+    if(dock.dataset.dock!=='open')toggle.click();
+    const opened=dockState();
+    minimize.click();
+    const closed=dockState();
+    toggle.click();
+    const reopened=dockState();
+    const dockProblems=[];
+    const expect=(ok,message)=>{if(!ok)dockProblems.push(message);};
+    expect(opened.dock==='open'&&opened.dockDisplay!=='none','expanded: dock is data-dock=open and shown');
+    expect(opened.toggleHidden===true&&opened.toggleExpanded==='true'&&!opened.toggleIconShown,'expanded: collapsed-state toggle hidden, aria-expanded=true, its icon not shown');
+    expect(opened.minimizeShown&&opened.minimizeText==='▾','expanded: the ▾ minimise icon is shown');
+    expect(closed.dock==='closed'&&closed.dockDisplay==='none','collapsed: dock is data-dock=closed and display:none');
+    expect(closed.toggleHidden===false&&closed.toggleExpanded==='false'&&closed.toggleIconShown,'collapsed: toggle visible, aria-expanded=false, chat-bubble icon shown');
+    expect(JSON.stringify(reopened)===JSON.stringify(opened),'toggling back restores the exact expanded state');
+    expect(JSON.stringify(closed)!==JSON.stringify(opened)&&closed.toggleExpanded!==opened.toggleExpanded&&closed.toggleIconShown!==opened.toggleIconShown&&closed.dock!==opened.dock,'collapse flips every marker (dock, aria-expanded, icon)');
+    // dock-probe:end
     const badgeRows=Object.keys(chatChannelBadges).map((channel)=>{
       const row=socialNode({
         at:Date.now(),
@@ -203,10 +225,8 @@ try {
       publicVoiceEnabled:!document.querySelector('#voiceRecord').disabled,
       allCanClose,
       visibleCount,
-      collapsed,
-      expanded,
-      collapsedIcon,
-      expandedIcon,
+      dockProblems,
+      dockStates:{opened,closed,reopened},
       badgeRows,
       internalFiltered,
     };
@@ -293,10 +313,7 @@ try {
     channelUi.publicVoiceEnabled &&
     channelUi.allCanClose &&
     channelUi.visibleCount >= 1 &&
-    channelUi.collapsed &&
-    channelUi.expanded &&
-    channelUi.collapsedIcon.includes('chat_open.png') &&
-    channelUi.expandedIcon.includes('chat_close.png') &&
+    channelUi.dockProblems.length === 0 &&
     channelUi.badgeRows.every((row)=>expectedLabels[row.channel]===row.label) &&
     Object.entries(expectedCustomColors).every(([channel,color])=>
       channelUi.badgeRows.some((row)=>row.channel===channel && row.background===color)

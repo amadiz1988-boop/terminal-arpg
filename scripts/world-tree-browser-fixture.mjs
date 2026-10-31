@@ -15,6 +15,7 @@ import {cardSynthesisSnapshot, validateCardSynthesisIntent} from '../ops/ro-stac
 import {loadCardSynthesisCatalog} from '../ops/ro-stack/persistent-agent/card-synthesis-read-model.mjs';
 import {VALKYRIE_BGM} from '../ops/ro-stack/dashboard/valkyrie-film.mjs';
 import {CARD_ALCHEMIST_BGM} from '../ops/ro-stack/dashboard/card-alchemist-film.mjs';
+import {auctionAssetHtml} from '../ops/ro-stack/auction-media.mjs';
 const dash = path.resolve(import.meta.dirname, '../ops/ro-stack/dashboard');
 const mime = {'.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json', '.html': 'text/html', '.mp3': 'audio/mpeg', '.wav': 'audio/wav'};
 // Only these incidental sounds are outside the two G108 acceptance contracts. Required BGM and
@@ -254,7 +255,7 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE], be
   const read = req => new Promise(r => { let s = ''; req.on('data', d => s += d); req.on('end', () => r(s ? JSON.parse(s) : {})); });
   const server = createServer(async (req, res) => { try {
     const url = new URL(req.url, 'http://fixture'), p = url.pathname;
-    if (p === '/' || p === '/fixture/page') { res.writeHead(200, {'content-type': 'text/html; charset=utf-8'}); return res.end(realPage?.index ?? page); }
+    if (p === '/' || p === '/fixture/page') { res.writeHead(200, {'content-type': 'text/html; charset=utf-8'}); return res.end(auctionAssetHtml(realPage?.index ?? page)); }
     if (realPage && p === '/world-tree/registry.generated.mjs') { res.writeHead(200, {'content-type': 'text/javascript'}); return res.end(realPage.registry); }
     if (p === '/fixture/app.mjs') { res.writeHead(200, {'content-type': 'text/javascript'}); return res.end(app); }
     if (p === '/fixture/service') return json(res, service());

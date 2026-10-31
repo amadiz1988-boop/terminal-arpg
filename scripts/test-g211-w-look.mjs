@@ -233,7 +233,7 @@ test('Native hair zero is an intentionally absent layer, not a failed required s
   assert.equal(rig.ready,true);
 });
 test('W-LOOK-16 product diff does not implement forbidden appearance rules', () => {
-  const diff = execFileSync('git',['diff','0186df3524820f08fc73fddd9caa094434c48a46','--','ops/ro-stack'],{cwd:new URL('..',import.meta.url),encoding:'utf8'});
+  const diff = execFileSync('git',['diff','0186df3524820f08fc73fddd9caa094434c48a46','--','ops/ro-stack'],{cwd:new URL('..',import.meta.url),encoding:'utf8',maxBuffer:256*1024*1024});
   const added = diff.split('\n').filter(line => line.startsWith('+') && !line.startsWith('+++')).join('\n');
   assert.doesNotMatch(added,/EQP_COSTUME|nocostume|disable_showcostumes|viewId\s*\?\?\s*itemId/);
 });

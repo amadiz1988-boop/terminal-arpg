@@ -3,12 +3,17 @@
   "schemaVersion": 1,
   "publicGitTracked": false,
   "manifestSha256": "83efbf99ca436e9753f80fd2dae12167efd624f1ddb293d02e269efbc11e31d7",
-  "fileCount": 22,
-  "totalBytes": 51926082,
-  "assetTreeSha256": "67f45d8dd6640620b4723bb404eaa2bae132cf0564794070c0d390679c4b1cc1",
+  "fileCount": 42,
+  "totalBytes": 110070036,
+  "assetTreeSha256": "888d48dfeddd893c421df6d220bc30912b917d392bc4a04a64e8959b7f27d4e5",
   "verification": "FILE_EXISTENCE_SIZE_SHA256_AND_WEEKDAY_PLAYLIST_ONLY",
   "mediaDecode": "NOT_MEASURED",
-  "redistributionLicense": "NOT_VERIFIED",
+  "redistributionLicense": {
+    "films_posters_manifest": "USER_CREATED",
+    "films_posters_manifest_basis": "使用者 2026-10-29：「七大罪本來就是我們自製的沒有授權問題」",
+    "bgm": "USER_CONFIRMED_USABLE",
+    "bgm_basis": "使用者 2026-10-29：「1.維持 2.可以用不要再問」（維持私有限制；6 首 BGM 可用）"
+  },
   "weekdayTimezone": "Asia/Taipei",
   "weekdays": [
     {
@@ -259,11 +264,151 @@
       "sourceKind": "USER_PROVIDED_GENERATED_VISUAL"
     },
     {
+      "path": "frames/envy-shock-cutout-v3.png",
+      "bytes": 4159923,
+      "sha256": "e56756418ceb4710d53474abb8b50db5553f55e8aac42e2a73345fd072fc1712",
+      "role": "frame",
+      "sourceKind": "PROJECT_GENERATED_SAM_CUTOUT"
+    },
+    {
+      "path": "frames/gluttony-shock-cutout-v3.png",
+      "bytes": 3589034,
+      "sha256": "de355319a594801cf1f9424e7c7502239987df6d5ffc283dab8af207bdfb261e",
+      "role": "frame",
+      "sourceKind": "PROJECT_GENERATED_SAM_CUTOUT"
+    },
+    {
+      "path": "frames/greed-shock-cutout-v3.png",
+      "bytes": 3782702,
+      "sha256": "865992e52c3f660b22cf2c3dba28ac36acaf5ee9d5ae006e410e342954b7ad6e",
+      "role": "frame",
+      "sourceKind": "PROJECT_GENERATED_SAM_CUTOUT"
+    },
+    {
+      "path": "frames/lust-shock-cutout-v3.png",
+      "bytes": 3688870,
+      "sha256": "339bab1eb1d9679822fc5b7b108d86d9a394b2a0c99bab23c917b5e29366e0fe",
+      "role": "frame",
+      "sourceKind": "PROJECT_GENERATED_SAM_CUTOUT"
+    },
+    {
+      "path": "frames/pride-shock-cutout-v3.png",
+      "bytes": 3732584,
+      "sha256": "cee198eda2384941801172179015158e9a95a11250969270a492ede5a43ffc93",
+      "role": "frame",
+      "sourceKind": "PROJECT_GENERATED_SAM_CUTOUT"
+    },
+    {
+      "path": "frames/sloth-shock-cutout-v3.png",
+      "bytes": 3694049,
+      "sha256": "ff9ecd827ffeaf46de380da7f04703be1de3fde2dec79141da5bc963ee07cbbd",
+      "role": "frame",
+      "sourceKind": "PROJECT_GENERATED_SAM_CUTOUT"
+    },
+    {
+      "path": "frames/wrath-shock-cutout-v3.png",
+      "bytes": 3626702,
+      "sha256": "6433d9cb6ff08eda0d25895bd67812c1b9de033a9b76304d2179991b7491ff0b",
+      "role": "frame",
+      "sourceKind": "PROJECT_GENERATED_SAM_CUTOUT"
+    },
+    {
       "path": "manifest.json",
       "role": "manifest",
       "bytes": 5791,
       "sha256": "83efbf99ca436e9753f80fd2dae12167efd624f1ddb293d02e269efbc11e31d7",
       "sourceKind": "USER_PROVIDED_MANIFEST"
+    },
+    {
+      "path": "npcs/draconia-manifest.json",
+      "bytes": 773,
+      "sha256": "719f2db37e1dc7e0959a41cece1984b3efb3b32a251010faf91758a4c080d1e9",
+      "role": "manifest",
+      "sourceKind": "PROJECT_AUTHORED_NPC_MANIFEST"
+    },
+    {
+      "path": "npcs/makeup-breakout-r2/draconia-v2-shock-cutout-v3.png",
+      "bytes": 3743006,
+      "sha256": "492193807662e3488209a5b2a3b7ae0722606b54edeb67000e29432fe42a100e",
+      "role": "frame",
+      "sourceKind": "PROJECT_GENERATED_SAM_CUTOUT"
+    },
+    {
+      "path": "npcs/makeup-breakout-r2/draconia-v3-shock-cutout-v3.png",
+      "bytes": 3795159,
+      "sha256": "03620ffc000b1620cb2e550c96e1d554b949cc06c9e42d84630812c78eeb8cc0",
+      "role": "frame",
+      "sourceKind": "PROJECT_GENERATED_SAM_CUTOUT"
+    },
+    {
+      "path": "npcs/makeup-breakout-r3/draconia-v2-shock-cutout-v4.png",
+      "bytes": 3744141,
+      "sha256": "4727653e1dcdf4db3149d6a18ecb9ce7e96ee13d6d18705b5391c72253ecfa96",
+      "role": "frame",
+      "sourceKind": "PROJECT_GENERATED_SAM_CUTOUT"
+    },
+    {
+      "path": "npcs/makeup-breakout-r3/draconia-v3-shock-cutout-v4.png",
+      "bytes": 3793756,
+      "sha256": "38d79f685820f0c52b60cdf2998d04d7952047e9ab68ffb1bfa275b958f22ac9",
+      "role": "frame",
+      "sourceKind": "PROJECT_GENERATED_SAM_CUTOUT"
+    },
+    {
+      "path": "npcs/makeup-v2/glam-poster.jpg",
+      "bytes": 206920,
+      "sha256": "49f402435f6e0cc2c290d624e46328a01d735a23ca511ee52c83930d2e74182d",
+      "role": "poster",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/makeup-v2/glam.mp4",
+      "bytes": 2178979,
+      "sha256": "411d6d2218d58abc9f752af0f7d4d7cf3197acefea2ae5d2790577b8d1e7e914",
+      "role": "film",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/makeup-v2/idle.png",
+      "bytes": 2754445,
+      "sha256": "dcd4f4b76306424bb49de0c0995caace957f8ab715e1c8094a1ffa0681c47704",
+      "role": "frame",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/makeup-v2/shock.png",
+      "bytes": 3201107,
+      "sha256": "a741c469b4fb03d5ee239f358830c7daeaf4289204449557f706e5d980e24570",
+      "role": "frame",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/makeup-v3/draconia-poster.jpg",
+      "bytes": 201278,
+      "sha256": "b412250ab2915d033d180bb9a96f76c34ca79e2eee29dab83cd92f8d24854d66",
+      "role": "poster",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/makeup-v3/draconia.mp4",
+      "bytes": 2117406,
+      "sha256": "d97f291e28de4adee7c217e41f9e89f21d1875169595c1e4ca0723391d0a3a98",
+      "role": "film",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/makeup-v3/idle.png",
+      "bytes": 2862840,
+      "sha256": "b189a4880b57e7ad4a98097bfa49a79a49d81878f84bf98861753f571035fa79",
+      "role": "frame",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/makeup-v3/shock.png",
+      "bytes": 3270280,
+      "sha256": "6608e2787042b70472071971d01d92ee5529926a9f863cee55e93f41db92f627",
+      "role": "frame",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
       "path": "테일즈위버 OST - Good Evening,Narvik_320k.mp3",
