@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { runInNewContext } from 'node:vm';
 import { resolve, join } from 'node:path';
+import { HANG_CEILING_MS } from './lib/hang-ceiling.mjs';
 import { createHubReturn } from '../ops/ro-stack/dashboard/world-tree-return.mjs';
 import { createTeleportLock } from '../ops/ro-stack/dashboard/world-tree-teleport-lock.mjs';
 import '../ops/ro-stack/dashboard/state-delta.js';
@@ -66,7 +67,7 @@ async function buttonCase({mode = 'PERSISTENT_IDLE', phase = 'IDLE', entry = 'qu
     playCombatSound() {}, reportWebPresence() {}, restartCombatDelivery() {}, restartStatePolling() {}, refresh: async () => {},
     $: selector => document.querySelector(selector),
   };
-  runInNewContext(appSource.slice(navStart, navEnd) + '\n' + returnSource.slice(wiringStart).replaceAll('export ', ''), context, {timeout: 1000});
+  runInNewContext(appSource.slice(navStart, navEnd) + '\n' + returnSource.slice(wiringStart).replaceAll('export ', ''), context, {timeout: HANG_CEILING_MS});
   // P1-H (READY UI-1): the 世界樹 tab only shows its page; the trip starts from the 回世界樹 service card.
   if (entry === 'quests') {
     nav.click(); nav.click();
