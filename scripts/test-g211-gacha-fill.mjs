@@ -1,5 +1,5 @@
-// G8L-211 gacha-fill: the 621 audited costumes are present in the tracked Web indexes with Chinese names and
-// recorded private icons, and the 2118 earlier pool IDs are untouched. Reads tracked files only (no private bytes).
+// G8L-211 gacha-fill: the 601 audited costumes are present in the tracked Web indexes with Chinese names and
+// recorded private icons, and the 2022 earlier pool IDs are untouched. Reads tracked files only (no private bytes).
 // Machine/tier membership and the 24x24 icon bytes need the private pools/icons: scripts/test-g211-gacha-fill-private.mjs.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -9,6 +9,8 @@ import { resolveItemAsset, resolveEquipmentAsset } from '../ops/ro-stack/ro-asse
 
 const read = (file) => fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8');
 const fill = JSON.parse(read('scripts/fixtures/g211-gacha-fill.json'));
+// Items appended later by gacha-fill2 (pool v3) sit on top of this batch and are excluded from the v2 comparison.
+const second = new Set(['g211-gacha-fill2', 'g211-gacha-fill2-invisible'].flatMap((n) => JSON.parse(read(`scripts/fixtures/${n}.json`)).items.map((r) => r[0])));
 const record = JSON.parse(read('docs/project-control/world-tree-gacha-v1-private-assets.json'));
 const pool = new Map(readPool(read('docs/ro-asset-index/gacha-costume-pool.tsv')));
 const equipment = new Map(JSON.parse(read('docs/ro-asset-index/equipment.json')).entries.map((e) => [e.itemId, e]));
@@ -18,21 +20,21 @@ const slotOf = { head_top_a: ['Costume_Head_Top'], head_top_b: ['Costume_Head_To
   head_low: ['Costume_Head_Low'], garment: ['Costume_Garment'] };
 const counts = (rows) => Object.fromEntries([...rows.reduce((m, r) => m.set(r, (m.get(r) ?? 0) + 1), new Map())].sort());
 
-test('fixture is the audited 621: per-machine and shared counts', () => {
+test('fixture is the audited 601: per-machine and shared counts', () => {
   assert.equal(fill.poolVersion, 'g8l125-pools-v2');
-  assert.equal(fill.items.length, 621);
-  assert.equal(new Set(fill.items.map((r) => r[0])).size, 621);
+  assert.equal(fill.items.length, 601);
+  assert.equal(new Set(fill.items.map((r) => r[0])).size, 601);
   assert.deepEqual(counts(fill.items.map((r) => r[2])),
-    { garment: 10, head_low: 113, head_mid: 85, head_top_a: 159, head_top_b: 158, multi: 51, shared: 45 });
-  assert.deepEqual(counts(fill.items.filter((r) => r[2] === 'shared').map((r) => r[3])), { A: 6, B: 10, C: 29 });
-  assert.deepEqual(counts(fill.items.filter((r) => r[2] !== 'shared').map((r) => r[3])), { D: 7, E: 569 });
+    { garment: 10, head_low: 96, head_mid: 83, head_top_a: 159, head_top_b: 158, multi: 51, shared: 44 });
+  assert.deepEqual(counts(fill.items.filter((r) => r[2] === 'shared').map((r) => r[3])), { A: 6, B: 10, C: 28 });
+  assert.deepEqual(counts(fill.items.filter((r) => r[2] !== 'shared').map((r) => r[3])), { D: 5, E: 552 });
 });
 
-test('the 2118 earlier pool IDs are all still listed, and the table is exactly old + new', () => {
-  assert.equal(fill.previousIds.length, 2118);
+test('the 2022 earlier pool IDs are all still listed, and the table is exactly old + new', () => {
+  assert.equal(fill.previousIds.length, 2022);
   for (const id of fill.previousIds) assert.ok(pool.has(id), `lost pool id ${id}`);
-  assert.equal(pool.size, 2739);
-  assert.deepEqual([...pool.keys()].sort((a, b) => a - b),
+  assert.equal(pool.size, 2623 + second.size);
+  assert.deepEqual([...pool.keys()].filter((id) => !second.has(id)).sort((a, b) => a - b),
     [...fill.previousIds, ...fill.items.map((r) => r[0])].sort((a, b) => a - b));
 });
 

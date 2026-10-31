@@ -1,5 +1,6 @@
 // rAthena packet_db equivalent: check registration BEFORE dispatch, not the handler's source shape.
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { withDatabaseWriteContext } from './database-write-admission.mjs';
 import { COMMAND_TABLE, writeActionsOf, ownershipActionsFrom } from './command-table.mjs';
 import { NON_COMMAND_ROUTES } from './route-table.mjs';
 import { AUCTION_ACTIONS } from './dashboard/auction-contract.mjs';
@@ -133,7 +134,7 @@ export function createCommandGate({ mode = () => process.env.G211_GATE_FRONT_DOO
     if (compat) actions.push(body.action);
     const scope = { active: true, registered: Boolean(row) || compat, mode: currentMode(), rowId: row?.id ?? (actions.length ? 'ownership.log-compat' : undefined), sourceId: server?.id, actions: new Set(actions) };
     audits.set(scope, writeAudit);
-    return context.run(scope, async () => { try { return await handler(); } finally { scope.active = false; } });
+    return context.run(scope, () => withDatabaseWriteContext(async () => { try { return await handler(); } finally { scope.active = false; } }));
   }
   async function request(request, response, readBody, json, handler) {
     let path, body;

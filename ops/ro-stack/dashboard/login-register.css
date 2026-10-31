@@ -43,3 +43,61 @@
 #loginForm[data-password-login="off"] .ro-login-scale-shell:not(:has(#authLoading:not(.hidden))) {
   display: none;
 }
+
+/* Q19 (2026-10-29): the glass login fields were 18.1% of a 105px stage (24px) with a 45% white
+ * fill, so photos like login-background-lofi-01 left the 16px text at 2.3:1 (2.0:1 on black). Fields now use the
+ * 44px control height of the rest of the page, laid out in px rows inside a stage that grows to
+ * fit, over a mostly opaque fill. Contrast is checked on the composited pixels by
+ * tests/ops/qa-q19-login.test.ts. */
+#loginForm {
+  --login-field-h: 44px;
+  --login-row-gap: 10px;
+}
+
+#loginForm .ro-login-stage {
+  aspect-ratio: auto;
+  height: calc(12px + var(--login-field-h) * 3 + var(--login-row-gap) * 2 + 36px);
+  background: rgb(255 255 255 / 88%);
+}
+
+#loginForm[data-login-mode="register"] .ro-login-stage {
+  aspect-ratio: auto;
+  height: calc(12px + var(--login-field-h) * 4 + var(--login-row-gap) * 3 + 36px);
+}
+
+#loginForm .ro-login-field,
+#loginForm[data-login-mode="register"] .ro-login-field {
+  height: var(--login-field-h);
+}
+
+#loginForm .ro-login-id,
+#loginForm[data-login-mode="register"] .ro-login-id { top: 12px; }
+#loginForm .ro-login-password,
+#loginForm[data-login-mode="register"] .ro-login-password { top: calc(12px + var(--login-field-h) + var(--login-row-gap)); }
+#loginForm[data-login-mode="register"] .ro-login-password-confirm {
+  top: calc(12px + (var(--login-field-h) + var(--login-row-gap)) * 2);
+}
+
+#loginForm .ro-login-field input {
+  border-color: rgb(90 120 152 / 75%);
+  background: rgb(255 255 255 / 94%);
+}
+
+#loginForm .ro-login-registration,
+#loginForm[data-login-mode="register"] .ro-login-registration {
+  top: calc(12px + (var(--login-field-h) + var(--login-row-gap)) * 2 + 2px);
+  line-height: 1.4;
+}
+
+#loginForm[data-login-mode="register"] .ro-login-registration {
+  top: calc(12px + (var(--login-field-h) + var(--login-row-gap)) * 3 + 2px);
+}
+
+#loginForm .ro-login-save-account,
+#loginForm[data-login-mode="register"] .ro-login-save-account,
+#loginForm #loginSubmit.ro-login-connect,
+#loginForm[data-login-mode="register"] #loginSubmit.ro-login-connect {
+  top: auto;
+  bottom: 10px;
+  height: var(--login-field-h) !important;
+}

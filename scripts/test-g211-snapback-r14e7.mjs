@@ -107,15 +107,15 @@ test('r14e7 N viewers x idle ticks produce zero extra DB reads; push/reconnect c
     return {stateRow: {accountId: a.accountId, charId: a.characterId, controlOwner: 'SERVER_AGENT',
       ownershipState: 'SERVER_AGENT', agentEnabled: true, revision: 1}, liveStatus: {fresh: true, resident: true}};
   }, input: (a,b) => model.chatInput(a,b), project: (a,input) => ({...publicChatCapability({accountId: a.accountId, charId: a.characterId, ...input}), stateRow: input.stateRow})});
-  const broker = new StateSseBroker({relay, maximumViewersPerAccount: 64, clock: () => idleNow,
+  const broker = new StateSseBroker({relay, clock: () => idleNow,
     loadState: async () => {stateReads++; return {status: 200, body: {}};}});
   broker.applySettings({delta: true});
-  const viewers = Array.from({length: 32}, (_, index) => ({...account, characterId: 7 + index}));
+  const viewers = Array.from({length: 32}, (_, index) => ({...account, accountId: 1 + index, characterId: 7 + index}));
   try {
     for (const viewer of viewers) {
       await cache.connect(viewer);
       broker.subscribe({response: {writeHead() {}, write() {return true;}, once() {}, end() {}},
-        request: {headers: {}}, characterId: viewer.characterId, accountId: 1, optIn: true, token: `fixture-${viewer.characterId}`});
+        request: {headers: {}}, characterId: viewer.characterId, accountId: viewer.accountId, optIn: true, token: `fixture-${viewer.characterId}`});
     }
     transport.up(true);
     for (const viewer of viewers) transport.emit(full(1, {resident: true, rev: 1, hp: [10,20]}, 'e1', viewer.characterId));

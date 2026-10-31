@@ -32,7 +32,7 @@ export function mailListModel(state) {
       attachments:(m.attachments || []).map(a => ({id:a.id, label:attachmentLabel(a, state.items), claimed:a.state === 'CLAIMED', state:a.state})),
       pending, canDelete:pending.length === 0 && !m.protected};
   });
-  return {mails, unread:mails.filter(m => !m.read).length, total:mails.length};
+  return {mails, unread:state?.mailUnread ?? mails.filter(m => !m.read).length, total:state?.mailTotal ?? mails.length};
 }
 export function claimBlock(raw, pending) {
   if (!raw?.consistent) return 'AUCTION_READ_MODEL_STALE';
@@ -57,7 +57,13 @@ export function createMailPanel({host, client = createAuctionClient()}) {
   }
   client.setUpdate?.(result => {
     if (lifetime.signal.aborted || !lifetimeOwner()) return;
-    if (result.state === 'CHECKING') say('結果確認中');
+    if (result.cells?.includes('mailMeta') && result.state === 'CONFIRMED') {
+      if (!client.pending || client.pending.commandId === result.commandId) say('');
+      projectSnapshot(); render();
+    }
+    if (result.state === 'PENDING') say('處理中');
+    else if (result.state === 'REJECTED') say(mailMessage(result.reason));
+    else if (result.state === 'CHECKING') say('結果確認中');
     else if (result.state === 'UNCERTAIN') say('結果未定，持續確認中，請勿重送。');
   });
   async function load() {
@@ -73,8 +79,8 @@ export function createMailPanel({host, client = createAuctionClient()}) {
       if (changed || status === MAIL_MESSAGES.LOADING) say('');
       // Opening/manual refresh recovers this account+character's saved ID once.
       // Do not hold the snapshot/UI load hostage to an indefinite continuation.
-      if (client.pending && !client.following) void act(async current => {
-        const result = await client.reconcile();
+      if (client.pending) void act(async current => {
+        const result = await client.reconcile({followExisting: true});
         if (!result || !current()) return null;
         say(result.state === 'CONFIRMED' ? '原指令已完成' : result.reason ? mailMessage(result.reason) : '原指令結果待確認');
         return result;
@@ -91,7 +97,7 @@ export function createMailPanel({host, client = createAuctionClient()}) {
       const result = await fn(current);
       if (result === null || !current()) return;
       if (projectSnapshot()) { render(); return; }
-      if (done && canRender()) done();
+      if (done && canRender() && (!result?.state || result.state === 'CONFIRMED')) done();
       if (canRender()) render(); say(status);
     } catch (error) { if (current()) { say(mailMessage(error.message)); if (canRender()) render(); } return; }
     finally { scope.abort(); }

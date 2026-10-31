@@ -462,6 +462,16 @@ test('row coverage: every cell, Native field and model path has a hand-written c
   BODY_CASES.forEach(([, , , cells]) => addCells(cells));
   SERVICE_CASES.forEach(([, , cells]) => addCells(cells));
   COMMAND_CASES.forEach(([, , , cells]) => addCells(cells));
+  for (const [action, receipt, cells] of [
+    ['web_mail_read', {mailId: 11, isRead: true, unread: 0}, ['mailMeta']],
+    ['web_mail_star', {mailId: 11, isStarred: true, unread: 1}, ['mailMeta']],
+    ['web_mail_delete', {mailId: 11, deleted: true, unread: 0}, ['mailMeta']],
+    ['web_watch_add', {kind: 'market', id: 21, enabled: true, count: 1}, ['watchMeta']],
+    ['web_watch_remove', {kind: 'orders', id: 22, enabled: false, count: 0}, ['watchMeta']],
+  ]) {
+    expectCells(new Set(StateApply.commandCells({commandId: 'meta', charId: 7, status: 'CONFIRMED', action, receipt})), cells, action);
+    addCells(cells);
+  }
   for (const cell of Object.keys(StateApply.CELLS)) if (!named.has(cell)) assert.fail(`UNTESTED_ROW:cell ${cell}`);
   const fields = new Set([...NATIVE_CASES.map(([, f]) => Object.keys(f)).flat(), ...BODY_CASES.map(([, field]) => field).filter(Boolean)]);
   for (const field of Object.keys(StateApply.NATIVE_FIELDS)) if (!fields.has(field)) assert.fail(`UNTESTED_ROW:Native ${field}`);

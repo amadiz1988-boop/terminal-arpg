@@ -61,7 +61,7 @@ export function commonActionDefinitions(inventory, { mutation, stateBindings, st
       'setEquipment', 'setServices', 'setLoot', 'setSupplyCycle', 'syncGrindTargetSummary', 'renderInventory',
       'completeLatencyInteraction'].filter(name => !real.includes(name)));
     Object.assign(bindings.fixedReturns, { beginLatencyInteraction: null, combatStreamAvailable: false });
-    for (const selector of ['#tab', '#inventory', '#equipment', '#skills', '#hunt', '#worldMapOverlay', '#inventoryTotal',
+    for (const selector of ['#tab', '#inventory', '#equipment', '#quests', '#hunt', '#worldMapOverlay', '#inventoryTotal',
       '#kills', '#deaths', '#baseExpGained', '#jobExpGained', '#duration', '#worldLamp', '#chatInput'])
       bindings.selectors[selector] = { classes: selector === '#worldMapOverlay' ? ['hidden'] : [], dataset: {} };
     bindings.selectors['#game'].classes = [];
@@ -87,16 +87,16 @@ export function commonActionDefinitions(inventory, { mutation, stateBindings, st
   };
   const tabAction = inventory.actions.find(a => a.kind === 'interaction' && a.event === 'click' &&
     a.file.endsWith('/app.js') && a.callbackSource?.includes("querySelectorAll('[data-tab],.panel')"));
-  if (tabAction) for (const tab of ['inventory', 'equipment', 'skills', 'hunt']) {
+  if (tabAction) for (const tab of ['inventory', 'equipment', 'quests', 'hunt']) {
     const bindings = stateScreenBindings();
     const response = { ...stateAfter(), startedAt: Date.now(), running: false, kills: 0, deaths: 0, baseExpGained: 0, jobExpGained: 0 };
-    const interest = tab === 'hunt' ? 'COMBAT_PAGE' : 'INVENTORY_PAGE';
+    const interest = tab === 'hunt' ? 'COMBAT_PAGE' : tab === 'quests' ? 'QUEST_PAGE' : 'INVENTORY_PAGE';
     const exchanges = tab === 'hunt' ? [] : [
       { request: { url: `/api/state?view=full&interest=${interest}`, method: 'GET', body: null }, response }];
     definitions.push({ actionId: tabAction.id, sourceHash: tabAction.sourceHash, status: 'READY', name: `玩家頁籤 ${tab}`, group: 'navigation',
       declarations: screenDeclarations, bindings,
       initialize: `const button=$('#tab'); button.dataset.tab='${tab}';
-        document.querySelectorAll=()=>[button,$('#inventory'),$('#equipment'),$('#skills'),$('#hunt')];
+        document.querySelectorAll=()=>[button,$('#inventory'),$('#equipment'),$('#quests'),$('#hunt')];
         document.querySelector=()=>button;`, exchanges,
       stateChecks: [{ expression: `$('#${tab}').classList.contains('active')`, equals: true },
         { expression: 'currentWebInterest()', equals: interest },
@@ -112,7 +112,8 @@ export function commonActionDefinitions(inventory, { mutation, stateBindings, st
   if (auxAction) {
     const pushDefinition = (type, name, expectedEvent, declarations, bindings, stateChecks) => ({
       actionId: auxAction.id, sourceHash: auxAction.sourceHash, status: 'READY', name, event: type, expectedEvent, declarations,
-      bindings: { ...stateScreenBindings(), type, stateStream: 'same', stream: 'same', seen() {},
+      initialize: 'globalThis.seen = (type, event) => StateDelta.connectionHealth.receive(type, event.data, lastState?.character?.charId);',
+      bindings: { ...stateScreenBindings(), type, stateStream: 'same', stream: 'same',
         window: { dispatchEvent() {} }, CustomEvent: class { constructor(kind, init) { this.type = kind; this.detail = init?.detail; } },
         ...bindings }, stateChecks });
     definitions.push(

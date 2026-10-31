@@ -24,7 +24,7 @@ export function normalizeGachaIntent(action, body) {
     if (!['refine', 'head_top_a', 'head_top_b', 'head_mid', 'head_low', 'multi', 'garment'].includes(body.machineId))
       fail(422, 'GACHA_MACHINE_INVALID', 'refused');
     if (![1, 10].includes(body.drawCount)) fail(422, 'GACHA_COUNT_INVALID', 'refused');
-    if (body.poolVersion !== 'g8l125-pools-v2') fail(422, 'GACHA_POOL_VERSION_INVALID', 'refused');
+    if (body.poolVersion !== 'g8l125-pools-v4') fail(422, 'GACHA_POOL_VERSION_INVALID', 'refused');
     payload = { machineId: body.machineId, drawCount: body.drawCount, poolVersion: body.poolVersion, inventoryGeneration: body.inventoryGeneration };
   } else {
     // One source slot per command (contract g8l125-gacha-native-storage-payout §1).

@@ -112,7 +112,9 @@
         if (!deps.shouldRenderPlayerLog(event.line)) continue;
         deps.eventLines.push(event.line);
         const occurredAt = Date.parse(event.occurredAt);
-        const historical = reset || event.replay === true || !Number.isFinite(occurredAt) || Date.now() - occurredAt > 5000 || event.map !== state.nativeLogMap;
+        // A timed row (combat-timeline logRow cue) was judged on the corrected server clock; others on the page clock as before.
+        const late = entry.timed ? entry.historical === true : !Number.isFinite(occurredAt) || Date.now() - occurredAt > 5000;
+        const historical = reset || event.replay === true || late || event.map !== state.nativeLogMap;
         const group = [historical ? '歷史紀錄' : '戰鬥紀錄', event.map, event.executionEpoch].join('|');
         const before = Array.from(log.children).find(node => node.dataset?.combatCursor && BigInt(node.dataset.combatCursor) > BigInt(event.cursor));
         if (!before && group !== state.nativeLogGroup) {
@@ -122,13 +124,15 @@
         const row = deps.eventNode(event.line, event.occurredAt);
         row.dataset.combatCursor = event.cursor;
         row.dataset.combatEventId = event.eventId;
+        if (entry.timed) row.dataset.combatSegments = String(entry.segments ?? 0); // from div / type, not from the text
         if (before) log.insertBefore(row, before);
         else log.append(row);
         state.nativeLogOccurredAt = Math.max(state.nativeLogOccurredAt, Number.isFinite(occurredAt) ? occurredAt : 0);
         appended = true;
         if (!historical) {
           deps.playInterfaceEventSound(event.line);
-          deps.requestAnimationFrame(() => deps.presentCombatEvent(row, event.line));
+          // A timed row's numbers are drawn by its own hit cues, when their sounds play.
+          if (!entry.timed) deps.requestAnimationFrame(() => deps.presentCombatEvent(row, event.line));
         }
       }
       while (deps.eventLines.length > 1000) deps.eventLines.shift();

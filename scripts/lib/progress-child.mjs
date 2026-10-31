@@ -32,22 +32,41 @@ $ErrorActionPreference='Stop'
 $root=[int]$env:G211_WAIT_PID
 $start=[DateTime]::Parse($env:G211_WAIT_START).ToUniversalTime()
 $end=[DateTime]::Parse($env:G211_WAIT_EXIT).ToUniversalTime()
-$all=@(Get-CimInstance Win32_Process)
-$ids=@{$root=$true}
-$owned=@()
-do {
-  $changed=$false
-  foreach($p in $all) {
-    if (!$ids.ContainsKey([int]$p.ProcessId) -and $ids.ContainsKey([int]$p.ParentProcessId)) {
-      if ([int]$p.ParentProcessId -eq $root -and ($p.CreationDate.ToUniversalTime() -lt $start -or $p.CreationDate.ToUniversalTime() -gt $end)) { continue }
-      $ids[[int]$p.ProcessId]=$true; $owned+=$p; $changed=$true
+$ids=@{$root=$start}; $ends=@{$root=$end}; $handles=@{}
+try {
+  do {
+    $all=@(Get-CimInstance Win32_Process); $added=0
+    do {
+      $changed=$false
+      foreach($row in $all) {
+        $id=[int]$row.ProcessId; $parent=[int]$row.ParentProcessId
+        if ($ids.ContainsKey($id) -or !$ids.ContainsKey($parent)) { continue }
+        $created=$row.CreationDate.ToUniversalTime()
+        if ($created -lt $ids[$parent] -or ($ends.ContainsKey($parent) -and $created -gt $ends[$parent])) { continue }
+        $p=$null
+        try {
+          $p=[Diagnostics.Process]::GetProcessById($id)
+          # Pin the handle BEFORE reading birth time; Kill must use this same handle, never /T.
+          [void]$p.Handle
+          if ($p.StartTime.ToUniversalTime().ToString('yyyyMMddHHmmssffffff') -ne $created.ToString('yyyyMMddHHmmssffffff')) { continue }
+          if ($handles.Count -ge 512) { throw 'OWNED_PROCESS_LIMIT' }
+          $ids[$id]=$created; $handles[$id]=$p
+          if ($p.HasExited) { $ends[$id]=$p.ExitTime.ToUniversalTime() }
+          $p=$null; $changed=$true; $added++
+        } catch [ArgumentException] { } finally { if ($p) { $p.Dispose() } }
+      }
+    } while($changed)
+    foreach($p in $handles.Values) { if (!$p.HasExited) { $p.Kill() } }
+    foreach($id in @($handles.Keys)) {
+      $p=$handles[$id]
+      if (!$p.WaitForExit(10000)) { throw 'OWNED_PROCESS_EXIT_TIMEOUT' }
+      $ends[$id]=$p.ExitTime.ToUniversalTime()
     }
-  }
-} while($changed)
-foreach($p in $owned) {
-  & taskkill.exe /PID ([string]$p.ProcessId) /T /F 2>$null | Out-Null
-}
-if ($env:G211_WAIT_ROOT_LIVE -eq '1') { & taskkill.exe /PID ([string]$root) /T /F 2>$null | Out-Null }
+    # Inventory again only after the owned exit barriers, retaining every ancestor handle.
+  } while($added -gt 0)
+} finally { foreach($p in $handles.Values) { $p.Dispose() } }
+# Node has already stopped the root through its original ChildProcess handle.
+
 `;
 
 async function cpuProgress(pid, signal) {
@@ -85,8 +104,11 @@ export function progressChild(command, args, options = {}) {
     let stalledSince = null, nextProbeAt = started, exitedAt;
     const probe = new AbortController();
     const child = spawn(command, args, {...spawnOptions, detached: process.platform !== 'win32', encoding: undefined, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe']});
-    child.once('exit', () => {exitedAt = new Date().toISOString();});
-    let timer;
+    const exited = new Promise(resolve => {
+      child.once('exit', () => {exitedAt = new Date().toISOString(); resolve();});
+      child.once('error', () => {if (!child.pid) resolve();});
+    });
+    let timer, stopDone = Promise.resolve();
     const stop = (code, message) => {
       if (stopping || closed) return;
       stopping = true;
@@ -94,16 +116,18 @@ export function progressChild(command, args, options = {}) {
       probe.abort();
       // Keep owning inherited pipes after root exit; kill only this tree/group.
       if (process.platform === 'win32' && child.pid) {
-        execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', windowsStop], {
+        child.kill();
+        stopDone = exited.then(() => new Promise(done => execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', windowsStop], {
           windowsHide: true, timeout: 30_000,
           env: {...process.env, G211_WAIT_PID: String(child.pid), G211_WAIT_START: startedAt,
-            G211_WAIT_EXIT: exitedAt ?? new Date().toISOString(), G211_WAIT_ROOT_LIVE: exitedAt ? '0' : '1'},
+            G211_WAIT_EXIT: exitedAt ?? new Date().toISOString()},
         }, killError => {
-          if (killError && !closed) {
+          if (killError) {
             error.message += '; process-tree cleanup failed: ' + killError.message;
-            child.kill(); child.stdout.destroy(); child.stderr.destroy();
+            child.stdout.destroy(); child.stderr.destroy();
           }
-        });
+          done();
+        })));
       } else if (child.pid) {
         try {process.kill(-child.pid, 'SIGKILL');} catch (cause) {
           if (cause.code !== 'ESRCH') error.message += '; process-group cleanup failed: ' + cause.message;
@@ -119,10 +143,11 @@ export function progressChild(command, args, options = {}) {
     child.stdout.setEncoding('utf8').on('data', chunk => collect('stdout', chunk));
     child.stderr.setEncoding('utf8').on('data', chunk => collect('stderr', chunk));
     child.once('error', cause => {error ??= cause;});
-    child.once('close', (status, signal) => {
+    child.once('close', async (status, signal) => {
       closed = true;
       clearInterval(timer);
       probe.abort();
+      await stopDone;
       resolve({status: error ? null : status, exitStatus: status, signal, error, stdout, stderr, elapsedMs: performance.now() - started});
     });
     timer = setInterval(async () => {

@@ -22,6 +22,42 @@ body:has(#game:not(.hidden)) {
   --glass-font: 'Microsoft JhengHei', 'PingFang TC', 'Noto Sans TC', sans-serif;
 }
 
+/* Shared liquid-glass surface (G8L-211 P1-0). Values are the approved bottom-nav glass, moved here unchanged
+ * from mobile-nav.css; any surface that wants the same look adds class="glass-pane". */
+.glass-pane {
+  border: 1px solid rgb(255 255 255 / 60%);
+  border-radius: 30px;
+  background: var(--glass-pane-fill, rgb(255 255 255 / 30%)); /* one value a surface may override (the lobby sets it for glass floating over the film) */
+  -webkit-backdrop-filter: blur(24px) saturate(190%);
+  backdrop-filter: blur(24px) saturate(190%);
+  box-shadow: 0 12px 34px rgb(10 20 40 / 28%), inset 0 1px 0 rgb(255 255 255 / 70%);
+}
+
+/* Edge-hugging layout variables (DESIGN 6.3). P1-G reads them for the function pages: page edge, card gap, card radius, bottom reserve.
+ * Right-side twin of --edge-x is --edge-x-right because one variable cannot follow both insets.
+ * --bottom-reserve is the one bottom padding every phone page and the pet layer share: the bottom bar, the Home-indicator inset and one card gap
+ * (P1-I: the keys have no panel, so the bar is exactly --bottom-bar-h tall above the inset). */
+:root {
+  --edge-x: 0px;
+  --edge-x-right: 0px;
+  --card-gap: 8px;
+  --card-radius: 10px;
+  --top-bar-h: 48px;
+  --top-edge: max(5px, env(safe-area-inset-top));
+  --bottom-bar-h: 60px;
+  --bottom-reserve: calc(var(--bottom-bar-h) + env(safe-area-inset-bottom) + var(--card-gap));
+}
+@media (max-width: 720px) {
+  :root {
+    --edge-x: max(2px, env(safe-area-inset-left));
+    --edge-x-right: max(2px, env(safe-area-inset-right));
+    --card-gap: 4px;
+    --card-radius: 8px;
+    --top-bar-h: 44px;
+    --bottom-bar-h: 64px;
+  }
+}
+
 #game .brand {
   padding: 8px 12px;
   border: 1px solid rgb(255 255 255 / 45%);
@@ -40,7 +76,7 @@ body:has(#game:not(.hidden)) {
 
 #game .window:not(.ro-ui-primitive) {
   border: 1px solid var(--glass-line) !important;
-  border-radius: 10px;
+  border-radius: var(--card-radius);
   overflow: hidden;
   background: var(--glass-fill) !important;
   background-image: none !important;
@@ -66,7 +102,7 @@ body:has(#game:not(.hidden)) {
 }
 
 /* Main and sub tabs */
-#game .tabs,
+#game .tabs:not(.glass-pane),
 #game .ro-subtabs {
   gap: 6px;
   background: transparent !important;
@@ -105,7 +141,7 @@ body:has(#game:not(.hidden)) {
 
 /* Buttons, fields. Buttons drawn from client bitmaps keep their skin. */
 #game .window:not(.ro-ui-primitive) button:not([role='tab']):not(.tab):not(.active):not(.window-fold-button):not(.official-skin-button):not(.card-art-preview-close):not(.ro-ui-primitive),
-#game .brand button:not(.quick-audio) {
+#game .brand button:not(.quick-audio):not(.glass-pane) { /* r5: a glass-pane button (top bar Zeny capsule) keeps the shared glass */
   border: 1px solid rgb(255 255 255 / 70%) !important;
   border-radius: 6px !important;
   background: rgb(255 255 255 / 50%) !important;
@@ -183,6 +219,9 @@ body:has(#game:not(.hidden)) {
   -webkit-backdrop-filter: blur(16px) saturate(140%);
   backdrop-filter: blur(16px) saturate(140%);
   box-shadow: 0 6px 18px rgb(10 20 40 / 18%);
+}
+@media (max-width: 720px) {
+  #game .hunt-toolbar { border-radius: var(--card-radius) !important; }
 }
 #game .hunt-toolbar .ro-subtabs > button,
 #game .hunt-toolbar .hunt-action {
@@ -310,7 +349,7 @@ body:has(#game:not(.hidden)) {
 #game .ro-status-window,
 #game .ro-equipment-window {
   border: 1px solid var(--glass-line) !important;
-  border-radius: 10px;
+  border-radius: var(--card-radius);
   overflow: hidden;
   background: var(--glass-fill) !important;
   background-image: none !important;
@@ -800,14 +839,6 @@ body:has(#game:not(.hidden)) {
 :root[data-ui-theme]:not([data-ui-theme='default']) #game .brand #logout {
   background: linear-gradient(var(--ui-theme-bar-top), var(--ui-theme-bar-bottom)) !important;
 }
-:root[data-ui-theme]:not([data-ui-theme='default']) body.nav-sheet-mode #game .tabs > button.active,
-:root[data-ui-theme]:not([data-ui-theme='default']) body.nav-sheet-mode #game .tabs > button.active .nav-ico {
-  color: var(--ui-theme-bar-bottom) !important;
-}
-:root[data-ui-theme]:not([data-ui-theme='default']) body.nav-sheet-open #game .tabs > button.active .nav-ico {
-  background: linear-gradient(160deg, var(--ui-theme-bar-top), var(--ui-theme-bar-bottom));
-  color: #fff !important;
-}
 :root[data-ui-theme]:not([data-ui-theme='default']) #game .window-fold-button::after {
   border-color: var(--ui-theme-bar-bottom);
 }
@@ -835,7 +866,7 @@ body:has(#game:not(.hidden)) {
   }
 }
 :root[data-ui-theme]:not([data-ui-theme='default'])
-  :is(#game > .window[data-pet-anchor='character-summary'], #game > .social-window,
+  :is(#game > .social-window,
     #game .hunt-toolbar, #hunt > .window:not(.map-window, .combat-window), #system > .window) {
   background:
     linear-gradient(90deg, rgb(255 255 255 / 72%) 0%, rgb(255 255 255 / 42%) 38%, rgb(255 255 255 / 0%) 68%),
@@ -859,7 +890,7 @@ body:has(#game:not(.hidden)) {
 @media (max-width: 720px) {
   :root { --theme-art-x: 0px; }
   :root[data-ui-theme]:not([data-ui-theme='default'])
-    :is(#game > .window[data-pet-anchor='character-summary'], #game > .social-window,
+    :is(#game > .social-window,
       #game .hunt-toolbar, #hunt > .window:not(.map-window, .combat-window), #system > .window) {
     background:
       linear-gradient(90deg, rgb(255 255 255 / 76%) 0%, rgb(255 255 255 / 46%) 34%, rgb(255 255 255 / 0%) 66%),

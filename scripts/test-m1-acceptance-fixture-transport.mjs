@@ -53,7 +53,8 @@ function fixture({ testFlag = 1, accountId = 2000163, event = 'PREREQUISITES_REA
       assert.ok(id && hash && payload);
       queued = { id, hash, payload: JSON.parse(payload) };
       wakeOrder.push('insert');
-      return '';
+      assert.ok(statement.endsWith('SELECT ROW_COUNT();'));
+      return '1';
     }
     if (statement.includes('FROM persistent_agent_command c')) {
       if (queued) wakeOrder.push('read');

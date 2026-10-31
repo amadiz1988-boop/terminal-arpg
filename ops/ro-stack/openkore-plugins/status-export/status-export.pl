@@ -508,7 +508,11 @@ sub is_eden_eligible_job {
   my ($job_id) = @_;
   $job_id = number_or_zero($job_id);
   return 1 if $job_id >= 1 && $job_id <= 6;
-  return scalar grep { $_ == $job_id } (21, 23, 24, 25, 4046);
+  return scalar grep { $_ == $job_id } (
+    # job-table:begin legacy
+    23, 24, 25, 4046
+    # job-table:end legacy
+  );
 }
 
 sub set_onboarding_phase {

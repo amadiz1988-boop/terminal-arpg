@@ -1,11 +1,11 @@
 // G8L-197 teleport lock (user decision 2026-10-14 13:21): while any teleport animation plays,
 // every World Tree function entry is disabled and its clicks are dropped, so a paid trip can
-// never be interrupted from the Web. Holders: 「回世界樹」 overlay (world-tree-return.mjs),
+// never be interrupted from the Web. Holders: 「回世界樹」 overlay (world-tree-return.mjs; its card is a [data-world-tree-service] entry too),
 // service-entry transition/film (service-entry.mjs) and World Map travel (#worldMapOverlay
 // aria-busy, set by app.js onStage). Native still re-checks every command on its own.
 // World Tree entries claim() an exclusive owner token synchronously, before their first await, and
 // check owns(token) before every submit; a claim fails while any teleport holds the lock.
-export const TELEPORT_LOCK_ENTRIES = Object.freeze(['#returnWorldTree', '[data-world-tree-service]']);
+export const TELEPORT_LOCK_ENTRIES = Object.freeze(['[data-world-tree-service]']);
 export function createTeleportLock({root, entries = TELEPORT_LOCK_ENTRIES} = {}) {
   const lifetimes = new WeakMap(), holders = new Set(), selectors = new Set(entries), disabledByLock = new Set();
   const selector = () => [...selectors].join(',');

@@ -35,6 +35,11 @@
   "supplyWeight": ["supplyWeight"]
  },
  "text": {
+  "WATCH_LIMIT": "每類最多關注 10 筆，請先移除其他關注",
+  "WATCH_TARGET_NOT_FOUND": "找不到這筆關注標的，請重新選擇",
+  "MAIL_PROTECTED_OR_MISSING": "信件尚有未領附件或已不存在",
+  "WEB_COMMAND_EXPIRED": "這次操作等候過久，尚未執行，請重新操作",
+  "WEB_COMMAND_FAILED": "操作失敗，請再試一次",
   "COMMAND_NOT_DELIVERED": "沒有送達，請再試一次",
   "nothing_to_stop": "目前沒有進行中的掛機。",
   "ownership_conflict": "角色目前由其他控制來源持有",
@@ -921,6 +926,8 @@
    "ITEM_EXCHANGE_PARAMS_INVALID": "兌換設定無效"
   },
   "mail": {
+   "WEB_COMMAND_EXPIRED": "這次操作等候過久，尚未執行，請重新操作",
+   "WEB_COMMAND_FAILED": "操作失敗，請再試一次",
    "LOADING": "正在讀取信件…",
    "READ_TIMEOUT": "讀取逾時，請按「重新整理」手動再讀一次。",
    "READ_CANCELLED": "已停止讀取。",

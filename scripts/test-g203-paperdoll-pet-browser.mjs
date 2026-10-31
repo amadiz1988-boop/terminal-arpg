@@ -133,7 +133,7 @@ new PerformanceObserver(list=>window.fixtureLongTasks.push(...list.getEntries().
 localStorage.setItem(${JSON.stringify(petStorageKey)}, JSON.stringify({pet_companion_enabled:true}));
 document.querySelector('#auth').style.display='none';
 document.querySelector('#game').classList.remove('hidden');
-document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id==='system'));
+document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));document.getElementById('topBarMenu').hidden=false; // 系統 lives in the 更多 menu now (G8L-211 P1-B)
 </script>
 <script src="/panel-subtabs.js"></script>
 <script src="/mobile-nav.js"></script>

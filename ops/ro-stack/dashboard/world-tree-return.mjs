@@ -1,7 +1,7 @@
 import {commandResults, commandOutcome, waitJoinPastDeadline} from './command-wait.mjs';
 import {COMMAND_OUTCOME_TEXT} from './command-outcome.mjs';
 import {ReasonText} from './reason-text.generated.mjs';
-// G8L-197 「回世界樹」 and off-hub World Tree entries without a Native SERVICE_ENTER kind (轉蛋).
+// G8L-197 「回世界樹」 (a World Tree service card since P1-H) and off-hub World Tree entries without a Native SERVICE_ENTER kind (轉蛋).
 // Travel reuses the existing World Map town path: POST /api/world-map-teleport {mapId:'g8l_hub', requestId}
 // stops the farm first, including a supply cycle (user decision 12:05: a World Tree function interrupts
 // supply), then world_map_teleport kind=town whose command_id is the request id; a town arrival never
@@ -187,7 +187,7 @@ export const currentCharId = () => Number(globalThis.window?.getServiceEntryIden
 if (worldTreeReturn) {
   window.addEventListener('pagehide', () => worldTreeReturn.detach());
   window.addEventListener('merchant-scope-reset', () => worldTreeReturn.detach());
-  const button = document.querySelector('#returnWorldTree');
+  const button = document.querySelector('#hubReturnService');
   const press = async (event) => {
     // A service-page return opens the tab; it does not request another teleport.
     if (event?.detail?.worldTreePageOnly) return;
@@ -206,6 +206,9 @@ if (worldTreeReturn) {
   // Pending IDs are resumed only by the player's press, never on a timer.
   sync();
   button?.addEventListener('click', press);
-  // app.js opens the function panel synchronously; both entries share this return and its lock.
-  document.querySelectorAll('[data-tab="quests"]').forEach(entry => entry.addEventListener('click', press));
+  // Opening the 世界樹 tab only shows its page (P1-H, READY UI-1). The one programmatic return that still travels is app.js
+  // returnToWorldTreePage (gacha close), whose synthetic click carries preservePendingTeleport; a player's click never does.
+  document.querySelectorAll('[data-tab="quests"]').forEach(entry => entry.addEventListener('click', event => {
+    if (event?.detail?.preservePendingTeleport === true) return press(event);
+  }));
 }

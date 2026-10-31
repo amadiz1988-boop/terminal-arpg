@@ -1,0 +1,14 @@
+{
+  "repo": "https://github.com/MrAntares/roBrowserLegacy",
+  "sha": "b6ee6af55cf95caaafca61d88ecc58093dd0a838",
+  "license": "GPL-3.0 (same as roBrowser)",
+  "note": "Verbatim bytes of the tree blobs at sha; blob ids are git object ids so the files can be re-verified with git hash-object.",
+  "blobs": {
+    "src/DB/Items/WeaponType.js": "112fc48e106022638c0ffc7c1dbb7b8c88faa125",
+    "src/DB/Items/WeaponSoundTable.js": "7756470553d02d82c084106601dc56a84922c099",
+    "src/DB/Items/WeaponHitSoundTable.js": "03d6fc50775d65f7a49f85d852c89c51790e8b77",
+    "src/DB/Items/WeaponTypeExpansion.js": "06910686a2c5828c4051610b204197369355db77",
+    "src/DB/Jobs/JobHitSoundTable.js": "951ae62d50f60cca0d69814fe29c4e3541dc82f0",
+    "src/DB/Jobs/JobConst.js": "2d1a885f6345ab428dbc763cdd48fecdd2d1887b"
+  }
+}

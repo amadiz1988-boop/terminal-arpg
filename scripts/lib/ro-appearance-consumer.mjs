@@ -6,6 +6,7 @@ import { resolve, sep } from 'node:path';
 import { brotliDecompressSync } from 'node:zlib';
 import { TextDecoder } from 'node:util';
 import { decodeSpr } from './ro-client-image.mjs';
+import { robePass } from './ro-appearance-robe-policy.mjs';
 
 export const LIMITS = Object.freeze({
   objEncMax: 262144, objDecMax: 8388608, framesMax: 2048, layersPerFrameMax: 64, dimMax: 1024,
@@ -105,16 +106,19 @@ async function stored(store, rel, encodedMax, outputMax) {
 
 /** Read ONLY rel + '.br'; identity and gzip files are never consulted. */
 export async function readStoreBytes(store, rel) {
-  return (await stored(store, rel, LIMITS.objEncMax, STORED_OUTPUT_MAX)).bytes;
+  const file = await stored(store, rel, 524288, STORED_OUTPUT_MAX);
+  if (file.encodedLength > LIMITS.objEncMax) check(parsePack(file.bytes).meta.v === 2, 'encoded object budget exceeded');
+  return file.bytes;
 }
 
 function validateSpr(bytes, limits) {
-  check(bytes.length >= 1032 && bytes[0] === 0x53 && bytes[1] === 0x50
+  check(bytes.length >= 8 && bytes[0] === 0x53 && bytes[1] === 0x50
     && bytes[2] === 1 && bytes[3] === 2, 'SPR must be v2.1');
   const indexedCount = bytes.readUInt16LE(4), rgbaCount = bytes.readUInt16LE(6);
   integer(indexedCount + rgbaCount, 0, limits.framesMax, 'SPR frame count');
   let offset = 8, dec = 0;
-  const end = bytes.length - 1024;
+  const end = indexedCount > 0 ? bytes.length - 1024 : bytes.length;
+  check(end >= offset, 'SPR missing palette');
   const need = (size) => check(offset + size <= end, 'SPR frame exceeds palette boundary');
   for (let i = 0; i < indexedCount + rgbaCount; i += 1) {
     need(4);
@@ -145,20 +149,26 @@ function validateSpr(bytes, limits) {
     }
     check(produced === pixels, 'SPR RLE pixel count mismatch');
   }
-  check(offset === end, 'SPR trailing bytes or misplaced palette');
+  check(offset === end || (indexedCount === 0 && bytes.length - offset <= 1024), 'SPR trailing bytes or misplaced palette');
   return { indexedCount, rgbaCount, dec };
 }
 
 function validateMeta(meta, limits, counts) {
-  keys(meta, ['v', 'groups'], [], 'pack meta');
-  check(meta.v === 1, 'pack meta version mismatch');
+  const directional = meta.v === 2;
+  if (directional) keys(meta, ['v', 'group', 'dir', 'groups'], [], 'pack meta');
+  else keys(meta, ['v', 'groups'], [], 'pack meta');
+  check(meta.v === 1 || directional, 'pack meta version mismatch');
   record(meta.groups, 'meta.groups');
   const names = Object.keys(meta.groups);
   check(names.length > 0 && names.every((name) => own(GROUPS, name)), 'invalid action groups');
+  if (directional) {
+    integer(meta.dir, 0, 7, 'direction');
+    check(names.length === 1 && names[0] === meta.group, 'direction pack group mismatch');
+  }
   let frames = 0;
   for (const group of Object.values(meta.groups)) {
     keys(group, ['d'], [], 'action group');
-    check(Array.isArray(group.d) && group.d.length === 8, 'action group must have eight directions');
+    check(Array.isArray(group.d) && group.d.length === (directional ? 1 : 8), 'action group direction count mismatch');
     for (const direction of group.d) {
       keys(direction, ['iv', 'f'], [], 'direction');
       check(Number.isFinite(direction.iv) && direction.iv > 0, 'invalid interval iv');
@@ -194,12 +204,15 @@ export function parsePack(input, policy = LIMITS) {
   const bytes = Buffer.isBuffer(input) ? input : Buffer.from(input.buffer, input.byteOffset, input.byteLength);
   check(bytes.length <= STORED_OUTPUT_MAX && bytes.length >= 8 && bytes.subarray(0, 4).equals(Buffer.from('RAP1')), 'invalid RAP1 header');
   const jsonLength = bytes.readUInt32LE(4);
-  check(jsonLength > 0 && jsonLength <= bytes.length - 8 - 1032, 'RAP1 jsonLen exceeds pack');
+  check(jsonLength > 0 && jsonLength <= bytes.length - 8 - 8, 'RAP1 jsonLen exceeds pack');
   const meta = json(bytes.subarray(8, 8 + jsonLength), 'pack metadata');
   const sprBytes = bytes.subarray(8 + jsonLength);
   const counts = validateSpr(sprBytes, limits);
   validateMeta(meta, limits, counts);
-  return { meta, sprite: decodeSpr(sprBytes), dec: counts.dec };
+  // #281's shared decoder has an unconditional whole-file >=1024 check. With no indexed
+  // frames the palette is never used; pad only its private input for tiny RGBA-only streams.
+  const decodeBytes = counts.indexedCount === 0 && sprBytes.length < 1024 ? Buffer.concat([sprBytes, Buffer.alloc(1024)]) : sprBytes;
+  return { meta, sprite: decodeSpr(decodeBytes), dec: counts.dec };
 }
 
 function equalShape(actual, expected, label) {
@@ -219,7 +232,7 @@ function range(value, label) {
 }
 function rootDescriptors(root) {
   keys(root, ['schema', 'assetSet', 'client', 'generator', 'profile', 'jobs', 'jobMap', 'hairMap', 'shards', 'limits'], [], 'root');
-  check(root.schema === 'ro-appearance-root-v1' && root.generator === 'ro-appearance-gen-v1', 'root schema/generator mismatch');
+  check(['ro-appearance-root-v1', 'ro-appearance-root-v2'].includes(root.schema) && root.generator === 'ro-appearance-gen-v1', 'root schema/generator mismatch');
   check(/^[0-9a-f]{64}$/.test(root.assetSet) && /^[0-9a-f]{64}$/.test(root.client), 'invalid assetSet/client fingerprint');
   equalShape(root.profile, PROFILE, 'profile');
   limitsPolicy(root.limits, true);
@@ -229,7 +242,14 @@ function rootDescriptors(root) {
   for (const [id, job] of Object.entries(root.jobMap)) {
     numericKey(id, 'jobMap'); check(typeof job === 'string' && /^[a-z0-9_-]+$/.test(job), 'invalid jobMap value');
   }
-  for (const [id, style] of Object.entries(root.hairMap)) { numericKey(id, 'hairMap'); integer(style, 1, Number.MAX_SAFE_INTEGER, 'hairMap style'); }
+  const validateHairMap = table => {
+    record(table, 'hairMap table');
+    for (const [id, style] of Object.entries(table)) { numericKey(id, 'hairMap'); integer(style, 1, Number.MAX_SAFE_INTEGER, 'hairMap style'); }
+  };
+  if (root.schema === 'ro-appearance-root-v2') {
+    keys(root.hairMap, ['M', 'F'], [], 'hairMap');
+    for (const table of Object.values(root.hairMap)) validateHairMap(table);
+  } else validateHairMap(root.hairMap);
   keys(root.shards, ['jobsex', 'hair', 'head', 'weapon', 'shield'], [], 'root.shards');
   check(root.shards.weapon === null && root.shards.shield === null, 'unsupported shard family');
   record(root.shards.jobsex, 'jobsex shards');
@@ -257,6 +277,15 @@ function rootDescriptors(root) {
   return descriptors;
 }
 
+/** Resolve only an explicit G1 look identity; never shift IDs or fall back to another style. */
+export function lookupHairStyle(root, sex, lookId) {
+  check(sex === 'male' || sex === 'female', 'invalid hair sex');
+  integer(lookId, 0, Number.MAX_SAFE_INTEGER, 'hair lookId');
+  rootDescriptors(root);
+  const table = root.schema === 'ro-appearance-root-v2' ? root.hairMap[sex === 'male' ? 'M' : 'F'] : root.hairMap;
+  return own(table, lookId) ? table[lookId] : undefined;
+}
+
 function shardReferences(shard, descriptor, limits) {
   const { kind } = descriptor;
   keys(shard, kind === 'jobsex' ? ['schema', 'kind', 'key', 'body', 'robe'] : ['schema', 'kind', 'range', 'entries'], [], 'shard');
@@ -266,10 +295,9 @@ function shardReferences(shard, descriptor, limits) {
   const references = [];
   const ref = (entry, type, action) => {
     const extras = type === 'robe' ? ['groups', 'spr', 'pass', 'topLayer'] : type === 'head' ? ['groups'] : [];
-    keys(entry, ['obj', 'enc', 'dec', ...extras], [], 'object reference');
-    pathKind(entry.obj, 'obj');
-    integer(entry.enc, 1, limits.objEncMax, 'object enc');
-    integer(entry.dec, 0, limits.objDecMax, 'object dec');
+    record(entry, 'object reference');
+    const split = own(entry, 'objects');
+    keys(entry, [...(split ? ['objects'] : ['obj', 'enc', 'dec']), ...extras], [], 'object reference');
     let names = [action];
     if (extras.includes('groups')) {
       check(typeof entry.groups === 'string' && /^(?:S?W?D?A?)$/.test(entry.groups) && entry.groups.length > 0, 'invalid groups flags');
@@ -279,9 +307,32 @@ function shardReferences(shard, descriptor, limits) {
       check(entry.spr === 'job' || entry.spr === 'shared', 'invalid robe SPR source');
       integer(entry.topLayer, 0, 2147483647, 'robe topLayer');
       keys(entry.pass, names, [], 'robe pass');
-      for (const value of Object.values(entry.pass)) check(value === 'BBBFFFBB', 'robe pass mismatch');
+      const [, job, sex] = /^(.*)-(male|female)$/.exec(shard.key);
+      for (const [group, value] of Object.entries(entry.pass)) check(value === robePass(action, job, sex, group), 'robe pass mismatch');
     }
-    references.push({ entry, names });
+    const add = (value, groups, dir) => {
+      pathKind(value.obj, 'obj');
+      integer(value.enc, 1, dir === undefined ? limits.objEncMax : (limits.objEncMax === LIMITS.objEncMax ? 524288 : limits.objEncMax), 'object enc');
+      integer(value.dec, 0, limits.objDecMax, 'object dec');
+      references.push({ entry: value, names: groups, dir });
+    };
+    if (split && Object.keys(record(entry.objects, 'group objects')).some(key => key.includes('|'))) {
+      const expected = names.flatMap(group => Object.keys(entry.objects).some(key => key.startsWith(`${group}|`))
+        ? Array.from({ length: 8 }, (_, dir) => `${group}|${dir}`) : [group]);
+      keys(entry.objects, expected, [], 'direction group objects');
+      for (const key of expected) {
+        const [group, dir] = key.split('|'), value = entry.objects[key];
+        keys(value, ['obj', 'enc', 'dec'], [], 'direction group reference');
+        add(value, [group], dir === undefined ? undefined : Number(dir));
+      }
+    } else if (split) {
+      keys(entry.objects, names, [], 'group objects');
+      for (const group of names) {
+        const value = entry.objects[group];
+        keys(value, ['obj', 'enc', 'dec'], [], 'group reference');
+        add(value, [group]);
+      }
+    } else add(entry, names);
   };
   const colors = (value, type) => {
     record(value, `${type} colors`);
@@ -294,7 +345,7 @@ function shardReferences(shard, descriptor, limits) {
   };
   if (kind === 'jobsex') {
     colors(shard.body, 'body'); record(shard.robe, 'robe');
-    for (const [view, entry] of Object.entries(shard.robe)) { numericKey(view, 'robe view'); ref(entry, 'robe'); }
+    for (const [view, entry] of Object.entries(shard.robe)) { numericKey(view, 'robe view'); ref(entry, 'robe', view); }
   } else {
     record(shard.entries, 'entries');
     for (const [key, entry] of Object.entries(shard.entries)) {
@@ -347,9 +398,9 @@ export async function readAppearance(store, rootRel, { expectedRoot = rootRel, s
   check(root.assetSet === hash([...allPaths].sort().join('\n')), 'assetSet mismatch');
   const objects = new Map();
   let decodedBytes = 0;
-  for (const { entry, names } of selectedRefs) {
+  for (const { entry, names, dir } of selectedRefs) {
     if (!objects.has(entry.obj)) {
-      const file = await stored(store, entry.obj, limits.objEncMax, STORED_OUTPUT_MAX);
+      const file = await stored(store, entry.obj, dir === undefined ? limits.objEncMax : (limits.objEncMax === LIMITS.objEncMax ? 524288 : limits.objEncMax), STORED_OUTPUT_MAX);
       check(file.encodedLength === entry.enc, 'object enc does not match actual Brotli bytes');
       contentHash(entry.obj, file.bytes, 'obj');
       const object = parsePack(file.bytes, limits);
@@ -359,6 +410,8 @@ export async function readAppearance(store, rootRel, { expectedRoot = rootRel, s
     }
     const actual = Object.keys(objects.get(entry.obj).meta.groups).sort();
     check(actual.length === names.length && actual.every((name, i) => name === [...names].sort()[i]), 'reference groups do not match pack');
+    const meta = objects.get(entry.obj).meta;
+    check(dir === undefined ? meta.v === 1 : meta.v === 2 && meta.dir === dir && meta.group === names[0], 'reference direction does not match pack');
   }
   return { root, shards, objects, decodedBytes };
 }

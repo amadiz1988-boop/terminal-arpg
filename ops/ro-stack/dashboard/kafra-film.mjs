@@ -39,7 +39,7 @@ class SoundSwitch extends EventTarget{
   play(){return Promise.resolve();}
 }
 
-export function kafraFilm(pick,shakeTarget){
+export function kafraFilm(pick,shakeTarget,{music=true}={}){
   const video=create('video','kafra-film');
   Object.assign(video,{loop:false,playsInline:true,preload:'auto',poster:pick.posterUrl,muted:true});
   video.setAttribute('playsinline','');video.setAttribute('disablepictureinpicture','');video.setAttribute('muted','');
@@ -49,7 +49,7 @@ export function kafraFilm(pick,shakeTarget){
   let mode='shock',hitDone=false,frameId=0,disposed=false;
   // ---- Web Audio: ambience loop + shock hit ----
   const AudioContextClass=window.AudioContext||window.webkitAudioContext;
-  const audio=AudioContextClass?new AudioContextClass():null;
+  const audio=music&&AudioContextClass?new AudioContextClass():null;
   let master,ambientGain,ambientSource=null,shockBuffer=null,pendingShock=false;
   const level=()=>sound.muted||!forgeSoundAllowed()?0:Math.min(1,forgeVolume()/0.7);
   // Data saver keeps the short shock thump but skips the ambience download.

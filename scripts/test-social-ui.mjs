@@ -311,6 +311,7 @@ try {
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
   const layout = await evaluate(`(() => {
+    if (document.querySelector('#chatDock').dataset.dock !== 'open') document.querySelector('#chatDockToggle').click();
     const basic = document.querySelector('.basic').closest('.window');
     const chat = document.querySelector('.social-window');
     const feed = document.querySelector('#chatFeed');
@@ -369,6 +370,7 @@ try {
     const quick=document.querySelector('#quickAudio');
     const quickRect=quick.getBoundingClientRect();
     quick.click();
+    document.querySelector('#topBarMore').click(); // 系統 is the 更多 menu now (G8L-211 P1-B)
     const panel=document.querySelector('#system');
     const music=document.querySelector('#musicVolume');
     const sound=document.querySelector('#soundVolume');
@@ -383,7 +385,7 @@ try {
       allTabsVisible:buttonRects.every(rect=>rect.left>=0&&rect.right<=innerWidth&&rect.top>=0&&rect.bottom<=innerHeight),
       tabRows:new Set(buttonRects.map(rect=>Math.round(rect.top))).size,
       quickVisible:quickRect.left>=0&&quickRect.right<=innerWidth&&quickRect.top>=0&&quickRect.bottom<=innerHeight,
-      quickActivatedSystem:document.querySelector('[data-tab=system]').classList.contains('active'),
+      quickActivatedSystem:!document.querySelector('#topBarMenu').hidden,
       systemVisible:getComputedStyle(panel).display!=='none',
       musicVisible:music.getBoundingClientRect().width>0,
       soundVisible:sound.getBoundingClientRect().width>0,

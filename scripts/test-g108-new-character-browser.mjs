@@ -84,7 +84,7 @@ try {
       step('real create form posts once and the character enters the game');
       await quiet();
       const nav = await page.locator('#game .tabs > button[data-tab]').evaluateAll(b => b.map(x => x.dataset.tab));
-      assert.deepEqual(nav, ['hunt', 'quests', 'character', 'skills', 'equipment', 'inventory', 'mapInfo', 'rankings', 'system']);
+      assert.deepEqual(nav, ['hunt', 'quests', 'character', 'skills', 'equipment', 'inventory', 'mapInfo', 'rankings']); // 系統 is the 更多 menu (G8L-211 P1-B)
       assert.match(await page.locator('#game .tabs > button[data-tab="quests"]').textContent(), /世界樹/);
       assert.equal(await page.locator('#quests .legacy-retired').isVisible(), false);
       assert.equal(await page.locator('.job-change-window').isVisible(), false);
@@ -101,7 +101,6 @@ try {
       await page.waitForTimeout(300); offline = false;
       await page.reload(); await enterGame(); await quiet();
       step('reconnect: same character, still no onboarding or quest request');
-      await page.locator(`#game .tabs > button[data-tab="quests"]`).isVisible() || await page.locator('.nav-more-button').click();
       await page.locator('#game .tabs > button[data-tab="quests"]').click();
       await page.locator('#quests.active .world-tree-portal').waitFor();
       assert.deepEqual(await page.locator('.world-tree-portal > button b').allTextContents(), ['商人', '倉庫', '精煉', '卡片合成', '轉職']);
@@ -109,7 +108,6 @@ try {
       step('World Tree portal intact for the new character');
       const openJob = async scene => {
         const tab = page.locator('#game .tabs > button[data-tab="quests"]');
-        if (!await tab.isVisible()) await page.locator('.nav-more-button').click();
         await tab.click(); await page.locator('#quests.active .world-tree-portal').waitFor();
         await page.waitForTimeout(800); // service activation cooldown between the two entries
         await page.locator('.world-tree-portal [data-tab="job_change"]').click();

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readDashboardTestFile as readFileSync } from './lib/dashboard-asset-version-test.mjs';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 
 const root=new URL('../',import.meta.url);
 const read=p=>readFileSync(new URL(p,root),'utf8').replace(/\r\n/g,'\n');
@@ -30,8 +31,22 @@ test('protected login, character select, r017 shadow and shared styles are uncha
   // (c99ee2b9c) removed the .skill-automation* rules (-46 lines). No existing commit has both removals, so the ref moves to
   // the merge commit eaceab47d of origin/main into the W-c branch; git diff shows styles.css is exactly c99ee2b9c minus the
   // 401 W-c lines and f8e1889a5 minus the 46 F052 lines, nothing else. login-ambient.js is unchanged.
-  const laterBaseline=p=>baseline(p,'eaceab47d');
-  for(const f of ['styles.css','login-ambient.js'])assert.equal(read(web+f),laterBaseline(web+f),f);
+  // G8L-211 QA G6b r2: 743b696b1 only reserves the hunt notice line and removes the two empty-hide rules.
+  // Re-pin styles.css to that product-only commit; keep login-ambient.js at its existing baseline.
+  assert.equal(read(web+'login-ambient.js'),baseline(web+'login-ambient.js','eaceab47d'),'login-ambient.js');
+  // G8L-211 P1-C: styles.css is pinned by content, not by a branch commit that squash-merge makes unreachable in CI (#470).
+  // STYLES_CSS_SHA256 is the sha256 of the whole file with CRLF normalised to LF. It equals 743b696b1 (the previous pin,
+  // 96d9b30a...) minus exactly one block: the retired <=650px fixed bottom-bar rule, ".tabs { position: fixed; left: 0;
+  // right: 0; bottom: 0; margin: 0; padding: 5px 4px; background: #d9dedb; z-index: 10; }" (10 lines, formerly styles.css:1562-1571).
+  // G8L-211 P1-G (D31 rule-authorised): values only, nothing else in styles.css moved. Lines are P1-C head 34b5f23ed numbers:
+  //   :5 root background #2d4926 -> #1e1238 (status-bar colour, DESIGN 6.2); :13-15 body green gradient removed (body rule :10-16 keeps margin/min-height);
+  //   :25 .desktop gap 8px -> var(--card-gap); :997 .panel.active gap 8px -> var(--card-gap);
+  //   :1529 (<=650px) .desktop padding 5px 4px 76px -> 5px var(--edge-x-right) var(--bottom-reserve) var(--edge-x);
+  //   :1855 and :1862 (<=650px pet layer / reaction bubble) bottom calc(94px + inset) -> var(--bottom-reserve);
+  //   :4666 (<=650px) .desktop padding-bottom calc(92px + inset) -> var(--bottom-reserve).
+  // Any other edit to styles.css still fails here.
+  const STYLES_CSS_SHA256='2efef034be467a8f3e1dbfa8e3d024f26a23002e7acfcd4d135bce375b386498';
+  assert.equal(createHash('sha256').update(read(web+'styles.css')).digest('hex'),STYLES_CSS_SHA256,'styles.css');
   assert.ok(html.includes(dashboardAssetUrl('ro-ui-kit.css')+'"'));
 });
 test('character creation uses the approved glass card without a first-job aspiration (G8L-108)',()=>{
@@ -61,9 +76,9 @@ test('character select offers the empty slot, creation and voluntary release',()
 });
 test('floor loader and obsolete top markup are replaced structurally',()=>{
   assert.doesNotMatch(html,/ro-floor-theme|roFloorTheme|id="accountName"/);
-  assert.match(html,/class="game-status-cluster"/);
+  assert.match(html,/class="top-bar-actions"/); // G8L-211 P1-A (D31): the status cluster became the top bar actions
   assert.match(html,/class="game-background-settings"/);
-  for(const f of ['game-background.css','compact-bar.css','game-background.js'])assert.ok(html.includes(dashboardAssetUrl(f)+'"'));
+  for(const f of ['game-background.css','top-bar.css','game-background.js'] /* G8L-211 P1-A (D31): compact-bar.css retired */)assert.ok(html.includes(dashboardAssetUrl(f)+'"'));
   // G8L-211 controller D31: cache identities follow the actual asset bytes.
   assert.ok(html.includes(dashboardAssetUrl('game-glass.css')+'"'));
   assert.ok(html.includes(dashboardAssetUrl('mobile-nav.js')+'"')); assert.ok(html.includes(dashboardAssetUrl('mobile-nav.css')+'"'));
@@ -74,11 +89,11 @@ test('floor loader and obsolete top markup are replaced structurally',()=>{
 // player-facing service entry, so Merchant/Refine/Kafra leave the top navigation.
 // G8L-112 (PR #83) later added the Mail tab between Rankings and System. Since the G8L-112 mail fix it opens
 // the standalone in-page mail panel (#mailPanel), never the auction page.
-test('game navigation is the ten G8L-108 destinations plus G8L-112 mail with World Tree in the Quest slot',()=>{
+test('game navigation is the five lobby bar keys then the remaining G8L-108 destinations plus G8L-112 mail, World Tree in the Quest slot (ability/skills live in the P1-F character sheet)',()=>{
   const nav=s=>s.match(/<nav class="tabs">([\s\S]*?)<\/nav>/)[1];
   const tabs=[...nav(html).matchAll(/data-tab="([^"]+)">([^<]+)</g)].map(m=>[m[1],m[2]]);
-  assert.deepEqual(tabs,[['hunt','掛機'],['quests','世界樹'],['character','能力'],['skills','技能'],['equipment','裝備'],
-    ['inventory','道具'],['mapInfo','地圖情報'],['rankings','排行榜'],['mail','郵件'],['system','系統']]);
+  assert.deepEqual(tabs,[['hunt','掛機'],['quests','世界樹'],['lobby','大廳'],['equipment','裝備'],['inventory','道具'],
+    ['mapInfo','地圖情報'],['rankings','排行榜'],['mail','郵件']]); // 系統 moved into the 更多 menu (G8L-211 P1-B)
   assert.match(html,/<section id="mail" class="panel">[\s\S]*?id="mailPanel"/,'mail tab is an in-page panel');
   assert.ok(!html.includes('id="mailOpen"'),'no auction redirect button in the mail panel');
   for(const id of ['merchant','refine','kafra','card_synthesis','job_change']){
