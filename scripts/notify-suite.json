@@ -208,6 +208,8 @@
     "scripts/test-service-entry-snapshot-race.mjs",
     "scripts/test-service-media-cache-mutations.mjs",
     "scripts/test-service-media-immutable-mutations.mjs",
+    "scripts/test-sse-preauth-admission-mutations.mjs",
+    "scripts/test-sse-preauth-admission.mjs",
     "scripts/test-state-delta-client.mjs",
     "scripts/test-state-delta-takeover-client.mjs",
     "scripts/test-state-load-cancellation.mjs",

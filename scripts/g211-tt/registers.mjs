@@ -31,6 +31,7 @@ export const WEB_ONLY_UNCERTAIN = Object.freeze(['MANUAL_TRAVEL_RESULT_UNKNOWN']
 
 // Web admission refusals are not Native-generated result codes. Keep them separate from the pinned Native file.
 export const WEB_ADMISSION_REASONS = Object.freeze({
+  SSE_ADMISSION_BUSY: Object.freeze({ http: 503, outcome: 'REJECTED', text: '目前連線忙碌，請稍後再試' }),
   FARM_START_REQUIRES_STOP: Object.freeze({ http: 409, outcome: 'REJECTED', text: '掛機中，請先停止再換掛機圖' }),
 });
 

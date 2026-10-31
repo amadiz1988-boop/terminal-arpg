@@ -1,3 +1,5 @@
+import {withStateLoadSignal} from './state-load-context.mjs';
+
 // G8L-211: process-local counts, grouped by SQL operation/table, never by values.
 export function queryType(statement) {
   const text = String(statement).replace(/^\s*(?:\/\*[\s\S]*?\*\/\s*)*/, '').trimStart();
@@ -26,6 +28,25 @@ export function connectionAttemptPath(url, method) {
       (url.pathname === '/api/session' && ['entry', 'equipment'].includes(url.searchParams.get('view')))));
 }
 
+// D5-A: bound connect work before auth SQL; never queue unauthenticated attempts.
+export function createSsePreauthAdmission({poolSize = 8, concurrency, warn = console.warn} = {}) {
+  const fallback = 2 * poolSize;
+  const parsed = Number(concurrency);
+  const valid = /^\d+$/.test(String(concurrency)) && Number.isInteger(parsed) && parsed >= 1 && parsed <= 64;
+  const limit = valid ? parsed : fallback;
+  if (concurrency !== undefined && !valid) warn('G211_SSE_PREAUTH_CONCURRENCY invalid; using 2 * DB poolSize');
+  let inFlight = 0;
+  return {
+    async run(operation) {
+      if (inFlight >= limit) throw Object.assign(new Error('SSE_ADMISSION_BUSY'), {code: 'SSE_ADMISSION_BUSY', statusCode: 503});
+      inFlight += 1;
+      // Track sibling SQL and raw pool waits; an acquisition timeout is not driver completion.
+      try { return await withStateLoadSignal(new AbortController().signal, operation); }
+      finally { inFlight -= 1; }
+    },
+  };
+}
+
 // One shape for "the pool is at its limit": raised by the pool itself or refused up front by admission.
 export const DB_QUEUE_FULL_REPLY = Object.freeze({
   status: 503,
@@ -34,6 +55,8 @@ export const DB_QUEUE_FULL_REPLY = Object.freeze({
 });
 
 export function queueFullResponse(error, url, method) {
+  if (error?.code === 'SSE_ADMISSION_BUSY')
+    return {status: 503, body: {error: 'SSE_ADMISSION_BUSY', code: 'SSE_ADMISSION_BUSY'}, headers: {'retry-after': '1'}};
   return databaseQueueFull(error) && (error?.databaseWriteNotStarted === true || connectionAttemptPath(url, method))
     ? DB_QUEUE_FULL_REPLY : null;
 }
