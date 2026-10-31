@@ -53,7 +53,7 @@ import { createServerAgentStatQueue, waitForCommandResult } from './persistent-a
 import { buildCommandView, createCommandResultPush, STATIC_RECEIPT_ACTIONS } from './command-result-push.mjs';
 import { createCommandAbandon } from './command-abandon.mjs';
 import { awaitLiveRevision as awaitLiveRevisionOnRelay } from './persistent-agent/await-live-revision.mjs';
-const notifyPersistentAgentCommand = createCommandWakeNotifier(), persistentAgentResultWake = createCommandResultWakeReceiver();
+const notifyPersistentAgentCommand = createCommandWakeNotifier(undefined, { relay: () => stateSseBroker.relay }), persistentAgentResultWake = createCommandResultWakeReceiver();
 if (!notifyPersistentAgentCommand.enabled) console.warn('COMMAND_WAKE_DISABLED');
 import { merchantSnapshot, parseMerchantReceipt } from './dashboard/merchant-contract.mjs';
 import { projectMerchantCategory, merchantSessionScope } from './merchant-category-projection.mjs';
@@ -3455,7 +3455,7 @@ async function queueOwnershipCommand(
   // Only the request that stored the row wakes Native; the PK makes that decision race-free.
   if (affected === '1') {
     stateSseBroker.expectWake(charId, commandId);
-    notifyPersistentAgentCommand();
+    notifyPersistentAgentCommand(charId);
   }
   // G8L-211 P-ASYNC-Q (design v3.2 §2.8): ROW_COUNT 1 means this request stored the row just now, so its first view is
   // known without reading it back (QUEUED, same fields as the W2 view). Native moves it on through the result push,
