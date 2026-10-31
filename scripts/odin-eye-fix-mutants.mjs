@@ -1,6 +1,7 @@
 // G8L-94 regression mutations. Same Vite/VM in-memory form as odin-eye-mutants.mjs; no product writes.
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { HANG_CEILING_MS } from './lib/hang-ceiling.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const odin = '/ops/ro-stack/dashboard/odin-eye.js';
@@ -35,7 +36,7 @@ export const mutants = [
 
 function run(mutant) {
   const result = spawnSync(process.execPath, ['--max-old-space-size=2048', 'node_modules/vitest/vitest.mjs', 'run', '--config', 'scripts/odin-eye-fix-mutant.vitest.config.mjs', ...(mutant ? ['-t', mutant.test] : [])], {
-    cwd: root, encoding: 'utf8', timeout: 60000, maxBuffer: 4 * 1024 * 1024,
+    cwd: root, encoding: 'utf8', timeout: HANG_CEILING_MS, maxBuffer: 4 * 1024 * 1024,
     env: { ...process.env, NODE_OPTIONS: '--max-old-space-size=2048', ODIN_EYE_FIX_MUTANT: JSON.stringify(mutant) },
   });
   const out = result.stdout + result.stderr;

@@ -71,6 +71,28 @@
       "requires": [{"text": "HANG_CEILING_MS", "count": 2}], "forbids": ["setDefaultTimeout\\(8000\\)", "waitForFunction\\(n =>"]
     },
     {
+      "id": "O1", "file": "scripts/odin-eye-fix-mutant.vitest.config.mjs",
+      "tests": ["tests/ops/odin-eye.test.ts (缺圖不用替代外觀 ...) as run by scripts/odin-eye-fix-mutants.mjs / test-odin-eye-fix-mutations.mjs"],
+      "wait": "vitest 5 s default in the mutant config (the main process project already had 120 s) -> HANG_CEILING_MS",
+      "before": "default 5000", "after": "testTimeout/hookTimeout:HANG_CEILING_MS",
+      "evidence": {"idleMs": 2646, "why": "CPU-bound: 150 synchronous render frames x3 mounts with a synchronous fake Image onload; no timer, poll or image load is awaited", "failedAtMs": ["13800 (PR505 CI run 41211813583, test timed out in the vitest 5 s default of the mutant config)"], "pinnedTwoCopiesOneCore": {"beforeFailed": "6/6 (7157..9886 ms, Test timed out in 5000ms)"}},
+      "requires": [{"text": "HANG_CEILING_MS", "count": 3}], "forbids": []
+    },
+    {
+      "id": "O2", "file": "scripts/odin-eye-mutant.vitest.config.mjs",
+      "tests": ["tests/ops/odin-eye.test.ts as run by scripts/odin-eye-mutants.mjs (exit 1 = killed, so a timeout red counted as a kill)"],
+      "wait": "same vitest 5 s default -> HANG_CEILING_MS", "before": "default 5000", "after": "testTimeout/hookTimeout:HANG_CEILING_MS",
+      "evidence": {"note": "same test, same host; here a timeout would also have hidden a surviving mutant behind a false kill"},
+      "requires": [{"text": "HANG_CEILING_MS", "count": 3}], "forbids": []
+    },
+    {
+      "id": "O3", "file": "scripts/odin-eye-fix-mutants.mjs",
+      "tests": ["scripts/test-odin-eye-fix-mutations.mjs (one vitest child per mutant)"],
+      "wait": "spawnSync of one vitest child per mutant (status null on timeout = reported as not killed)", "before": "timeout:60000", "after": "timeout:HANG_CEILING_MS",
+      "evidence": {"note": "child = vitest start-up + the test file; the same child took 7-10 s of test time alone on one shared core, so 60 s is a margin, not a ceiling"},
+      "requires": [{"text": "HANG_CEILING_MS", "count": 2}], "forbids": ["timeout:\\s*60000\\b"]
+    },
+    {
       "id": "V1", "file": "vitest.config.ts",
       "tests": ["tests/ops/jd2-mail-watch-client.test.ts (in-memory client mutations ...)", "tests/ops/odin-eye.test.ts (缺圖不用替代外觀 ...)", "tests/ops/ci-hang-ceiling.test.ts"],
       "wait": "vitest 5 s default (unit project) -> 120 s (process project, vitest.config.ts existing rule: tests that start a real process get an explicit ceiling)",
