@@ -7,9 +7,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {createRequire} from 'node:module';
 import {createFixture} from '../world-tree-browser-fixture.mjs';
+import {auctionAssetHtml} from '../../ops/ro-stack/auction-media.mjs';
 const require = createRequire(import.meta.url), {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const repo = path.resolve(import.meta.dirname, '../..');
 const read = r => fs.readFileSync(path.join(repo, r), 'utf8');
+const dashboard = path.join(repo, 'ops/ro-stack/dashboard');
+const CONTENT_TYPE = {'.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html; charset=utf-8'};
 // Independent source: DECISIONS 2026-10-29 "大廳＋全站介面改版" (right-side icons only in the lobby; 排行榜 switches to its
 // page, 拍賣場／組隊 only announce 即將開放) and "追加 P1-H" (地圖情報 moved to the 掛機 toolbar, so the rail has three) and DESIGN 6.4 (right edge max(4px, inset), 44px tap area,
 // between the top bar and the bottom bar, scrolls vertically when it does not fit).
@@ -37,8 +40,11 @@ export async function runSideRailChecks({transform = (_p, text) => text, shotDir
       try {
         await context.route(/\/(index\.html)?$|\/(side-rail\.(mjs|css)|lobby-stage\.(mjs|css)|mobile-nav\.(js|css))(\?.*)?$/, async route => {
           const pathname = new URL(route.request().url()).pathname;
-          const response = await route.fetch();
-          await route.fulfill({response, body: transform(pathname, await response.text())});
+          // Answered from the same bytes the fixture would serve, with no HTTP hop: route.fetch() reuses a keep-alive socket
+          // that the fixture server may be closing (idle timeout), and fails that one request with ECONNRESET (G8L-211).
+          const file = pathname === '/' ? 'index.html' : decodeURIComponent(pathname);
+          const text = pathname === '/' ? auctionAssetHtml(realPage.index).toString() : fs.readFileSync(path.join(dashboard, file), 'utf8');
+          await route.fulfill({status: 200, contentType: CONTENT_TYPE[path.extname(file)], body: transform(pathname, text)});
         });
         const page = await context.newPage();
         page.setDefaultTimeout(8000); // a missing element or notice must fail fast, not after 30 s
@@ -208,7 +214,7 @@ export async function runSideRailChecks({transform = (_p, text) => text, shotDir
         m = await probe();
         assert.deepEqual(m.active, ['lobby'], label + 're-login lands in the lobby');
         assert.ok(m.rail?.shown, label + 're-login shows the rail');
-      } finally { await context.close(); fixture.server.close(); }
+      } finally { await context.unrouteAll({behavior: 'wait'}); await context.close(); fixture.server.close(); }
     }
   } finally { await browser.close(); }
 }
