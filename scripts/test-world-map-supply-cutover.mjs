@@ -88,9 +88,30 @@ assert.ok(nativeSource.indexOf('requested_supply_npc_name = candidate') <
 const useItemSource = nativeFunctionSource(nativeSource, 'void process_use_item(');
 assert.doesNotMatch(useItemSource, /reject_command_reason\(command, "SAVED_TOWN_REQUIRED"/);
 assert.match(useItemSource, /persistent_agent_use_item\(\*runtime, request\.item_id, index\)/);
-assert.match(nativeSource, /runtime\.supply_home_required = !supported_home|runtime\.supply_home_required = save_map == nullptr/);
-assert.match(nativeSource, /runtime\.supply_home_required \? "SUPPLY_HOME_REQUIRED"/);
-assert.match(nativeSource, /if \(runtime\.supply_home_required\)\s*return "SUPPLY_HOME_REQUIRED"/);
+// G8L-211 cutover-hub: Native 730ce45a routes automatic supply through the World Tree hub, so a missing saved town no longer
+// blocks it. The old setters (:91 `= save_map == nullptr`, :92 `? "SUPPLY_HOME_REQUIRED"`) are gone; the new property is that
+// nothing can raise supply_home_required and that supply readiness / blocking is decided by the hub route.
+const supplyHomeAssignments = [...nativeSource.matchAll(/\bsupply_home_required\s*=\s*([^;]+);/g)].map(match => match[1].trim());
+assert.ok(supplyHomeAssignments.length > 0, 'supply_home_required anchors found');
+assert.deepEqual([...new Set(supplyHomeAssignments)], ['false'], 'no Native path sets supply_home_required: supply no longer needs a saved town');
+const survivalSource = nativeFunctionSource(nativeSource, 'bool handle_survival(PersistentAgentRuntime& runtime) {');
+assert.match(survivalSource, /runtime\.supply_home_required = false;/, 'survival clears the saved-town gate (G112: Hub services decide)');
+const supplyOutSource = nativeFunctionSource(nativeSource, 'bool handle_supply(PersistentAgentRuntime& runtime, map_session_data* sd) {');
+assert.match(supplyOutSource, /if \(!supply_service_route_matches_hub\(runtime\)\) \{[\s\S]*?note_goal_blocked\(runtime, "SUPPLY_SERVICE_UNAVAILABLE"\);/,
+  'no usable hub service route blocks supply with SUPPLY_SERVICE_UNAVAILABLE');
+assert.match(supplyOutSource, /if \(!supply_enter_hub\(runtime, "MERCHANT"\) \|\| !resolve_supply_service_route_for_current\(runtime, service_route\)[\s\S]*?note_goal_blocked\(runtime, "HUB_ARRIVAL_OR_SERVICE_ROUTE_FAILED"\);/,
+  'supply departs via the hub merchant entry, not the saved town');
+assert.doesNotMatch(supplyOutSource, /SUPPLY_HOME_REQUIRED|SAVED_TOWN_\w+|save_point|pc_setpos_savepoint/,
+  'automatic supply no longer reads or returns to the saved town');
+const departureSource = nativeFunctionSource(nativeSource, 'bool supply_departure_feasible(PersistentAgentRuntime& runtime) {');
+assert.match(departureSource, /return supply_service_route_matches_hub\(runtime\);\s*}$/, 'departure feasibility is the hub route check');
+assert.doesNotMatch(departureSource, /save_point|MF_TOWN/);
+const hubRouteSource = nativeFunctionSource(nativeSource, 'bool supply_service_route_matches_hub(const PersistentAgentRuntime& runtime) {');
+assert.match(hubRouteSource, /supply_service_route\.front\(\)\.map != pa_service_hub::map_name/, 'route must start in the hub');
+assert.match(hubRouteSource, /service_entry_npc_valid\("MERCHANT", runtime\.supply_npc_name,/, 'supply NPC must be a hub merchant');
+assert.match(hubRouteSource, /return destination == pa_service_hub::map_name && /, 'route must end in the hub');
+assert.doesNotMatch(hubRouteSource, /save_point/);
+assert.match(nativeSource, /inline constexpr std::string_view map_name = "g8l_hub";/, 'hub map is g8l_hub');
 const html = await readFile(join(root, 'ops/ro-stack/dashboard/index.html'), 'utf8');
 const app = await readFile(join(root, 'ops/ro-stack/dashboard/app.js'), 'utf8');
 const dashboard = await readFile(join(root, 'ops/ro-stack/dashboard.mjs'), 'utf8');
@@ -101,9 +122,11 @@ for (const id of ['worldMapCategoryTabs', 'worldMapRegionIndex',
   assert.ok(html.includes(`id="${id}"`), id);
 assert.doesNotMatch(html, /worldMapTownLabels|world-map-town-labels/);
 assert.match(app, /selectedWorldMapCategory === 'towns'\) selectTownWorldMap\(row\.map\)/);
-assert.match(app, /await waitForWorldMapAuthority\(\(state\) =>\s*state\.player\?\.currentMap === mapId\)/);
+// G8L-211 cutover-hub (Web drift, not hub): f34d40cb3 (fix9/10) made the town confirm wait on the pushed arrival bound to its own command and abort signal.
+assert.match(app, /waitForWorldMapAuthority\(state => state\.player\?\.currentMap === mapId, 30000, \{commandId, charId\}, travelSignal\)/);
 assert.match(app, /worldMapTravelPresentation\.preflightAccepted\(/);
-assert.match(app, /playPresentation: destination => media.play\(destination\)/);
+// 715af323b (C-1): while the page is locked waiting for the pushed result the film is not started.
+assert.match(app, /playPresentation: destination => worldMapTravelWaiting \? Promise\.resolve\(\) : media\.play\(destination\)/);
 assert.doesNotMatch(app, /worldMapFilmFallback|resolve\(playTravelCue\(key, options\)\)/);
 assert.match(app, /detail\.replaceChildren\(\s*heading,\s*teleportInfo,\s*floorPicker/);
 assert.doesNotMatch(html, /id="worldMapSaveCurrentTown"/);
@@ -113,21 +136,40 @@ assert.match(dashboard, /savedTownSetupRequired: !savedTown/);
 assert.match(app, /worldMapSavedTownHint'\)\.classList\.toggle\('hidden',[\s\S]*?savedTownSetupRequired !== true/);
 const worldQueue = dashboard.slice(dashboard.indexOf('async function queuePlayerWorldMapTeleport('),
   dashboard.indexOf('async function queueServerAgentRelocation('));
-const worldCoordinator = dashboard.slice(dashboard.indexOf('async function reconcileRelocations('),
-  dashboard.indexOf('async function queuePlayerWorldMapTeleport('));
 assert.match(worldQueue, /action: 'world_map_teleport'[\s\S]*?kind === 'farm'[\s\S]*?supplyPolicy: await loadNativeSupplyPolicy\(account\)/,
   'direct farm teleport carries the policy required by Native preflight');
-assert.match(worldCoordinator, /action: 'world_map_teleport'[\s\S]*?pending\.kind === 'farm'[\s\S]*?supplyPolicy: await loadNativeSupplyPolicy\(account\)/,
-  'stop-then-teleport farm transition carries the same policy');
 assert.doesNotMatch(worldQueue, /SAVED_TOWN_REQUIRED/);
 assert.match(dashboard, /async function buildCanonicalFarmRules\([\s\S]*?Object\.assign\(farmRules, services\)[\s\S]*?farmRules\.supplyServiceRoute/);
-assert.match(worldQueue, /if \(kind === 'farm' && currentMap === mapId\) \{[\s\S]*?queueArrivedFarmActivation\(account,[\s\S]*?stage: 'WAIT_FARM'[\s\S]*?cost: 0, cooldownSeconds: 0/);
+// 984e069e1 (W1 hotfix v2) removed the Web "in progress" record (stage WAIT_FARM); the same-map branch now queues the activation and returns at once.
+const queueTeleportStart = dashboard.indexOf('async function queuePlayerWorldMapTeleport(');
+const queueTeleportEnd = dashboard.indexOf('async function adoptWorldMapFarmTarget(');
+assert.ok(queueTeleportStart >= 0 && queueTeleportEnd > queueTeleportStart, 'world-map teleport queue anchors found');
+const queueTeleport = dashboard.slice(queueTeleportStart, queueTeleportEnd);
+assert.match(queueTeleport, /if \(kind === 'farm' && currentMap === mapId\) \{[\s\S]*?queueArrivedFarmActivation\(account,\s*\{ targetMap: mapId, activation \}[\s\S]*?reason: 'WORLD_MAP_FARM_START_QUEUED'[\s\S]*?cost: 0, cooldownSeconds: 0/);
+// Stop-then-teleport (was :120, the reconcileRelocations coordinator retired by 095a75d56 / "Native owns supply arrival/retry"): a running farm is
+// stopped with nextFarmMap and Native continues the trip. Native preflights with the farm's stored supplyPolicy (stored wins over the payload),
+// and the Web stores it on every farm start, failing closed, so the stop needs no policy of its own.
+assert.match(queueTeleport, /action: 'stop_farm', expectedRevision: Number\(controller\.revision\),[\s\S]*?nativeSupplyPolicyCommandEnabled && kind === 'farm'\s*\? \{ nextFarmMap: mapId \} : null/,
+  'running farm switch is stopped with the next map');
+assert.match(dashboard, /async function buildCanonicalFarmRules\([\s\S]*?if \(nativeSupplyPolicyCommandEnabled\) \{\s*try \{ farmRules\.supplyPolicy = nativeSupplyPolicy\(config\); \}\s*catch \{ throw new HttpError\(503, 'SUPPLY_POLICY_UNAVAILABLE'\); \}/,
+  'every Web-started farm stores its supply policy (fail-closed)');
+assert.match(nativeSource, /stored_rules\.contains\("supplyPolicy"\)\s*\? stored_rules\.at\("supplyPolicy"\) : payload\.at\("supplyPolicy"\)/,
+  'Native prefers the farm stored supply policy over the payload');
+const stopFarmNative = nativeFunctionSource(nativeSource, 'void process_stop_farm(const PersistentAgentCommand& command) {');
+assert.match(stopFarmNative, /payload\.contains\("nextFarmMap"\)[\s\S]*?resolve_m1_supply_policy\(runtime->second, payload, selected\)[\s\S]*?"SUPPLY_POLICY_UNAVAILABLE"/,
+  'stop_farm with nextFarmMap runs the supply preflight on the resolved policy');
+assert.doesNotMatch(dashboard, /async function reconcileRelocations\(/, 'the Web stop-then-teleport coordinator stays retired');
 assert.match(dashboard, /async function queueArrivedFarmActivation[\s\S]*?action: 'start_farm'/);
-const admittedSelection = worldQueue.slice(worldQueue.indexOf('relocationRequests.add(charId)'));
-assert.ok(admittedSelection.indexOf("if (kind === 'farm' && currentMap === mapId)") <
-  admittedSelection.indexOf('readFarmMapSupplyPreflight(account, controller)'),
-  'same-map IDLE starts a farm before cross-map supply preflight');
+const sameMapFarmStart = queueTeleport.indexOf("if (kind === 'farm' && currentMap === mapId) {");
+const crossMapPreflight = queueTeleport.indexOf('readFarmMapSupplyPreflight(account, controller)');
+assert.ok(sameMapFarmStart >= 0 && queueTeleport.split('readFarmMapSupplyPreflight(account, controller)').length === 2,
+  'same-map start and cross-map preflight anchors found');
+assert.ok(sameMapFarmStart < crossMapPreflight, 'same-map IDLE starts a farm before cross-map supply preflight');
 assert.match(dashboard, /sameMapIdleFarmStart[\s\S]*?live\?\.agentMode === 'PERSISTENT_IDLE'/);
-assert.match(app, /if \(result.reason !== 'WORLD_MAP_FARM_START_QUEUED'\)\s*worldMapTravelPresentation\.preflightAccepted/);
-assert.match(app, /if \(result.reason === 'WORLD_MAP_FARM_START_QUEUED'\) \{[\s\S]*?worldMapTravelPresentation\.preflightRejected/);
+// 59b6c5ee3 (W-HUNT-a): the farm-map film starts only on Native's pushed route frame (stage 'travel'), never on the 202; a same-map start
+// (and a supply-first trip) announces no film, so the map closes on the result without one.
+assert.match(app, /worldMapFarmRoute\(commandId, charId, travelSignal, \(\) => \{[\s\S]*?worldMapTravelPresentation\.preflightAccepted\(\{ mapId, name: map\.name \}\);/);
+assert.match(app, /const posted = api\('\/api\/grind-target'(?:(?!preflightAccepted)[\s\S])*?const arrival = result\.arrival/,
+  'the 202 of the farm-map request never starts the film');
+assert.match(app, /if \(!filmed\(\)\) \{[^\n]*\n\s*worldMapTravelPresentation\.preflightRejected\(\);\s*closeWorldMap\(\);/);
 console.log(`WORLD_MAP_SUPPLY_CUTOVER_SOURCE_PASS towns=${towns.length} routes=${towns.length} tests=72`);
