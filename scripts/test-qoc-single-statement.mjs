@@ -12,6 +12,7 @@ import { runInNewContext } from 'node:vm';
 import { createHash, randomUUID } from 'node:crypto';
 import { createServerAgentStatQueue } from '../ops/ro-stack/persistent-agent/stat-command-queue.mjs';
 import { allocationPayload } from '../ops/ro-stack/command-admission.mjs';
+import { createSessionCapabilityCache } from '../ops/ro-stack/session-capability-cache.mjs';
 import { SERVER_AGENT_OWNER } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 import { createCommandResultPush, buildCommandView, commandViewSql, parseCommandViewRows, STATIC_RECEIPT_ACTIONS } from '../ops/ro-stack/command-result-push.mjs';
 import { activeRequestIntent, requestIntent, withRequestIntent } from '../ops/ro-stack/command-request-intent.mjs';
@@ -100,7 +101,7 @@ function rolloutStub(result = { allowed: true, reason: null }, onRead = () => {}
 }
 
 // queueOwnershipCommand and its helpers, from the dashboard.mjs source, wired to the memory DB and the real W2 push.
-function qoc({ db = memoryDb(), gated = [], rollout = rolloutStub(), receiptActions = [], healthy = true } = {}) {
+function qoc({ db = memoryDb(), gated = [], rollout = rolloutStub(), receiptActions = [], healthy = true, sessionCapabilities } = {}) {
   const spies = { wakes: 0, expect: 0, cleared: 0, views: 0, published: [] };
   const mirror = (cid) => db.state.has(cid) ? ({ epoch: db.state.get(cid).epoch, f: { owner: 'SERVER_AGENT', rev: db.state.get(cid).revision } }) : null;
   const relay = { healthy, position: mirror }, live = { mirror };
@@ -111,7 +112,7 @@ function qoc({ db = memoryDb(), gated = [], rollout = rolloutStub(), receiptActi
     conflictError: () => new HttpError(409, 'idempotency_conflict', 0, 'idempotency_conflict'), receiptActions: allowed, log: () => {} });
   const context = {
     HttpError, createHash, randomUUID, Number, String, JSON, Set, Map, Object, Symbol, structuredClone, allocationPayload, SERVER_AGENT_OWNER,
-    stateSseBroker: broker, commandResultPush: push, activeRequestIntent, buildCommandView, commandWriteGrant, enqueueCommand,
+    stateSseBroker: broker, commandResultPush: push, activeRequestIntent, buildCommandView, commandWriteGrant, enqueueCommand, sessionCapabilities,
     farmOperations: { assertCurrent() {}, recordActivation() {} }, AUCTION_ACTIONS: {}, CHAT_ACTIONS, VOICE_ACTION, EMOTION_ACTIONS,
     ownershipActions: new Set(['service_storage_deposit', 'equip_item', 'unequip_item', 'use_item', 'allocate_stat_point', 'world_map_teleport', 'service_job_change', ...gated, ...receiptActions]),
     rolloutGatedActions: new Set(['world_map_teleport', ...gated]), runtimeMode: 'production', nativeSupplyPolicyCommandEnabled: false,
@@ -454,8 +455,15 @@ test('A2 skill point and NPC dialog accept read no state row', async () => {
   }
 });
 
-test('A3 stat accepts without reads, locks or waits; a resend returns the stored row and its original revision', async () => {
-  const h = qoc({ db: memoryDb({ revision: 2 }) });
+test('A3 stat accepts without reads, locks or waits; a resend returns the stored row and its allocation audit revision', async () => {
+  const sessionCapabilities = createSessionCapabilityCache({ load: viewer => {
+    assert.deepEqual(viewer, account, 'only the explicit fixture account/character is bound');
+    return { controlOwner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT', resident: true, rolloutAllowed: true };
+  } });
+  await sessionCapabilities.connect(account);
+  assert.equal(sessionCapabilities.read({ ...account, accountId: 2 }), null);
+  assert.equal(sessionCapabilities.read({ ...account, characterId: 8 }), null);
+  const h = qoc({ db: memoryDb({ revision: 2 }), sessionCapabilities });
   const forbidden = () => { throw new Error('acceptance must not read, lock or wait'); };
   const queue = createServerAgentStatQueue({
     HttpError, baseStats: new Set(['str', 'agi', 'vit', 'int', 'dex', 'luk']), commandIdPattern: /^[0-9a-f-]{36}$/,
@@ -475,7 +483,7 @@ test('A3 stat accepts without reads, locks or waits; a resend returns the stored
   h.db.state.get(7).revision = 3;
   const again = await stat({ stat: 'str', commandId });
   assert.equal(again.command.status, 'CONFIRMED');
-  assert.equal(again.command.expectedRevision, 2);
+  assert.equal(again.command.expectedRevision, 0);
   assert.equal(h.db.rows.size, 1);
   await assert.rejects(stat({ stat: 'agi', commandId }), /idempotency_conflict/);
   const results = await Promise.all(Array.from({ length: 50 }, () => stat({ stat: 'str', commandId: randomUUID() })));
@@ -484,13 +492,14 @@ test('A3 stat accepts without reads, locks or waits; a resend returns the stored
   assert.deepEqual(violations, [], 'valid HTTP-scoped stat admission and resends must never enter a Native wait');
 });
 
-test('A4 the status-point and skill-point routes read the controller from the Native mirror, not readCharacterControllerStatus', () => {
+test('A4 the status-point and skill-point routes read session capability, not a world controller projection', () => {
   for (const route of ["'/api/status-point'", "'/api/skill-point'"]) {
     const start = source.indexOf(`url.pathname === ${route} && request.method === 'POST'`);
     assert.ok(start > 0, route);
     const block = source.slice(start, source.indexOf("\n    if (url.pathname === '", start + 10));
     assert.doesNotMatch(block, /readCharacterControllerStatus\(/, route);
-    assert.match(block, /commandControllerStatus\(/, route);
+    assert.doesNotMatch(block, /commandControllerStatus\(/, route);
+    assert.match(block, /sessionCapabilities\.read\(account\)/, route);
   }
 });
 

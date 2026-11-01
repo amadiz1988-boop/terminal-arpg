@@ -8,7 +8,7 @@ export default defineConfig({
     name: 'ro-look-mutant',
     enforce: 'pre',
     transform(code, id) {
-      if (!id.replaceAll('\\', '/').endsWith('/ops/ro-stack/ro-asset-resolver.mjs')) return null;
+      if (!id.replaceAll('\\', '/').endsWith('/ops/ro-stack/dashboard/ro-look-assets.mjs')) return null;
       const at = code.indexOf(mutant.from);
       if (at < 0 || code.indexOf(mutant.from, at + 1) >= 0) {
         throw new Error(`MUTANT_ANCHOR ${at < 0 ? 'missing' : 'ambiguous'}: ${mutant.from.slice(0, 60)}`);

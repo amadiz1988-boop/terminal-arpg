@@ -52,13 +52,15 @@ export class TcpHubTransport {
     this.timer = null;
     this.stopped = true;
     this.buffer = '';
+    this.bufferBytes = 0;
+    this.droppingLine = false;
     this.blocked = false;
     this.pending = new Map();
     this.pendingBytes = 0;
     // Re-SUB pacing after a (re)connect: ids still to send, and the SUBs sent but not answered yet (id -> time sent).
     this.resubQueue = new Set();
     this.inFlight = new Map();
-    this.metrics = { reconnects: 0, connects: 0, badLines: 0, pings: 0, silenceResets: 0, subTimeouts: 0 };
+    this.metrics = { reconnects: 0, connects: 0, badLines: 0, pings: 0, silenceResets: 0, subTimeouts: 0, hintsUnsent: 0, hintsDropped: 0 };
   }
 
   onEvent(listener) {
@@ -149,6 +151,13 @@ export class TcpHubTransport {
 
   requestSnapshot(characterId) { return this.connected ? this.send(`SNAP ${characterId}`) : false; }
 
+  hintCommand(characterId) {
+    if (!Number.isSafeInteger(characterId) || characterId < 1 || characterId > 4294967295) return false;
+    if (!this.connected || !this.socket) { this.metrics.hintsUnsent += 1; return false; }
+    if (this.blocked) { this.metrics.hintsDropped += 1; return false; }
+    return this.send(`CMD ${characterId}`);
+  }
+
   send(line) {
     if (!this.connected || !this.socket) return false;
     if (this.blocked) {
@@ -205,6 +214,8 @@ export class TcpHubTransport {
     socket.on('connect', () => {
       if (this.socket !== socket) return;
       this.connected = true;
+      this.bufferBytes = 0;
+      this.droppingLine = false;
       this.buffer = '';
       this.lastRxAt = this.connectedAt = this.clock();
       this.startPing(socket);
@@ -287,11 +298,25 @@ export class TcpHubTransport {
   emitState(up) { for (const listener of this.stateListeners) listener(up); }
 
   feed(text) {
-    this.buffer += text;
-    let index;
-    while ((index = this.buffer.indexOf('\n')) >= 0) {
-      const line = this.buffer.slice(0, index).replace(/\r$/, '');
-      this.buffer = this.buffer.slice(index + 1);
+    let start = 0;
+    while (start < text.length) {
+      const index = text.indexOf('\n', start);
+      const part = text.slice(start, index < 0 ? text.length : index);
+      if (!this.droppingLine) {
+        // Count only new input, never the accumulated prefix again. A final CR may belong to CRLF.
+        this.bufferBytes += Buffer.byteLength(part);
+        const trailingCr = (part || this.buffer).endsWith('\r');
+        if (this.bufferBytes - Number(trailingCr) > MAX_LINE_BYTES) {
+          this.buffer = ''; this.bufferBytes = 0;
+          this.droppingLine = true;
+          this.metrics.badLines += 1;
+        } else this.buffer += part;
+      }
+      if (index < 0) return;
+      // An over-limit line stays discarded through LF, even if its tail looks like a valid frame.
+      const line = this.droppingLine ? '' : this.buffer.replace(/\r$/, '');
+      this.buffer = ''; this.bufferBytes = 0; this.droppingLine = false;
+      start = index + 1;
       if (!line) continue;
       if (line === 'PONG') continue;
       const control = /^(TAKEN|REJECT) (\d+) ([A-Za-z0-9._:-]{1,64})$/.exec(line);
@@ -318,7 +343,6 @@ export class TcpHubTransport {
       for (const listener of this.eventListeners) listener(event);
       if (entry) this.release(Number(event.cid));
     }
-    if (this.buffer.length > MAX_LINE_BYTES) { this.buffer = ''; this.metrics.badLines += 1; }
   }
 }
 
@@ -426,6 +450,8 @@ export class PaNotifyRelay {
     if (!first || first.seq > lastSeq + 1) return null;
     return channel.ring.filter((entry) => entry.seq > lastSeq);
   }
+
+  hintCommand(characterId) { return this.transport.hintCommand(characterId); }
 
   requestSnapshot(characterId, { connect = false } = {}) {
     const channel = this.channels.get(characterId);

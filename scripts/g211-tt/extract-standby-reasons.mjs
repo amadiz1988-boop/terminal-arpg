@@ -1,21 +1,15 @@
-// G8L-211 standby-text fix1: the set of codes Native can put in PHASE standbyReason (live_standby_reason), read from Native source.
-// Usage: node scripts/g211-tt/extract-standby-reasons.mjs --native <ghost-island-rathena checkout> [--ref <sha>] [--write | --check]
-//        node scripts/g211-tt/extract-standby-reasons.mjs --native-root <directory with src/map> [--write | --check]
-// Writes docs/g211/native-contract/standby-reasons.json and its hash in manifest.json "derived". Native's own tables do not have this set
-// (arrival-reasons.json standbyReasons covers only the farm arv; reason-codes.json has no standby channel), so it is derived here.
-// How: every return of live_standby_reason is resolved back to string literals through fields, parameters (all call sites), locals,
-// lambdas, out-parameters, functions that return a code, and the two persisted markers (_farmRestore, _pendingFarmSwitch). Anything it
-// cannot resolve is an error, never a silent skip: a new Native site either resolves to literals or stops the run.
+// G8L-211: Native owns standby-reasons.json; sync-native-contract.mjs copies it without re-derivation.
+// The former CLI is retired. Source-reader exports are still shared by PA reader tests; the legacy parser helpers
+// below remain only for existing fixture tests, not for generating or verifying the pinned Native contract.
 import { normalizePaSources } from '../lib/pa-source.mjs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const CONTRACT_NAME = 'standby-reasons.json';
 export const CONTRACT_URL = new URL(`../../docs/g211/native-contract/${CONTRACT_NAME}`, import.meta.url);
-const MANIFEST_URL = new URL('../../docs/g211/native-contract/manifest.json', import.meta.url);
 const SCANNED = /^src\/map\/((persistent_agent|m1_|pa_)[\w]*\.(cpp|hpp|inc)|clif\.(cpp|hpp))$/; // clif: the refine attempt's reason
 const CODE = /^[A-Z][A-Z0-9_]*$/;
 const ROOT_FN = 'live_standby_reason';
@@ -600,26 +594,6 @@ export function diffContract(committed, fresh) {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const argv = process.argv.slice(2);
-  const arg = name => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : null);
-  const repo = arg('--native'), root = arg('--native-root');
-  if (!repo && !root) { console.error('usage: extract-standby-reasons.mjs (--native <repo> [--ref <sha>] | --native-root <dir>) [--write | --check]'); process.exit(2); }
-  const { files, sha } = readNativeSources({ repo, root, ref: arg('--ref') ?? 'origin/main' });
-  const result = extract(files);
-  if (result.errors.length) { console.error(result.errors.join('\n')); console.error(`STANDBY_EXTRACT = FAIL errors=${result.errors.length}`); process.exit(1); }
-  const fresh = contractOf(result, sha);
-  if (argv.includes('--write')) {
-    if (!sha) { console.error('--write needs --native <repo> so the contract records the Native sha'); process.exit(2); }
-    const text = serialize(fresh);
-    writeFileSync(CONTRACT_URL, text);
-    const manifest = JSON.parse(readFileSync(MANIFEST_URL, 'utf8'));
-    manifest.derived = { ...(manifest.derived ?? {}), [CONTRACT_NAME]: { sha256: sha256(text), nativeSha: sha, by: 'scripts/g211-tt/extract-standby-reasons.mjs' } };
-    writeFileSync(MANIFEST_URL, JSON.stringify(manifest, null, 1) + '\n');
-    console.log(`wrote ${CONTRACT_NAME}: ${Object.keys(fresh.codes).length} codes from ${sha.slice(0, 9)}`);
-  } else {
-    const committed = JSON.parse(readFileSync(CONTRACT_URL, 'utf8'));
-    const failures = diffContract(committed, fresh);
-    if (argv.includes('--check') && failures.length) { console.error(failures.join('\n')); console.error('STANDBY_CONTRACT = FAIL'); process.exit(1); }
-    console.log(failures.length ? failures.join('\n') : `STANDBY_CONTRACT = PASS codes=${Object.keys(fresh.codes).length}`);
-  }
+  console.error('RETIRED: use sync-native-contract.mjs --native <repo> --ref <sha>; standby-reasons.json is a byte-for-byte Native artifact');
+  process.exitCode = 2;
 }

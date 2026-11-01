@@ -286,8 +286,50 @@ describe('缺圖不用替代外觀（10/15 定案，與排行榜同規則）', (
     const texts = drawCalls.filter(([k]) => k === 'fillText').map(([, a]) => a[0]);
     expect(texts).toContain('職業外觀製作中');
     expect(texts).toContain('流浪的騎士');
-    // 舊替代人形的身體是 14×22 的 fillRect；主角與玩家都不得再出現
+    // 舊替代人形的身體是 14×22 的 fillRect（#449）；任何尺寸都不准再出現。
     expect(drawCalls.some(([k, a]) => k === 'fillRect' && a[2] === 14 && a[3] === 22)).toBe(false);
+    // 附近玩家名字之後到 battleView restore 之前就是主角區：只准既有提示底板與文字，禁止任何人形繪製。
+    const heroDraw = /^(fillRect|strokeRect|fill|stroke|arc|ellipse|drawImage|roundRect|rect)$/;
+    const assertUnavailableHero = () => {
+      const regions = drawCalls.flatMap(([k, a], i) => k === 'fillText' && a[0] === '流浪的騎士' ? [i + 1] : []);
+      expect(regions.length).toBeGreaterThan(0);
+      for (const start of regions) {
+        const end = drawCalls.findIndex(([k], i) => i >= start && k === 'restore');
+        expect(end).toBeGreaterThan(start);
+        const heroCalls = drawCalls.slice(start, end);
+        expect(heroCalls).toEqual([
+          ['fillRect', [-26, 4, 52, 10]],
+          ['fillText', ['職業外觀製作中', 0, 11]],
+        ]);
+        const allowed = new Set(['0:fillRect:-26,4,52,10', '1:fillText:職業外觀製作中']);
+        const drawn = heroCalls.some(([k, a], index) => {
+          const args = k === 'fillText' ? String(a[0]) : a.map((value) => String(value)).join(',');
+          return heroDraw.test(k) && !allowed.has(`${String(index)}:${k}:${args}`);
+        });
+        expect(drawn).toBe(false);
+        // 同一影格在 battleView restore 之後、下一張畫布 clearRect 之前仍屬缺圖觀測：不准再補人形繪製。
+        const tailEnd = drawCalls.findIndex(([k], i) => i > end && k === 'clearRect');
+        expect(tailEnd).toBeGreaterThan(end);
+        expect(drawCalls.slice(end + 1, tailEnd).some(([k]) => heroDraw.test(k))).toBe(false);
+      }
+    };
+    assertUnavailableHero();
+    const previousImage = Object.getOwnPropertyDescriptor(globalThis, 'Image');
+    Object.defineProperty(globalThis, 'Image', { configurable: true, value: class {
+      onload?: () => void;
+      set src(_value: string) { this.onload?.(); }
+    } });
+    try {
+      for (const layers of [{ body: { src: '/body.png' } }, { hair: { frontSrc: '/hair.png' } }]) {
+        const q = page();
+        odin.mount({ ...q.options, live: () => live, hero: () => ({ layers }), map: () => null, position: () => null })!;
+        q.button.click(); drawCalls = []; q.step(16, 150);
+        assertUnavailableHero();
+      }
+    } finally {
+      if (previousImage) Object.defineProperty(globalThis, 'Image', previousImage);
+      else Reflect.deleteProperty(globalThis, 'Image');
+    }
   });
 });
 

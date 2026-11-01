@@ -12,11 +12,11 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH 
 fs.mkdirSync(args.evidence,{recursive:true});
 const results=[], errors=[], requests=[];
 let completed=false;
-// G8L-108: services moved into World Tree; nine top-level destinations remain.
+// G8L-211 P1-C: five top-level keys on phone and desktop; off-bar destinations keep their own entrances.
 // --themes limits the matrix when the private UI-theme package is not materialised (themes then
 // fall back to default by design); the default remains the full matrix.
 const themes=(args.themes??'default,heroine-roxy').split(',').filter(Boolean);
-const ids=['hunt','quests','character','skills','equipment','inventory','mapInfo','rankings','system'];
+const ids=['hunt','quests','equipment','inventory','mapInfo','rankings']; // 系統 is the 更多 menu now (G8L-211 P1-B)
 try {
   for (const width of [1440,390,360]) for (const theme of themes) {
     const context=await browser.newContext({viewport:{width,height:width===1440?1000:844},deviceScaleFactor:1});
@@ -38,25 +38,26 @@ try {
     await page.evaluate(()=>{ window.getServiceEntryIdentity=()=>150001; });
     const navigate=async id=>{
       const button=page.locator('#game .tabs > button[data-tab="'+id+'"]');
-      if(!await button.isVisible())await page.locator('.nav-more-button').click();
-      await button.click();
+      if(await button.isVisible())await button.click();else await button.evaluate(el=>el.click()); // off-bar pages have no phone entrance until P1-C/D/F (P1-B retired the 更多 drawer): reach them by DOM click
       await page.locator('#'+id+'.active').waitFor();
     };
     for(const id of ids){
       await navigate(id);await navigate(id);
       await page.locator('#'+id).scrollIntoViewIfNeeded();
       await page.waitForTimeout(250);
-      const result=await page.evaluate(({width,theme,id})=>{
+      const result=await page.evaluate(({width,id})=>{
         const nav=document.querySelector('#game .tabs');
         const panel=document.getElementById(id), r=panel.getBoundingClientRect();
-        return {width,theme,id,overflow:document.documentElement.scrollWidth>innerWidth+1,panelWidth:r.width,
-          visibleTabs:[...nav.querySelectorAll('button')].filter(b=>b.getClientRects().length).length,
+        const visibleKeys=[...nav.querySelectorAll('button')].filter(b=>b.getClientRects().length);
+        return {width,id,overflow:document.documentElement.scrollWidth>innerWidth+1,panelWidth:r.width,
+          visibleTabs:visibleKeys.length, visibleTabIds:visibleKeys.map(b=>b.dataset.tab),
           bodyBackground:getComputedStyle(document.body).backgroundImage,
           theme:document.documentElement.dataset.uiTheme};
       },{width,theme,id});
       results.push(result);
       assert.equal(result.overflow,false,`overflow ${width} ${theme} ${id}`);
-      assert.equal(result.visibleTabs,width===1440?9:5);
+      assert.equal(result.visibleTabs,5);
+      assert.deepEqual(result.visibleTabIds,['hunt','quests','lobby','equipment','inventory']);
       assert.equal(result.theme,theme);
       if(id==='equipment'){
         const alignment=await page.evaluate(()=>{
@@ -68,16 +69,18 @@ try {
       }
       await page.screenshot({path:path.join(args.evidence,`${width}-${theme}-${id}.png`)});
     }
-    if(width<720){
-      await page.locator('.nav-more-button').click();
-      assert.equal(await page.locator('#game .tabs > button[data-tab]:visible').count(),9);
+    { // 更多 is the top bar's system menu (G8L-211 P1-B, replaces the bottom 更多 sheet): Esc and an outside tap close it
+      await page.locator('#topBarMore').click();
+      assert.equal(await page.locator('#topBarMenu').isVisible(),true);
+      assert.equal(await page.locator('#topBarMenu [data-subtabs="system"] button:visible').count(),6);
       await page.screenshot({path:path.join(args.evidence,`${width}-${theme}-more.png`)});
       await page.keyboard.press('Escape');
-      assert.equal(await page.locator('.nav-more-button').getAttribute('aria-expanded'),'false');
-      await page.locator('.nav-more-button').click();
-      await page.locator('.nav-backdrop').click({position:{x:4,y:4}});
-      assert.equal(await page.locator('.nav-more-button').getAttribute('aria-expanded'),'false');
+      assert.equal(await page.locator('#topBarMore').getAttribute('aria-expanded'),'false');
+      await page.locator('#topBarMore').click();
+      await page.mouse.click(1,Math.round(page.viewportSize().height/2));
+      assert.equal(await page.locator('#topBarMore').getAttribute('aria-expanded'),'false');
     }
+    await page.locator('#topBarMore').click();
     await page.locator('[data-subtabs="system"] button[data-subtab="interface"]').click();
     await page.locator('.game-bg-tile[data-scene="05"]').click();
     assert.equal(await page.evaluate(()=>localStorage.getItem('ghost-island.game-background.v1')),'05');

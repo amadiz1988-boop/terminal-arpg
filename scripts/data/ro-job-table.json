@@ -1,0 +1,193 @@
+{
+  "schema": "ro-job-table-v1",
+  "sources": {
+    "ids": "rAthena src/common/mmo.hpp enum e_job (JOB_KNIGHT2=13, JOB_CRUSADER2=21, JOB_TAEKWON=4046)",
+    "openJobs": "Native conf/world_tree_job_change.json rules currentJob/nextJob and displayNameZh",
+    "legacyNames": "Web app.js jobNames live class names for first-job-only classes 23/24/25/4046 (no Native open rule)",
+    "kinds": "open = Native world-tree rule job; mount = rAthena mounted view of the base job (13 of 7, 21 of 14), not a separate class; legacy = retired first-job route classes that existing characters may still hold"
+  },
+  "jobs": [
+    {
+      "id": 0,
+      "enum": "JOB_NOVICE",
+      "key": "novice",
+      "zh": "初心者",
+      "kind": "open"
+    },
+    {
+      "id": 1,
+      "enum": "JOB_SWORDMAN",
+      "key": "swordsman",
+      "zh": "劍士",
+      "kind": "open"
+    },
+    {
+      "id": 2,
+      "enum": "JOB_MAGE",
+      "key": "mage",
+      "zh": "魔法師",
+      "kind": "open"
+    },
+    {
+      "id": 3,
+      "enum": "JOB_ARCHER",
+      "key": "archer",
+      "zh": "弓箭手",
+      "kind": "open"
+    },
+    {
+      "id": 4,
+      "enum": "JOB_ACOLYTE",
+      "key": "acolyte",
+      "zh": "服事",
+      "kind": "open"
+    },
+    {
+      "id": 5,
+      "enum": "JOB_MERCHANT",
+      "key": "merchant",
+      "zh": "商人",
+      "kind": "open"
+    },
+    {
+      "id": 6,
+      "enum": "JOB_THIEF",
+      "key": "thief",
+      "zh": "盜賊",
+      "kind": "open"
+    },
+    {
+      "id": 7,
+      "enum": "JOB_KNIGHT",
+      "key": "knight",
+      "zh": "騎士",
+      "kind": "open"
+    },
+    {
+      "id": 8,
+      "enum": "JOB_PRIEST",
+      "key": "priest",
+      "zh": "祭司",
+      "kind": "open"
+    },
+    {
+      "id": 9,
+      "enum": "JOB_WIZARD",
+      "key": "wizard",
+      "zh": "巫師",
+      "kind": "open"
+    },
+    {
+      "id": 10,
+      "enum": "JOB_BLACKSMITH",
+      "key": "blacksmith",
+      "zh": "鐵匠",
+      "kind": "open"
+    },
+    {
+      "id": 11,
+      "enum": "JOB_HUNTER",
+      "key": "hunter",
+      "zh": "獵人",
+      "kind": "open"
+    },
+    {
+      "id": 12,
+      "enum": "JOB_ASSASSIN",
+      "key": "assassin",
+      "zh": "刺客",
+      "kind": "open"
+    },
+    {
+      "id": 13,
+      "enum": "JOB_KNIGHT2",
+      "key": "knight",
+      "zh": "騎士",
+      "kind": "mount"
+    },
+    {
+      "id": 14,
+      "enum": "JOB_CRUSADER",
+      "key": "crusader",
+      "zh": "十字軍",
+      "kind": "open"
+    },
+    {
+      "id": 15,
+      "enum": "JOB_MONK",
+      "key": "monk",
+      "zh": "武道家",
+      "kind": "open"
+    },
+    {
+      "id": 16,
+      "enum": "JOB_SAGE",
+      "key": "sage",
+      "zh": "賢者",
+      "kind": "open"
+    },
+    {
+      "id": 17,
+      "enum": "JOB_ROGUE",
+      "key": "rogue",
+      "zh": "流氓",
+      "kind": "open"
+    },
+    {
+      "id": 18,
+      "enum": "JOB_ALCHEMIST",
+      "key": "alchemist",
+      "zh": "鍊金術師",
+      "kind": "open"
+    },
+    {
+      "id": 19,
+      "enum": "JOB_BARD",
+      "key": "bard",
+      "zh": "吟遊詩人",
+      "kind": "open"
+    },
+    {
+      "id": 20,
+      "enum": "JOB_DANCER",
+      "key": "dancer",
+      "zh": "舞孃",
+      "kind": "open"
+    },
+    {
+      "id": 21,
+      "enum": "JOB_CRUSADER2",
+      "key": "crusader",
+      "zh": "十字軍",
+      "kind": "mount"
+    },
+    {
+      "id": 23,
+      "enum": "JOB_SUPER_NOVICE",
+      "key": "supernovice",
+      "zh": "超級初心者",
+      "kind": "legacy"
+    },
+    {
+      "id": 24,
+      "enum": "JOB_GUNSLINGER",
+      "key": "gunslinger",
+      "zh": "神槍手",
+      "kind": "legacy"
+    },
+    {
+      "id": 25,
+      "enum": "JOB_NINJA",
+      "key": "ninja",
+      "zh": "忍者",
+      "kind": "legacy"
+    },
+    {
+      "id": 4046,
+      "enum": "JOB_TAEKWON",
+      "key": "taekwon",
+      "zh": "跆拳",
+      "kind": "legacy"
+    }
+  ]
+}

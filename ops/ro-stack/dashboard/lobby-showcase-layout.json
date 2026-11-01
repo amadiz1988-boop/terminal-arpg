@@ -1,0 +1,1577 @@
+{
+ "comment": "Where the character is on each sin film (0-1 of the source frame): face = the face rectangle [left, top, right, bottom] (hairline to chin, cheek to cheek), box = head to lowest visible point. The lobby centres the FACE (the middle of the face rectangle) horizontally in the cover-fitted frame, not the body; the body box is kept for later and nothing reads it yet. Face rectangles were read by eye on the stills in the private asset folder with a 0.02 grid and checked by overlay (no anime face detector ships with the focus package); box = anime-segmentation isnetis mask. shockCutout = the transparent shock character laid over the UI by the shared film-stage. Layout data of ours; the user-provided manifest is never edited. manifestSha256 = the manifest these were measured against (docs/project-control/world-tree-auction-v1-private-assets.json); a test fails when the record moves on.",
+ "manifestSha256": "83efbf99ca436e9753f80fd2dae12167efd624f1ddb293d02e269efbc11e31d7",
+ "sins": {
+  "pride": {
+   "shockCutout": "frames/pride-shock-cutout-v3.png",
+   "idle": {
+    "face": [
+     0.6,
+     0.115,
+     0.67,
+     0.26
+    ],
+    "box": [
+     0.58,
+     0.056,
+     0.818,
+     1
+    ]
+   },
+   "shock": {
+    "face": [
+     0.55,
+     0.275,
+     0.63,
+     0.4
+    ],
+    "box": [
+     0.437,
+     0.022,
+     0.762,
+     1
+    ]
+   }
+  },
+  "wrath": {
+   "shockCutout": "frames/wrath-shock-cutout-v3.png",
+   "idle": {
+    "face": [
+     0.54,
+     0.15,
+     0.62,
+     0.285
+    ],
+    "box": [
+     0.505,
+     0.063,
+     0.743,
+     1
+    ]
+   },
+   "shock": {
+    "face": [
+     0.545,
+     0.17,
+     0.625,
+     0.31
+    ],
+    "box": [
+     0.522,
+     0.039,
+     0.781,
+     0.712
+    ]
+   }
+  },
+  "envy": {
+   "shockCutout": "frames/envy-shock-cutout-v3.png",
+   "idle": {
+    "face": [
+     0.545,
+     0.135,
+     0.61,
+     0.3
+    ],
+    "box": [
+     0.516,
+     0.054,
+     0.681,
+     1
+    ]
+   },
+   "shock": {
+    "face": [
+     0.485,
+     0.355,
+     0.55,
+     0.45
+    ],
+    "box": [
+     0.44,
+     0.3,
+     0.711,
+     1
+    ]
+   }
+  },
+  "greed": {
+   "shockCutout": "frames/greed-shock-cutout-v3.png",
+   "idle": {
+    "face": [
+     0.6,
+     0.15,
+     0.7,
+     0.31
+    ],
+    "box": [
+     0.5,
+     0.005,
+     0.78,
+     1
+    ]
+   },
+   "shock": {
+    "face": [
+     0.587,
+     0.28,
+     0.67,
+     0.41
+    ],
+    "box": [
+     0.478,
+     0.192,
+     0.699,
+     0.999
+    ]
+   }
+  },
+  "lust": {
+   "shockCutout": "frames/lust-shock-cutout-v3.png",
+   "idle": {
+    "face": [
+     0.575,
+     0.14,
+     0.655,
+     0.275
+    ],
+    "box": [
+     0.553,
+     0.074,
+     0.739,
+     1
+    ]
+   },
+   "shock": {
+    "face": [
+     0.553,
+     0.23,
+     0.63,
+     0.355
+    ],
+    "box": [
+     0.398,
+     0.205,
+     0.679,
+     1
+    ]
+   }
+  },
+  "gluttony": {
+   "shockCutout": "frames/gluttony-shock-cutout-v3.png",
+   "idle": {
+    "face": [
+     0.585,
+     0.175,
+     0.665,
+     0.315
+    ],
+    "box": [
+     0.547,
+     0.044,
+     0.796,
+     1
+    ]
+   },
+   "shock": {
+    "face": [
+     0.54,
+     0.365,
+     0.65,
+     0.465
+    ],
+    "box": [
+     0.557,
+     0.101,
+     0.818,
+     1
+    ]
+   }
+  },
+  "sloth": {
+   "shockCutout": "frames/sloth-shock-cutout-v3.png",
+   "idle": {
+    "face": [
+     0.665,
+     0.19,
+     0.775,
+     0.365
+    ],
+    "box": [
+     0.28,
+     0.07,
+     0.95,
+     1
+    ]
+   },
+   "shock": {
+    "face": [
+     0.575,
+     0.27,
+     0.7,
+     0.44
+    ],
+    "box": [
+     0.448,
+     0.125,
+     0.879,
+     1
+    ]
+   }
+  }
+ },
+ "defaultShowcase": "draconia:v3",
+ "npcs": {
+  "draconia:v2": {
+   "shockCutout": "npcs/makeup-breakout-r3/draconia-v2-shock-cutout-v4.png",
+   "idle": {
+    "face": [
+     0.625,
+     0.075,
+     0.69,
+     0.225
+    ],
+    "box": [
+     0.519,
+     0.002,
+     0.739,
+     1
+    ],
+    "sourceSha256": "dcd4f4b76306424bb49de0c0995caace957f8ab715e1c8094a1ffa0681c47704"
+   },
+   "shock": {
+    "face": [
+     0.65,
+     0.125,
+     0.715,
+     0.25
+    ],
+    "box": [
+     0.113,
+     0.071,
+     0.701,
+     1
+    ],
+    "sourceSha256": "a741c469b4fb03d5ee239f358830c7daeaf4289204449557f706e5d980e24570"
+   }
+  },
+  "draconia:v3": {
+   "shockCutout": "npcs/makeup-breakout-r3/draconia-v3-shock-cutout-v4.png",
+   "idle": {
+    "face": [
+     0.555,
+     0.125,
+     0.645,
+     0.275
+    ],
+    "box": [
+     0.502,
+     0.038,
+     0.72,
+     1
+    ],
+    "sourceSha256": "b189a4880b57e7ad4a98097bfa49a79a49d81878f84bf98861753f571035fa79"
+   },
+   "shock": {
+    "face": [
+     0.55,
+     0.13,
+     0.635,
+     0.275
+    ],
+    "box": [
+     0.491,
+     0.062,
+     0.72,
+     1
+    ],
+    "sourceSha256": "6608e2787042b70472071971d01d92ee5529926a9f863cee55e93f41db92f627",
+    "measurementMethod": "toonout-measure4-body-core",
+    "originalFailure": {
+     "method": "isnetis-measure4-body-core",
+     "maskMax": 5,
+     "foregroundPixelsAbove127": 0
+    }
+   },
+   "reactions": [
+    {
+     "region": [
+      0.525,
+      0.385,
+      0.63,
+      0.475
+     ],
+     "startAt": 0.4
+    }
+   ]
+  },
+  "draconia:v4": {
+   "shockCutout": "npcs/makeup-v4/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.45,
+     0.105,
+     0.565,
+     0.24
+    ],
+    "box": [
+     0.403,
+     0.014,
+     0.618,
+     1
+    ],
+    "sourceSha256": "dd71d0990d3cfc9c51a3fed01b26ae6f2c2396fefbe0e44610b70c06423ecfe0"
+   },
+   "shock": {
+    "face": [
+     0.465,
+     0.13,
+     0.545,
+     0.275
+    ],
+    "box": [
+     0.232,
+     0.033,
+     0.615,
+     1
+    ],
+    "sourceSha256": "059cc87fbc8cccef14b6984f7d2c20ee9a146c05c3173f7bba198bbe69b10275"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.483,
+      0.355,
+      0.62,
+      0.445
+     ],
+     "startAt": 0.4
+    }
+   ]
+  },
+  "dracolina:v1": {
+   "shockCutout": "npcs/dracolina/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.43,
+     0.2,
+     0.53,
+     0.345
+    ],
+    "box": [
+     0.403,
+     0.135,
+     0.586,
+     1
+    ],
+    "sourceSha256": "f54b59cfef8e2414f72c0a8cf8016da453dd10c8ea9882446ae29951e53a1a6a"
+   },
+   "shock": {
+    "face": [
+     0.435,
+     0.27,
+     0.53,
+     0.425
+    ],
+    "box": [
+     0.421,
+     0.017,
+     0.712,
+     1
+    ],
+    "sourceSha256": "a3cb1ebcd2cb12b7e8edc53bce0694578f082800879fe1100a480a3c0ba503fe"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.41,
+      0.37,
+      0.55,
+      0.465
+     ],
+     "startAt": 0.4
+    }
+   ]
+  },
+  "freyja:v1": {
+   "shockCutout": "npcs/freyja/shock-cutout-r4.png",
+   "idle": {
+    "face": [
+     0.54,
+     0.075,
+     0.625,
+     0.215
+    ],
+    "box": [
+     0.52,
+     0.0,
+     0.865,
+     1.0
+    ],
+    "sourceSha256": "23f2390ad685e65913ba91710abb47aa4dfeb28199a9cf68fdde44dd9a646626"
+   },
+   "shock": {
+    "face": [
+     0.54,
+     0.075,
+     0.628,
+     0.215
+    ],
+    "box": [
+     0.47,
+     0.0,
+     0.882,
+     1.0
+    ],
+    "sourceSha256": "64890b423ddda802b872c7cf638b73aa3dc6fa5373ead06f2cb3f56916c5c90a"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.573,
+      0.32,
+      0.766,
+      0.472
+     ],
+     "startAt": 0
+    }
+   ]
+  },
+  "skadi:v1": {
+   "shockCutout": "npcs/skadi/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.58,
+     0.105,
+     0.675,
+     0.232
+    ],
+    "box": [
+     0.562,
+     0.0,
+     0.849,
+     1.0
+    ],
+    "sourceSha256": "fc604486f8557bb4ec4e3878f046d978c385b92c527ccf46b8ea28e75aa41990"
+   },
+   "shock": {
+    "face": [
+     0.558,
+     0.13,
+     0.655,
+     0.257
+    ],
+    "box": [
+     0.348,
+     0.016,
+     0.771,
+     1.0
+    ],
+    "sourceSha256": "55865ec3b5b877a922488a130cca8960ba8147e59c27a12f1303820f6218a2c8"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.648,
+      0.32,
+      0.811,
+      0.501
+     ],
+     "startAt": 0
+    }
+   ]
+  },
+  "idunn:v1": {
+   "shockCutout": "npcs/idunn/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.607,
+     0.052,
+     0.7,
+     0.213
+    ],
+    "box": [
+     0.542,
+     0.0,
+     0.784,
+     1.0
+    ],
+    "sourceSha256": "681b009749d00732159c960f6ba8ce5fbeb7c7f47cf0556c4d997a8722ed35d6"
+   },
+   "shock": {
+    "face": [
+     0.605,
+     0.058,
+     0.703,
+     0.212
+    ],
+    "box": [
+     0.489,
+     0.0,
+     0.822,
+     1.0
+    ],
+    "sourceSha256": "a583171ed2b9a2b06109ca31786b8358a0febb173b180a79b5aeff8129e09919"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.639,
+      0.316,
+      0.835,
+      0.495
+     ],
+     "startAt": 0
+    }
+   ]
+  },
+  "hel:v1": {
+   "shockCutout": "npcs/hel/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.595,
+     0.118,
+     0.668,
+     0.26
+    ],
+    "box": [
+     0.535,
+     0.019,
+     0.822,
+     1.0
+    ],
+    "sourceSha256": "6ee8e332cd1f74d59c0b866eceec08eb32b2aa47ada8ce8607ecb06a710a82db"
+   },
+   "shock": {
+    "face": [
+     0.56,
+     0.12,
+     0.642,
+     0.255
+    ],
+    "box": [
+     0.499,
+     0.02,
+     0.85,
+     1.0
+    ],
+    "sourceSha256": "76728e907d9ec89d041705dfea6b78c68cba2f0200ad4d02f785b6bc004665f9"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.607,
+      0.324,
+      0.801,
+      0.542
+     ],
+     "startAt": 0
+    }
+   ]
+  },
+  "amaterasu:v1": {
+   "shockCutout": "npcs/amaterasu/shock-cutout-r4.png",
+   "idle": {
+    "face": [
+     0.605,
+     0.108,
+     0.688,
+     0.243
+    ],
+    "box": [
+     0.533,
+     0.007,
+     0.824,
+     1.0
+    ],
+    "sourceSha256": "a009618f4ea7606f3fa57ce48cdfefebfe011e759640ae173430693f157f75a7"
+   },
+   "shock": {
+    "face": [
+     0.605,
+     0.108,
+     0.685,
+     0.243
+    ],
+    "box": [
+     0.44,
+     0.0,
+     0.919,
+     1.0
+    ],
+    "sourceSha256": "5141167ec0ec548d2b6dd50489bad3fba76728a854de072c3f41cb7b9166b160"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.617,
+      0.33,
+      0.803,
+      0.521
+     ],
+     "startAt": 0
+    }
+   ]
+  },
+  "benzaiten:v1": {
+   "shockCutout": "npcs/benzaiten/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.622,
+     0.095,
+     0.705,
+     0.245
+    ],
+    "box": [
+     0.527,
+     0.0,
+     0.893,
+     1.0
+    ],
+    "sourceSha256": "0abef3257accd1afa04cc7a48111345478bd1af1f3b294adb345629116658c3b"
+   },
+   "shock": {
+    "face": [
+     0.622,
+     0.08,
+     0.695,
+     0.225
+    ],
+    "box": [
+     0.479,
+     0.0,
+     0.92,
+     1.0
+    ],
+    "sourceSha256": "1f6b735d65255afd6b616671f4eb2782bbe427b9d6e205d163b5c56a22540fa3"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.622,
+      0.305,
+      0.817,
+      0.497
+     ],
+     "startAt": 0
+    }
+   ]
+  },
+  "change:v1": {
+   "shockCutout": "npcs/change/shock-cutout-r4.png",
+   "idle": {
+    "face": [
+     0.55,
+     0.095,
+     0.625,
+     0.242
+    ],
+    "box": [
+     0.529,
+     0.009,
+     0.814,
+     1.0
+    ],
+    "sourceSha256": "c6c2731c241880a0f44e75c5f38d41979fd0b7d0485a594d66b440097be5a782"
+   },
+   "shock": {
+    "face": [
+     0.553,
+     0.1,
+     0.622,
+     0.228
+    ],
+    "box": [
+     0.358,
+     0.011,
+     0.906,
+     1.0
+    ],
+    "sourceSha256": "12839a890a5f6af24b6c0d36ab327d8c87738f1ff257a00139ef68763b5bca58"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.466,
+      0.34,
+      0.634,
+      0.485
+     ],
+     "startAt": 0
+    }
+   ]
+  },
+  "zhinu:v1": {
+   "shockCutout": "npcs/zhinu/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.568,
+     0.145,
+     0.648,
+     0.283
+    ],
+    "box": [
+     0.541,
+     0.018,
+     0.901,
+     1.0
+    ],
+    "sourceSha256": "373c43d9fcb8695cd3643560dd290d4dd71c0570a4897f2fdc5d278172dbf61d"
+   },
+   "shock": {
+    "face": [
+     0.557,
+     0.14,
+     0.642,
+     0.274
+    ],
+    "box": [
+     0.483,
+     0.019,
+     0.88,
+     1.0
+    ],
+    "sourceSha256": "dd5778f99a86b9c6dfc727ab4b44e8962a0abadf32556d8bf71dccbe15e08fea"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.597,
+      0.335,
+      0.796,
+      0.518
+     ],
+     "startAt": 0
+    }
+   ]
+  },
+  "isis:v1": {
+   "shockCutout": "npcs/isis/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.572,
+     0.095,
+     0.65,
+     0.232
+    ],
+    "box": [
+     0.509,
+     0.0,
+     0.71,
+     1.0
+    ],
+    "sourceSha256": "fe2266380dccd02f265e7602a0e3b7bd3ae294cb17222e5575f3a64c434cef74"
+   },
+   "shock": {
+    "face": [
+     0.558,
+     0.09,
+     0.632,
+     0.232
+    ],
+    "box": [
+     0.489,
+     0.0,
+     0.789,
+     1.0
+    ],
+    "sourceSha256": "bdb0164a08cfd67a34963277502abf45489b76a5e0ef8f340b139a947e1bafea"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.549,
+      0.338,
+      0.743,
+      0.489
+     ],
+     "startAt": 0
+    }
+   ]
+  },
+  "bastet:v1": {
+   "shockCutout": "npcs/bastet/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.527,
+     0.115,
+     0.607,
+     0.272
+    ],
+    "box": [
+     0.482,
+     0.0,
+     0.714,
+     1.0
+    ],
+    "sourceSha256": "24cbc7accc14a3667adc60b15f3b75cf4737af816e2f1eaf8d782a20aa21956d"
+   },
+   "shock": {
+    "face": [
+     0.56,
+     0.12,
+     0.638,
+     0.284
+    ],
+    "box": [
+     0.398,
+     0.002,
+     0.781,
+     0.955
+    ],
+    "sourceSha256": "5cb45c185fe81a2a8ca9edf14bbda3673ee953906286475a1e46970419f0156b"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.53,
+      0.34,
+      0.692,
+      0.55
+     ],
+     "startAt": 0
+    }
+   ]
+  },
+  "sekhmet:v1": {
+   "shockCutout": "npcs/sekhmet/shock-cutout-r4.png",
+   "idle": {
+    "face": [
+     0.56,
+     0.088,
+     0.625,
+     0.213
+    ],
+    "box": [
+     0.492,
+     0.001,
+     0.827,
+     1.0
+    ],
+    "sourceSha256": "408c10f8c8e4ddf1e236b7757d517eb953188c9d6a70225ab33cf1eb94e85c4c"
+   },
+   "shock": {
+    "face": [
+     0.442,
+     0.135,
+     0.5,
+     0.249
+    ],
+    "box": [
+     0.38,
+     0.018,
+     0.894,
+     1.0
+    ],
+    "sourceSha256": "bddd04eb328cbf8312725f712431b678f22f79aa70e0f842ac2a44cfe45b67ea"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.445,
+      0.314,
+      0.624,
+      0.464
+     ],
+     "startAt": 0
+    }
+   ]
+  },
+  "hathor:v1": {
+   "shockCutout": "npcs/hathor/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.583,
+     0.088,
+     0.652,
+     0.21
+    ],
+    "box": [
+     0.503,
+     0.01,
+     0.87,
+     1.0
+    ],
+    "sourceSha256": "7ab4564e638a50033b2339b7b00e270c63c250c3c55e7ee1e77b9eabc99f1fff"
+   },
+   "shock": {
+    "face": [
+     0.583,
+     0.087,
+     0.653,
+     0.208
+    ],
+    "box": [
+     0.461,
+     0.01,
+     0.851,
+     1.0
+    ],
+    "sourceSha256": "eecba4f34a8c5fcb6e0baea08b3f5e6971590cf9ea491fc38b0fcb38aa652345"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.595,
+      0.268,
+      0.743,
+      0.396
+     ],
+     "startAt": 0
+    }
+   ]
+  },
+  "maat:v1": {
+   "shockCutout": "npcs/maat/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.597,
+     0.108,
+     0.68,
+     0.262
+    ],
+    "box": [
+     0.531,
+     0.0,
+     0.717,
+     1.0
+    ],
+    "sourceSha256": "877688bedca19192bfc8196eb3231264a4ba9ff0f4fd75ac85f1d4a6e1fb7813"
+   },
+   "shock": {
+    "face": [
+     0.582,
+     0.165,
+     0.658,
+     0.294
+    ],
+    "box": [
+     0.525,
+     0.104,
+     0.836,
+     1.0
+    ],
+    "sourceSha256": "dc733b3d1d70700b63d3f5aa8b189d8cff97db21cf0c56a62f47ae682b09809d"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.559,
+      0.352,
+      0.747,
+      0.517
+     ],
+     "startAt": 0
+    }
+   ]
+  },
+  "nephthys:v1": {
+   "shockCutout": "npcs/nephthys/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.553,
+     0.1,
+     0.615,
+     0.244
+    ],
+    "box": [
+     0.54,
+     0.009,
+     0.751,
+     1.0
+    ],
+    "sourceSha256": "3ffff0f2596960f5066f6573be0d956f7c66c96a2b28b9e55bd3bd70cd9d9ab3"
+   },
+   "shock": {
+    "face": [
+     0.541,
+     0.108,
+     0.6,
+     0.238
+    ],
+    "box": [
+     0.429,
+     0.02,
+     0.891,
+     1.0
+    ],
+    "sourceSha256": "aec3823de4403cb18429485f7c994771ce4a960bc68a8dea5912082aa72feed8"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.45,
+      0.33,
+      0.56,
+      0.5
+     ],
+     "startAt": 0
+    }
+   ]
+  },
+  "anubis:v1": {
+   "shockCutout": "npcs/anubis/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.598,
+     0.105,
+     0.674,
+     0.25
+    ],
+    "box": [
+     0.558,
+     0.0,
+     0.745,
+     1.0
+    ],
+    "sourceSha256": "72e9a2744196b15ea05b164eb7e67abe72ee0c14afa7a79ed7cdcc28fa26dc02"
+   },
+   "shock": {
+    "face": [
+     0.5,
+     0.146,
+     0.561,
+     0.24
+    ],
+    "box": [
+     0.469,
+     0.01,
+     0.733,
+     1.0
+    ],
+    "sourceSha256": "afec55cab4773ee50475dd77f32a8d171d6e6df7ab622d46a69667eda0aee519"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.526,
+      0.338,
+      0.726,
+      0.513
+     ],
+     "startAt": 0
+    }
+   ]
+  },
+  "horus:v1": {
+   "shockCutout": "npcs/horus/shock-cutout-r4.png",
+   "idle": {
+    "face": [
+     0.565,
+     0.13,
+     0.67,
+     0.245
+    ],
+    "box": [
+     0.533,
+     0.0,
+     0.818,
+     1.0
+    ],
+    "sourceSha256": "e29a8bbc00e4dd327fd224b112bb1cc42b4c0b2808b8ea30308585164e962da0"
+   },
+   "shock": {
+    "face": [
+     0.55,
+     0.09,
+     0.645,
+     0.215
+    ],
+    "box": [
+     0.126,
+     0.0,
+     0.762,
+     0.998
+    ],
+    "sourceSha256": "de20b47e8bacd88fe46eb2c9926f24204055a40a51b78d6e04cc7330ef67000d"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.579,
+      0.326,
+      0.785,
+      0.507
+     ],
+     "startAt": 0
+    }
+   ]
+  },
+  "lubu:v1": {
+   "shockCutout": "npcs/lubu/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.585,
+     0.172,
+     0.66,
+     0.278
+    ],
+    "box": [
+     0.393,
+     0.0,
+     0.769,
+     1.0
+    ],
+    "sourceSha256": "f987576d5461c4cfbe7af2ad61d32c1ccf63bec5f725410a66b749df812fd98a"
+   },
+   "shock": {
+    "face": [
+     0.56,
+     0.097,
+     0.6,
+     0.157
+    ],
+    "box": [
+     0.357,
+     0.023,
+     0.818,
+     0.957
+    ],
+    "sourceSha256": "ab759f8cc398d498ea5b0865ab50dfc41039315b0d5ad068b1e74e075348338a"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.505,
+      0.367,
+      0.655,
+      0.501
+     ],
+     "startAt": 0
+    }
+   ]
+  },
+  "zhuge:v1": {
+   "shockCutout": "npcs/zhuge/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.585,
+     0.122,
+     0.66,
+     0.247
+    ],
+    "box": [
+     0.55,
+     0.002,
+     0.734,
+     1.0
+    ],
+    "sourceSha256": "9337ae2b4263c9a4098b8c3273575fb08f5acb5f68c7a17d11c3f2e85259f354"
+   },
+   "shock": {
+    "face": [
+     0.58,
+     0.125,
+     0.66,
+     0.247
+    ],
+    "box": [
+     0.479,
+     0.013,
+     0.834,
+     1.0
+    ],
+    "sourceSha256": "4db769e41f0b939511acf6dc79fecb2bf8211f4e5b5f415250aae0bdeab81692"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.631,
+      0.327,
+      0.768,
+      0.479
+     ],
+     "startAt": 0
+    }
+   ]
+  },
+  "nobunaga:v1": {
+   "shockCutout": "npcs/nobunaga/shock-cutout-r4.png",
+   "idle": {
+    "face": [
+     0.64,
+     0.058,
+     0.68,
+     0.122
+    ],
+    "box": [
+     0.472,
+     0.019,
+     0.816,
+     0.969
+    ],
+    "sourceSha256": "20cd7f65786642d83ee92c602a9f39ce0fd950a2cb0f39a403d4160d07ca07f4"
+   },
+   "shock": {
+    "face": [
+     0.64,
+     0.057,
+     0.68,
+     0.12
+    ],
+    "box": [
+     0.484,
+     0.022,
+     0.85,
+     0.972
+    ],
+    "sourceSha256": "a000faac75bdfe10e065bf62a5b946148381c1b6a12376b6d1383c156d1def9f"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.57,
+      0.16,
+      0.73,
+      0.3
+     ],
+     "startAt": 0
+    }
+   ]
+  },
+  "honda:v1": {
+   "shockCutout": "npcs/honda/shock-cutout-r3.png",
+   "idle": {
+    "face": [
+     0.562,
+     0.097,
+     0.637,
+     0.222
+    ],
+    "box": [
+     0.422,
+     0.0,
+     0.752,
+     1.0
+    ],
+    "sourceSha256": "48b5fb84c0b67dcc999438e99910ed89979c32190f83f88380a723d7556770dd"
+   },
+   "shock": {
+    "face": [
+     0.55,
+     0.088,
+     0.62,
+     0.217
+    ],
+    "box": [
+     0.379,
+     0.0,
+     0.8,
+     1.0
+    ],
+    "sourceSha256": "51a55fa36032f0313fb6fd4d726d9435c3485aeda396d0fda5658fc5411dc953"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.494,
+      0.298,
+      0.665,
+      0.44
+     ],
+     "startAt": 0
+    }
+   ]
+  },
+  "gilgamesh:v1": {
+   "shockCutout": "npcs/gilgamesh/shock-cutout-r4.png",
+   "idle": {
+    "face": [
+     0.575,
+     0.065,
+     0.655,
+     0.203
+    ],
+    "box": [
+     0.576,
+     0.004,
+     0.807,
+     1.0
+    ],
+    "sourceSha256": "abdb38291218c2ef18e180a0d32bcf1030c6faec67ddd774a781b762a7514c1b"
+   },
+   "shock": {
+    "face": [
+     0.575,
+     0.07,
+     0.655,
+     0.2
+    ],
+    "box": [
+     0.507,
+     0.004,
+     0.817,
+     1.0
+    ],
+    "sourceSha256": "e4e4b868652ccc71f0b7554fce37478582de608bdf885c03fd05db9b6117c003"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.594,
+      0.296,
+      0.799,
+      0.46
+     ],
+     "startAt": 0
+    }
+   ]
+  },
+  "pandora:v1": {
+   "shockCutout": "npcs/pandora/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.575,
+     0.075,
+     0.66,
+     0.243
+    ],
+    "box": [
+     0.544,
+     0.007,
+     0.745,
+     1.0
+    ],
+    "sourceSha256": "5634f67698e4f8f403e1424ff9f9262511c7ed3ea9f1605fa7db1c3051bc5952"
+   },
+   "shock": {
+    "face": [
+     0.572,
+     0.07,
+     0.66,
+     0.225
+    ],
+    "box": [
+     0.452,
+     0.006,
+     0.814,
+     1.0
+    ],
+    "sourceSha256": "6e4e3fb5ad93960e1bb662c8bae2950d901f7c2fa469c2b90a29345f09dca365"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.622,
+      0.331,
+      0.766,
+      0.534
+     ],
+     "startAt": 0
+    }
+   ]
+  },
+  "pandora_dark:v1": {
+   "shockCutout": "npcs/pandora_dark/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.54,
+     0.07,
+     0.625,
+     0.235
+    ],
+    "box": [
+     0.497,
+     0.0,
+     0.736,
+     1.0
+    ],
+    "sourceSha256": "3ff726999012565709a58f982ef031a23bb0d6a99cab25a79e83ec270b1901e1"
+   },
+   "shock": {
+    "face": [
+     0.54,
+     0.07,
+     0.625,
+     0.23
+    ],
+    "box": [
+     0.402,
+     0.0,
+     0.766,
+     1.0
+    ],
+    "sourceSha256": "8938ee251114616fd5318459b7be89ab208dc5dfa4361a4bed0ea77f8e01d92c"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.579,
+      0.321,
+      0.721,
+      0.51
+     ],
+     "startAt": 0
+    }
+   ]
+  },
+  "lucifer_angel:v1": {
+   "shockCutout": "npcs/lucifer_angel/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.615,
+     0.1,
+     0.675,
+     0.215
+    ],
+    "box": [
+     0.447,
+     0.0,
+     0.891,
+     1.0
+    ],
+    "sourceSha256": "63c89e2ca5bf94b09c8e97fab69437622aa379f5c1605c528aeb94b7fefb4169"
+   },
+   "shock": {
+    "face": [
+     0.577,
+     0.09,
+     0.627,
+     0.18
+    ],
+    "box": [
+     0.358,
+     0.01,
+     0.865,
+     1.0
+    ],
+    "sourceSha256": "8ed8fd6ebe44744322479172fd6ad6c8204fd8d06c8492d0c236f675109d08d8"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.604,
+      0.29,
+      0.751,
+      0.432
+     ],
+     "startAt": 0
+    }
+   ]
+  },
+  "lucifer_demon:v1": {
+   "shockCutout": "npcs/lucifer_demon/shock-cutout-r3.png",
+   "idle": {
+    "face": [
+     0.661,
+     0.105,
+     0.738,
+     0.232
+    ],
+    "box": [
+     0.481,
+     0.011,
+     0.82,
+     1.0
+    ],
+    "sourceSha256": "ad78ceb622e289fc14fe645a79ec1bbdcc960477067c6b4899f4bb7c32941791"
+   },
+   "shock": {
+    "face": [
+     0.66,
+     0.1,
+     0.738,
+     0.22
+    ],
+    "box": [
+     0.368,
+     0.0,
+     0.928,
+     1.0
+    ],
+    "sourceSha256": "bb888835e427fa520b75563eef734d82d74b49e9ee96f7d73cb4fddc205d4c7b"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.635,
+      0.334,
+      0.811,
+      0.477
+     ],
+     "startAt": 0
+    }
+   ]
+  }
+ },
+ "npcManifestSha256": "719f2db37e1dc7e0959a41cece1984b3efb3b32a251010faf91758a4c080d1e9",
+ "npcManifestR4Sha256": "eb38fbe98868d44c64dc28dc6b59f3177be819affe231741c87a6a6ec3354010",
+ "npcMeasurementComment": "NPC faces use the same manual 0.02 grid/overlay as sins; body boxes use the same measure4 body-core algorithm, not full-body bounds. v2 idle/shock and v3 idle use isnetis. v3 shock isnetis failed (mask max 5); one authorized ToonOut attempt succeeded with the unchanged >127 threshold. Per-segment sourceSha256 pins the original stills. Draconia v4 and Dracolina v1 (10/30): faces read by eye on the same 0.02 grid and checked by overlay; boxes use the same measure4 body-core algorithm on the isnetis mask (maskMax 254, foreground present in all four); no breakout cutout exists for them yet, so the shock plays without the overlay. reactions[i] = the default hot region (fractions of the film frame) and startAt (s) of the manifest's reactions[i]; region = the bounding box of the two bust-wobble ellipses (centre and radius from the wobble scripts' own parameters in the private asset folders, cross-checked against the clip's measured motion box); startAt 0.4 = the wobble clips' own start (T = 0.4 in wobble.py/wobble2.py). Draconia v2 has no reactions.",
+ "lobbyGroups": [
+  {
+   "id": "norse",
+   "label": "北歐",
+   "members": [
+    "freyja:v1",
+    "skadi:v1",
+    "idunn:v1",
+    "hel:v1"
+   ]
+  },
+  {
+   "id": "east",
+   "label": "東方",
+   "members": [
+    "amaterasu:v1",
+    "benzaiten:v1",
+    "change:v1",
+    "zhinu:v1"
+   ]
+  },
+  {
+   "id": "egypt",
+   "label": "埃及",
+   "members": [
+    "isis:v1",
+    "bastet:v1",
+    "sekhmet:v1",
+    "hathor:v1",
+    "maat:v1",
+    "nephthys:v1",
+    "anubis:v1",
+    "horus:v1"
+   ]
+  },
+  {
+   "id": "three-kingdoms",
+   "label": "三國",
+   "members": [
+    "lubu:v1",
+    "zhuge:v1"
+   ]
+  },
+  {
+   "id": "sengoku",
+   "label": "戰國",
+   "members": [
+    "nobunaga:v1",
+    "honda:v1"
+   ]
+  },
+  {
+   "id": "mesopotamia",
+   "label": "美索不達米亞",
+   "members": [
+    "gilgamesh:v1"
+   ]
+  },
+  {
+   "id": "hero-myth",
+   "label": "英雄神話",
+   "members": [
+    "pandora:v1",
+    "pandora_dark:v1"
+   ]
+  },
+  {
+   "id": "angel-demon",
+   "label": "天使／惡魔",
+   "members": [
+    "lucifer_angel:v1",
+    "lucifer_demon:v1"
+   ]
+  }
+ ],
+ "npcManifestBatch25Sha256": "98859d4d1451c798b38ce36cf70deaebf5280d1b0025030bf21d6ba3dfaf0a97",
+ "batch25Comment": "Lobby batch of 25 (11/02): lobbyGroups = the lobby's culture groups in list order, members in the delivery's batch.json order (user decision 11/01, goddess-support/lobby-groups.md). Faces were read by eye on the same 0.02 grid as the sins and checked by overlay (50 stills); boxes = measure4 body-core on the isnetis mask (maskMax 254, foreground present in all 50). The subject point the lobby holds is the centre of each face rectangle (the delivery's own idleSubject/shockSubject were the character-sheet centre and the shock focus, not measured, so they are not used). reactions[0] = the delivery's chest-wobble region and startAt (its chest mask), the clip itself is named by the manifest npcs/lobby-batch25-manifest.json. sourceSha256 = the delivered idle.png/shock.png the numbers were measured on. r2 (11/02): the front desk redid shock.png (background plate + shock cutout = the film's real frame; shock-cutout.png unchanged) and re-drew two chest regions (nephthys, nobunaga). The new stills are tree files npcs/<id>/shock-r2.png (the tree is add-only); shock.box and shock.sourceSha256 were re-measured on them (same isnetis body-core algorithm), shock faces were kept (face crop phase-correlation old vs new still: shift <= 0.5 px for all 25). The delivery's idleSubject/shockSubject now equal our face centres (max difference 0.001). r3 (11/02): the front desk re-delivered 9 shock-cutout.png (alpha only: freyja, amaterasu, sekhmet, horus, gilgamesh, lucifer_demon, honda, change, nobunaga) and re-composited the same 9 shock.png; they are tree files npcs/<id>/shock-cutout-r3.png and shock-r3.png (the tree is add-only), shockCutout points at the r3 cutout, shock.box and shock.sourceSha256 were re-measured on the new stills (same isnetis body-core algorithm); shock faces were kept (face crop old vs new still: identical). The nephthys chest region was redrawn again (side chest). r4 (11/02): the front desk re-delivered 7 cutouts under the new name npcs/<id>/shock-cutout-r4.png (freyja, amaterasu, sekhmet, horus, gilgamesh, change, nobunaga; shock.png unchanged); they are tree files of the same name (the tree is add-only), shockCutout points at them; shock.box and shock.sourceSha256 are unchanged because the stills did not change."
+}

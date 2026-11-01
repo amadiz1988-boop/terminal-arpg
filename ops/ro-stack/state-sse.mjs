@@ -32,7 +32,6 @@ export class StateSseBroker {
     heartbeatMs = 10_000,
     changeCheckMs = 5_000,
     refreshMs = 5_000,
-    maximumViewersPerAccount = 4,
     maximumViewers = 512,
     maximumViewerBufferBytes = 512 * 1024, // P0 (rule 7, rA WFIFO_MAX): cap of a viewer's unsent bytes, see write()
     congestedCloseMs = 30_000, // a viewer still waiting for drain this long is closed (rA stall_time)
@@ -78,8 +77,10 @@ export class StateSseBroker {
     this.heartbeatMs = heartbeatMs;
     this.changeCheckMs = changeCheckMs;
     this.refreshMs = refreshMs;
-    this.maximumViewersPerAccount = maximumViewersPerAccount;
-    this.maximumViewers = maximumViewers;
+    const capacity = Number(maximumViewers);
+    if (!['number', 'string'].includes(typeof maximumViewers) || !/^\d+$/.test(String(maximumViewers)) || !Number.isSafeInteger(capacity) || capacity < 1)
+      throw new RangeError('STATE_SSE_MAXIMUM_VIEWERS must be a positive safe integer');
+    this.maximumViewers = capacity;
     this.minimumLoadIntervalMs = minimumLoadIntervalMs;
     // A command-result wake is a real change signal: its load may follow the previous one after this short gap.
     this.wakeLoadIntervalMs = wakeLoadIntervalMs;
@@ -129,33 +130,18 @@ export class StateSseBroker {
     } else token = null;
     // A last id from another character is no basis for a replay.
     if (lastCid !== null && lastCid !== undefined && lastCid !== '' && Number(lastCid) !== characterId) lastEventId = null;
-    // The limits are judged before anything is taken over: a 429 must not cost the old window its character.
-    // The opt-in viewers this one would replace do not count.
-    const replaced = (viewer) => optIn && viewer.optIn && viewer.characterId === characterId;
-    const sameAccount = [...this.viewers].filter((viewer) => viewer.accountId === Number(accountId) && !replaced(viewer)).length;
-    const error =
-      sameAccount >= this.maximumViewersPerAccount ? 'state_stream_account_limit'
-        : [...this.viewers].filter((viewer) => !replaced(viewer)).length >= this.maximumViewers ? 'state_stream_global_limit' : null;
+    // accountId comes from route authorization, never the query. Keep character ownership exclusive too.
+    // Judge net occupancy before takeFrom: a rejected admission must preserve the old observer.
+    const replaced = (viewer) => viewer.optIn && (viewer.accountId === Number(accountId) || viewer.characterId === characterId);
+    const error = [...this.viewers].filter((viewer) => !replaced(viewer)).length >= this.maximumViewers ? 'state_stream_global_limit' : null;
     if (error) {
       this.metrics.rejected += 1;
       response.writeHead(429, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'retry-after': '30', ...headers });
       response.end(JSON.stringify({ error }));
       return false;
     }
-    // Keep the subscription only across this synchronous replacement, never after the last viewer leaves.
-    const previous = delta && [...this.viewers].find(v => replaced(v) && v.relayAttached);
-    if (previous) this.relay.subscribe(characterId, previous.token);
-    // Same node: newest connection wins, immediately (the hub only matters for other nodes).
-    if (optIn) for (const viewer of [...this.viewers]) if (replaced(viewer)) this.takeFrom(viewer, token);
-    response.writeHead(200, {
-      'content-type': 'text/event-stream; charset=utf-8',
-      'cache-control': 'no-cache, no-store',
-      connection: 'keep-alive',
-      'x-accel-buffering': 'no',
-      ...headers,
-    });
-    response.socket?.setKeepAlive?.(true, 15_000); response.socket?.setNoDelay?.(true); // X06: probe a half-open peer; no Nagle delay
-    response.write(`retry: 5000\n: connected\n\n`);
+    // Only the same cid can lend a temporary relay ref; a different old cid must UNSUB.
+    const previous = [...this.viewers].find(v => replaced(v) && v.characterId === characterId && v.relayAttached);
     const viewer = {
       response, request, query,
       accountId: Number(accountId),
@@ -164,18 +150,32 @@ export class StateSseBroker {
       dirty: false, body: {character: {charId: characterId}}, computing: false, hash: null, lastLoadAt: 0, failures: 0, trailing: null, closed: false,
       delta, wantFull: null, stalledAt: null /* a write returned false (writableNeedDrain) until drain */, relayAttached: false,
     };
-    this.viewers.add(viewer);
-    if (!this.byCharacter.has(characterId)) this.byCharacter.set(characterId, new Set());
-    this.byCharacter.get(characterId).add(viewer);
-    this.metrics.accepted += 1;
-    const close = () => this.close(viewer);
-    response.once?.('close', close);
-    response.once?.('error', close);
-    if (delta) this.attach(viewer, resume && !forceFull ? parseEventId(lastEventId) : null, resume);
-    if (previous) this.relay.unsubscribe(characterId);
-    this.start();
-    void this.flush([viewer]);
-    return true;
+    let retained = false;
+    try {
+      if (request?.aborted || response.destroyed || response.writableEnded) return false;
+      if (previous) { this.relay.subscribe(characterId, previous.token); retained = true; }
+      for (const old of [...this.viewers]) if (replaced(old)) this.takeFrom(old, old.characterId === characterId ? token : null);
+      this.viewers.add(viewer);
+      if (!this.byCharacter.has(characterId)) this.byCharacter.set(characterId, new Set());
+      this.byCharacter.get(characterId).add(viewer);
+      viewer.onClose = () => this.close(viewer);
+      response.once?.('close', viewer.onClose); response.once?.('error', viewer.onClose);
+      request?.once?.('aborted', viewer.onClose);
+      response.writeHead(200, {
+        'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-cache, no-store',
+        connection: 'keep-alive', 'x-accel-buffering': 'no', ...headers,
+      });
+      response.socket?.setKeepAlive?.(true, 15_000); response.socket?.setNoDelay?.(true); // X06: probe a half-open peer; no Nagle delay
+      if (!this.write(viewer, `retry: 5000\n: connected\n\n`)) return false;
+      if (request?.aborted || response.destroyed || response.writableEnded) this.close(viewer);
+      if (!viewer.closed) this.attach(viewer, resume && !forceFull ? parseEventId(lastEventId) : null, resume);
+      if (viewer.closed) return false;
+      this.metrics.accepted += 1;
+      this.start();
+      void this.flush([viewer]);
+      return true;
+    } catch (error) { this.close(viewer); throw error; }
+    finally { if (retained) this.relay.unsubscribe(characterId); }
   }
 
   holderOf(characterId, token) {
@@ -274,10 +274,12 @@ export class StateSseBroker {
     if (accepted === false && viewer.stalledAt === null) {
       viewer.stalledAt = this.clock();
       this.metrics.stalled += 1;
-      response.once?.('drain', () => {
+      viewer.onDrain = () => {
+        if (viewer.closed) return;
         viewer.stalledAt = null;
-        if (!viewer.closed && viewer.dirty) void this.flush([viewer]);
-      });
+        if (viewer.dirty) void this.flush([viewer]);
+      };
+      response.once?.('drain', viewer.onDrain);
     }
     return true;
   }
@@ -303,6 +305,15 @@ export class StateSseBroker {
     const entry = this.latency.get(hop) ?? { n: 0, sum: 0, max: 0 };
     entry.n += 1; entry.sum += ms; entry.max = Math.max(entry.max, ms);
     this.latency.set(hop, entry);
+  }
+
+  // Chat is an account-scoped projection, sent only after accepted state updates have reached its gate.
+  publishChatReadiness(characterId, capabilities) {
+    for (const viewer of this.byCharacter.get(characterId) ?? []) {
+      if (!viewer.delta || viewer.closed) continue;
+      this.write(viewer, encodeSseEvent({event: 'social', data: {v: 1, t: 'social', cid: characterId,
+        characterId, capabilities: capabilities(viewer)}}));
+    }
   }
 
   // Index by character: one full visits only its viewers, with no global recompute fan-out.
@@ -359,7 +370,7 @@ export class StateSseBroker {
     for (const viewer of [...this.viewers]) if (viewer.sessionHash === sessionHash) this.close(viewer);
   }
 
-  close(viewer) {
+  close(viewer, endResponse = true) {
     if (viewer.closed) return;
     viewer.closed = true;
     viewer.loadController?.abort(new Error('state_load_closed'));
@@ -370,6 +381,8 @@ export class StateSseBroker {
     siblings?.delete(viewer);
     if (!siblings?.size) {
       this.byCharacter.delete(viewer.characterId);
+      // In-flight reads retain their closed viewer/abort signal, not a reusable cid generation.
+      this.bodyGen.delete(viewer.characterId);
       this.reportedMisses.delete(viewer.characterId);
       this.safetyPending.delete(viewer.characterId); this.safetySuspect.delete(viewer.characterId);
       this.fingerprints.delete(viewer.characterId);
@@ -378,8 +391,11 @@ export class StateSseBroker {
       if (wakeState && !wakeState.running) { clearTimeout(wakeState.timer); this.wakeReads.delete(viewer.characterId); }
       this.wakeQueue.delete(viewer.characterId);
     }
+    for (const [event, listener] of [['close', viewer.onClose], ['error', viewer.onClose], ['drain', viewer.onDrain]])
+      if (listener) viewer.response.removeListener?.(event, listener);
+    if (viewer.onClose) viewer.request?.removeListener?.('aborted', viewer.onClose);
     this.detach(viewer);
-    if (!viewer.response.writableEnded) viewer.response.end();
+    try { if ((endResponse || viewer.stalledAt !== null) && !viewer.response.writableEnded) viewer.response.end(); } catch { viewer.response.destroy?.(); }
     // A reader still waiting for drain (byte cap, 30 s stall, takeover, logout ...) is cut off like rA set_eof: its queued bytes go with
     // the socket instead of staying in an ended, undrained response outside every viewer limit.
     if (viewer.stalledAt !== null) viewer.response.destroy?.();

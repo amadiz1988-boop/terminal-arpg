@@ -35,6 +35,11 @@
   "supplyWeight": ["supplyWeight"]
  },
  "text": {
+  "WATCH_LIMIT": "每類最多關注 10 筆，請先移除其他關注",
+  "WATCH_TARGET_NOT_FOUND": "找不到這筆關注標的，請重新選擇",
+  "MAIL_PROTECTED_OR_MISSING": "信件尚有未領附件或已不存在",
+  "WEB_COMMAND_EXPIRED": "這次操作等候過久，尚未執行，請重新操作",
+  "WEB_COMMAND_FAILED": "操作失敗，請再試一次",
   "COMMAND_NOT_DELIVERED": "沒有送達，請再試一次",
   "nothing_to_stop": "目前沒有進行中的掛機。",
   "ownership_conflict": "角色目前由其他控制來源持有",
@@ -590,6 +595,8 @@
   "DEATH_RESPAWN_IDLE": "角色已在存檔點復活，沒有自動返回，請再開始掛機",
   "DEATH_RETURN_BLOCKED": "死亡後無法返回掛機地圖，請核對位置與設定後再開始",
   "INVENTORY_MAJOR_OVERWEIGHT": "負重超過九成，已暫停攻擊，請整理背包，重量降下後會自動繼續",
+  "INVENTORY_STOP_PICKUP_SLOTS": "背包空格已滿，暫停撿取物品，請先整理背包",
+  "INVENTORY_STOP_PICKUP_WEIGHT": "負重已達撿取上限，暫停撿取物品，請先整理背包",
   "AUTO_FARM_RESTORE_INVALID": "重啟後掛機設定無法還原，請重新設定後再開始",
   "FARM_RESTORE_INVALID": "保存的掛機設定無法讀取，請重新設定後再開始",
   "SUPPLY_RESTART_INTENT_INVALID": "重啟後補給設定無法還原，請重新設定後再開始",
@@ -921,11 +928,14 @@
    "ITEM_EXCHANGE_PARAMS_INVALID": "兌換設定無效"
   },
   "mail": {
+   "WEB_COMMAND_EXPIRED": "這次操作等候過久，尚未執行，請重新操作",
+   "WEB_COMMAND_FAILED": "操作失敗，請再試一次",
    "LOADING": "正在讀取信件…",
    "READ_TIMEOUT": "讀取逾時，請按「重新整理」手動再讀一次。",
    "READ_CANCELLED": "已停止讀取。",
    "EMPTY": "信箱是空的",
    "MAIL_TEXT_PENDING": "上次寄信結果待確認，請重新開啟寫信以確認同一封信。",
+   "MAIL_TEXT_DISABLED": "目前只提供系統信件，暫不開放玩家寫信。",
    "AUCTION_COMMAND_PENDING": "上一筆附件領取仍待確認，請稍後重新整理。",
    "AUCTION_READ_MODEL_STALE": "角色資料尚未同步，請重新整理。",
    "AUCTION_WORLD_TREE_REQUIRED": "領取附件需位於世界樹，請先回到世界樹並停止掛機。",

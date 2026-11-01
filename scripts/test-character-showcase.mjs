@@ -240,7 +240,7 @@ for (const [classId, job] of [
   [4, 'acolyte'],
   [5, 'merchant'],
   [6, 'thief'],
-  [21, 'taekwon'],
+  [21, 'crusader'],
   [23, 'supernovice'],
   [24, 'gunslinger'],
   [25, 'ninja'],

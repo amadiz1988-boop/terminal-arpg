@@ -6,6 +6,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {registerHooks} from 'node:module';
+import {HANG_CEILING_MS} from '../../../scripts/lib/hang-ceiling.mjs';
 
 // Exercise the public recovery entry unchanged, including its sealed-record checks.
 // Mutants are loaded in memory, never written into the product tree.
@@ -124,24 +125,24 @@ for(const [name,change,error]of [
   ['corrupt DELETE backup',f=>f.put(f.run+'/backup/'+DELETED,'corrupt'),/BACKUP_CHANGED/],
   ['DELETE current drift',f=>f.put(DELETED,'unowned bytes'),/CURRENT_DRIFT/],
   ['retained inventory drift',f=>f.put(RETAINED,'unowned retained bytes'),/CURRENT_DRIFT/],
-])test('formal recovery refuses '+name,{timeout:30000},async t=>{
+])test('formal recovery refuses '+name,{timeout:HANG_CEILING_MS},async t=>{
   const f=fixture(t);change(f);await assert.rejects(f.recover,error);assert.deepEqual(f.calls,[]);
   assert.equal(fs.existsSync(path.join(f.txRoot,'payload-recovery')),false,'no recovery attempt before complete input validation');
 });
 
-test('DELETE allows absent or exact preimage, never requires a staged DELETE file',{timeout:30000},async t=>{
+test('DELETE allows absent or exact preimage, never requires a staged DELETE file',{timeout:HANG_CEILING_MS},async t=>{
   const f=fixture(t);assert.equal(f.inputs().evidence.length,4);f.put(DELETED,'old retired');assert.equal(f.inputs().evidence.length,4);
   const result=await f.recover();assert.equal(result.result,'PREIMAGE_RESTORED');assert.equal(result.product_promoted,false);
   assert.equal(fs.readFileSync(path.join(f.root,DELETED),'utf8'),'old retired');assert.deepEqual(f.calls,['recover-web-payload']);
   assert.equal(fs.existsSync(path.join(f.root,f.run+'/staged/'+DELETED)),false);
 });
 
-test('only V2 mutation rows require staging and backup, retained inventory stays untouched',{timeout:30000},async t=>{
+test('only V2 mutation rows require staging and backup, retained inventory stays untouched',{timeout:HANG_CEILING_MS},async t=>{
   const f=fixture(t,{stageRetained:false});const result=await f.recover();assert.equal(result.result,'PREIMAGE_RESTORED');
   assert.equal(fs.readFileSync(path.join(f.root,RETAINED),'utf8'),'retained');assert.deepEqual(f.calls,['recover-web-payload']);
 });
 
-test('a success receipt cannot hide an unrestored DELETE preimage',{timeout:30000},async t=>{
+test('a success receipt cannot hide an unrestored DELETE preimage',{timeout:HANG_CEILING_MS},async t=>{
   const f=fixture(t,{omitDeleteRestore:true});await assert.rejects(f.recover,/KRM_FILE_STATE_CHANGED:ops\/ro-stack\/quest-runtime\/runtime.mjs/);
   assert.deepEqual(f.calls,['recover-web-payload']);
 });
@@ -149,7 +150,7 @@ test('a success receipt cannot hide an unrestored DELETE preimage',{timeout:3000
 for(const [name,change]of [
   ['file loss',f=>fs.unlinkSync(path.join(f.root,DELETED))],
   ['file corruption',f=>f.put(DELETED,'changed after recovery')],
-])test('completed recovery replay rejects DELETE '+name+' without redispatch',{timeout:30000},async t=>{
+])test('completed recovery replay rejects DELETE '+name+' without redispatch',{timeout:HANG_CEILING_MS},async t=>{
   const f=fixture(t);assert.equal((await f.recover()).result,'PREIMAGE_RESTORED');
   const receipt=path.join(f.root,f.run+'/payload-recovery-1.receipt.json'),sealed=hash(receipt);
   assert.equal((await f.recover()).result,'PREIMAGE_RESTORED');change(f);
@@ -158,7 +159,7 @@ for(const [name,change]of [
   assert.equal(fs.existsSync(path.join(f.txRoot,'payload-recovery/attempt-2.attempt.json')),false);
 });
 
-test('public apply consumes exact mutation receipt rows and rejects old extra inventory rows',{timeout:30000},async t=>{
+test('public apply consumes exact mutation receipt rows and rejects old extra inventory rows',{timeout:HANG_CEILING_MS},async t=>{
   const f=fixture(t),changes=f.m.release_data.changes;
   const receipt={mode:'DEPLOY',result:'CANDIDATE_ACTIVE',final_state:'CANDIDATE_ACTIVE',health_after:true,rollback_performed:false,
     native_pids_before:[11,12,13],native_pids_after:[11,12,13],files_changed:changes.map(r=>r.path),

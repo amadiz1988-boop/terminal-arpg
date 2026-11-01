@@ -9,7 +9,7 @@ import { requestCommandJson } from '../../command-post.mjs';
 // Final spec 2026-10-15 00:04 / 00:12 Taipei. These are presentation rules;
 // Native still validates eligibility, price, capacity and every value movement.
 export const GACHA_POLICY = Object.freeze({
-  currencyItemId: 60000, poolVersion: 'g8l125-pools-v1',
+  currencyItemId: 60000, poolVersion: 'g8l125-pools-v4',
   sources: Object.freeze(['inventory', 'storage']),
   rates: Object.freeze({ NORMAL: 1, BOSS: 10, MVP: 50 }),
   confirmedCounts: Object.freeze({ NORMAL: 592, BOSS: 60, MVP: 57 }),
@@ -288,4 +288,26 @@ export function createGachaHub({ read, changed = () => {} }) {
       if (was !== onHub()) changed();
     },
   };
+}
+
+// Native full/delta owns the live balance; the entry snapshot only fills the initial gap.
+export function createWalletView({live, entry, coins, coin, current, documentImpl = document}) {
+  let pushedWallet;
+  const render = () => {
+    const balance = live ? pushedWallet ?? entry()?.native?.wallet?.balance : coins();
+    const text = documentImpl.createElement('span');
+    text.textContent = Number.isSafeInteger(balance) ? balance.toLocaleString() : '待同步';
+    const nodes = [text], icon = live ? entry()?.native?.wallet?.icon || coin : coin;
+    if (typeof icon === 'string') {
+      const image = documentImpl.createElement('img'); image.src = icon; image.alt = ''; nodes.unshift(image);
+    }
+    documentImpl.querySelector('#wallet').replaceChildren(...nodes);
+  };
+  const apply = pushed => {
+    if (!current() || pushed.character?.charId !== entry()?.charId || !Number.isSafeInteger(pushed.derived?.wallet)) return;
+    if (pushedWallet === pushed.derived.wallet) return;
+    pushedWallet = pushed.derived.wallet;
+    render();
+  };
+  return {render, apply};
 }

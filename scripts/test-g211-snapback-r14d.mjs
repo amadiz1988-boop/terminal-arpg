@@ -51,7 +51,7 @@ async function rig(characters, { brokerOptions = {}, viewersPerCharacter = 1, se
   const checked = [];
   const logs = [];
   const broker = new StateSseBroker({
-    relay, clock, heartbeatMs: 600_000, changeCheckMs: 600_000, minimumLoadIntervalMs: 1000, wakeLoadIntervalMs: 200, maximumViewers: 5000, maximumViewersPerAccount: 5000, maximumConcurrentLoads: 8,
+    relay, clock, heartbeatMs: 600_000, changeCheckMs: 600_000, minimumLoadIntervalMs: 1000, wakeLoadIntervalMs: 200, maximumViewers: 5000, maximumConcurrentLoads: 8,
     loadState: async (viewer) => {
       const cid = viewer.characterId;
       reads.set(cid, (reads.get(cid) ?? 0) + 1);

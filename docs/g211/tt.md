@@ -16,8 +16,7 @@ G8L-211 PK-TT 的 Web 部分（TT-W）。設計出處：`g211-tt-plan/PLAN.md`�
 - `scripts/g211-tt/command-examples.mjs`：每列至少 1 合法、2 不合法範例（只給測試用，不進正式程式）。
 - `scripts/g211-tt/entries.mjs`：A 檢查怎麼走到每列的「真入口」。`wired` 列找不到入口＝`ENTRY_MISSING`（紅，不是跳過）。W-GATE 合併後在這裡補 adapter。
 - `docs/g211/native-contract/*.json`＋`manifest.json`：Native 產生檔的釘選副本（`sync-native-contract.mjs` 複製並寫 manifest，**不准手改**；目錄標 `-text`，位元組不被換行轉換）。
-- 同目錄的 Web 推導檔（`pins.mjs` `DERIVED_FILES`，記在 manifest `derived`）：Native 沒有這張表，由 Web 腳本從 Native 原始碼推出，同樣不准手改、雜湊受檢，sync 不刪它。`standby-reasons.json`＝`live_standby_reason` 會推的全部待機原因（`scripts/g211-tt/extract-standby-reasons.mjs --native <repo> --ref <sha> --write`；`--check` 對 Native 重推比對）。
-- standby 語意比對與 Native PR155 `normalize_contract_owners` 對齊：只移除 `src/...::` 的檔名路徑，各 code 的 sites 以排序多重集合比較，保留 namespace／函式／overload／標籤與重複數量。產生檔仍保留完整 owner 供追溯；Native 副本的位元組與 manifest hash 檢查不變。
+- `standby-reasons.json` 同樣是 Native `tools/pa-command-contract/` 的逐位元組副本，含 codes／sites／coverage；由同一同步器及 manifest.files 管理，不另重推導或正規化。舊 extractor CLI 已退休，既有 parser fixture helpers 僅供歷史測試相容，不再產生或驗證 Native pin（DECISIONS.md:1860）。
 - `scripts/lib/g211-tt/deadlines.mjs`（期限規則：每個理由的負責包、列的 `until` 取最晚、早於負責包＝紅）、`command-page.mjs`＋`scripts/g211-tt/run-command-page.mjs`（A4 的 page fixture 子程序）。
 - `scripts/lib/g211-tt/`：`route-scan`（從程式的請求處理函式讀出 POST／PUT 路由與「走到 Native 指令佇列」，與表雙向比對；不經過 `isPlayerCommandRoute`）、`runner`（A／B／C 檢查）、`table-model`（列完整性、legacy 證據、#260 路由登記對照、Native 動作名與動作值）、`ratchet`、`pins`、`base-ref`（取 origin/main）、`page`（真 state-delta／state-apply 在 node:vm）、`memory-db`、`dashboard-slice`、`reason-text`、`c1-measure`、`mutant`。
 - 測試：`scripts/test-g211-tt-{self,table,routes,commands,fields,reasons,ratchet,deadlines}.mjs`；`npm run test:g211-tt`（已掛在 `test:g211-notify` 後面，所以 CI 與 localci 都會跑）。

@@ -271,6 +271,8 @@ const NATIVE_CASES = [
   ['weight', {weight: [121, 2000]}, ['weight']],
   ['weight max', {weight: [120, 2400]}, ['weight']],
   ['zeny (skill tree checks zeny)', {zeny: 4999}, ['zeny', 'skills']],
+  ['wallet (gacha balance, not zeny)', {wallet: 1234}, ['wallet']],
+  ['wallet zero', {wallet: 0}, ['wallet']],
   ['map', {map: 'geffen'}, ['location', 'minimap', 'music', 'jobRoute']],
   ['x', {x: 151}, ['location', 'minimap']],
   ['y', {y: 181}, ['location', 'minimap']],
@@ -286,6 +288,8 @@ const NATIVE_CASES = [
   ['farm', {farm: {kills: 3, gainB: 10, gainJ: 5}}, ['counters']],
   ['farm base exp gain only', {farm: {gainB: 10}}, ['counters']],
   ['farm job exp gain only', {farm: {gainJ: 5}}, ['counters']],
+  ['derived.farmUpMs (Native milliseconds)', {farm: {upMs: 3723987}}, ['counters']],
+  ['derived.pickups (Native successful pickups)', {farm: {pickups: 7}}, ['loot']],
   ['kills', {kills: 9}, ['counters']],
   ['phase', {phase: 'AUTO_FARM'}, ['afk', 'automation', 'supplyStage']],
   ['rev', {rev: 5}, ['automation']],
@@ -297,6 +301,7 @@ const NATIVE_CASES = [
   ['inv worn ammo amount (skill tree reads it)', {inv: {gen: 2, d: [slot(5, 1750, 199, {eq: 32768})]}}, ['inv:5', 'skills']],
   ['inv unequip weapon (skill tree reads worn weapons)', {inv: {gen: 2, d: [slot(2, 1201, 1)]}}, ['inv:2', 'skills']],
   ['inv new item id', {inv: {gen: 2, d: [slot(7, 607, 1)]}}, ['inv:7', 'invTotal', 'supplyRules']],
+  ['look', {look: [4008,23,1201,1,0,5016,0,8,2,10,1,0]}, ['paperdoll']],
   ['equip refine', {equip: [[2, 1201, 0], [16, 2301, 5], [64, 2401, 0]]}, ['equip:armor']],
   ['equip swap', {equip: [[2, 1201, 0], [16, 2301, 4], [64, 2402, 0]]}, ['equip:shoes', 'paperdoll']],
 ];
@@ -459,6 +464,16 @@ test('row coverage: every cell, Native field and model path has a hand-written c
   BODY_CASES.forEach(([, , , cells]) => addCells(cells));
   SERVICE_CASES.forEach(([, , cells]) => addCells(cells));
   COMMAND_CASES.forEach(([, , , cells]) => addCells(cells));
+  for (const [action, receipt, cells] of [
+    ['web_mail_read', {mailId: 11, isRead: true, unread: 0}, ['mailMeta']],
+    ['web_mail_star', {mailId: 11, isStarred: true, unread: 1}, ['mailMeta']],
+    ['web_mail_delete', {mailId: 11, deleted: true, unread: 0}, ['mailMeta']],
+    ['web_watch_add', {kind: 'market', id: 21, enabled: true, count: 1}, ['watchMeta']],
+    ['web_watch_remove', {kind: 'orders', id: 22, enabled: false, count: 0}, ['watchMeta']],
+  ]) {
+    expectCells(new Set(StateApply.commandCells({commandId: 'meta', charId: 7, status: 'CONFIRMED', action, receipt})), cells, action);
+    addCells(cells);
+  }
   for (const cell of Object.keys(StateApply.CELLS)) if (!named.has(cell)) assert.fail(`UNTESTED_ROW:cell ${cell}`);
   const fields = new Set([...NATIVE_CASES.map(([, f]) => Object.keys(f)).flat(), ...BODY_CASES.map(([, field]) => field).filter(Boolean)]);
   for (const field of Object.keys(StateApply.NATIVE_FIELDS)) if (!fields.has(field)) assert.fail(`UNTESTED_ROW:Native ${field}`);

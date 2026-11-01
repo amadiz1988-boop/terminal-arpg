@@ -136,7 +136,7 @@ test('Native phase supply -> gone preserves supply including overlay -> full/pha
 });
 function assertColdLoading(b) {
   assert.equal(b.status(), '');
-  assert.equal(b.c.document.title, '');
+  assert.equal(b.c.document.title, '鬼島傳說');
   assert.equal(b.c.$('#status').hidden, true);
   assert.equal(b.c.$('#automationNotice').textContent, '正在讀取角色即時狀態');
   assert.equal(b.c.$('#start').disabled, true);

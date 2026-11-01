@@ -6,6 +6,7 @@ import {test} from 'node:test';
 import {spawnSync} from 'node:child_process';
 import {dashboardManifestArgs,readDashboardEntryParameters,assertDashboardEntryArguments} from '../krm-dashboard-entry.mjs';
 import {classifyToolingDiff} from '../krm-tooling-continuation.mjs';
+import {HANG_CEILING_MS} from '../../../scripts/lib/hang-ceiling.mjs';
 
 const root=fs.mkdtempSync(path.join(os.tmpdir(),'krm-entry-contract-'));
 const options={manifest:'manifest.json',root:'C:/isolated',owner:'fixture-owner',transactionId:'fixture-tx',v2:true};
@@ -26,7 +27,7 @@ try {
   });
   await test('real Web-only PowerShell payload uses the owned run root, tuple receipts and rollback preimages',{skip:process.platform!=='win32'},()=>{
     const script=new URL('./test-krm-web-dashboard.ps1',import.meta.url).pathname.replace(/^\/([A-Za-z]:)/,'$1');
-    const r=spawnSync('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File',script],{windowsHide:true,encoding:'utf8',timeout:30000});
+    const r=spawnSync('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File',script],{windowsHide:true,encoding:'utf8',timeout:HANG_CEILING_MS});
     assert.equal(r.status,0,r.stderr||r.stdout);assert.equal(JSON.parse(r.stdout.trim()).pass,true);
   });
   await test('the real entry supports every deploy, rollback, continuation, recovery and KRM caller',{skip:needsWindowsPowerShell},()=>{
@@ -46,7 +47,7 @@ try {
   await test('actual PowerShell binding rejects the unsupported V2 argument before entering its body',{skip:needsWindowsPowerShell},()=>{
     const file=fixture('missing-v2',common);
     const result=spawnSync('powershell.exe',['-NoProfile','-File',file,...dashboardManifestArgs(options)],{
-      windowsHide:true,encoding:'utf8',timeout:10000});
+      windowsHide:true,encoding:'utf8',timeout:HANG_CEILING_MS});
     assert.notEqual(result.status,0);
     assert.match(result.stderr,/NamedParameterNotFound/);
     assert.doesNotMatch(result.stderr,/DEPLOYMENT_BODY_MUST_NOT_EXECUTE/);

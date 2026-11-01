@@ -11,6 +11,7 @@ import { commandWriteGrant, enqueueCommand, withRegisteredCommand } from './fixt
 import { serverCommandGrant } from '../ops/ro-stack/command-gate.mjs';
 import { allocationPayload } from '../ops/ro-stack/command-admission.mjs';
 import { SERVER_AGENT_OWNER } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
+import { createSessionCapabilityCache } from '../ops/ro-stack/session-capability-cache.mjs';
 import { activeRequestIntent, requestIntent, withRequestIntent } from '../ops/ro-stack/command-request-intent.mjs';
 import { buildCommandView, commandViewSql, parseCommandViewRows, createCommandResultPush } from '../ops/ro-stack/command-result-push.mjs';
 import { validCommandFrame } from '../ops/ro-stack/pa-notify-relay.mjs';
@@ -115,7 +116,12 @@ function harness() {
   const push = createCommandResultPush({ sql: db.sql, broker,
     conflictError: () => new HttpError(409, 'idempotency_conflict'), log() {} });
   const forbiddenWait = () => assertHandlerNativeWaitAllowed('waitForResetCommand');
-  const context = { HttpError, createHash, randomUUID, activeRequestIntent, buildCommandView, commandWriteGrant, enqueueCommand, allocationPayload, SERVER_AGENT_OWNER,
+  const sessionCapabilities = createSessionCapabilityCache({ load: viewer => {
+    assert.deepEqual(viewer, account, 'only the explicit fixture account/character is bound');
+    return { controlOwner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT', resident: true, rolloutAllowed: true };
+  } });
+  const ready = sessionCapabilities.connect(account);
+  const context = { HttpError, createHash, randomUUID, activeRequestIntent, buildCommandView, commandWriteGrant, enqueueCommand, allocationPayload, SERVER_AGENT_OWNER, sessionCapabilities,
     sql: db.sql, escapeSql: text => String(text).replaceAll("'", "''"), commandResultPush: push, stateSseBroker: broker,
     farmOperations: { assertCurrent() {} },
     ownershipActions: new Set(['allocate_stat_point', 'world_map_teleport', 'stop_farm']), rolloutGatedActions: new Set(),
@@ -129,7 +135,8 @@ function harness() {
       db.nativeWakes++;
       return { then() { throw new Error('HTTP acceptance must not await the Native wake/result'); } };
     } };
-  const queue = runInNewContext(section('function buildAgentCommandInsertSql(', '\nawait sql(`CREATE TABLE IF NOT EXISTS web_sessions (') + '\nqueueOwnershipCommand', context);
+  const rawQueue = runInNewContext(section('function buildAgentCommandInsertSql(', '\nawait sql(`CREATE TABLE IF NOT EXISTS web_sessions (') + '\nqueueOwnershipCommand', context);
+  const queue = async (...args) => { await ready; return rawQueue(...args); };
   const inRequest = (body, viewer, execute) => runWithHandlerNativeWaitContext({ mode: 'test', onViolation: e => violations.push(e) },
     () => withRegisteredCommand(body.action, () => withRequestIntent(requestIntent(viewer, body, '/api/ro/agents/7/ownership/commands'), execute)));
   const post = (body, viewer = account) => inRequest(body, viewer, async () => {
@@ -144,6 +151,7 @@ function harness() {
   const submit = (body, trustedPayload, viewer = account) => inRequest(body, viewer,
     () => queue(viewer, 7, body, trustedPayload));
   const reply = (path, browserBody, resolve) => runWithHandlerNativeWaitContext({ mode: 'test', onViolation: e => violations.push(e) }, async () => {
+    await ready;
     const routeSource = path === '/api/automation'
       ? section("    if (url.pathname === '/api/automation' &&", "    return json(response, 404, { error: 'not_found' });")
       : section("    if (url.pathname === '/api/grind-target' &&", "    if (url.pathname === '/api/world-map-teleport' &&");
@@ -154,7 +162,7 @@ function harness() {
       // Resolver boundary only: test resolved v2 intents without pretending this checkout's old resolver produces them.
       queueCanaryAutomation: resolve, queueManualRainbowIntent: resolve,
       // W-HUNT-a: the SERVER_AGENT branch is the one admission now; the same resolver boundary stands behind it.
-      OPENKORE_OWNER: 'OPENKORE', sessionCapabilities: { read: () => ({ controller: 'SERVER_AGENT' }) }, commandRow: id => ({ id }),
+      OPENKORE_OWNER: 'OPENKORE', sessionCapabilities, commandRow: id => ({ id }),
       commandAdmission: { admitCommandRow: (row, viewer, body) => row.id === 'farm.start'
         ? resolve(viewer, null, body) : resolve(viewer, body.mapId, 'farm', body.commandId) },
       // Do not grant a legacy Native-wait permit: any wait beneath this seam still fails the real test-mode guard.

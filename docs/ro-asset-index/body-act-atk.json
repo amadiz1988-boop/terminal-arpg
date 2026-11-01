@@ -1,0 +1,8620 @@
+{
+ "schema": "body-act-atk-1",
+ "source": {
+  "manifestSha256": "dfcbb9a05970b2591035491c1e6bb07a3cef5b9ff070e7dbe98ef5ef35a78538",
+  "manifestRows": 241604,
+  "actCount": 111450
+ },
+ "motions": {
+  "attack1": 5,
+  "attack2": 10,
+  "attack3": 11
+ },
+ "note": "只記 ACT 事實；武器→ATTACK1/2/3 的選擇是 RBL DB/Jobs/WeaponAction.js，不在本檔。",
+ "categoryCensus": {
+  "body": {
+   "acts": 1075,
+   "withAtkPlaceholder": 0,
+   "withAttackWav": 129
+  },
+  "effect": {
+   "acts": 240,
+   "withAtkPlaceholder": 13,
+   "withAttackWav": 4
+  },
+  "homun": {
+   "acts": 21,
+   "withAtkPlaceholder": 16,
+   "withAttackWav": 0
+  },
+  "item": {
+   "acts": 10788,
+   "withAtkPlaceholder": 0,
+   "withAttackWav": 299
+  },
+  "job-dir": {
+   "acts": 5419,
+   "withAtkPlaceholder": 0,
+   "withAttackWav": 100
+  },
+  "monster": {
+   "acts": 1806,
+   "withAtkPlaceholder": 1268,
+   "withAttackWav": 26
+  },
+  "npc": {
+   "acts": 1419,
+   "withAtkPlaceholder": 281,
+   "withAttackWav": 17
+  },
+  "other": {
+   "acts": 5134,
+   "withAtkPlaceholder": 1,
+   "withAttackWav": 4
+  },
+  "robe": {
+   "acts": 84234,
+   "withAtkPlaceholder": 0,
+   "withAttackWav": 6214
+  },
+  "shield": {
+   "acts": 1314,
+   "withAtkPlaceholder": 0,
+   "withAttackWav": 135
+  }
+ },
+ "voiceCensus": {
+  "damage_acolyte_female.wav": [
+   "data\\sprite\\몬스터\\gm_hinalle.act@data0.grf",
+   "data\\sprite\\몬스터\\gm_woman.act@data0.grf"
+  ],
+  "damage_archer_female.wav": [
+   "data\\sprite\\npc\\4_aira.act@data0.grf",
+   "data\\sprite\\npc\\4_ezella.act@data0.grf",
+   "data\\sprite\\npc\\4_kuluna.act@data0.grf",
+   "data\\sprite\\npc\\4_lune.act@data0.grf",
+   "data\\sprite\\npc\\4_mallina.act@data0.grf",
+   "data\\sprite\\npc\\4_morin.act@data0.grf",
+   "data\\sprite\\npc\\4_nasarin.act@data0.grf",
+   "data\\sprite\\몬스터\\aira.act@data0.grf",
+   "data\\sprite\\몬스터\\ezella.act@data0.grf",
+   "data\\sprite\\몬스터\\kuluna.act@data0.grf",
+   "data\\sprite\\몬스터\\lune.act@data0.grf",
+   "data\\sprite\\몬스터\\mallina.act@data0.grf",
+   "data\\sprite\\몬스터\\morin.act@data0.grf",
+   "data\\sprite\\몬스터\\nasarin.act@data0.grf"
+  ],
+  "damage_magician_female.wav": [
+   "data\\sprite\\몬스터\\md_ed_lgthighguard.act@data0.grf"
+  ],
+  "damage_male.wav": [
+   "data\\sprite\\몬스터\\gm_men.act@data0.grf",
+   "data\\sprite\\몬스터\\gm_phoenix.act@data0.grf",
+   "data\\sprite\\몬스터\\gm_say.act@data0.grf",
+   "data\\sprite\\몬스터\\gm_smokie.act@data0.grf",
+   "data\\sprite\\몬스터\\md_ed_eremes.act@data0.grf"
+  ],
+  "die_male.wav": [
+   "data\\sprite\\몬스터\\md_ed_eremes.act@data0.grf"
+  ],
+  "die_swordman_female.wav": [
+   "data\\sprite\\몬스터\\md_ed_lgthighguard.act@data0.grf"
+  ]
+ },
+ "bodies": {
+  "data\\sprite\\인간족\\몸통\\남\\abyss_chaser_riding_남.act@data0.grf": {
+   "actSha256": "5aa4e0a0025a0f356c6578eef586a2231bbd614ea26aa65b7a7a72051d13a6bc",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\abyss_chaser_남.act@data0.grf": {
+   "actSha256": "4f09e0088842280df3b8a149e90495f0692003de74f445334c2c014eaa9cc867",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\arch_mage_riding_남.act@data0.grf": {
+   "actSha256": "d39b7f02d27547df6fc5caf29950698fbb89dc7fb68a446f3f97173d6db2ade1",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\arch_mage_남.act@data.grf": {
+   "actSha256": "322c50b54d8b8fb0a32f4684ae3a8386a914d6aaae5764ac99603c6457a9adb6",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\arch_mage_남.act@data0.grf": {
+   "actSha256": "10a49215a57c59ea5117ecce8b6ae72781f361e152230a75f595e4ae0d90c24e",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\biolo_riding_남.act@data0.grf": {
+   "actSha256": "75d3bce2e0fe2fa0acf874d5e9028ed0fc692c50238477feec0639238cd55a64",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\biolo_남.act@data.grf": {
+   "actSha256": "be5fcd4371815b015aade9d5b11f2e0eebd387030900f04cca613446735d257e",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\biolo_남.act@data0.grf": {
+   "actSha256": "62eddade24758ad614e5273ec3d251d1cea6a3c8c2b33a48994bd1bd5989d0be",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\cardinal_riding_남.act@data0.grf": {
+   "actSha256": "df19cf5d16590003e47e97f0c16cae41d0da30fc0aebcbe5a782ce67fa405bd7",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\cardinal_남.act@data.grf": {
+   "actSha256": "c99d938a4cd7b62b5c8aff95a1ee472946443f57228ad5cce0d43dd3590d4f12",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\cardinal_남.act@data0.grf": {
+   "actSha256": "f01b98e59a000424af75c97248c035677f80913a9373b3cd723964ff846e1f9c",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\dragon_knight_chicken_남.act@data0.grf": {
+   "actSha256": "edf67d0b0a0b94f96422f6d2c5190a250054064c54bf07f8d4604290cb0cd1ed",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\dragon_knight_riding_남.act@data0.grf": {
+   "actSha256": "d4279c04809d14af8e48d65a4139fc26889a5b3a2b03ec0743622aeeecd2a896",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\dragon_knight_남.act@data.grf": {
+   "actSha256": "4e0489d1de7d5634a83a3df3da68d12283bbcf54e5a1de8b32a3b4cde825fc90",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\dragon_knight_남.act@data0.grf": {
+   "actSha256": "d47d674fa2bd3c5f138efdb9a2f577e2585285a9d593f7fc98e05ec26447d34d",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\elemetal_master_riding_남.act@data0.grf": {
+   "actSha256": "96d0112c20458df1426d190ee8d40f7de57d2257454caf38f5bd670a0b50fd4d",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\elemetal_master_남.act@data.grf": {
+   "actSha256": "56bd5fb8cacab8832dd292be1e40a232eb778707b04adce827065ce8d1358eab",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\elemetal_master_남.act@data0.grf": {
+   "actSha256": "c6fea8eda7d49d8dd05664926c4db8807c750519d67edcd8eccd1358b0c649a3",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\frog_kagerou_남.act@data0.grf": {
+   "actSha256": "1e9d8ca6029c26f16ae042d9ba253b9008429ad15719735a9583c42f85128da5",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\frog_oboro_남.act@data0.grf": {
+   "actSha256": "730fe2df0cf8d9300a2e87031b3f97daaaa03418bbd59250cc2431f79f5a3ed1",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\hyper_novice_riding_남.act@data.grf": {
+   "actSha256": "49b302f623d7e67ac7f58b736f8ebb43b0784144fbc1b0988f2661c81a96ce29",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\hyper_novice_riding_남.act@data0.grf": {
+   "actSha256": "560a466000c83e312f83885bcb04450a53a964bbaa262726dcb12c7b2346369f",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\hyper_novice_남.act@data0.grf": {
+   "actSha256": "4062cda89781664e16a75686c1bbd34ab851c1138307f78e243248c1fdb73d28",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\imperial_guard_chicken_남.act@data0.grf": {
+   "actSha256": "db659705f4958fa5999bad53625e8253f2e792af7e0dbaf569eeec6a53eb4e27",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 237.5,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": [],
+    "dirDiff": {
+     "2": {
+      "frames": 8,
+      "frameMs": 237.5,
+      "events": []
+     },
+     "3": {
+      "frames": 8,
+      "frameMs": 237.5,
+      "events": []
+     },
+     "4": {
+      "frames": 8,
+      "frameMs": 237.5,
+      "events": []
+     },
+     "5": {
+      "frames": 8,
+      "frameMs": 237.5,
+      "events": []
+     }
+    }
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\imperial_guard_riding_남.act@data0.grf": {
+   "actSha256": "616a325450a2f98b8967521dbd45370569de8b932f27675296d681b97895bb09",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\imperial_guard_남.act@data.grf": {
+   "actSha256": "b5063fa9883f6d45f03bd0f06bc4593517223f0020bc930370e6f11321365dd1",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\imperial_guard_남.act@data0.grf": {
+   "actSha256": "d7e704e1e75a3b5920a64340707a852c665cfe95d5a9465385886f298a6ec123",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\inquisitor_riding_남.act@data0.grf": {
+   "actSha256": "a0d3373ddb88d6925fd0d706d233726badb58ddb325def2db63c81892d2e30c2",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\inquisitor_남.act@data.grf": {
+   "actSha256": "0081a21b97f6c048bad6e931d7532ce62a0b0e55fb288d1fd58a3065835678ef",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\inquisitor_남.act@data0.grf": {
+   "actSha256": "a5c4a4d2bbfc420aef5210187487db039ded9fde3c0131db41e307d603b301f0",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\kagerou_남.act@data0.grf": {
+   "actSha256": "e61246f1a5982765197bbbc445c7472cbca757da40049436c97b9ed30a7c0781",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\meister_madogear1_남.act@data0.grf": {
+   "actSha256": "5d7c062940a36f619dd5f01b5b62e9726cb62dfd2ca9a09d026a23d0b08f1f77",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\meister_madogear2_남.act@data0.grf": {
+   "actSha256": "3e8a0ff002e7136e1a606933673b36df1e6a986a71b9b28c7b2edbe7a5831c83",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\meister_riding_남.act@data0.grf": {
+   "actSha256": "1c3f7a81e3151d0d45b05f156d69976adcfc837b7b9d2e00fe7ab2a5480bfd9f",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\meister_남.act@data.grf": {
+   "actSha256": "d2974f74fd873f8dce3e81eff6b3ea73cf0965116111b48ce6e6ecaf8742faf3",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\meister_남.act@data0.grf": {
+   "actSha256": "09b77ca5ee909bf6653ee834a59534c88e954c71be330afe6f4ff365ad15a3be",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\night_watch_riding_남.act@data0.grf": {
+   "actSha256": "9baac09473162a29c066889112c1e0548228301e14f0049368b908a86d840211",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\night_watch_남_권총.act@data0.grf": {
+   "actSha256": "cb42bc59d099157a49338dbb3e2e52d9472a8b023165b7c8013c9374fcd63023",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\night_watch_남_기관총.act@data0.grf": {
+   "actSha256": "7bd9458fdd098fdd4e611d355acb97130806976aff486d95250a5d92f9525879",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\night_watch_남.act@data0.grf": {
+   "actSha256": "d3e9aaa865923eb3ae2e7e4be33f704b40a6c2f09a4bd26e33cf828e5143819e",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\oboro_남.act@data0.grf": {
+   "actSha256": "d84b520644a4f5c0f7ff842b3d3438c9c88acefb0471e68d43e96fb4e9262bc4",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\peco_rebellion_남.act@data0.grf": {
+   "actSha256": "101945114163e1ab759f68e9d7204b40b76aa332940daa474441cca370ef482b",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\rebellion_남_권총.act@data0.grf": {
+   "actSha256": "cb42bc59d099157a49338dbb3e2e52d9472a8b023165b7c8013c9374fcd63023",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\rebellion_남_권총광.act@data0.grf": {
+   "actSha256": "c17e239df2054d5ddd09a7ad2ff5785f8e4576e4a82209b02abef4b8a944e4c8",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\rebellion_남_기관총.act@data0.grf": {
+   "actSha256": "7bd9458fdd098fdd4e611d355acb97130806976aff486d95250a5d92f9525879",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\rebellion_남_기관총광.act@data0.grf": {
+   "actSha256": "848c0f09902390bc043a4e06369bf1f87330e37e41b321395f7a8af04ee7f5af",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\rebellion_남.act@data0.grf": {
+   "actSha256": "364432dc092f171717b8a86d4a17960fff5ff29b52ea835ffcd283ca58668d7f",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\shadow_cross_riding_남.act@data0.grf": {
+   "actSha256": "3c8ee376b3acda24c4533163762753973a8a1655214268b63f9d66bee59104e2",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\shadow_cross_남.act@data0.grf": {
+   "actSha256": "51f4966cfc133dca8e52e9c4136e648f06035741faeb6223a79af99e42f1f42b",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\shinkiro_riding_남.act@data0.grf": {
+   "actSha256": "d06aeb0cbd070650c49a8b82700256d36abb471ec072b413e01f9ed4704e2efa",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\shinkiro_남.act@data0.grf": {
+   "actSha256": "a916004d0a3a720c8bd6ed6d33def01e2a13d45da59e5c647033fb07b855ac80",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\sky_emperor_riding_남.act@data0.grf": {
+   "actSha256": "1a259da949d51d4787960ca682387512dab04d751b8e1d0789ef28087104d090",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\sky_emperor_남.act@data0.grf": {
+   "actSha256": "34c1676425c4cbb9a1363efdd2d1577ad2efe7d435d49d221d307f6b27b958d2",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\sky_emperor2_남.act@data0.grf": {
+   "actSha256": "31ad3b8d9d685f1e6b1ffd7daae39fcaf382216527bfdf6b1fa347ea61cfad4a",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\soul_ascetic_riding_남.act@data0.grf": {
+   "actSha256": "a683f718e31ce6cf0f267defe91fab9c17f229d8aa6df074012577f7a5d4bbb2",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\soul_ascetic_남.act@data0.grf": {
+   "actSha256": "1bbec41f211026e981248b91747ff3b5e695d81dd1eeeff813eb7f957ef7ee77",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\troubadour_riding_남.act@data0.grf": {
+   "actSha256": "a91c81d2613ccd3458ed13236cab2a3655ad26ab4c649f9d2a78ac0ba7a203fe",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\troubadour_남.act@data0.grf": {
+   "actSha256": "a8a475fd669749db7a4ff57ac1eebe91ad1168af2996dce9c2ad7741c6d93240",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\windhawk_riding_남.act@data0.grf": {
+   "actSha256": "14c8b08ebe243770705e6700c4e9d2034911bc0836cb12a817b102be509c6511",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\windhawk_남.act@data0.grf": {
+   "actSha256": "9ce3078315883173f06d9daddbddbe2fee0305f02f1e8ccd00715edd6c038b94",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\wolf_windhawk_남.act@data0.grf": {
+   "actSha256": "d1c9885af4e63f76cd8ae29a08865436872dbeec947aeff0dbbc7f5c986f66d3",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 212.5,
+    "events": [],
+    "dirDiff": {
+     "2": {
+      "frames": 9,
+      "frameMs": 200,
+      "events": []
+     },
+     "3": {
+      "frames": 9,
+      "frameMs": 200,
+      "events": []
+     },
+     "4": {
+      "frames": 9,
+      "frameMs": 200,
+      "events": []
+     },
+     "5": {
+      "frames": 9,
+      "frameMs": 200,
+      "events": []
+     }
+    }
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 187.5,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\가드_남.act@data0.grf": {
+   "actSha256": "f8c1642025998ecf8d1ceffae5181eb97362e6e5e02b7ba2fa14509f6b6b5c3b",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\건너_남.act@data0.grf": {
+   "actSha256": "5f2fe18943b9ab14daa08d11317226e6c0a369ff9caffeb8b642304941f817ad",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\검사_남.act@data0.grf": {
+   "actSha256": "02cedb5c2c8f3dbaeb692580ca5af56654f6fe36de9a7de30c345a91e17e2891",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 5,
+      "ms": 500,
+      "file": "attack_sword.wav"
+     }
+    ]
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 5,
+      "ms": 500,
+      "file": "attack_spear.wav"
+     }
+    ]
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\검용병.act@data0.grf": {
+   "actSha256": "83c51ab588d24730649c95ddaf08ed6db70af918156378661f70f8947e35ce68",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\결혼_남.act@data0.grf": {
+   "actSha256": "bb93ecbdfff184b6082e9956781e65525551ff6c15d471a91e9ff71a229e98b3",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\구페코크루세이더_남.act@data0.grf": {
+   "actSha256": "958eccc5a7ec1fbf90924980feb7eabc679248917a9a8bd1f4051f557b1cb742",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\궁수_남.act@data0.grf": {
+   "actSha256": "b044ec42728c12e771a64c742bb671914190d7d8bd4c270cfbb29b91dfaca829",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 1,
+      "ms": 100,
+      "file": "attack_bow.wav"
+     }
+    ]
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "attack_short_sword.wav"
+     }
+    ]
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\권성_남.act@data0.grf": {
+   "actSha256": "2de93d6779480e9474368598ff484db591975c357d27fe26cc1e5c1be5b864f8",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\권성융합_남.act@data0.grf": {
+   "actSha256": "c989f4415909d1d37d68511a05b2e52f20f94c1fd88a2f30ec332a2962595bbb",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\권성포링_남.act@data0.grf": {
+   "actSha256": "a8bbadadeb7c2160170288a75a35ad78a6483d8f68dda9bfc68184edc25fcc4a",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\그리폰가드_남.act@data0.grf": {
+   "actSha256": "adfcdc85875c55f0a839907a42ccf648cc5989d1bdb3c4d6459f336ae3b37101",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 237.5,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": [],
+    "dirDiff": {
+     "2": {
+      "frames": 8,
+      "frameMs": 237.5,
+      "events": []
+     },
+     "3": {
+      "frames": 8,
+      "frameMs": 237.5,
+      "events": []
+     },
+     "4": {
+      "frames": 8,
+      "frameMs": 237.5,
+      "events": []
+     },
+     "5": {
+      "frames": 8,
+      "frameMs": 237.5,
+      "events": []
+     }
+    }
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\기사_h_남.act@data0.grf": {
+   "actSha256": "00ae7006681efac18026232ce29cd1a7353a111b3a5915327530c4f951477fed",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "attack_twohand_sword.wav"
+     }
+    ]
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 5,
+      "ms": 500,
+      "file": "attack_spear.wav"
+     }
+    ]
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\기사_남.act@data0.grf": {
+   "actSha256": "02e592e339317078a55be3f2328513a74c5cf2ff7b22b81ca2ab4b8fcd08873f",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "attack_twohand_sword.wav"
+     }
+    ]
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 5,
+      "ms": 500,
+      "file": "attack_spear.wav"
+     }
+    ]
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\길로틴크로스_남.act@data0.grf": {
+   "actSha256": "3cfdf0de5cd99afe91722676c699a194244d889f63735454d7b26d3738e41b49",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\노비스포링_남.act@data0.grf": {
+   "actSha256": "31a3e8cd867b83d327b284ee9350c9f07a7b381a49995ce821f5d801a551985e",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\닌자_남.act@data0.grf": {
+   "actSha256": "e0474948458439cad4c35a2997a132d97629e9f33f11e4de6b289f4a87cf08ec",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\도둑_남.act@data0.grf": {
+   "actSha256": "ab3eff7e93b3d0f59fdfef4a165d8af90d60d1cc7cc71524e59c6fe79bd59673",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "attack_short_sword.wav"
+     }
+    ]
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 3,
+      "ms": 300,
+      "file": "attack_bow.wav"
+     }
+    ]
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\두꺼비닌자_남.act@data0.grf": {
+   "actSha256": "028c810b5527ef4be2ccc526fceab9b41066e7bcf981b25a1491152c0ab0dec4",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\두꺼비소울링커_남.act@data0.grf": {
+   "actSha256": "20afb7a2d00352d398f7625a67b616995208b4a82acc0d7885171eb3ebf5456a",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\드래곤나이트_남.act@data0.grf": {
+   "actSha256": "5b17f338eea858de5e0e105197b8ca78f6eab68ee94ae662e826ecf58554751b",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\레인져_남.act@data0.grf": {
+   "actSha256": "f0d0c1627e58e3639a671acfff0df8278bb8498d99ee47784ceaa0902ac4ee88",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\레인져늑대_남.act@data0.grf": {
+   "actSha256": "d6fafd37582c15998cd197a9849b713ca9486612ededaf46d838b700e7573de2",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 212.5,
+    "events": [],
+    "dirDiff": {
+     "2": {
+      "frames": 9,
+      "frameMs": 200,
+      "events": []
+     },
+     "3": {
+      "frames": 9,
+      "frameMs": 200,
+      "events": []
+     },
+     "4": {
+      "frames": 9,
+      "frameMs": 200,
+      "events": []
+     },
+     "5": {
+      "frames": 9,
+      "frameMs": 200,
+      "events": []
+     }
+    }
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 187.5,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\로그_h_남.act@data0.grf": {
+   "actSha256": "abab12f289630ba6cf084347ef5dba2f9a6fb19461550a9ca3637e41b49faf24",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\로그_남.act@data0.grf": {
+   "actSha256": "9d2c4597a6aa2c09d876ae408a06331a938b17305c6966487e3471176ff065ec",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\로드나이트_남.act@data0.grf": {
+   "actSha256": "12b006d90fe00f89deadc62c6c1508ed5ffd318d8b574569e59e5a360b0cc385",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\로드나이트_남''.act@data0.grf": {
+   "actSha256": "eb365a1683e9ad7497c524be7352707fff525e3fade6bca12d123620ee4080cf",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\로드페코_남.act@data0.grf": {
+   "actSha256": "6ad3d45eca31fb826a07943cf854eba5cef6e572419162abaf96a3f9643e0bbe",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\룬나이트_남.act@data0.grf": {
+   "actSha256": "e30f5a33dfc01cd31a3f68a6ab15ca4d38cdf55a38b9367e10071e6fc5f5a05f",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\룬나이트쁘띠_남.act@data0.grf": {
+   "actSha256": "c3953bf009f8e54c621749e7cb11a56f0cde3630e67c35a50f758bd4664db30f",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\룬나이트쁘띠2_남.act@data0.grf": {
+   "actSha256": "c26bd908829b8d10750a1bfe45bf4fd22cc39fb36451631d0faedd2979f80dcc",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\룬나이트쁘띠3_남.act@data0.grf": {
+   "actSha256": "c26bd908829b8d10750a1bfe45bf4fd22cc39fb36451631d0faedd2979f80dcc",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\룬나이트쁘띠4_남.act@data0.grf": {
+   "actSha256": "c26bd908829b8d10750a1bfe45bf4fd22cc39fb36451631d0faedd2979f80dcc",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\룬나이트쁘띠5_남.act@data0.grf": {
+   "actSha256": "c26bd908829b8d10750a1bfe45bf4fd22cc39fb36451631d0faedd2979f80dcc",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\리벨리온_남.act@data0.grf": {
+   "actSha256": "8108dc4e4c44be40b93053e36299b2b0194aebd8acdbd18b4ef61d7b743136a8",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\마도기어_남.act@data.grf": {
+   "actSha256": "bdd3178c82c038d6133c434dac9013fe419edd7d1f865acc2dbc391a1aa062ca",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\마도기어_남.act@data0.grf": {
+   "actSha256": "50914dbf87e8d6dbc39c3fab77a11b1b4594242cdf61c24a1aefaa84335234e4",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\마도아머_남.act@data0.grf": {
+   "actSha256": "3e8a0ff002e7136e1a606933673b36df1e6a986a71b9b28c7b2edbe7a5831c83",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\마법사_남.act@data0.grf": {
+   "actSha256": "364c92913494e8d9444a28292eeb2965f45b1288d2b694d54b02f44610eb5258",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 5,
+      "ms": 500,
+      "file": "attack_rod.wav"
+     }
+    ]
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "attack_short_sword.wav"
+     }
+    ]
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\몽크_h_남.act@data0.grf": {
+   "actSha256": "6aee42463bb29bbe427163ebce780e5c296e25a7d1228d6a4dab4e9629120334",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\몽크_남.act@data0.grf": {
+   "actSha256": "b152b56ecdc439892eeeec815e788935fd217d683e5aea0da18abe6dfbe5457f",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\몽크알파카_남.act@data0.grf": {
+   "actSha256": "1f1cd81d98b54135dbef063907e14176352face708c2a120ff5ff50d7f61aca9",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\무희바지_남.act@data0.grf": {
+   "actSha256": "39c6bee5c02b5e5f6f8d556e6f041fee4a8d8f69c629fab929d781f16fc9033f",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\미케닉_남.act@data0.grf": {
+   "actSha256": "7a829531794e478603bf3a3e5ab35e4147458e1a89c9e2685b918197e02c6bd4",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\미케닉멧돼지_남.act@data0.grf": {
+   "actSha256": "84f7c71800188f72b7bc70a77df29979f067629b55b259663e494b942991d482",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\민스트럴_남.act@data0.grf": {
+   "actSha256": "3ee733405d155ba11095e1cc4bc8477af04a971b133f97a73e4e9a6a304f52be",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\바드_h_남.act@data0.grf": {
+   "actSha256": "08bf2fa33fbff42608195e527bf2156536ebb47be1fa7bc21b66f7fbadf78811",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\바드_남.act@data0.grf": {
+   "actSha256": "edc94c8a9beae1fcab8d0664bac148cf7f8fe3628b400ab1eb6f11cb975809fd",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\복사알파카_남.act@data0.grf": {
+   "actSha256": "8a014e96d2ca8f8161bb1c2a1c9db6f82548096de6133f105091d05371ffc652",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\사자기사_남.act@data0.grf": {
+   "actSha256": "f33bf459cf395216371ffec5054747c9cb4c7af5935ce76ec84976cf26f6e810",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\사자로드나이트_남.act@data0.grf": {
+   "actSha256": "a6e871129ebb6800d96345f57d5bb882c0b1c21e17a7fd00f505b5cb8a7fac26",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\사자로얄가드_남.act@data0.grf": {
+   "actSha256": "49531985498c376bea5d73529453e7c0cc53d5abb8f27b706810ed5a5ff654a6",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\사자룬나이트_남.act@data0.grf": {
+   "actSha256": "c5e6d00c53e04fa6e078e4d118eba4de6134d65ad90a618fe1ab9bf3d0105806",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\사자크루세이더_남.act@data0.grf": {
+   "actSha256": "17f5e3ef4c979705282f36dc552b7df2581812be25bfc91643841dd47eb6d7c1",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\사자팔라딘_남.act@data0.grf": {
+   "actSha256": "a0be76074e18ccdf4f5bceea44bd4ace42ee7479568d1fc80f244f4d32dac9b9",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\산타_남.act@data0.grf": {
+   "actSha256": "a4f3f74ef01aa6333fdb4ce36159d478c2c7f94a7714410148bac0d73ce1e0ec",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\상인_남.act@data0.grf": {
+   "actSha256": "91a781594a696a405d7f95420e9a68513efcf08208af97bfaa85400d150cd676",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 5,
+      "ms": 500,
+      "file": "attack_axe.wav"
+     }
+    ]
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "attack_short_sword.wav"
+     }
+    ]
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\상인멧돼지_남.act@data0.grf": {
+   "actSha256": "da3789fa0ea86d7c9d8f4e51520d9f6f5894a92f1a3c96dedcb7bd51f34eaa9c",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\성제_남.act@data0.grf": {
+   "actSha256": "23f725abd3c58af4ff028fe63527cfd262b4dddde5c9528083e6fc417cfb0ba0",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\성제융합_남.act@data0.grf": {
+   "actSha256": "a6db93f12559c489b3064d4578515d9e18f89dfd7b82e6999482697ff91dead4",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\성직자_h_남.act@data0.grf": {
+   "actSha256": "ce657f81cf4c428f00ea6496bb538db02a4a9c21a7f66bd7d5147a746b1aade2",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 5,
+      "ms": 500,
+      "file": "attack_mace.wav"
+     }
+    ]
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 5,
+      "ms": 500,
+      "file": "attack_mace.wav"
+     }
+    ]
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\성직자_남.act@data0.grf": {
+   "actSha256": "d6bb7ecada4137b9422d0411ee212f718ef13c2f9d8d70b6c7f83653c3035ac5",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 5,
+      "ms": 500,
+      "file": "attack_mace.wav"
+     }
+    ]
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 5,
+      "ms": 500,
+      "file": "attack_mace.wav"
+     }
+    ]
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\성투사_남.act@data0.grf": {
+   "actSha256": "6cee0277430cad69d903f13283e730b69cabd7d76ce8be7726304ce321244853",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "attack_mace.wav"
+     }
+    ]
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "attack_book.wav"
+     }
+    ]
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\성투사2_남.act@data0.grf": {
+   "actSha256": "771d6e708e59d7d6214db1b050277f34e847af871b69389fb118ef06d79aebf2",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\세이지_h_남.act@data0.grf": {
+   "actSha256": "a520cd29f4b497ef14c3d7c52190bcd40afaca7d02086b60f551ead111b84d7b",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\세이지_남.act@data0.grf": {
+   "actSha256": "b426fd5027aaa29efd27d385526f711397f151bd2803eb680dabb07e9ecf9371",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\소서러_남.act@data0.grf": {
+   "actSha256": "c854917b5beaab47abeaca248bf3e31ec3a7e019f5c4e56aadcac045e8452fe4",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\소울리퍼_남.act@data0.grf": {
+   "actSha256": "19f155643f3592e7578d03b3de44f02e33b385b1f787967d62e744122abb30be",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\소울링커_남.act@data0.grf": {
+   "actSha256": "afad6fb4dec483cf7bf243c5c1134b0f9bdc9949e07ac38da113e97711cbc9de",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\쉐도우체이서_남.act@data0.grf": {
+   "actSha256": "380ee202fb2014f7d76d2efbda71ae9f27222da6e2df51783f16f5c1652e8b7f",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\슈라_남.act@data0.grf": {
+   "actSha256": "064479e7707e2d8eb9bba55eabeb9168d03feb01ce1c855ff3a1be2aa8f12cec",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\슈라알파카_남.act@data0.grf": {
+   "actSha256": "f1db67724a0a4c9e74b2bde82dc90021d08f9ecef4c1b96bfcd1e4015e57b05c",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\슈퍼노비스_남.act@data0.grf": {
+   "actSha256": "b9dcd591f0e0ac3a95421eb05769f734ce9737efd15c1cca031d5e27465bdb64",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\슈퍼노비스포링_남.act@data0.grf": {
+   "actSha256": "8d0a2503c19ffc24632741adfc261d197065a0d7de84281dca6d4f5e16de398f",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\스나이퍼_남.act@data0.grf": {
+   "actSha256": "70d2893d11a0c6b67ea281c55d1b541def0a7351fac481dc7327a0d35c89f380",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\스토커_남.act@data0.grf": {
+   "actSha256": "897118565231ddf1123c1c853c2976134f9216ea9a8cc70b69b4892955a1ce50",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\신페코크루세이더_h_남.act@data0.grf": {
+   "actSha256": "f59cf100341b1d7e7e930868aeef5ab72e79ecdeb35666bd10240afe60979d52",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 237.5,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": [],
+    "dirDiff": {
+     "2": {
+      "frames": 8,
+      "frameMs": 237.5,
+      "events": []
+     },
+     "3": {
+      "frames": 8,
+      "frameMs": 237.5,
+      "events": []
+     },
+     "4": {
+      "frames": 8,
+      "frameMs": 237.5,
+      "events": []
+     },
+     "5": {
+      "frames": 8,
+      "frameMs": 237.5,
+      "events": []
+     }
+    }
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\신페코크루세이더_남.act@data0.grf": {
+   "actSha256": "5929a84ef4e2f8759cd31d4087a99b35718e3b21475f2036755523b5b13322b7",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\아크비숍_남.act@data0.grf": {
+   "actSha256": "aae1d975234ee676b690a80267205f6191c7fce21cfb4222657e48df421b3dee",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\아크비숍알파카_남.act@data0.grf": {
+   "actSha256": "249e494c17a7e675fbe65ae6a770422367eb9ecd53ef408985584dd47b01aa38",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\어세신_h_남.act@data0.grf": {
+   "actSha256": "5d3b5218fda7187f34dd2f7033078c5f6f8014ea17363bbfd30d4ceb2a8949bb",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\어세신_남.act@data0.grf": {
+   "actSha256": "f6e80fec92020702be5d3a9002001e639bae4400e8505e63345fa32cd63525e6",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\어쌔신크로스_남.act@data0.grf": {
+   "actSha256": "41a562431b1c904b633a72eb844eeb29c4adc25a983e9c256391093dff102577",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\여름_남.act@data0.grf": {
+   "actSha256": "ea454488f90c7945fe7af674f3de3b4140cc50163d7bf5b6d13975bbb9fcd0b4",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\여름2_남.act@data0.grf": {
+   "actSha256": "7b60cdde5f7ef0b3e9514dc9db29cc14849db100c53371391dbcacd304c268ad",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\여우마법사_남.act@data0.grf": {
+   "actSha256": "e12308f845103b9ee290da9e4be0a7b3bc347e975e10b9ad833e296bcecd83ef",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\여우세이지_남.act@data0.grf": {
+   "actSha256": "e585da190a794d296cd563450d3c2301e0865085e2c5cf772ced9bdef7a8bb2a",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\여우소서러_남.act@data0.grf": {
+   "actSha256": "21bdac8ca838023d34a321ee6f3d2bcebbd326cc0b7b2219ae0a3ca1df3b2bdd",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\여우워록_남.act@data0.grf": {
+   "actSha256": "fa78db26962f7a79b006f42b8062f11c5eeec472ee4d5d653379fa36e1a5736d",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\여우위저드_남.act@data0.grf": {
+   "actSha256": "384e54461a20ecfb0dde45ec56b1db4c4da2e427d4a8099f6a8125e87e342cfb",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\여우프로페서_남.act@data0.grf": {
+   "actSha256": "82531573bf4d4aac4d1f5eceebe42cf907605f8e33702d06337bc759b6b63083",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\여우하이위저드_남.act@data0.grf": {
+   "actSha256": "8075055c3bd6dbbb3446c4b4e76ca9b9c4aa2464e78db29685c029136763680b",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\연금술사_h_남.act@data0.grf": {
+   "actSha256": "e326091c993094c383756d9409abb9a9d7eef167965390b4fd5a5406b8811c01",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\연금술사_남.act@data0.grf": {
+   "actSha256": "cab74e235ad0c5225ae6df41c5fd015f0d15cfd3b3a84f2b9cc16090f9be8821",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\연금술사멧돼지_남.act@data0.grf": {
+   "actSha256": "0221889555ac99932b6e91719c5a74aeaa6cbe858e20631f1c10ef874bf32080",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\옥토버패스트_남.act@data0.grf": {
+   "actSha256": "9b2a760b7a8b4f8c481b27066d755e8372ffaa3f2599ccdaeaffed9512f7cdbd",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\운영자_남.act@data0.grf": {
+   "actSha256": "cc16d3eb17e40c4b2f9ee9454d3a287907587817680f309bb7715cea1fc4b559",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\운영자2_남.act@data0.grf": {
+   "actSha256": "24caec6b6f45303bbc5ea5e5ada01f46185907068a9df455abc775a1528cd376",
+   "attack1": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\워록_남.act@data0.grf": {
+   "actSha256": "36b312dd13f29b5d929a372914af241dad0135ad997e5255610d9d0e1bdc6bc2",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\위저드_h_남.act@data0.grf": {
+   "actSha256": "3b70782822efe8fb89ac01850d3198e87a895b84763148737ec6ea29a11da49b",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "attack_rod.wav"
+     }
+    ]
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "attack_short_sword.wav"
+     }
+    ]
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\위저드_남.act@data0.grf": {
+   "actSha256": "857d85ca28492e75ef17aa78e4f31e5610d48de357c4e866e96b36072abd0d34",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "attack_rod.wav"
+     }
+    ]
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "attack_short_sword.wav"
+     }
+    ]
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\인퀴지터_남.act@data0.grf": {
+   "actSha256": "06ace76ce07eb5a3abbb5610c1eea67ebf46d3e4d291db816ec2456fa4fd5804",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\제네릭_남.act@data0.grf": {
+   "actSha256": "b4b9f48390b85dee900144825a6ee4656696c965502eb17241edfec3774f69fa",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\제네릭멧돼지_남.act@data0.grf": {
+   "actSha256": "c0b1f425da790f176424b8dc6ff57b004d0d9a307d18f6a7630be4a6539d7834",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\제철공_h_남.act@data0.grf": {
+   "actSha256": "0e54b940fa2d1ab671f425a857b8ccc4b2b929990858c0babb9a8fe9df223926",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "attack_short_sword.wav"
+     }
+    ]
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 3,
+      "ms": 300,
+      "file": "attack_axe.wav"
+     }
+    ]
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\제철공_남.act@data0.grf": {
+   "actSha256": "8939032a646eba71ec16dd607316eaa99f742f942c2be3b3272e430e2264f5d7",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "attack_short_sword.wav"
+     }
+    ]
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 3,
+      "ms": 300,
+      "file": "attack_axe.wav"
+     }
+    ]
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\제철공멧돼지_남.act@data0.grf": {
+   "actSha256": "c410e988ef8aa0d5780ba7e0954c8dc506e6cbaa09e4f3f524b276b315ef36cf",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\창용병.act@data0.grf": {
+   "actSha256": "f169a56a27f48028c89f58b7a36a1a144445e719bbdb81b480fcaccebffe4cd5",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\챔피온_남.act@data0.grf": {
+   "actSha256": "6d8da0d811369368e1679de9955547596abdab8aa77e60b70e4c06a14780667a",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\챔피온알파카_남.act@data0.grf": {
+   "actSha256": "5e41a1b8097e9c03d6fe6ddcbe26951c682cc32d8bf468bebc2ed83fafaebac3",
+   "attack1": {
+    "frames": 6,
+    "frameMs": 100,
+    "events": [],
+    "dirDiff": {
+     "2": {
+      "frames": 5,
+      "frameMs": 100,
+      "events": []
+     },
+     "3": {
+      "frames": 5,
+      "frameMs": 100,
+      "events": []
+     },
+     "4": {
+      "frames": 5,
+      "frameMs": 100,
+      "events": []
+     },
+     "5": {
+      "frames": 5,
+      "frameMs": 100,
+      "events": []
+     }
+    }
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\초보자_남.act@data0.grf": {
+   "actSha256": "dec000e9c806c3b5ffef591e5dbca3743ebeb0854bb00394f85dfe6dce3f31d0",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 5,
+      "ms": 500,
+      "file": "attack_short_sword.wav"
+     }
+    ]
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "attack_sword.wav"
+     }
+    ]
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\켈베로스길로틴크로스_남.act@data0.grf": {
+   "actSha256": "73bb959592a6623c7eb6040f9e4f7ba386bf3fc3572262da71649dc91e22b505",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\켈베로스도둑_남.act@data0.grf": {
+   "actSha256": "2f21877e2caa3795327051edd16a91b30c2310d636e8e0c1d7696ce56d65d6a2",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\켈베로스로그_남.act@data0.grf": {
+   "actSha256": "bb85f214fd008c80eae080b1f037182621e628618fb449b50cb7b9d06b656d00",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\켈베로스쉐도우체이서_남.act@data0.grf": {
+   "actSha256": "a195f36b4a43ec71ed97ff1d2364ef9c3beeeeed7f1ef9951f7e20084e3033aa",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\켈베로스스토커_남.act@data0.grf": {
+   "actSha256": "b7ecfc7d9b8d9d662a4950d7fc3c9031427ceeaf8d3ebe9f43d4610c093fd634",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\켈베로스어쎄신_남.act@data0.grf": {
+   "actSha256": "56b8cc1ca7fa3cb7e652662a84cd08c99ce4f9d99a2de39bb7d60deab8586494",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\켈베로스어쎄신크로스_남.act@data0.grf": {
+   "actSha256": "be9ead51e9c4cb2c380a897eed806bb8912446b75167446fbad06015c64274e8",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\크루세이더_h_남.act@data0.grf": {
+   "actSha256": "57eb6e735d4a58a45ccb2aafaf087c04c77c0bbf30f9b82d881c32a8b1ac89b4",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\크루세이더_남.act@data0.grf": {
+   "actSha256": "02e7ff0a47ec8530f1a9eb2c0a72ec3d42ab60979920201fff4b12dbacc58283",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\크리에이터_남.act@data0.grf": {
+   "actSha256": "bf78ee9cd1b1d75b3e9753541b3b77b69aa796514969d25623de55024fe0c191",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\크리에이터멧돼지_남.act@data0.grf": {
+   "actSha256": "2ab0a77420e2d7ee1dc268c4998f2772ab8939be469fae97a83d7245b7500217",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\클라운_남.act@data0.grf": {
+   "actSha256": "ad48202c43d1b8745a4e6120083f39994a647ce62ed8766efc87ee8ea7c07502",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\타조궁수_남.act@data0.grf": {
+   "actSha256": "7b2c663534a8217cb6e2b9f193bc0586f048ac3d3852a16b962b1cae0b1138ee",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\타조레인져_남.act@data0.grf": {
+   "actSha256": "a43102473a5229d3f8ca1261322b79dcf9a37b384d5e5e9bbe49f04267d0a84a",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\타조민스트럴_남.act@data0.grf": {
+   "actSha256": "2f30422ac17be147e58849f217777fd38d7e10799f84c707b125e14d6395b859",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\타조바드_남.act@data0.grf": {
+   "actSha256": "84b88f865e8ec9da2abbead84769b493e517209ca04f60e7826465c6d528e5e3",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\타조스나이퍼_남.act@data0.grf": {
+   "actSha256": "2ffcf04dc388e57023f525f2c627e00ca80f3c640257a4a17155702f0e9a5873",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\타조크라운_남.act@data0.grf": {
+   "actSha256": "42da9fbddf90f093eb1418d8c3fe4624a9bde696a2f2455f2c1d51e256850325",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\타조헌터_남.act@data0.grf": {
+   "actSha256": "a4678487f75997d890635df641d310615c99bcb4442eea2e6ce2ade775ea07c4",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\태권소년_남.act@data0.grf": {
+   "actSha256": "321d757626b913c7e85b1cb57f2413016f61ad512706dd0cceda055fe4b8dd42",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\태권소년포링_남.act@data0.grf": {
+   "actSha256": "ac3539e95e1384d17b320fcb3ea74feb76a5a8a4966264300ed713eb85911aff",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\턱시도_남.act@data0.grf": {
+   "actSha256": "bb93ecbdfff184b6082e9956781e65525551ff6c15d471a91e9ff71a229e98b3",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\팔라딘_남.act@data0.grf": {
+   "actSha256": "f15eb7cccc19af204e829da5e2fa852f5bd53a2e15c98a65157acdbd111081ba",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\페코rebellion_남.act@data0.grf": {
+   "actSha256": "e5cdcafa99ef02c531fbe202295824cead9641d688ed5ec5416c9e28816decb1",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\페코건너_남.act@data0.grf": {
+   "actSha256": "8118b9339cab7c8d9be87ad709eeb1968842574e931af2d727773e3907467dcd",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\페코검사_남.act@data0.grf": {
+   "actSha256": "4c93c2781d0b4fc5467ff817c2d72c712037f08ef1948f320badd72bff4c67f8",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\페코팔라딘_남.act@data0.grf": {
+   "actSha256": "c670975824d3ee423db6d3aa8e72d641c62f707a401bb1511cf45e5d8e9d0ca7",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\페코페코_기사_h_남.act@data0.grf": {
+   "actSha256": "afc45a211f6efc3a47d90bf96f42c55652671e4dc06a9d34891df29b82098cf0",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "attack_twohand_sword.wav"
+     }
+    ]
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "attack_spear.wav"
+     }
+    ]
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\페코페코_기사_남.act@data0.grf": {
+   "actSha256": "3fed893c89923c3213a1d994783db3eeef37c3e095527899a7d986313a1c4ead",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "attack_twohand_sword.wav"
+     }
+    ]
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "attack_spear.wav"
+     }
+    ]
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\프로페서_남.act@data0.grf": {
+   "actSha256": "a7ecff8e9ff2f33a35e0fd9534348611f215043b2e44ae2cd018a583453d7ed5",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\프리스트_h_남.act@data0.grf": {
+   "actSha256": "6cee0277430cad69d903f13283e730b69cabd7d76ce8be7726304ce321244853",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "attack_mace.wav"
+     }
+    ]
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "attack_book.wav"
+     }
+    ]
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\프리스트_남.act@data0.grf": {
+   "actSha256": "ee3cabf745a136619214f8bdb8f2b305fb4a6108cf4ec15bf3265aa002a4f6c1",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "attack_mace.wav"
+     }
+    ]
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "attack_book.wav"
+     }
+    ]
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\프리스트알파카_남.act@data0.grf": {
+   "actSha256": "3d9fad480fbec2969fde187e2000e48d8c5fad454a06b6c8342474aed449a84b",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\하이위저드_남.act@data0.grf": {
+   "actSha256": "ec8bcf24de374c3f77553c73f2845337a8533e08664ad00e8c7f3eb1552e1818",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\하이프리_남.act@data0.grf": {
+   "actSha256": "984690b5874afb2b26e8bc490fbc0388e6fbac4890821bbef79d7241302b7bf4",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\하이프리스트알파카_남.act@data0.grf": {
+   "actSha256": "b0507393f328914422aeef085b92e9b01632e9899f8d06d9d04c7e2be97d9074",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\한복_남.act@data0.grf": {
+   "actSha256": "aba7d2bf71d39f9be35f85575887a8d033823f0fe5721f1790b5cdaa2e75e01c",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\해태성제_남.act@data0.grf": {
+   "actSha256": "12044e3bca153a51755f74179593238a696e9f1dcd51954734919b36e0804075",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\해태소울리퍼_남.act@data0.grf": {
+   "actSha256": "cda43c924e2226f00ccc05c5867dd5e46d6cfc2b38311502f24dc28902094141",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\헌터_h_남.act@data0.grf": {
+   "actSha256": "edf57a92d4de381ba7fb0ab1ba0af37e8a825614a7d1ba7e96f2e1d7d5393752",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 5,
+      "ms": 500,
+      "file": "attack_short_sword.wav"
+     }
+    ]
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 2,
+      "ms": 200,
+      "file": "attack_bow.wav"
+     }
+    ]
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\헌터_남.act@data0.grf": {
+   "actSha256": "2699b7402ab8003516f6275583fa5d0b82ea30a7078048ad5f47e9490616b787",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 5,
+      "ms": 500,
+      "file": "attack_short_sword.wav"
+     }
+    ]
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 2,
+      "ms": 200,
+      "file": "attack_bow.wav"
+     }
+    ]
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\화이트스미스_남.act@data0.grf": {
+   "actSha256": "add034eb1c913411c6e345b50e340186a9b67f73df537ca053b5857982d8ea76",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\남\\화이트스미스멧돼지_남.act@data0.grf": {
+   "actSha256": "0739371810a9329754a865fdc1ae8f6bd9104430a6da992e3b2390b52b98474b",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\abyss_chaser_riding_여.act@data0.grf": {
+   "actSha256": "3a47333d1c745609e84e55ddfb623acad96d0084509bf667c66468b34e5b0766",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\abyss_chaser_여.act@data0.grf": {
+   "actSha256": "0dc68822aef1c1c3a47e89698fb6c752db0a0593c7e4a0e66a2a79c1487ee958",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\arch_mage_riding_여.act@data0.grf": {
+   "actSha256": "6cbf3c3a7f89bd2175c2e1b2c077a81bb0af07fb38728ebc5092ed569d816f69",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\arch_mage_여.act@data0.grf": {
+   "actSha256": "ef59b3fff43bd5a05ef1ee1320fedd949cb9f8ad934a29e2875f5ecd41387567",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\biolo_riding_여.act@data0.grf": {
+   "actSha256": "35af28f0b31539b6ac843772c55037302961f6d66ba977f5557f4aedc858ef5d",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\biolo_여.act@data.grf": {
+   "actSha256": "6b697ad35910e8b4da3d23c257a66cf8649dbc0cd90dbfbed43d8e03ddcbb472",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\biolo_여.act@data0.grf": {
+   "actSha256": "bbfa80899372911f570d5b3ffffa8d6ee88ea95dc377da4ff3c355927793f36c",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\cardinal_riding_여.act@data0.grf": {
+   "actSha256": "e21db77096b8a85b0bd2d1ede5a9edf01560364d326aad48a6e144c4618c20c3",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\cardinal_여.act@data.grf": {
+   "actSha256": "a334defc84433b748d0c08b5ba0788e4d9d8af78c7b28dfb03edfceb444ce0b6",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\cardinal_여.act@data0.grf": {
+   "actSha256": "d71e5aee6a8b7a46d3e499a737a1fc2317928fe72cbb41ff0f022af3a2d23d32",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\dancer_b_riding_여.act@data.grf": {
+   "actSha256": "4cc9bed1b0786d5ee0cbf6af3e75064dca28e5e4db21562125bb3d5689a411b1",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\dragon_knight_chicken_여.act@data0.grf": {
+   "actSha256": "70120204e2ddf3b401e59559b372ba303b456d7dfc4af35b0a0b78942ebfbda7",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\dragon_knight_riding_여.act@data0.grf": {
+   "actSha256": "dafb47833d77ef804a61363207b3b12d74dbb942914e910f08d485585dfcebd1",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\dragon_knight_여.act@data.grf": {
+   "actSha256": "83de9db719821c451165b94922451d7b9954f1d4f454e0eff6ed7a492e521dc8",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\dragon_knight_여.act@data0.grf": {
+   "actSha256": "17736c587e0b6cf6fa718915652437f92e2614106b7ed5b25eb86fed8ac828a7",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\elemetal_master_riding_여.act@data0.grf": {
+   "actSha256": "dc189afd036e811b5d80a94c0ddae81a70cfed7f1658bb00cd0dd1542d1045bc",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\elemetal_master_여.act@data.grf": {
+   "actSha256": "0a74c932f4d786714ca7cf27e858d495d8e632b1b1607f9bcd6863db6a03cfd3",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\elemetal_master_여.act@data0.grf": {
+   "actSha256": "72c0221d70f1783a205d95656913729f9a0c1057d800d3327b931dca52699b1c",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\frog_kagerou_여.act@data0.grf": {
+   "actSha256": "730fe2df0cf8d9300a2e87031b3f97daaaa03418bbd59250cc2431f79f5a3ed1",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\frog_oboro_여.act@data0.grf": {
+   "actSha256": "730fe2df0cf8d9300a2e87031b3f97daaaa03418bbd59250cc2431f79f5a3ed1",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\hyper_novice_riding_여.act@data.grf": {
+   "actSha256": "2e1b6ebf35e9f17b72f78a31ea27c6c9f08666401044de221125c336f5bfcb84",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\hyper_novice_riding_여.act@data0.grf": {
+   "actSha256": "d18b75c57290aeef2ef04881accd5fc13644b41b728a85c31f83c53349fa30c5",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\hyper_novice_여.act@data0.grf": {
+   "actSha256": "c0c3c87a1c819c098a09c9f850d72fc204d346093f0e63507ba1821f7c89de85",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\imperial_guard_chicken_여.act@data0.grf": {
+   "actSha256": "ab3beb657c4f9c9c2dd04f485bd15768f79a492f832848eb2c95be9b6c6f21a0",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\imperial_guard_riding_여.act@data0.grf": {
+   "actSha256": "70ef5ca6cf5afa766321c97d59bc62f96a357e534a9886fdf192268d630f6746",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\imperial_guard_여.act@data.grf": {
+   "actSha256": "c9b546eff1f2b4c2f40eac1405da4372aabe75af38a9c7fbf63d3c6e28a45049",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\imperial_guard_여.act@data0.grf": {
+   "actSha256": "7464d3d8812342d30388ccd8b218de33cd9fa298d134ab1c87d62962e8372c31",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\inquisitor_riding_여.act@data0.grf": {
+   "actSha256": "3e0a1ebf5a397042d28897c971b169c67fd91447c707363d01b6bf47e879b07a",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\inquisitor_여.act@data.grf": {
+   "actSha256": "3ba85eb005c652f0baf6aaa14d6dfe7e6cd28b731637973401a0aa479ca87c70",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\inquisitor_여.act@data0.grf": {
+   "actSha256": "84ba28a3106cebee2a8b212cea62fdc6b6100a5fd964475c00afd8fa1a6c361b",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\kagerou_여.act@data0.grf": {
+   "actSha256": "47e5e07d24f42424fc9d649bd48157891c863fc84fdb642171c811b9365af232",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\meister_madogear1_여.act@data0.grf": {
+   "actSha256": "0ba271409f41994867f50e9b60969c2337196c5fbe7175fa6288059f3c09e5e0",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\meister_madogear2_여.act@data0.grf": {
+   "actSha256": "1f2785b06890bdcfcf4c2eeafce897650fc798626c43b6a9d038b1632ef3ea85",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\meister_riding_여.act@data0.grf": {
+   "actSha256": "99c68d44908dede9d2c5de74ba0048e2e81b950f8d5bca73b675b7e7c9ce658d",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\meister_여.act@data.grf": {
+   "actSha256": "e0927206bab6a430720b3fa9868ca40dfb3b09b755de8c38d6e5951fa9f0568d",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\meister_여.act@data0.grf": {
+   "actSha256": "effbe2e5b3ac0695f8b8dfb9940795835a037018ba882947c1a85268d02ab2ac",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\night_watch_riding_여.act@data0.grf": {
+   "actSha256": "778c0f4972220a353f6c3c7d065ad28a47f8c9088768832025166b8f8fb39009",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\night_watch_여_권총.act@data0.grf": {
+   "actSha256": "862c6eaa19b603bb359b74d936313a0111f3195bb6ecd63d25549ac98c711e7a",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\night_watch_여_기관총.act@data0.grf": {
+   "actSha256": "b36d80fa6604abbf535a810288274503566216c9e5e9754e5ceac45ad5830dac",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\night_watch_여.act@data0.grf": {
+   "actSha256": "bfabd859e68b0e6085563a273c1904b7e2f87471e7f07495992e8833d68a11f3",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\oboro_여.act@data0.grf": {
+   "actSha256": "d84b520644a4f5c0f7ff842b3d3438c9c88acefb0471e68d43e96fb4e9262bc4",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\peco_rebellion_여.act@data0.grf": {
+   "actSha256": "ce3ff9a99511f87a016318e517dc7645649eba163135caf21c7ff1ec8815de0b",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\rebellion_여_권총.act@data0.grf": {
+   "actSha256": "862c6eaa19b603bb359b74d936313a0111f3195bb6ecd63d25549ac98c711e7a",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\rebellion_여_권총광.act@data0.grf": {
+   "actSha256": "1030cb42f7a1fc35497b4ec532c723152d65072c8f5de145a30dcf654076ec7c",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\rebellion_여_기관총.act@data0.grf": {
+   "actSha256": "b36d80fa6604abbf535a810288274503566216c9e5e9754e5ceac45ad5830dac",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\rebellion_여_기관총광.act@data0.grf": {
+   "actSha256": "8fd0285f42dbc3476b9f54ea59814fc052e60a60ef7c4969668b23d37c5d952f",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\rebellion_여.act@data0.grf": {
+   "actSha256": "704c9b66f5a702d6c7fa9a0c41b61ea93b7b0ffc8b3eaa9d89cd13349674ccaa",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\shadow_cross_riding_여.act@data0.grf": {
+   "actSha256": "a3129559b342d80cd252d98c41b98a7c51552679a1c82d54857d94f4bb6f8e1f",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\shadow_cross_여.act@data.grf": {
+   "actSha256": "a0abdf22508686c9d5c9a8023762e68036b0bf3a13c207c7abf6f2f9be1d9edf",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\shadow_cross_여.act@data0.grf": {
+   "actSha256": "f6a7faea640d142905703bd8add9110dc8841a6722a3321d3375f2b24df209a8",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\shiranui_riding_여.act@data0.grf": {
+   "actSha256": "b97383b09026347a5ff1639066528d56c47bbca1fbce0b75fa49d73beb6e57e0",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\shiranui_여.act@data0.grf": {
+   "actSha256": "f786746caf6e3a6968c3391a90603ee32dabae3411c15ee9a7c470b82f60312b",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\sky_emperor_riding_여.act@data0.grf": {
+   "actSha256": "f5cceb1153d33cd4afd70e9a6be64303fb755a6ff2325b9e505598a5b306653b",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\sky_emperor_여.act@data0.grf": {
+   "actSha256": "f6f2c1c1720a92497566d58f0f41385ea3dc6d8c1390a3d5d1c4a0d5cf6e00c8",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\sky_emperor2_여.act@data0.grf": {
+   "actSha256": "3f662fa5f2cafdaa51932768db623c21dd4a5690feecc7279d6e022039660174",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\soul_ascetic_riding_여.act@data0.grf": {
+   "actSha256": "5fb01394fe1374cb29af5fc5f1d4896c68782e83c1d4fa9dc76ae784edf32f35",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\soul_ascetic_여.act@data0.grf": {
+   "actSha256": "9714b0ee79b9a10a634b96d2cdb4ec300d63c761a08764536d9c69b38c678849",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\trouvere_riding_여.act@data0.grf": {
+   "actSha256": "a2d3d67c51a84f8a4f51037fc06b0885e3126b83f8782fa3b832ecdbd0774d2e",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\trouvere_여.act@data.grf": {
+   "actSha256": "f89872e0d61acf4002af991d7046c1eecfde667c29cf545d87d2821be74979b1",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\trouvere_여.act@data0.grf": {
+   "actSha256": "bab922f7095fce5ae694d050585739978e6815445736ddf052dc914f19f2cfe0",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\windhawk_riding_여.act@data0.grf": {
+   "actSha256": "ec7122da69cdf8ff5c20795334c83e971de2326a1652c7dc3c62564134885f74",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\windhawk_여.act@data.grf": {
+   "actSha256": "c31f796f906458de9e7f9ad38f49cfc3facd36b2e4fecdc8bf21d35fc548b719",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\windhawk_여.act@data0.grf": {
+   "actSha256": "3ee5b9430c19fb45884501ca0a1ae53bb8e01dd84dd3cfae7e20d6cedca256cc",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\wolf_windhawk_여.act@data0.grf": {
+   "actSha256": "92e1db729ed1a59aa5861ff57a8a045a393378188cac8f231bb7dc6fb9961704",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 212.5,
+    "events": [],
+    "dirDiff": {
+     "2": {
+      "frames": 9,
+      "frameMs": 200,
+      "events": []
+     },
+     "3": {
+      "frames": 9,
+      "frameMs": 200,
+      "events": []
+     },
+     "4": {
+      "frames": 9,
+      "frameMs": 200,
+      "events": []
+     },
+     "5": {
+      "frames": 9,
+      "frameMs": 200,
+      "events": []
+     }
+    }
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 187.5,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\가드_여.act@data0.grf": {
+   "actSha256": "05d25a2df100b45745eba2d1405e7bc9313ab809f95db9d46a6265bfbaa317c1",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\건너_여.act@data0.grf": {
+   "actSha256": "e6a54026b5103c56999be8d704bff76a1dd13b2e9c761c3265cfbe27744facf2",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\검사_여.act@data0.grf": {
+   "actSha256": "b79d4ac413027335eb48000aca56e188af6dd8bca16bb2272f7c9caaa73a454c",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 5,
+      "ms": 500,
+      "file": "attack_sword.wav"
+     }
+    ]
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 5,
+      "ms": 500,
+      "file": "attack_spear.wav"
+     }
+    ]
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\결혼_여.act@data0.grf": {
+   "actSha256": "4004bbb5426d5e9cee33fcfd881a3cbcd2b3fe7d7e75fd1b208ec669c76fe89d",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\구페코크루세이더_남.act@data0.grf": {
+   "actSha256": "88f11e4bd109d8049aad508d9bcc2fe303edd6a4221a2b3d7d18c5b61d0a216e",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\구페코크루세이더_여.act@data0.grf": {
+   "actSha256": "0f793de659228a15641a7227259c85c6b8422fae7a475ef2b33cb1e2116dd51c",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\궁수_여.act@data0.grf": {
+   "actSha256": "31e0b57ebff1b2d0dbbfb9e628122db85c1b39db471ee88daadb4b9d5fb64ad1",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 2,
+      "ms": 200,
+      "file": "attack_bow.wav"
+     }
+    ]
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "attack_short_sword.wav"
+     }
+    ]
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\권성_여.act@data0.grf": {
+   "actSha256": "2d6e6121b007266d9921b691f105bb0ee345e9fc30641cd477c0412adab619f1",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\권성융합_여.act@data0.grf": {
+   "actSha256": "f542a291a8adf259250ed45595f0801fedd1eea2de43dde8949279a667eff77c",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\권성포링_여.act@data0.grf": {
+   "actSha256": "13c620dcea5222257c4d42b17cadeb8e58fd4df426b27bcab10d449b49e20b3c",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\그리폰가드_여.act@data0.grf": {
+   "actSha256": "865d101214633bb74a02a3145315cbf4f93a8ecb3b0253cedacfc86f0e96e43f",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\기사_h_여.act@data0.grf": {
+   "actSha256": "b5ac1cf3e702425036b96397cf80d735a78ec8753d420f8b7990feb25247d544",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 3,
+      "ms": 300,
+      "file": "attack_twohand_sword.wav"
+     }
+    ]
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 5,
+      "ms": 500,
+      "file": "attack_spear.wav"
+     }
+    ]
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\기사_여.act@data0.grf": {
+   "actSha256": "974ebead24834adc49c6587add816afb35fc4de389afd1ddd42fa840a4475ddd",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 3,
+      "ms": 300,
+      "file": "attack_twohand_sword.wav"
+     }
+    ]
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 5,
+      "ms": 500,
+      "file": "attack_spear.wav"
+     }
+    ]
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\길로틴크로스_여.act@data0.grf": {
+   "actSha256": "5f46519d57f7e58b34e378a6e71ed10cb0606c0c5c15613a21dc65c331bf974e",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\노비스포링_여.act@data0.grf": {
+   "actSha256": "1ff69be9ba1542b714612548cfedee8df252f44f427732a85c9f0f40423d7f82",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\닌자_여.act@data0.grf": {
+   "actSha256": "065cd3be8b8a864ee30a543e6d7316d71bc441259f36e241ce9d101374c9f648",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\도둑_여.act@data0.grf": {
+   "actSha256": "4c95f9eae6e7cee4942f07c496c241393319c989cb135e20275b714be11e3d75",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "attack_short_sword.wav"
+     }
+    ]
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 2,
+      "ms": 200,
+      "file": "attack_bow.wav"
+     }
+    ]
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\두꺼비닌자_여.act@data0.grf": {
+   "actSha256": "4f625092085916fab20ab78e2073b26fe3b8453784576c79aee027929b54c2b3",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\두꺼비소울링커_여.act@data0.grf": {
+   "actSha256": "6e89bab3e7b38e31ca4e25ef94dec1922ee0b9bca9194f4d436a2085a8e8619f",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\드래곤나이트_여.act@data0.grf": {
+   "actSha256": "844c16d330ff267b105ed576b31008da84e4776f980e4d292f5852dd932a7b58",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\레인져_여.act@data0.grf": {
+   "actSha256": "d95f8c973b56616364b68502c11bcfd366f94418a3c4c3dd62f298cc9a18099e",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\레인져늑대_여.act@data0.grf": {
+   "actSha256": "b140c2789bf28192e6a2468316b3ab1a85408ff2e8c713cf763d8f190a8b9dab",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 212.5,
+    "events": [],
+    "dirDiff": {
+     "2": {
+      "frames": 9,
+      "frameMs": 200,
+      "events": []
+     },
+     "3": {
+      "frames": 9,
+      "frameMs": 200,
+      "events": []
+     },
+     "4": {
+      "frames": 9,
+      "frameMs": 200,
+      "events": []
+     },
+     "5": {
+      "frames": 9,
+      "frameMs": 200,
+      "events": []
+     }
+    }
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 187.5,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\로그_h_여.act@data0.grf": {
+   "actSha256": "49a68494bf90cf0f37da66690344056e00ae61ece3d8e4c10b48425b85537441",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\로그_여.act@data0.grf": {
+   "actSha256": "abd4346a468dd8e6c6a20256e88deacbea12eecb59e3c0d2d84776527250d9f2",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\로드나이트_여.act@data0.grf": {
+   "actSha256": "194d7b204121a9f2ab3b1624ab1e5573b1480a8848339403e95f5ae6f05d3775",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\로드페코_여.act@data0.grf": {
+   "actSha256": "5bd9ec566e341730a048a6c220d5e15e5e4d738e55475dc1716441ee6e356fe1",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\룬나이트_여.act@data0.grf": {
+   "actSha256": "0334aebd1c3901c3c0553c929cb4156f285c48bf382665768f5c1e6b9bd62edd",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\룬나이트쁘띠_여.act@data0.grf": {
+   "actSha256": "3a358823e067ce095acb44e21593b472c005ea210470357b458ecdeb8e789096",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\룬나이트쁘띠2_여.act@data0.grf": {
+   "actSha256": "eaa15c6df49cf9d7000f6325ca3a5cc46d6c4f82744308eb744607dcf18ff078",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\룬나이트쁘띠3_여.act@data0.grf": {
+   "actSha256": "eaa15c6df49cf9d7000f6325ca3a5cc46d6c4f82744308eb744607dcf18ff078",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\룬나이트쁘띠4_여.act@data0.grf": {
+   "actSha256": "eaa15c6df49cf9d7000f6325ca3a5cc46d6c4f82744308eb744607dcf18ff078",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\룬나이트쁘띠5_여.act@data0.grf": {
+   "actSha256": "eaa15c6df49cf9d7000f6325ca3a5cc46d6c4f82744308eb744607dcf18ff078",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\리벨리온_여.act@data0.grf": {
+   "actSha256": "eb0d5ed9722ce2e89ba253b85fc3b54f4f7564891826309016af9c95c7cc3bc7",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\마도기어_여.act@data.grf": {
+   "actSha256": "0ba271409f41994867f50e9b60969c2337196c5fbe7175fa6288059f3c09e5e0",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\마도기어_여.act@data0.grf": {
+   "actSha256": "616f07172d83b3a0dbd9c3455d6a1d69bb9a1be2e92a14ec2f987998d2bfbe68",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\마도아머_여.act@data0.grf": {
+   "actSha256": "1f2785b06890bdcfcf4c2eeafce897650fc798626c43b6a9d038b1632ef3ea85",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\마법사_여.act@data0.grf": {
+   "actSha256": "dd0974cb249b1a00086522d3b31134ac79c8f4c116fd62564f8145ce44748c05",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 3,
+      "ms": 300,
+      "file": "attack_rod.wav"
+     }
+    ]
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "attack_short_sword.wav"
+     }
+    ]
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\몽크_h_여.act@data0.grf": {
+   "actSha256": "ea566fe099d00608855b5055381dc2607e2543bfc0fb771f9a42cc8311135f05",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\몽크_여.act@data0.grf": {
+   "actSha256": "6aa4179899c7f48765e22d925df8d230958ea995c9079e0e636a7fe449d1f3f7",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\몽크알파카_여.act@data0.grf": {
+   "actSha256": "f4d1520bb2c380bd59750bcd37c15ef795520b9a59b9b27c0444675af93587ad",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\무희_h_여.act@data0.grf": {
+   "actSha256": "ca5faacd580947b359d50731b194914f3a256ad9a0f7eb540f4e02b3783d5870",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\무희_여_바지.act@data0.grf": {
+   "actSha256": "39c6bee5c02b5e5f6f8d556e6f041fee4a8d8f69c629fab929d781f16fc9033f",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\무희_여.act@data0.grf": {
+   "actSha256": "bd1c7214dac5cd32c2ae51fec82ec2bd038681496348320bf5be5f9de42b967c",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\무희바지_여.act@data0.grf": {
+   "actSha256": "17c5544c2c005cbe94f79eb4648988d579b19ba7018ba6c2147c7af175db0685",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\미케닉_여.act@data0.grf": {
+   "actSha256": "9ca3310b07e5122b9b650acf50cb1355879ced6a76692517bf96dc26608a2dad",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\미케닉멧돼지_여.act@data0.grf": {
+   "actSha256": "2a4a30ade584474823b50c7b61948aca862f63335182d6cff8a50f568ea7c940",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\복사알파카_여.act@data0.grf": {
+   "actSha256": "61218871248c02f6df90a345f90c04bb4bdc9c8250174912e042665f4ee16e10",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\사자기사_여.act@data0.grf": {
+   "actSha256": "7c9694849501a695684813b9b578794781ebb695b8b0dd5f106a9c50e54b0ac9",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\사자로드나이트_여.act@data0.grf": {
+   "actSha256": "86b2160fbe0a5971b8863f6b837b9f8970e14625a8b2db26eb32b0c44899cb15",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\사자로얄가드_여.act@data0.grf": {
+   "actSha256": "cbbf0dba853ed80221ec697a53116770b91598471c00d4523e47d28c80a57983",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\사자룬나이트_여.act@data0.grf": {
+   "actSha256": "2b731503245b8b831ac03f6e29bdc9be2cfa0fce6f5113b316d0ce4d4e5509e0",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\사자크루세이더_여.act@data0.grf": {
+   "actSha256": "deb6785d9e168ab644b212beb9ef95c087cbcb4350dbe55168302edb8cfddf10",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\사자팔라딘_여.act@data0.grf": {
+   "actSha256": "358a67afd192fc98490a60a7e56791b8e42c7ddcc2a7d0ba56ccac185f8305eb",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\산타_여.act@data0.grf": {
+   "actSha256": "0226e563fd9442a27b0a592fc5b17d88b5a932b49b806c7787c0f24c06bab9ab",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\상인_여.act@data0.grf": {
+   "actSha256": "0baf5281cc402d079a5cf17ea76eef44432912059aa636e3f17cab2c831c5731",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "attack_axe.wav"
+     }
+    ]
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "attack_short_sword.wav"
+     }
+    ]
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\상인멧돼지_여.act@data0.grf": {
+   "actSha256": "5ca4762e745b31027acb04f64e4f6d8a53995124fc6b1112f8c169f224ea4d09",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\성제_여.act@data0.grf": {
+   "actSha256": "9cccade8a529db8f7533ac90a9bab5faae445e2da910e520b0924d87962f1f3d",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\성제융합_여.act@data0.grf": {
+   "actSha256": "e4c63c309099d50e275bc264a1ae2755fae97bdbb64a7c7b097b11c2579c6d56",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\성직자_h_여.act@data0.grf": {
+   "actSha256": "1aeb122ac82e20c93e5d8fe66d710e9cefb0babea7bdfb483dfa0befaeaec370",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "attack_mace.wav"
+     }
+    ]
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "attack_mace.wav"
+     }
+    ]
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\성직자_여.act@data0.grf": {
+   "actSha256": "c034315c43fb32b20c75f070e0123ec75361b880888fbf0136845e64fbec9acb",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "attack_mace.wav"
+     }
+    ]
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "attack_mace.wav"
+     }
+    ]
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\성투사_여.act@data0.grf": {
+   "actSha256": "c1f3b66538c74dc5272251692e72465d28fd65c757eb5093420b58be4b336280",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\성투사2_여.act@data0.grf": {
+   "actSha256": "97e1f008764341d107d12d8783458d0e191fefd6c13bff08674abec829ab5c31",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\세이지_h_여.act@data0.grf": {
+   "actSha256": "78ddc53063a09e25358064dbf688b3bfb3406ae7b00572e4b75523177bc1b4a3",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\세이지_여.act@data0.grf": {
+   "actSha256": "af28c009da4d9872004c73e9cf003c210da1b037cfe4aa46fde2591cb8d9e156",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\소서러_여.act@data0.grf": {
+   "actSha256": "687cf1b09cae6f67c7b5a072682c41b0a7b14d3f61e5fd907023c50d26879c49",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\소울리퍼_여.act@data0.grf": {
+   "actSha256": "28a4f9c616c7a2ee598dff7358d72f901b7430e569d4741b92ae5d19fa4f23fd",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\소울링커_여.act@data0.grf": {
+   "actSha256": "62e3fd6c545cbc4c79e697cc76102fba7d52fe2743e5d45e05959c4861381b89",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\쉐도우체이서_여.act@data0.grf": {
+   "actSha256": "acaa98cf9f20e2e1114e6e211c8d4b42f60e4c3c321ce43125d1ecf78a16e6d8",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\슈라_여.act@data0.grf": {
+   "actSha256": "95935661da332c6ccfb1c2d91a3589fafcaf424420fba01ae30ac42ea3749b76",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\슈라알파카_여.act@data0.grf": {
+   "actSha256": "abac51cee0f2e42dda54f1be888a59f016b83555e7aba2ee84e6f977addd58ee",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\슈퍼노비스_여.act@data0.grf": {
+   "actSha256": "f907569a02a9a21b23d5cc4c0a24f8d161273481160edfc845adca8b813cb8b0",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\슈퍼노비스포링_여.act@data0.grf": {
+   "actSha256": "29c447c8d8b2ad735f95c3f146a77b2b1ecbe6b2bf7e86164c58440c87c14b2a",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\스나이퍼_여.act@data0.grf": {
+   "actSha256": "6f33538d51364ce6d48508ef4006db930724b3e1f15d87fd29994208cfbc0201",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\스토커_여.act@data0.grf": {
+   "actSha256": "c2f9c9c150959dcc0a0641c693fa05d66161c90e7428619978dc8f8fd5080de6",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\신페코크루세이더_h_여.act@data0.grf": {
+   "actSha256": "b24a363afb9385c93f0b2cccdf869e59c67e059ce847cfa13562073831a87cbf",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\신페코크루세이더_여.act@data0.grf": {
+   "actSha256": "3bafc26203263c5475fa2f7d78d130a793d508fe2a78d72d7e76dcffb366c6e3",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\아크비숍_여.act@data.grf": {
+   "actSha256": "261a7a6eb4f99ec8cdf251aa1600f1ba06c1c9806c39261749ef831a5979ad9a",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\아크비숍_여.act@data0.grf": {
+   "actSha256": "ca32fa3755d819abb80656eca4da651fde3dda2aa379ebe24fd7d06856b22340",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\아크비숍알파카_여.act@data0.grf": {
+   "actSha256": "3bcdc239868b3e5d45cf4dea0eaa6d056c0b5402a350a1c5780aa65455253f39",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\어세신_h_여.act@data0.grf": {
+   "actSha256": "24ac05f9111dbc8b4abd388dfe8e9b651a8d1951bff2e9d08d7001056cbdcd71",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "attack_short_sword.wav"
+     }
+    ]
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 2,
+      "ms": 200,
+      "file": "drake_attack.wav"
+     },
+     {
+      "frame": 5,
+      "ms": 500,
+      "file": "drake_attack.wav"
+     }
+    ]
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\어세신_여.act@data0.grf": {
+   "actSha256": "f8acfb5d68d732320b69cdf5eb1c9240be1abb8d3e6f3d0f77923eea94f5c308",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "attack_short_sword.wav"
+     }
+    ]
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 2,
+      "ms": 200,
+      "file": "drake_attack.wav"
+     },
+     {
+      "frame": 5,
+      "ms": 500,
+      "file": "drake_attack.wav"
+     }
+    ]
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\어쌔신크로스_여.act@data0.grf": {
+   "actSha256": "c9b80e3ed7ca5bac56073c4236ac94d7b0a8d68431f71caafdf9067a0575f726",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\여름_여.act@data0.grf": {
+   "actSha256": "38db7192739d0baa45aa526de2f6a8fa0703189e8c091b02936d16ea67c38494",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\여름2_여.act@data0.grf": {
+   "actSha256": "b5770f43620d5bc61972f95e66f2762b909b1785e19a73f76dca0168f8275b20",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\여우마법사_남.act@data0.grf": {
+   "actSha256": "e12308f845103b9ee290da9e4be0a7b3bc347e975e10b9ad833e296bcecd83ef",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\여우마법사_여.act@data0.grf": {
+   "actSha256": "24be3127731d9e70ae75c95e8d178b85dadf085332f4299a53c1fd1a4eaa0369",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\여우세이지_여.act@data0.grf": {
+   "actSha256": "901e711ba20f16e69513678f29ad9a3d6a155fd5e854cb758d7dcd00ab1e20ba",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\여우소서러_여.act@data0.grf": {
+   "actSha256": "c9ccfed585afa3b84a34798b9daa76ddc5f2c2408c9c9d383d00589b28c13b31",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\여우워록_여.act@data0.grf": {
+   "actSha256": "f01d38127b62f946e53ca2c9233d100604060805c12315ac6cc3b6dcdbb8a619",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\여우위저드_여.act@data0.grf": {
+   "actSha256": "4487aaec33fb8740e430665550e07e9e78c003792f49836aeb16291428807c14",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\여우프로페서_여.act@data0.grf": {
+   "actSha256": "3d30331202cfa8c50222e2933aef33e1dd574d204967e2421287dfa56470e011",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\여우하이위저드_여.act@data0.grf": {
+   "actSha256": "686941051979402e51ab973e653974fddf7ba60f6cc31821d380dec9de0048e0",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\연금술사_h_여.act@data0.grf": {
+   "actSha256": "df98b563606ba618297ce00577fd7e6a4f46f2992e1e617013d054de0eb4cf00",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\연금술사_여.act@data0.grf": {
+   "actSha256": "0598db933d0025d2ed0976ee7479c7de33ff2cc0dcf50ae9e31349c6921f0750",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\연금술사멧돼지_여.act@data0.grf": {
+   "actSha256": "fc9a8edbff855d86471b852a66bc5c0d4a9b42ee03c80174a17ad6fd2c6c2b7a",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\옥토버패스트_여.act@data0.grf": {
+   "actSha256": "1862a2b74ff0dcab5cb69cbfd33bfc0f2f0f8282467287b0064db8dfb92bdfe2",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\운영자_여.act@data0.grf": {
+   "actSha256": "dc4c45431d0552a4a7d5c1720b10369ea2ef2506e7c70b4316d12f232904e3ff",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\운영자2_여.act@data0.grf": {
+   "actSha256": "24caec6b6f45303bbc5ea5e5ada01f46185907068a9df455abc775a1528cd376",
+   "attack1": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\워록_여.act@data0.grf": {
+   "actSha256": "973d8cc43fa95d8ecda0573b2139855ac2a7f62afe8cf6553ea6fbe50aab26e0",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\원더러_여.act@data0.grf": {
+   "actSha256": "f0ce4aa9701db58675b9f4bac2f9d05d5a56144fefbd1a6cbebc16a79eb44516",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\웨딩.act@data0.grf": {
+   "actSha256": "4004bbb5426d5e9cee33fcfd881a3cbcd2b3fe7d7e75fd1b208ec669c76fe89d",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\위저드_h_여.act@data0.grf": {
+   "actSha256": "3179a65bfe3dda6074c342b2b2046f294daedae0b18a5203022ce7e14d6b1c18",
+   "attack1": {
+    "frames": 4,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "attack_short_sword.wav"
+     }
+    ]
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "attack_rod.wav"
+     }
+    ]
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\위저드_여.act@data0.grf": {
+   "actSha256": "fba353b5ffe2d374aeb1b998b4332655ccd0d1a4ca1632dc6dd2452b93dea560",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "attack_short_sword.wav"
+     }
+    ]
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "attack_rod.wav"
+     }
+    ]
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\제네릭_여.act@data0.grf": {
+   "actSha256": "437babddd7b62f74d5a4bcc74bdaa32535c847330f731a2d85be5f3b74484005",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\제네릭멧돼지_여.act@data0.grf": {
+   "actSha256": "cc4f9312aca64584eacc1f19c4fda0843e345bc8b55cb0a6079ddfc2ce6e28d6",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\제철공_h_여.act@data0.grf": {
+   "actSha256": "19b29fda31241e14187b28c81e0f61745839bd3f50b2921d71b714918a0b3911",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 3,
+      "ms": 300,
+      "file": "attack_short_sword.wav"
+     }
+    ]
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "attack_axe.wav"
+     }
+    ]
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\제철공_여.act@data0.grf": {
+   "actSha256": "7418ec9ba983dd66e5a37df7ab2863c5db50e217bd03c6d8238a0f7b84fe9344",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 3,
+      "ms": 300,
+      "file": "attack_short_sword.wav"
+     }
+    ]
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "attack_axe.wav"
+     }
+    ]
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\제철공멧돼지_여.act@data0.grf": {
+   "actSha256": "2202c5eae3f9a077e99ed765b0ebee289d7c1c1be4b1ec57534150b1c2288b15",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\집시_여.act@data0.grf": {
+   "actSha256": "4c06fac172314472ddcdde5f072324c8cb90d9f2ef02dd1019af1048aabbc542",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\챔피온_여.act@data0.grf": {
+   "actSha256": "7db6db9a7db2b69002a997fcf575ae6238fb556b444e1853a5980ae8dfc51434",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\챔피온알파카_여.act@data0.grf": {
+   "actSha256": "5cbb08e51d46ab886126bae9d9ec56269ed7eb75330e94a9b6b88ec7944c85e5",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\초보자_여.act@data0.grf": {
+   "actSha256": "881888a0b99be9bce198f0d59e077aa043aa5d095affb66fe353c5c37277863e",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\켈베로스길로틴크로스_여.act@data0.grf": {
+   "actSha256": "9aab812545723f9c30c1cb5e0dd423845c7922553e00a3bb8c337131fe36ce0f",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\켈베로스도둑_여.act@data0.grf": {
+   "actSha256": "e432abe67ddfad8d9655ac974a77adaae663977a4025c0f0be857b6eade1102f",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\켈베로스로그_여.act@data0.grf": {
+   "actSha256": "280cc3c06a6fd647d99654cce1fe463954d69e702bd806615fa6d02bc33205bb",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\켈베로스쉐도우체이서_여.act@data0.grf": {
+   "actSha256": "e426cb65cdf37ae6aa84699bb5bc4edf166a5c2d80e9b78e790c603ce0be8aef",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\켈베로스스토커_여.act@data.grf": {
+   "actSha256": "60a63795f1d50dac6804a2d1ab9841534ab7ead121b97d83fe0d7dba1a101c4f",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\켈베로스스토커_여.act@data0.grf": {
+   "actSha256": "fb5bde5d6094cf40daac3d4c5cece5fbe8f98a2d5fe1639177771dd051f8f8f4",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\켈베로스어쎄신_여.act@data0.grf": {
+   "actSha256": "f9f158e95c6747e54dc2b48811bdbc78c31d8708612e82a22e09ada5b09d6c06",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\켈베로스어쎄신크로스_여.act@data0.grf": {
+   "actSha256": "f87ed7ad79f70b6ed9395266e999cf792853c00dc9f8cf10e123da34a429ea0b",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\크루세이더_h_여.act@data0.grf": {
+   "actSha256": "8a0164ed635f02b2cf61311994df65a3a263e0ccc19396bdbb2b1575c3b0f2c9",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\크루세이더_여.act@data0.grf": {
+   "actSha256": "9f79e9621b1e8f9a0c19309a2dbd289619d932d3d6031ccf471ddfd721833f58",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\크리에이터_여.act@data0.grf": {
+   "actSha256": "a6a72a2a8ca5b71b8fd0c05fe229179fa246ffa3434a7df244bef3263312fc2b",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\크리에이터멧돼지_여.act@data0.grf": {
+   "actSha256": "5e327b299fe8ae99225630d52fabc0c93d68daba335acfcd9c7abf35ebd89025",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\타조궁수_여.act@data0.grf": {
+   "actSha256": "49b3d06e86881d47dd3e0bffb29112e299575752d2a7e3e50eb949a015c0ca72",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\타조레인져_여.act@data0.grf": {
+   "actSha256": "f89279a69fab85cf955dd41948cf7e7681e62ae10fe5a35f25ff6d3bca171f8b",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\타조무희_여.act@data0.grf": {
+   "actSha256": "2bea118474dd08d0f8256fdff34d8f6353c3d2706dcaaa62a2ea7808ad01def1",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\타조바드_남.act@data0.grf": {
+   "actSha256": "6459790337ee43b830c1c65c96152aab5231ddc118b5806e847ab646e5646d36",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\타조스나이퍼_여.act@data0.grf": {
+   "actSha256": "eec67a7962a53c252e789980129e4be84d2f8644735e58e14835b57642fc23ac",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\타조원더러_여.act@data0.grf": {
+   "actSha256": "39e1580876769b44f69ff6774434833957ab988a8b25f5bac5a8c10f83a83bc4",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\타조집시_여.act@data0.grf": {
+   "actSha256": "c5a4f7d4dd3bb3649d3ffb9854c49e8477ec5d6573dfa34515f29ec219f1f72d",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\타조짚시_여.act@data0.grf": {
+   "actSha256": "c5a4f7d4dd3bb3649d3ffb9854c49e8477ec5d6573dfa34515f29ec219f1f72d",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\타조헌터_여.act@data0.grf": {
+   "actSha256": "78017550b57b831a5dcda29546eac9afbef123a8533b332470accace407222f4",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\태권소녀포링_여.act@data0.grf": {
+   "actSha256": "dc6a683ec51a391a96a04fa82ebdc74855e625fa06025352291e2fbdde20e23f",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\태권소년_여.act@data0.grf": {
+   "actSha256": "73618898d54ad31547ab6abf91124fdf6bf7550b8031c180cae76e6b04864e83",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\태권소년포링_여.act@data0.grf": {
+   "actSha256": "677a928cc554e1550bfbcb154bf66f64138680091bfea95c6ff0e619df1fd72c",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\팔라딘_여.act@data0.grf": {
+   "actSha256": "53e2235923847e6a2b1c58e6b925ccc9cb19baa2a17a9061097fb1f42983de29",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\페코rebellion_여.act@data0.grf": {
+   "actSha256": "2e1dddbbf1ea10a97079c2a18f4f3ac0c94dbe9e1130459b02d554d6c4b9180e",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\페코건너_여.act@data0.grf": {
+   "actSha256": "78091b79b5808babf3c6de983e7c9d53b3be98f467614a29cfe96789e1615f32",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\페코검사_여.act@data0.grf": {
+   "actSha256": "dfcc7304a1b53e1070c6500c3ae4c848057dda73d8678ef9868a561c7c58d012",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\페코팔라딘_여.act@data0.grf": {
+   "actSha256": "49640f166aeed8fd237298985467344180d303c81604fb57c2791217a4851055",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\페코페코_기사_h_여.act@data0.grf": {
+   "actSha256": "1c94eb6e07238df8778ac566de935138029137cdcecea607d89f6ca849983412",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "attack_twohand_sword.wav"
+     }
+    ]
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "attack_spear.wav"
+     }
+    ]
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\페코페코_기사_여.act@data0.grf": {
+   "actSha256": "60141f0d933473228f95c25a5d8970b809caa47ca6cf17dfdd0131e44f8ef7a4",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "attack_twohand_sword.wav"
+     }
+    ]
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 4,
+      "ms": 400,
+      "file": "attack_spear.wav"
+     }
+    ]
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\프로페서_여.act@data0.grf": {
+   "actSha256": "2b984e1decdfd6364908165cf34ef94041e00cec567482707fbbbfb23a9e7b96",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\프리스트_h_여.act@data0.grf": {
+   "actSha256": "c1f3b66538c74dc5272251692e72465d28fd65c757eb5093420b58be4b336280",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\프리스트_여.act@data0.grf": {
+   "actSha256": "79bd4adb050567e289b9d85726843efbdc967bb9deca64a8ff77a2822589a7be",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\프리스트알파카_여.act@data0.grf": {
+   "actSha256": "9c71039299423ca8685df08b6489fd2b28daa42748ca84bf1e6c02a32be83d0f",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\하이위저드_여.act@data0.grf": {
+   "actSha256": "89960a6e3a12953e0bafb6988bcc1a58a0e30abafc76a80f4ea1babe5ca3be5b",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\하이프리_여.act@data0.grf": {
+   "actSha256": "d7ea5985542f4ca0bc5c8a65a6a6ea2a070a74e577c44a5600d04d977d0b5377",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\하이프리스트알파카_여.act@data0.grf": {
+   "actSha256": "54e11882a768f949a3be57563ea2b24e1ecb13cf2ca14f2fe6f2229065310769",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\한복_여.act@data0.grf": {
+   "actSha256": "c5ed618a542a6f2ef966b07118b8f1e573e81061b5012151d1eaf34830ce42da",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\해태성제_여.act@data0.grf": {
+   "actSha256": "c3c134be814b1a25d75b38dbe2d0bbbd05aadbc44184e3e08ad5d03e774fee06",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\해태소울리퍼_여.act@data0.grf": {
+   "actSha256": "160904fec74c29635f9603b38dd130998d499d67c1eff81d575a61ccb261136b",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\헌터_h_여.act@data0.grf": {
+   "actSha256": "634ae8541a5d03c3401512691ac145f48316f4f028a6c1afa579f111121bbfda",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 3,
+      "ms": 300,
+      "file": "attack_short_sword.wav"
+     }
+    ]
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 2,
+      "ms": 200,
+      "file": "attack_bow.wav"
+     }
+    ]
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\헌터_여.act@data0.grf": {
+   "actSha256": "336803a7580ea6433517c721f99e937381ed87d2593711cd1a0407e8a0f25647",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 3,
+      "ms": 300,
+      "file": "attack_short_sword.wav"
+     }
+    ]
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": [
+     {
+      "frame": 2,
+      "ms": 200,
+      "file": "attack_bow.wav"
+     }
+    ]
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\화이트스미스_여.act@data0.grf": {
+   "actSha256": "d53703cbbcae089d50f599e3bdaf458943f03b9308e4a145f81c9979df42e1f2",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\화이트스미스멧돼지_여.act@data0.grf": {
+   "actSha256": "576c17854c393786071be900834025892dcecf59054748846fcfa46442ee9083",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  },
+  "data\\sprite\\인간족\\몸통\\여\\활용병.act@data0.grf": {
+   "actSha256": "b0eb441da702bacfe3a44ba0cce371ce229f0777516ca0cd31714c8178ab0514",
+   "attack1": {
+    "frames": 5,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack2": {
+    "frames": 9,
+    "frameMs": 100,
+    "events": []
+   },
+   "attack3": {
+    "frames": 8,
+    "frameMs": 100,
+    "events": []
+   }
+  }
+ }
+}

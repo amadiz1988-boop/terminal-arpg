@@ -145,7 +145,9 @@ try {
   })()`, true);
   const uiCheck = await evaluate(`(async()=>{
     await loadCharacterShowcase();
-    const supportedJobs=${JSON.stringify([0, 1, 2, 3, 4, 5, 6, 21, 23, 24, 25, 4046])}.every(classId=>{
+    const checkedJobIds=${JSON.stringify([0, 1, 2, 3, 4, 5, 6, 7, 13, 23, 24, 25, 4046])};
+    const standCoveredJobIds=Object.keys(showcaseJobKeys).map(Number).filter(classId=>['male','female'].every(sex=>Boolean(characterShowcase.manifest.body[showcaseJobKeys[classId]+'-'+sex]?.stand))).sort((a,b)=>a-b);
+    const supportedJobs=checkedJobIds.slice().sort((a,b)=>a-b).join()===standCoveredJobIds.join()&&checkedJobIds.every(classId=>{
       const key=showcaseJobKeys[classId];
       return ['male','female'].every(sex=>Boolean(characterShowcase.manifest.body[key+'-'+sex]?.stand));
     });

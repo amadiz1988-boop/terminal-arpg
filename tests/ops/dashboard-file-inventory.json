@@ -64,6 +64,22 @@
     "kind": "前端需要"
   },
   {
+    "path": "appearance-loader.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "appearance-pack.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "appearance-paperdoll.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "appearance-static.mjs",
+    "kind": "伺服器專用"
+  },
+  {
     "path": "assets/pets/angeling/manifest.json",
     "kind": "前端需要"
   },
@@ -140,10 +156,6 @@
     "kind": "前端需要"
   },
   {
-    "path": "attack-sfx.js",
-    "kind": "前端需要"
-  },
-  {
     "path": "attack-skill-profile.mjs",
     "kind": "伺服器專用"
   },
@@ -216,6 +228,14 @@
     "kind": "前端需要"
   },
   {
+    "path": "chat-dock.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "chat-dock.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "chat-emotes.css",
     "kind": "前端需要"
   },
@@ -228,11 +248,31 @@
     "kind": "前端需要"
   },
   {
+    "path": "combat-act-data.generated.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "combat-act-profile.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "combat-audio.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "combat-frame.mjs",
     "kind": "前端需要"
   },
   {
     "path": "combat-log-push.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "combat-sound-tables.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "combat-timeline.mjs",
     "kind": "前端需要"
   },
   {
@@ -249,10 +289,6 @@
   },
   {
     "path": "command-wait.mjs",
-    "kind": "前端需要"
-  },
-  {
-    "path": "compact-bar.css",
     "kind": "前端需要"
   },
   {
@@ -290,6 +326,10 @@
   {
     "path": "farm-operation-lifecycle.mjs",
     "kind": "伺服器專用"
+  },
+  {
+    "path": "film-stage.mjs",
+    "kind": "前端需要"
   },
   {
     "path": "gacha-shell.mjs",
@@ -394,6 +434,30 @@
   {
     "path": "krm-ui-assets.json",
     "kind": "伺服器專用"
+  },
+  {
+    "path": "lobby-npc-registry.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "lobby-showcase-layout.json",
+    "kind": "前端需要"
+  },
+  {
+    "path": "lobby-stage.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "lobby-stage.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "side-rail.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "side-rail.mjs",
+    "kind": "前端需要"
   },
   {
     "path": "login-ambient.js",
@@ -704,6 +768,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "ro-look-assets.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "ro-ui-kit.css",
     "kind": "前端需要"
   },
@@ -830,6 +898,18 @@
   {
     "path": "test-character-lifecycle.mjs",
     "kind": "伺服器專用"
+  },
+  {
+    "path": "top-bar.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "top-bar.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "ui-icons.js",
+    "kind": "前端需要"
   },
   {
     "path": "ui-theme.css",

@@ -1,0 +1,111 @@
+{
+  "purpose": "G8L-211 web-ci-load-timeout: where a wall-clock number decides pass/fail of a real-process test, and why each is a hang ceiling or a virtual clock instead of a margin over the idle duration. Pinned by tests/ops/ci-hang-ceiling.test.ts.",
+  "rule": "A test passes or fails on what the awaited work reports. A wall-clock bound on real work is only a hang ceiling: at least 10x the largest duration ever measured passing on the shared CI host, and never less than HANG_CEILING_MS (scripts/lib/hang-ceiling.mjs, 120 s, the child-process budget vitest.config.ts already used). Code under test whose own deadlines are wall-clock (browser cleanup 5/10/15 s) is tested on a virtual clock (tests/ops/helpers/auto-clock.mjs). New literal timeouts of 1 s..59 s in ops/ro-stack/tests/test-krm*.mjs are refused; use HANG_CEILING_MS or add an entry to allowedTightLiterals with measured evidence.",
+  "ceilingMs": 120000,
+  "dataWindow": "terminal-arpg workflow ci, 2026-10-26T16:23Z..2026-10-30T16:03Z: 217 test-job executions on a runner, 88 failed-job logs (gh api actions/runs/{id}/jobs?filter=all, actions/jobs/{id}/logs); durations below are the pass/fail lines in those logs",
+  "allowedTightLiterals": [],
+  "items": [
+    {
+      "id": "K1", "file": "ops/ro-stack/tests/test-krm-dashboard-entry.mjs",
+      "tests": ["real Web-only PowerShell payload uses the owned run root, tuple receipts and rollback preimages", "actual PowerShell binding rejects the unsupported V2 argument before entering its body"],
+      "wait": "spawnSync powershell.exe (one opaque child, no partial progress to observe)", "before": "timeout:30000 / timeout:10000", "after": "timeout:HANG_CEILING_MS",
+      "evidence": {"payload": {"passMedianMs": 10001, "passP90Ms": 17383, "passMaxMs": 24558, "failedAtMs": [30037, 30090, 30166, 30316, 30371, 30520, 30549, 30835]}, "binding": {"passMedianMs": 736, "passMaxMs": 13826, "failures": 0}},
+      "requires": [{"text": "HANG_CEILING_MS", "count": 3}], "forbids": ["timeout:\\s*(10000|30000)\\b"]
+    },
+    {
+      "id": "K3", "file": "ops/ro-stack/krm-dashboard-entry.mjs",
+      "tests": ["the real entry supports every deploy, rollback, continuation, recovery and KRM caller"],
+      "wait": "spawnSync powershell.exe AST read of the deploy entry script, used by real deploy prechecks (krm-web-only-executor.mjs)", "before": "timeout:10000", "after": "timeout:INSPECTION_HANG_CEILING_MS (120000)",
+      "evidence": {"passMedianMs": 4249, "passP90Ms": 10725, "passMaxMs": 76147, "failedAtMs": [13867], "note": "the test makes 11 reads; a deploy precheck must not report INSPECTION_FAILED because PowerShell started slowly"},
+      "requires": [{"text": "INSPECTION_HANG_CEILING_MS", "count": 2}], "forbids": ["timeout:\\s*10000\\b"]
+    },
+    {
+      "id": "K4", "file": "ops/ro-stack/tests/test-krm-browser-cleanup.mjs",
+      "tests": ["10 tests: Browser.close, concurrent cleanup, unresponsive CDP, disconnected CDP, failed tree termination, spawn error, early exit"],
+      "wait": "launcher deadlines 5 s grace / 10 s taskkill / 15 s report are wall-clock inside the code under test; the fixture used a real PowerShell inventory and a real TCP connect to a port nobody listens on",
+      "before": "{timeout:12000|18000} on real time", "after": "virtual clock + controlled PowerShell/TCP boundary; {timeout:HANG_CEILING_MS} stays as hang watchdog",
+      "evidence": {"failedTests": {"taskkill throw falls back to Node kill and waits for exit": [5197, 17072], "failed tree termination never manufactures successful browser cleanup": [18744], "concurrent and repeated cleanup share one completed shutdown": [11821], "taskkill nonzero falls back to Node kill and waits for exit": [5022, 5034, 5050, 15389]}, "idleMs": {"failed tree termination": 15030, "taskkill fallbacks": 5030}, "note": "idle 15.03 s under an 18 s watchdog and a 15 s product report deadline: any slowdown above 1.2x went red"},
+      "requires": [{"text": "installAutoClock(t)", "count": 1}, {"text": "installControlledBoundaries(t)", "count": 1}, {"text": "HANG_CEILING_MS", "count": 8}], "forbids": ["timeout:\\s*(12000|18000)\\b"]
+    },
+    {
+      "id": "K4b", "file": "ops/ro-stack/tests/test-krm-browser-cleanup-fallback.mjs",
+      "tests": ["taskkill nonzero/error/throw falls back to Node kill and waits for exit", "taskkill nonzero is successful when the owned child has already exited", "failed Node fallback false/throw remains bounded and never reports success"],
+      "wait": "same as K4", "before": "{timeout:16000} on real time", "after": "virtual clock + controlled boundary; {timeout:HANG_CEILING_MS}",
+      "evidence": {"idleMs": {"taskkill fallbacks": 5030, "failed Node fallback": 15030}, "passMaxMs": 10887, "failedAtMs": [5017, 5022, 5034, 5037, 5050, 5197, 15389, 17072]},
+      "requires": [{"text": "installAutoClock(t)", "count": 1}, {"text": "installControlledBoundaries(t)", "count": 1}, {"text": "HANG_CEILING_MS", "count": 4}], "forbids": ["timeout:\\s*16000\\b"]
+    },
+    {
+      "id": "K5", "file": "scripts/test-g211-fix6-standalone-mutations.mjs",
+      "tests": ["standalone mutation <7 names> must fail the targeted assertion"],
+      "wait": "spawnSync node --test child per mutant (spawn limit 10 s, child --test-timeout 15 s, outer test 15 s)", "before": "10000 / 15000 / 15000", "after": "HANG_CEILING_MS for the child and spawn, +5 s for the outer test; the assertions that a timeout is not a kill are unchanged",
+      "evidence": {"passMedianMs": 180, "passMaxMs": 5633, "failedAtMs": [10634], "note": "0.18 s of work, one 10.6 s stall"},
+      "requires": [{"text": "HANG_CEILING_MS", "count": 4}], "forbids": ["timeout:\\s*10000\\b", "--test-timeout=15000"]
+    },
+    {
+      "id": "K6", "file": "ops/ro-stack/tests/test-krm-delete-payload-recovery.mjs",
+      "tests": ["6 recovery tests (formal recovery refuses ..., DELETE allows ..., only V2 mutation rows ..., a success receipt ..., completed recovery replay ..., public apply consumes ...)"],
+      "wait": "node:test per-test watchdog", "before": "{timeout:30000}", "after": "{timeout:HANG_CEILING_MS}",
+      "evidence": {"publicApplyConsumes": {"passMedianMs": 2452, "passMaxMs": 26077}, "note": "26.1 s passed under a 30 s watchdog; no failure yet, converted by the rule (limit < 10x max pass)"},
+      "requires": [{"text": "HANG_CEILING_MS", "count": 7}], "forbids": ["timeout:\\s*30000\\b"]
+    },
+    {
+      "id": "K7", "file": "ops/ro-stack/tests/test-krm-abort.mjs",
+      "tests": ["git show of each accepted SQL blob"], "wait": "spawnSync git", "before": "timeout:10000", "after": "timeout:HANG_CEILING_MS",
+      "evidence": {"note": "same rule; no failure observed in the window"},
+      "requires": [{"text": "HANG_CEILING_MS", "count": 2}], "forbids": ["timeout:10000"]
+    },
+    {
+      "id": "W1", "file": "scripts/test-world-tree-hub-navigation.mjs",
+      "tests": ["world-tree hub navigation: 5 buttonCases (runInNewContext of the shipped nav handler + return-module wiring)"],
+      "wait": "vm.runInNewContext timeout = V8 wall-clock watchdog on a synchronous script that only defines and wires handlers (no loop, ~ms of work); a guard against a hung script, not a speed assertion",
+      "before": "{timeout: 1000}", "after": "{timeout: HANG_CEILING_MS}",
+      "evidence": {"idleTestMs": 794, "failedIn": "#503 round 3 (10/31 busy period): ERR_SCRIPT_EXECUTION_TIMEOUT", "note": "the script itself takes milliseconds; a 1 s wall-clock window only trips when the process is not scheduled; modelled with G211_INJECT_VM_STALL_MS"},
+      "requires": [{"text": "HANG_CEILING_MS", "count": 2}], "forbids": ["timeout:\\s*1000\\b"]
+    },
+    {
+      "id": "S1", "file": "scripts/lib/side-rail-check.mjs",
+      "tests": ["scripts/test-side-rail-browser.mjs", "scripts/test-side-rail-mutations.mjs (21 mutants)"],
+      "wait": "Playwright auto-waits of a real Chromium (page load, enter button enabled after the character list arrives, click actionability) and the 2.4 s CSS notice; page.setDefaultTimeout(8000) bounded all of them. Each now ends on its state: presence of static elements and the tab-handler state (set before its first await) are asserted at once (a missing element still fails fast), the 即將開放 notice is read inside the click task, the fade-out is awaited as a state; 120 s is the hang ceiling only",
+      "before": "page.setDefaultTimeout(8000)", "after": "page.setDefaultTimeout(HANG_CEILING_MS)",
+      "evidence": {"localHeavy": "6 parallel runs with 36 CPU burners: 31 of 37 rounds red with locator.click Timeout 8000ms (g211-siderail-flake/result.md)", "injected": "first page load stalled 9 s: before 10/10 red (page.goto Timeout 8000ms), after 20/20 green; page stalled 3 s after the tap (notice already gone when polled): before 10/10 red (waitForFunction Timeout 8000ms), after 20/20 green", "naturalTwoParallel": "not reproducible (0 of 20 rounds red before, see result.md)"},
+      "requires": [{"text": "HANG_CEILING_MS", "count": 2}], "forbids": ["setDefaultTimeout\\(8000\\)", "waitForFunction\\(n =>"]
+    },
+    {
+      "id": "O1", "file": "scripts/odin-eye-fix-mutant.vitest.config.mjs",
+      "tests": ["tests/ops/odin-eye.test.ts (缺圖不用替代外觀 ...) as run by scripts/odin-eye-fix-mutants.mjs / test-odin-eye-fix-mutations.mjs"],
+      "wait": "vitest 5 s default in the mutant config (the main process project already had 120 s) -> HANG_CEILING_MS",
+      "before": "default 5000", "after": "testTimeout/hookTimeout:HANG_CEILING_MS",
+      "evidence": {"idleMs": 2646, "why": "CPU-bound: 150 synchronous render frames x3 mounts with a synchronous fake Image onload; no timer, poll or image load is awaited", "failedAtMs": ["13800 (PR505 CI run 41211813583, test timed out in the vitest 5 s default of the mutant config)"], "pinnedTwoCopiesOneCore": {"beforeFailed": "6/6 (7157..9886 ms, Test timed out in 5000ms)"}},
+      "requires": [{"text": "HANG_CEILING_MS", "count": 3}], "forbids": []
+    },
+    {
+      "id": "O2", "file": "scripts/odin-eye-mutant.vitest.config.mjs",
+      "tests": ["tests/ops/odin-eye.test.ts as run by scripts/odin-eye-mutants.mjs (exit 1 = killed, so a timeout red counted as a kill)"],
+      "wait": "same vitest 5 s default -> HANG_CEILING_MS", "before": "default 5000", "after": "testTimeout/hookTimeout:HANG_CEILING_MS",
+      "evidence": {"note": "same test, same host; here a timeout would also have hidden a surviving mutant behind a false kill"},
+      "requires": [{"text": "HANG_CEILING_MS", "count": 3}], "forbids": []
+    },
+    {
+      "id": "O3", "file": "scripts/odin-eye-fix-mutants.mjs",
+      "tests": ["scripts/test-odin-eye-fix-mutations.mjs (one vitest child per mutant)"],
+      "wait": "spawnSync of one vitest child per mutant (status null on timeout = reported as not killed)", "before": "timeout:60000", "after": "timeout:HANG_CEILING_MS",
+      "evidence": {"note": "child = vitest start-up + the test file; the same child took 7-10 s of test time alone on one shared core, so 60 s is a margin, not a ceiling"},
+      "requires": [{"text": "HANG_CEILING_MS", "count": 2}], "forbids": ["timeout:\\s*60000\\b"]
+    },
+    {
+      "id": "V1", "file": "vitest.config.ts",
+      "tests": ["tests/ops/jd2-mail-watch-client.test.ts (in-memory client mutations ...)", "tests/ops/odin-eye.test.ts (缺圖不用替代外觀 ...)", "tests/ops/ci-hang-ceiling.test.ts"],
+      "wait": "vitest 5 s default (unit project) -> 120 s (process project, vitest.config.ts existing rule: tests that start a real process get an explicit ceiling)",
+      "before": "unit", "after": "process",
+      "evidence": {"jd2": {"idleMs": 936, "why": "spawns 6 node children", "failedAtMs": ["5000 x4 (npmtest, 10/30 14:28, 15:06, 15:50 x2)"]}, "odinEye": {"idleMs": 2646, "why": "jsdom render, 53% of the 5 s default at idle", "failedAtMs": ["5000 x1 (10/30 14:39)"]}},
+      "requires": [{"text": "tests/ops/jd2-mail-watch-client.test.ts", "count": 2}, {"text": "tests/ops/odin-eye.test.ts", "count": 2}, {"text": "tests/ops/ci-hang-ceiling.test.ts", "count": 2}], "forbids": []
+    },
+    {
+      "id": "V2", "file": "ops/ro-stack/tests/player-tooling/vitest.config.mjs",
+      "tests": ["test-tooling-protocol.test.ts (reports the first broken signal, response, parser or state transition)"],
+      "wait": "vitest 5 s default -> 120 s ceiling", "before": "unit", "after": "process",
+      "evidence": {"idleMs": 70, "failedAtMs": [5000, 5000], "note": "INFERENCE: a cold-start stall (module/disk) on a host that was running ~25 worker agents (DISPATCH-LOG 2026-10-29 17:11..22:32), not slow work; a ceiling is the only bound that fits a stall"},
+      "requires": [{"text": "test-tooling-protocol.test.ts", "count": 3}], "forbids": []
+    }
+  ]
+}

@@ -205,7 +205,7 @@ function assertColdLoading(a) {
   load(c, 'const afkStatusSupplyPhases', '// G8L-211: supply is a fixed part');
   load(c, 'function syncAutomationControls(', 'function applyAutomationController(');
   vm.runInContext('renderAfkStatus(lastState); syncAutomationControls(lastState)', c);
-  assert.equal(c.document.title, '');
+  assert.equal(c.document.title, '鬼島傳說');
   assert.equal(query('#status').textContent, '');
   assert.equal(query('#status').hidden, true);
   assert.equal(query('#automationNotice').textContent, '正在讀取角色即時狀態');
@@ -280,7 +280,7 @@ test('W3a service page: gone is not lost (no reopen, no lock timeout), onGone ge
     fire('gone', { v: 1, t: 'gone', cid: 7, epoch: 'e1', seq: 1, r: 'NOT_RESIDENT', f: {} });
     assert.deepEqual(gone, ['NOT_RESIDENT']);
     assert.equal(streams[0].closed, undefined);
-    for (let i = 0; i < 4; i++) { time.tick(30_000); fire('heartbeat', { timestamp: i }); }
+    for (let i = 0; i < 8; i++) { time.tick(15_000); fire('heartbeat', { timestamp: i }); }
     assert.equal(streams.length, 1, 'no reopen');
     assert.deepEqual(timeouts, [], 'no return to the entry page');
     assert.equal(control.isLocked(), false);
@@ -364,7 +364,7 @@ test('W3a service page: gone, real stream error, reconnect gets the same termina
     assert.match(streams[1].url, /resume=1/);
     fire('gone', terminal);
     assert.equal(control.isLocked(), false, 'the transport is back: the lock lifts');
-    time.tick(31_000);
+    time.tick(15_000); fire('heartbeat', {timestamp: time.now()}); time.tick(16_000);
     assert.deepEqual(timeouts, [], 'no return to the entry page');
     assert.equal(control.isLocked(), false);
     assert.equal(streams.length, 2, 'no further reopen');
@@ -471,9 +471,11 @@ for (const [scenario, after] of [['nonResident', 'gone'], ['logout', 'gone'], ['
     } finally { h.close(); }
   });
 
-test('W3a service page: gone and the hub down: locks once (45 s silence), no unlock from the cached gone; hub back unlocks', async () => {
+test('W3a service page: gone and the hub down: locks once (shared silence), no unlock from the cached gone; hub back unlocks', async (t) => {
+  t.mock.timers.enable({apis: ['setInterval']});
   for (const hubBack of [false, true]) {
-    const h = hubRig({ nonResident: [7] }, { heartbeatMs: 20 }), time = clock(), streams = [], gone = [], timeouts = [], responses = [];
+    let brokerNow = Date.now();
+    const h = hubRig({ nonResident: [7] }, { heartbeatMs: 15_000, clock: () => brokerNow }), time = clock(), streams = [], gone = [], timeouts = [], responses = [];
     const documentImpl = { hidden: false, addEventListener() {}, removeEventListener() {} };
     const windowImpl = { addEventListener() {}, removeEventListener() {} };
     const stateDelta = { ...D, commands: D.createCommandBus({ setTimer: time.setTimer, clearTimer: time.clearTimer }) };
@@ -495,7 +497,8 @@ test('W3a service page: gone and the hub down: locks once (45 s silence), no unl
         pump();
       }
     };
-    const advance = async (ms) => { for (let t = 0; t < ms; t += 1000) { time.tick(1000); await attach(); } };
+    const advanceBroker = (ms) => {brokerNow += ms; t.mock.timers.tick(ms); pump();};
+    const advance = async (ms) => { for (let elapsed = 0; elapsed < ms; elapsed += 1000) { time.tick(1000); advanceBroker(1000); await attach(); } };
     const control = connectServicePush({ characterId: 7, documentImpl, windowImpl, stateDelta, setTimer: time.setTimer, clearTimer: time.clearTimer,
       now: time.now, newToken: () => 'service-7', onTimeout: () => timeouts.push(1), onGone: (reason) => gone.push(reason),
       EventSourceImpl: class { constructor(url) { this.url = url; this.handlers = {}; streams.push(this); } addEventListener(k, f) { this.handlers[k] = f; } close() { this.closed = true; } } });
@@ -509,10 +512,10 @@ test('W3a service page: gone and the hub down: locks once (45 s silence), no unl
       const unlocks = [];
       for (let cycle = 1; cycle <= 3 && !timeouts.length; cycle++) {
         const from = responses.at(-1).writes.length;
-        await sleep(70);
+        advanceBroker(15_000);
         assert.equal(heartbeats(responses.at(-1), from), 0, 'no heartbeat while the hub is down');
-        await advance(cycle === 1 ? 46_000 : 10_000);
-        if (cycle === 1) assert.equal(control.isLocked(), true, '45 s silence locks');
+        await advance(cycle === 1 ? D.connectionHealth.silenceMs + 1000 : 10_000);
+        if (cycle === 1) assert.equal(control.isLocked(), true, 'shared silence locks');
         else if (!control.isLocked() && !timeouts.length) unlocks.push(cycle);
         if (hubBack && cycle === 2) break;
       }
@@ -530,8 +533,7 @@ test('W3a service page: gone and the hub down: locks once (45 s silence), no unl
       assert.equal(control.isLocked(), false, 'Native answered the re-SUB with gone: the lock lifts');
       assert.equal(gone.length, goneBefore + 1, 'onGone gets the re-SUB answer');
       assert.equal(gone.at(-1), 'NOT_RESIDENT');
-      await sleep(70);
-      pump();
+      advanceBroker(15_000);
       await advance(31_000);
       assert.deepEqual(timeouts, []);
       assert.equal(streams.length, 2);

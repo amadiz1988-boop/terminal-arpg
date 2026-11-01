@@ -17,6 +17,7 @@
     vitals: {handler: 'renderVitals', nodes: ['#hpText', '#spText', '#hpBar', '#spBar']},
     weight: {handler: 'renderWeight', nodes: ['#weight']},
     zeny: {handler: 'renderZeny', nodes: ['#zeny']},
+    wallet: {handler: 'wallet', nodes: ['#wallet']}, // standalone gacha page consumes the same pushed model
     location: {handler: 'renderLocation', nodes: ['#location']},
     minimap: {handler: 'renderMinimap', nodes: ['#minimap', '#mapPlayerCount']},
     music: {handler: 'setMusicContext', nodes: []},
@@ -30,7 +31,7 @@
     stat: {handler: 'renderStatRow', nodes: ['[data-stat-row]'], keyed: true},
     statusPoint: {handler: 'renderStatusPoint', nodes: ['#points', '#statusPointValue']},
     derivedStats: {handler: 'renderDerivedStats', nodes: ['[data-derived-row]']},
-    counters: {handler: 'renderCounters', nodes: ['#kills', '#baseExpGained', '#jobExpGained']},
+    counters: {handler: 'renderCounters', nodes: ['#kills', '#baseExpGained', '#jobExpGained', '#duration']},
     afk: {handler: 'renderAfkStatus', nodes: []},
     automation: {handler: 'syncAutomationControls', nodes: []},
     supplyStage: {handler: 'renderSupplyStage', nodes: ['#supplyStage']},
@@ -41,9 +42,11 @@
     equip: {handler: 'renderEquipSlot', nodes: ['.equip-slot'], keyed: true},
     notice: {handler: 'renderRestartNotice', nodes: ['#supportDebugBanner']},
     services: {handler: 'setServices', nodes: ['#services']},
-    loot: {handler: 'setLoot', nodes: ['#lootSummary']},
+    loot: {handler: 'setLoot', nodes: ['#lootSummary', '#itemKinds', '#lootTotal']},
     supplyForm: {handler: 'renderSupplyForm', nodes: []},
     grind: {handler: 'syncGrindTargetSummary', nodes: []},
+    mailMeta: {handler: 'renderMailMeta', nodes: ['#mailPanel']},
+    watchMeta: {handler: 'renderWatchMeta', nodes: ['#market', '#orders']},
   });
 
   // Model path (what project()/an /api/state body writes; 'character.x' / 'derived.x' / top-level key) -> cells.
@@ -65,6 +68,7 @@
     'derived.weight': {cells: ['weight']}, 'derived.maxWeight': {cells: ['weight']},
     'derived.inventorySlots': {cells: []}, // F038: model only, no slot-count field on screen
     'character.zeny': {cells: ['zeny', 'skills']}, 'derived.zeny': {cells: ['zeny', 'skills']},
+    'derived.wallet': {cells: ['wallet']},
     'character.map': {cells: ['location', 'minimap', 'music', 'jobRoute']},
     'derived.map': {cells: ['location', 'minimap', 'music', 'jobRoute']},
     'character.x': {cells: ['location', 'minimap']}, 'character.y': {cells: ['location', 'minimap']},
@@ -86,6 +90,7 @@
     'character.statusPoint': {cells: allStatCells}, 'derived.statusPoint': {cells: allStatCells},
     ...derivedStatPaths,
     kills: {cells: ['counters']}, baseExpGained: {cells: ['counters']}, jobExpGained: {cells: ['counters']},
+    'derived.farmUpMs': {cells: ['counters']}, 'derived.pickups': {cells: ['loot']},
     'derived.runtimePhase': {cells: ['afk', 'automation', 'supplyStage']},
     'derived.agentMode': {cells: ['afk', 'automation']},
     running: {cells: ['afk', 'automation']},
@@ -99,6 +104,7 @@
     inventory: {compare: 'inventory'}, 'derived.inventory': {compare: 'inventory'},
     inventoryGeneration: {compare: 'inventory'}, 'derived.inventoryGeneration': {compare: 'inventory'},
     equipment: {compare: 'equipment'},
+    'character.look': {cells: ['paperdoll']},
     notice: {cells: ['notice']},
     world: {compare: 'incoming', when: incoming => Object.hasOwn(incoming, 'world'), cells: ['services']},
     items: {compare: 'incoming', when: incoming => Array.isArray(incoming.items), cells: ['loot']},
@@ -129,6 +135,7 @@
     hp: ['character.hp', 'character.maxHp', 'derived.hp', 'derived.maxHp'],
     sp: ['character.sp', 'character.maxSp', 'derived.sp', 'derived.maxSp'],
     zeny: ['character.zeny', 'derived.zeny'],
+    wallet: ['derived.wallet'],
     weight: ['derived.weight', 'derived.maxWeight'],
     slots: ['derived.inventorySlots'],
     supply: ['derived.supplyCycle', 'derived.supplyPhase', 'derived.supplyItemId', 'derived.supplyItemAmount', 'running'],
@@ -138,6 +145,7 @@
     stats: [...STAT_KEYS.flatMap(key => [`character.${key}`, `derived.${key}`]), 'character.statusPoint', 'derived.statusPoint',
       ...Object.keys(derivedStatPaths)], // stats.d (N-STATS2) -> derived.attack...
     equip: ['equipment'],
+    look: ['character.look'],
     exp: ['character.baseExp', 'character.jobExp', 'derived.baseExp', 'derived.jobExp'],
     lv: ['character.baseLevel', 'character.jobLevel', 'derived.baseLevel', 'derived.jobLevel'],
     nxt: ['derived.baseExpMax', 'derived.jobExpMax', 'derived.baseLevelMaxed', 'derived.jobLevelMaxed'],
@@ -145,7 +153,7 @@
     job: ['character.classId', 'derived.jobId'],
     skp: ['character.skillPoint', 'derived.skillPoint'],
     sk: ['derived.skills'], // N-SKILL
-    farm: ['kills', 'baseExpGained', 'jobExpGained'],
+    farm: ['kills', 'baseExpGained', 'jobExpGained', 'derived.farmUpMs', 'derived.pickups'],
     kills: ['kills'],
     near: ['derived.monsters', 'derived.players', 'derived.mapPlayerCount'], // F119
     notice: ['notice'], // restart-notice N-A / W-A
@@ -291,6 +299,8 @@
   // (shop, refine, Kafra, ...) are painted by their own window, and their bag/zeny change arrives as f.inv/f.zeny.
   function commandCells(command, target = {}) {
     const action = String(command?.action ?? '');
+    if (['web_mail_read', 'web_mail_star', 'web_mail_delete'].includes(action)) return ['mailMeta'];
+    if (['web_watch_add', 'web_watch_remove'].includes(action)) return ['watchMeta'];
     if (action === 'allocate_stat_point')
       return STAT_KEYS.includes(target.stat) ? [`stat:${target.stat}`, 'statusPoint'] : [];
     if (action === 'reset_character_stat') return [...allStatCells];

@@ -1,23 +1,38 @@
 // G8L-211 standby-text: every standbyReason Native can push must have a Chinese sentence on the base chain.
-// The set is not written here: it is docs/g211/native-contract/standby-reasons.json, derived from Native source by
-// scripts/g211-tt/extract-standby-reasons.mjs (every return of live_standby_reason resolved back to its literals).
+// The set is not written here: docs/g211/native-contract/standby-reasons.json is copied byte for byte from Native's
+// generated artifact by scripts/g211-tt/sync-native-contract.mjs (DECISIONS.md:1860).
 // The consumer is the real one: syncAutomationControls paints #automationNotice from derived.standbyReason through
 // ReasonText.known(code, 'base') (state-delta.js). A miss stays blank, so the player only sees the title 待機中; the generator
 // does not require a sentence for a non-REJECT code, which is why the gaps existed.
 // The base sentence is shared by every base-chain screen, and a code such as ROUTE_TIMEOUT is also pushed after a plain
 // navigation that never was a farm: a base sentence states what happened and what to do, never that farming stopped.
-// With STANDBY_NATIVE_ROOT=<dir with src/map> or NATIVE_REPO (NATIVE_REF, default origin/main) the contract is re-derived
-// from Native and must be equal; without it that comparison is skipped (CI has no Native checkout, same as the pins).
+// With STANDBY_NATIVE_ROOT or NATIVE_REPO (NATIVE_REF, default origin/main) the synchronized artifact's hash must
+// equal Native's hash; without a Native checkout the manifest still verifies the artifact (same as the other pins).
 // Display only. No game rule changes.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
-import { CONTRACT_NAME, contractOf, diffContract, extract, readNativeSources } from './g211-tt/extract-standby-reasons.mjs';
+import { CONTRACT_NAME, contractOf, diffContract, extract } from './g211-tt/extract-standby-reasons.mjs';
+import { readNativeFiles, nativePath } from './g211-tt/sync-native-contract.mjs';
+import { sha256 } from './lib/g211-tt/pins.mjs';
+import { join } from 'node:path';
 
 const read = (rel) => readFileSync(new URL('../' + rel, import.meta.url), 'utf8');
 const contract = JSON.parse(read(`docs/g211/native-contract/${CONTRACT_NAME}`));
 const codes = Object.keys(contract.codes);
+const manifest = JSON.parse(read('docs/g211/native-contract/manifest.json'));
+const nativeRoot = process.env.STANDBY_NATIVE_ROOT, nativeRepo = process.env.NATIVE_REPO;
+// NATIVE_REPO first: the sync copies the git blob, and a Windows working tree (core.autocrlf) holds CRLF bytes whose
+// hash never equals the manifest (CI sets both variables to the same checkout).
+const webBytes = readFileSync(new URL(`../docs/g211/native-contract/${CONTRACT_NAME}`, import.meta.url));
+// Without a Native checkout there is nothing to compare against: the Native comparisons skip instead of comparing the Web
+// copy with itself (Grok #337 11/01 #508 scan); the manifest still verifies the Web copy.
+const nativeBytes = nativeRepo ? readNativeFiles(nativeRepo, process.env.NATIVE_REF || 'origin/main').files.get(CONTRACT_NAME)
+  : nativeRoot ? readFileSync(join(nativeRoot, nativePath(CONTRACT_NAME))) : null;
+// Skip only when neither variable is set; a set variable whose checkout lacks the contract is a failure, not a skip
+// (Grok #337 11/02 #509 scan: files.get() returning undefined used to turn the comparison into a silent skip).
+const noNative = nativeRepo || nativeRoot ? false : 'no Native checkout (NATIVE_REPO / STANDBY_NATIVE_ROOT unset): the manifest hash still verifies the Web copy';
 // A base sentence must not tell the player that farming (or anything) stopped: the title already says 待機中, and the same
 // code is pushed outside farming too. (scopes.standby is Native's own five sentences, locked by test-w1-standby-reason-text.mjs.)
 const STATUS_CLAIM = /掛機已(停止|中斷|結束)|已停止掛機|掛機中|補給中/;
@@ -39,13 +54,12 @@ function standbyNotice(StateDelta, code) {
 }
 
 test('the contract is Native-derived and non-trivial (the five Native sentences, the review-named codes, the overweight gate)', () => {
-  assert.match(contract.nativeSha, /^[0-9a-f]{40}$/);
+  assert.match(manifest.nativeSha, /^[0-9a-f]{40}$/);
   for (const code of ['STORAGE_FULL', 'SUPPLY_RETRY_EXHAUSTED', 'STORAGE_ITEM_REJECTED', 'INVENTORY_FULL_NO_STORAGE', 'INVENTORY_FULL_NOTHING_STORABLE',
     'DEATH_RETURN_INVALID_CONTEXT', 'SUPPLY_RETURN_FUNDS_BLOCKED', 'SUPPLY_SERVICE_ROUTE_FAILED', 'ROUTE_TIMEOUT', 'INVENTORY_MAJOR_OVERWEIGHT'])
     assert.ok(contract.codes[code], `${code} missing from ${CONTRACT_NAME}`);
-  assert.ok(codes.length >= 200, `ANCHOR: only ${codes.length} codes`);
-  const manifest = JSON.parse(read('docs/g211/native-contract/manifest.json'));
-  assert.equal(manifest.derived?.[CONTRACT_NAME]?.nativeSha, contract.nativeSha);
+  assert.ok(codes.length > 0, 'Native standby contract must not be empty');
+  assert.equal(manifest.files[CONTRACT_NAME], sha256(webBytes));
 });
 
 test('Native 會推的每個 standbyReason，待機畫面都有一句中文，而且句子裡沒有英文碼', () => {
@@ -53,7 +67,7 @@ test('Native 會推的每個 standbyReason，待機畫面都有一句中文，�
   const missing = [], english = [];
   for (const code of codes) {
     const sentence = standbyNotice(StateDelta, code);
-    if (!/[一-鿿]/.test(sentence)) missing.push(`${code} (${contract.codes[code].sites.join(', ')})`);
+    if (!/[一-鿿]/.test(sentence)) missing.push(`${code} (${contract.sites.filter(site => site.code === code).map(site => site.function).join(', ')})`);
     else if (/[A-Z_]{4,}|\b[a-z]+_[a-z_]+\b/.test(sentence)) english.push(`${code}: ${sentence}`);
   }
   assert.deepEqual(missing, [], `待機畫面看不到中文:\n${missing.join('\n')}`);
@@ -183,11 +197,8 @@ for (const [name, before, after, expectedSite, expectedDiff] of [
   assert.deepEqual(fresh.codes.A_CODE.sites, [`src/map/persistent_agent_after.cpp::${expectedSite}`]);
 });
 
-const nativeRoot = process.env.STANDBY_NATIVE_ROOT, nativeRepo = process.env.NATIVE_REPO;
-test('contract vs Native: re-derived from Native source it is the same set of codes and sites', { skip: nativeRoot || nativeRepo ? false : 'STANDBY_NATIVE_ROOT / NATIVE_REPO not set: the contract was not re-derived from Native' }, () => {
-  const { files } = readNativeSources(nativeRoot ? { root: nativeRoot } : { repo: nativeRepo, ref: process.env.NATIVE_REF || 'origin/main' });
-  const result = extract(files);
-  assert.deepEqual(result.errors, [], result.errors.join('\n'));
-  const failures = diffContract(contract, contractOf(result, null));
-  assert.deepEqual(failures, [], failures.join('\n'));
+test('contract vs Native: Web uses the synchronized Native artifact with the same hash', {skip: noNative}, () => {
+  assert.ok(nativeBytes, `${CONTRACT_NAME} not found in the Native checkout (${nativeRepo ? 'NATIVE_REPO' : 'STANDBY_NATIVE_ROOT'})`);
+  assert.equal(codes.length, Object.keys(JSON.parse(nativeBytes).codes).length);
+  assert.equal(sha256(webBytes), sha256(nativeBytes));
 });

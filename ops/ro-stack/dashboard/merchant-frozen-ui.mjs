@@ -55,7 +55,7 @@ export function merchantSurface(controller) {
   const retry=create('button','','重試分類');retry.type='button';retry.hidden=true;
   retry.addEventListener('click',()=>void (controller.scopeKey?controller.selectCategory(controller.category):controller.refresh()).catch(()=>{}));
   frame.append(tabbar,categories,list,foot,notice,retry);scene.append(frame,bagWindow.frame);
-  const labels={SUBMITTING:'送出中',WAITING_CONFIRMATION:'等待伺服器確認與資料更新',CONFIRMED:'伺服器已確認，資料已更新',REJECTED:'交易遭拒絕',UNCERTAIN:'結果待確認，請關閉後重新開啟以核對原交易',CHECKING:'結果確認中',CLOSED:'結果未定（已結案），請以目前的背包、倉庫與金錢為準'};
+  const labels={SUBMITTING:'送出中',WAITING_CONFIRMATION:'等待伺服器確認',CONFIRMED:'伺服器已確認交易',REJECTED:'交易遭拒絕',UNCERTAIN:'結果待確認，請關閉後重新開啟以核對原交易',CHECKING:'結果確認中',CLOSED:'結果未定（已結案），請以目前的背包、倉庫與金錢為準'};
   scene.render=(state,snapshot,detail)=>{
     scene.dataset.state=state;
     if(snapshot!==lastSnapshot){lastSnapshot=snapshot;quantities.clear();bag.splice(0,bag.length,...(snapshot?.inventory??[]).map(displayItem));}
@@ -101,6 +101,9 @@ export function merchantSurface(controller) {
     if(selected.length!==1){notice.textContent='每次請選擇一項商品；數量可調整。';return;}
     void controller.submit(shop,selected[0],mode==='buy'?'BUY':'SELL',quantities.get(selected[0])).catch(e=>notice.textContent=e.message);
   });
+  const inventoryChanged=event=>controller.applyInventory(event.detail);
+  window.addEventListener?.('inventory-state',inventoryChanged);
+  scene.dispose=()=>window.removeEventListener?.('inventory-state',inventoryChanged);
   scene.render(controller.state,controller.snapshot,controller.detail);return scene;
 }
 
@@ -110,7 +113,8 @@ export function mountMerchant(){
   window.addEventListener('merchant-scope-reset',()=>controller.reset());
   registerServiceEntry('MERCHANT', {preview:true,close:()=>{controller.detach();closeSurface();scene=null;}, mount:({host,snapshot,isCurrent,pending=false})=>{
     if(!isCurrent())return;
-    controller.snapshot=snapshot; scene=merchantSurface(controller);openSurface(scene,host);
+    controller.snapshot=snapshot; scene=merchantSurface(controller);
+    try{openSurface(scene,host);}catch(error){scene.dispose();scene=null;throw error;}
     const activate=fresh=>{controller.snapshot=fresh;scene.render(controller.state,fresh,controller.detail);
       void controller.resume(fresh).catch(e=>{if(scene?.isConnected)scene.querySelector('.town-service-notice').textContent=e.message;});};
     if(pending)return activate;activate(snapshot);

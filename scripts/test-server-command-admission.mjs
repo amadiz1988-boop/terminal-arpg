@@ -22,6 +22,7 @@ import { createCommandGate } from '../ops/ro-stack/command-gate.mjs';
 import { codedErrorBody } from '../ops/ro-stack/password-account-gate.mjs';
 import { httpErrorStatus } from '../ops/ro-stack/http-error-status.mjs';
 import { petPreferenceRequest, petsDisabledBody } from '../ops/ro-stack/pet-feature.mjs';
+import { AUCTION_ASSET_PATH } from '../ops/ro-stack/auction-media.mjs';
 import { createVoiceMessageService } from '../ops/ro-stack/voice-message-service.mjs';
 import { createSessionCapabilityCache } from '../ops/ro-stack/session-capability-cache.mjs';
 import { createCommandAdmission, HUNT_FARM_BASE } from '../ops/ro-stack/command-admission.mjs';
@@ -250,7 +251,7 @@ function liveHandler(broker, gets = {}, extra = {}) {
     },
   });
   const ctx = {
-    ...guardApi, ...errorApi, URL, performance, HttpError,
+    ...guardApi, ...errorApi, URL, performance, HttpError, AUCTION_ASSET_PATH,
     sessionCapabilities, commandAdmission, commandRow: id => COMMAND_TABLE.find(row => row.id === id), OPENKORE_OWNER,
     console: { error: (...args) => { if (args.at(-1)?.name === 'ReferenceError') throw args.at(-1); } },
     mutationMethods: new Set(['POST', 'PUT', 'DELETE', 'PATCH']), petRouteDisabled: () => false,
@@ -522,7 +523,14 @@ async function moduleWritePaths() {
       return run;
     },
     huntSettings: () => quiet(createFetchAdapter().putConfig({ expectedRevision: 4, config: {} })),
-    auction: () => quiet(createAuctionClient({ storage: memoryStorage() }).write('watch', { auctionId: 1 })),
+    auction: async server => {
+      const client = createAuctionClient({ storage: memoryStorage() }), before = server.replies.length;
+      client.acceptPush({ accountId: account.accountId, charId: 30, mail: [], attachments: [], items: {} });
+      const run = quiet(client.write('watch', { kind: 'market', id: 1, enabled: true }));
+      for (let turn = 0; turn < 400 && server.replies.length === before; turn += 1) await new Promise(resolve => setImmediate(resolve));
+      client.detach();
+      return run;
+    },
     gacha: () => quiet(createGachaClient({ storage: memoryStorage() }).submit('draw', gachaEntry, { machine: 'x', count: 1 })),
     // voice-message-ui and live-bootstrap keep their transport private; the static check above binds both to stateFetch.
     voiceReport: () => quiet(stateFetch(`/api/social/voice/${randomUUID()}/report`, postJson({ reason: 'spam' }))),
