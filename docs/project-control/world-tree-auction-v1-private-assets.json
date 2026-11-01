@@ -4,8 +4,8 @@
   "publicGitTracked": false,
   "manifestSha256": "83efbf99ca436e9753f80fd2dae12167efd624f1ddb293d02e269efbc11e31d7",
   "fileCount": 207,
-  "totalBytes": 409354007,
-  "assetTreeSha256": "2abd3e4254145b2a103fd20388726f6c51c48cca505269ee08f03d9f80362928",
+  "totalBytes": 410609116,
+  "assetTreeSha256": "898046712471915e572a691285926a27a32c090ac871a515158b992d1381193f",
   "verification": "FILE_EXISTENCE_SIZE_SHA256_AND_WEEKDAY_PLAYLIST_ONLY",
   "mediaDecode": "NOT_MEASURED",
   "redistributionLicense": {
@@ -341,16 +341,16 @@
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
-      "path": "npcs/amaterasu/shock-cutout.png",
-      "bytes": 2733640,
-      "sha256": "e6ac8aff87708353c3ff3ba09e247e6117b4a25a0d6bf8f0db198de17bb16dec",
+      "path": "npcs/amaterasu/shock-cutout-r3.png",
+      "bytes": 2861114,
+      "sha256": "be6c10791c286936aac93172cf3f72f5bf57e4aafb73606f66462d30a8cb8312",
       "role": "frame",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
-      "path": "npcs/amaterasu/shock-r2.png",
-      "bytes": 3047138,
-      "sha256": "ca6453412274e9a6721500df4902fb2a443cc8233609ec31b19bde1d17de4b51",
+      "path": "npcs/amaterasu/shock-r3.png",
+      "bytes": 3047689,
+      "sha256": "5141167ec0ec548d2b6dd50489bad3fba76728a854de072c3f41cb7b9166b160",
       "role": "frame",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
@@ -509,16 +509,16 @@
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
-      "path": "npcs/change/shock-cutout.png",
-      "bytes": 2360797,
-      "sha256": "cd96a1080c3daadd54464e250059e5fa9b9cb6e84a1d0822a47305391b686033",
+      "path": "npcs/change/shock-cutout-r3.png",
+      "bytes": 2508091,
+      "sha256": "95c2d82e4cdf06e23d7db337b3293c31eb524dde7176e97409d67bc8307d6d64",
       "role": "frame",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
-      "path": "npcs/change/shock-r2.png",
-      "bytes": 3036373,
-      "sha256": "839d73e82388ee489a9a6da86d633af04493e790ec576ebca2e845d204908272",
+      "path": "npcs/change/shock-r3.png",
+      "bytes": 3030726,
+      "sha256": "12839a890a5f6af24b6c0d36ab327d8c87738f1ff257a00139ef68763b5bca58",
       "role": "frame",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
@@ -607,16 +607,16 @@
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
-      "path": "npcs/freyja/shock-cutout.png",
-      "bytes": 3178022,
-      "sha256": "4eb35f28013d11aa1f3c88865d52c8f8933b4194aa7fbc6380138029ae787e96",
+      "path": "npcs/freyja/shock-cutout-r3.png",
+      "bytes": 3353332,
+      "sha256": "c38f6604d124560c0d2c8fec5e32dfbb7ad00bfcfdd6782eccaa337449000a73",
       "role": "frame",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
-      "path": "npcs/freyja/shock-r2.png",
-      "bytes": 3193483,
-      "sha256": "bd4ee4eb30dae6ac30a5556e48c59682dc1b627830ab9ef5dcd8541bc69abe60",
+      "path": "npcs/freyja/shock-r3.png",
+      "bytes": 3224406,
+      "sha256": "64890b423ddda802b872c7cf638b73aa3dc6fa5373ead06f2cb3f56916c5c90a",
       "role": "frame",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
@@ -649,16 +649,16 @@
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
-      "path": "npcs/gilgamesh/shock-cutout.png",
-      "bytes": 2419325,
-      "sha256": "0ff0c66f869d38fc0ba871cc31b989ac0b2b68d3381fcd5675794bf32b1b1f20",
+      "path": "npcs/gilgamesh/shock-cutout-r3.png",
+      "bytes": 2564751,
+      "sha256": "81847bd75584a0a2a8ec8ef48a6fa08d0016ab81332938870ce51abca49f5e03",
       "role": "frame",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
-      "path": "npcs/gilgamesh/shock-r2.png",
-      "bytes": 3054900,
-      "sha256": "f44f8aa61e492ddd0a38783c93f8e3e4ac45747f9817e9091d38a5617477810d",
+      "path": "npcs/gilgamesh/shock-r3.png",
+      "bytes": 2996499,
+      "sha256": "e4e4b868652ccc71f0b7554fce37478582de608bdf885c03fd05db9b6117c003",
       "role": "frame",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
@@ -775,16 +775,16 @@
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
-      "path": "npcs/honda/shock-cutout.png",
-      "bytes": 2281969,
-      "sha256": "7089167c35ea0b710d5cb1be38fddd97bce018f9e5598e981ea6c108be5a468d",
+      "path": "npcs/honda/shock-cutout-r3.png",
+      "bytes": 2447811,
+      "sha256": "a86400ebb29530e14c08b51d94938fdb73f420fc8d9c1b1af1c6251cbcc48ffc",
       "role": "frame",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
-      "path": "npcs/honda/shock-r2.png",
-      "bytes": 3419626,
-      "sha256": "0d358bc1579009650754fc7b4b35cb1d2baad025e9ddba2f11d7c5023471bade",
+      "path": "npcs/honda/shock-r3.png",
+      "bytes": 3419990,
+      "sha256": "51a55fa36032f0313fb6fd4d726d9435c3485aeda396d0fda5658fc5411dc953",
       "role": "frame",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
@@ -817,16 +817,16 @@
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
-      "path": "npcs/horus/shock-cutout.png",
-      "bytes": 2622838,
-      "sha256": "35c3f9a8f12af91342e73342e2390e9136719296691d0e93fa891fc954fba331",
+      "path": "npcs/horus/shock-cutout-r3.png",
+      "bytes": 2826096,
+      "sha256": "f24f9f16e27200a3ed342bca985b496ac9c97ce3e2dab48d13673002c5816689",
       "role": "frame",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
-      "path": "npcs/horus/shock-r2.png",
-      "bytes": 3070603,
-      "sha256": "52e4ed86f2c5d1c97dc27b4b2cdc87063f7c46654cb0208720625d1fcb792d54",
+      "path": "npcs/horus/shock-r3.png",
+      "bytes": 3102379,
+      "sha256": "de20b47e8bacd88fe46eb2c9926f24204055a40a51b78d6e04cc7330ef67000d",
       "role": "frame",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
@@ -1034,16 +1034,16 @@
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
-      "path": "npcs/lucifer_demon/shock-cutout.png",
-      "bytes": 3108826,
-      "sha256": "7574a98d84100713e0d7620bd9858db7b664c2b79a4aa0382f573012e7f19659",
+      "path": "npcs/lucifer_demon/shock-cutout-r3.png",
+      "bytes": 3245748,
+      "sha256": "efa381bfb64a6a5208f5f0d7ec4bb5111a31a5d7c5f3513d8b4770797124a255",
       "role": "frame",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
-      "path": "npcs/lucifer_demon/shock-r2.png",
-      "bytes": 2973646,
-      "sha256": "39a560eb2d2c0fed6a514046d30fbce96a0f6917cbeb2b5601ddd25cba80eaec",
+      "path": "npcs/lucifer_demon/shock-r3.png",
+      "bytes": 2916631,
+      "sha256": "bb888835e427fa520b75563eef734d82d74b49e9ee96f7d73cb4fddc205d4c7b",
       "role": "frame",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
@@ -1293,16 +1293,16 @@
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
-      "path": "npcs/nobunaga/shock-cutout.png",
-      "bytes": 2001732,
-      "sha256": "1ef603e2d29da009ab1de41bcd0d484cfc0d4146c02405fdfa62d9e004fa04c1",
+      "path": "npcs/nobunaga/shock-cutout-r3.png",
+      "bytes": 2139612,
+      "sha256": "e840399c4206201feef93f88971fdb892a2dd020262f51205356c243c4d50b44",
       "role": "frame",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
-      "path": "npcs/nobunaga/shock-r2.png",
-      "bytes": 2975426,
-      "sha256": "c5c8404f5c75991217b2ee269db511c8741d3d3cdab78b34f9319c0cfc3535c9",
+      "path": "npcs/nobunaga/shock-r3.png",
+      "bytes": 2963076,
+      "sha256": "a000faac75bdfe10e065bf62a5b946148381c1b6a12376b6d1383c156d1def9f",
       "role": "frame",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
@@ -1419,16 +1419,16 @@
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
-      "path": "npcs/sekhmet/shock-cutout.png",
-      "bytes": 2485445,
-      "sha256": "d7ab209afa5d0159b5eb27d95b5b63089e1638a653b59c9ccd4cb53804ed8156",
+      "path": "npcs/sekhmet/shock-cutout-r3.png",
+      "bytes": 2590510,
+      "sha256": "7d734243e204a490c3040f2cb4a8aff432158ad879ae6a13f3c417e7d2a2f35d",
       "role": "frame",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
-      "path": "npcs/sekhmet/shock-r2.png",
-      "bytes": 2697289,
-      "sha256": "5fff01d7057a366b00aad07d7bcf89eccb7c12e5da7af30fcedd7506b1d828cc",
+      "path": "npcs/sekhmet/shock-r3.png",
+      "bytes": 2677726,
+      "sha256": "bddd04eb328cbf8312725f712431b678f22f79aa70e0f842ac2a44cfe45b67ea",
       "role": "frame",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },

@@ -35,7 +35,7 @@ it('inventory preserves original 22, r1 31 and r2 40 rows and admits exactly two
   assert.equal(sha(original.map(row => `${row.path}\0${row.bytes}\0${row.sha256}\n`).join('')), '67f45d8dd6640620b4723bb404eaa2bae132cf0564794070c0d390679c4b1cc1');
   assert.equal(record.manifestSha256, '83efbf99ca436e9753f80fd2dae12167efd624f1ddb293d02e269efbc11e31d7');
   for (const row of record.files) { const bytes = readFileSync(join(root, row.path)); assert.equal(bytes.length, row.bytes, row.path); assert.equal(sha(bytes), row.sha256, row.path); }
-  assert.equal(record.totalBytes, 409354007);
+  assert.equal(record.totalBytes, 410609116);
   assert.equal(sha(record.files.map(row => `${row.path}\0${row.bytes}\0${row.sha256}\n`).join('')), record.assetTreeSha256);
   assert.ok(added.every(row => !/gen\.py|film\.py|check|greet/.test(row.path)));
 });

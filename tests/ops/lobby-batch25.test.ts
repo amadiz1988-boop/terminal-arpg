@@ -32,10 +32,12 @@ const DECIDED: Array<[group: string, groupId: string, members: Array<[id: string
   ['英雄神話', 'hero-myth', [['pandora', '潘朵拉'], ['pandora_dark', '暗黑潘朵拉']]],
   ['天使／惡魔', 'angel-demon', [['lucifer_angel', '天使路西法'], ['lucifer_demon', '惡魔路西法']]],
 ];
-// The shock still in the tree is the r2 one (the film's real frame, redone 11/02); the tree is add-only so the r1 npcs/<id>/shock.png stays on disk but is no longer in the inventory.
-const SHOCK_STILL = 'shock-r2.png';
-// The two chest regions the front desk re-drew on 11/02 (independent source: the delivery's manifest-draft.json), pinned here so the hot-region cases below cannot follow a silent change of the layout.
-const REDRAWN_REGIONS: Record<string, number[]> = {nephthys: [0.46, 0.30, 0.64, 0.52], nobunaga: [0.57, 0.16, 0.73, 0.30]};
+// The shock still in the tree is the r2 one (the film's real frame, redone 11/02), and for the nine the front desk re-delivered the same day (r3: new cutout alpha + re-composited still) the r3 one;
+// the tree is add-only so the older files stay on disk but are no longer in the inventory.
+const R3_IDS = ['freyja', 'amaterasu', 'sekhmet', 'horus', 'gilgamesh', 'lucifer_demon', 'honda', 'change', 'nobunaga'];
+const stillOf = (id: string) => R3_IDS.includes(id) ? 'shock-r3.png' : 'shock-r2.png', cutoutOf = (id: string) => R3_IDS.includes(id) ? 'shock-cutout-r3.png' : 'shock-cutout.png';
+// The two chest regions the front desk re-drew (nobunaga 11/02 r2, nephthys again in r3 = side chest; independent source: the delivery's manifest-draft.json), pinned here so the hot-region cases below cannot follow a silent change of the layout.
+const REDRAWN_REGIONS: Record<string, number[]> = {nephthys: [0.45, 0.33, 0.56, 0.50], nobunaga: [0.57, 0.16, 0.73, 0.30]};
 const ROWS = DECIDED.flatMap(([group, , members]) => members.map(([id, name]) => ({id, name, group, showId: id + ':v1'})));
 
 type Group = {id: string; label: string; tag?: string; versions: Array<{id: string; label: string; poster?: string}>};
@@ -94,12 +96,12 @@ describe.each(ROWS)('$name ($id, $group)', ({id, name, showId}) => {
     const entry = layoutFile.npcs[showId], centre = (face: Rect) => [(face[0] + face[2]) / 2, (face[1] + face[3]) / 2];
     expect(options.subject.idle.point).toEqual(centre(entry.idle.face));
     expect(options.subject.shock.point).toEqual(centre(entry.shock.face));
-    expect(options.cutout).toEqual({src: ROOT + `npcs/${id}/shock-cutout.png`});
+    expect(options.cutout).toEqual({src: ROOT + `npcs/${id}/${cutoutOf(id)}`});
     expect((await (await registry()).pick(showId))!.label).toBe(name);
   });
 
   it('its breakout cutout is an RGBA PNG the size of the shock still, and the measured numbers belong to the stills in the tree', () => {
-    const cutout = png(`npcs/${id}/shock-cutout.png`), shock = png(`npcs/${id}/${SHOCK_STILL}`), entry = layoutFile.npcs[showId];
+    const cutout = png(`npcs/${id}/${cutoutOf(id)}`), shock = png(`npcs/${id}/${stillOf(id)}`), entry = layoutFile.npcs[showId];
     expect([cutout.colorType, cutout.width, cutout.height]).toEqual([6, shock.width, shock.height]);
     expect(entry.idle.sourceSha256).toBe(sha(png(`npcs/${id}/idle.png`).bytes));
     expect(entry.shock.sourceSha256).toBe(sha(shock.bytes));
@@ -132,11 +134,14 @@ describe('the chest-tap hot regions the front desk re-drew', () => {
   it.each(Object.entries(REDRAWN_REGIONS))('%s: the layout holds the re-drawn region and the old one is gone', (id, region) => {
     expect(layoutFile.npcs[id + ':v1'].reactions[0].region).toEqual(region);
   });
-  it('the old tree still of every character is out of the inventory and the r2 one is in it, with the bytes the layout pins', () => {
+  it('the old tree still of every character is out of the inventory and the current one is in it, with the bytes the layout pins; the cutout row is the one the layout points at', () => {
     const rows = JSON.parse(readFileSync(new URL('../../docs/project-control/world-tree-auction-v1-private-assets.json', import.meta.url), 'utf8')).files as Array<{path: string; sha256: string}>;
     for (const {id, showId} of ROWS) {
-      expect(rows.some(row => row.path === `npcs/${id}/shock.png`), id + ' r1 still left the inventory').toBe(false);
-      expect(rows.find(row => row.path === `npcs/${id}/${SHOCK_STILL}`)?.sha256, id + ' r2 still row').toBe(layoutFile.npcs[showId].shock.sourceSha256);
+      const old = [`npcs/${id}/shock.png`, ...(R3_IDS.includes(id) ? [`npcs/${id}/shock-r2.png`, `npcs/${id}/shock-cutout.png`] : [])];
+      for (const path of old) expect(rows.some(row => row.path === path), path + ' left the inventory').toBe(false);
+      expect(rows.find(row => row.path === `npcs/${id}/${stillOf(id)}`)?.sha256, id + ' current still row').toBe(layoutFile.npcs[showId].shock.sourceSha256);
+      expect(layoutFile.npcs[showId].shockCutout, id + ' layout cutout path').toBe(`npcs/${id}/${cutoutOf(id)}`);
+      expect(rows.find(row => row.path === layoutFile.npcs[showId].shockCutout)?.sha256, id + ' cutout row = the file in the tree').toBe(sha(png(layoutFile.npcs[showId].shockCutout).bytes));
     }
   });
 });

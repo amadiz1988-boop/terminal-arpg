@@ -394,7 +394,7 @@
    ]
   },
   "freyja:v1": {
-   "shockCutout": "npcs/freyja/shock-cutout.png",
+   "shockCutout": "npcs/freyja/shock-cutout-r3.png",
    "idle": {
     "face": [
      0.54,
@@ -418,12 +418,12 @@
      0.215
     ],
     "box": [
-     0.115,
+     0.47,
      0.0,
-     0.815,
+     0.882,
      1.0
     ],
-    "sourceSha256": "bd4ee4eb30dae6ac30a5556e48c59682dc1b627830ab9ef5dcd8541bc69abe60"
+    "sourceSha256": "64890b423ddda802b872c7cf638b73aa3dc6fa5373ead06f2cb3f56916c5c90a"
    },
    "reactions": [
     {
@@ -570,7 +570,7 @@
    ]
   },
   "amaterasu:v1": {
-   "shockCutout": "npcs/amaterasu/shock-cutout.png",
+   "shockCutout": "npcs/amaterasu/shock-cutout-r3.png",
    "idle": {
     "face": [
      0.605,
@@ -594,12 +594,12 @@
      0.243
     ],
     "box": [
-     0.404,
+     0.44,
      0.0,
-     0.917,
+     0.919,
      1.0
     ],
-    "sourceSha256": "ca6453412274e9a6721500df4902fb2a443cc8233609ec31b19bde1d17de4b51"
+    "sourceSha256": "5141167ec0ec548d2b6dd50489bad3fba76728a854de072c3f41cb7b9166b160"
    },
    "reactions": [
     {
@@ -658,7 +658,7 @@
    ]
   },
   "change:v1": {
-   "shockCutout": "npcs/change/shock-cutout.png",
+   "shockCutout": "npcs/change/shock-cutout-r3.png",
    "idle": {
     "face": [
      0.55,
@@ -684,10 +684,10 @@
     "box": [
      0.358,
      0.011,
-     0.904,
+     0.906,
      1.0
     ],
-    "sourceSha256": "839d73e82388ee489a9a6da86d633af04493e790ec576ebca2e845d204908272"
+    "sourceSha256": "12839a890a5f6af24b6c0d36ab327d8c87738f1ff257a00139ef68763b5bca58"
    },
    "reactions": [
     {
@@ -834,7 +834,7 @@
    ]
   },
   "sekhmet:v1": {
-   "shockCutout": "npcs/sekhmet/shock-cutout.png",
+   "shockCutout": "npcs/sekhmet/shock-cutout-r3.png",
    "idle": {
     "face": [
      0.56,
@@ -858,12 +858,12 @@
      0.249
     ],
     "box": [
-     0.378,
+     0.38,
      0.018,
-     0.889,
+     0.894,
      1.0
     ],
-    "sourceSha256": "5fff01d7057a366b00aad07d7bcf89eccb7c12e5da7af30fcedd7506b1d828cc"
+    "sourceSha256": "bddd04eb328cbf8312725f712431b678f22f79aa70e0f842ac2a44cfe45b67ea"
    },
    "reactions": [
     {
@@ -1000,10 +1000,10 @@
    "reactions": [
     {
      "region": [
-      0.46,
-      0.3,
-      0.64,
-      0.52
+      0.45,
+      0.33,
+      0.56,
+      0.5
      ],
      "startAt": 0
     }
@@ -1054,7 +1054,7 @@
    ]
   },
   "horus:v1": {
-   "shockCutout": "npcs/horus/shock-cutout.png",
+   "shockCutout": "npcs/horus/shock-cutout-r3.png",
    "idle": {
     "face": [
      0.565,
@@ -1078,12 +1078,12 @@
      0.215
     ],
     "box": [
-     0.122,
+     0.126,
      0.0,
-     0.752,
-     0.992
+     0.762,
+     0.998
     ],
-    "sourceSha256": "52e4ed86f2c5d1c97dc27b4b2cdc87063f7c46654cb0208720625d1fcb792d54"
+    "sourceSha256": "de20b47e8bacd88fe46eb2c9926f24204055a40a51b78d6e04cc7330ef67000d"
    },
    "reactions": [
     {
@@ -1186,7 +1186,7 @@
    ]
   },
   "nobunaga:v1": {
-   "shockCutout": "npcs/nobunaga/shock-cutout.png",
+   "shockCutout": "npcs/nobunaga/shock-cutout-r3.png",
    "idle": {
     "face": [
      0.64,
@@ -1210,12 +1210,12 @@
      0.12
     ],
     "box": [
-     0.486,
+     0.484,
      0.022,
-     0.87,
-     0.971
+     0.85,
+     0.972
     ],
-    "sourceSha256": "c5c8404f5c75991217b2ee269db511c8741d3d3cdab78b34f9319c0cfc3535c9"
+    "sourceSha256": "a000faac75bdfe10e065bf62a5b946148381c1b6a12376b6d1383c156d1def9f"
    },
    "reactions": [
     {
@@ -1230,7 +1230,7 @@
    ]
   },
   "honda:v1": {
-   "shockCutout": "npcs/honda/shock-cutout.png",
+   "shockCutout": "npcs/honda/shock-cutout-r3.png",
    "idle": {
     "face": [
      0.562,
@@ -1259,7 +1259,7 @@
      0.8,
      1.0
     ],
-    "sourceSha256": "0d358bc1579009650754fc7b4b35cb1d2baad025e9ddba2f11d7c5023471bade"
+    "sourceSha256": "51a55fa36032f0313fb6fd4d726d9435c3485aeda396d0fda5658fc5411dc953"
    },
    "reactions": [
     {
@@ -1274,7 +1274,7 @@
    ]
   },
   "gilgamesh:v1": {
-   "shockCutout": "npcs/gilgamesh/shock-cutout.png",
+   "shockCutout": "npcs/gilgamesh/shock-cutout-r3.png",
    "idle": {
     "face": [
      0.575,
@@ -1298,12 +1298,12 @@
      0.2
     ],
     "box": [
-     0.533,
-     0.005,
-     0.82,
+     0.507,
+     0.004,
+     0.817,
      1.0
     ],
-    "sourceSha256": "f44f8aa61e492ddd0a38783c93f8e3e4ac45747f9817e9091d38a5617477810d"
+    "sourceSha256": "e4e4b868652ccc71f0b7554fce37478582de608bdf885c03fd05db9b6117c003"
    },
    "reactions": [
     {
@@ -1450,7 +1450,7 @@
    ]
   },
   "lucifer_demon:v1": {
-   "shockCutout": "npcs/lucifer_demon/shock-cutout.png",
+   "shockCutout": "npcs/lucifer_demon/shock-cutout-r3.png",
    "idle": {
     "face": [
      0.661,
@@ -1474,12 +1474,12 @@
      0.22
     ],
     "box": [
-     0.108,
+     0.368,
      0.0,
-     0.891,
+     0.928,
      1.0
     ],
-    "sourceSha256": "39a560eb2d2c0fed6a514046d30fbce96a0f6917cbeb2b5601ddd25cba80eaec"
+    "sourceSha256": "bb888835e427fa520b75563eef734d82d74b49e9ee96f7d73cb4fddc205d4c7b"
    },
    "reactions": [
     {
@@ -1573,5 +1573,5 @@
   }
  ],
  "npcManifestBatch25Sha256": "98859d4d1451c798b38ce36cf70deaebf5280d1b0025030bf21d6ba3dfaf0a97",
- "batch25Comment": "Lobby batch of 25 (11/02): lobbyGroups = the lobby's culture groups in list order, members in the delivery's batch.json order (user decision 11/01, goddess-support/lobby-groups.md). Faces were read by eye on the same 0.02 grid as the sins and checked by overlay (50 stills); boxes = measure4 body-core on the isnetis mask (maskMax 254, foreground present in all 50). The subject point the lobby holds is the centre of each face rectangle (the delivery's own idleSubject/shockSubject were the character-sheet centre and the shock focus, not measured, so they are not used). reactions[0] = the delivery's chest-wobble region and startAt (its chest mask), the clip itself is named by the manifest npcs/lobby-batch25-manifest.json. sourceSha256 = the delivered idle.png/shock.png the numbers were measured on. r2 (11/02): the front desk redid shock.png (background plate + shock cutout = the film's real frame; shock-cutout.png unchanged) and re-drew two chest regions (nephthys, nobunaga). The new stills are tree files npcs/<id>/shock-r2.png (the tree is add-only); shock.box and shock.sourceSha256 were re-measured on them (same isnetis body-core algorithm), shock faces were kept (face crop phase-correlation old vs new still: shift <= 0.5 px for all 25). The delivery's idleSubject/shockSubject now equal our face centres (max difference 0.001)."
+ "batch25Comment": "Lobby batch of 25 (11/02): lobbyGroups = the lobby's culture groups in list order, members in the delivery's batch.json order (user decision 11/01, goddess-support/lobby-groups.md). Faces were read by eye on the same 0.02 grid as the sins and checked by overlay (50 stills); boxes = measure4 body-core on the isnetis mask (maskMax 254, foreground present in all 50). The subject point the lobby holds is the centre of each face rectangle (the delivery's own idleSubject/shockSubject were the character-sheet centre and the shock focus, not measured, so they are not used). reactions[0] = the delivery's chest-wobble region and startAt (its chest mask), the clip itself is named by the manifest npcs/lobby-batch25-manifest.json. sourceSha256 = the delivered idle.png/shock.png the numbers were measured on. r2 (11/02): the front desk redid shock.png (background plate + shock cutout = the film's real frame; shock-cutout.png unchanged) and re-drew two chest regions (nephthys, nobunaga). The new stills are tree files npcs/<id>/shock-r2.png (the tree is add-only); shock.box and shock.sourceSha256 were re-measured on them (same isnetis body-core algorithm), shock faces were kept (face crop phase-correlation old vs new still: shift <= 0.5 px for all 25). The delivery's idleSubject/shockSubject now equal our face centres (max difference 0.001). r3 (11/02): the front desk re-delivered 9 shock-cutout.png (alpha only: freyja, amaterasu, sekhmet, horus, gilgamesh, lucifer_demon, honda, change, nobunaga) and re-composited the same 9 shock.png; they are tree files npcs/<id>/shock-cutout-r3.png and shock-r3.png (the tree is add-only), shockCutout points at the r3 cutout, shock.box and shock.sourceSha256 were re-measured on the new stills (same isnetis body-core algorithm); shock faces were kept (face crop old vs new still: identical). The nephthys chest region was redrawn again (side chest)."
 }
