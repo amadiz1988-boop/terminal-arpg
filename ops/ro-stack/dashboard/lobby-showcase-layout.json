@@ -394,7 +394,7 @@
    ]
   },
   "freyja:v1": {
-   "shockCutout": "npcs/freyja/shock-cutout-r3.png",
+   "shockCutout": "npcs/freyja/shock-cutout-r4.png",
    "idle": {
     "face": [
      0.54,
@@ -570,7 +570,7 @@
    ]
   },
   "amaterasu:v1": {
-   "shockCutout": "npcs/amaterasu/shock-cutout-r3.png",
+   "shockCutout": "npcs/amaterasu/shock-cutout-r4.png",
    "idle": {
     "face": [
      0.605,
@@ -658,7 +658,7 @@
    ]
   },
   "change:v1": {
-   "shockCutout": "npcs/change/shock-cutout-r3.png",
+   "shockCutout": "npcs/change/shock-cutout-r4.png",
    "idle": {
     "face": [
      0.55,
@@ -834,7 +834,7 @@
    ]
   },
   "sekhmet:v1": {
-   "shockCutout": "npcs/sekhmet/shock-cutout-r3.png",
+   "shockCutout": "npcs/sekhmet/shock-cutout-r4.png",
    "idle": {
     "face": [
      0.56,
@@ -1054,7 +1054,7 @@
    ]
   },
   "horus:v1": {
-   "shockCutout": "npcs/horus/shock-cutout-r3.png",
+   "shockCutout": "npcs/horus/shock-cutout-r4.png",
    "idle": {
     "face": [
      0.565,
@@ -1186,7 +1186,7 @@
    ]
   },
   "nobunaga:v1": {
-   "shockCutout": "npcs/nobunaga/shock-cutout-r3.png",
+   "shockCutout": "npcs/nobunaga/shock-cutout-r4.png",
    "idle": {
     "face": [
      0.64,
@@ -1274,7 +1274,7 @@
    ]
   },
   "gilgamesh:v1": {
-   "shockCutout": "npcs/gilgamesh/shock-cutout-r3.png",
+   "shockCutout": "npcs/gilgamesh/shock-cutout-r4.png",
    "idle": {
     "face": [
      0.575,
@@ -1573,5 +1573,5 @@
   }
  ],
  "npcManifestBatch25Sha256": "98859d4d1451c798b38ce36cf70deaebf5280d1b0025030bf21d6ba3dfaf0a97",
- "batch25Comment": "Lobby batch of 25 (11/02): lobbyGroups = the lobby's culture groups in list order, members in the delivery's batch.json order (user decision 11/01, goddess-support/lobby-groups.md). Faces were read by eye on the same 0.02 grid as the sins and checked by overlay (50 stills); boxes = measure4 body-core on the isnetis mask (maskMax 254, foreground present in all 50). The subject point the lobby holds is the centre of each face rectangle (the delivery's own idleSubject/shockSubject were the character-sheet centre and the shock focus, not measured, so they are not used). reactions[0] = the delivery's chest-wobble region and startAt (its chest mask), the clip itself is named by the manifest npcs/lobby-batch25-manifest.json. sourceSha256 = the delivered idle.png/shock.png the numbers were measured on. r2 (11/02): the front desk redid shock.png (background plate + shock cutout = the film's real frame; shock-cutout.png unchanged) and re-drew two chest regions (nephthys, nobunaga). The new stills are tree files npcs/<id>/shock-r2.png (the tree is add-only); shock.box and shock.sourceSha256 were re-measured on them (same isnetis body-core algorithm), shock faces were kept (face crop phase-correlation old vs new still: shift <= 0.5 px for all 25). The delivery's idleSubject/shockSubject now equal our face centres (max difference 0.001). r3 (11/02): the front desk re-delivered 9 shock-cutout.png (alpha only: freyja, amaterasu, sekhmet, horus, gilgamesh, lucifer_demon, honda, change, nobunaga) and re-composited the same 9 shock.png; they are tree files npcs/<id>/shock-cutout-r3.png and shock-r3.png (the tree is add-only), shockCutout points at the r3 cutout, shock.box and shock.sourceSha256 were re-measured on the new stills (same isnetis body-core algorithm); shock faces were kept (face crop old vs new still: identical). The nephthys chest region was redrawn again (side chest)."
+ "batch25Comment": "Lobby batch of 25 (11/02): lobbyGroups = the lobby's culture groups in list order, members in the delivery's batch.json order (user decision 11/01, goddess-support/lobby-groups.md). Faces were read by eye on the same 0.02 grid as the sins and checked by overlay (50 stills); boxes = measure4 body-core on the isnetis mask (maskMax 254, foreground present in all 50). The subject point the lobby holds is the centre of each face rectangle (the delivery's own idleSubject/shockSubject were the character-sheet centre and the shock focus, not measured, so they are not used). reactions[0] = the delivery's chest-wobble region and startAt (its chest mask), the clip itself is named by the manifest npcs/lobby-batch25-manifest.json. sourceSha256 = the delivered idle.png/shock.png the numbers were measured on. r2 (11/02): the front desk redid shock.png (background plate + shock cutout = the film's real frame; shock-cutout.png unchanged) and re-drew two chest regions (nephthys, nobunaga). The new stills are tree files npcs/<id>/shock-r2.png (the tree is add-only); shock.box and shock.sourceSha256 were re-measured on them (same isnetis body-core algorithm), shock faces were kept (face crop phase-correlation old vs new still: shift <= 0.5 px for all 25). The delivery's idleSubject/shockSubject now equal our face centres (max difference 0.001). r3 (11/02): the front desk re-delivered 9 shock-cutout.png (alpha only: freyja, amaterasu, sekhmet, horus, gilgamesh, lucifer_demon, honda, change, nobunaga) and re-composited the same 9 shock.png; they are tree files npcs/<id>/shock-cutout-r3.png and shock-r3.png (the tree is add-only), shockCutout points at the r3 cutout, shock.box and shock.sourceSha256 were re-measured on the new stills (same isnetis body-core algorithm); shock faces were kept (face crop old vs new still: identical). The nephthys chest region was redrawn again (side chest). r4 (11/02): the front desk re-delivered 7 cutouts under the new name npcs/<id>/shock-cutout-r4.png (freyja, amaterasu, sekhmet, horus, gilgamesh, change, nobunaga; shock.png unchanged); they are tree files of the same name (the tree is add-only), shockCutout points at them; shock.box and shock.sourceSha256 are unchanged because the stills did not change."
 }

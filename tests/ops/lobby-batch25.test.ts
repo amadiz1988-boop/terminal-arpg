@@ -35,7 +35,10 @@ const DECIDED: Array<[group: string, groupId: string, members: Array<[id: string
 // The shock still in the tree is the r2 one (the film's real frame, redone 11/02), and for the nine the front desk re-delivered the same day (r3: new cutout alpha + re-composited still) the r3 one;
 // the tree is add-only so the older files stay on disk but are no longer in the inventory.
 const R3_IDS = ['freyja', 'amaterasu', 'sekhmet', 'horus', 'gilgamesh', 'lucifer_demon', 'honda', 'change', 'nobunaga'];
-const stillOf = (id: string) => R3_IDS.includes(id) ? 'shock-r3.png' : 'shock-r2.png', cutoutOf = (id: string) => R3_IDS.includes(id) ? 'shock-cutout-r3.png' : 'shock-cutout.png';
+// r4 (11/02): seven of them got a newly named cutout again (the front desk re-delivered the alpha under shock-cutout-r4.png; the stills stayed).
+const R4_IDS = ['freyja', 'amaterasu', 'sekhmet', 'horus', 'gilgamesh', 'change', 'nobunaga'];
+const stillOf = (id: string) => R3_IDS.includes(id) ? 'shock-r3.png' : 'shock-r2.png';
+const cutoutOf = (id: string) => R4_IDS.includes(id) ? 'shock-cutout-r4.png' : R3_IDS.includes(id) ? 'shock-cutout-r3.png' : 'shock-cutout.png';
 // The two chest regions the front desk re-drew (nobunaga 11/02 r2, nephthys again in r3 = side chest; independent source: the delivery's manifest-draft.json), pinned here so the hot-region cases below cannot follow a silent change of the layout.
 const REDRAWN_REGIONS: Record<string, number[]> = {nephthys: [0.45, 0.33, 0.56, 0.50], nobunaga: [0.57, 0.16, 0.73, 0.30]};
 const ROWS = DECIDED.flatMap(([group, , members]) => members.map(([id, name]) => ({id, name, group, showId: id + ':v1'})));
@@ -137,7 +140,7 @@ describe('the chest-tap hot regions the front desk re-drew', () => {
   it('the old tree still of every character is out of the inventory and the current one is in it, with the bytes the layout pins; the cutout row is the one the layout points at', () => {
     const rows = JSON.parse(readFileSync(new URL('../../docs/project-control/world-tree-auction-v1-private-assets.json', import.meta.url), 'utf8')).files as Array<{path: string; sha256: string}>;
     for (const {id, showId} of ROWS) {
-      const old = [`npcs/${id}/shock.png`, ...(R3_IDS.includes(id) ? [`npcs/${id}/shock-r2.png`, `npcs/${id}/shock-cutout.png`] : [])];
+      const old = [`npcs/${id}/shock.png`, ...(R3_IDS.includes(id) ? [`npcs/${id}/shock-r2.png`, `npcs/${id}/shock-cutout.png`] : []), ...(R4_IDS.includes(id) ? [`npcs/${id}/shock-cutout-r3.png`] : [])];
       for (const path of old) expect(rows.some(row => row.path === path), path + ' left the inventory').toBe(false);
       expect(rows.find(row => row.path === `npcs/${id}/${stillOf(id)}`)?.sha256, id + ' current still row').toBe(layoutFile.npcs[showId].shock.sourceSha256);
       expect(layoutFile.npcs[showId].shockCutout, id + ' layout cutout path').toBe(`npcs/${id}/${cutoutOf(id)}`);

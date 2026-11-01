@@ -4,8 +4,8 @@
   "publicGitTracked": false,
   "manifestSha256": "83efbf99ca436e9753f80fd2dae12167efd624f1ddb293d02e269efbc11e31d7",
   "fileCount": 207,
-  "totalBytes": 410609116,
-  "assetTreeSha256": "898046712471915e572a691285926a27a32c090ac871a515158b992d1381193f",
+  "totalBytes": 410493971,
+  "assetTreeSha256": "e92ef442bb01b83ee6ac3e674ec78a8e7d3baaa951c70e25b23fbf843dcfd18a",
   "verification": "FILE_EXISTENCE_SIZE_SHA256_AND_WEEKDAY_PLAYLIST_ONLY",
   "mediaDecode": "NOT_MEASURED",
   "redistributionLicense": {
@@ -341,9 +341,9 @@
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
-      "path": "npcs/amaterasu/shock-cutout-r3.png",
-      "bytes": 2861114,
-      "sha256": "be6c10791c286936aac93172cf3f72f5bf57e4aafb73606f66462d30a8cb8312",
+      "path": "npcs/amaterasu/shock-cutout-r4.png",
+      "bytes": 2854757,
+      "sha256": "ad9b9cca22e447d35664ba7ffc01c9638431f8638eb2135b56ed6df9ac157bac",
       "role": "frame",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
@@ -509,9 +509,9 @@
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
-      "path": "npcs/change/shock-cutout-r3.png",
-      "bytes": 2508091,
-      "sha256": "95c2d82e4cdf06e23d7db337b3293c31eb524dde7176e97409d67bc8307d6d64",
+      "path": "npcs/change/shock-cutout-r4.png",
+      "bytes": 2464793,
+      "sha256": "86c8716a4f9aaf8ff7990010530ea201bad89115b70dabcc4dad51baed279199",
       "role": "frame",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
@@ -607,9 +607,9 @@
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
-      "path": "npcs/freyja/shock-cutout-r3.png",
-      "bytes": 3353332,
-      "sha256": "c38f6604d124560c0d2c8fec5e32dfbb7ad00bfcfdd6782eccaa337449000a73",
+      "path": "npcs/freyja/shock-cutout-r4.png",
+      "bytes": 3361118,
+      "sha256": "9d307063742b6daf05b12e452dd346a153f8ed37b480e21a3b0a01d213068e9e",
       "role": "frame",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
@@ -649,9 +649,9 @@
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
-      "path": "npcs/gilgamesh/shock-cutout-r3.png",
-      "bytes": 2564751,
-      "sha256": "81847bd75584a0a2a8ec8ef48a6fa08d0016ab81332938870ce51abca49f5e03",
+      "path": "npcs/gilgamesh/shock-cutout-r4.png",
+      "bytes": 2559681,
+      "sha256": "e89488e0b12395fd4e63494b599ab8de3dd5ae7b08131e068aa060169c433195",
       "role": "frame",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
@@ -817,9 +817,9 @@
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
-      "path": "npcs/horus/shock-cutout-r3.png",
-      "bytes": 2826096,
-      "sha256": "f24f9f16e27200a3ed342bca985b496ac9c97ce3e2dab48d13673002c5816689",
+      "path": "npcs/horus/shock-cutout-r4.png",
+      "bytes": 2774066,
+      "sha256": "f5f742bb9d2bf11c727e29eda52c83ebc2d9685f46a13ad4762ac95551b150aa",
       "role": "frame",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
@@ -1293,9 +1293,9 @@
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
-      "path": "npcs/nobunaga/shock-cutout-r3.png",
-      "bytes": 2139612,
-      "sha256": "e840399c4206201feef93f88971fdb892a2dd020262f51205356c243c4d50b44",
+      "path": "npcs/nobunaga/shock-cutout-r4.png",
+      "bytes": 2122096,
+      "sha256": "3e681e3999496ce3d9425a5bb8de45fd514e64ce2ab28653129930363be33869",
       "role": "frame",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
@@ -1419,9 +1419,9 @@
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
-      "path": "npcs/sekhmet/shock-cutout-r3.png",
-      "bytes": 2590510,
-      "sha256": "7d734243e204a490c3040f2cb4a8aff432158ad879ae6a13f3c417e7d2a2f35d",
+      "path": "npcs/sekhmet/shock-cutout-r4.png",
+      "bytes": 2591850,
+      "sha256": "fc0aa20d86931e6cece7602fe3465f3a59006171816e783a0b2f127f47718772",
       "role": "frame",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
