@@ -6,6 +6,7 @@ import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import vm from 'node:vm';
 import {fileURLToPath,pathToFileURL} from 'node:url';
+import {HANG_CEILING_MS} from '../../../scripts/lib/hang-ceiling.mjs';
 import {KRM,krmDigest,krmAdditiveSqlRetention} from '../krm-release-identity.mjs';
 import {executeKrm} from '../krm-release-executor.mjs';
 import {inspectAbortState,precheckKrmAbort,abortNativeGate,verifyAbortSqlState,awaitAbortNativeReady,precheckKrmAbortReconcile} from '../krm-abort.mjs';
@@ -113,7 +114,7 @@ async function realClassification(t,rows) {
     return {path:'.local/ro-stack/rathena/'+n,source:'native/'+i,sha256:krmDigest(bytes),preimage_sha256:krmDigest('pre-'+i)};
   });
   const sql=KRM.sql.map((r,i)=>{
-    const g=spawnSync('git',['show',KRM.native.accepted_source_sha+':'+r.path],{cwd:KRM.native.source_root,windowsHide:true,timeout:10000});
+    const g=spawnSync('git',['show',KRM.native.accepted_source_sha+':'+r.path],{cwd:KRM.native.source_root,windowsHide:true,timeout:HANG_CEILING_MS});
     assert.equal(g.status,0);assert.equal(krmDigest(g.stdout),r.git_blob_sha256);put(path.join(bundleRoot,'sql/'+i),g.stdout);
     return {path:r.path,source:'sql/'+i,sha256:r.git_blob_sha256};
   });

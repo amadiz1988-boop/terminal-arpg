@@ -595,6 +595,8 @@
   "DEATH_RESPAWN_IDLE": "角色已在存檔點復活，沒有自動返回，請再開始掛機",
   "DEATH_RETURN_BLOCKED": "死亡後無法返回掛機地圖，請核對位置與設定後再開始",
   "INVENTORY_MAJOR_OVERWEIGHT": "負重超過九成，已暫停攻擊，請整理背包，重量降下後會自動繼續",
+  "INVENTORY_STOP_PICKUP_SLOTS": "背包空格已滿，暫停撿取物品，請先整理背包",
+  "INVENTORY_STOP_PICKUP_WEIGHT": "負重已達撿取上限，暫停撿取物品，請先整理背包",
   "AUTO_FARM_RESTORE_INVALID": "重啟後掛機設定無法還原，請重新設定後再開始",
   "FARM_RESTORE_INVALID": "保存的掛機設定無法讀取，請重新設定後再開始",
   "SUPPLY_RESTART_INTENT_INVALID": "重啟後補給設定無法還原，請重新設定後再開始",

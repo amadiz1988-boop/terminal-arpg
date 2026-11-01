@@ -24,24 +24,26 @@ const MUTANTS = [ // [name, file, from, to, checks]; checks defaults to the top 
   ['internal state string shown', 'top-bar.mjs', "known = STATUS_LABELS.includes(label);", 'known = true;'],
   ['status never pushed to the bar', 'app.js', '  globalThis.TopBar?.setStatus(label);\n', ''],
   ['header never rendered from the push', 'app.js', '  globalThis.TopBar?.render({', '  void ({'],
-  ['HP text is no longer red', 'top-bar.css', '--top-bar-hp: #8f1a14;', '--top-bar-hp: #ffffff;'],
+  ['HP text is no longer red', 'top-bar.css', '--top-bar-hp: #ff9d94;', '--top-bar-hp: #ffffff;'],
   ['Job label turns dark gold (unreadable on the dark capsule)', 'top-bar.css', '--top-bar-exp-job: #ffdf86;', '--top-bar-exp-job: #6b4400;'],
   ['Lv label turns dark green (unreadable on the dark capsule)', 'top-bar.css', '--top-bar-exp-lv: #9af0ae;', '--top-bar-exp-lv: #0b5220;'],
-  ['the level capsule is light glass again', 'top-bar.css', '--glass-pane-fill: rgb(10 18 34 / 72%);', '--glass-pane-fill: rgb(255 255 255 / 30%);'],
-  ['the level capsule blurs on its own', 'top-bar.css', '  --glass-pane-fill: rgb(10 18 34 / 72%);', '  --glass-pane-fill: rgb(10 18 34 / 72%);\n  -webkit-backdrop-filter: blur(4px) !important;\n  backdrop-filter: blur(4px) !important;'],
+  ['the text capsules are light glass again', 'game-glass.css', '--glass-chip-fill: rgb(10 18 34 / 78%);', '--glass-chip-fill: rgb(255 255 255 / 30%);'],
+  ['the level capsule blurs on its own', 'top-bar.css', '#game #topBar .top-bar-exp {\n  align-items', '#game #topBar .top-bar-exp {\n  -webkit-backdrop-filter: blur(4px) !important;\n  backdrop-filter: blur(4px) !important;\n  align-items'],
   ['a folded capsule shows the percentages', 'top-bar.css', "#game #topBar .top-bar-exp[aria-expanded='false'] .top-bar-pct { display: none; }", "#game #topBar .top-bar-exp[aria-expanded='false'] .top-bar-pct { display: inline; }"],
   ['a tap never unfolds the capsule', 'top-bar.mjs', "String(expCap.getAttribute('aria-expanded') !== 'true')", "'false'"],
   ['a tap elsewhere does not fold the capsule', 'top-bar.mjs', "if (!event.composedPath().includes(expCap)) expCap.setAttribute('aria-expanded', 'false');", ''],
   ['the EXP bars are a fixed width', 'top-bar.mjs', "$('topBarBaseBar').style.width = expRatio(m.baseExp, m.baseExpMax, m.baseMaxed) + '%';", "$('topBarBaseBar').style.width = '50%';"],
   ['the Job bar never moves', 'top-bar.mjs', "$('topBarJobBar').style.width = expRatio(m.jobExp, m.jobExpMax, m.jobMaxed) + '%';", ''],
-  ['r4 dark fill comes back on the capsules', 'top-bar.css', '  color: var(--glass-ink, #1c2a3a) !important;', `  background: rgb(12 20 36 / 85%) !important;
-  color: var(--glass-ink, #1c2a3a) !important;`],
-  ['capsules get their own blur instead of the shared glass', 'top-bar.css', '  color: var(--glass-ink, #1c2a3a) !important;', `  -webkit-backdrop-filter: blur(4px) !important;
+  ['a capsule gets a light fill of its own', 'top-bar.css', '  color: var(--glass-icon-ink) !important;\n  font: 700 11px/1', `  background: rgb(255 255 255 / 30%) !important;
+  color: var(--glass-icon-ink) !important;
+  font: 700 11px/1`],
+  ['capsules get their own blur instead of the shared glass', 'top-bar.css', '  color: var(--glass-icon-ink) !important;\n  font: 700 11px/1', `  -webkit-backdrop-filter: blur(4px) !important;
   backdrop-filter: blur(4px) !important;
-  color: var(--glass-ink, #1c2a3a) !important;`],
+  color: var(--glass-icon-ink) !important;
+  font: 700 11px/1`],
   ['zeny capsule loses the shared glass', 'index.html', 'top-bar-chip top-bar-zeny glass-pane', 'top-bar-chip top-bar-zeny'],
   ['HP/SP capsule loses the shared glass', 'index.html', 'top-bar-chip top-bar-vitals glass-pane', 'top-bar-chip top-bar-vitals'],
-  ['capsule text ignores the glass ink', 'top-bar.css', '  color: var(--glass-ink, #1c2a3a) !important;', '  color: #ffffff !important;'],
+  ['capsule text ignores the shared icon ink', 'top-bar.css', '  color: var(--glass-icon-ink) !important;\n  font: 700 11px/1', '  color: #1c2a3a !important;\n  font: 700 11px/1'],
   ['exp capsule loses the shared glass', 'index.html', 'top-bar-chip top-bar-exp glass-pane', 'top-bar-chip top-bar-exp'],
   ['exp capsule taller than the zeny capsule', 'top-bar.css', '  height: 24px;\n  margin: 0;\n  padding: 0 8px !important;', '  height: 28px;\n  margin: 0;\n  padding: 0 8px !important;'],
   ['status label slides under the buttons', 'top-bar.css', '  top: 45px;\n  right: 2px;', '  top: 38px;\n  right: 2px;'],

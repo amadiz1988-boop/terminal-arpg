@@ -431,6 +431,7 @@ const stateSseBroker = new StateSseBroker({
   itemFactsVersion: getRoAssetIndexVersion,
   settingsProvider: () => stateSseRollout.settings(),
   trace: process.env.STATE_SSE_LATENCY_TRACE === '1',
+  maximumViewers: process.env.STATE_SSE_MAXIMUM_VIEWERS,
   maximumConcurrentWakeLoads: wakeLoadLimit(process.env.RO_DB_POOL_SIZE),
 });
 const pushReadModel = createPushReadModel({mirror: id => stateSseBroker.live.mirror(id), classify: inventoryItemFacts});
