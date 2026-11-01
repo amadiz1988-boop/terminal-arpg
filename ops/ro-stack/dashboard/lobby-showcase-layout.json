@@ -418,12 +418,12 @@
      0.215
     ],
     "box": [
-     0.264,
+     0.115,
      0.0,
-     0.833,
+     0.815,
      1.0
     ],
-    "sourceSha256": "2d249b4b49447ebfe1f8dff869740ab84bd467b5192257f1eb1ca479cb877800"
+    "sourceSha256": "bd4ee4eb30dae6ac30a5556e48c59682dc1b627830ab9ef5dcd8541bc69abe60"
    },
    "reactions": [
     {
@@ -462,12 +462,12 @@
      0.257
     ],
     "box": [
-     0.152,
-     0.012,
-     0.729,
+     0.348,
+     0.016,
+     0.771,
      1.0
     ],
-    "sourceSha256": "889019c847baadff76de65516a7974e75b26fe2488065ab9494751c2cd67051f"
+    "sourceSha256": "55865ec3b5b877a922488a130cca8960ba8147e59c27a12f1303820f6218a2c8"
    },
    "reactions": [
     {
@@ -506,12 +506,12 @@
      0.212
     ],
     "box": [
-     0.493,
+     0.489,
      0.0,
-     0.77,
+     0.822,
      1.0
     ],
-    "sourceSha256": "5dc2918013d26624b280aee36dfa89c52a648f00f2e07d70a70e435a20c7aa90"
+    "sourceSha256": "a583171ed2b9a2b06109ca31786b8358a0febb173b180a79b5aeff8129e09919"
    },
    "reactions": [
     {
@@ -550,12 +550,12 @@
      0.255
     ],
     "box": [
-     0.511,
-     0.055,
-     0.865,
+     0.499,
+     0.02,
+     0.85,
      1.0
     ],
-    "sourceSha256": "04d11a7b3f0dbf5e62e52720a7f6bfeb624054000c310ba50b2ce988ef6e54d7"
+    "sourceSha256": "76728e907d9ec89d041705dfea6b78c68cba2f0200ad4d02f785b6bc004665f9"
    },
    "reactions": [
     {
@@ -594,12 +594,12 @@
      0.243
     ],
     "box": [
-     0.439,
-     0.011,
-     0.909,
+     0.404,
+     0.0,
+     0.917,
      1.0
     ],
-    "sourceSha256": "0eb8ff0ce5d94fa710834143f0dd8ee90e53d2584779d1885e5065c4dd850e16"
+    "sourceSha256": "ca6453412274e9a6721500df4902fb2a443cc8233609ec31b19bde1d17de4b51"
    },
    "reactions": [
     {
@@ -638,12 +638,12 @@
      0.225
     ],
     "box": [
-     0.545,
+     0.479,
      0.0,
-     0.927,
+     0.92,
      1.0
     ],
-    "sourceSha256": "8443cf320c811a0a46cd9094880890772218a8184fea7927def435a9c709779a"
+    "sourceSha256": "1f6b735d65255afd6b616671f4eb2782bbe427b9d6e205d163b5c56a22540fa3"
    },
    "reactions": [
     {
@@ -682,12 +682,12 @@
      0.228
     ],
     "box": [
-     0.47,
+     0.358,
      0.011,
-     0.77,
+     0.904,
      1.0
     ],
-    "sourceSha256": "1dabf367738649db65a7cc651bec7b90f0c57735fc38cc433e80f1ded9bb0ca0"
+    "sourceSha256": "839d73e82388ee489a9a6da86d633af04493e790ec576ebca2e845d204908272"
    },
    "reactions": [
     {
@@ -726,12 +726,12 @@
      0.274
     ],
     "box": [
-     0.493,
-     0.021,
-     0.894,
+     0.483,
+     0.019,
+     0.88,
      1.0
     ],
-    "sourceSha256": "435e65f9dd4c058b35f452d163b174d0a39cbfb99cfd497f82a9361bfd12536f"
+    "sourceSha256": "dd5778f99a86b9c6dfc727ab4b44e8962a0abadf32556d8bf71dccbe15e08fea"
    },
    "reactions": [
     {
@@ -770,12 +770,12 @@
      0.232
     ],
     "box": [
-     0.495,
+     0.489,
      0.0,
-     0.79,
+     0.789,
      1.0
     ],
-    "sourceSha256": "0cf2b31631cab2c0f4944f9a63bb638bd4bdd288e23cd9625738010cbeba95b5"
+    "sourceSha256": "bdb0164a08cfd67a34963277502abf45489b76a5e0ef8f340b139a947e1bafea"
    },
    "reactions": [
     {
@@ -814,12 +814,12 @@
      0.284
     ],
     "box": [
-     0.454,
-     0.001,
-     0.783,
-     0.957
+     0.398,
+     0.002,
+     0.781,
+     0.955
     ],
-    "sourceSha256": "59333bed567c0464367542304341c87a20375f8e4cfce0cbcbbe148e2588933c"
+    "sourceSha256": "5cb45c185fe81a2a8ca9edf14bbda3673ee953906286475a1e46970419f0156b"
    },
    "reactions": [
     {
@@ -858,12 +858,12 @@
      0.249
     ],
     "box": [
-     0.375,
-     0.022,
-     0.868,
+     0.378,
+     0.018,
+     0.889,
      1.0
     ],
-    "sourceSha256": "1ae97eaea6a60aef6652bbfb5fa7d9c20ae1ae42da5b07ca573d2b97fbf01728"
+    "sourceSha256": "5fff01d7057a366b00aad07d7bcf89eccb7c12e5da7af30fcedd7506b1d828cc"
    },
    "reactions": [
     {
@@ -902,12 +902,12 @@
      0.208
     ],
     "box": [
-     0.454,
-     0.009,
-     0.77,
-     0.827
+     0.461,
+     0.01,
+     0.851,
+     1.0
     ],
-    "sourceSha256": "d2ab0d182bee7e28c253dec64e020483a74793bf22b7875a4979b0a1873c6227"
+    "sourceSha256": "eecba4f34a8c5fcb6e0baea08b3f5e6971590cf9ea491fc38b0fcb38aa652345"
    },
    "reactions": [
     {
@@ -946,12 +946,12 @@
      0.294
     ],
     "box": [
-     0.527,
+     0.525,
      0.104,
-     0.839,
+     0.836,
      1.0
     ],
-    "sourceSha256": "996804fc206ad1bfb41ebf0060e9095f2fa47357fcc119b535379fd4358b8de8"
+    "sourceSha256": "dc733b3d1d70700b63d3f5aa8b189d8cff97db21cf0c56a62f47ae682b09809d"
    },
    "reactions": [
     {
@@ -990,20 +990,20 @@
      0.238
     ],
     "box": [
-     0.415,
+     0.429,
      0.02,
-     0.866,
+     0.891,
      1.0
     ],
-    "sourceSha256": "ff23a36e578ce8be764726ff57f4ad0395c051c40352518209411da671e9e3d7"
+    "sourceSha256": "aec3823de4403cb18429485f7c994771ce4a960bc68a8dea5912082aa72feed8"
    },
    "reactions": [
     {
      "region": [
-      0.467,
-      0.348,
-      0.531,
-      0.497
+      0.46,
+      0.3,
+      0.64,
+      0.52
      ],
      "startAt": 0
     }
@@ -1034,12 +1034,12 @@
      0.24
     ],
     "box": [
-     0.467,
+     0.469,
      0.01,
-     0.715,
+     0.733,
      1.0
     ],
-    "sourceSha256": "349d9281a74fd97c7ea7cfebbdc625e01c0c15d57018fc594e4f3dc5d5080c01"
+    "sourceSha256": "afec55cab4773ee50475dd77f32a8d171d6e6df7ab622d46a69667eda0aee519"
    },
    "reactions": [
     {
@@ -1078,12 +1078,12 @@
      0.215
     ],
     "box": [
-     0.118,
+     0.122,
      0.0,
-     0.756,
-     0.989
+     0.752,
+     0.992
     ],
-    "sourceSha256": "42ce17abcb92794b5c35f906b10d253b1f4c9efa82be828dc657dd6e28461aac"
+    "sourceSha256": "52e4ed86f2c5d1c97dc27b4b2cdc87063f7c46654cb0208720625d1fcb792d54"
    },
    "reactions": [
     {
@@ -1122,12 +1122,12 @@
      0.157
     ],
     "box": [
-     0.47,
-     0.0,
-     0.731,
-     0.922
+     0.357,
+     0.023,
+     0.818,
+     0.957
     ],
-    "sourceSha256": "23c9bd48e404d768fae4e598d3ca733e5aac1c8d60d26f334cffe8882af69e15"
+    "sourceSha256": "ab759f8cc398d498ea5b0865ab50dfc41039315b0d5ad068b1e74e075348338a"
    },
    "reactions": [
     {
@@ -1166,12 +1166,12 @@
      0.247
     ],
     "box": [
-     0.472,
-     0.015,
-     0.84,
+     0.479,
+     0.013,
+     0.834,
      1.0
     ],
-    "sourceSha256": "cc0e1573923030990980445c312bdc96fcefcaa0261b15ee9a90cc93cd017d37"
+    "sourceSha256": "4db769e41f0b939511acf6dc79fecb2bf8211f4e5b5f415250aae0bdeab81692"
    },
    "reactions": [
     {
@@ -1211,19 +1211,19 @@
     ],
     "box": [
      0.486,
-     0.021,
-     0.809,
-     0.92
+     0.022,
+     0.87,
+     0.971
     ],
-    "sourceSha256": "61abfa834c4a0540ef227bc0360860276cc0f6cb0bc2b96ddea166b19a59e311"
+    "sourceSha256": "c5c8404f5c75991217b2ee269db511c8741d3d3cdab78b34f9319c0cfc3535c9"
    },
    "reactions": [
     {
      "region": [
-      0.6,
-      0.178,
-      0.696,
-      0.255
+      0.57,
+      0.16,
+      0.73,
+      0.3
      ],
      "startAt": 0
     }
@@ -1254,12 +1254,12 @@
      0.217
     ],
     "box": [
-     0.471,
+     0.379,
      0.0,
-     0.785,
+     0.8,
      1.0
     ],
-    "sourceSha256": "f4c550bbf5b6fa0c42bd221d6760d06dac5c953e1c4f48ff08a97ef2d9692611"
+    "sourceSha256": "0d358bc1579009650754fc7b4b35cb1d2baad025e9ddba2f11d7c5023471bade"
    },
    "reactions": [
     {
@@ -1298,12 +1298,12 @@
      0.2
     ],
     "box": [
-     0.499,
-     0.004,
-     0.81,
+     0.533,
+     0.005,
+     0.82,
      1.0
     ],
-    "sourceSha256": "9c25cc94b686a6c6ba497b4e2619d2ba6ad0fd4a95cd9267c0ce005e9aefc25f"
+    "sourceSha256": "f44f8aa61e492ddd0a38783c93f8e3e4ac45747f9817e9091d38a5617477810d"
    },
    "reactions": [
     {
@@ -1342,12 +1342,12 @@
      0.225
     ],
     "box": [
-     0.451,
-     0.007,
-     0.755,
+     0.452,
+     0.006,
+     0.814,
      1.0
     ],
-    "sourceSha256": "e702bf7ac6d4ebe8eebd7a9e426f94dbd320122085efdd2232937d9c3351d292"
+    "sourceSha256": "6e4e3fb5ad93960e1bb662c8bae2950d901f7c2fa469c2b90a29345f09dca365"
    },
    "reactions": [
     {
@@ -1386,12 +1386,12 @@
      0.23
     ],
     "box": [
-     0.396,
-     0.001,
-     0.767,
+     0.402,
+     0.0,
+     0.766,
      1.0
     ],
-    "sourceSha256": "6f8b8aa96c928a0e006e84d699032e0cb8963a442ff9b4e875b9c153d77b5fcc"
+    "sourceSha256": "8938ee251114616fd5318459b7be89ab208dc5dfa4361a4bed0ea77f8e01d92c"
    },
    "reactions": [
     {
@@ -1430,12 +1430,12 @@
      0.18
     ],
     "box": [
-     0.396,
-     0.043,
-     0.87,
+     0.358,
+     0.01,
+     0.865,
      1.0
     ],
-    "sourceSha256": "a5e5f331057a4a58fea2a4416accb262a1ffafb1b6fba094cd95ca2fd2c0213a"
+    "sourceSha256": "8ed8fd6ebe44744322479172fd6ad6c8204fd8d06c8492d0c236f675109d08d8"
    },
    "reactions": [
     {
@@ -1474,12 +1474,12 @@
      0.22
     ],
     "box": [
-     0.128,
-     0.046,
-     0.841,
+     0.108,
+     0.0,
+     0.891,
      1.0
     ],
-    "sourceSha256": "f51bfac02372c282cb440eb467d5f5e861c464d2acba7be6c3fcb3dcb9636def"
+    "sourceSha256": "39a560eb2d2c0fed6a514046d30fbce96a0f6917cbeb2b5601ddd25cba80eaec"
    },
    "reactions": [
     {
@@ -1573,5 +1573,5 @@
   }
  ],
  "npcManifestBatch25Sha256": "98859d4d1451c798b38ce36cf70deaebf5280d1b0025030bf21d6ba3dfaf0a97",
- "batch25Comment": "Lobby batch of 25 (11/02): lobbyGroups = the lobby's culture groups in list order, members in the delivery's batch.json order (user decision 11/01, goddess-support/lobby-groups.md). Faces were read by eye on the same 0.02 grid as the sins and checked by overlay (50 stills); boxes = measure4 body-core on the isnetis mask (maskMax 254, foreground present in all 50). The subject point the lobby holds is the centre of each face rectangle (the delivery's own idleSubject/shockSubject were the character-sheet centre and the shock focus, not measured, so they are not used). reactions[0] = the delivery's chest-wobble region and startAt (its chest mask), the clip itself is named by the manifest npcs/lobby-batch25-manifest.json. sourceSha256 = the delivered idle.png/shock.png the numbers were measured on."
+ "batch25Comment": "Lobby batch of 25 (11/02): lobbyGroups = the lobby's culture groups in list order, members in the delivery's batch.json order (user decision 11/01, goddess-support/lobby-groups.md). Faces were read by eye on the same 0.02 grid as the sins and checked by overlay (50 stills); boxes = measure4 body-core on the isnetis mask (maskMax 254, foreground present in all 50). The subject point the lobby holds is the centre of each face rectangle (the delivery's own idleSubject/shockSubject were the character-sheet centre and the shock focus, not measured, so they are not used). reactions[0] = the delivery's chest-wobble region and startAt (its chest mask), the clip itself is named by the manifest npcs/lobby-batch25-manifest.json. sourceSha256 = the delivered idle.png/shock.png the numbers were measured on. r2 (11/02): the front desk redid shock.png (background plate + shock cutout = the film's real frame; shock-cutout.png unchanged) and re-drew two chest regions (nephthys, nobunaga). The new stills are tree files npcs/<id>/shock-r2.png (the tree is add-only); shock.box and shock.sourceSha256 were re-measured on them (same isnetis body-core algorithm), shock faces were kept (face crop phase-correlation old vs new still: shift <= 0.5 px for all 25). The delivery's idleSubject/shockSubject now equal our face centres (max difference 0.001)."
 }

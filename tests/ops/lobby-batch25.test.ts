@@ -32,6 +32,10 @@ const DECIDED: Array<[group: string, groupId: string, members: Array<[id: string
   ['英雄神話', 'hero-myth', [['pandora', '潘朵拉'], ['pandora_dark', '暗黑潘朵拉']]],
   ['天使／惡魔', 'angel-demon', [['lucifer_angel', '天使路西法'], ['lucifer_demon', '惡魔路西法']]],
 ];
+// The shock still in the tree is the r2 one (the film's real frame, redone 11/02); the tree is add-only so the r1 npcs/<id>/shock.png stays on disk but is no longer in the inventory.
+const SHOCK_STILL = 'shock-r2.png';
+// The two chest regions the front desk re-drew on 11/02 (independent source: the delivery's manifest-draft.json), pinned here so the hot-region cases below cannot follow a silent change of the layout.
+const REDRAWN_REGIONS: Record<string, number[]> = {nephthys: [0.46, 0.30, 0.64, 0.52], nobunaga: [0.57, 0.16, 0.73, 0.30]};
 const ROWS = DECIDED.flatMap(([group, , members]) => members.map(([id, name]) => ({id, name, group, showId: id + ':v1'})));
 
 type Group = {id: string; label: string; tag?: string; versions: Array<{id: string; label: string; poster?: string}>};
@@ -95,7 +99,7 @@ describe.each(ROWS)('$name ($id, $group)', ({id, name, showId}) => {
   });
 
   it('its breakout cutout is an RGBA PNG the size of the shock still, and the measured numbers belong to the stills in the tree', () => {
-    const cutout = png(`npcs/${id}/shock-cutout.png`), shock = png(`npcs/${id}/shock.png`), entry = layoutFile.npcs[showId];
+    const cutout = png(`npcs/${id}/shock-cutout.png`), shock = png(`npcs/${id}/${SHOCK_STILL}`), entry = layoutFile.npcs[showId];
     expect([cutout.colorType, cutout.width, cutout.height]).toEqual([6, shock.width, shock.height]);
     expect(entry.idle.sourceSha256).toBe(sha(png(`npcs/${id}/idle.png`).bytes));
     expect(entry.shock.sourceSha256).toBe(sha(shock.bytes));
@@ -121,6 +125,19 @@ describe.each(ROWS)('$name ($id, $group)', ({id, name, showId}) => {
     expect(item.reactions).toEqual([{clip: `npcs/${id}/wobble-bust-shy.mp4`}]); // the manifest names only the clip: no other motion, no region of its own
     const [x0, y0, x1, y1] = entry.reactions[0].region;
     expect(x0 >= 0 && x1 <= 1 && y0 >= 0 && y1 <= 1 && x0 < x1 && y0 < y1 && entry.reactions[0].startAt >= 0).toBe(true);
+  });
+});
+
+describe('the chest-tap hot regions the front desk re-drew', () => {
+  it.each(Object.entries(REDRAWN_REGIONS))('%s: the layout holds the re-drawn region and the old one is gone', (id, region) => {
+    expect(layoutFile.npcs[id + ':v1'].reactions[0].region).toEqual(region);
+  });
+  it('the old tree still of every character is out of the inventory and the r2 one is in it, with the bytes the layout pins', () => {
+    const rows = JSON.parse(readFileSync(new URL('../../docs/project-control/world-tree-auction-v1-private-assets.json', import.meta.url), 'utf8')).files as Array<{path: string; sha256: string}>;
+    for (const {id, showId} of ROWS) {
+      expect(rows.some(row => row.path === `npcs/${id}/shock.png`), id + ' r1 still left the inventory').toBe(false);
+      expect(rows.find(row => row.path === `npcs/${id}/${SHOCK_STILL}`)?.sha256, id + ' r2 still row').toBe(layoutFile.npcs[showId].shock.sourceSha256);
+    }
   });
 });
 
@@ -155,6 +172,8 @@ describe('the chest-tap hot region on screen (the film is 1280x854, object-fit: 
     expect([[left + 6, cy], [right - 6, cy], [cx, top + 6], [cx, bottom - 6]].map(point => inside(at(point))), 'inside the four edges').toEqual([true, true, true, true]);
     // the hot region has to be reachable: its middle is on the screen
     expect(cx >= 0 && cx <= screen.w && cy >= 0 && cy <= screen.h, `region centre on screen at (${cx.toFixed(0)}, ${cy.toFixed(0)})`).toBe(true);
+    // a finger can hit it: on screen the region is at least 44 CSS px each way (the usual minimum touch target) and its centre is inside the visible part
+    expect(right - left, 'region width on screen').toBeGreaterThanOrEqual(44); expect(bottom - top, 'region height on screen').toBeGreaterThanOrEqual(44);
   });
 });
 
