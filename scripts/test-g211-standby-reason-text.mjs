@@ -25,10 +25,12 @@ const manifest = JSON.parse(read('docs/g211/native-contract/manifest.json'));
 const nativeRoot = process.env.STANDBY_NATIVE_ROOT, nativeRepo = process.env.NATIVE_REPO;
 // NATIVE_REPO first: the sync copies the git blob, and a Windows working tree (core.autocrlf) holds CRLF bytes whose
 // hash never equals the manifest (CI sets both variables to the same checkout).
+const webBytes = readFileSync(new URL(`../docs/g211/native-contract/${CONTRACT_NAME}`, import.meta.url));
+// Without a Native checkout there is nothing to compare against: the Native comparisons skip instead of comparing the Web
+// copy with itself (Grok #337 11/01 #508 scan); the manifest still verifies the Web copy.
 const nativeBytes = nativeRepo ? readNativeFiles(nativeRepo, process.env.NATIVE_REF || 'origin/main').files.get(CONTRACT_NAME)
-  : nativeRoot ? readFileSync(join(nativeRoot, nativePath(CONTRACT_NAME)))
-    : readFileSync(new URL(`../docs/g211/native-contract/${CONTRACT_NAME}`, import.meta.url));
-const nativeContract = JSON.parse(nativeBytes);
+  : nativeRoot ? readFileSync(join(nativeRoot, nativePath(CONTRACT_NAME))) : null;
+const noNative = nativeBytes ? false : 'no Native checkout (NATIVE_REPO / STANDBY_NATIVE_ROOT unset): the manifest hash still verifies the Web copy';
 // A base sentence must not tell the player that farming (or anything) stopped: the title already says 待機中, and the same
 // code is pushed outside farming too. (scopes.standby is Native's own five sentences, locked by test-w1-standby-reason-text.mjs.)
 const STATUS_CLAIM = /掛機已(停止|中斷|結束)|已停止掛機|掛機中|補給中/;
@@ -54,9 +56,8 @@ test('the contract is Native-derived and non-trivial (the five Native sentences,
   for (const code of ['STORAGE_FULL', 'SUPPLY_RETRY_EXHAUSTED', 'STORAGE_ITEM_REJECTED', 'INVENTORY_FULL_NO_STORAGE', 'INVENTORY_FULL_NOTHING_STORABLE',
     'DEATH_RETURN_INVALID_CONTEXT', 'SUPPLY_RETURN_FUNDS_BLOCKED', 'SUPPLY_SERVICE_ROUTE_FAILED', 'ROUTE_TIMEOUT', 'INVENTORY_MAJOR_OVERWEIGHT'])
     assert.ok(contract.codes[code], `${code} missing from ${CONTRACT_NAME}`);
-  assert.equal(codes.length, Object.keys(nativeContract.codes).length);
   assert.ok(codes.length > 0, 'Native standby contract must not be empty');
-  assert.equal(manifest.files[CONTRACT_NAME], sha256(nativeBytes));
+  assert.equal(manifest.files[CONTRACT_NAME], sha256(webBytes));
 });
 
 test('Native 會推的每個 standbyReason，待機畫面都有一句中文，而且句子裡沒有英文碼', () => {
@@ -194,8 +195,7 @@ for (const [name, before, after, expectedSite, expectedDiff] of [
   assert.deepEqual(fresh.codes.A_CODE.sites, [`src/map/persistent_agent_after.cpp::${expectedSite}`]);
 });
 
-test('contract vs Native: Web uses the synchronized Native artifact with the same hash', () => {
-  const bytes = readFileSync(new URL(`../docs/g211/native-contract/${CONTRACT_NAME}`, import.meta.url));
-  assert.equal(sha256(bytes), manifest.files[CONTRACT_NAME]);
-  assert.equal(sha256(bytes), sha256(nativeBytes));
+test('contract vs Native: Web uses the synchronized Native artifact with the same hash', {skip: noNative}, () => {
+  assert.equal(codes.length, Object.keys(JSON.parse(nativeBytes).codes).length);
+  assert.equal(sha256(webBytes), sha256(nativeBytes));
 });
