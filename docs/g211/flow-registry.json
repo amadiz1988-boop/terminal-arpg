@@ -2,7 +2,7 @@
  "retiredFlows": [{"id":"F159","domain":"任務","name":"新手引導續行（複核 A#17）","mechanism":"已退休移除","owner":"P-RETIRE","decision":"2026-10-28 P4 F159：W-a 路由改 404；W-c 刪隱藏任務日誌、resumeOnboarding 與 app.js 呼叫（DECISIONS:418、:525 任務是死碼）"},{"id":"F156","domain":"SSE","name":"aux 事件 position","mechanism":"已退休移除","owner":"P-RETIRE","decision":"2026-10-27 F156：Native 無 position aux 產生者且頁面無使用者；relay、broker、頁面、服務頁推送與讀模型不再轉送／監聽／套用 position 事件，位置只走 F059 full／delta 欄位"},{"id":"F091","domain":"轉職","name":"設定轉職目標","mechanism":"已退休移除","owner":"P-RETIRE","decision":"2026-10-26 F091：legacy onclick 不再 POST /api/job-target、不再 refresh，該路由改 404、0 write；世界樹 service_job_change 保留"},{"id":"F097","domain":"任務","name":"新手引導自動送出","mechanism":"已退休移除","owner":"P-RETIRE","decision":"2026-10-26 F097：真 render 0 advance/graduate POST；兩條拒絕路由與專用 helper 改 404、0 新 command；F159 resume 保留"},{"id":"F106","domain":"世界樹","name":"存檔點","mechanism":"已退休移除","owner":"PK-RETIRE","decision":"2026-10-27 F106：POST /api/saved-town 與 set_saved_town 白名單項退休（DECISIONS Q-e），舊路由改 404、0 write；Native set_saved_town 處理器不動；service_save_point 保留"},{"id":"F052","domain":"技能","name":"自動技能設定","mechanism":"已退休移除","owner":"RETIRE","decision":"2026-10-28 F052（中控 G-d）：POST /api/skill-automation 與 skill.automation 列退休，路由與 handler 刪除、技能樹的自動開關與其呼叫點一併拆除；舊路由改 404（not_found／route_not_registered）、0 write；原 409 SKILL_AUTOMATION_DISABLED 停用契約由 404 取代"}],
  "version": 1,
  "mergeRule": "合併時順手登記：任何新增路由、前端 fetch／EventSource／計時器、SSE 事件、relay／Native frame、UDP 的 PR，須在同一個 PR 於 entries 加一列（flow 填 F### 或 P-xxx 或 UI）；未合併的 W2、C1、E3、#254、#256 合併 main 後依此補登。UNTRIAGED 只減不增（上限在 scripts/check-flow-registry.mjs 的 LIMITS）。F098 伊甸園任務已退休移除（2026-10-26）：兩條 POST 與退休 UI 已拆，不保留無程式的 flows 列（無程式列上限 40）。",
- "native": {"ref":"origin/main","sha":"8b99ab8c2705d76218b739de46a81b8c58835ea1"},
+ "native": {"ref":"origin/main","sha":"337321ad88e2918d084107ea6c9744ffb24b2099"},
  "rules": {
   "networkPrimitives": ["fetch","sendBeacon","EventSourceImpl","StateEventSource","EventSource","WebSocket","XMLHttpRequest"],
   "wrappers": ["api","request","post","stateFetch","serviceRequest","requestJson","requestResponseJson","readJson","readResponseJson","readClassicAsset","sendClassicTelemetry"],
@@ -1054,7 +1054,6 @@
   {"kind":"native-frame","file":"native:src/map/persistent_agent_notify.hpp","key":"frame:delta","flow":"F002"},
   {"kind":"native-frame","file":"native:src/map/persistent_agent_notify.hpp","key":"frame:full","flow":"F002"},
   {"kind":"native-frame","file":"native:src/map/persistent_agent_notify.hpp","key":"frame:gone","flow":"F002"},
-  {"kind":"native-frame","file":"native:src/map/persistent_agent_service_auction.cpp","key":"notify_result:pa_wake::notify_result(command.char_id);","flow":"F135"},
   {"kind":"native-frame","file":"native:src/map/persistent_agent_service.cpp","key":"notify_result:pa_wake::notify_result(runtime.record.char_id); // m8: the service lists are exported now","flow":"F135"},
   {"kind":"udp","file":"native:src/common/pa_result_wake.hpp","key":"PA_RESULT_V1","flow":"F135"},
   {"kind":"udp","file":"native:src/common/pa_result_wake.hpp","key":"PA_RESULT_V2","flow":"F135"},
