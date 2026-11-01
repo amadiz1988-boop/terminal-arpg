@@ -271,6 +271,8 @@ const NATIVE_CASES = [
   ['weight', {weight: [121, 2000]}, ['weight']],
   ['weight max', {weight: [120, 2400]}, ['weight']],
   ['zeny (skill tree checks zeny)', {zeny: 4999}, ['zeny', 'skills']],
+  ['wallet (gacha balance, not zeny)', {wallet: 1234}, ['wallet']],
+  ['wallet zero', {wallet: 0}, ['wallet']],
   ['map', {map: 'geffen'}, ['location', 'minimap', 'music', 'jobRoute']],
   ['x', {x: 151}, ['location', 'minimap']],
   ['y', {y: 181}, ['location', 'minimap']],

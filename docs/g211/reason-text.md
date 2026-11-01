@@ -19,4 +19,4 @@
 1. 改 `reason-text.json`；2. `node scripts/gen-reason-text.mjs --write`；3. 提交 json、generated.mjs、state-delta.js。
 
 ## 更新 Native 副本
-從 Native checkout 複製 `tools/pa-command-contract/reason-codes.json` 到 `docs/g211/native-contract/`，把 `manifest.json` 的 `nativeSha` 與雜湊一起改；`--check` 會告訴你哪個新碼還沒有白話（REJECT）或該列進 `web`／`testOnly`。UNCERTAIN／PROGRESS 的新碼不用手動登記。
+執行 `node scripts/g211-tt/sync-native-contract.mjs --native <Native checkout> --ref <SHA>`，由工具同步 Native 產物與 manifest（不手改 nativeSha 或雜湊）；`--check` 會告訴你哪個新碼還沒有白話（REJECT）或該列進 `web`／`testOnly`。UNCERTAIN／PROGRESS 的新碼不用手動登記。

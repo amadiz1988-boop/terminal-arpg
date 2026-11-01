@@ -46,12 +46,11 @@ test('card synthesis contract covers partial deletion rejection and removes the 
   assert.doesNotMatch(rejects, /all rejections before.*draw|ZENY_INSUFFICIENT/);
 });
 
-test('pinned reason-codes.json Native56a1 newshape: exact sections and measured counts, authoritative audience, admission included once', () => {
+test('pinned reason-codes.json: exact sections and Native artifact counts, authoritative audience, admission included once', () => {
   assert.deepEqual(Object.keys(file).sort(), ['_comment', 'admission', 'codes', 'pushOnly', 'sourceHashes']);
-  assert.equal(Object.keys(file.codes).length, 404);
-  assert.equal(Object.keys(file.admission).length, 309);
-  assert.equal(Object.keys(file.pushOnly).length, 15);
   const pinned = JSON.parse(readRepo('docs/g211/native-contract/reason-codes.json'));
+  for (const section of ['codes', 'admission', 'pushOnly'])
+    assert.equal(Object.keys(file[section]).length, Object.keys(pinned[section]).length);
   assert.equal(Object.keys(file.sourceHashes).length, Object.keys(pinned.sourceHashes).length);
   for (const added of ['src/map/persistent_agent_command_exit.inc', 'src/map/persistent_agent_command_result.hpp']) assert.ok(Object.hasOwn(file.sourceHashes, added), `sourceHashes missing ${added} (Native #102)`);
   for (const added of ['src/map/persistent_agent_types_execution.hpp', 'src/map/persistent_agent_types_farm_arrival.hpp', 'src/map/persistent_agent_types_farm_engagement_policy.hpp', 'src/map/persistent_agent_types_fly_rejection_policy.hpp', 'src/map/persistent_agent_types_gacha_hint.hpp', 'src/map/persistent_agent_types_hunt_safety.hpp', 'src/map/persistent_agent_types_live_export_policy.hpp']) assert.ok(Object.hasOwn(file.sourceHashes, added), `sourceHashes missing ${added} (Native #132 M1a-values-2: 00e0f7f3, c462e2fe)`);
@@ -59,7 +58,7 @@ test('pinned reason-codes.json Native56a1 newshape: exact sections and measured 
     assert.ok(['player', 'test'].includes(entry.audience), `C1_TEXT:${section}.${code} has no Native audience`);
     assert.ok(['REJECT', 'UNCERTAIN', 'PROGRESS'].includes(entry.kind), `C4_KIND:${section}.${code}`);
   }
-  assert.equal(expectedCodes.size, 557);
+  assert.equal(expectedCodes.size, new Set(['codes', 'admission', 'pushOnly'].flatMap(section => Object.keys(pinned[section]))).size);
   assert.deepEqual(sortCodes(codes), sortCodes(expectedCodes.values()), 'C1_TEXT: allCodes must include admission and use Native audience, not code casing');
 });
 

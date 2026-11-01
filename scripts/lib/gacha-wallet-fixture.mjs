@@ -6,10 +6,10 @@ import {full, delta} from '../g211-notify-fixtures.mjs';
 import {browserRecoveryFixture} from './browser-recovery-fixture.mjs';
 const base = new URL('../../ops/ro-stack/dashboard/', import.meta.url);
 
-export async function walletScenario() {
+export async function gachaPageFixture({entry, commandId, observe = false} = {}) {
   let serial = 0;
   const timers = new Map(), streams = [], requests = [];
-  const setTimer = fn => {const id = ++serial; timers.set(id, fn); return id;};
+  const setTimer = (fn, ms) => {const id = ++serial; timers.set(id, {fn, ms}); return id;};
   const drain = async () => {for (let n = 0; n < 12; n++) await Promise.resolve();};
   class Element extends EventTarget {
     constructor(tag = 'div') {
@@ -27,13 +27,14 @@ export async function walletScenario() {
   const document = Object.assign(new EventTarget(), {hidden: false, visibilityState: 'visible', body: new Element('body'), documentElement: new Element('html'),
     querySelector: node, querySelectorAll: () => [], createElement: tag => new Element(tag)});
   const window = new EventTarget(), shared = browserRecoveryFixture();
+  shared.storage.removeItem = key => {shared.data.delete(key);};
   class Source {
     constructor(url) {this.url = url; this.readyState = 1; this.listeners = new Map(); streams.push(this);}
     addEventListener(type, callback) {this.listeners.set(type, callback);}
     emit(type, data) {if (this.readyState !== 2) this.listeners.get(type)?.({data: JSON.stringify(data)});}
-    close() {this.readyState = 2;}
+    close() {this.closed = true; this.readyState = 2;}
   }
-  const snapshot = {accountId: 8, charId: 7, consistent: true, revision: 10, map: 'g8l_hub', onHub: true, available: false,
+  const snapshot = entry ?? {accountId: 8, charId: 7, consistent: true, revision: 10, map: 'g8l_hub', onHub: true, available: false,
     native: {revision: 10, wallet: {balance: 100}, admission: {service_gacha_draw: false}}};
   const fetcher = async url => {
     url = String(url); requests.push(url);
@@ -48,7 +49,7 @@ export async function walletScenario() {
     return new Response(JSON.stringify(data), {headers: {'content-type': 'application/json'}});
   };
   const c = vm.createContext({console, structuredClone, URL, URLSearchParams, AbortController, Headers, TextDecoder, TextEncoder, Response, Event, EventTarget,
-    crypto: {randomUUID: () => 'wallet-' + (++serial)}, setTimeout: setTimer, clearTimeout: id => timers.delete(id),
+    crypto: {randomUUID: () => commandId ?? 'wallet-' + (++serial)}, setTimeout: setTimer, clearTimeout: id => timers.delete(id),
     setInterval: setTimer, clearInterval: id => timers.delete(id), requestAnimationFrame() {}, innerWidth: 1280, innerHeight: 720, Audio: Element, document, window,
     addEventListener: window.addEventListener.bind(window), removeEventListener: window.removeEventListener.bind(window),
     localStorage: shared.storage, sessionStorage: shared.storage, navigator: {locks: shared.locks}, fetch: fetcher, EventSource: Source,
@@ -57,18 +58,34 @@ export async function walletScenario() {
   const modules = new Map();
   function moduleFor(url) {
     const clean = new URL(url); clean.search = ''; clean.hash = ''; const key = clean.href;
-    if (!modules.has(key)) modules.set(key, new vm.SourceTextModule(readFileSync(clean, 'utf8'), {context: c, identifier: key,
+    // Expose live bindings for RV67 observation only; execute the complete, unmodified controller and all imports.
+    const expose = observe && key === new URL('poc/gacha-v1/app.js', base).href
+      ? '\nexport {client, liveScope, liveEntry, busy, liveTransaction, refreshEntry, loadGachaPage};' : '';
+    if (!modules.has(key)) modules.set(key, new vm.SourceTextModule(readFileSync(clean, 'utf8') + expose, {context: c, identifier: key,
       initializeImportMeta(meta) {meta.url = key;}, importModuleDynamically: async (spec, ref) => {
         const m = moduleFor(new URL(spec, ref.identifier)); if (m.status === 'unlinked') await m.link(link); if (m.status === 'linked') await m.evaluate(); return m;
       }}));
     return modules.get(key);
   }
   const link = (spec, ref) => moduleFor(new URL(spec, ref.identifier));
-  const load = async relative => {const m = moduleFor(new URL(relative, base)); if (m.status === 'unlinked') await m.link(link); await m.evaluate();};
+  const load = async relative => {const m = moduleFor(new URL(relative, base)); if (m.status === 'unlinked') await m.link(link); await m.evaluate(); return m.namespace;};
   await load('state-delta.js'); await load('command-tracking.js'); await load('state-delta-commands.js'); await load('state-delta-view.js');
   c.StateDelta.StateEventSource = Source;
-  await load('poc/gacha-v1/app.js'); await drain(); await drain();
+  const ctx = await load('poc/gacha-v1/app.js'); await drain(); await drain();
+  if (observe) await ctx.loadGachaPage(); // RV67 begins after the real bootstrap, never during automatic pending recovery.
   const balance = () => node('#wallet').children.find(child => child.tagName === 'SPAN')?.textContent;
+  return {ctx, context: c, snapshot, balance, streams, requests, node, drain, bus: c.StateDelta.commands,
+    client: ctx.client, reveals: node('#stageHost').children,
+    // The old RV67 rig tracked command-observer deadlines separately from transport watchdogs.
+    get timers() {return new Map([...timers].filter(([, task]) => task.ms === 15000));},
+    fire() {const pending = [...timers]; for (const [id, task] of pending) if (task.ms === 15000) {timers.delete(id); task.fn();}},
+    abort() {window.dispatchEvent(new Event('pagehide'));},
+    stop() {node('#closeBtn').onclick?.(); c.CommandTracking?.cancelAll();}};
+}
+
+export async function walletScenario() {
+  const h = await gachaPageFixture();
+  const {snapshot, balance, streams, requests, drain} = h;
   try {
     for (let n = 0; n < 1000 && (streams.length !== 1 || balance() !== '100'); n++) await Promise.resolve();
     assert.equal(streams.length, 1);
@@ -90,5 +107,5 @@ export async function walletScenario() {
     await send('service', {serviceKind: 'GACHA', snapshot: {...snapshot, native: {...snapshot.native, revision: 11, wallet: {balance: 999}}}});
     assert.equal(balance(), '0', 'a later SQL service snapshot cannot overwrite a pushed wallet');
     return {full: 1234, delta: 42, zero: 0, unrelatedPreserved: true, staleIgnored: true, foreignIgnored: true, snapshotIgnored: true, extraRequests: requests.length - reads};
-  } finally {node('#closeBtn').onclick?.(); c.CommandTracking?.cancelAll();}
+  } finally {h.stop();}
 }

@@ -17,6 +17,7 @@
     vitals: {handler: 'renderVitals', nodes: ['#hpText', '#spText', '#hpBar', '#spBar']},
     weight: {handler: 'renderWeight', nodes: ['#weight']},
     zeny: {handler: 'renderZeny', nodes: ['#zeny']},
+    wallet: {handler: 'wallet', nodes: ['#wallet']}, // standalone gacha page consumes the same pushed model
     location: {handler: 'renderLocation', nodes: ['#location']},
     minimap: {handler: 'renderMinimap', nodes: ['#minimap', '#mapPlayerCount']},
     music: {handler: 'setMusicContext', nodes: []},
@@ -67,6 +68,7 @@
     'derived.weight': {cells: ['weight']}, 'derived.maxWeight': {cells: ['weight']},
     'derived.inventorySlots': {cells: []}, // F038: model only, no slot-count field on screen
     'character.zeny': {cells: ['zeny', 'skills']}, 'derived.zeny': {cells: ['zeny', 'skills']},
+    'derived.wallet': {cells: ['wallet']},
     'character.map': {cells: ['location', 'minimap', 'music', 'jobRoute']},
     'derived.map': {cells: ['location', 'minimap', 'music', 'jobRoute']},
     'character.x': {cells: ['location', 'minimap']}, 'character.y': {cells: ['location', 'minimap']},
@@ -133,6 +135,7 @@
     hp: ['character.hp', 'character.maxHp', 'derived.hp', 'derived.maxHp'],
     sp: ['character.sp', 'character.maxSp', 'derived.sp', 'derived.maxSp'],
     zeny: ['character.zeny', 'derived.zeny'],
+    wallet: ['derived.wallet'],
     weight: ['derived.weight', 'derived.maxWeight'],
     slots: ['derived.inventorySlots'],
     supply: ['derived.supplyCycle', 'derived.supplyPhase', 'derived.supplyItemId', 'derived.supplyItemAmount', 'running'],

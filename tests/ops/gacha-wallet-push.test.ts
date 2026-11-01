@@ -8,8 +8,8 @@ const fixture = new URL('../../scripts/lib/gacha-wallet-fixture.mjs', import.met
 const script = `import {walletScenario} from ${JSON.stringify(fixture)}; console.log(JSON.stringify(await walletScenario()));`;
 const mutations = [
   {name: 'projection omitted', file: '/state-delta.js', from: 'if (f.wallet !== undefined) derived.wallet = f.wallet;', to: '', assertion: 'wallet full updates the displayed balance'},
-  {name: 'page consumer omitted', file: '/poc/gacha-v1/app.js', from: 'pushedWallet = pushed.derived.wallet;', to: '', assertion: 'wallet full updates the displayed balance'},
-  {name: 'push triggers a read', file: '/poc/gacha-v1/app.js', from: 'pushedWallet = pushed.derived.wallet;', to: 'pushedWallet = pushed.derived.wallet; void refreshEntry();', assertion: 'wallet frames add zero requests'},
+  {name: 'page consumer omitted', file: '/poc/gacha-v1/app.js', from: 'onState: pushed => walletView.apply(pushed),', to: '', assertion: 'wallet full updates the displayed balance'},
+  {name: 'push triggers a read', file: '/poc/gacha-v1/app.js', from: 'onState: pushed => walletView.apply(pushed),', to: 'onState: pushed => {walletView.apply(pushed); void refreshEntry();},', assertion: 'wallet frames add zero requests'},
   {name: 'absence clears wallet', file: '/state-delta.js', from: 'if (f.wallet !== undefined) derived.wallet = f.wallet;', to: 'derived.wallet = f.wallet ?? 0;', assertion: 'a frame without wallet preserves the balance'},
 ];
 function hook(mutation: typeof mutations[number]) {
