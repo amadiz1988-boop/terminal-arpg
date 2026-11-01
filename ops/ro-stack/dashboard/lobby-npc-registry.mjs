@@ -14,6 +14,9 @@
 //     Reactions (v3, v4, Dracolina; never v2): an optional manifest entry reactions [{clip, region?, startAt?}] names the clip; the layout's npcs[id].reactions[i]
 //     gives the default region ([x0,y0,x1,y1], fractions of the film frame) and startAt (seconds) where the manifest leaves them out. A reaction that does not
 //     validate is dropped on its own (the showcase stays). A click on the scene goes to the film's react(x, y) first; only when that declines does the old shock play.
+//   Lobby batch of 25 (11/02): npcs/lobby-batch25-manifest.json is a third optional manifest read the same way; layout.lobbyGroups names the culture groups (北歐, 東方, ...) and their members in list
+//     order. The lobby list has one group per culture, the characters are its versions (a culture with one character is listed under that character's name with the culture beneath it).
+//     A member the manifest or layout cannot give is left out; nothing is substituted.
 //   Other NPCs: 卡普拉, 五疼遊戲, 女武神, 川普 reuse their existing stage and their own timeline.
 //     Excluded: 精煉兄弟 (the user said so) and 海姆達爾 (one-shot transition, not an idle loop).
 // Fail closed: a manifest with a missing or malformed field drops that sin (a bad shared field drops
@@ -155,15 +158,27 @@ export const LOBBY_LIST = Object.freeze([
   Object.freeze({id: 'draconia', versions: Object.freeze(['draconia:v2', 'draconia:v3', 'draconia:v4'])}),
   Object.freeze({id: 'dracolina'}),
   Object.freeze({id: 'sins'}),
+  Object.freeze({id: 'cultures'}),
 ]);
 // Version ids only: display names, posters, camera pivots and timing belong to the private manifest.
 const DRACONIA = Object.freeze(['draconia:v2', 'draconia:v3', 'draconia:v4']);
 const DRACOLINA = Object.freeze(['dracolina:v1']);
-// Two manifests, because the first is shared and never edited: npcs/draconia-manifest.json (v2, v3) and npcs/draconia-manifest-r4.json (v4, Dracolina). The second one's top-level
-// reactions {id: [{clip}]} names the chest-tap clip of a version the first file defines (v3). A file that cannot be read adds nothing; an id that both files define is dropped.
-async function draconiaShowcases(layout, ids = [...DRACONIA, ...DRACOLINA]) {
+// Three manifests, because the first is shared and never edited: npcs/draconia-manifest.json (v2, v3), npcs/draconia-manifest-r4.json (v4, Dracolina) and npcs/lobby-batch25-manifest.json (the 25 of
+// 11/02). The second one's top-level reactions {id: [{clip}]} names the chest-tap clip of a version the first file defines (v3). A file that cannot be read adds nothing; an id that two files define is dropped.
+// The culture groups of the layout (layout.lobbyGroups: [{id, label, members: [showcase id]}]): a malformed group is dropped alone, a member listed twice stays in its first group.
+function cultureGroups(layout) {
+  const seen = new Set();
+  return (Array.isArray(layout?.lobbyGroups) ? layout.lobbyGroups : []).flatMap(group => {
+    if (typeof group?.id !== 'string' || !SAFE_PATH.test(group.id) || typeof group.label !== 'string' || !group.label || !Array.isArray(group.members)) return [];
+    const members = group.members.filter(id => typeof id === 'string' && id && !seen.has(id) && seen.add(id));
+    return members.length ? [{id: group.id, label: group.label, members}] : [];
+  });
+}
+const cultureMemberIds = layout => cultureGroups(layout).flatMap(group => group.members);
+async function draconiaShowcases(layout, ids = [...DRACONIA, ...DRACOLINA, ...cultureMemberIds(layout)]) {
   const base = await loadAuctionJson('draconia', 'npcs/draconia-manifest.json'), extra = await loadOptionalJson('draconia-r4', 'npcs/draconia-manifest-r4.json');
-  const npcs = [base, extra].flatMap(manifest => Array.isArray(manifest?.npcs) ? manifest.npcs : []);
+  const batch = await loadOptionalJson('lobby-batch25', 'npcs/lobby-batch25-manifest.json');
+  const npcs = [...[base, extra].flatMap(manifest => Array.isArray(manifest?.npcs) ? manifest.npcs : []), ...(Array.isArray(batch?.npcs) ? batch.npcs : [])];
   return ids.flatMap(id => {
     const entries = npcs.filter(item => item?.id === id);
     const item = entries.length === 1 ? {...entries[0], reactions: entries[0].reactions ?? extra?.reactions?.[id]} : null;
@@ -179,6 +194,15 @@ const version = show => ({id: show.id, label: show.label, ...(show.poster ? {pos
 const GROUPS = Object.freeze({
   draconia: async () => ({label: 'Draconia', tag: '美容', versions: (await draconiaShowcases(await loadLayout(), DRACONIA)).map(version)}),
   dracolina: async () => ({label: 'Dracolina', tag: '組隊（即將開放）', versions: (await draconiaShowcases(await loadLayout(), DRACOLINA)).map(version)}),
+  // One group per culture; the characters are its versions. A culture with a single character reads as that character (its name, the culture as the category line).
+  cultures: async () => {
+    const layout = await loadLayout(), shows = new Map((await draconiaShowcases(layout, cultureMemberIds(layout))).map(show => [show.id, show]));
+    return cultureGroups(layout).flatMap(group => {
+      const versions = group.members.filter(id => shows.has(id)).map(id => version(shows.get(id)));
+      if (!versions.length) return [];
+      return [versions.length === 1 ? {id: 'culture:' + group.id, label: versions[0].label, tag: group.label, versions} : {id: 'culture:' + group.id, label: group.label, versions}];
+    });
+  },
   sins: async () => ({label: '七大罪', versions: sinShowcases(await loadSinManifest(), await loadLayout()).map(version)}),
   kafra: async () => {
     const manifest = await once('kafra', () => fetchJson(KAFRA_MANIFEST)), kafra = kafraFilms(manifest);
@@ -191,9 +215,12 @@ const GROUPS = Object.freeze({
 export async function listGroups(list = LOBBY_LIST) {
   const groups = [];
   for (const {id, versions: wanted} of list) {
-    const group = await GROUPS[id]?.();
-    const versions = group?.versions.filter(item => !wanted || wanted.includes(item.id)) ?? [];
-    if (versions.length) groups.push({id, label: group.label, ...(group.tag ? {tag: group.tag} : {}), versions});
+    const built = await GROUPS[id]?.();
+    // A group builder gives one group, or several (the cultures): each keeps its own id when it has one.
+    for (const group of Array.isArray(built) ? built : [built]) {
+      const versions = group?.versions.filter(item => !wanted || wanted.includes(item.id)) ?? [];
+      if (versions.length) groups.push({id: group.id ?? id, label: group.label, ...(group.tag ? {tag: group.tag} : {}), versions});
+    }
   }
   return groups;
 }
