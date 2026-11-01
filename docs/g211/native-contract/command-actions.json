@@ -53,7 +53,7 @@
   "src/map/persistent_agent_journey_callers.hpp": "366555aadf56a01cb30c49fd2a816d4802a1e7eabe287200960fa512d7d4e433",
   "src/map/persistent_agent_journey_deps.hpp": "ebd88463aaa55bf40ef79f1f5c71fb0bd4ec6a5f5afa16276383df13954917ec",
   "src/map/persistent_agent_kafra_save_catalog.hpp": "93b112499a420c42793dd774b7d4e6a0baac91a8d417f2f04a0a4bed478dc9a8",
-  "src/map/persistent_agent_lifecycle.cpp": "576f813515fe5d017507493b419ea76ae0938dd587cb04180401a2670ca429a8",
+  "src/map/persistent_agent_lifecycle.cpp": "21f7d04a51c247f7b98040c82fd4586ef16154573acf8c75106224aa73a6c36d",
   "src/map/persistent_agent_lifecycle.hpp": "44e8f125633ea51f058d13d80f2d188f99e67f6dbb5a707f4864225a0f4a119d",
   "src/map/persistent_agent_live_export_policy.hpp": "4896cfd1ac06f78c8c4e3d2746195be6a6d3808b35e0a47b9cc84f4a57ed75e3",
   "src/map/persistent_agent_m1_supply_policy.hpp": "bd083711c5f2c54de98508083e165313781a3bd13c215531e3859bd1202a76c3",
@@ -79,7 +79,7 @@
   "src/map/persistent_agent_sched.hpp": "b20d90aa18aa93499ae520523d078506dead5176def2c9f10ae3707499423cc0",
   "src/map/persistent_agent_service.cpp": "41d1fb79908acd693e3ad271787554faae4bc24643a2f030a3807013d37481a7",
   "src/map/persistent_agent_service.hpp": "b78d925f3e790efab562237ceaa3c4ac8050f48f5eb0c1e9841bdd1f4bf61909",
-  "src/map/persistent_agent_service_auction.cpp": "f2bc28b41d7a01897903efbafcb11cb4310863377b005662587b717d74a9cba5",
+  "src/map/persistent_agent_service_auction.cpp": "337166fde3cd315b2621497175190c42535d5fd34944ae489d388a7a6465e6e0",
   "src/map/persistent_agent_service_auction.hpp": "0496ff15398f7c78f68044b9256c058ee764d4a9f0104545ec4b67d47b99dcae",
   "src/map/persistent_agent_service_card.cpp": "2134b8c5cba9394bb4be6d66e237745cded1fec9e4b20117a33a480eaf2d8591",
   "src/map/persistent_agent_service_card.hpp": "03f1db56cf1764990aa23046648c6c357cac722815c9bdf864efb735e28d544b",
@@ -99,8 +99,8 @@
   "src/map/persistent_agent_state.hpp": "bf0dabbb531bf7f7aac1ef8a86236f19c55606829f59db84ba77c0d248d53eaa",
   "src/map/persistent_agent_store.cpp": "288bd972ed113989bf35803afcee97fdfc8a9e51fba75d8df058e43d1fac66e2",
   "src/map/persistent_agent_store.hpp": "76bc5cce77f0b4b033f160d3760dced446c0cead23843c8d0abac9e74d4cfcdd",
-  "src/map/persistent_agent_store_auction.cpp": "c7caadf9b4e792b699c4fc0c73d04a159a62ce46f5cc99c59a42b8d82aceca7d",
-  "src/map/persistent_agent_store_command.cpp": "89f8d296f2b23d8b5b730757666ec523c4f70705d3e9637a1937d63ba1c60535",
+  "src/map/persistent_agent_store_auction.cpp": "a8659fef09ad9deba1954a62d579edfb2e754057c29918405b5bfa7fac666072",
+  "src/map/persistent_agent_store_command.cpp": "29a6ec219d690b906c9a58974f045e8a28bbd086b0a499bf843d0fbabcac69b5",
   "src/map/persistent_agent_store_export.cpp": "7f527645211cc57d586dacf152cbe56165788ebcc645ae8a2c13990e5bf26e59",
   "src/map/persistent_agent_store_journey.cpp": "e51ec3ab9bfd7608e91155ee780a7364a3803860998c060482739ef792d91f21",
   "src/map/persistent_agent_store_lifecycle.cpp": "1c30f9d1b1bbacbdf54b0daaba841c4f2137ff026a372ce91255480bb39e954f",
@@ -8568,19 +8568,6 @@
     "owner": "N-RESULT",
     "until": "2026-11-02"
    }
-  },
-  {
-   "source": "src/map/persistent_agent_store_auction.cpp::g8l_auction_state::prune_text_mail",
-   "statuses": [
-    "CONFIRMED"
-   ],
-   "notifiers": [
-    "pa_wake::notify_result"
-   ],
-   "commitCallers": [
-    "src/map/persistent_agent_service_auction.cpp::process_auction_mail_prune"
-   ],
-   "approx": true
   }
  ],
  "legacyTerminalFixtures": [
