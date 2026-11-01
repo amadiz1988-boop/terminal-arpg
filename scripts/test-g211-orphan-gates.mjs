@@ -15,10 +15,10 @@ function validate(stages) {
     ['node', '--max-old-space-size=2048', 'scripts/run-orphan-mutations.mjs', ...expected.mutations]);
 }
 
-test('D31 gate disposition schedules all 105 unique PASS files, including voice scope, and excludes HOLD', () => {
-  assert.equal(expected.ordinary.length, 101);
+test('D31 gate disposition schedules all 106 unique PASS files, including voice scope, and excludes HOLD', () => {
+  assert.equal(expected.ordinary.length, 102);
   assert.equal(expected.mutations.length, 4);
-  assert.equal(new Set([...expected.ordinary, ...expected.mutations]).size, 105);
+  assert.equal(new Set([...expected.ordinary, ...expected.mutations]).size, 106);
   assert.ok(expected.ordinary.includes('scripts/test-g211-orphan-voice-scope.mjs'));
   validate(manifest);
 });

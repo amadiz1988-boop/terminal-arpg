@@ -19,6 +19,7 @@
     "scripts/test-discord-identity-store.mjs",
     "scripts/test-discord-oauth-account-linking.mjs",
     "scripts/test-economy-test-player.mjs",
+    "scripts/test-emotion-contract.mjs",
     "scripts/test-expanded-first-job.mjs",
     "scripts/test-farm-execution-profile.mjs",
     "scripts/test-farm-map-supply-preflight.mjs",
