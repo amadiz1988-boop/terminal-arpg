@@ -1037,7 +1037,7 @@
   {"kind":"relay-frame","file":"ops/ro-stack/pa-notify-relay.mjs","key":"CANCELLED","flow":"F002"},
   {"kind":"relay-frame","file":"ops/ro-stack/pa-notify-relay.mjs","key":"FAILED","flow":"F002"},
   {"kind":"relay-frame","file":"ops/ro-stack/pa-notify-relay.mjs","key":"GACHA","flow":"F093"},
-  {"kind":"native-frame","file":"native:src/char/char.cpp","key":"notify_result:if(committed_command)pa_wake::notify_result(cid);","flow":"F145"},
+  {"kind":"native-frame","file":"native:src/char/char.cpp","key":"notify_result:if(committed_command&&!pa_c_mode)pa_wake::notify_result(cid);","flow":"F145"},
   {"kind":"native-frame","file":"native:src/char/char.cpp","key":"notify_result:if(!closed.empty())pa_wake::notify_result(cid);","flow":"F145"},
   {"kind":"native-frame","file":"native:src/char/char.cpp","key":"notify_result:pa_wake::notify_result(cid);","flow":"F145"},
   {"kind":"native-frame","file":"native:src/map/persistent_agent_notify_tcp.hpp","key":"line:PONG","flow":"F002"},
