@@ -30,7 +30,9 @@ const webBytes = readFileSync(new URL(`../docs/g211/native-contract/${CONTRACT_N
 // copy with itself (Grok #337 11/01 #508 scan); the manifest still verifies the Web copy.
 const nativeBytes = nativeRepo ? readNativeFiles(nativeRepo, process.env.NATIVE_REF || 'origin/main').files.get(CONTRACT_NAME)
   : nativeRoot ? readFileSync(join(nativeRoot, nativePath(CONTRACT_NAME))) : null;
-const noNative = nativeBytes ? false : 'no Native checkout (NATIVE_REPO / STANDBY_NATIVE_ROOT unset): the manifest hash still verifies the Web copy';
+// Skip only when neither variable is set; a set variable whose checkout lacks the contract is a failure, not a skip
+// (Grok #337 11/02 #509 scan: files.get() returning undefined used to turn the comparison into a silent skip).
+const noNative = nativeRepo || nativeRoot ? false : 'no Native checkout (NATIVE_REPO / STANDBY_NATIVE_ROOT unset): the manifest hash still verifies the Web copy';
 // A base sentence must not tell the player that farming (or anything) stopped: the title already says 待機中, and the same
 // code is pushed outside farming too. (scopes.standby is Native's own five sentences, locked by test-w1-standby-reason-text.mjs.)
 const STATUS_CLAIM = /掛機已(停止|中斷|結束)|已停止掛機|掛機中|補給中/;
@@ -196,6 +198,7 @@ for (const [name, before, after, expectedSite, expectedDiff] of [
 });
 
 test('contract vs Native: Web uses the synchronized Native artifact with the same hash', {skip: noNative}, () => {
+  assert.ok(nativeBytes, `${CONTRACT_NAME} not found in the Native checkout (${nativeRepo ? 'NATIVE_REPO' : 'STANDBY_NATIVE_ROOT'})`);
   assert.equal(codes.length, Object.keys(JSON.parse(nativeBytes).codes).length);
   assert.equal(sha256(webBytes), sha256(nativeBytes));
 });
