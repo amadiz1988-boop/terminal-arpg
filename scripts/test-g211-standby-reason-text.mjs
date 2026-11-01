@@ -23,8 +23,10 @@ const contract = JSON.parse(read(`docs/g211/native-contract/${CONTRACT_NAME}`));
 const codes = Object.keys(contract.codes);
 const manifest = JSON.parse(read('docs/g211/native-contract/manifest.json'));
 const nativeRoot = process.env.STANDBY_NATIVE_ROOT, nativeRepo = process.env.NATIVE_REPO;
-const nativeBytes = nativeRoot ? readFileSync(join(nativeRoot, nativePath(CONTRACT_NAME)))
-  : nativeRepo ? readNativeFiles(nativeRepo, process.env.NATIVE_REF || 'origin/main').files.get(CONTRACT_NAME)
+// NATIVE_REPO first: the sync copies the git blob, and a Windows working tree (core.autocrlf) holds CRLF bytes whose
+// hash never equals the manifest (CI sets both variables to the same checkout).
+const nativeBytes = nativeRepo ? readNativeFiles(nativeRepo, process.env.NATIVE_REF || 'origin/main').files.get(CONTRACT_NAME)
+  : nativeRoot ? readFileSync(join(nativeRoot, nativePath(CONTRACT_NAME)))
     : readFileSync(new URL(`../docs/g211/native-contract/${CONTRACT_NAME}`, import.meta.url));
 const nativeContract = JSON.parse(nativeBytes);
 // A base sentence must not tell the player that farming (or anything) stopped: the title already says 待機中, and the same
