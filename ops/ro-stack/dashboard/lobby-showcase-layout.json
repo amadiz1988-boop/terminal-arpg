@@ -392,9 +392,1186 @@
      "startAt": 0.4
     }
    ]
+  },
+  "freyja:v1": {
+   "shockCutout": "npcs/freyja/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.54,
+     0.075,
+     0.625,
+     0.215
+    ],
+    "box": [
+     0.52,
+     0.0,
+     0.865,
+     1.0
+    ],
+    "sourceSha256": "23f2390ad685e65913ba91710abb47aa4dfeb28199a9cf68fdde44dd9a646626"
+   },
+   "shock": {
+    "face": [
+     0.54,
+     0.075,
+     0.628,
+     0.215
+    ],
+    "box": [
+     0.264,
+     0.0,
+     0.833,
+     1.0
+    ],
+    "sourceSha256": "2d249b4b49447ebfe1f8dff869740ab84bd467b5192257f1eb1ca479cb877800"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.573,
+      0.32,
+      0.766,
+      0.472
+     ],
+     "startAt": 0
+    }
+   ]
+  },
+  "skadi:v1": {
+   "shockCutout": "npcs/skadi/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.58,
+     0.105,
+     0.675,
+     0.232
+    ],
+    "box": [
+     0.562,
+     0.0,
+     0.849,
+     1.0
+    ],
+    "sourceSha256": "fc604486f8557bb4ec4e3878f046d978c385b92c527ccf46b8ea28e75aa41990"
+   },
+   "shock": {
+    "face": [
+     0.558,
+     0.13,
+     0.655,
+     0.257
+    ],
+    "box": [
+     0.152,
+     0.012,
+     0.729,
+     1.0
+    ],
+    "sourceSha256": "889019c847baadff76de65516a7974e75b26fe2488065ab9494751c2cd67051f"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.648,
+      0.32,
+      0.811,
+      0.501
+     ],
+     "startAt": 0
+    }
+   ]
+  },
+  "idunn:v1": {
+   "shockCutout": "npcs/idunn/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.607,
+     0.052,
+     0.7,
+     0.213
+    ],
+    "box": [
+     0.542,
+     0.0,
+     0.784,
+     1.0
+    ],
+    "sourceSha256": "681b009749d00732159c960f6ba8ce5fbeb7c7f47cf0556c4d997a8722ed35d6"
+   },
+   "shock": {
+    "face": [
+     0.605,
+     0.058,
+     0.703,
+     0.212
+    ],
+    "box": [
+     0.493,
+     0.0,
+     0.77,
+     1.0
+    ],
+    "sourceSha256": "5dc2918013d26624b280aee36dfa89c52a648f00f2e07d70a70e435a20c7aa90"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.639,
+      0.316,
+      0.835,
+      0.495
+     ],
+     "startAt": 0
+    }
+   ]
+  },
+  "hel:v1": {
+   "shockCutout": "npcs/hel/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.595,
+     0.118,
+     0.668,
+     0.26
+    ],
+    "box": [
+     0.535,
+     0.019,
+     0.822,
+     1.0
+    ],
+    "sourceSha256": "6ee8e332cd1f74d59c0b866eceec08eb32b2aa47ada8ce8607ecb06a710a82db"
+   },
+   "shock": {
+    "face": [
+     0.56,
+     0.12,
+     0.642,
+     0.255
+    ],
+    "box": [
+     0.511,
+     0.055,
+     0.865,
+     1.0
+    ],
+    "sourceSha256": "04d11a7b3f0dbf5e62e52720a7f6bfeb624054000c310ba50b2ce988ef6e54d7"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.607,
+      0.324,
+      0.801,
+      0.542
+     ],
+     "startAt": 0
+    }
+   ]
+  },
+  "amaterasu:v1": {
+   "shockCutout": "npcs/amaterasu/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.605,
+     0.108,
+     0.688,
+     0.243
+    ],
+    "box": [
+     0.533,
+     0.007,
+     0.824,
+     1.0
+    ],
+    "sourceSha256": "a009618f4ea7606f3fa57ce48cdfefebfe011e759640ae173430693f157f75a7"
+   },
+   "shock": {
+    "face": [
+     0.605,
+     0.108,
+     0.685,
+     0.243
+    ],
+    "box": [
+     0.439,
+     0.011,
+     0.909,
+     1.0
+    ],
+    "sourceSha256": "0eb8ff0ce5d94fa710834143f0dd8ee90e53d2584779d1885e5065c4dd850e16"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.617,
+      0.33,
+      0.803,
+      0.521
+     ],
+     "startAt": 0
+    }
+   ]
+  },
+  "benzaiten:v1": {
+   "shockCutout": "npcs/benzaiten/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.622,
+     0.095,
+     0.705,
+     0.245
+    ],
+    "box": [
+     0.527,
+     0.0,
+     0.893,
+     1.0
+    ],
+    "sourceSha256": "0abef3257accd1afa04cc7a48111345478bd1af1f3b294adb345629116658c3b"
+   },
+   "shock": {
+    "face": [
+     0.622,
+     0.08,
+     0.695,
+     0.225
+    ],
+    "box": [
+     0.545,
+     0.0,
+     0.927,
+     1.0
+    ],
+    "sourceSha256": "8443cf320c811a0a46cd9094880890772218a8184fea7927def435a9c709779a"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.622,
+      0.305,
+      0.817,
+      0.497
+     ],
+     "startAt": 0
+    }
+   ]
+  },
+  "change:v1": {
+   "shockCutout": "npcs/change/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.55,
+     0.095,
+     0.625,
+     0.242
+    ],
+    "box": [
+     0.529,
+     0.009,
+     0.814,
+     1.0
+    ],
+    "sourceSha256": "c6c2731c241880a0f44e75c5f38d41979fd0b7d0485a594d66b440097be5a782"
+   },
+   "shock": {
+    "face": [
+     0.553,
+     0.1,
+     0.622,
+     0.228
+    ],
+    "box": [
+     0.47,
+     0.011,
+     0.77,
+     1.0
+    ],
+    "sourceSha256": "1dabf367738649db65a7cc651bec7b90f0c57735fc38cc433e80f1ded9bb0ca0"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.466,
+      0.34,
+      0.634,
+      0.485
+     ],
+     "startAt": 0
+    }
+   ]
+  },
+  "zhinu:v1": {
+   "shockCutout": "npcs/zhinu/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.568,
+     0.145,
+     0.648,
+     0.283
+    ],
+    "box": [
+     0.541,
+     0.018,
+     0.901,
+     1.0
+    ],
+    "sourceSha256": "373c43d9fcb8695cd3643560dd290d4dd71c0570a4897f2fdc5d278172dbf61d"
+   },
+   "shock": {
+    "face": [
+     0.557,
+     0.14,
+     0.642,
+     0.274
+    ],
+    "box": [
+     0.493,
+     0.021,
+     0.894,
+     1.0
+    ],
+    "sourceSha256": "435e65f9dd4c058b35f452d163b174d0a39cbfb99cfd497f82a9361bfd12536f"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.597,
+      0.335,
+      0.796,
+      0.518
+     ],
+     "startAt": 0
+    }
+   ]
+  },
+  "isis:v1": {
+   "shockCutout": "npcs/isis/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.572,
+     0.095,
+     0.65,
+     0.232
+    ],
+    "box": [
+     0.509,
+     0.0,
+     0.71,
+     1.0
+    ],
+    "sourceSha256": "fe2266380dccd02f265e7602a0e3b7bd3ae294cb17222e5575f3a64c434cef74"
+   },
+   "shock": {
+    "face": [
+     0.558,
+     0.09,
+     0.632,
+     0.232
+    ],
+    "box": [
+     0.495,
+     0.0,
+     0.79,
+     1.0
+    ],
+    "sourceSha256": "0cf2b31631cab2c0f4944f9a63bb638bd4bdd288e23cd9625738010cbeba95b5"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.549,
+      0.338,
+      0.743,
+      0.489
+     ],
+     "startAt": 0
+    }
+   ]
+  },
+  "bastet:v1": {
+   "shockCutout": "npcs/bastet/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.527,
+     0.115,
+     0.607,
+     0.272
+    ],
+    "box": [
+     0.482,
+     0.0,
+     0.714,
+     1.0
+    ],
+    "sourceSha256": "24cbc7accc14a3667adc60b15f3b75cf4737af816e2f1eaf8d782a20aa21956d"
+   },
+   "shock": {
+    "face": [
+     0.56,
+     0.12,
+     0.638,
+     0.284
+    ],
+    "box": [
+     0.454,
+     0.001,
+     0.783,
+     0.957
+    ],
+    "sourceSha256": "59333bed567c0464367542304341c87a20375f8e4cfce0cbcbbe148e2588933c"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.53,
+      0.34,
+      0.692,
+      0.55
+     ],
+     "startAt": 0
+    }
+   ]
+  },
+  "sekhmet:v1": {
+   "shockCutout": "npcs/sekhmet/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.56,
+     0.088,
+     0.625,
+     0.213
+    ],
+    "box": [
+     0.492,
+     0.001,
+     0.827,
+     1.0
+    ],
+    "sourceSha256": "408c10f8c8e4ddf1e236b7757d517eb953188c9d6a70225ab33cf1eb94e85c4c"
+   },
+   "shock": {
+    "face": [
+     0.442,
+     0.135,
+     0.5,
+     0.249
+    ],
+    "box": [
+     0.375,
+     0.022,
+     0.868,
+     1.0
+    ],
+    "sourceSha256": "1ae97eaea6a60aef6652bbfb5fa7d9c20ae1ae42da5b07ca573d2b97fbf01728"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.445,
+      0.314,
+      0.624,
+      0.464
+     ],
+     "startAt": 0
+    }
+   ]
+  },
+  "hathor:v1": {
+   "shockCutout": "npcs/hathor/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.583,
+     0.088,
+     0.652,
+     0.21
+    ],
+    "box": [
+     0.503,
+     0.01,
+     0.87,
+     1.0
+    ],
+    "sourceSha256": "7ab4564e638a50033b2339b7b00e270c63c250c3c55e7ee1e77b9eabc99f1fff"
+   },
+   "shock": {
+    "face": [
+     0.583,
+     0.087,
+     0.653,
+     0.208
+    ],
+    "box": [
+     0.454,
+     0.009,
+     0.77,
+     0.827
+    ],
+    "sourceSha256": "d2ab0d182bee7e28c253dec64e020483a74793bf22b7875a4979b0a1873c6227"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.595,
+      0.268,
+      0.743,
+      0.396
+     ],
+     "startAt": 0
+    }
+   ]
+  },
+  "maat:v1": {
+   "shockCutout": "npcs/maat/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.597,
+     0.108,
+     0.68,
+     0.262
+    ],
+    "box": [
+     0.531,
+     0.0,
+     0.717,
+     1.0
+    ],
+    "sourceSha256": "877688bedca19192bfc8196eb3231264a4ba9ff0f4fd75ac85f1d4a6e1fb7813"
+   },
+   "shock": {
+    "face": [
+     0.582,
+     0.165,
+     0.658,
+     0.294
+    ],
+    "box": [
+     0.527,
+     0.104,
+     0.839,
+     1.0
+    ],
+    "sourceSha256": "996804fc206ad1bfb41ebf0060e9095f2fa47357fcc119b535379fd4358b8de8"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.559,
+      0.352,
+      0.747,
+      0.517
+     ],
+     "startAt": 0
+    }
+   ]
+  },
+  "nephthys:v1": {
+   "shockCutout": "npcs/nephthys/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.553,
+     0.1,
+     0.615,
+     0.244
+    ],
+    "box": [
+     0.54,
+     0.009,
+     0.751,
+     1.0
+    ],
+    "sourceSha256": "3ffff0f2596960f5066f6573be0d956f7c66c96a2b28b9e55bd3bd70cd9d9ab3"
+   },
+   "shock": {
+    "face": [
+     0.541,
+     0.108,
+     0.6,
+     0.238
+    ],
+    "box": [
+     0.415,
+     0.02,
+     0.866,
+     1.0
+    ],
+    "sourceSha256": "ff23a36e578ce8be764726ff57f4ad0395c051c40352518209411da671e9e3d7"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.467,
+      0.348,
+      0.531,
+      0.497
+     ],
+     "startAt": 0
+    }
+   ]
+  },
+  "anubis:v1": {
+   "shockCutout": "npcs/anubis/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.598,
+     0.105,
+     0.674,
+     0.25
+    ],
+    "box": [
+     0.558,
+     0.0,
+     0.745,
+     1.0
+    ],
+    "sourceSha256": "72e9a2744196b15ea05b164eb7e67abe72ee0c14afa7a79ed7cdcc28fa26dc02"
+   },
+   "shock": {
+    "face": [
+     0.5,
+     0.146,
+     0.561,
+     0.24
+    ],
+    "box": [
+     0.467,
+     0.01,
+     0.715,
+     1.0
+    ],
+    "sourceSha256": "349d9281a74fd97c7ea7cfebbdc625e01c0c15d57018fc594e4f3dc5d5080c01"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.526,
+      0.338,
+      0.726,
+      0.513
+     ],
+     "startAt": 0
+    }
+   ]
+  },
+  "horus:v1": {
+   "shockCutout": "npcs/horus/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.565,
+     0.13,
+     0.67,
+     0.245
+    ],
+    "box": [
+     0.533,
+     0.0,
+     0.818,
+     1.0
+    ],
+    "sourceSha256": "e29a8bbc00e4dd327fd224b112bb1cc42b4c0b2808b8ea30308585164e962da0"
+   },
+   "shock": {
+    "face": [
+     0.55,
+     0.09,
+     0.645,
+     0.215
+    ],
+    "box": [
+     0.118,
+     0.0,
+     0.756,
+     0.989
+    ],
+    "sourceSha256": "42ce17abcb92794b5c35f906b10d253b1f4c9efa82be828dc657dd6e28461aac"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.579,
+      0.326,
+      0.785,
+      0.507
+     ],
+     "startAt": 0
+    }
+   ]
+  },
+  "lubu:v1": {
+   "shockCutout": "npcs/lubu/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.585,
+     0.172,
+     0.66,
+     0.278
+    ],
+    "box": [
+     0.393,
+     0.0,
+     0.769,
+     1.0
+    ],
+    "sourceSha256": "f987576d5461c4cfbe7af2ad61d32c1ccf63bec5f725410a66b749df812fd98a"
+   },
+   "shock": {
+    "face": [
+     0.56,
+     0.097,
+     0.6,
+     0.157
+    ],
+    "box": [
+     0.47,
+     0.0,
+     0.731,
+     0.922
+    ],
+    "sourceSha256": "23c9bd48e404d768fae4e598d3ca733e5aac1c8d60d26f334cffe8882af69e15"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.505,
+      0.367,
+      0.655,
+      0.501
+     ],
+     "startAt": 0
+    }
+   ]
+  },
+  "zhuge:v1": {
+   "shockCutout": "npcs/zhuge/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.585,
+     0.122,
+     0.66,
+     0.247
+    ],
+    "box": [
+     0.55,
+     0.002,
+     0.734,
+     1.0
+    ],
+    "sourceSha256": "9337ae2b4263c9a4098b8c3273575fb08f5acb5f68c7a17d11c3f2e85259f354"
+   },
+   "shock": {
+    "face": [
+     0.58,
+     0.125,
+     0.66,
+     0.247
+    ],
+    "box": [
+     0.472,
+     0.015,
+     0.84,
+     1.0
+    ],
+    "sourceSha256": "cc0e1573923030990980445c312bdc96fcefcaa0261b15ee9a90cc93cd017d37"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.631,
+      0.327,
+      0.768,
+      0.479
+     ],
+     "startAt": 0
+    }
+   ]
+  },
+  "nobunaga:v1": {
+   "shockCutout": "npcs/nobunaga/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.64,
+     0.058,
+     0.68,
+     0.122
+    ],
+    "box": [
+     0.472,
+     0.019,
+     0.816,
+     0.969
+    ],
+    "sourceSha256": "20cd7f65786642d83ee92c602a9f39ce0fd950a2cb0f39a403d4160d07ca07f4"
+   },
+   "shock": {
+    "face": [
+     0.64,
+     0.057,
+     0.68,
+     0.12
+    ],
+    "box": [
+     0.486,
+     0.021,
+     0.809,
+     0.92
+    ],
+    "sourceSha256": "61abfa834c4a0540ef227bc0360860276cc0f6cb0bc2b96ddea166b19a59e311"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.6,
+      0.178,
+      0.696,
+      0.255
+     ],
+     "startAt": 0
+    }
+   ]
+  },
+  "honda:v1": {
+   "shockCutout": "npcs/honda/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.562,
+     0.097,
+     0.637,
+     0.222
+    ],
+    "box": [
+     0.422,
+     0.0,
+     0.752,
+     1.0
+    ],
+    "sourceSha256": "48b5fb84c0b67dcc999438e99910ed89979c32190f83f88380a723d7556770dd"
+   },
+   "shock": {
+    "face": [
+     0.55,
+     0.088,
+     0.62,
+     0.217
+    ],
+    "box": [
+     0.471,
+     0.0,
+     0.785,
+     1.0
+    ],
+    "sourceSha256": "f4c550bbf5b6fa0c42bd221d6760d06dac5c953e1c4f48ff08a97ef2d9692611"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.494,
+      0.298,
+      0.665,
+      0.44
+     ],
+     "startAt": 0
+    }
+   ]
+  },
+  "gilgamesh:v1": {
+   "shockCutout": "npcs/gilgamesh/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.575,
+     0.065,
+     0.655,
+     0.203
+    ],
+    "box": [
+     0.576,
+     0.004,
+     0.807,
+     1.0
+    ],
+    "sourceSha256": "abdb38291218c2ef18e180a0d32bcf1030c6faec67ddd774a781b762a7514c1b"
+   },
+   "shock": {
+    "face": [
+     0.575,
+     0.07,
+     0.655,
+     0.2
+    ],
+    "box": [
+     0.499,
+     0.004,
+     0.81,
+     1.0
+    ],
+    "sourceSha256": "9c25cc94b686a6c6ba497b4e2619d2ba6ad0fd4a95cd9267c0ce005e9aefc25f"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.594,
+      0.296,
+      0.799,
+      0.46
+     ],
+     "startAt": 0
+    }
+   ]
+  },
+  "pandora:v1": {
+   "shockCutout": "npcs/pandora/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.575,
+     0.075,
+     0.66,
+     0.243
+    ],
+    "box": [
+     0.544,
+     0.007,
+     0.745,
+     1.0
+    ],
+    "sourceSha256": "5634f67698e4f8f403e1424ff9f9262511c7ed3ea9f1605fa7db1c3051bc5952"
+   },
+   "shock": {
+    "face": [
+     0.572,
+     0.07,
+     0.66,
+     0.225
+    ],
+    "box": [
+     0.451,
+     0.007,
+     0.755,
+     1.0
+    ],
+    "sourceSha256": "e702bf7ac6d4ebe8eebd7a9e426f94dbd320122085efdd2232937d9c3351d292"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.622,
+      0.331,
+      0.766,
+      0.534
+     ],
+     "startAt": 0
+    }
+   ]
+  },
+  "pandora_dark:v1": {
+   "shockCutout": "npcs/pandora_dark/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.54,
+     0.07,
+     0.625,
+     0.235
+    ],
+    "box": [
+     0.497,
+     0.0,
+     0.736,
+     1.0
+    ],
+    "sourceSha256": "3ff726999012565709a58f982ef031a23bb0d6a99cab25a79e83ec270b1901e1"
+   },
+   "shock": {
+    "face": [
+     0.54,
+     0.07,
+     0.625,
+     0.23
+    ],
+    "box": [
+     0.396,
+     0.001,
+     0.767,
+     1.0
+    ],
+    "sourceSha256": "6f8b8aa96c928a0e006e84d699032e0cb8963a442ff9b4e875b9c153d77b5fcc"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.579,
+      0.321,
+      0.721,
+      0.51
+     ],
+     "startAt": 0
+    }
+   ]
+  },
+  "lucifer_angel:v1": {
+   "shockCutout": "npcs/lucifer_angel/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.615,
+     0.1,
+     0.675,
+     0.215
+    ],
+    "box": [
+     0.447,
+     0.0,
+     0.891,
+     1.0
+    ],
+    "sourceSha256": "63c89e2ca5bf94b09c8e97fab69437622aa379f5c1605c528aeb94b7fefb4169"
+   },
+   "shock": {
+    "face": [
+     0.577,
+     0.09,
+     0.627,
+     0.18
+    ],
+    "box": [
+     0.396,
+     0.043,
+     0.87,
+     1.0
+    ],
+    "sourceSha256": "a5e5f331057a4a58fea2a4416accb262a1ffafb1b6fba094cd95ca2fd2c0213a"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.604,
+      0.29,
+      0.751,
+      0.432
+     ],
+     "startAt": 0
+    }
+   ]
+  },
+  "lucifer_demon:v1": {
+   "shockCutout": "npcs/lucifer_demon/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.661,
+     0.105,
+     0.738,
+     0.232
+    ],
+    "box": [
+     0.481,
+     0.011,
+     0.82,
+     1.0
+    ],
+    "sourceSha256": "ad78ceb622e289fc14fe645a79ec1bbdcc960477067c6b4899f4bb7c32941791"
+   },
+   "shock": {
+    "face": [
+     0.66,
+     0.1,
+     0.738,
+     0.22
+    ],
+    "box": [
+     0.128,
+     0.046,
+     0.841,
+     1.0
+    ],
+    "sourceSha256": "f51bfac02372c282cb440eb467d5f5e861c464d2acba7be6c3fcb3dcb9636def"
+   },
+   "reactions": [
+    {
+     "region": [
+      0.635,
+      0.334,
+      0.811,
+      0.477
+     ],
+     "startAt": 0
+    }
+   ]
   }
  },
  "npcManifestSha256": "719f2db37e1dc7e0959a41cece1984b3efb3b32a251010faf91758a4c080d1e9",
  "npcManifestR4Sha256": "eb38fbe98868d44c64dc28dc6b59f3177be819affe231741c87a6a6ec3354010",
- "npcMeasurementComment": "NPC faces use the same manual 0.02 grid/overlay as sins; body boxes use the same measure4 body-core algorithm, not full-body bounds. v2 idle/shock and v3 idle use isnetis. v3 shock isnetis failed (mask max 5); one authorized ToonOut attempt succeeded with the unchanged >127 threshold. Per-segment sourceSha256 pins the original stills. Draconia v4 and Dracolina v1 (10/30): faces read by eye on the same 0.02 grid and checked by overlay; boxes use the same measure4 body-core algorithm on the isnetis mask (maskMax 254, foreground present in all four); no breakout cutout exists for them yet, so the shock plays without the overlay. reactions[i] = the default hot region (fractions of the film frame) and startAt (s) of the manifest's reactions[i]; region = the bounding box of the two bust-wobble ellipses (centre and radius from the wobble scripts' own parameters in the private asset folders, cross-checked against the clip's measured motion box); startAt 0.4 = the wobble clips' own start (T = 0.4 in wobble.py/wobble2.py). Draconia v2 has no reactions."
+ "npcMeasurementComment": "NPC faces use the same manual 0.02 grid/overlay as sins; body boxes use the same measure4 body-core algorithm, not full-body bounds. v2 idle/shock and v3 idle use isnetis. v3 shock isnetis failed (mask max 5); one authorized ToonOut attempt succeeded with the unchanged >127 threshold. Per-segment sourceSha256 pins the original stills. Draconia v4 and Dracolina v1 (10/30): faces read by eye on the same 0.02 grid and checked by overlay; boxes use the same measure4 body-core algorithm on the isnetis mask (maskMax 254, foreground present in all four); no breakout cutout exists for them yet, so the shock plays without the overlay. reactions[i] = the default hot region (fractions of the film frame) and startAt (s) of the manifest's reactions[i]; region = the bounding box of the two bust-wobble ellipses (centre and radius from the wobble scripts' own parameters in the private asset folders, cross-checked against the clip's measured motion box); startAt 0.4 = the wobble clips' own start (T = 0.4 in wobble.py/wobble2.py). Draconia v2 has no reactions.",
+ "lobbyGroups": [
+  {
+   "id": "norse",
+   "label": "北歐",
+   "members": [
+    "freyja:v1",
+    "skadi:v1",
+    "idunn:v1",
+    "hel:v1"
+   ]
+  },
+  {
+   "id": "east",
+   "label": "東方",
+   "members": [
+    "amaterasu:v1",
+    "benzaiten:v1",
+    "change:v1",
+    "zhinu:v1"
+   ]
+  },
+  {
+   "id": "egypt",
+   "label": "埃及",
+   "members": [
+    "isis:v1",
+    "bastet:v1",
+    "sekhmet:v1",
+    "hathor:v1",
+    "maat:v1",
+    "nephthys:v1",
+    "anubis:v1",
+    "horus:v1"
+   ]
+  },
+  {
+   "id": "three-kingdoms",
+   "label": "三國",
+   "members": [
+    "lubu:v1",
+    "zhuge:v1"
+   ]
+  },
+  {
+   "id": "sengoku",
+   "label": "戰國",
+   "members": [
+    "nobunaga:v1",
+    "honda:v1"
+   ]
+  },
+  {
+   "id": "mesopotamia",
+   "label": "美索不達米亞",
+   "members": [
+    "gilgamesh:v1"
+   ]
+  },
+  {
+   "id": "hero-myth",
+   "label": "英雄神話",
+   "members": [
+    "pandora:v1",
+    "pandora_dark:v1"
+   ]
+  },
+  {
+   "id": "angel-demon",
+   "label": "天使／惡魔",
+   "members": [
+    "lucifer_angel:v1",
+    "lucifer_demon:v1"
+   ]
+  }
+ ],
+ "npcManifestBatch25Sha256": "98859d4d1451c798b38ce36cf70deaebf5280d1b0025030bf21d6ba3dfaf0a97",
+ "batch25Comment": "Lobby batch of 25 (11/02): lobbyGroups = the lobby's culture groups in list order, members in the delivery's batch.json order (user decision 11/01, goddess-support/lobby-groups.md). Faces were read by eye on the same 0.02 grid as the sins and checked by overlay (50 stills); boxes = measure4 body-core on the isnetis mask (maskMax 254, foreground present in all 50). The subject point the lobby holds is the centre of each face rectangle (the delivery's own idleSubject/shockSubject were the character-sheet centre and the shock focus, not measured, so they are not used). reactions[0] = the delivery's chest-wobble region and startAt (its chest mask), the clip itself is named by the manifest npcs/lobby-batch25-manifest.json. sourceSha256 = the delivered idle.png/shock.png the numbers were measured on."
 }

@@ -1,0 +1,201 @@
+// The 25-character lobby batch (11/02): every one loads from the private tree, sits in the decided culture group and order, carries its breakout cutout and chest-tap reaction, and its
+// hot region maps right on a desktop and a phone portrait screen. film-stage is replaced by a recorder (the real one is covered by film-stage / lobby-reactions tests); fetch serves
+// the real private-tree files (the manifest and the PNG headers are read from the tree the inventory pins) and our real layout. Rules that need a different shape of data are fed as data.
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+
+const calls = vi.hoisted(() => ({film: [] as Array<[unknown, Record<string, unknown>]>}));
+vi.mock('../../ops/ro-stack/dashboard/film-stage.mjs', async importOriginal => ({...(await importOriginal<object>()), filmStage: (...args: [unknown, Record<string, unknown>]) => { calls.film.push(args); return {video: {}, shock: vi.fn(), react: vi.fn(() => false), dispose: vi.fn()}; }}));
+
+const DASHBOARD = new URL('../../ops/ro-stack/dashboard/', import.meta.url);
+const ROOT = '/api/auction/assets/', MANIFEST_URL = ROOT + 'npcs/lobby-batch25-manifest.json', LAYOUT_URL = '/lobby-showcase-layout.json';
+const tree = process.env.G8L_AUCTION_ASSET_ROOT || 'C:/Users/Administrator/Pictures/ROIMG/auction-sins';
+const sha = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
+type Rect = number[];
+type Layout = {lobbyGroups: Array<{id: string; label: string; members: string[]}>; npcManifestBatch25Sha256: string; npcs: Record<string, {shockCutout: string; idle: {face: Rect; box: Rect; sourceSha256: string}; shock: {face: Rect; box: Rect; sourceSha256: string}; reactions: Array<{region: Rect; startAt: number}>}>};
+type ManifestNpc = {id: string; name: string; video: string; poster: string; timeline: Record<string, number>; reactions: Array<{clip: string; region?: Rect}>} & Record<string, unknown>;
+const layoutFile = JSON.parse(readFileSync(new URL('lobby-showcase-layout.json', DASHBOARD), 'utf8')) as Layout;
+const manifestBytes = readFileSync(join(tree, 'npcs/lobby-batch25-manifest.json'));
+const manifestFile = JSON.parse(String(manifestBytes)) as {npcs: ManifestNpc[]};
+
+// The decision (user 11/01, goddess-support/lobby-groups.md; batch.json of the delivery): culture groups in this order, characters in this order. Written out here, not read from the layout.
+const DECIDED: Array<[group: string, groupId: string, members: Array<[id: string, name: string]>]> = [
+  ['北歐', 'norse', [['freyja', '芙蕾雅'], ['skadi', '斯卡蒂'], ['idunn', '伊登'], ['hel', '海拉']]],
+  ['東方', 'east', [['amaterasu', '天照'], ['benzaiten', '辯才天'], ['change', '嫦娥'], ['zhinu', '織女']]],
+  ['埃及', 'egypt', [['isis', '伊西斯'], ['bastet', '芭絲特'], ['sekhmet', '賽赫邁特'], ['hathor', '哈托爾'], ['maat', '瑪亞特'], ['nephthys', '奈芙蒂斯'], ['anubis', '阿努比斯'], ['horus', '荷魯斯']]],
+  ['三國', 'three-kingdoms', [['lubu', '呂布'], ['zhuge', '孔明']]],
+  ['戰國', 'sengoku', [['nobunaga', '織田信長'], ['honda', '本多忠勝']]],
+  ['美索不達米亞', 'mesopotamia', [['gilgamesh', '吉爾伽美什']]],
+  ['英雄神話', 'hero-myth', [['pandora', '潘朵拉'], ['pandora_dark', '暗黑潘朵拉']]],
+  ['天使／惡魔', 'angel-demon', [['lucifer_angel', '天使路西法'], ['lucifer_demon', '惡魔路西法']]],
+];
+const ROWS = DECIDED.flatMap(([group, , members]) => members.map(([id, name]) => ({id, name, group, showId: id + ':v1'})));
+
+type Group = {id: string; label: string; tag?: string; versions: Array<{id: string; label: string; poster?: string}>};
+type Show = {id: string; kind: string; label: string; poster?: string; mount: (scene: unknown) => Promise<Record<string, unknown> | null>};
+type Registry = {LOBBY_LIST: Array<{id: string}>; listGroups: (list?: Array<{id: string}>) => Promise<Group[]>; pick: (id: string) => Promise<Show | null>};
+let served: Record<string, unknown>, fetched: string[];
+beforeEach(() => {
+  calls.film.length = 0; fetched = [];
+  served = {[MANIFEST_URL]: structuredClone(manifestFile), [LAYOUT_URL]: structuredClone(layoutFile)};
+  vi.stubGlobal('document', {querySelector: () => ({content: ROOT})});
+  vi.stubGlobal('fetch', async (url: string) => { fetched.push(url); const body = served[url]; return body === undefined ? {ok: false, status: 404, json: async () => null} : {ok: true, status: 200, json: async () => structuredClone(body)}; });
+});
+afterEach(() => vi.unstubAllGlobals());
+const registry = async () => { vi.resetModules(); return await import('../../ops/ro-stack/dashboard/lobby-npc-registry.mjs') as unknown as Registry; };
+const scene = () => ({classList: {add() {}}, prepend() {}, addEventListener() {}, removeEventListener() {}});
+const mountOptions = async (id: string) => { const show = await (await registry()).pick(id); assert.ok(show, id + ' loads'); await show.mount(scene()); return calls.film.at(-1)![1]; };
+const png = (path: string) => { const bytes = readFileSync(join(tree, path)); const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength); return {bytes, width: view.getUint32(16), height: view.getUint32(20), colorType: bytes[25]}; };
+
+describe('the list', () => {
+  it('the lobby list ends with the culture groups, in the decided order, each with its characters in the decided order', async () => {
+    const reg = await registry();
+    expect(reg.LOBBY_LIST.at(-1)).toEqual({id: 'cultures'});
+    const groups = await reg.listGroups();
+    expect(groups.map(group => group.id)).toEqual(DECIDED.map(([, id]) => 'culture:' + id));
+    for (const [group, groupId, members] of DECIDED) {
+      const got = groups.find(item => item.id === 'culture:' + groupId)!;
+      expect(got.versions.map(version => [version.id, version.label]), group).toEqual(members.map(([id, name]) => [id + ':v1', name]));
+      // a culture with several characters is named by the culture; one with a single character reads as that character, the culture beneath it
+      if (members.length > 1) { expect(got.label).toBe(group); expect(got.tag).toBeUndefined(); } else { expect(got.label).toBe(members[0][1]); expect(got.tag).toBe(group); }
+      expect(got.versions.every(version => version.poster === ROOT + `npcs/${version.id.split(':')[0]}/poster.jpg`), group).toBe(true);
+    }
+    expect(groups.flatMap(group => group.versions)).toHaveLength(25);
+  });
+
+  it('no default is added: the layout default stays Draconia v3 and "rotate" still resolves to it, not to one of the 25', async () => {
+    expect(layoutFile).toMatchObject({defaultShowcase: 'draconia:v3'});
+    served[ROOT + 'npcs/draconia-manifest.json'] = {npcs: [{id: 'draconia:v3', name: 'Draconia', video: 'npcs/makeup-v3/draconia.mp4', poster: 'npcs/makeup-v3/draconia-poster.jpg', timeline: {shockAt: 5, shockHit: 5.18, returnAt: 7.35}, idleFocus: [0.5, 0.4], shockFocus: [0.5, 0.4]}]};
+    expect((await (await registry()).pick('rotate'))?.id).toBe('draconia:v3');
+  });
+
+  it('the third manifest is asked once per page life, and not having it is an answer, not an error', async () => {
+    delete served[MANIFEST_URL];
+    const reg = await registry();
+    expect(await reg.listGroups()).toEqual([]);
+    await reg.listGroups(); await reg.pick('freyja:v1');
+    expect(fetched.filter(url => url === MANIFEST_URL)).toHaveLength(1);
+  });
+});
+
+describe.each(ROWS)('$name ($id, $group)', ({id, name, showId}) => {
+  it('loads with its name, thumbnail, timing, framing taken from the measured face and the breakout cutout', async () => {
+    const options = await mountOptions(showId) as {film: {id: string; src: string; poster: string}; timing: Record<string, number>; cutout?: {src: string}; subject: {idle: {point: number[]}; shock: {point: number[]}}; focusMode: string};
+    expect(options.film).toEqual({id: showId, src: ROOT + `npcs/${id}/anim.mp4`, poster: ROOT + `npcs/${id}/poster.jpg`});
+    expect(options.timing).toEqual({shockAt: 5, hitAt: 5.18, shockEnd: 7.35});
+    expect(options.focusMode).toBe('subject');
+    const entry = layoutFile.npcs[showId], centre = (face: Rect) => [(face[0] + face[2]) / 2, (face[1] + face[3]) / 2];
+    expect(options.subject.idle.point).toEqual(centre(entry.idle.face));
+    expect(options.subject.shock.point).toEqual(centre(entry.shock.face));
+    expect(options.cutout).toEqual({src: ROOT + `npcs/${id}/shock-cutout.png`});
+    expect((await (await registry()).pick(showId))!.label).toBe(name);
+  });
+
+  it('its breakout cutout is an RGBA PNG the size of the shock still, and the measured numbers belong to the stills in the tree', () => {
+    const cutout = png(`npcs/${id}/shock-cutout.png`), shock = png(`npcs/${id}/shock.png`), entry = layoutFile.npcs[showId];
+    expect([cutout.colorType, cutout.width, cutout.height]).toEqual([6, shock.width, shock.height]);
+    expect(entry.idle.sourceSha256).toBe(sha(png(`npcs/${id}/idle.png`).bytes));
+    expect(entry.shock.sourceSha256).toBe(sha(shock.bytes));
+  });
+
+  it('measured face and body box agree with each other: the face is inside the body box width and in its upper part', () => {
+    for (const state of ['idle', 'shock'] as const) {
+      const {face, box} = layoutFile.npcs[showId][state];
+      expect(face.every(v => v >= 0 && v <= 1) && face[0] < face[2] && face[1] < face[3], `${state} face`).toBe(true);
+      expect(box.every(v => v >= 0 && v <= 1) && box[0] < box[2] && box[1] < box[3], `${state} box`).toBe(true);
+      const cx = (face[0] + face[2]) / 2, cy = (face[1] + face[3]) / 2;
+      expect(cx > box[0] && cx < box[2], `${state}: face centre x ${cx} inside box ${box[0]}..${box[2]}`).toBe(true);
+      expect(cy >= box[1] && cy < box[1] + 0.5 * (box[3] - box[1]), `${state}: face centre y ${cy} in the upper half of the box`).toBe(true);
+      expect(face[2] - face[0]).toBeGreaterThan(0.03); expect(face[2] - face[0]).toBeLessThan(0.14); // a face is 5-14% of the frame width here
+    }
+  });
+
+  it('has exactly one reaction: the chest-tap clip with the delivery region and startAt, and nothing else moves', async () => {
+    const options = await mountOptions(showId) as {reactions: Array<{region: Rect; clip: {src: string}; startAt: number}>};
+    const entry = layoutFile.npcs[showId];
+    expect(options.reactions).toEqual([{region: entry.reactions[0].region, clip: {src: ROOT + `npcs/${id}/wobble-bust-shy.mp4`}, startAt: entry.reactions[0].startAt}]);
+    const item = manifestFile.npcs.find(npc => npc.id === showId)!;
+    expect(item.reactions).toEqual([{clip: `npcs/${id}/wobble-bust-shy.mp4`}]); // the manifest names only the clip: no other motion, no region of its own
+    const [x0, y0, x1, y1] = entry.reactions[0].region;
+    expect(x0 >= 0 && x1 <= 1 && y0 >= 0 && y1 <= 1 && x0 < x1 && y0 < y1 && entry.reactions[0].startAt >= 0).toBe(true);
+  });
+});
+
+describe('the chest-tap hot region on screen (the film is 1280x854, object-fit: cover, held on the idle face as the lobby does)', () => {
+  const FILM = {w: 1280, h: 854};
+  const SCREENS = [['desktop 1440x900', {w: 1440, h: 900}], ['phone portrait 393x805', {w: 393, h: 805}]] as const;
+  type Stage = typeof import('../../ops/ro-stack/dashboard/film-stage.mjs');
+  // Forward map, written out here from the CSS rule (not the inverse the product uses): the frame is scaled by max(box/frame), then shifted by p of its overflow.
+  const toScreen = ([fx, fy]: number[], screen: {w: number; h: number}, [px, py]: number[]) => {
+    const k = Math.max(screen.w / FILM.w, screen.h / FILM.h), w = FILM.w * k, h = FILM.h * k;
+    return [(screen.w - w) * px / 100 + fx * w, (screen.h - h) * py / 100 + fy * h];
+  };
+  it.each(SCREENS.flatMap(([label, screen]) => ROWS.map(row => ({label, screen, id: row.id, showId: row.showId}))))('$label: $id', async ({screen, showId}) => {
+    const {coverFocusPosition, frameFractionAt} = await import('../../ops/ro-stack/dashboard/film-stage.mjs') as unknown as Stage;
+    const entry = layoutFile.npcs[showId], [x0, y0, x1, y1] = entry.reactions[0].region;
+    const face = entry.idle.face, subject: [number, number] = [(face[0] + face[2]) / 2, (face[1] + face[3]) / 2];
+    const position = coverFocusPosition(subject, {w: screen.w, h: screen.h}, FILM) as [number, number];
+    const box = {left: 0, top: 0, width: screen.w, height: screen.h};
+    // where the frame overflows sideways (the phone) the face is held on the screen middle; on a wide screen the frame has no room to move and the position is 50%
+    const overflowX = FILM.w * Math.max(screen.w / FILM.w, screen.h / FILM.h) - screen.w;
+    if (overflowX > 0.5) expect(Math.abs(toScreen(subject, screen, position)[0] - screen.w / 2), 'the subject is on the screen middle').toBeLessThan(0.6);
+    const midX = (x0 + x1) / 2, midY = (y0 + y1) / 2;
+    const [cx, cy] = toScreen([midX, midY], screen, position);
+    const inside = (p: number[] | null) => !!p && p[0] >= x0 && p[0] <= x1 && p[1] >= y0 && p[1] <= y1;
+    const at = (point: number[]) => frameFractionAt(point as [number, number], box, FILM, position);
+    // the click at the region centre maps back to the region centre
+    expect(at([cx, cy])![0]).toBeCloseTo(midX, 6); expect(at([cx, cy])![1]).toBeCloseTo(midY, 6);
+    // 6 px just outside each edge misses, 6 px just inside each edge hits
+    const left = toScreen([x0, midY], screen, position)[0], right = toScreen([x1, midY], screen, position)[0];
+    const top = toScreen([midX, y0], screen, position)[1], bottom = toScreen([midX, y1], screen, position)[1];
+    expect([[left - 6, cy], [right + 6, cy], [cx, top - 6], [cx, bottom + 6]].map(point => inside(at(point))), 'outside the four edges').toEqual([false, false, false, false]);
+    expect([[left + 6, cy], [right - 6, cy], [cx, top + 6], [cx, bottom - 6]].map(point => inside(at(point))), 'inside the four edges').toEqual([true, true, true, true]);
+    // the hot region has to be reachable: its middle is on the screen
+    expect(cx >= 0 && cx <= screen.w && cy >= 0 && cy <= screen.h, `region centre on screen at (${cx.toFixed(0)}, ${cy.toFixed(0)})`).toBe(true);
+  });
+});
+
+describe('what the registry does with data that does not fit (fed as data)', () => {
+  const groupsOf = async () => (await (await registry()).listGroups([{id: 'cultures'}])).map(group => [group.id, group.versions.map(version => version.id)] as const);
+  it('a member the manifest does not have is left out; a group left with nobody is left out', async () => {
+    (served[MANIFEST_URL] as {npcs: ManifestNpc[]}).npcs = manifestFile.npcs.filter(npc => !['hel:v1', 'gilgamesh:v1'].includes(npc.id));
+    const groups = await groupsOf();
+    expect(groups.find(([id]) => id === 'culture:norse')![1]).toEqual(['freyja:v1', 'skadi:v1', 'idunn:v1']);
+    expect(groups.some(([id]) => id === 'culture:mesopotamia')).toBe(false);
+  });
+  it('a member the layout has no faces for is dropped (no stand-in framing)', async () => {
+    Reflect.deleteProperty((served[LAYOUT_URL] as Layout).npcs['maat:v1'], 'shock');
+    expect((await groupsOf()).find(([id]) => id === 'culture:egypt')![1]).not.toContain('maat:v1');
+  });
+  it('a member listed in two groups stays in the first; a malformed group is dropped alone', async () => {
+    const layout = served[LAYOUT_URL] as Layout;
+    layout.lobbyGroups[1].members.push('freyja:v1');
+    layout.lobbyGroups[2].label = '' as string;
+    const groups = await groupsOf();
+    expect(groups.find(([id]) => id === 'culture:east')![1]).not.toContain('freyja:v1');
+    expect(groups.find(([id]) => id === 'culture:norse')![1]).toContain('freyja:v1');
+    expect(groups.some(([id]) => id === 'culture:egypt')).toBe(false);
+    expect(groups).toHaveLength(7);
+  });
+  it('a layout without groups lists nobody, and every character is still pickable only when the layout names it', async () => {
+    delete (served[LAYOUT_URL] as Partial<Layout>).lobbyGroups;
+    const reg = await registry();
+    expect(await reg.listGroups([{id: 'cultures'}])).toEqual([]);
+    expect(await reg.pick('freyja:v1')).toBeNull();
+  });
+  it('an id both the batch and another manifest define is dropped, not chosen', async () => {
+    served[ROOT + 'npcs/draconia-manifest.json'] = {npcs: [structuredClone(manifestFile.npcs[0])]};
+    expect(await (await registry()).pick('freyja:v1')).toBeNull();
+  });
+});
+
+it('the layout pins the private manifest it was written against, and the inventory has the same file', () => {
+  const record = JSON.parse(readFileSync(new URL('../../docs/project-control/world-tree-auction-v1-private-assets.json', import.meta.url), 'utf8')) as {files: Array<{path: string; sha256: string; bytes: number}>};
+  const row = record.files.find(file => file.path === 'npcs/lobby-batch25-manifest.json')!;
+  expect(layoutFile.npcManifestBatch25Sha256).toBe(sha(manifestBytes));
+  expect([row.sha256, row.bytes]).toEqual([sha(manifestBytes), manifestBytes.length]);
+  expect(manifestFile.npcs.map(npc => npc.id)).toEqual(ROWS.map(row2 => row2.showId));
+});
