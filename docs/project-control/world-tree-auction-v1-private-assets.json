@@ -3,9 +3,9 @@
   "schemaVersion": 1,
   "publicGitTracked": false,
   "manifestSha256": "83efbf99ca436e9753f80fd2dae12167efd624f1ddb293d02e269efbc11e31d7",
-  "fileCount": 207,
-  "totalBytes": 410493971,
-  "assetTreeSha256": "e92ef442bb01b83ee6ac3e674ec78a8e7d3baaa951c70e25b23fbf843dcfd18a",
+  "fileCount": 243,
+  "totalBytes": 495094289,
+  "assetTreeSha256": "1cfec76cf05577430592c9f36611bfc49af0e47eec1abc7ee0fb1f157c483734",
   "verification": "FILE_EXISTENCE_SIZE_SHA256_AND_WEEKDAY_PLAYLIST_ONLY",
   "mediaDecode": "NOT_MEASURED",
   "redistributionLicense": {
@@ -586,6 +586,41 @@
       "sourceKind": "PROJECT_AUTHORED_NPC_MANIFEST"
     },
     {
+      "path": "npcs/envy/anim.mp4",
+      "bytes": 2077049,
+      "sha256": "ac279e32c41fb41ad2329206ec30ecd189a7cfb61e13e170e73c6b084e6e917c",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/envy/idle.png",
+      "bytes": 3300864,
+      "sha256": "1f105644d689b419f9530e32e418952e67ca63ff9230e19bdd8278260698a7ae",
+      "role": "frame",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/envy/poster.jpg",
+      "bytes": 285620,
+      "sha256": "83abaae23a7bad8013bb9eff6f076f2120f131e29c36d346c8bddf4f6c577d85",
+      "role": "poster",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/envy/shock-cutout.png",
+      "bytes": 4159923,
+      "sha256": "e56756418ceb4710d53474abb8b50db5553f55e8aac42e2a73345fd072fc1712",
+      "role": "frame",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/envy/shock.png",
+      "bytes": 3434464,
+      "sha256": "ff55f049a8192119767326cc0be2974bedd838929d02e19fc92c18ff5e9ea877",
+      "role": "frame",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
       "path": "npcs/freyja/anim.mp4",
       "bytes": 2500191,
       "sha256": "45f834ce8f2f17dca2b92e1fee956741937620eb0dd53897ec257d69e3f4ca0f",
@@ -667,6 +702,76 @@
       "bytes": 333963,
       "sha256": "c9df4352c9db345ce752010972a1c7be009b46b31d1ac78e4c0f802918596e53",
       "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/gluttony/anim.mp4",
+      "bytes": 1818916,
+      "sha256": "ec8e3833995f3ccfa02fe01444933784044dc8064b7721104afcb435bb3f1ddc",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/gluttony/idle.png",
+      "bytes": 2885345,
+      "sha256": "4535c3a965df170d48fdb8218e5588a78e755cbaf3eed002afefae0b3fb61085",
+      "role": "frame",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/gluttony/poster.jpg",
+      "bytes": 256180,
+      "sha256": "02c619874d33f64411ad441ffcbefed95f9834bda7dd5155a2156d5004773b06",
+      "role": "poster",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/gluttony/shock-cutout.png",
+      "bytes": 3589034,
+      "sha256": "de355319a594801cf1f9424e7c7502239987df6d5ffc283dab8af207bdfb261e",
+      "role": "frame",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/gluttony/shock.png",
+      "bytes": 3057971,
+      "sha256": "242a2f35007f7fdc0180daa3696cb8b8bd4bdf8809245ae17e7d5500155f52dc",
+      "role": "frame",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/greed/anim.mp4",
+      "bytes": 2092980,
+      "sha256": "33d69547db6b1ccce6a4c1aa99a7c97002c743e3f90eed138ce55d1d203860bc",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/greed/idle.png",
+      "bytes": 3026078,
+      "sha256": "a78b53de3a06083d99b19cf6c64c354b4e7634af9dde95bab96b0ec5fbcb7a51",
+      "role": "frame",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/greed/poster.jpg",
+      "bytes": 271003,
+      "sha256": "46949ea17330a1fd59c78c9d0c024e3d1312d0ec7cfa210e23bdcd32e62975f5",
+      "role": "poster",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/greed/shock-cutout.png",
+      "bytes": 3782702,
+      "sha256": "865992e52c3f660b22cf2c3dba28ac36acaf5ee9d5ae006e410e342954b7ad6e",
+      "role": "frame",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/greed/shock.png",
+      "bytes": 3197346,
+      "sha256": "57d9724ab59381a8eb99db08ab596221996305451c5a67d62d231cc7aabd4307",
+      "role": "frame",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
@@ -922,6 +1027,13 @@
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
+      "path": "npcs/lobby-batch2-manifest.json",
+      "bytes": 2692,
+      "sha256": "bddb752cd4edd8fb614b8443fb8a5cd56eee12d2ed04f096888fec0e9f395a95",
+      "role": "manifest",
+      "sourceKind": "PROJECT_AUTHORED_NPC_MANIFEST"
+    },
+    {
       "path": "npcs/lobby-batch25-manifest.json",
       "bytes": 11773,
       "sha256": "98859d4d1451c798b38ce36cf70deaebf5280d1b0025030bf21d6ba3dfaf0a97",
@@ -1052,6 +1164,41 @@
       "bytes": 257085,
       "sha256": "3d82635a59f8343fc46e89428ae018e7e4ed9e3a39324a88199e9d284d46730f",
       "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/lust/anim.mp4",
+      "bytes": 1942588,
+      "sha256": "a7af6ab87ccda9e76747e6bbfc1f25e5376140072ad286b08a36a8b227a49e69",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/lust/idle.png",
+      "bytes": 2943646,
+      "sha256": "0af37ca6b231e96f9b08c5bf6f9f53263650e401c9ad12bd1f72e4e0f4482107",
+      "role": "frame",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/lust/poster.jpg",
+      "bytes": 260852,
+      "sha256": "c7ec59d1bb62aa996f8a790550496beded192ab922d3bfe4fc1e8b23a6cb659b",
+      "role": "poster",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/lust/shock-cutout.png",
+      "bytes": 3688870,
+      "sha256": "339bab1eb1d9679822fc5b7b108d86d9a394b2a0c99bab23c917b5e29366e0fe",
+      "role": "frame",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/lust/shock.png",
+      "bytes": 3137161,
+      "sha256": "c3bea588d1bae7420bd148af7f54609e11dd16a76cfbb73bc2a014d5a3a4fc7e",
+      "role": "frame",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
@@ -1398,6 +1545,41 @@
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
+      "path": "npcs/pride/anim.mp4",
+      "bytes": 1754252,
+      "sha256": "2b8ffab479ec3c58c6e543499bdc90270750b452e23873e5006bbb82b1ca5735",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/pride/idle.png",
+      "bytes": 2949651,
+      "sha256": "e12c34ff36f2d739c38cdb1a66ff079bbbf648cb71bb48af92c15f9c55055fd3",
+      "role": "frame",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/pride/poster.jpg",
+      "bytes": 252989,
+      "sha256": "9eb8f3143e507f15ebd9148adf5c8bd6c18736d3e7240840ab0d748fdb22fa83",
+      "role": "poster",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/pride/shock-cutout.png",
+      "bytes": 3732584,
+      "sha256": "cee198eda2384941801172179015158e9a95a11250969270a492ede5a43ffc93",
+      "role": "frame",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/pride/shock.png",
+      "bytes": 3175116,
+      "sha256": "92e7f0d747eb5303111f078f945f30b33f946f0272a2b7e71a295f05504eb237",
+      "role": "frame",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
       "path": "npcs/sekhmet/anim.mp4",
       "bytes": 1871625,
       "sha256": "dc69d5033c2e320ca54172b25ef22cee5e3df24abfe3b2462f6cc38a07f2b70b",
@@ -1479,6 +1661,76 @@
       "bytes": 334421,
       "sha256": "b6f585655be8a16427bcc478633d0920f3756ac8e40105b6a2923313f861218d",
       "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/sloth/anim.mp4",
+      "bytes": 1621796,
+      "sha256": "8e16e1db74fb1b12d2c8f40fbea2e27e43ae3aad5d340d30ee880932253f4448",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/sloth/idle.png",
+      "bytes": 2848490,
+      "sha256": "616d77bed42fd048fb4f524c60021639634c52a625eef18a73b3a5455a41de9c",
+      "role": "frame",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/sloth/poster.jpg",
+      "bytes": 235487,
+      "sha256": "da8d49a09bc655f7716f3f16dc3fcd87c13e46504edeaf1e66c0a87d6496d885",
+      "role": "poster",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/sloth/shock-cutout.png",
+      "bytes": 3694049,
+      "sha256": "ff9ecd827ffeaf46de380da7f04703be1de3fde2dec79141da5bc963ee07cbbd",
+      "role": "frame",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/sloth/shock.png",
+      "bytes": 3154050,
+      "sha256": "52957c4fdc9afb8114ab05e8c2e556021ab189012effdc3f42f555f15ecb991d",
+      "role": "frame",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/wrath/anim.mp4",
+      "bytes": 2101084,
+      "sha256": "4ada4bcc1b61ff33fa2a9d821c27022ae4f87c0cf37fe65ecd52f35b1f725b13",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/wrath/idle.png",
+      "bytes": 2837261,
+      "sha256": "0ac425d81ad84a5592b99124eadcd5977a5a14594ce65c24313232ac2214c289",
+      "role": "frame",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/wrath/poster.jpg",
+      "bytes": 260105,
+      "sha256": "41a66b659a425b8bdfdebfb0e15c1d72542bcf2057befb670e724e470a460948",
+      "role": "poster",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/wrath/shock-cutout.png",
+      "bytes": 3626702,
+      "sha256": "6433d9cb6ff08eda0d25895bd67812c1b9de033a9b76304d2179991b7491ff0b",
+      "role": "frame",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/wrath/shock.png",
+      "bytes": 3145418,
+      "sha256": "0457cb4164a15b0cfec7707be0c1d7d5114733084c7afe620c2652a014d1058c",
+      "role": "frame",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
