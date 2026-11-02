@@ -19,8 +19,8 @@ const DOCS = [
   'docs/project-control/canonical-test-fixtures.json',
 ];
 const git = (repo, ...args) => execFileSync('git', ['-C', repo, ...args], {encoding:'utf8', windowsHide:true}).trim();
-function run(repo, target, base) {
-  const child = spawnSync(bash, [command.replaceAll('\\', '/'), target, base], {
+function run(repo, target, base, ...extra) {
+  const child = spawnSync(bash, [command.replaceAll('\\', '/'), target, base, ...extra], {
     encoding:'utf8', windowsHide:true, timeout:60_000, maxBuffer:8 << 20,
     env:{...process.env, REPO:repo, NODE_TEST_CONTEXT:undefined},
   });
@@ -50,10 +50,11 @@ function fixture(t) {
   for (const doc of DOCS) write(doc, '{}\n');
   write('ops/ro-stack/dashboard/retired.js', 'old\n');
   write('scripts/dashboard-static-files.json', JSON.stringify({files:['retired.js', 'poc/gacha-v1/app.js', 'poc/auction-v1/live-bootstrap.mjs']}));
-  for (const file of ['persistent-agent/standard-farm-map-release-registry.json', 'persistent-agent/world-map-teleport-source.json', 'web-experience/action-registry.json']) write('ops/ro-stack/' + file, '{}\n');
+  for (const file of ['persistent-agent/standard-farm-map-release-registry.json', 'persistent-agent/world-map-teleport-source.json', 'web-experience/action-registry.json', 'world-tree-services/services/merchant.json', 'config/voice-limits.json']) write('ops/ro-stack/' + file, '{}\n');
   write('ops/ro-stack/persistent-agent/first-job.json', '{}\n');
   write('ops/ro-stack/persistent-agent/handler-native-wait-manifest.json', '{}\n');
   write('ops/ro-stack/ro-stack.ps1', '# launcher\n');
+  auctionPins({write});
   git(repo, 'add', '.'); git(repo, 'commit', '-qm', 'fixture base');
   return {repo, write, base:git(repo, 'rev-parse', 'HEAD'), commit() {
     git(repo, 'add', '.'); git(repo, 'commit', '-qm', 'fixture target'); return git(repo, 'rev-parse', 'HEAD');
@@ -202,6 +203,23 @@ test('retired registry docs are REMOVE and unrelated deleted docs stay outside t
   assert.ok(!result.rows.some(row => row[2] === unrelated));
 });
 
+test('historical target adopts an explicit Git registry and still rejects unregistered docs', {timeout:90_000}, t => {
+  const f = fixture(t);
+  f.write('ops/ro-stack/gacha-media.mjs', "export const record = new URL('../../docs/project-control/world-tree-gacha-v1-private-assets.json', import.meta.url);\n");
+  const target = f.commit();
+  const noContract = run(f.repo, target, f.base);
+  assert.notEqual(noContract.status, 0, 'historical target silently adopted an unpinned contract');
+  const result = run(f.repo, target, f.base, '--registry-ref', f.base);
+  assert.equal(result.status, 0, 'historical target rejected explicit registry: ' + result.stderr);
+  for (const doc of DOCS) assert.ok(result.rows.some(row => row[2] === doc), 'historical missing runtime doc: ' + doc);
+  f.write('docs/project-control/unregistered-legacy.json', '{}');
+  f.write('ops/ro-stack/worker.mjs', "import {readFile} from 'node:fs/promises'; readFile(new URL('../../docs/project-control/unregistered-legacy.json', import.meta.url));");
+  const rejected = run(f.repo, f.commit(), f.base, '--registry-ref', f.base);
+  assert.notEqual(rejected.status, 0, 'historical unknown docs admitted');
+  assert.match(rejected.stderr, /UNREGISTERED_RUNTIME_DOC/);
+  assert.equal(rejected.stdout, '');
+});
+
 function auctionPins(f, {configSha = 'a'.repeat(64), serviceSha = 'a'.repeat(64)} = {}) {
   f.write(DOCS[8], JSON.stringify({record:'WORLD_TREE_AUCTION_V1_PRIVATE_ASSETS', assetTreeSha256:'a'.repeat(64), fileCount:1, files:[{path:'one.png'}]}));
   f.write('ops/ro-stack/dashboard-service.ps1', `$admitted='.local/ro-stack/private-assets/auction/${serviceSha}'\n$recordPath=Join-Path $base 'docs/project-control/world-tree-auction-v1-private-assets.json'\n$record=Get-Content -LiteralPath $recordPath -Raw -Encoding utf8|ConvertFrom-Json\nif($record.record -cne 'WORLD_TREE_AUCTION_V1_PRIVATE_ASSETS' -or $record.assetTreeSha256 -cne '${serviceSha}' -or $record.fileCount -ne 1 -or @($record.files).Count -ne 1){throw 'identity failed'}\n`);
@@ -210,10 +228,12 @@ function auctionPins(f, {configSha = 'a'.repeat(64), serviceSha = 'a'.repeat(64)
 
 test('auction record and both launcher pins are inventoried together', {timeout:90_000}, t => {
   const f = fixture(t); auctionPins(f);
+  const record = JSON.parse(fs.readFileSync(path.join(f.repo, DOCS[8])));
+  f.write(DOCS[8], JSON.stringify({...record, revision:2}));
   const result = run(f.repo, f.commit(), f.base);
   assert.equal(result.status, 0, result.stderr);
   for (const file of [DOCS[8], 'ops/ro-stack/dashboard-service.ps1', 'ops/ro-stack/stack.config.psd1']) {
-    assert.equal(result.rows.find(row => row[2] === file)?.[0], 'SERVER', 'auction pin missing: ' + file);
+    assert.equal(result.rows.find(row => row[2] === file)?.[0], file === DOCS[8] ? 'SERVER' : 'SKIP-已上', 'auction pin missing: ' + file);
   }
 });
 
@@ -234,6 +254,25 @@ test('auction missing launcher pin fails closed', {timeout:90_000}, t => {
   assert.equal(result.stdout, '');
 });
 
+test('missing target static catalog refuses instead of omitting served pages', {timeout:90_000}, t => {
+  const f = fixture(t);
+  fs.unlinkSync(path.join(f.repo, 'scripts/dashboard-static-files.json'));
+  f.write('ops/ro-stack/dashboard/poc/gacha-v1/app.js', 'export {};');
+  const result = run(f.repo, f.commit(), f.base);
+  assert.notEqual(result.status, 0, 'missing static catalog admitted');
+  assert.match(result.stderr, /STATIC_CATALOG_REQUIRED/);
+  assert.equal(result.stdout, '');
+});
+
+test('retiring the auction registry key cannot silently disable pin validation', {timeout:90_000}, t => {
+  const f = fixture(t), file = 'ops/ro-stack/gacha-media.mjs';
+  f.write(file, fs.readFileSync(path.join(f.repo, file), 'utf8').replace('auctionRecord:', 'renamedAuctionRecord:'));
+  const result = run(f.repo, f.commit(), f.base);
+  assert.notEqual(result.status, 0, 'auction pin key bypass admitted');
+  assert.match(result.stderr, /RUNTIME_DOC_PIN_MISSING/);
+  assert.equal(result.stdout, '');
+});
+
 test('reviewed player pages remain STATIC even under poc directories', {timeout:90_000}, t => {
   const f = fixture(t);
   for (const rel of ['poc/gacha-v1/app.js', 'poc/auction-v1/live-bootstrap.mjs']) f.write('ops/ro-stack/dashboard/' + rel, 'export {};\n');
@@ -247,9 +286,14 @@ test('reviewed player pages remain STATIC even under poc directories', {timeout:
 for (const source of [
   "const target = join(dirname(fileURLToPath(import.meta.url)), 'persistent-agent', 'new-runtime-data.json'); readFile(target);",
   "readFile(new URL('./persistent-agent/new-runtime-data.json', import.meta.url));",
+  "readFile((join(import.meta.dirname, 'persistent-agent/new-runtime-data.json')));",
+  "import {join as assetPath} from 'node:path'; readFile(assetPath(import.meta.dirname, 'persistent-agent/new-runtime-data.json'));",
+  "const target = join(import.meta.dirname, 'persistent-agent/new-runtime-data.json'); readFile(target); function unrelated(){const target='/tmp/unrelated'; return target;}",
+  "readFile(join(import.meta.dirname, '../../config/new-runtime-data.json'));",
 ]) test('unregistered non-doc repo read fails closed: ' + source.slice(0, 20), {timeout:90_000}, t => {
   const f = fixture(t);
   f.write('ops/ro-stack/persistent-agent/new-runtime-data.json', '{}\n');
+  f.write('config/new-runtime-data.json', '{}\n');
   f.write('ops/ro-stack/worker.mjs', "import {readFile} from 'node:fs/promises'; import {join,dirname} from 'node:path'; import {fileURLToPath} from 'node:url';\n" + source);
   const result = run(f.repo, f.commit(), f.base);
   assert.notEqual(result.status, 0, 'unregistered non-doc read admitted');

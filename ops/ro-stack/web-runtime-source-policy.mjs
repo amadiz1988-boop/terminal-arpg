@@ -23,9 +23,11 @@ export function assertGachaPrivateAssetInventory(paths,read,inventory){
 }
 // Fixed, versioned executor policy. Never loaded from a Production policy file.
 export const WEB_RUNTIME_POLICY_VERSION = 'web-runtime-source-policy-v1';
+const AUCTION_LAUNCHER = 'ops/ro-stack/dashboard-service.ps1';
+const AUCTION_CONFIG = 'ops/ro-stack/stack.config.psd1';
 export const WEB_RUNTIME_SOURCE_CLASSES = Object.freeze({
   DASHBOARD_WEB_SOURCE: Object.freeze({
-    paths: Object.freeze([GACHA_ASSET_RECORD_PATH, 'ops/ro-stack/dashboard.mjs', 'ops/ro-stack/ro-stack.ps1', 'docs/ro-asset-index/equipment.json',
+    paths: Object.freeze([GACHA_ASSET_RECORD_PATH, 'ops/ro-stack/dashboard.mjs', 'ops/ro-stack/ro-stack.ps1', AUCTION_LAUNCHER, AUCTION_CONFIG, 'docs/ro-asset-index/equipment.json',
       'docs/ro-asset-index/items.json', 'ops/ro-stack/merchant-category-projection.mjs',
       'ops/ro-stack/player-gameplay-log.mjs',
       'ops/ro-stack/dashboard/world-tree-v3b.png',
@@ -33,11 +35,20 @@ export const WEB_RUNTIME_SOURCE_CLASSES = Object.freeze({
       'ops/ro-stack/dashboard/app-icon/icon-192.png',
       'ops/ro-stack/dashboard/app-icon/icon-512.png']),
     pattern: '^ops/ro-stack/dashboard/.+\\.(js|mjs|json|css|html)$',
+    pinned_docs: Object.freeze({auctionRecord: Object.freeze({reader:AUCTION_LAUNCHER, config:AUCTION_CONFIG})}),
   }),
   // Exact non-imported data read by dashboard.mjs at startup (Native-wait guard, first-job content).
   DASHBOARD_WEB_RUNTIME_ASSET: Object.freeze({
     paths: Object.freeze(['ops/ro-stack/persistent-agent/handler-native-wait-manifest.json',
       'ops/ro-stack/persistent-agent/first-job.json']),
+    // Exact fs-read registrations for Git inventory. KRM retains its existing
+    // predecessor inheritance / ADD-REPLACE boundary; this does not expand it.
+    inventory_paths: Object.freeze([
+      'ops/ro-stack/persistent-agent/standard-farm-map-release-registry.json',
+      'ops/ro-stack/persistent-agent/world-map-teleport-source.json',
+      'ops/ro-stack/web-experience/action-registry.json',
+      'ops/ro-stack/world-tree-services/services/merchant.json',
+      'ops/ro-stack/config/voice-limits.json']),
   }),
   DASHBOARD_WEB_RUNTIME_SUPPORT: Object.freeze({
     paths: Object.freeze(['ops/ro-stack/dashboard-db.mjs']),

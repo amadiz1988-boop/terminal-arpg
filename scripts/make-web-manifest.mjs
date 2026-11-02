@@ -8,7 +8,13 @@ const git = (repo, ...args) => execFileSync('git', ['-C', repo, ...args], {
   windowsHide:true, maxBuffer:64 << 20, stdio:['pipe', 'pipe', 'pipe'],
 });
 const sha16 = bytes => createHash('sha256').update(Buffer.from(bytes.toString('latin1').replaceAll('\r', ''), 'latin1')).digest('hex').slice(0, 16);
-const staticPath = p => /^(?:ops\/ro-stack\/dashboard\/|public\/)/.test(p) && !/(?:^|\/)(?:tests?|poc)(?:\/|$)/.test(p);
+function staticFiles(snapshot, required = false) {
+  const catalog = 'scripts/dashboard-static-files.json';
+  if (required && !snapshot.tree.has(catalog)) throw Error('STATIC_CATALOG_REQUIRED');
+  const files = snapshot.tree.has(catalog) ? JSON.parse(snapshot.read(catalog)).files : [];
+  if (!Array.isArray(files) || files.some(p => typeof p !== 'string' || !safePath(p))) throw Error('STATIC_CATALOG_INVALID');
+  return new Set(files.map(p => 'ops/ro-stack/dashboard/' + p));
+}
 const safePath = p => !/[\t\r\n\\]/.test(p) && !p.startsWith('/') && !p.split('/').includes('..');
 function snapshot(repo, ref) {
   const sha = git(repo, 'rev-parse', '--verify', `${ref}^{commit}`).toString('utf8').trim();
@@ -29,18 +35,22 @@ function snapshot(repo, ref) {
 }
 
 // Git-only inventory: no checkout, Production, config, private tree or runtime IO.
-export function makeWebManifest(repo, target, base) {
+export function makeWebManifest(repo, target, base, {registryRef} = {}) {
   const before = snapshot(repo, base), after = snapshot(repo, target);
-  const runtime = runtimeFiles([...after.tree.keys()], p => after.read(p));
+  const registryText = registryRef ? snapshot(repo, registryRef).read('ops/ro-stack/gacha-media.mjs').toString('utf8') : undefined;
+  const runtime = runtimeFiles([...after.tree.keys()], p => after.read(p), {registryText});
   // Historical bases predate the registry convention; still collect their declared payload.
   const previous = runtimeFiles([...before.tree.keys()], p => before.read(p), {validateReads:false});
+  const currentStatic = staticFiles(after, true), previousStatic = staticFiles(before);
+  const staticPath = p => currentStatic.has(p) || p.startsWith('public/');
+  const wasStatic = p => previousStatic.has(p) || p.startsWith('public/');
   const changes = new Map();
   const diff = git(repo, 'diff', '--no-renames', '--name-status', '-z', before.sha, after.sha).toString('utf8').split('\0');
   for (let i = 0; i + 1 < diff.length; i += 2) changes.set(diff[i + 1], diff[i]);
   const wanted = new Set(runtime.files);
   for (const p of changes.keys()) {
     if (staticPath(p) || p.startsWith('ops/ro-stack/') && !p.includes('/tests/') ||
-        !after.tree.has(p) && previous.files.has(p)) wanted.add(p);
+        !after.tree.has(p) && (previous.files.has(p) || wasStatic(p))) wanted.add(p);
   }
   const rows = [];
   for (const p of [...wanted].sort()) {
@@ -48,7 +58,7 @@ export function makeWebManifest(repo, target, base) {
     const isRuntime = runtime.files.has(p), isStatic = staticPath(p);
     let category = isRuntime ? isStatic ? 'SERVER+STATIC' : 'SERVER' : isStatic ? 'STATIC' : 'TOOL';
     const status = changes.get(p) || '=';
-    if (!current) category = previous.files.has(p) || isStatic ? 'REMOVE' : 'TOOL';
+    if (!current) category = previous.files.has(p) || wasStatic(p) ? 'REMOVE' : 'TOOL';
     else if (old?.oid === current.oid) category = 'SKIP-已上';
     rows.push([category, status, p, before.sha, old ? sha16(before.read(p)) : 'ABSENT',
       after.sha, current ? sha16(after.read(p)) : 'DELETED', '-']);
@@ -59,8 +69,10 @@ export function makeWebManifest(repo, target, base) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    const [target, base] = process.argv.slice(2);
-    if (!target || !base) throw Error('Usage: REPO=<git repo> bash scripts/make-web-manifest.sh <target> <base>');
-    process.stdout.write(makeWebManifest(process.env.REPO || path.resolve(import.meta.dirname, '..'), target, base));
+    const [target, base, flag, registryRef, ...extra] = process.argv.slice(2);
+    if (!target || !base || flag && (flag !== '--registry-ref' || !registryRef) || extra.length) {
+      throw Error('Usage: REPO=<git repo> bash scripts/make-web-manifest.sh <target> <base> [--registry-ref <commit>]');
+    }
+    process.stdout.write(makeWebManifest(process.env.REPO || path.resolve(import.meta.dirname, '..'), target, base, {registryRef}));
   } catch (error) { console.error(error.message); process.exitCode = 1; }
 }
