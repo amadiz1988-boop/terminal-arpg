@@ -1,5 +1,6 @@
 import ts from 'typescript';
 import path from 'node:path';
+import {WEB_RUNTIME_SOURCE_CLASSES} from '../../ops/ro-stack/web-runtime-source-policy.mjs';
 
 const REGISTRY = 'ops/ro-stack/gacha-media.mjs';
 const ROOT = 'ops/ro-stack/dashboard.mjs';
@@ -33,13 +34,14 @@ function parse(file, text) {
 }
 
 // Read declaration data from the target tree; never execute target modules.
-function fsRegistry(ast) {
+function fsRegistry(ast, required) {
   let declaration;
   const visit = node => {
     if (ts.isVariableDeclaration(node) && node.name.getText(ast) === 'RUNTIME_FS_READS') declaration = node;
     ts.forEachChild(node, visit);
   };
   visit(ast);
+  if (!declaration && !required) return null;
   const call = declaration?.initializer;
   if (!call || !ts.isCallExpression(call) || call.expression.getText(ast) !== 'Object.freeze' ||
       !ts.isObjectLiteralExpression(call.arguments[0])) throw Error('RUNTIME_FS_REGISTRY_REQUIRED');
@@ -56,7 +58,7 @@ function fsRegistry(ast) {
   return {data, entries};
 }
 
-export function importGraph(paths, read) {
+export function importGraph(paths, read, {validateReads = false} = {}) {
   const tree = new Set(paths), modules = new Set(), files = new Set(), queue = [ROOT];
   const asts = new Map();
   const astFor = file => {
@@ -89,9 +91,13 @@ export function importGraph(paths, read) {
       if (ts.isNewExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'URL' &&
           node.arguments?.[1]?.getText(ast) === 'import.meta.url') {
         const url = staticString(node.arguments[0]);
-        if (url?.startsWith('.')) {
-          const target = relative(from, url);
-          if (tree.has(target)) queue.push(target);
+        const location = url?.replace(/[?#].*$/, '');
+        // Directory roots are not files (private media, runtime state); never sweep them.
+        if (location?.startsWith('.') && !location.endsWith('/')) {
+          const target = relative(from, location);
+          if (!tree.has(target) && validateReads && docLiteral(url)) throw Error(`UNREGISTERED_RUNTIME_DOC: ${from} -> ${url}`);
+          if (!tree.has(target)) throw Error(`RUNTIME_DEPENDENCY_MISSING: ${from} -> ${url}`);
+          queue.push(target);
         }
       }
       ts.forEachChild(node, visit);
@@ -101,12 +107,20 @@ export function importGraph(paths, read) {
   return {files, modules, asts};
 }
 
-export function runtimeFiles(paths, read) {
-  const tree = new Set(paths), {files, modules, asts} = importGraph(paths, read);
-  const registry = asts.has(REGISTRY) ? fsRegistry(asts.get(REGISTRY)) : null;
+export function runtimeFiles(paths, read, {validateReads = true} = {}) {
+  const tree = new Set(paths), {files, modules, asts} = importGraph(paths, read, {validateReads});
+  // Consume the existing versioned executor classification, not a second asset list.
+  for (const target of WEB_RUNTIME_SOURCE_CLASSES.DASHBOARD_WEB_RUNTIME_ASSET.paths) {
+    if (!tree.has(target)) {
+      if (validateReads) throw Error('RUNTIME_FS_READ_MISSING: ' + target);
+      continue;
+    }
+    files.add(target);
+  }
+  const registry = asts.has(REGISTRY) ? fsRegistry(asts.get(REGISTRY), validateReads) : null;
   // A raw docs location bypasses the registry even when the file happens to exist.
   // Scan the entire runtime module, including lazy functions and aliased fs calls.
-  for (const from of modules) {
+  if (validateReads) for (const from of modules) {
     const ast = asts.get(from);
     const lookups = new Set(['runtimeDocUrl']);
     for (const statement of ast.statements) {

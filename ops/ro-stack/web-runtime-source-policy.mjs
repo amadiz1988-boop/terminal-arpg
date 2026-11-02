@@ -34,10 +34,10 @@ export const WEB_RUNTIME_SOURCE_CLASSES = Object.freeze({
       'ops/ro-stack/dashboard/app-icon/icon-512.png']),
     pattern: '^ops/ro-stack/dashboard/.+\\.(js|mjs|json|css|html)$',
   }),
-  // Exact non-imported data read by dashboard.mjs at startup (Native-wait guard, first-job content).
+  // Exact non-imported runtime data and launcher used by dashboard.mjs.
   DASHBOARD_WEB_RUNTIME_ASSET: Object.freeze({
     paths: Object.freeze(['ops/ro-stack/persistent-agent/handler-native-wait-manifest.json',
-      'ops/ro-stack/persistent-agent/first-job.json']),
+      'ops/ro-stack/persistent-agent/first-job.json', 'ops/ro-stack/ro-stack.ps1']),
   }),
   DASHBOARD_WEB_RUNTIME_SUPPORT: Object.freeze({
     paths: Object.freeze(['ops/ro-stack/dashboard-db.mjs']),

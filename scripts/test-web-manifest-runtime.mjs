@@ -131,6 +131,30 @@ test('a missing registered read or import refuses the whole manifest', {timeout:
   assert.equal(result.stdout, '');
 });
 
+test('historical base without policy assets or a registry still inventories new runtime assets', {timeout:90_000}, t => {
+  const f = fixture(t);
+  const registry = 'ops/ro-stack/gacha-media.mjs';
+  const source = fs.readFileSync(path.join(f.repo, registry), 'utf8');
+  const assets = ['ops/ro-stack/persistent-agent/first-job.json', 'ops/ro-stack/persistent-agent/handler-native-wait-manifest.json', 'ops/ro-stack/ro-stack.ps1'];
+  for (const file of assets) fs.unlinkSync(path.join(f.repo, file));
+  f.write(registry, 'export {};\n');
+  const base = f.commit();
+  f.write(registry, source);
+  for (const file of assets) f.write(file, '{}\n');
+  const result = run(f.repo, f.commit(), base);
+  assert.equal(result.status, 0, 'historical base rejected: ' + result.stderr);
+  for (const file of assets) assert.equal(result.rows.find(row => row[2] === file)?.[0], 'SERVER');
+});
+
+test('missing target policy asset refuses the whole manifest', {timeout:90_000}, t => {
+  const f = fixture(t);
+  fs.unlinkSync(path.join(f.repo, 'ops/ro-stack/persistent-agent/first-job.json'));
+  const result = run(f.repo, f.commit(), f.base);
+  assert.notEqual(result.status, 0, 'missing target policy asset was admitted');
+  assert.match(result.stderr, /RUNTIME_FS_READ_MISSING.*first-job\.json/);
+  assert.equal(result.stdout, '');
+});
+
 test('non-import runtime assets use the existing policy, including first-job data and launcher', {timeout:90_000}, t => {
   const f = fixture(t);
   const assets = ['ops/ro-stack/persistent-agent/first-job.json', 'ops/ro-stack/ro-stack.ps1'];

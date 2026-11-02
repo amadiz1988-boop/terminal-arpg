@@ -2,7 +2,7 @@ import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {importGraph, runtimeFiles} from './lib/web-manifest-runtime.mjs';
+import {runtimeFiles} from './lib/web-manifest-runtime.mjs';
 
 const git = (repo, ...args) => execFileSync('git', ['-C', repo, ...args], {
   windowsHide:true, maxBuffer:64 << 20, stdio:['pipe', 'pipe', 'pipe'],
@@ -32,13 +32,15 @@ function snapshot(repo, ref) {
 export function makeWebManifest(repo, target, base) {
   const before = snapshot(repo, base), after = snapshot(repo, target);
   const runtime = runtimeFiles([...after.tree.keys()], p => after.read(p));
-  const previous = importGraph([...before.tree.keys()], p => before.read(p));
+  // Historical bases predate the registry convention; still collect their declared payload.
+  const previous = runtimeFiles([...before.tree.keys()], p => before.read(p), {validateReads:false});
   const changes = new Map();
   const diff = git(repo, 'diff', '--no-renames', '--name-status', '-z', before.sha, after.sha).toString('utf8').split('\0');
   for (let i = 0; i + 1 < diff.length; i += 2) changes.set(diff[i + 1], diff[i]);
   const wanted = new Set(runtime.files);
   for (const p of changes.keys()) {
-    if (staticPath(p) || p.startsWith('ops/ro-stack/') && !p.includes('/tests/')) wanted.add(p);
+    if (staticPath(p) || p.startsWith('ops/ro-stack/') && !p.includes('/tests/') ||
+        !after.tree.has(p) && previous.files.has(p)) wanted.add(p);
   }
   const rows = [];
   for (const p of [...wanted].sort()) {
