@@ -49,6 +49,8 @@ function fixture(t) {
   write('ops/ro-stack/worker.mjs', 'export const version = 1;\n');
   for (const doc of DOCS) write(doc, '{}\n');
   write('ops/ro-stack/dashboard/retired.js', 'old\n');
+  write('scripts/dashboard-static-files.json', JSON.stringify({files:['retired.js', 'poc/gacha-v1/app.js', 'poc/auction-v1/live-bootstrap.mjs']}));
+  for (const file of ['persistent-agent/standard-farm-map-release-registry.json', 'persistent-agent/world-map-teleport-source.json', 'web-experience/action-registry.json']) write('ops/ro-stack/' + file, '{}\n');
   write('ops/ro-stack/persistent-agent/first-job.json', '{}\n');
   write('ops/ro-stack/persistent-agent/handler-native-wait-manifest.json', '{}\n');
   write('ops/ro-stack/ro-stack.ps1', '# launcher\n');
@@ -198,6 +200,69 @@ test('retired registry docs are REMOVE and unrelated deleted docs stay outside t
   assert.equal(row[1], 'D');
   assert.equal(row[6], 'DELETED');
   assert.ok(!result.rows.some(row => row[2] === unrelated));
+});
+
+test('reviewed player pages remain STATIC even under poc directories', {timeout:90_000}, t => {
+  const f = fixture(t);
+  for (const rel of ['poc/gacha-v1/app.js', 'poc/auction-v1/live-bootstrap.mjs']) f.write('ops/ro-stack/dashboard/' + rel, 'export {};\n');
+  const result = run(f.repo, f.commit(), f.base);
+  assert.equal(result.status, 0, result.stderr);
+  for (const rel of ['poc/gacha-v1/app.js', 'poc/auction-v1/live-bootstrap.mjs']) {
+    assert.equal(result.rows.find(row => row[2] === 'ops/ro-stack/dashboard/' + rel)?.[0], 'STATIC', 'served player page excluded: ' + rel);
+  }
+});
+
+for (const source of [
+  "const target = join(dirname(fileURLToPath(import.meta.url)), 'persistent-agent', 'new-runtime-data.json'); readFile(target);",
+  "readFile(new URL('./persistent-agent/new-runtime-data.json', import.meta.url));",
+]) test('unregistered non-doc repo read fails closed: ' + source.slice(0, 20), {timeout:90_000}, t => {
+  const f = fixture(t);
+  f.write('ops/ro-stack/persistent-agent/new-runtime-data.json', '{}\n');
+  f.write('ops/ro-stack/worker.mjs', "import {readFile} from 'node:fs/promises'; import {join,dirname} from 'node:path'; import {fileURLToPath} from 'node:url';\n" + source);
+  const result = run(f.repo, f.commit(), f.base);
+  assert.notEqual(result.status, 0, 'unregistered non-doc read admitted');
+  assert.match(result.stderr, /UNREGISTERED_RUNTIME_ASSET.*new-runtime-data/);
+  assert.equal(result.stdout, '');
+});
+
+test('all inherited startup data appears using the existing source policy', {timeout:90_000}, t => {
+  const f = fixture(t);
+  f.write('ops/ro-stack/worker.mjs', 'export const version = 2;');
+  const result = run(f.repo, f.commit(), f.base);
+  assert.equal(result.status, 0, result.stderr);
+  for (const file of ['persistent-agent/standard-farm-map-release-registry.json', 'persistent-agent/world-map-teleport-source.json', 'web-experience/action-registry.json']) {
+    assert.ok(result.rows.some(row => row[2] === 'ops/ro-stack/' + file), 'missing inherited asset: ' + file);
+  }
+});
+
+for (const [name, source, diagnostic] of [
+  ['missing import', "import './missing-module.mjs';", 'RUNTIME_DEPENDENCY_MISSING'],
+  ['computed import', "const name = './worker.mjs'; export const load = () => import(name);", 'RUNTIME_COMPUTED_IMPORT'],
+]) test(name + ' fails closed independently of registry data', {timeout:90_000}, t => {
+  const f = fixture(t);
+  f.write('ops/ro-stack/worker.mjs', source);
+  const result = run(f.repo, f.commit(), f.base);
+  assert.notEqual(result.status, 0, name + ' admitted');
+  assert.ok(result.stderr.includes(diagnostic), result.stderr);
+  assert.equal(result.stdout, '');
+});
+
+test('registry traversal outside docs fails closed', {timeout:90_000}, t => {
+  const f = fixture(t), file = 'ops/ro-stack/gacha-media.mjs';
+  f.write('ops/secret.json', '{}');
+  f.write(file, fs.readFileSync(path.join(f.repo, file), 'utf8').replace('../../docs/ro-asset-index/items.json', '../../docs/../ops/secret.json'));
+  const result = run(f.repo, f.commit(), f.base);
+  assert.notEqual(result.status, 0, 'registry escape admitted');
+  assert.match(result.stderr, /RUNTIME_FS_REGISTRY_INVALID/);
+  assert.equal(result.stdout, '');
+});
+
+test('unchanged runtime blobs stay SKIP rather than copy', {timeout:90_000}, t => {
+  const f = fixture(t);
+  f.write('ops/ro-stack/worker.mjs', 'export const version = 2;');
+  const result = run(f.repo, f.commit(), f.base);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.rows.find(row => row[2] === DOCS[0])?.[0], 'SKIP-已上', 'same blob copied');
 });
 
 test('retired server modules are REMOVE but deleted maintenance tools are not deployment actions', {timeout:90_000}, t => {
