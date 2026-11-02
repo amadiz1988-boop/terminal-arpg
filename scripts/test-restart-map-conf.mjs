@@ -15,7 +15,7 @@ for (const scenario of ['group', 'conf-only', 'mixed-paths', 'second-failure', '
   'restore-failure', 'legacy', 'preflight', 'hash', 'duplicate', 'escape', 'traversal', 'absolute', 'ads',
   'trailing-dot', 'trailing-space', 'dot-segment', 'unc', 'drive-relative', 'root-relative',
   'source-traversal', 'source-absolute', 'symlink', 'source-symlink',
-  'long-rollback', 'restore-retry', 'readonly-preflight', 'readonly-group', 'cleanup-failure']) {
+  'long-rollback', 'restore-retry', 'restore-retry-cleanup', 'readonly-preflight', 'readonly-group', 'cleanup-failure']) {
   test(`restart-map conf: ${scenario}`, {timeout: 50_000}, () => {
     const child = run(scenario);
     assert.equal(child.status, 0, child.stdout + child.stderr);
@@ -34,7 +34,8 @@ for (const [scenario, mutation, crLfSource = false] of [
   ['symlink', 'allow-symlink'], ['source-symlink', 'allow-symlink'],
   ['hash', 'omit-source-hash'],
   ['legacy', 'legacy-receipt', true], ['traversal', 'allow-dot-segment', true],
-  ['restore-retry', 'omit-retry-cleanup'], ['readonly-group', 'omit-owned-writable'],
+  ['restore-retry', 'omit-retry-cleanup'], ['restore-retry-cleanup', 'omit-retry-preclean'],
+  ['readonly-group', 'omit-owned-writable'],
   ['readonly-preflight', 'omit-preflight-stage'], ['long-rollback', 'omit-recovery-restore'],
   ['cleanup-failure', 'stop-conf-cleanup'], ['cleanup-failure', 'skip-exe-cleanup'],
 ]) {

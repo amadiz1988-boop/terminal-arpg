@@ -20,7 +20,13 @@ function Get-CimInstance {
 function Get-ScheduledTask {
   param($TaskName,$ErrorAction)
   if($mock.tasks.ContainsKey($TaskName)){
-    if($mock.checkImmediate){$mock.immediateRestored=((Hash $targets[0]) -eq $oldConfHash[$targets[0]]);$mock.checkImmediate=$false;$mock.swapLock.Dispose();$mock.swapLock=$null;if($mock.retryLock){$mock.retryLock.Dispose();$mock.retryLock=$null}}
+    if($mock.checkImmediate){
+      $mock.immediateRestored=((Hash $targets[0]) -eq $oldConfHash[$targets[0]])
+      $mock.immediatePendingCleared=(@(Get-ChildItem -LiteralPath $conf -Filter 'first.json.*.pending').Count -eq 0)
+      $mock.checkImmediate=$false;$mock.swapLock.Dispose();$mock.swapLock=$null
+      if($mock.retryLock){$mock.retryLock.Dispose();$mock.retryLock=$null}
+      if($mock.pendingLock){$mock.pendingLock.Dispose();$mock.pendingLock=$null}
+    }
     return [pscustomobject]@{State='Ready'}
   }
   Require ($TaskName -eq 'GhostIslandRO-CanonicalMap') 'unexpected task'
@@ -88,8 +94,9 @@ function Get-FileHash {
     $mock.swapLock=[IO.File]::Open($targets[1],'Open','Read','Read')
     $mock.lockInjected=$true;$mock.checkImmediate=$true
   }
-  if($Scenario -eq 'restore-retry' -and $mock.lockInjected -and -not $mock.retryInjected -and $LiteralPath -like ($targets[0]+'.*.pending')){
+  if($Scenario -in @('restore-retry','restore-retry-cleanup') -and $mock.lockInjected -and -not $mock.retryInjected -and $LiteralPath -like ($targets[0]+'.*.pending')){
     $mock.retryLock=[IO.File]::Open($targets[0],'Open','Read','Read');$mock.retryInjected=$true
+    if($Scenario -eq 'restore-retry-cleanup'){$mock.pendingLock=[IO.File]::Open($LiteralPath,'Open','Read','Read')}
   }
   return $value
 }
@@ -135,7 +142,7 @@ try{
     'start-failure' {$mock.failStart=$true}
     'ready-failure' {$mock.failReady=$true}
     'restore-failure' {$mock.failStart=$true}
-    'restore-retry' {$mock.failSecond=$true}
+    {$_ -in @('restore-retry','restore-retry-cleanup')} {$mock.failSecond=$true}
     'long-rollback' {
       $longName=('x'*(218-$conf.Length-6))+'.json'
       $longTarget=Join-Path $conf $longName
@@ -193,6 +200,7 @@ try{
       'allow-symlink' {@('lib',"if(`$item.Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'CONF_SYMLINK_REJECTED'}",'')}
       'omit-source-hash' {@('lib',"if((Get-FileHash -LiteralPath `$source -Algorithm SHA256).Hash -ine `$row.sha256){throw 'CONF_CANDIDATE_HASH_MISMATCH'}",'')}
       'omit-preflight-stage' {@('main','Initialize-MapConfFiles -ManifestPath $CandidateConfManifest -ProductionRoot $ProductionRoot -Files $confFiles','')}
+      'omit-retry-preclean' {@('lib','      Clear-MapConfPending -Files @($file)','')}
       'omit-retry-cleanup' {@('lib','try{Clear-MapConfPending -Files @($file)}catch{$errors.Add($_.Exception.Message)}','')}
       'omit-owned-writable' {@('lib','[IO.File]::SetAttributes($file.staged_path,([IO.File]::GetAttributes($file.staged_path) -band (-bnot [IO.FileAttributes]::ReadOnly)))','')}
       'stop-conf-cleanup' {@('lib','        }catch{$errors.Add($_.Exception.Message)}','        }catch{throw}')}
@@ -231,7 +239,7 @@ try{
     Require ((Hash $mapExe) -eq $oldExeHash) 'conf restore failure prevented exe restoration'
     foreach($p in $targets[0..2]){Require ((Hash $p) -eq $oldConfHash[$p]) 'restore stopped at first locked conf'}
     Require ((Hash $targets[3]) -eq $newConfHash[$targets[3]]) 'locked conf was not actually locked'
-  }elseif($Scenario -in @('second-failure','start-failure','ready-failure','long-rollback','restore-retry')){
+  }elseif($Scenario -in @('second-failure','start-failure','ready-failure','long-rollback','restore-retry','restore-retry-cleanup')){
     Require ([bool]$failure) 'expected failure missing'
     Require ($receipt.recovery -eq 'OLD_VERSION_READY' -and $receipt.recovery_ready) ('old recovery not ready: '+$failure)
     Require $mock.restoredBeforeStart 'mixed group reached recovery start'
@@ -241,7 +249,10 @@ try{
       Require ($mock.lockInjected -and $mock.immediateRestored) 'first conf not restored before outer recovery'
       Require ($receipt.conf_files[0].restored -and -not $receipt.conf_files[1].replaced) 'wrong partial rollback set'
     }
-    if($Scenario -eq 'restore-retry'){Require ($mock.retryInjected -and -not $mock.immediateRestored) 'inline restore failure not exercised'}
+    if($Scenario -in @('restore-retry','restore-retry-cleanup')){
+      Require ($mock.retryInjected -and -not $mock.immediateRestored) 'inline restore failure not exercised'
+      Require ($mock.immediatePendingCleared -eq ($Scenario -eq 'restore-retry')) 'inline pending cleanup state incorrect'
+    }
     if($Scenario -in @('start-failure','long-rollback')){Require ($failure -eq 'FIXTURE_START_FAILED' -and $mock.candidateComplete) 'candidate group not complete at first start'}
   }elseif($Scenario -in @('preflight','readonly-preflight','legacy')){
     Require (-not $failure) ('unexpected error: '+$failure)
@@ -274,6 +285,7 @@ try{
 }finally{
   if($mock.swapLock){$mock.swapLock.Dispose()}
   if($mock.retryLock){$mock.retryLock.Dispose()}
+  if($mock.pendingLock){$mock.pendingLock.Dispose()}
   if($mock.cleanupLock){$mock.cleanupLock.Dispose()}
   if($mock.restoreLock){$mock.restoreLock.Dispose()}
   if($mock.link){[IO.Directory]::Delete($mock.link)}

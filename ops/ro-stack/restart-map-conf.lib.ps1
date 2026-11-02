@@ -67,6 +67,7 @@ function Restore-MapConfFiles {
       if((Get-FileHash -LiteralPath $file.backup_path -Algorithm SHA256).Hash -ine $file.old_sha256){throw 'CONF_RECOVERY_BACKUP_HASH_MISMATCH'}
       # Replace consumed staging; reuse its preflight-proven path, not a longer name.
       $file.restore_pending=$file.staged_path
+      Clear-MapConfPending -Files @($file)
       $file.failed_candidate_path=$file.target_path+'.'+[guid]::NewGuid().ToString('N')+'.failed'
       Assert-MapConfPath $file.restore_pending -AllowMissingLeaf
       Assert-MapConfPath $file.failed_candidate_path -AllowMissingLeaf
