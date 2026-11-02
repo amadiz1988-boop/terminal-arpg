@@ -1,11 +1,12 @@
 import {afterEach, expect, it} from 'vitest';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import ts from 'typescript';
 import {browserRecoveryFixture} from '../../scripts/lib/browser-recovery-fixture.mjs';
 import {pendingRearmScenario} from '../../scripts/lib/pending-rearm-scenario.mjs';
 
 // J-D3 prerequisite, prompt.txt:7-18 / T1-WEB-EVIDENCE §3: a nonterminal durable read keeps an obligation,
-// not a timer. Only the next accepted full or an existing C8 event can read it again, for every action.
+// not a timer. Only the next accepted full/gone or an existing C8 event can read it again, for every action.
 const owner = {accountId: 3, charId: 7};
 const id = '723e4567-e89b-42d3-a456-426614174000';
 const drain = async () => {for (let i = 0; i < 12; i++) await new Promise<void>(resolve => setImmediate(resolve));};
@@ -199,6 +200,52 @@ it('a lost abandon reply leaves a previously pending result for the next real fu
   await drain(); expect(h.reads).toHaveLength(2);
   h.replay.full({epoch: 'native-a'}); await drain();
   expect(h.reads).toHaveLength(3); expect(await h.journal.pending(owner)).toEqual([]);
+});
+
+// prompt.txt:27-31: gone is a real completion event, not a disconnect or a full-state refresh.
+function wireStream(h: ReturnType<typeof browser>) {
+  const app = readFileSync('ops/ro-stack/dashboard/app.js', 'utf8');
+  const ast = ts.createSourceFile('app.js', app, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  const functions = ast.statements.filter(s => ts.isFunctionDeclaration(s) &&
+    ['openStateStream', 'closeStateStream', 'closeStateStreamTemporarily'].includes(s.name!.text));
+  const streams: Source[] = [];
+  class Source {
+    listeners = new Map<string, (event: {data: string}) => void>();
+    readyState = 1;
+    constructor() {streams.push(this);}
+    addEventListener(type: string, listener: (event: {data: string}) => void) {this.listeners.set(type, listener);}
+    close() {this.readyState = 2;}
+    emit(type: string, data: object) {this.listeners.get(type)!({data: JSON.stringify(data)});}
+  }
+  const c = h.c;
+  vm.runInContext(readFileSync('ops/ro-stack/dashboard/state-delta-view.js', 'utf8'), c);
+  Object.assign(c, {EventSource: Source, document: {hidden: false}, lastState: {character: {charId: 7}},
+    stateStream: null, stateStreamInterest: null, stateStreamSeenAt: 0, stateStreamSeenStream: null,
+    webViewerId: 'gone-rearm', inventoryLoading: false, pushApplyFailed: false,
+    ObservationInterest: {NO_WEB: 'none'}, currentWebInterest: () => 'combat',
+    setInventoryLoading() {}, setAfkStatus() {}, traceStatePush() {},
+    restartStatePolling: () => {throw Error('gone must not reload state');},
+    stateStreamWaiting: c.StateDelta.createFullWait({onWaiting() {}}), stateStreamSession: c.StateDelta.createStreamSession(() => 'gone-rearm'),
+    stateStreamResubscribe: {waiting: () => false, reset() {}}, connectionLock: null,
+    commandReplayClient: Object.assign(() => h.replay, {value: h.replay})});
+  c.stateDeltaClient = c.StateDelta.createDeltaClient({getState: () => c.lastState, apply() {}, fullState() {},
+    reconnect: () => {throw Error('gone must not SNAP or reconnect');}});
+  vm.runInContext(functions.map(s => s.getText(ast)).join('\n') + '\nopenStateStream();', c);
+  return {streams, emit: (type: string, seq: number, r = 'NOT_RESIDENT', cid = 7) => streams.at(-1)!.emit(type,
+    {v: 1, t: type, cid, epoch: 'native-a', seq, r, f: type === 'full' ? {phase: 'AUTO_FARM', hp: [10, 10]} : {}})};
+}
+
+for (const reason of ['NOT_RESIDENT', 'FORGET']) it(`accepted ${reason} gone reads a parked UUID once on the same live stream`, async () => {
+  const h = browser(async () => row(h.reads.length === 1 ? 'ACCEPTED' : 'CONFIRMED'));
+  await h.journal.begin(owner, id);
+  const s = wireStream(h);
+  s.emit('full', 1); await drain(); expect(h.reads).toEqual([id]);
+  s.emit('gone', 2, reason); await drain();
+  expect(h.reads, 'accepted gone must read the re-armed pending ID exactly once').toEqual([id, id]);
+  expect(await h.journal.pending(owner)).toEqual([]);
+  s.emit('gone', 2, reason); s.emit('gone', 3, reason); await drain();
+  expect(h.reads).toEqual([id, id]); expect(s.streams).toHaveLength(1);
+  expect(s.streams[0].readyState).toBe(1); expect(h.timers).toEqual([]);
 });
 
 it('a routed hunt receipt is still pending after bus normalization, and re-arms like any other action', async () => {
