@@ -72,3 +72,41 @@ test('U2 mid hint lights badge, dispatches summary, and repeated hints never add
   assert.equal(h.elements.get('#game').dataset.auctionMailUnread, '1');
   assert.equal(h.requests.length, 0);
 });
+
+test('U2 lost hint lights badge without GET and preserves larger known counts', async t => {
+  const h = rig(t); await h.load();
+  h.emit({cid: 7, lost: 2});
+  assert.equal(h.elements.get('#mainMailBadge').textContent, '●', 'U2_LOST_BADGE');
+  h.emit({summary: {count: 18, unread: 4}}); h.emit({mid: '7'});
+  assert.equal(h.elements.get('#game').dataset.auctionMailCount, '18');
+  assert.equal(h.elements.get('#game').dataset.auctionMailUnread, '4');
+  assert.equal(h.requests.length, 0);
+});
+
+test('U2 ignores malformed hints and keeps exact summary precedence', async t => {
+  const h = rig(t); await h.load(); const summaries = [];
+  h.window.addEventListener('auction:mail-summary', e => summaries.push(e.detail));
+  for (const mid of [undefined, null, '', 'x', '-1', '1.5', '1\n', '1'.repeat(21), {}, ['1'], 1]) h.emit({mid});
+  for (const lost of [undefined, 0, -1, '1', {}, NaN]) h.emit({lost});
+  assert.equal(h.elements.get('#mainMailBadge').textContent, ''); assert.deepEqual(summaries, []);
+  h.emit({mid: '5', summary: {count: 0, unread: 0}});
+  assert.deepEqual(summaries, [{count: 0, unread: 0}]);
+  assert.equal(h.elements.get('#mainMailBadge').textContent, ''); assert.equal(h.requests.length, 0);
+});
+
+test('U2 open panel debounces hints into exactly one load; closed panel performs zero GET', async t => {
+  const h = rig(t, {panel: true}); await import('../ops/ro-stack/dashboard/command-tracking.js'); await h.load();
+  h.emit({cid: 7, mid: '1'}); t.mock.timers.tick(1000); await flush();
+  assert.equal(h.requests.length, 0, 'U2_CLOSED_ZERO_GET');
+  h.open(true);
+  h.emit({cid: 7, mid: '1'}); await flush(); t.mock.timers.tick(60);
+  h.emit({cid: 7, mid: '2'}); await flush(); t.mock.timers.tick(60);
+  h.emit({cid: 7, lost: 3}); await flush();
+  assert.equal(h.requests.length, 0, 'U2_DEBOUNCE_NO_EARLY_GET');
+  t.mock.timers.tick(100); await flush();
+  assert.equal(h.requests.length, 1, 'U2_OPEN_ONE_LOAD');
+  assert.match(h.requests[0].url, /^\/api\/auction\/snapshot\?filter=/);
+  t.mock.timers.tick(60_000); await flush(); assert.equal(h.requests.length, 1, 'hint never polls');
+  h.open(false); h.emit({cid: 7, mid: '3'}); t.mock.timers.tick(1000); await flush();
+  assert.equal(h.requests.length, 1, 'previously opened is not currently open');
+});
