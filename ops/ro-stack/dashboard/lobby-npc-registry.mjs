@@ -135,7 +135,13 @@ function sinShowcases(manifest, layout) {
 
 // Versions inside a group (r3c): one id each. Kafra's films are 'kafra:<film id>' (the manifest's own ids), the valkyries 'valkyrie:<id>'; a group with one
 // version keeps its plain id ('card-alchemist', 'merchant'). Labels are the manifest's id (a code): the user has not named them, so nothing here invents a name.
-const kafraFilms = manifest => { const theme = resolveKafraTheme(manifest, null); return isKafraFilmTheme(manifest, theme) ? {theme, films: kafraThemes(manifest).find(t => t.id === theme).films} : null; };
+const kafraFilms = manifest => {
+  const theme = resolveKafraTheme(manifest, null);
+  if (!isKafraFilmTheme(manifest, theme)) return null;
+  const films = kafraThemes(manifest).find(t => t.id === theme).films;
+  // Keep the original positions used by takeKafraFilm; a damaged theme is unavailable, never reindexed or substituted.
+  return films.every(film => typeof film?.id === 'string' && film.id && [film.file, film.poster].every(path => typeof path === 'string' && SAFE_PATH.test(path))) ? {theme, films} : null;
+};
 const kafraShow = (filmId, index, count) => Object.freeze({id: 'kafra:' + filmId, kind: 'npc', label: filmId, mount: async scene => {
   const manifest = await once('kafra', () => fetchJson(KAFRA_MANIFEST));
   const found = kafraFilms(manifest);
