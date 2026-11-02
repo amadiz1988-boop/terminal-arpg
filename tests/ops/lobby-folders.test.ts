@@ -9,6 +9,38 @@ const back = (page: Page) => page.locator('[data-lobby-back]').click();
 const enter = (page: Page, id: string) => page.locator(`[data-group="${id}"]`).click();
 const check = (page: Page, id: string) => page.locator(`[data-check-group="${id}"]`);
 
+// Independent oracle: g211-lobby-kafra-top/prompt.txt:2-5 (user 11/02).
+async function kafraTopFlow(page: Page) {
+  await openFolders(page);
+  assert.deepEqual(await labels(page), ['隨機', '美容', '組隊（即將開放）', '守護神（即將開放）', '卡普拉']);
+  assert.equal(await page.locator('[data-group="kafra"]').count(), 1, 'Kafra is a first-layer folder');
+  assert.equal(await page.locator('.lobby-item[data-show]:not(.lobby-random)').count(), 0, 'first-layer entries never select a film');
+  const before = await page.evaluate(key => localStorage.getItem(key), CHOICE_KEY);
+  await enter(page, 'kafra');
+  assert.equal(await page.locator('[data-show^="kafra:"]').count(), 12, 'Kafra films stay inside their folder');
+  assert.equal(await page.evaluate(key => localStorage.getItem(key), CHOICE_KEY), before, 'opening Kafra does not select a film');
+  await back(page);
+  await enter(page, 'guardians');
+  assert.deepEqual(await labels(page), ['七大罪', '北歐', '東方', '埃及', '三國', '戰國', '美索不達米亞', '英雄神話', '天使／惡魔']);
+  assert.equal(await page.locator('[data-group="kafra"]').count(), 0, 'Kafra is not a guardian subcategory');
+}
+it('Kafra is a separate first-layer folder, after guardians, with films inside', async () => {
+  await withFolderLobby(kafraTopFlow);
+}, 120000);
+
+it('kills moving Kafra back under guardians', async () => {
+  let applied = 0;
+  await assert.rejects(withFolderLobby(kafraTopFlow, {transform: (pathname: string, text: string) => {
+    if (pathname !== '/lobby-npc-registry.mjs') return text;
+    const root = "Object.freeze({id: 'guardians'}),\n  Object.freeze({id: 'kafra'}),";
+    const children = "listGroups([{id: 'sins'}, {id: 'cultures'}], options)";
+    assert.ok(text.includes(root) && text.includes(children), 'both hierarchy mutation anchors exist');
+    applied++;
+    return text.replace(root, "Object.freeze({id: 'guardians'}),").replace(children, "listGroups([{id: 'sins'}, {id: 'cultures'}, {id: 'kafra'}], options)");
+  }}), error => error instanceof assert.AssertionError);
+  assert.ok(applied > 0, 'mutated hierarchy reached the real browser');
+}, 120000);
+
 async function folderFlow(page: Page) {
   const groups = await page.evaluate<Group[]>(`(async () => (await import('/lobby-npc-registry.mjs')).listGroups())()`);
   assert.deepEqual(groups.map(group => group.label), FOLDER_LABELS, 'registry names only the three categories');
