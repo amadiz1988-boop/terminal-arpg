@@ -18,6 +18,9 @@ const cases = [
   ['lost-transform', 'return route.fulfill(responseFor(request.url(), transform));', 'return route.fulfill(responseFor(request.url()));'],
   ['implicit-context-leak', 'finally { await context.close(); }', 'finally { /* leaked owned context */ }'],
   ['server-leak', 'server.close(error => error ? reject(error) : resolve())', 'resolve(server.unref())'],
+  ['no-acquisition-evidence', "console.error('[browser-fixture] original acquisition failure:', error);", 'void error;'],
+  ['mask-acquisition-error', "console.error('[browser-fixture] acquisition cleanup failure:', cleanup);", 'throw cleanup;'],
+  ['no-acquisition-cleanup', 'if (shared) {', 'if (false) {'],
 ];
 
 for (const [name, from, to] of cases) {

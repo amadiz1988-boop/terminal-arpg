@@ -52,10 +52,16 @@ export async function startDashboardServer(transform) {
 
 export async function createDashboardFixture(transform) {
   // Acquire the browser first: launch rejection cannot leave a listening server behind.
-  const shared = await chromium.launch();
-  let server;
-  try { server = await startDashboardServer(transform); }
-  catch (error) { await shared.close(); throw error; }
+  let shared, server;
+  try { shared = await chromium.launch(); server = await startDashboardServer(transform); }
+  catch (error) {
+    console.error('[browser-fixture] original acquisition failure:', error);
+    if (shared) {
+      try { await shared.close(); }
+      catch (cleanup) { console.error('[browser-fixture] acquisition cleanup failure:', cleanup); }
+    }
+    throw error;
+  }
   const origin = `http://127.0.0.1:${server.address().port}`, contexts = new Set();
   const browser = {
     async newContext(options) {

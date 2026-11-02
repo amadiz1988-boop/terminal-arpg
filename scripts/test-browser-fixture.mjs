@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import http from 'node:http';
+import {createRequire} from 'node:module';
+const require = createRequire(import.meta.url), {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
 // Playwright's documented worker browser / isolated context contract. These tests exercise
 // the harness transport, not player behaviour; the existing mutation expectations stay intact.
@@ -115,6 +118,23 @@ test('browser newPage owns its context until page close', {timeout: 60000}, asyn
     assert.equal(closed, true);
   } finally { await resource.close(); }
 });
+
+for (const stage of ['browser', 'server']) {
+  test(`acquisition failure at ${stage} retains original evidence and closes acquired resources`, {timeout: 10000}, async t => {
+    const original = new Error(stage + ' acquisition failed'), cleanup = new Error('cleanup also failed'), events = [];
+    let closes = 0;
+    t.mock.method(console, 'error', (...args) => events.push(args));
+    t.mock.method(chromium, 'launch', async () => {
+      if (stage === 'browser') throw original;
+      return {async close() { closes++; throw cleanup; }};
+    });
+    t.mock.method(http.Server.prototype, 'listen', () => { throw original; });
+    await assert.rejects(browserFixture.createDashboardFixture(), caught => caught === original);
+    assert.equal(closes, stage === 'server' ? 1 : 0);
+    assert.ok(events.some(args => args.includes(original)), 'setup error remains visible before a mutation validator runs');
+    if (stage === 'server') assert.ok(events.some(args => args.includes(cleanup)), 'cleanup failure remains visible too');
+  });
+}
 
 test('server disposal still completes when browser cleanup reports an error', {timeout: 60000}, async t => {
   const {createDashboardFixture} = await fixture();
