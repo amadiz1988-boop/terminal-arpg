@@ -1,3 +1,12 @@
+## 2026-11-02 12:09:11 (UTC+8) G8L-211 CI NAVIGATION FIX — PR #516
+
+- 工作：只改 scripts/lib/lobby-subject-check.mjs 的共用 choose（+5/-2）；有界逐層回根後，七大罪走守護神→七大罪→角色，NPC仍美容／組隊→version。原精確角色、像素、cover、影片ready斷言及timeout不變；無產品碼／素材／storage變更。
+- 分支：fix/G8L-211-lobby-folder-order；head 4f0cf9096f25ea2d720880eddef5076d00ac0969 已普通push並ls-remote核對；PR #516 OPEN、ci標籤保留，body已補最新證據與D31路徑遷移。origin/main e09ab1b87、merge Already up to date，#514已包含。
+- 測試：改前真實30000ms TimeoutError等根層七大罪，與run41383951380/job125081543356同點；改後subject browser三viewport＋legacy PASS、NPC subject單worker3/3 PASS（9.18s）、subject mutations單concurrency13/13 killed／0skip（62.03s）、lint／budget／diff rc0。先baseline綠才解讀mutants；無sleep／retry／timeout放寬。git grep 142命中行完整盤點，僅共用choose需遷移，其餘browser helper已三層或非根層導航。
+- 證據：E:/codex-task-data/g211-lobby-folder-order/{REPORT.md,ALL-GATES.md,ci-fix-red.log,ci-fix-subject-green.log,ci-fix-draconia-subject.log,ci-fix-subject-mutations.log,ci-fix-browser-audit-grep.txt}。本輪只3個直接consumer，不跑完整npm/notify/localci；上輪702案與十圖按原SHA沿用，不冒稱新head重拍或全套CI綠。
+- 原廠：重新親讀rAthena stylist:25-32、warper:26-33,72-100及roBrowser NpcMenu:166-196，沿用逐層menu，僅Web測試DOM路徑必要適配，不直接灌choice。
+- 安全／下一步：未部署、未合PR、未啟rAthena或隔離runtime、未碰DB/conf、未停止他人程序、不force push；完整新CI待驗，中控複審。無Linear connector，未留言，交中控同文同步。全專案進行中分支數未確認，產品commit無未推送。日誌自身commit/push尚待執行，結果另報，不補造START。
+
 ## 2026-11-02 11:44:34 (UTC+8) G8L-211 CI ANSI FIX — PR #515
 
 - 工作：只修 tests/ops/command-pending-rearm-mutants.test.ts 兩處 child env，NO_COLOR=1、FORCE_COLOR=0；三變異同樣處理，產品碼、所有指定AssertionError/rc/工具錯誤拒收斷言不動。1 file／3 insertions／2 deletions。
