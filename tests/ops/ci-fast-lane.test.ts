@@ -134,7 +134,7 @@ describe('ci.yml fast lane then parallel lanes: nothing that ran before is dropp
     expect(lanes.if).toMatch(/needs\.fast\.result == 'success'/);
     expect(lanes.if).toMatch(/needs\.fast\.outputs\.mode == 'full'/);
     expect(lanes.if).toMatch(/github\.event_name == 'push'/);
-    expect(String(lanes.strategy?.['fail-fast'])).toContain("github.event_name == 'pull_request'");
+    expect(lanes.strategy?.['fail-fast']).toBe(false);
   });
 
   it('the two lanes are complementary halves: every notify shard and every vitest shard runs exactly once', () => {
