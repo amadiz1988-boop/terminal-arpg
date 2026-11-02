@@ -1,4 +1,4 @@
-import { auctionReadQuery, decodeAuctionRows } from './auction-read-model.mjs';
+import { auctionReadQuery, decodeAuctionRows, MAX_AUCTION_READ_ROWS } from './auction-read-model.mjs';
 import { getRoAssetPublicSnapshot } from './ro-asset-resolver.mjs';
 import { createAuctionWebStore, createAuctionWebHandlers } from './auction-web-store.mjs';
 import { createWebOwnCommandAdmission, webOwnRefuse } from './web-own-command-admission.mjs';
@@ -45,9 +45,18 @@ export function createAuctionService({ sql, pool, character, wake, push, executo
     async summary(account) { validate(account); return (await rows(auctionReadQuery(account, 'mailSummary')))[0]; },
     async snapshot(account, filter = {}) {
       validate(account);
-      const items = catalog(), cid = account.characterId, aid = account.accountId;
+      const cid = account.characterId, aid = account.accountId;
       const offset = Number(filter.offset ?? 0);
       if (!Number.isSafeInteger(offset) || offset < 0 || offset > 100000) error('AUCTION_PAGE_INVALID', 422);
+      if (filter.sections !== undefined) {
+        if (!Array.isArray(filter.sections) || filter.sections.length !== 3 || !['mail', 'attachments', 'mailSummary'].every(section => filter.sections.includes(section))) error('AUCTION_SECTION_INVALID', 422);
+        // O5(b): an open mailbox hint reads only its bounded mail page, not the market or character.
+        const [mail, mailSummary] = await Promise.all(['mail', 'mailSummary'].map(section => rows(auctionReadQuery(account, section, {limit: MAX_AUCTION_READ_ROWS, offset: section === 'mail' ? offset : 0}))));
+        const mailIds = mail.map(m => String(m.id));
+        const attachments = mailIds.length ? await rows(auctionReadQuery(account, 'attachments', {limit: MAX_AUCTION_READ_ROWS, mailIds})) : [];
+        return {accountId: aid, charId: cid, mail, attachments, mailSummary, items: catalog(), fetchedAt: Date.now()};
+      }
+      const items = catalog();
       const f = filter.market || {}, o = filter.orders || {};
       if (![f, o].every((v) => v && typeof v === 'object' && !Array.isArray(v)) ||
           (f.cards !== undefined && !Array.isArray(f.cards))) error('AUCTION_FILTER_INVALID', 422);
@@ -63,18 +72,16 @@ export function createAuctionService({ sql, pool, character, wake, push, executo
         (!['weapon', 'armor'].includes(items[id].kind) || (!v.itemIdentity.refine && !v.itemIdentity.cards?.some(Boolean))))) : orderIds;
       const sections = ['market', 'orders', 'myListings', 'myOrders', 'mail', 'mailSummary'];
       const values = await Promise.all(sections.map((section) => rows(auctionReadQuery(account, section, {
-        limit: 100, offset: ['market', 'orders', 'mail', 'attachments'].includes(section) ? offset : 0,
+        limit: MAX_AUCTION_READ_ROWS, offset: ['market', 'orders', 'mail', 'attachments'].includes(section) ? offset : 0,
         ...(section === 'market' ? { itemIds: marketIds, refineMin: gear ? Number(f.refineMin || 0) : 0, noCard: gear && !!f.noCard,
           cardIds: gear ? (f.cards || []).map(Number) : [], freeSlot: gear && !!f.freeSlot, slotCounts: Object.fromEntries(ids.map((id) => [id, items[id].slots])), sortBy: f.sort } : {}),
         ...(section === 'orders' ? { itemIds: orderSelection, sortBy: o.sort } : {}),
       }))));
       const data = Object.fromEntries(sections.map((s, i) => [s, values[i]]));
       const mailIds = data.mail.map((m) => String(m.id));
-      if (mailIds.some((id) => !/^[0-9]+$/.test(id))) error('MAIL_ID_INVALID');
       // Page attachments with their mails. Native currently creates one per
       // mail; the independent total still guards the all-claim button.
-      data.attachments = mailIds.length ? await rows(auctionReadQuery(account, 'attachments', { limit: 100 })
-        .replace(`m.dest_char_id=${cid}`, `m.dest_char_id=${cid} AND m.mail_id IN (${mailIds.join(',')})`)) : [];
+      data.attachments = mailIds.length ? await rows(auctionReadQuery(account, 'attachments', { limit: MAX_AUCTION_READ_ROWS, mailIds })) : [];
       const cardQueries = [0,1,2,3].map((i) => `SELECT l.listing_id,l.nameid,COALESCE(JSON_EXTRACT(l.item_json,'$.cards[${i}]'),0) AS card_id FROM g8l_auction_listing l WHERE l.state='ACTIVE' AND l.expires_at>UNIX_TIMESTAMP()`);
       data.marketCards = await rows(`SELECT HEX(JSON_OBJECT('itemId',nameid,'cardId',card_id,'count',COUNT(DISTINCT listing_id))) FROM (${cardQueries.join(' UNION ALL ')}) cards WHERE card_id>0 GROUP BY nameid,card_id`);
       const watches = await rows(`SELECT HEX(JSON_OBJECT('kind',w.kind,'id',CAST(w.target_id AS CHAR))) FROM web_auction_watch w JOIN \`char\` c ON c.char_id=w.char_id WHERE c.account_id=${aid} AND c.char_id=${cid} ORDER BY w.target_id DESC`);
@@ -85,7 +92,7 @@ export function createAuctionService({ sql, pool, character, wake, push, executo
         if (targets.some((id) => !/^[0-9]+$/.test(id)) || targets.length > 10) error('WATCH_READ_INVALID');
         if (!targets.length) continue;
         const alias = kind === 'market' ? 'l' : 'o', key = kind === 'market' ? 'listing_id' : 'order_id';
-        const query = auctionReadQuery(account, kind === 'market' ? 'myListings' : 'myOrders', { limit: 100 })
+        const query = auctionReadQuery(account, kind === 'market' ? 'myListings' : 'myOrders', { limit: MAX_AUCTION_READ_ROWS })
           .replace(kind === 'market' ? `l.seller_char_id=${cid} AND l.seller_account_id=${aid}` : `o.buyer_char_id=${cid} AND o.buyer_account_id=${aid}`, `${alias}.${key} IN (${targets.join(',')})`);
         const watched = await rows(query);
         watched.forEach((row) => { if (!row.own) delete row.depositRemaining; });

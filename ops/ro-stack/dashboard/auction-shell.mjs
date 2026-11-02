@@ -1,4 +1,5 @@
 import {registerServiceEntry} from './service-entry.mjs';
+import {mailHintSummary} from './auction-client.mjs';
 
 // G8L-112: the World Tree auction card uses the same shared service entry as Merchant/Refine/Kafra/
 // Card Synthesis (registerServiceEntry below -> ServiceEntrySession.enter -> Native service_enter, which stops
@@ -20,8 +21,16 @@ function applyMailSummary({ count, unread } = {}) {
   if (badge) badge.textContent = count >= 100 ? '!' : unread > 0 ? '●' : '';
   window.dispatchEvent(new CustomEvent('auction:mail-summary', {detail:{count, unread}}));
 }
-// TODO(#55): mail pushes carry both summary and mailbox snapshot, never a GET hint.
-window.addEventListener('native:mail', ({detail}) => applyMailSummary(detail?.summary));
+// TODO(#55): summary/snapshot pushes remain authoritative; bare hints only light the badge.
+// U2 O5(b): only an open mail panel debounces a hint into one existing load().
+function applyMailEvent(detail) {
+  if (detail?.summary) { applyMailSummary(detail.summary); return; }
+  const data = document.querySelector('#game')?.dataset;
+  const summary = mailHintSummary(detail, {count: Number(data?.auctionMailCount), unread: Number(data?.auctionMailUnread)});
+  if (summary) applyMailSummary(summary);
+}
+window.addEventListener('native:mail', ({detail}) => applyMailEvent(detail));
+window.addEventListener('auction:mail-loaded', ({detail}) => applyMailSummary(detail));
 export function openAuction(tab = 'market') {
   location.assign('/poc/auction-v1/live.html?tab=' + (tab === 'mail' ? 'mail' : 'market'));
 }

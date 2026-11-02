@@ -10,6 +10,12 @@ function captureOwner() {
   const writer = globalThis.stateWriter, token = writer?.token();
   return () => globalThis.stateWriter === writer && writer?.token() === token && writer?.isCurrent?.() !== false;
 }
+// Native's mail edge carries no count: repeated hints only establish a lower bound.
+export function mailHintSummary(detail, summary = {}) {
+  if (!(typeof detail?.mid === 'string' && /^\d{1,20}$/.test(detail.mid)) && !(Number.isSafeInteger(detail?.lost) && detail.lost > 0)) return null;
+  const atLeastOne = value => Number.isSafeInteger(value) && value > 0 ? value : 1;
+  return {...summary, count: atLeastOne(summary.count), unread: atLeastOne(summary.unread)};
+}
 export const safeId = (value) => {
   if (!/^[0-9]+$/.test(String(value)) || !Number.isSafeInteger(Number(value))) throw new Error('AUCTION_ID_OUT_OF_RANGE');
   return Number(value);
@@ -143,11 +149,17 @@ export function createAuctionClient({ fetcher = stateFetch, storage = sessionSto
     if (!response.ok) throw Object.assign(new Error(data.code || data.error || `HTTP_${response.status}`), {status: response.status, code: data.code ?? data.error, data, acceptanceUnknown});
     return data;
   }
-  async function refresh(next = filter, {signal} = {}) {
+  async function refresh(next = filter, {signal, sections} = {}) {
     filter = structuredClone(next); const serial = ++latestRead, life = generation, owner = captureOwner();
-    const value = await request('/api/auction/snapshot?filter=' + encodeURIComponent(JSON.stringify(next)), null, signal);
+    const value = await request('/api/auction/snapshot?filter=' + encodeURIComponent(JSON.stringify(sections ? {...next, sections} : next)), null, signal);
     if (life !== generation || !owner() || signal?.aborted) return null;
-    if (serial === latestRead) { raw = value; observeMetadata(); }
+    if (sections && raw && (value.charId !== raw.charId || value.accountId !== raw.accountId)) return null;
+    if (serial === latestRead) {
+      raw = sections ? {...(raw ?? {consistent: false, market: [], myListings: [], orders: [], myOrders: [], inventory: [], watches: [], watchListings: [], watchOrders: []}),
+        accountId: value.accountId, charId: value.charId, mail: value.mail, attachments: value.attachments, mailSummary: value.mailSummary,
+        items: {...raw?.items, ...value.items}, fetchedAt: value.fetchedAt} : value;
+      observeMetadata();
+    }
     return raw;
   }
   function acceptPush(snapshot) {
@@ -270,6 +282,16 @@ export function createAuctionClient({ fetcher = stateFetch, storage = sessionSto
     get raw() { return raw; }, get pending() { return raw ? pending() : null; },
     get following() { return !!active && !active.signal.aborted; },
     acceptPush, detach, setUpdate(callback) { update = callback; },
+    acceptMailEvent(detail) {
+      if (detail?.snapshot) return acceptPush(detail.snapshot);
+      if (!raw) return false;
+      const summary = detail?.summary;
+      const next = summary ? [summary.count, summary.unread].every(n => Number.isSafeInteger(n) && n >= 0)
+        ? {...raw.mailSummary?.[0], ...summary} : null : mailHintSummary(detail, raw.mailSummary?.[0]);
+      if (!next) return false;
+      raw.mailSummary = [next];
+      return true;
+    },
     get pendingText() { return raw ? pendingText() : null; }, refresh, reconcile,
     async sendText(fields) {
       if (!raw) throw new Error('login_required');

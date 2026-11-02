@@ -1,5 +1,7 @@
 import { resolveItemAsset } from './ro-asset-resolver.mjs';
 
+// Existing Web read-model page ceiling; not the Native inbox/attachment capacity.
+export const MAX_AUCTION_READ_ROWS = 100;
 const integer = (v, min = 0) => Number.isSafeInteger(v) && v >= min;
 const json = (fields) => `HEX(JSON_OBJECT(${Object.entries(fields).map(([key, expression]) => `'${key}',${expression}`).join(',')}))`;
 const decimal = (column) => `CAST(${column} AS CHAR)`;
@@ -18,12 +20,14 @@ const order = {
 // Pure SELECT builder. account must be the authenticated sessionAccount value.
 // This module does not connect to a database, create a pool or write any table.
 // HEX JSON works with the Dashboard's existing tab/newline SQL transport.
-export function auctionReadQuery(account, section, { limit = 50, offset = 0, itemId = null, itemIds = null, refineMin = 0, cardIds = [], noCard = false, freeSlot = false, slotCounts = {}, sortBy = 'new', now = Math.floor(Date.now() / 1000) } = {}) {
-  if (!integer(account?.accountId, 1) || !integer(account?.characterId, 1) || !integer(limit, 1) || limit > 100 ||
+export function auctionReadQuery(account, section, { limit = 50, offset = 0, itemId = null, itemIds = null, mailIds = null, refineMin = 0, cardIds = [], noCard = false, freeSlot = false, slotCounts = {}, sortBy = 'new', now = Math.floor(Date.now() / 1000) } = {}) {
+  if (!integer(account?.accountId, 1) || !integer(account?.characterId, 1) || !integer(limit, 1) || limit > MAX_AUCTION_READ_ROWS ||
       !integer(offset) || offset > 100000 || !integer(now, 1) || (itemId !== null && !integer(itemId, 1)))
     throw new Error('AUCTION_READ_INVALID');
   if ((itemIds !== null && (!Array.isArray(itemIds) || itemIds.length > 50000 || itemIds.some((id) => !integer(id, 1)))) ||
       !integer(refineMin) || refineMin > 20 || !Array.isArray(cardIds) || cardIds.length > 100 || cardIds.some((id) => !integer(id, 1))) throw new Error('AUCTION_FILTER_INVALID');
+  if (mailIds !== null && (!Array.isArray(mailIds) || mailIds.length > MAX_AUCTION_READ_ROWS ||
+      mailIds.some(id => typeof id !== 'string' || !/^\d{1,20}$/.test(id)))) throw new Error('MAIL_ID_INVALID');
   const aid = account.accountId, cid = account.characterId;
   const owner = `EXISTS(SELECT 1 FROM \`char\` c WHERE c.char_id=${cid} AND c.account_id=${aid})`;
   let fields, table, where, sort;
@@ -63,6 +67,7 @@ export function auctionReadQuery(account, section, { limit = 50, offset = 0, ite
       uniqueId: decimal('a.unique_id'), itemJson: 'a.item_json', zeny: 'a.zeny', state: 'a.state', version: decimal('a.version'),
       frozen: 'EXISTS(SELECT 1 FROM g8l_auction_item_hold h WHERE h.unique_id=a.unique_id)' };
     table = 'g8l_mail_attachment a JOIN g8l_mail m ON m.mail_id=a.mail_id'; where = `m.dest_char_id=${cid}`; sort = 'a.attachment_id DESC';
+    if (mailIds !== null) where += mailIds.length ? ` AND m.mail_id IN (${mailIds.join(',')})` : ' AND 1=0';
   } else if (section === 'mailSummary') {
     return `SELECT ${json({ count: 'COUNT(*)', unread: 'COALESCE(SUM(m.is_read=0),0)',
       warning: 'COUNT(*)>=90', full: 'COUNT(*)>=100',

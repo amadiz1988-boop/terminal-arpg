@@ -55,7 +55,7 @@ async function open() {
   if (!owns()) return;
   push?.stop();
   push = connectServicePush({characterId: client.raw.charId, accountId: client.raw.accountId,
-    onMail: data => {if (owns() && data.snapshot && client.acceptPush(data.snapshot)) window.dispatchEvent(new Event('auction:native-update'));},
+    onMail: data => {if (owns() && client.acceptMailEvent(data)) window.dispatchEvent(new Event('auction:native-update'));},
     onService: data => {if (owns() && data.snapshot && client.acceptPush(data.snapshot)) window.dispatchEvent(new Event('auction:native-update'));},
     onTimeout: () => {if (owns()) {suspend('disconnected'); location.assign('/?disconnected=1');}},
     onTaken: () => { taken = true; suspend('taken'); document.querySelector('#auction').inert = true; },
