@@ -26,7 +26,8 @@ for (const [name, from, to] of mutations) it(`pending reconciliation mutant ${na
   const preload = '--import=data:text/javascript;base64,' + Buffer.from(hook).toString('base64');
   const child = spawnSync(process.execPath, ['--max-old-space-size=1024', preload, '--input-type=module', '--eval',
     "import {pendingRearmScenario} from './scripts/lib/pending-rearm-scenario.mjs'; await pendingRearmScenario();"],
-  {cwd: root, encoding: 'utf8', timeout: 90_000, maxBuffer: 2 * 1024 * 1024, windowsHide: true});
+  {cwd: root, encoding: 'utf8', timeout: 90_000, maxBuffer: 2 * 1024 * 1024, windowsHide: true,
+    env: {...process.env, NO_COLOR: '1', FORCE_COLOR: '0'}});
   const output = (child.stdout ?? '') + (child.stderr ?? '');
   console.log(`MUTANT ${name} rc=${child.status}\n${output}`);
   expect(child.error).toBeUndefined(); expect(child.signal).toBeNull();
@@ -59,7 +60,7 @@ it('pending reconciliation mutant remove-gone-trigger is killed by the real stre
       '--testNamePattern=accepted (NOT_RESIDENT|FORGET) gone reads a parked UUID once on the same live stream',
       '--reporter=verbose'],
     {cwd: root, encoding: 'utf8', timeout: 90_000, maxBuffer: 2 * 1024 * 1024, windowsHide: true,
-      env: {...process.env, NODE_OPTIONS: [process.env.NODE_OPTIONS ?? '', '--max-old-space-size=1024', ...(mutated ? [preload] : [])].join(' ')}});
+      env: {...process.env, NO_COLOR: '1', FORCE_COLOR: '0', NODE_OPTIONS: [process.env.NODE_OPTIONS ?? '', '--max-old-space-size=1024', ...(mutated ? [preload] : [])].join(' ')}});
     const output = (child.stdout ?? '') + (child.stderr ?? '');
     console.log(`${mutated ? 'MUTANT remove-gone-trigger' : 'CONTROL gone-trigger'} rc=${child.status}\n${output}`);
     expect(child.error).toBeUndefined(); expect(child.signal).toBeNull();
