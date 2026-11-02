@@ -15,7 +15,8 @@ for (const code of ['ERR_NO_BUFFER_SPACE', 'ERR_ADDRESS_IN_USE', 'ERR_CONNECTION
     let calls = 0;
     const events = [], error = new Error(`page.goto: net::${code}`);
     if (!code.startsWith('ERR_')) error.code = code;
-    const result = await withNetworkRetry(async () => { if (++calls === 1) throw error; return 'loaded'; }, event => events.push(event));
+    let result;
+    await assert.doesNotReject(async () => { result = await withNetworkRetry(async () => { if (++calls === 1) throw error; return 'loaded'; }, event => events.push(event)); });
     assert.equal(result, 'loaded');
     assert.equal(calls, 2);
     assert.equal(events.length, 1);
@@ -43,11 +44,13 @@ test('persistent resource failure stops at two attempts and retains the final er
   assert.equal(events.length, 1);
 });
 
-test('shared browser retains fresh contexts, same transformed bytes and one HTTP document connection', {timeout: 60000}, async () => {
+test('shared browser retains fresh contexts, same transformed bytes and HTTP documents without subresource requests', {timeout: 60000}, async () => {
   const {createDashboardFixture} = await fixture();
   const first = await createDashboardFixture((name, body) => name === 'top-bar.mjs' ? body + '\n// fixture-byte-marker' : body);
   let connections = 0;
+  const requests = [];
   first.server.on('connection', () => connections++);
+  first.server.on('request', request => requests.push(new URL(request.url, 'http://fixture').pathname));
   try {
     const a = await first.browser.newContext(), b = await first.browser.newContext();
     assert.equal(a.browser(), b.browser(), 'worker browser is shared');
@@ -57,10 +60,12 @@ test('shared browser retains fresh contexts, same transformed bytes and one HTTP
     await page.goto(url);
     assert.match(await (await response).text(), /fixture-byte-marker/);
     await page.evaluate(() => localStorage.setItem('fixture-only', 'one'));
-    assert.equal(connections, 1, 'subresources do not open TCP sockets');
+    assert.ok(connections >= 1, 'document uses real TCP');
+    assert.deepEqual(requests, ['/'], 'subresources never reach the HTTP sender');
     await other.goto(url);
     assert.equal(await other.evaluate(() => localStorage.getItem('fixture-only')), null);
-    assert.equal(connections, 2, 'each isolated context owns its document connection');
+    assert.ok(connections >= 2, 'isolated contexts own separate document connections');
+    assert.deepEqual(requests, ['/', '/'], 'only documents use HTTP, including across contexts');
     const real = await fetch(url + 'top-bar.mjs');
     assert.match(await real.text(), /fixture-byte-marker/, 'HTTP sender uses the same transform');
   } finally { await first.close(); }
@@ -93,7 +98,7 @@ for (const method of ['goto', 'reload']) {
         if (method === 'reload') await page.goto(url);
         const operation = () => method === 'goto' ? page.goto(url) : page.reload();
         if (retryable) {
-          await operation();
+          await assert.doesNotReject(operation);
           assert.equal(calls, 2);
           assert.equal(events.length, 1);
           assert.equal(events[0][1].error, error);
@@ -135,6 +140,17 @@ for (const stage of ['browser', 'server']) {
     if (stage === 'server') assert.ok(events.some(args => args.includes(cleanup)), 'cleanup failure remains visible too');
   });
 }
+
+test('cleanup failure retains a reported primary assertion as cause and still rejects', {timeout: 60000}, async t => {
+  const resource = await browserFixture.createDashboardFixture(), context = await resource.browser.newContext();
+  const browser = context.browser(), close = browser.close.bind(browser);
+  const primary = new assert.AssertionError({message: 'primary behavior failure'}), cleanup = new Error('cleanup failure');
+  t.mock.method(console, 'error', () => {});
+  t.mock.method(browser, 'close', async () => { await close(); throw cleanup; });
+  resource.report(primary);
+  await assert.rejects(resource.close(), caught => caught instanceof AggregateError && caught.cause === primary && caught.errors.includes(cleanup));
+  assert.equal(resource.server.listening, false);
+});
 
 test('server disposal still completes when browser cleanup reports an error', {timeout: 60000}, async t => {
   const {createDashboardFixture} = await fixture();

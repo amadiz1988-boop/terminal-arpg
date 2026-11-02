@@ -63,6 +63,7 @@ export async function createDashboardFixture(transform) {
     throw error;
   }
   const origin = `http://127.0.0.1:${server.address().port}`, contexts = new Set();
+  let primaryFailure;
   const browser = {
     async newContext(options) {
       const context = await shared.newContext(options);
@@ -94,7 +95,7 @@ export async function createDashboardFixture(transform) {
   };
   return {
     browser, server,
-    report(error) { console.error('[browser-fixture] original check failure:', error); },
+    report(error) { primaryFailure = error; console.error('[browser-fixture] original check failure:', error); },
     async close() {
       const results = await Promise.allSettled([...contexts].map(context => context.close()));
       results.push(...await Promise.allSettled([
@@ -102,7 +103,7 @@ export async function createDashboardFixture(transform) {
         shared.close(),
       ]));
       const errors = results.filter(result => result.status === 'rejected').map(result => result.reason);
-      if (errors.length) throw new AggregateError(errors, 'browser fixture context cleanup failed');
+      if (errors.length) throw new AggregateError(errors, 'browser fixture context cleanup failed', {cause: primaryFailure});
     },
   };
 }
