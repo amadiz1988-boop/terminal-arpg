@@ -2,6 +2,7 @@ import { open, readFile, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { etagMatches } from './dashboard/service-entry-media-http.mjs';
+import { runtimeDocUrl } from './gacha-media.mjs';
 
 export const AUCTION_ASSET_PATH = '/api/auction/assets/';
 export function auctionAssetHtml(content) {
@@ -48,7 +49,7 @@ export async function handleAuctionAssetRequest(request, response, account, rela
 }
 export async function serveAuctionMedia(request, response, relative, root = process.env.G8L_AUCTION_ASSET_ROOT, io = auctionFileIo) {
   if (!root) throw Object.assign(new Error('AUCTION_PRIVATE_ASSETS_NOT_ADMITTED'), { status: 503 });
-  const record = JSON.parse(await readFile(new URL('../../docs/project-control/world-tree-auction-v1-private-assets.json', import.meta.url), 'utf8'));
+  const record = JSON.parse(await readFile(runtimeDocUrl('auctionRecord'), 'utf8'));
   const files = new Map(record.files.map((file) => [file.path, file]));
   const entry = files.get(relative);
   if (!entry) throw Object.assign(new Error('auction_asset_not_found'), { status: 404 });

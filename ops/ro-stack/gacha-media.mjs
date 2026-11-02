@@ -12,7 +12,25 @@ const etagMatches = (header, etag) => String(header ?? '').split(',').some(item 
 // SHA-256 against that record, so a drifted or substituted file fails closed with 503 and sends no ETag.
 // The ETag is the record sha256 of the bytes that just matched. Logged-in only: private, no-cache, so a
 // shared cache never stores them and every reuse revalidates (RFC 9111 §5.2.2.1, §5.2.2.4).
-export const GACHA_ASSET_RECORD = new URL('../../docs/project-control/world-tree-gacha-v1-private-assets.json', import.meta.url);
+// Repository fs-read SSOT. Kept in this built-in-only module because the pinned
+// KRM media runner deliberately stages only this module and its gacha record.
+export const RUNTIME_FS_READS = Object.freeze({
+  items: '../../docs/ro-asset-index/items.json',
+  equipment: '../../docs/ro-asset-index/equipment.json',
+  skills: '../../docs/ro-asset-index/skills.json',
+  monsters: '../../docs/ro-asset-index/monsters.json',
+  npcs: '../../docs/ro-asset-index/npcs.json',
+  maps: '../../docs/ro-asset-index/maps.json',
+  paperDoll: '../../docs/ro-asset-index/paper-doll.json',
+  gachaRecord: '../../docs/project-control/world-tree-gacha-v1-private-assets.json',
+  auctionRecord: '../../docs/project-control/world-tree-auction-v1-private-assets.json',
+  testFixtures: '../../docs/project-control/canonical-test-fixtures.json',
+});
+export function runtimeDocUrl(key) {
+  if (!Object.hasOwn(RUNTIME_FS_READS, key)) throw Error('RUNTIME_FS_READ_UNREGISTERED: ' + key);
+  return new URL(RUNTIME_FS_READS[key], import.meta.url);
+}
+export const GACHA_ASSET_RECORD = runtimeDocUrl('gachaRecord');
 export const defaultGachaAssetRoot = () =>
   process.env.GACHA_PRIVATE_ASSET_ROOT || fileURLToPath(new URL('./gacha-private-assets/', import.meta.url));
 
