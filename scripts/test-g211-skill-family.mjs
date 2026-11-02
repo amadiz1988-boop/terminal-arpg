@@ -1,6 +1,9 @@
 // Native skill facts through the public consumer interfaces. PLAN §2/§5, RA clif_skillinfo.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
+import '../ops/ro-stack/dashboard/skill-family.js';
 import '../ops/ro-stack/dashboard/state-delta.js';
 import {createLiveProjection} from '../ops/ro-stack/pa-live-projection.mjs';
 import '../ops/ro-stack/dashboard/state-apply.js';
@@ -8,6 +11,20 @@ import {createPushReadModel} from '../ops/ro-stack/dashboard-push-read-model.mjs
 import {harness as appHarness, accept, flush} from './test-g211-fix6-app.mjs';
 const SD = globalThis.StateDelta;
 const sk = (rows, reset = false, more = false, removed = []) => ({reset, rows, removed, more});
+test('core without skill-family loads and handles ordinary frames, but skill use explicitly throws', {timeout: 10000}, () => {
+  const ctx = vm.createContext({setTimeout, clearTimeout});
+  assert.doesNotThrow(() => vm.runInContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), ctx));
+  const applied = [];
+  let client;
+  assert.doesNotThrow(() => {
+    client = ctx.StateDelta.createDeltaClient({apply: p => applied.push(p), fullState() {}, reconnect() {}});
+    client.handle('full', {cid: 7, epoch: 'e', seq: 1, f: {hp: [10, 20]}});
+    client.handle('delta', {cid: 7, epoch: 'e', seq: 2, f: {hp: [11, 20]}});
+  });
+  assert.equal(applied.at(-1).character.hp, 11);
+  assert.throws(() => client.handle('delta', {cid: 7, epoch: 'e', seq: 3, f: {sk: sk([[1, 0, true]], true)}}), /missing skill-family\.js/);
+  assert.throws(() => client.authoritative({derived: {skills: [{id: 1, level: 9, up: true}]}}), /missing skill-family\.js/);
+});
 function consumers() {
   let state = {character: {charId: 7}, derived: {}}, position;
   const repairs = [], applied = [];

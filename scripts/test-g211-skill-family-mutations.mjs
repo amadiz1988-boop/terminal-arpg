@@ -14,9 +14,10 @@ function uiMutation(anchor, injected) {
     return text.replace(anchor, ${JSON.stringify(injected)}); }) {`;
 }
 const mutations = [
+  ['missing-helper-silently-ignored', "readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8')", "readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8').replace(\"throw new Error('StateDelta missing skill-family.js');\", \"return {createSkillController() { return {delta() {}, authoritative: body => body}; }};\")", 'core without skill-family', '/test-g211-skill-family.mjs'],
   ['cold-authority-mutates-input', 'character: {...stripped.character}, derived: {...stripped.derived}', 'character: stripped.character, derived: stripped.derived', 'cold authority is pure'],
-  ['cold-shape-adds-empty-derived', "if (!['character', 'derived'].some(part => skillKeys.some(key => Object.hasOwn(body[part] ?? {}, key)))) return body;", "if (!['character', 'derived'].some(part => skillKeys.some(key => Object.hasOwn(body[part] ?? {}, key)))) return {...body, derived: body.derived ?? {}};", 'old Native without skills'],
-  ['unready-gap-extra-render', 'if (!clear && !wasReady) return;', 'void wasReady;', 'old Native without skills'],
+  ['cold-shape-adds-empty-derived', 'const withoutSkillFacts = body => hasSkillFacts(body) ? skillFamily().withoutSkillFacts(body) : body;', 'const withoutSkillFacts = body => hasSkillFacts(body) ? skillFamily().withoutSkillFacts(body) : {...body, derived: body.derived ?? {}};', 'old Native without skills', '/dashboard/state-delta.js'],
+  ['unready-gap-extra-render', 'if (!clear && !wasReady) return null;', 'void wasReady;', 'old Native without skills'],
   ['unavailable-points-label', 'export async function startServer(transform = (_name, text) => text) {', uiMutation("derived?.skillPoint ?? c.skillPoint ?? '—'", 'derived?.skillPoint ?? c.skillPoint'), 'missing Native points render', '/top-bar-browser-checks.mjs'],
   ['hunt-handle-presentation', 'export async function startServer(transform = (_name, text) => text) {', uiMutation('skills: skillPresentationRows(),', 'skills: lastState?.derived?.skills ?? [],'), 'numeric Native rows preserve', '/top-bar-browser-checks.mjs'],
   ['passive-handle-presentation', 'export async function startServer(transform = (_name, text) => text) {', uiMutation('    skillPresentationRows()\n      .filter', '    (lastState?.derived?.skills ?? [])\n      .filter'), 'numeric Native rows preserve', '/top-bar-browser-checks.mjs'],
@@ -43,15 +44,15 @@ const mutations = [
   ['receipt-field-truth', "const app = read('app.js');", appMutation('    const outcome = bus.outcome(settled);', '    if (settled.receipt) { lastState.derived.skills[0].level = settled.receipt.level; lastState.derived.skillPoint = settled.receipt.points; } const outcome = bus.outcome(settled);'), 'real skill click', '/test-g211-fix6-app.mjs'],
   ['tt-required-dirty-ignored', "if (index > 0 && ['skills', 'jobChange'].some(cell => !got.includes(cell)))", 'if (false)', 'TT skill B2', '/g211-tt/runner.mjs'],
   ['tt-skill-prefix-published', '{reset: true, rows: [[65000, 0, true]], removed: [], more: true}', '{reset: true, rows: [[65000, 0, true]], removed: [], more: false}', 'TT skill B2', '/g211-tt/runner.mjs'],
-  ['native-full-drops-stage', 'vm.runInContext(mutateDelta(readRepo(STATE_DELTA_FILE)), ctx);', "vm.runInContext(mutateDelta(readRepo(STATE_DELTA_FILE).replace('if (!consecutive) skills.reset(!sameScope);', 'skills.reset(!sameScope);')), ctx);", 'fixed Native producer transcript', '/g211-tt/page.mjs'],
+  ['native-full-drops-stage', "vm.runInContext(readRepo('ops/ro-stack/dashboard/skill-family.js'), ctx);", "vm.runInContext(readRepo('ops/ro-stack/dashboard/skill-family.js').replace('if (!consecutive) skills.reset(!sameScope);', 'skills.reset(!sameScope);'), ctx);", 'fixed Native producer transcript', '/g211-tt/page.mjs'],
   ['native-server-drops-baseline', "if (Object.hasOwn(f, 'sk')) skill.accept(f.sk);", 'void 0;', 'fixed Native producer transcript', '/pa-live-projection.mjs'],
   ['native-server-drops-delta', "if (Object.hasOwn(event.f, 'sk')) entry.skill.accept(event.f.sk);", 'void 0;', 'fixed Native producer transcript', '/pa-live-projection.mjs'],
   ['fresh-points-removal', "else projected.removed.push(['character', 'skillPoint'], ['derived', 'skillPoint']);", 'else void 0;', 'ordinary full retains Native points'],
   ['ordinary-full-points', "if (sameScope && Object.hasOwn(hot?.derived ?? {}, 'skillPoint'))", 'if (false)', 'ordinary full retains Native points'],
   ['server-skill-echo', "for (const key of ['skills', 'skillsReady', 'basicSkillLevel', 'basicSkillUpgradable', 'skillPoint']) delete result[key];", '', 'server read model strips', '/dashboard-push-read-model.mjs'],
-  ['cold-fence', "body = skillAuthority(body, Number(body.character?.charId ?? cid) === Number(cid) ? hot : null);", 'body = body;', 'late cold response'],
+  ['cold-fence', "if (skills || hasSkillFacts(body)) body = skillState().authoritative(body);", 'if (skills || hasSkillFacts(body)) body = body;', 'late cold response'],
   ['basic-alias-removal', "removed: basic ? [] : [['derived', 'basicSkillLevel'], ['derived', 'basicSkillUpgradable']]", 'removed: []', 'committed Basic aliases'],
-  ['equal-full-resets', "if (sameIdentity && data.seq === last) return 'full';", 'void 0;', 'scope and sequence fences'],
+  ['equal-full-resets', "if (epoch === data.epoch && cid === data.cid && data.seq <= last) return data.seq === last ? 'full' : 'dup';", 'void 0;', 'scope and sequence fences'],
   ['gap-keeps-stage', 'if (!consecutive) skills.reset(!sameScope);', 'if (!sameScope) skills.reset();', 'scope and sequence fences'],
   ['full-loses-authority', "projectSkills(projected, Object.hasOwn(f, 'sk') ? skills.accept(f.sk) : skills.view());", "if (Object.hasOwn(f, 'sk')) projectSkills(projected, skills.accept(f.sk));", 'consecutive ordinary full'],
   ['accept-invalid-up', "typeof row[2] !== 'boolean'", 'false', 'malformed skill'],
@@ -69,7 +70,10 @@ function runCase(caseName, hook) {
     new URL('./test-g211-skill-family.mjs', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')],
     {encoding: 'utf8', timeout: 90000, maxBuffer: 2 * 1024 * 1024, env: childEnv});
 }
-for (const [name, from, to, caseName, target = '/dashboard/state-delta.js'] of mutations) test(`skill mutant ${name}`, {timeout: 240000}, () => {
+const helperMutations = new Set(['cold-authority-mutates-input', 'cold-shape-adds-empty-derived', 'unready-gap-extra-render',
+  'ready-delta-overflow', 'fresh-points-removal', 'ordinary-full-points', 'basic-alias-removal', 'gap-keeps-stage',
+  'full-loses-authority', 'accept-invalid-up', 'overflow', 'cross-fragment-duplicate', 'drop-removed', 'lv-zero', 'early-commit']);
+for (const [name, from, to, caseName, target = helperMutations.has(name) ? '/dashboard/skill-family.js' : '/dashboard/state-delta.js'] of mutations) test(`skill mutant ${name}`, {timeout: 240000}, () => {
   if (!controls.has(caseName)) {
     const control = runCase(caseName), output = control.stdout + control.stderr;
     assert.ifError(control.error); assert.equal(control.status, 0, `unmutated control failed:\n${output}`);

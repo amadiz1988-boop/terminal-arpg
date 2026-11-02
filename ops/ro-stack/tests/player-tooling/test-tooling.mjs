@@ -45,6 +45,7 @@ export function defaultProtocolDefinitions(inventory) {
     'renderAfkStatus', 'setAfkStatus', 'afkStatusLabel', 'afkStatusSupplyPhases', 'afkStatusSupplyStages',
     'afkStatusLabels', 'writeAfkStatus', 'afkLabelHold'];
   const requireDashboard = process.getBuiltinModule('node:module').createRequire(import.meta.url);
+  requireDashboard('../../dashboard/skill-family.js');
   requireDashboard('../../dashboard/state-delta.js');
   requireDashboard('../../dashboard/state-delta-view.js');
   const stateBindings = () => ({ lastState: { character: { charId: 1 }, derived: { domainRevisions: { inventory: 10 } } },

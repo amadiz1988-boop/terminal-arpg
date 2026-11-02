@@ -348,6 +348,7 @@ const browserFiles = [
   "service-push.mjs",
   "side-rail.css",
   "side-rail.mjs",
+  "skill-family.js",
   "skill-tree-layouts.json",
   "skill-ui-assets.json",
   "state-apply.js",

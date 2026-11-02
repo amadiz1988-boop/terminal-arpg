@@ -1,4 +1,5 @@
 // Standalone service pages share the Dashboard's push protocol and recovery rules.
+import './skill-family.js';
 import './state-delta.js';
 import './command-tracking.js';
 import './state-delta-commands.js';

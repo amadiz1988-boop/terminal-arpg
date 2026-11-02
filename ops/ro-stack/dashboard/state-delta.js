@@ -1,6 +1,13 @@
 // G8L-211: client logic for the pushed full/delta/resync stream (classic script,
 // exposes globalThis.StateDelta). Pure of DOM so it is testable under node:vm.
 (function (root) {
+  const skillFamily = () => {
+    if (!root.StateDelta?.skillFamily) throw new Error('StateDelta missing skill-family.js');
+    return root.StateDelta.skillFamily;
+  };
+  const skillKeys = ['skills', 'skillsReady', 'basicSkillLevel', 'basicSkillUpgradable', 'skillPoint'];
+  const hasSkillFacts = body => ['character', 'derived'].some(part => skillKeys.some(key => Object.hasOwn(body?.[part] ?? {}, key)));
+  const withoutSkillFacts = body => hasSkillFacts(body) ? skillFamily().withoutSkillFacts(body) : body;
   const farmRunningPhases = new Set(['AUTO_FARM', 'RECOVERING', 'RESPAWNING', 'DEAD', 'SUPPLY', 'RETURN_TO_FARM']);
   const SUPPLY_LABEL = '補給中';
   // I-22: pc_nextbaseexp / pc_nextjobexp return these sentinels exactly when pc_is_maxbaselv / pc_is_maxjoblv
@@ -161,64 +168,7 @@
       out.equipment = nativeEquipment(f.equip, out.inventory ?? previous?.inventory);
     return out;
   }
-  // A consumer-local bounded table; never used by the relay or as a viewer baseline.
-  function createSkillReducer() {
-    let rows = new Map(), stage = null, ready = false, repair = false;
-    const view = () => ({skills: [...rows.values()].sort((a, b) => a.id - b.id), skillsReady: ready});
-    const invalidate = () => { stage = null; ready = false; repair = true; return view(); };
-    const idOK = id => Number.isInteger(id) && id >= 1 && id <= 65535;
-    const reset = (clear = true) => { stage = null; ready = false; repair = false; if (clear) rows = new Map(); return view(); };
-    return {view, reset, repair: () => { const pending = repair; repair = false; return pending; }, accept(value) {
-      if (!value || Array.isArray(value) || typeof value !== 'object' || Object.keys(value).length !== 4 ||
-        typeof value.reset !== 'boolean' || typeof value.more !== 'boolean' || !Array.isArray(value.rows) || !Array.isArray(value.removed) ||
-        value.rows.length > 1641 || value.removed.length > 1641 || JSON.stringify(value).length > 700) return invalidate();
-      const ids = new Set();
-      for (const row of value.rows) {
-        if (!Array.isArray(row) || row.length !== 3 || !idOK(row[0]) || !Number.isInteger(row[1]) || row[1] < 0 || row[1] > 255 || typeof row[2] !== 'boolean' || ids.has(row[0])) return invalidate();
-        ids.add(row[0]);
-      }
-      for (const id of value.removed) { if (!idOK(id) || ids.has(id)) return invalidate(); ids.add(id); }
-      if (value.reset) { stage = new Map(); ready = false; }
-      if (stage) {
-        if (value.removed.length || value.rows.some(([id]) => stage.has(id)) || stage.size + value.rows.length > 1641) return invalidate();
-        for (const [id, level, up] of value.rows) stage.set(id, {id, level, up});
-        if (!value.more) { rows = stage; stage = null; ready = true; }
-      } else if (ready) {
-        const size = rows.size - value.removed.filter(id => rows.has(id)).length + value.rows.filter(([id]) => !rows.has(id)).length;
-        if (size > 1641) return invalidate();
-        for (const id of value.removed) rows.delete(id);
-        for (const [id, level, up] of value.rows) rows.set(id, {id, level, up});
-      } else return invalidate();
-      return view();
-    }};
-  }
-  function skillModel(view) {
-    const derived = {...view}, basic = view.skillsReady && view.skills.find(row => row.id === 1);
-    if (basic) { derived.basicSkillLevel = basic.level; derived.basicSkillUpgradable = basic.up; }
-    return {derived, removed: basic ? [] : [['derived', 'basicSkillLevel'], ['derived', 'basicSkillUpgradable']]};
-  }
-  function projectSkills(projected, view) {
-    const model = skillModel(view); Object.assign(projected.derived, model.derived);
-    projected.removed = [...(projected.removed ?? []), ...model.removed]; return projected;
-  }
   const omit = (object, keys) => Object.fromEntries(Object.entries(object).filter(([key]) => !keys.includes(key)));
-  const skillKeys = ['skills', 'skillsReady', 'basicSkillLevel', 'basicSkillUpgradable', 'skillPoint'];
-  function withoutSkillFacts(body) {
-    if (!['character', 'derived'].some(part => skillKeys.some(key => Object.hasOwn(body[part] ?? {}, key)))) return body;
-    const out = {...body};
-    for (const part of ['character', 'derived']) if (body[part]) out[part] = omit(body[part], skillKeys);
-    return out;
-  }
-  function skillAuthority(body, hot) {
-    const stripped = withoutSkillFacts(body), removed = [...(body.removed ?? [])];
-    const out = {...stripped, character: {...stripped.character}, derived: {...stripped.derived}};
-    for (const part of ['character', 'derived']) for (const key of skillKeys) {
-      if (Object.hasOwn(hot?.[part] ?? {}, key)) out[part][key] = hot[part][key];
-      else removed.push([part, key]);
-    }
-    if (!hot?.derived) Object.assign(out.derived, {skills: [], skillsReady: false});
-    out.removed = removed; return out;
-  }
   function retryAfterMs(value, now = Date.now()) {
     if (!value) return 0;
     if (/^\d+(?:\.\d+)?$/.test(value)) return Number(value) * 1000;
@@ -333,18 +283,13 @@
   // reconnect(lastId|null), flashSupply(), getState() (current dashboard state).
   function createDeltaClient({ apply, fullState, reconnect, flashSupply, getState = () => null }) {
     let epoch = null, last = 0, supplyCycles = null, sawSupplyPhase = false, cid = null, gone = false, goneReason = null, hot = null, trusted = false, version = 0;
-    const skills = createSkillReducer();
+    let skills = null;
+    const skillState = () => skills ??= skillFamily().createSkillController(
+      () => ({cid, epoch, last, gone, hot}), {remember, apply, repair: () => reconnect(lastId())});
     const remember = (partial, reset = false) => {
       version += 1;
       hot = { ...(reset ? {} : hot), ...partial, character: { ...(reset ? {} : hot?.character), ...partial.character }, derived: { ...(reset ? {} : hot?.derived), ...partial.derived } };
       removePaths(hot, partial.removed);
-    };
-    const revokeSkills = (clear = false) => {
-      const wasReady = skills.view().skillsReady, view = skills.reset(clear);
-      if (!clear && !wasReady) return;
-      const partial = projectSkills({character: {charId: cid}, derived: {}, partial: true}, view);
-      if (clear) partial.removed.push(['character', 'skillPoint'], ['derived', 'skillPoint']);
-      remember(partial); apply(partial, {type: 'resync', seq: last});
     };
     const lastId = () => (epoch === null ? null : `${epoch}:${last}`);
     const observeLive = (type, f) => root.StateDelta?.commands?.observe?.(cid, type, f); // W2-B: live fields for waitJoin
@@ -364,7 +309,7 @@
       lastCid,
       suspend() { trusted = false; },
       release() {
-        if (cid !== null) revokeSkills(true); else skills.reset();
+        skills?.release();
         epoch = null; last = 0; cid = null; gone = false; goneReason = null; hot = null; trusted = false;
       },
       // True once a full gave this client its baseline; a healthy connection alone does not mean the hot data is current.
@@ -379,7 +324,7 @@
       goneReason: () => (gone ? goneReason : null),
       version: () => version,
       authoritative(body, since = null) {
-        body = skillAuthority(body, Number(body.character?.charId ?? cid) === Number(cid) ? hot : null);
+        if (skills || hasSkillFacts(body)) body = skillState().authoritative(body);
         if (!hot || (body.character?.charId !== undefined && Number(body.character.charId) !== Number(cid))) return body;
         // Read-model timestamps never compete with Native position freshness, even while disconnected.
         body = { ...body, character: omit(body.character ?? {}, ['map', 'x', 'y']), derived: omit(body.derived ?? {}, ['map', 'playerX', 'playerY']) };
@@ -400,16 +345,9 @@
         if (!data || typeof data !== 'object') return 'ignored';
         if (type === 'full') {
           if (!Number.isSafeInteger(data.seq) || typeof data.epoch !== 'string') return 'ignored';
-          // Any full is an authoritative reset (map change, teleport, respawn, reconnect, other character):
-          // the ids restart from it and its hot fields overwrite whatever was shown. A full for another
-          // character also forgets the supply baseline.
           if (cid !== null && data.cid !== cid) { supplyCycles = null; sawSupplyPhase = false; }
-          const sameIdentity = cid === data.cid && epoch === data.epoch, sameScope = sameIdentity && !gone;
-          if (cid === data.cid && epoch === data.epoch && data.seq < last) return 'dup';
-          if (sameIdentity && data.seq === last) return 'full'; // Accepted transport acknowledgement; the model and staged family are untouched.
-          const consecutive = sameScope && data.seq === last + 1;
-          if (!consecutive) skills.reset(!sameScope);
-          if (sameScope && !consecutive && data.f?.sk?.reset !== true) reconnect(lastId());
+          if (epoch === data.epoch && cid === data.cid && data.seq <= last) return data.seq === last ? 'full' : 'dup';
+          if (skills || Object.hasOwn(data.f ?? {}, 'sk') || root.StateDelta.skillFamily) skillState().beginFull(data);
           gone = false; goneReason = null; trusted = true;
           epoch = data.epoch;
           last = data.seq;
@@ -421,12 +359,7 @@
           }
           noteCycles(f);
           const projected = project(f, cid, getState(), true, epoch);
-          projectSkills(projected, Object.hasOwn(f, 'sk') ? skills.accept(f.sk) : skills.view());
-          if (skills.repair()) reconnect(lastId());
-          if (f.skp == null) {
-            if (sameScope && Object.hasOwn(hot?.derived ?? {}, 'skillPoint')) projected.character.skillPoint = projected.derived.skillPoint = hot.derived.skillPoint;
-            else projected.removed.push(['character', 'skillPoint'], ['derived', 'skillPoint']);
-          }
+          skills?.full(projected, f);
           remember(projected, true);
           apply(projected, { type, seq: last });
           observeLive('full', f);
@@ -437,7 +370,7 @@
           if (!Number.isSafeInteger(data.seq) || typeof data.epoch !== 'string') return 'ignored';
           if (epoch === data.epoch && data.seq <= last) return 'dup';
           epoch = data.epoch; last = data.seq; cid = data.cid; gone = true; trusted = true;
-          revokeSkills(true);
+          skills?.revoke(true);
           goneReason = typeof data.r === 'string' && data.r ? data.r : 'NOT_RESIDENT';
           // Availability is not behavior: close the press lifetime while retaining Native's last phase/revision.
           const unavailable = {...project({}, cid, getState(), false, epoch, true), removed: [['ownership'], ['automationControllerEpoch']]};
@@ -445,7 +378,7 @@
           observeLive('gone', {});
           return 'gone';
         }
-        if (type === 'resync') { trusted = false; revokeSkills(); reconnect(lastId()); return 'resync'; }
+        if (type === 'resync') { trusted = false; skills?.revoke(); reconnect(lastId()); return 'resync'; }
         // Item facts belong to item ids: no seq, no gap. Shown slots lacking them (re-sent after a dropped frame) get them now.
         if (type === 'itemfacts') {
           if (!Array.isArray(data.items)) return 'ignored';
@@ -477,7 +410,7 @@
         }
         if (type === 'heartbeat') {
           if (epoch !== null && data.epoch === epoch && Number.isSafeInteger(data.seq)) {
-            if (data.seq > last) { trusted = false; revokeSkills(); reconnect(lastId()); return 'tail-gap'; }
+            if (data.seq > last) { trusted = false; skills?.revoke(); reconnect(lastId()); return 'tail-gap'; }
             if (data.seq === last) trusted = true;
           }
           return 'ok';
@@ -485,15 +418,14 @@
         if (type !== 'delta') return 'ignored';
         if (epoch === null) return 'wait';
         if (cid !== null && data.cid !== undefined && data.cid !== cid) return 'ignored';
-        if (data.epoch !== epoch) { trusted = false; revokeSkills(true); epoch = null; last = 0; reconnect(null); return 'epoch'; }
+        if (data.epoch !== epoch) { trusted = false; skills?.revoke(true); epoch = null; last = 0; reconnect(null); return 'epoch'; }
         if (data.seq <= last) return 'dup';
-        if (data.seq > last + 1) { trusted = false; revokeSkills(); reconnect(lastId()); return 'gap'; }
+        if (data.seq > last + 1) { trusted = false; skills?.revoke(); reconnect(lastId()); return 'gap'; }
         last = data.seq;
         trusted = true;
         noteCycles(data.f ?? {});
         const projected = project(data.f ?? {}, cid, getState(), false, epoch);
-        if (Object.hasOwn(data.f ?? {}, 'sk')) projectSkills(projected, skills.accept(data.f.sk));
-        if (skills.repair()) reconnect(lastId());
+        if (skills || Object.hasOwn(data.f ?? {}, 'sk')) skillState().delta(projected, data.f ?? {});
         remember(projected);
         apply(projected, { type, seq: last });
         observeLive('delta', data.f ?? {});
@@ -864,5 +796,5 @@
       : blockers.startFarm && !state?.running ? message(blockers.startFarm)
       : activeTask ? '目前正在執行任務，完成後會自動恢復掛機。' : state?.running || offline ? '' : held ?? knownReasonText(state?.derived?.standbyReason?.code) ?? '';
   }
-  root.StateDelta = { createSkillReducer, skillModel, connectionHealth, renderNativeBehavior, automationReasonText, knownReasonText, withAutomationController, syncAutomationControls, project, nativeLook, levelMaxedFromNext, supplyOverlay, nativeSlot, nativeEquipment, retryAfterMs, StateEventSource, patchPartial, removePaths, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createCommandBus, commandOutcome, outcomeRank, isSettled, isNotDelivered, COMMAND_OUTCOME_TEXT, commands: createCommandBus(), SUPPLY_LABEL };
+  root.StateDelta = { ...root.StateDelta, connectionHealth, renderNativeBehavior, automationReasonText, knownReasonText, withAutomationController, syncAutomationControls, project, nativeLook, levelMaxedFromNext, supplyOverlay, nativeSlot, nativeEquipment, retryAfterMs, StateEventSource, patchPartial, removePaths, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createCommandBus, commandOutcome, outcomeRank, isSettled, isNotDelivered, COMMAND_OUTCOME_TEXT, commands: createCommandBus(), SUPPLY_LABEL };
 })(globalThis);

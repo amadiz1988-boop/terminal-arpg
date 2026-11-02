@@ -1,6 +1,7 @@
 // G8L-211: read-only projections of accepted relay frames. No timers or DB fallback.
 // P-EQUIP: the browser's Native slot converter, captured at import (tests swap globalThis.StateDelta later).
 // P-IR-0: also the browser's per-frame supply overlay, so the wing check sees the supplyPhase the title bar shows.
+import './dashboard/skill-family.js';
 import './dashboard/state-delta.js';
 import { noteWorldRead } from './command-request-intent.mjs';
 const {nativeSlot, nativeLook, supplyOverlay, levelMaxedFromNext, project, skillModel} = globalThis.StateDelta;

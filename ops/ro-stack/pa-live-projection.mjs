@@ -2,6 +2,7 @@
 // dashboard/state-delta.js. The relay keeps only sequence facts (epoch, seq, gone, ring); field values live here, for the
 // server's own handlers only (admission, W-SETTLE, safety net). It is never a viewer's baseline: a viewer's full always is
 // Native's answer to its own SUB or SNAP (rAthena clif_inventorylist / LoadEndAck: the map-server keeps no copy for late comers).
+import './dashboard/skill-family.js';
 import './dashboard/state-delta.js';
 const {createSkillReducer} = globalThis.StateDelta;
 const isObject = (value) => value && typeof value === 'object' && !Array.isArray(value);
