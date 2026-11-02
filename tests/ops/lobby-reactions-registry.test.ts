@@ -218,11 +218,11 @@ describe('a click on the scene', () => {
 
 describe('Draconia v4 and Dracolina in the list', () => {
   const LIST = [{id: 'draconia'}, {id: 'dracolina'}, {id: 'sins'}];
-  it('Draconia holds v2, v3 and v4 (all named Draconia, three different posters); Dracolina is her own group after Draconia, tagged 組隊（即將開放）', async () => {
+  it('美容 holds Draconia v2, v3 and v4 (three different posters); 組隊（即將開放） holds Dracolina', async () => {
     const groups = await (await registry()).listGroups(LIST);
     expect(groups.map(group => group.id)).toEqual(['draconia', 'dracolina']);   // the sins manifest here has no sins: that group is simply absent
-    expect(groups.map(group => group.label)).toEqual(['Draconia', 'Dracolina']);
-    expect(groups.map(group => group.tag)).toEqual(['美容', '組隊（即將開放）']);
+    expect(groups.map(group => group.label)).toEqual(['美容', '組隊（即將開放）']);
+    expect(groups.map(group => group.tag)).toEqual([undefined, undefined]);
     expect(groups[0].versions.map(version => [version.id, version.label])).toEqual([['draconia:v2', 'Draconia'], ['draconia:v3', 'Draconia'], ['draconia:v4', 'Draconia']]);
     expect(new Set(groups[0].versions.map(version => version.poster)).size).toBe(3);
     expect(groups[1].versions).toEqual([{id: 'dracolina:v1', label: 'Dracolina', poster: ROOT + 'npcs/dracolina/poster.jpg'}]);
@@ -264,13 +264,13 @@ describe('Draconia v4 and Dracolina in the list', () => {
   it.each([
     ['Dracolina is not in the registry', "const DRACOLINA = Object.freeze(['dracolina:v1']);", 'const DRACOLINA = Object.freeze([]);'],
     ['v4 is not in the registry', "'draconia:v3', 'draconia:v4']);", "'draconia:v3']);"],
-    ['the group has no category tag', "tag: '組隊（即將開放）', ", ''],
+    ['the group has no category label', "label: '組隊（即將開放）'", "label: 'Dracolina'"],
   ] as const)('negative control: %s', async (_name, from, to) => {
     const reg = await registry([from, to]);
     await assert.rejects(async () => {
       const groups = await reg.listGroups(LIST);
       expect(groups.map(group => group.id)).toEqual(['draconia', 'dracolina']);
-      expect(groups[1].tag).toBe('組隊（即將開放）');
+      expect(groups[1].label).toBe('組隊（即將開放）');
       expect(groups[0].versions.map(version => version.id)).toEqual(['draconia:v2', 'draconia:v3', 'draconia:v4']);
     }, isAssertion);
   });

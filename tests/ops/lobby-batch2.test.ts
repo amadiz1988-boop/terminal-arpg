@@ -32,7 +32,7 @@ const ROWS = DECIDED.flatMap(([group, , members]) => members.map(([id, name]) =>
 // The camera pivot film.py really used (the delivery's shockFocus; measured against the video frames in the REPORT: best pivot within 0.01 of it). Independent source: the delivery's manifest-draft.json.
 const PIVOT: Record<string, number[]> = {pride: [0.735, 0.33], wrath: [0.675, 0.37], envy: [0.69, 0.362], greed: [0.82, 0.33], lust: [0.714, 0.376], gluttony: [0.812, 0.342], sloth: [1.035, 0.33]};
 
-type Group = {id: string; label: string; tag?: string; versions: Array<{id: string; label: string; poster?: string}>};
+type Group = {id: string; label: string; tag?: string; versions: Array<{id: string; label: string; poster?: string}>; groups?: Group[]};
 type Show = {id: string; kind: string; label: string; poster?: string; mount: (scene: unknown) => Promise<Record<string, unknown> | null>};
 type Registry = {LOBBY_LIST: Array<{id: string}>; listGroups: (list?: Array<{id: string}>) => Promise<Group[]>; pick: (id: string) => Promise<Show | null>};
 let served: Record<string, unknown>, fetched: string[];
@@ -74,7 +74,9 @@ const withLegacy = () => { served[SINS_URL] = JSON.parse(readFileSync(join(tree,
 describe('the list', () => {
   it('七大罪 heads the list with its characters in the decided order; the legacy sins group is not listed beside the new one', async () => {
     withLegacy(); served[BATCH25_URL] = JSON.parse(readFileSync(join(tree, 'npcs/lobby-batch25-manifest.json'), 'utf8'));
-    const reg = await registry(), groups = await reg.listGroups();
+    const reg = await registry(), roots = await reg.listGroups();
+    expect(roots.map(group => group.id)).toEqual(['guardians']);
+    const groups = roots[0].groups!;
     expect(groups.slice(0, 1).map(group => group.id)).toEqual(DECIDED.map(([, id]) => 'culture:' + id));
     for (const [group, groupId, members] of DECIDED) {
       const got = groups.find(item => item.id === 'culture:' + groupId)!;
@@ -90,7 +92,8 @@ describe('the list', () => {
   it('while the new films are not in the tree (not deployed yet) the legacy 七大罪 group stays', async () => {
     withLegacy(); delete served[MANIFEST_URL];
     const groups = await (await registry()).listGroups();
-    expect(idsOf(groups)).toEqual([['sins', ['pride', 'wrath', 'envy', 'greed', 'lust', 'gluttony', 'sloth']]]);
+    expect(groups.map(group => group.id)).toEqual(['guardians']);
+    expect(idsOf(groups[0].groups!)).toEqual([['sins', ['pride', 'wrath', 'envy', 'greed', 'lust', 'gluttony', 'sloth']]]);
   });
 
   it('no default is added: the layout default stays Draconia v3 and "rotate" still resolves to it, not to one of the 7', async () => {
@@ -240,11 +243,14 @@ describe('negative controls: each line of the registry change matters (a copy wi
   const listRule = async (reg: Registry) => {
     withLegacy();
     const groups = await reg.listGroups();
-    expect(groups.map(group => group.id)).toEqual(['culture:seven-sins']);
+    expect(groups.map(group => group.id)).toEqual(['guardians']);
+    expect(groups[0].groups!.map(group => group.id)).toEqual(['culture:seven-sins']);
   };
   const fallbackRule = async (reg: Registry) => {
     withLegacy(); delete served[MANIFEST_URL];
-    expect((await reg.listGroups()).map(group => group.id)).toEqual(['sins']);
+    const groups = await reg.listGroups();
+    expect(groups.map(group => group.id)).toEqual(['guardians']);
+    expect(groups[0].groups!.map(group => group.id)).toEqual(['sins']);
   };
   const pivotRule = async (reg: Registry) => { expect(((await reg.listGroups([{id: 'cultures'}])).find(group => group.id === 'culture:seven-sins')!.versions).map(v => v.id)).toContain('sloth:v1'); };
   const roomRule = async (reg: Registry) => {

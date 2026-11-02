@@ -108,18 +108,20 @@ describe('the list and the default', () => {
   const listFlow = async ({page}: {page: Page}) => {
     await page.locator('.lobby-show').click();
     await page.locator('[data-lobby-mode-btn="npc"]').click();
-    assert.deepEqual(await page.locator('.lobby-item-label').allTextContents(), ['隨機', 'Draconia', 'Dracolina', '七大罪'], 'Draconia, then Dracolina, then the sins');
-    assert.deepEqual(await page.locator('.lobby-item-tag').allTextContents(), ['美容', '組隊（即將開放）'], 'the categories written beside the names');
+    assert.deepEqual(await page.locator('.lobby-item-label').allTextContents(), ['隨機', '美容', '組隊（即將開放）', '守護神（即將開放）'], 'categories, never character names');
+    assert.deepEqual(await page.locator('.lobby-item-tag').allTextContents(), [], 'categories are labels, not tags');
     await page.locator('[data-group="draconia"]').click();
     assert.deepEqual(await page.locator('.lobby-item-label').allTextContents(), ['Draconia', 'Draconia', 'Draconia'], 'v2, v3 and v4 side by side under one name');
     const posters = await page.locator('.lobby-thumb').evaluateAll(nodes => nodes.map(node => new URL(node.getAttribute('src')!, location.href).pathname));
     assert.deepEqual(posters, ['/api/auction/assets/npcs/makeup-v2/glam-poster.jpg', '/api/auction/assets/npcs/makeup-v3/draconia-poster.jpg', '/api/auction/assets/npcs/makeup-v4/poster.jpg'], 'three different thumbnails');
     await page.locator('[data-lobby-back]').click();
-    await page.locator('[data-show="dracolina:v1"]').click();   // a single-version group: the row itself is the film
+    await page.locator('[data-group="dracolina"]').click();   // a single-version category is still a folder
+    assert.deepEqual(await page.locator('.lobby-item-label').allTextContents(), ['Dracolina']);
+    await page.locator('[data-show="dracolina:v1"]').click();
     await page.waitForFunction(() => document.querySelector<HTMLVideoElement>('.lobby-stage video.lobby-film')?.dataset.film === 'dracolina:v1');
     assert.equal(await page.locator('.lobby-stage video.lobby-film').first().getAttribute('src'), '/api/auction/assets/npcs/dracolina/anim.mp4');
   };
-  it('the real two-layer menu lists Draconia (three versions, thumbnails told apart) then Dracolina (tagged) then the sins, and Dracolina can be shown', async () => {
+  it('the real two-layer menu lists categories, preserves Draconia thumbnails, and opens the single-member party folder before selecting Dracolina', async () => {
     await withReactionLobby(listFlow, {vp: PHONE});
   }, ceiling);
   it('a player with no saved choice still sees Draconia v3 (Dracolina has no default)', async () => {
@@ -127,8 +129,8 @@ describe('the list and the default', () => {
       assert.equal(await page.locator('.lobby-stage video.lobby-film').first().getAttribute('src'), '/api/auction/assets/npcs/makeup-v3/draconia.mp4');
     }, {vp: PHONE});
   }, ceiling);
-  it('negative control: without the category tag in the list the same check goes red', async () => {
-    await assert.rejects(withReactionLobby(listFlow, {vp: PHONE, transform: (pathname, text) => pathname === '/lobby-stage.mjs' ? text.replace('if (item.tag) {', 'if (false) {') : text}), (error: unknown) => error instanceof assert.AssertionError);
+  it('negative control: without the category label in the list the same check goes red', async () => {
+    await assert.rejects(withReactionLobby(listFlow, {vp: PHONE, transform: (pathname, text) => pathname === '/lobby-npc-registry.mjs' ? text.replace("label: '美容'", "label: 'Draconia'") : text}), (error: unknown) => error instanceof assert.AssertionError);
   }, ceiling);
 });
 

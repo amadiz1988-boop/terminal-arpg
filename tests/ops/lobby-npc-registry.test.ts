@@ -19,7 +19,7 @@ vi.mock('../../ops/ro-stack/dashboard/krm-frozen-shared.mjs', () => ({merchantFi
 const NAMES = ['傲慢', '憤怒', '嫉妒', '貪婪', '色慾', '暴食', '怠惰'], IDS = ['pride', 'wrath', 'envy', 'greed', 'lust', 'gluttony', 'sloth'];
 const GROUPS_WITHOUT_SINS = ['kafra', 'card-alchemist', 'valkyrie', 'merchant']; // the groups the menu offers when the sin manifest is unusable (the Kafra stub manifest has one film)
 const NPC_VERSIONS = ['kafra:k1', 'card-alchemist', 'valkyrie:v1', 'valkyrie:v2', 'valkyrie:v3', 'valkyrie:v4', 'valkyrie:v5', 'merchant'];
-type Group = {id: string; label: string; versions: Array<{id: string; label: string; poster?: string}>};
+type Group = {id: string; label: string; versions: Array<{id: string; label: string; poster?: string}>; groups?: Group[]; pending?: boolean; ready?: Promise<Group | null>};
 const versionIds = (groups: Group[]) => groups.flatMap(group => group.versions.map(version => version.id));
 const WEDNESDAY = new Date('2026-10-28T15:59:59Z'); // Taipei Wednesday 23:59:59 = weekday 3 = envy
 type Sin = {weekday?: number; id?: string; name?: string; video?: string; poster?: string; idleFocus?: number[]; shockFocus?: number[]};
@@ -53,7 +53,7 @@ let served: Record<string, unknown>, fetches: string[];
 type Handle = {shock: () => void; dispose: () => void};
 type Show = {id: string; kind: string; label: string; mount: (scene: never) => Promise<Handle | null>};
 const ALL = ['sins', 'kafra', 'card-alchemist', 'valkyrie', 'merchant'].map(id => ({id})); // every group the registry can build (the lobby lists only LOBBY_LIST)
-type Registry = {LOBBY_LIST: Array<{id: string; versions?: string[]}>; pick: (id: string, options?: {now?: Date}) => Promise<Show | null>; listGroups: (list?: Array<{id: string}>) => Promise<Group[]>};
+type Registry = {LOBBY_LIST: Array<{id: string; versions?: string[]}>; pick: (id: string, options?: {now?: Date}) => Promise<Show | null>; listGroups: (list?: Array<{id: string}>, options?: {deferKafra?: boolean}) => Promise<Group[]>};
 const registry = async () => { vi.resetModules(); return await import('../../ops/ro-stack/dashboard/lobby-npc-registry.mjs') as unknown as Registry; };
 const scene = () => {
   const handlers: Record<string, Array<(e: unknown) => void>> = {};
@@ -84,7 +84,7 @@ describe('server-provided auction asset configuration (r3f §3)', () => {
     const groups = await listGroups();
     expect(fetches).toContain(root + 'manifest.json');
     expect(fetches).not.toContain(SINS_URL);
-    expect(groups[0].versions.map(version => version.poster)).toEqual(IDS.map((id, i) => root + `films/sin-${i + 1}-${id}-poster.jpg`));
+    expect(groups[0].groups![0].versions.map(version => version.poster)).toEqual(IDS.map((id, i) => root + `films/sin-${i + 1}-${id}-poster.jpg`));
     const show = await pick('envy');
     expect(show?.id).toBe('envy');
     await show!.mount(scene() as never);
@@ -152,12 +152,14 @@ describe('pinning and the list', () => {
     expect(versionIds(groups)).not.toContain('rotate');
   });
 
-  it('the lobby lists only 七大罪 and Draconia (user 10/30); the two Draconia versions are named, its films are not in this branch so the group is left out; the other shows keep their ids but are not listed', async () => {
+  it('the lobby lists the approved category folders including Kafra (user 11/02); missing Draconia and culture assets leave their groups out; other shows keep their ids', async () => {
     const {LOBBY_LIST, listGroups, pick} = await registry();
-    expect(LOBBY_LIST).toEqual([{id: 'draconia', versions: ['draconia:v2', 'draconia:v3', 'draconia:v4']}, {id: 'dracolina'}, {id: 'sins'}, {id: 'cultures'}]);
-    expect((await listGroups()).map(group => group.id)).toEqual(['sins']);
-    expect(versionIds(await listGroups())).toEqual(IDS);
-    for (const id of ['kafra:k1', 'card-alchemist', 'valkyrie:v1', 'merchant']) expect(await pick(id), id).not.toBeNull(); // still playable, just not offered
+    expect(LOBBY_LIST).toEqual([{id: 'draconia', versions: ['draconia:v2', 'draconia:v3', 'draconia:v4']}, {id: 'dracolina'}, {id: 'guardians'}]);
+    const groups = await listGroups();
+    expect(groups.map(group => group.id)).toEqual(['guardians']);
+    expect(groups[0].groups!.map(group => group.id)).toEqual(['sins', 'kafra']);
+    expect(versionIds(await listGroups())).toEqual([...IDS, 'kafra:k1']);
+    for (const id of ['kafra:k1', 'card-alchemist', 'valkyrie:v1', 'merchant']) expect(await pick(id), id).not.toBeNull(); // original pick ids remain playable
     expect(await pick('draconia:v2')).toBeNull();
   });
 
@@ -165,6 +167,54 @@ describe('pinning and the list', () => {
     const {listGroups} = await registry();
     const groups = await listGroups([{id: 'valkyrie', versions: ['valkyrie:v2', 'valkyrie:v4']} as never]);
     expect(groups.map(group => group.versions.map(version => version.id))).toEqual([['valkyrie:v2', 'valkyrie:v4']]);
+  });
+
+  it.each([
+    {films: [null]}, {films: [{}]}, {films: [{id: 'k1', file: 'k1.mp4'}]},
+    {films: [{id: 'k1', file: '../bad.mp4', poster: 'k1.jpg'}]},
+    {films: [null, ...KAFRA.themes[0].films]},
+  ])('a malformed Kafra film fails closed without blocking the other guardian categories: %j', async ({films}) => {
+    served['/kafra-themes-manifest.json'] = {defaultTheme: 'jensen', themes: [{id: 'jensen', kind: 'film', films}]};
+    const {listGroups, pick} = await registry();
+    const groups = await listGroups();
+    expect(groups.map(group => group.id)).toEqual(['guardians']);
+    expect(groups[0].groups!.map(group => group.id)).toEqual(['sins']);
+    expect(versionIds(groups)).toEqual(IDS);
+    expect(await pick('kafra:k1')).toBeNull();
+    expect((await pick('pride'))?.id).toBe('pride');
+  });
+
+  it('deferred Kafra metadata exposes its own readiness without blocking the other validated versions', async () => {
+    const originalFetch = globalThis.fetch;
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (url === '/kafra-themes-manifest.json') await held;
+      return originalFetch(url);
+    });
+    try {
+      const {listGroups, pick} = await registry();
+      const groups = await listGroups(undefined, {deferKafra: true});
+      expect(groups[0].pending).toBe(true);
+      expect(versionIds(groups)).toEqual(IDS);
+      expect((await pick('pride'))?.id).toBe('pride');
+      const waiting = groups[0].groups!.find(group => group.id === 'kafra')!;
+      expect(waiting.pending).toBe(true);
+      expect(waiting.versions).toEqual([]);
+      release();
+      expect((await waiting.ready)?.versions.map(version => version.id)).toEqual(['kafra:k1']);
+      expect(versionIds(await listGroups())).toEqual([...IDS, 'kafra:k1']);
+    } finally { release(); }
+  });
+
+  it('narrowing a parent filters both descendant folders and the aggregated random versions', async () => {
+    const {listGroups} = await registry();
+    const groups = await listGroups([{id: 'guardians', versions: ['wrath', 'kafra:k1']} as never]);
+    expect(versionIds(groups)).toEqual(['wrath', 'kafra:k1']);
+    expect(groups[0].groups!.map(group => [group.id, group.versions.map(version => version.id)])).toEqual([['sins', ['wrath']], ['kafra', ['kafra:k1']]]);
+    const narrowed = await listGroups([{id: 'guardians', versions: ['wrath']} as never]);
+    expect(narrowed[0].groups!.map(group => group.id)).toEqual(['sins']);
+    expect(await listGroups([{id: 'guardians', versions: ['missing']} as never])).toEqual([]);
   });
 
   it('versions without a name of their own are labelled by their code (the manifest id), never an invented name; each has a poster for the thumbnail', async () => {

@@ -87,12 +87,15 @@ export async function runSubjectChecks({transform = (_p, text) => text, viewport
     const choose = async (page, id) => {
       if (await page.locator('.lobby-flyout').isHidden()) await page.locator('.lobby-show').click();
       if (await page.locator('.lobby-list').isHidden()) await page.locator('.lobby-modes [data-lobby-mode-btn="npc"]').click();
+      for (let depth = 0; depth < 3 && await page.locator('[data-lobby-back]').count(); depth++) await page.locator('[data-lobby-back]').click();
+      assert.equal(await page.locator('[data-lobby-back]').count(), 0, '返回 reaches the root within the three-layer list');
       if (npcManifest?.npcs.some(npc => npc.id === id)) {
         // Same-name NPC versions must be selected by group/id, never by their shared label.
-        if (!await page.locator('[data-lobby-back]').count()) await page.locator(`[data-group="${id.split(':')[0]}"]`).click();
+        await page.locator(`[data-group="${id.split(':')[0]}"]`).click();
         await page.locator(`[data-show="${id}"]`).click();
       } else {
-        if (!await page.locator('[data-lobby-back]').count()) await page.locator('.lobby-list .lobby-item', {hasText: '七大罪'}).click();
+        await page.locator('[data-group="guardians"]').click();
+        await page.locator('[data-group="sins"]').click();
         await page.locator('.lobby-list .lobby-item', {hasText: new RegExp('^' + NAMES[IDS.indexOf(id)] + '$')}).click();
       }
       await page.waitForFunction(want => document.querySelector('.lobby-stage video.lobby-film')?.dataset.film === want && document.querySelector('.lobby-stage video.lobby-film').readyState >= 2, id, {timeout: 20000});

@@ -15,7 +15,7 @@
 //     gives the default region ([x0,y0,x1,y1], fractions of the film frame) and startAt (seconds) where the manifest leaves them out. A reaction that does not
 //     validate is dropped on its own (the showcase stays). A click on the scene goes to the film's react(x, y) first; only when that declines does the old shock play.
 //   Lobby batch of 25 (11/02): npcs/lobby-batch25-manifest.json is a third optional manifest read the same way; layout.lobbyGroups names the culture groups (北歐, 東方, ...) and their members in list
-//     order. The lobby list has one group per culture, the characters are its versions (a culture with one character is listed under that character's name with the culture beneath it).
+//     order. The lobby list has one category folder per culture, even with one character; the characters are its versions.
 //     A member the manifest or layout cannot give is left out; nothing is substituted.
 //   Lobby batch 2 (11/02): npcs/lobby-batch2-manifest.json is a fourth optional manifest: the 七大罪 x7 on new material (16:9 stills and 1280x720 films; the stage reads the frame size from the
 //     video itself, so nothing here assumes a ratio). Their groups are layout.lobbyGroupsBatch2, listed ahead of the cultures; the sins group names the legacy one it replaces (replaces: 'sins'), which is left out of the
@@ -135,7 +135,13 @@ function sinShowcases(manifest, layout) {
 
 // Versions inside a group (r3c): one id each. Kafra's films are 'kafra:<film id>' (the manifest's own ids), the valkyries 'valkyrie:<id>'; a group with one
 // version keeps its plain id ('card-alchemist', 'merchant'). Labels are the manifest's id (a code): the user has not named them, so nothing here invents a name.
-const kafraFilms = manifest => { const theme = resolveKafraTheme(manifest, null); return isKafraFilmTheme(manifest, theme) ? {theme, films: kafraThemes(manifest).find(t => t.id === theme).films} : null; };
+const kafraFilms = manifest => {
+  const theme = resolveKafraTheme(manifest, null);
+  if (!isKafraFilmTheme(manifest, theme)) return null;
+  const films = kafraThemes(manifest).find(t => t.id === theme).films;
+  // Keep the original positions used by takeKafraFilm; a damaged theme is unavailable, never reindexed or substituted.
+  return films.every(film => typeof film?.id === 'string' && film.id && [film.file, film.poster].every(path => typeof path === 'string' && SAFE_PATH.test(path))) ? {theme, films} : null;
+};
 const kafraShow = (filmId, index, count) => Object.freeze({id: 'kafra:' + filmId, kind: 'npc', label: filmId, mount: async scene => {
   const manifest = await once('kafra', () => fetchJson(KAFRA_MANIFEST));
   const found = kafraFilms(manifest);
@@ -162,8 +168,7 @@ const VALKYRIES = Object.freeze(VALKYRIE_FILMS.map(valkyrieShow));
 export const LOBBY_LIST = Object.freeze([
   Object.freeze({id: 'draconia', versions: Object.freeze(['draconia:v2', 'draconia:v3', 'draconia:v4'])}),
   Object.freeze({id: 'dracolina'}),
-  Object.freeze({id: 'sins'}),
-  Object.freeze({id: 'cultures'}),
+  Object.freeze({id: 'guardians'}),
 ]);
 // Version ids only: display names, posters, camera pivots and timing belong to the private manifest.
 const DRACONIA = Object.freeze(['draconia:v2', 'draconia:v3', 'draconia:v4']);
@@ -193,20 +198,24 @@ async function draconiaShowcases(layout, ids = [...DRACONIA, ...DRACOLINA, ...cu
   });
 }
 
-// Every group the registry can build; only the listed ones are asked for. Each gives its versions {id, label, poster?} (poster = the thumbnail on the second
-// layer). A group the data cannot give right now (no sins manifest, no films yet) has no versions and is left out; nothing is substituted.
+// Every group the registry can build; only the listed ones are asked for. Each gives versions {id, label, poster?} and optional child groups;
+// a parent's versions aggregate its descendants for the existing random pool and check rings. Empty groups are left out; nothing is substituted.
 const version = show => ({id: show.id, label: show.label, ...(show.poster ? {poster: show.poster} : {})});
-// tag = the category written beside the group's name in the first layer of the list (Dracolina: the party matchmaking is not open yet, she is shown only).
+// First-layer names are categories; Dracolina is shown only, party matchmaking is not open yet.
 const GROUPS = Object.freeze({
-  draconia: async () => ({label: 'Draconia', tag: '美容', versions: (await draconiaShowcases(await loadLayout(), DRACONIA)).map(version)}),
-  dracolina: async () => ({label: 'Dracolina', tag: '組隊（即將開放）', versions: (await draconiaShowcases(await loadLayout(), DRACOLINA)).map(version)}),
-  // One group per culture; the characters are its versions. A culture with a single character reads as that character (its name, the culture as the category line).
+  draconia: async () => ({label: '美容', versions: (await draconiaShowcases(await loadLayout(), DRACONIA)).map(version)}),
+  dracolina: async () => ({label: '組隊（即將開放）', versions: (await draconiaShowcases(await loadLayout(), DRACOLINA)).map(version)}),
+  guardians: async options => {
+    const groups = await listGroups([{id: 'sins'}, {id: 'cultures'}, {id: 'kafra'}], options);
+    return {label: '守護神（即將開放）', groups, versions: groups.flatMap(group => group.versions)};
+  },
+  // One folder per culture; even a single character stays inside its folder.
   cultures: async () => {
     const layout = await loadLayout(), shows = new Map((await draconiaShowcases(layout, cultureMemberIds(layout))).map(show => [show.id, show]));
     return cultureGroups(layout).flatMap(group => {
       const versions = group.members.filter(id => shows.has(id)).map(id => version(shows.get(id)));
       if (!versions.length) return [];
-      return [versions.length === 1 ? {id: 'culture:' + group.id, label: versions[0].label, tag: group.label, versions} : {id: 'culture:' + group.id, label: group.label, versions}];
+      return [{id: 'culture:' + group.id, label: group.label, versions}];
     });
   },
   // The legacy sins (the auction's own weekday films) step aside once a culture group that names them (replaces: 'sins') has a member that loads.
@@ -215,7 +224,8 @@ const GROUPS = Object.freeze({
     if (cultureGroups(layout).some(group => group.replaces === 'sins' && group.members.some(id => shows.has(id)))) return null;
     return {label: '七大罪', versions: sinShowcases(await loadSinManifest(), layout).map(version)};
   },
-  kafra: async () => {
+  kafra: async ({deferKafra = false} = {}) => {
+    if (deferKafra) return {label: '卡普拉', versions: [], pending: true, ready: GROUPS.kafra().then(group => filterGroup(group))};
     const manifest = await once('kafra', () => fetchJson(KAFRA_MANIFEST)), kafra = kafraFilms(manifest);
     return {label: '卡普拉', versions: (kafra?.films ?? []).map(film => ({id: 'kafra:' + film.id, label: film.id, poster: kafraImageUrl(manifest, kafra.theme, {file: film.poster})}))};
   },
@@ -223,14 +233,21 @@ const GROUPS = Object.freeze({
   valkyrie: async () => ({label: '女武神', versions: VALKYRIES.map(version)}),
   merchant: async () => ({label: '川普', versions: [version(NPCS.find(npc => npc.id === 'merchant'))]}),
 });
-export async function listGroups(list = LOBBY_LIST) {
+const filterGroup = (group, wanted) => {
+  const groups = group?.groups?.map(child => filterGroup(child, wanted)).filter(Boolean);
+  const versions = groups ? groups.flatMap(child => child.versions) : group?.versions.filter(item => !wanted || wanted.includes(item.id)) ?? [];
+  const pending = group?.pending || groups?.some(child => child.pending);
+  return versions.length || pending ? {...group, versions, ...(groups ? {groups} : {}), ...(pending ? {pending: true} : {}), ...(group?.ready ? {ready: group.ready.then(value => filterGroup(value, wanted))} : {})} : null;
+};
+// The lobby can show other folders while Kafra loads; callers without this option still receive the complete validated list.
+export async function listGroups(list = LOBBY_LIST, options = {}) {
   const groups = [];
   for (const {id, versions: wanted} of list) {
-    const built = await GROUPS[id]?.();
+    const built = await GROUPS[id]?.(options);
     // A group builder gives one group, or several (the cultures): each keeps its own id when it has one.
     for (const group of Array.isArray(built) ? built : [built]) {
-      const versions = group?.versions.filter(item => !wanted || wanted.includes(item.id)) ?? [];
-      if (versions.length) groups.push({id: group.id ?? id, label: group.label, ...(group.tag ? {tag: group.tag} : {}), versions});
+      const filtered = filterGroup(group, wanted);
+      if (filtered) groups.push({id: group.id ?? id, label: group.label, versions: filtered.versions, ...(filtered.groups ? {groups: filtered.groups} : {}), ...(filtered.pending ? {pending: true} : {}), ...(filtered.ready ? {ready: filtered.ready} : {})});
     }
   }
   return groups;

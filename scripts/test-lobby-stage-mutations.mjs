@@ -27,8 +27,9 @@ const MUTANTS = [
   ['隨機 plays the same version every visit', '/lobby-stage.mjs', 'return options[Math.min(options.length - 1, Math.floor(random() * options.length))] ?? null;', 'return pool[0] ?? null;'],
   ['隨機 is not remembered', '/lobby-stage.mjs', "choose({ mode: 'npc', sin: item.dataset.show }); closeFlyout();", "choose({ mode: 'npc', sin: item.dataset.show === RANDOM ? DEFAULT : item.dataset.show }); closeFlyout();"],
   ['a pinned version is not remembered', '/lobby-stage.mjs', "choose({ mode: 'npc', sin: item.dataset.show }); closeFlyout();", "choice = { mode: 'npc', sin: item.dataset.show }; closeFlyout();"],
-  ['返回 does nothing', '/lobby-stage.mjs', 'view = null; renderList();\n    } else if (item?.dataset.group)', 'renderList();\n    } else if (item?.dataset.group)'],
-  ['a single-version group opens a second layer', '/lobby-stage.mjs', 'const single = item.versions.length === 1;', 'const single = false;'],
+  ['返回 does nothing', '/lobby-stage.mjs', 'view.pop(); renderList();\n    } else if (item?.dataset.group)', 'renderList();\n    } else if (item?.dataset.group)'],
+  // User 11/02: every category remains a folder. The old singleton auto-pin contract is now the regression to kill.
+  ['a single-version folder pins its character without opening the third layer', '/lobby-stage.mjs', 'view.push(visibleGroups().find(group => group.id === item.dataset.group)); renderList(); ui.list.scrollTop = 0;', "const group = visibleGroups().find(group => group.id === item.dataset.group); if (group.versions.length === 1) { choose({ mode: 'npc', sin: group.versions[0].id }); closeFlyout(); syncControls(); void showFilm(); } else { view.push(group); renderList(); ui.list.scrollTop = 0; }"],
   ['隨機 ignores the unchecked versions', '/lobby-stage.mjs', 'versionIds(groups).filter(id => !off.includes(id));', 'versionIds(groups).filter(() => true);'],
   ['the last checked version can be unchecked', '/lobby-stage.mjs', "if (!poolOf(groups, off).length) { announce('至少要留一個'); return; }", ''],
   ['the exclusion list is not stored', '/lobby-stage.mjs', 'if (!choice.off?.length) delete choice.off;', 'delete choice.off;'],

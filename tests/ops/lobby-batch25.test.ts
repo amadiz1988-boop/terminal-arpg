@@ -43,7 +43,7 @@ const cutoutOf = (id: string) => R4_IDS.includes(id) ? 'shock-cutout-r4.png' : R
 const REDRAWN_REGIONS: Record<string, number[]> = {nephthys: [0.45, 0.33, 0.56, 0.50], nobunaga: [0.57, 0.16, 0.73, 0.30]};
 const ROWS = DECIDED.flatMap(([group, , members]) => members.map(([id, name]) => ({id, name, group, showId: id + ':v1'})));
 
-type Group = {id: string; label: string; tag?: string; versions: Array<{id: string; label: string; poster?: string}>};
+type Group = {id: string; label: string; tag?: string; versions: Array<{id: string; label: string; poster?: string}>; groups?: Group[]};
 type Show = {id: string; kind: string; label: string; poster?: string; mount: (scene: unknown) => Promise<Record<string, unknown> | null>};
 type Registry = {LOBBY_LIST: Array<{id: string}>; listGroups: (list?: Array<{id: string}>) => Promise<Group[]>; pick: (id: string) => Promise<Show | null>};
 let served: Record<string, unknown>, fetched: string[];
@@ -60,16 +60,18 @@ const mountOptions = async (id: string) => { const show = await (await registry(
 const png = (path: string) => { const bytes = readFileSync(join(tree, path)); const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength); return {bytes, width: view.getUint32(16), height: view.getUint32(20), colorType: bytes[25]}; };
 
 describe('the list', () => {
-  it('the lobby list ends with the culture groups, in the decided order, each with its characters in the decided order', async () => {
+  it('the culture folders precede Kafra, in the decided order, each with its characters in the decided order', async () => {
     const reg = await registry();
-    expect(reg.LOBBY_LIST.at(-1)).toEqual({id: 'cultures'});
-    const groups = await reg.listGroups();
+    expect(reg.LOBBY_LIST.at(-1)).toEqual({id: 'guardians'});
+    const roots = await reg.listGroups();
+    expect(roots.map(group => group.id)).toEqual(['guardians']);
+    const groups = roots[0].groups!;
     expect(groups.map(group => group.id)).toEqual(DECIDED.map(([, id]) => 'culture:' + id));
     for (const [group, groupId, members] of DECIDED) {
       const got = groups.find(item => item.id === 'culture:' + groupId)!;
       expect(got.versions.map(version => [version.id, version.label]), group).toEqual(members.map(([id, name]) => [id + ':v1', name]));
-      // a culture with several characters is named by the culture; one with a single character reads as that character, the culture beneath it
-      if (members.length > 1) { expect(got.label).toBe(group); expect(got.tag).toBeUndefined(); } else { expect(got.label).toBe(members[0][1]); expect(got.tag).toBe(group); }
+      // Every culture is a category folder, including a culture with a single character (user 11/02).
+      expect(got.label).toBe(group); expect(got.tag).toBeUndefined();
       expect(got.versions.every(version => version.poster === ROOT + `npcs/${version.id.split(':')[0]}/poster.jpg`), group).toBe(true);
     }
     expect(groups.flatMap(group => group.versions)).toHaveLength(25);
