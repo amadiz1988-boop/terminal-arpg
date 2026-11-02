@@ -1,5 +1,5 @@
-// Lobby batch 2 (11/02): 女武神 x5 and 七大罪 x7 on new 16:9 material. Every one loads from the private tree, sits in its group in the decided order, carries its own breakout cutout, has no chest-tap reaction
-// (armour has none; the user has not yet seen the seven sins' clip), and its framing converts right on a desktop and a phone portrait screen at 1672x941 / 1280x720. film-stage is replaced by a recorder
+// Lobby batch 2 (11/02): 七大罪 x7 on new 16:9 material (女武神 was postponed by the user and is not in this package). Every one loads from the private tree, sits in its group in the decided order, carries its own breakout cutout, has no chest-tap reaction
+// (the chest-tap clip is a separate package), and its framing converts right on a desktop and a phone portrait screen at 1672x941 / 1280x720. film-stage is replaced by a recorder
 // (the real one is covered by film-stage / lobby-reactions tests); fetch serves the real private-tree files and our real layout. Rules that need a different shape of data are fed as data.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
@@ -24,14 +24,13 @@ const manifestBytes = readFileSync(join(tree, 'npcs/lobby-batch2-manifest.json')
 const manifestFile = JSON.parse(String(manifestBytes)) as {npcs: ManifestNpc[]};
 const record = JSON.parse(readFileSync(new URL('../../docs/project-control/world-tree-auction-v1-private-assets.json', import.meta.url), 'utf8')) as {files: Array<{path: string; sha256: string; bytes: number}>};
 
-// The decision (user 11/02, the front desk's batch.json of 2026-11-02-lobby-batch2): two groups, in this order, characters in this order. Written out here, not read from the layout.
+// The decision (user 11/02, the front desk's batch.json of 2026-11-02-lobby-batch2): one group, characters in this order. Written out here, not read from the layout.
 const DECIDED: Array<[group: string, groupId: string, members: Array<[id: string, name: string]>]> = [
   ['七大罪', 'seven-sins', [['pride', '傲慢'], ['wrath', '憤怒'], ['envy', '嫉妒'], ['greed', '貪婪'], ['lust', '色慾'], ['gluttony', '暴食'], ['sloth', '懶惰']]],
-  ['女武神', 'valkyrie', [['valk1', '女武神1'], ['valk2', '女武神2'], ['valk3', '女武神3'], ['valk4', '女武神4'], ['valk5', '女武神5']]],
 ];
 const ROWS = DECIDED.flatMap(([group, , members]) => members.map(([id, name]) => ({id, name, group, showId: id + ':v1'})));
 // The camera pivot film.py really used (the delivery's shockFocus; measured against the video frames in the REPORT: best pivot within 0.01 of it). Independent source: the delivery's manifest-draft.json.
-const PIVOT: Record<string, number[]> = {valk1: [0.745, 0.33], valk2: [0.895, 0.335], valk3: [0.777, 0.33], valk4: [0.819, 0.363], valk5: [0.804, 0.33], pride: [0.735, 0.33], wrath: [0.675, 0.37], envy: [0.69, 0.362], greed: [0.82, 0.33], lust: [0.714, 0.376], gluttony: [0.812, 0.342], sloth: [1.035, 0.33]};
+const PIVOT: Record<string, number[]> = {pride: [0.735, 0.33], wrath: [0.675, 0.37], envy: [0.69, 0.362], greed: [0.82, 0.33], lust: [0.714, 0.376], gluttony: [0.812, 0.342], sloth: [1.035, 0.33]};
 
 type Group = {id: string; label: string; tag?: string; versions: Array<{id: string; label: string; poster?: string}>};
 type Show = {id: string; kind: string; label: string; poster?: string; mount: (scene: unknown) => Promise<Record<string, unknown> | null>};
@@ -73,10 +72,10 @@ const idsOf = (groups: Group[]) => groups.map(group => [group.id, group.versions
 const withLegacy = () => { served[SINS_URL] = JSON.parse(readFileSync(join(tree, 'manifest.json'), 'utf8')); };
 
 describe('the list', () => {
-  it('七大罪 then 女武神 head the list, each with its characters in the decided order; the legacy sins group is not listed beside the new one', async () => {
+  it('七大罪 heads the list with its characters in the decided order; the legacy sins group is not listed beside the new one', async () => {
     withLegacy(); served[BATCH25_URL] = JSON.parse(readFileSync(join(tree, 'npcs/lobby-batch25-manifest.json'), 'utf8'));
     const reg = await registry(), groups = await reg.listGroups();
-    expect(groups.slice(0, 2).map(group => group.id)).toEqual(DECIDED.map(([, id]) => 'culture:' + id));
+    expect(groups.slice(0, 1).map(group => group.id)).toEqual(DECIDED.map(([, id]) => 'culture:' + id));
     for (const [group, groupId, members] of DECIDED) {
       const got = groups.find(item => item.id === 'culture:' + groupId)!;
       expect(got.versions.map(version => [version.id, version.label]), group).toEqual(members.map(([id, name]) => [id + ':v1', name]));
@@ -84,17 +83,17 @@ describe('the list', () => {
       expect(got.versions.every(version => version.poster === ROOT + `npcs/${version.id.split(':')[0]}/poster.jpg`), group).toBe(true);
     }
     expect(groups.some(group => group.id === 'sins')).toBe(false);
-    expect(groups.slice(2).map(group => group.id)).toEqual(['culture:norse', 'culture:east', 'culture:egypt', 'culture:three-kingdoms', 'culture:sengoku', 'culture:mesopotamia', 'culture:hero-myth', 'culture:angel-demon']); // batch 25 as delivered, behind them
-    expect(groups.flatMap(group => group.versions)).toHaveLength(12 + 25);
+    expect(groups.slice(1).map(group => group.id)).toEqual(['culture:norse', 'culture:east', 'culture:egypt', 'culture:three-kingdoms', 'culture:sengoku', 'culture:mesopotamia', 'culture:hero-myth', 'culture:angel-demon']); // batch 25 as delivered, behind them
+    expect(groups.flatMap(group => group.versions)).toHaveLength(7 + 25);
   });
 
-  it('while the new films are not in the tree (not deployed yet) the legacy 七大罪 group stays and 女武神 is simply not offered', async () => {
+  it('while the new films are not in the tree (not deployed yet) the legacy 七大罪 group stays', async () => {
     withLegacy(); delete served[MANIFEST_URL];
     const groups = await (await registry()).listGroups();
     expect(idsOf(groups)).toEqual([['sins', ['pride', 'wrath', 'envy', 'greed', 'lust', 'gluttony', 'sloth']]]);
   });
 
-  it('no default is added: the layout default stays Draconia v3 and "rotate" still resolves to it, not to one of the 12', async () => {
+  it('no default is added: the layout default stays Draconia v3 and "rotate" still resolves to it, not to one of the 7', async () => {
     expect(layoutFile).toMatchObject({defaultShowcase: 'draconia:v3'});
     served[ROOT + 'npcs/draconia-manifest.json'] = {npcs: [{id: 'draconia:v3', name: 'Draconia', video: 'npcs/makeup-v3/draconia.mp4', poster: 'npcs/makeup-v3/draconia-poster.jpg', timeline: {shockAt: 5, shockHit: 5.18, returnAt: 7.35}, idleFocus: [0.5, 0.4], shockFocus: [0.5, 0.4]}]};
     expect((await (await registry()).pick('rotate'))?.id).toBe('draconia:v3');
@@ -104,7 +103,7 @@ describe('the list', () => {
     delete served[MANIFEST_URL];
     const reg = await registry();
     expect(await reg.listGroups()).toEqual([]);
-    await reg.listGroups(); await reg.pick('valk1:v1');
+    await reg.listGroups(); await reg.pick('pride:v1');
     expect(fetched.filter(url => url === MANIFEST_URL)).toHaveLength(1);
   });
 });
@@ -122,7 +121,7 @@ describe.each(ROWS)('$name ($id, $group)', ({id, name, showId, group}) => {
     expect(options.cutout).toEqual({src: ROOT + `npcs/${id}/shock-cutout.png`});
     expect(options.cutout!.src).not.toMatch(/-v3\.png$/);
     expect((await (await registry()).pick(showId))!.label).toBe(name);
-    expect(group === '女武神' || group === '七大罪').toBe(true);
+    expect(group).toBe('七大罪');
   });
 
   it('every file is 16:9: stills 1672x941, the cutout RGBA of the shock still\'s size, the film 1280x720; the cutout covers the film frame to within 2 px on a 1440x900 screen', () => {
@@ -191,10 +190,10 @@ describe('framing on screen (the film is 1280x720, object-fit: cover, the face h
 describe('what the registry does with data that does not fit (fed as data)', () => {
   const batch = async () => idsOf(await (await registry()).listGroups([{id: 'cultures'}]));
   it('a member the manifest does not have is left out; a group left with nobody is left out', async () => {
-    (served[MANIFEST_URL] as {npcs: ManifestNpc[]}).npcs = manifestFile.npcs.filter(npc => !['wrath:v1', 'valk1:v1', 'valk2:v1', 'valk3:v1', 'valk4:v1', 'valk5:v1'].includes(npc.id));
-    const groups = await batch();
-    expect(groups.find(([id]) => id === 'culture:seven-sins')![1]).toEqual(['pride:v1', 'envy:v1', 'greed:v1', 'lust:v1', 'gluttony:v1', 'sloth:v1']);
-    expect(groups.some(([id]) => id === 'culture:valkyrie')).toBe(false);
+    (served[MANIFEST_URL] as {npcs: ManifestNpc[]}).npcs = manifestFile.npcs.filter(npc => npc.id !== 'wrath:v1');
+    expect((await batch()).find(([id]) => id === 'culture:seven-sins')![1]).toEqual(['pride:v1', 'envy:v1', 'greed:v1', 'lust:v1', 'gluttony:v1', 'sloth:v1']);
+    (served[MANIFEST_URL] as {npcs: ManifestNpc[]}).npcs = [];
+    expect((await batch()).some(([id]) => id === 'culture:seven-sins')).toBe(false);
   });
   it('a member the layout has no faces for is dropped (no stand-in framing)', async () => {
     Reflect.deleteProperty((served[LAYOUT_URL] as Layout).npcs['envy:v1'], 'shock');
@@ -216,10 +215,10 @@ describe('what the registry does with data that does not fit (fed as data)', () 
   });
   it('a malformed batch-2 group is dropped alone, and a member listed in two groups stays in the first', async () => {
     const layout = served[LAYOUT_URL] as Layout;
-    layout.lobbyGroupsBatch2[0].members.push('valk1:v1'); layout.lobbyGroupsBatch2[1].label = '';
+    layout.lobbyGroupsBatch2.push({id: 'bad', label: '', members: ['pride:v1']}, {id: 'dup', label: '重複', members: ['pride:v1']});
     const groups = await batch();
-    expect(groups.find(([id]) => id === 'culture:seven-sins')![1]).toContain('valk1:v1');
-    expect(groups.some(([id]) => id === 'culture:valkyrie')).toBe(false);
+    expect(groups.find(([id]) => id === 'culture:seven-sins')![1]).toContain('pride:v1');
+    expect(groups.map(([id]) => id)).toEqual(['culture:seven-sins']);
   });
   it('a layout without the batch-2 groups lists nobody of them, and the characters are not pickable', async () => {
     delete (served[LAYOUT_URL] as Partial<Layout>).lobbyGroupsBatch2;
@@ -229,7 +228,7 @@ describe('what the registry does with data that does not fit (fed as data)', () 
   });
   it('an id both this batch and another manifest define is dropped, not chosen', async () => {
     served[ROOT + 'npcs/draconia-manifest.json'] = {npcs: [structuredClone(manifestFile.npcs[0])]};
-    expect(await (await registry()).pick('valk1:v1')).toBeNull();
+    expect(await (await registry()).pick('pride:v1')).toBeNull();
   });
   it('the legacy sin ids still resolve for a choice saved earlier (they are just not listed)', async () => {
     withLegacy();
@@ -241,7 +240,7 @@ describe('negative controls: each line of the registry change matters (a copy wi
   const listRule = async (reg: Registry) => {
     withLegacy();
     const groups = await reg.listGroups();
-    expect(groups.map(group => group.id)).toEqual(['culture:seven-sins', 'culture:valkyrie']);
+    expect(groups.map(group => group.id)).toEqual(['culture:seven-sins']);
   };
   const fallbackRule = async (reg: Registry) => {
     withLegacy(); delete served[MANIFEST_URL];
@@ -254,7 +253,7 @@ describe('negative controls: each line of the registry change matters (a copy wi
   };
   const orderRule = async (reg: Registry) => {
     served[BATCH25_URL] = JSON.parse(readFileSync(join(tree, 'npcs/lobby-batch25-manifest.json'), 'utf8'));
-    expect((await reg.listGroups([{id: 'cultures'}])).slice(0, 2).map(group => group.id)).toEqual(['culture:seven-sins', 'culture:valkyrie']);
+    expect((await reg.listGroups([{id: 'cultures'}])).slice(0, 1).map(group => group.id)).toEqual(['culture:seven-sins']);
   };
   it.each([
     ['the legacy group is not stepped aside', "if (cultureGroups(layout).some(group => group.replaces === 'sins' && group.members.some(id => shows.has(id)))) return null;", '', listRule],
@@ -276,23 +275,24 @@ describe('negative controls: each line of the registry change matters (a copy wi
 });
 
 describe('the tree and the layout agree', () => {
-  it('the inventory has the five files of each of the 12 and the manifest, the bytes the tree holds; the sins\' reaction clip and the legacy sin cutouts are as before', () => {
+  it('the inventory has the five files of each of the 7 and the manifest, the bytes the tree holds; the sins\' reaction clip and the legacy sin cutouts are as before', () => {
     for (const {id} of ROWS) for (const file of ['anim.mp4', 'idle.png', 'poster.jpg', 'shock-cutout.png', 'shock.png']) {
       const row = record.files.find(item => item.path === `npcs/${id}/${file}`);
       expect(row, `${id}/${file} has an inventory row`).toBeTruthy();
       const bytes = readFileSync(join(tree, row!.path));
       expect([bytes.length, sha(bytes)]).toEqual([row!.bytes, row!.sha256]);
     }
-    expect(record.files.filter(row => ROWS.some(({id}) => row.path.startsWith(`npcs/${id}/`)))).toHaveLength(60);
+    expect(record.files.filter(row => ROWS.some(({id}) => row.path.startsWith(`npcs/${id}/`)))).toHaveLength(35);
     expect(record.files.filter(row => /^frames\/.*-shock-cutout-v3\.png$/.test(row.path))).toHaveLength(7);   // the legacy sins' own cutouts stay: the auction and the fallback group still use them
   });
-  it('the layout pins the private manifest it was written against, and the inventory has the same file; its ids are the decided 12 (女武神 first, as batch.json of the delivery)', () => {
+  it('the layout pins the private manifest it was written against, and the inventory has the same file; its ids are the decided 7, and no 女武神 id is in the inventory, manifest or layout', () => {
     const row = record.files.find(file => file.path === 'npcs/lobby-batch2-manifest.json')!;
     expect(layoutFile.npcManifestBatch2Sha256).toBe(sha(manifestBytes));
     expect([row.sha256, row.bytes]).toEqual([sha(manifestBytes), manifestBytes.length]);
-    expect(manifestFile.npcs.map(npc => npc.id)).toEqual([...ROWS.filter(item => item.group === '女武神'), ...ROWS.filter(item => item.group === '七大罪')].map(item => item.showId));   // the delivery's batch.json order: 女武神 first
+    expect(manifestFile.npcs.map(npc => npc.id)).toEqual(ROWS.map(item => item.showId));
+    expect(JSON.stringify([record.files.map(file => file.path), manifestFile, Object.keys(layoutFile.npcs), layoutFile.lobbyGroupsBatch2])).not.toMatch(/npcs\/valk\d\/|"valk\d:v1"|"valk\d"/);
     expect(layoutFile.lobbyGroupsBatch2.map(group => [group.id, group.label, group.members])).toEqual(DECIDED.map(([group, id, members]) => [id, group, members.map(([m]) => m + ':v1')]));
-    expect(layoutFile.lobbyGroupsBatch2.map(group => group.replaces)).toEqual(['sins', undefined]);
+    expect(layoutFile.lobbyGroupsBatch2.map(group => group.replaces)).toEqual(['sins']);
   });
   it('the manifest\'s focus numbers are the delivery\'s (the film\'s own pivot) and its timeline is the shared one', () => {
     for (const npc of manifestFile.npcs) {

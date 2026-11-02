@@ -17,7 +17,7 @@
 //   Lobby batch of 25 (11/02): npcs/lobby-batch25-manifest.json is a third optional manifest read the same way; layout.lobbyGroups names the culture groups (北歐, 東方, ...) and their members in list
 //     order. The lobby list has one group per culture, the characters are its versions (a culture with one character is listed under that character's name with the culture beneath it).
 //     A member the manifest or layout cannot give is left out; nothing is substituted.
-//   Lobby batch 2 (11/02): npcs/lobby-batch2-manifest.json is a fourth optional manifest: 女武神 x5 and the 七大罪 x7 on new material (16:9 stills and 1280x720 films; the stage reads the frame size from the
+//   Lobby batch 2 (11/02): npcs/lobby-batch2-manifest.json is a fourth optional manifest: the 七大罪 x7 on new material (16:9 stills and 1280x720 films; the stage reads the frame size from the
 //     video itself, so nothing here assumes a ratio). Their groups are layout.lobbyGroupsBatch2, listed ahead of the cultures; the sins group names the legacy one it replaces (replaces: 'sins'), which is left out of the
 //     list while any member loads, so the lobby never lists two 七大罪; without the manifest (tree not deployed yet) the legacy group stays.
 //   Other NPCs: 卡普拉, 五疼遊戲, 女武神, 川普 reuse their existing stage and their own timeline.
@@ -169,11 +169,11 @@ export const LOBBY_LIST = Object.freeze([
 const DRACONIA = Object.freeze(['draconia:v2', 'draconia:v3', 'draconia:v4']);
 const DRACOLINA = Object.freeze(['dracolina:v1']);
 // Four manifests, because the first is shared and never edited: npcs/draconia-manifest.json (v2, v3), npcs/draconia-manifest-r4.json (v4, Dracolina), npcs/lobby-batch25-manifest.json (the 25 of
-// 11/02) and npcs/lobby-batch2-manifest.json (女武神 and 七大罪 on new material). The second one's top-level reactions {id: [{clip}]} names the chest-tap clip of a version the first file defines (v3). A file that cannot be read adds nothing; an id that two files define is dropped.
+// 11/02) and npcs/lobby-batch2-manifest.json (七大罪 on new material). The second one's top-level reactions {id: [{clip}]} names the chest-tap clip of a version the first file defines (v3). A file that cannot be read adds nothing; an id that two files define is dropped.
 // The culture groups of the layout (layout.lobbyGroupsBatch2, then layout.lobbyGroups: [{id, label, replaces?, members: [showcase id]}]): a malformed group is dropped alone, a member listed twice stays in its first group.
 function cultureGroups(layout) {
   const seen = new Set();
-  // lobbyGroupsBatch2 (七大罪, 女武神) is read first: it is the head of the list, and lobbyGroups (the cultures of batch 25) stays as it was delivered.
+  // lobbyGroupsBatch2 (七大罪) is read first: it is the head of the list, and lobbyGroups (the cultures of batch 25) stays as it was delivered.
   return [layout?.lobbyGroupsBatch2, layout?.lobbyGroups].flatMap(list => Array.isArray(list) ? list : []).flatMap(group => {
     if (typeof group?.id !== 'string' || !SAFE_PATH.test(group.id) || typeof group.label !== 'string' || !group.label || !Array.isArray(group.members)) return [];
     const members = group.members.filter(id => typeof id === 'string' && id && !seen.has(id) && seen.add(id));

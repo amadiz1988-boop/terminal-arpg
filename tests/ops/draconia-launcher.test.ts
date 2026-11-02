@@ -26,7 +26,7 @@ function probe({mutate = false, badCount = 0} = {}) {
   } finally { rmSync(root, {recursive: true, force: true}); }
 }
 
-it('the repo config and real PowerShell launcher admit the new 268-file private tree', () => {
+it('the repo config and real PowerShell launcher admit the new 243-file private tree', () => {
   const result = probe();
   assert.equal(result.status, 0, result.stderr);
   const parsed = JSON.parse(result.stdout) as {root: string; relative: string};
