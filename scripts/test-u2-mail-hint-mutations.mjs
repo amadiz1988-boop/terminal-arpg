@@ -6,6 +6,7 @@ import {readFileSync} from 'node:fs';
 import {check, findTimerPolls, TIMER_ALLOWLIST} from './check-no-state-polling.mjs';
 
 const cases = [
+  {name: 'in-flight hint dirty is dropped', file: 'mail-panel.mjs', before: 'hintDirty = true; return true;', after: 'hintDirty = false; return true;', pattern: 'U2 in-flight', marker: 'U2_INFLIGHT_TRAILING_READ'},
   {name: 'lost is ignored', file: 'auction-client.mjs', before: '(Number.isSafeInteger(detail?.lost) && detail.lost > 0)', after: 'false', pattern: 'U2 lost hint', marker: 'U2_LOST_BADGE'},
   {name: 'open-panel guard removed', file: 'mail-panel.mjs', before: "const isOpen = () => !!document.querySelector('#mail.active') && !document.hidden && !document.querySelector('#game')?.classList.contains('hidden');", after: 'const isOpen = () => true;', pattern: 'U2 open panel debounces', marker: 'U2_CLOSED_ZERO_GET'},
   {name: 'debounce does not cancel previous hint', file: 'mail-panel.mjs', before: 'const owner = lifetimeOwner, started = generation;\n    clearTimeout(hintTimer);', after: 'const owner = lifetimeOwner, started = generation;', pattern: 'U2 open panel debounces', marker: 'U2_DEBOUNCE_NO_EARLY_GET'},
@@ -33,7 +34,7 @@ const run = (pattern, preload) => spawnSync(process.execPath, ['--max-old-space-
 test('U2 mutation control passes the same public behavior suite', {timeout: 120000}, () => {
   const result = run('U2 ');
   assert.ifError(result.error); assert.equal(result.status, 0, result.stdout + result.stderr);
-  assert.match(result.stdout, /tests 10/); assert.match(result.stdout, /pass 10/);
+  assert.match(result.stdout, /tests 11/); assert.match(result.stdout, /pass 11/);
 });
 for (const mutant of cases) test(`U2 kills ${mutant.name}`, {timeout: 120000}, () => {
   const hook = `import {registerHooks} from 'node:module';

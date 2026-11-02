@@ -45,13 +45,14 @@ const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls)
 const btn = (text, cls = 'mail-btn') => { const b = el('button', cls, text); b.type = 'button'; return b; };
 export function createMailPanel({host, client = createAuctionClient()}) {
   let model = {mails:[], unread:0, total:0}, view = {name:'list'}, loading = false, status = '', generation = 0, identity = null;
-  let lifetime = globalThis.CommandTracking.scope(), lifetimeOwner = captureOwner(), hintTimer = null;
+  let lifetime = globalThis.CommandTracking.scope(), lifetimeOwner = captureOwner(), hintTimer = null, hintDirty = false;
   const isOpen = () => !!document.querySelector('#mail.active') && !document.hidden && !document.querySelector('#game')?.classList.contains('hidden');
-  function detach() { clearTimeout(hintTimer); hintTimer = null; generation += 1; lifetime.abort(); client.detach?.(); loading = false; }
+  function detach() { clearTimeout(hintTimer); hintTimer = null; hintDirty = false; generation += 1; lifetime.abort(); client.detach?.(); loading = false; }
   function hint(detail) {
     if (!mailHintSummary(detail) || !isOpen() || lifetime.signal.aborted || !lifetimeOwner()) return false;
     const owner = lifetimeOwner, started = generation;
     clearTimeout(hintTimer);
+    if (loading) { hintTimer = null; hintDirty = true; return true; }
     hintTimer = setTimeout(() => {
       hintTimer = null;
       if (isOpen() && !lifetime.signal.aborted && owner() && started === generation) void load();
@@ -77,8 +78,8 @@ export function createMailPanel({host, client = createAuctionClient()}) {
     else if (result.state === 'CHECKING') say('結果確認中');
     else if (result.state === 'UNCERTAIN') say('結果未定，持續確認中，請勿重送。');
   });
-  async function load() {
-    if (lifetime.signal.aborted || !lifetimeOwner()) { generation += 1; loading = false; lifetime.abort(); client.detach?.(); lifetime = globalThis.CommandTracking.scope(); lifetimeOwner = captureOwner(); }
+  async function load({trailing = false} = {}) {
+    if (lifetime.signal.aborted || !lifetimeOwner()) { generation += 1; loading = false; hintDirty = false; lifetime.abort(); client.detach?.(); lifetime = globalThis.CommandTracking.scope(); lifetimeOwner = captureOwner(); }
     if (loading) return; loading = true; say(MAIL_MESSAGES.LOADING); render();
     let started = generation; const owner = lifetimeOwner, scope = globalThis.CommandTracking.scope(lifetime.signal);
     const current = () => !scope.signal.aborted && owner() && started === generation;
@@ -98,7 +99,13 @@ export function createMailPanel({host, client = createAuctionClient()}) {
       });
     }
     catch (error) { if (current()) say(mailMessage(error.message)); }
-    finally { if (current()) { loading = false; render(); } scope.abort(); }
+    finally {
+      const follow = current() && hintDirty && !trailing && isOpen();
+      if (current()) { loading = false; hintDirty = false; render(); }
+      scope.abort();
+      // Coalesce the in-flight edge once; the supplemental read cannot chain.
+      if (follow) await load({trailing: true});
+    }
   }
   async function act(fn, done) {
     const owner = lifetimeOwner, started = generation, origin = view, scope = globalThis.CommandTracking.scope(lifetime.signal);

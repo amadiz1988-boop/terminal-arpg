@@ -80,6 +80,24 @@ test('U2 in-flight hints merge into exactly one trailing read without a timer or
   assert.match(h.elements.get('#mailPanel').querySelector('.mail-toolbar').children[0].textContent, /2 封信/);
 });
 
+test('U2 authoritative load summary replaces the hint lower bound on the badge', async t => {
+  const h = rig(t, {panel: true}); await import('../ops/ro-stack/dashboard/command-tracking.js'); await h.load(); h.open(true);
+  const pending = [], summaries = [];
+  h.read(() => new Promise(resolve => pending.push(resolve)));
+  h.window.addEventListener('auction:mail-summary', event => summaries.push(event.detail));
+  h.emit({cid: 7, mid: '1'}); assert.equal(h.elements.get('#mainMailBadge').textContent, '●');
+  t.mock.timers.tick(100); await flush();
+  pending.shift()(response(snapshot())); await flush();
+  assert.equal(h.elements.get('#mainMailBadge').textContent, '', 'U2_AUTHORITY_BADGE_CLEAR');
+  assert.deepEqual(summaries.at(-1), {count: 0, unread: 0});
+  h.clickMail(); await flush();
+  pending.shift()(response({...snapshot(), mailSummary: [{count: 7, unread: 3, unclaimed: 2}]})); await flush();
+  assert.equal(h.elements.get('#game').dataset.auctionMailCount, '7');
+  assert.equal(h.elements.get('#game').dataset.auctionMailUnread, '3');
+  assert.deepEqual(summaries, [{count: 1, unread: 1}, {count: 0, unread: 0}, {count: 7, unread: 3}]);
+  assert.equal(h.requests.length, 2, 'summary correction needs no additional GET');
+});
+
 test('U2 mid hint lights badge, dispatches summary, and repeated hints never add counts or GET', async t => {
   const h = rig(t); await h.load(); const summaries = [];
   h.window.addEventListener('auction:mail-summary', e => summaries.push(e.detail));
