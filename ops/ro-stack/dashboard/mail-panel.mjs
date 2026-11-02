@@ -45,11 +45,13 @@ const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls)
 const btn = (text, cls = 'mail-btn') => { const b = el('button', cls, text); b.type = 'button'; return b; };
 export function createMailPanel({host, client = createAuctionClient()}) {
   let model = {mails:[], unread:0, total:0}, view = {name:'list'}, loading = false, status = '', generation = 0, identity = null;
-  let lifetime = globalThis.CommandTracking.scope(), lifetimeOwner = captureOwner(), hintTimer = null, hintDirty = false;
+  let lifetime = globalThis.CommandTracking.scope(), lifetimeOwner = captureOwner(), hintTimer = null, hintDirty = false, hintSeq = 0;
   const isOpen = () => !!document.querySelector('#mail.active') && !document.hidden && !document.querySelector('#game')?.classList.contains('hidden');
   function detach() { clearTimeout(hintTimer); hintTimer = null; hintDirty = false; generation += 1; lifetime.abort(); client.detach?.(); loading = false; }
   function hint(detail) {
-    if (!mailHintSummary(detail) || !isOpen() || lifetime.signal.aborted || !lifetimeOwner()) return false;
+    if (!mailHintSummary(detail)) return false;
+    hintSeq += 1;
+    if (!isOpen() || lifetime.signal.aborted || !lifetimeOwner()) return false;
     const owner = lifetimeOwner, started = generation;
     clearTimeout(hintTimer);
     if (loading) { hintTimer = null; hintDirty = true; return true; }
@@ -81,14 +83,14 @@ export function createMailPanel({host, client = createAuctionClient()}) {
   async function load({trailing = false, mailOnly = false} = {}) {
     if (lifetime.signal.aborted || !lifetimeOwner()) { generation += 1; loading = false; hintDirty = false; lifetime.abort(); client.detach?.(); lifetime = globalThis.CommandTracking.scope(); lifetimeOwner = captureOwner(); }
     if (loading) return; loading = true; say(MAIL_MESSAGES.LOADING); render();
-    let started = generation; const owner = lifetimeOwner, scope = globalThis.CommandTracking.scope(lifetime.signal);
+    let started = generation; const startedHintSeq = hintSeq, owner = lifetimeOwner, scope = globalThis.CommandTracking.scope(lifetime.signal);
     const current = () => !scope.signal.aborted && owner() && started === generation;
     try {
       await client.refresh(undefined, {signal: scope.signal, ...(mailOnly ? {sections: ['mail', 'attachments', 'mailSummary']} : {})});
       if (!current() || !client.raw) return;
       const changed = projectSnapshot();
       if (changed) started = generation;
-      if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('auction:mail-loaded', {detail: client.raw.mailSummary?.[0]}));
+      if (hintSeq === startedHintSeq && typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('auction:mail-loaded', {detail: client.raw.mailSummary?.[0]}));
       if (changed || status === MAIL_MESSAGES.LOADING) say('');
       // Opening/manual refresh recovers this account+character's saved ID once.
       // Do not hold the snapshot/UI load hostage to an indefinite continuation.
