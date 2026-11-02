@@ -1,0 +1,82 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {spawnSync, execFileSync} from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const command = path.join(root, 'scripts/make-web-manifest.sh');
+const bash = process.platform === 'win32' ? 'C:/Program Files/Git/bin/bash.exe' : 'bash';
+const DOCS = [
+  'docs/ro-asset-index/items.json', 'docs/ro-asset-index/equipment.json',
+  'docs/ro-asset-index/skills.json', 'docs/ro-asset-index/monsters.json',
+  'docs/ro-asset-index/npcs.json', 'docs/ro-asset-index/maps.json',
+  'docs/ro-asset-index/paper-doll.json',
+  'docs/project-control/world-tree-gacha-v1-private-assets.json',
+  'docs/project-control/world-tree-auction-v1-private-assets.json',
+  'docs/project-control/canonical-test-fixtures.json',
+];
+const git = (repo, ...args) => execFileSync('git', ['-C', repo, ...args], {encoding:'utf8', windowsHide:true}).trim();
+function run(repo, target, base) {
+  const child = spawnSync(bash, [command.replaceAll('\\', '/'), target, base], {
+    encoding:'utf8', windowsHide:true, timeout:60_000, maxBuffer:8 << 20,
+    env:{...process.env, REPO:repo, NODE_TEST_CONTEXT:undefined},
+  });
+  assert.equal(child.error, undefined);
+  return {...child, rows:child.stdout.trim().split('\n').slice(1).filter(Boolean).map(line => line.split('\t'))};
+}
+
+test('runtime docs all appear in the real Git manifest, including unchanged lazy fs reads', {timeout:90_000}, () => {
+  const head = git(root, 'rev-parse', 'HEAD');
+  const result = run(root, head, head);
+  assert.equal(result.status, 0, result.stderr);
+  for (const doc of DOCS) assert.ok(result.rows.some(row => row[2] === doc), 'missing runtime doc: ' + doc);
+});
+
+export function fixture(t) {
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'web-manifest-runtime-'));
+  t.after(() => fs.rmSync(repo, {recursive:true, force:true}));
+  const write = (name, source) => {
+    const target = path.join(repo, name); fs.mkdirSync(path.dirname(target), {recursive:true}); fs.writeFileSync(target, source);
+  };
+  git(repo, 'init', '-q'); git(repo, 'config', 'user.name', 'Manifest fixture');
+  git(repo, 'config', 'user.email', 'fixture@example.invalid'); git(repo, 'config', 'core.autocrlf', 'false');
+  write('ops/ro-stack/dashboard.mjs', "import './gacha-media.mjs';\nimport './worker.mjs';\n");
+  write('ops/ro-stack/gacha-media.mjs', fs.readFileSync(path.join(root, 'ops/ro-stack/gacha-media.mjs')));
+  write('ops/ro-stack/worker.mjs', 'export const version = 1;\n');
+  for (const doc of DOCS) write(doc, '{}\n');
+  write('ops/ro-stack/dashboard/retired.js', 'old\n');
+  git(repo, 'add', '.'); git(repo, 'commit', '-qm', 'fixture base');
+  return {repo, write, base:git(repo, 'rev-parse', 'HEAD'), commit() {
+    git(repo, 'add', '.'); git(repo, 'commit', '-qm', 'fixture target'); return git(repo, 'rev-parse', 'HEAD');
+  }};
+}
+
+test('an unregistered fs-read docs dependency refuses the manifest rather than silently omitting it', {timeout:90_000}, t => {
+  const f = fixture(t);
+  f.write('docs/project-control/new-runtime.json', '{}\n');
+  f.write('ops/ro-stack/worker.mjs', "import {readFile as load} from 'node:fs/promises';\nconst location = new URL('../../docs/project-control/new-runtime.json', import.meta.url);\nexport async function lazy() { return load(location, 'utf8'); }\n");
+  const result = run(f.repo, f.commit(), f.base);
+  assert.notEqual(result.status, 0, 'unregistered fs-read was admitted');
+  assert.match(result.stderr, /UNREGISTERED_RUNTIME_DOC.*new-runtime\.json/);
+  assert.equal(result.stdout, '', 'a rejected graph must not publish a partial manifest');
+});
+
+test('deleted paths are REMOVE, never a copy category, and target imports win over stale working files', {timeout:90_000}, t => {
+  const f = fixture(t);
+  fs.unlinkSync(path.join(f.repo, 'ops/ro-stack/dashboard/retired.js'));
+  f.write('ops/ro-stack/worker.mjs', "export {default} from '../../docs/project-control/imported.json' with {type:'json'};\n");
+  f.write('docs/project-control/imported.json', '{"revision":2}\n');
+  const target = f.commit();
+  f.write('ops/ro-stack/worker.mjs', "import './not-in-target.mjs';\n");
+  const result = run(f.repo, target, f.base);
+  assert.equal(result.status, 0, result.stderr);
+  const deleted = result.rows.find(row => row[2] === 'ops/ro-stack/dashboard/retired.js');
+  assert.equal(deleted?.[0], 'REMOVE');
+  assert.equal(deleted[1], 'D');
+  assert.equal(deleted[6], 'DELETED');
+  assert.ok(result.rows.some(row => row[2] === 'docs/project-control/imported.json' && row[0] === 'SERVER'));
+  assert.ok(!result.rows.some(row => row[2].includes('not-in-target')));
+});
