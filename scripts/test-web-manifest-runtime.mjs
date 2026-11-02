@@ -5,6 +5,17 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {webRuntimeSourceClass, webRuntimeReleaseClass, webRuntimeReleasePaths} from '../ops/ro-stack/web-runtime-source-policy.mjs';
+
+// Inventory pin consumers do not grant KRM web-only replacement authority (N1).
+test('auction launcher pins stay outside the KRM web-only release boundary', () => {
+  const pins = ['ops/ro-stack/dashboard-service.ps1', 'ops/ro-stack/stack.config.psd1'];
+  for (const file of pins) {
+    assert.equal(webRuntimeSourceClass(file), null, 'launcher pin admitted as KRM source: ' + file);
+    assert.equal(webRuntimeReleaseClass(file), null, 'launcher pin admitted as KRM release: ' + file);
+  }
+  assert.deepEqual(webRuntimeReleasePaths(pins, () => Buffer.from('')), [], 'launcher pins shipped by KRM');
+});
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const command = path.join(root, 'scripts/make-web-manifest.mjs');
