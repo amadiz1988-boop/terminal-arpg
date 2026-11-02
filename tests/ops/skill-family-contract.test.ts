@@ -1,10 +1,10 @@
 import {expect, it} from 'vitest';
-import {readFileSync} from 'node:fs';
-import {spawnSync} from 'node:child_process';
+import assert from 'node:assert/strict';
+import {readFileSync, existsSync, statSync} from 'node:fs';
+import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import vm from 'node:vm';
 
-const root = fileURLToPath(new URL('../../', import.meta.url));
 const dashboard = new URL('../../ops/ro-stack/dashboard/', import.meta.url);
 
 // R6 m1 explicitly guards the duplicated lazy-binding key declarations, not source layout.
@@ -20,34 +20,31 @@ it('core lazy authority keys equal the skill family keys', () => {
 
 it('preview missing skill module is killed by the real standalone resolver assertion', () => {
   const preview = new URL('poc/gacha-v1/preview-server.mjs', dashboard);
-  const from = "'/skill-family.js', ";
-  expect(readFileSync(preview, 'utf8').split(from)).toHaveLength(2);
-  const hook = `import fs from 'node:fs'; import {syncBuiltinESMExports} from 'node:module';
-    const original = fs.readFileSync;
-    fs.readFileSync = function(file, ...args) {
-      const result = original.call(this, file, ...args);
-      if (String(file) !== ${JSON.stringify(preview.href)}) return result;
-      const source = String(result), from = ${JSON.stringify(from)};
-      if (source.split(from).length !== 2) throw Error('MUTATION_ANCHOR');
-      return source.replace(from, '');
-    };
-    syncBuiltinESMExports();`;
-  const run = (preload?: string) => {
-    const env = {...process.env};
-    delete env.NODE_TEST_CONTEXT;
-    return spawnSync(process.execPath, ['--max-old-space-size=512',
-      ...(preload ? ['--import=data:text/javascript;base64,' + Buffer.from(preload).toString('base64')] : []),
-      '--test', '--test-timeout=60000', 'scripts/test-g211-fix6-standalone.mjs'],
-    {cwd: root, env, encoding: 'utf8', timeout: 90000, windowsHide: true, maxBuffer: 2 * 1024 * 1024});
+  const source = readFileSync(preview, 'utf8'), from = "'/skill-family.js', ";
+  expect(source.split(from)).toHaveLength(2);
+  // Run the unchanged pure resolver cases, not unrelated C8/C9 resource-waiting cases.
+  const standalone = readFileSync(new URL('../../scripts/test-g211-fix6-standalone.mjs', import.meta.url), 'utf8');
+  const start = standalone.indexOf('function previewResolver() {');
+  expect(start).toBeGreaterThan(0);
+  const cases = (previewSource: string) => {
+    const tests: {name: string; run: () => void}[] = [];
+    vm.runInNewContext(standalone.slice(start), {
+      test: (name: string, run: () => void) => tests.push({name, run}),
+      readFileSync: (file: URL, encoding: BufferEncoding) => String(file) === preview.href ? previewSource : readFileSync(file, encoding),
+      existsSync, statSync, path, fileURLToPath, URL, previewURL: preview, dashboard,
+      runInNewContext: vm.runInNewContext, assert, console: {log() {}},
+    }, {timeout: 1000});
+    return tests;
   };
-  const control = run();
-  expect(control.error).toBeUndefined();
-  expect(control.status, control.stdout + control.stderr).toBe(0);
-  expect(control.stdout).toMatch(/tests 9/);
-  const mutant = run(hook), output = mutant.stdout + mutant.stderr;
-  expect(mutant.error).toBeUndefined();
-  expect(mutant.status, output).toBe(1);
-  expect(output).toContain('AssertionError');
-  expect(output).toContain('/skill-family.js must map to its real imported module');
-  expect(output).not.toMatch(/TypeError|ReferenceError|SyntaxError|MUTATION_ANCHOR|ERR_TEST_TIMEOUT/);
-}, 240000);
+  const control = cases(source);
+  expect(control).toHaveLength(5);
+  for (const test of control) test.run();
+  const mutant = cases(source.replace(from, ''));
+  const graph = mutant.find(test => test.name === 'preview resolves complete real app ESM dependency graph to the matching physical modules');
+  expect(graph).toBeDefined();
+  let failure: unknown;
+  try {graph!.run();} catch (error) {failure = error;}
+  expect(failure).toMatchObject({name: 'AssertionError', code: 'ERR_ASSERTION'});
+  expect(String(failure)).toContain('/skill-family.js must map to its real imported module');
+  expect(String(failure)).not.toMatch(/TypeError|ReferenceError|SyntaxError|MUTATION_ANCHOR|ERR_TEST_TIMEOUT/);
+}, 10000);
