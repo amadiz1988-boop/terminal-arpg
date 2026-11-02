@@ -2,11 +2,12 @@ import {createLookAssets} from './dashboard/ro-look-assets.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
 
-const indexRoot = new URL('../../docs/ro-asset-index/', import.meta.url);
+import { runtimeDocUrl } from './gacha-media.mjs';
+
 const indexFiles = Object.freeze({
-  items: 'items.json', equipment: 'equipment.json', skills: 'skills.json',
-  monsters: 'monsters.json', npcs: 'npcs.json', maps: 'maps.json',
-  paperDoll: 'paper-doll.json',
+  items: runtimeDocUrl('items'), equipment: runtimeDocUrl('equipment'), skills: runtimeDocUrl('skills'),
+  monsters: runtimeDocUrl('monsters'), npcs: runtimeDocUrl('npcs'), maps: runtimeDocUrl('maps'),
+  paperDoll: runtimeDocUrl('paperDoll'),
 });
 const refreshIntervalMs = 5000;
 let cache = null;
@@ -41,7 +42,7 @@ function idKey(value) {
 }
 function signature() {
   return Object.values(indexFiles).map((name) => {
-    const info = statSync(new URL(name, indexRoot));
+    const info = statSync(name);
     return `${name}:${info.size}:${info.mtimeMs}`;
   }).join('|');
 }
@@ -56,7 +57,7 @@ function loadIndexes(force = false) {
   const byItemId = { items: new Map(), equipment: new Map() };
   const byViewId = { items: new Map(), equipment: new Map() };
   for (const [kind, name] of Object.entries(indexFiles)) {
-    const payload = JSON.parse(readFileSync(new URL(name, indexRoot), 'utf8'));
+    const payload = JSON.parse(readFileSync(name, 'utf8'));
     const entries = payload.entries ?? [];
     const lookup = new Map();
     for (const entry of entries) {
