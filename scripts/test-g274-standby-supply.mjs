@@ -16,7 +16,7 @@ import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } fro
 const { isSupplyTravelItemBlocked, SUPPLY_TRAVEL_BLOCKED_TEXT } = globalThis.SupplyTravelGuard;
 
 if (process.argv.includes('--json')) {
-  const run = spawnSync(process.execPath, ['--test', fileURLToPath(import.meta.url)],
+  const run = spawnSync(process.execPath, ['--test', '--test-timeout=120000', fileURLToPath(import.meta.url)],
     { encoding: 'utf8', windowsHide: true, timeout: 15000, maxBuffer: 128 * 1024 });
   console.log(JSON.stringify({ result: run.status === 0 ? 'PASS' : 'FAIL',
     scope: 'OFFLINE_ADAPTER_REPLAY', output: run.stdout, error: run.stderr }));

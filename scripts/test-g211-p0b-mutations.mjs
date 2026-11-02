@@ -43,7 +43,7 @@ const MUTANTS = [
   ['m26 drop keeps the slot', RELAY, `    if (!this.subscriptions.delete(characterId)) return;\n    this.forgetSub(characterId);`, `    if (!this.subscriptions.delete(characterId)) return;`, [BACKOFF]],
 ];
 const filter = process.argv[2] ?? '';
-const run = (tests) => spawnSync(process.execPath, ['--max-old-space-size=2048', '--test', '--test-concurrency=1', ...tests],
+const run = (tests) => spawnSync(process.execPath, ['--max-old-space-size=2048', '--test', '--test-timeout=120000', '--test-concurrency=1', ...tests],
   { cwd: root, env: { ...process.env, NODE_OPTIONS: '--max-old-space-size=2048' }, encoding: 'utf8', timeout: 300_000 });
 const originals = new Map();
 let survived = 0, ran = 0;

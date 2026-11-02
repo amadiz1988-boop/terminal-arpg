@@ -18,6 +18,8 @@ jobs:
   fast:
     if: github.event_name != 'pull_request' || (github.event.pull_request.draft == false && contains(github.event.pull_request.labels.*.name, 'ci'))
     runs-on: [self-hosted, g211-web]
+    # 11 successful runs: fast p99 395s; ceil((1.5*p99 + 300s)/5min)*5 = 15min.
+    timeout-minutes: 15
     outputs:
       mode: ${{ steps.skip.outputs.mode }}
     defaults:
@@ -174,7 +176,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           node scripts/test-auction-result-messages.mjs
-          node --test scripts/test-g273-status-authority.mjs
+          node --test --test-timeout=120000 --import ./scripts/lib/resource-deadline.mjsscripts/test-g273-status-authority.mjs
           node scripts/test-hunt-live-weight-projection.mjs
           node scripts/test-hunt-live-weight-projection.mjs --ammo
           node scripts/test-g108-direct-autofarm.mjs
@@ -190,11 +192,11 @@ jobs:
 
       - name: gacha
         if: ${{ !cancelled() && steps.skip.outputs.mode == 'full' }}
-        run: node --test scripts/test-gacha-transaction.mjs scripts/test-gacha-exchange-ui.mjs scripts/test-gacha-adapter.mjs scripts/test-gacha-preview.mjs
+        run: node --test --test-timeout=120000 --import ./scripts/lib/resource-deadline.mjsscripts/test-gacha-transaction.mjs scripts/test-gacha-exchange-ui.mjs scripts/test-gacha-adapter.mjs scripts/test-gacha-preview.mjs
 
       - name: krm
         if: ${{ !cancelled() && steps.skip.outputs.mode == 'full' }}
-        run: node --test --test-skip-pattern="isolated PowerShell checks" --test-skip-pattern="executable token port preserves" --test-skip-pattern="real isolated Chrome" --test-skip-pattern="PowerShell stderr isolation" ops/ro-stack/tests/test-krm*.mjs
+        run: node --test --test-timeout=120000 --import ./scripts/lib/resource-deadline.mjs--test-skip-pattern="isolated PowerShell checks" --test-skip-pattern="executable token port preserves" --test-skip-pattern="real isolated Chrome" --test-skip-pattern="PowerShell stderr isolation" ops/ro-stack/tests/test-krm*.mjs
 
       - name: 移除 Native 快照
         if: always()
@@ -227,6 +229,8 @@ jobs:
       && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && contains(github.event.pull_request.labels.*.name, 'ci')))
       && (github.event_name == 'push' || (needs.fast.result == 'success' && needs.fast.outputs.mode == 'full')) }}
     runs-on: [self-hosted, g211-web]
+    # 11 successful runs/lane: a p99 1429s, b 1956s; same formula, slower lane -> 55min.
+    timeout-minutes: 55
     strategy:
       fail-fast: ${{ github.event_name == 'pull_request' }}
       matrix:
@@ -346,7 +350,7 @@ jobs:
         run: |
           git fetch --no-tags --depth=1 origin "$BASE_SHA"
           node --max-old-space-size=2048 scripts/check-no-handler-native-wait.mjs --base "$BASE_SHA"
-          node --max-old-space-size=2048 --test --test-concurrency=1 scripts/test-handler-native-wait-runtime.mjs scripts/test-handler-native-wait-release.mjs
+          node --max-old-space-size=2048 --test --test-timeout=120000 --import ./scripts/lib/resource-deadline.mjs --test-concurrency=1 scripts/test-handler-native-wait-runtime.mjs scripts/test-handler-native-wait-release.mjs
 
       - name: npmtest（npm test）
         if: ${{ !cancelled() && steps.native-snapshot.outcome == 'success' && (success() || github.event_name == 'push') }}

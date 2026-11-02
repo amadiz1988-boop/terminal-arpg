@@ -58,14 +58,17 @@ async function pixels(png) {
 export async function runSubjectChecks({transform = (_p, text) => text, viewports = VIEWPORTS, mediaDir = process.env.LOBBY_OUT || path.join(repo, '.local/lobby-subject'), sins = IDS, shotDir = null, onlyOneSin = false, legacy = true, subjects = SUBJECTS, ids = sins, npcManifest = null} = {}) {
   const films = await ensureSubjectFilms(mediaDir, {subjects});
   const realPage = {index: read('ops/ro-stack/dashboard/index.html'), registry: read('ops/ro-stack/dashboard/world-tree/registry.generated.mjs')};
-  const browser = await chromium.launch({args: ['--autoplay-policy=no-user-gesture-required']});
   const fixture = createFixture({realPage, services: []});
-  await new Promise(resolve => fixture.server.listen(0, '127.0.0.1', resolve));
-  const origin = `http://127.0.0.1:${fixture.server.address().port}/`;
-  const errors = [], evidence = [];
+  const contexts = new Set();
+  let browser;
   try {
+    browser = await chromium.launch({args: ['--autoplay-policy=no-user-gesture-required']});
+    await new Promise(resolve => fixture.server.listen(0, '127.0.0.1', resolve));
+    const origin = `http://127.0.0.1:${fixture.server.address().port}/`;
+    const errors = [], evidence = [];
     const session = async (vp, manifestBody, {noLayout = false} = {}) => {
       const context = await browser.newContext({viewport: {width: vp.width, height: vp.height}, isMobile: vp.mobile, hasTouch: vp.mobile});
+      contexts.add(context);
       await context.route(/\/(index\.html)?$|\/(lobby-stage\.(mjs|css)|film-stage\.mjs|lobby-npc-registry\.mjs|lobby-showcase-layout\.json)(\?.*)?$/, async route => {
         const pathname = new URL(route.request().url()).pathname, response = await route.fetch();
         await route.fulfill({response, body: transform(pathname, await response.text())});
@@ -195,7 +198,7 @@ export async function runSubjectChecks({transform = (_p, text) => text, viewport
         }
         if (shotDir) await fs.promises.mkdir(shotDir, {recursive: true});
       }
-      await context.close();
+      await context.close(); contexts.delete(context);
     }
 
     if (legacy) {
@@ -206,11 +209,15 @@ export async function runSubjectChecks({transform = (_p, text) => text, viewport
       const old = await page.evaluate(() => { const v = document.querySelector('.lobby-stage video.lobby-film'); return {width: v.style.width, objectPosition: v.style.objectPosition}; });
       assert.equal(old.width, '', 'no layout keeps the focus fit');
       assert.match(old.objectPosition, /%/, 'and still centres on the focus point');
-      await context.close();
+      await context.close(); contexts.delete(context);
     }
     assert.deepEqual(errors, [], 'no page errors');
     return {evidence};
   } finally {
-    await browser.close(); fixture.server.close();
+    try { await Promise.all([...contexts].map(async context => context.close())); }
+    finally {
+      try { await browser?.close(); }
+      finally { fixture.server.closeAllConnections(); await new Promise(resolve => fixture.server.close(resolve)); }
+    }
   }
 }

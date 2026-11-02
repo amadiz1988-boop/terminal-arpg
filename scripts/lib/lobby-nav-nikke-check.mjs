@@ -51,9 +51,10 @@ export async function runNavNikkeChecks({transform = (_p, text) => text, shotDir
   try {
     for (const vp of VIEWPORTS.filter(v => !only || only.includes(v.name))) {
       const fixture = createFixture({realPage, services: []});
-      await new Promise(resolve => fixture.server.listen(0, '127.0.0.1', resolve));
-      const context = await browser.newContext({viewport: {width: vp.width, height: vp.height}, isMobile: vp.mobile, hasTouch: vp.mobile});
+      let context;
       try {
+        await new Promise(resolve => fixture.server.listen(0, '127.0.0.1', resolve));
+        context = await browser.newContext({viewport: {width: vp.width, height: vp.height}, isMobile: vp.mobile, hasTouch: vp.mobile});
         await context.route(/\/(index\.html)?$|\/[\w.-]+\.(css|mjs|js)(\?.*)?$/, async route => {
           const pathname = new URL(route.request().url()).pathname;
           const response = await route.fetch();
@@ -142,7 +143,10 @@ export async function runNavNikkeChecks({transform = (_p, text) => text, shotDir
         assert.ok(Math.abs(centre(m.keys[0]) - 59 * scale) <= TOLERANCE, label + `first key centre x ${centre(m.keys[0])} vs ${59 * scale}`);
         assert.ok(Math.abs(centre(m.keys.at(-1)) - 334 * scale) <= TOLERANCE, label + `last key centre x ${centre(m.keys.at(-1))} vs ${334 * scale}`);
         if (process.env.LOBBY_NAV_LOG) console.log(vp.name, JSON.stringify({line: lobby.top, labelBottom: lobby.label.bottom, firstX: centre(m.keys[0]), lastX: centre(m.keys.at(-1)), inset, H}));
-      } finally { await context.close(); fixture.server.close(); }
+      } finally {
+        try { await context?.close(); }
+        finally { fixture.server.closeAllConnections(); await new Promise(resolve => fixture.server.close(resolve)); }
+      }
     }
   } finally { await browser.close(); }
 }

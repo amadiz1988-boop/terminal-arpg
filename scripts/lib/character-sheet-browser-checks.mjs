@@ -18,8 +18,10 @@ const DERIVED = {baseLevel: 99, jobLevel: 50, jobId: 0, hp: 850, maxHp: 1000, sp
 const SUBTABS = [['info', '基本訊息'], ['stats', '能力'], ['skills', '技能']];
 
 export async function characterSheetChecks({transform, shots} = {}) {
-  const server = await startServer(transform), browser = await chromium.launch();
+  const server = await startServer(transform);
+  let browser;
   try {
+    browser = await chromium.launch();
     const phone = await openPage(browser, server, PHONE);
     const seen = {tree: 0, assets: 0};
     await phone.route(/\/(ro\/.*\.json|api\/ro-assets)$/, route => route.fulfill({status: 200, contentType: 'application/json', body: '{}'})); // asset indexes the login path reads; registered first so the specific routes below win
@@ -160,5 +162,8 @@ export async function characterSheetChecks({transform, shots} = {}) {
     if (shots) await desk.screenshot({path: path.join(shots, 'desktop-1440x900-stats.png')});
     assert.deepEqual(desk.errors, [], 'no page errors on the desktop');
     await desk.close();
-  } finally { await browser.close(); server.close(); }
+  } finally {
+    try { await browser?.close(); }
+    finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
+  }
 }

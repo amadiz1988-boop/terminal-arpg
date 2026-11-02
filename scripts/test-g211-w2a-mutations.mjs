@@ -47,7 +47,7 @@ const MUTANTS = [
 // Relative imports become absolute file URLs, so a copy works from any folder.
 const absolutize = (text, file) => text.replace(/(from\s+|import\(\s*)(['"])(\.\.?\/[^'"]+)\2/g,
   (_m, head, q, spec) => `${head}${q}${pathToFileURL(join(dirname(file), spec)).href}${q}`);
-const run = (tests, env = {}) => spawnSync(process.execPath, ['--max-old-space-size=2048', '--test', '--test-concurrency=1', ...tests],
+const run = (tests, env = {}) => spawnSync(process.execPath, ['--max-old-space-size=2048', '--test', '--test-timeout=120000', '--test-concurrency=1', ...tests],
   { cwd: root, env: { ...process.env, ...env, NODE_OPTIONS: '--max-old-space-size=2048' }, encoding: 'utf8', timeout: 120_000 });
 
 const dir = mkdtempSync(join(tmpdir(), 'g211-w2a-mutants-'));

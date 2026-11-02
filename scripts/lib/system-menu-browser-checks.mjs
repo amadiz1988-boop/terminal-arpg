@@ -20,8 +20,10 @@ const tapTargets = page => page.evaluate(() => [...document.querySelectorAll('#t
   .filter(el => el.getClientRects().length).map(el => ({id: el.id || el.textContent.trim(), height: el.getBoundingClientRect().height})));
 
 export async function systemMenuChecks({transform} = {}) {
-  const server = await startServer(transform), browser = await chromium.launch();
+  const server = await startServer(transform);
+  let browser;
   try {
+    browser = await chromium.launch();
     const phone = await openPage(browser, server, PHONE);
     const requests = [];
     await phone.route('**/api/**', route => { requests.push(`${route.request().method()} ${new URL(route.request().url()).pathname}`); return route.fulfill({status: 200, contentType: 'application/json', body: '{}'}); });
@@ -115,5 +117,8 @@ export async function systemMenuChecks({transform} = {}) {
       }
       await page.close();
     }
-  } finally { await browser.close(); server.close(); }
+  } finally {
+    try { await browser?.close(); }
+    finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
+  }
 }

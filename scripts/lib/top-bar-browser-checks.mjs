@@ -70,8 +70,10 @@ export const measure = page => page.evaluate(pieces => {
 }, PIECES);
 
 export async function topBarChecks({transform} = {}) {
-  const server = await startServer(transform), browser = await chromium.launch();
+  const server = await startServer(transform);
+  let browser;
   try {
+    browser = await chromium.launch();
     const phone = await openPage(browser, server, PHONE);
 
     // 1. Native push drives name / Lv+EXP / JLv+JEXP / vitals / zeny; a second push replaces them. The level word replaces the EXP / JOB label.
@@ -364,5 +366,8 @@ export async function topBarChecks({transform} = {}) {
     assert.equal(await desk.evaluate(() => ['topBarVitals', 'topBarExp'].every(i => getComputedStyle(document.getElementById(i)).backdropFilter !== 'none')), true, 'desktop pieces are glass');
     assert.deepEqual(desk.errors, [], 'no page errors on the desktop');
     await desk.close();
-  } finally { await browser.close(); server.close(); }
+  } finally {
+    try { await browser?.close(); }
+    finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
+  }
 }

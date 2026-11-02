@@ -34,5 +34,5 @@ test('notify lanes select each literal test once without name or skip filters', 
 test('notify keeps its setup and all trailing guards in their original sequence', () => {
   assert.ok(command.startsWith('npm run test:card-synthesis && node scripts/check-dashboard-syntax.mjs && '));
   assert.ok(command.endsWith(' && node scripts/check-no-state-polling.mjs && node scripts/gen-reason-text.mjs --check && node scripts/check-flow-registry.mjs && node --max-old-space-size=2048 scripts/check-no-handler-native-wait.mjs && npm run test:g211-async-q && npm run test:g211-tt'));
-  assert.match(scripts['test:handler-native-wait'], /^node --max-old-space-size=2048 --test --test-concurrency=1 /);
+  assert.match(scripts['test:handler-native-wait'], /^node --max-old-space-size=2048 --test --test-timeout=120000 --import \.\/scripts\/lib\/resource-deadline\.mjs --test-concurrency=1 /);
 });

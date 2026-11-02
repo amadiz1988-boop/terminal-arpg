@@ -34,7 +34,7 @@ if(process.argv.includes('--mutations')) {
   assert.equal(text.split(before).length,2,'unique mutation anchor '+name);
   const code=`import {registerHooks} from 'node:module';registerHooks({load(url,ctx,next){const row=next(url,ctx);if(url.endsWith(${JSON.stringify('/'+file)})){let s=typeof row.source==='string'?row.source:Buffer.from(row.source).toString();if(s.split(${JSON.stringify(before)}).length!==2)throw Error('mutation anchor');return {...row,source:s.replace(${JSON.stringify(before)},${JSON.stringify(after)})};}return row;}});`;
   const suite=['entry-no-abort','lock-no-abort'].includes(name)?'test-g211-fix6-hub-lifecycle.mjs':'test-g211-fix6-services.mjs';
-  const child=spawnSync(process.execPath,['--max-old-space-size=2048','--test','--test-force-exit','--import','data:text/javascript,'+encodeURIComponent(code),new URL(suite,import.meta.url).pathname.replace(/^\/(\w:)/,'$1')],{encoding:'utf8',timeout:12000,maxBuffer:1024*1024});
+  const child=spawnSync(process.execPath,['--max-old-space-size=2048','--test','--test-timeout=120000','--test-force-exit','--import','data:text/javascript,'+encodeURIComponent(code),new URL(suite,import.meta.url).pathname.replace(/^\/(\w:)/,'$1')],{encoding:'utf8',timeout:12000,maxBuffer:1024*1024});
   const output=child.stdout+'\n'+child.stderr;const dead=child.status===1&&!child.error&&output.includes('AssertionError')&&!/SyntaxError|ReferenceError/.test(output);console.log(`${dead?'KILLED':'SURVIVED'} ${name} exit=${child.status}`);console.log(child.stdout);if(child.stderr)console.log(child.stderr);if(dead)killed++;
  }
  console.log(`mutations ${killed}/${mutations.length} KILLED`);process.exit(killed===mutations.length?0:1);

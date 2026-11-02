@@ -100,7 +100,7 @@ test('retired imports flow through release DELETE, real Web payload deletion and
 if(!process.env.KRM_RETIRED_MUTANT)for(const mutant of ['policy','delete'])
   test('retired paths behavior kills omitted '+mutant,{timeout:150000},()=>{
     const env={...process.env,KRM_RETIRED_MUTANT:mutant};delete env.NODE_TEST_CONTEXT;
-    const r=spawnSync(process.execPath,['--max-old-space-size=2048','--test',fileURLToPath(import.meta.url)],{
+    const r=spawnSync(process.execPath,['--max-old-space-size=2048','--test','--test-timeout=120000',fileURLToPath(import.meta.url)],{
       env,encoding:'utf8',windowsHide:true,timeout:140000,maxBuffer:4*1024*1024});
     assert.equal(r.signal,null);assert.equal(r.status,1,r.stderr||r.stdout);
     assert.match(r.stdout+r.stderr,/RETIRED_MUTANT_APPLIED/);

@@ -30,8 +30,10 @@ function serve(transform) {
   return new Promise(resolve => server.once('listening', () => resolve(server)));
 }
 export async function chatDockChecks({transform} = {}) {
-  const server = await serve(transform), browser = await chromium.launch(), url = `http://127.0.0.1:${server.address().port}/`;
+  const server = await serve(transform), url = `http://127.0.0.1:${server.address().port}/`;
+  let browser;
   try {
+    browser = await chromium.launch();
     // A fresh context per scenario: localStorage is the remembered state under test.
     const open = async (env) => {
       const ctx = await browser.newContext({viewport: {width: env.w, height: env.h}, isMobile: env === PHONE || !!env.insets, hasTouch: env === PHONE});
@@ -411,5 +413,8 @@ export async function chatDockChecks({transform} = {}) {
       }
       assert.equal(failures.length, 0, failures.join('\n'));
     }
-  } finally { await browser.close(); server.close(); }
+  } finally {
+    try { await browser?.close(); }
+    finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
+  }
 }

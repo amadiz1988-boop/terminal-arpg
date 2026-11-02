@@ -21,101 +21,121 @@ export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const listen = (server) => new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server.address().port)));
 const freeUdpPort = async () => {
   const probe = createSocket('udp4');
-  await new Promise((resolve) => probe.bind(0, '127.0.0.1', resolve));
-  const { port } = probe.address();
-  probe.close();
-  return port;
+  try {
+    await new Promise((resolve, reject) => { probe.once('error', reject); probe.bind(0, '127.0.0.1', resolve); });
+    return probe.address().port;
+  } finally { await probe[Symbol.asyncDispose](); }
 };
 
 export async function createLatencyRig({ loadMs = 150, wakeLoadIntervalMs = 200, minimumLoadIntervalMs = 1000, clientCallbacks = {} } = {}) {
-  const fakeHub = new FakeHub({ epoch: 'h1', f: { phase: 'AUTO_FARM', hp: [100, 100], map: 'field', x: 1, y: 1 } });
-  const hub = await serveFakeHubWire(fakeHub);
-  const hubPort = hub.address().port;
-  const transport = new TcpHubTransport({ port: hubPort });
-  transport.start();
-  const relay = new PaNotifyRelay({ transport });
-  let loads = 0;
-  const starts = [0];
-  const samples = [];
-  const broker = new StateSseBroker({
-    relay, heartbeatMs: 60_000, changeCheckMs: 60_000, refreshMs: 60_000, minimumLoadIntervalMs, wakeLoadIntervalMs,
-    trace: (hop, ms) => samples.push({ hop, ms }),
-    loadState: async () => { loads += 1; const n = loads; starts[n] = Date.now(); await sleep(loadMs); return { status: 200, body: { character: { charId: 7 }, derived: {}, n } }; },
-    log: () => {},
-  });
-  broker.applySettings({ delta: true, safetyNetMs: 5000 });
-  const http = createServer((request, response) => {
-    broker.subscribe({ response, request, accountId: 1, characterId: 7, optIn: true, token: 'rig-1-aaaaaa' });
-  });
-  const httpPort = await listen(http);
-  const udpPort = await freeUdpPort();
-  const receiver = createCommandResultWakeReceiver(String(udpPort));
-  receiver.listen(() => broker.wake());
-
-  const arrivals = []; // { type, at, data, applyMs }
-  const client = context.StateDelta.createDeltaClient({ apply: () => {}, fullState: () => {}, reconnect: () => {}, ...clientCallbacks });
-  const request = get({ host: '127.0.0.1', port: httpPort, path: '/' }, (response) => {
-    response.setEncoding('utf8');
-    let buffer = '';
-    response.on('data', (chunk) => {
-      const at = Date.now();
-      buffer += chunk;
-      for (let i = buffer.indexOf('\n\n'); i >= 0; i = buffer.indexOf('\n\n')) {
-        const block = buffer.slice(0, i);
-        buffer = buffer.slice(i + 2);
-        const type = /^event: (.+)$/m.exec(block)?.[1], data = /^data: (.+)$/m.exec(block)?.[1];
-        if (!type || !data) continue;
-        const entry = { type, at, data: JSON.parse(data) };
-        arrivals.push(entry);
-        if (['full', 'delta'].includes(type)) {
-          const before = performance.now();
-          client.handle(type, entry.data);
-          entry.applyMs = performance.now() - before;
-        }
-      }
-    });
-  });
-  request.on('error', () => {});
-  const waitFor = async (predicate, ms = 5000) => {
-    const deadline = Date.now() + ms;
-    for (;;) {
-      const hit = arrivals.find(predicate);
-      if (hit) return hit;
-      if (Date.now() > deadline) throw new Error('timeout');
-      await sleep(2);
+  const cleanups = [];
+  const close = async () => {
+    let failure;
+    for (const cleanup of cleanups.splice(0).reverse()) {
+      try { await cleanup(); } catch (error) { failure ??= error; }
     }
+    if (failure) throw failure;
   };
-  await waitFor((a) => a.type === 'full');
-  await sleep(loadMs + 100); // the connect load settles
-  const udp = createSocket('udp4');
-  return {
-    arrivals, samples, broker,
-    // Native emits any delta (no wait for the browser).
-    emitDelta(f) { fakeHub.push(7, f); },
-    // Native emits a delta carrying `ts`; resolves with its arrival at the browser.
-    async hubDelta(f) {
-      const sent = fakeHub.push(7, f), mine = sent.at(-1).seq;
-      const hit = await waitFor((a) => a.type === 'delta' && a.data.seq === mine);
-      return { ts: sent[0].ts, rx: hit.at, applyMs: hit.applyMs };
-    },
-    // The map-server reports a command result over UDP; resolves with the time until a state frame read after it reaches the browser.
-    async wake({ characterId = null } = {}) {
-      const t0 = Date.now();
-      broker.expectWake(7, `action-${t0}-${loads}`); // the web enqueued this character's command (the UDP wake itself has no identity)
-      if (characterId !== null) broker.wake({ characterId }); // the identified wake a Native cid would give
-      else udp.send('PA_RESULT_V1', udpPort, '127.0.0.1');
-      const hit = await waitFor((a) => ['full', 'patch'].includes(a.type) && a.data.reason === 'wake' && starts[(a.data.s ?? a.data.state)?.n] >= t0);
-      return hit.at - t0;
-    },
-    get loads() { return loads; },
-    async close() {
-      request.destroy(); udp.close(); receiver.close();
-      for (const viewer of [...broker.viewers]) broker.close(viewer);
-      transport.stop(); for (const socket of hub.sockets) socket.destroy();
+  try {
+    const fakeHub = new FakeHub({ epoch: 'h1', f: { phase: 'AUTO_FARM', hp: [100, 100], map: 'field', x: 1, y: 1 } });
+    const hub = await serveFakeHubWire(fakeHub);
+    cleanups.push(async () => {
+      for (const socket of hub.sockets) socket.destroy();
+      await new Promise((resolve) => hub.close(resolve));
+    });
+    const hubPort = hub.address().port;
+    const transport = new TcpHubTransport({ port: hubPort });
+    cleanups.push(() => transport.stop());
+    transport.start();
+    const relay = new PaNotifyRelay({ transport });
+    let loads = 0;
+    const starts = [0];
+    const samples = [];
+    const broker = new StateSseBroker({
+      relay, heartbeatMs: 60_000, changeCheckMs: 60_000, refreshMs: 60_000, minimumLoadIntervalMs, wakeLoadIntervalMs,
+      trace: (hop, ms) => samples.push({ hop, ms }),
+      loadState: async () => { loads += 1; const n = loads; starts[n] = Date.now(); await sleep(loadMs); return { status: 200, body: { character: { charId: 7 }, derived: {}, n } }; },
+      log: () => {},
+    });
+    cleanups.push(() => { for (const viewer of [...broker.viewers]) broker.close(viewer); });
+    broker.applySettings({ delta: true, safetyNetMs: 5000 });
+    const http = createServer((request, response) => {
+      broker.subscribe({ response, request, accountId: 1, characterId: 7, optIn: true, token: 'rig-1-aaaaaa' });
+    });
+    cleanups.push(async () => {
       http.closeAllConnections?.();
-      await Promise.all([new Promise((r) => http.close(r)), new Promise((r) => hub.close(r))]);
-    },
-  };
+      await new Promise((resolve) => http.close(resolve));
+    });
+    const httpPort = await listen(http);
+    const udpPort = await freeUdpPort();
+    const receiver = createCommandResultWakeReceiver(String(udpPort));
+    cleanups.push(() => receiver.close());
+    receiver.listen(() => broker.wake());
+
+    const arrivals = []; // { type, at, data, applyMs }
+    const client = context.StateDelta.createDeltaClient({ apply: () => {}, fullState: () => {}, reconnect: () => {}, ...clientCallbacks });
+    const request = get({ host: '127.0.0.1', port: httpPort, path: '/' }, (response) => {
+      response.setEncoding('utf8');
+      let buffer = '';
+      response.on('data', (chunk) => {
+        const at = Date.now();
+        buffer += chunk;
+        for (let i = buffer.indexOf('\n\n'); i >= 0; i = buffer.indexOf('\n\n')) {
+          const block = buffer.slice(0, i);
+          buffer = buffer.slice(i + 2);
+          const type = /^event: (.+)$/m.exec(block)?.[1], data = /^data: (.+)$/m.exec(block)?.[1];
+          if (!type || !data) continue;
+          const entry = { type, at, data: JSON.parse(data) };
+          arrivals.push(entry);
+          if (['full', 'delta'].includes(type)) {
+            const before = performance.now();
+            client.handle(type, entry.data);
+            entry.applyMs = performance.now() - before;
+          }
+        }
+      });
+    });
+    cleanups.push(() => request.destroy());
+    request.on('error', () => {});
+    const waitFor = async (predicate, ms = 5000) => {
+      const deadline = Date.now() + ms;
+      for (;;) {
+        const hit = arrivals.find(predicate);
+        if (hit) return hit;
+        if (Date.now() > deadline) throw new Error('timeout');
+        await sleep(2);
+      }
+    };
+    await waitFor((a) => a.type === 'full');
+    await sleep(loadMs + 100); // the connect load settles
+    const udp = createSocket('udp4');
+    cleanups.push(() => udp[Symbol.asyncDispose]());
+    return {
+      arrivals, samples, broker,
+      // Native emits any delta (no wait for the browser).
+      emitDelta(f) { fakeHub.push(7, f); },
+      // Native emits a delta carrying `ts`; resolves with its arrival at the browser.
+      async hubDelta(f) {
+        const sent = fakeHub.push(7, f), mine = sent.at(-1).seq;
+        const hit = await waitFor((a) => a.type === 'delta' && a.data.seq === mine);
+        return { ts: sent[0].ts, rx: hit.at, applyMs: hit.applyMs };
+      },
+      // The map-server reports a command result over UDP; resolves with the time until a state frame read after it reaches the browser.
+      async wake({ characterId = null } = {}) {
+        const t0 = Date.now();
+        broker.expectWake(7, `action-${t0}-${loads}`); // the web enqueued this character's command (the UDP wake itself has no identity)
+        if (characterId !== null) broker.wake({ characterId }); // the identified wake a Native cid would give
+        else udp.send('PA_RESULT_V1', udpPort, '127.0.0.1');
+        const hit = await waitFor((a) => ['full', 'patch'].includes(a.type) && a.data.reason === 'wake' && starts[(a.data.s ?? a.data.state)?.n] >= t0);
+        return hit.at - t0;
+      },
+      get loads() { return loads; },
+      close,
+    };
+  } catch (error) {
+    await close();
+    throw error;
+  }
 }
 
 // Drain the real microtask queue before advancing logical time. The in-memory connector delivers
