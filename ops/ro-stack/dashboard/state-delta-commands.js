@@ -100,7 +100,8 @@
   // C8 (§9.2): one read of every pending command when results may have been lost: (1) the first accepted full after each open(),
   // (2) an accepted full with a new epoch (once per connection generation and epoch), (3) a full marked cr:1 (an older server's
   // mark for command frames it dropped while congested; since G8L-211 P0 it closes that viewer instead, so this is case (1)), and a command frame with lost>0 (C9). read(charId, commandId) is one GET whose row
-  // goes to deliver. A 503 waits its Retry-After once while its durable identity or observer is current; no periodic reads.
+  // goes to deliver. A nonterminal durable answer parks that same job until the next accepted full/gone (eight) or C8's existing durable drain.
+  // A 503 waits its Retry-After once while its durable identity or observer is current; no periodic reads.
   function createCommandReplay({ bus, read, abandon = null, charId, setTimer = setTimeout, clearTimer = clearTimeout, maxRetryMs = 10_000 }) {
     let generation = 0, firstFull = false, lastEpoch = null, replayedFor = null, snapshot = null;
     const timers = new Set(), jobs = new Map();
@@ -160,7 +161,7 @@
         if (!job.running) removeJob(id);
       });
     };
-    async function readOne(id, retried = false, active = lifecycle, reconnect = false, recovery = null, defer = null, settled = () => false) {
+    async function readOne(id, retried = false, active = lifecycle, reconnect = false, recovery = null, defer = null, settled = () => false, keepPending = false) {
       if (active.signal.aborted) return;
       const cid = bus.charOf(id) ?? charId(), writer = root.stateWriter, token = writer?.token();
       const current = () => active === lifecycle && !active.signal.aborted && !settled() && cid === charId() && (!recovery || recovery.isCurrent()) && (!writer ||
@@ -168,6 +169,8 @@
       if (!Number.isSafeInteger(cid) || cid <= 0 || recovery && recovery.owner.charId !== cid || !current()) return;
       if (settledHere(id, cid, recovery)) return;
       const deliver = command => {if (current() && matches(command, id, cid, recovery)) bus.deliver({command});};
+      const pendingAnswer = command => recovery?.durable === true && current() &&
+        (matches(command, id, cid, recovery) ? !bus.isTerminal(bus.latest?.(id) ?? command) : keepPending);
       let canAbandon = reconnect;
       try {
         if (recovery) {
@@ -181,6 +184,7 @@
         if (!current() || settledHere(id, cid, recovery)) return;
         const command = await read(cid, id, {signal: active.signal});
         deliver(command);
+        return pendingAnswer(command);
       } catch (error) {
         if (current() && canAbandon && error?.status === 404 && typeof abandon === 'function') {
           try {
@@ -192,14 +196,14 @@
             }
             const claimed = recovery ? await recovery.journal.claim(recovery.owner, id, {signal: active.signal, isCurrent: current})
               : bus.pending(Number.MAX_SAFE_INTEGER, charId()).includes(id) && root.CommandTracking.takeAbandon(id, cid);
-            if (!claimed || !current()) return;
+            if (!claimed || !current()) return keepPending;
             const command = await abandon(cid, id, {signal: active.signal});
-            deliver(command);
-          } catch {} // A lost abandon reply is still unknown: only another real re-entry may read this ID again.
-          return;
+            deliver(command); return pendingAnswer(command);
+          } catch {} // A lost abandon reply is still unknown: only another real event may read this ID again.
+          return keepPending;
         }
         const wait = Number(error?.retryAfterMs);
-        if (!current() || retried || error?.status !== 503 || !Number.isFinite(wait) || wait < 0 || wait > maxRetryMs) return;
+        if (!current() || retried || error?.status !== 503 || !Number.isFinite(wait) || wait < 0 || wait > maxRetryMs) return keepPending;
         await new Promise(resolve => {
           let timer, done = false;
           const finish = () => {
@@ -210,17 +214,18 @@
           timer = setTimer(finish, Math.max(1, wait));
           if (!done) timers.add(timer);
         });
-        if (current() && (recovery || bus.pending(Number.MAX_SAFE_INTEGER, charId()).includes(id))) await readOne(id, true, active, reconnect, recovery, defer, settled);
+        if (current() && (recovery || bus.pending(Number.MAX_SAFE_INTEGER, charId()).includes(id))) return readOne(id, true, active, reconnect, recovery, defer, settled, keepPending);
       }
     }
     const pump = () => {
       let running = [...jobs.values()].filter(job => job.running).length;
       for (const [id, job] of jobs) {
         if (running >= 8) break;
-        if (job.active !== lifecycle || lifecycle.signal.aborted || job.running || job.deferred) continue;
+        if (job.active !== lifecycle || lifecycle.signal.aborted || job.running || job.deferred || job.rearmed) continue;
         if (!job.isCurrent()) {removeJob(id); continue;}
         job.running = true; running++;
-        void readOne(id, false, job.active, job.reconnect, job.recovery, finished => {job.deferred = finished;}, () => job.settled).finally(() => {
+        void readOne(id, false, job.active, job.reconnect, job.recovery, finished => {job.deferred = finished;}, () => job.settled, job.pendingResult)
+          .then(rearmed => {job.rearmed = rearmed === true; job.pendingResult = job.rearmed;}).finally(() => {
           if (jobs.get(id) !== job) return;
           if (job.deferred && !job.settled) {
             job.running = false;
@@ -231,10 +236,25 @@
               if (settledHere(id, bus.charOf(id) ?? charId(), job.recovery)) removeJob(id); else job.deferred = null;
               pump();
             });
-          } else removeJob(id);
+          } else if (job.rearmed && !job.settled && job.isCurrent()) job.running = false;
+          else removeJob(id);
           pump();
         });
       }
+    };
+    const resumeRearmed = (limit = 8, reconnect = false) => {
+      if (lifecycle.signal.aborted) return 0;
+      let count = 0;
+      // Snapshot before rotating selected jobs: iteration over the live Map would visit them again at its tail.
+      const candidates = [...jobs];
+      for (const [id, job] of candidates) {
+        if (!job.isCurrent() || job.settled || !job.running && settledHere(id, bus.charOf(id) ?? charId(), job.recovery)) removeJob(id);
+        else if (count < limit && job.rearmed && !job.running && (job.active === lifecycle || job.active === null)) {
+          job.active = lifecycle; job.rearmed = false; job.reconnect = reconnect; count++;
+          jobs.delete(id); jobs.set(id, job);
+        }
+      }
+      pump(); return count;
     };
     const observerIds = () => {
       // Each event budgets eight IDs. Prefer unqueued originals; an overlapping event coalesces running IDs instead of rereading them.
@@ -255,10 +275,10 @@
       if (!recovery) {
         const budget = queueBudget();
         for (const id of ids) enqueue(id, active, null, reconnect, budget);
-        pump(); return ids.length;
+        resumeRearmed(Number.MAX_SAFE_INTEGER, reconnect); return ids.length;
       }
       // Coalesce overlapping metadata reads in this transport; remember only the bounded jobs that snapshot may outlive.
-      if (snapshot?.active === active) return ids.length;
+      if (snapshot?.active === active) {resumeRearmed(Number.MAX_SAFE_INTEGER, reconnect); return ids.length;}
       const pending = {active, prior: new Map([...jobs].map(([id, job]) => [id, job.watch]))}; snapshot = pending;
       void recovery.journal.pending(recovery.owner, {signal: active.signal, isCurrent: recovery.isCurrent}).then(rows => {
         if (active !== lifecycle || active.signal.aborted || !recovery.isCurrent() || !rows) return;
@@ -273,7 +293,8 @@
           enqueue(id, active, {...recovery, claimed: claimed.has(id), durable: durable.has(id)}, eligible, budget);
         pump();
       }).catch(() => root.console?.warn('COMMAND_RECOVERY_READ_UNKNOWN')).finally(() => {if (snapshot === pending) snapshot = null;});
-      return ids.length;
+      // Capture prior watches before waking jobs: a terminal read must not be re-enqueued by this event's delayed snapshot.
+      resumeRearmed(Number.MAX_SAFE_INTEGER, reconnect); return ids.length;
     };
     return {
       closed,
@@ -290,8 +311,9 @@
         if (epoch !== null) lastEpoch = epoch;
         if ((first || epochChanged) && replayedFor !== key) { replayedFor = key; return replay(first && generation > 1, first && generation === 1); }
         if (data?.cr === 1) return replay();
-        return 0;
+        return resumeRearmed();
       },
+      gone: () => resumeRearmed(), // Accepted gone only; no journal replay, re-entry, exhaust or abandon.
       lost: () => replay(),
     };
   }
