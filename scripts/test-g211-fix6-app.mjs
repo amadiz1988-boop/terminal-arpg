@@ -500,3 +500,14 @@ test('scope hooks cover both state application paths and authentication loss, no
   assert.match(fn('refreshOnce'), /resetAppCommandScope\(/, 'auth loss cancels observers');
   assert.doesNotMatch(fn('closeStateStream'), /resetAppCommandScope\(/, 'temporary disconnect must retain C8 ids');
 });
+
+test('skill receipt cannot overwrite Native level or points in either arrival order', {timeout: 10000}, async () => {
+  for (const fieldFirst of [false, true]) {
+    const h = harness(), skill = h.skill(), id = accept(h); await flush();
+    if (fieldFirst) h.c.push({skills: [{id: 1, level: 7, up: false}], skillPoint: 2});
+    h.deliver(id, 'CONFIRMED', {receipt: {skillId: 1, level: 99, points: 99}}); await skill.done;
+    assert.equal(h.c.state().derived.skills[0].level, fieldFirst ? 7 : 1);
+    assert.equal(h.c.state().derived.skillPoint, fieldFirst ? 2 : 3);
+    assert.equal(h.requests.length, 1); assert.equal(h.refreshes.length, 0);
+  }
+});
