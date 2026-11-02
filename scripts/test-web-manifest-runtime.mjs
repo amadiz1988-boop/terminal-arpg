@@ -49,6 +49,9 @@ function fixture(t) {
   write('ops/ro-stack/worker.mjs', 'export const version = 1;\n');
   for (const doc of DOCS) write(doc, '{}\n');
   write('ops/ro-stack/dashboard/retired.js', 'old\n');
+  write('ops/ro-stack/persistent-agent/first-job.json', '{}\n');
+  write('ops/ro-stack/persistent-agent/handler-native-wait-manifest.json', '{}\n');
+  write('ops/ro-stack/ro-stack.ps1', '# launcher\n');
   git(repo, 'add', '.'); git(repo, 'commit', '-qm', 'fixture base');
   return {repo, write, base:git(repo, 'rev-parse', 'HEAD'), commit() {
     git(repo, 'add', '.'); git(repo, 'commit', '-qm', 'fixture target'); return git(repo, 'rev-parse', 'HEAD');
@@ -126,6 +129,51 @@ test('a missing registered read or import refuses the whole manifest', {timeout:
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /RUNTIME_FS_READ_MISSING/);
   assert.equal(result.stdout, '');
+});
+
+test('non-import runtime assets use the existing policy, including first-job data and launcher', {timeout:90_000}, t => {
+  const f = fixture(t);
+  const assets = ['ops/ro-stack/persistent-agent/first-job.json', 'ops/ro-stack/ro-stack.ps1'];
+  for (const file of assets) f.write(file, '# changed asset\n');
+  const result = run(f.repo, f.commit(), f.base);
+  assert.equal(result.status, 0, result.stderr);
+  for (const file of assets) assert.equal(result.rows.find(row => row[2] === file)?.[0], 'SERVER', 'missing policy asset: ' + file);
+});
+
+for (const suffix of ['', '?revision=1#data']) test('missing literal URL fails closed: ' + (suffix || 'plain'), {timeout:90_000}, t => {
+  const f = fixture(t);
+  f.write('ops/ro-stack/worker.mjs', `export const data = new URL('./missing-runtime.json${suffix}', import.meta.url);\n`);
+  const result = run(f.repo, f.commit(), f.base);
+  assert.notEqual(result.status, 0, 'missing literal URL was admitted');
+  assert.match(result.stderr, /RUNTIME_DEPENDENCY_MISSING.*missing-runtime\.json/);
+  assert.equal(result.stdout, '');
+});
+
+test('literal URL query and hash are normalized like imports', {timeout:90_000}, t => {
+  const f = fixture(t);
+  f.write('ops/ro-stack/worker.mjs', "export const data = new URL('./data.json?revision=1#data', import.meta.url);\n");
+  f.write('ops/ro-stack/data.json', '{}\n');
+  const result = run(f.repo, f.commit(), f.base);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.rows.find(row => row[2] === 'ops/ro-stack/data.json')?.[0], 'SERVER');
+});
+
+test('retired registry docs are REMOVE and unrelated deleted docs stay outside the payload', {timeout:90_000}, t => {
+  const f = fixture(t);
+  const unrelated = 'docs/project-control/unrelated.json';
+  f.write(unrelated, '{}\n');
+  const base = f.commit();
+  const registry = 'ops/ro-stack/gacha-media.mjs';
+  f.write(registry, fs.readFileSync(path.join(f.repo, registry), 'utf8').replace("  testFixtures: '../../docs/project-control/canonical-test-fixtures.json',\n", ''));
+  fs.unlinkSync(path.join(f.repo, DOCS[9]));
+  fs.unlinkSync(path.join(f.repo, unrelated));
+  const result = run(f.repo, f.commit(), base);
+  assert.equal(result.status, 0, result.stderr);
+  const row = result.rows.find(row => row[2] === DOCS[9]);
+  assert.equal(row?.[0], 'REMOVE', 'retired registry doc not removed');
+  assert.equal(row[1], 'D');
+  assert.equal(row[6], 'DELETED');
+  assert.ok(!result.rows.some(row => row[2] === unrelated));
 });
 
 test('retired server modules are REMOVE but deleted maintenance tools are not deployment actions', {timeout:90_000}, t => {
