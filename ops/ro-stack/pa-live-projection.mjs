@@ -2,6 +2,8 @@
 // dashboard/state-delta.js. The relay keeps only sequence facts (epoch, seq, gone, ring); field values live here, for the
 // server's own handlers only (admission, W-SETTLE, safety net). It is never a viewer's baseline: a viewer's full always is
 // Native's answer to its own SUB or SNAP (rAthena clif_inventorylist / LoadEndAck: the map-server keeps no copy for late comers).
+import './dashboard/state-delta.js';
+const {createSkillReducer} = globalThis.StateDelta;
 const isObject = (value) => value && typeof value === 'object' && !Array.isArray(value);
 
 // Inventory d contains changed slots, each the whole slot (Native item_json: i/id/n always, other fields absent = 0),
@@ -41,7 +43,9 @@ export function createLiveProjection({ relay, clock = Date.now }) {
       const slots = event.inStep && entry?.epoch === event.epoch && Array.isArray(entry.f?.inv?.d) ? entry.f.inv.d : null;
       const f = { ...event.f };
       if (slots && isObject(event.f.inv) && !('d' in event.f.inv)) f.inv = { ...event.f.inv, d: slots };
-      entries.set(cid, { epoch: event.epoch, seq: event.seq, f, updatedAt: event.updatedAt, changedAt: { ...event.changedAt }, sentAt: { ...event.sentAt } });
+      const skill = entry?.skill ?? createSkillReducer();
+      if (Object.hasOwn(f, 'sk')) skill.accept(f.sk);
+      entries.set(cid, { epoch: event.epoch, seq: event.seq, f, skill, updatedAt: event.updatedAt, changedAt: { ...event.changedAt }, sentAt: { ...event.sentAt } });
       releasedPositions.delete(cid);
     } else if (event?.type === 'delta') {
       // The closing RELEASED delta after gone has no entry to apply to (the relay only advanced its seq).
@@ -74,7 +78,7 @@ export function createLiveProjection({ relay, clock = Date.now }) {
       const position = relay?.position(characterId);
       const entry = entries.get(characterId);
       if (!position || !entry || entry.epoch !== position.epoch || entry.seq !== position.seq) return null;
-      return { epoch: entry.epoch, seq: entry.seq, f: entry.f, updatedAt: entry.updatedAt, changedAt: entry.changedAt, sentAt: entry.sentAt };
+      return { epoch: entry.epoch, seq: entry.seq, f: entry.f, ...entry.skill.view(), updatedAt: entry.updatedAt, changedAt: entry.changedAt, sentAt: entry.sentAt };
     },
     // The position kept when the last viewer left, while still recent and no newer full / gone replaced it.
     released(characterId) {

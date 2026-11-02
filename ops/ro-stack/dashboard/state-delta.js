@@ -161,6 +161,17 @@
       out.equipment = nativeEquipment(f.equip, out.inventory ?? previous?.inventory);
     return out;
   }
+  // A consumer-local bounded table; never used by the relay or as a viewer baseline.
+  function createSkillReducer() {
+    let rows = new Map(), ready = false;
+    const view = () => ({skills: [...rows.values()].sort((a, b) => a.id - b.id), skillsReady: ready});
+    return {view, accept(value) {
+      if (value?.reset === true) {
+        rows = new Map(value.rows.map(([id, level, up]) => [id, {id, level, up}])); ready = true;
+      }
+      return view();
+    }};
+  }
   const omit = (object, keys) => Object.fromEntries(Object.entries(object).filter(([key]) => !keys.includes(key)));
   function retryAfterMs(value, now = Date.now()) {
     if (!value) return 0;
@@ -275,6 +286,7 @@
   // reconnect(lastId|null), flashSupply(), getState() (current dashboard state).
   function createDeltaClient({ apply, fullState, reconnect, flashSupply, getState = () => null }) {
     let epoch = null, last = 0, supplyCycles = null, sawSupplyPhase = false, cid = null, gone = false, goneReason = null, hot = null, trusted = false, version = 0;
+    const skills = createSkillReducer();
     const remember = (partial, reset = false) => {
       version += 1;
       hot = { ...(reset ? {} : hot), ...partial, character: { ...(reset ? {} : hot?.character), ...partial.character }, derived: { ...(reset ? {} : hot?.derived), ...partial.derived } };
@@ -342,6 +354,7 @@
           }
           noteCycles(f);
           const projected = project(f, cid, getState(), true, epoch);
+          if (Object.hasOwn(f, 'sk')) Object.assign(projected.derived, skills.accept(f.sk));
           remember(projected, true);
           apply(projected, { type, seq: last });
           observeLive('full', f);
@@ -776,5 +789,5 @@
       : blockers.startFarm && !state?.running ? message(blockers.startFarm)
       : activeTask ? '目前正在執行任務，完成後會自動恢復掛機。' : state?.running || offline ? '' : held ?? knownReasonText(state?.derived?.standbyReason?.code) ?? '';
   }
-  root.StateDelta = { connectionHealth, renderNativeBehavior, automationReasonText, knownReasonText, withAutomationController, syncAutomationControls, project, nativeLook, levelMaxedFromNext, supplyOverlay, nativeSlot, nativeEquipment, retryAfterMs, StateEventSource, patchPartial, removePaths, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createCommandBus, commandOutcome, outcomeRank, isSettled, isNotDelivered, COMMAND_OUTCOME_TEXT, commands: createCommandBus(), SUPPLY_LABEL };
+  root.StateDelta = { createSkillReducer, connectionHealth, renderNativeBehavior, automationReasonText, knownReasonText, withAutomationController, syncAutomationControls, project, nativeLook, levelMaxedFromNext, supplyOverlay, nativeSlot, nativeEquipment, retryAfterMs, StateEventSource, patchPartial, removePaths, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createCommandBus, commandOutcome, outcomeRank, isSettled, isNotDelivered, COMMAND_OUTCOME_TEXT, commands: createCommandBus(), SUPPLY_LABEL };
 })(globalThis);
