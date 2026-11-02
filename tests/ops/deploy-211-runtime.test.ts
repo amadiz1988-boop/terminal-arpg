@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { progressChild } from '../../scripts/lib/progress-child.mjs';
 
 const files = [
@@ -23,14 +24,16 @@ function fixture(extra: string[] = []) {
     put(path.join(target, rel), `previous:${rel}`);
     put(path.join(candidate, rel), `candidate:${rel}`);
   }
+  let nodeOptions: string | undefined;
   async function run(script: string, ...args: string[]) {
     return progressChild('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File',
       path.resolve(`ops/ro-stack/deploy-211/${script}-211.ps1`), '-DeployId', 'runtime',
       '-ProductionRoot', target, '-RunRoot', runs, '-FixtureRoot', root,
       ...(script === 'deploy' ? ['-CandidateDir', candidate, '-SourceCommit', 'a'.repeat(40)] : []), ...args,
-    ], { encoding: 'utf8', windowsHide: true });
+    ], { encoding: 'utf8', windowsHide: true, env: { ...process.env, ...(nodeOptions ? { NODE_OPTIONS: nodeOptions } : {}) } });
   }
-  return { root, target, candidate, runs, run };
+  return { root, target, candidate, runs, run, files: [...files, ...extra], remove: [] as string[],
+    setNodeOptions: (value: string) => { nodeOptions = value; } };
 }
 function ok(result: Awaited<ReturnType<typeof progressChild>>) {
   expect(result.status, result.stdout + result.stderr).toBe(0);
@@ -38,7 +41,7 @@ function ok(result: Awaited<ReturnType<typeof progressChild>>) {
 afterEach(() => { for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true }); });
 
 async function drive(f: ReturnType<typeof fixture>, action = 'deploy', ...args: string[]) {
-  put(path.join(f.root, 'fixture.json'), JSON.stringify({ files }));
+  put(path.join(f.root, 'fixture.json'), JSON.stringify({ files: f.files, remove: f.remove }));
   const result = await progressChild('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File',
     path.resolve('tests/ops/fixtures/deploy-runtime-driver.ps1'), '-Tool', path.resolve('ops/ro-stack/deploy-211'),
     '-Root', f.root, '-Action', action, ...args,
@@ -78,5 +81,125 @@ describe.runIf(process.platform === 'win32')('deploy runtime manifest CLI', () =
     expect(kinds.indexOf('stop')).toBeLessThan(kinds.indexOf('move'));
     expect(events.filter(event => event.kind === 'move').every(event => !event.live)).toBe(true);
     expect(events.filter(event => event.kind === 'start').map(event => event.bytes)).toEqual([bytes('candidate')]);
+  }, 120_000);
+
+  test.each(['move', 'start', 'environment', 'verify'])('%s failure restores the whole group before recovery start', async fault => {
+    const f = fixture();
+    await drive(f, 'deploy', '-Plan');
+    fs.rmSync(path.join(f.root, 'events.jsonl'));
+    const { events, result } = await drive(f, 'deploy', '-Fault', fault);
+    expect(result.status).toBe({ move: 'FAILED_SWAP_RESTORED', start: 'FAILED_DASHBOARD_NOT_UP', environment: 'FAILED_REQUIRED_ENVIRONMENT', verify: 'FAILED_POST_VERIFY' }[fault]);
+    expect(result.error).toBeTruthy();
+    expect(events.filter(event => event.kind === 'restore')).toHaveLength(files.length);
+    expect(events.filter(event => ['move', 'restore'].includes(event.kind)).every(event => !event.live)).toBe(true);
+    expect(events.filter(event => event.kind === 'start').map(event => event.bytes)).toEqual(
+      fault === 'move' ? [bytes('previous')] : [bytes('candidate'), bytes('previous')]);
+    for (const rel of files) expect(fs.readFileSync(path.join(f.target, rel), 'utf8')).toBe(`previous:${rel}`);
+  }, 120_000);
+
+  test.each(['move', 'environment'])('%s recovery handles added and deleted members as one byte group', async fault => {
+    const added = 'docs/ro-asset-index/maps.json', deleted = 'public/ro/retired.txt';
+    const f = fixture([added, deleted]);
+    fs.rmSync(path.join(f.target, added));
+    fs.rmSync(path.join(f.candidate, deleted));
+    f.remove.push(deleted);
+    await drive(f, 'deploy', '-Plan');
+    fs.rmSync(path.join(f.root, 'events.jsonl'));
+    const { events, result } = await drive(f, 'deploy', '-Fault', fault);
+    expect(result.status).toBe(fault === 'move' ? 'FAILED_SWAP_RESTORED' : 'FAILED_REQUIRED_ENVIRONMENT');
+    expect(fs.existsSync(path.join(f.target, added))).toBe(false);
+    expect(fs.readFileSync(path.join(f.target, deleted), 'utf8')).toBe(`previous:${deleted}`);
+    const starts = events.filter(event => event.kind === 'start');
+    expect(starts.at(-1).bytes).toEqual({ ...bytes('previous'), [added]: 'ABSENT', [deleted]: Buffer.from(`previous:${deleted}`).toString('base64') });
+  }, 120_000);
+
+  test.each(['stop', 'preverify', 'restore'])('%s failure never starts an unsafe or partial group', async fault => {
+    const f = fixture();
+    await drive(f, 'deploy', '-Plan');
+    fs.rmSync(path.join(f.root, 'events.jsonl'));
+    const { events, result } = await drive(f, 'deploy', '-Fault', fault);
+    expect(result.status).not.toBe('DEPLOYED_VERIFIED');
+    const starts = events.filter(event => event.kind === 'start');
+    expect(starts.map(event => event.bytes)).toEqual(fault === 'restore' ? [bytes('candidate')] : []);
+    if (fault !== 'restore') expect(events.filter(event => event.kind === 'move')).toEqual([]);
+    else expect(result.recovery_error).toBe('FILE_RESTORE_INCOMPLETE');
+  }, 120_000);
+
+  test('rollback stops before restoring the launcher and starts with the complete previous group', async () => {
+    const f = fixture();
+    await drive(f, 'deploy', '-Plan');
+    await drive(f);
+    await drive(f, 'rollback', '-Plan');
+    fs.rmSync(path.join(f.root, 'events.jsonl'));
+    const { events, result } = await drive(f, 'rollback');
+    expect(result.status).toBe('ROLLED_BACK_VERIFIED');
+    expect(events.filter(event => event.kind === 'restore').every(event => !event.live)).toBe(true);
+    expect(events.filter(event => event.kind === 'start').map(event => event.bytes)).toEqual([bytes('previous')]);
+  }, 120_000);
+
+  test.each(['environment', 'verify'])('rollback %s failure keeps original bytes and stops the failed service', async fault => {
+    const f = fixture();
+    await drive(f, 'deploy', '-Plan');
+    await drive(f);
+    await drive(f, 'rollback', '-Plan');
+    fs.rmSync(path.join(f.root, 'events.jsonl'));
+    const { events, result } = await drive(f, 'rollback', '-Fault', fault);
+    expect(result.status).toBe('ROLLBACK_VERIFICATION_FAILED_SERVICE_STOPPED');
+    expect(events.filter(event => event.kind === 'start').map(event => event.bytes)).toEqual([bytes('previous')]);
+    expect(events.at(-1).kind).toBe('stop');
+    for (const rel of files) expect(fs.readFileSync(path.join(f.target, rel), 'utf8')).toBe(`previous:${rel}`);
+  }, 120_000);
+
+  test('a partial rollback keeps Dashboard stopped and never launches a mixed group', async () => {
+    const f = fixture();
+    await drive(f, 'deploy', '-Plan');
+    await drive(f);
+    await drive(f, 'rollback', '-Plan');
+    fs.rmSync(path.join(f.root, 'events.jsonl'));
+    const { events, result } = await drive(f, 'rollback', '-Fault', 'restore');
+    expect(result.status).toBe('ROLLBACK_PARTIAL_SERVICE_STOPPED');
+    expect(events.filter(event => event.kind === 'start')).toEqual([]);
+    expect(events.filter(event => event.kind === 'restore')).toHaveLength(files.length);
+  }, 120_000);
+
+  test.each(['late-stop', 'ungrouped-restore'])('kills the %s in-memory PowerShell mutation', async mutation => {
+    const f = fixture();
+    await drive(f, 'deploy', '-Plan');
+    fs.rmSync(path.join(f.root, 'events.jsonl'));
+    const { events, result } = await drive(f, 'deploy', '-Mutation', mutation,
+      ...(mutation === 'ungrouped-restore' ? ['-Fault', 'environment'] : []));
+    if (mutation === 'late-stop') expect(events.filter(event => event.kind === 'move').some(event => event.live)).toBe(true);
+    else {
+      expect(result.recovery_error).toBe('FILE_GROUP_RESTORE_INCOMPLETE');
+      expect(events.filter(event => event.kind === 'start').map(event => event.bytes)).toEqual([bytes('candidate')]);
+    }
+  }, 120_000);
+
+  test('uses registrations beyond the reported four docs and kills a duplicate hardcoded list', async () => {
+    const extra = 'docs/ro-asset-index/maps.json', f = fixture([extra]);
+    ok(await f.run('deploy', '-DryRun'));
+    const hook = path.join(f.root, 'scope-hook.mjs');
+    put(hook, `import {registerHooks} from 'node:module';
+registerHooks({load(url, context, next) {
+  const result = next(url, context);
+  if (url.endsWith('/deploy-211/runtime-scope.mjs')) {
+    const source = String(result.source);
+    if (!source.includes('docs.has(p)')) throw Error('MUTATION_ANCHOR_MISSING');
+    return {...result, source: source.replace('docs.has(p)', ${JSON.stringify(JSON.stringify(files.filter(p => p.startsWith('docs/'))) + '.includes(p)')})};
+  }
+  return result;
+}});`);
+    f.setNodeOptions(`--import=${pathToFileURL(hook).href}`);
+    const mutant = await f.run('deploy', '-DryRun');
+    expect(mutant.status).toBe(2);
+    expect(mutant.stdout).toContain('OUT_OF_ITEM_SCOPE(docs\\ro-asset-index\\maps.json)');
+    expect(mutant.stderr).not.toContain('MUTATION_ANCHOR_MISSING');
+  }, 120_000);
+
+  test.each(['docs/not-runtime.json', 'ops/ro-stack/other-service.ps1', 'ops/ro-stack/stack.config.psd1'])('still refuses non-runtime or unpinned input %s', async extra => {
+    const f = fixture([extra]);
+    const result = await f.run('deploy', '-DryRun');
+    expect(result.status).toBe(2);
+    expect(result.stdout).toContain(extra.startsWith('docs/') ? 'OUT_OF_ITEM_SCOPE' : 'FILE_TYPE_NOT_IN_211_SCOPE');
   }, 120_000);
 });

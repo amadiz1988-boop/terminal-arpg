@@ -1,4 +1,4 @@
-param([string]$Tool,[string]$Root,[ValidateSet('deploy','rollback')][string]$Action='deploy',[Alias('Plan')][switch]$PlanOnly,[string]$Fault,[string]$Mutation)
+param([string]$Tool,[string]$Root,[ValidateSet('deploy','rollback')][string]$Action='deploy',[Alias('Plan')][switch]$PlanOnly,[string]$Fault,[string]$Mutation=$env:G211_RUNTIME_MUTATION)
 $ErrorActionPreference='Stop'
 $target=Join-Path $Root 'target'
 if(-not (Test-Path -LiteralPath (Join-Path $Root 'fixture.json'))){throw 'OWNED_FIXTURE_REQUIRED'}
@@ -16,7 +16,10 @@ function Event([string]$kind){
 function Get-CimInstance { [pscustomobject]@{ProcessId=$script:pidValue;SessionId=0;CreationDate=$script:clock;CommandLine='fixture-dashboard'} }
 function Get-NetTCPConnection { if($script:live){[pscustomobject]@{OwningProcess=$script:pidValue}} }
 function Get-ScheduledTask { [pscustomobject]@{State=if($script:live){'Running'}else{'Ready'};Actions=@([pscustomobject]@{Arguments='dashboard-service.ps1 start'})} }
-function Start-ScheduledTask { Event 'start';$script:live=$true;$script:pidValue++;$script:starts++ }
+function Start-ScheduledTask {
+  Event 'start';$script:starts++;$script:pidValue++
+  $script:live=-not ($Fault -eq 'start' -and $script:starts -eq 1)
+}
 function Start-Sleep {}
 function Get-Date { $script:clock=$script:clock.AddSeconds(100);return $script:clock }
 function Invoke-WebRequest { [pscustomobject]@{StatusCode=200} }
@@ -25,7 +28,7 @@ function Invoke-Probe {
   if($arguments -contains '-OutFile'){
     $verify=($arguments -join ' ') -match 'verify.ps1'
     if($verify){Event 'verify'}
-    $result=if($verify -and $Fault -eq 'verify' -and $script:starts -eq 1){'FAIL'}else{'PASS'}
+    $result=if($verify -and (($Fault -eq 'verify' -and $script:starts -eq 1) -or ($Fault -eq 'preverify' -and $script:starts -eq 0))){'FAIL'}else{'PASS'}
     [IO.File]::WriteAllText($out,(@{result=$result;not_pass=@();served_ok=$true}|ConvertTo-Json))
   }
 }
@@ -33,10 +36,10 @@ function Start-Process {
   param($FilePath,$ArgumentList,[switch]$NoNewWindow,[switch]$Wait,[switch]$PassThru,$RedirectStandardOutput,$RedirectStandardError)
   if($ArgumentList -contains 'stop'){
     Event 'stop'
-    if($Fault -eq 'stop'){throw 'INJECTED_STOP_FAILURE'}
+    if($Fault -eq 'stop' -or ($Fault -eq 'start' -and $script:starts -eq 1)){throw 'INJECTED_STOP_FAILURE'}
     $script:live=$false
   }else{
-    $status=if($Fault -eq 'environment' -and $script:starts -eq 1){'FAIL'}else{'PASS'}
+    $status=if($Fault -in 'environment','restore' -and $script:starts -eq 1){'FAIL'}else{'PASS'}
     [IO.File]::WriteAllText($RedirectStandardOutput,(@{status=$status;missing=@()}|ConvertTo-Json))
   }
   [pscustomobject]@{ExitCode=0}
@@ -58,7 +61,6 @@ if($Mutation -eq 'late-stop'){
   $match=[regex]::Match($source,$pattern)
   if(-not $match.Success){throw 'MUTATION_ANCHOR_MISSING'}
   $source=$source.Remove($match.Index,$match.Length)
-  $source=$source.Replace("  L 'swap'",("  L 'swap'"))
   $source=$source.Replace("  `$result.stages.swap_done=Now8",($match.Value+"`n  `$result.stages.swap_done=Now8"))
 }
 if($Mutation -eq 'ungrouped-restore'){
@@ -66,6 +68,9 @@ if($Mutation -eq 'ungrouped-restore'){
   $source=$source.Replace('Restore-Files $plan.files','Restore-Files @($plan.files | Select-Object -First 1)')
 }
 $args2=@{DeployId='runtime';ProductionRoot=$target;RunRoot=(Join-Path $Root 'runs');VerifyTimeoutSeconds=10}
-if($Action -eq 'deploy'){$args2.CandidateDir=Join-Path $Root 'candidate';$args2.SourceCommit='a'*40}
+if($Action -eq 'deploy'){
+  $args2.CandidateDir=Join-Path $Root 'candidate';$args2.SourceCommit='a'*40
+  if($script:fixture.remove){$args2.RemovePaths=@($script:fixture.remove)}
+}
 if($PlanOnly){$args2.DryRun=$true}else{$args2.Execute=$true;$args2.Worker=$true}
 . ([scriptblock]::Create($source)) @args2
