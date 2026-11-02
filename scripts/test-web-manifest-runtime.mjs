@@ -202,6 +202,38 @@ test('retired registry docs are REMOVE and unrelated deleted docs stay outside t
   assert.ok(!result.rows.some(row => row[2] === unrelated));
 });
 
+function auctionPins(f, {configSha = 'a'.repeat(64), serviceSha = 'a'.repeat(64)} = {}) {
+  f.write(DOCS[8], JSON.stringify({record:'WORLD_TREE_AUCTION_V1_PRIVATE_ASSETS', assetTreeSha256:'a'.repeat(64), fileCount:1, files:[{path:'one.png'}]}));
+  f.write('ops/ro-stack/dashboard-service.ps1', `$admitted='.local/ro-stack/private-assets/auction/${serviceSha}'\n$recordPath=Join-Path $base 'docs/project-control/world-tree-auction-v1-private-assets.json'\n$record=Get-Content -LiteralPath $recordPath -Raw -Encoding utf8|ConvertFrom-Json\nif($record.record -cne 'WORLD_TREE_AUCTION_V1_PRIVATE_ASSETS' -or $record.assetTreeSha256 -cne '${serviceSha}' -or $record.fileCount -ne 1 -or @($record.files).Count -ne 1){throw 'identity failed'}\n`);
+  f.write('ops/ro-stack/stack.config.psd1', `@{AuctionAssetRootRelative = '.local/ro-stack/private-assets/auction/${configSha}'}\n`);
+}
+
+test('auction record and both launcher pins are inventoried together', {timeout:90_000}, t => {
+  const f = fixture(t); auctionPins(f);
+  const result = run(f.repo, f.commit(), f.base);
+  assert.equal(result.status, 0, result.stderr);
+  for (const file of [DOCS[8], 'ops/ro-stack/dashboard-service.ps1', 'ops/ro-stack/stack.config.psd1']) {
+    assert.equal(result.rows.find(row => row[2] === file)?.[0], 'SERVER', 'auction pin missing: ' + file);
+  }
+});
+
+for (const field of ['configSha', 'serviceSha']) test('auction stale pin fails closed: ' + field, {timeout:90_000}, t => {
+  const f = fixture(t); auctionPins(f, {[field]:'b'.repeat(64)});
+  const result = run(f.repo, f.commit(), f.base);
+  assert.notEqual(result.status, 0, 'auction stale pin admitted');
+  assert.match(result.stderr, /RUNTIME_DOC_PIN_MISMATCH/);
+  assert.equal(result.stdout, '');
+});
+
+test('auction missing launcher pin fails closed', {timeout:90_000}, t => {
+  const f = fixture(t); auctionPins(f);
+  fs.unlinkSync(path.join(f.repo, 'ops/ro-stack/stack.config.psd1'));
+  const result = run(f.repo, f.commit(), f.base);
+  assert.notEqual(result.status, 0, 'auction missing pin admitted');
+  assert.match(result.stderr, /RUNTIME_DOC_PIN_MISSING/);
+  assert.equal(result.stdout, '');
+});
+
 test('reviewed player pages remain STATIC even under poc directories', {timeout:90_000}, t => {
   const f = fixture(t);
   for (const rel of ['poc/gacha-v1/app.js', 'poc/auction-v1/live-bootstrap.mjs']) f.write('ops/ro-stack/dashboard/' + rel, 'export {};\n');
