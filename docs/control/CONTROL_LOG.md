@@ -1,3 +1,13 @@
+## 2026-11-02 10:13:49 (UTC+8) G8L-211 SOURCE DELIVERY — Web pending re-arm，PR #515
+
+- 工作：durable command GET=ACCEPTED/QUEUED 後保留原 jobs/journal 義務，由下一 accepted full/gone 或既有 C8 真事件讀回；包含 prompt 11/02 gone 更正，不新增 timer／輪詢／route／frame。不是 production DONE。
+- 分支：fix/G8L-211-pending-rearm；產品 head 25bfc3e5ad87ed1a0ac2faf1066513f2131cd041；base 8d4428d00a8f429191e589701dac6c247e675031。產品分支已 push 並核對遠端 SHA；https://github.com/amadiz1988-boop/terminal-arpg/pull/515 已建立，ci label 已核對，CI 當時排隊；首個 superseded run 已 cancelled，未宣稱 CI pass。
+- 測試：最終 head targeted 11 files/286 pass、player-tooling 11 files/81 pass；有效變異 203 killed（含 P0b 兩個等義 anchor 轉譯，原工具 drift 不計 killed）；lint/structure/flow/no-polling/dispositions/assets/diff 通過。Node 954 tests/951 pass/3 fail；npm 2812 tests/2811 pass/1 fail。main 雙產品 git blob 記憶體 overlay（不是另一 pristine checkout）同點同訊息：automation-review F1/F2 2000ms、player-chat-ready false!==true、gacha-wear-audit:195 同17項。既有測試未改，不放寬／skip。完整 notify/localci 交 PR CI／合併閘。
+- 證據：E:/codex-task-data/g211-web-pending-rearm/REPORT.md、ALL-GATES.md、gone-final-*.log、gone-baseline-*.log；原 ordinary full 與 gone 測試各先紅後綠。gone 增量獨立 Sonnet medium 審查 PASS，單檔72/72；非 live/Native E2E 全驗。
+- 部署：未合併／未部署／未重啟／未碰正式 DB 或 conf、未啟 Native。產品 worktree 留待審；未清理其他人的檔案或程序。
+- 契約：角色已離場且之後無任何 full/gone/opened 時，於回場 full 或頁面重載讀回，不承諾有限時間、不加 timer。gone 只讀 parked IDs，dup/foreign 不讀，不 SNAP／重訂閱／新解鎖。
+- 下一步／待決：中控審 PR #515、處理上述 main 基線紅及完整 CI/Native 整合；此 session 無可用 Linear connector，G8L-211 同文留言尚未執行，交中控同步並核對。此日誌提交／push 尚待執行，其自身最終 SHA 與同步結果另在交付回報，不預報成功；不補造過去 START。
+
 ## 2026-10-26 22:12:56 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #397 MERGED -> 24e40e11613ac735374be2cd10b16b9eabbbb943
 
 head ef1c4583f8745f15f2b4a2979a93d5ab0e5d81b3, --match-head-commit
