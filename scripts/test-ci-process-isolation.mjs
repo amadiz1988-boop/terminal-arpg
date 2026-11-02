@@ -42,6 +42,16 @@ for (const scenario of ['stale', 'older-grandchild', 'respawn-root']) {
   });
 }
 
+test('P5 older-grandchild ignores an older recycled-PPID candidate before the owned child', {timeout: 120_000}, async t => {
+  const p = foreign(t); await p.ready;
+  const hook = new URL('./fixtures/ci-process-isolation-inventory-hook.mjs', import.meta.url).href;
+  const {stdout, stderr} = await exec(process.execPath, ['--max-old-space-size=256', '--import=' + hook,
+    probe, 'progress', String(p.child.pid), 'older-grandchild', p.profile],
+  {windowsHide: true, timeout: 90_000, env: jobEnv(p.profile)});
+  assert.equal(p.child.exitCode, null, stdout + stderr);
+  assert.doesNotThrow(() => process.kill(p.child.pid, 0));
+});
+
 test('two concurrent private-TEMP jobs clean up without deleting or killing the other job fixtures', {timeout: 120_000}, async t => {
   const a = foreign(t), b = foreign(t);
   await Promise.all([a.ready, b.ready]);
