@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {registerHooks} from 'node:module';
+
+// Service travel/film is outside mail consumption; all four mail modules stay real.
+registerHooks({load(url, context, nextLoad) {
+  if (url.endsWith('/service-entry.mjs')) return {format: 'module', source: 'export function registerServiceEntry() {}', shortCircuit: true};
+  return nextLoad(url, context);
+}});
+
+const flush = async () => { for (let i = 0; i < 8; i++) await new Promise(setImmediate); };
+const response = data => ({ok: true, status: 200, json: async () => structuredClone(data)});
+const snapshot = () => ({accountId: 8, charId: 7, consistent: true, revision: 10, map: 'g8l_hub', mail: [], attachments: [], items: {},
+  mailSummary: [{count: 0, unread: 0, unclaimed: 0}], market: [], myListings: [], orders: [], myOrders: [], inventory: [], watches: [], watchListings: [], watchOrders: []});
+function storage() { const m = new Map(); return {getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k)}; }
+class Element extends EventTarget {
+  constructor() { super(); this.children = []; this.dataset = {}; this.textContent = ''; this.className = ''; this.classList = {contains: () => false}; }
+  append(...nodes) { this.children.push(...nodes); }
+  replaceChildren(...nodes) { this.children = nodes; }
+  querySelector(selector) { return this.children.find(n => n.className?.split(' ').includes(selector.slice(1))) ?? null; }
+}
+function rig(t, {panel = false, auction = false} = {}) {
+  t.mock.timers.enable({apis: ['setTimeout']});
+  const elements = new Map(['#game', '#mainMailBadge', '#mailPanel', '#mail', '#auction', '#panel', '#sheetBody', '#sheetTitle', '#sheet', '.preview-note', '#closeBtn'].map(k => [k, new Element()]));
+  let opened = false;
+  const document = new EventTarget(); document.body = new Element(); document.hidden = true;
+  document.createElement = () => new Element(); document.querySelectorAll = () => [];
+  document.querySelector = selector => selector === '#mail.active' ? opened ? elements.get('#mail') : null : selector === '#mailPanel' && !panel ? null : elements.get(selector) ?? null;
+  const window = new EventTarget(), requests = [], streams = [];
+  window.getServiceEntryIdentity = () => 7;
+  const values = {document, window, sessionStorage: storage(), localStorage: storage(), MutationObserver: class {observe() {}},
+    location: {assign() {}}, fetch: async (url, options = {}) => {
+      requests.push({url, options});
+      if (url === '/api/auction/mail/summary') return response({count: 0, unread: 0});
+      if (url === '/api/preferences') return response({preferences: {}});
+      if (url.startsWith('/api/state-stream?')) return new Response(new ReadableStream());
+      assert.match(url, /^\/api\/auction\/snapshot\?filter=/); return response(snapshot());
+    }};
+  const saved = new Map(Object.keys(values).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  for (const [key, value] of Object.entries(values)) Object.defineProperty(globalThis, key, {value, writable: true, configurable: true});
+  t.after(async () => {
+    window.dispatchEvent(new Event('pagehide')); window.AUCTION_LIVE?.client.detach(); globalThis.CommandTracking?.cancelAll(); delete globalThis.stateWriter;
+    await flush();
+    for (const [key, descriptor] of saved) { if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete globalThis[key]; }
+  });
+  const emit = detail => window.dispatchEvent(new CustomEvent('native:mail', {detail}));
+  return {document, window, requests, elements, streams, emit, open(value) {opened = value; document.hidden = false;},
+    async load() {
+      if (auction) {
+        // Use the real service consumer with an in-memory transport, not a second runtime.
+        await import('../ops/ro-stack/dashboard/service-push.mjs');
+        globalThis.StateDelta.StateEventSource = class extends EventTarget {
+          constructor() { super(); streams.push(this); } close() {}
+        };
+        document.hidden = false;
+        await import(new URL(`../ops/ro-stack/dashboard/poc/auction-v1/live-bootstrap.mjs?u2=${crypto.randomUUID()}`, import.meta.url));
+      } else {
+        await import(new URL(`../ops/ro-stack/dashboard/auction-shell.mjs?u2=${crypto.randomUUID()}`, import.meta.url));
+        if (panel) await import(new URL(`../ops/ro-stack/dashboard/mail-panel.mjs?u2=${crypto.randomUUID()}`, import.meta.url));
+      }
+    }};
+}
+
+test('U2 mid hint lights badge, dispatches summary, and repeated hints never add counts or GET', async t => {
+  const h = rig(t); await h.load(); const summaries = [];
+  h.window.addEventListener('auction:mail-summary', e => summaries.push(e.detail));
+  h.emit({cid: 7, mid: '18446744073709551615'});
+  assert.equal(h.elements.get('#mainMailBadge').textContent, '●', 'U2_MID_BADGE');
+  assert.deepEqual(summaries, [{count: 1, unread: 1}]);
+  h.emit({cid: 7, mid: '18446744073709551615'}); h.emit({cid: 7, mid: '2'});
+  assert.equal(h.elements.get('#game').dataset.auctionMailCount, '1');
+  assert.equal(h.elements.get('#game').dataset.auctionMailUnread, '1');
+  assert.equal(h.requests.length, 0);
+});

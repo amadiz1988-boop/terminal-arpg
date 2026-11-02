@@ -236,6 +236,7 @@
     "scripts/test-w-hunt-a-film.mjs",
     "scripts/test-w-hunt-a-mutation-reporter.mjs",
     "scripts/test-w-hunt-a-receipt.mjs",
+    "scripts/test-u2-mail-hint.mjs",
     "scripts/test-w-result-a-closed-through-edge.mjs",
     "scripts/test-w-result-a-closed-through.mjs",
     "scripts/test-w-result-a-k1-command-bus.mjs",
