@@ -19,6 +19,35 @@
 - 遇身分不符、共享 console、程序不優雅退出、未知 listener 或 task 未 Ready，復原停止於明確 recovery_error，保存可回復的 bytes。每個復原階段也有期限。工具不使用 Stop-Process、Stop-ScheduledTask 或強制終止。
 - 同步 Windows／檔案 API 的返回時間尚無實機證據；阶段期限在輪詢及呼叫返回時檢查，並非任意 OS 阻塞的強制中斷保證。來源與 mock 不建立正式停機小於 30 秒的保證。
 
+## 可選 conf 成組換檔（G8L-211）
+
+`-CandidateConfManifest <json>` 可與 exe 候選共用，亦可只換 conf。不給此參數時不讀取、stage 或修改 conf，不新增 conf receipt 欄位；原 exe-only 流程不變。新增部署相依檔 `restart-map-conf.lib.ps1`，與入口放在同一目錄。
+
+manifest 格式（下列 SHA 為佔位，不可用於部署）：
+
+~~~json
+{
+  "files": [
+    {
+      "target": ".local/ro-stack/rathena/conf/persistent_agent_commands.json",
+      "staged": "persistent_agent_commands.json",
+      "sha256": "<64 hex SHA256>"
+    }
+  ]
+}
+~~~
+
+- `target` 相對於 `ProductionRoot`，只接受實際 map working directory 的 `.local/ro-stack/rathena/conf/` 下既有檔案。`staged` 相對於 manifest 所在目錄；來源可在 production 外的候選資料夾，不可用絕對路徑或 `..` 指到任意位置。兩種欄位均拒絕 dot segments、空段、磁碟／UNC／root-relative／ADS、尾端點或空白及 Windows device 名；正反斜線與大小寫均支援。重複 target（含大小寫別名）被拒絕。
+- manifest、來源、目標及其全部祖先均拒絕 symlink／junction／其他 reparse point；pending／backup／restore 路徑也檢查。conf 只計算 SHA256、複製或原子換檔，不解析或印出內容。操作目錄仍須由可信任的部署者控制；這不是針對具相同寫入權限者的跨 API 目錄替換競態沙箱。
+- preflight 先驗候選 SHA，複製至 target 同目錄唯一 `.pending` 再驗 SHA，記下舊 SHA。`-Action preflight` 使用同樣 conf stage 檢查，但不停止／啟動 map，返回後清除 pending；此新增選項的 preflight 不是零寫入檢查。不帶選項的唯讀 preflight 保持原樣。
+- restart 在停止前完成 stage；`replace` 階段沿用 `Wait-MapVacant`，舊 map 退出、5122 釋放、task Ready 後才換 exe 及逐檔 `[IO.File]::Replace`。每檔留唯一 `.bak`；第二檔失敗時，在拋錯進既有 recovery 前先反序還原已換 conf。沒有另開熱換路徑或第二個停機區間。
+- start／ready 失敗仍走既有 graceful-stop → recovery vacancy → restore → old start。conf restore 嘗試所有已換檔，即使一檔失敗也嘗試其他檔及 exe；全部 conf（含未換及已回退檔）與 exe 舊 hash 相符才允許 recovery start，否則 `recovery=FAILED` 並保留備份，不啟動混合組。`.bak` 不消耗，回退後保留 `.failed`；conf 備份不跟 exe 的 newest-2 自動修剪，以免破壞整組證據。
+- receipt 僅在提供此參數時新增 `conf_files` 陣列，每檔有 `target_path`、`old_sha256`、`new_sha256`、`backup_path`、`staged_path`、`replaced`、`restored`，以及回退時的 `restore_pending`／`failed_candidate_path`。原始失敗仍以非零結束，不能把 `OLD_VERSION_READY` 當成候選部署成功。
+
+原廠對照：rAthena `athena-start:88–104` 的 restart 是 stop → 等 PID 全退 → start；換 bytes 必須放在同一停止空檔，本包不做熱換。親查唯讀 Native 快照 `588ac1b44ba5fe6d688c4111377c33b260c27e82`，腳本 blob `346fefdb797abad98aae60077f897cd60bf32f99`；此腳本沒有候選 hash／多檔交易或自動回退，Windows canonical task、安全條件及 conf 群組交易沿用本專案官方入口補齊。部署班已證明 commands 在 char 自動重連 ready 可重讀，另三檔為 lazy static，不能在舊 map 存活時預先覆寫。
+
+新增離線入口：`node --max-old-space-size=512 --test --test-timeout=60000 scripts/test-restart-map-conf.mjs`。fixture 真正執行 restart、hash／Copy／Replace／receipt；只替換 OS 程序／排程／TCP 邊界，真實鎖檔注入第二檔失敗。變異僅在記憶體 ScriptBlock 中移除行為，須命中行為斷言；未做正式機部署、重啟或停機時間量測。
+
 ## 命令及 receipt
 
 唯讀檢查不建排程，也不發送 probe：

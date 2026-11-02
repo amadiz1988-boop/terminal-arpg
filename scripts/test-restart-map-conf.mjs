@@ -10,8 +10,33 @@ function run(scenario, mutation = 'none') {
   {encoding: 'utf8', windowsHide: true, timeout: 45_000});
 }
 
-test('restart replaces the conf group with exe only after old map exits, recording hashes and backups', {timeout: 50_000}, () => {
-  const child = run('group');
-  assert.equal(child.status, 0, child.stdout + child.stderr);
-  assert.equal(JSON.parse(child.stdout).result, 'PASS');
-});
+// Expected results come from prompt.txt:5-16, not a copy of the swap algorithm.
+for (const scenario of ['group', 'conf-only', 'mixed-paths', 'second-failure', 'start-failure', 'ready-failure',
+  'restore-failure', 'legacy', 'preflight', 'hash', 'duplicate', 'escape', 'traversal', 'absolute', 'ads',
+  'trailing-dot', 'trailing-space', 'dot-segment', 'unc', 'drive-relative', 'root-relative',
+  'source-traversal', 'source-absolute', 'symlink', 'source-symlink']) {
+  test(`restart-map conf: ${scenario}`, {timeout: 50_000}, () => {
+    const child = run(scenario);
+    assert.equal(child.status, 0, child.stdout + child.stderr);
+    const result = JSON.parse(child.stdout);
+    assert.equal(result.result, 'PASS');
+    assert.equal(result.production_touched, false);
+  });
+}
+
+for (const [scenario, mutation] of [
+  ['group', 'omit-group'], ['group', 'early-group'],
+  ['second-failure', 'omit-inline-restore'], ['start-failure', 'omit-recovery-restore'],
+  ['start-failure', 'omit-exe-restore'], ['ready-failure', 'omit-recovery-restore'],
+  ['legacy', 'legacy-receipt'], ['preflight', 'omit-preflight-stage'],
+  ['escape', 'outside-conf'], ['traversal', 'allow-dot-segment'],
+  ['symlink', 'allow-symlink'], ['source-symlink', 'allow-symlink'],
+  ['hash', 'omit-source-hash'],
+]) {
+  test(`mutation killed: ${scenario}/${mutation}`, {timeout: 50_000}, () => {
+    const child = run(scenario, mutation);
+    assert.equal(child.status, 1, child.stdout + child.stderr);
+    assert.match(child.stderr, /ASSERTION:/, 'must fail a behavior assertion, not parsing or tooling');
+    assert.doesNotMatch(child.stderr, /mutation anchor not unique|ParserError|UNKNOWN_MUTATION/);
+  });
+}

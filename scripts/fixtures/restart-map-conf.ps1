@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param([string]$Scenario='group',[string]$Mutation='none')
 $ErrorActionPreference='Stop'
+Import-Module Microsoft.PowerShell.Utility
 $entryRoot=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\ops\ro-stack'))
 $entry=Join-Path $entryRoot 'restart-map.ps1'
 $root=Join-Path ([IO.Path]::GetTempPath()) ('restart-conf-'+[guid]::NewGuid().ToString('N'))
@@ -18,7 +19,10 @@ function Get-CimInstance {
 }
 function Get-ScheduledTask {
   param($TaskName,$ErrorAction)
-  if($mock.tasks.ContainsKey($TaskName)){return [pscustomobject]@{State='Ready'}}
+  if($mock.tasks.ContainsKey($TaskName)){
+    if($mock.checkImmediate){$mock.immediateRestored=((Hash $targets[0]) -eq $oldConfHash[$targets[0]]);$mock.checkImmediate=$false;$mock.swapLock.Dispose();$mock.swapLock=$null}
+    return [pscustomobject]@{State='Ready'}
+  }
   Require ($TaskName -eq 'GhostIslandRO-CanonicalMap') 'unexpected task'
   [pscustomobject]@{State=$(if($mock.alive -or $mock.started){'Running'}else{'Ready'});Principal=@{UserId='Administrator';LogonType='S4U'};Settings=@{MultipleInstances='IgnoreNew'};Actions=@(@{Execute='powershell.exe';Arguments=('-File "'+$launcher+'"')})}
 }
@@ -49,15 +53,38 @@ function Start-ScheduledTask {
   }
   Require ($TaskName -eq 'GhostIslandRO-CanonicalMap') 'unexpected start'
   Require (-not $mock.alive -and -not $mock.started) 'start before vacancy'
+  if($Scenario -in @('group','conf-only')){
+    foreach($p in $targets){Require ((Hash $p) -eq $newConfHash[$p]) 'incomplete candidate group reached start'}
+  }
   $mock.starts++
-  if($mock.failStart -and $mock.starts -eq 1){throw 'FIXTURE_START_FAILED'}
+  if($mock.failStart -and $mock.starts -eq 1){
+    $mock.candidateComplete=((Hash $mapExe) -eq $newExeHash)
+    foreach($p in $targets){$mock.candidateComplete=$mock.candidateComplete -and ((Hash $p) -eq $newConfHash[$p])}
+    if($Scenario -eq 'restore-failure'){$mock.restoreLock=[IO.File]::Open($targets[3],'Open','Read','Read')}
+    throw 'FIXTURE_START_FAILED'
+  }
+  if($mock.failStart -or $mock.failReady -or $mock.failSecond){
+    $mock.restoredBeforeStart=((Hash $mapExe) -eq $oldExeHash)
+    foreach($p in $targets){$mock.restoredBeforeStart=$mock.restoredBeforeStart -and ((Hash $p) -eq $oldConfHash[$p])}
+  }
   $mock.started=$true
   $mock.process=[pscustomobject]@{ProcessId=(9001+$mock.starts);Name='map-server.exe';ExecutablePath=$mapExe;SessionId=0;CreationDate=[datetime]::UtcNow}
   $out=Join-Path $logs ([guid]::NewGuid().ToString('N')+'.log')
-  [IO.File]::WriteAllText($out,$ready)
+  $text=if($mock.failReady -and $mock.starts -eq 1){'candidate not ready'}else{$ready}
+  [IO.File]::WriteAllText($out,$text)
   Write-State $mock.process.ProcessId $out
 }
 function Unregister-ScheduledTask {param($TaskName,[switch]$Confirm,$ErrorAction)}
+function Get-FileHash {
+  param($LiteralPath,$Algorithm)
+  $value=Microsoft.PowerShell.Utility\Get-FileHash -LiteralPath $LiteralPath -Algorithm $Algorithm
+  if($mock.failSecond -and -not $mock.alive -and -not $mock.lockInjected -and $LiteralPath -like ($targets[1]+'.*.pending')){
+    Require ((Hash $targets[0]) -eq $newConfHash[$targets[0]]) 'first was not replaced before second failure'
+    $mock.swapLock=[IO.File]::Open($targets[1],'Open','Read','Read')
+    $mock.lockInjected=$true;$mock.checkImmediate=$true
+  }
+  return $value
+}
 function Start-Process {throw 'FORBIDDEN_REAL_PROCESS'}
 function Stop-Process {throw 'FORBIDDEN_KILL'}
 function Stop-ScheduledTask {throw 'FORBIDDEN_TASK_STOP'}
@@ -94,21 +121,123 @@ try{
     $files+=@{target=('.local/ro-stack/rathena/conf/'+$name);staged=$name;sha256=(Hash $source)}
   }
   $manifest=Join-Path $sources 'manifest.json'
+  $expectedError=$null
+  switch($Scenario){
+    'second-failure' {$mock.failSecond=$true}
+    'start-failure' {$mock.failStart=$true}
+    'ready-failure' {$mock.failReady=$true}
+    'restore-failure' {$mock.failStart=$true}
+    'mixed-paths' {$files[0].target='.LOCAL\ro-stack\rathena\conf\first.json'}
+    'unc' {$files[0].target='\\server\conf\first.json';$expectedError='CONF_RELATIVE_PATH_REQUIRED'}
+    'drive-relative' {$files[0].target='C:conf\first.json';$expectedError='CONF_RELATIVE_PATH_REQUIRED'}
+    'root-relative' {$files[0].target='\conf\first.json';$expectedError='CONF_RELATIVE_PATH_REQUIRED'}
+    'dot-segment' {$files[0].target='./.local/ro-stack/rathena/conf/first.json';$expectedError='CONF_PATH_SEGMENT_REJECTED'}
+    'trailing-space' {$files[0].target='.local/ro-stack/rathena/conf/first.json ';$expectedError='CONF_PATH_SEGMENT_REJECTED'}
+    'hash' {$files[1].sha256=('0'*64);$expectedError='CONF_CANDIDATE_HASH_MISMATCH'}
+    'duplicate' {$files[1].target=$files[0].target.ToUpperInvariant();$expectedError='CONF_DUPLICATE_TARGET'}
+    'escape' {$files[0].target='.local/ro-stack/rathena/outside.json';[IO.File]::WriteAllText((Join-Path $native 'outside.json'),'outside');$expectedError='CONF_TARGET_OUTSIDE_CONF'}
+    'traversal' {$files[0].target='.local/ro-stack/rathena/conf/sub/../first.json';$expectedError='CONF_PATH_SEGMENT_REJECTED'}
+    'absolute' {$files[0].target=$targets[0];$expectedError='CONF_RELATIVE_PATH_REQUIRED'}
+    'ads' {$files[0].target='.local/ro-stack/rathena/conf/first.json:ads';$expectedError='CONF_RELATIVE_PATH_REQUIRED'}
+    'trailing-dot' {$files[0].target='.local/ro-stack/rathena/conf/first.json.';$expectedError='CONF_PATH_SEGMENT_REJECTED'}
+    'source-traversal' {$files[0].staged='../first.json';$expectedError='CONF_PATH_SEGMENT_REJECTED'}
+    'source-absolute' {$files[0].staged=(Join-Path $sources 'first.json');$expectedError='CONF_RELATIVE_PATH_REQUIRED'}
+    'symlink' {
+      $link=Join-Path $conf 'linked';New-Item -ItemType Junction -Path $link -Target $sources|Out-Null
+      $mock.link=$link;$files[0].target='.local/ro-stack/rathena/conf/linked/first.json';$expectedError='CONF_SYMLINK_REJECTED'
+    }
+    'source-symlink' {
+      $link=Join-Path $sources 'linked';New-Item -ItemType Junction -Path $link -Target $conf|Out-Null
+      $mock.link=$link;$files[0].staged='linked/first.json';$expectedError='CONF_SYMLINK_REJECTED'
+    }
+  }
   @{files=$files}|ConvertTo-Json -Depth 4|Set-Content -LiteralPath $manifest -Encoding UTF8
-  $arguments=@{Action='restart';ProductionRoot=$root;ReadyTimeoutSeconds=5;CandidatePath=$candidate;CandidateSha256=$newExeHash;CandidateConfManifest=$manifest}
-  $receipt=& $entry @arguments|ConvertFrom-Json
-  Require ($receipt.ready -and $mock.starts -eq 1) 'restart did not succeed'
-  Require ((Hash $mapExe) -eq $newExeHash) 'exe not replaced'
-  Require ($receipt.conf_files.Count -eq 4) 'missing conf receipt'
-  foreach($p in $targets){
-    Require ((Hash $p) -eq $newConfHash[$p]) 'group not replaced'
-    $r=@($receipt.conf_files|Where-Object target_path -eq $p)
-    Require ($r.Count -eq 1 -and $r[0].old_sha256 -eq $oldConfHash[$p] -and $r[0].new_sha256 -eq $newConfHash[$p]) 'conf hashes not recorded'
-    Require ((Hash $r[0].backup_path) -eq $oldConfHash[$p]) 'backup missing or incorrect'
+  $arguments=@{Action='restart';ProductionRoot=$root;ReadyTimeoutSeconds=1;CandidatePath=$candidate;CandidateSha256=$newExeHash}
+  if($Scenario -ne 'legacy'){$arguments.CandidateConfManifest=$manifest}
+  if($Scenario -eq 'preflight'){$arguments.Action='preflight'}
+  if($Scenario -eq 'conf-only'){$arguments.Remove('CandidatePath');$arguments.Remove('CandidateSha256')}
+  $invoke=$entry
+  if($Mutation -ne 'none'){
+    $main=[IO.File]::ReadAllText($entry)
+    $lib=[IO.File]::ReadAllText((Join-Path $entryRoot 'restart-map-conf.lib.ps1'))
+    $change=switch($Mutation){
+      'omit-group' {@('main','if($CandidateConfManifest){Replace-MapConfFiles -Files $confFiles}','')}
+      'early-group' {@('main',"  # Real AttachConsole/isolation probe",'  Replace-MapConfFiles -Files $confFiles'+"`n  # Real AttachConsole/isolation probe")}
+      'omit-inline-restore' {@('lib','    Restore-MapConfFiles -Files $Files','    # mutated: omit inline restore')}
+      'omit-recovery-restore' {@('main','if($CandidateConfManifest){try{Restore-MapConfFiles -Files $confFiles}catch{$confRestoreError=$_}}','')}
+      'omit-exe-restore' {@('main','[IO.File]::Replace($info.restore_pending,$mapExe,$info.failed_candidate_path)','# mutated: omit exe restore')}
+      'legacy-receipt' {@('main',"  if(`$CandidateConfManifest){`n    `$info.conf_files=`$confFiles", "  `$info.conf_files=`$confFiles`n  if(`$CandidateConfManifest){`n    `$info.conf_files=`$confFiles")}
+      'outside-conf' {@('lib',"if(-not `$target.StartsWith(`$confRoot,[StringComparison]::OrdinalIgnoreCase)){throw 'CONF_TARGET_OUTSIDE_CONF'}",'')}
+      'allow-dot-segment' {@('lib',"if(-not `$part -or `$part -in @('.','..') -or `$part -match '[. ]`$' -or`n        `$part -match '^(?i:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|`$)'){throw 'CONF_PATH_SEGMENT_REJECTED'}",'')}
+      'allow-symlink' {@('lib',"if(`$item.Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'CONF_SYMLINK_REJECTED'}",'')}
+      'omit-source-hash' {@('lib',"if((Get-FileHash -LiteralPath `$source -Algorithm SHA256).Hash -ine `$row.sha256){throw 'CONF_CANDIDATE_HASH_MISMATCH'}",'')}
+      'omit-preflight-stage' {@('main','Initialize-MapConfFiles -ManifestPath $CandidateConfManifest -ProductionRoot $ProductionRoot -Files $confFiles','')}
+      default {throw 'UNKNOWN_MUTATION'}
+    }
+    $text=if($change[0] -eq 'main'){$main}else{$lib}
+    Require ($text.Split([string[]]@($change[1]),[StringSplitOptions]::None).Count -eq 2) 'mutation anchor not unique'
+    $text=$text.Replace($change[1],$change[2])
+    if($change[0] -eq 'main'){$main=$text}else{$lib=$text}
+    $main=$main.Replace(". (Join-Path `$PSScriptRoot 'restart-map-conf.lib.ps1')",$lib)
+    $main=$main.Replace('$PSScriptRoot',("'"+$entryRoot.Replace("'","''")+"'"))
+    $invoke=[scriptblock]::Create($main)
+  }
+  $failure=$null;$receipt=$null
+  try{$receipt=& $invoke @arguments|ConvertFrom-Json}catch{$failure=$_.Exception.Message}
+  if($failure){
+    $saved=@(Get-ChildItem -LiteralPath $logs -Filter 'map-restart-*.json')
+    if($saved.Count){$receipt=Get-Content -LiteralPath $saved[0].FullName -Raw|ConvertFrom-Json}
+  }
+  if($mock.restoreLock){$mock.restoreLock.Dispose();$mock.restoreLock=$null}
+  if($expectedError){
+    Require ($failure -eq $expectedError) ('wrong preflight rejection: '+$failure)
+    Require ($mock.signals -eq 0 -and $mock.starts -eq 0) 'invalid manifest reached stop'
+    Require ((Hash $mapExe) -eq $oldExeHash) 'invalid manifest changed exe'
+    foreach($p in $targets){Require ((Hash $p) -eq $oldConfHash[$p]) 'invalid manifest changed conf'}
+  }elseif($Scenario -eq 'restore-failure'){
+    Require ($failure -eq 'FIXTURE_START_FAILED' -and $receipt.recovery -eq 'FAILED' -and $mock.starts -eq 1) 'mixed recovery did not fail closed'
+    Require ((Hash $mapExe) -eq $oldExeHash) 'conf restore failure prevented exe restoration'
+    foreach($p in $targets[0..2]){Require ((Hash $p) -eq $oldConfHash[$p]) 'restore stopped at first locked conf'}
+    Require ((Hash $targets[3]) -eq $newConfHash[$targets[3]]) 'locked conf was not actually locked'
+  }elseif($Scenario -in @('second-failure','start-failure','ready-failure')){
+    Require ([bool]$failure) 'expected failure missing'
+    Require ($receipt.recovery -eq 'OLD_VERSION_READY' -and $receipt.recovery_ready) ('old recovery not ready: '+$failure)
+    Require $mock.restoredBeforeStart 'mixed group reached recovery start'
+    Require ((Hash $mapExe) -eq $oldExeHash) 'exe not restored'
+    foreach($p in $targets){Require ((Hash $p) -eq $oldConfHash[$p]) 'conf not restored'}
+    if($Scenario -eq 'second-failure'){
+      Require ($mock.lockInjected -and $mock.immediateRestored) 'first conf not restored before outer recovery'
+      Require ($receipt.conf_files[0].restored -and -not $receipt.conf_files[1].replaced) 'wrong partial rollback set'
+    }
+    if($Scenario -eq 'start-failure'){Require ($failure -eq 'FIXTURE_START_FAILED' -and $mock.candidateComplete) 'candidate group not complete at first start'}
+  }elseif($Scenario -in @('preflight','legacy')){
+    Require (-not $failure) ('unexpected error: '+$failure)
+    foreach($p in $targets){Require ((Hash $p) -eq $oldConfHash[$p]) 'conf changed without replace'}
+    Require (@(Get-ChildItem -LiteralPath $conf -Filter '*.bak').Count -eq 0) 'unexpected conf backup'
+    if($Scenario -eq 'legacy'){
+      Require ($receipt.ready -and (Hash $mapExe) -eq $newExeHash) 'legacy exe behavior changed'
+      Require (-not ($receipt.PSObject.Properties.Name -contains 'conf_files')) 'legacy receipt changed'
+    }else{
+      Require ($receipt.conf_files.Count -eq 4 -and $mock.signals -eq 0 -and $mock.starts -eq 0) 'preflight did not stage without stopping'
+    }
+  }else{
+    Require (-not $failure) ('unexpected error: '+$failure)
+    Require ($receipt.ready -and $mock.starts -eq 1) 'restart did not succeed'
+    $expectedExe=if($Scenario -eq 'conf-only'){$oldExeHash}else{$newExeHash}
+    Require ((Hash $mapExe) -eq $expectedExe) 'exe behavior changed'
+    Require ($receipt.conf_files.Count -eq 4) 'missing conf receipt'
+    foreach($p in $targets){
+      Require ((Hash $p) -eq $newConfHash[$p]) 'group not replaced'
+      $r=@($receipt.conf_files|Where-Object target_path -eq $p)
+      Require ($r.Count -eq 1 -and $r[0].old_sha256 -eq $oldConfHash[$p] -and $r[0].new_sha256 -eq $newConfHash[$p]) 'conf hashes not recorded'
+      Require ((Hash $r[0].backup_path) -eq $oldConfHash[$p]) 'backup missing or incorrect'
+    }
   }
   Require (@(Get-ChildItem -LiteralPath $conf -Filter '*.pending').Count -eq 0) 'pending leak'
   @{result='PASS';scenario=$Scenario;mutation=$Mutation;production_touched=$false;runtime='MOCK_ONLY'}|ConvertTo-Json -Compress
 }finally{
   if($mock.swapLock){$mock.swapLock.Dispose()}
+  if($mock.restoreLock){$mock.restoreLock.Dispose()}
+  if($mock.link){[IO.Directory]::Delete($mock.link)}
   if(Test-Path -LiteralPath $root){Remove-Item -LiteralPath $root -Recurse -Force}
 }
