@@ -154,10 +154,10 @@ describe('pinning and the list', () => {
 
   it('the lobby lists the approved category folders including Kafra (user 11/02); missing Draconia and culture assets leave their groups out; other shows keep their ids', async () => {
     const {LOBBY_LIST, listGroups, pick} = await registry();
-    expect(LOBBY_LIST).toEqual([{id: 'draconia', versions: ['draconia:v2', 'draconia:v3', 'draconia:v4']}, {id: 'dracolina'}, {id: 'guardians'}]);
+    expect(LOBBY_LIST).toEqual([{id: 'draconia', versions: ['draconia:v2', 'draconia:v3', 'draconia:v4']}, {id: 'dracolina'}, {id: 'guardians'}, {id: 'kafra'}]);
     const groups = await listGroups();
-    expect(groups.map(group => group.id)).toEqual(['guardians']);
-    expect(groups[0].groups!.map(group => group.id)).toEqual(['sins', 'kafra']);
+    expect(groups.map(group => group.id)).toEqual(['guardians', 'kafra']);
+    expect(groups[0].groups!.map(group => group.id)).toEqual(['sins']);
     expect(versionIds(await listGroups())).toEqual([...IDS, 'kafra:k1']);
     for (const id of ['kafra:k1', 'card-alchemist', 'valkyrie:v1', 'merchant']) expect(await pick(id), id).not.toBeNull(); // original pick ids remain playable
     expect(await pick('draconia:v2')).toBeNull();
@@ -195,10 +195,10 @@ describe('pinning and the list', () => {
     try {
       const {listGroups, pick} = await registry();
       const groups = await listGroups(undefined, {deferKafra: true});
-      expect(groups[0].pending).toBe(true);
+      expect(groups[1].pending).toBe(true);
       expect(versionIds(groups)).toEqual(IDS);
       expect((await pick('pride'))?.id).toBe('pride');
-      const waiting = groups[0].groups!.find(group => group.id === 'kafra')!;
+      const waiting = groups.find(group => group.id === 'kafra')!;
       expect(waiting.pending).toBe(true);
       expect(waiting.versions).toEqual([]);
       release();
@@ -210,8 +210,8 @@ describe('pinning and the list', () => {
   it('narrowing a parent filters both descendant folders and the aggregated random versions', async () => {
     const {listGroups} = await registry();
     const groups = await listGroups([{id: 'guardians', versions: ['wrath', 'kafra:k1']} as never]);
-    expect(versionIds(groups)).toEqual(['wrath', 'kafra:k1']);
-    expect(groups[0].groups!.map(group => [group.id, group.versions.map(version => version.id)])).toEqual([['sins', ['wrath']], ['kafra', ['kafra:k1']]]);
+    expect(versionIds(groups)).toEqual(['wrath']);
+    expect(groups[0].groups!.map(group => [group.id, group.versions.map(version => version.id)])).toEqual([['sins', ['wrath']]]);
     const narrowed = await listGroups([{id: 'guardians', versions: ['wrath']} as never]);
     expect(narrowed[0].groups!.map(group => group.id)).toEqual(['sins']);
     expect(await listGroups([{id: 'guardians', versions: ['missing']} as never])).toEqual([]);
