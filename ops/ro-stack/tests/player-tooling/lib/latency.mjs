@@ -26,7 +26,8 @@ export function actionSegments(record) {
 
 export async function collectLatencySamples(runSample) {
   const records = [];
-  for (let sample = 0; sample < 1; sample++) records.push(await runSample());
+  // Match the tooling latency command's 20 independent samples; retain failures, never retry.
+  for (let sample = 0; sample < 20; sample++) records.push(await runSample());
   return records;
 }
 
@@ -74,7 +75,8 @@ export function latencyReport(records, { thresholds = { total: { p95Ms: 150 } },
   }
   const actions = [], warnings = [];
   for (const group of groups.values()) {
-    const segments = Object.fromEntries(Object.entries(group.segments).map(([stage, samples]) => [stage, percentiles(samples)]));
+    const segments = Object.fromEntries(Object.entries(group.segments).map(([stage, samples]) =>
+      [stage, { ...percentiles(samples), samplesMs: [...samples] }]));
     const missing = Object.entries(segments).filter(([, stats]) => stats.count === 0).map(([stage]) => stage);
     for (const [stage, limits] of Object.entries({ ...thresholds, ...thresholds.actions?.[group.name] })) {
       if (stage === 'actions') continue;
@@ -89,7 +91,8 @@ export function latencyReport(records, { thresholds = { total: { p95Ms: 150 } },
     }
     actions.push({ actionId: group.actionId, name: group.name, evidence: group.evidence,
       requests: [...(group.requests?.values() ?? [])].map(r => ({ index: r.index, method: r.method, url: r.url,
-        segments: Object.fromEntries(['sendToReceive', 'serverProcessing', 'returnAndParse', 'clientRoundTrip'].map(s => [s, percentiles(r[s])])) })),
+        segments: Object.fromEntries(['sendToReceive', 'serverProcessing', 'returnAndParse', 'clientRoundTrip'].map(s =>
+          [s, { ...percentiles(r[s]), samplesMs: [...r[s]] }])) })),
       sampleCount: group.samples.length, failures: group.failures, segments, notMeasured: missing,
       timingScope: mode === 'live' ? 'CLIENT_CLOCK; server receive/processing NOT_MEASURED without authoritative trace'
         : 'IN_PROCESS_SOURCE_CLIENT_MOCK_SERVER; production latency NOT_MEASURED' });
