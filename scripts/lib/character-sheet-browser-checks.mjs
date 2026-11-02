@@ -6,14 +6,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {createRequire} from 'node:module';
 import {DESKTOP, PHONE, openPage, startServer} from './top-bar-browser-checks.mjs';
+import '../../ops/ro-stack/dashboard/state-delta.js';
 const require = createRequire(import.meta.url), {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const skillTrees = path.resolve(import.meta.dirname, '../../public/ro/data/skill-trees.json');
 
 // A novice with 10 status points and 3 skill points (classId 0 has a skill tree; NV_BASIC is skill id 1).
 const CHAR = {charId: 150001, name: 'Aria', classId: 0, baseLevel: 99, jobLevel: 50, statusPoint: 10, skillPoint: 3, str: 5, agi: 5, vit: 5, int: 5, dex: 5, luk: 5};
+const skillBaseline = globalThis.StateDelta.createSkillReducer();
+skillBaseline.accept({reset: true, rows: [], removed: [], more: true});
+const nativeSkills = globalThis.StateDelta.skillModel(skillBaseline.accept({reset: false, rows: [[1, 0, true]], removed: [], more: false})).derived;
 const DERIVED = {baseLevel: 99, jobLevel: 50, jobId: 0, hp: 850, maxHp: 1000, sp: 30, maxSp: 120, zeny: 1234567, baseExp: 12345, baseExpMax: 100000, jobExp: 500, jobExpMax: 1000,
   statusPoint: 10, skillPoint: 3, str: 5, agi: 5, vit: 5, int: 5, dex: 5, luk: 5, map: 'prontera', playerX: 150, playerY: 180, weight: 120, maxWeight: 2000,
-  skills: [{id: 1, handle: 'NV_BASIC', level: 0, lv: 0, upgradable: 1}]};
+  ...globalThis.StateDelta.project({skp: 3}, CHAR.charId).derived, ...nativeSkills};
 
 const SUBTABS = [['info', '基本訊息'], ['stats', '能力'], ['skills', '技能']];
 

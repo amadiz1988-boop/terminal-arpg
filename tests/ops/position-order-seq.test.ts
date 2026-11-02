@@ -61,6 +61,7 @@ if (scenario === 'A' || scenario === 'B' || scenario === 'C') {
   } else if (scenario === 'B') {
     const full = mirrorFull();
     assert.equal(full.seq, 2, 'mirror-built full carries the mirror seq');
+    assert.equal(full.f.x, 40, 'mirror-built full does not move the character back');
     assert.equal(client.handle('full', full), 'full');
     assert.equal(lastX(), 40, 'mirror-built full does not move the character back');
   } else {

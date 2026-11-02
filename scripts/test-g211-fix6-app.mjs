@@ -36,6 +36,7 @@ function harness() {
     setCharacter: (character, derived) => { ui.push({ character: structuredClone(character), derived: structuredClone(derived) }); c.project(character, derived); },
     api: (path, options = {}) => new Promise((resolve, reject) => requests.push({ path, options, body: options.body ? JSON.parse(options.body) : null, resolve, reject })),
     stateStreamSession: { isTaken: () => taken, markTaken: () => { taken = true; }, takeOver: () => { taken = false; } },
+    stateDeltaClient: null, // Command-only fixture has no Native stream; real release is exercised by skill-family browser cases.
     stateStreamWaiting: { cancel() {} }, closeStateStream() {}, stateStreamResubscribe: null, connectionLock: null,
     closeCombatStream() {}, afkLabelHold: null, streamWatchdog: null, showStateStreamTaken() {},
     window: { dispatchEvent() {} }, Event: class {}, applyWebExperienceTelemetry() {}, flushWebExperienceTelemetry() {},

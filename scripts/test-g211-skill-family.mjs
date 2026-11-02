@@ -87,7 +87,7 @@ test('consecutive ordinary full preserves committed authority and in-progress ba
 });
 test('scope and sequence fences revoke readiness while equal-seq full is a no-op', {timeout: 10000}, () => {
   const equal = consumers(); equal.send('full', {sk: sk([[1, 1, true]], true)});
-  assert.equal(equal.send('full', {sk: sk([], true, true)}), 'dup');
+  assert.equal(equal.send('full', {sk: sk([], true, true)}), 'full'); // Existing transport acknowledgement; no field or stage changes.
   assert.equal(equal.state().derived.skillsReady, true);
   assert.equal(equal.mirror().skillsReady, true);
   for (const path of ['gap-full', 'gap-delta', 'new-epoch', 'gone', 'resync']) {
@@ -162,6 +162,72 @@ test('server read model strips service skill echo and publishes only committed N
   assert.equal(ready.basicSkillUpgradable, true);
   assert.equal(ready.skillPoint, 0);
 });
+test('server mirror exposes normalized skill facts and never shallow-merges fragment envelopes', {timeout: 10000}, () => {
+  const h = consumers(); h.send('full', {sk: sk([[1, 0, true]], true)});
+  assert.equal(Object.hasOwn(h.mirror().f, 'sk'), false, 'fragment envelopes are not generic mirrored fields');
+  h.send('delta', {sk: sk([[2, 3, false]])}, 2);
+  assert.equal(Object.hasOwn(h.mirror().f, 'sk'), false, 'delta envelopes are consumed, not shallow-merged');
+  assert.deepEqual(h.mirror().skills, [{id: 1, level: 0, up: true}, {id: 2, level: 3, up: false}]);
+});
+test('ordinary full retains Native points but fresh scope without points explicitly removes the old model values', {timeout: 10000}, () => {
+  const h = consumers(); h.send('full', {skp: 3, sk: sk([[1, 1, true]], true)});
+  h.send('full', {hp: [2, 3]}, 2);
+  assert.equal(h.client.authoritative({character: {charId: 7}, derived: {skillPoint: 99}}).derived.skillPoint, 3);
+  h.send('full', {}, 1, 'b');
+  assert.equal(Object.hasOwn(h.state().character, 'skillPoint'), false);
+  assert.equal(Object.hasOwn(h.state().derived, 'skillPoint'), false);
+  assert.equal(h.state().derived.skillsReady, false);
+});
+test('fixed Native producer transcript crosses relay server and real page reducer with atomic BACKPRESSURE continuity', {timeout: 10000}, async () => {
+  const {readFileSync} = await import('node:fs');
+  const {createHash} = await import('node:crypto');
+  const {PaNotifyRelay} = await import('../ops/ro-stack/pa-notify-relay.mjs');
+  const {FakeTransport} = await import('./g211-notify-fixtures.mjs');
+  const {createRealPage} = await import('./lib/g211-tt/page.mjs');
+  const fixture = JSON.parse(readFileSync(new URL('./fixtures/g211-skill-native-transcript.json', import.meta.url)));
+  const pin = JSON.parse(readFileSync(new URL('../docs/g211/native-contract/manifest.json', import.meta.url)));
+  assert.equal(fixture.nativeSha, pin.nativeSha);
+  assert.equal(fixture.emitterSha256, createHash('sha256').update(readFileSync(new URL('./fixtures/g211-skill-transcript.cpp', import.meta.url))).digest('hex'));
+  for (const mode of ['baseline', 'delta']) {
+    const transport = new FakeTransport(), timers = [];
+    const relay = new PaNotifyRelay({transport, setTimer: fn => {timers.push(fn); return fn;}, clearTimer() {}});
+    const server = createLiveProjection({relay}), page = createRealPage();
+    let ordinaryFull = 0, closingDirty;
+    relay.onEvent(event => {
+      if (!['full', 'delta'].includes(event.type)) return;
+      const {dirty} = page.applyDelta(event.f, {event});
+      if (event.f.sk?.reset) assert.equal(page.state.derived.skillsReady, false, 'real Native header revokes readiness');
+      if (event.type === 'full' && event.reason === 'BACKPRESSURE') { ordinaryFull++; assert.equal(page.state.derived.skillsReady, mode === 'delta'); }
+      if (event.f.sk && !event.f.sk.more) closingDirty = dirty;
+    });
+    relay.subscribe(7, 'native-transcript');
+    for (const frame of fixture.frames[mode]) {
+      assert.ok(Buffer.byteLength(JSON.stringify(frame)) <= 1200);
+      if (frame.f?.sk) assert.ok(Buffer.byteLength(JSON.stringify(frame.f.sk)) <= 700);
+      transport.emit(frame);
+    }
+    assert.equal(ordinaryFull, 1); assert.equal(page.state.derived.skillsReady, true);
+    assert.equal(page.state.derived.skills.length, mode === 'delta' ? 1640 : 1641);
+    assert.deepEqual(JSON.parse(JSON.stringify(page.state.derived.skills)), server.mirror(7).skills);
+    assert.deepEqual(JSON.parse(JSON.stringify(page.state.derived.skills.find(row => row.id === 65000))), {id: 65000, level: 0, up: true});
+    assert.equal(page.state.derived.basicSkillLevel, mode === 'delta' ? undefined : 0);
+    assert.ok(closingDirty.has('skills')); if (mode === 'baseline') assert.ok(closingDirty.has('jobChange'));
+    assert.equal(transport.snapshots.length, 0, 'ordinary full does not request a replacement Native baseline');
+    assert.equal(page.fetchLog.length, 0); relay.unsubscribe(7);
+  }
+});
+test('TT skill B2 exercises baseline continuation delta and rejects missing required dirty cells', {timeout: 10000}, async () => {
+  const {createRealEnv, checkB2} = await import('./lib/g211-tt/runner.mjs');
+  const env = createRealEnv(), makeRelay = env.makeRelay, samples = [];
+  env.makeRelay = () => { const h = makeRelay(); const next = h.nextDelta; h.nextDelta = f => {samples.push(f.sk); return next(f);}; return h; };
+  assert.deepEqual(await checkB2([{key: 'sk', shape: null}], env), []);
+  assert.ok(samples.length >= 3, 'B2 must not measure a single empty fallback object as skill support');
+  assert.equal(samples[0].reset, true); assert.equal(samples[0].more, true);
+  assert.equal(samples[1].reset, false); assert.equal(samples[1].more, false);
+  const makePage = env.makePage;
+  env.makePage = () => {const page = makePage(), apply = page.applyDelta; page.applyDelta = (...args) => ({...apply(...args), dirty: new Set()}); return page;};
+  assert.ok((await checkB2([{key: 'sk', shape: null}], env)).some(line => line.startsWith('B2_REQUIRED_CELL:sk')));
+});
 test('real skill click receipt refusal and deadline never write level or points without Native fields', {timeout: 10000}, async () => {
   for (const order of ['receipt-first', 'field-first', 'late-refusal', 'deadline']) {
     const h = appHarness(), skill = h.skill(), id = accept(h); await flush();
@@ -183,6 +249,11 @@ test('real rendered skill buttons join numeric ids and require ready strict Nati
   const server = await startServer(), browser = await chromium.launch();
   try {
     const page = await openPage(browser, server, DESKTOP);
+    const earlyRender = await page.evaluate(() => {
+      try { renderSkillTree({classId: 0}, {skills: [{id: 65000, level: 0, up: true}], skillsReady: true, skillPoint: 3}); return null; }
+      catch (error) { return error.message; }
+    });
+    assert.equal(earlyRender, null, 'Native rows arriving before lazy UI assets must not interrupt character rendering');
     const render = async ({rows = [[1, 9, true]], ready = true, points = 3, cid = 7} = {}) => page.evaluate(({rows, ready, points, cid}) => {
       skillTreeData = {jobs: {'0': {name: '初心者', skills: [{id: 1, handle: 'NV_BASIC', name: '基本技能', maxLevel: 9, requires: []}]}}};
       skillTreeLayouts = {jobs: {} }; skillUiAssets = {emptySlot: {dataUrl: 'data:image/gif;base64,R0lGODlhAQABAAAAACw='}};
@@ -200,8 +271,121 @@ test('real rendered skill buttons join numeric ids and require ready strict Nati
     assert.deepEqual(await render(), {disabled: false, level: '9'}, 'Native up is authoritative even at the catalog maximum');
     for (const fixture of [{rows: []}, {rows: [[1, 0, false]]}, {rows: [[1, 0, 1]]}, {ready: false}, {points: 0}, {cid: 0}])
       assert.equal((await render(fixture)).disabled, true, JSON.stringify(fixture));
+    const {readFileSync} = await import('node:fs');
+    const transcript = JSON.parse(readFileSync(new URL('./fixtures/g211-skill-native-transcript.json', import.meta.url)));
+    const actual = await page.evaluate(frames => {
+      lastState = {character: {charId: 7, classId: 0}, derived: {}};
+      for (const frame of frames) stateDeltaClient.handle(frame.t, frame);
+      lastSkillTreeSignature = ''; renderSkillTree(lastState.character, lastState.derived);
+      const unknown = document.querySelector('#skillList [data-skill-id="65000"]');
+      return {ready: lastState.derived.skillsReady, basicEnabled: !document.querySelector('#skillList .skill-tree-node [data-skill-id="1"]').disabled,
+        unknown: unknown?.closest('.skill-tree-node')?.textContent ?? null};
+    }, transcript.frames.baseline);
+    assert.equal(actual.ready, true); assert.equal(actual.basicEnabled, true, 'fixed Native producer reaches real browser controls');
+    assert.match(actual.unknown ?? '', /65000/, 'unknown Native numeric id has a safe UI fallback without being discarded');
     await page.close();
   } finally { await browser.close(); await new Promise(resolve => server.close(resolve)); }
+});
+test('real auxiliary service and game entry merges cannot replace Native-owned skill paths', {timeout: 60000}, async () => {
+  const {createRequire} = await import('node:module');
+  const {startServer, openPage, DESKTOP} = await import('./lib/top-bar-browser-checks.mjs');
+  const {chromium} = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright');
+  const server = await startServer(), browser = await chromium.launch();
+  try {
+    const page = await openPage(browser, server, DESKTOP);
+    const result = await page.evaluate(() => {
+      authenticated = true; lastState = {character: {charId: 7, classId: 0}, derived: {}};
+      StateDelta.StateEventSource = class {constructor() {this.handlers = {}; this.readyState = 1; globalThis.testStream = this;} addEventListener(type, fn) {this.handlers[type] = fn;} close() {}};
+      openStateStream();
+      const frame = {cid: 7, epoch: 'service', seq: 1, f: {skp: 3, sk: {reset: true, rows: [[1, 0, true]], removed: [], more: false}}};
+      testStream.handlers.full({data: JSON.stringify(frame)});
+      const fake = {character: {charId: 7, classId: 0, skillPoint: 99}, derived: {skills: [{id: 1, level: 99, up: false}], skillsReady: true, skillPoint: 99, basicSkillLevel: 99}};
+      testStream.handlers.service({data: JSON.stringify({cid: 7, state: fake})});
+      const service = {level: lastState.derived.skills[0].level, points: lastState.derived.skillPoint};
+      applyGameEntryLeanState({...fake, contract: 'GAME_ENTRY_LEAN_STATE', uiReady: true, hydratedDomains: []});
+      return {service, entry: {level: lastState.derived.skills[0].level, points: lastState.derived.skillPoint}};
+    });
+    assert.deepEqual(result.service, {level: 0, points: 3}); assert.deepEqual(result.entry, {level: 0, points: 3});
+    await page.close();
+  } finally {await browser.close(); await new Promise(resolve => server.close(resolve));}
+});
+test('ending a real stream scope discards its stage and ignores late same-cid packets from the old generation', {timeout: 60000}, async () => {
+  const {createRequire} = await import('node:module');
+  const {startServer, openPage, DESKTOP} = await import('./lib/top-bar-browser-checks.mjs');
+  const {chromium} = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright');
+  const server = await startServer(), browser = await chromium.launch();
+  try {
+    const page = await openPage(browser, server, DESKTOP);
+    const result = await page.evaluate(() => {
+      authenticated = true; lastState = {character: {charId: 7, classId: 0}, derived: {}};
+      StateDelta.StateEventSource = class {constructor() {this.handlers = {}; this.readyState = 1; globalThis.testStream = this;} addEventListener(type, fn) {this.handlers[type] = fn;} close() {}};
+      const send = (stream, type, seq, sk) => stream.handlers[type]({data: JSON.stringify({cid: 7, epoch: 'same', seq, f: {sk}})});
+      openStateStream(); const old = testStream;
+      send(old, 'full', 1, {reset: true, rows: [[1, 0, true]], removed: [], more: true});
+      closeStateStream(); stateStreamSession.takeOver(); openStateStream();
+      send(old, 'delta', 2, {reset: false, rows: [[2, 1, true]], removed: [], more: false});
+      send(testStream, 'delta', 2, {reset: false, rows: [[3, 1, true]], removed: [], more: false});
+      return {ready: lastState.derived.skillsReady, ids: lastState.derived.skills.map(row => row.id)};
+    });
+    assert.deepEqual(result, {ready: false, ids: []}); await page.close();
+  } finally {await browser.close(); await new Promise(resolve => server.close(resolve));}
+});
+test('fresh and forceFull viewers mid-baseline require their own Native SNAP while same-instance replay keeps its stage', {timeout: 10000}, async () => {
+  const {PaNotifyRelay} = await import('../ops/ro-stack/pa-notify-relay.mjs');
+  const {StateSseBroker} = await import('../ops/ro-stack/state-sse.mjs');
+  const {FakeTransport, full, delta} = await import('./g211-notify-fixtures.mjs');
+  for (const mode of ['fresh', 'forceFull', 'continuous']) {
+    const transport = new FakeTransport(), relay = new PaNotifyRelay({transport, setTimer: () => ({}), clearTimer() {}});
+    transport.up(true); relay.subscribe(7, 'page.a');
+    const initial = full(1, {sk: sk([[1, 0, true]], true, true)});
+    transport.emit(initial); transport.emit(delta(2, {sk: sk([[2, 1, false]], false, true)}));
+    const h = consumers(), frames = [];
+    if (mode === 'continuous') h.client.handle('full', {...initial, cid: 7});
+    const response = {writeHead() {}, once() {}, end() {}, write(chunk) {
+      frames.push(String(chunk));
+      const type = /^event: (.+)$/m.exec(chunk)?.[1], data = /^data: (.+)$/m.exec(chunk)?.[1];
+      if (type && data) h.client.handle(type, JSON.parse(data)); return true;
+    }};
+    const broker = new StateSseBroker({relay, heartbeatMs: 600000, changeCheckMs: 600000,
+      loadState: async () => {throw new Error('a skill baseline must not read SQL');}, log() {}});
+    broker.applySettings({delta: true});
+    try {
+      assert.equal(broker.subscribe({response, accountId: 1, characterId: 7, optIn: true, token: 'page.a',
+        resume: mode !== 'fresh', forceFull: mode === 'forceFull', lastEventId: 'e1:1', lastCid: 7}), true);
+      assert.equal(transport.snapshots.length, mode === 'continuous' ? 0 : 1, `${mode} Native SNAP budget`);
+      assert.equal(frames.some(frame => frame.includes('event: full')), false, 'no synthetic full/checkpoint for a late viewer');
+      if (mode === 'continuous') {
+        assert.ok(frames.some(frame => frame.includes('event: delta')), 'covered replay reaches the same client');
+        transport.emit(delta(3, {sk: sk([[3, 0, true]])}));
+        assert.deepEqual(h.state().derived.skills.map(row => row.id), [1, 2, 3]);
+      } else {
+        assert.equal(h.client.hasFull(), false, `${mode} cannot inherit another consumer baseline`);
+        transport.emit(full(3, {sk: sk([[65000, 0, true]], true, true)}));
+        assert.equal(h.state().derived.skillsReady, false);
+        transport.emit(delta(4, {sk: sk([[1, 0, true]])}));
+        assert.deepEqual(h.state().derived.skills.map(row => row.id), [1, 65000]);
+      }
+      assert.equal(h.state().derived.skillsReady, true);
+    } finally {for (const viewer of [...broker.viewers]) broker.close(viewer); relay.unsubscribe(7);}
+  }
+});
+test('revoked skill stages stay unavailable after matching heartbeat and ready-delta capacity overflow is atomic', {timeout: 10000}, () => {
+  const h = consumers(); h.send('full', {sk: sk([[1, 0, true]], true)});
+  h.send('delta', {sk: sk([[2, 0, true]], true, true)}, 2); h.send('resync', {}, 2);
+  h.client.handle('heartbeat', {epoch: 'a', seq: 2});
+  assert.equal(h.state().derived.skillsReady, false);
+  assert.equal(h.client.authoritative({character: {charId: 7}, derived: {skillsReady: true}}).derived.skillsReady, false);
+  const fullTable = consumers(); fullTable.send('full', {sk: sk([], true, true)}); let seq = 1;
+  for (let first = 1; first <= 1641; first += 30) {
+    const rows = Array.from({length: Math.min(30, 1642 - first)}, (_, i) => [first + i, 0, true]);
+    fullTable.send('delta', {sk: sk(rows, false, first + rows.length <= 1641)}, ++seq);
+  }
+  assert.equal(fullTable.state().derived.skillsReady, true);
+  fullTable.send('delta', {sk: sk([[65000, 255, false]])}, ++seq);
+  assert.equal(fullTable.state().derived.skillsReady, false);
+  assert.equal(fullTable.mirror().skillsReady, false);
+  assert.equal(fullTable.state().derived.skills.length, 1641);
+  assert.equal(fullTable.state().derived.skills.some(row => row.id === 65000), false);
 });
 test('explicit removed deletes exactly that id and delta replaces the entire row', {timeout: 10000}, () => {
   const h = consumers(); h.send('full', {sk: sk([[1, 0, true], [65000, 5, false]], true)});

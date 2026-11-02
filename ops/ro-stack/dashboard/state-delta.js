@@ -337,6 +337,7 @@
     };
     const revokeSkills = (clear = false) => {
       const partial = projectSkills({character: {charId: cid}, derived: {}, partial: true}, skills.reset(clear));
+      if (clear) partial.removed.push(['character', 'skillPoint'], ['derived', 'skillPoint']);
       remember(partial); apply(partial, {type: 'resync', seq: last});
     };
     const lastId = () => (epoch === null ? null : `${epoch}:${last}`);
@@ -356,6 +357,10 @@
       lastId,
       lastCid,
       suspend() { trusted = false; },
+      release() {
+        if (cid !== null) revokeSkills(true); else skills.reset();
+        epoch = null; last = 0; cid = null; gone = false; goneReason = null; hot = null; trusted = false;
+      },
       // True once a full gave this client its baseline; a healthy connection alone does not mean the hot data is current.
       hasFull: () => epoch !== null,
       // Only pushed behavior counts, never a cold HTTP read model or a gone epoch.
@@ -391,8 +396,9 @@
           // the ids restart from it and its hot fields overwrite whatever was shown. A full for another
           // character also forgets the supply baseline.
           if (cid !== null && data.cid !== cid) { supplyCycles = null; sawSupplyPhase = false; }
-          const sameScope = cid === data.cid && epoch === data.epoch && !gone;
-          if (sameScope && data.seq <= last) return 'dup';
+          const sameIdentity = cid === data.cid && epoch === data.epoch, sameScope = sameIdentity && !gone;
+          if (cid === data.cid && epoch === data.epoch && data.seq < last) return 'dup';
+          if (sameIdentity && data.seq === last) return 'full'; // Accepted transport acknowledgement; the model and staged family are untouched.
           const consecutive = sameScope && data.seq === last + 1;
           if (!consecutive) skills.reset(!sameScope);
           if (sameScope && !consecutive && data.f?.sk?.reset !== true) reconnect(lastId());
@@ -409,6 +415,10 @@
           const projected = project(f, cid, getState(), true, epoch);
           projectSkills(projected, Object.hasOwn(f, 'sk') ? skills.accept(f.sk) : skills.view());
           if (skills.repair()) reconnect(lastId());
+          if (f.skp == null) {
+            if (sameScope && Object.hasOwn(hot?.derived ?? {}, 'skillPoint')) projected.character.skillPoint = projected.derived.skillPoint = hot.derived.skillPoint;
+            else projected.removed.push(['character', 'skillPoint'], ['derived', 'skillPoint']);
+          }
           remember(projected, true);
           apply(projected, { type, seq: last });
           observeLive('full', f);

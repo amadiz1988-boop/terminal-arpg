@@ -11,6 +11,7 @@ const isObject = (value) => value && typeof value === 'object' && !Array.isArray
 export function mergeFields(base, patch) {
   const result = { ...(base ?? {}) };
   for (const [key, value] of Object.entries(patch ?? {})) {
+    if (key === 'sk') continue; // Only the skill reducer may consume fragment envelopes.
     if (key === 'inv' && Array.isArray(value?.d)) {
       const slots = new Map((result.inv?.d ?? []).map(item => [item.i ?? item.inventoryIndex, item]));
       for (const item of value.d) {
@@ -44,11 +45,13 @@ export function createLiveProjection({ relay, clock = Date.now }) {
       // state-delta.js. inStep (relay sequence fact: same epoch, no full awaited) says the held slots still belong to it.
       const slots = event.inStep && entry?.epoch === event.epoch && Array.isArray(entry.f?.inv?.d) ? entry.f.inv.d : null;
       const f = { ...event.f };
+      if (consecutive && f.skp == null && entry.f.skp != null) f.skp = entry.f.skp;
       if (slots && isObject(event.f.inv) && !('d' in event.f.inv)) f.inv = { ...event.f.inv, d: slots };
       const skill = entry?.skill ?? createSkillReducer();
       if (!consecutive) skill.reset(entry?.epoch !== event.epoch);
       if (Object.hasOwn(f, 'sk')) skill.accept(f.sk);
       if (skill.repair() || (entry?.epoch === event.epoch && !consecutive && f.sk?.reset !== true)) relay?.requestSnapshot?.(cid);
+      delete f.sk; // Keep only normalized committed rows and the consumer-private stage.
       entries.set(cid, { epoch: event.epoch, seq: event.seq, f, skill, updatedAt: event.updatedAt, changedAt: { ...event.changedAt }, sentAt: { ...event.sentAt } });
       releasedPositions.delete(cid);
     } else if (event?.type === 'delta') {

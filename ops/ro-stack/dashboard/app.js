@@ -4999,6 +4999,7 @@ function showStateStreamTaken(visible) {
 }
 function stateStreamTakenOver() {
   resetAppCommandScope();
+  stateDeltaClient?.release?.();
   stateStreamSession.markTaken(); stateStreamWaiting.cancel();
   closeStateStream();
   stateStreamResubscribe?.reset();
@@ -5035,6 +5036,7 @@ function stateStreamHealthy() {
   return Boolean(stateStream?.readyState === 1 && Date.now() - stateStreamSeenAt < globalThis.StateDelta.connectionHealth.silenceMs);
 }
 function closeStateStream() {
+  stateDeltaClient?.release?.();
   if (typeof commandReplayClient === 'function') commandReplayClient.value?.closed?.(); stateStream?.close(); stateStream = null;
 }
 function closeStateStreamTemporarily() {
@@ -5302,7 +5304,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       }
       if (type === 'gameplay') renderEventDelta(data.lines ?? [], data.reset === true);
       if (type === 'service') {
-        if (data.state) applyPushed(data.state);
+        if (data.state) applyPushed(stateDeltaClient.authoritative(data.state));
         // C7: a service frame's command row is handled like a command frame.
         if (data.command) { globalThis.StateDelta?.commands?.deliver(data); if (typeof reconcilePendingStatCommands === 'function') void reconcilePendingStatCommands(); }
       }
@@ -5704,11 +5706,16 @@ function canRequestSkillPoint(skill, live, level, availablePoints, derived) {
 }
 
 function renderSkillTree(character, derived) {
+  if (!skillUiAssets) return; // Native rows may arrive before this lazy UI's assets.
   // The live character packet is authoritative after a job change. The SQL-backed
   // character snapshot can trail it briefly and must not render the old tree.
   const classId = Number(derived?.jobId ?? character?.classId ?? 0);
-  const job = skillTreeData?.jobs?.[String(classId)];
-  if (!job) return;
+  const catalogJob = skillTreeData?.jobs?.[String(classId)];
+  if (!catalogJob && !derived?.skills?.length) return;
+  const catalogRows = Object.values(skillTreeData?.jobs ?? {}).flatMap(job => job.skills);
+  const listed = new Set((catalogJob?.skills ?? []).map(skill => Number(skill.id)));
+  const job = {skills: [...(catalogJob?.skills ?? []), ...(derived?.skills ?? []).filter(row => !listed.has(row.id)).map(row =>
+    catalogRows.find(skill => Number(skill.id) === row.id) ?? {id: row.id, handle: `NATIVE_${row.id}`, name: `技能 #${row.id}`, maxLevel: '—', requires: []})]};
   const liveSkills = new Map(
       (derived?.skills ?? []).map((skill) => [Number(skill.id), skill]),
     ),
@@ -7847,7 +7854,9 @@ function applyAutomationController(controller, scope = lastState?.automationNati
 function applyGameEntryLeanState(incoming) {
   if (incoming?.contract !== 'GAME_ENTRY_LEAN_STATE' || !incoming.uiReady)
     throw new Error('最小遊戲狀態尚未就緒');
+  incoming = stateDeltaClient.authoritative(incoming);
   const state = mergeDashboardState(lastState, incoming, 'game-entry');
+  StateDelta.removePaths(state, incoming.removed);
   if (lastState?.character?.charId !== state.character?.charId) {
     resetAppCommandScope();
     window.dispatchEvent(new Event('merchant-scope-reset'));
