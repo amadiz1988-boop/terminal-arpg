@@ -169,6 +169,21 @@ describe('pinning and the list', () => {
     expect(groups.map(group => group.versions.map(version => version.id))).toEqual([['valkyrie:v2', 'valkyrie:v4']]);
   });
 
+  it.each([
+    {films: [null]}, {films: [{}]}, {films: [{id: 'k1', file: 'k1.mp4'}]},
+    {films: [{id: 'k1', file: '../bad.mp4', poster: 'k1.jpg'}]},
+    {films: [null, ...KAFRA.themes[0].films]},
+  ])('a malformed Kafra film fails closed without blocking the other guardian categories: %j', async ({films}) => {
+    served['/kafra-themes-manifest.json'] = {defaultTheme: 'jensen', themes: [{id: 'jensen', kind: 'film', films}]};
+    const {listGroups, pick} = await registry();
+    const groups = await listGroups();
+    expect(groups.map(group => group.id)).toEqual(['guardians']);
+    expect(groups[0].groups!.map(group => group.id)).toEqual(['sins']);
+    expect(versionIds(groups)).toEqual(IDS);
+    expect(await pick('kafra:k1')).toBeNull();
+    expect((await pick('pride'))?.id).toBe('pride');
+  });
+
   it('narrowing a parent filters both descendant folders and the aggregated random versions', async () => {
     const {listGroups} = await registry();
     const groups = await listGroups([{id: 'guardians', versions: ['wrath', 'kafra:k1']} as never]);
