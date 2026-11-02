@@ -5,7 +5,11 @@ import {registerHooks} from 'node:module';
 // Service travel/film is outside mail consumption; all four mail modules stay real.
 registerHooks({load(url, context, nextLoad) {
   if (url.endsWith('/service-entry.mjs')) return {format: 'module', source: 'export function registerServiceEntry() {}', shortCircuit: true};
-  return nextLoad(url, context);
+  const result = nextLoad(url, context);
+  // Equivalent SQL formatting must not change the service's attachment scope.
+  if (url.endsWith('/auction-read-model.mjs')) return {...result, source: String(result.source)
+    .replaceAll('where = `m.dest_char_id=${cid}`', 'where = `m.dest_char_id = ${cid}`')};
+  return result;
 }});
 
 const flush = async () => { for (let i = 0; i < 8; i++) await new Promise(setImmediate); };
@@ -182,6 +186,31 @@ test('U2 hint read requests only mail sections and executes three mailbox SQL st
   assert.ok(queries.slice(before).every(query => !/g8l_auction_listing|g8l_auction_order|web_auction_watch|UNION ALL/.test(query)), 'U2_HINT_NO_MARKET_SQL');
   assert.equal(h.elements.get('#mailPanel').querySelector('.mail-list').children[0].dataset.mailId, '31');
   assert.equal(h.requests.length, 2);
+});
+
+test('U2 attachment scope survives equivalent owner SQL formatting in hint and full reads', async () => {
+  const {createAuctionService} = await import('../ops/ro-stack/auction-service.mjs');
+  const hex = row => Buffer.from(JSON.stringify(row)).toString('hex');
+  const ids = ['31', '18446744073709551615'];
+  for (const filter of [{sections: ['mail', 'attachments', 'mailSummary'], offset: 100}, {offset: 100}]) {
+    const queries = [];
+    const service = createAuctionService({pool: {}, catalog: () => ({}), character: async () => snapshot(), sql: async query => {
+      queries.push(query);
+      if (query.includes("'count',COUNT(*)")) return hex({count: 102, unread: 2});
+      if (query.includes('FROM g8l_mail m WHERE')) return ids.map(id => hex({id})).join('\n');
+      return '';
+    }});
+    await service.snapshot({accountId: 8, characterId: 7}, filter);
+    const attachmentQueries = queries.filter(query => query.includes('FROM g8l_mail_attachment a JOIN'));
+    assert.equal(attachmentQueries.length, 1);
+    const query = attachmentQueries[0];
+    assert.match(query, /m\.dest_char_id\s*=\s*7\b/);
+    assert.match(query, /c\.char_id=7 AND c\.account_id=8/);
+    assert.match(query, /m\.mail_id IN \(31,18446744073709551615\)/, 'U2_ATTACHMENT_PAGE_SCOPE');
+    assert.match(query, /LIMIT 100 OFFSET 0;/, 'attachment offset is independent of mail pagination');
+    assert.match(queries.find(query => query.includes('FROM g8l_mail m WHERE') && !query.includes("'count',COUNT(*)")), /LIMIT 100 OFFSET 100;/);
+    if (filter.sections) assert.equal(queries.length, 3);
+  }
 });
 
 test('U2 mail sections preserve cached non-mail cells and do not change the manual filter', async t => {
