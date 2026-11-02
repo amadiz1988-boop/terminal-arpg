@@ -5,7 +5,8 @@ param(
   [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9_.-]*$')][string]$EvidenceName='map-restart',
   [ValidateRange(1,30)][int]$ReadyTimeoutSeconds=30,
   [string]$CandidatePath,
-  [ValidatePattern('^[a-fA-F0-9]{64}$')][string]$CandidateSha256
+  [ValidatePattern('^[a-fA-F0-9]{64}$')][string]$CandidateSha256,
+  [string]$CandidateConfManifest
 )
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'restart-map.lib.ps1')
@@ -20,6 +21,8 @@ $budget=$ReadyTimeoutSeconds*1000
 $watch=[Diagnostics.Stopwatch]::new()
 $signalTasks=[Collections.Generic.List[object]]::new()
 $staged=$null;$lock=$null
+$confFiles=[Collections.Generic.List[object]]::new()
+if($CandidateConfManifest){. (Join-Path $PSScriptRoot 'restart-map-conf.lib.ps1')}
 $context=@{stop_requested=$false;launch_requested=$false;launch_time=[datetime]::MinValue}
 $receiptPath=Join-Path $logs ($EvidenceName+'-'+[guid]::NewGuid().ToString('N')+'.json')
 $info=[ordered]@{time_taiwan=[DateTimeOffset]::UtcNow.ToOffset([TimeSpan]::FromHours(8)).ToString('o');action=$Action;task=$taskName;forced_termination=$false;secrets_read=$false;ready=$false;budget_exceeded=$false;phases=[ordered]@{};milestones=[ordered]@{};recovery='NOT_NEEDED'}
@@ -67,11 +70,21 @@ try {
     if((Get-FileHash -LiteralPath $CandidatePath -Algorithm SHA256).Hash -ine $CandidateSha256){throw 'CANDIDATE_HASH_MISMATCH'}
     $info.candidate_sha256=$CandidateSha256
   }
+  if($CandidateConfManifest){
+    $info.conf_files=$confFiles
+    Initialize-MapConfFiles -ManifestPath $CandidateConfManifest -ProductionRoot $ProductionRoot -Files $confFiles
+  }
   if($Action -eq 'preflight'){$info|ConvertTo-Json -Depth 8;return}
   if($CandidatePath){
     $staged=$mapExe+'.'+[guid]::NewGuid().ToString('N')+'.pending'
     [IO.File]::Copy((Resolve-Path -LiteralPath $CandidatePath).Path,$staged,$false)
     if((Get-FileHash -LiteralPath $staged -Algorithm SHA256).Hash -ine $CandidateSha256){throw 'STAGED_CANDIDATE_HASH_MISMATCH'}
+  }
+  if($CandidateConfManifest){
+    if($staged){$info.backup_path=$mapExe+'.'+[guid]::NewGuid().ToString('N')+'.bak'}
+    $info.receipt_path=$receiptPath
+    # Publish the whole recovery plan before stopping or changing any target.
+    Write-MapConfReceipt -Path $receiptPath -Receipt $info
   }
   # Real AttachConsole/isolation probe under the existing task identity/session 0.
   $info.console_probe=Invoke-Phase 'console_probe' {param($pw);Request-MapSignal $old -ProbeOnly}
@@ -112,12 +125,13 @@ try {
     if((Get-FileHash -LiteralPath $mapExe -Algorithm SHA256).Hash -ine $oldHash){throw 'OLD_EXE_CHANGED'}
     if($staged){
       if((Get-FileHash -LiteralPath $staged -Algorithm SHA256).Hash -ine $CandidateSha256){throw 'STAGED_CANDIDATE_HASH_MISMATCH'}
-      $info.backup_path=$mapExe+'.'+[guid]::NewGuid().ToString('N')+'.bak'
+      if(-not $CandidateConfManifest){$info.backup_path=$mapExe+'.'+[guid]::NewGuid().ToString('N')+'.bak'}
       [IO.File]::Replace($staged,$mapExe,$info.backup_path)
       # File.Replace keeps the old exe's own timestamps; stamp retirement time so the newest-2 retention can order backups.
       [IO.File]::SetLastWriteTimeUtc($info.backup_path,[datetime]::UtcNow)
       $info.milestones.replaced=[datetime]::UtcNow.ToString('o')
     }
+    if($CandidateConfManifest){Replace-MapConfFiles -Files $confFiles}
   }|Out-Null
   $staged=$null
   Invoke-Phase 'start' {
@@ -203,6 +217,8 @@ try {
         Invoke-Phase 'recovery_vacant' {param($pw);Wait-MapVacant $pw}|Out-Null
         Invoke-Phase 'recovery_restore' {
           param($pw)
+          $confRestoreError=$null
+          if($CandidateConfManifest){try{Restore-MapConfFiles -Files $confFiles}catch{$confRestoreError=$_}}
           if($info.backup_path -and (Test-Path -LiteralPath $info.backup_path)){
             if((Get-FileHash -LiteralPath $info.backup_path -Algorithm SHA256).Hash -ine $oldHash){throw 'RECOVERY_BACKUP_HASH_MISMATCH'}
             $info.restore_pending=$mapExe+'.'+[guid]::NewGuid().ToString('N')+'.restore.pending'
@@ -211,6 +227,7 @@ try {
             [IO.File]::Replace($info.restore_pending,$mapExe,$info.failed_candidate_path)
           }
           if((Get-FileHash -LiteralPath $mapExe -Algorithm SHA256).Hash -ine $oldHash){throw 'RECOVERY_OLD_EXE_HASH_MISMATCH'}
+          if($confRestoreError){throw $confRestoreError}
         }|Out-Null
         $info.recovery_launch_utc=[datetime]::UtcNow.ToString('o')
         $restored=Invoke-Phase 'recovery_start' {
@@ -242,14 +259,19 @@ try {
       Unregister-ScheduledTask -TaskName $s.name -Confirm:$false -ErrorAction Stop
       if(Test-Path -LiteralPath $s.result){Remove-Item -LiteralPath $s.result}
     }
+    $confCleanupError=$null
+    if($CandidateConfManifest){try{Clear-MapConfPending -Files $confFiles}catch{$confCleanupError=$_}}
     foreach($pending in @($staged,$info.restore_pending)){
       if($pending -and (Test-Path -LiteralPath $pending)){Remove-Item -LiteralPath $pending}
     }
+    if($confCleanupError){throw $confCleanupError}
   }catch{$info.ready=$false;$info.cleanup_error=$_.Exception.Message;throw}finally{
     if($lock){
       try{
         $info.receipt_path=$receiptPath
-        [IO.File]::WriteAllText($receiptPath,($info|ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false))
+        if($CandidateConfManifest){Write-MapConfReceipt -Path $receiptPath -Receipt $info}else{
+          [IO.File]::WriteAllText($receiptPath,($info|ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false))
+        }
       }finally{$lock.Dispose()}
     }
   }
