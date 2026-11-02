@@ -93,7 +93,7 @@ it('three root folders, guardian subfolders and characters preserve navigation, 
   await withFolderLobby(folderFlow);
 }, 120000);
 
-it('a pending Kafra manifest does not block the root folders, other subfolders or pinned films', async () => {
+it.each(['valid', 'damaged'])('a pending Kafra manifest does not block the root folders, other subfolders or pinned films (%s)', async response => {
   let release!: () => void;
   const held = new Promise<void>(resolve => { release = resolve; });
   try {
@@ -110,14 +110,23 @@ it('a pending Kafra manifest does not block the root folders, other subfolders o
       await openFolders(page); await enter(page, 'guardians');
       release();
       await page.waitForFunction(() => !document.querySelector<HTMLButtonElement>('[data-group="kafra"]')?.disabled);
-      await enter(page, 'kafra');
-      assert.equal(await page.locator('[data-show^="kafra:"]').count(), 12, 'the real metadata joins the menu when ready');
+      if (response === 'valid') {
+        await enter(page, 'kafra');
+        assert.equal(await page.locator('[data-show^="kafra:"]').count(), 12, 'the real metadata joins the menu when ready');
+        await back(page);
+      } else {
+        assert.deepEqual(await labels(page), GUARDIAN_LABELS.filter(label => label !== '卡普拉'), 'damaged metadata removes only its own category');
+      }
+      await back(page);
+      assert.equal(await check(page, 'guardians').isDisabled(), false, 'the whole-parent ring resumes with the complete validated candidates');
       assert.deepEqual(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).off, CHOICE_KEY), ['gilgamesh:v1', 'dracolina:v1', 'draconia:v2']);
     }, {configure: async (context: import('playwright').BrowserContext) => {
       await context.route('**/kafra-themes-manifest.json', async route => {
         const page = route.request().frame().page();
         await held;
-        if (!page.isClosed()) await route.continue();
+        if (page.isClosed()) return;
+        if (response === 'damaged') await route.fulfill({json: {defaultTheme: 'broken', themes: [{id: 'broken', kind: 'film', films: [null]}]}});
+        else await route.continue();
       });
     }});
   } finally { release(); }

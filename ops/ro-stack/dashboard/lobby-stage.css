@@ -8,7 +8,7 @@
 .lobby-stage > video.lobby-film-reaction { opacity: 0; transition: opacity 0.2s ease-out; }
 .lobby-stage > video.lobby-film-reaction.is-on { opacity: 1; }
 /* Every showcase video (sin films and NPC stages) fills the stage; a sin film also carries its own object-position. */
-.lobby-stage > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.lobby-stage > video, .lobby-stage.kafra-film-scene > video.kafra-film { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
 
 /* Controls: top left, under the top bar. Two keys (展示, 隱藏) drawn like the bottom bar's keys (.ui-key, mobile-nav.css); 展示 unfolds the glass flyout to its right. */
 .lobby-controls {

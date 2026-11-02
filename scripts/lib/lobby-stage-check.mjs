@@ -53,10 +53,10 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
   try {
     // One browser context per scenario: its own localStorage, clock, routes and viewport.
     // Inject only into the guardians builder, never into LOBBY_LIST (whose old final-sins anchor no longer exists).
-    const GUARDIAN_GROUPS = "const groups = await listGroups([{id: 'sins'}, {id: 'cultures'}, {id: 'kafra'}]);";
+    const GUARDIAN_GROUPS = "const groups = await listGroups([{id: 'sins'}, {id: 'cultures'}, {id: 'kafra'}], options);";
     const withGroups = (text, groups) => {
       assert.equal(text.split(GUARDIAN_GROUPS).length - 1, 1, 'exactly one guardians child-list injection anchor');
-      return text.replace(GUARDIAN_GROUPS, () => "const groups = await listGroups([{id: 'sins'}, {id: 'cultures'}, {id: 'kafra'}, " + groups.map(id => `{id: '${id}'}`).join(', ') + ']);');
+      return text.replace(GUARDIAN_GROUPS, () => "const groups = await listGroups([{id: 'sins'}, {id: 'cultures'}, {id: 'kafra'}, " + groups.map(id => `{id: '${id}'}`).join(', ') + '], options);');
     };
     const session = async (vp, {manifestBody, cutoutPath, initScript, reducedMotion = 'no-preference', now = WEDNESDAY, extraGroups = []} = {}) => {
       const context = await browser.newContext({viewport: {width: vp.width, height: vp.height}, isMobile: vp.mobile, hasTouch: vp.mobile, reducedMotion});

@@ -90,9 +90,33 @@ export function mountLobbyStage(panel) {
 
   const releaseFilm = () => { run++; handle?.dispose(); handle = null; body.classList.remove('lobby-shock-back'); };
 
+  const waitingGroups = nodes => nodes.flatMap(group => group.ready ? [group] : group.groups ? waitingGroups(group.groups) : []);
+  const settleGroup = (nodes, waiting, ready) => {
+    for (let i = nodes.length - 1; i >= 0; i--) {
+      const group = nodes[i];
+      if (group === waiting) { nodes.splice(i, 1, ...(ready ? [{...ready, id: group.id}] : [])); continue; }
+      if (!group.groups) continue;
+      settleGroup(group.groups, waiting, ready);
+      group.versions = group.groups.flatMap(child => child.versions);
+      group.pending = group.groups.some(child => child.pending);
+      if (!group.versions.length && !group.pending) nodes.splice(i, 1);
+    }
+  };
+  const loadGroups = async () => {
+    const owner = ui, next = await listGroups(undefined, {deferKafra: true});
+    groups = next;
+    for (const waiting of waitingGroups(next)) void waiting.ready.then(ready => {
+      if (groups !== next || !ui || ui !== owner) return;
+      settleGroup(next, waiting, ready);
+      if (!ui.list.hidden) renderList();
+    });
+    return next;
+  };
+
   // The version to show: the random pick of this visit, the chosen one, or (nothing chosen / a version that is gone) today's sin.
   const resolveId = async () => {
-    groups = await listGroups();
+    await loadGroups();
+    if (waitingGroups(groups).some(group => choice.sin.startsWith(group.id + ':'))) return choice.sin;
     if (choice.sin === RANDOM) {
       rolled ??= chooseRandom(poolOf(groups, choice.off), lastRandom);
       lastRandom = rolled;
@@ -164,10 +188,14 @@ export function mountLobbyStage(panel) {
       for (const item of visibleGroups()) {
         const line = el('div', 'lobby-row'), name = el('button', 'lobby-item'); name.type = 'button';
         name.dataset.group = item.id;
+        name.disabled = Boolean(item.ready);
+        if (item.pending) name.setAttribute('aria-busy', 'true');
         name.append(el('span', 'lobby-item-label', item.label));
         if (item.versions.some(version => version.id === current)) { name.setAttribute('aria-current', 'true'); name.append(el('span', 'lobby-item-now', '目前在這群')); }
         name.append(el('span', 'lobby-item-more', '›'));
-        line.append(name, ring(ringState(item, choice.off), `${item.label} 放進隨機`, 'checkGroup', item.id));
+        const check = ring(ringState(item, choice.off), `${item.label} 放進隨機`, 'checkGroup', item.id);
+        check.disabled = Boolean(item.pending);
+        line.append(name, check);
         rows.push(line);
       }
     }
@@ -175,7 +203,7 @@ export function mountLobbyStage(panel) {
     ui.list.replaceChildren(...rows); ui.list.scrollTop = scroll;
   };
   const openList = async () => {
-    groups = await listGroups(); view = []; ui.list.hidden = false; renderList();
+    await loadGroups(); view = []; ui.list.hidden = false; renderList();
   };
   const choose = patch => {
     choice = { ...choice, ...patch };

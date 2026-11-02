@@ -19,7 +19,7 @@ vi.mock('../../ops/ro-stack/dashboard/krm-frozen-shared.mjs', () => ({merchantFi
 const NAMES = ['傲慢', '憤怒', '嫉妒', '貪婪', '色慾', '暴食', '怠惰'], IDS = ['pride', 'wrath', 'envy', 'greed', 'lust', 'gluttony', 'sloth'];
 const GROUPS_WITHOUT_SINS = ['kafra', 'card-alchemist', 'valkyrie', 'merchant']; // the groups the menu offers when the sin manifest is unusable (the Kafra stub manifest has one film)
 const NPC_VERSIONS = ['kafra:k1', 'card-alchemist', 'valkyrie:v1', 'valkyrie:v2', 'valkyrie:v3', 'valkyrie:v4', 'valkyrie:v5', 'merchant'];
-type Group = {id: string; label: string; versions: Array<{id: string; label: string; poster?: string}>; groups?: Group[]};
+type Group = {id: string; label: string; versions: Array<{id: string; label: string; poster?: string}>; groups?: Group[]; pending?: boolean; ready?: Promise<Group | null>};
 const versionIds = (groups: Group[]) => groups.flatMap(group => group.versions.map(version => version.id));
 const WEDNESDAY = new Date('2026-10-28T15:59:59Z'); // Taipei Wednesday 23:59:59 = weekday 3 = envy
 type Sin = {weekday?: number; id?: string; name?: string; video?: string; poster?: string; idleFocus?: number[]; shockFocus?: number[]};
@@ -53,7 +53,7 @@ let served: Record<string, unknown>, fetches: string[];
 type Handle = {shock: () => void; dispose: () => void};
 type Show = {id: string; kind: string; label: string; mount: (scene: never) => Promise<Handle | null>};
 const ALL = ['sins', 'kafra', 'card-alchemist', 'valkyrie', 'merchant'].map(id => ({id})); // every group the registry can build (the lobby lists only LOBBY_LIST)
-type Registry = {LOBBY_LIST: Array<{id: string; versions?: string[]}>; pick: (id: string, options?: {now?: Date}) => Promise<Show | null>; listGroups: (list?: Array<{id: string}>) => Promise<Group[]>};
+type Registry = {LOBBY_LIST: Array<{id: string; versions?: string[]}>; pick: (id: string, options?: {now?: Date}) => Promise<Show | null>; listGroups: (list?: Array<{id: string}>, options?: {deferKafra?: boolean}) => Promise<Group[]>};
 const registry = async () => { vi.resetModules(); return await import('../../ops/ro-stack/dashboard/lobby-npc-registry.mjs') as unknown as Registry; };
 const scene = () => {
   const handlers: Record<string, Array<(e: unknown) => void>> = {};
@@ -182,6 +182,29 @@ describe('pinning and the list', () => {
     expect(versionIds(groups)).toEqual(IDS);
     expect(await pick('kafra:k1')).toBeNull();
     expect((await pick('pride'))?.id).toBe('pride');
+  });
+
+  it('deferred Kafra metadata exposes its own readiness without blocking the other validated versions', async () => {
+    const originalFetch = globalThis.fetch;
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (url === '/kafra-themes-manifest.json') await held;
+      return originalFetch(url);
+    });
+    try {
+      const {listGroups, pick} = await registry();
+      const groups = await listGroups(undefined, {deferKafra: true});
+      expect(groups[0].pending).toBe(true);
+      expect(versionIds(groups)).toEqual(IDS);
+      expect((await pick('pride'))?.id).toBe('pride');
+      const waiting = groups[0].groups!.find(group => group.id === 'kafra')!;
+      expect(waiting.pending).toBe(true);
+      expect(waiting.versions).toEqual([]);
+      release();
+      expect((await waiting.ready)?.versions.map(version => version.id)).toEqual(['kafra:k1']);
+      expect(versionIds(await listGroups())).toEqual([...IDS, 'kafra:k1']);
+    } finally { release(); }
   });
 
   it('narrowing a parent filters both descendant folders and the aggregated random versions', async () => {

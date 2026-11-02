@@ -205,8 +205,8 @@ const version = show => ({id: show.id, label: show.label, ...(show.poster ? {pos
 const GROUPS = Object.freeze({
   draconia: async () => ({label: '美容', versions: (await draconiaShowcases(await loadLayout(), DRACONIA)).map(version)}),
   dracolina: async () => ({label: '組隊（即將開放）', versions: (await draconiaShowcases(await loadLayout(), DRACOLINA)).map(version)}),
-  guardians: async () => {
-    const groups = await listGroups([{id: 'sins'}, {id: 'cultures'}, {id: 'kafra'}]);
+  guardians: async options => {
+    const groups = await listGroups([{id: 'sins'}, {id: 'cultures'}, {id: 'kafra'}], options);
     return {label: '守護神（即將開放）', groups, versions: groups.flatMap(group => group.versions)};
   },
   // One folder per culture; even a single character stays inside its folder.
@@ -224,7 +224,8 @@ const GROUPS = Object.freeze({
     if (cultureGroups(layout).some(group => group.replaces === 'sins' && group.members.some(id => shows.has(id)))) return null;
     return {label: '七大罪', versions: sinShowcases(await loadSinManifest(), layout).map(version)};
   },
-  kafra: async () => {
+  kafra: async ({deferKafra = false} = {}) => {
+    if (deferKafra) return {label: '卡普拉', versions: [], pending: true, ready: GROUPS.kafra().then(group => filterGroup(group))};
     const manifest = await once('kafra', () => fetchJson(KAFRA_MANIFEST)), kafra = kafraFilms(manifest);
     return {label: '卡普拉', versions: (kafra?.films ?? []).map(film => ({id: 'kafra:' + film.id, label: film.id, poster: kafraImageUrl(manifest, kafra.theme, {file: film.poster})}))};
   },
@@ -235,16 +236,18 @@ const GROUPS = Object.freeze({
 const filterGroup = (group, wanted) => {
   const groups = group?.groups?.map(child => filterGroup(child, wanted)).filter(Boolean);
   const versions = groups ? groups.flatMap(child => child.versions) : group?.versions.filter(item => !wanted || wanted.includes(item.id)) ?? [];
-  return versions.length ? {...group, versions, ...(groups ? {groups} : {})} : null;
+  const pending = group?.pending || groups?.some(child => child.pending);
+  return versions.length || pending ? {...group, versions, ...(groups ? {groups} : {}), ...(pending ? {pending: true} : {}), ...(group?.ready ? {ready: group.ready.then(value => filterGroup(value, wanted))} : {})} : null;
 };
-export async function listGroups(list = LOBBY_LIST) {
+// The lobby can show other folders while Kafra loads; callers without this option still receive the complete validated list.
+export async function listGroups(list = LOBBY_LIST, options = {}) {
   const groups = [];
   for (const {id, versions: wanted} of list) {
-    const built = await GROUPS[id]?.();
+    const built = await GROUPS[id]?.(options);
     // A group builder gives one group, or several (the cultures): each keeps its own id when it has one.
     for (const group of Array.isArray(built) ? built : [built]) {
       const filtered = filterGroup(group, wanted);
-      if (filtered) groups.push({id: group.id ?? id, label: group.label, versions: filtered.versions, ...(filtered.groups ? {groups: filtered.groups} : {})});
+      if (filtered) groups.push({id: group.id ?? id, label: group.label, versions: filtered.versions, ...(filtered.groups ? {groups: filtered.groups} : {}), ...(filtered.pending ? {pending: true} : {}), ...(filtered.ready ? {ready: filtered.ready} : {})});
     }
   }
   return groups;
