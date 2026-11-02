@@ -88,7 +88,7 @@ export function createMailPanel({host, client = createAuctionClient()}) {
       if (!current() || !client.raw) return;
       const changed = projectSnapshot();
       if (changed) started = generation;
-      window.dispatchEvent(new CustomEvent('auction:mail-loaded', {detail: client.raw.mailSummary?.[0]}));
+      if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('auction:mail-loaded', {detail: client.raw.mailSummary?.[0]}));
       if (changed || status === MAIL_MESSAGES.LOADING) say('');
       // Opening/manual refresh recovers this account+character's saved ID once.
       // Do not hold the snapshot/UI load hostage to an indefinite continuation.
