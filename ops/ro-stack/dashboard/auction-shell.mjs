@@ -30,6 +30,7 @@ function applyMailEvent(detail) {
   if (summary) applyMailSummary(summary);
 }
 window.addEventListener('native:mail', ({detail}) => applyMailEvent(detail));
+window.addEventListener('auction:mail-loaded', ({detail}) => applyMailSummary(detail));
 export function openAuction(tab = 'market') {
   location.assign('/poc/auction-v1/live.html?tab=' + (tab === 'mail' ? 'mail' : 'market'));
 }

@@ -98,6 +98,34 @@ test('U2 authoritative load summary replaces the hint lower bound on the badge',
   assert.equal(h.requests.length, 2, 'summary correction needs no additional GET');
 });
 
+test('U2 hint read requests only mail sections and executes three mailbox SQL statements', async t => {
+  const h = rig(t, {panel: true}); await import('../ops/ro-stack/dashboard/command-tracking.js'); await h.load(); h.open(true);
+  const {createAuctionService} = await import('../ops/ro-stack/auction-service.mjs');
+  const queries = []; let characterReads = 0;
+  const hex = row => Buffer.from(JSON.stringify(row)).toString('hex');
+  const mail = {id: '31', sender_kind: 'SYSTEM', sender_name: '系統', title: '新信', body: '', createdAt: 1, read: false, starred: false};
+  const service = createAuctionService({pool: {}, catalog: () => ({}), character: async () => {characterReads++; return snapshot();}, sql: async query => {
+    queries.push(query);
+    if (query.includes("'count',COUNT(*)")) return hex({count: 1, unread: 1, unclaimed: 1});
+    if (query.includes('FROM g8l_mail m WHERE')) return hex(mail);
+    if (query.includes('FROM g8l_mail_attachment a JOIN')) return hex({id: '41', mailId: '31', kind: 'ZENY', zeny: 100, state: 'UNCLAIMED', version: '1'});
+    return '';
+  }});
+  h.read(async url => response(await service.snapshot({accountId: 8, characterId: 7}, JSON.parse(new URL(url, 'https://example.invalid').searchParams.get('filter')))));
+  h.clickMail(); await flush();
+  assert.equal(characterReads, 1, 'manual opening keeps the complete snapshot');
+  assert.ok(queries.some(query => query.includes('UNION ALL')), 'manual opening retains marketCards');
+  const before = queries.length;
+  h.emit({cid: 7, mid: '31'}); t.mock.timers.tick(100); await flush();
+  const filter = JSON.parse(new URL(h.requests.at(-1).url, 'https://example.invalid').searchParams.get('filter'));
+  assert.deepEqual(filter.sections, ['mail', 'attachments', 'mailSummary'], 'U2_HINT_MAIL_SECTIONS');
+  assert.equal(queries.length - before, 3, 'U2_HINT_THREE_SQL');
+  assert.equal(characterReads, 1, 'hint does not reread character');
+  assert.ok(queries.slice(before).every(query => !/g8l_auction_listing|g8l_auction_order|web_auction_watch|UNION ALL/.test(query)), 'U2_HINT_NO_MARKET_SQL');
+  assert.match(h.elements.get('#mailPanel').querySelector('.mail-list').children[0].children[1].children[0].textContent, /新信/);
+  assert.equal(h.requests.length, 2);
+});
+
 test('U2 mid hint lights badge, dispatches summary, and repeated hints never add counts or GET', async t => {
   const h = rig(t); await h.load(); const summaries = [];
   h.window.addEventListener('auction:mail-summary', e => summaries.push(e.detail));
