@@ -95,6 +95,49 @@ for (const ended of ['closed', 'hidden', 'pagehide', 'writer']) test(`U2 dirty h
   assert.equal(h.requests.length, 1, 'U2_DIRTY_STALE_ZERO_GET');
 });
 
+for (const closedFirst of [false, true]) test(`U2 stale summary preserves newer hint when panel closes ${closedFirst ? 'before' : 'after'} hint`, async t => {
+  const h = rig(t, {panel: true}); await import('../ops/ro-stack/dashboard/command-tracking.js'); await h.load(); h.open(true);
+  let complete;
+  h.read(() => new Promise(resolve => {complete = resolve;}));
+  h.clickMail(); await flush();
+  if (closedFirst) h.open(false);
+  h.emit({cid: 7, mid: '9'});
+  assert.equal(h.elements.get('#mainMailBadge').textContent, '●');
+  if (!closedFirst) h.open(false);
+  complete(response(snapshot())); await flush(); t.mock.timers.tick(60_000); await flush();
+  assert.equal(h.requests.length, 1, 'stale summary protection never adds a GET');
+  assert.equal(h.elements.get('#mainMailBadge').textContent, '●', 'R2_PROBE_STALE_SUMMARY_CLEARS_NEWER_HINT');
+  assert.equal(h.elements.get('#game').dataset.auctionMailUnread, '1');
+});
+
+test('U2 stale trailing summary preserves a hint received during the supplemental read', async t => {
+  const h = rig(t, {panel: true}); await import('../ops/ro-stack/dashboard/command-tracking.js'); await h.load(); h.open(true);
+  const pending = [];
+  h.read(() => new Promise(resolve => pending.push(resolve)));
+  h.clickMail(); await flush(); h.emit({cid: 7, mid: '1'});
+  pending.shift()(response(snapshot())); await flush();
+  assert.equal(h.requests.length, 2, 'one immediate trailing read');
+  const primaryBadge = h.elements.get('#mainMailBadge').textContent;
+  h.emit({cid: 7, lost: 2});
+  pending.shift()(response(snapshot())); await flush(); t.mock.timers.tick(60_000); await flush();
+  assert.equal(h.requests.length, 2, 'supplemental read cannot chain or schedule');
+  assert.equal(h.elements.get('#mainMailBadge').textContent, '●', 'R2_PROBE_TRAILING_STALE_CLEARS_BADGE');
+  assert.equal(primaryBadge, '●', 'stale primary summary preserves hint');
+  assert.equal(h.elements.get('#game').dataset.auctionMailUnread, '1');
+});
+
+test('U2 stale protection ignores malformed and other-character hints during a fresh read', async t => {
+  const h = rig(t, {panel: true}); await import('../ops/ro-stack/dashboard/command-tracking.js'); await h.load(); h.open(true);
+  let complete;
+  h.read(() => new Promise(resolve => {complete = resolve;}));
+  h.emit({cid: 7, mid: '1'}); t.mock.timers.tick(100); await flush();
+  h.emit({cid: 8, mid: '2'}); h.emit({cid: 7, mid: 'x'}); h.emit({cid: 7, lost: 0});
+  complete(response(snapshot())); await flush(); t.mock.timers.tick(60_000); await flush();
+  assert.equal(h.requests.length, 1);
+  assert.equal(h.elements.get('#mainMailBadge').textContent, '', 'invalid hints cannot block authoritative correction');
+  assert.equal(h.elements.get('#game').dataset.auctionMailUnread, '0');
+});
+
 test('U2 authoritative load summary replaces the hint lower bound on the badge', async t => {
   const h = rig(t, {panel: true}); await import('../ops/ro-stack/dashboard/command-tracking.js'); await h.load(); h.open(true);
   const pending = [], summaries = [];
