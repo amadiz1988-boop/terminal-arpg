@@ -16,7 +16,7 @@ export async function openFolders(page) {
   await page.locator('[data-lobby-mode-btn="npc"]').click();
   await page.locator('.lobby-list:not([hidden])').waitFor();
 }
-export async function withFolderLobby(check, {viewport = {width: 393, height: 805}, saved = {mode: 'npc', sin: 'draconia:v3', off: ['gilgamesh:v1', 'dracolina:v1', 'draconia:v2']}, transform = (_p, text) => text} = {}) {
+export async function withFolderLobby(check, {viewport = {width: 393, height: 805}, saved = {mode: 'npc', sin: 'draconia:v3', off: ['gilgamesh:v1', 'dracolina:v1', 'draconia:v2']}, transform = (_p, text) => text, configure = async () => {}} = {}) {
   const root = process.env.G8L_AUCTION_ASSET_ROOT || 'C:/Users/Administrator/Pictures/ROIMG/auction-sins';
   const inventory = JSON.parse(read('docs/project-control/world-tree-auction-v1-private-assets.json')).files;
   const fixture = createFixture({realPage: {index: read('ops/ro-stack/dashboard/index.html'), registry: read('ops/ro-stack/dashboard/world-tree/registry.generated.mjs')}, services: []});
@@ -45,6 +45,7 @@ export async function withFolderLobby(check, {viewport = {width: 393, height: 80
     const page = await context.newPage(), errors = [];
     page.setDefaultTimeout(15000);
     page.on('pageerror', error => errors.push(error.message));
+    await configure(context);
     await page.goto(`http://127.0.0.1:${fixture.server.address().port}/`);
     await page.locator('#selectEnter').click();
     await page.locator('#game:not(.hidden)').waitFor();

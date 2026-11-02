@@ -93,6 +93,36 @@ it('three root folders, guardian subfolders and characters preserve navigation, 
   await withFolderLobby(folderFlow);
 }, 120000);
 
+it('a pending Kafra manifest does not block the root folders, other subfolders or pinned films', async () => {
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  try {
+    await withFolderLobby(async (page: Page) => {
+      await openFolders(page);
+      assert.deepEqual(await labels(page), ['隨機', ...FOLDER_LABELS]);
+      assert.equal(await check(page, 'guardians').isDisabled(), true, 'unknown descendants cannot be silently omitted from a whole-parent toggle');
+      await enter(page, 'guardians');
+      assert.deepEqual(await labels(page), GUARDIAN_LABELS);
+      assert.equal(await page.locator('[data-group="kafra"]').isDisabled(), true, 'only the pending category waits for its own metadata');
+      await enter(page, 'culture:mesopotamia');
+      await page.locator('[data-show="gilgamesh:v1"]').click();
+      await page.waitForFunction(() => document.querySelector<HTMLVideoElement>('.lobby-stage video')?.dataset.film === 'gilgamesh:v1');
+      await openFolders(page); await enter(page, 'guardians');
+      release();
+      await page.waitForFunction(() => !document.querySelector<HTMLButtonElement>('[data-group="kafra"]')?.disabled);
+      await enter(page, 'kafra');
+      assert.equal(await page.locator('[data-show^="kafra:"]').count(), 12, 'the real metadata joins the menu when ready');
+      assert.deepEqual(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).off, CHOICE_KEY), ['gilgamesh:v1', 'dracolina:v1', 'draconia:v2']);
+    }, {configure: async (context: import('playwright').BrowserContext) => {
+      await context.route('**/kafra-themes-manifest.json', async route => {
+        const page = route.request().frame().page();
+        await held;
+        if (!page.isClosed()) await route.continue();
+      });
+    }});
+  } finally { release(); }
+}, 120000);
+
 it.each([{width: 393, height: 805}, {width: 1440, height: 900}])('Kafra fills the lobby stage without changing the warehouse crop at %j', async viewport => {
   await withFolderLobby(async (page: Page) => {
     await openFolders(page);
