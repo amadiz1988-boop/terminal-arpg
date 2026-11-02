@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+
+const subject = new URL('./lib/web-manifest-runtime.mjs', import.meta.url).href;
+const cases = [
+  {name:'unregistered-fs-read-admitted', pattern:'an unregistered fs-read',
+    from:'if (!imported) throw Error(`UNREGISTERED_RUNTIME_DOC:',
+    to:'if (false && !imported) throw Error(`UNREGISTERED_RUNTIME_DOC:',
+    failure:'unregistered fs-read was admitted'},
+  {name:'runtime-docs-omitted', pattern:'runtime docs all appear',
+    from:'    files.add(target);', to:"    if (!target.startsWith('docs/')) files.add(target);",
+    failure:'missing runtime doc:'},
+];
+for (const mutation of cases) test(mutation.name + ' is behavior-killed', {timeout:120_000}, () => {
+  const hook = `import {registerHooks} from 'node:module';
+    registerHooks({load(url, context, next) {
+      const loaded = next(url, context);
+      if (url !== ${JSON.stringify(subject)}) return loaded;
+      const source = String(loaded.source), from = ${JSON.stringify(mutation.from)};
+      if (source.split(from).length !== 2) throw Error('mutation anchor drift');
+      console.error('MUTANT_APPLIED ${mutation.name}');
+      return {...loaded, source: source.replace(from, ${JSON.stringify(mutation.to)})};
+    }});`;
+  const hookOption = '--import=data:text/javascript,' + encodeURIComponent(hook);
+  const child = spawnSync(process.execPath, ['--max-old-space-size=1024', '--test', '--test-timeout=90000',
+    '--test-name-pattern=' + mutation.pattern,
+    fileURLToPath(new URL('./test-web-manifest-runtime.mjs', import.meta.url))], {
+    encoding:'utf8', windowsHide:true, timeout:110_000, maxBuffer:8 << 20,
+    env:{...process.env, NODE_TEST_CONTEXT:undefined, NODE_OPTIONS:[process.env.NODE_OPTIONS, hookOption].filter(Boolean).join(' ')},
+  });
+  const output = (child.stdout || '') + (child.stderr || '');
+  assert.equal(child.error, undefined, output);
+  assert.equal(child.signal, null, output);
+  assert.match(output, new RegExp('MUTANT_APPLIED ' + mutation.name));
+  assert.doesNotMatch(output, /SyntaxError|ReferenceError|mutation anchor drift|cancelledByParent|testTimeoutFailure/);
+  assert.equal(child.status, 1, 'mutant survived\n' + output);
+  assert.match(output, /AssertionError/);
+  assert.ok(output.includes(mutation.failure), output);
+  console.log('KILLED ' + mutation.name + ': ' + mutation.failure);
+});

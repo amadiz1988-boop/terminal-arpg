@@ -30,12 +30,12 @@ function run(repo, target, base) {
 
 test('runtime docs all appear in the real Git manifest, including unchanged lazy fs reads', {timeout:90_000}, () => {
   const head = git(root, 'rev-parse', 'HEAD');
-  const result = run(root, head, head);
+  const result = run(root, head, git(root, 'rev-parse', 'HEAD^'));
   assert.equal(result.status, 0, result.stderr);
   for (const doc of DOCS) assert.ok(result.rows.some(row => row[2] === doc), 'missing runtime doc: ' + doc);
 });
 
-export function fixture(t) {
+function fixture(t) {
   const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'web-manifest-runtime-'));
   t.after(() => fs.rmSync(repo, {recursive:true, force:true}));
   const write = (name, source) => {
@@ -79,4 +79,63 @@ test('deleted paths are REMOVE, never a copy category, and target imports win ov
   assert.equal(deleted[6], 'DELETED');
   assert.ok(result.rows.some(row => row[2] === 'docs/project-control/imported.json' && row[0] === 'SERVER'));
   assert.ok(!result.rows.some(row => row[2].includes('not-in-target')));
+});
+
+for (const [name, source] of [
+  ['split literal', "readFile(new URL('../../' + 'do' + 'cs/project-control/new-runtime.json', import.meta.url));"],
+  ['path join', "readFile(path.join(import.meta.dirname, '..', '..', 'docs', 'project-control', 'new-runtime.json'));"],
+  ['template', "readFile(`${process.cwd()}/docs/project-control/new-runtime.json`);"],
+  ['unknown registry key', "import {runtimeDocUrl as asset} from './gacha-media.mjs'; readFile(asset('notRegistered'));"],
+]) test('unregistered fs-read is rejected: ' + name, {timeout:90_000}, t => {
+  const f = fixture(t);
+  f.write('ops/ro-stack/worker.mjs', "import {readFile} from 'node:fs/promises'; import path from 'node:path';\n" + source);
+  const result = run(f.repo, f.commit(), f.base);
+  assert.notEqual(result.status, 0, name);
+  assert.match(result.stderr, /UNREGISTERED_RUNTIME_DOC/);
+  assert.equal(result.stdout, '');
+});
+
+test('the AST follows side-effect, multiline, re-export and dynamic imports, not comments or strings', {timeout:90_000}, t => {
+  const f = fixture(t);
+  f.write('ops/ro-stack/worker.mjs', `// import './missing.mjs';
+const text = "import './also-missing.mjs'";
+import {
+  value
+} from './multiline.mjs';
+export {other} from './reexport.mjs';
+export const load = () => import('./lazy.mjs');
+`);
+  f.write('ops/ro-stack/multiline.mjs', "import './side-effect.mjs'; export const value = 1;");
+  f.write('ops/ro-stack/side-effect.mjs', 'export {};');
+  f.write('ops/ro-stack/reexport.mjs', 'export const other = 2;');
+  f.write('ops/ro-stack/lazy.mjs', "export {default} from '../../docs/project-control/lazy.json' with {type:'json'};");
+  f.write('docs/project-control/lazy.json', '{}');
+  const result = run(f.repo, f.commit(), f.base);
+  assert.equal(result.status, 0, result.stderr);
+  for (const rel of ['multiline.mjs', 'reexport.mjs', 'lazy.mjs', 'side-effect.mjs']) {
+    assert.equal(result.rows.find(row => row[2] === 'ops/ro-stack/' + rel)?.[0], 'SERVER');
+  }
+  assert.equal(result.rows.find(row => row[2] === 'docs/project-control/lazy.json')?.[0], 'SERVER');
+});
+
+test('a missing registered read or import refuses the whole manifest', {timeout:90_000}, t => {
+  const f = fixture(t);
+  fs.unlinkSync(path.join(f.repo, DOCS[0]));
+  const result = run(f.repo, f.commit(), f.base);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /RUNTIME_FS_READ_MISSING/);
+  assert.equal(result.stdout, '');
+});
+
+test('retired server modules are REMOVE but deleted maintenance tools are not deployment actions', {timeout:90_000}, t => {
+  const f = fixture(t);
+  f.write('ops/ro-stack/retired-tool.mjs', 'export {};');
+  const base = f.commit();
+  fs.unlinkSync(path.join(f.repo, 'ops/ro-stack/retired-tool.mjs'));
+  fs.unlinkSync(path.join(f.repo, 'ops/ro-stack/worker.mjs'));
+  f.write('ops/ro-stack/dashboard.mjs', "import './gacha-media.mjs';\n");
+  const result = run(f.repo, f.commit(), base);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.rows.find(row => row[2] === 'ops/ro-stack/worker.mjs')?.[0], 'REMOVE');
+  assert.equal(result.rows.find(row => row[2] === 'ops/ro-stack/retired-tool.mjs')?.[0], 'TOOL');
 });
