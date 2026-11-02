@@ -73,5 +73,9 @@ for (const [name, mutate] of [
   ['missing reactions', npc => { delete npc.reactions; }],
   ['shifted region', npc => { npc.reactions[0].region = [0.1, 0.1, 0.2, 0.2]; }],
 ]) test(`negative control: ${name} fails the same click behavior`, {timeout: 120000}, async () => {
-  await assert.rejects(flow(expected.npcs[0], VIEWPORTS[0], mutate), error => error.name === 'AssertionError' && /inside centre reacts/.test(error.message));
+  await assert.rejects(flow(expected.npcs[0], VIEWPORTS[0], mutate), error => {
+    const killed = error.name === 'AssertionError' && /inside centre reacts/.test(error.message);
+    if (killed) console.log(`killed ${name}: ${error.message.split('\n')[0]}`);
+    return killed;
+  });
 });

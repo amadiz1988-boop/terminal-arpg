@@ -1525,7 +1525,18 @@
     ],
     "sourceSha256": "92e7f0d747eb5303111f078f945f30b33f946f0272a2b7e71a295f05504eb237"
    },
-   "reactions": []
+   "reactions": [
+    {
+     "clip": "npcs/pride/v2/wobble-bust-shy.mp4",
+     "region": [
+      0.621,
+      0.316,
+      0.77,
+      0.446
+     ],
+     "startAt": 0
+    }
+   ]
   },
   "wrath:v1": {
    "shockCutout": "npcs/wrath/shock-cutout.png",
@@ -1559,7 +1570,18 @@
     ],
     "sourceSha256": "0457cb4164a15b0cfec7707be0c1d7d5114733084c7afe620c2652a014d1058c"
    },
-   "reactions": []
+   "reactions": [
+    {
+     "clip": "npcs/wrath/v2/wobble-bust-shy.mp4",
+     "region": [
+      0.486,
+      0.343,
+      0.653,
+      0.503
+     ],
+     "startAt": 0
+    }
+   ]
   },
   "envy:v1": {
    "shockCutout": "npcs/envy/shock-cutout.png",
@@ -1593,7 +1615,18 @@
     ],
     "sourceSha256": "ff55f049a8192119767326cc0be2974bedd838929d02e19fc92c18ff5e9ea877"
    },
-   "reactions": []
+   "reactions": [
+    {
+     "clip": "npcs/envy/v2/wobble-bust-shy.mp4",
+     "region": [
+      0.447,
+      0.425,
+      0.52,
+      0.617
+     ],
+     "startAt": 0
+    }
+   ]
   },
   "greed:v1": {
    "shockCutout": "npcs/greed/shock-cutout.png",
@@ -1627,7 +1660,18 @@
     ],
     "sourceSha256": "57d9724ab59381a8eb99db08ab596221996305451c5a67d62d231cc7aabd4307"
    },
-   "reactions": []
+   "reactions": [
+    {
+     "clip": "npcs/greed/v2/wobble-bust-shy.mp4",
+     "region": [
+      0.634,
+      0.41,
+      0.794,
+      0.588
+     ],
+     "startAt": 0
+    }
+   ]
   },
   "lust:v1": {
    "shockCutout": "npcs/lust/shock-cutout.png",
@@ -1661,7 +1705,18 @@
     ],
     "sourceSha256": "c3bea588d1bae7420bd148af7f54609e11dd16a76cfbb73bc2a014d5a3a4fc7e"
    },
-   "reactions": []
+   "reactions": [
+    {
+     "clip": "npcs/lust/v2/wobble-bust-shy.mp4",
+     "region": [
+      0.624,
+      0.404,
+      0.789,
+      0.565
+     ],
+     "startAt": 0
+    }
+   ]
   },
   "gluttony:v1": {
    "shockCutout": "npcs/gluttony/shock-cutout.png",
@@ -1695,7 +1750,18 @@
     ],
     "sourceSha256": "242a2f35007f7fdc0180daa3696cb8b8bd4bdf8809245ae17e7d5500155f52dc"
    },
-   "reactions": []
+   "reactions": [
+    {
+     "clip": "npcs/gluttony/v2/wobble-bust-shy.mp4",
+     "region": [
+      0.581,
+      0.371,
+      0.768,
+      0.545
+     ],
+     "startAt": 0
+    }
+   ]
   },
   "sloth:v1": {
    "shockCutout": "npcs/sloth/shock-cutout.png",
@@ -1729,7 +1795,18 @@
     ],
     "sourceSha256": "52957c4fdc9afb8114ab05e8c2e556021ab189012effdc3f42f555f15ecb991d"
    },
-   "reactions": []
+   "reactions": [
+    {
+     "clip": "npcs/sloth/v2/wobble-bust-shy.mp4",
+     "region": [
+      0.657,
+      0.458,
+      0.808,
+      0.608
+     ],
+     "startAt": 0
+    }
+   ]
   }
  },
  "npcManifestSha256": "719f2db37e1dc7e0959a41cece1984b3efb3b32a251010faf91758a4c080d1e9",
@@ -1828,6 +1905,6 @@
    ]
   }
  ],
- "npcManifestBatch2Sha256": "bddb752cd4edd8fb614b8443fb8a5cd56eee12d2ed04f096888fec0e9f395a95",
- "batch2Comment": "Lobby batch 2 (11/02): 七大罪 x7 (new material; lobbyGroupsBatch2 is read before lobbyGroups, and the sins group replaces the legacy sins group while any of its members loads: replaces). Faces were read by eye on the same 0.02 grid as the sins/batch 25 and checked by overlay on the 1672x941 stills (14 stills); boxes = measure4 body-core on the isnetis mask (maskMax 254) except envy shock (isnetis gives no foreground on that still, mask max 24): same model, >127 threshold and body-core on the delivered cutout over neutral grey. Box is not read by any code yet. The subject point the lobby holds is the centre of each face rectangle (the delivery's idleSubject/shockSubject are approximations and are not used). shockFocus in npcs/lobby-batch2-manifest.json is the delivery's camera pivot (checked against the real video frames: best pivot within 0.01 of it for all 7; sloth's lies 0.035 outside the frame). reactions are empty for all 7: the wobble-bust-shy.mp4 chest-tap films are not published (a separate package adds them). 女武神 (valk1-5) was postponed and is not in the lobby. sourceSha256 = the delivered idle.png/shock.png the numbers were measured on."
+ "npcManifestBatch2Sha256": "b50e8d40199ad78f685cf4a585a1dd5505eb03bc2d90de1ef57dc97a27722356",
+ "batch2Comment": "Lobby batch 2 update (11/02): the approved seven sins use immutable v2 films/posters/chest-tap clips. Reaction region/startAt are verbatim from the approved manifest-draft.json; only clip paths acquire /v2/. The original idle/shock measured stills, face/box/sourceSha256 and shockCutout paths remain unchanged. Envy v4 idle is additionally published at npcs/envy/v2/idle.png; v4 greeting, shy art and background are baked into the delivered v2 films, not separate runtime consumers. The original envy shock still is retained; the regenerated delivery shock is not published. All batch 25 data, groups, pivots and timelines are unchanged."
 }
