@@ -2,6 +2,7 @@ import { resolveItemAsset } from './ro-asset-resolver.mjs';
 
 // Existing Web read-model page ceiling; not the Native inbox/attachment capacity.
 export const MAX_AUCTION_READ_ROWS = 100;
+export const MAX_AUCTION_WATCH_TARGETS = 10;
 const integer = (v, min = 0) => Number.isSafeInteger(v) && v >= min;
 const json = (fields) => `HEX(JSON_OBJECT(${Object.entries(fields).map(([key, expression]) => `'${key}',${expression}`).join(',')}))`;
 const decimal = (column) => `CAST(${column} AS CHAR)`;
@@ -20,7 +21,7 @@ const order = {
 // Pure SELECT builder. account must be the authenticated sessionAccount value.
 // This module does not connect to a database, create a pool or write any table.
 // HEX JSON works with the Dashboard's existing tab/newline SQL transport.
-export function auctionReadQuery(account, section, { limit = 50, offset = 0, itemId = null, itemIds = null, mailIds = null, refineMin = 0, cardIds = [], noCard = false, freeSlot = false, slotCounts = {}, sortBy = 'new', now = Math.floor(Date.now() / 1000) } = {}) {
+export function auctionReadQuery(account, section, { limit = 50, offset = 0, itemId = null, itemIds = null, mailIds = null, watchIds = null, refineMin = 0, cardIds = [], noCard = false, freeSlot = false, slotCounts = {}, sortBy = 'new', now = Math.floor(Date.now() / 1000) } = {}) {
   if (!integer(account?.accountId, 1) || !integer(account?.characterId, 1) || !integer(limit, 1) || limit > MAX_AUCTION_READ_ROWS ||
       !integer(offset) || offset > 100000 || !integer(now, 1) || (itemId !== null && !integer(itemId, 1)))
     throw new Error('AUCTION_READ_INVALID');
@@ -28,6 +29,8 @@ export function auctionReadQuery(account, section, { limit = 50, offset = 0, ite
       !integer(refineMin) || refineMin > 20 || !Array.isArray(cardIds) || cardIds.length > 100 || cardIds.some((id) => !integer(id, 1))) throw new Error('AUCTION_FILTER_INVALID');
   if (mailIds !== null && (!Array.isArray(mailIds) || mailIds.length > MAX_AUCTION_READ_ROWS ||
       mailIds.some(id => typeof id !== 'string' || !/^\d{1,20}$/.test(id)))) throw new Error('MAIL_ID_INVALID');
+  if (watchIds !== null && (!['myListings', 'myOrders'].includes(section) || !Array.isArray(watchIds) ||
+      watchIds.length > MAX_AUCTION_WATCH_TARGETS || watchIds.some(id => typeof id !== 'string' || !/^\d{1,20}$/.test(id)))) throw new Error('WATCH_READ_INVALID');
   const aid = account.accountId, cid = account.characterId;
   const owner = `EXISTS(SELECT 1 FROM \`char\` c WHERE c.char_id=${cid} AND c.account_id=${aid})`;
   let fields, table, where, sort;
@@ -35,6 +38,7 @@ export function auctionReadQuery(account, section, { limit = 50, offset = 0, ite
     fields = { ...listing, own: `l.seller_account_id=${aid}` };
     table = 'g8l_auction_listing l';
     where = section === 'market' ? `l.state='ACTIVE' AND l.expires_at>${now}` : `l.seller_char_id=${cid} AND l.seller_account_id=${aid}`;
+    if (section === 'myListings' && watchIds !== null) where = watchIds.length ? `l.listing_id IN (${watchIds.join(',')})` : '1=0';
     if (itemId !== null) where += ` AND l.nameid=${itemId}`;
     if (itemIds !== null) where += itemIds.length ? ` AND l.nameid IN (${itemIds.join(',')})` : ' AND 1=0';
     if (refineMin) where += ` AND l.refine>=${refineMin}`;
@@ -52,6 +56,7 @@ export function auctionReadQuery(account, section, { limit = 50, offset = 0, ite
     fields = { ...order, own: `o.buyer_account_id=${aid}` };
     table = 'g8l_auction_order o';
     where = section === 'orders' ? `o.state='ACTIVE' AND o.expires_at>${now}` : `o.buyer_char_id=${cid} AND o.buyer_account_id=${aid}`;
+    if (section === 'myOrders' && watchIds !== null) where = watchIds.length ? `o.order_id IN (${watchIds.join(',')})` : '1=0';
     if (section === 'myOrders') fields.depositRemaining = 'o.deposit_remaining';
     if (itemId !== null) where += ` AND o.nameid=${itemId}`;
     if (itemIds !== null) where += itemIds.length ? ` AND o.nameid IN (${itemIds.join(',')})` : ' AND 1=0';
