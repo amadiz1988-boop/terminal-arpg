@@ -1,3 +1,13 @@
+## 2026-11-02 11:36:00 (UTC+8) G8L-211 SOURCE DELIVERY — 大廳三層分類資料夾，PR #516
+
+- 工作：第一層美容／組隊（即將開放）／守護神（即將開放）；守護神第二層原分類、第三層角色。單人亦為資料夾、逐層返回、父勾選及目前標記聚合，version id/storage保持；merge main e09ab1b87整合#514。審查補修壞Kafra theme隔離、metadata一次性pending/ready不阻其他分類、手機lobby-only全舞台CSS；沒有新timer/deadline/retry/輪詢。
+- 分支：fix/G8L-211-lobby-folder-order；head 26b1e862421f5451034bb420b5ff6b73f7e79cc8，已普通push並以ls-remote核對；https://github.com/amadiz1988-boop/terminal-arpg/pull/516 OPEN且ci標籤已核對。CI run41383951380 fast進行中，早一個superseded run41383951368 cancelled，未宣稱CI PASS。
+- 測試：b5f622d88受影響12檔702/702（138.02s）、lint/budget/asset-version9/9/registry-browser三viewport通過；最終僅增精確flow UI entry，產品與測試bytes相同，明示沿用。flow897entries、AST/pins/runtime-probe25/25；6050 legacy三viewport產品bytes同最終沿用。新11個mutation controls通過；舊選定9/9於00452d485 killed，其餘43未行為重播，最終52anchors唯一不等於52/52。TDD/D31與首敗均保留。
+- 限制：本機完整npm suite非綠，最新混合head長跑2835PASS/24FAIL，含path前提17、ci-hang/KRM根因UNKNOWN、gacha main精確同錯及4個後續已修Kafra紅測；不泛稱全部main既有紅。完整suite/notify/localci/剩餘變異交PR CI及中控合併閘，這是SOURCE DELIVERY、不是production DONE。
+- 驗收／證據：最終head離線真Dashboard互動、真私有素材SHA256及影片解碼，手機393x805／桌面1440x900共十圖（原八圖＋Kafra全舞台兩圖）逐張目視；圖只本機不公開上傳。E:/codex-task-data/g211-lobby-folder-order/{REPORT.md,ALL-GATES.md,final-evidence-reuse.json,evidence/}。fixture click32.37–37.18/32.36–43.85ms；非正式效能，未量long-task/掉幀。
+- 安全：未部署、未合PR、未啟rAthena或隔離runtime、未碰DB3307/3308及正式conf，未停他人程序。worktree及核准dependency junction保留待審；未修改私有素材、USER_PROVIDED manifest或共用g211-tools。
+- 下一步：中控審PR#516、完整CI與已列非綠項；本session無Linear connector，同文留言未執行，交中控同步並核對。本日誌自身commit/push尚待執行，結果另報，不補造過去START。
+
 ## 2026-11-02 10:32:28 (UTC+8) G8L-211 REVIEW SUPPLEMENT — PR #515 gone 接線第三變異
 
 - 工作：依11/02審查第6項，只在 tests/ops/command-pending-rearm-mutants.test.ts 追加37行第三個記憶體變異與健康對照；產品碼、原兩變異、現有真 stream 測試與期望均未改。補驗收證據，不是 production DONE。
