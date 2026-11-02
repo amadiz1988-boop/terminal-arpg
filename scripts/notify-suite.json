@@ -205,6 +205,7 @@
     "scripts/test-push-inventory-shape.mjs",
     "scripts/test-qa-g3-presentation.mjs",
     "scripts/test-qa-g6-presentation.mjs",
+    "scripts/test-restart-map-conf.mjs",
     "scripts/test-server-command-admission.mjs",
     "scripts/test-service-entry-admission.mjs",
     "scripts/test-service-entry-push.mjs",
