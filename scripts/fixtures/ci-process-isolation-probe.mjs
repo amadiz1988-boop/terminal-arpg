@@ -25,7 +25,10 @@ if (mode === 'snapback') {
       // The entire cleanup script still runs in real PowerShell against real process handles.
       const prefix = scenario === 'older-grandchild' ? `function Get-CimInstance {
         if (!$script:fixtureRows) {
-          $parent=CimCmdlets\\Get-CimInstance Win32_Process -Filter 'ParentProcessId=${root}' | Select-Object -First 1
+          # A recycled root PID can also match children of its previous owner.
+          $started=[DateTime]::Parse($env:G211_WAIT_START).ToUniversalTime()
+          $exited=[DateTime]::Parse($env:G211_WAIT_EXIT).ToUniversalTime()
+          $parent=CimCmdlets\\Get-CimInstance Win32_Process -Filter 'ParentProcessId=${root}' | Where-Object { $_.CreationDate.ToUniversalTime() -ge $started -and $_.CreationDate.ToUniversalTime() -le $exited } | Select-Object -First 1
           if (!$parent) { throw 'fixture owned descendant missing' }
           $foreign=CimCmdlets\\Get-CimInstance Win32_Process -Filter 'ProcessId=${Number(foreignPid)}'
           $script:fixtureRows=@($parent,[pscustomobject]@{ProcessId=${Number(foreignPid)};ParentProcessId=$parent.ProcessId;CreationDate=$foreign.CreationDate})
