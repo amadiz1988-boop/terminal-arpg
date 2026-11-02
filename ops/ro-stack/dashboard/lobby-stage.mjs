@@ -159,13 +159,10 @@ export function mountLobbyStage(panel) {
       row.append(random); rows.push(row, el('p', 'lobby-note', '勾選＝放進隨機；點名稱＝固定看這支'));
       for (const item of groups) {
         const line = el('div', 'lobby-row'), name = el('button', 'lobby-item'); name.type = 'button';
-        const single = item.versions.length === 1;
-        if (single) name.dataset.show = item.versions[0].id; else name.dataset.group = item.id;
-        const label = el('span', 'lobby-item-label', item.label);
-        if (item.tag) { const text = el('span', 'lobby-item-text'); text.append(label, el('span', 'lobby-item-tag', item.tag)); name.append(text); } // the category under the name
-        else name.append(label);
-        if (item.versions.some(version => version.id === current)) { name.setAttribute('aria-current', 'true'); name.append(el('span', 'lobby-item-now', single ? '目前' : '目前在這群')); }
-        if (!single) name.append(el('span', 'lobby-item-more', '›'));
+        name.dataset.group = item.id;
+        name.append(el('span', 'lobby-item-label', item.label));
+        if (item.versions.some(version => version.id === current)) { name.setAttribute('aria-current', 'true'); name.append(el('span', 'lobby-item-now', '目前在這群')); }
+        name.append(el('span', 'lobby-item-more', '›'));
         line.append(name, ring(ringState(item, choice.off), `${item.label} 放進隨機`, 'checkGroup', item.id));
         rows.push(line);
       }
@@ -208,7 +205,7 @@ export function mountLobbyStage(panel) {
       view = null; renderList();
     } else if (item?.dataset.group) {
       view = item.dataset.group; renderList(); ui.list.scrollTop = 0;
-    } else if (item) { // a version, a single-version group, or 隨機: pinned, saved, and the flyout folds
+    } else if (item) { // a second-layer version or 隨機: pinned, saved, and the flyout folds
       if (item.dataset.show === RANDOM) rolled = null; // a fresh roll for this tap
       choose({ mode: 'npc', sin: item.dataset.show }); closeFlyout(); syncControls(); void showFilm();
     } else if (target.closest?.('.lobby-eye')) {

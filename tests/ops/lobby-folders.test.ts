@@ -39,7 +39,7 @@ async function folderFlow(page: Page) {
   assert.deepEqual(await page.locator('.lobby-item-label').allTextContents(), ['Draconia', 'Draconia', 'Draconia']);
   assert.equal(new Set(await page.locator('.lobby-thumb').evaluateAll(nodes => nodes.map(node => node.getAttribute('src')))).size, 3);
   assert.equal(await page.locator('[data-show="draconia:v3"][aria-current="true"] .lobby-item-now').textContent(), '目前');
-  const choice = await page.evaluate<{off: string[]}>(key => JSON.parse(localStorage.getItem(key)!), CHOICE_KEY);
+  const choice = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!) as {off: string[]}, CHOICE_KEY);
   assert.deepEqual([...choice.off].sort(), ['dracolina:v1', 'draconia:v2', 'gilgamesh:v1']);
   const pool = await page.evaluate<string[]>(`(async () => { const {listGroups} = await import('/lobby-npc-registry.mjs'); const {poolOf, readChoice} = await import('/lobby-stage.mjs'); return poolOf(await listGroups(), readChoice().off); })()`);
   for (const id of choice.off) assert.ok(!pool.includes(id), 'saved version id excluded: ' + id);
@@ -54,4 +54,23 @@ async function folderFlow(page: Page) {
 }
 it('all first-layer groups are category folders, single-member folders navigate and existing version exclusions survive', async () => {
   await withFolderLobby(folderFlow);
+}, 120000);
+
+it.each([
+  ['beauty promoted to a character', '/lobby-npc-registry.mjs', "label: '美容'", "label: 'Draconia'"],
+  ['party promoted to a character', '/lobby-npc-registry.mjs', "label: '組隊（即將開放）'", "label: 'Dracolina'"],
+  ['single-member cultures promoted to characters', '/lobby-npc-registry.mjs', "label: group.label, versions}", "label: versions.length === 1 ? versions[0].label : group.label, versions}"],
+  ['single-member folders become direct picks', '/lobby-stage.mjs', 'name.dataset.group = item.id;', 'if (item.versions.length === 1) name.dataset.show = item.versions[0].id; else name.dataset.group = item.id;'],
+  ['folder chevrons disappear', '/lobby-stage.mjs', "name.append(el('span', 'lobby-item-more', '›'));", ''],
+  ['saved exclusions are ignored', '/lobby-stage.mjs', 'versionIds(groups).filter(id => !off.includes(id))', 'versionIds(groups)'],
+  ['group checkbox toggles a different version', '/lobby-stage.mjs', 'group.id === ringBtn.dataset.checkGroup', "group.id === 'draconia'"],
+  ['Kafra category is omitted', '/lobby-npc-registry.mjs', "  Object.freeze({id: 'kafra'}),", ''],
+])('kills in-memory regression: %s', async (_name, file, from, to) => {
+  let applied = 0;
+  await assert.rejects(withFolderLobby(folderFlow, {transform: (pathname: string, text: string) => {
+    if (pathname !== file) return text;
+    assert.ok(text.includes(from), 'mutation anchor exists'); applied++;
+    return text.replace(from, () => to);
+  }}), error => error instanceof assert.AssertionError || (error instanceof Error && error.name === 'TimeoutError'));
+  assert.ok(applied > 0, 'mutated response reached the browser');
 }, 120000);

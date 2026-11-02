@@ -152,12 +152,12 @@ describe('pinning and the list', () => {
     expect(versionIds(groups)).not.toContain('rotate');
   });
 
-  it('the lobby lists only 七大罪 and Draconia (user 10/30); the two Draconia versions are named, its films are not in this branch so the group is left out; the other shows keep their ids but are not listed', async () => {
+  it('the lobby lists the approved category folders including Kafra (user 11/02); missing Draconia and culture assets leave their groups out; other shows keep their ids', async () => {
     const {LOBBY_LIST, listGroups, pick} = await registry();
-    expect(LOBBY_LIST).toEqual([{id: 'draconia', versions: ['draconia:v2', 'draconia:v3', 'draconia:v4']}, {id: 'dracolina'}, {id: 'sins'}, {id: 'cultures'}]);
-    expect((await listGroups()).map(group => group.id)).toEqual(['sins']);
-    expect(versionIds(await listGroups())).toEqual(IDS);
-    for (const id of ['kafra:k1', 'card-alchemist', 'valkyrie:v1', 'merchant']) expect(await pick(id), id).not.toBeNull(); // still playable, just not offered
+    expect(LOBBY_LIST).toEqual([{id: 'draconia', versions: ['draconia:v2', 'draconia:v3', 'draconia:v4']}, {id: 'dracolina'}, {id: 'sins'}, {id: 'cultures'}, {id: 'kafra'}]);
+    expect((await listGroups()).map(group => group.id)).toEqual(['sins', 'kafra']);
+    expect(versionIds(await listGroups())).toEqual([...IDS, 'kafra:k1']);
+    for (const id of ['kafra:k1', 'card-alchemist', 'valkyrie:v1', 'merchant']) expect(await pick(id), id).not.toBeNull(); // original pick ids remain playable
     expect(await pick('draconia:v2')).toBeNull();
   });
 

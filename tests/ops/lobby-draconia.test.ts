@@ -35,7 +35,7 @@ it('the real two-layer menu has two same-name thumbnails and both versions enter
   await withDraconia(async page => {
     await page.locator('.lobby-show').click();
     await page.locator('[data-lobby-mode-btn="npc"]').click();
-    assert.deepEqual(await page.locator('.lobby-item-label').allTextContents(), ['隨機', 'Draconia', '七大罪']);
+    assert.deepEqual(await page.locator('.lobby-item-label').allTextContents(), ['隨機', '美容', '七大罪', '卡普拉']);
     await page.locator('[data-group="draconia"]').click();
     assert.deepEqual(await page.locator('.lobby-item-label').allTextContents(), ['Draconia', 'Draconia']);
     assert.deepEqual(await page.locator('.lobby-thumb').evaluateAll(nodes => nodes.map(node => node.getAttribute('src'))), ['/api/auction/assets/npcs/makeup-v2/glam-poster.jpg', '/api/auction/assets/npcs/makeup-v3/draconia-poster.jpg']);
@@ -45,7 +45,7 @@ it('the real two-layer menu has two same-name thumbnails and both versions enter
       const candidates = poolOf(await listGroups());
       return {candidates, picks: candidates.map((_id, i) => chooseRandom(candidates, null, () => (i + 0.5) / candidates.length))};
     })()`);
-    const wanted = ['draconia:v2', 'draconia:v3', 'pride', 'wrath', 'envy', 'greed', 'lust', 'gluttony', 'sloth'];
+    const wanted = ['draconia:v2', 'draconia:v3', 'pride', 'wrath', 'envy', 'greed', 'lust', 'gluttony', 'sloth', 'kafra:k01', 'kafra:k02', 'kafra:k03', 'kafra:k04', 'kafra:k05', 'kafra:k06', 'kafra:k07', 'kafra:k08', 'kafra:k09', 'kafra:kdo', 'kafra:z01', 'kafra:zdo'];
     assert.deepEqual(pool.candidates, wanted); assert.deepEqual(pool.picks, wanted);
     await page.locator('[data-show="draconia:v2"]').click();
     await page.waitForFunction(() => document.querySelector<HTMLVideoElement>('.lobby-stage video')?.dataset.film === 'draconia:v2');
