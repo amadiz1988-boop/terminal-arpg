@@ -5206,7 +5206,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   });
   // A Native gone is not a disconnect: the stream is live and Native answered that the character is not on the map-server
   // (NOT_RESIDENT: not loaded yet / map-server restarting; FORGET: logged out). Like roBrowser waiting for its map data: no
-  // lock, no resubscribe, no timer and no read; Native sends the full by itself once the character is resident, and that
+  // lock, no resubscribe, no timer and no state read (only parked command UUIDs reconcile); Native sends the full once resident, and that
   // full ends the state. No deadline (only the character is waited on); the player can log the character in, pick another
   // or leave. Only the stream closing (onerror) or a takeover is a disconnect. The player sees no extra status text: the
   // character status keeps Native's last behavior; cold entry keeps the existing loading UI until Native sends behavior.
@@ -5237,6 +5237,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       if (globalThis.STATE_LATENCY_TRACE) traceStatePush(type, event, receivedAt);
       if (validFull) { connectionLock?.restored(); if (finishedWaiting) restartStatePolling({ loadQuest: false }); }
       else if (type === 'gone' && (result === 'gone' || (result === 'dup' && stateDeltaClient?.goneReason())) && stateStream === stream) {
+        if (result === 'gone') (typeof commandReplayClient === 'function' ? commandReplayClient() : null)?.gone?.();
         stateStreamWaiting.cancel(); stateStreamResubscribe?.reset(); connectionLock?.restored();
         if (stateDeltaClient?.behavior(lastState?.character?.charId)?.running === false) setAfkStatus('待機中');
       }
