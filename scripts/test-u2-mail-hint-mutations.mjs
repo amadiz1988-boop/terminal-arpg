@@ -41,7 +41,7 @@ const run = (pattern, preload) => spawnSync(process.execPath, ['--max-old-space-
 test('U2 mutation control passes the same public behavior suite', {timeout: 120000}, () => {
   const result = run('U2 ');
   assert.ifError(result.error); assert.equal(result.status, 0, result.stdout + result.stderr);
-  assert.match(result.stdout, /tests 25\b/); assert.match(result.stdout, /pass 25\b/);
+  assert.match(result.stdout, /tests 26\b/); assert.match(result.stdout, /pass 26\b/);
 });
 for (const mutant of cases) test(`U2 kills ${mutant.name}`, {timeout: 120000}, () => {
   const hook = `import {registerHooks} from 'node:module';

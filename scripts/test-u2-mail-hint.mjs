@@ -213,6 +213,20 @@ test('U2 attachment scope survives equivalent owner SQL formatting in hint and f
   }
 });
 
+test('U2 attachment query validates bounded decimal mailIds without numeric precision loss', async () => {
+  const {auctionReadQuery} = await import('../ops/ro-stack/auction-read-model.mjs');
+  const account = {accountId: 8, characterId: 7};
+  const query = mailIds => auctionReadQuery(account, 'attachments', {mailIds, limit: 100});
+  assert.match(query(['18446744073709551615']), /m\.mail_id IN \(18446744073709551615\)/, 'U2_QUERY_MAIL_IDS');
+  assert.match(query([]), /AND 1=0/, 'an empty explicit selection cannot mean all mail');
+  assert.doesNotMatch(query(null), /m\.mail_id IN|AND 1=0/, 'omitted scope retains the existing query contract');
+  assert.match(query(Array.from({length: 100}, (_, i) => String(i + 1))), /LIMIT 100 OFFSET 0;/);
+  for (const mailIds of ['31', [31], [null], [{}], [''], ['1 OR 1=1'], ['1,2'], ['-1'], ['1.2'], ['9'.repeat(21)], Array(101).fill('31')]) {
+    assert.throws(() => query(mailIds), {message: 'MAIL_ID_INVALID'});
+  }
+  assert.throws(() => auctionReadQuery(account, 'attachments', {limit: 101}), {message: 'AUCTION_READ_INVALID'});
+});
+
 test('U2 mail sections preserve cached non-mail cells and do not change the manual filter', async t => {
   const h = rig(t); await import('../ops/ro-stack/dashboard/command-tracking.js'); await h.load();
   const {createAuctionClient} = await import('../ops/ro-stack/dashboard/auction-client.mjs');
