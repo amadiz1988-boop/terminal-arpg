@@ -157,9 +157,7 @@ const VALKYRIES = Object.freeze(VALKYRIE_FILMS.map(valkyrieShow));
 export const LOBBY_LIST = Object.freeze([
   Object.freeze({id: 'draconia', versions: Object.freeze(['draconia:v2', 'draconia:v3', 'draconia:v4'])}),
   Object.freeze({id: 'dracolina'}),
-  Object.freeze({id: 'sins'}),
-  Object.freeze({id: 'cultures'}),
-  Object.freeze({id: 'kafra'}),
+  Object.freeze({id: 'guardians'}),
 ]);
 // Version ids only: display names, posters, camera pivots and timing belong to the private manifest.
 const DRACONIA = Object.freeze(['draconia:v2', 'draconia:v3', 'draconia:v4']);
@@ -188,14 +186,18 @@ async function draconiaShowcases(layout, ids = [...DRACONIA, ...DRACOLINA, ...cu
   });
 }
 
-// Every group the registry can build; only the listed ones are asked for. Each gives its versions {id, label, poster?} (poster = the thumbnail on the second
-// layer). A group the data cannot give right now (no sins manifest, no films yet) has no versions and is left out; nothing is substituted.
+// Every group the registry can build; only the listed ones are asked for. Each gives versions {id, label, poster?} and optional child groups;
+// a parent's versions aggregate its descendants for the existing random pool and check rings. Empty groups are left out; nothing is substituted.
 const version = show => ({id: show.id, label: show.label, ...(show.poster ? {poster: show.poster} : {})});
 // First-layer names are categories; Dracolina is shown only, party matchmaking is not open yet.
 const GROUPS = Object.freeze({
   draconia: async () => ({label: '美容', versions: (await draconiaShowcases(await loadLayout(), DRACONIA)).map(version)}),
   dracolina: async () => ({label: '組隊（即將開放）', versions: (await draconiaShowcases(await loadLayout(), DRACOLINA)).map(version)}),
-  // One folder per culture; even a single character stays on the second layer.
+  guardians: async () => {
+    const groups = await listGroups([{id: 'sins'}, {id: 'cultures'}, {id: 'kafra'}]);
+    return {label: '守護神（即將開放）', groups, versions: groups.flatMap(group => group.versions)};
+  },
+  // One folder per culture; even a single character stays inside its folder.
   cultures: async () => {
     const layout = await loadLayout(), shows = new Map((await draconiaShowcases(layout, cultureMemberIds(layout))).map(show => [show.id, show]));
     return cultureGroups(layout).flatMap(group => {
@@ -213,14 +215,19 @@ const GROUPS = Object.freeze({
   valkyrie: async () => ({label: '女武神', versions: VALKYRIES.map(version)}),
   merchant: async () => ({label: '川普', versions: [version(NPCS.find(npc => npc.id === 'merchant'))]}),
 });
+const filterGroup = (group, wanted) => {
+  const groups = group?.groups?.map(child => filterGroup(child, wanted)).filter(Boolean);
+  const versions = groups ? groups.flatMap(child => child.versions) : group?.versions.filter(item => !wanted || wanted.includes(item.id)) ?? [];
+  return versions.length ? {...group, versions, ...(groups ? {groups} : {})} : null;
+};
 export async function listGroups(list = LOBBY_LIST) {
   const groups = [];
   for (const {id, versions: wanted} of list) {
     const built = await GROUPS[id]?.();
     // A group builder gives one group, or several (the cultures): each keeps its own id when it has one.
     for (const group of Array.isArray(built) ? built : [built]) {
-      const versions = group?.versions.filter(item => !wanted || wanted.includes(item.id)) ?? [];
-      if (versions.length) groups.push({id: group.id ?? id, label: group.label, versions});
+      const filtered = filterGroup(group, wanted);
+      if (filtered) groups.push({id: group.id ?? id, label: group.label, versions: filtered.versions, ...(filtered.groups ? {groups: filtered.groups} : {})});
     }
   }
   return groups;

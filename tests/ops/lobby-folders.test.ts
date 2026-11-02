@@ -102,6 +102,9 @@ it.each([
   ['saved exclusions are ignored', '/lobby-stage.mjs', 'versionIds(groups).filter(id => !off.includes(id))', 'versionIds(groups)'],
   ['group checkbox toggles a different version', '/lobby-stage.mjs', 'group.id === ringBtn.dataset.checkGroup', "group.id === 'draconia'"],
   ['Kafra category is omitted', '/lobby-npc-registry.mjs', "{id: 'kafra'}", "{id: 'missing'}"],
+  ['back skips a level', '/lobby-stage.mjs', 'view.pop(); renderList();', 'view = []; renderList();'],
+  ['parent ring covers only its first child', '/lobby-npc-registry.mjs', 'groups ? groups.flatMap(child => child.versions)', 'groups ? groups[0].versions'],
+  ['current marker misses nested members', '/lobby-stage.mjs', 'item.versions.some(version => version.id === current)', '!item.groups && item.versions.some(version => version.id === current)'],
 ])('kills in-memory regression: %s', async (_name, file, from, to) => {
   let applied = 0;
   await assert.rejects(withFolderLobby(folderFlow, {transform: (pathname: string, text: string) => {

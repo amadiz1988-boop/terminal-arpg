@@ -19,7 +19,7 @@ vi.mock('../../ops/ro-stack/dashboard/krm-frozen-shared.mjs', () => ({merchantFi
 const NAMES = ['傲慢', '憤怒', '嫉妒', '貪婪', '色慾', '暴食', '怠惰'], IDS = ['pride', 'wrath', 'envy', 'greed', 'lust', 'gluttony', 'sloth'];
 const GROUPS_WITHOUT_SINS = ['kafra', 'card-alchemist', 'valkyrie', 'merchant']; // the groups the menu offers when the sin manifest is unusable (the Kafra stub manifest has one film)
 const NPC_VERSIONS = ['kafra:k1', 'card-alchemist', 'valkyrie:v1', 'valkyrie:v2', 'valkyrie:v3', 'valkyrie:v4', 'valkyrie:v5', 'merchant'];
-type Group = {id: string; label: string; versions: Array<{id: string; label: string; poster?: string}>};
+type Group = {id: string; label: string; versions: Array<{id: string; label: string; poster?: string}>; groups?: Group[]};
 const versionIds = (groups: Group[]) => groups.flatMap(group => group.versions.map(version => version.id));
 const WEDNESDAY = new Date('2026-10-28T15:59:59Z'); // Taipei Wednesday 23:59:59 = weekday 3 = envy
 type Sin = {weekday?: number; id?: string; name?: string; video?: string; poster?: string; idleFocus?: number[]; shockFocus?: number[]};
@@ -84,7 +84,7 @@ describe('server-provided auction asset configuration (r3f §3)', () => {
     const groups = await listGroups();
     expect(fetches).toContain(root + 'manifest.json');
     expect(fetches).not.toContain(SINS_URL);
-    expect(groups[0].versions.map(version => version.poster)).toEqual(IDS.map((id, i) => root + `films/sin-${i + 1}-${id}-poster.jpg`));
+    expect(groups[0].groups![0].versions.map(version => version.poster)).toEqual(IDS.map((id, i) => root + `films/sin-${i + 1}-${id}-poster.jpg`));
     const show = await pick('envy');
     expect(show?.id).toBe('envy');
     await show!.mount(scene() as never);
@@ -154,8 +154,10 @@ describe('pinning and the list', () => {
 
   it('the lobby lists the approved category folders including Kafra (user 11/02); missing Draconia and culture assets leave their groups out; other shows keep their ids', async () => {
     const {LOBBY_LIST, listGroups, pick} = await registry();
-    expect(LOBBY_LIST).toEqual([{id: 'draconia', versions: ['draconia:v2', 'draconia:v3', 'draconia:v4']}, {id: 'dracolina'}, {id: 'sins'}, {id: 'cultures'}, {id: 'kafra'}]);
-    expect((await listGroups()).map(group => group.id)).toEqual(['sins', 'kafra']);
+    expect(LOBBY_LIST).toEqual([{id: 'draconia', versions: ['draconia:v2', 'draconia:v3', 'draconia:v4']}, {id: 'dracolina'}, {id: 'guardians'}]);
+    const groups = await listGroups();
+    expect(groups.map(group => group.id)).toEqual(['guardians']);
+    expect(groups[0].groups!.map(group => group.id)).toEqual(['sins', 'kafra']);
     expect(versionIds(await listGroups())).toEqual([...IDS, 'kafra:k1']);
     for (const id of ['kafra:k1', 'card-alchemist', 'valkyrie:v1', 'merchant']) expect(await pick(id), id).not.toBeNull(); // original pick ids remain playable
     expect(await pick('draconia:v2')).toBeNull();
@@ -165,6 +167,16 @@ describe('pinning and the list', () => {
     const {listGroups} = await registry();
     const groups = await listGroups([{id: 'valkyrie', versions: ['valkyrie:v2', 'valkyrie:v4']} as never]);
     expect(groups.map(group => group.versions.map(version => version.id))).toEqual([['valkyrie:v2', 'valkyrie:v4']]);
+  });
+
+  it('narrowing a parent filters both descendant folders and the aggregated random versions', async () => {
+    const {listGroups} = await registry();
+    const groups = await listGroups([{id: 'guardians', versions: ['wrath', 'kafra:k1']} as never]);
+    expect(versionIds(groups)).toEqual(['wrath', 'kafra:k1']);
+    expect(groups[0].groups!.map(group => [group.id, group.versions.map(version => version.id)])).toEqual([['sins', ['wrath']], ['kafra', ['kafra:k1']]]);
+    const narrowed = await listGroups([{id: 'guardians', versions: ['wrath']} as never]);
+    expect(narrowed[0].groups!.map(group => group.id)).toEqual(['sins']);
+    expect(await listGroups([{id: 'guardians', versions: ['missing']} as never])).toEqual([]);
   });
 
   it('versions without a name of their own are labelled by their code (the manifest id), never an invented name; each has a poster for the thumbnail', async () => {

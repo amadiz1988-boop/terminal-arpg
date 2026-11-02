@@ -43,7 +43,7 @@ const cutoutOf = (id: string) => R4_IDS.includes(id) ? 'shock-cutout-r4.png' : R
 const REDRAWN_REGIONS: Record<string, number[]> = {nephthys: [0.45, 0.33, 0.56, 0.50], nobunaga: [0.57, 0.16, 0.73, 0.30]};
 const ROWS = DECIDED.flatMap(([group, , members]) => members.map(([id, name]) => ({id, name, group, showId: id + ':v1'})));
 
-type Group = {id: string; label: string; tag?: string; versions: Array<{id: string; label: string; poster?: string}>};
+type Group = {id: string; label: string; tag?: string; versions: Array<{id: string; label: string; poster?: string}>; groups?: Group[]};
 type Show = {id: string; kind: string; label: string; poster?: string; mount: (scene: unknown) => Promise<Record<string, unknown> | null>};
 type Registry = {LOBBY_LIST: Array<{id: string}>; listGroups: (list?: Array<{id: string}>) => Promise<Group[]>; pick: (id: string) => Promise<Show | null>};
 let served: Record<string, unknown>, fetched: string[];
@@ -62,8 +62,10 @@ const png = (path: string) => { const bytes = readFileSync(join(tree, path)); co
 describe('the list', () => {
   it('the culture folders precede Kafra, in the decided order, each with its characters in the decided order', async () => {
     const reg = await registry();
-    expect(reg.LOBBY_LIST.slice(-2)).toEqual([{id: 'cultures'}, {id: 'kafra'}]);
-    const groups = await reg.listGroups();
+    expect(reg.LOBBY_LIST.at(-1)).toEqual({id: 'guardians'});
+    const roots = await reg.listGroups();
+    expect(roots.map(group => group.id)).toEqual(['guardians']);
+    const groups = roots[0].groups!;
     expect(groups.map(group => group.id)).toEqual(DECIDED.map(([, id]) => 'culture:' + id));
     for (const [group, groupId, members] of DECIDED) {
       const got = groups.find(item => item.id === 'culture:' + groupId)!;

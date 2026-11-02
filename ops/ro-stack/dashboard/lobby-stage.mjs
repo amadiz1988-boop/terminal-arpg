@@ -7,7 +7,7 @@
 //   lobby-shock-back a sin film is inside its shock segment (shockAt to returnAt, the video's own clock): the UI steps back
 // Controls (r3c): two keys on the left, 展示 and 隱藏 (the eye), drawn like the bottom bar's keys (mobile-nav.css .ui-key). 展示 opens a glass
 // panel to its right with three buttons (清單, 我的角色, 背景); 清單 opens a glass list under it: the first layer is 隨機 and the groups, the
-// second layer (a group's versions, 返回 on top) has a thumbnail per version. Every row has a check ring: a checked version is in the random
+// next layer shows subfolders or a group's versions (返回 goes up one level); each version has a thumbnail. Every row has a check ring: a checked version is in the random
 // pool, an unchecked one is not (at least one stays checked). A tap outside, or 展示 again, folds it all.
 // No audio: background music follows the map (setMusicContext), the lobby never touches it.
 import { listGroups, pick } from './lobby-npc-registry.mjs';
@@ -86,7 +86,7 @@ function buildControls() {
 export function mountLobbyStage(panel) {
   const game = panel.closest('#game') ?? document.getElementById('game');
   const body = document.body;
-  let choice = readChoice(), stage = null, ui = null, handle = null, run = 0, rolled = null, groups = null, view = null;
+  let choice = readChoice(), stage = null, ui = null, handle = null, run = 0, rolled = null, groups = null, view = [];
 
   const releaseFilm = () => { run++; handle?.dispose(); handle = null; body.classList.remove('lobby-shock-back'); };
 
@@ -117,7 +117,7 @@ export function mountLobbyStage(panel) {
   const syncControls = () => {
     for (const button of ui.modes.querySelectorAll('[data-lobby-mode-btn]')) button.classList.toggle('is-on', button.dataset.lobbyModeBtn === choice.mode);
   };
-  const closeFlyout = () => { ui.flyout.hidden = true; ui.list.hidden = true; view = null; ui.show.setAttribute('aria-expanded', 'false'); };
+  const closeFlyout = () => { ui.flyout.hidden = true; ui.list.hidden = true; view = []; ui.show.setAttribute('aria-expanded', 'false'); };
   const openFlyout = () => { ui.flyout.hidden = false; ui.show.setAttribute('aria-expanded', 'true'); };
   const announce = text => {
     ui.hint.textContent = text; ui.hint.classList.remove('show');
@@ -138,13 +138,15 @@ export function mountLobbyStage(panel) {
     if (version.poster) img.src = version.poster;
     return img;
   };
+  const visibleGroups = () => view.at(-1)?.groups ?? groups;
   const renderList = () => {
-    const rows = [], current = choice.sin;
-    const group = view && groups.find(item => item.id === view);
+    const rows = [], current = choice.sin, group = view.at(-1);
     if (group) {
       const back = el('button', 'lobby-back'); back.type = 'button'; back.dataset.lobbyBack = '';
       back.append(el('span', 'lobby-back-arrow', '‹ 返回'), el('span', 'lobby-back-name', group.label));
       rows.push(back);
+    }
+    if (group && !group.groups) {
       for (const version of group.versions) {
         const row = el('div', 'lobby-row'), item = el('button', 'lobby-item'); item.type = 'button'; item.dataset.show = version.id;
         item.append(thumb(version), el('span', 'lobby-item-label', version.label));
@@ -153,11 +155,13 @@ export function mountLobbyStage(panel) {
         rows.push(row);
       }
     } else {
-      const row = el('div', 'lobby-row'), random = el('button', 'lobby-item lobby-random'); random.type = 'button'; random.dataset.show = RANDOM;
-      random.append(el('span', 'lobby-item-label', '隨機'));
-      if (current === RANDOM) { random.setAttribute('aria-current', 'true'); random.append(el('span', 'lobby-item-now', '目前')); }
-      row.append(random); rows.push(row, el('p', 'lobby-note', '勾選＝放進隨機；點名稱＝固定看這支'));
-      for (const item of groups) {
+      if (!group) {
+        const row = el('div', 'lobby-row'), random = el('button', 'lobby-item lobby-random'); random.type = 'button'; random.dataset.show = RANDOM;
+        random.append(el('span', 'lobby-item-label', '隨機'));
+        if (current === RANDOM) { random.setAttribute('aria-current', 'true'); random.append(el('span', 'lobby-item-now', '目前')); }
+        row.append(random); rows.push(row, el('p', 'lobby-note', '勾選＝放進隨機；點名稱＝固定看這支'));
+      }
+      for (const item of visibleGroups()) {
         const line = el('div', 'lobby-row'), name = el('button', 'lobby-item'); name.type = 'button';
         name.dataset.group = item.id;
         name.append(el('span', 'lobby-item-label', item.label));
@@ -171,7 +175,7 @@ export function mountLobbyStage(panel) {
     ui.list.replaceChildren(...rows); ui.list.scrollTop = scroll;
   };
   const openList = async () => {
-    groups = await listGroups(); view = null; ui.list.hidden = false; renderList();
+    groups = await listGroups(); view = []; ui.list.hidden = false; renderList();
   };
   const choose = patch => {
     choice = { ...choice, ...patch };
@@ -198,14 +202,14 @@ export function mountLobbyStage(panel) {
     } else if (paneBtn) { // 清單: the mode is the film; a second tap folds the list
       const wasFilm = choice.mode === 'npc';
       if (!wasFilm) { choose({ mode: 'npc' }); syncControls(); void showFilm(); }
-      if (wasFilm && !ui.list.hidden) { ui.list.hidden = true; view = null; } else void openList();
+      if (wasFilm && !ui.list.hidden) { ui.list.hidden = true; view = []; } else void openList();
     } else if (ringBtn) {
-      toggle(ringBtn.dataset.checkGroup ? groups.find(group => group.id === ringBtn.dataset.checkGroup).versions.map(version => version.id) : [ringBtn.dataset.check]);
+      toggle(ringBtn.dataset.checkGroup ? visibleGroups().find(group => group.id === ringBtn.dataset.checkGroup).versions.map(version => version.id) : [ringBtn.dataset.check]);
     } else if (target.closest?.('[data-lobby-back]')) {
-      view = null; renderList();
+      view.pop(); renderList();
     } else if (item?.dataset.group) {
-      view = item.dataset.group; renderList(); ui.list.scrollTop = 0;
-    } else if (item) { // a second-layer version or 隨機: pinned, saved, and the flyout folds
+      view.push(visibleGroups().find(group => group.id === item.dataset.group)); renderList(); ui.list.scrollTop = 0;
+    } else if (item) { // a character version or 隨機: pinned, saved, and the flyout folds
       if (item.dataset.show === RANDOM) rolled = null; // a fresh roll for this tap
       choose({ mode: 'npc', sin: item.dataset.show }); closeFlyout(); syncControls(); void showFilm();
     } else if (target.closest?.('.lobby-eye')) {
@@ -232,7 +236,7 @@ export function mountLobbyStage(panel) {
   const unmount = () => {
     releaseFilm();
     document.removeEventListener('click', onOutside);
-    stage.remove(); ui.bar.remove(); stage = ui = null; view = null;
+    stage.remove(); ui.bar.remove(); stage = ui = null; view = [];
     body.classList.remove('lobby-live', 'lobby-eye-off');
   };
 
