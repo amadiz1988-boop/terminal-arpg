@@ -14,7 +14,7 @@ const cases = [
     to:'  if (false && registry) for (const target of registry.entries.values()) {',
     failure:'missing runtime doc:'},
   {name:'policy-assets-omitted', pattern:'non-import runtime assets',
-    from:'for (const target of WEB_RUNTIME_SOURCE_CLASSES.DASHBOARD_WEB_RUNTIME_ASSET.paths)',
+    from:'for (const target of policyAssets)',
     to:'for (const target of [])', failure:'missing policy asset:'},
   {name:'missing-url-admitted', pattern:'missing literal URL fails closed: plain',
     from:'if (!tree.has(target)) throw Error(`RUNTIME_DEPENDENCY_MISSING: ${from} -> ${url}`);',

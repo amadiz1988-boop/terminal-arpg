@@ -25,7 +25,7 @@ export function assertGachaPrivateAssetInventory(paths,read,inventory){
 export const WEB_RUNTIME_POLICY_VERSION = 'web-runtime-source-policy-v1';
 export const WEB_RUNTIME_SOURCE_CLASSES = Object.freeze({
   DASHBOARD_WEB_SOURCE: Object.freeze({
-    paths: Object.freeze([GACHA_ASSET_RECORD_PATH, 'ops/ro-stack/dashboard.mjs', 'docs/ro-asset-index/equipment.json',
+    paths: Object.freeze([GACHA_ASSET_RECORD_PATH, 'ops/ro-stack/dashboard.mjs', 'ops/ro-stack/ro-stack.ps1', 'docs/ro-asset-index/equipment.json',
       'docs/ro-asset-index/items.json', 'ops/ro-stack/merchant-category-projection.mjs',
       'ops/ro-stack/player-gameplay-log.mjs',
       'ops/ro-stack/dashboard/world-tree-v3b.png',
@@ -34,10 +34,10 @@ export const WEB_RUNTIME_SOURCE_CLASSES = Object.freeze({
       'ops/ro-stack/dashboard/app-icon/icon-512.png']),
     pattern: '^ops/ro-stack/dashboard/.+\\.(js|mjs|json|css|html)$',
   }),
-  // Exact non-imported runtime data and launcher used by dashboard.mjs.
+  // Exact non-imported data read by dashboard.mjs at startup (Native-wait guard, first-job content).
   DASHBOARD_WEB_RUNTIME_ASSET: Object.freeze({
     paths: Object.freeze(['ops/ro-stack/persistent-agent/handler-native-wait-manifest.json',
-      'ops/ro-stack/persistent-agent/first-job.json', 'ops/ro-stack/ro-stack.ps1']),
+      'ops/ro-stack/persistent-agent/first-job.json']),
   }),
   DASHBOARD_WEB_RUNTIME_SUPPORT: Object.freeze({
     paths: Object.freeze(['ops/ro-stack/dashboard-db.mjs']),

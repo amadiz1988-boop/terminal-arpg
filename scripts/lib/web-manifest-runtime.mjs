@@ -109,8 +109,13 @@ export function importGraph(paths, read, {validateReads = false} = {}) {
 
 export function runtimeFiles(paths, read, {validateReads = true} = {}) {
   const tree = new Set(paths), {files, modules, asts} = importGraph(paths, read, {validateReads});
-  // Consume the existing versioned executor classification, not a second asset list.
-  for (const target of WEB_RUNTIME_SOURCE_CLASSES.DASHBOARD_WEB_RUNTIME_ASSET.paths) {
+  // Consume exact source registrations and required data assets from the existing
+  // versioned executor policy. Do not turn its static path pattern into a sweep.
+  const policyAssets = new Set([
+    ...WEB_RUNTIME_SOURCE_CLASSES.DASHBOARD_WEB_SOURCE.paths.filter(p => tree.has(p)),
+    ...WEB_RUNTIME_SOURCE_CLASSES.DASHBOARD_WEB_RUNTIME_ASSET.paths,
+  ]);
+  for (const target of policyAssets) {
     if (!tree.has(target)) {
       if (validateReads) throw Error('RUNTIME_FS_READ_MISSING: ' + target);
       continue;
