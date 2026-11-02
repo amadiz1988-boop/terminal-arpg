@@ -1,3 +1,13 @@
+## 2026-11-03 01:34:25 (UTC+8) G8L-211 NOTIFY HANG SOURCE DELIVERY — PR #524
+
+- 工作：修 test-state-sse 與確定同類 listen/browser/context/UDP 失敗路徑資源釋放；notify及nested node --test 明列timeout；setup/idle/drain watchdog 印檔名與 activeResources，案例本身保留原生個別預算；ci.yml fast15/test55分鐘由11個成功run經驗p99加餘裕。只改測試/CI，未改產品碼。
+- 分支：fix/G8L-211-notify-hang；head b1f88e6c7c6576819f22ecea1009e8c909f160fb 已普通push並ls-remote核對；PR https://github.com/amadiz1988-boop/terminal-arpg/pull/524 OPEN且ci標籤已核對。main d8e5082ac以一般merge接入，登記測試衝突保留兩側斷言。
+- 測試：最終head integration61/61、core26/26、static/fixture browser各5/5、nested入口24/24、CI-wiring31/31、CI-preload64pass/1原有Native skip/2原有產品bug todo；lint/budget/34檔syntax/15檔原assertion lines/diff rc0。SSE修前4/4外層8000ms卡住；修後自然退出；cleanup/watchdog變異2/2 killed，另top-bar finally1/1外層deadline抓到。獨立審查指出並修正CI命令空白及長案例誤殺，最後窄審查無剩餘具體發現。
+- 非綠／CI：兩輪完整npm test皆27failed、2915passed、18errors，四個未改檔失敗為缺Native root與私有manifest hash/layout drift及browser等待；未忽略hash、不修未授權素材。最新PR CI run41492236957 queued，前一opened/labeled superseded run41492236594 cancelled；完整notify交PR CI，未宣稱CI PASS或production DONE。
+- 證據／原廠：E:/codex-task-data/g211-web-notify-hang/{PLAN.md,REPORT.md,ALL-GATES.md,evidence/}；rAthena固定快照socket.cpp錯誤/逾時先do_close，roBrowserLegacy NetworkManager關socket清interval。shardb ERR_NO_BUFFER_SPACE確有事件，但無證據連到此SSE leak；所引Kafra F8是預期mutant kill。
+- 安全／下一步：未部署、未合PR、不啟rAthena、不碰正式機/DB/conf、不force push、不終止他人程序。本次故意leak fixture最終殘留0；worktree與核准deps junction保留待審。中控等PR CI、複審27個npm紅項及同類未證實疑點，再決定合併。開PR前開放PR1個，加入本PR後為2；全專案進行中分支數未確認，產品任務commit皆已推送。
+- 執行記錄：本session routing model=gpt-6.1-sol，effort=未提供（不猜測）；最後窄審查model=sonnet effort=medium。此為當下交付紀錄，不補造過去START。日誌自身commit/push尚待執行，結果另報；本session沒有Linear connector，尚未同文留言，交中控同步並核對。
+
 ## 2026-11-02 12:09:11 (UTC+8) G8L-211 CI NAVIGATION FIX — PR #516
 
 - 工作：只改 scripts/lib/lobby-subject-check.mjs 的共用 choose（+5/-2）；有界逐層回根後，七大罪走守護神→七大罪→角色，NPC仍美容／組隊→version。原精確角色、像素、cover、影片ready斷言及timeout不變；無產品碼／素材／storage變更。
