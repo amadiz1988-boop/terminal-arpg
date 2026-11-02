@@ -5041,7 +5041,7 @@ function stateStreamHealthy() {
   return Boolean(stateStream?.readyState === 1 && Date.now() - stateStreamSeenAt < globalThis.StateDelta.connectionHealth.silenceMs);
 }
 function closeStateStream() {
-  stateDeltaClient?.release?.();
+  if (typeof stateDeltaClient !== 'undefined') stateDeltaClient?.release?.();
   if (typeof commandReplayClient === 'function') commandReplayClient.value?.closed?.(); stateStream?.close(); stateStream = null;
 }
 function closeStateStreamTemporarily() {
