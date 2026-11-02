@@ -1492,6 +1492,414 @@
      "startAt": 0
     }
    ]
+  },
+  "valk1:v1": {
+   "shockCutout": "npcs/valk1/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.697,
+     0.103,
+     0.762,
+     0.235
+    ],
+    "box": [
+     0.703,
+     0.003,
+     0.919,
+     1.0
+    ],
+    "sourceSha256": "4c7cdfd6932a445fef8bca657a995a0628d2782f92c523a455bb7438ed87ded0"
+   },
+   "shock": {
+    "face": [
+     0.668,
+     0.247,
+     0.715,
+     0.35
+    ],
+    "box": [
+     0.556,
+     0.0,
+     0.932,
+     1.0
+    ],
+    "sourceSha256": "e45f467766d87e61b68839ad7dd25e10c822e6d686abf5b6636db1392a541fbe"
+   },
+   "reactions": []
+  },
+  "valk2:v1": {
+   "shockCutout": "npcs/valk2/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.71,
+     0.1,
+     0.777,
+     0.23
+    ],
+    "box": [
+     0.664,
+     0.015,
+     0.869,
+     1.0
+    ],
+    "sourceSha256": "52c3aa519ac3c0e575bae5f5939ba5f6bd43c51dc80cb5f7e3fb8d78a72861a7"
+   },
+   "shock": {
+    "face": [
+     0.735,
+     0.255,
+     0.785,
+     0.355
+    ],
+    "box": [
+     0.639,
+     0.072,
+     0.895,
+     0.998
+    ],
+    "sourceSha256": "3eb7c8ec19f1ad4c5c6c465147e30beea97a6fd21ddff660f054030e00de223c"
+   },
+   "reactions": []
+  },
+  "valk3:v1": {
+   "shockCutout": "npcs/valk3/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.71,
+     0.095,
+     0.775,
+     0.235
+    ],
+    "box": [
+     0.694,
+     0.046,
+     0.934,
+     1.0
+    ],
+    "sourceSha256": "0cd1898e559d569793b6a61b78efcd2d9df5a9734f937b4a8f26aa40e39b8c50"
+   },
+   "shock": {
+    "face": [
+     0.713,
+     0.225,
+     0.762,
+     0.34
+    ],
+    "box": [
+     0.559,
+     0.0,
+     0.922,
+     1.0
+    ],
+    "sourceSha256": "953579b08ca6dca6d9cab0e4f053d1effb9e20c55bfe9c52db2a493e5db04454"
+   },
+   "reactions": []
+  },
+  "valk4:v1": {
+   "shockCutout": "npcs/valk4/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.693,
+     0.106,
+     0.745,
+     0.237
+    ],
+    "box": [
+     0.677,
+     0.05,
+     0.9,
+     1.0
+    ],
+    "sourceSha256": "1361fa2a4db8cc5d4ea410a735372273c624d392454b1424af7e5d786e706f45"
+   },
+   "shock": {
+    "face": [
+     0.697,
+     0.254,
+     0.742,
+     0.366
+    ],
+    "box": [
+     0.646,
+     0.219,
+     0.895,
+     1.0
+    ],
+    "sourceSha256": "448e33fbcd8c95302a1cb19dfc1533e7c183d5d98f510ba388d0c8f14c631392"
+   },
+   "reactions": []
+  },
+  "valk5:v1": {
+   "shockCutout": "npcs/valk5/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.72,
+     0.137,
+     0.775,
+     0.286
+    ],
+    "box": [
+     0.521,
+     0.001,
+     0.897,
+     1.0
+    ],
+    "sourceSha256": "15da130ae1f6c6602c6f74f159e209b302b55b4a16222f01494e2b3ca2a83288"
+   },
+   "shock": {
+    "face": [
+     0.675,
+     0.328,
+     0.73,
+     0.44
+    ],
+    "box": [
+     0.642,
+     0.233,
+     0.941,
+     1.0
+    ],
+    "sourceSha256": "20e3898580903eeab2fdd4a67e4e43945f3b71ce13a48bc420a2a0f7c75458f6"
+   },
+   "reactions": []
+  },
+  "pride:v1": {
+   "shockCutout": "npcs/pride/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.617,
+     0.105,
+     0.69,
+     0.232
+    ],
+    "box": [
+     0.58,
+     0.056,
+     0.818,
+     1.0
+    ],
+    "sourceSha256": "e12c34ff36f2d739c38cdb1a66ff079bbbf648cb71bb48af92c15f9c55055fd3"
+   },
+   "shock": {
+    "face": [
+     0.566,
+     0.275,
+     0.618,
+     0.39
+    ],
+    "box": [
+     0.456,
+     0.238,
+     0.733,
+     0.998
+    ],
+    "sourceSha256": "92e7f0d747eb5303111f078f945f30b33f946f0272a2b7e71a295f05504eb237"
+   },
+   "reactions": []
+  },
+  "wrath:v1": {
+   "shockCutout": "npcs/wrath/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.558,
+     0.103,
+     0.629,
+     0.251
+    ],
+    "box": [
+     0.505,
+     0.063,
+     0.743,
+     1.0
+    ],
+    "sourceSha256": "0ac425d81ad84a5592b99124eadcd5977a5a14594ce65c24313232ac2214c289"
+   },
+   "shock": {
+    "face": [
+     0.519,
+     0.15,
+     0.58,
+     0.292
+    ],
+    "box": [
+     0.501,
+     0.062,
+     0.764,
+     0.897
+    ],
+    "sourceSha256": "0457cb4164a15b0cfec7707be0c1d7d5114733084c7afe620c2652a014d1058c"
+   },
+   "reactions": []
+  },
+  "envy:v1": {
+   "shockCutout": "npcs/envy/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.543,
+     0.101,
+     0.62,
+     0.303
+    ],
+    "box": [
+     0.516,
+     0.054,
+     0.681,
+     1.0
+    ],
+    "sourceSha256": "1f105644d689b419f9530e32e418952e67ca63ff9230e19bdd8278260698a7ae"
+   },
+   "shock": {
+    "face": [
+     0.482,
+     0.34,
+     0.545,
+     0.44
+    ],
+    "box": [
+     0.444,
+     0.039,
+     0.725,
+     1.0
+    ],
+    "sourceSha256": "ff55f049a8192119767326cc0be2974bedd838929d02e19fc92c18ff5e9ea877"
+   },
+   "reactions": []
+  },
+  "greed:v1": {
+   "shockCutout": "npcs/greed/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.59,
+     0.126,
+     0.685,
+     0.309
+    ],
+    "box": [
+     0.592,
+     0.003,
+     0.934,
+     1.0
+    ],
+    "sourceSha256": "a78b53de3a06083d99b19cf6c64c354b4e7634af9dde95bab96b0ec5fbcb7a51"
+   },
+   "shock": {
+    "face": [
+     0.578,
+     0.28,
+     0.645,
+     0.405
+    ],
+    "box": [
+     0.586,
+     0.201,
+     0.723,
+     1.0
+    ],
+    "sourceSha256": "57d9724ab59381a8eb99db08ab596221996305451c5a67d62d231cc7aabd4307"
+   },
+   "reactions": []
+  },
+  "lust:v1": {
+   "shockCutout": "npcs/lust/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.576,
+     0.119,
+     0.656,
+     0.267
+    ],
+    "box": [
+     0.553,
+     0.074,
+     0.739,
+     1.0
+    ],
+    "sourceSha256": "0af37ca6b231e96f9b08c5bf6f9f53263650e401c9ad12bd1f72e4e0f4482107"
+   },
+   "shock": {
+    "face": [
+     0.561,
+     0.235,
+     0.63,
+     0.385
+    ],
+    "box": [
+     0.396,
+     0.198,
+     0.661,
+     0.998
+    ],
+    "sourceSha256": "c3bea588d1bae7420bd148af7f54609e11dd16a76cfbb73bc2a014d5a3a4fc7e"
+   },
+   "reactions": []
+  },
+  "gluttony:v1": {
+   "shockCutout": "npcs/gluttony/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.57,
+     0.162,
+     0.657,
+     0.318
+    ],
+    "box": [
+     0.547,
+     0.044,
+     0.796,
+     1.0
+    ],
+    "sourceSha256": "4535c3a965df170d48fdb8218e5588a78e755cbaf3eed002afefae0b3fb61085"
+   },
+   "shock": {
+    "face": [
+     0.575,
+     0.275,
+     0.668,
+     0.43
+    ],
+    "box": [
+     0.554,
+     0.106,
+     0.798,
+     1.0
+    ],
+    "sourceSha256": "242a2f35007f7fdc0180daa3696cb8b8bd4bdf8809245ae17e7d5500155f52dc"
+   },
+   "reactions": []
+  },
+  "sloth:v1": {
+   "shockCutout": "npcs/sloth/shock-cutout.png",
+   "idle": {
+    "face": [
+     0.678,
+     0.146,
+     0.77,
+     0.354
+    ],
+    "box": [
+     0.61,
+     0.07,
+     0.931,
+     1.0
+    ],
+    "sourceSha256": "616d77bed42fd048fb4f524c60021639634c52a625eef18a73b3a5455a41de9c"
+   },
+   "shock": {
+    "face": [
+     0.6,
+     0.24,
+     0.675,
+     0.445
+    ],
+    "box": [
+     0.574,
+     0.002,
+     0.886,
+     0.987
+    ],
+    "sourceSha256": "52957c4fdc9afb8114ab05e8c2e556021ab189012effdc3f42f555f15ecb991d"
+   },
+   "reactions": []
   }
  },
  "npcManifestSha256": "719f2db37e1dc7e0959a41cece1984b3efb3b32a251010faf91758a4c080d1e9",
@@ -1573,5 +1981,34 @@
   }
  ],
  "npcManifestBatch25Sha256": "98859d4d1451c798b38ce36cf70deaebf5280d1b0025030bf21d6ba3dfaf0a97",
- "batch25Comment": "Lobby batch of 25 (11/02): lobbyGroups = the lobby's culture groups in list order, members in the delivery's batch.json order (user decision 11/01, goddess-support/lobby-groups.md). Faces were read by eye on the same 0.02 grid as the sins and checked by overlay (50 stills); boxes = measure4 body-core on the isnetis mask (maskMax 254, foreground present in all 50). The subject point the lobby holds is the centre of each face rectangle (the delivery's own idleSubject/shockSubject were the character-sheet centre and the shock focus, not measured, so they are not used). reactions[0] = the delivery's chest-wobble region and startAt (its chest mask), the clip itself is named by the manifest npcs/lobby-batch25-manifest.json. sourceSha256 = the delivered idle.png/shock.png the numbers were measured on. r2 (11/02): the front desk redid shock.png (background plate + shock cutout = the film's real frame; shock-cutout.png unchanged) and re-drew two chest regions (nephthys, nobunaga). The new stills are tree files npcs/<id>/shock-r2.png (the tree is add-only); shock.box and shock.sourceSha256 were re-measured on them (same isnetis body-core algorithm), shock faces were kept (face crop phase-correlation old vs new still: shift <= 0.5 px for all 25). The delivery's idleSubject/shockSubject now equal our face centres (max difference 0.001). r3 (11/02): the front desk re-delivered 9 shock-cutout.png (alpha only: freyja, amaterasu, sekhmet, horus, gilgamesh, lucifer_demon, honda, change, nobunaga) and re-composited the same 9 shock.png; they are tree files npcs/<id>/shock-cutout-r3.png and shock-r3.png (the tree is add-only), shockCutout points at the r3 cutout, shock.box and shock.sourceSha256 were re-measured on the new stills (same isnetis body-core algorithm); shock faces were kept (face crop old vs new still: identical). The nephthys chest region was redrawn again (side chest). r4 (11/02): the front desk re-delivered 7 cutouts under the new name npcs/<id>/shock-cutout-r4.png (freyja, amaterasu, sekhmet, horus, gilgamesh, change, nobunaga; shock.png unchanged); they are tree files of the same name (the tree is add-only), shockCutout points at them; shock.box and shock.sourceSha256 are unchanged because the stills did not change."
+ "batch25Comment": "Lobby batch of 25 (11/02): lobbyGroups = the lobby's culture groups in list order, members in the delivery's batch.json order (user decision 11/01, goddess-support/lobby-groups.md). Faces were read by eye on the same 0.02 grid as the sins and checked by overlay (50 stills); boxes = measure4 body-core on the isnetis mask (maskMax 254, foreground present in all 50). The subject point the lobby holds is the centre of each face rectangle (the delivery's own idleSubject/shockSubject were the character-sheet centre and the shock focus, not measured, so they are not used). reactions[0] = the delivery's chest-wobble region and startAt (its chest mask), the clip itself is named by the manifest npcs/lobby-batch25-manifest.json. sourceSha256 = the delivered idle.png/shock.png the numbers were measured on. r2 (11/02): the front desk redid shock.png (background plate + shock cutout = the film's real frame; shock-cutout.png unchanged) and re-drew two chest regions (nephthys, nobunaga). The new stills are tree files npcs/<id>/shock-r2.png (the tree is add-only); shock.box and shock.sourceSha256 were re-measured on them (same isnetis body-core algorithm), shock faces were kept (face crop phase-correlation old vs new still: shift <= 0.5 px for all 25). The delivery's idleSubject/shockSubject now equal our face centres (max difference 0.001). r3 (11/02): the front desk re-delivered 9 shock-cutout.png (alpha only: freyja, amaterasu, sekhmet, horus, gilgamesh, lucifer_demon, honda, change, nobunaga) and re-composited the same 9 shock.png; they are tree files npcs/<id>/shock-cutout-r3.png and shock-r3.png (the tree is add-only), shockCutout points at the r3 cutout, shock.box and shock.sourceSha256 were re-measured on the new stills (same isnetis body-core algorithm); shock faces were kept (face crop old vs new still: identical). The nephthys chest region was redrawn again (side chest). r4 (11/02): the front desk re-delivered 7 cutouts under the new name npcs/<id>/shock-cutout-r4.png (freyja, amaterasu, sekhmet, horus, gilgamesh, change, nobunaga; shock.png unchanged); they are tree files of the same name (the tree is add-only), shockCutout points at them; shock.box and shock.sourceSha256 are unchanged because the stills did not change.",
+ "lobbyGroupsBatch2": [
+  {
+   "id": "seven-sins",
+   "label": "七大罪",
+   "replaces": "sins",
+   "members": [
+    "pride:v1",
+    "wrath:v1",
+    "envy:v1",
+    "greed:v1",
+    "lust:v1",
+    "gluttony:v1",
+    "sloth:v1"
+   ]
+  },
+  {
+   "id": "valkyrie",
+   "label": "女武神",
+   "members": [
+    "valk1:v1",
+    "valk2:v1",
+    "valk3:v1",
+    "valk4:v1",
+    "valk5:v1"
+   ]
+  }
+ ],
+ "npcManifestBatch2Sha256": "fd0d3524df804fadcfa1ddd718ad7303b203d53ffee1b38f2e6f88b68cfe9ad4",
+ "batch2Comment": "Lobby batch 2 (11/02): 女武神 x5 (valk1-5, new in the lobby) and 七大罪 x7 (new material; lobbyGroupsBatch2 is read before lobbyGroups, and the sins group replaces the legacy sins group while any of its members loads: replaces). Faces were read by eye on the same 0.02 grid as the sins/batch 25 and checked by overlay on the 1672x941 stills (24 stills); boxes = measure4 body-core on the isnetis mask (maskMax 254) except envy shock (isnetis gives no foreground on that still, mask max 24): same model, >127 threshold and body-core on the delivered cutout over neutral grey. Box is not read by any code yet. The subject point the lobby holds is the centre of each face rectangle (the delivery's idleSubject/shockSubject are approximations and are not used). shockFocus in npcs/lobby-batch2-manifest.json is the delivery's camera pivot (checked against the real video frames: best pivot within 0.01 of it for all 12; sloth's lies 0.035 outside the frame). reactions are empty for all 12: the women in armour have no chest tap and the user has not yet seen the seven sins' wobble-bust-shy.mp4 (not published). sourceSha256 = the delivered idle.png/shock.png the numbers were measured on."
 }

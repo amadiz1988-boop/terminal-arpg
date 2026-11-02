@@ -17,6 +17,9 @@
 //   Lobby batch of 25 (11/02): npcs/lobby-batch25-manifest.json is a third optional manifest read the same way; layout.lobbyGroups names the culture groups (北歐, 東方, ...) and their members in list
 //     order. The lobby list has one group per culture, the characters are its versions (a culture with one character is listed under that character's name with the culture beneath it).
 //     A member the manifest or layout cannot give is left out; nothing is substituted.
+//   Lobby batch 2 (11/02): npcs/lobby-batch2-manifest.json is a fourth optional manifest: 女武神 x5 and the 七大罪 x7 on new material (16:9 stills and 1280x720 films; the stage reads the frame size from the
+//     video itself, so nothing here assumes a ratio). Their groups are layout.lobbyGroupsBatch2, listed ahead of the cultures; the sins group names the legacy one it replaces (replaces: 'sins'), which is left out of the
+//     list while any member loads, so the lobby never lists two 七大罪; without the manifest (tree not deployed yet) the legacy group stays.
 //   Other NPCs: 卡普拉, 五疼遊戲, 女武神, 川普 reuse their existing stage and their own timeline.
 //     Excluded: 精煉兄弟 (the user said so) and 海姆達爾 (one-shot transition, not an idle loop).
 // Fail closed: a manifest with a missing or malformed field drops that sin (a bad shared field drops
@@ -35,6 +38,8 @@ const WEEKDAYS = Object.freeze({Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, 
 const SAFE_PATH = /^(?!.*\.\.)[A-Za-z0-9_][A-Za-z0-9_./-]*$/;
 const finite = value => typeof value === 'number' && Number.isFinite(value);
 const isPoint = value => Array.isArray(value) && value.length === 2 && value.every(v => finite(v) && v >= 0 && v <= 1);
+// The camera pivot of the shock segment (shockFocus) is the point film.py zooms about; it may sit a little outside the frame (sloth's is 0.035 past the right edge), so it gets 0.1 of room, not more.
+const isPivot = value => Array.isArray(value) && value.length === 2 && value.every(v => finite(v) && v >= -0.1 && v <= 1.1);
 // The layout stores the FACE rectangle [left, top, right, bottom]; the lobby holds its middle (not the body) on the screen middle, so the subject point is the face centre.
 const isFace = v => Array.isArray(v) && v.length === 4 && v.every(n => finite(n) && n >= 0 && n <= 1) && v[0] < v[2] && v[1] < v[3];
 const segment = value => isFace(value?.face) ? {point: [(value.face[0] + value.face[2]) / 2, (value.face[1] + value.face[3]) / 2]} : null;
@@ -98,7 +103,7 @@ function reactionsOf(item, defaults, root) {
 // Sins and Draconia use the same manifest-to-film adapter and the same click/dispose path.
 function filmShowcase(item, layout, kind, tl) {
   if (typeof item?.id !== 'string' || !item.id || typeof item.name !== 'string' || !item.name) return null;
-  if (![item.video, item.poster].every(path => typeof path === 'string' && SAFE_PATH.test(path)) || !isPoint(item.idleFocus) || !isPoint(item.shockFocus)) return null;
+  if (![item.video, item.poster].every(path => typeof path === 'string' && SAFE_PATH.test(path)) || !isPoint(item.idleFocus) || !isPivot(item.shockFocus)) return null;
   if (!tl || ![tl.shockAt, tl.shockHit, tl.returnAt].every(finite) || !(tl.shockAt > 0 && tl.shockAt < tl.shockHit && tl.shockHit < tl.returnAt)) return null;
   const subject = subjectOf(layout, item.id);
   if (subject === null) return null;
@@ -163,22 +168,23 @@ export const LOBBY_LIST = Object.freeze([
 // Version ids only: display names, posters, camera pivots and timing belong to the private manifest.
 const DRACONIA = Object.freeze(['draconia:v2', 'draconia:v3', 'draconia:v4']);
 const DRACOLINA = Object.freeze(['dracolina:v1']);
-// Three manifests, because the first is shared and never edited: npcs/draconia-manifest.json (v2, v3), npcs/draconia-manifest-r4.json (v4, Dracolina) and npcs/lobby-batch25-manifest.json (the 25 of
-// 11/02). The second one's top-level reactions {id: [{clip}]} names the chest-tap clip of a version the first file defines (v3). A file that cannot be read adds nothing; an id that two files define is dropped.
-// The culture groups of the layout (layout.lobbyGroups: [{id, label, members: [showcase id]}]): a malformed group is dropped alone, a member listed twice stays in its first group.
+// Four manifests, because the first is shared and never edited: npcs/draconia-manifest.json (v2, v3), npcs/draconia-manifest-r4.json (v4, Dracolina), npcs/lobby-batch25-manifest.json (the 25 of
+// 11/02) and npcs/lobby-batch2-manifest.json (女武神 and 七大罪 on new material). The second one's top-level reactions {id: [{clip}]} names the chest-tap clip of a version the first file defines (v3). A file that cannot be read adds nothing; an id that two files define is dropped.
+// The culture groups of the layout (layout.lobbyGroupsBatch2, then layout.lobbyGroups: [{id, label, replaces?, members: [showcase id]}]): a malformed group is dropped alone, a member listed twice stays in its first group.
 function cultureGroups(layout) {
   const seen = new Set();
-  return (Array.isArray(layout?.lobbyGroups) ? layout.lobbyGroups : []).flatMap(group => {
+  // lobbyGroupsBatch2 (七大罪, 女武神) is read first: it is the head of the list, and lobbyGroups (the cultures of batch 25) stays as it was delivered.
+  return [layout?.lobbyGroupsBatch2, layout?.lobbyGroups].flatMap(list => Array.isArray(list) ? list : []).flatMap(group => {
     if (typeof group?.id !== 'string' || !SAFE_PATH.test(group.id) || typeof group.label !== 'string' || !group.label || !Array.isArray(group.members)) return [];
     const members = group.members.filter(id => typeof id === 'string' && id && !seen.has(id) && seen.add(id));
-    return members.length ? [{id: group.id, label: group.label, members}] : [];
+    return members.length ? [{id: group.id, label: group.label, ...(typeof group.replaces === 'string' ? {replaces: group.replaces} : {}), members}] : [];
   });
 }
 const cultureMemberIds = layout => cultureGroups(layout).flatMap(group => group.members);
 async function draconiaShowcases(layout, ids = [...DRACONIA, ...DRACOLINA, ...cultureMemberIds(layout)]) {
   const base = await loadAuctionJson('draconia', 'npcs/draconia-manifest.json'), extra = await loadOptionalJson('draconia-r4', 'npcs/draconia-manifest-r4.json');
-  const batch = await loadOptionalJson('lobby-batch25', 'npcs/lobby-batch25-manifest.json');
-  const npcs = [...[base, extra].flatMap(manifest => Array.isArray(manifest?.npcs) ? manifest.npcs : []), ...(Array.isArray(batch?.npcs) ? batch.npcs : [])];
+  const batch = await loadOptionalJson('lobby-batch25', 'npcs/lobby-batch25-manifest.json'), batch2 = await loadOptionalJson('lobby-batch2', 'npcs/lobby-batch2-manifest.json');
+  const npcs = [...[base, extra].flatMap(manifest => Array.isArray(manifest?.npcs) ? manifest.npcs : []), ...[batch, batch2].flatMap(manifest => Array.isArray(manifest?.npcs) ? manifest.npcs : [])];
   return ids.flatMap(id => {
     const entries = npcs.filter(item => item?.id === id);
     const item = entries.length === 1 ? {...entries[0], reactions: entries[0].reactions ?? extra?.reactions?.[id]} : null;
@@ -203,7 +209,12 @@ const GROUPS = Object.freeze({
       return [versions.length === 1 ? {id: 'culture:' + group.id, label: versions[0].label, tag: group.label, versions} : {id: 'culture:' + group.id, label: group.label, versions}];
     });
   },
-  sins: async () => ({label: '七大罪', versions: sinShowcases(await loadSinManifest(), await loadLayout()).map(version)}),
+  // The legacy sins (the auction's own weekday films) step aside once a culture group that names them (replaces: 'sins') has a member that loads.
+  sins: async () => {
+    const layout = await loadLayout(), shows = new Set((await draconiaShowcases(layout, cultureMemberIds(layout))).map(show => show.id));
+    if (cultureGroups(layout).some(group => group.replaces === 'sins' && group.members.some(id => shows.has(id)))) return null;
+    return {label: '七大罪', versions: sinShowcases(await loadSinManifest(), layout).map(version)};
+  },
   kafra: async () => {
     const manifest = await once('kafra', () => fetchJson(KAFRA_MANIFEST)), kafra = kafraFilms(manifest);
     return {label: '卡普拉', versions: (kafra?.films ?? []).map(film => ({id: 'kafra:' + film.id, label: film.id, poster: kafraImageUrl(manifest, kafra.theme, {file: film.poster})}))};
