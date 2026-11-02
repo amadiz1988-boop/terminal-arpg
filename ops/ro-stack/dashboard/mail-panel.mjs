@@ -2,7 +2,7 @@
 // claim attachments and write a letter. It reuses the mail data and commands of the auction client
 // (snapshot mail rows, /api/auction/mail/meta, /api/auction/mail/text, service_mail_claim) but renders no
 // market, listing, order or auction-page element, and never navigates to /poc/auction-v1/.
-import {createAuctionClient, auctionProjection} from './auction-client.mjs';
+import {createAuctionClient, auctionProjection, mailHintSummary} from './auction-client.mjs';
 import {ReasonText} from './reason-text.generated.mjs';
 export const MAIL_MESSAGES = ReasonText.scope('mail'); // reason-text.json scope mail
 export const mailMessage = code => ReasonText.display(code, 'mail', ReasonText.GENERIC) || ReasonText.GENERIC;
@@ -45,8 +45,19 @@ const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls)
 const btn = (text, cls = 'mail-btn') => { const b = el('button', cls, text); b.type = 'button'; return b; };
 export function createMailPanel({host, client = createAuctionClient()}) {
   let model = {mails:[], unread:0, total:0}, view = {name:'list'}, loading = false, status = '', generation = 0, identity = null;
-  let lifetime = globalThis.CommandTracking.scope(), lifetimeOwner = captureOwner();
-  function detach() { generation += 1; lifetime.abort(); client.detach?.(); loading = false; }
+  let lifetime = globalThis.CommandTracking.scope(), lifetimeOwner = captureOwner(), hintTimer = null;
+  const isOpen = () => !!document.querySelector('#mail.active') && !document.hidden && !document.querySelector('#game')?.classList.contains('hidden');
+  function detach() { clearTimeout(hintTimer); hintTimer = null; generation += 1; lifetime.abort(); client.detach?.(); loading = false; }
+  function hint(detail) {
+    if (!mailHintSummary(detail) || !isOpen() || lifetime.signal.aborted || !lifetimeOwner()) return false;
+    const owner = lifetimeOwner, started = generation;
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(() => {
+      hintTimer = null;
+      if (isOpen() && !lifetime.signal.aborted && owner() && started === generation) void load();
+    }, 100);
+    return true;
+  }
   const say = text => { status = text || ''; const s = host.querySelector('.mail-status'); if (s) s.textContent = status; };
   const canCompose = () => identity !== null && client.raw?.capabilities?.textMail === true;
   function projectSnapshot() {
@@ -187,7 +198,7 @@ export function createMailPanel({host, client = createAuctionClient()}) {
     host.append(el('p', 'mail-status', status));
   }
   render();
-  return {load, render, detach, push(snapshot) {
+  return {load, render, detach, hint, push(snapshot) {
     if (lifetime.signal.aborted || !lifetimeOwner()) return false;
     if (!client.acceptPush(snapshot)) return false;
     projectSnapshot();
@@ -207,8 +218,9 @@ if (typeof document !== 'undefined') {
     });
     if (document.querySelector('#mail.active')) { loaded = true; void panel.load(); }
     window.addEventListener('native:mail', ({detail}) => {
-      if (Number(detail?.characterId) !== Number(window.getServiceEntryIdentity?.())) return;
+      if (Number(detail?.cid ?? detail?.characterId) !== Number(window.getServiceEntryIdentity?.())) return;
       if (detail.snapshot) panel.push(detail.snapshot);
+      else if (!detail.summary) panel.hint(detail);
     });
   }
 }
