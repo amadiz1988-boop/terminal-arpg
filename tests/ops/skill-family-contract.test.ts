@@ -4,8 +4,51 @@ import {readFileSync, existsSync, statSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import vm from 'node:vm';
+import {parse} from 'acorn';
 
 const dashboard = new URL('../../ops/ro-stack/dashboard/', import.meta.url);
+
+function closeStreamCase(mode: 'absent' | 'null' | 'native', transform = (source: string) => source) {
+  const source = transform(readFileSync(new URL('app.js', dashboard), 'utf8'));
+  const ast = parse(source, {ecmaVersion: 'latest', sourceType: 'script'});
+  const fn = ast.body.find(node => node.type === 'FunctionDeclaration' && node.id?.name === 'closeStateStream');
+  assert.ok(fn, 'the real app exposes its stream close caller');
+  const calls: string[] = [];
+  const c = vm.createContext({setTimeout, clearTimeout, stateStream: {close: () => calls.push('stream')},
+    commandReplayClient: Object.assign(() => {}, {value: {closed: () => calls.push('replay')}})});
+  if (mode === 'null') c.stateDeltaClient = null;
+  if (mode === 'native') {
+    for (const file of ['skill-family.js', 'state-delta.js']) vm.runInContext(readFileSync(new URL(file, dashboard), 'utf8'), c);
+    c.stateDeltaClient = c.StateDelta.createDeltaClient({apply() {}, fullState() {}, reconnect() {}});
+    c.stateDeltaClient.handle('full', {cid: 7, epoch: 'a', seq: 1,
+      f: {sk: {reset: true, rows: [[1, 0, true]], removed: [], more: false}}});
+    assert.equal(c.stateDeltaClient.authoritative({}).derived.skillsReady, true);
+  }
+  vm.runInContext(source.slice(fn.start, fn.end), c);
+  assert.doesNotThrow(() => c.closeStateStream(), 'an optional delta client must not interrupt permanent close');
+  assert.deepEqual(calls, ['replay', 'stream']);
+  assert.equal(c.stateStream, null);
+  if (mode === 'native') assert.equal(c.stateDeltaClient.authoritative({}).derived.skillsReady, false);
+}
+
+it('permanent app close tolerates absent or null delta clients and still revokes a real Native skill scope', () => {
+  for (const mode of ['absent', 'null', 'native'] as const) closeStreamCase(mode);
+}, 10000);
+
+it('skipping permanent close without a delta client is killed by its transport teardown assertion', () => {
+  closeStreamCase('absent');
+  const from = 'function closeStateStream() {';
+  let failure: unknown;
+  try {
+    closeStreamCase('absent', source => {
+      assert.equal(source.split(from).length, 2, 'unique mutation anchor');
+      return source.replace(from, `${from}\n  if (typeof stateDeltaClient === 'undefined') return;`);
+    });
+  } catch (error) {failure = error;}
+  expect(failure).toMatchObject({name: 'AssertionError', code: 'ERR_ASSERTION'});
+  expect(String(failure)).toContain('replay');
+  expect(String(failure)).not.toMatch(/ReferenceError|TypeError|SyntaxError|mutation anchor/);
+}, 10000);
 
 // R6 m1 explicitly guards the duplicated lazy-binding key declarations, not source layout.
 it('core lazy authority keys equal the skill family keys', () => {
