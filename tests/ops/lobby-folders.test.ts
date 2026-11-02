@@ -145,7 +145,7 @@ it.each([{width: 393, height: 805}, {width: 1440, height: 900}])('Kafra fills th
       const warehouseHeight = await page.evaluate(() => {
         const host = document.createElement('div'); host.className = 'kafra-film-scene';
         const film = document.createElement('video'); film.className = 'kafra-film';
-        host.append(film); document.body.append(host);
+        host.appendChild(film); document.body.appendChild(host);
         const height = getComputedStyle(film).height; host.remove(); return height;
       });
       assert.equal(warehouseHeight, '250px', 'the existing warehouse crop stays unchanged');
