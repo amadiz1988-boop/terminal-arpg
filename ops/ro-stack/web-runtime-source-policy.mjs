@@ -27,7 +27,7 @@ const AUCTION_LAUNCHER = 'ops/ro-stack/dashboard-service.ps1';
 const AUCTION_CONFIG = 'ops/ro-stack/stack.config.psd1';
 export const WEB_RUNTIME_SOURCE_CLASSES = Object.freeze({
   DASHBOARD_WEB_SOURCE: Object.freeze({
-    paths: Object.freeze([GACHA_ASSET_RECORD_PATH, 'ops/ro-stack/dashboard.mjs', 'ops/ro-stack/ro-stack.ps1', 'docs/ro-asset-index/equipment.json',
+    paths: Object.freeze([GACHA_ASSET_RECORD_PATH, 'ops/ro-stack/dashboard.mjs', 'docs/ro-asset-index/equipment.json',
       'docs/ro-asset-index/items.json', 'ops/ro-stack/merchant-category-projection.mjs',
       'ops/ro-stack/player-gameplay-log.mjs',
       'ops/ro-stack/dashboard/world-tree-v3b.png',
@@ -44,6 +44,7 @@ export const WEB_RUNTIME_SOURCE_CLASSES = Object.freeze({
     // Exact fs-read registrations for Git inventory. KRM retains its existing
     // predecessor inheritance / ADD-REPLACE boundary; this does not expand it.
     inventory_paths: Object.freeze([
+      'ops/ro-stack/ro-stack.ps1',
       'ops/ro-stack/persistent-agent/standard-farm-map-release-registry.json',
       'ops/ro-stack/persistent-agent/world-map-teleport-source.json',
       'ops/ro-stack/web-experience/action-registry.json',

@@ -5,11 +5,12 @@ import {fileURLToPath} from 'node:url';
 
 const subject = new URL('./lib/web-manifest-runtime.mjs', import.meta.url).href;
 const cases = [
-  {name:'launcher-pins-grant-krm-release', pattern:'auction launcher pins stay outside',
+  ...['ops/ro-stack/dashboard-service.ps1', 'ops/ro-stack/stack.config.psd1', 'ops/ro-stack/ro-stack.ps1'].map(file => ({
+    name:'launcher-pins-grant-krm-release:' + file, pattern:'auction launcher pins stay outside',
     subject:new URL('../ops/ro-stack/web-runtime-source-policy.mjs', import.meta.url).href,
-    from:"'ops/ro-stack/ro-stack.ps1', 'docs/ro-asset-index/equipment.json'",
-    to:"'ops/ro-stack/ro-stack.ps1', AUCTION_LAUNCHER, AUCTION_CONFIG, 'docs/ro-asset-index/equipment.json'",
-    failure:'launcher pin admitted as KRM source:'},
+    from:"'ops/ro-stack/dashboard.mjs', 'docs/ro-asset-index/equipment.json'",
+    to:"'ops/ro-stack/dashboard.mjs', '" + file + "', 'docs/ro-asset-index/equipment.json'",
+    failure:'launcher pin admitted as KRM source: ' + file})),
   {name:'unregistered-fs-read-admitted', pattern:'an unregistered fs-read',
     from:'if (!imported && !(legacy && legacyDocRegistered(value, from, ast, registry))) throw Error(`UNREGISTERED_RUNTIME_DOC:',
     to:'if (false) throw Error(`UNREGISTERED_RUNTIME_DOC:',
