@@ -25,6 +25,7 @@ function run(repo, target, base) {
     env:{...process.env, REPO:repo, NODE_TEST_CONTEXT:undefined},
   });
   assert.equal(child.error, undefined);
+  if (child.stderr) process.stderr.write(child.stderr);
   return {...child, rows:child.stdout.trim().split('\n').slice(1).filter(Boolean).map(line => line.split('\t'))};
 }
 
