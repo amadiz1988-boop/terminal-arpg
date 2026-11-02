@@ -1,3 +1,12 @@
+## 2026-11-02 10:32:28 (UTC+8) G8L-211 REVIEW SUPPLEMENT — PR #515 gone 接線第三變異
+
+- 工作：依11/02審查第6項，只在 tests/ops/command-pending-rearm-mutants.test.ts 追加37行第三個記憶體變異與健康對照；產品碼、原兩變異、現有真 stream 測試與期望均未改。補驗收證據，不是 production DONE。
+- 分支：fix/G8L-211-pending-rearm；新 head 809f66356b250b4aa406154abfa2ad4a832e545e 已普通push並核對遠端；PR #515 OPEN且ci標籤保留，body已更新；新head CI fast進行中，完整CI未判PASS。
+- 測試：新head變異單檔3/3 pass；remove-gone-trigger child rc=1、NOT_RESIDENT/FORGET兩案指定AssertionError，健康對照rc0/2 passed；targeted同11檔287 pass、0 skip；lint/structure/diff rc0。五道24.856s，不與前輪全套作提速比較。
+- 證據：E:/codex-task-data/g211-web-pending-rearm/gone-mutant-supplement-mutants.log:152-157,226-247,271-277；targeted.log:1069-1075；REPORT/ALL-GATES已補行號。前輪25bfc3e5a其他gates與3+1基線紅沿用，不冒稱新head全套全綠；完整notify/localci交CI。首敗preload未進worker不算killed，改繼承NODE_OPTIONS一輪後有效。
+- 安全／契約：未合併、未部署、未啟rAthena、不碰DB/conf；不加timer。無後續full/gone/opened不承諾有限時間，於回場full或頁面重載讀回。
+- 下一步：交中控複審第6項與新head完整CI。無Linear connector，沿前輪中控回覆於合併時彙整，未冒稱留言；本日誌自身commit/push尚待執行，結果另報，不補造START。
+
 ## 2026-11-02 10:13:49 (UTC+8) G8L-211 SOURCE DELIVERY — Web pending re-arm，PR #515
 
 - 工作：durable command GET=ACCEPTED/QUEUED 後保留原 jobs/journal 義務，由下一 accepted full/gone 或既有 C8 真事件讀回；包含 prompt 11/02 gone 更正，不新增 timer／輪詢／route／frame。不是 production DONE。
