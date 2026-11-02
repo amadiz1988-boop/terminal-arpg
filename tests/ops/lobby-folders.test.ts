@@ -93,6 +93,27 @@ it('three root folders, guardian subfolders and characters preserve navigation, 
   await withFolderLobby(folderFlow);
 }, 120000);
 
+it.each([{width: 393, height: 805}, {width: 1440, height: 900}])('Kafra fills the lobby stage without changing the warehouse crop at %j', async viewport => {
+  await withFolderLobby(async (page: Page) => {
+    await openFolders(page);
+    await enter(page, 'guardians'); await enter(page, 'kafra');
+    await page.locator('[data-show^="kafra:"]').first().click();
+    const video = page.locator('.lobby-stage > video.kafra-film');
+    await video.waitFor();
+    const stageBounds = await page.locator('.lobby-stage').boundingBox(), videoBounds = await video.boundingBox();
+    assert.deepEqual(videoBounds, stageBounds, 'Kafra covers the entire lobby rather than the warehouse-sized crop');
+    if (viewport.width < 500) {
+      const warehouseHeight = await page.evaluate(() => {
+        const host = document.createElement('div'); host.className = 'kafra-film-scene';
+        const film = document.createElement('video'); film.className = 'kafra-film';
+        host.append(film); document.body.append(host);
+        const height = getComputedStyle(film).height; host.remove(); return height;
+      });
+      assert.equal(warehouseHeight, '250px', 'the existing warehouse crop stays unchanged');
+    }
+  }, {viewport});
+}, 120000);
+
 it.each([
   ['beauty promoted to a character', '/lobby-npc-registry.mjs', "label: '美容'", "label: 'Draconia'"],
   ['party promoted to a character', '/lobby-npc-registry.mjs', "label: '組隊（即將開放）'", "label: 'Dracolina'"],
