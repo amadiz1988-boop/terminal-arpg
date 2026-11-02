@@ -816,6 +816,7 @@
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/login-ambient.js","key":"raf::raf = requestAnimationFrame(frame);","flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/login-ambient.js","key":"trigger::document.addEventListener('visibilitychange', sync);","flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/login-ambient.js","key":"trigger::new MutationObserver(sync).observe(auth, { attributes: true, attributeFilter: ['class', 'style', 'hidden'] });","flow":"UI"},
+  {"kind":"client-timer","file":"ops/ro-stack/dashboard/mail-panel.mjs","key":"timeout-poll::hintTimer = setTimeout(() => {","flow":"F071","note":"U2 O5(b) 11/02 中控裁定：同角色 mail mid/lost hint、面板當下開啟才合併 100ms 後一次既有 load；關閉／換角色／pagehide 不讀，無自排程或輪詢"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/mail-panel.mjs","key":"trigger-ref::bar.append(title, refresh);","flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/mail-panel.mjs","key":"trigger::window.addEventListener('pagehide', () => panel.detach());","flow":"F180"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/map-zoom.js","key":"trigger::const observer = new ResizeObserver(run(sync));","flow":"UI"},

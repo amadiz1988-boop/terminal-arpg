@@ -276,6 +276,16 @@ export function createAuctionClient({ fetcher = stateFetch, storage = sessionSto
     get raw() { return raw; }, get pending() { return raw ? pending() : null; },
     get following() { return !!active && !active.signal.aborted; },
     acceptPush, detach, setUpdate(callback) { update = callback; },
+    acceptMailEvent(detail) {
+      if (detail?.snapshot) return acceptPush(detail.snapshot);
+      if (!raw) return false;
+      const summary = detail?.summary;
+      const next = summary ? [summary.count, summary.unread].every(n => Number.isSafeInteger(n) && n >= 0)
+        ? {...raw.mailSummary?.[0], ...summary} : null : mailHintSummary(detail, raw.mailSummary?.[0]);
+      if (!next) return false;
+      raw.mailSummary = [next];
+      return true;
+    },
     get pendingText() { return raw ? pendingText() : null; }, refresh, reconcile,
     async sendText(fields) {
       if (!raw) throw new Error('login_required');

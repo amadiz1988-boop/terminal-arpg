@@ -92,6 +92,8 @@ export function findTimerPolls(text, file) {
   return found;
 }
 export const TIMER_ALLOWLIST = Object.freeze([
+  // O5(b)：hint 事件觸發去抖一次、非輪詢；DECISIONS.md:1922；原廠 intif.cpp:2663-2666。
+  "timeout-poll::ops/ro-stack/dashboard/mail-panel.mjs::hintTimer = setTimeout(() => {",
   "interval::ops/ro-stack/dashboard/app.js::worldMapCooldownTimer = setInterval(() => void tick(), 1000);",
   "timeout-poll::ops/ro-stack/dashboard/app.js::audioSaveTimer = setTimeout(() => {",
   "timeout-poll::ops/ro-stack/dashboard/app.js::petSettingsSaveTimer = setTimeout(() => {",

@@ -230,6 +230,7 @@
     "scripts/test-supply-switch-migration-script.mjs",
     "scripts/test-supply-switch-w2-migration.mjs",
     "scripts/test-town-reset-supply-guard.mjs",
+    "scripts/test-u2-mail-hint-mutations.mjs",
     "scripts/test-u2-mail-hint.mjs",
     "scripts/test-w-hunt-a-admission.mjs",
     "scripts/test-w-hunt-a-capability-cache.mjs",
