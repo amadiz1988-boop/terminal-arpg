@@ -6,6 +6,11 @@ import {readFileSync} from 'node:fs';
 import {check, findTimerPolls, TIMER_ALLOWLIST} from './check-no-state-polling.mjs';
 
 const cases = [
+  {name: 'hint attachment scope reverts to a missed SQL replace', file: '../auction-service.mjs', before: "auctionReadQuery(account, 'attachments', {limit: MAX_AUCTION_READ_ROWS, mailIds})", after: "auctionReadQuery(account, 'attachments', {limit: MAX_AUCTION_READ_ROWS}).replace(`m.dest_char_id=${cid}`, `m.dest_char_id=${cid} AND m.mail_id IN (${mailIds.join(',')})`)", pattern: 'U2 attachment scope', marker: 'U2_ATTACHMENT_PAGE_SCOPE'},
+  {name: 'full attachment scope reverts to a missed SQL replace', file: '../auction-service.mjs', before: "auctionReadQuery(account, 'attachments', { limit: MAX_AUCTION_READ_ROWS, mailIds })", after: "auctionReadQuery(account, 'attachments', { limit: MAX_AUCTION_READ_ROWS }).replace(`m.dest_char_id=${cid}`, `m.dest_char_id=${cid} AND m.mail_id IN (${mailIds.join(',')})`)", pattern: 'U2 attachment scope', marker: 'U2_ATTACHMENT_PAGE_SCOPE'},
+  {name: 'query ignores explicit mailIds', file: '../auction-read-model.mjs', before: 'if (mailIds !== null) where +=', after: 'if (false) where +=', pattern: 'U2 attachment query', marker: 'U2_QUERY_MAIL_IDS'},
+  {name: 'query skips mailIds validation', file: '../auction-read-model.mjs', before: 'if (mailIds !== null && (', after: 'if (false && (', pattern: 'U2 attachment query', marker: 'U2_QUERY_INVALID_MAIL_IDS'},
+
   {name: 'stale summary sequence guard removed', file: 'mail-panel.mjs', before: "hintSeq === startedHintSeq && typeof window !== 'undefined'", after: "typeof window !== 'undefined'", pattern: 'U2 stale', marker: 'R2_PROBE_STALE_SUMMARY_CLEARS_NEWER_HINT'},
   {name: 'stale trailing summary sequence guard removed', file: 'mail-panel.mjs', before: "hintSeq === startedHintSeq && typeof window !== 'undefined'", after: "typeof window !== 'undefined'", pattern: 'U2 stale trailing', marker: 'R2_PROBE_TRAILING_STALE_CLEARS_BADGE'},
   {name: 'trailing read reverts to full snapshot', file: 'mail-panel.mjs', before: 'if (follow) await load({trailing: true, mailOnly: true});', after: 'if (follow) await load({trailing: true});', pattern: 'U2 in-flight', marker: 'U2_TRAILING_MAIL_SECTIONS'},

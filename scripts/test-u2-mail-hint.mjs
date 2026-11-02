@@ -204,7 +204,7 @@ test('U2 attachment scope survives equivalent owner SQL formatting in hint and f
     const attachmentQueries = queries.filter(query => query.includes('FROM g8l_mail_attachment a JOIN'));
     assert.equal(attachmentQueries.length, 1);
     const query = attachmentQueries[0];
-    assert.match(query, /m\.dest_char_id\s*=\s*7\b/);
+    assert.match(query, /WHERE m\.dest_char_id = 7\b/, 'equivalent owner formatting is exercised');
     assert.match(query, /c\.char_id=7 AND c\.account_id=8/);
     assert.match(query, /m\.mail_id IN \(31,18446744073709551615\)/, 'U2_ATTACHMENT_PAGE_SCOPE');
     assert.match(query, /LIMIT 100 OFFSET 0;/, 'attachment offset is independent of mail pagination');
@@ -222,7 +222,7 @@ test('U2 attachment query validates bounded decimal mailIds without numeric prec
   assert.doesNotMatch(query(null), /m\.mail_id IN|AND 1=0/, 'omitted scope retains the existing query contract');
   assert.match(query(Array.from({length: 100}, (_, i) => String(i + 1))), /LIMIT 100 OFFSET 0;/);
   for (const mailIds of ['31', [31], [null], [{}], [''], ['1 OR 1=1'], ['1,2'], ['-1'], ['1.2'], ['9'.repeat(21)], Array(101).fill('31')]) {
-    assert.throws(() => query(mailIds), {message: 'MAIL_ID_INVALID'});
+    assert.throws(() => query(mailIds), {message: 'MAIL_ID_INVALID'}, 'U2_QUERY_INVALID_MAIL_IDS');
   }
   assert.throws(() => auctionReadQuery(account, 'attachments', {limit: 101}), {message: 'AUCTION_READ_INVALID'});
 });
