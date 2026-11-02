@@ -22,7 +22,7 @@ class Element extends EventTarget {
 function rig(t, {panel = false, auction = false} = {}) {
   t.mock.timers.enable({apis: ['setTimeout']});
   const elements = new Map(['#game', '#mainMailBadge', '#mailPanel', '#mail', '#auction', '#panel', '#sheetBody', '#sheetTitle', '#sheet', '.preview-note', '#closeBtn'].map(k => [k, new Element()]));
-  let opened = false;
+  let opened = false, snapshotRead = () => response(snapshot());
   const document = new EventTarget(); document.body = new Element(); document.hidden = true;
   document.createElement = () => new Element(); document.querySelectorAll = () => [];
   document.querySelector = selector => selector === '#mail.active' ? opened ? elements.get('#mail') : null : selector === '#mailPanel' && !panel ? null : elements.get(selector) ?? null;
@@ -34,7 +34,7 @@ function rig(t, {panel = false, auction = false} = {}) {
       if (url === '/api/auction/mail/summary') return response({count: 0, unread: 0});
       if (url === '/api/preferences') return response({preferences: {}});
       if (url.startsWith('/api/state-stream?')) return new Response(new ReadableStream());
-      assert.match(url, /^\/api\/auction\/snapshot\?filter=/); return response(snapshot());
+      assert.match(url, /^\/api\/auction\/snapshot\?filter=/); return snapshotRead(url);
     }};
   const saved = new Map(Object.keys(values).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   for (const [key, value] of Object.entries(values)) Object.defineProperty(globalThis, key, {value, writable: true, configurable: true});
@@ -44,7 +44,9 @@ function rig(t, {panel = false, auction = false} = {}) {
     for (const [key, descriptor] of saved) { if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete globalThis[key]; }
   });
   const emit = detail => window.dispatchEvent(new CustomEvent('native:mail', {detail}));
-  return {document, window, requests, elements, streams, emit, open(value) {opened = value; document.hidden = false;},
+  return {document, window, requests, elements, streams, emit, read(fn) {snapshotRead = fn;},
+    clickMail() { const event = new Event('click'); Object.defineProperty(event, 'target', {value: {closest: selector => selector === '[data-tab="mail"]'}}); document.dispatchEvent(event); },
+    open(value) {opened = value; document.hidden = false;},
     async load() {
       if (auction) {
         // Use the real service consumer with an in-memory transport, not a second runtime.
@@ -60,6 +62,23 @@ function rig(t, {panel = false, auction = false} = {}) {
       }
     }};
 }
+
+test('U2 in-flight hints merge into exactly one trailing read without a timer or loop', async t => {
+  const h = rig(t, {panel: true}); await import('../ops/ro-stack/dashboard/command-tracking.js'); await h.load(); h.open(true);
+  const pending = [];
+  h.read(() => new Promise(resolve => pending.push(resolve)));
+  h.clickMail(); await flush(); assert.equal(h.requests.length, 1);
+  h.emit({cid: 7, mid: '1'}); h.emit({cid: 7, lost: 2});
+  t.mock.timers.tick(100); await flush(); assert.equal(h.requests.length, 1);
+  pending.shift()(response(snapshot())); await flush();
+  assert.equal(h.requests.length, 2, 'U2_INFLIGHT_TRAILING_READ');
+  // Even hints arriving in the supplemental read cannot form a read loop.
+  h.emit({cid: 7, mid: '2'}); t.mock.timers.tick(100); await flush();
+  pending.shift()(response({...snapshot(), mailSummary: [{count: 2, unread: 2}]})); await flush();
+  t.mock.timers.tick(60_000); await flush();
+  assert.equal(h.requests.length, 2, 'U2_TRAILING_BOUNDED');
+  assert.match(h.elements.get('#mailPanel').querySelector('.mail-toolbar').children[0].textContent, /2 封信/);
+});
 
 test('U2 mid hint lights badge, dispatches summary, and repeated hints never add counts or GET', async t => {
   const h = rig(t); await h.load(); const summaries = [];
