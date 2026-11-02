@@ -51,6 +51,7 @@ function Initialize-MapConfFiles {
     $Files.Add($file)
     Assert-MapConfPath $file.staged_path -AllowMissingLeaf
     [IO.File]::Copy($source,$file.staged_path,$false)
+    [IO.File]::SetAttributes($file.staged_path,([IO.File]::GetAttributes($file.staged_path) -band (-bnot [IO.FileAttributes]::ReadOnly)))
     if((Get-FileHash -LiteralPath $file.staged_path -Algorithm SHA256).Hash -ine $file.new_sha256){throw 'CONF_STAGED_HASH_MISMATCH'}
   }
 }
@@ -64,7 +65,8 @@ function Restore-MapConfFiles {
     try{
       Assert-MapConfPath $file.target_path;Assert-MapConfPath $file.backup_path
       if((Get-FileHash -LiteralPath $file.backup_path -Algorithm SHA256).Hash -ine $file.old_sha256){throw 'CONF_RECOVERY_BACKUP_HASH_MISMATCH'}
-      $file.restore_pending=$file.target_path+'.'+[guid]::NewGuid().ToString('N')+'.restore.pending'
+      # Replace consumed staging; reuse its preflight-proven path, not a longer name.
+      $file.restore_pending=$file.staged_path
       $file.failed_candidate_path=$file.target_path+'.'+[guid]::NewGuid().ToString('N')+'.failed'
       Assert-MapConfPath $file.restore_pending -AllowMissingLeaf
       Assert-MapConfPath $file.failed_candidate_path -AllowMissingLeaf
@@ -73,7 +75,9 @@ function Restore-MapConfFiles {
       [IO.File]::Replace($file.restore_pending,$file.target_path,$file.failed_candidate_path)
       if((Get-FileHash -LiteralPath $file.target_path -Algorithm SHA256).Hash -ine $file.old_sha256){throw 'CONF_RECOVERY_HASH_MISMATCH'}
       $file.restored=$true
-    }catch{$errors.Add($_.Exception.Message)}
+    }catch{$errors.Add($_.Exception.Message)}finally{
+      try{Clear-MapConfPending -Files @($file)}catch{$errors.Add($_.Exception.Message)}
+    }
   }
   # Even an untouched or already-restored member must still match before old start.
   foreach($file in $Files){
@@ -107,12 +111,16 @@ function Replace-MapConfFiles {
 
 function Clear-MapConfPending {
   param([Collections.Generic.List[object]]$Files)
+  $errors=[Collections.Generic.List[string]]::new()
   foreach($file in $Files){
     foreach($path in @($file.staged_path,$file.restore_pending)){
       if($path){
-        Assert-MapConfPath $path -AllowMissingLeaf
-        if(Test-Path -LiteralPath $path){Remove-Item -LiteralPath $path}
+        try{
+          Assert-MapConfPath $path -AllowMissingLeaf
+          if(Test-Path -LiteralPath $path){Remove-Item -LiteralPath $path -Force}
+        }catch{$errors.Add($_.Exception.Message)}
       }
     }
   }
+  if($errors.Count){throw ('CONF_CLEANUP_FAILED:'+($errors -join ';'))}
 }

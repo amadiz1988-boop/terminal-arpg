@@ -42,6 +42,7 @@ manifest 格式（下列 SHA 為佔位，不可用於部署）：
 - preflight 先驗候選 SHA，複製至 target 同目錄唯一 `.pending` 再驗 SHA，記下舊 SHA。`-Action preflight` 使用同樣 conf stage 檢查，但不停止／啟動 map，返回後清除 pending；此新增選項的 preflight 不是零寫入檢查。不帶選項的唯讀 preflight 保持原樣。
 - restart 在停止前完成 stage；`replace` 階段沿用 `Wait-MapVacant`，舊 map 退出、5122 釋放、task Ready 後才換 exe 及逐檔 `[IO.File]::Replace`。每檔留唯一 `.bak`；第二檔失敗時，在拋錯進既有 recovery 前先反序還原已換 conf。沒有另開熱換路徑或第二個停機區間。
 - start／ready 失敗仍走既有 graceful-stop → recovery vacancy → restore → old start。conf restore 嘗試所有已換檔，即使一檔失敗也嘗試其他檔及 exe；全部 conf（含未換及已回退檔）與 exe 舊 hash 相符才允許 recovery start，否則 `recovery=FAILED` 並保留備份，不啟動混合組。`.bak` 不消耗，回退後保留 `.failed`；conf 備份不跟 exe 的 newest-2 自動修剪，以免破壞整組證據。
+- owned pending 清除 ReadOnly 位元，不改候選來源屬性；回退重用已在 preflight 成功建立的 staging 路徑，避免回退才需要更長檔名。每次回退嘗試均清理自己的暫存檔；清理一檔失敗仍嘗試其餘 conf 與 exe pending，最後以 cleanup_error 回報，不把無法清理偽裝成功。
 - receipt 僅在提供此參數時新增 `conf_files` 陣列，每檔有 `target_path`、`old_sha256`、`new_sha256`、`backup_path`、`staged_path`、`replaced`、`restored`，以及回退時的 `restore_pending`／`failed_candidate_path`。原始失敗仍以非零結束，不能把 `OLD_VERSION_READY` 當成候選部署成功。
 
 原廠對照：rAthena `athena-start:88–104` 的 restart 是 stop → 等 PID 全退 → start；換 bytes 必須放在同一停止空檔，本包不做熱換。親查唯讀 Native 快照 `588ac1b44ba5fe6d688c4111377c33b260c27e82`，腳本 blob `346fefdb797abad98aae60077f897cd60bf32f99`；此腳本沒有候選 hash／多檔交易或自動回退，Windows canonical task、安全條件及 conf 群組交易沿用本專案官方入口補齊。部署班已證明 commands 在 char 自動重連 ready 可重讀，另三檔為 lazy static，不能在舊 map 存活時預先覆寫。

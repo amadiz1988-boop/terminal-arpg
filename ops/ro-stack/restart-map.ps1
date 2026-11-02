@@ -253,10 +253,12 @@ try {
       Unregister-ScheduledTask -TaskName $s.name -Confirm:$false -ErrorAction Stop
       if(Test-Path -LiteralPath $s.result){Remove-Item -LiteralPath $s.result}
     }
-    if($CandidateConfManifest){Clear-MapConfPending -Files $confFiles}
+    $confCleanupError=$null
+    if($CandidateConfManifest){try{Clear-MapConfPending -Files $confFiles}catch{$confCleanupError=$_}}
     foreach($pending in @($staged,$info.restore_pending)){
       if($pending -and (Test-Path -LiteralPath $pending)){Remove-Item -LiteralPath $pending}
     }
+    if($confCleanupError){throw $confCleanupError}
   }catch{$info.ready=$false;$info.cleanup_error=$_.Exception.Message;throw}finally{
     if($lock){
       try{
