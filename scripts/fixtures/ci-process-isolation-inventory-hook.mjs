@@ -13,7 +13,7 @@ function Get-ContaminatedInventory {
   if ($Filter -ne ('ParentProcessId='+$env:G211_WAIT_PID)) { return $rows }
   foreach($row in $rows) {
     $created=$row.CreationDate.ToUniversalTime()
-    if ($created -lt [DateTime]::Parse($env:G211_WAIT_START).ToUniversalTime()) { continue }
+    if ($created -lt [DateTime]::Parse($env:G211_WAIT_START).ToUniversalTime() -or $created -gt [DateTime]::Parse($env:G211_WAIT_EXIT).ToUniversalTime()) { continue }
     $p=[Diagnostics.Process]::GetProcessById([int]$row.ProcessId)
     [void]$p.Handle
     if ($p.StartTime.ToUniversalTime().ToString('yyyyMMddHHmmssffffff') -eq $created.ToString('yyyyMMddHHmmssffffff')) {
