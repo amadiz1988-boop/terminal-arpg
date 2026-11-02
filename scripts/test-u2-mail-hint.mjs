@@ -110,3 +110,44 @@ test('U2 open panel debounces hints into exactly one load; closed panel performs
   h.open(false); h.emit({cid: 7, mid: '3'}); t.mock.timers.tick(1000); await flush();
   assert.equal(h.requests.length, 1, 'previously opened is not currently open');
 });
+
+for (const ended of ['closed', 'hidden', 'pagehide', 'writer']) test(`U2 queued hint cannot read after ${ended}`, async t => {
+  const h = rig(t, {panel: true}); await import('../ops/ro-stack/dashboard/command-tracking.js'); await h.load(); h.open(true);
+  h.emit({cid: 7, mid: '3'});
+  if (ended === 'closed') h.open(false);
+  if (ended === 'hidden') h.document.hidden = true;
+  if (ended === 'pagehide') h.window.dispatchEvent(new Event('pagehide'));
+  if (ended === 'writer') globalThis.stateWriter = {token: () => 'replacement', isCurrent: () => true};
+  t.mock.timers.tick(1000); await flush();
+  assert.equal(h.requests.length, 0, 'U2_STALE_HINT_ZERO_GET');
+});
+
+test('U2 open panel ignores other characters and malformed hints; snapshot/summary do not GET', async t => {
+  const h = rig(t, {panel: true}); await import('../ops/ro-stack/dashboard/command-tracking.js'); await h.load(); h.open(true);
+  h.emit({cid: 8, mid: '3'}); h.emit({cid: 7, mid: {}}); h.emit({cid: 7, mid: 'x'});
+  h.emit({characterId: 7, snapshot: snapshot(), mid: '3'}); h.emit({cid: 7, summary: {count: 0, unread: 0}, mid: '3'});
+  t.mock.timers.tick(1000); await flush(); assert.equal(h.requests.length, 0);
+  h.emit({characterId: 7, mid: '3'}); t.mock.timers.tick(100); await flush();
+  assert.equal(h.requests.length, 1, 'legacy characterId is still accepted');
+});
+
+test('U2 auction live consumes mid/lost hints through real service mail events without GET', async t => {
+  const h = rig(t, {auction: true}); await h.load();
+  assert.equal(h.streams.length, 1);
+  const client = h.window.AUCTION_LIVE.client, before = h.requests.length;
+  let updates = 0; h.window.addEventListener('auction:native-update', () => updates++);
+  const emit = data => { const event = new Event('mail'); event.data = JSON.stringify({cid: 7, ...data}); h.streams[0].dispatchEvent(event); };
+  emit({mid: '2'});
+  assert.equal(client.raw.mailSummary[0].unread, 1, 'U2_AUCTION_MID'); assert.equal(updates, 1);
+  emit({mid: '2'}); emit({lost: 2});
+  assert.equal(client.raw.mailSummary[0].count, 1); assert.equal(client.raw.mailSummary[0].unread, 1);
+  emit({snapshot: {...snapshot(), revision: 11, mailSummary: [{count: 5, unread: 2, unclaimed: 3}]}, mid: '3'});
+  assert.equal(client.raw.revision, 11); assert.deepEqual(client.raw.mailSummary, [{count: 5, unread: 2, unclaimed: 3}]);
+  emit({mid: '4'}); assert.equal(client.raw.mailSummary[0].count, 5); assert.equal(client.raw.mailSummary[0].unclaimed, 3);
+  emit({summary: {count: 0, unread: 0}, mid: '4'});
+  assert.equal(client.raw.mailSummary[0].count, 0); assert.equal(client.raw.mailSummary[0].unread, 0);
+  emit({lost: 1}); assert.equal(client.raw.mailSummary[0].unread, 1, 'U2_AUCTION_LOST');
+  const updated = updates;
+  emit({mid: {}}); emit({mid: 'x'}); emit({cid: 8, mid: '3'}); assert.equal(updates, updated);
+  assert.equal(h.requests.length, before, 'U2_AUCTION_ZERO_GET');
+});
