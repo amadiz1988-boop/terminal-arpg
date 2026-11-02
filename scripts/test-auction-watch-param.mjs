@@ -142,6 +142,6 @@ for (const mutant of mutants) test(`watch mutation kills ${mutant.name}`, {timeo
   const result = run(mutant.changes, mutant.pattern);
   const output = result.stdout + result.stderr;
   assert.ifError(result.error); assert.equal(result.status, 1, output);
-  assert.doesNotMatch(output, /WATCH_MUTATION_ANCHOR|SyntaxError|ReferenceError|timed out|cancelled/);
+  assert.doesNotMatch(output, /WATCH_MUTATION_ANCHOR|SyntaxError|ReferenceError|timed out|cancelled [1-9]/);
   assert.match(output, new RegExp(mutant.marker));
 });

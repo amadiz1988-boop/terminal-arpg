@@ -1,4 +1,4 @@
-import { auctionReadQuery, decodeAuctionRows, MAX_AUCTION_READ_ROWS } from './auction-read-model.mjs';
+import { auctionReadQuery, decodeAuctionRows, MAX_AUCTION_READ_ROWS, MAX_AUCTION_WATCH_TARGETS } from './auction-read-model.mjs';
 import { getRoAssetPublicSnapshot } from './ro-asset-resolver.mjs';
 import { createAuctionWebStore, createAuctionWebHandlers } from './auction-web-store.mjs';
 import { createWebOwnCommandAdmission, webOwnRefuse } from './web-own-command-admission.mjs';
@@ -89,11 +89,9 @@ export function createAuctionService({ sql, pool, character, wake, push, executo
       const watchListings = [], watchOrders = [];
       for (const kind of ['market', 'orders']) {
         const targets = watches.filter((w) => w.kind === kind).map((w) => String(w.id));
-        if (targets.some((id) => !/^[0-9]+$/.test(id)) || targets.length > 10) error('WATCH_READ_INVALID');
+        if (targets.length > MAX_AUCTION_WATCH_TARGETS) error('WATCH_READ_INVALID');
         if (!targets.length) continue;
-        const alias = kind === 'market' ? 'l' : 'o', key = kind === 'market' ? 'listing_id' : 'order_id';
-        const query = auctionReadQuery(account, kind === 'market' ? 'myListings' : 'myOrders', { limit: MAX_AUCTION_READ_ROWS })
-          .replace(kind === 'market' ? `l.seller_char_id=${cid} AND l.seller_account_id=${aid}` : `o.buyer_char_id=${cid} AND o.buyer_account_id=${aid}`, `${alias}.${key} IN (${targets.join(',')})`);
+        const query = auctionReadQuery(account, kind === 'market' ? 'myListings' : 'myOrders', { limit: MAX_AUCTION_READ_ROWS, watchIds: targets });
         const watched = await rows(query);
         watched.forEach((row) => { if (!row.own) delete row.depositRemaining; });
         (kind === 'market' ? watchListings : watchOrders).push(...watched);
