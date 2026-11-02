@@ -43,7 +43,20 @@ manifest 格式（下列 SHA 為佔位，不可用於部署）：
 - restart 在停止前完成 stage；`replace` 階段沿用 `Wait-MapVacant`，舊 map 退出、5122 釋放、task Ready 後才換 exe 及逐檔 `[IO.File]::Replace`。每檔留唯一 `.bak`；第二檔失敗時，在拋錯進既有 recovery 前先反序還原已換 conf。沒有另開熱換路徑或第二個停機區間。
 - start／ready 失敗仍走既有 graceful-stop → recovery vacancy → restore → old start。conf restore 嘗試所有已換檔，即使一檔失敗也嘗試其他檔及 exe；全部 conf（含未換及已回退檔）與 exe 舊 hash 相符才允許 recovery start，否則 `recovery=FAILED` 並保留備份，不啟動混合組。`.bak` 不消耗，回退後保留 `.failed`；conf 備份不跟 exe 的 newest-2 自動修剪，以免破壞整組證據。
 - owned pending 清除 ReadOnly 位元，不改候選來源屬性；回退重用已在 preflight 成功建立的 staging 路徑，避免回退才需要更長檔名。每次回退複製前及嘗試結束均安全清理自己的暫存檔，使前次清理被鎖阻擋、其後釋鎖時仍可重試；清理一檔失敗仍嘗試其餘 conf 與 exe pending，最後以 cleanup_error 回報，不把無法清理偽裝成功。
-- receipt 僅在提供此參數時新增 `conf_files` 陣列，每檔有 `target_path`、`old_sha256`、`new_sha256`、`backup_path`、`staged_path`、`replaced`、`restored`，以及回退時的 `restore_pending`／`failed_candidate_path`。原始失敗仍以非零結束，不能把 `OLD_VERSION_READY` 當成候選部署成功。
+- receipt 僅在提供此參數時新增 `conf_files` 陣列，每檔有 `target_path`、`old_sha256`、`new_sha256`、`backup_path`、`staged_path`、`replaced`、`restored`，以及回退時的 `restore_pending`／`failed_candidate_path`。完成 staging 後、停止前先發布整組計畫（含 exe backup 路徑），finally 再更新；使用同目錄暫存、Flush(true) 及原子換檔，避免更新途中破壞先前 receipt。未帶參數的 receipt 寫法與流程不變。原始失敗仍以非零結束，不能把 `OLD_VERSION_READY` 當成候選部署成功。
+- Windows ReplaceFile 的 1177（ERROR_UNABLE_TO_MOVE_REPLACEMENT_2）可能已把 target 改名為 backup，尚未搬入 staged。回退除 `replaced` 旗標外也檢查 backup；核對舊 SHA 後，target 缺失則以已驗 hash 的自有 pending Move 回原位，target 存在則 Replace，保留 backup。inline 回退也失敗時，`error` 與 `phases.replace.error` 同時保留原始原因及 `INLINE_RESTORE_FAILED` 原因。
+
+### 硬殺／斷電後的人工收斂（不自動恢復）
+
+多檔不是跨檔原子交易。PowerShell 被硬殺、Ctrl+C 或斷電可能留下新 exe／混合 conf；沒有常駐修復或開機自動收斂。下列步驟必須由另獲正式操作授權的部署者執行，本包未實際操作：
+
+1. 先防止 canonical task／開機觸發器自動啟動，依 runtime-guard 盤點。若 map 已啟動，走既有核對身分的優雅停止；等 PID 全退、5122 釋放、task Ready，持有 lifecycle.lock 後才換任何 bytes。停不下來或身分不符就停止，不能強殺。
+2. 從本次 `.local/ro-stack/logs/<EvidenceName>-<GUID>.json` 取得計畫，依任務／時間／target 清單確認是本次操作。只解析 receipt，不讀 conf 內容。exe 使用 `native_path`、`old_sha256`、`backup_path`；逐個 conf 使用 `conf_files[].target_path`、`old_sha256`、`backup_path`。硬殺前的旗標可能尚未更新，**以磁碟存在性和 hash 為準，不能用 .bak mtime 猜世代**。
+3. 在相同路徑／reparse 守門下逐檔核 hash：target 已等於 old SHA 就保留（即使 backup 尚未建立）；否則 backup 必須存在且等於 old SHA。任何 backup 缺失、hash 不符、receipt 遺失／無法解析，均停下交中控，不猜其他備份、不啟動混合組。conf-only 沒有 exe backup 時，exe 必須仍等於 receipt 的 old SHA。
+4. 對需要還原的檔，把 receipt 指定的 backup 複製到同目錄唯一 `.manual.pending`，只清除這個副本的 ReadOnly 位元，驗副本 SHA 等於 old SHA。target 存在時用 `[IO.File]::Replace(pending,target,唯一.failed)`；1177 留下 target 缺失時用 `[IO.File]::Move(pending,target)`。保留原 backup，不直接消耗它。每檔動作後再核 old SHA；失敗就保持停機，保留證據。
+5. **整組 conf 和 exe 全部再次符合各自 old SHA** 才清理本次自有 pending，依既有 canonical task 啟動／ready 契約核對新 PID、路徑、世代、5122、char 連線及 item total；保存人工操作 log 與原 receipt，再恢復原觸發器設定。map 已停時不能直接重跑 restart-map（入口要求舊 map 存活）。
+
+receipt 的先行發布減少計畫只存在記憶體的風險，但不是硬體斷電持久性或跨檔原子性的保證；儲存裝置損壞仍按第 3 步停報。Windows 檔案狀態依據：[ReplaceFileW](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-replacefilew)。
 
 原廠對照：rAthena `athena-start:88–104` 的 restart 是 stop → 等 PID 全退 → start；換 bytes 必須放在同一停止空檔，本包不做熱換。親查唯讀 Native 快照 `588ac1b44ba5fe6d688c4111377c33b260c27e82`，腳本 blob `346fefdb797abad98aae60077f897cd60bf32f99`；此腳本沒有候選 hash／多檔交易或自動回退，Windows canonical task、安全條件及 conf 群組交易沿用本專案官方入口補齊。部署班已證明 commands 在 char 自動重連 ready 可重讀，另三檔為 lazy static，不能在舊 map 存活時預先覆寫。
 

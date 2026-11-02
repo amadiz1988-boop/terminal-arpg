@@ -1,4 +1,15 @@
 # Hash-only conf transaction, called by restart-map inside its existing lifecycle lock.
+function Write-MapConfReceipt {
+  param([string]$Path,$Receipt)
+  $pending=$Path+'.pending'
+  try{
+    $bytes=[Text.UTF8Encoding]::new($false).GetBytes(($Receipt|ConvertTo-Json -Depth 8))
+    $stream=[IO.File]::Open($pending,'CreateNew','Write','None')
+    try{$stream.Write($bytes,0,$bytes.Length);$stream.Flush($true)}finally{$stream.Dispose()}
+    if(Test-Path -LiteralPath $Path){[IO.File]::Replace($pending,$Path,[NullString]::Value)}else{[IO.File]::Move($pending,$Path)}
+  }finally{if(Test-Path -LiteralPath $pending){Remove-Item -LiteralPath $pending -Force}}
+}
+
 function Assert-MapConfPath {
   param([string]$Path,[switch]$AllowMissingLeaf)
   $full=[IO.Path]::GetFullPath($Path)
@@ -61,9 +72,11 @@ function Restore-MapConfFiles {
   $errors=[Collections.Generic.List[string]]::new()
   for($i=$Files.Count-1;$i -ge 0;$i--){
     $file=$Files[$i]
-    if(-not $file.replaced -or $file.restored){continue}
+    if($file.restored){continue}
+    # ReplaceFile error 1177 can leave only the backup before replaced is set.
+    if(-not $file.replaced -and -not (Test-Path -LiteralPath $file.backup_path)){continue}
     try{
-      Assert-MapConfPath $file.target_path;Assert-MapConfPath $file.backup_path
+      Assert-MapConfPath $file.target_path -AllowMissingLeaf;Assert-MapConfPath $file.backup_path
       if((Get-FileHash -LiteralPath $file.backup_path -Algorithm SHA256).Hash -ine $file.old_sha256){throw 'CONF_RECOVERY_BACKUP_HASH_MISMATCH'}
       # Replace consumed staging; reuse its preflight-proven path, not a longer name.
       $file.restore_pending=$file.staged_path
@@ -73,7 +86,11 @@ function Restore-MapConfFiles {
       Assert-MapConfPath $file.failed_candidate_path -AllowMissingLeaf
       [IO.File]::Copy($file.backup_path,$file.restore_pending,$false)
       if((Get-FileHash -LiteralPath $file.restore_pending -Algorithm SHA256).Hash -ine $file.old_sha256){throw 'CONF_RECOVERY_STAGED_HASH_MISMATCH'}
-      [IO.File]::Replace($file.restore_pending,$file.target_path,$file.failed_candidate_path)
+      if(Test-Path -LiteralPath $file.target_path){
+        [IO.File]::Replace($file.restore_pending,$file.target_path,$file.failed_candidate_path)
+      }else{
+        [IO.File]::Move($file.restore_pending,$file.target_path)
+      }
       if((Get-FileHash -LiteralPath $file.target_path -Algorithm SHA256).Hash -ine $file.old_sha256){throw 'CONF_RECOVERY_HASH_MISMATCH'}
       $file.restored=$true
     }catch{$errors.Add($_.Exception.Message)}finally{
@@ -105,7 +122,9 @@ function Replace-MapConfFiles {
     }
   }catch{
     $failure=$_
-    Restore-MapConfFiles -Files $Files
+    try{Restore-MapConfFiles -Files $Files}catch{
+      throw ($failure.Exception.Message+';INLINE_RESTORE_FAILED:'+$_.Exception.Message)
+    }
     throw $failure
   }
 }

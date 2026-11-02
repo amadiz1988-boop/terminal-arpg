@@ -80,6 +80,12 @@ try {
     [IO.File]::Copy((Resolve-Path -LiteralPath $CandidatePath).Path,$staged,$false)
     if((Get-FileHash -LiteralPath $staged -Algorithm SHA256).Hash -ine $CandidateSha256){throw 'STAGED_CANDIDATE_HASH_MISMATCH'}
   }
+  if($CandidateConfManifest){
+    if($staged){$info.backup_path=$mapExe+'.'+[guid]::NewGuid().ToString('N')+'.bak'}
+    $info.receipt_path=$receiptPath
+    # Publish the whole recovery plan before stopping or changing any target.
+    Write-MapConfReceipt -Path $receiptPath -Receipt $info
+  }
   # Real AttachConsole/isolation probe under the existing task identity/session 0.
   $info.console_probe=Invoke-Phase 'console_probe' {param($pw);Request-MapSignal $old -ProbeOnly}
   $watch.Start()
@@ -119,7 +125,7 @@ try {
     if((Get-FileHash -LiteralPath $mapExe -Algorithm SHA256).Hash -ine $oldHash){throw 'OLD_EXE_CHANGED'}
     if($staged){
       if((Get-FileHash -LiteralPath $staged -Algorithm SHA256).Hash -ine $CandidateSha256){throw 'STAGED_CANDIDATE_HASH_MISMATCH'}
-      $info.backup_path=$mapExe+'.'+[guid]::NewGuid().ToString('N')+'.bak'
+      if(-not $CandidateConfManifest){$info.backup_path=$mapExe+'.'+[guid]::NewGuid().ToString('N')+'.bak'}
       [IO.File]::Replace($staged,$mapExe,$info.backup_path)
       # File.Replace keeps the old exe's own timestamps; stamp retirement time so the newest-2 retention can order backups.
       [IO.File]::SetLastWriteTimeUtc($info.backup_path,[datetime]::UtcNow)
@@ -263,7 +269,9 @@ try {
     if($lock){
       try{
         $info.receipt_path=$receiptPath
-        [IO.File]::WriteAllText($receiptPath,($info|ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false))
+        if($CandidateConfManifest){Write-MapConfReceipt -Path $receiptPath -Receipt $info}else{
+          [IO.File]::WriteAllText($receiptPath,($info|ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false))
+        }
       }finally{$lock.Dispose()}
     }
   }

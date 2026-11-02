@@ -249,18 +249,18 @@ try{
       'none' {@('lib','# Hash-only conf transaction,','# Hash-only conf transaction,')}
       'R-before-vacant' {@('main','    Wait-MapVacant $pw',"    Replace-MapConfFiles -Files `$confFiles`n    Wait-MapVacant `$pw")}
       'R-in-old-exit' {@('main',"    `$info.milestones.old_exit=[datetime]::UtcNow.ToString('o')","    Replace-MapConfFiles -Files `$confFiles`n    `$info.milestones.old_exit=[datetime]::UtcNow.ToString('o')")}
-      'R-no-staged-hash' {@('lib',"    if((Get-FileHash -LiteralPath `$file.staged_path -Algorithm SHA256).Hash -ine `$file.new_sha256){throw 'CONF_STAGED_HASH_MISMATCH'}",'')}
+      'R-no-staged-hash' {@('lib',"`n    if((Get-FileHash -LiteralPath `$file.staged_path -Algorithm SHA256).Hash -ine `$file.new_sha256){throw 'CONF_STAGED_HASH_MISMATCH'}",'')}
       'R-no-old-hash' {@('lib',"if((Get-FileHash -LiteralPath `$file.target_path -Algorithm SHA256).Hash -ine `$file.old_sha256){throw 'CONF_OLD_HASH_CHANGED'}",'')}
       'R-no-backup-hash' {@('lib',"if((Get-FileHash -LiteralPath `$file.backup_path -Algorithm SHA256).Hash -ine `$file.old_sha256){throw 'CONF_RECOVERY_BACKUP_HASH_MISMATCH'}",'')}
       'R-no-group-check' {@('lib',"if((Get-FileHash -LiteralPath `$file.target_path -Algorithm SHA256).Hash -ine `$file.old_sha256){throw 'CONF_RECOVERY_GROUP_HASH_MISMATCH'}",'')}
       'R-flag-only-restore' {@('lib','if(-not $file.replaced -and -not (Test-Path -LiteralPath $file.backup_path)){continue}','if(-not $file.replaced){continue}')}
       'R-no-missing-restore' {@('lib','[IO.File]::Move($file.restore_pending,$file.target_path)','# mutated: missing target not restored')}
       'R-lose-original-error' {@('lib',"throw (`$failure.Exception.Message+';INLINE_RESTORE_FAILED:'+`$_.Exception.Message)",'throw')}
-      'R-no-journal' {@('main','    [IO.File]::WriteAllText($receiptPath,($info|ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false))','    # mutated: omit durable plan')}
+      'R-no-journal' {@('main',"`n    Write-MapConfReceipt -Path `$receiptPath -Receipt `$info","`n    # mutated: omit durable plan")}
 
       'omit-group' {@('main','if($CandidateConfManifest){Replace-MapConfFiles -Files $confFiles}','')}
       'early-group' {@('main',"  # Real AttachConsole/isolation probe",'  Replace-MapConfFiles -Files $confFiles'+"`n  # Real AttachConsole/isolation probe")}
-      'omit-inline-restore' {@('lib','    Restore-MapConfFiles -Files $Files','    # mutated: omit inline restore')}
+      'omit-inline-restore' {@('lib','try{Restore-MapConfFiles -Files $Files}catch{','try{}catch{')}
       'omit-recovery-restore' {@('main','if($CandidateConfManifest){try{Restore-MapConfFiles -Files $confFiles}catch{$confRestoreError=$_}}','')}
       'omit-exe-restore' {@('main','[IO.File]::Replace($info.restore_pending,$mapExe,$info.failed_candidate_path)','# mutated: omit exe restore')}
       'legacy-receipt' {@('main',"  if(`$CandidateConfManifest){`n    `$info.conf_files=`$confFiles", "  `$info.conf_files=`$confFiles`n  if(`$CandidateConfManifest){`n    `$info.conf_files=`$confFiles")}
