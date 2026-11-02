@@ -24,6 +24,12 @@ export function actionSegments(record) {
   };
 }
 
+export async function collectLatencySamples(runSample) {
+  const records = [];
+  for (let sample = 0; sample < 1; sample++) records.push(await runSample());
+  return records;
+}
+
 export function percentiles(values) {
   if (values.some(value => !Number.isFinite(value) || value < 0)) throw new Error('INVALID_LATENCY_SAMPLE');
   const sorted = [...values].sort((a, b) => a - b);
