@@ -187,6 +187,7 @@
     "scripts/test-kafra-ui-outcome.mjs",
     "scripts/test-local-admin-player-session.mjs",
     "scripts/test-main-baseline.mjs",
+    "scripts/test-notify-resource-cleanup.mjs",
     "scripts/test-odin-eye-fix-mutations.mjs",
     "scripts/test-pa-command-hint-mutations.mjs",
     "scripts/test-pa-command-hint.mjs",
