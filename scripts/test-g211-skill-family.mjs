@@ -387,6 +387,81 @@ test('revoked skill stages stay unavailable after matching heartbeat and ready-d
   assert.equal(fullTable.state().derived.skills.length, 1641);
   assert.equal(fullTable.state().derived.skills.some(row => row.id === 65000), false);
 });
+test('a later Native point field survives authority merges after an earlier explicit removal', {timeout: 10000}, () => {
+  const h = consumers(); h.send('full', {sk: sk([[1, 0, true]], true)});
+  assert.equal(h.state().derived.skillPoint, undefined);
+  h.send('delta', {skp: 4}, 2);
+  const body = h.client.authoritative({character: {charId: 7, skillPoint: 99}, derived: {skillPoint: 99}});
+  SD.removePaths(body, body.removed);
+  assert.equal(body.character.skillPoint, 4);
+  assert.equal(body.derived.skillPoint, 4);
+});
+test('numeric Native rows preserve learned hunt pickers and passive log presentation', {timeout: 60000}, async () => {
+  const {createRequire} = await import('node:module');
+  const {startServer, openPage, DESKTOP} = await import('./lib/top-bar-browser-checks.mjs');
+  const {chromium} = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright');
+  const server = await startServer(), browser = await chromium.launch();
+  try {
+    const page = await openPage(browser, server, DESKTOP);
+    const catalog = {jobs: {'0': {skills: [
+      {id: 5, handle: 'SM_BASH', name: '狂擊', maxLevel: 10, automationMode: 'attack'},
+      {id: 28, handle: 'AL_HEAL', name: '治癒術', maxLevel: 10, automationMode: 'selfRecovery'},
+      {id: 48, handle: 'TF_DOUBLE', name: '二刀連擊', maxLevel: 10},
+    ]}}};
+    await page.route('**/ro/data/skill-trees.json*', route => route.fulfill({json: catalog}));
+    await page.evaluate(async catalog => {
+      const {defaultCanonicalConfig} = await import('/config-schema.mjs');
+      await import('/hunt-settings.js'); skillTreeData = catalog;
+      lastState = {character: {charId: 7, classId: 0}, derived: {}};
+      stateDeltaClient.handle('full', {cid: 7, epoch: 'hunt', seq: 1, f: {sk: {reset: true, rows: [[5, 3, false], [28, 2, false], [48, 4, false]], removed: [], more: false}}});
+      await GhostIslandHuntSettings.mount(document.querySelector('#configEditor'), {getContext: huntSettingsContext,
+        adapter: {getConfig: async () => ({config: defaultCanonicalConfig(0), execution: {editable: true}})}});
+      document.querySelector('#configEditor [data-adv="combat"]').open = true;
+      renderEventDelta(['攻擊 波利 (1002) 造成 10*2 傷害'], true);
+    }, catalog);
+    assert.equal(await page.locator('#configEditor [data-sheet="attack"]').count(), 1, 'learned Native attack skill remains selectable');
+    assert.equal(await page.locator('#configEditor [data-sheet="recovery"]').count(), 1, 'learned Native recovery skill remains selectable');
+    await page.locator('#configEditor [data-sheet="attack"]').evaluate(node => node.click());
+    assert.equal(await page.locator('[data-pick="attack"][data-id="5"]').getAttribute('data-level'), '3');
+    await page.locator('[data-close-sheet]').evaluate(node => node.click());
+    await page.locator('#configEditor [data-sheet="recovery"]').evaluate(node => node.click());
+    assert.equal(await page.locator('[data-pick="recovery"][data-id="28"]').getAttribute('data-level'), '2');
+    assert.match(await page.locator('#log').textContent(), /二刀連擊觸發/);
+    assert.equal(await page.locator('#log .passive-proc').count(), 1);
+    assert.deepEqual(await page.evaluate(() => lastState.derived.skills), [
+      {id: 5, level: 3, up: false}, {id: 28, level: 2, up: false}, {id: 48, level: 4, up: false},
+    ], 'catalog presentation never alters the authoritative rows');
+    await page.close();
+  } finally { await browser.close(); await new Promise(resolve => server.close(resolve)); }
+});
+test('missing Native points render unavailable without inventing a point fact', {timeout: 60000}, async () => {
+  const {createRequire} = await import('node:module');
+  const {startServer, openPage, DESKTOP} = await import('./lib/top-bar-browser-checks.mjs');
+  const {chromium} = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright');
+  const server = await startServer(), browser = await chromium.launch();
+  try {
+    const page = await openPage(browser, server, DESKTOP);
+    const render = points => page.evaluate(points => {
+      lastState = {character: {charId: 7, classId: 0}, derived: {}};
+      if (points !== null) lastState.derived.skillPoint = points;
+      setCharacter(lastState.character, lastState.derived);
+      return {text: document.querySelector('#skillPoints').textContent, hasPoints: Object.hasOwn(lastState.derived, 'skillPoint')};
+    }, points);
+    assert.deepEqual(await render(null), {text: 'Skill Point —', hasPoints: false});
+    assert.deepEqual(await render(0), {text: 'Skill Point 0', hasPoints: true});
+    assert.deepEqual(await render(4), {text: 'Skill Point 4', hasPoints: true});
+    await page.close();
+  } finally { await browser.close(); await new Promise(resolve => server.close(resolve)); }
+});
+test('old Native without skills preserves cold body shape and has no redundant gap render', {timeout: 10000}, () => {
+  const fulls = [], applied = [];
+  const client = SD.createDeltaClient({getState: () => null, fullState: body => fulls.push(body), apply: body => applied.push(body), reconnect() {}});
+  client.handle('full', {cid: 7, epoch: 'old', seq: 1, f: {}, state: {character: {charId: 7}, n: 1}});
+  assert.deepEqual(fulls, [{character: {charId: 7}, n: 1}]);
+  client.handle('delta', {cid: 7, epoch: 'old', seq: 2, f: {}});
+  client.handle('delta', {cid: 7, epoch: 'old', seq: 4, f: {}});
+  assert.equal(applied.length, 2, 'already unready empty skills do not cause an extra model write');
+});
 test('explicit removed deletes exactly that id and delta replaces the entire row', {timeout: 10000}, () => {
   const h = consumers(); h.send('full', {sk: sk([[1, 0, true], [65000, 5, false]], true)});
   h.send('delta', {sk: sk([[65000, 0, true]], false, false, [1])}, 2);

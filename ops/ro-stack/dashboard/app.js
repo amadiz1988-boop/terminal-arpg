@@ -10,11 +10,16 @@ window.getServiceEntryIdentity = () => lastState?.character?.charId;
 window.getServiceEntryAudio = () => ({muted: !audioPrefs.soundEnabled || audioPrefs.muted, volume: audioPrefs.soundVolume / 100 * masterGain()});
 function masterGain() { return Math.max(0, Math.min(1, (audioPrefs.masterVolume ?? 100) / 100)); }
 let configEditorCharacterId = null;
+// Catalog handles are presentation metadata; Native ids, levels and up remain untouched.
+function skillPresentationRows() {
+  const catalog = new Map(Object.values(skillTreeData?.jobs ?? {}).flatMap(job => job.skills ?? []).map(skill => [Number(skill.id), skill.handle]));
+  return (lastState?.derived?.skills ?? []).map(row => ({...row, handle: catalog.get(row.id)}));
+}
 // Hunt Settings V3 replaces the generic config form; same /api/config contract.
 const huntSettingsContext = () => ({
   characterId: Number(lastState?.character?.charId),
   classId: Number(lastState?.derived?.jobId ?? lastState?.character?.classId ?? 0),
-  skills: lastState?.derived?.skills ?? [],
+  skills: skillPresentationRows(),
   inventory: lastState?.inventory ?? [],
 });
 function mountCharacterConfigEditor(characterId) {
@@ -3950,7 +3955,7 @@ function passiveProcName(line) {
   const hits = Number(line.match(/(?:\(Dmg: |造成 )[^)]+\*(\d+)(?:\)| 傷害)/)?.[1] ?? 0);
   if (!hits) return '';
   const learned = new Set(
-    (lastState?.derived?.skills ?? [])
+    skillPresentationRows()
       .filter((skill) => Number(skill.level) > 0)
       .map((skill) => skill.handle),
   );
@@ -5560,7 +5565,7 @@ function setCharacter(c, derived) {
     }),
   );
   $('#skillPoints').textContent =
-    `Skill Point ${derived?.skillPoint ?? c.skillPoint}`;
+    `Skill Point ${derived?.skillPoint ?? c.skillPoint ?? '—'}`;
   renderSkillTree(c, derived);
   renderJobChange(c, derived);
 }

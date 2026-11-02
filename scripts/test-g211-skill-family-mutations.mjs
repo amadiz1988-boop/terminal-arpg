@@ -14,6 +14,13 @@ function uiMutation(anchor, injected) {
     return text.replace(anchor, ${JSON.stringify(injected)}); }) {`;
 }
 const mutations = [
+  ['cold-shape-adds-empty-derived', "if (!['character', 'derived'].some(part => skillKeys.some(key => Object.hasOwn(body[part] ?? {}, key)))) return body;", "if (!['character', 'derived'].some(part => skillKeys.some(key => Object.hasOwn(body[part] ?? {}, key)))) return {...body, derived: body.derived ?? {}};", 'old Native without skills'],
+  ['unready-gap-extra-render', 'if (!clear && !wasReady) return;', 'void wasReady;', 'old Native without skills'],
+  ['unavailable-points-label', 'export async function startServer(transform = (_name, text) => text) {', uiMutation("derived?.skillPoint ?? c.skillPoint ?? '—'", 'derived?.skillPoint ?? c.skillPoint'), 'missing Native points render', '/top-bar-browser-checks.mjs'],
+  ['hunt-handle-presentation', 'export async function startServer(transform = (_name, text) => text) {', uiMutation('skills: skillPresentationRows(),', 'skills: lastState?.derived?.skills ?? [],'), 'numeric Native rows preserve', '/top-bar-browser-checks.mjs'],
+  ['passive-handle-presentation', 'export async function startServer(transform = (_name, text) => text) {', uiMutation('    skillPresentationRows()\n      .filter', '    (lastState?.derived?.skills ?? [])\n      .filter'), 'numeric Native rows preserve', '/top-bar-browser-checks.mjs'],
+  ['catalog-must-not-supply-levels', 'export async function startServer(transform = (_name, text) => text) {', uiMutation('({...row, handle: catalog.get(row.id)})', '({...row, level: 10, handle: catalog.get(row.id)})'), 'numeric Native rows preserve', '/top-bar-browser-checks.mjs'],
+  ['stale-point-tombstone', "!Object.hasOwn(path.length === 1 ? hot : hot[path[0]] ?? {}, path.at(-1))", 'true', 'a later Native point field'],
   ['fresh-client-replays-old-id', 'resume && !forceFull ? parseEventId(lastEventId) : null', '!forceFull ? parseEventId(lastEventId) : null', 'fresh and forceFull viewers', '/state-sse.mjs'],
   ['force-full-replays-old-id', 'resume && !forceFull ? parseEventId(lastEventId) : null', 'resume ? parseEventId(lastEventId) : null', 'fresh and forceFull viewers', '/state-sse.mjs'],
   ['ready-delta-overflow', 'if (size > 1641) return invalidate();', 'void 0;', 'revoked skill stages'],
@@ -53,18 +60,29 @@ const mutations = [
   ['lv-zero', 'stage.set(id, {id, level, up});', 'if (level > 0) stage.set(id, {id, level, up});', 'unknown numeric id'],
   ['early-commit', 'if (!value.more)', 'if (true)', 'fragments stay private'],
 ];
-for (const [name, from, to, caseName, target = '/dashboard/state-delta.js'] of mutations) test(`skill mutant ${name}`, {timeout: 120000}, () => {
+const controls = new Set();
+const childEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => key !== 'NODE_TEST_CONTEXT'));
+function runCase(caseName, hook) {
+  return spawnSync(process.execPath, ['--max-old-space-size=512', ...(hook ? ['--import', `data:text/javascript,${encodeURIComponent(hook)}`] : []),
+    '--test', '--test-reporter=tap', '--test-concurrency=1', '--test-timeout=60000', '--test-name-pattern', caseName,
+    new URL('./test-g211-skill-family.mjs', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')],
+    {encoding: 'utf8', timeout: 90000, maxBuffer: 2 * 1024 * 1024, env: childEnv});
+}
+for (const [name, from, to, caseName, target = '/dashboard/state-delta.js'] of mutations) test(`skill mutant ${name}`, {timeout: 240000}, () => {
+  if (!controls.has(caseName)) {
+    const control = runCase(caseName), output = control.stdout + control.stderr;
+    assert.ifError(control.error); assert.equal(control.status, 0, `unmutated control failed:\n${output}`);
+    assert.match(output, /# tests [1-9]\d*/, 'control must execute a test');
+    controls.add(caseName);
+    console.log(`control ${caseName}: passed`);
+  }
   const hook = `import {registerHooks} from 'node:module';
     registerHooks({load(url, context, next) { const result = next(url, context);
       if (url.endsWith(${JSON.stringify(target)})) {
         const source = String(result.source); if (source.split(${JSON.stringify(from)}).length !== 2) throw new Error('MUTATION_ANCHOR');
         return {...result, source: source.replace(${JSON.stringify(from)}, ${JSON.stringify(to)})};
       } return result; }});`;
-  const child = spawnSync(process.execPath, ['--max-old-space-size=512', '--import', `data:text/javascript,${encodeURIComponent(hook)}`,
-    '--test', '--test-concurrency=1', '--test-timeout=60000', '--test-name-pattern', caseName,
-    new URL('./test-g211-skill-family.mjs', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')],
-    {encoding: 'utf8', timeout: 90000, maxBuffer: 2 * 1024 * 1024,
-      env: Object.fromEntries(Object.entries(process.env).filter(([key]) => key !== 'NODE_TEST_CONTEXT'))});
+  const child = runCase(caseName, hook);
   const output = child.stdout + child.stderr;
   assert.ifError(child.error);
   assert.equal(child.status, 1, output);

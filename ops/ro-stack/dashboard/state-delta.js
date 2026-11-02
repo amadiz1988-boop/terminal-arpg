@@ -204,10 +204,13 @@
   const omit = (object, keys) => Object.fromEntries(Object.entries(object).filter(([key]) => !keys.includes(key)));
   const skillKeys = ['skills', 'skillsReady', 'basicSkillLevel', 'basicSkillUpgradable', 'skillPoint'];
   function withoutSkillFacts(body) {
-    return {...body, character: omit(body.character ?? {}, skillKeys), derived: omit(body.derived ?? {}, skillKeys)};
+    if (!['character', 'derived'].some(part => skillKeys.some(key => Object.hasOwn(body[part] ?? {}, key)))) return body;
+    const out = {...body};
+    for (const part of ['character', 'derived']) if (body[part]) out[part] = omit(body[part], skillKeys);
+    return out;
   }
   function skillAuthority(body, hot) {
-    const out = withoutSkillFacts(body), removed = [...(body.removed ?? [])];
+    const out = {character: {}, derived: {}, ...withoutSkillFacts(body)}, removed = [...(body.removed ?? [])];
     for (const part of ['character', 'derived']) for (const key of skillKeys) {
       if (Object.hasOwn(hot?.[part] ?? {}, key)) out[part][key] = hot[part][key];
       else removed.push([part, key]);
@@ -336,7 +339,9 @@
       removePaths(hot, partial.removed);
     };
     const revokeSkills = (clear = false) => {
-      const partial = projectSkills({character: {charId: cid}, derived: {}, partial: true}, skills.reset(clear));
+      const wasReady = skills.view().skillsReady, view = skills.reset(clear);
+      if (!clear && !wasReady) return;
+      const partial = projectSkills({character: {charId: cid}, derived: {}, partial: true}, view);
       if (clear) partial.removed.push(['character', 'skillPoint'], ['derived', 'skillPoint']);
       remember(partial); apply(partial, {type: 'resync', seq: last});
     };
@@ -381,6 +386,8 @@
           character: { ...body.character, ...Object.fromEntries(['map', 'x', 'y'].filter(key => Object.hasOwn(hot.character, key)).map(key => [key, hot.character[key]])) },
           derived: { ...body.derived, ...Object.fromEntries(['map', 'playerX', 'playerY', 'skills', 'skillsReady'].filter(key => Object.hasOwn(hot.derived, key)).map(key => [key, hot.derived[key]])) } };
         const result = { ...body, ...hot, partial: body.partial, character: { ...body.character, ...hot.character }, derived: { ...body.derived, ...hot.derived } };
+        result.removed = [...(body.removed ?? []), ...(hot.removed ?? [])].filter(path =>
+          !Object.hasOwn(path.length === 1 ? hot : hot[path[0]] ?? {}, path.at(-1)));
         if (hot.inventory) {
           const cold = new Map((body.inventory ?? []).map(item => [item.inventoryIndex, item]));
           result.inventory = hot.inventory.map(item => ({ ...(cold.get(item.inventoryIndex)?.itemId === item.itemId ? cold.get(item.inventoryIndex) : {}), ...item }));
