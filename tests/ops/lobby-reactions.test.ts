@@ -108,7 +108,7 @@ describe('the list and the default', () => {
   const listFlow = async ({page}: {page: Page}) => {
     await page.locator('.lobby-show').click();
     await page.locator('[data-lobby-mode-btn="npc"]').click();
-    assert.deepEqual(await page.locator('.lobby-item-label').allTextContents(), ['隨機', '美容', '組隊（即將開放）', '守護神（即將開放）'], 'categories, never character names');
+    assert.deepEqual(await page.locator('.lobby-item-label').allTextContents(), ['隨機', '美容', '組隊（即將開放）', '守護神（即將開放）', '卡普拉'], 'categories, never character names');
     assert.deepEqual(await page.locator('.lobby-item-tag').allTextContents(), [], 'categories are labels, not tags');
     await page.locator('[data-group="draconia"]').click();
     assert.deepEqual(await page.locator('.lobby-item-label').allTextContents(), ['Draconia', 'Draconia', 'Draconia'], 'v2, v3 and v4 side by side under one name');

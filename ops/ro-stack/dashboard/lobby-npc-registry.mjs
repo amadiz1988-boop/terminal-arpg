@@ -169,6 +169,7 @@ export const LOBBY_LIST = Object.freeze([
   Object.freeze({id: 'draconia', versions: Object.freeze(['draconia:v2', 'draconia:v3', 'draconia:v4'])}),
   Object.freeze({id: 'dracolina'}),
   Object.freeze({id: 'guardians'}),
+  Object.freeze({id: 'kafra'}),
 ]);
 // Version ids only: display names, posters, camera pivots and timing belong to the private manifest.
 const DRACONIA = Object.freeze(['draconia:v2', 'draconia:v3', 'draconia:v4']);
@@ -206,7 +207,7 @@ const GROUPS = Object.freeze({
   draconia: async () => ({label: '美容', versions: (await draconiaShowcases(await loadLayout(), DRACONIA)).map(version)}),
   dracolina: async () => ({label: '組隊（即將開放）', versions: (await draconiaShowcases(await loadLayout(), DRACOLINA)).map(version)}),
   guardians: async options => {
-    const groups = await listGroups([{id: 'sins'}, {id: 'cultures'}, {id: 'kafra'}], options);
+    const groups = await listGroups([{id: 'sins'}, {id: 'cultures'}], options);
     return {label: '守護神（即將開放）', groups, versions: groups.flatMap(group => group.versions)};
   },
   // One folder per culture; even a single character stays inside its folder.
