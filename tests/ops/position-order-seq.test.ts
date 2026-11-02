@@ -118,14 +118,14 @@ const mutations = [
   {name:'relay-delta-skips-merge', file:'/pa-live-projection.mjs', scenario:'B',
     from:'entry.f = mergeFields(entry.f, event.f);', to:'', assertion:'mirror-built full does not move the character back'},
   {name:'browser-no-old-seq-drop', file:'/state-delta.js', scenario:'D',
-    from:'epoch === data.epoch && data.seq < last', to:'epoch === data.epoch && false', assertion:'browser drops a full with an older seq'},
+    from:'epoch === data.epoch && cid === data.cid && data.seq <= last', to:'epoch === data.epoch && cid === data.cid && false', assertion:'browser drops a full with an older seq'},
   {name:'browser-seq-ignores-epoch', file:'/state-delta.js', scenario:'E',
-    from:'cid === data.cid && epoch === data.epoch && data.seq < last', to:'cid === data.cid && data.seq < last', assertion:'a new epoch restarts the seq'},
+    from:'epoch === data.epoch && cid === data.cid && data.seq <= last', to:'cid === data.cid && data.seq <= last', assertion:'a new epoch restarts the seq'},
   {name:'mirror-full-uses-old-seq', file:'/state-sse-helpers.mjs', scenario:'B',
     from:'epoch: mirror.epoch, seq: mirror.seq, ts:', to:'epoch: mirror.epoch, seq: mirror.seq - 1, ts:', assertion:'mirror-built full carries the mirror seq'},
   {name:'browser-keeps-position-by-pt', file:'/state-delta.js', scenario:'F',
-    from:"if (cid === data.cid && epoch === data.epoch && data.seq < last) return 'dup';",
-    to:"if (cid === data.cid && epoch === data.epoch && data.seq < last) return 'dup'; if (cid === data.cid && epoch === data.epoch && Number(data.pt) < 2000) return 'dup';",
+    from:"if (epoch === data.epoch && cid === data.cid && data.seq <= last) return data.seq === last ? 'full' : 'dup';",
+    to:"if (epoch === data.epoch && cid === data.cid && data.seq <= last) return data.seq === last ? 'full' : 'dup'; if (cid === data.cid && epoch === data.epoch && Number(data.pt) < 2000) return 'dup';",
     assertion:'clock went backwards: larger seq with smaller pt'},
 ];
 for (const mutation of mutations) it(`position order mutant killed: ${mutation.name}`, async () => {

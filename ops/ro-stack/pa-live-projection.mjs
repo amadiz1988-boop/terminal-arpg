@@ -51,7 +51,7 @@ export function createLiveProjection({ relay, clock = Date.now }) {
       const skill = entry?.skill ?? createSkillReducer();
       if (!consecutive) skill.reset(entry?.epoch !== event.epoch);
       if (Object.hasOwn(f, 'sk')) skill.accept(f.sk);
-      if (skill.repair() || (entry?.epoch === event.epoch && !consecutive && f.sk?.reset !== true)) relay?.requestSnapshot?.(cid);
+      if (Object.hasOwn(f, 'sk') && (skill.repair() || (entry?.epoch === event.epoch && !consecutive && f.sk?.reset !== true))) relay?.requestSnapshot?.(cid);
       delete f.sk; // Keep only normalized committed rows and the consumer-private stage.
       entries.set(cid, { epoch: event.epoch, seq: event.seq, f, skill, updatedAt: event.updatedAt, changedAt: { ...event.changedAt }, sentAt: { ...event.sentAt } });
       releasedPositions.delete(cid);
