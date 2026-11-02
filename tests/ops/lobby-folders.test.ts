@@ -15,7 +15,7 @@ async function folderFlow(page: Page) {
   assert.deepEqual(groups.map(group => group.id), ['draconia', 'dracolina', 'guardians']);
   const children = groups[2].groups!;
   assert.deepEqual(children.map(group => group.label), GUARDIAN_LABELS, 'guardian subcategories, not characters');
-  assert.deepEqual(children.map(group => group.id), ['sins', 'culture:norse', 'culture:east', 'culture:egypt', 'culture:three-kingdoms', 'culture:sengoku', 'culture:mesopotamia', 'culture:hero-myth', 'culture:angel-demon', 'kafra']);
+  assert.deepEqual(children.map(group => group.id), ['culture:seven-sins', 'culture:norse', 'culture:east', 'culture:egypt', 'culture:three-kingdoms', 'culture:sengoku', 'culture:mesopotamia', 'culture:hero-myth', 'culture:angel-demon', 'kafra']);
   assert.ok([...groups, ...children].every(group => group.tag === undefined), 'category is the label, not a tag');
   assert.deepEqual(groups[2].versions, children.flatMap(group => group.versions), 'parent ring covers all descendant versions');
   await openFolders(page);
