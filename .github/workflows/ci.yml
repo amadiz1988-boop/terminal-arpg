@@ -218,8 +218,8 @@ jobs:
   #   notify：同一份 132 個 stage 依序切成兩段（run-notify-suite --shard i/2，各 stage 只在一段跑一次）；
   #   npm test：vitest 內建 --shard i/2（依檔案雜湊排序後取連續區段，不重疊、不遺漏；兩段與 notify 段交叉配對以平衡時間）；
   #   Handler Native-wait guard 只在 a 組。
-  # PR：快道綠且為 full 才放行，兩組 fail-fast（任一紅就取消另一組，省下紅燈後的執行器時間）。
-  # push main：不等快道、不 fail-fast，維持原本「全部跑完、全部列出」。
+  # PR：快道綠且為 full 才放行；兩組不互相取消，才能完整比對 PR 與 main 的失敗步驟。
+  # push main：不等快道；PR／main 都不 fail-fast，兩組各自跑完、列出結果。
   test:
     needs: fast
     if: >-
@@ -228,7 +228,7 @@ jobs:
       && (github.event_name == 'push' || (needs.fast.result == 'success' && needs.fast.outputs.mode == 'full')) }}
     runs-on: [self-hosted, g211-web]
     strategy:
-      fail-fast: ${{ github.event_name == 'pull_request' }}
+      fail-fast: false
       matrix:
         include:
           # vitest 兩段本機實測 186 秒／353 秒（61／60 檔），所以較重的 vitest 2/2 配給較輕的 notify 1/2。
