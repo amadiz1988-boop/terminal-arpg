@@ -15,7 +15,7 @@ export function runNotifySuite(commands = stages) {
       const npm = program === 'npm';
       const windows = npm && process.platform === 'win32';
       const file = windows ? process.env.ComSpec ?? 'cmd.exe' : npm ? 'npm' : process.execPath;
-      const nodeTest = !npm && (args.includes('--test') || args.some(arg => /(?:^|\/)test-[^/]+\.mjs$/.test(arg)));
+      const nodeTest = !npm && (args.includes('--test') || args.some(arg => /(?:^|[\\/])test-[^\\/]+\.mjs$/.test(arg)));
       const bounded = nodeTest ? [
         '--import', new URL('./lib/resource-deadline.mjs', import.meta.url).href,
         ...(!args.some(arg => arg.startsWith('--test-timeout=')) ? ['--test-timeout=120000'] : []),

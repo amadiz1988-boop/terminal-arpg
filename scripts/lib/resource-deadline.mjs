@@ -1,5 +1,6 @@
 import {writeSync} from 'node:fs';
 import {basename} from 'node:path';
+import {beforeEach, afterEach} from 'node:test';
 
 export function armResourceDeadline({file = process.argv[1], timeout = 120000} = {}) {
   if (!Number.isSafeInteger(timeout) || timeout <= 0) throw new Error('resource deadline must be a positive integer');
@@ -11,10 +12,27 @@ export function armResourceDeadline({file = process.argv[1], timeout = 120000} =
   }, timeout).unref();
 }
 
+function installResourceDeadline(timeout) {
+  let active = 0;
+  let deadline = armResourceDeadline({timeout});
+  // node:test bounds live cases, including explicit longer budgets. Bound only
+  // setup/idle/drain here; awaited registrations may span several root runs.
+  beforeEach(() => {
+    active++;
+    clearTimeout(deadline);
+  });
+  afterEach(() => {
+    if (--active === 0) {
+      clearTimeout(deadline);
+      deadline = armResourceDeadline({timeout});
+    }
+  });
+}
+
 // --import is inherited by isolated test files. Never time the parent runner's
 // aggregate duration (hundreds of files can legitimately exceed one file budget).
 if (process.env.NODE_TEST_CONTEXT === 'child-v8' ||
     (process.argv[1] && basename(process.argv[1]).startsWith('test-') && !process.execArgv.includes('--test'))) {
   const option = process.execArgv.find(arg => arg.startsWith('--test-timeout='));
-  armResourceDeadline({timeout: option ? Number(option.split('=')[1]) : 120000});
+  installResourceDeadline(option ? Number(option.split('=')[1]) : 120000);
 }

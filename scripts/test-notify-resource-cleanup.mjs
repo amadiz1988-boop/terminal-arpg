@@ -62,7 +62,29 @@ test('notify supplies the 120000ms default without keeping a clean file alive', 
   } finally {rmSync(dir, {recursive: true, force: true});}
 });
 
-for (const mode of ['completed', 'pending']) {
+for (const mode of ['isolated', 'direct']) {
+  test(`notify preserves explicit and sequential test budgets: ${mode}`, {timeout: 10000}, () => {
+    const dir = mkdtempSync(join(tmpdir(), 'notify-long-'));
+    const file = join(dir, 'test-sequential-work.mjs');
+    try {
+      writeFileSync(file, `import test from 'node:test';
+        for (let i = 0; i < 2; i++) await test('explicit slow case ' + i, {timeout: 1500},
+          () => new Promise(resolve => setTimeout(resolve, 650)));`);
+      const env = {...process.env};
+      delete env.NODE_TEST_CONTEXT;
+      const command = ['node', ...(mode === 'isolated' ? ['--test'] : []), '--test-timeout=500', file];
+      const child = spawnSync(process.execPath, ['--input-type=module', '-e', `
+        import {runNotifySuite} from ${JSON.stringify(new URL('./run-notify-suite.mjs', import.meta.url).href)};
+        process.exitCode = runNotifySuite([${JSON.stringify(command)}]);
+      `], {cwd: root, env, encoding: 'utf8', timeout: 5000, windowsHide: true});
+      assert.equal(child.error, undefined, child.stderr);
+      assert.equal(child.status, 0, child.stdout + child.stderr);
+      assert.match(child.stdout, /pass 2/);
+    } finally {rmSync(dir, {recursive: true, force: true});}
+  });
+}
+
+for (const mode of ['completed', 'pending', 'setup', 'direct-setup']) {
   test(`notify deadline reports leaked handles after ${mode} test`, {timeout: 10000}, () => {
     const dir = mkdtempSync(join(tmpdir(), 'notify-deadline-'));
     const file = join(dir, 'test-leaked-listener.mjs');
@@ -71,11 +93,13 @@ for (const mode of ['completed', 'pending']) {
         // Independent fixture backstop reaps the deliberately leaked listener
         // even if a watchdog-removal mutant disables the code under test.
         setTimeout(() => { console.error('FIXTURE_BACKSTOP'); process.exit(2); }, 2000).unref();
+        ${mode.endsWith('setup') ? `await new Promise(resolve => createServer().listen(0, '127.0.0.1', resolve));
+          await new Promise(() => {});` : ''}
         test('listener leak', async () => {
           await new Promise(resolve => createServer().listen(0, '127.0.0.1', resolve));
           ${mode === 'pending' ? 'await new Promise(() => {});' : ''}
         });`);
-      const command = ['node', '--test', '--test-timeout=500', file];
+      const command = ['node', ...(mode === 'direct-setup' ? [] : ['--test']), '--test-timeout=500', file];
       const env = {...process.env};
       delete env.NODE_TEST_CONTEXT;
       const child = spawnSync(process.execPath, ['--max-old-space-size=512', '--input-type=module', '-e', `
