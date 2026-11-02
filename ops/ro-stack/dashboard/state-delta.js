@@ -346,7 +346,7 @@
         if (type === 'full') {
           if (!Number.isSafeInteger(data.seq) || typeof data.epoch !== 'string') return 'ignored';
           if (cid !== null && data.cid !== cid) { supplyCycles = null; sawSupplyPhase = false; }
-          if (epoch === data.epoch && cid === data.cid && data.seq <= last) return data.seq === last ? 'full' : 'dup';
+          if (epoch === data.epoch && cid === data.cid && data.seq < last) return 'dup';
           if (skills || Object.hasOwn(data.f ?? {}, 'sk') || root.StateDelta.skillFamily) skillState().beginFull(data);
           gone = false; goneReason = null; trusted = true;
           epoch = data.epoch;

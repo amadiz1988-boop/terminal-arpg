@@ -14,7 +14,7 @@ function uiMutation(anchor, injected) {
     return text.replace(anchor, ${JSON.stringify(injected)}); }) {`;
 }
 const mutations = [
-  ['missing-helper-silently-ignored', "readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8')", "readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8').replace(\"throw new Error('StateDelta missing skill-family.js');\", \"return {createSkillController() { return {delta() {}, authoritative: body => body}; }};\")", 'core without skill-family', '/test-g211-skill-family.mjs'],
+  ['missing-helper-silently-ignored', "assert.doesNotThrow(() => vm.runInContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), ctx));", "assert.doesNotThrow(() => vm.runInContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8').replace(\"throw new Error('StateDelta missing skill-family.js');\", \"return {createSkillController() { return {delta() {}, authoritative: body => body}; }};\"), ctx));", 'core without skill-family', '/test-g211-skill-family.mjs'],
   ['cold-authority-mutates-input', 'character: {...stripped.character}, derived: {...stripped.derived}', 'character: stripped.character, derived: stripped.derived', 'cold authority is pure'],
   ['cold-shape-adds-empty-derived', 'const withoutSkillFacts = body => hasSkillFacts(body) ? skillFamily().withoutSkillFacts(body) : body;', 'const withoutSkillFacts = body => hasSkillFacts(body) ? skillFamily().withoutSkillFacts(body) : {...body, derived: body.derived ?? {}};', 'old Native without skills', '/dashboard/state-delta.js'],
   ['unready-gap-extra-render', 'if (!clear && !wasReady) return null;', 'void wasReady;', 'old Native without skills'],
@@ -52,7 +52,8 @@ const mutations = [
   ['server-skill-echo', "for (const key of ['skills', 'skillsReady', 'basicSkillLevel', 'basicSkillUpgradable', 'skillPoint']) delete result[key];", '', 'server read model strips', '/dashboard-push-read-model.mjs'],
   ['cold-fence', "if (skills || hasSkillFacts(body)) body = skillState().authoritative(body);", 'if (skills || hasSkillFacts(body)) body = body;', 'late cold response'],
   ['basic-alias-removal', "removed: basic ? [] : [['derived', 'basicSkillLevel'], ['derived', 'basicSkillUpgradable']]", 'removed: []', 'committed Basic aliases'],
-  ['equal-full-resets', "if (epoch === data.epoch && cid === data.cid && data.seq <= last) return data.seq === last ? 'full' : 'dup';", 'void 0;', 'scope and sequence fences'],
+  ['equal-full-resets', 'if (fullScope.duplicate)', 'if (false)', 'scope and sequence fences', '/dashboard/skill-family.js'],
+  ['equal-full-skips-cold-body', "if (epoch === data.epoch && cid === data.cid && data.seq < last) return 'dup';", "if (epoch === data.epoch && cid === data.cid && data.seq <= last) return data.seq === last ? 'full' : 'dup';", 'equal-seq mirror resume full'],
   ['gap-keeps-stage', 'if (!consecutive) skills.reset(!sameScope);', 'if (!sameScope) skills.reset();', 'scope and sequence fences'],
   ['full-loses-authority', "projectSkills(projected, Object.hasOwn(f, 'sk') ? skills.accept(f.sk) : skills.view());", "if (Object.hasOwn(f, 'sk')) projectSkills(projected, skills.accept(f.sk));", 'consecutive ordinary full'],
   ['accept-invalid-up', "typeof row[2] !== 'boolean'", 'false', 'malformed skill'],
@@ -81,7 +82,17 @@ for (const [name, from, to, caseName, target = helperMutations.has(name) ? '/das
     controls.add(caseName);
     console.log(`control ${caseName}: passed`);
   }
-  const hook = `import {registerHooks} from 'node:module';
+  // This resume case loads the browser through vm, so mutate its actual disk read, not ESM evaluation.
+  const hook = name === 'equal-full-skips-cold-body' ? `import fs from 'node:fs'; import {syncBuiltinESMExports} from 'node:module';
+    const original = fs.readFileSync;
+    fs.readFileSync = function(file, ...args) {
+      const result = original.call(this, file, ...args);
+      if (!String(file).replaceAll('\\\\', '/').endsWith(${JSON.stringify(target)})) return result;
+      const source = String(result), from = ${JSON.stringify(from)};
+      if (source.split(from).length !== 2) throw Error('MUTATION_ANCHOR');
+      const changed = source.replace(from, ${JSON.stringify(to)});
+      return typeof result === 'string' ? changed : Buffer.from(changed);
+    }; syncBuiltinESMExports();` : `import {registerHooks} from 'node:module';
     registerHooks({load(url, context, next) { const result = next(url, context);
       if (url.endsWith(${JSON.stringify(target)})) {
         const source = String(result.source); if (source.split(${JSON.stringify(from)}).length !== 2) throw new Error('MUTATION_ANCHOR');

@@ -59,7 +59,7 @@
     out.removed = removed; return out;
   }
   // Full frames restart the outer ids and hot fields; skill authority additionally needs continuity.
-  // Equal-seq full is only a transport acknowledgement: do not touch the committed table or stage.
+  // Equal-seq full retains skill authority and stage; the core still applies its ordinary full body.
   // A fresh scope clears rows; a same-scope gap revokes authority until a real reset arrives.
   function skillFullScope(skills, {cid, epoch, last, gone}, data) {
     const sameIdentity = cid === data.cid && epoch === data.epoch, sameScope = sameIdentity && !gone;
@@ -110,6 +110,10 @@
         if (fullScope.resync) repair();
       },
       full(projected, f) {
+        if (fullScope.duplicate) {
+          projectSkillFull(projected, skills, {}, scope().hot, true);
+          return;
+        }
         if (projectSkillFull(projected, skills, f, scope().hot, fullScope.sameScope)) repair();
       },
       delta(projected, f) {
