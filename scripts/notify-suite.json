@@ -322,6 +322,8 @@
     "scripts/test-w2-fix27-stopped-only.mjs",
     "scripts/test-w3-hotfix-supply.mjs",
     "scripts/test-w3-hotfix4-target-commit.mjs",
+    "scripts/test-web-manifest-runtime-mutations.mjs",
+    "scripts/test-web-manifest-runtime.mjs",
     "scripts/test-web-readonly-performance.mjs",
     "scripts/test-world-tree-return-join.mjs"
   ],

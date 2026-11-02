@@ -56,7 +56,7 @@ function stage(t, recordPath, names, source) {
 // temp file and only the path is in the hook. The product has no test-only record setter.
 const RECORD_READ = {
   'ops/ro-stack/gacha-media.mjs': "readFile(GACHA_ASSET_RECORD, 'utf8')",
-  'ops/ro-stack/auction-media.mjs': "readFile(new URL('../../docs/project-control/world-tree-auction-v1-private-assets.json', import.meta.url), 'utf8')",
+  'ops/ro-stack/auction-media.mjs': "readFile(runtimeDocUrl('auctionRecord'), 'utf8')",
 };
 function serveWithRecord(route, relative, dir, text) {
   const recordFile = join(dir, 'swapped-record.json');

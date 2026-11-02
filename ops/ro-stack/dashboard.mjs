@@ -68,7 +68,7 @@ import {EMOTION_ACTIONS, createEmotionFeed, createEmotionSubmit, emotionCapabili
 import {readCardSynthesisSnapshot as readCardSynthesisModel} from './persistent-agent/card-synthesis-read-model.mjs';
 import {parseCardSynthesisReceipt, validateCardSynthesisIntent} from './dashboard/card-synthesis-contract.mjs';
 import {createWorldTreeServer} from './dashboard/world-tree/server.mjs';
-import {readGachaEntry, gachaHubLive} from './gacha-media.mjs';
+import {readGachaEntry, gachaHubLive, runtimeDocUrl} from './gacha-media.mjs';
 import { GACHA_ACTIONS, isGachaAction, prepareGachaIntent, normalizeGachaIntent, admitGachaIntent, parseGachaReceipt, handleGachaRequest, readGachaNativeModel } from './gacha-transaction.mjs';
 import { createTestFixtureCommandTransport, createM1AcceptanceFixtureTransport, fixtureTransportEnabled } from './test-fixture-command.mjs';
 import { createAdminTestFixtureContext, createCrSupplyConfigTestRoute } from './cr-supply-config-test.mjs';
@@ -8144,7 +8144,7 @@ async function handleAdminTestFixtureCommand(url, request, response) {
   }
   try {
     const registry = JSON.parse(await readFile(
-      new URL('../../docs/project-control/canonical-test-fixtures.json', import.meta.url), 'utf8'));
+      runtimeDocUrl('testFixtures'), 'utf8'));
     const transport = (isM1Submit || m1ResultMatch
       ? createM1AcceptanceFixtureTransport : createTestFixtureCommandTransport)({
       sql, escapeSql, registry,

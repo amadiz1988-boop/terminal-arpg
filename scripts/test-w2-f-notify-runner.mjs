@@ -32,6 +32,8 @@ test('scheduled notify retains every frozen file and names every added file exac
   assert.equal(files.filter(file => file === 'scripts/test-auction-watch-param.mjs').length, 1);
   assert.equal(files.filter(file => file === 'scripts/test-restart-map-conf.mjs').length, 1);
   assert.equal(files.filter(file => file === 'scripts/test-notify-resource-cleanup.mjs').length, 1);
+  assert.equal(files.filter(file => file === 'scripts/test-web-manifest-runtime.mjs').length, 1);
+  assert.equal(files.filter(file => file === 'scripts/test-web-manifest-runtime-mutations.mjs').length, 1);
   const frozen = new Set(baseline.flat().filter(arg => arg.endsWith('.mjs')));
   assert.equal(files.length, new Set(files).size, 'no repeated files across stages');
   for (const file of frozen) assert.ok(files.includes(file), `missing frozen file: ${file}`);
