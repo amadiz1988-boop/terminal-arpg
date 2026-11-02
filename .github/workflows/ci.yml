@@ -339,6 +339,12 @@ jobs:
         if: ${{ !cancelled() && steps.native-snapshot.outcome == 'success' && (success() || github.event_name == 'push') }}
         run: npm run test:g211-notify -- --shard ${{ matrix.notify }}
 
+      - name: TCP 狀態摘要（notify 失敗現場）
+        if: failure()
+        shell: powershell
+        continue-on-error: true
+        run: ./scripts/summarize-test-tcp.ps1
+
       - name: Handler Native-wait guard（allowlist 只能比 base 縮小）
         if: ${{ !cancelled() && (success() || github.event_name == 'push') && matrix.lane == 'a' }}
         env:
@@ -351,6 +357,12 @@ jobs:
       - name: npmtest（npm test）
         if: ${{ !cancelled() && steps.native-snapshot.outcome == 'success' && (success() || github.event_name == 'push') }}
         run: npm test -- --maxWorkers=2 --shard=${{ matrix.vitest }}
+
+      - name: TCP 狀態摘要（失敗現場，不改系統設定）
+        if: failure()
+        shell: powershell
+        continue-on-error: true
+        run: ./scripts/summarize-test-tcp.ps1
 
       - name: 移除 Native 快照
         if: always()

@@ -3,7 +3,8 @@ import test from 'node:test';
 
 // Playwright's documented worker browser / isolated context contract. These tests exercise
 // the harness transport, not player behaviour; the existing mutation expectations stay intact.
-const fixture = () => import('./lib/dashboard-browser-fixture.mjs');
+import * as browserFixture from './lib/dashboard-browser-fixture.mjs';
+const fixture = () => browserFixture;
 
 for (const code of ['ERR_NO_BUFFER_SPACE', 'ERR_ADDRESS_IN_USE', 'ERR_CONNECTION_RESET', 'ENOBUFS', 'EADDRINUSE', 'ECONNRESET']) {
   test(`navigation retries a resource error once and records ${code}`, {timeout: 10000}, async () => {
@@ -21,7 +22,7 @@ for (const code of ['ERR_NO_BUFFER_SPACE', 'ERR_ADDRESS_IN_USE', 'ERR_CONNECTION
   });
 }
 
-for (const error of [new assert.AssertionError({message: 'net::ERR_NO_BUFFER_SPACE'}), new Error('Timeout 30000ms exceeded'), new SyntaxError('broken module'), new Error('net::ERR_CONNECTION_REFUSED')]) {
+for (const error of [new assert.AssertionError({message: 'net::ERR_NO_BUFFER_SPACE'}), Object.assign(new Error('net::ERR_NO_BUFFER_SPACE in previous call log'), {name: 'TimeoutError'}), new Error('Timeout 30000ms exceeded'), new SyntaxError('net::ERR_NO_BUFFER_SPACE in broken module'), new Error('net::ERR_CONNECTION_REFUSED')]) {
   test(`navigation does not retry ${error.name}: ${error.message}`, {timeout: 10000}, async () => {
     const {withNetworkRetry} = await fixture();
     let calls = 0;
@@ -70,18 +71,56 @@ test('shared browser retains fresh contexts, same transformed bytes and one HTTP
   } finally { await second.close(); }
 });
 
-test('navigation fault recovery never replays a behaviour assertion', {timeout: 60000}, async t => {
-  const {createDashboardFixture} = await fixture();
-  const resource = await createDashboardFixture();
+for (const method of ['goto', 'reload']) {
+  for (const retryable of [true, false]) {
+    test(`${method} wrapper ${retryable ? 'recovers transport errors' : 'never retries assertions'}`, {timeout: 60000}, async t => {
+      const resource = await browserFixture.createDashboardFixture();
+      try {
+        const context = await resource.browser.newContext(), probe = await context.newPage();
+        const prototype = Object.getPrototypeOf(probe), navigate = prototype[method];
+        const error = retryable ? new Error(`page.${method}: net::ERR_NO_BUFFER_SPACE`) : new assert.AssertionError({message: 'net::ERR_NO_BUFFER_SPACE'});
+        let calls = 0;
+        const events = [];
+        t.mock.method(console, 'error', (...args) => events.push(args));
+        t.mock.method(prototype, method, async function (...args) {
+          if (++calls === 1) throw error;
+          return navigate.apply(this, args);
+        });
+        const page = await context.newPage(), url = `http://127.0.0.1:${resource.server.address().port}/`;
+        if (method === 'reload') await page.goto(url);
+        const operation = () => method === 'goto' ? page.goto(url) : page.reload();
+        if (retryable) {
+          await operation();
+          assert.equal(calls, 2);
+          assert.equal(events.length, 1);
+          assert.equal(events[0][1].error, error);
+          assert.equal(page.url(), url, 'the real navigation completes');
+        } else {
+          await assert.rejects(operation(), caught => caught === error);
+          assert.equal(calls, 1);
+          assert.equal(events.length, 0);
+        }
+      } finally { await resource.close(); }
+    });
+  }
+}
+
+test('browser newPage owns its context until page close', {timeout: 60000}, async () => {
+  const resource = await browserFixture.createDashboardFixture();
   try {
-    const context = await resource.browser.newContext(), page = await context.newPage();
-    const original = page.goto;
-    // Fault injection belongs below the navigation policy: it is not a retry of a test.
-    let assertions = 0;
-    await original.call(page, `http://127.0.0.1:${resource.server.address().port}/`);
-    const error = new assert.AssertionError({message: 'behaviour failed after navigation'});
-    await assert.rejects(async () => { assertions++; throw error; }, caught => caught === error);
-    assert.equal(assertions, 1);
-    t.assert.equal(resource.server.listening, true);
+    const page = await resource.browser.newPage(), context = page.context();
+    let closed = false;
+    context.once('close', () => { closed = true; });
+    await page.close();
+    assert.equal(closed, true);
   } finally { await resource.close(); }
+});
+
+test('server disposal still completes when browser cleanup reports an error', {timeout: 60000}, async t => {
+  const {createDashboardFixture} = await fixture();
+  const resource = await createDashboardFixture(), context = await resource.browser.newContext();
+  const browser = context.browser(), close = browser.close.bind(browser), error = new Error('cleanup evidence');
+  t.mock.method(browser, 'close', async () => { await close(); throw error; });
+  await assert.rejects(resource.close(), caught => caught instanceof AggregateError && caught.errors.includes(error));
+  assert.equal(resource.server.listening, false);
 });

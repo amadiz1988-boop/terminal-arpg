@@ -4,9 +4,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import {createRequire} from 'node:module';
-import {DESKTOP, PHONE, openPage, startServer} from './top-bar-browser-checks.mjs';
-const require = createRequire(import.meta.url), {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+import {createDashboardFixture} from './dashboard-browser-fixture.mjs';
+import {DESKTOP, PHONE, openPage} from './top-bar-browser-checks.mjs';
 const skillTrees = path.resolve(import.meta.dirname, '../../public/ro/data/skill-trees.json');
 
 // A novice with 10 status points and 3 skill points (classId 0 has a skill tree; NV_BASIC is skill id 1).
@@ -18,7 +17,7 @@ const DERIVED = {baseLevel: 99, jobLevel: 50, jobId: 0, hp: 850, maxHp: 1000, sp
 const SUBTABS = [['info', '基本訊息'], ['stats', '能力'], ['skills', '技能']];
 
 export async function characterSheetChecks({transform, shots} = {}) {
-  const server = await startServer(transform), browser = await chromium.launch();
+  const fixture = await createDashboardFixture(transform), {server, browser} = fixture;
   try {
     const phone = await openPage(browser, server, PHONE);
     const seen = {tree: 0, assets: 0};
@@ -160,5 +159,6 @@ export async function characterSheetChecks({transform, shots} = {}) {
     if (shots) await desk.screenshot({path: path.join(shots, 'desktop-1440x900-stats.png')});
     assert.deepEqual(desk.errors, [], 'no page errors on the desktop');
     await desk.close();
-  } finally { await browser.close(); server.close(); }
+  } catch (error) { fixture.report(error); throw error; }
+  finally { await fixture.close(); }
 }
