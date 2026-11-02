@@ -15,7 +15,9 @@ for (const scenario of ['group', 'conf-only', 'mixed-paths', 'second-failure', '
   'restore-failure', 'legacy', 'preflight', 'hash', 'duplicate', 'escape', 'traversal', 'absolute', 'ads',
   'trailing-dot', 'trailing-space', 'dot-segment', 'unc', 'drive-relative', 'root-relative',
   'source-traversal', 'source-absolute', 'symlink', 'source-symlink',
-  'long-rollback', 'restore-retry', 'restore-retry-cleanup', 'readonly-preflight', 'readonly-group', 'cleanup-failure']) {
+  'long-rollback', 'restore-retry', 'restore-retry-cleanup', 'readonly-preflight', 'readonly-group', 'cleanup-failure',
+  'delayed-vacancy', 'partial-replace', 'inline-double-failure', 'receipt-journal',
+  'stage-hash-change', 'old-hash-change', 'backup-hash-change', 'group-hash-change']) {
   test(`restart-map conf: ${scenario}`, {timeout: 50_000}, () => {
     const child = run(scenario);
     assert.equal(child.status, 0, child.stdout + child.stderr);
@@ -27,6 +29,11 @@ for (const scenario of ['group', 'conf-only', 'mixed-paths', 'second-failure', '
 
 for (const [scenario, mutation, crLfSource = false] of [
   ['group', 'omit-group'], ['group', 'early-group'],
+  ['delayed-vacancy', 'R-before-vacant'], ['delayed-vacancy', 'R-in-old-exit'],
+  ['partial-replace', 'R-flag-only-restore'], ['partial-replace', 'R-no-missing-restore'],
+  ['inline-double-failure', 'R-lose-original-error'], ['receipt-journal', 'R-no-journal'],
+  ['stage-hash-change', 'R-no-staged-hash'], ['old-hash-change', 'R-no-old-hash'],
+  ['backup-hash-change', 'R-no-backup-hash'], ['group-hash-change', 'R-no-group-check'],
   ['second-failure', 'omit-inline-restore'], ['start-failure', 'omit-recovery-restore'],
   ['start-failure', 'omit-exe-restore'], ['ready-failure', 'omit-recovery-restore'],
   ['legacy', 'legacy-receipt'], ['preflight', 'omit-preflight-stage'],
