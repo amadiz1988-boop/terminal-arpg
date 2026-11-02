@@ -50,6 +50,7 @@
     "scripts/test-g211-account-viewer-takeover.mjs",
     "scripts/test-g211-act-sounds.mjs",
     "scripts/test-g211-cli-shutdown.mjs",
+    "scripts/test-g211-skill-family.mjs",
     "scripts/test-g211-cold-gone.mjs",
     "scripts/test-g211-combat-audio-mutations.mjs",
     "scripts/test-g211-combat-audio.mjs",
