@@ -6,6 +6,8 @@ import {readFileSync} from 'node:fs';
 import '../ops/ro-stack/dashboard/skill-family.js';
 import '../ops/ro-stack/dashboard/state-delta.js';
 import {createLiveProjection} from '../ops/ro-stack/pa-live-projection.mjs';
+import {PaNotifyRelay} from '../ops/ro-stack/pa-notify-relay.mjs';
+import {writeFull} from '../ops/ro-stack/state-sse-helpers.mjs';
 import '../ops/ro-stack/dashboard/state-apply.js';
 import {createPushReadModel} from '../ops/ro-stack/dashboard-push-read-model.mjs';
 import {harness as appHarness, accept, flush} from './test-g211-fix6-app.mjs';
@@ -100,6 +102,62 @@ test('consecutive ordinary full preserves committed authority and in-progress ba
       assert.deepEqual(h.mirror().skills.map(row => row.id), [2, 3]);
     }
     assert.equal(h.repairs.length, 0, 'ordinary full is not a reconnect/reset signal');
+  }
+});
+test('equal-seq mirror resume full applies cold body and restores trust without changing skill ready or stage', {timeout: 10000}, () => {
+  for (const mode of ['ordinary', 'ready', 'staging']) {
+    const ctx = vm.createContext({setTimeout, clearTimeout});
+    if (mode !== 'ordinary') vm.runInContext(readFileSync(new URL('../ops/ro-stack/dashboard/skill-family.js', import.meta.url), 'utf8'), ctx);
+    vm.runInContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), ctx);
+    let state = {character: {charId: 7}, derived: {}}, clock = 1700000000000;
+    const fulls = [], applied = [], repairs = [];
+    const merge = p => {
+      state = {...state, ...p, character: {...state.character, ...p.character}, derived: {...state.derived, ...p.derived}};
+      ctx.StateDelta.removePaths(state, p.removed);
+    };
+    const client = ctx.StateDelta.createDeltaClient({getState: () => state,
+      fullState(body) {fulls.push(body); merge(body);},
+      apply(p) {applied.push(p); merge(p);}, reconnect: id => repairs.push(id)});
+    const transport = {onEvent() {}, onTaken() {}, onReject() {}, subscribe() {}, unsubscribe() {}, requestSnapshot: () => true, onState() {}, drop() {}};
+    const relay = new PaNotifyRelay({transport, clock: () => ++clock});
+    const live = createLiveProjection({relay, clock: () => clock});
+    relay.listeners.add(e => client.handle(e.type, {cid: e.cid, epoch: e.epoch, seq: e.seq, f: e.f, pt: e.pt}));
+    relay.subscribe(7, 'resume-test');
+    const native = (t, seq, f) => relay.handle({v: 1, t, cid: 7, epoch: 'E1', seq, ts: clock, f});
+    native('full', 1, {map: 'prontera', x: 19, y: 16, hp: [10, 20],
+      ...(mode !== 'ordinary' ? {skp: 3, sk: sk([[1, 1, true]], true)} : {})});
+    native('delta', 2, {x: 40, ...(mode === 'staging' ? {sk: sk([[2, 0, true]], true, true)} : {})});
+    const beforeSkills = JSON.stringify(state.derived.skills), beforeReady = state.derived.skillsReady;
+    const beforeVersion = client.version(), beforeApplied = applied.length;
+    client.suspend();
+    const frames = [];
+    const host = {relay, live, clock: () => clock, write: (_viewer, frame) => frames.push(frame),
+      metrics: {frames: 0, fulls: 0, patches: 0, unchanged: 0}};
+    const cold = {character: {charId: 7, zeny: 999, name: 'Resume'}, derived: {},
+      inventory: [{inventoryIndex: 2, itemId: 501, amount: 3}]};
+    writeFull.call(host, {characterId: 7, wantFull: 'resume'}, cold, 'resume-hash');
+    assert.equal(frames.length, 1);
+    const full = JSON.parse(/^data: (.*)$/m.exec(frames[0])[1]);
+    assert.equal(full.seq, 2, 'resume mirror retains the browser last seq');
+    assert.equal(client.handle('full', full), 'full');
+    assert.equal(fulls.length, 1, `${mode}: equal-seq mirror full applies its cold body exactly once`);
+    assert.equal(state.character.zeny, 999);
+    assert.equal(state.character.name, 'Resume');
+    assert.deepEqual(state.inventory, cold.inventory);
+    assert.equal(state.character.x, 40, 'cold body does not roll back Native position');
+    assert.equal(applied.length, beforeApplied + 1, 'ordinary full still applies projected fields');
+    assert.ok(client.version() > beforeVersion, 'ordinary full still remembers projected fields');
+    assert.equal(client.authoritative({character: {charId: 7, hp: 1}, derived: {}}).character.hp, 10, 'equal-seq full restores Native trust');
+    assert.equal(JSON.stringify(state.derived.skills), beforeSkills, `${mode}: committed skills unchanged`);
+    assert.equal(state.derived.skillsReady, beforeReady, `${mode}: readiness unchanged`);
+    if (mode !== 'ordinary') assert.equal(state.derived.skillPoint, 3);
+    if (mode === 'staging') {
+      native('delta', 3, {sk: sk([[3, 0, false]])});
+      assert.deepEqual(JSON.parse(JSON.stringify(state.derived.skills)), [{id: 2, level: 0, up: true}, {id: 3, level: 0, up: false}]);
+      assert.equal(state.derived.skillsReady, true, 'original stage can still close');
+    }
+    assert.equal(repairs.length, 0, 'duplicate skill full is not a repair or new transfer');
+    relay.unsubscribe(7, 'resume-test');
   }
 });
 test('scope and sequence fences revoke readiness while equal-seq full is a no-op', {timeout: 10000}, () => {
