@@ -120,7 +120,7 @@ function previewResolver() {
   }, {timeout: 1000});
 }
 
-for (const filename of ['command-tracking.js', 'state-delta-commands.js', 'http-read.mjs']) {
+for (const filename of ['command-tracking.js', 'state-delta-commands.js', 'http-read.mjs', 'skill-family.js']) {
   test(`preview resolve serves real shared module /${filename} without starting HTTP`, () => {
     const {resolve, types} = previewResolver();
     const [root, file] = resolve('/' + filename);
@@ -149,7 +149,7 @@ test('preview resolves complete real app ESM dependency graph to the matching ph
       queue.push({url: new URL(match[1], url), expected: new URL(match[1], expected)});
     }
   }
-  for (const filename of ['service-push.mjs', 'state-delta.js', 'state-delta-commands.js', 'command-tracking.js'])
+  for (const filename of ['service-push.mjs', 'state-delta.js', 'state-delta-commands.js', 'command-tracking.js', 'skill-family.js'])
     assert.ok([...visited].some(url => new URL(url).pathname === '/' + filename), `graph includes ${filename}`);
   const [, denied] = resolve('/dashboard.mjs');
   assert.ok(!existsSync(denied), 'unrelated server module remains outside whitelist');
