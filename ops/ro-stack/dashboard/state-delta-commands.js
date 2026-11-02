@@ -100,7 +100,7 @@
   // C8 (§9.2): one read of every pending command when results may have been lost: (1) the first accepted full after each open(),
   // (2) an accepted full with a new epoch (once per connection generation and epoch), (3) a full marked cr:1 (an older server's
   // mark for command frames it dropped while congested; since G8L-211 P0 it closes that viewer instead, so this is case (1)), and a command frame with lost>0 (C9). read(charId, commandId) is one GET whose row
-  // goes to deliver. A nonterminal durable answer parks that same job until the next accepted full (eight) or C8's existing durable drain.
+  // goes to deliver. A nonterminal durable answer parks that same job until the next accepted full/gone (eight) or C8's existing durable drain.
   // A 503 waits its Retry-After once while its durable identity or observer is current; no periodic reads.
   function createCommandReplay({ bus, read, abandon = null, charId, setTimer = setTimeout, clearTimer = clearTimeout, maxRetryMs = 10_000 }) {
     let generation = 0, firstFull = false, lastEpoch = null, replayedFor = null, snapshot = null;
@@ -243,14 +243,14 @@
       }
     };
     const resumeRearmed = (limit = 8, reconnect = false) => {
-      if (lifecycle.signal.aborted || firstFull) return 0;
+      if (lifecycle.signal.aborted) return 0;
       let count = 0;
       // Snapshot before rotating selected jobs: iteration over the live Map would visit them again at its tail.
       const candidates = [...jobs];
       for (const [id, job] of candidates) {
         if (!job.isCurrent() || job.settled || !job.running && settledHere(id, bus.charOf(id) ?? charId(), job.recovery)) removeJob(id);
-        else if (count < limit && job.rearmed && !job.running && job.active === lifecycle) {
-          job.rearmed = false; job.reconnect = reconnect; count++;
+        else if (count < limit && job.rearmed && !job.running && (job.active === lifecycle || job.active === null)) {
+          job.active = lifecycle; job.rearmed = false; job.reconnect = reconnect; count++;
           jobs.delete(id); jobs.set(id, job);
         }
       }
@@ -313,6 +313,7 @@
         if (data?.cr === 1) return replay();
         return resumeRearmed();
       },
+      gone: () => resumeRearmed(), // Accepted gone only; no journal replay, re-entry, exhaust or abandon.
       lost: () => replay(),
     };
   }

@@ -48,6 +48,7 @@ const triggers = {
   lost: (h: ReturnType<typeof browser>) => h.replay.lost(),
   epoch: (h: ReturnType<typeof browser>) => h.replay.full({epoch: 'native-b'}),
   cr: (h: ReturnType<typeof browser>) => h.replay.full({epoch: 'native-a', cr: 1}),
+  gone: (h: ReturnType<typeof browser>) => h.replay.gone(),
 };
 for (const status of ['ACCEPTED', 'QUEUED']) for (const action of ['world_map_teleport', 'service_enter', 'stat_add'])
   for (const [event, trigger] of Object.entries(triggers)) it(`re-arm ${status}/${action}/${event}: one read per event, no timer or post`, async () => {
@@ -70,7 +71,7 @@ for (const during of ['initial', 'rearmed']) it(`full during ${during} GET coale
   h.replay.opened(); h.replay.full({epoch: 'native-a'}); await drain();
   if (during === 'rearmed') {h.replay.full({epoch: 'native-a'}); await drain();}
   const count = during === 'rearmed' ? 2 : 1;
-  for (let i = 0; i < 3; i++) {h.replay.full({epoch: 'native-a'}); h.replay.lost();}
+  for (let i = 0; i < 3; i++) {h.replay.full({epoch: 'native-a'}); h.replay.lost(); h.replay.gone();}
   await drain(); expect(h.reads).toHaveLength(count);
   reply.resolve(row('ACCEPTED')); await drain(); expect(h.reads).toHaveLength(count);
   h.replay.full({epoch: 'native-a'}); await drain(); expect(h.reads).toHaveLength(count + 1);
@@ -100,7 +101,7 @@ for (const change of ['owner', 'character', 'token']) it(`a parked ID is not rea
   const h = browser(async () => row('ACCEPTED'));
   await h.journal.begin(owner, id);
   h.replay.opened(); h.replay.full({epoch: 'native-a'}); await drain();
-  h.change(change); h.replay.full({epoch: 'native-a'}); await drain();
+  h.change(change); h.replay.full({epoch: 'native-a'}); h.replay.gone(); await drain();
   expect(h.reads).toEqual([id]); expect((await h.journal.pending(owner)).length).toBe(1);
 });
 
@@ -246,6 +247,37 @@ for (const reason of ['NOT_RESIDENT', 'FORGET']) it(`accepted ${reason} gone rea
   s.emit('gone', 2, reason); s.emit('gone', 3, reason); await drain();
   expect(h.reads).toEqual([id, id]); expect(s.streams).toHaveLength(1);
   expect(s.streams[0].readyState).toBe(1); expect(h.timers).toEqual([]);
+});
+
+it('gone before the next reconnect full adopts only the already parked durable job without abandon', async () => {
+  let abandons = 0;
+  const h = browser(async () => row(h.reads.length === 1 ? 'ACCEPTED' : 'CONFIRMED'), async () => {abandons++; return row('REJECTED');});
+  await h.journal.begin(owner, id);
+  const s = wireStream(h); s.emit('full', 1); await drain();
+  vm.runInContext('closeStateStreamTemporarily(); openStateStream();', h.c);
+  s.emit('gone', 2, 'FORGET'); await drain();
+  expect(h.reads).toEqual([id, id]); expect(await h.journal.pending(owner)).toEqual([]); expect(abandons).toBe(0);
+});
+
+it('a duplicate or foreign gone is not another read event while the UUID remains pending', async () => {
+  const h = browser(async () => row('ACCEPTED'));
+  await h.journal.begin(owner, id);
+  const s = wireStream(h); s.emit('full', 1); await drain();
+  s.emit('gone', 2); await drain(); expect(h.reads).toEqual([id, id]);
+  s.emit('gone', 2); s.emit('gone', 3, 'FORGET', 8); await drain();
+  expect(h.reads).toEqual([id, id]); expect(s.streams).toHaveLength(1);
+});
+
+it('gone selects only eight already parked IDs, never cold journal rows or an automatic ninth read', async () => {
+  const ids = Array.from({length: 9}, (_, i) => id.slice(0, -1) + i);
+  let terminal = false;
+  const h = browser(async (_cid, commandId) => row(terminal ? 'CONFIRMED' : 'ACCEPTED', commandId));
+  for (const commandId of ids) await h.journal.begin(owner, commandId);
+  const s = wireStream(h); s.emit('gone', 1); await drain(); expect(h.reads).toEqual([]);
+  s.emit('full', 2); await drain(); expect(h.reads).toHaveLength(9);
+  terminal = true; s.emit('gone', 3); await drain(); expect(h.reads).toHaveLength(17);
+  await drain(); expect(h.reads).toHaveLength(17); expect((await h.journal.pending(owner)).length).toBe(1);
+  s.emit('gone', 4, 'FORGET'); await drain(); expect(h.reads).toHaveLength(18); expect(await h.journal.pending(owner)).toEqual([]);
 });
 
 it('a routed hunt receipt is still pending after bus normalization, and re-arms like any other action', async () => {
