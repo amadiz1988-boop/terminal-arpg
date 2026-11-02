@@ -133,6 +133,7 @@ it.each(['valid', 'damaged'])('a pending Kafra manifest does not block the root 
       await openFolders(page);
       assert.deepEqual(await labels(page), ['隨機', ...FOLDER_LABELS]);
       assert.equal(await check(page, 'guardians').isDisabled(), false, 'independent Kafra metadata does not block the guardian parent toggle');
+      assert.equal(await check(page, 'kafra').isDisabled(), true, 'unknown Kafra versions cannot be silently omitted from its whole-folder toggle');
       assert.equal(await page.locator('[data-group="kafra"]').isDisabled(), true, 'only the pending category waits for its own metadata');
       await enter(page, 'guardians');
       assert.deepEqual(await labels(page), GUARDIAN_LABELS);
@@ -143,6 +144,7 @@ it.each(['valid', 'damaged'])('a pending Kafra manifest does not block the root 
       release();
       await page.waitForFunction(() => !document.querySelector<HTMLButtonElement>('[data-group="kafra"]')?.disabled);
       if (response === 'valid') {
+        assert.equal(await check(page, 'kafra').isDisabled(), false, 'the whole-folder ring resumes with the complete validated Kafra versions');
         await enter(page, 'kafra');
         assert.equal(await page.locator('[data-show^="kafra:"]').count(), 12, 'the real metadata joins the menu when ready');
         await back(page);

@@ -207,7 +207,7 @@ describe('pinning and the list', () => {
     } finally { release(); }
   });
 
-  it('narrowing a parent filters both descendant folders and the aggregated random versions', async () => {
+  it('narrowing a parent filters its single descendant folder and the aggregated random versions', async () => {
     const {listGroups} = await registry();
     const groups = await listGroups([{id: 'guardians', versions: ['wrath', 'kafra:k1']} as never]);
     expect(versionIds(groups)).toEqual(['wrath']);
