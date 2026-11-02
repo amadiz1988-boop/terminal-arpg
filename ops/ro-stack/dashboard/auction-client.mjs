@@ -149,11 +149,17 @@ export function createAuctionClient({ fetcher = stateFetch, storage = sessionSto
     if (!response.ok) throw Object.assign(new Error(data.code || data.error || `HTTP_${response.status}`), {status: response.status, code: data.code ?? data.error, data, acceptanceUnknown});
     return data;
   }
-  async function refresh(next = filter, {signal} = {}) {
+  async function refresh(next = filter, {signal, sections} = {}) {
     filter = structuredClone(next); const serial = ++latestRead, life = generation, owner = captureOwner();
-    const value = await request('/api/auction/snapshot?filter=' + encodeURIComponent(JSON.stringify(next)), null, signal);
+    const value = await request('/api/auction/snapshot?filter=' + encodeURIComponent(JSON.stringify(sections ? {...next, sections} : next)), null, signal);
     if (life !== generation || !owner() || signal?.aborted) return null;
-    if (serial === latestRead) { raw = value; observeMetadata(); }
+    if (sections && raw && (value.charId !== raw.charId || value.accountId !== raw.accountId)) return null;
+    if (serial === latestRead) {
+      raw = sections ? {...(raw ?? {consistent: false, market: [], myListings: [], orders: [], myOrders: [], inventory: [], watches: [], watchListings: [], watchOrders: []}),
+        accountId: value.accountId, charId: value.charId, mail: value.mail, attachments: value.attachments, mailSummary: value.mailSummary,
+        items: {...raw?.items, ...value.items}, fetchedAt: value.fetchedAt} : value;
+      observeMetadata();
+    }
     return raw;
   }
   function acceptPush(snapshot) {

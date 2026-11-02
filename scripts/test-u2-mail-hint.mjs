@@ -72,12 +72,27 @@ test('U2 in-flight hints merge into exactly one trailing read without a timer or
   t.mock.timers.tick(100); await flush(); assert.equal(h.requests.length, 1);
   pending.shift()(response(snapshot())); await flush();
   assert.equal(h.requests.length, 2, 'U2_INFLIGHT_TRAILING_READ');
+  assert.deepEqual(JSON.parse(new URL(h.requests[1].url, 'https://example.invalid').searchParams.get('filter')).sections,
+    ['mail', 'attachments', 'mailSummary'], 'U2_TRAILING_MAIL_SECTIONS');
   // Even hints arriving in the supplemental read cannot form a read loop.
   h.emit({cid: 7, mid: '2'}); t.mock.timers.tick(100); await flush();
   pending.shift()(response({...snapshot(), mailSummary: [{count: 2, unread: 2}]})); await flush();
   t.mock.timers.tick(60_000); await flush();
   assert.equal(h.requests.length, 2, 'U2_TRAILING_BOUNDED');
   assert.match(h.elements.get('#mailPanel').querySelector('.mail-toolbar').children[0].textContent, /2 封信/);
+});
+
+for (const ended of ['closed', 'hidden', 'pagehide', 'writer']) test(`U2 dirty hint cannot follow a load after ${ended}`, async t => {
+  const h = rig(t, {panel: true}); await import('../ops/ro-stack/dashboard/command-tracking.js'); await h.load(); h.open(true);
+  let complete;
+  h.read(() => new Promise(resolve => {complete = resolve;}));
+  h.clickMail(); await flush(); h.emit({cid: 7, mid: '1'});
+  if (ended === 'closed') h.open(false);
+  if (ended === 'hidden') h.document.hidden = true;
+  if (ended === 'pagehide') h.window.dispatchEvent(new Event('pagehide'));
+  if (ended === 'writer') globalThis.stateWriter = {token: () => 'replacement', isCurrent: () => true};
+  complete(response(snapshot())); await flush(); t.mock.timers.tick(60_000); await flush();
+  assert.equal(h.requests.length, 1, 'U2_DIRTY_STALE_ZERO_GET');
 });
 
 test('U2 authoritative load summary replaces the hint lower bound on the badge', async t => {
@@ -122,8 +137,48 @@ test('U2 hint read requests only mail sections and executes three mailbox SQL st
   assert.equal(queries.length - before, 3, 'U2_HINT_THREE_SQL');
   assert.equal(characterReads, 1, 'hint does not reread character');
   assert.ok(queries.slice(before).every(query => !/g8l_auction_listing|g8l_auction_order|web_auction_watch|UNION ALL/.test(query)), 'U2_HINT_NO_MARKET_SQL');
-  assert.match(h.elements.get('#mailPanel').querySelector('.mail-list').children[0].children[1].children[0].textContent, /新信/);
+  assert.equal(h.elements.get('#mailPanel').querySelector('.mail-list').children[0].dataset.mailId, '31');
   assert.equal(h.requests.length, 2);
+});
+
+test('U2 mail sections preserve cached non-mail cells and do not change the manual filter', async t => {
+  const h = rig(t); await import('../ops/ro-stack/dashboard/command-tracking.js'); await h.load();
+  const {createAuctionClient} = await import('../ops/ro-stack/dashboard/auction-client.mjs');
+  const client = createAuctionClient(); t.after(() => client.detach());
+  const full = {...snapshot(), market: [{id: '91'}], inventory: [{itemId: 501}], map: 'g8l_hub'};
+  h.read(() => response(full)); await client.refresh({market: {q: 'saved'}});
+  h.read(() => response({accountId: 8, charId: 7, mail: [{id: '31'}], attachments: [], mailSummary: [{count: 1, unread: 1}], items: {},
+    market: [], inventory: [], revision: 99}));
+  await client.refresh(undefined, {sections: ['mail', 'attachments', 'mailSummary']});
+  assert.deepEqual(client.raw.market, [{id: '91'}], 'U2_MAIL_PRESERVE_MARKET');
+  assert.deepEqual(client.raw.inventory, [{itemId: 501}]); assert.equal(client.raw.revision, 10);
+  assert.equal(client.raw.map, 'g8l_hub'); assert.deepEqual(client.raw.mail, [{id: '31'}]);
+  h.read(() => response(full)); await client.refresh();
+  assert.deepEqual(JSON.parse(new URL(h.requests.at(-1).url, 'https://example.invalid').searchParams.get('filter')), {market: {q: 'saved'}});
+});
+
+test('U2 mailbox section selection rejects widening and empty inbox uses two SQL statements', async () => {
+  const {createAuctionService} = await import('../ops/ro-stack/auction-service.mjs'); const queries = [];
+  const service = createAuctionService({pool: {}, catalog: () => ({}), character: () => assert.fail('mail hints cannot read character'), sql: async query => {queries.push(query); return '';}});
+  const account = {accountId: 8, characterId: 7};
+  for (const sections of [[], 'mail', ['mail'], ['mail', 'mail', 'mailSummary'], ['mail', 'attachments', 'market'], ['mail', 'attachments', 'mailSummary', 'orders']]) {
+    await assert.rejects(service.snapshot(account, {sections}), {message: 'AUCTION_SECTION_INVALID', status: 422});
+  }
+  assert.equal(queries.length, 0);
+  await assert.rejects(service.snapshot({accountId: 8, characterId: 0}, {sections: ['mail', 'attachments', 'mailSummary']}), {status: 401});
+  const value = await service.snapshot(account, {sections: ['mail', 'attachments', 'mailSummary']});
+  assert.deepEqual(value.mail, []); assert.deepEqual(value.attachments, []);
+  assert.equal(queries.length, 2, 'U2_EMPTY_MAIL_TWO_SQL');
+  assert.deepEqual(Object.keys(value).sort(), ['accountId', 'attachments', 'charId', 'fetchedAt', 'items', 'mail', 'mailSummary']);
+});
+
+test('U2 hint read does not reconcile saved auction commands or trigger their full snapshot', async t => {
+  const h = rig(t, {panel: true}); await import('../ops/ro-stack/dashboard/command-tracking.js'); await h.load(); h.open(true);
+  h.clickMail(); await flush();
+  sessionStorage.setItem('auction-command:8:7', JSON.stringify({commandId: 'saved', action: 'auction_buy'}));
+  h.emit({cid: 7, mid: '1'}); t.mock.timers.tick(100); await flush();
+  assert.equal(h.requests.length, 2, 'U2_HINT_NO_COMMAND_RECONCILE');
+  assert.ok(h.requests.every(request => request.url.startsWith('/api/auction/snapshot?filter=')));
 });
 
 test('U2 mid hint lights badge, dispatches summary, and repeated hints never add counts or GET', async t => {

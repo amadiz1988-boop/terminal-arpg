@@ -6,6 +6,10 @@ import {readFileSync} from 'node:fs';
 import {check, findTimerPolls, TIMER_ALLOWLIST} from './check-no-state-polling.mjs';
 
 const cases = [
+  {name: 'trailing read reverts to full snapshot', file: 'mail-panel.mjs', before: 'if (follow) await load({trailing: true, mailOnly: true});', after: 'if (follow) await load({trailing: true});', pattern: 'U2 in-flight', marker: 'U2_TRAILING_MAIL_SECTIONS'},
+  {name: 'hint reconciles saved commands', file: 'mail-panel.mjs', before: 'if (!mailOnly) {', after: 'if (true) {', pattern: 'U2 hint read does not reconcile', marker: 'U2_HINT_NO_COMMAND_RECONCILE'},
+  {name: 'hint refresh reverts to full snapshot', file: 'mail-panel.mjs', before: "...(mailOnly ? {sections: ['mail', 'attachments', 'mailSummary']} : {})", after: '...{}', pattern: 'U2 hint read', marker: 'U2_HINT_MAIL_SECTIONS'},
+  {name: 'server ignores mail section selection', file: '../auction-service.mjs', before: 'if (filter.sections !== undefined) {', after: 'if (false) {', pattern: 'U2 hint read', marker: 'U2_HINT_THREE_SQL'},
   {name: 'authority summary is not published', file: 'mail-panel.mjs', before: "window.dispatchEvent(new CustomEvent('auction:mail-loaded', {detail: client.raw.mailSummary?.[0]}));", after: 'void 0;', pattern: 'U2 authoritative', marker: 'U2_AUTHORITY_BADGE_CLEAR'},
   {name: 'in-flight hint dirty is dropped', file: 'mail-panel.mjs', before: 'hintDirty = true; return true;', after: 'hintDirty = false; return true;', pattern: 'U2 in-flight', marker: 'U2_INFLIGHT_TRAILING_READ'},
   {name: 'lost is ignored', file: 'auction-client.mjs', before: '(Number.isSafeInteger(detail?.lost) && detail.lost > 0)', after: 'false', pattern: 'U2 lost hint', marker: 'U2_LOST_BADGE'},
@@ -35,14 +39,14 @@ const run = (pattern, preload) => spawnSync(process.execPath, ['--max-old-space-
 test('U2 mutation control passes the same public behavior suite', {timeout: 120000}, () => {
   const result = run('U2 ');
   assert.ifError(result.error); assert.equal(result.status, 0, result.stdout + result.stderr);
-  assert.match(result.stdout, /tests 12/); assert.match(result.stdout, /pass 12/);
+  assert.match(result.stdout, /tests 20\b/); assert.match(result.stdout, /pass 20\b/);
 });
 for (const mutant of cases) test(`U2 kills ${mutant.name}`, {timeout: 120000}, () => {
   const hook = `import {registerHooks} from 'node:module';
 const mutation = ${JSON.stringify(mutant)};
 registerHooks({load(url, context, nextLoad) {
   const result = nextLoad(url, context);
-  if (!new URL(url).pathname.endsWith('/ops/ro-stack/dashboard/' + mutation.file)) return result;
+  if (!new URL(url).pathname.endsWith('/ops/ro-stack/' + (mutation.file.startsWith('../') ? mutation.file.slice(3) : 'dashboard/' + mutation.file))) return result;
   const source = String(result.source);
   if (source.split(mutation.before).length !== 2) throw Error('U2_MUTATION_ANCHOR');
   return {...result, source: source.replace(mutation.before, mutation.after)};

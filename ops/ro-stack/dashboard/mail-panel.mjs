@@ -55,7 +55,7 @@ export function createMailPanel({host, client = createAuctionClient()}) {
     if (loading) { hintTimer = null; hintDirty = true; return true; }
     hintTimer = setTimeout(() => {
       hintTimer = null;
-      if (isOpen() && !lifetime.signal.aborted && owner() && started === generation) void load();
+      if (isOpen() && !lifetime.signal.aborted && owner() && started === generation) void load({mailOnly: true});
     }, 100);
     return true;
   }
@@ -78,13 +78,13 @@ export function createMailPanel({host, client = createAuctionClient()}) {
     else if (result.state === 'CHECKING') say('結果確認中');
     else if (result.state === 'UNCERTAIN') say('結果未定，持續確認中，請勿重送。');
   });
-  async function load({trailing = false} = {}) {
+  async function load({trailing = false, mailOnly = false} = {}) {
     if (lifetime.signal.aborted || !lifetimeOwner()) { generation += 1; loading = false; hintDirty = false; lifetime.abort(); client.detach?.(); lifetime = globalThis.CommandTracking.scope(); lifetimeOwner = captureOwner(); }
     if (loading) return; loading = true; say(MAIL_MESSAGES.LOADING); render();
     let started = generation; const owner = lifetimeOwner, scope = globalThis.CommandTracking.scope(lifetime.signal);
     const current = () => !scope.signal.aborted && owner() && started === generation;
     try {
-      await client.refresh(undefined, {signal: scope.signal});
+      await client.refresh(undefined, {signal: scope.signal, ...(mailOnly ? {sections: ['mail', 'attachments', 'mailSummary']} : {})});
       if (!current() || !client.raw) return;
       const changed = projectSnapshot();
       if (changed) started = generation;
@@ -92,12 +92,14 @@ export function createMailPanel({host, client = createAuctionClient()}) {
       if (changed || status === MAIL_MESSAGES.LOADING) say('');
       // Opening/manual refresh recovers this account+character's saved ID once.
       // Do not hold the snapshot/UI load hostage to an indefinite continuation.
-      if (client.pending) void act(async current => {
-        const result = await client.reconcile({followExisting: true});
-        if (!result || !current()) return null;
-        say(result.state === 'CONFIRMED' ? '原指令已完成' : result.reason ? mailMessage(result.reason) : '原指令結果待確認');
-        return result;
-      });
+      if (!mailOnly) {
+        if (client.pending) void act(async current => {
+          const result = await client.reconcile({followExisting: true});
+          if (!result || !current()) return null;
+          say(result.state === 'CONFIRMED' ? '原指令已完成' : result.reason ? mailMessage(result.reason) : '原指令結果待確認');
+          return result;
+        });
+      }
     }
     catch (error) { if (current()) say(mailMessage(error.message)); }
     finally {
@@ -105,7 +107,7 @@ export function createMailPanel({host, client = createAuctionClient()}) {
       if (current()) { loading = false; hintDirty = false; render(); }
       scope.abort();
       // Coalesce the in-flight edge once; the supplemental read cannot chain.
-      if (follow) await load({trailing: true});
+      if (follow) await load({trailing: true, mailOnly: true});
     }
   }
   async function act(fn, done) {

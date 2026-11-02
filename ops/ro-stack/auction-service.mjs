@@ -45,9 +45,20 @@ export function createAuctionService({ sql, pool, character, wake, push, executo
     async summary(account) { validate(account); return (await rows(auctionReadQuery(account, 'mailSummary')))[0]; },
     async snapshot(account, filter = {}) {
       validate(account);
-      const items = catalog(), cid = account.characterId, aid = account.accountId;
+      const cid = account.characterId, aid = account.accountId;
       const offset = Number(filter.offset ?? 0);
       if (!Number.isSafeInteger(offset) || offset < 0 || offset > 100000) error('AUCTION_PAGE_INVALID', 422);
+      if (filter.sections !== undefined) {
+        if (!Array.isArray(filter.sections) || filter.sections.length !== 3 || !['mail', 'attachments', 'mailSummary'].every(section => filter.sections.includes(section))) error('AUCTION_SECTION_INVALID', 422);
+        // O5(b): an open mailbox hint reads only its bounded mail page, not the market or character.
+        const [mail, mailSummary] = await Promise.all(['mail', 'mailSummary'].map(section => rows(auctionReadQuery(account, section, {limit: 100, offset: section === 'mail' ? offset : 0}))));
+        const mailIds = mail.map(m => String(m.id));
+        if (mailIds.some(id => !/^[0-9]+$/.test(id))) error('MAIL_ID_INVALID');
+        const attachments = mailIds.length ? await rows(auctionReadQuery(account, 'attachments', {limit: 100})
+          .replace(`m.dest_char_id=${cid}`, `m.dest_char_id=${cid} AND m.mail_id IN (${mailIds.join(',')})`)) : [];
+        return {accountId: aid, charId: cid, mail, attachments, mailSummary, items: catalog(), fetchedAt: Date.now()};
+      }
+      const items = catalog();
       const f = filter.market || {}, o = filter.orders || {};
       if (![f, o].every((v) => v && typeof v === 'object' && !Array.isArray(v)) ||
           (f.cards !== undefined && !Array.isArray(f.cards))) error('AUCTION_FILTER_INVALID', 422);
