@@ -10,6 +10,12 @@ function captureOwner() {
   const writer = globalThis.stateWriter, token = writer?.token();
   return () => globalThis.stateWriter === writer && writer?.token() === token && writer?.isCurrent?.() !== false;
 }
+// Native's mail edge carries no count: repeated hints only establish a lower bound.
+export function mailHintSummary(detail, summary = {}) {
+  if (!(typeof detail?.mid === 'string' && /^\d{1,20}$/.test(detail.mid)) && !(Number.isSafeInteger(detail?.lost) && detail.lost > 0)) return null;
+  const atLeastOne = value => Number.isSafeInteger(value) && value > 0 ? value : 1;
+  return {...summary, count: atLeastOne(summary.count), unread: atLeastOne(summary.unread)};
+}
 export const safeId = (value) => {
   if (!/^[0-9]+$/.test(String(value)) || !Number.isSafeInteger(Number(value))) throw new Error('AUCTION_ID_OUT_OF_RANGE');
   return Number(value);
