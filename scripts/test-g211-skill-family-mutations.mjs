@@ -14,6 +14,7 @@ function uiMutation(anchor, injected) {
     return text.replace(anchor, ${JSON.stringify(injected)}); }) {`;
 }
 const mutations = [
+  ['cold-authority-mutates-input', 'character: {...stripped.character}, derived: {...stripped.derived}', 'character: stripped.character, derived: stripped.derived', 'cold authority is pure'],
   ['cold-shape-adds-empty-derived', "if (!['character', 'derived'].some(part => skillKeys.some(key => Object.hasOwn(body[part] ?? {}, key)))) return body;", "if (!['character', 'derived'].some(part => skillKeys.some(key => Object.hasOwn(body[part] ?? {}, key)))) return {...body, derived: body.derived ?? {}};", 'old Native without skills'],
   ['unready-gap-extra-render', 'if (!clear && !wasReady) return;', 'void wasReady;', 'old Native without skills'],
   ['unavailable-points-label', 'export async function startServer(transform = (_name, text) => text) {', uiMutation("derived?.skillPoint ?? c.skillPoint ?? '—'", 'derived?.skillPoint ?? c.skillPoint'), 'missing Native points render', '/top-bar-browser-checks.mjs'],

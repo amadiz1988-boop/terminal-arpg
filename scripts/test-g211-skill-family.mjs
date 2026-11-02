@@ -462,6 +462,15 @@ test('old Native without skills preserves cold body shape and has no redundant g
   client.handle('delta', {cid: 7, epoch: 'old', seq: 4, f: {}});
   assert.equal(applied.length, 2, 'already unready empty skills do not cause an extra model write');
 });
+test('cold authority is pure for frozen bodies without skill keys and tolerates absent parts', {timeout: 10000}, () => {
+  const h = consumers(); h.send('full', {skp: 3, sk: sk([[1, 4, true]], true)});
+  const body = Object.freeze({character: Object.freeze({charId: 7}), derived: Object.freeze({hp: 10})});
+  let out;
+  assert.doesNotThrow(() => { out = h.client.authoritative(body); });
+  assert.deepEqual(body, {character: {charId: 7}, derived: {hp: 10}});
+  assert.equal(out.derived.skillPoint, 3); assert.equal(out.derived.skills[0].level, 4);
+  assert.doesNotThrow(() => h.client.authoritative({character: null, derived: null}));
+});
 test('explicit removed deletes exactly that id and delta replaces the entire row', {timeout: 10000}, () => {
   const h = consumers(); h.send('full', {sk: sk([[1, 0, true], [65000, 5, false]], true)});
   h.send('delta', {sk: sk([[65000, 0, true]], false, false, [1])}, 2);

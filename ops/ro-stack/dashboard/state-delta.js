@@ -210,7 +210,8 @@
     return out;
   }
   function skillAuthority(body, hot) {
-    const out = {character: {}, derived: {}, ...withoutSkillFacts(body)}, removed = [...(body.removed ?? [])];
+    const stripped = withoutSkillFacts(body), removed = [...(body.removed ?? [])];
+    const out = {...stripped, character: {...stripped.character}, derived: {...stripped.derived}};
     for (const part of ['character', 'derived']) for (const key of skillKeys) {
       if (Object.hasOwn(hot?.[part] ?? {}, key)) out[part][key] = hot[part][key];
       else removed.push([part, key]);
