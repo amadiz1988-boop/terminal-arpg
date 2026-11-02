@@ -9,7 +9,7 @@ import {webRuntimeSourceClass, webRuntimeReleaseClass, webRuntimeReleasePaths} f
 
 // Inventory pin consumers do not grant KRM web-only replacement authority (N1).
 test('auction launcher pins stay outside the KRM web-only release boundary', () => {
-  const pins = ['ops/ro-stack/dashboard-service.ps1', 'ops/ro-stack/stack.config.psd1'];
+  const pins = ['ops/ro-stack/dashboard-service.ps1', 'ops/ro-stack/stack.config.psd1', 'ops/ro-stack/ro-stack.ps1'];
   for (const file of pins) {
     assert.equal(webRuntimeSourceClass(file), null, 'launcher pin admitted as KRM source: ' + file);
     assert.equal(webRuntimeReleaseClass(file), null, 'launcher pin admitted as KRM release: ' + file);
