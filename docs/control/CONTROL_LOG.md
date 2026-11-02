@@ -1,3 +1,11 @@
+## 2026-11-02 11:44:34 (UTC+8) G8L-211 CI ANSI FIX — PR #515
+
+- 工作：只修 tests/ops/command-pending-rearm-mutants.test.ts 兩處 child env，NO_COLOR=1、FORCE_COLOR=0；三變異同樣處理，產品碼、所有指定AssertionError/rc/工具錯誤拒收斷言不動。1 file／3 insertions／2 deletions。
+- 分支：fix/G8L-211-pending-rearm；head 0e68eccc06943ace8107a9dfd373ff1b83a898ac 已普通push並以ls-remote核對；PR #515 OPEN、ci標籤保留，body已補紅→綠／ALL-GATES。
+- 測試：改前809f66356以FORCE_COLOR=1重現rc1、ANSI切斷指定AssertionError；新head同命令rc0，3 killed／0 survived；gone child rc1＋MUTATION_APPLIED＋指定AssertionError，健康rc0。targeted 11檔287 pass／0 skip；lint／structure／diff全部rc0，五道29.518s。
+- 證據：E:/codex-task-data/g211-web-pending-rearm/ansi-color-red.log:245,273,412；ansi-color-mutants.log:7-12,38-43,152-157,226-247,271-277；ansi-color-targeted.log:996-997,1075；REPORT／ALL-GATES／ansi-color-gates.json。前輪廣泛證據依原SHA沿用，本輪不重跑完整npm／notify／localci；新CI run41384438134待驗，非PASS。
+- 安全／下一步：未啟rAthena、不碰DB/conf、不部署、不合PR、不force push。中控複審及完整CI；無Linear connector，未留言，交中控合併時彙整。worktree保留待審，全專案分支數未確認；日誌自身commit/push尚待執行，結果另報，不補造START。
+
 ## 2026-11-02 11:36:00 (UTC+8) G8L-211 SOURCE DELIVERY — 大廳三層分類資料夾，PR #516
 
 - 工作：第一層美容／組隊（即將開放）／守護神（即將開放）；守護神第二層原分類、第三層角色。單人亦為資料夾、逐層返回、父勾選及目前標記聚合，version id/storage保持；merge main e09ab1b87整合#514。審查補修壞Kafra theme隔離、metadata一次性pending/ready不阻其他分類、手機lobby-only全舞台CSS；沒有新timer/deadline/retry/輪詢。
