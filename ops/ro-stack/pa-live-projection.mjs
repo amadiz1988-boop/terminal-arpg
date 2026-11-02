@@ -37,6 +37,8 @@ export function createLiveProjection({ relay, clock = Date.now }) {
     const cid = Number(event?.cid);
     const entry = entries.get(cid);
     if (event?.type === 'full') {
+      if (entry?.epoch === event.epoch && event.seq <= entry.seq) return;
+      const consecutive = entry?.epoch === event.epoch && event.seq === entry.seq + 1;
       // Native puts the slot list only in a fresh-baseline full (SUB, SNAP, epoch, after gone: d:[], then the slot records
       // as deltas). A map-change full (r=MAP) carries inv {gen,n} without d: this consumer already holds the bag, like
       // state-delta.js. inStep (relay sequence fact: same epoch, no full awaited) says the held slots still belong to it.
@@ -44,16 +46,23 @@ export function createLiveProjection({ relay, clock = Date.now }) {
       const f = { ...event.f };
       if (slots && isObject(event.f.inv) && !('d' in event.f.inv)) f.inv = { ...event.f.inv, d: slots };
       const skill = entry?.skill ?? createSkillReducer();
+      if (!consecutive) skill.reset(entry?.epoch !== event.epoch);
       if (Object.hasOwn(f, 'sk')) skill.accept(f.sk);
+      if (skill.repair() || (entry?.epoch === event.epoch && !consecutive && f.sk?.reset !== true)) relay?.requestSnapshot?.(cid);
       entries.set(cid, { epoch: event.epoch, seq: event.seq, f, skill, updatedAt: event.updatedAt, changedAt: { ...event.changedAt }, sentAt: { ...event.sentAt } });
       releasedPositions.delete(cid);
     } else if (event?.type === 'delta') {
       // The closing RELEASED delta after gone has no entry to apply to (the relay only advanced its seq).
-      if (!entry || entry.epoch !== event.epoch || event.seq !== entry.seq + 1) return;
+      if (!entry || entry.epoch !== event.epoch || event.seq !== entry.seq + 1) {
+        if (entry && (entry.epoch !== event.epoch || event.seq > entry.seq + 1)) entry.skill.reset();
+        return;
+      }
       const now = clock();
       // Native send time (ms epoch) kept apart from the receive time: a late-arriving old sample must not look new.
       const sent = Number.isFinite(event.ts) && event.ts > 1e12 && event.ts <= now ? event.ts : now;
       for (const key of Object.keys(event.f)) if (JSON.stringify(entry.f?.[key]) !== JSON.stringify(event.f[key])) { (entry.changedAt ??= {})[key] = now; (entry.sentAt ??= {})[key] = sent; }
+      if (Object.hasOwn(event.f, 'sk')) entry.skill.accept(event.f.sk);
+      if (entry.skill.repair()) relay?.requestSnapshot?.(cid);
       entry.f = mergeFields(entry.f, event.f);
       entry.seq = event.seq;
       entry.updatedAt = now;

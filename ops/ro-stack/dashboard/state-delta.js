@@ -163,12 +163,32 @@
   }
   // A consumer-local bounded table; never used by the relay or as a viewer baseline.
   function createSkillReducer() {
-    let rows = new Map(), ready = false;
+    let rows = new Map(), stage = null, ready = false, repair = false;
     const view = () => ({skills: [...rows.values()].sort((a, b) => a.id - b.id), skillsReady: ready});
-    return {view, accept(value) {
-      if (value?.reset === true) {
-        rows = new Map(value.rows.map(([id, level, up]) => [id, {id, level, up}])); ready = true;
+    const invalidate = () => { stage = null; ready = false; repair = true; return view(); };
+    const idOK = id => Number.isInteger(id) && id >= 1 && id <= 65535;
+    const reset = (clear = true) => { stage = null; ready = false; repair = false; if (clear) rows = new Map(); return view(); };
+    return {view, reset, repair: () => { const pending = repair; repair = false; return pending; }, accept(value) {
+      if (!value || Array.isArray(value) || typeof value !== 'object' || Object.keys(value).length !== 4 ||
+        typeof value.reset !== 'boolean' || typeof value.more !== 'boolean' || !Array.isArray(value.rows) || !Array.isArray(value.removed) ||
+        value.rows.length > 1641 || value.removed.length > 1641 || JSON.stringify(value).length > 700) return invalidate();
+      const ids = new Set();
+      for (const row of value.rows) {
+        if (!Array.isArray(row) || row.length !== 3 || !idOK(row[0]) || !Number.isInteger(row[1]) || row[1] < 0 || row[1] > 255 || typeof row[2] !== 'boolean' || ids.has(row[0])) return invalidate();
+        ids.add(row[0]);
       }
+      for (const id of value.removed) { if (!idOK(id) || ids.has(id)) return invalidate(); ids.add(id); }
+      if (value.reset) { stage = new Map(); ready = false; }
+      if (stage) {
+        if (value.removed.length || value.rows.some(([id]) => stage.has(id)) || stage.size + value.rows.length > 1641) return invalidate();
+        for (const [id, level, up] of value.rows) stage.set(id, {id, level, up});
+        if (!value.more) { rows = stage; stage = null; ready = true; }
+      } else if (ready) {
+        const size = rows.size - value.removed.filter(id => rows.has(id)).length + value.rows.filter(([id]) => !rows.has(id)).length;
+        if (size > 1641) return invalidate();
+        for (const id of value.removed) rows.delete(id);
+        for (const [id, level, up] of value.rows) rows.set(id, {id, level, up});
+      } else return invalidate();
       return view();
     }};
   }
@@ -291,6 +311,10 @@
       version += 1;
       hot = { ...(reset ? {} : hot), ...partial, character: { ...(reset ? {} : hot?.character), ...partial.character }, derived: { ...(reset ? {} : hot?.derived), ...partial.derived } };
     };
+    const revokeSkills = (clear = false) => {
+      const partial = {character: {charId: cid}, derived: skills.reset(clear), partial: true};
+      remember(partial); apply(partial, {type: 'resync', seq: last});
+    };
     const lastId = () => (epoch === null ? null : `${epoch}:${last}`);
     const observeLive = (type, f) => root.StateDelta?.commands?.observe?.(cid, type, f); // W2-B: live fields for waitJoin
     // The character the ids belong to; sent as ?lastCid= so a reconnect for another character never replays.
@@ -325,7 +349,7 @@
         body = { ...body, character: omit(body.character ?? {}, ['map', 'x', 'y']), derived: omit(body.derived ?? {}, ['map', 'playerX', 'playerY']) };
         if (!trusted && (since === null || since === version)) return { ...body,
           character: { ...body.character, ...Object.fromEntries(['map', 'x', 'y'].filter(key => Object.hasOwn(hot.character, key)).map(key => [key, hot.character[key]])) },
-          derived: { ...body.derived, ...Object.fromEntries(['map', 'playerX', 'playerY'].filter(key => Object.hasOwn(hot.derived, key)).map(key => [key, hot.derived[key]])) } };
+          derived: { ...body.derived, ...Object.fromEntries(['map', 'playerX', 'playerY', 'skills', 'skillsReady'].filter(key => Object.hasOwn(hot.derived, key)).map(key => [key, hot.derived[key]])) } };
         const result = { ...body, ...hot, partial: body.partial, character: { ...body.character, ...hot.character }, derived: { ...body.derived, ...hot.derived } };
         if (hot.inventory) {
           const cold = new Map((body.inventory ?? []).map(item => [item.inventoryIndex, item]));
@@ -342,7 +366,11 @@
           // the ids restart from it and its hot fields overwrite whatever was shown. A full for another
           // character also forgets the supply baseline.
           if (cid !== null && data.cid !== cid) { supplyCycles = null; sawSupplyPhase = false; }
-          if (cid === data.cid && epoch === data.epoch && data.seq < last) return 'dup';
+          const sameScope = cid === data.cid && epoch === data.epoch && !gone;
+          if (sameScope && data.seq <= last) return 'dup';
+          const consecutive = sameScope && data.seq === last + 1;
+          if (!consecutive) skills.reset(!sameScope);
+          if (sameScope && !consecutive && data.f?.sk?.reset !== true) reconnect(lastId());
           gone = false; goneReason = null; trusted = true;
           epoch = data.epoch;
           last = data.seq;
@@ -354,7 +382,8 @@
           }
           noteCycles(f);
           const projected = project(f, cid, getState(), true, epoch);
-          if (Object.hasOwn(f, 'sk')) Object.assign(projected.derived, skills.accept(f.sk));
+          Object.assign(projected.derived, Object.hasOwn(f, 'sk') ? skills.accept(f.sk) : skills.view());
+          if (skills.repair()) reconnect(lastId());
           remember(projected, true);
           apply(projected, { type, seq: last });
           observeLive('full', f);
@@ -365,6 +394,7 @@
           if (!Number.isSafeInteger(data.seq) || typeof data.epoch !== 'string') return 'ignored';
           if (epoch === data.epoch && data.seq <= last) return 'dup';
           epoch = data.epoch; last = data.seq; cid = data.cid; gone = true; trusted = true;
+          revokeSkills(true);
           goneReason = typeof data.r === 'string' && data.r ? data.r : 'NOT_RESIDENT';
           // Availability is not behavior: close the press lifetime while retaining Native's last phase/revision.
           const unavailable = {...project({}, cid, getState(), false, epoch, true), removed: [['ownership'], ['automationControllerEpoch']]};
@@ -372,7 +402,7 @@
           observeLive('gone', {});
           return 'gone';
         }
-        if (type === 'resync') { trusted = false; reconnect(lastId()); return 'resync'; }
+        if (type === 'resync') { trusted = false; revokeSkills(); reconnect(lastId()); return 'resync'; }
         // Item facts belong to item ids: no seq, no gap. Shown slots lacking them (re-sent after a dropped frame) get them now.
         if (type === 'itemfacts') {
           if (!Array.isArray(data.items)) return 'ignored';
@@ -404,7 +434,7 @@
         }
         if (type === 'heartbeat') {
           if (epoch !== null && data.epoch === epoch && Number.isSafeInteger(data.seq)) {
-            if (data.seq > last) { trusted = false; reconnect(lastId()); return 'tail-gap'; }
+            if (data.seq > last) { trusted = false; revokeSkills(); reconnect(lastId()); return 'tail-gap'; }
             if (data.seq === last) trusted = true;
           }
           return 'ok';
@@ -412,13 +442,15 @@
         if (type !== 'delta') return 'ignored';
         if (epoch === null) return 'wait';
         if (cid !== null && data.cid !== undefined && data.cid !== cid) return 'ignored';
-        if (data.epoch !== epoch) { trusted = false; epoch = null; last = 0; reconnect(null); return 'epoch'; }
+        if (data.epoch !== epoch) { trusted = false; revokeSkills(true); epoch = null; last = 0; reconnect(null); return 'epoch'; }
         if (data.seq <= last) return 'dup';
-        if (data.seq > last + 1) { trusted = false; reconnect(lastId()); return 'gap'; }
+        if (data.seq > last + 1) { trusted = false; revokeSkills(); reconnect(lastId()); return 'gap'; }
         last = data.seq;
         trusted = true;
         noteCycles(data.f ?? {});
         const projected = project(data.f ?? {}, cid, getState(), false, epoch);
+        if (Object.hasOwn(data.f ?? {}, 'sk')) Object.assign(projected.derived, skills.accept(data.f.sk));
+        if (skills.repair()) reconnect(lastId());
         remember(projected);
         apply(projected, { type, seq: last });
         observeLive('delta', data.f ?? {});
