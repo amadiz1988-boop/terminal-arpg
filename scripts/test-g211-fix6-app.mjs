@@ -5,6 +5,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { randomUUID } from 'node:crypto';
 import {runClassicAppInContext} from './lib/classic-app-fixture.mjs';
+export {harness, accept, flush};
 const dash = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const read = name => readFileSync(new URL(name, dash), 'utf8');
 const app = read('app.js');
@@ -177,11 +178,11 @@ test('M3 failures never retry POST automatically, including legacy 409 revision 
   }
 });
 
-test('M4 skill transport uncertainty retains optimistic value/observer until terminal, no retry or rollback', async () => {
+test('M4 skill transport uncertainty retains Native value/observer until terminal, no retry or rollback', async () => {
   const h = harness(), skill = h.skill(), id = h.requests[0].body.commandId;
   h.requests[0].reject(new Error('connection lost')); await flush();
   assert.deepEqual([...h.bus.pending()], [id], 'watch the submitted id even if HTTP response is lost');
-  assert.equal(h.c.state().derived.skills[0].level, 2); assert.equal(h.requests.length, 1);
+  assert.equal(h.c.state().derived.skills[0].level, 1); assert.equal(h.requests.length, 1);
   h.deliver(id, 'CONFIRMED'); await skill.done;
   assert.equal(h.node('#skillNotice').textContent, '伺服器已確認技能配點'); assert.equal(h.refreshes.length, 0);
 });
@@ -251,7 +252,7 @@ test('review UNKNOWN_CLOSED stat closes observation without reverting optimism, 
   assert.equal(h.c.pendingIntents(), 0); assert.equal(h.requests.length, 1);
 });
 
-test('review stale skill fields cannot erase a live optimistic projection or prevent its own rejection withdrawal', async () => {
+test('review stale skill fields cannot replace Native-owned values across the cold fence or rejection', async () => {
   const h = harness(), skill = h.skill(), id = accept(h); await flush();
   h.c.push({ domainRevisions: { inventory: 2, vitals: 2 } });
   h.c.push({ skills: [{ id: 1, level: 7 }], skillPoint: 99, domainRevisions: { inventory: 1, vitals: 1 } });
@@ -411,7 +412,7 @@ test('review stat HTTP 429 admission refusal closes the original observer instea
   assert.equal(h.requests.length, 1); assert.equal(h.refreshes.length, 0);
 });
 
-test('review skill HTTP 409 error-only admission refusal closes the observer and withdraws only its projection', async () => {
+test('review skill HTTP 409 error-only admission refusal closes pending without changing Native values', async () => {
   const h = harness(), skill = h.skill();
   h.requests[0].reject(Object.assign(new Error('目前無法完成操作'), { status: 409, payload: { error: '目前無法完成操作', admission: 'refused' } }));
   await flush(); assert.equal(h.bus.pending().length, 0); await skill.done;
@@ -424,7 +425,7 @@ test('review rebuilt skill button cannot submit a second projection for the same
   try {
     const rebuilt = h.skill();
     assert.equal(h.requests.length, 1, 'DOM replacement must not bypass the per-skill pending lock');
-    await rebuilt.done; assert.equal(h.c.state().derived.skills[0].level, 2); assert.equal(h.c.state().derived.skillPoint, 2);
+    await rebuilt.done; assert.equal(h.c.state().derived.skills[0].level, 1); assert.equal(h.c.state().derived.skillPoint, 3);
     h.deliver(firstId, 'REJECTED', { reasonCode: 'DENIED' }); await first.done;
     assert.equal(h.c.state().derived.skills[0].level, 1); assert.equal(h.c.state().derived.skillPoint, 3);
     const next = h.skill(); assert.equal(h.requests.length, 2, 'terminal result releases the skill key');
@@ -476,8 +477,8 @@ for (const afterDeadline of [false, true]) for (const status of ['CONFIRMED', 'R
     if (status === 'CONFIRMED') { h.replay.opened(); h.replay.full({ epoch: 'skill-bfcache' }); await flush(); assert.deepEqual(h.reads, [[7, id]]); }
     else h.deliver(id, status, { reasonCode: 'DENIED' });
     await skill.done;
-    assert.equal(h.c.state().derived.skills[0].level, status === 'CONFIRMED' ? 2 : 1);
-    assert.equal(h.c.state().derived.skillPoint, status === 'CONFIRMED' ? 2 : 3);
+    assert.equal(h.c.state().derived.skills[0].level, 1);
+    assert.equal(h.c.state().derived.skillPoint, 3);
     assert.equal(h.requests.length, 1); assert.equal(h.refreshes.length, 0); assert.equal(h.bus.pending().length, 0);
   } finally { h.c.change(8); await flush(); }
 });

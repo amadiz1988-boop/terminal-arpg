@@ -192,7 +192,29 @@
       return view();
     }};
   }
+  function skillModel(view) {
+    const derived = {...view}, basic = view.skillsReady && view.skills.find(row => row.id === 1);
+    if (basic) { derived.basicSkillLevel = basic.level; derived.basicSkillUpgradable = basic.up; }
+    return {derived, removed: basic ? [] : [['derived', 'basicSkillLevel'], ['derived', 'basicSkillUpgradable']]};
+  }
+  function projectSkills(projected, view) {
+    const model = skillModel(view); Object.assign(projected.derived, model.derived);
+    projected.removed = [...(projected.removed ?? []), ...model.removed]; return projected;
+  }
   const omit = (object, keys) => Object.fromEntries(Object.entries(object).filter(([key]) => !keys.includes(key)));
+  const skillKeys = ['skills', 'skillsReady', 'basicSkillLevel', 'basicSkillUpgradable', 'skillPoint'];
+  function withoutSkillFacts(body) {
+    return {...body, character: omit(body.character ?? {}, skillKeys), derived: omit(body.derived ?? {}, skillKeys)};
+  }
+  function skillAuthority(body, hot) {
+    const out = withoutSkillFacts(body), removed = [...(body.removed ?? [])];
+    for (const part of ['character', 'derived']) for (const key of skillKeys) {
+      if (Object.hasOwn(hot?.[part] ?? {}, key)) out[part][key] = hot[part][key];
+      else removed.push([part, key]);
+    }
+    if (!hot?.derived) Object.assign(out.derived, {skills: [], skillsReady: false});
+    out.removed = removed; return out;
+  }
   function retryAfterMs(value, now = Date.now()) {
     if (!value) return 0;
     if (/^\d+(?:\.\d+)?$/.test(value)) return Number(value) * 1000;
@@ -274,7 +296,7 @@
     return del.filter(path => {
       if (!Array.isArray(path) || !path.every(safe)) return false;
       if (path.length === 1) return !['partial', 'character', 'derived'].includes(path[0]) && hot?.[path[0]] === undefined;
-      return path.length === 2 && (path[0] === 'character' || path[0] === 'derived') && hot?.[path[0]]?.[path[1]] === undefined;
+      return path.length === 2 && (path[0] === 'character' || path[0] === 'derived') && !skillKeys.includes(path[1]) && hot?.[path[0]]?.[path[1]] === undefined;
     });
   }
   function removePaths(target, paths) {
@@ -287,6 +309,7 @@
   }
   function patchPartial(patch, hot, del = null) {
     if (!patch || typeof patch !== 'object') return null;
+    patch = withoutSkillFacts(patch);
     const out = { ...patch, partial: true };
     const removed = removedPaths(del, hot);
     for (const part of ['character', 'derived']) if (patch[part] && typeof patch[part] === 'object') out[part] = omit(patch[part], Object.keys(hot?.[part] ?? {}));
@@ -310,9 +333,10 @@
     const remember = (partial, reset = false) => {
       version += 1;
       hot = { ...(reset ? {} : hot), ...partial, character: { ...(reset ? {} : hot?.character), ...partial.character }, derived: { ...(reset ? {} : hot?.derived), ...partial.derived } };
+      removePaths(hot, partial.removed);
     };
     const revokeSkills = (clear = false) => {
-      const partial = {character: {charId: cid}, derived: skills.reset(clear), partial: true};
+      const partial = projectSkills({character: {charId: cid}, derived: {}, partial: true}, skills.reset(clear));
       remember(partial); apply(partial, {type: 'resync', seq: last});
     };
     const lastId = () => (epoch === null ? null : `${epoch}:${last}`);
@@ -344,6 +368,7 @@
       goneReason: () => (gone ? goneReason : null),
       version: () => version,
       authoritative(body, since = null) {
+        body = skillAuthority(body, Number(body.character?.charId ?? cid) === Number(cid) ? hot : null);
         if (!hot || (body.character?.charId !== undefined && Number(body.character.charId) !== Number(cid))) return body;
         // Read-model timestamps never compete with Native position freshness, even while disconnected.
         body = { ...body, character: omit(body.character ?? {}, ['map', 'x', 'y']), derived: omit(body.derived ?? {}, ['map', 'playerX', 'playerY']) };
@@ -375,14 +400,14 @@
           epoch = data.epoch;
           last = data.seq;
           cid = data.cid;
-          const body = data.state, f = data.f ?? {};
+          const body = data.state ? withoutSkillFacts(data.state) : null, f = data.f ?? {};
           if (body) {
             const positioned = ['map', 'x', 'y'].some(key => Object.hasOwn(body.character ?? {}, key)) || ['map', 'playerX', 'playerY'].some(key => Object.hasOwn(body.derived ?? {}, key));
-            fullState(positioned ? { ...body, ...(body.character ? { character: omit(body.character, ['map', 'x', 'y']) } : {}), ...(body.derived ? { derived: omit(body.derived, ['map', 'playerX', 'playerY']) } : {}) } : body, data);
+            fullState(positioned ? { ...withoutSkillFacts(body), ...(body.character ? { character: omit(body.character, ['map', 'x', 'y']) } : {}), ...(body.derived ? { derived: omit(body.derived, ['map', 'playerX', 'playerY']) } : {}) } : body, data);
           }
           noteCycles(f);
           const projected = project(f, cid, getState(), true, epoch);
-          Object.assign(projected.derived, Object.hasOwn(f, 'sk') ? skills.accept(f.sk) : skills.view());
+          projectSkills(projected, Object.hasOwn(f, 'sk') ? skills.accept(f.sk) : skills.view());
           if (skills.repair()) reconnect(lastId());
           remember(projected, true);
           apply(projected, { type, seq: last });
@@ -449,7 +474,7 @@
         trusted = true;
         noteCycles(data.f ?? {});
         const projected = project(data.f ?? {}, cid, getState(), false, epoch);
-        if (Object.hasOwn(data.f ?? {}, 'sk')) Object.assign(projected.derived, skills.accept(data.f.sk));
+        if (Object.hasOwn(data.f ?? {}, 'sk')) projectSkills(projected, skills.accept(data.f.sk));
         if (skills.repair()) reconnect(lastId());
         remember(projected);
         apply(projected, { type, seq: last });
@@ -821,5 +846,5 @@
       : blockers.startFarm && !state?.running ? message(blockers.startFarm)
       : activeTask ? '目前正在執行任務，完成後會自動恢復掛機。' : state?.running || offline ? '' : held ?? knownReasonText(state?.derived?.standbyReason?.code) ?? '';
   }
-  root.StateDelta = { createSkillReducer, connectionHealth, renderNativeBehavior, automationReasonText, knownReasonText, withAutomationController, syncAutomationControls, project, nativeLook, levelMaxedFromNext, supplyOverlay, nativeSlot, nativeEquipment, retryAfterMs, StateEventSource, patchPartial, removePaths, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createCommandBus, commandOutcome, outcomeRank, isSettled, isNotDelivered, COMMAND_OUTCOME_TEXT, commands: createCommandBus(), SUPPLY_LABEL };
+  root.StateDelta = { createSkillReducer, skillModel, connectionHealth, renderNativeBehavior, automationReasonText, knownReasonText, withAutomationController, syncAutomationControls, project, nativeLook, levelMaxedFromNext, supplyOverlay, nativeSlot, nativeEquipment, retryAfterMs, StateEventSource, patchPartial, removePaths, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createCommandBus, commandOutcome, outcomeRank, isSettled, isNotDelivered, COMMAND_OUTCOME_TEXT, commands: createCommandBus(), SUPPLY_LABEL };
 })(globalThis);
