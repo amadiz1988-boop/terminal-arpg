@@ -7,8 +7,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const command = path.join(root, 'scripts/make-web-manifest.sh');
-const bash = process.platform === 'win32' ? 'C:/Program Files/Git/bin/bash.exe' : 'bash';
+const command = path.join(root, 'scripts/make-web-manifest.mjs');
 const DOCS = [
   'docs/ro-asset-index/items.json', 'docs/ro-asset-index/equipment.json',
   'docs/ro-asset-index/skills.json', 'docs/ro-asset-index/monsters.json',
@@ -20,7 +19,7 @@ const DOCS = [
 ];
 const git = (repo, ...args) => execFileSync('git', ['-C', repo, ...args], {encoding:'utf8', windowsHide:true}).trim();
 function run(repo, target, base, ...extra) {
-  const child = spawnSync(bash, [command.replaceAll('\\', '/'), target, base, ...extra], {
+  const child = spawnSync(process.execPath, [command, target, base, ...extra], {
     encoding:'utf8', windowsHide:true, timeout:60_000, maxBuffer:8 << 20,
     env:{...process.env, REPO:repo, NODE_TEST_CONTEXT:undefined},
   });
@@ -29,9 +28,10 @@ function run(repo, target, base, ...extra) {
   return {...child, rows:child.stdout.trim().split('\n').slice(1).filter(Boolean).map(line => line.split('\t'))};
 }
 
-test('runtime docs all appear in the real Git manifest, including unchanged lazy fs reads', {timeout:90_000}, () => {
-  const head = git(root, 'rev-parse', 'HEAD');
-  const result = run(root, head, git(root, 'rev-parse', 'HEAD^'));
+test('runtime docs all appear in a fixed Git fixture, including unchanged lazy fs reads', {timeout:90_000}, t => {
+  const f = fixture(t);
+  f.write('ops/ro-stack/worker.mjs', "import equipment from '../../docs/ro-asset-index/equipment.json' with {type:'json'};\nimport {readFile} from 'node:fs/promises';\nimport {runtimeDocUrl} from './gacha-media.mjs';\nexport const load = () => readFile(runtimeDocUrl('auctionRecord'), 'utf8');\n");
+  const result = run(f.repo, f.commit(), f.base);
   assert.equal(result.status, 0, result.stderr);
   for (const doc of DOCS) assert.ok(result.rows.some(row => row[2] === doc), 'missing runtime doc: ' + doc);
 });
