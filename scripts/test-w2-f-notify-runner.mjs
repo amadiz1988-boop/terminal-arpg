@@ -21,23 +21,16 @@ test('notify migration preserves all nine original stages, exact arguments, orde
 
 test('scheduled notify retains every frozen file and names every added file exactly once', () => {
   const files = stages.flat().filter(arg => arg.endsWith('.mjs'));
-  assert.equal(files.filter(file => file === 'scripts/test-g211-account-viewer-takeover.mjs').length, 1);
-  assert.equal(files.filter(file => file === 'scripts/test-g211-account-viewer-takeover-mutations.mjs').length, 1);
-  assert.equal(files.filter(file => file === 'scripts/test-pa-command-hint.mjs').length, 1);
-  assert.equal(files.filter(file => file === 'scripts/test-pa-command-hint-mutations.mjs').length, 1);
-  assert.equal(files.filter(file => file === 'scripts/test-state-sse-capacity-mutations.mjs').length, 1);
-  assert.equal(files.filter(file => file === 'scripts/test-state-sse-capacity.mjs').length, 1);
-  assert.equal(files.filter(file => file === 'scripts/test-u2-mail-hint.mjs').length, 1);
-  assert.equal(files.filter(file => file === 'scripts/test-u2-mail-hint-mutations.mjs').length, 1);
-  assert.equal(files.filter(file => file === 'scripts/test-auction-watch-param.mjs').length, 1);
-  // main #522 keeps its registration; #523 appends the approved lobby test.
-  assert.equal(files.filter(file => file === 'scripts/test-restart-map-conf.mjs').length, 1);
-  assert.equal(files.filter(file => file === 'scripts/test-notify-resource-cleanup.mjs').length, 1);
-  // main #521 keeps both manifest registrations; #523 appends the approved lobby test.
-  assert.equal(files.filter(file => file === 'scripts/test-web-manifest-runtime.mjs').length, 1);
-  assert.equal(files.filter(file => file === 'scripts/test-web-manifest-runtime-mutations.mjs').length, 1);
-  assert.equal(files.filter(file => file === 'scripts/test-lobby-sins-chest.mjs').length, 1);
   const frozen = new Set(baseline.flat().filter(arg => arg.endsWith('.mjs')));
+  const registry = JSON.parse(readFileSync(new URL('./notify-registry.json', import.meta.url)));
+  const named = [...registry.existing, ...registry.added];
+  assert.equal(named.length, new Set(named).size, 'no repeated registry files');
+  for (const [group, entries] of Object.entries(registry))
+    assert.deepEqual(entries, [...entries].sort(), `insert ${group} notify registrations in path order`);
+  assert.deepEqual([...named].sort(), files.filter(file => !frozen.has(file)).sort(),
+    'every non-frozen file must be explicitly registered');
+  for (const file of named)
+    assert.equal(files.filter(value => value === file).length, 1, `named file must be scheduled exactly once: ${file}`);
   assert.equal(files.length, new Set(files).size, 'no repeated files across stages');
   for (const file of frozen) assert.ok(files.includes(file), `missing frozen file: ${file}`);
   // Discover the required set independently, using the existing disposition policy.
