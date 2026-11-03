@@ -142,6 +142,8 @@ A3e（過場，中控裁定 2，以及 DECISIONS「g211-plan-fix 待裁 11 件�
 | `B2_RELAY:` | 轉接站沒轉出該欄位的 delta |
 | `B2_EXTRA_CELL:` | 推一個欄位標髒了它以外的格子；`KNOWN_NOT_DRAWN` 的鍵標髒了任何格子 |
 | `B2_FETCH:` | 套用欄位時發了 fetch |
+| `B2_REQUIRED_CELL:` | 技能欄位（sk）推送後沒有標髒必須重畫的格子（skills／jobChange） |
+| `B2_SKILL_STATE:` | 技能欄位套用後 derived 狀態不對：缺 reducer 路徑或 skillsReady、基線就露出技能、移除後還留舊別名 |
 | `B3_BYTES:` | 最壞值超過單 frame 上限，或整份超過每觀看者上限，或沒量測（pending 的 notify-fields 由 legacy 群組容許未量測） |
 
 ### C：原因碼
