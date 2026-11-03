@@ -351,6 +351,7 @@ export async function topBarChecks({transform} = {}) {
 
 // G8L-211 (user 11/03, iPhone 390): the gacha token capsule slid under the sound button. Rule: no top bar piece overlaps another and every
 // capsule number is on screen, at every width, whatever the numbers are. Widths x number sets is one table; the boxes are measured in the page.
+const TINY_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 export const TOKEN_WIDTHS = [320, 360, 390, 430, 1440];
 const TOKEN_DERIVED = {baseLevel: 99, jobLevel: 50, jobId: 0, hp: 1000, maxHp: 1000, sp: 120, maxSp: 120, zeny: 436312, baseExp: 12345, baseExpMax: 100000, jobExp: 500, jobExpMax: 1000};
 export const TOKEN_CASES = [ // [name, derived overrides]
@@ -362,6 +363,9 @@ const overlaps = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a
 
 export async function topBarTokenChecks({transform} = {}) {
   const fixture = await createDashboardFixture(transform), {server, browser} = fixture;
+  // The dashboard fixture has no gacha backend: answer the currency picture with a tiny PNG. The route has to exist before the page loads (the stylesheet asks for the picture while the page loads), so every new context gets it first.
+  const newContext = browser.newContext.bind(browser);
+  browser.newContext = async options => { const context = await newContext(options); await context.route('**/api/gacha/assets/gods/item-icons/gacha-currency.png', route => route.fulfill({status: 200, contentType: 'image/png', body: Buffer.from(TINY_PNG, 'base64')})); return context; };
   try {
     for (const width of TOKEN_WIDTHS) {
       const mobile = width < 900;
@@ -376,6 +380,15 @@ export async function topBarTokenChecks({transform} = {}) {
         for (const id of ['quickAudio', 'topBarMail', 'topBarMore']) assert.ok(!overlaps(m.topBarTokens, m[id]), `${where}: token capsule overlaps ${id}: ${JSON.stringify([m.topBarTokens.left, m.topBarTokens.top, m.topBarTokens.right, m.topBarTokens.bottom])} vs ${JSON.stringify([m[id].left, m[id].top, m[id].right, m[id].bottom])}`);
         for (const [i, x] of shown.entries()) for (const y of shown.slice(i + 1)) assert.ok(!overlaps(m[x], m[y]), `${where}: ${x} overlaps ${y}`);
         assert.ok(m.topBarZeny.left < m.topBarVitals.left || m.topBarZeny.top < m.topBarVitals.top, `${where}: zeny capsule comes before (left of) the HP/SP capsule`);
+        // R4: the coin in front of the number is the gacha currency picture (not a CSS dot), served from the gacha asset path, small, and inside the capsule.
+        const coin = await page.evaluate(async () => {
+          const chip = document.getElementById('topBarTokens'), cs = getComputedStyle(chip, '::before'), url = /url\(["']?([^"')]+)["']?\)/.exec(cs.backgroundImage)?.[1] ?? '';
+          const loaded = url ? await new Promise(resolve => { const img = new Image(); img.onload = () => resolve(img.naturalWidth > 0); img.onerror = () => resolve(false); img.src = url; }) : false;
+          return {url, loaded, width: parseFloat(cs.width), height: parseFloat(cs.height), size: cs.backgroundSize, chipHeight: chip.getBoundingClientRect().height};
+        });
+        assert.ok(new URL(coin.url || 'http://x/', 'http://x/').pathname === '/api/gacha/assets/gods/item-icons/gacha-currency.png', `${where}: the token coin is the gacha currency picture (${JSON.stringify(coin)})`);
+        assert.ok(coin.loaded, `${where}: the token coin picture loads`);
+        assert.ok(coin.width >= 12 && coin.width <= 18 && coin.height >= 12 && coin.height <= 18 && coin.height < coin.chipHeight && coin.size === 'contain', `${where}: the token coin is small and fits the capsule (${JSON.stringify(coin)})`);
         // The number is on screen and not cut off inside its capsule.
         const num = await page.evaluate(() => { const c = document.getElementById('topBarTokenCount'), r = c.getBoundingClientRect(), chip = document.getElementById('topBarTokens'); return {left: r.left, right: r.right, top: r.top, bottom: r.bottom, text: c.textContent.trim(), clipped: chip.scrollWidth - chip.clientWidth, chipRight: chip.getBoundingClientRect().right}; });
         assert.ok(num.text.length > 0 && num.left >= 0 && num.right <= m.vw && num.top >= 0, `${where}: token number is inside the screen (${JSON.stringify(num)})`);

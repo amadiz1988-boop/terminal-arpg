@@ -52,7 +52,9 @@ const MUTANTS = [ // [name, file, from, to, checks]; checks defaults to the top 
   ['gachaTokens never handed to the bar', 'app.js', 'gachaTokens: derived?.gachaTokens, ', ''],
   ['numbers fall back to the page <b> size', 'top-bar.css', '#game #topBar .top-bar-chip b { font: inherit; }', '#game #topBar .top-bar-chip b { }'],
   ['token capsule slides under the sound button again (capsules no longer wrap)', 'top-bar.css', 'flex: 0 1 256px; flex-wrap: wrap;', 'flex: 0 1 256px; flex-wrap: nowrap;', topBarTokenChecks],
-  // G8L-211 P1-B: 更多 -> system menu
+  ['token coin is the yellow CSS dot again, not the gacha currency picture', 'top-bar.css', "background: url('/api/gacha/assets/gods/item-icons/gacha-currency.png') center / contain no-repeat;", 'border-radius: 50%; background: var(--top-bar-jlv);', topBarTokenChecks],
+  ['token coin points at the wrong picture', 'top-bar.css', 'item-icons/gacha-currency.png', 'item-icons/gacha-coin.png', topBarTokenChecks],
+  // G8L-211 P1-B:更多 -> system menu
   ['Esc no longer closes the menu', 'top-bar.mjs', "{ for (const item of open) item.set(false, true); return; }", '{ return; }', systemMenuChecks],
   ['Esc closes but focus is lost', 'top-bar.mjs', 'item.set(false, true); return;', 'item.set(false); return;', systemMenuChecks],
   ['tap outside no longer closes', 'top-bar.mjs', '!path.includes(trigger)) self.set(false);', '!path.includes(trigger) && false) self.set(false);', systemMenuChecks],
