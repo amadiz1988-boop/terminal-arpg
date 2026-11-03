@@ -196,6 +196,7 @@
     "scripts/test-lobby-sins-chest.mjs",
     "scripts/test-local-admin-player-session.mjs",
     "scripts/test-main-baseline.mjs",
+    "scripts/test-notify-registry.mjs",
     "scripts/test-notify-resource-cleanup.mjs",
     "scripts/test-notify-runner-allstages.mjs",
     "scripts/test-odin-eye-fix-mutations.mjs",
