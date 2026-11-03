@@ -34,6 +34,22 @@ it('the real pantheon lists the eight approved gods in their own 七福神 folde
   await withFolderLobby(luckyFolder);
 }, 120000);
 
+async function reachableLuckyFolder(page: Page, top: number, bottom: number) {
+  await (await page.context().newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', {insets: {top, bottom, left: 0, right: 0}});
+  await openFolders(page);
+  await page.locator('[data-group="guardians"]').click();
+  const last = page.locator('[data-group="culture:lucky-gods"]');
+  await last.scrollIntoViewIfNeeded();
+  const row = await last.boundingBox(), nav = await page.locator('#gameNavigation').boundingBox();
+  assert.ok(row && nav && row.y + row.height <= nav.y, 'the full last folder scrolls above the bottom navigation and safe area');
+  await last.click();
+  assert.deepEqual(await page.locator('[data-show] .lobby-item-label').allTextContents(), gods.map(([, name]) => name));
+}
+
+it.each([[59, 34], [0, 0]])('the last 七福神 folder is pointer-reachable at 390px with safe area %s/%s', async (top, bottom) => {
+  await withFolderLobby((page: Page) => reachableLuckyFolder(page, top, bottom), {viewport: {width: 390, height: 805}});
+}, 120000);
+
 async function legacyGuardian(page: Page) {
   assert.equal(await page.evaluate(`import('/lobby-stage.mjs').then(m => m.currentGuardian())`), 'otohime:v1');
   await openFolders(page);
