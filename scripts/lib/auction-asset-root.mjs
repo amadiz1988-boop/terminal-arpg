@@ -6,6 +6,7 @@ const CONFIG = new URL('../../ops/ro-stack/stack.config.psd1', import.meta.url);
 const PRIVATE_ROOT = 'C:/Users/Administrator/.codex/private-assets/auction';
 const FALLBACK_ROOT = 'C:/Users/Administrator/Pictures/ROIMG/auction-sins';
 
+/** @param {{env?: Record<string, string | undefined>, configFile?: string | URL, privateAssetsRoot?: string}} [options] */
 export function resolveAuctionAssetRoot({env = process.env, configFile = CONFIG, privateAssetsRoot = PRIVATE_ROOT} = {}) {
   if (env.G8L_AUCTION_ASSET_ROOT) return env.G8L_AUCTION_ASSET_ROOT;
   let config;
