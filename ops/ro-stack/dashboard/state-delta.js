@@ -1,6 +1,13 @@
 // G8L-211: client logic for the pushed full/delta/resync stream (classic script,
 // exposes globalThis.StateDelta). Pure of DOM so it is testable under node:vm.
 (function (root) {
+  const skillFamily = () => {
+    if (!root.StateDelta?.skillFamily) throw new Error('StateDelta missing skill-family.js');
+    return root.StateDelta.skillFamily;
+  };
+  const skillKeys = ['skills', 'skillsReady', 'basicSkillLevel', 'basicSkillUpgradable', 'skillPoint'];
+  const hasSkillFacts = body => ['character', 'derived'].some(part => skillKeys.some(key => Object.hasOwn(body?.[part] ?? {}, key)));
+  const withoutSkillFacts = body => hasSkillFacts(body) ? skillFamily().withoutSkillFacts(body) : body;
   const farmRunningPhases = new Set(['AUTO_FARM', 'RECOVERING', 'RESPAWNING', 'DEAD', 'SUPPLY', 'RETURN_TO_FARM']);
   const SUPPLY_LABEL = '補給中';
   // I-22: pc_nextbaseexp / pc_nextjobexp return these sentinels exactly when pc_is_maxbaselv / pc_is_maxjoblv
@@ -243,7 +250,7 @@
     return del.filter(path => {
       if (!Array.isArray(path) || !path.every(safe)) return false;
       if (path.length === 1) return !['partial', 'character', 'derived'].includes(path[0]) && hot?.[path[0]] === undefined;
-      return path.length === 2 && (path[0] === 'character' || path[0] === 'derived') && hot?.[path[0]]?.[path[1]] === undefined;
+      return path.length === 2 && (path[0] === 'character' || path[0] === 'derived') && !skillKeys.includes(path[1]) && hot?.[path[0]]?.[path[1]] === undefined;
     });
   }
   function removePaths(target, paths) {
@@ -256,6 +263,7 @@
   }
   function patchPartial(patch, hot, del = null) {
     if (!patch || typeof patch !== 'object') return null;
+    patch = withoutSkillFacts(patch);
     const out = { ...patch, partial: true };
     const removed = removedPaths(del, hot);
     for (const part of ['character', 'derived']) if (patch[part] && typeof patch[part] === 'object') out[part] = omit(patch[part], Object.keys(hot?.[part] ?? {}));
@@ -275,9 +283,13 @@
   // reconnect(lastId|null), flashSupply(), getState() (current dashboard state).
   function createDeltaClient({ apply, fullState, reconnect, flashSupply, getState = () => null }) {
     let epoch = null, last = 0, supplyCycles = null, sawSupplyPhase = false, cid = null, gone = false, goneReason = null, hot = null, trusted = false, version = 0;
+    let skills = null;
+    const skillState = () => skills ??= skillFamily().createSkillController(
+      () => ({cid, epoch, last, gone, hot}), {remember, apply, repair: () => reconnect(lastId())});
     const remember = (partial, reset = false) => {
       version += 1;
       hot = { ...(reset ? {} : hot), ...partial, character: { ...(reset ? {} : hot?.character), ...partial.character }, derived: { ...(reset ? {} : hot?.derived), ...partial.derived } };
+      removePaths(hot, partial.removed);
     };
     const lastId = () => (epoch === null ? null : `${epoch}:${last}`);
     const observeLive = (type, f) => root.StateDelta?.commands?.observe?.(cid, type, f); // W2-B: live fields for waitJoin
@@ -296,6 +308,10 @@
       lastId,
       lastCid,
       suspend() { trusted = false; },
+      release() {
+        skills?.release();
+        epoch = null; last = 0; cid = null; gone = false; goneReason = null; hot = null; trusted = false;
+      },
       // True once a full gave this client its baseline; a healthy connection alone does not mean the hot data is current.
       hasFull: () => epoch !== null,
       // Only pushed behavior counts, never a cold HTTP read model or a gone epoch.
@@ -307,14 +323,17 @@
       // Why the character is not resident since the last gone (Native r: NOT_RESIDENT / FORGET), null once a full arrived.
       goneReason: () => (gone ? goneReason : null),
       version: () => version,
-      authoritative(body, since = null) {
-        if (!hot || (body.character?.charId !== undefined && Number(body.character.charId) !== Number(cid))) return body;
+      authoritative(body, since = null, skillsOnly = false) { // skillsOnly: service/game-entry fence only Native skill paths
+        if (skills || hasSkillFacts(body)) body = skillState().authoritative(body);
+        if (skillsOnly || !hot || (body.character?.charId !== undefined && Number(body.character.charId) !== Number(cid))) return body;
         // Read-model timestamps never compete with Native position freshness, even while disconnected.
         body = { ...body, character: omit(body.character ?? {}, ['map', 'x', 'y']), derived: omit(body.derived ?? {}, ['map', 'playerX', 'playerY']) };
         if (!trusted && (since === null || since === version)) return { ...body,
           character: { ...body.character, ...Object.fromEntries(['map', 'x', 'y'].filter(key => Object.hasOwn(hot.character, key)).map(key => [key, hot.character[key]])) },
-          derived: { ...body.derived, ...Object.fromEntries(['map', 'playerX', 'playerY'].filter(key => Object.hasOwn(hot.derived, key)).map(key => [key, hot.derived[key]])) } };
+          derived: { ...body.derived, ...Object.fromEntries(['map', 'playerX', 'playerY', 'skills', 'skillsReady'].filter(key => Object.hasOwn(hot.derived, key)).map(key => [key, hot.derived[key]])) } };
         const result = { ...body, ...hot, partial: body.partial, character: { ...body.character, ...hot.character }, derived: { ...body.derived, ...hot.derived } };
+        result.removed = [...(body.removed ?? []), ...(hot.removed ?? [])].filter(path =>
+          !Object.hasOwn(path.length === 1 ? hot : hot[path[0]] ?? {}, path.at(-1)));
         if (hot.inventory) {
           const cold = new Map((body.inventory ?? []).map(item => [item.inventoryIndex, item]));
           result.inventory = hot.inventory.map(item => ({ ...(cold.get(item.inventoryIndex)?.itemId === item.itemId ? cold.get(item.inventoryIndex) : {}), ...item }));
@@ -326,22 +345,21 @@
         if (!data || typeof data !== 'object') return 'ignored';
         if (type === 'full') {
           if (!Number.isSafeInteger(data.seq) || typeof data.epoch !== 'string') return 'ignored';
-          // Any full is an authoritative reset (map change, teleport, respawn, reconnect, other character):
-          // the ids restart from it and its hot fields overwrite whatever was shown. A full for another
-          // character also forgets the supply baseline.
           if (cid !== null && data.cid !== cid) { supplyCycles = null; sawSupplyPhase = false; }
-          if (cid === data.cid && epoch === data.epoch && data.seq < last) return 'dup';
+          if (epoch === data.epoch && cid === data.cid && data.seq < last) return 'dup';
+          if (skills || Object.hasOwn(data.f ?? {}, 'sk') || root.StateDelta.skillFamily) skillState().beginFull(data);
           gone = false; goneReason = null; trusted = true;
           epoch = data.epoch;
           last = data.seq;
           cid = data.cid;
-          const body = data.state, f = data.f ?? {};
+          const body = data.state ? withoutSkillFacts(data.state) : null, f = data.f ?? {};
           if (body) {
             const positioned = ['map', 'x', 'y'].some(key => Object.hasOwn(body.character ?? {}, key)) || ['map', 'playerX', 'playerY'].some(key => Object.hasOwn(body.derived ?? {}, key));
-            fullState(positioned ? { ...body, ...(body.character ? { character: omit(body.character, ['map', 'x', 'y']) } : {}), ...(body.derived ? { derived: omit(body.derived, ['map', 'playerX', 'playerY']) } : {}) } : body, data);
+            fullState(positioned ? { ...withoutSkillFacts(body), ...(body.character ? { character: omit(body.character, ['map', 'x', 'y']) } : {}), ...(body.derived ? { derived: omit(body.derived, ['map', 'playerX', 'playerY']) } : {}) } : body, data);
           }
           noteCycles(f);
           const projected = project(f, cid, getState(), true, epoch);
+          skills?.full(projected, f);
           remember(projected, true);
           apply(projected, { type, seq: last });
           observeLive('full', f);
@@ -352,6 +370,7 @@
           if (!Number.isSafeInteger(data.seq) || typeof data.epoch !== 'string') return 'ignored';
           if (epoch === data.epoch && data.seq <= last) return 'dup';
           epoch = data.epoch; last = data.seq; cid = data.cid; gone = true; trusted = true;
+          skills?.revoke(true);
           goneReason = typeof data.r === 'string' && data.r ? data.r : 'NOT_RESIDENT';
           // Availability is not behavior: close the press lifetime while retaining Native's last phase/revision.
           const unavailable = {...project({}, cid, getState(), false, epoch, true), removed: [['ownership'], ['automationControllerEpoch']]};
@@ -359,7 +378,7 @@
           observeLive('gone', {});
           return 'gone';
         }
-        if (type === 'resync') { trusted = false; reconnect(lastId()); return 'resync'; }
+        if (type === 'resync') { trusted = false; skills?.revoke(); reconnect(lastId()); return 'resync'; }
         // Item facts belong to item ids: no seq, no gap. Shown slots lacking them (re-sent after a dropped frame) get them now.
         if (type === 'itemfacts') {
           if (!Array.isArray(data.items)) return 'ignored';
@@ -391,7 +410,7 @@
         }
         if (type === 'heartbeat') {
           if (epoch !== null && data.epoch === epoch && Number.isSafeInteger(data.seq)) {
-            if (data.seq > last) { trusted = false; reconnect(lastId()); return 'tail-gap'; }
+            if (data.seq > last) { trusted = false; skills?.revoke(); reconnect(lastId()); return 'tail-gap'; }
             if (data.seq === last) trusted = true;
           }
           return 'ok';
@@ -399,13 +418,14 @@
         if (type !== 'delta') return 'ignored';
         if (epoch === null) return 'wait';
         if (cid !== null && data.cid !== undefined && data.cid !== cid) return 'ignored';
-        if (data.epoch !== epoch) { trusted = false; epoch = null; last = 0; reconnect(null); return 'epoch'; }
+        if (data.epoch !== epoch) { trusted = false; skills?.revoke(true); epoch = null; last = 0; reconnect(null); return 'epoch'; }
         if (data.seq <= last) return 'dup';
-        if (data.seq > last + 1) { trusted = false; reconnect(lastId()); return 'gap'; }
+        if (data.seq > last + 1) { trusted = false; skills?.revoke(); reconnect(lastId()); return 'gap'; }
         last = data.seq;
         trusted = true;
         noteCycles(data.f ?? {});
         const projected = project(data.f ?? {}, cid, getState(), false, epoch);
+        if (skills || Object.hasOwn(data.f ?? {}, 'sk')) skillState().delta(projected, data.f ?? {});
         remember(projected);
         apply(projected, { type, seq: last });
         observeLive('delta', data.f ?? {});
@@ -776,5 +796,5 @@
       : blockers.startFarm && !state?.running ? message(blockers.startFarm)
       : activeTask ? '目前正在執行任務，完成後會自動恢復掛機。' : state?.running || offline ? '' : held ?? knownReasonText(state?.derived?.standbyReason?.code) ?? '';
   }
-  root.StateDelta = { connectionHealth, renderNativeBehavior, automationReasonText, knownReasonText, withAutomationController, syncAutomationControls, project, nativeLook, levelMaxedFromNext, supplyOverlay, nativeSlot, nativeEquipment, retryAfterMs, StateEventSource, patchPartial, removePaths, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createCommandBus, commandOutcome, outcomeRank, isSettled, isNotDelivered, COMMAND_OUTCOME_TEXT, commands: createCommandBus(), SUPPLY_LABEL };
+  root.StateDelta = { ...root.StateDelta, connectionHealth, renderNativeBehavior, automationReasonText, knownReasonText, withAutomationController, syncAutomationControls, project, nativeLook, levelMaxedFromNext, supplyOverlay, nativeSlot, nativeEquipment, retryAfterMs, StateEventSource, patchPartial, removePaths, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createCommandBus, commandOutcome, outcomeRank, isSettled, isNotDelivered, COMMAND_OUTCOME_TEXT, commands: createCommandBus(), SUPPLY_LABEL };
 })(globalThis);

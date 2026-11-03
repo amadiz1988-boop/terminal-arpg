@@ -261,6 +261,8 @@
     "scripts/test-browser-fixture.mjs",
     "scripts/test-g211-account-viewer-takeover-mutations.mjs",
     "scripts/test-g211-account-viewer-takeover.mjs",
+    "scripts/test-g211-skill-family-mutations.mjs",
+    "scripts/test-g211-skill-family.mjs",
     "scripts/test-lobby-sins-chest.mjs",
     "scripts/test-notify-resource-cleanup.mjs",
     "scripts/test-notify-runner-allstages.mjs",

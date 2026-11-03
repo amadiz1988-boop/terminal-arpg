@@ -45,10 +45,16 @@ export function defaultProtocolDefinitions(inventory) {
     'renderAfkStatus', 'setAfkStatus', 'afkStatusLabel', 'afkStatusSupplyPhases', 'afkStatusSupplyStages',
     'afkStatusLabels', 'writeAfkStatus', 'afkLabelHold'];
   const requireDashboard = process.getBuiltinModule('node:module').createRequire(import.meta.url);
+  requireDashboard('../../dashboard/skill-family.js');
   requireDashboard('../../dashboard/state-delta.js');
   requireDashboard('../../dashboard/state-delta-view.js');
   const stateBindings = () => ({ lastState: { character: { charId: 1 }, derived: { domainRevisions: { inventory: 10 } } },
-    StateDelta: globalThis.StateDelta, stateDeltaClient: null, document: { title: '' },
+    StateDelta: globalThis.StateDelta, stateDeltaClient: (() => {
+      const client = globalThis.StateDelta.createDeltaClient({apply() {}, fullState() {}, reconnect() {}});
+      // This readback fixture is field-first: the final Native row exists before the cold read resolves.
+      client.handle('full', {cid: 1, epoch: 'protocol', seq: 1, f: {sk: {reset: true, rows: [[1, 2, false]], removed: [], more: false}}});
+      return client;
+    })(), document: { title: '' },
     sessionStartedAt: 0, sessionEndedAt: null, currentRunning: false,
     lastInvalidCharacterStatSignature: '',
     noops: ['renderMinimap', 'setCharacterHeader', 'setMusicContext', 'taskInProgress',
@@ -59,8 +65,11 @@ export function defaultProtocolDefinitions(inventory) {
     inventory: [{ itemId: 501, inventoryIndex: 2, inventoryGeneration: 8, amount: 1 }], ...extra });
   const mutation = (action, name, body, bindings = {}, extra = {}) => {
     const readback = stateAfter(extra), receipt = { commandId: id, resultingRevision: 11, outcome: 'CONFIRMED' };
+    const state = stateBindings();
+    if (readback.derived?.playerMap) state.stateDeltaClient.handle('delta', {cid: 1, epoch: 'protocol', seq: 2,
+      f: {map: readback.derived.playerMap, x: readback.derived.playerX, y: readback.derived.playerY}});
     return { actionId: action.id, sourceHash: action.sourceHash, status: 'READY', name,
-      bindings: { ...stateBindings(), ...bindings }, declarations: stateDeclarations,
+      bindings: { ...state, ...bindings }, declarations: stateDeclarations,
       expectedRequest: { url: action.endpoint, method: 'POST', body },
       expectedResponse: { accepted: true, commandId: id }, httpStatus: 202,
       terminal: { commandId: id, beforeRevision: 10, receiptRequired: true, receipt, readback },

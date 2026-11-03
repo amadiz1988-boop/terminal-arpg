@@ -1,9 +1,10 @@
 // G8L-211: read-only projections of accepted relay frames. No timers or DB fallback.
 // P-EQUIP: the browser's Native slot converter, captured at import (tests swap globalThis.StateDelta later).
 // P-IR-0: also the browser's per-frame supply overlay, so the wing check sees the supplyPhase the title bar shows.
+import './dashboard/skill-family.js';
 import './dashboard/state-delta.js';
 import { noteWorldRead } from './command-request-intent.mjs';
-const {nativeSlot, nativeLook, supplyOverlay, levelMaxedFromNext, project} = globalThis.StateDelta;
+const {nativeSlot, nativeLook, supplyOverlay, levelMaxedFromNext, project, skillModel} = globalThis.StateDelta;
 
 // classify(itemId) -> the item facts (inventoryItemFacts: category, name, aegisName, slotCount, equipLocations, equipTarget) a Native slot does not carry (P-EQUIP).
 export function createPushReadModel({mirror, classify = () => undefined}) {
@@ -58,6 +59,9 @@ export function createPushReadModel({mirror, classify = () => undefined}) {
       baseExpGained: f.farm?.gainB, jobExpGained: f.farm?.gainJ, name: f.name,
       baseExpMax: Array.isArray(f.nxt) ? f.nxt[0] : undefined, jobExpMax: Array.isArray(f.nxt) ? f.nxt[1] : undefined}))
       if (value !== undefined && value !== null) result[key] = value;
+    for (const key of ['skills', 'skillsReady', 'basicSkillLevel', 'basicSkillUpgradable', 'skillPoint']) delete result[key];
+    Object.assign(result, skillModel({skills: live.skills ?? [], skillsReady: live.skillsReady === true}).derived);
+    if (f.skp !== undefined && f.skp !== null) result.skillPoint = f.skp;
     const look = nativeLook(f.look) ?? extra(id)?.look;
     if (look) result.look = look;
     Object.assign(result, project({farm: f.farm}, id).derived);

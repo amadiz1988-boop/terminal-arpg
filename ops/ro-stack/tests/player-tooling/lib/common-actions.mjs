@@ -54,7 +54,7 @@ export function commonActionDefinitions(inventory, { mutation, stateBindings, st
     Object.assign(bindings, { authenticated: true, taskCommandPendingUntil: 0, lastQuestFullRevision: null,
       inventoryItems: [], stateRefreshInFlight: null, stateRefreshInFlightFull: false, rankingState: { loaded: true },
       document: { visibilityState: 'visible', activeElement: null }, window: {}, loadSkillTrees: async () => {},
-      statCommandQueue: [], stateDeltaClient: null, // the push client is separate code; a one-shot authoritative read passes through unchanged
+      statCommandQueue: [], // keep stateBindings' real Native authority client for one-shot cold reads
       stateStreamSession: { isTaken: () => false, generation: () => 0, connect: () => ({ token: 'fixture', resume: true }) } });
     bindings.noops.push(...['playCombatSound', 'reportWebPresence', 'restartCombatDelivery', 'restartStatePolling',
       'mountCharacterConfigEditor', 'syncAdminSurfaceLink', 'setCharacter', 'renderOnboarding', 'renderJobQuest', 'renderEden',

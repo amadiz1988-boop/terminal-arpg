@@ -145,6 +145,8 @@
     "scripts/test-g211-runtime-probe.mjs",
     "scripts/test-g211-safety-inflight.mjs",
     "scripts/test-g211-safety-recheck.mjs",
+    "scripts/test-g211-skill-family-mutations.mjs",
+    "scripts/test-g211-skill-family.mjs",
     "scripts/test-g211-snapback-r12.mjs",
     "scripts/test-g211-snapback-r12b.mjs",
     "scripts/test-g211-snapback-r13.mjs",
