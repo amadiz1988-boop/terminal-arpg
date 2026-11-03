@@ -7,7 +7,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createCommandGate, commandWriteGrant, serverCommandGrant, assertServerSourceBindings, SERVER_SOURCES } from '../ops/ro-stack/command-gate.mjs';
+import { createCommandGate, commandWriteGrant, serverCommandGrant, SERVER_SOURCES } from '../ops/ro-stack/command-gate.mjs';
 import { enqueueCommand } from '../ops/ro-stack/command-queue-writer.mjs';
 import { NOT_COMMAND_ROUTES, NON_COMMAND_ROUTES } from '../ops/ro-stack/route-table.mjs';
 import { PACKAGE_DUE } from '../ops/ro-stack/command-table.mjs';
@@ -66,10 +66,14 @@ test('W-GATE Q6 gate: inside a server-source route only that source\'s actions a
 });
 
 test('W-GATE Q6 gate: a route naming a server source the registry does not have stops the gate from starting', () => {
-  assert.doesNotThrow(() => assertServerSourceBindings(NON_COMMAND_ROUTES));
-  assert.throws(() => assertServerSourceBindings([{ method: 'POST', path: '/api/x', serverSource: 'char.bootstrap2' }]), /SERVER_SOURCE_UNKNOWN:POST \/api\/x char\.bootstrap2/);
-  assert.throws(() => assertServerSourceBindings([{ method: 'POST', path: '/api/x', serverSource: '' }]), /SERVER_SOURCE_UNKNOWN/);
-  assert.doesNotThrow(() => assertServerSourceBindings([{ method: 'POST', path: '/api/x' }]));
+  const gateOf = routes => createCommandGate({ mode: 'enforce', routes });
+  assert.doesNotThrow(() => createCommandGate({ mode: 'enforce' }), 'the real NON_COMMAND_ROUTES start the gate');
+  assert.throws(() => gateOf([{ method: 'POST', path: '/api/x', serverSource: 'char.bootstrap2' }]), /SERVER_SOURCE_UNKNOWN:POST \/api\/x char\.bootstrap2/);
+  assert.throws(() => gateOf([{ method: 'POST', path: '/api/x', serverSource: '' }]), /SERVER_SOURCE_UNKNOWN/);
+  // the injected rows are the ones the gate is built from: a registered source starts and binds, a plain row starts unbound
+  const bound = gateOf([{ method: 'POST', path: '/api/x', serverSource: 'char.bootstrap' }]);
+  assert.deepEqual(bound.lookup('POST', '/api/x').rows.map(entry => entry.serverSource), ['char.bootstrap']);
+  assert.equal(gateOf([{ method: 'POST', path: '/api/x' }]).lookup('POST', '/api/x').kind, 'other');
 });
 
 // Synthetic register: one scanned route that reaches the queue, one that does not.
@@ -89,4 +93,15 @@ test('serverSource register (synthetic): it covers a queueing route only as a no
   assert.ok(has(register({ ...entry, queues: true, owner: 'W-GATE', until: '2026-11-30' }), 'NOT_COMMAND_SERVER_SOURCE:POST /api/a'));
   assert.ok(has(register({ ...entry, reviewedSinks: ['queueOwnershipCommand'] }), 'NOT_COMMAND_SERVER_SOURCE:POST /api/a'));
   assert.ok(has(register({ ...entry, serverSource: '' }), 'NOT_COMMAND_SERVER_SOURCE:POST /api/a'));
+});
+
+test('serverSource register (unregistered id): an id SERVER_SOURCES does not have neither covers the queueing route nor passes the register', () => {
+  const entry = { key: 'POST /api/a', why: 'server-built writes of one source', serverSource: 'voice.bogus' };
+  assert.equal(sourceOf('voice.bogus'), undefined);
+  assert.ok(has(scan(entry), 'NOT_COMMAND_QUEUES:POST /api/a'), 'an unregistered id is not coverage: still a command route without a row');
+  assert.ok(has(register(entry), 'NOT_COMMAND_SERVER_SOURCE_UNKNOWN:POST /api/a voice.bogus'));
+  // the default id set is the registry itself: a source only an injected set has is refused, a registered one passes
+  assert.ok(has(checkNotCommandRegister([{ ...entry, serverSource: 'char.bootstrap' }], { packageDue: PACKAGE_DUE, today: '2026-11-07', serverSources: ['admin.agent'] }), 'NOT_COMMAND_SERVER_SOURCE_UNKNOWN:POST /api/a char.bootstrap'));
+  assert.deepEqual(register({ ...entry, serverSource: 'admin.agent' }), []);
+  assert.deepEqual(scan({ ...entry, serverSource: 'admin.agent' }), []);
 });

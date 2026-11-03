@@ -10,17 +10,24 @@ import { mutationResult } from './lib/g211-tt/mutation-results.mjs';
 const root = new URL('../', import.meta.url);
 const GATE = 'ops/ro-stack/command-gate.mjs', TABLE = 'ops/ro-stack/route-table.mjs', SCAN = 'scripts/lib/g211-tt/route-scan.mjs';
 const INSIDE = 'W-GATE Q6 gate: inside', START = 'stops the gate from starting', REGISTER = 'W-GATE Q6 register:', SYNTH = 'serverSource register (synthetic)';
+const UNKNOWN = 'serverSource register (unregistered id)';
 const cases = [
   ['gate-any-server-action', GATE, 'server?.actions ?? []', '[...new Set(SERVER_SOURCES.flatMap(source => source.actions))]', INSIDE],
   ['gate-removed-action-set', GATE, 'if (!scope?.active || !scope.actions.has(action)) return refuse(', 'if (!scope?.active) return refuse(', INSIDE],
   ['gate-unknown-source-accepted', GATE, '!sources.some(source => source.id === row.serverSource)', 'false', START],
-  ['table-binding-dropped', TABLE, '...(row.serverSource ? { serverSource: row.serverSource } : {}),', '', REGISTER],
+  // review M1: the call site, not only the check's body
+  ['gate-binding-call-removed', GATE, '  assertServerSourceBindings(routes);\n', '', START],
+  ['gate-binding-checks-default-routes', GATE, 'assertServerSourceBindings(routes);', 'assertServerSourceBindings(NON_COMMAND_ROUTES);', START],
+  ['gate-injected-routes-ignored', GATE, 'for (const row of [...COMMAND_TABLE, ...routes])', 'for (const row of [...COMMAND_TABLE, ...NON_COMMAND_ROUTES])', START],
+  // review m1: an unregistered id is neither coverage nor a valid register entry
+  ['scan-unknown-id-covers', SCAN, 'serverSources.includes(entry.serverSource);', "entry.serverSource !== '';", UNKNOWN],
+  ['scan-unknown-id-registered', SCAN, 'else if (!serverSources.includes(entry.serverSource)) failures.push(', 'else if (false) failures.push(', UNKNOWN],  ['table-binding-dropped', TABLE, '...(row.serverSource ? { serverSource: row.serverSource } : {}),', '', REGISTER],
   ['scan-stale-accepted', SCAN, 'if (server && !route.sinks.length)', 'if (false)', SYNTH],
   ['scan-shared-source', SCAN, 'else if (sources.has(entry.serverSource))', 'else if (false)', SYNTH],
   ['scan-debt-and-source', SCAN, 'if (entry.queues === true) failures.push(`NOT_COMMAND_SERVER_SOURCE:', 'if (false) failures.push(`NOT_COMMAND_SERVER_SOURCE:', SYNTH],
   ['scan-read-and-source', SCAN, 'if ((entry.reviewedSinks ?? []).length) failures.push(`NOT_COMMAND_SERVER_SOURCE:', 'if (false) failures.push(`NOT_COMMAND_SERVER_SOURCE:', SYNTH],
   ['scan-empty-source', SCAN, "if (typeof entry.serverSource !== 'string' || !entry.serverSource)", 'if (false)', SYNTH],
-  ['scan-covers-any-entry', SCAN, "const server = typeof entry.serverSource === 'string' && entry.serverSource !== '';", 'const server = true;', SYNTH],
+  ['scan-covers-any-entry', SCAN, "const server = typeof entry.serverSource === 'string' && serverSources.includes(entry.serverSource);", 'const server = true;', SYNTH],
 ];
 // The hook runs inside the test process: it rewrites exactly one seam of one module as it is loaded.
 const hook = `import { registerHooks } from 'node:module';

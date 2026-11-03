@@ -8,6 +8,7 @@
 // and the injected `queueOwnershipCommand`; a service object built with a sink in its arguments carries the sink too).
 // Pure functions over source text (the tests feed real files and synthetic ones).
 import { mutant } from './mutant.mjs';
+import { SERVER_SOURCES } from '../../../ops/ro-stack/command-gate.mjs';
 
 // Sinks only grow (a new way to enqueue a Native command must be named here, or the scan cannot see routes that use it).
 export const SINK_INSERT = /INSERT\s+(?:IGNORE\s+)?INTO\s+persistent_agent_command\b/;
@@ -324,7 +325,9 @@ export function rowsOfRoute(route, rows) {
         : new RegExp(route.path).test(concreteOf(row.path))));
 }
 const memberRow = (member, rows) => rows.some(row => methodOk(member.method, row.method) && row.path === member.path);
-export function checkRoutes({ routes, unparsed = [], delegations = [], rows, notCommand, delegated = [] }) {
+// The registered server-source ids (command-gate.mjs SERVER_SOURCES): a `serverSource` outside them covers nothing (W-GATE review m1).
+const SERVER_SOURCE_IDS = Object.freeze(SERVER_SOURCES.map(source => source.id));
+export function checkRoutes({ routes, unparsed = [], delegations = [], rows, notCommand, delegated = [], serverSources = SERVER_SOURCE_IDS }) {
   const failures = unparsed.map(entry => `ROUTE_UNPARSED:line ${entry.line} ${entry.why}: the scan cannot classify it (extend route-scan.mjs, do not skip)`);
   const keys = new Set(routes.flatMap(route => [routeKey(route), ...route.members.map(member => `${member.method} ${member.path}`)]));
   const listed = new Map(notCommand.map(entry => [entry.key, entry]));
@@ -336,8 +339,8 @@ export function checkRoutes({ routes, unparsed = [], delegations = [], rows, not
     // reviewedSinks covers exactly the measured names of this route, including exact members.
     const reviewed = new Set(entry.reviewedSinks ?? []), unreviewed = route.sinks.filter(sink => !reviewed.has(sink) && !mutant('M74'));
     // serverSource (W-GATE Q6): every write of the route is a server-built one of that SERVER_SOURCES id; the gate binds the route to it
-    // and refuses any other action, and createCommandGate refuses an id that is not registered. It covers what the route reaches.
-    const server = typeof entry.serverSource === 'string' && entry.serverSource !== '';
+    // and refuses any other action, and createCommandGate refuses an id that is not registered. Only a registered id covers what the route reaches.
+    const server = typeof entry.serverSource === 'string' && serverSources.includes(entry.serverSource);
     if (server && !route.sinks.length) failures.push(`NOT_COMMAND_SERVER_SOURCE_STALE:${key} no longer reaches the Native command queue: delete serverSource`);
     if (unreviewed.length && entry.queues !== true && !server && !mutant('M40')) failures.push(`NOT_COMMAND_QUEUES:${key} reaches the Native command queue (${unreviewed.slice(0, 3).join(', ')}) but is not declared queues:true (a command route needs a row; queues:true is a debt with an owner and a deadline; reviewedSinks only covers names a human reviewed)`);
     for (const name of reviewed) if (!route.sinks.includes(name) && !mutant('M57')) failures.push(`NOT_COMMAND_REVIEWED_STALE:${key} lists ${name} but the route does not reach it any more: delete it from reviewedSinks`);
@@ -446,8 +449,8 @@ export const discriminatorsOf = (path, sources) => {
 // ---------- the NOT_COMMAND_ROUTES register itself ----------
 // Every entry: a unique key, a real reason. `queues:true` entries are debts: an owner pack with a due date, an `until` not before that
 // date (a deadline earlier than the pack that can pay the debt is a deadlock) and not in the past. A non-debt carries neither owner nor until.
-// `serverSource` (W-GATE Q6): one route per SERVER_SOURCES id, never a debt or a reviewed read (the id itself is checked by createCommandGate).
-export function checkNotCommandRegister(entries, { packageDue, today }) {
+// `serverSource` (W-GATE Q6): one route per registered SERVER_SOURCES id, never a debt or a reviewed read (createCommandGate checks the id too).
+export function checkNotCommandRegister(entries, { packageDue, today, serverSources = SERVER_SOURCE_IDS }) {
   const failures = [], seen = new Set(), sources = new Map();
   for (const entry of entries) {
     if (seen.has(entry.key)) failures.push(`NOT_COMMAND_DUP:${entry.key} is listed twice`);
@@ -456,6 +459,7 @@ export function checkNotCommandRegister(entries, { packageDue, today }) {
     if (entry.queues === true && (entry.reviewedSinks ?? []).length) failures.push(`NOT_COMMAND_DEBT:${entry.key} a queues:true debt cannot also be reviewed (reviewedSinks says it is only a read)`);
     if (entry.serverSource !== undefined) {
       if (typeof entry.serverSource !== 'string' || !entry.serverSource) failures.push(`NOT_COMMAND_SERVER_SOURCE:${entry.key} serverSource must name a SERVER_SOURCES id`);
+      else if (!serverSources.includes(entry.serverSource)) failures.push(`NOT_COMMAND_SERVER_SOURCE_UNKNOWN:${entry.key} ${entry.serverSource} is not a registered SERVER_SOURCES id: register the source or drop serverSource`);
       else if (sources.has(entry.serverSource)) failures.push(`NOT_COMMAND_SERVER_SOURCE:${entry.key} ${entry.serverSource} already covers ${sources.get(entry.serverSource)}: one route per server source`);
       else sources.set(entry.serverSource, entry.key);
       if (entry.queues === true) failures.push(`NOT_COMMAND_SERVER_SOURCE:${entry.key} a server-source route is not a debt: drop queues:true or serverSource`);
