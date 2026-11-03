@@ -2,32 +2,13 @@
 // The top bar is fed through the production setCharacterHeader / writeAfkStatus (what the Native push drives), never through the module API.
 // Expected numbers are hand-computed from DESIGN 6.3/6.4 and the Native fields, not produced by the code under test.
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import http from 'node:http';
-import path from 'node:path';
-import {createRequire} from 'node:module';
-import {auctionAssetHtml} from '../../ops/ro-stack/auction-media.mjs';
-const require = createRequire(import.meta.url), {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
-const dash = path.resolve(import.meta.dirname, '../../ops/ro-stack/dashboard');
-const types = {'.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json'};
+import {createDashboardFixture, startDashboardServer} from './dashboard-browser-fixture.mjs';
 
 export const PHONE = {width: 393, height: 852, mobile: true, insets: {top: 59, bottom: 34, left: 0, right: 0}};
 export const ANDROID = {width: 412, height: 915, mobile: true, insets: {top: 24, bottom: 0, left: 0, right: 0}};
 export const DESKTOP = {width: 1440, height: 900, mobile: false, insets: null};
 
-export async function startServer(transform = (_name, text) => text) {
-  const server = http.createServer((req, res) => {
-    const p = decodeURIComponent(new URL(req.url, 'http://x').pathname), name = p === '/' ? 'index.html' : p.slice(1), f = path.join(dash, name);
-    if (!f.startsWith(dash) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end(); }
-    const ext = path.extname(f);
-    res.writeHead(200, {'content-type': types[ext] || 'application/octet-stream'});
-    // Match the production HTML sender: the registry receives its asset-root configuration from the shared helper.
-    const content = types[ext] ? fs.readFileSync(f, 'utf8') : fs.readFileSync(f);
-    res.end(types[ext] ? transform(name, name === 'index.html' ? auctionAssetHtml(content).toString() : content) : content);
-  }).listen(0, '127.0.0.1');
-  await new Promise(resolve => server.once('listening', resolve));
-  return server;
-}
+export const startServer = startDashboardServer;
 
 export async function openPage(browser, server, {width, height, mobile, insets}) {
   const page = await browser.newPage({viewport: {width, height}, isMobile: mobile, hasTouch: mobile});
@@ -70,7 +51,7 @@ export const measure = page => page.evaluate(pieces => {
 }, PIECES);
 
 export async function topBarChecks({transform} = {}) {
-  const server = await startServer(transform), browser = await chromium.launch();
+  const fixture = await createDashboardFixture(transform), {server, browser} = fixture;
   try {
     const phone = await openPage(browser, server, PHONE);
 
@@ -364,5 +345,6 @@ export async function topBarChecks({transform} = {}) {
     assert.equal(await desk.evaluate(() => ['topBarVitals', 'topBarExp'].every(i => getComputedStyle(document.getElementById(i)).backdropFilter !== 'none')), true, 'desktop pieces are glass');
     assert.deepEqual(desk.errors, [], 'no page errors on the desktop');
     await desk.close();
-  } finally { await browser.close(); server.close(); }
+  } catch (error) { fixture.report(error); throw error; }
+  finally { await fixture.close(); }
 }
