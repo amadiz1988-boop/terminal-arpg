@@ -263,6 +263,7 @@
     "scripts/test-g211-account-viewer-takeover.mjs",
     "scripts/test-lobby-sins-chest.mjs",
     "scripts/test-notify-resource-cleanup.mjs",
+    "scripts/test-notify-runner-allstages.mjs",
     "scripts/test-pa-command-hint-mutations.mjs",
     "scripts/test-pa-command-hint.mjs",
     "scripts/test-restart-map-conf.mjs",
