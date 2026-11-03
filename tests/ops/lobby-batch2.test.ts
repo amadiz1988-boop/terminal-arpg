@@ -22,7 +22,7 @@ type ManifestNpc = {id: string; name: string; video: string; poster: string; tim
 const layoutFile = JSON.parse(readFileSync(new URL('lobby-showcase-layout.json', DASHBOARD), 'utf8')) as Layout;
 const manifestBytes = readFileSync(join(tree, 'npcs/lobby-batch2-manifest.json'));
 const manifestFile = JSON.parse(String(manifestBytes)) as {npcs: ManifestNpc[]};
-const record = JSON.parse(readFileSync(new URL('../../docs/project-control/world-tree-auction-v1-private-assets.json', import.meta.url), 'utf8')) as {files: Array<{path: string; sha256: string; bytes: number}>};
+const record = JSON.parse(readFileSync(new URL('../../docs/project-control/world-tree-auction-v1-private-assets.json', import.meta.url), 'utf8')) as {files: Array<{path: string; sha256: string; bytes: number; measurementFrames?: Array<{showcaseId: string; state: string; atSeconds: number; frameIndex: number; sha256: string}>}>};
 
 // The decision (user 11/02, the front desk's batch.json of 2026-11-02-lobby-batch2): one group, characters in this order. Written out here, not read from the layout.
 const DECIDED: Array<[group: string, groupId: string, members: Array<[id: string, name: string]>]> = [
@@ -139,7 +139,19 @@ describe.each(ROWS)('$name ($id, $group)', ({id, name, showId, group}) => {
 
   it('the measured numbers belong to the stills in the tree, and the face sits inside the body box width in its upper part', () => {
     const entry = layoutFile.npcs[showId];
-    expect(entry.idle.sourceSha256).toBe(id === 'envy' ? '6c60291cf7401ffe28e2fd08e1f24cc0c0024a753e6af801a5c3753885d1b496' : sha(png(`npcs/${id}/idle.png`).bytes));
+    if (id === 'envy') {
+      // v4 keeps the immutable delivery's /v2/ filename; its measured idle is frame 0, not idle.png.
+      const video = manifestFile.npcs.find(npc => npc.id === showId)!.video;
+      const source = record.files.find(file => file.path === video);
+      expect(source, 'envy idle: source video has an inventory row').toBeDefined();
+      expect(source!.sha256, 'envy idle: source video bytes match the inventory').toBe(sha(readFileSync(join(tree, video))));
+      const frames = source!.measurementFrames?.filter(frame => frame.showcaseId === showId && frame.state === 'idle');
+      expect(frames, 'envy idle: exactly one representative frame is recorded').toHaveLength(1);
+      // Independent source: the v4 measurement delivery selected t=0 (zero-based frame 0).
+      expect(frames![0], 'envy idle: representative frame location').toMatchObject({atSeconds: 0, frameIndex: 0});
+      expect(frames![0].sha256, 'envy idle: representative frame SHA-256').toMatch(/^[a-f0-9]{64}$/);
+      expect(entry.idle.sourceSha256).toBe(frames![0].sha256);
+    } else expect(entry.idle.sourceSha256).toBe(sha(png(`npcs/${id}/idle.png`).bytes));
     expect(entry.shock.sourceSha256).toBe(sha(png(`npcs/${id}/shock.png`).bytes));
     expect(entry.shockCutout).toBe(`npcs/${id}/shock-cutout.png`);
     for (const state of ['idle', 'shock'] as const) {
