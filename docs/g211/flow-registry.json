@@ -326,7 +326,6 @@
   {"kind":"route","file":"ops/ro-stack/route-table.mjs","key":"ANY /api/ro/agents/:id/persistent-life/latest/seen","flow":"F119"},
   {"kind":"route","file":"ops/ro-stack/route-table.mjs","key":"ANY /api/admin/web-experience/action/:key","flow":"F025"},
   {"kind":"route","file":"ops/ro-stack/route-table.mjs","key":"ANY /api/admin/web-experience/health/:key","flow":"F025"},
-  {"kind":"route","file":"ops/ro-stack/route-table.mjs","key":"ANY /api/characters","flow":"F023"},
   {"kind":"route","file":"ops/ro-stack/route-table.mjs","key":"ANY /api/social/voice","flow":"F064"},
   {"kind":"route","file":"ops/ro-stack/route-table.mjs","key":"ANY /api/account/:param/link","flow":"F022"},
   {"kind":"route","file":"ops/ro-stack/route-table.mjs","key":"ANY /api/account/:param/reauth","flow":"F022"},
