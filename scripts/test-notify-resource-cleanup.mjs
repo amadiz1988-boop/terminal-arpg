@@ -111,7 +111,8 @@ for (const mode of ['completed', 'pending', 'setup', 'direct-setup']) {
       assert.equal(child.status, 1, output);
       assert.ok(output.includes(file), output);
       assert.match(output, /\[test-timeout\].*activeResources=.*TCPServerWrap/);
-      assert.ok(!output.includes('UNREACHABLE'), output);
+      assert.ok(output.includes('UNREACHABLE'), output);
+      assert.match(output, /NOTIFY-SUMMARY failed=1 stages=2/);
     } finally {rmSync(dir, {recursive: true, force: true});}
   });
 }
