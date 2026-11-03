@@ -36,6 +36,19 @@
 /* The collapsed toggle has nothing behind it (r2 lobby-glass): no disc, ring or shadow (top-bar.css keeps its disc for the top bar); the bubble drawing is the glass. */
 .chat-dock-toggle .chat-dock-icon { border: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
 .chat-dock-toggle .chat-dock-icon svg { width: 30px; height: 30px; overflow: visible; fill: url(#uiGlassFillChat); stroke: rgb(255 255 255 / 85%); stroke-width: 1.2; filter: drop-shadow(0 0 0.6px rgb(0 0 0 / 70%)) drop-shadow(0 1px 0 rgb(0 0 0 / 35%)); }
+/* Glass variants (r3 lobby-glass, see mobile-nav.css): solid bubble with the same fills; ::before is the bubble's own shape letting the art tint through. */
+body:is(.ui-glass-a, .ui-glass-b) .chat-dock-toggle .chat-dock-icon > svg { grid-area: 1 / 1; fill: url(#uiGlassSolidAChat); stroke: none; filter: drop-shadow(0 0 1px rgb(0 0 0 / 55%)) drop-shadow(0 1px 1px rgb(0 0 0 / 40%)); }
+body.ui-glass-b .chat-dock-toggle .chat-dock-icon > svg { fill: url(#uiGlassSolidBChat); stroke: url(#uiGlassEdgeBChat); stroke-width: 1; }
+body:is(.ui-glass-a, .ui-glass-b) .chat-dock-toggle .chat-dock-icon::before {
+  content: '';
+  grid-area: 1 / 1;
+  width: 30px;
+  height: 30px;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 5h16v11H9l-5 4z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 5h16v11H9l-5 4z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  -webkit-backdrop-filter: blur(2px) saturate(190%) brightness(1.2);
+  backdrop-filter: blur(2px) saturate(190%) brightness(1.2);
+}
 .chat-dock-dot {
   position: absolute;
   top: 2px;

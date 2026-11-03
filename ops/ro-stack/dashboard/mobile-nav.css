@@ -113,6 +113,29 @@ body.nav-float #game .tabs > button[aria-selected='true']::before,
 .ui-ico .ico-f { display: none; }
 .ui-swap:is(.active, .is-on, [aria-selected='true'], [aria-current='page'], [aria-pressed='true'], [aria-expanded='true'], :active) .ui-ico .ico-r { display: none; }
 .ui-swap:is(.active, .is-on, [aria-selected='true'], [aria-current='page'], [aria-pressed='true'], [aria-expanded='true'], :active) .ui-ico .ico-f { display: inline; }
+/* Glass icon variants (r3 lobby-glass), opt-in until the user picks one; without either body class the r2 look above stays.
+ * body.ui-glass-a = NIKKE bottom keys: solid silhouette (the .ico-f drawing, details cut out), white about 75%, lighter on top, the art behind
+ * tinting faintly through the glyph. body.ui-glass-b = the same, more see-through (55-60%) with a light top edge. Still nothing behind a key:
+ * span.ico-glass (ui-icons.js) is masked to the glyph's own shape and only brightens/saturates the art under the glyph. Current key = solid white. */
+body:is(.ui-glass-a, .ui-glass-b) #game :is(.tabs > button, .ui-key) .nav-ico > * { grid-area: 1 / 1; }
+body:is(.ui-glass-a, .ui-glass-b) #game :is(.tabs > button, .ui-key) .nav-ico .ui-ico .ico-r { display: none; }
+body:is(.ui-glass-a, .ui-glass-b) #game :is(.tabs > button, .ui-key) .nav-ico .ui-ico .ico-f { display: inline; fill: url(#uiGlassSolidA); }
+body.ui-glass-b #game :is(.tabs > button, .ui-key) .nav-ico .ui-ico .ico-f { fill: url(#uiGlassSolidB); stroke: url(#uiGlassEdgeB); stroke-width: 7px; }
+body:is(.ui-glass-a, .ui-glass-b) #game :is(.tabs > button, .ui-key).ui-swap:is(.active, .is-on, [aria-selected='true'], [aria-current='page'], [aria-pressed='true'], [aria-expanded='true'], :active) .nav-ico .ui-ico .ico-f { fill: #fff; stroke: none; }
+body:is(.ui-glass-a, .ui-glass-b) #game :is(.tabs > button, .ui-key) .nav-ico svg { filter: drop-shadow(0 0 1px rgb(0 0 0 / 55%)) drop-shadow(0 1px 1px rgb(0 0 0 / 40%)); }
+.ico-glass { display: none; }
+body:is(.ui-glass-a, .ui-glass-b) #game :is(.tabs > button, .ui-key) .ico-glass {
+  display: block;
+  width: 38px;
+  height: 38px;
+  -webkit-mask: var(--ico-mask) center / 100% 100% no-repeat;
+  mask: var(--ico-mask) center / 100% 100% no-repeat;
+  -webkit-backdrop-filter: blur(2px) saturate(190%) brightness(1.2);
+  backdrop-filter: blur(2px) saturate(190%) brightness(1.2);
+}
+/* Labels: light grey bold, no outline; a faint 1px shadow only (readable on light art). */
+body:is(.ui-glass-a, .ui-glass-b) #game :is(.tabs > button, .ui-key) { text-shadow: 0 0 1px rgb(0 0 0 / 75%), 0 1px 1px rgb(0 0 0 / 60%) !important; }
+body:is(.ui-glass-a, .ui-glass-b) #game :is(.tabs > button, .ui-key):not(.active, .is-on, [aria-selected='true'], [aria-expanded='true'], [aria-pressed='true']) { color: #d6d9df !important; }
 
 /* G8L-212 iPhone Safari: inputs under 16px trigger a focus zoom that persists across the
    single-page login, select and game views; keep page edges inside the safe area. */
