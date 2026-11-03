@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import vm from 'node:vm';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = path => readFileSync(new URL(path, root), 'utf8');
@@ -25,9 +26,7 @@ const slice = (from, to) => {
 function load() {
   const quiet = {log() {}, info() {}, warn() {}, error() {}};
   const ctx = vm.createContext({console: quiet, structuredClone, setTimeout: () => 0, clearTimeout() {}});
-  vm.runInContext(read('ops/ro-stack/dashboard/skill-family.js'), ctx);
-  vm.runInContext(read('ops/ro-stack/dashboard/state-delta.js'), ctx);
-  vm.runInContext(read('ops/ro-stack/dashboard/state-delta-view.js'), ctx);
+  loadDashboardCore({files: ['skill-family', 'state-delta', 'state-delta-view'], context: ctx});
   vm.runInContext(applySource, ctx);
   // Real merge: characterBaseStatKeys .. mergeDashboardState (app.js); mapNames is only read by logPositionLabel.
   vm.runInContext(`const mapNames = {};\n${slice('const characterBaseStatKeys', 'function characterCommandMeta(')}\n` +

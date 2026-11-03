@@ -13,6 +13,7 @@ import { runInNewContext } from 'node:vm';
 import * as commandWait from '../ops/ro-stack/dashboard/command-wait.mjs';
 import { ServiceEntrySession } from '../ops/ro-stack/dashboard/service-entry-session.mjs';
 import { createHubReturn, HUB_RETURN_MESSAGES } from '../ops/ro-stack/dashboard/world-tree-return.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const dash = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const read = (name) => readFileSync(new URL(name, dash), 'utf8');
@@ -26,7 +27,7 @@ function fakeTimers() {
 }
 const busCtx = { setTimeout, clearTimeout, AbortController };
 busCtx.globalThis = busCtx;
-runInNewContext(read('state-delta.js'), busCtx);
+loadDashboardCore({files: ['state-delta'], autoRequires: false, context: busCtx});
 const fakeBus = () => { const t = fakeTimers(); return { t, bus: busCtx.StateDelta.createCommandBus({ setTimer: t.setTimer, clearTimer: t.clearTimer }) }; };
 const memory = () => { const m = new Map(); return { m, getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
 
@@ -289,9 +290,7 @@ function itemHarness(inventory) {
   ctx.setTimeout = (fn, ms) => t.setTimer(fn, ms);
   ctx.clearTimeout = (id) => t.clearTimer(id);
   runInNewContext(read('item-optimistic.js'), ctx);
-  runInNewContext(read('state-delta.js'), ctx);
-  runInNewContext(read('command-tracking.js'), ctx);
-  runInNewContext(read('state-delta-commands.js'), ctx);
+  loadDashboardCore({files: ['state-delta', 'command-tracking', 'state-delta-commands'], autoRequires: false, context: ctx});
   const nodes = new Map();
   const node = (s) => { if (!nodes.has(s)) nodes.set(s, { textContent: '' }); return nodes.get(s); };
   let handler = null, ids = 0;

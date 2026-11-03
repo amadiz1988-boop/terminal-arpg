@@ -14,6 +14,7 @@ import { createLiveProjection } from '../ops/ro-stack/pa-live-projection.mjs';
 import { createPushReadModel } from '../ops/ro-stack/dashboard-push-read-model.mjs';
 import { FakeTransport } from './g211-notify-fixtures.mjs';
 import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 await import('../ops/ro-stack/dashboard/supply-travel-guard.js').catch(() => {});
 const guard = globalThis.SupplyTravelGuard;
@@ -224,7 +225,7 @@ function appHarness(state) {
     itemCommandObservers: new Map(), appCommandScope: () => ({ isCurrent: () => true, signal: undefined }),
     waitAppCommandAcrossPages: async () => null, deliverAppCommand() {}, rejectAppCommand: () => false,
   });
-  vm.runInContext(read('../ops/ro-stack/dashboard/command-tracking.js'), context); // the real page-wide command scope helper (main W2)
+  loadDashboardCore({files: ['command-tracking'], context: context}); // the real page-wide command scope helper (main W2)
   vm.runInContext(`${fn('supplyTravelRefused', app)}\n${fn('selectTownWorldMap', app)}\n${fn('submitCharacterReset', app)}`, context);
   return { context, calls, notices, $ };
 }

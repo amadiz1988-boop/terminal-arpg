@@ -2,11 +2,10 @@ import { it, expect } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { click, waitFor } from '../../ops/ro-stack/krm-test-player-browser.mjs';
 import { launchChrome } from './helpers/chrome-settled.mjs';
-import { readFileSync } from 'node:fs';
 import { get, type ClientRequest } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import vm from 'node:vm';
 import { createFixture } from '../../scripts/world-tree-browser-fixture.mjs';
+import {loadDashboardCore} from '../../scripts/lib/load-dashboard-core.mjs';
 
 // The JavaScript fixture's inferred realPage option is null-only; runtime real-page mode is required here.
 type Frame = { type: string; data: { command: { commandId: string; status: string; resultingRevision: number;
@@ -73,7 +72,7 @@ it('fixture admits queued commands, pushes each result once and reconnects the s
     expect(fixture.metrics.pollIds).toEqual([]);
 
     const context = { setTimeout, clearTimeout, AbortController };
-    vm.runInNewContext(readFileSync(new URL('../../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), context);
+    loadDashboardCore({files: ['state-delta'], autoRequires: false, context: context});
     const client = (context as typeof context & { StateDelta: Delta }).StateDelta.createDeltaClient({ apply() {}, fullState() {}, reconnect() {} });
     for (const frame of first.frames.filter(f => f.type === 'full')) client.handle('full', frame.data);
     first.request.destroy();

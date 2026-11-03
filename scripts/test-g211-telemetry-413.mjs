@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import * as http from '../ops/ro-stack/dashboard/http-read.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const src = readFileSync(process.env.G211_TELEMETRY_BASELINE ?? new URL('../ops/ro-stack/dashboard/player-web-observability.js', import.meta.url), 'utf8');
 
@@ -27,7 +28,7 @@ function load({ status = 202 } = {}) {
     __webExperienceTelemetryConfig: { enabled: true, eligible: true },
   };
   ctx.globalThis = ctx;
-  vm.runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/command-tracking.js', import.meta.url), 'utf8'), ctx);
+  loadDashboardCore({files: ['command-tracking'], context: ctx});
   vm.runInNewContext(src.replace(/import\('\/http-read\.mjs[^']*'\)/g, 'Promise.resolve(http)'), ctx);
   const fire = (type) => (listeners[type] ?? []).forEach((fn) => fn({}));
   return { ctx, posts, timers, fire, listeners };

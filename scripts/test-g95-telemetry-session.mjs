@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import {createServer} from 'node:http';
 import {createRequire} from 'node:module';
 import {runClassicAppInContext} from './lib/classic-app-fixture.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const source = readFileSync(process.env.G95_TEST_SOURCE || new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
 const dashboardFile = name => readFileSync(new URL(`../ops/ro-stack/dashboard/${name}`, import.meta.url), 'utf8');
@@ -33,7 +34,7 @@ function fixture() {
     setTimeout,clearTimeout,AbortController};
   vm.createContext(context);
   context.globalThis = context;
-  vm.runInContext(dashboardFile('state-delta.js'), context);
+  loadDashboardCore({files: ['state-delta'], autoRequires: false, context: context});
   context.stateStreamSession = vm.runInContext("StateDelta.createStreamSession(() => 'stream-token-1')", context);
   runClassicAppInContext(setup+'globalThis.configure=configure;globalThis.queue=queue;globalThis.flush=flushWebExperienceTelemetry;',context,source);
   return {context,posts};

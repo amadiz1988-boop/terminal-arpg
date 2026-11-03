@@ -9,6 +9,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 import { NATIVE_CAPACITY_BLOCK, NATIVE_STANDBY_REASONS } from './lib/w1-d7-native-reasons.mjs';
 import { mergeFields } from '../ops/ro-stack/pa-live-projection.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const DASH = process.env.W1_SH_DASH ? resolve(process.env.W1_SH_DASH) : join(root, 'ops/ro-stack/dashboard');
@@ -212,8 +213,7 @@ test('既有 blockers.startFarm 仍優先於目前待機原因', () => {
 
 test('StateApply 欄位表與髒格：standbyReason 只畫 automation，null 也觸發；歷史 arv 不畫', () => {
   const ctx = vm.createContext({ setTimeout, clearTimeout });
-  vm.runInContext(read('state-delta.js'), ctx);
-  vm.runInContext(read('state-apply.js'), ctx);
+  loadDashboardCore({files: ['state-delta', 'state-apply'], autoRequires: false, context: ctx});
   const { StateApply, StateDelta } = ctx;
   assert.equal(StateApply.classifyNativeField('standbyReason'), 'cells');
   assert.equal(StateApply.classifyNativeField('arv'), 'known');

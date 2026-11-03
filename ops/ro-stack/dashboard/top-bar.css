@@ -91,8 +91,8 @@
 #topBar .top-bar-status[hidden] { display: none; }
 /* Two rows of capsules beside the avatar: HP/SP + Zeny + gacha tokens, then Lv/JLv + EXP. Every capsule is the same chip
  * (.top-bar-chip: 24px tall; the glass itself is .glass-pane, the same as the side rail, no glass values in this file). */
-#topBar .top-bar-chips { display: flex; flex: 0 1 auto; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; margin-top: 6px; }
-#topBar .top-bar-row { display: flex; gap: 5px; min-width: 0; }
+#topBar .top-bar-chips { display: flex; flex: 0 1 256px; flex-wrap: wrap; align-content: flex-start; align-items: flex-start; gap: 2px 5px; min-width: 0; margin: 6px -5px 0 0; } /* -5px: the capsules may use the 5px gap before the buttons (the last capsule ends flush against the button box, as before) */
+#topBar .top-bar-row { display: contents; } /* the capsules flow in one wrapping line, so a capsule that does not fit beside the buttons drops to the next line instead of sliding under them */
 #game #topBar .top-bar-chip {
   --glass-pane-fill: var(--glass-chip-fill);
   display: flex;
@@ -115,8 +115,16 @@
 #game #topBar .top-bar-jlv { color: var(--top-bar-jlv); }
 #game #topBar .top-bar-chip b { font: inherit; } /* #game b would otherwise set its own size */
 #game #topBar .top-bar-zeny { cursor: pointer; }
+/* Under 360px the vitals and Zeny capsules no longer share a line beside the three buttons: the capsules take three lines, so the group is one line taller. */
+@media (max-width: 359px) {
+  #game, #game > #topBar.top-bar { --top-bar-group-h: 84px; }
+  /* Zeny stays first; the token capsule takes the free space beside it so the capsules stay on three lines. */
+  #topBar .top-bar-vitals { order: 1; }
+  #topBar .top-bar-exp { order: 2; }
+}
 #topBar .top-bar-tokens[hidden] { display: none; }
-#topBar .top-bar-tokens::before { content: ''; flex: none; width: 10px; height: 10px; margin-right: -4px; border-radius: 50%; background: var(--top-bar-jlv); } /* coin dot instead of a word: the row is narrow */
+#game #topBar .top-bar-tokens { padding-left: 4px !important; } /* the 14px picture takes the room the old 10px dot plus 4px of padding used, so the capsule is no wider than before */
+#topBar .top-bar-tokens::before { content: ''; flex: none; width: 14px; height: 14px; margin-right: -4px; background: url('/api/gacha/assets/gods/item-icons/gacha-currency.png') center / contain no-repeat; } /* the gacha currency picture (the file the gacha page serves) instead of a word: the row is narrow; a failed load leaves no broken-image box. Smooth scaling on purpose: the 1254px art is shrunk ~90x, where pixelated would alias */
 #topBar .top-bar-actions { position: relative; display: flex; flex: none; align-items: center; margin-left: auto; }
 #game #topBar .top-bar-icon,
 #game #topBar .quick-audio {
