@@ -17,7 +17,7 @@ const added = record.files.filter(row => row.path.startsWith('npcs/') || isBreak
 // pinned on the 42-row tree they were written for, so every older hash still has to hold with the new rows left out.
 // 11/02 package (the 25-character lobby batch: six files each and its own manifest npcs/lobby-batch25-manifest.json): new rows only again; the ids are the delivery's batch.json.
 const BATCH_IDS = ['freyja', 'skadi', 'idunn', 'hel', 'amaterasu', 'benzaiten', 'change', 'zhinu', 'isis', 'bastet', 'sekhmet', 'hathor', 'maat', 'nephthys', 'anubis', 'horus', 'lubu', 'zhuge', 'nobunaga', 'honda', 'gilgamesh', 'pandora', 'pandora_dark', 'lucifer_angel', 'lucifer_demon'];
-const isBatchPackage = (row: Inventory['files'][number]) => row.path === 'npcs/lobby-batch25-manifest.json' || BATCH_IDS.some(id => row.path.startsWith(`npcs/${id}/`));
+const isBatchPackage = (row: Inventory['files'][number]) => row.path === 'npcs/lobby-batch25-manifest-r2.json' || BATCH_IDS.some(id => row.path.startsWith(`npcs/${id}/`));
 // 11/02 batch 2 (七大罪 x7 on new material: five files each and its own manifest npcs/lobby-batch2-manifest.json): new rows only again.
 const BATCH2_IDS = ['pride', 'wrath', 'envy', 'greed', 'lust', 'gluttony', 'sloth'];
 const isBatch2Package = (row: Inventory['files'][number]) => row.path === 'npcs/lobby-batch2-manifest.json' || BATCH2_IDS.some(id => row.path.startsWith(`npcs/${id}/`));
