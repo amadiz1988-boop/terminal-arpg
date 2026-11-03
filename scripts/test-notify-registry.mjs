@@ -1,39 +1,54 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync} from 'node:fs';
+import {cpSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
-import {parseNotifyRegistry} from './lib/notify-registry.mjs';
+import {readNotifyRegistry} from './lib/notify-registry.mjs';
 
-const root = new URL('../', import.meta.url);
+const registryRoot = new URL('./notify-registry/', import.meta.url);
 const source = readFileSync(new URL('./lib/notify-registry.mjs', import.meta.url), 'utf8');
+const fixture = () => {
+  const dir = mkdtempSync(join(tmpdir(), 'notify-registry-'));
+  for (const group of ['existing', 'added']) mkdirSync(join(dir, group));
+  return dir;
+};
 
- test('registry parser preserves groups, duplicates and canonical path order after union', () => {
-  const rows = '["added","scripts/test-z.mjs"]\r\n["existing","scripts/test-b.mjs"]\r\n' +
-    '["added","scripts/test-a.mjs"]\r\n["existing","scripts/test-b.mjs"]\r\n';
-  assert.deepEqual(parseNotifyRegistry(rows), {
-    existing: ['scripts/test-b.mjs', 'scripts/test-b.mjs'],
-    added: ['scripts/test-a.mjs', 'scripts/test-z.mjs'],
-  });
-  assert.deepEqual(parseNotifyRegistry('["added","scripts/test-a.mjs"]'), {
-    existing: [], added: ['scripts/test-a.mjs'],
-  });
+test('registry reader preserves explicit groups, duplicate registrations and canonical path order', () => {
+  const dir = fixture();
+  try {
+    for (const [group, name] of [['existing', 'test-Z.mjs'], ['existing', 'test-a.mjs'],
+      ['added', 'test-a.mjs'], ['added', 'run-orphan-mutations.mjs']])
+      writeFileSync(join(dir, group, name + '.entry'), '');
+    assert.deepEqual(readNotifyRegistry(dir), {
+      existing: ['scripts/test-Z.mjs', 'scripts/test-a.mjs'],
+      added: ['scripts/run-orphan-mutations.mjs', 'scripts/test-a.mjs'],
+    });
+  } finally {rmSync(dir, {recursive: true, force: true});}
 });
 
-test('registry parser rejects malformed JSON and invalid row shapes instead of dropping data', () => {
-  for (const row of ['not json', '["added","scripts/test-a.mjs"]\n\n["added","b"]',
-    '["unknown","a"]', '["added",7]', '["added","a","extra"]',
-    '{"0":"added","1":"a","length":2}'])
-    assert.throws(() => parseNotifyRegistry(row), undefined, row);
+test('registry reader rejects invalid marker names and directories instead of silently dropping data', () => {
+  const dir = fixture();
+  try {
+    for (const name of ['test-a.mjs', 'test-a.txt.entry']) {
+      const file = join(dir, 'added', name);
+      writeFileSync(file, '');
+      assert.throws(() => readNotifyRegistry(dir), /invalid notify registration/);
+      rmSync(file);
+    }
+    const nested = join(dir, 'added', 'test-a.mjs.entry');
+    mkdirSync(nested);
+    assert.throws(() => readNotifyRegistry(dir), /invalid notify registration/);
+  } finally {rmSync(dir, {recursive: true, force: true});}
 });
 
-test('registry parser mutations are killed, including deletion of validation and insertion calls', {timeout: 30000}, () => {
+test('registry reader mutations die, including deletion of the validation call line', {timeout: 30000}, () => {
   const mutations = [
-    ['delete validation call', /  assert\.ok\([^\n]+\);/, ''],
-    ['delete insertion call', /  registry\[group\]\.push\(file\);/, ''],
-    ['delete sort call', /entries\.sort\(\)/, 'entries'],
+    ['delete validation call line', /      assert\.ok\([^\n]+\);/, ''],
+    ['delete registration push call line', /      registry\[group\]\.push\([^\n]+\);/, ''],
+    ['remove file type guard', /entry\.isFile\(\)/, 'true'],
+    ['remove filename guard', /\/\^\[\\w\.-\]\+\\\.mjs\\\.entry\$\/\.test\(entry\.name\)/, 'true'],
   ];
   for (const [name, pattern, replacement] of mutations) {
     assert.match(source, pattern, `mutation anchor: ${name}`);
@@ -44,10 +59,12 @@ test('registry parser mutations are killed, including deletion of validation and
         return url === ${JSON.stringify(new URL('./lib/notify-registry.mjs', import.meta.url).href)}
           ? {...result, source: ${JSON.stringify(changed)}} : result;
       }});`;
+    const env = {...process.env};
+    delete env.NODE_TEST_CONTEXT;
     const result = spawnSync(process.execPath, ['--max-old-space-size=512', '--import',
       'data:text/javascript,' + encodeURIComponent(hook), '--test', '--test-timeout=10000',
-      '--test-name-pattern=^registry parser (preserves|rejects)', fileURLToPath(import.meta.url)],
-    {encoding: 'utf8', timeout: 15000});
+      '--test-name-pattern=^registry reader (preserves|rejects)', fileURLToPath(import.meta.url)],
+    {encoding: 'utf8', timeout: 15000, env});
     assert.ifError(result.error);
     assert.equal(result.status, 1, `${name} must fail assertions, not crash: ${result.stdout}\n${result.stderr}`);
     assert.match(result.stdout, /ERR_ASSERTION/);
@@ -55,51 +72,47 @@ test('registry parser mutations are killed, including deletion of validation and
   }
 });
 
-test('Git worktrees merge adjacent registry additions automatically in either direction', {timeout: 30000}, () => {
+test('Git worktrees merge adjacent explicit registrations in either direction without a merge driver', {timeout: 30000}, () => {
   const dir = mkdtempSync(join(tmpdir(), 'notify-registry-merge-'));
   const repo = join(dir, 'repo');
-  const registryPath = 'scripts/notify-registry.jsonl';
-  const content = readFileSync(new URL(registryPath, root), 'utf8');
-  const additions = ['scripts/test-notify-merge-a.mjs', 'scripts/test-notify-merge-b.mjs'];
-  mkdirSync(join(repo, 'scripts'), {recursive: true});
-  const git = (cwd, args, expected = 0) => {
+  const path = 'scripts/notify-registry';
+  const additions = ['test-notify-merge-a.mjs', 'test-notify-merge-b.mjs'];
+  mkdirSync(repo);
+  const git = (cwd, args) => {
     const result = spawnSync('git', ['-c', 'user.name=Registry test', '-c', 'user.email=registry-test@example.invalid',
       '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...args],
     {cwd, encoding: 'utf8', timeout: 10000});
     assert.ifError(result.error);
-    assert.equal(result.status, expected, `git ${args.join(' ')}\n${result.stdout}${result.stderr}`);
+    assert.equal(result.status, 0, `git ${args.join(' ')}\n${result.stdout}${result.stderr}`);
     return result.stdout;
   };
   try {
+    cpSync(registryRoot, join(repo, path), {recursive: true});
     git(repo, ['init', '--quiet']);
-    writeFileSync(join(repo, '.gitattributes'), readFileSync(new URL('.gitattributes', root)));
-    writeFileSync(join(repo, registryPath), content);
-    git(repo, ['add', '.gitattributes', registryPath]);
-    git(repo, ['commit', '--quiet', '-m', 'registry base']);
+    git(repo, ['add', path]);
+    git(repo, ['commit', '--quiet', '-m', 'real registry base']);
     const base = git(repo, ['rev-parse', 'HEAD']).trim();
     const worktrees = [join(dir, 'left'), join(dir, 'right')];
     for (let i = 0; i < 2; i++) {
       git(repo, ['worktree', 'add', '--quiet', '-b', `side-${i}`, worktrees[i], base]);
-      const rows = content.trimEnd().split('\n');
-      const row = JSON.stringify(['added', additions[i]]);
-      const index = rows.findIndex(value => value.startsWith('["added",') && value > row);
-      assert.ok(index >= 0, 'fixture inserts at the real adjacent sorted position');
-      rows.splice(index, 0, row);
-      writeFileSync(join(worktrees[i], registryPath), rows.join('\n') + '\n');
-      git(worktrees[i], ['add', registryPath]);
+      const marker = `${path}/added/${additions[i]}.entry`;
+      writeFileSync(join(worktrees[i], marker), '');
+      git(worktrees[i], ['add', marker]);
       git(worktrees[i], ['commit', '--quiet', '-m', `add ${additions[i]}`]);
     }
     const heads = worktrees.map(wt => git(wt, ['rev-parse', 'HEAD']).trim());
     for (let i = 0; i < 2; i++) {
       const output = git(worktrees[i], ['merge', '--no-edit', heads[1 - i]]);
-      const merged = readFileSync(join(worktrees[i], registryPath), 'utf8');
-      for (const line of merged.trimEnd().split('\n')) assert.equal(JSON.parse(line).length, 2);
-      const expected = parseNotifyRegistry(content);
-      expected.added.push(...additions);
-      expected.added.sort();
-      assert.deepEqual(parseNotifyRegistry(merged), expected, 'all original rows and both additions survive exactly once');
+      const expected = readNotifyRegistry();
+      expected.added.push(...additions.map(name => 'scripts/' + name));
+      expected.added.sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
+      assert.deepEqual(readNotifyRegistry(join(worktrees[i], path)), expected,
+        'all original rows and both additions survive exactly once');
+      assert.deepEqual(git(worktrees[i], ['diff', '--name-only', base, 'HEAD']).trim().split('\n').sort(),
+        additions.map(name => `${path}/added/${name}.entry`));
       console.log(`merge direction ${i}: ${output.trim()}`);
     }
+    for (const worktree of worktrees) git(repo, ['worktree', 'remove', worktree]);
   } finally {
     // All worktrees belong to this isolated fixture repository; no shared dependencies.
     rmSync(dir, {recursive: true, force: true});

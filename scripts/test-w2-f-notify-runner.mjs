@@ -6,6 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {stages, runNotifySuite} from './run-notify-suite.mjs';
 import {expandNotifyCommand} from './lib/notify-command-fixture.mjs';
+import {readNotifyRegistry} from './lib/notify-registry.mjs';
 
 const baseline = JSON.parse(readFileSync(new URL('./fixtures/notify-suite-migration-baseline.json', import.meta.url)));
 
@@ -22,7 +23,7 @@ test('notify migration preserves all nine original stages, exact arguments, orde
 test('scheduled notify retains every frozen file and names every added file exactly once', () => {
   const files = stages.flat().filter(arg => arg.endsWith('.mjs'));
   const frozen = new Set(baseline.flat().filter(arg => arg.endsWith('.mjs')));
-  const registry = JSON.parse(readFileSync(new URL('./notify-registry.json', import.meta.url)));
+  const registry = readNotifyRegistry();
   const named = [...registry.existing, ...registry.added];
   assert.equal(named.length, new Set(named).size, 'no repeated registry files');
   for (const [group, entries] of Object.entries(registry))
