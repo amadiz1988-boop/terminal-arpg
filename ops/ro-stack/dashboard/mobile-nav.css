@@ -14,8 +14,8 @@ body.nav-sheet-mode #game .tabs > button:not(.nav-primary) { display: none !impo
 @media (min-width: 721px) { :root { --nav-strip-h: 37px; } }
 
 /* Phone bar (P1-I): five keys over the page, the Home-indicator inset kept free below them. The container ignores taps; only the keys take them.
- * First/last key centres are 24.6px + half a key in from the edge on a 393px screen (6.25vw side padding). Only the ::after gradient darkens the
- * page bottom so the labels stay readable. The key look itself is the shared block below. */
+ * First/last key centres are 24.6px + half a key in from the edge on a 393px screen (6.25vw side padding). Only a faint ::after gradient (16% at most) sits at the
+ * page bottom; legibility comes from each key's glass and outline. The key look itself is the shared block below. */
 body.nav-float #game .tabs {
   display: grid !important;
   grid-template-columns: repeat(5, 1fr) !important;
@@ -46,7 +46,7 @@ body.nav-float #game .tabs::after {
   height: calc(100% + 28px);
   z-index: -1;
   pointer-events: none;
-  background: linear-gradient(to top, rgb(6 4 16 / 80%) 0%, rgb(6 4 16 / 58%) 40%, rgb(6 4 16 / 22%) 75%, rgb(6 4 16 / 0%) 100%);
+  background: linear-gradient(to top, rgb(6 4 16 / 16%) 0%, rgb(6 4 16 / 10%) 40%, rgb(6 4 16 / 4%) 75%, rgb(6 4 16 / 0%) 100%);
 }
 /* The key look, one rule set (P1-I NIKKE look, r3c shared): the five bottom keys on a phone AND every lobby key (right rail 拍賣場/組隊/排行榜,
  * left 展示/隱藏) are this. No panel behind them (no background, border, radius or shadow); hit area 64px tall (the selected line on its top
@@ -64,28 +64,32 @@ body.nav-float #game .tabs > button,
   min-height: 64px;
   box-sizing: border-box;
   padding: 4px 0 2px !important;
-  border: 0 !important;
-  border-radius: 0 !important;
-  background: transparent !important;
-  box-shadow: none !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
+  /* Liquid glass key (r4 lobby-glass): the see-through pane of .glass-pane (game-glass.css; same fill variable, blur, edge and top highlight),
+   * sized to the key and with no drop shadow. Legibility on light and dark art comes from a thin hard outline on the glyph and the label, not from a dark haze. */
+  border: 1px solid var(--glass-line) !important;
+  border-radius: 20px !important;
+  background: var(--glass-pane-fill, rgb(255 255 255 / 30%)) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(190%) !important;
+  backdrop-filter: blur(24px) saturate(190%) !important;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 70%) !important;
   color: #aeb3bd !important;
   font-weight: 700 !important;
-  /* RO HUD: tight dark outline plus a soft halo, not a button panel (r3e). */
+  /* RO HUD: a tight 1px hard outline only (no soft halo, r4). */
   text-shadow: -1px -1px 0 #000, 0 -1px 0 #000, 1px -1px 0 #000,
-    -1px 0 0 #000, 1px 0 0 #000, -1px 1px 0 #000, 0 1px 0 #000, 1px 1px 0 #000,
-    -2px -2px 0 #000, 0 -2px 0 #000, 2px -2px 0 #000,
-    -2px 0 0 #000, 2px 0 0 #000, -2px 2px 0 #000, 0 2px 0 #000, 2px 2px 0 #000,
-    0 0 6px rgb(0 0 0 / 85%) !important;
+    -1px 0 0 #000, 1px 0 0 #000, -1px 1px 0 #000, 0 1px 0 #000, 1px 1px 0 #000 !important;
   pointer-events: auto;
   cursor: pointer;
   transition: color 0.25s ease, transform 0.15s ease;
 }
+/* No backdrop-filter (old browsers): a firmer dark translucent fill so the key never disappears into the art. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  body.nav-float #game .tabs > button, #game .ui-key { background: rgb(24 32 52 / 48%) !important; }
+}
+body.nav-float #game .tabs > button { margin: 0 3px; min-width: 0; }
 #game .ui-key { width: 64px; font-family: -apple-system, 'SF Pro Text', 'PingFang TC', 'Microsoft JhengHei', sans-serif; }
 body.nav-float #game .tabs > button:active, #game .ui-key:active { transform: scale(0.94); }
 body.nav-float #game .tabs .nav-ico, #game .ui-key .nav-ico { display: grid; place-items: center; }
-body.nav-float #game .tabs .nav-ico svg, #game .ui-key .nav-ico svg { width: 38px; height: 38px; filter: drop-shadow(-1px 0 0 #000) drop-shadow(1px 0 0 #000) drop-shadow(0 -1px 0 #000) drop-shadow(0 1px 0 #000) drop-shadow(0 0 6px rgb(0 0 0 / 85%)); }
+body.nav-float #game .tabs .nav-ico svg, #game .ui-key .nav-ico svg { width: 38px; height: 38px; filter: drop-shadow(-1px 0 0 #000) drop-shadow(1px 0 0 #000) drop-shadow(0 -1px 0 #000) drop-shadow(0 1px 0 #000); }
 body.nav-float #game .tabs .nav-lbl, #game .ui-key .nav-lbl { font-size: 13px; line-height: 16px; letter-spacing: 0; }
 /* The current page / mode / open flyout, same on all keys: white text, a line on the top edge. */
 body.nav-float #game .tabs > button.active,

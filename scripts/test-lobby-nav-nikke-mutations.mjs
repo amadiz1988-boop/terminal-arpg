@@ -8,7 +8,7 @@ import {runNavNikkeChecks} from './lib/lobby-nav-nikke-check.mjs';
 const MUTANTS = [
   ['the bar panel shadow comes back', '/mobile-nav.css', '  box-shadow: none !important;\n  -webkit-backdrop-filter: none;', '  box-shadow: 0 12px 34px rgb(10 20 40 / 28%) !important;\n  -webkit-backdrop-filter: none;'],
   ['the bar gets a solid background again', '/mobile-nav.css', '  background: transparent !important;\n  box-shadow: none !important;\n  -webkit-backdrop-filter: none;\n  backdrop-filter: none;\n  pointer-events: none;', '  background: #23324a !important;\n  box-shadow: none !important;\n  -webkit-backdrop-filter: none;\n  backdrop-filter: none;\n  pointer-events: none;'],
-  ['the bottom gradient is gone', '/mobile-nav.css', 'background: linear-gradient(to top, rgb(6 4 16 / 80%) 0%,', 'background-image: none; --unused: linear-gradient(to top, rgb(6 4 16 / 80%) 0%,'],
+  ['the bottom gradient is gone', '/mobile-nav.css', 'background: linear-gradient(to top, rgb(6 4 16 / 16%) 0%,', 'background-image: none; --unused: linear-gradient(to top, rgb(6 4 16 / 16%) 0%,'],
   ['the gradient layer takes taps', '/mobile-nav.css', '  pointer-events: none;\n  background: linear-gradient', '  pointer-events: auto;\n  background: linear-gradient'],
   ['the key container takes taps beside the keys', '/mobile-nav.css', '  pointer-events: none;\n  font-family', '  pointer-events: auto;\n  font-family'],
   ['the selected line vanishes', '/mobile-nav.css', '  width: 54px;\n  height: 1px;', '  width: 54px;\n  height: 0;'],
