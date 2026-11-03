@@ -7,14 +7,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { runInNewContext } from 'node:vm';
 import { pathToFileURL } from 'node:url';
 import * as wait from '../ops/ro-stack/dashboard/command-wait.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 const { readbackAfterConfirm } = process.env.G211_COMMAND_WAIT ? await import(pathToFileURL(process.env.G211_COMMAND_WAIT).href) : wait;
 const READBACK_MIN_GAP_MS = wait.READBACK_MIN_GAP_MS ?? 500, READBACK_RETRY_MS = wait.READBACK_RETRY_MS ?? [1500, 3000];
 
 const root = { setTimeout, clearTimeout }; root.globalThis = root;
-runInNewContext(readFileSync(new URL(process.env.G211_STATE_DELTA ?? '../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), root);
+loadDashboardCore({files: ['state-delta'], autoRequires: false, context: root, overrides: {'state-delta': process.env.G211_STATE_DELTA && new URL(process.env.G211_STATE_DELTA, import.meta.url)}});
 const CHAR = 9, COMMAND = 'cmd-1', REVISION = 41;
 const flush = async () => { for (let n = 0; n < 10; n++) await new Promise(r => setImmediate(r)); };
 

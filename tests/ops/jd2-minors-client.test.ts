@@ -1,9 +1,9 @@
 import {afterEach, expect, it, vi} from 'vitest';
-import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {createAuctionClient} from '../../ops/ro-stack/dashboard/auction-client.mjs';
 import {createMailPanel, mailMessage} from '../../ops/ro-stack/dashboard/mail-panel.mjs';
 import {ReasonText} from '../../ops/ro-stack/dashboard/reason-text.generated.mjs';
+import {loadDashboardCore} from '../../scripts/lib/load-dashboard-core.mjs';
 
 class Element {
   children: Element[] = []; className = ''; textContent = ''; dataset = {}; type = '';
@@ -39,7 +39,7 @@ const snapshot = () => ({accountId: 1, charId: 7, consistent: true, map: 'g8l_hu
 it.each([false, true])('manual refresh preserves the original POST and observer; result GET failed=%s', async failedRead => {
   vi.useFakeTimers();
   const context = vm.createContext({setTimeout, clearTimeout, ReasonText, console});
-  vm.runInContext(readFileSync(new URL('../../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), context);
+  loadDashboardCore({files: ['state-delta'], autoRequires: false, context: context});
   vi.stubGlobal('StateDelta', {commands: context.StateDelta.createCommandBus()});
   vi.stubGlobal('document', {createElement: () => new Element()});
   const values = new Map<string, string>();
@@ -69,7 +69,7 @@ it.each([false, true])('manual refresh preserves the original POST and observer;
 it.each([0, 30_000])('mail toolbar refresh reads the saved ID once while following at +%dms, then waits for push', async elapsed => {
   vi.useFakeTimers();
   const context = vm.createContext({setTimeout, clearTimeout, ReasonText, console});
-  vm.runInContext(readFileSync(new URL('../../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), context);
+  loadDashboardCore({files: ['state-delta'], autoRequires: false, context: context});
   const commands = context.StateDelta.createCommandBus(); vi.stubGlobal('StateDelta', {commands});
   vi.stubGlobal('document', {createElement: () => new Element()});
   const values = new Map<string, string>();

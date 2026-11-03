@@ -3,15 +3,14 @@
 // Rows are what W2-A sends: the raw receipt without the four slot arrays (rx), classified only by status + reasonCode.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { runInNewContext } from 'node:vm';
 import { kafraCommandPayload } from '../ops/ro-stack/dashboard/kafra-contract.mjs';
 import { KafraController } from '../ops/ro-stack/dashboard/kafra-ui.mjs';
 import { snapshot, commandId, syntheticTransfer } from './kafra-test-data.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const vmContext = { setTimeout, clearTimeout };
 vmContext.globalThis = vmContext;
-runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), vmContext);
+loadDashboardCore({files: ['state-delta'], autoRequires: false, context: vmContext});
 const flush = async (n = 4) => { for (let i = 0; i < n; i += 1) await new Promise((resolve) => setImmediate(resolve)); };
 const OMIT = ['inventoryBefore', 'inventoryAfter', 'storageBefore', 'storageAfter', 'reconciliation'];
 // buildCommandView (W2-A) for a Kafra row: raw receipt minus the omitted keys, rx names them.

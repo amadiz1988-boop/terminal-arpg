@@ -1,12 +1,11 @@
 import {afterEach, expect, it, vi} from 'vitest';
 import {createRequire} from 'node:module';
-import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {loadDashboardCore} from '../../scripts/lib/load-dashboard-core.mjs';
 
 const require = createRequire(import.meta.url);
 const {MerchantController} = require('../../ops/ro-stack/dashboard/merchant-ui.mjs');
 const {parseMerchantReceipt} = require('../../ops/ro-stack/dashboard/merchant-contract.mjs');
-const dashboard = new URL('../../ops/ro-stack/dashboard/', import.meta.url);
 const commandId = '123e4567-e89b-42d3-a456-426614174000';
 const controllers: {detach: () => void}[] = [];
 afterEach(() => {for (const controller of controllers.splice(0)) controller.detach(); vi.unstubAllGlobals();});
@@ -17,8 +16,7 @@ function deferred() {
 }
 function fixture(operation = 'BUY') {
   const context = vm.createContext({AbortController, setTimeout, clearTimeout});
-  vm.runInContext(readFileSync(new URL('command-tracking.js', dashboard), 'utf8'), context);
-  vm.runInContext(readFileSync(new URL('state-delta.js', dashboard), 'utf8'), context);
+  loadDashboardCore({files: ['command-tracking', 'state-delta'], autoRequires: false, context: context});
   vi.stubGlobal('CommandTracking', context.CommandTracking);
   const bus = context.StateDelta.createCommandBus();
   const shop = {npcName: 'ToolDealer', targetMap: 'prontera', shopType: 'NORMAL_ZENY',

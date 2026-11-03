@@ -1,13 +1,12 @@
 // CI-824-TW World Tree service core, controller and Dashboard hook tests (no network, no runtime).
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-import {runInNewContext} from 'node:vm';
 import * as handler from '../ops/ro-stack/dashboard/world-tree/handlers/item_exchange.mjs';
 import {availability, serviceSnapshot, servicePayload, validateServiceIntent, parseServiceReceipt, receiptMatches,
   readbackReady, WorldTreeServiceController} from '../ops/ro-stack/dashboard/world-tree/core.mjs';
 import {createWorldTreeServer} from '../ops/ro-stack/dashboard/world-tree/server.mjs';
 import {WORLD_TREE_SERVICES, WORLD_TREE_ENTRY_KINDS} from '../ops/ro-stack/dashboard/world-tree/registry.generated.mjs';
 import {SERVICE_KINDS, parseServiceEntryReceipt} from '../ops/ro-stack/dashboard/service-entry-contract.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 let checks = 0;
 const results = [];
 const t = async (name, fn) => {
@@ -143,7 +142,7 @@ await t('a second window cannot start a new request while one is pending', async
   assert.deepEqual([stale.c.state, stale.c.detail, stale.posts.length], ['REJECTED', 'SERVICE_PENDING_ELSEWHERE', 0]);
 });
 await t('unknown result stays uncertain and never resends', async () => {
-  const context={setTimeout,clearTimeout};context.globalThis=context;runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js',import.meta.url),'utf8'),context);
+  const context={setTimeout,clearTimeout};context.globalThis=context;loadDashboardCore({files: ['state-delta'], autoRequires: false, context: context});
   const previous=globalThis.StateDelta,bus=context.StateDelta.createCommandBus();globalThis.StateDelta={commands:bus};
   try{
     const h = harness({command: () => ({commandId: id,charId:9,action: 'service_item_exchange', status: 'ACCEPTED', reasonCode: 'SERVICE_ENTRY_RESULT_UNKNOWN'})});

@@ -6,15 +6,13 @@
 // ★ 轉接站目標原則 2: the relay does not retry, does not resend by itself.
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import vm from 'node:vm';
 import { PaNotifyRelay, TcpHubTransport } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { StateSseBroker } from '../ops/ro-stack/state-sse.mjs';
 import { FakeTransport } from './g211-notify-fixtures.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
-const D = vm.runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8') + '; StateDelta',
-  { setTimeout, clearTimeout, AbortController, TextDecoder });
+const D = loadDashboardCore({files: ['state-delta'], autoRequires: false, context: { setTimeout, clearTimeout, AbortController, TextDecoder }}).StateDelta;
 const settle = async () => { for (let i = 0; i < 6; i += 1) await Promise.resolve(); };
 // A small seeded generator keeps the jitter-dependent assertions repeatable.
 const seeded = (seed) => () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };

@@ -1,12 +1,11 @@
 import {afterEach, expect, it, vi} from 'vitest';
 import {createRequire} from 'node:module';
-import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {loadDashboardCore} from '../../scripts/lib/load-dashboard-core.mjs';
 
 const require = createRequire(import.meta.url);
 const {createMailPanel, mailMessage} = require('../../ops/ro-stack/dashboard/mail-panel.mjs');
 const {createAuctionClient} = require('../../ops/ro-stack/dashboard/auction-client.mjs');
-const dashboard = new URL('../../ops/ro-stack/dashboard/', import.meta.url);
 const panels: {detach: () => void}[] = [];
 afterEach(() => { for (const panel of panels.splice(0)) panel.detach(); vi.unstubAllGlobals(); });
 
@@ -42,7 +41,7 @@ const rawMail = (capabilities?: unknown, charId = 7) => ({
 });
 function mailFixture(initial = rawMail(), refresh: () => Promise<unknown> = async () => {}) {
   const context = vm.createContext({AbortController, setTimeout, clearTimeout});
-  vm.runInContext(readFileSync(new URL('command-tracking.js', dashboard), 'utf8'), context);
+  loadDashboardCore({files: ['command-tracking'], context: context});
   vi.stubGlobal('CommandTracking', context.CommandTracking);
   vi.stubGlobal('document', {createElement: (tag: string) => new Element(tag)});
   const host = new Element();

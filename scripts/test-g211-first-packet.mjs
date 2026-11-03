@@ -5,6 +5,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { createPushReadModel } from '../ops/ro-stack/dashboard-push-read-model.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const frames = JSON.parse(read('scripts/fixtures/g211-native-full-frames.json'));
@@ -26,8 +27,7 @@ function constant(name) {
 }
 const stateDelta = (() => {
   const sandbox = vm.createContext({ setTimeout, clearTimeout, console });
-  vm.runInContext(read('ops/ro-stack/dashboard/state-delta.js'), sandbox);
-  vm.runInContext(read('ops/ro-stack/dashboard/state-delta-view.js'), sandbox);
+  loadDashboardCore({files: ['state-delta', 'state-delta-view'], autoRequires: false, context: sandbox});
   return sandbox.StateDelta;
 })();
 // The merge as shipped in app.js + state-delta.js (helpers absent on 095a75d5 are not there; that build must fail).

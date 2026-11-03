@@ -11,13 +11,13 @@ import {PaNotifyRelay} from '../ops/ro-stack/pa-notify-relay.mjs';
 import {createLiveProjection} from '../ops/ro-stack/pa-live-projection.mjs';
 import {StateSseBroker} from '../ops/ro-stack/state-sse.mjs';
 import {FakeTransport, full} from './g211-notify-fixtures.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 const baseline = process.env.G211_R14E7_BASELINE === '1';
 const read = file => baseline ? execFileSync('git', ['show', `1dbf410d:${file}`], {encoding: 'utf8', windowsHide: true})
   : readFileSync(new URL('../' + file, import.meta.url), 'utf8');
 const app = read('ops/ro-stack/dashboard/app.js'), dashboard = read('ops/ro-stack/dashboard.mjs');
 const ctx = vm.createContext({setTimeout, clearTimeout, AbortController, TextDecoder, fetch});
-vm.runInContext(read('ops/ro-stack/dashboard/state-delta.js'), ctx);
-vm.runInContext(read('ops/ro-stack/dashboard/state-delta-view.js'), ctx);
+loadDashboardCore({files: ['state-delta', 'state-delta-view'], autoRequires: false, context: ctx});
 const D = ctx.StateDelta;
 const label = vm.runInNewContext(app.slice(app.indexOf('const afkStatusSupplyPhases'),
   app.indexOf('// G8L-211: the only writer of the title-bar #status')) + '\nafkStatusLabel');

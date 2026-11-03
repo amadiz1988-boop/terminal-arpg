@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import * as http from '../ops/ro-stack/dashboard/http-read.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const flush = async () => {for (let i = 0; i < 6; i++) await new Promise(resolve => setImmediate(resolve));};
 const deferred = () => {let resolve, reject; const promise = new Promise((a, b) => {resolve = a; reject = b;}); return {promise, resolve, reject};};
@@ -66,7 +67,7 @@ function classic(fetchImpl) {
     performance, Headers, URL, location: {href: 'https://fixture.invalid/'}, AbortController, setTimeout, clearTimeout,
     LOGIN_DOWN_MESSAGE: '無法連上伺服器，請稍後再試', webLatencyTrace: {}, parseServerTiming: () => ({}),
     stateStreamHeld: () => false, stateStreamTakenOver: () => {throw Error('stale takeover');}});
-  vm.runInContext(readFileSync(new URL('../ops/ro-stack/dashboard/command-tracking.js', import.meta.url), 'utf8'), context);
+  loadDashboardCore({files: ['command-tracking'], context: context});
   return vm.runInContext(`${source}; api`, context);
 }
 const resultWithin = async work => {

@@ -11,6 +11,7 @@ import {waitPastDeadline} from '../ops/ro-stack/dashboard/command-wait.mjs';
 import {readJson} from '../ops/ro-stack/dashboard/http-read.mjs';
 import {commandAdmissionRefused} from '../ops/ro-stack/dashboard/command-post.mjs';
 import {commandOutcome, isSettled, isTerminalOutcome, COMMAND_OUTCOME_TEXT} from '../ops/ro-stack/dashboard/command-outcome.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 const root = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const app = readFileSync(new URL('poc/gacha-v1/app.js', root), 'utf8');
 const flush = async () => {for (let i = 0; i < 8; i++) await new Promise(r => setImmediate(r));};
@@ -19,7 +20,7 @@ const part = (start, end) => app.slice(app.indexOf(start), app.indexOf(end, app.
 function rig({status = 'QUEUED', reasonCode = null} = {}) {
   const timers = new Map(); let timerId = 0;
   const c = {AbortController, setTimeout: (fn, ms) => {timers.set(++timerId, {fn, ms}); return timerId;}, clearTimeout: id => timers.delete(id)};
-  c.globalThis = c; runInNewContext(readFileSync(new URL('state-delta.js', root), 'utf8'), c);
+  c.globalThis = c; loadDashboardCore({files: ['state-delta'], autoRequires: false, context: c});
   const bus = c.StateDelta.createCommandBus({setTimer: c.setTimeout, clearTimer: c.clearTimeout});
   const listeners = new Map(), requests = [], reveals = [], renderings = [], buttons = [];
   let pending = {charId: 7, operation: 'draw', body: {commandId: 'gacha-6'}};

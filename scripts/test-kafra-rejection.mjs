@@ -12,9 +12,10 @@ import {snapshot, commandId} from './kafra-test-data.mjs';
 import {createCommandResultPush, commandViewSql} from '../ops/ro-stack/command-result-push.mjs';
 import {createCommandGate} from '../ops/ro-stack/command-gate.mjs';
 import {activeRequestIntent, requestIntent, withRequestIntent} from '../ops/ro-stack/command-request-intent.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const context = {setTimeout, clearTimeout}; context.globalThis = context;
-runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), context);
+loadDashboardCore({files: ['state-delta'], autoRequires: false, context: context});
 const flush = async () => { for (let i = 0; i < 4; i++) await new Promise(resolve => setImmediate(resolve)); };
 function harness() {
   const before = snapshot(), store = new Map(), calls = [];

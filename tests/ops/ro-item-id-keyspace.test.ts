@@ -8,6 +8,7 @@ import { resolveItemAsset } from '../../ops/ro-stack/ro-asset-resolver.mjs';
 import { auctionItemPresentation } from '../../ops/ro-stack/auction-read-model.mjs';
 import { MERCHANT_CATEGORIES, projectMerchantCategory } from '../../ops/ro-stack/merchant-category-projection.mjs';
 import { categoryFixture } from '../../scripts/fixtures/merchant-category.mjs';
+import {loadDashboardCore} from '../../scripts/lib/load-dashboard-core.mjs';
 
 const root = process.cwd();
 type Entry = { itemId: number; canonicalZhHant?: string; zhHantName?: string; enName?: string };
@@ -88,7 +89,7 @@ describe('numeric itemId lookups never hit another entry\'s viewId', () => {
       window: {}, console: { debug() {} }, AbortController, setTimeout, clearTimeout,
       fetch: async () => ({ ok: true, status: 200, json: async () => structuredClone(payload) }),
     });
-    vm.runInContext(fs.readFileSync(path.join(root, 'ops/ro-stack/dashboard/command-tracking.js'), 'utf8'), context);
+    loadDashboardCore({files: ['command-tracking'], context: context});
     vm.runInContext(fs.readFileSync(path.join(root, 'ops/ro-stack/dashboard/ro-asset-resolver.js'), 'utf8'), context);
     const resolver = (context as unknown as { window: { roAssetResolver: Record<string, (q: unknown) => { itemId?: number; name?: string }> & { load(force: boolean): Promise<void> } } }).window.roAssetResolver;
     await resolver.load(true);
