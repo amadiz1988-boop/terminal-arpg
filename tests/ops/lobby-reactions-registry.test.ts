@@ -11,7 +11,7 @@ const calls = vi.hoisted(() => ({film: [] as Array<[unknown, Record<string, unkn
 vi.mock('../../ops/ro-stack/dashboard/film-stage.mjs', () => ({filmStage: (...args: [unknown, Record<string, unknown>]) => { calls.film.push(args); return {video: {}, shock: vi.fn(), react: vi.fn(() => false), dispose: vi.fn()}; }}));
 
 const DASHBOARD = new URL('../../ops/ro-stack/dashboard/', import.meta.url).href;
-const ROOT = '/api/auction/assets/', NPC_URL = ROOT + 'npcs/draconia-manifest.json', R4_URL = ROOT + 'npcs/draconia-manifest-r4.json', BATCH_URL = ROOT + 'npcs/lobby-batch25-manifest.json', BATCH2_URL = ROOT + 'npcs/lobby-batch2-manifest.json', SINS_URL = ROOT + 'manifest.json', LAYOUT_URL = '/lobby-showcase-layout.json';
+const ROOT = '/api/auction/assets/', NPC_URL = ROOT + 'npcs/draconia-manifest.json', R4_URL = ROOT + 'npcs/draconia-manifest-r4.json', BATCH_URL = ROOT + 'npcs/lobby-batch25-manifest-r2.json', BATCH2_URL = ROOT + 'npcs/lobby-batch2-manifest.json', SINS_URL = ROOT + 'manifest.json', LAYOUT_URL = '/lobby-showcase-layout.json';
 type Reaction = {region: number[]; startAt: number};
 type Layout = {npcs: Record<string, {reactions?: Reaction[]; idle: {face: number[]}; shock: {face: number[]}}>; defaultShowcase?: string};
 const REAL_LAYOUT = JSON.parse(readFileSync(new URL('lobby-showcase-layout.json', DASHBOARD), 'utf8')) as Layout;
