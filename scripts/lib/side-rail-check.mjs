@@ -136,7 +136,7 @@ export async function runSideRailChecks({transform = (_p, text) => text, shotDir
         assert.equal(new Set(m.items.map(i => i.color)).size, 1, label + 'one colour for all three entries: ' + m.items.map(i => i.color));
         // The look is the bottom bar's key look (phone), with no plate anywhere: not behind the rail, not behind a key.
         assert.equal(m.rail.plate, 'rgba(0, 0, 0, 0)|none|none|0px', label + 'no panel behind the rail: ' + m.rail.plate);
-        assert.ok(m.items.every(i => i.plate === 'rgba(255, 255, 255, 0.16)|blur(24px) saturate(1.9)|rgba(255, 255, 255, 0.7) 0px 1px 0px 0px inset|1px'), label + 'each key is a see-through glass pane: ' + m.items.map(i => i.plate));
+        assert.ok(m.items.every(i => i.plate.startsWith('rgba(0, 0, 0, 0)|none|none|0px')), label + 'no plate behind a key: ' + m.items.map(i => i.plate));
         if (m.innerWidth <= 720) { // the phone layout: the bottom bar is the floating keys; from 721px the page nav is a strip with its own look
           const key = m.bottomKey;
           assert.ok(key, label + 'the bottom bar key to compare with exists');

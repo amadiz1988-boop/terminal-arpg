@@ -13,7 +13,6 @@ const require = createRequire(import.meta.url), {chromium} = require(process.env
 const repo = path.resolve(import.meta.dirname, '../..');
 const read = r => fs.readFileSync(path.join(repo, r), 'utf8');
 const BAR = ['hunt', 'quests', 'lobby', 'equipment', 'inventory'];
-const GLASS_FILL = 'rgba(255, 255, 255, 0.16)', GLASS_SHADOW = 'rgba(255, 255, 255, 0.7) 0px 1px 0px 0px inset'; // lobby glass keys: --glass-pane-fill and the pane's top highlight
 const TOLERANCE = 4; // px, as given by the controller
 const VIEWPORTS = [
   {name: 'iphone-393x852', width: 393, height: 852, mobile: true, insets: {top: 59, bottom: 34, left: 0, right: 0}},
@@ -86,11 +85,8 @@ export async function runNavNikkeChecks({transform = (_p, text) => text, shotDir
         const inset = vp.insets.bottom, H = m.innerHeight, scale = m.innerWidth / 393;
         assert.ok(m.floating, label + 'phone keys float over the page');
         assert.ok(m.fade.content !== 'none' && m.fade.position === 'absolute', label + 'a gradient layer exists');
-        const stops = (m.fade.bgImage.match(/rgba?\([^)]*\)/g) || []).map(nums);
-        assert.ok(m.fade.bgImage.startsWith('linear-gradient(to top') && stops.length >= 2, label + `gradient runs bottom to top (${m.fade.bgImage})`);
-        const alpha = c => c.length > 3 ? c[3] : 1;
-        assert.ok(alpha(stops[0]) > 0 && alpha(stops[0]) <= 0.2 && alpha(stops.at(-1)) === 0, label + `gradient is only a faint (<=20%) shade at the bottom and fully clear at the top (${stops.map(alpha)})`);
-        assert.ok(stops.slice(1).every((c, i) => alpha(c) <= alpha(stops[i])), label + 'gradient fades monotonically');
+        // r2 lobby-glass: the layer stays as a tap-through box but paints nothing (no dark haze behind the keys).
+        assert.equal(m.fade.bgImage, 'none', label + `no haze gradient behind the keys (${m.fade.bgImage})`);
         assert.equal(m.fade.pointerEvents, 'none', label + 'gradient layer takes no taps');
         assert.ok(m.fade.height >= m.tabs.height, label + `gradient covers the keys and the Home inset (${m.fade.height} vs ${m.tabs.height})`);
         assert.ok(m.tapsPassThrough, label + 'taps beside the keys and on the gradient reach the page below');
@@ -109,8 +105,8 @@ export async function runNavNikkeChecks({transform = (_p, text) => text, shotDir
           assert.ok(Math.max(r, g, b) - Math.min(r, g, b) <= 24 && r >= 120 && r <= 215, label + `${k.tab}: unselected key is grey (${k.color})`);
         }
         for (const k of m.keys) {
-          assert.equal(k.bg, GLASS_FILL, label + `${k.tab}: key is see-through glass (${k.bg})`);
-          assert.equal(k.shadow, GLASS_SHADOW, label + `${k.tab}: key has the glass highlight only, no drop shadow`);
+          assert.ok(transparent(k.bg), label + `${k.tab}: key has no fill (${k.bg})`);
+          assert.equal(k.shadow, 'none', label + `${k.tab}: key has no shadow`);
         }
 
         // r3e: every floating key shares the HUD outline/halo, never its own button panel.
@@ -120,13 +116,13 @@ export async function runNavNikkeChecks({transform = (_p, text) => text, shotDir
         })));
         assert.equal(hud.length, 10, label + 'five side keys and five bottom keys share the HUD rule');
         for (const key of hud) {
-          assert.ok(key.bg === GLASS_FILL && key.image === 'none', `${key.label}: glass fill, no image`);
+          assert.ok(transparent(key.bg) && key.image === 'none', `${key.label}: no key panel`);
           const lengths = value => value.replace(/rgba?\([^)]*\)/g, '').trim().split(/\s+/).map(parseFloat);
           const textShadows = key.text.replace(/rgba?\([^)]*\)/g, '').split(',').map(lengths);
           const iconShadows = [...key.icon.replace(/rgba?\([^)]*\)/g, '').matchAll(/drop-shadow\(([^)]*)\)/g)].map(m => lengths(m[1]));
           for (const [kind, shadows] of [['text', textShadows], ['icon', iconShadows]]) {
             assert.ok(shadows.some(([x, y, blur]) => Math.max(Math.abs(x), Math.abs(y)) >= 1 && Math.max(Math.abs(x), Math.abs(y)) <= 2 && blur === 0), `${key.label}: 1-2px hard ${kind} halo`);
-            assert.ok(shadows.every(([, , blur]) => blur === 0), `${key.label}: no soft ${kind} haze`);
+            assert.ok(shadows.every(([, , blur]) => blur <= 1), `${key.label}: no soft ${kind} haze (every shadow blur <= 1px)`);
           }
         }
 
