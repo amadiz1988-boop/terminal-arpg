@@ -163,6 +163,8 @@ export const PANEL_FETCH_BASELINE = Object.freeze({
   "ops/ro-stack/dashboard/gacha-shell.mjs": 1,
   "ops/ro-stack/dashboard/job-change-session.mjs": 3,
   "ops/ro-stack/dashboard/kafra-ui.mjs": 3,
+  // +1 G8L-211 #537 眾神殿：貢獻鈕的代幣圖 img src（靜態素材，同 top-bar.css 那張），不是狀態讀取、沒有計時器。
+  "ops/ro-stack/dashboard/lobby-stage.mjs": 1,
   "ops/ro-stack/dashboard/login-register.mjs": 2,
   "ops/ro-stack/dashboard/merchant-ui.mjs": 5,
   "ops/ro-stack/dashboard/player-web-observability.js": 2,

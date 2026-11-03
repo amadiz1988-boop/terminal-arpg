@@ -18,8 +18,7 @@ const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const PRIVATE = 'private, no-cache';
 const GACHA_COPY = process.env.GACHA_PRIVATE_ASSET_ROOT
   || 'E:/codex-task-data/g211-deploy-nowarp-p1/web-prod/ops/ro-stack/gacha-private-assets';
-const AUCTION_COPY = process.env.G8L_AUCTION_ASSET_ROOT
-  || 'C:/Users/Administrator/Pictures/ROIMG/auction-sins';
+const AUCTION_COPY = (await import('./lib/auction-asset-root.mjs')).resolveAuctionAssetRoot();
 
 let instance = 0;
 const fresh = module => import(pathToFileURL(join(repo, module)).href + '?case=' + ++instance);
