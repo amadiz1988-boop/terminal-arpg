@@ -42,9 +42,9 @@ async function flow(row, vp, mutate) {
       await park(page, 2);
       await page.evaluate(() => {
         const clip = document.querySelector('video.lobby-film-reaction');
-        delete clip.dataset.seekedStartAt;
+        delete clip?.dataset.seekedStartAt;
         // Capture the completed seek before the product's seeked listener starts playback.
-        clip.addEventListener('seeked', () => { clip.dataset.seekedStartAt = String(clip.currentTime); }, {once: true, capture: true});
+        clip?.addEventListener('seeked', () => { clip.dataset.seekedStartAt = String(clip.currentTime); }, {once: true, capture: true});
       });
       await page.mouse.click(x, y);
       assert.equal((await stageState(page)).reaction, 'playing', row.id + ': inside ' + label + ' reacts');
