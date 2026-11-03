@@ -10,8 +10,9 @@ import {KafraController} from '../ops/ro-stack/dashboard/kafra-ui.mjs';
 import {WorldTreeServiceController} from '../ops/ro-stack/dashboard/world-tree/core.mjs';
 import {snapshot,syntheticTransfer,commandId} from './kafra-test-data.mjs';
 import {kafraCommandPayload} from '../ops/ro-stack/dashboard/kafra-contract.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 const src=name=>readFileSync(new URL('../ops/ro-stack/dashboard/'+name,import.meta.url),'utf8');
-const ctx={setTimeout,clearTimeout};ctx.globalThis=ctx;runInNewContext(src('state-delta.js'),ctx);
+const ctx={setTimeout,clearTimeout};ctx.globalThis=ctx;loadDashboardCore({files: ['state-delta'], autoRequires: false, context: ctx});
 const flush=async()=>{for(let n=0;n<12;n++)await new Promise(r=>setImmediate(r));};
 const memory=()=>{const rows=new Map();return {rows,getItem:k=>rows.get(k)??null,setItem:(k,v)=>rows.set(k,v),removeItem:k=>rows.delete(k)};};
 for(const [kind,Class]of [['refine',RefineController],['card-synthesis',CardSynthesisController],['kafra',KafraController],['merchant',MerchantController],['world-tree',WorldTreeServiceController]])test(`${kind}: reentry loads only current character pending while preserving previous persistent ID`,async()=>{

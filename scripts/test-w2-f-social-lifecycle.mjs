@@ -5,6 +5,7 @@ import {readFileSync} from 'node:fs';
 import {mountEmotePicker} from '../ops/ro-stack/dashboard/chat-emotes.mjs';
 import {EMOTION_CATALOG} from '../ops/ro-stack/dashboard/emotion-contract.mjs';
 import * as http from '../ops/ro-stack/dashboard/http-read.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 const read = file => readFileSync(new URL('../ops/ro-stack/dashboard/' + file, import.meta.url), 'utf8');
 const flush = async () => {for (let i = 0; i < 8; i++) await new Promise(r => setImmediate(r));};
 function element() {
@@ -36,7 +37,7 @@ test('observability upload is headers-only and aborts a stalled transport', asyn
     requestAnimationFrame() {}, addEventListener: (name, fn) => {listeners[name] = fn;},
     __webExperienceTelemetryConfig: {enabled: true, eligible: true},
     fetch: (_url, options) => {calls.push(options); return new Promise(() => {});}});
-  vm.runInContext(read('command-tracking.js'), c);
+  loadDashboardCore({files: ['command-tracking'], context: c});
   vm.runInContext(source, c); c.playerWebObservability.record('HTTP_API', 'duration', 1); listeners.click(); await flush();
   assert.equal(calls.length, 1); t.mock.timers.tick(12_000); await flush();
   assert.equal(calls[0].signal?.aborted, true);

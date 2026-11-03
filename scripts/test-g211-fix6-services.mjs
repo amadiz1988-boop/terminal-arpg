@@ -15,6 +15,7 @@ import {snapshot as kafraSnapshot,commandId as kafraId,syntheticTransfer} from '
 import {kafraCommandPayload} from '../ops/ro-stack/dashboard/kafra-contract.mjs';
 import * as exchangeHandler from '../ops/ro-stack/dashboard/world-tree/handlers/item_exchange.mjs';
 import {spawnSync} from 'node:child_process';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 if(process.argv.includes('--mutations')) {
  const mutations=[
@@ -42,7 +43,7 @@ if(process.argv.includes('--mutations')) {
 const dash = new URL('../ops/ro-stack/dashboard/',import.meta.url);
 const source = name => readFileSync(new URL(name,dash),'utf8');
 const context={setTimeout,clearTimeout,AbortController}; context.globalThis=context;
-runInNewContext(source('state-delta.js'),context);
+loadDashboardCore({files: ['state-delta'], autoRequires: false, context: context});
 const flush=async()=>{for(let i=0;i<12;i++)await new Promise(r=>setImmediate(r));};
 const within=p=>Promise.race([p,new Promise((_,reject)=>setTimeout(()=>reject(Error('wait did not settle')),700).unref())]);
 const memory=()=>{const rows=new Map();return {rows,getItem:k=>rows.get(k)??null,setItem:(k,v)=>rows.set(k,v),removeItem:k=>rows.delete(k)};};

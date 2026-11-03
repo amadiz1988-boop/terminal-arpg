@@ -49,7 +49,7 @@ body.nav-float #game .tabs::after {
   background: linear-gradient(to top, rgb(6 4 16 / 80%) 0%, rgb(6 4 16 / 58%) 40%, rgb(6 4 16 / 22%) 75%, rgb(6 4 16 / 0%) 100%);
 }
 /* The key look, one rule set (P1-I NIKKE look, r3c shared): the five bottom keys on a phone AND every lobby key (right rail 拍賣場/組隊/排行榜,
- * left 展示/隱藏) are this. No panel behind them (no background, border, radius or shadow); hit area 64px tall (the selected line on its top
+ * left 眾神殿/隱藏) are this. No panel behind them (no background, border, radius or shadow); hit area 64px tall (the selected line on its top
  * edge), icon 38px, label 13px bold, colours/shadows below. Lobby keys carry class ui-key; the bottom keys are the .tabs buttons. The icon is a
  * paired outline/solid drawing (ui-icons.js): outline normally, solid while the key is the current page / current mode / pressed (finger down). */
 body.nav-float #game .tabs > button,

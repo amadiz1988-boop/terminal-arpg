@@ -9,13 +9,12 @@
 // and an UNCERTAIN prior (ACCEPTED + an uncertain reason) must still be closed by the settled row.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { runInNewContext } from 'node:vm';
 import { postServiceCommand } from '../ops/ro-stack/dashboard/service-entry-session.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const vmContext = { setTimeout, clearTimeout };
 vmContext.globalThis = vmContext;
-runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), vmContext);
+loadDashboardCore({files: ['state-delta'], autoRequires: false, context: vmContext});
 
 const ID = '323e4567-e89b-42d3-a456-426614174000';
 const CHAR = 7;

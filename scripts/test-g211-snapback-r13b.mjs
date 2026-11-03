@@ -11,8 +11,7 @@ const runClassic = (source, context) => runClassicAppInContext(source, context, 
 
 const deltaContext = { setTimeout, clearTimeout };
 deltaContext.globalThis = deltaContext;
-vm.runInNewContext(readFileSync(new URL(process.env.G211_STATE_DELTA ?? '../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), deltaContext);
-vm.runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta-view.js', import.meta.url), 'utf8'), deltaContext);
+loadDashboardCore({files: ['state-delta', 'state-delta-view'], autoRequires: false, context: deltaContext, overrides: {'state-delta': process.env.G211_STATE_DELTA && new URL(process.env.G211_STATE_DELTA, import.meta.url)}});
 const appSource = readFileSync(new URL(process.env.G211_APP_JS ?? '../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
 const css = readFileSync(new URL(process.env.G211_STYLES ?? '../ops/ro-stack/dashboard/styles.css', import.meta.url), 'utf8');
 const html = readFileSync(new URL(process.env.G211_INDEX ?? '../ops/ro-stack/dashboard/index.html', import.meta.url), 'utf8');
@@ -443,6 +442,7 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const CHROME = ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe'].find(existsSync);
 for (const width of [1280, 390]) {

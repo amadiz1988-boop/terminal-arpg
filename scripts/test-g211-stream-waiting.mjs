@@ -8,6 +8,7 @@ import vm from 'node:vm';
 import {runClassicAppInContext} from './lib/classic-app-fixture.mjs';
 import { PaNotifyRelay, TcpHubTransport } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { FakeTransport, full } from './g211-notify-fixtures.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 const { StateSseBroker } = await import(process.env.G211_WAITING_BROKER ?? '../ops/ro-stack/state-sse.mjs');
 
 const read = p => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
@@ -40,9 +41,7 @@ function browser(initialInterest = 'combat') {
     setInterval(fn) { const id = ++next; intervals.set(id, fn); return id; }, clearInterval(id) { intervals.delete(id); },
     $: () => ({ textContent: '', classList: { contains: () => false, toggle() {} } }),
   });
-  vm.runInContext(read('ops/ro-stack/dashboard/state-delta.js'), c);
-  vm.runInContext(read('ops/ro-stack/dashboard/state-delta-view.js'), c);
-  vm.runInContext(read('ops/ro-stack/dashboard/command-tracking.js'), c);
+  loadDashboardCore({files: ['state-delta', 'state-delta-view', 'command-tracking'], autoRequires: false, context: c});
   const realStateEventSource = c.StateDelta.StateEventSource;
   c.StateDelta.StateEventSource = Source;
   runClassicAppInContext(`

@@ -8,6 +8,7 @@ import {ServiceEntrySession, serviceCommandScope} from '../ops/ro-stack/dashboar
 import {jobChangeSurface, levelGaps, jobName} from '../ops/ro-stack/dashboard/job-change-ui.mjs';
 import {ReasonText} from '../ops/ro-stack/dashboard/reason-text.generated.mjs';
 import {waitJoinPastDeadline} from '../ops/ro-stack/dashboard/command-wait.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 let checks = 0;
 const test = async (name, fn) => { await fn(); ++checks; console.log('PASS', name); };
 const id = '11111111-2222-4333-8444-555555555555';
@@ -30,7 +31,7 @@ const deferred = () => {let resolve;const promise=new Promise(r=>resolve=r);retu
 const flush = () => new Promise(r=>setImmediate(r));
 function pushed(fields = live, busOptions = {}) {
   const context = {setTimeout,clearTimeout};
-  vm.runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js',import.meta.url),'utf8'),context);
+  loadDashboardCore({files: ['state-delta'], autoRequires: false, context: context});
   const bus=context.StateDelta.createCommandBus(busOptions);context.StateDelta.commands=bus;
   globalThis.StateDelta={commands:bus};
   const client=context.StateDelta.createDeltaClient({apply:()=>{},fullState:()=>{},getState:()=>null,reconnect:()=>assert.fail('unexpected reconnect')});

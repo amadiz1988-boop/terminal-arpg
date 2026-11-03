@@ -221,6 +221,11 @@
   }
  },
  "defaultShowcase": "draconia:v3",
+ "displayNames": {
+  "draconia:v2": "時裝管理員A",
+  "draconia:v3": "時裝管理員B",
+  "draconia:v4": "時裝管理員C"
+ },
  "npcs": {
   "draconia:v2": {
    "shockCutout": "npcs/makeup-breakout-r3/draconia-v2-shock-cutout-v4.png",
@@ -1888,7 +1893,7 @@
   }
  ],
  "npcManifestBatch25Sha256": "03067c5f704becfcc39d8107ce1dca059a64bc7ca8e6deb442fa1b1b6b97227e",
- "batch25Comment": "Lobby batch of 25 (11/02): lobbyGroups = the lobby's culture groups in list order, members in the delivery's batch.json order (user decision 11/01, goddess-support/lobby-groups.md). Faces were read by eye on the same 0.02 grid as the sins and checked by overlay (50 stills); boxes = measure4 body-core on the isnetis mask (maskMax 254, foreground present in all 50). The subject point the lobby holds is the centre of each face rectangle (the delivery's own idleSubject/shockSubject were the character-sheet centre and the shock focus, not measured, so they are not used). reactions[0] = the delivery's chest-wobble region and startAt (its chest mask), the clip itself is named by the manifest npcs/lobby-batch25-manifest.json. sourceSha256 = the delivered idle.png/shock.png the numbers were measured on. r2 (11/02): the front desk redid shock.png (background plate + shock cutout = the film's real frame; shock-cutout.png unchanged) and re-drew two chest regions (nephthys, nobunaga). The new stills are tree files npcs/<id>/shock-r2.png (the tree is add-only); shock.box and shock.sourceSha256 were re-measured on them (same isnetis body-core algorithm), shock faces were kept (face crop phase-correlation old vs new still: shift <= 0.5 px for all 25). The delivery's idleSubject/shockSubject now equal our face centres (max difference 0.001). r3 (11/02): the front desk re-delivered 9 shock-cutout.png (alpha only: freyja, amaterasu, sekhmet, horus, gilgamesh, lucifer_demon, honda, change, nobunaga) and re-composited the same 9 shock.png; they are tree files npcs/<id>/shock-cutout-r3.png and shock-r3.png (the tree is add-only), shockCutout points at the r3 cutout, shock.box and shock.sourceSha256 were re-measured on the new stills (same isnetis body-core algorithm); shock faces were kept (face crop old vs new still: identical). The nephthys chest region was redrawn again (side chest). r4 (11/02): the front desk re-delivered 7 cutouts under the new name npcs/<id>/shock-cutout-r4.png (freyja, amaterasu, sekhmet, horus, gilgamesh, change, nobunaga; shock.png unchanged); they are tree files of the same name (the tree is add-only), shockCutout points at them; shock.box and shock.sourceSha256 are unchanged because the stills did not change. lucifer_angel r2 (11/03): the front desk re-delivered the angel idle/greeting/shy film weights, poster and chest-tap clip (the shock segment is pixel-identical, so shock-cutout.png and the shock still stay). The tree is add-only and the user manifest is never edited: they are tree files npcs/lucifer_angel/anim-r2.mp4, wobble-bust-shy-r2.mp4 and poster-r2.jpg, named by the new project manifest npcs/lobby-batch25-manifest-r2.json (the old manifest stays on disk, out of the inventory). Faces, boxes, sourceSha256 and the chest region [0.604, 0.29, 0.751, 0.432] are unchanged (checked against the shoot setting chestCenter 0.671, 0.362).",
+ "batch25Comment": "Lobby batch of 25 (11/02): lobbyGroups = the lobby's culture groups in list order, members in the delivery's batch.json order (user decision 11/01, goddess-support/lobby-groups.md). Faces were read by eye on the same 0.02 grid as the sins and checked by overlay (50 stills); boxes = measure4 body-core on the isnetis mask (maskMax 254, foreground present in all 50). The subject point the lobby holds is the centre of each face rectangle (the delivery's own idleSubject/shockSubject were the character-sheet centre and the shock focus, not measured, so they are not used). reactions[0] = the delivery's chest-wobble region and startAt (its chest mask), the clip itself is named by the manifest npcs/lobby-batch25-manifest.json. sourceSha256 = the delivered idle.png/shock.png the numbers were measured on. r2 (11/02): the front desk redid shock.png (background plate + shock cutout = the film's real frame; shock-cutout.png unchanged) and re-drew two chest regions (nephthys, nobunaga). The new stills are tree files npcs/<id>/shock-r2.png (the tree is add-only); shock.box and shock.sourceSha256 were re-measured on them (same isnetis body-core algorithm), shock faces were kept (face crop phase-correlation old vs new still: shift <= 0.5 px for all 25). The delivery's idleSubject/shockSubject now equal our face centres (max difference 0.001). r3 (11/02): the front desk re-delivered 9 shock-cutout.png (alpha only: freyja, amaterasu, sekhmet, horus, gilgamesh, lucifer_demon, honda, change, nobunaga) and re-composited the same 9 shock.png; they are tree files npcs/<id>/shock-cutout-r3.png and shock-r3.png (the tree is add-only), shockCutout points at the r3 cutout, shock.box and shock.sourceSha256 were re-measured on the new stills (same isnetis body-core algorithm); shock faces were kept (face crop old vs new still: identical). The nephthys chest region was redrawn again (side chest). r4 (11/02): the front desk re-delivered 7 cutouts under the new name npcs/<id>/shock-cutout-r4.png (freyja, amaterasu, sekhmet, horus, gilgamesh, change, nobunaga; shock.png unchanged); they are tree files of the same name (the tree is add-only), shockCutout points at them; shock.box and shock.sourceSha256 are unchanged because the stills did not change. lucifer_angel r2 (11/03): the front desk re-delivered the angel idle/greeting/shy film weights, poster and chest-tap clip (the shock segment is pixel-identical, so shock-cutout.png and the shock still stay). The tree is add-only and the user manifest is never edited: they are tree files npcs/lucifer_angel/anim-r2.mp4, wobble-bust-shy-r2.mp4 and poster-r2.jpg, named by the new project manifest npcs/lobby-batch25-manifest-r2.json (the old manifest stays immutable in the inventory; the lobby registry selects the r2 manifest). Faces, boxes, sourceSha256 and the chest region [0.604, 0.29, 0.751, 0.432] are unchanged (checked against the shoot setting chestCenter 0.671, 0.362).",
  "lobbyGroupsBatch2": [
   {
    "id": "seven-sins",
@@ -1906,5 +1911,43 @@
   }
  ],
  "npcManifestBatch2Sha256": "b50e8d40199ad78f685cf4a585a1dd5505eb03bc2d90de1ef57dc97a27722356",
- "batch2Comment": "Lobby batch 2 update (11/02): the approved seven sins use immutable v2 films/posters/chest-tap clips. Reaction region/startAt are verbatim from the approved manifest-draft.json; only clip paths acquire /v2/. The original idle/shock measured stills, face/box/sourceSha256 and shockCutout paths remain unchanged. Envy v4 idle is additionally published at npcs/envy/v2/idle.png; v4 greeting, shy art and background are baked into the delivered v2 films, not separate runtime consumers. The original envy shock still is retained; the regenerated delivery shock is not published. All batch 25 data, groups, pivots and timelines are unchanged."
+ "batch2Comment": "Lobby batch 2 update (11/02): the approved seven sins use immutable v2 films/posters/chest-tap clips. Reaction region/startAt are verbatim from the approved manifest-draft.json; only clip paths acquire /v2/. The original idle/shock measured stills, face/box/sourceSha256 and shockCutout paths remain unchanged. Envy v4 idle is additionally published at npcs/envy/v2/idle.png; v4 greeting, shy art and background are baked into the delivered v2 films, not separate runtime consumers. The original envy shock still is retained; the regenerated delivery shock is not published. All batch 25 data, groups, pivots and timelines are unchanged.",
+ "thumbs": {
+  "draconia:v2": "npcs/thumbs/draconia-v2.webp",
+  "draconia:v3": "npcs/thumbs/draconia-v3.webp",
+  "draconia:v4": "npcs/thumbs/draconia-v4.webp",
+  "dracolina:v1": "npcs/thumbs/dracolina-v1.webp",
+  "freyja:v1": "npcs/thumbs/freyja-v1.webp",
+  "skadi:v1": "npcs/thumbs/skadi-v1.webp",
+  "idunn:v1": "npcs/thumbs/idunn-v1.webp",
+  "hel:v1": "npcs/thumbs/hel-v1.webp",
+  "amaterasu:v1": "npcs/thumbs/amaterasu-v1.webp",
+  "benzaiten:v1": "npcs/thumbs/benzaiten-v1.webp",
+  "change:v1": "npcs/thumbs/change-v1.webp",
+  "zhinu:v1": "npcs/thumbs/zhinu-v1.webp",
+  "isis:v1": "npcs/thumbs/isis-v1.webp",
+  "bastet:v1": "npcs/thumbs/bastet-v1.webp",
+  "sekhmet:v1": "npcs/thumbs/sekhmet-v1.webp",
+  "hathor:v1": "npcs/thumbs/hathor-v1.webp",
+  "maat:v1": "npcs/thumbs/maat-v1.webp",
+  "nephthys:v1": "npcs/thumbs/nephthys-v1.webp",
+  "anubis:v1": "npcs/thumbs/anubis-v1.webp",
+  "horus:v1": "npcs/thumbs/horus-v1.webp",
+  "lubu:v1": "npcs/thumbs/lubu-v1.webp",
+  "zhuge:v1": "npcs/thumbs/zhuge-v1.webp",
+  "nobunaga:v1": "npcs/thumbs/nobunaga-v1.webp",
+  "honda:v1": "npcs/thumbs/honda-v1.webp",
+  "gilgamesh:v1": "npcs/thumbs/gilgamesh-v1.webp",
+  "pandora:v1": "npcs/thumbs/pandora-v1.webp",
+  "pandora_dark:v1": "npcs/thumbs/pandora_dark-v1.webp",
+  "lucifer_angel:v1": "npcs/thumbs/lucifer_angel-v1.webp",
+  "lucifer_demon:v1": "npcs/thumbs/lucifer_demon-v1.webp",
+  "pride:v1": "npcs/thumbs/pride-v1.webp",
+  "wrath:v1": "npcs/thumbs/wrath-v1.webp",
+  "envy:v1": "npcs/thumbs/envy-v1.webp",
+  "greed:v1": "npcs/thumbs/greed-v1.webp",
+  "lust:v1": "npcs/thumbs/lust-v1.webp",
+  "gluttony:v1": "npcs/thumbs/gluttony-v1.webp",
+  "sloth:v1": "npcs/thumbs/sloth-v1.webp"
+ }
 }

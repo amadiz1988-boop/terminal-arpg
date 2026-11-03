@@ -10,6 +10,7 @@ import {StateSseBroker} from '../ops/ro-stack/state-sse.mjs';
 import {createPushReadModel, createConnectionChatCache, restrictChatCapability} from '../ops/ro-stack/dashboard-push-read-model.mjs';
 import {publicChatCapability, partyChatCapability, whisperChatCapability, globalChatCapability, guildChatCapability} from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
 import {FakeTransport} from './g211-notify-fixtures.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const fixture = name => readFileSync(new URL('./fixtures/qa-q08-run2/' + name, import.meta.url));
@@ -71,8 +72,7 @@ async function rig(stateOverrides = {}, {deferSocial = false, socialBody = socia
   });
   vm.runInContext(`let authenticated=true,currentCharacterName=${JSON.stringify(account.characterName)},chatReady=false,chatTransportReady=false,chatCapabilities=null,
     currentChatSendChannel='public',socialLoadActive=false,socialCursor=null,socialEvents=[],pendingChatRows=new Map(),lastState={character:{charId:${account.characterId}},derived:{}};`, browser);
-  vm.runInContext(read('ops/ro-stack/dashboard/skill-family.js'), browser);
-  vm.runInContext(read('ops/ro-stack/dashboard/state-delta.js'), browser);
+  loadDashboardCore({files: ['skill-family', 'state-delta'], context: browser});
   vm.runInContext('globalThis.seen = (type, event) => StateDelta.connectionHealth.receive(type, event.data, lastState?.character?.charId);', browser);
   vm.runInContext(read('ops/ro-stack/dashboard/chat-channels.js'), browser);
   // Keep the receipt renderer real; only feed-node creation/filter layout are DOM seams.

@@ -5,11 +5,12 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import path from 'node:path';
+import {resolveAuctionAssetRoot} from './lib/auction-asset-root.mjs';
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/lobby-angel-r2.json', import.meta.url), 'utf8'));
 const record = JSON.parse(readFileSync(new URL('../docs/project-control/world-tree-auction-v1-private-assets.json', import.meta.url), 'utf8'));
 const layout = JSON.parse(readFileSync(new URL('../ops/ro-stack/dashboard/lobby-showcase-layout.json', import.meta.url), 'utf8'));
 const registrySource = readFileSync(new URL('../ops/ro-stack/dashboard/lobby-npc-registry.mjs', import.meta.url), 'utf8');
-const root = process.env.G8L_AUCTION_ASSET_ROOT || 'C:/Users/Administrator/Pictures/ROIMG/auction-sins';
+const root = resolveAuctionAssetRoot();
 const delivery = process.env.G8L_ANGEL_R2_DELIVERY || 'E:/ghost-island-research/runs/2026-11-01-lucifer_angel/out-r2';
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const rowOf = name => record.files.find(row => row.path === name);
@@ -29,12 +30,14 @@ test('the three registered r2 files are exactly the delivered files', () => {
   }
 });
 
-test('the superseded files are out of the inventory and still untouched on disk', () => {
+test('the superseded files remain immutable in the additive tree but are not selected for the angel', () => {
+  const angel = entry(manifest, 'lucifer_angel:v1');
   for (const [name, hash] of Object.entries(fixture.oldMedia)) {
-    assert.equal(rowOf(name), undefined, name + ' left the inventory');
+    assert.equal(rowOf(name)?.sha256, hash, name + ' retains the main inventory row');
     assert.equal(sha(readFileSync(path.join(root, name))), hash, name + ' is unchanged on disk (tree is add-only)');
+    assert.ok(![angel.video, angel.poster, ...angel.reactions.map(reaction => reaction.clip)].includes(name), name + ' is superseded');
   }
-  assert.equal(rowOf('npcs/lobby-batch25-manifest.json'), undefined);
+  assert.equal(rowOf('npcs/lobby-batch25-manifest.json')?.sha256, fixture.oldManifestSha256);
   assert.equal(sha(readFileSync(path.join(root, 'npcs/lobby-batch25-manifest.json'))), fixture.oldManifestSha256);
 });
 

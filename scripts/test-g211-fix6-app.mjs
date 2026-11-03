@@ -5,6 +5,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { randomUUID } from 'node:crypto';
 import {runClassicAppInContext} from './lib/classic-app-fixture.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 export {harness, accept, flush};
 const dash = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const read = name => readFileSync(new URL(name, dash), 'utf8');
@@ -44,10 +45,9 @@ function harness() {
   };
   c.globalThis = c;
   runInNewContext(read('item-optimistic.js'), c);
-  runInNewContext(read('state-delta.js'), c);
-  runInNewContext(read('state-delta-view.js'), c);
-  if (existsSync(new URL('command-tracking.js', dash))) runInNewContext(read('command-tracking.js'), c);
-  runInNewContext(read('state-delta-commands.js'), c);
+  loadDashboardCore({files: ['state-delta', 'state-delta-view'], autoRequires: false, context: c});
+  if (existsSync(new URL('command-tracking.js', dash))) loadDashboardCore({files: ['command-tracking'], context: c});
+  loadDashboardCore({files: ['state-delta-commands'], autoRequires: false, context: c});
   runClassicAppInContext(`let lastState = { character: { charId: 7 }, derived: ${JSON.stringify(base())} };
     let authenticated = true;
     ${between(app, 'const characterBaseStatKeys', '\nfunction characterCommandMeta')}
