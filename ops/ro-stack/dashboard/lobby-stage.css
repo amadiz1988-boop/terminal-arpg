@@ -94,7 +94,7 @@
 .lobby-back-name { font-weight: 700; }
 /* Fixed size so a late-loading poster never moves the rows. */
 .lobby-thumb { flex: none; display: block; width: 44px; height: 28px; border-radius: 6px; object-fit: cover; background: rgb(28 42 58 / 20%); }
-/* 貢獻 frame: the current guardian's card (name, 貢獻, level bar) and the small 貢獻 chip on every version row. Layout only: no fill or shadow of its own (the glass look is another piece of work). */
+/* 貢獻 frame: the current guardian's card (name, 貢獻, level bar) and the number pad / confirm step under it (the list rows carry no 貢獻). Layout only: no fill or shadow of its own (the glass look is another piece of work). */
 .lobby-card { flex-direction: column; gap: 6px; box-sizing: border-box; width: min(264px, calc(100vw - 64px - 6px - 64px - 2px)); padding: 8px 10px; }
 .lobby-card[hidden] { display: none; }
 .lobby-card-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -105,9 +105,22 @@
 }
 .lobby-contrib:active { background: rgb(255 255 255 / 55%); }
 .lobby-contrib-coin { flex: none; width: 16px; height: 16px; object-fit: contain; }
-.lobby-contrib-qty { opacity: 0.7; }
-.lobby-row > .lobby-contrib { margin-left: 2px; padding: 0 6px; font-size: 11px; }
-.lobby-row > .lobby-contrib .lobby-contrib-qty { display: none; } /* the row is narrow: the number shows on the card only */
+.lobby-dialog { flex-direction: column; box-sizing: border-box; width: min(264px, calc(100vw - 64px - 6px - 64px - 2px)); padding: 10px; color: var(--glass-ink, #1c2a3a); font: 600 14px/1.2 var(--glass-font, sans-serif); }
+.lobby-dialog[hidden], .lobby-calc[hidden], .lobby-confirm[hidden] { display: none; }
+.lobby-flyout.is-dialog > :is(.lobby-modes, .lobby-list) { display: none; } /* the pad takes the place of the buttons and the list while it is open */
+.lobby-calc, .lobby-confirm { display: flex; flex-direction: column; gap: 8px; }
+.lobby-calc-title { font-size: 12px; opacity: 0.8; }
+.lobby-calc-display { min-height: 36px; padding: 0 10px; border-radius: 12px; background: rgb(28 42 58 / 18%); font: 700 22px/36px var(--glass-font, sans-serif); text-align: right; letter-spacing: 1px; }
+.lobby-calc-display.is-empty::before { content: '0'; opacity: 0.35; }
+.lobby-calc-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.lobby-calc-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.lobby-calc-key { min-height: 40px; border: 0; border-radius: 14px; background: rgb(255 255 255 / 30%); color: inherit; font: inherit; cursor: pointer; }
+.lobby-calc-key:active { background: rgb(255 255 255 / 55%); }
+.lobby-calc-key.is-fn { font-size: 13px; }
+.lobby-calc-key.is-ok { background: #f2b43c; }
+.lobby-calc-key:disabled { opacity: 0.4; cursor: default; }
+.lobby-confirm-text { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; line-height: 1.5; }
+.lobby-dialog-coin { flex: none; width: 18px; height: 18px; object-fit: contain; }
 .lobby-level { display: flex; align-items: center; gap: 6px; }
 .lobby-level-lv { flex: none; font-size: 11px; font-weight: 700; }
 .lobby-level-track { flex: 1; height: 6px; border-radius: 3px; overflow: hidden; background: rgb(28 42 58 / 25%); }

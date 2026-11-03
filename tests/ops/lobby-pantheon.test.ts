@@ -344,7 +344,7 @@ it.each(REMOVED)('a removed mode in storage is ignored, not written back, no ext
 it.each([
   ['the old random pick is taken as a film id', 'return versionIds(groups).includes(choice.sin) ? choice.sin : DEFAULT;', 'return choice.sin;'],
   ['the stored value is rewritten on load', 'syncControls(); void showFilm();', 'saveChoice(choice); syncControls(); void showFilm();'],
-])('kills mutation (removed modes): %s', async (_name, from, to) => {
+])('kills mutation (removed modes): %s', async (_name, from, to, which) => {
   await assert.rejects(async () => {
     for (const [, saved, guardianId] of REMOVED) {
       await removedModeCheck(saved, guardianId, (pathname, text) => pathname === '/lobby-stage.mjs' ? (assert.ok(text.includes(from), 'anchor'), text.replace(from, () => to)) : text);
@@ -352,55 +352,120 @@ it.each([
   }, (error: unknown) => (error instanceof assert.AssertionError || (error instanceof Error && error.name === 'TimeoutError')) && !/anchor/.test((error as Error).message));
 }, 240000);
 
-// 貢獻 frame (user 11/03 21:4x, UI only): coin picture + 貢獻 after the guardian's name, a Lv1 bar at 0% under it; a tap spends nothing, sends nothing, saves nothing and says 尚未開放.
+// 貢獻 (user 11/03 21:4x, 11/04): the guardian card has one button (coin picture + 貢獻); it opens a built-in number pad, 確定 opens a confirm step
+// ("你確定要貢獻 X 個 [coin]？"), and confirming only says 尚未開放. Nothing is spent, sent or saved. The list rows carry no 貢獻 button.
 const COIN_FILE = process.env.G8L_GACHA_COIN_PNG || 'C:/Users/Administrator/Pictures/ROIMG/gacha-lucky-gods/item-icons/gacha-currency.png';
 const coinOptions = {...options, configure: async (context: Context) => {
   await clockAt(context);
   await context.route('**/api/gacha/assets/gods/item-icons/gacha-currency.png', route => route.fulfill({contentType: 'image/png', body: readFileSync(COIN_FILE)}));
 }};
-async function contributeCheck(page: Page) {
+const key = (page: Page, act: string) => page.locator(`.lobby-dialog [data-calc="${act}"]`);
+const typed = async (page: Page, keys: string[]) => { for (const k of keys) await key(page, k).click(); };
+const shown = (page: Page) => page.locator('.lobby-calc-display').textContent();
+
+async function cardCheck(page: Page) {
   await page.locator('.lobby-show').click();
   const card = page.locator('.lobby-card:not([hidden])');
   await card.waitFor();
   assert.equal(await card.locator('.lobby-card-name').textContent(), '時裝管理員B', 'the current guardian name');
-  assert.equal(await card.locator('.lobby-contrib-lbl').textContent(), '貢獻');
+  const button = card.locator('[data-lobby-contribute]');
+  assert.equal(await button.textContent(), '貢獻', 'the button text is 貢獻 only (no ×— quantity)');
+  assert.equal(await button.locator('img').count(), 1, 'and the coin picture');
   assert.ok(await card.locator('.lobby-contrib-coin').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0), 'the gacha coin picture loads');
   assert.equal(await card.locator('.lobby-level-lv').textContent(), 'Lv1');
   assert.equal(await card.locator('.lobby-level').getAttribute('aria-valuenow'), '0');
-  assert.equal(await card.locator('.lobby-level-fill').evaluate(node => (node as HTMLElement).style.width), '0%');
-  const coins = await page.locator('#topBarTokenCount').textContent(), before = await page.evaluate(key => localStorage.getItem(key), CHOICE_KEY);
-  await page.evaluate(() => { (window as any).__writes = []; const set = Storage.prototype.setItem; Storage.prototype.setItem = function (...args) { (window as any).__writes.push(args[0]); return set.apply(this, args); }; });
-  const requests: string[] = [];
-  page.on('request', request => requests.push(request.url()));
-  await card.locator('[data-lobby-contribute]').click();
-  assert.equal((await page.locator('.lobby-hint').textContent()), '尚未開放');
-  await page.waitForTimeout(300);
-  assert.deepEqual(requests, [], 'a tap on 貢獻 makes no network request');
-  assert.deepEqual((await page.evaluate(() => (window as any).__writes) as string[]).filter(name => name !== 'uiOriginalButtonStarted'), [], 'nothing is stored (the page-wide button-press flag is not ours)');
-  assert.equal(await page.evaluate(key => localStorage.getItem(key), CHOICE_KEY), before);
-  assert.equal(await page.locator('#topBarTokenCount').textContent(), coins, 'the coin count is unchanged');
+  assert.equal(await page.locator('.lobby-dialog').isVisible(), false, 'the pad is closed until 貢獻 is tapped');
 }
-it('貢獻 frame: coin picture, 貢獻, Lv1 bar at 0%; a tap sends nothing and says 尚未開放', async () => {
-  await withFolderLobby(contributeCheck, coinOptions);
+it('貢獻 button: coin picture + 貢獻 only, no ×— ; the card keeps the name and the Lv1 bar', async () => {
+  await withFolderLobby(cardCheck, coinOptions);
 }, 120000);
 
-it('貢獻 chip on a version row also only says 尚未開放', async () => {
+it('no 貢獻 button on the list rows', async () => {
   await withFolderLobby(async (page: Page) => {
     await openFolders(page);
     await enter(page, 'draconia');
-    const chips = page.locator('.lobby-row > [data-lobby-contribute]');
-    assert.equal(await chips.count(), 3, 'one per beauty version');
-    const requests: string[] = [];
-    page.on('request', request => requests.push(request.url()));
-    await chips.first().click();
-    assert.equal(await page.locator('.lobby-hint').textContent(), '尚未開放');
-    assert.equal(await page.locator('[aria-current="true"] .lobby-item-label').textContent(), '時裝管理員B', 'the current guardian is not switched by it');
-    assert.deepEqual(requests, []);
+    assert.equal(await page.locator('.lobby-row').count(), 3, 'the three beauty rows are there');
+    assert.equal(await page.locator('.lobby-row [data-lobby-contribute], .lobby-list [data-lobby-contribute]').count(), 0);
   }, coinOptions);
 }, 120000);
 
-it('kills mutation (貢獻 sends a request)', async () => {
-  const from = 'announce(CONTRIBUTE_NOTICE);';
-  await assert.rejects(() => withFolderLobby(contributeCheck, {...coinOptions, transform: (pathname: string, text: string) => pathname === '/lobby-stage.mjs' ? (assert.ok(text.includes(from), 'anchor'), text.replace(from, () => "void fetch('/api/gacha/contribute', {method: 'POST'}); " + from)) : text}),
-    (error: unknown) => error instanceof assert.AssertionError && !/anchor/.test((error as Error).message));
+async function padCheck(page: Page) {
+  await page.locator('.lobby-show').click();
+  await page.locator('.lobby-card:not([hidden]) [data-lobby-contribute]').click();
+  const pad = page.locator('.lobby-calc');
+  await pad.waitFor();
+  assert.equal(await shown(page), '', 'empty at first');
+  assert.equal(await key(page, 'ok').isDisabled(), true, '確定 is off while empty');
+  await typed(page, ['1', '2', 'back', '3']);
+  assert.equal(await shown(page), '13', '1, 2, ←, 3 shows 13');
+  assert.equal(await key(page, 'ok').isDisabled(), false);
+  await key(page, 'clear').click();
+  assert.equal(await shown(page), '', '清除 empties it');
+  assert.equal(await key(page, 'ok').isDisabled(), true);
+  await typed(page, ['0', '0']);
+  assert.equal(await shown(page), '', 'a leading 0 is not typed; 0 alone never enables 確定');
+  assert.equal(await key(page, 'ok').isDisabled(), true);
+  await typed(page, ['1', '2', '3', '4', '5']);
+  assert.equal(await shown(page), '1234', 'at most 4 digits');
+  assert.equal(await page.locator('.lobby-dialog input, .lobby-dialog textarea').count(), 0, 'no text field, so a phone keyboard never opens');
+  const box = await page.locator('.lobby-dialog').boundingBox(), top = await page.locator('#topBar').boundingBox();
+  assert.ok(box && top && box.y >= top.y + top.height - 1 && box.x + box.width <= (await page.evaluate(() => innerWidth)) - 60, 'inside the screen, under the top bar, left of the right rail keys');
+}
+it('number pad: digits, ← , 清除, 4-digit cap, 確定 off for empty or 0, no input field', async () => {
+  await withFolderLobby(padCheck, coinOptions);
 }, 120000);
+
+async function flowCheck(page: Page, amount = ['2', '5']) {
+  await page.locator('.lobby-show').click();
+  const coins = await page.locator('#topBarTokenCount').textContent(), before = await page.evaluate(k => localStorage.getItem(k), CHOICE_KEY);
+  await page.evaluate(() => { (window as any).__writes = []; const set = Storage.prototype.setItem; Storage.prototype.setItem = function (...args) { (window as any).__writes.push(args[0]); return set.apply(this, args); }; });
+  const requests: string[] = [];
+  page.on('request', request => { if (request.method() !== 'GET' || new URL(request.url()).pathname.startsWith('/api/')) requests.push(request.method() + ' ' + request.url()); }); // the page's own lazy picture loads are not ours
+  await page.locator('.lobby-card:not([hidden]) [data-lobby-contribute]').click();
+  await typed(page, amount);
+  await key(page, 'ok').click();
+  const confirm = page.locator('.lobby-confirm');
+  assert.equal(await confirm.isVisible(), true, 'the confirm step opens');
+  assert.equal(await page.locator('.lobby-calc').isVisible(), false);
+  assert.equal(await page.locator('.lobby-confirm-text').textContent(), `你確定要貢獻 ${amount.join('')} 個  ？`, 'the text carries the typed number');
+  assert.ok(await confirm.locator('.lobby-dialog-coin').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0), 'with the coin picture');
+  await confirm.locator('[data-confirm="ok"]').click();
+  assert.equal(await page.locator('.lobby-hint').textContent(), '尚未開放');
+  assert.equal(await page.locator('.lobby-dialog').isVisible(), false, 'confirming closes the dialog');
+  await page.waitForTimeout(300);
+  assert.deepEqual(requests, [], 'no API call and no non-GET request');
+  assert.deepEqual((await page.evaluate(() => (window as any).__writes) as string[]).filter(name => name !== 'uiOriginalButtonStarted'), [], 'nothing is stored (the page-wide button-press flag is not ours)');
+  assert.equal(await page.evaluate(k => localStorage.getItem(k), CHOICE_KEY), before);
+  assert.equal(await page.locator('#topBarTokenCount').textContent(), coins, 'the coin count is unchanged');
+}
+it('confirm: 25 → confirm text with 25 and the coin → 確定 says 尚未開放; 0 requests, no storage, coins unchanged', async () => {
+  await withFolderLobby(flowCheck, coinOptions);
+}, 120000);
+
+it('cancel paths: pad 取消 closes with nothing said; confirm 取消 returns to the pad with the number kept', async () => {
+  await withFolderLobby(async (page: Page) => {
+    await page.locator('.lobby-show').click();
+    await page.locator('.lobby-card:not([hidden]) [data-lobby-contribute]').click();
+    await typed(page, ['7']);
+    await key(page, 'ok').click();
+    await page.locator('[data-confirm="cancel"]').click();
+    assert.equal(await page.locator('.lobby-calc').isVisible(), true, 'back on the pad');
+    assert.equal(await shown(page), '7', 'the number is kept');
+    await key(page, 'cancel').click();
+    assert.equal(await page.locator('.lobby-dialog').isVisible(), false);
+    assert.notEqual(await page.locator('.lobby-hint').textContent(), '尚未開放', 'cancelling says nothing');
+    await page.locator('.lobby-card [data-lobby-contribute]').click();
+    assert.equal(await shown(page), '', 'a fresh pad starts empty');
+  }, coinOptions);
+}, 120000);
+
+const cases: [string, string, string, 'pad' | 'flow'][] = [
+  ['confirming sends a request', 'closeDialog(); announce(CONTRIBUTE_NOTICE);', "void fetch('/api/gacha/contribute', {method: 'POST'}); closeDialog(); announce(CONTRIBUTE_NOTICE);", 'flow'],
+  ['the ← key does nothing', "else if (act === 'back') entry = entry.slice(0, -1);", "else if (act === 'back') entry = entry;", 'pad'],
+  ['the confirm text is a fixed number', '${Number(entry)} 個 `', '${25} 個 `', 'flow'],
+];
+it.each(cases)('kills mutation (貢獻): %s', async (_name, from, to, which) => {
+  const transform = (pathname: string, text: string) => pathname === '/lobby-stage.mjs' ? (assert.ok(text.includes(from), 'anchor'), text.replace(from, () => to)) : text;
+  await assert.rejects(() => withFolderLobby((page: Page) => which === 'pad' ? padCheck(page) : flowCheck(page, ['7', '3']), {...coinOptions, transform}),
+    (error: unknown) => error instanceof assert.AssertionError && !/anchor/.test((error as Error).message));
+}, 240000);

@@ -23,6 +23,7 @@ const icon = name => globalThis.UiIcons?.svg(name) ?? '';
 const COIN_URL = '/api/gacha/assets/gods/item-icons/gacha-currency.png';
 export const GUARDIAN_PROGRESS = Object.freeze({ level: 1, exp: 0, expMax: 100 });
 export const CONTRIBUTE_NOTICE = '尚未開放';
+const CONTRIBUTE_DIGITS = 4;
 
 // The saved choice is {sin}: 'rotate' (nothing chosen, the default) or a version id: the current guardian. An older value ({mode, sin, off},
 // with 'random' or 'background') keeps its sin; a sin that is not in the list reads as the default when the film is picked.
@@ -57,8 +58,40 @@ const contributeButton = () => {
   const coin = el('img', 'lobby-contrib-coin'); coin.alt = ''; coin.width = 16; coin.height = 16;
   coin.addEventListener('error', () => coin.remove(), { once: true });
   coin.src = COIN_URL;
-  button.append(coin, el('span', 'lobby-contrib-lbl', '貢獻'), el('span', 'lobby-contrib-qty', '×—'));
+  button.append(coin, el('span', 'lobby-contrib-lbl', '貢獻'));
   return button;
+};
+const coinImg = () => {
+  const coin = el('img', 'lobby-dialog-coin'); coin.alt = '轉蛋代幣'; coin.width = 18; coin.height = 18;
+  coin.addEventListener('error', () => coin.remove(), { once: true });
+  coin.src = COIN_URL;
+  return coin;
+};
+const calcKey = (act, label, className = '') => {
+  const button = el('button', `lobby-calc-key ${className}`.trim(), label);
+  button.type = 'button'; button.dataset.calc = act;
+  return button;
+};
+// The built-in number pad (no <input>, so a phone never raises its keyboard): up to CONTRIBUTE_DIGITS digits, then a confirm step.
+// Nothing here spends a coin, sends a request or saves a value; confirming only says 尚未開放.
+const calcPad = () => {
+  const pad = el('div', 'lobby-calc');
+  const display = el('div', 'lobby-calc-display is-empty'); display.setAttribute('role', 'status'); display.setAttribute('aria-label', '貢獻數量');
+  const keys = el('div', 'lobby-calc-keys');
+  keys.append(...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => calcKey(String(n), String(n))), calcKey('clear', '清除', 'is-fn'), calcKey('0', '0'), calcKey('back', '←', 'is-fn'));
+  const actions = el('div', 'lobby-calc-actions');
+  actions.append(calcKey('cancel', '取消', 'is-fn'), calcKey('ok', '確定', 'is-ok'));
+  pad.append(el('div', 'lobby-calc-title', '要貢獻多少個？'), display, keys, actions);
+  return pad;
+};
+const confirmBox = () => {
+  const box = el('div', 'lobby-confirm'); box.setAttribute('role', 'alertdialog');
+  const text = el('div', 'lobby-confirm-text');
+  const actions = el('div', 'lobby-calc-actions');
+  const back = el('button', 'lobby-calc-key is-fn', '取消'), ok = el('button', 'lobby-calc-key is-ok', '確定');
+  back.type = ok.type = 'button'; back.dataset.confirm = 'cancel'; ok.dataset.confirm = 'ok';
+  actions.append(back, ok); box.append(text, actions);
+  return box;
 };
 // The level bar under a guardian's name: Lv on the left, the fill is exp / expMax.
 const levelBar = () => {
@@ -89,11 +122,14 @@ function buildControls() {
   modes.setAttribute('role', 'group'); modes.setAttribute('aria-label', '眾神殿');
   modes.append(paneButton('npc', 'list', '清單'));
   const card = el('div', 'lobby-card lobby-panel glass-pane'); card.hidden = true; // the current guardian: name, 貢獻, level bar
+  const dialog = el('div', 'lobby-dialog lobby-panel glass-pane'); dialog.hidden = true; // 貢獻: the number pad, then the confirm step
+  const pad = calcPad(), confirm = confirmBox(); confirm.hidden = true;
+  dialog.append(pad, confirm);
   const list = el('div', 'lobby-list glass-pane'); list.hidden = true;
-  flyout.append(card, modes, list);
+  flyout.append(card, dialog, modes, list);
   const hint = el('p', 'lobby-hint glass-pane'); hint.setAttribute('role', 'status');
   bar.append(show, eye, flyout, hint);
-  return { bar, show, eye, flyout, card, modes, list, hint };
+  return { bar, show, eye, flyout, card, dialog, pad, confirm, modes, list, hint };
 }
 
 export function mountLobbyStage(panel) {
@@ -148,7 +184,29 @@ export function mountLobbyStage(panel) {
   const syncControls = () => {
     for (const button of ui.modes.querySelectorAll('[data-lobby-mode-btn]')) button.classList.add('is-on');
   };
-  const closeFlyout = () => { ui.flyout.hidden = true; ui.list.hidden = true; view = []; ui.show.setAttribute('aria-expanded', 'false'); };
+  // 貢獻 number pad: the typed digits live here only (never stored); the dialog is closed with the flyout.
+  let entry = '';
+  const syncPad = () => {
+    const display = ui.pad.querySelector('.lobby-calc-display');
+    display.textContent = entry; display.classList.toggle('is-empty', !entry);
+    ui.pad.querySelector('[data-calc="ok"]').disabled = !entry || Number(entry) <= 0;
+  };
+  const closeDialog = () => { entry = ''; ui.dialog.hidden = true; ui.confirm.hidden = true; ui.pad.hidden = false; ui.flyout.classList.remove('is-dialog'); };
+  const openDialog = () => { entry = ''; ui.dialog.hidden = false; ui.confirm.hidden = true; ui.pad.hidden = false; ui.flyout.classList.add('is-dialog'); syncPad(); };
+  const askConfirm = () => {
+    const text = ui.confirm.querySelector('.lobby-confirm-text');
+    text.replaceChildren(`你確定要貢獻 ${Number(entry)} 個 `, coinImg(), ' ？');
+    ui.pad.hidden = true; ui.confirm.hidden = false;
+  };
+  const onCalc = act => {
+    if (/^\d$/.test(act)) { if (entry.length < CONTRIBUTE_DIGITS && !(act === '0' && !entry)) entry += act; }
+    else if (act === 'back') entry = entry.slice(0, -1);
+    else if (act === 'clear') entry = '';
+    else if (act === 'cancel') { closeDialog(); return; }
+    else if (act === 'ok' && entry && Number(entry) > 0) { askConfirm(); return; }
+    syncPad();
+  };
+  const closeFlyout = () => { closeDialog(); ui.flyout.hidden = true; ui.list.hidden = true; view = []; ui.show.setAttribute('aria-expanded', 'false'); };
   const openFlyout = () => { ui.flyout.hidden = false; ui.show.setAttribute('aria-expanded', 'true'); void renderCard(); };
   const announce = text => {
     ui.hint.textContent = text; ui.hint.classList.remove('show');
@@ -198,7 +256,7 @@ export function mountLobbyStage(panel) {
         const row = el('div', 'lobby-row'), item = el('button', 'lobby-item'); item.type = 'button'; item.dataset.show = version.id;
         item.append(thumb(version), el('span', 'lobby-item-label', version.label));
         if (version.id === current) { item.setAttribute('aria-current', 'true'); item.append(el('span', 'lobby-item-now', '目前')); }
-        row.append(item, contributeButton());
+        row.append(item);
         rows.push(row);
       }
     } else {
@@ -228,8 +286,14 @@ export function mountLobbyStage(panel) {
   const onClick = event => {
     const target = event.target;
     const paneBtn = target.closest?.('.lobby-pane-btn'), item = target.closest?.('.lobby-item');
+    const calc = target.closest?.('[data-calc]'), sure = target.closest?.('[data-confirm]');
     if (target.closest?.('[data-lobby-contribute]')) {
-      announce(CONTRIBUTE_NOTICE); // the frame only: no coin is spent, nothing is sent or saved
+      openDialog();
+    } else if (calc) {
+      if (!calc.disabled) onCalc(calc.dataset.calc);
+    } else if (sure) { // confirming only says 尚未開放: no coin is spent, nothing is sent or saved. Cancel goes back to the pad with the number kept.
+      if (sure.dataset.confirm === 'ok') { closeDialog(); announce(CONTRIBUTE_NOTICE); }
+      else { ui.confirm.hidden = true; ui.pad.hidden = false; }
     } else if (target.closest?.('.lobby-show')) {
       if (ui.flyout.hidden) openFlyout(); else closeFlyout();
     } else if (paneBtn) { // 清單: a second tap folds the list
