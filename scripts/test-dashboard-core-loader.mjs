@@ -27,7 +27,7 @@ test('unknown names and cycles are refused instead of guessed', () => {
 
 test('unknown option keys are refused with the allowed keys before loading anything', () => {
   for (const key of ['mode', 'autoRequire', 'contex', 'typo', Symbol('option')]) {
-    const context = {};
+    const context = {setTimeout, clearTimeout};
     const options = {files: ['state-delta'], context};
     Object.defineProperty(options, key, {value: key === 'mode' ? 'process-global' : undefined});
     assert.throws(() => loadDashboardCore(options), error => {
@@ -42,7 +42,7 @@ test('unknown option keys are refused with the allowed keys before loading anyth
 });
 
 test('all known option keys still load the requested script in the caller context', () => {
-  const context = {};
+  const context = ctx();
   const loaded = loadDashboardCore({files: ['state-delta'], context, overrides: {}, autoRequires: false,
     table: CORE_SCRIPTS, root: new URL('../ops/ro-stack/dashboard/', import.meta.url)});
   assert.equal(loaded.context, context);

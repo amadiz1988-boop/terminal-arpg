@@ -259,6 +259,8 @@
     "scripts/test-auction-watch-param.mjs",
     "scripts/test-browser-fixture-mutations.mjs",
     "scripts/test-browser-fixture.mjs",
+    "scripts/test-dashboard-core-check.mjs",
+    "scripts/test-dashboard-core-guards-mutations.mjs",
     "scripts/test-dashboard-core-loader.mjs",
     "scripts/test-dashboard-core-manifest.mjs",
     "scripts/test-g211-account-viewer-takeover-mutations.mjs",
