@@ -82,14 +82,11 @@ export async function runNavNikkeChecks({transform = (_p, text) => text, shotDir
         if (!vp.mobile) { assert.equal(m.fade.content, 'none', label + 'desktop keeps no gradient layer'); continue; }
 
         // Phone: only the bottom gradient exists; it fades out upwards, covers the keys and the Home inset, and takes no taps.
-        const inset = vp.insets.bottom, H = m.innerHeight, scale = m.innerWidth / 393;
+        const inset = vp.insets.bottom, BOTTOM_EDGE = 5, H = m.innerHeight, scale = m.innerWidth / 393;
         assert.ok(m.floating, label + 'phone keys float over the page');
         assert.ok(m.fade.content !== 'none' && m.fade.position === 'absolute', label + 'a gradient layer exists');
-        const stops = (m.fade.bgImage.match(/rgba?\([^)]*\)/g) || []).map(nums);
-        assert.ok(m.fade.bgImage.startsWith('linear-gradient(to top') && stops.length >= 2, label + `gradient runs bottom to top (${m.fade.bgImage})`);
-        const alpha = c => c.length > 3 ? c[3] : 1;
-        assert.ok(alpha(stops[0]) >= 0.5 && alpha(stops.at(-1)) === 0, label + `gradient is dark at the bottom and fully clear at the top (${stops.map(alpha)})`);
-        assert.ok(stops.slice(1).every((c, i) => alpha(c) <= alpha(stops[i])), label + 'gradient fades monotonically');
+        // r2 lobby-glass: the layer stays as a tap-through box but paints nothing (no dark haze behind the keys).
+        assert.equal(m.fade.bgImage, 'none', label + `no haze gradient behind the keys (${m.fade.bgImage})`);
         assert.equal(m.fade.pointerEvents, 'none', label + 'gradient layer takes no taps');
         assert.ok(m.fade.height >= m.tabs.height, label + `gradient covers the keys and the Home inset (${m.fade.height} vs ${m.tabs.height})`);
         assert.ok(m.tapsPassThrough, label + 'taps beside the keys and on the gradient reach the page below');
@@ -112,29 +109,53 @@ export async function runNavNikkeChecks({transform = (_p, text) => text, shotDir
           assert.equal(k.shadow, 'none', label + `${k.tab}: key has no shadow`);
         }
 
-        // r3e: every floating key shares the HUD outline/halo, never its own button panel.
-        const hud = await page.evaluate(() => [...document.querySelectorAll('.ui-key, #game .tabs > button')].filter(e => e.getClientRects().length).map(e => ({
-          label: e.textContent.trim(), bg: getComputedStyle(e).backgroundColor, image: getComputedStyle(e).backgroundImage,
-          text: getComputedStyle(e.querySelector('.nav-lbl')).textShadow, icon: getComputedStyle(e.querySelector('svg')).filter,
-        })));
+        // r4 lobby-glass: every floating key shares the NIKKE glass look - no panel, no haze, a solid glass silhouette icon. Exact values, no ranges.
+        const hud = await page.evaluate(() => [...document.querySelectorAll('.ui-key, #game .tabs > button')].filter(e => e.getClientRects().length).map(e => {
+          const svg = e.querySelector('svg.ui-ico'), solid = svg.querySelector('.ico-f'), glass = e.querySelector('.ico-glass');
+          const gradient = /url\("?#([^")]+)"?\)/.exec(getComputedStyle(solid).fill)?.[1];
+          const stops = gradient ? [...document.querySelectorAll('#' + gradient + ' stop')].map(t => Number(t.getAttribute('stop-opacity'))) : [];
+          const g = getComputedStyle(glass);
+          return {
+            label: e.textContent.trim(), selected: e.matches(".active, .is-on, [aria-selected='true'], [aria-pressed='true'], [aria-expanded='true']"), bg: getComputedStyle(e).backgroundColor, image: getComputedStyle(e).backgroundImage,
+            text: getComputedStyle(e.querySelector('.nav-lbl')).textShadow, icon: getComputedStyle(svg).filter,
+            outlineShown: getComputedStyle(svg.querySelector('.ico-r')).display, solidShown: getComputedStyle(solid).display, fill: getComputedStyle(solid).fill, stops,
+            glass: {display: g.display, mask: g.maskImage || g.webkitMaskImage, backdrop: g.backdropFilter || g.webkitBackdropFilter, bg: g.backgroundColor, image: g.backgroundImage, shadow: g.boxShadow},
+            glassSvg: glass.style.getPropertyValue('--ico-mask').length > 0,
+          };
+        }));
         assert.equal(hud.length, 10, label + 'five side keys and five bottom keys share the HUD rule');
         for (const key of hud) {
           assert.ok(transparent(key.bg) && key.image === 'none', `${key.label}: no key panel`);
           const lengths = value => value.replace(/rgba?\([^)]*\)/g, '').trim().split(/\s+/).map(parseFloat);
           const textShadows = key.text.replace(/rgba?\([^)]*\)/g, '').split(',').map(lengths);
           const iconShadows = [...key.icon.replace(/rgba?\([^)]*\)/g, '').matchAll(/drop-shadow\(([^)]*)\)/g)].map(m => lengths(m[1]));
-          for (const [kind, shadows] of [['text', textShadows], ['icon', iconShadows]]) {
-            assert.ok(shadows.some(([x, y, blur]) => Math.max(Math.abs(x), Math.abs(y)) >= 1 && Math.max(Math.abs(x), Math.abs(y)) <= 2 && blur === 0), `${key.label}: 1-2px hard ${kind} halo`);
-            assert.ok(shadows.some(([, , blur]) => blur >= 4 && blur <= 8), `${key.label}: 4-8px soft ${kind} halo`);
-          }
+          // The only shadows are the two faint ones of the A look: a 1px blur all round and a 1px drop; no outline, no wide haze.
+          assert.deepEqual(textShadows, [[0, 0, 1], [0, 1, 1]], `${key.label}: label shadow is exactly 0 0 1px + 0 1px 1px (${key.text})`);
+          assert.deepEqual(iconShadows, [[0, 0, 1], [0, 1, 1]], `${key.label}: icon shadow is exactly 0 0 1px + 0 1px 1px (${key.icon})`);
+          // The icon is a solid silhouette (the .ico-f drawing), not the outline, filled by a light gradient about 75% opaque that is lighter on top.
+          assert.equal(key.outlineShown, 'none', `${key.label}: the outline drawing is not shown`);
+          assert.equal(key.solidShown, 'inline', `${key.label}: the solid silhouette is shown`);
+          if (key.selected) { assert.equal(key.fill, 'rgb(255, 255, 255)', `${key.label}: the current key is solid white`); } else {
+          assert.ok(key.stops.length === 3 && key.stops[0] > key.stops[1] && key.stops[1] > key.stops[2], `${key.label}: silhouette fill is lighter on top (${key.stops})`);
+          assert.deepEqual(key.stops, [0.86, 0.76, 0.66], `${key.label}: silhouette fill is white about 75% (${key.stops})`); }
+          // Art tints through the glyph: a layer masked to the glyph's own shape with a backdrop filter, and nothing painted of its own.
+          assert.equal(key.glass.display, 'block', `${key.label}: tint layer exists`);
+          assert.ok(key.glassSvg && /^url\(/.test(key.glass.mask), `${key.label}: tint layer is masked to the glyph (${key.glass.mask.slice(0, 40)})`);
+          assert.equal(key.glass.backdrop, 'blur(2px) saturate(1.9) brightness(1.2)', `${key.label}: tint layer lets the art through, brighter and more saturated`);
+          assert.ok(transparent(key.glass.bg) && key.glass.image === 'none' && key.glass.shadow === 'none', `${key.label}: the tint layer paints nothing itself (no plate, no haze)`);
         }
 
         // Sizes against the NIKKE screenshot (393 wide numbers; x scales with the screen width, y does not).
-        assert.ok(Math.abs(lobby.top - (H - inset - 64)) <= TOLERANCE, label + `line y ${lobby.top} vs ${H - inset - 64}`);
+        assert.ok(Math.abs(lobby.top - (H - BOTTOM_EDGE - 62)) <= TOLERANCE, label + `line y ${lobby.top} vs ${H - BOTTOM_EDGE - 62}`);
+        // R5: with no safe area the label bottom is as far from the screen bottom as the top bar's first capsule is from the top (both 5px).
+        if (!vp.insets.top && !vp.insets.bottom) {
+          const topGap = await page.evaluate(() => Math.min(...[...document.querySelectorAll('#topBar *')].filter(e => { const r = e.getBoundingClientRect(); return r.width > 4 && r.height > 4 && getComputedStyle(e).visibility !== 'hidden'; }).map(e => e.getBoundingClientRect().top)));
+          assert.ok(Math.abs(topGap - (H - lobby.label.bottom)) <= 1, label + `top bar capsule top ${topGap} vs label bottom to edge ${H - lobby.label.bottom}`);
+        }
         for (const k of m.keys) {
-          assert.ok(Math.abs(k.label.bottom - (H - inset - 2)) <= TOLERANCE, label + `${k.tab}: label bottom ${k.label.bottom} vs ${H - inset - 2}`);
+          assert.ok(Math.abs(k.label.bottom - (H - BOTTOM_EDGE)) <= 0.5, label + `${k.tab}: label bottom ${k.label.bottom} vs ${H - BOTTOM_EDGE}`);
           assert.ok(Math.abs((k.label.bottom - k.top) - 62) <= TOLERANCE, label + `${k.tab}: line to label bottom ${k.label.bottom - k.top} vs 62`);
-          assert.ok(k.bottom <= H - inset + 0.5, label + `${k.tab}: key stays above the Home-indicator inset`);
+          assert.ok(Math.abs(k.bottom - (H - BOTTOM_EDGE + 2)) <= 0.5, label + `${k.tab}: key sits on the 5px bottom edge, no Home-indicator inset (${k.bottom} vs ${H - BOTTOM_EDGE + 2})`);
           assert.ok(k.icon.height >= 36 && k.icon.height <= 40, label + `${k.tab}: icon is 36-40px (${k.icon.height})`);
           assert.ok(parseFloat(k.labelSize) >= 12 && parseFloat(k.labelSize) <= 13.5 && Number(k.labelWeight) >= 700, label + `${k.tab}: label 12-13px bold (${k.labelSize} ${k.labelWeight})`);
           assert.ok(Math.abs(k.width - m.keys[0].width) <= 1, label + `${k.tab}: keys share the width equally`);
