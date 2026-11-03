@@ -6,11 +6,19 @@ import {join, resolve} from 'node:path';
 
 // Keep the existing commands/arguments in order, but never hand the long file list to cmd.exe.
 export const stages = JSON.parse(readFileSync(new URL('./notify-suite.json', import.meta.url), 'utf8'));
+// One-line stage label for the NOTIFY-STAGE log line: the program plus its first script/test file (long file lists are cut).
+export function describeStage(program, args) {
+  const files = args.filter(arg => /\.m?[jt]s$/.test(arg));
+  const rest = files.length ? `${files[0]}${files.length > 1 ? ` (+${files.length - 1} files)` : ''}` : args.join(' ').slice(0, 80);
+  return `${program} ${rest}`.replace(/\s+/g, ' ').trim();
+}
 export function runNotifySuite(commands = stages) {
   // Node isolates test files; give this invocation alone a shared compiled-content cache.
   const cache = mkdtempSync(join(tmpdir(), 'notify-analysis-'));
   const env = {...process.env, HANDLER_NATIVE_WAIT_CACHE_DIR: cache};
   try {
+    // Never short-circuit: a red stage must not hide later stages (a PR's new red behind a baseline red, 11/03 #529).
+    const failures = [];
     for (const [program, ...args] of commands) {
       const npm = program === 'npm';
       const windows = npm && process.platform === 'win32';
@@ -23,10 +31,15 @@ export function runNotifySuite(commands = stages) {
       ] : args;
       const argv = windows ? ['/d', '/s', '/c', `npm ${args.join(' ')}`] : bounded;
       const result = spawnSync(file, argv, {stdio: 'inherit', windowsHide: true, env});
-      if (result.error) {console.error(result.error); return 1;}
-      if (result.status !== 0) return result.status ?? 1;
+      if (result.error) console.error(result.error);
+      const rc = result.error ? 1 : result.status ?? 1;
+      const line = `NOTIFY-STAGE ${rc === 0 ? 'PASS' : 'FAIL'} ${rc} ${describeStage(program, args)}`;
+      console.log(line);
+      if (rc !== 0) failures.push({rc, line});
     }
-    return 0;
+    console.log(`NOTIFY-SUMMARY failed=${failures.length} stages=${commands.length}`);
+    for (const failure of failures) console.log(failure.line);
+    return failures[0]?.rc ?? 0;
   } finally {rmSync(cache, {recursive: true, force: true});}
 }
 
