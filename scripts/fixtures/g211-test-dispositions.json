@@ -65,7 +65,8 @@
     "files": [
       "scripts/test-g211-gacha-fill-private.mjs",
       "scripts/test-g211-gacha-fill2-invisible-private.mjs",
-      "scripts/test-g211-gacha-fill2-private.mjs"
+      "scripts/test-g211-gacha-fill2-private.mjs",
+      "scripts/test-g211-wardrobe-names-private.mjs"
     ]
   },
   {
