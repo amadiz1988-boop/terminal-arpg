@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {it} from 'vitest';
 import {MANIFESTS, MAX_BYTES, check, posters, thumbPath} from '../../scripts/gen-lobby-thumbs.mjs';
-const root = process.env.G8L_AUCTION_ASSET_ROOT || 'C:/Users/Administrator/Pictures/ROIMG/auction-sins';
+const root = (await import('../../scripts/lib/auction-asset-root.mjs')).resolveAuctionAssetRoot();
 const layout = JSON.parse(readFileSync(new URL('../../ops/ro-stack/dashboard/lobby-showcase-layout.json', import.meta.url), 'utf8'));
 const record = JSON.parse(readFileSync(new URL('../../docs/project-control/world-tree-auction-v1-private-assets.json', import.meta.url), 'utf8')) as {files: {path: string, bytes: number, sha256: string}[]};
 const shows = posters(root);
@@ -18,12 +18,12 @@ it('every showcase poster (40 guardians, 3 beauty, 1 Dracolina) has a thumbnail 
     assert.ok(record.files.some(row => row.path === show.thumb), show.id + ' is in the record');
     assert.ok(record.files.some(row => row.path === show.poster), show.id + ' poster stays in the record');
   }
-  assert.deepEqual(Object.keys(layout.thumbs).sort(), shows.map(show => show.id).sort(), 'no thumbnail entry without a poster');
+  assert.deepEqual(Object.keys(layout.thumbs).sort((a, b) => a.localeCompare(b)), shows.map(show => show.id).sort((a, b) => a.localeCompare(b)), 'no thumbnail entry without a poster');
   assert.equal(record.files.filter(row => row.path.startsWith('npcs/thumbs/')).length, 44);
 });
 
 it('each thumbnail decodes as an 88x56 WebP within the byte limit', async () => {
-  const {default: sharp} = await import('sharp') as {default: any}; // sharp ships no types here (a transitive dependency)
+  const {default: sharp} = await import('sharp') as {default: (input: Buffer) => {metadata(): Promise<{format?: string; width?: number; height?: number}>; stats(): Promise<{channels: unknown[]}>}}; // sharp ships no types here (a transitive dependency)
   for (const show of shows) {
     const bytes = readFileSync(join(root, show.thumb));
     assert.ok(bytes.length > 0 && bytes.length <= MAX_BYTES, `${show.thumb} ${bytes.length}`);

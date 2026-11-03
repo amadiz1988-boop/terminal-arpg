@@ -8,7 +8,7 @@ import {withFolderLobby} from './lib/lobby-folder-check.mjs';
 import {ensureReactionMedia, VIEWPORTS, park, shot, stageState, endClip} from './lib/lobby-reaction-check.mjs';
 const expected = JSON.parse(readFileSync(new URL('./fixtures/lobby-sins-chest.json', import.meta.url)));
 const record = JSON.parse(readFileSync(new URL('../docs/project-control/world-tree-auction-v1-private-assets.json', import.meta.url)));
-const root = process.env.G8L_AUCTION_ASSET_ROOT || 'C:/Users/Administrator/Pictures/ROIMG/auction-sins';
+const root = (await import('./lib/auction-asset-root.mjs')).resolveAuctionAssetRoot();
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const readAsset = name => {
   const bytes = readFileSync(path.join(root, name)), row = record.files.find(row => row.path === name);

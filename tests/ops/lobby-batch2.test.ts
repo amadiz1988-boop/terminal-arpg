@@ -13,7 +13,7 @@ vi.mock('../../ops/ro-stack/dashboard/film-stage.mjs', async importOriginal => (
 
 const DASHBOARD = new URL('../../ops/ro-stack/dashboard/', import.meta.url);
 const ROOT = '/api/auction/assets/', MANIFEST_URL = ROOT + 'npcs/lobby-batch2-manifest.json', BATCH25_URL = ROOT + 'npcs/lobby-batch25-manifest.json', SINS_URL = ROOT + 'manifest.json', LAYOUT_URL = '/lobby-showcase-layout.json';
-const tree = process.env.G8L_AUCTION_ASSET_ROOT || 'C:/Users/Administrator/Pictures/ROIMG/auction-sins';
+const tree = (await import('../../scripts/lib/auction-asset-root.mjs')).resolveAuctionAssetRoot();
 const sha = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
 type Rect = number[];
 type Side = {face: Rect; box: Rect; sourceSha256: string};

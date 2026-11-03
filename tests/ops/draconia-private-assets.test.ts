@@ -8,7 +8,7 @@ import {handleAuctionAssetRequest} from '../../ops/ro-stack/auction-media.mjs';
 import {validateManifest} from '../../scripts/materialize-web-runtime-assets.mjs';
 type Inventory = typeof import('../../docs/project-control/world-tree-auction-v1-private-assets.json');
 const record: Inventory = JSON.parse(readFileSync(new URL('../../docs/project-control/world-tree-auction-v1-private-assets.json', import.meta.url), 'utf8'));
-const root = process.env.G8L_AUCTION_ASSET_ROOT || 'C:/Users/Administrator/Pictures/ROIMG/auction-sins';
+const root = (await import('../../scripts/lib/auction-asset-root.mjs')).resolveAuctionAssetRoot();
 const sha = (bytes: string | Buffer) => createHash('sha256').update(bytes).digest('hex');
 const out = () => ({status: 0, headers: {} as Record<string, string>, body: undefined as Buffer | undefined, writeHead(status: number, headers: Record<string, string>) { this.status = status; this.headers = headers; }, end(body?: Buffer) { this.body = body; }});
 const isBreakout = (row: Inventory['files'][number]) => /-shock-cutout-v[34]\.png$/.test(row.path);

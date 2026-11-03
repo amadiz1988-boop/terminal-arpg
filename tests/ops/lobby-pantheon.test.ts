@@ -219,7 +219,7 @@ it('a version with no thumbnail entry falls back to its poster', async () => {
   await withFolderLobby(async (page: Page) => {
     const rows = await walkList(page, ['draconia']);
     assert.equal(rows.length, 3);
-    assert.ok(rows.every(row => row.src && /poster\.jpg$/.test(row.src) && row.status === 200 && row.loaded), 'the poster is shown instead of a blank box');
+    assert.ok(rows.every(row => row.src && row.src.endsWith('poster.jpg') && row.status === 200 && row.loaded), 'the poster is shown instead of a blank box');
   }, {...options, transform: (pathname: string, text: string) => pathname === '/lobby-npc-registry.mjs' ? (assert.ok(text.includes('layout?.thumbs?.[id]'), 'anchor'), text.replace('layout?.thumbs?.[id]', 'undefined')) : text});
 }, 120000);
 
@@ -303,7 +303,7 @@ it('kills mutation: the warm-up is taken out (the first frame is blank)', async 
 type Saved = Record<string, unknown>;
 const choiceWrites = (page: Page) => page.evaluate(() => (window as unknown as {__choiceWrites: string[]}).__choiceWrites);
 const watchWrites = (context: Context) => context.addInitScript(key => { // registered after the harness seeded the value
-  const original = Storage.prototype.setItem, writes: string[] = [];
+  const original = Object.getOwnPropertyDescriptor(Storage.prototype, 'setItem')?.value as Storage['setItem'], writes: string[] = [];
   (window as unknown as {__choiceWrites: string[]}).__choiceWrites = writes;
   Storage.prototype.setItem = function (name: string, value: string) { if (name === key) writes.push(value); return original.call(this, name, value); };
 }, CHOICE_KEY);
@@ -321,7 +321,7 @@ async function startUp(saved: Saved | null, probe: (page: Page) => Promise<void>
   let film: string | null = null;
   await withFolderLobby(async (page: Page) => { film = await filmOf(page); await probe(page); }, {...options, saved: saved as never, configure: async (context: Context) => {
     await clockAt(context); await watchWrites(context);
-    context.on('request', request => { const url = new URL(request.url()).pathname; if (/\.mp4$/.test(url)) files.add(url); });
+    context.on('request', request => { const url = new URL(request.url()).pathname; if (url.endsWith('.mp4')) files.add(url); });
   }, ...(transform ? {transform} : {})});
   return {film, files: [...files].sort()};
 }
@@ -344,7 +344,7 @@ it.each(REMOVED)('a removed mode in storage is ignored, not written back, no ext
 it.each([
   ['the old random pick is taken as a film id', 'return versionIds(groups).includes(choice.sin) ? choice.sin : DEFAULT;', 'return choice.sin;'],
   ['the stored value is rewritten on load', 'syncControls(); void showFilm();', 'saveChoice(choice); syncControls(); void showFilm();'],
-])('kills mutation (removed modes): %s', async (_name, from, to, which) => {
+])('kills mutation (removed modes): %s', async (_name, from, to) => {
   await assert.rejects(async () => {
     for (const [, saved, guardianId] of REMOVED) {
       await removedModeCheck(saved, guardianId, (pathname, text) => pathname === '/lobby-stage.mjs' ? (assert.ok(text.includes(from), 'anchor'), text.replace(from, () => to)) : text);
@@ -418,7 +418,7 @@ it('number pad: digits, ← , 清除, 4-digit cap, 確定 off for empty or 0, no
 async function flowCheck(page: Page, amount = ['2', '5']) {
   await page.locator('.lobby-show').click();
   const coins = await page.locator('#topBarTokenCount').textContent(), before = await page.evaluate(k => localStorage.getItem(k), CHOICE_KEY);
-  await page.evaluate(() => { (window as any).__writes = []; const set = Storage.prototype.setItem; Storage.prototype.setItem = function (...args) { (window as any).__writes.push(args[0]); return set.apply(this, args); }; });
+  await page.evaluate(() => { const w = window as unknown as {__writes: string[]}; w.__writes = []; const set = Object.getOwnPropertyDescriptor(Storage.prototype, 'setItem')?.value as Storage['setItem']; Storage.prototype.setItem = function (name: string, value: string) { w.__writes.push(name); return set.call(this, name, value); }; });
   const requests: string[] = [];
   page.on('request', request => { if (request.method() !== 'GET' || new URL(request.url()).pathname.startsWith('/api/')) requests.push(request.method() + ' ' + request.url()); }); // the page's own lazy picture loads are not ours
   await page.locator('.lobby-card:not([hidden]) [data-lobby-contribute]').click();
@@ -434,7 +434,7 @@ async function flowCheck(page: Page, amount = ['2', '5']) {
   assert.equal(await page.locator('.lobby-dialog').isVisible(), false, 'confirming closes the dialog');
   await page.waitForTimeout(300);
   assert.deepEqual(requests, [], 'no API call and no non-GET request');
-  assert.deepEqual((await page.evaluate(() => (window as any).__writes) as string[]).filter(name => name !== 'uiOriginalButtonStarted'), [], 'nothing is stored (the page-wide button-press flag is not ours)');
+  assert.deepEqual((await page.evaluate(() => (window as unknown as {__writes: string[]}).__writes)).filter(name => name !== 'uiOriginalButtonStarted'), [], 'nothing is stored (the page-wide button-press flag is not ours)');
   assert.equal(await page.evaluate(k => localStorage.getItem(k), CHOICE_KEY), before);
   assert.equal(await page.locator('#topBarTokenCount').textContent(), coins, 'the coin count is unchanged');
 }

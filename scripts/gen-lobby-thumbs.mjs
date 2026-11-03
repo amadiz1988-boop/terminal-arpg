@@ -19,7 +19,7 @@ const REPO = fileURLToPath(new URL('..', import.meta.url));
 const RECORD = 'docs/project-control/world-tree-auction-v1-private-assets.json';
 const LAYOUT = 'ops/ro-stack/dashboard/lobby-showcase-layout.json';
 const PINS = ['ops/ro-stack/dashboard-service.ps1', 'ops/ro-stack/stack.config.psd1', 'scripts/materialize-web-runtime-assets.mjs'];
-const DEFAULT_ROOT = process.env.G8L_AUCTION_ASSET_ROOT || 'C:/Users/Administrator/Pictures/ROIMG/auction-sins';
+const DEFAULT_ROOT = (await import('./lib/auction-asset-root.mjs')).resolveAuctionAssetRoot();
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const treeSha = files => sha(files.map(row => `${row.path}\0${row.bytes}\0${row.sha256}\n`).join(''));
 const readJson = file => JSON.parse(readFileSync(file, 'utf8'));
