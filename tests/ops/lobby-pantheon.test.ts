@@ -1,0 +1,121 @@
+// 眾神殿 (user 11/02, 11/03 18:2x; g211-roadmap/DECISIONS.md): the lobby's 展示 key becomes 眾神殿 and shows the guardian the player brought;
+// the guardian can be switched at any time with a 1 second pause between switches; random / rotating showcase, 我的角色 and 背景 are gone.
+// Real Dashboard, real private inventory bytes (scripts/lib/lobby-folder-check.mjs); only the in-memory account API is a fixture.
+import assert from 'node:assert/strict';
+import {it} from 'vitest';
+import {withFolderLobby, openFolders, CHOICE_KEY} from '../../scripts/lib/lobby-folder-check.mjs';
+type Page = import('playwright').Page;
+type Context = import('playwright').BrowserContext;
+
+const T0 = Date.UTC(2026, 10, 3, 10, 0, 0);
+const COOLDOWN_NOTICE = '切換太快了，請等一秒再換';
+const stored = (page: Page) => page.evaluate(key => JSON.parse(localStorage.getItem(key)!) as {sin?: string}, CHOICE_KEY);
+const playing = (page: Page, id: string) => page.waitForFunction(want => document.querySelector<HTMLVideoElement>('.lobby-stage video')?.dataset.film === want, id);
+const guardian = (page: Page) => page.evaluate(`import('/lobby-stage.mjs').then(m => m.currentGuardian())`) as Promise<string | null>;
+const enter = (page: Page, id: string) => page.locator(`[data-group="${id}"]`).click();
+// Tap through the real menu to a version of the beauty folder or of a guardian culture.
+async function switchTo(page: Page, id: string) {
+  await openFolders(page);
+  if (id.startsWith('draconia:')) await enter(page, 'draconia');
+  else { await enter(page, 'guardians'); await enter(page, 'culture:mesopotamia'); }
+  await page.locator(`[data-show="${id}"]`).click();
+}
+// The harness seeds the saved choice on every page load, so a reload would overwrite what the product stored: put the stored value back first, as a browser's own storage would.
+async function reload(page: Page) {
+  const value = await page.evaluate(key => localStorage.getItem(key), CHOICE_KEY);
+  await page.addInitScript(({key, value}) => { if (value !== null) localStorage.setItem(key, value); }, {key: CHOICE_KEY, value});
+  await page.reload();
+  await page.locator('#selectEnter').click();
+}
+const clockAt = (context: Context) => context.clock.setFixedTime(T0);
+const options = {saved: {mode: 'npc', sin: 'draconia:v3', off: [] as string[]}, configure: clockAt}; // the older saved shape still reads
+
+it('the key is 眾神殿 with the temple icon, and the panel holds only 清單', async () => {
+  await withFolderLobby(async (page: Page) => {
+    assert.equal(await page.locator('.lobby-show .nav-lbl').textContent(), '眾神殿');
+    assert.equal(await page.getByText('展示', {exact: true}).count(), 0, 'the old key name is gone');
+    const bank = await page.locator('.lobby-show .ui-ico .ico-r path').getAttribute('d');
+    assert.ok(bank?.startsWith('M24,104H48v64H32'), 'the Phosphor bank (temple) drawing');
+    await page.locator('.lobby-show').click();
+    assert.deepEqual(await page.locator('.lobby-modes button').allTextContents(), ['清單'], '我的角色 and 背景 are gone');
+    assert.equal(await page.locator('[data-lobby-mode-btn="background"], [data-lobby-mode-btn="character"]').count(), 0);
+  }, options);
+}, 120000);
+
+it('the list has no 隨機 row and no pool rings', async () => {
+  await withFolderLobby(async (page: Page) => {
+    await openFolders(page);
+    assert.equal(await page.getByText('隨機').count(), 0);
+    assert.equal(await page.locator('.lobby-check, .lobby-random').count(), 0);
+  }, options);
+}, 120000);
+
+it('switching sets the current guardian, shows it, and it is still there after a reload', async () => {
+  await withFolderLobby(async (page: Page) => {
+    assert.equal(await guardian(page), 'draconia:v3', 'the saved guardian is the single source');
+    await switchTo(page, 'gilgamesh:v1');
+    await playing(page, 'gilgamesh:v1');
+    assert.equal((await stored(page)).sin, 'gilgamesh:v1');
+    assert.equal(await guardian(page), 'gilgamesh:v1');
+    await reload(page);
+    await playing(page, 'gilgamesh:v1');
+    assert.equal(await guardian(page), 'gilgamesh:v1', 'remembered after a reload');
+    await openFolders(page);
+    await enter(page, 'guardians'); await enter(page, 'culture:mesopotamia');
+    assert.equal(await page.locator('[data-show="gilgamesh:v1"][aria-current="true"] .lobby-item-now').textContent(), '目前');
+  }, options);
+}, 120000);
+
+it('a second switch 999 ms after the first is ignored with a visible notice; after a second it works', async () => {
+  await withFolderLobby(async (page: Page) => {
+    await switchTo(page, 'gilgamesh:v1');
+    await playing(page, 'gilgamesh:v1');
+    await page.clock.setFixedTime(T0 + 999);
+    await switchTo(page, 'draconia:v2');
+    assert.equal((await page.locator('.lobby-hint').textContent()), COOLDOWN_NOTICE, 'the notice is Chinese and visible');
+    assert.ok(await page.locator('.lobby-hint.show').isVisible(), 'the notice is shown');
+    assert.equal((await stored(page)).sin, 'gilgamesh:v1', 'the second switch did not happen');
+    assert.equal(await guardian(page), 'gilgamesh:v1');
+    assert.equal(await page.locator('.lobby-stage video').first().getAttribute('data-film'), 'gilgamesh:v1');
+    await page.clock.setFixedTime(T0 + 1000);
+    await page.locator('[data-show="draconia:v2"]').click();
+    await playing(page, 'draconia:v2');
+    assert.equal((await stored(page)).sin, 'draconia:v2', 'one second later the switch is taken');
+  }, options);
+}, 120000);
+
+it('tapping the current guardian again is not a switch and does not start the pause', async () => {
+  await withFolderLobby(async (page: Page) => {
+    await switchTo(page, 'draconia:v3');
+    assert.equal(await page.locator('.lobby-hint.show').count(), 0, 'no notice');
+    await switchTo(page, 'gilgamesh:v1');
+    await playing(page, 'gilgamesh:v1');
+    assert.equal((await stored(page)).sin, 'gilgamesh:v1', 'the first real switch was not delayed by the tap on the current one');
+  }, options);
+}, 120000);
+
+// Every mutation is applied to a served response in memory, never to the product tree.
+it.each([
+  ['no pause between switches', '/lobby-stage.mjs', 'if (now - lastSwitch < SWITCH_COOLDOWN_MS) {', 'if (false) {'],
+  ['the pause is shorter than a second', '/lobby-stage.mjs', 'SWITCH_COOLDOWN_MS = 1000', 'SWITCH_COOLDOWN_MS = 300'],
+  ['the ignored switch is silent', '/lobby-stage.mjs', "announce('切換太快了，請等一秒再換'); return;", 'return;'],
+  ['the notice is English', '/lobby-stage.mjs', '切換太快了，請等一秒再換', 'Too fast'],
+  ['the switch is not remembered', '/lobby-stage.mjs', "choose({ sin: item.dataset.show }); closeFlyout();", "choice = { sin: item.dataset.show }; closeFlyout();"],
+])('kills mutation: %s', async (_name, file, from, to) => {
+  let applied = 0;
+  await assert.rejects(withFolderLobby(async (page: Page) => {
+    await switchTo(page, 'gilgamesh:v1');
+    await playing(page, 'gilgamesh:v1');
+    await page.clock.setFixedTime(T0 + 999);
+    await switchTo(page, 'draconia:v2');
+    assert.equal(await page.locator('.lobby-hint').textContent(), COOLDOWN_NOTICE);
+    assert.equal((await stored(page)).sin, 'gilgamesh:v1');
+    await reload(page);
+    await playing(page, 'gilgamesh:v1');
+  }, {...options, transform: (pathname: string, text: string) => {
+    if (pathname !== file) return text;
+    assert.ok(text.includes(from), 'mutation anchor exists: ' + from); applied++;
+    return text.replace(from, () => to);
+  }}), error => error instanceof assert.AssertionError || (error instanceof Error && error.name === 'TimeoutError'));
+  assert.ok(applied > 0, 'the mutated response reached the real page');
+}, 120000);
