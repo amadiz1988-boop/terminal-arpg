@@ -87,7 +87,12 @@ export async function runSubjectChecks({transform = (_p, text) => text, viewport
       await page.locator('#chatDockToggle').waitFor({state: 'visible'});
       return {context, page};
     };
+    // The context clock is frozen at WEDNESDAY; a switch inside the 1 s cooldown is ignored, so move the frozen time past it before each pick.
+    const picks = new WeakMap();
     const choose = async (page, id) => {
+      const n = (picks.get(page) ?? 0) + 1;
+      picks.set(page, n);
+      await page.clock.setFixedTime(new Date(new Date(WEDNESDAY).getTime() + n * 1500));
       if (await page.locator('.lobby-flyout').isHidden()) await page.locator('.lobby-show').click();
       if (await page.locator('.lobby-list').isHidden()) await page.locator('.lobby-modes [data-lobby-mode-btn="npc"]').click();
       for (let depth = 0; depth < 3 && await page.locator('[data-lobby-back]').count(); depth++) await page.locator('[data-lobby-back]').click();

@@ -8,7 +8,7 @@ import {handleAuctionAssetRequest} from '../../ops/ro-stack/auction-media.mjs';
 import {validateManifest} from '../../scripts/materialize-web-runtime-assets.mjs';
 type Inventory = typeof import('../../docs/project-control/world-tree-auction-v1-private-assets.json');
 const record: Inventory = JSON.parse(readFileSync(new URL('../../docs/project-control/world-tree-auction-v1-private-assets.json', import.meta.url), 'utf8'));
-const root = process.env.G8L_AUCTION_ASSET_ROOT || 'C:/Users/Administrator/Pictures/ROIMG/auction-sins';
+const root = (await import('../../scripts/lib/auction-asset-root.mjs')).resolveAuctionAssetRoot();
 const sha = (bytes: string | Buffer) => createHash('sha256').update(bytes).digest('hex');
 const out = () => ({status: 0, headers: {} as Record<string, string>, body: undefined as Buffer | undefined, writeHead(status: number, headers: Record<string, string>) { this.status = status; this.headers = headers; }, end(body?: Buffer) { this.body = body; }});
 const isBreakout = (row: Inventory['files'][number]) => /-shock-cutout-v[34]\.png$/.test(row.path);
@@ -21,7 +21,9 @@ const isBatchPackage = (row: Inventory['files'][number]) => row.path === 'npcs/l
 // 11/02 batch 2 (七大罪 x7 on new material: five files each and its own manifest npcs/lobby-batch2-manifest.json): new rows only again.
 const BATCH2_IDS = ['pride', 'wrath', 'envy', 'greed', 'lust', 'gluttony', 'sloth'];
 const isBatch2Package = (row: Inventory['files'][number]) => row.path === 'npcs/lobby-batch2-manifest.json' || BATCH2_IDS.some(id => row.path.startsWith(`npcs/${id}/`));
-const isNewPackage = (row: Inventory['files'][number]) => /^npcs\/(makeup-v4|dracolina)\//.test(row.path) || row.path === 'npcs/makeup-v3/wobble-bust-shy.mp4' || row.path === 'npcs/draconia-manifest-r4.json' || isBatchPackage(row) || isBatch2Package(row);
+// 11/03 lobby list thumbnails (88x56 WebP derived from the posters by scripts/gen-lobby-thumbs.mjs): new rows only, no existing row is touched.
+const isThumbPackage = (row: Inventory['files'][number]) => row.path.startsWith('npcs/thumbs/');
+const isNewPackage = (row: Inventory['files'][number]) => isThumbPackage(row) || /^npcs\/(makeup-v4|dracolina)\//.test(row.path) || row.path === 'npcs/makeup-v3/wobble-bust-shy.mp4' || row.path === 'npcs/draconia-manifest-r4.json' || isBatchPackage(row) || isBatch2Package(row);
 const before = record.files.filter(row => !isNewPackage(row));
 const addedBefore = before.filter(row => row.path.startsWith('npcs/') || isBreakout(row));
 
@@ -31,14 +33,14 @@ it('inventory preserves original 22, r1 31 and r2 40 rows and admits exactly two
   const original = r1.filter(row => !row.path.startsWith('npcs/'));
   assert.equal(r2.length, 40);
   assert.equal(sha(r2.map(row => `${row.path}\0${row.bytes}\0${row.sha256}\n`).join('')), '1723b9205cdaea94fc152a7de98af10b91ceecb94314a1c6ff2456c1833c220f');
-  assert.equal(original.length, 22); assert.equal(r1.length, 31); assert.equal(before.length, 42); assert.equal(record.fileCount, 265); assert.equal(record.files.length, 265); assert.equal(record.files.filter(isNewPackage).length, 223); assert.equal(addedBefore.length, 20); assert.equal(added.length, 243);
+  assert.equal(original.length, 22); assert.equal(r1.length, 31); assert.equal(before.length, 42); assert.equal(record.fileCount, 301); assert.equal(record.files.length, 301); assert.equal(record.files.filter(isNewPackage).length, 259); assert.equal(addedBefore.length, 20); assert.equal(added.length, 279);
   assert.equal(sha(r1.map(row => `${row.path}\0${row.bytes}\0${row.sha256}\n`).join('')), '083c6a7eaba8485a4718d693f347f76aa967a2409b139dff2395726e0e64744d');
   assert.equal(record.files.filter(isBreakout).length, 11);
   assert.equal(record.files.find(row => row.path === 'npcs/draconia-manifest-r4.json')?.sha256, 'eb38fbe98868d44c64dc28dc6b59f3177be819affe231741c87a6a6ec3354010');
   assert.equal(sha(original.map(row => `${row.path}\0${row.bytes}\0${row.sha256}\n`).join('')), '67f45d8dd6640620b4723bb404eaa2bae132cf0564794070c0d390679c4b1cc1');
   assert.equal(record.manifestSha256, '83efbf99ca436e9753f80fd2dae12167efd624f1ddb293d02e269efbc11e31d7');
   for (const row of record.files) { const bytes = readFileSync(join(root, row.path)); assert.equal(bytes.length, row.bytes, row.path); assert.equal(sha(bytes), row.sha256, row.path); }
-  assert.equal(record.totalBytes, 515343764);
+  assert.equal(record.totalBytes, 515400940);
   assert.equal(sha(record.files.map(row => `${row.path}\0${row.bytes}\0${row.sha256}\n`).join('')), record.assetTreeSha256);
   assert.ok(added.every(row => !/gen\.py|film\.py|check|greet/.test(row.path)));
 });

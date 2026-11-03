@@ -32,11 +32,11 @@ export const canonicalManifestBytes = (bytes) =>
 const normalize = (path) => resolve(path).toLowerCase();
 const within = (path, root) => path === root || path.startsWith(root + sep);
 
-const AUCTION_PRIVATE_ROOT='.local/ro-stack/private-assets/auction/46ec83f9be0cd45df1d0c2426573d18ad6cadbba41df6e751038f51725ccf5a2/';
+const AUCTION_PRIVATE_ROOT='.local/ro-stack/private-assets/auction/74b13b4fdd179f5fd077ab335337cf6492f53caeb9253a82e505f3bf68dad243/';
 function auctionAsset(path) {
   if(typeof path!=='string' || !path.startsWith(AUCTION_PRIVATE_ROOT))return null;
   const record=JSON.parse(readFileSync(new URL('../docs/project-control/world-tree-auction-v1-private-assets.json',import.meta.url),'utf8'));
-  if(record.assetTreeSha256!=='46ec83f9be0cd45df1d0c2426573d18ad6cadbba41df6e751038f51725ccf5a2' || record.fileCount!==265 || record.files.length!==265)throw Error('auction_record_identity');
+  if(record.assetTreeSha256!=='74b13b4fdd179f5fd077ab335337cf6492f53caeb9253a82e505f3bf68dad243' || record.fileCount!==301 || record.files.length!==301)throw Error('auction_record_identity');
   return record.files.find(r=>AUCTION_PRIVATE_ROOT+r.path===path)??null;
 }
 export function validateManifest(manifest,contract) {
