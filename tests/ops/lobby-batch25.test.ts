@@ -11,14 +11,14 @@ const calls = vi.hoisted(() => ({film: [] as Array<[unknown, Record<string, unkn
 vi.mock('../../ops/ro-stack/dashboard/film-stage.mjs', async importOriginal => ({...(await importOriginal<object>()), filmStage: (...args: [unknown, Record<string, unknown>]) => { calls.film.push(args); return {video: {}, shock: vi.fn(), react: vi.fn(() => false), dispose: vi.fn()}; }}));
 
 const DASHBOARD = new URL('../../ops/ro-stack/dashboard/', import.meta.url);
-const ROOT = '/api/auction/assets/', MANIFEST_URL = ROOT + 'npcs/lobby-batch25-manifest.json', LAYOUT_URL = '/lobby-showcase-layout.json';
+const ROOT = '/api/auction/assets/', MANIFEST_URL = ROOT + 'npcs/lobby-batch25-manifest-r2.json', LAYOUT_URL = '/lobby-showcase-layout.json';
 const tree = process.env.G8L_AUCTION_ASSET_ROOT || 'C:/Users/Administrator/Pictures/ROIMG/auction-sins';
 const sha = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
 type Rect = number[];
 type Layout = {lobbyGroups: Array<{id: string; label: string; members: string[]}>; npcManifestBatch25Sha256: string; npcs: Record<string, {shockCutout: string; idle: {face: Rect; box: Rect; sourceSha256: string}; shock: {face: Rect; box: Rect; sourceSha256: string}; reactions: Array<{region: Rect; startAt: number}>}>};
 type ManifestNpc = {id: string; name: string; video: string; poster: string; timeline: Record<string, number>; reactions: Array<{clip: string; region?: Rect}>} & Record<string, unknown>;
 const layoutFile = JSON.parse(readFileSync(new URL('lobby-showcase-layout.json', DASHBOARD), 'utf8')) as Layout;
-const manifestBytes = readFileSync(join(tree, 'npcs/lobby-batch25-manifest.json'));
+const manifestBytes = readFileSync(join(tree, 'npcs/lobby-batch25-manifest-r2.json'));
 const manifestFile = JSON.parse(String(manifestBytes)) as {npcs: ManifestNpc[]};
 
 // The decision (user 11/01, goddess-support/lobby-groups.md; batch.json of the delivery): culture groups in this order, characters in this order. Written out here, not read from the layout.
@@ -37,7 +37,12 @@ const DECIDED: Array<[group: string, groupId: string, members: Array<[id: string
 const R3_IDS = ['freyja', 'amaterasu', 'sekhmet', 'horus', 'gilgamesh', 'lucifer_demon', 'honda', 'change', 'nobunaga'];
 // r4 (11/02): seven of them got a newly named cutout again (the front desk re-delivered the alpha under shock-cutout-r4.png; the stills stayed).
 const R4_IDS = ['freyja', 'amaterasu', 'sekhmet', 'horus', 'gilgamesh', 'change', 'nobunaga'];
-const stillOf = (id: string) => R3_IDS.includes(id) ? 'shock-r3.png' : 'shock-r2.png';
+// r2 (11/03): the angel's idle/greeting/shy film, poster and chest-tap clip were re-delivered under new names (the tree is add-only, the user manifest is never edited: the project manifest is npcs/lobby-batch25-manifest-r2.json); the shock still and cutout did not change.
+const R2_IDS = ['lucifer_angel'];
+const animOf = (id: string) => R2_IDS.includes(id) ? 'anim-r2.mp4' : 'anim.mp4';
+const posterOf = (id: string) => R2_IDS.includes(id) ? 'poster-r2.jpg' : 'poster.jpg';
+const wobbleOf = (id: string) => R2_IDS.includes(id) ? 'wobble-bust-shy-r2.mp4' : 'wobble-bust-shy.mp4';
+const stillOf =(id: string) => R3_IDS.includes(id) ? 'shock-r3.png' : 'shock-r2.png';
 const cutoutOf = (id: string) => R4_IDS.includes(id) ? 'shock-cutout-r4.png' : R3_IDS.includes(id) ? 'shock-cutout-r3.png' : 'shock-cutout.png';
 // The two chest regions the front desk re-drew (nobunaga 11/02 r2, nephthys again in r3 = side chest; independent source: the delivery's manifest-draft.json), pinned here so the hot-region cases below cannot follow a silent change of the layout.
 const REDRAWN_REGIONS: Record<string, number[]> = {nephthys: [0.45, 0.33, 0.56, 0.50], nobunaga: [0.57, 0.16, 0.73, 0.30]};
@@ -72,7 +77,7 @@ describe('the list', () => {
       expect(got.versions.map(version => [version.id, version.label]), group).toEqual(members.map(([id, name]) => [id + ':v1', name]));
       // Every culture is a category folder, including a culture with a single character (user 11/02).
       expect(got.label).toBe(group); expect(got.tag).toBeUndefined();
-      expect(got.versions.every(version => version.poster === ROOT + `npcs/${version.id.split(':')[0]}/poster.jpg`), group).toBe(true);
+      expect(got.versions.every(version => version.poster === ROOT + `npcs/${version.id.split(':')[0]}/${posterOf(version.id.split(':')[0])}`), group).toBe(true);
     }
     expect(groups.flatMap(group => group.versions)).toHaveLength(25);
   });
@@ -95,7 +100,7 @@ describe('the list', () => {
 describe.each(ROWS)('$name ($id, $group)', ({id, name, showId}) => {
   it('loads with its name, thumbnail, timing, framing taken from the measured face and the breakout cutout', async () => {
     const options = await mountOptions(showId) as {film: {id: string; src: string; poster: string}; timing: Record<string, number>; cutout?: {src: string}; subject: {idle: {point: number[]}; shock: {point: number[]}}; focusMode: string};
-    expect(options.film).toEqual({id: showId, src: ROOT + `npcs/${id}/anim.mp4`, poster: ROOT + `npcs/${id}/poster.jpg`});
+    expect(options.film).toEqual({id: showId, src: ROOT + `npcs/${id}/${animOf(id)}`, poster: ROOT + `npcs/${id}/${posterOf(id)}`});
     expect(options.timing).toEqual({shockAt: 5, hitAt: 5.18, shockEnd: 7.35});
     expect(options.focusMode).toBe('subject');
     const entry = layoutFile.npcs[showId], centre = (face: Rect) => [(face[0] + face[2]) / 2, (face[1] + face[3]) / 2];
@@ -127,9 +132,9 @@ describe.each(ROWS)('$name ($id, $group)', ({id, name, showId}) => {
   it('has exactly one reaction: the chest-tap clip with the delivery region and startAt, and nothing else moves', async () => {
     const options = await mountOptions(showId) as {reactions: Array<{region: Rect; clip: {src: string}; startAt: number}>};
     const entry = layoutFile.npcs[showId];
-    expect(options.reactions).toEqual([{region: entry.reactions[0].region, clip: {src: ROOT + `npcs/${id}/wobble-bust-shy.mp4`}, startAt: entry.reactions[0].startAt}]);
+    expect(options.reactions).toEqual([{region: entry.reactions[0].region, clip: {src: ROOT + `npcs/${id}/${wobbleOf(id)}`}, startAt: entry.reactions[0].startAt}]);
     const item = manifestFile.npcs.find(npc => npc.id === showId)!;
-    expect(item.reactions).toEqual([{clip: `npcs/${id}/wobble-bust-shy.mp4`}]); // the manifest names only the clip: no other motion, no region of its own
+    expect(item.reactions).toEqual([{clip: `npcs/${id}/${wobbleOf(id)}`}]); // the manifest names only the clip: no other motion, no region of its own
     const [x0, y0, x1, y1] = entry.reactions[0].region;
     expect(x0 >= 0 && x1 <= 1 && y0 >= 0 && y1 <= 1 && x0 < x1 && y0 < y1 && entry.reactions[0].startAt >= 0).toBe(true);
   });
@@ -142,7 +147,7 @@ describe('the chest-tap hot regions the front desk re-drew', () => {
   it('the old tree still of every character is out of the inventory and the current one is in it, with the bytes the layout pins; the cutout row is the one the layout points at', () => {
     const rows = JSON.parse(readFileSync(new URL('../../docs/project-control/world-tree-auction-v1-private-assets.json', import.meta.url), 'utf8')).files as Array<{path: string; sha256: string}>;
     for (const {id, showId} of ROWS) {
-      const old = [`npcs/${id}/shock.png`, ...(R3_IDS.includes(id) ? [`npcs/${id}/shock-r2.png`, `npcs/${id}/shock-cutout.png`] : []), ...(R4_IDS.includes(id) ? [`npcs/${id}/shock-cutout-r3.png`] : [])];
+      const old = [`npcs/${id}/shock.png`, ...(R3_IDS.includes(id) ? [`npcs/${id}/shock-r2.png`, `npcs/${id}/shock-cutout.png`] : []), ...(R4_IDS.includes(id) ? [`npcs/${id}/shock-cutout-r3.png`] : []), ...(R2_IDS.includes(id) ? [`npcs/${id}/anim.mp4`, `npcs/${id}/poster.jpg`, `npcs/${id}/wobble-bust-shy.mp4`] : [])];
       for (const path of old) expect(rows.some(row => row.path === path), path + ' left the inventory').toBe(false);
       expect(rows.find(row => row.path === `npcs/${id}/${stillOf(id)}`)?.sha256, id + ' current still row').toBe(layoutFile.npcs[showId].shock.sourceSha256);
       expect(layoutFile.npcs[showId].shockCutout, id + ' layout cutout path').toBe(`npcs/${id}/${cutoutOf(id)}`);
@@ -223,7 +228,7 @@ describe('what the registry does with data that does not fit (fed as data)', () 
 
 it('the layout pins the private manifest it was written against, and the inventory has the same file', () => {
   const record = JSON.parse(readFileSync(new URL('../../docs/project-control/world-tree-auction-v1-private-assets.json', import.meta.url), 'utf8')) as {files: Array<{path: string; sha256: string; bytes: number}>};
-  const row = record.files.find(file => file.path === 'npcs/lobby-batch25-manifest.json')!;
+  const row = record.files.find(file => file.path === 'npcs/lobby-batch25-manifest-r2.json')!;
   expect(layoutFile.npcManifestBatch25Sha256).toBe(sha(manifestBytes));
   expect([row.sha256, row.bytes]).toEqual([sha(manifestBytes), manifestBytes.length]);
   expect(manifestFile.npcs.map(npc => npc.id)).toEqual(ROWS.map(row2 => row2.showId));

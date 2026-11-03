@@ -189,6 +189,7 @@
     "scripts/test-jd1-stat-amount.mjs",
     "scripts/test-kafra-rejection.mjs",
     "scripts/test-kafra-ui-outcome.mjs",
+    "scripts/test-lobby-angel-r2.mjs",
     "scripts/test-lobby-sins-chest.mjs",
     "scripts/test-local-admin-player-session.mjs",
     "scripts/test-main-baseline.mjs",
