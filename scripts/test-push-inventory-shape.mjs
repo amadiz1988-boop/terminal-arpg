@@ -15,6 +15,7 @@ import { allocationPayload } from '../ops/ro-stack/command-admission.mjs';
 import { SERVER_AGENT_OWNER } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 import { resolveItemAsset, resolveEquipmentAsset } from '../ops/ro-stack/ro-asset-resolver.mjs';
 import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const read = (file) => fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8');
 const source = read('ops/ro-stack/dashboard.mjs');
@@ -101,7 +102,7 @@ const nativeFrame = (slots, equip = WORN) => ({ epoch: 'e1', seq: 9, updatedAt: 
 // Browser side: state-delta.js as index.html loads it, in a sandbox.
 function stateDelta() {
   const sandbox = vm.createContext({ setTimeout, clearTimeout, console });
-  vm.runInContext(read('ops/ro-stack/dashboard/state-delta.js'), sandbox);
+  loadDashboardCore({files: ['state-delta'], autoRequires: false, context: sandbox});
   return sandbox.StateDelta;
 }
 

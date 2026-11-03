@@ -31,22 +31,14 @@ it('changing only layout.defaultShowcase changes the default; deleting it restor
   await withDraconia(async page => assert.equal(await filmSource(page), '/api/auction/assets/films/sin-3-envy.mp4'), {layoutPatch: value => { delete value.defaultShowcase; }});
 }, 90000);
 
-it('the real two-layer menu has two same-name thumbnails and both versions enter the random pool', async () => {
+it('the real two-layer menu has two same-name thumbnails', async () => {
   await withDraconia(async page => {
     await page.locator('.lobby-show').click();
     await page.locator('[data-lobby-mode-btn="npc"]').click();
-    assert.deepEqual(await page.locator('.lobby-item-label').allTextContents(), ['隨機', '美容', '守護神（即將開放）', '卡普拉']);
+    assert.deepEqual(await page.locator('.lobby-item-label').allTextContents(), ['美容', '守護神（即將開放）', '卡普拉']);
     await page.locator('[data-group="draconia"]').click();
-    assert.deepEqual(await page.locator('.lobby-item-label').allTextContents(), ['Draconia', 'Draconia']);
-    assert.deepEqual(await page.locator('.lobby-thumb').evaluateAll(nodes => nodes.map(node => node.getAttribute('src'))), ['/api/auction/assets/npcs/makeup-v2/glam-poster.jpg', '/api/auction/assets/npcs/makeup-v3/draconia-poster.jpg']);
-    const pool = await page.evaluate<{candidates: string[], picks: string[]}>(`(async () => {
-      const {listGroups} = await import('/lobby-npc-registry.mjs');
-      const {poolOf, chooseRandom} = await import('/lobby-stage.mjs');
-      const candidates = poolOf(await listGroups());
-      return {candidates, picks: candidates.map((_id, i) => chooseRandom(candidates, null, () => (i + 0.5) / candidates.length))};
-    })()`);
-    const wanted = ['draconia:v2', 'draconia:v3', 'pride', 'wrath', 'envy', 'greed', 'lust', 'gluttony', 'sloth', 'kafra:k01', 'kafra:k02', 'kafra:k03', 'kafra:k04', 'kafra:k05', 'kafra:k06', 'kafra:k07', 'kafra:k08', 'kafra:k09', 'kafra:kdo', 'kafra:z01', 'kafra:zdo'];
-    assert.deepEqual(pool.candidates, wanted); assert.deepEqual(pool.picks, wanted);
+    assert.deepEqual(await page.locator('.lobby-item-label').allTextContents(), ['時裝管理員A', '時裝管理員B']);
+    assert.deepEqual(await page.locator('.lobby-thumb').evaluateAll(nodes => nodes.map(node => node.getAttribute('src'))), ['/api/auction/assets/npcs/thumbs/draconia-v2.webp', '/api/auction/assets/npcs/thumbs/draconia-v3.webp']);
     await page.locator('[data-show="draconia:v2"]').click();
     await page.waitForFunction(() => document.querySelector<HTMLVideoElement>('.lobby-stage video')?.dataset.film === 'draconia:v2');
     assert.equal(await filmSource(page), '/api/auction/assets/npcs/makeup-v2/glam.mp4');
@@ -97,15 +89,11 @@ it.each([
   ['default still rotates', '/lobby-npc-registry.mjs', 'if (preferred) return preferred;', 'if (false) return preferred;', 'default'],
   ['default hard-coded in JavaScript', '/lobby-npc-registry.mjs', 'const defaultShowcase = layout?.defaultShowcase;', "const defaultShowcase = 'draconia:v3';", 'layout'],
   ['default is not v3', '/lobby-showcase-layout.json', '"defaultShowcase": "draconia:v3"', '"defaultShowcase": "draconia:v2"', 'default'],
-  ['Draconia excluded from random', '/lobby-stage.mjs', 'poolOf = (groups, off = []) => versionIds(groups).filter(id => !off.includes(id))', "poolOf = (groups, off = []) => versionIds(groups).filter(id => !id.startsWith('draconia:') && !off.includes(id))", 'pool'],
   ['scene click does not seek', '/lobby-npc-registry.mjs', 'handle.shock();', 'void handle;', 'click'],
 ])('kills mutation: %s', async (_name, file, from, to, probe) => {
   let applied = 0;
   await assert.rejects(withDraconia(async page => {
-    if (probe === 'pool') {
-      const ids = await page.evaluate<string[]>(`(async () => { const {listGroups} = await import('/lobby-npc-registry.mjs'); const {poolOf} = await import('/lobby-stage.mjs'); return poolOf(await listGroups()); })()`);
-      assert.ok(ids.includes('draconia:v2') && ids.includes('draconia:v3'));
-    } else if (probe === 'click') {
+    if (probe === 'click') {
       const at = await page.evaluate(() => { const scene = document.querySelector<HTMLElement>('.lobby-stage')!, video = scene.querySelector('video')!; video.pause(); video.currentTime = 2; scene.click(); return video.currentTime; });
       assert.equal(at, 5);
     } else if (probe === 'layout') assert.equal(await filmSource(page), '/api/auction/assets/npcs/makeup-v2/glam.mp4');

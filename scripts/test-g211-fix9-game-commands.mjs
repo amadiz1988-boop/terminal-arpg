@@ -5,6 +5,7 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {ServiceEntrySession} from '../ops/ro-stack/dashboard/service-entry-session.mjs';
 import {createHubReturn} from '../ops/ro-stack/dashboard/world-tree-return.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 const dash = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const read = name => readFileSync(new URL(name, dash), 'utf8');
 const app = read('app.js');
@@ -30,7 +31,7 @@ function harness(){
   resetRemainingSeconds:()=>0,confirmCharacterReset:async()=>true,renderCharacterResetState(){},applyCharacterResetInfo(){},
   refresh:()=>refreshes.push('full'),taskInProgress:()=>false,beginLatencyInteraction:()=>null,completeLatencyInteraction(){},setAfkStatus(){},afkStatusLabel:()=>'',applyAutomationController(){},syncAutomationControls(){},
  };
- c.globalThis=c;runInNewContext(read('item-optimistic.js'),c);runInNewContext(read('state-delta.js'),c);runInNewContext(read('state-delta-view.js'),c);runInNewContext(read('command-tracking.js'),c);runInNewContext(read('state-delta-commands.js'),c);
+ c.globalThis=c;runInNewContext(read('item-optimistic.js'),c);loadDashboardCore({files: ['state-delta', 'state-delta-view', 'command-tracking', 'state-delta-commands'], autoRequires: false, context: c});
  runInNewContext(`let lastState={character:{charId:7},inventory:[{binId:1,itemId:501,amount:3}],equipment:[],derived:{}};
  const stateDeltaClient=StateDelta.createDeltaClient({getState:()=>lastState,apply:p=>{lastState={...lastState,...p,character:{...lastState.character,...p.character},derived:{...lastState.derived,...p.derived}};},fullState(){},reconnect(){throw Error('unexpected reconnect');}});
  stateDeltaClient.handle('full',{v:1,t:'full',cid:7,epoch:'native.idle',seq:1,f:{phase:'IDLE'}});
@@ -119,7 +120,7 @@ for(const phase of ['deadline','body'])test(`travel child rejects silent writer 
  }finally{h.cancel();await work;}
 });
 const storage=()=>{const rows=new Map();return {rows,getItem:k=>rows.get(k)??null,setItem:(k,v)=>rows.set(k,v),removeItem:k=>rows.delete(k)};};
-function bus(){const c={AbortController,setTimeout,clearTimeout};c.globalThis=c;runInNewContext(read('state-delta.js'),c);return c.StateDelta.createCommandBus();}
+function bus(){const c={AbortController,setTimeout,clearTimeout};c.globalThis=c;loadDashboardCore({files: ['state-delta'], autoRequires: false, context: c});return c.StateDelta.createCommandBus();}
 test('service_enter registers join before POST and rejects from push without waiting for HTTP',async()=>{
  const results=bus(),store=storage(),requests=[];globalThis.StateDelta={commands:results};
  const session=new ServiceEntrySession({storage:store,newId:()=>id,request:(path,options)=>{requests.push([path,options]);if(path.endsWith('/ownership'))return Promise.resolve({ownership:{charId:7,owner:'SERVER_AGENT',ownershipState:'SERVER_AGENT',agentEnabled:true,revision:4,agentMode:'PERSISTENT_IDLE'}});return new Promise(()=>{});}});

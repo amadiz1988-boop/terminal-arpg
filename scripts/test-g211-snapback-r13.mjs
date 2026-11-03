@@ -7,6 +7,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 import { PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { FakeTransport, full } from './g211-notify-fixtures.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const { StateSseBroker } = await import(process.env.G211_STATE_SSE ?? '../ops/ro-stack/state-sse.mjs');
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -98,8 +99,7 @@ test('server: heartbeat proves hub liveness without a baseline, but real hub los
 // ---- client ----
 const deltaContext = { setTimeout, clearTimeout };
 deltaContext.globalThis = deltaContext;
-vm.runInNewContext(readFileSync(new URL(process.env.G211_STATE_DELTA ?? '../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), deltaContext);
-vm.runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta-view.js', import.meta.url), 'utf8'), deltaContext);
+loadDashboardCore({files: ['state-delta', 'state-delta-view'], autoRequires: false, context: deltaContext, overrides: {'state-delta': process.env.G211_STATE_DELTA && new URL(process.env.G211_STATE_DELTA, import.meta.url)}});
 const appSource = readFileSync(new URL(process.env.G211_APP_JS ?? '../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
 const seeded = (seed) => () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
 

@@ -8,6 +8,7 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {runInNewContext} from 'node:vm';
 import {codedErrorBody} from '../ops/ro-stack/password-account-gate.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (file) => readFileSync(join(root, file), 'utf8');
@@ -15,7 +16,7 @@ const app = read('ops/ro-stack/dashboard/app.js'), dashboard = read('ops/ro-stac
 const cut = (source, start, end) => { const a = source.indexOf(start), b = source.indexOf(end, a); assert.ok(a >= 0 && b > a, `找不到 ${start}`); return source.slice(a, b); };
 const vm = {setTimeout, clearTimeout, AbortController};
 vm.globalThis = vm;
-for (const file of ['state-delta.js', 'state-delta-view.js', 'command-tracking.js', 'state-delta-commands.js']) runInNewContext(read(`ops/ro-stack/dashboard/${file}`), vm);
+loadDashboardCore({files: ['state-delta', 'state-delta-view', 'command-tracking', 'state-delta-commands'], autoRequires: false, context: vm});
 const worldMap = runInNewContext(`${cut(app, 'const farmTargetRouteBlockerMessages = {', 'function renderMapInfo(')};
   ({text: typeof worldMapRefusalText === 'function' ? worldMapRefusalText : (error) => farmTargetBlockedMessage(error.message)})`, {StateDelta: vm.StateDelta, ReasonText: vm.ReasonText});
 class HttpError extends Error { constructor(statusCode, message) { super(message); this.statusCode = statusCode; this.publicCode = ''; } }

@@ -2,15 +2,15 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {EventEmitter} from 'node:events';
-import vm from 'node:vm';
 import test from 'node:test';
 import {runClassicAppInContext} from './lib/classic-app-fixture.mjs';
 import {PaNotifyRelay} from '../ops/ro-stack/pa-notify-relay.mjs';
 import {FakeTransport, full} from './g211-notify-fixtures.mjs';
 import {findRemovedReads, checkAll, scanAll} from './check-no-state-polling.mjs';
 import {followCommand, readbackAfterConfirm} from '../ops/ro-stack/dashboard/command-wait.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 const {StateSseBroker}=await import(process.env.G211_STATE_SSE ?? '../ops/ro-stack/state-sse.mjs');
-const ctx={setTimeout,clearTimeout};vm.runInNewContext(readFileSync(new URL(process.env.G211_STATE_DELTA ?? '../ops/ro-stack/dashboard/state-delta.js',import.meta.url),'utf8'),ctx);
+const ctx={setTimeout,clearTimeout};loadDashboardCore({files: ['state-delta'], autoRequires: false, context: ctx, overrides: {'state-delta': process.env.G211_STATE_DELTA && new URL(process.env.G211_STATE_DELTA, import.meta.url)}});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function rig(delta=true){
  let now=1_000_000,reads=0,checks=0;
@@ -95,7 +95,7 @@ test('r14e: telemetry aggregation never sends a timer/background session request
   addEventListener:(name,fn)=>{const list=listeners.get(name)??[];list.push(fn);listeners.set(name,list);},fetch:async(url,init)=>{requests++;bodies.push(init.body);},
   __webExperienceTelemetryConfig:{enabled:true,eligible:true}};
  const source=readFileSync(new URL(process.env.G211_OBSERVABILITY ?? '../ops/ro-stack/dashboard/player-web-observability.js',import.meta.url),'utf8');
- vm.runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/command-tracking.js',import.meta.url),'utf8'),c);
+ loadDashboardCore({files: ['command-tracking'], context: c});
  runClassicAppInContext(source,c,source);
  for(let i=0;i<100;i++)c.playerWebObservability.record('SSE','received',1);
  for(const tick of intervals)for(let i=0;i<100;i++)tick();

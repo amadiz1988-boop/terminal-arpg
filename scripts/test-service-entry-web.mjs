@@ -17,6 +17,7 @@ const MUSK_FILMS = [...Object.values(HEIMDALL_ASSETS.videos), ...Object.values(H
 const SERVICE_FILM = HEIMDALL_ASSETS.videos.stern.url;
 import {serveServiceEntryMedia, verifyServiceMedia} from '../ops/ro-stack/dashboard/service-entry-media-http.mjs';
 import {createHash} from 'node:crypto';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 const commandId='123e4567-e89b-42d3-a456-426614174000';
 const body={action:'service_enter',commandId,expectedRevision:20,serviceKind:'MERCHANT'};
 const intent={charId:7,...body};
@@ -35,7 +36,7 @@ const flush=()=>new Promise(r=>setImmediate(r));
 // Every POST / GET of the command row makes `push` available (a result may overtake the POST response). Unexpected reads
 // (/controller, /snapshot) fail the test; serviceReads() counts the one allowed service read. `push: null` withholds the push until f.deliver(); `instantTimeout` lets the 90 s / 12 s
 // wait for a push expire at once so "no push arrives" paths finish; `channel: false` removes StateDelta altogether.
-const stateDelta={setTimeout,clearTimeout};runInNewContext(readFileSync('ops/ro-stack/dashboard/state-delta.js','utf8'),stateDelta);
+const stateDelta={setTimeout,clearTimeout};loadDashboardCore({files: ['state-delta'], autoRequires: false, context: stateDelta});
 const pushedResult={command,snapshot,controller};
 const readbackPath=path=>/\/controller$|\/snapshot$/.test(path);
 const servicePath=path=>/^\/api\/(?:merchant\?view=state|refine|kafra|card_synthesis|job_change|auction)$/.test(path);

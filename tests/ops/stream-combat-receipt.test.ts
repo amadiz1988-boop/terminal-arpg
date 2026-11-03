@@ -4,6 +4,7 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import {createCombatLog} from '../../ops/ro-stack/dashboard/combat-log-push.mjs';
 import {base, events, item} from '../../scripts/fixtures/g285-combat-frame.mjs';
+import {loadDashboardCore} from '../../scripts/lib/load-dashboard-core.mjs';
 
 // Combat has its own character/generation, including before the state full arrives.
 function client(character: number | null, {delay = false, renderFails = false, nativeCharacter = 150001} = {}) {
@@ -32,7 +33,7 @@ function client(character: number | null, {delay = false, renderFails = false, n
   const c = vm.createContext({console: {error: (...args: unknown[]) => errors.push(args)}, EventSource: Source, AbortController, TextDecoder,
     setTimeout: () => {throw Error('combat must not schedule a timer');}, clearTimeout() {},
     Date: class extends Date {static now() {return now;}}, combatLogReady: ready, character, nativeCharacter});
-  vm.runInContext(readFileSync('ops/ro-stack/dashboard/state-delta.js', 'utf8'), c);
+  loadDashboardCore({files: ['state-delta'], autoRequires: false, context: c});
   vm.runInContext(`
     let lastState = character === null ? null : {character: {charId: character}};
     let stateStream = null, stateStreamInterest = null, stateStreamSeenAt = 0, stateStreamSeenStream = null;

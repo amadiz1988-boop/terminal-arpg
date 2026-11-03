@@ -10,7 +10,6 @@ import { readdirSync } from 'node:fs';
 import { readDashboardTestFile as readFileSync } from './lib/dashboard-asset-version-test.mjs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import {runInNewContext} from 'node:vm';
 import { SERVICE_KINDS, SERVICE_HUB_MAP } from '../ops/ro-stack/dashboard/service-entry-contract.mjs';
 import { WORLD_TREE_ENTRY_KINDS } from '../ops/ro-stack/dashboard/world-tree/registry.generated.mjs';
 import { ServiceEntrySession } from '../ops/ro-stack/dashboard/service-entry-session.mjs';
@@ -18,6 +17,7 @@ import { serviceEntryMessage } from '../ops/ro-stack/dashboard/service-entry-mes
 import { createHubReturn, HUB_RETURN_MESSAGES, HUB_MAP } from '../ops/ro-stack/dashboard/world-tree-return.mjs';
 import { createLiveStatusView } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 import { dashboardModuleUrl, dashboardModuleScriptUrl } from './lib/dashboard-asset-version-test.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const argIndex = process.argv.indexOf('--native-root');
@@ -106,7 +106,7 @@ const CHAR = 150001;
 // the session joins the bus (command-wait.mjs) and only the delivered row decides.
 const busCtx = {setTimeout, clearTimeout, AbortController};
 busCtx.globalThis = busCtx;
-runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), busCtx);
+loadDashboardCore({files: ['state-delta'], autoRequires: false, context: busCtx});
 function harness({ origin, travelMode, entryMode, reject = null, neverConfirm = false }) {
   const events = []; let posted = false; let rev = 5; let posts = 0;
   const controller = () => ({ charId: CHAR, available: true, controller: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT',

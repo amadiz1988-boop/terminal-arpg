@@ -1,0 +1,23 @@
+{
+  "source": "2026-11-01-lucifer_angel/out-r2 (delivery) + lucifer_angel.json (shoot setting); front desk 11/03: r2 changes idle/greeting/shy weights only, shock segment pixel-identical",
+  "chestCenter": [0.671, 0.362],
+  "chestRegion": [0.604, 0.29, 0.751, 0.432],
+  "shockCutoutSha256": "d3b6b40a92600fbab31826e0cf171ec248dd87f051b37c772dbfcabfb30013c4",
+  "oldManifestSha256": "98859d4d1451c798b38ce36cf70deaebf5280d1b0025030bf21d6ba3dfaf0a97",
+  "oldMedia": {
+    "npcs/lucifer_angel/anim.mp4": "74fb593caa44e1e2e523892332ec78fbfc06eedc90f05252fbc0d2325e32da26",
+    "npcs/lucifer_angel/poster.jpg": "0bb667bf6e1eae2b42763fb83cbf7e680c2a0830308f805fc1e34ee427471456",
+    "npcs/lucifer_angel/wobble-bust-shy.mp4": "a8980c520f59ca559a8f9f31d700f17300f7b5c72b76e7c1ed8bbc0b5cd78e8e"
+  },
+  "media": [
+    {"delivery": "lucifer_angel-idle-shock.mp4", "path": "npcs/lucifer_angel/anim-r2.mp4"},
+    {"delivery": "lucifer_angel-react-chest.mp4", "path": "npcs/lucifer_angel/wobble-bust-shy-r2.mp4"},
+    {"delivery": "lucifer_angel-poster.jpg", "path": "npcs/lucifer_angel/poster-r2.jpg"}
+  ],
+  "demon": {
+    "recordRowsDigest": "eb3ffeec7a08d54323703564d524092737942b68840bab53b48b29a0ce4c4742",
+    "recordRowCount": 6,
+    "layoutEntrySha256": "863a638280617a324c16acca6b7be2a7a718bb2c1f13eaeaf1a9f2468b47d8c3",
+    "manifestEntrySha256": "45061e85f8d1ed92581116ddee7c6f0dd1799691b25505bbe93f9acb8834c78c"
+  }
+}

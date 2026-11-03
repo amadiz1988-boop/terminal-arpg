@@ -17,7 +17,7 @@ export async function openFolders(page) {
   await page.locator('.lobby-list:not([hidden])').waitFor();
 }
 export async function withFolderLobby(check, {viewport = {width: 393, height: 805}, saved = {mode: 'npc', sin: 'draconia:v3', off: ['gilgamesh:v1', 'dracolina:v1', 'draconia:v2']}, transform = (_p, text) => text, configure = async _context => {}} = {}) {
-  const root = process.env.G8L_AUCTION_ASSET_ROOT || 'C:/Users/Administrator/Pictures/ROIMG/auction-sins';
+  const root = (await import('./auction-asset-root.mjs')).resolveAuctionAssetRoot();
   const inventory = JSON.parse(read('docs/project-control/world-tree-auction-v1-private-assets.json')).files;
   const fixture = createFixture({realPage: {index: read('ops/ro-stack/dashboard/index.html'), registry: read('ops/ro-stack/dashboard/world-tree/registry.generated.mjs')}, services: []});
   const browser = await chromium.launch({args: ['--autoplay-policy=no-user-gesture-required']});
@@ -32,7 +32,7 @@ export async function withFolderLobby(check, {viewport = {width: 393, height: 80
       if (!row) return route.fulfill({status: 404, body: ''});
       const bytes = readFileSync(path.join(root, relative));
       assert.equal(createHash('sha256').update(bytes).digest('hex'), row.sha256, 'private asset matches inventory: ' + relative);
-      const contentType = relative.endsWith('.json') ? 'application/json' : relative.endsWith('.mp4') ? 'video/mp4' : relative.endsWith('.png') ? 'image/png' : 'image/jpeg';
+      const contentType = relative.endsWith('.json') ? 'application/json' : relative.endsWith('.mp4') ? 'video/mp4' : relative.endsWith('.png') ? 'image/png' : relative.endsWith('.webp') ? 'image/webp' : 'image/jpeg';
       const range = /^bytes=(\d+)-(\d*)$/.exec(route.request().headers().range || '');
       if (!range) return route.fulfill({contentType, body: bytes});
       const start = +range[1], end = range[2] ? Math.min(+range[2], bytes.length - 1) : bytes.length - 1;

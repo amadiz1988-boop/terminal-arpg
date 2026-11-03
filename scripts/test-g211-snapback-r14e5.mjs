@@ -1,16 +1,16 @@
 // G8L-211 r14e5: isolated Web transport contracts; no runtime/DB/production access.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {createHubReturn, hubReturnPendingKey} from '../ops/ro-stack/dashboard/world-tree-return.mjs';
 import {ServiceEntrySession} from '../ops/ro-stack/dashboard/service-entry-session.mjs';
 import {CombatSseBroker} from '../ops/ro-stack/combat-sse.mjs';
 import {StateSseBroker} from '../ops/ro-stack/state-sse.mjs';
 import {nativeTestRelay} from './g211-notify-fixtures.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 const read = file => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
 const context = {setTimeout, clearTimeout};
-vm.runInNewContext(read('ops/ro-stack/dashboard/state-delta.js'), context);
+loadDashboardCore({files: ['state-delta'], autoRequires: false, context: context});
 const store = () => {const m = new Map(); return {getItem: k => m.get(k) ?? null, setItem: (k,v) => m.set(k,v), removeItem: k => m.delete(k)};};
 const id = '123e4567-e89b-42d3-a456-426614174000';
 const controller = {charId: 7, available: true, controller: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT',

@@ -1,9 +1,8 @@
 // Same deterministic 1000-viewer fixture before/after, not Native/player latency acceptance.
-import {readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
-import {runInNewContext} from 'node:vm';
 import {performance} from 'node:perf_hooks';
 import {createAuctionClient} from '../ops/ro-stack/dashboard/auction-client.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 const dash = new URL('../ops/ro-stack/dashboard/', import.meta.url), base = 'd1558597e';
 const before = file => execFileSync('git', ['show', `${base}:ops/ro-stack/dashboard/${file}`], {encoding: 'utf8'});
 const moduleURL = text => 'data:text/javascript;base64,' + Buffer.from(text).toString('base64');
@@ -14,7 +13,7 @@ const flush = async () => { for (let n=0;n<8;n++) await new Promise(setImmediate
 for (const [version, create] of [['before', oldClient], ['after', createAuctionClient]]) {
   const timers = new Map(); let serial=0, reads=0, posts=0, completed=0, checking=0;
   const ctx={AbortController,console,setTimeout,clearTimeout};ctx.globalThis=ctx;
-  runInNewContext(readFileSync(new URL('state-delta.js',dash),'utf8'),ctx);
+  loadDashboardCore({files: ['state-delta'], autoRequires: false, context: ctx});
   const bus=ctx.StateDelta.createCommandBus({setTimer:(fn,ms)=>{const id=++serial;timers.set(id,{fn,ms});return id;},clearTimer:id=>timers.delete(id)});
   globalThis.StateDelta={commands:bus};
   const clients=[], pending=[], start=performance.now();

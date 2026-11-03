@@ -70,7 +70,7 @@ export async function runSideRailChecks({transform = (_p, text) => text, shotDir
           const shown = e => !!e && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden' && e.getClientRects().length > 0;
           const look = b => { const cs = getComputedStyle(b), icon = b.querySelector('svg.ui-ico'), part = sel => icon?.querySelector(sel);
             return {color: cs.color, filter: cs.filter, plate: cs.backgroundColor + '|' + cs.backdropFilter + '|' + cs.boxShadow + '|' + cs.borderTopWidth, labelShadow: getComputedStyle(b.querySelector('.nav-lbl')).textShadow, labelSize: getComputedStyle(b.querySelector('.nav-lbl')).fontSize, iconSize: icon ? icon.getBoundingClientRect().width : 0,
-              pair: !!icon && !!part('.ico-r') && !!part('.ico-f') && part('.ico-r').innerHTML !== part('.ico-f').innerHTML, outline: part('.ico-r') ? getComputedStyle(part('.ico-r')).display : null, solid: part('.ico-f') ? getComputedStyle(part('.ico-f')).display : null}; };
+              pair: !!icon && !!part('.ico-r') && !!part('.ico-f') && part('.ico-r').innerHTML !== part('.ico-f').innerHTML, outline: part('.ico-r') ? getComputedStyle(part('.ico-r')).display : null, solid: part('.ico-f') ? getComputedStyle(part('.ico-f')).display : null, fill: part('.ico-f') ? getComputedStyle(part('.ico-f')).fill : null}; };
           const hits = e => { const r = e.getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!t && e.contains(t); };
           const bar = document.querySelector('#game .tabs'), rail = document.querySelector('.side-rail');
           const items = rail ? [...rail.querySelectorAll('button')].map(b => ({name: b.textContent.trim(), shown: shown(b), hit: shown(b) && hits(b),
@@ -136,24 +136,24 @@ export async function runSideRailChecks({transform = (_p, text) => text, shotDir
         assert.equal(new Set(m.items.map(i => i.color)).size, 1, label + 'one colour for all three entries: ' + m.items.map(i => i.color));
         // The look is the bottom bar's key look (phone), with no plate anywhere: not behind the rail, not behind a key.
         assert.equal(m.rail.plate, 'rgba(0, 0, 0, 0)|none|none|0px', label + 'no panel behind the rail: ' + m.rail.plate);
-        assert.ok(m.items.every(i => i.plate.startsWith('rgba(0, 0, 0, 0)|none|none|0px')), label + 'no plate behind a key: ' + m.items.map(i => i.plate));
+        assert.deepEqual(m.items.map(i => i.plate), m.items.map(() => 'rgba(0, 0, 0, 0)|none|none|0px'), label + 'no plate behind a key: ' + m.items.map(i => i.plate));
         if (m.innerWidth <= 720) { // the phone layout: the bottom bar is the floating keys; from 721px the page nav is a strip with its own look
           const key = m.bottomKey;
           assert.ok(key, label + 'the bottom bar key to compare with exists');
           for (const i of m.items) assert.deepEqual({color: i.color, shadow: i.labelShadow, label: i.labelSize, icon: i.iconSize}, {color: key.color, shadow: key.labelShadow, label: key.labelSize, icon: key.iconSize}, label + i.name + ': colour, label shadow, label and icon size are the bottom keys\'');
         }
-        // Outline at rest; the pair is two different drawings (not one filled in by code).
-        assert.ok(m.items.every(i => i.pair && i.outline !== 'none' && i.solid === 'none'), label + 'each icon is a pair of drawings, outline shown at rest');
+        // r4 lobby-glass: the pair is two different drawings (not one filled in by code); at rest the solid glass silhouette (gradient fill) is shown, the outline is not.
+        assert.ok(m.items.every(i => i.pair && i.outline === 'none' && i.solid === 'inline' && i.fill === 'url("#uiGlassSolidA")'), label + 'each icon is a pair of drawings, the glass silhouette shown at rest: ' + m.items.map(i => [i.outline, i.solid, i.fill]));
         {
           await page.locator('.side-rail-item').last().scrollIntoViewIfNeeded(); // a short screen scrolls the rail
           const rect = await page.locator('.side-rail-item').last().boundingBox();
           await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2);
           await page.mouse.down();
           const pressed = (await probe()).items.at(-1);
-          assert.ok(pressed.outline === 'none' && pressed.solid !== 'none', label + 'a finger on the key turns its icon from outline to solid');
+          assert.ok(pressed.outline === 'none' && pressed.solid === 'inline' && pressed.fill === 'rgb(255, 255, 255)', label + 'a finger on the key turns its glass silhouette solid white');
           await page.mouse.move(rect.x - 120, rect.y + rect.height / 2); await page.mouse.up(); // released elsewhere: not a tap
           const released = (await probe()).items.at(-1);
-          assert.ok(released.outline !== 'none' && released.solid === 'none', label + 'released, it is an outline again');
+          assert.ok(released.outline === 'none' && released.solid === 'inline' && released.fill === 'url("#uiGlassSolidA")', label + 'released, it is the glass silhouette again');
         }
         if (shotDir) await page.screenshot({path: path.join(shotDir, `${vp.name}-lobby.png`)});
 

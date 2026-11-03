@@ -4,11 +4,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {registerHooks} from 'node:module';
-import {readFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import {ensureFreeMemory} from './lib/resource-wait.mjs';
 import {fileURLToPath} from 'node:url';
-import {runInNewContext} from 'node:vm';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const mutant = process.env.SVC_RACE_MUTANT;
@@ -36,7 +35,7 @@ if (mutant) {
 }
 const {ServiceEntrySession} = await import('../ops/ro-stack/dashboard/service-entry-session.mjs');
 const stateDelta = {setTimeout, clearTimeout};
-runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), stateDelta);
+loadDashboardCore({files: ['state-delta'], autoRequires: false, context: stateDelta});
 const commandId = '123e4567-e89b-42d3-a456-426614174000';
 const kinds = ['MERCHANT', 'REFINE', 'KAFRA', 'CARD_SYNTHESIS', 'JOB_CHANGE', 'AUCTION'];
 const store = () => {

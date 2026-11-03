@@ -1,9 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {runInNewContext} from 'node:vm';
 const busContext={setTimeout,clearTimeout};busContext.globalThis=busContext;
-runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js',import.meta.url),'utf8'),busContext);
+loadDashboardCore({files: ['state-delta'], autoRequires: false, context: busContext});
 const flush=async()=>{for(let n=0;n<10;n++)await new Promise(r=>setImmediate(r));};
 import {parseRefineCatalog,refineSnapshot,refinePayload,validateRefineIntent,parseRefineReceipt,refineReadbackReady} from '../ops/ro-stack/dashboard/refine-contract.mjs';
 import {RefineController} from '../ops/ro-stack/dashboard/refine-session.mjs';
@@ -13,6 +12,7 @@ import {CHAT_ACTIONS} from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
 import {VOICE_ACTION} from '../ops/ro-stack/dashboard/voice-message-contract.mjs';
 import {readRefineSnapshot} from '../ops/ro-stack/persistent-agent/refine-read-model.mjs';
 import {input,receipt,afterInput,commandId} from './fixtures/refine.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 const snapshot=()=>refineSnapshot(input());
 const intent=()=>{const s=snapshot();return refinePayload(s,s.items[0],s.items[0].options[0],false,s.services[0],commandId);};
 const pending=()=>({...intent(),charId:7,accountId:8});

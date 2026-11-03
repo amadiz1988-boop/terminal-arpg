@@ -7,7 +7,7 @@ const KEY = 'ghost-island.chat-dock.v1';
 const WHISPER = '密語內容-只該在打開後看到';
 const PUBLIC = '一般頻道訊息';
 // Independent source: DESIGN 6.3/6.4 numbers (bar 56px on phones, 60px on desktop; 44px touch targets; 60dvh cap).
-const PHONE = {w: 393, h: 805, insets: {top: 0, bottom: 34, left: 0, right: 0}, bar: 64};
+const PHONE = {w: 393, h: 805, insets: {top: 0, bottom: 34, left: 0, right: 0}, bar: 64, edge: 5}; // edge = --bottom-edge (R5: the bar sits 5px off the bottom, no Home inset)
 const DESK = {w: 1440, h: 900, insets: null, bar: 60};
 
 export async function chatDockChecks({transform} = {}) {
@@ -136,7 +136,7 @@ export async function chatDockChecks({transform} = {}) {
         Object.assign(window.__chatViewport, {height: innerHeight, offsetTop: 0}); visualViewport.dispatchEvent(new Event('resize'));
       });
       await page.waitForFunction(() => !document.body.classList.contains('chat-typing'));
-      assert.equal((await rect(page, '#chatDock')).bottom, PHONE.h - PHONE.bar - PHONE.insets.bottom, 'keyboard close restores bar anchor');
+      assert.equal((await rect(page, '#chatDock')).bottom, PHONE.h - PHONE.bar - PHONE.edge, 'keyboard close restores bar anchor');
       await page.context().close();
     }
 
@@ -269,7 +269,7 @@ export async function chatDockChecks({transform} = {}) {
     // 4. Phone edges: flush left/right, sitting on the bar, 44px targets, 60dvh cap; typing drops to the Home bar.
     {
       const page = await open(PHONE);
-      const barTop = PHONE.h - PHONE.bar - PHONE.insets.bottom;
+      const barTop = PHONE.h - PHONE.bar - PHONE.edge;
       const icon = await rect(page, '#chatDockToggle');
       assert.equal(icon.left, 4, 'icon 4px from the left edge');
       assert.equal(icon.bottom, barTop - 8, 'icon rests 8px above the bar');

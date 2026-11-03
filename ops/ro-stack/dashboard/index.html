@@ -42,6 +42,7 @@
     <link rel="stylesheet" href="/odin-eye.css" />
   </head>
   <body>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><linearGradient id="uiGlassSolidA" gradientUnits="userSpaceOnUse" x1="0" y1="24" x2="0" y2="232"><stop offset="0" stop-color="#fff" stop-opacity="0.86"/><stop offset="0.5" stop-color="#f2f6fb" stop-opacity="0.76"/><stop offset="1" stop-color="#dfe6ef" stop-opacity="0.66"/></linearGradient><linearGradient id="uiGlassSolidAChat" gradientUnits="userSpaceOnUse" x1="0" y1="5" x2="0" y2="20"><stop offset="0" stop-color="#fff" stop-opacity="0.86"/><stop offset="0.5" stop-color="#f2f6fb" stop-opacity="0.76"/><stop offset="1" stop-color="#dfe6ef" stop-opacity="0.66"/></linearGradient></defs></svg>
     <section id="auth" class="auth">
       <button
         id="authAudio"
@@ -290,11 +291,11 @@
         </div>
         <div class="top-bar-chips">
           <div class="top-bar-row">
+            <button id="topBarZeny" class="top-bar-chip top-bar-zeny glass-pane" type="button" aria-expanded="false" title="Zeny（點一下看完整數字）">—</button>
             <p id="topBarVitals" class="top-bar-chip top-bar-vitals glass-pane" aria-label="角色數值">
               <span class="top-bar-hp">HP <b id="topBarHp">—</b></span>
               <span class="top-bar-sp">SP <b id="topBarSp">—</b></span>
             </p>
-            <button id="topBarZeny" class="top-bar-chip top-bar-zeny glass-pane" type="button" aria-expanded="false" title="Zeny（點一下看完整數字）">—</button>
             <span id="topBarTokens" class="top-bar-chip top-bar-tokens glass-pane" title="轉蛋代幣" aria-label="轉蛋代幣" hidden><b id="topBarTokenCount">—</b></span>
           </div>
           <button id="topBarExp" class="top-bar-chip top-bar-exp glass-pane" type="button" aria-label="等級與經驗" aria-expanded="false">

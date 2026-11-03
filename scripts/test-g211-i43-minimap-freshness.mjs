@@ -14,6 +14,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 import { full, delta } from './g211-notify-fixtures.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const read = (file) => readFileSync(new URL(`../ops/ro-stack/dashboard/${file}`, import.meta.url), 'utf8');
 const app = read('app.js');
@@ -75,8 +76,7 @@ function rig() {
     },
   });
   c.globalThis = c; c.window = c; // a browser: window === globalThis (minimap-presence.js installs on window)
-  vm.runInContext(read('state-delta.js'), c, { filename: 'state-delta.js' });
-  vm.runInContext(read('state-delta-view.js'), c, { filename: 'state-delta-view.js' });
+  loadDashboardCore({files: ['state-delta', 'state-delta-view'], autoRequires: false, context: c});
   vm.runInContext(read('minimap-presence.js'), c, { filename: 'minimap-presence.js' });
   assert.equal(typeof c.minimapPresence?.playerStaleThresholdMs, 'function', 'the real minimap presence helpers are installed');
   vm.runInContext(`var StateDelta = globalThis.StateDelta;

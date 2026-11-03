@@ -8,11 +8,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { randomUUID } from 'node:crypto';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const dash = (name) => readFileSync(new URL(`../ops/ro-stack/dashboard/${name}`, import.meta.url), 'utf8');
 const context = { setTimeout, clearTimeout, AbortController, console };
 context.globalThis = context;
-for (const file of ['state-delta.js', 'state-delta-view.js', 'command-tracking.js', 'state-delta-commands.js']) runInNewContext(dash(file), context);
+loadDashboardCore({files: ['state-delta', 'state-delta-view', 'command-tracking', 'state-delta-commands'], autoRequires: false, context: context});
 const app = (process.env.APP ? readFileSync(process.env.APP, 'utf8') : dash('app.js')).replaceAll('\r\n', '\n');
 function seam(start, end) {
   const a = app.indexOf(start), b = app.indexOf(end, a + start.length);
