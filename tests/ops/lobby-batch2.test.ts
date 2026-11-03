@@ -149,6 +149,7 @@ describe.each(ROWS)('$name ($id, $group)', ({id, name, showId, group}) => {
       expect(frames, 'envy idle: exactly one representative frame is recorded').toHaveLength(1);
       // Independent source: the v4 measurement delivery selected t=0 (zero-based frame 0).
       expect(frames![0], 'envy idle: representative frame location').toMatchObject({atSeconds: 0, frameIndex: 0});
+      expect(frames![0].sha256, 'envy idle: representative frame SHA-256 is present').toBeTypeOf('string');
       expect(frames![0].sha256, 'envy idle: representative frame SHA-256').toMatch(/^[a-f0-9]{64}$/);
       expect(entry.idle.sourceSha256).toBe(frames![0].sha256);
     } else expect(entry.idle.sourceSha256).toBe(sha(png(`npcs/${id}/idle.png`).bytes));
