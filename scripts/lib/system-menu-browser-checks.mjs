@@ -3,9 +3,8 @@
 // production handlers (the logout click, setServices as the Native push calls it), never through the menu module.
 // Expected numbers come from the task (44px tap area, flush left/right, Esc / outside tap closes) and DESIGN 6.3, not from the code under test.
 import assert from 'node:assert/strict';
-import {ANDROID, DESKTOP, PHONE, openPage, startServer} from './top-bar-browser-checks.mjs';
-import {createRequire} from 'node:module';
-const require = createRequire(import.meta.url), {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+import {ANDROID, DESKTOP, PHONE, openPage} from './top-bar-browser-checks.mjs';
+import {createDashboardFixture} from './dashboard-browser-fixture.mjs';
 
 const SUBTABS = ['聲音', '戰鬥顯示', '介面／主題', '寵物', '帳號', '伺服器'];
 const TAP = 44;
@@ -20,10 +19,8 @@ const tapTargets = page => page.evaluate(() => [...document.querySelectorAll('#t
   .filter(el => el.getClientRects().length).map(el => ({id: el.id || el.textContent.trim(), height: el.getBoundingClientRect().height})));
 
 export async function systemMenuChecks({transform} = {}) {
-  const server = await startServer(transform);
-  let browser;
+  const fixture = await createDashboardFixture(transform), {server, browser} = fixture;
   try {
-    browser = await chromium.launch();
     const phone = await openPage(browser, server, PHONE);
     const requests = [];
     await phone.route('**/api/**', route => { requests.push(`${route.request().method()} ${new URL(route.request().url()).pathname}`); return route.fulfill({status: 200, contentType: 'application/json', body: '{}'}); });
@@ -117,8 +114,6 @@ export async function systemMenuChecks({transform} = {}) {
       }
       await page.close();
     }
-  } finally {
-    try { await browser?.close(); }
-    finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
-  }
+  } catch (error) { fixture.report(error); throw error; }
+  finally { await fixture.close(); }
 }

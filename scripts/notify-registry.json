@@ -257,6 +257,8 @@
   ],
   "added": [
     "scripts/test-auction-watch-param.mjs",
+    "scripts/test-browser-fixture-mutations.mjs",
+    "scripts/test-browser-fixture.mjs",
     "scripts/test-g211-account-viewer-takeover-mutations.mjs",
     "scripts/test-g211-account-viewer-takeover.mjs",
     "scripts/test-lobby-sins-chest.mjs",

@@ -2,14 +2,7 @@
 // (no backend, database, Native or player account). `transform(path, text)` lets the mutation test serve altered
 // bytes from memory; nothing is written to the product directory.
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import http from 'node:http';
-import path from 'node:path';
-import {createRequire} from 'node:module';
-import {auctionAssetHtml} from '../../ops/ro-stack/auction-media.mjs';
-const require = createRequire(import.meta.url), {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
-const dash = path.resolve(import.meta.dirname, '../../ops/ro-stack/dashboard');
-const types = {'.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json'};
+import {createDashboardFixture} from './dashboard-browser-fixture.mjs';
 const KEY = 'ghost-island.chat-dock.v1';
 const WHISPER = '密語內容-只該在打開後看到';
 const PUBLIC = '一般頻道訊息';
@@ -17,23 +10,9 @@ const PUBLIC = '一般頻道訊息';
 const PHONE = {w: 393, h: 805, insets: {top: 0, bottom: 34, left: 0, right: 0}, bar: 64};
 const DESK = {w: 1440, h: 900, insets: null, bar: 60};
 
-function serve(transform) {
-  const server = http.createServer((req, res) => {
-    const p = decodeURIComponent(new URL(req.url, 'http://x').pathname), name = p === '/' ? 'index.html' : p.slice(1), f = path.join(dash, name);
-    if (!f.startsWith(dash) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end(); }
-    const type = types[path.extname(f)] || 'application/octet-stream';
-    res.writeHead(200, {'content-type': type});
-    if (name !== 'index.html' && (!transform || !/\.(html|css|m?js)$/.test(f))) return fs.createReadStream(f).pipe(res);
-    const content = fs.readFileSync(f, 'utf8'), configured = name === 'index.html' ? auctionAssetHtml(content).toString() : content;
-    res.end(transform ? transform(name, configured) : configured);
-  }).listen(0, '127.0.0.1');
-  return new Promise(resolve => server.once('listening', () => resolve(server)));
-}
 export async function chatDockChecks({transform} = {}) {
-  const server = await serve(transform), url = `http://127.0.0.1:${server.address().port}/`;
-  let browser;
+  const fixture = await createDashboardFixture(transform), {server, browser} = fixture, url = `http://127.0.0.1:${server.address().port}/`;
   try {
-    browser = await chromium.launch();
     // A fresh context per scenario: localStorage is the remembered state under test.
     const open = async (env) => {
       const ctx = await browser.newContext({viewport: {width: env.w, height: env.h}, isMobile: env === PHONE || !!env.insets, hasTouch: env === PHONE});
@@ -413,8 +392,6 @@ export async function chatDockChecks({transform} = {}) {
       }
       assert.equal(failures.length, 0, failures.join('\n'));
     }
-  } finally {
-    try { await browser?.close(); }
-    finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
-  }
+  } catch (error) { fixture.report(error); throw error; }
+  finally { await fixture.close(); }
 }

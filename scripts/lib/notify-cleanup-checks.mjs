@@ -91,7 +91,8 @@ export function registerNotifyCleanupChecks(test) {
           };
           registerHooks({load(url, context, next) {
             const loaded = next(url, context);
-            if (url !== target) return loaded;
+            const acquisition = ${JSON.stringify(fixture)} ? target : new URL('./dashboard-browser-fixture.mjs', target).href;
+            if (url !== acquisition) return loaded;
             let source = String(loaded.source).replaceAll('chromium.launch(', 'globalThis.__cleanupLaunch(');
             // Film generation precedes the lifecycle under test and is not needed to acquire a listener.
             source = source.replace('const films = await ensureSubjectFilms(mediaDir, {subjects});', 'const films = {};');

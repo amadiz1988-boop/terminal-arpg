@@ -17,6 +17,8 @@
     "scripts/test-admin-game-cli.mjs",
     "scripts/test-auction-watch-param.mjs",
     "scripts/test-auto-farm-browser-state-reconciliation.mjs",
+    "scripts/test-browser-fixture-mutations.mjs",
+    "scripts/test-browser-fixture.mjs",
     "scripts/test-character-backup-adapter.mjs",
     "scripts/test-character-backup-audit7172-mutations.mjs",
     "scripts/test-character-backup-audit7172.mjs",
