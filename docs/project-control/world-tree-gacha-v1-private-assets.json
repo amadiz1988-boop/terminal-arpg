@@ -1,8 +1,8 @@
 {
  "schema": "world-tree-gacha-private-assets/1",
  "source": "User-approved private assets (AI-generated films/frames, RO Client icons). Not for public Git.",
- "fileCount": 2935,
- "totalBytes": 27020561,
+ "fileCount": 2938,
+ "totalBytes": 30454334,
  "files": [
   {
    "path": "exchange/films/exchange-zerofuku-papiyas-poster.jpg",
@@ -60,9 +60,19 @@
    "sha256": "6010dd069b1dba855b7db9f8a726dcfb69704f9c187f5876b1d5941a7d94a625"
   },
   {
+   "path": "gods/films/god-5-ebisu-poster-r2.jpg",
+   "bytes": 336154,
+   "sha256": "98be351c840947d668144e372120503467f9d5a94afd9641a51d3bbf6b305818"
+  },
+  {
    "path": "gods/films/god-5-ebisu-poster.jpg",
    "bytes": 336713,
    "sha256": "c838eddb8b8f5fd6215d065b00918cd6b1e0f940dcfa3a246e6e6d3560db879e"
+  },
+  {
+   "path": "gods/films/god-5-ebisu-r2.mp4",
+   "bytes": 3093317,
+   "sha256": "9371c90dd50710004197e0808f12f737fe99a74a517b576c42d259744d6f6034"
   },
   {
    "path": "gods/films/god-5-ebisu.mp4",
@@ -14668,6 +14678,11 @@
    "path": "gods/item-icons/gacha-currency.png",
    "bytes": 889458,
    "sha256": "2d8e62dbf3f0b2eb8407bc4174af7ac9dab4abc06e30f6fe40cc77d921885b26"
+  },
+  {
+   "path": "gods/manifest-r2.json",
+   "bytes": 4302,
+   "sha256": "77094b2c4cf5e4a812d60bda6a96cd9a4656646bb1648300e446a524b3e64d46"
   },
   {
    "path": "gods/manifest.json",

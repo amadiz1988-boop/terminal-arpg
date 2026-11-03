@@ -79,6 +79,7 @@
     "scripts/test-g211-f156-aux-position-retire.mjs",
     "scripts/test-g211-fix6-standalone-mutations.mjs",
     "scripts/test-g211-g6-terminal-guard.mjs",
+    "scripts/test-g211-gacha-ebisu-r2.mjs",
     "scripts/test-g211-gacha-fill.mjs",
     "scripts/test-g211-gacha-fill2-invisible.mjs",
     "scripts/test-g211-gacha-fill2.mjs",
