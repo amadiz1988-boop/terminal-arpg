@@ -554,15 +554,18 @@
     "stale_revision",
     "storage_error"
    ],
-   "resultFrame": false,
+   "resultFrame": true,
    "approx": true,
    "terminalWriters": [],
    "terminalStates": [],
    "terminalFixture": {
-    "status": "legacy",
-    "reason": "no-native-result",
-    "owner": "N-RESULT",
-    "until": "2026-11-02"
+    "status": "wired",
+    "handler": "src/map/persistent_agent_service_auction.cpp::process_auction_cancel",
+    "driver": "tools/pa-command-contract/test-auction-terminal.py",
+    "cases": {
+     "CONFIRMED": "test_auction_cancel_terminal",
+     "REJECTED": "test_auction_cancel_terminal"
+    }
    }
   },
   "auction_mail_prune": {
@@ -577,15 +580,18 @@
    "codes": [
     "invalid_payload"
    ],
-   "resultFrame": false,
+   "resultFrame": true,
    "approx": true,
    "terminalWriters": [],
    "terminalStates": [],
    "terminalFixture": {
-    "status": "legacy",
-    "reason": "no-native-result",
-    "owner": "N-RESULT",
-    "until": "2026-11-02"
+    "status": "wired",
+    "handler": "src/map/persistent_agent_service_auction.cpp::process_auction_mail_prune",
+    "driver": "tools/pa-command-contract/test-auction-terminal.py",
+    "cases": {
+     "CONFIRMED": "test_auction_mail_prune_terminal",
+     "REJECTED": "test_auction_mail_prune_terminal"
+    }
    }
   },
   "auction_order_cancel": {
@@ -701,15 +707,18 @@
     "stale_revision",
     "storage_error"
    ],
-   "resultFrame": false,
+   "resultFrame": true,
    "approx": true,
    "terminalWriters": [],
    "terminalStates": [],
    "terminalFixture": {
-    "status": "legacy",
-    "reason": "no-native-result",
-    "owner": "N-RESULT",
-    "until": "2026-11-02"
+    "status": "wired",
+    "handler": "src/map/persistent_agent_service_auction.cpp::process_auction_cancel",
+    "driver": "tools/pa-command-contract/test-auction-terminal.py",
+    "cases": {
+     "CONFIRMED": "test_auction_cancel_terminal",
+     "REJECTED": "test_auction_cancel_terminal"
+    }
    }
   },
   "cancel_task": {
@@ -3263,15 +3272,18 @@
     "STALE_INVENTORY_GENERATION",
     "STALE_INVENTORY_SLOT"
    ],
-   "resultFrame": false,
+   "resultFrame": true,
    "approx": true,
    "terminalWriters": [],
    "terminalStates": [],
    "terminalFixture": {
-    "status": "legacy",
-    "reason": "no-native-result",
-    "owner": "N-RESULT",
-    "until": "2026-11-02"
+    "status": "wired",
+    "handler": "src/map/persistent_agent_service_auction.cpp::process_auction_service",
+    "driver": "tools/pa-command-contract/test-auction-terminal.py",
+    "cases": {
+     "CONFIRMED": "test_auction_service_terminal",
+     "REJECTED": "test_auction_service_terminal"
+    }
    }
   },
   "service_auction_list": {
@@ -3379,15 +3391,18 @@
     "STALE_INVENTORY_GENERATION",
     "STALE_INVENTORY_SLOT"
    ],
-   "resultFrame": false,
+   "resultFrame": true,
    "approx": true,
    "terminalWriters": [],
    "terminalStates": [],
    "terminalFixture": {
-    "status": "legacy",
-    "reason": "no-native-result",
-    "owner": "N-RESULT",
-    "until": "2026-11-02"
+    "status": "wired",
+    "handler": "src/map/persistent_agent_service_auction.cpp::process_auction_service",
+    "driver": "tools/pa-command-contract/test-auction-terminal.py",
+    "cases": {
+     "CONFIRMED": "test_auction_service_terminal",
+     "REJECTED": "test_auction_service_terminal"
+    }
    }
   },
   "service_auction_order_create": {
@@ -3495,15 +3510,18 @@
     "STALE_INVENTORY_GENERATION",
     "STALE_INVENTORY_SLOT"
    ],
-   "resultFrame": false,
+   "resultFrame": true,
    "approx": true,
    "terminalWriters": [],
    "terminalStates": [],
    "terminalFixture": {
-    "status": "legacy",
-    "reason": "no-native-result",
-    "owner": "N-RESULT",
-    "until": "2026-11-02"
+    "status": "wired",
+    "handler": "src/map/persistent_agent_service_auction.cpp::process_auction_service",
+    "driver": "tools/pa-command-contract/test-auction-terminal.py",
+    "cases": {
+     "CONFIRMED": "test_auction_service_terminal",
+     "REJECTED": "test_auction_service_terminal"
+    }
    }
   },
   "service_auction_order_fill": {
@@ -3611,15 +3629,18 @@
     "STALE_INVENTORY_GENERATION",
     "STALE_INVENTORY_SLOT"
    ],
-   "resultFrame": false,
+   "resultFrame": true,
    "approx": true,
    "terminalWriters": [],
    "terminalStates": [],
    "terminalFixture": {
-    "status": "legacy",
-    "reason": "no-native-result",
-    "owner": "N-RESULT",
-    "until": "2026-11-02"
+    "status": "wired",
+    "handler": "src/map/persistent_agent_service_auction.cpp::process_auction_service",
+    "driver": "tools/pa-command-contract/test-auction-terminal.py",
+    "cases": {
+     "CONFIRMED": "test_auction_service_terminal",
+     "REJECTED": "test_auction_service_terminal"
+    }
    }
   },
   "service_card_synthesis": {
@@ -4363,15 +4384,18 @@
     "STALE_INVENTORY_GENERATION",
     "STALE_INVENTORY_SLOT"
    ],
-   "resultFrame": false,
+   "resultFrame": true,
    "approx": true,
    "terminalWriters": [],
    "terminalStates": [],
    "terminalFixture": {
-    "status": "legacy",
-    "reason": "no-native-result",
-    "owner": "N-RESULT",
-    "until": "2026-11-02"
+    "status": "wired",
+    "handler": "src/map/persistent_agent_service_auction.cpp::process_auction_service",
+    "driver": "tools/pa-command-contract/test-auction-terminal.py",
+    "cases": {
+     "CONFIRMED": "test_auction_service_terminal",
+     "REJECTED": "test_auction_service_terminal"
+    }
    }
   },
   "service_refine_item": {
@@ -8601,9 +8625,6 @@
  "legacyTerminalFixtures": [
   "allocate_skill_point",
   "allocate_stat_point",
-  "auction_cancel",
-  "auction_mail_prune",
-  "auction_order_cancel",
   "cancel_task",
   "card_insert",
   "claim_agent",
@@ -8621,16 +8642,11 @@
   "reset_character_stat",
   "resume_paid_farm_switch",
   "run_server_command",
-  "service_auction_buy",
-  "service_auction_list",
-  "service_auction_order_create",
-  "service_auction_order_fill",
   "service_card_synthesis",
   "service_enter",
   "service_gacha_draw",
   "service_gacha_redeem",
   "service_job_change",
-  "service_mail_claim",
   "service_refine_item",
   "service_save_point",
   "service_shop_buy",

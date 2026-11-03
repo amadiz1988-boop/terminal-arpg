@@ -2,16 +2,18 @@
 // C2 (Native pushes a frame for every terminal state): every terminal writer Native lists (command-actions.json terminalSites and each
 // action's terminalWriters) is an exit call site in result-sites sites[] (the exit pushes the frame) or a writers[] entry with a notifier.
 // A writer without a notifier is a gap; Native must mark it legacy and the c2-terminal-push group exists exactly while a gap exists.
+// On the current pin C2 is decided only by writers[]; sites[] protects only hunt_admit through the film check, not the other 35 sites.
 // Film: sites[].stage is the proof of a travel exit; actions[].stages is a call-graph approximation (approx:true) and is never used.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import actions from '../docs/g211/native-contract/command-actions.json' with { type: 'json' };
+import results from '../docs/g211/native-contract/result-sites.json' with { type: 'json' };
 import { COMMAND_TABLE } from '../ops/ro-stack/command-table.mjs';
 import { CODE_GROUPS } from './g211-tt/registers.mjs';
 
-const dir = new URL('../docs/g211/native-contract/', import.meta.url);
-const read = name => JSON.parse(readFileSync(new URL(name, dir), 'utf8'));
-const pinned = () => ({ actions: read('command-actions.json'), results: read('result-sites.json') });
+const pinned = () => ({ actions, results });
 
 // Web action -> the Native exit call sites (sites[].source) that carry its travel stage. Native's actions[].stages is empty for
 // start_farm/service_enter and approximate for the rest, so the page side names the exits itself. A wired film row needs an entry
@@ -27,7 +29,7 @@ export function checkC2({ actions, results }, groups = CODE_GROUPS) {
   const terminal = new Set(actions.terminalSites.map(site => site.source));
   for (const entry of Object.values(actions.actions)) for (const source of entry.terminalWriters ?? []) terminal.add(source);
   const gaps = [];
-  for (const source of [...terminal].sort()) {
+  for (const source of [...terminal].sort((a, b) => a.localeCompare(b))) {
     if (exitSources.has(source)) continue;
     const writer = writers.get(source);
     if (!writer) { failures.push(`C2_NO_RESULT_SITE:${source} writes a terminal state but is neither an exit site nor a writer in result-sites.json`); continue; }
@@ -57,6 +59,47 @@ export function checkFilm({ results }, table = COMMAND_TABLE, filmExits = FILM_E
 }
 
 const clone = value => JSON.parse(JSON.stringify(value));
+
+test('hunt resultFrame=true iff farm.start has no N reason', () => {
+  const farm = COMMAND_TABLE.find(row => row.id === 'farm.start');
+  assert.ok(farm, 'farm.start must remain in the command table');
+  assert.equal(farm.native, 'hunt');
+  assert.equal(actions.actions.hunt.resultFrame === true, !farm.legacy.includes('no-native-result'),
+    'HUNT_RESULT_FRAME: hunt resultFrame=true iff farm.start has no N reason');
+});
+
+test('hunt mutants: lost resultFrame or a stale N reason are red in both directions', { timeout: 30000 }, () => {
+  const mutants = [
+    { name: 'resultFrame true -> false', target: '/docs/g211/native-contract/command-actions.json',
+      change: `const data = JSON.parse(String(result.source));
+        if (data.actions.hunt.resultFrame !== true) throw Error('MUTATION_ANCHOR');
+        data.actions.hunt.resultFrame = false;
+        return {...result, source: JSON.stringify(data)};` },
+    { name: 'farm.start N restored while resultFrame=true', target: '/ops/ro-stack/command-table.mjs',
+      change: `const source = String(result.source);
+        const from = "'farm.start', 'POST', '/api/automation', { action: 'start' }, 'native', 'hunt', 'F110', 'W-HUNT', '11-06', [W, R, G]";
+        if (source.split(from).length !== 2) throw Error('MUTATION_ANCHOR');
+        return {...result, source: source.replace(from, from.slice(0, -1) + ', N]')};` },
+  ];
+  for (const mutant of mutants) {
+    const hook = `import {registerHooks} from 'node:module';
+      registerHooks({load(url, context, next) { const result = next(url, context);
+        if (url.endsWith(${JSON.stringify(mutant.target)})) { ${mutant.change} }
+        return result;
+      }});`;
+    const child = spawnSync(process.execPath, ['--max-old-space-size=512', '--import',
+      `data:text/javascript,${encodeURIComponent(hook)}`, '--test', '--test-timeout=10000',
+      '--test-name-pattern=^hunt resultFrame=true iff', fileURLToPath(import.meta.url)],
+    { encoding: 'utf8', timeout: 15000, maxBuffer: 1024 * 1024,
+      env: Object.fromEntries(Object.entries(process.env).filter(([key]) => key !== 'NODE_TEST_CONTEXT')) });
+    const output = child.stdout + child.stderr;
+    assert.ifError(child.error);
+    assert.equal(child.status, 1, `${mutant.name}: ${output}`);
+    assert.match(output, /HUNT_RESULT_FRAME:/, `${mutant.name} must fail the semantic assertion, not a pin hash check`);
+    assert.doesNotMatch(output, /MUTATION_ANCHOR/);
+    console.log(`KILLED ${mutant.name}: rc=${child.status} HUNT_RESULT_FRAME`);
+  }
+});
 
 test('C2: every Native terminal writer is a result site or notifies; c2-terminal-push exists exactly while a writer pushes no frame', () => {
   const { failures, gaps } = checkC2(pinned());
