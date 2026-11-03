@@ -261,6 +261,7 @@
     "scripts/test-browser-fixture.mjs",
     "scripts/test-g211-account-viewer-takeover-mutations.mjs",
     "scripts/test-g211-account-viewer-takeover.mjs",
+    "scripts/test-g211-storage-reason-text.mjs",
     "scripts/test-lobby-sins-chest.mjs",
     "scripts/test-pa-command-hint-mutations.mjs",
     "scripts/test-pa-command-hint.mjs",
