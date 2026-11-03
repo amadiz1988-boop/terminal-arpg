@@ -13,6 +13,7 @@ import {ReasonText} from '../ops/ro-stack/dashboard/reason-text.generated.mjs';
 import {snapshot as kafraSnapshot,syntheticTransfer} from './kafra-test-data.mjs';
 import {refineSnapshot} from '../ops/ro-stack/dashboard/refine-contract.mjs';
 import {input as refineInput} from './fixtures/refine.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 const id='11111111-2222-4333-8444-555555555555';
 const flush=async()=>{for(let n=0;n<8;n++)await new Promise(resolve=>setImmediate(resolve));};
 const deferred=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});return{promise,resolve,reject};};
@@ -20,7 +21,7 @@ const reply=(data,status=200)=>({ok:status<400,status,json:async()=>data});
 const tracked=promise=>{const s={done:false};promise.then(value=>Object.assign(s,{done:true,value}),error=>Object.assign(s,{done:true,error}));return s;};
 function storage(){const values=new Map();return{values,getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};}
 function busRig(){const ctx={AbortController,console,setTimeout,clearTimeout};ctx.globalThis=ctx;
-  runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js',import.meta.url),'utf8'),ctx);
+  loadDashboardCore({files: ['state-delta'], autoRequires: false, context: ctx});
   const timers=new Map();let serial=0;
   const bus=ctx.StateDelta.createCommandBus({setTimer:(fn,ms)=>{timers.set(++serial,{fn,ms});return serial;},clearTimer:k=>timers.delete(k)});
   return{bus,timers};}

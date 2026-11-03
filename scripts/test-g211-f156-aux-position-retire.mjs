@@ -9,8 +9,9 @@ import {PaNotifyRelay} from '../ops/ro-stack/pa-notify-relay.mjs';
 import {FakeTransport, full} from './g211-notify-fixtures.mjs';
 import {createPushReadModel} from '../ops/ro-stack/dashboard-push-read-model.mjs';
 import {connectServicePush} from '../ops/ro-stack/dashboard/service-push.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 const {StateSseBroker} = await import('../ops/ro-stack/state-sse.mjs');
-await import('../ops/ro-stack/dashboard/state-delta.js'); // classic script: sets globalThis.StateDelta (module import so the mutation hook can see it)
+loadDashboardCore({files: ['state-delta'], autoRequires: false, mode: 'process-global'}); // classic script: sets globalThis.StateDelta (module import so the mutation hook can see it)
 const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 // Wait for a condition (polled every 5 ms, bounded) instead of a fixed delay.
 const until = async (condition, what, limitMs = 5000) => {

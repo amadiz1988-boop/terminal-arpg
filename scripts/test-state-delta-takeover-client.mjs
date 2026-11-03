@@ -3,13 +3,12 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import vm from 'node:vm';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const context = { setTimeout, clearTimeout };
 context.globalThis = context;
-vm.runInNewContext(read('../ops/ro-stack/dashboard/state-delta.js'), context);
-vm.runInNewContext(read('../ops/ro-stack/dashboard/state-delta-view.js'), context);
+loadDashboardCore({files: ['state-delta', 'state-delta-view'], autoRequires: false, context: context});
 const { createLabelHold, createDeltaClient, createStreamSession } = context.StateDelta;
 const plain = (value) => JSON.parse(JSON.stringify(value));
 

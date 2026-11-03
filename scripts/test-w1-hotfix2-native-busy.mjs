@@ -22,8 +22,9 @@ import { W1_ACTION, buildW1CommandPayload } from '../ops/ro-stack/persistent-age
 import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit, runWithHandlerNativeWaitContext }
   from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 import { createCommandAdmission } from '../ops/ro-stack/command-admission.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
-await import('../ops/ro-stack/dashboard/supply-travel-guard.js');
+loadDashboardCore({files: ['supply-travel-guard'], mode: 'process-global'});
 const { isSupplyTravelBlocked, isSupplyTownTravelBlocked, SUPPLY_TRAVEL_BLOCKED_TEXT } = globalThis.SupplyTravelGuard;
 
 const unhandled = [];

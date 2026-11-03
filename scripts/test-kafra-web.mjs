@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 const busContext={setTimeout,clearTimeout};busContext.globalThis=busContext;
-runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js',import.meta.url),'utf8'),busContext);
+loadDashboardCore({files: ['state-delta'], autoRequires: false, context: busContext});
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { createHash, randomUUID } from 'node:crypto';
@@ -17,6 +17,7 @@ import { createCommandGate, commandWriteGrant } from '../ops/ro-stack/command-ga
 import { enqueueCommand } from '../ops/ro-stack/command-queue-writer.mjs';
 import { activeRequestIntent } from '../ops/ro-stack/command-request-intent.mjs';
 import { buildCommandView, createCommandResultPush, commandViewSql } from '../ops/ro-stack/command-result-push.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 const store = () => { const m = new Map(); return { getItem: k => m.get(k), setItem: (k,v) => m.set(k,v), removeItem: k => m.delete(k) }; };
 function intent(s, op = 'DEPOSIT') { return kafraCommandPayload(s, (op === 'DEPOSIT' ? s.inventory : s.storage)[1], op, 2, commandId); }
 test('Kafra surface preserves terminal transaction details over snapshot availability reasons', () => {

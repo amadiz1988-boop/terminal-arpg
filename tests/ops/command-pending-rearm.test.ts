@@ -4,6 +4,7 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import {browserRecoveryFixture} from '../../scripts/lib/browser-recovery-fixture.mjs';
 import {pendingRearmScenario} from '../../scripts/lib/pending-rearm-scenario.mjs';
+import {loadDashboardCore} from '../../scripts/lib/load-dashboard-core.mjs';
 
 // J-D3 prerequisite, prompt.txt:7-18 / T1-WEB-EVIDENCE §3: a nonterminal durable read keeps an obligation,
 // not a timer. Only the next accepted full/gone or an existing C8 event can read it again, for every action.
@@ -219,7 +220,7 @@ function wireStream(h: ReturnType<typeof browser>) {
     emit(type: string, data: object) {this.listeners.get(type)!({data: JSON.stringify(data)});}
   }
   const c = h.c;
-  vm.runInContext(readFileSync('ops/ro-stack/dashboard/state-delta-view.js', 'utf8'), c);
+  loadDashboardCore({files: ['state-delta-view'], autoRequires: false, context: c});
   Object.assign(c, {EventSource: Source, document: {hidden: false}, lastState: {character: {charId: 7}},
     stateStream: null, stateStreamInterest: null, stateStreamSeenAt: 0, stateStreamSeenStream: null,
     webViewerId: 'gone-rearm', inventoryLoading: false, pushApplyFailed: false,

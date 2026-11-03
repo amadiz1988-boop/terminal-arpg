@@ -4,6 +4,7 @@ import vm from 'node:vm';
 import { resolveItemAsset } from '../../ops/ro-stack/ro-asset-resolver.mjs';
 import { MERCHANT_CATEGORIES, projectMerchantCategory } from '../../ops/ro-stack/merchant-category-projection.mjs';
 import { categoryFixture } from '../../scripts/fixtures/merchant-category.mjs';
+import {loadDashboardCore} from '../../scripts/lib/load-dashboard-core.mjs';
 
 const read = (file: string) => readFileSync(new URL(file, import.meta.url), 'utf8');
 const items = JSON.parse(read('../../docs/ro-asset-index/items.json')).entries;
@@ -56,7 +57,7 @@ describe('Q10 merchant product identity, not sprite identity', () => {
       window: {}, console: { debug() {} }, AbortController, setTimeout, clearTimeout,
       fetch: async () => ({ ok: true, status: 200, json: async () => payload }),
     });
-    vm.runInContext(read('../../ops/ro-stack/dashboard/command-tracking.js'), context);
+    loadDashboardCore({files: ['command-tracking'], context: context});
     vm.runInContext(read('../../ops/ro-stack/dashboard/ro-asset-resolver.js'), context);
     const resolver = context.window.roAssetResolver;
     await resolver.load(true);

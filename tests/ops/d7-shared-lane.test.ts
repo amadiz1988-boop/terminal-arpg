@@ -3,6 +3,7 @@ import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { runClassicAppInContext } from '../../scripts/lib/classic-app-fixture.mjs';
+import {loadDashboardCore} from '../../scripts/lib/load-dashboard-core.mjs';
 
 const dash = (name: string) => readFileSync(new URL(`../../ops/ro-stack/dashboard/${name}`, import.meta.url), 'utf8');
 const app = dash('app.js');
@@ -37,7 +38,7 @@ function rig() {
     }),
   });
   c.globalThis = c;
-  for (const name of ['state-delta.js', 'state-delta-view.js', 'state-delta-commands.js']) vm.runInContext(dash(name), c);
+  loadDashboardCore({files: ['state-delta', 'state-delta-view', 'state-delta-commands'], autoRequires: false, context: c});
   runClassicAppInContext(`
     let lastState = { character: { charId: 7 }, derived: {
       str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1, statusPoint: 100,

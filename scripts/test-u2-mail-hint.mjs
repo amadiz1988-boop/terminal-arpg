@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {registerHooks} from 'node:module';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 // Service travel/film is outside mail consumption; all four mail modules stay real.
 registerHooks({load(url, context, nextLoad) {
@@ -68,7 +69,7 @@ function rig(t, {panel = false, auction = false} = {}) {
 }
 
 test('U2 in-flight hints merge into exactly one trailing read without a timer or loop', async t => {
-  const h = rig(t, {panel: true}); await import('../ops/ro-stack/dashboard/command-tracking.js'); await h.load(); h.open(true);
+  const h = rig(t, {panel: true}); loadDashboardCore({files: ['command-tracking'], mode: 'process-global'}); await h.load(); h.open(true);
   const pending = [];
   h.read(() => new Promise(resolve => pending.push(resolve)));
   h.clickMail(); await flush(); assert.equal(h.requests.length, 1);
@@ -87,7 +88,7 @@ test('U2 in-flight hints merge into exactly one trailing read without a timer or
 });
 
 for (const ended of ['closed', 'hidden', 'pagehide', 'writer']) test(`U2 dirty hint cannot follow a load after ${ended}`, async t => {
-  const h = rig(t, {panel: true}); await import('../ops/ro-stack/dashboard/command-tracking.js'); await h.load(); h.open(true);
+  const h = rig(t, {panel: true}); loadDashboardCore({files: ['command-tracking'], mode: 'process-global'}); await h.load(); h.open(true);
   let complete;
   h.read(() => new Promise(resolve => {complete = resolve;}));
   h.clickMail(); await flush(); h.emit({cid: 7, mid: '1'});
@@ -100,7 +101,7 @@ for (const ended of ['closed', 'hidden', 'pagehide', 'writer']) test(`U2 dirty h
 });
 
 for (const closedFirst of [false, true]) test(`U2 stale summary preserves newer hint when panel closes ${closedFirst ? 'before' : 'after'} hint`, async t => {
-  const h = rig(t, {panel: true}); await import('../ops/ro-stack/dashboard/command-tracking.js'); await h.load(); h.open(true);
+  const h = rig(t, {panel: true}); loadDashboardCore({files: ['command-tracking'], mode: 'process-global'}); await h.load(); h.open(true);
   let complete;
   h.read(() => new Promise(resolve => {complete = resolve;}));
   h.clickMail(); await flush();
@@ -115,7 +116,7 @@ for (const closedFirst of [false, true]) test(`U2 stale summary preserves newer 
 });
 
 test('U2 stale trailing summary preserves a hint received during the supplemental read', async t => {
-  const h = rig(t, {panel: true}); await import('../ops/ro-stack/dashboard/command-tracking.js'); await h.load(); h.open(true);
+  const h = rig(t, {panel: true}); loadDashboardCore({files: ['command-tracking'], mode: 'process-global'}); await h.load(); h.open(true);
   const pending = [];
   h.read(() => new Promise(resolve => pending.push(resolve)));
   h.clickMail(); await flush(); h.emit({cid: 7, mid: '1'});
@@ -131,7 +132,7 @@ test('U2 stale trailing summary preserves a hint received during the supplementa
 });
 
 test('U2 stale protection ignores malformed and other-character hints during a fresh read', async t => {
-  const h = rig(t, {panel: true}); await import('../ops/ro-stack/dashboard/command-tracking.js'); await h.load(); h.open(true);
+  const h = rig(t, {panel: true}); loadDashboardCore({files: ['command-tracking'], mode: 'process-global'}); await h.load(); h.open(true);
   let complete;
   h.read(() => new Promise(resolve => {complete = resolve;}));
   h.emit({cid: 7, mid: '1'}); t.mock.timers.tick(100); await flush();
@@ -143,7 +144,7 @@ test('U2 stale protection ignores malformed and other-character hints during a f
 });
 
 test('U2 authoritative load summary replaces the hint lower bound on the badge', async t => {
-  const h = rig(t, {panel: true}); await import('../ops/ro-stack/dashboard/command-tracking.js'); await h.load(); h.open(true);
+  const h = rig(t, {panel: true}); loadDashboardCore({files: ['command-tracking'], mode: 'process-global'}); await h.load(); h.open(true);
   const pending = [], summaries = [];
   h.read(() => new Promise(resolve => pending.push(resolve)));
   h.window.addEventListener('auction:mail-summary', event => summaries.push(event.detail));
@@ -161,7 +162,7 @@ test('U2 authoritative load summary replaces the hint lower bound on the badge',
 });
 
 test('U2 hint read requests only mail sections and executes three mailbox SQL statements', async t => {
-  const h = rig(t, {panel: true}); await import('../ops/ro-stack/dashboard/command-tracking.js'); await h.load(); h.open(true);
+  const h = rig(t, {panel: true}); loadDashboardCore({files: ['command-tracking'], mode: 'process-global'}); await h.load(); h.open(true);
   const {createAuctionService} = await import('../ops/ro-stack/auction-service.mjs');
   const queries = []; let characterReads = 0;
   const hex = row => Buffer.from(JSON.stringify(row)).toString('hex');
@@ -228,7 +229,7 @@ test('U2 attachment query validates bounded decimal mailIds without numeric prec
 });
 
 test('U2 mail sections preserve cached non-mail cells and do not change the manual filter', async t => {
-  const h = rig(t); await import('../ops/ro-stack/dashboard/command-tracking.js'); await h.load();
+  const h = rig(t); loadDashboardCore({files: ['command-tracking'], mode: 'process-global'}); await h.load();
   const {createAuctionClient} = await import('../ops/ro-stack/dashboard/auction-client.mjs');
   const client = createAuctionClient(); t.after(() => client.detach());
   const full = {...snapshot(), market: [{id: '91'}], inventory: [{itemId: 501}], map: 'g8l_hub'};
@@ -259,7 +260,7 @@ test('U2 mailbox section selection rejects widening and empty inbox uses two SQL
 });
 
 test('U2 hint read does not reconcile saved auction commands or trigger their full snapshot', async t => {
-  const h = rig(t, {panel: true}); await import('../ops/ro-stack/dashboard/command-tracking.js'); await h.load(); h.open(true);
+  const h = rig(t, {panel: true}); loadDashboardCore({files: ['command-tracking'], mode: 'process-global'}); await h.load(); h.open(true);
   h.clickMail(); await flush();
   sessionStorage.setItem('auction-command:8:7', JSON.stringify({commandId: 'saved', action: 'auction_buy'}));
   h.emit({cid: 7, mid: '1'}); t.mock.timers.tick(100); await flush();
@@ -301,7 +302,7 @@ test('U2 ignores malformed hints and keeps exact summary precedence', async t =>
 });
 
 test('U2 open panel debounces hints into exactly one load; closed panel performs zero GET', async t => {
-  const h = rig(t, {panel: true}); await import('../ops/ro-stack/dashboard/command-tracking.js'); await h.load();
+  const h = rig(t, {panel: true}); loadDashboardCore({files: ['command-tracking'], mode: 'process-global'}); await h.load();
   h.emit({cid: 7, mid: '1'}); t.mock.timers.tick(1000); await flush();
   assert.equal(h.requests.length, 0, 'U2_CLOSED_ZERO_GET');
   h.open(true);
@@ -318,7 +319,7 @@ test('U2 open panel debounces hints into exactly one load; closed panel performs
 });
 
 for (const ended of ['closed', 'hidden', 'pagehide', 'writer']) test(`U2 queued hint cannot read after ${ended}`, async t => {
-  const h = rig(t, {panel: true}); await import('../ops/ro-stack/dashboard/command-tracking.js'); await h.load(); h.open(true);
+  const h = rig(t, {panel: true}); loadDashboardCore({files: ['command-tracking'], mode: 'process-global'}); await h.load(); h.open(true);
   h.emit({cid: 7, mid: '3'});
   if (ended === 'closed') h.open(false);
   if (ended === 'hidden') h.document.hidden = true;
@@ -329,7 +330,7 @@ for (const ended of ['closed', 'hidden', 'pagehide', 'writer']) test(`U2 queued 
 });
 
 test('U2 open panel ignores other characters and malformed hints; snapshot/summary do not GET', async t => {
-  const h = rig(t, {panel: true}); await import('../ops/ro-stack/dashboard/command-tracking.js'); await h.load(); h.open(true);
+  const h = rig(t, {panel: true}); loadDashboardCore({files: ['command-tracking'], mode: 'process-global'}); await h.load(); h.open(true);
   h.emit({cid: 8, mid: '3'}); h.emit({cid: 7, mid: {}}); h.emit({cid: 7, mid: 'x'});
   h.emit({characterId: 7, snapshot: snapshot(), mid: '3'}); h.emit({cid: 7, summary: {count: 0, unread: 0}, mid: '3'});
   t.mock.timers.tick(1000); await flush(); assert.equal(h.requests.length, 0);

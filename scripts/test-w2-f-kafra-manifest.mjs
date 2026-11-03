@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 const source = name => readFileSync(new URL('../ops/ro-stack/dashboard/' + name, import.meta.url), 'utf8');
 const deferred = () => {let resolve; const promise = new Promise(r => {resolve = r;}); return {promise, resolve};};
 const flush = async () => {for (let i = 0; i < 30; i++) await Promise.resolve();};
@@ -14,7 +15,7 @@ function fixture(fetch) {
     kafraSurface: (_controller, data) => ({data}), openSurface: (...args) => mounts.push(args), closeSurface() {},
     setTimeout: (callback, delay) => {timers.set(++next, {callback, delay}); return next;},
     clearTimeout: id => timers.delete(id)});
-  vm.runInContext(source('command-tracking.js'), context);
+  loadDashboardCore({files: ['command-tracking'], context: context});
   const text = source('kafra-surface.mjs'), start = text.indexOf('export function mountKafra(){');
   assert.ok(start >= 0);
   vm.runInContext(text.slice(start).replace('export function', 'function') + ';mountKafra();', context);

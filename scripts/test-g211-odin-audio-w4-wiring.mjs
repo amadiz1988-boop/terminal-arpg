@@ -14,6 +14,7 @@ import * as combatAudioModule from '../ops/ro-stack/dashboard/combat-audio.mjs';
 import * as combatProfileModule from '../ops/ro-stack/dashboard/combat-act-profile.mjs';
 import { createLookAssets } from '../ops/ro-stack/dashboard/ro-look-assets.mjs';
 import { base, events, item, epoch, atMs as A } from './fixtures/g285-combat-frame.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const read = file => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
 const json = file => JSON.parse(read(file).replace(/^﻿/, ''));
@@ -122,7 +123,7 @@ function page({ look = { job: THIEF, sex: 1, weapon: 1201, shield: 0 }, context 
     requestAnimationFrame: callback => clock.frames.push(callback),
     __audio: combatAudioModule, __profile: combatProfileModule, __lookAsset: lookAssets.lookAsset, __context: audioContext,
     __look: look, __rows: rows, sessionStorage: { getItem: () => null, setItem() {} } });
-  vm.runInContext(read('ops/ro-stack/dashboard/state-delta.js'), c);
+  loadDashboardCore({files: ['state-delta'], autoRequires: false, context: c});
   vm.runInContext(read('ops/ro-stack/dashboard/native-log-presentation.js'), c);
   const start = app.indexOf('const nativeLogPresentationState =');
   const presentation = app.slice(start, app.indexOf('function shouldRenderPlayerLog(', start))
