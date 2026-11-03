@@ -78,14 +78,21 @@ export function registerNotifyCleanupChecks(test) {
               async newContext() {
                 if (${JSON.stringify(failure)} === 'newContext') throw new Error('injected newContext');
                 return {
+                  once() {},
                   async route() { throw new Error('injected body'); },
                   async unrouteAll() { console.error('unroute attempted'); throw new Error('injected unroute'); },
-                  async close() { console.error('context close attempted'); throw new Error('injected context.close'); },
+                  async close() {
+                    console.error('context close attempted');
+                    if (${JSON.stringify(fixture)}) throw new Error('injected context.close');
+                  },
                 };
               },
               async close() {
                 console.error('browser close attempted');
-                if (${JSON.stringify(failure)} === 'browser.close') throw new Error('injected browser.close');
+                if (${JSON.stringify(failure)} === 'browser.close') {
+                  console.error('injected browser.close');
+                  throw new Error('injected browser.close');
+                }
               },
             };
           };
