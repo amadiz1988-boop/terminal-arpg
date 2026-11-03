@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { ReasonText } from '../ops/ro-stack/dashboard/reason-text.generated.mjs';
+import { kafraReasonMessage } from '../ops/ro-stack/dashboard/kafra-ui.mjs';
 
 const context = { setTimeout, clearTimeout, AbortController };
 context.globalThis = context;
@@ -21,7 +22,7 @@ for (const [reasonCode, sentence] of [
     assert.equal(context.StateDelta.commandOutcome(command), 'REJECTED');
     assert.equal(ReasonText.text(command.reasonCode), sentence);
     assert.equal(context.ReasonText.text(command.reasonCode), sentence);
-    assert.equal(context.ReasonText.text(command.reasonCode, 'kafra'), sentence);
+    assert.equal(kafraReasonMessage(command.reasonCode), sentence);
     assert.equal(context.StateDelta.automationReasonText(command.reasonCode), sentence);
     assert.equal(context.StateDelta.itemRefusalText(command), sentence);
   });
