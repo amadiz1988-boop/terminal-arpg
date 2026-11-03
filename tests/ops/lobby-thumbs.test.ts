@@ -18,12 +18,12 @@ it('every showcase poster (32 guardians, 3 beauty, 1 Dracolina) has a thumbnail 
     assert.ok(record.files.some(row => row.path === show.thumb), show.id + ' is in the record');
     assert.ok(record.files.some(row => row.path === show.poster), show.id + ' poster stays in the record');
   }
-  assert.deepEqual(Object.keys(layout.thumbs).sort(), shows.map(show => show.id).sort(), 'no thumbnail entry without a poster');
+  assert.deepEqual(Object.keys(layout.thumbs).sort((a, b) => a.localeCompare(b)), shows.map(show => show.id).sort((a, b) => a.localeCompare(b)), 'no thumbnail entry without a poster');
   assert.equal(record.files.filter(row => row.path.startsWith('npcs/thumbs/')).length, 36);
 });
 
 it('each thumbnail decodes as an 88x56 WebP within the byte limit', async () => {
-  const {default: sharp} = await import('sharp') as {default: any}; // sharp ships no types here (a transitive dependency)
+  const {default: sharp} = await import('sharp') as {default: (input: Buffer) => {metadata(): Promise<{format?: string; width?: number; height?: number}>; stats(): Promise<{channels: unknown[]}>}}; // sharp ships no types here (a transitive dependency)
   for (const show of shows) {
     const bytes = readFileSync(join(root, show.thumb));
     assert.ok(bytes.length > 0 && bytes.length <= MAX_BYTES, `${show.thumb} ${bytes.length}`);
