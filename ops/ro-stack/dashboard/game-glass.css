@@ -38,7 +38,7 @@ body:has(#game:not(.hidden)) {
 
 /* Edge-hugging layout variables (DESIGN 6.3). P1-G reads them for the function pages: page edge, card gap, card radius, bottom reserve.
  * Right-side twin of --edge-x is --edge-x-right because one variable cannot follow both insets.
- * --bottom-reserve is the one bottom padding every phone page and the pet layer share: the bottom bar, the Home-indicator inset and one card gap
+ * --bottom-reserve is the one bottom padding every phone page and the pet layer share: the bottom bar, the bottom edge gap (--bottom-edge, same 5px as the top bar; no Home-indicator inset by design) and one card gap
  * (P1-I: the keys have no panel, so the bar is exactly --bottom-bar-h tall above the inset). */
 :root {
   --edge-x: 0px;
@@ -47,8 +47,9 @@ body:has(#game:not(.hidden)) {
   --card-radius: 10px;
   --top-bar-h: 48px;
   --top-edge: max(5px, env(safe-area-inset-top));
+  --bottom-edge: 5px;
   --bottom-bar-h: 60px;
-  --bottom-reserve: calc(var(--bottom-bar-h) + env(safe-area-inset-bottom) + var(--card-gap));
+  --bottom-reserve: calc(var(--bottom-bar-h) + var(--bottom-edge) + var(--card-gap));
 }
 @media (max-width: 720px) {
   :root {

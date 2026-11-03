@@ -3,7 +3,7 @@
    icon is the shared .glass-pane. Positions follow DESIGN 6.4 through the P1-0 variables. */
 #game {
   /* Top edge of the bottom bar; the dock rests on it. */
-  --chat-dock-base: calc(var(--bottom-bar-h) + env(safe-area-inset-bottom));
+  --chat-dock-base: calc(var(--bottom-bar-h) + var(--bottom-edge));
 }
 
 /* The document remains the page scroller. Only its active panel gets trailing space, so all pages (including

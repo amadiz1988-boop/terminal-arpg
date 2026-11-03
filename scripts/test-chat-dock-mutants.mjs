@@ -26,7 +26,7 @@ const MUTANTS = [
   ['unread changes never reach the dock', 'chat-unread.js', 'listeners.forEach((listener) => listener());', '', /Timeout/],
   ['collapsed chat stays on screen', 'chat-dock.css', "[data-dock='closed'] { display: none !important; }", "[data-dock='closed'] { display: block !important; }", /not shown/],
   ['sheet is not flush to the edges', 'chat-dock.css', '  left: 0;\n  right: 0;\n', '  left: 8px;\n  right: 8px;\n', /flush left and right/],
-  ['sheet ignores the Home-bar inset', 'chat-dock.css', '--chat-dock-base: calc(var(--bottom-bar-h) + env(safe-area-inset-bottom));', '--chat-dock-base: var(--bottom-bar-h);', /tappable|bar/],
+  ['sheet ignores the bottom edge gap', 'chat-dock.css', '--chat-dock-base: calc(var(--bottom-bar-h) + var(--bottom-edge));', '--chat-dock-base: var(--bottom-bar-h);', /tappable|bar/],
   ['minimise below the 44px target', 'chat-dock.css', '  min-width: 44px;\n  min-height: 44px;\n  margin: 0 0 0 7px;', '  min-width: 30px;\n  min-height: 30px;\n  margin: 0 0 0 7px;', /touch target/],
   ['typing keeps the sheet above a hidden bar', 'chat-dock.css', 'body.chat-typing #game > .social-window', 'body.chat-typing-off #game > .social-window', /Timeout/],
   ['colon is grey again', 'chat-dock.css', "b:not(:empty) + span::before { content: '：'; font-weight: normal; }", "b:not(:empty) + span::before { content: '：'; font-weight: normal; color: #778089; }", /colon has the message body colour/],

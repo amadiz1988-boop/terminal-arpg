@@ -82,7 +82,7 @@ export async function runNavNikkeChecks({transform = (_p, text) => text, shotDir
         if (!vp.mobile) { assert.equal(m.fade.content, 'none', label + 'desktop keeps no gradient layer'); continue; }
 
         // Phone: only the bottom gradient exists; it fades out upwards, covers the keys and the Home inset, and takes no taps.
-        const inset = vp.insets.bottom, H = m.innerHeight, scale = m.innerWidth / 393;
+        const inset = vp.insets.bottom, BOTTOM_EDGE = 5, H = m.innerHeight, scale = m.innerWidth / 393;
         assert.ok(m.floating, label + 'phone keys float over the page');
         assert.ok(m.fade.content !== 'none' && m.fade.position === 'absolute', label + 'a gradient layer exists');
         // r2 lobby-glass: the layer stays as a tap-through box but paints nothing (no dark haze behind the keys).
@@ -146,11 +146,16 @@ export async function runNavNikkeChecks({transform = (_p, text) => text, shotDir
         }
 
         // Sizes against the NIKKE screenshot (393 wide numbers; x scales with the screen width, y does not).
-        assert.ok(Math.abs(lobby.top - (H - inset - 64)) <= TOLERANCE, label + `line y ${lobby.top} vs ${H - inset - 64}`);
+        assert.ok(Math.abs(lobby.top - (H - BOTTOM_EDGE - 62)) <= TOLERANCE, label + `line y ${lobby.top} vs ${H - BOTTOM_EDGE - 62}`);
+        // R5: with no safe area the label bottom is as far from the screen bottom as the top bar's first capsule is from the top (both 5px).
+        if (!vp.insets.top && !vp.insets.bottom) {
+          const topGap = await page.evaluate(() => Math.min(...[...document.querySelectorAll('#topBar *')].filter(e => { const r = e.getBoundingClientRect(); return r.width > 4 && r.height > 4 && getComputedStyle(e).visibility !== 'hidden'; }).map(e => e.getBoundingClientRect().top)));
+          assert.ok(Math.abs(topGap - (H - lobby.label.bottom)) <= 1, label + `top bar capsule top ${topGap} vs label bottom to edge ${H - lobby.label.bottom}`);
+        }
         for (const k of m.keys) {
-          assert.ok(Math.abs(k.label.bottom - (H - inset - 2)) <= TOLERANCE, label + `${k.tab}: label bottom ${k.label.bottom} vs ${H - inset - 2}`);
+          assert.ok(Math.abs(k.label.bottom - (H - BOTTOM_EDGE)) <= 0.5, label + `${k.tab}: label bottom ${k.label.bottom} vs ${H - BOTTOM_EDGE}`);
           assert.ok(Math.abs((k.label.bottom - k.top) - 62) <= TOLERANCE, label + `${k.tab}: line to label bottom ${k.label.bottom - k.top} vs 62`);
-          assert.ok(k.bottom <= H - inset + 0.5, label + `${k.tab}: key stays above the Home-indicator inset`);
+          assert.ok(Math.abs(k.bottom - (H - BOTTOM_EDGE + 2)) <= 0.5, label + `${k.tab}: key sits on the 5px bottom edge, no Home-indicator inset (${k.bottom} vs ${H - BOTTOM_EDGE + 2})`);
           assert.ok(k.icon.height >= 36 && k.icon.height <= 40, label + `${k.tab}: icon is 36-40px (${k.icon.height})`);
           assert.ok(parseFloat(k.labelSize) >= 12 && parseFloat(k.labelSize) <= 13.5 && Number(k.labelWeight) >= 700, label + `${k.tab}: label 12-13px bold (${k.labelSize} ${k.labelWeight})`);
           assert.ok(Math.abs(k.width - m.keys[0].width) <= 1, label + `${k.tab}: keys share the width equally`);

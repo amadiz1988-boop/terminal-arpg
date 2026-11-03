@@ -13,7 +13,7 @@ body.nav-sheet-mode #game .tabs > button:not(.nav-primary) { display: none !impo
 :root { --nav-strip-h: 0px; }
 @media (min-width: 721px) { :root { --nav-strip-h: 37px; } }
 
-/* Phone bar (P1-I): five keys over the page, the Home-indicator inset kept free below them. The container ignores taps; only the keys take them.
+/* Phone bar (P1-I): five keys over the page, a 5px bottom edge (--bottom-edge, like the top bar; no Home-indicator inset) below them. The container ignores taps; only the keys take them.
  * First/last key centres are 24.6px + half a key in from the edge on a 393px screen (6.25vw side padding). Only the ::after gradient darkens the
  * page bottom so the labels stay readable. The key look itself is the shared block below. */
 body.nav-float #game .tabs {
@@ -27,7 +27,7 @@ body.nav-float #game .tabs {
   z-index: 20 !important;
   box-sizing: border-box;
   margin: 0 !important;
-  padding: 0 max(6.25vw, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(6.25vw, env(safe-area-inset-left)) !important;
+  padding: 0 max(6.25vw, env(safe-area-inset-right)) calc(var(--bottom-edge) - 2px) max(6.25vw, env(safe-area-inset-left)) !important;
   border: 0 !important;
   border-radius: 0;
   background: transparent !important;

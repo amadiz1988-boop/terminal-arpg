@@ -64,7 +64,7 @@ const MUTANTS = [
   ['the cutout has no shadow', '/lobby-stage.css', '.lobby-cutout { filter: drop-shadow(var(--breakout-shadow)); }', '.lobby-cutout { filter: none; }'],
   // The eye closes through the shared outside-click handler now, not the retired eye-only closeFlyout call.
   ['the eye leaves the flyout open', '/lobby-stage.mjs', 'if (!path.includes(ui.flyout) && !path.includes(ui.show)) closeFlyout();', 'if (!path.includes(ui.flyout) && !path.includes(ui.show) && !path.includes(ui.eye)) closeFlyout();'],
-  ['list scroll budget keeps the old top inset (F2-b)', '/lobby-stage.css', 'max-height: min(60dvh, calc(100dvh - var(--top-bar-h) - var(--bottom-bar-h) - var(--top-edge) - env(safe-area-inset-bottom) - 120px));', 'max-height: min(60dvh, calc(100dvh - var(--top-bar-h) - var(--bottom-bar-h) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 120px));'],
+  ['list scroll budget keeps the old top inset (F2-b)', '/lobby-stage.css', 'max-height: min(60dvh, calc(100dvh - var(--top-bar-h) - var(--bottom-bar-h) - var(--top-edge) - var(--bottom-edge) - 120px));', 'max-height: min(60dvh, calc(100dvh - var(--top-bar-h) - var(--bottom-bar-h) - env(safe-area-inset-top) - var(--bottom-edge) - 120px));'],
 ];
 
 for (const [name, pathname, from, to] of MUTANTS) {
