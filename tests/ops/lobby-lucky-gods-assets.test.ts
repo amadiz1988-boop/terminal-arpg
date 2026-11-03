@@ -23,7 +23,7 @@ it('all 41 approved lucky-god media files retain delivery size/hash on the authe
 it('the immutable lucky manifest is the accepted draft, with only Ebisu using a cutout', () => {
   const bytes = readFileSync(join(root, 'npcs/lobby-lucky-gods-manifest.json'));
   assert.equal(sha(bytes), accepted.manifestSha256);
-  const npcs = JSON.parse(bytes.toString('utf8')).npcs;
+  const npcs = JSON.parse(readFileSync(join(root, 'npcs/lobby-lucky-gods-manifest.json'), 'utf8')).npcs;
   assert.equal(npcs.length, 8);
   assert.deepEqual(npcs.filter((npc: {shockCutout?: string}) => npc.shockCutout).map((npc: {id: string}) => npc.id), ['lg_ebisu:v1']);
   assert.ok(record.files.every(row => !/lg_ebisu-.*-r4\.|jurojin-shock-cut|lg_jurojin\/shock-cut/.test(row.path)));
