@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {it} from 'vitest';
 import {MANIFESTS, MAX_BYTES, check, posters, thumbPath} from '../../scripts/gen-lobby-thumbs.mjs';
-const root = process.env.G8L_AUCTION_ASSET_ROOT || 'C:/Users/Administrator/Pictures/ROIMG/auction-sins';
+const root = (await import('../../scripts/lib/auction-asset-root.mjs')).resolveAuctionAssetRoot();
 const layout = JSON.parse(readFileSync(new URL('../../ops/ro-stack/dashboard/lobby-showcase-layout.json', import.meta.url), 'utf8'));
 const record = JSON.parse(readFileSync(new URL('../../docs/project-control/world-tree-auction-v1-private-assets.json', import.meta.url), 'utf8')) as {files: {path: string, bytes: number, sha256: string}[]};
 const shows = posters(root);
