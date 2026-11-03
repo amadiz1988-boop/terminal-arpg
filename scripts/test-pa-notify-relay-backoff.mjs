@@ -107,9 +107,11 @@ test('T-F166-2c: when nobody wants the hub any more (last unsubscribe or drop) t
 // Real TCP, scaled down (probe P03 with baseDelayMs 30, stableMs 1000): the fake Native accepts the node, answers every SUB with a
 // full and drops it 20 ms later. The seventh connect cannot come sooner than the sum of the smallest waits of the doubling backoff
 // (15 + 30 + 60 + 120 + 240 + 240 ms = 705 ms); the old relay got there in about 6 x (30 + 20) ms.
-test('T-F166-1c: real TCP, hub kicks the node 20 ms after every connect: connects slow down', async () => {
-  const connectTimes = [];
+test('T-F166-1c: real TCP, hub kicks the node 20 ms after every connect: connects slow down', async (t) => {
+  const connectTimes = [], sockets = new Set();
+  let transport;
   const hub = net.createServer((socket) => {
+    sockets.add(socket);
     connectTimes.push(Date.now());
     let buffer = '';
     socket.setEncoding('utf8');
@@ -122,22 +124,31 @@ test('T-F166-1c: real TCP, hub kicks the node 20 ms after every connect: connect
         if (match) socket.write(fullLine(Number(match[1])));
       }
     });
-    setTimeout(() => socket.destroy(), 20);
+    const kick = setTimeout(() => socket.destroy(), 20);
+    socket.once('close', () => { clearTimeout(kick); sockets.delete(socket); });
+  });
+  t.after(async () => {
+    try { transport?.stop(); }
+    finally {
+      for (const socket of sockets) socket.destroy();
+      await new Promise((resolve) => hub.close(resolve));
+    }
   });
   await new Promise((resolve) => hub.listen(0, '127.0.0.1', resolve));
-  const transport = new TcpHubTransport({ host: '127.0.0.1', port: hub.address().port, baseDelayMs: 30, maxDelayMs: 480, stableMs: 1000 });
+  transport = new TcpHubTransport({ host: '127.0.0.1', port: hub.address().port, baseDelayMs: 30, maxDelayMs: 480, stableMs: 1000 });
+  transport.start();
+  for (let cid = 1; cid <= 20; cid += 1) transport.subscribe(cid, `page.${cid}`);
+  const started = Date.now();
+  let guard, poll;
   try {
-    transport.start();
-    for (let cid = 1; cid <= 20; cid += 1) transport.subscribe(cid, `page.${cid}`);
-    const started = Date.now();
     await new Promise((resolve, reject) => {
-      const guard = setTimeout(() => reject(new Error(`only ${connectTimes.length} connects in 8 s`)), 8000);
-      const poll = setInterval(() => { if (connectTimes.length >= 7) { clearTimeout(guard); clearInterval(poll); resolve(); } }, 5);
+      guard = setTimeout(() => reject(new Error(`only ${connectTimes.length} connects in 8 s`)), 8000);
+      poll = setInterval(() => { if (connectTimes.length >= 7) resolve(); }, 5);
     });
-    const elapsed = connectTimes[6] - started;
-    assert.ok(elapsed >= 705, `7th connect after ${elapsed} ms (>= 705 ms of backoff)`);
-    assert.ok(transport.attempt >= 5, `attempt ${transport.attempt}`);
-  } finally { transport.stop(); hub.close(); }
+  } finally { clearTimeout(guard); clearInterval(poll); }
+  const elapsed = connectTimes[6] - started;
+  assert.ok(elapsed >= 705, `7th connect after ${elapsed} ms (>= 705 ms of backoff)`);
+  assert.ok(transport.attempt >= 5, `attempt ${transport.attempt}`);
 });
 
 // ---- SUB window -------------------------------------------------------------------------------------------------------------

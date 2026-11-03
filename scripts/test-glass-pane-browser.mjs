@@ -25,9 +25,10 @@ test('glass pane and edge variables', {timeout: 120000}, async () => {
     res.writeHead(200, {'content-type': types[path.extname(f)] || 'application/octet-stream'});
     fs.createReadStream(f).pipe(res);
   }).listen(0, '127.0.0.1');
-  await new Promise(resolve => server.once('listening', resolve));
-  const browser = await chromium.launch();
+  let browser;
   try {
+    await new Promise(resolve => server.once('listening', resolve));
+    browser = await chromium.launch();
     const open = async (width, height, mobile, insets) => {
       const page = await browser.newPage({viewport: {width, height}, isMobile: mobile, hasTouch: mobile});
       await page.goto(`http://127.0.0.1:${server.address().port}/`, {waitUntil: 'load'});
@@ -69,5 +70,8 @@ test('glass pane and edge variables', {timeout: 120000}, async () => {
     assert.deepEqual(d, {bf: 'none', bg: 'rgba(0, 0, 0, 0)', border: '0px'}, 'desktop nav stays unglassed');
     assert.deepEqual(await vars(phone), {left: '0px', right: '0px', gap: '8px', radius: '10px', top: '48px', bottom: '60px'}, 'desktop variables');
     await phone.close();
-  } finally { await browser.close(); server.close(); }
+  } finally {
+    try { await browser?.close(); }
+    finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
+  }
 });

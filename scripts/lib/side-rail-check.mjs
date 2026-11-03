@@ -36,9 +36,10 @@ export async function runSideRailChecks({transform = (_p, text) => text, shotDir
   try {
     for (const vp of viewports) {
       const fixture = createFixture({realPage, services: []});
-      await new Promise(resolve => fixture.server.listen(0, '127.0.0.1', resolve));
-      const context = await browser.newContext({viewport: {width: vp.width, height: vp.height}, isMobile: vp.mobile, hasTouch: vp.mobile});
+      let context;
       try {
+        await new Promise(resolve => fixture.server.listen(0, '127.0.0.1', resolve));
+        context = await browser.newContext({viewport: {width: vp.width, height: vp.height}, isMobile: vp.mobile, hasTouch: vp.mobile});
         await context.route(/\/(index\.html)?$|\/(side-rail\.(mjs|css)|lobby-stage\.(mjs|css)|mobile-nav\.(js|css))(\?.*)?$/, async route => {
           const pathname = new URL(route.request().url()).pathname;
           // Answered from the same bytes the fixture would serve, with no HTTP hop: route.fetch() reuses a keep-alive socket
@@ -230,7 +231,13 @@ export async function runSideRailChecks({transform = (_p, text) => text, shotDir
         m = await probe();
         assert.deepEqual(m.active, ['lobby'], label + 're-login lands in the lobby');
         assert.ok(m.rail?.shown, label + 're-login shows the rail');
-      } finally { await context.unrouteAll({behavior: 'wait'}); await context.close(); fixture.server.close(); }
+      } finally {
+        try { await context?.unrouteAll({behavior: 'wait'}); }
+        finally {
+          try { await context?.close(); }
+          finally { fixture.server.closeAllConnections(); await new Promise(resolve => fixture.server.close(resolve)); }
+        }
+      }
     }
   } finally { await browser.close(); }
 }

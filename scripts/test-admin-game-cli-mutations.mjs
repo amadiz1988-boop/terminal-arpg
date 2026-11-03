@@ -71,7 +71,8 @@ async function run(spec) {
   }
   return outcome;
 }
-test('admin CLI control passes and ten boundary mutations die by matching assertions or the exact cancellation timeout', {timeout: Infinity}, async t => {
+// CI lane-a samples: 42-50s (main and PR runs). Same mutation-suite class as the backup suite, so it shares the 240s bound; Infinity would inherit the 120s runner cap.
+test('admin CLI control passes and ten boundary mutations die by matching assertions or the exact cancellation timeout', {timeout: 240000}, async t => {
   const control = await run(); assert.equal(control.green, true, JSON.stringify(control));
   for (const spec of specs) {
     assert.equal(readFileSync(new URL(spec.file, root), 'utf8').split(spec.from).length, 2);

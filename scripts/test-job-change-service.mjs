@@ -357,7 +357,8 @@ await test('browser fixture emits native-shaped receipts and accepted full/delta
     assert.equal(h.bus.live(9).job,12);assert.deepEqual(Array.from(h.bus.live(9).lv),[40,1]);assert.equal(h.bus.live(9).skp,0);
     assert.equal(fixture.metrics.jobPosts.length,1);assert.equal(fixture.metrics.executions[id],1);assert.equal(fixture.metrics.jobServiceGets.length,0);assert.equal(serviceGets(paths).length,0);
   } finally {
-    abort.abort();await pump?.catch(error=>{if(error.name!=='AbortError')throw error;});fixture.server.closeAllConnections();await new Promise(resolve=>fixture.server.close(resolve));
+    try { abort.abort();await pump?.catch(error=>{if(error.name!=='AbortError')throw error;}); }
+    finally { fixture.server.closeAllConnections();await new Promise(resolve=>fixture.server.close(resolve)); }
   }
 });
 // Minimal DOM adapter; execute the real surface and real bus predicates, never duplicate their validation.

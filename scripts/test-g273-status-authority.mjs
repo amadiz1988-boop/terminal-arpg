@@ -12,7 +12,7 @@ import { createLiveStatusView } from '../ops/ro-stack/persistent-agent/web-canar
 // Registry diagnostic mode: bounded, offline and hidden on Windows.
 if (process.argv.includes('--json')) {
   const run = spawnSync(process.execPath,
-    ['--test', '--test-reporter=tap', fileURLToPath(import.meta.url)],
+    ['--test', '--test-timeout=120000', '--test-reporter=tap', fileURLToPath(import.meta.url)],
     { encoding: 'utf8', windowsHide: true, timeout: 15000, maxBuffer: 128 * 1024 });
   const passed = run.status === 0;
   const count = (name) => Number(new RegExp(`# ${name} (\\d+)`).exec(run.stdout ?? '')?.[1] ?? 0);

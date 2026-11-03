@@ -7,10 +7,16 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { StateSseBroker, stateHash } from '../ops/ro-stack/state-sse.mjs';
 
-function harness({ authorized = () => true, fingerprints = () => new Map() } = {}) {
+function managedBroker(t, options) {
+  const broker = new StateSseBroker(options);
+  t.after(() => { for (const viewer of [...broker.viewers]) broker.close(viewer); });
+  return broker;
+}
+
+function harness(t, { authorized = () => true, fingerprints = () => new Map() } = {}) {
   let state = { character: { charId: 7 }, running: true, derived: { runtimePhase: 'AUTO_FARM' } };
   let loads = 0;
-  const broker = new StateSseBroker({ relay: nativeTestRelay(),
+  const broker = managedBroker(t, { relay: nativeTestRelay(),
     changeCheckMs: 50,
     refreshMs: 60_000,
     heartbeatMs: 60_000,
@@ -27,6 +33,10 @@ function harness({ authorized = () => true, fingerprints = () => new Map() } = {
       return;
     }
     broker.applySettings({delta: true}); broker.subscribe({ request, response, accountId: 1, characterId: 7, optIn: true });
+  });
+  t.after(async () => {
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
   });
   return {
     broker, server,
@@ -57,8 +67,8 @@ function reader(response) {
   };
 }
 
-test('rejects a request without the /api/state session', async () => {
-  const h = harness();
+test('rejects a request without the /api/state session', {timeout: 120000}, async (t) => {
+  const h = harness(t);
   const url = await listen(h.server);
   const response = await fetch(url);
   assert.equal(response.status, 401);
@@ -66,10 +76,11 @@ test('rejects a request without the /api/state session', async () => {
   h.server.close();
 });
 
-test('pushes the first state, skips unchanged, pushes on wake when changed', async () => {
-  const h = harness();
+test('pushes the first state, skips unchanged, pushes on wake when changed', {timeout: 120000}, async (t) => {
+  const h = harness(t);
   const url = await listen(h.server);
   const controller = new AbortController();
+  t.after(() => controller.abort());
   const response = await fetch(url, { headers: { cookie: 'session=ok' }, signal: controller.signal });
   assert.equal(response.headers.get('content-type'), 'text/event-stream; charset=utf-8');
   const next = reader(response);
@@ -92,11 +103,12 @@ test('pushes the first state, skips unchanged, pushes on wake when changed', asy
   h.server.close();
 });
 
-test('legacy fingerprint changes never trigger a read; an explicit wake still does', async () => {
+test('legacy fingerprint changes never trigger a read; an explicit wake still does', {timeout: 120000}, async (t) => {
   let phase = 'AUTO_FARM';
-  const h = harness({ fingerprints: (ids) => new Map(ids.map((id) => [id, phase])) });
+  const h = harness(t, { fingerprints: (ids) => new Map(ids.map((id) => [id, phase])) });
   const url = await listen(h.server);
   const controller = new AbortController();
+  t.after(() => controller.abort());
   const response = await fetch(url, { headers: { cookie: 'session=ok' }, signal: controller.signal });
   const next = reader(response);
   await next('full');
@@ -113,9 +125,9 @@ test('legacy fingerprint changes never trigger a read; an explicit wake still do
   h.server.close();
 });
 
-test('ends the stream when the session no longer authorizes /api/state', async () => {
+test('ends the stream when the session no longer authorizes /api/state', {timeout: 120000}, async (t) => {
   let ok = true;
-  const h = harness({ authorized: () => ok });
+  const h = harness(t, { authorized: () => ok });
   const url = await listen(h.server);
   const response = await fetch(url, { headers: { cookie: 'session=ok' } });
   const next = reader(response);
@@ -127,8 +139,8 @@ test('ends the stream when the session no longer authorizes /api/state', async (
   h.server.close();
 });
 
-test('Q7: a new account observer replaces the old stream even for another cid', () => {
-  const broker = new StateSseBroker({ relay: nativeTestRelay(), loadState: async () => ({ status: 200, body: {} }) });
+test('Q7: a new account observer replaces the old stream even for another cid', {timeout: 120000}, (t) => {
+  const broker = managedBroker(t, { relay: nativeTestRelay(), loadState: async () => ({ status: 200, body: {} }) });
   broker.applySettings({delta: true});
   const old = fakeResponse(), response = fakeResponse();
   try {
@@ -149,9 +161,9 @@ const sub = (broker, characterId = 7, accountId = 1) => {
   return response;
 };
 
-test('M1: wake bursts are coalesced to one load per viewer per interval (trailing)', async () => {
+test('M1: wake bursts are coalesced to one load per viewer per interval (trailing)', {timeout: 120000}, async (t) => {
   let loads = 0;
-  const broker = new StateSseBroker({ relay: nativeTestRelay(),
+  const broker = managedBroker(t, { relay: nativeTestRelay(),
     minimumLoadIntervalMs: 200, refreshMs: 60_000, heartbeatMs: 60_000,
     loadState: async () => ({ status: 200, body: { character: { charId: 7 }, n: ++loads } }),
   });
@@ -166,10 +178,10 @@ test('M1: wake bursts are coalesced to one load per viewer per interval (trailin
   for (const viewer of [...broker.viewers]) broker.close(viewer);
 });
 
-test('M1: concurrent explicit result loads are capped globally', async () => {
+test('M1: concurrent explicit result loads are capped globally', {timeout: 120000}, async (t) => {
   let active = 0, peak = 0, done = 0;
   const allDone = Promise.withResolvers(); // 10/23 D31: wait for completion, not wall clock (PR321 gate 9 !== 10 under CPU load)
-  const broker = new StateSseBroker({ relay: nativeTestRelay(),
+  const broker = managedBroker(t, { relay: nativeTestRelay(),
     minimumLoadIntervalMs: 0, maximumConcurrentWakeLoads: 3, refreshMs: 60_000, heartbeatMs: 60_000,
     loadState: async (viewer) => {
       active += 1; peak = Math.max(peak, active);
@@ -189,9 +201,9 @@ test('M1: concurrent explicit result loads are capped globally', async () => {
 // r14d: there is no timed reread any more, so these legacy-viewer failure tests drive each load with a changing DB fingerprint.
 const changing = () => { let n = 0; return async (ids) => new Map(ids.map((id) => [id, 'fp' + (n += 1)])); };
 
-test('M2: a healthy Native mirror keeps heartbeats without a periodic read', async () => {
+test('M2: a healthy Native mirror keeps heartbeats without a periodic read', {timeout: 120000}, async (t) => {
   let fail = false;
-  const broker = new StateSseBroker({ relay: nativeTestRelay(),
+  const broker = managedBroker(t, { relay: nativeTestRelay(),
     minimumLoadIntervalMs: 0, refreshMs: 40, heartbeatMs: 30, changeCheckMs: 10, maximumFailures: 1000, checkChanges: changing(),
     loadState: async () => { if (fail) throw new Error('db'); return { status: 200, body: { character: { charId: 7 } } }; },
   });
@@ -207,8 +219,8 @@ test('M2: a healthy Native mirror keeps heartbeats without a periodic read', asy
   broker.close([...broker.viewers][0]);
 });
 
-test('M2: an abortable hung load times out, clears computing, and 3 failures close the viewer', async () => {
-  const broker = new StateSseBroker({ relay: nativeTestRelay(),
+test('M2: an abortable hung load times out, clears computing, and 3 failures close the viewer', {timeout: 120000}, async (t) => {
+  const broker = managedBroker(t, { relay: nativeTestRelay(),
     minimumLoadIntervalMs: 0, loadTimeoutMs: 30, refreshMs: 20, heartbeatMs: 60_000, changeCheckMs: 10, checkChanges: changing(),
     loadState: (_viewer, { signal }) => new Promise((_, reject) => {
       signal.addEventListener('abort', () => reject(signal.reason), { once: true });
@@ -226,9 +238,9 @@ test('M2: an abortable hung load times out, clears computing, and 3 failures clo
   assert.equal(broker.activeLoads, 0);
 });
 
-test('M2: consecutive thrown errors close the viewer; a success resets the count', async () => {
+test('M2: consecutive thrown errors close the viewer; a success resets the count', {timeout: 120000}, async (t) => {
   let calls = 0;
-  const broker = new StateSseBroker({ relay: nativeTestRelay(),
+  const broker = managedBroker(t, { relay: nativeTestRelay(),
     minimumLoadIntervalMs: 0, refreshMs: 15, heartbeatMs: 60_000, changeCheckMs: 5, checkChanges: changing(),
     loadState: async () => {
       calls += 1;
@@ -246,9 +258,9 @@ test('M2: consecutive thrown errors close the viewer; a success resets the count
   assert.equal(viewer.closed, true);
 });
 
-test('M3: closes the stream when the replay answers for another character', async () => {
+test('M3: closes the stream when the replay answers for another character', {timeout: 120000}, async (t) => {
   let charId = 7;
-  const broker = new StateSseBroker({ relay: nativeTestRelay(),
+  const broker = managedBroker(t, { relay: nativeTestRelay(),
     minimumLoadIntervalMs: 0, refreshMs: 60_000, heartbeatMs: 60_000,
     loadState: async () => ({ status: 200, body: { character: { charId }, n: Math.random() } }),
   });
@@ -297,8 +309,8 @@ test('#status is written only through setAfkStatus with the three AFK labels', (
 });
 
 // G8L-211 P0 W-P0a X06 (T-X06-1): an accepted stream turns on TCP keepalive (15 s) and no-delay on its socket; a refused one does not.
-test('an accepted stream sets keepalive 15 s and no-delay on its socket', () => {
-  const broker = new StateSseBroker({ relay: nativeTestRelay(), heartbeatMs: 60_000, changeCheckMs: 60_000, loadState: async () => ({ status: 200, body: { character: { charId: 7 } } }) });
+test('an accepted stream sets keepalive 15 s and no-delay on its socket', {timeout: 120000}, (t) => {
+  const broker = managedBroker(t, { relay: nativeTestRelay(), heartbeatMs: 60_000, changeCheckMs: 60_000, loadState: async () => ({ status: 200, body: { character: { charId: 7 } } }) });
   broker.applySettings({ delta: true });
   const socket = { keepAlive: [], noDelay: [], setKeepAlive(...args) { this.keepAlive.push(args); }, setNoDelay(...args) { this.noDelay.push(args); } };
   const response = { socket, writeHead() {}, write() { return true; }, end() { this.writableEnded = true; }, once() {} };

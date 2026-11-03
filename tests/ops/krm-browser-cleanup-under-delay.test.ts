@@ -36,7 +36,7 @@ it('Chrome teardown settles to a fully released state when every process query i
 it('source browser runner reports a clean cleanup from the settled state when process queries are slow', () => {
   const hook = fileURLToPath(new URL('./helpers/delay-powershell.mjs', import.meta.url));
   const runner = fileURLToPath(new URL('../../ops/ro-stack/tests/test-krm-source-browser-runner.mjs', import.meta.url));
-  const r = spawnSync(process.execPath, ['--import', pathToFileURL(hook).href, '--test', '--test-name-pattern=fixture mode headless run', runner],
+  const r = spawnSync(process.execPath, ['--import', pathToFileURL(hook).href, '--test', '--test-timeout=540000', '--test-name-pattern=fixture mode headless run', runner],
     { encoding: 'utf8', env: { ...process.env, KRM_TEST_POWERSHELL_DELAY_MS: String(SLOW_QUERY_MS) }, timeout: 540_000 });
   expect(r.stdout + r.stderr).toMatch(/pass 1\b/);
   expect(r.status).toBe(0);

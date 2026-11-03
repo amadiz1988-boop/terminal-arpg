@@ -73,9 +73,10 @@ export async function measureEdges({transform = (_p, text) => text, viewports = 
   try {
     for (const vp of viewports) {
       const fixture = createFixture({realPage, services: []});
-      await new Promise(resolve => fixture.server.listen(0, '127.0.0.1', resolve));
-      const context = await browser.newContext({viewport: {width: vp.width, height: vp.height}, isMobile: vp.mobile, hasTouch: vp.mobile});
+      let context;
       try {
+        await new Promise(resolve => fixture.server.listen(0, '127.0.0.1', resolve));
+        context = await browser.newContext({viewport: {width: vp.width, height: vp.height}, isMobile: vp.mobile, hasTouch: vp.mobile});
         context.setDefaultTimeout(120000); // real browser on a shared CI box: never rely on the 30s default
         await context.route(SERVED, async route => {
           const pathname = new URL(route.request().url()).pathname;
@@ -105,7 +106,10 @@ export async function measureEdges({transform = (_p, text) => text, viewports = 
         }
         const pets = await page.evaluate(measurePets);
         out.push({vp, html, rows, pets});
-      } finally { await context.close(); fixture.server.close(); }
+      } finally {
+        try { await context?.close(); }
+        finally { fixture.server.closeAllConnections(); await new Promise(resolve => fixture.server.close(resolve)); }
+      }
     }
   } finally { await browser.close(); }
   return out;
