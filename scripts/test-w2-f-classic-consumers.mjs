@@ -4,6 +4,7 @@ import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import * as http from '../ops/ro-stack/dashboard/http-read.mjs';
 import {runClassicAppInContext} from './lib/classic-app-fixture.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
 const section = (start, end) => {
   const at = app.indexOf(start), until = app.indexOf(end, at);
@@ -61,7 +62,7 @@ test('ranking adopts only the latest selection and releases only its own busy st
 test('classic image deadline settles once and removes handlers', async t => {
   t.mock.timers.enable({apis: ['setTimeout']}); const images = [];
   const c = vm.createContext({setTimeout, clearTimeout, Image: class {constructor() {images.push(this);}}});
-  vm.runInContext(readFileSync(new URL('../ops/ro-stack/dashboard/command-tracking.js', import.meta.url), 'utf8'), c);
+  loadDashboardCore({files: ['command-tracking'], context: c});
   vm.runInContext(section('function preloadImage(', '\nfunction decorateOfficialDamage'), c);
   const work = vm.runInContext("preloadImage('/image')", c); const rejected = assert.rejects(work);
   const late = images[0].onload; t.mock.timers.tick(12_000); await flush();
@@ -170,7 +171,7 @@ test('presence has a finite headers-only lifecycle even when abort is ignored', 
     authenticated: true, stateStreamSession: {isTaken: () => false, connect: () => ({token: 't'})},
     currentWebInterest: () => 'IDLE_PAGE', currentWebViewMode: () => 'low', webViewerId: 'v',
     fetch: async (_url, options) => {signal = options.signal; return new Promise(() => {});}});
-  vm.runInContext(readFileSync(new URL('../ops/ro-stack/dashboard/command-tracking.js', import.meta.url), 'utf8'), c);
+  loadDashboardCore({files: ['command-tracking'], context: c});
   vm.runInContext(source, c);
   const work = vm.runInContext('reportWebPresence()', c).then(() => {settled = true;}); await flush();
   t.mock.timers.tick(12_000); await flush();

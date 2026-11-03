@@ -3,13 +3,12 @@
 // flow waited for a command row carrying a controller that nothing pushes, and failed with HUB_RETURN_TIMEOUT after 75 s.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { runInNewContext } from 'node:vm';
 import { createHubReturn, HUB_RETURN_MESSAGES } from '../ops/ro-stack/dashboard/world-tree-return.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const vmContext = { setTimeout, clearTimeout };
 vmContext.globalThis = vmContext;
-runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), vmContext);
+loadDashboardCore({files: ['state-delta'], autoRequires: false, context: vmContext});
 const requestId = '323e4567-e89b-42d3-a456-426614174000';
 const flush = async (n = 4) => { for (let i = 0; i < n; i += 1) await new Promise((resolve) => setImmediate(resolve)); };
 const memory = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };

@@ -40,6 +40,8 @@
     "scripts/test-dashboard-asset-versions.mjs",
     "scripts/test-dashboard-bgm-range-mutations.mjs",
     "scripts/test-dashboard-bgm-range.mjs",
+    "scripts/test-dashboard-core-loader.mjs",
+    "scripts/test-dashboard-core-manifest.mjs",
     "scripts/test-dashboard-module-csp.mjs",
     "scripts/test-dashboard-module-versions.mjs",
     "scripts/test-dashboard-service-wake-env.mjs",

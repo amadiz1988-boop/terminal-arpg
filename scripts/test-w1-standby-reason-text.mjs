@@ -9,6 +9,7 @@ import { join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 import { NATIVE_STANDBY_REASONS, nativeStandbyMessagesFromRoot } from './lib/w1-d7-native-reasons.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const DASH = process.env.W1_SRT_DASH ? resolve(process.env.W1_SRT_DASH) : join(root, 'ops/ro-stack/dashboard');
@@ -21,7 +22,7 @@ const STANDBY_REASON_TEXT = ReasonText.scope('standby');
 function stateDeltaContext() {
   const context = vm.createContext({ setTimeout, clearTimeout, AbortController, console });
   context.globalThis = context;
-  for (const file of ['state-delta.js', 'state-delta-view.js', 'command-tracking.js', 'state-delta-commands.js']) vm.runInContext(read(file), context);
+  loadDashboardCore({files: ['state-delta', 'state-delta-view', 'command-tracking', 'state-delta-commands'], autoRequires: false, context: context});
   return context;
 }
 

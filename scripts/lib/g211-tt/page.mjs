@@ -4,6 +4,7 @@
 // real sources in memory only (a repo file is never touched).
 import vm from 'node:vm';
 import { readRepo, between } from './dashboard-slice.mjs';
+import {loadDashboardCore} from '../load-dashboard-core.mjs';
 
 export const STATE_DELTA_FILE = 'ops/ro-stack/dashboard/state-delta.js';
 export const STATE_APPLY_FILE = 'ops/ro-stack/dashboard/state-apply.js';
@@ -43,7 +44,7 @@ export function createRealPage({ mutateDelta = s => s, mutateApply = s => s, tex
   });
   vm.runInContext(readRepo('ops/ro-stack/dashboard/skill-family.js'), ctx);
   vm.runInContext(mutateDelta(readRepo(STATE_DELTA_FILE)), ctx);
-  vm.runInContext(readRepo('ops/ro-stack/dashboard/state-delta-view.js'), ctx);
+  loadDashboardCore({files: ['state-delta-view'], autoRequires: false, context: ctx});
   vm.runInContext(mutateApply(readRepo(STATE_APPLY_FILE)), ctx);
   const app = readRepo(APP_FILE);
   vm.runInContext(`const mapNames = {};\n${between(app, 'const characterBaseStatKeys', 'function characterCommandMeta(')}\nglobalThis.mergeDashboardState = mergeDashboardState;`, ctx);

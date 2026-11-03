@@ -6,11 +6,12 @@ import {createAuctionClient, auctionProjection} from '../../ops/ro-stack/dashboa
 import {ReasonText} from '../../ops/ro-stack/dashboard/reason-text.generated.mjs';
 import {createMailPanel} from '../../ops/ro-stack/dashboard/mail-panel.mjs';
 import {ensureFreeMemory} from '../../scripts/lib/resource-wait.mjs';
+import {loadDashboardCore} from '../../scripts/lib/load-dashboard-core.mjs';
 
 const root = new URL('../../', import.meta.url);
 function bus() {
   const context = vm.createContext({setTimeout, clearTimeout, ReasonText, console});
-  vm.runInContext(readFileSync(new URL('ops/ro-stack/dashboard/state-delta.js', root), 'utf8'), context);
+  loadDashboardCore({files: ['state-delta'], autoRequires: false, context: context});
   const commands = context.StateDelta.createCommandBus();
   vi.stubGlobal('StateDelta', {commands});
   return commands;

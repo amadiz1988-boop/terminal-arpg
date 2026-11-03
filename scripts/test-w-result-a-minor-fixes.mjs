@@ -11,6 +11,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 import * as gen from './gen-reason-text.mjs';
 import {expandNotifyCommand} from './lib/notify-command-fixture.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const read = (rel) => readFileSync(new URL('../' + rel, import.meta.url), 'utf8');
 const dash = (name) => read('ops/ro-stack/dashboard/' + name);
@@ -20,7 +21,7 @@ test('m1: farmTargetBlockedMessage shows a sentence for a known code and the gen
   const slice = (name) => { const a = app.indexOf(`function ${name}(`); assert.ok(a >= 0, name); return app.slice(a, app.indexOf('\n}', a) + 2); };
   const context = { console, setTimeout, clearTimeout, AbortController };
   context.globalThis = context;
-  vm.runInNewContext(dash('state-delta.js'), context);
+  loadDashboardCore({files: ['state-delta'], autoRequires: false, context: context});
   vm.runInNewContext(`const farmTargetRouteBlockerMessages = {...globalThis.ReasonText.scope('farmRoute')};
     ${slice('farmTargetRouteMessage')}\n${slice('farmTargetBlockedMessage')}\nthis.f = farmTargetBlockedMessage;`, context);
   for (const code of ['SOME_NEW_NATIVE_CODE', 'x_y_z', 'ERR_42', '', undefined, null])

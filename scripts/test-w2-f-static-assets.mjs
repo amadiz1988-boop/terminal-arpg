@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 const source = name => readFileSync(new URL('../ops/ro-stack/dashboard/' + name, import.meta.url), 'utf8');
 const deferred = () => {let resolve; const promise = new Promise(r => {resolve = r;}); return {promise, resolve};};
 const flush = async () => {for (let i = 0; i < 30; i++) await Promise.resolve();};
@@ -11,7 +12,7 @@ function fixture(extra = {}) {
     setTimeout: (callback, delay) => {timers.set(++next, {callback, delay}); return next;},
     clearTimeout: id => timers.delete(id)});
   c.window = c;
-  vm.runInContext(source('command-tracking.js'), c);
+  loadDashboardCore({files: ['command-tracking'], context: c});
   return {c, timers, run: name => vm.runInContext(source(name), c), expire() {
     assert.equal(timers.size, 1, 'one deadline must cover the complete load');
     const {callback, delay} = [...timers.values()][0];

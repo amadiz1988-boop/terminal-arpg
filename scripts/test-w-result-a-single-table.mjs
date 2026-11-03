@@ -11,6 +11,7 @@ import { HUB_RETURN_MESSAGES, hubReturnMessage } from '../ops/ro-stack/dashboard
 import { COMMON_REASONS } from '../ops/ro-stack/dashboard/world-tree/core.mjs';
 import { reasons as KAFRA_REASONS } from '../ops/ro-stack/dashboard/kafra-ui.mjs';
 import { MAIL_MESSAGES, mailMessage } from '../ops/ro-stack/dashboard/mail-panel.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const root = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const read = (name) => readFileSync(new URL(name, root), 'utf8');
@@ -116,7 +117,7 @@ test('K5: ReasonText.display: wording, else prose already in Chinese, else the f
 // The reason helpers that stay inside classic app.js / state-delta-commands.js, run for real in a vm.
 const context = { setTimeout, clearTimeout, AbortController, console };
 context.globalThis = context;
-for (const file of ['state-delta.js', 'state-delta-view.js', 'command-tracking.js', 'state-delta-commands.js']) vm.runInNewContext(read(file), context);
+loadDashboardCore({files: ['state-delta', 'state-delta-view', 'command-tracking', 'state-delta-commands'], autoRequires: false, context: context});
 const app = read('app.js');
 const fn = (name) => { const a = app.indexOf(`function ${name}(`); assert.ok(a >= 0, name); return app.slice(a, app.indexOf('\n}', a) + 2); };
 vm.runInNewContext(`${fn('skillRefusalText')} this.skillRefusalText = skillRefusalText;`, context);

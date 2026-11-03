@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readDashboardTestFile as readFileSync } from './lib/dashboard-asset-version-test.mjs';
 import vm from 'node:vm';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -48,8 +49,7 @@ function createHarness(app, { seed = 7 } = {}) {
   const context = vm.createContext({ setTimeout: pageSetTimeout, clearTimeout: pageClearTimeout, performance, console, crypto,
     AbortController, structuredClone, globalThis: null });
   context.globalThis = context;
-  for (const file of ['state-delta.js', 'state-delta-view.js', 'command-tracking.js', 'state-delta-commands.js']) // index.html order
-    vm.runInContext(read(`ops/ro-stack/dashboard/${file}`), context);
+  loadDashboardCore({files: ['state-delta', 'state-delta-view', 'command-tracking', 'state-delta-commands'], autoRequires: false, context: context});
   vm.runInContext(optimisticSource, context);
   vm.runInContext(`
     var inventoryLoading = false;

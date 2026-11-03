@@ -4,6 +4,7 @@ import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 import {createPushReadModel} from '../ops/ro-stack/dashboard-push-read-model.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const read = file => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
 const app = read('ops/ro-stack/dashboard/app.js');
@@ -28,9 +29,7 @@ function screen() {
   for (const name of ['resetAppCommandScope', 'mountCharacterConfigEditor', 'syncAdminSurfaceLink', 'renderAfkStatus',
     'syncAutomationControls', 'setCharacter', 'renderMinimap', 'setMusicContext', 'setInventory', 'setEquipment',
     'setServices', 'setSupplyCycle', 'syncGrindTargetSummary']) context[name] = () => {};
-  vm.runInContext(read('ops/ro-stack/dashboard/state-delta.js'), context);
-  vm.runInContext(read('ops/ro-stack/dashboard/state-delta-view.js'), context);
-  vm.runInContext(read('ops/ro-stack/dashboard/state-apply.js'), context);
+  loadDashboardCore({files: ['state-delta', 'state-delta-view', 'state-apply'], autoRequires: false, context: context});
   vm.runInContext('let lastState = null, sessionStartedAt, sessionEndedAt, currentRunning, lastQuestFullRevision;' +
     ['duration', 'lootEmptyPlaceholder', 'setLoot', 'characterBaseStatKeys', 'liveFieldsByStateDomain',
       'stateDomainForLiveField', 'lastInvalidCharacterStatSignature', 'finiteNumber', 'reportInvalidCharacterStatPayload',

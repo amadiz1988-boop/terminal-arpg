@@ -30,8 +30,10 @@ export const NOT_COMMAND_ROUTES = Object.freeze([
   route('ANY /api/session', 'session view: account, Discord/Google link state, character entry (read; the write routes of the account are their own statements)'),
   route('ANY /api/events', 'the SSE stream of the push broker (viewer subscription); no command'),
   // measured debts (queues: true) - found by the route scan, not by the table. Owner/deadline are INFERENCE (the control confirms them).
-  route('POST /api/characters', 'creates the character; the same request bootstraps the SERVER_AGENT claim (claim_agent) and the first hunt through bootstrapServerAgentOwnership - no row yet. m3: the write is already char.bootstrap (SERVER_SOURCES, J3, due 11-17); this debt keeps the W-GATE day because the ratchet refuses a later date', DEBT),
-  route(String.raw`POST regex:^\/api\/admin\/characters\/(\d{1,10})\/agent\/(autonomy|farm)$`, 'admin surface: claim / farm of one character through runAdminAgentAction, which reaches the Native command queue (claim_agent, farm). m3: the write is already admin.agent (SERVER_SOURCES, J4, due 11-27); this debt keeps the W-GATE day because the ratchet refuses a later date', { ...DEBT, members: ['/api/admin/characters/:id/agent/autonomy', '/api/admin/characters/:id/agent/farm'] }),
+  // W-GATE Q6 (DECISIONS 2026-10-21): character creation and the admin agent surface are server sources, not player commands. They
+  // reach the queue only through the SERVER_SOURCES id named here (command-gate.mjs); the gate binds the route to it (no row, no debt).
+  route('POST /api/characters', 'creates the character: account/character lifecycle like POST /api/account (rAthena char-server CH_MAKE_CHAR, char_clif.cpp:1251, never a map-server command); the SERVER_AGENT claim and first hunt it queues are server-built and admitted only as char.bootstrap', { serverSource: 'char.bootstrap' }),
+  route(String.raw`POST regex:^\/api\/admin\/characters\/(\d{1,10})\/agent\/(autonomy|farm)$`, 'admin surface: claim / farm of one character through runAdminAgentAction (rAthena GM commands: atcommand.cpp:11943 is_atcommand, a privileged table apart from the player packets); its claim_agent / farm writes are server-built and admitted only as admin.agent', { serverSource: 'admin.agent', members: ['/api/admin/characters/:id/agent/autonomy', '/api/admin/characters/:id/agent/farm'] }),
   route('ANY /api/state', 'state snapshot read with no method test; QUEST_PAGE only projects existing state'),
   route('POST /api/social/voice','voice message upload: stores the file, then queues social_voice through the injected queueOwnershipCommand (voice-message-service.mjs:89). m3: the write is already social.voice (SERVER_SOURCES, J3, due 11-17); this debt keeps the W-GATE day because the ratchet refuses a later date', DEBT),
 ]);
@@ -54,8 +56,7 @@ const legacyRoutes = NOT_COMMAND_ROUTES.flatMap(row => {
   return (method === 'ANY' ? WRITE_METHODS : [method]).flatMap(method => paths.map(path => entry(method, path,
     row.why, `scripts/g211-tt/registers.mjs@39efee1e9 NOT_COMMAND_ROUTES[${row.key}]; dashboard.mjs handleDashboardRequest`,
     { ...(key.startsWith('regex:') && !row.members ? { pattern: key.slice(6) } : {}),
-      ...(path === '/api/characters' ? { serverSource: 'char.bootstrap' } : {}),
-      ...(path.includes('/agent/autonomy') || path.includes('/agent/farm') ? { serverSource: 'admin.agent' } : {}),
+      ...(row.serverSource ? { serverSource: row.serverSource } : {}),
       ...(path === '/api/social/voice' ? { serverSource: 'social.voice' } : {}),
       ...(path === '/api/auction/mail/text' ? { serverSource: 'auction.prune' } : {}) })));
 });

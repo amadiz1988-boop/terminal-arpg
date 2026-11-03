@@ -5,11 +5,9 @@
 // wired like app.js (connectionDropped: lock.lost() then resubscriber.start(); every valid full: reset() + restored()).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import vm from 'node:vm';
-import { readFileSync } from 'node:fs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
-const D = vm.runInNewContext(readFileSync(new URL(process.env.G211_STATE_DELTA ?? '../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8') + '; StateDelta',
-  { setTimeout, clearTimeout, AbortController, TextDecoder });
+const D = loadDashboardCore({files: ['state-delta'], autoRequires: false, context: { setTimeout, clearTimeout, AbortController, TextDecoder }, overrides: {'state-delta': process.env.G211_STATE_DELTA && new URL(process.env.G211_STATE_DELTA, import.meta.url)}}).StateDelta;
 
 // Server model: every connect is answered with one full after fullMs and closed closeMs later (an over-limit close, a load
 // failure, a congested close ...). Returns what one page did until the horizon or until it left for the login page.
