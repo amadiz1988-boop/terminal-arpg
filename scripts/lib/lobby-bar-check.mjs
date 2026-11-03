@@ -25,9 +25,10 @@ export async function runLobbyBarChecks({transform = (_p, text) => text, shotDir
   try {
     for (const vp of VIEWPORTS) {
       const fixture = createFixture({realPage, services: []});
-      await new Promise(resolve => fixture.server.listen(0, '127.0.0.1', resolve));
-      const context = await browser.newContext({viewport: {width: vp.width, height: vp.height}, isMobile: vp.mobile, hasTouch: vp.mobile});
+      let context;
       try {
+        await new Promise(resolve => fixture.server.listen(0, '127.0.0.1', resolve));
+        context = await browser.newContext({viewport: {width: vp.width, height: vp.height}, isMobile: vp.mobile, hasTouch: vp.mobile});
         await context.route(/\/(index\.html)?$|\/(mobile-nav\.js|mobile-nav\.css|styles\.css|lobby-stage\.(mjs|css))(\?.*)?$/, async route => {
           const pathname = new URL(route.request().url()).pathname;
           const response = await route.fetch();
@@ -111,7 +112,10 @@ export async function runLobbyBarChecks({transform = (_p, text) => text, shotDir
         // Not remembered: login again from the hunt page still lands in the lobby.
         await login();
         assert.deepEqual((await probe()).active, ['lobby'], label + 're-login lands in the lobby again');
-      } finally { await context.close(); fixture.server.close(); }
+      } finally {
+        try { await context?.close(); }
+        finally { fixture.server.closeAllConnections(); await new Promise(resolve => fixture.server.close(resolve)); }
+      }
     }
   } finally { await browser.close(); }
 }

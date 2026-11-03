@@ -53,7 +53,7 @@ const run = (tests, hook = null) => {
   ensureFreeMemory(4 * 2 ** 30);
   const result = spawnSync(process.execPath, ['--max-old-space-size=2048',
     ...(hook ? ['--import=data:text/javascript;base64,' + Buffer.from(hook).toString('base64')] : []),
-    '--test', '--test-concurrency=1', ...tests],
+    '--test', '--test-timeout=120000', '--test-concurrency=1', ...tests],
     { cwd: root, env: { ...process.env, NODE_OPTIONS: '--max-old-space-size=2048' }, encoding: 'utf8', timeout: 300_000 });
   ensureFreeMemory(3 * 2 ** 30);
   return result;

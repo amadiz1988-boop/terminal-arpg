@@ -28,9 +28,10 @@ export async function runHubReturnCardChecks({transform = (_p, text) => text, sh
   try {
     for (const vp of VIEWPORTS) {
       const fixture = createFixture({realPage, services: []});
-      await new Promise(resolve => fixture.server.listen(0, '127.0.0.1', resolve));
-      const context = await browser.newContext({viewport: {width: vp.width, height: vp.height}, isMobile: vp.mobile, hasTouch: vp.mobile});
+      let context;
       try {
+        await new Promise(resolve => fixture.server.listen(0, '127.0.0.1', resolve));
+        context = await browser.newContext({viewport: {width: vp.width, height: vp.height}, isMobile: vp.mobile, hasTouch: vp.mobile});
         await context.route(/(\/|index\.html|world-tree-return\.mjs|world-tree-teleport-lock\.mjs)(\?.*)?$/, async route => {
           const pathname = new URL(route.request().url()).pathname;
           const response = await route.fetch();
@@ -144,7 +145,10 @@ export async function runHubReturnCardChecks({transform = (_p, text) => text, sh
         await page.locator('#game:not(.hidden)').waitFor();
         await settled();
         assert.equal(teleports.length, 1, label + 'a reload does not send the trip again');
-      } finally { await context.close(); fixture.server.close(); }
+      } finally {
+        try { await context?.close(); }
+        finally { fixture.server.closeAllConnections(); await new Promise(resolve => fixture.server.close(resolve)); }
+      }
     }
   } finally { await browser.close(); }
 }

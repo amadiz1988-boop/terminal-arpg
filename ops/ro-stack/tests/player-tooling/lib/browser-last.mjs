@@ -52,7 +52,16 @@ export async function runBrowserLast({ protocol, latency, lease, scenario, origi
   execute = false, chrome = 'C:/Program Files/Google/Chrome/Application/chrome.exe', output, cookie = null, now = Date.now, sampleMs = 5000,
   launch = launchChrome, beforeOperation = null, verifyLease = null } = {}) {
   const blocked = browserLastGate({ protocol, latency, lease, now: now() });
-  if (blocked) return { result: 'BLOCKED', reason: blocked, browser: 'NOT_RUN' };
+  if (blocked) {
+    if (!blocked.startsWith('HEADLESS_LATENCY_')) return { result: 'BLOCKED', reason: blocked, browser: 'NOT_RUN' };
+    const latencyDiagnostics = { thresholds: latency?.thresholds ?? null,
+      actions: (latency?.actions ?? []).map(({ actionId, name, sampleCount, segments, requests }) => ({ actionId, name, sampleCount, segments,
+        requests: (requests ?? []).map(({ index, segments }) => ({ index, segments })) })),
+      warnings: latency?.warnings ?? [] };
+    const message = `${blocked}: ${JSON.stringify(latencyDiagnostics)}`;
+    console.error(message);
+    return { result: 'BLOCKED', reasonCode: blocked, reason: message, browser: 'NOT_RUN', latencyDiagnostics };
+  }
   validateBrowserScenario(scenario);
   const target = new URL(origin);
   if (!['http:', 'https:'].includes(target.protocol) || target.username || target.password)

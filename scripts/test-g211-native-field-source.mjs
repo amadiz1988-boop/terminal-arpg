@@ -50,7 +50,7 @@ function run(repo, ref) {
   delete env.NATIVE_REF;
   delete env.NODE_TEST_CONTEXT;
   if (ref) env.NATIVE_REF = ref;
-  return spawnSync(process.execPath, ['--max-old-space-size=2048', '--test', '--test-name-pattern=^W6-D gate: Native glue fields', gate],
+  return spawnSync(process.execPath, ['--max-old-space-size=2048', '--test', '--test-timeout=120000', '--test-name-pattern=^W6-D gate: Native glue fields', gate],
     {env, encoding: 'utf8', timeout: 20000, windowsHide: true});
 }
 

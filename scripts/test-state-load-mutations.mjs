@@ -90,7 +90,7 @@ try {
         `new URL('${pathToFileURL(join(root, 'ops/ro-stack/dashboard.mjs')).href}')`);
       const file = join(target, `test-${i}.mjs`); writeFileSync(file, source); return file;
     });
-    const run = spawnSync(process.execPath, ['--max-old-space-size=2048', '--test', ...testFiles],
+    const run = spawnSync(process.execPath, ['--max-old-space-size=2048', '--test', '--test-timeout=120000', ...testFiles],
       { encoding: 'utf8', timeout: 12_000, maxBuffer: 512 * 1024, windowsHide: true });
     const output = `${run.stdout ?? ''}\n${run.stderr ?? ''}`;
     if (name === 'baseline') {
