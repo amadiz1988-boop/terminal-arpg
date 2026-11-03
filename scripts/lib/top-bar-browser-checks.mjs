@@ -180,8 +180,8 @@ export async function topBarChecks({transform} = {}) {
     assert.deepEqual(plate, {bg: 'rgba(0, 0, 0, 0)', bgImage: 'none', bf: 'none', shadow: 'none', border: '0px', pe: 'none'}, 'no full-width plate behind the pieces; the gaps between them pass taps');
     const glass = await phone.evaluate(() => ['#topBarAvatar', '#topBarName', '#topBarVitals', '#topBarExp', '#topBarZeny'].map(s => { const el = document.querySelector(s); return el.classList.contains('glass-pane') && getComputedStyle(el).backdropFilter !== 'none'; }));
     assert.deepEqual(glass, [true, true, true, true, true], 'each floating piece carries the shared glass look');
-    assert.ok(at59.topBarVitals.right <= at59.topBarZeny.left && at59.topBarZeny.right <= at59.actions.left, `vitals / zeny / buttons do not overlap (${at59.topBarVitals.right} ${at59.topBarZeny.left} ${at59.topBarZeny.right} ${at59.actions.left})`);
-    assert.ok(at59.topBarExp.top >= at59.topBarVitals.bottom && at59.topBarExp.left === at59.topBarVitals.left, 'the exp capsule is the second row under the vitals capsule');
+    assert.ok(at59.topBarZeny.right <= at59.topBarVitals.left && at59.topBarVitals.right <= at59.actions.left, `zeny / vitals / buttons do not overlap (${at59.topBarZeny.right} ${at59.topBarVitals.left} ${at59.topBarVitals.right} ${at59.actions.left})`);
+    assert.ok(at59.topBarExp.top >= at59.topBarVitals.bottom && at59.topBarExp.left === at59.topBarZeny.left, 'the exp capsule is the second row under the zeny capsule (the first capsule of the line; zeny now precedes vitals, r3)');
     // Icon buttons: 32px glyph inside a hit area of at least 40x44; the hit area must answer clicks at its corners.
     for (const id of ['quickAudio', 'topBarMail', 'topBarMore']) {
       const r = at59[id];
@@ -255,7 +255,7 @@ export async function topBarChecks({transform} = {}) {
     assert.equal(longM.groupBottom, before.groupBottom, 'group height unchanged by a long name');
     await push(phone, PUSH_BIG); await phone.evaluate(() => window.writeAfkStatus('補給中'));
     const big = await measure(phone);
-    assert.ok(big.topBarVitals.right <= big.topBarZeny.left && big.topBarZeny.right <= big.topBarTokens.left && big.topBarTokens.right <= big.actions.left && big.actions.right <= big.vw, `three-digit levels and a token chip fit without overlap (${JSON.stringify([big.topBarVitals.right, big.topBarZeny.left, big.topBarZeny.right, big.topBarTokens.left, big.topBarTokens.right, big.actions.left])})`);
+    assert.ok(big.topBarZeny.right <= big.topBarVitals.left && big.topBarVitals.right <= big.topBarTokens.left && big.topBarTokens.right <= big.actions.left && big.actions.right <= big.vw, `three-digit levels and a token chip fit without overlap (${JSON.stringify([big.topBarZeny.right, big.topBarVitals.left, big.topBarVitals.right, big.topBarTokens.left, big.topBarTokens.right, big.actions.left])})`);
     assert.ok(big.topBarExp.right <= big.actions.left, 'the exp capsule with Lv 175 / JLv 120 stays left of the buttons');
     for (const id of ['topBarVitals', 'topBarExp', 'topBarZeny', 'topBarTokens']) assert.equal(await phone.evaluate(i => { const b = document.getElementById(i); return b.scrollWidth - b.clientWidth; }, id), 0, `${id} does not overflow itself`);
     // No two pieces overlap in the most crowded state: long name + three-digit levels + token chip + the longest status.
@@ -375,6 +375,7 @@ export async function topBarTokenChecks({transform} = {}) {
         // The token capsule against the three buttons (the reported bug), then every pair of pieces.
         for (const id of ['quickAudio', 'topBarMail', 'topBarMore']) assert.ok(!overlaps(m.topBarTokens, m[id]), `${where}: token capsule overlaps ${id}: ${JSON.stringify([m.topBarTokens.left, m.topBarTokens.top, m.topBarTokens.right, m.topBarTokens.bottom])} vs ${JSON.stringify([m[id].left, m[id].top, m[id].right, m[id].bottom])}`);
         for (const [i, x] of shown.entries()) for (const y of shown.slice(i + 1)) assert.ok(!overlaps(m[x], m[y]), `${where}: ${x} overlaps ${y}`);
+        assert.ok(m.topBarZeny.left < m.topBarVitals.left || m.topBarZeny.top < m.topBarVitals.top, `${where}: zeny capsule comes before (left of) the HP/SP capsule`);
         // The number is on screen and not cut off inside its capsule.
         const num = await page.evaluate(() => { const c = document.getElementById('topBarTokenCount'), r = c.getBoundingClientRect(), chip = document.getElementById('topBarTokens'); return {left: r.left, right: r.right, top: r.top, bottom: r.bottom, text: c.textContent.trim(), clipped: chip.scrollWidth - chip.clientWidth, chipRight: chip.getBoundingClientRect().right}; });
         assert.ok(num.text.length > 0 && num.left >= 0 && num.right <= m.vw && num.top >= 0, `${where}: token number is inside the screen (${JSON.stringify(num)})`);

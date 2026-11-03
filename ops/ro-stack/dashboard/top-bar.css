@@ -118,6 +118,9 @@
 /* Under 360px the vitals and Zeny capsules no longer share a line beside the three buttons: the capsules take three lines, so the group is one line taller. */
 @media (max-width: 359px) {
   #game, #game > #topBar.top-bar { --top-bar-group-h: 84px; }
+  /* Zeny stays first; the token capsule takes the free space beside it so the capsules stay on three lines. */
+  #topBar .top-bar-vitals { order: 1; }
+  #topBar .top-bar-exp { order: 2; }
 }
 #topBar .top-bar-tokens[hidden] { display: none; }
 #topBar .top-bar-tokens::before { content: ''; flex: none; width: 10px; height: 10px; margin-right: -4px; border-radius: 50%; background: var(--top-bar-jlv); } /* coin dot instead of a word: the row is narrow */
