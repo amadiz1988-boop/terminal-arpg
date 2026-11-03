@@ -50,6 +50,22 @@ it.each([[59, 34], [0, 0]])('the last 七福神 folder is pointer-reachable at 3
   await withFolderLobby((page: Page) => reachableLuckyFolder(page, top, bottom), {viewport: {width: 390, height: 805}});
 }, 120000);
 
+it('kills a flyout mutation that stops reserving the bottom navigation and safe area', async () => {
+  let applied = 0;
+  await assert.rejects(withFolderLobby((page: Page) => reachableLuckyFolder(page, 59, 34), {
+    viewport: {width: 390, height: 805},
+    configure: async (context: import('playwright').BrowserContext) => {
+      await context.route(/\/lobby-stage\.css(\?.*)?$/, async route => {
+        const response = await route.fetch(), css = await response.text();
+        const from = '- 8px - var(--bottom-reserve));';
+        assert.ok(css.includes(from), 'flyout mutation anchor exists'); applied++;
+        await route.fulfill({response, body: css.replace(from, '- 8px - 0px);')});
+      });
+    },
+  }), error => error instanceof assert.AssertionError);
+  assert.ok(applied > 0, 'mutated flyout CSS reached the real page');
+}, 120000);
+
 async function legacyGuardian(page: Page) {
   assert.equal(await page.evaluate(`import('/lobby-stage.mjs').then(m => m.currentGuardian())`), 'otohime:v1');
   await openFolders(page);
