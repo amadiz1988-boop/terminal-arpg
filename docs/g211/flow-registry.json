@@ -654,6 +654,7 @@
   {"kind":"client-call","file":"ops/ro-stack/dashboard/lobby-npc-registry.mjs","key":"fetch(url","flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/lobby-npc-registry.mjs","key":"loop::return versions.length || pending ? {...group, versions, ...(groups ? {groups} : {}), ...(pending ? {pending: true} : {}), ...(group?.ready ? {ready: group.read","flow":"UI","note":"One-shot deferred Kafra metadata readiness mapping; filters the resolved group without starting a fetch, timer, retry or polling loop."},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/lobby-npc-registry.mjs","key":"fetch(ASSET_ROOT + file","flow":"UI","note":"optional second Draconia manifest (npcs/draconia-manifest-r4.json): one read per page life when the lobby picks or lists a showcase; absence is kept as an answer, only 5xx is retried at the next user action"},
+  {"kind":"client-call","file":"ops/ro-stack/dashboard/lobby-stage.mjs","key":"/api/gacha/assets/gods/item-icons/gacha-currency.png","flow":"F094","note":"眾神殿貢獻鈕／確認視窗的代幣圖（img src，同 top-bar.css 代幣圖）：靜態素材 GET，不讀狀態、不輪詢"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/kafra-ui.mjs","key":"/api/kafra","flow":"F082"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/kafra-ui.mjs","key":"/api/ro/agents/:param/ownership/commands","flow":"F083"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/kafra-ui.mjs","key":"/api/ro/agents/:param/ownership/commands/:param","flow":"F083"},
