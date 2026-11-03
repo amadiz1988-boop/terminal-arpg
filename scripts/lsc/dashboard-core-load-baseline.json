@@ -1,0 +1,4 @@
+{
+  "comment": "Upper bound for dashboard-core-load-allowlist.json (migrate-dashboard-loaders.mjs --write only lowers it).",
+  "maxFiles": 60
+}

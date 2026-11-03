@@ -8,7 +8,6 @@ import {CardSynthesisController} from '../ops/ro-stack/dashboard/card-synthesis-
 import {cardSynthesisSurface} from '../ops/ro-stack/dashboard/card-synthesis-ui.mjs';
 import {openSurface, closeSurface} from '../ops/ro-stack/dashboard/krm-frozen-shared.mjs';
 import {serviceEntryMessage} from '../ops/ro-stack/dashboard/service-entry-messages.mjs';
-import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 const source = name => readFileSync(new URL('../ops/ro-stack/dashboard/' + name, import.meta.url), 'utf8');
 const catalog = parsePools(JSON.parse(source('card-synthesis-pools.json')));
 const card = catalog.pools.NORMAL.cards[0], other = catalog.pools.NORMAL.cards[1];
@@ -74,7 +73,7 @@ async function dom(fn) {
 
 test('F1 identity-poor compact projection cannot replace service authority or invent identities', () => {
   const h = harness(), c = h.controller, root = {setTimeout, clearTimeout};
-  loadDashboardCore({files: ['state-delta'], autoRequires: false, context: root});
+  runInNewContext(source('state-delta.js'), root);
   // Global state never had the synthesis-only identity; this is the real compact converter.
   const previous = {character: {charId: 9}, inventoryGeneration: 100,
     inventory: [{inventoryIndex: 0, itemId: card, amount: 10, equipMask: 0, inventoryGeneration: 100}]};
@@ -91,7 +90,7 @@ test('F1 identity-poor compact projection cannot replace service authority or in
 
 test('F1 inherited slot identity is not authority for a later compact generation', () => {
   const h = harness(), root = {setTimeout, clearTimeout};
-  loadDashboardCore({files: ['state-delta'], autoRequires: false, context: root});
+  runInNewContext(source('state-delta.js'), root);
   const previous = {character: {charId: 9}, inventoryGeneration: 100, inventory: [item(0, 10), item(1, 5, other)]};
   const pushed = root.StateDelta.project({inv: {gen: 101, d: [{i: 0, id: card, n: 5, eq: 0}]}}, 9, previous);
   assert.ok(pushed.inventory.every(i => i.itemIdentity === undefined), 'compact cannot re-certify either changed or untouched old identities');
@@ -186,7 +185,7 @@ test('F3 submit cannot reuse a valid old snapshot after invalid fresh authority'
 test('R1 preflight compact push keeps unresolved materials fenced before pending or POST', async () => dom(async () => {
   const h = harness(), c = h.controller, scene = cardSynthesisSurface(c), root = {setTimeout, clearTimeout};
   c.update = (state, s, detail) => scene.render(state, s, detail);
-  loadDashboardCore({files: ['state-delta'], autoRequires: false, context: root});
+  runInNewContext(source('state-delta.js'), root);
   try {
     let resolveRead;
     h.setAnswer(new Promise(resolve => {resolveRead = resolve;}));

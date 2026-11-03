@@ -1,4 +1,4 @@
-
+// Same deterministic 1000-viewer fixture before/after, not Native/player latency acceptance.
 import {execFileSync} from 'node:child_process';
 import {performance} from 'node:perf_hooks';
 import {createAuctionClient} from '../ops/ro-stack/dashboard/auction-client.mjs';

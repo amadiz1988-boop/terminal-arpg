@@ -6,7 +6,6 @@ import vm from 'node:vm';
 import {copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {spawnSync} from 'node:child_process';
 import {CORE_SCRIPTS, loadDashboardCore, resolveOrder} from '../ops/ro-stack/dashboard-core-loader.mjs';
 import {loadDashboardCore as viaTestWrapper} from './lib/load-dashboard-core.mjs';
 
@@ -24,7 +23,6 @@ test('unknown names and cycles are refused instead of guessed', () => {
   assert.throws(() => loadDashboardCore({files: ['not-a-core']}), /unknown script "not-a-core"/);
   assert.throws(() => resolveOrder(['a'], {a: {file: 'a.js', requires: ['b'], provides: []}, b: {file: 'b.js', requires: ['a'], provides: []}}), /requires cycle a > b > a/);
   assert.throws(() => loadDashboardCore({files: 'state-delta'}), /files must be an array/);
-  assert.throws(() => loadDashboardCore({files: ['state-delta'], mode: 'bogus'}), /unknown mode/);
 });
 
 test('private context by default: the node process gets no dashboard global', () => {
@@ -102,20 +100,3 @@ test('overrides replace one script (mutation runs) by path, URL or source; falsy
   assert.equal(real.SupplyTravelGuard.mutant, undefined);
   assert.equal(loadDashboardCore({files: ['supply-travel-guard'], overrides: {'supply-travel-guard': ''}}).SupplyTravelGuard.mutant, undefined);
 });
-
-test('process-global mode is the one way to reach globalThis, takes no context, and runs a name once per process (child process)', () => {
-  const body = `
-    import {loadDashboardCore} from ${JSON.stringify(new URL('../ops/ro-stack/dashboard-core-loader.mjs', import.meta.url).href)};
-    import assert from 'node:assert/strict';
-    assert.equal(globalThis.StateDelta, undefined);
-    assert.throws(() => loadDashboardCore({files: ['state-delta'], mode: 'process-global', context: {}}), /takes no context/);
-    loadDashboardCore({files: ['supply-travel-guard', 'state-delta'], mode: 'process-global', autoRequires: false});
-    const first = globalThis.StateDelta;
-    loadDashboardCore({files: ['state-delta'], mode: 'process-global', autoRequires: false});
-    assert.equal(globalThis.StateDelta, first);
-    assert.equal(typeof globalThis.SupplyTravelGuard, 'object');
-    console.log('CHILD-OK');`;
-  const child = spawnSync(process.execPath, ['--input-type=module', '-e', body], {encoding: 'utf8', timeout: 60000, env: {...process.env, NODE_TEST_CONTEXT: undefined}});
-  assert.equal(child.status, 0, child.stderr);
-  assert.match(child.stdout, /CHILD-OK/);
-}, {timeout: 90000});

@@ -2,7 +2,8 @@
 // Node-side consumers (tests, fixtures) name the globals they want; file names and load order live only in CORE_SCRIPTS.
 // The browser keeps its own <script> order in index.html / service-push.mjs; test-dashboard-core-manifest.mjs pins that order to this table.
 // Default is a private vm context: nothing is written to this node process's globalThis (11/03 #529 hang: a server-side import of
-// state-delta.js leaked globalThis.StateDelta.commands into another test). mode 'process-global' is the only exception.
+// state-delta.js leaked globalThis.StateDelta.commands into another test). There is no global mode: a test that needs the real import
+// chain keeps its own `await import(core.js)`, so the module cache and load hooks stay intact (#539 review MAJOR-1).
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath, pathToFileURL} from 'node:url';
@@ -55,39 +56,33 @@ const present = (root, path) => path.split('.').reduce((at, key) => (at == null 
 // overrides: {name: path | URL | {file} | {source}} run that text instead of the repo file (mutation runs). Falsy entries are ignored.
 // autoRequires: false loads exactly the named scripts (the table still orders them). The LSC uses it where a test never loaded a requirement
 // (99 contexts load state-delta without skill-family; adding it changes StateDelta.project output), so migration changes no behaviour.
-// mode 'process-global': run in this process's globalThis, once per name, for the few tests that must see the real import chain.
 // table/root: only the loader's own tests pass them (a fake core script proves "add one row, change no caller").
 /**
  * @typedef {{file: string, requires: string[], provides: string[]}} CoreRow
- * @param {{files: string[], context?: object, overrides?: Record<string, unknown>, mode?: 'private' | 'process-global', autoRequires?: boolean,
+ * @param {{files: string[], context?: object, overrides?: Record<string, unknown>, autoRequires?: boolean,
  *   table?: Record<string, CoreRow>, root?: URL | string}} options
  * @returns {{context: any, order: string[], StateDelta: any, CommandTracking: any, SupplyTravelGuard: any, StateApply: any}}
  */
-export function loadDashboardCore({files, context, overrides = {}, mode = 'private', autoRequires = true, table = CORE_SCRIPTS, root = DASHBOARD_DIR} = {}) {
+export function loadDashboardCore({files, context, overrides = {}, autoRequires = true, table = CORE_SCRIPTS, root = DASHBOARD_DIR} = {}) {
   if (!Array.isArray(files)) throw new TypeError('loadDashboardCore: files must be an array of core script names');
   const order = resolveOrder(files, table, {autoRequires});
   const base = root instanceof URL ? root : new URL(pathToFileURL(root).href.replace(/\/?$/, '/'));
-  const processGlobal = mode === 'process-global';
-  if (!processGlobal && mode !== 'private') throw new Error(`loadDashboardCore: unknown mode "${String(mode)}"`);
-  if (processGlobal && context) throw new Error('loadDashboardCore: process-global mode takes no context');
-  const target = processGlobal ? globalThis : context ?? privateContext();
-  if (!processGlobal && !vm.isContext(target)) vm.createContext(target);
-  const done = processGlobal ? (loadedByContext.get(globalThis) ?? loadedByContext.set(globalThis, new Set()).get(globalThis)) : (loadedByContext.get(target) ?? loadedByContext.set(target, new Set()).get(target));
+  const target = context ?? privateContext();
+  if (!vm.isContext(target)) vm.createContext(target);
+  const done = loadedByContext.get(target) ?? loadedByContext.set(target, new Set()).get(target);
   for (const name of order) {
     if (done.has(name)) continue;
     // A requirement the caller did not ask for is skipped when the context already has it (a test may have run its own, edited
     // copy of that script by hand). A script the caller named runs unless this loader already ran it in that context.
-    if (!files.includes(name) && table[name].provides.every(path => present(processGlobal ? globalThis : target, path))) { done.add(name); continue; }
+    if (!files.includes(name) && table[name].provides.every(path => present(target, path))) { done.add(name); continue; }
     const fallback = new URL(table[name].file, base);   // a URL, like the tests' own readFileSync(new URL(...)), so in-memory mutation hooks see the same key
     const source = read(overrides[name], fallback);
-    if (processGlobal) vm.runInThisContext(source, {filename: fileURLToPath(fallback)}); else vm.runInContext(source, target, {filename: fileURLToPath(fallback)});
+    vm.runInContext(source, target, {filename: fileURLToPath(fallback)});
     done.add(name);
     // A script that did not leave what the table promises is a loader/table bug, not something each consumer should guard against.
-    const root0 = processGlobal ? globalThis : target;
-    const missing = table[name].provides.filter(path => !present(root0, path));
+    const missing = table[name].provides.filter(path => !present(target, path));
     if (missing.length && !overrides[name]) throw new Error(`dashboard core: ${table[name].file} did not provide ${missing.join(', ')}`);
   }
-  const globals = processGlobal ? globalThis : target;
-  return {context: processGlobal ? null : target, order, StateDelta: globals.StateDelta, CommandTracking: globals.CommandTracking,
-    SupplyTravelGuard: globals.SupplyTravelGuard, StateApply: globals.StateApply};
+  return {context: target, order, StateDelta: target.StateDelta, CommandTracking: target.CommandTracking,
+    SupplyTravelGuard: target.SupplyTravelGuard, StateApply: target.StateApply};
 }

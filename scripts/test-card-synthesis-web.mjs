@@ -13,7 +13,6 @@ import {ownershipActionsFrom} from '../ops/ro-stack/command-table.mjs';
 import {AUCTION_ACTIONS} from '../ops/ro-stack/dashboard/auction-contract.mjs';
 import {CHAT_ACTIONS} from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
 import {VOICE_ACTION} from '../ops/ro-stack/dashboard/voice-message-contract.mjs';
-import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 let checks = 0;
 const fixtureOnly = process.argv.includes('--diagnostic-fixture');
 const t = (name, fn) => { if (!fixtureOnly) { fn(); checks++; console.log('PASS', name); } };
@@ -273,7 +272,7 @@ await at('confirmed receipt with authoritative readback finishes', async () => {
 
 await at('fix26 ② r5 N4: CONFIRMED receipt, first readback stale -> waits for the next pushed update, reads again and finishes without the check button', async () => {
   const root = {setTimeout, clearTimeout}; root.globalThis = root;
-  loadDashboardCore({files: ['state-delta'], autoRequires: false, context: root});
+  runInNewContext(readFileSync(file('ops/ro-stack/dashboard/state-delta.js'), 'utf8'), root);
   const bus = root.StateDelta.createCommandBus(), store = new Map(), flush = async () => { for (let n = 0; n < 10; n++) await new Promise(r => setImmediate(r)); };
   let snapshots = [snap, snap, after], reads = 0;
   const c = new CardSynthesisController({results: bus, newId: () => id,
@@ -410,7 +409,8 @@ await at('loading window mounts before fresh GET and starts reels only after con
     const app = readFileSync(file('ops/ro-stack/dashboard/app.js'), 'utf8');
     const page = {window: {dispatchEvent: event => inventoryEvents.dispatchEvent(event)}, Event, CustomEvent, setTimeout, clearTimeout, structuredClone,
       lastState: {character: {charId: 9}, inventory: after.inventory, inventoryGeneration: 8}, resetAppCommandScope() {}};
-    loadDashboardCore({files: ['state-delta', 'state-delta-view'], autoRequires: false, context: page});
+    runInNewContext(readFileSync(file('ops/ro-stack/dashboard/state-delta.js'), 'utf8'), page);
+    runInNewContext(readFileSync(file('ops/ro-stack/dashboard/state-delta-view.js'), 'utf8'), page);
     const mergeStart = app.indexOf('const characterBaseStatKeys'), mergeEnd = app.indexOf('function characterCommandMeta(', mergeStart);
     // Execute the real model/event phase of applyStateBody, before its unrelated dashboard DOM rendering.
     const applyStart = app.indexOf('function applyStateBody('), applyEnd = app.indexOf('  if (!incoming.partial', applyStart);

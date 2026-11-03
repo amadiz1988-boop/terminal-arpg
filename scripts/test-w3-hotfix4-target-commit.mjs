@@ -26,7 +26,7 @@ import { activeRequestIntent } from '../ops/ro-stack/command-request-intent.mjs'
 import { databaseQueueFull } from '../ops/ro-stack/dashboard-query-monitor.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
-loadDashboardCore({files: ['supply-travel-guard'], mode: 'process-global'});
+await import('../ops/ro-stack/dashboard/supply-travel-guard.js');
 const { isSupplyTravelBlocked, isSupplyTownTravelBlocked, SUPPLY_TRAVEL_BLOCKED_TEXT } = globalThis.SupplyTravelGuard;
 
 const unhandled = [];

@@ -17,6 +17,9 @@ const section = (start, end) => {
   return app.slice(a, b);
 };
 const turn = () => new Promise(resolve => setImmediate(resolve));
+// B2 (D31): the real account lifecycle (classic-app-fixture), state-delta bus, followResult / CommandTracking and app command
+// scope run in the same context; the travel waits for the pushed arrival (rAthena clif.cpp packet_db dispatch owns the result;
+// roBrowser NetworkManager hookPacket reacts to the push). Closing the card only ends the UI lifetime, never the Native command.
 const CHAR_ID = 7;
 const scopeSource = 'const pendingItemCommands = new Map(), optimisticItemActions = new Map();\n'
   + section('const statCommandQueue = [];', '\nfunction trackStatIntent(') + '\n'

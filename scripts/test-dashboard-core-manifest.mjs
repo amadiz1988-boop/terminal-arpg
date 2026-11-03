@@ -4,7 +4,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import {readFileSync} from 'node:fs';
+import {execFileSync, spawnSync} from 'node:child_process';
+import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {dirname, join} from 'node:path';
+import {fileURLToPath} from 'node:url';
 
 import {CORE_SCRIPTS, loadDashboardCore} from '../ops/ro-stack/dashboard-core-loader.mjs';
 import {candidateFiles, handLoaders} from './lib/dashboard-core-hand-loaders.mjs';
@@ -96,7 +100,47 @@ test('ratchet: only files listed in dashboard-core-load-allowlist.json still loa
   assert.deepEqual(allow, [...allow].sort((a, b) => (a < b ? -1 : 1)), 'allowlist stays sorted');
   assert.deepEqual(found.filter(file => !allow.includes(file)), [], 'new hand-written core load: use loadDashboardCore (scripts/lib/load-dashboard-core.mjs)');
   assert.deepEqual(allow.filter(file => !found.includes(file)), [], 'migrated file still on the allowlist: remove it (the list only shrinks)');
+  const {maxFiles} = JSON.parse(read('scripts/lsc/dashboard-core-load-baseline.json'));
+  assert.ok(Number.isInteger(maxFiles) && allow.length <= maxFiles, `allowlist has ${allow.length} files, baseline allows ${maxFiles} (the baseline only goes down)`);
 });
+
+// The generator is the only writer of the allowlist, so it must refuse to grow it (#539 review MAJOR-2): run it on a scratch repo.
+test('ratchet: migrate-dashboard-loaders --write refuses a new hand load, accepts a removal and lowers the baseline', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'core-ratchet-'));
+  const generator = fileURLToPath(new URL('./lsc/migrate-dashboard-loaders.mjs', import.meta.url));
+  // edited source text: the generator cannot rewrite it, so it stays a hand load
+  const handLoad = "import vm from 'node:vm';\nimport {readFileSync} from 'node:fs';\nvm.runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8').replace('a', 'b'), {});\n";
+  const put = (rel, text) => { mkdirSync(dirname(join(dir, rel)), {recursive: true}); writeFileSync(join(dir, rel), text); };
+  const lists = () => [JSON.parse(readFileSync(join(dir, 'scripts/lsc/dashboard-core-load-allowlist.json'), 'utf8')).files,
+    JSON.parse(readFileSync(join(dir, 'scripts/lsc/dashboard-core-load-baseline.json'), 'utf8')).maxFiles];
+  const run = (...args) => {
+    execFileSync('git', ['-C', dir, 'add', '-A']);
+    return spawnSync(process.execPath, [generator, ...args, '--root', dir], {encoding: 'utf8', timeout: 60000});
+  };
+  try {
+    execFileSync('git', ['-C', dir, 'init', '-q']);
+    put('scripts/test-zz-old.mjs', handLoad);
+    put('scripts/lsc/dashboard-core-load-allowlist.json', JSON.stringify({files: ['scripts/test-zz-old.mjs']}));
+    put('scripts/lsc/dashboard-core-load-baseline.json', JSON.stringify({maxFiles: 1}));
+    put('scripts/test-zz-new.mjs', handLoad);
+    const grown = run('--write');
+    assert.equal(grown.status, 1, grown.stdout + grown.stderr);
+    assert.match(grown.stderr, /RATCHET: new hand-written core load: scripts\/test-zz-new\.mjs/);
+    assert.deepEqual(lists(), [['scripts/test-zz-old.mjs'], 1], 'nothing written when the list would grow');
+    put('scripts/test-zz-new.mjs', '// gone\n');
+    put('scripts/test-zz-old.mjs', '// gone\n');
+    const shrunk = run('--write');
+    assert.equal(shrunk.status, 0, shrunk.stderr);
+    assert.deepEqual(lists(), [[], 0], 'a removal is written and the baseline follows it down');
+    assert.equal(run('--check').status, 0);
+    // no previous list (deleted or first run): the baseline still caps it
+    rmSync(join(dir, 'scripts/lsc/dashboard-core-load-allowlist.json'));
+    put('scripts/test-zz-new.mjs', handLoad);
+    const fresh = run('--write');
+    assert.equal(fresh.status, 1, fresh.stdout + fresh.stderr);
+    assert.match(fresh.stderr, /RATCHET: 1 hand-load files exceed the baseline maxFiles 0/);
+  } finally { rmSync(dir, {recursive: true, force: true}); }
+}, {timeout: 120000});
 
 test('ratchet detector: a hand load of state-delta.js is found, a loadDashboardCore call and a comment are not', () => {
   const sample = {'a.mjs': "vm.runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), ctx);",
