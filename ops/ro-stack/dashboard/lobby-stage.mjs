@@ -133,7 +133,9 @@ export function mountLobbyStage(panel) {
   const thumb = version => {
     const img = el('img', 'lobby-thumb');
     img.alt = ''; img.loading = 'lazy'; img.decoding = 'async'; img.width = 44; img.height = 28;
-    if (version.poster) img.src = version.poster;
+    // The list shows the small derived picture; the 1280 px poster is only the fallback (far too heavy for a 44 px row).
+    const source = version.thumb || version.poster;
+    if (source) img.src = source;
     return img;
   };
   const visibleGroups = () => view.at(-1)?.groups ?? groups;

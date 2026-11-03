@@ -197,13 +197,15 @@ async function draconiaShowcases(layout, ids = [...DRACONIA, ...DRACOLINA, ...cu
     const shown = layout?.displayNames?.[id];
     const item = entries.length === 1 ? {...entries[0], ...(typeof shown === 'string' && shown ? {name: shown} : {}), reactions: entries[0].reactions ?? extra?.reactions?.[id]} : null;
     const show = item ? filmShowcase(item, {sins: layout?.npcs}, 'npc', item.timeline) : null;
-    return show ? [show] : [];
+    // layout.thumbs {showcase id: path}: the small list picture derived from the poster (scripts/gen-lobby-thumbs.mjs). Without a valid entry the list falls back to the poster.
+    const thumb = layout?.thumbs?.[id];
+    return show ? [typeof thumb === 'string' && SAFE_PATH.test(thumb) ? {...show, thumb: ASSET_ROOT + thumb} : show] : [];
   });
 }
 
 // Every group the registry can build; only the listed ones are asked for. Each gives versions {id, label, poster?} and optional child groups;
 // a parent's versions aggregate its descendants for the existing random pool and check rings. Empty groups are left out; nothing is substituted.
-const version = show => ({id: show.id, label: show.label, ...(show.poster ? {poster: show.poster} : {})});
+const version = show => ({id: show.id, label: show.label, ...(show.poster ? {poster: show.poster} : {}), ...(show.thumb ? {thumb: show.thumb} : {})});
 // First-layer names are categories; Dracolina is shown only, party matchmaking is not open yet.
 const GROUPS = Object.freeze({
   draconia: async () => ({label: '美容', versions: (await draconiaShowcases(await loadLayout(), DRACONIA)).map(version)}),

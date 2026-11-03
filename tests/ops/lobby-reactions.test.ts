@@ -113,7 +113,7 @@ describe('the list and the default', () => {
     await page.locator('[data-group="draconia"]').click();
     assert.deepEqual(await page.locator('.lobby-item-label').allTextContents(), ['時裝管理員A', '時裝管理員B', '時裝管理員C'], 'v2, v3 and v4 side by side under one name');
     const posters = await page.locator('.lobby-thumb').evaluateAll(nodes => nodes.map(node => new URL(node.getAttribute('src')!, location.href).pathname));
-    assert.deepEqual(posters, ['/api/auction/assets/npcs/makeup-v2/glam-poster.jpg', '/api/auction/assets/npcs/makeup-v3/draconia-poster.jpg', '/api/auction/assets/npcs/makeup-v4/poster.jpg'], 'three different thumbnails');
+    assert.deepEqual(posters, ['/api/auction/assets/npcs/thumbs/draconia-v2.webp', '/api/auction/assets/npcs/thumbs/draconia-v3.webp', '/api/auction/assets/npcs/thumbs/draconia-v4.webp'], 'three different thumbnails');
     await page.locator('[data-lobby-back]').click();
     await page.locator('[data-group="dracolina"]').click();   // a single-version category is still a folder
     assert.deepEqual(await page.locator('.lobby-item-label').allTextContents(), ['Dracolina']);

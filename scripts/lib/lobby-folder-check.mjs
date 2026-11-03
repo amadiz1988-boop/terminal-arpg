@@ -32,7 +32,7 @@ export async function withFolderLobby(check, {viewport = {width: 393, height: 80
       if (!row) return route.fulfill({status: 404, body: ''});
       const bytes = readFileSync(path.join(root, relative));
       assert.equal(createHash('sha256').update(bytes).digest('hex'), row.sha256, 'private asset matches inventory: ' + relative);
-      const contentType = relative.endsWith('.json') ? 'application/json' : relative.endsWith('.mp4') ? 'video/mp4' : relative.endsWith('.png') ? 'image/png' : 'image/jpeg';
+      const contentType = relative.endsWith('.json') ? 'application/json' : relative.endsWith('.mp4') ? 'video/mp4' : relative.endsWith('.png') ? 'image/png' : relative.endsWith('.webp') ? 'image/webp' : 'image/jpeg';
       const range = /^bytes=(\d+)-(\d*)$/.exec(route.request().headers().range || '');
       if (!range) return route.fulfill({contentType, body: bytes});
       const start = +range[1], end = range[2] ? Math.min(+range[2], bytes.length - 1) : bytes.length - 1;

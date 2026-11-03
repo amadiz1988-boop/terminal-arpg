@@ -197,5 +197,53 @@ it('a thumbnail that is never given its URL is reported as missing (the check ca
     const rows = await walkList(page, ['draconia']);
     assert.equal(rows.length, 3);
     assert.ok(rows.every(row => row.src === null && !row.loaded), 'the walk sees the blank thumbnails');
-  }, {...options, transform: (pathname: string, text: string) => pathname === '/lobby-stage.mjs' ? (assert.ok(text.includes('if (version.poster) img.src = version.poster;'), 'anchor'), text.replace('if (version.poster) img.src = version.poster;', '')) : text});
+  }, {...options, transform: (pathname: string, text: string) => pathname === '/lobby-stage.mjs' ? (assert.ok(text.includes('if (source) img.src = source;'), 'anchor'), text.replace('if (source) img.src = source;', '')) : text});
+}, 120000);
+
+// R4: the list reads the small derived thumbnail (npcs/thumbs/<id>.webp, 88x56, <= 8 KB), not the 1280 px poster; the poster stays the fallback and the lazy loading is unchanged.
+const THUMB_URL = /\/api\/auction\/assets\/npcs\/thumbs\/[a-z0-9_-]+\.webp$/;
+const MAX_THUMB_BYTES = 8192;
+const thumbWidth = (page: Page, id: string) => page.evaluate(want => document.querySelector<HTMLImageElement>(`[data-show="${want}"] img`)?.naturalWidth ?? -1, id);
+
+it('every listed version (32 guardians, 3 beauty, 1 Dracolina) shows its own small thumbnail: served 200, within 8 KB, decodes', async () => {
+  await withFolderLobby(async (page: Page) => {
+    const rows = await walkList(page);
+    assert.equal(rows.length, 36);
+    assert.deepEqual(rows.filter(row => !(row.src && THUMB_URL.test(row.src))).map(row => [row.id, row.src]), [], 'no row reads a poster');
+    assert.deepEqual(rows.filter(row => !(row.status === 200 && row.bytes > 0 && row.bytes <= MAX_THUMB_BYTES && row.loaded)).map(row => [row.id, row.status, row.bytes, row.loaded]), []);
+    assert.equal(new Set(rows.map(row => row.src)).size, 36, 'one thumbnail each');
+  }, options);
+}, 240000);
+
+it('a version with no thumbnail entry falls back to its poster', async () => {
+  await withFolderLobby(async (page: Page) => {
+    const rows = await walkList(page, ['draconia']);
+    assert.equal(rows.length, 3);
+    assert.ok(rows.every(row => row.src && /poster\.jpg$/.test(row.src) && row.status === 200 && row.loaded), 'the poster is shown instead of a blank box');
+  }, {...options, transform: (pathname: string, text: string) => pathname === '/lobby-npc-registry.mjs' ? (assert.ok(text.includes('layout?.thumbs?.[id]'), 'anchor'), text.replace('layout?.thumbs?.[id]', 'undefined')) : text});
+}, 120000);
+
+it('kills mutation: the list goes back to reading the poster', async () => {
+  await assert.rejects(withFolderLobby(async (page: Page) => {
+    const rows = await walkList(page, ['draconia']);
+    assert.ok(rows.every(row => row.src && THUMB_URL.test(row.src)), 'the beauty rows read thumbnails');
+  }, {...options, transform: (pathname: string, text: string) => pathname === '/lobby-stage.mjs' ? (assert.ok(text.includes('version.thumb || version.poster'), 'anchor'), text.replace('version.thumb || version.poster', 'version.poster')) : text}), (error: unknown) => error instanceof assert.AssertionError && !/anchor/.test((error as Error).message));
+}, 120000);
+
+it('kills mutation: one thumbnail file is gone (the check names it)', async () => {
+  await assert.rejects(withFolderLobby(async (page: Page) => {
+    const rows = await walkList(page);
+    assert.deepEqual(rows.filter(row => !(row.status === 200 && row.bytes > 0 && row.loaded)).map(row => row.id), []);
+  }, {...options, configure: async (context: Context) => { await clockAt(context); await context.route('**/npcs/thumbs/gilgamesh-v1.webp', route => route.fulfill({status: 404, body: ''})); }}), (error: unknown) => error instanceof assert.AssertionError && /gilgamesh:v1/.test((error as Error).message));
+}, 240000);
+
+it('the list is not left blank right after it opens', async () => {
+  await withFolderLobby(async (page: Page) => {
+    await openFolders(page);
+    await enter(page, 'guardians');
+    await enter(page, 'culture:mesopotamia');
+    // No fixed waiting: the small thumbnails are decoded as soon as the page can use them.
+    await page.waitForFunction(() => [...document.querySelectorAll<HTMLImageElement>('.lobby-item[data-show] img')].every(img => img.naturalWidth > 0), undefined, {timeout: 3000});
+    assert.equal(await thumbWidth(page, 'gilgamesh:v1'), 88, 'the derived 88 px picture, not the 1280 px poster');
+  }, options);
 }, 120000);
