@@ -83,8 +83,8 @@ function dashboard({ mirror = { epoch: 'e1', f: { rev: 100 } } } = {}) {
   return context;
 }
 
-test('all 2776 pool IDs resolve as costume equipment with recorded private icons', () => {
-  assert.equal(pool.length, 2776);
+test('all 2713 pool IDs resolve as costume equipment with recorded private icons', () => {
+  assert.equal(pool.length, 2713); // D31: 2776 minus the 63 r6 duplicate-look items moved out of the pool (DECISIONS 11/03 換裝全池名稱覆核 r6 使用者裁定)
   const icons = new Map(record.files.map((entry) => [entry.path, entry]));
   for (const [id, name] of pool) {
     const item = resolveItemAsset(id), equipment = resolveEquipmentAsset(id);
