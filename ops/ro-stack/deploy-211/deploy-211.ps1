@@ -18,6 +18,7 @@
 #
 # Restart decision: a dashboard restart is needed when any listed file is loaded by node at start (anything under
 # ops\ro-stack\ outside dashboard\, or a dashboard\ module imported by the backend, found by scanning imports);
+# Runtime docs and the pinned launcher use the shared runtime registrations; both require stop before swap.
 # -RestartDashboard forces it. Static-only items are not restarted (they take effect on the next page load).
 # Restart = dashboard-service.ps1 stop, wait for GhostIslandRO-CanonicalDashboard Ready, Start-ScheduledTask
 # (the task runs dashboard-service.ps1 start in session 0 with its own settings; node is never started directly).
@@ -25,7 +26,7 @@
 # -Execute relaunches itself DETACHED (hidden, Win32_Process.Create) with -Worker and returns at once. The worker:
 #   record-version (before) -> verify (before, must PASS) -> back up ONLY the listed files to
 #   PROD\deploy-backups\<id>\prev\<rel> (hash-checked; ABSENT ones listed) -> swap (temp copy + rename, hash-checked;
-#   partial failure restores what was touched and stops) -> dashboard restart if needed -> required environment
+#   any failure restores and hash-verifies the entire group before recovery start) -> canonical start -> required environment
 #   names (check-dashboard-environment.ps1; missing = FAILED = automatic restore of this item) -> served-bytes check
 #   -> verify (after, polled, item totals vs before) -> record-version (after) -> result.json.
 [CmdletBinding()]
@@ -198,20 +199,31 @@ function Get-Plan{
       if($presenceExit -ne 0){$blockers+="STATIC_PUBLICATION_MISSING($($presenceCheck -join '; '))"}
     }
   }
+  # Legacy static/backend items need no new policy read; classify only the added docs/launcher boundary.
+  $runtimeEntries=@($entries|Where-Object{$_.rel -like 'docs\*' -or [IO.Path]::GetExtension($_.rel) -eq '.ps1'})
+  $runtimeClasses=[pscustomobject]@{}
+  if($runtimeEntries.Count){
+    $runtimeRaw=& node --max-old-space-size=512 (Join-Path $here 'runtime-scope.mjs') @($runtimeEntries|ForEach-Object{$_.rel})
+    if($LASTEXITCODE -ne 0){throw 'RUNTIME_SCOPE_CLASSIFICATION_FAILED'}
+    $runtimeClasses=($runtimeRaw -join "`n")|ConvertFrom-Json
+  }
   $restart=[bool]($RestartDashboard -or $dependencies.changed)
   foreach($e in $entries){
     $rel=$e.rel
     $target=$e.target
     $ok=Test-DeployPathWithin $prodFull $target
-    $scope=if($rel -in @('package.json','package-lock.json')){'dependency_manifest'}elseif($rel -like 'ops\ro-stack\dashboard\*'){'static_or_module'}elseif($rel -like 'public\*'){'static'}elseif($rel -like 'ops\ro-stack\*'){'backend'}else{'out_of_scope'}
+    $runtimeClass=$runtimeClasses.PSObject.Properties[$rel.Replace('\','/').ToLower()].Value
+    $scope=if($runtimeClass -in 'runtime_doc','launcher'){$runtimeClass}elseif($rel -in @('package.json','package-lock.json')){'dependency_manifest'}elseif($rel -like 'ops\ro-stack\dashboard\*'){'static_or_module'}elseif($rel -like 'public\*'){'static'}elseif($rel -like 'ops\ro-stack\*'){'backend'}else{'out_of_scope'}
     if(-not $ok -or $scope -eq 'out_of_scope'){$blockers+="OUT_OF_ITEM_SCOPE($rel) - only ops\ro-stack\** (dashboard backend/static) and public\** belong to #211";continue}
     if($rel -match '(^|\\)(\.local|deploy-backups|node_modules)(\\|$)'){$blockers+="FORBIDDEN_PATH($rel)";continue}
     $ext=[IO.Path]::GetExtension($rel).ToLower()
     $mediaExt=$ext -in '.mp4','.mp3','.wav','.m4a'
     $listedMedia=$serviceMediaFiles -contains ($rel.Replace('\','/'))
-    if($e.action -eq 'put' -and [IO.Path]::GetExtension($rel).ToLower() -notin $allowedExt){$blockers+="FILE_TYPE_NOT_IN_211_SCOPE($rel) - .ps1/.psd1/.exe/... are separate items"}
-    elseif($e.action -eq 'put' -and $mediaExt -and -not $listedMedia){$blockers+="FILE_TYPE_NOT_IN_211_SCOPE($rel) - media must be on the service-media list"}
-    $loadedHere=$scope -eq 'backend' -or ($scope -eq 'static_or_module' -and $backendLoaded -contains $rel.Substring('ops\ro-stack\dashboard\'.Length))
+    if($scope -ne 'launcher'){
+      if($e.action -eq 'put' -and [IO.Path]::GetExtension($rel).ToLower() -notin $allowedExt){$blockers+="FILE_TYPE_NOT_IN_211_SCOPE($rel) - .ps1/.psd1/.exe/... are separate items"}
+      elseif($e.action -eq 'put' -and $mediaExt -and -not $listedMedia){$blockers+="FILE_TYPE_NOT_IN_211_SCOPE($rel) - media must be on the service-media list"}
+    }
+    $loadedHere=$scope -in 'backend','runtime_doc','launcher' -or ($scope -eq 'static_or_module' -and $backendLoaded -contains $rel.Substring('ops\ro-stack\dashboard\'.Length))
     if($loadedHere){$restart=$true}
     $prodSha=Sha $target
     $newSha=if($e.action -eq 'put'){Sha $e.src}else{'ABSENT'}
@@ -299,10 +311,15 @@ if(-not $Worker){
 
 # ------------------------------------------------------------------ worker helpers
 function Stop-DashboardViaService([string]$tag){
-  # Dependencies must not be replaced while node can load them.
+  # Preserve stop-attempt ownership for every runtime transaction, including launcher changes.
   $old=@(Get-NetTCPConnection -State Listen -LocalPort 8788 -ErrorAction SilentlyContinue)|Select-Object -First 1 -ExpandProperty OwningProcess
-  $info=[ordered]@{old_pid=$old;stop_at=Now8}
-  if($plan.dependencies.changed){$script:stopped=$info} # Preserve stop-attempt ownership even if confirmation throws.
+  $info=[ordered]@{old_pid=$old;stop_at=Now8;confirmed=$false}
+  $script:stopped=$info # Preserve ownership even if stop confirmation throws.
+  # A failed launcher cannot stop itself. Once both OS probes prove quiescence,
+  # restore its verified predecessor without executing the broken candidate.
+  if(-not $old -and (Get-ScheduledTask -TaskName $taskName).State -eq 'Ready'){
+    $info.confirmed=$true;$info.stop_exit=0;return $info
+  }
   $code=Invoke-Child $service @('stop') (Join-Path $run "$tag-stop.out.txt") (Join-Path $run "$tag-stop.err.txt")
   $info.stop_exit=$code
   if($code -ne 0){throw "DASHBOARD_STOP_FAILED(exit $code)"}
@@ -311,6 +328,7 @@ function Stop-DashboardViaService([string]$tag){
   if(@(Get-NetTCPConnection -State Listen -LocalPort 8788 -ErrorAction SilentlyContinue).Count){throw 'DASHBOARD_PORT_NOT_RELEASED'}
   while((Get-ScheduledTask -TaskName $taskName).State -ne 'Ready' -and (Get-Date) -lt $deadline){Start-Sleep -Milliseconds 500}
   if((Get-ScheduledTask -TaskName $taskName).State -ne 'Ready'){throw 'DASHBOARD_TASK_NOT_READY(IgnoreNew would drop the start)'}
+  $info.confirmed=$true
   return $info
 }
 function Restart-DashboardViaService([string]$tag,$stopped=$null){
@@ -340,6 +358,7 @@ function Restore-Files($list,[string]$why){
         if((Sha $tmp) -ne $f.prod_sha256){Remove-Item -LiteralPath $tmp -Force;throw 'BACKUP_HASH_MISMATCH'}
         Move-Item -LiteralPath $tmp -Destination $f.target -Force;$out+="$($f.rel)=restored"
       }
+      if((Sha $f.target) -ne $f.prod_sha256){throw 'RESTORED_HASH_MISMATCH'}
     }catch{$out+="$($f.rel)=RESTORE_FAILED($($_.Exception.Message))"}
   }
   L "restore ($why): $($out -join ', ')"
@@ -349,7 +368,7 @@ function Restore-Files($list,[string]$why){
 # ------------------------------------------------------------------ worker (detached, -Execute)
 $lock=[IO.File]::Open((Join-Path $run 'worker.lock'),'CreateNew','Write','None')
 $result=[ordered]@{deploy_id=$DeployId;item='Web PR #211 dashboard';source_commit=$SourceCommit;status='STARTED';uncertain=@();stages=[ordered]@{}}
-$touched=@();$dependencyTouched=$false;$stopped=$null
+$dependencyTouched=$false;$stopped=$null;$swapStarted=$false;$restartAttempted=$false
 try{
   $plan=Get-Plan
   $result.uncertain=$plan.uncertain
@@ -372,7 +391,7 @@ try{
   if($vb.result -ne 'PASS'){throw "PRE_VERIFY_NOT_PASS($(@($vb.not_pass) -join ','))  - nothing touched"}
 
   }
-  if($plan.dependencies.changed -and -not $FixtureRoot){$stopped=Stop-DashboardViaService 'dependency-stop';$result.stages.dependency_stop=$stopped}
+  if($plan.restart_dashboard -and -not $FixtureRoot){$stopped=Stop-DashboardViaService 'runtime-stop';$result.stages.dependency_stop=$stopped}
   L "backup listed files -> $backupRoot\prev"
   $absent=@()
   foreach($f in $plan.files){
@@ -389,9 +408,9 @@ try{
 
   L 'swap'
   $result.stages.swap_started=Now8
+  $swapStarted=$true
   try{
     foreach($f in $plan.files){
-      $touched+=$f
       if($f.action -eq 'delete'){Remove-Item -LiteralPath $f.target -Force;continue}
       New-Item -ItemType Directory -Force -Path (Split-Path -Parent $f.target)|Out-Null
       $tmp=Normalize-DeployPath "$($f.target).g211deploy.tmp";Copy-Item -LiteralPath $f.candidate -Destination $tmp -Force
@@ -401,8 +420,6 @@ try{
     }
     if($plan.dependencies.changed){$dependencyTouched=$true;$result.stages.dependency_swap=Invoke-Dependencies 'apply'}
   }catch{
-    $result.stages.partial_restore=Restore-Files $touched 'partial swap failure'
-    if($dependencyTouched){$result.stages.dependency_restore=Invoke-Dependencies 'restore'}
     $result.status='FAILED_SWAP_RESTORED';throw
   }
   $result.stages.swap_done=Now8
@@ -412,7 +429,8 @@ try{
   if($plan.restart_dashboard){
     L 'dashboard restart (dashboard-service.ps1 stop -> Start-ScheduledTask)'
     $rs=$null
-    try{$rs=Restart-DashboardViaService 'restart' $stopped;$stopped=$null}catch{$rs=[ordered]@{error=$_.Exception.Message}}
+    $restartAttempted=$true
+    try{$rs=Restart-DashboardViaService 'restart' $stopped}catch{$rs=[ordered]@{error=$_.Exception.Message}}
     $result.stages.restart=$rs
     L "restart: old=$($rs.old_pid) new=$($rs.new_pid) error=$($rs.error)"
     $envRes=$null
@@ -426,11 +444,7 @@ try{
     if(-not $rs.new_pid -or -not $envRes -or $envRes.status -ne 'PASS'){
       # single-item-deploy-v2: service will not start, or a required name is missing => FAILED, restore this item.
       $result.status=if(-not $rs.new_pid){'FAILED_DASHBOARD_NOT_UP'}else{'FAILED_REQUIRED_ENVIRONMENT'}
-      if($dependencyTouched){$stopped=Stop-DashboardViaService 'dependency-restore-stop'}
-      $result.stages.auto_restore=Restore-Files $plan.files $result.status
-      if($dependencyTouched){$result.stages.dependency_restore=Invoke-Dependencies 'restore'}
-      try{$result.stages.auto_restore_restart=Restart-DashboardViaService 'restore' $stopped;$stopped=$null}catch{$result.stages.auto_restore_restart=[ordered]@{error=$_.Exception.Message}}
-      L "auto restore restart new_pid=$($result.stages.auto_restore_restart.new_pid) error=$($result.stages.auto_restore_restart.error)"
+      throw $result.status
     }
   }
 
@@ -453,6 +467,7 @@ try{
   }while((Get-Date) -lt $deadline)
   $result.stages.verify_after=[ordered]@{result=$va.result;not_pass=$va.not_pass}
   L "verify after: $($va.result) $(@($va.not_pass) -join ',')"
+  if($va.result -ne 'PASS'){$result.status='FAILED_POST_VERIFY';throw 'POST_VERIFY_NOT_PASS'}
   & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'record-version.ps1') -Label "$DeployId-after" -Origin $Origin -ProductionRoot $ProductionRoot -OutFile (Join-Path $run 'version-after.json')|Out-Null
   $recorded=$null;try{$recorded=Get-Content -LiteralPath (Join-Path $run 'version-after.json') -Raw|ConvertFrom-Json}catch{}
   $result.stages.served_channels=if($recorded){$recorded.served}else{$null}
@@ -462,20 +477,27 @@ try{
   $bootJson=$null;try{$bootJson=(& node --max-old-space-size=256 (Join-Path $here 'boot-log-check.mjs') $ProductionRoot|ConvertFrom-Json)}catch{}
   $result.stages.boot_log=$bootJson
   if(-not $bootJson -or $bootJson.ok -ne $true){$w="WARN_BOOT_LOG: $(@($bootJson.findings|ForEach-Object{$_.text}) -join ' | ') $($bootJson.reason) (check by hand per DEPLOY-CHECKLIST 2; not a failure)";$result.uncertain=@($result.uncertain)+$w;L $w}
-  if($result.status -eq 'STARTED'){$result.status=if($va.result -eq 'PASS'){'DEPLOYED_VERIFIED'}else{'DEPLOYED_VERIFY_NOT_PASS (check first; rollback only if the service is down: .\rollback-211.ps1 -DeployId '+$DeployId+')'}}
+  $result.status='DEPLOYED_VERIFIED'
+  $stopped=$null
 }catch{
   $result.status=if($result.status -eq 'STARTED'){'STOPPED'}else{$result.status};$result.error=$_.Exception.Message;L "ERROR $($_.Exception.Message)"
-}finally{
-  if($stopped){
-    try{
-      if($dependencyTouched){$stopped=Stop-DashboardViaService 'failure-restore-stop'}
-      elseif(@(Get-NetTCPConnection -State Listen -LocalPort 8788 -ErrorAction SilentlyContinue).Count -or (Get-ScheduledTask -TaskName $taskName).State -ne 'Ready'){throw 'STOP_FAILED_RESTART_NOT_SAFE'}
-      $restored=Restore-Files $touched 'stopped dependency transaction failed'
-      if(@($restored|Where-Object{$_ -like '*RESTORE_FAILED*'}).Count){throw 'FILE_RESTORE_INCOMPLETE'}
+  try{
+    if($swapStarted){
+      if($plan.restart_dashboard -and -not $FixtureRoot -and ($restartAttempted -or -not $stopped.confirmed)){$stopped=Stop-DashboardViaService 'failure-restore-stop'}
+      $restored=@(Restore-Files $plan.files 'failed runtime transaction')
+      $result.stages.partial_restore=$restored
       if($dependencyTouched){$result.stages.dependency_restore=Invoke-Dependencies 'restore'}
+      if(@($restored|Where-Object{$_ -like '*RESTORE_FAILED*'}).Count){throw 'FILE_RESTORE_INCOMPLETE'}
+      foreach($f in $plan.files){if((Sha $f.target) -ne $f.prod_sha256){throw 'FILE_GROUP_RESTORE_INCOMPLETE'}}
+    }
+    if($stopped){
+      if(@(Get-NetTCPConnection -State Listen -LocalPort 8788 -ErrorAction SilentlyContinue).Count -or (Get-ScheduledTask -TaskName $taskName).State -ne 'Ready'){throw 'STOP_FAILED_RESTART_NOT_SAFE'}
       $result.stages.failure_restart=Restart-DashboardViaService 'failure' $stopped
-    }catch{$result.status='FAILED_RESTORE_OR_RESTART';$result.recovery_error=$_.Exception.Message}
-  }
+      if(-not $result.stages.failure_restart.new_pid){throw 'RESTORED_DASHBOARD_NOT_UP'}
+      $stopped=$null
+    }
+  }catch{$result.status='FAILED_RESTORE_OR_RESTART';$result.recovery_error=$_.Exception.Message}
+}finally{
   $result.finished=Now8
   Save 'result.json' $result
   L "RESULT $($result.status)"

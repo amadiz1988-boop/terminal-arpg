@@ -7,7 +7,7 @@ import { existsSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { scanClientSource, coverageReport } from './lib/action-discovery.mjs';
 import { runProtocolDefinition, mockProtocolAdapter } from './lib/protocol-check.mjs';
-import { latencyReport } from './lib/latency.mjs';
+import { collectLatencySamples, latencyReport } from './lib/latency.mjs';
 import { browserLastGate, runBrowserLast, EXPERIENCE_VIEWPORTS } from './lib/browser-last.mjs';
 import { activeTestLease } from './lib/account-pool.mjs';
 
@@ -91,7 +91,8 @@ describe('G8L-184 browser last', () => {
     const action = scanClientSource(source, 'driver-fixture.js').actions[0];
     const definition = { actionId: action.id, sourceHash: action.sourceHash, name: 'driver fixture', status: 'READY',
       bindings: { visible: false }, stateChecks: [{ expression: 'visible', equals: true }] };
-    const records = [await runProtocolDefinition({ action, definition, sourceText: source, adapter: mockProtocolAdapter(definition) })];
+    const records = await collectLatencySamples(() => runProtocolDefinition({ action, definition,
+      sourceText: source, adapter: mockProtocolAdapter(definition) }));
     expect(records[0].result).toBe('SOURCE_PROTOCOL_PASS');
     const sourceDigest = action.sourceHash;
     const verified = { result: 'PROTOCOL_PASS', sourceDigest, results: records,
