@@ -13,7 +13,7 @@ body.nav-sheet-mode #game .tabs > button:not(.nav-primary) { display: none !impo
 :root { --nav-strip-h: 0px; }
 @media (min-width: 721px) { :root { --nav-strip-h: 37px; } }
 
-/* Phone bar (P1-I): five keys over the page, the Home-indicator inset kept free below them. The container ignores taps; only the keys take them.
+/* Phone bar (P1-I): five keys over the page, a 5px bottom edge (--bottom-edge, like the top bar; no Home-indicator inset) below them. The container ignores taps; only the keys take them.
  * First/last key centres are 24.6px + half a key in from the edge on a 393px screen (6.25vw side padding). Only the ::after gradient darkens the
  * page bottom so the labels stay readable. The key look itself is the shared block below. */
 body.nav-float #game .tabs {
@@ -27,7 +27,7 @@ body.nav-float #game .tabs {
   z-index: 20 !important;
   box-sizing: border-box;
   margin: 0 !important;
-  padding: 0 max(6.25vw, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(6.25vw, env(safe-area-inset-left)) !important;
+  padding: 0 max(6.25vw, env(safe-area-inset-right)) calc(var(--bottom-edge) - 2px) max(6.25vw, env(safe-area-inset-left)) !important;
   border: 0 !important;
   border-radius: 0;
   background: transparent !important;
@@ -46,12 +46,12 @@ body.nav-float #game .tabs::after {
   height: calc(100% + 28px);
   z-index: -1;
   pointer-events: none;
-  background: linear-gradient(to top, rgb(6 4 16 / 80%) 0%, rgb(6 4 16 / 58%) 40%, rgb(6 4 16 / 22%) 75%, rgb(6 4 16 / 0%) 100%);
+  background: none;
 }
 /* The key look, one rule set (P1-I NIKKE look, r3c shared): the five bottom keys on a phone AND every lobby key (right rail 拍賣場/組隊/排行榜,
  * left 眾神殿/隱藏) are this. No panel behind them (no background, border, radius or shadow); hit area 64px tall (the selected line on its top
  * edge), icon 38px, label 13px bold, colours/shadows below. Lobby keys carry class ui-key; the bottom keys are the .tabs buttons. The icon is a
- * paired outline/solid drawing (ui-icons.js): outline normally, solid while the key is the current page / current mode / pressed (finger down). */
+ * paired outline/solid drawing (ui-icons.js); the lobby keys show the solid drawing as a glass silhouette (below), white while current / pressed. */
 body.nav-float #game .tabs > button,
 #game .ui-key {
   position: relative;
@@ -70,14 +70,10 @@ body.nav-float #game .tabs > button,
   box-shadow: none !important;
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
-  color: #aeb3bd !important;
+  color: #d6d9df !important;
   font-weight: 700 !important;
-  /* RO HUD: tight dark outline plus a soft halo, not a button panel (r3e). */
-  text-shadow: -1px -1px 0 #000, 0 -1px 0 #000, 1px -1px 0 #000,
-    -1px 0 0 #000, 1px 0 0 #000, -1px 1px 0 #000, 0 1px 0 #000, 1px 1px 0 #000,
-    -2px -2px 0 #000, 0 -2px 0 #000, 2px -2px 0 #000,
-    -2px 0 0 #000, 2px 0 0 #000, -2px 2px 0 #000, 0 2px 0 #000, 2px 2px 0 #000,
-    0 0 6px rgb(0 0 0 / 85%) !important;
+  /* No outline and no haze behind the label: light grey bold, a faint 1px shadow only (readable on light art). */
+  text-shadow: 0 0 1px rgb(0 0 0 / 75%), 0 1px 1px rgb(0 0 0 / 60%) !important;
   pointer-events: auto;
   cursor: pointer;
   transition: color 0.25s ease, transform 0.15s ease;
@@ -85,7 +81,25 @@ body.nav-float #game .tabs > button,
 #game .ui-key { width: 64px; font-family: -apple-system, 'SF Pro Text', 'PingFang TC', 'Microsoft JhengHei', sans-serif; }
 body.nav-float #game .tabs > button:active, #game .ui-key:active { transform: scale(0.94); }
 body.nav-float #game .tabs .nav-ico, #game .ui-key .nav-ico { display: grid; place-items: center; }
-body.nav-float #game .tabs .nav-ico svg, #game .ui-key .nav-ico svg { width: 38px; height: 38px; filter: drop-shadow(-1px 0 0 #000) drop-shadow(1px 0 0 #000) drop-shadow(0 -1px 0 #000) drop-shadow(0 1px 0 #000) drop-shadow(0 0 6px rgb(0 0 0 / 85%)); }
+body.nav-float #game .tabs .nav-ico > *, #game .ui-key .nav-ico > * { grid-area: 1 / 1; }
+body.nav-float #game .tabs .nav-ico svg, #game .ui-key .nav-ico svg { width: 38px; height: 38px; overflow: visible; filter: drop-shadow(0 0 1px rgb(0 0 0 / 55%)) drop-shadow(0 1px 1px rgb(0 0 0 / 40%)); }
+/* Glass icon (r4 lobby-glass, NIKKE bottom keys): a solid silhouette (the .ico-f drawing, details cut out), white about 75%, lighter on top than at the
+ * bottom (#uiGlassSolidA, index.html). Nothing sits behind a key: span.ico-glass (ui-icons.js) is masked to the glyph's own shape and only
+ * brightens/saturates the art under the glyph, so the art tints faintly through. The current key / pressed key is solid white. */
+body.nav-float #game .tabs .nav-ico .ui-ico .ico-r, #game .ui-key .nav-ico .ui-ico .ico-r { display: none; }
+body.nav-float #game .tabs .nav-ico .ui-ico .ico-f, #game .ui-key .nav-ico .ui-ico .ico-f { display: inline; fill: url(#uiGlassSolidA); }
+body.nav-float #game .tabs > button.ui-swap:is(.active, [aria-selected='true'], [aria-current='page'], :active) .nav-ico .ui-ico .ico-f,
+#game .ui-key.ui-swap:is(.is-on, [aria-pressed='true'], [aria-expanded='true'], :active) .nav-ico .ui-ico .ico-f { fill: #fff; }
+.ico-glass { display: none; }
+body.nav-float #game .tabs .ico-glass, #game .ui-key .ico-glass {
+  display: block;
+  width: 38px;
+  height: 38px;
+  -webkit-mask: var(--ico-mask) center / 100% 100% no-repeat;
+  mask: var(--ico-mask) center / 100% 100% no-repeat;
+  -webkit-backdrop-filter: blur(2px) saturate(190%) brightness(1.2);
+  backdrop-filter: blur(2px) saturate(190%) brightness(1.2);
+}
 body.nav-float #game .tabs .nav-lbl, #game .ui-key .nav-lbl { font-size: 13px; line-height: 16px; letter-spacing: 0; }
 /* The current page / mode / open flyout, same on all keys: white text, a line on the top edge. */
 body.nav-float #game .tabs > button.active,

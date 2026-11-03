@@ -25,8 +25,8 @@ export async function runEdgeChecks({transform, shotDir = null, only = null} = {
         assert.ok(m.gaps.every(gap => gap <= 4.5), label(id) + `card gap is 4px (${m.gaps})`);
         assert.ok(m.radii.every(rad => rad <= 8), label(id) + `card radius is 8px (${m.radii})`);
         assert.ok(m.tailHit, label(id) + `the last card is not covered by the bottom bar (hit ${m.hitBy} at ${m.probe}, card bottom ${m.lastBottom}, bar top ${m.barTop})`);
-        // Pages that scroll end with the last card just above the bar: bar border + 4px card gap, not the old 96px reserve.
-        if (m.scrollable) assert.ok(m.bottomGap >= 0 && m.bottomGap <= 6, label(id) + `last card ends right above the bar (gap ${m.bottomGap})`);
+        // Pages that scroll end with the last card just above the bar: bar border + card gap (R5: reserve 60+5+8 vs a 67px bar = 6px, +0.5 sub-pixel), not the old 96px reserve.
+        if (m.scrollable) assert.ok(m.bottomGap >= 5.5 && m.bottomGap <= 6.5, label(id) + `last card ends right above the bar (gap ${m.bottomGap})`);
       } else {
         const want = id === 'hunt' ? DESKTOP_BEFORE.hunt : DESKTOP_BEFORE.left;
         assert.ok(want.includes(m.left) && want.includes(m.right), label(id) + `desktop side margins unchanged (${m.left}/${m.right})`);

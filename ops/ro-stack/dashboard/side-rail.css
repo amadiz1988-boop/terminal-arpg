@@ -6,7 +6,7 @@
   z-index: 15;
   right: max(4px, var(--edge-x-right), env(safe-area-inset-right));
   top: calc(var(--top-bar-group-h, 58px) + var(--nav-strip-h, 0px) + var(--top-edge) + 8px);
-  max-height: calc(100dvh - var(--top-bar-group-h, 58px) - var(--nav-strip-h, 0px) - var(--bottom-bar-h) - var(--top-edge) - env(safe-area-inset-bottom) - 16px);
+  max-height: calc(100dvh - var(--top-bar-group-h, 58px) - var(--nav-strip-h, 0px) - var(--bottom-bar-h) - var(--top-edge) - var(--bottom-edge) - 16px);
   display: flex;
   flex-direction: column;
   gap: var(--card-gap);
@@ -20,7 +20,7 @@
   position: fixed;
   z-index: 16;
   left: 50%;
-  bottom: calc(var(--bottom-bar-h) + env(safe-area-inset-bottom) + 16px);
+  bottom: calc(var(--bottom-bar-h) + var(--bottom-edge) + 16px);
   transform: translateX(-50%);
   margin: 0;
   padding: 8px 18px;
