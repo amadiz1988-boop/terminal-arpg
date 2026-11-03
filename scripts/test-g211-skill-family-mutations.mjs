@@ -7,9 +7,9 @@ function appMutation(anchor, injected) {
     if (source.split(anchor).length !== 2) throw new Error('MUTATION_ANCHOR');
     return source.replace(anchor, ${JSON.stringify(injected)}); })();`;
 }
-function uiMutation(anchor, injected) {
+function uiMutation(anchor, injected, file = 'app.js') {
   return `export async function startDashboardServer(transform = (name, text) => {
-    if (name !== 'app.js') return text; const anchor = ${JSON.stringify(anchor)};
+    if (name !== ${JSON.stringify(file)}) return text; const anchor = ${JSON.stringify(anchor)};
     if (text.split(anchor).length !== 2) throw new Error('MUTATION_ANCHOR');
     return text.replace(anchor, ${JSON.stringify(injected)}); }) {`;
 }
@@ -30,8 +30,8 @@ const mutations = [
   ['server-full-keeps-envelope', 'delete f.sk;', 'void 0;', 'server mirror exposes normalized', '/pa-live-projection.mjs'],
   ['server-delta-merges-envelope', "if (key === 'sk') continue;", 'void 0;', 'server mirror exposes normalized', '/pa-live-projection.mjs'],
   ['stream-stage-survives-generation', 'export async function startDashboardServer(transform) {', uiMutation("function closeStateStream() {\n  if (typeof stateDeltaClient !== 'undefined') stateDeltaClient?.release?.();", 'function closeStateStream() {'), 'ending a real stream scope', '/dashboard-browser-fixture.mjs'],
-  ['service-skill-echo', 'export async function startDashboardServer(transform) {', uiMutation('applyPushed(stateDeltaClient.authoritative(data.state))', 'applyPushed(data.state)'), 'real auxiliary service', '/dashboard-browser-fixture.mjs'],
-  ['entry-skill-echo', 'export async function startDashboardServer(transform) {', uiMutation('incoming = stateDeltaClient.authoritative(incoming);', 'incoming = incoming;'), 'real auxiliary service', '/dashboard-browser-fixture.mjs'],
+  ['service-skill-echo', 'export async function startDashboardServer(transform) {', uiMutation("applyPushed(typeof stateDeltaClient === 'undefined' ? data.state : stateDeltaClient.authoritative(data.state, null, true))", 'applyPushed(data.state)'), 'real auxiliary service', '/dashboard-browser-fixture.mjs'],
+  ['entry-skill-echo', 'export async function startDashboardServer(transform) {', uiMutation("if (typeof stateDeltaClient !== 'undefined') incoming = stateDeltaClient.authoritative(incoming, null, true);", 'incoming = incoming;'), 'real auxiliary service', '/dashboard-browser-fixture.mjs'],
   ['ui-unknown-id-dropped', 'export async function startDashboardServer(transform) {', uiMutation('(derived?.skills ?? []).filter(row => !listed.has(row.id))', '(derived?.skills ?? []).filter(row => false && !listed.has(row.id))'), 'real rendered skill buttons', '/dashboard-browser-fixture.mjs'],
   ['ui-native-up', 'export async function startDashboardServer(transform) {', uiMutation('live.up === true &&', 'true &&'), 'real rendered skill buttons', '/dashboard-browser-fixture.mjs'],
   ['ui-native-points', 'export async function startDashboardServer(transform) {', uiMutation('availablePoints >= 1 &&', 'true &&'), 'real rendered skill buttons', '/dashboard-browser-fixture.mjs'],
@@ -47,7 +47,11 @@ const mutations = [
   ['native-full-drops-stage', "vm.runInContext(readRepo('ops/ro-stack/dashboard/skill-family.js'), ctx);", "vm.runInContext(readRepo('ops/ro-stack/dashboard/skill-family.js').replace('if (!consecutive) skills.reset(!sameScope);', 'skills.reset(!sameScope);'), ctx);", 'fixed Native producer transcript', '/g211-tt/page.mjs'],
   ['native-server-drops-baseline', "if (Object.hasOwn(f, 'sk')) skill.accept(f.sk);", 'void 0;', 'fixed Native producer transcript', '/pa-live-projection.mjs'],
   ['native-server-drops-delta', "if (Object.hasOwn(event.f, 'sk')) entry.skill.accept(event.f.sk);", 'void 0;', 'fixed Native producer transcript', '/pa-live-projection.mjs'],
-  ['server-chain-loads-browser-core', "import './dashboard/skill-family.js';", "import './dashboard/skill-family.js'; import './dashboard/state-delta.js';", 'server state-sse import keeps the browser command channel', '/pa-live-projection.mjs'],
+  ['server-chain-loads-browser-core', "import vm from 'node:vm';", "import vm from 'node:vm'; import './dashboard/state-delta.js';", 'server state-sse import keeps the browser command channel', '/pa-live-projection.mjs'],
+  ['server-chain-skill-global', "import vm from 'node:vm';", "import vm from 'node:vm'; import './dashboard/skill-family.js';", 'server state-sse import keeps the browser command channel', '/pa-live-projection.mjs'],
+  ['skills-only-ignored', 'export async function startDashboardServer(transform) {', uiMutation('if (skillsOnly || !hot ||', 'if (!hot ||', 'state-delta.js'), 'keep their own position', '/dashboard-browser-fixture.mjs'],
+  ['service-full-authority', 'export async function startDashboardServer(transform) {', uiMutation('stateDeltaClient.authoritative(data.state, null, true)', 'stateDeltaClient.authoritative(data.state)'), 'keep their own position', '/dashboard-browser-fixture.mjs'],
+  ['entry-full-authority', 'export async function startDashboardServer(transform) {', uiMutation('stateDeltaClient.authoritative(incoming, null, true)', 'stateDeltaClient.authoritative(incoming)'), 'keep their own position', '/dashboard-browser-fixture.mjs'],
   ['fresh-points-removal', "else projected.removed.push(['character', 'skillPoint'], ['derived', 'skillPoint']);", 'else void 0;', 'ordinary full retains Native points'],
   ['ordinary-full-points', "if (sameScope && Object.hasOwn(hot?.derived ?? {}, 'skillPoint'))", 'if (false)', 'ordinary full retains Native points'],
   ['server-skill-echo', "for (const key of ['skills', 'skillsReady', 'basicSkillLevel', 'basicSkillUpgradable', 'skillPoint']) delete result[key];", '', 'server read model strips', '/dashboard-push-read-model.mjs'],

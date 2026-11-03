@@ -5004,7 +5004,7 @@ function showStateStreamTaken(visible) {
 }
 function stateStreamTakenOver() {
   resetAppCommandScope();
-  stateDeltaClient?.release?.();
+  if (typeof stateDeltaClient !== 'undefined') stateDeltaClient?.release?.();
   stateStreamSession.markTaken(); stateStreamWaiting.cancel();
   closeStateStream();
   stateStreamResubscribe?.reset();
@@ -5309,7 +5309,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       }
       if (type === 'gameplay') renderEventDelta(data.lines ?? [], data.reset === true);
       if (type === 'service') {
-        if (data.state) applyPushed(stateDeltaClient.authoritative(data.state));
+        if (data.state) applyPushed(typeof stateDeltaClient === 'undefined' ? data.state : stateDeltaClient.authoritative(data.state, null, true));
         // C7: a service frame's command row is handled like a command frame.
         if (data.command) { globalThis.StateDelta?.commands?.deliver(data); if (typeof reconcilePendingStatCommands === 'function') void reconcilePendingStatCommands(); }
       }
@@ -7859,7 +7859,7 @@ function applyAutomationController(controller, scope = lastState?.automationNati
 function applyGameEntryLeanState(incoming) {
   if (incoming?.contract !== 'GAME_ENTRY_LEAN_STATE' || !incoming.uiReady)
     throw new Error('最小遊戲狀態尚未就緒');
-  incoming = stateDeltaClient.authoritative(incoming);
+  if (typeof stateDeltaClient !== 'undefined') incoming = stateDeltaClient.authoritative(incoming, null, true);
   const state = mergeDashboardState(lastState, incoming, 'game-entry');
   StateDelta.removePaths(state, incoming.removed);
   if (lastState?.character?.charId !== state.character?.charId) {

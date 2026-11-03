@@ -28,17 +28,26 @@ test('core without skill-family loads and handles ordinary frames, but skill use
   assert.throws(() => client.handle('delta', {cid: 7, epoch: 'e', seq: 3, f: {sk: sk([[1, 0, true]], true)}}), /missing skill-family\.js/);
   assert.throws(() => client.authoritative({derived: {skills: [{id: 1, level: 9, up: true}]}}), /missing skill-family\.js/);
 });
-// R13: the server stream chain takes only the skill reducer; the browser command channel (StateDelta.commands) stays out of
-// the server global, or world-tree-return's commandResults() follows a channel nothing ever pushes. Fresh process: this file
-// itself loads state-delta.js; the parent's --import hooks (mutation harness) are passed on.
+// R13/R14: the server stream chain takes only the skill reducer and leaves the server global as main does (no StateDelta):
+// a browser command channel there makes world-tree-return's commandResults() follow a channel nothing ever pushes (R13),
+// and even a skill-only StateDelta turns the app's `StateDelta?.createLabelHold(...)` probes into TypeErrors (R14).
+// Fresh process: this file itself loads state-delta.js; the parent's --import hooks (mutation harness) are passed on.
+// Under `node --test` this file runs with NODE_TEST_CONTEXT=child-v8; a child inheriting it speaks the binary test
+// protocol on stdout (R14 CI), so the child gets the env without it and its answer is the one marked line.
 test('server state-sse import keeps the browser command channel out of the server global', {timeout: 30000}, () => {
   const hooks = process.execArgv.flatMap((arg, index, all) => arg === '--import' ? [arg, all[index + 1]] : arg.startsWith('--import=') ? [arg] : []);
   const sse = new URL('../ops/ro-stack/state-sse.mjs', import.meta.url).href;
+  const {NODE_TEST_CONTEXT, ...env} = process.env;
   const child = spawnSync(process.execPath, [...hooks, '--input-type=module', '-e', `await import(${JSON.stringify(sse)});
-    const SD = globalThis.StateDelta; console.log(JSON.stringify({commands: typeof SD?.commands, client: typeof SD?.createDeltaClient, reducer: typeof SD?.skillFamily?.createSkillReducer}));`],
-    {encoding: 'utf8', timeout: 20000});
+    const {createLiveProjection} = await import(${JSON.stringify(new URL('../ops/ro-stack/pa-live-projection.mjs', import.meta.url).href)});
+    const live = createLiveProjection({relay: {onEvent() {}, position: () => ({epoch: 'a', seq: 1})}});
+    live.accept({type: 'full', cid: 7, epoch: 'a', seq: 1, f: {sk: {reset: true, rows: [[1, 2, true]], removed: [], more: false}}});
+    console.log('SERVER_GLOBAL ' + JSON.stringify({StateDelta: typeof globalThis.StateDelta, skills: live.mirror(7)?.skills}));`],
+    {encoding: 'utf8', timeout: 20000, env});
   assert.ifError(child.error); assert.equal(child.status, 0, child.stderr);
-  assert.deepEqual(JSON.parse(child.stdout.trim().split(/\r?\n/).at(-1)), {commands: 'undefined', client: 'undefined', reducer: 'function'});
+  const answer = child.stdout.split(/\r?\n/).filter(line => line.startsWith('SERVER_GLOBAL '));
+  assert.equal(answer.length, 1, `one marked answer line, stdout ${JSON.stringify(child.stdout.slice(0, 200))}`);
+  assert.deepEqual(JSON.parse(answer[0].slice('SERVER_GLOBAL '.length)), {StateDelta: 'undefined', skills: [{id: 1, level: 2, up: true}]});
 });
 function consumers() {
   let state = {character: {charId: 7}, derived: {}}, position;
@@ -394,6 +403,34 @@ test('real auxiliary service and game entry merges cannot replace Native-owned s
       return {service, entry: {level: lastState.derived.skills[0].level, points: lastState.derived.skillPoint}};
     });
     assert.deepEqual(result.service, {level: 0, points: 3}); assert.deepEqual(result.entry, {level: 0, points: 3});
+    await page.close();
+  } finally {await browser.close(); await new Promise(resolve => server.close(resolve));}
+});
+// R14 (I-43 / r14e2): the skill fence on service and game-entry bodies is only the skill fence. On an untrusted stream
+// (dropped, not yet resumed) their own position still applies as on main; only Native-owned skill paths stay.
+test('auxiliary service and game entry bodies keep their own position on an untrusted stream; only skill paths are fenced', {timeout: 60000}, async () => {
+  const {createRequire} = await import('node:module');
+  const {startServer, openPage, DESKTOP} = await import('./lib/top-bar-browser-checks.mjs');
+  const {chromium} = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright');
+  const server = await startServer(), browser = await chromium.launch();
+  try {
+    const page = await openPage(browser, server, DESKTOP);
+    const result = await page.evaluate(() => {
+      authenticated = true; lastState = {character: {charId: 7, classId: 0}, derived: {}};
+      StateDelta.StateEventSource = class {constructor() {this.handlers = {}; this.readyState = 1; globalThis.testStream = this;} addEventListener(type, fn) {this.handlers[type] = fn;} close() {}};
+      openStateStream();
+      const frame = {cid: 7, epoch: 'e', seq: 1, f: {map: 'prt_fild06', x: 105, y: 100, skp: 3, sk: {reset: true, rows: [[1, 0, true]], removed: [], more: false}}};
+      testStream.handlers.full({data: JSON.stringify(frame)});
+      stateDeltaClient.suspend(); // the stream dropped: hot position is no longer trusted
+      const skills = {skills: [{id: 1, level: 99, up: false}], skillsReady: true, skillPoint: 99};
+      testStream.handlers.service({data: JSON.stringify({cid: 7, state: {partial: true, character: {charId: 7}, derived: {map: 'prt_fild06', playerX: 112, playerY: 100, ...skills}}})});
+      const service = {x: lastState.derived.playerX, level: lastState.derived.skills[0].level, points: lastState.derived.skillPoint};
+      applyGameEntryLeanState({contract: 'GAME_ENTRY_LEAN_STATE', uiReady: true, hydratedDomains: [], partial: true,
+        character: {charId: 7, classId: 0}, derived: {map: 'prt_fild06', playerX: 120, playerY: 100, ...skills}});
+      return {service, entry: {x: lastState.derived.playerX, level: lastState.derived.skills[0].level, points: lastState.derived.skillPoint}};
+    });
+    assert.deepEqual(result.service, {x: 112, level: 0, points: 3}, 'service position applies; skill paths stay Native');
+    assert.deepEqual(result.entry, {x: 120, level: 0, points: 3}, 'game entry position applies; skill paths stay Native');
     await page.close();
   } finally {await browser.close(); await new Promise(resolve => server.close(resolve));}
 });

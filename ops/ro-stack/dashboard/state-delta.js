@@ -323,9 +323,9 @@
       // Why the character is not resident since the last gone (Native r: NOT_RESIDENT / FORGET), null once a full arrived.
       goneReason: () => (gone ? goneReason : null),
       version: () => version,
-      authoritative(body, since = null) {
+      authoritative(body, since = null, skillsOnly = false) { // skillsOnly: service/game-entry fence only Native skill paths
         if (skills || hasSkillFacts(body)) body = skillState().authoritative(body);
-        if (!hot || (body.character?.charId !== undefined && Number(body.character.charId) !== Number(cid))) return body;
+        if (skillsOnly || !hot || (body.character?.charId !== undefined && Number(body.character.charId) !== Number(cid))) return body;
         // Read-model timestamps never compete with Native position freshness, even while disconnected.
         body = { ...body, character: omit(body.character ?? {}, ['map', 'x', 'y']), derived: omit(body.derived ?? {}, ['map', 'playerX', 'playerY']) };
         if (!trusted && (since === null || since === version)) return { ...body,
