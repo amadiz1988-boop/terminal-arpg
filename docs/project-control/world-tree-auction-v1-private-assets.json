@@ -625,7 +625,22 @@
       "bytes": 2388122,
       "sha256": "ad5358c2a723d0d58b70103c96fe6f4b92a0194b8aa4c08234952df5758b711f",
       "role": "video",
-      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA",
+      "measurementFrames": [
+        {
+          "showcaseId": "envy:v1",
+          "state": "idle",
+          "atSeconds": 0,
+          "frameIndex": 0,
+          "sha256": "6c60291cf7401ffe28e2fd08e1f24cc0c0024a753e6af801a5c3753885d1b496",
+          "extraction": {
+            "tool": "ffmpeg",
+            "version": "7.1",
+            "args": ["-hide_banner", "-loglevel", "error", "-n", "-i", "<asset-root>/npcs/envy/v2/anim.mp4", "-ss", "0", "-frames:v", "1", "<output>/envy-v4-t0.png"]
+          },
+          "provenance": "v4 delivery (keeps the /v2/ filename); zero-based frame index. Copied from g211-envy-layout-v4/measurement/measurements.json, representative; extraction from measure-envy.py:16-19."
+        }
+      ]
     },
     {
       "path": "npcs/envy/v2/idle.png",
