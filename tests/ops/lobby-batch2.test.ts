@@ -12,7 +12,7 @@ const calls = vi.hoisted(() => ({film: [] as Array<[unknown, Record<string, unkn
 vi.mock('../../ops/ro-stack/dashboard/film-stage.mjs', async importOriginal => ({...(await importOriginal<object>()), filmStage: (...args: [unknown, Record<string, unknown>]) => { calls.film.push(args); return {video: {}, shock: vi.fn(), react: vi.fn(() => false), dispose: vi.fn()}; }}));
 
 const DASHBOARD = new URL('../../ops/ro-stack/dashboard/', import.meta.url);
-const ROOT = '/api/auction/assets/', MANIFEST_URL = ROOT + 'npcs/lobby-batch2-manifest.json', BATCH25_URL = ROOT + 'npcs/lobby-batch25-manifest.json', SINS_URL = ROOT + 'manifest.json', LAYOUT_URL = '/lobby-showcase-layout.json';
+const ROOT = '/api/auction/assets/', MANIFEST_URL = ROOT + 'npcs/lobby-batch2-manifest.json', BATCH25_URL = ROOT + 'npcs/lobby-batch25-manifest-r2.json', SINS_URL = ROOT + 'manifest.json', LAYOUT_URL = '/lobby-showcase-layout.json';
 const tree = (await import('../../scripts/lib/auction-asset-root.mjs')).resolveAuctionAssetRoot();
 const sha = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
 type Rect = number[];
@@ -73,7 +73,7 @@ const withLegacy = () => { served[SINS_URL] = JSON.parse(readFileSync(join(tree,
 
 describe('the list', () => {
   it('七大罪 heads the list with its characters in the decided order; the legacy sins group is not listed beside the new one', async () => {
-    withLegacy(); served[BATCH25_URL] = JSON.parse(readFileSync(join(tree, 'npcs/lobby-batch25-manifest.json'), 'utf8'));
+    withLegacy(); served[BATCH25_URL] = JSON.parse(readFileSync(join(tree, 'npcs/lobby-batch25-manifest-r2.json'), 'utf8'));
     const reg = await registry(), roots = await reg.listGroups();
     expect(roots.map(group => group.id)).toEqual(['guardians']);
     const groups = roots[0].groups!;
@@ -258,7 +258,7 @@ describe('negative controls: each line of the registry change matters (a copy wi
     expect(((await reg.listGroups([{id: 'cultures'}])).find(group => group.id === 'culture:seven-sins')!.versions).map(v => v.id)).not.toContain('sloth:v1');
   };
   const orderRule = async (reg: Registry) => {
-    served[BATCH25_URL] = JSON.parse(readFileSync(join(tree, 'npcs/lobby-batch25-manifest.json'), 'utf8'));
+    served[BATCH25_URL] = JSON.parse(readFileSync(join(tree, 'npcs/lobby-batch25-manifest-r2.json'), 'utf8'));
     expect((await reg.listGroups([{id: 'cultures'}])).slice(0, 1).map(group => group.id)).toEqual(['culture:seven-sins']);
   };
   it.each([

@@ -3,9 +3,9 @@
   "schemaVersion": 1,
   "publicGitTracked": false,
   "manifestSha256": "83efbf99ca436e9753f80fd2dae12167efd624f1ddb293d02e269efbc11e31d7",
-  "fileCount": 301,
-  "totalBytes": 515400940,
-  "assetTreeSha256": "74b13b4fdd179f5fd077ab335337cf6492f53caeb9253a82e505f3bf68dad243",
+  "fileCount": 305,
+  "totalBytes": 518144348,
+  "assetTreeSha256": "37e4a4c69c7b470ae6a1133f563644530c11ba0974aa9cb1946dd319ba8b4288",
   "verification": "FILE_EXISTENCE_SIZE_SHA256_AND_WEEKDAY_PLAYLIST_ONLY",
   "mediaDecode": "NOT_MEASURED",
   "redistributionLicense": {
@@ -1104,6 +1104,13 @@
       "sourceKind": "PROJECT_AUTHORED_NPC_MANIFEST"
     },
     {
+      "path": "npcs/lobby-batch25-manifest-r2.json",
+      "bytes": 11782,
+      "sha256": "03067c5f704becfcc39d8107ce1dca059a64bc7ca8e6deb442fa1b1b6b97227e",
+      "role": "manifest",
+      "sourceKind": "PROJECT_AUTHORED_NPC_MANIFEST"
+    },
+    {
       "path": "npcs/lobby-batch25-manifest.json",
       "bytes": 11773,
       "sha256": "98859d4d1451c798b38ce36cf70deaebf5280d1b0025030bf21d6ba3dfaf0a97",
@@ -1153,6 +1160,13 @@
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
+      "path": "npcs/lucifer_angel/anim-r2.mp4",
+      "bytes": 2142466,
+      "sha256": "644ae4904129a0353ec708c3431ec4d33daaf622df0bb6faf43c1b9ba7f8371b",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
       "path": "npcs/lucifer_angel/anim.mp4",
       "bytes": 2152396,
       "sha256": "74fb593caa44e1e2e523892332ec78fbfc06eedc90f05252fbc0d2325e32da26",
@@ -1164,6 +1178,13 @@
       "bytes": 2768118,
       "sha256": "63c89e2ca5bf94b09c8e97fab69437622aa379f5c1605c528aeb94b7fefb4169",
       "role": "frame",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/lucifer_angel/poster-r2.jpg",
+      "bytes": 241423,
+      "sha256": "bbf33dd0f11144483fe1c75dbe434b1132646fab1d5e715c0efac1d2649e2b7e",
+      "role": "poster",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
@@ -1185,6 +1206,13 @@
       "bytes": 2967004,
       "sha256": "8ed8fd6ebe44744322479172fd6ad6c8204fd8d06c8492d0c236f675109d08d8",
       "role": "frame",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/lucifer_angel/wobble-bust-shy-r2.mp4",
+      "bytes": 347737,
+      "sha256": "8448492ef30e0a526f5e29062b63b645403f2f3a5d8aa20d8d60e3f00c2c5e2e",
+      "role": "video",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {

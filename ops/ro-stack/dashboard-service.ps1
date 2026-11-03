@@ -24,7 +24,7 @@ function Write-Audit([string]$event,[string]$detail){
 
 function Resolve-AuctionAssetRoot([string]$relativeRoot,[string]$baseRoot){
   if([string]::IsNullOrEmpty($relativeRoot)){return $null}
-  $admitted='.local/ro-stack/private-assets/auction/74b13b4fdd179f5fd077ab335337cf6492f53caeb9253a82e505f3bf68dad243'
+  $admitted='.local/ro-stack/private-assets/auction/37e4a4c69c7b470ae6a1133f563644530c11ba0974aa9cb1946dd319ba8b4288'
   if($relativeRoot -cne $admitted){throw 'Auction private root is not admitted.'}
   $base=[IO.Path]::GetFullPath($baseRoot)
   $cursor=$base
@@ -35,7 +35,7 @@ function Resolve-AuctionAssetRoot([string]$relativeRoot,[string]$baseRoot){
   }
   $recordPath=Join-Path $base 'docs/project-control/world-tree-auction-v1-private-assets.json'
   $record=Get-Content -LiteralPath $recordPath -Raw -Encoding utf8|ConvertFrom-Json
-  if($record.record -cne 'WORLD_TREE_AUCTION_V1_PRIVATE_ASSETS' -or $record.assetTreeSha256 -cne '74b13b4fdd179f5fd077ab335337cf6492f53caeb9253a82e505f3bf68dad243' -or $record.fileCount -ne 301 -or @($record.files).Count -ne 301){throw 'Auction private record identity failed.'}
+  if($record.record -cne 'WORLD_TREE_AUCTION_V1_PRIVATE_ASSETS' -or $record.assetTreeSha256 -cne '37e4a4c69c7b470ae6a1133f563644530c11ba0974aa9cb1946dd319ba8b4288' -or $record.fileCount -ne 305 -or @($record.files).Count -ne 305){throw 'Auction private record identity failed.'}
   return $cursor
 }
 
