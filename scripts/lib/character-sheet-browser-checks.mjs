@@ -6,13 +6,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {createDashboardFixture} from './dashboard-browser-fixture.mjs';
 import {DESKTOP, PHONE, openPage} from './top-bar-browser-checks.mjs';
+import '../../ops/ro-stack/dashboard/skill-family.js';
+import '../../ops/ro-stack/dashboard/state-delta.js';
 const skillTrees = path.resolve(import.meta.dirname, '../../public/ro/data/skill-trees.json');
 
 // A novice with 10 status points and 3 skill points (classId 0 has a skill tree; NV_BASIC is skill id 1).
 const CHAR = {charId: 150001, name: 'Aria', classId: 0, baseLevel: 99, jobLevel: 50, statusPoint: 10, skillPoint: 3, str: 5, agi: 5, vit: 5, int: 5, dex: 5, luk: 5};
+const skillBaseline = globalThis.StateDelta.createSkillReducer();
+skillBaseline.accept({reset: true, rows: [], removed: [], more: true});
+const nativeSkills = globalThis.StateDelta.skillModel(skillBaseline.accept({reset: false, rows: [[1, 0, true]], removed: [], more: false})).derived;
 const DERIVED = {baseLevel: 99, jobLevel: 50, jobId: 0, hp: 850, maxHp: 1000, sp: 30, maxSp: 120, zeny: 1234567, baseExp: 12345, baseExpMax: 100000, jobExp: 500, jobExpMax: 1000,
   statusPoint: 10, skillPoint: 3, str: 5, agi: 5, vit: 5, int: 5, dex: 5, luk: 5, map: 'prontera', playerX: 150, playerY: 180, weight: 120, maxWeight: 2000,
-  skills: [{id: 1, handle: 'NV_BASIC', level: 0, lv: 0, upgradable: 1}]};
+  ...globalThis.StateDelta.project({skp: 3}, CHAR.charId).derived, ...nativeSkills};
 
 const SUBTABS = [['info', '基本訊息'], ['stats', '能力'], ['skills', '技能']];
 
@@ -159,6 +164,44 @@ export async function characterSheetChecks({transform, shots} = {}) {
     if (shots) await desk.screenshot({path: path.join(shots, 'desktop-1440x900-stats.png')});
     assert.deepEqual(desk.errors, [], 'no page errors on the desktop');
     await desk.close();
+
+    // 10. Native field-first: the original skill handler starts the command, then its field delta redraws
+    // the list before this same click bubbles to the document. No command receipt supplies these values.
+    const fieldFirst = await openPage(browser, server, PHONE);
+    await fieldFirst.route(/\/(ro\/.*\.json|api\/ro-assets)$/, route => route.fulfill({status: 200, contentType: 'application/json', body: '{}'}));
+    await fieldFirst.route('**/ro/data/skill-trees.json', route => route.fulfill({status: 200, contentType: 'application/json', body: fs.readFileSync(skillTrees)}));
+    await fieldFirst.route('**/skill-ui-assets.json', route => route.fulfill({status: 200, contentType: 'application/json', body: JSON.stringify({skills: {}, emptySlot: {dataUrl: 'data:image/gif;base64,R0lGODlhAQABAAAAACw='}})}));
+    await fieldFirst.evaluate(({c, d}) => { lastState = {character: c, derived: d}; setCharacter(c, d); }, {c: CHAR, d: DERIVED});
+    await fieldFirst.click('#topBarAvatar');
+    await fieldFirst.click('#topBarCharacter [data-subtab="skills"]');
+    await fieldFirst.waitForSelector('#skillList .skill-tree-node [data-skill-id="1"]', {state: 'attached', timeout: 20000});
+    // Opening the sheet changes observation scope; Native's baseline belongs to that new scope.
+    await fieldFirst.evaluate(() => stateDeltaClient.handle('full', {cid: 150001, epoch: 'sheet-field-first', seq: 1,
+      f: {skp: 3, sk: {reset: true, rows: [[1, 0, true]], removed: [], more: false}}}));
+    await fieldFirst.waitForSelector('#skillList [data-skill-id="1"]:not([disabled])', {state: 'attached', timeout: 20000});
+    const fieldClick = await fieldFirst.evaluate(() => {
+      const list = document.getElementById('skillList'), target = list.querySelector('[data-skill-id="1"]:not([disabled])');
+      let pushed = null, bubbledDisconnected = false, level, points;
+      list.addEventListener('click', () => {
+        const notice = document.getElementById('skillNotice').textContent;
+        const applied = stateDeltaClient.handle('delta', {cid: 150001, epoch: 'sheet-field-first', seq: 2,
+          f: {skp: 2, sk: {reset: false, rows: [[1, 1, true]], removed: [], more: false}}});
+        pushed = {notice, applied, disconnected: !target.isConnected, failed: pushApplyFailed};
+        level = list.querySelector('[data-skill-id="1"]').closest('.skill-tree-node').querySelector('.skill-tree-level').textContent;
+        points = document.getElementById('skillPoints').textContent;
+      }, {once: true});
+      document.addEventListener('click', event => {
+        if (event.target === target) bubbledDisconnected = !event.target.isConnected;
+      }, {once: true});
+      target.click();
+      return {pushed, bubbledDisconnected, level, points, open: !document.getElementById('topBarCharacter').hidden};
+    });
+    assert.deepEqual(fieldClick.pushed, {notice: '技能配點確認中', applied: 'applied', disconnected: true, failed: false}, 'the original skill handler precedes a synchronous Native field-first redraw');
+    assert.equal(fieldClick.bubbledDisconnected, true, 'the original click reaches the document after its target was removed');
+    assert.deepEqual([fieldClick.level, fieldClick.points], ['1', 'Skill Point 2'], 'Native fields alone supply the new skill level and remaining points');
+    assert.equal(fieldClick.open, true, 'Native field-first rerender removes the click target but the overlay stays open');
+    assert.deepEqual(fieldFirst.errors, [], 'no page errors in the Native field-first case');
+    await fieldFirst.close();
   } catch (error) { fixture.report(error); throw error; }
   finally { await fixture.close(); }
 }

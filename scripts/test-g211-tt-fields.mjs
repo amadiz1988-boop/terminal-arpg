@@ -25,8 +25,8 @@ test('B1 on the page maps: no key is both drawn and known-not-drawn; every model
 });
 
 test('B2 on every key the page knows: only that key\'s cells turn dirty; a known-not-drawn key marks nothing; 0 fetches', async () => {
-  // near / notice / sk are designed in state-apply.js but Native does not produce them yet (PLAN §3.2 deadline 11-09, TT-N N-VALUES).
-  const designed = new Set(['near', 'notice', 'sk']);
+  // near / notice remain designed. sk is replayed from pinned Native SkillFeed/Notifier through both consumers and browser UI.
+  const designed = new Set(['near', 'notice']);
   const keys = [...Object.keys(NATIVE_FIELDS), ...Object.keys(KNOWN_NOT_DRAWN)].filter(key => !designed.has(key));
   // DECISIONS.md:1875: the closed table follows the pinned Native keys plus drawn extensions (LOOK-CONTRACT §4.2).
   const { fields } = JSON.parse(readFileSync(copy, 'utf8'));

@@ -259,14 +259,14 @@ describe('D7 shared UI lane / stat Native fields and receipt-only settlement', (
     expect(h.requests.map(r => r.path)).toEqual(['/api/status-point']);
   });
 
-  it('skill preserves main optimism and ordinary terminal settlement while Native only sends skp', async () => {
+  it('skill preserves Native values and ordinary terminal settlement while Native only sends skp', async () => {
     const h = rig(), skill = h.skill();
     expect(skill.button.disabled).toBe(true);
-    expect(h.c.state().derived.skills[0]).toMatchObject({ level: 2, lv: 2, up: true });
-    expect(h.c.state().derived.skillPoint).toBe(7);
+    expect(h.c.state().derived.skills[0]).toMatchObject({ level: 1, up: true });
+    expect(h.c.state().derived.skillPoint).toBe(8);
     h.c.nativeFrame({ skp: 6 });
     expect(h.c.state().derived.skillPoint).toBe(6);
-    expect(h.c.state().derived.skills[0].level).toBe(2);
+    expect(h.c.state().derived.skills[0].level).toBe(1);
     h.push(0, 'CONFIRMED');
     await skill.done;
     expect(skill.button.disabled).toBe(false);

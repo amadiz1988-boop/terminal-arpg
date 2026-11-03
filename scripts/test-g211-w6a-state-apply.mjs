@@ -25,6 +25,7 @@ const slice = (from, to) => {
 function load() {
   const quiet = {log() {}, info() {}, warn() {}, error() {}};
   const ctx = vm.createContext({console: quiet, structuredClone, setTimeout: () => 0, clearTimeout() {}});
+  vm.runInContext(read('ops/ro-stack/dashboard/skill-family.js'), ctx);
   vm.runInContext(read('ops/ro-stack/dashboard/state-delta.js'), ctx);
   vm.runInContext(read('ops/ro-stack/dashboard/state-delta-view.js'), ctx);
   vm.runInContext(applySource, ctx);
@@ -68,6 +69,10 @@ function model(state, incoming) {
 // One Native delta through project() -> mergeDashboardState -> dirtyCells.
 function push(state, f, {cid = 7, options = {}} = {}) {
   const incoming = StateDelta.project(f, cid, state, false);
+  if (Object.hasOwn(f, 'sk')) {
+    const skill = StateDelta.skillModel(StateDelta.createSkillReducer().accept(f.sk));
+    Object.assign(incoming.derived, skill.derived); incoming.removed = skill.removed;
+  }
   const next = model(state, incoming);
   return {incoming, next, dirty: StateApply.dirtyCells(incoming, state, next, options)};
 }
@@ -282,6 +287,7 @@ const NATIVE_CASES = [
   ['name', {name: 'Other'}, ['identity']],
   ['job', {job: 5}, ['identity', 'skills', 'jobChange', 'paperdoll']],
   ['skp', {skp: 4}, ['skillPoints', 'skills']],
+  ['sk committed Native baseline', {sk: {reset: true, rows: [[1, 0, true]], removed: [], more: false}}, ['skills', 'jobChange']],
   ['stats one key', {stats: {dex: 16}}, ['stat:dex']],
   ['stats every key, same points', {stats: {str: 11, agi: 21, vit: 6, int: 31, dex: 16, luk: 2, points: 12}}, STAT_ALL.slice(0, 6)],
   ['stats points', {stats: {points: 11}}, STAT_ALL],
@@ -315,6 +321,9 @@ const BODY_CASES = [
   ['near players (F119)', 'near', stamp({players: [{id: 9, x: 2, y: 3}]}), ['minimap']],
   ['near count (F119)', 'near', stamp({mapPlayerCount: 3}), ['minimap']],
   ['sk (N-SKILL)', 'sk', stamp({skills: [{id: 1, level: 9}]}), ['skills']],
+  ['sk ready path', 'sk', stamp({skillsReady: true}), ['skills']],
+  ['sk Basic level alias', 'sk', stamp({basicSkillLevel: 0}), ['skills', 'jobChange']],
+  ['sk Basic up alias', 'sk', stamp({basicSkillUpgradable: true}), ['skills']],
   ['stats.d (N-STATS2)', 'stats', stamp({attack: 60, attackBonus: 1, def: 11, defBonus: 1, matkMin: 1, matkMax: 2, mdef: 1, mdefBonus: 1,
     hit: 1, flee: 1, fleeBonus: 1, critical: 1, aspd: 150}), ['derivedStats']],
   ['stat bonus', null, stamp({strBonus: 1, agiBonus: 1, vitBonus: 1, intBonus: 1, dexBonus: 1, lukBonus: 1}), STAT_ALL.slice(0, 6)],
@@ -517,7 +526,7 @@ function wireProtocolFields() {
   for (const extra of row.match(/plus `(\w+)` and `(\w+)`/)?.slice(1) ?? []) names.push(extra);
   return names;
 }
-// DESIGN v2.1 §1.5: persistent_agent_notify_glue.inc:54-193 (g211-n3aq) plus the designed near/notice/sk.
+// DESIGN v2.1 §1.5: persistent_agent_notify_glue.inc plus designed near/notice; sk is wired to the pinned Native skill feed.
 const designNativeFields = ['phase', 'mode', 'owner', 'own', 'rstate', 'rev', 'arv', 'standbyReason', 'resident', 'hp', 'sp', 'zeny', 'exp', 'lv',
   'nxt', 'name', 'job', 'skp', 'farm', 'kills', 'grind', 'cstream', 'inv', 'weight', 'slots', 'supply', 'map', 'x', 'y', 'dead',
   'respawning', 'cycles', 'stats', 'equip', 'buffs', 'near', 'notice', 'sk'];

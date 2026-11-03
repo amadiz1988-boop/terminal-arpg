@@ -85,7 +85,8 @@
     'character.classId': {cells: ['identity', 'skills', 'jobChange', 'paperdoll']},
     'derived.jobId': {cells: ['identity', 'skills', 'jobChange', 'paperdoll']},
     'character.skillPoint': {cells: ['skillPoints', 'skills']}, 'derived.skillPoint': {cells: ['skillPoints', 'skills']},
-    'derived.skills': {cells: ['skills']},
+    'derived.skills': {cells: ['skills']}, 'derived.skillsReady': {cells: ['skills']},
+    'derived.basicSkillLevel': {cells: ['skills', 'jobChange']}, 'derived.basicSkillUpgradable': {cells: ['skills']},
     ...statPaths,
     'character.statusPoint': {cells: allStatCells}, 'derived.statusPoint': {cells: allStatCells},
     ...derivedStatPaths,
@@ -152,7 +153,7 @@
     name: ['character.name'],
     job: ['character.classId', 'derived.jobId'],
     skp: ['character.skillPoint', 'derived.skillPoint'],
-    sk: ['derived.skills'], // N-SKILL
+    sk: ['derived.skills', 'derived.skillsReady', 'derived.basicSkillLevel', 'derived.basicSkillUpgradable'], // Native committed skill table
     farm: ['kills', 'baseExpGained', 'jobExpGained', 'derived.farmUpMs', 'derived.pickups'],
     kills: ['kills'],
     near: ['derived.monsters', 'derived.players', 'derived.mapPlayerCount'], // F119

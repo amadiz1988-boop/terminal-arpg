@@ -71,6 +71,7 @@ async function rig(stateOverrides = {}, {deferSocial = false, socialBody = socia
   });
   vm.runInContext(`let authenticated=true,currentCharacterName=${JSON.stringify(account.characterName)},chatReady=false,chatTransportReady=false,chatCapabilities=null,
     currentChatSendChannel='public',socialLoadActive=false,socialCursor=null,socialEvents=[],pendingChatRows=new Map(),lastState={character:{charId:${account.characterId}},derived:{}};`, browser);
+  vm.runInContext(read('ops/ro-stack/dashboard/skill-family.js'), browser);
   vm.runInContext(read('ops/ro-stack/dashboard/state-delta.js'), browser);
   vm.runInContext('globalThis.seen = (type, event) => StateDelta.connectionHealth.receive(type, event.data, lastState?.character?.charId);', browser);
   vm.runInContext(read('ops/ro-stack/dashboard/chat-channels.js'), browser);

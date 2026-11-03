@@ -154,7 +154,7 @@ try{
     }
     evidence.push({viewport,service:'Kafra',mode,zeroLocalMutation:true,posts:1});
   }
-  await page.locator('[data-tab=skills]').click();await page.evaluate(async()=>{await loadCharacterSelectionAssets();await loadSkillTrees();lastSkillTreeSignature='';renderSkillTree({classId:0,skillPoint:1},{basicSkillLevel:0,skills:[],skillPoint:1});});
+  await page.locator('[data-tab=skills]').click();await page.evaluate(async()=>{await loadCharacterSelectionAssets();await loadSkillTrees();const skills=StateDelta.createSkillReducer();skills.accept({reset:true,rows:[],removed:[],more:true});const ready=skills.accept({reset:false,rows:[[1,0,true]],removed:[],more:false});lastSkillTreeSignature='';renderSkillTree({...lastState.character,classId:0},{...StateDelta.project({skp:1},lastState.character.charId).derived,...StateDelta.skillModel(ready).derived});});
   assert.ok(await page.locator('#skillList .skill-tree-grid button').count());
   await page.waitForFunction(()=>[...document.querySelectorAll('#skillList .skill-tree-node img')].every(i=>i.complete&&i.naturalWidth>0));
   assert.equal((await page.locator('#skillList').innerText()).includes('缺圖'),false);await checkWidth();await page.screenshot({path:path.join(output,`${viewport.width}-skills.png`)});

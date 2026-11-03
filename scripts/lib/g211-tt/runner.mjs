@@ -361,6 +361,26 @@ export async function checkB2(fields, env) {
   for (const field of fields) {
     const page = env.makePage();
     const { transport, events, nextDelta } = env.makeRelay();
+    if (field.key === 'sk') {
+      const samples = [
+        {reset: true, rows: [[65000, 0, true]], removed: [], more: true},
+        {reset: false, rows: [[1, 0, true]], removed: [], more: false},
+        {reset: false, rows: [[1, 2, false]], removed: [65000], more: false},
+        {reset: false, rows: [], removed: [1], more: false},
+      ];
+      for (const [index, sk] of samples.entries()) {
+        transport.emit(nextDelta({sk}));
+        const pushed = events.at(-1), {dirty, incoming} = page.applyDelta(pushed.f ?? {}, {event: pushed});
+        const got = dirty === 'all' ? ['all'] : [...dirty], allowed = cellsOfKey('sk', page);
+        if (got.some(cell => !allowed.has(base(cell)))) failures.push('B2_EXTRA_CELL:sk outside its exact dependencies');
+        if (index > 0 && ['skills', 'jobChange'].some(cell => !got.includes(cell))) failures.push('B2_REQUIRED_CELL:sk skills/jobChange not dirtied');
+        if (!Object.hasOwn(incoming.derived ?? {}, 'skills') || incoming.derived.skillsReady !== (index > 0)) failures.push('B2_SKILL_STATE:sk missing reducer paths/readiness');
+        if (index === 0 && page.state.derived.skills.length !== 0) failures.push('B2_SKILL_STATE:sk exposed a baseline prefix');
+        if (index === 3 && (page.state.derived.skills.length || Object.hasOwn(page.state.derived, 'basicSkillLevel'))) failures.push('B2_SKILL_STATE:sk removal left old aliases');
+      }
+      if (page.fetchLog.length) failures.push(`B2_FETCH:sk fetches=${page.fetchLog.length}`);
+      continue;
+    }
     transport.emit(nextDelta({ [field.key]: sampleFor(field) }));
     const pushed = events.find(event => event.type === 'delta');
     if (!pushed) { failures.push(`B2_RELAY:${field.key} the relay did not forward the delta`); continue; }

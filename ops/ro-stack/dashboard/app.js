@@ -10,11 +10,16 @@ window.getServiceEntryIdentity = () => lastState?.character?.charId;
 window.getServiceEntryAudio = () => ({muted: !audioPrefs.soundEnabled || audioPrefs.muted, volume: audioPrefs.soundVolume / 100 * masterGain()});
 function masterGain() { return Math.max(0, Math.min(1, (audioPrefs.masterVolume ?? 100) / 100)); }
 let configEditorCharacterId = null;
+// Catalog handles are presentation metadata; Native ids, levels and up remain untouched.
+function skillPresentationRows() {
+  const catalog = new Map(Object.values(skillTreeData?.jobs ?? {}).flatMap(job => job.skills ?? []).map(skill => [Number(skill.id), skill.handle]));
+  return (lastState?.derived?.skills ?? []).map(row => ({...row, handle: catalog.get(row.id)}));
+}
 // Hunt Settings V3 replaces the generic config form; same /api/config contract.
 const huntSettingsContext = () => ({
   characterId: Number(lastState?.character?.charId),
   classId: Number(lastState?.derived?.jobId ?? lastState?.character?.classId ?? 0),
-  skills: lastState?.derived?.skills ?? [],
+  skills: skillPresentationRows(),
   inventory: lastState?.inventory ?? [],
 });
 function mountCharacterConfigEditor(characterId) {
@@ -1602,7 +1607,6 @@ function mergeProjectedDerived(previous, incoming, source = 'delta') {
     if (pushedValueOmitted(previous, incoming, field, value)) continue;
     merged[field] = value;
     if (typeof observeStatAllocationField === 'function') observeStatAllocationField(field, value);
-    if (typeof observeSkillAllocationField === 'function') observeSkillAllocationField(field);
   }
   merged.domainRevisions = mergeDomainRevisions(
     previousRevisions,
@@ -3951,7 +3955,7 @@ function passiveProcName(line) {
   const hits = Number(line.match(/(?:\(Dmg: |造成 )[^)]+\*(\d+)(?:\)| 傷害)/)?.[1] ?? 0);
   if (!hits) return '';
   const learned = new Set(
-    (lastState?.derived?.skills ?? [])
+    skillPresentationRows()
       .filter((skill) => Number(skill.level) > 0)
       .map((skill) => skill.handle),
   );
@@ -5000,6 +5004,7 @@ function showStateStreamTaken(visible) {
 }
 function stateStreamTakenOver() {
   resetAppCommandScope();
+  if (typeof stateDeltaClient !== 'undefined') stateDeltaClient?.release?.();
   stateStreamSession.markTaken(); stateStreamWaiting.cancel();
   closeStateStream();
   stateStreamResubscribe?.reset();
@@ -5036,6 +5041,7 @@ function stateStreamHealthy() {
   return Boolean(stateStream?.readyState === 1 && Date.now() - stateStreamSeenAt < globalThis.StateDelta.connectionHealth.silenceMs);
 }
 function closeStateStream() {
+  if (typeof stateDeltaClient !== 'undefined') stateDeltaClient?.release?.();
   if (typeof commandReplayClient === 'function') commandReplayClient.value?.closed?.(); stateStream?.close(); stateStream = null;
 }
 function closeStateStreamTemporarily() {
@@ -5303,7 +5309,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       }
       if (type === 'gameplay') renderEventDelta(data.lines ?? [], data.reset === true);
       if (type === 'service') {
-        if (data.state) applyPushed(data.state);
+        if (data.state) applyPushed(typeof stateDeltaClient === 'undefined' ? data.state : stateDeltaClient.authoritative(data.state, null, true));
         // C7: a service frame's command row is handled like a command frame.
         if (data.command) { globalThis.StateDelta?.commands?.deliver(data); if (typeof reconcilePendingStatCommands === 'function') void reconcilePendingStatCommands(); }
       }
@@ -5559,7 +5565,7 @@ function setCharacter(c, derived) {
     }),
   );
   $('#skillPoints').textContent =
-    `Skill Point ${derived?.skillPoint ?? c.skillPoint}`;
+    `Skill Point ${derived?.skillPoint ?? c.skillPoint ?? '—'}`;
   renderSkillTree(c, derived);
   renderJobChange(c, derived);
 }
@@ -5680,8 +5686,8 @@ function fillSkillDetail(target, skill, level, liveSkills, derived) {
     label.textContent = '前置技能';
     requirements.append(label);
     for (const required of skill.requires) {
-      const owned = Number(liveSkills.get(required.handle)?.level ??
-        (required.handle === 'NV_BASIC' ? derived?.basicSkillLevel : 0) ?? 0);
+      const metadata = Object.values(skillTreeData.jobs).flatMap(job => job.skills).find(row => row.handle === required.handle);
+      const owned = Number(liveSkills.get(Number(metadata?.id))?.level ?? 0);
       const line = document.createElement('span');
       line.className = owned >= required.level ? 'met' : 'unmet';
       line.textContent = `${required.name} Lv.${required.level}（目前 Lv.${owned}）`;
@@ -5697,36 +5703,34 @@ function fillSkillDetail(target, skill, level, liveSkills, derived) {
 }
 
 function canRequestSkillPoint(skill, live, level, availablePoints, derived) {
-  // Native exports learned rows only. Missing Basic at level zero is an unknown
-  // hint, so permit an explicit request; the existing Native route decides it.
-  const firstBasic = skill.handle === 'NV_BASIC' &&
-    Number(skill.id) === 1 && live === undefined && level === 0;
-  const upgradable = Number(live?.upgradable ??
-    (skill.handle === 'NV_BASIC' ? derived?.basicSkillUpgradable : 0) ?? 0);
-  return Boolean(skill.id && availablePoints >= 1 && level < skill.maxLevel &&
-    (firstBasic || upgradable === 1));
+  const cid = Number(lastState?.character?.charId);
+  return Boolean(Number.isInteger(cid) && cid > 0 && !stateStreamSession?.isTaken() &&
+    derived?.skillsReady === true && live?.id === Number(skill.id) && live.up === true &&
+    Number.isFinite(availablePoints) && availablePoints >= 1 && !appCommandLaneFull() &&
+    ![...skillCommandProjections.values()].some(p => p.charId === cid && p.skillId === Number(skill.id)));
 }
 
 function renderSkillTree(character, derived) {
+  if (!skillUiAssets) return; // Native rows may arrive before this lazy UI's assets.
   // The live character packet is authoritative after a job change. The SQL-backed
   // character snapshot can trail it briefly and must not render the old tree.
   const classId = Number(derived?.jobId ?? character?.classId ?? 0);
-  const job = skillTreeData?.jobs?.[String(classId)];
-  if (!job) return;
+  const catalogJob = skillTreeData?.jobs?.[String(classId)];
+  if (!catalogJob && !derived?.skills?.length) return;
+  const catalogRows = Object.values(skillTreeData?.jobs ?? {}).flatMap(job => job.skills);
+  const listed = new Set((catalogJob?.skills ?? []).map(skill => Number(skill.id)));
+  const job = {skills: [...(catalogJob?.skills ?? []), ...(derived?.skills ?? []).filter(row => !listed.has(row.id)).map(row =>
+    catalogRows.find(skill => Number(skill.id) === row.id) ?? {id: row.id, handle: `NATIVE_${row.id}`, name: `技能 #${row.id}`, maxLevel: '—', requires: []})]};
   const liveSkills = new Map(
-      (derived?.skills ?? []).map((skill) => [skill.handle, skill]),
+      (derived?.skills ?? []).map((skill) => [Number(skill.id), skill]),
     ),
-    availablePoints = Number(derived?.skillPoint ?? character?.skillPoint ?? 0);
+    availablePoints = Number(derived?.skillPoint ?? 0);
   const signature = JSON.stringify({
     classId,
     availablePoints,
     skills: job.skills.map((skill) => {
-      const live = liveSkills.get(skill.handle),
-        level = Number(
-          live?.level ??
-            (skill.handle === 'NV_BASIC' ? derived?.basicSkillLevel : 0) ??
-            0,
-        ),
+      const live = liveSkills.get(Number(skill.id)),
+        level = Number(live?.level ?? 0),
         resourceState = skillResourceState(skill, level, derived),
         slotKey =
           skill.automationMode === 'selfRecovery'
@@ -5752,12 +5756,8 @@ function renderSkillTree(character, derived) {
   const oldDialog = $('#skillDetailDialog');
   if (oldDialog?.open) oldDialog.close();
   const controlEntries = job.skills.map((skill) => {
-      const live = liveSkills.get(skill.handle),
-        level = Number(
-          live?.level ??
-            (skill.handle === 'NV_BASIC' ? derived?.basicSkillLevel : 0) ??
-            0,
-        ),
+      const live = liveSkills.get(Number(skill.id)),
+        level = Number(live?.level ?? 0),
         entry = document.createElement('div');
       entry.className = 'skill-entry';
       const information = document.createElement('div');
@@ -5894,9 +5894,8 @@ function renderSkillTree(character, derived) {
     tooltip.style.top = `${Math.max(8, Math.min(bounds.top, window.innerHeight - height - 8))}px`;
   }
   function createNode(skill) {
-    const live = liveSkills.get(skill.handle);
-    const level = Number(live?.level ??
-      (skill.handle === 'NV_BASIC' ? derived?.basicSkillLevel : 0) ?? 0);
+    const live = liveSkills.get(Number(skill.id));
+    const level = Number(live?.level ?? 0);
     const canAdd = canRequestSkillPoint(skill, live, level, availablePoints, derived);
     const resolved = window.roAssetResolver?.resolveSkillAsset({
       skillId: skill.id, internalName: skill.handle,
@@ -7860,7 +7859,9 @@ function applyAutomationController(controller, scope = lastState?.automationNati
 function applyGameEntryLeanState(incoming) {
   if (incoming?.contract !== 'GAME_ENTRY_LEAN_STATE' || !incoming.uiReady)
     throw new Error('最小遊戲狀態尚未就緒');
+  if (typeof stateDeltaClient !== 'undefined') incoming = stateDeltaClient.authoritative(incoming, null, true);
   const state = mergeDashboardState(lastState, incoming, 'game-entry');
+  StateDelta.removePaths(state, incoming.removed);
   if (lastState?.character?.charId !== state.character?.charId) {
     resetAppCommandScope();
     window.dispatchEvent(new Event('merchant-scope-reset'));
@@ -9410,10 +9411,6 @@ function observeStatAllocationField(field, value) {
     retireClosedStatIntent(intent);
   }
 }
-function observeSkillAllocationField(field) {
-  if (['skills', 'skillPoint', 'basicSkillLevel'].includes(field))
-    for (const projection of skillCommandProjections.values()) projection[field] = false;
-}
 let appCommandController = null, appCommandCharId = null, appCommandPageHidden = false;
 function resetAppCommandScope() {
   appCommandController?.abort(); appCommandController = null; appCommandCharId = null;
@@ -10014,16 +10011,8 @@ $('#skillList').onclick = async (event) => {
   const skillCharId = Number(lastState?.character?.charId),
     scope = appCommandScope(skillCharId), meta = characterCommandMeta('inventory'),
     commandId = meta.commandId ?? crypto.randomUUID(), bus = globalThis.StateDelta.commands,
-    projection = { skillId, charId: skillCharId, skills: true, skillPoint: true, basicSkillLevel: true },
-    before = Number(lastState?.derived?.skills?.find(skill => Number(skill.id) === skillId)?.level ??
-      (skillId === 1 ? lastState?.derived?.basicSkillLevel : 0) ?? 0);
+    projection = { skillId, charId: skillCharId };
   skillCommandProjections.set(commandId, projection);
-  if (lastState?.derived) {
-    lastState = { ...lastState, derived: { ...lastState.derived,
-      skills: (lastState.derived.skills ?? []).map(skill => Number(skill.id) === skillId ? { ...skill, level: before + 1, lv: before + 1 } : skill),
-      skillPoint: Math.max(0, Number(lastState.derived.skillPoint ?? 0) - 1), ...(skillId === 1 ? { basicSkillLevel: before + 1 } : {}) } };
-    setCharacter(lastState.character, lastState.derived);
-  }
   button.disabled = true;
   $('#skillNotice').textContent = '技能配點確認中';
   const waiting = globalThis.StateDelta.followResult(commandId, { ...scope, charId: skillCharId, deadlineMs: 15_000,
@@ -10051,10 +10040,6 @@ $('#skillList').onclick = async (event) => {
     if (outcome === 'CONFIRMED') $('#skillNotice').textContent = '伺服器已確認技能配點';
     else if (outcome === 'UNKNOWN_CLOSED') $('#skillNotice').textContent = globalThis.StateDelta.COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED;
     else {
-      if (lastState?.derived) lastState = { ...lastState, derived: { ...lastState.derived,
-        skills: projection.skills ? (lastState.derived.skills ?? []).map(skill => Number(skill.id) === skillId ? { ...skill, level: before, lv: before } : skill) : lastState.derived.skills,
-        skillPoint: Number(lastState.derived.skillPoint ?? 0) + (projection.skillPoint ? 1 : 0), ...(skillId === 1 && projection.basicSkillLevel ? { basicSkillLevel: before } : {}) } };
-      if (lastState?.character) setCharacter(lastState.character, lastState.derived);
       $('#skillNotice').textContent = skillRefusalText(settled);
     }
   } finally { if (scope.isCurrent()) { skillCommandProjections.delete(commandId); button.disabled = false; } }
