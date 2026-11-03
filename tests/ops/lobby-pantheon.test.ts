@@ -84,6 +84,22 @@ it('a second switch 999 ms after the first is ignored with a visible notice; aft
   }, options);
 }, 120000);
 
+it('inside the pause a second pick has no effect; once the clock is moved past it the same pick takes', async () => {
+  await withFolderLobby(async (page: Page) => {
+    await switchTo(page, 'gilgamesh:v1');
+    await playing(page, 'gilgamesh:v1');
+    await page.clock.setFixedTime(T0 + 400);
+    await switchTo(page, 'draconia:v2');
+    assert.equal((await stored(page)).sin, 'gilgamesh:v1', 'ignored inside the pause');
+    assert.equal(await guardian(page), 'gilgamesh:v1');
+    await page.clock.setFixedTime(T0 + 1500);
+    await page.locator('[data-show="draconia:v2"]').click();
+    await playing(page, 'draconia:v2');
+    assert.equal((await stored(page)).sin, 'draconia:v2', 'the same pick takes after the clock moved past the pause');
+    assert.equal(await guardian(page), 'draconia:v2');
+  }, options);
+}, 120000);
+
 it('tapping the current guardian again is not a switch and does not start the pause', async () => {
   await withFolderLobby(async (page: Page) => {
     await switchTo(page, 'draconia:v3');
