@@ -224,7 +224,8 @@
  "displayNames": {
   "draconia:v2": "時裝管理員A",
   "draconia:v3": "時裝管理員B",
-  "draconia:v4": "時裝管理員C"
+  "draconia:v4": "時裝管理員C",
+  "otohime:v1": "乙姬"
  },
  "npcs": {
   "draconia:v2": {
@@ -618,7 +619,7 @@
     }
    ]
   },
-  "benzaiten:v1": {
+  "otohime:v1": {
    "shockCutout": "npcs/benzaiten/shock-cutout.png",
    "idle": {
     "face": [
@@ -1812,7 +1813,136 @@
      "startAt": 0
     }
    ]
+  },
+ "lg_bishamonten:v1": {
+  "idle": {
+   "point": [
+    0.57,
+    0.19
+   ],
+   "sourceSha256": "c54aeb58aa07a4297788a9ac6b462ef6488eeb1259ea3299b8dc83d28a6026a7"
+  },
+  "shock": {
+   "point": [
+    0.719,
+    0.33
+   ],
+   "sourceSha256": "21b96a875eb6785ef8a9d1e3fd7a17df1d0bde3dae9545ee2b732f0b28d71092"
   }
+ },
+ "lg_daikokuten:v1": {
+  "idle": {
+   "point": [
+    0.66,
+    0.23
+   ],
+   "sourceSha256": "5b869f2fdf004052924d06cf27f8249237ec94f6ab6d40618b57bfaa18800f4e"
+  },
+  "shock": {
+   "point": [
+    0.641,
+    0.356
+   ],
+   "sourceSha256": "4bb887087b9c772295aed5334035fbc25a258936e43ea2449a01296702a5f0dd"
+  }
+ },
+ "lg_fukurokuju:v1": {
+  "idle": {
+   "point": [
+    0.62,
+    0.21
+   ],
+   "sourceSha256": "7002162047c9af307660685d2b6993a25fffb264c22dadd4c6fd1f09d889c2fb"
+  },
+  "shock": {
+   "point": [
+    0.685,
+    0.293
+   ],
+   "sourceSha256": "a80d3f8d5823d8718bf82e120df6b942c3174de989817aa8e17c5c7381e241ba"
+  }
+ },
+ "lg_benzaiten:v1": {
+  "idle": {
+   "point": [
+    0.615,
+    0.22
+   ],
+   "sourceSha256": "6ea9e6baaf1ce7ac084d5b96aca9c097e11eab4f0cd2407e41aa960ccd7f6b6f"
+  },
+  "shock": {
+   "point": [
+    0.729,
+    0.309
+   ],
+   "sourceSha256": "b1c918826fd777b87786c016adeac90ffc6133a6672852e917965d05fe75c403"
+  }
+ },
+ "lg_ebisu:v1": {
+  "shockCutout": "npcs/lg_ebisu/shock-cutout.png",
+  "idle": {
+   "point": [
+    0.73,
+    0.11
+   ],
+   "sourceSha256": "a80fcc3c2045db48019500e90de709e99bf2461109d58df266d353f4c2a94227"
+  },
+  "shock": {
+   "point": [
+    0.783,
+    0.37
+   ],
+   "sourceSha256": "f439ddf6aadd15cc4ab560dbb779ef6d5bfd15535154899384a9636260859a69"
+  }
+ },
+ "lg_jurojin:v1": {
+  "idle": {
+   "point": [
+    0.59,
+    0.18
+   ],
+   "sourceSha256": "fb542fe79dbb0bfd2d08fc7125a9d3270efdab99f1f24df54c7071fa5d738b46"
+  },
+  "shock": {
+   "point": [
+    0.66,
+    0.33
+   ],
+   "sourceSha256": "50d76e6ad4b53cab4c005f7b9ceb0a6228e67391c15991dd06353594fff8776f"
+  }
+ },
+ "lg_hotei:v1": {
+  "idle": {
+   "point": [
+    0.68,
+    0.18
+   ],
+   "sourceSha256": "09d2c6a55af492cb870ab3ee141d2dd9cf99871f3751c453d2da2f94c4aa67a0"
+  },
+  "shock": {
+   "point": [
+    0.746,
+    0.344
+   ],
+   "sourceSha256": "0352ba1bb5b75d229a4810fb8c62b35bcc1db3319448b0620a0a73982296f442"
+  }
+ },
+ "lg_zerofuku:v1": {
+  "idle": {
+   "point": [
+    0.62,
+    0.24
+   ],
+   "sourceSha256": "50c66775d7a34e1783790b98e60ac9ab93ea6cfba8547dc0d57f2d12c645476f"
+  },
+  "shock": {
+   "point": [
+    0.591,
+    0.271
+   ],
+   "sourceSha256": "b18672bd384bfbf4f302a36f54d8670875e3937b512fffebe1d96df43a26fa50"
+  }
+ }
  },
  "npcManifestSha256": "719f2db37e1dc7e0959a41cece1984b3efb3b32a251010faf91758a4c080d1e9",
  "npcManifestR4Sha256": "eb38fbe98868d44c64dc28dc6b59f3177be819affe231741c87a6a6ec3354010",
@@ -1833,7 +1963,7 @@
    "label": "東方",
    "members": [
     "amaterasu:v1",
-    "benzaiten:v1",
+    "otohime:v1",
     "change:v1",
     "zhinu:v1"
    ]
@@ -1890,6 +2020,20 @@
     "lucifer_angel:v1",
     "lucifer_demon:v1"
    ]
+  },
+  {
+   "id": "lucky-gods",
+   "label": "七福神",
+   "members": [
+    "lg_bishamonten:v1",
+    "lg_daikokuten:v1",
+    "lg_fukurokuju:v1",
+    "lg_benzaiten:v1",
+    "lg_ebisu:v1",
+    "lg_jurojin:v1",
+    "lg_hotei:v1",
+    "lg_zerofuku:v1"
+   ]
   }
  ],
  "npcManifestBatch25Sha256": "03067c5f704becfcc39d8107ce1dca059a64bc7ca8e6deb442fa1b1b6b97227e",
@@ -1912,6 +2056,24 @@
  ],
  "npcManifestBatch2Sha256": "b50e8d40199ad78f685cf4a585a1dd5505eb03bc2d90de1ef57dc97a27722356",
  "batch2Comment": "Lobby batch 2 update (11/02): the approved seven sins use immutable v2 films/posters/chest-tap clips. Reaction region/startAt are verbatim from the approved manifest-draft.json; only clip paths acquire /v2/. The original idle/shock measured stills, face/box/sourceSha256 and shockCutout paths remain unchanged. Envy v4 idle is additionally published at npcs/envy/v2/idle.png; v4 greeting, shy art and background are baked into the delivered v2 films, not separate runtime consumers. The original envy shock still is retained; the regenerated delivery shock is not published. All batch 25 data, groups, pivots and timelines are unchanged.",
+ "sources": {
+  "otohime:v1": {
+   "id": "benzaiten:v1",
+   "manifest": "npcs/lobby-batch25-manifest.json",
+   "manifestSha256": "98859d4d1451c798b38ce36cf70deaebf5280d1b0025030bf21d6ba3dfaf0a97",
+   "files": {
+    "npcs/benzaiten/anim.mp4": "77024d800f643c79cfdff1a3d443b0911e494557ec29b57c5b8a43208f094260",
+    "npcs/benzaiten/idle.png": "0abef3257accd1afa04cc7a48111345478bd1af1f3b294adb345629116658c3b",
+    "npcs/benzaiten/poster.jpg": "bd6663374a4ad6542fd3335dc16c537bbafd9af5a545c05bec9b6ac7f6c74d0b",
+    "npcs/benzaiten/shock-cutout.png": "3e8b1394978d91c8007fcbb6875d82ce29389594eabfa6009abbce5cbd1e9054",
+    "npcs/benzaiten/shock-r2.png": "1f6b735d65255afd6b616671f4eb2782bbe427b9d6e205d163b5c56a22540fa3",
+    "npcs/benzaiten/wobble-bust-shy.mp4": "e2c038cfbb530318f1e7aa1a75fd850b3e43e04178503e8a10dcf911e3e2ac41",
+    "npcs/thumbs/benzaiten-v1.webp": "41551cec99f11ce6184f926ec4e3a9a09c6ca78844ad9becee0e725174eccc92"
+   }
+  }
+ },
+ "npcManifestLuckyGodsSha256": "2965315a6c2ba2c190e1d41447c214b39dc491cd0cbdafad7155dceb4482424a",
+ "luckyGodsComment": "Approved 11/04 delivery: eight members in manifest order; Ebisu first-round is the only breakout cutout. The immutable manifest includes unselected R4 alternates, which are not published. idle/shock point values are the delivery idleSubject/shockSubject verbatim (not measured face rectangles); sourceSha256 pins their original stills. Legacy benzaiten Web identity becomes otohime, while sources pins every original media/thumbnail SHA; no physical path or byte changes.",
  "thumbs": {
   "draconia:v2": "npcs/thumbs/draconia-v2.webp",
   "draconia:v3": "npcs/thumbs/draconia-v3.webp",
@@ -1922,7 +2084,7 @@
   "idunn:v1": "npcs/thumbs/idunn-v1.webp",
   "hel:v1": "npcs/thumbs/hel-v1.webp",
   "amaterasu:v1": "npcs/thumbs/amaterasu-v1.webp",
-  "benzaiten:v1": "npcs/thumbs/benzaiten-v1.webp",
+  "otohime:v1": "npcs/thumbs/benzaiten-v1.webp",
   "change:v1": "npcs/thumbs/change-v1.webp",
   "zhinu:v1": "npcs/thumbs/zhinu-v1.webp",
   "isis:v1": "npcs/thumbs/isis-v1.webp",
@@ -1948,6 +2110,14 @@
   "greed:v1": "npcs/thumbs/greed-v1.webp",
   "lust:v1": "npcs/thumbs/lust-v1.webp",
   "gluttony:v1": "npcs/thumbs/gluttony-v1.webp",
-  "sloth:v1": "npcs/thumbs/sloth-v1.webp"
+  "sloth:v1": "npcs/thumbs/sloth-v1.webp",
+  "lg_bishamonten:v1": "npcs/thumbs/lg_bishamonten-v1.webp",
+  "lg_daikokuten:v1": "npcs/thumbs/lg_daikokuten-v1.webp",
+  "lg_fukurokuju:v1": "npcs/thumbs/lg_fukurokuju-v1.webp",
+  "lg_benzaiten:v1": "npcs/thumbs/lg_benzaiten-v1.webp",
+  "lg_ebisu:v1": "npcs/thumbs/lg_ebisu-v1.webp",
+  "lg_jurojin:v1": "npcs/thumbs/lg_jurojin-v1.webp",
+  "lg_hotei:v1": "npcs/thumbs/lg_hotei-v1.webp",
+  "lg_zerofuku:v1": "npcs/thumbs/lg_zerofuku-v1.webp"
  }
 }
