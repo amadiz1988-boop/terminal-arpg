@@ -110,7 +110,7 @@ export const COMMAND_TABLE = Object.freeze([
   row('job.first', 'POST', '/api/job-change', null, 'native', 'talk_to_npc', 'F090', 'J3', '11-17', [G, N], { cells: ['jobChange'] }),
   row('npc.dialog', 'POST', '/api/npc-dialog', null, 'native', 'talk_to_npc', 'F099', 'J3', '11-17', [G, N]),
   row('char.reset', 'POST', '/api/character-reset', null, 'native', 'reset_character_stat', 'F043', 'J1', '11-17', [W, G, N, S], { stopFarm: true, cells: ['stat', 'statusPoint', 'skills'] }),
-  row('farm.start', 'POST', '/api/automation', { action: 'start' }, 'native', 'hunt', 'F110', 'W-HUNT', '11-06', [W, R, G, N], { ...HUNT_READS, cells: ['automation', 'afk'] }),
+  row('farm.start', 'POST', '/api/automation', { action: 'start' }, 'native', 'hunt', 'F110', 'W-HUNT', '11-06', [W, R, G], { ...HUNT_READS, cells: ['automation', 'afk'] }),
   row('farm.stop', 'POST', '/api/automation', { action: 'stop' }, 'native', 'stop_farm', 'F110', 'J3', '11-17', [W, R, G, N], { cells: ['automation', 'afk'] }),
   row('gacha.draw', 'POST', '/api/gacha/draw', null, 'native', 'service_gacha_draw', 'F093', 'J2', '11-10', [G, N], { entry: GACHA_HANDLER, cells: ['inv'] }),
   row('gacha.redeem', 'POST', '/api/gacha/redeem', null, 'native', 'service_gacha_redeem', 'F093', 'J2', '11-10', [G, N], { entry: GACHA_HANDLER, cells: ['inv'] }),

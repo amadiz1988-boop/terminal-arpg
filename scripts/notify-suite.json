@@ -169,6 +169,7 @@
     "scripts/test-g211-snapback.mjs",
     "scripts/test-g211-standby-reason-text.mjs",
     "scripts/test-g211-storage-free.mjs",
+    "scripts/test-g211-storage-reason-text.mjs",
     "scripts/test-g211-stream-waiting.mjs",
     "scripts/test-g211-sub-storm.mjs",
     "scripts/test-g211-supply-label.mjs",
