@@ -1592,18 +1592,18 @@
    "shockCutout": "npcs/envy/shock-cutout.png",
    "idle": {
     "face": [
-     0.543,
-     0.101,
-     0.62,
-     0.303
+     0.54,
+     0.13,
+     0.61,
+     0.305
     ],
     "box": [
-     0.516,
-     0.054,
-     0.681,
+     0.517,
+     0.051,
+     0.677,
      1.0
     ],
-    "sourceSha256": "1f105644d689b419f9530e32e418952e67ca63ff9230e19bdd8278260698a7ae"
+    "sourceSha256": "6c60291cf7401ffe28e2fd08e1f24cc0c0024a753e6af801a5c3753885d1b496"
    },
    "shock": {
     "face": [
