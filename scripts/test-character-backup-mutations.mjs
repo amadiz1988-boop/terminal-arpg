@@ -103,7 +103,8 @@ async function run(spec) {
   ensureFreeMemory(3 * 2 ** 30);
   return mutationResult(result, spec?.expect);
 }
-test('backup control passes and all registered safety mutations die by matching assertions', {timeout: Infinity}, async t => {
+// CI lane-a samples: main 61.7/72.5/92.8/94.7s, PR run >120s; local 78.5s. 240s = 2.5x the slowest main sample. Infinity is treated as unset and inherits the 120s runner cap.
+test('backup control passes and all registered safety mutations die by matching assertions', {timeout: 240000}, async t => {
   const control = await run(); assert.equal(control.green, true, JSON.stringify(control));
   const source = readFileSync(new URL(sourceUrl), 'utf8').replace(/\r\n/g, '\n');
   for (const [id, from, to, expect] of specs) await t.test(id, async () => {
