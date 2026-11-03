@@ -12,9 +12,9 @@ import { StateSseBroker, mirrorFingerprint } from '../ops/ro-stack/state-sse.mjs
 import { FakeTransport, full, delta } from './g211-notify-fixtures.mjs';
 import { createCombatLog } from '../ops/ro-stack/dashboard/combat-log-push.mjs';
 import { base as combatBase, events as combatEvents, item as combatItem } from './fixtures/g285-combat-frame.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 const context = { setTimeout, clearTimeout };
-vm.runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), context);
-vm.runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta-view.js', import.meta.url), 'utf8'), context);
+loadDashboardCore({files: ['state-delta', 'state-delta-view'], autoRequires: false, context: context});
 const { createDeltaClient, createStreamSession, project } = context.StateDelta;
 const plain = value => JSON.parse(JSON.stringify(value));
 const settle = () => new Promise(resolve => setImmediate(resolve));

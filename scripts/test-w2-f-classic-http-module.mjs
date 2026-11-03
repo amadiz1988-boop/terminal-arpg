@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import * as http from '../ops/ro-stack/dashboard/http-read.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
 const tracking = readFileSync(new URL('../ops/ro-stack/dashboard/command-tracking.js', import.meta.url), 'utf8');
 const commandPost = readFileSync(new URL('../ops/ro-stack/dashboard/command-post.mjs', import.meta.url), 'utf8');
@@ -34,7 +35,7 @@ function fixture(kind, {module, transport} = {}) {
   context.httpTransport = Object.fromEntries(['requestResponseJson', 'readResponseJson'].map(name => [name,
     (fetchImpl, url, options) => http[name](fetchImpl, url, {setTimer: context.setTimeout, clearTimer: context.clearTimeout, ...options})]));
   vm.runInContext(tracking, context);
-  vm.runInContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), context);
+  loadDashboardCore({files: ['state-delta'], autoRequires: false, context: context});
   context.StateDelta.createCommandReplay = options => {replay = options; return options;};
   context.stateFetch = context.fetch;
   vm.runInContext(commandPost.replace(/^import .*;\r?\n/gm, '').replace(/^export /gm, '') +

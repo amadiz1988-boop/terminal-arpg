@@ -15,6 +15,7 @@ import {createMailPanel} from '../ops/ro-stack/dashboard/mail-panel.mjs';
 import {connectServicePush} from '../ops/ro-stack/dashboard/service-push.mjs';
 import {createCombatLog} from '../ops/ro-stack/dashboard/combat-log-push.mjs';
 import {base, events, item} from './fixtures/g285-combat-frame.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 const source = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
@@ -110,7 +111,7 @@ test('r14e3: missing Native kills is a logged field gap; no farm-session evidenc
 
 test('r14e3: kills full/delta push travels relay -> SSE -> real projection/merge -> kills DOM without requests', async () => {
   const h = rig(), context = {setTimeout, clearTimeout};
-  vm.runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), context);
+  loadDashboardCore({files: ['state-delta'], autoRequires: false, context: context});
   // Run the actual merge and the actual kills DOM assignment from app.js.
   const dom = {textContent: ''};
   const render = {state: null, $: selector => (selector === '#kills' ? dom : {textContent: ''}),

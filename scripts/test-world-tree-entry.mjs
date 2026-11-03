@@ -1,10 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-import {runInNewContext} from 'node:vm';
 import {ServiceEntrySession} from '../ops/ro-stack/dashboard/service-entry-session.mjs';
 import {parseServiceEntryReceipt, serviceEntryPresentation} from '../ops/ro-stack/dashboard/service-entry-contract.mjs';
 import {kafraServiceProjection} from '../ops/ro-stack/dashboard/kafra-contract.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 // B2 (D31): service entry is admission (POST -> QUEUED row) + Native's pushed CONFIRMED row joined with the pushed live fields
 // (rAthena clif.cpp packet_db dispatch owns the result; roBrowser NetworkManager hookPacket reacts to the push). The shipped
@@ -12,7 +11,7 @@ import {kafraServiceProjection} from '../ops/ro-stack/dashboard/kafra-contract.m
 // Retired here: the per-entry GET /controller and the empty POST {} answer standing in for a result.
 const busCtx = {setTimeout, clearTimeout, AbortController};
 busCtx.globalThis = busCtx;
-runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), busCtx);
+loadDashboardCore({files: ['state-delta'], autoRequires: false, context: busCtx});
 const id='123e4567-e89b-42d3-a456-426614174000';
 const endpoints={MERCHANT:'G8L_HubMerchant',REFINE:'G8L_HubRefine',KAFRA:'#G8L_HubStorage',AUCTION:'G8L_HubAuction'};
 const controller=(map,revision=20)=>({charId:7,available:true,controller:'SERVER_AGENT',ownershipState:'SERVER_AGENT',agentEnabled:true,revision,

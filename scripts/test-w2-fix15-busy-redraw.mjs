@@ -6,7 +6,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { runInNewContext } from 'node:vm';
 import { kafraCommandPayload } from '../ops/ro-stack/dashboard/kafra-contract.mjs';
 import { KafraController } from '../ops/ro-stack/dashboard/kafra-ui.mjs';
 import { MerchantController } from '../ops/ro-stack/dashboard/merchant-ui.mjs';
@@ -16,10 +15,11 @@ import { refineSnapshot } from '../ops/ro-stack/dashboard/refine-contract.mjs';
 import { parsePools, cardSynthesisSnapshot, cardSynthesisPayload } from '../ops/ro-stack/dashboard/card-synthesis-contract.mjs';
 import { input, receipt as refineReceipt, afterInput, commandId as refineId } from './fixtures/refine.mjs';
 import { snapshot as kafraSnapshot, syntheticTransfer } from './kafra-test-data.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const vm = { setTimeout, clearTimeout };
 vm.globalThis = vm;
-runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), vm);
+loadDashboardCore({files: ['state-delta'], autoRequires: false, context: vm});
 const flush = async (n = 10) => { for (let i = 0; i < n; i += 1) await new Promise((resolve) => setImmediate(resolve)); };
 const memory = () => { const m = new Map(); return { m, getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
 const refused = (message) => Object.assign(new Error(message), { status: 409, data: { error: message, admission: 'refused' } });

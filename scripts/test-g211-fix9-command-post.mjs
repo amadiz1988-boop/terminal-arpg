@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {readFileSync} from 'node:fs';
-import {runInNewContext} from 'node:vm';
 import {createGachaClient} from '../ops/ro-stack/dashboard/poc/gacha-v1/gacha-client.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 const flush = async () => {for(let i=0;i<12;i++) await new Promise(resolve=>setImmediate(resolve));};
 const id='11111111-2222-4333-8444-555555555555';
 const reply = (data,status=202) => ({ok:status<400,status,json:async()=>data});
 function clock(){let serial=0; const tasks=new Map(); return {tasks,setTimer(fn,ms){tasks.set(++serial,{fn,ms});return serial;},clearTimer(key){tasks.delete(key);},fire(){const [key,task]=tasks.entries().next().value??[];assert.ok(task,'scheduled backoff');tasks.delete(key);task.fn();return task.ms;}};}
-function tracking(){const root={AbortController,setTimeout,clearTimeout,console};runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/command-tracking.js',import.meta.url),'utf8'),root);return root.CommandTracking;}
+function tracking(){const root={AbortController,setTimeout,clearTimeout,console};loadDashboardCore({files: ['command-tracking'], context: root});return root.CommandTracking;}
 const observe = promise => {const state={done:false};promise.then(value=>Object.assign(state,{done:true,value}),error=>Object.assign(state,{done:true,error}));return state;};
 for(const reached of [true,false]) test(`real gacha POST interrupted, server ${reached?'already accepted':'not reached'}: same id retries and executes once`,async()=>{
   const c=clock(), calls=[], admitted=new Map();let executions=0;
@@ -42,7 +41,7 @@ test('received HTTP refusal is never retried',async()=>{
 });
 test('same character new writer during backoff cannot resend old owner command',async()=>{
   const root={AbortController,setTimeout,clearTimeout,console};const writer={token:()=>id,isCurrent:()=>true};root.stateWriter=writer;
-  runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/command-tracking.js',import.meta.url),'utf8'),root);
+  loadDashboardCore({files: ['command-tracking'], context: root});
   assert.equal(typeof root.CommandTracking.post,'function');const c=clock();let calls=0;
   const state=observe(root.CommandTracking.post(async()=>{calls++;throw new TypeError('offline');},{commandId:id,...c}));await flush();root.stateWriter={...writer};c.fire();await flush();
   assert.equal(state.error.code,'CANCELLED');assert.equal(calls,1);assert.equal(c.tasks.size,0);

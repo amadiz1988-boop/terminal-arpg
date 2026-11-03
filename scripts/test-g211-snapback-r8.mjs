@@ -1,10 +1,9 @@
 // G8L-211 r8 (cold reload tests removed in r14d with the cold reload itself): a cid-less PA_RESULT_V1 wake does not wake every viewer.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import vm from 'node:vm';
 import { PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { FakeTransport, full } from './g211-notify-fixtures.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const sse = await import(process.env.G211_STATE_SSE ?? '../ops/ro-stack/state-sse.mjs');
 const { StateSseBroker } = sse;
@@ -89,7 +88,7 @@ test('a cid-less PA_RESULT_V1 wake (bare wake()) does not wake every viewer', as
 // ---- client ----
 const context = { setTimeout, clearTimeout };
 context.globalThis = context;
-vm.runInNewContext(readFileSync(new URL(process.env.G211_STATE_DELTA ?? '../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), context);
+loadDashboardCore({files: ['state-delta'], autoRequires: false, context: context, overrides: {'state-delta': process.env.G211_STATE_DELTA && new URL(process.env.G211_STATE_DELTA, import.meta.url)}});
 const { createDeltaClient } = context.StateDelta;
 
 function client(getState = () => null) {

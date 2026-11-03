@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {COMMAND_OUTCOME_TEXT, commandOutcome, isNotDelivered} from '../ops/ro-stack/dashboard/command-outcome.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 const source = name => readFileSync(new URL('../ops/ro-stack/dashboard/' + name, import.meta.url), 'utf8');
 const app = source('app.js'), message = '沒有送達，請再試一次';
 const row = {commandId: 'original-id', charId: 7, action: 'abandon', status: 'ABANDONED', reasonCode: 'COMMAND_NOT_DELIVERED'};
@@ -10,7 +11,7 @@ function fixture(extra = {}) {
   const nodes = new Map();
   const context = vm.createContext({AbortController, setTimeout, clearTimeout, console,
     $: key => {if (!nodes.has(key)) nodes.set(key, {textContent: ''}); return nodes.get(key);}, ...extra});
-  for (const file of ['command-tracking.js', 'state-delta.js', 'state-delta-commands.js']) vm.runInContext(source(file), context);
+  loadDashboardCore({files: ['command-tracking', 'state-delta', 'state-delta-commands'], autoRequires: false, context: context});
   const run = (start, end) => {
     const at = app.indexOf(start), until = app.indexOf(end, at);
     assert.ok(at >= 0 && until > at, start);

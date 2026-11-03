@@ -24,6 +24,7 @@ import { VOICE_ACTION } from '../ops/ro-stack/dashboard/voice-message-contract.m
 import { EMOTION_ACTIONS } from '../ops/ro-stack/dashboard/emotion-contract.mjs';
 import { activeRequestIntent } from '../ops/ro-stack/command-request-intent.mjs';
 import { databaseQueueFull } from '../ops/ro-stack/dashboard-query-monitor.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 await import('../ops/ro-stack/dashboard/supply-travel-guard.js');
 const { isSupplyTravelBlocked, isSupplyTownTravelBlocked, SUPPLY_TRAVEL_BLOCKED_TEXT } = globalThis.SupplyTravelGuard;
@@ -412,7 +413,7 @@ test('fix5 R4-M1：GRIND_TARGET_BUSY 的 503 回應帶 code，網頁有中文白
   // main #296: one reason table (reason-text.json → generated block in state-delta.js); ask the page's real lookup.
   const page = { setTimeout, clearTimeout, AbortController, console };
   page.globalThis = page;
-  runInNewContext(readFileSync(join(stack, 'dashboard/state-delta.js'), 'utf8'), page);
+  loadDashboardCore({files: ['state-delta'], autoRequires: false, context: page});
   const text = page.StateDelta.knownReasonText('GRIND_TARGET_BUSY');
   assert.match(String(text), /^[^A-Za-z]*[一-鿿][^A-Za-z]*$/, 'state-delta.js 要有中文句子');
   assert.equal(page.StateDelta.automationReasonText('GRIND_TARGET_BUSY', '伺服器操作失敗'), text, '畫面用這一句，不是伺服器的通用訊息');
