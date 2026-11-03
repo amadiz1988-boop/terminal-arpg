@@ -351,3 +351,56 @@ it.each([
     }
   }, (error: unknown) => (error instanceof assert.AssertionError || (error instanceof Error && error.name === 'TimeoutError')) && !/anchor/.test((error as Error).message));
 }, 240000);
+
+// 貢獻 frame (user 11/03 21:4x, UI only): coin picture + 貢獻 after the guardian's name, a Lv1 bar at 0% under it; a tap spends nothing, sends nothing, saves nothing and says 尚未開放.
+const COIN_FILE = process.env.G8L_GACHA_COIN_PNG || 'C:/Users/Administrator/Pictures/ROIMG/gacha-lucky-gods/item-icons/gacha-currency.png';
+const coinOptions = {...options, configure: async (context: Context) => {
+  await clockAt(context);
+  await context.route('**/api/gacha/assets/gods/item-icons/gacha-currency.png', route => route.fulfill({contentType: 'image/png', body: readFileSync(COIN_FILE)}));
+}};
+async function contributeCheck(page: Page) {
+  await page.locator('.lobby-show').click();
+  const card = page.locator('.lobby-card:not([hidden])');
+  await card.waitFor();
+  assert.equal(await card.locator('.lobby-card-name').textContent(), '時裝管理員B', 'the current guardian name');
+  assert.equal(await card.locator('.lobby-contrib-lbl').textContent(), '貢獻');
+  assert.ok(await card.locator('.lobby-contrib-coin').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0), 'the gacha coin picture loads');
+  assert.equal(await card.locator('.lobby-level-lv').textContent(), 'Lv1');
+  assert.equal(await card.locator('.lobby-level').getAttribute('aria-valuenow'), '0');
+  assert.equal(await card.locator('.lobby-level-fill').evaluate(node => (node as HTMLElement).style.width), '0%');
+  const coins = await page.locator('#topBarTokenCount').textContent(), before = await page.evaluate(key => localStorage.getItem(key), CHOICE_KEY);
+  await page.evaluate(() => { (window as any).__writes = []; const set = Storage.prototype.setItem; Storage.prototype.setItem = function (...args) { (window as any).__writes.push(args[0]); return set.apply(this, args); }; });
+  const requests: string[] = [];
+  page.on('request', request => requests.push(request.url()));
+  await card.locator('[data-lobby-contribute]').click();
+  assert.equal((await page.locator('.lobby-hint').textContent()), '尚未開放');
+  await page.waitForTimeout(300);
+  assert.deepEqual(requests, [], 'a tap on 貢獻 makes no network request');
+  assert.deepEqual((await page.evaluate(() => (window as any).__writes) as string[]).filter(name => name !== 'uiOriginalButtonStarted'), [], 'nothing is stored (the page-wide button-press flag is not ours)');
+  assert.equal(await page.evaluate(key => localStorage.getItem(key), CHOICE_KEY), before);
+  assert.equal(await page.locator('#topBarTokenCount').textContent(), coins, 'the coin count is unchanged');
+}
+it('貢獻 frame: coin picture, 貢獻, Lv1 bar at 0%; a tap sends nothing and says 尚未開放', async () => {
+  await withFolderLobby(contributeCheck, coinOptions);
+}, 120000);
+
+it('貢獻 chip on a version row also only says 尚未開放', async () => {
+  await withFolderLobby(async (page: Page) => {
+    await openFolders(page);
+    await enter(page, 'draconia');
+    const chips = page.locator('.lobby-row > [data-lobby-contribute]');
+    assert.equal(await chips.count(), 3, 'one per beauty version');
+    const requests: string[] = [];
+    page.on('request', request => requests.push(request.url()));
+    await chips.first().click();
+    assert.equal(await page.locator('.lobby-hint').textContent(), '尚未開放');
+    assert.equal(await page.locator('[aria-current="true"] .lobby-item-label').textContent(), '時裝管理員B', 'the current guardian is not switched by it');
+    assert.deepEqual(requests, []);
+  }, coinOptions);
+}, 120000);
+
+it('kills mutation (貢獻 sends a request)', async () => {
+  const from = 'announce(CONTRIBUTE_NOTICE);';
+  await assert.rejects(() => withFolderLobby(contributeCheck, {...coinOptions, transform: (pathname: string, text: string) => pathname === '/lobby-stage.mjs' ? (assert.ok(text.includes(from), 'anchor'), text.replace(from, () => "void fetch('/api/gacha/contribute', {method: 'POST'}); " + from)) : text}),
+    (error: unknown) => error instanceof assert.AssertionError && !/anchor/.test((error as Error).message));
+}, 120000);

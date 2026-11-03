@@ -18,6 +18,11 @@ const DEFAULT = 'rotate'; // nothing chosen: the registry's own default (pick('r
 const DEFAULT_CHOICE = Object.freeze({ sin: DEFAULT });
 export const SWITCH_COOLDOWN_MS = 1000;
 const icon = name => globalThis.UiIcons?.svg(name) ?? '';
+// 貢獻 (UI frame only, user 11/03): the same gacha coin picture as the gacha page; nothing is spent, sent or saved yet. The level / exp fields are
+// placeholders the guardian system will fill from the server later.
+const COIN_URL = '/api/gacha/assets/gods/item-icons/gacha-currency.png';
+export const GUARDIAN_PROGRESS = Object.freeze({ level: 1, exp: 0, expMax: 100 });
+export const CONTRIBUTE_NOTICE = '尚未開放';
 
 // The saved choice is {sin}: 'rotate' (nothing chosen, the default) or a version id: the current guardian. An older value ({mode, sin, off},
 // with 'random' or 'background') keeps its sin; a sin that is not in the list reads as the default when the film is picked.
@@ -46,7 +51,27 @@ const key = (className, name, label) => {
   button.innerHTML = `<span class="nav-ico">${icon(name)}</span><span class="nav-lbl">${label}</span>`;
   return button;
 };
-const paneButton = (mode, name, label) => {
+const contributeButton = () => {
+  const button = el('button', 'lobby-contrib');
+  button.type = 'button'; button.dataset.lobbyContribute = ''; button.setAttribute('aria-label', '貢獻');
+  const coin = el('img', 'lobby-contrib-coin'); coin.alt = ''; coin.width = 16; coin.height = 16;
+  coin.addEventListener('error', () => coin.remove(), { once: true });
+  coin.src = COIN_URL;
+  button.append(coin, el('span', 'lobby-contrib-lbl', '貢獻'), el('span', 'lobby-contrib-qty', '×—'));
+  return button;
+};
+// The level bar under a guardian's name: Lv on the left, the fill is exp / expMax.
+const levelBar = () => {
+  const { level, exp, expMax } = GUARDIAN_PROGRESS, bar = el('div', 'lobby-level');
+  const track = el('div', 'lobby-level-track'), fill = el('div', 'lobby-level-fill');
+  fill.style.width = `${Math.min(100, Math.round(exp / expMax * 100))}%`;
+  track.append(fill);
+  bar.setAttribute('role', 'progressbar'); bar.setAttribute('aria-label', '守護神等級');
+  bar.setAttribute('aria-valuemin', '0'); bar.setAttribute('aria-valuemax', String(expMax)); bar.setAttribute('aria-valuenow', String(exp));
+  bar.append(el('span', 'lobby-level-lv', `Lv${level}`), track);
+  return bar;
+};
+const paneButton =(mode, name, label) => {
   const button = el('button', 'lobby-pane-btn ui-swap');
   button.type = 'button'; button.dataset.lobbyModeBtn = mode;
   button.innerHTML = `<span class="lobby-pane-ico">${icon(name)}</span><span class="lobby-pane-lbl">${label}</span>`;
@@ -63,11 +88,12 @@ function buildControls() {
   const modes = el('div', 'lobby-modes lobby-panel glass-pane');
   modes.setAttribute('role', 'group'); modes.setAttribute('aria-label', '眾神殿');
   modes.append(paneButton('npc', 'list', '清單'));
+  const card = el('div', 'lobby-card lobby-panel glass-pane'); card.hidden = true; // the current guardian: name, 貢獻, level bar
   const list = el('div', 'lobby-list glass-pane'); list.hidden = true;
-  flyout.append(modes, list);
+  flyout.append(card, modes, list);
   const hint = el('p', 'lobby-hint glass-pane'); hint.setAttribute('role', 'status');
   bar.append(show, eye, flyout, hint);
-  return { bar, show, eye, flyout, modes, list, hint };
+  return { bar, show, eye, flyout, card, modes, list, hint };
 }
 
 export function mountLobbyStage(panel) {
@@ -123,11 +149,22 @@ export function mountLobbyStage(panel) {
     for (const button of ui.modes.querySelectorAll('[data-lobby-mode-btn]')) button.classList.add('is-on');
   };
   const closeFlyout = () => { ui.flyout.hidden = true; ui.list.hidden = true; view = []; ui.show.setAttribute('aria-expanded', 'false'); };
-  const openFlyout = () => { ui.flyout.hidden = false; ui.show.setAttribute('aria-expanded', 'true'); };
+  const openFlyout = () => { ui.flyout.hidden = false; ui.show.setAttribute('aria-expanded', 'true'); void renderCard(); };
   const announce = text => {
     ui.hint.textContent = text; ui.hint.classList.remove('show');
     void ui.hint.offsetWidth; // restart the CSS fade when tapped again
     ui.hint.classList.add('show');
+  };
+
+  // The current guardian's card at the top of the flyout (hidden while nothing is chosen).
+  const renderCard = async () => {
+    const owner = ui, next = await loadGroups();
+    if (ui !== owner) return;
+    const found = next.flatMap(group => group.versions ?? []).find(version => version.id === choice.sin);
+    if (!found) { ui.card.hidden = true; return; }
+    const title = el('div', 'lobby-card-title');
+    title.append(el('span', 'lobby-card-name', found.label), contributeButton());
+    ui.card.replaceChildren(title, levelBar()); ui.card.hidden = false;
   };
 
   // --- the list ---
@@ -161,7 +198,7 @@ export function mountLobbyStage(panel) {
         const row = el('div', 'lobby-row'), item = el('button', 'lobby-item'); item.type = 'button'; item.dataset.show = version.id;
         item.append(thumb(version), el('span', 'lobby-item-label', version.label));
         if (version.id === current) { item.setAttribute('aria-current', 'true'); item.append(el('span', 'lobby-item-now', '目前')); }
-        row.append(item);
+        row.append(item, contributeButton());
         rows.push(row);
       }
     } else {
@@ -191,7 +228,9 @@ export function mountLobbyStage(panel) {
   const onClick = event => {
     const target = event.target;
     const paneBtn = target.closest?.('.lobby-pane-btn'), item = target.closest?.('.lobby-item');
-    if (target.closest?.('.lobby-show')) {
+    if (target.closest?.('[data-lobby-contribute]')) {
+      announce(CONTRIBUTE_NOTICE); // the frame only: no coin is spent, nothing is sent or saved
+    } else if (target.closest?.('.lobby-show')) {
       if (ui.flyout.hidden) openFlyout(); else closeFlyout();
     } else if (paneBtn) { // 清單: a second tap folds the list
       if (!ui.list.hidden) { ui.list.hidden = true; view = []; } else void openList();

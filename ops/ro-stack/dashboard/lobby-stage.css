@@ -55,7 +55,7 @@
 /* A greyed-out look is gone (r3c): 我的角色 is as bright as the others and only announces 即將開放 when tapped. */
 .lobby-list {
   box-sizing: border-box;
-  width: min(264px, calc(100vw - 64px - 6px - 64px - 20px));
+  width: min(264px, calc(100vw - 64px - 6px - 64px - 2px)); /* right edge stays left of the right rail (64px) */
   max-height: min(60dvh, calc(100dvh - var(--top-bar-h) - var(--bottom-bar-h) - var(--top-edge) - env(safe-area-inset-bottom) - 120px));
   padding: 4px;
   border-radius: 22px;
@@ -94,6 +94,24 @@
 .lobby-back-name { font-weight: 700; }
 /* Fixed size so a late-loading poster never moves the rows. */
 .lobby-thumb { flex: none; display: block; width: 44px; height: 28px; border-radius: 6px; object-fit: cover; background: rgb(28 42 58 / 20%); }
+/* 貢獻 frame: the current guardian's card (name, 貢獻, level bar) and the small 貢獻 chip on every version row. Layout only: no fill or shadow of its own (the glass look is another piece of work). */
+.lobby-card { flex-direction: column; gap: 6px; box-sizing: border-box; width: min(264px, calc(100vw - 64px - 6px - 64px - 2px)); padding: 8px 10px; }
+.lobby-card[hidden] { display: none; }
+.lobby-card-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.lobby-card-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.lobby-contrib {
+  flex: none; display: inline-flex; align-items: center; gap: 3px; min-height: 28px; padding: 0 8px;
+  border: 0; border-radius: 14px; background: rgb(255 255 255 / 30%); color: inherit; font: 600 12px/1 var(--glass-font, sans-serif);
+}
+.lobby-contrib:active { background: rgb(255 255 255 / 55%); }
+.lobby-contrib-coin { flex: none; width: 16px; height: 16px; object-fit: contain; }
+.lobby-contrib-qty { opacity: 0.7; }
+.lobby-row > .lobby-contrib { margin-left: 2px; padding: 0 6px; font-size: 11px; }
+.lobby-row > .lobby-contrib .lobby-contrib-qty { display: none; } /* the row is narrow: the number shows on the card only */
+.lobby-level { display: flex; align-items: center; gap: 6px; }
+.lobby-level-lv { flex: none; font-size: 11px; font-weight: 700; }
+.lobby-level-track { flex: 1; height: 6px; border-radius: 3px; overflow: hidden; background: rgb(28 42 58 / 25%); }
+.lobby-level-fill { height: 100%; background: #f2b43c; }
 .lobby-hint {
   position: fixed;
   z-index: 16;
