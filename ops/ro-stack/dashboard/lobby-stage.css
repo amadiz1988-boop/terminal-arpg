@@ -57,7 +57,7 @@
 .lobby-list {
   box-sizing: border-box;
   width: min(264px, calc(100vw - 64px - 6px - 64px - 2px)); /* right edge stays left of the right rail (64px) */
-  max-height: min(60dvh, calc(100dvh - var(--top-bar-h) - var(--bottom-bar-h) - var(--top-edge) - env(safe-area-inset-bottom) - 120px));
+  max-height: min(60dvh, calc(100dvh - var(--top-bar-h) - var(--bottom-bar-h) - var(--top-edge) - var(--bottom-edge) - 120px));
   padding: 4px;
   border-radius: 22px;
   overflow-y: auto;
@@ -130,7 +130,7 @@
   position: fixed;
   z-index: 16;
   left: 50%;
-  bottom: calc(var(--bottom-bar-h) + env(safe-area-inset-bottom) + 16px);
+  bottom: calc(var(--bottom-bar-h) + var(--bottom-edge) + 16px);
   transform: translateX(-50%);
   margin: 0;
   padding: 8px 14px;

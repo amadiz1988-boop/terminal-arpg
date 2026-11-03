@@ -73,11 +73,10 @@ export async function runLobbyBarChecks({transform = (_p, text) => text, shotDir
         assert.ok(m.keys.every(k => k.hit), label + 'every key is hit by a tap at its centre (nothing covers it)');
         assert.equal(m.more, false, label + 'no 更多 control (nor its backdrop) beside the bar any more');
         if (vp.mobile) {
-          const inset = vp.insets.bottom;
           assert.equal(Math.round(m.bar.left), 0, label + 'bar touches the left edge');
           assert.equal(Math.round(m.bar.right), m.innerWidth, label + 'bar touches the right edge');
           assert.equal(Math.round(m.bar.bottom), m.innerHeight, label + 'bar is glued to the bottom edge (no floating gap)');
-          assert.ok(m.keys.every(k => k.bottom <= m.innerHeight - inset + 0.5), label + 'keys stay above the Home-indicator inset');
+          assert.ok(m.keys.every(k => k.bottom <= m.innerHeight - 3 + 0.5), label + 'keys end 3px above the bottom (5px label gap, --bottom-edge), no Home-indicator inset');
           assert.ok(m.keys.every(k => k.width >= 44 && k.height >= 44), label + 'every key tap area is at least 44x44');
         }
 
