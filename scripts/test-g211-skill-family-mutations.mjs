@@ -47,6 +47,7 @@ const mutations = [
   ['native-full-drops-stage', "vm.runInContext(readRepo('ops/ro-stack/dashboard/skill-family.js'), ctx);", "vm.runInContext(readRepo('ops/ro-stack/dashboard/skill-family.js').replace('if (!consecutive) skills.reset(!sameScope);', 'skills.reset(!sameScope);'), ctx);", 'fixed Native producer transcript', '/g211-tt/page.mjs'],
   ['native-server-drops-baseline', "if (Object.hasOwn(f, 'sk')) skill.accept(f.sk);", 'void 0;', 'fixed Native producer transcript', '/pa-live-projection.mjs'],
   ['native-server-drops-delta', "if (Object.hasOwn(event.f, 'sk')) entry.skill.accept(event.f.sk);", 'void 0;', 'fixed Native producer transcript', '/pa-live-projection.mjs'],
+  ['server-chain-loads-browser-core', "import './dashboard/skill-family.js';", "import './dashboard/skill-family.js'; import './dashboard/state-delta.js';", 'server state-sse import keeps the browser command channel', '/pa-live-projection.mjs'],
   ['fresh-points-removal', "else projected.removed.push(['character', 'skillPoint'], ['derived', 'skillPoint']);", 'else void 0;', 'ordinary full retains Native points'],
   ['ordinary-full-points', "if (sameScope && Object.hasOwn(hot?.derived ?? {}, 'skillPoint'))", 'if (false)', 'ordinary full retains Native points'],
   ['server-skill-echo', "for (const key of ['skills', 'skillsReady', 'basicSkillLevel', 'basicSkillUpgradable', 'skillPoint']) delete result[key];", '', 'server read model strips', '/dashboard-push-read-model.mjs'],

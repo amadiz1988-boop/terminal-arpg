@@ -2,9 +2,9 @@
 // dashboard/state-delta.js. The relay keeps only sequence facts (epoch, seq, gone, ring); field values live here, for the
 // server's own handlers only (admission, W-SETTLE, safety net). It is never a viewer's baseline: a viewer's full always is
 // Native's answer to its own SUB or SNAP (rAthena clif_inventorylist / LoadEndAck: the map-server keeps no copy for late comers).
+// Only the skill reducer: state-delta.js would bring the browser command channel (StateDelta.commands) into the server global.
 import './dashboard/skill-family.js';
-import './dashboard/state-delta.js';
-const {createSkillReducer} = globalThis.StateDelta;
+const {createSkillReducer} = globalThis.StateDelta.skillFamily;
 const isObject = (value) => value && typeof value === 'object' && !Array.isArray(value);
 
 // Inventory d contains changed slots, each the whole slot (Native item_json: i/id/n always, other fields absent = 0),

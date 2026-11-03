@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
 import '../ops/ro-stack/dashboard/skill-family.js';
 import '../ops/ro-stack/dashboard/state-delta.js';
 import {createLiveProjection} from '../ops/ro-stack/pa-live-projection.mjs';
@@ -26,6 +27,18 @@ test('core without skill-family loads and handles ordinary frames, but skill use
   assert.equal(applied.at(-1).character.hp, 11);
   assert.throws(() => client.handle('delta', {cid: 7, epoch: 'e', seq: 3, f: {sk: sk([[1, 0, true]], true)}}), /missing skill-family\.js/);
   assert.throws(() => client.authoritative({derived: {skills: [{id: 1, level: 9, up: true}]}}), /missing skill-family\.js/);
+});
+// R13: the server stream chain takes only the skill reducer; the browser command channel (StateDelta.commands) stays out of
+// the server global, or world-tree-return's commandResults() follows a channel nothing ever pushes. Fresh process: this file
+// itself loads state-delta.js; the parent's --import hooks (mutation harness) are passed on.
+test('server state-sse import keeps the browser command channel out of the server global', {timeout: 30000}, () => {
+  const hooks = process.execArgv.flatMap((arg, index, all) => arg === '--import' ? [arg, all[index + 1]] : arg.startsWith('--import=') ? [arg] : []);
+  const sse = new URL('../ops/ro-stack/state-sse.mjs', import.meta.url).href;
+  const child = spawnSync(process.execPath, [...hooks, '--input-type=module', '-e', `await import(${JSON.stringify(sse)});
+    const SD = globalThis.StateDelta; console.log(JSON.stringify({commands: typeof SD?.commands, client: typeof SD?.createDeltaClient, reducer: typeof SD?.skillFamily?.createSkillReducer}));`],
+    {encoding: 'utf8', timeout: 20000});
+  assert.ifError(child.error); assert.equal(child.status, 0, child.stderr);
+  assert.deepEqual(JSON.parse(child.stdout.trim().split(/\r?\n/).at(-1)), {commands: 'undefined', client: 'undefined', reducer: 'function'});
 });
 function consumers() {
   let state = {character: {charId: 7}, derived: {}}, position;
