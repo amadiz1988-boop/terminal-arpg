@@ -36,18 +36,21 @@ const KAFRA_MANIFEST = '/kafra-themes-manifest.json';
 const LAYOUT = '/lobby-showcase-layout.json';
 const WEEKDAYS = Object.freeze({Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7});
 const SAFE_PATH = /^(?!.*\.\.)[A-Za-z0-9_][A-Za-z0-9_./-]*$/;
+// Web identity migration only; the source manifest and npcs/benzaiten/* stay immutable.
+const LEGACY_IDS = Object.freeze({'benzaiten:v1': 'otohime:v1'});
+export const canonicalId = id => Object.hasOwn(LEGACY_IDS, id) ? LEGACY_IDS[id] : id;
 const finite = value => typeof value === 'number' && Number.isFinite(value);
 const isPoint = value => Array.isArray(value) && value.length === 2 && value.every(v => finite(v) && v >= 0 && v <= 1);
 // The camera pivot of the shock segment (shockFocus) is the point film.py zooms about; it may sit a little outside the frame (sloth's is 0.035 past the right edge), so it gets 0.1 of room, not more.
 const isPivot = value => Array.isArray(value) && value.length === 2 && value.every(v => finite(v) && v >= -0.1 && v <= 1.1);
 // The layout stores the FACE rectangle [left, top, right, bottom]; the lobby holds its middle (not the body) on the screen middle, so the subject point is the face centre.
 const isFace = v => Array.isArray(v) && v.length === 4 && v.every(n => finite(n) && n >= 0 && n <= 1) && v[0] < v[2] && v[1] < v[3];
-const segment = value => isFace(value?.face) ? {point: [(value.face[0] + value.face[2]) / 2, (value.face[1] + value.face[3]) / 2]} : null;
+const segment = (value, allowPoint) => isFace(value?.face) ? {point: [(value.face[0] + value.face[2]) / 2, (value.face[1] + value.face[3]) / 2]} : allowPoint && isPoint(value?.point) ? {point: [...value.point]} : null;
 // undefined: the layout has nothing for this sin (focus only); null: it has an entry but malformed or partial (the sin is dropped); else the subject.
-function subjectOf(layout, id) {
+function subjectOf(layout, id, allowPoint = false) {
   const entry = layout?.sins?.[id];
   if (entry === undefined) return undefined;
-  const idle = segment(entry?.idle), shock = segment(entry?.shock);
+  const idle = segment(entry?.idle, allowPoint), shock = segment(entry?.shock, allowPoint);
   return idle && shock ? {idle, shock} : null;
 }
 
@@ -105,7 +108,7 @@ function filmShowcase(item, layout, kind, tl) {
   if (typeof item?.id !== 'string' || !item.id || typeof item.name !== 'string' || !item.name) return null;
   if (![item.video, item.poster].every(path => typeof path === 'string' && SAFE_PATH.test(path)) || !isPoint(item.idleFocus) || !isPivot(item.shockFocus)) return null;
   if (!tl || ![tl.shockAt, tl.shockHit, tl.returnAt].every(finite) || !(tl.shockAt > 0 && tl.shockAt < tl.shockHit && tl.shockHit < tl.returnAt)) return null;
-  const subject = subjectOf(layout, item.id);
+  const subject = subjectOf(layout, item.id, kind === 'npc');
   if (subject === null) return null;
   const film = {id: item.id, src: ASSET_ROOT + item.video, poster: ASSET_ROOT + item.poster};
   const timing = Object.freeze({shockAt: tl.shockAt, hitAt: tl.shockHit, shockEnd: tl.returnAt});
@@ -190,12 +193,13 @@ const cultureMemberIds = layout => cultureGroups(layout).flatMap(group => group.
 async function draconiaShowcases(layout, ids = [...DRACONIA, ...DRACOLINA, ...cultureMemberIds(layout)]) {
   const base = await loadAuctionJson('draconia', 'npcs/draconia-manifest.json'), extra = await loadOptionalJson('draconia-r4', 'npcs/draconia-manifest-r4.json');
   const batch = await loadOptionalJson('lobby-batch25', 'npcs/lobby-batch25-manifest.json'), batch2 = await loadOptionalJson('lobby-batch2', 'npcs/lobby-batch2-manifest.json');
-  const npcs = [...[base, extra].flatMap(manifest => Array.isArray(manifest?.npcs) ? manifest.npcs : []), ...[batch, batch2].flatMap(manifest => Array.isArray(manifest?.npcs) ? manifest.npcs : [])];
+  const lucky = await loadOptionalJson('lobby-lucky-gods', 'npcs/lobby-lucky-gods-manifest.json');
+  const npcs = [...[base, extra].flatMap(manifest => Array.isArray(manifest?.npcs) ? manifest.npcs : []), ...[batch, batch2].flatMap(manifest => Array.isArray(manifest?.npcs) ? manifest.npcs : []), ...(Array.isArray(lucky?.npcs) ? lucky.npcs : [])];
   return ids.flatMap(id => {
-    const entries = npcs.filter(item => item?.id === id);
+    const entries = npcs.filter(item => canonicalId(item?.id) === id);
     // The layout's displayNames are the one place a player-facing name is set (the private manifests are never edited and carry the English working name).
     const shown = layout?.displayNames?.[id];
-    const item = entries.length === 1 ? {...entries[0], ...(typeof shown === 'string' && shown ? {name: shown} : {}), reactions: entries[0].reactions ?? extra?.reactions?.[id]} : null;
+    const item = entries.length === 1 ? {...entries[0], id, ...(typeof shown === 'string' && shown ? {name: shown} : {}), reactions: entries[0].reactions ?? extra?.reactions?.[id]} : null;
     const show = item ? filmShowcase(item, {sins: layout?.npcs}, 'npc', item.timeline) : null;
     // layout.thumbs {showcase id: path}: the small list picture derived from the poster (scripts/gen-lobby-thumbs.mjs). Without a valid entry the list falls back to the poster.
     const thumb = layout?.thumbs?.[id];
@@ -261,6 +265,7 @@ export async function listGroups(list = LOBBY_LIST, options = {}) {
 // 'rotate' is the legacy no-choice sentinel: use the layout's valid default, otherwise the original weekday sin.
 // An explicit id always wins over the default; unknown ids remain null (the shell handles an invalid saved choice).
 export async function pick(id, {now = new Date()} = {}) {
+  id = canonicalId(id);
   const manifest = await loadSinManifest(), layout = await loadLayout();
   const sins = sinShowcases(manifest, layout), draconia = await draconiaShowcases(layout);
   if (id === 'rotate') {

@@ -9,7 +9,7 @@ const require = createRequire(import.meta.url), {chromium} = require('playwright
 const repo = path.resolve(import.meta.dirname, '../..');
 const read = file => readFileSync(path.join(repo, file), 'utf8');
 export const FOLDER_LABELS = ['美容', '組隊（即將開放）', '守護神（即將開放）', '卡普拉'];
-export const GUARDIAN_LABELS = ['七大罪', '北歐', '東方', '埃及', '三國', '戰國', '美索不達米亞', '英雄神話', '天使／惡魔'];
+export const GUARDIAN_LABELS = ['七大罪', '北歐', '東方', '埃及', '三國', '戰國', '美索不達米亞', '英雄神話', '天使／惡魔', '七福神'];
 export const CHOICE_KEY = 'ghost-island.lobby-showcase.v1';
 export async function openFolders(page) {
   await page.locator('.lobby-show').click();
