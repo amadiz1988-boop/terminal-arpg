@@ -36,6 +36,7 @@ export function saveChoice(choice, storage) {
 export const currentGuardian = storage => { const { sin } = readChoice(storage); return sin === DEFAULT || sin === 'random' ? null : sin; };
 
 const versionIds = groups => groups.flatMap(group => group.versions.map(version => version.id));
+const warmed = new Map(); // thumbnail URL -> its Image (kept for the page's life)
 let lastSwitch = -Infinity; // when the current guardian last changed (kept across lobby visits)
 
 const el = (tag, className, text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
@@ -94,7 +95,7 @@ export function mountLobbyStage(panel) {
     for (const waiting of waitingGroups(next)) void waiting.ready.then(ready => {
       if (groups !== next || !ui || ui !== owner) return;
       settleGroup(next, waiting, ready);
-      if (!ui.list.hidden) renderList();
+      if (!ui.list.hidden) { warmThumbs(next); renderList(); }
     });
     return next;
   };
@@ -138,6 +139,15 @@ export function mountLobbyStage(panel) {
     if (source) img.src = source;
     return img;
   };
+  // Opening 清單 asks for every small thumbnail at once (about 57 KB in all), before any group is entered, so a row that scrolls into a
+  // group already has its picture; the rows stay lazy. The Image objects are kept so the browser keeps the loaded pictures.
+  const warmThumbs = nodes => {
+    for (const { thumb: url } of nodes.flatMap(group => group.versions ?? [])) {
+      if (!url || warmed.has(url)) continue;
+      const img = new Image(); img.decoding = 'async'; img.src = url;
+      warmed.set(url, img);
+    }
+  };
   const visibleGroups = () => view.at(-1)?.groups ?? groups;
   const renderList = () => {
     const rows = [], current = choice.sin, group = view.at(-1);
@@ -171,7 +181,7 @@ export function mountLobbyStage(panel) {
     ui.list.replaceChildren(...rows); ui.list.scrollTop = scroll;
   };
   const openList = async () => {
-    await loadGroups(); view = []; ui.list.hidden = false; renderList();
+    await loadGroups(); warmThumbs(groups); view = []; ui.list.hidden = false; renderList();
   };
   const choose = patch => {
     choice = { ...choice, ...patch };

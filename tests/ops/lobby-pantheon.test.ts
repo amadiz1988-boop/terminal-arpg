@@ -247,3 +247,107 @@ it('the list is not left blank right after it opens', async () => {
     assert.equal(await thumbWidth(page, 'gilgamesh:v1'), 88, 'the derived 88 px picture, not the 1280 px poster');
   }, options);
 }, 120000);
+
+// R5: opening 清單 asks for all small thumbnails at once (before any group is entered), so the first frame of a group already shows them.
+// The thumbnail route is held back 200 ms, so a picture that is only requested when its row appears cannot be ready in time: this proves the warm-up, not a fast local disk.
+const SLOW_MS = 200;
+// Resource Timing keeps only 250 entries and this page spends them before the list opens, so finished requests are counted from the test side.
+const slowThumbs = () => {
+  const seen = new Set<string>();
+  let done!: () => void;
+  const all = new Promise<void>((resolve, reject) => { done = resolve; setTimeout(() => reject(new Error(`only ${seen.size} of 36 thumbnails finished`)), 15000).unref(); });
+  const configure = async (context: Context) => {
+    await clockAt(context);
+    await context.route('**/npcs/thumbs/*.webp', async route => { await new Promise(resolve => setTimeout(resolve, SLOW_MS)); await route.fallback(); });
+    context.on('requestfinished', request => { if (/\/npcs\/thumbs\/[^/]+\.webp$/.test(request.url())) { seen.add(request.url()); if (seen.size >= 36) done(); } });
+  };
+  all.catch(() => {}); // only a test that awaits it sees the timeout
+  return {all, configure};
+};
+// Tap into a group and read every thumbnail in the very first animation frame after the tap.
+const firstFrame = (page: Page, group: string) => page.evaluate(async want => {
+  (document.querySelector(`[data-group="${want}"]`) as HTMLElement).click();
+  await new Promise(resolve => requestAnimationFrame(resolve));
+  return [...document.querySelectorAll<HTMLImageElement>('.lobby-item[data-show] img')].map(img => ({complete: img.complete, width: img.naturalWidth}));
+}, group);
+const enterWarm = async (page: Page, all: Promise<void>) => {
+  await openFolders(page);
+  await all; // every small thumbnail has arrived; entering a group now must not have to ask again
+  const beauty = await firstFrame(page, 'draconia');
+  await page.locator('[data-lobby-back]').click();
+  await enter(page, 'guardians');
+  const mesopotamia = await firstFrame(page, 'culture:mesopotamia');
+  return {beauty, mesopotamia};
+};
+
+it('after 清單 opens, any group shows its thumbnails in its first animation frame even when thumbnails take 200 ms to arrive', async () => {
+  const slow = slowThumbs();
+  await withFolderLobby(async (page: Page) => {
+    const {beauty, mesopotamia} = await enterWarm(page, slow.all);
+    assert.equal(beauty.length, 3);
+    assert.ok(mesopotamia.length >= 1, 'the culture has its guardians');
+    for (const frame of [beauty, mesopotamia]) assert.deepEqual(frame.filter(img => !(img.complete && img.width === 88)), [], 'complete and 88 px wide in the first frame');
+  }, {...options, configure: slow.configure});
+}, 120000);
+
+it('kills mutation: the warm-up is taken out (the first frame is blank)', async () => {
+  const slow = slowThumbs();
+  await assert.rejects(withFolderLobby(async (page: Page) => {
+    const {beauty} = await enterWarm(page, Promise.resolve()); // not waiting: the picture is not requested at all
+    assert.deepEqual(beauty.filter(img => !(img.complete && img.width === 88)), [], 'first frame');
+  }, {...options, configure: slow.configure, transform: (pathname: string, text: string) => pathname === '/lobby-stage.mjs' ? (assert.ok(text.includes('if (!url || warmed.has(url)) continue;'), 'anchor'), text.replace('if (!url || warmed.has(url)) continue;', 'continue;')) : text}), (error: unknown) => error instanceof assert.AssertionError && !/anchor/.test((error as Error).message));
+}, 120000);
+
+// R5 (PENDING-MERGE): what an older build stored (random pool, exclusion ring list, 背景 / 我的角色 mode) is read as the plain current guardian:
+// the removed parts are ignored, nothing is written back on load, and no second film is requested for a removed mode.
+type Saved = Record<string, unknown>;
+const choiceWrites = (page: Page) => page.evaluate(() => (window as unknown as {__choiceWrites: string[]}).__choiceWrites);
+const watchWrites = (context: Context) => context.addInitScript(key => { // registered after the harness seeded the value
+  const original = Storage.prototype.setItem, writes: string[] = [];
+  (window as unknown as {__choiceWrites: string[]}).__choiceWrites = writes;
+  Storage.prototype.setItem = function (name: string, value: string) { if (name === key) writes.push(value); return original.call(this, name, value); };
+}, CHOICE_KEY);
+const filmOf = (page: Page) => page.locator('.lobby-stage video').first().getAttribute('data-film');
+const REMOVED: [string, Saved, string | null][] = [
+  ['background mode with the old random pick', {mode: 'background', sin: 'random', off: []}, null],
+  ['background mode keeps only its guardian', {mode: 'background', sin: 'gilgamesh:v1', off: []}, 'gilgamesh:v1'],
+  ['character mode with an exclusion list naming the guardian', {mode: 'character', sin: 'draconia:v3', off: ['draconia:v3']}, 'draconia:v3'],
+  ['random pick with a pool', {mode: 'npc', sin: 'random', off: ['pride', 'wrath']}, null],
+];
+// What the page plays and requests when it starts from the plain stored form ({sin} only, or nothing stored): the removed forms must match it exactly.
+type Run = {film: string | null, files: string[]};
+async function startUp(saved: Saved | null, probe: (page: Page) => Promise<void>, transform?: (pathname: string, text: string) => string): Promise<Run> {
+  const files = new Set<string>();
+  let film: string | null = null;
+  await withFolderLobby(async (page: Page) => { film = await filmOf(page); await probe(page); }, {...options, saved: saved as never, configure: async (context: Context) => {
+    await clockAt(context); await watchWrites(context);
+    context.on('request', request => { const url = new URL(request.url()).pathname; if (/\.mp4$/.test(url)) files.add(url); });
+  }, ...(transform ? {transform} : {})});
+  return {film, files: [...files].sort()};
+}
+async function removedModeCheck(saved: Saved, guardianId: string | null, transform?: (pathname: string, text: string) => string) {
+  const plain = await startUp(guardianId ? {sin: guardianId} : null, async () => {});
+  const run = await startUp(saved, async page => {
+    assert.equal(await page.locator('.lobby-stage').first().getAttribute('data-lobby-mode'), 'npc', 'no background or character stage');
+    assert.equal(await guardian(page), guardianId, 'only a real version id is the current guardian');
+    assert.equal(await page.evaluate(key => localStorage.getItem(key), CHOICE_KEY), JSON.stringify(saved), 'the stored value is left as it was');
+    assert.deepEqual(await choiceWrites(page), [], 'nothing was written on load');
+  }, transform);
+  assert.equal(run.film, guardianId ?? plain.film, guardianId ? 'the stored guardian plays' : 'a removed pick falls back to the default film');
+  assert.deepEqual(run.files, plain.files, 'the same films are requested as from the plain stored form');
+}
+
+it.each(REMOVED)('a removed mode in storage is ignored, not written back, no extra film: %s', async (_name, saved, guardianId) => {
+  await removedModeCheck(saved, guardianId);
+}, 240000);
+
+it.each([
+  ['the old random pick is taken as a film id', 'return versionIds(groups).includes(choice.sin) ? choice.sin : DEFAULT;', 'return choice.sin;'],
+  ['the stored value is rewritten on load', 'syncControls(); void showFilm();', 'saveChoice(choice); syncControls(); void showFilm();'],
+])('kills mutation (removed modes): %s', async (_name, from, to) => {
+  await assert.rejects(async () => {
+    for (const [, saved, guardianId] of REMOVED) {
+      await removedModeCheck(saved, guardianId, (pathname, text) => pathname === '/lobby-stage.mjs' ? (assert.ok(text.includes(from), 'anchor'), text.replace(from, () => to)) : text);
+    }
+  }, (error: unknown) => (error instanceof assert.AssertionError || (error instanceof Error && error.name === 'TimeoutError')) && !/anchor/.test((error as Error).message));
+}, 240000);
