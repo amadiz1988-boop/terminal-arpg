@@ -2,7 +2,7 @@
 // to the product tree) and the real-browser checks must fail with an assertion, not a crash.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {topBarChecks} from './lib/top-bar-browser-checks.mjs';
+import {topBarChecks, topBarTokenChecks} from './lib/top-bar-browser-checks.mjs';
 import {systemMenuChecks} from './lib/system-menu-browser-checks.mjs';
 
 /** @type {Array<[name: string, file: string, from: string, to: string, checks?: typeof topBarChecks]>} */
@@ -51,6 +51,7 @@ const MUTANTS = [ // [name, file, from, to, checks]; checks defaults to the top 
   ['gacha token chip shown without data', 'top-bar.mjs', "$('topBarTokens').hidden = !finite(m.gachaTokens);", "$('topBarTokens').hidden = false;"],
   ['gachaTokens never handed to the bar', 'app.js', 'gachaTokens: derived?.gachaTokens, ', ''],
   ['numbers fall back to the page <b> size', 'top-bar.css', '#game #topBar .top-bar-chip b { font: inherit; }', '#game #topBar .top-bar-chip b { }'],
+  ['token capsule slides under the sound button again (capsules no longer wrap)', 'top-bar.css', 'flex: 0 1 256px; flex-wrap: wrap;', 'flex: 0 1 256px; flex-wrap: nowrap;', topBarTokenChecks],
   // G8L-211 P1-B: 更多 -> system menu
   ['Esc no longer closes the menu', 'top-bar.mjs', "{ for (const item of open) item.set(false, true); return; }", '{ return; }', systemMenuChecks],
   ['Esc closes but focus is lost', 'top-bar.mjs', 'item.set(false, true); return;', 'item.set(false); return;', systemMenuChecks],

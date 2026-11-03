@@ -348,3 +348,45 @@ export async function topBarChecks({transform} = {}) {
   } catch (error) { fixture.report(error); throw error; }
   finally { await fixture.close(); }
 }
+
+// G8L-211 (user 11/03, iPhone 390): the gacha token capsule slid under the sound button. Rule: no top bar piece overlaps another and every
+// capsule number is on screen, at every width, whatever the numbers are. Widths x number sets is one table; the boxes are measured in the page.
+export const TOKEN_WIDTHS = [320, 360, 390, 430, 1440];
+const TOKEN_DERIVED = {baseLevel: 99, jobLevel: 50, jobId: 0, hp: 1000, maxHp: 1000, sp: 120, maxSp: 120, zeny: 436312, baseExp: 12345, baseExpMax: 100000, jobExp: 500, jobExpMax: 1000};
+export const TOKEN_CASES = [ // [name, derived overrides]
+  ['the reported case: 436.3K zeny, 128 tokens', {gachaTokens: 128}],
+  ['five-digit tokens, 100% vitals, three-digit levels', {gachaTokens: 99999, baseLevel: 175, jobLevel: 120, zeny: 99900000}],
+  ['empty purse', {gachaTokens: 0, zeny: 12, baseLevel: 1, jobLevel: 1}],
+];
+const overlaps = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+
+export async function topBarTokenChecks({transform} = {}) {
+  const fixture = await createDashboardFixture(transform), {server, browser} = fixture;
+  try {
+    for (const width of TOKEN_WIDTHS) {
+      const mobile = width < 900;
+      const page = await openPage(browser, server, {width, height: mobile ? 805 : 900, mobile, insets: mobile ? {top: 0, bottom: 34, left: 0, right: 0} : null});
+      for (const [name, derived] of TOKEN_CASES) {
+        const where = `${width}px, ${name}`;
+        await push(page, {c: {name: 'Aaaaaaaaaabbbbbbbbbbcccc', classId: 0}, derived: {...TOKEN_DERIVED, ...derived}});
+        await page.evaluate(() => window.writeAfkStatus('待機中'));
+        const m = await measure(page), shown = PIECES.filter(id => m[id]);
+        assert.ok(m.topBarTokens, `${where}: the token capsule is shown`);
+        // The token capsule against the three buttons (the reported bug), then every pair of pieces.
+        for (const id of ['quickAudio', 'topBarMail', 'topBarMore']) assert.ok(!overlaps(m.topBarTokens, m[id]), `${where}: token capsule overlaps ${id}: ${JSON.stringify([m.topBarTokens.left, m.topBarTokens.top, m.topBarTokens.right, m.topBarTokens.bottom])} vs ${JSON.stringify([m[id].left, m[id].top, m[id].right, m[id].bottom])}`);
+        for (const [i, x] of shown.entries()) for (const y of shown.slice(i + 1)) assert.ok(!overlaps(m[x], m[y]), `${where}: ${x} overlaps ${y}`);
+        // The number is on screen and not cut off inside its capsule.
+        const num = await page.evaluate(() => { const c = document.getElementById('topBarTokenCount'), r = c.getBoundingClientRect(), chip = document.getElementById('topBarTokens'); return {left: r.left, right: r.right, top: r.top, bottom: r.bottom, text: c.textContent.trim(), clipped: chip.scrollWidth - chip.clientWidth, chipRight: chip.getBoundingClientRect().right}; });
+        assert.ok(num.text.length > 0 && num.left >= 0 && num.right <= m.vw && num.top >= 0, `${where}: token number is inside the screen (${JSON.stringify(num)})`);
+        assert.ok(num.right <= num.chipRight + 0.5 && num.clipped <= 0, `${where}: token number is fully inside its capsule`);
+        // The capsules end above where the page content starts, so a taller wrap never covers the first card.
+        const lowest = Math.max(...['topBarVitals', 'topBarZeny', 'topBarTokens', 'topBarExp'].map(id => m[id].bottom));
+        const contentTop = await page.evaluate(() => { const g = document.getElementById('game'); return g.getBoundingClientRect().top + parseFloat(getComputedStyle(g).paddingTop); });
+        assert.ok(lowest <= contentTop, `${where}: capsules (bottom ${lowest}) stay above the page content (top ${contentTop})`);
+      }
+      assert.deepEqual(page.errors, [], `${width}px: no page errors`);
+      await page.close();
+    }
+  } catch (error) { fixture.report(error); throw error; }
+  finally { await fixture.close(); }
+}
