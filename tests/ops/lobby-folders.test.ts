@@ -79,7 +79,7 @@ async function folderFlow(page: Page) {
   }
   await enter(page, 'draconia');
   assert.deepEqual(await page.locator('.lobby-item').evaluateAll(nodes => nodes.map(node => node.getAttribute('data-show'))), ['draconia:v2', 'draconia:v3', 'draconia:v4']);
-  assert.deepEqual(await labels(page), ['Draconia', 'Draconia', 'Draconia']);
+  assert.deepEqual(await labels(page), ['時裝管理員A', '時裝管理員B', '時裝管理員C']);
   assert.equal(new Set(await page.locator('.lobby-thumb').evaluateAll(nodes => nodes.map(node => node.getAttribute('src')))).size, 3);
   assert.equal(await page.locator('[data-show="draconia:v3"][aria-current="true"] .lobby-item-now').textContent(), '目前');
   await back(page);

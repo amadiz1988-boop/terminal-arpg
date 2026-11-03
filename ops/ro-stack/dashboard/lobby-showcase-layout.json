@@ -221,6 +221,11 @@
   }
  },
  "defaultShowcase": "draconia:v3",
+ "displayNames": {
+  "draconia:v2": "時裝管理員A",
+  "draconia:v3": "時裝管理員B",
+  "draconia:v4": "時裝管理員C"
+ },
  "npcs": {
   "draconia:v2": {
    "shockCutout": "npcs/makeup-breakout-r3/draconia-v2-shock-cutout-v4.png",

@@ -111,7 +111,7 @@ describe('the list and the default', () => {
     assert.deepEqual(await page.locator('.lobby-item-label').allTextContents(), ['美容', '組隊（即將開放）', '守護神（即將開放）', '卡普拉'], 'categories, never character names');
     assert.deepEqual(await page.locator('.lobby-item-tag').allTextContents(), [], 'categories are labels, not tags');
     await page.locator('[data-group="draconia"]').click();
-    assert.deepEqual(await page.locator('.lobby-item-label').allTextContents(), ['Draconia', 'Draconia', 'Draconia'], 'v2, v3 and v4 side by side under one name');
+    assert.deepEqual(await page.locator('.lobby-item-label').allTextContents(), ['時裝管理員A', '時裝管理員B', '時裝管理員C'], 'v2, v3 and v4 side by side under one name');
     const posters = await page.locator('.lobby-thumb').evaluateAll(nodes => nodes.map(node => new URL(node.getAttribute('src')!, location.href).pathname));
     assert.deepEqual(posters, ['/api/auction/assets/npcs/makeup-v2/glam-poster.jpg', '/api/auction/assets/npcs/makeup-v3/draconia-poster.jpg', '/api/auction/assets/npcs/makeup-v4/poster.jpg'], 'three different thumbnails');
     await page.locator('[data-lobby-back]').click();

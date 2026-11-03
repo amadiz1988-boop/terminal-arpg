@@ -193,7 +193,9 @@ async function draconiaShowcases(layout, ids = [...DRACONIA, ...DRACOLINA, ...cu
   const npcs = [...[base, extra].flatMap(manifest => Array.isArray(manifest?.npcs) ? manifest.npcs : []), ...[batch, batch2].flatMap(manifest => Array.isArray(manifest?.npcs) ? manifest.npcs : [])];
   return ids.flatMap(id => {
     const entries = npcs.filter(item => item?.id === id);
-    const item = entries.length === 1 ? {...entries[0], reactions: entries[0].reactions ?? extra?.reactions?.[id]} : null;
+    // The layout's displayNames are the one place a player-facing name is set (the private manifests are never edited and carry the English working name).
+    const shown = layout?.displayNames?.[id];
+    const item = entries.length === 1 ? {...entries[0], ...(typeof shown === 'string' && shown ? {name: shown} : {}), reactions: entries[0].reactions ?? extra?.reactions?.[id]} : null;
     const show = item ? filmShowcase(item, {sins: layout?.npcs}, 'npc', item.timeline) : null;
     return show ? [show] : [];
   });

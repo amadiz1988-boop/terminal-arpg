@@ -223,7 +223,7 @@ describe('Draconia v4 and Dracolina in the list', () => {
     expect(groups.map(group => group.id)).toEqual(['draconia', 'dracolina']);   // the sins manifest here has no sins: that group is simply absent
     expect(groups.map(group => group.label)).toEqual(['美容', '組隊（即將開放）']);
     expect(groups.map(group => group.tag)).toEqual([undefined, undefined]);
-    expect(groups[0].versions.map(version => [version.id, version.label])).toEqual([['draconia:v2', 'Draconia'], ['draconia:v3', 'Draconia'], ['draconia:v4', 'Draconia']]);
+    expect(groups[0].versions.map(version => [version.id, version.label])).toEqual([['draconia:v2', '時裝管理員A'], ['draconia:v3', '時裝管理員B'], ['draconia:v4', '時裝管理員C']]);
     expect(new Set(groups[0].versions.map(version => version.poster)).size).toBe(3);
     expect(groups[1].versions).toEqual([{id: 'dracolina:v1', label: 'Dracolina', poster: ROOT + 'npcs/dracolina/poster.jpg'}]);
   });
