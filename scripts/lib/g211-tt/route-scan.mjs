@@ -335,7 +335,11 @@ export function checkRoutes({ routes, unparsed = [], delegations = [], rows, not
     if (!String(entry.why ?? '').trim()) failures.push(`NOT_COMMAND_WHY:${key} has no reason`);
     // reviewedSinks covers exactly the measured names of this route, including exact members.
     const reviewed = new Set(entry.reviewedSinks ?? []), unreviewed = route.sinks.filter(sink => !reviewed.has(sink) && !mutant('M74'));
-    if (unreviewed.length && entry.queues !== true && !mutant('M40')) failures.push(`NOT_COMMAND_QUEUES:${key} reaches the Native command queue (${unreviewed.slice(0, 3).join(', ')}) but is not declared queues:true (a command route needs a row; queues:true is a debt with an owner and a deadline; reviewedSinks only covers names a human reviewed)`);
+    // serverSource (W-GATE Q6): every write of the route is a server-built one of that SERVER_SOURCES id; the gate binds the route to it
+    // and refuses any other action, and createCommandGate refuses an id that is not registered. It covers what the route reaches.
+    const server = typeof entry.serverSource === 'string' && entry.serverSource !== '';
+    if (server && !route.sinks.length) failures.push(`NOT_COMMAND_SERVER_SOURCE_STALE:${key} no longer reaches the Native command queue: delete serverSource`);
+    if (unreviewed.length && entry.queues !== true && !server && !mutant('M40')) failures.push(`NOT_COMMAND_QUEUES:${key} reaches the Native command queue (${unreviewed.slice(0, 3).join(', ')}) but is not declared queues:true (a command route needs a row; queues:true is a debt with an owner and a deadline; reviewedSinks only covers names a human reviewed)`);
     for (const name of reviewed) if (!route.sinks.includes(name) && !mutant('M57')) failures.push(`NOT_COMMAND_REVIEWED_STALE:${key} lists ${name} but the route does not reach it any more: delete it from reviewedSinks`);
     if (!route.sinks.length && entry.queues === true) failures.push(`STALE_LEGACY:Q ${key} no longer reaches the Native command queue: delete queues:true`);
   };
@@ -442,13 +446,21 @@ export const discriminatorsOf = (path, sources) => {
 // ---------- the NOT_COMMAND_ROUTES register itself ----------
 // Every entry: a unique key, a real reason. `queues:true` entries are debts: an owner pack with a due date, an `until` not before that
 // date (a deadline earlier than the pack that can pay the debt is a deadlock) and not in the past. A non-debt carries neither owner nor until.
+// `serverSource` (W-GATE Q6): one route per SERVER_SOURCES id, never a debt or a reviewed read (the id itself is checked by createCommandGate).
 export function checkNotCommandRegister(entries, { packageDue, today }) {
-  const failures = [], seen = new Set();
+  const failures = [], seen = new Set(), sources = new Map();
   for (const entry of entries) {
     if (seen.has(entry.key)) failures.push(`NOT_COMMAND_DUP:${entry.key} is listed twice`);
     seen.add(entry.key);
     if (String(entry.why ?? '').trim().length < 10) failures.push(`NOT_COMMAND_WHY:${entry.key} needs a real reason`);
     if (entry.queues === true && (entry.reviewedSinks ?? []).length) failures.push(`NOT_COMMAND_DEBT:${entry.key} a queues:true debt cannot also be reviewed (reviewedSinks says it is only a read)`);
+    if (entry.serverSource !== undefined) {
+      if (typeof entry.serverSource !== 'string' || !entry.serverSource) failures.push(`NOT_COMMAND_SERVER_SOURCE:${entry.key} serverSource must name a SERVER_SOURCES id`);
+      else if (sources.has(entry.serverSource)) failures.push(`NOT_COMMAND_SERVER_SOURCE:${entry.key} ${entry.serverSource} already covers ${sources.get(entry.serverSource)}: one route per server source`);
+      else sources.set(entry.serverSource, entry.key);
+      if (entry.queues === true) failures.push(`NOT_COMMAND_SERVER_SOURCE:${entry.key} a server-source route is not a debt: drop queues:true or serverSource`);
+      if ((entry.reviewedSinks ?? []).length) failures.push(`NOT_COMMAND_SERVER_SOURCE:${entry.key} a server-source route writes; it cannot also be reviewed as a read`);
+    }
     if (entry.queues !== true) {
       if (entry.owner !== undefined || entry.until !== undefined) failures.push(`NOT_COMMAND_DEBT:${entry.key} is not a debt (no queues:true) but carries an owner or a deadline`);
       continue;

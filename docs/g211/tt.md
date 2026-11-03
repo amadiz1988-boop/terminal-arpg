@@ -55,6 +55,8 @@ G8L-211 PK-TT 的 Web 部分（TT-W）。設計出處：`g211-tt-plan/PLAN.md`�
 | `NOT_COMMAND_DUP:` | `NOT_COMMAND_ROUTES` 同一個 key 列了兩次 |
 | `NOT_COMMAND_DEBT:` | 欠債（`queues:true`）缺 `until`，或沒有 `queues:true` 的項目卻帶了 `owner`／`until` |
 | `NOT_COMMAND_STALE:` | `NOT_COMMAND_ROUTES` 的項目對應的路由程式裡已經沒有 |
+| `NOT_COMMAND_SERVER_SOURCE:` | `serverSource`（W-GATE Q6：伺服器來源路由）寫錯：空字串、兩條路由共用同一個來源、同時寫 `queues:true` 或 `reviewedSinks`（來源 id 是否已登記由 `createCommandGate` 檢查，未登記＝`SERVER_SOURCE_UNKNOWN` 啟動即停） |
+| `NOT_COMMAND_SERVER_SOURCE_STALE:` | 項目寫了 `serverSource`，但路由已不再走到 Native 指令佇列：刪掉 `serverSource` |
 | `STALE_LEGACY:Q` | 項目寫了 `queues:true`，但程式已不再走到指令佇列：把 `queues:true` 刪掉 |
 | `ROW_NATIVE_UNKNOWN:` | 列的 `native` 動作名不在釘選的 Native 登記檔 `persistent_agent_commands.json`（或不是 `enqueueAdmitted`）；native 列沒寫動作名（只有 RETIRE 的死路由可以沒有）。家族列（`social.chat`＝聊天頻道）逐一檢查 |
 | `ROW_NATIVE_MISMATCH:` | 通用 ownership 路由的列：`match.action` 與 `native` 不是同一個字（這條路由原樣把 `action` 轉給 Native） |
@@ -170,7 +172,7 @@ W-GATE 通用閘門、`ReasonText` 單一白話函式（W-RESULT）、任何畫�
 - 日期模擬：`G211_TT_TODAY=2026-10-31 node --test scripts/test-g211-tt-table.mjs scripts/test-g211-tt-ratchet.mjs`；`test-g211-tt-deadlines.mjs` 把 10/31、11/04、11/15 各跑一次，並逐日（10/20–11/30）檢查「列轉紅時，它的所有負責包都已過期」。到期轉紅＝包延誤的訊號，不是規則本身造成的死結。
 
 ## `NOT_COMMAND_ROUTES`（不是指令的路由）與欠債
-程式的 POST／PUT 路由，每一條都要有人說清楚是什麼：是指令就要有表上的列；不是指令就列進 `scripts/g211-tt/registers.mjs` 的 `NOT_COMMAND_ROUTES`（`key`＝`route-scan.mjs` 的 `routeKey`，`why`＝理由）。`queues` 是**量出來**的：路由的程式走到 Native 指令佇列，項目就必須寫 `queues:true`（`NOT_COMMAND_QUEUES:`）；寫了卻沒走到＝`STALE_LEGACY:Q`。`queues:true` 是欠債（指令路由沒有列）：要有 `owner` 與 `until`（不得早於負責包），走棘輪（新增＝`RATCHET_NEW_LEGACY:queues:<路徑>`、期限只能提前、到期＝`LEGACY_EXPIRED:queues:<路徑>`）。現有四筆（`POST /api/characters`、`POST /api/social/voice` 是 fix2 量出來的；fix3 的盡力而為掃描又量出 `POST regex:…/agent/(autonomy|farm)`＝admin 的 claim／farm（runAdminAgentAction）與 `ANY /api/state`＝GET 狀態快照經 quest page runtime 走到佇列），TT-W 之前的 51 列沒有它們；負責包與期限是 INFERENCE，由中控確認或改派。欠債也跟著負責包的一次性展延（棘輪的 `followsExtension`）：包依決定卡延後時，欠債的 `until` 可以跟到同一天，不可更晚（快照記 `packs`）。
+程式的 POST／PUT 路由，每一條都要有人說清楚是什麼：是指令就要有表上的列；不是指令就列進 `scripts/g211-tt/registers.mjs` 的 `NOT_COMMAND_ROUTES`（`key`＝`route-scan.mjs` 的 `routeKey`，`why`＝理由）。`queues` 是**量出來**的：路由的程式走到 Native 指令佇列，項目就必須寫 `queues:true`（`NOT_COMMAND_QUEUES:`）；寫了卻沒走到＝`STALE_LEGACY:Q`。`queues:true` 是欠債（指令路由沒有列）：要有 `owner` 與 `until`（不得早於負責包），走棘輪（新增＝`RATCHET_NEW_LEGACY:queues:<路徑>`、期限只能提前、到期＝`LEGACY_EXPIRED:queues:<路徑>`）。欠債原本四筆（fix2 量出 `POST /api/characters`、`POST /api/social/voice`；fix3 量出 `POST regex:…/agent/(autonomy|farm)` 與 `ANY /api/state`）。`ANY /api/state` 已不是欠債（現行項目沒有 `queues:true`，掃描量不到佇列）；W-GATE Q6（DECISIONS 2026-10-21）裁定建角與管理是**伺服器來源**、不是玩家指令，所以這兩條改寫 `serverSource:<SERVER_SOURCES id>`：路由在閘門裡綁定那一個來源（`route-table.mjs` 的 `NON_COMMAND_ROUTES` 帶同一個 `serverSource`），請求內只能寫該來源的動作、其他一律 `COMMAND_WRITE_UNGRANTED`；它不是欠債，剩下的「伺服器自己組指令」債留在 `SERVER_SOURCES` 自己的負責包與期限（`test-g211-server-sources.mjs`）。`serverSource` 一個來源只准一條路由，不能和 `queues:true`／`reviewedSinks` 並用；行為證據 `scripts/test-g211-wgate-server-source-routes.mjs`。剩下的欠債只有 `POST /api/social/voice`（Q6：語音上傳＝J3 指令列）。欠債也跟著負責包的一次性展延（棘輪的 `followsExtension`）：包依決定卡延後時，欠債的 `until` 可以跟到同一天，不可更晚（快照記 `packs`）。
 
 ## Q1 與 origin/main
 Q1（`commandRoutes`／`ownershipActions` 與 `a91d7cba6` 逐字相同）證明「把清單搬進表」沒改行為，只在 origin/main 還沒有指令表時比；表進 main 之後，列數與集合由棘輪管（legacy 只減、新列必須 wired、活路由不准刪列），新增一列不需要改測試（審查 m1）。

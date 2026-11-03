@@ -88,7 +88,15 @@ const ownershipLogActions = new Set([
   ...ownershipActionsFrom({ AUCTION_ACTIONS, CHAT_ACTIONS, VOICE_ACTION }), ...EMOTION_ACTIONS, ...GACHA_ACTIONS,
 ]);
 
+// A route bound to a server source the registry does not have would grant nothing at run time and hide a queueing route from the
+// route register (route-scan.mjs serverSource): the gate refuses to start instead.
+export function assertServerSourceBindings(routes, sources = SERVER_SOURCES) {
+  for (const row of routes) if (row.serverSource !== undefined && !sources.some(source => source.id === row.serverSource))
+    throw new Error(`SERVER_SOURCE_UNKNOWN:${row.method} ${row.path} ${row.serverSource}`);
+}
+
 export function createCommandGate({ mode = () => process.env.G211_GATE_FRONT_DOOR ?? 'log' } = {}) {
+  assertServerSourceBindings(NON_COMMAND_ROUTES);
   const literals = new Map(), patterns = [];
   for (const row of [...COMMAND_TABLE, ...NON_COMMAND_ROUTES]) {
     const command = COMMAND_TABLE.includes(row), key = `${row.method} ${row.path}`;
