@@ -39,11 +39,17 @@ async function flow(row, vp, mutate) {
       assert.equal((await stageState(page)).reaction, null, row.id + ': outside ' + label + ' does not react');
     }
     for (const [label, x, y] of [['centre', cx, cy], ['left', g.left + 4, cy], ['right', g.right - 4, cy], ['top', cx, g.top + 4], ['bottom', cx, g.bottom - 4]]) {
-      await park(page, 2); await page.mouse.click(x, y);
+      await park(page, 2);
+      await page.evaluate(() => {
+        const clip = document.querySelector('video.lobby-film-reaction');
+        delete clip.dataset.seekedStartAt;
+        // Capture the completed seek before the product's seeked listener starts playback.
+        clip.addEventListener('seeked', () => { clip.dataset.seekedStartAt = String(clip.currentTime); }, {once: true, capture: true});
+      });
+      await page.mouse.click(x, y);
       assert.equal((await stageState(page)).reaction, 'playing', row.id + ': inside ' + label + ' reacts');
       await page.waitForFunction(() => document.querySelector('video.lobby-film-reaction')?.classList.contains('is-on'));
-      const state = await stageState(page);
-      assert.ok(state.clip.time >= row.startAt, 'approved startAt is respected');
+      assert.equal(await page.locator('video.lobby-film-reaction').getAttribute('data-seeked-start-at'), String(row.startAt), row.id + ': mounted reaction seeked origin equals approved startAt');
       assert.equal(await page.locator('video.lobby-film-reaction').getAttribute('src'), '/api/auction/assets/npcs/' + row.id + '/v2/wobble-bust-shy.mp4');
       await endClip(page);
     }
@@ -72,10 +78,12 @@ test('envy publishes v4 idle, retains the old shock, and all seven films/posters
 for (const [name, mutate] of [
   ['missing reactions', npc => { delete npc.reactions; }],
   ['shifted region', npc => { npc.reactions[0].region = [0.1, 0.1, 0.2, 0.2]; }],
-]) test(`negative control: ${name} fails the same click behavior`, {timeout: 120000}, async () => {
-  await assert.rejects(flow(expected.npcs[0], VIEWPORTS[0], mutate), error => {
-    const killed = error.name === 'AssertionError' && /inside centre reacts/.test(error.message);
-    if (killed) console.log(`killed ${name}: ${error.message.split('\n')[0]}`);
-    return killed;
-  });
+]) test(`negative control: ${name} fails the same click behavior`, {timeout: 120000, concurrency: 2}, async t => {
+  await Promise.all(VIEWPORTS.flatMap(vp => expected.npcs.map(row => t.test(`${row.id} (${vp.name})`, {timeout: 120000}, async () => {
+    await assert.rejects(flow(row, vp, mutate), error => {
+      const killed = error.name === 'AssertionError' && /inside centre reacts/.test(error.message);
+      if (killed) console.log(`killed ${name} / ${row.id} / ${vp.name}: ${error.message.split('\n')[0]}`);
+      return killed;
+    });
+  }))));
 });
