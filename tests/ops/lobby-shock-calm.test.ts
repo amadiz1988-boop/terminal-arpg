@@ -30,29 +30,51 @@ const cacheFlow = async ({page}: {page: Page}) => {
     await page.locator('.lobby-stage video').waitFor();
     assert.equal(await gate(page), true, name + ' closing allows immediately');
   }
+  // Dynamically mounted windows and their ancestors use the same invalidation path.
+  await page.evaluate(() => {
+    const host = document.createElement('div'); host.id = 'cache-host'; host.hidden = true;
+    const child = document.createElement('div'); child.className = 'hs-sheet'; host.appendChild(child); document.body.appendChild(host);
+  });
+  assert.equal(await gate(page), true, 'a window under a hidden ancestor is not open');
+  await page.locator('#cache-host').evaluate((node: HTMLElement) => { node.hidden = false; });
+  assert.equal(await gate(page), false, 'ancestor visibility invalidates');
+  await page.locator('#cache-host > div').evaluate(node => node.classList.remove('hs-sheet'));
+  assert.equal(await gate(page), true, 'removing the window class invalidates');
+  await page.locator('#cache-host > div').evaluate(node => node.setAttribute('role', 'dialog'));
+  assert.equal(await gate(page), false, 'adding a dialog role invalidates');
+  await page.locator('#cache-host').evaluate(node => node.remove());
+  assert.equal(await gate(page), true, 'removing a window subtree invalidates');
+  await page.evaluate(() => { const dialog = document.createElement('dialog'); dialog.id = 'cache-dialog'; document.body.appendChild(dialog); });
+  assert.equal(await gate(page), true, 'closed native dialog');
+  await page.locator('#cache-dialog').evaluate((node: HTMLDialogElement) => node.show());
+  assert.equal(await gate(page), false, 'native open attribute invalidates');
+  await page.locator('#cache-dialog').evaluate((node: HTMLDialogElement) => node.close());
+  assert.equal(await gate(page), true, 'native dialog closes immediately');
+  await page.locator('#cache-dialog').evaluate(node => node.remove());
 };
 const scanFlow = async ({page}: {page: Page}) => {
   if (await page.locator('#chatDockMinimize').isVisible()) await page.locator('#chatDockMinimize').click();
-  await park(page, 0.1);
+  await park(page, 4.4); // include the moving shock / cutout, not only the static idle crop
   const result = await page.evaluate(() => new Promise<{queries: number, frames: number, elapsed: number}>(resolve => {
-    const original = Document.prototype.querySelectorAll;
+    const original = Reflect.get(Document.prototype, 'querySelectorAll') as (selectors: string) => NodeListOf<Element>;
     window.__lobbyQueries = 0;
-    Document.prototype.querySelectorAll = new Proxy(original, {apply(target, receiver, args) {
+    Reflect.set(Document.prototype, 'querySelectorAll', new Proxy(original, {apply(target, receiver, args) {
       window.__lobbyQueries++;
       return Reflect.apply(target, receiver, args);
-    }});
+    }}));
     const video = document.querySelector('.lobby-stage video') as HTMLVideoElement;
     const start = video.currentTime;
     let frames = 0;
     const next: VideoFrameRequestCallback = (_now, meta) => {
       frames++;
       if (meta.mediaTime - start < 3) { video.requestVideoFrameCallback(next); return; }
-      Document.prototype.querySelectorAll = original;
+      Reflect.set(Document.prototype, 'querySelectorAll', original);
       resolve({queries: window.__lobbyQueries, frames, elapsed: meta.mediaTime - start});
     };
     video.requestVideoFrameCallback(next);
     void video.play();
   }));
+  process.stdout.write('lobby cache playback: ' + JSON.stringify(result) + '\n');
   assert.ok(result.frames > 1, 'real film frames were presented');
   assert.ok(result.elapsed >= 3, 'three seconds of real playback');
   assert.ok(result.queries <= 10, `three seconds must use at most 10 document scans, got ${result.queries}`);
@@ -62,6 +84,18 @@ it('cached canShock follows real chat, pantheon, inventory and equipment open/cl
 }, 120000);
 it('three seconds of film playback do not repeatedly scan the document', async () => {
   await withReactionLobby(scanFlow, cachedOptions);
+}, 120000);
+it.each([
+  ['cache invalidation removed', '    idle = isLobbyIdle(panel);', '', cacheFlow],
+  ['film styles observed again', "'data-dock', 'role']", "'data-dock', 'role', 'style']", scanFlow],
+] as const)('kills cache mutation in memory: %s', async (_name, from, to, check) => {
+  let applied = 0;
+  await assert.rejects(withReactionLobby(check, {...options, transform: (pathname, text) => {
+    if (pathname !== '/lobby-stage.mjs') return captureGate(pathname, text);
+    assert.ok(text.includes(from), 'cache mutation anchor exists'); applied++;
+    return text.replace(from, to);
+  }}), error => error instanceof assert.AssertionError && (_name === 'cache invalidation removed' ? /uncovered lobby|chat blocks immediately/.test(error.message) : error.message.includes('three seconds must use at most 10 document scans')));
+  assert.ok(applied > 0, 'cache mutant reached the real lobby');
 }, 120000);
 const tap = async (page: Page) => {
   await page.locator('.lobby-stage').dispatchEvent('click', {clientX: 4, clientY: 120});
@@ -321,7 +355,7 @@ it.each([
 }, 120000);
 
 it.each([
-  ['gate call removed', '/lobby-stage.mjs', 'canShock: () => isLobbyIdle(panel), ', ''],
+  ['gate call removed', '/lobby-stage.mjs', '{ canShock, onShockWindow:', '{ onShockWindow:'],
   ['gate always allows', '/lobby-stage.mjs', 'export function isLobbyIdle(panel) {', 'export function isLobbyIdle(panel) { return true;'],
   ['zero cooldown', '/lobby-npc-registry.mjs', 'SHOCK_CLICK_COOLDOWN_MS = 5000', 'SHOCK_CLICK_COOLDOWN_MS = 0'],
 ])('kills required in-memory mutation: %s', async (name, pathname, from, to) => {

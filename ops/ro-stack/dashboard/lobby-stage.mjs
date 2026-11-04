@@ -132,13 +132,16 @@ function buildControls() {
   return { bar, show, eye, flyout, card, dialog, pad, confirm, modes, list, hint };
 }
 
+const LOBBY_WINDOWS = '.lobby-flyout,.lobby-list,.lobby-dialog,#topBarCharacter,#topBarMenu,[role="dialog"],[role="alertdialog"],dialog,#worldMapOverlay,#worldMapDetail,#worldMapDetailBackdrop,#worldMapConfirm,#worldMapTravelCinematic,#cardArtPreview,#cardMergeDialog,#characterResetConfirm,#connectionLock,#stateStreamTakenDialog,#chatChannelSettings,.service-entry-cinematic,.world-tree-travel-overlay,.town-service-surface,.town-service-quantity,.hs-sheet,.csr-stage,.service-audio-open,.odin-eye-open';
+const IDLE_ROOTS = '.panel,#game,#chatDock,' + LOBBY_WINDOWS;
+const WINDOW_CLASSES = new Set([...IDLE_ROOTS.matchAll(/\.([\w-]+)/g)].map(match => match[1]));
+
 // One DOM policy for every lobby player. Hidden ancestors do not count as open windows; the eye only hides chrome and is deliberately allowed.
 export function isLobbyIdle(panel) {
   const doc = panel.ownerDocument, game = panel.closest('#game');
   if (!panel.classList.contains('active') || game?.classList.contains('hidden') || game?.inert || doc.hidden) return false;
   if (doc.querySelector('.panel.active:not(#lobby)') || doc.querySelector('#chatDock[data-dock="open"]')) return false;
-  const windows = '.lobby-flyout,.lobby-list,.lobby-dialog,#topBarCharacter,#topBarMenu,[role="dialog"],[role="alertdialog"],dialog[open],#worldMapOverlay,#worldMapDetail,#worldMapDetailBackdrop,#worldMapConfirm,#worldMapTravelCinematic,#cardArtPreview,#cardMergeDialog,#characterResetConfirm,#connectionLock,#stateStreamTakenDialog,#chatChannelSettings,.service-entry-cinematic,.world-tree-travel-overlay,.town-service-surface,.town-service-quantity,.hs-sheet,.csr-stage,.service-audio-open,.odin-eye-open';
-  return ![...doc.querySelectorAll(windows)].some(node => {
+  return ![...doc.querySelectorAll(LOBBY_WINDOWS)].some(node => {
     if (node.closest('[hidden],.hidden') || node.matches('dialog:not([open])')) return false;
     const style = doc.defaultView.getComputedStyle(node);
     return style.display !== 'none' && style.visibility !== 'hidden' && node.getClientRects().length > 0;
@@ -229,6 +232,20 @@ export function mountLobbyStage(panel) {
   const game = panel.closest('#game') ?? document.getElementById('game');
   const body = document.body;
   let choice = readChoice(), stage = null, ui = null, handle = null, run = 0, groups = null, view = [], stopContrast = null;
+  let idle = isLobbyIdle(panel);
+  const canShock = () => idle; // rAF / rVFC / media events only read the cached answer.
+  const containsWindow = node => node.nodeType === 1 && (node.matches(IDLE_ROOTS) || Boolean(node.querySelector(IDLE_ROOTS)));
+  const affectsIdle = record => {
+    if (record.type === 'childList') return [...record.addedNodes, ...record.removedNodes].some(containsWindow);
+    // Only open-state attributes are observed. Class / hidden also occur on every presented film frame;
+    // those matter only on a window or an ancestor of one, including a class that was just removed.
+    if (record.attributeName !== 'class' && record.attributeName !== 'hidden') return true;
+    if (record.target === body && record.attributeName === 'class') {
+      const chrome = value => (value ?? '').split(/\s+/).filter(name => name && !['lobby-live', 'lobby-eye-off', 'lobby-shock-back'].includes(name)).sort().join(' ');
+      if (chrome(record.oldValue) === chrome(body.className)) return false;
+    }
+    return containsWindow(record.target) || record.attributeName === 'class' && (record.oldValue ?? '').split(/\s+/).some(name => WINDOW_CLASSES.has(name));
+  };
 
   const releaseFilm = () => { run++; handle?.dispose(); handle = null; body.classList.remove('lobby-shock-back'); };
 
@@ -270,7 +287,7 @@ export function mountLobbyStage(panel) {
     stage.replaceWith(scene); stage = scene;
     const show = await pick(await resolveId());
     if (mine !== run) return;
-    const next = show ? await show.mount(scene, { canShock: () => isLobbyIdle(panel), onShockWindow: active => { if (scene === stage) body.classList.toggle('lobby-shock-back', active); } }).catch(() => null) : null;
+    const next = show ? await show.mount(scene, { canShock, onShockWindow: active => { if (scene === stage) body.classList.toggle('lobby-shock-back', active); } }).catch(() => null) : null;
     if (mine === run) handle = next; else next?.dispose();
   };
 
@@ -433,10 +450,14 @@ export function mountLobbyStage(panel) {
 
   // The lobby is up only while its panel is the active one and the game (not the login screens) is shown.
   const visible = () => panel.classList.contains('active') && !game?.classList.contains('hidden');
-  const sync = () => { if (visible() !== Boolean(stage)) (visible() ? mount : unmount)(); handle?.syncPlayback?.(); };
+  const sync = records => {
+    if (Array.isArray(records) && !records.some(affectsIdle)) return;
+    idle = isLobbyIdle(panel);
+    if (visible() !== Boolean(stage)) (visible() ? mount : unmount)();
+    handle?.syncPlayback?.();
+  };
   const watcher = new MutationObserver(sync);
-  watcher.observe(panel, { attributes: true, attributeFilter: ['class'] });
-  watcher.observe(body, {subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'hidden', 'open', 'inert', 'data-dock', 'style']});
+  watcher.observe(body, {subtree: true, childList: true, attributes: true, attributeOldValue: true, attributeFilter: ['class', 'hidden', 'open', 'inert', 'data-dock', 'role']});
   document.addEventListener('visibilitychange', sync);
   sync();
   return { get stage() { return stage; }, dispose: () => { watcher.disconnect(); document.removeEventListener('visibilitychange', sync); if (stage) unmount(); } };
