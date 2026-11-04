@@ -273,7 +273,9 @@ jobs:
           git lfs pull
 
       - name: npm ci
-        run: npm ci --no-audit --no-fund
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install chromium webkit
 
       - name: Native 原始碼快照（manifest.nativeSha detached worktree，每個 run 專屬）
         id: native-snapshot

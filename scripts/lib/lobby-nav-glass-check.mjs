@@ -30,14 +30,12 @@ export async function measureNavGlass({engine = 'webkit', insets = {top: 59, bot
       if (pathname.endsWith('.css')) body = body.replace(/env\(safe-area-inset-(top|bottom|left|right)(?:\s*,[^)]*)?\)/g, (_m, side) => `${insets[side] || 0}px`);
       await route.fulfill({response, body});
     });
-    if (assetRoot) await context.route('**/api/auction/assets/**', async route => {
-      const relative = new URL(route.request().url()).pathname.split('/api/auction/assets/')[1];
-      assert.ok(relative && !relative.split('/').includes('..'), 'asset stays in the supplied tree');
-      const file = path.join(assetRoot, relative);
-      if (!fs.existsSync(file)) return route.fulfill({status: 404, body: ''});
-      const contentType = /\.json$/.test(file) ? 'application/json' : /\.mp4$/.test(file) ? 'video/mp4' : /\.png$/.test(file) ? 'image/png' : 'image/jpeg';
-      await route.fulfill({contentType, body: fs.readFileSync(file)});
-    });
+    if (assetRoot) {
+      const manifest = JSON.parse(fs.readFileSync(path.join(assetRoot, 'manifest.json'), 'utf8'));
+      const poster = manifest.sins.find(s => s.id === 'lust').poster;
+      assert.ok(poster && !poster.split('/').includes('..'), 'poster stays in the supplied tree');
+      await context.route('**/fixture-lobby-poster.jpg', route => route.fulfill({contentType: 'image/jpeg', body: fs.readFileSync(path.join(assetRoot, poster))}));
+    }
     const page = await context.newPage();
     await page.goto(`http://127.0.0.1:${fixture.server.address().port}/`);
     await page.locator('#selectEnter').waitFor({state: 'visible'});
@@ -45,9 +43,11 @@ export async function measureNavGlass({engine = 'webkit', insets = {top: 59, bot
     await page.locator('#game:not(.hidden)').waitFor();
     await page.waitForFunction(selector => [...document.querySelectorAll(selector)].filter(e => e.getBoundingClientRect().width > 0).length === 10, ICONS);
     await page.evaluate(() => document.fonts.ready);
-    if (assetRoot) await page.waitForFunction(() => [...document.querySelectorAll('.lobby-stage video')].some(v => v.readyState >= 2));
+    // Use the delivered still poster for evidence: Windows WebKit cannot decode all private MP4s.
+    if (assetRoot) await page.evaluate(async () => { const image = new Image(); image.src = '/fixture-lobby-poster.jpg'; await image.decode(); });
     await page.addStyleTag({content: `*, *::before, *::after { animation: none !important; transition: none !important; caret-color: transparent !important; }
-      ${assetRoot ? '' : '.lobby-stage { background: linear-gradient(135deg, #ae6343, #5d417d 55%, #bf794d) !important; } .lobby-stage video { visibility: hidden !important; }'}`});
+      .lobby-stage { background: ${assetRoot ? 'center / cover no-repeat url(/fixture-lobby-poster.jpg)' : 'linear-gradient(135deg, #ae6343, #5d417d 55%, #bf794d)'} !important; }
+      .lobby-stage video { visibility: hidden !important; }`});
     await page.evaluate(() => { for (const v of document.querySelectorAll('video')) v.pause(); });
     if (tag) await page.evaluate(text => {
       const stamp = document.createElement('div'); stamp.textContent = text;
