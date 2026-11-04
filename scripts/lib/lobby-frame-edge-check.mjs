@@ -25,7 +25,9 @@ const look = page => page.evaluate(() => {
   return {box: {left: box.left, top: box.top, right: box.right, bottom: box.bottom}, width: innerWidth, height: innerHeight,
     scale: style.scale, filter: style.filter, k: video.style.getPropertyValue('--breakout-k'),
     token: getComputedStyle(document.documentElement).getPropertyValue('--breakout-recede-scale').trim(),
-    front: front && {visible: !front.hidden && getComputedStyle(front).display !== 'none', z: +getComputedStyle(front).zIndex}};
+    front: front && {visible: !front.hidden && getComputedStyle(front).display !== 'none', z: +getComputedStyle(front).zIndex,
+      mask: getComputedStyle(front).maskImage, composite: getComputedStyle(front).maskComposite,
+      feather: getComputedStyle(front).getPropertyValue('--breakout-cutout-feather').trim()}};
 });
 
 /** The CSS string is the real stylesheet, loaded by Node's CSS-to-ESM hook; only mutants alter it in memory.
@@ -55,6 +57,12 @@ export async function checkFrameEdge(css) {
         assert.equal(state.scale === 'none' ? 1 : +state.scale, 1, 'DEFAULT_COMPUTED_SCALE_IS_ONE');
         assert.equal(state.filter, 'brightness(0.8)', 'HIT_PRESERVES_DIMMING');
         assert.ok(state.front?.visible && state.front.z >= 40, 'CUTOUT_REMAINS_ABOVE_UI');
+        assert.equal(state.front.mask.match(/linear-gradient\(/g)?.length, 4, 'CUTOUT_FOUR_EDGE_MASK');
+        for (const direction of ['right', 'left', 'bottom', 'top']) {
+          assert.ok(state.front.mask.includes(`to ${direction},`), `CUTOUT_MASK_DIRECTION_${direction}`);
+        }
+        assert.ok(state.front.composite.split(',').every(value => value.trim() === 'intersect'), 'CUTOUT_MASK_INTERSECTION');
+        assert.ok(/^\d+(?:\.\d+)?%$/.test(state.front.feather) && parseFloat(state.front.feather) > 0, 'CUTOUT_FEATHER_POSITIVE');
       } else if (phase === 'enter' || phase === 'leave') {
         assert.ok(+state.k > 0 && +state.k < 1, 'PARTIAL_DEPTH_FROM_REAL_FILM_CLOCK');
       } else {

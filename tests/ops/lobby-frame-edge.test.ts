@@ -11,9 +11,12 @@ const repo = fileURLToPath(new URL('../../', import.meta.url));
 const cssUrl = new URL('../../ops/ro-stack/dashboard/lobby-stage.css', import.meta.url).href;
 const checkUrl = new URL('../../scripts/lib/lobby-frame-edge-check.mjs', import.meta.url).href;
 const scaleDeclaration = 'scale: calc(1 - (1 - var(--breakout-recede-scale)) * var(--breakout-k, 0));';
+const maskDeclaration = 'var(--breakout-cutout-mask)';
 const mutants = [
   {name: 'scale value 1 -> 0.97', from: '--breakout-recede-scale: 1;', to: '--breakout-recede-scale: 0.97;', reason: 'FRAME_COVERS_VIEWPORT'},
   {name: 'delete scale declaration', from: scaleDeclaration, to: '', reason: 'CUSTOM_RECEDE_SCALE_APPLIED'},
+  {name: 'remove cutout mask', from: maskDeclaration, to: 'none', reason: 'CUTOUT_FOUR_EDGE_MASK'},
+  {name: 'zero feather width', from: '--breakout-cutout-feather: 3%;', to: '--breakout-cutout-feather: 0%;', reason: 'CUTOUT_FEATHER_POSITIVE'},
 ];
 
 type Mutation = typeof mutants[number];
@@ -28,7 +31,7 @@ function run(mutation?: Mutation) {
       let css = readFileSync(new URL(url), 'utf8');
       if (mutation) {
         assert.ok(css.includes(mutation.from), 'MUTATION_ANCHOR_NOT_FOUND');
-        css = css.replace(mutation.from, mutation.to);
+        css = css.replaceAll(mutation.from, mutation.to);
         console.log('MUTATION_APPLIED', mutation.name);
       }
       return {format: 'module', shortCircuit: true, source: 'export default ' + JSON.stringify(css)};
