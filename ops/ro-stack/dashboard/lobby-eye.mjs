@@ -20,7 +20,15 @@ export function lobbyEye(button, panel) {
     if (button.classList.contains('is-autohidden')) event.target.setPointerCapture(event.pointerId);
     reveal();
   };
+  const onKeyDown = event => {
+    if (!off || event.key !== 'Escape' || event.defaultPrevented) return;
+    if (event.target.closest?.('dialog, [role="dialog"], [role="alertdialog"], #stateStreamTakenDialog')) return;
+    reveal();
+    button.focus();
+    event.preventDefault();
+  };
   panel.addEventListener('pointerdown', onPointerDown, true);
+  button.ownerDocument.addEventListener('keydown', onKeyDown);
   visible(true);
   return {
     toggle(hidden) {
@@ -32,6 +40,10 @@ export function lobbyEye(button, panel) {
       if (kind === 'shock') hide();
       else if (kind === 'cooldown') reveal();
     },
-    dispose() { panel.removeEventListener('pointerdown', onPointerDown, true); off = false; clear(); visible(true); },
+    dispose() {
+      panel.removeEventListener('pointerdown', onPointerDown, true);
+      button.ownerDocument.removeEventListener('keydown', onKeyDown);
+      off = false; clear(); visible(true);
+    },
   };
 }
