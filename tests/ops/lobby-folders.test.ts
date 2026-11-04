@@ -8,42 +8,57 @@ const labels = (page: Page) => page.locator('.lobby-item-label').allTextContents
 const back = (page: Page) => page.locator('[data-lobby-back]').click();
 const enter = (page: Page, id: string) => page.locator(`[data-group="${id}"]`).click();
 
-// Independent oracle: g211-lobby-kafra-top/prompt.txt:2-5 (user 11/02).
+// Independent oracle: g211-lobby-no-kafra/prompt.txt:3-4,45-49 (user 11/05).
+const KAFRA_FOLDER_LABELS = [...FOLDER_LABELS, '卡普拉'];
+function withKafraList(pathname: string, text: string) {
+  if (pathname !== '/lobby-stage.mjs') return text;
+  const from = 'listGroups(undefined, {deferKafra: true})';
+  assert.ok(text.includes(from), 'explicit Kafra fixture anchor exists');
+  return text.replace(from, "listGroups([...(await import('./lobby-npc-registry.mjs')).LOBBY_LIST, {id: 'kafra'}], {deferKafra: true})");
+}
 async function kafraTopFlow(page: Page) {
   await openFolders(page);
-  assert.deepEqual(await labels(page), ['美容', '組隊（即將開放）', '守護神（即將開放）', '卡普拉']);
-  assert.equal(await page.locator('[data-group="kafra"]').count(), 1, 'Kafra is a first-layer folder');
+  assert.deepEqual(await labels(page), ['美容', '組隊（即將開放）', '守護神（即將開放）']);
+  assert.equal(await page.locator('[data-group="kafra"]').count(), 0, 'Kafra is not listed (user 11/05)');
   assert.equal(await page.locator('.lobby-item[data-show]').count(), 0, 'first-layer entries never select a film');
-  const before = await page.evaluate(key => localStorage.getItem(key), CHOICE_KEY);
-  await enter(page, 'kafra');
-  assert.equal(await page.locator('[data-show^="kafra:"]').count(), 12, 'Kafra films stay inside their folder');
-  assert.equal(await page.evaluate(key => localStorage.getItem(key), CHOICE_KEY), before, 'opening Kafra does not select a film');
-  await back(page);
   await enter(page, 'guardians');
   assert.deepEqual(await labels(page), ['七大罪', '北歐', '東方', '埃及', '三國', '戰國', '美索不達米亞', '英雄神話', '天使／惡魔', '七福神', '英雄']);
   assert.equal(await page.locator('[data-group="kafra"]').count(), 0, 'Kafra is not a guardian subcategory');
 }
-it('Kafra is a separate first-layer folder, after guardians, with films inside', async () => {
+it('the default root and guardian folders do not list Kafra', async () => {
   await withFolderLobby(kafraTopFlow);
 }, 120000);
 
-it('kills moving Kafra back under guardians', async () => {
+it('an explicit Kafra folder keeps its films inside without selecting a film', async () => {
+  await withFolderLobby(async (page: Page) => {
+    await openFolders(page);
+    assert.deepEqual(await labels(page), KAFRA_FOLDER_LABELS);
+    assert.equal(await page.locator('.lobby-item[data-show]').count(), 0, 'first-layer entries never select a film');
+    const before = await page.evaluate(key => localStorage.getItem(key), CHOICE_KEY);
+    await enter(page, 'kafra');
+    assert.equal(await page.locator('[data-show^="kafra:"]').count(), 12, 'Kafra films stay inside their folder');
+    assert.equal(await page.evaluate(key => localStorage.getItem(key), CHOICE_KEY), before, 'opening Kafra does not select a film');
+    await back(page);
+    assert.deepEqual(await labels(page), KAFRA_FOLDER_LABELS);
+  }, {transform: withKafraList});
+}, 120000);
+
+it('kills listing Kafra under guardians', async () => {
   let applied = 0;
   await assert.rejects(withFolderLobby(kafraTopFlow, {transform: (pathname: string, text: string) => {
     if (pathname !== '/lobby-npc-registry.mjs') return text;
-    const root = "Object.freeze({id: 'guardians'}),\n  Object.freeze({id: 'kafra'}),";
     const children = "listGroups([{id: 'sins'}, {id: 'cultures'}], options)";
-    assert.ok(text.includes(root) && text.includes(children), 'both hierarchy mutation anchors exist');
+    assert.ok(text.includes(children), 'guardian hierarchy mutation anchor exists');
     applied++;
-    return text.replace(root, "Object.freeze({id: 'guardians'}),").replace(children, "listGroups([{id: 'sins'}, {id: 'cultures'}, {id: 'kafra'}], options)");
+    return text.replace(children, "listGroups([{id: 'sins'}, {id: 'cultures'}, {id: 'kafra'}], options)");
   }}), error => error instanceof assert.AssertionError);
   assert.ok(applied > 0, 'mutated hierarchy reached the real browser');
 }, 120000);
 
 async function folderFlow(page: Page) {
   const groups = await page.evaluate<Group[]>(`(async () => (await import('/lobby-npc-registry.mjs')).listGroups())()`);
-  assert.deepEqual(groups.map(group => group.label), FOLDER_LABELS, 'registry names only the four categories');
-  assert.deepEqual(groups.map(group => group.id), ['draconia', 'dracolina', 'guardians', 'kafra']);
+  assert.deepEqual(groups.map(group => group.label), FOLDER_LABELS, 'registry names only the three categories');
+  assert.deepEqual(groups.map(group => group.id), ['draconia', 'dracolina', 'guardians']);
   const children = groups[2].groups!;
   assert.deepEqual(children.map(group => group.label), GUARDIAN_LABELS, 'guardian subcategories, not characters');
   assert.deepEqual(children.map(group => group.id), ['culture:seven-sins', 'culture:norse', 'culture:east', 'culture:egypt', 'culture:three-kingdoms', 'culture:sengoku', 'culture:mesopotamia', 'culture:hero-myth', 'culture:angel-demon', 'culture:lucky-gods', 'culture:heroes']);
@@ -52,7 +67,7 @@ async function folderFlow(page: Page) {
   await openFolders(page);
   assert.deepEqual(await labels(page), FOLDER_LABELS);
   assert.equal(await page.locator('.lobby-item-tag').count(), 0);
-  assert.equal(await page.locator('.lobby-item-more').count(), 4, 'every folder has a chevron');
+  assert.equal(await page.locator('.lobby-item-more').count(), 3, 'every folder has a chevron');
   assert.equal(await page.locator('.lobby-item[data-show]').count(), 0, 'no character is playable from the first layer');
 
   await enter(page, 'guardians');
@@ -95,7 +110,7 @@ async function folderFlow(page: Page) {
   await back(page); await back(page);
   assert.deepEqual(await labels(page), FOLDER_LABELS);
 }
-it('four root folders, guardian subfolders and characters preserve navigation, current markers and the remembered guardian', async () => {
+it('three root folders, guardian subfolders and characters preserve navigation, current markers and the remembered guardian', async () => {
   await withFolderLobby(folderFlow);
 }, 120000);
 
@@ -105,7 +120,7 @@ it.each(['valid', 'damaged'])('a pending Kafra manifest does not block the root 
   try {
     await withFolderLobby(async (page: Page) => {
       await openFolders(page);
-      assert.deepEqual(await labels(page), FOLDER_LABELS);
+      assert.deepEqual(await labels(page), KAFRA_FOLDER_LABELS);
       assert.equal(await page.locator('[data-group="kafra"]').isDisabled(), true, 'only the pending category waits for its own metadata');
       await enter(page, 'guardians');
       assert.deepEqual(await labels(page), GUARDIAN_LABELS);
@@ -120,10 +135,10 @@ it.each(['valid', 'damaged'])('a pending Kafra manifest does not block the root 
         assert.equal(await page.locator('[data-show^="kafra:"]').count(), 12, 'the real metadata joins the menu when ready');
         await back(page);
       } else {
-        assert.deepEqual(await labels(page), FOLDER_LABELS.filter(label => label !== '卡普拉'), 'damaged metadata removes only its own category');
+        assert.deepEqual(await labels(page), KAFRA_FOLDER_LABELS.filter(label => label !== '卡普拉'), 'damaged metadata removes only its own category');
       }
       assert.equal(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).sin, CHOICE_KEY), 'gilgamesh:v1', 'the pinned guardian is remembered');
-    }, {configure: async (context: import('playwright').BrowserContext) => {
+    }, {transform: withKafraList, configure: async (context: import('playwright').BrowserContext) => {
       await context.route('**/kafra-themes-manifest.json', async route => {
         const page = route.request().frame().page();
         await held;
@@ -153,7 +168,7 @@ it.each([{width: 393, height: 805}, {width: 1440, height: 900}])('Kafra fills th
       });
       assert.equal(warehouseHeight, '250px', 'the existing warehouse crop stays unchanged');
     }
-  }, {viewport});
+  }, {viewport, transform: withKafraList});
 }, 120000);
 
 it.each([
@@ -162,7 +177,7 @@ it.each([
   ['single-member cultures promoted to characters', '/lobby-npc-registry.mjs', "label: group.label, versions}", "label: versions.length === 1 ? versions[0].label : group.label, versions}"],
   ['single-member folders become direct picks', '/lobby-stage.mjs', 'name.dataset.group = item.id;', 'if (item.versions.length === 1) name.dataset.show = item.versions[0].id; else name.dataset.group = item.id;'],
   ['folder chevrons disappear', '/lobby-stage.mjs', "name.append(el('span', 'lobby-item-more', '›'));", ''],
-  ['Kafra category is omitted', '/lobby-npc-registry.mjs', "{id: 'kafra'}", "{id: 'missing'}"],
+  ['Kafra category is added back to the default root', '/lobby-npc-registry.mjs', "Object.freeze({id: 'guardians'}),", "Object.freeze({id: 'guardians'}),\n  Object.freeze({id: 'kafra'}),"],
   ['back skips a level', '/lobby-stage.mjs', 'view.pop(); renderList();', 'view = []; renderList();'],
   ['parent ring covers only its first child', '/lobby-npc-registry.mjs', 'groups ? groups.flatMap(child => child.versions)', 'groups ? groups[0].versions'],
   ['current marker misses nested members', '/lobby-stage.mjs', 'item.versions.some(version => version.id === current)', '!item.groups && item.versions.some(version => version.id === current)'],
@@ -172,6 +187,6 @@ it.each([
     if (pathname !== file) return text;
     assert.ok(text.includes(from), 'mutation anchor exists'); applied++;
     return text.replace(from, () => to);
-  }}), error => error instanceof assert.AssertionError || (error instanceof Error && error.name === 'TimeoutError'));
+  }}), error => error instanceof assert.AssertionError || (_name !== 'Kafra category is added back to the default root' && error instanceof Error && error.name === 'TimeoutError'));
   assert.ok(applied > 0, 'mutated response reached the browser');
 }, 120000);

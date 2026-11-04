@@ -129,7 +129,7 @@ const legacyMount = async (page: Page, media: {poster: Buffer, films: unknown}, 
     await page.locator(`.lobby-stage video.${filmClass}`).waitFor();
     await page.waitForFunction(() => (document.querySelector('.lobby-stage video') as HTMLVideoElement)?.readyState >= 2);
 };
-const legacyList = (p: string, text: string) => p === '/lobby-npc-registry.mjs' ? text.replace('export const LOBBY_LIST = Object.freeze([', "export const LOBBY_LIST = Object.freeze([{id: 'valkyrie'}, {id: 'card-alchemist'}, {id: 'merchant'},") : text;
+const legacyList = (p: string, text: string) => p === '/lobby-npc-registry.mjs' ? text.replace('export const LOBBY_LIST = Object.freeze([', "export const LOBBY_LIST = Object.freeze([{id: 'valkyrie'}, {id: 'card-alchemist'}, {id: 'merchant'}, {id: 'kafra'},") : text;
 
 it('no saved guardian mounts beauty administrator A; an explicit choice is retained', async () => {
   await withReactionLobby(async ({page}) => {
