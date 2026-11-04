@@ -37,6 +37,8 @@ const cases = [
   };
   bg.onerror`, `  };
   bg.onerror`],
+  ['eye-no-window-slide', 'damage-fx-view.mjs', 'view', 'if (item.container.clientWidth) ({ left, top }', 'if (false) ({ left, top }'],
+  ['eye-shrinks-to-window', 'damage-fx-view.mjs', 'view', 'if (item.container.clientWidth) ({ left, top } =', 'if (item.container.clientWidth) ({ left, top, scale } ='],
   ['background-offset-scales', 'damage-fx-view.mjs', 'view', '${background.offset[1] / s}px', '${background.offset[1]}px'],
   ['screen-8px-per-cell', 'damage-fx.mjs', 'fx', 'const PX_PER_CELL = 35;', 'const PX_PER_CELL = 8;'],
   ['camera-flat', 'damage-fx.mjs', 'fx', 'z * CAMERA_UP_Z + y * CAMERA_UP_Y', 'z + y'],

@@ -69,6 +69,22 @@ test('view: LOG keeps configured scale but fits large native digits inside the p
   }
 });
 
+test('view: the eye keeps RBL size and slides the whole number inside its window', () => {
+  const f = fixture(); f.flags({ log: false, eye: true });
+  f.view.onCue(hit({ entity: 2 }));
+  const eye = f.eye.children[0];
+  eye.offsetWidth = 30; eye.offsetHeight = 13;
+  for (const time of [1000, 1500, 2000]) {
+    f.at(time);
+    const scale = Number(eye.style.transform.match(/scale\(([^)]+)\)/)[1]), x = parseFloat(eye.style.left);
+    close(scale, Number(eye.dataset.damageScale));
+    assert.ok(x - 15 * scale >= 5 && x + 15 * scale <= 395, eye.style.left);
+    assert.ok(parseFloat(eye.style.top) - 6.5 * scale >= 5, eye.style.top);
+  }
+  f.eye.clientWidth = 150; f.at(1000);
+  near(parseFloat(eye.style.left), 145 - 15 * 4);
+});
+
 test('view: decoded digit and background sizes are fitted immediately without another animation frame', () => {
   const f = fixture(); f.flags({ log: true, eye: false });
   f.prefs({ damageFloatScale: 1000, damageFloatPositionX: 95, damageFloatPositionY: 95 });

@@ -8,7 +8,7 @@ const SCALED_TEXT_HEIGHT = 26; // INFERENCE: msg #0/#4/#5 are not extracted yet 
 const PANEL_DEFAULT_SCALE = 500; // Server/DB default damageFloatScale: the untouched preference shows RBL size 1:1
 const PANEL_ORIGIN = damageFxScreenOffset([0, 0, 2]); // Damage.js:615 damage starts at z=2: the panel position is its start
 
-// Flat-panel projection guard shared by the LOG and its settings preview, never the world-space eye.
+// Panel guard shared by the LOG and its settings preview; the eye takes only its position, never a smaller size.
 // Preserve the existing app.js panel inset; fitting glyphs does not change the RBL effect or user preferences.
 // pad is an unscaled screen offset around the box: Damage.js:652-653 scales sizes, SpriteRenderer.js:86-87 not offsets.
 export function fitDamageFxPanel(left, top, scale, width, height, w, h, pad = 0) {
@@ -130,6 +130,9 @@ export function createDamageFxView({ document, now, requestFrame, logLayer, eyeL
       } else {
         const [x, y] = damageFxScreenOffset(frame.position);
         left = anchor.x + x; top = anchor.y + y; scale = frame.scale; opacity = frame.opacity;
+        // RBL centers its camera on the player; the eye's window does not. Keep the RBL size and slide the whole number inside it.
+        if (item.container.clientWidth) ({ left, top } = fitDamageFxPanel(left, top, scale, item.container.clientWidth,
+          item.container.clientHeight, ...Object.values(panelBox(item.node, item.background))));
       }
       item.node.style.left = `${left}px`;
       item.node.style.top = `${top}px`;
