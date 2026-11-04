@@ -532,6 +532,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-entities.js",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-eye.css",
     "kind": "前端需要"
   },
@@ -753,6 +757,10 @@
   },
   {
     "path": "refine-ui.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "rift-viewer/rift-core.js",
     "kind": "前端需要"
   },
   {

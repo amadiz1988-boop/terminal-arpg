@@ -82,6 +82,15 @@ test('mv uses t0 and spd, stop snaps, in.w starts moving and out freezes its pos
   assert.equal(store.values(1500).find(e => e.id === 2).x, 2);
 });
 
+test('walking delay fast-forwards mobs by at most one cell, PCs by full elapsed path', () => {
+  const s = populated();
+  for (const id of [1, 2]) applySightEvent(s, { e: 'mv', id, at: 1300, t0: 1000, fx: 0, fy: 0, tx: 4, ty: 0 });
+  assert.equal(s.values(1300).find(e => e.id === 2)?.x, 1);
+  assert.equal(s.values(1300).find(e => e.id === 1)?.x, 3);
+  applySightEvent(s, { e: 'mv', id: 2, at: 1300, t0: 1300, fx: 0, fy: 0, tx: 2, ty: 2 });
+  assert.ok(Math.abs(s.values(1441.4).find(e => e.id === 2).x - 1) < 1e-10);
+});
+
 /** @type {Array<[Record<string, unknown>, (store: ReturnType<typeof createEntityStore>) => unknown, unknown]>} */
 const stateCases = [
   [{ e: 'cast', s: 2, t: 1, x: 1, y: 2, sk: 28, ms: 600, el: 3 }, s => s.get(2).cast?.sk, 28],
@@ -100,7 +109,7 @@ const stateCases = [
   [{ e: 'look', id: 2, look: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] }, s => s.get(2).look?.[11], 12],
 ];
 for (const [event, read, expected] of stateCases) {
-  test(`sight ${event.e}${event.on === 0 ? ' off' : ''} saves authoritative state without inventing HP`, () => {
+  test(`sight ${String(event.e)}${event.on === 0 ? ' off' : ''} saves authoritative state without inventing HP`, () => {
     const store = populated();
     applySightEvent(store, { e: 'cast', at: 1000, s: 2, sk: 1 });
     applySightEvent(store, { e: 'sc', at: 1000, id: 2, type: 5, on: 1 });
@@ -182,6 +191,33 @@ test('delayed hit retains old target identity after GID reuse', () => {
   assert.equal(hit.target.cls, 1002);
 });
 
+test('reappearing PC replaces its permanent corpse; reused kind/class clears transient state', () => {
+  const s = populated();
+  applySightEvent(s, { e: 'out', id: 1, why: 1, at: 1100 });
+  applySightEvent(s, { ...unit(1, 'pc'), at: 1200 });
+  assert.equal(s.values(1300).filter(e => e.id === 1).length, 1);
+  applySightEvent(s, { e: 'cast', s: 2, at: 1100, sk: 28 });
+  applySightEvent(s, { ...unit(), cls: 1113, at: 1200 });
+  assert.equal(s.get(2).cast, undefined);
+});
+
+test('use with an absent target never attaches a target effect to its visible caster', () => {
+  const s = populated();
+  applySightEvent(s, { e: 'use', at: 1100, s: 1, t: 777, sk: 28, val: 500, ok: 1 });
+  assert.equal(s.get(1).use, undefined);
+  applySightEvent(s, { e: 'use', at: 1100, s: 0, t: 2, sk: 28, val: 500, ok: 1 });
+  assert.equal(s.get(2).use?.val, 500);
+});
+
+test('new epoch resets playback watermark as well as the clock', () => {
+  const t = createTimeline({ delayMs: 0 });
+  t.ingest(base({ ts: 10000 })); t.view(10000);
+  t.ingest(base({ epoch: 'b', ts: 1000 }));
+  t.ingest({ ...base(), epoch: 'b', k: 'ev', ss: 1, ev: [{ ...unit(), at: 2000 }] });
+  assert.equal(t.view(1000).entities.length, 1);
+  assert.equal(t.view(2000).entities.length, 2);
+});
+
 test('clock offset and 300 ms delay govern playback; queue exhaustion waits for a new base', () => {
   const t = createTimeline({ maxQueued: 2 });
   t.ingest(base(), 1500);
@@ -192,6 +228,30 @@ test('clock offset and 300 ms delay govern playback; queue exhaustion waits for 
   assert.equal(t.ingest({ ...base(), k: 'ev', ss: 2, ev: [unit()] }), false);
   assert.equal(t.ingest(base({ ts: 2000 }), 2500), true);
   assert.equal(t.view(2800).entities.length, 1);
+});
+
+test('expanded attack cues share the queue cap and expose loss while awaiting base', () => {
+  const t = createTimeline({ delayMs: 0, maxQueued: 2 });
+  t.ingest(base()); t.view(1000);
+  assert.equal(t.ingest({ ...base(), k: 'ev', ss: 1, ev: [unit(), attack()] }), true);
+  assert.deepEqual(t.due(1000), []);
+  const view = t.view(1000);
+  assert.equal(view.entities.length, 0);
+  assert.equal(view.blocked, true);
+  assert.ok(view.lost >= 3, 'expanded cues are counted, not silently truncated');
+  assert.equal(t.ingest({ ...base(), k: 'ev', ss: 2, ev: [] }), false);
+  assert.equal(t.ingest(base()), true);
+  assert.equal(t.view(1000).blocked, false);
+});
+
+test('undrained ready cues count against the same queue cap', () => {
+  const t = createTimeline({ delayMs: 0, maxQueued: 4 });
+  t.ingest(base()); t.view(1000);
+  t.ingest({ ...base(), k: 'ev', ss: 1, ev: [unit(), attack()] });
+  t.view(2000);
+  assert.equal(t.ingest({ ...base(), k: 'ev', ss: 2, ev: [unit(3), unit(4)] }), false);
+  assert.equal(t.view(2000).blocked, true);
+  assert.ok(t.view(2000).lost >= 5);
 });
 
 test('server clock preserves minimum-offset calibration and bounded recent window', () => {

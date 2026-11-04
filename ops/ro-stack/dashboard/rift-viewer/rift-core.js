@@ -1,0 +1,85 @@
+// Structured successor of e4902ed21 rift-core: no LOG parser, snapshots or polling.
+// The ST minimum-offset clock already lives in combat-timeline; keep one implementation.
+import { createServerClock } from '../combat-timeline.mjs';
+import { createEntityStore } from '../odin-entities.js';
+export { createServerClock };
+
+export function applySightEvent(store, event) {
+  return store.apply(event);
+}
+
+// Pure playback driver. W-SIGHT-3 calls view/due from its existing render pass;
+// the timestamps, lane order and entity identities here are shared by picture and LOG.
+export function createTimeline({ delayMs = 300, maxQueued = 4096, serverClock = createServerClock() } = {}) {
+  const store = createEntityStore();
+  let epoch = null, cid = null, ss = -1, blocked = true;
+  let pending = [], cues = [], ready = [], order = 0, renderedAt = -Infinity, lost = 0;
+  function overBudget() {
+    const size = pending.length + cues.length + ready.length;
+    if (size <= maxQueued) return false;
+    lost += size;
+    store.reset(); pending = []; cues = []; ready = []; blocked = true;
+    return true; // Await Native's next base; never invent a fetch/replay path.
+  }
+  function reset() {
+    store.reset(); serverClock.reset();
+    epoch = null; cid = null; ss = -1; blocked = true;
+    pending = []; cues = []; ready = []; renderedAt = -Infinity; lost = 0;
+  }
+  function ingest(frame, receivedAt = frame?.ts) {
+    if (frame?.v !== 1 || frame.t !== 'sight' || !Number.isFinite(frame.ts)) return false;
+    if (frame.k === 'base') {
+      if (frame.ss !== 0 || !frame.self || !frame.map) return false;
+      if (epoch !== frame.epoch || cid !== frame.cid) {
+        serverClock.reset(); renderedAt = -Infinity;
+      }
+      epoch = frame.epoch; cid = frame.cid; ss = 0; blocked = false;
+      pending = [{ at: frame.ts, frame, order: order++ }];
+      cues = []; ready = [];
+    } else {
+      if (blocked || frame.epoch !== epoch || frame.cid !== cid || frame.ss <= ss) return false;
+      if (frame.ss !== ss + 1) { blocked = true; return false; }
+      if (frame.k !== 'ev' && frame.k !== 'end') return false;
+      if (frame.k === 'ev' && (!Array.isArray(frame.ev) || frame.ev.some(e => !Number.isFinite(e.at)))) return false;
+      ss = frame.ss;
+      if (frame.k === 'end') {
+        store.reset(); pending = []; cues = []; ready = []; blocked = true;
+      } else {
+        for (const event of frame.ev) pending.push({ at: event.at, event, order: order++ });
+      }
+    }
+    serverClock.observe(frame.ts, receivedAt);
+    if (overBudget()) return false;
+    pending.sort((a, b) => a.at - b.at || a.order - b.order);
+    return true;
+  }
+  function advance(localTime) {
+    const at = Math.max(renderedAt, localTime - (serverClock.offset() ?? 0) - delayMs);
+    renderedAt = at;
+    while (pending.length && pending[0].at <= at) {
+      const item = pending.shift();
+      if (item.frame) { store.base(item.frame); cues = []; ready = []; }
+      else cues.push(...applySightEvent(store, item.event));
+      if (overBudget()) break;
+    }
+    cues.sort((a, b) => a.t - b.t);
+    while (cues.length && cues[0].t <= at) {
+      const cue = cues.shift();
+      // Carry the object identity, not just GID, through delayed hits.
+      ready.push({ ...cue, t: cue.t + (serverClock.offset() ?? 0) + delayMs });
+    }
+    return at;
+  }
+  function due(localTime) {
+    advance(localTime);
+    const result = ready;
+    ready = [];
+    return result;
+  }
+  function view(localTime) {
+    const at = advance(localTime);
+    return { map: store.map, selfId: store.selfId, entities: store.values(at),
+      units: [...store.units.values()], recovery: store.recovery, blocked, lost };
+  }
+  return { ingest, advance, due, view, reset, store, offset: () => serverClock.offset() };
+}
