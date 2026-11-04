@@ -736,7 +736,7 @@ function loadGachaPage() {
   if (!currentLiveScope(scope)) return Promise.resolve(false);
   if (bootstrapRead?.signal === scope.signal) return bootstrapRead.promise;
   const load = {signal: scope.signal}; bootstrapRead = load;
-  const read = Promise.all([SRC.gods + 'pools.json', SRC.gods + 'manifest.json', SRC.exchange + 'manifest.json']
+  const read = Promise.all([SRC.gods + 'pools.json', SRC.gods + 'manifest-r2.json', SRC.exchange + 'manifest.json']
     .map(u => readJson(fetch, u, {signal: scope.signal}))).then(async ([p, g, x]) => {
     if (!currentLiveScope(scope)) return false;
     pools = p; gods = g; exchange = x; timeline = g.timeline;

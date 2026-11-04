@@ -1,5 +1,6 @@
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {parse} from 'parse5';
 import {randomUUID} from 'node:crypto';
 import {clientDeclaration, createHeadlessClient} from './headless-client.mjs';
 import {testPlayerIdentity} from '../../../account-is-test-login.mjs';
@@ -9,8 +10,20 @@ const dashboard = new URL('../../../dashboard/', import.meta.url);
 const appSource = readFileSync(new URL('app.js', dashboard), 'utf8');
 const labels = ['afkStatusSupplyPhases', 'afkStatusSupplyStages', 'afkStatusLabel'];
 const labelSource = labels.map(name => clientDeclaration(appSource, name)).join('\n');
-const scripts = ['command-tracking.js', 'state-delta.js', 'state-delta-commands.js']
-  .map(name => readFileSync(new URL(name, dashboard), 'utf8'));
+const requiredScripts = new Set(['skill-family.js', 'state-delta.js', 'command-tracking.js', 'state-delta-commands.js']);
+const scripts = [];
+// The browser entry owns ordering; keep only the CLI's DOM-free dependencies.
+const collectScripts = node => {
+  if (node.tagName === 'script' && !node.attrs.some(attr => attr.name === 'type' && attr.value === 'module')) {
+    const src = node.attrs.find(attr => attr.name === 'src')?.value;
+    const name = src?.match(/^\/([^/?#]+\.js)(?:\?[^#]*)?$/)?.[1];
+    if (requiredScripts.has(name)) scripts.push({name, source: readFileSync(new URL(name, dashboard), 'utf8')});
+  }
+  for (const child of node.childNodes ?? []) collectScripts(child);
+};
+collectScripts(parse(readFileSync(new URL('index.html', dashboard), 'utf8')));
+if (scripts.length !== requiredScripts.size || new Set(scripts.map(script => script.name)).size !== requiredScripts.size)
+  throw Error('CLI_DASHBOARD_SCRIPTS_REQUIRED');
 const safeOrigin = value => {
   const url = new URL(value);
   if (url.username || url.password || url.pathname !== '/' || url.search || url.hash ||
@@ -48,7 +61,7 @@ export class GameClient {
     this.currentCommandId = null;
     this.observedCommandId = null;
     const client = createHeadlessClient(labelSource, {declarations: labels, bindings: {TextDecoder}});
-    for (const source of scripts) vm.runInContext(source, client.context, {timeout: 1000});
+    for (const {name, source} of scripts) vm.runInContext(source, client.context, {timeout: 1000, filename: name});
     this.headless = client;
     this.sd = client.context.StateDelta;
   }
