@@ -263,6 +263,7 @@ const browserFiles = [
   "krm-frozen-shared.mjs",
   "krm-frozen.css",
   "lobby-npc-registry.mjs",
+  "lobby-rotate-diag.mjs",
   "lobby-showcase-layout.json",
   "lobby-stage.css",
   "lobby-stage.mjs",
