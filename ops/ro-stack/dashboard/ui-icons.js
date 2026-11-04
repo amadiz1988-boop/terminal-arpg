@@ -63,12 +63,9 @@
     ],
   };
   // <svg class="ui-ico"> holding both drawings: .ico-r (outline, shown by default) and .ico-f (solid, shown by the state rules in CSS).
-  // Before it, span.ico-glass carries the solid drawing as a mask (--ico-mask) for the see-through glass icons (r4 lobby-glass, mobile-nav.css);
-  // it is display:none except on the lobby keys, where mobile-nav.css makes it the glass tint under the solid glyph.
-  const mask = d => "url('data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">' + d + '</svg>') + "')";
   const svg = name => {
     const pair = ICONS[name];
-    return pair ? '<span class="ico-glass" style="--ico-mask:' + mask(pair[1]) + '"></span><svg class="ui-ico" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" focusable="false"><g class="ico-r">' + pair[0] + '</g><g class="ico-f">' + pair[1] + '</g></svg>' : '';
+    return pair ? '<svg class="ui-ico" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" focusable="false"><g class="ico-r">' + pair[0] + '</g><g class="ico-f">' + pair[1] + '</g></svg>' : '';
   };
   globalThis.UiIcons = Object.freeze({ svg, names: Object.freeze(Object.keys(ICONS)) });
 })();

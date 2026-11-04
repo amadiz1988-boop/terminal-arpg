@@ -3,6 +3,45 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {runNavNikkeChecks} from './lib/lobby-nav-nikke-check.mjs';
+import {measureNavGlass, assertNoNavGlass} from './lib/lobby-nav-glass-check.mjs';
+
+// Restore the removed layer in served responses, never on disk. The masked case is the
+// original defect candidate; the unmasked case is a positive control for pixel sensitivity.
+function restoreGlass(masked) {
+  return (pathname, text) => {
+    if (pathname === '/ui-icons.js') {
+      const anchor = "return pair ? '<svg";
+      assert.ok(text.includes(anchor), 'restored layer JS anchor exists');
+      return text.replace(anchor, `const mask = d => "url('data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">' + d + '</svg>') + "')";
+    return pair ? '<span class="ico-glass" style="--ico-mask:' + mask(pair[1]) + '"></span><svg`);
+    }
+    if (pathname === '/mobile-nav.css') return text + `\nbody.nav-float #game .tabs .ico-glass, #game .ui-key .ico-glass {
+      display: block; width: 38px; height: 38px;
+      ${masked ? '-webkit-mask: var(--ico-mask) center / 100% 100% no-repeat; mask: var(--ico-mask) center / 100% 100% no-repeat;' : ''}
+      -webkit-backdrop-filter: blur(2px) saturate(190%) brightness(1.2);
+      backdrop-filter: blur(2px) saturate(190%) brightness(1.2);
+    }`;
+    return text;
+  };
+}
+
+for (const engine of ['webkit', 'chromium']) await test(`mutant killed: original masked ico-glass restored in ${engine}`, {timeout: 240000}, async () => {
+  const result = await measureNavGlass({engine, transform: restoreGlass(true)});
+  assert.ok(result.filters.length > 0, 'restored filter reaches the rendered DOM');
+  assert.throws(() => assertNoNavGlass(result), /no backdrop-filter|no square outside/);
+});
+
+await test('mutant killed: prefixed-only backdrop filter in WebKit', {timeout: 240000}, async () => {
+  const result = await measureNavGlass({engine: 'webkit', transform: (p, text) => p === '/mobile-nav.css'
+    ? text + '\n#game .ui-key .nav-ico { -webkit-backdrop-filter: brightness(1.2); }' : text});
+  assert.ok(result.filters.length > 0, 'WebKit recognizes the prefixed property');
+  assert.throws(() => assertNoNavGlass(result), /no backdrop-filter|no square outside/);
+});
+
+await test('pixel positive control: unmasked ico-glass paints squares in Chromium', {timeout: 240000}, async () => {
+  const result = await measureNavGlass({engine: 'chromium', transform: restoreGlass(false)});
+  assert.throws(() => assertNoNavGlass(result), /no square outside the silhouette/);
+});
 
 // Every mutant is judged on the iPhone viewport (it has the Home inset).
 const MUTANTS = [
@@ -25,16 +64,16 @@ const MUTANTS = [
   ['the icons get a wide dark haze', '/mobile-nav.css', 'drop-shadow(0 1px 1px rgb(0 0 0 / 40%)); }\n/* Glass icon', 'drop-shadow(0 1px 1px rgb(0 0 0 / 40%)) drop-shadow(0 0 6px rgb(0 0 0 / 85%)); }\n/* Glass icon'],
   ['icons go back to the outline drawing', '/mobile-nav.css', '.nav-ico .ui-ico .ico-f { display: inline; fill: url(#uiGlassSolidA); }', '.nav-ico .ui-ico .ico-f { display: none; fill: url(#uiGlassSolidA); }'],
   ['the outline drawing is shown over the silhouette', '/mobile-nav.css', '#game .ui-key .nav-ico .ui-ico .ico-r { display: none; }', '#game .ui-key .nav-ico .ui-ico .ico-r { display: inline; }'],
-  ['the art no longer tints through the glyph (backdrop filter gone)', '/mobile-nav.css', '  backdrop-filter: blur(2px) saturate(190%)', '  backdrop-filter: none; --removed: blur(2px) saturate(190%)'],
-  ['the tint layer loses the glyph mask', '/mobile-nav.css', '  mask: var(--ico-mask) center / 100% 100% no-repeat;', '  mask: none;'],
-  ['the tint layer paints its own plate', '/mobile-nav.css', '  height: 38px;\n  -webkit-mask', '  height: 38px;\n  background: rgb(255 255 255 / 30%);\n  -webkit-mask'],
+  ['a backdrop filter returns on the icon wrapper', '/mobile-nav.css', '.nav-ico { display: grid;', '.nav-ico { backdrop-filter: brightness(1.2); display: grid;'],
+  ['a backdrop filter returns on the glyph', '/mobile-nav.css', 'svg { width: 38px; height: 38px; overflow: visible; filter:', 'svg { backdrop-filter: saturate(190%); width: 38px; height: 38px; overflow: visible; filter:'],
+  ['a pseudo-element paints a rectangular tint', '/mobile-nav.css', '.ico-f { display: none; }', '.ico-f { display: none; }\n#game .ui-key .nav-ico::before { content: ""; width: 38px; height: 38px; backdrop-filter: brightness(1.2); }'],
   ['the silhouette fill turns nearly clear', '/', 'stop-color="#fff" stop-opacity="0.86"/><stop offset="0.5" stop-color="#f2f6fb" stop-opacity="0.76"', 'stop-color="#fff" stop-opacity="0.3"/><stop offset="0.5" stop-color="#f2f6fb" stop-opacity="0.2"'],
   ['the silhouette fill is lighter at the bottom than the top', '/', 'stop-color="#dfe6ef" stop-opacity="0.66"', 'stop-color="#dfe6ef" stop-opacity="0.9"'],
   ['icons go back to the small size', '/mobile-nav.css', 'svg { width: 38px; height: 38px;', 'svg { width: 25px; height: 25px;'],
 ];
 
 for (const [name, pathname, from, to] of MUTANTS) {
-  test(`mutant killed: ${name}`, {timeout: 240000}, async () => {
+  await test(`mutant killed: ${name}`, {timeout: 240000}, async () => {
     let applied = 0;
     const transform = (p, text) => {
       if (p !== pathname) return text;

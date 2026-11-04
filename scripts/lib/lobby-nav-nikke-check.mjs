@@ -111,16 +111,18 @@ export async function runNavNikkeChecks({transform = (_p, text) => text, shotDir
 
         // r4 lobby-glass: every floating key shares the NIKKE glass look - no panel, no haze, a solid glass silhouette icon. Exact values, no ranges.
         const hud = await page.evaluate(() => [...document.querySelectorAll('.ui-key, #game .tabs > button')].filter(e => e.getClientRects().length).map(e => {
-          const svg = e.querySelector('svg.ui-ico'), solid = svg.querySelector('.ico-f'), glass = e.querySelector('.ico-glass');
+          const svg = e.querySelector('svg.ui-ico'), solid = svg.querySelector('.ico-f');
           const gradient = /url\("?#([^")]+)"?\)/.exec(getComputedStyle(solid).fill)?.[1];
           const stops = gradient ? [...document.querySelectorAll('#' + gradient + ' stop')].map(t => Number(t.getAttribute('stop-opacity'))) : [];
-          const g = getComputedStyle(glass);
+          const backdrops = [e, ...e.querySelectorAll('*')].flatMap(node => [null, '::before', '::after'].map(pseudo => {
+            const cs = getComputedStyle(node, pseudo); return cs.backdropFilter || cs.webkitBackdropFilter || 'none';
+          })).filter(value => value !== 'none');
           return {
             label: e.textContent.trim(), selected: e.matches(".active, .is-on, [aria-selected='true'], [aria-pressed='true'], [aria-expanded='true']"), bg: getComputedStyle(e).backgroundColor, image: getComputedStyle(e).backgroundImage,
             text: getComputedStyle(e.querySelector('.nav-lbl')).textShadow, icon: getComputedStyle(svg).filter,
             outlineShown: getComputedStyle(svg.querySelector('.ico-r')).display, solidShown: getComputedStyle(solid).display, fill: getComputedStyle(solid).fill, stops,
-            glass: {display: g.display, mask: g.maskImage || g.webkitMaskImage, backdrop: g.backdropFilter || g.webkitBackdropFilter, bg: g.backgroundColor, image: g.backgroundImage, shadow: g.boxShadow},
-            glassSvg: glass.style.getPropertyValue('--ico-mask').length > 0,
+            backdrops, tintLayers: e.querySelectorAll('.ico-glass').length,
+            maskVariables: [e, ...e.querySelectorAll('*')].filter(node => getComputedStyle(node).getPropertyValue('--ico-mask').trim()).length,
           };
         }));
         assert.equal(hud.length, 10, label + 'five side keys and five bottom keys share the HUD rule');
@@ -138,11 +140,10 @@ export async function runNavNikkeChecks({transform = (_p, text) => text, shotDir
           if (key.selected) { assert.equal(key.fill, 'rgb(255, 255, 255)', `${key.label}: the current key is solid white`); } else {
           assert.ok(key.stops.length === 3 && key.stops[0] > key.stops[1] && key.stops[1] > key.stops[2], `${key.label}: silhouette fill is lighter on top (${key.stops})`);
           assert.deepEqual(key.stops, [0.86, 0.76, 0.66], `${key.label}: silhouette fill is white about 75% (${key.stops})`); }
-          // Art tints through the glyph: a layer masked to the glyph's own shape with a backdrop filter, and nothing painted of its own.
-          assert.equal(key.glass.display, 'block', `${key.label}: tint layer exists`);
-          assert.ok(key.glassSvg && /^url\(/.test(key.glass.mask), `${key.label}: tint layer is masked to the glyph (${key.glass.mask.slice(0, 40)})`);
-          assert.equal(key.glass.backdrop, 'blur(2px) saturate(1.9) brightness(1.2)', `${key.label}: tint layer lets the art through, brighter and more saturated`);
-          assert.ok(transparent(key.glass.bg) && key.glass.image === 'none' && key.glass.shadow === 'none', `${key.label}: the tint layer paints nothing itself (no plate, no haze)`);
+          // User's iPhone correction: remove the tint layer, not the gradient silhouette or its shadows.
+          assert.deepEqual(key.backdrops, [], `${key.label}: no backdrop-filter on the key, descendants or pseudo-elements`);
+          assert.equal(key.tintLayers, 0, `${key.label}: no rectangular tint layer`);
+          assert.equal(key.maskVariables, 0, `${key.label}: no retired tint mask variable`);
         }
 
         // Sizes against the NIKKE screenshot (393 wide numbers; x scales with the screen width, y does not).
