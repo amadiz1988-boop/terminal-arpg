@@ -97,12 +97,13 @@ export async function runDeferredResolverCase(appSource = source) {
   const context={console,performance,CommandTracking:{boundedAsset:task=>task(new AbortController().signal)},fetch:async()=>new Response(JSON.stringify({version:'fixture',indexes:{}})),window:{RoAppearanceEnabled:false},document:{createElement(){return {getContext(){return {drawImage(){},getImageData(){const data=new Uint8ClampedArray(96*160*8*4);data[3]=255;return {data};}};}};}},
     characterShowcase:{character:{classId:1,sex:'F',hair:1,look:{...look,job:1,sex:0}},equipment:[],preloadGeneration:0},
     readClassicAsset:async path=>{reads.push(path);return manifest;},preloadImage:async src=>{images.push(src);return {src,naturalWidth:96,naturalHeight:1280};},showcasePreloads:new Map(),showcaseActionLabels:{stand:'stand'},$:()=>null,
-    loadDeferredScript:async()=>{scriptStarted();await deferredScript;vm.runInContext(readFileSync(new URL('../../ops/ro-stack/dashboard/ro-asset-resolver.js',import.meta.url),'utf8'),context);},
+    gameplayModulesPromise:null,petsEnabled:false,prefetchMapInfo:()=>{},
+    loadDeferredScript:async path=>{if(!path.startsWith('/ro-asset-resolver.js'))return;scriptStarted();await deferredScript;vm.runInContext(readFileSync(new URL('../../ops/ro-stack/dashboard/ro-asset-resolver.js',import.meta.url),'utf8'),context);},
   };
   vm.createContext(context);
   vm.runInContext(readFileSync(new URL('../../ops/ro-stack/dashboard/paperdoll-fit.js',import.meta.url),'utf8'),context);
-  vm.runInContext(['loadRoAssetResolver','loadCharacterShowcase','preloadCharacterShowcase','preloadShowcaseSource','showcaseLayersFor','currentShowcaseLayers','showcaseAsset','layerAnchorOffset','renderCharacterShowcase'].map(fn).join('\n')+'\nconst applyShowcaseFit=()=>window.RoPaperdollFit.applyFit(null,characterShowcase.fitBounds,characterShowcase.manifest);',context,{filename:fileURLToPath(appUrl),importModuleDynamically:vm.constants.USE_MAIN_CONTEXT_DEFAULT_LOADER});
-  const loading=context.loadRoAssetResolver();
+  vm.runInContext(['loadGameplayModules','loadCharacterSelectionAssets','loadRoAssetResolver','loadCharacterShowcase','preloadCharacterShowcase','preloadShowcaseSource','showcaseLayersFor','currentShowcaseLayers','showcaseAsset','layerAnchorOffset','renderCharacterShowcase'].map(fn).join('\n')+'\nconst applyShowcaseFit=()=>window.RoPaperdollFit.applyFit(null,characterShowcase.fitBounds,characterShowcase.manifest);',context,{filename:fileURLToPath(appUrl),importModuleDynamically:vm.constants.USE_MAIN_CONTEXT_DEFAULT_LOADER});
+  const loading=context.loadGameplayModules();
   await started;
   await context.preloadCharacterShowcase();
   assert.equal(reads.length,1);
