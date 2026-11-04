@@ -29,6 +29,10 @@ test('D63: only the approved C2 registration gets one extension, keeps its owner
   ]) assert.notDeepEqual(check(entry), [], `D63_EXTENSION: refuse ${JSON.stringify(entry)}`);
   assert.notDeepEqual(check({ ...extended, until: '2026-11-18', extendedBy: 'D64' }, snapshot([extended])), [], 'D63_EXTENSION: never extend twice');
   assert.notDeepEqual(check(extended, snapshot([{ ...debt, extendedBy: 'D62' }])), [], 'D63_EXTENSION: a prior extension cannot be replaced');
+  assert.notDeepEqual(check(extended, snapshot([{ ...debt, until: '2026-11-03' }])), [], 'D63_EXTENSION: only the 11/02 debt was approved');
+  assert.notDeepEqual(check({ ...extended, owner: 'J1' }, snapshot([{ ...debt, owner: 'J1' }])), [], 'D63_EXTENSION: another owner cannot inherit the approval');
+  assert.notDeepEqual(check(extended, snapshot([{ ...debt, owner: 'J1' }])), [], 'D63_EXTENSION: the original owner must be retained');
+  assert.notDeepEqual(check({ ...extended, scope: 'another-code-group' }, snapshot([{ ...debt, scope: 'another-code-group' }])), [], 'D63_EXTENSION: another code group cannot inherit the approval');
   const fields = { ...base, codes: [], fields: [debt] };
   assert.notDeepEqual(checkRatchet({ current: { ...fields, fields: [extended] }, base: fields, today: '2026-11-04' }), [], 'D63_EXTENSION: no field-group extension');
   assert.ok(check({ ...extended, legacy: [...extended.legacy, 'another-gap'] }).some(line => line.startsWith('RATCHET_REASON_ADDED:')), 'D63_EXTENSION: no new reasons');
