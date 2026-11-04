@@ -179,11 +179,24 @@ body.lobby-eye-off {
   --lobby-chrome-visibility: hidden;
   --lobby-chrome-events: none;
 }
-/* The eye is the way back: it stays reachable and visible while the rest is hidden. */
+/* Hidden mode also suppresses asynchronous chrome, including animated hints and portal overlays. */
+body.lobby-live.lobby-eye-off :is(.lobby-hint, .side-rail-hint, #worldMapArrivalToast, #supportDebugBanner, #petCompanion, .pet-reaction-message, .skill-tree-tooltip, .csr-edge-particles, #topBarCharacter, #topBarMenu, [role="dialog"], [role="alertdialog"], dialog[open], #worldMapOverlay, #worldMapDetail, #worldMapDetailBackdrop, #worldMapConfirm, #worldMapTravelCinematic, #cardArtPreview, #cardMergeDialog, #characterResetConfirm, #connectionLock, #stateStreamTakenDialog, #chatChannelSettings, .service-entry-cinematic, .world-tree-travel-overlay, .town-service-surface, .town-service-quantity, .hs-sheet, .csr-stage, .service-audio-open, .odin-eye-open),
+body.lobby-live.lobby-eye-off :is(#game > #topBar, #game .tabs, #chatDock, #chatDockToggle, #lobby .side-rail, .lobby-hint, .side-rail-hint, #worldMapArrivalToast, #supportDebugBanner, #petCompanion, [role="dialog"], [role="alertdialog"]) * {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+body.lobby-eye-off .lobby-controls { pointer-events: none; }
+/* The return key is reachable only until its replaceable three-second deadline. */
 body.lobby-eye-off #lobby .lobby-controls > .lobby-eye {
   --lobby-chrome-opacity: 0.8;
   --lobby-chrome-visibility: visible;
   --lobby-chrome-events: auto;
+}
+body.lobby-eye-off #lobby .lobby-controls > .lobby-eye.is-autohidden {
+  --lobby-chrome-visibility: hidden;
+  --lobby-chrome-opacity: 0;
+  --lobby-chrome-events: none;
+  transition: none;
 }
 @media (prefers-reduced-motion: reduce) {
   body.lobby-shock-back { --lobby-chrome-transform: none; }
