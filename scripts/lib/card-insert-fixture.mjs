@@ -1,11 +1,12 @@
 import {readFileSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
+import {registerHooks} from 'node:module';
+import {ITEM_ACTIONS, itemActionsFrom, COMMAND_TABLE} from '../../ops/ro-stack/command-table.mjs';
 import ts from 'typescript';
 import {CORE_SCRIPTS, resolveOrder} from '../../ops/ro-stack/dashboard-core-loader.mjs';
 
 const dashboard = new URL('../../ops/ro-stack/dashboard/', import.meta.url);
 const read = name => readFileSync(new URL(name, dashboard), 'utf8');
-const app = ts.createSourceFile('app.js', read('app.js'), ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
 const functions = [
   'inventoryIdentityOf', 'hasInventoryIdentity', 'inventoryMatchesIdentity', 'inventoryIdentityKey',
   'nodeInventoryIdentity', 'selectedCardIdentity', 'compatibleCardTargets', 'closeCardMergeDialog',
@@ -17,42 +18,46 @@ const isCall = (node, receiver, member) => ts.isCallExpression(node)
   && ts.isPropertyAccessExpression(node.expression)
   && ts.isIdentifier(node.expression.expression) && node.expression.expression.text === receiver
   && node.expression.name.text === member;
-const slices = app.statements.filter(node =>
-  ts.isFunctionDeclaration(node) && functions.includes(node.name?.text)
-  || ts.isExpressionStatement(node) && isCall(node.expression, 'document', 'addEventListener')
-    && ts.isStringLiteral(node.expression.arguments[0]) && node.expression.arguments[0].text === 'dblclick');
-for (const name of functions) {
-  if (!slices.some(node => ts.isFunctionDeclaration(node) && node.name?.text === name))
-    throw new Error(`Card fixture cannot load function ${name}`);
+function mutate(source, mutation) {
+  const edits = {
+    'delete-post': ["void api('/api/item-action', {", "void ((..._args) => Promise.resolve({}))('/api/item-action', {"],
+    'ignore-location': ['if (!matchingLocation || slots <= occupied)', 'if (slots <= occupied)'],
+    'handwritten-actions': ['globalThis.GhostIslandItemActions?.includes(action)', "['use', 'equip', 'unequip', 'card'].includes(action)"],
+    'ignore-identity': ['if (identity.itemId !== undefined) return Number(entry.itemId) === identity.itemId',
+      'if (false) return Number(entry.itemId) === identity.itemId'],
+    'ignore-command-id': ["requireCommand: action === 'card'", 'requireCommand: false'],
+  };
+  if (!mutation) return source;
+  const [anchor, replacement] = edits[mutation] ?? [];
+  if (!anchor || source.split(anchor).length !== 2) throw Error(`Mutation ${mutation} needs one anchor`);
+  return source.replace(anchor, replacement);
 }
-if (!slices.some(node => ts.isExpressionStatement(node))) throw new Error('Card fixture cannot load dblclick entry');
 
-// Mutation is applied only to the AST being loaded into the isolated page. Nothing is written to app.js.
-function entrySource(mutation) {
-  let changes = 0;
-  const result = ts.transform(app, [context => root => {
-    const visit = node => {
-      if (mutation === 'delete-post' && ts.isCallExpression(node)
-        && ts.isIdentifier(node.expression) && node.expression.text === 'api'
-        && ts.isStringLiteral(node.arguments[0]) && node.arguments[0].text === '/api/item-action') {
-        changes++;
-        return ts.factory.createCallExpression(ts.factory.createPropertyAccessExpression(
-          ts.factory.createIdentifier('Promise'), 'resolve'), undefined, [ts.factory.createObjectLiteralExpression()]);
-      }
-      if (mutation === 'ignore-location' && ts.isPrefixUnaryExpression(node)
-        && node.operator === ts.SyntaxKind.ExclamationToken
-        && ts.isIdentifier(node.operand) && node.operand.text === 'matchingLocation') {
-        changes++;
-        return ts.factory.createFalse();
-      }
-      return ts.visitEachChild(node, visit, context);
-    };
-    return ts.factory.updateSourceFile(root, slices.map(node => ts.visitNode(node, visit)));
-  }]);
-  try {
-    if (mutation && changes !== 1) throw new Error(`Mutation ${mutation} changed ${changes} nodes, expected one`);
-    return ts.createPrinter().printFile(result.transformed[0]);
-  } finally { result.dispose(); }
+// The Node loader supplies mutated source in memory; product files are never written.
+async function entrySource(mutation) {
+  const url = `card-insert-app:${randomUUID()}`;
+  const hook = registerHooks({
+    resolve(specifier, context, next) {
+      return specifier === url ? {url, shortCircuit: true} : next(specifier, context);
+    },
+    load(specifier, context, next) {
+      return specifier === url ? {format: 'module', shortCircuit: true,
+        source: `export default ${JSON.stringify(mutate(read('app.js'), mutation))}`} : next(specifier, context);
+    },
+  });
+  let source;
+  try { source = (await import(url)).default; } finally { hook.deregister(); }
+  const app = ts.createSourceFile('app.js', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  const slices = app.statements.filter(node =>
+    ts.isFunctionDeclaration(node) && functions.includes(node.name?.text)
+    || ts.isExpressionStatement(node) && isCall(node.expression, 'document', 'addEventListener')
+      && ts.isStringLiteral(node.expression.arguments[0]) && node.expression.arguments[0].text === 'dblclick');
+  for (const name of functions) {
+    if (!slices.some(node => ts.isFunctionDeclaration(node) && node.name?.text === name))
+      throw Error(`Card fixture cannot load function ${name}`);
+  }
+  if (!slices.some(node => ts.isExpressionStatement(node))) throw Error('Card fixture cannot load dblclick entry');
+  return ts.createPrinter().printFile(ts.factory.updateSourceFile(app, slices));
 }
 
 export const CARD = Object.freeze({binId: 101, itemKey: 'card-4001', inventoryIndex: 3,
@@ -65,7 +70,7 @@ export const KNIFE = Object.freeze({...ARMOR, binId: 203, itemKey: 'knife-1202',
 export const POTION = Object.freeze({binId: 301, itemKey: 'potion-501', inventoryIndex: 12,
   inventoryGeneration: 17, itemId: 501, category: 'consumable', name: '紅色藥水', amount: 3});
 
-export async function createCardInsertFixture(browser, {inventory = [CARD, ARMOR], mutation} = {}) {
+export async function createCardInsertFixture(browser, {inventory = [CARD, ARMOR], mutation, extraItemAction} = {}) {
   const context = await browser.newContext();
   try {
     // The page has no origin/server. These are browser DOM events, not calls to the handlers from the test.
@@ -73,7 +78,8 @@ export async function createCardInsertFixture(browser, {inventory = [CARD, ARMOR
     await page.setContent('<main id="inventory"></main><p id="itemNotice"></p><p id="equipmentItemNotice"></p>'
       + '<section id="cardMergeDialog" class="hidden"><h2 id="cardMergeTitle"></h2>'
       + '<div id="cardMergeList"></div><button id="cardMergeClose">關閉</button><button id="cardMergeCancel">取消</button></section>');
-    await page.evaluate(({items, commandIds}) => {
+    await page.evaluate(({items, commandIds, actions}) => {
+      globalThis.GhostIslandItemActions = actions;
       globalThis.fixtureItems = items;
       globalThis.fixtureRequests = [];
       globalThis.fixtureErrors = [];
@@ -85,7 +91,8 @@ export async function createCardInsertFixture(browser, {inventory = [CARD, ARMOR
       };
       addEventListener('error', event => globalThis.fixtureErrors.push(event.message));
       addEventListener('unhandledrejection', event => globalThis.fixtureErrors.push(String(event.reason)));
-    }, {items: inventory, commandIds: Array.from({length: 16}, () => randomUUID())});
+    }, {items: inventory, commandIds: Array.from({length: 16}, () => randomUUID()),
+      actions: extraItemAction ? itemActionsFrom([...COMMAND_TABLE, {method: 'POST', path: '/api/item-action', match: {action: extraItemAction}}]) : ITEM_ACTIONS});
     for (const name of resolveOrder(['state-delta-commands']))
       await page.addScriptTag({content: read(CORE_SCRIPTS[name].file)});
     await page.addScriptTag({content: read('item-optimistic.js')});
@@ -129,7 +136,7 @@ export async function createCardInsertFixture(browser, {inventory = [CARD, ARMOR
         // HTTP acceptance does not confirm an action. The real bus/state waiter settles from an injected push.
         return Promise.resolve({accepted: true});
       }
-      ${entrySource(mutation)}
+      ${await entrySource(mutation)}
       for (const item of inventoryItems) {
         const node = document.createElement('button');
         node.className = 'inventory-item';

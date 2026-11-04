@@ -31,8 +31,8 @@ test('card dialog → target emits exactly one card POST with source/target iden
     const {commandId, ...body} = request.body;
     assert.equal(typeof commandId, 'string');
     assert.ok(commandId.length > 0);
-    assert.deepEqual(body, {action: 'card', binId: 101, itemKey: 'card-4001', inventoryIndex: 3,
-      inventoryGeneration: 17, targetBinId: 202, targetItemKey: 'armor-2302', targetInventoryIndex: 8,
+    assert.deepEqual(body, {action: 'card', itemId: 4001, binId: 101, itemKey: 'card-4001', inventoryIndex: 3,
+      inventoryGeneration: 17, targetItemId: 2302, targetBinId: 202, targetItemKey: 'armor-2302', targetInventoryIndex: 8,
       characterId: 7, expectedRevision: 23});
   } finally { await fixture.close(); }
 });
@@ -256,6 +256,60 @@ test('matching Native confirmation waits for source consumption and target slot 
     assert.equal((await fixture.snapshot()).notice, '伺服器已確認卡片插入裝備');
   } finally { await fixture.close(); }
 });
+
+async function projectedAction(fixture) {
+  await fixture.page.locator('[data-item-key="armor-2302"]').evaluate(node => { node.dataset.action = 'inspect'; });
+  await fixture.doubleClick(ARMOR);
+  const result = await fixture.snapshot();
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.requests.length, 1, 'table addition must reach POST without editing a Web list');
+  assert.equal(result.requests[0].body.action, 'inspect');
+}
+
+test('new item action in command-table projection is automatically admitted by Web', {timeout: 30000}, async () => {
+  const fixture = await createCardInsertFixture(browser, {extraItemAction: 'inspect'});
+  try { await projectedAction(fixture); } finally { await fixture.close(); }
+});
+
+for (const action of ['service_card_synthesis', 'unregistered']) {
+  test(`unregistered item-route ${action} remains blocked`, {timeout: 30000}, async () => {
+    const fixture = await createCardInsertFixture(browser);
+    try {
+      await fixture.page.locator('[data-item-key="armor-2302"]').evaluate((node, value) => { node.dataset.action = value; }, action);
+      await fixture.doubleClick(ARMOR);
+      assert.equal((await fixture.snapshot()).requests.length, 0);
+      assert.equal((await fixture.snapshot()).notice, '此道具目前沒有可用操作');
+    } finally { await fixture.close(); }
+  });
+}
+
+for (const mutation of ['handwritten-actions', 'ignore-identity', 'ignore-command-id']) {
+  test(`mutation: ${mutation} is killed through the public card entry`, {timeout: 30000}, async t => {
+    async function check(fixture) {
+      if (mutation === 'handwritten-actions') return projectedAction(fixture);
+      if (mutation === 'ignore-identity') {
+        const card = {...CARD, itemKey: null, binId: null}, armor = {...ARMOR, itemKey: null, binId: null};
+        await fixture.doubleClick(card);
+        await fixture.push(null, [card, {...armor, itemId: 2304}]);
+        await fixture.choose();
+        assert.equal((await fixture.snapshot()).requests.length, 0, 'replacement must not receive the selected card');
+      } else {
+        const request = await cardRequest(fixture);
+        await fixture.push(null, [{...CARD, amount: 1}, {...ARMOR, cardIds: [4001, 0, 0, 0]}]);
+        assert.deepEqual((await fixture.snapshot()).observers, [request.body.commandId], 'both changes must still await this commandId');
+      }
+    }
+    const options = mutation === 'handwritten-actions' ? {extraItemAction: 'inspect'}
+      : mutation === 'ignore-identity' ? {inventory: [{...CARD, itemKey: null, binId: null}, {...ARMOR, itemKey: null, binId: null}]} : {};
+    const control = await createCardInsertFixture(browser, options);
+    try { await check(control); } finally { await control.close(); }
+    const mutant = await createCardInsertFixture(browser, {...options, mutation});
+    try {
+      await assert.rejects(() => check(mutant), error => error.code === 'ERR_ASSERTION');
+      t.diagnostic(`KILLED ${mutation}: public behavior assertion`);
+    } finally { await mutant.close(); }
+  });
+}
 
 // Both probes require their unmutated public behavior to pass first. A red baseline is not a killed mutant.
 // The coordinator runs these only after the product fix; all transforms affect loaded ASTs in memory.

@@ -137,6 +137,15 @@ export const COMMAND_TABLE = Object.freeze([
   row('char.release', 'POST', '/api/characters/release', null, 'native', 'release_agent', 'F023', 'J3', '11-17', [W, G, N, S, C], { stopFarm: true, routeSet: false }),
 ]);
 
+// The item-action form and handler share this projection, not a second action registry.
+// Match BOTH method and route: synthesis and other ownership commands are not item actions.
+export function itemActionsFrom(rows = COMMAND_TABLE) {
+  return Object.freeze([...new Set(rows
+    .filter(row => row.method === 'POST' && row.path === '/api/item-action')
+    .map(row => row.match?.action).filter(action => typeof action === 'string' && action.length > 0))]);
+}
+export const ITEM_ACTIONS = itemActionsFrom();
+
 export const WEB_OWN_ACTIONS = Object.freeze(COMMAND_TABLE.filter(row => row.kind === 'web' && row.protocol === 'web-own').flatMap(writeActionsOf));
 
 // The literal paths of POST command routes (rows with routeSet) and the two regexes isPlayerCommandRoute() also accepts.

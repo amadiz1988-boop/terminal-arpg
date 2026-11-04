@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { readDashboardTestFile as readFileSync } from './lib/dashboard-asset-version-test.mjs';
 import vm from 'node:vm';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
+import { ITEM_ACTIONS } from '../ops/ro-stack/command-table.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -46,7 +47,7 @@ function createHarness(app, { seed = 7 } = {}) {
   const pageSetTimeout = (fn, ms) => { if (ms === 7000) { const timer = { fn }; deadlines.add(timer); return timer; } return setTimeout(fn, ms); };
   const pageClearTimeout = (timer) => { if (!deadlines.delete(timer)) clearTimeout(timer); };
   const fireDeadlines = () => { const due = [...deadlines]; deadlines.clear(); for (const timer of due) timer.fn(); return due.length; };
-  const context = vm.createContext({ setTimeout: pageSetTimeout, clearTimeout: pageClearTimeout, performance, console, crypto,
+  const context = vm.createContext({ GhostIslandItemActions: Object.freeze([...ITEM_ACTIONS]), setTimeout: pageSetTimeout, clearTimeout: pageClearTimeout, performance, console, crypto,
     AbortController, structuredClone, globalThis: null });
   context.globalThis = context;
   loadDashboardCore({files: ['state-delta', 'state-delta-view', 'command-tracking', 'state-delta-commands'], autoRequires: false, context: context});

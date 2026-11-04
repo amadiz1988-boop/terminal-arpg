@@ -397,22 +397,27 @@
   // row says so), then the state wait continues with no timer, and a CONFIRMED row now ends it too ({confirmed}). The command
   // observer is released either way.
   async function raceItemCommand({ commandId, charId, pushed, onStatus = () => {}, isCurrent = () => true, limitMs = 7000,
-    bus = root.StateDelta.commands, signal = null }) {
+    bus = root.StateDelta.commands, signal = null, requireCommand = false }) {
     if (signal?.aborted) return {cancelled: true};
     if (!commandId) return { hit: await pushed(signal, limitMs) };
     const stop = root.CommandTracking.scope(signal);
-    let late = false, uncertain = false, confirmedRow = null, settleRow;
+    let late = false, uncertain = false, confirmedRow = null, stateHit = null, settleRow;
     const row = new Promise((resolve) => { settleRow = resolve; });
     const decide = (command) => {
       const outcome = bus.outcome(command);
       if (outcome === 'REJECTED' || outcome === 'UNKNOWN_CLOSED') settleRow({ rejected: command });
-      else if (outcome === 'CONFIRMED') { confirmedRow = command; if (late) settleRow({ confirmed: command }); }
+      else if (outcome === 'CONFIRMED') {
+        confirmedRow = command;
+        if (requireCommand ? stateHit : late) settleRow({confirmed: command, ...(requireCommand ? {hit: stateHit} : {})});
+      }
       else if (outcome === 'UNCERTAIN' && !uncertain) { uncertain = true; onStatus('UNCERTAIN'); }
     };
     void followResult(commandId, {bus, deadlineMs: null, charId, signal: stop.signal, isCurrent, onUpdate: decide, until: bus.isTerminal});
     const state = root.CommandTracking.pastDeadline(async (ms, active) => {
-      if (late && confirmedRow) return {confirmed: confirmedRow};
+      if (!requireCommand && late && confirmedRow) return {confirmed: confirmedRow};
       const hit = await pushed(active, ms);
+      stateHit = hit;
+      if (requireCommand && hit) return confirmedRow ? {hit, confirmed: confirmedRow} : new Promise(() => {});
       return hit ? {hit} : null;
     }, {timeoutMs: limitMs, signal: stop.signal, isCurrent, onDeadline: () => {
       late = true;

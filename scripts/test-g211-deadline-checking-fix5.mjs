@@ -14,6 +14,7 @@ import * as commandWait from '../ops/ro-stack/dashboard/command-wait.mjs';
 import { ServiceEntrySession } from '../ops/ro-stack/dashboard/service-entry-session.mjs';
 import { createHubReturn, HUB_RETURN_MESSAGES } from '../ops/ro-stack/dashboard/world-tree-return.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
+import { ITEM_ACTIONS } from '../ops/ro-stack/command-table.mjs';
 
 const dash = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const read = (name) => readFileSync(new URL(name, dash), 'utf8');
@@ -296,6 +297,7 @@ function itemHarness(inventory) {
   let handler = null, ids = 0;
   const posts = [];
   Object.assign(ctx, {
+    GhostIslandItemActions: Object.freeze([...ITEM_ACTIONS]),
     $: node, document: { addEventListener: (type, fn) => { if (type === 'dblclick') handler = fn; } },
     lastState: { character: { charId: 7 }, inventory, equipment: [] }, inventoryItems: [], inventoryLoading: false, inventoryItemClickTimer: null,
     optimisticItemActions: new Map(), pendingItemCommands: new Set(), pushedStateWaiters: new Set(), nonConsumableTravelItemIds: new Set(),

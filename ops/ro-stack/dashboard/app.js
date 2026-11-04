@@ -2125,6 +2125,10 @@ function hasInventoryIdentity(identity) {
 }
 function inventoryMatchesIdentity(entry, identity) {
   if (!entry || !identity) return false;
+  if (identity.itemId !== undefined) return Number(entry.itemId) === identity.itemId
+    && (entry.itemKey || '') === identity.itemKey
+    && (Number.isInteger(entry.binId) ? entry.binId : null) === identity.binId
+    && (Number.isInteger(entry.inventoryIndex) ? entry.inventoryIndex : null) === identity.inventoryIndex;
   if (identity.itemKey) return entry.itemKey === identity.itemKey;
   if (identity.inventoryIndex !== null && Number.isInteger(entry.inventoryIndex))
     return Number(entry.inventoryIndex) === identity.inventoryIndex;
@@ -2188,16 +2192,18 @@ function compatibleCardTargets(cardItem) {
 
 function closeCardMergeDialog({ restoreFocus = true, clearSelection = true } = {}) {
   const dialog = $('#cardMergeDialog');
-  if (!dialog || dialog.classList.contains('hidden')) return;
+  if (!dialog) return;
+  const wasVisible = !dialog.classList.contains('hidden');
   dialog.classList.add('hidden');
   if (clearSelection) {
+    dialog.cardIntent = null;
     selectedCardBinId = null;
     selectedCardItemKey = null;
     selectedCardInventoryIndex = null;
     document.querySelectorAll('.inventory-item.card-selected')
       .forEach((entry) => entry.classList.remove('card-selected'));
   }
-  if (restoreFocus && cardMergeReturnFocus instanceof HTMLElement)
+  if (wasVisible && restoreFocus && cardMergeReturnFocus instanceof HTMLElement)
     cardMergeReturnFocus.focus({ preventScroll: true });
   cardMergeReturnFocus = null;
 }
@@ -2212,6 +2218,7 @@ function openCardMergeDialog(cardNode) {
     setItemActionNotice('遊戲伺服器尚未同步此卡片');
     return;
   }
+  const sourceIdentity = Object.freeze({...inventoryIdentityOf(cardItem), itemId: Number(cardItem.itemId)});
   const resolvedCard = window.roAssetResolver?.resolveItemAsset(cardItem);
   selectedCardBinId = identity.binId;
   selectedCardItemKey = identity.itemKey;
@@ -2234,19 +2241,27 @@ function openCardMergeDialog(cardNode) {
       meta.textContent = `可用插槽 ${availableSlots}／${slots}`;
       copy.append(name, meta);
       button.append(copy);
+      const targetIdentity = Object.freeze({...inventoryIdentityOf(item), itemId: Number(item.itemId)});
+      const beforeSlots = Object.freeze([...(item.cardIds ?? [])]);
       button.addEventListener('click', () => {
-        closeCardMergeDialog({ restoreFocus: false, clearSelection: false });
-        const targetIdentity = inventoryIdentityOf(item);
+        const current = lastState?.inventory ?? [];
+        if (!current.some(entry => inventoryMatchesIdentity(entry, sourceIdentity))
+          || !current.some(entry => inventoryMatchesIdentity(entry, targetIdentity))) {
+          closeCardMergeDialog({restoreFocus: false});
+          setItemActionNotice('道具資料已更新，請重新選擇卡片');
+          return;
+        }
         const target = [...document.querySelectorAll('.inventory-item[data-category="equipment"]')]
-          .find((node) => inventoryMatchesIdentity(nodeInventoryIdentity(node), targetIdentity));
+          .find((node) => inventoryMatchesIdentity(nodeInventoryIdentity(node), inventoryIdentityOf(item)));
         if (!target) {
-          selectedCardBinId = null;
-          selectedCardItemKey = null;
-          selectedCardInventoryIndex = null;
+          closeCardMergeDialog({restoreFocus: false});
           setItemActionNotice('裝備資料已更新，請重新選擇卡片');
           return;
         }
+        $('#cardMergeDialog').cardIntent = Object.freeze({source: sourceIdentity, target: targetIdentity, beforeSlots});
+        closeCardMergeDialog({ restoreFocus: false, clearSelection: false });
         target.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+        if (!pendingItemCommands.has(inventoryIdentityKey(sourceIdentity))) closeCardMergeDialog({restoreFocus: false});
       });
       return button;
     }) : [Object.assign(document.createElement('p'), {
@@ -8027,6 +8042,7 @@ async function enter(latencyTrace = null, autoEnter = false, intent = beginClass
   paintLoginServerStatus(health.ok === true);
   applyObservationPolicy(session.observationPolicy);
   authenticated = Boolean(session.account);
+  globalThis.GhostIslandItemActions = Object.freeze(session.itemActions ?? []);
   applyWebExperienceTelemetry(session.webExperienceTelemetry);
   syncSupportDebugBanner(session.supportSession);
   let returnNotice = oauthReturnNotice();
@@ -10178,6 +10194,7 @@ function setItemActionNotice(message) {
   $('#equipmentItemNotice').textContent = message;
 }
 async function confirmItemAction(action, trackedIdentity, before, experienceTrace = null, optimisticKey = null, commandId = null) {
+  const cardIntent = before?.cardIntent ?? null;
   const beforePosition = authoritativePositionOf(lastState?.derived);
   const nonConsumableTravelItem =
     action === 'use' && nonConsumableTravelItemIds.has(Number(before?.itemId));
@@ -10185,6 +10202,7 @@ async function confirmItemAction(action, trackedIdentity, before, experienceTrac
   // Native fields / command rows settle; the deadline changes feedback, not the outcome.
   const settled = await globalThis.StateDelta.raceItemCommand({
     commandId,
+    requireCommand: action === 'card',
     charId,
     isCurrent: scope.isCurrent, signal: scope.signal,
     onStatus: (status) => {
@@ -10196,9 +10214,13 @@ async function confirmItemAction(action, trackedIdentity, before, experienceTrac
     const entry = (lastState?.inventory ?? []).find((candidate) =>
       inventoryMatchesIdentity(candidate, trackedIdentity)) ?? null;
     const afterPosition = authoritativePositionOf(live);
+    const target = cardIntent && (lastState?.inventory ?? []).find(candidate =>
+      inventoryMatchesIdentity(candidate, cardIntent.target));
+    const slotFilled = cardIntent?.beforeSlots.some((id, index) => Number(id) === 0
+      && Number(target?.cardIds?.[index]) === cardIntent.source.itemId);
     const done =
       action === 'card'
-        ? !entry || Number(entry.amount) < Number(before?.amount ?? 0)
+        ? slotFilled && (!entry || Number(entry.amount) < Number(before?.amount ?? 0))
         : action === 'equip'
           ? entry?.equipped === true
           : action === 'unequip'
@@ -10264,11 +10286,7 @@ async function confirmItemAction(action, trackedIdentity, before, experienceTrac
   );
   if (action === 'card' && (confirmed || refusal)
     && inventoryIdentityKey(selectedCardIdentity()) === inventoryIdentityKey(trackedIdentity)) {
-    selectedCardBinId = null;
-    selectedCardItemKey = null;
-    selectedCardInventoryIndex = null;
-    document.querySelectorAll('.inventory-item.card-selected')
-      .forEach((entry) => entry.classList.remove('card-selected'));
+    closeCardMergeDialog({restoreFocus: false});
   }
   if (!confirmed && optimisticKey) optimisticItemActions.delete(optimisticKey);
   return confirmed;
@@ -10307,12 +10325,20 @@ document.addEventListener('dblclick', async (event) => {
     && hasInventoryIdentity(cardIdentity)
     && item.dataset.category === 'equipment')
     action = 'card';
-  if (!['use', 'equip', 'unequip', 'card'].includes(action)) {
+  if (!globalThis.GhostIslandItemActions?.includes(action)) {
     item.classList.remove('pending');
     setItemActionNotice('此道具目前沒有可用操作');
     return;
   }
-  const trackedIdentity = action === 'card' ? cardIdentity : identity;
+  const cardIntent = action === 'card' ? $('#cardMergeDialog')?.cardIntent : null;
+  const trackedIdentity = cardIntent?.source ?? (action === 'card' ? cardIdentity : identity);
+  if (action === 'card' && (!cardIntent || ![cardIntent.source, cardIntent.target].every(wanted =>
+    (lastState?.inventory ?? []).some(entry => inventoryMatchesIdentity(entry, wanted))))) {
+    closeCardMergeDialog({restoreFocus: false});
+    item.classList.remove('pending');
+    setItemActionNotice('道具資料已更新，請重新選擇卡片');
+    return;
+  }
   const pendingKey = inventoryIdentityKey(trackedIdentity);
   appCommandScope(Number(lastState?.character?.charId));
   if (pendingItemCommands.has(pendingKey) || appCommandLaneFull()) {
@@ -10330,8 +10356,8 @@ document.addEventListener('dblclick', async (event) => {
       )
     : null;
   markExperienceRequest(experience);
-  const before = inventoryItems.find((entry) =>
-    inventoryMatchesIdentity(entry, trackedIdentity));
+  const beforeItem = inventoryItems.find((entry) => inventoryMatchesIdentity(entry, trackedIdentity));
+  const before = cardIntent ? {...beforeItem, cardIntent} : beforeItem;
   // W2 fix5 (審查 MAJOR-2): a refused or failed action withdraws only its own projection. Every slot shows the pushed state
   // (lastState.inventory, which may have moved on while it waited) with the other pending actions still projected on top; no
   // click-time snapshot is restored and nothing is read.
@@ -10372,16 +10398,18 @@ document.addEventListener('dblclick', async (event) => {
       latencyTrace: experience,
       body: JSON.stringify({
         action,
+        itemId: cardIntent?.source.itemId,
         binId: trackedIdentity.binId,
         itemKey: trackedIdentity.itemKey,
         inventoryIndex: trackedIdentity.inventoryIndex ?? undefined,
         inventoryGeneration: Number.isInteger(before?.inventoryGeneration)
           ? before.inventoryGeneration
           : undefined,
-        targetBinId: action === 'card' ? identity.binId : undefined,
-        targetItemKey: action === 'card' ? identity.itemKey : undefined,
+        targetItemId: cardIntent?.target.itemId,
+        targetBinId: cardIntent?.target.binId,
+        targetItemKey: cardIntent?.target.itemKey,
         targetInventoryIndex: action === 'card'
-          ? (identity.inventoryIndex ?? undefined)
+          ? (cardIntent?.target.inventoryIndex ?? undefined)
           : undefined,
         ...itemCommand,
       }),

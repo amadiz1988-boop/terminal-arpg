@@ -122,7 +122,7 @@ for (const moved of ['source', 'target']) test(`POST refuses a ${moved} moved to
   try {
     const reply = await f.post(body);
     assert.equal(reply.status, 409, JSON.stringify(reply.body));
-    assert.equal(reply.body.reasonCode, 'INVENTORY_IDENTITY_CHANGED');
+    assert.equal(reply.body.reasonCode, 'INVENTORY_IDENTITY_MISMATCH');
     assert.match(reply.body.message, /重新選擇/);
     assert.deepEqual(f.queued, []);
   } finally {await f.close();}
