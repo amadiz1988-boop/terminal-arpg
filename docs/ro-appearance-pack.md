@@ -119,7 +119,7 @@ requestAnimationFrame(() => {
 await actor.destroy();
 ```
 
-合成圖以 (action,dir,frame) 快取在主執行緒；第一次要某個 action 時整個 action 預取，要求的那格最先。沒拿到時 `hit:false`、畫面保留上一格；缺件在 `error` 回報且不每幀重試。預設留 4 組 action，淘汰整組只送一則 release。lease 記在 worker 同一本 96 MiB 帳。`loader.scene` 與 `createRawAppearanceScene` 每次都是 worker 來回，只給預覽／單張用。
+合成圖以 (action,dir,frame) 快取在主執行緒；第一次要某個 action 時整個 action 預取，要求的那格最先。沒拿到時 `hit:false`、畫面保留上一格；缺件在 `error` 回報且不每幀重試。預設留 4 組 action，淘汰整組只送一則 release，且排在瀏覽器閒置時做，不佔畫格。lease 記在 worker 同一本 96 MiB 帳。`loader.scene` 與 `createRawAppearanceScene` 每次都是 worker 來回，只給預覽／單張用。
 
 ACT 邊界照原廠 `Loaders/Action.js`：動作數不設上限，宣告數量 × 每筆最小 4 bytes 不得超過剩餘 bytes。圖層照 `Renderer/Entity/EntityRender.js:1066–1092`：index<0 或 SPR 沒有該格時跳過該層、其他層照畫；`-1` 以外的跳過數記在 `inspectRawAct().skippedLayers`、`scene.skippedLayers`、`snapshot().skippedLayers`。
 

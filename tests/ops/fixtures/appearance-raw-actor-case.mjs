@@ -42,7 +42,7 @@ export async function actorAssertions() {
   assert.equal(loader.calls.length,3,'cached frames never round-trip to the worker');assert.deepEqual(loader.released,[],'no per-frame release');
   assert.equal(actor.update({action:'ATTACK1',dir:5,frame:99}).hit,true);actor.draw();assert.equal(ctx.drawn.at(-1).id,'ATTACK1/5/2/r0','frames past the end clamp');
   assert.deepEqual(actor.snapshot(),{hits:91,misses:1,rpcs:3,actions:1});
-  const onScreen=loader.batches.length;await actor.destroy();assert.equal(loader.released.length,3);assert.equal(loader.batches.length,onScreen+1);assert.equal(actor.draw(),false);
+  await actor.destroy();assert.equal(loader.released.length,3);assert.deepEqual(loader.batches,[3],'destroy releases at once in one RPC');assert.equal(actor.draw(),false);
 
   // Action change: the previous frame stays on screen until the new one exists.
   loader=scriptedLoader({autoPass:false});ctx=fakeContext();actor=createRawAppearanceActor({loader,ctx,...appearance});
@@ -57,6 +57,15 @@ export async function actorAssertions() {
   const beforeReturn=loader.calls.length;assert.equal(actor.update({action:'ATTACK1',dir:0,frame:2}).hit,true);assert.equal(loader.calls.length,beforeReturn,'returning to a cached action needs no RPC');
   await actor.destroy();
 
+  // A whole evicted action is one release RPC, sent after the frame that evicted it.
+  loader=scriptedLoader();ctx=fakeContext();actor=createRawAppearanceActor({loader,ctx,...appearance,maxActions:1});
+  actor.update({action:'HURT',dir:0,frame:0});await actor.settled();actor.update({action:'HURT',dir:0,frame:0});
+  actor.update({action:'ATTACK1',dir:0,frame:0});await actor.settled();actor.update({action:'ATTACK1',dir:0,frame:0});await flush();
+  loader.batches.length=0;loader.released.length=0;actor.update({action:'SKILL',dir:0,frame:0});
+  assert.deepEqual(loader.released,[],'closing bitmaps waits until after the frame');await flush();
+  assert.deepEqual(loader.batches,[2],'off-screen frames of the evicted action share one release');
+  await actor.destroy();
+
   // LRU releases evicted actions, but never closes the bitmap still on screen.
   loader=scriptedLoader();ctx=fakeContext();actor=createRawAppearanceActor({loader,ctx,...appearance,maxActions:2});
   actor.update({action:'HURT',dir:0,frame:0});await actor.settled();actor.update({action:'HURT',dir:0,frame:0});actor.draw();
@@ -66,7 +75,7 @@ export async function actorAssertions() {
   assert.deepEqual(loader.batches,[1],'an evicted action is one release RPC');
   assert.equal(actor.draw(),true);assert.equal(ctx.drawn.at(-1).id,'HURT/0/0/r0','evicted on-screen frame still draws');
   await actor.settled();assert.equal(actor.update({action:'DIE',dir:0,frame:0}).hit,true);
-  assert.deepEqual(loader.released,['HURT/0/1/r0','HURT/0/0/r0'],'on-screen frame released once replaced');
+  await flush();assert.deepEqual(loader.released,['HURT/0/1/r0','HURT/0/0/r0'],'on-screen frame released once replaced');
   assert.equal(actor.snapshot().actions,2);
   await actor.destroy();
 
@@ -75,7 +84,7 @@ export async function actorAssertions() {
   loader.setPalette(1);actor.update({action:'HURT',dir:0,frame:0});await actor.settled();actor.update({action:'HURT',dir:0,frame:0});actor.draw();
   assert.equal(ctx.drawn.at(-1).id,'HURT/0/0/r0');loader.setPalette(0);loader.finishPalette();await flush();await actor.settled();
   assert.equal(actor.draw(),true);assert.equal(ctx.drawn.at(-1).id,'HURT/0/0/r0','old raster stays until update swaps');
-  assert.equal(actor.update({action:'HURT',dir:0,frame:0}).hit,true);actor.draw();assert.equal(ctx.drawn.at(-1).id,'HURT/0/0/r1','palette revision reaches the screen');
+  assert.equal(actor.update({action:'HURT',dir:0,frame:0}).hit,true);actor.draw();assert.equal(ctx.drawn.at(-1).id,'HURT/0/0/r1','palette revision reaches the screen');await flush();
   assert(loader.released.includes('HURT/0/1/r0')&&loader.released.includes('HURT/0/0/r0'),'superseded rasters are released');
   await actor.destroy();
 

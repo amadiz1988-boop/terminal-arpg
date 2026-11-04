@@ -51,8 +51,10 @@ export function createRawAppearanceScene({loader,canvas}={}) {
 export function createRawAppearanceActor({loader,ctx,parts,appearanceHash,maxActions=4}={}) {
   const sets=new Map();let current=null,active=null,destroyed=false,hits=0,misses=0,rpcs=0,watching=false;
   function releasable(scene){if(scene===current){scene.orphan=true;return false;}return true;}
-  function drop(scene){if(releasable(scene))loader.release(scene).catch(()=>{});}
-  function closeSet(set){set.dead=true;const scenes=[...set.frames.values()].filter(releasable);set.frames.clear();if(scenes.length)loader.releaseAll(scenes).catch(()=>{});}
+  // Closing bitmaps is the slowest thing an actor does, and nothing waits on it: never inside the frame.
+  function free(scenes){const run=()=>{loader.releaseAll(scenes).catch(()=>{});};if(globalThis.requestIdleCallback)requestIdleCallback(run,{timeout:250});else queueMicrotask(run);}
+  function drop(scene){if(releasable(scene))free([scene]);}
+  function closeSet(set){set.dead=true;const scenes=[...set.frames.values()].filter(releasable);set.frames.clear();if(scenes.length)free(scenes);}
   function watchPalette(revision){
     if(watching)return;watching=true;
     loader.readyPalettes().then(ready=>{
@@ -86,7 +88,7 @@ export function createRawAppearanceActor({loader,ctx,parts,appearanceHash,maxAct
       }
       active=set;
       const scene=set.count?set.frames.get(Math.min(frame,set.count-1)):null;
-      if(scene){hits++;if(scene!==current){const old=current;current=scene;if(old?.orphan)loader.release(old).catch(()=>{});}}
+      if(scene){hits++;if(scene!==current){const old=current;current=scene;if(old?.orphan)free([old]);}}
       else misses++;
       return {hit:Boolean(scene),count:set.count,error:set.error?.message??null};
     },
@@ -97,8 +99,8 @@ export function createRawAppearanceActor({loader,ctx,parts,appearanceHash,maxAct
     async settled(){await Promise.all([...sets.values()].map(set=>set.task));},
     snapshot:()=>({hits,misses,rpcs,actions:sets.size}),
     async destroy(){
-      destroyed=true;const old=current;current=null;
-      for(const set of sets.values())closeSet(set);sets.clear();active=null;
-      if(old?.orphan)await loader.release(old).catch(()=>{});
+      destroyed=true;const scenes=[];if(current?.orphan)scenes.push(current);current=null;
+      for(const set of sets.values()){set.dead=true;scenes.push(...set.frames.values());set.frames.clear();}sets.clear();active=null;
+      await loader.releaseAll(scenes).catch(()=>{});
     } };
 }
