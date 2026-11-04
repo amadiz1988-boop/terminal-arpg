@@ -264,6 +264,7 @@ const browserFiles = [
   "krm-frozen.css",
   "lobby-eye.mjs",
   "lobby-npc-registry.mjs",
+  "lobby-rotate-diag.mjs",
   "lobby-showcase-layout.json",
   "lobby-stage.css",
   "lobby-stage.mjs",

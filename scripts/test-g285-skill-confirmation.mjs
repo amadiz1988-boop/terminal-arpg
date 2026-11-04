@@ -45,7 +45,6 @@ function rig() {
     skillPoint: 3, skills: [{ id: 1, level: 1 }], skillAutomation: {} } };
     const pendingItemCommands = new Map(), optimisticItemActions = new Map();
     ${between('const statCommandQueue = [];', '\nfunction trackStatIntent(')}
-    ${fn('awaitPushed')}
     ${between("$('#skillList').onclick =", "$('#firstJobChoices').onclick")}
     this.state = () => lastState;
     this.projections = skillCommandProjections;

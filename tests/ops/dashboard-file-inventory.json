@@ -448,6 +448,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "lobby-rotate-diag.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "lobby-stage.css",
     "kind": "前端需要"
   },

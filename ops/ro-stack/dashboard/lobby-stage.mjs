@@ -13,6 +13,7 @@
 // No audio: background music follows the map (setMusicContext), the lobby never touches it.
 import { canonicalId, listGroups, pick } from './lobby-npc-registry.mjs';
 import {lobbyEye} from './lobby-eye.mjs';
+import { watchLobbyRotation } from './lobby-rotate-diag.mjs';
 
 const KEY = 'ghost-island.lobby-showcase.v1';
 const DEFAULT = 'rotate'; // nothing chosen: the registry's own default (pick('rotate'))
@@ -229,6 +230,7 @@ function watchListContrast(list, getStage) {
 export function mountLobbyStage(panel) {
   const game = panel.closest('#game') ?? document.getElementById('game');
   const body = document.body;
+  const rotateDiag = watchLobbyRotation(panel);
   let choice = readChoice(), stage = null, ui = null, handle = null, run = 0, groups = null, view = [], stopContrast = null, eye = null;
 
   const releaseFilm = () => { run++; handle?.dispose(); handle = null; body.classList.remove('lobby-shock-back'); };
@@ -428,6 +430,7 @@ export function mountLobbyStage(panel) {
   const unmount = () => {
     releaseFilm();
     eye?.dispose(); eye = null;
+    rotateDiag.clear();
     stopContrast?.(); stopContrast = null;
     document.removeEventListener('click', onOutside);
     stage.remove(); ui.bar.remove(); stage = ui = null; view = [];
@@ -442,7 +445,7 @@ export function mountLobbyStage(panel) {
   watcher.observe(body, {subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'hidden', 'open', 'inert', 'data-dock', 'style']});
   document.addEventListener('visibilitychange', sync);
   sync();
-  return { get stage() { return stage; }, dispose: () => { watcher.disconnect(); document.removeEventListener('visibilitychange', sync); if (stage) unmount(); } };
+  return { get stage() { return stage; }, dispose: () => { rotateDiag.dispose(); watcher.disconnect(); document.removeEventListener('visibilitychange', sync); if (stage) unmount(); } };
 }
 const panel = typeof document === 'undefined' ? null : document.getElementById('lobby');
 if (panel) mountLobbyStage(panel);
