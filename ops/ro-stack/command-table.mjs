@@ -18,6 +18,7 @@
 //   later than all of them (slack). A row may name another pack for a reason (`reasonOwner`, with a `why`): RETIRE rows (the route
 //   is deleted, every reason goes with it) and the three hunt rows (Native farm_go stops first, W-HUNT admits with 0 SQL).
 //   PACKAGE_DUE only moves earlier; a delay needs `extendedBy` (a DECISIONS card, once per pack) - the ratchet checks it.
+//   D62 extends W-HUNT and its three rows once to 2026-11-17; W-GATE stays due 2026-11-06.
 // film (control ruling 2, DECISIONS "g211-plan-fix 待裁 11 件" no. 1 and 2): ONE start signal for the travel film: the marker stage 'travel'. 'travel' = this
 //   command has a film. While the command is not terminal the marker rides in the pushed result frame (command.stage === 'travel', ACCEPTED or
 //   CONFIRMED, never the 202). service_enter that has to move is a travel too (entryMode is only window data). null = no film.
@@ -45,10 +46,10 @@ const OWNERSHIP = '/api/ro/agents/:id/ownership/commands';
 // Pack due dates: MASTER-PLAN §5.2 (B) column, 2026 (D13=C makes them an order, CI needs a date). Only moves earlier; a delay is
 // `{ due, extendedBy: '<DECISIONS card>' }`, once per pack.
 export const PACKAGE_DUE = Object.freeze(Object.fromEntries(Object.entries({
-  'TT-N': '2026-10-29', 'W2-F': '2026-10-30', 'N-SKILLCFG': '2026-10-30', 'W-ADMIT': '2026-10-30', 'N-RESULT': '2026-11-02', 'W-HUNT': '2026-11-03', RETIRE: '2026-11-03',
+  'TT-N': '2026-10-29', 'W2-F': '2026-10-30', 'N-SKILLCFG': '2026-10-30', 'W-ADMIT': '2026-10-30', 'N-RESULT': '2026-11-02', 'W-HUNT': { due: '2026-11-17', extendedBy: 'D62' }, RETIRE: '2026-11-03',
   'W-GATE': '2026-11-06', J2: '2026-11-10', 'W-RESULT': '2026-11-10', 'W-RESULT-a': '2026-11-10', 'N-PREFIX': '2026-11-12', 'W6-B': '2026-11-13',
   J1: '2026-11-17', J3: '2026-11-17', J4: '2026-11-27',
-}).map(([pack, due]) => [pack, Object.freeze({ due })])));
+}).map(([pack, due]) => [pack, Object.freeze(typeof due === 'string' ? { due } : due)])));
 // Which pack removes a reason (waits-native: the pack that rewrites the handler = the row's own pack, so it is not listed).
 export const REASON_OWNER = Object.freeze({
   'reads-world': 'W-GATE', 'not-gated': 'W-GATE', 'no-native-result': 'N-RESULT', 'stop-first-in-web': 'N-PREFIX',
@@ -105,12 +106,12 @@ export const COMMAND_TABLE = Object.freeze([
   row('stat.allocate', 'POST', '/api/status-point', null, 'native', 'allocate_stat_point', 'F040', 'J1', '11-17', [G, N], { cells: ['stat', 'statusPoint'] }),
   row('skill.allocate', 'POST', '/api/skill-point', null, 'native', 'allocate_skill_point', 'F050', 'J1', '11-17', [G, N], { cells: ['skillPoints', 'skills'] }),
   row('supply.cycle', 'POST', '/api/supply-cycle', null, 'native', 'configure_supply_policy', 'F108', 'J3', '11-17', [G, N], { cells: ['supplyRules', 'supplyForm'] }),
-  row('hunt.target', 'POST', '/api/grind-target', null, 'native', 'world_map_teleport', 'F102', 'W-HUNT', '11-06', [G, N], { ...HUNT, cells: ['grind'] }),
-  row('travel.town', 'POST', '/api/world-map-teleport', null, 'native', 'world_map_teleport', 'F101', 'W-HUNT', '11-06', [G, N], { ...HUNT, cells: ['location', 'minimap'] }),
+  row('hunt.target', 'POST', '/api/grind-target', null, 'native', 'world_map_teleport', 'F102', 'W-HUNT', '11-17', [G, N], { ...HUNT, cells: ['grind'] }),
+  row('travel.town', 'POST', '/api/world-map-teleport', null, 'native', 'world_map_teleport', 'F101', 'W-HUNT', '11-17', [G, N], { ...HUNT, cells: ['location', 'minimap'] }),
   row('job.first', 'POST', '/api/job-change', null, 'native', 'talk_to_npc', 'F090', 'J3', '11-17', [G, N], { cells: ['jobChange'] }),
   row('npc.dialog', 'POST', '/api/npc-dialog', null, 'native', 'talk_to_npc', 'F099', 'J3', '11-17', [G, N]),
   row('char.reset', 'POST', '/api/character-reset', null, 'native', 'reset_character_stat', 'F043', 'J1', '11-17', [W, G, N, S], { stopFarm: true, cells: ['stat', 'statusPoint', 'skills'] }),
-  row('farm.start', 'POST', '/api/automation', { action: 'start' }, 'native', 'hunt', 'F110', 'W-HUNT', '11-06', [W, R, G], { ...HUNT_READS, cells: ['automation', 'afk'] }),
+  row('farm.start', 'POST', '/api/automation', { action: 'start' }, 'native', 'hunt', 'F110', 'W-HUNT', '11-17', [W, R, G], { ...HUNT_READS, cells: ['automation', 'afk'] }),
   row('farm.stop', 'POST', '/api/automation', { action: 'stop' }, 'native', 'stop_farm', 'F110', 'J3', '11-17', [W, R, G, N], { cells: ['automation', 'afk'] }),
   row('gacha.draw', 'POST', '/api/gacha/draw', null, 'native', 'service_gacha_draw', 'F093', 'J2', '11-10', [G, N], { entry: GACHA_HANDLER, cells: ['inv'] }),
   row('gacha.redeem', 'POST', '/api/gacha/redeem', null, 'native', 'service_gacha_redeem', 'F093', 'J2', '11-10', [G, N], { entry: GACHA_HANDLER, cells: ['inv'] }),
