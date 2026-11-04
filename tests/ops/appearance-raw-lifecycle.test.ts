@@ -12,6 +12,8 @@ for(const [name,url,fn] of [
   ['partial stage budget failure closes each incoming bitmap once and preserves base',actor,'stageFailureAssertions'],
   ['immediate dispose and init transport failures observe rejected initialization',actor,'initAssertions'],
   ['new base and optimized pages are warmed once before first display and shared pages are not redrawn',actor,'warmupAssertions'],
+  ['R8 P1 P1b FIFO admission waits for reservations instead of false budget errors',actor,'concurrentReservationAssertions'],
+  ['R8 P2 in-flight reservations never discard optimized heads',actor,'concurrentHeadAssertions'],
   ['prepared actor uses neither task scheduler nor MessageChannel',new URL('./fixtures/appearance-raw-r6c-case.mjs',import.meta.url).href,'r7NoTaskAssertions'],
 ])it(name,()=>{
   const script=`const fixture=await import(${JSON.stringify(url)});await fixture[${JSON.stringify(fn)}]();console.log('ASSERTIONS_PASS');`;

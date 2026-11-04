@@ -150,3 +150,44 @@ export async function initAssertions(){
   }
 }
 export const r6F2Assertions=async()=>{await lifecycleAssertions();await sharingAssertions();await inFlightSharingAssertions();await lateAssertions();};
+
+// R8: the transport only supplies authored stages; admission and ownership are the real loader.
+export function r8Harness({pageCount=1,pageBytes=1048576,optimize=false,automatic=true,autoCollect=false,now=()=>0}={}){
+  scriptedWorker({automatic:false});
+  const images=[],requests=[];
+  const worker={postMessage(request){
+    if(request.method==='init')queueMicrotask(()=>this.onmessage({data:{id:request.id,value:true}}));
+    else if(request.method==='buildLook'){requests.push(request);if(automatic)queueMicrotask(()=>{stage(request);if(optimize)stage(request,'optimized',1);finish(request);});}
+  },terminate(){}};
+  function stage(request,kind='base',count=pageCount,bytes=pageBytes,keys){
+    keys??=Array.from({length:count},(_,i)=>(kind==='base'?'component:':'head:')+request.args.appearanceHash+':'+i);
+    const incoming=keys.map(key=>{const image={id:key,closed:0,close(){this.closed++;}};images.push(image);return {key,image,width:512,height:512,bytes};});
+    worker.onmessage({data:{id:request.id,stage:{stage:kind,pageKeys:keys,pages:incoming,program:simpleProgram(),paletteRevision:0,palettePending:0,paletteKeys:[]}}});return incoming;
+  }
+  function finish(request,error){worker.onmessage({data:{id:request.id,...(error?{error}:{value:{workerPeakBytes:0}})}});}
+  const loader=createRawAppearanceLoader({rootUrl:'https://fixture.invalid/root.aaaaaaaaaaaaaaaa.json',workerFactory:()=>worker,autoCollect,now});
+  const look=n=>({...appearance,appearanceHash:n.toString(16).padStart(16,'0')});
+  return {worker,loader,look,images,requests,stage,finish};
+}
+export async function concurrentReservationAssertions(cases=[[3,1],[4,10]]){
+  for(const [count,pageCount] of cases){
+    const h=r8Harness({pageCount});
+    try{
+      const results=await Promise.all(Array.from({length:count},(_,i)=>h.loader.prepare(h.look(i)).then(async row=>{await row.settled;return 'ok';},error=>error.message)));
+      assert.deepEqual(results,Array(count).fill('ok'),'in-flight reservations are queued, not reported as MEMORY_BUDGET');
+      assert.deepEqual(h.requests.map(r=>r.args.appearanceHash),Array.from({length:count},(_,i)=>h.look(i).appearanceHash),'build admission is FIFO');
+      assert.equal(h.loader.snapshot().pages,count*pageCount);assert.ok(h.loader.snapshot().peakBytes<=96*1048576);
+    }finally{h.loader.dispose();}
+  }
+}
+export async function concurrentHeadAssertions(){
+  const h=r8Harness({optimize:true});
+  try{
+    const row=await h.loader.prepare(h.look(0));await row.settled;h.loader.retain(row);
+    assert.equal(row.current.stage,'optimized');
+    const b=h.loader.prepare(h.look(1)),c=h.loader.prepare(h.look(2));await flush();
+    assert.equal(row.current.stage,'optimized','in-flight reservations are not real pressure on optional head pages');
+    const rows=await Promise.all([b,c]);await Promise.all(rows.map(r=>r.settled));
+    assert.equal(row.current.stage,'optimized');assert.equal(h.images.find(i=>i.id==='head:'+h.look(0).appearanceHash+':0').closed,0);
+  }finally{h.loader.dispose();}
+}
