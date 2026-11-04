@@ -8,7 +8,7 @@ async function noKafra(page: Page) {
   await openFolders(page);
   assert.deepEqual(await page.locator('.lobby-item-label').allTextContents(), ['美容', '組隊（即將開放）', '守護神（即將開放）']);
   assert.deepEqual(await page.locator('.lobby-item[data-group]').evaluateAll(nodes => nodes.map(node => (node as HTMLElement).dataset.group)), ['draconia', 'dracolina', 'guardians']);
-  const ids = await page.evaluate(`(async () => (await (await import('/lobby-npc-registry.mjs')).listGroups()).flatMap(group => group.versions.map(version => version.id)))()`);
+  const ids = await page.evaluate<string[]>(`(async () => (await (await import('/lobby-npc-registry.mjs')).listGroups()).flatMap(group => group.versions.map(version => version.id)))()`);
   assert.ok(ids.length > 0, 'the remaining listed versions load');
   assert.ok(ids.every((id: string) => !id.startsWith('kafra:')), 'unlisted Kafra films are not in the available pool');
 }
@@ -23,7 +23,7 @@ it.each([
 ])('a saved Kafra choice falls back to the existing default without breaking the lobby: %j', async saved => {
   await withFolderLobby(async (page: Page) => {
     await noKafra(page);
-    const result = await page.evaluate(`(async () => {
+    const result = await page.evaluate<{shown?: string; fallback?: string; kafra?: string}>(`(async () => {
       const registry = await import('/lobby-npc-registry.mjs');
       const fallback = await registry.pick('rotate');
       const kafra = await registry.pick('kafra:k01');
@@ -33,7 +33,10 @@ it.each([
     assert.equal(result.shown, result.fallback, 'unlisted saved id reads as nothing chosen at stage selection');
     assert.equal(result.kafra, 'kafra:k01', 'the original explicit pick id remains available');
     assert.deepEqual(JSON.parse((await page.evaluate(key => localStorage.getItem(key), CHOICE_KEY))!), saved, 'fallback does not erase the saved preference');
-  }, {saved});
+  }, {
+    // The JS fixture infers required mode/off from its default; legacy stored records omit them.
+    saved: saved as {mode: string; sin: string; off: string[]},
+  });
 }, 120000);
 
 it('kills restoring Kafra to the first-layer list in memory', async () => {
