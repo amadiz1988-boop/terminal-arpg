@@ -31,7 +31,7 @@ export function sampleOdinScene(state,t,heroId) {
 }
 // D2 builder schema is rects[direction][frame], delayMs[direction]. Freeze non-idle actions.
 export function monsterFrame(monster,motion,t,dir=2) {
-  const action=monster?.actions?.[motion.action];
+  const action=monster?.actions?.[motion.action] ?? (motion.action==='skill' ? monster?.actions?.attack : null);
   const frames=action?.rects?.[dir];
   if (!frames?.length) return null;
   const n=Math.floor(Math.max(0,t-motion.t)/Math.max(1,motion.speed || action.delayMs?.[dir] || 100));
