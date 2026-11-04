@@ -161,8 +161,8 @@
       }
       out.inventoryGeneration = f.inv.gen;
       out.inventory = [...slots.values()].map(item => ({ ...item, inventoryGeneration: f.inv.gen }));
-      derived.inventory = out.inventory;
-      derived.inventoryGeneration = f.inv.gen;
+      derived.inventory = out.inventory; derived.inventoryGeneration = f.inv.gen;
+      derived.gachaTokens = out.inventory.reduce((total, item) => total + (Number(item.itemId) === 60000 ? Number(item.amount) : 0), 0);
     }
     if (Array.isArray(f.equip))
       out.equipment = nativeEquipment(f.equip, out.inventory ?? previous?.inventory);

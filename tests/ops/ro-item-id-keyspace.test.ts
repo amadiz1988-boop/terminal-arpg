@@ -15,6 +15,7 @@ type Entry = { itemId: number; canonicalZhHant?: string; zhHantName?: string; en
 const catalog = (file: string) => JSON.parse(fs.readFileSync(path.join(root, 'docs/ro-asset-index', file), 'utf8')).entries as Entry[];
 const items = catalog('items.json');
 const equipment = catalog('equipment.json');
+const metadata = catalog('item-metadata.json');
 const itemIds = [...new Set([...items, ...equipment].map((entry) => entry.itemId))];
 const collisionIds = [
   [2107, '鏡盾'], [1222, '大馬士革短劍'], [1750, '箭矢'],
@@ -53,7 +54,7 @@ describe('numeric itemId lookups never hit another entry\'s viewId', () => {
     const native = categoryFixture();
     const offered: number[] = native.shops[0].buy.map((row: { itemId: number }) => row.itemId);
     expect(offered).toHaveLength(348);
-    const byId = new Map([...equipment, ...items].reverse().map((entry) => [entry.itemId, entry]));
+    const byId = new Map([...metadata, ...equipment, ...items].reverse().map((entry) => [entry.itemId, entry]));
     const seen: { id: number; itemId?: number }[] = [];
     const rows: Row[] = [];
     for (const { id: category } of MERCHANT_CATEGORIES) {
@@ -66,11 +67,11 @@ describe('numeric itemId lookups never hit another entry\'s viewId', () => {
     }
     expect(rows).toHaveLength(348);
     expect(rows.filter((row) => String(row.name ?? '').startsWith('(服飾)'))).toEqual([]);
-    // Indexed ids resolve to themselves; ids the catalog does not contain stay missing, never a lookalike.
+    // Full metadata ids resolve to themselves; genuinely unknown ids stay missing, never a lookalike.
     expect(seen.filter((row) => (byId.has(row.id) ? row.itemId !== row.id : row.itemId !== undefined))).toEqual([]);
     for (const row of rows) {
       const entry = byId.get(row.itemId);
-      if (entry) expect(row.name).toBe(entry.canonicalZhHant ?? entry.zhHantName ?? entry.enName);
+      if (entry) expect(row.name).toBe(entry.canonicalZhHant ?? entry.zhHantName ?? entry.enName ?? `未知物品 #${row.itemId}`);
     }
   });
 

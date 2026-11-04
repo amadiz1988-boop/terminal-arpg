@@ -715,10 +715,12 @@ const playerWebObservatory = createPlayerWebObservatory();
 logDashboardStartupTiming('preload_end');
 
 function localizedItemName(itemId, fallback) {
+  const resolved = resolveItemAsset(Number(itemId));
+  if (resolved.translationStatus !== 'missing' && /\p{Script=Han}/u.test(resolved.name ?? '')) return resolved.name;
   const officialName = twroItemNames.get(Number(itemId));
   if (/\p{Script=Han}/u.test(officialName ?? '')) return officialName;
   if (/\p{Script=Han}/u.test(fallback ?? '')) return fallback;
-  return `道具 #${itemId}`;
+  return `未知物品 #${itemId}`;
 }
 
 // PL1-A factual diary projection. This is a read model over the authoritative
@@ -5626,7 +5628,7 @@ function indexedCatalogEntry(itemId) {
   // items (no classification and no asset) are treated as absent.
   const classified =
     resolved.category === 'equipment' || resolved.equipment === true;
-  if (resolved.assetStatus === 'missing' && !classified) return null;
+  if (!resolved.category && resolved.assetStatus === 'missing' && !classified) return null;
   return {
     aegisName: resolved.aegisName ?? null,
     name: resolved.name,
@@ -5636,7 +5638,7 @@ function indexedCatalogEntry(itemId) {
   };
 }
 function catalogEntry(itemId) {
-  return inventoryCatalog[itemId] ?? equipmentCatalog[itemId] ?? indexedCatalogEntry(itemId);
+  return indexedCatalogEntry(itemId) ?? inventoryCatalog[itemId] ?? equipmentCatalog[itemId];
 }
 // G8L-211 P-INVHYDRATE: catalog facts of one item id (not job dependent), the one rule for /api/state rows
 // (serverAgentInventoryItems), the push read model and the bag slots of pushed frames (the stream broker adds them, so a

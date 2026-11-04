@@ -165,12 +165,33 @@ const names = {
   'Knife [4]': '短劍 [4]',
   'Novice Poring Card': '初心者波利卡片',
 };
+const missingItemNames = new Set();
 function localizedItemDisplayName(item) {
   const runtimeName = String(item?.name ?? item ?? '').trim();
   const resolved = window.roAssetResolver?.resolveItemAsset(
     typeof item === 'object' ? item : { name: runtimeName },
   );
-  return resolved?.name ?? names[runtimeName] ?? runtimeName;
+  const name = [resolved?.name, names[runtimeName], runtimeName].find(value =>
+    typeof value === 'string' && /\p{Script=Han}/u.test(value) && !/[a-z]/iu.test(value) && !/^未知物品 #/u.test(value));
+  if (name) return name;
+  const id = item?.itemId ?? resolved?.itemId ?? '？';
+  if (!missingItemNames.has(id)) {
+    if (missingItemNames.size >= 512) missingItemNames.clear();
+    missingItemNames.add(id);
+    console.warn('MISSING_ITEM_NAME', {itemId: id});
+  }
+  return `未知物品 #${id}`;
+}
+function insertedCardLabel(item) {
+  const cards = item.cardIds ?? item.cards ?? item.c ?? [item.card0, item.card1, item.card2, item.card3];
+  // Native forwards raw cards: forged/created/pet markers make the whole array metadata.
+  if (!Array.isArray(cards) || [254, 255, 256].includes(Number(cards[0]))) return '';
+  const counts = new Map();
+  for (const value of cards.slice(0, 4)) {
+    const id = Number(value);
+    if (Number.isSafeInteger(id) && id > 0) counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  return [...counts].map(([itemId, count]) => `${localizedItemDisplayName({itemId})} ×${count}`).join('、');
 }
 const jobNames = {
     // job-table:begin names
@@ -664,7 +685,7 @@ const equipmentSlotLabels = Object.freeze({
   ammo: '彈藥',
 });
 function equipmentTooltip(resolved, fallback = {}, slot = null) {
-  const name = resolved?.name ?? fallback.name ?? '未辨識裝備';
+  const name = localizedItemDisplayName({...fallback, itemId: resolved?.itemId ?? fallback.itemId});
   const itemId = resolved?.itemId ?? fallback.itemId;
   const lines = [
     `${Number(fallback.refine) > 0 ? `+${Number(fallback.refine)} ` : ''}${name}`,
@@ -679,9 +700,8 @@ function equipmentTooltip(resolved, fallback = {}, slot = null) {
   if (Number.isFinite(defense) && defense > 0) lines.push(`DEF：${defense}`);
   const slots = Number(resolved?.slots ?? fallback.slots ?? 0);
   lines.push(`插槽：${Number.isFinite(slots) ? slots : 0}`);
-  const cards = fallback.cards ?? fallback.cardIds ?? [];
-  if (Array.isArray(cards) && cards.length)
-    lines.push(`卡片：${cards.filter(Boolean).join('、') || '無'}`);
+  const cards = insertedCardLabel(fallback);
+  if (cards) lines.push(`卡片：${cards}`);
   const description = resolved?.description ?? fallback.description;
   lines.push(`說明：${description || '【資料不足，無法確認】'}`);
   if (roAssetDebug) {
@@ -6157,6 +6177,8 @@ function setEquipment(c, items = [], derived = lastState?.derived) {
     slot.removeAttribute('tabindex');
     slot.querySelector('b').textContent = '未裝備';
     slot.querySelector('img')?.remove();
+    slot.querySelector('.inserted-cards')?.remove();
+    slot.querySelector('.equipment-icon-missing')?.remove();
   });
   for (const item of items) {
     const costumeSlots = equipmentSlotBits.filter(([bit, name]) => name.startsWith('costume') &&
@@ -6187,17 +6209,30 @@ function setEquipment(c, items = [], derived = lastState?.derived) {
         slot.tabIndex = 0;
       }
       const resolved = window.roAssetResolver?.resolveEquipmentAsset(item);
-      attachItemDetailData(slot, { ...item, ...live, category: 'equipment', equipped: true }, resolved);
-      const displayName = resolved?.name ?? item.name;
+      const displayItem = {...item, ...live};
+      attachItemDetailData(slot, { ...displayItem, category: 'equipment', equipped: true }, resolved);
+      const cards = insertedCardLabel(displayItem);
+      if (cards) {
+        const label = document.createElement('small');
+        label.className = 'inserted-cards';
+        label.textContent = `卡片：${cards}`;
+        slot.append(label);
+      }
+      const displayName = localizedItemDisplayName(item);
       slot.querySelector('b').textContent =
         `${item.refine > 0 ? `+${item.refine} ` : ''}${displayName}`;
-      slot.title = `${equipmentTooltip(resolved, item, name)}\n\n雙擊卸下`;
+      slot.title = `${equipmentTooltip(resolved, displayItem, name)}\n\n雙擊卸下`;
       slot.dataset.assetStatus = resolved?.assetStatus ?? 'missing';
+      const missingIcon = document.createElement('i');
+      missingIcon.className = 'equipment-icon-missing';
+      missingIcon.textContent = '?';
+      missingIcon.setAttribute('aria-label', '裝備圖示待補');
+      slot.prepend(missingIcon);
       if (resolved?.assetStatus === 'ready' && resolved?.asset?.webPath) {
         const icon = document.createElement('img');
         icon.src = resolved.asset.webPath;
         icon.alt = displayName;
-        icon.title = equipmentTooltip(resolved, item, item.slot);
+        icon.title = equipmentTooltip(resolved, displayItem, item.slot);
         icon.onerror = () => {
           slot.dataset.assetStatus = 'missing';
           icon.remove();
@@ -7242,12 +7277,19 @@ function renderInventoryList(target, category) {
       } else node.append(icon);
       const text = document.createElement('span');
       const name = document.createElement('b');
-      name.textContent = `${item.refine ? `+${item.refine} ` : ''}${resolvedItem?.name ?? item.name}`;
+      name.textContent = `${item.refine ? `+${item.refine} ` : ''}${localizedItemDisplayName(item)}`;
       const amount = document.createElement('small');
       amount.textContent = item.equipRestriction
         ? `${item.equipRestriction} · 持有 × ${item.amount}`
         : `${item.equipped ? '裝備中' : '持有'} × ${item.amount}`;
       text.append(name, amount);
+      const cards = insertedCardLabel(item);
+      if (cards) {
+        const label = document.createElement('small');
+        label.className = 'inserted-cards';
+        label.textContent = `卡片：${cards}`;
+        text.append(label);
+      }
       node.append(text);
       return node;
     }),
@@ -7279,6 +7321,14 @@ function setInventoryLoading(loading) {
   if (loading) setInventory([]);
 }
 function setInventory(items = []) {
+  items = items.map(item => {
+    const resolved = window.roAssetResolver?.resolveItemAsset(item);
+    const type = String(item.type ?? '').toLowerCase();
+    const equipment = Number(item.equipMask || item.eq || item.equipTarget) > 0 ||
+      ['4', '5', '8', '10', '12', 'weapon', 'armor', 'petarmor', 'ammo', 'shadowgear'].includes(type);
+    const category = equipment ? 'equipment' : resolved?.category ?? item.category;
+    return category && category !== item.category ? {...item, category} : item;
+  });
   inventoryItems = inventoryLoading ? [] : globalThis.GhostIslandItemOptimistic?.project(items, optimisticItemActions.values()) ?? items;
   $('#inventoryTotal').textContent = inventoryLoading ? '載入中' : `${inventoryItems.length} 種`;
   renderInventory();
@@ -7308,6 +7358,8 @@ function itemEquipmentEntry(item) {
   return {
     binId: item.binId,
     itemKey: item.itemKey,
+    inventoryIndex: item.inventoryIndex,
+    cardIds: item.cardIds ?? item.cards ?? item.c ?? [item.card0, item.card1, item.card2, item.card3],
     itemId: item.itemId,
     equipMask: Number(item.equipMask || 0),
     equipTarget: Number(item.equipTarget || 0),

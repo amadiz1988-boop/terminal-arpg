@@ -592,6 +592,30 @@ body:has(#game:not(.hidden)) {
 }
 #game .ro-equipment-window .equip-slot[data-side='left'] img { grid-column: 1; }
 #game .ro-equipment-window .equip-slot[data-side='right'] img { grid-column: 2; }
+#game .ro-equipment-window .equip-slot .inserted-cards {
+  position: static;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  grid-row: 3;
+  grid-column: 1 / -1;
+  min-width: 0;
+  color: #3a5f93;
+  font: 10px/1.4 var(--glass-font);
+}
+#game .ro-equipment-window .equip-slot .equipment-icon-missing {
+  position: static;
+  grid-row: 1 / span 2;
+  grid-column: 1;
+  width: 20px;
+  height: 20px;
+  text-align: center;
+  font: 16px/20px sans-serif;
+  background: #e7e9ee;
+  color: #536278;
+}
+#game .ro-equipment-window .equip-slot:has(img) .equipment-icon-missing { display: none; }
+#game .ro-equipment-window .equip-slot[data-side='right'] .equipment-icon-missing { grid-column: 2; }
 #game .ro-equipment-window .equip-slot:not(.equipped) b { color: #8a97a8 !important; font-weight: 400 !important; }
 #game .ro-equipment-window .equip-costumes { padding: 0 12px 12px; }
 #game .ro-equipment-window .equip-costumes h3 {

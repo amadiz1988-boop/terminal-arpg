@@ -69,6 +69,7 @@
     'derived.inventorySlots': {cells: []}, // F038: model only, no slot-count field on screen
     'character.zeny': {cells: ['zeny', 'skills']}, 'derived.zeny': {cells: ['zeny', 'skills']},
     'derived.wallet': {cells: ['wallet']},
+    'derived.gachaTokens': {cells: []}, // setCharacterHeader paints the top bar outside this cell scheduler
     'character.map': {cells: ['location', 'minimap', 'music', 'jobRoute']},
     'derived.map': {cells: ['location', 'minimap', 'music', 'jobRoute']},
     'character.x': {cells: ['location', 'minimap']}, 'character.y': {cells: ['location', 'minimap']},
@@ -142,7 +143,7 @@
     supply: ['derived.supplyCycle', 'derived.supplyPhase', 'derived.supplyItemId', 'derived.supplyItemAmount', 'running'],
     cycles: ['derived.cycles'],
     standbyReason: ['derived.standbyReason'], // current state, never inferred from the last arv
-    inv: ['inventory', 'inventoryGeneration', 'derived.inventory', 'derived.inventoryGeneration'],
+    inv: ['inventory', 'inventoryGeneration', 'derived.inventory', 'derived.inventoryGeneration', 'derived.gachaTokens'],
     stats: [...STAT_KEYS.flatMap(key => [`character.${key}`, `derived.${key}`]), 'character.statusPoint', 'derived.statusPoint',
       ...Object.keys(derivedStatPaths)], // stats.d (N-STATS2) -> derived.attack...
     equip: ['equipment'],

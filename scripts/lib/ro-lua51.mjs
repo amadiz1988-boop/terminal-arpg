@@ -68,7 +68,8 @@ export function parseLua51(input) {
     const source = luaString();
     integer();
     integer();
-    take(4);
+    const upvalues = byte();
+    take(3);
     const codeCount = integer();
     const code = [];
     for (let index = 0; index < codeCount; index += 1)
@@ -97,7 +98,7 @@ export function parseLua51(input) {
     }
     const upvalueCount = integer();
     for (let index = 0; index < upvalueCount; index += 1) luaString();
-    return { path, source, code, constants, children };
+    return { path, source, upvalues, code, constants, children };
   }
   return prototype('0');
 }
@@ -125,17 +126,17 @@ function keyOf(value, where) {
 // Runs the main chunk of each file in order against one shared globals Map.
 // Returns the globals Map. Throws LuaUnsupportedError before touching the
 // shared globals if a file uses anything outside the supported subset.
-export function runLuaTables(files, globals = new Map()) {
+export function runLuaTables(files, globals = new Map(), { allowFunctionDeclarations = false } = {}) {
   for (const input of files) {
     const root = parseLua51(input);
     const staged = new Map(globals);
-    execute(root, staged);
+    execute(root, staged, allowFunctionDeclarations);
     for (const [key, value] of staged) globals.set(key, value);
   }
   return globals;
 }
 
-function execute(proto, globals) {
+function execute(proto, globals, allowFunctionDeclarations) {
   const registers = [];
   const K = proto.constants;
   const rk = (x) => (x & 0x100 ? K[x & 0xff].value : registers[x]);
@@ -186,6 +187,14 @@ function execute(proto, globals) {
         for (let i = 1; i <= B; i += 1) table.set((block - 1) * FIELDS_PER_FLUSH + i, registers[A + i]);
         break;
       }
+      // iteminfo.lub also declares main(); retain it as opaque data, never run
+      // client functions. CALL/JMP/etc remain forbidden, including in this mode.
+      // Upvalue binding instructions must not be mistaken for table operations.
+      case 'CLOSURE':
+        if (!allowFunctionDeclarations || proto.children[Bx]?.upvalues !== 0)
+          throw new LuaUnsupportedError(name, proto.path, pc);
+        registers[A] = Object.freeze({ luaFunction: Bx });
+        break;
       case 'RETURN': return;
       default: throw new LuaUnsupportedError(name, proto.path, pc);
     }

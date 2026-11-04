@@ -48,7 +48,7 @@
   // G8L-211: items/equipment have two numeric id spaces that must never share a key space: itemId (the
   // primary key) and viewId (a sprite number that often equals ANOTHER entry's itemId). Names/aliases live in
   // the string lookup; ids live in byItemId/byViewId. A numeric query only ever reads byItemId.
-  const itemKinds = new Set(['items', 'equipment']);
+  const itemKinds = new Set(['items', 'equipment', 'itemMetadata']);
   const nameAliases = (kind, entry) => itemKinds.has(kind) ? aliases({ ...entry, itemId: null, viewId: null }) : aliases(entry);
   const idKey = (value) => {
     if (typeof value === 'number') return Number.isInteger(value) ? value : null;
@@ -68,13 +68,13 @@
   function rebuild(payload) {
     if (lookFactory) lookQueries = lookFactory(payload.indexes ?? {});
     const lookups = {};
-    const byItemId = { items: new Map(), equipment: new Map() };
-    const byViewId = { items: new Map(), equipment: new Map() };
+    const byItemId = { items: new Map(), equipment: new Map(), itemMetadata: new Map() };
+    const byViewId = { items: new Map(), equipment: new Map(), itemMetadata: new Map() };
     const itemNames = { exact: new Map(), loose: new Map() };
     for (const [kind, entries] of Object.entries(payload.indexes ?? {})) {
       const lookup = new Map();
-      const nameKind = kind === 'items' || kind === 'equipment';
-      let order = kind === 'items' ? 0 : 1e7;
+      const nameKind = itemKinds.has(kind);
+      let order = kind === 'items' ? 0 : kind === 'equipment' ? 1e7 : 2e7;
       for (const entry of entries) {
         const candidate = nameKind ? { entry, order: order++ } : null;
         if (itemKinds.has(kind)) {
@@ -159,7 +159,7 @@
   }
   function assetFor(kind, entry) {
     let asset = null;
-    if (kind === 'items' || kind === 'equipment') asset = entry.icon;
+    if (itemKinds.has(kind)) asset = entry.icon;
     if (kind === 'skills') asset = entry.icon;
     if (kind === 'monsters') asset = entry.thumbnail ?? entry.sprite;
     if (kind === 'npcs') asset = entry.sprite;
@@ -170,8 +170,11 @@
   function resolve(kind, query) {
     const entry = find(kind, query);
     if (!entry) return missing(kind, query);
-    const assetStatus = entry.assetStatus ?? 'missing';
-    return { ...entry, kind, name: entry.canonicalZhHant ?? entry.zhHantName ?? entry.enName ?? null, asset: assetFor(kind, entry), diagnosticCode: assetStatus === 'missing' ? 'MISSING_RO_ASSET' : null };
+    const metadata = itemKinds.has(kind) ? state.byItemId?.itemMetadata?.get(entry.itemId) : null;
+    const merged = metadata ? { ...entry, ...metadata, icon: metadata.icon ?? entry.icon } : entry;
+    const assetStatus = merged.icon ? 'ready' : entry.assetStatus ?? 'missing';
+    const name = itemKinds.has(kind) ? (metadata ? metadata.canonicalZhHant : merged.canonicalZhHant ?? merged.zhHantName) ?? `未知物品 #${entry.itemId}` : entry.canonicalZhHant ?? entry.zhHantName ?? entry.enName ?? null;
+    return { ...merged, kind, name, ...(metadata ? { assetStatus } : {}), asset: assetFor(kind, merged), diagnosticCode: assetStatus === 'missing' ? 'MISSING_RO_ASSET' : null };
   }
   function resolveMonsterDisplayName(query) {
     return resolve('monsters', query)?.name ?? null;
@@ -197,8 +200,8 @@
     const isObject = query && typeof query === 'object';
     const queryId = idKey(isObject ? query.itemId : query);
     let indexed = queryId !== null && (queryId > 0 || !isObject)
-      ? state.byItemId?.items?.get(queryId) ?? state.byItemId?.equipment?.get(queryId)
-      : find('items', query) ?? find('equipment', query);
+      ? state.byItemId?.items?.get(queryId) ?? state.byItemId?.equipment?.get(queryId) ?? state.byItemId?.itemMetadata?.get(queryId)
+      : find('items', query) ?? find('equipment', query) ?? find('itemMetadata', query);
     if (!indexed && baseName) {
       const normalizedBase = normalize(baseName);
       const candidates = state.missNames.has(normalizedBase) ? [] : itemNameCandidates(normalizedBase);
@@ -211,7 +214,7 @@
         : candidates.find((entry) => Number(entry.slots ?? 0) === requestedSlots) ?? candidates[0];
     }
     if (indexed) {
-      const kind = state.itemEntries.has(indexed) ? 'items' : 'equipment';
+      const kind = state.itemEntries.has(indexed) ? 'items' : state.byItemId?.itemMetadata?.get(indexed.itemId) === indexed ? 'itemMetadata' : 'equipment';
       let resolved = resolve(kind, indexed.itemId);
       if (resolved.translationStatus === 'english-fallback' && /[\u3400-\u9fff]/u.test(runtimeName)) {
         resolved = { ...resolved, name: runtimeName, translationStatus: 'runtime-zh-hant', fallback: false };
@@ -343,7 +346,12 @@
     appearanceLookAssets,
     registerItemManifest(keys) { legacyItemIcons = new Set(keys ?? []); },
     resolveItemAsset: resolveItem,
-    resolveEquipmentAsset: (query) => resolve('equipment', query),
+    resolveEquipmentAsset: (query) => {
+      const direct = resolve('equipment', query);
+      if (direct.itemId != null) return direct;
+      const metadata = resolveItem(query);
+      return metadata.equipment === true ? metadata : direct;
+    },
     resolveSkillAsset: (query) => resolve('skills', query),
     resolveMonsterAsset: (query) => resolve('monsters', query),
     resolveMonsterDisplayName,

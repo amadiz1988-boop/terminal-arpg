@@ -27,6 +27,7 @@ const DOCS = [
   'docs/project-control/world-tree-gacha-v1-private-assets.json',
   'docs/project-control/world-tree-auction-v1-private-assets.json',
   'docs/project-control/canonical-test-fixtures.json',
+  'docs/ro-asset-index/item-metadata.json',
 ];
 const git = (repo, ...args) => execFileSync('git', ['-C', repo, ...args], {encoding:'utf8', windowsHide:true}).trim();
 function run(repo, target, base, ...extra) {

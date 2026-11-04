@@ -296,6 +296,7 @@ function itemHarness(inventory) {
   let handler = null, ids = 0;
   const posts = [];
   Object.assign(ctx, {
+    window: {},
     $: node, document: { addEventListener: (type, fn) => { if (type === 'dblclick') handler = fn; } },
     lastState: { character: { charId: 7 }, inventory, equipment: [] }, inventoryItems: [], inventoryLoading: false, inventoryItemClickTimer: null,
     optimisticItemActions: new Map(), pendingItemCommands: new Set(), pushedStateWaiters: new Set(), nonConsumableTravelItemIds: new Set(),

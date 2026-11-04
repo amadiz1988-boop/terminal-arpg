@@ -54,6 +54,7 @@ function fixture() {
     attachCardArtPreviewData() {}, attachItemDetailData() {}, createItemIcon: () => element('IMG'),
     selectedCardIdentity: () => ({}), inventoryMatchesIdentity: () => false,
     equipmentTooltip: () => '', itemEquipmentEntry: x => x,
+    localizedItemDisplayName: item => item.name, insertedCardLabel: () => '',
     setEquipment: (character, items) => {c.shownEquipment = items;},
     api: async (url, options) => {reads.push(url); if (options?.method === 'POST') requests.push(url); return {};},
     settlePushedStateWaiters() {},

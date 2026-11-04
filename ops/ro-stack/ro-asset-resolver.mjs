@@ -5,6 +5,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { runtimeDocUrl } from './gacha-media.mjs';
 
 const indexFiles = Object.freeze({
+  itemMetadata: runtimeDocUrl('itemMetadata'),
   items: runtimeDocUrl('items'), equipment: runtimeDocUrl('equipment'), skills: runtimeDocUrl('skills'),
   monsters: runtimeDocUrl('monsters'), npcs: runtimeDocUrl('npcs'), maps: runtimeDocUrl('maps'),
   paperDoll: runtimeDocUrl('paperDoll'),
@@ -31,7 +32,7 @@ function valuesFor(entry) {
 // (the primary key; what inventory, auction and merchant rows carry) and viewId (a sprite number that
 // often equals ANOTHER entry's itemId). Names/aliases live in the string lookup; ids live in
 // byItemId/byViewId. A numeric query only ever reads byItemId.
-const itemKinds = new Set(['items', 'equipment']);
+const itemKinds = new Set(['items', 'equipment', 'itemMetadata']);
 function nameValuesFor(kind, entry) {
   return itemKinds.has(kind) ? valuesFor({ ...entry, itemId: null, viewId: null }) : valuesFor(entry);
 }
@@ -54,8 +55,8 @@ function loadIndexes(force = false) {
   if (!force && cache?.sourceSignature === sourceSignature) return cache;
   const indexes = {};
   const lookups = {};
-  const byItemId = { items: new Map(), equipment: new Map() };
-  const byViewId = { items: new Map(), equipment: new Map() };
+  const byItemId = { items: new Map(), equipment: new Map(), itemMetadata: new Map() };
+  const byViewId = { items: new Map(), equipment: new Map(), itemMetadata: new Map() };
   for (const [kind, name] of Object.entries(indexFiles)) {
     const payload = JSON.parse(readFileSync(name, 'utf8'));
     const entries = payload.entries ?? [];
@@ -111,7 +112,7 @@ function findEntry(kind, query) {
 }
 function assetFor(kind, entry) {
   let asset = null;
-  if (kind === 'items' || kind === 'equipment') asset = entry.icon ?? null;
+  if (itemKinds.has(kind)) asset = entry.icon ?? null;
   if (kind === 'skills') asset = entry.icon ?? null;
   if (kind === 'monsters') asset = entry.thumbnail ?? entry.sprite ?? null;
   if (kind === 'npcs') asset = entry.sprite ?? null;
@@ -129,12 +130,14 @@ function missing(kind, query) {
 function resolve(kind, query) {
   const entry = findEntry(kind, query);
   if (!entry) return missing(kind, query);
-  const translationStatus = entry.translationStatus ?? 'missing';
-  const assetStatus = entry.assetStatus ?? 'missing';
+  const metadata = itemKinds.has(kind) ? loadIndexes().byItemId.itemMetadata.get(entry.itemId) : null;
+  const merged = metadata ? { ...entry, ...metadata, icon: metadata.icon ?? entry.icon } : entry;
+  const translationStatus = merged.translationStatus ?? 'missing';
+  const assetStatus = merged.icon ? 'ready' : entry.assetStatus ?? 'missing';
   return {
-    ...entry, kind,
-    name: entry.canonicalZhHant ?? entry.zhHantName ?? entry.enName ?? null,
-    asset: assetFor(kind, entry), source: entry.provenance?.[0] ?? null,
+    ...merged, kind,
+    name: itemKinds.has(kind) ? (metadata ? metadata.canonicalZhHant : merged.canonicalZhHant ?? merged.zhHantName) ?? `未知物品 #${entry.itemId}` : entry.canonicalZhHant ?? entry.zhHantName ?? entry.enName ?? null,
+    asset: assetFor(kind, merged), source: entry.provenance?.[0] ?? null,
     fallback: translationStatus === 'english-fallback' || assetStatus !== 'ready',
     translationStatus, assetStatus, verification: entry.verificationGrade ?? 'X',
     diagnosticCode: assetStatus === 'missing' ? 'MISSING_RO_ASSET' : null,
@@ -156,7 +159,7 @@ function itemNameIndex(state) {
     else if (list[list.length - 1] !== candidate) list.push(candidate);
   };
   let order = 0;
-  for (const kind of ['items', 'equipment']) {
+  for (const kind of ['items', 'equipment', 'itemMetadata']) {
     for (const entry of state.indexes[kind]) {
       const candidate = { kind, entry, order: order++ };
       for (const value of nameValuesFor(kind, entry)) {
@@ -185,13 +188,13 @@ function findItemEntry(query) {
   const isObject = query && typeof query === 'object';
   const id = idKey(isObject ? query.itemId : query);
   if (id !== null && (id > 0 || !isObject)) {
-    for (const kind of ['items', 'equipment']) {
+    for (const kind of ['items', 'equipment', 'itemMetadata']) {
       const entry = state.byItemId[kind].get(id);
       if (entry) return { kind, entry };
     }
     return { kind: null, entry: null };
   }
-  for (const kind of ['items', 'equipment']) {
+  for (const kind of ['items', 'equipment', 'itemMetadata']) {
     const entry = findEntry(kind, query);
     if (entry) return { kind, entry };
   }
@@ -244,7 +247,12 @@ function liveLookApi() {
 export const lookAsset = (kind, value, options) => liveLookApi().lookAsset(kind, value, options);
 export const itemView = (itemId) => liveLookApi().itemView(itemId);
 
-export const resolveEquipmentAsset = (query) => resolve('equipment', query);
+export const resolveEquipmentAsset = (query) => {
+  const direct = resolve('equipment', query);
+  if (direct.itemId != null) return direct;
+  const metadata = resolveItemAsset(query);
+  return metadata.equipment === true ? metadata : direct;
+};
 export const resolveSkillAsset = (query) => resolve('skills', query);
 export const resolveMonsterAsset = (query) => resolve('monsters', query);
 export function resolveMonsterDisplayName(query) {

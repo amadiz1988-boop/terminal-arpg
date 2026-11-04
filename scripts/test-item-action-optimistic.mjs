@@ -52,6 +52,7 @@ function createHarness(app, { seed = 7 } = {}) {
   loadDashboardCore({files: ['state-delta', 'state-delta-view', 'command-tracking', 'state-delta-commands'], autoRequires: false, context: context});
   vm.runInContext(optimisticSource, context);
   vm.runInContext(`
+    var window = {};
     var inventoryLoading = false;
     var inventoryItems = [], pendingItemCommands = new Set(), optimisticItemActions = new Map();
     var lastState = { character: { charId: 7 }, derived: {}, inventory: [], equipment: [] }, inventoryItemClickTimer = null,

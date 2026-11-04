@@ -28,7 +28,7 @@ const AUCTION_CONFIG = 'ops/ro-stack/stack.config.psd1';
 export const WEB_RUNTIME_SOURCE_CLASSES = Object.freeze({
   DASHBOARD_WEB_SOURCE: Object.freeze({
     paths: Object.freeze([GACHA_ASSET_RECORD_PATH, 'ops/ro-stack/dashboard.mjs', 'docs/ro-asset-index/equipment.json',
-      'docs/ro-asset-index/items.json', 'ops/ro-stack/merchant-category-projection.mjs',
+      'docs/ro-asset-index/items.json', 'docs/ro-asset-index/item-metadata.json', 'ops/ro-stack/merchant-category-projection.mjs',
       'ops/ro-stack/player-gameplay-log.mjs',
       'ops/ro-stack/dashboard/world-tree-v3b.png',
       'ops/ro-stack/dashboard/app-icon/apple-touch-icon.png',

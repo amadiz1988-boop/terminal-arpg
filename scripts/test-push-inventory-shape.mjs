@@ -253,8 +253,8 @@ test('pushed equip list fills the paper doll with unequip identity (real setEqui
     jobNames: { 0: '初心者' }, preloadCharacterShowcase: async () => {}, inventoryItems: pushed.inventory,
     $: (key) => { if (!labels.has(key)) labels.set(key, {}); return labels.get(key); },
     document: { querySelectorAll: () => [...slots.values()],
-      querySelector: (selector) => slots.get(selector.match(/data-slot="([^"]+)"/)[1]), createElement: () => ({}) },
-    equipmentTooltip: () => '裝備資訊',
+      querySelector: (selector) => slots.get(selector.match(/data-slot="([^"]+)"/)[1]), createElement: () => ({setAttribute() {}}) },
+    equipmentTooltip: () => '裝備資訊', localizedItemDisplayName: item => item.name, insertedCardLabel: () => '',
     inventoryIdentityOf: (entry) => entry ?? {}, hasInventoryIdentity: (entry) => Number.isInteger(entry.inventoryIndex),
   });
   vm.runInContext(constant(client, 'equipmentSlotBits') + '\n' +
@@ -281,7 +281,7 @@ test('a confirmed equip keeps the pushed inventory generation, so the next unequ
     awaitPushed: async (check) => check(), markExperienceAuthoritative() {}, playCombatSound() {}, renderInventory() {},
     setEquipment() {}, setItemActionNotice() {}, refresh() {}, optimisticItemActions: new Map(), setTimeout, clearTimeout, AbortController,
     $: () => ({}), inventoryLoading: false, stateStreamSession: { isTaken: () => false },
-    statCommandQueue: [], skillCommandProjections: new Map(),
+    statCommandQueue: [], skillCommandProjections: new Map(), window: {},
   });
   // W2 fix3: confirmItemAction also follows the pushed command row (StateDelta.raceItemCommand, index.html load order). W2 fix5: the
   // confirmed slot goes into the pushed base through GhostIslandItemOptimistic.confirmSlot and is shown through setInventory.
