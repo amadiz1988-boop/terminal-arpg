@@ -259,7 +259,7 @@ it.each(['switch', 'leave'])('late 英雄 readiness does not overwrite the UI af
 
 async function settledDuplicate(id: string, transform = (_path: string, text: string) => text) {
   await withFolderLobby(async (page: Page) => {
-    const result = await page.evaluate(`(async () => {
+    const result = await page.evaluate<{picked: string | null; ids: string[]}>(`(async () => {
       const registry = await import('/lobby-npc-registry.mjs');
       await registry.listGroups();
       const picked = await registry.pick(${JSON.stringify(id)});
@@ -274,7 +274,7 @@ async function settledDuplicate(id: string, transform = (_path: string, text: st
       const page = route.request().frame().page();
       const duplicate = await page.evaluate(async target => {
         const file = target === 'draconia:v3' ? 'draconia-manifest.json' : target === 'dracolina:v1' ? 'draconia-manifest-r4.json' : 'lobby-batch25-manifest-r2.json';
-        const manifest = await (await fetch('/api/auction/assets/npcs/' + file)).json();
+        const manifest = await (await fetch('/api/auction/assets/npcs/' + file)).json() as {npcs: {id: string}[]};
         return manifest.npcs.find((npc: {id: string}) => npc.id === target || target === 'otohime:v1' && npc.id === 'benzaiten:v1');
       }, id);
       assert.ok(duplicate, 'duplicate comes from an actual legacy manifest');
