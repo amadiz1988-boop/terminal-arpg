@@ -62,7 +62,7 @@ export async function pageFixture(browser, config = {}) {
     const proto = CanvasRenderingContext2D.prototype, original = Reflect.get(proto,'drawImage');
     proto.drawImage = function(image, ...args) { draws.push({kind:image.kind ?? 'other',args}); return Reflect.apply(original,this,[image,...args]); };
     const provider = globalThis.roOdinGround?.create({fetch:fetcher,makeCanvas:(w,h)=>{const c=makeCanvas(w,h);groundCanvases.push(c);return c;},decode:async blob => {
-      const bitmap = await createImageBitmap(blob); const rec = {closed:false}; bitmaps.push(rec);
+      const bitmap = await createImageBitmap(blob); const rec = {closed:false}; bitmaps.push(rec); bitmap.kind = 'texture';
       if (config.deferDecode) { deferredResolve(); await new Promise(resolve=>gates.push(resolve)); }
       return {image:bitmap,width:bitmap.width,height:bitmap.height,close(){rec.closed=true;bitmap.close();}};
     }});

@@ -99,20 +99,20 @@ test('sub-cell movement translates cached ground; map edges never wrap or scan t
     await page.evaluate(()=>f.open());
     const result=await page.evaluate(()=>{
       const c=f.makeCanvas(600,600),ctx=c.getContext('2d');ctx.translate(300,300);
+      const until=(x,y)=>{let n=0;while(!f.provider.draw(ctx,{map:f.live.map,x,y}) && n<32)n++;return n<32;};
       f.provider.draw(ctx,{map:f.live.map,x:20,y:20});const first=f.pixel(c,328,284),before=f.state().builds;
       ctx.clearRect(-300,-300,600,600);f.provider.draw(ctx,{map:f.live.map,x:20.5,y:20});
       const moved=f.pixel(c,328,284);
       const after=f.state().builds;
       ctx.clearRect(-300,-300,600,600);
-      f.provider.draw(ctx,{map:f.live.map,x:0,y:0});
-      const edge=f.state(),outside=f.pixel(c,265,284);
+      const reachedEdge=until(0,0),edge=f.state(),edgeOutput=f.draws.at(-1).args,outside=f.pixel(c,265,284);
       ctx.clearRect(-300,-300,600,600);
-      f.provider.draw(ctx,{map:f.live.map,x:40,y:40});
-      return {first,moved,before,after,edge,outside,farOutside:f.pixel(c,335,284)};
+      const reachedFar=until(40,40);
+      return {first,moved,before,after,reachedEdge,reachedFar,edge,edgeOutput,outside,farOutside:f.pixel(c,335,284)};
     });
     assert.deepEqual(result.first,[255,0,0,255]);assert.deepEqual(result.moved,[0,255,0,255]);
     assert.equal(result.after,result.before,'movement inside the same GND window must only translate');
-    assert.equal(result.edge.cacheTiles,16);assert.ok(result.edge.cacheBytes<=630*630*4);
+    assert.equal(result.reachedEdge,true);assert.equal(result.reachedFar,true);assert.equal(result.edge.cacheTiles,16);assert.deepEqual(result.edgeOutput.slice(2,4),[280,280],'a clamped window outputs only its in-map cells');assert.ok(result.edge.cacheBytes<=700*700*4);
     assert.equal(result.outside[3],0);assert.equal(result.farOutside[3],0);
   });
 });
@@ -132,7 +132,7 @@ test('visible raster stays one fixed canvas with no per-UV canvases and releases
       f.provider.close();return {canvases,maxWindow,closed:f.state()};
     });
     assert.equal(result.canvases,1,'one fixed window canvas for the whole session, none per UV or per crossing');
-    assert.ok(result.maxWindow<=560*560*4);
+    assert.ok(result.maxWindow<=700*700*4);
     assert.equal(result.closed.cacheBytes+result.closed.textureBytes+result.closed.dataBytes,0);
   });
 });
@@ -169,7 +169,13 @@ const walkHelpers=()=>{
   globalThis.w={c,ctx,draw(x,y){
     const n=f.draws.length;ctx.clearRect(-450,-450,900,900);
     const ok=f.provider.draw(ctx,{map:f.live.map,x,y,pxPerCell:17.5});
-    return {ok,calls:f.draws.length-n};
+    return {ok,calls:f.draws.length-n,paints:f.draws.slice(n).filter(d=>d.kind==='texture').length};
+  },
+  // Frames until the window and its look-ahead ring are finished: output only, nothing left to paint.
+  settle(x,y){
+    let frames=0,maxPaints=0,row;
+    do{row=this.draw(x,y);frames++;maxPaints=Math.max(maxPaints,row.paints);}while((!row.ok||row.calls>1)&&frames<64);
+    return {frames,maxPaints};
   },
   // Cell centres inside the +-7 GAT window must show their own colour or a hole; one ring outside must be empty.
   wrong(x,y){
@@ -183,63 +189,110 @@ const walkHelpers=()=>{
     return bad;
   }};
 };
-// Each row: move to x,y; most drawImage calls allowed (output 1, scroll 1, exposed cells).
+// Each row: move to x,y; true when the move is one GND at most, so the look-ahead ring already holds the new window.
+// Every row and every frame: at most 4 cell paints, so at most 6 drawImage calls (output 1, scroll 1, cells).
 const walk=[
-  ['same window, sub-cell',20.5,20,1],
-  ['east one GND',22.5,20,10],['north one GND',22.5,22,10],['west one GND',20.5,22,10],['south one GND',20.5,20,10],
-  ['north-east diagonal',22.5,22,17],['south-west diagonal',20.5,20,17],['two GND east',24.5,20,18],
-  ['walk to west edge 1',20.5,20,18],['walk to west edge 2',16.5,20,18],['walk to west edge 3',12.5,20,18],['walk to west edge 4',8.5,20,18],['west clamp narrows',6.5,20,10],['west clamp narrows more',2.5,20,18],['west edge',0,20,18],
-  ['leave west edge',2.5,20,10],['walk south 1',2.5,16.5,18],['walk south 2',2.5,12.5,18],['walk south 3',2.5,8.5,18],['south clamp',2.5,6.5,10],['south-west corner',0,0,18],
-  // Diagonal to the north-east corner two cells a frame, then back out of it.
-  ...Array.from({length:20},(_,i)=>['diagonal to north-east corner '+(i+1),i*2+2,i*2+2,17]),
-  ['back from corner',38,38,17],
+  ['same window, sub-cell',20.5,20,true],
+  ['east one GND',22.5,20,true],['north one GND',22.5,22,true],['west one GND',20.5,22,true],['south one GND',20.5,20,true],
+  ['north-east diagonal',22.5,22,true],['south-west diagonal',20.5,20,true],['two GND east',24.5,20,false],
+  ['walk to west edge 1',20.5,20,false],['walk to west edge 2',16.5,20,false],['walk to west edge 3',12.5,20,false],['walk to west edge 4',8.5,20,false],['west clamp narrows',6.5,20,true],['west clamp narrows more',2.5,20,true],['west edge',0,20,true],
+  ['leave west edge',2.5,20,true],['walk south 1',2.5,16.5,false],['walk south 2',2.5,12.5,false],['walk south 3',2.5,8.5,false],['south clamp',2.5,6.5,true],['south-west corner',0,0,true],
+  // Diagonal to the north-east corner one GND at a time, then back out of it.
+  ...Array.from({length:20},(_,i)=>['diagonal to north-east corner '+(i+1),i*2+2,i*2+2,true]),
+  ['back from corner',38,38,true],
 ];
-test('crossing a window scrolls, paints only exposed cells, and stays exact in every direction and at clamps',{timeout:60000},async()=>{
+test('crossing a window scrolls, paints at most 4 cells a frame, and stays exact in every direction and at clamps',{timeout:60000},async()=>{
   await run({layout:walkLayout},async page=>{
     await page.evaluate(async()=>{f.eye.open(false);f.step();await f.provider.settled();});
     assert.equal(await page.evaluate(()=>f.state().builds),1,'first window is built at load, not inside the first frame');
+    assert.ok(await page.evaluate(()=>f.draws.filter(d=>d.kind==='texture').length)<=64,'load paints the window only; the ring waits for frames');
     await page.evaluate(walkHelpers);
-    assert.deepEqual(await page.evaluate(()=>{const first=w.draw(20,20);return {calls:first.calls,wrong:w.wrong(20,20)};}),{calls:1,wrong:[]},'first frame after load only outputs');
-    for(const [name,x,y,limit] of walk){
-      const step=await page.evaluate(([x,y])=>({...w.draw(x,y),wrong:w.wrong(x,y)}),[x,y]);
-      assert.equal(step.ok,true,name);
-      assert.ok(step.calls<=limit,name+' used '+step.calls+' drawImage calls, limit '+limit);
+    const first=await page.evaluate(()=>{const first=w.draw(20,20);return {ok:first.ok,paints:first.paints,wrong:w.wrong(20,20),settled:w.settle(20,20)};});
+    assert.equal(first.ok,true);assert.ok(first.paints<=4);assert.deepEqual(first.wrong,[],'first frame after load shows the finished window');
+    for(const [name,x,y,ready] of walk){
+      const step=await page.evaluate(([x,y])=>{const first=w.draw(x,y),wrong=first.ok?w.wrong(x,y):[],settled=w.settle(x,y);return {first,wrong,settled,settledWrong:w.wrong(x,y)};},[x,y]);
+      if(ready)assert.equal(step.first.ok,true,name+' must already be painted ahead');
+      if(ready)assert.equal(step.first.paints,0,name+' a crossing with a finished window paints nothing in that frame');
+      assert.ok(step.first.paints<=4 && step.first.calls<=6,name+' '+JSON.stringify(step.first));
       assert.deepEqual(step.wrong,[],name);
+      assert.ok(step.settled.frames<=26 && step.settled.maxPaints<=4,name+' '+JSON.stringify(step.settled));
+      assert.deepEqual(step.settledWrong,[],name);
     }
     assert.equal(await page.evaluate(()=>f.groundCanvases.length),1);
   });
 });
-test('crossing through the public mount keeps the ground drawn and never falls back to the minimap',{timeout:30000},async()=>{
-  await run({layout:walkLayout},async page=>{
-    await page.evaluate(()=>f.open());
-    const moved=await page.evaluate(()=>{
-      const before=f.state().builds,minimap=f.draws.filter(d=>d.kind==='minimap').length;
-      for(let i=1;i<=6;i++){f.live.playerX=20+i*2;f.step();}
-      return {builds:f.state().builds-before,minimap:f.draws.filter(d=>d.kind==='minimap').length-minimap};
+// [frames per GND, cells per axis]: 18 frames = 150 ms a GAT at 60 fps, 9 = the same walk at 30 fps, 6 = 50 ms a GAT at 60 fps.
+for (const [frames,dx,dy] of [[18,1,0],[18,1,1],[9,1,0],[9,1,1],[6,1,0],[6,1,1]])
+  test('crossing through the public mount at '+String(frames)+' frames a GND, step '+String(dx)+','+String(dy)+' keeps the ground drawn and never falls back to the minimap',{timeout:30000},async()=>{
+    await run({layout:walkLayout},async page=>{
+      await page.evaluate(()=>f.open());
+      const moved=await page.evaluate(([frames,dx,dy])=>{
+        for(let i=0;i<12;i++)f.step();
+        const before=f.state().builds,minimap=f.draws.filter(d=>d.kind==='minimap').length;let maxPaints=0;
+        for(let i=1;i<=6;i++){
+          f.live.playerX=20+i*2*dx;f.live.playerY=20+i*2*dy;
+          for(let t=0;t<frames;t++){const n=f.draws.filter(d=>d.kind==='texture').length;f.step();maxPaints=Math.max(maxPaints,f.draws.filter(d=>d.kind==='texture').length-n);}
+        }
+        return {builds:f.state().builds-before,minimap:f.draws.filter(d=>d.kind==='minimap').length-minimap,maxPaints};
+      },[frames,dx,dy]);
+      assert.equal(moved.builds,6);assert.equal(moved.minimap,0,'normal walking must never flash the minimap');
+      assert.ok(moved.maxPaints<=4,'paints '+moved.maxPaints);
     });
-    assert.equal(moved.builds,6);assert.equal(moved.minimap,0);
+  });
+test('crossing every frame stays within the paint budget, outputs nothing partial, then recovers exact',{timeout:30000},async()=>{
+  await run({layout:walkLayout},async page=>{
+    await page.evaluate(()=>f.open());await page.evaluate(walkHelpers);
+    const stress=await page.evaluate(()=>{
+      w.settle(4,4);const rows=[];
+      for(let x=6;x<=36;x+=2){const row=w.draw(x,x);rows.push({...row,blank:row.ok||!w.ctx.getImageData(0,0,900,900).data.some(v=>v)});}
+      return {rows,settled:w.settle(36,36),wrong:w.wrong(36,36)};
+    });
+    assert.ok(stress.rows.every(r=>r.paints<=4 && r.calls<=6 && r.blank),JSON.stringify(stress.rows));
+    assert.ok(stress.rows.some(r=>!r.ok),'one GND every frame outruns 4 cells a frame');
+    assert.ok(stress.settled.frames<=26 && stress.settled.maxPaints<=4,JSON.stringify(stress.settled));
+    assert.deepEqual(stress.wrong,[]);
   });
 });
-test('crossing after a jump keeps at most 16 cell paints per frame, shows the minimap until complete, and never starves',{timeout:30000},async()=>{
-  await run({layout:{...walkLayout,surfaces:Array.from({length:400},(_,i)=>(i%20+Math.floor(i/20))%4)}},async page=>{
+test('crossing after a jump keeps at most 4 cell paints per frame, shows the minimap until complete, and never starves',{timeout:30000},async()=>{
+  await run({layout:walkLayout},async page=>{
     await page.evaluate(()=>f.open());await page.evaluate(walkHelpers);
     const jump=await page.evaluate(()=>{
-      const rows=[];w.draw(10,10);
-      for(let x=10;x<=30;x+=4)w.draw(x,x);
-      w.draw(10,10);for(let i=0;i<12;i++)w.draw(10,10);
-      rows.push(w.draw(30,30));for(let i=0;i<4;i++)rows.push(w.draw(30,30));
-      return {rows};
+      w.settle(10,10);
+      const rows=[w.draw(30,30)];
+      while(!rows.at(-1).ok && rows.length<32)rows.push(w.draw(30,30));
+      return {rows,wrong:w.wrong(30,30)};
     });
     assert.equal(jump.rows[0].ok,false,'a jump larger than the budget must not show a partial ground');
-    assert.ok(jump.rows.every(r=>r.calls<=17),JSON.stringify(jump.rows));
+    assert.ok(jump.rows.every(r=>r.paints<=4 && r.calls<=6),JSON.stringify(jump.rows));
     assert.equal(jump.rows.at(-1).ok,true);
+    assert.ok(jump.rows.length<=17,'window cells go before look-ahead cells, 64 cells at 4 a frame; took '+jump.rows.length);
+    assert.deepEqual(jump.wrong,[]);
     const starve=await page.evaluate(()=>{
-      for(let i=0;i<12;i++)w.draw(10,10);
+      w.settle(10,10);
       let x=30,ok=w.draw(x,x).ok,frames=0;
-      while(!ok && frames<16){x+=frames%2?-2:2;ok=w.draw(x,x).ok;frames++;}
+      while(!ok && frames<32){x+=frames%2?-2:2;ok=w.draw(x,x).ok;frames++;}
       return {ok,frames};
     });
     assert.equal(starve.ok,true,'a crossing during the backlog must keep painted cells');
+  });
+});
+test('a pixel centre on a texel edge samples the lower texel in every raster slot',{timeout:30000},async()=>{
+  // Tiles centred on the quadrant edge of the fixture: column and row 17 of a 35 px cell fall exactly on it, at non-dyadic scales.
+  const centred=[.75,.625,.875,.375,.9375,.8125].map(r=>{const a=.5-r/2,b=.5+r/2;return [0,a,b,a,b,a,a,b,b];});
+  await run({layout:{tiles:centred,surfaces:Array.from({length:400},(_,i)=>i%6)}},async page=>{
+    await page.evaluate(()=>f.open());await page.evaluate(walkHelpers);
+    const seen=await page.evaluate(()=>{
+      const rows=[];
+      for(const [x,y] of [[20,20],[22,20],[24,22],[26,24],[28,28]]){
+        w.settle(x,y);
+        const c=f.groundCanvases[0],d=c.getContext('2d').getImageData(0,0,c.width,c.height).data,color=(px,py)=>Array.from(d.slice((py*c.width+px)*4,(py*c.width+px)*4+4)).join();
+        for(let j=0;j<10;j++)for(let i=0;i<10;i++)rows.push([color(i*35+17,j*35+5),color(i*35+5,j*35+17),color(i*35+16,j*35+5),color(i*35+5,j*35+18)]);
+      }
+      return rows;
+    });
+    assert.equal(seen.length,500);
+    // Raw GND y runs north, so the lower texel of a row is the canvas row below it.
+    for(const [column,row,lowerColumn,lowerRow] of seen){assert.equal(column,lowerColumn);assert.equal(row,lowerRow);}
   });
 });
 test('context restored repaints the whole window instead of scrolling blank pixels',{timeout:30000},async()=>{

@@ -4,8 +4,8 @@
   'use strict';
   const LIMITS = Object.freeze({ dataBytes:8*1024*1024, textureBytes:32*1024*1024,
     indexBytes:128*1024, textureCount:512, surfaces:1024*1024, tiles:131072,
-    radius:7, windowTiles:8, tilesPerFrame:16, cacheSide:560, cacheBytes:560*560*4 });
-  const Y_SCALE = 0.766044443;
+    radius:7, windowTiles:8, rasterTiles:10, tilesPerFrame:4, cacheSide:700, cacheBytes:700*700*4 });
+  const Y_SCALE = 0.766044443, TIE_NUDGE = -1/1024;
   const project = (dx, dy, pxPerCell = 35) => ({x:dx*pxPerCell,y:-dy*pxPerCell*Y_SCALE || 0});
   const layoutPath = path => typeof path === 'string' && /^\/ro\/client\/ground\/layouts\/[a-z\d-]+\.json$/.test(path);
   const texturePath = path => typeof path === 'string' && /^\/ro\/client\/ground\/textures\/[a-z\d-]+\.(png|webp)$/.test(path);
@@ -31,11 +31,11 @@
     const decode = options.decode ?? (async blob => { const image=await root.createImageBitmap(blob);return {image,width:image.width,height:image.height,close:()=>image.close()}; });
     let index = null, map = null, status = 'closed', controller = null, pending = null;
     let data = null, textures = [], cache = null, cacheCtx = null, cacheScale = 0, origin = null;
-    let wx0 = 0, wy0 = 0, wx1 = 0, wy1 = 0, missing = 0;
-    let painted = new Uint8Array(LIMITS.windowTiles**2), scrolled = new Uint8Array(LIMITS.windowTiles**2);
+    let cx = 0, cy = 0, wx0 = 0, wy0 = 0, wx1 = 0, wy1 = 0, missing = 0, ahead = 0;
+    let painted = new Uint8Array(LIMITS.rasterTiles**2), scrolled = new Uint8Array(LIMITS.rasterTiles**2);
     let lastX = 0, lastY = 0, lastScale = 0;
     let dataBytes = 0, textureBytes = 0, cacheTiles = 0, builds = 0, draws = 0;
-    function forget() { cacheScale=wx0=wy0=wx1=wy1=missing=0;painted.fill(0); }
+    function forget() { cacheScale=cx=cy=wx0=wy0=wx1=wy1=missing=ahead=0;painted.fill(0); }
     function release() {
       for (const texture of textures) texture.close?.();
       textures = []; data = null; dataBytes = textureBytes = cacheTiles = 0;
@@ -136,40 +136,52 @@
       const px=tile[1]*w, py=tile[5]*h, ux=tile[2]*w-px, uy=tile[6]*h-py, vx=tile[3]*w-px, vy=tile[7]*h-py, det=ux*vy-vx*uy;
       const xx=side*vy/det, xy=-side*vx/det, yx=side*uy/det, yy=-side*ux/det, ay=top+side;
       const sx=Math.min(px,px+ux+vx), sy=Math.min(py,py+uy+vy), sw=Math.abs(ux+vx), sh=Math.abs(uy+vy);
-      g.setTransform(xx,yx,xy,yy,left-xx*px-xy*py,ay-yx*px-yy*py);
+      // A pixel centre can land exactly on a texel edge; the source-space nudge sends that tie to the lower texel in every raster slot.
+      const nx=px+TIE_NUDGE, ny=py+TIE_NUDGE;
+      g.setTransform(xx,yx,xy,yy,left-xx*nx-xy*ny,ay-yx*nx-yy*ny);
       g.drawImage(textures[tile[0]].image,sx,sy,sw,sh,sx,sy,sw,sh);
     }
-    // Paint unpainted cells within the frame budget; a backlog larger than the budget resumes next frame.
-    function fill(budget) {
-      const g=cacheCtx, side=cacheScale*2, n=LIMITS.windowTiles;
-      for (let gy=wy0;gy<wy1 && missing>0;gy++) for (let gx=wx0;gx<wx1 && budget>0;gx++) {
-        const slot=gx-wx0+(gy-wy0)*n, id=data.surfaces[gy*data.width+gx];
+    // Paint unpainted cells of one GND range up to the budget; returns what is left of it.
+    function paintRange(x0,y0,x1,y1,budget) {
+      const side=cacheScale*2, n=LIMITS.rasterTiles;
+      for (let gy=Math.max(0,y0);gy<Math.min(data.height,y1);gy++) for (let gx=Math.max(0,x0);gx<Math.min(data.width,x1);gx++) {
+        const slot=gx-cx+(gy-cy)*n, id=data.surfaces[gy*data.width+gx];
         if (painted[slot] || id<0) continue;
-        paint(g,data.tiles[id],(gx-wx0)*side,(wy1-1-gy)*side,side);
-        painted[slot]=1;missing--;budget--;
+        if (budget<=0) return 0;
+        paint(cacheCtx,data.tiles[id],(gx-cx)*side,(cy+n-1-gy)*side,side);
+        painted[slot]=1;budget--;
+        if (gx>=wx0 && gx<wx1 && gy>=wy0 && gy<wy1) missing--; else ahead--;
       }
-      g.setTransform(1,0,0,1,0,0);
+      return budget;
     }
-    // Scroll the kept pixels and their painted flags onto the new window; nothing here depends on the window size.
-    function scroll(x0,y0,x1,y1,side) {
-      const g=cacheCtx, n=LIMITS.windowTiles, ox0=Math.max(x0,wx0), oy0=Math.max(y0,wy0), ox1=Math.min(x1,wx1), oy1=Math.min(y1,wy1);
+    // Window cells first so a backlog ends soonest; the look-ahead ring takes only what a finite budget leaves.
+    function fill(budget) {
+      const left=paintRange(wx0,wy0,wx1,wy1,budget);
+      if (left>0 && left<Infinity) paintRange(cx,cy,cx+LIMITS.rasterTiles,cy+LIMITS.rasterTiles,left);
+      cacheCtx.setTransform(1,0,0,1,0,0);
+    }
+    // Scroll the kept pixels and their painted flags onto the new raster; nothing here depends on the clamped window.
+    function scroll(nx,ny,side) {
+      const g=cacheCtx, n=LIMITS.rasterTiles, ox0=Math.max(nx,cx), oy0=Math.max(ny,cy), ox1=Math.min(nx,cx)+n, oy1=Math.min(ny,cy)+n;
       scrolled.fill(0);
       if (ox1>ox0 && oy1>oy0) {
-        const w=(ox1-ox0)*side, h=(oy1-oy0)*side;
         g.globalCompositeOperation='copy';
-        g.drawImage(cache,(ox0-wx0)*side,(wy1-oy1)*side,w,h,(ox0-x0)*side,(y1-oy1)*side,w,h);
+        g.drawImage(cache,(cx-nx)*side,(ny-cy)*side);
         g.globalCompositeOperation='source-over';
-        for (let gy=oy0;gy<oy1;gy++) for (let gx=ox0;gx<ox1;gx++) scrolled[gx-x0+(gy-y0)*n]=painted[gx-wx0+(gy-wy0)*n];
+        for (let gy=oy0;gy<oy1;gy++) for (let gx=ox0;gx<ox1;gx++) scrolled[gx-nx+(gy-ny)*n]=painted[gx-cx+(gy-cy)*n];
       } else g.clearRect(0,0,n*side,n*side);
       const flags=painted;painted=scrolled;scrolled=flags;
     }
-    // One fixed canvas per session. Crossing a GND boundary scrolls and paints only what was exposed (at most 15 cells).
+    // One fixed canvas per session: the 8x8 window plus one ring painted ahead, so walking one GND finds the window done.
+    // Every frame paints at most tilesPerFrame cells; the eye keeps the minimap until the whole window is done, never half a raster.
+    // Only load, a pxPerCell change and a restored context paint the window at once (budget Infinity): nothing valid exists to show.
     function build(x,y,scale,budget=LIMITS.tilesPerFrame) {
-      const x0=Math.max(0,Math.floor((x-LIMITS.radius)/2)), y0=Math.max(0,Math.floor((y-LIMITS.radius)/2));
+      let crossed=false;
+      const ux=Math.floor((x-LIMITS.radius)/2), uy=Math.floor((y-LIMITS.radius)/2), x0=Math.max(0,ux), y0=Math.max(0,uy);
       const x1=Math.min(data.width,Math.floor((x+LIMITS.radius)/2)+1), y1=Math.min(data.height,Math.floor((y+LIMITS.radius)/2)+1);
       if (x1<=x0 || y1<=y0) return false;
-      if (x0!==wx0 || y0!==wy0 || x1!==wx1 || y1!==wy1 || scale!==cacheScale) {
-        const side=scale*2, full=LIMITS.windowTiles*side;
+      if (ux-1!==cx || uy-1!==cy || scale!==cacheScale) {
+        const side=scale*2, full=LIMITS.rasterTiles*side;
         if (scale!==cacheScale) {
           if (cache) cache.width=cache.height=full;
           else {
@@ -179,18 +191,18 @@
             cacheCtx=cache.getContext('2d');
           }
           if (!cacheCtx) return false;
-          // Scale is a session constant (35/ZM) set at load; a new scale has nothing to keep or to show meanwhile.
           cacheCtx.imageSmoothingEnabled=false;forget();cacheScale=scale;budget=Infinity;
         }
-        scroll(x0,y0,x1,y1,side);
-        cacheTiles=missing=0;
-        for (let gy=y0;gy<y1;gy++) for (let gx=x0;gx<x1;gx++) if (data.surfaces[gy*data.width+gx]>=0) {
-          cacheTiles++;
-          if (!painted[gx-x0+(gy-y0)*LIMITS.windowTiles]) missing++;
+        scroll(ux-1,uy-1,side);
+        cx=ux-1;cy=uy-1;wx0=x0;wy0=y0;wx1=x1;wy1=y1;origin={x:x0*2,y:y1*2};builds++;crossed=true;
+        cacheTiles=missing=ahead=0;
+        for (let gy=Math.max(0,cy);gy<Math.min(data.height,cy+LIMITS.rasterTiles);gy++) for (let gx=Math.max(0,cx);gx<Math.min(data.width,cx+LIMITS.rasterTiles);gx++) if (data.surfaces[gy*data.width+gx]>=0) {
+          const todo=painted[gx-cx+(gy-cy)*LIMITS.rasterTiles]?0:1;
+          if (gx>=x0 && gx<x1 && gy>=y0 && gy<y1) { cacheTiles++;missing+=todo; } else ahead+=todo;
         }
-        wx0=x0;wy0=y0;wx1=x1;wy1=y1;origin={x:x0*2,y:y1*2};builds++;
       }
-      if (missing>0) fill(budget);
+      // A crossing whose window is already done only scrolls and outputs; its ring cells start next frame.
+      if (missing>0 || (ahead>0 && !crossed)) fill(budget);
       return missing===0 && cacheTiles>0;
     }
     function draw(ctx, view) {
@@ -203,7 +215,8 @@
         if (!build(x,y,scale)) return false;
         const at=project(origin.x-x,origin.y-y,scale);
         ctx.save();ctx.translate(at.x,at.y);ctx.scale(1,Y_SCALE);
-        ctx.drawImage(cache,0,0);ctx.restore();draws++;
+        const side=scale*2, w=(wx1-wx0)*side, h=(wy1-wy0)*side;
+        ctx.drawImage(cache,(wx0-cx)*side,(cy+LIMITS.rasterTiles-wy1)*side,w,h,0,0,w,h);ctx.restore();draws++;
         return true;
       } catch { release();status='failed';return false; }
     }
