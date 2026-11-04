@@ -9,7 +9,7 @@ import {runSubjectChecks, VIEWPORTS} from '../../scripts/lib/lobby-subject-check
 
 type ShowcaseLayout = typeof import('../../ops/ro-stack/dashboard/lobby-showcase-layout.json');
 const layout: ShowcaseLayout = LAYOUT;
-const ids: (keyof ShowcaseLayout['npcs'])[] = ['draconia:v2', 'draconia:v3'];
+const ids: ('draconia:v2' | 'draconia:v3')[] = ['draconia:v2', 'draconia:v3'];
 const mediaDir = process.env.LOBBY_OUT || path.resolve(import.meta.dirname, '../../../work/draconia-subject');
 const viewports = [
   {name: 'iphone-393x805', width: 393, height: 805, mobile: true, insets: {top: 0, bottom: 34, left: 0, right: 0}},

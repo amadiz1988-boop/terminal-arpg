@@ -6,14 +6,15 @@
 //        (the source tree is only read; posters are never overwritten), then rewrites layout.thumbs, the private record and the three tree pins.
 // A thumbnail is 2x the row (88x56), cover-cropped, WebP, and must stay at or under MAX_BYTES. Nothing here is per-character: every manifest npc with a poster gets one.
 import {createHash} from 'node:crypto';
-import {copyFileSync, existsSync, linkSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
+import {constants, copyFileSync, existsSync, linkSync, mkdirSync, readFileSync, statfsSync, writeFileSync} from 'node:fs';
+import {evaluate} from './storage-budget-guard.mjs';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {parseArgs} from 'node:util';
 
 export const MAX_BYTES = 8192, WIDTH = 88, HEIGHT = 56, QUALITY = 70;
 export const THUMB_DIR = 'npcs/thumbs/';
-export const MANIFESTS = ['npcs/draconia-manifest.json', 'npcs/draconia-manifest-r4.json', 'npcs/lobby-batch25-manifest.json', 'npcs/lobby-batch2-manifest.json'];
+export const MANIFESTS = ['npcs/draconia-manifest.json', 'npcs/draconia-manifest-r4.json', 'npcs/lobby-batch25-manifest.json', 'npcs/lobby-batch2-manifest.json', 'npcs/lobby-lucky-gods-manifest.json'];
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 const RECORD = 'docs/project-control/world-tree-auction-v1-private-assets.json';
 const LAYOUT = 'ops/ro-stack/dashboard/lobby-showcase-layout.json';
@@ -21,17 +22,22 @@ const PINS = ['ops/ro-stack/dashboard-service.ps1', 'ops/ro-stack/stack.config.p
 const DEFAULT_ROOT = (await import('./lib/auction-asset-root.mjs')).resolveAuctionAssetRoot();
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const treeSha = files => sha(files.map(row => `${row.path}\0${row.bytes}\0${row.sha256}\n`).join(''));
-export const thumbPath = id => THUMB_DIR + id.replace(/[^A-Za-z0-9_-]/g, '-') + '.webp';
 const readJson = file => JSON.parse(readFileSync(file, 'utf8'));
+// Canonical Web ids may retain an immutable source's physical thumbnail name.
+export const thumbPath = id => THUMB_DIR + (readJson(join(REPO, LAYOUT)).sources?.[id]?.id ?? id).replace(/[^A-Za-z0-9_-]/g, '-') + '.webp';
 
-// Every showcase the lobby can list: {id, poster} from the four manifests (an id two files define is dropped, as the registry does).
+// Every showcase the lobby can list: {id, poster}; duplicate manifest ids are dropped, as in the registry.
 export function posters(root) {
   const seen = new Map();
+  const sourceIds = new Map(Object.entries(readJson(join(REPO, LAYOUT)).sources ?? {}).map(([id, source]) => [source.id, id]));
   for (const file of MANIFESTS) {
     if (!existsSync(join(root, file))) continue;
     for (const npc of readJson(join(root, file)).npcs ?? []) if (typeof npc?.id === 'string' && typeof npc.poster === 'string') seen.set(npc.id, seen.has(npc.id) ? null : npc.poster);
   }
-  return [...seen].filter(([, poster]) => poster).map(([id, poster]) => ({id, poster, thumb: thumbPath(id)}));
+  return [...seen].filter(([, poster]) => poster).map(([sourceId, poster]) => {
+    const id = sourceIds.get(sourceId) ?? sourceId;
+    return {id, poster, thumb: thumbPath(id)};
+  });
 }
 
 async function derive(root, poster) {
@@ -56,16 +62,17 @@ function withThumbs(text, thumbs) {
 
 export async function build(src) {
   const record = readJson(join(REPO, RECORD));
-  const rows = [], thumbs = {};
+  const rows = [], thumbs = {}, prior = new Map(record.files.map(row => [row.path, row]));
   for (const item of posters(src)) {
     const bytes = await derive(src, item.poster);
     if (bytes.length > MAX_BYTES) throw new Error(`${item.id}: thumbnail ${bytes.length} bytes is over ${MAX_BYTES}`);
-    rows.push({path: item.thumb, bytes: bytes.length, sha256: sha(bytes), role: 'thumb', sourceKind: 'DERIVED_FROM_POSTER', data: bytes});
+    const old = prior.get(item.thumb);
+    if (old && (old.bytes !== bytes.length || old.sha256 !== sha(bytes))) throw new Error(`${item.thumb}: immutable thumbnail differs; use a new source/version path`);
+    rows.push({...old, path: item.thumb, bytes: bytes.length, sha256: sha(bytes), role: 'thumb', sourceKind: 'DERIVED_FROM_POSTER', data: bytes});
     thumbs[item.id] = item.thumb;
   }
-  const kept = record.files.filter(row => !row.path.startsWith(THUMB_DIR));
-  // The record (and the materializer's manifest built from it) is sorted by path, plain code-point order.
-  const files = [...kept, ...rows.map(({data, ...row}) => row)].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  // Keep all admitted rows, including historical media/thumbs; this producer only adds new paths.
+  const files = [...record.files, ...rows.filter(row => !prior.has(row.path)).map(({data: _data, ...row}) => row)].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
   const next = {...record, fileCount: files.length, totalBytes: files.reduce((sum, row) => sum + row.bytes, 0), assetTreeSha256: treeSha(files), files};
   return {record: next, thumbs, rows};
 }
@@ -100,13 +107,27 @@ async function main() {
     if (!parent) throw new Error('--write needs --out-parent');
     const {record, thumbs, rows} = await build(src);
     const out = join(parent, record.assetTreeSha256);
+    const derived = new Map(rows.map(row => [row.path, row.data]));
+    // Validate before any copy, including existing destinations: never silently accept or overwrite different bytes.
+    const matches = (bytes, row) => bytes.length === row.bytes && sha(bytes) === row.sha256;
+    for (const row of record.files) {
+      if (!matches(derived.get(row.path) ?? readFileSync(join(src, row.path)), row)) throw new Error(`${row.path}: source differs from inventory`);
+      if (existsSync(join(out, row.path)) && !matches(readFileSync(join(out, row.path)), row)) throw new Error(`${row.path}: immutable destination differs`);
+    }
+    let ancestor = parent;
+    while (!existsSync(ancestor)) ancestor = dirname(ancestor);
+    const disk = statfsSync(ancestor);
+    const capacity = evaluate({schema: 'storage-plan-v1', operation: 'worktree', owner: 'gen-lobby-thumbs', scope: 'NON_PRODUCTION', outputRoot: out,
+      freeBytes: disk.bavail * disk.bsize, extraBytes: 0, existingReuseChecked: true, files: record.files.filter(row => !existsSync(join(out, row.path)))});
+    console.error(JSON.stringify({storagePreflight: capacity}));
+    if (capacity.result !== 'PASS') throw new Error('storage-budget-guard blocked thumbnail tree');
     for (const row of record.files) {
       const target = join(out, row.path);
       if (existsSync(target)) continue;
       mkdirSync(dirname(target), {recursive: true});
-      const made = rows.find(item => item.path === row.path);
-      if (made) writeFileSync(target, made.data);
-      else try { linkSync(join(src, row.path), target); } catch { copyFileSync(join(src, row.path), target); }
+      const made = derived.get(row.path);
+      if (made) writeFileSync(target, made, {flag: 'wx'});
+      else try { linkSync(join(src, row.path), target); } catch { copyFileSync(join(src, row.path), target, constants.COPYFILE_EXCL); }
     }
     writeFileSync(join(REPO, RECORD), JSON.stringify(record, null, 2) + '\n');
     writeFileSync(join(REPO, LAYOUT), withThumbs(readFileSync(join(REPO, LAYOUT), 'utf8'), thumbs));
