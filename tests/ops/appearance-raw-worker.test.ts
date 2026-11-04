@@ -35,13 +35,13 @@ it('real Worker prepares all fixture actions directions frames, pixels equal ind
       const images=(frames:typeof oracle.sprites)=>frames.map(f=>{const c=document.createElement('canvas');c.width=f.width;c.height=f.height;c.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(f.rgba),f.width,f.height),0,0);return c;});
       const sprites=images(oracle.sprites),headSprites=images(oracle.headSprites),isHead=(role:string)=>['hair','headMid','headTop','headBottom'].includes(role);
       const tint=document.createElement('canvas'),referenceCells=new Map<string,ImageBitmap>();
-      // Transparent guards ensure both independent cells and atlas pages use the
-      // same premultiplied ImageBitmap backend, not Canvas's opaque-source fast path.
+      // Opaque layers use transparent guards to avoid Canvas's opaque-source fast
+      // path. Partial ACT alpha retains the old standalone sprite's exact origin.
       for(const [kind,file,source] of [['body',oracle.body,sprites],['head',oracle.head,headSprites]] as const)for(const a of file.actions)for(const f of a.frames)for(const layer of f.layers){
         const key=kind+':'+layer.spriteIndex+':'+layer.color.join(',');if(referenceCells.has(key)||!source[layer.spriteIndex])continue;
         const image=source[layer.spriteIndex];tint.width=image.width;tint.height=image.height;const t=tint.getContext('2d')!;t.drawImage(image,0,0);
         t.globalCompositeOperation='multiply';t.fillStyle=`rgb(${layer.color.slice(0,3).join(',')})`;t.fillRect(0,0,image.width,image.height);t.globalCompositeOperation='destination-in';t.drawImage(image,0,0);
-        const padded=new OffscreenCanvas(image.width+2,image.height+2);padded.getContext('2d')!.drawImage(tint,1,1);referenceCells.set(key,padded.transferToImageBitmap());
+        const guard=layer.color[3]>0&&layer.color[3]<255?0:1,padded=new OffscreenCanvas(image.width+guard*2,image.height+guard*2);padded.getContext('2d')!.drawImage(tint,guard,guard);referenceCells.set(key,padded.transferToImageBitmap());
       }
       let frames=0,differing=0,maxDelta=0,first='';
       // Independent reference compositor: offline ACT objects + hand-authored RBL
@@ -58,7 +58,7 @@ it('real Worker prepares all fixture actions directions frames, pixels equal ind
         for(const row of rows){const own=row.isHead?row.frame.anchors[0]:undefined;for(const layer of row.frame.layers){if(layer.spriteIndex<0||!sprites[layer.spriteIndex])continue;commands.push({role:row.role,layer,x:layer.offsetX+(own?ax-own.offsetX:0),y:layer.offsetY+(own?ay-own.offsetY:0)});}if(!row.isHead&&row.frame.anchors[0]){ax=row.frame.anchors[0].offsetX;ay=row.frame.anchors[0].offsetY;}}
         commands.sort((a,b)=>depth[a.role]-depth[b.role]);
         for(const c of commands){const l=c.layer,image=(isHead(c.role)?headSprites:sprites)[l.spriteIndex],source=referenceCells.get((isHead(c.role)?'head':'body')+':'+l.spriteIndex+':'+l.color.join(','))!;
-          ref.save();ref.translate(100+c.x,100+c.y);ref.rotate(l.rotation*Math.PI/180);ref.scale(l.scaleX*(l.mirror?-1:1),l.scaleY);ref.globalAlpha=l.color[3]/255;ref.drawImage(source,1,1,image.width,image.height,-image.width/2,-image.height/2,image.width,image.height);ref.restore();
+          ref.save();ref.translate(100+c.x,100+c.y);ref.rotate(l.rotation*Math.PI/180);ref.scale(l.scaleX*(l.mirror?-1:1),l.scaleY);ref.globalAlpha=l.color[3]/255;const guard=(source.width-image.width)/2;ref.drawImage(source,guard,guard,image.width,image.height,-image.width/2,-image.height/2,image.width,image.height);ref.restore();
         }
       }
       try{

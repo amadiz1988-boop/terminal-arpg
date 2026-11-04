@@ -4,7 +4,7 @@ const fixture=new URL('./fixtures/appearance-raw-browser-case.mjs',import.meta.u
 const actorFixture=new URL('./fixtures/appearance-raw-actor-case.mjs',import.meta.url).href;
 const workerTest=new URL('./appearance-raw-worker.test.ts',import.meta.url).href;
 const moduleUrl=(name:string)=>new URL('../../ops/ro-stack/dashboard/appearance-raw-'+name+'.mjs',import.meta.url).href;
-// DESIGN §6.5's 23 behavior mutants plus in-flight ownership regression.
+// DESIGN §6.5's 23 behavior mutants plus ownership and partial-alpha regressions.
 // Product sources are never written.
 // Pixel cases execute the same real Worker/all-frame independent oracle as CI.
 const mutations=[
@@ -32,6 +32,7 @@ const mutations=[
   ['22 duplicate preparation is not coalesced','loader','if(row){row.unusedAt=now();return row.promise;}','if(false){row.unusedAt=now();return row.promise;}','sharingAssertions'],
   ['23 loosen decoded binary caps F5','binary','bytes.length <= RAW_DECODED_LIMITS[type]','bytes.length <= RAW_DECODED_LIMITS[type]*2','r6F5Assertions'],
   ['24 in-flight shared page is not pinned','loader','for(const page of borrowed)page.refs++;','for(const page of borrowed)void page;','inFlightSharingAssertions'],
+  ['25 partial alpha cell is packed into shared page','program','const isolated=cell.color?.[3]>0&&cell.color[3]<255;','const isolated=false;','pixels'],
 ];
 const baseline=['browserAssertions','skipAssertions','programAssertions','r6F1Assertions','r6F3Assertions','r6F4Assertions','r6F5Assertions','actorAssertions','lifecycleAssertions','sharingAssertions','inFlightSharingAssertions','lateAssertions','pressureAssertions','initAssertions'];
 for(const [name,module,from,to,probe] of [['baseline','','','',''],...mutations])it(`raw R7 registerHooks ${name}`,()=>{
@@ -40,15 +41,16 @@ for(const [name,module,from,to,probe] of [['baseline','','','',''],...mutations]
   globalThis.__r7Sources=new Map();
   registerHooks({load(url,context,next){
     if(url===testUrl){let source=readFileSync(new URL(url),'utf8');
-      source=source.replace("import { expect,it } from 'vitest';",'const expect=(actual,message)=>({toBe:expected=>assert.equal(actual,expected,message),toBeGreaterThan:expected=>assert.ok(actual>expected),toBeLessThanOrEqual:expected=>assert.ok(actual<=expected)});const it=(_name,run)=>{globalThis.__r7Test=run();};');
-      source=source.replace("readFileSync(new URL('../../ops/ro-stack/dashboard'+path,import.meta.url))","globalThis.__r7Sources.get(path.slice(1))??readFileSync(new URL('../../ops/ro-stack/dashboard'+path,import.meta.url))");
+      source=source.replace("import { expect,it } from 'vitest';",'const expect=(actual,message)=>({toBe:expected=>assert.equal(actual,expected,message),toBeGreaterThan:expected=>assert.ok(actual>expected),toBeLessThanOrEqual:expected=>assert.ok(actual<=expected)});const it=(_name,run)=>{(globalThis.__r7Tests??=[]).push(run());};');
+      const route="readFileSync(new URL('../../ops/ro-stack/dashboard'+path,import.meta.url))";assert.equal(source.split(route).length,3,'ANCHOR_DRIFT routes');
+      source=source.replaceAll(route,"globalThis.__r7Sources.get(path.slice(1))??"+route);
       return {format:'module',shortCircuit:true,source:stripTypeScriptTypes(source)};
     }
     const result=next(url,context);if(url===target){let source=String(result.source);assert.equal(source.split(from).length,2,'ANCHOR_DRIFT');source=source.replace(from,to);result.source=source;globalThis.__r7Sources.set(new URL(url).pathname.split('/').pop(),source);console.log('MUTATION_APPLIED');}return result;
   }});
   try{
     if(target)await import(target);
-    if(${JSON.stringify(probe)}==='pixels'){await import(testUrl);await globalThis.__r7Test;}
+    if(${JSON.stringify(probe)}==='pixels'){await import(testUrl);await Promise.all(globalThis.__r7Tests);}
     else{const browser=await import(${JSON.stringify(fixture)}),actor=await import(${JSON.stringify(actorFixture)});for(const name of ${JSON.stringify(probe?[probe]:baseline)})await (browser[name]??actor[name])();}
     console.log('RAW_ASSERTIONS_PASS');
   }catch(error){if(error instanceof assert.AssertionError){console.error('VERIFIED_ASSERTION_FAILURE '+error.message);process.exitCode=1;}else{console.error(error);process.exitCode=2;}}

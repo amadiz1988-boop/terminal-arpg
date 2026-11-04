@@ -118,7 +118,7 @@ ACT 邊界照原廠 `Loaders/Action.js`：動作數不設上限，宣告數量 �
 
 worker 只在換裝準備時解 SPR／ACT、套盤與建立圖集。指定色的 PAL entry 缺少仍報 missing；PAL 未 ready／失敗時先用 SPR 內建盤（R3 規則，對照 ASSET-CONTRACT §3.3），完成後只重建受影響外觀，不擋其他外觀。每批像素綁定其實際 palette snapshot revision，不把 await 期間到達的新版冒標到舊像素。`await loader.readyPalettes(keys)` 可等指定依賴並回 revision/errors；一般呼叫端用 actor.settled() 等自身外觀。
 
-圖集普通頁為 512×512 RGBA（1 MiB），超尺寸單一 cell 可用獨占 exact-size 頁；部件頁按 SPR hash／PAL／tint variant 共用並記 refcount，選擇性頭部合併頁每外觀最多 6 MiB。主緒在發 build RPC 前 reserve worker 上限（最多 48 MiB），回覆時 settle 成實際頁／程式 bytes；worker 下載、解碼、metadata、暫存面與圖集也在該 reservation 內，另有有界 PAL allowance。主緒總 ledger ≤96 MiB，snapshot 回報 totalBytes／peakBytes／workerPeakBytes／looks／pages。每 10 秒在 rAF 外回收無 ownership 且閒置滿 30 秒的資源，每批最多 5 筆；不足先回收無人使用資源，再丟選擇性頭部合併，仍不足則拒絕新建，畫面使用中的部件頁不可回收。dispose／晚到 stage／重複頁均關閉不再擁有的 bitmap；不是多個 loader 或 legacy loader 的全域共享帳。
+圖集普通頁為 512×512 RGBA（1 MiB），超尺寸單一 cell 可用獨占 exact-size 頁。R7c 正確性例外：0<ACT alpha<255 的 cell 也用 exact-size、來源原點為零的獨占頁；2px 透明 gutter 的公開合成探針仍有逐 byte 差異，獨占頁才一致。alpha 照舊在 main draw 套用，不增加每幀工作，這些頁同樣計入 96 MiB ledger；部件頁按 SPR hash／PAL／tint variant 共用並記 refcount，選擇性頭部合併頁每外觀最多 6 MiB。主緒在發 build RPC 前 reserve worker 上限（最多 48 MiB），回覆時 settle 成實際頁／程式 bytes；worker 下載、解碼、metadata、暫存面與圖集也在該 reservation 內，另有有界 PAL allowance。主緒總 ledger ≤96 MiB，snapshot 回報 totalBytes／peakBytes／workerPeakBytes／looks／pages。每 10 秒在 rAF 外回收無 ownership 且閒置滿 30 秒的資源，每批最多 5 筆；不足先回收無人使用資源，再丟選擇性頭部合併，仍不足則拒絕新建，畫面使用中的部件頁不可回收。dispose／晚到 stage／重複頁均關閉不再擁有的 bitmap；不是多個 loader 或 legacy loader 的全域共享帳。
 
 原廠偏離：roBrowser 快取整檔 frame texture／palette；本實作以 worker 分頁圖集與 typed array 適配 Canvas2D、96 MiB 帳與自訂每幀關卡，另做有限且無損的相鄰頭部合併。這些不是原廠已有的實作。
 

@@ -54,7 +54,8 @@ export function buildRawProgram(parts) {
   return {cells,frames,indexStart,indexCount,skippedLayers};
 }
 
-/** Shelf packing, deterministic per SPR/PAL. Oversize cells get their own exact page.
+/** Shelf packing, deterministic per SPR/PAL. Oversize and partial-alpha cells
+ * get exact origin-zero pages: packed offsets alter Canvas source-over rounding.
  * Direction is included in a merged-head cell's group, so no page spans directions. */
 export function packRawCells(cells) {
   const pages=[], placements=Array.from({length:cells.length}),groups=new Map();
@@ -63,7 +64,8 @@ export function packRawCells(cells) {
     let page,x=0,y=0,shelf=0;
     for(const {cell,index} of rows) {
       const {width:w,height:h}=cell;check(w>0&&h>0&&w<=2048&&h<=2048,'atlas cell dimensions');
-      if(w>RAW_PAGE_EDGE||h>RAW_PAGE_EDGE){const p=pages.length;pages.push({group,width:w,height:h,cells:[{index,x:0,y:0}]});placements[index]={page:p,x:0,y:0,width:w,height:h};continue;}
+      const isolated=cell.color?.[3]>0&&cell.color[3]<255;
+      if(isolated||w>RAW_PAGE_EDGE||h>RAW_PAGE_EDGE){const p=pages.length;pages.push({group,width:w,height:h,cells:[{index,x:0,y:0}]});placements[index]={page:p,x:0,y:0,width:w,height:h};continue;}
       if(page&&x+w>RAW_PAGE_EDGE){x=0;y+=shelf;shelf=0;}
       if(!page||y+h>RAW_PAGE_EDGE){page={group,width:RAW_PAGE_EDGE,height:RAW_PAGE_EDGE,cells:[],index:pages.length};pages.push(page);x=y=shelf=0;}
       page.cells.push({index,x,y});placements[index]={page:page.index,x,y,width:w,height:h};
