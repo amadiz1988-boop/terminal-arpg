@@ -14,6 +14,24 @@ async function composed(monsters=atlas) {
   return p;
 }
 const body = p => heroSprites(p).find(s => s.source.includes('/body-'));
+test('Q2 open eye renders one number through the shared damage chain, never the scene canvas',{timeout:10000},async () => {
+  const p=await composed();p.eye().open(false);await settle();p.send();await p.step(800);
+  assert.deepEqual(numbers(p),['100'],'one hit has exactly one visible numeric outlet');
+  assert.equal(p.damageNumbers().length,1);
+  assert.equal(p.damageNumbers()[0].dataset.damageLayer,'eye');
+  assert.equal(p.damageNumbers()[0].dataset.damageEntity,String(MOB));
+  assert.equal(p.damageLog.children.length,0,'no hidden duplicate LOG node while open');
+  assert.equal(p.calls.filter(([k,a]) => k==='fillText' && /^\d+$/.test(a[0])).length,0);
+});
+test('Q2 closed eye retains LOG floats with the original preference',{timeout:10000},async () => {
+  const p=await composed();p.eye().open(false);await settle();p.eye().close();p.send();await p.step(800);
+  assert.equal(p.subscriptions(),0,'closed scene has no subscription (global numeric sink stays connected)');
+  assert.deepEqual(numbers(p),[]);
+  assert.equal(p.damageNumbers().length,1);
+  assert.equal(p.damageNumbers()[0].dataset.damageText,'100');
+  assert.equal(p.damageNumbers()[0].dataset.damageLayer,'log');
+  assert.equal(p.prefs.damageFloatsEnabled,true);
+});
 for(const [amo,step] of [[180,30],[60,10]])test(`Native speed reaches showcase frames (${amo}ms attack)`,{timeout:10000},async () => {
   const p=await composed();p.eye().open(false);await settle();p.send({amo});await p.step(300);
   assert.equal(body(p).sx,0);
