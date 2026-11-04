@@ -1,3 +1,4 @@
+/* global combatCueSinks, presentCombatCue */
 // G8L-211 S13 R3: real Chromium layout of the damage numbers. The fake-DOM suites cannot see CSS, decoded images or hidden tabs.
 // Sizes come from the runtime PNGs measured in R2/R3 (digits 6x11, 8x11, 10x13; critical-bg 70x60) and RBL:
 // Damage.js:588 starting size 4, :375-385 background x.6 offset -6, :308 digit padding 2; SpriteRenderer.js:88-89 1 cell = 35 px.
