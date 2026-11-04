@@ -7,6 +7,17 @@ import {it} from 'vitest';
 import accepted from '../fixtures/lobby-heroes-assets.json';
 import record from '../../docs/project-control/world-tree-auction-v1-private-assets.json';
 import layout from '../../ops/ro-stack/dashboard/lobby-showcase-layout.json';
+import faceOracle from '../fixtures/lobby-face-measurements.json';
+import {assertPortraitFace} from '../fixtures/lobby-face-framing.mjs';
+// Independent delivered-frame measurements, inverse-transformed through the unchanged camera.
+const calibratedShock: Record<string, number[]> = {
+  'hero_odin:v1': [0.6056, 0.2196],
+  'hero_qinshihuang:v1': [0.4983, 0.1312],
+  'hero_tesla:v1': [0.5691, 0.375],
+  'hero_kojiro:v1': [0.6769, 0.2695],
+  'hero_satan:v1': [0.5324, 0.2743],
+  'hero_shakya:v1': [0.6319, 0.199],
+};
 const root = (await import('../../scripts/lib/auction-asset-root.mjs')).resolveAuctionAssetRoot();
 const sha = (data: Buffer) => createHash('sha256').update(data).digest('hex');
 const approvedNpcs = accepted.manifestDrafts.flatMap(draft => draft.npcs);
@@ -51,10 +62,21 @@ it('the six-hero manifest composes both complete approved drafts in order, with 
   for (const npc of npcs) {
     assert.equal(npc.shockCutout, undefined);
     assert.deepEqual(layout.npcs[npc.id].idle.point, npc.idleSubject);
-    assert.deepEqual(layout.npcs[npc.id].shock.point, npc.shockSubject);
+    assert.deepEqual(layout.npcs[npc.id].shock.point, calibratedShock[npc.id] ?? npc.shockSubject);
     assert.equal(layout.npcs[npc.id].idle.sourceSha256, accepted.files.find(row => row.path === npc.idle)?.sha256);
     assert.equal(layout.npcs[npc.id].shock.sourceSha256, accepted.files.find(row => row.path === npc.shock)?.sha256);
     const [x, y] = npc.chestCenter, [left, top, right, bottom] = npc.reactions[0].region;
     assert.ok(x > left && x < right && y > top && y < bottom);
   }
+});
+
+it.each(Object.keys(calibratedShock))('rejects restoring %s shock to the unmeasured delivery subject in memory', id => {
+  const sample = faceOracle.samples.find(row => row.id === id && row.segment === 'shock');
+  const approved = approvedNpcs.find(npc => npc.id === id);
+  assert.ok(sample && approved);
+  assertPortraitFace(layout, sample);
+  const mutant = structuredClone(layout);
+  const entry = mutant.npcs[id as keyof typeof mutant.npcs] as {shock: {point: number[]}};
+  entry.shock.point = [...approved.shockSubject];
+  assert.throws(() => assertPortraitFace(mutant, sample), /outside|exceeds/);
 });
