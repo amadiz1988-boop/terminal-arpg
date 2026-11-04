@@ -98,7 +98,9 @@ export function createRawAppearanceLoader({rootUrl,budgetBytes=96*1048576,worker
     if(admissions.size>=RPC_LIMIT){
       const oldest=[...admissions].find(candidate=>!candidate.tx),error=buildError('APPEARANCE_QUEUE_DROPPED');
       if(!oldest)throw error;
-      oldest.error=error;oldest.dropped=true;oldest.reject(error);admissions.delete(oldest);looks.delete(oldest.key);
+      oldest.error=error;oldest.dropped=true;oldest.reject(error);admissions.delete(oldest);
+      // Evict the build, not a delivered or retained look's resource ownership.
+      if(!oldest.delivered&&!oldest.refs)looks.delete(oldest.key);
       const index=buildQueue.findIndex(next=>next.row===oldest);if(index>=0)buildQueue.splice(index,1)[0].reject(error);
     }
     admissions.add(row);
