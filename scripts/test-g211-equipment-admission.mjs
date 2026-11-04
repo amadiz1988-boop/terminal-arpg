@@ -65,6 +65,7 @@ function harness({poolSize = 2, queueLimit = 1} = {}) {
       supportRequestContext: support, supportContextView: s => ({...s}),
       isAdminSurfaceHost: () => false,
       discordAccountAuth: identity('discord'), googleAccountAuth: identity('google'),
+      pushReadModel: {snapshot: () => null}, // cold fixture has no pushed Native appearance
       queryCharacter: async (accountId, characterId) => {
         await read(`SELECT * FROM \`char\` WHERE account_id=${accountId} AND char_id=${characterId}`);
         return {charId: characterId, name: 'Fixture'};
