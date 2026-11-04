@@ -1,0 +1,66 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { damageFx, damageFxForCue } from '../ops/ro-stack/dashboard/damage-fx.mjs';
+
+// Hand-calculated from RBL b6ee6af5 Damage.js:574-660, not from the implementation.
+const arc = [
+  [0, [0, 0, 2], 4, 1],
+  [500, [4 / 3, -4 / 3, 7], 8 / 3, 2 / 3],
+  [1000, [8 / 3, -8 / 3, 2], 4 / 3, 1 / 3],
+];
+const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-10, `${actual} != ${expected}`);
+for (const [type, color] of [['damage', [1, 1, 1]], ['critical', [.9, .9, .15]], ['enemy', [1, 0, 0]]]) {
+  test(`${type}: three RBL arc samples`, () => {
+    for (const [ms, position, scale, opacity] of arc) {
+      const frame = damageFx({ type }, ms);
+      position.forEach((value, i) => close(frame.position[i], value));
+      close(frame.scale, scale); close(frame.opacity, opacity);
+      assert.deepEqual(frame.color, color);
+    }
+    assert.equal(damageFx({ type }, -1).visible, false);
+    assert.equal(damageFx({ type }, 1501).visible, false);
+  });
+}
+for (const type of ['miss', 'lucky']) {
+  test(`${type}: 800 ms, half-size and rising on three RBL samples`, () => {
+    for (const [ms, z, opacity] of [[0, 3.5, 1], [400, 7, .5], [800, 10.5, 0]]) {
+      const f = damageFx({ type }, ms);
+      assert.deepEqual(f.position, [0, 0, z]); assert.equal(f.scale, .5); assert.equal(f.opacity, opacity);
+    }
+    assert.equal(damageFx({ type }, 801).visible, false);
+  });
+}
+test('heal: three RBL green-number samples', () => {
+  for (const [ms, z, scale, opacity] of [[0, 2, 3, 1], [600, 2, .8, .6], [1200, 4, .8, .2]]) {
+    const f = damageFx({ type: 'heal' }, ms);
+    close(f.position[2], z); close(f.scale, scale); close(f.opacity, opacity);
+    assert.deepEqual(f.color, [0, 1, 0]);
+  }
+});
+for (const [type, duration, color] of [['combo', 3000, [.9, .9, .15]], ['blueCombo', 1500, [1, 1, 1]]]) {
+  test(`${type}: three RBL title samples and intermediate cutoff`, () => {
+    for (const [ms, z, scale, opacity] of [[0, 7, 0, 1], [duration * .05, 7.05, 3.5, .95], [duration * .5, 7.5, 3.5, .5]]) {
+      const f = damageFx({ type, final: true }, ms);
+      assert.deepEqual(f.position, [0, 0, z]); close(f.scale, scale); close(f.opacity, opacity); assert.deepEqual(f.color, color);
+    }
+    assert.equal(damageFx({ type }, duration * .15).visible, true);
+    assert.equal(damageFx({ type }, duration * .15 + 1).visible, false);
+    assert.equal(damageFx({ type, final: true }, duration + 1).visible, false);
+  });
+}
+test('critical background: original grey, 0.6 dimensions, -6 offset; no S14 hit rays', () => {
+  assert.deepEqual(damageFx({ type: 'critical' }, 500).background,
+    { asset: 'critical-bg.png', scale: .6, offset: [0, -6], color: [.66, .66, .66] });
+  assert.equal(damageFx({ type: 'damage' }, 500).background, null);
+  assert.equal(damageFx({ type: 'blueCombo', final: true }, 0).background.asset, 'bluemsg-3.png');
+});
+test('cue classification: ty 13, MISS attacker, Lucky target, red target precedence and heal', () => {
+  const f = { s: 1, t: 2, sk: 'pc', tk: 'mob', ty: 13 };
+  assert.equal(damageFxForCue({ kind: 'hit', damage: 50, facts: f, entity: 2 }).type, 'critical');
+  assert.deepEqual(damageFxForCue({ kind: 'hit', damage: 0, facts: f, entity: 1 }),
+    { type: 'miss', text: 'MISS', entity: 1, final: false });
+  assert.equal(damageFxForCue({ kind: 'hit', damage: 50, facts: { ...f, tk: 'pc' }, entity: 2 }).type, 'enemy');
+  assert.equal(damageFxForCue({ kind: 'lucky', entity: 2, facts: f }).text, 'LUCKY');
+  assert.equal(damageFxForCue({ kind: 'heal', damage: 30, entity: 1 }).type, 'heal');
+  assert.equal(damageFxForCue({ kind: 'sound' }), null);
+});
