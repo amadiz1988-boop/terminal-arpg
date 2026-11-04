@@ -8,6 +8,8 @@ for(const sample of [
   {job:12,sex:1,headTop:872,staleEquipment:true},
 ]) it(`public selection API -> DOM -> canvas ${JSON.stringify(sample)}`,async()=>{await runSelectionCase(undefined,sample);});
 
+it('unconfigured A0 root is visibly unavailable, never a substitute novice',async()=>{await runSelectionCase(undefined,{appearanceEnabled:false});});
+
 it('entry API projects saved class and all saved appearance fields, not cached account or targetJob',async()=>{await runSessionProjection();});
 it('entry API retains pushed effective look separately from saved gameplay class',async()=>{
   await runSessionProjection({effectiveLook:{job:1,hair:1,weapon:0,shield:0,headBottom:0,headTop:40,headMid:0,hairColor:0,clothesColor:0,robe:0,sex:1,body:0}});

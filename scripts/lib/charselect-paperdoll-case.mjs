@@ -4,25 +4,32 @@ import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {parse} from 'acorn';
 import {createAppearancePaperdoll} from '../../ops/ro-stack/dashboard/appearance-paperdoll.mjs';
+import {PROFILE, LIMITS, validateAppearanceRoot} from '../../ops/ro-stack/dashboard/appearance-pack.mjs';
 
 export const appUrl = new URL('../../ops/ro-stack/dashboard/app.js', import.meta.url).href;
 export const appearanceUrl = new URL('../../ops/ro-stack/dashboard/appearance-paperdoll.mjs', import.meta.url).href;
 const source = readFileSync(new URL(appUrl), 'utf8');
-const profile = {msPerTick:25,order:['body','hair','headTop']};
+const profile = PROFILE;
 const look = (job, sex, headTop) => ({job,hair:1,weapon:0,shield:0,headBottom:0,headTop,headMid:0,hairColor:0,clothesColor:0,robe:0,sex,body:0});
 const ready = (anchor, image) => ({status:'ready',profile,objects:[{meta:{v:2,group:'stand',dir:0,groups:{stand:{d:[{iv:4,f:[{a:anchor,l:[[0,0,0,0,0,1,1,0]]}]}]}}},sprite:{indexedCount:1,frames:[{width:4,height:6}]},images:[image]}]});
 
-export async function runSelectionCase(appSource = source, {job=12,sex=1,headTop=872,staleEquipment=false} = {}) {
+export async function runSelectionCase(appSource = source, {job=12,sex=1,headTop=872,staleEquipment=false,appearanceEnabled=true} = {}) {
   const program = parse(appSource,{ecmaVersion:'latest',sourceType:'script'});
   const fn = name => {const n=program.body.find(n=>n.type==='FunctionDeclaration'&&n.id.name===name);assert(n,name);return appSource.slice(n.start,n.end);};
   const nodes = new Map(), calls=[], needs=[], painted=[], pending=[];
+  let legacyPaints=0;
   const $ = selector => {
-    if(!nodes.has(selector)) nodes.set(selector,{dataset:{direction:'0'},style:{},hidden:false,textContent:'',classList:{add(){},remove(){},toggle(){}},querySelector:()=>$('layer'),querySelectorAll:()=>[],getClientRects:()=>[{}]});
+    if(!nodes.has(selector)) nodes.set(selector,{dataset:{direction:'0'},style:{},hidden:false,textContent:'',setAttribute(name,value){this[name]=value;},replaceChildren(){},classList:{add(){},remove(){},toggle(){}},querySelector:()=>$('layer'),querySelectorAll:()=>[],getClientRects:()=>[{}]});
     return nodes.get(selector);
   };
   const ctx = {clearRect(){painted.length=0;},save(){},restore(){},translate(x,y){painted.push({x,y});},scale(){},rotate(){},drawImage(image){painted.push({image});},globalAlpha:1};
   const canvas={width:200,height:240,clientWidth:200,clientHeight:240,dataset:{},getContext:()=>ctx};
-  const root={profile,jobMap:{0:'novice',1:'swordsman',12:'assassin'},hairMap:{M:{1:1},F:{1:1}}};
+  const jobs=['novice','swordsman','assassin'];
+  const root={schema:'ro-appearance-root-v2',assetSet:'0'.repeat(64),client:'1'.repeat(64),generator:'ro-appearance-gen-v1',profile,jobs,limits:LIMITS,
+    jobMap:{0:'novice',1:'swordsman',12:'assassin'},hairMap:{M:{1:1},F:{1:1}},
+    shards:{jobsex:Object.fromEntries(jobs.flatMap(job=>['male','female'].map(sex=>[`${job}-${sex}`,`shard/js-${job}-${sex}.0000000000000000.json`]))),
+      hair:[['shard/hair-1-42.0000000000000000.json',1,42]],head:[['shard/head-1-2000.0000000000000000.json',1,2000]],weapon:null,shield:null}};
+  validateAppearanceRoot(root);
   const loader={snapshot:()=>({root}),request:async(_consumer,items)=>needs.push(...items),release(){},subscribe:()=>()=>{},peek:need=>ready(need.kind==='body'?[10,20]:[2,3],`${need.kind}:${need.id}:${need.sex}`)};
   const controller=createAppearancePaperdoll({loader,lookApi:{lookAsset:(kind,value)=>({found:true,spriteId:value,assetKind:kind})},canvas,fit:{fitLayout:()=>({left:0,top:0,scale:1})},ownRaf:false});
   const stage={active:true,update:next=>{const p=controller.update(next);pending.push(p);return p;},draw:controller.draw};
@@ -31,14 +38,14 @@ export async function runSelectionCase(appSource = source, {job=12,sex=1,headTop
   let equipmentComplete;
   const equipmentGate=new Promise(resolve=>{equipmentComplete=resolve;});
   let current=true;
-  const context={$,console,window:{RoAppearanceEnabled:true,RoAppearanceReady:Promise.resolve(),RoAppearanceModule:{mountAppearancePaperdoll:()=>stage}},globalThis:null,
+  const context={$,console,window:{RoAppearanceEnabled:appearanceEnabled,RoAppearanceReady:Promise.resolve(),RoAppearanceModule:{mountAppearancePaperdoll:()=>stage}},globalThis:null,
     characterShowcase:{},gameEntryBootstrap:null,authenticated:false,disconnectedReturn:false,sessionResume:false,accountCredentials:{},characterAutonomyEligible:false,characterReleaseUsed:false,
     releaseReauthVerified:false,jobNames:{},LOGIN_REQUEST_TIMEOUT_MS:1000,
     beginClassicAuthIntent:()=>({isCurrent:()=>current}),captureClassicAccountScope:()=>({isCurrent:()=>current}),
     api:async path=>{calls.push(path);if(path==='/api/session?view=entry')return structuredClone(session);assert.equal(path,'/api/session?view=equipment');await equipmentGate;return {account:{characterId:7,classId:0,look:look(0,1,0)},equipment:[{itemId:999}]};},
     readLoginHealth:async()=>({ok:true}),oauthReturnNotice:()=>null,show:(node,on=true)=>{node.hidden=!on;},sessionStorage:{getItem:()=>null},
     // Old compositor can execute on the baseline, but cannot satisfy canvas assertions.
-    loadCharacterSelectionAssets:async()=>{},loadCharacterShowcase:async()=>{},preloadCharacterSelectionFrame:async()=>true,preloadShowcaseSource:async()=>{},bodyAsset:()=>'/novice.png',paintRankingCharacter(){},
+    loadCharacterSelectionAssets:async()=>{},loadCharacterShowcase:async()=>{},preloadCharacterSelectionFrame:async()=>true,preloadShowcaseSource:async()=>{},bodyAsset:()=>'/novice.png',paintRankingCharacter(){legacyPaints++;},
   };
   context.globalThis=context;Object.assign(context,context.window);
   for(const name of ['paintLoginServerStatus','applyObservationPolicy','applyWebExperienceTelemetry','syncSupportDebugBanner','syncDiscordUi','syncGoogleUi','setAuthLoading','setMusicContext','syncAudioControls','renderCharacterSelectionSummary','setCharacterSelectState','scheduleGameplayModuleWarmup','loadAccountAudio']) context[name]=()=>{};
@@ -47,6 +54,12 @@ export async function runSelectionCase(appSource = source, {job=12,sex=1,headTop
   await context.enterPublic();
   for(let i=0;i<30;i++) await Promise.resolve();
   await Promise.all(pending);
+  if(!appearanceEnabled) {
+    equipmentComplete();for(let i=0;i<30;i++)await Promise.resolve();
+    assert.equal(legacyPaints,0,'unavailable A0 must not use a legacy novice substitute');
+    assert.match($('#selectPaperdoll').textContent,/尚未就緒/);
+    assert.equal($('#game').hidden,true);controller.destroy();return;
+  }
   await controller.setVisible(true);
   const before=controller.draw(0);
   assert(needs.some(n=>n.kind==='body'&&n.id===(job===12?'assassin':job===1?'swordsman':'novice')&&n.sex===(sex?'male':'female')),'public entry must request authoritative job/sex body, not novice/cache');
