@@ -132,6 +132,11 @@
     "producerSha256": "ea5baa32e05a0abbddd0d303b8ad77d16ea62c9cf426b3322623db323b48822d",
     "sourceSelectorSha256": "2ef17bc885653aa497ff3b7a1ef5ae29fe305ceee63162ea54558e4dfed6240e",
     "statusCommand": "node r4-record.mjs",
-    "statusHelperSha256": "34051461ec11ba01137755c63ac41320c74b41ea1265f7aa5120319c56f5c1cc"
+    "statusHelperSha256": "34051461ec11ba01137755c63ac41320c74b41ea1265f7aa5120319c56f5c1cc",
+    "repositoryCommand": "node scripts/build-odin-a0v3-private-asset-record.mjs --execute",
+    "repositoryHelperSha256": "1fe4862777b5ebaa0cab5c456f7ead11f09b5f6ebca274d236708ef3b173356f",
+    "sourceManifest": "docs/project-control/odin-a0v3-private-assets.source.json",
+    "sourceManifestSha256": "1eb99f45ffa3dc7b6c5cf14a26c81d138483e7a29ea4d82371dc0f054c168908",
+    "verificationScope": "Repository metadata reproducibility only; historical helper provenance retained; no licensed assets revalidated."
   }
 }
