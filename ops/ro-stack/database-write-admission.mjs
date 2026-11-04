@@ -28,7 +28,7 @@ function keyClass(key) {
   return 'other';
 }
 
-export function createDatabaseWriteAdmission({ now = () => performance.now(), metrics = {}, eventLoopDelayMs = () => null } = {}) {
+export function createDatabaseWriteAdmission({ now = () => performance.now(), metrics = {}, eventLoopDelaySample = () => null } = {}) {
   const waiting = new Map(), perKey = new Map();
   const execution = new AsyncLocalStorage();
   let active = 0;
@@ -39,21 +39,26 @@ export function createDatabaseWriteAdmission({ now = () => performance.now(), me
     const index = HISTOGRAM_BOUNDS_MS.findIndex(bound => duration <= bound);
     histogram[index < 0 ? HISTOGRAM_BOUNDS_MS.length : index]++;
   }
-  function holderSnapshot() {
-    return holder ? { operationClass: holder.operationClass, heldMs: Math.max(0, now() - holder.startedAt) } : null;
+  function holderSnapshot(subject = holder) {
+    return subject ? { operationClass: subject.operationClass, heldMs: Math.max(0, (subject.endedAt ?? now()) - subject.startedAt) } : null;
   }
-  function recordEvent(reason, key, queueWaitMs, operationHoldMs = 0) {
-    const category = keyClass(key), delay = eventLoopDelayMs();
+  function recordEvent(reason, key, queueWaitMs, operationHoldMs = 0, blockingHolder = holder) {
+    const category = keyClass(key), sample = eventLoopDelaySample(), delay = sample?.maxMs;
+    const window = Number.isFinite(sample?.windowStartMs) && Number.isFinite(sample?.windowEndMs)
+      ? { startMs: sample.windowStartMs, endMs: sample.windowEndMs, statistic: 'max' } : null;
     if (events.length === EVENT_LIMIT) eventsLost++;
     events[eventCursor] = { at: new Date().toISOString(), kind: reason === 'slow' ? 'slow' : 'rejected', reason,
       keyClass: category, operationClass: `${category}_write`, queueWaitMs, operationHoldMs,
-      holder: holderSnapshot(), eventLoopDelayMs: Number.isFinite(delay) && delay >= 0 ? delay : null };
+      holder: holderSnapshot(blockingHolder), eventLoopDelayMs: Number.isFinite(delay) && delay >= 0 ? delay : null,
+      eventLoopDelayWindow: window };
     eventCursor = (eventCursor + 1) % EVENT_LIMIT;
   }
   function finish(job) {
-    const duration = Math.max(0, now() - holder.startedAt);
+    holder.endedAt = now();
+    const duration = Math.max(0, holder.endedAt - holder.startedAt);
     observe(hold, duration);
-    if (duration >= SLOW_MS || job.queueWaitMs >= SLOW_MS) recordEvent('slow', job.key, job.queueWaitMs, duration);
+    const blockingHolder = job.queueWaitMs >= SLOW_MS ? job.blockingHolder : holder;
+    if (duration >= SLOW_MS || job.queueWaitMs >= SLOW_MS) recordEvent('slow', job.key, job.queueWaitMs, duration, blockingHolder);
     holder = null;
   }
   function reject(reason, key) {
@@ -115,6 +120,7 @@ export function createDatabaseWriteAdmission({ now = () => performance.now(), me
       const lease = { active: false };
       const queuedAt = now();
       const job = { key, lease, operation: AsyncResource.bind(() => execution.run(lease, operation)), resolve, reject, queuedAt,
+        blockingHolder: holder,
         deadline: queuedAt + DATABASE_WRITE_LIMITS.startWithinMs, timer: null };
       waiting.set(job, true);
       perKey.set(key, (perKey.get(key) ?? 0) + 1);
@@ -129,5 +135,6 @@ export function createDatabaseWriteAdmission({ now = () => performance.now(), me
     observability: { eventLimit: EVENT_LIMIT, slowThresholdMs: SLOW_MS, eventsLost,
       queueWaitMs: histogram(queueWait), operationHoldMs: histogram(hold),
       recentEvents: [...events.slice(eventCursor), ...events.slice(0, eventCursor)].map(event => ({ ...event,
-        holder: event.holder && { ...event.holder } })), holder: holderSnapshot() } }) });
+        holder: event.holder && { ...event.holder }, eventLoopDelayWindow: event.eventLoopDelayWindow && { ...event.eventLoopDelayWindow } })),
+      holder: holderSnapshot() } }) });
 }

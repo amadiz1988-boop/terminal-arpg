@@ -41,7 +41,8 @@ async function fixture(t) {
     },
   });
   t.after(async () => { release.resolve(); await database.close(); });
-  const queue = admission?.createDatabaseWriteAdmission({ now: () => Date.now(), metrics, eventLoopDelayMs: () => 12.5 });
+  const queue = admission?.createDatabaseWriteAdmission({ now: () => Date.now(), metrics,
+    eventLoopDelaySample: () => ({ maxMs: 12.5, windowStartMs: 0, windowEndMs: Date.now() }) });
   let writes = 0;
   const bindings = {
     databaseQueue: Promise.resolve(), databaseWriteAdmission: queue,
@@ -114,6 +115,7 @@ test('public command dispatch keeps only the newest 200 anonymous refusal events
   assert.equal(last.queueWaitMs, 0);
   assert.deepEqual(last.holder, { operationClass: 'character_write', heldMs: 202 });
   assert.equal(last.eventLoopDelayMs, 12.5);
+  assert.deepEqual(last.eventLoopDelayWindow, { startMs: 0, endMs: 202, statistic: 'max' });
   assert.doesNotMatch(JSON.stringify(observation), /private-owner|secret_value|char:1|account:/);
   f.release.resolve();
   await Promise.all([f.blocker, pending]);
@@ -122,7 +124,7 @@ test('public command dispatch keeps only the newest 200 anonymous refusal events
 test('health exports fixed wait and hold buckets plus slow operations without changing scheduling', async t => {
   const f = await fixture(t), gate = createCommandGate();
   const pending = gate.dispatch({ method: 'POST', path: '/api/preferences' }, () =>
-    f.sql('UPDATE queued', 'player_required', 'char:private-character'));
+    f.sql('UPDATE queued', 'player_required', 'account:private-account'));
   t.mock.timers.tick(125);
   f.release.resolve();
   await Promise.all([f.blocker, pending]);
@@ -140,11 +142,16 @@ test('health exports fixed wait and hold buckets plus slow operations without ch
   assert.deepEqual(held.holder, { operationClass: 'character_write', heldMs: 125 });
   assert.equal(waited.queueWaitMs, 125);
   assert.equal(waited.operationHoldMs, 0);
+  assert.equal(waited.operationClass, 'account_write');
+  assert.deepEqual(waited.holder, { operationClass: 'character_write', heldMs: 125 });
+  assert.deepEqual(held.eventLoopDelayWindow, { startMs: 0, endMs: 125, statistic: 'max' });
   assert.equal(held.eventLoopDelayMs, 12.5);
   assert.deepEqual(f.statements, ['UPDATE blocker', 'UPDATE queued']);
   const snapshot = f.queue.stats();
   snapshot.observability.queueWaitMs.counts[0] = -1;
   snapshot.observability.recentEvents[0].holder.heldMs = -1;
+  snapshot.observability.recentEvents[0].eventLoopDelayWindow.startMs = -1;
+  assert.equal(f.queue.stats().observability.recentEvents[0].eventLoopDelayWindow.startMs, 0);
   assert.equal(f.queue.stats().observability.queueWaitMs.counts[0], 1);
   assert.equal(f.queue.stats().observability.recentEvents[0].holder.heldMs, 125);
   console.log('HEALTH_SAMPLE ' + JSON.stringify(await health(f.queue, f.metrics)));
@@ -185,7 +192,8 @@ test('expired waiting write returns 503 while the blocker is still active and ne
   const event = f.queue.stats().observability.recentEvents[0];
   assert.deepEqual(event, { at: new Date(250).toISOString(), kind: 'rejected', reason: 'expired',
     keyClass: 'character', operationClass: 'character_write', queueWaitMs: 250, operationHoldMs: 0,
-    holder: { operationClass: 'character_write', heldMs: 250 }, eventLoopDelayMs: 12.5 });
+    holder: { operationClass: 'character_write', heldMs: 250 }, eventLoopDelayMs: 12.5,
+    eventLoopDelayWindow: { startMs: 0, endMs: 250, statistic: 'max' } });
   assert.deepEqual(f.queue.stats().observability.queueWaitMs.counts, [1, 0, 0, 0, 0, 0, 1, 0, 0]);
   assert.equal(f.statements.includes('UPDATE expired'), false, 'deadline must be checked before DB execution');
   assert.equal(expiredBeforeRelease, true, 'expiry must settle without waiting for active SQL');
@@ -225,7 +233,8 @@ test('one waiting write per character, distinct characters remain independent', 
       operationHoldMs: { boundsMs: [1, 5, 10, 25, 50, 100, 250, 1000], counts: [3, 0, 0, 0, 0, 0, 0, 0, 0] },
       recentEvents: [{ at: new Date(0).toISOString(), kind: 'rejected', reason: 'keyed', keyClass: 'character',
         operationClass: 'character_write', queueWaitMs: 0, operationHoldMs: 0,
-        holder: { operationClass: 'character_write', heldMs: 0 }, eventLoopDelayMs: 12.5 }],
+        holder: { operationClass: 'character_write', heldMs: 0 }, eventLoopDelayMs: 12.5,
+        eventLoopDelayWindow: { startMs: 0, endMs: 0, statistic: 'max' } }],
     } });
 });
 
