@@ -1,6 +1,6 @@
 import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit, runWithHandlerNativeWaitContext } from './persistent-agent/handler-native-wait-context.mjs';
 import { createItemActionAdmission, isPlayerCommandRoute, hasClientPath, createPlayerCommandCap } from './item-action-admission.mjs';
-import { COMMAND_TABLE, ownershipActionsFrom } from './command-table.mjs';
+import { COMMAND_TABLE, ITEM_ACTIONS, ownershipActionsFrom } from './command-table.mjs';
 import { createSessionCapabilityCache } from './session-capability-cache.mjs';
 import { createCommandAdmission, allocationPayload, HUNT_FARM_BASE, withoutMap } from './command-admission.mjs';
 import { commandGate, commandWriteGrant } from './command-gate.mjs'; import { enqueueCommand } from './command-queue-writer.mjs';
@@ -5861,16 +5861,34 @@ function findInventoryEntry(entries, key, bin, index) {
   return entries.find((entry) => entry.binId === bin) ?? null;
 }
 
+function inventoryRequestMatches(item, input, prefix = '') {
+  if (!item) return false;
+  const fields = ['itemId', 'inventoryIndex', 'binId', 'itemKey'];
+  const sameItem = fields.every(field => {
+    const key = prefix ? prefix + field[0].toUpperCase() + field.slice(1) : field;
+    const identityComponent = input[key];
+    if (identityComponent == null || identityComponent === '') return true;
+    if (field === 'itemKey') return String(item[field] ?? '') === String(identityComponent);
+    return Number.isSafeInteger(Number(identityComponent)) && Number(item[field]) === Number(identityComponent);
+  });
+  if (!sameItem || !prefix) return sameItem;
+  // What the card picker froze for the target (G8L-211 R3 F1). A snapshot without a generation cannot contradict it; Native still checks.
+  const filledCards = cards => (Array.isArray(cards) ? cards.map(Number) : []).join(',').replace(/(^|,)0(,0)*$/, '');
+  return (input.targetRefine == null || Number(item.refine ?? 0) === Number(input.targetRefine))
+    && (input.targetCardIds == null || filledCards(item.cardIds) === filledCards(input.targetCardIds))
+    && (input.targetInventoryGeneration == null || item.inventoryGeneration == null
+      || Number(item.inventoryGeneration) === Number(input.targetInventoryGeneration));
+}
+
 async function queueItemAction(account, input) {
   assertHandlerNativeWaitAllowed("queueItemAction");
   const action = String(input.action ?? ''),
     binId = Number(input.binId),
     requestedItemKey = String(input.itemKey ?? ''),
     requestedIndex = Number(input.inventoryIndex),
-    hasIndexIdentity = Number.isInteger(requestedIndex) && requestedIndex >= 0,
-    allowed = new Set(['use', 'equip', 'unequip', 'card']);
+    hasIndexIdentity = Number.isInteger(requestedIndex) && requestedIndex >= 0;
   if (
-    !allowed.has(action) ||
+    !ITEM_ACTIONS.includes(action) ||
     (!/^[a-f0-9]+$/i.test(requestedItemKey) &&
       (!Number.isInteger(binId) || binId < 0) &&
       !hasIndexIdentity)
@@ -5906,6 +5924,10 @@ async function queueItemAction(account, input) {
         targetBinId,
         hasTargetIndex ? requestedTargetIndex : Number.NaN,
       );
+    // Every supplied component must still name the same instance. In particular,
+    // never replace the caller's nameid with a different item now at that index.
+    if (!inventoryRequestMatches(item, input) || !inventoryRequestMatches(target, input, 'target'))
+      throw new HttpError(409, '卡片或裝備已變動，請重新選擇', 0, 'INVENTORY_IDENTITY_MISMATCH', 'refused');
     if (serverAgent) {
       // Authoritative SERVER_AGENT card insert: the card row and the target
       // equipment row are both rAthena inventory identities and the native
@@ -8922,6 +8944,7 @@ async function handleDashboardRequest(request, response) {
             }
           : {}),
         observationPolicy: publicObservationPolicy(),
+        itemActions: ITEM_ACTIONS,
         combatSse: null,
 
         webExperienceTelemetry: webExperienceTelemetry.publicConfig(account ?? {}),
