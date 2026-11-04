@@ -712,7 +712,8 @@
             if (st.wanted && !st.opened) { start(false); return; }
             if (!st.opened && st.closeAt === null) return;
             const m = measure();
-            if (st.opened && m.w > 40 && m.h > 40 && `${m.w}x${m.h}` !== st.size) { // 尺寸變了：重算一次邊界，直接回到開眼後的樣子
+            if (m.w > 40 && m.h > 40 && `${m.w}x${m.h}` !== st.size) { // 尺寸變了：先收完當前過場，不混用新網格與舊碎片
+              if (st.closeAt !== null) { finishClose(); return; }
               restoreTaken(); postEnd(); prepare(); st.mask = null;
               for (const s of st.field.shards) s.broken = s.rev;
               st.t0 = now() - st.field.collapseMs - DUR;

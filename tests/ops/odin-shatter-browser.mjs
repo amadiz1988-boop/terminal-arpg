@@ -293,13 +293,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       const scenarios = process.argv[2] === 'resize' ? ['settled-close', 'partial-close', 'partial-open', 'settled-open'] : [process.argv[2].slice(7)];
       for (const scenario of scenarios) await checkResize(browser, options, scenario);
     } else {
-    if (process.argv[2] !== 'reverse') for (const viewport of [
-      { width: 390, height: 844, safe: true },
-      { width: 390, height: 844, safe: false },
-      { width: 1280, height: 900, safe: false },
-    ]) await checkSeam(browser, { ...options, ...viewport });
-    if (process.argv[2] !== 'seam') await checkReverse(browser, options);
-    console.log('PASS real canvas seam + reversible public button; timers=0; queuedAfterClose=0');
+      if (process.argv[2] !== 'reverse') for (const viewport of [
+        { width: 390, height: 844, safe: true },
+        { width: 390, height: 844, safe: false },
+        { width: 1280, height: 900, safe: false },
+      ]) await checkSeam(browser, { ...options, ...viewport });
+      if (process.argv[2] !== 'seam') await checkReverse(browser, options);
+      console.log('PASS real canvas seam + reversible public button; timers=0; queuedAfterClose=0');
     }
   } finally { await browser.close(); }
 }

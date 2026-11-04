@@ -11,6 +11,7 @@ const browserCheck = fileURLToPath(new URL('./odin-shatter-browser.mjs', import.
 const cases = [
   { name: 'reverse-call-removed', behavior: 'reverse', line: '      reverseShatter(now(), false);' },
   { name: 'seam-backing-removed', behavior: 'seam', line: '      if (st.tex?.seam) ctx.drawImage(st.tex.seam, 0, 0);' },
+  { name: 'resize-settlement-removed', behavior: 'resize', line: '              if (st.closeAt !== null) { finishClose(); return; }' },
 ];
 const invalidFailure = /SyntaxError|ReferenceError|mutation anchor drift|testTimeoutFailure|cancelledByParent|TimeoutError|timed out|ETIMEDOUT/;
 const childOptions = {
