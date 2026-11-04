@@ -78,13 +78,13 @@ export async function abortDownloadAssertions(){
 }
 
 export async function workerCancelAssertions(){
-  for(const mode of ['fetch','reader']){
-    const store=rawBrowserStore(),messages=[];let signal,finish,cancelled=0;
-    const pending=new Promise(resolve=>{finish=resolve;});
+  for(const mode of ['fetch','reader','reader-cleanup']){
+    const store=rawBrowserStore(),messages=[];let signal,finish,finishCancel,cancelled=0;
+    const pending=new Promise(resolve=>{finish=resolve;}),cleanup=new Promise(resolve=>{finishCancel=resolve;});
     globalThis.self={postMessage:message=>messages.push(message)};
     globalThis.fetch=(_url,options)=>{signal=options.signal;
       if(mode==='fetch')return pending.then(()=>{signal.throwIfAborted();assert.fail('cancelled fetch');});
-      return Promise.resolve({ok:true,headers:new Headers({'content-length':'1','content-encoding':'br'}),body:{getReader:()=>({read:()=>pending,cancel(){cancelled++;return pending;},releaseLock(){}})}});
+      return Promise.resolve({ok:true,headers:new Headers({'content-length':'1','content-encoding':'br'}),body:{getReader:()=>({read:()=>pending,cancel(){cancelled++;return mode==='reader-cleanup'?cleanup:pending;},releaseLock(){}})}});
     };
     await import('../../../ops/ro-stack/dashboard/appearance-raw-worker.mjs?cancel='+mode);
     await self.onmessage({data:{id:1,method:'init',args:{rootUrl:store.rootUrl}}});
@@ -96,7 +96,14 @@ export async function workerCancelAssertions(){
     assert.equal(messages.some(m=>m.cancelled),false,'ACK waits for actual download cleanup');
     await self.onmessage({data:{id:3,method:'snapshot'}});
     assert.ok(messages.find(m=>m.id===3)?.value.totalBytes>0,'unsettled download keeps its reservation');
-    finish({done:true});await Promise.all([task,cancel]);
+    finish({done:true});
+    if(mode==='reader-cleanup'){
+      for(let i=0;i<32;i++)await Promise.resolve();
+      assert.equal(messages.some(m=>m.cancelled),false,'ACK waits for reader.cancel cleanup even after read settles');
+      await self.onmessage({data:{id:6,method:'snapshot'}});
+      assert.ok(messages.find(m=>m.id===6)?.value.totalBytes>0,'reader cancellation cleanup still owns its reservation');
+    }
+    finishCancel();await Promise.all([task,cancel]);
     assert.equal(messages.filter(m=>m.id===2&&m.cancelled===true).length,1,'one ACK after runtime settles');
     assert.equal(messages.some(m=>m.id===2&&(m.stage||m.value||m.error)),false,'cancelled task has no normal terminal or stages');
     if(mode==='reader')assert.ok(cancelled>0,'real Worker cancels reader.read');
