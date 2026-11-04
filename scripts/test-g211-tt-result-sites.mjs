@@ -77,7 +77,7 @@ test('hunt mutants: lost resultFrame or a stale N reason are red in both directi
         return {...result, source: JSON.stringify(data)};` },
     { name: 'farm.start N restored while resultFrame=true', target: '/ops/ro-stack/command-table.mjs',
       change: `const source = String(result.source);
-        const from = "'farm.start', 'POST', '/api/automation', { action: 'start' }, 'native', 'hunt', 'F110', 'W-HUNT', '11-06', [W, R, G]";
+        const from = "'farm.start', 'POST', '/api/automation', { action: 'start' }, 'native', 'hunt', 'F110', 'W-HUNT', '11-17', [W, R, G]";
         if (source.split(from).length !== 2) throw Error('MUTATION_ANCHOR');
         return {...result, source: source.replace(from, from.slice(0, -1) + ', N]')};` },
   ];
