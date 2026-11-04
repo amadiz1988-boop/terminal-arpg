@@ -55,11 +55,8 @@ export const REASON_OWNER = Object.freeze({
   'no-reason-text': 'W-RESULT-a', 'not-in-commandRoutes': 'W-ADMIT',
 });
 const RETIRE_WHY = 'the route is deleted by RETIRE (Q6): every reason disappears with it';
-const HUNT_WHY = 'Native farm_go/town_interrupt stops first in the same transaction (P-ASYNC-5 2.1 F5, 4.3) and W-HUNT-a admits with 0 SQL world reads (3.3): S and R go with W-HUNT; G stays W-GATE, N stays N-RESULT';
-// W-HUNT-a: grind-target and world-map-teleport lost W, R and S; farm.start keeps R (the legacy OPENKORE start still reads the controller)
-// and W (the stop branch of the shared route), so only it still names a W-HUNT reason.
+// W-HUNT-a: grind-target and world-map-teleport lost W, R and S; W-HUNT S2: the shared /api/automation route lost W and R (both actions go through admission).
 const HUNT = { film: 'travel', filmFollow: 'phase' };
-const HUNT_READS = { ...HUNT, reasonOwner: { 'reads-world': 'W-HUNT' }, why: HUNT_WHY };
 // social.chat is the five chat channels the dashboard builds (CHAT_ACTIONS, dashboard/public-chat-contract.mjs); there is no Native action called social_chat.
 const CHAT = Object.freeze(['social_public', 'social_whisper', 'social_party', 'social_global', 'social_guild']);
 const RETIRE = { retire: true };
@@ -110,8 +107,8 @@ export const COMMAND_TABLE = Object.freeze([
   row('job.first', 'POST', '/api/job-change', null, 'native', 'talk_to_npc', 'F090', 'J3', '11-17', [G, N], { cells: ['jobChange'] }),
   row('npc.dialog', 'POST', '/api/npc-dialog', null, 'native', 'talk_to_npc', 'F099', 'J3', '11-17', [G, N]),
   row('char.reset', 'POST', '/api/character-reset', null, 'native', 'reset_character_stat', 'F043', 'J1', '11-17', [W, G, N, S], { stopFarm: true, cells: ['stat', 'statusPoint', 'skills'] }),
-  row('farm.start', 'POST', '/api/automation', { action: 'start' }, 'native', 'hunt', 'F110', 'W-HUNT', '11-06', [W, R, G], { ...HUNT_READS, cells: ['automation', 'afk'] }),
-  row('farm.stop', 'POST', '/api/automation', { action: 'stop' }, 'native', 'stop_farm', 'F110', 'J3', '11-17', [W, R, G, N], { cells: ['automation', 'afk'] }),
+  row('farm.start', 'POST', '/api/automation', { action: 'start' }, 'native', 'hunt', 'F110', 'W-HUNT', '11-06', [G], { ...HUNT, cells: ['automation', 'afk'] }),
+  row('farm.stop', 'POST', '/api/automation', { action: 'stop' }, 'native', 'stop_farm', 'F110', 'J3', '11-17', [G, N], { cells: ['automation', 'afk'] }),
   row('gacha.draw', 'POST', '/api/gacha/draw', null, 'native', 'service_gacha_draw', 'F093', 'J2', '11-10', [G, N], { entry: GACHA_HANDLER, cells: ['inv'] }),
   row('gacha.redeem', 'POST', '/api/gacha/redeem', null, 'native', 'service_gacha_redeem', 'F093', 'J2', '11-10', [G, N], { entry: GACHA_HANDLER, cells: ['inv'] }),
   // The generic ownership route (one URL, `action` in the body). Browser-built actions only; the server-built ones

@@ -240,6 +240,7 @@ function liveHandler(broker, gets = {}, extra = {}) {
     mapRow: (kind, mapId) => kind === 'town' && mapId === 'g8l_hub' ? { landing: { x: 0, y: 0 } } : null,
     farmProfile: async () => ({ ...HUNT_FARM_BASE }), currentRevision: () => 3,
     enqueue: (...args) => ctx.queueOwnershipCommand(...args),
+    enqueueStop: (...args) => ctx.queueOwnershipCommand(...args),
     refuse: (status, code, mark) => new HttpError(status, code, 0, code, mark) });
   const preferences = vm.runInNewContext(source.slice(source.indexOf('const defaultPreferences ='),
     source.indexOf('\nfunction safeTarget(')) + '\n({savePreferences})', {

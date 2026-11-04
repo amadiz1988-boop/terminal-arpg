@@ -427,15 +427,15 @@ test('fix19 (4): 指令結果推送的終態（settle）會通知 onSettled；�
 
 // ---- 接線：撤掉 fix16 的寫入前判斷與 fix18 的 ready 旗標 ------------------------------------------------------------------------------
 test('fix19 (接線)＋W3-HF2：停止在 cancel 之前不判斷、不丟錯；沒有 relocationRecovery／ready／markReady；cancel 內不再產生 noop／PENDING_FARM_CANCELLED', () => {
-  const head = section('async function queueCanaryAutomation(', 'return farmOperations.cancel(charId').replace(/\/\/[^\n]*/g, '');
+  const head = section('async function queueCanaryAutomation(', 'return withWebTripCancelled(account, charId').replace(/\/\/[^\n]*/g, '');
   assert.doesNotMatch(head, /throw|nothing_to_stop|pendingStart|busy\(/, '寫入前沒有判斷（撤掉 fix16）');
   assert.doesNotMatch(source, /relocationRecovery|relocationMemoryReady|markReady/, '撤掉 fix18 的 ready 旗標');
   const stop = section('async function queueCanaryAutomation(', '\nfunction parseNoviceCommandRow(');
   assert.doesNotMatch(stop.replace(/\/\/[^\n]*/g, ''), /settled: 'noop'|PENDING_FARM_CANCELLED/, 'W3-HF2：網頁不再自己回「已停止」或「沒有在掛機」');
-  assert.ok(stop.indexOf('farmOperations.startSnapshot(charId)') > 0 && stop.indexOf('farmOperations.startSnapshot(charId)') < stop.indexOf('return farmOperations.cancel(charId'),
+  assert.ok(stop.indexOf('farmOperations.startSnapshot(charId)') > 0 && stop.indexOf('farmOperations.startSnapshot(charId)') < stop.indexOf('return withWebTripCancelled(account, charId'),
     'fix20: 停止進來的那一刻（圍欄之前）就記下當時尚未結案的開始');
   assert.match(stop, /!farmOperations\.settledBefore\(charId, startAtEntry\)/, 'fix20: 停止之前就結案的開始不等');
-  const cancelBody = stop.slice(stop.indexOf('return farmOperations.cancel(charId'));
+  const cancelBody = stop.slice(stop.indexOf('return withWebTripCancelled(account, charId'));
   assert.ok(cancelBody.indexOf('readCharacterControllerStatus(account, charId') < cancelBody.indexOf('queueCanaryAutomation(account, current, body)'),
     'W3-HF2：cancel 內重讀後，用重讀的控制器把停止交 Native');
   assert.match(source, /onSettled:\s*\(row\)\s*=>\s*\{?\s*if \(row\.action === 'start_farm'\) farmOperations\.settleActivation\(row\.charId, row\.commandId\)/);

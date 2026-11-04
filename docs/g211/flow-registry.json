@@ -358,7 +358,6 @@
   {"kind":"route","file":"ops/ro-stack/dashboard.mjs","key":"ANY /api/auction/mail/meta","flow":"F072"},
   {"kind":"route","file":"ops/ro-stack/dashboard.mjs","key":"ANY /api/auction/mail/text","flow":"F072"},
   {"kind":"route","file":"ops/ro-stack/dashboard.mjs","key":"ANY /api/auction/watch","flow":"F078"},
-  {"kind":"route","file":"ops/ro-stack/dashboard.mjs","key":"ANY /api/aut)>if(controllerStatus.availab)","flow":"F110","src":"ops/ro-stack/dashboard.mjs handleDashboardRequest>dispatch>route[…] withLegacyHandlerNativeWaitPermit 第 2 參數（分支脈絡字串）被路由字面值規則讀成路由：POST /api/automation → queueCanaryAutomation"},
   {"kind":"route","file":"ops/ro-stack/dashboard.mjs","key":"ANY /api/cha)","flow":"F043","src":"ops/ro-stack/dashboard.mjs handleDashboardRequest>dispatch>route[…] withLegacyHandlerNativeWaitPermit 第 2 參數（分支脈絡字串）被路由字面值規則讀成路由：POST /api/characters/release → releaseCharacter（F023）與 POST /api/character-reset → queueCharacterReset（F043）兩處共用同一截斷字串"},
   {"kind":"route","file":"ops/ro-stack/dashboard.mjs","key":"ANY /api/combat-stream","flow":"F026"},
   {"kind":"route","file":"ops/ro-stack/dashboard.mjs","key":"ANY /api/con)>try","flow":"F109","src":"ops/ro-stack/dashboard.mjs handleDashboardRequest>dispatch>route[…] withLegacyHandlerNativeWaitPermit 第 2 參數（分支脈絡字串）被路由字面值規則讀成路由：PUT /api/config → savePlayerConfig"},

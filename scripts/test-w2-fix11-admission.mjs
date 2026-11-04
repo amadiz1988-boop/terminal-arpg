@@ -362,10 +362,11 @@ test('the fail-closed "system state unreadable" 503 is a refusal at every site t
   // P4 W-b also removes the two quest-only sites of this form (commitRegisteredJobChange, sendQuestCommitCommand): two become zero.
   assert.equal(count(`HttpError(503, '${text}')`), 0);
   // fix1: the same five pre-write refusals, including the one moved into shared admission; no lower coverage floor.
+  // W-HUNT S2 removes the /api/automation site: the route reads no controller, its refusal is the shared admission's one already counted here: five become four.
   const admission = readFileSync(new URL('../ops/ro-stack/command-admission.mjs', import.meta.url), 'utf8');
   const moved = [...admission.matchAll(/if \(!capability\) throw refuse\(503, 'PLAYER_STATE_UNAVAILABLE', 'refused'\);/g)].length;
   assert.equal(moved, 1);
-  assert.equal(count(`error: '${text}', admission: 'refused',`) + moved, 5);
+  assert.equal(count(`error: '${text}', admission: 'refused',`) + moved, 4);
 });
 
 test('a reply that carries the field itself keeps it on a first attempt; a marked resend verdict outranks it', async () => {

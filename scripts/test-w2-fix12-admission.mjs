@@ -207,10 +207,11 @@ test('every explicit refused mark follows only a read (shape of each site)', () 
   const unreadable = '系統狀態暫時無法讀取，已停止操作以保護角色';
   const guard = /!controllerStatus\.available &&\s*controllerStatus\.unavailableReason === 'agent_status_unavailable'\s*\)\s*return json\(response, 503, \{\s*error: '系統狀態暫時無法讀取，已停止操作以保護角色', admission: 'refused',\s*\}\);/g;
   // fix1: keep five read-only refusal sites across dashboard and the extracted admission, rather than lowering the count.
+  // W-HUNT S2 removes the /api/automation site (no controller read left to guard; the shared admission's refusal covers it): five become four.
   const admission = read('../ops/ro-stack/command-admission.mjs');
   const moved = [...admission.matchAll(/if \(!capability\) throw refuse\(503, 'PLAYER_STATE_UNAVAILABLE', 'refused'\);/g)].length;
   assert.equal(moved, 1);
-  assert.equal((source.match(guard)?.length ?? 0) + moved, 5, 'all five marks directly follow read-only evidence');
+  assert.equal((source.match(guard)?.length ?? 0) + moved, 4, 'all four marks directly follow read-only evidence');
   const thrown = /!controller\.available &&\s*controller\.unavailableReason === 'agent_status_unavailable'\s*\)\s*throw new HttpError\(503, '系統狀態暫時無法讀取，已停止操作以保護角色', 0, '', 'refused'\);/g;
   assert.ok((source.match(thrown)?.length ?? 0) >= 2);
   assert.ok(unreadable.length > 0);

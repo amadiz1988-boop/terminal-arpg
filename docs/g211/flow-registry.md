@@ -90,7 +90,6 @@ P-RETIRE 尚待處理的 2 條路由（`/api/combat-snapshot`、`GET /api/auctio
 | `ANY /api/gri)>if(controllerStatus.availab)` | F102 | `POST /api/grind-target`：SERVER_AGENT 走 `commandAdmission.admitCommandRow`（hunt.target）；`queueManualRainbowIntent` 只留管理選圖 |
 | `ANY /api/wor)` | F101 | `POST /api/world-map-teleport`：玩家走 `commandAdmission.admitCommandRow`（travel.town，含 preserveTrip）；不再經 page-open helper |
 | `ANY /api/ite)` | F030 | `POST /api/item-action` → `queueItemAction` |
-| `ANY /api/aut)>if(controllerStatus.availab)` | F110 | `POST /api/automation` → `queueCanaryAutomation` |
 
 這些 key 是脈絡字串被截斷的樣子，不是新路由：該路由本身的 `POST /api/…` 列早就登記。wait 站點的脈絡字串一改，key 就會跟著變；改脈絡字串的 PR 要同步改這 7 列（或把字串改成不含引號，列就會變成 STALE 要刪）。W-HUNT-b／P-ASYNC-2～5 把對應 handler 的 permit 拿掉時，同一個 PR 刪對應的列。
 

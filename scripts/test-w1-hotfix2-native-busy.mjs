@@ -153,6 +153,7 @@ function world({ mode = 'PERSISTENT_IDLE', phase = 'IDLE', map = HUB, supply = f
     source.includes('\nasync function adoptWorldMapFarmTarget(') ? topLevel('async function adoptWorldMapFarmTarget(') : '',
     topLevel('async function queuePlayerWorldMapTeleport('),
     topLevel('async function queueCanaryAutomation('),
+    topLevel('function withWebTripCancelled('),
     `const worldMapRoute = async (request, response, url, account) => {${between(
       "    if (url.pathname === '/api/world-map-teleport' && request.method === 'POST') {", "    if (url.pathname === '/api/job-change'")}};`,
     '({ queueCanaryAutomation, worldMapRoute, manualAdmissions: charId => manualRainbowAdmissions.get(charId) })',

@@ -1275,6 +1275,14 @@ const commandAdmission = createCommandAdmission({ capabilities: sessionCapabilit
   // Town only: copy Native's revision for replace_blocked; no world decision, SQL, cache or revision wait.
   currentRevision: (account) => stateSseBroker.relay?.healthy ? stateSseBroker.live.mirror(Number(account.characterId))?.f?.rev : null,
   enqueue: (account, charId, body, payload) => queueOwnershipCommand(account, charId, body, payload),
+  // W-HUNT S2: the player's stop answers at once like the original server's stop (unit_stop_attack). It never waits behind a management
+  // trip's Native wait: the fence is up before the INSERT, and the marker lands on its own once the older trip has let go.
+  enqueueStop: (account, charId, body, payload) => {
+    void withWebTripCancelled(account, charId).catch((error) => {
+      if (error?.message !== 'farm_intent_cancelled') console.error('stop marker write failed:', error); // a newer stop owns the marker then
+    });
+    return queueOwnershipCommand(account, charId, body, payload);
+  },
   allocateStat: (account, stat, body) => queueServerAgentStatPoint(account, stat, body),
   allocateSkill: (account, skillId, body) => queueServerAgentSkillPoint(account, skillId, body),
   // publicCode: a 503 (PLAYER_STATE_UNAVAILABLE) reaches the page by its code too (codedErrorBody), not as the generic line.
@@ -2070,10 +2078,7 @@ async function queueCanaryAutomation(account, controller, body) {
       // cannot cancel a TELEPORT/CLAIM arrival intent yet (N-HUNT-a closes it); the page then shows Native's refusal, never 已停止.
       // The cancel fence and the cancelled marker stay: they end a Web-side trip in flight (farmOperations) and its restart record.
       const startAtEntry = farmOperations.startSnapshot(charId);
-      return farmOperations.cancel(charId, async () => {
-        await writeJsonAtomic(persistedRelocationPath(account.accountId), {
-          cancelled: true, characterId: charId, createdAt: Date.now(),
-        });
+      return withWebTripCancelled(account, charId, async () => {
         const activationId = farmOperations.activation(charId);
         // A start that had already settled before this stop came in is history: nothing to wait for.
         if (activationId && !farmOperations.settledBefore(charId, startAtEntry)) {
@@ -2152,6 +2157,18 @@ async function queueCanaryAutomation(account, controller, body) {
       controller: await readCharacterControllerStatus(account, charId, {includeFarmTarget: true}),
     } : {}),
   };
+}
+
+// The protection every stop shares (g211-whunt-b-plan R15): the fence ends a Web-side management trip in flight (代掛機, 救援選圖), and the
+// marker replaces its record behind the writes it already issued, which is the only thing a trip past its fence still reads
+// (queueManualRainbowIntentPrepared's second half). Invalidation is synchronous; only `work` runs behind the fence.
+function withWebTripCancelled(account, charId, work) {
+  return farmOperations.cancel(charId, async () => {
+    await writeJsonAtomic(persistedRelocationPath(account.accountId), {
+      cancelled: true, characterId: charId, createdAt: Date.now(),
+    });
+    return work?.();
+  });
 }
 
 function parseNoviceCommandRow(output) {
@@ -7502,19 +7519,8 @@ function authorizeWorkerLaunch(account) {
   console.error(error.message);
   throw error;
 }
-async function startWorker() {
-  openKoreWebControlRetired();
-}
 async function startWorkerOnce() {
   openKoreWebControlRetired();
-}
-async function stopWorker() {
-  openKoreWebControlRetired();
-}
-async function setAutomationIntent(accountId, desired) {
-  await sql(
-    `INSERT INTO web_automation (account_id,desired_running,updated_at) VALUES (${Number(accountId)},${desired ? 1 : 0},${Date.now()}) ON DUPLICATE KEY UPDATE desired_running=VALUES(desired_running),updated_at=VALUES(updated_at);`,
-  );
 }
 const defaultPreferences = Object.freeze({
   musicEnabled: true,
@@ -10049,73 +10055,19 @@ async function handleDashboardRequest(request, response) {
       const body = await requestBody(request);
       if (body.action !== 'start' && body.action !== 'stop')
         return json(response, 400, { error: '無效操作' });
-      // G8L-211 W-HUNT-a (P-ASYNC-5 §4.1): the hunt key is one `hunt` from memory; Native picks the map and decides. Stop is
-      // unchanged (P-ASYNC-2). Only a character the cache knows as OPENKORE falls through to the legacy read below.
-      const capability = body.action === 'start' ? sessionCapabilities.read(account) : null;
-      if (body.action === 'start' && capability?.controller !== OPENKORE_OWNER)
-        return json(response, 202, await commandAdmission.admitCommandRow(commandRow('farm.start'), account, body));
-      const charId = Number(account.characterId);
-      const controllerStatus = await readCharacterControllerStatus(
-        account,
-        charId,
-        { includeFarmTarget: body.action === 'stop' },
-      );
-      // The cache said "not SERVER_AGENT" but the row says it is: the cache has not caught up. Refuse (nothing written), never
-      // take the old Web start path.
-      if (body.action === 'start' && controllerStatus.controller === SERVER_AGENT_OWNER)
-        throw new HttpError(503, 'PLAYER_STATE_UNAVAILABLE', 0, 'PLAYER_STATE_UNAVAILABLE', 'refused');
-      if (
-        controllerStatus.available &&
-        controllerStatus.controller === SERVER_AGENT_OWNER
-      )
-        return json(
-          response,
-          202,
-          await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::handleDashboardRequest>dispatch>route[/api/automation]::call:queueCanaryAutomation", "(account,controllerStatus,body) @if(url.pathname==='/api/aut)>if(controllerStatus.availab)", "queueCanaryAutomation", () => queueCanaryAutomation(account, controllerStatus, body)),
-        );
-      if (
-        !controllerStatus.available &&
-        controllerStatus.unavailableReason === 'agent_status_unavailable'
-      )
-        return json(response, 503, {
-          error: '系統狀態暫時無法讀取，已停止操作以保護角色', admission: 'refused',
+      // G8L-211 W-HUNT-a (P-ASYNC-5 §4.1): the hunt key is one `hunt` from memory; Native picks the map and decides. W-HUNT S2: so is the stop,
+      // one `stop_farm`: Native owns what it stops and pushes the result. A cache behind the row is admission's refusal, nothing is read here.
+      if (body.action === 'stop')
+        return json(response, 202, await commandAdmission.admitCommandRow(commandRow('farm.stop'), account, body));
+      // P2-OPENKORE-EXIT-MAINLINE: no Web path starts an OpenKore worker any more; an isolated diagnostic still gets its own refusal.
+      const isolatedRejection = sessionCapabilities.read(account)?.controller === OPENKORE_OWNER && runtimeMode === 'isolated-test'
+        ? isolatedWorkerLaunchRejection(account) : null;
+      if (isolatedRejection)
+        return json(response, 403, {
+          error: isolatedRejection.code,
+          reason: isolatedRejection.reason,
         });
-      // Authoritative controller is OPENKORE, or the Persistent Agent schema is
-      // not deployed: existing behaviour is preserved unchanged.
-      // P2-OPENKORE-EXIT-MAINLINE: only an explicitly legacy OPENKORE-controlled
-      // character may use the worker path. A SERVER_AGENT character, or any
-      // unreadable controller state, fails closed above and never spawns OpenKore.
-      if (controllerStatus.controller !== OPENKORE_OWNER)
-        return json(response, 409, {
-          error: 'CAPABILITY_NOT_NATIVE',
-          code: 'CONTROLLER_UNSUPPORTED',
-        });
-      // P2-OPENKORE-EXIT-MAINLINE: normal production no longer launches an
-      // OpenKore worker from automation. Explicit legacy OPENKORE controllers get
-      // a migration-required refusal; only authorized isolated diagnostics may
-      // still start a worker (stop is always allowed).
-      if (body.action === 'start' && runtimeMode !== 'isolated-test')
-        return json(response, 409, {
-          error: 'LEGACY_OPENKORE_MIGRATION_REQUIRED',
-          code: 'LEGACY_OPENKORE_MIGRATION_REQUIRED',
-        });
-      if (body.action === 'start') {
-        // Isolated-test mode: reject before writing intent so a copied
-        // desired_running row is never treated as permission. Production is a
-        // no-op here.
-        const isolatedRejection = isolatedWorkerLaunchRejection(account);
-        if (isolatedRejection)
-          return json(response, 403, {
-            error: isolatedRejection.code,
-            reason: isolatedRejection.reason,
-          });
-        await setAutomationIntent(account.accountId, true);
-        await startWorker(account);
-      } else {
-        await setAutomationIntent(account.accountId, false);
-        await stopWorker(account);
-      }
-      return json(response, 200, { ok: true, action: body.action });
+      return json(response, 202, await commandAdmission.admitCommandRow(commandRow('farm.start'), account, body));
     }
     return json(response, 404, { error: 'not_found' });
       };

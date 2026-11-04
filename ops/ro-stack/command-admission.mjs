@@ -4,18 +4,19 @@
 // cooldown, level, Zeny, bag, already farming, next destination) is decided by Native and pushed as the command result / arv.
 // No world decision, file write, wait for Native, Web fence or trip table. Town only copies the pushed revision. A resend is idempotent through the
 // commandId + payload hash of the one INSERT. W-GATE adds rows here; it does not write a second admission (MASTER-PLAN :305).
+// farm.stop: the fence and marker the management trips still need are the caller's enqueueStop, after every refusal (W-HUNT S2).
 import { SERVER_AGENT } from './session-capability-cache.mjs';
 
 const MAP_ID = /^[a-z0-9_]{1,31}$/;
 const COMMAND_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 export const INTENT_VERSION = 2;
-// Hunt / v2 farm do not compare revision. Town DOES use it to replace a BLOCKED farm switch
+// Hunt / v2 farm / stop do not compare revision. Town DOES use it to replace a BLOCKED farm switch
 // (Native persistent_agent.cpp:13663,14360-14368); only town copies the current pushed revision.
 export const UNCOMPARED_REVISION = 0;
 export const HUB_MAP = 'g8l_hub';
 
 // The command-table rows this function admits, and the Native action each one becomes.
-export const ADMITTED_ROWS = Object.freeze({ 'farm.start': 'hunt', 'hunt.target': 'world_map_teleport', 'travel.town': 'world_map_teleport',
+export const ADMITTED_ROWS = Object.freeze({ 'farm.start': 'hunt', 'farm.stop': 'stop_farm', 'hunt.target': 'world_map_teleport', 'travel.town': 'world_map_teleport',
   'stat.allocate': 'allocate_stat_point', 'skill.allocate': 'allocate_skill_point' });
 
 // Only intent shape; points, caps and the skill tree belong to rAthena.
@@ -39,8 +40,9 @@ export function allocationPayload(action, body) {
 //   farmProfile(account) -> object   the player's farm settings without a map (player config, 0 SQL)
 //   currentRevision(account) -> integer | null   town only; copy the healthy accepted mirror's rev, never wait/read SQL
 //   enqueue(account, charId, {action, commandId, expectedRevision}, payload) -> command view   (the one INSERT)
+//   enqueueStop(same) -> command view   farm.stop's enqueue: ends a Web-side trip in flight, then the one INSERT
 //   refuse(status, code, mark) -> Error   nothing was written; mark 'invalid' = the body alone (a resend may trust it), 'refused' = memory state
-export function createCommandAdmission({ capabilities, mapRow, farmProfile, currentRevision, enqueue, refuse,
+export function createCommandAdmission({ capabilities, mapRow, farmProfile, currentRevision, enqueue, enqueueStop, refuse,
   allocateStat, allocateSkill }) {
   const allocationRows = {
     'stat.allocate': { status: 400, message: '無效的能力值', field: 'stat', enqueue: allocateStat },
@@ -74,7 +76,7 @@ export function createCommandAdmission({ capabilities, mapRow, farmProfile, curr
     if (!Number.isSafeInteger(charId) || charId <= 0) throw refuse(409, 'CHARACTER_REQUIRED', 'refused');
     // Body first: a malformed press costs nothing, not even a cache look.
     const commandId = commandIdOf(body);
-    const mapId = row.id === 'farm.start' ? null : mapOf(body);
+    const mapId = row.id === 'farm.start' || row.id === 'farm.stop' ? null : mapOf(body);
     const preserveTrip = row.id === 'travel.town' && body?.preservePendingTeleport === true;
     if (preserveTrip && mapId !== HUB_MAP) throw refuse(409, 'WORLD_MAP_DESTINATION_UNAVAILABLE', 'invalid');
     const capability = capabilities.read(account);
@@ -82,7 +84,8 @@ export function createCommandAdmission({ capabilities, mapRow, farmProfile, curr
     if (capability.controller !== SERVER_AGENT) throw refuse(409, 'SERVER_AGENT_REQUIRED', 'refused');
     if (!capability.rolloutAllowed) throw refuse(403, capability.rolloutReason ?? 'rollout_disabled', 'refused');
     let payload;
-    if (row.id === 'farm.start') payload = { intentVersion: INTENT_VERSION, farmProfile: await farmProfile(account) };
+    if (row.id === 'farm.stop') payload = {};
+    else if (row.id === 'farm.start') payload = { intentVersion: INTENT_VERSION, farmProfile: await farmProfile(account) };
     else if (row.id === 'hunt.target') {
       if (!mapRow('farm', mapId)) throw refuse(409, 'WORLD_MAP_DESTINATION_UNAVAILABLE', 'refused');
       payload = { targetMap: mapId, kind: 'farm', anchorX: 0, anchorY: 0, intentVersion: INTENT_VERSION,
@@ -96,7 +99,7 @@ export function createCommandAdmission({ capabilities, mapRow, farmProfile, curr
     const expectedRevision = row.id === 'travel.town' ? currentRevision(account) : UNCOMPARED_REVISION;
     if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0)
       throw refuse(503, 'PLAYER_STATE_UNAVAILABLE', 'refused');
-    const command = await enqueue(account, charId, { action, commandId, expectedRevision }, payload);
+    const command = await (row.id === 'farm.stop' ? enqueueStop : enqueue)(account, charId, { action, commandId, expectedRevision }, payload);
     return { executor: SERVER_AGENT, command };
   }
   return { admitCommandRow };

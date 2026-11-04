@@ -85,14 +85,6 @@
           "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::handleDashboardRequest::call:runAdminAgentAction\", \"(agentCharId,agentAction) @try>if(adminCharacterAgentMatch)>try\", \"runAdminAgentAction\", () => runAdminAgentAction(agentCharId, agentAction))"
         },
         {
-          "site": "ops/ro-stack/dashboard.mjs::handleDashboardRequest>dispatch>route[/api/automation]::call:queueCanaryAutomation",
-          "at": "(account,controllerStatus,body) @if(url.pathname==='/api/aut)>if(controllerStatus.availab)",
-          "targetKind": "queueCanaryAutomation",
-          "scope": "handleDashboardRequest>dispatch>route[/api/automation]",
-          "branch": "if(url.pathname==='/api/aut)>if(controllerStatus.availab)",
-          "source": "withLegacyHandlerNativeWaitPermit(\"ops/ro-stack/dashboard.mjs::handleDashboardRequest>dispatch>route[/api/automation]::call:queueCanaryAutomation\", \"(account,controllerStatus,body) @if(url.pathname==='/api/aut)>if(controllerStatus.availab)\", \"queueCanaryAutomation\", () => queueCanaryAutomation(account, controllerStatus, body))"
-        },
-        {
           "site": "ops/ro-stack/dashboard.mjs::handleDashboardRequest>dispatch>route[/api/character-reset]::call:queueCharacterReset",
           "at": "(account,type,commandId) @if(url.pathname==='/api/cha)",
           "targetKind": "queueCharacterReset",
@@ -422,15 +414,6 @@
             {
               "site": "ops/ro-stack/dashboard.mjs::handleDashboardRequest::call:runAdminAgentAction",
               "at": "(agentCharId,agentAction) @try>if(adminCharacterAgentMatch)>try"
-            }
-          ]
-        },
-        {
-          "scope": "handleDashboardRequest>dispatch>route[/api/automation]",
-          "edges": [
-            {
-              "site": "ops/ro-stack/dashboard.mjs::handleDashboardRequest>dispatch>route[/api/automation]::call:queueCanaryAutomation",
-              "at": "(account,controllerStatus,body) @if(url.pathname==='/api/aut)>if(controllerStatus.availab)"
             }
           ]
         },

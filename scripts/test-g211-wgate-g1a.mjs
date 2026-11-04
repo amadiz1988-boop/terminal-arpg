@@ -58,7 +58,7 @@ test('fix13 classification guard: admitted-row data uses invalid only for pure f
       [{ controller: 'OPENKORE', rolloutAllowed: true }, 'SERVER_AGENT_REQUIRED'],
       [{ controller: 'SERVER_AGENT', rolloutAllowed: false, rolloutReason: 'rollout_disabled' }, 'rollout_disabled'],
     ];
-    if (id !== 'farm.start') states.push([{ controller: 'SERVER_AGENT', rolloutAllowed: true }, 'WORLD_MAP_DESTINATION_UNAVAILABLE']);
+    if (id !== 'farm.start' && id !== 'farm.stop') states.push([{ controller: 'SERVER_AGENT', rolloutAllowed: true }, 'WORLD_MAP_DESTINATION_UNAVAILABLE']);
     for (const [capability, code] of states) {
       const adm = createCommandAdmission({ capabilities: { read: () => capability }, mapRow: () => null,
         farmProfile: () => ({}), currentRevision: () => 5, enqueue: () => assert.fail('state refusal must not enqueue'),

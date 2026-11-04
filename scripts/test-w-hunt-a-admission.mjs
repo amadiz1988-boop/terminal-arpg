@@ -244,7 +244,8 @@ for (const [path, id] of [['/api/grind-target', 'hunt.target'], ['/api/world-map
       'awaitLiveRevision', 'withLegacyHandlerNativeWaitPermit', 'queueManualRainbowIntent', 'queuePageOpenHubReturn', 'sql('])
       assert.equal(before.includes(banned), false, `${path}: ${banned} before the admission`);
     assert.equal(block.includes('queueManualRainbowIntent'), false, `${path}: the old rainbow coordinator is unreachable`);
-    if (path !== '/api/world-map-teleport') assert.match(before, /capability\?\.controller !== OPENKORE_OWNER/, 'only a cached OPENKORE character takes the legacy branch');
+    if (path === '/api/grind-target') assert.match(before, /capability\?\.controller !== OPENKORE_OWNER/, 'only a cached OPENKORE character takes the legacy branch');
+    if (path === '/api/automation') assert.match(before, /\.controller === OPENKORE_OWNER && runtimeMode === 'isolated-test'/, 'only a cached OPENKORE character in isolated-test takes the diagnostic refusal');
   });
 }
 
@@ -393,20 +394,22 @@ test('fix1 RV1: real buildCanonicalFarmRules and real execution profile pass Nat
   }
 });
 
-test('fix1 RV3: a stale OPENKORE cache followed by a SERVER_AGENT controller returns 503 without legacy enqueue/wait', async () => {
+test('fix1 RV3 (W-HUNT S2): a stale OPENKORE cache gets admission\'s SERVER_AGENT_REQUIRED without a controller read, legacy enqueue or wait', async () => {
   let queued = 0, waited = 0, reads = 0;
+  const stale = await rig({ capability: { controlOwner: 'OPENKORE', ownershipState: 'OPENKORE', resident: true, rolloutAllowed: true } });
   class HttpError extends Error { constructor(statusCode, code, _retry, publicCode, admission) { super(code); Object.assign(this, { statusCode, code, publicCode, admission }); } }
   const context = { request: { method: 'POST' }, response: {}, url: { pathname: '/api/automation' }, account: ACCOUNT,
-    requestBody: async () => ({ action: 'start', commandId: ID }), sessionCapabilities: { read: () => ({ controller: 'OPENKORE' }) },
+    requestBody: async () => ({ action: 'start', commandId: ID }), sessionCapabilities: stale.cache, commandAdmission: stale.admission, commandRow: row, runtimeMode: 'production',
     OPENKORE_OWNER: 'OPENKORE', SERVER_AGENT_OWNER: SERVER_AGENT, HttpError, Number,
     readCharacterControllerStatus: async () => { reads += 1; return { available: true, controller: SERVER_AGENT }; },
     withLegacyHandlerNativeWaitPermit: async (_a, _b, fn) => { waited += 1; return fn(); },
     queueCanaryAutomation: async () => { queued += 1; return {}; }, json: (_res, status, body) => ({ status, body }) };
   const handler = vm.runInNewContext(`(async () => { ${routeBlock('/api/automation')} })`, context);
-  await assert.rejects(handler(), error => error.statusCode === 503 && error.code === 'PLAYER_STATE_UNAVAILABLE' && error.admission === 'refused');
-  assert.equal(reads, 1);
+  await refused(handler(), 409, 'SERVER_AGENT_REQUIRED', 'refused');
+  assert.equal(reads, 0);
   assert.equal(queued, 0);
   assert.equal(waited, 0);
+  assert.equal(stale.state.inserts.length, 0);
 });
 
 test('fix1 refusal scan and the single reason table cover the new admission module', () => {
