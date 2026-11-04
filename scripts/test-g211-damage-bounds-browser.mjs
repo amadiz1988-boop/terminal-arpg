@@ -187,6 +187,7 @@ test('font cache: fallback, applied family/weight/size, preferences and loadingd
       container.style.setProperty('--damage-float-family', 'Courier New'); snap('changed actual family');
       // Size can also change when a missing digit switches to text; it belongs in the cache key.
       node.style.fontSize = '18px'; snap('changed actual size');
+      container.style.setProperty('--damage-float-family', 'Arial');
       prefs.damageFloatWeight = 400; snap('weight 400');
       prefs.damageFloatWeight = 900; snap('weight 900');
       // A delayed face keeps exactly the same CSS family string while replacing its fallback metrics.
@@ -206,6 +207,7 @@ test('font cache: fallback, applied family/weight/size, preferences and loadingd
     assert.notEqual(result.fallbackWidth, byName['first styled frame'].width, 'fixture starts in a narrower fallback weight');
     assert.notEqual(byName['cached styled frame'].width, byName['changed actual family'].width, 'real family metrics differ');
     assert.notEqual(byName['changed actual family'].width, byName['changed actual size'].width, 'real font size differs');
+    assert.notEqual(byName['weight 400'].width, byName['weight 900'].width, 'real weight metrics differ');
     assert.notEqual(byName['unloaded face fallback'].width, byName['loadingdone actual face'].width, 'real font loading replaces fallback metrics');
     for (const sample of result.samples) {
       assert.ok(sample.left >= 0 && sample.right <= 340 && sample.top >= 0 && sample.bottom <= 418, `${sample.label} clipped: ${JSON.stringify(sample)}`);

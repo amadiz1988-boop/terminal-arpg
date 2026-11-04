@@ -61,6 +61,10 @@ const cases = [
   ['m01-container-per-number', 'damage-fx-view.mjs', 'view', 'if (!sizes.has(container)) sizes.set', 'sizes.set'],
   ['m01-write-while-reading', 'damage-fx-view.mjs', 'view', 'const [width, height] = sizeOf(item.container), box = glyphBox(item);', "item.node.style.opacity = '1'; const [width, height] = sizeOf(item.container), box = glyphBox(item);"],
   ['m01-shows-before-frame', 'damage-fx-view.mjs', 'browser', "'position:absolute;visibility:hidden;pointer-events", "'position:absolute;pointer-events"],
+  // R5: real computed fonts form the key; both preference and FontFaceSet completion invalidate it.
+  ['r5-cache-key-omits-font', 'damage-fx-view.mjs', 'browser', 'const fontKey = `${style.fontFamily}/${style.fontWeight}/${style.fontSize}`;', "const fontKey = '';"],
+  ['r5-font-loading-no-invalidation', 'damage-fx-view.mjs', 'browser', "  document.fonts?.addEventListener('loadingdone', invalidateFontBoxes);", ''],
+  ['r5-preferences-no-invalidation', 'damage-fx-view.mjs', 'view', 'if (fontNow !== font) { font = fontNow; invalidateFontBoxes(); }', 'if (fontNow !== font) { font = fontNow; }'],
   // R4 M02: the view side of retention, back to hiding once the entity left the live list.
   ['m02-view-drops-hold', 'damage-fx-view.mjs', 'eye', '?? (item.held ? project(item.held, [0, 0, 0]) : null)', ''],
   ['m02-view-never-records', 'damage-fx-view.mjs', 'eye', 'if (anchor?.held) item.held = anchor.held;', ''],
@@ -124,5 +128,6 @@ for (const [name, file, suite, from, to] of cases) {
     assert.match(output, /AssertionError/);
     assert.match(output, /(?:skipped 0|# skipped 0)/);
     console.log('KILLED ' + name + ' exit=1 AssertionError');
+    if (name.startsWith('r5-') || name === 'm01-shows-before-frame') console.log(output);
   });
 }

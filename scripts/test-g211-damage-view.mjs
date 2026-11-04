@@ -237,6 +237,32 @@ test('M01 a layer with no layout yet is measured again on a later frame', () => 
   assert.ok(parseFloat(log.style.left) < hiddenLeft, 'the box measured after the tab opened moves the number inside');
 });
 
+test('font cache invalidation: preferences and loadingdone remeasure already placed numbers', () => {
+  const fonts = new EventTarget(), frames = [], log = new Node();
+  let prefs = { damageFloatFont: 'classic', damageFloatPositionX: 100 }, width = 30, reads = 0;
+  class FontNode extends Node {
+    get offsetWidth() { reads++; return width; }
+    get offsetHeight() { return 13; }
+  }
+  const view = createDamageFxView({ document: { fonts, createElement: () => new FontNode() }, now: () => 1075,
+    requestFrame: callback => frames.push(callback), logLayer: () => log, settings: () => prefs });
+  view.onCue({ kind: 'combo', blue: true, damage: 123456789, entity: 2, t: 1000, final: true });
+  const node = log.children[0], draw = () => { reads = 0; for (const callback of frames.splice(0)) callback(); };
+  const bounded = () => {
+    const scale = Number(node.style.transform.match(/scale\(([^)]+)\)/)[1]);
+    assert.ok(parseFloat(node.style.left) + width * scale / 2 <= 395, 'the new font box stays inside');
+  };
+  draw(); bounded(); draw(); assert.equal(reads, 0);
+  width = 60; prefs = { ...prefs, damageFloatFont: 'rounded' };
+  draw(); assert.ok(reads > 0, 'preference changes invalidate the cache even if CSS tokens are unchanged'); bounded();
+  draw(); assert.equal(reads, 0);
+  width = 90; fonts.dispatchEvent(new Event('loadingdone'));
+  assert.equal(reads, 0, 'font completion only queues, never measures synchronously');
+  draw(); assert.ok(reads > 0, 'a newly loaded face invalidates unchanged family/weight/size'); bounded();
+  draw(); assert.equal(reads, 0);
+  view.clear();
+});
+
 // Hand table from Damage.js:338-341 (ENEMY is OR-ed on), :353-420 (colour, delay, backdrop), :566-588,:634 (motion by type bit).
 const WHITE = [1, 1, 1], RED = [1, 0, 0], YELLOW = [.9, .9, .15];
 const attack = facts => item(1, { eventType: 'ATTACK_ACT', source: facts.skl ? 'rathena.clif.skill_damage' : 'rathena.clif.damage',

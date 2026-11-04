@@ -123,12 +123,20 @@ export function createDamageFxView({ document, now, requestFrame, logLayer, eyeL
   }
   // A number's glyph box does not depend on its transform: measured once, again only when its assets or font change.
   function glyphBox(item) {
+    const style = document.defaultView?.getComputedStyle(item.node) ?? item.node.style;
+    const fontKey = `${style.fontFamily}/${style.fontWeight}/${style.fontSize}`;
+    if (item.boxFont !== fontKey) { item.boxFont = fontKey; item.box = null; }
     if (item.box) return item.box;
     const box = panelBox(item.node, item.background);
     if (item.node.offsetWidth && item.node.offsetHeight) item.box = box; // a hidden layer has no layout yet
     return box;
   }
-  // Damage.js:543-660: one loop draws the whole list each frame. Expired effects go first, then all geometry is read, then all styles written.
+  function invalidateFontBoxes() {
+    for (const item of active) item.box = null;
+    schedule();
+  }
+  document.fonts?.addEventListener('loadingdone', invalidateFontBoxes);
+  // Damage.js:543-660: one loop draws the list. Apply all fonts before measuring, then read geometry, then write poses.
   function render(t) {
     const flags = layers(), prefs = settings(), live = [], sizes = new Map();
     for (const item of active.slice()) {
@@ -137,7 +145,13 @@ export function createDamageFxView({ document, now, requestFrame, logLayer, eyeL
       else live.push({ item, frame });
     }
     const fontNow = `${prefs.damageFloatFont}/${prefs.damageFloatWeight}`;
-    if (fontNow !== font) { font = fontNow; for (const item of active) item.box = null; }
+    if (fontNow !== font) { font = fontNow; invalidateFontBoxes(); }
+    for (const { item } of live) {
+      const weight = String(item.layer === 'eye' ? 800 : prefs.damageFloatWeight ?? 800);
+      const family = item.layer === 'eye' ? 'Tahoma, Arial, sans-serif' : 'var(--damage-float-family, Tahoma, Arial, sans-serif)';
+      if (item.node.style.fontWeight !== weight) item.node.style.fontWeight = weight;
+      if (item.node.style.fontFamily !== family) item.node.style.fontFamily = family;
+    }
     const sizeOf = container => {
       if (!sizes.has(container)) sizes.set(container, [container.clientWidth, container.clientHeight]);
       return sizes.get(container);
@@ -170,8 +184,6 @@ export function createDamageFxView({ document, now, requestFrame, logLayer, eyeL
       if (item.background) item.background.image.style.transform = backgroundTransform(item.background, pose.scale);
       item.node.dataset.damagePosition = frame.position.join(',');
       item.node.dataset.damageScale = String(frame.scale);
-      item.node.style.fontWeight = String(item.layer === 'eye' ? 800 : prefs.damageFloatWeight ?? 800);
-      item.node.style.fontFamily = item.layer === 'eye' ? 'Tahoma, Arial, sans-serif' : 'var(--damage-float-family, Tahoma, Arial, sans-serif)';
     }
   }
   function onCue(cue) {
