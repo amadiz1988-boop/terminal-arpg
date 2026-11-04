@@ -58,7 +58,7 @@ export async function recoveryScenario(caller, scenario = 'silence') {
     if (url === '/api/gacha' || url.startsWith('/api/auction/snapshot?')) data = snapshot;
     else if (url === '/api/preferences') data = {preferences: {}};
     else if (url.endsWith('/gods/pools.json')) data = {machines: {refine: {label: '精鍊', prizes: []}}, shared: []};
-    else if (url.endsWith('/gods/manifest.json')) data = {machines: [{name: '轉蛋', idleFocus: [0.5, 0.5]}], timeline: {}};
+    else if (url.endsWith('/gods/manifest-r2.json')) data = {machines: [{name: '轉蛋', idleFocus: [0.5, 0.5]}], timeline: {}};
     else if (url.endsWith('/exchange/manifest.json')) data = {scene: {name: '兌換', idleFocus: [0.5, 0.5]}};
     else if (!url.startsWith('/api/')) data = {};
     else throw Error('unexpected recovery request ' + url);
