@@ -1048,6 +1048,7 @@ const googleRouteHandler = createGoogleRouteHandler({
 const productionMetricsStartedAt = Date.now();
 const eventLoopDelay = monitorEventLoopDelay({ resolution: 20 });
 eventLoopDelay.enable();
+let eventLoopDelayWindowStartMs = Date.now();
 const gcMetrics = { count: 0, durationMs: 0 };
 const gcObserver = new PerformanceObserver((list) => {
   for (const entry of list.getEntries()) {
@@ -1155,7 +1156,7 @@ function eventLoopLagSummary({ reset = false } = {}) {
     p95Ms: Number(eventLoopDelay.percentile(95)) / 1e6 || 0,
     p99Ms: Number(eventLoopDelay.percentile(99)) / 1e6 || 0,
   };
-  if (reset) eventLoopDelay.reset();
+  if (reset) { eventLoopDelay.reset(); eventLoopDelayWindowStartMs = Date.now(); }
   return summary;
 }
 
@@ -1166,7 +1167,10 @@ const databaseMetrics = {
   rates: newRateBuckets(),
   latencies: [],
 };
-const databaseWriteAdmission = createDatabaseWriteAdmission({ metrics: databaseMetrics });
+const databaseWriteAdmission = createDatabaseWriteAdmission({ metrics: databaseMetrics,
+  // The existing histogram is reset by internal health; disclose its window, not an incident-local lag.
+  eventLoopDelaySample: () => ({ maxMs: eventLoopDelay.count > 0 ? Number(eventLoopDelay.max) / 1e6 : null,
+    windowStartMs: eventLoopDelayWindowStartMs, windowEndMs: Date.now() }) });
 
 function escapeSql(value) {
   return String(value).replaceAll('\\', '\\\\').replaceAll("'", "''");
