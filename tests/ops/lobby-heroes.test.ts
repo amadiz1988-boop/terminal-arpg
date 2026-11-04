@@ -51,12 +51,12 @@ it('英雄 contribution shows only Chinese item names', async () => {
   }});
 }, 120000);
 
-it('pending optional 英雄 manifest does not block the stored old film or old folders, then becomes ready in approved order', async () => {
+async function pendingHeroes(transform = (_path: string, text: string) => text, savedId = 'draconia:v3') {
   let release!: () => void, requested = false;
   const held = new Promise<void>(resolve => { release = resolve; });
   try {
     await withFolderLobby(async (page: Page) => {
-      assert.equal(await page.locator('.lobby-stage video').getAttribute('data-film'), 'draconia:v3');
+      assert.equal(await page.locator('.lobby-stage video[data-film]').getAttribute('data-film'), savedId);
       await openFolders(page);
       await page.locator('[data-group="draconia"]').click();
       assert.deepEqual(await page.locator('[data-show]').evaluateAll(rows => rows.map(row => row.getAttribute('data-show'))), ['draconia:v2', 'draconia:v3', 'draconia:v4']);
@@ -71,11 +71,119 @@ it('pending optional 英雄 manifest does not block the stored old film or old f
       await folder.click();
       assert.deepEqual(await page.locator('[data-show]').evaluateAll(rows => rows.map(row => row.getAttribute('data-show'))), heroes.map(hero => hero.id));
       assert.deepEqual(await page.locator('[data-show] .lobby-item-label').allTextContents(), heroes.map(hero => hero.name));
-    }, {...options, configure: async context => {
+    }, {...options, saved: {...options.saved, sin: savedId}, transform, configure: async (context: import('playwright').BrowserContext) => {
       await context.route('**/api/auction/assets/npcs/lobby-heroes-manifest.json', async route => {
         requested = true;
         await held;
-        await route.fallback();
+        if (!route.request().frame().page().isClosed()) await route.fallback();
+      });
+    }});
+  } finally { release(); }
+}
+it.each(['draconia:v3', 'dracolina:v1', 'otohime:v1'])('pending optional 英雄 manifest preserves stored %s and old folders, then becomes ready in approved order', async id => {
+  await pendingHeroes(undefined, id);
+}, 120000);
+
+it('kills mutation: await optional heroes again on the old shared lookup', async () => {
+  let applied = 0;
+  const from = 'const heroes = includeHeroes ? await (heroLoad ?? loadHeroes()).promise : null;';
+  await assert.rejects(pendingHeroes((pathname, text) => {
+    if (pathname !== '/lobby-npc-registry.mjs') return text;
+    assert.ok(text.includes(from), 'mutation anchor exists'); applied++;
+    return text.replace(from, 'const heroes = await loadHeroes().promise;');
+  }), error => { assert.ok(error instanceof Error && error.name === 'TimeoutError' && error.message.includes('page.waitForFunction')); console.log('MUTANT_KILLED old stored video cannot mount while optional heroes are held'); return true; });
+  assert.ok(applied > 0);
+}, 120000);
+
+it.each(['normal', '404', 'malformed', '5xx'].flatMap(response => ['draconia:v3', 'dracolina:v1', 'otohime:v1'].map(id => ({response, id}))))('$response 英雄 response preserves stored $id and old folders independently', async ({response, id}) => {
+  await withFolderLobby(async (page: Page) => {
+    assert.equal(await page.locator('.lobby-stage video[data-film]').getAttribute('data-film'), id);
+    await openFolders(page);
+    await page.locator('[data-group="draconia"]').click();
+    assert.deepEqual(await page.locator('[data-show]').evaluateAll(rows => rows.map(row => row.getAttribute('data-show'))), ['draconia:v2', 'draconia:v3', 'draconia:v4']);
+    await page.locator('[data-lobby-back]').click();
+    await page.locator('[data-group="guardians"]').click();
+    await page.locator('[data-group="culture:norse"]').click();
+    assert.deepEqual(await page.locator('[data-show]').evaluateAll(rows => rows.map(row => row.getAttribute('data-show'))), ['freyja:v1', 'skadi:v1', 'idunn:v1', 'hel:v1'], 'old culture folder is usable');
+    // A browser-source string keeps Vitest's import rewriting out of the real page.
+    const heroIds = await page.evaluate(`(async () => {
+      const registry = await import('/lobby-npc-registry.mjs');
+      const groups = await registry.listGroups();
+      return groups.find(group => group.id === 'guardians')?.groups?.find(group => group.id === 'culture:heroes')?.versions.map(item => item.id) ?? [];
+    })()`);
+    assert.deepEqual(heroIds, response === 'normal' ? heroes.map(hero => hero.id) : []);
+    assert.equal(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).sin, 'ghost-island.lobby-showcase.v1'), id, 'unrelated failure never rewrites storage');
+  }, {...options, saved: {...options.saved, sin: id}, configure: async (context: import('playwright').BrowserContext) => {
+    if (response !== 'normal') await context.route('**/api/auction/assets/npcs/lobby-heroes-manifest.json', route => response === 'malformed'
+      ? route.fulfill({status: 200, contentType: 'application/json', body: '{invalid'})
+      : route.fulfill({status: response === '404' ? 404 : 503, body: ''}));
+  }});
+}, 120000);
+
+it.each(['404', 'malformed', '5xx'])('英雄 %s keeps the existing optional cache and user-action retry policy', async response => {
+  let requests = 0;
+  await withFolderLobby(async (page: Page) => {
+    const before = requests;
+    await page.evaluate(`(async () => {
+      const registry = await import('/lobby-npc-registry.mjs');
+      await registry.listGroups();
+      await registry.listGroups();
+    })()`);
+    assert.equal(requests - before, response === '5xx' ? 2 : 0, 'only 5xx is retried once per new list action');
+  }, {...options, configure: async (context: import('playwright').BrowserContext) => {
+    await context.route('**/api/auction/assets/npcs/lobby-heroes-manifest.json', route => {
+      requests++;
+      return response === 'malformed' ? route.fulfill({status: 200, contentType: 'application/json', body: '{invalid'}) : route.fulfill({status: response === '404' ? 404 : 503, body: ''});
+    });
+  }});
+}, 120000);
+
+it.each([heroes[0], heroes[4], heroes[5]])('already resolved $name remains the selected film through a new deferred list load', async hero => {
+  await withFolderLobby(async (page: Page) => {
+    await heroFolder(page);
+    await page.locator(`[data-show="${hero.id}"]`).click();
+    await page.waitForFunction(id => document.querySelector<HTMLVideoElement>('.lobby-stage video[data-film]')?.dataset.film === id, hero.id);
+    await page.locator('[data-tab="inventory"]').first().click();
+    await page.locator('.lobby-stage').waitFor({state: 'detached'});
+    await page.locator('[data-tab="lobby"]').first().click();
+    await page.waitForFunction(id => document.querySelector<HTMLVideoElement>('.lobby-stage video[data-film]')?.dataset.film === id, hero.id);
+  }, options);
+}, 120000);
+
+it.each(['switch', 'leave'])('late 英雄 readiness does not overwrite the UI after %s', async action => {
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  try {
+    await withFolderLobby(async (page: Page) => {
+      await openFolders(page);
+      await page.locator('[data-group="guardians"]').click();
+      assert.equal(await page.locator('[data-group="culture:heroes"]').isDisabled(), true);
+      if (action === 'switch') {
+        await page.locator('[data-lobby-back]').click();
+        await page.locator('[data-group="dracolina"]').click();
+        await page.locator('[data-show="dracolina:v1"]').click();
+        await page.waitForFunction(() => document.querySelector<HTMLVideoElement>('.lobby-stage video[data-film]')?.dataset.film === 'dracolina:v1');
+        await openFolders(page);
+        await page.locator('[data-group="draconia"]').click();
+      } else {
+        await page.locator('[data-tab="inventory"]').first().click();
+        await page.locator('.lobby-stage').waitFor({state: 'detached'});
+      }
+      release();
+      await page.evaluate(`(async () => { await (await import('/lobby-npc-registry.mjs')).listGroups(); })()`);
+      if (action === 'switch') {
+        assert.equal(await page.locator('.lobby-stage video[data-film]').getAttribute('data-film'), 'dracolina:v1');
+        assert.deepEqual(await page.locator('[data-show]').evaluateAll(rows => rows.map(row => row.getAttribute('data-show'))), ['draconia:v2', 'draconia:v3', 'draconia:v4'], 'late readiness cannot replace the current folder view');
+      } else {
+        assert.equal(await page.locator('.lobby-stage').count(), 0, 'late metadata cannot remount a disposed lobby');
+        assert.equal(await page.locator('.lobby-list').count(), 0);
+        await page.locator('[data-tab="lobby"]').first().click();
+        await page.waitForFunction(() => document.querySelector<HTMLVideoElement>('.lobby-stage video[data-film]')?.dataset.film === 'draconia:v3');
+      }
+    }, {...options, configure: async (context: import('playwright').BrowserContext) => {
+      await context.route('**/api/auction/assets/npcs/lobby-heroes-manifest.json', async route => {
+        await held;
+        if (!route.request().frame().page().isClosed()) await route.fallback();
       });
     }});
   } finally { release(); }
