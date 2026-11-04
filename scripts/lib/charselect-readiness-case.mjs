@@ -51,8 +51,9 @@ export async function runMountFailureCase(scenario, appSource = source) {
   for(const name of ['paintLoginServerStatus','applyObservationPolicy','applyWebExperienceTelemetry','syncSupportDebugBanner','syncDiscordUi','syncGoogleUi','setAuthLoading','setMusicContext','syncAudioControls','renderCharacterSelectionSummary','setCharacterSelectState','scheduleGameplayModuleWarmup','loadAccountAudio','hydrateCharacterSelectionEquipment']) context[name]=()=>{};
   const oldFetch=globalThis.fetch,oldWarn=console.warn;
   globalThis.fetch=async url => {
-    requests.push(String(url));
-    const bodyRequest=String(url).endsWith(bodyShard),objectRequest=String(url).includes('/obj/');
+    const href = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
+    requests.push(href);
+    const bodyRequest=href.endsWith(bodyShard),objectRequest=href.includes('/obj/');
     const level=objectRequest?'object':bodyRequest?'shard':'root';
     if(scenario.includes(level+'-reject')) throw new Error('offline rejection');
     let value = level==='root'?root:{schema:'ro-appearance-shard-v1',kind:'jobsex',key:'assassin-male',body:scenario==='body-entry-missing'?{}:{0:{stand:{obj:'obj/0000000000000000.rap',enc:8,dec:0}}},robe:{}};

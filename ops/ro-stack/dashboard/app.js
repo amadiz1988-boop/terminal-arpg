@@ -77,6 +77,7 @@ async function loadRoAssetResolver() {
   await loadDeferredScript('/ro-asset-resolver.js?v=r008-g211-look-l0');
   window.roAssetResolver?.configureLookAssets((await import('./ro-look-assets.mjs')).createLookAssets);
   await window.roAssetResolver?.load();
+  if (characterShowcase.character) await preloadCharacterShowcase();
 }
 async function loadCharacterSelectionAssets() {
   await loadRoAssetResolver();
