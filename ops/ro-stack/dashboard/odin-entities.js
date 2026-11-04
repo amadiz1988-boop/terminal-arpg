@@ -2,6 +2,46 @@
 // Entity/Entity.js:458-497. Time is supplied by the caller; no DOM, SQL or timers.
 import { expandAttackAct } from './combat-timeline.mjs';
 
+// Required final-packet fields: sight-contract §6.2. The relay remains opaque.
+const fields = {
+  in: ['id', 'cls', 'x', 'y', 'dir', 'st', 'spd', 'opt', 'lv'],
+  out: ['id', 'why'], mv: ['id', 'fx', 'fy', 'tx', 'ty', 't0'], stop: ['id', 'x', 'y'],
+  act: ['s', 't', 'amo', 'dmo', 'dmg', 'dmg2', 'div', 'ty'],
+  skl: ['s', 't', 'sk', 'lv', 'amo', 'dmo', 'dmg', 'div', 'ty'],
+  hp: ['id', 'hp', 'mhp'], look: ['id'], cast: ['s', 't', 'x', 'y', 'sk', 'ms', 'el'],
+  cancel: ['id'], use: ['s', 't', 'sk', 'val', 'ok'], gnd: ['s', 'sk', 'lv', 'x', 'y'],
+  unit: ['id', 'x', 'y', 'kind', 'src'], unitdel: ['id'], opt: ['id', 'body', 'health', 'effect'],
+  sc: ['id', 'type', 'on'], fx: ['id', 'ef'], emo: ['id', 'emo'], rec: ['kind', 'amt'],
+};
+const tuple = value => Array.isArray(value) && value.length === 12 && value.every(Number.isSafeInteger);
+function validate(event) {
+  if (!event || typeof event !== 'object' || Array.isArray(event)) return 'invalid_event';
+  if (typeof event.e !== 'string' || !Object.hasOwn(fields, event.e)) return 'unknown_event';
+  if (!Number.isFinite(event.at) || !fields[event.e].every(key => Number.isSafeInteger(event[key]))) return 'invalid_fields';
+  if (event.id !== undefined && event.id <= 0) return 'invalid_id';
+  if (event.e === 'look' && !tuple(event.look)) return 'invalid_look';
+  if (event.e === 'in') {
+    if (!['pc', 'mob'].includes(event.kd) || !['spawn', 'sight'].includes(event.src) ||
+        event.spd < 0 || event.st < 0 || event.st > 2 || event.dir < 0 || event.dir > 7) return 'invalid_in';
+    if ((event.look !== undefined && !tuple(event.look)) ||
+        (event.nm !== undefined && typeof event.nm !== 'string') ||
+        ['hp', 'mhp'].some(key => event[key] !== undefined && !Number.isSafeInteger(event[key]))) return 'invalid_in';
+    if (event.w !== undefined && (!event.w || !['tx', 'ty', 't0'].every(key => Number.isFinite(event.w[key])))) return 'invalid_walk';
+  }
+  if (event.e === 'out' && (event.why < 0 || event.why > 4)) return 'invalid_out';
+  if (event.e === 'sc' && (![0, 1].includes(event.on) || (event.ms !== undefined && !Number.isFinite(event.ms)))) return 'invalid_status';
+  return null;
+}
+// rAthena clif.cpp:5244,6059: int16 div (positive maximum 32767), not a 32-hit cap.
+// Web independently bounds allocations to 4096 cues, even for direct store users.
+function cueBudget(event) {
+  if (event.e !== 'act' && event.e !== 'skl') return 0;
+  if (event.div < -32768 || event.div > 32767) return Infinity;
+  if (event.e === 'skl') return 1 + 2 * Math.max(0, event.div);
+  const hands = event.dmg2 ? 2 : 1;
+  const hits = [0, 4, 10].includes(event.ty) ? hands : 3;
+  return 1 + hands * Math.max(1, event.div) + hits;
+}
 const clamp = value => Math.max(0, Math.min(1, value));
 function position(entity, at) {
   const w = entity.walk;
@@ -22,6 +62,8 @@ function walk(entity, fx, fy, tx, ty, t0, at) {
 
 export function createEntityStore() {
   const active = new Map(), retired = new Set(), units = new Map();
+  const diagnostics = { rejected: 0, lastReason: null };
+  function reject(reason) { diagnostics.rejected++; diagnostics.lastReason = reason; }
   let map = null, selfId = null, recovery = null;
   function reset() {
     active.clear(); retired.clear(); units.clear();
@@ -47,6 +89,8 @@ export function createEntityStore() {
     return entity;
   }
   function base(frame) {
+    const reason = validate({ ...frame?.self, e: 'in', at: frame?.ts });
+    if (reason) { reject(reason); return false; }
     reset();
     map = frame.map; selfId = frame.self.id;
     enter({ ...frame.self, at: frame.ts });
@@ -69,6 +113,8 @@ export function createEntityStore() {
     retired.add(entity);
   }
   function combat(event) {
+    const required = cueBudget(event);
+    if (required > 4096) { reject(Number.isFinite(required) ? 'expansion_budget' : 'attack_div'); return []; }
     const source = active.get(event.s), target = active.get(event.t);
     if (!source) return [];
     const plan = expandAttackAct({ ...event, sk: source.kd, tk: target?.kd,
@@ -83,6 +129,8 @@ export function createEntityStore() {
       ...plan.hurts.map(hurt => cue('hurt', hurt))];
   }
   function apply(event) {
+    const reason = validate(event);
+    if (reason) { reject(reason); return []; }
     if (event.e === 'in') { enter(event); return []; }
     if (event.e === 'unit') { units.set(event.id, { ...event }); return []; }
     if (event.e === 'unitdel') { units.delete(event.id); return []; }
@@ -125,6 +173,6 @@ export function createEntityStore() {
         entity.motion && at < entity.motion.until ? entity.motion.action : entity.action,
       opacity: entity.out === 0 ? clamp((entity.removeAt - at) / 1000) : 1 }));
   }
-  return { apply, base, reset, get: id => active.get(id), values, units,
+  return { apply, base, reset, validate, cueBudget, reject, diagnostics, get: id => active.get(id), values, units,
     get map() { return map; }, get selfId() { return selfId; }, get recovery() { return recovery; } };
 }

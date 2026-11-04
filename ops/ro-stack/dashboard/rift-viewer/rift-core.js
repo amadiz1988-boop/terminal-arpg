@@ -11,15 +11,22 @@ export function applySightEvent(store, event) {
 // Pure playback driver. W-SIGHT-3 calls view/due from its existing render pass;
 // the timestamps, lane order and entity identities here are shared by picture and LOG.
 export function createTimeline({ delayMs = 300, maxQueued = 4096, serverClock = createServerClock() } = {}) {
+  maxQueued = Number.isSafeInteger(maxQueued) && maxQueued > 0 ? Math.min(maxQueued, 4096) : 4096;
   const store = createEntityStore();
   let epoch = null, cid = null, ss = -1, blocked = true;
-  let pending = [], cues = [], ready = [], order = 0, renderedAt = -Infinity, lost = 0;
+  let pending = [], cues = [], ready = [], renderedAt = -Infinity, lost = 0;
   function overBudget() {
     const size = pending.length + cues.length + ready.length;
     if (size <= maxQueued) return false;
     lost += size;
     store.reset(); pending = []; cues = []; ready = []; blocked = true;
     return true; // Await Native's next base; never invent a fetch/replay path.
+  }
+  function reject(reason, count = 1) {
+    store.reject(reason);
+    lost += count + pending.length + cues.length + ready.length;
+    store.reset(); pending = []; cues = []; ready = []; blocked = true;
+    return false;
   }
   function reset() {
     store.reset(); serverClock.reset();
@@ -30,27 +37,37 @@ export function createTimeline({ delayMs = 300, maxQueued = 4096, serverClock = 
     if (frame?.v !== 1 || frame.t !== 'sight' || !Number.isFinite(frame.ts)) return false;
     if (frame.k === 'base') {
       if (frame.ss !== 0 || !frame.self || !frame.map) return false;
+      const reason = store.validate({ ...frame.self, e: 'in', at: frame.ts });
+      if (reason) return reject(reason);
       if (epoch !== frame.epoch || cid !== frame.cid) {
         serverClock.reset(); renderedAt = -Infinity;
       }
       epoch = frame.epoch; cid = frame.cid; ss = 0; blocked = false;
-      pending = [{ at: frame.ts, frame, order: order++ }];
+      pending = [{ at: frame.ts, frame }];
       cues = []; ready = [];
     } else {
       if (blocked || frame.epoch !== epoch || frame.cid !== cid || frame.ss <= ss) return false;
       if (frame.ss !== ss + 1) { blocked = true; return false; }
       if (frame.k !== 'ev' && frame.k !== 'end') return false;
-      if (frame.k === 'ev' && (!Array.isArray(frame.ev) || frame.ev.some(e => !Number.isFinite(e.at)))) return false;
+      if (frame.k === 'ev') {
+        if (!Array.isArray(frame.ev)) return reject('invalid_events');
+        if (frame.ev.length + pending.length + cues.length + ready.length > maxQueued)
+          return reject('queue_budget', frame.ev.length);
+        for (const event of frame.ev) {
+          const reason = store.validate(event);
+          if (reason) return reject(reason);
+        }
+      }
       ss = frame.ss;
       if (frame.k === 'end') {
         store.reset(); pending = []; cues = []; ready = []; blocked = true;
       } else {
-        for (const event of frame.ev) pending.push({ at: event.at, event, order: order++ });
+        for (const event of frame.ev) pending.push({ at: event.at, event });
       }
     }
     serverClock.observe(frame.ts, receivedAt);
     if (overBudget()) return false;
-    pending.sort((a, b) => a.at - b.at || a.order - b.order);
+    // Native lane order is authoritative; at gates presentation, never reorders state.
     return true;
   }
   function advance(localTime) {
@@ -59,7 +76,14 @@ export function createTimeline({ delayMs = 300, maxQueued = 4096, serverClock = 
     while (pending.length && pending[0].at <= at) {
       const item = pending.shift();
       if (item.frame) { store.base(item.frame); cues = []; ready = []; }
-      else cues.push(...applySightEvent(store, item.event));
+      else {
+        const required = store.cueBudget(item.event);
+        if (required > maxQueued - pending.length - cues.length - ready.length) {
+          reject(Number.isFinite(required) ? 'expansion_budget' : 'attack_div', Number.isFinite(required) ? required : 1);
+          break;
+        }
+        cues.push(...applySightEvent(store, item.event));
+      }
       if (overBudget()) break;
     }
     cues.sort((a, b) => a.t - b.t);
@@ -79,7 +103,8 @@ export function createTimeline({ delayMs = 300, maxQueued = 4096, serverClock = 
   function view(localTime) {
     const at = advance(localTime);
     return { map: store.map, selfId: store.selfId, entities: store.values(at),
-      units: [...store.units.values()], recovery: store.recovery, blocked, lost };
+      units: [...store.units.values()], recovery: store.recovery, blocked, lost,
+      diagnostics: { ...store.diagnostics } };
   }
   return { ingest, advance, due, view, reset, store, offset: () => serverClock.offset() };
 }
