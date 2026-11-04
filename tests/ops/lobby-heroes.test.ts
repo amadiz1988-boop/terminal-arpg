@@ -8,6 +8,8 @@ const heroes = [
   {id: 'hero_qinshihuang:v1', name: '秦始皇', face: [.69, .17], chest: [.674, .431]},
   {id: 'hero_tesla:v1', name: '特斯拉', face: [.63, .22], chest: [.704, .474]},
   {id: 'hero_kojiro:v1', name: '小次郎', face: [.72, .22], chest: [.774, .395]},
+  {id: 'hero_satan:v1', name: '撒旦', face: [.6, .21], chest: [.593, .387]},
+  {id: 'hero_shakya:v1', name: '釋迦', face: [.635, .19], chest: [.644, .442]},
 ];
 const options = {viewport: {width: 390, height: 844}, saved: {mode: 'npc', sin: 'draconia:v3', off: [] as string[]}};
 async function heroFolder(page: Page) {
@@ -26,7 +28,7 @@ async function heroFolder(page: Page) {
     assert.ok(await image.evaluate(async (node: HTMLImageElement) => { await node.decode(); return node.naturalWidth === 88 && node.naturalHeight === 56; }));
   }
 }
-it('pantheon 英雄 folder contains exactly the four approved heroes, names and generated thumbnails', async () => {
+it('pantheon 英雄 folder contains exactly the six approved heroes, names and generated thumbnails', async () => {
   await withFolderLobby(heroFolder, options);
 }, 120000);
 
@@ -70,7 +72,7 @@ async function framing(page: Page, hero: typeof heroes[number], react = false) {
   assert.ok(info.posterWidth > 0);
   const fraction = (info.face.x - info.left) / info.boxWidth;
   assert.ok(fraction >= .35 && fraction <= .65, `${hero.name} face is within 35%-65%: ${fraction}`);
-  // These four faces can be centred without clamping. Independent pixel oracle also kills a 720-height cover assumption hidden by the broad band.
+  // These six faces can be centred without clamping. Independent pixel oracle also kills a 720-height cover assumption hidden by the broad band.
   assert.ok(Math.abs(info.face.x - info.left - info.boxWidth / 2) < .2, `${hero.name} source-size face centre: ${info.face.x}`);
   if (react) {
     await page.locator('.lobby-eye').click();
@@ -84,7 +86,7 @@ it.each(heroes)('$name original 1280x854 idle centres the face at 390x844 and ch
 }, 120000);
 
 it.each([
-  ['one hero omitted', '...(Array.isArray(heroes?.npcs) ? heroes.npcs : [])', "...(Array.isArray(heroes?.npcs) ? heroes.npcs.filter(npc => npc.id !== 'hero_odin:v1') : [])"],
+  ...['hero_odin', 'hero_satan', 'hero_shakya'].map(id => [`${id} omitted`, '...(Array.isArray(heroes?.npcs) ? heroes.npcs : [])', `...(Array.isArray(heroes?.npcs) ? heroes.npcs.filter(npc => npc.id !== '${id}:v1') : [])`]),
 ])('kills mutation: %s', async (_label, from, to) => {
   let applied = 0;
   await assert.rejects(withFolderLobby(heroFolder, {...options, transform: (pathname: string, text: string) => {
@@ -109,9 +111,9 @@ it('kills mutation: M36 英雄 folder registration deleted', async () => {
   assert.ok(applied > 0);
 }, 120000);
 
-it('kills mutation: 16:9 cover calculation on a real 1280x854 hero', async () => {
+it.each([heroes[0], heroes[4], heroes[5]])('kills mutation: $name 16:9 cover calculation on a real 1280x854 hero', async hero => {
   let applied = 0;
-  await assert.rejects(withFolderLobby((page: Page) => framing(page, heroes[0]), {...options, configure: async (context: import('playwright').BrowserContext) => {
+  await assert.rejects(withFolderLobby((page: Page) => framing(page, hero), {...options, configure: async (context: import('playwright').BrowserContext) => {
     await context.route(/\/film-stage\.mjs(\?.*)?$/, async route => {
       const response = await route.fetch(), text = await response.text();
       const from = 'setPosition(coverFocusPosition(at, {w: video.clientWidth, h: video.clientHeight}, {w: video.videoWidth, h: video.videoHeight}));';
