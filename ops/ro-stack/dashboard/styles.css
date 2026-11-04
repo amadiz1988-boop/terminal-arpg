@@ -3250,7 +3250,7 @@ body.world-map-open {
   white-space: nowrap;
   opacity: var(--damage-float-opacity, 1);
   filter: brightness(0.56);
-  transform: translateX(-50%);
+  transform: translate(-50%, -50%);
   cursor: grab;
   pointer-events: auto;
   touch-action: none;
