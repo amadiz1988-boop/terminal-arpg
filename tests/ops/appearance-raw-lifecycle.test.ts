@@ -5,6 +5,8 @@ import { spawnSync } from 'node:child_process';
 const fixture=new URL('./fixtures/appearance-raw-browser-case.mjs',import.meta.url).href;
 const actor=new URL('./fixtures/appearance-raw-actor-case.mjs',import.meta.url).href;
 for(const [name,url,fn] of [
+  ['R9 abort interrupts fetch and reader with complete ledger cleanup',fixture,'abortDownloadAssertions'],
+  ['R9 real Worker ACK waits for fetch and reader cleanup',fixture,'workerCancelAssertions'],
   ['F1 slow PAL never locks other looks',fixture,'r6F1Assertions'],
   ['F2 main ownership atomic swap refcounts 30 second collection late close',actor,'r6F2Assertions'],
   ['F3 pure RGBA type0 and mixed type1 offset',fixture,'r6F3Assertions'],

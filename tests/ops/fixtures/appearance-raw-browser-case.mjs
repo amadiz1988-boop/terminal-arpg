@@ -60,6 +60,52 @@ export function probeRuntime(store,{onBuild}={}) {
   }});
   return {runtime,plans,stages};
 }
+export async function abortDownloadAssertions(){
+  for(const mode of ['fetch','reader']){
+    const store=rawBrowserStore(),controller=new AbortController();let requestSignal,cancelled=0,released=0,outcome;
+    const fetch=(_url,options)=>{requestSignal=options?.signal;if(mode==='fetch')return new Promise((_resolve,reject)=>requestSignal?.addEventListener('abort',()=>reject(requestSignal.reason),{once:true}));
+      let finish;const pending=new Promise(resolve=>{finish=resolve;});
+      return Promise.resolve({ok:true,headers:new Headers({'content-length':'1','content-encoding':'br'}),body:{getReader:()=>({read:()=>pending,cancel(){cancelled++;finish({done:true});return Promise.resolve();},releaseLock(){released++;}})}});
+    };
+    const runtime=createRawRuntime({...store,fetch,buildAtlas(){assert.fail('aborted download must not rasterize');}});
+    const task=runtime.buildLook({parts:[store.parts[0]],appearanceHash:'a'.repeat(16),signal:controller.signal}).then(()=>{outcome='success';},error=>{outcome=error;});
+    for(let i=0;i<16;i++)await Promise.resolve();controller.abort(Error('cancel fixture'));
+    for(let i=0;i<32;i++)await Promise.resolve();
+    assert.equal(requestSignal?.aborted,true,'build cancellation reaches fetch');assert.equal(outcome?.message,'cancel fixture','abort settles download before releasing its reservation');
+    if(mode==='reader'){assert.ok(cancelled>0,'abort cancels pending reader.read');assert.equal(released,1);}
+    await task;assert.equal(runtime.snapshot().totalBytes,0);runtime.dispose();
+  }
+}
+
+export async function workerCancelAssertions(){
+  for(const mode of ['fetch','reader']){
+    const store=rawBrowserStore(),messages=[];let signal,finish,cancelled=0;
+    const pending=new Promise(resolve=>{finish=resolve;});
+    globalThis.self={postMessage:message=>messages.push(message)};
+    globalThis.fetch=(_url,options)=>{signal=options.signal;
+      if(mode==='fetch')return pending.then(()=>{signal.throwIfAborted();assert.fail('cancelled fetch');});
+      return Promise.resolve({ok:true,headers:new Headers({'content-length':'1','content-encoding':'br'}),body:{getReader:()=>({read:()=>pending,cancel(){cancelled++;return pending;},releaseLock(){}})}});
+    };
+    await import('../../../ops/ro-stack/dashboard/appearance-raw-worker.mjs?cancel='+mode);
+    await self.onmessage({data:{id:1,method:'init',args:{rootUrl:store.rootUrl}}});
+    const task=self.onmessage({data:{id:2,method:'buildLook',args:{parts:[store.parts[0]],appearanceHash:'a'.repeat(16)}}});
+    for(let i=0;i<16;i++)await Promise.resolve();
+    const cancel=self.onmessage({data:{id:2,method:'cancel',args:{id:2}}});
+    for(let i=0;i<16;i++)await Promise.resolve();
+    assert.equal(signal?.aborted,true,'real Worker cancel aborts runtime fetch');
+    assert.equal(messages.some(m=>m.cancelled),false,'ACK waits for actual download cleanup');
+    await self.onmessage({data:{id:3,method:'snapshot'}});
+    assert.ok(messages.find(m=>m.id===3)?.value.totalBytes>0,'unsettled download keeps its reservation');
+    finish({done:true});await Promise.all([task,cancel]);
+    assert.equal(messages.filter(m=>m.id===2&&m.cancelled===true).length,1,'one ACK after runtime settles');
+    assert.equal(messages.some(m=>m.id===2&&(m.stage||m.value||m.error)),false,'cancelled task has no normal terminal or stages');
+    if(mode==='reader')assert.ok(cancelled>0,'real Worker cancels reader.read');
+    await self.onmessage({data:{id:4,method:'snapshot'}});
+    assert.equal(messages.find(m=>m.id===4)?.value.totalBytes,0,'ACK follows ledger cleanup');
+    await self.onmessage({data:{id:5,method:'dispose'}});delete globalThis.self;
+  }
+}
+
 export async function browserAssertions() {
   const store=rawBrowserStore(),{runtime,plans}=probeRuntime(store),stages=[];
   await runtime.buildLook({parts:store.parts,appearanceHash:'a'.repeat(16)},s=>stages.push(s));
