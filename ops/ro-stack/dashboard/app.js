@@ -3204,8 +3204,6 @@ function syncAudioControls() {
   );
   for (const node of [$('#damageFloatLayer'), $('#damageFloatPreview')]) {
     node.style.setProperty('--damage-float-size', `${damageSize}px`);
-    // Grey reference = a 13 px digit at its starting RBL size 4 (Damage.js:588), relative to the 500% default.
-    node.style.setProperty('--damage-preview-size', `${(13 * 4 * audioPrefs.damageFloatScale) / 500}px`);
     node.style.setProperty(
       '--damage-float-opacity',
       String(audioPrefs.damageFloatOpacity / 100),
@@ -3276,6 +3274,9 @@ function layoutDamageFloatPreview() {
     `${positions.start.join(',')} ${positions.apex.join(',')} ${positions.end.join(',')}`,
   );
   const reference = preview.querySelector('.damage-preview-reference');
+  // Grey reference = a 13 px digit at its starting RBL size 4 (Damage.js:588), relative to the 500% default, centered like the number.
+  reference.style.fontSize = `${(13 * 4 * audioPrefs.damageFloatScale) / 500}px`;
+  reference.style.transform = 'translate(-50%, -50%)';
   reference.style.left = `${positions.start[0]}px`;
   reference.style.top = `${positions.start[1]}px`;
   const handle = $('#damagePreviewResizeHandle'),
@@ -3291,6 +3292,7 @@ function layoutDamageFloatPreview() {
   const cycle = samples.reduce((sum, { effect }) => sum + motion(effect, 0).duration, 0);
   let start = 0;
   for (const { node, effect } of samples) {
+    node.classList.add('has-official-digits'); // retires the sample's CSS-drawn critical star
     if (!damagePreviewBackgrounds.has(node))
       damagePreviewBackgrounds.set(node, mount(document, node, effect, () => requestAnimationFrame(layoutDamageFloatPreview)));
     const background = damagePreviewBackgrounds.get(node),

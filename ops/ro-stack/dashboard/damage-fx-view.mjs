@@ -49,7 +49,7 @@ export function mountDamageFxGlyphs(document, node, effect, changed) {
     changed();
   };
   node.style.color = `rgb(${frame.color.map(c => c * 255).join(',')})`;
-  node.style.isolation = 'isolate'; node.style.minWidth = '0'; node.style.padding = '0'; node.style.lineHeight = '1';
+  node.style.isolation = 'isolate'; node.style.minWidth = '0'; node.style.padding = '0'; node.style.gap = '0'; node.style.lineHeight = '1';
   if (!/^\d+$/.test(effect.text) || effect.type === 'blueCombo') {
     if (effect.type === 'blueCombo') fallback(effect.text, 'bluemsg:3');
     else fallback(effect.text, effect.type === 'miss' ? 'msg:0' : 'msg:4,5', SCALED_TEXT_HEIGHT);

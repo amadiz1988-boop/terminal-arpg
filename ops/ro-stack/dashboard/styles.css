@@ -3242,7 +3242,7 @@ body.world-map-open {
   min-width: 2ch;
   color: #6a7a6a;
   font-family: var(--damage-float-family, Tahoma, Arial, sans-serif);
-  font-size: var(--damage-preview-size, 52px);
+  font-size: var(--damage-float-size, 14px);
   font-weight: var(--damage-float-weight, 800);
   font-variant-numeric: tabular-nums;
   line-height: 1;
@@ -3250,7 +3250,7 @@ body.world-map-open {
   white-space: nowrap;
   opacity: var(--damage-float-opacity, 1);
   filter: brightness(0.56);
-  transform: translate(-50%, -50%);
+  transform: translateX(-50%);
   cursor: grab;
   pointer-events: auto;
   touch-action: none;
@@ -3399,7 +3399,7 @@ body.world-map-open {
 .official-damage-assets .damage-preview-reference.has-official-digits {
   display: flex;
 }
-.damage-preview.critical[data-damage-text]::before {
+.official-damage-assets .damage-preview.critical.has-official-digits::before {
   display: none;
 }
 .auth-body input[type='radio'] {

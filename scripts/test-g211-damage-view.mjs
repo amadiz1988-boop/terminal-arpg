@@ -83,6 +83,8 @@ test('view: the eye keeps RBL size and slides the whole number inside its window
   }
   f.eye.clientWidth = 150; f.at(1000);
   near(parseFloat(eye.style.left), 145 - 15 * 4);
+  f.eye.clientWidth = 100; f.at(1000);
+  close(Number(eye.style.transform.match(/scale\(([^)]+)\)/)[1]), 4); // a window narrower than the number never shrinks it
 });
 
 test('view: decoded digit and background sizes are fitted immediately without another animation frame', () => {
