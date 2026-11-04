@@ -310,6 +310,14 @@
     "kind": "前端需要"
   },
   {
+    "path": "damage-fx-view.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "damage-fx.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "config-setting-tabs.mjs",
     "kind": "伺服器專用"
   },
@@ -543,6 +551,14 @@
   },
   {
     "path": "npc-visual-manifest.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-eye-damage.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-eye-post.js",
     "kind": "前端需要"
   },
   {
