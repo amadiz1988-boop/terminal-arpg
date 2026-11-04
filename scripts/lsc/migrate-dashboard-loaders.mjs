@@ -352,14 +352,22 @@ const allowText = `${JSON.stringify({comment: 'Files that still load a dashboard
   files: found}, null, 2)}\n`;
 const baselineText = `${JSON.stringify({comment: 'Upper bound for dashboard-core-load-allowlist.json (migrate-dashboard-loaders.mjs --write only lowers it).',
   maxFiles: Math.min(baseline ?? found.length, found.length)}, null, 2)}\n`;
-if (ratchet.length && (WRITE || CHECK)) { for (const line of ratchet) console.error(`RATCHET: ${line}`); process.exit(1); }
+if (ratchet.length && WRITE) { for (const line of ratchet) console.error(`RATCHET: ${line}`); process.exit(1); }
 if (WRITE) {
   for (const [rel, text] of rewritten) writeFileSync(join(repo, rel), text);
   writeFileSync(allowFile, allowText);
   writeFileSync(baselineFile, baselineText);
-} else if (CHECK && (readFileSync(allowFile, 'utf8') !== allowText || readFileSync(baselineFile, 'utf8') !== baselineText)) { console.error('NOT IDEMPOTENT: allowlist or baseline differs'); process.exit(1); }
+}
 for (const line of ratchet) console.warn(`RATCHET: ${line}`);
 const report = ['file\tconverted\tstatus\tmanual-reasons', ...rows].join('\n');
 if (REPORT_FILE) writeFileSync(REPORT_FILE, `${report}\n`);
 console.log(`${WRITE ? 'wrote' : 'would change'} ${changed.length} files; ${rows.filter(r => r.includes('\tmanual\t')).length} with manual leftovers`);
-if (CHECK) { if (changed.length) { console.error(`NOT IDEMPOTENT: ${changed.join(', ')}`); process.exit(1); } console.log('idempotent: rerun changes nothing'); }
+function checkMigration() {
+  if (ratchet.length) { for (const line of ratchet) console.error(`RATCHET: ${line}`); process.exit(1); }
+  if (readFileSync(allowFile, 'utf8') !== allowText || readFileSync(baselineFile, 'utf8') !== baselineText) {
+    console.error('NOT IDEMPOTENT: allowlist or baseline differs'); process.exit(1);
+  }
+  if (changed.length) { console.error(`NOT IDEMPOTENT: ${changed.join(', ')}`); process.exit(1); }
+  console.log('idempotent: rerun changes nothing');
+}
+if (CHECK) checkMigration();

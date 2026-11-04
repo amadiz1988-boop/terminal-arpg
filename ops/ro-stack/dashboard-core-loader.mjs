@@ -52,6 +52,12 @@ const read = (spec, fallback) => {
 };
 const present = (root, path) => path.split('.').reduce((at, key) => (at == null ? undefined : at[key]), root) !== undefined;
 
+const OPTION_KEYS = ['files', 'context', 'overrides', 'autoRequires', 'table', 'root'];
+function validateOptions(options) {
+  const unknown = Reflect.ownKeys(options).filter(key => !OPTION_KEYS.includes(key));
+  if (unknown.length) throw new TypeError(`loadDashboardCore: unknown option keys: ${unknown.map(String).join(', ')} (allowed keys: ${OPTION_KEYS.join(', ')})`);
+}
+
 // files: core script names. context: a vm context (or a plain object, contextified like vm.runInNewContext does); omitted = a new private one.
 // overrides: {name: path | URL | {file} | {source}} run that text instead of the repo file (mutation runs). Falsy entries are ignored.
 // autoRequires: false loads exactly the named scripts (the table still orders them). The LSC uses it where a test never loaded a requirement
@@ -63,7 +69,9 @@ const present = (root, path) => path.split('.').reduce((at, key) => (at == null 
  *   table?: Record<string, CoreRow>, root?: URL | string}} options
  * @returns {{context: any, order: string[], StateDelta: any, CommandTracking: any, SupplyTravelGuard: any, StateApply: any}}
  */
-export function loadDashboardCore({files, context, overrides = {}, autoRequires = true, table = CORE_SCRIPTS, root = DASHBOARD_DIR} = {}) {
+export function loadDashboardCore(options = {}) {
+  validateOptions(options);
+  const {files, context, overrides = {}, autoRequires = true, table = CORE_SCRIPTS, root = DASHBOARD_DIR} = options;
   if (!Array.isArray(files)) throw new TypeError('loadDashboardCore: files must be an array of core script names');
   const order = resolveOrder(files, table, {autoRequires});
   const base = root instanceof URL ? root : new URL(pathToFileURL(root).href.replace(/\/?$/, '/'));
