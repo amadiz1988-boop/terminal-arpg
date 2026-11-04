@@ -180,6 +180,61 @@ export async function concurrentReservationAssertions(cases=[[3,1],[4,10]]){
     }finally{h.loader.dispose();}
   }
 }
+export async function expiredCapacityAssertions(){
+  let clock=0;const h=r8Harness({automatic:false,now:()=>clock});
+  try{
+    for(let i=0;i<6;i++){
+      const p=h.loader.prepare(h.look(i));await flush();const request=h.requests.at(-1);h.stage(request,'base',i===5?14:16);h.finish(request);const row=await p;await row.settled;
+    }
+    assert.equal(h.loader.snapshot().pages,94);clock=30001;
+    const p=h.loader.prepare(h.look(6)).then(row=>row,error=>error.message);await flush();
+    assert.equal(h.requests.length,7,'expired variants must be reclaimed until a real build fits');
+    h.stage(h.requests[6]);h.finish(h.requests[6]);const row=await p;assert.notEqual(typeof row,'string');await row.settled;
+    assert.ok(h.loader.snapshot().peakBytes<=96*1048576);
+  }finally{h.loader.dispose();}
+}
+export async function churnAssertions(){
+  let clock=0;const h=r8Harness({automatic:false,pageCount:53,pageBytes:300000,now:()=>clock});
+  try{
+    for(let i=0;i<20;i++){
+      const p=h.loader.prepare(h.look(i)).then(row=>row,error=>error.message);await flush();
+      assert.equal(h.requests.length,i+1,'20 second / 53 page churn admits all twenty appearances');
+      h.stage(h.requests[i]);h.finish(h.requests[i]);const row=await p;assert.notEqual(typeof row,'string');await row.settled;
+      assert.equal(h.loader.snapshot().liveLooks,0);assert.ok(h.loader.snapshot().totalBytes<=96*1048576);
+      for(let t=0;t<2;t++){clock+=10000;h.loader.collect();}
+    }
+    assert.equal(h.requests.length,20);assert.ok(h.loader.snapshot().peakBytes<=96*1048576);
+  }finally{h.loader.dispose();}
+}
+export async function borrowedExpiryAssertions(){
+  let clock=0;const h=r8Harness({automatic:false,now:()=>clock});
+  try{
+    const p=h.loader.prepare(h.look(0));await flush();const first=h.stage(h.requests[0]);h.finish(h.requests[0]);const row=await p;await row.settled;
+    clock=29999;const q=h.loader.prepare(h.look(1));await flush();clock=30000;h.loader.collect();
+    assert.equal(first[0].image.closed,0,'borrowed page remains pinned');
+    h.stage(h.requests[1]);h.finish(h.requests[1]);const other=await q;await other.settled;clock=30001;
+    for(let i=0;i<3;i++)h.loader.collect();
+    assert.equal(first[0].image.closed,1,'borrow return preserves the original idle deadline');
+  }finally{h.loader.dispose();}
+}
+export async function duplicateIncomingAssertions(){
+  const h=r8Harness({automatic:false});
+  try{
+    const a=h.loader.prepare(h.look(0));await flush();const original=h.stage(h.requests[0],'base',1,1048576,['shared']);h.finish(h.requests[0]);const first=await a;await first.settled;h.loader.retain(first);
+    const b=h.loader.prepare(h.look(1));await flush();const incoming=h.stage(h.requests[1],'base',1,1048576,['shared']);h.finish(h.requests[1]);const second=await b;await second.settled;
+    assert.equal(incoming[0].image.closed,1,'an unadopted duplicate bitmap is closed exactly once');
+    assert.equal(original[0].image.closed,0,'the adopted shared bitmap remains usable');assert.equal(h.loader.snapshot().pages,1);
+  }finally{h.loader.dispose();}
+}
+export async function failedReservationAssertions(){
+  const h=r8Harness({automatic:false});
+  try{
+    const initial=h.loader.snapshot().totalBytes,p=h.loader.prepare(h.look(0));p.catch(()=>{});await flush();h.finish(h.requests[0],'fixture build failed');
+    await assert.rejects(p,/fixture build failed/);await flush();
+    assert.equal(h.loader.snapshot().totalBytes,initial,'a rejected build releases its entire transaction reservation');
+    assert.equal(h.loader.snapshot().looks,0);
+  }finally{h.loader.dispose();}
+}
 export async function concurrentHeadAssertions(){
   const h=r8Harness({optimize:true});
   try{

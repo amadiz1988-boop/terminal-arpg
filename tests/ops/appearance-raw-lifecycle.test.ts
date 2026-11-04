@@ -1,4 +1,6 @@
 import { expect,it } from 'vitest';
+import { vi } from 'vitest';
+import { r8Harness } from './fixtures/appearance-raw-actor-case.mjs';
 import { spawnSync } from 'node:child_process';
 const fixture=new URL('./fixtures/appearance-raw-browser-case.mjs',import.meta.url).href;
 const actor=new URL('./fixtures/appearance-raw-actor-case.mjs',import.meta.url).href;
@@ -14,9 +16,36 @@ for(const [name,url,fn] of [
   ['new base and optimized pages are warmed once before first display and shared pages are not redrawn',actor,'warmupAssertions'],
   ['R8 P1 P1b FIFO admission waits for reservations instead of false budget errors',actor,'concurrentReservationAssertions'],
   ['R8 P2 in-flight reservations never discard optimized heads',actor,'concurrentHeadAssertions'],
+  ['R8 P3 reserve drains all collectible variants before reporting budget',actor,'expiredCapacityAssertions'],
+  ['R8 churn twenty appearances fifty-three pages every twenty seconds',actor,'churnAssertions'],
+  ['R8 borrow return does not reset the idle deadline',actor,'borrowedExpiryAssertions'],
+  ['R8 duplicate incoming shared bitmap closes exactly once',actor,'duplicateIncomingAssertions'],
+  ['R8 rejected build releases its transaction reservation',actor,'failedReservationAssertions'],
   ['prepared actor uses neither task scheduler nor MessageChannel',new URL('./fixtures/appearance-raw-r6c-case.mjs',import.meta.url).href,'r7NoTaskAssertions'],
 ])it(name,()=>{
   const script=`const fixture=await import(${JSON.stringify(url)});await fixture[${JSON.stringify(fn)}]();console.log('ASSERTIONS_PASS');`;
   const result=spawnSync(process.execPath,['--max-old-space-size=2048','--unhandled-rejections=strict','--input-type=module','-e',script],{encoding:'utf8',timeout:60000,windowsHide:true,maxBuffer:1048576});
   expect(result.error).toBeUndefined();expect(result.signal).toBeNull();expect(result.status,result.stderr).toBe(0);expect(result.stdout).toContain('ASSERTIONS_PASS');
+},65000);
+
+for(const idleAvailable of [true,false])it(`R8 idle chunks drain complete variants with ${idleAvailable?'requestIdleCallback':'setTimeout fallback'}`,async()=>{
+  vi.useFakeTimers();vi.setSystemTime(0);
+  const idle:Array<IdleRequestCallback>=[];
+  vi.stubGlobal('requestIdleCallback',idleAvailable?(callback:IdleRequestCallback)=>{idle.push(callback);return idle.length;}:undefined);
+  vi.stubGlobal('cancelIdleCallback',()=>{});
+  const h=r8Harness({pageCount:8,autoCollect:true,now:()=>Date.now()});
+  try{
+    for(let i=0;i<7;i++){const row=await h.loader.prepare(h.look(i));await row.settled;}
+    expect(h.loader.snapshot().pages).toBe(56);await vi.advanceTimersByTimeAsync(29999);
+    expect(h.images.filter(image=>image.closed).length).toBe(0);await vi.advanceTimersByTimeAsync(1);
+    if(idleAvailable){
+      expect(idle.length).toBe(1);idle.shift()!({timeRemaining:()=>10,didTimeout:false});
+      expect(h.images.filter(image=>image.closed).length).toBe(40);
+      expect(h.loader.snapshot().looks).toBe(2);expect(idle.length).toBe(1);
+      idle.shift()!({timeRemaining:()=>10,didTimeout:false});
+    }else await vi.advanceTimersByTimeAsync(10);
+    expect(h.loader.snapshot().pages).toBe(0);expect(h.loader.snapshot().looks).toBe(0);
+    expect(h.images.every(image=>image.closed===1)).toBe(true);expect(h.loader.snapshot().totalBytes).toBe(1048576);
+    h.loader.dispose();await vi.advanceTimersByTimeAsync(10000);expect(h.loader.snapshot().totalBytes).toBe(0);
+  }finally{h.loader.dispose();vi.unstubAllGlobals();vi.useRealTimers();}
 },65000);
