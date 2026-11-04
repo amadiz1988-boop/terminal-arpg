@@ -1,0 +1,114 @@
+import { expect, it } from 'vitest';
+import { spawnSync } from 'node:child_process';
+
+const loaderUrl = new URL('../../ops/ro-stack/dashboard/appearance-raw-loader.mjs', import.meta.url).href;
+
+function runLoader(from = '', to = '') {
+  return spawnSync(process.execPath, ['--max-old-space-size=512', '--unhandled-rejections=strict', '--input-type=module', '-e', `
+    import assert from 'node:assert/strict';
+    import {registerHooks} from 'node:module';
+    const target=${JSON.stringify(loaderUrl)},from=${JSON.stringify(from)},to=${JSON.stringify(to)};
+    if(from)registerHooks({load(url,context,next){const r=next(url,context);if(url===target){const s=String(r.source);assert.equal(s.split(from).length,2,'ANCHOR_DRIFT');r.source=s.replace(from,to);console.log('MUTATION_APPLIED');}return r;}});
+    const {createRawAppearanceLoader}=await import(target);
+    for(const mode of ['dispose','init-error','worker-error','message-error','post-throw']) {
+      const worker={postMessage({id,method}){if(method==='init'){if(mode==='post-throw')throw Error('init post failed');}else queueMicrotask(()=>this.onmessage({data:{id,value:{}}}));},terminate(){this.terminated=(this.terminated??0)+1;}};
+      const loader=createRawAppearanceLoader({rootUrl:'https://fixture.invalid/root.json',workerFactory:()=>worker});
+      const message=mode==='dispose'?'Appearance raw loader disposed':mode==='init-error'?'init rejected':mode==='worker-error'?'worker failed':mode==='message-error'?'Appearance raw worker message failed':'init post failed';
+      if(mode==='dispose'){loader.dispose();loader.dispose();}
+      if(mode==='init-error')worker.onmessage({data:{id:1,error:message}});
+      if(mode==='worker-error')worker.onerror({message});
+      if(mode==='message-error')worker.onmessageerror();
+      // Cross Node's rejection checkpoint without a rejection listener or timer/retry.
+      await new Promise(resolve=>setImmediate(resolve));
+      for(const api of [()=>loader.scene({}),()=>loader.snapshot(),()=>loader.readyPalettes()])
+        await assert.rejects(api,{message});
+      loader.dispose();assert.equal(worker.terminated,1);
+      console.log('LOADER_CASE_PASS '+mode);
+    }
+    console.log('LIFECYCLE_LOADER_PASS');
+  `], { encoding: 'utf8', timeout: 30000, windowsHide: true, maxBuffer: 1048576 });
+}
+
+it('immediate dispose without an API await observes init rejection but later APIs still reject', () => {
+  const result = runLoader();
+  expect(result.error).toBeUndefined();
+  expect(result.signal).toBeNull();
+  expect(result.status, result.stderr).toBe(0);
+  expect(result.stdout).toContain('LIFECYCLE_LOADER_PASS');
+}, 30000);
+
+const workerUrl = new URL('../../ops/ro-stack/dashboard/appearance-raw-worker.mjs', import.meta.url).href;
+const runtimeUrl = new URL('../../ops/ro-stack/dashboard/appearance-raw-runtime.mjs', import.meta.url).href;
+
+// Real worker handler, isolated from rendering/parsing: injected runtime and closeable
+// bitmap doubles expose ownership. This is not browser structured-clone coverage.
+function runWorker(from = '', to = '') {
+  return spawnSync(process.execPath, ['--max-old-space-size=512', '--unhandled-rejections=strict', '--input-type=module', '-e', `
+    import assert from 'node:assert/strict';
+    import {registerHooks} from 'node:module';
+    const target=${JSON.stringify(workerUrl)},dependency=${JSON.stringify(runtimeUrl)},from=${JSON.stringify(from)},to=${JSON.stringify(to)};
+    registerHooks({load(url,context,next){
+      if(url===dependency)return {format:'module',shortCircuit:true,source:'export const createRawRuntime=()=>globalThis.testRuntime;'};
+      const r=next(url,context);if(url===target&&from){const s=String(r.source);assert.equal(s.split(from).length,2,'ANCHOR_DRIFT');r.source=s.replace(from,to);console.log('MUTATION_APPLIED');}return r;
+    }});
+    const leases=new Set(),events=[],requests=new Map();let sequence=0,transferFails=true,last;
+    function bitmap(name){return {closed:false,close(){assert.equal(this.closed,false,'double close');this.closed=true;events.push('close:'+name);}};}
+    globalThis.testRuntime={
+      scene(){const lease='lease:'+sequence;leases.add(lease);last={lease,image:bitmap('composite'),images:[bitmap('layer0'),bitmap('layer1')]};return last;},
+      release(lease){assert.equal(leases.delete(lease),true,'release original lease');events.push('release:'+lease);},
+      snapshot(){return {leases:leases.size};},dispose(){leases.clear();}
+    };
+    globalThis.self={postMessage(data,transfer=[]){
+      if(data.value?.image){assert.deepEqual(transfer,[data.value.image,...data.value.images]);if(transferFails)throw new DOMException('injected transfer failure','DataCloneError');}
+      if(data.error)events.push('report:'+data.error);
+      const resolve=requests.get(data.id);assert.ok(resolve,'RPC response id');requests.delete(data.id);resolve(data);
+    }};
+    await import(target);
+    function rpc(method,args){const id=++sequence;return new Promise(resolve=>{requests.set(id,resolve);self.onmessage({data:{id,method,args}});});}
+    assert.deepEqual(await rpc('init',{}),{id:1,value:true});
+    for(let i=0;i<3;i++){
+      events.length=0;
+      const response=await rpc('scene',{});
+      assert.equal(response.error,'injected transfer failure');
+      assert.deepEqual(events,['close:composite','close:layer0','close:layer1','release:'+last.lease,'report:injected transfer failure'],'cleanup before reporting');
+      assert.equal(last.image.closed,true);assert.ok(last.images.every(image=>image.closed));
+      assert.deepEqual((await rpc('snapshot')).value,{leases:0});
+    }
+    transferFails=false;events.length=0;
+    const scene=(await rpc('scene',{})).value;
+    assert.equal(scene.image.closed,false);assert.ok(scene.images.every(image=>!image.closed));
+    assert.equal(leases.has(scene.lease),true,'successful transfer retains lease for caller');
+    assert.deepEqual(events,[]);
+    await rpc('release',scene.lease);
+    assert.deepEqual((await rpc('snapshot')).value,{leases:0});
+    await rpc('dispose');assert.equal(requests.size,0);
+    console.log('LIFECYCLE_WORKER_PASS');
+  `], { encoding: 'utf8', timeout: 30000, windowsHide: true, maxBuffer: 1048576 });
+}
+
+it('worker RPC transfer failure closes all outgoing bitmaps and releases the scene lease before reporting', () => {
+  const result = runWorker();
+  expect(result.error).toBeUndefined();
+  expect(result.signal).toBeNull();
+  expect(result.status, result.stderr).toBe(0);
+  expect(result.stdout).toContain('LIFECYCLE_WORKER_PASS');
+}, 30000);
+
+const mutations = [
+  { name: 'delete init rejection observer', run: runLoader, from: 'ready.catch(()=>{});', to: '', failure: 'Appearance raw loader disposed' },
+  { name: 'recover ready instead of retaining rejection', run: runLoader, from: "const ready=call('init',{rootUrl,budgetBytes});", to: "const ready=call('init',{rootUrl,budgetBytes}).catch(()=>{});", failure: 'Missing expected rejection' },
+  { name: 'delete failed-transfer composite close', run: runWorker, from: 'value.image.close();', to: '', failure: 'cleanup before reporting' },
+  { name: 'delete failed-transfer layer closes', run: runWorker, from: 'for(const image of value.images)image.close();', to: '', failure: 'cleanup before reporting' },
+  { name: 'delete failed-transfer lease release', run: runWorker, from: 'runtime.release(value.lease);', to: '', failure: 'cleanup before reporting' },
+];
+for (const { name, run, from, to, failure } of mutations) it(`lifecycle registerHooks ${name}`, () => {
+  const result = run(from, to);
+  expect(result.error).toBeUndefined();
+  expect(result.signal).toBeNull();
+  expect(result.stderr).not.toMatch(/SyntaxError|ReferenceError|TypeError|ERR_MODULE_NOT_FOUND|ANCHOR_DRIFT/);
+  expect(result.stdout).toContain('MUTATION_APPLIED');
+  expect(result.status, result.stderr).toBe(1);
+  expect(result.stderr).toContain(failure);
+  expect(result.stdout).not.toMatch(/LIFECYCLE_(?:LOADER|WORKER)_PASS/);
+  process.stdout.write('KILLED lifecycle ' + name + '\n');
+}, 30000);
