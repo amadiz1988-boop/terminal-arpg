@@ -18,10 +18,8 @@ export const CODE_GROUPS = Object.freeze([
 
 // Native generated files not pinned yet. Listed in manifest.json `pending` as well; the two lists must agree.
 // A pending file is a deadline, not a skip: at `until` the ratchet goes red.
-export const PENDING = Object.freeze([
-  // N-RESULT's generated list of result exits (M1 PLAN: gen-cmd-contract.py writes it in the N-RESULT pack, due 11-02, not in TT-N); the film column (`travel` rows need a stage:'travel' exit) is measured against it once pinned.
-  Object.freeze({ file: 'result-sites.json', owner: 'N-RESULT', until: '2026-11-02' }),
-]);
+// result-sites.json is pinned (Native 8c449be7); its film column and C2 evidence are measured by test-g211-tt-result-sites.mjs.
+export const PENDING = Object.freeze([]);
 
 // Native actions the browser can never trigger (server-built); filled when command-actions.json is pinned. Only shrinks.
 export const SERVER_ONLY = Object.freeze([]);
