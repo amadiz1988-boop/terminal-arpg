@@ -3,6 +3,83 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import {withFolderLobby} from './lobby-folder-check.mjs';
 
+// R2 recovery must not depend on the shock policy, media availability or chat state.
+export async function checkLobbyEyeRecovery({mode, transform = (_p, text) => text}) {
+  await withFolderLobby(async page => {
+    const eye = page.locator('.lobby-eye');
+    await eye.waitFor();
+    if (mode === 'empty') {
+      await page.waitForLoadState('load');
+      assert.equal(await page.locator('.lobby-stage video').count(), 0, 'MISSING_MANIFEST_NO_SHOWCASE');
+    }
+    if (mode === 'chat') {
+      if (!await page.locator('#chatDockMinimize').isVisible()) await page.locator('#chatDockToggle').click();
+      assert.equal(await page.locator('#chatDock').getAttribute('data-dock'), 'open', 'CHAT_OPEN_BLOCKS_SHOCK');
+    } else if (await page.locator('#chatDockMinimize').isVisible()) await page.locator('#chatDockMinimize').click();
+    await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)));
+    await eye.click(); await page.clock.runFor(3000);
+    assert.equal(await eye.isVisible(), false, 'RETURN_KEY_HIDDEN');
+    if (mode === 'taken') {
+      await page.evaluate(() => window.__eyePush('event: taken\ndata: {}\n\n'));
+      await page.locator('#stateStreamTakenDialog:not(.hidden)').waitFor({state: 'attached'});
+      const action = page.locator('#stateStreamTakenContinue');
+      assert.equal(await action.isVisible(), true, 'SESSION_TAKEOVER_ACTION_REACHABLE');
+      await action.click({trial: true}); // real hit testing, without claiming a session in this UI test
+      assert.equal(await action.evaluate(e => {
+        const r = e.getBoundingClientRect();
+        return e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+      }), true, 'SESSION_TAKEOVER_ACTION_HIT_TESTABLE');
+      return;
+    }
+    await page.touchscreen.tap(4, 120);
+    assert.equal(await eye.isVisible(), true, 'USER_CAN_RESTORE_RETURN_KEY');
+    assert.equal(await eye.getAttribute('aria-hidden'), 'false', 'RESTORED_KEY_ACCESSIBLE');
+    await page.clock.runFor(2000); await page.touchscreen.tap(4, 120);
+    await page.clock.runFor(1000);
+    assert.equal(await eye.isVisible(), true, 'POINTER_REPLACES_DEADLINE');
+    await page.clock.runFor(2000);
+    assert.equal(await eye.isVisible(), false, 'POINTER_DEADLINE_EXPIRES');
+    await page.touchscreen.tap(4, 120); await eye.click();
+    assert.equal(await page.locator('.lobby-show').isVisible(), true, 'OTHER_BUTTON_RESTORED');
+    await page.locator('.lobby-show').click();
+    assert.equal(await page.locator('.lobby-flyout').isVisible(), true, 'OTHER_BUTTON_OPERATES');
+  }, {
+    viewport: {width: 390, height: 844}, transform, waitForMedia: mode !== 'empty',
+    configure: async context => {
+      await context.clock.install();
+      await context.route(/\/(lobby-eye\.mjs|lobby-stage\.css)(\?.*)?$/, async route => {
+        const response = await route.fetch();
+        await route.fulfill({response, body: transform(new URL(route.request().url()).pathname, await response.text())});
+      });
+      if (mode === 'empty') await context.route(/\/api\/auction\/assets\/.*\.json$/, route => route.fulfill({status: 404, contentType: 'application/json', body: '{}'}));
+      if (mode === 'taken') await context.addInitScript(() => {
+        const fetch = window.fetch.bind(window);
+        window.fetch = async (...args) => {
+          const response = await fetch(...args);
+          if (!String(args[0]).includes('/api/state-stream')) return response;
+          const reader = response.body.getReader();
+          const body = new ReadableStream({
+            start(controller) {
+              window.__eyePush = text => controller.enqueue(new TextEncoder().encode(text));
+              void (async () => {
+                try {
+                  for (;;) {
+                    const {done, value} = await reader.read();
+                    if (done) { controller.close(); break; }
+                    controller.enqueue(value);
+                  }
+                } catch (error) { controller.error(error); }
+              })();
+            },
+            cancel(reason) { return reader.cancel(reason); },
+          });
+          return new Response(body, {status: response.status, headers: response.headers});
+        };
+      });
+    },
+  });
+}
+
 export async function checkLobbyEye({transform = (_p, text) => text, shotDir, stamp = '', insets = {top: 59, bottom: 34, left: 0, right: 0}} = {}) {
   await withFolderLobby(async page => {
     await (await page.context().newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', {insets});

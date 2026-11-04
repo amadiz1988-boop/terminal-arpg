@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {it} from 'vitest';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {checkLobbyEye} from '../../scripts/lib/lobby-eye-check.mjs';
+import {checkLobbyEye, checkLobbyEyeRecovery} from '../../scripts/lib/lobby-eye-check.mjs';
 import {withFolderLobby} from '../../scripts/lib/lobby-folder-check.mjs';
 
 it('hides the return key after exactly three seconds through the public lobby entry', async () => {
@@ -34,6 +34,10 @@ it('suppresses late hints, toast, pet and chat UI without hiding the animation',
     await page.locator('.lobby-eye').click();
     assert.equal(await page.locator('.lobby-show').isVisible(), true, 'OTHER_STATES_KEEP_CHROME');
   });
+}, 120000);
+
+it.each(['chat', 'taken', 'empty'])('recovers hidden HUD through the public lobby with %s', async mode => {
+  await checkLobbyEyeRecovery({mode});
 }, 120000);
 
 const mutants = [
