@@ -51,7 +51,7 @@ export function createRawAppearanceScene({loader,canvas}={}) {
 export function createRawAppearanceActor({loader,ctx,parts,appearanceHash,maxActions=4}={}) {
   const sets=new Map();let current=null,active=null,destroyed=false,hits=0,misses=0,rpcs=0,watching=false;
   function releasable(scene){if(scene===current){scene.orphan=true;return false;}return true;}
-  // Closing bitmaps is the slowest thing an actor does, and nothing waits on it: never inside the frame.
+  // Nothing waits on a release, so it stays out of the frame.
   function free(scenes){const run=()=>{loader.releaseAll(scenes).catch(()=>{});};if(globalThis.requestIdleCallback)requestIdleCallback(run,{timeout:250});else queueMicrotask(run);}
   function drop(scene){if(releasable(scene))free([scene]);}
   function closeSet(set){set.dead=true;const scenes=[...set.frames.values()].filter(releasable);set.frames.clear();if(scenes.length)free(scenes);}
