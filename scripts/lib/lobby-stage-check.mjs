@@ -58,7 +58,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
       assert.equal(text.split(GUARDIAN_GROUPS).length - 1, 1, 'exactly one guardians child-list injection anchor');
       return text.replace(GUARDIAN_GROUPS, () => "const groups = await listGroups([{id: 'sins'}, {id: 'cultures'}, " + groups.map(id => `{id: '${id}'}`).join(', ') + '], options);');
     };
-    const session = async (vp, {manifestBody, cutoutPath, initScript, reducedMotion = 'no-preference', now = WEDNESDAY, extraGroups = [], advancingClock = false} = {}) => {
+    const session = async (vp, {manifestBody, cutoutPath, initScript, reducedMotion = 'no-preference', now = WEDNESDAY, extraGroups = []} = {}) => {
       const context = await browser.newContext({viewport: {width: vp.width, height: vp.height}, isMobile: vp.mobile, hasTouch: vp.mobile, reducedMotion});
       await context.route(/\/(index\.html)?$|\/(lobby-stage\.(mjs|css)|film-stage\.mjs|lobby-npc-registry\.mjs)(\?.*)?$/, async route => {
         const pathname = new URL(route.request().url()).pathname;
@@ -70,8 +70,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
       // Keep these legacy weekday/cutout scenarios independent of private NPC assets and the layout's Draconia default.
       await context.route('**/api/auction/assets/npcs/*', route => route.fulfill({status: 404, body: ''}));
       if (initScript) await context.addInitScript(initScript);
-      if (advancingClock) await context.clock.install({time: new Date(now)});
-      else await context.clock.setFixedTime(new Date(now));
+      await context.clock.setFixedTime(new Date(now));
       const page = await context.newPage();
       page.on('pageerror', e => errors.push(`${vp.name}: ${e.message}`));
       const login = async () => {
@@ -432,7 +431,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
 
       // ---- shock segment: the UI steps back from shockAt to returnAt (sins only) ---------------------------------------------
       for (const reducedMotion of ['no-preference', 'reduce']) {
-        const {context, page, login} = await session(vp, {reducedMotion, advancingClock: true});
+        const {context, page, login} = await session(vp, {reducedMotion});
         await login();
         await showing(page, 'envy');
         await chromeReady(page);
@@ -490,6 +489,8 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
           // A click on the stage plays the shock segment at once, and the UI steps back with it.
           await park(page, 1.0);
           await page.waitForFunction(() => !document.body.classList.contains('lobby-shock-back'));
+          // Install only after mount/native-loop checks: fake timers must not own login or rotation.
+          await page.clock.install({time: new Date(WEDNESDAY)});
           await page.clock.fastForward(5001);
           await page.mouse.click(vp.width / 2, vp.height / 2);
           await page.waitForFunction(() => document.body.classList.contains('lobby-shock-back'), null, {timeout: 10000});
