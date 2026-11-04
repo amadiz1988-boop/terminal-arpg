@@ -3323,13 +3323,18 @@ function layoutDamageFloatPreview() {
   for (const sample of samples) {
     for (const animation of sample.getAnimations?.() ?? []) animation.cancel();
     sample.style.animation = 'none';
-    if (!combatCueSinks?.motion || !sample.animate) continue;
+    if (!combatCueSinks?.motion || !combatCueSinks.panel || !sample.animate) continue;
     const type = sample.classList.contains('critical') ? 'critical' : sample.classList.contains('total') ? 'combo' : 'damage';
     const duration = combatCueSinks.motion({ type, final: true }, 0).duration;
+    const originX = parseFloat(sample.style.left), originY = parseFloat(sample.style.top);
+    const background = sample.querySelector('.official-critical-background');
+    const width = Math.max(sample.offsetWidth, background?.offsetWidth ?? 0), height = Math.max(sample.offsetHeight, background?.offsetHeight ?? 0);
     const frames = Array.from({ length: 61 }, (_, i) => {
       const frame = combatCueSinks.motion({ type, final: true }, duration * i / 60);
       const [x, y, z] = frame.position, arc = audioPrefs.damageFloatArc / 100;
-      return { offset: i / 60, transform: `translate(-50%,-50%) translate(${(x - y) * 8 * arc}px,${(2 - z) * 8 * arc}px) scale(${frame.scale})`,
+      const fitted = combatCueSinks.panel(originX + (x - y) * 8 * arc, originY + (2 - z) * 8 * arc, frame.scale,
+        preview.clientWidth, preview.clientHeight, width, height);
+      return { offset: i / 60, transform: `translate(-50%,-50%) translate(${fitted.left - originX}px,${fitted.top - originY}px) scale(${fitted.scale})`,
         opacity: frame.opacity * audioPrefs.damageFloatOpacity / 100 };
     });
     sample.animate(frames, { duration, iterations: Infinity });
@@ -4150,7 +4155,7 @@ function combatSoundBuffer(file) {
   return readClassicAsset(`${officialCombatSoundRoot}/${encodeURIComponent(file.toLowerCase())}`, { cache: 'default', decode: 'blob' })
     .then(blob => blob.arrayBuffer()).then(bytes => context.decodeAudioData(bytes));
 }
-function connectCombatCues(timeline, { createCombatAudio, createSoundOutput, createWeaponTypeOf }, { createCombatActProfile }, { createDamageFxView, damageFx }) {
+function connectCombatCues(timeline, { createCombatAudio, createSoundOutput, createWeaponTypeOf }, { createCombatActProfile }, { createDamageFxView, damageFx, fitDamageFxPanel }) {
   const diagnose = (metric, count, context) => globalThis.playerWebObservability?.record('BROWSER_RENDER_HEALTH', metric, count, 'count', context);
   const lookAsset = (kind, value, options) => { try { return window.roAssetResolver.lookAsset(kind, value, options); } catch { return { valid: false }; } };
   // ATTACK_ACT names a player by its block id, the account id; only the own look is known (state look, decision q5).
@@ -4165,7 +4170,7 @@ function connectCombatCues(timeline, { createCombatAudio, createSoundOutput, cre
     record(cue, { key: file, whenMs, requested: true });
     output.playAt(file, whenMs, position, cue);
   } } });
-  combatCueSinks = { profile: createCombatActProfile({ lookOf, weaponTypeOf: createWeaponTypeOf(lookAsset), diagnose }), motion: damageFx,
+  combatCueSinks = { profile: createCombatActProfile({ lookOf, weaponTypeOf: createWeaponTypeOf(lookAsset), diagnose }), motion: damageFx, panel: fitDamageFxPanel,
     damage: createDamageFxView({ document, now: () => performance.now(), requestFrame: cb => requestAnimationFrame(cb),
       logLayer: () => $('#damageFloatLayer'), settings: () => audioPrefs,
       // R2b/Q2: one cue has one destination; the mounted eye owns its actual scene projection.

@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createDamageFxView } from '../ops/ro-stack/dashboard/damage-fx-view.mjs';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import ts from 'typescript';
+import * as damageView from '../ops/ro-stack/dashboard/damage-fx-view.mjs';
+const { createDamageFxView } = damageView;
 
 class Node {
   children = []; dataset = {}; style = {}; clientWidth = 400; clientHeight = 300;
@@ -121,4 +125,30 @@ test('view: flags, missing projections, historical/late cues, bounded cleanup an
   assert.ok([...f.log.children, ...f.eye.children].every(n => n.style.visibility === 'hidden'));
   f.view.clear(); f.at(1200);
   assert.equal(f.view.size(), 0); assert.equal(f.frames.length, 0);
+});
+
+test('settings preview fits every shared-motion keyframe at large scale without changing preferences', () => {
+  const app = ts.createSourceFile('app.js', readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  const names = ['damageFloatMotion', 'applyDamageFloatMotion', 'layoutDamageFloatPreview'];
+  const source = app.statements.filter(node => ts.isFunctionDeclaration(node) && names.includes(node.name?.text)).map(node => node.getText(app)).join('\n');
+  const background = { offsetWidth: 210, offsetHeight: 240 };
+  const sample = { offsetWidth: 150, offsetHeight: 65, querySelector: () => background, style: { setProperty() {} }, classList: { remove() {}, contains: name => name === 'critical' },
+    getAnimations: () => [], animate(frames) { this.frames = frames; } };
+  const marker = { style: {}, getBoundingClientRect: () => ({ left: 0, right: 50, top: 0, bottom: 50 }) };
+  const preview = { clientWidth: 400, clientHeight: 300, querySelectorAll: () => [sample], querySelector: () => marker,
+    getBoundingClientRect: () => ({ left: 0, top: 0 }) };
+  const path = { setAttribute() {}, closest: () => ({ setAttribute() {} }) };
+  const prefs = { damageFloatScale: 500, damageFloatPositionX: 95, damageFloatPositionY: 95, damageFloatArc: 100, damageFloatOpacity: 100 };
+  const context = vm.createContext({ $: key => key === '#damageFloatPreview' ? preview : key === '#damagePreviewPathLine' ? path : marker,
+    audioPrefs: prefs, combatCueSinks: { motion: damageView.damageFx, panel: damageView.fitDamageFxPanel } });
+  vm.runInContext(source + '\nlayoutDamageFloatPreview();', context);
+  assert.equal(sample.frames.length, 61);
+  for (const frame of sample.frames) {
+    const values = frame.transform.match(/translate\(([-\d.]+)px,([-\d.]+)px\) scale\(([-\d.]+)\)/);
+    assert.ok(values, frame.transform);
+    const x = parseFloat(sample.style.left) + Number(values[1]), y = parseFloat(sample.style.top) + Number(values[2]), scale = Number(values[3]);
+    assert.ok(x - background.offsetWidth * scale / 2 >= 5 && x + background.offsetWidth * scale / 2 <= 395, frame.transform);
+    assert.ok(y - background.offsetHeight * scale / 2 >= 5 && y + background.offsetHeight * scale / 2 <= 295, frame.transform);
+  }
+  assert.equal(prefs.damageFloatScale, 500); assert.equal(prefs.damageFloatPositionX, 95);
 });

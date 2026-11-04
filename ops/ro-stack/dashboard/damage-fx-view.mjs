@@ -1,6 +1,16 @@
 import { damageFx, damageFxForCue } from './damage-fx.mjs';
 export { damageFx } from './damage-fx.mjs';
 
+// Flat-panel projection guard shared by the LOG and its settings preview, never the world-space eye.
+// Preserve the existing app.js panel inset; fitting glyphs does not change the RBL effect or user preferences.
+export function fitDamageFxPanel(left, top, scale, width, height, w, h) {
+  const inset = 5, roomX = Math.max(0, width - inset * 2), roomY = Math.max(0, height - inset * 2);
+  scale = Math.min(scale, w ? roomX / w : scale, h ? roomY / h : scale);
+  left = Math.max(inset + w * scale / 2, Math.min(width - inset - w * scale / 2, left));
+  top = Math.max(inset + h * scale / 2, Math.min(height - inset - h * scale / 2, top));
+  return { left, top, scale };
+}
+
 // One bounded numeric view, shared by LOG and the eye. The timeline owns all hit/hand/combo start times.
 // project(entity, position) is supplied by the eye's scene; no entity table or guessed positions live here.
 export function createDamageFxView({ document, now, requestFrame, logLayer, eyeLayer = () => null,
@@ -71,11 +81,8 @@ export function createDamageFxView({ document, now, requestFrame, logLayer, eyeL
         // Preserve the LOG's existing panel boundary guard, not a second effect trajectory.
         // Large user scales/native glyphs fit the viewport; the world projection never changes size or anchor.
         const w = Math.max(item.node.offsetWidth || 0, Number(item.node.dataset.damageBackgroundWidth) || 0),
-          h = Math.max(item.node.offsetHeight || 0, Number(item.node.dataset.damageBackgroundHeight) || 0),
-          inset = 5, roomX = Math.max(0, width - inset * 2), roomY = Math.max(0, height - inset * 2);
-        scale = Math.min(scale, w ? roomX / w : scale, h ? roomY / h : scale);
-        left = Math.max(inset + w * scale / 2, Math.min(width - inset - w * scale / 2, left));
-        top = Math.max(inset + h * scale / 2, Math.min(height - inset - h * scale / 2, top));
+          h = Math.max(item.node.offsetHeight || 0, Number(item.node.dataset.damageBackgroundHeight) || 0);
+        ({ left, top, scale } = fitDamageFxPanel(left, top, scale, width, height, w, h));
       }
       item.node.style.left = `${left}px`;
       item.node.style.top = `${top}px`;
