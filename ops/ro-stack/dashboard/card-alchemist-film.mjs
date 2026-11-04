@@ -3,7 +3,7 @@
 //   5.0 to 8.0 s  shock segment (flash, card thrust, violet burst), then back to idle.
 // The shock plays when the service opens and after each confirmed result is dismissed.
 // Presentation only: it never reads or changes synthesis state.
-import {create} from './krm-frozen-shared.mjs';
+import {create, nearShock} from './krm-frozen-shared.mjs';
 import {serviceMusic} from './service-audio.mjs';
 const ROOT = '/assets/ui-themes/card-alchemist/';
 // SHA256 prefix of the private bytes (not in Git). Same 16-hex filename rule as Valkyrie.
@@ -34,7 +34,7 @@ export function cardAlchemistStage(scene, {music: withMusic = true, shockPolicy}
   video.src = T.src;
   const lines = create('div', 'card-alchemist-lines'); lines.setAttribute('aria-live', 'polite');
   scene.prepend(video, lines); scene.classList.add('card-alchemist-scene');
-  let mode = 'shock', hitDone = false, greeted = false, frameId = 0, disposed = false, timers = [], greetIndex = 0, shockStarted = 0, policyPaused = false;
+  let mode = 'shock', hitDone = false, greeted = false, frameId = 0, disposed = false, timers = [], greetIndex = 0, shockStarted = 0;
   const music = withMusic ? serviceMusic(scene, {src: CARD_ALCHEMIST_BGM.src, className: 'card-alchemist-bgm'}) : null;
   const mixBgm = () => music?.setLevel(scene.querySelector('.csr-stage') ? CARD_ALCHEMIST_BGM.duck : 1);
   const clearTimers = () => { for (const id of timers) clearTimeout(id); timers = []; };
@@ -83,12 +83,10 @@ export function cardAlchemistStage(scene, {music: withMusic = true, shockPolicy}
     scene.classList.remove('card-alchemist-quake'); void scene.offsetWidth; scene.classList.add('card-alchemist-quake');
   };
   scene.addEventListener('animationend', e => { if (e.target === scene) scene.classList.remove('card-alchemist-quake'); });
-  const play = () => { if (syncPlayback()) void video.play().catch(() => {}); };
+  const play = () => { syncPlayback(); void video.play().catch(() => {}); };
   const syncPlayback = () => {
     const allowed = shockPolicy?.(video.currentTime) ?? true;
-    if (!allowed) { policyPaused = true; video.pause(); }
-    else if (policyPaused) { policyPaused = false; video.currentTime = 0; void video.play().catch(() => {}); }
-    if (!allowed && (mode === 'shock' || video.currentTime >= T.shockAt)) {
+    if (!allowed && (mode === 'shock' || nearShock(video, T.shockAt))) {
       mode = 'ambient'; hitDone = true; video.currentTime = 0; clearTimers(); lines.replaceChildren();
       scene.classList.remove('card-alchemist-quake'); video.classList.remove('card-alchemist-zoom');
     }
@@ -100,16 +98,17 @@ export function cardAlchemistStage(scene, {music: withMusic = true, shockPolicy}
     if (video.readyState >= 1) video.currentTime = T.shockAt;
     play(); shockStarted = performance.now(); lines.replaceChildren(); clearTimers();
   };
+  if (shockPolicy) video.addEventListener('timeupdate', syncPlayback);
   video.addEventListener('loadedmetadata', () => { if (syncPlayback() && mode === 'shock') video.currentTime = T.shockAt; }, {once: true});
   video.addEventListener('ended', () => { mode = 'ambient'; video.currentTime = 0; play(); });
   const onVisibility = () => { syncPlayback(); if (document.hidden) video.pause(); else play(); };
   document.addEventListener('visibilitychange', onVisibility);
   const tick = () => {
     if (disposed) return;
-    syncPlayback();
+    const allowed = syncPlayback();
     const now = video.currentTime;
     if (mode === 'ambient' && now >= T.loopEnd) { video.currentTime = 0; greeted = false; }
-    if (mode === 'ambient' && !greeted && now >= T.greetAt && now < T.loopEnd) { greeted = true; greet(); }
+    if (allowed && mode === 'ambient' && !greeted && now >= T.greetAt && now < T.loopEnd) { greeted = true; greet(); }
     // The rant starts on the card thrust; if the film cannot seek or play, it still starts after a short wait.
     if (mode === 'shock' && !hitDone && (now >= T.hitAt && now < T.shockEnd || performance.now() - shockStarted > 1500)) { hitDone = true; quake(); rant(); }
     video.classList.toggle('card-alchemist-zoom', mode === 'shock' && now >= T.hitAt && now < T.shockEnd);

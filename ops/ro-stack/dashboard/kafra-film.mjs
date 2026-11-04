@@ -5,7 +5,7 @@
 // transfer. Sound runs on Web Audio only: a gapless 30 s market crowd loop taken
 // from a user-provided recording and a synthesized low thump on each shock
 // (see manifest provenance).
-import {create,forgeSoundAllowed,forgeVolume,forgeQuake} from './krm-frozen-shared.mjs';
+import {create,forgeSoundAllowed,forgeVolume,forgeQuake,nearShock} from './krm-frozen-shared.mjs';
 export const KAFRA_FILM_TIMING=Object.freeze({loopEnd:4.92,shockAt:5.0,hitAt:5.18,shockEnd:7.35});
 const AMBIENT_LEVEL=0.5,AMBIENT_DUCK=0.3,SHOCK_LEVEL=0.8;
 const phoneLayout=()=>window.matchMedia('(max-width: 520px)').matches;
@@ -46,7 +46,7 @@ export function kafraFilm(pick,shakeTarget,{music=true,shockPolicy}={}){
   video.setAttribute('aria-hidden','true');
   video.src=pick.url;video.dataset.film=pick.film.id;
   const sound=new SoundSwitch(!forgeSoundAllowed());video.sound=sound;
-  let mode='shock',hitDone=false,frameId=0,disposed=false,policyPaused=false;
+  let mode='shock',hitDone=false,frameId=0,disposed=false;
   // ---- Web Audio: ambience loop + shock hit ----
   const AudioContextClass=window.AudioContext||window.webkitAudioContext;
   const audio=music&&AudioContextClass?new AudioContextClass():null;
@@ -91,18 +91,17 @@ export function kafraFilm(pick,shakeTarget,{music=true,shockPolicy}={}){
     ambientGain.gain.linearRampToValueAtTime(AMBIENT_DUCK,now+0.12);
     ambientGain.gain.setValueAtTime(AMBIENT_DUCK,now+1.6);ambientGain.gain.linearRampToValueAtTime(AMBIENT_LEVEL,now+3.2);
   }
-  const start=()=>{if(video.syncPlayback())void video.play().catch(()=>{});};
+  const start=()=>{video.syncPlayback();void video.play().catch(()=>{});};
   let shockAudioStarted=false;
   video.syncPlayback=()=>{
     const allowed=shockPolicy?.(video.currentTime)??true;
-    if(!allowed){policyPaused=true;video.pause();}
-    else if(policyPaused){policyPaused=false;video.currentTime=0;void video.play().catch(()=>{});}
-    if(!allowed&&(mode==='shock'||video.currentTime>=KAFRA_FILM_TIMING.shockAt)){
+    if(!allowed&&(mode==='shock'||nearShock(video,KAFRA_FILM_TIMING.shockAt))){
       mode='ambient';video.currentTime=0;pendingShock=false;
       shakeTarget.classList.remove('forge-quake','forge-quake-strong');video.classList.remove('kafra-zoom');
     }
     return allowed;
   };
+  if(shockPolicy)video.addEventListener('timeupdate',video.syncPlayback);
   video.kafraShock=()=>{
     if(!video.syncPlayback())return;
     mode='shock';hitDone=false;shockAudioStarted=false;

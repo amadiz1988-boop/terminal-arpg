@@ -14,6 +14,30 @@ const pulse = (page: Page, time: number) => page.evaluate(t => {
   v.pause(); v.currentTime = t; v.dispatchEvent(new Event('timeupdate'));
 }, time);
 const idle = (time: number, label: string) => assert.ok(time < 5, `${label}: must stay before shockAt, got ${time}`);
+// The film as it really runs while covered: playing, and the clock reaching just short of the shock on its own timeupdate.
+const nearShockPulse = (page: Page, time: number) => page.evaluate(t => {
+  const v = document.querySelector('.lobby-stage video') as HTMLVideoElement;
+  v.play().catch(() => {}); v.currentTime = t; v.dispatchEvent(new Event('timeupdate'));
+  return {time: v.currentTime, paused: v.paused};
+}, time);
+const legacyMount = async (page: Page, media: {poster: Buffer, films: unknown}, group: string, id: string, filmClass: string) => {
+    await page.route('**/assets/{ui-themes,kafra-themes}/**', route => {
+      if (!/\.mp4(?:\?|$)/.test(route.request().url())) return route.fulfill({contentType: 'image/jpeg', body: media.poster});
+      const body = (media.films as Record<string, Buffer>)['npcs/makeup-v2/glam.mp4'];
+      const range = /^bytes=(\d+)-(\d*)$/.exec(route.request().headers().range || '');
+      if (!range) return route.fulfill({status: 200, headers: {'content-type': 'video/webm', 'accept-ranges': 'bytes'}, body});
+      const start = +range[1], end = range[2] ? Math.min(+range[2], body.length - 1) : body.length - 1;
+      return route.fulfill({status: 206, headers: {'content-type': 'video/webm', 'accept-ranges': 'bytes', 'content-range': `bytes ${start}-${end}/${body.length}`}, body: body.subarray(start, end + 1)});
+    });
+    if (await page.locator('#chatDock').getAttribute('data-dock') !== 'open') await page.locator('#chatDockToggle').dispatchEvent('click');
+    await page.locator('.lobby-show').dispatchEvent('click');
+    await page.locator('[data-lobby-mode-btn="npc"]').dispatchEvent('click');
+    await page.locator(`[data-group="${group}"]`).dispatchEvent('click');
+    await (group === 'kafra' ? page.locator('[data-show^="kafra:"]').first() : page.locator(`[data-show="${id}"]`)).dispatchEvent('click');
+    await page.locator(`.lobby-stage video.${filmClass}`).waitFor();
+    await page.waitForFunction(() => (document.querySelector('.lobby-stage video') as HTMLVideoElement)?.readyState >= 2);
+};
+const legacyList = (p: string, text: string) => p === '/lobby-npc-registry.mjs' ? text.replace('export const LOBBY_LIST = Object.freeze([', "export const LOBBY_LIST = Object.freeze([{id: 'valkyrie'}, {id: 'card-alchemist'}, {id: 'merchant'},") : text;
 
 it('no saved guardian mounts beauty administrator A; an explicit choice is retained', async () => {
   await withReactionLobby(async ({page}) => {
@@ -61,7 +85,7 @@ it('every actual overlay blocks taps, automatic media progression, and deferred 
         await pulse(page, 5.6);
         await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => resolve())));
         idle(await page.locator('.lobby-stage video').first().evaluate((v: HTMLVideoElement) => v.currentTime), name + ' auto');
-        assert.equal(await page.locator('.lobby-stage video').first().evaluate((v: HTMLVideoElement) => v.paused), true, name + ' compositor cannot advance into baked shock frames');
+        assert.deepEqual(await nearShockPulse(page, 4.85), {time: 0, paused: false}, name + ' keeps playing and turns back before the baked shock frames');
         assert.equal(await page.locator('body').evaluate(n => n.classList.contains('lobby-shock-back')), false, name + ' no shock chrome');
       } catch (e) { failures.push(String(e)); }
       await page.locator(selector).evaluate((node, {attr, previous}) => previous === null ? node.removeAttribute(attr) : node.setAttribute(attr, previous), {attr, previous});
@@ -143,26 +167,12 @@ it.each([
   ['kafra', 'kafra:k1', 'kafra-film', 5],
 ] as const)('legacy %s uses the same blocked entry, fallback and click cooldown policy', async (group, id, filmClass, shockAt) => {
   await withReactionLobby(async ({page, media}) => {
-    await page.route('**/assets/{ui-themes,kafra-themes}/**', route => {
-      if (!/\.mp4(?:\?|$)/.test(route.request().url())) return route.fulfill({contentType: 'image/jpeg', body: media.poster});
-      const body = (media.films as Record<string, Buffer>)['npcs/makeup-v2/glam.mp4'];
-      const range = /^bytes=(\d+)-(\d*)$/.exec(route.request().headers().range || '');
-      if (!range) return route.fulfill({status: 200, headers: {'content-type': 'video/webm', 'accept-ranges': 'bytes'}, body});
-      const start = +range[1], end = range[2] ? Math.min(+range[2], body.length - 1) : body.length - 1;
-      return route.fulfill({status: 206, headers: {'content-type': 'video/webm', 'accept-ranges': 'bytes', 'content-range': `bytes ${start}-${end}/${body.length}`}, body: body.subarray(start, end + 1)});
-    });
-    if (await page.locator('#chatDock').getAttribute('data-dock') !== 'open') await page.locator('#chatDockToggle').dispatchEvent('click');
-    await page.locator('.lobby-show').dispatchEvent('click');
-    await page.locator('[data-lobby-mode-btn="npc"]').dispatchEvent('click');
-    await page.locator(`[data-group="${group}"]`).dispatchEvent('click');
-    await (group === 'kafra' ? page.locator('[data-show^="kafra:"]').first() : page.locator(`[data-show="${id}"]`)).dispatchEvent('click');
-    await page.locator(`.lobby-stage video.${filmClass}`).waitFor();
-    await page.waitForFunction(() => (document.querySelector('.lobby-stage video') as HTMLVideoElement)?.readyState >= 2);
+    await legacyMount(page, media, group, id, filmClass);
     await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)));
     await page.clock.runFor(1600);
     const blocked = await page.locator('.lobby-stage video').evaluate((v: HTMLVideoElement) => ({time: v.currentTime, paused: v.paused}));
     assert.ok(blocked.time < shockAt, 'blocked entry never seeks to shock');
-    assert.equal(blocked.paused, true, 'native media is held while covered');
+    assert.equal(blocked.paused, false, 'native media keeps playing while covered');
     assert.equal(await page.locator('.card-alchemist-fly,.lobby-cutout:not([hidden])').count(), 0, 'no delayed shock decoration');
     await page.locator('#chatDockMinimize').dispatchEvent('click');
     await pulse(page, 1);
@@ -175,7 +185,81 @@ it.each([
     assert.ok(await tap(page) < shockAt, 'completed shock starts cooldown');
     await page.clock.runFor(5001);
     assert.ok(await tap(page) >= shockAt, 'fresh click after five seconds shocks');
-  }, {...options, transform: (p, text) => p === '/lobby-npc-registry.mjs' ? text.replace('export const LOBBY_LIST = Object.freeze([', "export const LOBBY_LIST = Object.freeze([{id: 'valkyrie'}, {id: 'card-alchemist'}, {id: 'merchant'},") : text});
+  }, {...options, transform: legacyList});
+}, 120000);
+
+// User 2026-11-04 13:15: covered means no shock, not no film. Films turn back shortly before shockAt; uncovering touches nothing.
+type Film = {group: string | null, id: string, filmClass: string, shockAt: number, natural: boolean};
+const FILMS: Record<string, Film> = {
+  draconia: {group: null, id: 'draconia:v2', filmClass: 'lobby-film', shockAt: 5, natural: true},
+  valkyrie: {group: 'valkyrie', id: 'valkyrie:v1', filmClass: 'valkyrie-film', shockAt: 5, natural: false},
+  cardAlchemist: {group: 'card-alchemist', id: 'card-alchemist', filmClass: 'card-alchemist-film', shockAt: 5, natural: false},
+  merchant: {group: 'merchant', id: 'merchant', filmClass: 'merchant-film', shockAt: 4.7, natural: true},
+  kafra: {group: 'kafra', id: 'kafra:k1', filmClass: 'kafra-film', shockAt: 5, natural: false},
+};
+const coveredRun = (page: Page, shockAt: number) => page.evaluate(limit => new Promise<{paused: boolean, shocked: boolean, back: boolean, advanced: boolean}>(resolve => {
+  const v = document.querySelector('.lobby-stage video') as HTMLVideoElement, from = limit - 0.9;
+  v.play().catch(() => {}); v.currentTime = from;   // fast forward: the last stretch before the shock, on the film's own clock
+  const seen = {paused: false, shocked: false, back: false, advanced: false};
+  let low = Infinity;
+  const giveUp = setTimeout(() => resolve(seen), 30000);
+  const step = () => {
+    const now = v.currentTime;
+    seen.paused ||= v.paused; seen.shocked ||= now >= limit;
+    if (now < from) { seen.back = true; low = Math.min(low, now); }
+    seen.advanced = seen.back && now > low + 0.2;
+    if (seen.paused || seen.shocked || seen.advanced) { clearTimeout(giveUp); resolve(seen); } else requestAnimationFrame(step);
+  };
+  step();
+}), shockAt);
+const setHidden = (page: Page, hidden: boolean) => page.evaluate(value => {
+  Object.defineProperty(document, 'hidden', {configurable: true, get: () => value});
+  document.dispatchEvent(new Event('visibilitychange'));
+  return (document.querySelector('.lobby-stage video') as HTMLVideoElement).paused;
+}, hidden);
+const ambientFlow = ({group, id, filmClass, shockAt, natural}: Film) => async ({page, media}: {page: Page, media: {poster: Buffer, films: unknown}}) => {
+  if (group) await legacyMount(page, media, group, id, filmClass);
+  else if (await page.locator('#chatDock').getAttribute('data-dock') !== 'open') await page.locator('#chatDockToggle').dispatchEvent('click');
+  assert.deepEqual(await coveredRun(page, shockAt), {paused: false, shocked: false, back: true, advanced: true}, id + ' plays on while covered, turning back before shockAt');
+  assert.deepEqual(await nearShockPulse(page, shockAt - 0.15), {time: 0, paused: false}, id + ' turns back inside the guard, ahead of any ambient loop end');
+  assert.equal(await setHidden(page, true), true, id + ' a hidden page still stops the film');
+  assert.equal(await setHidden(page, false), false, id + ' and a visible page starts it again');
+  // Back to idle: same media position, still running, no restart.
+  const resume = shockAt - 0.8;
+  await page.evaluate(t => new Promise(resolve => {
+    const v = document.querySelector('.lobby-stage video') as HTMLVideoElement;
+    v.addEventListener('seeked', resolve, {once: true}); v.currentTime = t;
+  }), resume);
+  await page.locator('#chatDockMinimize').dispatchEvent('click');
+  const after = await page.locator('.lobby-stage video').first().evaluate((v: HTMLVideoElement) => ({time: v.currentTime, paused: v.paused}));
+  assert.ok(after.time >= resume, id + ' uncovering does not rewind, got ' + after.time);
+  assert.equal(after.paused, false, id + ' uncovering does not interrupt');
+  if (natural) await page.waitForFunction(t => (document.querySelector('.lobby-stage video') as HTMLVideoElement).currentTime >= t, shockAt);
+  else await page.waitForFunction(t => (document.querySelector('.lobby-stage video') as HTMLVideoElement).currentTime > t, after.time);
+  if (!group) await page.waitForFunction(() => document.body.classList.contains('lobby-shock-back'));
+};
+it.each(Object.entries(FILMS))('covered %s plays its idle part, never reaches shockAt, and runs on untouched when uncovered', async (_name, film) => {
+  await withReactionLobby(ambientFlow(film), film.group ? {...options, transform: legacyList} : options);
+}, 120000);
+
+it.each([
+  ['pause restored', 'draconia', '/film-stage.mjs', 'const allowed = shockPolicy?.(video.currentTime) ?? true;', 'const allowed = shockPolicy?.(video.currentTime) ?? true; if (!allowed) video.pause();'],
+  ['pause restored', 'cardAlchemist', '/card-alchemist-film.mjs', 'const allowed = shockPolicy?.(video.currentTime) ?? true;', 'const allowed = shockPolicy?.(video.currentTime) ?? true; if (!allowed) video.pause();'],
+  ['pause restored', 'kafra', '/kafra-film.mjs', 'const allowed=shockPolicy?.(video.currentTime)??true;', 'const allowed=shockPolicy?.(video.currentTime)??true;if(!allowed)video.pause();'],
+  ['pause restored', 'merchant', '/krm-frozen-shared.mjs', 'const allowed = shockPolicy?.(video.currentTime) ?? true;', 'const allowed = shockPolicy?.(video.currentTime) ?? true; if (!allowed) video.pause();'],
+  ['turn-back removed', 'draconia', '/film-stage.mjs', 'nearShock(video, T.shockAt)', 'false'],
+  ['turn-back removed', 'cardAlchemist', '/card-alchemist-film.mjs', 'nearShock(video, T.shockAt)', 'false'],
+  ['turn-back removed', 'kafra', '/kafra-film.mjs', 'nearShock(video,KAFRA_FILM_TIMING.shockAt)', 'false'],
+  ['turn-back removed', 'merchant', '/krm-frozen-shared.mjs', 'nearShock(video, MERCHANT_FILM.shoutAt - 0.2)', 'false'],
+])('kills in-memory mutation: %s (%s)', async (_kind, name, pathname, from, to) => {
+  let applied = 0;
+  const film = FILMS[name];
+  await assert.rejects(withReactionLobby(ambientFlow(film), {...options, transform: (p: string, text: string) => {
+    if (p !== pathname) return film.group ? legacyList(p, text) : text;
+    assert.ok(text.includes(from), 'mutation anchor exists'); applied++;
+    return text.replace(from, to);
+  }}), error => error instanceof assert.AssertionError && !error.message.includes('mutation anchor'));
+  assert.ok(applied > 0, 'mutant reached the real Dashboard');
 }, 120000);
 
 it.each([
