@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { page, numbers, heroSprites, MOB, SELF, settle } from './fixtures/odin-combat-page.mjs';
 import { atMs as A, item } from './fixtures/g285-combat-frame.mjs';
+import { attackActFacts } from '../ops/ro-stack/dashboard/player-combat-event.mjs';
 const atlas = {monsters:{1002:{file:'poring.png',actions:Object.fromEntries(['stand','attack','hurt','die'].map((name,n) => [name,{delayMs:Array(8).fill(100),rects:Array.from({length:8},() => [[n*10,0,10,12,5,10],[n*10+1,0,11,12,5,10]])}]))}}};
 async function composed(monsters=atlas) {
   const p=page();
@@ -124,6 +125,19 @@ test('switching monster retains scheduled own-PC hit and hurt without stealing f
   const mobs=p.calls.filter(([k,a]) => k==='drawImage' && a[0]?.monster);
   assert.equal(mobs.length,1);assert.ok(mobs[0][1][0].monster.endsWith('/lunatic.png'),'B tail must not reclaim focus');
   assert.equal(mobs[0][1][1],1,'current monster stays on its looping stand frame, not old mob hurt');
+});
+
+for(const hasSkill of [false,true])test(`monster skill stays visible with ${hasSkill?'authored skill':'attack fallback'} atlas`,{timeout:10000},async () => {
+  const monster=atlas.monsters[1002],actions={...monster.actions};
+  if(hasSkill)actions.skill={...actions.attack,rects:Array.from({length:8},() => [[40,0,10,12,5,10],[41,0,10,12,5,10]])};
+  const p=await composed({monsters:{1002:{...monster,actions}}});p.eye().open(false);await settle();
+  const event=p.send({s:MOB,t:SELF,sk:'mob',tk:'pc',sc:1002,tc:0,skl:5,lv:1,ty:8,amo:432,dmg:73},A,{source:'rathena.clif.skill_damage'});
+  assert.ok(attackActFacts(event),'fixture must pass the real ATTACK_ACT skill contract');
+  const mobs=() => p.calls.filter(([k,a]) => k==='drawImage' && a[0]?.monster);
+  await p.step(300);assert.equal(mobs().length,1,'legal monster skill must not hide the monster');
+  assert.equal(mobs()[0][1][1],hasSkill?40:10);
+  await p.step(100);assert.equal(mobs().length,1);assert.equal(mobs()[0][1][1],hasSkill?41:11);
+  await p.step(332);assert.deepEqual(numbers(p),['73']);assert.equal(mobs().length,1);
 });
 
 for(const missing of ['body','hair'])test(`scene retains required showcase ${missing} guard`,{timeout:10000},async () => {
