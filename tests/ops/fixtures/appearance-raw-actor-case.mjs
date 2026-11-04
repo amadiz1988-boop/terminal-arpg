@@ -320,6 +320,33 @@ export async function queueBoundAssertions(){
   }finally{h.loader.dispose();}
 }
 
+export async function refreshEvictionAssertions(){
+  let clock=0,paletteRequest;const h=r8Harness({automatic:false,now:()=>clock}),ctx=fakeContext(),actor=createRawAppearanceActor({loader:h.loader,ctx});
+  const post=h.worker.postMessage.bind(h.worker),receive=h.worker.onmessage;
+  h.worker.postMessage=function(request){if(request.method==='readyPalettes')paletteRequest=request;else post(request);};
+  h.worker.onmessage=event=>{if(event.data.stage&&event.data.id===h.requests[0]?.id){event.data.stage.palettePending=1;event.data.stage.paletteKeys=['raw/palette.pal'];}receive(event);};
+  const pending=[];
+  try{
+    const prepared=actor.prepare(h.look(0));await flush();const original=h.stage(h.requests[0])[0].image;h.finish(h.requests[0]);await prepared;await flush();
+    const row=await h.loader.prepare(h.look(0));assert.ok(paletteRequest,'delivered retained look waits only for its PAL');assert.equal(actor.draw(),true);
+    pending.push(h.loader.prepare(h.look(1)).catch(error=>error));await flush();assert.equal(h.requests.length,2,'another build holds the reservation');
+    h.worker.onmessage({data:{id:paletteRequest.id,value:{revision:1,errors:[]}}});await flush();
+    const refresh=row.settled.then(()=>null,error=>error);
+    for(let n=2;n<=128;n++){pending.push(h.loader.prepare(h.look(n)).catch(error=>error));await flush();}
+    assert.equal((await refresh)?.code,'APPEARANCE_QUEUE_DROPPED','only the queued refresh is rejected');
+    assert.equal(actor.draw(),true,'evicted refresh preserves the delivered base');assert.equal(original.closed,0);
+    const same=h.loader.prepare(h.look(0));same.catch(()=>{});assert.equal(same,row.promise,'same key keeps the retained row instead of creating a second owner');assert.equal(await same,row);
+    assert.equal(h.loader.snapshot().liveLooks,1);
+    // Reject unrelated builds so their borrow pins settle before collecting A.
+    for(let i=1;i<h.requests.length;i++){h.finish(h.requests[i],'fixture unrelated build failed');await flush();}
+    await Promise.all(pending);actor.destroy();clock=30001;
+    for(let i=0;i<4;i++)h.loader.collect();
+    assert.equal(h.loader.snapshot().looks,0);assert.equal(h.loader.snapshot().pages,0);assert.equal(h.loader.snapshot().entries,1,'all program and bitmap ledger entries released');
+    assert.equal(h.loader.snapshot().totalBytes,1048576,'only fixed worker allowance remains');assert.equal(original.closed,1,'base bitmap closes exactly once');
+    h.loader.dispose();assert.equal(h.loader.snapshot().totalBytes,0);
+  }finally{actor.destroy();h.loader.dispose();}
+}
+
 export async function concurrentHeadAssertions(){
   const h=r8Harness({optimize:true});
   try{
