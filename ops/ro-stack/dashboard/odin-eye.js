@@ -179,13 +179,29 @@
       }
     for (const name of ['hi', 'sh', 'wall', 'glow']) parts[name][0].putImageData(parts[name][1], 0, 0);
     out.tint = makeCanvas(gw, gh);
+    // 兩張獨立抗鋸齒遮罩不能當互補遮罩：原三角形向外搭接 2px 黑底，封住交界與頂點的次像素漏底。
+    out.seam = makeCanvas(field.W, field.H);
+    const seam = out.seam?.getContext?.('2d');
+    if (seam) {
+      seam.fillStyle = seam.strokeStyle = '#15131e'; seam.lineWidth = 4; seam.lineJoin = 'round';
+      for (const s of field.revShards) {
+        seam.beginPath(); seam.moveTo(s.p[0][0], s.p[0][1]); seam.lineTo(s.p[1][0], s.p[1][1]); seam.lineTo(s.p[2][0], s.p[2][1]); seam.closePath();
+        seam.fill(); seam.stroke();
+      }
+      // 搭接是實心背板，不是第二張半透明遮罩；建置時把光柵邊緣覆蓋率固定為不透明。
+      const pixels = seam.getImageData?.(0, 0, field.W, field.H);
+      if (pixels?.data) {
+        for (let i = 3; i < pixels.data.length; i += 4) if (pixels.data[i]) pixels.data[i] = 255;
+        seam.putImageData(pixels, 0, 0);
+      }
+    }
     // 文字遮罩：未崩的碎片＝看得到 LOG（黑底與文字），崩掉的碎片＝挖空露出遊戲畫面。
     const mask = makeCanvas(field.W, field.H), mg = mask?.getContext?.('2d');
     if (mg) {
-      mg.fillStyle = '#000';
+      mg.fillStyle = mg.strokeStyle = '#000'; mg.lineWidth = 2; mg.lineJoin = 'round';
       mg.beginPath();
       for (const s of field.shards) if (!s.rev) { mg.moveTo(s.p[0][0], s.p[0][1]); mg.lineTo(s.p[1][0], s.p[1][1]); mg.lineTo(s.p[2][0], s.p[2][1]); mg.closePath(); }
-      mg.fill();
+      mg.fill(); mg.stroke();
       try { out.maskUrl = mask.toDataURL('image/png'); } catch { out.maskUrl = ''; }
     }
     return out;
@@ -219,6 +235,14 @@
     const source = { live: options.live ?? (() => null), observed: options.observed ?? (() => true), position: options.position ?? (() => null), map: options.map ?? (() => null), hero: options.hero ?? (() => null) };
     const reduceMotion = () => { try { return Boolean(root.matchMedia?.('(prefers-reduced-motion: reduce)').matches); } catch { return false; } };
     const st = { opened: false, wanted: false, t0: -1e9, closeAt: null, field: null, tex: null, frame: null, under: null, over: null, post: null, observer: null, resize: null, taken: [], flyers: [], dust: [], debris: [], runes: [], lastR: 0, lastKill: -1e9, heroAt: -1e9, hero: null, heroLoading: null, size: '', dpr: 1, frames: 0, mask: '' };
+    let motionAt = 0, motionValue = 0, motionRate = 1;
+    const motionEnd = () => st.field.collapseMs + 1000;
+    const progress = (t) => Math.max(0, Math.min(motionEnd(), motionValue + (t - motionAt) * motionRate));
+    const shardTime = (t) => st.t0 + progress(t);
+    function reverseShatter(t, opening) {
+      motionValue = progress(t); motionAt = t;
+      motionRate = opening ? 1 : -motionValue / 900;
+    }
     const images = new Map();
     const image = (src) => {
       if (!src || !root.Image) return null;
@@ -274,10 +298,9 @@
     function applyMask(t) {
       const f = st.field;
       if (!f || (!st.opened && st.closeAt === null)) { setMask(''); return; }
-      let R = st.opened ? ((t - st.t0 - 80) / 1000) * f.speed : f.maxDist + 60;
-      if (st.closeAt !== null) R = Math.min(R, f.maxDist * (1 - (t - st.closeAt - 200) / 450));
+      const R = ((shardTime(t) - st.t0 - 80) / 1000) * f.speed;
       const base = st.tex?.maskUrl ? `url("${st.tex.maskUrl}")` : 'linear-gradient(#000,#000)';
-      const value = R >= f.maxDist + 40 ? base : `${base}, radial-gradient(circle at ${f.W}px 0px, transparent ${Math.max(0, R).toFixed(1)}px, #000 ${(Math.max(0, R) + 1).toFixed(1)}px)`;
+      const value = R >= f.maxDist + 40 && st.closeAt === null ? base : `${base}, radial-gradient(circle at ${f.W}px 0px, transparent ${Math.max(0, R).toFixed(1)}px, #000 ${(Math.max(0, R) + 1).toFixed(1)}px)`;
       setMask(value);
     }
     function setMask(value) {
@@ -289,12 +312,16 @@
     }
     function revealRadius(t) {
       const f = st.field;
-      let R = st.opened ? ((t - st.t0) / 1000) * f.speed : 1e9;
-      if (st.closeAt !== null) R = Math.min(R, f.maxDist * (1 - (t - st.closeAt - 200) / 450));
-      return R;
+      return ((shardTime(t) - st.t0) / 1000) * f.speed;
     }
     const breakT = (s) => st.t0 + (s.dist / st.field.speed + s.jit) * 1000;
-    const fxLevel = (t) => (!st.opened && st.closeAt === null ? 0 : st.closeAt !== null ? 1 - sm((t - st.closeAt) / 350) : 1);
+    const fxLevel = () => (!st.opened && st.closeAt === null ? 0 : 1);
+    function seedDebris() {
+      st.debris = st.field.revShards.map(s => {
+        const dx = s.cx - st.field.corner.x, dy = s.cy - st.field.corner.y, dl = Math.hypot(dx, dy) || 1, sp = 60 + Math.random() * 90;
+        return { s, x: s.cx, y: s.cy, vx: (dx / dl) * sp + (Math.random() - 0.5) * 40, vy: (dy / dl) * sp - 60 - Math.random() * 60, w: (Math.random() - 0.5) * 7, born: breakT(s) };
+      });
+    }
 
     // 主角視角：主角＝世界原點，放大 2 倍放在谷底平台重心；地面＝原版小地圖以主角為中心裁切（同 roBrowser MiniMap 縮放模式）。
     function battleView(ctx, t, th) {
@@ -400,8 +427,9 @@
       const R = revealRadius(t);
       if (R <= 0) return;
       ctx.save();
-      shardPath(ctx, f.revShards); ctx.clip();
       if (R < f.maxDist + 40) { ctx.beginPath(); ctx.arc(f.corner.x, f.corner.y, R, 0, TAU); ctx.clip(); }
+      if (st.tex?.seam) ctx.drawImage(st.tex.seam, 0, 0);
+      shardPath(ctx, f.revShards); ctx.clip();
       ctx.translate(f.win.x, f.win.y); ctx.scale(ZM, ZM);
       battleView(ctx, t, th);
       ctx.restore();
@@ -411,27 +439,19 @@
       if (!ctx) return;
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, c.width, c.height);
       ctx.setTransform(st.dpr, 0, 0, st.dpr, 0, 0);
-      const beamOn = st.opened ? sm((t - st.t0 - f.collapseMs) / 600) * fx : 0;
+      const mt = shardTime(t), moving = progress(t) < motionEnd();
+      const beamOn = sm((mt - st.t0 - f.collapseMs) / 600) * fx;
       for (const b of f.beams) b.I = beamIntensity(b, t) * beamOn * (0.75 + 0.25 * th.breath);
-      // 碎片崩解：到時就掉落（往外拋＋重力），前沿前 320 ms 預裂光
-      if (st.opened)
-        for (const s of f.revShards) {
-          const bt = breakT(s);
-          if (!s.broken && t >= bt) {
-            s.broken = true;
-            const dx = s.cx - f.corner.x, dy = s.cy - f.corner.y, dl = Math.hypot(dx, dy) || 1, sp = 60 + Math.random() * 90;
-            st.debris.push({ s, x: s.cx, y: s.cy, vx: (dx / dl) * sp + (Math.random() - 0.5) * 40, vy: (dy / dl) * sp - 60 - Math.random() * 60, w: (Math.random() - 0.5) * 7, born: t });
-          }
-        }
-      if (st.opened) {
+      // 同一組速度／旋轉只建立一次；以可逆時間取樣原拋物線，不在關眼時重抽或刪掉碎片。
+      if (moving) {
         ctx.save(); ctx.lineWidth = 1; ctx.shadowColor = `rgb(${th.halo})`; ctx.shadowBlur = 8;
-        for (const s of f.revShards) { const dt = breakT(s) - t; if (dt < 0 || dt > 320) continue; ctx.strokeStyle = `rgba(${th.core},${(1 - dt / 320) * 0.9})`; shardPath(ctx, [s]); ctx.stroke(); }
+        for (const s of f.revShards) { const dt = breakT(s) - mt; if (dt < 0 || dt > 320) continue; ctx.strokeStyle = `rgba(${th.core},${(1 - dt / 320) * 0.9})`; shardPath(ctx, [s]); ctx.stroke(); }
         ctx.restore();
       }
       if (fx > 0 && tex) {
         // 隆起：牆面材質→陰影→受光→柔光（跟著震波前沿出現）
         ctx.save();
-        if (st.opened && t - st.t0 < f.collapseMs + 400) { ctx.beginPath(); ctx.arc(f.corner.x, f.corner.y, Math.max(0, ((t - st.t0) / 1000) * f.speed - 20), 0, TAU); ctx.clip(); }
+        if (mt - st.t0 < f.collapseMs + 400) { ctx.beginPath(); ctx.arc(f.corner.x, f.corner.y, Math.max(0, ((mt - st.t0) / 1000) * f.speed - 20), 0, TAU); ctx.clip(); }
         ctx.globalAlpha = fx; ctx.imageSmoothingEnabled = true;
         ctx.drawImage(tex.wallTex, 0, 0, f.W, f.H); ctx.drawImage(tex.ridgeSh, 0, 0, f.W, f.H);
         const tc = tex.tint?.getContext?.('2d');
@@ -463,9 +483,9 @@
       drawFlyers(ctx, t, th);
       // 崩落碎片
       ctx.save();
-      for (let i = st.debris.length - 1; i >= 0; i--) {
-        const d = st.debris[i], a = (t - d.born) / 1000;
-        if (a > 1) { st.debris.splice(i, 1); continue; }
+      for (let i = moving ? st.debris.length - 1 : -1; i >= 0; i--) {
+        const d = st.debris[i], a = (mt - d.born) / 1000;
+        if (a < 0 || a > 1) continue;
         ctx.save(); ctx.translate(d.x + d.vx * a, d.y + d.vy * a + 380 * a * a); ctx.rotate(d.w * a); ctx.scale(1 - a * 0.35, 1 - a * 0.35); ctx.globalAlpha = 1 - a;
         ctx.beginPath(); d.s.p.forEach((q, j) => (j ? ctx.lineTo(q[0] - d.s.cx, q[1] - d.s.cy) : ctx.moveTo(q[0] - d.s.cx, q[1] - d.s.cy))); ctx.closePath();
         ctx.fillStyle = '#1c1828'; ctx.fill(); ctx.strokeStyle = `rgba(${th.core},${0.9 * (1 - a)})`; ctx.lineWidth = 0.9; ctx.shadowColor = `rgb(${th.halo})`; ctx.shadowBlur = 8; ctx.stroke(); ctx.restore();
@@ -634,10 +654,12 @@
     function pause() {
       if (st.closeAt !== null) { finishClose(); return; }
       postEnd(); restoreTaken();
-      st.flyers.length = st.dust.length = st.debris.length = st.runes.length = 0;
+      st.flyers.length = st.dust.length = st.runes.length = 0;
       if (st.field) {
         for (const s of st.field.shards) s.broken = s.rev;
         st.t0 = now() - st.field.collapseMs - DUR;
+        motionAt = now(); motionValue = motionEnd(); motionRate = 1;
+        for (const d of st.debris) d.born = breakT(d.s);
       }
       for (const c of [st.under, st.over]) if (c) c.hidden = true;
       setMask('');
@@ -694,6 +716,7 @@
               restoreTaken(); postEnd(); prepare(); st.mask = null;
               for (const s of st.field.shards) s.broken = s.rev;
               st.t0 = now() - st.field.collapseMs - DUR;
+              motionAt = now(); motionValue = motionEnd(); motionRate = 1; seedDebris();
             }
             prepare(); schedule();
           });
@@ -713,6 +736,8 @@
       st.heroLoading = prepared;
       void prepared.then(() => { if (st.heroLoading === prepared) st.heroLoading = null; });
       st.t0 = animate ? now() : now() - st.field.collapseMs - DUR;
+      motionAt = now(); motionValue = animate ? 0 : motionEnd(); motionRate = 1;
+      seedDebris();
       for (const s of st.field.shards) s.broken = !animate && s.rev;
       win.classList.add('odin-eye-open');
       win.dataset.odinEye = 'open';
@@ -722,16 +747,20 @@
       return true;
     }
     function open(animate = true) {
-      if (st.opened || st.closeAt !== null) return;
+      if (st.opened) return;
       st.wanted = true; // 按鈕狀態立即反映；LOG 還沒排版時，畫面等尺寸出現才開始
       writeStored(storage, true);
-      start(animate);
+      if (st.closeAt !== null) {
+        reverseShatter(now(), true);
+        st.opened = true; st.closeAt = null; win.dataset.odinEye = 'open'; schedule();
+      } else start(animate);
       paintButton(null);
     }
     function close() {
       st.wanted = false;
       writeStored(storage, false);
       if (!st.opened) { finishClose(); return; }
+      reverseShatter(now(), false);
       st.opened = false; st.closeAt = now(); st.flyers.length = 0;
       win.dataset.odinEye = 'closing';
       postEnd();
