@@ -23,6 +23,35 @@ it.each(oracle.samples)('$id $segment: measured delivered face remains within po
   assertPortraitFace(layout, sample);
 });
 
+const corrected = [
+  {id: 'lg_bishamonten:v1', segment: 'idle', before: [0.57, 0.19]},
+  {id: 'lg_bishamonten:v1', segment: 'shock', before: [0.719, 0.33]},
+  {id: 'lg_daikokuten:v1', segment: 'idle', before: [0.66, 0.23]},
+  {id: 'lg_daikokuten:v1', segment: 'shock', before: [0.641, 0.356]},
+  {id: 'lg_fukurokuju:v1', segment: 'idle', before: [0.62, 0.21]},
+  {id: 'lg_fukurokuju:v1', segment: 'shock', before: [0.685, 0.293]},
+  {id: 'lg_benzaiten:v1', segment: 'idle', before: [0.615, 0.22]},
+  {id: 'lg_benzaiten:v1', segment: 'shock', before: [0.729, 0.309]},
+  {id: 'lg_ebisu:v1', segment: 'idle', before: [0.73, 0.11]},
+  {id: 'lg_ebisu:v1', segment: 'shock', before: [0.783, 0.37]},
+  {id: 'lg_jurojin:v1', segment: 'idle', before: [0.59, 0.18]},
+  {id: 'lg_jurojin:v1', segment: 'shock', before: [0.66, 0.33]},
+  {id: 'lg_hotei:v1', segment: 'shock', before: [0.746, 0.344]},
+  {id: 'lg_zerofuku:v1', segment: 'idle', before: [0.62, 0.24]},
+  {id: 'lg_zerofuku:v1', segment: 'shock', before: [0.591, 0.271]},
+];
+
+it.each(corrected)('rejects restoring $id $segment to the old unmeasured point in memory', row => {
+  const sample = oracle.samples.find(sample => sample.id === row.id && sample.segment === row.segment);
+  assert.ok(sample);
+  assertPortraitFace(layout, sample);
+  const mutant = structuredClone(layout);
+  type PointEntry = {idle: {point: number[]}; shock: {point: number[]}};
+  const entry = mutant.npcs[row.id as keyof typeof mutant.npcs] as PointEntry;
+  entry[row.segment as 'idle' | 'shock'].point = [...row.before];
+  assert.throws(() => assertPortraitFace(mutant, sample), /outside|exceeds/);
+});
+
 it('rejects restoring Bishamonten shock x to the old camera pivot 0.719 in memory', () => {
   const sample = oracle.samples.find(row => row.id === 'lg_bishamonten:v1' && row.segment === 'shock');
   assert.ok(sample);
