@@ -1,6 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { decodeStr } from './lib/odin-fx-codecs.mjs';
+import { decodeStr, decodeBmp } from './lib/odin-fx-codecs.mjs';
+import { buildPack, collectRequests, functionPaths, sha256, outputPath, expandName } from './lib/odin-fx-pack.mjs';
+import { loadSelectedTable, generate } from './generate-odin-fx-pack.mjs';
+import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
+import sharp from 'sharp';
 
 // STR v0x94, one texture and one 124-byte key (Loaders/Str.js).
 export function strFixture() {
@@ -9,13 +17,14 @@ export function strFixture() {
   b.writeUInt32LE(30, 12); b.writeUInt32LE(1, 16);
   b.writeInt32LE(1, 36); b.write('test.tga', 40); b.writeInt32LE(1, 168);
   b.writeInt32LE(7, 172); b.writeUInt32LE(1, 176);
+  for (let i = 0; i < 8; i++) { b.writeFloatLE(i + 1, 188 + i * 4); b.writeFloatLE(i + 9, 220 + i * 4); }
   b.writeFloatLE(1024, 264); b.writeFloatLE(255, 268);
   b.writeFloatLE(128, 272); b.writeFloatLE(64, 276); b.writeFloatLE(255, 280);
   b.writeUInt32LE(5, 284); b.writeUInt32LE(6, 288); b.writeUInt32LE(9, 292);
   return b;
 }
 
-test('STR preserves RBL timing, quad, color and per-key blend factors', () => {
+void test('STR preserves RBL timing, quad, color and per-key blend factors', () => {
   const str = decodeStr(strFixture(), 'fire/');
   assert.equal(str.fps, 60); assert.equal(str.maxKey, 30);
   assert.deepEqual(str.layers[0].texname, ['data/texture/effect/fire/test.tga']);
@@ -23,6 +32,160 @@ test('STR preserves RBL timing, quad, color and per-key blend factors', () => {
   assert.equal(key.frame, 7); assert.equal(key.angle, 360);
   assert.deepEqual(key.color, [1, Math.fround(128 / 255), Math.fround(64 / 255), 1]);
   assert.equal(key.srcalpha, 5); assert.equal(key.destalpha, 6); assert.equal(key.mtpreset, 9);
-  assert.equal(key.uv.length, 8); assert.equal(key.xy.length, 8);
+  assert.deepEqual(key.uv, [1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.deepEqual(key.xy, [9, 10, 11, 12, 13, 14, 15, 16]);
   assert.throws(() => decodeStr(Buffer.from('NOPE')), /STR/);
+});
+
+function bmpFixture() {
+  const b = Buffer.alloc(62);
+  b.write('BM'); b.writeUInt32LE(54, 10); b.writeUInt32LE(40, 14);
+  b.writeInt32LE(2, 18); b.writeInt32LE(1, 22); b.writeUInt16LE(1, 26); b.writeUInt16LE(24, 28);
+  b.set([231, 19, 231, 230, 20, 230], 54);
+  return b;
+}
+function tgaFixture() {
+  const b = Buffer.alloc(22); b[2] = 2; b.writeUInt16LE(1, 12); b.writeUInt16LE(1, 14);
+  b[16] = 32; b[17] = 0x28; b.set([30, 20, 10, 128], 18); return b;
+}
+const table = () => {
+  const source = loadSelectedTable();
+  return { ...source, effects: Object.fromEntries(['0', '1', '12', '25', 'ef_coldbolt'].map(id => [id, source.effects[id]])) };
+};
+const client = () => ({ manifestSha256: 'a'.repeat(64), read(path) {
+  if (path.includes('missing')) return null;
+  const data = path.endsWith('.str') ? strFixture() : path.endsWith('.bmp') ? bmpFixture() : path.endsWith('.tga') ? tgaFixture() : Buffer.from('RIFFfixture');
+  return { grf: 'data.grf', data };
+} });
+
+void test('BMP matches RBL strict magenta boundary and TGA PNG retains alpha', async () => {
+  assert.deepEqual([...decodeBmp(bmpFixture()).rgba], [0, 0, 0, 0, 230, 20, 230, 255]);
+  const t = { effects: { demo: [{ type: '3D', file: 'effect/key.bmp' }, { type: '3D', file: 'effect/alpha.tga' }] } };
+  const pack = await buildPack(t, client());
+  for (const bytes of pack.outputs.values()) assert.deepEqual([...bytes.subarray(0, 4)], [137, 80, 78, 71]);
+  const decode = async name => [...await sharp(pack.outputs.get(name)).raw().toBuffer()];
+  assert.deepEqual(await decode('texture/effect/key.bmp.png'), [0, 0, 0, 0, 230, 20, 230, 255]);
+  assert.deepEqual(await decode('texture/effect/alpha.tga.png'), [10, 20, 30, 128]);
+});
+
+void test('five RBL effects preserve STR, 3D, CYLINDER, EF_HIT2 and percent-d assets', async () => {
+  const t = table(), pack = await buildPack(t, client());
+  // Independent oracle: EffectTable.js lines 438,468,981,1394,7163 in b6ee6af5.
+  const cases = [
+    ['0', '3D', 'file', 'effect/pok3.tga', 'texture/effect/pok3.tga.png'],
+    ['1', '2D', 'wav', 'effect/ef_hit2', 'wav/effect/ef_hit2.wav'],
+    ['12', 'CYLINDER', 'textureName', 'ring_yellow', 'texture/effect/ring_yellow.tga.png'],
+    ['25', 'STR', 'file', 'firewall%d', 'texture/effect/firewall1.str.json'],
+    ['ef_coldbolt', '3D', 'wav', 'effect/ef_icearrow%d', 'wav/effect/ef_icearrow3.wav'],
+  ];
+  for (const [id, type, field, value, path] of cases) {
+    assert.equal(t.effects[id][0].type, type, id); assert.equal(t.effects[id][0][field], value, id);
+    assert.ok(pack.outputs.has(path), `${id}: ${path}`);
+    assert.ok(pack.record.files.find(f => f.path === path).refs.some(ref => ref.startsWith(`${id}/`)));
+  }
+  assert.equal(t.effects[0][0].duration, 300); assert.equal(t.effects[12][0].bottomSize, 1);
+  assert.deepEqual(t.effects[25][0].rand, [1, 2]);
+  assert.ok(pack.outputs.has('texture/effect/firewall2.str.json'));
+  assert.ok(pack.outputs.has('texture/effect/test.tga.png'), 'STR texture traversal');
+  const str = JSON.parse(pack.outputs.get('texture/effect/firewall1.str.json'));
+  assert.equal(str.bindings[0].str.layers[0].animations[0].srcalpha, 5);
+  assert.equal(str.bindings[0].str.layers[0].animations[0].destalpha, 6);
+  for (const file of pack.record.files) {
+    assert.equal(file.sha256, sha256(pack.outputs.get(file.path)));
+    assert.equal(file.bytes, pack.outputs.get(file.path).length);
+    assert.equal(file.grf, 'data.grf'); assert.equal(file.sourceSha256, sha256(client().read(file.sourceGrfPath).data));
+  }
+});
+
+void test('pack is byte-identical twice and missing paths are complete and sorted', async () => {
+  const t = { effects: { z: [{ wav: 'effect/missing-z' }], a: [{ wav: 'effect/missing-a' }, { type: 'STR', file: 'test' }] } };
+  const first = await buildPack(t, client()), second = await buildPack(t, client());
+  assert.deepEqual(first.record, second.record); assert.deepEqual(first.outputs, second.outputs);
+  assert.equal(first.record.missingCount, 2);
+  assert.deepEqual(first.record.missing.map(f => f.path), ['data/wav/effect/missing-a.wav', 'data/wav/effect/missing-z.wav']);
+  assert.equal(first.record.fileCount, first.outputs.size);
+  assert.equal(first.record.totalBytes, [...first.outputs.values()].reduce((n, b) => n + b.length, 0));
+  const c = client(), original = c.read.bind(c);
+  c.read = path => { const s = original(path); if (path.endsWith('.str')) s.data.writeFloatLE(NaN, 260); return s; };
+  const nonfinite = await buildPack({ effects: { a: [{ type: 'STR', file: 'test' }] } }, c);
+  assert.match(nonfinite.outputs.get('texture/effect/test.str.json').toString(), /"rblFloat": "NaN"/);
+});
+
+void test('closure retains approved scope, excludes unrelated effects and includes arrow SPR plus ACT', () => {
+  const t = loadSelectedTable();
+  assert.equal(t.scope.projectSkills, 348); assert.equal(t.scope.mobSkills, 286);
+  assert.equal(t.scope.skillEffectCount, 334);
+  assert.ok(!Object.hasOwn(t.effects, 'ef_abc_abyss_dagger'));
+  assert.ok(t.undefinedEffects.includes('srcAID'), 'measurement variable is not invented into an effect');
+  const { requests } = collectRequests(t);
+  for (const ext of ['spr', 'act']) assert.ok(requests.has(`data/sprite/npc/skel_archer_arrow.${ext}`));
+  assert.deepEqual(expandName('test%d', [1, 3]), ['test1', 'test2', 'test3']);
+  assert.throws(() => expandName('test%d'), /Unbounded/);
+  assert.equal(outputPath('data/texture/이팩트/A.TGA'), 'texture/%ec%9d%b4%ed%8c%a9%ed%8a%b8/a.tga.png');
+  assert.throws(() => outputPath('data/../bad'), /Unsafe/);
+});
+
+void test('FUNC assets cover literal paths, constructor texture parameters and bounded random names', () => {
+  const paths = functionPaths(`const gems = ['red', 'blue']; const n = new Array(8); n[i] = Math.round(Math.random()*2)+1;
+    const a = 'data/texture/effect/' + gems[Math.round(Math.random())] + '.bmp';
+    const b = 'data/texture/effect/spell_0' + n[i] + '.bmp'; new MagicRing(x,1,2,3,'ring_jadu',0);`);
+  assert.deepEqual(paths, ['data/texture/effect/blue.bmp', 'data/texture/effect/red.bmp',
+    'data/texture/effect/ring_jadu.tga', 'data/texture/effect/spell_01.bmp', 'data/texture/effect/spell_02.bmp', 'data/texture/effect/spell_03.bmp']);
+  const { requests } = collectRequests(loadSelectedTable());
+  for (const name of ['aaa copy.bmp', 'spiderweb.tga', 'spell_01.bmp', 'spell_08.bmp', 'ring_jadu.tga'])
+    assert.ok(requests.has(`data/texture/effect/${name}`), name);
+});
+
+void test('public generator validates GRF bytes, checks all outputs, rejects overwrites and repeats deterministically', { timeout: 60000 }, async () => {
+  const root = mkdtempSync(join(tmpdir(), 'odin-fx-'));
+  try {
+    const raw = join(root, 'client/extract/raw/data/data/texture/effect'); mkdirSync(raw, { recursive: true });
+    const bytes = tgaFixture(); writeFileSync(join(raw, 'lens1.tga'), bytes);
+    const manifest = join(root, 'client/MANIFEST.csv');
+    writeFileSync(manifest, `raw,path,safe,source,size,sha,a,b,c,winner\nx,data\\texture\\effect\\lens1.tga,data\\texture\\effect\\lens1.tga,data.grf,${bytes.length},${sha256(bytes)},,,,1\n`);
+    const options = { mode: '--write', clientRoot: join(root, 'client'), stage: join(root, 'stage'), repository: join(root, 'repo') };
+    const first = await generate(options), second = await generate(options);
+    assert.deepEqual(first, second); assert.equal(first.fileCount, 1);
+    await generate({ ...options, mode: '--check' });
+    const target = join(root, 'stage/public/ro/client/fx/texture/effect/lens1.tga.png');
+    writeFileSync(target, 'drift');
+    await assert.rejects(generate({ ...options, mode: '--check' }), /DRIFT/);
+    await assert.rejects(generate(options), /collision/);
+    writeFileSync(join(raw, 'lens1.tga'), 'corrupt');
+    await assert.rejects(generate(options), /MANIFEST mismatch/);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+void test('FX mutations die through registerHooks including deleted call lines', { timeout: 180000 }, () => {
+  const mutations = [
+    ['blend src', 'odin-fx-codecs.mjs', 'srcalpha: u32()', 'srcalpha: (u32(), 0)'],
+    ['blend dst', 'odin-fx-codecs.mjs', 'destalpha: u32()', 'destalpha: (u32(), 0)'],
+    ['quad UV', 'odin-fx-codecs.mjs', 'uv: floats(8)', 'uv: floats(8).map(() => 0)'],
+    ['magenta boundary', 'odin-fx-codecs.mjs', 'r > 230 && g < 20 && b > 230', 'r > 245 && g < 12 && b > 245'],
+    ['percent range', 'odin-fx-pack.mjs', 'rand[1] - rand[0] + 1', 'rand[1] - rand[0]'],
+    ['delete STR texture add call line', 'odin-fx-pack.mjs', '      for (const layer of str.layers) for (const path of layer.texname) add(path, `${req.path}:STR`);', ''],
+    ['delete PNG encode call line', 'odin-fx-pack.mjs', '      data = await sharp(image.rgba, { raw: { ...dimensions, channels: 4 } }).png().toBuffer();', ''],
+    ['delete WAV add call line', 'odin-fx-pack.mjs', '    for (const name of node.wav ? expand(node.wav) : []) add(`data/wav/${name}.wav`, ref);', ''],
+    ['delete missing push call', 'odin-fx-pack.mjs', "missing.push({ path, refs: [...req.refs].sort(compare), reason: 'not-in-client-grf-manifest' });", ''],
+    ['delete FUNC module asset call', 'odin-fx-pack.mjs', '        for (const path of modulePaths.get(name)) literal(path, `${ref}:FUNC:${name}`);', ''],
+    ['source hash', 'odin-fx-pack.mjs', 'sourceSha256: sha256(source.data)', "sourceSha256: '0'.repeat(64)"],
+  ];
+  for (const [name, file, from, to] of mutations) {
+    const url = new URL(`./lib/${file}`, import.meta.url);
+    const source = readFileSync(url, 'utf8');
+    assert.equal(source.split(from).length, 2, `unique mutation anchor: ${name}`);
+    const hook = `import {registerHooks} from 'node:module'; registerHooks({load(url, context, nextLoad) {
+      const r = nextLoad(url, context); if (url !== ${JSON.stringify(url.href)}) return r;
+      console.error('MUTATION_APPLIED'); return {...r, source: ${JSON.stringify(source.replace(from, to))}};
+    }});`;
+    const env = { ...process.env }; delete env.NODE_TEST_CONTEXT;
+    const result = spawnSync(process.execPath, ['--max-old-space-size=768', '--import', `data:text/javascript,${encodeURIComponent(hook)}`,
+      '--test', '--test-timeout=30000', '--test-name-pattern=^(STR |BMP |five |pack |closure |FUNC |public )', fileURLToPath(import.meta.url)],
+    { env, encoding: 'utf8', timeout: 45000, windowsHide: true, maxBuffer: 4 * 1024 * 1024 });
+    assert.ifError(result.error); assert.match(result.stdout + result.stderr, /MUTATION_APPLIED/);
+    assert.equal(result.status, 1, `${name}: ${result.stdout}\n${result.stderr}`);
+    assert.match(result.stdout, /ERR_ASSERTION/, `${name}: assertion kill, not a tool or syntax error`);
+    assert.doesNotMatch(result.stdout + result.stderr, /SyntaxError|ReferenceError|ERR_MODULE_NOT_FOUND|ERR_TEST_TIMEOUT/);
+    console.log(`KILLED ${name}`);
+  }
 });
