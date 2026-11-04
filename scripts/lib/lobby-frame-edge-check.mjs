@@ -59,7 +59,8 @@ export async function checkFrameEdge(css) {
         assert.ok(state.front?.visible && state.front.z >= 40, 'CUTOUT_REMAINS_ABOVE_UI');
         assert.equal(state.front.mask.match(/linear-gradient\(/g)?.length, 4, 'CUTOUT_FOUR_EDGE_MASK');
         for (const direction of ['right', 'left', 'bottom', 'top']) {
-          assert.ok(state.front.mask.includes(`to ${direction},`), `CUTOUT_MASK_DIRECTION_${direction}`);
+          // CSSOM omits `to bottom`, the default gradient direction.
+          assert.ok(state.front.mask.includes(`to ${direction},`) || (direction === 'bottom' && state.front.mask.includes('linear-gradient(rgba(')), `CUTOUT_MASK_DIRECTION_${direction}`);
         }
         assert.ok(state.front.composite.split(',').every(value => value.trim() === 'intersect'), 'CUTOUT_MASK_INTERSECTION');
         assert.ok(/^\d+(?:\.\d+)?%$/.test(state.front.feather) && parseFloat(state.front.feather) > 0, 'CUTOUT_FEATHER_POSITIVE');

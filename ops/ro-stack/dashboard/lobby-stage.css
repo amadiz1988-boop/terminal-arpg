@@ -200,4 +200,16 @@ body.lobby-eye-off #lobby .lobby-controls > .lobby-eye {
   scale: calc(1 - (1 - var(--breakout-recede-scale)) * var(--breakout-k, 0));
   filter: brightness(calc(1 - (1 - var(--breakout-recede-brightness)) * var(--breakout-k, 0)));
 }
-.lobby-cutout { filter: drop-shadow(var(--breakout-shadow)); }
+/* Finite cutout canvases can enter the viewport during camera motion: fade their alpha into the film, not a hard rectangle. */
+.lobby-cutout {
+  --breakout-cutout-feather: 3%;
+  --breakout-cutout-mask: linear-gradient(to right, transparent, #000 var(--breakout-cutout-feather)),
+    linear-gradient(to left, transparent, #000 var(--breakout-cutout-feather)),
+    linear-gradient(to bottom, transparent, #000 var(--breakout-cutout-feather)),
+    linear-gradient(to top, transparent, #000 var(--breakout-cutout-feather));
+  -webkit-mask-image: var(--breakout-cutout-mask);
+  mask-image: var(--breakout-cutout-mask);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+  filter: drop-shadow(var(--breakout-shadow));
+}
