@@ -437,8 +437,9 @@ export function mountLobbyStage(panel) {
   const watcher = new MutationObserver(sync);
   watcher.observe(panel, { attributes: true, attributeFilter: ['class'] });
   watcher.observe(body, {subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'hidden', 'open', 'inert', 'data-dock', 'style']});
+  document.addEventListener('visibilitychange', sync);
   sync();
-  return { get stage() { return stage; }, dispose: () => { watcher.disconnect(); if (stage) unmount(); } };
+  return { get stage() { return stage; }, dispose: () => { watcher.disconnect(); document.removeEventListener('visibilitychange', sync); if (stage) unmount(); } };
 }
 const panel = typeof document === 'undefined' ? null : document.getElementById('lobby');
 if (panel) mountLobbyStage(panel);

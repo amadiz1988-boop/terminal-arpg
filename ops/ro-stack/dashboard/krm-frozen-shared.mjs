@@ -168,8 +168,6 @@ function merchantFilm({ music = true, shockPolicy } = {}) {
     if (!allowed && video.currentTime >= MERCHANT_FILM.shoutAt - 0.2) { video.currentTime = 0; video.classList.remove('merchant-zoom'); }
     return allowed;
   };
-  const onVisibility = () => video.syncPlayback();
-  document.addEventListener('visibilitychange', onVisibility);
   if (video.syncPlayback()) void video.play().catch(() => {
     video.muted = true;
     if (video.syncPlayback()) return video.play();
@@ -191,7 +189,6 @@ function merchantFilm({ music = true, shockPolicy } = {}) {
     resize.disconnect();
     video.removeEventListener('volumechange', syncSound);
     video.removeEventListener('playing', syncSound);
-    document.removeEventListener('visibilitychange', onVisibility);
     if (video.voice) { video.voice.pause(); video.voice.removeAttribute('src'); video.voice.load(); }
     for (const sound of video.merchantEffects ?? []) { sound.pause(); sound.removeAttribute('src'); sound.load(); }
     video.merchantEffects?.clear();
