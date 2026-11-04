@@ -41,7 +41,7 @@ async function fixture(t) {
     },
   });
   t.after(async () => { release.resolve(); await database.close(); });
-  const queue = admission?.createDatabaseWriteAdmission({ now: () => Date.now(), metrics });
+  const queue = admission?.createDatabaseWriteAdmission({ now: () => Date.now(), metrics, eventLoopDelayMs: () => 12.5 });
   let writes = 0;
   const bindings = {
     databaseQueue: Promise.resolve(), databaseWriteAdmission: queue,
@@ -60,6 +60,96 @@ async function fixture(t) {
 const settle = promise => promise.then(value => ({ value }), error => ({ error }));
 const flush = async () => { for (let i = 0; i < 32; i++) await Promise.resolve(); };
 
+async function health(queue, metrics) {
+  let branch;
+  const visit = node => {
+    if (ts.isIfStatement(node) && node.expression.getText(ast) === "url.pathname === '/api/internal/health'") branch = node.getText(ast);
+    ts.forEachChild(node, visit);
+  };
+  visit(ast);
+  assert.ok(branch, 'exercise the existing internal health response');
+  const summary = () => ({});
+  const handler = vm.runInNewContext(`(async () => { ${branch} })`, {
+    url: new URL('http://fixture/api/internal/health'), request: {}, response: {},
+    loopbackRequest: () => true, json: (_response, status, body) => ({ status, body }),
+    serviceHealth: async () => [], notifyPersistentAgentCommand: { enabled: false }, process,
+    eventLoopLagSummary: summary, gcMetrics: { count: 0, durationMs: 0 }, requestMetricsSummary: summary,
+    databaseMetrics: metrics, databaseWriteAdmission: queue, summarizeRate: summary, percentile: () => 0,
+    databasePool: { config: {} }, webActivityWriter: { stats: summary }, productionMetricsStartedAt: 0,
+    logProjectionMetrics: {}, logProjectionCache: new Map(), logProjectionLineLimit: 0,
+    webPresenceSummary: summary, characterProjectionCache: { summary }, combatSseBroker: { summary },
+    publicObservationPolicy: summary, webExperienceTelemetry: { status: summary }, WEB_EXPERIENCE_CANARY_ACTIONS: [],
+    webExperienceHealth: { status: summary },
+  });
+  const response = await handler();
+  assert.equal(response.status, 200);
+  return JSON.parse(JSON.stringify(response.body.runtime.database.writeAdmission));
+}
+
+test('public command dispatch keeps only the newest 200 anonymous refusal events in internal health', async t => {
+  const f = await fixture(t), gate = createCommandGate();
+  const pending = settle(f.sql('UPDATE waiting', 'player_required', 'account:private-owner'));
+  const submit = () => gate.dispatch({ method: 'POST', path: '/api/preferences' }, () =>
+    f.sql('UPDATE secret_value', 'player_required', 'account:private-owner'));
+  for (let i = 1; i <= 202; i++) {
+    t.mock.timers.tick(1);
+    let outcome;
+    const refusal = settle(submit()).then(result => { outcome = result; });
+    await flush();
+    assert.ok(outcome, 'a refusal must settle without releasing the active writer');
+    await refusal;
+    assert.equal(outcome.error?.reason, 'keyed');
+  }
+  const stats = await health(f.queue, f.metrics), observation = stats.observability;
+  assert.equal(observation.eventLimit, 200);
+  assert.equal(observation.eventsLost, 2);
+  assert.equal(observation.recentEvents.length, 200);
+  const first = observation.recentEvents[0], last = observation.recentEvents.at(-1);
+  assert.equal(first.at, new Date(3).toISOString(), 'the two oldest events must be discarded');
+  assert.equal(last.at, new Date(202).toISOString());
+  assert.equal(last.reason, 'keyed');
+  assert.equal(last.kind, 'rejected');
+  assert.equal(last.keyClass, 'account');
+  assert.equal(last.operationClass, 'account_write');
+  assert.equal(last.queueWaitMs, 0);
+  assert.deepEqual(last.holder, { operationClass: 'character_write', heldMs: 202 });
+  assert.equal(last.eventLoopDelayMs, 12.5);
+  assert.doesNotMatch(JSON.stringify(observation), /private-owner|secret_value|char:1|account:/);
+  f.release.resolve();
+  await Promise.all([f.blocker, pending]);
+});
+
+test('health exports fixed wait and hold buckets plus slow operations without changing scheduling', async t => {
+  const f = await fixture(t), gate = createCommandGate();
+  const pending = gate.dispatch({ method: 'POST', path: '/api/preferences' }, () =>
+    f.sql('UPDATE queued', 'player_required', 'char:private-character'));
+  t.mock.timers.tick(125);
+  f.release.resolve();
+  await Promise.all([f.blocker, pending]);
+  await flush();
+  const observation = (await health(f.queue, f.metrics)).observability;
+  assert.deepEqual(observation.queueWaitMs, { boundsMs: [1, 5, 10, 25, 50, 100, 250, 1000], counts: [1, 0, 0, 0, 0, 0, 1, 0, 0] });
+  assert.deepEqual(observation.operationHoldMs, { boundsMs: [1, 5, 10, 25, 50, 100, 250, 1000], counts: [1, 0, 0, 0, 0, 0, 1, 0, 0] });
+  assert.equal(observation.slowThresholdMs, 100);
+  assert.equal(observation.recentEvents.length, 2, 'slow hold and slow queue wait both leave evidence');
+  const [held, waited] = observation.recentEvents;
+  assert.equal(held.kind, 'slow');
+  assert.equal(held.reason, 'slow');
+  assert.equal(held.operationHoldMs, 125);
+  assert.equal(held.queueWaitMs, 0);
+  assert.deepEqual(held.holder, { operationClass: 'character_write', heldMs: 125 });
+  assert.equal(waited.queueWaitMs, 125);
+  assert.equal(waited.operationHoldMs, 0);
+  assert.equal(held.eventLoopDelayMs, 12.5);
+  assert.deepEqual(f.statements, ['UPDATE blocker', 'UPDATE queued']);
+  const snapshot = f.queue.stats();
+  snapshot.observability.queueWaitMs.counts[0] = -1;
+  snapshot.observability.recentEvents[0].holder.heldMs = -1;
+  assert.equal(f.queue.stats().observability.queueWaitMs.counts[0], 1);
+  assert.equal(f.queue.stats().observability.recentEvents[0].holder.heldMs, 125);
+  console.log('HEALTH_SAMPLE ' + JSON.stringify(await health(f.queue, f.metrics)));
+});
+
 // PROPOSAL F137: <=64 total admitted jobs, one waiting per character, 250ms before start.
 test('total admission rejects the 65th write before retaining or executing it', async t => {
   const f = await fixture(t);
@@ -72,6 +162,7 @@ test('total admission rejects the 65th write before retaining or executing it', 
   assert.ok(result.error, 'unbounded outer Promise chain accepted the 65th write');
   assert.equal(databaseQueueFull(result.error), true);
   assert.equal(result.error.reason, 'full');
+  assert.equal(f.queue.stats().observability.recentEvents[0].reason, 'full');
   assert.equal(result.error.message, '服務忙碌，請稍後再試');
   assert.equal(result.error.retryAfter, 1);
   assert.equal(f.statements.includes('UPDATE overflow'), false, 'refused write must execute zero SQL');
@@ -90,6 +181,12 @@ test('expired waiting write returns 503 while the blocker is still active and ne
   f.release.resolve();
   const result = await waiting;
   await f.blocker;
+  assert.equal(result.error.reason, 'expired');
+  const event = f.queue.stats().observability.recentEvents[0];
+  assert.deepEqual(event, { at: new Date(250).toISOString(), kind: 'rejected', reason: 'expired',
+    keyClass: 'character', operationClass: 'character_write', queueWaitMs: 250, operationHoldMs: 0,
+    holder: { operationClass: 'character_write', heldMs: 250 }, eventLoopDelayMs: 12.5 });
+  assert.deepEqual(f.queue.stats().observability.queueWaitMs.counts, [1, 0, 0, 0, 0, 0, 1, 0, 0]);
   assert.equal(f.statements.includes('UPDATE expired'), false, 'deadline must be checked before DB execution');
   assert.equal(expiredBeforeRelease, true, 'expiry must settle without waiting for active SQL');
   assert.equal(queueFullResponse(result.error, new URL('http://fixture/api/automation'), 'POST').status, 503);
@@ -116,12 +213,20 @@ test('one waiting write per character, distinct characters remain independent', 
   await flush();
   f.release.resolve();
   assert.ok((await duplicate).error);
+  assert.equal((await duplicate).error.reason, 'keyed');
   assert.deepEqual(await first, { value: 'stored' });
   assert.deepEqual(await other, { value: 'stored' });
   await f.blocker;
   assert.deepEqual(f.statements, ['UPDATE blocker', 'UPDATE first', 'UPDATE other']);
   await flush();
-  assert.deepEqual(f.queue.stats(), { admitted: 3, full: 0, keyed: 1, expired: 0, started: 3, completed: 3, failed: 0, peak: 3, active: 0, waiting: 0, keys: 0 });
+  assert.deepEqual(f.queue.stats(), { admitted: 3, full: 0, keyed: 1, expired: 0, started: 3, completed: 3, failed: 0, peak: 3, active: 0, waiting: 0, keys: 0,
+    observability: { eventLimit: 200, slowThresholdMs: 100, eventsLost: 0, holder: null,
+      queueWaitMs: { boundsMs: [1, 5, 10, 25, 50, 100, 250, 1000], counts: [3, 0, 0, 0, 0, 0, 0, 0, 0] },
+      operationHoldMs: { boundsMs: [1, 5, 10, 25, 50, 100, 250, 1000], counts: [3, 0, 0, 0, 0, 0, 0, 0, 0] },
+      recentEvents: [{ at: new Date(0).toISOString(), kind: 'rejected', reason: 'keyed', keyClass: 'character',
+        operationClass: 'character_write', queueWaitMs: 0, operationHoldMs: 0,
+        holder: { operationClass: 'character_write', heldMs: 0 }, eventLoopDelayMs: 12.5 }],
+    } });
 });
 
 test('a late timer cannot let an overdue write start; expired keys and slots are reusable', async () => {

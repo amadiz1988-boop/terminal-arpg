@@ -16,15 +16,54 @@ export function currentDatabaseWriteScopeKey() { return requestScope.getStore()?
 // target for dispatch; this is a start budget, never an SQL execution timeout.
 export const DATABASE_WRITE_LIMITS = Object.freeze({ total: 64, waitingPerKey: 1, startWithinMs: 250 });
 
-export function createDatabaseWriteAdmission({ now = () => performance.now(), metrics = {} } = {}) {
+const EVENT_LIMIT = 200, SLOW_MS = 100;
+const HISTOGRAM_BOUNDS_MS = Object.freeze([1, 5, 10, 25, 50, 100, 250, 1000]);
+// Never retain key suffixes, arbitrary labels, SQL, or request payloads.
+function keyClass(key) {
+  if (key === null) return 'unowned';
+  if (typeof key !== 'string') return 'other';
+  if (key.startsWith('char:')) return 'character';
+  if (key.startsWith('account:')) return 'account';
+  if (key.startsWith('login:')) return 'login';
+  return 'other';
+}
+
+export function createDatabaseWriteAdmission({ now = () => performance.now(), metrics = {}, eventLoopDelayMs = () => null } = {}) {
   const waiting = new Map(), perKey = new Map();
   const execution = new AsyncLocalStorage();
   let active = 0;
   const counts = metrics.writeAdmission = { admitted: 0, full: 0, keyed: 0, expired: 0, started: 0, completed: 0, failed: 0, peak: 0 };
+  const events = [], queueWait = Array(HISTOGRAM_BOUNDS_MS.length + 1).fill(0), hold = [...queueWait];
+  let eventCursor = 0, eventsLost = 0, holder = null;
+  function observe(histogram, duration) {
+    const index = HISTOGRAM_BOUNDS_MS.findIndex(bound => duration <= bound);
+    histogram[index < 0 ? HISTOGRAM_BOUNDS_MS.length : index]++;
+  }
+  function holderSnapshot() {
+    return holder ? { operationClass: holder.operationClass, heldMs: Math.max(0, now() - holder.startedAt) } : null;
+  }
+  function recordEvent(reason, key, queueWaitMs, operationHoldMs = 0) {
+    const category = keyClass(key), delay = eventLoopDelayMs();
+    if (events.length === EVENT_LIMIT) eventsLost++;
+    events[eventCursor] = { at: new Date().toISOString(), kind: reason === 'slow' ? 'slow' : 'rejected', reason,
+      keyClass: category, operationClass: `${category}_write`, queueWaitMs, operationHoldMs,
+      holder: holderSnapshot(), eventLoopDelayMs: Number.isFinite(delay) && delay >= 0 ? delay : null };
+    eventCursor = (eventCursor + 1) % EVENT_LIMIT;
+  }
+  function finish(job) {
+    const duration = Math.max(0, now() - holder.startedAt);
+    observe(hold, duration);
+    if (duration >= SLOW_MS || job.queueWaitMs >= SLOW_MS) recordEvent('slow', job.key, job.queueWaitMs, duration);
+    holder = null;
+  }
+  function reject(reason, key) {
+    recordEvent(reason, key, 0);
+    return Promise.reject(failure(reason));
+  }
   const failure = reason => {
     counts[reason]++;
     return Object.assign(new Error('服務忙碌，請稍後再試'), {
-      code: 'DB_QUEUE_FULL', statusCode: 503, retryAfter: 1, databaseWriteNotStarted: true,
+      code: 'DB_QUEUE_FULL', statusCode: 503, retryAfter: 1, databaseWriteNotStarted: true, reason,
     });
   };
   function remove(job) {
@@ -36,6 +75,11 @@ export function createDatabaseWriteAdmission({ now = () => performance.now(), me
     return true;
   }
   function expire(job) {
+    if (waiting.has(job)) {
+      const duration = Math.max(0, now() - job.queuedAt);
+      observe(queueWait, duration);
+      recordEvent('expired', job.key, duration);
+    }
     if (remove(job)) job.reject(failure('expired'));
   }
   function drain() {
@@ -47,6 +91,9 @@ export function createDatabaseWriteAdmission({ now = () => performance.now(), me
     remove(job);
     active++;
     job.lease.active = true;
+    job.queueWaitMs = Math.max(0, now() - job.queuedAt);
+    observe(queueWait, job.queueWaitMs);
+    holder = { operationClass: `${keyClass(job.key)}_write`, startedAt: now() };
     counts.started++;
     // Clear the waiting timer before dispatch. Once started, only the actual
     // outcome releases the slot; a deadline cannot claim a sent SQL was refused.
@@ -56,18 +103,19 @@ export function createDatabaseWriteAdmission({ now = () => performance.now(), me
     }, error => {
       counts.failed++;
       job.reject(error);
-    }).finally(() => { job.lease.active = false; active--; drain(); });
+    }).finally(() => { finish(job); job.lease.active = false; active--; drain(); });
   }
   function run(key, operation) {
     // A logical account write may contain several SQL calls. They belong to
     // its already-started slot; rejecting a necessary continuation is unsafe.
     if (execution.getStore()?.active) return Promise.resolve().then(operation);
-    if (active + waiting.size >= DATABASE_WRITE_LIMITS.total) return Promise.reject(failure('full'));
-    if (key !== null && (perKey.get(key) ?? 0) >= DATABASE_WRITE_LIMITS.waitingPerKey) return Promise.reject(failure('keyed'));
+    if (active + waiting.size >= DATABASE_WRITE_LIMITS.total) return reject('full', key);
+    if (key !== null && (perKey.get(key) ?? 0) >= DATABASE_WRITE_LIMITS.waitingPerKey) return reject('keyed', key);
     return new Promise((resolve, reject) => {
       const lease = { active: false };
-      const job = { key, lease, operation: AsyncResource.bind(() => execution.run(lease, operation)), resolve, reject,
-        deadline: now() + DATABASE_WRITE_LIMITS.startWithinMs, timer: null };
+      const queuedAt = now();
+      const job = { key, lease, operation: AsyncResource.bind(() => execution.run(lease, operation)), resolve, reject, queuedAt,
+        deadline: queuedAt + DATABASE_WRITE_LIMITS.startWithinMs, timer: null };
       waiting.set(job, true);
       perKey.set(key, (perKey.get(key) ?? 0) + 1);
       counts.admitted++;
@@ -76,5 +124,10 @@ export function createDatabaseWriteAdmission({ now = () => performance.now(), me
       drain();
     });
   }
-  return Object.freeze({ run, stats: () => ({ ...counts, active, waiting: waiting.size, keys: perKey.size }) });
+  const histogram = counts => ({ boundsMs: [...HISTOGRAM_BOUNDS_MS], counts: [...counts] });
+  return Object.freeze({ run, stats: () => ({ ...counts, active, waiting: waiting.size, keys: perKey.size,
+    observability: { eventLimit: EVENT_LIMIT, slowThresholdMs: SLOW_MS, eventsLost,
+      queueWaitMs: histogram(queueWait), operationHoldMs: histogram(hold),
+      recentEvents: [...events.slice(eventCursor), ...events.slice(0, eventCursor)].map(event => ({ ...event,
+        holder: event.holder && { ...event.holder } })), holder: holderSnapshot() } }) });
 }

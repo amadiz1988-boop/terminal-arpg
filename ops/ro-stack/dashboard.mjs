@@ -1166,7 +1166,8 @@ const databaseMetrics = {
   rates: newRateBuckets(),
   latencies: [],
 };
-const databaseWriteAdmission = createDatabaseWriteAdmission({ metrics: databaseMetrics });
+const databaseWriteAdmission = createDatabaseWriteAdmission({ metrics: databaseMetrics,
+  eventLoopDelayMs: () => eventLoopLagSummary().maxMs });
 
 function escapeSql(value) {
   return String(value).replaceAll('\\', '\\\\').replaceAll("'", "''");

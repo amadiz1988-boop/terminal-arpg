@@ -5,6 +5,12 @@ import { freemem } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 const cases = [
+  ['expired-reason-is-full', 'databaseWriteNotStarted: true, reason,',
+    "databaseWriteNotStarted: true, reason: reason === 'expired' ? 'full' : reason,"],
+  ['remove-event-ring-bound', 'eventCursor = (eventCursor + 1) % EVENT_LIMIT;', 'eventCursor++;'],
+  ['remove-refusal-event-call', 'recordEvent(reason, key, 0);', ''],
+  ['remove-expired-event-call', "recordEvent('expired', job.key, duration);", ''],
+  ['remove-slow-event-call', "recordEvent('slow', job.key, job.queueWaitMs, duration);", ';'],
   ['remove-total-limit', 'if (active + waiting.size >= DATABASE_WRITE_LIMITS.total)', 'if (false)'],
   ['reject-started-write', 'Promise.resolve().then(job.operation).then(value => {',
     "job.timer = setTimeout(() => job.reject(failure('expired')), DATABASE_WRITE_LIMITS.startWithinMs);\n    Promise.resolve().then(job.operation).then(value => {"],
