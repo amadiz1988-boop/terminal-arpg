@@ -13,6 +13,19 @@ async function composed() {
   return p;
 }
 const body = p => heroSprites(p).find(s => s.source.includes('/body-'));
+for(const [amo,step] of [[180,30],[60,10]])test(`Native speed reaches showcase frames (${amo}ms attack)`,{timeout:10000},async () => {
+  const p=await composed();p.eye().open(false);await settle();p.send({amo});await p.step(300);
+  assert.equal(body(p).sx,0);
+  await p.step(step-1);assert.equal(body(p).sx,0);
+  // RBL Entity.js:642: attackMT / default attackMotion 6, not the atlas's 100ms delay.
+  await p.step(1);assert.equal(body(p).sx,96);
+  await p.step(step);assert.equal(body(p).sx,192);
+});
+test('zero speed on offhand keeps the authored ACT delay',{timeout:10000},async () => {
+  const p=await composed();p.eye().open(false);await settle();p.send({amo:180,dmg2:20});await p.step(300);
+  await p.step(99);assert.equal(body(p).sx,0);
+  await p.step(1);assert.equal(body(p).sx,96);
+});
 test('actual app public composition: null look uses showcase attack and shared hit schedule', {timeout:10000}, async () => {
   const p=await composed();
   assert.equal(p.subscriptions(),0);assert.equal(p.preparations(),0);
