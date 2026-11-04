@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const actors = 'odin-entities.js', core = 'rift-core.js';
 const mutants = [
-  ['delete applySightEvent call line', core, '      else cues.push(...applySightEvent(store, item.event));', ''],
+  ['delete applySightEvent call line', core, '        cues.push(...applySightEvent(store, item.event));', ''],
   ['base keeps old scene', actors, '    reset();\n    map = frame.map;', '    map = frame.map;'],
   ['in replaces instead of updating', actors, 'let entity = active.get(event.id);', 'let entity;'],
   ['out drops corpse', actors, 'if (event.why > 1) return;', 'if (event.why > 0) return;'],
@@ -27,9 +27,13 @@ const mutants = [
   ['PC corpse retained on reentry', actors, "if (old.id === event.id && old.kd === 'pc') retired.delete(old);", 'if (false) retired.delete(old);'],
   ['changed class keeps transient state', actors, 'entity.kd !== event.kd || entity.cls !== event.cls', 'entity.kd !== event.kd'],
   ['use misdirected to caster', actors, 'const recipient = active.get(event.t);', 'const recipient = active.get(event.t) ?? entity;'],
-  ['expanded cue cap bypassed', core, '      if (overBudget()) break;', ''],
-  ['ready cues excluded from cap', core, 'pending.length + cues.length + ready.length', 'pending.length + cues.length'],
-  ['overflow loss unreported', core, 'lost += size;', ''],
+  ['expanded cue cap bypassed', core, '      if (overBudget()) break;', '', [
+    ['required > maxQueued - pending.length - cues.length - ready.length', 'false']]],
+  ['ready cues excluded from cap', core, 'const size = pending.length + cues.length + ready.length;', 'const size = pending.length + cues.length;', [
+    ['frame.ev.length + pending.length + cues.length + ready.length > maxQueued', 'frame.ev.length + pending.length + cues.length > maxQueued'],
+    ['required > maxQueued - pending.length - cues.length - ready.length', 'required > maxQueued - pending.length - cues.length']]],
+  ['overflow loss unreported', core, 'lost += size;', '', [
+    ['lost += count + pending.length + cues.length + ready.length;', '']]],
   ['unit ignored', actors, 'units.set(event.id, { ...event });', ''],
   ['unitdel ignored', actors, 'units.delete(event.id);', ''],
   ['cast ignored', actors, 'entity.cast = { ...event };', ''],
@@ -44,6 +48,17 @@ const mutants = [
   ['recovery ignored', actors, 'recovery = { ...event };', ''],
   ['hp ignored', actors, 'entity.hp = event.hp; entity.mhp = event.mhp;', ''],
   ['look ignored', actors, 'entity.look = [...event.look];', ''],
+  ['R1 wall clock reorders lane', core,
+    '// Native lane order is authoritative; at gates presentation, never reorders state.',
+    'pending.sort((a, b) => a.at - b.at);'],
+  ['R2 required fields unchecked', actors,
+    '!Number.isFinite(event.at) || !fields[event.e].every(key => Number.isSafeInteger(event[key]))',
+    '!Number.isFinite(event.at)'],
+  ['R3 Native int16 div limit removed', actors, 'event.div < -32768 || event.div > 32767', 'false'],
+  ['R3 direct expansion budget removed', actors, 'required > 4096', 'false'],
+  ['R4 unknown event silently acknowledged', actors,
+    "if (typeof event.e !== 'string' || !Object.hasOwn(fields, event.e)) return 'unknown_event';",
+    "if (typeof event.e !== 'string' || !Object.hasOwn(fields, event.e)) return null;"],
 ];
 function run(mutation) {
   assert.ok(freemem() >= 4 * 2 ** 30, 'at least 4 GiB free before child');
@@ -52,10 +67,13 @@ function run(mutation) {
     registerHooks({load(url, context, next) {
       const result = next(url, context);
       if (!url.endsWith('/${mutation[1]}')) return result;
-      const source = String(result.source).replaceAll('\\r\\n', '\\n');
-      const from = ${JSON.stringify(mutation[2])};
-      if (source.split(from).length !== 2) throw Error('mutation anchor drift');
-      return {...result, source: source.replace(from, () => ${JSON.stringify(mutation[3])})};
+      let source = String(result.source).replaceAll('\\r\\n', '\\n');
+      const changes = ${JSON.stringify([[mutation[2], mutation[3]], ...(mutation[4] ?? [])])};
+      for (const [from, to] of changes) {
+        if (source.split(from).length !== 2) throw Error('mutation anchor drift');
+        source = source.replace(from, () => to);
+      }
+      return {...result, source};
     }});` : '';
   return spawnSync(process.execPath, ['--max-old-space-size=1024',
     ...(preload ? ['--import', 'data:text/javascript;base64,' + Buffer.from(preload).toString('base64')] : []),

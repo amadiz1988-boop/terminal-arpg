@@ -111,9 +111,9 @@ const stateCases = [
 for (const [event, read, expected] of stateCases) {
   test(`sight ${String(event.e)}${event.on === 0 ? ' off' : ''} saves authoritative state without inventing HP`, () => {
     const store = populated();
-    applySightEvent(store, { e: 'cast', at: 1000, s: 2, sk: 1 });
+    applySightEvent(store, { e: 'cast', at: 1000, s: 2, t: 1, x: 0, y: 0, sk: 1, ms: 600, el: 0 });
     applySightEvent(store, { e: 'sc', at: 1000, id: 2, type: 5, on: 1 });
-    applySightEvent(store, { e: 'unit', at: 1000, id: 2, kind: 1 });
+    applySightEvent(store, { e: 'unit', at: 1000, id: 2, kind: 1, x: 0, y: 0, src: 1 });
     applySightEvent(store, { at: 1100, ...event });
     assert.deepEqual(read(store), expected);
     assert.equal(store.get(2).cls, 1002, 'unit IDs are not actor IDs');
@@ -124,7 +124,7 @@ for (const [event, read, expected] of stateCases) {
 test('base clears actors, corpses, units, recovery and pending cues; end clears scene', () => {
   const timeline = createTimeline();
   timeline.ingest(base());
-  timeline.ingest({ ...base(), k: 'ev', ss: 1, ev: [unit(), attack(), { e: 'unit', id: 7, at: 1000 }] });
+  timeline.ingest({ ...base(), k: 'ev', ss: 1, ev: [unit(), attack(), { e: 'unit', id: 7, at: 1000, kind: 1, x: 0, y: 0, src: 1 }] });
   timeline.advance(1300);
   timeline.ingest(base({ why: 'MAP', ts: 1100, map: 'geffen' }));
   assert.equal(timeline.view(1200).map, 'prontera');
@@ -196,7 +196,7 @@ test('reappearing PC replaces its permanent corpse; reused kind/class clears tra
   applySightEvent(s, { e: 'out', id: 1, why: 1, at: 1100 });
   applySightEvent(s, { ...unit(1, 'pc'), at: 1200 });
   assert.equal(s.values(1300).filter(e => e.id === 1).length, 1);
-  applySightEvent(s, { e: 'cast', s: 2, at: 1100, sk: 28 });
+  applySightEvent(s, { e: 'cast', s: 2, at: 1100, sk: 28, t: 1, x: 0, y: 0, ms: 600, el: 0 });
   applySightEvent(s, { ...unit(), cls: 1113, at: 1200 });
   assert.equal(s.get(2).cast, undefined);
 });
@@ -252,6 +252,94 @@ test('undrained ready cues count against the same queue cap', () => {
   assert.equal(t.ingest({ ...base(), k: 'ev', ss: 2, ev: [unit(3), unit(4)] }), false);
   assert.equal(t.view(2000).blocked, true);
   assert.ok(t.view(2000).lost >= 5);
+});
+
+test('R1 base barrier precedes earlier capture times and ev preserves non-monotone at order', () => {
+  const t = createTimeline({ delayMs: 0 });
+  assert.equal(t.ingest(base({ ts: 1100 })), true);
+  assert.equal(t.ingest({ ...base(), k: 'ev', ss: 1, ts: 1110,
+    ev: [{ ...unit(), at: 1090 }, { e: 'hp', id: 2, hp: 7, mhp: 10, at: 1089 }] }), true);
+  assert.deepEqual(t.view(1099).entities, [], 'base remains a presentation barrier');
+  const view = t.view(1200);
+  assert.deepEqual(view.entities.map(e => e.id), [1, 2]);
+  assert.equal(view.entities.find(e => e.id === 2)?.hp, 7);
+  const u = createTimeline({ delayMs: 0 });
+  u.ingest(base()); u.view(1000);
+  u.ingest({ ...base(), k: 'ev', ss: 1, ev: [{ ...unit(), at: 1050 },
+    { e: 'hp', id: 2, hp: 7, mhp: 10, at: 1049 }] });
+  assert.equal(u.view(1200).entities.find(e => e.id === 2)?.hp, 7);
+});
+
+test('R2 typed boundaries reject malformed rows for every event kind without throwing', () => {
+  const valid = [unit(), attack(), { e: 'skl', at: 1000, s: 2, t: 1, amo: 432, dmo: 288, dmg: 37, div: 1, ty: 8, sk: 28, lv: 1 },
+    { e: 'out', id: 2, why: 0, at: 1000 },
+    { e: 'mv', id: 2, fx: 0, fy: 0, tx: 2, ty: 2, t0: 1000, at: 1000 },
+    { e: 'stop', id: 2, x: 0, y: 0, at: 1000 },
+    ...stateCases.map(([event]) => ({ ...event, at: 1000 }))];
+  for (const event of valid) {
+    for (const field of Object.keys(event).filter(k => !['nm', 'e', 'at'].includes(k) && !(event.e === 'sc' && k === 'ms'))) {
+      const malformed = { ...event }; delete malformed[field];
+      const s = populated(), t = createTimeline({ delayMs: 0 });
+      // in's look/hp/mhp/name are optional, all fields used here are required.
+      t.ingest(base()); t.view(1000);
+      assert.doesNotThrow(() => applySightEvent(s, malformed));
+      assert.equal(s.diagnostics.rejected, 1, `${event.e}.${field} direct rejection`);
+      assert.doesNotThrow(() => assert.equal(t.ingest({ ...base(), k: 'ev', ss: 1, ev: [malformed] }), false));
+      assert.equal(t.view(1200).blocked, true);
+      assert.ok(t.view(1200).lost > 0);
+    }
+  }
+  for (const event of [null, {}, { e: 'look', id: 1, at: 1100 },
+    { e: 'look', id: 1, at: 1100, look: [1] }, { ...unit(), spd: NaN },
+    { ...unit(), w: { tx: 1, ty: 1 } }, { ...attack(), div: 1.5 }]) {
+    const s = populated(), t = createTimeline({ delayMs: 0 });
+    t.ingest(base()); t.view(1000);
+    assert.doesNotThrow(() => applySightEvent(s, event));
+    assert.equal(s.diagnostics.rejected, 1);
+    assert.doesNotThrow(() => assert.equal(t.ingest({ ...base(), k: 'ev', ss: 1, ev: [event] }), false));
+    const view = t.view(1200);
+    assert.equal(view.blocked, true); assert.ok(view.lost > 0);
+    assert.equal(view.diagnostics.rejected, 1);
+  }
+  const t = createTimeline();
+  assert.equal(t.ingest(base({ self: { id: 1 } })), false, 'base.self uses the same typed validation');
+});
+
+test('R3 div and shared cue budgets reject before expansion, including the public 100000-hit probe', () => {
+  for (const div of [100000, 32768, 32767]) {
+    const t = createTimeline({ delayMs: 0, maxQueued: 4 });
+    t.ingest(base()); t.view(1000);
+    assert.equal(t.ingest({ ...base(), k: 'ev', ss: 1, ev: [unit(),
+      { ...attack({ div, ty: 8 }), e: 'skl', sk: 28, lv: 1 }] }), true);
+    assert.doesNotThrow(() => assert.deepEqual(t.due(1200), []));
+    const view = t.view(1200);
+    assert.equal(view.blocked, true); assert.ok(view.lost > 0);
+    assert.equal(view.diagnostics.lastReason, div > 32767 ? 'attack_div' : 'expansion_budget');
+    const s = populated();
+    assert.equal(applySightEvent(s, { ...attack({ div, ty: 8 }), e: 'skl', sk: 28, lv: 1 }).length, 0);
+    assert.equal(s.diagnostics.rejected, 1, 'direct consumer also has a bounded planner');
+    assert.equal(s.get(2).motion, undefined, 'no partial mutation before budget rejection');
+  }
+  const t = createTimeline({ delayMs: 0, maxQueued: Number.MAX_SAFE_INTEGER });
+  t.ingest(base()); t.view(1000);
+  assert.equal(t.ingest({ ...base(), k: 'ev', ss: 1, ev: Array.from({ length: 4097 }, (_, i) => unit(i + 2)) }), false);
+  assert.equal(t.view(1200).blocked, true, 'configuration cannot remove the hard ceiling');
+});
+
+test('R4 unknown typed events have observable rejection; unknown envelopes retain their old behavior', () => {
+  const t = createTimeline({ delayMs: 0 }), s = populated();
+  t.ingest(base()); t.view(1000);
+  assert.equal(t.ingest({ ...base(), k: 'future', ss: 1 }), false);
+  assert.equal(t.view(1200).blocked, false, 'unknown envelope does not poison the lane');
+  assert.equal(t.ingest({ ...base(), k: 'ev', ss: 1, ev: [{ e: 'future_unknown', id: 1, at: 1100 }] }), false);
+  assert.equal(t.view(1200).diagnostics.lastReason, 'unknown_event');
+  assert.equal(t.view(1200).diagnostics.rejected, 1);
+  assert.ok(t.view(1200).lost > 0);
+  assert.doesNotThrow(() => applySightEvent(s, { e: 'future_unknown', id: 1, at: 1100 }));
+  assert.equal(s.diagnostics.lastReason, 'unknown_event');
+  assert.equal(s.diagnostics.rejected, 1);
+  assert.equal(t.ingest(base()), true);
+  assert.equal(t.view(1200).blocked, false);
 });
 
 test('server clock preserves minimum-offset calibration and bounded recent window', () => {
