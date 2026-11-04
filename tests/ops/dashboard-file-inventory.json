@@ -77,6 +77,7 @@
   },
   { "path": "appearance-raw-binary.mjs", "kind": "前端需要" },
   { "path": "appearance-raw-loader.mjs", "kind": "前端需要" },
+  { "path": "appearance-raw-program.mjs", "kind": "前端需要" },
   { "path": "appearance-raw-runtime.mjs", "kind": "前端需要" },
   { "path": "appearance-raw-schema.mjs", "kind": "前端需要" },
   { "path": "appearance-raw-worker.mjs", "kind": "前端需要" },

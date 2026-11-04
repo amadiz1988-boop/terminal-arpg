@@ -4,7 +4,8 @@ const fixture=new URL('./fixtures/appearance-raw-browser-case.mjs',import.meta.u
 const actorFixture=new URL('./fixtures/appearance-raw-actor-case.mjs',import.meta.url).href;
 const workerTest=new URL('./appearance-raw-worker.test.ts',import.meta.url).href;
 const moduleUrl=(name:string)=>new URL('../../ops/ro-stack/dashboard/appearance-raw-'+name+'.mjs',import.meta.url).href;
-// DESIGN §6.5, exactly 23 behavior mutants. Product sources are never written.
+// DESIGN §6.5's 23 behavior mutants plus in-flight ownership regression.
+// Product sources are never written.
 // Pixel cases execute the same real Worker/all-frame independent oracle as CI.
 const mutations=[
   ['01 draw sends RPC','loader','if(destroyed||!visible||!current?.current)return false;','loader.readyPalettes().catch(()=>{});if(destroyed||!visible||!current?.current)return false;','actorAssertions'],
@@ -30,8 +31,9 @@ const mutations=[
   ['21 late disposed bitmap leaks F2','loader','for(const page of value?.pages??[])page.image?.close?.();','void value;','lateAssertions'],
   ['22 duplicate preparation is not coalesced','loader','if(row){row.unusedAt=now();return row.promise;}','if(false){row.unusedAt=now();return row.promise;}','sharingAssertions'],
   ['23 loosen decoded binary caps F5','binary','bytes.length <= RAW_DECODED_LIMITS[type]','bytes.length <= RAW_DECODED_LIMITS[type]*2','r6F5Assertions'],
+  ['24 in-flight shared page is not pinned','loader','for(const page of borrowed)page.refs++;','for(const page of borrowed)void page;','inFlightSharingAssertions'],
 ];
-const baseline=['browserAssertions','skipAssertions','programAssertions','r6F1Assertions','r6F3Assertions','r6F4Assertions','r6F5Assertions','actorAssertions','lifecycleAssertions','sharingAssertions','lateAssertions','pressureAssertions','initAssertions'];
+const baseline=['browserAssertions','skipAssertions','programAssertions','r6F1Assertions','r6F3Assertions','r6F4Assertions','r6F5Assertions','actorAssertions','lifecycleAssertions','sharingAssertions','inFlightSharingAssertions','lateAssertions','pressureAssertions','initAssertions'];
 for(const [name,module,from,to,probe] of [['baseline','','','',''],...mutations])it(`raw R7 registerHooks ${name}`,()=>{
   const script=`import assert from 'node:assert/strict';import {registerHooks,stripTypeScriptTypes} from 'node:module';import {readFileSync} from 'node:fs';
   const target=${JSON.stringify(module?moduleUrl(module):'')},from=${JSON.stringify(from)},to=${JSON.stringify(to)},testUrl=${JSON.stringify(workerTest)};

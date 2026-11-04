@@ -23,6 +23,7 @@ const browserFiles = [
   "appearance-paperdoll.mjs",
   "appearance-raw-binary.mjs",
   "appearance-raw-loader.mjs",
+  "appearance-raw-program.mjs",
   "appearance-raw-runtime.mjs",
   "appearance-raw-schema.mjs",
   "appearance-raw-worker.mjs",

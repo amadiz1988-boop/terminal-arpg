@@ -79,6 +79,8 @@ P-RETIRE 尚待處理的 2 條路由（`/api/combat-snapshot`、`GET /api/auctio
 
 `UNTRIAGED` 已清零（GUARD＋，2026-10-20）：每列都有 F 編號、P-xxx 或 UI，`LIMITS.untriagedMax` 為 0，新增列填 `UNTRIAGED` 一律紅。多路由合一的列（item-action、ownership/commands、quest-runtime／assassin-quest、social、worldtree 樣板）只能填一個 F，填的是主要那個；逐動作的 F 對照由 PK-TT 的指令表負責（見下節）。本表的 native 列來自 Native `origin/main`（sha 見 JSON 的 `native`）。
 
+A0 raw 的 R7 已退休逐格合成 scene／lease 與換動作補貨的 postTask／MessageChannel，改為換裝／進場時準備檔級分頁圖集與繪製程式；換動作、方向、格號只查整數表，不發 RPC。`P-A0-APPEARANCE` 保留 Worker 收訊、不可變素材下載與串流讀取，並精確登記 loader 每 10 秒的 `collect()`：只回收閒置至少 30 秒、無引用且未載入中的外觀及無引用圖集，每輪最多 5 筆，純記憶體清理、不讀網路／遊戲狀態；記憶體壓力下可先釋放選用的頭部合併圖集，dispose 清除計時器並釋放資源。
+
 ## #276 權限包裝產生的 route（#294 刪 supply-cycle、P-ASYNC-Q 刪 status-point 後剩 6 列）（R10 對齊，2026-10-20）
 
 #276 把 `dashboard.mjs` 的 handler 呼叫包進 `withLegacyHandlerNativeWaitPermit(site, branch, name, fn)`；第 2 參數 `branch` 是分支脈絡字串（由 `scripts/handler-native-wait-ast.mjs` 產生、截斷到固定長度），內含像 `url.pathname==='/api/con` 的片段。靜態層的 `API_LITERAL`（`check-flow-registry.mjs`）看到「引號＋/api/…＋引號」就當 route 字面值，所以這些被截斷的字串各產生一列 `ANY /api/xxx…`。守門設計不改、不加例外，照規定登記：6 列都登在 `entries`（`flow` 取該路由原本的 F 編號，`src` 欄寫程式出處）：

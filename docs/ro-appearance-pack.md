@@ -80,53 +80,46 @@ provenance：驗收 CLI 的 `build-report.json` 的 `sources[]` 每列有 `origi
 
 韓版補件的覆蓋範圍要跟著職業身份全集走：職業專屬披風 ACT（`로브/<披風名>/<性別>/<職業>_<性別>.act`）只有該職業鍵被列入需求時才會被拆出。身份全集擴充後，用同一支產生器（`--jobs <身份全集> --second-source <韓版根>`）重產 inventory，列出 `robe` 記錄 `complete:false` 且缺件路徑存在於韓版 GRF 目錄表者，以 GRF 讀序（`new.grf` 先於 `data.grf`）逐檔 zlib 解到 `<韓版根>/<utf8_path>` 並追加 `MANIFEST.csv`（sha256 重算）；GRF 沒有的不補、不畫替代圖，維持 `MISSING_SOURCE`。
 
-## R3 raw 原檔與 S10 API
+## R7 raw 原檔與換裝準備 API（尚未接 S10）
 
 此為新增實作介面，**不代表私有全量生成／真素材效能／實機驗收已完成**。root v3 保留 v2 的 legacy refs、profile、sex-specific hairMap，另加 `raw` shard descriptors。舊 root／shard／obj 不改 bytes；原廠 SPR／ACT／PAL 各存 `raw/<原始SHA256前16hex>.<spr|act|pal>.br`，不預烘新動作、不提供 identity 副本。一般 encoded ≤256 KiB；只容許 schema 內四個已核 SPR SHA 至512 KiB，超限四個 head SPR 延後、不寫 entry。完整新樹 ≤80,000檔／1 GiB，單 shard ≤8 KiB、root ≤16 KiB、首畫索引 ≤64 KiB、producer RSS ≤1.5 GiB；與舊 RAP1 預算分支分開驗證，不更改舊限制。
 
 `node scripts/build-ro-appearance.mjs --raw-v3 --store <舊store> --base-root <v2 root相對路徑> --out <repo外新store> --inventory <G1 inventory> --raw <主來源根> --raw-kr <補件根> --plan <核准plan.json> --capacity <raw容量JSON> --upstream <固定roBrowser快照>`。正式大量輸出前須另過 storage-budget-guard；該 CLI 本身不授權部署。來源按 G1 precedence／WeaponJobTable 完整目錄及 stem 選取，非 item ID／掃描覆寫。Node `readAppearance` 預設驗 v3 raw；`raw:false` 明確只讀 legacy，`rawShardRels` 與 legacy `shardRels` 各自選取。`readRawAppearance`／`resolveRawAsset` 提供原始 bytes 驗證介面。
 
 ```js
-import { createRawAppearanceLoader } from './appearance-raw-loader.mjs';
-// 每個 browser 共用一個 loader；所有角色共用這個 worker／96 MiB 帳。
+import { createRawAppearanceLoader, createRawAppearanceActor } from './appearance-raw-loader.mjs';
+// 所有角色共用一個 worker／96 MiB 帳；不要每角色建立 loader。
 const loader = createRawAppearanceLoader({ rootUrl });
-const scene = await loader.scene({
+const actor = createRawAppearanceActor({ loader, ctx });
+// 只在換裝／進場、rAF 之外呼叫；此處不接戰鬥狀態或 S10。
+await actor.prepare({
   appearanceHash: '0123456789abcdef',
-  action: 'ATTACK1', dir: 0, frame: 0,
   parts: [{ role: 'body', need: { kind: 'body', job: 'novice', sex: 'male', color: 0 } }],
 });
-try {
-  // image 已合成；bounds 是相對原點的 left/top/right/bottom。
-  ctx.drawImage(scene.image, scene.bounds.left, scene.bounds.top);
-  // commands 是按深度排序的各層 ImageBitmap／transform；frames 含 count/anchor/interval。
-} finally {
-  await loader.release(scene); // 關閉 composite／layer bitmaps，歸還同一 ledger。
-}
+// 第一段部件圖集已可畫；選擇性等待頭部最佳化及相關 PAL 更新。
+await actor.settled();
+requestAnimationFrame(() => {
+  ctx.clearRect(0, 0, canvas.width, canvas.height); // 多角色也只清一次
+  actor.update({ action: 'ATTACK1', dir: 0, frame }); // 同步 boolean
+  actor.draw({ x, y }); // 同步 boolean；沒有可用外觀或隱藏時 false
+});
+// 換裝完成前保留舊外觀；不用時同步釋放 actor ownership。
+actor.destroy();
 loader.dispose();
 ```
 
-每幀畫面用 actor，不要每幀呼叫 `loader.scene`：
+快取單位是整個 SPR／PAL／tint variant 的分頁圖集，不是角色×動作×方向×格的合成圖。worker 在換裝時一次展開所有動作、方向、格與各部件 clamp，產生 typed-array 繪製程式；先交未合併部件頁，再對可無損合併的相鄰頭部層產生依方向分組的頁並原子切換。武器等非頭部層會中斷合併；半透明、任意角或非整數格點的頭部保留原層，避免 Canvas 量化差異。`update`／`draw` 不發 RPC、不排程、不使用 Map 或建立回傳物件，僅整數索引與 `drawImage`。已移除 scene／scenes、prefetch、lease 與 `createRawAppearanceScene`；換裝錯誤從 prepare／settled 的 Promise 回報，不在每幀重試。
 
-```js
-import { createRawAppearanceActor } from './appearance-raw-loader.mjs';
-// 每個外觀一個 actor，共用同一個 loader。update／draw 都是同步，不等 worker。
-const actor = createRawAppearanceActor({ loader, ctx, parts, appearanceHash });
-requestAnimationFrame(() => {
-  ctx.clearRect(0, 0, canvas.width, canvas.height); // 整張畫布每幀清一次
-  const { hit, count, error } = actor.update({ action: 'ATTACK1', dir: 0, frame });
-  actor.draw({ x, y }); // 回傳 false 表示這個 actor 還沒有任何一格可畫
-});
-await actor.destroy();
-```
+ACT 邊界照原廠 `Loaders/Action.js`：動作數不設上限，宣告數量 × 每筆最小 4 bytes 不得超過剩餘 bytes。圖層照 `Renderer/Entity/EntityRender.js:1066–1092`：index<0 或 SPR 沒有該格時跳過該層、其他層照畫；`-1` 以外的跳過數記在 `inspectRawAct().skippedLayers` 與 worker buildLook 的 skippedLayers。
 
-合成圖以 (action,dir,frame) 快取在主執行緒；第一次要某個 action 時，要求的那格立刻單獨送 worker，其餘每 3 格一批預取（`loader.scenes`，一批一則回覆）；同一個 loader 同時只有一批預取在 worker 排隊，新動作的第一格最多排在一批後面。沒拿到時 `hit:false`、畫面保留上一格；缺件在 `error` 回報且不每幀重試。預設留 4 組 action，淘汰整組只送一則 release，且排在瀏覽器閒置時做，不佔畫格。lease 記在 worker 同一本 96 MiB 帳。`loader.scene` 與 `createRawAppearanceScene` 每次都是 worker 來回，只給預覽／單張用。
-
-ACT 邊界照原廠 `Loaders/Action.js`：動作數不設上限，宣告數量 × 每筆最小 4 bytes 不得超過剩餘 bytes。圖層照 `Renderer/Entity/EntityRender.js:1066–1092`：index<0 或 SPR 沒有該格時跳過該層、其他層照畫；`-1` 以外的跳過數記在 `inspectRawAct().skippedLayers`、`scene.skippedLayers`、`snapshot().skippedLayers`。
-
-支援 roles `body,hair,headTop,headMid,headBottom,robe,weapon,shield,weapon_trail`，各最多一個、body 必填。head* 的 need.kind=`head`；hair 的 id 是先經 root.hairMap[sex] 轉出的 physical style；robe 使用 job/sex/id；weapon／shield／weapon_trail 使用 job/sex/**exact upstream suffix name**，不是裝備 item ID。API 不自動建立 RAF、不接戰鬥狀態、不改 S10。可選 `createRawAppearanceScene({loader,canvas})` 提供 update/draw/destroy；其 draw 會清除 canvas，四角色同屏應由同一個呼叫端畫布先 clear 一次再畫四個 scene.image，不可連呼四個 controller.draw 冒充同屏。
+支援 roles `body,hair,headTop,headMid,headBottom,robe,weapon,shield,weapon_trail`，各最多一個、body 必填。head* 的 need.kind=`head`；hair 的 id 是先經 root.hairMap[sex] 轉出的 physical style；robe 使用 job/sex/id；weapon／shield／weapon_trail 使用 job/sex/**exact upstream suffix name**，不是裝備 item ID。API 不自動建立 RAF、不接戰鬥狀態、不改 S10。四角色同屏由呼叫端共用一張畫布、每幀先 clear 一次，再依序呼叫四個 actor.draw；actor 不自行清畫布。
 
 動作基底：`stand:0,walk:8,sit:16,PICKUP:24,attack:32,ATTACK1:40,HURT:48,FREEZE:56,DIE:64,FREEZE2:72,ATTACK2:80,ATTACK3:88,SKILL:96`。**attack:32 仍是 READYFIGHT，不是攻擊**。方向0–7，ACT action 依原廠 modulo，frame 依各層 authored count clamp。只有髮／頭飾做 main-anchor 校正；shield／robe 前後與 weapon_trail 照 EntityRender。
 
-worker 保留 indexed SPR，只轉用到的格。指定色的 PAL entry 缺少仍報 missing；PAL 未 ready／失敗時先用 SPR 內建盤（R3 規則，對照 ASSET-CONTRACT §3.3），成功後 revision 更新快取。`await loader.readyPalettes()` 回 revision/errors；snapshot 提供 paletteErrors、記憶體、cache/conversion 計數。raw source、metadata、lazy RGBA、合成、暫存 reservation、傳出 bitmap lease 在同一本 ≤96 MiB LRU，LRU 到 95%（`evictAtBytes`）就開始淘汰，最後 5% 只留給 pinned 工作（例如下載時預留的 24 MiB）；不是多個 loader 或 legacy loader 的全域共享帳，禁止每角色各建一個 loader。scene 釋放後不可再使用其 images。
+worker 只在換裝準備時解 SPR／ACT、套盤與建立圖集。指定色的 PAL entry 缺少仍報 missing；PAL 未 ready／失敗時先用 SPR 內建盤（R3 規則，對照 ASSET-CONTRACT §3.3），完成後只重建受影響外觀，不擋其他外觀。每批像素綁定其實際 palette snapshot revision，不把 await 期間到達的新版冒標到舊像素。`await loader.readyPalettes(keys)` 可等指定依賴並回 revision/errors；一般呼叫端用 actor.settled() 等自身外觀。
+
+圖集普通頁為 512×512 RGBA（1 MiB），超尺寸單一 cell 可用獨占 exact-size 頁；部件頁按 SPR hash／PAL／tint variant 共用並記 refcount，選擇性頭部合併頁每外觀最多 6 MiB。主緒在發 build RPC 前 reserve worker 上限（最多 48 MiB），回覆時 settle 成實際頁／程式 bytes；worker 下載、解碼、metadata、暫存面與圖集也在該 reservation 內，另有有界 PAL allowance。主緒總 ledger ≤96 MiB，snapshot 回報 totalBytes／peakBytes／workerPeakBytes／looks／pages。每 10 秒在 rAF 外回收無 ownership 且閒置滿 30 秒的資源，每批最多 5 筆；不足先回收無人使用資源，再丟選擇性頭部合併，仍不足則拒絕新建，畫面使用中的部件頁不可回收。dispose／晚到 stage／重複頁均關閉不再擁有的 bitmap；不是多個 loader 或 legacy loader 的全域共享帳。
+
+原廠偏離：roBrowser 快取整檔 frame texture／palette；本實作以 worker 分頁圖集與 typed array 適配 Canvas2D、96 MiB 帳與自訂每幀關卡，另做有限且無損的相鄰頭部合併。這些不是原廠已有的實作。
 
 原廠固定快照 b6ee6af55cf9：`EntityAction.js:159–173`（13組）；`Sprite.js:49–168,357–415`（格式／像素／盤）；`Action.js:48–163`（格／層／錨點／間隔）；`Core/Client.js:357–372`（PAL）；`EntityRender.js:763–789,872–875`（fallback／方向／格／anchor）、`:327,379–515`（深度順序）。此處路徑分別位於 `src/Renderer/Entity/`、`src/Loaders/`、`src/Core/`。
