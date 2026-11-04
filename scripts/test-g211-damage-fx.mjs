@@ -9,9 +9,9 @@ const arc = [
   [1000, [8 / 3, -8 / 3, 2], 4 / 3, 1 / 3],
 ];
 const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-10, `${actual} != ${expected}`);
-for (const [name, effect, color] of [['damage', { type: 'damage' }, [1, 1, 1]], ['critical', { type: 'critical' }, [.9, .9, .15]],
-  ['incoming', { type: 'damage', enemy: true }, [1, 0, 0]], ['incoming critical', { type: 'critical', enemy: true }, [1, 0, 0]]]) {
-  test(`${String(name)}: three RBL arc samples`, () => {
+for (const { name, effect, color } of [{ name: 'damage', effect: { type: 'damage' }, color: [1, 1, 1] }, { name: 'critical', effect: { type: 'critical' }, color: [.9, .9, .15] },
+  { name: 'incoming', effect: { type: 'damage', enemy: true }, color: [1, 0, 0] }, { name: 'incoming critical', effect: { type: 'critical', enemy: true }, color: [1, 0, 0] }]) {
+  test(`${name}: three RBL arc samples`, () => {
     for (const [ms, position, scale, opacity] of arc) {
       const frame = damageFx(effect, ms);
       position.forEach((value, i) => close(frame.position[i], value));
