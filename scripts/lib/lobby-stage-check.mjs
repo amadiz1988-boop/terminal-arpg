@@ -260,7 +260,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
         l = await look();
         assert.equal(l.cutout.shown, true, label + id + ': the cutout is up at t=6.0');
         assert.equal(l.recede, true, label + id + ': the film steps back behind its cutout');
-        assert.equal(+l.scale, 0.97, label + id + ': set back to --breakout-recede-scale (0.97)');
+        assert.equal(+l.scale, 1, label + id + ': set back to --breakout-recede-scale (1)');
         assert.equal(l.filter, 'brightness(0.8)', label + id + ': darkened to --breakout-recede-brightness (0.8), never blurred');
         assert.ok(/drop-shadow/.test(l.cutout.shadow), label + id + ': the cutout has its soft shadow');
         assert.equal(l.cutout.scale, 'none', label + id + ': the cutout is not scaled down with the film');
@@ -487,8 +487,11 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
           assert.deepEqual(wrong, [], label + `class matches the video clock on all ${samples.length} frames of a loop`);
           assert.ok(samples.some(([t, on]) => on && t > 5 && t < 7.35) && samples.some(([t, on]) => !on && t < 4.9), label + 'the loop passed both phases');
           // A click on the stage plays the shock segment at once, and the UI steps back with it.
-          await page.evaluate(() => { const v = document.querySelector('.lobby-stage video'); v.pause(); v.currentTime = 1.0; });
+          await park(page, 1.0);
           await page.waitForFunction(() => !document.body.classList.contains('lobby-shock-back'));
+          // Install only after mount/native-loop checks: fake timers must not own login or rotation.
+          await page.clock.install({time: new Date(WEDNESDAY)});
+          await page.clock.fastForward(5001);
           await page.mouse.click(vp.width / 2, vp.height / 2);
           await page.waitForFunction(() => document.body.classList.contains('lobby-shock-back'), null, {timeout: 10000});
         }

@@ -20,11 +20,13 @@ export async function paintLobbyFrame(page, colour, selector = '.lobby-stage vid
 
 export async function checkListContrast(options = {}) {
   await withFolderLobby(async page => {
-    await openFolders(page);
     const list = page.locator('.lobby-list'), item = list.locator('.lobby-item:not([aria-current])').first();
-    const before = await list.boundingBox(), labels = await list.allTextContents();
+    let before, labels;
     for (const [background, colour] of [['#000000', 'rgb(255, 255, 255)'], ['#ffffff', 'rgb(28, 42, 58)'], ['#707070', 'rgb(255, 255, 255)']]) {
+      if (await list.isVisible()) await page.locator('.lobby-show').click();
       await paintLobbyFrame(page, background);
+      await openFolders(page);
+      before ??= await list.boundingBox(); labels ??= await list.allTextContents();
       assert.equal(await item.evaluate(node => getComputedStyle(node).color), colour, 'foreground on ' + background);
       const glyphs = await list.locator('.lobby-item-label,.lobby-item-now,.lobby-item-more,.lobby-back-arrow,.lobby-back-name').evaluateAll(nodes => nodes.map(node => {
         const style = getComputedStyle(node);
@@ -42,7 +44,10 @@ export async function checkListContrast(options = {}) {
     await page.locator('[data-group="culture:east"]').click();
     assert.equal(await list.locator('.lobby-item').first().evaluate(node => getComputedStyle(node).color), 'rgb(255, 255, 255)', 'character rows adapt');
     await page.locator('[data-lobby-back]').click();
+    await page.locator('.lobby-show').click();
     await paintLobbyFrame(page, '#ffffff');
+    await openFolders(page);
+    await page.locator('[data-group="guardians"]').click();
     await page.waitForFunction(() => getComputedStyle(document.querySelector('.lobby-back')).color === 'rgb(28, 42, 58)');
     await page.setViewportSize({width: 412, height: 915});
     assert.equal(await list.locator('.lobby-back').evaluate(node => getComputedStyle(node).color), 'rgb(28, 42, 58)');

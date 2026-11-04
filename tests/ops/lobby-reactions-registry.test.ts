@@ -231,10 +231,10 @@ describe('Draconia v4 and Dracolina in the list', () => {
     served[SINS_URL] = {weekdayTimezone: 'Asia/Taipei', timeline: TL, sins: [{weekday: 1, id: 'pride', name: '傲慢', video: 'films/a.mp4', poster: 'films/a.jpg', idleFocus: [0.5, 0.5], shockFocus: [0.5, 0.5]}]};
     expect((await (await registry()).listGroups(LIST)).map(group => group.id)).toEqual(['draconia', 'dracolina', 'sins']);
   });
-  it('the no-choice default is still v3, and Dracolina is not a default', async () => {
+  it('the no-choice default is v2, and Dracolina is not a default', async () => {
     const reg = await registry();
-    expect(REAL_LAYOUT.defaultShowcase).toBe('draconia:v3');
-    expect((await reg.pick('rotate'))!.id).toBe('draconia:v3');
+    expect(REAL_LAYOUT.defaultShowcase).toBe('draconia:v2');
+    expect((await reg.pick('rotate'))!.id).toBe('draconia:v2');
     delete (served[LAYOUT_URL] as Layout).defaultShowcase;
     expect((await (await registry()).pick('rotate'))?.id ?? null).toBeNull();   // no layout default, no weekday sin here: nothing, and in particular not Dracolina
   });

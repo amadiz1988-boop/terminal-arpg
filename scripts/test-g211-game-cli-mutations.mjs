@@ -16,6 +16,10 @@ const specs = [
   {id: 'session-identity', file: client, from: 'account?.characterId !== this.identity.charId', to: 'false', expect: 'CLI fails closed on old server or foreign session'},
   {id: 'closed-live-truth', file: client, from: 'const available = !this.closed &&', to: 'const available = true &&', expect: 'gap closes instead of accepting stale state'},
   {id: 'full-reset', file: client, from: "if (meta?.type === 'full' || meta?.type === 'gone') this.state = null;", to: '', expect: 'authoritative full clears omitted'},
+  {id: 'missing-skill-family', file: client, from: "new Set(['skill-family.js', 'state-delta.js', 'command-tracking.js', 'state-delta-commands.js'])",
+    to: "new Set(['state-delta.js', 'command-tracking.js', 'state-delta-commands.js'])", expect: 'CLI real skill full resolves baseline'},
+  {id: 'swapped-skill-core', file: client, from: 'for (const {name, source} of scripts)',
+    to: 'for (const {name, source} of [scripts[1], scripts[0], ...scripts.slice(2)])', expect: 'CLI dashboard scripts are the dependency-complete index.html subsequence'},
 ];
 const dataModule = source => 'data:text/javascript;base64,' + Buffer.from(source).toString('base64');
 // Reuse the repository's structured reporter. Only assertion failures count as kills.
@@ -53,7 +57,7 @@ async function run(spec) {
   ensureFreeMemory(3 * 2 ** 30);
   return mutationResult(result, spec?.expect);
 }
-test('CLI control is green; all five safety mutations die by matching assertions', {timeout: Infinity}, async context => {
+test('CLI control is green; all seven safety mutations die by matching assertions', {timeout: Infinity}, async context => {
   const control = await run();
   assert.equal(control.green, true, JSON.stringify(control));
   for (const spec of specs) {

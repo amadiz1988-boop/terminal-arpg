@@ -32,7 +32,7 @@
 //     or ignored because a reaction is already playing: never queued) and false when the caller should shock instead; a clip that has not loaded yet is a false.
 // className is the CSS prefix: <className>-film / -banner / -scene / -quake / -bgm / -cutout and the
 // --<className>-poster / --<className>-accent variables.
-import {create} from './krm-frozen-shared.mjs';
+import {create, nearShock} from './krm-frozen-shared.mjs';
 import {serviceMusic} from './service-audio.mjs';
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -86,7 +86,7 @@ export function frameFractionAt([x, y], box, size, [px, py] = [50, 50]) {
 }
 const positionOf = video => { const [x, y] = (video.style.objectPosition || '50% 50%').split(/\s+/).map(parseFloat); return [Number.isFinite(x) ? x : 50, Number.isFinite(y) ? y : 50]; };
 
-export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music = true, banner, bgm, className = 'film', preload = 'auto', focus, onShockWindow, focusMode = 'cover', subject, cutout, reactions = []}) {
+export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music = true, banner, bgm, className = 'film', preload = 'auto', focus, onShockWindow, focusMode = 'cover', subject, cutout, reactions = [], shockPolicy}) {
   const fullLoop = ambient === 'full-loop';
   const video = create('video', className + '-film');
   Object.assign(video, {loop: fullLoop, playsInline: true, preload, poster: film.poster, muted: true});
@@ -110,23 +110,25 @@ export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music 
     scene.classList.remove(quakeClass); void scene.offsetWidth; scene.classList.add(quakeClass);
   };
   scene.addEventListener('animationend', e => { if (e.target === scene) scene.classList.remove(quakeClass); });
-  const play = () => { if (!reacting) void video.play().catch(() => {}); };   // the film stays paused under a playing reaction
+  const play = () => { syncPlayback(); if (!reacting) void video.play().catch(() => {}); };   // the film stays paused under a playing reaction
   const shock = () => {
-    if (disposed || reacting) return;
+    if (disposed || reacting || !syncPlayback()) return;
     mode = 'shock'; hitDone = false; shockStarted = performance.now();
     if (video.readyState >= 1) video.currentTime = T.shockAt;
     play();
   };
   if (!fullLoop) {
-    video.addEventListener('loadedmetadata', () => { if (mode === 'shock') video.currentTime = T.shockAt; }, {once: true});
+    video.addEventListener('loadedmetadata', () => { if (syncPlayback() && mode === 'shock') video.currentTime = T.shockAt; }, {once: true});
     video.addEventListener('ended', () => { mode = 'ambient'; video.currentTime = 0; play(); });
   }
   const onVisibility = () => {
+    syncPlayback();
     if (document.hidden) { video.pause(); playing?.pause(); } else if (reacting) void playing?.play().catch(() => {}); else play();
   };
   document.addEventListener('visibilitychange', onVisibility);
   const tick = () => {
     if (disposed) return;
+    syncPlayback();
     const now = video.currentTime;
     if (fullLoop) {
       // Every lap passes the hit frame once; a click restarts from shockAt and quakes on the same frame.
@@ -188,7 +190,20 @@ export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music 
   };
   // fromFrame: the time is the presented frame's own (requestVideoFrameCallback). A seeked or timeupdate read only carries currentTime, which
   // can be a frame off the picture shown, so with frame callbacks it paints the subject only once, before the first frame is there.
+  const syncPlayback = () => {
+    const allowed = shockPolicy?.(video.currentTime) ?? true;
+    // Covered: the film keeps playing its idle part and turns back before the shock frames. Uncovered: nothing is touched, the film runs on from where it is.
+    if (!allowed && (mode === 'shock' || nearShock(video, T.shockAt))) {
+      mode = 'ambient'; hitDone = true; lastTime = 0; video.currentTime = 0;
+      scene.classList.remove(quakeClass);
+      if (front) { front.hidden = true; frontTime = 0; recede(0); }
+      if (shockWindow) { shockWindow = false; onShockWindow?.(false); }
+    }
+    return allowed;
+  };
+  if (shockPolicy) video.addEventListener('timeupdate', syncPlayback);
   const followFocus = (time, fromFrame = true) => {
+    if (!syncPlayback()) time = 0;
     const inShock = time >= T.shockAt && time < T.shockEnd;
     if (subjectOn) { if (fromFrame || !video.requestVideoFrameCallback || !video.style.objectPosition) followSubject(time); }
     else if (focus) {
@@ -200,7 +215,7 @@ export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music 
   if (focus || onShockWindow) {
     const read = () => followFocus(video.currentTime, false);
     if (video.requestVideoFrameCallback) {
-      const onFrame = (_now, meta) => { frontTime = meta.mediaTime; followFocus(meta.mediaTime); if (front) showFront(meta.mediaTime); vfcId = video.requestVideoFrameCallback(onFrame); };
+      const onFrame = (_now, meta) => { const time = syncPlayback() ? meta.mediaTime : 0; frontTime = time; followFocus(time); if (front) showFront(time); vfcId = video.requestVideoFrameCallback(onFrame); };
       vfcId = video.requestVideoFrameCallback(onFrame);
     } else video.addEventListener('timeupdate', read);
     video.addEventListener('seeked', read);
@@ -252,7 +267,7 @@ export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music 
     return true;
   };
   play();
-  return {video, pick: film, shock, react, dispose: () => {
+  return {video, pick: film, shock, react, syncPlayback, dispose: () => {
     disposed = true; reactionRun++; cancelAnimationFrame(frameId); document.removeEventListener('visibilitychange', onVisibility);
     for (const node of clips.values()) { node.pause(); node.removeAttribute('src'); node.load(); node.remove(); }
     if (vfcId) video.cancelVideoFrameCallback?.(vfcId);

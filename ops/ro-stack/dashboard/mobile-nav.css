@@ -84,22 +84,12 @@ body.nav-float #game .tabs .nav-ico, #game .ui-key .nav-ico { display: grid; pla
 body.nav-float #game .tabs .nav-ico > *, #game .ui-key .nav-ico > * { grid-area: 1 / 1; }
 body.nav-float #game .tabs .nav-ico svg, #game .ui-key .nav-ico svg { width: 38px; height: 38px; overflow: visible; filter: drop-shadow(0 0 1px rgb(0 0 0 / 55%)) drop-shadow(0 1px 1px rgb(0 0 0 / 40%)); }
 /* Glass icon (r4 lobby-glass, NIKKE bottom keys): a solid silhouette (the .ico-f drawing, details cut out), white about 75%, lighter on top than at the
- * bottom (#uiGlassSolidA, index.html). Nothing sits behind a key: span.ico-glass (ui-icons.js) is masked to the glyph's own shape and only
- * brightens/saturates the art under the glyph, so the art tints faintly through. The current key / pressed key is solid white. */
+ * bottom (#uiGlassSolidA, index.html). No backdrop-filter layer sits behind the glyph: WebKit must never tint its rectangular box.
+ * The current key / pressed key is solid white. */
 body.nav-float #game .tabs .nav-ico .ui-ico .ico-r, #game .ui-key .nav-ico .ui-ico .ico-r { display: none; }
 body.nav-float #game .tabs .nav-ico .ui-ico .ico-f, #game .ui-key .nav-ico .ui-ico .ico-f { display: inline; fill: url(#uiGlassSolidA); }
 body.nav-float #game .tabs > button.ui-swap:is(.active, [aria-selected='true'], [aria-current='page'], :active) .nav-ico .ui-ico .ico-f,
 #game .ui-key.ui-swap:is(.is-on, [aria-pressed='true'], [aria-expanded='true'], :active) .nav-ico .ui-ico .ico-f { fill: #fff; }
-.ico-glass { display: none; }
-body.nav-float #game .tabs .ico-glass, #game .ui-key .ico-glass {
-  display: block;
-  width: 38px;
-  height: 38px;
-  -webkit-mask: var(--ico-mask) center / 100% 100% no-repeat;
-  mask: var(--ico-mask) center / 100% 100% no-repeat;
-  -webkit-backdrop-filter: blur(2px) saturate(190%) brightness(1.2);
-  backdrop-filter: blur(2px) saturate(190%) brightness(1.2);
-}
 body.nav-float #game .tabs .nav-lbl, #game .ui-key .nav-lbl { font-size: 13px; line-height: 16px; letter-spacing: 0; }
 /* The current page / mode / open flyout, same on all keys: white text, a line on the top edge. */
 body.nav-float #game .tabs > button.active,

@@ -137,6 +137,7 @@ try {
   ];
   for (const view of views) {
     const {page, context} = await open(view.viewport, view);
+    await page.clock.install({time: new Date(WEDNESDAY)});
     const mounted = await page.evaluate(inPage.mount, ['rotate', WEDNESDAY]);
     assert.equal(mounted.film, 'envy', view.name + ': Wednesday in Taipei plays envy');
     assert.equal(mounted.src, '/api/auction/assets/films/sin-3-envy.mp4');
@@ -176,8 +177,8 @@ try {
       evidence.push({freeRun: {samples: samples.length, idle: [...idleSet][0], shock: [...shockSet][0]}});
 
       // Click: the next seeked lands on shockAt at once.
-      await page.evaluate(() => { const v = window.handle.video; v.pause(); v.currentTime = 1.0; });
-      await page.waitForFunction(() => Math.abs(window.handle.video.currentTime - 1.0) < 0.2);
+      await page.evaluate(inPage.park, 1.0);
+      await page.clock.fastForward(5001);
       await page.evaluate(() => { const v = window.handle.video; window.seekedAt = new Promise(r => { v.addEventListener('seeked', () => r(v.currentTime), {once: true}); setTimeout(() => r(null), 8000); }); });
       await page.mouse.click(view.viewport.width / 2, view.viewport.height / 2);
       const landed = await page.evaluate(() => window.seekedAt);

@@ -25,9 +25,9 @@
 // Fail closed: a manifest with a missing or malformed field drops that sin (a bad shared field drops
 // all seven); nothing is substituted, so the lobby shows an empty stage instead of a wrong film.
 import {filmStage} from './film-stage.mjs';
-import {valkyrieStage, VALKYRIE_FILMS} from './valkyrie-film.mjs';
-import {cardAlchemistStage} from './card-alchemist-film.mjs';
-import {kafraFilm} from './kafra-film.mjs';
+import {valkyrieStage, VALKYRIE_FILMS, VALKYRIE_TIMING} from './valkyrie-film.mjs';
+import {cardAlchemistStage, CARD_ALCHEMIST_FILM} from './card-alchemist-film.mjs';
+import {kafraFilm, KAFRA_FILM_TIMING} from './kafra-film.mjs';
 import {resolveKafraTheme, isKafraFilmTheme, takeKafraFilm, kafraThemes, kafraImageUrl} from './kafra-themes.mjs';
 import {merchantFilm, merchantCheer} from './krm-frozen-shared.mjs';
 
@@ -79,15 +79,37 @@ const loadOptionalJson = (key, file) => ASSET_ROOT ? once(key, async () => {
 }) : Promise.resolve(null);
 const loadLayout = () => once('layout', () => fetchJson(LAYOUT));
 
-// Click anywhere on the scene (not on a control) plays the shock segment at once, unless the film has a reaction there (handle.react takes the click).
-function bindShock(scene, handle) {
+export const SHOCK_CLICK_COOLDOWN_MS = 5000;
+let lastShockEnd = -Infinity;
+// Media clocks report completion, not a wall-clock estimate of the clip length. A blocked attempt is dropped, never queued.
+function playbackPolicy({canShock = () => true} = {}, timing) {
+  let active = false, pending = false;
+  const finish = () => { if (active) lastShockEnd = Date.now(); active = pending = false; };
+  const allowed = () => canShock();
+  const check = time => {
+    if (!allowed()) { finish(); return false; }
+    if (time >= timing.shockAt && time < timing.shockEnd) { active = true; pending = false; }
+    else if (!pending) finish();
+    return true;
+  };
+  return {check, finish, click: handle => {
+    if (!allowed()) return;
+    check(handle.video.currentTime);
+    if (active || Date.now() - lastShockEnd < SHOCK_CLICK_COOLDOWN_MS) return;
+    handle.shock(); active = true; pending = handle.video.readyState < 1;
+  }};
+}
+// Reactions keep their existing precedence and are not subject to the shock click cooldown.
+function bindShock(scene, handle, policy) {
   const onClick = event => {
     if (event.target?.closest?.('button,a,input,select,textarea,[role=button]')) return;
     if (handle.react?.(event.clientX, event.clientY)) return;
-    handle.shock();
+    policy.click(handle);
   };
+  const observe = () => policy.check(handle.video.currentTime);
+  handle.video.addEventListener?.('timeupdate', observe);
   scene.addEventListener('click', onClick);
-  return {...handle, dispose: () => { scene.removeEventListener('click', onClick); handle.dispose(); }};
+  return {...handle, dispose: () => { policy.finish(); handle.video.removeEventListener?.('timeupdate', observe); scene.removeEventListener('click', onClick); handle.dispose(); }};
 }
 const releaseVideo = video => { video.pause(); video.removeAttribute('src'); video.load(); video.remove?.(); };
 
@@ -117,7 +139,10 @@ function filmShowcase(item, layout, kind, tl) {
   const cutout = typeof cutoutPath === 'string' && SAFE_PATH.test(cutoutPath) ? {src: ASSET_ROOT + cutoutPath} : undefined;
   const reactions = reactionsOf(item, layout?.sins?.[id]?.reactions, ASSET_ROOT);
   return {id: item.id, kind, label: item.name, poster: film.poster,
-    mount: async (scene, {onShockWindow} = {}) => bindShock(scene, filmStage(scene, {film, timing, ambient: 'full-loop', music: false, className: 'lobby', focus: {idle: item.idleFocus, shock: item.shockFocus}, focusMode: 'subject', subject, reactions, onShockWindow, cutout})),
+    mount: async (scene, options = {}) => {
+      const policy = playbackPolicy(options, timing), {onShockWindow} = options;
+      return bindShock(scene, filmStage(scene, {film, timing, ambient: 'full-loop', music: false, className: 'lobby', focus: {idle: item.idleFocus, shock: item.shockFocus}, ...(options.canShock ? {shockPolicy: policy.check} : {}), focusMode: 'subject', subject, reactions, onShockWindow, cutout}), policy);
+    },
   };
 }
 function sinShowcases(manifest, layout) {
@@ -145,22 +170,30 @@ const kafraFilms = manifest => {
   // Keep the original positions used by takeKafraFilm; a damaged theme is unavailable, never reindexed or substituted.
   return films.every(film => typeof film?.id === 'string' && film.id && [film.file, film.poster].every(path => typeof path === 'string' && SAFE_PATH.test(path))) ? {theme, films} : null;
 };
-const kafraShow = (filmId, index, count) => Object.freeze({id: 'kafra:' + filmId, kind: 'npc', label: filmId, mount: async scene => {
+const kafraShow = (filmId, index, count) => Object.freeze({id: 'kafra:' + filmId, kind: 'npc', label: filmId, mount: async (scene, options = {}) => {
   const manifest = await once('kafra', () => fetchJson(KAFRA_MANIFEST));
   const found = kafraFilms(manifest);
   const pick = found ? takeKafraFilm(manifest, found.theme, null, () => (index + 0.5) / count) : null; // rotation null: the index is exactly the film asked for
   if (!pick || pick.film.id !== filmId) return null;
-  const video = kafraFilm(pick, scene, {music: false});
+  const policy = playbackPolicy(options, KAFRA_FILM_TIMING);
+  const video = kafraFilm(pick, scene, {music: false, shockPolicy: policy.check});
   scene.classList.add('kafra-film-scene'); scene.prepend(video);
-  return bindShock(scene, {video, shock: () => video.kafraShock(), dispose: () => { video.merchantCleanup(); releaseVideo(video); }});
+  return bindShock(scene, {video, shock: () => video.kafraShock(), syncPlayback: () => video.syncPlayback(), dispose: () => { video.merchantCleanup(); releaseVideo(video); }}, policy);
 }});
-const valkyrieShow = film => Object.freeze({id: 'valkyrie:' + film.id, kind: 'npc', label: film.id, poster: film.poster, mount: async scene => bindShock(scene, valkyrieStage(scene, {pick: film, music: false}))});
+const valkyrieShow = film => Object.freeze({id: 'valkyrie:' + film.id, kind: 'npc', label: film.id, poster: film.poster, mount: async (scene, options = {}) => {
+  const policy = playbackPolicy(options, VALKYRIE_TIMING);
+  return bindShock(scene, valkyrieStage(scene, {pick: film, music: false, shockPolicy: policy.check}), policy);
+}});
 const NPCS = Object.freeze([
-  {id: 'card-alchemist', label: '五疼遊戲', mount: async scene => bindShock(scene, cardAlchemistStage(scene, {music: false}))},
-  {id: 'merchant', label: '川普', mount: async scene => {
-    const video = merchantFilm({music: false});
+  {id: 'card-alchemist', label: '五疼遊戲', mount: async (scene, options = {}) => {
+    const policy = playbackPolicy(options, CARD_ALCHEMIST_FILM);
+    return bindShock(scene, cardAlchemistStage(scene, {music: false, shockPolicy: policy.check}), policy);
+  }},
+  {id: 'merchant', label: '川普', mount: async (scene, options = {}) => {
+    const policy = playbackPolicy(options, {shockAt: 4.7, shockEnd: 6.7});
+    const video = merchantFilm({music: false, shockPolicy: policy.check});
     scene.prepend(video);
-    return bindShock(scene, {video, shock: () => merchantCheer(video), dispose: () => { video.merchantCleanup(); releaseVideo(video); }});
+    return bindShock(scene, {video, shock: () => merchantCheer(video), syncPlayback: () => video.syncPlayback(), dispose: () => { video.merchantCleanup(); releaseVideo(video); }}, policy);
   }},
 ].map(npc => Object.freeze({...npc, kind: 'npc'})));
 const VALKYRIES = Object.freeze(VALKYRIE_FILMS.map(valkyrieShow));

@@ -12,8 +12,8 @@ const stub = (name: string) => (...args: unknown[]) => {
 };
 vi.mock('../../ops/ro-stack/dashboard/film-stage.mjs', () => ({filmStage: (...args: [unknown, Record<string, unknown>]) => { calls.film.push(args); return {video: {}, shock: vi.fn(), dispose: vi.fn()}; }}));
 vi.mock('../../ops/ro-stack/dashboard/valkyrie-film.mjs', async importOriginal => ({...(await importOriginal<object>()), valkyrieStage: stub('valkyrie')})); // the real film list (codes v1-v5), a stub stage
-vi.mock('../../ops/ro-stack/dashboard/card-alchemist-film.mjs', () => ({cardAlchemistStage: stub('alchemist')}));
-vi.mock('../../ops/ro-stack/dashboard/kafra-film.mjs', () => ({kafraFilm: stub('kafra')}));
+vi.mock('../../ops/ro-stack/dashboard/card-alchemist-film.mjs', async importOriginal => ({...(await importOriginal<object>()), cardAlchemistStage: stub('alchemist')}));
+vi.mock('../../ops/ro-stack/dashboard/kafra-film.mjs', async importOriginal => ({...(await importOriginal<object>()), kafraFilm: stub('kafra')}));
 vi.mock('../../ops/ro-stack/dashboard/krm-frozen-shared.mjs', () => ({merchantFilm: stub('merchant'), merchantCheer: vi.fn()}));
 
 const NAMES = ['傲慢', '憤怒', '嫉妒', '貪婪', '色慾', '暴食', '怠惰'], IDS = ['pride', 'wrath', 'envy', 'greed', 'lust', 'gluttony', 'sloth'];
@@ -384,10 +384,10 @@ describe('mounting', () => {
   it('every NPC mounts on its existing stage with music off', async () => {
     const {pick} = await registry();
     for (const id of ['kafra:k1', 'card-alchemist', 'valkyrie:v1', 'merchant']) await (await pick(id))!.mount(scene() as never);
-    expect(calls.kafra[0][2]).toEqual({music: false});
-    expect(calls.alchemist[0][1]).toEqual({music: false});
-    expect(calls.valkyrie[0][1]).toEqual({music: false, pick: expect.objectContaining({id: 'v1'})}); // the version asked for, not a random one
-    expect(calls.merchant[0][0]).toEqual({music: false});
+    expect(calls.kafra[0][2]).toEqual({music: false, shockPolicy: expect.any(Function)});
+    expect(calls.alchemist[0][1]).toEqual({music: false, shockPolicy: expect.any(Function)});
+    expect(calls.valkyrie[0][1]).toEqual({music: false, shockPolicy: expect.any(Function), pick: expect.objectContaining({id: 'v1'})}); // the version asked for, not a random one
+    expect(calls.merchant[0][0]).toEqual({music: false, shockPolicy: expect.any(Function)});
   });
 
   it('kafra with no usable film theme mounts nothing', async () => {
