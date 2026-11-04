@@ -733,6 +733,7 @@
     }
     function destroy() {
       st.destroyed = true; st.wanted = false;
+      ground?.close(); // destroy skips close(): abort in-flight ground loads and release ready textures here too
       finishClose();
       button.removeEventListener?.('click', toggle);
       for (const node of [st.under, st.over, st.damage]) node?.remove?.();

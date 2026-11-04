@@ -64,6 +64,24 @@ test('close and superseding map abort in-flight work and reject stale completion
   });
 });
 
+test('destroy without close aborts in-flight ground work and releases a ready ground', {timeout:30000}, async()=>{
+  await run({defer:'south.json'},async page=>{
+    await page.evaluate(async()=>{f.eye.open(false);f.step();await f.deferred;f.old=f.provider.settled();f.eye.destroy();});
+    assert.equal(await page.evaluate(()=>f.requests.find(r=>r.url.endsWith('south.json')).signal.aborted),true);
+    await page.evaluate(async()=>{for(const resolve of f.gates)resolve();await f.old;});
+    assert.equal(await page.evaluate(()=>f.state().status),'closed');
+    assert.equal(await page.evaluate(()=>f.requests.filter(r=>r.url.endsWith('.png')).length),0);
+  });
+  await run({},async page=>{
+    await page.evaluate(()=>f.open());
+    assert.equal(await page.evaluate(()=>f.state().status),'ready');
+    await page.evaluate(()=>f.eye.destroy());
+    assert.equal(await page.evaluate(()=>f.state().status),'closed');
+    assert.equal(await page.evaluate(()=>f.bitmaps.length>0 && f.bitmaps.every(b=>b.closed)),true);
+    assert.equal(await page.evaluate(()=>f.frames.size),0);
+  });
+});
+
 test('close during decode disposes late decoded bitmap, never publishes ready state',{timeout:30000},async()=>{
   await run({deferDecode:true},async page=>{
     await page.evaluate(async()=>{f.eye.open(false);f.step();await f.deferred;f.old=f.provider.settled();f.eye.close();f.step(1000);for(const resolve of f.gates)resolve();await f.old;});
