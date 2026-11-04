@@ -51,7 +51,6 @@ async function fixture({inventory = [CARD, ARMOR], table = commandTable, mutatio
   };
   const names = ['findInventoryEntry', 'queueItemAction'];
   if (functions.has('inventoryRequestMatches')) names.push('inventoryRequestMatches');
-  if (functions.has('targetSeenMatches')) names.push('targetSeenMatches');
   // The product functions and route run as a loaded module; registerHooks mutates only those loaded bytes.
   const code = `export default function bind({${Object.keys(context).join(',')}}) {
     ${names.map(name => functions.get(name).getText(ast)).join('\n')}
@@ -69,7 +68,7 @@ async function fixture({inventory = [CARD, ARMOR], table = commandTable, mutatio
     if (url !== specifier) return loaded;
     let text = String(loaded.source);
     if (mutation === 'ignore-card-identity') text = text.replace(/!inventoryRequestMatches\(/g, match => {changes++; return `false && ${match}`;});
-    if (mutation === 'ignore-target-seen') text = text.replace('&& (!prefix || targetSeenMatches(item, input))', () => {changes++; return '';});
+    if (mutation === 'ignore-target-seen') text = text.replace('if (!sameItem || !prefix) return sameItem;', () => {changes++; return 'return sameItem;';});
     if (mutation === 'handwritten-actions') text = text.replace('ITEM_ACTIONS.includes(action)', () => {changes++; return "['use', 'equip', 'unequip', 'card'].includes(action)";});
     return {...loaded, source: text};
   }}) : null;

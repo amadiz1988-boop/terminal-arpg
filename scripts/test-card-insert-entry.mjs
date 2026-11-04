@@ -413,7 +413,7 @@ test('F4 past the deadline an uncertain result keeps saying uncertain', {timeout
   try {
     await fixture.page.clock.install();
     const request = await cardRequest(fixture);
-    const uncertain = await fixture.page.evaluate(() => StateDelta.COMMAND_OUTCOME_TEXT.UNCERTAIN);
+    const uncertain = await fixture.page.evaluate(() => globalThis.StateDelta.COMMAND_OUTCOME_TEXT.UNCERTAIN);
     await fixture.push(row(request.body.commandId, 'ACCEPTED', {reasonCode: 'AGENT_QUARANTINED_RESULT_UNKNOWN'}));
     assert.equal((await fixture.snapshot()).notice, uncertain);
     await fixture.page.clock.fastForward(8000);

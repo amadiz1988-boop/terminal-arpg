@@ -5856,22 +5856,20 @@ function findInventoryEntry(entries, key, bin, index) {
 function inventoryRequestMatches(item, input, prefix = '') {
   if (!item) return false;
   const fields = ['itemId', 'inventoryIndex', 'binId', 'itemKey'];
-  return fields.every(field => {
+  const sameItem = fields.every(field => {
     const key = prefix ? prefix + field[0].toUpperCase() + field.slice(1) : field;
     const identityComponent = input[key];
     if (identityComponent == null || identityComponent === '') return true;
     if (field === 'itemKey') return String(item[field] ?? '') === String(identityComponent);
     return Number.isSafeInteger(Number(identityComponent)) && Number(item[field]) === Number(identityComponent);
-  }) && (!prefix || targetSeenMatches(item, input));
-}
-
-// What the card picker froze for the target (G8L-211 R3 F1). A snapshot without a generation cannot contradict it; Native still checks.
-function targetSeenMatches(item, input) {
+  });
+  if (!sameItem || !prefix) return sameItem;
+  // What the card picker froze for the target (G8L-211 R3 F1). A snapshot without a generation cannot contradict it; Native still checks.
   const filledCards = cards => (Array.isArray(cards) ? cards.map(Number) : []).join(',').replace(/(^|,)0(,0)*$/, '');
-  if (input.targetRefine != null && Number(item.refine ?? 0) !== Number(input.targetRefine)) return false;
-  if (input.targetCardIds != null && filledCards(item.cardIds) !== filledCards(input.targetCardIds)) return false;
-  return input.targetInventoryGeneration == null || item.inventoryGeneration == null
-    || Number(item.inventoryGeneration) === Number(input.targetInventoryGeneration);
+  return (input.targetRefine == null || Number(item.refine ?? 0) === Number(input.targetRefine))
+    && (input.targetCardIds == null || filledCards(item.cardIds) === filledCards(input.targetCardIds))
+    && (input.targetInventoryGeneration == null || item.inventoryGeneration == null
+      || Number(item.inventoryGeneration) === Number(input.targetInventoryGeneration));
 }
 
 async function queueItemAction(account, input) {

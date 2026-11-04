@@ -122,7 +122,7 @@ export async function createCardInsertFixture(browser, {inventory = [CARD, ARMOR
       await page.addScriptTag({content: await loadedSource(CORE_SCRIPTS[name].file, mutation)});
     await page.addScriptTag({content: read('item-optimistic.js')});
     // The real bus with its timers read when set, so a test's page.clock governs the 7 s deadline whenever it is installed.
-    await page.evaluate(() => { StateDelta.commands = StateDelta.createCommandBus({setTimer: (fn, ms) => setTimeout(fn, ms), clearTimer: id => clearTimeout(id)}); });
+    await page.evaluate(() => { const {StateDelta} = globalThis; StateDelta.commands = StateDelta.createCommandBus({setTimer: (fn, ms) => setTimeout(() => fn(), ms), clearTimer: id => clearTimeout(id)}); });
     await page.addScriptTag({content: `
       const $ = selector => document.querySelector(selector);
       let inventoryItems = fixtureItems;
@@ -205,7 +205,7 @@ export async function createCardInsertFixture(browser, {inventory = [CARD, ARMOR
         await page.evaluate(() => Promise.resolve());
       },
       async releaseTraces() {
-        await page.evaluate(() => { fixtureTraceHeld = false; for (const resolve of fixtureTraceWaiters.splice(0)) resolve(); });
+        await page.evaluate(() => { globalThis.fixtureTraceHeld = false; for (const resolve of globalThis.fixtureTraceWaiters.splice(0)) resolve(); });
         await page.evaluate(() => Promise.resolve());
       },
       close: () => context.close(),
