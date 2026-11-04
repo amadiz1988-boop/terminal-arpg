@@ -71,7 +71,7 @@ const png = (path: string) => { const bytes = readFileSync(join(tree, path)); co
 describe('the list', () => {
   it('the culture folders precede Kafra, in the decided order, each with its characters in the decided order', async () => {
     const reg = await registry();
-    expect(reg.LOBBY_LIST.at(-1)).toEqual({id: 'kafra'});
+    expect(reg.LOBBY_LIST.at(-1)).toEqual({id: 'guardians'});
     const roots = await reg.listGroups();
     expect(roots.map(group => group.id)).toEqual(['guardians']);
     const groups = roots[0].groups!;

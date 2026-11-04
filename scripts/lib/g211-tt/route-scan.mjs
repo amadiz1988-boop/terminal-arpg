@@ -9,6 +9,7 @@
 // Pure functions over source text (the tests feed real files and synthetic ones).
 import { mutant } from './mutant.mjs';
 import { SERVER_SOURCES } from '../../../ops/ro-stack/command-gate.mjs';
+import { ITEM_ACTIONS } from '../../../ops/ro-stack/command-table.mjs';
 
 // Sinks only grow (a new way to enqueue a Native command must be named here, or the scan cannot see routes that use it).
 export const SINK_INSERT = /INSERT\s+(?:IGNORE\s+)?INTO\s+persistent_agent_command\b/;
@@ -426,8 +427,13 @@ const routeText = (sources, path) => {
 };
 const need = (set, label) => { if (!set.size) throw new Error(`ANCHOR:${label} accepted values`); return set; };
 export const DISCRIMINATOR_SOURCES = Object.freeze({
-  // queueItemAction: `allowed = new Set(['use', 'equip', 'unequip', 'card'])`
-  '/api/item-action': sources => need(new Set(quoted(/allowed = new Set\(\[([^\]]*)\]\)/.exec(sources.dashboard)?.[1] ?? '')), '/api/item-action'),
+  // queueItemAction now consumes the shared method+route projection. Keep literal support for synthetic scanner cases.
+  '/api/item-action': sources => {
+    const literal = /allowed = new Set\(\[([^\]]*)\]\)/.exec(sources.dashboard);
+    if (literal) return need(new Set(quoted(literal[1])), '/api/item-action');
+    const accepted = /(ITEM_ACTIONS|\[[^\]]*\bITEM_ACTIONS[^\]]*\])\.includes\(action\)/.exec(sources.dashboard)?.[1];
+    return need(new Set(accepted ? [...ITEM_ACTIONS, ...quoted(accepted)] : []), '/api/item-action');
+  },
   // the route itself: `body.action !== 'start' && body.action !== 'stop'` -> 400
   '/api/automation': sources => need(new Set([...routeText(sources, '/api/automation').matchAll(/body\.action !== '(\w+)'/g)].map(match => match[1])), '/api/automation'),
   // the route sends `emotion` to submitEmotion and everything else to submitPublicChat, which accepts only `chat` (normalizePublicChatRequest)

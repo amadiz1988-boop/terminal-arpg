@@ -12,6 +12,7 @@ import { runInNewContext } from 'node:vm';
 import { createHash, randomUUID } from 'node:crypto';
 import { createServerAgentStatQueue } from '../ops/ro-stack/persistent-agent/stat-command-queue.mjs';
 import { allocationPayload } from '../ops/ro-stack/command-admission.mjs';
+import { ITEM_ACTIONS } from '../ops/ro-stack/command-table.mjs';
 import { createSessionCapabilityCache } from '../ops/ro-stack/session-capability-cache.mjs';
 import { SERVER_AGENT_OWNER } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 import { createCommandResultPush, buildCommandView, commandViewSql, parseCommandViewRows, STATIC_RECEIPT_ACTIONS } from '../ops/ro-stack/command-result-push.mjs';
@@ -407,6 +408,7 @@ function itemPath(action, item = { itemId: 2301, inventoryIndex: 3, inventoryGen
   const context = {
     HttpError, Number, String, Set, Map, Error, STATE_REVISION: STATE, runtimeMode: 'production', SERVER_AGENT_OWNER: 'SERVER_AGENT',
     assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit, // #276's real guard API: outside an HTTP scope it is transparent
+    ITEM_ACTIONS,
     instanceId: () => 'x', currentCharacterLiveSnapshot: async () => ({ serverAgentReadModel: true, inventory: [item], jobId: 0 }),
     findInventoryEntry: (rows) => rows[0], equipmentRestriction: () => null, isSupplyTravelItemBlocked: () => false,
     farmOperations: { owns: () => false }, sql: async () => { spies.sql += 1; return ''; },
@@ -428,8 +430,10 @@ test('A1 equip / unequip / use / card accept reads no state row and asks for the
   const card = { STATE: Symbol('state revision'), spies: { readAgentStateRow: 0, bodies: [] } };
   const target = { itemId: 2301, inventoryIndex: 3, inventoryGeneration: 9 };
   const ctx = {
+    inventoryRequestMatches: runInNewContext(`${fn('inventoryRequestMatches')}; inventoryRequestMatches`),
     HttpError, Number, String, Set, Map, Error, STATE_REVISION: card.STATE, runtimeMode: 'production', instanceId: () => 'x',
     assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit, // #276's real guard API: outside an HTTP scope it is transparent
+    ITEM_ACTIONS,
     currentCharacterLiveSnapshot: async () => ({ serverAgentReadModel: true, inventory: [{ itemId: 4001, inventoryIndex: 1 }, target] }),
     findInventoryEntry: (rows, _k, _b, index) => (Number.isNaN(index) ? rows[0] : rows.find((r) => r.inventoryIndex === index) ?? rows[0]),
     readAgentStateRow: async () => { card.spies.readAgentStateRow += 1; return { revision: 5 }; },
