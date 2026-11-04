@@ -3,6 +3,10 @@ import assert from 'node:assert/strict';
 import { decodeStr, decodeBmp } from './lib/odin-fx-codecs.mjs';
 import { buildPack, collectRequests, functionPaths, sha256, outputPath, expandName } from './lib/odin-fx-pack.mjs';
 import { loadSelectedTable, generate } from './generate-odin-fx-pack.mjs';
+import { buildEffectTables, loadEffectSource } from './lib/rbl-effect-tables.mjs';
+import { compileFunction } from 'node:vm';
+import { execFileSync } from 'node:child_process';
+import { openClient } from './lib/odin-fx-pack.mjs';
 import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -123,6 +127,53 @@ void test('closure retains approved scope, excludes unrelated effects and includ
   assert.throws(() => expandName('test%d'), /Unbounded/);
   assert.equal(outputPath('data/texture/이팩트/A.TGA'), 'texture/%ec%9d%b4%ed%8c%a9%ed%8a%b8/a.tga.png');
   assert.throws(() => outputPath('data/../bad'), /Unsafe/);
+});
+
+void test('closure includes every Asura job branch from the pinned RBL selector', () => {
+  const { text } = loadEffectSource();
+  const evaluate = (source, bindings = {}) => compileFunction(source
+    .replace(/^import .*$/gm, '').replace(/^export default /m, 'return '), Object.keys(bindings))(...Object.values(bindings));
+  const SK = evaluate(text.SkillConst), JobId = evaluate(text.JobConst);
+  const selected = loadSelectedTable();
+  for (const [job, expected] of [[15, 328], [4016, 510]]) {
+    const skills = evaluate(text.SkillEffect, { SK, JobId, EntityManager: { get: () => ({ _job: job }) } });
+    assert.deepEqual(skills[271].effectId(123), [expected, 'quake'], `RBL job ${job}`);
+    assert.ok(Object.hasOwn(selected.effects, String(expected)), `271 job ${job}: effect ${expected}`);
+    assert.ok(!selected.undefinedEffects.includes(String(expected)));
+  }
+});
+
+void test('closure rejects unresolved selectors instead of silently losing effects', () => {
+  const source = { meta: {}, text: { ...loadEffectSource().text,
+    SkillEffect: 'export default {271: {effectId: actor => lookup(actor)}};' } };
+  assert.throws(() => buildEffectTables(source, [271], []), /Unresolved.*271.*effectId/);
+});
+
+void test('public MANIFEST root matching normalizes case before filtering', { timeout: 30000 }, async () => {
+  const root = mkdtempSync(join(tmpdir(), 'odin-fx-case-'));
+  try {
+    const paths = ['data/texture/effect/lens1.tga', 'Data/Texture/Effect/lens1.tga', 'DATA/WAV/effect/ef_hit2.wav'];
+    writeFileSync(join(root, 'MANIFEST.csv'), 'raw,path,safe,source,size,sha,a,b,c,winner\n' +
+      paths.map(path => `x,${path},${path},data.grf,1,hash,,,,1`).join('\n') + '\n' +
+      'x,database/ignored.tga,ignored,data.grf,1,hash,,,,1\n');
+    const client = await openClient(root);
+    assert.deepEqual([...client.entries.keys()], ['data/texture/effect/lens1.tga', 'data/wav/effect/ef_hit2.wav']);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+void test('public byte-exact metadata survives autocrlf checkout filters', { timeout: 30000 }, () => {
+  const root = fileURLToPath(new URL('../', import.meta.url));
+  const paths = ['docs/project-control/odin-fx-v1-private-assets.json',
+    'docs/project-control/odin-damage-v1-private-assets.json', 'public/ro/client/damage/provenance.json',
+    'public/ro/client/damage/manifest.json', 'scripts/fixtures/odin-fx-mob-skills.json',
+    'scripts/fixtures/odin-fx-scope.json', 'scripts/fixtures/rbl-fx-b6ee6af5/SOURCE.json',
+    'ops/ro-stack/dashboard/effect-table.generated.mjs'];
+  for (const path of paths) {
+    const git = args => execFileSync('git', ['-C', root, ...args], { windowsHide: true, maxBuffer: 4 * 1024 * 1024 });
+    const blob = git(['show', `HEAD:${path}`]);
+    for (const autocrlf of ['true', 'false'])
+      assert.deepEqual(git(['-c', `core.autocrlf=${autocrlf}`, 'cat-file', '--filters', `--path=${path}`, `HEAD:${path}`]), blob, path);
+  }
 });
 
 void test('closure relative spriteName and shadowTexture retain SPR and ACT dependencies', async () => {
