@@ -2130,6 +2130,10 @@ function hasInventoryIdentity(identity) {
 }
 function inventoryMatchesIdentity(entry, identity) {
   if (!entry || !identity) return false;
+  if (identity.itemId !== undefined) return Number(entry.itemId) === identity.itemId
+    && (entry.itemKey || '') === identity.itemKey
+    && (Number.isInteger(entry.binId) ? entry.binId : null) === identity.binId
+    && (Number.isInteger(entry.inventoryIndex) ? entry.inventoryIndex : null) === identity.inventoryIndex;
   if (identity.itemKey) return entry.itemKey === identity.itemKey;
   if (identity.inventoryIndex !== null && Number.isInteger(entry.inventoryIndex))
     return Number(entry.inventoryIndex) === identity.inventoryIndex;
@@ -2177,7 +2181,7 @@ function compatibleCardTargets(cardItem) {
   return inventoryItems.flatMap((item) => {
     if (
       item.category !== 'equipment' ||
-      !item.equippable ||
+      !item.equippable || item.equipped ||
       !hasInventoryIdentity(inventoryIdentityOf(item))
     ) return [];
     const equipment = window.roAssetResolver?.resolveEquipmentAsset(item);
@@ -2191,18 +2195,42 @@ function compatibleCardTargets(cardItem) {
   });
 }
 
+// G8L-211 R3 F1: what the picker showed is frozen when it opens. An authoritative push that changes any of it ends the picker (the
+// player chooses again from what is there now); no request is ever built from a slot the player did not see.
+function cardPickerFingerprint(entry) {
+  return JSON.stringify([Number(entry.itemId), entry.inventoryIndex ?? null, Number(entry.refine ?? 0),
+    (entry.cardIds ?? []).map(Number), entry.inventoryGeneration ?? null]);
+}
+function freezeCardPickerEntry(entry) {
+  return Object.freeze({identity: Object.freeze({...inventoryIdentityOf(entry), itemId: Number(entry.itemId)}), fingerprint: cardPickerFingerprint(entry)});
+}
+function cardPickerCurrent(frozen) {
+  const current = lastState?.inventory ?? [];
+  return frozen.every(({identity, fingerprint}) => {
+    const entry = current.find((candidate) => inventoryMatchesIdentity(candidate, identity));
+    return Boolean(entry) && cardPickerFingerprint(entry) === fingerprint;
+  });
+}
+function endCardPicker() {
+  const dialog = $('#cardMergeDialog');
+  if (dialog?.cardPicker) pushedStateWaiters.delete(dialog.cardPicker.watch);
+  if (dialog) dialog.cardPicker = null;
+}
 function closeCardMergeDialog({ restoreFocus = true, clearSelection = true } = {}) {
   const dialog = $('#cardMergeDialog');
-  if (!dialog || dialog.classList.contains('hidden')) return;
+  if (!dialog) return;
+  const wasVisible = !dialog.classList.contains('hidden');
   dialog.classList.add('hidden');
+  endCardPicker();
   if (clearSelection) {
+    dialog.cardIntent = null;
     selectedCardBinId = null;
     selectedCardItemKey = null;
     selectedCardInventoryIndex = null;
     document.querySelectorAll('.inventory-item.card-selected')
       .forEach((entry) => entry.classList.remove('card-selected'));
   }
-  if (restoreFocus && cardMergeReturnFocus instanceof HTMLElement)
+  if (wasVisible && restoreFocus && cardMergeReturnFocus instanceof HTMLElement)
     cardMergeReturnFocus.focus({ preventScroll: true });
   cardMergeReturnFocus = null;
 }
@@ -2217,6 +2245,7 @@ function openCardMergeDialog(cardNode) {
     setItemActionNotice('遊戲伺服器尚未同步此卡片');
     return;
   }
+  const source = freezeCardPickerEntry(cardItem);
   const resolvedCard = window.roAssetResolver?.resolveItemAsset(cardItem);
   selectedCardBinId = identity.binId;
   selectedCardItemKey = identity.itemKey;
@@ -2226,6 +2255,15 @@ function openCardMergeDialog(cardNode) {
   $('#cardMergeTitle').textContent = `插入 ${resolvedCard?.name ?? cardItem.name}`;
   $('#cardMergeDialog').dataset.cardBinId = String(binId);
   const candidates = compatibleCardTargets(cardItem);
+  const frozen = Object.freeze([source, ...candidates.map(({ item }) => freezeCardPickerEntry(item))]);
+  endCardPicker();
+  const picker = {frozen, watch: () => {
+    if (cardPickerCurrent(frozen)) return;
+    closeCardMergeDialog({restoreFocus: false});
+    setItemActionNotice('道具資料已更新，請重新選擇卡片');
+  }};
+  $('#cardMergeDialog').cardPicker = picker;
+  pushedStateWaiters.add(picker.watch);
   $('#cardMergeList').replaceChildren(
     ...(candidates.length ? candidates.map(({ item, equipment, availableSlots, slots }) => {
       const button = document.createElement('button');
@@ -2239,19 +2277,26 @@ function openCardMergeDialog(cardNode) {
       meta.textContent = `可用插槽 ${availableSlots}／${slots}`;
       copy.append(name, meta);
       button.append(copy);
+      const targetIdentity = Object.freeze({...inventoryIdentityOf(item), itemId: Number(item.itemId)});
+      const targetSeen = Object.freeze({refine: Number(item.refine ?? 0), cardIds: Object.freeze((item.cardIds ?? []).map(Number)),
+        inventoryGeneration: item.inventoryGeneration});
       button.addEventListener('click', () => {
-        closeCardMergeDialog({ restoreFocus: false, clearSelection: false });
-        const targetIdentity = inventoryIdentityOf(item);
+        if ($('#cardMergeDialog').cardPicker !== picker || !cardPickerCurrent(frozen)) {
+          closeCardMergeDialog({restoreFocus: false});
+          setItemActionNotice('道具資料已更新，請重新選擇卡片');
+          return;
+        }
         const target = [...document.querySelectorAll('.inventory-item[data-category="equipment"]')]
-          .find((node) => inventoryMatchesIdentity(nodeInventoryIdentity(node), targetIdentity));
+          .find((node) => inventoryMatchesIdentity(nodeInventoryIdentity(node), inventoryIdentityOf(item)));
         if (!target) {
-          selectedCardBinId = null;
-          selectedCardItemKey = null;
-          selectedCardInventoryIndex = null;
+          closeCardMergeDialog({restoreFocus: false});
           setItemActionNotice('裝備資料已更新，請重新選擇卡片');
           return;
         }
+        $('#cardMergeDialog').cardIntent = Object.freeze({source: source.identity, target: targetIdentity, targetSeen, frozen});
+        closeCardMergeDialog({ restoreFocus: false, clearSelection: false });
         target.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+        if (!pendingItemCommands.has(inventoryIdentityKey(source.identity))) closeCardMergeDialog({restoreFocus: false});
       });
       return button;
     }) : [Object.assign(document.createElement('p'), {
@@ -7937,6 +7982,7 @@ async function enter(latencyTrace = null, autoEnter = false, intent = beginClass
   paintLoginServerStatus(health.ok === true);
   applyObservationPolicy(session.observationPolicy);
   authenticated = Boolean(session.account);
+  globalThis.GhostIslandItemActions = Object.freeze(session.itemActions ?? []);
   applyWebExperienceTelemetry(session.webExperienceTelemetry);
   syncSupportDebugBanner(session.supportSession);
   let returnNotice = oauthReturnNotice();
@@ -8067,21 +8113,6 @@ const persistentLifeState = { charId: null, data: null, timelineOpen: false };
 // quantity decrement.
 const nonConsumableTravelItemIds = new Set([601, 602]);
 
-function authoritativePositionOf(live) {
-  return {
-    map: String(live?.map ?? ''),
-    x: Number(live?.x ?? live?.playerX),
-    y: Number(live?.y ?? live?.playerY),
-  };
-}
-
-function authoritativePositionChanged(before, after) {
-  return Boolean(after?.map) && (
-    before?.map !== after.map ||
-    (Number.isFinite(before?.x) && Number.isFinite(after?.x) && before.x !== after.x) ||
-    (Number.isFinite(before?.y) && Number.isFinite(after?.y) && before.y !== after.y)
-  );
-}
 
 function formatPersistentLifeDuration(session) {
   if (!session?.startedAt || !session?.endedAt) return null;
@@ -9432,27 +9463,6 @@ const statHoldTiming = Object.freeze({
   minimumIntervalMs: 65,
   accelerationPerMs: 0.04,
 });
-function awaitPushed(check, timeoutMs, signal = null) {
-  return new Promise((resolve) => {
-    let timer = null;
-    const waiter = () => {
-      const value = check();
-      if (value) done(value);
-    };
-    const done = (value) => {
-      clearTimeout(timer);
-      pushedStateWaiters.delete(waiter);
-      signal?.removeEventListener('abort', cancel);
-      resolve(value);
-    };
-    const cancel = () => done(null);
-    if (signal?.aborted) return resolve(null);
-    signal?.addEventListener('abort', cancel, { once: true });
-    pushedStateWaiters.add(waiter);
-    if (timeoutMs !== null) timer = setTimeout(() => done(null), timeoutMs);
-    waiter();
-  });
-}
 function currentStatDomainState() {
   const source = lastState?.derived ?? lastState?.character ?? {};
   const advertisedRevision =
@@ -10088,12 +10098,9 @@ function setItemActionNotice(message) {
   $('#equipmentItemNotice').textContent = message;
 }
 async function confirmItemAction(action, trackedIdentity, before, experienceTrace = null, optimisticKey = null, commandId = null) {
-  const beforePosition = authoritativePositionOf(lastState?.derived);
-  const nonConsumableTravelItem =
-    action === 'use' && nonConsumableTravelItemIds.has(Number(before?.itemId));
   const charId = Number(lastState?.character?.charId), scope = appCommandScope(charId);
-  // Native fields / command rows settle; the deadline changes feedback, not the outcome.
-  const settled = await globalThis.StateDelta.raceItemCommand({
+  // Only this commandId's Native result settles; the deadline changes feedback, not the outcome.
+  const settled = await globalThis.StateDelta.settleItemCommand({
     commandId,
     charId,
     isCurrent: scope.isCurrent, signal: scope.signal,
@@ -10101,81 +10108,34 @@ async function confirmItemAction(action, trackedIdentity, before, experienceTrac
       if (scope.isCurrent())
         setItemActionNotice(globalThis.StateDelta.COMMAND_OUTCOME_TEXT[status] ?? globalThis.StateDelta.COMMAND_OUTCOME_TEXT.CHECKING);
     },
-    pushed: (signal, limitMs) => awaitPushed(() => {
-    const live = lastState?.derived ?? null;
-    const entry = (lastState?.inventory ?? []).find((candidate) =>
-      inventoryMatchesIdentity(candidate, trackedIdentity)) ?? null;
-    const afterPosition = authoritativePositionOf(live);
-    const done =
-      action === 'card'
-        ? !entry || Number(entry.amount) < Number(before?.amount ?? 0)
-        : action === 'equip'
-          ? entry?.equipped === true
-          : action === 'unequip'
-            ? entry?.equipped === false
-          : nonConsumableTravelItem
-            ? Boolean(entry) &&
-              Number(entry.amount) === Number(before?.amount) &&
-              authoritativePositionChanged(beforePosition, afterPosition)
-            : !entry || Number(entry.amount) < Number(before?.amount ?? 0);
-    return done ? { entry, live } : null;
-  }, limitMs, signal),
   });
   // Scope cancellation is not a refusal; the caller only releases its locks.
   if (settled.cancelled || !scope.isCurrent()) return null;
-  const hit = settled.hit ?? null;
   const refusal = settled.rejected ?? null;
-  const confirmed = Boolean(hit) || Boolean(settled.confirmed);
-  const after = hit?.entry ?? null;
-  const latestLive = hit?.live ?? null;
+  const confirmed = Boolean(settled.confirmed);
   if (confirmed) {
     markExperienceAuthoritative(experienceTrace);
     if (action === 'use' && Number(before?.itemId) === 601)
       playCombatSound('flyWing', 0, '', 0, 0.72);
-    // Only this slot changes in the pushed base; other actions remain projections.
-    const generation = after?.inventoryGeneration ?? latestLive?.inventoryGeneration;
-    const inventory = globalThis.GhostIslandItemOptimistic.confirmSlot(lastState?.inventory ?? [],
-      (item) => inventoryMatchesIdentity(item, trackedIdentity), after, generation, optimisticItemActions.get(optimisticKey));
-    const equipment = inventory.filter((item) => item.category === 'equipment' && item.equipped).map(itemEquipmentEntry);
-    const domainRevisions = {
-      ...(lastState?.domainRevisions ?? {}),
-      ...(latestLive?.domainRevisions ?? {}),
-    };
-    lastState = {
-      ...lastState,
-      inventory,
-      equipment,
-      domainRevisions,
-      derived: lastState?.derived
-        ? {
-            ...lastState.derived,
-            domainRevisions: {
-              ...(lastState.derived.domainRevisions ?? {}),
-              ...(latestLive?.domainRevisions ?? {}),
-            },
-          }
-        : lastState?.derived,
-    };
-    setInventory(inventory);
-    setEquipment(lastState.character, optimisticItemActions.size ? equippedItemEntries() : equipment);
+    // G8L-211 R3: the projection ends with the result and the bag shows the latest push as it stands; nothing is written back.
+    optimisticItemActions.delete(optimisticKey);
+    setInventory(lastState?.inventory ?? []);
+    setEquipment(lastState?.character, optimisticItemActions.size ? equippedItemEntries() : lastState?.equipment ?? []);
   }
   setItemActionNotice(
     refusal
       ? globalThis.StateDelta.itemRefusalText(refusal)
-      : confirmed
-      ? action === 'card'
+      : action === 'card'
         ? '伺服器已確認卡片插入裝備'
         : action === 'use'
           ? '伺服器已確認使用道具'
           : action === 'equip'
             ? '伺服器已確認穿上裝備'
-            : '伺服器已確認卸下裝備'
-      : globalThis.StateDelta.COMMAND_OUTCOME_TEXT.CHECKING,
+            : '伺服器已確認卸下裝備',
   );
-  if (confirmed && action === 'card') {
-    selectedCardBinId = null;
-    selectedCardItemKey = null;
-    selectedCardInventoryIndex = null;
+  if (action === 'card'
+    && inventoryIdentityKey(selectedCardIdentity()) === inventoryIdentityKey(trackedIdentity)) {
+    closeCardMergeDialog({restoreFocus: false});
   }
   if (!confirmed && optimisticKey) optimisticItemActions.delete(optimisticKey);
   return confirmed;
@@ -10201,6 +10161,10 @@ document.addEventListener('dblclick', async (event) => {
   let action = item.dataset.action;
   if (action === 'card') {
     item.classList.remove('pending');
+    if (pendingItemCommands.has(inventoryIdentityKey(identity))) {
+      setItemActionNotice('此道具操作仍在伺服器確認中');
+      return;
+    }
     openCardMergeDialog(item);
     setItemActionNotice('請選擇要插入卡片的裝備');
     return;
@@ -10210,12 +10174,19 @@ document.addEventListener('dblclick', async (event) => {
     && hasInventoryIdentity(cardIdentity)
     && item.dataset.category === 'equipment')
     action = 'card';
-  if (!['use', 'equip', 'unequip'].includes(action)) {
+  if (!globalThis.GhostIslandItemActions?.includes(action)) {
     item.classList.remove('pending');
     setItemActionNotice('此道具目前沒有可用操作');
     return;
   }
-  const trackedIdentity = action === 'card' ? cardIdentity : identity;
+  const cardIntent = action === 'card' ? $('#cardMergeDialog')?.cardIntent : null;
+  const trackedIdentity = cardIntent?.source ?? (action === 'card' ? cardIdentity : identity);
+  if (action === 'card' && (!cardIntent || !cardPickerCurrent(cardIntent.frozen))) {
+    closeCardMergeDialog({restoreFocus: false});
+    item.classList.remove('pending');
+    setItemActionNotice('道具資料已更新，請重新選擇卡片');
+    return;
+  }
   const pendingKey = inventoryIdentityKey(trackedIdentity);
   appCommandScope(Number(lastState?.character?.charId));
   if (pendingItemCommands.has(pendingKey) || appCommandLaneFull()) {
@@ -10233,8 +10204,7 @@ document.addEventListener('dblclick', async (event) => {
       )
     : null;
   markExperienceRequest(experience);
-  const before = inventoryItems.find((entry) =>
-    inventoryMatchesIdentity(entry, trackedIdentity));
+  const before = inventoryItems.find((entry) => inventoryMatchesIdentity(entry, trackedIdentity));
   // W2 fix5 (審查 MAJOR-2): a refused or failed action withdraws only its own projection. Every slot shows the pushed state
   // (lastState.inventory, which may have moved on while it waited) with the other pending actions still projected on top; no
   // click-time snapshot is restored and nothing is read.
@@ -10268,6 +10238,15 @@ document.addEventListener('dblclick', async (event) => {
   const itemCommand = characterCommandMeta('inventory'), scope = appCommandScope(Number(lastState?.character?.charId));
   const charId = Number(lastState?.character?.charId);
   const observer = {charId, pendingKey, resume: null}; itemCommandObservers.set(itemCommand.commandId, observer);
+  let released = false;
+  const release = () => {
+    if (released) return;
+    released = true;
+    itemCommandObservers.delete(itemCommand.commandId);
+    optimisticItemActions.delete(pendingKey);
+    pendingItemCommands.delete(pendingKey);
+    item.classList.remove('pending');
+  };
   const waiting = confirmItemAction(action, trackedIdentity, before, experience, pendingKey, itemCommand.commandId);
   void api('/api/item-action', {
       method: 'POST', command: true, ...scope,
@@ -10275,17 +10254,22 @@ document.addEventListener('dblclick', async (event) => {
       latencyTrace: experience,
       body: JSON.stringify({
         action,
+        itemId: cardIntent?.source.itemId,
         binId: trackedIdentity.binId,
         itemKey: trackedIdentity.itemKey,
         inventoryIndex: trackedIdentity.inventoryIndex ?? undefined,
         inventoryGeneration: Number.isInteger(before?.inventoryGeneration)
           ? before.inventoryGeneration
           : undefined,
-        targetBinId: action === 'card' ? identity.binId : undefined,
-        targetItemKey: action === 'card' ? identity.itemKey : undefined,
+        targetItemId: cardIntent?.target.itemId,
+        targetBinId: cardIntent?.target.binId,
+        targetItemKey: cardIntent?.target.itemKey,
         targetInventoryIndex: action === 'card'
-          ? (identity.inventoryIndex ?? undefined)
+          ? (cardIntent?.target.inventoryIndex ?? undefined)
           : undefined,
+        targetRefine: cardIntent?.targetSeen.refine,
+        targetCardIds: cardIntent?.targetSeen.cardIds,
+        targetInventoryGeneration: cardIntent?.targetSeen.inventoryGeneration,
         ...itemCommand,
       }),
     }).then(posted => {
@@ -10312,6 +10296,8 @@ document.addEventListener('dblclick', async (event) => {
     item.classList.remove('pending');
     // Only a REJECTED / closed result rolls back (null: the character changed meanwhile, nothing to show).
     if (confirmed === false) withdraw();
+    // A result unlocks the source at once, not after the trace below; a null result is released by finally.
+    if (confirmed !== null) release();
     await settleExperienceTrace(experience, {
       success: confirmed === true,
       errorCode: confirmed === true ? null : 'VISIBLE_NOT_CONFIRMED',
@@ -10320,11 +10306,6 @@ document.addEventListener('dblclick', async (event) => {
     if (!scope.isCurrent()) return;
     setItemActionNotice('結果未定，繼續等候伺服器推送');
   } finally {
-    if (scope.isCurrent()) {
-      itemCommandObservers.delete(itemCommand.commandId);
-      optimisticItemActions.delete(pendingKey);
-      pendingItemCommands.delete(pendingKey);
-      item.classList.remove('pending');
-    }
+    if (scope.isCurrent()) release();
   }
 });

@@ -334,6 +334,26 @@ describe('缺圖不用替代外觀（10/15 定案，與排行榜同規則）', (
   });
 });
 
+describe('可逆碎片時間軸', () => {
+  it('關眼前沿確實縮回，途中再開從同一進度向外', () => {
+    const p = page();
+    const eye = odin.mount(p.options)!;
+    const radius = () => Number(/transparent ([\d.]+)px/.exec(String(p.log.style.maskImage))?.[1]);
+    p.button.click(); p.step(600, 1);
+    const forward = radius();
+    p.button.click(); p.step(0, 1);
+    expect(radius()).toBe(forward);
+    p.step(180, 1);
+    const backward = radius();
+    expect(backward).toBeLessThan(forward);
+    p.button.click(); p.step(0, 1);
+    expect(radius()).toBe(backward);
+    expect(eye.state().open).toBe(true);
+    p.step(120, 1);
+    expect(radius()).toBeGreaterThan(backward);
+  });
+});
+
 describe('邊界與高度場（開啟時算一次）', () => {
   it('手機與桌面寬度都露出約四成、主角放在右上側的谷底平台', () => {
     for (const [w, h] of [[360, 300], [390, 410], [900, 520]]) {

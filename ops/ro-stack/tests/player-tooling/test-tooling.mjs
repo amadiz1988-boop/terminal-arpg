@@ -96,7 +96,7 @@ export function defaultProtocolDefinitions(inventory) {
       const definition = mutation(action, `道具 ${operation} exact identity`, { action: operation, binId: 3,
         itemKey: 'fixture-item', inventoryIndex: 2, inventoryGeneration: 8, commandId: id, characterId: 1, expectedRevision: 10 },
       { action: operation, scope: {}, itemCommand: { commandId: id, characterId: 1, expectedRevision: 10 }, trackedIdentity: { binId: 3, itemKey: 'fixture-item', inventoryIndex: 2 },
-        before: { inventoryGeneration: 8 }, identity: {}, experience: null },
+        before: { inventoryGeneration: 8 }, identity: {}, cardIntent: null, experience: null },
       { inventory: [{ itemId: 501, inventoryIndex: 2, inventoryGeneration: 8,
         amount: operation === 'use' ? 1 : 2, equipped: operation === 'equip' }] });
       definition.stateChecks.push({ expression: 'lastState.inventory[0].equipped', equals: operation === 'equip' },
