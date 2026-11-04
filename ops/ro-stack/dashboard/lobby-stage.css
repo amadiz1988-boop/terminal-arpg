@@ -193,9 +193,9 @@ body.lobby-eye-off #lobby .lobby-controls > .lobby-eye {
  * shock segment only, so the buttons stay behind it. Geometry and transform are set by film-stage from the film's own camera. */
 .lobby-cutout { position: fixed; z-index: 40; max-width: none; pointer-events: none; user-select: none; }
 .lobby-cutout[hidden] { display: none; }
-/* Depth separation (shock segment, only while a cutout is up): the film steps back behind the cutout, which gets a soft shadow so it reads as
- * floating over the buttons and the film. No blur. film-stage sets --breakout-k (0-1) on the video; transform and filter only. */
-:root { --breakout-recede-scale: 0.97; --breakout-recede-brightness: 0.8; --breakout-shadow: 0 10px 18px rgb(0 0 0 / 45%); }
+/* Depth separation (shock segment, only while a cutout is up): dim the full-viewport film without shrinking it and exposing its rectangular edges.
+ * The cutout floats over the buttons and film with a soft shadow. No blur. film-stage sets --breakout-k (0-1) on the video; scale and filter only. */
+:root { --breakout-recede-scale: 1; --breakout-recede-brightness: 0.8; --breakout-shadow: 0 10px 18px rgb(0 0 0 / 45%); }
 .lobby-film-recede {
   scale: calc(1 - (1 - var(--breakout-recede-scale)) * var(--breakout-k, 0));
   filter: brightness(calc(1 - (1 - var(--breakout-recede-brightness)) * var(--breakout-k, 0)));
