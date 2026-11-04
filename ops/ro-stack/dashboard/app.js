@@ -87,7 +87,9 @@ function loadGameplayModules() {
   if (!gameplayModulesPromise) {
     gameplayModulesPromise = (async () => {
       await loadCharacterSelectionAssets();
-      if (characterShowcase.character) await preloadCharacterShowcase();
+      if (typeof characterShowcase !== 'undefined') {
+        if (characterShowcase.character) await preloadCharacterShowcase();
+      }
       await Promise.all([
         ...(petsEnabled ? [loadDeferredScript('/pet-showcase.js?v=r001-g271'),
           loadDeferredScript('/pet-companion-settings.js?v=r003-size-aware-g271'),

@@ -242,6 +242,7 @@ export function mountAppearancePaperdoll({lookApi,document:documentRef = globalT
   if (unavailableMessage) {
     notice = documentRef.createElement('span'); notice.dataset.appearanceNotice = '';
     notice.textContent = unavailableMessage; stage.append(notice);
+    Object.assign(notice.style,{position:'absolute',top:'12px',left:'20%',width:'60%',fontSize:'10px',lineHeight:'1.5',whiteSpace:'normal',textAlign:'center'});
   }
   const onStatusChange = status => {
     if (!notice) return;
