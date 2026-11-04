@@ -17,11 +17,7 @@ const identity = {accountId: 3};
 
 async function checkRotation({source, limitsOnly = false} = {}) {
   const directory = await mkdtemp(path.join(tmpdir(), 'lobby-rotate-diag-'));
-  const sink = createProductionTelemetry({registry, enabled: true, canaryAccountIds: [3], rollingFilePath: path.join(directory, 'web-experience-telemetry.ndjson')});
-  const fixture = createFixture({realPage: {index: read('dashboard/index.html'), registry: read('dashboard/world-tree/registry.generated.mjs')}, services: []});
-  await new Promise(resolve => fixture.server.listen(0, '127.0.0.1', resolve));
-  const browser = await chromium.launch();
-  const context = await browser.newContext({viewport: {width: 393, height: 852}, isMobile: true, hasTouch: true});
+  let sink, fixture, browser, context;
   const received = [], accepted = [], errors = [], arrivals = new EventEmitter();
   const until = predicate => new Promise((resolve, reject) => {
     if (predicate()) { resolve(); return; }
@@ -30,6 +26,11 @@ async function checkRotation({source, limitsOnly = false} = {}) {
     arrivals.on('record', check);
   });
   try {
+    sink = createProductionTelemetry({registry, enabled: true, canaryAccountIds: [3], rollingFilePath: path.join(directory, 'web-experience-telemetry.ndjson')});
+    fixture = createFixture({realPage: {index: read('dashboard/index.html'), registry: read('dashboard/world-tree/registry.generated.mjs')}, services: []});
+    await new Promise((resolve, reject) => { fixture.server.once('error', reject); fixture.server.listen(0, '127.0.0.1', resolve); });
+    browser = await chromium.launch();
+    context = await browser.newContext({viewport: {width: 393, height: 852}, isMobile: true, hasTouch: true});
     await context.route(/\/api\/session(?:\?|$)/, async route => {
       const response = await route.fetch(), body = await response.json();
       await route.fulfill({response, json: {...body, webExperienceTelemetry: sink.publicConfig(identity)}});
@@ -93,6 +94,20 @@ async function checkRotation({source, limitsOnly = false} = {}) {
       assert.equal(click.pointerSeq, pointer.seq); assert.equal(click.clickAfterPointerdown, true);
       assert.ok(received.every(e => e.actionId === DIAG && e.diagSession && e.seq > 0));
       console.log('ROTATE_SAMPLE', JSON.stringify(click));
+      const pairedAt = received.length;
+      await page.evaluate(() => {
+        const fire = (type, pointerId, clientX) => document.body.dispatchEvent(new PointerEvent(type, {bubbles: true, pointerId, clientX, clientY: 100}));
+        fire('pointerdown', 42, 20); fire('click', 42, 24);
+        fire('pointerdown', 43, 20); fire('click', 44, 20);
+        document.body.dispatchEvent(new MouseEvent('click', {bubbles: true, detail: 0}));
+      });
+      await until(() => received.length >= pairedAt + 5); await drain();
+      const pair = received.slice(pairedAt, pairedAt + 5);
+      assert.equal(pair[1].clickAfterPointerdown, true, 'normal finger drift preserves pointer identity');
+      assert.equal(pair[1].pointerSeq, pair[0].seq);
+      assert.equal(pair[1].clientX - pair[0].clientX, 4);
+      assert.equal(pair[3].clickAfterPointerdown, false, 'different pointer cannot be paired');
+      assert.equal(pair[4].clickAfterPointerdown, false, 'keyboard click cannot be paired');
       // No touch record at or beyond the 10 second boundary, without waiting on wall time.
       await context.clock.runFor(10001); await drain();
       const before = received.length;
@@ -131,10 +146,18 @@ async function checkRotation({source, limitsOnly = false} = {}) {
     assert.ok(!JSON.stringify(lines).includes('MUST_NOT_SAVE'), 'receiver allowlist drops unrelated personal fields');
     assert.ok(lines.every(e => !('anonymousUserKey' in e) && !('accountId' in e)));
   } finally {
-    await context.close(); await browser.close();
-    fixture.server.closeAllConnections();
-    await new Promise(resolve => fixture.server.close(resolve)); await sink.close();
-    await rm(directory, {recursive: true, force: true});
+    try { await context?.close(); }
+    finally {
+      try { await browser?.close(); }
+      finally {
+        if (fixture?.server.listening) {
+          fixture.server.closeAllConnections();
+          await new Promise(resolve => fixture.server.close(resolve));
+        }
+        try { await sink?.close(); }
+        finally { await rm(directory, {recursive: true, force: true}); }
+      }
+    }
   }
 }
 
@@ -150,6 +173,25 @@ test('rotation sink retains existing canary admission and rejects unknown diagno
       if (enabled) assert.deepEqual(invalid.errors, ['INVALID_ROTATE_DIAG']);
     } finally { await sink.close(); }
   }
+});
+
+test('rotation sink bounds pending writes and counts rejected overflow', {timeout: 10000}, async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'lobby-rotate-pressure-'));
+  const sink = createProductionTelemetry({registry, enabled: true, canaryAccountIds: [3], rollingFilePath: path.join(directory, 'telemetry.ndjson')});
+  const event = {actionId: DIAG, eventType: 'resize', timestamp: Date.now(), diagSession: 'rotate_pressure', seq: 1, windowSeq: 1};
+  try {
+    // No await: disk promises cannot drain before the 101st record is admitted.
+    for (let i = 0; i < 100; i++) assert.equal(sink.record(event, identity).accepted, true);
+    assert.deepEqual(sink.record(event, identity), {accepted: false, dropped: true, errors: ['ROTATE_DIAG_QUEUE_FULL']});
+    assert.equal(sink.status().accepted, 100);
+    assert.equal(sink.status().rejected, 1);
+    assert.equal(sink.status().telemetryDropped, 1);
+    await sink.close();
+    const {readdir} = await import('node:fs/promises');
+    const file = (await readdir(directory)).find(name => name.endsWith('.ndjson'));
+    assert.equal((await readFile(path.join(directory, file), 'utf8')).trim().split('\n').length, 100);
+    assert.equal(sink.record(event, identity).accepted, false, 'closed sink cannot accumulate more writes');
+  } finally { await sink.close(); await rm(directory, {recursive: true, force: true}); }
 });
 
 // registerHooks transforms the module into a source export, then Playwright serves that in-memory source.

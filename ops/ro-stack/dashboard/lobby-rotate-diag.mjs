@@ -44,11 +44,12 @@ export function watchLobbyRotation(panel) {
       }
       if (now >= until || windowCount >= 20 || totalCount >= 100) return;
       const x = input ? finite(event.clientX) : null, y = input ? finite(event.clientY) : null;
-      const follows = eventType === 'click' && pointer !== null && now - pointer.at <= 10000 && Math.abs(x - pointer.x) <= 2 && Math.abs(y - pointer.y) <= 2;
+      const follows = eventType === 'click' && pointer !== null && now - pointer.at <= 10000 &&
+        (typeof event.pointerId === 'number' && event.pointerId >= 0 ? event.pointerId === pointer.id : event.detail > 0);
       session ??= 'rotate_' + crypto.randomUUID();
       const seq = ++totalCount;
       windowCount++;
-      if (eventType === 'pointerdown') pointer = {seq, at: now, x, y};
+      if (eventType === 'pointerdown') pointer = {seq, at: now, id: event.pointerId};
       const payload = normalizeRotateDiag({
         actionId: ACTION, timestamp: Date.now(), diagSession: session, seq, windowSeq, eventType,
         innerWidth: win.innerWidth, innerHeight: win.innerHeight, clientHeight: doc.documentElement.clientHeight,

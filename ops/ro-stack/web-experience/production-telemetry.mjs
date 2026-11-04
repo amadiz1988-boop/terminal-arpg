@@ -247,6 +247,7 @@ export function createProductionTelemetry({
   const startedAtMs = now();
   const overheadSamples = [];
   let writeQueue = Promise.resolve();
+  let pendingRotateDiag = 0; // Temporary diagnostics: at most 100 bounded rows awaiting the existing disk sink.
   let closed = false;
 
   function observeOverhead(durationMs) {
@@ -366,7 +367,14 @@ export function createProductionTelemetry({
             counters.rejected += 1;
             return { accepted: false, errors: ["INVALID_ROTATE_DIAG"] };
           }
+          if (closed || pendingRotateDiag >= 100) {
+            counters.rejected += 1;
+            markDropped();
+            return { accepted: false, dropped: true, errors: ["ROTATE_DIAG_QUEUE_FULL"] };
+          }
+          pendingRotateDiag += 1;
           enqueue([{ ...event, deploymentId: deployment.deploymentId }]);
+          void writeQueue.finally(() => { pendingRotateDiag -= 1; });
           counters.accepted += 1;
           return { accepted: true, emitted: 1, errors: [] };
         }
