@@ -6,6 +6,14 @@ import { fileURLToPath } from 'node:url';
 const root=fileURLToPath(new URL('..',import.meta.url));
 const ground='odin-ground.js', eye='odin-eye.js';
 const mutants=[
+  ['release all retired bitmaps in one frame',ground,'map switch releases',
+    'function drainRetired(budget=LIMITS.releasesPerFrame) {','function drainRetired(budget=Infinity) {'],
+  ['remove incremental retirement call',ground,'map switch releases',
+    '      drainRetired();','      drainRetired(Infinity);'],
+  ['remove slow walking ring budget',ground,'slow continuous',
+    'Math.min(left,ringBudget)','left'],
+  ['skip slow walking preparation',ground,'slow continuous',
+    'if (missing>0 || (ahead>0 && !crossed)) fill(budget);','if (missing>0) fill(budget);'],
   ['wrong dic_dun03 alias','odin-ground-index.json','runtime index','',''],
   ['delete ground paint call',eye,'public mount',
     'st.opened && ground?.draw(ctx, { map: live?.map, x: self?.x, y: self?.y, pxPerCell: 35 / ZM })','false'],
@@ -19,7 +27,7 @@ const mutants=[
   ['remove abort on close',ground,'close and superseding',
     'controller?.abort(); controller=null; pending=null;','controller=null; pending=null;'],
   ['remove abort on map change',ground,'close and superseding',
-    "controller?.abort(); release(); map=nextMap; status='loading';","release(); map=nextMap; status='loading';"],
+    "controller?.abort(); release(true); map=nextMap; status='loading';","release(true); map=nextMap; status='loading';"],
   ['accept stale token',ground,'close and superseding',
     'controller===token && !token.signal.aborted','true'],
   ['use rectangular crop instead of UV transform',ground,'rotated UV',
@@ -58,7 +66,7 @@ const mutants=[
   ['let the raster slot decide a texel tie',ground,'texel edge',
     'TIE_NUDGE = -1/1024','TIE_NUDGE = 0'],
   ['remove the look-ahead ring',ground,'public mount at 18 frames',
-    'if (left>0 && left<Infinity) paintRange(cx,cy,cx+LIMITS.rasterTiles,cy+LIMITS.rasterTiles,left);',''],
+    'if (left>0 && left<Infinity) paintRange(cx,cy,cx+LIMITS.rasterTiles,cy+LIMITS.rasterTiles,Math.min(left,ringBudget));',''],
   ['paint the ring at load',ground,'crossing a window',
     'if (left>0 && left<Infinity)','if (left>0)'],
   ['paint ring cells before window cells',ground,'crossing after a jump',

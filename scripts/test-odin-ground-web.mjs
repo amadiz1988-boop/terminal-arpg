@@ -330,6 +330,45 @@ test('shared projection is 35px/GAT, north-up, fixed 230deg with no rotation of 
   });
 });
 
+test('slow continuous diagonal walking spreads look-ahead paints across frames',{timeout:30000},async()=>{
+  await run({layout:walkLayout},async page=>{
+    await page.evaluate(()=>f.open());await page.evaluate(walkHelpers);
+    const rows=await page.evaluate(()=>{
+      w.settle(14,14);const rows=[];
+      for(let i=1;i<=160;i++){
+        const x=14+i*.12,row=w.draw(x,x);rows.push({...row,wrong:row.ok?w.wrong(x,x):[]});
+      }
+      return rows;
+    });
+    assert.ok(rows.some(r=>r.paints>0),'the path must actually prepare new cells');
+    assert.ok(rows.every(r=>r.paints<=2),'slow walking prepares at most two ring cells a frame');
+    assert.ok(rows.every(r=>r.ok),'continuous walking must keep the completed ground visible');
+    assert.ok(rows.every(r=>r.wrong.length===0),'prepared windows must retain exact pixels');
+  });
+});
+
+test('map switch releases at most two old bitmaps per frame before loading the next map',{timeout:30000},async()=>{
+  const textures=Array.from({length:7},()=>({path:'/ro/client/ground/textures/fixture.png',width:32,height:32}));
+  await run({layout:{textures}},async page=>{
+    await page.evaluate(()=>f.open());
+    const rows=await page.evaluate(async()=>{
+      const rows=[];
+      f.live.map='pay_fild01';f.step();rows.push(f.bitmaps.filter(b=>b.closed).length);
+      // A superseding map must not lose the retired bitmaps or start a second live set.
+      f.live.map='dic_dun03';
+      for(let i=0;i<3;i++){f.step();rows.push(f.bitmaps.filter(b=>b.closed).length);}
+      await f.provider.settled();f.step();
+      return {rows,count:f.bitmaps.length,closed:f.bitmaps.filter(b=>b.closed).length,state:f.state()};
+    });
+    assert.deepEqual(rows.rows,[2,4,6,7],'a map-change rAF closes no more than two bitmaps');
+    assert.equal(rows.closed,7);assert.equal(rows.count,14,'only the final map is decoded');
+    assert.equal(rows.state.map,'dic_dun03');assert.equal(rows.state.status,'ready');
+    await page.evaluate(()=>{f.live.map='pay_fild01';f.step();f.eye.close();f.step(1000);});
+    assert.equal(await page.evaluate(()=>f.bitmaps.every(b=>b.closed)),true,'close flushes the retirement queue without another animation loop');
+    assert.equal(await page.evaluate(()=>f.frames.size),0);
+  });
+});
+
 test('runtime index gives all farm maps original ground and explicit dic_dun02 borrowing',()=>{
   const index=runtimeIndex();
   assert.ok(index,'official generator must publish the runtime ground index');

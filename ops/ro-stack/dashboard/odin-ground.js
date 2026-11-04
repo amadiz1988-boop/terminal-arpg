@@ -4,7 +4,7 @@
   'use strict';
   const LIMITS = Object.freeze({ dataBytes:8*1024*1024, textureBytes:32*1024*1024,
     indexBytes:128*1024, textureCount:512, surfaces:1024*1024, tiles:131072,
-    radius:7, windowTiles:8, rasterTiles:10, tilesPerFrame:4, cacheSide:700, cacheBytes:700*700*4 });
+    radius:7, windowTiles:8, rasterTiles:10, tilesPerFrame:4, slowRingTilesPerFrame:2, releasesPerFrame:2, cacheSide:700, cacheBytes:700*700*4 });
   const Y_SCALE = 0.766044443, TIE_NUDGE = -1/1024;
   const project = (dx, dy, pxPerCell = 35) => ({x:dx*pxPerCell,y:-dy*pxPerCell*Y_SCALE || 0});
   const layoutPath = path => typeof path === 'string' && /^\/ro\/client\/ground\/layouts\/[a-z\d-]+\.json$/.test(path);
@@ -35,9 +35,22 @@
     let painted = new Uint8Array(LIMITS.rasterTiles**2), scrolled = new Uint8Array(LIMITS.rasterTiles**2);
     let lastX = 0, lastY = 0, lastScale = 0;
     let dataBytes = 0, textureBytes = 0, cacheTiles = 0, builds = 0, draws = 0;
-    function forget() { cacheScale=cx=cy=wx0=wy0=wx1=wy1=missing=ahead=0;painted.fill(0); }
-    function release() {
-      for (const texture of textures) texture.close?.();
+    let previousX = NaN, previousY = NaN, ringBudget = LIMITS.tilesPerFrame;
+    const retired = []; let retirement = null, finishRetirement = null;
+    function drainRetired(budget=LIMITS.releasesPerFrame) {
+      while (retired.length && budget-->0) retired.pop().close?.();
+      if (!retired.length) { finishRetirement?.();retirement=finishRetirement=null; }
+    }
+    function forget() { cacheScale=cx=cy=wx0=wy0=wx1=wy1=missing=ahead=0;painted.fill(0);previousX=previousY=NaN;ringBudget=LIMITS.tilesPerFrame; }
+    function release(defer=false) {
+      if (defer && textures.length) {
+        // No next-map decoding until this set is gone: at most one decoded map, even through rapid switches.
+        if (!retirement) retirement=new Promise(resolve=>{finishRetirement=resolve;});
+        retired.push(...textures);
+      } else {
+        for (const texture of textures) texture.close?.();
+        if (!defer) drainRetired(Infinity);
+      }
       textures = []; data = null; dataBytes = textureBytes = cacheTiles = 0;
       if (cache) { cache.width=cache.height=1; cache=null; cacheCtx=null; }
       forget(); origin = null;
@@ -91,12 +104,14 @@
     }
     function select(nextMap) {
       if (nextMap===map && status!=='closed') return;
-      controller?.abort(); release(); map=nextMap; status='loading';
+      controller?.abort(); release(true); map=nextMap; status='loading';
       const token = new root.AbortController(); controller=token;
       const current = () => controller===token && !token.signal.aborted;
       pending = (async () => {
         const loaded=[];
         try {
+          if (retirement) await retirement;
+          if (!current()) return;
           if (!index) {
             const raw=await bytes('/ro/data/odin-ground-index.json',token.signal,LIMITS.indexBytes);
             if (!current()) return;
@@ -157,7 +172,7 @@
     // Window cells first so a backlog ends soonest; the look-ahead ring takes only what a finite budget leaves.
     function fill(budget) {
       const left=paintRange(wx0,wy0,wx1,wy1,budget);
-      if (left>0 && left<Infinity) paintRange(cx,cy,cx+LIMITS.rasterTiles,cy+LIMITS.rasterTiles,left);
+      if (left>0 && left<Infinity) paintRange(cx,cy,cx+LIMITS.rasterTiles,cy+LIMITS.rasterTiles,Math.min(left,ringBudget));
       cacheCtx.setTransform(1,0,0,1,0,0);
     }
     // Scroll the kept pixels and their painted flags onto the new raster; nothing here depends on the clamped window.
@@ -177,6 +192,8 @@
     // Only load, a pxPerCell change and a restored context paint the window at once (budget Infinity): nothing valid exists to show.
     function build(x,y,scale,budget=LIMITS.tilesPerFrame) {
       let crossed=false;
+      const slow=Math.abs(x-previousX)<=.125 && Math.abs(y-previousY)<=.125;
+      previousX=x;previousY=y;
       const ux=Math.floor((x-LIMITS.radius)/2), uy=Math.floor((y-LIMITS.radius)/2), x0=Math.max(0,ux), y0=Math.max(0,uy);
       const x1=Math.min(data.width,Math.floor((x+LIMITS.radius)/2)+1), y1=Math.min(data.height,Math.floor((y+LIMITS.radius)/2)+1);
       if (x1<=x0 || y1<=y0) return false;
@@ -193,6 +210,8 @@
           if (!cacheCtx) return false;
           cacheCtx.imageSmoothingEnabled=false;forget();cacheScale=scale;budget=Infinity;
         }
+        // Slow continuous walking has >=16 frames per GND; spread its ring instead of front-loading four paints.
+        ringBudget=slow?LIMITS.slowRingTilesPerFrame:LIMITS.tilesPerFrame;
         scroll(ux-1,uy-1,side);
         cx=ux-1;cy=uy-1;wx0=x0;wy0=y0;wx1=x1;wy1=y1;origin={x:x0*2,y:y1*2};builds++;crossed=true;
         cacheTiles=missing=ahead=0;
@@ -210,6 +229,7 @@
       if (!Number.isFinite(x) || !Number.isFinite(y) || !(scale>0 && scale<=35 && Number.isInteger(scale*2)) || !view.map) return false;
       lastX=x;lastY=y;lastScale=scale;
       select(view.map);
+      drainRetired();
       if (status!=='ready') return false;
       try {
         if (!build(x,y,scale)) return false;
