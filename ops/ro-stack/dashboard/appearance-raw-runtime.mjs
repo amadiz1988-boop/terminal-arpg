@@ -33,9 +33,10 @@ export function createRawRuntime({rootUrl,fetch:fetchFn=globalThis.fetch,buildAt
       check(Number.isSafeInteger(n)&&n>0&&Number.isSafeInteger(enc)&&enc>0&&enc<=maxEncoded&&(expectedEnc===undefined||enc===expectedEnc),'encoded bytes mismatch');
       check(coding==='br'||n<=maxRaw,'raw size');check(typeof response.body?.getReader==='function','streaming response required');
       const reader=response.body.getReader(),chunks=[];let size=0;
-      const abort=()=>{void reader.cancel(signal.reason).catch(()=>{});};signal?.addEventListener('abort',abort,{once:true});
+      /** @type {Promise<void>|undefined} */let cancellation;
+      const abort=()=>{cancellation=reader.cancel(signal.reason).catch(()=>{});};signal?.addEventListener('abort',abort,{once:true});
       try{for(;;){const {value,done}=await reader.read();if(done)break;size+=value.byteLength;check(size<=maxRaw,'raw size');chunks.push(value);}}
-      catch(error){await reader.cancel().catch(()=>{});throw error;}finally{signal?.removeEventListener('abort',abort);reader.releaseLock();}
+      catch(error){await (cancellation??reader.cancel()).catch(()=>{});throw error;}finally{signal?.removeEventListener('abort',abort);await cancellation;reader.releaseLock();}
       signal?.throwIfAborted();check(coding==='br'||size===n,'raw bytes mismatch');
       const bytes=new Uint8Array(size);let at=0;for(const chunk of chunks){bytes.set(chunk,at);at+=chunk.length;}
       const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(b=>b.toString(16).padStart(2,'0')).join('').slice(0,16);

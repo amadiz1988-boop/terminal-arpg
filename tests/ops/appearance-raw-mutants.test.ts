@@ -47,6 +47,7 @@ const mutations=[
   ['34 idle chunks stop before completing collection','loader','if(collect()<5)return;}scheduleCollect();','if(collect()<5)return;}','idleChunkAssertions'],
   ['35 collection chunk ignores the five variant bound','loader','limit=Math.min(5,Math.max(0,limit|0));','limit=1000;','idleChunkAssertions'],
   ['36 pressure admission omits expired collection','loader','collect();while(budgetBytes-ledger.snapshot().totalBytes<48*1048576&&collect()){}','void 0;','expiredCapacityAssertions'],
+  ['42 ACK precedes reader cancellation cleanup','runtime','await cancellation;reader.releaseLock();','reader.releaseLock();','workerCancelAssertions'],
 ];
 const r9Mutations=[
   ['37 remove build deadline',"if(method==='buildLook')row.deadline=setTimeout(()=>cancelBuild(id,row),BUILD_MS);",'','timeoutAckAssertions'],
