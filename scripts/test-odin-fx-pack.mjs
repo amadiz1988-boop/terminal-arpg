@@ -125,6 +125,26 @@ void test('closure retains approved scope, excludes unrelated effects and includ
   assert.throws(() => outputPath('data/../bad'), /Unsafe/);
 });
 
+void test('closure relative spriteName and shadowTexture retain SPR and ACT dependencies', async () => {
+  // ThreeDEffect.js:440-441 binds spriteName beneath data/sprite/이팩트.
+  const selected = loadSelectedTable();
+  assert.ok(selected.effects['22'].some(row => row.spriteName === 'sight'));
+  assert.ok(selected.effects['ef_spear_projectile'].some(row => row.spriteName === '창'));
+  const { requests } = collectRequests(selected);
+  for (const name of ['sight', 'fireball', 'particle6', 'particle3', '창'])
+    for (const extension of ['spr', 'act']) assert.ok(requests.has(`data/sprite/이팩트/${name}.${extension}`), `${name}.${extension}`);
+  assert.ok(selected.effects['22'].some(row => row.shadowTexture === true));
+  for (const extension of ['spr', 'act']) assert.ok(requests.has(`data/sprite/shadow.${extension}`));
+  const pack = await buildPack({ effects: { sample: [{ type: '3D', spriteName: 'sight' },
+    { type: '3D', shadowTexture: true, spriteName: 'must-not-override-shadow' }] } }, client());
+  assert.equal(pack.record.fileCount, 4);
+  for (const base of ['data/sprite/이팩트/sight', 'data/sprite/shadow']) for (const extension of ['spr', 'act']) {
+    const path = outputPath(`${base}.${extension}`);
+    assert.deepEqual(pack.outputs.get(path), Buffer.from('RIFFfixture'));
+    assert.equal(pack.record.files.find(f => f.path === path).sourceGrfPath, `${base}.${extension}`);
+  }
+});
+
 void test('FUNC assets cover literal paths, constructor texture parameters and bounded random names', () => {
   const paths = functionPaths(`const gems = ['red', 'blue']; const n = new Array(8); n[i] = Math.round(Math.random()*2)+1;
     const a = 'data/texture/effect/' + gems[Math.round(Math.random())] + '.bmp';
