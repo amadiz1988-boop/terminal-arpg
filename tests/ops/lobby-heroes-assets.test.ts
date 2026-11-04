@@ -1,4 +1,4 @@
-// Independent oracle captured from the approved delivery SHA256.txt, not from the record under test.
+// Independent oracles captured from both approved deliveries, never from the inventory under test.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
@@ -9,8 +9,11 @@ import record from '../../docs/project-control/world-tree-auction-v1-private-ass
 import layout from '../../ops/ro-stack/dashboard/lobby-showcase-layout.json';
 const root = (await import('../../scripts/lib/auction-asset-root.mjs')).resolveAuctionAssetRoot();
 const sha = (data: Buffer) => createHash('sha256').update(data).digest('hex');
-it('all 20 approved hero media files have the delivery bytes and SHA on the pinned authenticated inventory path', () => {
-  assert.equal(accepted.files.length, 20);
+const approvedNpcs = accepted.manifestDrafts.flatMap(draft => draft.npcs);
+it('all 30 approved hero media files have both deliveries bytes and SHA on the pinned authenticated inventory path', () => {
+  assert.equal(accepted.files.length, 30);
+  assert.equal(new Set(accepted.files.map(row => row.path)).size, 30);
+  assert.deepEqual(accepted.files.map(row => row.path).sort(), approvedNpcs.flatMap(npc => [npc.video, npc.idle, npc.poster, npc.shock, ...npc.reactions.map(reaction => reaction.clip)]).sort());
   for (const expected of accepted.files) {
     const row = record.files.find(item => item.path === expected.path);
     assert.ok(row, expected.path + ' is registered');
@@ -21,16 +24,36 @@ it('all 20 approved hero media files have the delivery bytes and SHA on the pinn
     assert.equal(sha(bytes), expected.sha256, expected.path);
   }
 });
-it('the four-hero manifest is the immutable approved draft, with exact focus, chest and no cutouts', () => {
+it('both independent draft snapshots retain their original approved delivery SHA proofs', () => {
+  assert.equal(accepted.manifestDrafts.length, 2);
+  assert.deepEqual(accepted.manifestDrafts.map(draft => draft.npcs.length), [4, 2]);
+  // Deliveries used pretty JSON, CRLF and no trailing newline. Restore that representation to verify every captured field against the original SHA, including property order.
+  const hashes = accepted.manifestDrafts.map(draft => sha(Buffer.from(JSON.stringify(draft, null, 2).replaceAll('\n', '\r\n'))));
+  assert.deepEqual(hashes, [accepted.manifestSha256, accepted.secondDelivery.manifestSha256]);
+  assert.deepEqual(layout.heroesDeliveryProofs, [
+    {source: accepted.source, checksumSha256: accepted.checksumSha256, manifestSha256: accepted.manifestSha256},
+    {source: accepted.secondDelivery.source, checksumSha256: accepted.secondDelivery.checksumSha256, manifestSha256: accepted.secondDelivery.manifestSha256},
+  ]);
+});
+it('the six-hero manifest composes both complete approved drafts in order, with exact focus, chest and no cutouts', () => {
   const file = 'npcs/lobby-heroes-manifest.json', bytes = readFileSync(join(root, file));
-  assert.equal(sha(bytes), accepted.manifestSha256);
-  assert.equal(record.files.find(row => row.path === file)?.sha256, accepted.manifestSha256);
-  const npcs = JSON.parse(new TextDecoder().decode(bytes)).npcs as Array<{id: 'hero_odin:v1' | 'hero_qinshihuang:v1' | 'hero_tesla:v1' | 'hero_kojiro:v1'; idleSubject: number[]; shockSubject: number[]; chestCenter: number[]; reactions: Array<{region: number[]}>; shockCutout?: string}>;
-  assert.equal(npcs.length, 4);
+  assert.equal(sha(bytes), accepted.composedManifestSha256);
+  const row = record.files.find(row => row.path === file);
+  assert.equal(row?.sha256, accepted.composedManifestSha256);
+  assert.equal(row?.bytes, bytes.length);
+  assert.equal(layout.npcManifestHeroesSha256, accepted.composedManifestSha256);
+  assert.notEqual(sha(bytes), accepted.manifestSha256, 'the composition is not an exact-byte copy of the first draft');
+  const manifest = JSON.parse(new TextDecoder().decode(bytes));
+  assert.deepEqual(manifest, {npcs: approvedNpcs}, 'all draft fields and the original first-four order/values are retained');
+  const npcs = manifest.npcs as Array<{id: 'hero_odin:v1' | 'hero_qinshihuang:v1' | 'hero_tesla:v1' | 'hero_kojiro:v1' | 'hero_satan:v1' | 'hero_shakya:v1'; idle: string; shock: string; idleSubject: number[]; shockSubject: number[]; chestCenter: number[]; reactions: Array<{region: number[]}>; shockCutout?: string}>;
+  assert.equal(npcs.length, 6);
+  assert.deepEqual(layout.lobbyGroups.find(group => group.id === 'heroes')?.members, approvedNpcs.map(npc => npc.id));
   for (const npc of npcs) {
     assert.equal(npc.shockCutout, undefined);
     assert.deepEqual(layout.npcs[npc.id].idle.point, npc.idleSubject);
     assert.deepEqual(layout.npcs[npc.id].shock.point, npc.shockSubject);
+    assert.equal(layout.npcs[npc.id].idle.sourceSha256, accepted.files.find(row => row.path === npc.idle)?.sha256);
+    assert.equal(layout.npcs[npc.id].shock.sourceSha256, accepted.files.find(row => row.path === npc.shock)?.sha256);
     const [x, y] = npc.chestCenter, [left, top, right, bottom] = npc.reactions[0].region;
     assert.ok(x > left && x < right && y > top && y < bottom);
   }

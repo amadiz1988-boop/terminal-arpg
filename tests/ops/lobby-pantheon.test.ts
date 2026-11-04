@@ -205,13 +205,13 @@ const THUMB_URL = /\/api\/auction\/assets\/npcs\/thumbs\/[a-z0-9_-]+\.webp$/;
 const MAX_THUMB_BYTES = 8192;
 const thumbWidth = (page: Page, id: string) => page.evaluate(want => document.querySelector<HTMLImageElement>(`[data-show="${want}"] img`)?.naturalWidth ?? -1, id);
 
-it('every listed version (44 guardians, 3 beauty, 1 Dracolina) shows its own small thumbnail: served 200, within 8 KB, decodes', async () => {
+it('every listed version (46 guardians, 3 beauty, 1 Dracolina) shows its own small thumbnail: served 200, within 8 KB, decodes', async () => {
   await withFolderLobby(async (page: Page) => {
     const rows = await walkList(page);
-    assert.equal(rows.length, 48);
+    assert.equal(rows.length, 50);
     assert.deepEqual(rows.filter(row => !(row.src && THUMB_URL.test(row.src))).map(row => [row.id, row.src]), [], 'no row reads a poster');
     assert.deepEqual(rows.filter(row => !(row.status === 200 && row.bytes > 0 && row.bytes <= MAX_THUMB_BYTES && row.loaded)).map(row => [row.id, row.status, row.bytes, row.loaded]), []);
-    assert.equal(new Set(rows.map(row => row.src)).size, 48, 'one thumbnail each');
+    assert.equal(new Set(rows.map(row => row.src)).size, 50, 'one thumbnail each');
   }, options);
 }, 240000);
 
@@ -255,11 +255,11 @@ const SLOW_MS = 200;
 const slowThumbs = () => {
   const seen = new Set<string>();
   let done!: () => void;
-  const all = new Promise<void>((resolve, reject) => { done = resolve; setTimeout(() => reject(new Error(`only ${seen.size} of 48 thumbnails finished`)), 15000).unref(); });
+  const all = new Promise<void>((resolve, reject) => { done = resolve; setTimeout(() => reject(new Error(`only ${seen.size} of 50 thumbnails finished`)), 15000).unref(); });
   const configure = async (context: Context) => {
     await clockAt(context);
     await context.route('**/npcs/thumbs/*.webp', async route => { await new Promise(resolve => setTimeout(resolve, SLOW_MS)); await route.fallback(); });
-    context.on('requestfinished', request => { if (/\/npcs\/thumbs\/[^/]+\.webp$/.test(request.url())) { seen.add(request.url()); if (seen.size >= 48) done(); } });
+    context.on('requestfinished', request => { if (/\/npcs\/thumbs\/[^/]+\.webp$/.test(request.url())) { seen.add(request.url()); if (seen.size >= 50) done(); } });
   };
   all.catch(() => {}); // only a test that awaits it sees the timeout
   return {all, configure};
