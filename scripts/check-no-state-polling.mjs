@@ -92,6 +92,8 @@ export function findTimerPolls(text, file) {
   return found;
 }
 export const TIMER_ALLOWLIST = Object.freeze([
+  // R7e（11/05）：本機 bitmap 回收、不讀狀態、不發請求；原廠 MapRenderer.js:375-376 每幀觸發 MemoryManager.js:111-155 的 10 秒節流掃表／idle 分批回收；保留 rAF 外計時器以守 M52 每幀工作量上限。
+  "interval::ops/ro-stack/dashboard/appearance-raw-loader.mjs::if(autoCollect){timer=setInterval(()=>collect(),10000);timer.unref?.();}",
   // O5(b)：hint 事件觸發去抖一次、非輪詢；DECISIONS.md:1922；原廠 intif.cpp:2663-2666。
   "timeout-poll::ops/ro-stack/dashboard/mail-panel.mjs::hintTimer = setTimeout(() => {",
   "interval::ops/ro-stack/dashboard/app.js::worldMapCooldownTimer = setInterval(() => void tick(), 1000);",
