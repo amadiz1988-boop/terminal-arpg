@@ -17,7 +17,7 @@ const KEY = 'ghost-island.lobby-showcase.v1';
 // User 11/02: beauty / party / guardians / Kafra roots; categories below guardians, films inside their category folders.
 // This fixture has only the sin manifest: unavailable beauty / party / culture films stay absent (fail closed), not stand-ins.
 const GUARDIANS = '守護神（即將開放）';
-const MENU = [GUARDIANS, '卡普拉'];
+const MENU = [GUARDIANS];
 const GUARDIAN_MENU = ['七大罪'];
 const GUARDIAN_MENU_WITH_OTHERS = ['七大罪', '五疼遊戲', '女武神', '川普'];
 // Film labels from data: Kafra's second-layer ids (kafra-themes-manifest.json) and the valkyries' third-layer codes (valkyrie-film.mjs).
@@ -539,7 +539,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
       for (const {name, body} of [{name: 'not found', body: null}, {name: 'not JSON', body: 'oops'}, {name: 'no timeline', body: manifest({timeline: undefined})}]) {
         const {context, page, login} = await session(vp, {manifestBody: body});
         await login();
-        assert.deepEqual(await firstLayer(page), ['卡普拉'], label + `manifest ${name}: Kafra remains independently available at the root`);
+        assert.deepEqual(await firstLayer(page), [], label + `manifest ${name}: no listed root remains`);
         assert.equal(await item(page, GUARDIANS).count(), 0, label + `manifest ${name}: no guardian root without an available category`);
         assert.deepEqual(await stage(page), {mode: 'npc', children: 0, media: 0}, label + `manifest ${name}: empty stage, no poster, no stand-in`);
         await page.evaluate(([key]) => localStorage.setItem(key, JSON.stringify({mode: 'npc', sin: 'pride'})), [KEY]);

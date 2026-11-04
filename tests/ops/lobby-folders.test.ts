@@ -11,8 +11,8 @@ const enter = (page: Page, id: string) => page.locator(`[data-group="${id}"]`).c
 // Independent oracle: g211-lobby-kafra-top/prompt.txt:2-5 (user 11/02).
 async function kafraTopFlow(page: Page) {
   await openFolders(page);
-  assert.deepEqual(await labels(page), ['美容', '組隊（即將開放）', '守護神（即將開放）', '卡普拉']);
-  assert.equal(await page.locator('[data-group="kafra"]').count(), 1, 'Kafra is a first-layer folder');
+  assert.deepEqual(await labels(page), ['美容', '組隊（即將開放）', '守護神（即將開放）']);
+  assert.equal(await page.locator('[data-group="kafra"]').count(), 0, 'Kafra is not listed (user 11/05)');
   assert.equal(await page.locator('.lobby-item[data-show]').count(), 0, 'first-layer entries never select a film');
   const before = await page.evaluate(key => localStorage.getItem(key), CHOICE_KEY);
   await enter(page, 'kafra');
@@ -43,7 +43,7 @@ it('kills moving Kafra back under guardians', async () => {
 async function folderFlow(page: Page) {
   const groups = await page.evaluate<Group[]>(`(async () => (await import('/lobby-npc-registry.mjs')).listGroups())()`);
   assert.deepEqual(groups.map(group => group.label), FOLDER_LABELS, 'registry names only the four categories');
-  assert.deepEqual(groups.map(group => group.id), ['draconia', 'dracolina', 'guardians', 'kafra']);
+  assert.deepEqual(groups.map(group => group.id), ['draconia', 'dracolina', 'guardians']);
   const children = groups[2].groups!;
   assert.deepEqual(children.map(group => group.label), GUARDIAN_LABELS, 'guardian subcategories, not characters');
   assert.deepEqual(children.map(group => group.id), ['culture:seven-sins', 'culture:norse', 'culture:east', 'culture:egypt', 'culture:three-kingdoms', 'culture:sengoku', 'culture:mesopotamia', 'culture:hero-myth', 'culture:angel-demon', 'culture:lucky-gods']);
@@ -52,7 +52,7 @@ async function folderFlow(page: Page) {
   await openFolders(page);
   assert.deepEqual(await labels(page), FOLDER_LABELS);
   assert.equal(await page.locator('.lobby-item-tag').count(), 0);
-  assert.equal(await page.locator('.lobby-item-more').count(), 4, 'every folder has a chevron');
+  assert.equal(await page.locator('.lobby-item-more').count(), 3, 'every folder has a chevron');
   assert.equal(await page.locator('.lobby-item[data-show]').count(), 0, 'no character is playable from the first layer');
 
   await enter(page, 'guardians');

@@ -154,11 +154,11 @@ describe('pinning and the list', () => {
 
   it('the lobby lists the approved category folders including Kafra (user 11/02); missing Draconia and culture assets leave their groups out; other shows keep their ids', async () => {
     const {LOBBY_LIST, listGroups, pick} = await registry();
-    expect(LOBBY_LIST).toEqual([{id: 'draconia', versions: ['draconia:v2', 'draconia:v3', 'draconia:v4']}, {id: 'dracolina'}, {id: 'guardians'}, {id: 'kafra'}]);
+    expect(LOBBY_LIST).toEqual([{id: 'draconia', versions: ['draconia:v2', 'draconia:v3', 'draconia:v4']}, {id: 'dracolina'}, {id: 'guardians'}]);
     const groups = await listGroups();
-    expect(groups.map(group => group.id)).toEqual(['guardians', 'kafra']);
+    expect(groups.map(group => group.id)).toEqual(['guardians']);
     expect(groups[0].groups!.map(group => group.id)).toEqual(['sins']);
-    expect(versionIds(await listGroups())).toEqual([...IDS, 'kafra:k1']);
+    expect(versionIds(await listGroups())).toEqual(IDS);
     for (const id of ['kafra:k1', 'card-alchemist', 'valkyrie:v1', 'merchant']) expect(await pick(id), id).not.toBeNull(); // original pick ids remain playable
     expect(await pick('draconia:v2')).toBeNull();
   });
@@ -203,7 +203,7 @@ describe('pinning and the list', () => {
       expect(waiting.versions).toEqual([]);
       release();
       expect((await waiting.ready)?.versions.map(version => version.id)).toEqual(['kafra:k1']);
-      expect(versionIds(await listGroups())).toEqual([...IDS, 'kafra:k1']);
+      expect(versionIds(await listGroups())).toEqual(IDS);
     } finally { release(); }
   });
 
