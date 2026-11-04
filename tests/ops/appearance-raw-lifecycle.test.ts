@@ -1,6 +1,6 @@
 import { expect,it } from 'vitest';
 import { vi } from 'vitest';
-import { r8Harness } from './fixtures/appearance-raw-actor-case.mjs';
+import { r8Harness,timeoutAckAssertions,timeoutTerminateAssertions,queueBoundAssertions } from './fixtures/appearance-raw-actor-case.mjs';
 import { spawnSync } from 'node:child_process';
 const fixture=new URL('./fixtures/appearance-raw-browser-case.mjs',import.meta.url).href;
 const actor=new URL('./fixtures/appearance-raw-actor-case.mjs',import.meta.url).href;
@@ -28,6 +28,12 @@ for(const [name,url,fn] of [
   const script=`const fixture=await import(${JSON.stringify(url)});await fixture[${JSON.stringify(fn)}]();console.log('ASSERTIONS_PASS');`;
   const result=spawnSync(process.execPath,['--max-old-space-size=2048','--unhandled-rejections=strict','--input-type=module','-e',script],{encoding:'utf8',timeout:60000,windowsHide:true,maxBuffer:1048576});
   expect(result.error).toBeUndefined();expect(result.signal).toBeNull();expect(result.status,result.stderr).toBe(0);expect(result.stdout).toContain('ASSERTIONS_PASS');
+},65000);
+
+for(const [name,probe] of [['timeout ACK ownership and stale stages',timeoutAckAssertions],['timeout terminate and lazy recovery',timeoutTerminateAssertions],['FIFO bound drops oldest queued',queueBoundAssertions]] as const)it(`R9 ${name}`,async()=>{
+  vi.useFakeTimers();
+  try{await probe((ms:number)=>vi.advanceTimersByTimeAsync(ms));}
+  finally{vi.useRealTimers();}
 },65000);
 
 for(const idleAvailable of [true,false])it(`R8 idle chunks drain complete variants with ${idleAvailable?'requestIdleCallback':'setTimeout fallback'}`,async()=>{

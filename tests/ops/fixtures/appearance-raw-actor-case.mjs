@@ -265,6 +265,59 @@ export async function queuedDisposalAssertions(){
     }finally{h.loader.dispose();}
   }
 }
+// D7 probes share public loader inputs with Vitest and the registerHooks runner.
+export function r9Harness({ack=true,budgetBytes}={}){
+  const workers=[];
+  const loader=createRawAppearanceLoader({rootUrl:'https://fixture.invalid/root.aaaaaaaaaaaaaaaa.json',budgetBytes,autoCollect:false,workerFactory:()=>{
+    const worker=scriptedWorker({automatic:false,shared:false}),post=worker.postMessage;
+    worker.postMessage=function(message){post.call(this,message);if(message.method==='cancel'&&ack)queueMicrotask(()=>this.onmessage({data:{id:message.id,cancelled:true}}));};
+    workers.push(worker);return worker;
+  }});
+  const look=n=>({...appearance,appearanceHash:n.toString(16).padStart(16,'0')});
+  return {loader,workers,look};
+}
+export async function timeoutAckAssertions(advance){
+  const h=r9Harness({ack:false});
+  try{
+    const first=h.loader.prepare(h.look(0)).then(()=>null,e=>e),second=h.loader.prepare(h.look(1));second.catch(()=>{});await flush();
+    const worker=h.workers[0],request=worker.waiting[0],reserved=h.loader.snapshot().totalBytes;
+    await advance(19999);assert.equal(worker.posted.filter(m=>m.method==='cancel').length,0);
+    await advance(1);assert.equal(worker.posted.filter(m=>m.method==='cancel').length,1,'20 second deadline sends cancel');
+    assert.equal(h.loader.snapshot().totalBytes,reserved,'reservation remains until cancel ACK');assert.equal(worker.waiting.length,1,'no new worker allocation before ACK');
+    const late=worker.stage(request);worker.finish(request);await flush();
+    assert.equal(late.closed,1,'cancelled stage is closed without adoption');assert.equal(h.loader.snapshot().pages,0);
+    assert.equal(h.loader.snapshot().totalBytes,reserved,'late success is not cancellation ACK');assert.equal(worker.waiting.length,1);
+    worker.onmessage({data:{id:request.id,cancelled:true}});await flush();
+    assert.equal((await first).code,'APPEARANCE_BUILD_TIMEOUT');assert.equal(worker.waiting.length,2,'ACK releases FIFO');
+    worker.stage(worker.waiting[1]);worker.finish(worker.waiting[1]);const row=await second;await row.settled;
+    const after=h.loader.snapshot().totalBytes;worker.onmessage({data:{id:request.id,cancelled:true}});worker.finish(request);await flush();
+    assert.equal(h.loader.snapshot().totalBytes,after,'duplicate ACK/result never releases twice');assert.equal(h.loader.snapshot().looks,1);
+  }finally{h.loader.dispose();}
+}
+export async function timeoutTerminateAssertions(advance){
+  const h=r9Harness({ack:false,budgetBytes:4*1048576});
+  try{
+    const results=[0].map(n=>h.loader.prepare(h.look(n)).then(()=>null,e=>e));await flush();
+    const old=h.workers[0];assert.equal(old.waiting.length,1,'fixture holds the in-flight build');
+    await advance(20000);assert.equal(old.terminated,0);await advance(1999);assert.equal(old.terminated,0);
+    await advance(1);assert.equal(old.terminated,1,'no ACK in two seconds terminates the worker');
+    assert.deepEqual((await Promise.all(results)).map(e=>e.code),['APPEARANCE_BUILD_TIMEOUT']);
+    assert.equal(h.loader.snapshot().totalBytes,1048576);assert.equal(h.workers.length,1,'replacement is lazy');
+    const next=h.loader.prepare(h.look(2));await flush();assert.equal(h.workers.length,2,'next prepare creates a new worker');
+    const late=old.stage(old.waiting[0]);old.finish(old.waiting[0]);await flush();assert.equal(late.closed,1);assert.equal(h.loader.snapshot().pages,0);
+    const fresh=h.workers[1];fresh.stage(fresh.waiting[0]);fresh.finish(fresh.waiting[0]);const row=await next;await row.settled;assert.equal(h.loader.snapshot().looks,1);
+  }finally{h.loader.dispose();}
+}
+export async function queueBoundAssertions(){
+  const h=r9Harness();
+  try{
+    const results=[],promises=[];
+    for(let i=0;i<300;i++){promises.push(h.loader.prepare(h.look(i)).then(row=>row,error=>{results.push([i,error.code]);return error;}));await flush();assert.ok(h.loader.snapshot().looks<=128,'queued + in-flight admission never exceeds 128');}
+    assert.equal(h.workers[0].waiting.length,1);assert.deepEqual(results,Array.from({length:172},(_,i)=>[i+1,'APPEARANCE_QUEUE_DROPPED']),'oldest queued is rejected, in-flight is never dropped');
+    h.loader.dispose();await Promise.all(promises);
+  }finally{h.loader.dispose();}
+}
+
 export async function concurrentHeadAssertions(){
   const h=r8Harness({optimize:true});
   try{
