@@ -7,14 +7,14 @@ function scriptedLoader({counts={ATTACK1:3,HURT:2,SKILL:2,DIE:2},autoPass=true,f
   const calls=[],released=[],waiting=[],batches=[];let serial=0,revision=0,pending=0,paletteGate=null;
   const answer=o=>{
     if(o.action===failAction)throw Error('MISSING_RO_ASSET fixture');
-    const count=counts[o.action],index=Math.min(o.frame,count-1);
-    return {image:{id:`${o.action}/${o.dir}/${index}/r${revision}`},bounds:{left:-1,top:-2},lease:`lease:${++serial}`,commands:[],frames:{body:{index,count,interval:100}},paletteRevision:revision,palettePending:pending};
+    const count=counts[o.action];
+    return {count,paletteRevision:revision,palettePending:pending,items:o.frames.map(frame=>({image:{id:`${o.action}/${o.dir}/${Math.min(frame,count-1)}/r${revision}`},bounds:{left:-1,top:-2},lease:`lease:${++serial}`}))};
   };
   return {calls,released,waiting,batches,
     setPalette(n){pending=n;},
     finishPalette(){revision++;pending=0;paletteGate?.({revision,errors:[]});paletteGate=null;},
     passOne(){waiting.shift()();},
-    async scene(options){calls.push(options);if(!autoPass)await new Promise(resolve=>waiting.push(resolve));return answer(options);},
+    async scenes(options,how={}){calls.push({...options,prefetch:Boolean(how.prefetch)});if(!autoPass)await new Promise(resolve=>waiting.push(resolve));return answer(options);},
     readyPalettes(){return new Promise(resolve=>{paletteGate=resolve;});},
     async release(scene){released.push(scene.image.id);},
     async releaseAll(scenes){batches.push(scenes.length);for(const scene of scenes)released.push(scene.image.id);} };
@@ -24,6 +24,11 @@ function fakeContext() {
   return {drawn,save(){},restore(){},translate(x,y){this.at=[x,y];},scale(){},drawImage(image,x,y){drawn.push({id:image.id,x,y,at:this.at});}};
 }
 const flush=async()=>{for(let i=0;i<32;i++)await Promise.resolve();};
+function watchMapWrites(){
+  const originals=['set','delete'].map(name=>[name,Object.getOwnPropertyDescriptor(Map.prototype,name)]);let writes=0;
+  for(const [name,d] of originals)Object.defineProperty(Map.prototype,name,{...d,value(...args){writes++;return d.value.apply(this,args);}});
+  return {stop(){for(const [name,d] of originals)Object.defineProperty(Map.prototype,name,d);return writes;}};
+}
 const appearance={parts:[{role:'body',need:{kind:'body',job:'novice',sex:'male'}}],appearanceHash:'f'.repeat(16)};
 
 export async function actorAssertions() {
@@ -32,16 +37,20 @@ export async function actorAssertions() {
   assert.equal(actor.update({action:'ATTACK1',dir:5,frame:1}).hit,false,'cold frame is a miss');
   assert.equal(actor.draw({x:10,y:20}),false,'nothing to draw yet is not an invented frame');assert.equal(ctx.drawn.length,0);
   await actor.settled();
-  assert.deepEqual(loader.calls.map(c=>c.frame),[1,2,0],'requested frame first, then the rest of the action');
-  assert(loader.calls.every(c=>c.compositeOnly===true&&c.action==='ATTACK1'&&c.dir===5&&c.appearanceHash===appearance.appearanceHash&&c.parts===appearance.parts));
+  assert.deepEqual(loader.calls.map(c=>c.frames),[[1],[2,0]],'requested frame alone first, then the rest of the action as one batch');
+  assert.deepEqual(loader.calls.map(c=>c.prefetch),[false,true],'only the requested frame skips the prefetch queue');
+  assert(loader.calls.every(c=>c.action==='ATTACK1'&&c.dir===5&&c.appearanceHash===appearance.appearanceHash&&c.parts===appearance.parts));
+  actor.update({action:'ATTACK1',dir:5,frame:0});
+  const mapWrites=watchMapWrites();
   for(let n=0;n<90;n++){
     const state=actor.update({action:'ATTACK1',dir:5,frame:n%3});
     assert.deepEqual([state.hit,state.count,state.error],[true,3,null]);assert.equal(actor.draw({x:10,y:20}),true);
     assert.deepEqual(ctx.drawn.at(-1),{id:`ATTACK1/5/${n%3}/r0`,x:-1,y:-2,at:[10,20]});
   }
-  assert.equal(loader.calls.length,3,'cached frames never round-trip to the worker');assert.deepEqual(loader.released,[],'no per-frame release');
+  assert.equal(mapWrites.stop(),0,'staying on one action writes no Map entry per frame');
+  assert.equal(loader.calls.length,2,'cached frames never round-trip to the worker');assert.deepEqual(loader.released,[],'no per-frame release');
   assert.equal(actor.update({action:'ATTACK1',dir:5,frame:99}).hit,true);actor.draw();assert.equal(ctx.drawn.at(-1).id,'ATTACK1/5/2/r0','frames past the end clamp');
-  assert.deepEqual(actor.snapshot(),{hits:91,misses:1,rpcs:3,actions:1});
+  assert.deepEqual(actor.snapshot(),{hits:92,misses:1,rpcs:2,actions:1});
   await actor.destroy();assert.equal(loader.released.length,3);assert.deepEqual(loader.batches,[3],'destroy releases at once in one RPC');assert.equal(actor.draw(),false);
 
   // Action change: the previous frame stays on screen until the new one exists.
@@ -77,6 +86,20 @@ export async function actorAssertions() {
   await actor.settled();assert.equal(actor.update({action:'DIE',dir:0,frame:0}).hit,true);
   await flush();assert.deepEqual(loader.released,['HURT/0/1/r0','HURT/0/0/r0'],'on-screen frame released once replaced');
   assert.equal(actor.snapshot().actions,2);
+  await actor.destroy();
+
+  // Long actions prefetch in small batches, so one reply stays cheap and a new action's first frame waits behind little.
+  loader=scriptedLoader({counts:{ATTACK1:8}});ctx=fakeContext();actor=createRawAppearanceActor({loader,ctx,...appearance});
+  actor.update({action:'ATTACK1',dir:0,frame:6});await actor.settled();
+  assert.deepEqual(loader.calls.map(c=>c.frames),[[6],[7,0,1],[2,3,4],[5]],'wraps from the requested frame in batches of at most 3');
+  for(let frame=0;frame<8;frame++){assert.equal(actor.update({action:'ATTACK1',dir:0,frame}).hit,true,`batch frame ${frame} landed`);actor.draw();assert.equal(ctx.drawn.at(-1).id,`ATTACK1/0/${frame}/r0`,'each bitmap is stored under its own frame');}
+  await actor.destroy();
+
+  // A frame asked for past the end clamps to the last frame instead of adding a phantom entry.
+  loader=scriptedLoader({counts:{HURT:2}});ctx=fakeContext();actor=createRawAppearanceActor({loader,ctx,...appearance});
+  actor.update({action:'HURT',dir:0,frame:9});await actor.settled();
+  assert.deepEqual(loader.calls.map(c=>c.frames),[[9],[0]]);
+  assert.equal(actor.update({action:'HURT',dir:0,frame:1}).hit,true);actor.draw();assert.equal(ctx.drawn.at(-1).id,'HURT/0/1/r0');
   await actor.destroy();
 
   // Palette ready: refresh the action in place, with no blank frame.

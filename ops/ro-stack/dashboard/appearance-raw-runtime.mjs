@@ -4,20 +4,22 @@ import { RAW_ACTIONS, inspectRawSpr, inspectRawAct, convertRawFrame, rawLayerFra
 
 // A single LRU covers source bytes, conservative parsed-metadata reservations,
 // lazy RGBA frames, raster composites AND outstanding transferred image leases.
+// The LRU stops at 95% of the budget, so a pinned 24 MiB download lands inside the budget
+// instead of on its edge. Only pinned work may use the last 5%.
 export function createRawLedger(budget = 96 * 1048576) {
   check(Number.isSafeInteger(budget) && budget > 0 && budget <= 96 * 1048576, 'memory budget');
-  const rows = new Map(); let total = 0, peak = 0, evictions = 0;
+  const rows = new Map(), evictAt = Math.floor(budget * .95); let total = 0, peak = 0, evictions = 0;
   function remove(key) { const r = rows.get(key); if (!r) return; rows.delete(key); total -= r.bytes; r.close?.(); }
   function reserve(key, bytes, pinned = false, close) {
     check(!rows.has(key) && Number.isSafeInteger(bytes) && bytes >= 0 && bytes <= budget, 'memory reservation');
-    for (const [k,r] of rows) { if (total + bytes <= budget && rows.size < 2048) break; if (!r.pinned) { remove(k); evictions++; } }
+    for (const [k,r] of rows) { if (total + bytes <= evictAt && rows.size < 2048) break; if (!r.pinned) { remove(k); evictions++; } }
     check(total + bytes <= budget && rows.size < 2048, 'MEMORY_BUDGET');
     rows.set(key,{bytes,pinned,close});total+=bytes;peak=Math.max(peak,total);
   }
   return { reserve, remove, get(key) { const r=rows.get(key);if(r){rows.delete(key);rows.set(key,r);}return r; },
     pin(key,value) { const r=rows.get(key);check(r,'evicted resource');r.pinned=value; },
     clear() { for(const key of rows.keys()) remove(key); },
-    snapshot:() => ({totalBytes:total,peakBytes:peak,budgetBytes:budget,entries:rows.size,evictions}) };
+    snapshot:() => ({totalBytes:total,peakBytes:peak,budgetBytes:budget,evictAtBytes:evictAt,entries:rows.size,evictions}) };
 }
 const ROLES = ['body','hair','headTop','headMid','headBottom','robe','weapon','shield','weapon_trail'];
 /** @param {{rootUrl:string,fetch?:typeof globalThis.fetch,budgetBytes?:number,composite:(commands:object[],ledger:ReturnType<typeof createRawLedger>)=>{bytes:number,bounds:object,close?:()=>void},cloneComposite:(raster:object,options:{compositeOnly:boolean})=>{image:unknown,images?:unknown[]}|Promise<{image:unknown,images?:unknown[]}>}} options */
@@ -147,7 +149,17 @@ export function createRawRuntime({rootUrl,fetch:fetchFn = globalThis.fetch,budge
     } finally {for(const key of locks)if(ledger.get(key))ledger.pin(key,false);}
   }
   function release(lease){check(typeof lease==='string'&&lease.startsWith('lease:'),'lease');ledger.remove(lease);}
-  return {scene,async readyPalettes(){await Promise.all(pendingPalettes.values());return {revision,errors:[...paletteErrors]};},
+  /** One reply for several frames of one action, carrying only what drawing a frame needs.
+   * @param {{parts:object[],action?:string,dir?:number,appearanceHash:string,frames:number[]}} options */
+  async function scenes({frames,...options}) {
+    check(Array.isArray(frames)&&frames.length>0&&frames.length<=8,'frame batch');
+    const items=[];let count=0;
+    try {
+      for(const frame of frames){const s=await scene({...options,frame,compositeOnly:true});items.push({image:s.image,lease:s.lease,bounds:s.bounds});count=Math.max(...Object.values(s.frames).map(f=>f.count));}
+      return {items,count,paletteRevision:revision,palettePending:pendingPalettes.size};
+    } catch(error){for(const item of items){item.image.close?.();release(item.lease);}throw error;}
+  }
+  return {scene,scenes,async readyPalettes(){await Promise.all(pendingPalettes.values());return {revision,errors:[...paletteErrors]};},
     release,releaseMany(list){check(Array.isArray(list),'leases');for(const lease of list)release(lease);},
     snapshot:()=>({...ledger.snapshot(),hits,conversions,skippedLayers,paletteRevision:revision,palettePending:pendingPalettes.size,paletteErrors:[...paletteErrors],root}),
     dispose(){closed=true;ledger.clear();cache.clear();} };

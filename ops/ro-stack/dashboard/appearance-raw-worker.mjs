@@ -45,11 +45,13 @@ if(typeof self!=='undefined'&&typeof self.postMessage==='function'&&typeof docum
     try {
       const {id,method,args}=data;check(Number.isSafeInteger(id),'RPC id');
       if(method==='init'){check(!runtime,'worker already initialized');runtime=createRawRuntime({...args,composite:rasterComposite,cloneComposite:cloneRaster});self.postMessage({id,value:true});return;}
-      check(runtime&&['scene','release','releaseMany','snapshot','readyPalettes','dispose'].includes(method),'RPC method');
+      check(runtime&&['scene','scenes','release','releaseMany','snapshot','readyPalettes','dispose'].includes(method),'RPC method');
       const value=await runtime[method](args);
-      try {self.postMessage({id,value},value?.image?[value.image,...value.images]:[]);}
+      // A batch is one message, so prefetching costs the main thread one task, not one per frame.
+      try {self.postMessage({id,value},value?.items?value.items.map(item=>item.image):value?.image?[value.image,...value.images]:[]);}
       catch(error){
         if(value?.image){value.image.close();for(const image of value.images)image.close();runtime.release(value.lease);}
+        for(const item of value?.items??[]){item.image.close();runtime.release(item.lease);}
         throw error;
       }
     } catch(error){self.postMessage({id:data.id,error:error.message});}

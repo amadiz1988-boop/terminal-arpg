@@ -119,7 +119,7 @@ requestAnimationFrame(() => {
 await actor.destroy();
 ```
 
-合成圖以 (action,dir,frame) 快取在主執行緒；第一次要某個 action 時整個 action 預取，要求的那格最先。沒拿到時 `hit:false`、畫面保留上一格；缺件在 `error` 回報且不每幀重試。預設留 4 組 action，淘汰整組只送一則 release，且排在瀏覽器閒置時做，不佔畫格。lease 記在 worker 同一本 96 MiB 帳。`loader.scene` 與 `createRawAppearanceScene` 每次都是 worker 來回，只給預覽／單張用。
+合成圖以 (action,dir,frame) 快取在主執行緒；第一次要某個 action 時，要求的那格立刻單獨送 worker，其餘每 3 格一批預取（`loader.scenes`，一批一則回覆）；同一個 loader 同時只有一批預取在 worker 排隊，新動作的第一格最多排在一批後面。沒拿到時 `hit:false`、畫面保留上一格；缺件在 `error` 回報且不每幀重試。預設留 4 組 action，淘汰整組只送一則 release，且排在瀏覽器閒置時做，不佔畫格。lease 記在 worker 同一本 96 MiB 帳。`loader.scene` 與 `createRawAppearanceScene` 每次都是 worker 來回，只給預覽／單張用。
 
 ACT 邊界照原廠 `Loaders/Action.js`：動作數不設上限，宣告數量 × 每筆最小 4 bytes 不得超過剩餘 bytes。圖層照 `Renderer/Entity/EntityRender.js:1066–1092`：index<0 或 SPR 沒有該格時跳過該層、其他層照畫；`-1` 以外的跳過數記在 `inspectRawAct().skippedLayers`、`scene.skippedLayers`、`snapshot().skippedLayers`。
 
@@ -127,6 +127,6 @@ ACT 邊界照原廠 `Loaders/Action.js`：動作數不設上限，宣告數量 �
 
 動作基底：`stand:0,walk:8,sit:16,PICKUP:24,attack:32,ATTACK1:40,HURT:48,FREEZE:56,DIE:64,FREEZE2:72,ATTACK2:80,ATTACK3:88,SKILL:96`。**attack:32 仍是 READYFIGHT，不是攻擊**。方向0–7，ACT action 依原廠 modulo，frame 依各層 authored count clamp。只有髮／頭飾做 main-anchor 校正；shield／robe 前後與 weapon_trail 照 EntityRender。
 
-worker 保留 indexed SPR，只轉用到的格。指定色的 PAL entry 缺少仍報 missing；PAL 未 ready／失敗時先用 SPR 內建盤（R3 規則，對照 ASSET-CONTRACT §3.3），成功後 revision 更新快取。`await loader.readyPalettes()` 回 revision/errors；snapshot 提供 paletteErrors、記憶體、cache/conversion 計數。raw source、metadata、lazy RGBA、合成、暫存 reservation、傳出 bitmap lease 在同一本 ≤96 MiB LRU；不是多個 loader 或 legacy loader 的全域共享帳，禁止每角色各建一個 loader。scene 釋放後不可再使用其 images。
+worker 保留 indexed SPR，只轉用到的格。指定色的 PAL entry 缺少仍報 missing；PAL 未 ready／失敗時先用 SPR 內建盤（R3 規則，對照 ASSET-CONTRACT §3.3），成功後 revision 更新快取。`await loader.readyPalettes()` 回 revision/errors；snapshot 提供 paletteErrors、記憶體、cache/conversion 計數。raw source、metadata、lazy RGBA、合成、暫存 reservation、傳出 bitmap lease 在同一本 ≤96 MiB LRU，LRU 到 95%（`evictAtBytes`）就開始淘汰，最後 5% 只留給 pinned 工作（例如下載時預留的 24 MiB）；不是多個 loader 或 legacy loader 的全域共享帳，禁止每角色各建一個 loader。scene 釋放後不可再使用其 images。
 
 原廠固定快照 b6ee6af55cf9：`EntityAction.js:159–173`（13組）；`Sprite.js:49–168,357–415`（格式／像素／盤）；`Action.js:48–163`（格／層／錨點／間隔）；`Core/Client.js:357–372`（PAL）；`EntityRender.js:763–789,872–875`（fallback／方向／格／anchor）、`:327,379–515`（深度順序）。此處路徑分別位於 `src/Renderer/Entity/`、`src/Loaders/`、`src/Core/`。

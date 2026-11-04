@@ -77,14 +77,19 @@ it('real Worker actor draws the transferred composite with no worker message per
       try {
         actor.update({action:'ATTACK1',dir:0,frame:0});await actor.settled();const filled=methods.length;
         for(let n=0;n<30;n++){ctx.clearRect(0,0,390,844);actor.update({action:'ATTACK1',dir:0,frame:n%2});actor.draw({x:50,y:50});}
-        const perFrame=methods.length-filled;ctx.clearRect(0,0,390,844);actor.update({action:'ATTACK1',dir:0,frame:0});actor.draw({x:50,y:50});
+        const perFrame=methods.length-filled;
+        // Frame 1 arrived in a prefetch batch: its bitmap survived the one-message transfer.
+        ctx.clearRect(0,0,390,844);const batchedHit=actor.update({action:'ATTACK1',dir:0,frame:1}).hit;actor.draw({x:50,y:50});let batchedAlpha=0;const batchedPixels=ctx.getImageData(0,0,390,844).data;for(let i=3;i<batchedPixels.length;i+=4)if(batchedPixels[i])batchedAlpha++;
+        ctx.clearRect(0,0,390,844);actor.update({action:'ATTACK1',dir:0,frame:0});actor.draw({x:50,y:50});
         const pixel=Array.from(ctx.getImageData(92,54,1,1).data);
         const switched=actor.update({action:'HURT',dir:0,frame:0}),held=actor.draw({x:50,y:50});
         await actor.settled();const after=actor.update({action:'HURT',dir:0,frame:0});await new Promise(resolve=>requestIdleCallback(resolve));const ledger=await loader.snapshot();
-        return {methods,filled,perFrame,pixel,switchedHit:switched.hit,held,afterHit:after.hit,count:after.count,total:ledger.totalBytes,budget:ledger.budgetBytes,releases:methods.filter(m=>m==='release').length,batches:methods.filter(m=>m==='releaseMany').length};
+        return {methods,filled,perFrame,batchedHit,batchedAlpha,pixel,switchedHit:switched.hit,held,afterHit:after.hit,count:after.count,total:ledger.totalBytes,budget:ledger.budgetBytes,releases:methods.filter(m=>m==='release').length,batches:methods.filter(m=>m==='releaseMany').length};
       }finally{await actor.destroy();loader.dispose();window.Worker=NativeWorker;}
     },{parts:store.parts,rootRel:store.rootRel});
     expect(result.perFrame).toBe(0);expect(result.pixel).toEqual([11,22,33,255]);
+    expect(result.batchedHit).toBe(true);expect(result.batchedAlpha).toBeGreaterThan(0);
+    expect(result.methods.filter(m=>m==='scene')).toEqual([]);
     expect(result.switchedHit).toBe(false);expect(result.held).toBe(true);expect(result.afterHit).toBe(true);expect(result.count).toBe(2);
     // Two-frame action, cap 1: the off-screen frame goes in one batch, the on-screen one when it is replaced.
     expect(result.batches).toBe(2);expect(result.releases).toBe(0);expect(result.total).toBeLessThanOrEqual(result.budget);

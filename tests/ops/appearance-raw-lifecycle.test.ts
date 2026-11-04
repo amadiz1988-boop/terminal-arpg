@@ -25,6 +25,26 @@ function runLoader(from = '', to = '') {
       loader.dispose();assert.equal(worker.terminated,1);
       console.log('LOADER_CASE_PASS '+mode);
     }
+    // At most one prefetch batch is in the worker's queue; a requested frame never waits for the prefetch queue.
+    {
+      const posted=[];const worker={postMessage(message){posted.push(message);if(message.method!=='scenes')queueMicrotask(()=>this.onmessage({data:{id:message.id,value:true}}));},terminate(){}};
+      const loader=createRawAppearanceLoader({rootUrl:'https://fixture.invalid/root.json',workerFactory:()=>worker});
+      const flush=async()=>{for(let i=0;i<32;i++)await Promise.resolve();};
+      const batches=()=>posted.filter(m=>m.method==='scenes').map(m=>m.args.tag);
+      const reply=(tag,value)=>{const m=posted.find(m=>m.args?.tag===tag);worker.onmessage({data:{id:m.id,...value}});};
+      const item=name=>({image:{closed:0,close(){this.closed++;},name},lease:'lease:'+name,bounds:{}});
+      const a=loader.scenes({tag:'a'},{prefetch:true}),b=loader.scenes({tag:'b'},{prefetch:true}),c=loader.scenes({tag:'c'},{prefetch:true});await flush();
+      assert.deepEqual(batches(),['a'],'second prefetch waits for the first reply');
+      const now=loader.scenes({tag:'now'});await flush();assert.deepEqual(batches(),['a','now'],'a requested frame goes straight to the worker');
+      reply('now',{value:{items:[item('now')],count:1}});await now;
+      reply('a',{error:'prefetch fixture'});await assert.rejects(a,{message:'prefetch fixture'});await flush();
+      assert.deepEqual(batches(),['a','now','b'],'a failed prefetch does not stall the queue');
+      reply('b',{value:{items:[item('b')],count:1}});const got=await b;await flush();assert.deepEqual(batches(),['a','now','b','c']);
+      reply('c',{value:{items:[],count:1}});await c;
+      const owned=got.items[0];await loader.releaseAll([owned]);assert.equal(owned.image.closed,1,'batch items are leases the loader closes on release');
+      const held=item('held'),pending=loader.scenes({tag:'held'});await flush();reply('held',{value:{items:[held],count:1}});await pending;
+      loader.dispose();assert.equal(held.image.closed,1,'dispose closes batch items still leased');
+    }
     console.log('LIFECYCLE_LOADER_PASS');
   `], { encoding: 'utf8', timeout: 30000, windowsHide: true, maxBuffer: 1048576 });
 }
@@ -56,10 +76,12 @@ function runWorker(from = '', to = '') {
     globalThis.testRuntime={
       scene(){const lease='lease:'+sequence;leases.add(lease);last={lease,image:bitmap('composite'),images:[bitmap('layer0'),bitmap('layer1')]};return last;},
       release(lease){assert.equal(leases.delete(lease),true,'release original lease');events.push('release:'+lease);},
+      scenes(){const items=['a','b'].map(name=>{const lease='lease:'+name;leases.add(lease);return {lease,image:bitmap(name),bounds:{}};});return {items,count:2};},
       snapshot(){return {leases:leases.size};},dispose(){leases.clear();}
     };
     globalThis.self={postMessage(data,transfer=[]){
       if(data.value?.image){assert.deepEqual(transfer,[data.value.image,...data.value.images]);if(transferFails)throw new DOMException('injected transfer failure','DataCloneError');}
+      if(data.value?.items){assert.deepEqual(transfer,data.value.items.map(item=>item.image),'a batch transfers every bitmap in one message');if(transferFails)throw new DOMException('injected transfer failure','DataCloneError');}
       if(data.error)events.push('report:'+data.error);
       const resolve=requests.get(data.id);assert.ok(resolve,'RPC response id');requests.delete(data.id);resolve(data);
     }};
@@ -74,7 +96,16 @@ function runWorker(from = '', to = '') {
       assert.equal(last.image.closed,true);assert.ok(last.images.every(image=>image.closed));
       assert.deepEqual((await rpc('snapshot')).value,{leases:0});
     }
+    events.length=0;
+    const failedBatch=await rpc('scenes',{});
+    assert.equal(failedBatch.error,'injected transfer failure');
+    assert.deepEqual(events,['close:a','release:lease:a','close:b','release:lease:b','report:injected transfer failure'],'cleanup before reporting');
+    assert.deepEqual((await rpc('snapshot')).value,{leases:0});
     transferFails=false;events.length=0;
+    const delivered=(await rpc('scenes',{})).value;
+    assert.deepEqual(events,[]);assert.equal(leases.size,2,'successful batch retains its leases for the caller');
+    for(const item of delivered.items)await rpc('release',item.lease);
+    events.length=0;
     const scene=(await rpc('scene',{})).value;
     assert.equal(scene.image.closed,false);assert.ok(scene.images.every(image=>!image.closed));
     assert.equal(leases.has(scene.lease),true,'successful transfer retains lease for caller');
@@ -100,6 +131,13 @@ const mutations = [
   { name: 'delete failed-transfer composite close', run: runWorker, from: 'value.image.close();', to: '', failure: 'cleanup before reporting' },
   { name: 'delete failed-transfer layer closes', run: runWorker, from: 'for(const image of value.images)image.close();', to: '', failure: 'cleanup before reporting' },
   { name: 'delete failed-transfer lease release', run: runWorker, from: 'runtime.release(value.lease);', to: '', failure: 'cleanup before reporting' },
+  { name: 'failed batch transfer leaks its bitmaps and leases', run: runWorker, from: 'for(const item of value?.items??[]){item.image.close();runtime.release(item.lease);}', to: '', failure: 'cleanup before reporting' },
+  { name: 'batch reply transfers nothing', run: runWorker, from: 'value?.items?value.items.map(item=>item.image):', to: '', failure: 'a batch transfers every bitmap' },
+  { name: 'worker refuses the batch method', run: runWorker, from: "'scene','scenes',", to: "'scene',", failure: 'RPC method' },
+  { name: 'prefetch batches are not queued', run: runLoader, from: 'return prefetch?queued(send):send();', to: 'return send();', failure: 'second prefetch waits' },
+  { name: 'requested frames join the prefetch queue', run: runLoader, from: 'return prefetch?queued(send):send();', to: 'return queued(send);', failure: 'a requested frame goes straight' },
+  { name: 'a failed prefetch stalls the queue', run: runLoader, from: 'background=run.catch(()=>{});', to: 'background=run;', failure: 'a failed prefetch does not stall' },
+  { name: 'batch items are not tracked as leases', run: runLoader, from: 'for(const scene of batch.items)leases.add(scene);', to: '', failure: 'batch items are leases' },
 ];
 for (const { name, run, from, to, failure } of mutations) it(`lifecycle registerHooks ${name}`, () => {
   const result = run(from, to);

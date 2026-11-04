@@ -93,4 +93,25 @@ export async function skipAssertions() {
   const warm=await billed.scene({parts:store2.parts.slice(0,1),appearanceHash:'8'.repeat(16),compositeOnly:true});billed.release(warm.lease);lastLease=billed.snapshot().totalBytes;
   const leased=await billed.scene({parts:store2.parts.slice(0,1),appearanceHash:'8'.repeat(16),compositeOnly:true});
   assert.equal(billed.snapshot().totalBytes-lastLease,16);billed.release(leased.lease);billed.dispose();
+  // A batch is one reply carrying only what a drawn frame needs; every lease is billed; a failure leaks nothing.
+  const store3=rawBrowserStore();let clones=0,failAt=Infinity;const bitmaps=[];
+  const batching=createRawRuntime({...store3,composite:()=>({bytes:16,bounds:{left:0,top:0,right:2,bottom:2},close(){}}),cloneComposite(){if(++clones===failAt)throw Error('clone fixture');const image={closed:false,close(){this.closed=true;}};bitmaps.push(image);return {image};}});
+  const one={parts:store3.parts.slice(0,1),appearanceHash:'9'.repeat(16),action:'ATTACK1',dir:0};
+  const idle=batching.snapshot().totalBytes;
+  const warmBatch=await batching.scenes({...one,frames:[1,0]});for(const item of warmBatch.items)batching.release(item.lease);
+  const single=await batching.scenes({...one,frames:[1]});assert.equal(single.count,2,'a one-frame batch still reports the authored length');batching.release(single.items[0].lease);
+  const resting=batching.snapshot().totalBytes,batch=await batching.scenes({...one,frames:[1,0]});
+  assert.equal(batch.count,2,'authored ATTACK1 length, not the batch length');assert.equal(batch.items.length,2);assert(idle<resting);
+  assert.deepEqual(Object.keys(batch.items[0]).sort(),['bounds','image','lease'],'no per-frame layer data in the reply');
+  assert.equal(batching.snapshot().totalBytes-resting,32,'both leases billed');for(const item of batch.items)batching.release(item.lease);assert.equal(batching.snapshot().totalBytes,resting);
+  clones=0;failAt=2;bitmaps.length=0;await assert.rejects(batching.scenes({...one,frames:[0,1]}),/clone fixture/);
+  assert.equal(bitmaps.length,1);assert.equal(bitmaps[0].closed,true,'the frame done before the failure is closed');assert.equal(batching.snapshot().totalBytes,resting,'and its lease returned');
+  failAt=Infinity;await assert.rejects(batching.scenes({...one,frames:[]}),/frame batch/);await assert.rejects(batching.scenes({...one,frames:Array(9).fill(0)}),/frame batch/);
+  batching.dispose();
+  // The LRU stops at 95% so a pinned download lands inside the budget; only pinned work may pass that line.
+  const roomy=createRawLedger(1000);roomy.reserve('old',500);roomy.reserve('newer',400);roomy.reserve('download',100,true);
+  assert.equal(roomy.snapshot().totalBytes,500);assert.equal(roomy.snapshot().evictions,1);assert.equal(roomy.snapshot().peakBytes,900);assert.equal(roomy.get('old'),undefined,'1000 would ride the budget, the line is 950');
+  const edge=createRawLedger(1000);edge.reserve('a',500);edge.reserve('b',450);assert.equal(edge.snapshot().evictions,0,'exactly on the line evicts nothing');assert.equal(edge.snapshot().totalBytes,950);
+  const held=createRawLedger(1000);held.reserve('a',980,true);assert.equal(held.snapshot().totalBytes,980,'pinned work may use the last 5%');held.reserve('b',20,true);assert.equal(held.snapshot().totalBytes,1000);assert.throws(()=>held.reserve('c',1,true),/MEMORY_BUDGET/);
+  assert.equal(createRawLedger().snapshot().budgetBytes,96*1048576,'the budget itself stays 96 MiB');assert.equal(createRawLedger().snapshot().evictAtBytes,95630131);
 }
