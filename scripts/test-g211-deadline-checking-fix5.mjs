@@ -314,7 +314,7 @@ function itemHarness(inventory) {
     api: async (path, options) => { const body = JSON.parse(options.body); posts.push(body); return { commandId: body.commandId, charId: 7, action: `${body.action}_item`, status: 'ACCEPTED', reasonCode: null }; },
   });
   const names = ['appCommandLaneFull', 'resetAppCommandScope', 'appCommandScope', 'deliverAppCommand', 'rejectAppCommand', 'hasInventoryIdentity', 'inventoryMatchesIdentity', 'inventoryIdentityKey', 'nodeInventoryIdentity', 'itemEquipmentEntry',
-    'equippedItemEntries', 'setInventory', 'awaitPushed', 'setItemActionNotice', 'confirmItemAction'];
+    'equippedItemEntries', 'setInventory', 'setItemActionNotice', 'confirmItemAction'];
   runInNewContext(`let appCommandController = null, appCommandCharId = null, appCommandPageHidden = false;\n${names.map(slice).join('\n')}\n${dblclick}`, ctx);
   ctx.setInventory(inventory);
   const press = async (itemKey, action, category = 'equipment') => {
@@ -367,7 +367,8 @@ test('M2-2 同時在途：喝藥先確認、穿裝後被拒 → 藥水保留確�
   const drink = h.press('p', 'use', 'consumable');
   const wear = h.press('s', 'equip');
   await flush();
-  h.push([potion(9), sword(false)]); // 喝藥的那格推送到 → 喝藥確認
+  h.push([potion(9), sword(false)]); // 喝藥的那格推送到
+  h.result(h.posts[0].commandId, 'CONFIRMED'); // R3：本 commandId 的結果才是喝藥確認
   await within(drink);
   assert.equal(shown(h, 'p').amount, 9);
   assert.equal(h.ctx.lastState.inventory.find((i) => i.itemKey === 's').equipped, false, '確認別筆時不把穿裝的樂觀顯示寫進推送狀態');
@@ -380,11 +381,12 @@ test('M2-2 同時在途：喝藥先確認、穿裝後被拒 → 藥水保留確�
   assert.ok(shown(h, 'h'));
 });
 
-test('M2-3 MINOR-4：期限後才由那格推送確認 → 更新那格，不 GET 整包', async () => {
+test('M2-3 MINOR-4：期限後才由本 commandId 的結果確認 → 那格照推送，不 GET 整包', async () => {
   const h = itemHarness([potion(10), sword(false)]);
   const run = h.press('s', 'equip');
   await flush(); h.t.fire(7000); await flush();
   h.push([potion(10), sword(true)]);
+  h.result(h.posts[0].commandId, 'CONFIRMED');
   assert.equal(await within(run), undefined);
   assert.equal(shown(h, 's').equipped, true);
   assert.equal(h.notice(), '伺服器已確認穿上裝備');
@@ -445,24 +447,28 @@ test('M3 沒有 admission 欄位的失敗（代理 502、503、連 4xx）= 結�
   }
 });
 
-test('M2-5 期限後只先收到 CONFIRMED 列（那格推送還沒到）→ 那件以確認後的樣子留在背包（已穿上），不從背包消失、不 GET 整包', async () => {
+test('M2-5 期限後只先收到 CONFIRMED 列（那格推送還沒到）→ 收掉等待；背包照最新推送，不寫回推定值、不從背包消失、不 GET 整包；推送到才變', async () => {
   const h = itemHarness([potion(10), sword(false)]);
   const run = h.press('s', 'equip');
   await flush(); h.t.fire(7000); await flush();
   h.result(h.posts[0].commandId, 'CONFIRMED');
   await within(run);
-  assert.equal(shown(h, 's')?.equipped, true, '確認後的那格：已穿上（fix4 會把它從背包濾掉）');
-  assert.equal(h.ctx.lastState.inventory.find((i) => i.itemKey === 's')?.equipped, true);
+  assert.equal(shown(h, 's')?.equipped, false, 'R3：沒有推送就不寫回');
+  assert.equal(h.ctx.lastState.inventory.find((i) => i.itemKey === 's')?.equipped, false);
   assert.equal(shown(h, 'p').amount, 10);
   assert.equal(h.notice(), '伺服器已確認穿上裝備');
   assert.equal(h.ctx.refreshes, 0);
+  h.push([potion(10), sword(true)]);
+  assert.equal(shown(h, 's')?.equipped, true, '之後的推送照常顯示');
+  assert.equal(h.ctx.lastState.inventory.find((i) => i.itemKey === 's')?.equipped, true);
 });
 
-test('M2-6 確認時把那格推送帶來的背包世代蓋到每一格（P-EQUIP），下一個操作不會因舊世代被拒', async () => {
+test('M2-6 背包世代由推送蓋到每一格（state-delta.js inv 投影，P-EQUIP），確認後下一個操作不會因舊世代被拒', async () => {
   const h = itemHarness([{ ...potion(10), inventoryGeneration: 15 }, { ...sword(false), inventoryGeneration: 15 }]);
   const run = h.press('s', 'equip');
   await flush();
-  h.push([{ ...potion(10), inventoryGeneration: 15 }, { ...sword(true), inventoryGeneration: 16 }]); // 只有那格的 delta 帶新世代
+  h.push([{ ...potion(10), inventoryGeneration: 16 }, { ...sword(true), inventoryGeneration: 16 }]);
+  h.result(h.posts[0].commandId, 'CONFIRMED');
   await within(run);
   assert.deepEqual(h.ctx.lastState.inventory.map((i) => [i.itemKey, i.inventoryGeneration]), [['p', 16], ['s', 16]]);
   assert.deepEqual(h.ctx.inventoryItems.map((i) => [i.itemKey, i.inventoryGeneration]), [['p', 16], ['s', 16]]);

@@ -44,7 +44,7 @@ function harness(){
  ${fn('deliverAppCommand')} ${fn('rejectAppCommand')} async ${fn('waitAppCommandAcrossPages')}
  ${between("globalThis.addEventListener?.('pagehide', () => { appCommandPageHidden = true; });",'\nconst statHoldTiming')}
  function characterCommandMeta(){return {commandId:crypto.randomUUID()};}
- ${fn('awaitPushed')} const pushedStateWaiters=new Set();
+ const pushedStateWaiters=new Set();
  async ${fn('act')} this.act=act;
  let characterResetBusy=false,characterResetPending=null,characterResetDialogResolve=null,characterResetPendingCommandId=null,characterResetCharId=7,characterResetReadSerial=0;
  ${fn('settleResetCommand')} ${fn('supplyTravelRefused')} async ${fn('submitCharacterReset')} this.reset=submitCharacterReset; // supplyTravelRefused: the real P-ASYNC-1 補給中 check (no guard script loaded here = not supplying)

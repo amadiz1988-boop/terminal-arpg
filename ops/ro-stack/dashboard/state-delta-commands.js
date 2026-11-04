@@ -391,33 +391,40 @@
     query('#automationNotice').textContent = '遊戲伺服器已確認掛機指令';
     return true;
   }
+  // G8L-211 R3: an item action (use / equip / unequip / card) ends on its own commandId's Native result, and only on that: the bag
+  // shows the latest push and is never read to decide the outcome. The deadline changes the feedback text and nothing else. A null
+  // from followResult is a cancelled wait (the screen left this command), not a result.
+  async function settleItemCommand({ commandId, charId, onStatus = () => {}, isCurrent = () => true, limitMs = 7000,
+    bus = root.StateDelta.commands, signal = null }) {
+    let uncertain = false;
+    const command = await followResult(commandId, {bus, charId, deadlineMs: limitMs, signal, isCurrent, until: bus.isTerminal,
+      onUpdate: (row) => { if (bus.outcome(row) === 'UNCERTAIN' && !uncertain) { uncertain = true; onStatus('UNCERTAIN'); } },
+      onDeadline: () => { if (!uncertain) onStatus('CHECKING'); }});
+    if (!command) return {cancelled: true};
+    return bus.outcome(command) === 'CONFIRMED' ? {confirmed: command} : {rejected: command};
+  }
   // W2 fix3 (整合預演 r2 §3, 鐵律 8): an item action (use / equip / unequip / card) also follows its pushed command row. A REJECTED or
   // closed row ends the wait at once with its plain reason; the pushed inventory still confirms. W2 fix4 (中控決定): pushed(signal,
   // limitMs) is the state wait; its limit passing is neither a refusal nor a rollback: onStatus('CHECKING') (or 'UNCERTAIN' when the
   // row says so), then the state wait continues with no timer, and a CONFIRMED row now ends it too ({confirmed}). The command
   // observer is released either way.
   async function raceItemCommand({ commandId, charId, pushed, onStatus = () => {}, isCurrent = () => true, limitMs = 7000,
-    bus = root.StateDelta.commands, signal = null, requireCommand = false }) {
+    bus = root.StateDelta.commands, signal = null }) {
     if (signal?.aborted) return {cancelled: true};
     if (!commandId) return { hit: await pushed(signal, limitMs) };
     const stop = root.CommandTracking.scope(signal);
-    let late = false, uncertain = false, confirmedRow = null, stateHit = null, settleRow;
+    let late = false, uncertain = false, confirmedRow = null, settleRow;
     const row = new Promise((resolve) => { settleRow = resolve; });
     const decide = (command) => {
       const outcome = bus.outcome(command);
       if (outcome === 'REJECTED' || outcome === 'UNKNOWN_CLOSED') settleRow({ rejected: command });
-      else if (outcome === 'CONFIRMED') {
-        confirmedRow = command;
-        if (requireCommand ? stateHit : late) settleRow({confirmed: command, ...(requireCommand ? {hit: stateHit} : {})});
-      }
+      else if (outcome === 'CONFIRMED') { confirmedRow = command; if (late) settleRow({ confirmed: command }); }
       else if (outcome === 'UNCERTAIN' && !uncertain) { uncertain = true; onStatus('UNCERTAIN'); }
     };
     void followResult(commandId, {bus, deadlineMs: null, charId, signal: stop.signal, isCurrent, onUpdate: decide, until: bus.isTerminal});
     const state = root.CommandTracking.pastDeadline(async (ms, active) => {
-      if (!requireCommand && late && confirmedRow) return {confirmed: confirmedRow};
+      if (late && confirmedRow) return {confirmed: confirmedRow};
       const hit = await pushed(active, ms);
-      stateHit = hit;
-      if (requireCommand && hit) return confirmedRow ? {hit, confirmed: confirmedRow} : new Promise(() => {});
       return hit ? {hit} : null;
     }, {timeoutMs: limitMs, signal: stop.signal, isCurrent, onDeadline: () => {
       late = true;
@@ -440,5 +447,5 @@
     const code = String(command?.reasonCode ?? '').trim();
     return root.ReasonText.known(code, 'item') ?? serverReasonText(command) ?? '伺服器拒絕了這次道具操作';
   }
-  Object.assign(root.StateDelta, { pressLocked, heldPressNotice, createCommandReplay, followResult, settleAutomationCommand, raceItemCommand, itemRefusalText, serverReasonText });
+  Object.assign(root.StateDelta, { pressLocked, heldPressNotice, createCommandReplay, followResult, settleAutomationCommand, settleItemCommand, raceItemCommand, itemRefusalText, serverReasonText });
 })(globalThis);

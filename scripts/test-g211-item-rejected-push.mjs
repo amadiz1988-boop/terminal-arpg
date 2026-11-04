@@ -99,8 +99,7 @@ test('r2 §3：app.js 接線：道具指令帶 commandId 等結果推送、POST 
   assert.match(app, /deliverAppCommand\(posted, itemCommand\.commandId, charId\);/);
   assert.match(app, /rejectAppCommand\(error, itemCommand\.commandId, charId\)/);
   assert.match(app, /confirmItemAction\(action, trackedIdentity, before, experience, pendingKey, itemCommand\.commandId\)/);
-  assert.match(app, /const settled = await globalThis\.StateDelta\.raceItemCommand\(\{/);
-  assert.match(app, /pushed: \(signal, limitMs\) => awaitPushed\(\(\) => \{/);
+  assert.match(app, /const settled = await globalThis\.StateDelta\.settleItemCommand\(\{/);
+  assert.doesNotMatch(app, /awaitPushed/, 'R3：道具指令只等本 commandId 的 Native 結果，不等背包推送');
   assert.match(app, /refusal\s*\? globalThis\.StateDelta\.itemRefusalText\(refusal\)/);
-  assert.match(app, /function awaitPushed\(check, timeoutMs, signal = null\)/);
 });

@@ -51,6 +51,7 @@ async function fixture({inventory = [CARD, ARMOR], table = commandTable, mutatio
   };
   const names = ['findInventoryEntry', 'queueItemAction'];
   if (functions.has('inventoryRequestMatches')) names.push('inventoryRequestMatches');
+  if (functions.has('targetSeenMatches')) names.push('targetSeenMatches');
   // The product functions and route run as a loaded module; registerHooks mutates only those loaded bytes.
   const code = `export default function bind({${Object.keys(context).join(',')}}) {
     ${names.map(name => functions.get(name).getText(ast)).join('\n')}
@@ -68,6 +69,7 @@ async function fixture({inventory = [CARD, ARMOR], table = commandTable, mutatio
     if (url !== specifier) return loaded;
     let text = String(loaded.source);
     if (mutation === 'ignore-card-identity') text = text.replace(/!inventoryRequestMatches\(/g, match => {changes++; return `false && ${match}`;});
+    if (mutation === 'ignore-target-seen') text = text.replace('&& (!prefix || targetSeenMatches(item, input))', () => {changes++; return '';});
     if (mutation === 'handwritten-actions') text = text.replace('ITEM_ACTIONS.includes(action)', () => {changes++; return "['use', 'equip', 'unequip', 'card'].includes(action)";});
     return {...loaded, source: text};
   }}) : null;
@@ -137,6 +139,47 @@ test('POST card preserves the observed source/target nameids, indices and genera
       commandId: input().commandId, cardItemId: 4001, cardInventoryIndex: 3,
       targetItemId: 2302, targetInventoryIndex: 8, inventoryGeneration: 17}]);
   } finally {await f.close();}
+});
+
+// R3 F1: what the picker froze for the target goes to the server, which compares it with its own snapshot before Native.
+const seen = {targetRefine: 0, targetCardIds: [0, 0, 0, 0], targetInventoryGeneration: 17};
+for (const {label, target, sent = seen} of [
+  {label: 'refine', target: {...ARMOR, refine: 9}},
+  {label: 'cards', target: {...ARMOR, cardIds: [4001, 0, 0, 0]}},
+  {label: 'card id (differs only by a trailing zero)', target: {...ARMOR, cardIds: [4010]}, sent: {...seen, targetCardIds: [401, 0, 0, 0]}},
+  {label: 'generation', target: {...ARMOR, inventoryGeneration: 18}},
+]) test(`POST refuses a target whose ${label} changed since the picker froze it`, {timeout: 10000}, async () => {
+  const f = await fixture({inventory: [CARD, target]});
+  try {
+    const reply = await f.post({...input(), ...sent});
+    assert.equal(reply.status, 409, JSON.stringify(reply.body));
+    assert.equal(reply.body.reasonCode, 'INVENTORY_IDENTITY_MISMATCH');
+    assert.match(reply.body.message, /重新選擇/);
+    assert.deepEqual(f.queued, []);
+  } finally {await f.close();}
+});
+
+for (const {label, target} of [
+  {label: 'unchanged, with its empty slots spelled out', target: {...ARMOR, refine: 0, cardIds: [0, 0, 0, 0]}},
+  {label: 'unchanged, with no slot list in this snapshot', target: ARMOR},
+  {label: 'unchanged, with no generation in this snapshot', target: {...ARMOR, inventoryGeneration: undefined}},
+]) test(`POST accepts a target ${label}`, {timeout: 10000}, async () => {
+  const f = await fixture({inventory: [CARD, target]});
+  try {
+    assert.equal((await f.post({...input(), ...seen})).status, 202);
+    assert.equal(f.queued.length, 1);
+  } finally {await f.close();}
+});
+
+test('mutation: dropping the frozen target comparison is killed through POST', {timeout: 10000}, async t => {
+  const inventory = [CARD, {...ARMOR, refine: 9}];
+  const control = await fixture({inventory});
+  try {assert.equal((await control.post({...input(), ...seen})).status, 409);} finally {await control.close();}
+  const mutant = await fixture({inventory, mutation: 'ignore-target-seen'});
+  try {
+    await assert.rejects(async () => assert.equal((await mutant.post({...input(), ...seen})).status, 409), {code: 'ERR_ASSERTION'});
+    t.diagnostic('KILLED ignore-target-seen: POST enqueued a target the player did not see');
+  } finally {await mutant.close();}
 });
 
 async function extendedTable() {

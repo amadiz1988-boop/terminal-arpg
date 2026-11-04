@@ -33,7 +33,7 @@ test('card dialog → target emits exactly one card POST with source/target iden
     assert.ok(commandId.length > 0);
     assert.deepEqual(body, {action: 'card', itemId: 4001, binId: 101, itemKey: 'card-4001', inventoryIndex: 3,
       inventoryGeneration: 17, targetItemId: 2302, targetBinId: 202, targetItemKey: 'armor-2302', targetInventoryIndex: 8,
-      characterId: 7, expectedRevision: 23});
+      targetRefine: 0, targetCardIds: [0, 0, 0, 0], targetInventoryGeneration: 17, characterId: 7, expectedRevision: 23});
   } finally { await fixture.close(); }
 });
 
@@ -172,8 +172,7 @@ test('settling card A preserves the newer card B dialog and its own insertion in
     assert.equal(selected.dialogHidden, false);
     assert.equal(selected.selection.itemKey, secondCard.itemKey);
     await fixture.push({commandId: request.body.commandId, charId: 7,
-      action: 'card_insert', status: 'CONFIRMED'},
-    [{...CARD, amount: 1}, secondCard, {...ARMOR, cardIds: [4001, 0, 0, 0]}]);
+      action: 'card_insert', status: 'CONFIRMED'});
     const settled = await fixture.snapshot();
     assert.deepEqual(settled.selection, selected.selection, 'an older result cannot clear a newer selection');
     assert.equal(settled.dialogHidden, false);
@@ -184,6 +183,22 @@ test('settling card A preserves the newer card B dialog and its own insertion in
     assert.notEqual(sent.requests[1].body.commandId, request.body.commandId);
     assert.equal(sent.requests[1].body.itemKey, secondCard.itemKey);
     assert.equal(sent.requests[1].body.inventoryIndex, secondCard.inventoryIndex);
+  } finally { await fixture.close(); }
+});
+
+test('the slot push of card A ends a newer card B picker that showed the same armor', async () => {
+  const secondCard = {...CARD, binId: 102, itemKey: 'second-card-4001', inventoryIndex: 13};
+  const fixture = await createCardInsertFixture(browser, {inventory: [CARD, secondCard, ARMOR]});
+  try {
+    const request = await cardRequest(fixture);
+    await fixture.doubleClick(secondCard);
+    await fixture.push({commandId: request.body.commandId, charId: 7, action: 'card_insert', status: 'CONFIRMED'},
+      [{...CARD, amount: 1, inventoryGeneration: 18}, {...secondCard, inventoryGeneration: 18}, {...ARMOR, cardIds: [4001, 0, 0, 0], inventoryGeneration: 18}]);
+    const settled = await fixture.snapshot();
+    assert.equal(settled.dialogHidden, true);
+    assert.deepEqual(settled.selection, {itemKey: '', binId: null, inventoryIndex: null});
+    await fixture.choose();
+    assert.equal((await fixture.snapshot()).requests.length, 1, 'the second card cannot go into the armor that just filled');
   } finally { await fixture.close(); }
 });
 
@@ -245,15 +260,165 @@ test('both inventory changes still wait for this commandId rather than another c
   } finally { await fixture.close(); }
 });
 
-test('matching Native confirmation waits for source consumption and target slot together', {timeout: 30000}, async () => {
+test('matching Native confirmation settles at once, whatever the bag shows', {timeout: 30000}, async () => {
   const fixture = await createCardInsertFixture(browser);
   try {
     const request = await cardRequest(fixture);
-    await fixture.push({commandId: request.body.commandId, charId: 7, action: 'card_insert', status: 'CONFIRMED'},
-      [{...CARD, amount: 1}, ARMOR]);
-    assert.notEqual((await fixture.snapshot()).notice, '伺服器已確認卡片插入裝備');
-    await fixture.push(null, [{...CARD, amount: 1}, {...ARMOR, cardIds: [4001, 0, 0, 0]}]);
+    await fixture.push({commandId: request.body.commandId, charId: 7, action: 'card_insert', status: 'CONFIRMED'});
+    const settled = await fixture.snapshot();
+    assert.equal(settled.notice, '伺服器已確認卡片插入裝備');
+    assert.deepEqual(settled.pending, []);
+    assert.deepEqual(settled.inventory, [CARD, ARMOR], 'the bag waits for its own push; nothing is inferred');
+    const pushed = [{...CARD, amount: 1, inventoryGeneration: 18}, {...ARMOR, cardIds: [4001, 0, 0, 0], inventoryGeneration: 18}];
+    await fixture.push(null, pushed);
+    assert.deepEqual((await fixture.snapshot()).inventory, pushed);
+  } finally { await fixture.close(); }
+});
+
+// G8L-211 R3 the four review probes (r2-probes.mjs F1～F4), through the public dblclick / dialog entry and the page's own clock.
+const row = (commandId, status = 'CONFIRMED', extra = {}) => ({commandId, charId: 7, action: 'card_insert', status, ...extra});
+const consumed = generation => [{...CARD, amount: 1, inventoryGeneration: generation},
+  {...ARMOR, cardIds: [4001, 0, 0, 0], inventoryGeneration: generation}];
+const CHECKING = '結果確認中';
+const noKey = {card: {...CARD, binId: null, itemKey: null}, armor: {...ARMOR, binId: null, itemKey: null, refine: 0}};
+
+// F1: same nameid and index, a different item underneath. No fresh choice, no request.
+for (const {label, change} of [
+  {label: 'refine', change: armor => ({...armor, refine: 9})},
+  {label: 'cards', change: armor => ({...armor, cardIds: [4001, 0, 0, 0]})},
+  {label: 'generation', change: armor => ({...armor, inventoryGeneration: 18})},
+]) {
+  test(`F1 a push that changes the target ${label} ends the picker: nothing is sent and a fresh choice works`, {timeout: 30000}, async () => {
+    const fixture = await createCardInsertFixture(browser, {inventory: [noKey.card, noKey.armor]});
+    try {
+      await fixture.doubleClick(noKey.card);
+      const changed = change(noKey.armor);
+      await fixture.push(null, [noKey.card, changed]);
+      const ended = await fixture.snapshot();
+      assert.deepEqual(ended.errors, []);
+      assert.equal(ended.dialogHidden, true, 'the picker ends on the push itself');
+      assert.equal(ended.notice, '道具資料已更新，請重新選擇卡片');
+      assert.deepEqual(ended.selection, {itemKey: '', binId: null, inventoryIndex: null});
+      await fixture.choose();
+      assert.equal((await fixture.snapshot()).requests.length, 0, 'the stale choice cannot send');
+    } finally { await fixture.close(); }
+  });
+}
+
+test('F1 a push that leaves everything the picker showed untouched keeps it, and the frozen facts go to the server', {timeout: 30000}, async () => {
+  const armor = {...noKey.armor, refine: 4};
+  const fixture = await createCardInsertFixture(browser, {inventory: [noKey.card, armor]});
+  try {
+    await fixture.doubleClick(noKey.card);
+    await fixture.push(null, [noKey.card, {...armor}]);
+    assert.equal((await fixture.snapshot()).dialogHidden, false);
+    await fixture.choose();
+    const {requests} = await fixture.snapshot();
+    assert.equal(requests.length, 1);
+    assert.deepEqual([requests[0].body.targetRefine, requests[0].body.targetCardIds, requests[0].body.targetInventoryGeneration], [4, [0, 0, 0, 0], 17]);
+  } finally { await fixture.close(); }
+});
+
+test('F2 a late result keeps the newer pushed bag: amount and generation never go backwards', {timeout: 30000}, async () => {
+  const fixture = await createCardInsertFixture(browser);
+  try {
+    const request = await cardRequest(fixture);
+    await fixture.push(null, consumed(18));
+    const newer = [{...CARD, amount: 3, inventoryGeneration: 19}, {...ARMOR, cardIds: [4001, 0, 0, 0], inventoryGeneration: 19}];
+    await fixture.push(null, newer);
+    await fixture.push(row(request.body.commandId));
+    const settled = await fixture.snapshot();
+    assert.deepEqual(settled.errors, []);
+    assert.equal(settled.notice, '伺服器已確認卡片插入裝備');
+    assert.deepEqual(settled.inventory, newer);
+  } finally { await fixture.close(); }
+});
+
+test('F3 Native CONFIRMED unlocks the source at once even if replenishment hides the decrease, and the source is usable again', {timeout: 30000}, async () => {
+  const twoSlots = {...ARMOR, slots: 2};
+  const fixture = await createCardInsertFixture(browser, {holdExperienceTrace: true, inventory: [CARD, twoSlots]});
+  try {
+    await fixture.doubleClick(CARD);
+    await fixture.choose();
+    const request = (await fixture.snapshot()).requests[0];
+    const replenished = [{...CARD, amount: 2, inventoryGeneration: 19}, {...twoSlots, cardIds: [4001, 0, 0, 0], inventoryGeneration: 19}];
+    await fixture.push(row(request.body.commandId), replenished);
+    const settled = await fixture.snapshot();
+    assert.deepEqual(settled.errors, []);
+    assert.deepEqual(settled.pending, [], 'no timer involved: the result released it, with the experience trace still open');
+    assert.deepEqual(settled.observers, []);
+    assert.equal(settled.notice, '伺服器已確認卡片插入裝備');
+    assert.deepEqual(settled.inventory, replenished);
+    await fixture.doubleClick(CARD);
+    await fixture.choose();
+    assert.equal((await fixture.snapshot()).requests.length, 2, 'the source is usable again');
+  } finally { await fixture.close(); }
+});
+
+test('F3 Native REJECTED unlocks at once too, and shows the Native reason', {timeout: 30000}, async () => {
+  const fixture = await createCardInsertFixture(browser, {holdExperienceTrace: true});
+  try {
+    const request = await cardRequest(fixture);
+    await fixture.push(row(request.body.commandId, 'REJECTED', {reasonCode: 'no_free_card_slot'}));
+    const settled = await fixture.snapshot();
+    assert.deepEqual(settled.pending, []);
+    assert.equal(settled.notice, '這件裝備的卡片孔已滿');
+  } finally { await fixture.close(); }
+});
+
+test('F3 an older press finishing its trace cannot unlock a newer press of the same item', {timeout: 30000}, async () => {
+  const fixture = await createCardInsertFixture(browser, {holdExperienceTrace: true, inventory: [ARMOR]});
+  try {
+    await fixture.doubleClick(ARMOR);
+    const first = (await fixture.snapshot()).requests[0].body.commandId;
+    await fixture.push({commandId: first, charId: 7, action: 'equip_item', status: 'CONFIRMED'});
+    await fixture.doubleClick(ARMOR);
+    assert.equal((await fixture.snapshot()).requests.length, 2);
+    await fixture.releaseTraces();
+    assert.deepEqual((await fixture.snapshot()).pending, [ARMOR.itemKey], 'the newer press is still waiting for its own result');
+  } finally { await fixture.close(); }
+});
+
+test('F4 the deadline text follows the command, not the bag: the bag arriving first does not take it away', {timeout: 30000}, async () => {
+  const fixture = await createCardInsertFixture(browser);
+  try {
+    await fixture.page.clock.install();
+    const request = await cardRequest(fixture);
+    await fixture.push(null, consumed(18));
+    await fixture.page.clock.fastForward(8000);
+    await fixture.page.evaluate(() => Promise.resolve());
+    const late = await fixture.snapshot();
+    assert.deepEqual(late.errors, []);
+    assert.deepEqual(late.observers, [request.body.commandId], 'the deadline ends nothing');
+    assert.equal(late.notice, CHECKING);
+    await fixture.push(row(request.body.commandId));
     assert.equal((await fixture.snapshot()).notice, '伺服器已確認卡片插入裝備');
+  } finally { await fixture.close(); }
+});
+
+test('F4 a result before the deadline is final: the clock passing later writes no text', {timeout: 30000}, async () => {
+  const fixture = await createCardInsertFixture(browser);
+  try {
+    await fixture.page.clock.install();
+    const request = await cardRequest(fixture);
+    await fixture.push(row(request.body.commandId));
+    await fixture.page.clock.fastForward(8000);
+    await fixture.page.evaluate(() => Promise.resolve());
+    assert.equal((await fixture.snapshot()).notice, '伺服器已確認卡片插入裝備');
+  } finally { await fixture.close(); }
+});
+
+test('F4 past the deadline an uncertain result keeps saying uncertain', {timeout: 30000}, async () => {
+  const fixture = await createCardInsertFixture(browser);
+  try {
+    await fixture.page.clock.install();
+    const request = await cardRequest(fixture);
+    const uncertain = await fixture.page.evaluate(() => StateDelta.COMMAND_OUTCOME_TEXT.UNCERTAIN);
+    await fixture.push(row(request.body.commandId, 'ACCEPTED', {reasonCode: 'AGENT_QUARANTINED_RESULT_UNKNOWN'}));
+    assert.equal((await fixture.snapshot()).notice, uncertain);
+    await fixture.page.clock.fastForward(8000);
+    await fixture.page.evaluate(() => Promise.resolve());
+    assert.equal((await fixture.snapshot()).notice, uncertain);
   } finally { await fixture.close(); }
 });
 
@@ -283,24 +448,81 @@ for (const action of ['service_card_synthesis', 'unregistered']) {
   });
 }
 
-for (const mutation of ['handwritten-actions', 'ignore-identity', 'ignore-command-id']) {
-  test(`mutation: ${mutation} is killed through the public card entry`, {timeout: 30000}, async t => {
-    async function check(fixture) {
-      if (mutation === 'handwritten-actions') return projectedAction(fixture);
-      if (mutation === 'ignore-identity') {
-        const card = {...CARD, itemKey: null, binId: null}, armor = {...ARMOR, itemKey: null, binId: null};
-        await fixture.doubleClick(card);
-        await fixture.push(null, [card, {...armor, itemId: 2304}]);
-        await fixture.choose();
-        assert.equal((await fixture.snapshot()).requests.length, 0, 'replacement must not receive the selected card');
-      } else {
-        const request = await cardRequest(fixture);
-        await fixture.push(null, [{...CARD, amount: 1}, {...ARMOR, cardIds: [4001, 0, 0, 0]}]);
-        assert.deepEqual((await fixture.snapshot()).observers, [request.body.commandId], 'both changes must still await this commandId');
-      }
-    }
-    const options = mutation === 'handwritten-actions' ? {extraItemAction: 'inspect'}
-      : mutation === 'ignore-identity' ? {inventory: [{...CARD, itemKey: null, binId: null}, {...ARMOR, itemKey: null, binId: null}]} : {};
+// One red per rule. A mutant only counts when the same check passes on the unmutated control first.
+const staleTarget = change => async fixture => {
+  await fixture.doubleClick(noKey.card);
+  await fixture.push(null, [noKey.card, change(noKey.armor)]);
+  await fixture.choose();
+  assert.equal((await fixture.snapshot()).requests.length, 0, 'stale target must not receive the card');
+};
+const picker = {inventory: [noKey.card, noKey.armor]};
+const f2 = async fixture => {
+  const request = await cardRequest(fixture);
+  await fixture.push(null, consumed(18));
+  const newer = [{...CARD, amount: 3, inventoryGeneration: 19}, {...ARMOR, cardIds: [4001, 0, 0, 0], inventoryGeneration: 19}];
+  await fixture.push(null, newer);
+  await fixture.push(row(request.body.commandId));
+  assert.deepEqual((await fixture.snapshot()).inventory, newer);
+};
+const f3 = async fixture => {
+  const request = await cardRequest(fixture);
+  await fixture.push(row(request.body.commandId), [{...CARD, inventoryGeneration: 19}, {...ARMOR, cardIds: [4001, 0, 0, 0], inventoryGeneration: 19}]);
+  assert.deepEqual((await fixture.snapshot()).pending, []);
+};
+const f4 = async fixture => {
+  await fixture.page.clock.install();
+  await cardRequest(fixture);
+  await fixture.push(null, consumed(18));
+  await fixture.page.clock.fastForward(8000);
+  await fixture.page.evaluate(() => Promise.resolve());
+  assert.equal((await fixture.snapshot()).notice, CHECKING);
+};
+for (const {mutation, check, options = {}} of [
+  {mutation: 'handwritten-actions', check: projectedAction, options: {extraItemAction: 'inspect'}},
+  {mutation: 'ignore-identity', check: staleTarget(armor => ({...armor, binId: 999})), options: picker},
+  {mutation: 'ignore-fingerprint', check: staleTarget(armor => ({...armor, refine: 9})), options: picker},
+  {mutation: 'fingerprint-no-refine', check: staleTarget(armor => ({...armor, refine: 9})), options: picker},
+  {mutation: 'fingerprint-no-cards', check: staleTarget(armor => ({...armor, cardIds: [4001, 0, 0, 0]})), options: picker},
+  {mutation: 'fingerprint-no-generation', check: staleTarget(armor => ({...armor, inventoryGeneration: 18})), options: picker},
+  {mutation: 'no-push-invalidate', options: picker, check: async fixture => {
+    await fixture.doubleClick(noKey.card);
+    await fixture.push(null, [noKey.card, {...noKey.armor, refine: 9}]);
+    assert.equal((await fixture.snapshot()).dialogHidden, true, 'the picker ends on the push, not on the click');
+  }},
+  {mutation: 'write-back', check: f2},
+  {mutation: 'ignore-result', check: f3},
+  {mutation: 'no-release-on-result', check: f3, options: {holdExperienceTrace: true}},
+  {mutation: 'release-unguarded', options: {inventory: [ARMOR], holdExperienceTrace: true}, check: async fixture => {
+    await fixture.doubleClick(ARMOR);
+    const first = (await fixture.snapshot()).requests[0].body.commandId;
+    await fixture.push({commandId: first, charId: 7, action: 'equip_item', status: 'CONFIRMED'});
+    await fixture.doubleClick(ARMOR);
+    await fixture.releaseTraces();
+    assert.deepEqual((await fixture.snapshot()).pending, [ARMOR.itemKey]);
+  }},
+  {mutation: 'any-command-settles', check: async fixture => {
+    const request = await cardRequest(fixture);
+    await fixture.push(row('other-command'));
+    assert.deepEqual((await fixture.snapshot()).observers, [request.body.commandId], 'another command cannot finish this one');
+  }},
+  {mutation: 'rejected-as-confirmed', check: async fixture => {
+    const request = await cardRequest(fixture);
+    await fixture.push(row(request.body.commandId, 'REJECTED', {reasonCode: 'no_free_card_slot'}));
+    assert.equal((await fixture.snapshot()).notice, '這件裝備的卡片孔已滿');
+  }},
+  {mutation: 'no-deadline-text', check: f4},
+  {mutation: 'bag-cancels-deadline', check: f4},
+  {mutation: 'deadline-over-uncertain', check: async fixture => {
+    await fixture.page.clock.install();
+    const request = await cardRequest(fixture);
+    await fixture.push(row(request.body.commandId, 'ACCEPTED', {reasonCode: 'AGENT_QUARANTINED_RESULT_UNKNOWN'}));
+    const uncertain = (await fixture.snapshot()).notice;
+    await fixture.page.clock.fastForward(8000);
+    await fixture.page.evaluate(() => Promise.resolve());
+    assert.equal((await fixture.snapshot()).notice, uncertain);
+  }},
+]) {
+  test(`mutation: ${mutation} is killed through the public card entry`, {timeout: 60000}, async t => {
     const control = await createCardInsertFixture(browser, options);
     try { await check(control); } finally { await control.close(); }
     const mutant = await createCardInsertFixture(browser, {...options, mutation});

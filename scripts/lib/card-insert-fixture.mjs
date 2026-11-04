@@ -12,41 +12,64 @@ const functions = [
   'nodeInventoryIdentity', 'selectedCardIdentity', 'compatibleCardTargets', 'closeCardMergeDialog',
   'openCardMergeDialog', 'setupCardMergeDialog', 'characterCommandMeta', 'appCommandLaneFull',
   'resetAppCommandScope', 'appCommandScope', 'deliverAppCommand', 'rejectAppCommand',
-  'awaitPushed', 'setItemActionNotice', 'confirmItemAction',
+  'setItemActionNotice', 'confirmItemAction', 'cardPickerFingerprint', 'freezeCardPickerEntry', 'cardPickerCurrent', 'endCardPicker',
 ];
 const isCall = (node, receiver, member) => ts.isCallExpression(node)
   && ts.isPropertyAccessExpression(node.expression)
   && ts.isIdentifier(node.expression.expression) && node.expression.expression.text === receiver
   && node.expression.name.text === member;
-function mutate(source, mutation) {
-  const edits = {
-    'delete-post': ["void api('/api/item-action', {", "void ((..._args) => Promise.resolve({}))('/api/item-action', {"],
-    'ignore-location': ['if (!matchingLocation || slots <= occupied)', 'if (slots <= occupied)'],
-    'handwritten-actions': ['globalThis.GhostIslandItemActions?.includes(action)', "['use', 'equip', 'unequip', 'card'].includes(action)"],
-    'ignore-identity': ['if (identity.itemId !== undefined) return Number(entry.itemId) === identity.itemId',
-      'if (false) return Number(entry.itemId) === identity.itemId'],
-    'ignore-command-id': ["requireCommand: action === 'card'", 'requireCommand: false'],
-  };
+// Each mutation: [dashboard file, [anchor, replacement]...]. Every anchor must match exactly once.
+const MUTATIONS = {
+  'delete-post': ['app.js', ["void api('/api/item-action', {", "void ((..._args) => Promise.resolve({}))('/api/item-action', {"]],
+  'ignore-location': ['app.js', ['if (!matchingLocation || slots <= occupied)', 'if (slots <= occupied)']],
+  'handwritten-actions': ['app.js', ['globalThis.GhostIslandItemActions?.includes(action)', "['use', 'equip', 'unequip', 'card'].includes(action)"]],
+  'ignore-identity': ['app.js', ['if (identity.itemId !== undefined) return Number(entry.itemId) === identity.itemId',
+    'if (false) return Number(entry.itemId) === identity.itemId']],
+  'ignore-fingerprint': ['app.js', ['return Boolean(entry) && cardPickerFingerprint(entry) === fingerprint;', 'return Boolean(entry);']],
+  'fingerprint-no-refine': ['app.js', ['entry.inventoryIndex ?? null, Number(entry.refine ?? 0),', 'entry.inventoryIndex ?? null, 0,']],
+  'fingerprint-no-cards': ['app.js', ['(entry.cardIds ?? []).map(Number), entry.inventoryGeneration ?? null]', '[], entry.inventoryGeneration ?? null]']],
+  'fingerprint-no-generation': ['app.js', ['.map(Number), entry.inventoryGeneration ?? null]', '.map(Number), null]']],
+  'no-push-invalidate': ['app.js', ['pushedStateWaiters.add(picker.watch);', '']],
+  'write-back': ['app.js', ['const settled = await globalThis.StateDelta.settleItemCommand({', 'const cached = lastState?.inventory; const settled = await globalThis.StateDelta.settleItemCommand({'],
+    ['const refusal = settled.rejected ?? null;', 'lastState = {...lastState, inventory: cached}; const refusal = settled.rejected ?? null;']],
+  'no-release-on-result': ['app.js', ['if (confirmed !== null) release();', '']],
+  'release-unguarded': ['app.js', ['if (released) return;', '']],
+  'bag-cancels-deadline': ['app.js', ['onStatus: (status) => {', 'onStatus: (status) => { if ((lastState?.inventory?.[0]?.inventoryGeneration ?? 0) > 17) return;']],
+  'ignore-result': ['state-delta-commands.js', ['deadlineMs: limitMs, signal, isCurrent, until: bus.isTerminal,', 'deadlineMs: limitMs, signal, isCurrent, until: () => false,']],
+  'any-command-settles': ['state-delta-commands.js', ['const command = await followResult(commandId, {bus, charId,',
+    'const command = await followResult(commandId, {bus: {...bus, wait: (_id, options) => new Promise(done => { bus.subscribe(row => { if (options.until(row)) done(row); }); })}, charId,']],
+  'rejected-as-confirmed': ['state-delta-commands.js', ["bus.outcome(command) === 'CONFIRMED' ? {confirmed: command} : {rejected: command}", '{confirmed: command}']],
+  'no-deadline-text': ['state-delta-commands.js', ["onDeadline: () => { if (!uncertain) onStatus('CHECKING'); }});", 'onDeadline: () => {}});']],
+  'deadline-over-uncertain': ['state-delta-commands.js', ["onDeadline: () => { if (!uncertain) onStatus('CHECKING'); }});", "onDeadline: () => { onStatus('CHECKING'); }});"]],
+};
+function mutate(file, source, mutation) {
   if (!mutation) return source;
-  const [anchor, replacement] = edits[mutation] ?? [];
-  if (!anchor || source.split(anchor).length !== 2) throw Error(`Mutation ${mutation} needs one anchor`);
-  return source.replace(anchor, replacement);
+  if (!MUTATIONS[mutation]) throw Error(`Unknown mutation ${mutation}`);
+  const [target, ...edits] = MUTATIONS[mutation];
+  if (target !== file) return source;
+  return edits.reduce((text, [anchor, replacement]) => {
+    if (text.split(anchor).length !== 2) throw Error(`Mutation ${mutation} needs one anchor`);
+    return text.replace(anchor, () => replacement);
+  }, source);
 }
 
 // The Node loader supplies mutated source in memory; product files are never written.
-async function entrySource(mutation) {
-  const url = `card-insert-app:${randomUUID()}`;
+async function loadedSource(file, mutation) {
+  const url = `card-insert-source:${randomUUID()}`;
   const hook = registerHooks({
     resolve(specifier, context, next) {
       return specifier === url ? {url, shortCircuit: true} : next(specifier, context);
     },
     load(specifier, context, next) {
       return specifier === url ? {format: 'module', shortCircuit: true,
-        source: `export default ${JSON.stringify(mutate(read('app.js'), mutation))}`} : next(specifier, context);
+        source: `export default ${JSON.stringify(mutate(file, read(file), mutation))}`} : next(specifier, context);
     },
   });
-  let source;
-  try { source = (await import(url)).default; } finally { hook.deregister(); }
+  try { return (await import(url)).default; } finally { hook.deregister(); }
+}
+
+async function entrySource(mutation) {
+  const source = await loadedSource('app.js', mutation);
   const app = ts.createSourceFile('app.js', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
   const slices = app.statements.filter(node =>
     ts.isFunctionDeclaration(node) && functions.includes(node.name?.text)
@@ -70,7 +93,7 @@ export const KNIFE = Object.freeze({...ARMOR, binId: 203, itemKey: 'knife-1202',
 export const POTION = Object.freeze({binId: 301, itemKey: 'potion-501', inventoryIndex: 12,
   inventoryGeneration: 17, itemId: 501, category: 'consumable', name: '紅色藥水', amount: 3});
 
-export async function createCardInsertFixture(browser, {inventory = [CARD, ARMOR], mutation, extraItemAction} = {}) {
+export async function createCardInsertFixture(browser, {inventory = [CARD, ARMOR], mutation, extraItemAction, holdExperienceTrace = false} = {}) {
   const context = await browser.newContext();
   try {
     // The page has no origin/server. These are browser DOM events, not calls to the handlers from the test.
@@ -78,7 +101,9 @@ export async function createCardInsertFixture(browser, {inventory = [CARD, ARMOR
     await page.setContent('<main id="inventory"></main><p id="itemNotice"></p><p id="equipmentItemNotice"></p>'
       + '<section id="cardMergeDialog" class="hidden"><h2 id="cardMergeTitle"></h2>'
       + '<div id="cardMergeList"></div><button id="cardMergeClose">關閉</button><button id="cardMergeCancel">取消</button></section>');
-    await page.evaluate(({items, commandIds, actions}) => {
+    await page.evaluate(({items, commandIds, actions, hold}) => {
+      globalThis.fixtureTraceHeld = hold;
+      globalThis.fixtureTraceWaiters = [];
       globalThis.GhostIslandItemActions = actions;
       globalThis.fixtureItems = items;
       globalThis.fixtureRequests = [];
@@ -91,11 +116,13 @@ export async function createCardInsertFixture(browser, {inventory = [CARD, ARMOR
       };
       addEventListener('error', event => globalThis.fixtureErrors.push(event.message));
       addEventListener('unhandledrejection', event => globalThis.fixtureErrors.push(String(event.reason)));
-    }, {items: inventory, commandIds: Array.from({length: 16}, () => randomUUID()),
+    }, {items: inventory, hold: holdExperienceTrace, commandIds: Array.from({length: 16}, () => randomUUID()),
       actions: extraItemAction ? itemActionsFrom([...COMMAND_TABLE, {method: 'POST', path: '/api/item-action', match: {action: extraItemAction}}]) : ITEM_ACTIONS});
     for (const name of resolveOrder(['state-delta-commands']))
-      await page.addScriptTag({content: read(CORE_SCRIPTS[name].file)});
+      await page.addScriptTag({content: await loadedSource(CORE_SCRIPTS[name].file, mutation)});
     await page.addScriptTag({content: read('item-optimistic.js')});
+    // The real bus with its timers read when set, so a test's page.clock governs the 7 s deadline whenever it is installed.
+    await page.evaluate(() => { StateDelta.commands = StateDelta.createCommandBus({setTimer: (fn, ms) => setTimeout(fn, ms), clearTimer: id => clearTimeout(id)}); });
     await page.addScriptTag({content: `
       const $ = selector => document.querySelector(selector);
       let inventoryItems = fixtureItems;
@@ -121,11 +148,9 @@ export async function createCardInsertFixture(browser, {inventory = [CARD, ARMOR
       function beginExperienceTrace() { return null; }
       function markExperienceRequest() {}
       function markExperienceAuthoritative() {}
-      async function settleExperienceTrace() {}
+      async function settleExperienceTrace() { if (fixtureTraceHeld) await new Promise(resolve => fixtureTraceWaiters.push(resolve)); }
       function playCombatSound() {}
       function equipSoundKey() { return ''; }
-      function authoritativePositionOf() { return null; }
-      function authoritativePositionChanged() { return false; }
       function itemEquipmentEntry(item) { return item; }
       function equippedItemEntries() { return inventoryItems.filter(item => item.equipped); }
       function setInventory(items) { inventoryItems = items; }
@@ -177,6 +202,10 @@ export async function createCardInsertFixture(browser, {inventory = [CARD, ARMOR
       async push(row, inventory) {
         await page.evaluate(payload => globalThis.fixturePush(payload), {row, inventory});
         // Drain the promise jobs created by the synchronous bus delivery; never sleep/poll for game state.
+        await page.evaluate(() => Promise.resolve());
+      },
+      async releaseTraces() {
+        await page.evaluate(() => { fixtureTraceHeld = false; for (const resolve of fixtureTraceWaiters.splice(0)) resolve(); });
         await page.evaluate(() => Promise.resolve());
       },
       close: () => context.close(),

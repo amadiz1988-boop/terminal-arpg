@@ -280,25 +280,27 @@ test('the server read model converts with the browser state-delta.js function (o
 test('a confirmed equip keeps the pushed inventory generation, so the next unequip is not stale (real confirmItemAction)', async () => {
   // Live run 2026-10-17: equip CONFIRMED, then unequip REJECTED stale_inventory with the pre-equip generation 15.
   const context = vm.createContext({
-    awaitPushed: async (check) => check(), markExperienceAuthoritative() {}, playCombatSound() {}, renderInventory() {},
+    markExperienceAuthoritative() {}, playCombatSound() {}, renderInventory() {},
     setEquipment() {}, setItemActionNotice() {}, refresh() {}, optimisticItemActions: new Map(), setTimeout, clearTimeout, AbortController,
     $: () => ({}), inventoryLoading: false, stateStreamSession: { isTaken: () => false },
     statCommandQueue: [], skillCommandProjections: new Map(),
   });
-  // W2 fix3: confirmItemAction also follows the pushed command row (StateDelta.raceItemCommand, index.html load order). W2 fix5: the
-  // confirmed slot goes into the pushed base through GhostIslandItemOptimistic.confirmSlot and is shown through setInventory.
+  // G8L-211 R3: confirmItemAction ends on its own commandId's pushed row (StateDelta.settleItemCommand, index.html load order) and shows
+  // the latest pushed inventory through setInventory; the pushed generation is what the next action sends.
   for (const file of ['item-optimistic.js', 'state-delta.js', 'command-tracking.js', 'state-delta-commands.js']) vm.runInContext(read('ops/ro-stack/dashboard/' + file), context);
   vm.runInContext(['var inventoryItems, lastState, selectedCardBinId, selectedCardItemKey, selectedCardInventoryIndex;',
     'let appCommandController = null, appCommandCharId = null, statAuthoritativeState = null, statCharacterId = null;',
     'const nonConsumableTravelItemIds = new Set([601, 602]);', constant(client, 'equipmentSlotBits'),
-    ...['resetAppCommandScope', 'appCommandScope', 'inventoryMatchesIdentity', 'authoritativePositionOf', 'authoritativePositionChanged', 'itemEquipmentEntry',
+    ...['resetAppCommandScope', 'appCommandScope', 'inventoryMatchesIdentity', 'itemEquipmentEntry',
       'equippedItemEntries', 'setInventory', 'confirmItemAction'].map((name) => actual(client, name))].join('\n'), context);
   const pushed = [{ inventoryIndex: 0, itemId: 501, amount: 12, category: 'consumable', inventoryGeneration: 16 },
     { inventoryIndex: 1, itemId: 1201, amount: 1, category: 'equipment', equipped: true, equipMask: 2, inventoryGeneration: 16 }];
   context.lastState = { inventory: pushed, derived: { inventoryGeneration: 16 }, character: { charId: CID } };
   context.inventoryItems = pushed.map((item) => ({ ...item, equipped: false, equipMask: 0, inventoryGeneration: 15 }));
   const identity = { itemKey: '', binId: null, inventoryIndex: 1 };
-  assert.equal(await context.confirmItemAction('equip', identity, context.inventoryItems[1]), true);
+  const settling = context.confirmItemAction('equip', identity, context.inventoryItems[1], null, null, 'cmd-equip');
+  context.StateDelta.commands.deliver({ command: { commandId: 'cmd-equip', charId: CID, action: 'equip_item', status: 'CONFIRMED' } });
+  assert.equal(await settling, true);
   assert.deepEqual(plain(context.inventoryItems.map((item) => [item.inventoryIndex, item.inventoryGeneration])), [[0, 16], [1, 16]]);
   assert.deepEqual(plain(context.lastState.inventory.map((item) => [item.inventoryIndex, item.inventoryGeneration])), [[0, 16], [1, 16]]);
   assert.equal(context.inventoryItems[1].equipped, true);
