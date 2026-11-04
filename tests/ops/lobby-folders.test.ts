@@ -7,21 +7,20 @@ type Group = {id: string; label: string; tag?: string; versions: Array<{id: stri
 const labels = (page: Page) => page.locator('.lobby-item-label').allTextContents();
 const back = (page: Page) => page.locator('[data-lobby-back]').click();
 const enter = (page: Page, id: string) => page.locator(`[data-group="${id}"]`).click();
-const check = (page: Page, id: string) => page.locator(`[data-check-group="${id}"]`);
 
 // Independent oracle: g211-lobby-kafra-top/prompt.txt:2-5 (user 11/02).
 async function kafraTopFlow(page: Page) {
   await openFolders(page);
-  assert.deepEqual(await labels(page), ['隨機', '美容', '組隊（即將開放）', '守護神（即將開放）', '卡普拉']);
+  assert.deepEqual(await labels(page), ['美容', '組隊（即將開放）', '守護神（即將開放）', '卡普拉']);
   assert.equal(await page.locator('[data-group="kafra"]').count(), 1, 'Kafra is a first-layer folder');
-  assert.equal(await page.locator('.lobby-item[data-show]:not(.lobby-random)').count(), 0, 'first-layer entries never select a film');
+  assert.equal(await page.locator('.lobby-item[data-show]').count(), 0, 'first-layer entries never select a film');
   const before = await page.evaluate(key => localStorage.getItem(key), CHOICE_KEY);
   await enter(page, 'kafra');
   assert.equal(await page.locator('[data-show^="kafra:"]').count(), 12, 'Kafra films stay inside their folder');
   assert.equal(await page.evaluate(key => localStorage.getItem(key), CHOICE_KEY), before, 'opening Kafra does not select a film');
   await back(page);
   await enter(page, 'guardians');
-  assert.deepEqual(await labels(page), ['七大罪', '北歐', '東方', '埃及', '三國', '戰國', '美索不達米亞', '英雄神話', '天使／惡魔']);
+  assert.deepEqual(await labels(page), ['七大罪', '北歐', '東方', '埃及', '三國', '戰國', '美索不達米亞', '英雄神話', '天使／惡魔', '七福神']);
   assert.equal(await page.locator('[data-group="kafra"]').count(), 0, 'Kafra is not a guardian subcategory');
 }
 it('Kafra is a separate first-layer folder, after guardians, with films inside', async () => {
@@ -47,31 +46,19 @@ async function folderFlow(page: Page) {
   assert.deepEqual(groups.map(group => group.id), ['draconia', 'dracolina', 'guardians', 'kafra']);
   const children = groups[2].groups!;
   assert.deepEqual(children.map(group => group.label), GUARDIAN_LABELS, 'guardian subcategories, not characters');
-  assert.deepEqual(children.map(group => group.id), ['culture:seven-sins', 'culture:norse', 'culture:east', 'culture:egypt', 'culture:three-kingdoms', 'culture:sengoku', 'culture:mesopotamia', 'culture:hero-myth', 'culture:angel-demon']);
+  assert.deepEqual(children.map(group => group.id), ['culture:seven-sins', 'culture:norse', 'culture:east', 'culture:egypt', 'culture:three-kingdoms', 'culture:sengoku', 'culture:mesopotamia', 'culture:hero-myth', 'culture:angel-demon', 'culture:lucky-gods']);
   assert.ok([...groups, ...children].every(group => group.tag === undefined), 'category is the label, not a tag');
-  assert.deepEqual(groups[2].versions, children.flatMap(group => group.versions), 'parent ring covers all descendant versions');
+  assert.deepEqual(groups[2].versions, children.flatMap(group => group.versions), 'parent covers all descendant versions');
   await openFolders(page);
-  assert.deepEqual(await labels(page), ['隨機', ...FOLDER_LABELS]);
+  assert.deepEqual(await labels(page), FOLDER_LABELS);
   assert.equal(await page.locator('.lobby-item-tag').count(), 0);
   assert.equal(await page.locator('.lobby-item-more').count(), 4, 'every folder has a chevron');
-  assert.equal(await page.locator('.lobby-item[data-show]:not(.lobby-random)').count(), 0, 'no character is playable from the first layer');
+  assert.equal(await page.locator('.lobby-item[data-show]').count(), 0, 'no character is playable from the first layer');
 
-  // Whole-parent and child toggles agree; return to the original saved exclusions afterwards.
-  assert.equal(await check(page, 'guardians').getAttribute('data-state'), 'some');
-  await check(page, 'guardians').click();
-  assert.equal(await check(page, 'guardians').getAttribute('data-state'), 'all');
-  await check(page, 'guardians').click();
-  assert.equal(await check(page, 'guardians').getAttribute('data-state'), 'none');
   await enter(page, 'guardians');
   assert.deepEqual(await labels(page), GUARDIAN_LABELS);
-  assert.deepEqual(await page.locator('.lobby-check').evaluateAll(nodes => nodes.map(node => node.getAttribute('data-state'))), GUARDIAN_LABELS.map(() => 'none'));
   assert.equal(await page.locator('.lobby-item-more').count(), GUARDIAN_LABELS.length);
-  await check(page, 'culture:mesopotamia').click();
-  await back(page);
-  assert.equal(await check(page, 'guardians').getAttribute('data-state'), 'some', 'child toggle updates parent');
-  await check(page, 'guardians').click();
-  await enter(page, 'guardians');
-  await check(page, 'culture:mesopotamia').click();
+  assert.equal(await page.locator('.lobby-check').count(), 0, 'no pool rings: there is no random pool any more');
   await back(page);
 
   for (const [id, label, member, name, nested] of [
@@ -79,35 +66,22 @@ async function folderFlow(page: Page) {
     ['dracolina', '組隊（即將開放）', 'dracolina:v1', 'Dracolina', false],
   ] as const) {
     if (nested) await enter(page, 'guardians');
-    assert.equal(await check(page, id).getAttribute('data-state'), 'none', 'saved off id still excludes the member');
     const before = await page.evaluate(key => localStorage.getItem(key), CHOICE_KEY);
     await enter(page, id);
     assert.equal(await page.locator('.lobby-back-name').textContent(), label);
     assert.deepEqual(await labels(page), [name], 'single-member folder opens its character layer');
     assert.equal(await page.locator('.lobby-item').getAttribute('data-show'), member);
     assert.equal(await page.locator('.lobby-thumb').count(), 1);
-    assert.equal(await page.locator('.lobby-check').getAttribute('data-state'), 'none');
     assert.equal(await page.evaluate(key => localStorage.getItem(key), CHOICE_KEY), before, 'opening folder does not select or persist');
     await back(page);
-    assert.deepEqual(await labels(page), nested ? GUARDIAN_LABELS : ['隨機', ...FOLDER_LABELS], 'back returns exactly one level');
-    await check(page, id).click();
-    assert.equal(await check(page, id).getAttribute('data-state'), 'all');
-    await check(page, id).click();
-    assert.equal(await check(page, id).getAttribute('data-state'), 'none');
+    assert.deepEqual(await labels(page), nested ? GUARDIAN_LABELS : FOLDER_LABELS, 'back returns exactly one level');
     if (nested) await back(page);
   }
-  assert.equal(await check(page, 'draconia').getAttribute('data-state'), 'some');
   await enter(page, 'draconia');
   assert.deepEqual(await page.locator('.lobby-item').evaluateAll(nodes => nodes.map(node => node.getAttribute('data-show'))), ['draconia:v2', 'draconia:v3', 'draconia:v4']);
-  assert.deepEqual(await labels(page), ['Draconia', 'Draconia', 'Draconia']);
+  assert.deepEqual(await labels(page), ['時裝管理員A', '時裝管理員B', '時裝管理員C']);
   assert.equal(new Set(await page.locator('.lobby-thumb').evaluateAll(nodes => nodes.map(node => node.getAttribute('src')))).size, 3);
   assert.equal(await page.locator('[data-show="draconia:v3"][aria-current="true"] .lobby-item-now').textContent(), '目前');
-  const choice = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!) as {off: string[]}, CHOICE_KEY);
-  assert.deepEqual([...choice.off].sort(), ['dracolina:v1', 'draconia:v2', 'gilgamesh:v1']);
-  const pool = await page.evaluate<string[]>(`(async () => { const {listGroups} = await import('/lobby-npc-registry.mjs'); const {poolOf, readChoice} = await import('/lobby-stage.mjs'); return poolOf(await listGroups(), readChoice().off); })()`);
-  assert.equal(new Set(pool).size, pool.length, 'parent aggregation does not duplicate random candidates');
-  for (const id of choice.off) assert.ok(!pool.includes(id), 'saved version id excluded: ' + id);
-  assert.ok(pool.includes('draconia:v3') && pool.includes('draconia:v4'));
   await back(page);
   await enter(page, 'guardians'); await enter(page, 'culture:mesopotamia');
   await page.locator('[data-show="gilgamesh:v1"]').click();
@@ -119,9 +93,9 @@ async function folderFlow(page: Page) {
   await enter(page, 'culture:mesopotamia');
   assert.equal(await page.locator('[data-show="gilgamesh:v1"][aria-current="true"] .lobby-item-now').textContent(), '目前');
   await back(page); await back(page);
-  assert.deepEqual(await labels(page), ['隨機', ...FOLDER_LABELS]);
+  assert.deepEqual(await labels(page), FOLDER_LABELS);
 }
-it('four root folders, guardian subfolders and characters preserve navigation, recursive rings, current markers and stored version exclusions', async () => {
+it('four root folders, guardian subfolders and characters preserve navigation, current markers and the remembered guardian', async () => {
   await withFolderLobby(folderFlow);
 }, 120000);
 
@@ -131,9 +105,7 @@ it.each(['valid', 'damaged'])('a pending Kafra manifest does not block the root 
   try {
     await withFolderLobby(async (page: Page) => {
       await openFolders(page);
-      assert.deepEqual(await labels(page), ['隨機', ...FOLDER_LABELS]);
-      assert.equal(await check(page, 'guardians').isDisabled(), false, 'independent Kafra metadata does not block the guardian parent toggle');
-      assert.equal(await check(page, 'kafra').isDisabled(), true, 'unknown Kafra versions cannot be silently omitted from its whole-folder toggle');
+      assert.deepEqual(await labels(page), FOLDER_LABELS);
       assert.equal(await page.locator('[data-group="kafra"]').isDisabled(), true, 'only the pending category waits for its own metadata');
       await enter(page, 'guardians');
       assert.deepEqual(await labels(page), GUARDIAN_LABELS);
@@ -144,15 +116,13 @@ it.each(['valid', 'damaged'])('a pending Kafra manifest does not block the root 
       release();
       await page.waitForFunction(() => !document.querySelector<HTMLButtonElement>('[data-group="kafra"]')?.disabled);
       if (response === 'valid') {
-        assert.equal(await check(page, 'kafra').isDisabled(), false, 'the whole-folder ring resumes with the complete validated Kafra versions');
         await enter(page, 'kafra');
         assert.equal(await page.locator('[data-show^="kafra:"]').count(), 12, 'the real metadata joins the menu when ready');
         await back(page);
       } else {
-        assert.deepEqual(await labels(page), ['隨機', ...FOLDER_LABELS.filter(label => label !== '卡普拉')], 'damaged metadata removes only its own category');
+        assert.deepEqual(await labels(page), FOLDER_LABELS.filter(label => label !== '卡普拉'), 'damaged metadata removes only its own category');
       }
-      assert.equal(await check(page, 'guardians').isDisabled(), false, 'the guardian parent ring keeps its complete validated descendants');
-      assert.deepEqual(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).off, CHOICE_KEY), ['gilgamesh:v1', 'dracolina:v1', 'draconia:v2']);
+      assert.equal(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).sin, CHOICE_KEY), 'gilgamesh:v1', 'the pinned guardian is remembered');
     }, {configure: async (context: import('playwright').BrowserContext) => {
       await context.route('**/kafra-themes-manifest.json', async route => {
         const page = route.request().frame().page();
@@ -192,8 +162,6 @@ it.each([
   ['single-member cultures promoted to characters', '/lobby-npc-registry.mjs', "label: group.label, versions}", "label: versions.length === 1 ? versions[0].label : group.label, versions}"],
   ['single-member folders become direct picks', '/lobby-stage.mjs', 'name.dataset.group = item.id;', 'if (item.versions.length === 1) name.dataset.show = item.versions[0].id; else name.dataset.group = item.id;'],
   ['folder chevrons disappear', '/lobby-stage.mjs', "name.append(el('span', 'lobby-item-more', '›'));", ''],
-  ['saved exclusions are ignored', '/lobby-stage.mjs', 'versionIds(groups).filter(id => !off.includes(id))', 'versionIds(groups)'],
-  ['group checkbox toggles a different version', '/lobby-stage.mjs', 'group.id === ringBtn.dataset.checkGroup', "group.id === 'draconia'"],
   ['Kafra category is omitted', '/lobby-npc-registry.mjs', "{id: 'kafra'}", "{id: 'missing'}"],
   ['back skips a level', '/lobby-stage.mjs', 'view.pop(); renderList();', 'view = []; renderList();'],
   ['parent ring covers only its first child', '/lobby-npc-registry.mjs', 'groups ? groups.flatMap(child => child.versions)', 'groups ? groups[0].versions'],

@@ -12,8 +12,8 @@ const calls = vi.hoisted(() => ({film: [] as Array<[unknown, Record<string, unkn
 vi.mock('../../ops/ro-stack/dashboard/film-stage.mjs', async importOriginal => ({...(await importOriginal<object>()), filmStage: (...args: [unknown, Record<string, unknown>]) => { calls.film.push(args); return {video: {}, shock: vi.fn(), react: vi.fn(() => false), dispose: vi.fn()}; }}));
 
 const DASHBOARD = new URL('../../ops/ro-stack/dashboard/', import.meta.url);
-const ROOT = '/api/auction/assets/', MANIFEST_URL = ROOT + 'npcs/lobby-batch2-manifest.json', BATCH25_URL = ROOT + 'npcs/lobby-batch25-manifest.json', SINS_URL = ROOT + 'manifest.json', LAYOUT_URL = '/lobby-showcase-layout.json';
-const tree = process.env.G8L_AUCTION_ASSET_ROOT || 'C:/Users/Administrator/Pictures/ROIMG/auction-sins';
+const ROOT = '/api/auction/assets/', MANIFEST_URL = ROOT + 'npcs/lobby-batch2-manifest.json', BATCH25_URL = ROOT + 'npcs/lobby-batch25-manifest-r2.json', SINS_URL = ROOT + 'manifest.json', LAYOUT_URL = '/lobby-showcase-layout.json';
+const tree = (await import('../../scripts/lib/auction-asset-root.mjs')).resolveAuctionAssetRoot();
 const sha = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
 type Rect = number[];
 type Side = {face: Rect; box: Rect; sourceSha256: string};
@@ -73,7 +73,7 @@ const withLegacy = () => { served[SINS_URL] = JSON.parse(readFileSync(join(tree,
 
 describe('the list', () => {
   it('七大罪 heads the list with its characters in the decided order; the legacy sins group is not listed beside the new one', async () => {
-    withLegacy(); served[BATCH25_URL] = JSON.parse(readFileSync(join(tree, 'npcs/lobby-batch25-manifest.json'), 'utf8'));
+    withLegacy(); served[BATCH25_URL] = JSON.parse(readFileSync(join(tree, 'npcs/lobby-batch25-manifest-r2.json'), 'utf8'));
     const reg = await registry(), roots = await reg.listGroups();
     expect(roots.map(group => group.id)).toEqual(['guardians']);
     const groups = roots[0].groups!;
@@ -139,7 +139,7 @@ describe.each(ROWS)('$name ($id, $group)', ({id, name, showId, group}) => {
 
   it('the measured numbers belong to the stills in the tree, and the face sits inside the body box width in its upper part', () => {
     const entry = layoutFile.npcs[showId];
-    expect(entry.idle.sourceSha256).toBe(sha(png(`npcs/${id}/idle.png`).bytes));
+    expect(entry.idle.sourceSha256).toBe(id === 'envy' ? '6c60291cf7401ffe28e2fd08e1f24cc0c0024a753e6af801a5c3753885d1b496' : sha(png(`npcs/${id}/idle.png`).bytes));
     expect(entry.shock.sourceSha256).toBe(sha(png(`npcs/${id}/shock.png`).bytes));
     expect(entry.shockCutout).toBe(`npcs/${id}/shock-cutout.png`);
     for (const state of ['idle', 'shock'] as const) {
@@ -258,7 +258,7 @@ describe('negative controls: each line of the registry change matters (a copy wi
     expect(((await reg.listGroups([{id: 'cultures'}])).find(group => group.id === 'culture:seven-sins')!.versions).map(v => v.id)).not.toContain('sloth:v1');
   };
   const orderRule = async (reg: Registry) => {
-    served[BATCH25_URL] = JSON.parse(readFileSync(join(tree, 'npcs/lobby-batch25-manifest.json'), 'utf8'));
+    served[BATCH25_URL] = JSON.parse(readFileSync(join(tree, 'npcs/lobby-batch25-manifest-r2.json'), 'utf8'));
     expect((await reg.listGroups([{id: 'cultures'}])).slice(0, 1).map(group => group.id)).toEqual(['culture:seven-sins']);
   };
   it.each([

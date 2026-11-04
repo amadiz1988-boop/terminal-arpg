@@ -17,14 +17,14 @@ const KEY = 'ghost-island.lobby-showcase.v1';
 // User 11/02: beauty / party / guardians / Kafra roots; categories below guardians, films inside their category folders.
 // This fixture has only the sin manifest: unavailable beauty / party / culture films stay absent (fail closed), not stand-ins.
 const GUARDIANS = '守護神（即將開放）';
-const MENU = ['隨機', GUARDIANS, '卡普拉'];
+const MENU = [GUARDIANS, '卡普拉'];
 const GUARDIAN_MENU = ['七大罪'];
 const GUARDIAN_MENU_WITH_OTHERS = ['七大罪', '五疼遊戲', '女武神', '川普'];
 // Film labels from data: Kafra's second-layer ids (kafra-themes-manifest.json) and the valkyries' third-layer codes (valkyrie-film.mjs).
 const KAFRA_IDS = JSON.parse(read('ops/ro-stack/dashboard/kafra-themes-manifest.json')).themes.find(t => t.kind === 'film').films.map(f => f.id);
 const KAFRA_VERSIONS = KAFRA_IDS.map(id => 'kafra:' + id);
 const VALKYRIE_IDS = ['v1', 'v2', 'v3', 'v4', 'v5'];
-const BAD_VALUES = ['{bad', 'null', '[]', '""', '{"mode":"npc"}', '{"mode":"npc","sin":5}', '{"mode":"character","sin":"pride"}', '{"mode":"npc","sin":""}', '{"mode":"npc","sin":"rotate","off":"x"}'];
+const BAD_VALUES = ['{bad', 'null', '[]', '""', '{"mode":"npc"}', '{"mode":"npc","sin":5}', '{"mode":"npc","sin":""}', '{"mode":"npc","sin":"rotate","off":"x"}'];
 export const VIEWPORTS = [
   {name: 'iphone-393x852', width: 393, height: 852, mobile: true, insets: {top: 59, bottom: 34, left: 0, right: 0}},
   {name: 'android-412x915', width: 412, height: 915, mobile: true, insets: {top: 0, bottom: 0, left: 0, right: 0}},
@@ -88,14 +88,12 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
     const stage = page => page.evaluate(() => { const s = document.querySelector('.lobby-stage'); return s && {mode: s.dataset.lobbyMode, children: s.children.length, media: s.querySelectorAll('video,img,canvas').length}; });
     // The flyout (展示 key -> panel -> 清單 list). Every helper opens only what is closed, so the checks do not depend on the previous state.
     const openFlyout = async page => { if (await page.locator('.lobby-flyout').isHidden()) await page.locator('.lobby-show').click(); };
-    const modeButton = async (page, mode) => { await openFlyout(page); return page.locator('.lobby-modes [data-lobby-mode-btn="' + mode + '"]'); };
     const openList = async page => {
       await openFlyout(page);
       if (await page.locator('.lobby-list').isHidden()) await page.locator('.lobby-modes [data-lobby-mode-btn="npc"]').click();
       await page.locator('.lobby-list .lobby-item').first().waitFor();
       for (let depth = 0; depth < 3 && await page.locator('[data-lobby-back]').count(); depth++) await page.locator('[data-lobby-back]').click();
       assert.equal(await page.locator('[data-lobby-back]').count(), 0, '返回 reaches the root within the three-layer list');
-      await page.locator('.lobby-random').waitFor();
     };
     const labels = page => page.locator('.lobby-list .lobby-item .lobby-item-label').allTextContents();
     const item = (page, label) => page.locator('.lobby-list .lobby-item', {has: page.locator('.lobby-item-label', {hasText: new RegExp('^' + label + '$')})});
@@ -103,8 +101,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
     const enterGuardians = async page => { await openList(page); await item(page, GUARDIANS).click(); await page.locator('[data-lobby-back]').waitFor(); return labels(page); };
     const enterGroup = async (page, group) => { if (group === '卡普拉') await openList(page); else await enterGuardians(page); await item(page, group).click(); await page.locator('[data-lobby-back]').waitFor(); return labels(page); };
     // pin = the player's way: 展示 -> 清單 -> category folder (under guardians except Kafra) -> version, even for a singleton.
-    const pin = async (page, group, version) => { if (group === '隨機') { await openList(page); await item(page, group).click(); } else { await enterGroup(page, group); await item(page, version).click(); } };
-    const poolRings = page => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.lobby-list .lobby-check')].map(r => [r.dataset.check ?? r.dataset.checkGroup, r.dataset.state])));
+    const pin = async (page, group, version) => { await enterGroup(page, group); await item(page, version).click(); };
     const saved = async page => JSON.parse(await stored(page));
     const bodyClasses = page => page.evaluate(() => [...document.body.classList].filter(c => c.startsWith('lobby-')).sort());
     // Park the (paused) lobby video at time t on a presented frame. Every wait is bounded so a stuck player fails loudly.
@@ -298,7 +295,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
         await context.close();
       }
 
-      // ---- default rotation, menu list, pin, remember, rotate again, background mode, 我的角色 grey ---------------------------
+      // ---- default rotation, menu list, pin, remember --------------------------------------------------------------------------
       {
         const {context, page, login} = await session(vp);
         const requests = [];
@@ -322,17 +319,18 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
           await page.evaluate(() => document.querySelector('.lobby-stage video').play());
         }
 
-        // 展示 key -> panel (清單, 我的角色, 背景) -> 清單 -> first layer; the pre-r3c 今日輪替 row is gone, nothing chosen = the weekday default (above).
+        // 眾神殿 key -> panel (清單) -> 清單 -> first layer; nothing chosen = the weekday default (above).
         assert.ok(await page.locator('.lobby-flyout').isHidden(), label + 'the flyout is folded at rest');
         assert.equal(await page.locator('.lobby-show').getAttribute('aria-expanded'), 'false');
         await page.locator('.lobby-show').click();
-        assert.equal(await page.locator('.lobby-show').getAttribute('aria-expanded'), 'true', label + '展示 opens the flyout');
-        assert.deepEqual(await page.locator('.lobby-modes button').allTextContents(), ['清單', '我的角色', '背景'], label + 'panel: 清單, 我的角色, 背景 in a row');
+        assert.equal(await page.locator('.lobby-show').getAttribute('aria-expanded'), 'true', label + '眾神殿 opens the flyout');
+        assert.deepEqual(await page.locator('.lobby-modes button').allTextContents(), ['清單'], label + 'panel: only 清單');
+        assert.equal(await page.locator('.lobby-show .nav-lbl').textContent(), '眾神殿', label + 'the key is named 眾神殿');
         await page.locator('.lobby-show').click();
-        assert.ok(await page.locator('.lobby-flyout').isHidden(), label + '展示 again folds it');
+        assert.ok(await page.locator('.lobby-flyout').isHidden(), label + '眾神殿 again folds it');
         await openFlyout(page); await page.mouse.click(vp.width / 2, vp.height / 2);
         assert.ok(await page.locator('.lobby-flyout').isHidden(), label + 'a tap outside folds it');
-        assert.deepEqual(await firstLayer(page), MENU, label + 'first layer: 隨機, guardians and Kafra (beauty / party have no films in this fixture)');
+        assert.deepEqual(await firstLayer(page), MENU, label + 'first layer: guardians and Kafra (beauty / party have no films in this fixture)');
         assert.deepEqual(await enterGuardians(page), GUARDIAN_MENU, label + 'guardians second layer: 七大罪; no Kafra, unlisted legacy groups or unavailable cultures');
         assert.deepEqual(await enterGroup(page, '七大罪'), NAMES, label + '七大罪 third layer: the seven sins by weekday');
         const thumbs = await page.locator('.lobby-list .lobby-thumb').evaluateAll(imgs => imgs.map(i => ({loading: i.loading, w: i.getAttribute('width'), h: i.getAttribute('height'), boxW: i.offsetWidth, boxH: i.offsetHeight, src: i.getAttribute('src')})));
@@ -343,7 +341,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
         assert.deepEqual(await labels(page), MENU, label + '返回 again goes back to the first layer');
         await pin(page, '七大罪', '憤怒');
         await showing(page, 'wrath');
-        assert.deepEqual(await saved(page), {mode: 'npc', sin: 'wrath'}, label + 'pin is stored (no empty off list)');
+        assert.deepEqual(await saved(page), {sin: 'wrath'}, label + 'the current guardian is stored');
         assert.ok(await page.locator('.lobby-flyout').isHidden(), label + 'the flyout folds after a choice');
         await openList(page);
         assert.equal(await item(page, GUARDIANS).getAttribute('aria-current'), 'true', label + 'the root of the current film is marked');
@@ -359,26 +357,6 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
         await login();
         await showing(page, 'wrath');
         assert.equal((await film(page)).id, 'wrath', label + 'pinned film survives a reload and another weekday');
-        await pin(page, '隨機');
-        assert.deepEqual(await saved(page), {mode: 'npc', sin: 'random'}, label + '隨機 is stored');
-
-        await (await modeButton(page, 'background')).click();
-        await page.waitForFunction(() => !document.querySelector('.lobby-stage video'));
-        assert.deepEqual(await stage(page), {mode: 'background', children: 0, media: 0}, label + 'background mode: empty stage');
-        assert.equal((await saved(page)).mode, 'background');
-        await login();
-        assert.deepEqual(await stage(page), {mode: 'background', children: 0, media: 0}, label + 'background mode is remembered');
-        await (await modeButton(page, 'npc')).click();
-        await page.waitForFunction(() => document.querySelector('.lobby-stage video'));
-
-        // 我的角色 is announced grey: no mode change, no storage write, no request, no panel.
-        const character = await modeButton(page, 'character');
-        assert.equal(await character.getAttribute('aria-disabled'), 'true', label + '我的角色 button is announced only (aria-disabled), not dimmed');
-        const before = {stored: await stored(page), requests: requests.length, stage: await stage(page)};
-        await character.click({force: true}); // Playwright treats aria-disabled as not enabled
-        await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
-        assert.match(await page.locator('.lobby-hint').textContent(), /我的角色.*即將開放/, label + 'the button only announces 即將開放');
-        assert.deepEqual({stored: await stored(page), requests: requests.length, stage: await stage(page)}, before, label + 'nothing changed: no mode, no storage, no request');
         await context.close();
       }
 
@@ -404,85 +382,6 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
         await pin(page, '七大罪', '憤怒');
         await showing(page, 'wrath');
         assert.equal((await film(page)).id, 'wrath', label + 'a storage that throws on read and write still lets the player switch for this page');
-        await context.close();
-      }
-
-      // ---- 隨機 and the check rings: the pool, "at least one stays", memory across a reload, a new roll on every visit ----------------
-      {
-        const {context, page, login} = await session(vp);
-        await login();
-        await showing(page, 'envy');
-        await openList(page);
-        assert.deepEqual(Object.values(await poolRings(page)).filter(state => state !== 'all'), [], label + 'by default every group is fully checked');
-        assert.deepEqual(Object.keys(await poolRings(page)), ['guardians', 'kafra'], label + 'the root rings cover guardian and Kafra versions independently');
-        // Preserve the seven-sin-only random / last-candidate oracle by explicitly excluding the newly listed Kafra versions.
-        await page.locator('.lobby-list [data-check-group="kafra"]').click();
-        assert.equal((await poolRings(page)).kafra, 'none', label + 'Kafra is explicitly excluded, not silently missing from the new pool');
-        assert.deepEqual((await saved(page)).off, KAFRA_VERSIONS, label + 'Kafra version ids are the explicit exclusions');
-        await page.locator('.lobby-list [data-check-group="kafra"]').click();
-        assert.equal((await saved(page)).off, undefined, label + 'nothing unchecked, no exclusion list stored');
-        await page.locator('.lobby-list [data-check-group="kafra"]').click();
-        await enterGuardians(page);
-        assert.deepEqual(Object.keys(await poolRings(page)), ['sins'], label + 'guardian category rings retain their compatible group ids without Kafra');
-        // one sin unchecked -> its ring is empty and the group ring is half; checking it again -> full; then unchecked again for the rest of this scenario
-        await item(page, '七大罪').click(); await page.locator('[data-lobby-back]').waitFor();
-        await page.locator('.lobby-list [data-check="gluttony"]').click();
-        assert.equal((await poolRings(page)).gluttony, 'none', label + 'an unchecked version has an empty ring');
-        await page.locator('[data-lobby-back]').click();
-        assert.equal((await poolRings(page)).sins, 'some', label + 'a partly checked group shows a half ring');
-        await item(page, '七大罪').click();
-        await page.locator('.lobby-list [data-check="gluttony"]').click();
-        await page.locator('[data-lobby-back]').click();
-        assert.equal((await poolRings(page)).sins, 'all');
-        assert.deepEqual((await saved(page)).off, KAFRA_VERSIONS, label + 'rechecking the sin leaves only the explicit Kafra exclusions');
-        // the group ring: with Kafra explicitly excluded, unchecking the fully checked sins would empty the pool, so it is refused
-        await page.locator('.lobby-list [data-check-group="sins"]').click();
-        assert.match(await page.locator('.lobby-hint').textContent(), /至少要留一個/, label + 'the group ring cannot empty the pool either');
-        assert.equal((await poolRings(page)).sins, 'all');
-        await item(page, '七大罪').click(); await page.locator('[data-lobby-back]').waitFor();
-        await page.locator('.lobby-list [data-check="gluttony"]').click();
-        await page.locator('[data-lobby-back]').click();
-        await page.locator('[data-lobby-back]').click(); // guardians -> root, where 隨機 lives
-        await page.locator('.lobby-random').click(); // pin 隨機
-        assert.equal((await saved(page)).sin, 'random');
-        await page.waitForFunction(() => document.querySelector('.lobby-stage video.lobby-film')?.dataset.film);
-        const seen = [(await film(page)).id];
-        assert.ok(IDS.includes(seen[0]), label + 'random takes a version that is checked (a sin here)');
-        // the pool survives a reload and so does 隨機; every later visit to the lobby plays a different film than the visit before
-        await login();
-        assert.equal((await saved(page)).sin, 'random', label + '隨機 is remembered after a reload');
-        await page.waitForFunction(() => document.querySelector('.lobby-stage video.lobby-film')?.dataset.film);
-        seen[0] = (await film(page)).id;
-        assert.ok(IDS.includes(seen[0]), label + 'after the reload random still plays a checked version');
-        await openList(page);
-        assert.deepEqual((await saved(page)).off, [...KAFRA_VERSIONS, 'gluttony'], label + 'the explicit Kafra and sin exclusions survive a reload');
-        assert.equal((await poolRings(page)).guardians, 'some', label + 'the root keeps its half ring');
-        assert.equal((await poolRings(page)).kafra, 'none', label + 'the independent Kafra root stays unchecked after a reload');
-        await enterGuardians(page);
-        assert.equal((await poolRings(page)).sins, 'some', label + 'and so does the category half ring');
-        for (let visit = 0; visit < 4; visit++) {
-          await page.evaluate(() => document.querySelector('#game .tabs [data-tab="hunt"]').click());
-          await page.locator('#hunt.active').waitFor();
-          await page.evaluate(() => document.querySelector('#game .tabs [data-tab="lobby"]').click());
-          await page.waitForFunction(prev => { const id = document.querySelector('.lobby-stage video.lobby-film')?.dataset.film; return id && id !== prev; }, seen.at(-1), {timeout: 20000});
-          seen.push((await film(page)).id);
-        }
-        assert.ok(seen.every(id => IDS.includes(id) && id !== 'gluttony'), label + 'every visit plays a checked version, never the unchecked one: ' + seen);
-        // the pool shrinks to one sin: every visit plays it, and the last check cannot be removed
-        await enterGroup(page, '七大罪');
-        for (const id of IDS.filter(id => id !== 'greed' && id !== 'gluttony')) await page.locator('.lobby-list [data-check="' + id + '"]').click();
-        const before = await saved(page);
-        await page.locator('.lobby-list [data-check="greed"]').click();
-        await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
-        assert.match(await page.locator('.lobby-hint').textContent(), /至少要留一個/, label + 'unchecking the last version is refused with a notice');
-        assert.deepEqual(await saved(page), before, label + 'the refused toggle stored nothing');
-        assert.equal((await poolRings(page)).greed, 'all', label + 'the last version stays checked');
-        for (let visit = 0; visit < 2; visit++) {
-          await page.evaluate(() => document.querySelector('#game .tabs [data-tab="hunt"]').click());
-          await page.locator('#hunt.active').waitFor();
-          await page.evaluate(() => document.querySelector('#game .tabs [data-tab="lobby"]').click());
-          await showing(page, 'greed');
-        }
         await context.close();
       }
 
@@ -609,22 +508,8 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
         assert.equal(await page.locator('[data-lobby-back]').count(), 1, label + 'a singleton folder has 返回');
         assert.equal(await stored(page), before, label + 'opening a singleton folder does not pin or save its character');
         await item(page, '五疼遊戲').click();
-        assert.deepEqual(await saved(page), {mode: 'npc', sin: 'card-alchemist'}, label + 'only tapping the singleton character pins its compatible version id');
+        assert.deepEqual(await saved(page), {sin: 'card-alchemist'}, label + 'only tapping the singleton character pins its compatible version id');
         assert.ok(await page.locator('.lobby-flyout').isHidden(), label + 'choosing the singleton character folds the flyout');
-        await openList(page);
-        await page.locator('.lobby-list [data-check-group="kafra"]').click();
-        assert.equal((await poolRings(page)).kafra, 'none', label + 'a group ring unchecks the whole group');
-        await enterGuardians(page);
-        for (const group of ['card-alchemist', 'valkyrie', 'merchant']) await page.locator('.lobby-list [data-check-group="' + group + '"]').click();
-        assert.equal((await saved(page)).off.length, KAFRA_IDS.length + 1 + VALKYRIE_IDS.length + 1, label + 'the unchecked versions are stored as an exclusion list');
-        await page.locator('[data-lobby-back]').click();
-        assert.equal((await poolRings(page)).guardians, 'some', label + 'descendant exclusions make the guardian root half checked');
-        await page.locator('.lobby-list [data-check-group="guardians"]').click();
-        assert.equal((await poolRings(page)).guardians, 'all', label + 'checking guardians restores every descendant version');
-        assert.deepEqual((await saved(page)).off, KAFRA_VERSIONS, label + 'restoring every guardian leaves the independent Kafra exclusions');
-        await page.locator('.lobby-list [data-check-group="kafra"]').click();
-        assert.equal((await poolRings(page)).kafra, 'all', label + 'checking Kafra separately restores its versions');
-        assert.equal((await saved(page)).off, undefined, label + 'restoring guardians and Kafra removes the exclusion list');
         await context.close();
       }
       // a stored choice that points at a showcase that is not listed reads as nothing chosen (the weekday sin)
@@ -651,7 +536,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
       for (const {name, body} of [{name: 'not found', body: null}, {name: 'not JSON', body: 'oops'}, {name: 'no timeline', body: manifest({timeline: undefined})}]) {
         const {context, page, login} = await session(vp, {manifestBody: body});
         await login();
-        assert.deepEqual(await firstLayer(page), ['隨機', '卡普拉'], label + `manifest ${name}: Kafra remains independently available at the root`);
+        assert.deepEqual(await firstLayer(page), ['卡普拉'], label + `manifest ${name}: Kafra remains independently available at the root`);
         assert.equal(await item(page, GUARDIANS).count(), 0, label + `manifest ${name}: no guardian root without an available category`);
         assert.deepEqual(await stage(page), {mode: 'npc', children: 0, media: 0}, label + `manifest ${name}: empty stage, no poster, no stand-in`);
         await page.evaluate(([key]) => localStorage.setItem(key, JSON.stringify({mode: 'npc', sin: 'pride'})), [KEY]);

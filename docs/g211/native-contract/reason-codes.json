@@ -13,8 +13,8 @@
   "src/map/m1_farm_continuation.hpp": "dd3717a913ec6bbd87886d327c7f357c2ed379b9702ae19b0991d965e4263ea7",
   "src/map/m1_weapon_distance.hpp": "c9f00504a13e8007a414cef4eb9d194c7c2675f21d2bb88fb015235cc3e96eff",
   "src/map/pa_autofarm_journal.hpp": "d0b73f48ea8535c65204e651362714bb20ff7489638ca6775947eb2c5200a75b",
-  "src/map/persistent_agent.cpp": "f3054cb158d8746f98c75b7349a4813627ccb6c15adc67725e1615110649e458",
-  "src/map/persistent_agent.hpp": "998abb81759498bce834ee298c9bb2b1c224a1728fa49ed1641f40ca384822d8",
+  "src/map/persistent_agent.cpp": "81a1295694da373aceb75f3db40e2ad3d514bb48099437b776a4c16a656f59c5",
+  "src/map/persistent_agent.hpp": "5f0a078c71d65fffe8fd0c68108026133d7172aa0c869491255a4f68e789a073",
   "src/map/persistent_agent_attack_skill_condition.hpp": "58d3876f108c544b5e8bec650194091918bb1ff3b15ea43750f36ade29948410",
   "src/map/persistent_agent_card_synthesis.hpp": "ec6c13b64dc9c76b8f8d4f8274d4bfe0796b4189c9324fa0bcf4c83649cee7da",
   "src/map/persistent_agent_charlink.cpp": "6747f7b28d55f37a1cc20c34e28bd67ac48de996a6de68bf86fde158289fb563",
@@ -27,10 +27,10 @@
   "src/map/persistent_agent_command_result.hpp": "3dd59dfb23f031bcef253085c72232255a3b7d9cb443dddab989424382bb9fa4",
   "src/map/persistent_agent_config.cpp": "aa5aaf13d0cf12cdb6097bde6a70f682371ad99afc72a8d3d6db8a709dee510d",
   "src/map/persistent_agent_config.hpp": "595fa5b23cf0b1fa2afd0359a9060e8d03f82658c9ae87a90a58dc5070bc27b6",
-  "src/map/persistent_agent_entry.cpp": "1177806c50fa404395d1e0b21bc3e97ec5118de6dccce0b96e38bcb5afd5c87d",
-  "src/map/persistent_agent_entry.hpp": "ebca835a5346ddd6bcd96524a65a7324008f1226e05fe7d0a5f49bd8aa7d4999",
+  "src/map/persistent_agent_entry.cpp": "0cbb1f992e1140234f25cb5033a45cce2af024a3305d97b6d7c36b96bcfa4b1e",
+  "src/map/persistent_agent_entry.hpp": "644be9ccb88d95556017b9f2d1ece8b66ad685e6965b3dda25276d2c83e8ed54",
   "src/map/persistent_agent_execution.hpp": "ffd75ee72898fd63a1fce497600cb284a216711c2499f2a0713f87c52f277aea",
-  "src/map/persistent_agent_export.cpp": "902ffa9e8685baf714ac2bef4368272441136addd30217c98c8d1354638d91a4",
+  "src/map/persistent_agent_export.cpp": "e27740c156d0b80b1e498bcfce7002b10369b3998f9eaed7f0545357862e5447",
   "src/map/persistent_agent_export.hpp": "43dec6bce850ad56530496470ffb5681f67c2aec06673fcc1fe02c907b51c9eb",
   "src/map/persistent_agent_farm.cpp": "d2bdd14b69303201ad00ea20ad0d0990e56ce9734a43e74eda06e08bd94e7c11",
   "src/map/persistent_agent_farm.hpp": "b919b2040f5728091876b562c162fd6f9589491e504db4be5295c2a18d98df2b",
@@ -59,14 +59,14 @@
   "src/map/persistent_agent_m1_supply_policy.hpp": "bd083711c5f2c54de98508083e165313781a3bd13c215531e3859bd1202a76c3",
   "src/map/persistent_agent_melee_lease.hpp": "4ded169931d9129ca607928eeeac924e689a6a9f736ab79c58f171055eb9c172",
   "src/map/persistent_agent_navigation_timeout.hpp": "e368d3a7756b783e36258c5b06930a81506a93196dd6f1ad7df6eb340ecddcaf",
-  "src/map/persistent_agent_notify.cpp": "a20dedd06a1519f9e25eeb2a6153ad145c332cf5b9abd8ce6e65fc8f22595831",
+  "src/map/persistent_agent_notify.cpp": "c7e4662aed737989e46717891a30cba2e5fe9bca0fcb641759c799752609e56e",
   "src/map/persistent_agent_notify.hpp": "45bbca0091c1d27d0d4ac4225159c3158fb854a22b319f773b07e9054c8e21a4",
-  "src/map/persistent_agent_notify_inline.hpp": "bcf96a2345ddf0cc2d3e688740223d6a5ce97f9e5f3b02617410f8a7d0ad9f9d",
+  "src/map/persistent_agent_notify_inline.hpp": "590cd4092001b883c3921ae38c58614681dc88d1b81bfc10cb23142f8e8cb0af",
   "src/map/persistent_agent_notify_tcp.hpp": "2c98d9fd59cef996e55e47c881ff958dcd1a2b4d3ef52f1da4b4911f1b5d8fa6",
   "src/map/persistent_agent_npc.cpp": "2c5b945b2fb444c512272438a6b045930102628cbd79a7a5c30e9c9c8a30ccb7",
   "src/map/persistent_agent_npc.hpp": "040504d8177e17de19495d45dbbde61bb7a369b3839e477d700e6b6beca2a48d",
-  "src/map/persistent_agent_player.cpp": "a04429002001aa6713c8cc33853b886aec6992a7b6c1214c7574becbcc17a799",
-  "src/map/persistent_agent_player.hpp": "307fbe3dc594a93af3a6ab8a649594311ab98b5297fd21c09ffa6c42d070d09e",
+  "src/map/persistent_agent_player.cpp": "fa4ecc053a6de3e095d379552c1e32173651d4d68ae43454d6473acc03688be9",
+  "src/map/persistent_agent_player.hpp": "23e0a1e278eef3581184e067b882d1a4c64abe20f8f094f39e0851091bafa289",
   "src/map/persistent_agent_quarantine_recovery_policy.hpp": "f743a64fd1db12ea422545e353224b00de57c8683fd2dc51a8b3395d429880df",
   "src/map/persistent_agent_read_model_write_policy.hpp": "e57ed78a4ce377c7dd2a79688fee187a20f6629824462bdf0c5b056d0e0d4c1b",
   "src/map/persistent_agent_recovery_no_method.hpp": "863a1f9f0f9de7c65d1e07b1d48ffbcffc4a83446a71e4009d6bd9ecc63aaf36",
@@ -74,10 +74,10 @@
   "src/map/persistent_agent_recovery_rules.hpp": "1e1a65b5cf13d070aa55eec02247736e9278758975fa357dae19065b9638ea63",
   "src/map/persistent_agent_result_wake.inc": "f6595316dc46c4d1a5e9c8df6461b8cbbb0c1b3e6fbcf7ebdcbc66b72ac97d4a",
   "src/map/persistent_agent_runtime.cpp": "1a77a50e951162eb0fe13b5e8c1f28dc9abc7d989787791296f55d90ada84ed7",
-  "src/map/persistent_agent_runtime.hpp": "ee0998bc094f731441e320c62834b5df882801a9771de18cf685da04ee3cdfcf",
+  "src/map/persistent_agent_runtime.hpp": "9b59b315d87b92ef2742d1c9f8f4fcc8b4a572641a5f51738bb199bde3bdd699",
   "src/map/persistent_agent_sched.cpp": "6de40bb88cb47890b15e08cdb3bca7a16fd9d338aa17596bea79a5a0b957caac",
   "src/map/persistent_agent_sched.hpp": "a356f6fa5fd364ed3766ffd94d4e9f2f79b07d823dcd31a5c2613ff975819966",
-  "src/map/persistent_agent_service.cpp": "41d1fb79908acd693e3ad271787554faae4bc24643a2f030a3807013d37481a7",
+  "src/map/persistent_agent_service.cpp": "2c92fc0538e07d30f49727be30e1f7a9d8d52bd28b2c6d5c99a49aca93f0cb87",
   "src/map/persistent_agent_service.hpp": "b78d925f3e790efab562237ceaa3c4ac8050f48f5eb0c1e9841bdd1f4bf61909",
   "src/map/persistent_agent_service_auction.cpp": "a320a86e4fa4f45aedd79cbec26ffdf28af38b0bcf60249791526cb780783242",
   "src/map/persistent_agent_service_auction.hpp": "0496ff15398f7c78f68044b9256c058ee764d4a9f0104545ec4b67d47b99dcae",
@@ -90,7 +90,7 @@
   "src/map/persistent_agent_service_hub_registry.generated.hpp": "b4660d243cd019d6f01fce100f0cfad2fc70af7e7398b4375218b17a8e945845",
   "src/map/persistent_agent_service_job.cpp": "00a9469c6718adaa13a59750f389a05ee18ec106e7b362d423042700139870df",
   "src/map/persistent_agent_service_job.hpp": "58b145c6a9b82ab95663dc7ea17ac75b21fe2092db7cef0428111b9e4703e940",
-  "src/map/persistent_agent_service_storage.cpp": "19e9885424669f890d53ea1f85c3b76ccdda24151ee1ccfdee131fcc6cee6254",
+  "src/map/persistent_agent_service_storage.cpp": "1e383630d7c9e7ba7d74ef469dd253bfcf5f733dce978d546c330e2c900921e4",
   "src/map/persistent_agent_service_storage.hpp": "3c45f1ae0f8fc9ef7a571dcdc347ab886334d5af2cf59824519a30a4202af1d7",
   "src/map/persistent_agent_shadow.hpp": "e5f81b77356a25e85711f197640c87311126c1d4329cd2681f37034220427665",
   "src/map/persistent_agent_social.cpp": "e64e8f545ca48297b9dfdda9c3a98ec98e7605efce623e049ba6ac94db7561ae",
@@ -6890,6 +6890,25 @@
     "world_map_teleport"
    ]
   },
+  "STORAGE_ACCESS_DENIED": {
+   "kind": "REJECT",
+   "effect": "U",
+   "sources": [
+    "src/map/persistent_agent_journey.cpp::m1_switch_block",
+    "src/map/persistent_agent_service.cpp::persistent_agent_service_tick"
+   ],
+   "audience": "player",
+   "actions": [
+    "cancel_task",
+    "prepare_farm_switch",
+    "resume_paid_farm_switch",
+    "service_storage_deposit",
+    "service_storage_withdraw",
+    "stop",
+    "stop_farm",
+    "world_map_teleport"
+   ]
+  },
   "STORAGE_ACCOUNT_CONFLICT": {
    "kind": "UNCERTAIN",
    "sources": [
@@ -7040,6 +7059,25 @@
     "service_storage_deposit",
     "service_storage_withdraw",
     "service_transport"
+   ]
+  },
+  "STORAGE_INTERACTION_REQUIRED": {
+   "kind": "REJECT",
+   "effect": "U",
+   "sources": [
+    "src/map/persistent_agent_journey.cpp::m1_switch_block",
+    "src/map/persistent_agent_service.cpp::persistent_agent_service_tick"
+   ],
+   "audience": "player",
+   "actions": [
+    "cancel_task",
+    "prepare_farm_switch",
+    "resume_paid_farm_switch",
+    "service_storage_deposit",
+    "service_storage_withdraw",
+    "stop",
+    "stop_farm",
+    "world_map_teleport"
    ]
   },
   "STORAGE_ITEM_REJECTED": {
@@ -12056,6 +12094,22 @@
     "service_transport"
    ]
   },
+  "STORAGE_ACCESS_DENIED": {
+   "kind": "REJECT",
+   "effect": "R0",
+   "sources": [
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
+   ],
+   "audience": "player",
+   "actions": [
+    "cancel_task",
+    "prepare_farm_switch",
+    "resume_paid_farm_switch",
+    "stop",
+    "stop_farm",
+    "world_map_teleport"
+   ]
+  },
   "STORAGE_ACCOUNT_CONFLICT": {
    "kind": "REJECT",
    "effect": "R0",
@@ -12188,6 +12242,22 @@
     "service_storage_deposit",
     "service_storage_withdraw",
     "service_transport"
+   ]
+  },
+  "STORAGE_INTERACTION_REQUIRED": {
+   "kind": "REJECT",
+   "effect": "R0",
+   "sources": [
+    "src/map/persistent_agent_travel.cpp::process_world_map_teleport"
+   ],
+   "audience": "player",
+   "actions": [
+    "cancel_task",
+    "prepare_farm_switch",
+    "resume_paid_farm_switch",
+    "stop",
+    "stop_farm",
+    "world_map_teleport"
    ]
   },
   "STORAGE_ITEM_REJECTED": {

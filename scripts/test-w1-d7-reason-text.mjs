@@ -15,6 +15,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 import { NATIVE_CAPACITY_BLOCK, NATIVE_FIXTURE_SOURCE, NATIVE_STANDBY_REASONS, nativeStandbyMessages, nativeStandbyMessagesFromRoot } from './lib/w1-d7-native-reasons.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const DASH = process.env.W1_D7_DASH ? resolve(process.env.W1_D7_DASH) : join(root, 'ops/ro-stack/dashboard');
@@ -31,7 +32,7 @@ const simplified = /[务进请战斗动态应确认时资败无开关为这个�
 const stateDeltaContext = vm.createContext({ setTimeout, clearTimeout, AbortController, console });
 stateDeltaContext.globalThis = stateDeltaContext;
 // state-delta.js 自帶真實生成表
-for (const file of ['state-delta.js', 'state-delta-view.js', 'command-tracking.js', 'state-delta-commands.js']) vm.runInContext(read(file), stateDeltaContext);
+loadDashboardCore({files: ['state-delta', 'state-delta-view', 'command-tracking', 'state-delta-commands'], autoRequires: false, context: stateDeltaContext});
 const StateDelta = stateDeltaContext.StateDelta;
 const { serviceEntryMessage } = await import(pathToFileURL(join(DASH, 'service-entry-messages.mjs')).href);
 const teleport = await import(pathToFileURL(join(DASH, 'teleport-reason-messages.mjs')).href);

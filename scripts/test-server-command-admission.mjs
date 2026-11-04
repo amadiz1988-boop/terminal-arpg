@@ -28,6 +28,7 @@ import { createSessionCapabilityCache } from '../ops/ro-stack/session-capability
 import { createCommandAdmission, HUNT_FARM_BASE } from '../ops/ro-stack/command-admission.mjs';
 import { COMMAND_TABLE } from '../ops/ro-stack/command-table.mjs';
 import { OPENKORE_OWNER } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
 const DashboardHttpError = vm.runInNewContext(source.slice(source.indexOf('class HttpError extends Error {'), source.indexOf('\nconst serviceEntryAdmission')) + '\nHttpError', { Error });
@@ -421,10 +422,10 @@ test('every page write transport outside app.js api() sends the stream token', (
 test('standalone writer keeps the stream token, ignores early takeover, and invalidates after accepted takeover or stop', async t => {
   const { connectServicePush } = await import(dashboardModule('service-push.mjs'));
   const timers = new Map(), streams = [];
-  const state = vm.runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8') + '\nStateDelta', {
+  const state = loadDashboardCore({files: ['state-delta'], autoRequires: false, context: {
     setTimeout: (fn, ms) => { const key = {}; timers.set(key, { fn, ms }); return key; },
     clearTimeout: key => timers.delete(key),
-  });
+  }}).StateDelta;
   class Stream {
     constructor(url) { this.url = url; this.listeners = new Map(); streams.push(this); }
     addEventListener(type, listener) { this.listeners.set(type, listener); }

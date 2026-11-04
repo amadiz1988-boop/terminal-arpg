@@ -5,13 +5,14 @@ import {runInNewContext} from 'node:vm';
 import {setImmediate as nextTurn} from 'node:timers/promises';
 import {createCommandResultPush} from '../ops/ro-stack/command-result-push.mjs';
 import {commandOutcome, isNotDelivered, COMMAND_OUTCOME_TEXT} from '../ops/ro-stack/dashboard/command-outcome.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const id = '123e4567-e89b-42d3-a456-426614174000';
 const terminal = {commandId: id, charId: 7, action: 'abandon', status: 'ABANDONED', reasonCode: 'COMMAND_NOT_DELIVERED'};
 function page() {
   const completed = [], context = {setTimeout, clearTimeout, console,
     CommandTracking: {completeRecovery: row => completed.push(row)}};
-  runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), context);
+  loadDashboardCore({files: ['state-delta'], autoRequires: false, context: context});
   return {root: context, bus: context.StateDelta.createCommandBus(), completed};
 }
 function replayPage() {

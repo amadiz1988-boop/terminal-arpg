@@ -12,11 +12,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import vm from 'node:vm';
 import { CONTRACT_NAME, contractOf, diffContract, extract } from './g211-tt/extract-standby-reasons.mjs';
 import { readNativeFiles, nativePath } from './g211-tt/sync-native-contract.mjs';
 import { sha256 } from './lib/g211-tt/pins.mjs';
 import { join } from 'node:path';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const read = (rel) => readFileSync(new URL('../' + rel, import.meta.url), 'utf8');
 const contract = JSON.parse(read(`docs/g211/native-contract/${CONTRACT_NAME}`));
@@ -40,7 +40,7 @@ const STATUS_CLAIM = /掛機已(停止|中斷|結束)|已停止掛機|掛機中|
 function loadPage() {
   const context = { setTimeout, clearTimeout, AbortController, console };
   context.globalThis = context;
-  vm.runInNewContext(read('ops/ro-stack/dashboard/state-delta.js'), context);
+  loadDashboardCore({files: ['state-delta'], autoRequires: false, context: context});
   return context.StateDelta;
 }
 

@@ -12,6 +12,7 @@ import {writeFull} from '../ops/ro-stack/state-sse-helpers.mjs';
 import '../ops/ro-stack/dashboard/state-apply.js';
 import {createPushReadModel} from '../ops/ro-stack/dashboard-push-read-model.mjs';
 import {harness as appHarness, accept, flush} from './test-g211-fix6-app.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 const SD = globalThis.StateDelta;
 const sk = (rows, reset = false, more = false, removed = []) => ({reset, rows, removed, more});
 test('core without skill-family loads and handles ordinary frames, but skill use explicitly throws', {timeout: 10000}, () => {
@@ -129,7 +130,7 @@ test('consecutive ordinary full preserves committed authority and in-progress ba
 test('equal-seq mirror resume full applies cold body and restores trust without changing skill ready or stage', {timeout: 10000}, () => {
   for (const mode of ['ordinary', 'ready', 'staging']) {
     const ctx = vm.createContext({setTimeout, clearTimeout});
-    if (mode !== 'ordinary') vm.runInContext(readFileSync(new URL('../ops/ro-stack/dashboard/skill-family.js', import.meta.url), 'utf8'), ctx);
+    if (mode !== 'ordinary') loadDashboardCore({files: ['skill-family'], context: ctx});
     vm.runInContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), ctx);
     let state = {character: {charId: 7}, derived: {}}, clock = 1700000000000;
     const fulls = [], applied = [], repairs = [];

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {createAuctionClient} from '../../../ops/ro-stack/dashboard/auction-client.mjs';
 import {createMailPanel, mailMessage} from '../../../ops/ro-stack/dashboard/mail-panel.mjs';
 import {ReasonText} from '../../../ops/ro-stack/dashboard/reason-text.generated.mjs';
+import {loadDashboardCore} from '../../../scripts/lib/load-dashboard-core.mjs';
 class Element {
   children = []; className = ''; textContent = ''; dataset = {};
   append(...nodes) { this.children.push(...nodes); }
@@ -16,7 +16,7 @@ export function mailReasons() {
 }
 export async function manualRefresh() {
   const context = vm.createContext({setTimeout, clearTimeout, ReasonText, console});
-  vm.runInContext(readFileSync(new URL('../../../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), context);
+  loadDashboardCore({files: ['state-delta'], autoRequires: false, context: context});
   globalThis.StateDelta = {commands: context.StateDelta.createCommandBus()};
   Object.assign(globalThis, {document: {createElement: () => new Element()}});
   const values = new Map(), id = '11111111-1111-4111-8111-111111111111'; let gets = 0, resolvePost;

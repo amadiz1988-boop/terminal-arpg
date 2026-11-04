@@ -2,17 +2,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFileSync} from 'node:fs';
-import {runInNewContext} from 'node:vm';
 import {waitPastDeadline, waitJoinPastDeadline} from '../ops/ro-stack/dashboard/command-wait.mjs';
 import {createAuctionClient} from '../ops/ro-stack/dashboard/auction-client.mjs';
 import {createMailPanel} from '../ops/ro-stack/dashboard/mail-panel.mjs';
 import {ServiceEntrySession} from '../ops/ro-stack/dashboard/service-entry-session.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 const read = n => readFileSync(new URL('../ops/ro-stack/dashboard/' + n, import.meta.url), 'utf8');
 const flush = async () => { for (let n=0;n<8;n++) await new Promise(setImmediate); };
 function harness() {
   const timers = new Map(); let serial=0;
   const ctx = {AbortController, console, setTimeout, clearTimeout}; ctx.globalThis=ctx;
-  runInNewContext(read('state-delta.js'),ctx);
+  loadDashboardCore({files: ['state-delta'], autoRequires: false, context: ctx});
   const bus=ctx.StateDelta.createCommandBus({setTimer:(fn,ms)=>{const id=++serial;timers.set(id,{fn,ms});return id;},clearTimer:id=>timers.delete(id)});
   const fire=ms=>{for(const [id,t] of [...timers]) if(t.ms===ms){timers.delete(id);t.fn();}};
   return {bus,timers,fire};

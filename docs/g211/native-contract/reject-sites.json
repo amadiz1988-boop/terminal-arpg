@@ -481,6 +481,22 @@
      "rule": "R0",
      "why": "storage: storage_request_identity / admission before the claim, or open_kafra_storage before the menu choice (the Kafra fee / ticket is taken only in F_KafStor after \"Use Storage\"); the claim is released (clean_reject)"
     },
+    "STORAGE_ACCESS_DENIED": {
+     "actions": [
+      "service_storage_deposit",
+      "service_storage_withdraw"
+     ],
+     "rule": "R1:PARTIAL_KNOWN",
+     "why": "storage: F_KafStor checkstorage result 2 denies access before payment; caller CLOSE receives native Close ACK cleanup. The hub is free; clean_reject releases the claim and returns the unchanged resource receipt."
+    },
+    "STORAGE_INTERACTION_REQUIRED": {
+     "actions": [
+      "service_storage_deposit",
+      "service_storage_withdraw"
+     ],
+     "rule": "R1:PARTIAL_KNOWN",
+     "why": "storage: NPC waits for input/menu or next rather than close2; driver does not fabricate input or replay the script. The hub fee is zero; clean_reject releases the claim with a resource receipt and existing service cleanup ends the dialog."
+    },
     "STORAGE_ACCOUNT_CONFLICT": {
      "rule": "R0",
      "why": "storage: storage_request_identity / admission before the claim, or open_kafra_storage before the menu choice (the Kafra fee / ticket is taken only in F_KafStor after \"Use Storage\"); the claim is released (clean_reject)"

@@ -3,8 +3,6 @@
 // runtime, DB, network, retries, or source-code substitute of the tested wrappers.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {readFileSync} from 'node:fs';
-import {runInNewContext} from 'node:vm';
 import {KafraController} from '../ops/ro-stack/dashboard/kafra-ui.mjs';
 import {MerchantController} from '../ops/ro-stack/dashboard/merchant-ui.mjs';
 import {RefineController} from '../ops/ro-stack/dashboard/refine-session.mjs';
@@ -12,6 +10,7 @@ import {CardSynthesisController} from '../ops/ro-stack/dashboard/card-synthesis-
 import {snapshot as kafraSnapshot} from './kafra-test-data.mjs';
 import {refineSnapshot} from '../ops/ro-stack/dashboard/refine-contract.mjs';
 import {input as refineInput} from './fixtures/refine.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const id = '11111111-2222-4333-8444-555555555555';
 const specs = [
@@ -205,7 +204,7 @@ for (const code of ['REQUEST_TIMEOUT', 'CANCELLED']) test(`kafra ${code} routing
 function busHarness() {
   const timers = new Map(); let serial = 0;
   const ctx = {AbortController, console, setTimeout, clearTimeout}; ctx.globalThis = ctx;
-  runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), ctx);
+  loadDashboardCore({files: ['state-delta'], autoRequires: false, context: ctx});
   const bus = ctx.StateDelta.createCommandBus({setTimer: (fn, ms) => {const n = ++serial; timers.set(n, {fn, ms}); return n;}, clearTimer: n => timers.delete(n)});
   return {bus, timers, fireBus() {for (const [n, t] of [...timers]) {timers.delete(n); t.fn();}}};
 }

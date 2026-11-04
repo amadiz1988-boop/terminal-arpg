@@ -11,7 +11,7 @@ const calls = vi.hoisted(() => ({film: [] as Array<[unknown, Record<string, unkn
 vi.mock('../../ops/ro-stack/dashboard/film-stage.mjs', () => ({filmStage: (...args: [unknown, Record<string, unknown>]) => { calls.film.push(args); return {video: {}, shock: vi.fn(), react: vi.fn(() => false), dispose: vi.fn()}; }}));
 
 const DASHBOARD = new URL('../../ops/ro-stack/dashboard/', import.meta.url).href;
-const ROOT = '/api/auction/assets/', NPC_URL = ROOT + 'npcs/draconia-manifest.json', R4_URL = ROOT + 'npcs/draconia-manifest-r4.json', BATCH_URL = ROOT + 'npcs/lobby-batch25-manifest.json', BATCH2_URL = ROOT + 'npcs/lobby-batch2-manifest.json', SINS_URL = ROOT + 'manifest.json', LAYOUT_URL = '/lobby-showcase-layout.json';
+const ROOT = '/api/auction/assets/', NPC_URL = ROOT + 'npcs/draconia-manifest.json', R4_URL = ROOT + 'npcs/draconia-manifest-r4.json', BATCH_URL = ROOT + 'npcs/lobby-batch25-manifest-r2.json', BATCH2_URL = ROOT + 'npcs/lobby-batch2-manifest.json', LUCKY_URL = ROOT + 'npcs/lobby-lucky-gods-manifest.json', SINS_URL = ROOT + 'manifest.json', LAYOUT_URL = '/lobby-showcase-layout.json';
 type Reaction = {region: number[]; startAt: number};
 type Layout = {npcs: Record<string, {reactions?: Reaction[]; idle: {face: number[]}; shock: {face: number[]}}>; defaultShowcase?: string};
 const REAL_LAYOUT = JSON.parse(readFileSync(new URL('lobby-showcase-layout.json', DASHBOARD), 'utf8')) as Layout;
@@ -223,9 +223,9 @@ describe('Draconia v4 and Dracolina in the list', () => {
     expect(groups.map(group => group.id)).toEqual(['draconia', 'dracolina']);   // the sins manifest here has no sins: that group is simply absent
     expect(groups.map(group => group.label)).toEqual(['美容', '組隊（即將開放）']);
     expect(groups.map(group => group.tag)).toEqual([undefined, undefined]);
-    expect(groups[0].versions.map(version => [version.id, version.label])).toEqual([['draconia:v2', 'Draconia'], ['draconia:v3', 'Draconia'], ['draconia:v4', 'Draconia']]);
+    expect(groups[0].versions.map(version => [version.id, version.label])).toEqual([['draconia:v2', '時裝管理員A'], ['draconia:v3', '時裝管理員B'], ['draconia:v4', '時裝管理員C']]);
     expect(new Set(groups[0].versions.map(version => version.poster)).size).toBe(3);
-    expect(groups[1].versions).toEqual([{id: 'dracolina:v1', label: 'Dracolina', poster: ROOT + 'npcs/dracolina/poster.jpg'}]);
+    expect(groups[1].versions).toEqual([{id: 'dracolina:v1', label: 'Dracolina', poster: ROOT + 'npcs/dracolina/poster.jpg', thumb: ROOT + 'npcs/thumbs/dracolina-v1.webp'}]);
   });
   it('the sins come after Dracolina when they exist', async () => {
     served[SINS_URL] = {weekdayTimezone: 'Asia/Taipei', timeline: TL, sins: [{weekday: 1, id: 'pride', name: '傲慢', video: 'films/a.mp4', poster: 'films/a.jpg', idleFocus: [0.5, 0.5], shockFocus: [0.5, 0.5]}]};
@@ -245,7 +245,7 @@ describe('Draconia v4 and Dracolina in the list', () => {
     expect(show.kind).toBe('npc');
     const handle = (await show.mount(scene()))!;
     expect(Object.keys(handle).sort()).toEqual(['dispose', 'react', 'shock', 'video']);
-    expect(fetched.every(url => [NPC_URL, R4_URL, BATCH_URL, BATCH2_URL, SINS_URL, LAYOUT_URL].includes(url)), fetched.join(', ')).toBe(true);
+    expect(fetched.every(url => [NPC_URL, R4_URL, BATCH_URL, BATCH2_URL, LUCKY_URL, SINS_URL, LAYOUT_URL].includes(url)), fetched.join(', ')).toBe(true);
   });
   it('each new showcase frames from its measured layout entry; a missing entry plays on focus alone, a partial one drops the film', async () => {
     const reg = await registry();

@@ -11,6 +11,7 @@ import { ReasonText } from '../ops/ro-stack/dashboard/reason-text.generated.mjs'
 import { SERVICE_ENTRY_MESSAGES } from '../ops/ro-stack/dashboard/service-entry-messages.mjs';
 import * as teleportModule from '../ops/ro-stack/dashboard/teleport-reason-messages.mjs';
 import { TELEPORT_GENERIC_MESSAGE, teleportReasonMessage } from '../ops/ro-stack/dashboard/teleport-reason-messages.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const simplified = /[务进请战斗动态应确认时资败无开关为这个们门错误码员问题获须态线连启场达态]/;
@@ -147,7 +148,7 @@ assert.equal(notice('戰鬥設定與自動掛機不相容'), '戰鬥設定與自
 // teleport code must show Chinese text there too (W2's shared StateDelta table first, then the notice above), never the raw code or a blank.
 const stateDeltaContext = vm.createContext({ setTimeout, clearTimeout });
 stateDeltaContext.globalThis = stateDeltaContext;
-vm.runInContext(readFileSync(join(root, 'ops/ro-stack/dashboard/state-delta.js'), 'utf8'), stateDeltaContext);
+loadDashboardCore({files: ['state-delta'], autoRequires: false, context: stateDeltaContext});
 const pressContext = vm.createContext({ globalThis: { teleportReasonMessage, ReasonText }, StateDelta: stateDeltaContext.StateDelta });
 vm.runInContext(`${app.slice(start, end)}
 globalThis.worldMapRefusalText = worldMapRefusalText;`, pressContext);

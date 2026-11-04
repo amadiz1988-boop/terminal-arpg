@@ -10,6 +10,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 import { NATIVE_CAPACITY_BLOCK } from './lib/w1-d7-native-reasons.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const DASH = process.env.W1_D7_DASH ? resolve(process.env.W1_D7_DASH) : join(root, 'ops/ro-stack/dashboard');
@@ -35,7 +36,7 @@ const submitHandler = seam('submit.onclick = async () => {', '    submit.focus()
 function page(order) {
   const context = vm.createContext({ setTimeout, clearTimeout, AbortController, console, crypto: { randomUUID: () => 'press-1' } });
   context.globalThis = context;
-  for (const file of ['state-delta.js', 'state-delta-view.js', 'command-tracking.js', 'state-delta-commands.js']) vm.runInContext(read(file), context);
+  loadDashboardCore({files: ['state-delta', 'state-delta-view', 'command-tracking', 'state-delta-commands'], autoRequires: false, context: context});
   assert.deepEqual({ ...context.ReasonText.scope('standby') }, { ...ReasonText.scope('standby') }, 'module 與頁面使用同一生成表');
   const media = { play: 0, stop: 0, fallback: 0 }, notices = [], apiCalls = [];
   const nodes = new Map();

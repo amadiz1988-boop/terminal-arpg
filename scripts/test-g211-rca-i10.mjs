@@ -6,6 +6,7 @@ import {createWorldMapTeleportPresentation} from '../ops/ro-stack/dashboard/worl
 import {readFileSync} from 'node:fs';
 import {createContext, runInContext} from 'node:vm';
 import {runClassicAppInContext} from './lib/classic-app-fixture.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const lockFixture = () => createTeleportLock({root: {querySelectorAll: () => [], addEventListener() {}}});
 const storageFixture = () => {
@@ -27,7 +28,6 @@ test('I-10 blocked hub return reports current holders without submitting or rele
 });
 
 const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
-const dashboardFile = name => readFileSync(new URL(`../ops/ro-stack/dashboard/${name}`, import.meta.url), 'utf8');
 const extract = name => {
   const start = app.indexOf(`function ${name}(`);
   assert.ok(start >= 0);
@@ -46,7 +46,7 @@ function classicContext(extra) {
   const timers = new Map(); let next = 1;
   const context = createContext({console, crypto, AbortController, Response, setTimeout, clearTimeout, ...extra});
   context.globalThis = context;
-  for (const file of ['state-delta.js', 'state-delta-view.js', 'command-tracking.js', 'state-delta-commands.js']) runInContext(dashboardFile(file), context);
+  loadDashboardCore({files: ['state-delta', 'state-delta-view', 'command-tracking', 'state-delta-commands'], autoRequires: false, context: context});
   context.StateDelta.commands = context.StateDelta.createCommandBus({setTimer: (cb, ms) => {timers.set(next, {cb, ms}); return next++;}, clearTimer: id => timers.delete(id)});
   return {context, timers, fire(ms) {const due = [...timers].filter(([, t]) => t.ms === ms); for (const [id] of due) timers.delete(id); for (const [, t] of due) t.cb(); return due.length;}};
 }

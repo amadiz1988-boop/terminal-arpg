@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
 function fixture() {
   const scripts = [], timers = new Map(); let next = 0;
@@ -9,7 +10,7 @@ function fixture() {
     createElement: () => ({remove() {this.removed = true;}}), head: {append: script => scripts.push(script)},
   }, setTimeout: (callback, delay) => {timers.set(++next, {callback, delay}); return next;},
   clearTimeout: id => timers.delete(id)});
-  vm.runInContext(readFileSync(new URL('../ops/ro-stack/dashboard/command-tracking.js', import.meta.url), 'utf8'), context);
+  loadDashboardCore({files: ['command-tracking'], context: context});
   const start = app.indexOf('const deferredScriptPromises = new Map();') >= 0
     ? app.indexOf('const deferredScriptPromises = new Map();') : app.indexOf('function loadDeferredScript(');
   const end = app.indexOf('\nasync function loadCharacterSelectionAssets', start);
