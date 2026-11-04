@@ -7,11 +7,11 @@ const browserImage=url => new Promise((resolve,reject) => {const image=new Image
 /** Presentation only: no RAF, timer, sight, game fetch, or classic side-effect import.
  * The shell calls draw with its clock; only createCombatTimeline dispatches cues. */
 export function createOdinCombatView({timeline,identity,now=() => performance.now(),
-  loadMonsters=fetchMonsters,loadImage=browserImage}={}) {
+  loadMonsters=fetchMonsters,loadImage=browserImage,clearDamage=() => {}}={}) {
   let active=false,unsubscribe=null,scene=emptyOdinScene(),key='',actor=null,activeSince=Infinity;
   let manifest=null,manifestTask=null;
   const images=new Map();
-  function reset() {scene=emptyOdinScene();}
+  function reset() {scene=emptyOdinScene();clearDamage();}
   function syncIdentity() {
     const next=identity(),signature=JSON.stringify([next?.charId,next?.session,next?.heroId]);
     if(signature!==key) {reset();key=signature;activeSince=now();}
@@ -55,9 +55,10 @@ export function createOdinCombatView({timeline,identity,now=() => performance.no
       const [sx,sy,w,height,ox,oy]=rect;ctx.save();ctx.imageSmoothingEnabled=false;
       ctx.drawImage(image,sx,sy,w,height,ODIN_STAGE.mob.x-ox,ODIN_STAGE.mob.y-oy,w,height);ctx.restore();
     }
-    ctx.save();ctx.font='bold 9px sans-serif';ctx.textAlign='center';
-    for(const hit of frame.hits) {ctx.globalAlpha=hit.alpha;ctx.fillStyle=hit.entity===Number(actor.heroId)?'#ff6473':'#fff1be';ctx.fillText(hit.text,hit.x,hit.y);}
-    ctx.restore();
+    // Numbers have one outlet: damage-fx-view -> roOdinEyeDamage, on the shared timeline.
+    // This view owns actor motion only; never paint another copy on the scene canvas.
   }
-  return {setActive,draw,destroy(){setActive(false);images.clear();}};
+  return {setActive,draw,acceptDamageCue(cue) {
+    return active && syncIdentity() && Date.parse(cue.occurredAt)+(timeline.offset() ?? 0)>=activeSince;
+  },destroy(){setActive(false);images.clear();}};
 }

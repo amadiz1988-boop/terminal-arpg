@@ -3,6 +3,7 @@ import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
+import {tmpdir} from 'node:os';
 import {fileURLToPath} from 'node:url';
 import test from 'node:test';
 
@@ -10,7 +11,7 @@ const repo = fileURLToPath(new URL('../', import.meta.url));
 const generator = path.join(repo, 'scripts/build-ro-monster-private-asset-record.mjs');
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9YQAAAAASUVORK5CYII=', 'base64');
-const temporaryRoot = process.env.TEMP || process.env.TMP || 'E:/codex-task-data/g211-odin-scene-web/evidence/d2';
+const temporaryRoot = tmpdir();
 function fixture(t) {
   mkdirSync(temporaryRoot, {recursive: true});
   const dir = mkdtempSync(path.join(temporaryRoot, 'odin-monster-record-'));

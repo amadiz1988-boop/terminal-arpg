@@ -32,6 +32,15 @@ test('Q2 closed eye retains LOG floats with the original preference',{timeout:10
   assert.equal(p.damageNumbers()[0].dataset.damageLayer,'log');
   assert.equal(p.prefs.damageFloatsEnabled,true);
 });
+test('reversing a closing eye resumes the same scene subscription and shared numbers',{timeout:10000},async () => {
+  const p=await composed();p.eye().open(false);await settle();
+  p.eye().close();assert.equal(p.subscriptions(),0);
+  await p.step(200);p.eye().open();await settle();
+  assert.equal(p.subscriptions(),1,'reverse-open must reactivate the scene exactly once');
+  p.send({},A+200);await p.step(800);
+  assert.ok(body(p));assert.deepEqual(numbers(p),['100']);
+  p.eye().close();assert.equal(p.subscriptions(),0);
+});
 for(const [amo,step] of [[180,30],[60,10]])test(`Native speed reaches showcase frames (${amo}ms attack)`,{timeout:10000},async () => {
   const p=await composed();p.eye().open(false);await settle();p.send({amo});await p.step(300);
   assert.equal(body(p).sx,0);
@@ -81,16 +90,17 @@ test('occurrence spacing survives batched arrival; late frame uses cue.t rather 
 
 for(const [name,facts,expected] of [
   ['MISS',{dmg:0},['MISS']],
-  ['multi hit',{ty:8,div:2},['50','50']],
+  ['multi hit',{ty:8,div:2},['50','50','100']],
   ['monster attacks own PC',{s:MOB,t:SELF,sk:'mob',tk:'pc',sc:1002,tc:0,dmg:73},['73']],
 ])test(name,{timeout:10000},async () => {
   const p=await composed();p.eye().open(false);await settle();p.send(facts);
   if(name==='monster attacks own PC') {await p.step(300);assert.ok(body(p)?.source.endsWith('/body-stand.png'));assert.ok(p.calls.some(([k,a]) => k==='drawImage' && a[0]?.monster && a[1]===10));await p.step(500);}
   else await p.step(800);
-  if(name==='multi hit') {assert.deepEqual(numbers(p),['50']);await p.step(199);assert.deepEqual(numbers(p),['50']);await p.step(1);}
+  // #567 / RBL Entity.js:741-783 also renders the intermediate/final combo title.
+  if(name==='multi hit') {assert.deepEqual(numbers(p),['50','50']);await p.step(199);assert.deepEqual(numbers(p),['50','50']);await p.step(1);}
   assert.deepEqual(numbers(p),expected);
-  const text=p.calls.find(([k,a]) => k==='fillText' && a[0]===expected[0]);
-  assert.equal(text[1][1],name==='multi hit'?15:-19); // RBL: MISS on attacker, damage on victim.
+  const text=p.damageNumbers().find(n => n.dataset.damageText===expected[0]);
+  assert.equal(text.dataset.damageEntity,String(name==='multi hit'?MOB:SELF)); // RBL: MISS on attacker, damage on victim.
   if(name==='monster attacks own PC')assert.ok(body(p).source.endsWith('/body-stand.png'));
 });
 

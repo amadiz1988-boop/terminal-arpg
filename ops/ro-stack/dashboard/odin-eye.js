@@ -706,7 +706,7 @@
       writeStored(storage, true);
       if (st.closeAt !== null) {
         reverseShatter(now(), true);
-        st.opened = true; st.closeAt = null; win.dataset.odinEye = 'open'; schedule();
+        st.opened = true; st.closeAt = null; win.dataset.odinEye = 'open'; syncScene(); schedule();
       } else start(animate);
       paintButton(null);
     }
@@ -758,6 +758,7 @@
       toggle, open, close, destroy,
       isOpen: () => st.opened,
       damageLayer: () => st.opened && visible() ? st.damage : null,
+      acceptDamageCue: cue => !options.scene || scene?.acceptDamageCue(cue) === true,
       projectDamage,
       state: () => ({ open: st.opened || st.wanted, phase: st.closeAt !== null ? 'closing' : st.opened ? 'open' : 'closed', running: st.frame !== null, observing: st.observer !== null, revealRatio: st.field?.revealRatio ?? 0, taken: st.taken.length, frames: st.frames }),
       field: () => st.field,

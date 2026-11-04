@@ -218,7 +218,7 @@ export function attackActCues(event, T0, { lastAttackSpeed = 0, look = () => nul
   cues.push({ kind: 'logRow', t: plan.hits.length ? T0 + plan.hits[0].at : T0 + plan.attackMT, segments: plan.hits.length });
   for (const cue of cues) {
     delete cue.at;
-    if (SET_ACTION.has(cue.kind) || cue.kind === 'hit') {
+    if (SET_ACTION.has(cue.kind) || cue.kind === 'hit' || cue.kind === 'combo' || cue.kind === 'lucky') {
       cue.facts = facts;
       cue.occurredAt = event.occurredAt ?? new Date(event.atMs).toISOString();
     }

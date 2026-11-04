@@ -4198,6 +4198,7 @@ function startCombatCues() {
 void startCombatCues();
 // Numeric effects use the timeline's original cues, including MISS, Lucky, incoming hits and combo titles.
 function presentCombatCue(cue) {
+  if (odinDamageView?.isOpen() && odinDamageView.acceptDamageCue?.(cue) === false) return;
   combatCueSinks?.damage.onCue(cue);
 }
 function renderEventDelta(lines, reset = false) {
@@ -4868,7 +4869,7 @@ new ResizeObserver(() => {
 }).observe($('#minimap').closest('.minimap-wrap'));
 // G8L-211 奧丁之眼: live state stays push-only; static appearance uses the shared asset loader on demand.
 globalThis.roOdinScene = Promise.all([combatLogReady, import('./odin-combat-view.mjs')]).then(([log, module]) => {
-  return module.createOdinCombatView({ timeline: log.timeline, now: () => performance.now(), identity: () => ({ charId: lastState?.character?.charId, heroId: gameEntryBootstrap?.character?.accountId, session: globalThis.stateWriter?.token() }) });
+  return module.createOdinCombatView({ timeline: log.timeline, now: () => performance.now(), clearDamage: () => combatCueSinks?.damage.clear(), identity: () => ({ charId: lastState?.character?.charId, heroId: gameEntryBootstrap?.character?.accountId, session: globalThis.stateWriter?.token() }) });
 }).catch(error => { console.warn('Odin combat scene unavailable', error); return null; });
 globalThis.roOdinEye?.mount({
   scene: globalThis.roOdinScene,
