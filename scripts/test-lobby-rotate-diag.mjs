@@ -6,6 +6,7 @@ import {mkdtemp, readFile, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {registerHooks, createRequire} from 'node:module';
+import {EventEmitter} from 'node:events';
 import {createFixture} from './world-tree-browser-fixture.mjs';
 import {createProductionTelemetry} from '../ops/ro-stack/web-experience/production-telemetry.mjs';
 const require = createRequire(import.meta.url), {chromium} = require('playwright');
@@ -21,9 +22,15 @@ async function checkRotation({source, limitsOnly = false} = {}) {
   await new Promise(resolve => fixture.server.listen(0, '127.0.0.1', resolve));
   const browser = await chromium.launch();
   const context = await browser.newContext({viewport: {width: 393, height: 852}, isMobile: true, hasTouch: true});
-  const received = [], accepted = [], errors = [];
+  const received = [], accepted = [], errors = [], arrivals = new EventEmitter();
+  const until = predicate => new Promise((resolve, reject) => {
+    if (predicate()) { resolve(); return; }
+    const check = () => { if (predicate()) { clearTimeout(timer); arrivals.off('record', check); resolve(); } };
+    const timer = setTimeout(() => { arrivals.off('record', check); reject(new Error('diagnostic arrival deadline')); }, 10000);
+    arrivals.on('record', check);
+  });
   try {
-    await context.route('**/api/session', async route => {
+    await context.route(/\/api\/session(?:\?|$)/, async route => {
       const response = await route.fetch(), body = await response.json();
       await route.fulfill({response, json: {...body, webExperienceTelemetry: sink.publicConfig(identity)}});
     });
@@ -32,7 +39,7 @@ async function checkRotation({source, limitsOnly = false} = {}) {
       for (const event of events.filter(e => e.actionId === DIAG)) {
         received.push(event);
         const result = sink.record({...event, account: 'MUST_NOT_SAVE', token: 'MUST_NOT_SAVE', chat: 'MUST_NOT_SAVE'}, identity);
-        accepted.push(result.accepted);
+        accepted.push(result.accepted); arrivals.emit('record');
       }
       await route.fulfill({status: 202, json: {accepted: events.length}});
     });
@@ -44,8 +51,8 @@ async function checkRotation({source, limitsOnly = false} = {}) {
     await page.locator('#selectEnter').waitFor({state: 'visible'});
     await page.locator('#selectEnter').click();
     await page.locator('#game:not(.hidden) #lobby.active .lobby-eye').waitFor();
-    await context.clock.install();
-    await context.clock.pauseAt(new Date());
+    await context.clock.install({time: new Date('2026-11-04T08:00:00Z')});
+    await context.clock.pauseAt(new Date('2026-11-04T08:00:01Z'));
     const fence = () => page.evaluate(() => new Promise(resolve => {
       const channel = new MessageChannel();
       channel.port1.onmessage = () => { channel.port1.close(); channel.port2.close(); resolve(); };
@@ -54,7 +61,7 @@ async function checkRotation({source, limitsOnly = false} = {}) {
     const dispatch = (type, count = 1) => page.evaluate(({type, count}) => {
       for (let i = 0; i < count; i++) {
         if (type === 'visualViewport.resize') visualViewport.dispatchEvent(new Event('resize'));
-        else if (type === 'pointerdown' || type === 'click') document.querySelector('.lobby-eye').dispatchEvent(new PointerEvent(type, {bubbles: true, clientX: 20, clientY: 100, pointerId: 1}));
+        else if (type === 'pointerdown' || type === 'click') (document.querySelector('.lobby-eye') ?? document.body).dispatchEvent(new PointerEvent(type, {bubbles: true, clientX: 20, clientY: 100, pointerId: 1}));
         else window.dispatchEvent(new Event(type));
       }
     }, {type, count});
@@ -66,7 +73,11 @@ async function checkRotation({source, limitsOnly = false} = {}) {
       await dispatch('orientationchange');
       await dispatch('resize'); await dispatch('visualViewport.resize');
       await page.locator('.lobby-eye').tap();
-      await first; await drain();
+      try { await first; } catch (error) {
+        console.log('ROTATE_DEBUG', await page.evaluate(() => ({config: globalThis.__webExperienceTelemetryConfig, enqueue: typeof globalThis.enqueueWebExperienceTelemetry, flush: typeof globalThis.flushWebExperienceTelemetry, current: globalThis.stateWriter?.isCurrent?.(), body: document.body.className})), errors);
+        throw error;
+      }
+      await until(() => received.some(e => e.eventType === 'click')); await drain();
       assert.ok(received.some(e => e.eventType === 'orientationchange'));
       assert.ok(received.some(e => e.eventType === 'resize'));
       assert.ok(received.some(e => e.eventType === 'visualViewport.resize'));
@@ -78,7 +89,7 @@ async function checkRotation({source, limitsOnly = false} = {}) {
       assert.equal(click.navigatorStandalone, true); assert.equal(typeof click.displayModeStandalone, 'boolean');
       assert.ok(click.orientationType === null || typeof click.orientationType === 'string');
       assert.equal(typeof click.eyeOff, 'boolean');
-      assert.match(click.hit, /^[a-z][\w-]*(?:#|\.)/); assert.match(click.target, /^[a-z][\w-]*(?:#|\.)/);
+      assert.match(click.hit, /^[a-z][\w-]*(?:[#.][\w-]+)*$/); assert.match(click.target, /^[a-z][\w-]*(?:[#.][\w-]+)*$/);
       assert.equal(click.pointerSeq, pointer.seq); assert.equal(click.clickAfterPointerdown, true);
       assert.ok(received.every(e => e.actionId === DIAG && e.diagSession && e.seq > 0));
       console.log('ROTATE_SAMPLE', JSON.stringify(click));
@@ -88,14 +99,27 @@ async function checkRotation({source, limitsOnly = false} = {}) {
       await dispatch('pointerdown'); await dispatch('click'); await drain();
       assert.equal(received.length, before, 'the evidence window expires');
     }
+    // Public page navigation: no dimensions or taps outside the lobby, and returning does not revive the old window.
+    await page.locator('#game .tabs button[data-tab="hunt"]').dispatchEvent('click');
+    await page.locator('#hunt.active').waitFor(); await drain();
+    const outsideCount = received.length;
+    await dispatch('orientationchange'); await dispatch('resize'); await dispatch('visualViewport.resize');
+    await dispatch('pointerdown'); await dispatch('click'); await drain();
+    assert.equal(received.length, outsideCount, 'non-lobby pages send no rotation telemetry');
+    await page.locator('#game .tabs button[data-tab="lobby"]').dispatchEvent('click');
+    await page.locator('#lobby.active .lobby-eye').waitFor();
+    await dispatch('pointerdown'); await dispatch('click'); await drain();
+    assert.equal(received.length, outsideCount, 'returning cannot revive the previous evidence window');
     // A fresh explicit rotation owns exactly 20 records, including resize bursts and taps.
     await dispatch('orientationchange');
     await dispatch('resize', 25); await dispatch('visualViewport.resize', 25);
     await dispatch('pointerdown', 25); await dispatch('click', 25); await drain();
+    await until(() => received.length >= outsideCount + 20);
     const lastWindow = Math.max(...received.map(e => e.windowSeq));
     assert.equal(received.filter(e => e.windowSeq === lastWindow).length, 20, 'per-rotation cap includes all event sources');
     // Repeated windows cannot reset the per-connection total, even after leaving/returning.
     for (let i = 0; i < 8; i++) { await dispatch('orientationchange'); await dispatch('pointerdown', 24); await dispatch('click'); await drain(); }
+    await until(() => received.length >= 100);
     assert.equal(received.length, 100, 'connection total is capped at 100');
     assert.ok(accepted.every(Boolean), 'all diagnostic fields are accepted by the real sink');
     assert.deepEqual(errors, []);
@@ -116,6 +140,18 @@ async function checkRotation({source, limitsOnly = false} = {}) {
 
 test('public mobile lobby rotation emits bounded, sanitized telemetry to the existing NDJSON sink', {timeout: 90000}, () => checkRotation());
 
+test('rotation sink retains existing canary admission and rejects unknown diagnostic event types', {timeout: 10000}, async () => {
+  for (const enabled of [false, true]) {
+    const sink = createProductionTelemetry({registry, enabled, canaryAccountIds: [3]});
+    try {
+      assert.equal(sink.record({actionId: DIAG, eventType: 'click'}, {accountId: 4}).accepted, false);
+      const invalid = sink.record({actionId: DIAG, eventType: 'chat', token: 'not-saved'}, identity);
+      assert.equal(invalid.accepted, false);
+      if (enabled) assert.deepEqual(invalid.errors, ['INVALID_ROTATE_DIAG']);
+    } finally { await sink.close(); }
+  }
+});
+
 // registerHooks transforms the module into a source export, then Playwright serves that in-memory source.
 // No mutant or changed product file is written to disk.
 for (const [name, from, to] of [
@@ -135,6 +171,11 @@ for (const [name, from, to] of [
     let source;
     try { source = (await import(url.href + '?mutant=' + encodeURIComponent(name))).default; }
     finally { hook.deregister(); }
-    await assert.rejects(checkRotation({source, limitsOnly: name !== 'send removed'}), error => error.name === 'AssertionError' || error.name === 'TimeoutError');
+    await assert.rejects(checkRotation({source, limitsOnly: name !== 'send removed'}), error => {
+      const expected = name === 'send removed' ? /waiting for event "request"/ : name === 'window cap removed' ? /per-rotation cap/ : /connection total is capped/;
+      assert.match(error.message, expected, 'the intended public behavior, not a tool error, kills the mutant');
+      console.log('MUTANT_KILLED', name, error.message.split('\n')[0]);
+      return true;
+    });
   });
 }

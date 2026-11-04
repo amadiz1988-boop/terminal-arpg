@@ -1,4 +1,5 @@
 import { createHash, createHmac, randomBytes } from "node:crypto";
+import { normalizeRotateDiag } from "../dashboard/lobby-rotate-diag.mjs";
 import {
   appendFile,
   mkdir,
@@ -358,6 +359,17 @@ export function createProductionTelemetry({
         counters.received += 1;
         if (!isEligible(identity))
           return { accepted: false, dropped: false, reason: enabled ? "CANARY_NOT_ELIGIBLE" : "CANARY_DISABLED" };
+        // 暫時診斷，取證後刪。Same bounded rolling sink, no action sampling and no account-derived key.
+        if (input?.actionId === "lobby_rotate_diag") {
+          const event = normalizeRotateDiag(input);
+          if (!event) {
+            counters.rejected += 1;
+            return { accepted: false, errors: ["INVALID_ROTATE_DIAG"] };
+          }
+          enqueue([{ ...event, deploymentId: deployment.deploymentId }]);
+          counters.accepted += 1;
+          return { accepted: true, emitted: 1, errors: [] };
+        }
         const eventMetadata = {
           ...deployment,
           anonymousKey: anonymousKey(identity),
