@@ -26,8 +26,8 @@ const declarations = ast.statements.filter(n => ts.isFunctionDeclaration(n) && [
 const admission = await import('../ops/ro-stack/database-write-admission.mjs').catch(() => null);
 const deferred = () => Promise.withResolvers();
 
-async function fixture(t) {
-  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 });
+async function fixture(t, { realClock = false, eventLoopDelaySample = () => ({ maxMs: 12.5, windowStartMs: 0, windowEndMs: Date.now() }) } = {}) {
+  if (!realClock) t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 });
   const metrics = { total: 0, errors: 0, rates: [], latencies: [] };
   const started = deferred(), release = deferred(), statements = [];
   const database = createDashboardDatabase({ host: 'unused.invalid', user: 'unused', database: 'unused' });
@@ -41,8 +41,8 @@ async function fixture(t) {
     },
   });
   t.after(async () => { release.resolve(); await database.close(); });
-  const queue = admission?.createDatabaseWriteAdmission({ now: () => Date.now(), metrics,
-    eventLoopDelaySample: () => ({ maxMs: 12.5, windowStartMs: 0, windowEndMs: Date.now() }) });
+  const queue = admission?.createDatabaseWriteAdmission({ now: realClock ? () => performance.now() : () => Date.now(), metrics,
+    eventLoopDelaySample });
   let writes = 0;
   const bindings = {
     databaseQueue: Promise.resolve(), databaseWriteAdmission: queue,
@@ -86,6 +86,133 @@ async function health(queue, metrics) {
   assert.equal(response.status, 200);
   return JSON.parse(JSON.stringify(response.body.runtime.database.writeAdmission));
 }
+
+function productionAdmission(metrics, eventLoopDelay) {
+  const statementNamed = name => ast.statements.find(node => ts.isVariableStatement(node)
+    && node.declarationList.declarations.some(declaration => declaration.name.getText(ast) === name)).getText(ast);
+  return vm.runInNewContext(`${statementNamed('eventLoopDelayWindowStartMs')}
+    ${functionsNamed(['eventLoopLagSummary'])}
+    ${statementNamed('databaseWriteAdmission')}
+    ({ queue: databaseWriteAdmission, summary: eventLoopLagSummary })`, {
+    Date, eventLoopDelay, databaseMetrics: metrics,
+    createDatabaseWriteAdmission: options => admission.createDatabaseWriteAdmission({ now: () => Date.now(), ...options }),
+  });
+}
+
+test('production sampler wiring reads only max and follows the health reset window', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1000 });
+  let expensiveReads = 0;
+  const histogram = { count: 1, max: 12_500_000,
+    get mean() { expensiveReads++; return 1_000_000; },
+    percentile() { expensiveReads++; return 2_000_000; },
+    reset() { this.count = 0; this.max = 0; } };
+  const metrics = {}, { queue, summary } = productionAdmission(metrics, histogram);
+  const gate = createCommandGate(), release = deferred(), begun = deferred();
+  t.after(() => release.resolve());
+  const active = gate.dispatch({ method: 'POST', path: '/api/preferences' }, () =>
+    queue.run('char:1', () => { begun.resolve(); return release.promise; }));
+  await begun.promise;
+  const waiting = settle(queue.run('account:private', () => 'stored'));
+  const refuse = () => settle(gate.dispatch({ method: 'POST', path: '/api/preferences' }, () =>
+    queue.run('account:private', () => assert.fail('refused work must not start'))));
+  assert.equal((await refuse()).error.reason, 'keyed');
+  let event = (await health(queue, metrics)).observability.recentEvents.at(-1);
+  assert.equal(event.eventLoopDelayMs, 12.5);
+  assert.deepEqual(event.eventLoopDelayWindow, { startMs: 1000, endMs: 1000, statistic: 'max' });
+  assert.equal(expensiveReads, 0, 'event path must not read mean or percentiles');
+  t.mock.timers.tick(25);
+  summary({ reset: true });
+  expensiveReads = 0;
+  assert.equal((await refuse()).error.reason, 'keyed');
+  event = (await health(queue, metrics)).observability.recentEvents.at(-1);
+  assert.equal(event.eventLoopDelayMs, null, 'reset histogram has no samples, not a measured zero');
+  assert.deepEqual(event.eventLoopDelayWindow, { startMs: 1025, endMs: 1025, statistic: 'max' });
+  histogram.count = 1; histogram.max = 7_000_000;
+  t.mock.timers.tick(1);
+  await refuse();
+  event = (await health(queue, metrics)).observability.recentEvents.at(-1);
+  assert.equal(event.eventLoopDelayMs, 7);
+  assert.deepEqual(event.eventLoopDelayWindow, { startMs: 1025, endMs: 1026, statistic: 'max' });
+  assert.equal(expensiveReads, 0);
+  release.resolve();
+  await Promise.all([active, waiting]);
+});
+
+test('real clock late drain retains the just completed holder for every expired write', { timeout: 10_000 }, async t => {
+  const f = await fixture(t, { realClock: true }), gate = createCommandGate();
+  const waiting = ['account:private', 'login:private'].map(key => settle(gate.dispatch(
+    { method: 'POST', path: '/api/preferences' }, () => f.sql('UPDATE late', 'player_required', key))));
+  f.release.resolve();
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 300);
+  const results = await Promise.all(waiting);
+  await f.blocker;
+  await flush();
+  assert.deepEqual(results.map(result => result.error?.reason), ['expired', 'expired']);
+  assert.deepEqual(f.statements, ['UPDATE blocker']);
+  const stats = await health(f.queue, f.metrics);
+  const events = stats.observability.recentEvents.filter(event => event.reason === 'expired');
+  assert.equal(events.length, 2);
+  for (const event of events) {
+    assert.ok(event.holder, 'late expiry must retain the writer that delayed this drain');
+    assert.equal(event.holder.operationClass, 'character_write');
+    assert.equal(event.holder.state, 'just_completed');
+    assert.ok(event.holder.heldMs >= 300);
+    assert.ok(event.queueWaitMs >= 300);
+  }
+  assert.equal(events[0].holder.heldMs, events[1].holder.heldMs, 'completed hold duration is frozen');
+  assert.equal(stats.active, 0);
+  assert.equal(stats.waiting, 0);
+  assert.equal(stats.keys, 0);
+  assert.equal(await f.sql('UPDATE reusable', 'player_required', 'account:private'), 'stored');
+});
+
+test('sampler failure leaves null evidence without blocking refusal or slot completion', async t => {
+  const f = await fixture(t, { eventLoopDelaySample: () => { throw Error('sample unavailable'); } });
+  const gate = createCommandGate();
+  const waiting = settle(gate.dispatch({ method: 'POST', path: '/api/preferences' }, () =>
+    f.sql('UPDATE waiting', 'player_required', 'account:private')));
+  let outcome;
+  const refused = settle(gate.dispatch({ method: 'POST', path: '/api/preferences' }, () =>
+    f.sql('UPDATE refused', 'player_required', 'account:private'))).then(result => { outcome = result; });
+  await flush();
+  assert.equal(outcome?.error?.reason, 'keyed', 'sampling must not replace the admission error');
+  await refused;
+  t.mock.timers.tick(125);
+  f.release.resolve();
+  await Promise.all([f.blocker, waiting]);
+  await flush();
+  const stats = await health(f.queue, f.metrics);
+  assert.equal(stats.active, 0);
+  assert.equal(stats.waiting, 0);
+  assert.equal(stats.observability.recentEvents.length, 3);
+  for (const event of stats.observability.recentEvents) {
+    assert.equal(event.eventLoopDelayMs, null);
+    assert.equal(event.eventLoopDelayWindow, null);
+  }
+  assert.deepEqual(f.statements, ['UPDATE blocker', 'UPDATE waiting']);
+  assert.equal(await f.sql('UPDATE reusable', 'player_required', 'account:private'), 'stored');
+});
+
+test('nested lease produces no separate admission event or histogram observation', async t => {
+  const f = await fixture(t), gate = createCommandGate();
+  f.release.resolve();
+  await f.blocker;
+  await flush();
+  const before = await health(f.queue, f.metrics);
+  await gate.dispatch({ method: 'POST', path: '/api/preferences' }, () => f.queue.run('account:private', async () => {
+    const inside = await health(f.queue, f.metrics);
+    await f.sql('UPDATE nested_one', 'player_required', 'account:private');
+    await f.sql('UPDATE nested_two', 'player_required', 'account:private');
+    assert.deepEqual(await health(f.queue, f.metrics), inside, 'nested SQL must not record events or buckets');
+  }));
+  await flush();
+  const after = await health(f.queue, f.metrics);
+  assert.equal(after.admitted, before.admitted + 1);
+  assert.equal(after.completed, before.completed + 1);
+  assert.deepEqual(after.observability.recentEvents, []);
+  assert.deepEqual(after.observability.queueWaitMs.counts, [2, 0, 0, 0, 0, 0, 0, 0, 0]);
+  assert.deepEqual(after.observability.operationHoldMs.counts, [2, 0, 0, 0, 0, 0, 0, 0, 0]);
+});
 
 test('public command dispatch keeps only the newest 200 anonymous refusal events in internal health', async t => {
   const f = await fixture(t), gate = createCommandGate();
