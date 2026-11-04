@@ -17,6 +17,7 @@ export const SERVER_SOURCES = Object.freeze([
   source('char.bootstrap', ['claim_agent', 'start_farm', 'stop_farm', 'configure_supply_policy'], 'character creation bootstraps ownership and first hunt', 'J3', '2026-11-17', 'dashboard.mjs:5780,POST /api/characters'),
   source('admin.agent', ['claim_agent', 'start_farm', 'stop_farm', 'configure_supply_policy', 'prepare_farm_switch', 'world_map_teleport'], 'admin autonomy/farm existing transport', 'J4', '2026-11-27', 'dashboard.mjs:runAdminAgentAction'),
   source('social.voice', [VOICE_ACTION], 'temporary upload debt; J3 registers player command row', 'J3', '2026-11-17', 'voice-message-service.mjs:89'),
+  source('admin.character', ['admin_character_unload', 'admin_character_reload'], 'operator unloads / reloads one resident real character; independent of the is_test fixture gate', 'J4', '2026-11-27', 'dashboard/admin-character-lifecycle.mjs'),
   source('admin.navigation', ['start_navigation'], 'existing test fixture navigation', 'J4', '2026-11-27', 'dashboard.mjs:9971,10051'),
   source('admin.supply', ['configure_supply_policy'], 'existing CR fixture invokes native policy writer', 'J4', '2026-11-27', 'dashboard.mjs:10117; cr-supply-config-test.mjs:206'),
 ]);

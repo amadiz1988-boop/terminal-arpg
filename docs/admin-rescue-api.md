@@ -137,3 +137,29 @@ rescue-state 回應包含 charId、accountId、online、state（PA）、live、c
 ```
 
 範例省略 itemIdentity 等欄位。
+
+## 真人角色生命週期（G8L-211）
+
+把常駐的真人角色放回 DB（unload），之後再恢復常駐（reload）。與 `/api/admin/test-fixture/*` 分開：不讀 `is_test`、不經 GM allowlist，GM fixture 對真人仍拒絕。
+
+| 操作 | 路徑 | 方法 | Native 動作 |
+| --- | --- | --- | --- |
+| 下線放回 DB | /api/admin/characters/:charId/unload | POST | admin_character_unload |
+| 恢復常駐 | /api/admin/characters/:charId/reload | POST | admin_character_reload |
+| 結果 | /api/admin/characters/:charId/lifecycle-commands/:requestId | GET | 指令狀態＋角色 readback |
+
+本文只收 `{"accountId":2000102,"requestId":"<UUID，可省略>"}`，其他欄位 422。`accountId` 必填，與角色不符回 403 `account_mismatch`。
+
+條件：unload 要 `SERVER_AGENT` 擁有、`runtime_state=ACTIVE`、`agent_enabled=1`、`online=1`、`resident=1`，否則 409 `resident_character_required`；有玩家開著可見頁面回 409 `character_being_watched`（拒絕不踢，隱藏分頁不算）；查不到觀看者一律 503 `viewer_registry_unavailable`。reload 要 `agent_enabled=0`、`online=0`、`resident=0`，否則 409 `unloaded_character_required`。同角色有未完成指令回 409 `command_pending`。
+
+unload 排隊前先把 char／inventory／cart_inventory／skill／persistent_agent_state 寫到 `.local/ro-stack/admin-rescue/backups/<charId>/<requestId>.json`（`admin-rescue-backup-v1`），失敗回 503 `BACKUP_FAILED`，不排隊。audit 寫 `web_admin_quarantine_recovery_events`（ADMITTED／QUEUED／拒絕原因），寫不進去回 503 `admin_character_unavailable`，不排隊；Native 另寫 `persistent_agent_rollout_event`（`ADMIN_CHARACTER_COMMAND`）記執行結果。
+
+回 202 只代表已排隊。GET 的 `state`：`UNLOADED` 要 CONFIRMED 且離線、非常駐、`agent_enabled=0`；`RELOADED` 要 CONFIRMED 且上線、常駐、`agent_enabled=1`；Native 拒絕時 `FAILED`＋`reasonCode`；其餘 `PENDING`。掛機意圖留在 `persistent_agent_state`，`afterState.agentMode／targetMap` 可對照。
+
+```text
+node ops/ro-stack/admin-character-lifecycle-cli.mjs unload --char-id <id> --account-id <id>
+node ops/ro-stack/admin-character-lifecycle-cli.mjs reload --char-id <id> --account-id <id>
+node ops/ro-stack/admin-character-lifecycle-cli.mjs status --char-id <id> --request-id <uuid>
+```
+
+CLI 一次只發一個請求（不輪詢），走 127.0.0.1:`RO_DASHBOARD_PORT`（預設 8788）與 `RO_LOCAL_ADMIN_TOKEN`。已知限制：reload 的狀態更新成功但載入失敗時，角色會是 `agent_enabled=1` 且沒有 runtime，再送 reload 被拒，要等 map 重啟依意圖載回（與 fixture_reload 相同）。

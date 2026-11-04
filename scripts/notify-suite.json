@@ -13,6 +13,8 @@
     "--max-old-space-size=2048",
     "--test",
     "--test-concurrency=2",
+    "scripts/test-admin-character-lifecycle-mutations.mjs",
+    "scripts/test-admin-character-lifecycle.mjs",
     "scripts/test-admin-game-cli-mutations.mjs",
     "scripts/test-admin-game-cli.mjs",
     "scripts/test-auction-watch-param.mjs",

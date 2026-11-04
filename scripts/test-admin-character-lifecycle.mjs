@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { createAdminRescueRoute, createRescueAudit, createRescueStorage } from '../ops/ro-stack/dashboard/admin-rescue.mjs';
 import { serverCommandGrant, SERVER_SOURCES } from '../ops/ro-stack/command-gate.mjs';
 import { NON_COMMAND_ROUTES } from '../ops/ro-stack/route-table.mjs';
+import { runAdminCharacterCli } from '../ops/ro-stack/admin-character-lifecycle-cli.mjs';
 
 const CHAR = 150069, ACCOUNT = 2000102;
 const admin = { context: 'ADMIN_TRANSPORT', actorAdminId: 'operator-1', authMethod: 'LOCAL_ADMIN_TOKEN' };
@@ -288,4 +289,23 @@ test('the new routes and actions are registered with their own server source, no
     const row = NON_COMMAND_ROUTES.find(entry => entry.method === 'POST' && entry.path === `/api/admin/characters/:id/${op}`);
     assert.ok(row, op); assert.equal(row.serverSource, 'admin.character');
   }
+});
+
+test('CLI: one request to loopback with the local admin token; bad arguments and a missing token never reach the network', async () => {
+  const calls = [];
+  const fetchImpl = async (url, init) => { calls.push({ url, init }); return { status: 202, json: async () => ({ ok: true, state: 'QUEUED' }) }; };
+  const env = { RO_LOCAL_ADMIN_TOKEN: 'local-token', RO_DASHBOARD_PORT: '8788' };
+  const requestId = randomUUID();
+  const output = await runAdminCharacterCli(['unload', '--char-id', String(CHAR), '--account-id', String(ACCOUNT)], { env, fetchImpl, requestId });
+  assert.equal(output.httpStatus, 202); assert.equal(output.requestId, requestId);
+  assert.equal(calls.length, 1); assert.equal(calls[0].url, `http://127.0.0.1:8788/api/admin/characters/${CHAR}/unload`);
+  assert.deepEqual(JSON.parse(calls[0].init.body), { accountId: ACCOUNT, requestId });
+  assert.equal(calls[0].init.headers['x-ro-local-admin-token'], 'local-token');
+  await runAdminCharacterCli(['status', '--char-id', String(CHAR), '--request-id', requestId], { env, fetchImpl });
+  assert.equal(calls[1].url, `http://127.0.0.1:8788/api/admin/characters/${CHAR}/lifecycle-commands/${requestId}`);
+  assert.equal(calls[1].init.method, 'GET'); assert.equal(calls[1].init.body, undefined);
+  for (const args of [['kick', '--char-id', '1', '--account-id', '2'], ['unload', '--char-id', '1'], ['status', '--char-id', '1', '--account-id', '2']])
+    await assert.rejects(runAdminCharacterCli(args, { env, fetchImpl }), /invalid_arguments/);
+  await assert.rejects(runAdminCharacterCli(['reload', '--char-id', '1', '--account-id', '2'], { env: {}, fetchImpl }), /local_admin_token_required/);
+  assert.equal(calls.length, 2);
 });

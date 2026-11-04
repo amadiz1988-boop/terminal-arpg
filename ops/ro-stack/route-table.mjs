@@ -76,6 +76,8 @@ export const NON_COMMAND_ROUTES = Object.freeze([
   entry('POST', '/api/admin/test-fixture/cr-supply-config', 'CR supply fixture', 'ops/ro-stack/cr-supply-config-test.mjs:206-214', { serverSource: 'admin.supply' }),
   ...['agent/stop', 'grind-target', 'supply-rules', 'storage-deposit', 'quarantine-recovery'].map(action =>
     entry('POST', `/api/admin/characters/:id/${action}`, 'authenticated admin rescue', 'ops/ro-stack/dashboard/admin-rescue.mjs:307-311', { serverSource: 'admin.rescue' })),
+  ...['unload', 'reload'].map(action => entry('POST', `/api/admin/characters/:id/${action}`,
+    'real-character lifecycle (G8L-211)', 'ops/ro-stack/dashboard/admin-character-lifecycle.mjs', { serverSource: 'admin.character' })),
   entry('POST', '/api/social/blocks', 'voice block preference', 'ops/ro-stack/voice-message-service.mjs:253'),
   entry('POST', '/api/social/blocks/remove', 'voice unblock preference', 'ops/ro-stack/voice-message-service.mjs:255'),
   entry('POST', '/api/social/voice/:voice/report', 'voice report', 'ops/ro-stack/voice-message-service.mjs:257-260', { pattern: '^/api/social/voice/([^/]+)/report$' }),

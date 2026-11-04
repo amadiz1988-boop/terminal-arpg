@@ -11,6 +11,7 @@ import { nativeSupplyPolicy } from '../persistent-agent/native-supply-policy.mjs
 import { kafraCommandPayload, sameIdentity, kafraReadbackReady } from './kafra-contract.mjs';
 import { authorizeAdminRecovery, parseRecoveryCharId, parseRecoveryRequestId,
   createAdminQuarantineRecoveryTransport } from './admin-quarantine-recovery.mjs';
+import { authorizeAdminCharacterLifecycle, createAdminCharacterLifecycleTransport } from './admin-character-lifecycle.mjs';
 
 const fail = (status, code) => { throw Object.assign(new Error(code), { status, code }); };
 // Only these statuses mean Native or the command layer explicitly refused; 401/403/429 and 5xx stay UNKNOWN.
@@ -60,10 +61,10 @@ export function createRescueStorage({ sql, instancesRoot, outputRoot }) {
       catch (error) { if (error.code === 'ENOENT') return null; throw error; }
     },
     write: receipt => atomicJsonWrite(requestPath(receipt.charId, receipt.requestId), receipt),
-    async backup({ charId, requestId, beforeState }) {
+    async backup({ charId, requestId, beforeState, tables: tableNames = ['char', 'persistent_agent_state', 'inventory', 'storage', 'persistent_agent_command'] }) {
       const accountId = beforeState.accountId;
       const tables = {};
-      for (const table of ['char', 'persistent_agent_state', 'inventory', 'storage', 'persistent_agent_command']) {
+      for (const table of tableNames) {
         const key = table === 'storage' ? `account_id=${accountId}` : `char_id=${charId}`;
         const columns = await sql(`SELECT COLUMN_NAME FROM information_schema.COLUMNS
           WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='${table}' ORDER BY ORDINAL_POSITION;`);
@@ -292,6 +293,31 @@ export function createAdminRescueRoute({ resolveContext, originAllowed, requestB
   const store = deps.store ?? createRescueStorage({ sql, instancesRoot, outputRoot });
   const transport = createAdminRescueTransport({ ...deps, audit, store });
   const recovery = createAdminQuarantineRecoveryTransport({ sql, audit, issueGrant, backup: store.backup, maxLiveAgeMs, wake });
+  const characterLifecycle = createAdminCharacterLifecycleTransport({ sql, audit, issueGrant,
+    backup: input => store.backup(input), viewerDemand: deps.viewerDemand ?? (() => null), wake });
+  async function characterLifecycleRoute(match, request, response) {
+    const read = Boolean(match[3]);
+    if (request.method !== (read ? 'GET' : 'POST')) {
+      json(response, 405, { ok: false, error: 'method_not_allowed' }); return;
+    }
+    const context = { charId: match[1], adminContext: resolveContext(request),
+      originAllowed: originAllowed(request), supportSession: false };
+    authorizeAdminCharacterLifecycle(context);
+    if (read) {
+      const result = await characterLifecycle.result({ ...context, requestId: match[3] });
+      json(response, result.status, result.body); return;
+    }
+    let body;
+    try { body = await requestBody(request, 8192); }
+    catch (error) { if (error.statusCode === 413) throw error; fail(422, 'invalid_payload'); }
+    const charId = parseRecoveryCharId(match[1]);
+    if (deps.locks?.has(charId)) fail(409, 'operation_in_progress');
+    deps.locks?.set(charId, 'admin-character-lifecycle');
+    try {
+      const result = await characterLifecycle.submit({ ...context, operation: match[2], body });
+      json(response, result.status, result.body);
+    } finally { deps.locks?.delete(charId); }
+  }
   async function submitRecovery(input) {
     const charId = parseRecoveryCharId(input.charId);
     if (deps.locks?.has(charId)) fail(409, 'operation_in_progress');
@@ -302,6 +328,15 @@ export function createAdminRescueRoute({ resolveContext, originAllowed, requestB
   return async (url, request, response) => {
     assertHandlerNativeWaitAllowed('handleAdminRescueRequest');
     if (await lifecycle(url, request, response)) return true;
+    const characterMatch = url.pathname.match(/^\/api\/admin\/characters\/(\d{1,10})\/(unload|reload|lifecycle-commands\/([0-9a-f-]{36}))$/i);
+    if (characterMatch) {
+      try { await characterLifecycleRoute(characterMatch, request, response); }
+      catch (error) {
+        json(response, error.status ?? error.statusCode ?? 503,
+          { ok: false, error: error.code ?? (error.statusCode ? error.message : 'admin_character_unavailable') });
+      }
+      return true;
+    }
     const match = url.pathname.match(/^\/api\/admin\/characters\/(\d{1,10})\/(agent\/stop|grind-target|supply-rules|storage-deposit|rescue-state|rescue-commands\/[0-9a-f-]{36}|quarantine-recovery(?:\/[0-9a-f-]{36})?)$/i);
     if (!match) return false;
     const [action, id] = match[2].startsWith('agent/') ? ['stop'] : match[2].split('/');

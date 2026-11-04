@@ -1,5 +1,9 @@
 [
   {
+    "path": "admin-character-lifecycle.mjs",
+    "kind": "伺服器專用"
+  },
+  {
     "path": "admin-quarantine-recovery.mjs",
     "kind": "伺服器專用"
   },

@@ -8311,6 +8311,7 @@ const handleAdminRescueRequest = withLegacyHandlerNativeWaitPermit("ops/ro-stack
   requestBody, json, sql, escapeSql, instancesRoot,
   outputRoot: join(root, '.local', 'ro-stack', 'admin-rescue'),
   issueGrant: grantNativeQuarantineRecovery, locks: adminAgentOperationLocks,
+  viewerDemand: characterId => webViewerRegistry.demand(characterId),
   maxLiveAgeMs: LIVE_STATUS_MAX_AGE_MS,
   readIdentity: readAdminCharacterIdentity, readState: readAgentStateRow,
   readLive: readPersistentAgentLiveStatusView, readKafra: readKafraSnapshot,
