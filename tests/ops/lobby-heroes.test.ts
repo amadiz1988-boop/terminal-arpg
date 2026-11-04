@@ -257,6 +257,35 @@ it.each(['switch', 'leave'])('late 英雄 readiness does not overwrite the UI af
   } finally { release(); }
 }, 120000);
 
+async function settledDuplicate(id: string, transform = (_path: string, text: string) => text) {
+  await withFolderLobby(async (page: Page) => {
+    const result = await page.evaluate(`(async () => {
+      const registry = await import('/lobby-npc-registry.mjs');
+      await registry.listGroups();
+      const picked = await registry.pick(${JSON.stringify(id)});
+      const groups = await registry.listGroups();
+      return {picked: picked?.id ?? null, ids: groups.flatMap(group => group.versions.map(item => item.id))};
+    })()`);
+    assert.equal(result.picked, null, 'settled cross-manifest duplicate cannot be picked: ' + id);
+    assert.ok(!result.ids.includes(id), 'settled cross-manifest duplicate is absent from folders: ' + id);
+    for (const hero of heroes) assert.ok(result.ids.includes(hero.id), 'unambiguous hero remains listed: ' + hero.id);
+  }, {...options, transform, configure: async (context: import('playwright').BrowserContext) => {
+    await context.route('**/api/auction/assets/npcs/lobby-heroes-manifest.json', async route => {
+      const page = route.request().frame().page();
+      const duplicate = await page.evaluate(async target => {
+        const file = target === 'draconia:v3' ? 'draconia-manifest.json' : target === 'dracolina:v1' ? 'draconia-manifest-r4.json' : 'lobby-batch25-manifest-r2.json';
+        const manifest = await (await fetch('/api/auction/assets/npcs/' + file)).json();
+        return manifest.npcs.find((npc: {id: string}) => npc.id === target || target === 'otohime:v1' && npc.id === 'benzaiten:v1');
+      }, id);
+      assert.ok(duplicate, 'duplicate comes from an actual legacy manifest');
+      await route.fulfill({contentType: 'application/json', body: JSON.stringify({npcs: [...structuredClone(approvedHeroes.manifestDrafts.flatMap(draft => draft.npcs)), duplicate]})});
+    });
+  }});
+}
+it.each(['draconia:v3', 'dracolina:v1', 'otohime:v1'])('settled 英雄 manifest excludes duplicate %s from pick and folders without dropping six heroes', async id => {
+  await settledDuplicate(id);
+}, 120000);
+
 async function framing(page: Page, hero: typeof heroes[number], react = false) {
   await heroFolder(page);
   await page.locator(`[data-show="${hero.id}"]`).click();
