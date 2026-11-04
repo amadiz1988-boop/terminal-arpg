@@ -280,7 +280,7 @@ const GROUPS = Object.freeze({
       if (group.id !== 'heroes') return build(group, shows);
       const ready = draconiaShowcases(layout, group.members, {heroLoad: heroes}).then(items => build(group, new Map(items.map(show => [show.id, show])))[0] ?? null);
       // The shell's existing deferred-list mode handles ready promises at any folder depth.
-      return deferKafra && !heroes?.settled ? [{id: 'culture:' + group.id, label: group.label, versions: [], pending: true, ready}] : [await ready].filter(Boolean);
+      return deferKafra && !heroes?.settled ? [{id: 'culture:' + group.id, label: group.label, versions: [], pending: true, pendingMembers: group.members, ready}] : [await ready].filter(Boolean);
     }))).flat();
   },
   // The legacy sins (the auction's own weekday films) step aside once a culture group that names them (replaces: 'sins') has a member that loads.
@@ -312,7 +312,7 @@ export async function listGroups(list = LOBBY_LIST, options = {}) {
     // A group builder gives one group, or several (the cultures): each keeps its own id when it has one.
     for (const group of Array.isArray(built) ? built : [built]) {
       const filtered = filterGroup(group, wanted);
-      if (filtered) groups.push({id: group.id ?? id, label: group.label, versions: filtered.versions, ...(filtered.groups ? {groups: filtered.groups} : {}), ...(filtered.pending ? {pending: true} : {}), ...(filtered.ready ? {ready: filtered.ready} : {})});
+      if (filtered) groups.push({id: group.id ?? id, label: group.label, versions: filtered.versions, ...(filtered.groups ? {groups: filtered.groups} : {}), ...(filtered.pending ? {pending: true} : {}), ...(filtered.pendingMembers ? {pendingMembers: filtered.pendingMembers} : {}), ...(filtered.ready ? {ready: filtered.ready} : {})});
     }
   }
   return groups;

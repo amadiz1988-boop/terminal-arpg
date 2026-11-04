@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {it} from 'vitest';
 import {withFolderLobby, openFolders} from '../../scripts/lib/lobby-folder-check.mjs';
+import approvedHeroes from '../fixtures/lobby-heroes-assets.json';
 type Page = import('playwright').Page;
 const heroes = [
   {id: 'hero_odin:v1', name: '奧丁', face: [.395, .15], chest: [.443, .405]},
@@ -126,8 +127,9 @@ it.each(['404', 'malformed', '5xx', 'not-hero', 'missing-version'])('failed stor
       if (response === 'malformed') return route.fulfill({contentType: 'application/json', body: '{invalid'});
       if (response === 'not-hero') return route.fulfill({contentType: 'application/json', body: '{"npcs":[]}'});
       if (response === 'missing-version') {
-        const original = await route.fetch(), body = await original.json();
-        body.npcs.find((npc: {id: string}) => npc.id === 'hero_odin:v1').id = 'hero_odin:v999';
+        const body = {npcs: structuredClone(approvedHeroes.manifestDrafts.flatMap(draft => draft.npcs))};
+        const npc = body.npcs.find(npc => npc.id === 'hero_odin:v1'); assert.ok(npc);
+        npc.id = 'hero_odin:v999';
         return route.fulfill({contentType: 'application/json', body: JSON.stringify(body)});
       }
       return route.fulfill({status: response === '404' ? 404 : 503, body: ''});
