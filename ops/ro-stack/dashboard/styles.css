@@ -3242,7 +3242,7 @@ body.world-map-open {
   min-width: 2ch;
   color: #6a7a6a;
   font-family: var(--damage-float-family, Tahoma, Arial, sans-serif);
-  font-size: var(--damage-float-size, 14px);
+  font-size: var(--damage-preview-size, 52px);
   font-weight: var(--damage-float-weight, 800);
   font-variant-numeric: tabular-nums;
   line-height: 1;
@@ -3399,7 +3399,7 @@ body.world-map-open {
 .official-damage-assets .damage-preview-reference.has-official-digits {
   display: flex;
 }
-.official-damage-assets .damage-preview.critical.has-official-digits::before {
+.damage-preview.critical[data-damage-text]::before {
   display: none;
 }
 .auth-body input[type='radio'] {

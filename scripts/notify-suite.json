@@ -59,6 +59,7 @@
     "scripts/test-g211-cold-gone.mjs",
     "scripts/test-g211-combat-audio-mutations.mjs",
     "scripts/test-g211-combat-audio.mjs",
+    "scripts/test-g211-damage-bounds-browser.mjs",
     "scripts/test-g211-damage-cues.mjs",
     "scripts/test-g211-damage-eye.mjs",
     "scripts/test-g211-damage-fx.mjs",

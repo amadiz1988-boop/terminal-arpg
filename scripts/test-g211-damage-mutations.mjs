@@ -31,17 +31,30 @@ const cases = [
   ['view-keeps-intermediate-title', 'damage-fx-view.mjs', 'view', 'old.effect.entity === effect.entity', 'false'],
   ['view-unbounded', 'damage-fx-view.mjs', 'view', 'while (active.length >= 36)', 'while (false)'],
   ['view-replays-history', 'damage-fx-view.mjs', 'view', '!effect || cue.historical || cue.late', '!effect'],
-  ['log-panel-clipping', 'damage-fx-view.mjs', 'view', "if (item.layer === 'log') {", 'if (false) {'],
-  ['preview-panel-clipping', 'app.js', 'view', 'const fitted = combatCueSinks.panel(', 'const fitted = ((left, top, scale) => ({ left, top, scale }))('],
-  ['asset-ready-no-render', 'damage-fx-view.mjs', 'view', 'image.onload = () => render(now());', 'image.onload = () => {};'],
-  ['background-ready-no-render', 'damage-fx-view.mjs', 'view', '        render(now());', ''],
+  ['panel-fit-drops-position', 'damage-fx-view.mjs', 'view', 'left = Math.max(inset + w * scale / 2, Math.min(width - inset - w * scale / 2, left));', ''],
+  ['asset-ready-no-render', 'damage-fx-view.mjs', 'view', 'image.onload = changed;', 'image.onload = () => {};'],
+  ['background-ready-no-render', 'damage-fx-view.mjs', 'view', `    changed();
+  };
+  bg.onerror`, `  };
+  bg.onerror`],
+  ['background-offset-scales', 'damage-fx-view.mjs', 'view', '${background.offset[1] / s}px', '${background.offset[1]}px'],
+  ['screen-8px-per-cell', 'damage-fx.mjs', 'fx', 'const PX_PER_CELL = 35;', 'const PX_PER_CELL = 8;'],
+  ['camera-flat', 'damage-fx.mjs', 'fx', 'z * CAMERA_UP_Z + y * CAMERA_UP_Y', 'z + y'],
+  // R3: the real-browser boxes. "Remove scaling" in each layer that scaled, then each guard that kept it inside.
+  ['browser-pref-not-normalized', 'damage-fx-view.mjs', 'browser', '(prefs.damageFloatScale ?? PANEL_DEFAULT_SCALE) / PANEL_DEFAULT_SCALE', '(prefs.damageFloatScale ?? PANEL_DEFAULT_SCALE) / 100'],
+  ['browser-no-panel-fit', 'damage-fx-view.mjs', 'browser', 'return { ...fitDamageFxPanel(originX + x * arc, originY + (y - PANEL_ORIGIN[1]) * arc, scale, width, height, w, h, pad),', 'return { left: originX + x * arc, top: originY + (y - PANEL_ORIGIN[1]) * arc, scale,'],
+  ['browser-no-size-clamp', 'damage-fx-view.mjs', 'browser', 'scale = Math.min(scale, w ? roomX / w : scale, h ? roomY / h : scale);', ''],
+  ['browser-no-effect-scale', 'damage-fx-view.mjs', 'browser', 'const scale = frame.scale * (prefs', 'const scale = 4 * (prefs'],
+  ['browser-no-reopen-layout', 'app.js', 'browser', "new ResizeObserver(() => layoutDamageFloatPreview()).observe($('#damageFloatPreview'));", ''],
+  ['browser-background-unscaled-size', 'damage-fx-view.mjs', 'browser', 'bg.style.width = `${bg.naturalWidth * frame.background.scale}px`;', 'bg.style.width = `${bg.naturalWidth}px`;'],
+  ['browser-digit-padding', 'damage-fx-view.mjs', 'browser', 'const DIGIT_PADDING = 2;', 'const DIGIT_PADDING = 0;'],
 ];
-const files = { fx: 'test-g211-damage-fx.mjs', cues: 'test-g211-damage-cues.mjs', view: 'test-g211-damage-view.mjs', wiring: 'test-g211-odin-audio-w4-wiring.mjs' };
-test('unmutated numeric suites pass before mutation verdicts', { timeout: 60000 }, () => {
+const files = { fx: 'test-g211-damage-fx.mjs', cues: 'test-g211-damage-cues.mjs', view: 'test-g211-damage-view.mjs', wiring: 'test-g211-odin-audio-w4-wiring.mjs', browser: 'test-g211-damage-bounds-browser.mjs' };
+test('unmutated numeric suites pass before mutation verdicts', { timeout: 150000 }, () => {
   for (const [suite, file] of Object.entries(files)) {
-    const child = spawnSync(process.execPath, ['--max-old-space-size=1024', '--test', '--test-timeout=10000',
+    const child = spawnSync(process.execPath, ['--max-old-space-size=1024', '--test', '--test-timeout=60000',
       ...(suite === 'wiring' ? ['--test-name-pattern=^S13'] : []), fileURLToPath(new URL(file, import.meta.url))],
-    { encoding: 'utf8', windowsHide: true, timeout: 15000, maxBuffer: 4 * 1024 * 1024, env: { ...process.env, NODE_TEST_CONTEXT: undefined } });
+    { encoding: 'utf8', windowsHide: true, timeout: 90000, maxBuffer: 4 * 1024 * 1024, env: { ...process.env, NODE_TEST_CONTEXT: undefined } });
     const output = (child.stdout ?? '') + (child.stderr ?? '');
     assert.equal(child.error, undefined, output); assert.equal(child.status, 0, output);
     assert.match(output, /(?:skipped 0|# skipped 0)/);

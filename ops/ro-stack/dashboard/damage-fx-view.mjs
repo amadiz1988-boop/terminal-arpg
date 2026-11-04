@@ -1,14 +1,104 @@
-import { damageFx, damageFxForCue } from './damage-fx.mjs';
+import { damageFx, damageFxForCue, damageFxScreenOffset } from './damage-fx.mjs';
 export { damageFx } from './damage-fx.mjs';
+
+const DAMAGE_ROOT = '/ro/client/damage';
+const DIGIT_PADDING = 2; // Renderer/Effects/Damage.js:308,436 (PADDING after every digit)
+const DIGIT_HEIGHT = 13; // tallest runtime number-N.png; text stands in for a failed digit at the same height
+const SCALED_TEXT_HEIGHT = 26; // INFERENCE: msg #0/#4/#5 are not extracted yet (S9); MISS/LUCKY text is 13 px after their .5 scale
+const PANEL_DEFAULT_SCALE = 500; // Server/DB default damageFloatScale: the untouched preference shows RBL size 1:1
+const PANEL_ORIGIN = damageFxScreenOffset([0, 0, 2]); // Damage.js:615 damage starts at z=2: the panel position is its start
 
 // Flat-panel projection guard shared by the LOG and its settings preview, never the world-space eye.
 // Preserve the existing app.js panel inset; fitting glyphs does not change the RBL effect or user preferences.
-export function fitDamageFxPanel(left, top, scale, width, height, w, h) {
-  const inset = 5, roomX = Math.max(0, width - inset * 2), roomY = Math.max(0, height - inset * 2);
+// pad is an unscaled screen offset around the box: Damage.js:652-653 scales sizes, SpriteRenderer.js:86-87 not offsets.
+export function fitDamageFxPanel(left, top, scale, width, height, w, h, pad = 0) {
+  const inset = 5, roomX = Math.max(0, width - inset * 2), roomY = Math.max(0, height - inset * 2 - pad * 2);
   scale = Math.min(scale, w ? roomX / w : scale, h ? roomY / h : scale);
   left = Math.max(inset + w * scale / 2, Math.min(width - inset - w * scale / 2, left));
-  top = Math.max(inset + h * scale / 2, Math.min(height - inset - h * scale / 2, top));
+  top = Math.max(inset + pad + h * scale / 2, Math.min(height - inset - pad - h * scale / 2, top));
   return { left, top, scale };
+}
+
+// One LOG/preview pose: RBL frame -> user position, arc, size and opacity -> panel guard.
+export function damageFxPanelPose(frame, { width, height, w = 0, h = 0, pad = 0, prefs = {} }) {
+  const originX = width * (prefs.damageFloatPositionX ?? 50) / 100, originY = height * (prefs.damageFloatPositionY ?? 50) / 100;
+  const arc = (prefs.damageFloatArc ?? 100) / 100, [x, y] = damageFxScreenOffset(frame.position);
+  const scale = frame.scale * (prefs.damageFloatScale ?? PANEL_DEFAULT_SCALE) / PANEL_DEFAULT_SCALE;
+  return { ...fitDamageFxPanel(originX + x * arc, originY + (y - PANEL_ORIGIN[1]) * arc, scale, width, height, w, h, pad),
+    originX, originY, opacity: frame.opacity * (prefs.damageFloatOpacity ?? 100) / 100 };
+}
+
+// The background offset is screen px (SpriteRenderer.js:86-87), so it is undone from the number's own scale.
+function backgroundTransform(background, scale) {
+  const s = Math.max(scale, .001);
+  return `translate(-50%,-50%) translate(${background.offset[0] / s}px,${background.offset[1] / s}px)`;
+}
+function panelBox(node, background) {
+  return { w: Math.max(node.offsetWidth || 0, Number(node.dataset.damageBackgroundWidth) || 0),
+    h: Math.max(node.offsetHeight || 0, Number(node.dataset.damageBackgroundHeight) || 0),
+    pad: background ? Math.abs(background.offset[1]) : 0 };
+}
+
+// Original digit masks and backdrop at texture px; every size comes from the node's transform. changed() re-measures.
+export function mountDamageFxGlyphs(document, node, effect, changed) {
+  const frame = damageFx(effect, 0);
+  const fallback = (text, missing, fontSize = DIGIT_HEIGHT) => {
+    node.textContent = text;
+    node.style.fontSize = `${fontSize}px`;
+    node.dataset.damageFallback = missing;
+    changed();
+  };
+  node.style.color = `rgb(${frame.color.map(c => c * 255).join(',')})`;
+  node.style.isolation = 'isolate'; node.style.minWidth = '0'; node.style.padding = '0'; node.style.lineHeight = '1';
+  if (!/^\d+$/.test(effect.text) || effect.type === 'blueCombo') {
+    if (effect.type === 'blueCombo') fallback(effect.text, 'bluemsg:3');
+    else fallback(effect.text, effect.type === 'miss' ? 'msg:0' : 'msg:4,5', SCALED_TEXT_HEIGHT);
+    return null;
+  }
+  node.textContent = '';
+  node.style.fontSize = `${DIGIT_HEIGHT}px`;
+  node.style.display = 'inline-flex'; node.style.alignItems = 'center';
+  for (const digit of effect.text) {
+    const mask = document.createElement('span'), image = document.createElement('img');
+    const src = `${DAMAGE_ROOT}/number-${digit}.png`;
+    mask.style.cssText = `display:inline-block;flex:none;margin-right:${DIGIT_PADDING}px;font-size:0;background:currentColor;mask:url("${src}") center/100% 100% no-repeat`;
+    image.src = src; image.alt = ''; image.style.cssText = 'display:block;mix-blend-mode:multiply'; // Damage.js:348-367 tints by multiplying, keeping dark pixels
+    image.onload = changed;
+    image.onerror = () => fallback(effect.text, `number:${digit}`);
+    mask.append(image); node.append(mask);
+  }
+  if (!frame.background) return null;
+  const bg = document.createElement('img');
+  bg.src = `${DAMAGE_ROOT}/${frame.background.asset}`; bg.alt = '';
+  bg.style.cssText = 'position:absolute;left:50%;top:50%;z-index:-1;filter:brightness(.66);max-width:none';
+  bg.onload = () => {
+    bg.style.width = `${bg.naturalWidth * frame.background.scale}px`;
+    bg.style.height = `${bg.naturalHeight * frame.background.scale}px`;
+    node.dataset.damageBackgroundWidth = String(bg.naturalWidth * frame.background.scale);
+    node.dataset.damageBackgroundHeight = String(bg.naturalHeight * frame.background.scale);
+    changed();
+  };
+  bg.onerror = () => fallback(effect.text, 'msg:3');
+  bg.style.transform = backgroundTransform(frame.background, frame.scale);
+  node.append(bg);
+  return { image: bg, offset: frame.background.offset };
+}
+
+// Settings preview keyframes for one effect inside a looping cycle, from the same pose the LOG renders.
+export function damageFxPreviewFrames(node, effect, { width, height, prefs, start, cycle, background = null }) {
+  const { duration } = damageFx(effect, 0), { w, h, pad } = panelBox(node, background);
+  const numbers = [], backdrop = [];
+  for (let i = 0; i <= 60; i++) {
+    const pose = damageFxPanelPose(damageFx(effect, duration * i / 60), { width, height, w, h, pad, prefs });
+    const offset = (start + duration * i / 60) / cycle;
+    numbers.push({ offset, opacity: pose.opacity,
+      transform: `translate(-50%,-50%) translate(${pose.left - pose.originX}px,${pose.top - pose.originY}px) scale(${pose.scale})` });
+    if (background) backdrop.push({ offset, transform: backgroundTransform(background, pose.scale) });
+  }
+  const hidden = (frame, offset) => ({ ...frame, offset, opacity: 0 });
+  const first = numbers[0], last = numbers.at(-1);
+  return { numbers: [hidden(first, 0), hidden(first, first.offset), ...numbers, hidden(last, last.offset), hidden(last, 1)],
+    backdrop: background ? [{ ...backdrop[0], offset: 0 }, ...backdrop, { ...backdrop.at(-1), offset: 1 }] : null };
 }
 
 // One bounded numeric view, shared by LOG and the eye. The timeline owns all hit/hand/combo start times.
@@ -17,46 +107,7 @@ export function createDamageFxView({ document, now, requestFrame, logLayer, eyeL
   project = () => null, settings = () => ({}), layers = () => ({ log: true, eye: false }) } = {}) {
   const active = [];
   let scheduled = false;
-  const root = '/ro/client/damage';
   const remove = item => { item.node.remove(); active.splice(active.indexOf(item), 1); };
-  function fallback(node, text, missing) {
-    node.textContent = text;
-    node.dataset.damageFallback = missing;
-    render(now());
-  }
-  function decorate(node, effect) {
-    const frame = damageFx(effect, 0);
-    node.style.color = `rgb(${frame.color.map(c => c * 255).join(',')})`;
-    if (!/^\d+$/.test(effect.text) || effect.type === 'blueCombo') {
-      fallback(node, effect.text, effect.type === 'blueCombo' ? 'bluemsg:3' : effect.type === 'miss' ? 'msg:0' : 'msg:4,5');
-      return;
-    }
-    node.textContent = '';
-    for (const digit of effect.text) {
-      const mask = document.createElement('span'), image = document.createElement('img');
-      const src = `${root}/number-${digit}.png`;
-      mask.style.cssText = `display:inline-block;background:currentColor;mask:url("${src}") center/100% 100% no-repeat`;
-      image.src = src; image.alt = ''; image.style.cssText = 'visibility:hidden;vertical-align:middle';
-      image.onload = () => render(now());
-      image.onerror = () => fallback(node, effect.text, `number:${digit}`);
-      mask.append(image); node.append(mask);
-    }
-    if (frame.background) {
-      const bg = document.createElement('img');
-      bg.src = `${root}/${frame.background.asset}`; bg.alt = '';
-      bg.style.cssText = 'position:absolute;left:50%;top:50%;z-index:-1;filter:brightness(.66);max-width:none';
-      bg.onload = () => {
-        bg.style.width = `${bg.naturalWidth * frame.background.scale}px`;
-        bg.style.height = `${bg.naturalHeight * frame.background.scale}px`;
-        node.dataset.damageBackgroundWidth = String(bg.naturalWidth * frame.background.scale);
-        node.dataset.damageBackgroundHeight = String(bg.naturalHeight * frame.background.scale + Math.abs(frame.background.offset[1]) * 2);
-        render(now());
-      };
-      bg.onerror = () => fallback(node, effect.text, 'msg:3');
-      bg.style.transform = `translate(-50%,-50%) translate(${frame.background.offset[0]}px,${frame.background.offset[1]}px)`;
-      node.append(bg);
-    }
-  }
   function schedule() {
     if (scheduled || !active.length) return;
     scheduled = true;
@@ -68,29 +119,23 @@ export function createDamageFxView({ document, now, requestFrame, logLayer, eyeL
       const frame = damageFx(item.effect, t - item.t);
       if (!frame.visible && t >= item.t) { remove(item); continue; }
       const enabled = item.layer === 'eye' ? flags.eye : flags.log && prefs.damageFloatsEnabled !== false;
-      const anchor = item.layer === 'eye' ? project(item.effect.entity, frame.position) : null;
+      // Eye anchors stay on its ground until S11 (PLAN F44); the number's own motion and size use 1 cell = 35 px like its actors.
+      const anchor = item.layer === 'eye' ? project(item.effect.entity, [0, 0, 0]) : null;
       if (item.layer === 'eye' && !anchor) { item.node.style.visibility = 'hidden'; continue; }
       item.node.style.visibility = enabled && frame.visible ? '' : 'hidden';
-      const width = item.container.clientWidth || 390, height = item.container.clientHeight || 320;
-      const arc = (prefs.damageFloatArc ?? 100) / 100;
-      const [x, y, z] = frame.position;
-      const originX = width * (prefs.damageFloatPositionX ?? 50) / 100;
-      const originY = height * (prefs.damageFloatPositionY ?? 50) / 100;
-      // Only LOG is a projection onto a configurable flat panel. The eye projects world offsets in its scene.
-      let left = anchor?.x ?? originX + (x - y) * 8 * arc,
-        top = anchor?.y ?? originY - z * 8 * arc,
-        scale = frame.scale * (item.layer === 'eye' ? 1 : (prefs.damageFloatScale ?? 100) / 100);
+      let left, top, scale, opacity;
       if (item.layer === 'log') {
-        // Preserve the LOG's existing panel boundary guard, not a second effect trajectory.
-        // Large user scales/native glyphs fit the viewport; the world projection never changes size or anchor.
-        const w = Math.max(item.node.offsetWidth || 0, Number(item.node.dataset.damageBackgroundWidth) || 0),
-          h = Math.max(item.node.offsetHeight || 0, Number(item.node.dataset.damageBackgroundHeight) || 0);
-        ({ left, top, scale } = fitDamageFxPanel(left, top, scale, width, height, w, h));
+        ({ left, top, scale, opacity } = damageFxPanelPose(frame, { width: item.container.clientWidth || 390,
+          height: item.container.clientHeight || 320, ...panelBox(item.node, item.background), prefs }));
+      } else {
+        const [x, y] = damageFxScreenOffset(frame.position);
+        left = anchor.x + x; top = anchor.y + y; scale = frame.scale; opacity = frame.opacity;
       }
       item.node.style.left = `${left}px`;
       item.node.style.top = `${top}px`;
       item.node.style.transform = `translate(-50%,-50%) scale(${scale})`;
-      item.node.style.opacity = String(frame.opacity * (item.layer === 'eye' ? 1 : (prefs.damageFloatOpacity ?? 100) / 100));
+      item.node.style.opacity = String(opacity);
+      if (item.background) item.background.image.style.transform = backgroundTransform(item.background, scale);
       item.node.dataset.damagePosition = frame.position.join(',');
       item.node.dataset.damageScale = String(frame.scale);
       item.node.style.fontWeight = String(item.layer === 'eye' ? 800 : prefs.damageFloatWeight ?? 800);
@@ -115,10 +160,10 @@ export function createDamageFxView({ document, now, requestFrame, logLayer, eyeL
       node.textContent = effect.text;
       Object.assign(node.dataset, { damageText: effect.text, damageKind: kind, damageType: effect.type, damageEntity: String(effect.entity),
         combatEventId: cue.eventId ?? '', hitIndex: String(cue.segment ?? 0), damageLayer: layer });
-      node.style.cssText = 'position:absolute;pointer-events:none;white-space:nowrap;isolation:isolate;line-height:1;text-shadow:0 1px 1px #000';
+      node.style.cssText = 'position:absolute;pointer-events:none;white-space:nowrap;text-shadow:0 1px 1px #000';
       node.setAttribute('aria-label', effect.text);
-      decorate(node, effect);
-      active.push({ node, container, effect, t: cue.t, layer });
+      const background = mountDamageFxGlyphs(document, node, effect, () => render(now()));
+      active.push({ node, container, effect, t: cue.t, layer, background });
       container.append(node);
     }
     render(now()); schedule();

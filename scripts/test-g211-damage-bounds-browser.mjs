@@ -1,0 +1,161 @@
+// G8L-211 S13 R3: real Chromium layout of the damage numbers. The fake-DOM suites cannot see CSS, decoded images or hidden tabs.
+// Sizes come from the runtime PNGs measured in R2/R3 (digits 6x11, 8x11, 10x13; critical-bg 70x60) and RBL:
+// Damage.js:588 starting size 4, :375-385 background x.6 offset -6, :308 digit padding 2; SpriteRenderer.js:88-89 1 cell = 35 px.
+// The licensed PNGs are not in Git, so same-sized transparent stand-ins are served by the page route.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { deflateSync } from 'node:zlib';
+import { createDashboardFixture } from './lib/dashboard-browser-fixture.mjs';
+import { DESKTOP } from './lib/top-bar-browser-checks.mjs';
+
+const VIEWPORTS = { 'phone-59-34': { width: 390, height: 844, mobile: true, insets: { top: 59, bottom: 34, left: 0, right: 0 } },
+  'phone-no-safe': { width: 390, height: 844, mobile: true, insets: null },
+  // Narrower than a 1000% critical background (336 px): the size clamp itself has to work here.
+  'phone-narrow': { width: 320, height: 640, mobile: true, insets: null }, desktop: DESKTOP };
+const SIZES = { 0: [8, 11], 1: [6, 11], 2: [8, 11], 3: [10, 13], 4: [10, 13], 5: [10, 13], 6: [10, 13], 7: [10, 13], 8: [10, 13], 9: [10, 13] };
+
+function crc32(bytes) {
+  let crc = ~0;
+  for (const byte of bytes) { crc ^= byte; for (let i = 0; i < 8; i++) crc = crc >>> 1 ^ (crc & 1 ? 0xEDB88320 : 0); }
+  return ~crc >>> 0;
+}
+function png(width, height) {
+  const chunk = (type, data) => {
+    const body = Buffer.concat([Buffer.from(type), data]), out = Buffer.alloc(body.length + 8);
+    out.writeUInt32BE(data.length, 0); body.copy(out, 4); out.writeUInt32BE(crc32(body), body.length + 4);
+    return out;
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0); header.writeUInt32BE(height, 4); header[8] = 8; header[9] = 6;
+  const raw = Buffer.alloc((width * 4 + 1) * height, 0xff);
+  for (let y = 0; y < height; y++) raw[y * (width * 4 + 1)] = 0;
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', header), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+}
+async function serveAssets(page) {
+  await page.route('**/ro/client/damage/*', route => {
+    const name = new URL(route.request().url()).pathname.split('/').pop(), digit = /^number-(\d)\.png$/.exec(name);
+    const size = digit ? SIZES[digit[1]] : name === 'critical-bg.png' ? [70, 60] : null;
+    return size ? route.fulfill({ status: 200, contentType: 'image/png', body: png(...size) }) : route.fulfill({ status: 404, body: '' });
+  });
+  await page.route('**/api/**', route => route.fulfill({ status: 200, contentType: 'application/json', body: '{"preferences":{}}' }));
+}
+const setPrefs = (page, prefs) => page.evaluate(values => {
+  for (const [id, value] of Object.entries(values)) {
+    const input = document.getElementById(id); input.value = String(value);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+}, prefs);
+async function openPreview(page) {
+  await page.waitForFunction(() => typeof combatCueSinks !== 'undefined' && !!combatCueSinks?.preview);
+  await page.click('#topBarMore');
+  await page.click('#system [data-subtab="combat-display"]');
+  await page.locator('#damageFloatPreview').scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => {
+    const samples = [...document.querySelectorAll('#damageFloatPreview .damage-preview')];
+    return samples.length === 3 && samples.every(n => n.getAnimations().length > 0 && [...n.querySelectorAll('img')].every(i => i.complete && i.naturalWidth > 0))
+      && document.querySelector('.damage-preview.critical').dataset.damageBackgroundWidth;
+  });
+  await page.evaluate(() => new Promise(requestAnimationFrame));
+}
+// Seek each looping animation across its whole cycle; report the widest visible box of a sample and every box outside the frame.
+const measurePreview = page => page.evaluate(() => {
+  const preview = document.querySelector('#damageFloatPreview'), frame = preview.getBoundingClientRect(), out = {};
+  for (const node of preview.querySelectorAll('.damage-preview')) {
+    const animations = [node, ...node.querySelectorAll('img')].flatMap(n => n.getAnimations()), kind = node.className.match(/segment|total|critical/)[0];
+    const result = out[kind] = { outside: [], poses: 0, largest: null };
+    for (const animation of animations) animation.pause();
+    const steps = 360, duration = Number(animations[0].effect.getTiming().duration);
+    for (let i = 0; i <= steps; i++) {
+      for (const animation of animations) animation.currentTime = duration * i / steps - (i === steps ? .01 : 0);
+      if (Number(getComputedStyle(node).opacity) <= .001) continue;
+      result.poses++;
+      const boxes = [node, ...node.querySelectorAll('img')].map(n => n.getBoundingClientRect()).filter(b => b.width || b.height);
+      const box = { left: Math.min(...boxes.map(b => b.left)), right: Math.max(...boxes.map(b => b.right)), top: Math.min(...boxes.map(b => b.top)), bottom: Math.max(...boxes.map(b => b.bottom)) };
+      box.width = box.right - box.left; box.height = box.bottom - box.top;
+      if (!result.largest || box.width > result.largest.width) result.largest = box;
+      if (box.left < frame.left || box.right > frame.right || box.top < frame.top || box.bottom > frame.bottom) result.outside.push({ step: i, ...box });
+    }
+    for (const animation of animations) animation.play();
+  }
+  return out;
+});
+// Live numbers through the view's public render(t), across the effect's whole life, at their real layout.
+const measureLog = (page, facts, damage) => page.evaluate(async ({ facts, damage }) => {
+  const layer = document.querySelector('#damageFloatLayer'), t = performance.now();
+  layer.replaceChildren();
+  combatCueSinks.damage.clear();
+  presentCombatCue({ kind: 'hit', t, entity: 2, damage, eventId: 'bounds', segment: 0, facts });
+  const node = layer.lastElementChild;
+  await Promise.all([...node.querySelectorAll('img')].map(i => i.decode()));
+  await new Promise(requestAnimationFrame);
+  const frame = layer.getBoundingClientRect(), out = { outside: [], first: null, layer: [frame.width, frame.height] };
+  const duration = 1500;
+  for (let i = 0; i <= 60; i++) {
+    combatCueSinks.damage.render(t + duration * i / 60);
+    if (getComputedStyle(node).visibility === 'hidden') continue;
+    const boxes = [node, ...node.querySelectorAll('img')].map(n => n.getBoundingClientRect()).filter(b => b.width || b.height);
+    const box = { left: Math.min(...boxes.map(b => b.left)), right: Math.max(...boxes.map(b => b.right)), top: Math.min(...boxes.map(b => b.top)), bottom: Math.max(...boxes.map(b => b.bottom)) };
+    box.width = box.right - box.left; box.height = box.bottom - box.top;
+    out.first ??= box;
+    if (box.left < frame.left || box.right > frame.right || box.top < frame.top || box.bottom > frame.bottom) out.outside.push({ i, ...box });
+  }
+  combatCueSinks.damage.clear();
+  return out;
+}, { facts, damage });
+const within = (actual, expected, label) => assert.ok(Math.abs(actual - expected) <= 1, `${label}: ${actual} != ${expected}`);
+
+test('damage numbers stay inside the frame at RBL size in a real browser', { timeout: 35000 }, async () => {
+  const fixture = await createDashboardFixture();
+  try {
+    for (const [name, viewport] of Object.entries(VIEWPORTS)) {
+      const page = await fixture.browser.newPage({ viewport: { width: viewport.width, height: viewport.height }, isMobile: viewport.mobile, hasTouch: viewport.mobile });
+      page.errors = [];
+      page.on('pageerror', error => page.errors.push(error.message));
+      await serveAssets(page);
+      await page.goto(`http://127.0.0.1:${fixture.server.address().port}/`, { waitUntil: 'networkidle' });
+      if (viewport.insets) await (await page.context().newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets: viewport.insets });
+      // No backend: once the login probe has settled, show the game shell as top-bar-browser-checks' openPage does.
+      await page.evaluate(() => { document.getElementById('auth')?.classList.add('hidden'); document.getElementById('game').classList.remove('hidden'); });
+      await openPreview(page);
+
+      // Untouched preference 500% = RBL 1:1, measured through the settings tab that was hidden when the app started.
+      let preview = await measurePreview(page);
+      for (const [kind, box] of Object.entries(preview)) {
+        assert.ok(box.poses > 0, `${name} ${kind} was never visible`);
+        assert.deepEqual(box.outside, [], `${name} default ${kind} left the preview`);
+      }
+      // "60": (10+2 + 8+2) x 4 by 13 x 4; total "120": (6+2 + 8+2 + 8+2) x 3.5 (Damage.js:574); critical: 70x.6x4 by 60x.6x4.
+      within(preview.segment.largest.width, 88, `${name} normal width`);
+      within(preview.segment.largest.height, 52, `${name} normal height`);
+      within(preview.total.largest.width, 98, `${name} total width`);
+      within(preview.critical.largest.width, 168, `${name} critical width`);
+      within(preview.critical.largest.height, 144, `${name} critical height, the background holds the digits`);
+
+      // Largest and corner preferences still fit: the guard works on real boxes.
+      await setPrefs(page, { damageFloatScale: 1000, damageFloatPositionX: 95, damageFloatPositionY: 95 });
+      await page.waitForFunction(() => document.querySelector('#damagePreviewResizeHandle').getAttribute('aria-valuenow') === '1000');
+      await page.evaluate(() => new Promise(requestAnimationFrame));
+      await page.evaluate(() => new Promise(requestAnimationFrame));
+      preview = await measurePreview(page);
+      for (const [kind, box] of Object.entries(preview)) assert.deepEqual(box.outside, [], `${name} 1000% ${kind} left the preview`);
+
+      await setPrefs(page, { damageFloatScale: 500, damageFloatPositionX: 72, damageFloatPositionY: 72 });
+      await page.evaluate(() => document.getElementById('topBarMore').click());
+      await page.evaluate(() => document.querySelector('[data-tab=hunt]')?.click());
+      await page.waitForFunction(() => document.querySelector('#damageFloatLayer')?.clientWidth > 0);
+      const normal = await measureLog(page, { s: 1, t: 2, sk: 'pc', tk: 'mob', ty: 0, skl: 0 }, 246);
+      assert.deepEqual(normal.outside, [], `${name} LOG normal left the panel`);
+      within(normal.first.height, 52, `${name} LOG normal height`);
+      within(normal.first.width, (8 + 2 + 10 + 2 + 10 + 2) * 4, `${name} LOG normal width`);
+      const critical = await measureLog(page, { s: 1, t: 2, sk: 'pc', tk: 'mob', ty: 13, skl: 0 }, 493);
+      assert.deepEqual(critical.outside, [], `${name} LOG critical left the panel`);
+      within(critical.first.width, 168, `${name} LOG critical width`);
+      within(critical.first.height, 144, `${name} LOG critical height`);
+      await setPrefs(page, { damageFloatScale: 1000, damageFloatPositionX: 95, damageFloatPositionY: 95 });
+      const large = await measureLog(page, { s: 1, t: 2, sk: 'pc', tk: 'mob', ty: 13, skl: 0 }, 493);
+      assert.deepEqual(large.outside, [], `${name} LOG 1000% critical left the panel`);
+      assert.deepEqual(page.errors, [], `${name} page errors`);
+      await page.close();
+    }
+  } finally { await fixture.close(); }
+});

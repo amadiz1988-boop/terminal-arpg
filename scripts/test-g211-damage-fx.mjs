@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { damageFx, damageFxForCue } from '../ops/ro-stack/dashboard/damage-fx.mjs';
+import { damageFx, damageFxForCue, damageFxScreenOffset } from '../ops/ro-stack/dashboard/damage-fx.mjs';
 
 // Hand-calculated from RBL b6ee6af5 Damage.js:574-660, not from the implementation.
 const arc = [
@@ -71,4 +71,12 @@ test('cue classification: ty 13, MISS attacker, Lucky target, red target precede
   assert.equal(damageFxForCue({ kind: 'lucky', entity: 2, facts: f }).text, 'LUCKY');
   assert.equal(damageFxForCue({ kind: 'heal', damage: 30, entity: 1 }).type, 'heal');
   assert.equal(damageFxForCue({ kind: 'sound' }), null);
+});
+test('world offsets project at 1 cell = 35 px through the default camera', () => {
+  // SpriteRenderer.vs Project(): view y = -z and z = y, then Camera.js:539 rotateX(230 deg); x is unchanged at rotateY(0).
+  const offset = position => damageFxScreenOffset(position).map(v => Math.round(v * 100) / 100);
+  assert.deepEqual(offset([1, 0, 0]), [35, -0]);
+  assert.deepEqual(offset([0, 0, 1]), [0, -22.5]);
+  assert.deepEqual(offset([0, 1, 0]), [0, -26.81]);
+  assert.deepEqual(offset([4, -4, -3]), [140, 174.74]);
 });

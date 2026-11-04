@@ -92,7 +92,8 @@ test('eye bridge behavior: real scene projection, shard clipping, resize and lif
   assert.equal(layer.children.length, 1);
   assert.equal(layer.children[0].textContent, 'MISS');
   assert.equal(layer.children[0].style.left, `${field.win.x + 36}px`);
-  assert.equal(layer.children[0].style.top, `${field.win.y - 18}px`);
+  // Feet at ground 12 px/cell (+24), MISS z=3.5 lifted at 35 px/cell through the 230 deg camera (3.5*35*.64279).
+  assert.ok(Math.abs(parseFloat(layer.children[0].style.top) - (field.win.y + 24 - 78.7415)) < .01, layer.children[0].style.top);
   view.clear();
   const originalClip = layer.style.clipPath;
   p.log.offsetWidth = 900; p.log.offsetHeight = 520; p.log.offsetLeft = 23; p.log.offsetTop = 41;

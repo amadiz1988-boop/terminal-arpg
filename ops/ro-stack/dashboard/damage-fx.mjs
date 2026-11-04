@@ -8,6 +8,15 @@ const RED = [1, 0, 0]; // Renderer/Effects/Damage.js:339-341,358-362
 const GREEN = [0, 1, 0]; // Renderer/Effects/Damage.js:353-357
 const CRIT_BG = { asset: 'critical-bg.png', scale: .6, offset: [0, -6], color: [.66, .66, .66] }; // Damage.js:375-385
 const BLUE_BG = { ...CRIT_BG, asset: 'bluemsg-3.png' }; // Renderer/Effects/Damage.js:403-413
+// Camera.js:122,275,539 rotateX(230 deg) + SpriteRenderer.vs Project(): view up = z*-cos(230) + y*-sin(230).
+const CAMERA_UP_Z = -Math.cos(230 * Math.PI / 180), CAMERA_UP_Y = -Math.sin(230 * Math.PI / 180);
+// SpriteRenderer.js:88-89 size/175*xSize(5) = size/35 cells; at PLAN F44's 1 cell = 35 px, texture px * effect scale = CSS px.
+const PX_PER_CELL = 35;
+
+// World offset -> screen px (y down). Camera zoom stays at the 1 cell = 35 px reference (Camera.js:538, Preferences zoom 125).
+export function damageFxScreenOffset([x, y, z]) {
+  return [x * PX_PER_CELL, -(z * CAMERA_UP_Z + y * CAMERA_UP_Y) * PX_PER_CELL];
+}
 
 export function damageFx(effect, elapsedMs) {
   const { type, final = false } = effect;
