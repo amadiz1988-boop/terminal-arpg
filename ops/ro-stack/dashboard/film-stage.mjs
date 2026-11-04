@@ -32,7 +32,7 @@
 //     or ignored because a reaction is already playing: never queued) and false when the caller should shock instead; a clip that has not loaded yet is a false.
 // className is the CSS prefix: <className>-film / -banner / -scene / -quake / -bgm / -cutout and the
 // --<className>-poster / --<className>-accent variables.
-import {create} from './krm-frozen-shared.mjs';
+import {create, nearShock} from './krm-frozen-shared.mjs';
 import {serviceMusic} from './service-audio.mjs';
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -102,7 +102,7 @@ export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music 
   scene.prepend(...nodes); scene.classList.add(className + '-scene'); scene.dataset[className] = film.id;
   scene.style.setProperty('--' + className + '-poster', 'url("' + film.poster + '")');
   if (film.accent) scene.style.setProperty('--' + className + '-accent', film.accent);
-  let mode = fullLoop ? 'ambient' : 'shock', hitDone = false, frameId = 0, disposed = false, shockStarted = performance.now(), lastTime = 0, reacting = false, reactionRun = 0, policyPaused = false;
+  let mode = fullLoop ? 'ambient' : 'shock', hitDone = false, frameId = 0, disposed = false, shockStarted = performance.now(), lastTime = 0, reacting = false, reactionRun = 0;
   const audio = music && bgm ? serviceMusic(scene, {src: bgm.src, fadeMs: bgm.fadeMs, className: className + '-bgm'}) : null;
   const quakeClass = className + '-quake';
   const quake = () => {
@@ -110,7 +110,7 @@ export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music 
     scene.classList.remove(quakeClass); void scene.offsetWidth; scene.classList.add(quakeClass);
   };
   scene.addEventListener('animationend', e => { if (e.target === scene) scene.classList.remove(quakeClass); });
-  const play = () => { if (!reacting && syncPlayback()) void video.play().catch(() => {}); };   // the film stays paused under a playing reaction
+  const play = () => { syncPlayback(); if (!reacting) void video.play().catch(() => {}); };   // the film stays paused under a playing reaction
   const shock = () => {
     if (disposed || reacting || !syncPlayback()) return;
     mode = 'shock'; hitDone = false; shockStarted = performance.now();
@@ -192,10 +192,8 @@ export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music 
   // can be a frame off the picture shown, so with frame callbacks it paints the subject only once, before the first frame is there.
   const syncPlayback = () => {
     const allowed = shockPolicy?.(video.currentTime) ?? true;
-    // The full file contains shock frames: pause while covered so even the media compositor cannot run into them during a stalled main thread.
-    if (!allowed) { policyPaused = true; video.pause(); }
-    else if (policyPaused) { policyPaused = false; video.currentTime = 0; if (!reacting) void video.play().catch(() => {}); }
-    if (!allowed && (mode === 'shock' || video.currentTime >= T.shockAt)) {
+    // Covered: the film keeps playing its idle part and turns back before the shock frames. Uncovered: nothing is touched, the film runs on from where it is.
+    if (!allowed && (mode === 'shock' || nearShock(video, T.shockAt))) {
       mode = 'ambient'; hitDone = true; lastTime = 0; video.currentTime = 0;
       scene.classList.remove(quakeClass);
       if (front) { front.hidden = true; frontTime = 0; recede(0); }

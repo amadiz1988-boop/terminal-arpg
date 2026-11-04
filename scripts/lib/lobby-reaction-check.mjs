@@ -107,7 +107,7 @@ export async function withReactionLobby(check, {vp = VIEWPORTS[0], manifest = ma
     await new Promise(resolve => fixture.server.listen(0, '127.0.0.1', resolve));
     context = await browser.newContext({viewport: {width: vp.width, height: vp.height}, isMobile: vp.mobile, hasTouch: vp.mobile});
     await installLobbyAssets(context, {film: media.clip, poster: media.poster, cutout: media.poster});
-    await context.route(/\/(lobby-stage\.(mjs|css)|film-stage\.mjs|lobby-npc-registry\.mjs|lobby-showcase-layout\.json)(\?.*)?$/, async route => {
+    await context.route(/\/(lobby-stage\.(mjs|css)|film-stage\.mjs|card-alchemist-film\.mjs|kafra-film\.mjs|krm-frozen-shared\.mjs|lobby-npc-registry\.mjs|lobby-showcase-layout\.json)(\?.*)?$/, async route => {
       const pathname = new URL(route.request().url()).pathname, response = await route.fetch();
       let body = await response.text();
       if (layoutPatch && pathname.endsWith('layout.json')) { const value = JSON.parse(body); layoutPatch(value); body = JSON.stringify(value); }

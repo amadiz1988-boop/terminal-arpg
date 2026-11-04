@@ -129,6 +129,9 @@ const MERCHANT_COIN = '/ro/client/sfx/official/get_coin.wav';
 // Optional voice line supplied by the project owner. Missing file = silent.
 const MERCHANT_VOICE = MERCHANT_ROOT + 'merchant-voice.' + MERCHANT_HASH.voice + '.mp3';
 const phoneLayout = () => window.matchMedia('(max-width: 520px)').matches;
+// A film that may not shock keeps playing and turns back this long before its shock frames: one timeupdate gap (251-277 ms measured in Chrome) plus a little slack.
+const SHOCK_GUARD_SECONDS = 0.3;
+export const nearShock = (video, shockAt) => video.currentTime >= shockAt - SHOCK_GUARD_SECONDS;
 
 function playMerchantVoice(video) {
   const voice = video.voice;
@@ -160,18 +163,21 @@ function merchantFilm({ music = true, shockPolicy } = {}) {
     if (scene) video.style.setProperty('--merchant-closeup-scale',
       String(Math.max(1, scene.clientHeight / (scene.clientWidth * 9 / 16))));
   });
-  let frameId, policyPaused = false;
+  let frameId, hiddenPaused = false;
   video.syncPlayback = () => {
     const allowed = shockPolicy?.(video.currentTime) ?? true;
-    if (!allowed) { policyPaused = true; video.pause(); }
-    else if (policyPaused) { policyPaused = false; video.currentTime = 0; void video.play().catch(() => {}); }
-    if (!allowed && video.currentTime >= MERCHANT_FILM.shoutAt - 0.2) { video.currentTime = 0; video.classList.remove('merchant-zoom'); }
+    // The lobby's film stops with the page, as every other lobby film does; the lobby syncs it when the page hides or returns.
+    if (shockPolicy && document.hidden) { hiddenPaused = true; video.pause(); }
+    else if (hiddenPaused) { hiddenPaused = false; void video.play().catch(() => {}); }
+    if (!allowed && nearShock(video, MERCHANT_FILM.shoutAt - 0.2)) { video.currentTime = 0; video.classList.remove('merchant-zoom'); }
     return allowed;
   };
-  if (video.syncPlayback()) void video.play().catch(() => {
+  video.syncPlayback();
+  void video.play().catch(() => {
     video.muted = true;
-    if (video.syncPlayback()) return video.play();
+    return video.play();
   }).catch(() => {});
+  if (shockPolicy) video.addEventListener('timeupdate', video.syncPlayback);
   const sync = () => {
     if (!video.isConnected) return;
     video.syncPlayback();
