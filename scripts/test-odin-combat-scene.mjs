@@ -3,11 +3,11 @@ import test from 'node:test';
 import { page, numbers, heroSprites, MOB, SELF, settle } from './fixtures/odin-combat-page.mjs';
 import { atMs as A, item } from './fixtures/g285-combat-frame.mjs';
 const atlas = {monsters:{1002:{file:'poring.png',actions:Object.fromEntries(['stand','attack','hurt','die'].map((name,n) => [name,{delayMs:Array(8).fill(100),rects:Array.from({length:8},() => [[n*10,0,10,12,5,10],[n*10+1,0,11,12,5,10]])}]))}}};
-async function composed() {
+async function composed(monsters=atlas) {
   const p=page();
   await p.compose(async url => {
     const real=await import(url);
-    return {createOdinCombatView:o => real.createOdinCombatView({...o,loadMonsters:async () => atlas,loadImage:async url => ({monster:url})})};
+    return {createOdinCombatView:o => real.createOdinCombatView({...o,loadMonsters:async () => monsters,loadImage:async url => ({monster:url})})};
   });
   assert.ok(p.eye(),'actual app must mount the eye');
   return p;
@@ -108,6 +108,22 @@ test('character/session reset clears combat without requiring A0 look',{timeout:
   p.state.session='two';await p.step(0);assert.deepEqual(numbers(p),[]);assert.ok(body(p)?.source.endsWith('/body-stand.png'));
   p.state.character={charId:150002,look:null};await p.step(0);assert.ok(body(p)?.source.endsWith('/body-stand.png'));
   assert.equal(p.calls.filter(([k,a]) => k==='drawImage' && a[0]?.monster).length,0);
+});
+
+test('switching monster retains scheduled own-PC hit and hurt without stealing focus',{timeout:10000},async () => {
+  const p=await composed({monsters:{...atlas.monsters,1003:{...atlas.monsters[1002],file:'lunatic.png'}}});
+  p.eye().open(false);await settle();
+  p.send({s:MOB,t:SELF,sk:'mob',tk:'pc',sc:1002,tc:0,amo:432,dmg:73});
+  await p.step(300); // B starts at 1300; its impact is already committed for 1732.
+  p.send({t:MOB+1,tc:1003},A+100);await p.step(100);
+  assert.ok(body(p).source.endsWith('/body-attack.png'));
+  await p.step(331);assert.deepEqual(numbers(p),[]);
+  await p.step(1);
+  assert.deepEqual(numbers(p),['73'],'B still hits own PC after engaging A');
+  assert.ok(body(p).source.endsWith('/body-stand.png'),'hurt interrupts the later showcase attack');
+  const mobs=p.calls.filter(([k,a]) => k==='drawImage' && a[0]?.monster);
+  assert.equal(mobs.length,1);assert.ok(mobs[0][1][0].monster.endsWith('/lunatic.png'),'B tail must not reclaim focus');
+  assert.equal(mobs[0][1][1],0,'old mob hurt must not become current mob motion');
 });
 
 for(const missing of ['body','hair'])test(`scene retains required showcase ${missing} guard`,{timeout:10000},async () => {
