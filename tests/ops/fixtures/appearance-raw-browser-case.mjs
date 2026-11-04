@@ -114,15 +114,16 @@ export async function workerCancelAssertions(){
 }
 
 export async function signalCompatibilityAssertions(advance){
-  const any=Object.getOwnPropertyDescriptor(AbortSignal,'any'),add=Object.getOwnPropertyDescriptor(AbortSignal.prototype,'addEventListener'),remove=Object.getOwnPropertyDescriptor(AbortSignal.prototype,'removeEventListener'),listeners=new Map();
+  const any=Object.getOwnPropertyDescriptor(AbortSignal,'any'),ownAdd=Object.getOwnPropertyDescriptor(AbortSignal.prototype,'addEventListener'),ownRemove=Object.getOwnPropertyDescriptor(AbortSignal.prototype,'removeEventListener');
+  const add=ownAdd??Object.getOwnPropertyDescriptor(EventTarget.prototype,'addEventListener'),remove=ownRemove??Object.getOwnPropertyDescriptor(EventTarget.prototype,'removeEventListener'),listeners=new Map(),tracked=new Set();
   delete AbortSignal.any;
-  AbortSignal.prototype.addEventListener=function(type,listener,options){if(type==='abort'){if(!listeners.has(this))listeners.set(this,new Set());listeners.get(this).add(listener);}return Reflect.apply(add.value,this,[type,listener,options]);};
+  AbortSignal.prototype.addEventListener=function(type,listener,options){if(type==='abort'&&tracked.has(this)){if(!listeners.has(this))listeners.set(this,new Set());listeners.get(this).add(listener);}return Reflect.apply(add.value,this,[type,listener,options]);};
   AbortSignal.prototype.removeEventListener=function(type,listener,options){if(type==='abort')listeners.get(this)?.delete(listener);return Reflect.apply(remove.value,this,[type,listener,options]);};
   let loader,runtime,heldSignal,hold=false;const controllers=new Map(),messages=[];
   try{
     const {createRawAppearanceLoader}=await import('../../../ops/ro-stack/dashboard/appearance-raw-loader.mjs');
     const store=rawBrowserStore(),fetch=async(url,options)=>{
-      if(!hold)return store.fetch(url,options);
+      tracked.add(options.signal);if(!hold)return store.fetch(url);
       heldSignal=options.signal;
       let abort;try{return await new Promise((_resolve,reject)=>{abort=()=>reject(heldSignal.reason);heldSignal.addEventListener('abort',abort,{once:true});});}
       finally{heldSignal.removeEventListener('abort',abort);}
@@ -131,7 +132,7 @@ export async function signalCompatibilityAssertions(advance){
     const worker={postMessage(request){messages.push(request);const reply=data=>queueMicrotask(()=>this.onmessage({data:{id:request.id,...data}}));
       if(request.method==='init'){reply({value:true});return;}
       if(request.method==='buildLook'){
-        const controller=new AbortController(),job={controller};controllers.set(request.id,job);
+        const controller=new AbortController(),job={controller};tracked.add(controller.signal);controllers.set(request.id,job);
         job.task=runtime.buildLook({...request.args,signal:controller.signal},stage=>this.onmessage({data:{id:request.id,stage}})).then(value=>{if(!controller.signal.aborted)reply({value});},error=>{if(!controller.signal.aborted)reply({error:error.message});}).finally(()=>controllers.delete(request.id));
       }else if(request.method==='cancel'){
         const job=controllers.get(request.id);job.controller.abort(Error('APPEARANCE_BUILD_TIMEOUT'));job.task.then(()=>reply({cancelled:true}));
@@ -152,7 +153,7 @@ export async function signalCompatibilityAssertions(advance){
     for(let i=0;i<16;i++)await Promise.resolve();runtime.dispose();await disposing;
     assert.equal(outcome?.message,'loader disposed');assert.equal(runtime.snapshot().totalBytes,0);
     assert.equal([...listeners.values()].reduce((n,set)=>n+set.size,0),0,'dispose also leaves no abort listeners');
-  }finally{loader?.dispose();runtime?.dispose();if(any)Object.defineProperty(AbortSignal,'any',any);Object.defineProperty(AbortSignal.prototype,'addEventListener',add);Object.defineProperty(AbortSignal.prototype,'removeEventListener',remove);}
+  }finally{loader?.dispose();runtime?.dispose();if(any)Object.defineProperty(AbortSignal,'any',any);if(ownAdd)Object.defineProperty(AbortSignal.prototype,'addEventListener',ownAdd);else delete AbortSignal.prototype.addEventListener;if(ownRemove)Object.defineProperty(AbortSignal.prototype,'removeEventListener',ownRemove);else delete AbortSignal.prototype.removeEventListener;}
 }
 
 export async function browserAssertions() {
